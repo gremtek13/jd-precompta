@@ -8,7 +8,7 @@ import { MONTANT_ILLISIBLE, soldeAuJour } from './caisseEcran'
 import {
   anneeFigee, auteurPourLeClient, caisseRejouee, confirmationDeLaCorrection, confirmationDeLaSaisie, confirmationDuRetrait,
   corrigeableParLeClient, devenirDeLaRetiree, dossierDuClient, GENRES_DU_CLIENT, horsDeLAnnee, jourLu, joursDuMois,
-  libelleDeLaLigne, maCaisseOuverte, nomPourLeClient, PLAN_QUE_LE_CLIENT_NE_LIT_PAS, RAPPEL_DU_BROUILLARD,
+  libelleDeLaLigne, maCaisseOuverte, nomPourLeClient, PLAN_QUE_LE_CLIENT_NE_LIT_PAS, RAPPEL_DU_BROUILLARD, SOLDE_NON_EXPLIQUE,
   refusDuRetraitDuClient, retireesDuMois, saisieDuClient, saisieDuFormulaire, soldeLuAu, verdictDuFormulaire,
   confirmationDuMois, operationDuMois, verdictDuMoisDuClient,
   type DossierDuClient, type JourDeLaCaisseDuClient, type NatureDesRecettesLue, type OperationDuClient,
@@ -414,7 +414,7 @@ describe('les mots et le mois', () => {
 
   it('ne dit aucune forme du cabinet', () => {
     const textes = [
-      RAPPEL_DU_BROUILLARD, horsDeLAnnee(2026), ...GENRES_DU_CLIENT.map((g) => g.libelle),
+      RAPPEL_DU_BROUILLARD, SOLDE_NON_EXPLIQUE, horsDeLAnnee(2026), ...GENRES_DU_CLIENT.map((g) => g.libelle),
       ...(['report', 'ouverture', 'releve', 'especes'] as const).flatMap((nature) => [-1, 1].map((s) => libelleDeLaLigne({ nature, centimes: s }, '2026-01-01'))),
       ...Object.keys(MOTS_DE_LA_CAISSE).map((k) => refus(k as keyof typeof MOTS_DE_LA_CAISSE, 'x', 'y').message),
     ]

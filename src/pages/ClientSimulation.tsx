@@ -20,6 +20,9 @@ import type {
 } from '../lib/types'
 import { lireTout } from '../lib/lectureComplete'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
+import {
+  CONSEQUENCE_DE_LA_PROJECTION_MUETTE, CONSEQUENCE_DES_REPERES_PARTIELS, PROJECTION_MUETTE, motifDeLaProjectionMuette,
+} from '../lib/projectionDeLaSimulation'
 import { messageErreur } from '../lib/messageErreur'
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
 import {
@@ -51,6 +54,9 @@ export default function ClientSimulation() {
   const [fermee, setFermee] = useState<string | null>(null)
   const [cotisations, setCotisations] = useState<CotisationDeclaree[]>([])
   const [lectureIncomplete, setLectureIncomplete] = useState<string | null>(null)
+  // RACLI-Q1 (A) : non nul quand une lecture DONT LA PROJECTION SE CALCULE n'est pas entière — ses quatre chiffres se taisent
+  // alors (lib/projectionDeLaSimulation.ts) ; les repères annuels restent.
+  const [projectionMuette, setProjectionMuette] = useState<string | null>(null)
   // À part : « aucun repère » ne se dit que d'une liste lue en entier. Vide faute de lecture, elle ne
   // dit rien, et l'affirmer contredirait le bandeau juste au-dessus.
   const [referencesIncompletes, setReferencesIncompletes] = useState(false)
@@ -189,12 +195,15 @@ export default function ClientSimulation() {
       const motifDossier = lectureDossier.error
         ? messageErreur(lectureDossier.error, 'lecture refusée')
         : lectureDossier.data ? null : 'dossier introuvable'
-      setLectureIncomplete(
+      const muette = motifDeLaProjectionMuette(
         [
-          lectureCotisations, lectureRecettes, lectureReferences, lectureReferencesPostes, lecturePaiements, lectureCategories,
-          lectureVentilations, lectureReglements,
-        ].find((l) => !l.complete)?.motif ?? motifDossier,
+          lectureCotisations.motif, lectureRecettes.motif, lecturePaiements.motif, lectureCategories.motif, lectureVentilations.motif,
+          lectureReglements.motif,
+        ],
+        motifDossier,
       )
+      setProjectionMuette(muette)
+      setLectureIncomplete(muette ?? [lectureReferences, lectureReferencesPostes].find((l) => !l.complete)?.motif ?? null)
       setLoading(false)
     }
     load()
@@ -257,9 +266,7 @@ export default function ClientSimulation() {
         quoi="Tes données"
         motif={lectureIncomplete}
         technique={false}
-        consequence={
-          'Recharge la page : cette simulation peut ne porter que sur une partie de tes recettes et de tes dépenses.'
-        }
+        consequence={projectionMuette ? CONSEQUENCE_DE_LA_PROJECTION_MUETTE : CONSEQUENCE_DES_REPERES_PARTIELS}
       />
       <BandeauLecturePartielle
         quoi={QUOI_DES_VENTES_DE_LA_SIMULATION}
@@ -278,7 +285,8 @@ export default function ClientSimulation() {
 
       <div className="card" style={{ marginBottom: 20 }}>
         <h3 style={{ marginTop: 0 }}>Projection {annee}</h3>
-        {projection && (
+        {projectionMuette !== null && <p className="muted" data-testid="projection-muette" style={{ marginBottom: 0 }}>{PROJECTION_MUETTE}</p>}
+        {projection && projectionMuette === null && (
           <>
             <p className="muted" style={{ marginTop: -8 }}>
               {projection.caProjete === null

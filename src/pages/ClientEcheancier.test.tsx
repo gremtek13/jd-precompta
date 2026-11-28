@@ -117,6 +117,36 @@ describe('« Mon échéancier »', () => {
     expect(screen.queryByText(ECHEANCIER_SANS_MONTANTS)).toBeNull()
   })
 
+  // MONECH-Q1 (A) : le versé quand il est saisi, sinon l'appelé ; un remboursement dit « remboursement attendu » ; une échéance à
+  // 0 € sans montant. Sans « Banque », toujours aucun montant. Données FICTIVES.
+  it('avec « Banque » : le versé saisi, un remboursement attendu, et une échéance couverte sans montant', async () => {
+    const sup = (o: Record<string, unknown>) => ({ dossier_id: 'd1', previsionnel: false, paiement_personnel_le: null, ...o })
+    faux.parTable.cotisations_declarees.push(
+      sup({ id: 'c-couverte', echeance: '2026-12-05', montant_appele: 800, montant_verse: 0 }),
+      sup({ id: 'c-versee', echeance: '2026-12-06', montant_appele: 800, montant_verse: 650 }),
+      sup({ id: 'c-rembourse', echeance: '2026-12-07', montant_appele: -120, montant_verse: null }),
+    )
+    avecBanque()
+    page()
+    await waitFor(() => expect(document.querySelector('[data-echeance="cotisation-c-versee"] .echeance-montant')?.textContent).toBe(formatMoney(650)))
+    expect(document.querySelector('[data-echeance="cotisation-c-rembourse"] .echeance-montant')?.textContent)
+      .toBe(`${formatMoney(120)}remboursement attendu`)
+    // L'échéance couverte reste dite, sans montant : jamais les 800 € de l'appel à payer.
+    expect(document.querySelector('[data-echeance="cotisation-c-couverte"]')).not.toBeNull()
+    expect(document.querySelector('[data-echeance="cotisation-c-couverte"] .echeance-montant')).toBeNull()
+    expect(document.body.textContent).not.toContain(formatMoney(800))
+  })
+
+  it('sans « Banque » : les mêmes échéances, aucun montant, ni versé ni appelé demandé', async () => {
+    faux.parTable.cotisations_declarees.push({ id: 'c-rembourse', dossier_id: 'd1', echeance: '2026-12-07', previsionnel: false,
+      paiement_personnel_le: null, montant_appele: -120, montant_verse: null })
+    page()
+    await screen.findByText(ECHEANCIER_SANS_MONTANTS)
+    expect(document.querySelector('[data-echeance="cotisation-c-rembourse"]')).not.toBeNull()
+    expect(document.querySelector('.echeance-montant')).toBeNull()
+    expect(document.body.textContent).not.toContain('remboursement attendu')
+  })
+
   it('la 2035 figure pour un BNC en trésorerie, pas pour un dossier en engagement', async () => {
     const LIASSE = /Déclaration de tes revenus 2026 \(2035\)/
     const { unmount } = page()

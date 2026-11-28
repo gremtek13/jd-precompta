@@ -4,7 +4,7 @@ import type { PaiementDeclare } from './achatsClient'
 import { soldeAuReleve, type SoldeLu } from './banqueClient'
 import { banqueParCompte, type ComptesDuClient } from './banqueClientParCompte'
 import {
-  composerEcheancier, dateEnLettres, type CotisationDeLEcheancier, type DossierDeLEcheancier, type EcheanceDuClient, type NatureEcheance,
+  composerEcheancier, cotisationSansMontantAPayer, dateEnLettres, type CotisationDeLEcheancier, type DossierDeLEcheancier, type EcheanceDuClient, type NatureEcheance,
 } from './echeancierClient'
 import type { ImpotDuDossier } from './echeancesFiscales'
 import { ajouterJours } from './format'
@@ -478,6 +478,9 @@ export function composerTresorerie(entree: {
         })
         continue
       }
+      // Une échéance appelée à 0 € : rien à payer, et l'échéancier ne lui donne aucun montant (MONECH-Q1 (A)) — elle ne se
+      // dit pas « montant pas connu ».
+      if (cotisation && cotisationSansMontantAPayer(cotisation)) continue
       if (e.montant && Number.isFinite(e.montant.valeur) && dansLHorizon(e.date)) {
         prevus.push({
           id: e.id, date: e.date, nature: e.nature, libelle: e.libelle,

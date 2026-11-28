@@ -516,6 +516,12 @@ export function devenirDeLaRetiree(o: OperationDuClient, operations: readonly Op
   return suivante ? `remplacée par ${nomPourLeClient(suivante, 'un')}` : 'retirée'
 }
 
+// LA CAISSE QUI NE SE RECOMPOSE PAS (RACLI-Q2 (A), réponse du cabinet du 28/11/2026) : l'écran garde le solde, lu en base, et
+// le tableau des jours — sans aucun geste —, et dit, sous le solde, ce qu'il ne peut plus affirmer : les lignes affichées peuvent
+// ne pas l'expliquer.
+export const SOLDE_NON_EXPLIQUE =
+  'Ce solde est celui que la base a compté : les lignes du mois affichées ci-dessous peuvent ne pas l’expliquer.'
+
 // LE RAPPEL FIXE de la conception (§ 7) : le brouillard reste chez le praticien, et aucun nom n'entre ici.
 export const RAPPEL_DU_BROUILLARD = 'Garde ton brouillard : le détail, recette par recette, reste chez toi. Aucun nom ici.'
 

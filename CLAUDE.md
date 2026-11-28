@@ -393,7 +393,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
     ET LES TUILES DE SON ACCUEIL ». « Par le client » côté cabinet (`lib/auteursVentes.ts`) → « « PAR LE CLIENT » CÔTÉ
     CABINET ».
   - « Ma caisse » sous `maCaisseOuverte` : la caisse rejouée sur ce que le client lit, confrontée au total et au solde
-    de la base, sinon aucun geste ; aucune catégorie, aucun compte, aucun nom → « LA CAISSE : « MA CAISSE », L'ÉCRAN DU
+    de la base, sinon aucun geste (le solde gardé, sous une phrase qui le dit, RACLI-Q2) ; aucune catégorie, aucun compte, aucun nom → « LA CAISSE : « MA CAISSE », L'ÉCRAN DU
     PRATICIEN (C12A, LIGNE 26.6) ». Le paiement d'une pièce, dans « Mes pièces » : le sens tiré de la pièce, jamais son
     montant ; ce que le client ne lit pas jugé par la base seule → « LA CAISSE : LE PAIEMENT D'UNE PIÈCE DEPUIS « MES
     PIÈCES » (C12B, LIGNE 26.6) », « LA CAISSE : LA RELECTURE DE C11, C12A ET C12B, ET SES CORRECTIONS (LIGNE 26.6) ».
@@ -493,7 +493,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   cotisations, Clôture, Estimation, Balance, Virements ; assistant IA.
 - **Exports** : pack, export d'un cabinet, sauvegarde et restauration — **une sauvegarde n'est pas un pack** : le pack
   porte les fichiers, la sauvegarde les lignes qui les relient, et les logos des factures (PLAN_DE_REPRISE.md §4, point
-  6).
+  6). Avant une suppression, la zone dangereuse renvoie à la sauvegarde et à la copie des fichiers attestée, sans pack,
+  la confirmation rappelant leur date (SAUV-Q1, `lib/avantLaSuppression.ts`).
 - **La restauration, éprouvée de bout en bout le 09/11/2026** (MVP-D3) : arrêtée après la création du dossier, elle se
   retire sur confirmation, le stockage intact (RESTAU-Q2) ; la sauvegarde dit les connexions, les identifiants Super PDP
   et les compteurs qu'elle ne porte pas (RESTAU-Q3) ; les commentaires se restaurent et une règle du cabinet part avec sa
@@ -626,7 +627,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   `receive-email` lisant AVANT le stockage (`lib/lectureAuDepot.ts`) ; à redéployer → « BOR6, TROISIÈME PARTIE » (conception 59, § 17).
   Le 27/11/2026 (BOR6T-Q1, Q2 (A)) : la fiche d'une pièce et Cotisations lisent aussi avant le stockage (`lireAvantLeStockage`) ; la consigne
   « ne se photographie pas » dite au client ; les bordereaux déjà déposés cherchés d'un clic dans la Vue d'ensemble (`lib/bordereauxDeposes.ts`, une attention, par la date de dépôt, la fiche ouverte par `lib/ficheDemandee.ts`) → « BOR6T-Q1 ET BOR6T-Q2 ».
-  BOR6TQ1-Q1 (A) : « Mes pièces » porte la consigne en une ligne permanente sous la zone de dépôt, sur les seuls dossiers de santé de la société affichée (la règle de la section ; `lib/consigneDuBordereau.ts`), muette tant que rien ne la décide → « BOR6TQ1-Q1, FACT-Q4 ET MCBR2-Q1 ».
+  BOR6TQ1-Q1 (A) : « Mes pièces » porte la consigne en une ligne permanente sous la zone de dépôt, sur les seuls dossiers de santé de la société affichée (la règle de la section ; `lib/consigneDuBordereau.ts`), muette tant que rien ne la décide ; le renvoi à « Ma banque » sous le module et la case « Banque » relue (BOR6TQ1Q1-Q1) → « BOR6TQ1-Q1, FACT-Q4 ET MCBR2-Q1 ».
 - **Les réponses de l'expert-comptable du 17/11/2026**, analysées sans code (`docs/conceptions/58-…`) : huit changements, lots L1
   à L4, EXP58-Q1 à Q5 → « LES RÉPONSES DE L'EXPERT-COMPTABLE : L'ANALYSE D'IMPACT ». L2, points 6 et 7 (la CFP et la CURPS en
   BS, la dotation du véhicule au barème hors de CH) : rien sans la base, le module avec sa migration (EXP58-Q6 à Q9, § 12)
@@ -917,7 +918,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
     d'un virement mixte classé → « LE VIREMENT MIXTE — CHANTIER EC-Q3 », « LES REFUS DU REGISTRE POUR LA FACTURE D'AVANT
     D'UN VIREMENT MIXTE » ;
   - la déclaration d'une vente hors des factures, `factures_du_pont`, G3, G4 et le journal des désignations (au cabinet
-    seul) sont en base ; « Ma simulation » d'un client « Banque » reçoit les ventes facturées d'un dossier basculé
+    seul) sont en base ; « Ma simulation » d'un client « Banque » (muette sur une lecture partielle, RACLI-Q1) reçoit les ventes facturées d'un dossier basculé
     → « LA JUMELLE INVERSÉE, EN BASE », « « MA SIMULATION » REÇOIT SES VENTES FACTURÉES ».
   Le récit, étape par étape : « LA FACTURE VALIDÉE, SOURCE DE SA VENTE : LA CONCEPTION », puis les entrées de VF1 à VF9
   dans HISTORIQUE.md (chercher « VF5 », « VF6 »…), et les mises en production → « LES CINQ MIGRATIONS DE VF5H2, VF7 ET
@@ -960,7 +961,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
     (l'échéancier, l'état du dossier, les situations publiées). Toutes les questions sont tranchées sauf MEG2-Q10
     (combien de temps garder les documents du cabinet et ses demandes), ouverte → « L'ESPACE CLIENT, LOGICIEL DE GESTION
     DU CLIENT : LE PREMIER GROUPE, LA PARITÉ, ET AU-DELÀ ».
-  - « Aller plus loin », le 06/11/2026 : C1, « Mon échéancier » (à tout accès client, les montants sous « Banque »),
+  - « Aller plus loin », le 06/11/2026 : C1, « Mon échéancier » (à tout accès client, les montants sous « Banque » : le versé, sinon l'appelé, MONECH-Q1),
     sans migration ; C2 en production depuis le 07/11/2026 (`phase_des_exercices`, `ETAT_DU_DOSSIER_EXPORTE` levé, C2-Q1
     à Q4) ; C7, son premier temps (Contraintes de sécurité) → « « MON ÉCHÉANCIER » : L'ÉCHÉANCIER FISCAL ET SOCIAL DU
     CLIENT », « L'ÉTAT DU DOSSIER CHEZ LE CABINET, MONTRÉ AU CLIENT ». Préparées le même soir, en production depuis le

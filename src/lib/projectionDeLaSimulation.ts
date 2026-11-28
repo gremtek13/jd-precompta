@@ -1,0 +1,28 @@
+// LA PROJECTION DE « MA SIMULATION » SUR UNE LECTURE PARTIELLE (RACLI-Q1 (A), réponse du cabinet du 28/11/2026). Une simulation
+// calculée sur des recettes, des encaissements ou des cotisations lus en partie est PLAUSIBLE et trop basse, et le praticien n'a
+// qu'un bandeau pour la mettre en doute : ses quatre chiffres se TAISENT donc, comme « Ma trésorerie » et « Mon analyse » dans le
+// même cas — jamais 0, jamais un chiffre sous bandeau. Les repères annuels, eux, sont ce que le cabinet a saisi : ils restent
+// affichés (« aucun repère » ne se dit toujours que d'une liste lue en entier, ClientSimulation.tsx).
+//
+// Un module PUR : ni base, ni horloge. Aux mots du client (le tutoiement, `MOTS_DU_CABINET`, projectionDeLaSimulation.test.ts).
+
+/**
+ * Le motif qui fait taire la projection, ou nul : celui de la première des lectures DONT ELLE SE CALCULE qui n'est pas entière
+ * (les recettes, les cotisations, le relevé rapproché, les catégories, les ventilations, les virements groupés), puis celui du
+ * dossier non lu (son statut de TVA et son modèle comptable décident du montant et de la date de chaque recette). Les repères
+ * n'en sont pas. Chaque lecture passe son `motif`, nul SI ET SEULEMENT SI elle est entière (le contrat de `lireTout`).
+ */
+export function motifDeLaProjectionMuette(motifsDesLectures: readonly (string | null)[], motifDuDossier: string | null): string | null {
+  return motifsDesLectures.find((m) => m !== null) ?? motifDuDossier
+}
+
+/** Dit à la place des quatre chiffres. */
+export const PROJECTION_MUETTE = 'Ta projection ne s’affiche pas : une partie de tes données n’a pas pu être lue, et une projection '
+  + 'faite sur une partie seulement serait trop basse. Recharge la page.'
+
+/** La conséquence que dit le bandeau, la projection muette. */
+export const CONSEQUENCE_DE_LA_PROJECTION_MUETTE =
+  'Recharge la page : ta projection ne s’affiche pas tant qu’elles ne sont pas lues en entier. Tes repères annuels restent ci-dessous.'
+
+/** La conséquence que dit le bandeau quand seuls les repères manquent : la projection, elle, est entière. */
+export const CONSEQUENCE_DES_REPERES_PARTIELS = 'Recharge la page : il peut manquer des repères ci-dessous.'

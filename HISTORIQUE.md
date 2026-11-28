@@ -55854,3 +55854,16 @@ attentes levées sur des verdicts justes (11/11, 16/16, 17/17 et 8 sur 8) et des
 Le préalable `banque-partagee-retenue` est désormais tenu par la base (`refusDeLaValidation.test.ts` : le déclencheur et ses trois
 refus rangés, hors des « écran seul ») ; `periodeDesImportsAssuranceMaladie` et `niPieceNiDocumentNeChangeDeDossier` quittent la
 famille « apres » du banc (26 cas). Les 18 préparées qui restent s'appliquent encore seules sur 264, e7a refuse ; conception 60.
+### 28/11/2026 — CINQ RÉPONSES DU CABINET, CÔTÉ ÉCRANS : MONECH-Q1, BOR6TQ1Q1-Q1, RACLI-Q1 ET Q2, SAUV-Q1
+
+(Agent dev, sans base ni migration ni Edge Function.) **MONECH-Q1 (A)** : « Mon échéancier » montre d'une cotisation le montant de
+`montantDeLEcheance` (le versé saisi, sinon l'appelé ; `lib/echeancierClient.ts`), un négatif sous « remboursement attendu »
+(`montantDit`), aucun montant à 0 € ; un versé n'est pas une estimation ; « Ma trésorerie » ne dit plus « montant pas connu » d'une
+échéance appelée à 0 € (`cotisationSansMontantAPayer`). **BOR6TQ1Q1-Q1 (B)** : la ligne de « Mes pièces » garde sa première phrase ;
+le renvoi à « Ma banque » sous le module « assurance_maladie » ouvert ET la case « Banque » relue par `droits_sur_le_dossier`, lue
+après le code NAF pour une ligne qui se dira seulement (`renvoiAMaBanque`), sinon le seul PDF du logiciel. **RACLI-Q1 (A)** : « Ma simulation » tait ses quatre chiffres sur une
+lecture partielle de ce dont elle se calcule, repères gardés (`lib/projectionDeLaSimulation.ts`). **RACLI-Q2 (A)** : « Ma caisse » qui
+ne se recompose pas garde solde et jours, sans geste, sous `SOLDE_NON_EXPLIQUE`. **SAUV-Q1 (A)** : la zone dangereuse ne construit
+plus de pack ; elle renvoie à la sauvegarde et à la copie des fichiers attestée, et la confirmation, qui nomme ce qu'on perd, rappelle
+la sauvegarde téléchargée depuis l'onglet (la base n'en garde rien) et la date de la dernière copie complète (`lib/avantLaSuppression.ts`) ;
+la carte de la sauvegarde ne présente plus le pack comme la source des fichiers. Tests rouges avant, verts après, module et écran.

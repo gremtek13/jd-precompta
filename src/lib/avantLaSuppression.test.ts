@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest'
+import { RENVOI_AVANT_LA_SUPPRESSION, rappelDeLaCopieAvantLaSuppression, rappelDeLaSauvegarde } from './avantLaSuppression'
+import type { CopieEnregistree } from './copieDesFichiers'
+
+// LA ZONE DANGEREUSE RENVOIE À LA SAUVEGARDE ET À LA COPIE DES FICHIERS ATTESTÉE (SAUV-Q1 (A)), et la confirmation rappelle leur
+// date. Données FICTIVES.
+
+const copie = (o: Partial<CopieEnregistree> = {}): CopieEnregistree => ({
+  id: 'c1', faite_le: '2026-11-20T22:30:00Z', nb_fichiers: 12, empreinte_du_manifeste: 'e'.repeat(64), nb_ecarts: 0, nb_manquants: 0,
+  rangee_le: '2026-11-20T23:00:00Z', ...o,
+})
+
+describe('avant la suppression d’un dossier', () => {
+  it('le renvoi nomme les deux gestes, dit ce qu’un pack ne porte pas, et ce que la suppression retire', () => {
+    expect(RENVOI_AVANT_LA_SUPPRESSION).toContain('la sauvegarde des données')
+    expect(RENVOI_AVANT_LA_SUPPRESSION).toContain('copie des fichiers attestée')
+    expect(RENVOI_AVANT_LA_SUPPRESSION).toContain('Un pack ne porte que les pièces validées et datées')
+    expect(RENVOI_AVANT_LA_SUPPRESSION).toContain('onglet Packs')
+    expect(RENVOI_AVANT_LA_SUPPRESSION).toContain('rien de tout ça n’est récupérable ensuite')
+  })
+
+  it('la sauvegarde : aucune depuis l’ouverture de l’onglet, ou son nom, son jour et son heure à Paris, et ses réserves', () => {
+    expect(rappelDeLaSauvegarde(null)).toMatch(/^Sauvegarde des données : aucune n’a été téléchargée/)
+    const faite = { nom: 'sauvegarde-test.json', faiteLe: '2026-11-28T08:05:00Z', restaurable: true, logosManquants: false }
+    expect(rappelDeLaSauvegarde(faite)).toBe('Sauvegarde des données : « sauvegarde-test.json », téléchargée le 28/11/2026 à 09:05.')
+    // Le jour de Paris, pas celui d'UTC.
+    expect(rappelDeLaSauvegarde({ ...faite, faiteLe: '2026-11-27T23:30:00Z' })).toContain('le 28/11/2026 à 00:30')
+    expect(rappelDeLaSauvegarde({ ...faite, restaurable: false, logosManquants: true })).toBe(
+      'Sauvegarde des données : « sauvegarde-test.json », téléchargée le 28/11/2026 à 09:05 ; elle ne pourra pas être restaurée en '
+      + 'l’état : des liens y pointent une ligne qu’elle ne contient pas ; un logo des factures n’a pas pu y entrer.',
+    )
+  })
+
+  it('la copie : pas encore lue, illisible, jamais faite, ou la date de la dernière complète et attestée', () => {
+    expect(rappelDeLaCopieAvantLaSuppression(null)).toBe('Copie des fichiers : sa date n’est pas encore lue.')
+    expect(rappelDeLaCopieAvantLaSuppression({ lue: false, motif: 'refusé' })).toContain('n’a pas pu être lue (refusé)')
+    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: copie({ rangee_le: null }), derniereComplete: null }))
+      .toMatch(/aucune copie complète et attestée/)
+    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: copie(), derniereComplete: copie() }))
+      .toBe('Copie des fichiers : la dernière complète et attestée date du 20/11/2026 ; les fichiers déposés depuis n’y sont pas.')
+    // Le jour de Paris : 23 h 30 en UTC le 20 est déjà le 21 à Paris.
+    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: null, derniereComplete: copie({ faite_le: '2026-11-20T23:30:00Z' }) }))
+      .toContain('date du 21/11/2026')
+  })
+})
