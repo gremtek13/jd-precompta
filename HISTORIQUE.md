@@ -55772,3 +55772,20 @@ puis une échéance ajoutée pendant la relecture, la plus ancienne revenait apr
 périme aussi), `if (!courante()) return` après chaque attente. Gardé par `coursesDeLecture.test.ts` (part de tout `src/`, place du
 témoin vérifiée, une exception comptée : la session d'`AuthContext`, hors des écrans ; défauts plantés). Restent, non jugées par le
 scanner : vingt relectures qu'aucun effet n'appelle, sérialisées par le verrou de leur geste.
+### 28/11/2026 — RGPD.MD ET PLAN_DE_REPRISE.MD CONFRONTÉS AU DÉPÔT, AVANT LE PREMIER DOSSIER RÉEL
+
+(Agent architecte ; documents seuls, aucun outil de la base, un test de garde neuf.) **RGPD.md** ne nommait que 56 des 120 tables
+de l'export : le §2 reçoit douze traitements (l'assurance maladie NOE3, NOE5, BOR3 ; les écritures libres ; plusieurs comptes
+bancaires ; les honoraires du cabinet ; les situations et prévisions publiées ; l'alerte du chiffre d'affaires ; la copie des
+fichiers ; les modules des cabinets ; l'export vers un logiciel ; le mode de règlement et la date de valeur ; la double
+authentification, premier temps ; le plafond des lectures reçues par e-mail), et un §4 bis range les 120 tables et les quatre seaux
+(données, de qui, lecteurs, sous-traitants), lues des migrations et des policies de l'export. Corrigé, parce que périmé : le plan
+comptable « vide », les anciennes colonnes `notes` « encore là » (supprimées le 06/11/2026), les devis, la jumelle inversée, NOE3 à
+BOR3 « non appliqués », « trois tables sans policy » (dix), « plan free » (Pro), « aucun test HTTP des Edge Functions », le §8.7
+(la condition tenue par le code depuis BOR6 ; la limite de RECEPQ1-Q1), la ligne Bedrock (les écritures libres, l'assurance maladie
+hors de l'assistant). **PLAN_DE_REPRISE.md** : ce que la sauvegarde ne porte pas complété (compteurs des devis et des codes, registre
+et clé des lots de télétransmission, désignation du dossier du cabinet et HR-Q1), les treize fonctions déployées par une ligne
+d'import et les `verify_jwt` de `config.toml`, l'inscription publique fermée le 10/10/2026, la double authentification, le nombre
+de migrations, l'intervalle de perte du plan Pro, les 264 migrations de la production (262 à 264 sans table neuve). `src/lib/registreDesTraitements.test.ts` (part de `clesPrimairesDuSchema`,
+exceptions comptées, plancher 120 et 4, défaut planté) fait échouer la suite quand une table ou un seau de l'export n'est pas
+nommé. Non vérifiable du dépôt : les réglages du tableau de bord (MFA, SMTP, modèle d'e-mail, sauvegardes), AWS, Resend.
