@@ -182,7 +182,7 @@ describe('pointsDeLaChecklist : un prélèvement de cotisations classé par une 
     expect(point({ lignes: [prelevement(), prelevement({ id: 'u2', date: '2026-04-05', montant: -1200 })] })).toEqual({
       id: 'cotisations-classees-par-categorie',
       label: 'mouvement(s) de cotisations classé(s) par une catégorie au poste « Cotisations sociales personnelles » — leur CSG-CRDS reste dans BK',
-      action: 'Les passer par l’onglet Cotisations', nb: 2, cible: 'banque', severite: 'erreur',
+      action: 'Les passer par l’onglet Cotisations', nb: 2, cible: 'banque', severite: 'erreur', exercice: 2026,
       detail: `Le prélèvement du 05/03/2026 (${formatMoney(800)}, catégorie « Urssaf ») ; le prélèvement du 05/04/2026 (${formatMoney(1200)}, `
         + 'catégorie « Urssaf »). Dans Banque, annule leur classement, puis rapproche chacun d’une échéance de l’onglet Cotisations, où sa CSG-CRDS se saisit.',
     })

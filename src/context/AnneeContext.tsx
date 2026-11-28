@@ -25,3 +25,9 @@ export function useAnnee(): AnneeContextValue {
   if (!ctx) throw new Error("useAnnee() doit être utilisé à l'intérieur d'un <AnneeProvider> (voir DossierDetail).")
   return ctx
 }
+
+// La même sélection, ou rien hors d'un <AnneeProvider> : la Vue d'ensemble y mène chaque point à l'exercice où ses éléments se
+// voient (lib/pointsDeLaChecklist.ts, `exercice`) ; rendue seule (ses tests, la révision), elle ne choisit rien.
+export function useAnneeSiPresente(): AnneeContextValue | null {
+  return useContext(AnneeContext)
+}

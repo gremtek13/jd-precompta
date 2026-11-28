@@ -57,7 +57,9 @@ const ATTENDUES = {
   pisteAudit: '629321b5415bedec0a78effe734048514430fe6b6fe347deddc433ed6fc197a5',
   // Relevée de nouveau le 27/11/2026 : BOR6T-Q2 (309aae1f) a ajouté le point `bordereaux-deposes`, à zéro sans recherche, à la
   // liste de tous les points. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (393a216b…) : rien d'autre n'a changé.
-  checklist: '1539672b1221f59460edf2dc33cfa497592c659fb2b1e6564d1a19f7f881dd4a',
+  // Et le 28/11/2026 : chaque point qui mène à Pièces ou à Banque porte l'exercice de ses éléments (`exercice`). `exerciceDesDates`
+  // rendant toujours rien, l'empreinte d'avant revient à l'octet (1539672b…) : ni un compte ni un libellé n'a changé.
+  checklist: 'a2b3110eff7fe7a2afb7aabaff1d5e4fa7d9640243cf07a8d7c519cd2edddc03',
   prealables: '75e5e77afe295b80eb4fac969d6d4efe07bce7ae5b0112bc1cedc48250984c16',
   candidatsPieces: 'd17f190725fcb77be61dafac808fca9fc272f2b5194e1b20c1a401603b3de081',
   planAutomatique: '7848021bda2a831f466150029dd79a722cf5a34507448199ffbdf3de56bd0227',

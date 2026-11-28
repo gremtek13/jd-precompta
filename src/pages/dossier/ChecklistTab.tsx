@@ -36,6 +36,7 @@ import {
 } from '../../lib/bordereauxDeposes'
 import type { FicheDemandee } from '../../lib/ficheDemandee'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { useAnneeSiPresente } from '../../context/AnneeContext'
 
 const NB_MOIS_TRESORERIE = 12
 const NB_MOIS_COLONNES = 6
@@ -76,6 +77,13 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
   onNavigate: (tab: DossierTab, fiche?: FicheDemandee) => void
 }) {
   const { ouverts: modulesOuverts } = useModulesOuverts()
+  // L'exercice de l'en-tête, que le bouton d'un point règle sur celui de ses éléments AVANT d'ouvrir l'onglet (relecture adverse
+  // du 28/11/2026) : les points comptent tout le dossier, Pièces et Banque ne montrent que l'exercice choisi.
+  const exerciceDeLEntete = useAnneeSiPresente()
+  function allerAuPoint(p: PointATraiter) {
+    if (p.exercice !== undefined && exerciceDeLEntete !== null) exerciceDeLEntete.setAnnee(p.exercice)
+    onNavigate(p.cible)
+  }
   // Ce que les exercices validés ont figé ne se compare plus : la base refuse de le réécrire, et le dire
   // « à régénérer » laisserait un point en erreur que rien ne lève (lib/validationExercice.ts).
   const { frontiere, anneesValidees } = useExercicesValides()
@@ -236,7 +244,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
               <div className="check-ligne-libelle">{p.sansNombre ? p.label : `${p.nb} ${p.label}`}</div>
               {p.detail && <div className="check-ligne-detail">{p.detail}</div>}
             </div>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate(p.cible)}>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => allerAuPoint(p)}>
               {p.action}
             </button>
           </div>

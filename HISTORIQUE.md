@@ -55789,3 +55789,21 @@ d'import et les `verify_jwt` de `config.toml`, l'inscription publique fermée le
 de migrations, l'intervalle de perte du plan Pro, les 264 migrations de la production (262 à 264 sans table neuve). `src/lib/registreDesTraitements.test.ts` (part de `clesPrimairesDuSchema`,
 exceptions comptées, plancher 120 et 4, défaut planté) fait échouer la suite quand une table ou un seau de l'export n'est pas
 nommé. Non vérifiable du dépôt : les réglages du tableau de bord (MFA, SMTP, modèle d'e-mail, sauvegardes), AWS, Resend.
+
+### 28/11/2026 — LA VUE D'ENSEMBLE MÈNE CHAQUE POINT À L'EXERCICE OÙ SES ÉLÉMENTS SE VOIENT
+
+(Agent architecte, relecture adverse de la Vue d’ensemble et du tableau de bord, sans base ni migration.) Les quelque soixante-dix points
+de `lib/pointsDeLaChecklist.ts` comptent TOUT le dossier (ChecklistTab est l'exception légitime de `useAnnee()`), mais leur bouton
+ne faisait qu'ouvrir l'onglet, et Pièces et Banque filtrent sur l'exercice de l'en-tête (`PiecesTab`, `date_piece` ; `BanqueTab`,
+la date du mouvement), qui s'ouvre sur l'année en cours dès qu'elle a une ligne (`calculerAnneeParDefaut`). La répétition générale
+rejoue 2025 dans le dossier sous un en-tête 2026, et de janvier à mai 2027 on clôture 2026 sous 2027 : « 2 pièces validées sans
+catégorie », « 1 ligne bancaire non rapprochée » menaient à un onglet qui n'en montrait aucune — la règle « un point vérifie que sa
+cible peut MONTRER ce qu'il compte ». Remède : `PointATraiter.exercice` (leur année commune, « toutes » dès deux années ou une date
+absente, `exerciceDesDates`), posé sur vingt et un points qui mènent à Pièces ou à Banque ; le bouton règle l'en-tête avant
+d'ouvrir l'onglet (`useAnneeSiPresente`, rien hors d'un `AnneeProvider`). Gardé par quatre tests d'écran (rouges avant) et
+`exerciceDesPoints.test.ts` (aucun point à exercice hors de Pièces ou de Banque, plancher). Non annotés, à dessein : ceux qui mènent
+à Écritures (ses listes d'anomalies portent tout le brouillon), et ceux de Banque dont les éléments sont des pièces (payée en
+partie, en trop, montant introuvable) ou des imports de l'assurance maladie. Relevés sans correction, questions au cabinet : un
+exercice validé reste réclamé dans « Documents attendus » tant qu'il n'est pas coché clos (VUE-Q1) ; le tableau de bord ne réclame
+en janvier aucun relevé de l'exercice qu'on clôture et dit tout dossier « à jour » (VUE-Q2) ; la Banque s'ouvre sur « Non
+rapprochés » pour des points qui comptent des rapprochés, le détail seul le disant (VUE-Q3).
