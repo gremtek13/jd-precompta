@@ -10,9 +10,9 @@ import { facture as factureEnBase, ligne as ligneDeFacture } from './facturesCii
 import { QUI_PEUT_QUOI_ATTENDU, type DroitExigeAttendu } from './quiPeutQuoi'
 import { REGLE_DU_PROJET_RELEVEE, type RaisonDuService, type RegleDuService } from './regleDuService'
 import {
-  CLE_PUBLIABLE, CLE_SECRETE, CONSOMMATION_TENUE_LEVEE, HOTE_PROJET, ID, PERSONNES, URL_PROJET, chargerFonction, decrire, depensesDe,
-  fuitesDans, identifiantGenere, mondeDeReference, preflightDe, projetSurLeReseau, requeteDe, signerWebhook, sourceDe, verifyJwtDe,
-  type Environnement, type FonctionChargee, type Monde, type Personne, type Resultat,
+  CLE_PUBLIABLE, CLE_SECRETE, CONSOMMATION_TENUE_LEVEE, ErreurApiModele, HOTE_PROJET, ID, PERSONNES, URL_PROJET, chargerFonction, decrire,
+  depensesDe, fuitesDans, identifiantGenere, mondeDeReference, preflightDe, projetSurLeReseau, requeteDe, signerWebhook, sourceDe,
+  verifyJwtDe, type Environnement, type FonctionChargee, type Monde, type Personne, type Resultat,
 } from './fonctionsEdge'
 import { fichiersDuSchema } from './schema'
 
@@ -3469,14 +3469,23 @@ function scenariosDuPlafond(tenue: boolean): Scenario[] {
   ]
 }
 
-/** Le modèle qui rend son tour avec un usage donné, puis, s'il y en a, ses tours suivants. */
+/**
+ * Le modèle qui rend son tour avec un usage donné, puis, s'il y en a, ses tours suivants. `leve` : l'appel lève une erreur sans
+ * statut (la connexion perdue) ; `statut` : l'erreur d'API que Bedrock rend sous ce statut ; `muet` : l'appel ne répond jamais.
+ * Les options de chaque appel (le second argument de `messages.create`) se relèvent dans `optionsDesAppels`.
+ */
 function modeleQuiRend(monde: Monde, tours: readonly Record<string, unknown>[]) {
   let tour = 0
-  monde.modele = (demande) => {
+  monde.modele = (demande, options) => {
     ;(monde.notes.demandesAuModele ??= []).push(demande)
+    // La taille de la demande à l'instant de l'appel : la fonction allonge ensuite le fil qu'elle porte (un tour d'outils).
+    ;(monde.notes.octetsDesDemandes ??= []).push(Buffer.byteLength(JSON.stringify(demande), 'utf8'))
+    ;(monde.notes.optionsDesAppels ??= []).push(options ?? null)
     const rendu = tours[Math.min(tour, tours.length - 1)]
     tour += 1
     if (rendu.leve) throw new Error(String(rendu.leve))
+    if (typeof rendu.statut === 'number') throw new ErreurApiModele(rendu.statut, 'panne fictive de Bedrock')
+    if (rendu.muet) return new Promise(() => {})
     return rendu
   }
 }
@@ -3484,6 +3493,27 @@ const TOUR_D_OUTILS = { content: [{ type: 'tool_use', id: 'outil-0', name: 'resu
 
 /** Ce que le journal porte, ligne par ligne : le cabinet, le dossier, le compte, les tokens. */
 const journalLu = (m: Monde) => lignesDuJournal(m).map((l) => [l.cabinet_id, l.dossier_id, l.compte, l.tokens_entree, l.tokens_sortie])
+
+/**
+ * La ligne d'un appel qui ne rend pas son décompte (ASSIST1-Q1 (A)), jugée contre la demande que le modèle a reçue : sa sortie
+ * au `max_tokens` de la demande ; son entrée, au moins les octets UTF-8 de la demande et, après un appel noté, ce que cet appel
+ * a noté (entrée et sortie) — jamais un minorant ; et pas une valeur sans rapport avec elle (la borne de la table, dix fois les
+ * octets), qui bloquerait le cabinet sur un seul appel perdu.
+ */
+function aSaBorne(m: Monde, rang: number, precedent: readonly [number, number] | null, quoi: 'les deux' | 'l’entrée' = 'les deux'): string[] {
+  const ligne = journalLu(m)[rang]
+  const demande = (m.notes.demandesAuModele ?? [])[rang] as { max_tokens?: unknown } | undefined
+  const octets = (m.notes.octetsDesDemandes ?? [])[rang]
+  if (!ligne || !demande || typeof octets !== 'number') return [`l'appel ${rang + 1} n'a pas de ligne au journal, ou pas de demande : ${JSON.stringify(journalLu(m))}`]
+  const [entree, sortie] = [Number(ligne[3]), Number(ligne[4])]
+  const avant = precedent ? precedent[0] + precedent[1] : 0
+  return [
+    ...(quoi === 'l’entrée' || sortie === demande.max_tokens ? [] : [`la sortie notée (${sortie}) n'est pas le max_tokens de la demande (${String(demande.max_tokens)})`]),
+    ...(entree >= octets ? [] : [`l'entrée notée (${entree}) est sous les octets de la demande (${octets})`]),
+    ...(entree >= avant ? [] : [`l'entrée notée (${entree}) est sous ce que l'appel d'avant a noté (${avant})`]),
+    ...(entree <= 2 * Math.max(octets, avant) + 10_000 ? [] : [`l'entrée notée (${entree}) n'a plus de rapport avec la demande (${octets} octets)`]),
+  ]
+}
 
 // LE JOURNAL QUE LA FONCTION TIENT, LA CONSTANTE LEVÉE (ASSIST-Q1 (A)) : ce que chaque appel au modèle consomme, noté après sa
 // réponse, quelle qu'en soit l'issue ; et l'écriture qui échoue. Ces scénarios ne se jouent que la constante levée (en mémoire,
@@ -3530,14 +3560,95 @@ function scenariosDuJournal(): Scenario[] {
         verifier: attendre(Array.from({ length: 8 }, () => [ID.cabinet, D, chef, 300, 30])),
       },
     },
+    // L'APPEL QUI NE REND PAS SON DÉCOMPTE (ASSIST1-Q1 (A)) : noté à sa borne supérieure (`aSaBorne`), jamais à zéro ni pas du
+    // tout ; un refus d'avant le modèle, jamais.
     {
-      nom: 'un tour noté, puis un appel qui ne rend rien (une erreur) : le premier reste noté, le second n’a rien à noter (ASSIST-Q1)',
+      nom: 'un tour noté, puis un appel qui ne rend rien (la connexion perdue, sans statut) : le premier noté, le second à sa borne supérieure (ASSIST-Q1)',
       preparer: (m) => { journalTenu(m); modeleQuiRend(m, [TOUR_D_OUTILS, { leve: 'connexion perdue' }]) },
       requete: question,
-      attendu: { statut: 500, depenses: ['modèle', NOTE_AU_JOURNAL, 'modèle'], verifier: attendre([[ID.cabinet, D, chef, 300, 30]]) },
+      attendu: {
+        statut: 500, depenses: ['modèle', NOTE_AU_JOURNAL, 'modèle', NOTE_AU_JOURNAL],
+        verifier: (_r, m) => [
+          ...(JSON.stringify(journalLu(m)[0]) === JSON.stringify([ID.cabinet, D, chef, 300, 30]) ? [] : [`le premier appel : ${JSON.stringify(journalLu(m)[0])}`]),
+          ...(journalLu(m).length === 2 && JSON.stringify(journalLu(m)[1].slice(0, 3)) === JSON.stringify([ID.cabinet, D, chef]) ? [] : [`le journal : ${JSON.stringify(journalLu(m))}`]),
+          ...aSaBorne(m, 1, [300, 30]),
+        ],
+      },
     },
     {
-      nom: 'une consommation hors des bornes : notée à ses bornes, jamais négative, un nombre illisible à zéro (ASSIST-Q1)',
+      nom: 'un appel interrompu à son délai (le filet de 22 s, aucune réponse) : noté à sa borne supérieure, la question n’y passe pas (ASSIST-Q1)',
+      preparer: (m) => { journalTenu(m); m.minuteriesImmediates = true; m.sensibles.push(QUESTION.message); modeleQuiRend(m, [{ muet: true }]) },
+      requete: question,
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['modèle', NOTE_AU_JOURNAL],
+        verifier: (_r, m) => [...(journalLu(m).length === 1 ? [] : [`le journal : ${JSON.stringify(journalLu(m))}`]), ...aSaBorne(m, 0, null)],
+      },
+    },
+    ...[408, 424, 500, 503].map((statut): Scenario => ({
+      nom: `une erreur de Bedrock d’après l’envoi (${statut}) : notée à sa borne supérieure (ASSIST-Q1)`,
+      preparer: (m) => { journalTenu(m); modeleQuiRend(m, [{ statut }]) },
+      requete: question,
+      attendu: {
+        // « Erreur Claude (<statut>) : … » : le statut de Bedrock dans le texte de la fonction, d'hier.
+        statut: 502, depenses: ['modèle', NOTE_AU_JOURNAL],
+        verifier: (_r, m) => [...(journalLu(m).length === 1 ? [] : [`le journal : ${JSON.stringify(journalLu(m))}`]), ...aSaBorne(m, 0, null)],
+      },
+    })),
+    ...[400, 401, 403, 404, 413, 429].map((statut): Scenario => ({
+      nom: `un refus de Bedrock d’avant le modèle (${statut}) : rien de noté (ASSIST-Q1)`,
+      preparer: (m) => { journalTenu(m); modeleQuiRend(m, [{ statut }]) },
+      requete: question,
+      attendu: { statut: 502, depenses: ['modèle'], verifier: attendre([]) },
+    })),
+    {
+      nom: 'un tour noté, puis un refus d’avant le modèle (429) : le premier noté, le refus rien (ASSIST-Q1)',
+      preparer: (m) => { journalTenu(m); modeleQuiRend(m, [TOUR_D_OUTILS, { statut: 429 }]) },
+      requete: question,
+      attendu: { statut: 502, depenses: ['modèle', NOTE_AU_JOURNAL, 'modèle'], verifier: attendre([[ID.cabinet, D, chef, 300, 30]]) },
+    },
+    {
+      nom: 'le tour d’après une longue réflexion, interrompu : sa borne compte ce que l’appel d’avant a noté, entrée et sortie (ASSIST-Q1)',
+      preparer: (m) => {
+        journalTenu(m)
+        modeleQuiRend(m, [{ ...TOUR_D_OUTILS, usage: { input_tokens: 2_000_000, output_tokens: 8_000 } }, { leve: 'connexion perdue' }])
+      },
+      requete: question,
+      attendu: {
+        statut: 500, depenses: ['modèle', NOTE_AU_JOURNAL, 'modèle', NOTE_AU_JOURNAL],
+        verifier: (_r, m) => [...(journalLu(m).length === 2 ? [] : [`le journal : ${JSON.stringify(journalLu(m))}`]), ...aSaBorne(m, 1, [2_000_000, 8_000])],
+      },
+    },
+    {
+      nom: 'une tentative par appel : le client ne retente pas de lui-même, chaque appel garde son délai (ASSIST-Q1)',
+      preparer: (m) => { journalTenu(m); modeleQuiRend(m, [TOUR_D_OUTILS, reponseModele('Rien à signaler.')]) },
+      requete: question,
+      attendu: {
+        statut: 200, depenses: ['modèle', NOTE_AU_JOURNAL, 'modèle', NOTE_AU_JOURNAL],
+        verifier: (_r, m) => {
+          const options = JSON.stringify(m.notes.optionsDesAppels ?? [])
+          return options === JSON.stringify([{ timeout: 20_000, maxRetries: 0 }, { timeout: 20_000, maxRetries: 0 }]) ? [] : [`les options des appels : ${options}`]
+        },
+      },
+    },
+    {
+      nom: 'la borne d’un appel interrompu non notée : le journal de la fonction le dit sous son code, sans valeur (ASSIST-Q1)',
+      preparer: (m) => {
+        journalTenu(m); modeleQuiRend(m, [{ leve: 'connexion perdue' }])
+        m.sensibles.push(D, chef, QUESTION.message)
+        m.pannes.push({ table: JOURNAL, operation: 'insert', erreur: { message: `Key (dossier_id)=(${D}) délai dépassé`, code: '57014' } })
+      },
+      requete: question,
+      attendu: {
+        statut: 500, depenses: ['modèle', NOTE_AU_JOURNAL],
+        verifier: (r, m) => [
+          ...(m.journaux.some((j) => j.texte.includes('n\'a pas pu être notée (57014)')) ? [] : ['le refus n’est pas dit au journal, sous son code']),
+          ...(m.journaux.some((j) => j.texte.includes('délai dépassé')) ? ['le message de la base recopié au journal'] : []),
+          ...attendre([])(r, m),
+        ],
+      },
+    },
+    {
+      nom: 'une consommation hors des bornes : notée à ses bornes, jamais négative ; un nombre illisible à la borne supérieure de son appel (ASSIST-Q1)',
       preparer: (m) => {
         journalTenu(m)
         modeleQuiRend(m, [
@@ -3548,7 +3659,31 @@ function scenariosDuJournal(): Scenario[] {
       requete: question,
       attendu: {
         statut: 200, depenses: ['modèle', NOTE_AU_JOURNAL, 'modèle', NOTE_AU_JOURNAL],
-        verifier: attendre([[ID.cabinet, D, chef, 0, 1_000_000], [ID.cabinet, D, chef, 10_000_000, 0]]),
+        verifier: (_r, m) => {
+          const [premier, second] = journalLu(m)
+          return [
+            // L'entrée de -5 ne se lit pas : la borne de son appel, la sortie rendue à la borne de la table.
+            ...(premier?.[4] === 1_000_000 ? [] : [`la sortie du premier appel : ${JSON.stringify(premier)}`]),
+            ...aSaBorne(m, 0, null, 'l’entrée'),
+            // L'entrée rendue à la borne de la table ; la sortie « 40 », une chaîne, ne se lit pas : le max_tokens de la demande.
+            ...(JSON.stringify(second) === JSON.stringify([ID.cabinet, D, chef, 10_000_000, 8192]) ? [] : [`le second appel : ${JSON.stringify(second)}`]),
+          ]
+        },
+      },
+    },
+    {
+      nom: 'une réponse illisible après son décompte (son contenu n’est pas une liste) : notée une fois, sur ce qu’elle a rendu (ASSIST-Q1)',
+      preparer: (m) => { journalTenu(m); modeleQuiRend(m, [{ content: 'pas une liste', stop_reason: 'end_turn', usage: { input_tokens: 120, output_tokens: 40 } }]) },
+      requete: question,
+      attendu: { statut: 500, depenses: ['modèle', NOTE_AU_JOURNAL], verifier: attendre([[ID.cabinet, D, chef, 120, 40]]) },
+    },
+    {
+      nom: 'une réponse sans décompte : notée à la borne supérieure de son appel, jamais à zéro (ASSIST-Q1)',
+      preparer: (m) => { journalTenu(m); modeleQuiRend(m, [{ content: [{ type: 'text', text: 'Rien à signaler.' }], stop_reason: 'end_turn' }]) },
+      requete: question,
+      attendu: {
+        statut: 200, depenses: ['modèle', NOTE_AU_JOURNAL],
+        verifier: (_r, m) => [...(journalLu(m).length === 1 ? [] : [`le journal : ${JSON.stringify(journalLu(m))}`]), ...aSaBorne(m, 0, null)],
       },
     },
     {

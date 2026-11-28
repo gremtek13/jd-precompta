@@ -3586,6 +3586,35 @@ function balanceDesComptes(
 // ne pas savoir ce qui est consommé interdit d'engager une dépense. Le dossier retiré pendant la question (sa clé étrangère,
 // 23503) n'empêche rien : la consommation se note sans lui, celle du cabinet.
 //
+// L'APPEL QUI NE REND PAS SON DÉCOMPTE (ASSIST1-Q1 (A), tranchée par le cabinet le 28/11/2026). Un appel que la fonction
+// abandonne — son délai dépassé (le filet de 22 s, celui de 20 s du client), la connexion perdue, une erreur sans statut, un
+// statut d'après l'envoi (408 et 424 : le modèle a tourné ; 5xx : on ne sait pas) — a pu être facturé par Bedrock sans rien
+// rendre, et une réponse peut rendre un nombre qui ne se lit pas : l'un et l'autre se notent à leur BORNE SUPÉRIEURE, jamais à
+// zéro, jamais pas du tout. Un appel n'est tenu pour refusé avant le modèle, et ne se note pas, que sur une PREUVE : un statut
+// que Bedrock rend avant toute inférence (`STATUTS_REFUSES_AVANT_LE_MODELE`, d'après la référence de l'API InvokeModel
+// d'Amazon Bedrock : 400 ValidationException et ServiceQuotaExceededException, 403 AccessDeniedException, 404
+// ResourceNotFoundException, 429 ThrottlingException et ModelNotReadyException ; 401 et 413, les refus du SDK). Se tromper
+// vers le haut bloque un peu tôt ; vers le bas, une dépense passerait le plafond.
+//
+// LA BORNE (`borneDeLAppel`). La sortie : le `max_tokens` de la demande, que le modèle ne dépasse jamais, réflexion comprise
+// (la documentation d'Anthropic : `max_tokens` borne toute la sortie, et la réflexion facturée est celle produite). L'entrée :
+// la plus grande de deux bornes, plus `MARGE_DE_L_API` —
+//   - les OCTETS de la demande en UTF-8 (le corps que le client envoie, à quelques octets près), sous la plus longue de ses
+//     formes de normalisation Unicode : un jeton couvre au moins un octet du texte qu'il code (les jetons de Claude sont des
+//     paires d'octets ; l'analyseur qu'Anthropic a publié pour ses premiers modèles normalise en NFKC, et rien de ce qu'il a
+//     publié depuis ne dit le contraire) ; le corps porte tout le texte que le modèle reçoit, et sa syntaxe (clés, guillemets,
+//     accolades, échappements), qu'il ne reçoit pas ;
+//   - au deuxième appel d'une question et aux suivants, l'entrée et la sortie que l'appel d'avant a notées (rendues, ou leurs
+//     bornes), plus les octets de ce que la demande a reçu depuis : la réflexion d'un tour d'outils repasse au modèle sous une
+//     signature chiffrée dont la taille ne suit pas son texte, mais elle était une sortie de l'appel d'avant ;
+//   - la marge : ce que l'API ajoute hors du corps, le prompt d'outils (346 jetons en `tool_choice` auto pour les modèles
+//     Claude 4, documentation d'Anthropic sur l'usage des outils) et les marques de rôle de chaque tour.
+// Une borne qui passe celle de la table s'y note, comme un nombre rendu.
+//
+// UNE TENTATIVE PAR APPEL. Le client retente deux fois de lui-même (un délai, une connexion perdue, 408, 409, 429, 5xx) :
+// chaque tentative envoyée peut se facturer, et la réponse ne rend que la dernière. La constante levée, `maxRetries: 0` : un
+// appel est une tentative, comptée ou bornée ; une question qui échoue se repose.
+//
 // LE DRAPEAU. Baissée tant que la migration n'est pas en base : la fonction d'hier, à l'octet — elle ne lit ni n'écrit le
 // journal. `CONSOMMATION_TENUE_PAR_LA_FONCTION` redit celle de src/lib/consommationDeLAssistant.ts (agentComptableConsommation.test.ts
 // rougit si elles divergent), qui ne se lève qu'avec elle, après la migration, la fonction déployée avant le navigateur.
@@ -3593,6 +3622,9 @@ const CONSOMMATION_TENUE_PAR_LA_FONCTION = false
 
 const BORNE_DES_TOKENS_D_ENTREE = 10_000_000
 const BORNE_DES_TOKENS_DE_SORTIE = 1_000_000
+
+const STATUTS_REFUSES_AVANT_LE_MODELE: ReadonlySet<number> = new Set([400, 401, 403, 404, 413, 429])
+const MARGE_DE_L_API = 1_024
 
 const REFUS_CONSOMMATION_NON_NOTEE = "La consommation d'un appel à l'assistant n'a pas pu être notée : il s'arrête avant d'engager un nouvel appel, que le plafond du cabinet ne compterait pas. Réessaie dans un instant."
 
@@ -3603,10 +3635,59 @@ interface Consommateur {
   compte: string
 }
 
-/** Un nombre de tokens tel que la table le borne : un entier de 0 à sa borne ; ce qui ne se lit pas vaut 0. */
-function tokensBornes(valeur: unknown, borne: number): number {
-  if (typeof valeur !== "number" || !Number.isFinite(valeur) || valeur <= 0) return 0
-  return Math.min(Math.floor(valeur), borne)
+/** Ce qu'un appel consomme, en tokens d'entrée et de sortie : rendu par le modèle, ou sa borne. */
+interface Tokens {
+  entree: number
+  sortie: number
+}
+
+/** L'appel d'avant d'une question : ce qui en a été noté, et combien de messages sa demande portait. */
+interface AppelNote extends Tokens {
+  messages: number
+}
+
+/** Un nombre de tokens tel que la table le borne : un entier de 0 à sa borne. */
+function tokensBornes(valeur: number, borne: number): number {
+  return Math.min(Math.max(Math.floor(valeur), 0), borne)
+}
+
+/** Un nombre que le modèle a rendu : un nombre fini, positif ou nul. Le reste ne se lit pas. */
+function nombreRendu(valeur: unknown): valeur is number {
+  return typeof valeur === "number" && Number.isFinite(valeur) && valeur >= 0
+}
+
+const ENCODEUR_UTF8 = new TextEncoder()
+
+/** Les octets UTF-8 d'une valeur envoyée en JSON, sous la plus longue de ses formes : brute, NFC, NFD, NFKC, NFKD. */
+function octetsEnvoyes(valeur: unknown): number {
+  const texte = JSON.stringify(valeur) ?? ""
+  const formes = [texte, ...(["NFC", "NFD", "NFKC", "NFKD"] as const).map((forme) => texte.normalize(forme))]
+  return Math.max(...formes.map((forme) => ENCODEUR_UTF8.encode(forme).length))
+}
+
+/** La borne supérieure d'un appel au modèle (voir LA BORNE) : jamais moins que ce qu'il a pu consommer. */
+function borneDeLAppel(demande: { max_tokens: number; messages: unknown[] }, precedent: AppelNote | null): Tokens {
+  const parLesOctets = octetsEnvoyes(demande)
+  const parLAppelPrecedent = precedent === null ? 0
+    : precedent.entree + precedent.sortie + octetsEnvoyes(demande.messages.slice(precedent.messages))
+  return { entree: Math.max(parLesOctets, parLAppelPrecedent) + MARGE_DE_L_API, sortie: demande.max_tokens }
+}
+
+/** Ce que le journal note d'un appel : chaque nombre que le modèle a rendu, sa borne pour un nombre qui ne se lit pas. */
+function tokensDeLAppel(usage: unknown, borne: () => Tokens): Tokens {
+  const lu = usage && typeof usage === "object" ? usage as Record<string, unknown> : {}
+  let calculee: Tokens | null = null
+  const laBorne = () => (calculee ??= borne())
+  return {
+    entree: tokensBornes(nombreRendu(lu.input_tokens) ? lu.input_tokens : laBorne().entree, BORNE_DES_TOKENS_D_ENTREE),
+    sortie: tokensBornes(nombreRendu(lu.output_tokens) ? lu.output_tokens : laBorne().sortie, BORNE_DES_TOKENS_DE_SORTIE),
+  }
+}
+
+/** L'erreur d'un appel au modèle est-elle un refus d'avant toute inférence ? Seulement sur un statut qui le prouve. */
+function refuseAvantLeModele(erreur: unknown): boolean {
+  const statut = erreur instanceof Anthropic.APIError ? (erreur as { status?: unknown }).status : undefined
+  return typeof statut === "number" && STATUTS_REFUSES_AVANT_LE_MODELE.has(statut)
 }
 
 /** Le code d'une erreur de la base, s'il en a la forme (SQLSTATE ou PostgREST) : rien d'autre ne part au journal. */
@@ -3615,15 +3696,14 @@ function codeDeLErreur(erreur: unknown): string {
   return typeof code === "string" && /^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(code) ? code : "sans code"
 }
 
-/** Note la consommation d'un appel au modèle, ce qu'il a rendu ; vrai si la ligne est écrite. Ne lève jamais. */
-async function noterConsommation(admin: ReturnType<typeof createClient>, qui: Consommateur, usage: unknown): Promise<boolean> {
-  const lu = usage && typeof usage === "object" ? usage as Record<string, unknown> : {}
+/** Note la consommation d'un appel au modèle (`tokensDeLAppel`) ; vrai si la ligne est écrite. Ne lève jamais. */
+async function noterConsommation(admin: ReturnType<typeof createClient>, qui: Consommateur, tokens: Tokens): Promise<boolean> {
   const ligne = {
     cabinet_id: qui.cabinetId,
     dossier_id: qui.dossierId as string | null,
     compte: qui.compte,
-    tokens_entree: tokensBornes(lu.input_tokens, BORNE_DES_TOKENS_D_ENTREE),
-    tokens_sortie: tokensBornes(lu.output_tokens, BORNE_DES_TOKENS_DE_SORTIE),
+    tokens_entree: tokens.entree,
+    tokens_sortie: tokens.sortie,
   }
   let erreur: unknown = null
   try {
@@ -5960,6 +6040,10 @@ Règles impératives :
   // Qui consomme (bloc CONSOMMATION) : le cabinet du dossier, le dossier, le compte de la session — lus avant le premier appel.
   const consommateur: Consommateur = { cabinetId: dossierRow.cabinet_id as string, dossierId, compte: callerData.user.id }
   let consommationNonNotee = false
+  // L'appel d'avant de la question, tel qu'il a été noté : la borne de l'appel suivant en part (bloc CONSOMMATION, ASSIST1-Q1).
+  let appelPrecedent: AppelNote | null = null
+  // La borne de l'appel au modèle en vol, le temps qu'il rende sa réponse : une erreur qui tombe alors vient de lui (le `catch`).
+  let appelEnVol: (() => Tokens) | null = null
 
   try {
     // Identifiants passés explicitement (plutôt que de compter sur la chaîne de résolution AWS
@@ -5991,28 +6075,34 @@ Règles impératives :
       // de rendre la main normalement, un simple timer JS peut ne jamais se déclencher — ce second
       // filet passe par le client HTTP du SDK lui-même (AbortController), plus susceptible d'interrompre
       // une connexion réellement bloquée.
+      // La demande, gardée : si l'appel ne rend pas son décompte, sa borne se compte sur elle (bloc CONSOMMATION, ASSIST1-Q1).
+      const demande = {
+        model: MODEL,
+        max_tokens: 8192,
+        system: systemPrompt,
+        tools: TOOLS,
+        thinking: { type: "adaptive" },
+        output_config: { effort: "high" },
+        messages,
+      }
+      const borne = () => borneDeLAppel(demande, appelPrecedent)
+      appelEnVol = borne
       const response = await avecTimeout(
-        client.messages.create(
-          {
-            model: MODEL,
-            max_tokens: 8192,
-            system: systemPrompt,
-            tools: TOOLS,
-            thinking: { type: "adaptive" },
-            output_config: { effort: "high" },
-            messages,
-          },
-          { timeout: 20_000 },
-        ),
+        // La constante levée, une seule tentative par appel (bloc CONSOMMATION) : chacune se compte.
+        client.messages.create(demande, CONSOMMATION_TENUE_PAR_LA_FONCTION ? { timeout: 20_000, maxRetries: 0 } : { timeout: 20_000 }),
         22_000,
         "appel Bedrock",
       )
+      appelEnVol = null
       console.log(`[agent-comptable] tour ${tour} : réponse reçue en ${Date.now() - debut} ms, stop_reason=${response.stop_reason}`)
+      // Ce que cet appel a consommé, noté avant toute issue (bloc CONSOMMATION) : la réponse rendue, refusée ou coupée — ce
+      // qu'elle a rendu, la borne d'un nombre qui ne se lit pas.
+      const consomme = CONSOMMATION_TENUE_PAR_LA_FONCTION ? tokensDeLAppel(response?.usage, borne) : null
+      const consommationNotee = consomme ? await noterConsommation(admin, consommateur, consomme) : true
+      if (consomme) appelPrecedent = { ...consomme, messages: messages.length }
+      if (!consommationNotee) consommationNonNotee = true
       usageEntree += response.usage?.input_tokens ?? 0
       usageSortie += response.usage?.output_tokens ?? 0
-      // Ce que cet appel a consommé, noté avant toute issue (bloc CONSOMMATION) : la réponse rendue, refusée ou coupée.
-      const consommationNotee = CONSOMMATION_TENUE_PAR_LA_FONCTION ? await noterConsommation(admin, consommateur, response.usage) : true
-      if (!consommationNotee) consommationNonNotee = true
 
       if (response.stop_reason === "refusal") {
         const categorie = response.stop_details?.category ?? null
@@ -6065,6 +6155,11 @@ Règles impératives :
 
     return json({ error: "L'agent n'a pas pu conclure en un nombre raisonnable d'étapes — reformule ou précise ta question." }, 500)
   } catch (err) {
+    // Un appel au modèle en vol qui ne rend rien — interrompu, coupé, une erreur après l'envoi — se note à sa borne supérieure,
+    // un refus d'avant le modèle jamais (bloc CONSOMMATION, ASSIST1-Q1) ; l'erreur suit ensuite son chemin d'hier.
+    if (CONSOMMATION_TENUE_PAR_LA_FONCTION && appelEnVol && !refuseAvantLeModele(err)) {
+      await noterConsommation(admin, consommateur, tokensDeLAppel(undefined, appelEnVol))
+    }
     // Journalisé explicitement (voir logs de la fonction) : confirme que le bloc catch s'exécute
     // bien, distinct d'un blocage qui empêcherait tout code de reprendre la main après l'appel réseau.
     console.error(`[agent-comptable] erreur attrapée :`, err)

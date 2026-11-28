@@ -55889,3 +55889,18 @@ la frappe aux Justificatifs et dans Écritures (2,5 à 3,7 s, le rendu urgent re
 suivante de la Banque au défilement (≈ 3 s, le coût de 200 lignes), et des calculs de `src/lib` décrits pour l'architecte
 (`encaissementsDuMouvement` cherché par un filtre par mouvement, `etatsDesVentesFacturees`, `analyserEcritures`). Questions : CHARGE-Q1, CHARGE-Q2.
 
+### 28/11/2026 — ASSIST1-Q1 : L'APPEL AU MODÈLE QUI NE REND PAS SON DÉCOMPTE, NOTÉ À SA BORNE SUPÉRIEURE
+
+(Agent architecte ; rien en production, aucun outil de la base ; derrière `CONSOMMATION_TENUE_PAR_LA_FONCTION`, baissée.) ASSIST1-Q1 (A)
+écrite dans `agent-comptable` (bloc CONSOMMATION) : un appel que la fonction abandonne (le filet de 22 s, le délai du client, la
+connexion perdue, une erreur sans statut, 408, 424, 5xx) ou une réponse dont un nombre ne se lit pas se note à sa borne supérieure —
+la sortie au `max_tokens` de la demande ; l'entrée à la plus grande de deux bornes, les octets UTF-8 de la demande sous sa plus longue
+forme Unicode (NFC, NFD, NFKC, NFKD : un jeton couvre au moins un octet) et, au deuxième appel d'une question, l'entrée et la sortie
+notées de l'appel d'avant plus les octets reçus depuis (la réflexion repassée sous une signature chiffrée était une sortie de cet
+appel), plus 1 024 jetons pour le prompt d'outils de l'API (346 documentés). Un refus que Bedrock rend avant toute inférence (400,
+401, 403, 404, 413, 429) ne se note pas : seule une preuve dispense. Une tentative par appel (`maxRetries: 0`) : les deux nouvelles
+tentatives du client, chacune facturable, ne rendaient que la dernière. L'appel en vol se note du `catch` de la fonction, qui ne
+relève rien (une Edge Function ne lève que des `new …`). Dix-neuf scénarios HTTP neufs ou repris, onze rouges sur la source
+d'avant (les sept refus d'avant le modèle et la réponse illisible après son décompte, verts avant, gardent le côté du trop) ;
+treize défauts plantés, neufs ou repris, tombent ; la constante baissée, les empreintes de l'assistant inchangées. ASSIST1-Q2 (A) : le journal gardé avec le cabinet, sans purge (RGPD.md,
+§ 5) ; ASSIST1-Q3 (B) : le plafond relu une fois par question, l'état préparé. Question : ASSIST1Q1-Q1 (les nouvelles tentatives).

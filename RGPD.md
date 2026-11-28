@@ -279,6 +279,9 @@ l'application devrait choisir seule.
   durées, et ça l'est au sens de la minimisation (le texte OCR, ci-dessus).
 - **Dossier « conservé »** (INAL5, préparée le 11/11/2026) : gardé jusqu'au 31/12 de la 10ᵉ année après son dernier exercice
   validé (L102 B), sans ajout ni suppression avant (sauf super-administrateur) ; au terme, rien ne se purge seul (§8).
+- **Journal de consommation de l'assistant** (ASSIST-Q1, §2 ; ASSIST1-Q2 (A), décision du cabinet du 28/11/2026) : aucun texte,
+  gardé avec le cabinet — il part avec lui —, sans purge ; sa durée se revoit avec celle de l'historique de l'assistant
+  (`agent_conversations`), qui n'en a pas.
 
 ---
 
