@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import { estOuvert } from '../../lib/modulesDuCabinet'
 import { createPortal } from 'react-dom'
@@ -35,6 +35,8 @@ import { propositionsDuReleve } from '../../lib/propositionsDuReleve'
 import { EnTeteTriable, SelecteurDeTri } from '../../components/EnTeteTriable'
 import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
 import { useTriDuTableau } from '../../lib/useTriDuTableau'
+import { useTranchesDuTableau } from '../../lib/useTranchesDuTableau'
+import SuiteDuTableau from '../../components/SuiteDuTableau'
 import { controlerSolde, phraseDesSoldes, phraseDuReleveQuiNeBouclePas } from '../../lib/soldeReleve'
 import {
   colonneDeLaDateDeValeurDuReleve, decoderReleve, lireReleveOfxQif, NOM_DU_FORMAT, phraseDesSensDouteux, phraseDuSoldeAnnonce,
@@ -288,6 +290,9 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   const [moisFilter, setMoisFilter] = useState<'tous' | number>('tous')
   useEffect(() => { setMoisFilter('tous') }, [anneeFilter])
   const [recherche, setRecherche] = useState('')
+  // LA RECHERCHE DIFFÉRÉE (28/11/2026, outils/captures/charge.mjs) : le champ suit la frappe, la liste filtrée la suit dans un rendu
+  // que React peut interrompre — une année entière ne fige plus le champ à chaque lettre. Elle ne filtre toujours que l'AFFICHAGE.
+  const rechercheDifferee = useDeferredValue(recherche)
   // Le tri choisi d'un clic sur un en-tête (16/11/2026) : l'affichage seul, remis à l'ordre d'origine au changement de dossier.
   const { tri: triMouvements, trierPar: trierMouvementsPar, choisirTri: choisirTriMouvements } = useTriDuTableau(dossierId)
   const [rapprochementAuto, setRapprochementAuto] = useState(false)
@@ -774,7 +779,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       && gardeParLeFiltre(envoisDuClient, filtreProposes, proposesParLeClient, l.id),
   )
   const filtered = avantRecherche.filter((l) =>
-    correspondALaRecherche([l.libelle, l.montant, l.date, formatDate(l.date)], recherche),
+    correspondALaRecherche([l.libelle, l.montant, l.date, formatDate(l.date)], rechercheDifferee),
   )
   // LE TRI CHOISI PAR UN CLIC SUR UN EN-TÊTE (16/11/2026) : il ordonne les lignes dessinées et le « précédent / suivant »
   // de la fiche d'un mouvement, rien d'autre — les lots, les totaux et le compteur restent sur les listes d'avant.
@@ -1950,6 +1955,9 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // suivant : « Suivant » mène à celui-là, et on enchaîne sans revenir à la liste.
   const rangAffiche = ligneOuverte ? affiches.findIndex((l) => l.id === ligneOuverte.id) : -1
   const rangRepere = rangAffiche !== -1 ? rangAffiche : mouvementOuvert?.rang ?? -1
+  // Le RENDU par tranches (lib/useTranchesDuTableau.ts) : `affiches` reste entière pour la fiche, les lots et les comptes ;
+  // seules ses premières lignes se rendent, le mouvement ouvert toujours compris.
+  const tranches = useTranchesDuTableau(affiches, dossierId, mouvementVisible ? rangAffiche : -1)
   const rangPrecedent = rangRepere - 1
   const rangSuivant = rangAffiche !== -1 ? rangAffiche + 1 : rangRepere
   const navigationMouvement = {
@@ -2612,7 +2620,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
                 </tr>
               </thead>
               <tbody>
-                {affiches.map((l, rang) => {
+                {tranches.visibles.map((l, rang) => {
                   const piecePayee = l.piece_id ? piecesParId.get(l.piece_id) : null
                   const pastillesPaiement = pastillesDePaiement(piecesPayeesPar(l, reglementsParLigne.get(l.id) ?? []), restesAPayer, payeesEnTrop, l.reglement_groupe)
                   const cotisationPayee = l.cotisation_id ? cotisationsParId.get(l.cotisation_id) : null
@@ -2730,6 +2738,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
                 })}
               </tbody>
             </table>
+            <SuiteDuTableau restantes={tranches.restantes} afficherLaSuite={tranches.afficherLaSuite} sentinelle={tranches.sentinelle} />
           </div>
         )}
       </div>

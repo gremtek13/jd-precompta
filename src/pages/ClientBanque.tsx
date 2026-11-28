@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { estOuvert } from '../lib/modulesDuCabinet'
 import { useAuth } from '../context/AuthContext'
@@ -11,6 +11,8 @@ import { correspondALaRecherche } from '../lib/recherche'
 import { EnTeteTriable, SelecteurDeTri } from '../components/EnTeteTriable'
 import { trierLignes, type ColonneTriable } from '../lib/triDesTableaux'
 import { useTriDuTableau } from '../lib/useTriDuTableau'
+import { useTranchesDuTableau } from '../lib/useTranchesDuTableau'
+import SuiteDuTableau from '../components/SuiteDuTableau'
 import { deposerFichier } from '../lib/depot'
 import {
   anneesDuReleve, argumentsDeLaPrecision, argumentsDeProposer, argumentsDeRetirer, attendUnePiece, auteurPourLeClient,
@@ -243,6 +245,9 @@ export default function ClientBanque() {
   const [filtre, setFiltre] = useState<FiltreEtat>('tous')
   const [filtreCompte, setFiltreCompte] = useState<FiltreDeCompte>('tous')
   const [recherche, setRecherche] = useState('')
+  // LA RECHERCHE DIFFÉRÉE (28/11/2026, outils/captures/charge.mjs) : le champ suit la frappe, la liste la suit dans un rendu que
+  // React peut interrompre. Elle ne filtre toujours que l'AFFICHAGE.
+  const rechercheDifferee = useDeferredValue(recherche)
   const [ouvert, setOuvert] = useState<string | null>(null)
   const [retour, setRetour] = useState<Retour | null>(null)
   // UN verrou pour les trois gestes : ils relisent tous le même relevé, et un geste parti pendant la relecture d'un autre
@@ -387,6 +392,7 @@ export default function ClientBanque() {
           filtreCompte={filtreCompte}
           onFiltreCompte={setFiltreCompte}
           recherche={recherche}
+          rechercheDifferee={rechercheDifferee}
           onRecherche={setRecherche}
           ouvert={ouvert}
           onOuvrir={setOuvert}
@@ -424,6 +430,8 @@ interface ProprietesReleve {
   filtreCompte: FiltreDeCompte
   onFiltreCompte: (c: FiltreDeCompte) => void
   recherche: string
+  /** La recherche telle que la liste la suit (différée) ; `recherche` reste celle du champ. */
+  rechercheDifferee: string
   onRecherche: (r: string) => void
   ouvert: string | null
   onOuvrir: (id: string | null) => void
@@ -439,11 +447,13 @@ function Releve(p: ProprietesReleve) {
   const { lecture } = p
   // Le tri choisi d'un toucher sur un en-tête (16/11/2026) : l'affichage seul, remis à l'ordre d'origine au changement de dossier.
   const { tri, trierPar, choisirTri } = useTriDuTableau(p.dossierId)
-  const situations = situationsDuReleve(lecture)
-  const solde = soldeAuReleve(lecture.controles)
-  const couverture = couvertureDuReleve(lecture.mouvements)
+  // Calculés une fois par lecture (28/11/2026, outils/captures/charge.mjs) : une frappe dans la recherche ou un toucher sur une
+  // ligne refaisaient tout le relevé. Mêmes fonctions, mêmes entrées.
+  const situations = useMemo(() => situationsDuReleve(lecture), [lecture])
+  const solde = useMemo(() => soldeAuReleve(lecture.controles), [lecture.controles])
+  const couverture = useMemo(() => couvertureDuReleve(lecture.mouvements), [lecture.mouvements])
   // Les comptes bancaires (MCB7) : `un`, l'écran d'hier ; `comptes`, chacun nommé ; `retenue`, rien par compte ni aucun geste.
-  const banque = banqueParCompte(lecture.comptes, lecture.mouvements, lecture.controles)
+  const banque = useMemo(() => banqueParCompte(lecture.comptes, lecture.mouvements, lecture.controles), [lecture.comptes, lecture.mouvements, lecture.controles])
   const comptesNommes = banque.etat === 'comptes' ? banque.comptes : null
   const gestesRetenus = banque.etat === 'retenue'
   const filtreCompte = filtreDeCompteValide(p.filtreCompte, banque)
@@ -470,7 +480,7 @@ function Releve(p: ProprietesReleve) {
   const affiches = filtres.filter((m) => {
     const s = etatDe(m)
     return correspondALaRecherche([formatDate(m.date), m.libelle, m.montant, s ? LIBELLE_DE_L_ETAT[s.etat] : null,
-      nomDuCompte.get(m.compte_bancaire_id ?? '') ?? null], p.recherche)
+      nomDuCompte.get(m.compte_bancaire_id ?? '') ?? null], p.rechercheDifferee)
   })
   // LE TRI CHOISI (16/11/2026) : il n'ordonne que les lignes dessinées ; le résumé, les filtres et le compteur restent sur les
   // listes d'avant. Un mouvement dont l'état est tu va en fin, comme toute valeur vide. Le compte, seulement s'il est nommé.
@@ -484,6 +494,9 @@ function Releve(p: ProprietesReleve) {
     { cle: 'etat', libelle: 'État', type: 'rang', valeur: (m) => etatDe(m)?.etat, ordre: Object.keys(LIBELLE_DE_L_ETAT) },
   ]
   const affichesTries = trierLignes(affiches, colonnesTri, tri)
+  // Le RENDU par tranches (lib/useTranchesDuTableau.ts) : le résumé, les filtres et le compteur restent sur les listes entières ;
+  // seules les premières lignes se rendent, le mouvement ouvert toujours compris.
+  const tranches = useTranchesDuTableau(affichesTries, p.dossierId, p.ouvert === null ? -1 : affichesTries.findIndex((m) => m.id === p.ouvert))
   const nomDesPieces = new Map(lecture.pieces.lignes.map((x) => [x.id, x.nom_fichier]))
   const libellePeriode = (periode === 'toutes' ? 'tout ton relevé' : `${periode}`)
     + (filtreCompte === 'tous' ? '' : ` sur le compte « ${nomDuCompte.get(filtreCompte) ?? ''} »`)
@@ -636,7 +649,7 @@ function Releve(p: ProprietesReleve) {
                     </tr>
                   </thead>
                   <tbody>
-                    {affichesTries.map((m) => {
+                    {tranches.visibles.map((m) => {
                       const s = etatDe(m)
                       const estOuvert = p.ouvert === m.id
                       return (
@@ -691,6 +704,7 @@ function Releve(p: ProprietesReleve) {
                     })}
                   </tbody>
                 </table>
+                <SuiteDuTableau restantes={tranches.restantes} afficherLaSuite={tranches.afficherLaSuite} sentinelle={tranches.sentinelle} />
               </div>
             )}
           </div>
@@ -706,7 +720,11 @@ function MonAnnee({ lecture }: { lecture: Lecture }) {
   const [choixCompte, setChoixCompte] = useState<string | null>(null)
   // Le jour de Paris, lu au rendu (jamais au chargement du module) : il borne le mois en cours et le cumul à date.
   const aujourdHui = aujourdHuiAParis()
-  const analyse = analyseDeMaBanque({ mouvements: lecture.mouvements, controles: lecture.controles, comptes: lecture.comptes, aujourdHui })
+  // Calculée une fois par lecture et par jour (28/11/2026) : un toucher ailleurs dans « Ma banque » ne refait plus l'année entière.
+  const analyse = useMemo(
+    () => analyseDeMaBanque({ mouvements: lecture.mouvements, controles: lecture.controles, comptes: lecture.comptes, aujourdHui }),
+    [lecture.mouvements, lecture.controles, lecture.comptes, aujourdHui],
+  )
   const titre = <h3 id="mon-annee-titre" style={{ marginTop: 0 }}>{TITRE_DE_L_ANALYSE}</h3>
   if (analyse.etat === 'muette') {
     return (

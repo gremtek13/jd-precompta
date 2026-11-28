@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { anneeDe, formatDate, formatMoney } from '../../lib/format'
 import { suggererCategorie } from '../../lib/tiersCategories'
@@ -21,6 +21,8 @@ import { correspondALaRecherche } from '../../lib/recherche'
 import { EnTeteTriable, SelecteurDeTri } from '../../components/EnTeteTriable'
 import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
 import { useTriDuTableau } from '../../lib/useTriDuTableau'
+import { useTranchesDuTableau } from '../../lib/useTranchesDuTableau'
+import SuiteDuTableau from '../../components/SuiteDuTableau'
 import type { Categorie, Piece, PieceCommentaire, PieceEcarteeEreporting, SousDossier, TiersCategorie, TiersCategorieCabinet } from '../../lib/types'
 import { chargerCommentaires, commentairesParCible, dernierCommentaire } from '../../lib/commentaires'
 import FichePiece from './FichePiece'
@@ -181,6 +183,9 @@ export default function PiecesTab({
   const validationEnCours = useRef(false)
   const [suppression, setSuppression] = useState<{ fait: number; total: number } | null>(null)
   const [recherche, setRecherche] = useState('')
+  // LA RECHERCHE DIFFÉRÉE (28/11/2026, outils/captures/charge.mjs) : le champ suit la frappe, la liste filtrée la suit dans un rendu
+  // que React peut interrompre — une année entière ne fige plus le champ à chaque lettre. Elle ne filtre toujours que l'AFFICHAGE.
+  const rechercheDifferee = useDeferredValue(recherche)
   // Précisions déposées par le client (et notes du cabinet) sur les pièces — voir lib/commentaires.ts.
   const [commentaires, setCommentaires] = useState<PieceCommentaire[]>([])
   // Identifiants SEULS des pièces dont on a le texte lu : de quoi savoir où proposer « texte lu »
@@ -462,11 +467,14 @@ export default function PiecesTab({
 
   // LES PAIEMENTS PAR LA CAISSE (étape C9b) : aucun le drapeau baissé ; nuls tant que la caisse n'est pas lue en entier pour ce
   // dossier. « Payée en espèces » ne se dit que d'une caisse lue ; la fiche ne propose de reste que sur des paiements tous lus.
-  const paiementsDeLaCaisse = paiementsDeLaLecture(lectureCaisse, dossierId)
+  // CALCULÉS UNE FOIS PAR LECTURE (28/11/2026, outils/captures/charge.mjs) : ces calculs sur le dossier entier se refaisaient à
+  // chaque rendu — une frappe, une case cochée, un tri —, et sur une année réelle ils coûtaient à eux seuls plus que le rendu.
+  // Mêmes fonctions, mêmes entrées : seul le moment du calcul change.
+  const paiementsDeLaCaisse = useMemo(() => paiementsDeLaLecture(lectureCaisse, dossierId), [lectureCaisse, dossierId])
   const payeesEnEspeces = caisseTenue ? piecesPayeesEnEspeces(paiementsDeLaCaisse ?? []) : new Set<string>()
-  const paiementsPourLaFiche = entreesDesPaiements?.complete && paiementsDeLaCaisse !== null
+  const paiementsPourLaFiche = useMemo(() => (entreesDesPaiements?.complete && paiementsDeLaCaisse !== null
     ? paiementsDesPieces(entreesDesPaiements.lignes, entreesDesPaiements.reglements, entreesDesPaiements.encaissees, paiementsDeLaCaisse)
-    : null
+    : null), [entreesDesPaiements, paiementsDeLaCaisse])
   const caisseDeLaFiche: CaisseDeLaPiece | null = caisseTenue && modele !== null
     ? { lecture: lectureCaisse, modele, assujettiTva, paiements: paiementsPourLaFiche, relire: relireLaCaisse }
     : null
@@ -486,11 +494,14 @@ export default function PiecesTab({
   // payée, et le signal en dit plus, jamais moins.
   // Un dossier qui ne tient pas de caisse n'a aucun paiement par elle : ses paiements sont ceux du relevé, lus en entier.
   // Une caisse tenue et pas encore lue en entier : on ne sait pas, et aucune pièce ne se dit payée.
-  const paiementsPourLesDoublons = !entreesDesPaiements?.complete ? null
+  const paiementsPourLesDoublons = useMemo(() => (!entreesDesPaiements?.complete ? null
     : !caisseTenue
       ? paiementsDesPieces(entreesDesPaiements.lignes, entreesDesPaiements.reglements, entreesDesPaiements.encaissees, AUCUN_PAIEMENT_PAR_LA_CAISSE)
-      : paiementsPourLaFiche
-  const doublons = doublonsProbables(pieces, assujettiTva, piecesRegleesPourLesDoublons(paiementsPourLesDoublons))
+      : paiementsPourLaFiche), [entreesDesPaiements, caisseTenue, paiementsPourLaFiche])
+  const doublons = useMemo(
+    () => doublonsProbables(pieces, assujettiTva, piecesRegleesPourLesDoublons(paiementsPourLesDoublons)),
+    [pieces, assujettiTva, paiementsPourLesDoublons],
+  )
   const phraseDesDoublons = (id: string) => {
     const autres = doublons.parPiece.get(id)
     return autres === undefined ? null : phraseDuDoublon(autres, assujettiTva)
@@ -529,9 +540,9 @@ export default function PiecesTab({
   // l'opérateur cesse de croire le suivant.
   // Sur le dossier entier comme ses voisins, jamais sur le filtre affiché : une date fausse range
   // justement la pièce dans un exercice où on ne la cherche pas.
-  const dateImpossibleParPiece = new Map(
+  const dateImpossibleParPiece = useMemo(() => new Map(
     piecesADateImpossible(pieces).map(({ piece, date, borne }) => [piece.id, { date, borne }]),
-  )
+  ), [pieces])
   // Les factures sources de leur vente, lues avec le pont (étape VF6e) : l'exemplaire d'une facture source ne compte nulle
   // part, et son badge « Devise non convertie » se tait comme le point de la Checklist qui y envoie (étape VF6a). Le pont
   // pas encore revenu ou lu en partie, le badge garde la règle d'hier, sur toutes les pièces : il en montre plus que la
@@ -569,12 +580,15 @@ export default function PiecesTab({
   const validationDeLaSelection = selectionDeLaValidation(selectionLue, jugeDeValidation, doublons.parPiece)
   const ecartesDeLaSelection = validationDeLaSelection.ecartees
 
-  const moisSuspectParPiece = new Map<string, string>()
-  for (const trouve of moisEnDoubleSurAbonnement(pieces)) {
-    for (const piece of trouve.pieces) {
-      moisSuspectParPiece.set(piece.id, `Deux échéances « ${trouve.tiers.replace(/\n/g, ' ')} » de ${formatMoney(trouve.montant)} en ${trouve.mois}, aucune en ${trouve.moisProbable} — l'une des deux est probablement de ${trouve.moisProbable}.`)
+  const moisSuspectParPiece = useMemo(() => {
+    const parPiece = new Map<string, string>()
+    for (const trouve of moisEnDoubleSurAbonnement(pieces)) {
+      for (const piece of trouve.pieces) {
+        parPiece.set(piece.id, `Deux échéances « ${trouve.tiers.replace(/\n/g, ' ')} » de ${formatMoney(trouve.montant)} en ${trouve.mois}, aucune en ${trouve.moisProbable} — l'une des deux est probablement de ${trouve.moisProbable}.`)
+      }
     }
-  }
+    return parPiece
+  }, [pieces])
 
   // "À valider" seulement : les pièces à faible confiance d'extraction remontent en premier — ce sont
   // celles qui ont le plus de chances d'avoir un champ faux, donc celles qui méritent d'être regardées
@@ -618,7 +632,7 @@ export default function PiecesTab({
       [p.nom_fichier, p.tiers, categorieLabel(p.categorie_id), p.type_piece, p.date_piece,
        p.date_piece ? formatDate(p.date_piece) : null, p.montant_ttc,
        ...filDeLaPiece(p.id).map((c) => c.texte), ...(marqueParPiece.get(p.id)?.numeros ?? [])],
-      recherche,
+      rechercheDifferee,
     ),
   )
 
@@ -692,7 +706,10 @@ export default function PiecesTab({
   // chose possible maintenant que la liste reste cliquable à côté —, elle ne pourrait plus
   // s'enregistrer, et une mise à jour qui ne touche aucune ligne ne lève rien.
   const ficheVisible = editing !== null && panneauPiece.ouvert && pieces.some((p) => p.id === editing.id)
+  // Le RENDU par tranches (lib/useTranchesDuTableau.ts) : `affichees` reste entière pour la fiche, la sélection et les comptes ;
+  // seules ses premières lignes se rendent, la fiche ouverte toujours comprise.
   const rangOuvert = editing ? affichees.findIndex((p) => p.id === editing.id) : -1
+  const tranches = useTranchesDuTableau(affichees, dossierId, ficheVisible ? rangOuvert : -1)
   const navigationFiche = {
     position: rangOuvert === -1 ? 'Justificatif hors de la liste affichée' : `Justificatif ${rangOuvert + 1} sur ${affichees.length}`,
     precedente: rangOuvert > 0 ? () => ouvrirPiece(affichees[rangOuvert - 1]) : null,
@@ -1286,7 +1303,7 @@ export default function PiecesTab({
                 </tr>
               </thead>
               <tbody>
-                {affichees.map((p) => (
+                {tranches.visibles.map((p) => (
                   <Fragment key={p.id}>
                   <tr className={`clickable${ficheVisible && editing?.id === p.id ? ' ligne-ouverte' : ''}`}>
                     <td className="col-checkbox" onClick={(e) => e.stopPropagation()}>
@@ -1501,6 +1518,7 @@ export default function PiecesTab({
                 ))}
               </tbody>
             </table>
+            <SuiteDuTableau restantes={tranches.restantes} afficherLaSuite={tranches.afficherLaSuite} sentinelle={tranches.sentinelle} />
           </div>
         )}
       </div>

@@ -6,11 +6,14 @@
 //   node outils/captures/vitrine.mjs [filtre]                # images dans outils/captures/sorties/
 //   node outils/captures/debordements.mjs [largeur] …        # ce qui déborde, visite par visite (son en-tête)
 //   node outils/captures/gestes.mjs [largeur]                # les gestes qui ÉCRIVENT, joués et jugés à l'écran (son en-tête)
+//   node outils/captures/charge.mjs [largeur…]               # la charge à l'écran d'une année réelle, CPU ×4 (son en-tête)
 //
 // Le faux Supabase (fauxSupabase.ts) ne fait rien d'une écriture, sauf sous le levier `banc-ecritures` (localStorage, que
 // gestes.mjs pose) : `insert`, `update`, `upsert` et `delete` s'appliquent alors aux lignes servies, le temps de la page, et
 // les fonctions d'écriture du parcours imitent leur effet (`rpcDesGestes`) ; `banc-ecritures-refus` en rend certaines en
-// erreur. Le banc n'est pas la base : ni RLS, ni contrainte, ni refus. `BANC_PORT=5200` sert et visite un second banc à côté
+// erreur. Sous `banc-charge` (que charge.mjs pose), un dossier `d-charge` de plus, à la taille d'une année réelle de praticien
+// (chargeDuBanc.ts), et toute lecture rendue par pages de 1 000 lignes au plus, comme PostgREST. Le banc n'est pas la base : ni RLS,
+// ni contrainte, ni refus. `BANC_PORT=5200` sert et visite un second banc à côté
 // du premier (une autre copie de travail) ; vitrine.mjs reste sur 5199.
 //
 // PIÈGE, payé une fois : ne pas donner au navigateur le mandataire de l'environnement (HTTPS_PROXY).

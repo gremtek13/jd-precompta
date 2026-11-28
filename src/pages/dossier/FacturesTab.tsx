@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import type { ArticleExoneration, FactureEmise, StatutTva, TransmissionFacture } from '../../lib/types'
@@ -18,6 +18,8 @@ import { correspondALaRecherche } from '../../lib/recherche'
 import { EnTeteTriable, SelecteurDeTri } from '../../components/EnTeteTriable'
 import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
 import { useTriDuTableau } from '../../lib/useTriDuTableau'
+import { useTranchesDuTableau } from '../../lib/useTranchesDuTableau'
+import SuiteDuTableau from '../../components/SuiteDuTableau'
 import FactureFormModal from './FactureFormModal'
 import FactureAvoirModal from './FactureAvoirModal'
 import { estUneFactureReprise } from '../../lib/facturesReprises'
@@ -128,6 +130,9 @@ export default function FacturesTab(props: Props) {
   const [loading, setLoading] = useState(true)
   const [anneeFilter, setAnneeFilter] = useState<ValeurAnnee>('toutes')
   const [recherche, setRecherche] = useState('')
+  // LA RECHERCHE DIFFÉRÉE (28/11/2026, outils/captures/charge.mjs) : le champ suit la frappe, la liste la suit dans un rendu que
+  // React peut interrompre. Elle ne filtre toujours que l'AFFICHAGE.
+  const rechercheDifferee = useDeferredValue(recherche)
   // Le tri choisi d'un clic sur un en-tête (16/11/2026) : l'affichage seul, remis à l'ordre d'origine au changement de dossier.
   const { tri, trierPar, choisirTri } = useTriDuTableau(dossierId)
   const [editing, setEditing] = useState<FactureEmise | 'new' | null>(null)
@@ -330,11 +335,14 @@ export default function FacturesTab(props: Props) {
     correspondALaRecherche([
       f.numero, f.tiers_nom, f.statut, f.date_emission, formatDate(f.date_emission), f.montant_ttc,
       ...(ACOMPTES_PREVUS ? [motsDeLaMarque(marqueDeLaFacture(acompteDe(f.id)))] : []),
-    ], recherche),
+    ], rechercheDifferee),
   )
   // LE TRI CHOISI PAR UN CLIC SUR UN EN-TÊTE (16/11/2026) : il n'ordonne que les lignes dessinées — la suite des numéros, les
   // pastilles et les fenêtres lisent `factures` en entier, comme avant.
   const facturesTriees = trierLignes(filtered, COLONNES_DES_FACTURES, tri)
+  // Le RENDU par tranches (lib/useTranchesDuTableau.ts) : la suite des numéros, les pastilles et les fenêtres lisent toujours
+  // `factures` en entier ; seules les premières lignes se dessinent.
+  const tranches = useTranchesDuTableau(facturesTriees, dossierId)
 
   // Le résultat de la suppression est LU : le `load()` qui suit fait bien réapparaître un brouillon
   // refusé, mais sans un mot, sur un geste que l'opérateur vient de CONFIRMER — le réflexe est alors
@@ -654,7 +662,7 @@ export default function FacturesTab(props: Props) {
                     </tr>
                   </thead>
                   <tbody>
-                    {facturesTriees.map((f) => {
+                    {tranches.visibles.map((f) => {
                       const origine = f.facture_origine_id ? factures.find((o) => o.id === f.facture_origine_id) : null
                       const acompte = acompteDe(f.id)
                       const marque = marqueDeLaFacture(acompte)
@@ -813,6 +821,7 @@ export default function FacturesTab(props: Props) {
                     })}
                   </tbody>
                 </table>
+                <SuiteDuTableau restantes={tranches.restantes} afficherLaSuite={tranches.afficherLaSuite} sentinelle={tranches.sentinelle} />
               </div>
             )}
           </div>

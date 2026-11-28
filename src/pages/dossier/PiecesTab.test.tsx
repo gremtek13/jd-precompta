@@ -2628,3 +2628,45 @@ describe('PiecesTab — la fiche demandée par la Vue d’ensemble', () => {
     expect(within(volet()).queryByRole('heading', { level: 2 })).toBeNull()
   })
 })
+
+// LE RENDU PAR TRANCHES (28/11/2026, lib/useTranchesDuTableau.ts) : sur une année réelle, seules les 200 premières lignes de la
+// liste affichée se rendent. Ce qui ne doit JAMAIS suivre la tranche : la sélection, son nombre, « Tout sélectionner » et
+// « précédent / suivant », qui portent sur la liste entière.
+describe('PiecesTab — une année entière se rend par tranches, la sélection et la fiche portent sur toute la liste', () => {
+  const nombreux = () => Array.from({ length: 250 }, (_, i) => piece({
+    id: `p${i}`, tiers: `TIERS ${String(i).padStart(3, '0')}`, date_piece: '2026-03-10', storage_path: `dossier-de-test/p${i}.pdf`,
+  }))
+  const rendues = () => screen.queryAllByText(/^TIERS \d{3}$/, { selector: 'td' }).length
+
+  it('rend 200 lignes, dit le reste, et la suite d’un clic', async () => {
+    poser(nombreux())
+    monter('toutes')
+    await screen.findByText('TIERS 000', { selector: 'td' })
+    expect(rendues()).toBe(200)
+    const suite = screen.getByRole('button', { name: 'Afficher 50 lignes de plus (50 pas encore affichées)' })
+    await act(async () => { fireEvent.click(suite) })
+    expect(rendues()).toBe(250)
+    expect(screen.queryByRole('button', { name: /lignes? de plus/ })).toBeNull()
+  })
+
+  it('« Tout sélectionner » prend les 250 pièces, pas les 200 rendues', async () => {
+    poser(nombreux())
+    monter('toutes')
+    await screen.findByText('TIERS 000', { selector: 'td' })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Tout sélectionner' })) })
+    expect(screen.getByRole('button', { name: 'Valider la sélection (250)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Tout désélectionner' })).toBeTruthy()
+  })
+
+  it('« suivant » depuis la dernière ligne rendue mène à la suivante, rendue avec sa marque', async () => {
+    poser(nombreux())
+    monter('toutes')
+    const derniere = await screen.findByText('TIERS 199', { selector: 'td' })
+    await act(async () => { fireEvent.click(derniere) })
+    const volet = screen.getByRole('complementary', { name: 'Panneau contextuel' })
+    expect(within(volet).getByRole('heading', { level: 2 }).textContent).toBe('Justificatif 200 sur 250')
+    await act(async () => { fireEvent.click(within(volet).getByRole('button', { name: 'Justificatif suivant' })) })
+    expect(within(volet).getByRole('heading', { level: 2 }).textContent).toBe('Justificatif 201 sur 250')
+    expect(screen.getByText('TIERS 200', { selector: 'td' }).closest('tr')!.className).toContain('ligne-ouverte')
+  })
+})

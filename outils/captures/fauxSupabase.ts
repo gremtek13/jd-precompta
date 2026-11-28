@@ -96,6 +96,12 @@ const PIECES_HORS_DE_LA_CAISSE: readonly { dossier_id: string; piece_id: string;
 // accès client) — le banc fait de même —, et `admin_du_dossier` ne lui ouvre que les deux premiers : la liste du cabinet tait
 // le troisième, et son adresse directe dit qu'il ne lui est pas ouvert.
 const MEMBRE_DU_BANC = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-membre') === '1'
+// L'ANNÉE DE CHARGE (levier `banc-charge`, 28/11/2026) : un dossier `d-charge` à la taille d'une année réelle de praticien, et des
+// lectures rendues par pages de 1 000 lignes au plus, comme PostgREST — voir chargeDuBanc.ts et charge.mjs. Sans lui, rien ne change.
+const CHARGE_DU_BANC = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-charge') === '1'
+const LIGNES_PAR_PAGE_DE_POSTGREST = 1000
+let comptesDeCharge: Ligne[] = []
+let dossierDeCharge: string | null = null
 const DOSSIERS_ASSIGNES_AU_MEMBRE = ['d1', 'd7']
 const DOSSIER_DONT_LE_MEMBRE_EST_CLIENT = 'd3'
 
@@ -2354,8 +2360,9 @@ function semerSousLeLevier(): void {
   if (semeSousLeLevier) return
   semeSousLeLevier = true
   const levier = levierDuBanc('banc-comptes')
-  TABLES.comptes_bancaires = levier === '1' ? COMPTES_DU_BANC.map((c) => ({ ...c }))
-    : (TABLES.dossiers ?? []).map((d) => ({ ...COMPTE_PRINCIPAL_DU_BANC, id: `cb-${String(d.id)}-1`, dossier_id: d.id }))
+  TABLES.comptes_bancaires = [...(levier === '1' ? COMPTES_DU_BANC.map((c) => ({ ...c }))
+    : (TABLES.dossiers ?? []).filter((d) => d.id !== dossierDeCharge).map((d) => ({ ...COMPTE_PRINCIPAL_DU_BANC, id: `cb-${String(d.id)}-1`, dossier_id: d.id }))),
+  ...comptesDeCharge.map((c) => ({ ...c }))]
   TABLES.dossiers = (TABLES.dossiers ?? []).map((d) => (d.id === 'd6' ? d : {
     mentions_identite: null, ...d,
     ...(d.id === 'd7' ? { denomination_imprimee: 'ATELIER BERNARD CONSEIL', forme_juridique: '5499', capital: 5000, rcs_ville: 'Lyon', adresse: '4 rue des Tanneurs\n69002 Lyon' } : {}),
@@ -2374,16 +2381,20 @@ function lignesDuBanc(table: string): Ligne[] {
     semerSousLeLevier()
     if (table === 'comptes_bancaires') return TABLES.comptes_bancaires
   }
+  // Le dossier de charge tient ses deux comptes à lui, et ses mouvements les leurs, avec ou sans le levier.
+  const horsCharge = (l: Ligne) => l.dossier_id !== dossierDeCharge
   if (levier !== '1') {
-    if (table === 'comptes_bancaires') return (TABLES.dossiers ?? []).map((d) => ({ ...COMPTE_PRINCIPAL_DU_BANC, id: `cb-${String(d.id)}-1`, dossier_id: d.id }))
+    if (table === 'comptes_bancaires') {
+      return [...(TABLES.dossiers ?? []).filter(horsCharge).map((d) => ({ ...COMPTE_PRINCIPAL_DU_BANC, id: `cb-${String(d.id)}-1`, dossier_id: d.id })), ...comptesDeCharge]
+    }
     if (table === 'lignes_bancaires' || table === 'controles_releves_bancaires') {
       return base.map((l) => ({ ...l, compte_bancaire_id: l.compte_bancaire_id ?? `cb-${String(l.dossier_id)}-1` }))
     }
     return base
   }
-  if (table === 'comptes_bancaires') return COMPTES_DU_BANC
+  if (table === 'comptes_bancaires') return [...COMPTES_DU_BANC, ...comptesDeCharge]
   if (table === 'lignes_bancaires' || table === 'controles_releves_bancaires') {
-    return base.map((l, i) => ({ ...l, compte_bancaire_id: `cb-${String(l.dossier_id)}-${i % 2 === 0 ? 1 : 2}` }))
+    return base.map((l, i) => (horsCharge(l) ? { ...l, compte_bancaire_id: `cb-${String(l.dossier_id)}-${i % 2 === 0 ? 1 : 2}` } : l))
   }
   return base
 }
@@ -2839,6 +2850,14 @@ const TABLES: Record<string, Ligne[]> = {
   })),
   // Les paramètres de facturation (espace client, étape A5b1) : voir PARAMETRES_DU_BANC.
   parametres_facturation: PARAMETRES_DU_BANC.map((v) => ({ ...v })),
+}
+
+// L'année de charge, chargée sous son seul levier : sans lui, le module n'est pas même importé.
+if (CHARGE_DU_BANC) {
+  const charge = await import('./chargeDuBanc')
+  charge.ajouterLAnneeDeCharge(TABLES, CLIENT_DU_BANC)
+  comptesDeCharge = charge.COMPTES_DE_CHARGE
+  dossierDeCharge = charge.DOSSIER_DE_CHARGE
 }
 
 // La connexion bancaire (ligne 24) : une banque du BAC À SABLE connectée au cabinet infirmier, son compte
@@ -3618,6 +3637,8 @@ function requete(table: string) {
       let reponse: unknown
       if (unique) reponse = { data: lignes[0] ?? null, error: null }
       else if (tete) reponse = { data: null, error: null, count: lignes.length }
+      // Sous l'année de charge, une page de 1 000 lignes au plus, comme PostgREST : `lireTout` fait ses vraies pages.
+      else if (CHARGE_DU_BANC) reponse = { data: lignes.slice(debut, Math.min(fin, debut + LIGNES_PAR_PAGE_DE_POSTGREST - 1) + 1), error: null, count: lignes.length }
       else reponse = { data: lignes.slice(debut, fin + 1), error: null, count: lignes.length }
       // Les réglages de l'export (voir `rpcDesReglagesDExport`) : la lecture refusée, ou rendue après trois secondes.
       const reglages = table === 'reglages_d_export' ? levierDuBanc('banc-reglages-export') : null
