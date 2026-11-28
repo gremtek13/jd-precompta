@@ -58,6 +58,11 @@ bancaire (`connexions_bancaires`) ni la connexion à la plateforme agréée du c
 (`connexions_plateformes`, depuis le 07/10/2026), contrairement à ce que ce paragraphe affirmait jusqu'au
 30/09/2026 : la sauvegarde se lit avec la session du navigateur, et ces trois tables n'ont AUCUNE policy —
 seules leurs Edge Functions les atteignent. Elles en sortent donc vides, et c'est voulu (voir le §3).
+Sont dans le même cas, relevés le 28/11/2026 dans l'export : les compteurs de numérotation (`facture_numerotation`,
+`devis_numerotation`, `contacts_numerotation`), le registre des lots de télétransmission et la clé de leurs empreintes
+(`lots_teletransmission_importes`, `cles_des_lots_teletransmission`). Le manifeste de chaque sauvegarde le dit (« hors
+périmètre », `src/lib/restaurationInterrompue.ts`), et l'écran de la restauration aussi. Ce qui est au CABINET et non au
+dossier n'y est pas non plus (§4, étape 4), dont la désignation du dossier du cabinet (`cabinets.dossier_du_cabinet`).
 
 Il se range comme on rangerait un dossier papier de ces mêmes clients. Jamais dans un dépôt Git,
 jamais en pièce jointe d'un courriel ordinaire, jamais sur un service de partage grand public.
@@ -160,6 +165,9 @@ découvre avant.
      ignorez ce message : votre mot de passe actuel reste valable.</p>
      ```
 
+   Ce modèle n'est consigné nulle part ailleurs que dans ce plan : qu'il soit posé tel quel au tableau de bord se vérifie
+   à la main (CLAUDE.md, « Mot de passe oublié », le note encore à faire au 28/11/2026).
+
    **L'inscription publique est à FERMER** (Authentication → Sign In / Providers, « Allow new users
    to sign up ») : aucun écran ne s'en sert — les trois fonctions ci-dessus passent par
    `auth.admin.createUser`, que ce réglage n'affecte pas —, et un projet neuf la laisse ouverte, ce
@@ -167,7 +175,8 @@ découvre avant.
    alors dans les données (la RLS exige un rattachement, voir `rls.sql`, invariant 2), et
    `extract-piece` exige elle aussi un compte rattaché ; mais c'est une porte que rien d'autre ne
    ferme. **Sur le projet actuel, elle était encore ouverte le 26/09/2026** (lu sur
-   `/auth/v1/settings`, `disable_signup: false`) : ce point vaut aussi hors reprise. Et depuis le
+   `/auth/v1/settings`, `disable_signup: false`) — **fermée par le cabinet le 10/10/2026** (`disable_signup: true`, relu
+   sur `/auth/v1/settings` ; HISTORIQUE.md) : un projet recréé la rouvre, ce point vaut donc à chaque reprise. Et depuis le
    SMTP de Resend (09/10/2026), elle laisse aussi n'importe qui faire partir des e-mails de
    confirmation depuis `no-reply@precompta.jdarnis.fr`, vers n'importe quelle adresse, jusqu'à 30 par
    heure.
@@ -184,6 +193,13 @@ découvre avant.
    d'une facture (`flux_hote`, `flux_id`) dédoublonnent ce que la nouvelle connexion récupère une seconde
    fois. Seul le point d'où repart la recherche des factures est perdu : la première recherche repart du
    début, et ne réimporte rien de ce qui est déjà là.
+
+   **Et, depuis le 20/11/2026 (BOR3), le registre des lots de télétransmission et la clé de leurs empreintes**
+   (`lots_teletransmission_importes`, `cles_des_lots_teletransmission`) : aucune policy, la sauvegarde les lit vides, et
+   c'est voulu — une empreinte d'un numéro de lot se renverserait avec sa clé (RGPD.md §8.7). Un import du facturé à
+   l'assurance maladie restauré ne reconnaît donc plus ses lots : la base refuse tout lot créé dans sa période tant qu'il
+   n'est pas retiré (« Un import restauré, dont la sauvegarde ne porte pas le registre des lots, couvre le … »), puis ses
+   bordereaux se réimportent. Les paiements NOEMIE, eux, sont des agrégats sans registre : ils reviennent avec le dossier.
 8. **L'application enregistrée chez Enable Banking** (connexion bancaire, bac à sable au 30/09/2026) :
    sa clé publique et son adresse de retour, `https://compta.jdarnis.fr/retour-banque.html`, vivent dans
    le panneau de contrôle d'Enable Banking, pas dans ce dépôt. Un projet Supabase recréé ne change rien
@@ -200,7 +216,22 @@ découvre avant.
    de l'année, déjà émis, et chaque validation était refusée jusqu'à ce qu'on répare le compteur à la
    main. Les factures validées, elles, se restaurent par une porte et une seule : le super-administrateur,
    dans un dossier qui n'a jamais validé de facture — la première validation la referme. Restaurer se
-   fait donc dans un dossier recréé, jamais par-dessus un dossier qui facture encore.
+   fait donc dans un dossier recréé, jamais par-dessus un dossier qui facture encore. Les compteurs des devis
+   (`devis_numerotation`) et des codes des fiches clients (`contacts_numerotation`, depuis le 25/11/2026) suivent la même
+   règle : la numérotation reprend du plus haut numéro ou du plus haut code restauré (`src/lib/restaurationInterrompue.ts`).
+10. **La désignation du dossier du cabinet** (`cabinets.dossier_du_cabinet`, ligne 47) : elle est à la ligne du cabinet,
+   qu'aucune sauvegarde de dossier ne porte (point 2), et un dossier restauré n'est jamais désigné. Or les gardes de
+   `honoraires_factures` et de `honoraires_deposes` l'exigent pour tout auteur, la restauration comprise : jusqu'au collage
+   de la préparée `supabase/preparees/20261128100000_honoraires_restaures_avant_la_designation.sql` (HR-Q1, relecture du
+   28/11/2026), la restauration REFUSE de commencer une sauvegarde qui porte des liens ou des dépôts d'honoraires
+   (`src/lib/honorairesALaRestauration.ts`). Le dossier du cabinet se restaure donc, d'ici là, sans ses honoraires ; après
+   le collage, il se restaure entier, PUIS se désigne de nouveau (super-administrateur).
+11. **Les réglages du tableau de bord pour la double authentification** (premier temps, 06/11/2026) : l'application
+   inscrit et vérifie une application d'authentification par `supabase.auth.mfa` (facteur TOTP,
+   `src/lib/doubleAuthentificationAppels.ts`) ; les facteurs vivent dans `auth.mfa_factors`, hors du schéma de
+   l'application, et ne reviennent avec aucune sauvegarde : sur un projet recréé, chaque compte qui en avait un se
+   réinscrit depuis « Sécurité du compte ». Que l'authentification multifacteur TOTP soit activée au tableau de bord
+   (Authentication → Multi-Factor) se vérifie à la main ; aucun fichier du dépôt ne le porte.
 
 ### Les variables d'environnement, une par une
 
@@ -259,7 +290,10 @@ incompréhensible trois étapes plus loin.
    (inventaire du §3).
 2. **Le schéma — répété le 07/11/2026 dans une grappe PostgreSQL 17 neuve, et égal à la production**
    (HISTORIQUE.md, « L'EXPORT REJOUÉ DANS UNE BASE VIDE »). Tout est dans `supabase/schema/` : les migrations, une par
-   fichier (leur nombre tenu par le README du schéma), le socle (`socle/`), et `reprise/` : les fondations d'une grappe
+   fichier (264 en production le 28/11/2026 : 261 rangées, la 261e `20261127214813_ouverture_suivante_a_la_validation`, et
+   trois appliquées ce jour-là, `periode_des_imports_assurance_maladie`, `ni_piece_ni_document_ne_change_de_dossier` et
+   `banque_partagee_a_la_validation`, à ranger dans l'export avant de compter sur lui ; aucune ne crée de table ; la dérive
+   du README du schéma compare leur nombre et leurs empreintes à la base), le socle (`socle/`), et `reprise/` : les fondations d'une grappe
    nue (`0_fondations_supabase.sql`, ce qu'un projet Supabase porte déjà, au minimum, ses approximations dites en tête),
    une doublure de pg_net (`pg_net/`), les objets d'hier (`objets_d_hier.sql`), l'écart hors export
    (`ecarts_hors_export.sql`) et le script qui joue le tout, `reprise/rejouer.py`. Ni « les migrations, puis le socle »
@@ -395,9 +429,16 @@ incompréhensible trois étapes plus loin.
 8. **Les Edge Functions** — redéployer depuis `supabase/functions/` via l'outil MCP, chacune avec
    le `verify_jwt` que porte `supabase/config.toml`. L'outil met `true` quand on omet ce paramètre,
    et `receive-email` refuserait alors tous les e-mails entrants à la passerelle, sans un log.
-   `agent-comptable` ne se recopie pas (300 Ko, que l'outil refuse ou coupe) : il se déploie par une seule
-   ligne qui importe son fichier du dépôt public à un commit de `main` écrit en entier (CLAUDE.md, « Edge
-   Functions »), et `supabase/essais/allerretour.py` compare le fichier de ce commit à celui du dépôt.
+   Treize des seize fonctions ne se recopient plus (`agent-comptable`, 300 Ko, que l'outil refuse ou coupe ;
+   `extract-piece`, `send-email`, `plateforme-agreee`, `superpdp-emit`, `receive-email`, `delete-cabinet`,
+   `create-client-access`, `taux-change-bce`, `banque-connexion`, `proposer-categorie`, `superpdp-credentials`,
+   `superpdp-sync`) : chacune se déploie par une seule ligne qui importe son fichier du dépôt public à un commit de `main`
+   écrit en entier (CLAUDE.md, « Un déploiement se vérifie »), et `supabase/essais/allerretour.py` compare le fichier de
+   ce commit à celui du dépôt. Trois se recopient encore : `create-cabinet`, `create-team-member`, `evaluer-extraction`.
+   Cette voie suppose GitHub joignable par l'hébergeur au moment du déploiement, et le dépôt public : s'il ne l'était
+   plus, chaque fonction se recopierait (l'assistant en plusieurs fichiers). `verify_jwt` vaut `false` pour onze
+   fonctions et `true` pour cinq (`banque-connexion`, `plateforme-agreee`, `proposer-categorie`, `superpdp-emit`,
+   `taux-change-bce`), tel que `supabase/config.toml` le porte au 28/11/2026.
 9. **L'application web** — remplacer dans `.env.production` l'URL et la clé publishable du nouveau
    projet, puis pousser sur `main` : c'est le build qui les écrit dans l'application (inventaire du
    §3). Tant que ce n'est pas fait, l'application en ligne parle à l'ancien projet — ou à rien.
@@ -436,7 +477,8 @@ qu'une restauration ratée défait sans bruit.
 
 Un plan de reprise jamais exécuté est une intention. Deux niveaux de répétition existent :
 
-- **À chaque exécution de la suite de tests** : l'ordre des 58 tables, la carte des chemins d'accès,
+- **À chaque exécution de la suite de tests** : l'ordre de toutes les tables (58 au 18/09/2026 ; chaque table de l'export
+  depuis, `sauvegardeTables.test.ts`), la carte des chemins d'accès,
   les liens perdus, la double passe, les vagues et le refus d'une sauvegarde incomplète sont rejoués par
   `npm test` (voir `src/lib/sauvegarde.test.ts`, `sauvegardeDonnees.test.ts`,
   `sauvegardeFichier.test.ts`) ; `restaurationEssai.test.ts` garde que l'essai ci-dessous recopie ce
@@ -559,8 +601,10 @@ premier dépôt réel, par le super-administrateur, reste à faire.
 
 - **Aucun objectif de temps de reprise.** Rien n'est automatisé de bout en bout : c'est une suite de
   gestes manuels, et leur durée dépend de qui les fait.
-- **Aucune garantie sur l'intervalle de perte.** Il vaut le temps écoulé depuis la dernière
-  sauvegarde téléchargée, laquelle dépend d'un clic humain (§1).
+- **Aucune garantie sur l'intervalle de perte.** Pour les LIGNES, il vaut au plus un jour depuis le plan Pro (la
+  sauvegarde quotidienne de l'hébergeur, gardée sept jours, §1), et le temps écoulé depuis la dernière sauvegarde
+  téléchargée pour un dossier à restaurer seul ; pour les FICHIERS, le temps écoulé depuis la dernière copie des fichiers
+  (INAL6), qui dépend d'un clic humain.
 - **Rien sur les policies RLS.** L'essai de restauration tourne en service role : il prouve que les
   données reviennent, pas qu'elles sont protégées une fois revenues. À vérifier séparément, par
   impersonation réelle, comme le veut la convention du projet.
