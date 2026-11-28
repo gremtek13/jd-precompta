@@ -21,6 +21,7 @@ import {
 import { CONSEIL_VERIFICATION_RIB } from '../../lib/parametresFacturationVue'
 import { changementFictif, toutesLesCombinaisons, valeurRendue } from '../../test/changementDeRib'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
+import { AnneeProvider, useAnnee } from '../../context/AnneeContext'
 
 // L'ÉCRAN QUI PRÉTEND DIRE CE QUI MANQUE — donc celui dont le SILENCE est le plus dangereux, parce
 // qu'il est exactement ce qu'on attend de lui quand tout va bien. Un contrôle branché sur le mauvais
@@ -3366,5 +3367,68 @@ describe('ChecklistTab — les bordereaux de télétransmission déjà déposés
     expect(screen.queryByText(/^Aucune pièce ni aucun document/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ouvrir sa fiche' })).toBeNull()
     expect(screen.queryByText(/déjà au dossier dont le texte lu/)).toBeNull()
+  })
+})
+
+// LE BOUTON D'UN POINT MÈNE À L'EXERCICE OÙ SES ÉLÉMENTS SE VOIENT (relecture adverse du 28/11/2026) : les points comptent tout le
+// dossier, Pièces et Banque ne montrent que l'exercice de l'en-tête. La répétition générale rejoue 2025 dans le dossier pendant que
+// l'en-tête s'ouvre sur 2026 : « 2 pièces validées sans catégorie » menait à Pièces sous 2026, qui n'en montrait aucune.
+describe('ChecklistTab — le bouton d’un point règle l’exercice de l’en-tête sur celui de ses éléments', () => {
+  function Exercice() {
+    const { annee } = useAnnee()
+    return <output aria-label="exercice de l’en-tête">{String(annee)}</output>
+  }
+  function monterSous(defaut: number, onNavigate: (tab: DossierTab) => void, statutTva: StatutTva | null = 'exonere') {
+    return render(
+      <AvecExercicesValides annees={[]}>
+        <AnneeProvider defaut={defaut}>
+          <Exercice />
+          <ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva={statutTva} modele={TRESORERIE} onNavigate={onNavigate} />
+        </AnneeProvider>
+      </AvecExercicesValides>,
+    )
+  }
+  const exerciceAffiche = () => screen.getByLabelText('exercice de l’en-tête').textContent
+
+  it('deux pièces de 2025 sans catégorie : l’en-tête passe de 2026 à 2025, puis Pièces s’ouvre', async () => {
+    poser({ validees: [
+      piece({ id: 'p1', statut: 'validee', date_piece: '2025-03-10', montant_ttc: 12 }),
+      piece({ id: 'p2', statut: 'validee', date_piece: '2025-09-10', montant_ttc: 15, storage_hash: 'b'.repeat(64) }),
+    ] })
+    const onNavigate = vi.fn()
+    monterSous(2026, onNavigate)
+    const libelle = await screen.findByText(/^2 pièce\(s\) validée\(s\) sans catégorie/)
+    expect(exerciceAffiche()).toBe('2026')
+    fireEvent.click(within(libelle.closest('.check-ligne') as HTMLElement).getByRole('button', { name: 'Catégoriser ces pièces' }))
+    expect(exerciceAffiche()).toBe('2025')
+    expect(onNavigate).toHaveBeenCalledWith('pieces')
+  })
+
+  it('des pièces de deux exercices : l’en-tête passe à « toutes »', async () => {
+    poser({ validees: [
+      piece({ id: 'p1', statut: 'validee', date_piece: '2025-03-10', montant_ttc: 12 }),
+      piece({ id: 'p2', statut: 'validee', date_piece: '2026-02-10', montant_ttc: 15, storage_hash: 'b'.repeat(64) }),
+    ] })
+    monterSous(2026, () => {})
+    const libelle = await screen.findByText(/^2 pièce\(s\) validée\(s\) sans catégorie/)
+    fireEvent.click(within(libelle.closest('.check-ligne') as HTMLElement).getByRole('button', { name: 'Catégoriser ces pièces' }))
+    expect(exerciceAffiche()).toBe('toutes')
+  })
+
+  it('un mouvement non rapproché de 2025 : Banque s’ouvre sur 2025', async () => {
+    poser({ lignes: [ligne({ id: 'l1', date: '2025-12-20', statut: 'non_rapprochee', piece_id: null })] })
+    const onNavigate = vi.fn()
+    monterSous(2026, onNavigate)
+    const libelle = await screen.findByText(/^1 ligne\(s\) bancaire\(s\) non rapprochée\(s\)/)
+    fireEvent.click(within(libelle.closest('.check-ligne') as HTMLElement).getByRole('button', { name: 'Voir les opérations à rapprocher' }))
+    expect(exerciceAffiche()).toBe('2025')
+    expect(onNavigate).toHaveBeenCalledWith('banque')
+  })
+
+  it('un point sans exercice (le statut de TVA) ne touche pas à l’en-tête', async () => {
+    poser({})
+    monterSous(2026, () => {}, null)
+    fireEvent.click(await screen.findByRole('button', { name: 'Préciser le statut' }))
+    expect(exerciceAffiche()).toBe('2026')
   })
 })
