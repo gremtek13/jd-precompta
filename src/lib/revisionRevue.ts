@@ -624,7 +624,8 @@ export function argumentsDeRevoirCycle(
 //     qu'elle couvre n'est pas réglé — un solde du cycle à justifier, à revoir, en anomalie ou en attente, ou, pour le
 //     cycle « ensemble », un autre cycle qui n'est ni révisé, ni en anomalie, ni revu (`causes`) ;
 //   - `revise` : la conclusion courante dit « révisé », et tout ce qu'elle couvre est réglé ;
-//   - `anomalie` : la conclusion courante dit « anomalie » ;
+//   - `anomalie` : la conclusion courante dit « anomalie », et aucun solde du cycle n'est « à revoir » (REVCYC-Q1 (A) : un solde
+//     à revoir rouvre le cycle, « en cours », comme pour « révisé ») ;
 //   - `a-reprendre` : le chef a renvoyé la conclusion courante à reprendre ;
 //   - `revu` : le chef a approuvé la conclusion courante, après toute décision, conclusion et note du cycle, et le cycle
 //     est révisé ou en anomalie ;
@@ -780,11 +781,20 @@ function cycleRevu<C>(
     if (cause !== undefined && !causes.includes(cause)) causes.push(cause)
   }
   if (cycle === 'ensemble' && [...autres.values()].some((e) => !CYCLE_REGLE.includes(e))) causes.push('cycles-ouverts')
-  const preparation: EtatDuCycle = courante.etat === 'anomalie' ? 'anomalie' : causes.length === 0 ? 'revise' : 'en-cours'
+  // UNE CONCLUSION « ANOMALIE » ne regarde pas ses soldes — elle constate ce qui ne va pas —, sauf un solde « à revoir » : son
+  // solde ou une source citée a changé depuis sa décision (§ 1.9, règle 2), peut-être parce que l'anomalie a été corrigée. Il
+  // rouvre le cycle (« en cours »), et une revue ne vaut plus (REVCYC-Q1 (A), réponse du cabinet du 28/11/2026) ; un solde « en
+  // anomalie », que la conclusion constate, ne le rouvre pas.
+  const causesOuvertes: CauseDuCycle[] = courante.etat === 'anomalie'
+    ? causes.filter((c) => c === 'soldes-a-revoir')
+    : causes
+  const preparation: EtatDuCycle = courante.etat === 'anomalie'
+    ? (causesOuvertes.length === 0 ? 'anomalie' : 'en-cours')
+    : causes.length === 0 ? 'revise' : 'en-cours'
   if (revue !== null && revue.revue.avis === 'a_reprendre') return { ...commun, etat: 'a-reprendre', causes, revue }
   if (revue !== null && preparation !== 'en-cours') {
     return revue.perimee ? { ...commun, etat: 'revue-perimee', causes: ['activite-posterieure'], revue }
       : { ...commun, etat: 'revu', causes: [], revue }
   }
-  return { ...commun, etat: preparation, causes: preparation === 'en-cours' ? causes : [], revue }
+  return { ...commun, etat: preparation, causes: preparation === 'en-cours' ? causesOuvertes : [], revue }
 }

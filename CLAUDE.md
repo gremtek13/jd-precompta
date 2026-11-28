@@ -560,7 +560,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   PRODUCTION ».
 - **La déclaration principale n° 2035-SD** (17/11/2026, cerfa 11176*28 ; `2035-sd-2026.pdf` n'est que la liasse des annexes) :
   l'identité, la ligne 1 (CP ou CR) et le tableau I tiré du registre, sa colonne 7 redisant CH ; le reste vide ou « à saisir »
-  (`lib/gabarit2035SD.ts`, `FORMULAIRE_2035_SD_OFFERT` levé ; 2035SD-Q1 à Q3 tranchées (A), E1 à E4) → « LA DÉCLARATION PRINCIPALE N° 2035-SD ».
+  (`lib/gabarit2035SD.ts`, `FORMULAIRE_2035_SD_OFFERT` levé ; 2035SD-Q1 à Q3 tranchées (A), E1 à E4 ; « Nom et Prénom » la dénomination imprimée, sinon le nom du dossier, 2035SD-Q4 (A)) → « LA DÉCLARATION PRINCIPALE N° 2035-SD ».
   Le 17/11/2026 : la date de début d'activité de Cotisations ; la ligne (B), le total B du cadre 7 que la carte Véhicules
   dit (CADRE7-Q2) ; la ligne 23 cochée et portant le total A (CADRE7-Q4) → « LE CADRE 7 ET LA 2035-SD : LES RÉPONSES DU CABINET ».
 - **L'import NOEMIE et les paiements de l'assurance maladie** (demande et décision du cabinet du 16/11/2026 : les chiffres
@@ -628,7 +628,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   BS, la dotation du véhicule au barème hors de CH) : rien sans la base, le module avec sa migration (EXP58-Q6 à Q9, § 12)
   → « LE LOT L2, POINTS 6 ET 7 ». Le point 6 en production depuis le 19/11/2026 (243, collée ; `autres_impots_des_cotisations` :
   la part d'une échéance, le rôle `autres_impots` au 637800, trois fonctions), `AUTRES_IMPOTS_DES_COTISATIONS_PREVUS` levé (l'assistant
-  redéployé le 20/11/2026, v62) : la CFP et la CURPS en BS, hors de BK et de BT, le résultat inchangé, DD baissant d'autant → « EXP58-Q6 ET
+  redéployé le 20/11/2026, v62) : la CFP et la CURPS en BS, hors de BK et de BT, le résultat inchangé, DD baissant d'autant (dit sous l'estimation, REL2035-Q1 (A)) → « EXP58-Q6 ET
   EXP58-Q7 : LA PART « AUTRES IMPÔTS » D'UNE ÉCHÉANCE », « EXP58-Q6 EN PRODUCTION ».
 - **Le mode de règlement d'un mouvement** (EXP58-Q1 (B)) : en production depuis le 18/11/2026 (240, par l'outil), `MODE_DE_REGLEMENT_PREVU` levé — `lignes_bancaires.mode_reglement` (sept ModeRglt), posé par `poser_modes_de_reglement`
   seule sur un clic, la proposition du libellé jamais écrite ; le FEC remplace « Banque » par lui → « EXP58-Q1 : LE MODE DE RÈGLEMENT D'UN MOUVEMENT, EN BASE », « EXP58-Q1 EN PRODUCTION ».
@@ -640,7 +640,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   en base (`reglages_d_export`, en production depuis le 25/11/2026 (252, par l'outil) ; `lib/reglagesDExport.ts`, `REGLAGES_D_EXPORT_PREVUS`
   levé) → « EXP-Q4 : LES RÉGLAGES DE L'EXPORT GARDÉS PAR DOSSIER », « TROIS MIGRATIONS EN PRODUCTION (251 À 253) ». EXP3 (26/11/2026) :
   l'ASCII de Cegid Quadra (`lib/profilQuadra.ts`, chaque zone de l'enregistrement `M` citant la fiche publique KB0014530), derrière
-  `PROFIL_QUADRA_OFFERT` BAISSÉ jusqu'à un essai réel ; l'encodage, la fin d'enregistrement, la longueur et les journaux à saisir, aucun
+  `PROFIL_QUADRA_OFFERT` BAISSÉ jusqu'à un essai réel ; la pièce du compte personnel en « Perso du JJ/MM/AAAA » (EXPR-Q1 (A)) ; l'encodage, la fin d'enregistrement, la longueur et les journaux à saisir, aucun
   préchoisi ; réglages non gardés (la base ne connaît qu'`acd`, EXP3-Q4) → « EXP3 : LE PROFIL CEGID QUADRA ». EXP4 (27/11/2026) : le TRA
   (`lib/profilTra.ts`, la description Cegid v11 publiée par MyUnisoft), même règle, derrière `PROFIL_TRA_OFFERT` BAISSÉ → « EXP4 : LE PROFIL TRA ».
 - **L'écriture libre de l'expert-comptable** (16/11/2026), conçue (`docs/conceptions/54-ecriture-libre-de-l-expert-comptable.md`) :
@@ -651,7 +651,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   la base), un dégel du dernier exercice validé par le chef, conçu, pas codé (EL-Q10 (B), EL10-Q1 à Q7 ouvertes, lot EL9). EL1 en
   module (`lib/ecritureLibre.ts`) ; EL5 (22/11/2026), la lecture (`lib/ecrituresLibresLecture.ts`, nulle = aucun calcul) passée à
   chaque moteur (`ecrituresLibresAppelants.test.ts`) et la section de l'onglet Écritures, derrière le même drapeau ; « Ma simulation »
-  ne les compte pas et le dit (EL5-Q1) → « EL5 : LA LECTURE DES ÉCRITURES LIBRES » ; EL2 EN PRODUCTION depuis le 23/11/2026 (250, collée ; `ecritures_libres`, `ECRITURES_LIBRES_PREVUES` levé ; les quatre
+  ne les compte pas et le dit (EL5-Q1) ; le libellé d'un compte saisi dit qu'il part au FEC (ELRA-Q2 (A)) → « EL5 : LA LECTURE DES ÉCRITURES LIBRES » ; EL2 EN PRODUCTION depuis le 23/11/2026 (250, collée ; `ecritures_libres`, `ECRITURES_LIBRES_PREVUES` levé ; les quatre
   sources neuves sœurs la tolèrent, `stocks.test.ts`) → « EL2 EN PRODUCTION » ; éprouvée au banc (`ecritures-libres/*`), la pièce citée
   choisie parmi toutes les pièces du dossier lues en entier, « à valider » comprises, comme l'inventaire, l'état et la piste d'audit la
   désignant quel que soit son statut (ELQ8-Q1 (B), 25/11/2026), et la suppression d'une pièce citée dite avant le clic, sous la
@@ -666,11 +666,11 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   production → « EL8 :
   L'ÉCRITURE LIBRE PRÊTE À COLLER » ; EL3 (22/11/2026) en module,
   sans lecture : la sorte `libre` du FEC (OD, « EL<année>-<numéro> », sans règlement, NatOp le poste saisi), la piste d'audit et
-  `absenceFec`, l'état des écritures libres en CSV et PDF (`lib/ecrituresLibresDesExports.ts`, `lib/etatDesEcrituresLibres.ts`),
+  `absenceFec`, l'état des écritures libres en CSV et PDF, retenu sur des pièces lues en partie (ELRA-Q1 (A)) (`lib/ecrituresLibresDesExports.ts`, `lib/etatDesEcrituresLibres.ts`),
   le FEC fictif inchangé à l'octet ; les écritures libres lues à passer par EL5 ; EL4 (22/11/2026, `lib/ecrituresLibresDeLa2035.ts`) :
   la 2035, la situation et l'estimation (le chiffre d'affaires) comptent chaque ligne sous un poste, à sa date, signée, l'extourne
-  inverse, par un dernier paramètre OBLIGATOIRE depuis EL8 (une absence se dit) ; les cotisations de l'estimation aussi, sous le
-  seul poste des cotisations (EL4-Q1, contre la recommandation : la somme de la période, jamais l'échéancier par organisme ni la
+  inverse, par un dernier paramètre OBLIGATOIRE depuis EL8 (une absence se dit) ; les cotisations de l'estimation aussi, sous les
+  deux postes génériques de BK (REL2035-Q2 (A) ; EL4-Q1, contre la recommandation : la somme de la période, jamais l'échéancier par organisme ni la
   régularisation ; `cotisDontEcrituresLibres`, rendu non nul seulement, dit à l'écran) ; une ligne hors de la 2035, un écart
   déclaré (`ecartsDeclares`, hors de `ecarts` et de `concorde`), dit en attention à la validation ; la CA3 aveugle
   (`ecrituresLibresHorsDeLaCa3.test.ts`) → « L'ÉCRITURE LIBRE DE
@@ -920,7 +920,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   VF8A EN PRODUCTION », « LES TROIS MIGRATIONS DE VF8E-Q1, VF8E ET VF5H2Q1-Q2 EN PRODUCTION », « LES DEUX MIGRATIONS DE
   23Q2Q2-Q3 ET VF8F EN PRODUCTION ».
 - **Bac à sable Super PDP** : l'essai réel de l'émission avec le cabinet.
-- **Révision des comptes** (ligne 41, neuf étapes R1 à R9) : R1 à R5 et R7 en ligne ; l'onglet Révision montre les
+- **Révision des comptes** (ligne 41, neuf étapes R1 à R9) : R1 à R5 et R7 en ligne ; un solde « à revoir » rouvre un cycle conclu « anomalie » (REVCYC-Q1 (A)) ; l'onglet Révision montre les
   préalables de la validation en lecture seule (« Avant de valider l'exercice », 26/11/2026), par la lecture même de Clôture,
   sortie dans `pages/dossier/useClotureDuDossier.ts` (`lib/prealablesDeLaRevision.ts`) → « LES PRÉALABLES DE LA VALIDATION
   DANS L'ONGLET RÉVISION » ; R6 (Q1 : la révision retient la validation) attend un premier exercice réel révisé ;
@@ -1320,7 +1320,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   rien écrire (`lib/notesDeFraisEnComptabilite.ts`, lot L3 ; L3-Q1 à Q3 tranchées (A) le 27/11/2026 : une pièce rangée autrement est
   aussi une attention de la Vue d'ensemble et des préalables, `justificatifs-de-notes-a-ranger`, par le même calcul, la correction
   dans la fiche de la pièce) → « L3 : LA NOTE DU DIRIGEANT AU COMPTE DE L'EXPLOITANT », « RA253-Q3, ELQ8Q1-Q2 ET L3-Q3 ». **Un compte de charge ou de produit alimente une
-  seule ligne de la 2035 par exercice** : sinon une attention (`comptes-sur-plusieurs-postes`, `lib/unCompteUnPoste.ts`) → « L1 :
+  seule ligne de la 2035 par exercice** : sinon une attention (`comptes-sur-plusieurs-postes`, `lib/unCompteUnPoste.ts`, écritures libres comprises, lues en entier, REL2035-Q3 (A)) → « L1 :
   LA NOTE DE FRAIS REMBOURSÉE EN VIREMENT PERSONNEL, ET UN COMPTE POUR UN SEUL POSTE ».
 - **La caisse d'un BNC** (ligne 26.6, MVP-D2) : `lib/caisse.ts` juge les saisies, une caisse bornée par son ouverture ;
   un dossier tient une caisse dès que sa reprise ou son relevé la portent, un dossier basculé aussi dès que les espèces

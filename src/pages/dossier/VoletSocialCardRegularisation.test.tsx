@@ -39,7 +39,7 @@ const provisionnelle = (o: Partial<CotisationDeclaree>) => cotisation({ organism
 const DEUX = [provisionnelle({ id: 'p1', echeance: '2025-02-05', montant_appele: 500 }), provisionnelle({ id: 'p2', echeance: '2025-05-05', montant_appele: 500 })]
 
 async function afficher(cotisations: readonly CotisationDeclaree[] | null, blocage: string | null = null) {
-  render(<VoletSocialCard dossierId="d" annee={2025} valeurs={VALEURS} blocage={blocage} cotisations={cotisations} exerciceValide={false} />)
+  render(<VoletSocialCard autresImpotsNonRendus={0} dossierId="d" annee={2025} valeurs={VALEURS} blocage={blocage} cotisations={cotisations} exerciceValide={false} />)
   // Sous un blocage, la carte suspend l'estimation entière : on attend la fin de sa lecture, pas l'estimation.
   await waitFor(() => expect(screen.queryByText('Chargement…')).toBeNull())
   if (blocage === null) await screen.findByText('Cotisations Urssaf estimées sur les revenus 2025')

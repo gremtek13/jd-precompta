@@ -61,6 +61,7 @@ import {
   cibleDesBordereaux, DETAIL_DES_BORDEREAUX_DEPOSES, LIBELLE_BORDEREAUX_DEPOSES, nombreDeBordereauxDeposes,
   type RechercheDesBordereaux,
 } from './bordereauxDeposes'
+import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import { exercicesAReclamer, moisManquantsDe, pointsUtiles, type ExerciceAReclamer } from './resteAEnvoyer'
 import type { LectureDesVentesDuReleve } from './mouvementsDesVentes'
 import { detailDesEncaissementsSansMouvement, ventesDeLaChecklist } from './ventesDeLaChecklist'
@@ -224,6 +225,10 @@ export interface DonneesDeLaChecklist {
   // d'un clic dans la Vue d'ensemble, pour CE dossier — nulle tant qu'elle n'est pas faite (la lecture de la Vue d'ensemble et
   // la révision ne la font pas : aucun point de plus), muette lue en partie. Sans valeur par défaut.
   bordereauxDeposes: RechercheDesBordereaux | null
+  // LES ÉCRITURES LIBRES DE L'EXPERT-COMPTABLE (REL2035-Q3 (A) ; lib/ecrituresLibresLecture.ts), pour le seul point
+  // `comptes-sur-plusieurs-postes` : absentes (le drapeau baissé), lues en entier, ou NULLES — une lecture qui n'est pas entière,
+  // et le point se tait. Sans valeur par défaut.
+  ecrituresLibres: EcrituresLibresDesExports | null
 }
 
 /** Ce que l'écran sait du dossier et du moment, lu au rendu. */
@@ -488,7 +493,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   const justificatifsDeNotesARanger = justificatifsARanger(d.notesDeFrais, modele.mode)
   const comptesMultiPostes = comptesSurPlusieursPostes({
     ecritures, categories, pieces: toutesPieces, mouvements: lignes, ventilations,
-    operationsDeCaisse: caisseLue === null ? [] : caisseLue.operations, plan: modele.plan,
+    operationsDeCaisse: caisseLue === null ? [] : caisseLue.operations, ecrituresLibres: d.ecrituresLibres, plan: modele.plan,
   }).filter((c) => !anneesValidees.includes(c.annee))
   const sansTva = piecesSansTva(validesQuiComptent, assujettiTva)
   const sansCategorie = piecesValideesSansCategorie(piecesValidees, pieceIdsImmobilisees, facturesSources)

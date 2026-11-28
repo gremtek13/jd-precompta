@@ -183,6 +183,14 @@ export const AVERTISSEMENT_DU_LIBELLE =
   'Ce libellé part au FEC et à la piste d’audit : il ne porte jamais le nom d’un patient, ni celui d’un client qui n’est pas une '
   + 'entreprise. Le motif, lui, reste au cabinet.'
 
+/**
+ * L'avertissement du libellé d'un compte saisi (ELRA-Q2 (A), réponse du cabinet du 28/11/2026 ; la phrase d'EL-Q7 (A), adaptée) :
+ * il devient le libellé de ce compte dans le FEC (CompteLib), qui part chez l'expert-comptable et, sur demande, chez
+ * l'administration. Rien ne se refuse : la base ne sait pas reconnaître un nom.
+ */
+export const AVERTISSEMENT_DU_LIBELLE_DE_COMPTE =
+  'Ce libellé de compte part au FEC : il ne porte jamais le nom d’un patient, ni celui d’un client qui n’est pas une entreprise.'
+
 /** Les mots des avertissements (EL-Q5 (A), EL-Q6 (A), EL-Q3 (A) et EXP58-Q3 (A)) : ils disent ce qui ne suivra pas. */
 export const MOTS_DES_AVERTISSEMENTS = {
   tva: 'La CA3 se calcule des sources et ne verra pas cette ligne ; le compte ne se soldera plus par la liquidation. Une '

@@ -371,6 +371,14 @@ describe('EstimationTab — la part des écritures de l’expert-comptable dans 
     expect(valeur('Cotisations appelées à date')).toBe('550,00 €')
   })
 
+  // REL2035-Q2 (A), 28/11/2026 : l'autre poste générique de BK compte de même.
+  it('une écriture sous « Charges sociales personnelles » compte aussi, et la phrase la dit', async () => {
+    faux.ecrituresLibres = [ecriture('Charges sociales personnelles')]
+    await rendre()
+    expect(await screen.findByText(phrase)).toBeDefined()
+    expect(valeur('Cotisations appelées à date')).toBe('550,00 €')
+  })
+
   it('sans écriture libre : aucune phrase, le total de l’échéancier', async () => {
     await rendre()
     await screen.findByText(/D'après les 2,7 mois écoulés cette année/)

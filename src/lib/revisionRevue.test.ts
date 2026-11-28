@@ -614,7 +614,8 @@ describe('l’état de chaque cycle, déduit (conception, § 3.5)', () => {
     expect(un('tresorerie', { conclusions: [conclusion({ id: 'k1', etat: 'anomalie' })] }, [])?.etat).toBe('anomalie')
     const approuvee = revue({ conclusion_id: 'k1', revu_le: '2026-02-01T12:00:00Z' })
     expect(un('tresorerie', { conclusions: [tresorerie], revues: [approuvee] })).toMatchObject({ etat: 'revu', causes: [] })
-    // Revoir une anomalie l'approuve telle qu'elle est conclue.
+    // Revoir une anomalie l'approuve telle qu'elle est conclue — un solde à justifier ne la rouvre pas ; un solde à revoir, si
+    // (REVCYC-Q1 (A), plus bas : jusqu'au 28/11/2026, rien ne la rouvrait).
     expect(un('tresorerie', { conclusions: [conclusion({ id: 'k1', etat: 'anomalie' })], revues: [approuvee] }, [])?.etat).toBe('revu')
     const aReprendre = revue({ conclusion_id: 'k1', avis: 'a_reprendre', observation: 'Le relevé manque' })
     expect(un('tresorerie', { conclusions: [tresorerie], revues: [aReprendre] })?.etat).toBe('a-reprendre')
@@ -633,6 +634,23 @@ describe('l’état de chaque cycle, déduit (conception, § 3.5)', () => {
     const ouvert = un('tresorerie', { conclusions: [tresorerie], revues: [approuvee] }, [])
     expect(ouvert).toMatchObject({ etat: 'en-cours', causes: ['soldes-a-justifier'] })
     expect(ouvert?.revue?.revue).toEqual(approuvee)
+  })
+
+  // REVCYC-Q1 (A), réponse du cabinet du 28/11/2026 : un solde « à revoir » rouvre aussi un cycle conclu « anomalie », et sa revue
+  // ne vaut plus ; un solde « en anomalie », que la conclusion constate, ne le rouvre pas.
+  it('un solde à revoir rouvre un cycle conclu « anomalie », revu ou non ; un solde en anomalie, non', () => {
+    const anomalie = conclusion({ id: 'k1', etat: 'anomalie' })
+    const approuvee = revue({ conclusion_id: 'k1', revu_le: '2026-02-01T12:00:00Z' })
+    const aRevoir = decision({ id: 'j2', compte: '512000', solde: 90, etat: 'justifie' })
+    expect(un('tresorerie', { conclusions: [anomalie] }, [aRevoir])).toMatchObject({ etat: 'en-cours', causes: ['soldes-a-revoir'] })
+    const rouvert = un('tresorerie', { conclusions: [anomalie], revues: [approuvee] }, [aRevoir])
+    expect(rouvert).toMatchObject({ etat: 'en-cours', causes: ['soldes-a-revoir'] })
+    expect(rouvert?.revue?.revue).toEqual(approuvee)
+    // Le cycle « ensemble » ne le compte plus pour réglé.
+    expect(etats({ conclusions: [anomalie], revues: [approuvee] }, [aRevoir]).tresorerie).toBe('en-cours')
+    const enAnomalie = decision({ id: 'j3', compte: '512000', solde: 100, etat: 'anomalie', motif: 'Écart' })
+    expect(un('tresorerie', { conclusions: [anomalie] }, [enAnomalie])).toMatchObject({ etat: 'anomalie', causes: [] })
+    expect(un('tresorerie', { conclusions: [anomalie], revues: [approuvee] }, [enAnomalie])).toMatchObject({ etat: 'revu', causes: [] })
   })
 
   it('la revue d’une conclusion remplacée ne vaut plus : la nouvelle conclusion attend la sienne', () => {

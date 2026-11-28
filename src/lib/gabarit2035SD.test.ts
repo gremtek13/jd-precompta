@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import {
-  A_SAISIR, celluleADroite, decouperLesLignes, geometrieDuTableau, grilleDuSiret, planDeRemplissage2035SD, PAS_DU_TABLEAU,
+  A_SAISIR, celluleADroite, decouperLesLignes, geometrieDuTableau, grilleDuSiret, nomDuDeclarant2035SD, planDeRemplissage2035SD,
+  PAS_DU_TABLEAU,
 } from './gabarit2035SD'
 import type { Inscription2035SD, PageQuadrillee } from './gabarit2035SD'
 import type { Declaration2035SD, LigneDesImmobilisations } from './declaration2035SD'
@@ -201,5 +202,16 @@ describe('decouperLesLignes', () => {
   it('rend une page vide pour un registre vide, et des morceaux de la capacité sinon', () => {
     expect(decouperLesLignes([], 20)).toEqual([[]])
     expect(decouperLesLignes([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]])
+  })
+})
+
+// 2035SD-Q4 (A), réponse du cabinet du 28/11/2026.
+describe('nomDuDeclarant2035SD', () => {
+  it('la dénomination imprimée quand elle est saisie, sinon le nom du dossier', () => {
+    expect(nomDuDeclarant2035SD('Claire Moreau EI', 'Cabinet infirmier Moreau')).toBe('Claire Moreau EI')
+    expect(nomDuDeclarant2035SD('  Claire Moreau EI ', 'Cabinet infirmier Moreau')).toBe('Claire Moreau EI')
+    expect(nomDuDeclarant2035SD('   ', 'Cabinet infirmier Moreau')).toBe('Cabinet infirmier Moreau')
+    expect(nomDuDeclarant2035SD(null, 'Cabinet infirmier Moreau')).toBe('Cabinet infirmier Moreau')
+    expect(nomDuDeclarant2035SD(undefined, null)).toBeNull()
   })
 })

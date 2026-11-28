@@ -21,6 +21,8 @@ import { lireLInventaireDesControles } from './inventaireLecture'
 import { CONTROLES_ASSURANCE_MALADIE_PREVUS, controlesOfferts } from './controlesAssuranceMaladie'
 import { lireLesPaiementsAssuranceMaladie } from './paiementsAssuranceMaladieLecture'
 import { lireLesNotesDeFraisDesControles } from './notesDeFraisLecture'
+import { lireLesEcrituresLibres } from './ecrituresLibresLecture'
+import { ecrituresLibresPourLesMoteurs } from './ecrituresLibresVue'
 import type {
   ANouveau, ControleReleveBancaire, Categorie, CotisationDeclaree, DeclarationTva, EcritureBrouillon, FactureEmise, Immobilisation,
   LigneBancaire, LettrageManuel, NatureImmobilisation, Piece, ReglementGroupe, VehiculeDossier, VentilationBancaire,
@@ -210,8 +212,12 @@ export async function lireLaChecklist(
   })
   // Les notes de frais du client (L3-Q3 (A)) : ne rejette jamais ; le drapeau baissé, sans un appel (sans objet).
   const notesDeFrais = await lireLesNotesDeFraisDesControles(dossierId)
+  // Les écritures libres de l'expert-comptable (REL2035-Q3 (A)), pour le point d'un compte sur plusieurs postes : ne rejette
+  // jamais ; le drapeau baissé, absentes sans un appel ; illisibles, nulles, et ce point se tait.
+  const ecrituresLibres = ecrituresLibresPourLesMoteurs(await lireLesEcrituresLibres(dossierId), dossierId)
   return {
     notesDeFrais,
+    ecrituresLibres,
     // Les bordereaux déjà déposés (BOR6T-Q2 (A)) ne se cherchent qu'au clic du cabinet, dans la Vue d'ensemble : jamais ici.
     bordereauxDeposes: null,
     piecesValidees: lectureValidees.lignes,

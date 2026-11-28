@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { MESSAGE_PIECES_SANS_EMPREINTE } from './empreinteDeDepot'
 import { SANS_FACTURE_SOURCE } from '../test/ventesFacturees'
 import { pointsDeLaChecklist, type ContexteDeLaChecklist, type DonneesDeLaChecklist } from './pointsDeLaChecklist'
@@ -33,7 +34,7 @@ afterEach(() => { drapeau.leve = null })
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
       notesDeFrais: { etat: 'sans_objet' as const },
-      bordereauxDeposes: null,
+      bordereauxDeposes: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [], comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [],
     natures: [], categories: [], ecritures: [], emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [],
     reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: [], declarationsTva: [],
@@ -1193,6 +1194,25 @@ describe('pointsDeLaChecklist : un compte de charge sur plusieurs lignes de la 2
     expect(point({ ...CONTEXTE, anneesValidees: [2026], frontiere: '2026-12-31' })?.nb).toBe(0)
     const memePoste = donnees({ ...d, categories: [ACHATS, { ...BUREAU, poste_2035: 'Achats' }] })
     expect(pointsDeLaChecklist(memePoste, CONTEXTE).tousLesPointsATraiter.find((p) => p.id === 'comptes-sur-plusieurs-postes')?.nb).toBe(0)
+  })
+
+  // REL2035-Q3 (A), réponse du cabinet du 28/11/2026 : une écriture libre au compte d'une pièce, sous un autre poste, se dit ; des
+  // écritures libres lues en partie taisent le point.
+  it('lit les écritures libres lues en entier, et se tait quand elles ne le sont pas', () => {
+    const seule = donnees({ ...d, piecesValidees: [piece('p1', ACHATS.id)], ecritures: [ecriture('e1', 'p1')] })
+    const pointDe = (x: typeof d) => pointsDeLaChecklist(x, CONTEXTE).tousLesPointsATraiter.find((p) => p.id === 'comptes-sur-plusieurs-postes')
+    expect(pointDe(seule)?.nb).toBe(0)
+    const libre = {
+      id: 'el1', dossier_id: 'd1', exercice: 2026, numero: 1, date: '2026-06-30', libelle: 'Reclassement', avec_extourne: false,
+      piece_citee_id: null, version: 1, cree_par: 'u', cree_le: '2026-07-01T09:00:00Z', modifie_par: null, modifie_le: null,
+      lignes: [
+        { compte: '606400', sens: 'debit' as const, centimes: 5000, poste_2035: 'Petit outillage', compte_lib: null },
+        { compte: '108000', sens: 'credit' as const, centimes: 5000, poste_2035: null, compte_lib: null },
+      ],
+    }
+    const avecLibre = donnees({ ...seule, ecrituresLibres: { etat: 'lues', ecritures: [libre], auteurs: new Map() } })
+    expect(pointDe(avecLibre)).toMatchObject({ nb: 1, severite: 'attention' })
+    expect(pointDe(donnees({ ...d, ecrituresLibres: null }))?.nb).toBe(0)
   })
 })
 

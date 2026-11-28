@@ -1,4 +1,4 @@
-import type { NumerotationFec } from './fec'
+import { referenceDuPaiementPersonnel, type NumerotationFec } from './fec'
 import {
   comptesConfondus, encoderWindows1252, horsDeWindows1252, justificatifsDeLExport, pointDeCode, REFUS_NOMMES_AU_PLUS,
   type CompteDeLExport, type JournalDeLExport, type JustificatifAJoindre, type JustificatifsDeLExport, type PieceDesJustificatifs,
@@ -186,6 +186,8 @@ export type ExportQuadra =
     /** Ce que la largeur fixe ou l'enregistrement `M` ne porte pas : compté, dit avant le clic. */
     libellesCoupes: number
     piecesCoupees: number
+    /** Les lignes dont la pièce du compte personnel part sous sa forme courte (EXPR-Q1 (A)). */
+    referencesPersonnellesRaccourcies: number
     auxiliairesNonRepris: number
     lettragesNonRepris: number
     vingtDeux: boolean
@@ -211,6 +213,21 @@ function horsDeLEncodage(texte: string, encodage: EncodageQuadra): string | null
   if (encodage === 'windows-1252') return horsDeWindows1252(texte)
   for (const c of texte) if (c.codePointAt(0)! > 0x7f) return c
   return null
+}
+
+// LA PIÈCE D'UNE COTISATION PAYÉE DU COMPTE PERSONNEL (EXPR-Q1 (A), réponse du cabinet du 28/11/2026) : sa référence au FEC,
+// « Compte personnel du JJ/MM/AAAA » (`referenceDuPaiementPersonnel`, lib/fec.ts), a trente caractères ; coupée aux vingt de la
+// position 232, deux dates différentes deviendraient « Compte personnel du » et l'export se refuserait sans remède. Ce profil
+// seul l'écrit « Perso du JJ/MM/AAAA » (dix-neuf caractères), la date entière : le FEC et la piste d'audit gardent la référence
+// d'origine, et l'écran le dit avant le clic (`referencesPersonnellesRaccourcies`).
+const PREFIXE_DU_COMPTE_PERSONNEL = referenceDuPaiementPersonnel('2000-01-01').slice(0, -'01/01/2000'.length)
+const PREFIXE_QUADRA_DU_COMPTE_PERSONNEL = 'Perso du '
+
+/** La référence que la zone de la pièce reçoit : la forme courte d'une pièce du compte personnel, sinon celle du FEC. */
+export function referenceDeLaPieceQuadra(reference: string): { valeur: string; raccourcie: boolean } {
+  const date = reference.startsWith(PREFIXE_DU_COMPTE_PERSONNEL) ? reference.slice(PREFIXE_DU_COMPTE_PERSONNEL.length) : null
+  if (date === null || !/^\d{2}\/\d{2}\/\d{4}$/.test(date)) return { valeur: reference, raccourcie: false }
+  return { valeur: `${PREFIXE_QUADRA_DU_COMPTE_PERSONNEL}${date}`, raccourcie: true }
 }
 
 /**
@@ -275,6 +292,7 @@ export function mettreEnFormePourQuadra(fec: string, reglages: ReglagesQuadra, j
   const sortie: string[] = []
   let libellesCoupes = 0
   let nombreDePiecesCoupees = 0
+  let referencesPersonnellesRaccourcies = 0
   let auxiliairesNonRepris = 0
   let lettragesNonRepris = 0
 
@@ -316,7 +334,9 @@ export function mettreEnFormePourQuadra(fec: string, reglages: ReglagesQuadra, j
     const libelle = couper(c[i.EcritureLib], ZONES_DE_L_ENREGISTREMENT_M.libelle[1])
     if (libelle.coupe) libellesCoupes++
     const reference = c[i.PieceRef]
-    const piece = couper(reference, ZONES_DE_L_ENREGISTREMENT_M.piece[1])
+    const ecrite = referenceDeLaPieceQuadra(reference)
+    if (ecrite.raccourcie) referencesPersonnellesRaccourcies++
+    const piece = couper(ecrite.valeur, ZONES_DE_L_ENREGISTREMENT_M.piece[1])
     if (piece.coupe) nombreDePiecesCoupees++
     const autre = piecesEcrites.get(piece.valeur)
     if (autre === undefined) piecesEcrites.set(piece.valeur, reference)
@@ -354,8 +374,8 @@ export function mettreEnFormePourQuadra(fec: string, reglages: ReglagesQuadra, j
     ok: true, texte, octets, ecritures: numeros.size, lignes: sortie.length, numeros,
     comptes: [...comptes].map(([nous, eux]) => ({ nous, eux })).sort((a, b) => a.nous.localeCompare(b.nous)),
     journaux: [...journaux.values()],
-    libellesCoupes, piecesCoupees: nombreDePiecesCoupees, auxiliairesNonRepris, lettragesNonRepris, vingtDeux,
-    justificatifsNommes: ecrituresNommees.size,
+    libellesCoupes, piecesCoupees: nombreDePiecesCoupees, referencesPersonnellesRaccourcies, auxiliairesNonRepris, lettragesNonRepris,
+    vingtDeux, justificatifsNommes: ecrituresNommees.size,
   }
 }
 

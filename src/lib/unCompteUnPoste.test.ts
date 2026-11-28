@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   comptesSurPlusieursPostes, detailDesComptesSurPlusieursPostes, type LigneDuBrouillonPostee, type SourcesDesPostes,
 } from './unCompteUnPoste'
+import { ECRITURES_LIBRES_ABSENTES, type EcritureLibreDesExports } from './ecrituresLibresDesExports'
 
 const PLAN: SourcesDesPostes['plan'] = {
   cotisations_exploitant: '646100', dotations_amortissements: '681100', indemnites_kilometriques: '625110',
@@ -14,7 +15,8 @@ const ligne = (o: Partial<LigneDuBrouillonPostee>): LigneDuBrouillonPostee => ({
 })
 
 const sources = (o: Partial<SourcesDesPostes>): SourcesDesPostes => ({
-  ecritures: [], categories: [], pieces: [], mouvements: [], ventilations: [], operationsDeCaisse: [], plan: PLAN, ...o,
+  ecritures: [], categories: [], pieces: [], mouvements: [], ventilations: [], operationsDeCaisse: [],
+  ecrituresLibres: ECRITURES_LIBRES_ABSENTES, plan: PLAN, ...o,
 })
 
 const CATEGORIES: SourcesDesPostes['categories'] = [
@@ -109,5 +111,50 @@ describe('comptesSurPlusieursPostes (conception 58, § 1.3)', () => {
     const comptes = Array.from({ length: 7 }, (_, i) => ({ annee: 2025, compte: `60${i}000`, lignesDuFormulaire: ['A', 'B'] }))
     expect(detailDesComptesSurPlusieursPostes(comptes)).toContain('et 2 autre(s)')
     expect(detailDesComptesSurPlusieursPostes([])).toBeUndefined()
+  })
+})
+
+// REL2035-Q3 (A), réponse du cabinet du 28/11/2026 : les écritures libres de l'expert-comptable entrent dans l'attention, lues en
+// entier ; une lecture qui ne l'est pas la tait tout entière.
+describe('comptesSurPlusieursPostes — les écritures libres (REL2035-Q3)', () => {
+  const libre = (o: Partial<EcritureLibreDesExports>): EcritureLibreDesExports => ({
+    id: 'el1', dossier_id: 'd', exercice: 2025, numero: 1, date: '2025-06-30', libelle: 'Reclassement', avec_extourne: false,
+    piece_citee_id: null, version: 1, cree_par: 'u', cree_le: '2025-07-01T09:00:00Z', modifie_par: null, modifie_le: null,
+    lignes: [
+      { compte: '606400', sens: 'debit', centimes: 5000, poste_2035: 'Achats', compte_lib: null },
+      { compte: '108000', sens: 'credit', centimes: 5000, poste_2035: null, compte_lib: null },
+    ],
+    ...o,
+  })
+  const lues = (ecritures: EcritureLibreDesExports[]) => ({ etat: 'lues' as const, ecritures, auteurs: new Map<string, string>() })
+  const piece = { ecritures: [ligne({ piece_id: 'p1' })], categories: CATEGORIES, pieces: [{ id: 'p1', categorie_id: 'fournitures' }] }
+
+  it('une écriture libre au compte d’une pièce, sous un autre poste : le compte alimente deux lignes', () => {
+    expect(comptesSurPlusieursPostes(sources({ ...piece, ecrituresLibres: lues([libre({})]) }))).toEqual([
+      { annee: 2025, compte: '606400', lignesDuFormulaire: ['Achats', 'Fournitures de bureau, frais de documentation, de correspondance et de téléphone'] },
+    ])
+  })
+
+  it('son extourne compte dans l’exercice qui suit ; une ligne hors de la 2035 n’apporte aucun poste', () => {
+    const extournee = libre({ date: '2025-12-31', avec_extourne: true })
+    const r = comptesSurPlusieursPostes(sources({
+      ecritures: [ligne({ piece_id: 'p1', date: '2026-02-01' })], categories: CATEGORIES, pieces: [{ id: 'p1', categorie_id: 'fournitures' }],
+      ecrituresLibres: lues([extournee]),
+    }))
+    expect(r.map((c) => `${c.annee}:${c.compte}`)).toEqual(['2026:606400'])
+    const horsDeLa2035 = libre({ lignes: [
+      { compte: '606400', sens: 'debit', centimes: 5000, poste_2035: null, compte_lib: null },
+      { compte: '108000', sens: 'credit', centimes: 5000, poste_2035: null, compte_lib: null },
+    ] })
+    expect(comptesSurPlusieursPostes(sources({ ...piece, ecrituresLibres: lues([horsDeLa2035]) }))).toEqual([])
+  })
+
+  it('lues en partie (nulles) : l’attention se tait, même sur un conflit du brouillon', () => {
+    const conflit = sources({
+      ecritures: [ligne({ piece_id: 'p1' }), ligne({ piece_id: 'p2' })], categories: CATEGORIES,
+      pieces: [{ id: 'p1', categorie_id: 'fournitures' }, { id: 'p2', categorie_id: 'achats' }],
+    })
+    expect(comptesSurPlusieursPostes(conflit)).toHaveLength(1)
+    expect(comptesSurPlusieursPostes({ ...conflit, ecrituresLibres: null })).toEqual([])
   })
 })

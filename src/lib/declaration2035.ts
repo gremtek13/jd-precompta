@@ -273,6 +273,19 @@ export interface Declaration2035 {
   ventesFactureesEnExcedent: ExcedentVenteFacturee[]
 }
 
+/**
+ * La part « autres impôts » des échéances de l'exercice (EXP58-Q6 : la CFP et la CURPS rangées en BS), en centimes : ce que le
+ * revenu brut social (DD) ne rend pas, le renvoi (26) de la notice ne rendant que BK et BV. REL2035-Q1 (A), 28/11/2026 : le calcul
+ * reste celui du renvoi imprimé, et l'estimation des cotisations le dit quand cette part est non nulle.
+ */
+export function partAutresImpotsDesCotisations(declaration: Pick<Declaration2035, 'contributions'>): number {
+  let centimes = 0
+  for (const c of declaration.contributions) {
+    if (c.source.type === 'cotisation' && c.poste === POSTE_AUTRES_IMPOTS) centimes += c.centimes
+  }
+  return centimes
+}
+
 function arrondi(n: number): number {
   return Number(n.toFixed(2))
 }

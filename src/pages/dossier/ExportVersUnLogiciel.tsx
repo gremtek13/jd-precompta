@@ -552,6 +552,14 @@ function ExportVersQuadra({ dossierId, nomDuFec, instantane, fec, pieces, choixD
           <p>{misEnForme.ecritures} écriture(s), {misEnForme.lignes} ligne(s), à largeur fixe, en {encodage === 'ascii' ? 'ASCII strict' : 'Windows-1252'}.</p>
           <ul>
             <li>{misEnForme.libellesCoupes} libellé(s) coupé(s) à trente caractères, {misEnForme.piecesCoupees} numéro(s) de pièce à vingt.</li>
+            {/* EXPR-Q1 (A) : la forme courte de la pièce du compte personnel, propre à ce profil ; le FEC garde la sienne. */}
+            {misEnForme.referencesPersonnellesRaccourcies > 0 && (
+              <li>
+                {misEnForme.referencesPersonnellesRaccourcies} ligne(s) d’une cotisation payée du compte personnel : leur pièce
+                {' '}« Compte personnel du JJ/MM/AAAA » s’écrit « Perso du JJ/MM/AAAA » dans ce fichier ; le FEC et la piste d’audit
+                {' '}gardent la référence d’origine.
+              </li>
+            )}
             <li>{misEnForme.auxiliairesNonRepris} ligne(s) perdent leur compte auxiliaire et restent sur leur compte collectif ; {misEnForme.lettragesNonRepris} ligne(s) lettrée(s) partent sans leur lettrage.</li>
           </ul>
           <div className="table-scroll">

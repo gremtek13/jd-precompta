@@ -14,7 +14,7 @@ import {
 import {
   cotisationsComptees, ecritureDeLaCotisation, refusMontantsDuPaiementPersonnel, refusRapprochementCotisation,
 } from './cotisationRapprochee'
-import { calculerDeclaration2035, POSTE_AUTRES_IMPOTS, POSTE_COTISATIONS } from './declaration2035'
+import { calculerDeclaration2035, partAutresImpotsDesCotisations, POSTE_AUTRES_IMPOTS, POSTE_COTISATIONS } from './declaration2035'
 import { modeleDuDossier } from './engagement'
 import { jugerLaModification, partReunie, saisieDe, valeursReunies, type ContexteDesGestes } from './gestesDesEcheances'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, planDeLaReponse, rolesLusAuPlan, type PlanComptable } from './planComptable'
@@ -287,6 +287,14 @@ describe('drapeau levé : la 2035, la concordance, le FEC, la situation', () => 
     expect(d.contributions.filter((c) => c.poste === POSTE_AUTRES_IMPOTS).map((c) => c.compte)).toEqual(['637800'])
   })
 
+  // REL2035-Q1 (A), 28/11/2026 : ce que DD ne rend pas, que l'estimation dit.
+  it('la part de l’exercice que le revenu brut social ne rend pas, en centimes ; nulle sans part', () => {
+    lever()
+    expect(partAutresImpotsDesCotisations(declaration())).toBe(2000)
+    baisser()
+    expect(partAutresImpotsDesCotisations(declaration())).toBe(0)
+  })
+
   it('la concordance tient avec l’écriture à quatre lignes, et dit l’écriture d’hier « à réécrire »', () => {
     lever()
     const contexte = { piecesValidees: new Set<string>(), piecesImmobilisees: new Set<string>(), mouvementsDesVentesFacturees: new Set<string>() }
@@ -304,14 +312,14 @@ describe('drapeau levé : la 2035, la concordance, le FEC, la situation', () => 
     lever()
     const ecritures = ecrite(mouvement(), ecritureDeLaCotisation(mouvement(), cotisation(), 'tresorerie', AVEC_LE_ROLE))
     expect(comptesSurPlusieursPostes({
-      ecritures, categories: [], pieces: [], mouvements: [mouvement()], ventilations: [], operationsDeCaisse: [], plan: AVEC_LE_ROLE,
+      ecritures, categories: [], pieces: [], mouvements: [mouvement()], ventilations: [], operationsDeCaisse: [], ecrituresLibres: ECRITURES_LIBRES_ABSENTES, plan: AVEC_LE_ROLE,
     })).toEqual([])
     // Une catégorie au même compte et au même poste (« Impôts et taxes », la ligne 13 aussi) : rien ; à un autre poste : l'attention.
     const piece = { id: 'p1', categorie_id: 'cat' }
     const ligneDePiece = { ...ecritures[0], id: 'pp', ligne_bancaire_id: null, piece_id: 'p1', compte: '637800' }
     const avec = (poste: string) => comptesSurPlusieursPostes({
       ecritures: [...ecritures, ligneDePiece], categories: [{ id: 'cat', compte_comptable: '637800', poste_2035: poste }], pieces: [piece],
-      mouvements: [mouvement()], ventilations: [], operationsDeCaisse: [], plan: AVEC_LE_ROLE,
+      mouvements: [mouvement()], ventilations: [], operationsDeCaisse: [], ecrituresLibres: ECRITURES_LIBRES_ABSENTES, plan: AVEC_LE_ROLE,
     })
     expect(avec('Impôts et taxes')).toEqual([])
     expect(avec('Divers')).toEqual([{ annee: 2026, compte: '637800', lignesDuFormulaire: ['Autres frais divers de gestion', 'Autres impôts'] }])

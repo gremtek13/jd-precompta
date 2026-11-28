@@ -10,7 +10,7 @@ import { acquisitionsDesBiens, dotationDeLExercice } from '../../lib/amortisseme
 import { amortissementsSousLeBareme } from '../../lib/forfaitKilometrique'
 import {
   arrondirPourFormulaire, carburantSousLeBareme, casesNegatives, doublonFraisVehicules,
-  incoherencesDesCases, partDeBKSansNature, valeursDesCases } from '../../lib/cases2035'
+  incoherencesDesCases, partDeBKDesEcrituresLibres, partDeBKSansNature, valeursDesCases } from '../../lib/cases2035'
 import {
   type CarburantSousLeBareme, type DoublonFraisVehicule, type IncoherenceCase, type PosteNonRattache } from '../../lib/cases2035'
 import { comptesPartagesEntreCases, concordance2035 } from '../../lib/concordance2035'
@@ -253,7 +253,8 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   // et seulement si le formulaire la livre entière (voir grilleDeSaisie) : une grille mal alignée
   // décalerait tout le numéro d'un cran, ce qui est pire qu'une grille vide.
   // L'adresse ne sert qu'à l'annexe 2035-E, qui demande l'adresse professionnelle — celle que portent les factures.
-  const [dossier, setDossier] = useState<{ nom: string | null; libelle_naf: string | null; siret: string | null; adresse: string | null } | null>(null)
+  // `denomination_imprimee` (Identité du dossier) : le nom que la 2035-SD inscrit au déclarant quand il est saisi (2035SD-Q4 (A)).
+  const [dossier, setDossier] = useState<{ nom: string | null; libelle_naf: string | null; siret: string | null; adresse: string | null; denomination_imprimee?: string | null } | null>(null)
   const [genere, setGenere] = useState<number | null>(null)
   // Exercices déjà marqués clôturés (table exercices_clotures), lus par `lireAnneesCloturees` —
   // seule copie de cette lecture depuis le 22/09/2026, pour que les trois écrans qui s'en servent
@@ -332,7 +333,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
           .eq('dossier_id', dossierId)
           .order('id').range(debut, fin),
       ),
-      supabase.from('dossiers').select('nom, libelle_naf, siret, adresse').eq('id', dossierId).maybeSingle(),
+      supabase.from('dossiers').select('nom, libelle_naf, siret, adresse, denomination_imprimee').eq('id', dossierId).maybeSingle(),
       // Par `lireAnneesCloturees`, qui REND son erreur — plutôt qu'une lecture nue de plus. Les
       // trois écrans qui lisent cette table doivent en tirer la même chose au même moment.
       lireAnneesCloturees(dossierId),
@@ -680,7 +681,11 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     // catégorie au poste générique « Charges sociales personnelles » ne dit pas sa nature. Dit par exercice ouvert, avec le
     // geste qui la règle : ranger la catégorie sous le poste qui la nomme. Rien ne retient la validation.
     const bkSansNature = formulairesOuverts
-      .map((f) => ({ annee: f.declaration.annee, montant: partDeBKSansNature(f.valeurs), bk: f.valeurs.get('BK') ?? 0 }))
+      // REL2035-Q2 (A) : la part qu'y portent les écritures libres sous un poste générique de BK, que ranger une catégorie ne règle pas.
+      .map((f) => ({
+        annee: f.declaration.annee, montant: partDeBKSansNature(f.valeurs), bk: f.valeurs.get('BK') ?? 0,
+        ecrituresLibres: partDeBKDesEcrituresLibres(f.declaration),
+      }))
       .filter((x) => x.montant > 0)
 
     // Forfait kilométrique ET frais de véhicule au réel dans la même déclaration : la dépense est

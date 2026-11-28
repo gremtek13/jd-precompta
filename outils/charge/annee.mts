@@ -16,6 +16,7 @@
 // d'égalité des optimisations (src/lib/chargeEmpreintes.test.ts) rejouent la même. Chaque mesure est la médiane de cinq
 // passes, en millisecondes, après une passe de chauffe. Le récit : HISTORIQUE.md, « LE BANC DE CHARGE D'UNE ANNÉE ».
 
+import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
 import { analyseDeMaBanque, anneeDeMaBanque } from '../../src/lib/analyseDeMaBanque'
 import { analyserAppariements, piecesMontantIntrouvableEnBanque, planRapprochementAutomatique } from '../../src/lib/appariementBanque'
 import { rapprochementDeLOnglet, associesPourLesVentes } from '../../src/lib/associationsAssuranceMaladieVue'
@@ -247,7 +248,7 @@ function mesurer(k: number): Map<string, number | string> {
       facturesSources: ventes.sources, info: null, infoInconnue: null, anneesCloturees: [], ouverture: null, ouvertureIncomplete: null,
       aNouveaux: [], soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: lectureDuReleve, caisse: a.caisseLue,
       entreesDeLaCaisseIncompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
-      assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null,
+      assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
     }, {
       assujettiTva: assujetti, periodiciteTva: 'mensuelle', statutTva: null, modele: MODELE, frontiere: null, anneesValidees: [],
       aujourdHui: `${ANNEE}-12-31`, anneeCourante: ANNEE, moisEcoules: 11, premierJourDuMois: `${ANNEE}-12-01`, offreAssuranceMaladie: offre,

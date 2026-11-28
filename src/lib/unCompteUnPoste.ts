@@ -21,6 +21,8 @@ import {
 import { compteDesAutresImpots } from './autresImpotsDesCotisations'
 import { POSTE_ASSURANCE_EMPRUNT, POSTE_INTERETS_EMPRUNT } from './echeanceEmprunt'
 import type { PlanComptable } from './planComptable'
+import { lignesDeResultatLibres } from './ecrituresLibresDeLa2035'
+import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import type { Categorie, EcritureBrouillon, LigneBancaire, OperationCaisse, Piece, VentilationBancaire } from './types'
 
 /** Une ligne du brouillon : son compte, sa date (l'exercice) et ce qui dit sa source. */
@@ -35,6 +37,11 @@ export interface SourcesDesPostes {
   mouvements: readonly Pick<LigneBancaire, 'id' | 'categorie_id' | 'ventilee' | 'cotisation_id' | 'emprunt_id'>[]
   ventilations: readonly Pick<VentilationBancaire, 'ligne_bancaire_id' | 'categorie_id'>[]
   operationsDeCaisse: readonly Pick<OperationCaisse, 'id' | 'categorie_id'>[]
+  // LES ÉCRITURES LIBRES DE L'EXPERT-COMPTABLE (REL2035-Q3 (A), 28/11/2026) : chaque ligne de résultat sous un poste de la 2035,
+  // à sa date — sa constatation, et son extourne au 1er janvier qui suit (`lignesDeResultatLibres`) — apporte son poste à son
+  // compte, comme une catégorie. Absentes (le drapeau baissé), aucune ligne ; NULLES, une lecture qui n'est pas entière : le
+  // contrôle se tait tout entier plutôt que de taire un conflit qu'il n'a pas lu. Sans valeur par défaut.
+  ecrituresLibres: EcrituresLibresDesExports | null
   plan: Pick<PlanComptable, 'cotisations_exploitant' | 'dotations_amortissements' | 'indemnites_kilometriques'
     | 'interets_emprunt' | 'assurance_emprunt' | 'prestations_de_services' | 'ventes_de_biens' | 'autres_impots'>
 }
@@ -103,6 +110,7 @@ interface Index {
  * formulaire de la 2035 — triés par exercice puis par compte. Vide quand chaque compte n'en alimente qu'une.
  */
 export function comptesSurPlusieursPostes(s: SourcesDesPostes): CompteSurPlusieursPostes[] {
+  if (s.ecrituresLibres === null) return []
   const ventilations = new Map<string, Pick<VentilationBancaire, 'ligne_bancaire_id' | 'categorie_id'>[]>()
   for (const v of s.ventilations) ventilations.set(v.ligne_bancaire_id, [...(ventilations.get(v.ligne_bancaire_id) ?? []), v])
   const index: Index = {
@@ -113,18 +121,26 @@ export function comptesSurPlusieursPostes(s: SourcesDesPostes): CompteSurPlusieu
     ventilations,
   }
   const parCompte = new Map<string, { annee: number; compte: string; lignes: Set<string> }>()
+  const ajouter = (annee: number, compte: string, poste: string, nature: 'recette' | 'depense') => {
+    const ligne = posteDuFormulaire(poste, nature)
+    if (ligne === null) return
+    const cle = `${annee}|${compte}`
+    const entree = parCompte.get(cle) ?? { annee, compte, lignes: new Set<string>() }
+    entree.lignes.add(ligne)
+    parCompte.set(cle, entree)
+  }
   for (const l of s.ecritures) {
     const nature = natureDuCompte(l.compte)
     const annee = Number(l.date.slice(0, 4))
     if (nature === null || !Number.isInteger(annee)) continue
-    for (const poste of postesDeLaLigne(l, s, index)) {
-      const ligne = posteDuFormulaire(poste, nature)
-      if (ligne === null) continue
-      const cle = `${annee}|${l.compte}`
-      const entree = parCompte.get(cle) ?? { annee, compte: l.compte, lignes: new Set<string>() }
-      entree.lignes.add(ligne)
-      parCompte.set(cle, entree)
-    }
+    for (const poste of postesDeLaLigne(l, s, index)) ajouter(annee, l.compte, poste, nature)
+  }
+  // Les lignes au brouillon d'une écriture libre ne portent aucun poste (`postesDeLaLigne` n'en rend pas) : son poste se lit sur
+  // l'écriture elle-même. Une ligne hors de la 2035 (poste nul) n'en apporte aucun.
+  for (const l of lignesDeResultatLibres(s.ecrituresLibres)) {
+    const annee = Number(l.date.slice(0, 4))
+    if (l.poste === null || !Number.isInteger(annee)) continue
+    ajouter(annee, l.compte, l.poste, l.nature)
   }
   return [...parCompte.values()]
     .filter((e) => e.lignes.size > 1)
@@ -145,12 +161,13 @@ export function comptesSurPlusieursPostesDeLExercice(s: SourcesDesPostes, annee:
 
 /** Le message de l'avertissement de la validation : le libellé du point, et pourquoi le regarder avant le clic. */
 export const AVERTISSEMENT_COMPTES_SUR_PLUSIEURS_POSTES = `${LIBELLE_COMPTES_SUR_PLUSIEURS_POSTES}. Le FEC part avec l'exercice `
-  + 'validé : revoir le poste de ces catégories avant de valider, leurs écritures ne se corrigeront plus ensuite.'
+  + 'validé : revoir le poste de ces catégories (ou des lignes de ces écritures libres) avant de valider, leurs écritures ne se '
+  + 'corrigeront plus ensuite.'
 
 /** Le détail du point : chaque compte, son exercice et ses lignes du formulaire, cinq au plus, puis ce qu'on peut y faire. */
 export function detailDesComptesSurPlusieursPostes(comptes: readonly CompteSurPlusieursPostes[]): string | undefined {
   if (comptes.length === 0) return undefined
   const lignes = comptes.slice(0, 5).map((c) => `${c.compte} (${c.annee}) : ${c.lignesDuFormulaire.join(' / ')}`)
   return `${lignes.join(' ; ')}${comptes.length > 5 ? ` ; et ${comptes.length - 5} autre(s)` : ''}. Donner à chaque catégorie `
-    + 'de ces comptes le même poste, ou un compte à elle.'
+    + 'de ces comptes (et à chaque ligne d’écriture libre sur eux) le même poste, ou un compte à elle.'
 }

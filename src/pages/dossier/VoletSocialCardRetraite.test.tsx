@@ -49,7 +49,7 @@ vi.mock('../../lib/supabase', () => ({
 // 80 000 € de recettes et 60 000 € de bénéfice.
 const VALEURS = new Map([['AA', 80_000], ['BA', 20_000]])
 
-const carte = (annee: number) => <VoletSocialCard dossierId="d" annee={annee} valeurs={VALEURS} blocage={null} />
+const carte = (annee: number) => <VoletSocialCard autresImpotsNonRendus={0} dossierId="d" annee={annee} valeurs={VALEURS} blocage={null} />
 
 async function afficher(annee = 2025) {
   const rendu = render(carte(annee))

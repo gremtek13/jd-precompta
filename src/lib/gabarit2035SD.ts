@@ -178,6 +178,17 @@ export function decouperLesLignes<T>(lignes: readonly T[], capacite: number): T[
   return morceaux
 }
 
+/**
+ * Le nom que la 2035-SD inscrit dans « Nom et Prénom » (et « NOM ET PRÉNOMS ou DÉNOMINATION » des autres pages) — 2035SD-Q4 (A),
+ * 28/11/2026 : la dénomination imprimée du dossier (Identité du dossier) quand elle est saisie, sinon le nom du dossier, souvent un
+ * nom commercial. La dénomination d'un entrepreneur individuel incorpore son nom (C. com., art. R526-27). Une dénomination
+ * blanche n'est pas saisie.
+ */
+export function nomDuDeclarant2035SD(denominationImprimee: string | null | undefined, nomDuDossier: string | null): string | null {
+  const denomination = typeof denominationImprimee === 'string' ? denominationImprimee.trim() : ''
+  return denomination !== '' ? denomination : nomDuDossier
+}
+
 export interface EnteteDeclaration2035SD {
   nom: string | null
   activite: string | null
