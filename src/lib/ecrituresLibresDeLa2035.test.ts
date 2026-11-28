@@ -12,7 +12,7 @@ import { CAISSE_ABSENTE } from './recettesDeCaisse'
 import { calculerSituationIntermediaire } from './situationIntermediaire'
 import type { CotisationDeclaree, EcritureBrouillon } from './types'
 import { cotisationsComptees } from './cotisationRapprochee'
-import { estLePosteDesCotisations } from './cases2035'
+import { estLePosteDesCotisations, estUnPosteGeneriqueDeBK } from './cases2035'
 import { NON_VALIDEE } from '../test/ecritures'
 import { recettesFactureesVides, ventesFactureesVides } from '../test/ventesFacturees'
 import { pieceDeVente } from '../test/dossierBascule'
@@ -285,7 +285,8 @@ describe('EL4-Q1 — les cotisations de l’estimation lisent les écritures lib
     projectionAnnuelle([VENTE], ECHEANCIER, jour, true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, libres)
 
   // Une régularisation de 250 € au 31 décembre, sous le poste des cotisations, avec son extourne ; une autre ligne sous BK
-  // (« Charges sociales personnelles », un autre poste), une hors de la 2035, toutes deux sans effet.
+  // (« Charges sociales personnelles », l'autre poste générique : comptée elle aussi depuis REL2035-Q2 (A)), une hors de la 2035,
+  // sans effet.
   const REGUL = ecriture({
     id: 'el-cotis', numero: 5, date: '2025-12-31', libelle: 'Régularisation Urssaf', avec_extourne: true,
     lignes: [ligneLibre('646000', 'debit', 25000, 'Cotisations sociales personnelles'), ligneLibre('108000', 'credit', 25000)],
@@ -324,10 +325,20 @@ describe('EL4-Q1 — les cotisations de l’estimation lisent les écritures lib
     expect(totaux(2025, lues([CORRECTION]))).toStrictEqual({ ca: 100, cotis: 250, cotisDontEcrituresLibres: -50 })
   })
 
+  // REL2035-Q2 (A), réponse du cabinet du 28/11/2026 : ce test figeait qu'une ligne sous « Charges sociales personnelles » ne
+  // comptait pas (EL4-Q1, le seul poste des échéances). Les deux postes génériques de BK comptent désormais ; la ligne hors de la
+  // 2035 reste sans effet.
+  it('une ligne sous « Charges sociales personnelles » compte comme sous le poste des cotisations ; hors de la 2035, rien', () => {
+    expect(totaux(2025, lues([AUTRES]))).toStrictEqual({ ca: 100, cotis: 340, cotisDontEcrituresLibres: 40 })
+    expect(estUnPosteGeneriqueDeBK('CHARGES sociales personnelles')).toBe(true)
+    expect(estUnPosteGeneriqueDeBK('Cotisations facultatives Madelin')).toBe(false)
+    expect(estUnPosteGeneriqueDeBK(null)).toBe(false)
+  })
+
   it('une ligne sous un autre poste, hors de la 2035, ou de recette, ne les bouge pas', () => {
-    expect(totaux(2025, lues([AUTRES]))).toStrictEqual({ ca: 100, cotis: 300 })
     expect(totaux(2025, lues(TOUTES)).cotis).toBe(300)
     expect(depensesCompteesSous(lues([AUTRES, ...TOUTES]), '2025-01-01', '2025-12-31', estLePosteDesCotisations)).toBe(0)
+    expect(depensesCompteesSous(lues(TOUTES), '2025-01-01', '2025-12-31', estUnPosteGeneriqueDeBK)).toBe(0)
   })
 
   it('le chiffre d’affaires d’EL4 ne bouge pas', () => {

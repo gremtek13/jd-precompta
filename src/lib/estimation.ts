@@ -13,7 +13,7 @@ import type { Categorie, ModeComptable, Piece } from './types'
 import { exemplaireDUneFactureSource, recettesFactureesParMois, type VentesFacturees } from './ventesFacturees'
 import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import { depensesCompteesSous, recettesComptees } from './ecrituresLibresDeLa2035'
-import { estLePosteDesCotisations } from './cases2035'
+import { estUnPosteGeneriqueDeBK } from './cases2035'
 
 // Calculs partagés entre l'Estimation cabinet (EstimationTab, un dossier à la fois) et la Simulation
 // côté client (ClientSimulation, lecture seule) — mêmes chiffres, un seul endroit à faire évoluer si
@@ -150,6 +150,9 @@ function cotisationsDeLaPeriode(cotisations: readonly CotisationComptee[], debut
 // classe 6 que l'expert compte sous le poste des échéances de l'onglet Cotisations (`estLePosteDesCotisations`, la clé du
 // rattachement, BK de la 2035) s'ajoute, signée, à sa date — l'extourne au sens inverse à la sienne —, aux cotisations que
 // l'estimation compte. Une ligne hors de la 2035 n'y entre pas, une ligne sous un autre poste non plus. En euros.
+// REL2035-Q2 (A), 28/11/2026 : les DEUX postes génériques de BK (`estUnPosteGeneriqueDeBK`) — « Cotisations sociales
+// personnelles » et « Charges sociales personnelles », le libellé imprimé de la ligne 25 — y entrent de même ; BT, lui, ne
+// lit toujours que l'onglet Cotisations.
 //
 // OÙ CELA S'ARRÊTE : à la SOMME de la période — les cotisations de l'année, celles « à date » et leur projection, donc le
 // repère enregistré et sa comparaison. Rien de ce qui se déduit de l'échéancier par organisme, année payée ou nature (la
@@ -157,7 +160,7 @@ function cotisationsDeLaPeriode(cotisations: readonly CotisationComptee[], debut
 // ne dit aucun organisme, et en inventer un serait une donnée que personne n'a saisie. Le total qui les mêle le DIT
 // (`cotisDontEcrituresLibres`, rendu seulement quand il n'est pas nul). Absentes, un zéro exact : le chiffre d'hier.
 function cotisationsLibresDeLaPeriode(ecrituresLibres: EcrituresLibresDesExports, debut: string, fin: string): number {
-  return depensesCompteesSous(ecrituresLibres, debut, fin, estLePosteDesCotisations) / 100
+  return depensesCompteesSous(ecrituresLibres, debut, fin, estUnPosteGeneriqueDeBK) / 100
 }
 
 /** Les cotisations d'une période et, quand elle n'est pas nulle, la part qu'y portent les écritures libres de l'expert. */

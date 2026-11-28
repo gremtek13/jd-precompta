@@ -96,10 +96,10 @@ beforeEach(() => {
   }
 })
 
-async function monterSurQuadra() {
+async function monterSurQuadra(contenu: string = FEC) {
   render(
     <ExportVersUnLogiciel dossierId="d1" nomDuFec="123456789FEC20261231.txt" pieces={PIECES} indisponible={null}
-      fec={() => ({ contenu: FEC, numerotation: NUMEROTATION })} />,
+      fec={() => ({ contenu, numerotation: NUMEROTATION })} />,
   )
   fireEvent.click(screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }))
   const logiciel = await screen.findByRole('combobox', { name: 'Logiciel' })
@@ -135,6 +135,22 @@ describe('le profil Quadra, à l’écran', () => {
     expect(screen.queryByRole('button', { name: 'Enregistrer ces réglages' })).toBeNull()
     expect(reglagesDuDossier.lus).toEqual(['acd'])
     expect(reglagesDuDossier.enregistres).toBe(0)
+  })
+
+  // EXPR-Q1 (A), réponse du cabinet du 28/11/2026 : la forme courte de la pièce du compte personnel, dite avant le clic.
+  it('deux cotisations payées du compte personnel : leur pièce s’écrit « Perso du … », dit avant le clic, rien ne se refuse', async () => {
+    const perso = [ENTETE,
+      ligne('AC00001', '646100', 'Compte personnel du 05/01/2026', 'Cotisation', '100,00', '0,00'),
+      ligne('AC00001', '108000', 'Compte personnel du 05/01/2026', 'Cotisation', '0,00', '100,00'),
+      ligne('AC00002', '646100', 'Compte personnel du 06/01/2026', 'Cotisation', '20,00', '0,00'),
+      ligne('AC00002', '108000', 'Compte personnel du 06/01/2026', 'Cotisation', '0,00', '20,00'),
+    ].join('\r\n')
+    await monterSurQuadra(perso)
+    regler()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByText(/4 ligne\(s\) d’une cotisation payée du compte personnel : leur pièce « Compte personnel du JJ\/MM\/AAAA » s’écrit « Perso du JJ\/MM\/AAAA »/))
+      .toBeDefined()
+    expect((screen.getByRole('button', { name: 'Télécharger le fichier' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('réglé : l’aperçu dit ce qui part et ce qui se coupe ; deux clics, un seul fichier à largeur fixe, en Windows-1252', async () => {

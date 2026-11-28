@@ -344,6 +344,29 @@ export const POSTES_PROPOSABLES: readonly string[] = [...new Set(RATTACHEMENTS
   .filter(([poste, code]) => !CASES_CALCULEES_PAR_LE_MOTEUR.has(code) && poste !== POSTE_INDEMNITES_KM && poste !== POSTE_COTISATIONS)
   .map(([poste]) => poste))]
 
+/**
+ * Le poste est-il l'un des deux postes GÉNÉRIQUES de BK — « Cotisations sociales personnelles » (le poste des échéances) ou
+ * « Charges sociales personnelles » (le libellé imprimé de la ligne 25) —, à la casse et aux accents près ? Ni l'un ni l'autre ne
+ * dit si la charge est obligatoire ou facultative. REL2035-Q2 (A), 28/11/2026 : une écriture libre sous l'un ou l'autre compte
+ * dans les cotisations de l'estimation, et Clôture dit qu'elle reste en BK sans nature (BT ne lit que l'onglet Cotisations).
+ */
+export function estUnPosteGeneriqueDeBK(poste: string | null): boolean {
+  return poste !== null && (cle(poste) === cle(POSTE_COTISATIONS) || cle(poste) === cle('Charges sociales personnelles'))
+}
+
+/**
+ * La part de BK que portent les écritures libres de l'expert-comptable sous un poste générique de BK (`estUnPosteGeneriqueDeBK`),
+ * en euros, signée : celle que BT ne compte jamais (REL2035-Q2 (A)). Une écriture sous « Cotisations facultatives Madelin » ou
+ * « Plan d'épargne retraite » a sa case « dont », elle n'y est pas.
+ */
+export function partDeBKDesEcrituresLibres(declaration: Pick<Declaration2035, 'contributions'>): number {
+  let centimes = 0
+  for (const c of declaration.contributions) {
+    if (c.source.type === 'ecriture_libre' && estUnPosteGeneriqueDeBK(c.poste)) centimes += c.centimes
+  }
+  return centimes / 100
+}
+
 /** Le poste est-il celui des échéances de l'onglet Cotisations, à la casse et aux accents près (la clé du rattachement) ? */
 export function estLePosteDesCotisations(poste: string | null): boolean {
   return poste !== null && cle(poste) === cle(POSTE_COTISATIONS)

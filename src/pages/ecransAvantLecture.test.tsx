@@ -618,7 +618,7 @@ const ECRANS: Ecran[] = [
   { nom: 'VehiculesCard', fichier: 'pages/dossier/VehiculesCard.tsx', rendre: () => <Dossier1><VehiculesCard dossierId="d1" modele={TRESORERIE} /></Dossier1> },
   { nom: 'VirementsTab', fichier: 'pages/dossier/VirementsTab.tsx', rendre: () => <Dossier1><VirementsTab dossierId="d1" modele={TRESORERIE} /></Dossier1> },
   { nom: 'VoletSocialCard', fichier: 'pages/dossier/VoletSocialCard.tsx', rendre: () => (
-    <Dossier1><VoletSocialCard dossierId="d1" annee={2025} valeurs={new Map()} blocage={null} /></Dossier1>
+    <Dossier1><VoletSocialCard autresImpotsNonRendus={0} dossierId="d1" annee={2025} valeurs={new Map()} blocage={null} /></Dossier1>
   ) },
   // Les pièces jointes écartées à la réception par e-mail (ligne 22.7) : montées seules, l'onglet Justificatifs les monte
   // aussi ; rien ne se dit ni ne s'offre avant leur lecture.

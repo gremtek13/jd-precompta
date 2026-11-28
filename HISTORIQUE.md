@@ -55823,3 +55823,18 @@ PRECEDENT », son montant dans la seule colonne du solde, est une ligne de solde
 `Intl`, une colonne « local » l'emporte, sans heure elle reste illisible, l'aperçu dit la conversion ; Qonto lu, sa devise jugée.
 `interpreterReleve` prend les lignes d'avant les données (quatrième paramètre, obligatoire). Les signatures du dédoublonnage des seize
 formats déjà lus sont inchangées (comparées avant et après) ; seize mutations mordent, dont une à l'écran.
+### 28/11/2026 — NEUF RÉPONSES DU CABINET : 2035SD-Q4, REL2035-Q1 À Q3, BAL-Q1, REVCYC-Q1, ELRA-Q1 ET Q2, EXPR-Q1
+
+(Agent architecte, sans base ni migration ; toutes à l'option (A).) **2035SD-Q4** : « Nom et Prénom » de la 2035-SD (et le nom des
+autres pages) porte la dénomination imprimée d'aujourd'hui quand elle est saisie, sinon le nom du dossier (`nomDuDeclarant2035SD`).
+**REL2035-Q1** : DD reste le renvoi (26) ; sous l'estimation, la part « autres impôts » non rendue se dit, non nulle seulement
+(`partAutresImpotsDesCotisations`, prop obligatoire du volet social). **REL2035-Q2** : les deux postes génériques de BK comptent dans
+les cotisations de l'estimation (`estUnPosteGeneriqueDeBK`, le test d'EL4-Q1 récrit en le disant) ; BT inchangé ; la carte « sans
+nature » de Clôture dit la part des écritures libres (`partDeBKDesEcrituresLibres`). **REL2035-Q3** : `comptesSurPlusieursPostes`
+lit les lignes de résultat des écritures libres, extourne comprise ; nulles (lues en partie), le point se tait — la Vue d'ensemble
+les lit désormais (`checklistLecture`), la validation les avait déjà. **REVCYC-Q1** : un solde « à revoir » rouvre un cycle conclu
+« anomalie », sa revue ne vaut plus ; « en anomalie », non (aucun test ne figeait l'ancien état sur ce cas). **ELRA-Q1** : les deux
+boutons de l'état retenus, la phrase sous eux. **ELRA-Q2** : la phrase sous le libellé d'un compte, dès qu'il est saisi. **EXPR-Q1** :
+Quadra écrit « Perso du JJ/MM/AAAA », compté et dit avant le clic, le FEC inchangé (le test du refus récrit sur d'autres références).
+**BAL-Q1 non livré** : la copie d'`analyserEcritures` dans `agent-comptable` (hors du lot) diverge, son garde vire au rouge, et la
+génération écrit elle-même un groupe à un centime (HT lu + TVA ≠ TTC, payé au TTC) : posé au cabinet (BALQ1-Q1). Rouges avant, verts après.

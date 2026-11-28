@@ -13,7 +13,7 @@ import { telechargerUnPdf } from '../../lib/apercu'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import ChoixDuJustificatif from './ChoixDuJustificatif'
 import {
-  AVERTISSEMENT_DU_LIBELLE, POSTES_DES_DEPENSES, POSTES_DES_RECETTES, avertissementsDeLEcritureLibre, classeDeResultat,
+  AVERTISSEMENT_DU_LIBELLE, AVERTISSEMENT_DU_LIBELLE_DE_COMPTE, POSTES_DES_DEPENSES, POSTES_DES_RECETTES, avertissementsDeLEcritureLibre, classeDeResultat,
   composerEcrituresLibres, ecritureLibrePourLaBase, estRattachee, posteProposeDuCompte, propositionDeLaRegle,
   refusDeLEcritureLibre, type ModeComptableDeLEcriture,
 } from '../../lib/ecritureLibre'
@@ -199,13 +199,17 @@ export default function EcrituresLibresSection({
   const piecesParId = new Map(pieces.map((p) => [p.id, p]))
   // La lecture porte le lien de la contre-passation sous le même drapeau que ses gestes : l'état le nomme (RA253-Q1 (A)).
   const contexteDeLEtat = { mode, auteurs: lue.auteurs, pieces: piecesParId, contrePassation: contrePassationOfferte }
+  // ELRA-Q1 (A), réponse du cabinet du 28/11/2026 : l'état est la pièce justificative des écritures libres et désigne chaque pièce
+  // citée par sa date de dépôt et son empreinte ; sur des pièces lues en partie, une pièce bien réelle s'y dirait « hors du jeu
+  // chargé ». Ses deux boutons se retiennent, et la phrase dit pourquoi.
+  const etatRetenu = piecesIncompletes !== null
   function telechargerCsv() {
-    if (exercice === null) return
+    if (exercice === null || etatRetenu) return
     telechargerTexte(nomDuFichierDeLEtat(exercice, 'csv'),
       genererEtatDesEcrituresLibresCsv(lignesDeLEtat(toutes, exercice, contexteDeLEtat), contexteDeLEtat.contrePassation))
   }
   async function telechargerPdf() {
-    if (exercice === null) return
+    if (exercice === null || etatRetenu) return
     const octets = await pdfDeLEtat(toutes, exercice, contexteDeLEtat)
     const r = telechargerUnPdf(octets, nomDuFichierDeLEtat(exercice, 'pdf'))
     if (!r.ok) setMessage({ genre: 'erreur', texte: r.message })
@@ -299,9 +303,15 @@ export default function EcrituresLibresSection({
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
             <button type="button" className="btn btn-outline btn-sm" disabled={geler || formulaire !== null || contrePassation !== null || contexte === null}
               onClick={() => { setMessage(null); setFormulaire(formulaireVide(`${exercice}-12-31`)) }}>Nouvelle écriture libre</button>
-            <button type="button" className="btn btn-outline btn-sm" onClick={telechargerCsv}>État des écritures libres (CSV)</button>
-            <button type="button" className="btn btn-outline btn-sm" onClick={telechargerPdf}>État des écritures libres (PDF)</button>
+            <button type="button" className="btn btn-outline btn-sm" disabled={etatRetenu} onClick={telechargerCsv}>État des écritures libres (CSV)</button>
+            <button type="button" className="btn btn-outline btn-sm" disabled={etatRetenu} onClick={telechargerPdf}>État des écritures libres (PDF)</button>
           </div>
+          {etatRetenu && (
+            <p className="muted">
+              Les pièces du dossier ne sont pas lues en entier ({piecesIncompletes}) : l’état des écritures libres ne se télécharge pas,
+              une pièce citée s’y dirait hors du jeu chargé.
+            </p>
+          )}
           {contexte === null && <p className="muted">Les à-nouveaux du dossier ne sont pas lus en entier : aucune écriture ne se passe d’ici.</p>}
         </>
       )}
@@ -349,7 +359,8 @@ export default function EcrituresLibresSection({
                         : { ...f, lignes: f.lignes.map((x, j) => (j === i ? ligneAuCompteChange(x, saisi, mode) : x)) }) }} />
                   </label>
                   <label className="field">Libellé du compte (s’il n’en a pas)
-                    <input type="text" value={l.compteLib} onChange={(ev) => changerLigne(i, { compteLib: ev.target.value })} />
+                    <input type="text" value={l.compteLib} onChange={(ev) => changerLigne(i, { compteLib: ev.target.value })}
+                      aria-describedby={l.compteLib.trim() === '' ? undefined : `libelle-de-compte-${i}`} />
                   </label>
                   <label className="field">Sens
                     <select value={l.sens} onChange={(ev) => changerLigne(i, { sens: ev.target.value === 'credit' ? 'credit' : 'debit' })}>
@@ -373,6 +384,10 @@ export default function EcrituresLibresSection({
                       onClick={() => setFormulaire({ ...formulaire, lignes: formulaire.lignes.filter((_, j) => j !== i) })}>Retirer la ligne</button>
                   )}
                 </div>
+                {/* ELRA-Q2 (A) : le libellé saisi devient celui du compte au FEC ; la phrase se dit dès qu'il est saisi, rien ne se refuse. */}
+                {l.compteLib.trim() !== '' && (
+                  <p className="muted" id={`libelle-de-compte-${i}`}>{AVERTISSEMENT_DU_LIBELLE_DE_COMPTE}</p>
+                )}
                 {propose !== null && l.poste !== propose && (
                   <p className="muted">Poste proposé par la catégorie du compte : {propose}.{' '}
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => changerLigne(i, { poste: propose })}>Le prendre</button>

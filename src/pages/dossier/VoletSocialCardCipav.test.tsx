@@ -49,7 +49,7 @@ vi.mock('../../lib/supabase', () => ({
 const VALEURS = new Map([['AA', 80_000], ['BA', 20_000]])
 
 async function afficher() {
-  render(<VoletSocialCard dossierId="d" annee={2026} valeurs={VALEURS} blocage={null} />)
+  render(<VoletSocialCard autresImpotsNonRendus={0} dossierId="d" annee={2026} valeurs={VALEURS} blocage={null} />)
   await act(async () => {})
 }
 const choisir = (valeur: string) => fireEvent.change(screen.getByLabelText(/Profession/), { target: { value: valeur } })

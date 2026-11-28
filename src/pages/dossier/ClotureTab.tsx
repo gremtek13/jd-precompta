@@ -5,7 +5,7 @@ import { doublonsProbables, phraseDuDoublon, piecesRegleesPourLesDoublons } from
 import { SUGGESTIONS_COMPTE_PAR_CODE } from '../../lib/ecritures'
 import { montantRetenu } from '../../lib/montantRetenu'
 import {
-  type FraisSansPoste } from '../../lib/declaration2035'
+  partAutresImpotsDesCotisations, type FraisSansPoste } from '../../lib/declaration2035'
 import { amortissementsSousLeBareme } from '../../lib/forfaitKilometrique'
 import {
   CASES_2035, PREMIER_EXERCICE_REVENU_BRUT_SOCIAL, arrondirPourFormulaire } from '../../lib/cases2035'
@@ -17,6 +17,7 @@ import { cadre7DeLExercice } from '../../lib/cadre7'
 import type { Cadre7DeLExercice } from '../../lib/cadre7'
 import { avertissementDuFormulaire } from '../../lib/modeles2035'
 import { FORMULAIRE_2035_SD_OFFERT, avertissementDuFormulaire2035SD } from '../../lib/modeles2035SD'
+import { nomDuDeclarant2035SD } from '../../lib/gabarit2035SD'
 import {
   avisDuTableauDesImmobilisations, calculer2035SD, debutDeLaProfession, type Declaration2035SD } from '../../lib/declaration2035SD'
 import { lireLesParametresDesCotisations } from '../../lib/parametresDesCotisationsLecture'
@@ -231,7 +232,9 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
       const parametres = await lireLesParametresDesCotisations(dossierId)
       const debutLu = parametres.etat === 'lus' ? parametres.debutActivite : null
       const { pdf, libellesSansAncrage } = await remplir2035SD(declaration, {
-        nom: declarant.nom, activite: declarant.activite, siret: declarant.siret,
+        // 2035SD-Q4 (A) : la dénomination imprimée d'aujourd'hui quand elle est saisie (l'instantané ne la garde pas, comme
+        // l'adresse), sinon le nom du dossier que l'instantané ou le calcul porte.
+        nom: nomDuDeclarant2035SD(dossier?.denomination_imprimee, declarant.nom), activite: declarant.activite, siret: declarant.siret,
         // L'adresse est celle d'aujourd'hui, même pour un exercice validé : l'instantané ne la garde pas (comme la 2035-E).
         adresse: dossier?.adresse ?? null,
         debutDeLaProfession: debutDeLaProfession(debutLu, declaration.annee) })
@@ -1199,6 +1202,14 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
               <li key={x.annee}>
                 Exercice {x.annee} : BK porte {formatMoney(x.montant)} dont la nature, obligatoire ou facultative, n’est pas dite
                 (sur {formatMoney(x.bk)}).
+                {/* REL2035-Q2 (A), 28/11/2026 : une écriture libre n'a pas de catégorie à ranger ; BT ne lit que l'onglet Cotisations. */}
+                {x.ecrituresLibres > 0 && (
+                  <>
+                    {' '}Dont {formatMoney(Math.min(x.ecrituresLibres, x.montant))} par des écritures libres de l’expert-comptable sous
+                    {' '}un poste générique de BK : elles y restent sans nature, BT ne comptant que les échéances de l’onglet
+                    {' '}Cotisations, et ranger une catégorie ne les concerne pas.
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -1365,6 +1376,8 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
                   blocage={lectureIncomplete ?? saisiesIncompletes}
                   blocageDeLAnnexe={saisiesAnnexeIncompletes}
                   cotisations={cotisations}
+                  // Les échéances d'un exercice validé sont figées : leur part se relit sur le calcul d'aujourd'hui.
+                  autresImpotsNonRendus={partAutresImpotsDesCotisations(f.declaration)}
                   exerciceValide={anneesValidees.includes(annee)}
                   avertissement={avertissementDuFormulaire(annee)}
                   cloture={cloturesConnues.has(annee)}
@@ -1427,7 +1440,9 @@ function BoutonCloture({ cloture, onCloturer }: { cloture: boolean; onCloturer: 
 // plutôt que de retraduire des « postes » maison — et c'est la même structure qui alimentera le PDF.
 function FormulaireAnnuel({
   dossierId, annee, valeurs, formulaire, validee, genere, onTelecharger, annexe2035E, annexeSaisie, lectureAnnexe, blocage, blocageDeLAnnexe,
-  cotisations, exerciceValide, avertissement, cloture, onCloturer, declaration2035SD }: {
+  cotisations, exerciceValide, avertissement, cloture, onCloturer, declaration2035SD, autresImpotsNonRendus }: {
+  // La part « autres impôts » des échéances de l'exercice, en centimes (REL2035-Q1 (A)), que le volet social dit sous l'estimation.
+  autresImpotsNonRendus: number
   dossierId: string
   annee: number
   valeurs: Map<string, number>
@@ -1573,7 +1588,7 @@ function FormulaireAnnuel({
       <Annexe2035ECard annexe={annexe2035E} saisie={annexeSaisie} lectureIncomplete={lectureAnnexe} />
       {annee >= PREMIER_EXERCICE_REVENU_BRUT_SOCIAL && <ReportDeclarationRevenus annee={annee} valeurs={valeurs} formulaire={formulaire} />}
       {annee >= PREMIER_EXERCICE_REVENU_BRUT_SOCIAL && (
-        <VoletSocialCard dossierId={dossierId} annee={annee} valeurs={valeurs} blocage={blocage}
+        <VoletSocialCard dossierId={dossierId} annee={annee} valeurs={valeurs} blocage={blocage} autresImpotsNonRendus={autresImpotsNonRendus}
           cotisations={blocage === null ? cotisations : null} exerciceValide={exerciceValide} />
       )}
     </div>

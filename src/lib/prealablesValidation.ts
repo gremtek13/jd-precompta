@@ -1120,7 +1120,8 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   // partielle a suspendu la validation plus haut : l'avertissement ne se dit que sur tout le dossier.
   const comptesMultiPostes = comptesSurPlusieursPostesDeLExercice({
     ecritures: d.ecritures, categories: d.categories, pieces: [...d.piecesValidees, ...d.piecesAValider], mouvements: d.lignes,
-    ventilations: d.ventilations, operationsDeCaisse: operationsDe(d.operationsDeCaisse), plan: d.modele.plan,
+    ventilations: d.ventilations, operationsDeCaisse: operationsDe(d.operationsDeCaisse), ecrituresLibres: d.ecrituresLibres,
+    plan: d.modele.plan,
   }, d.annee)
   if (comptesMultiPostes.length > 0) {
     prealables.push({

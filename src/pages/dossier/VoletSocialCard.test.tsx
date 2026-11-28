@@ -88,7 +88,7 @@ function ligne(o: Partial<VoletSocialPamc> = {}): VoletSocialPamc {
 }
 
 async function afficher(blocage: string | null = null) {
-  render(<VoletSocialCard dossierId="d" annee={2025} valeurs={VALEURS} blocage={blocage} />)
+  render(<VoletSocialCard autresImpotsNonRendus={0} dossierId="d" annee={2025} valeurs={VALEURS} blocage={blocage} />)
   await act(async () => {})
 }
 
@@ -166,7 +166,7 @@ describe('le volet social d’un praticien conventionné', () => {
 
   it('sépare chaque millier par une insécable, pas le premier seulement', async () => {
     // Deux séparateurs : une substitution qui n'en changerait qu'un laisserait « 1 234 567 » se couper au milieu.
-    render(<VoletSocialCard dossierId="d" annee={2025} valeurs={new Map([['AA', 1_234_567], ['BA', 0]])} blocage={null} />)
+    render(<VoletSocialCard autresImpotsNonRendus={0} dossierId="d" annee={2025} valeurs={new Map([['AA', 1_234_567], ['BA', 0]])} blocage={null} />)
     await act(async () => {})
     expect(within(screen.getByText('DSCS').closest('tr')!).getAllByRole('cell').at(-1)!.textContent).toBe('1\u202f234\u202f567\u00a0€')
   })
@@ -229,18 +229,34 @@ describe('le volet social d’un praticien conventionné', () => {
     // Au centime, le revenu brut social vaut 59 999,80 € ; le formulaire, qui arrondit chaque case
     // AVANT de totaliser, porte 80 000 − 20 001 = 59 999 €. C'est ce second chiffre que
     // l'administration préremplit, donc celui dont l'Urssaf partira.
-    render(<VoletSocialCard dossierId="d" annee={2025} valeurs={new Map([['AA', 80_000.4], ['BA', 20_000.6]])} blocage={null} />)
+    render(<VoletSocialCard autresImpotsNonRendus={0} dossierId="d" annee={2025} valeurs={new Map([['AA', 80_000.4], ['BA', 20_000.6]])} blocage={null} />)
     await act(async () => {})
     saisir(/Profession/, 'auxiliaire_medical')
     saisir(/Honoraires conventionnés/, '80000')
     expect(screen.getByText(/revenu brut social 59 999 €/)).toBeTruthy()
   })
 
+  // REL2035-Q1 (A), réponse du cabinet du 28/11/2026 : DD suit le renvoi (26) ; la part « autres impôts » se dit, non nulle seulement.
+  it('dit sous l’estimation que la part « autres impôts » n’est pas rendue au revenu brut social, quand elle existe', async () => {
+    const { unmount } = render(<VoletSocialCard autresImpotsNonRendus={12_345} dossierId="d" annee={2025} valeurs={VALEURS} blocage={null} />)
+    await act(async () => {})
+    saisir(/Profession/, 'auxiliaire_medical')
+    saisir(/Honoraires conventionnés/, '80000')
+    const phrase = screen.getByText(/n’est pas rendue au revenu brut social/)
+    expect(phrase.textContent!.replace(/[\u202f\u00a0]/g, ' ')).toMatch(/formation professionnelle et CURPS, 123 €\), rangée en BS/)
+    unmount()
+    render(<VoletSocialCard autresImpotsNonRendus={0} dossierId="d" annee={2025} valeurs={VALEURS} blocage={null} />)
+    await act(async () => {})
+    saisir(/Profession/, 'auxiliaire_medical')
+    saisir(/Honoraires conventionnés/, '80000')
+    expect(screen.queryByText(/n’est pas rendue au revenu brut social/)).toBeNull()
+  })
+
   it('pas de CURPS sans bénéfice, même quand le revenu brut social est positif', async () => {
     // Déficit de 5 000 € (CR), mais 10 000 € de charges sociales personnelles (BK) que l'assiette ne
     // déduit pas : revenu brut social de 5 000 €, assiette de 3 700 €. Sans revenu professionnel,
     // la CURPS n'est pas due — sinon 4 €.
-    render(<VoletSocialCard dossierId="d" annee={2025} valeurs={new Map([['AA', 50_000], ['BA', 45_000], ['BK', 10_000]])} blocage={null} />)
+    render(<VoletSocialCard autresImpotsNonRendus={0} dossierId="d" annee={2025} valeurs={new Map([['AA', 50_000], ['BA', 45_000], ['BK', 10_000]])} blocage={null} />)
     await act(async () => {})
     saisir(/Profession/, 'auxiliaire_medical')
     saisir(/Honoraires conventionnés/, '50000')
@@ -252,7 +268,7 @@ describe('le volet social d’un praticien conventionné', () => {
   it('un revenu faible prend l’abattement minimal, et ne le dit pas « de 26 % »', async () => {
     // 10 000 € de recettes, 9 000 € de dépenses : 1 000 € de revenu brut social, dont 26 % (260 €)
     // passent sous le plancher de 829 € — l'assiette tombe à 171 €.
-    render(<VoletSocialCard dossierId="d" annee={2025} valeurs={new Map([['AA', 10_000], ['BA', 9_000]])} blocage={null} />)
+    render(<VoletSocialCard autresImpotsNonRendus={0} dossierId="d" annee={2025} valeurs={new Map([['AA', 10_000], ['BA', 9_000]])} blocage={null} />)
     await act(async () => {})
     saisir(/Profession/, 'auxiliaire_medical')
     saisir(/Honoraires conventionnés/, '10000')
@@ -289,7 +305,7 @@ describe('le volet social d’un praticien conventionné', () => {
   // prend 60 % des allocations familiales, et un médecin de secteur 2, sans aucune prise en charge.
   it('chiffre un médecin de secteur 1 comme le moteur de l’Urssaf, la prise en charge des allocations familiales dite', async () => {
     const reference = CAS_REFERENCE.find((c) => c.cas === '2025, 200000 €, médecin secteur 1 tout conventionné')!.attendu
-    render(<VoletSocialCard dossierId="d" annee={2025} valeurs={new Map([['AA', 220_000], ['BA', 20_000]])} blocage={null} />)
+    render(<VoletSocialCard autresImpotsNonRendus={0} dossierId="d" annee={2025} valeurs={new Map([['AA', 220_000], ['BA', 20_000]])} blocage={null} />)
     await act(async () => {})
     saisir(/Profession/, 'medecin_secteur_1')
     saisir(/Honoraires conventionnés/, '220000')
@@ -360,7 +376,7 @@ describe('le volet social, quand l’exercice change', () => {
       2025: ligne({ annee: 2025, recettes_brutes: 61_000 }),
       2026: ligne({ id: 'v2', annee: 2026, recettes_brutes: 73_000 }),
     }
-    const { rerender } = render(<VoletSocialCard dossierId="d" annee={2025} valeurs={VALEURS} blocage={null} />)
+    const { rerender } = render(<VoletSocialCard autresImpotsNonRendus={0} dossierId="d" annee={2025} valeurs={VALEURS} blocage={null} />)
     expect((await screen.findByLabelText(/Recettes brutes totales/) as HTMLInputElement).value).toBe('61000')
     saisir(/Profession/, 'auxiliaire_medical')
     await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
@@ -368,7 +384,7 @@ describe('le volet social, quand l’exercice change', () => {
 
     let liberer = () => {}
     faux.porte = new Promise<void>((resolve) => { liberer = resolve })
-    rerender(<VoletSocialCard dossierId="d" annee={2026} valeurs={VALEURS} blocage={null} />)
+    rerender(<VoletSocialCard autresImpotsNonRendus={0} dossierId="d" annee={2026} valeurs={VALEURS} blocage={null} />)
     await act(async () => { await new Promise<void>((resolve) => setTimeout(resolve, 0)) })
 
     expect(screen.getByText('Volet social 2026 — praticien ou auxiliaire médical conventionné')).toBeTruthy()

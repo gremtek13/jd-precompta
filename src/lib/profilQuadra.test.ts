@@ -4,7 +4,7 @@ import { ecriture } from '../test/revision'
 import type { LigneFec, NumerotationFec } from './fec'
 import { journauxDuFec } from './profilsDExport'
 import {
-  dateQuadra, enregistrementM, justificatifsDeLExportQuadra, LONGUEUR_DE_L_ENREGISTREMENT_M, mettreEnFormePourQuadra, montantQuadra,
+  dateQuadra, enregistrementM, justificatifsDeLExportQuadra, LONGUEUR_DE_L_ENREGISTREMENT_M, mettreEnFormePourQuadra, montantQuadra, referenceDeLaPieceQuadra,
   nomDuFichierQuadra, nomDuJustificatifQuadra, PROFIL_QUADRA_OFFERT, ZONES_DE_L_ENREGISTREMENT_M, type ReglagesQuadra,
 } from './profilQuadra'
 
@@ -216,20 +216,39 @@ describe('les refus avant tout fichier', () => {
     if (!r.ok) expect(r.refus).toEqual([expect.stringMatching(/^Les comptes 6064 et 606400 du FEC deviendraient tous deux 60640000/)])
   })
 
+  // EXPR-Q1 (A), réponse du cabinet du 28/11/2026 : ce test figeait le refus des deux pièces « Compte personnel du … » que la coupe
+  // confondait. Elles s'écrivent désormais « Perso du JJ/MM/AAAA » ; la règle de la coupe se joue sur deux autres références.
   it('deux numéros de pièce que la coupe à vingt confondrait se refusent ; un libellé long se coupe et se compte', () => {
     const r = mettreEnFormePourQuadra(fec(
-      ligne({ ref: 'Compte personnel du 31/12/2025', lib: 'Un libellé de bien plus de trente caractères' }),
-      ligne({ num: 'AC00002', ref: 'Compte personnel du 30/12/2025' }),
+      ligne({ ref: 'Relevé fictif du compte 31/12/2025', lib: 'Un libellé de bien plus de trente caractères' }),
+      ligne({ num: 'AC00002', ref: 'Relevé fictif du compte 30/12/2025' }),
     ), reglages())
     expect(r.ok).toBe(false)
-    if (!r.ok) expect(r.refus).toEqual(['Ligne 2 du fichier (écriture AC00002) : coupés à vingt caractères, les numéros de pièce « Compte personnel du 31/12/2025 » et « Compte personnel du 30/12/2025 » se confondraient.'])
-    const seul = mettreEnFormePourQuadra(fec(ligne({ ref: 'Compte personnel du 31/12/2025', lib: 'Un libellé de bien plus de trente caractères', aux: 'FDUPONT', let: 'AA' })), reglages())
+    if (!r.ok) expect(r.refus).toEqual(['Ligne 2 du fichier (écriture AC00002) : coupés à vingt caractères, les numéros de pièce « Relevé fictif du compte 31/12/2025 » et « Relevé fictif du compte 30/12/2025 » se confondraient.'])
+    const seul = mettreEnFormePourQuadra(fec(ligne({ ref: 'Relevé fictif du compte 31/12/2025', lib: 'Un libellé de bien plus de trente caractères', aux: 'FDUPONT', let: 'AA' })), reglages())
     if (!seul.ok) throw new Error(seul.refus.join(' '))
-    expect(seul).toMatchObject({ libellesCoupes: 1, piecesCoupees: 1, auxiliairesNonRepris: 1, lettragesNonRepris: 1 })
-    expect(zone(seul.texte, 'piece')).toBe('Compte personnel du ')
+    expect(seul).toMatchObject({ libellesCoupes: 1, piecesCoupees: 1, referencesPersonnellesRaccourcies: 0, auxiliairesNonRepris: 1, lettragesNonRepris: 1 })
+    expect(zone(seul.texte, 'piece')).toBe('Relevé fictif du com')
     expect(zone(seul.texte, 'libelle')).toBe('Un libellé de bien plus de tre')
     expect(seul.texte).not.toContain('Dupont')
     expect(seul.texte).not.toContain('FDUPONT')
+  })
+
+  it('la pièce du compte personnel s’écrit « Perso du JJ/MM/AAAA » : deux dates ne se confondent plus, comptées (EXPR-Q1)', () => {
+    const r = mettreEnFormePourQuadra(fec(
+      ligne({ ref: 'Compte personnel du 31/12/2025' }),
+      ligne({ num: 'AC00002', ref: 'Compte personnel du 30/12/2025' }),
+    ), reglages())
+    if (!r.ok) throw new Error(r.refus.join(' '))
+    const [premiere, seconde] = r.texte.split('\r\n')
+    expect(zone(premiere, 'piece')).toBe('Perso du 31/12/2025 ')
+    expect(zone(seconde, 'piece')).toBe('Perso du 30/12/2025 ')
+    expect('Perso du 31/12/2025').toHaveLength(19)
+    expect(r).toMatchObject({ piecesCoupees: 0, referencesPersonnellesRaccourcies: 2 })
+    // Seule la forme exacte de la pièce du compte personnel se raccourcit.
+    expect(referenceDeLaPieceQuadra('Compte personnel du 31/12/2025')).toEqual({ valeur: 'Perso du 31/12/2025', raccourcie: true })
+    expect(referenceDeLaPieceQuadra('Compte personnel du mois')).toEqual({ valeur: 'Compte personnel du mois', raccourcie: false })
+    expect(referenceDeLaPieceQuadra('CA3 au 31/12/2025')).toEqual({ valeur: 'CA3 au 31/12/2025', raccourcie: false })
   })
 })
 

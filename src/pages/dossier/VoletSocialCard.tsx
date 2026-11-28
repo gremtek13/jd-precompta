@@ -89,8 +89,11 @@ const ABATTEMENT: Record<ReturnType<typeof natureAbattement>, string> = {
   plafond: "l'abattement maximal, 130 % du plafond de la sécurité sociale",
 }
 
-export default function VoletSocialCard({ dossierId, annee, valeurs, blocage, cotisations = null, exerciceValide = false }: {
+export default function VoletSocialCard({ dossierId, annee, valeurs, blocage, cotisations = null, exerciceValide = false, autresImpotsNonRendus }: {
   dossierId: string
+  // La part « autres impôts » des échéances de l'exercice (la CFP et la CURPS en BS, EXP58-Q6), en centimes, que le revenu brut
+  // social ne rend pas (renvoi 26) : non nulle, l'estimation le dit (REL2035-Q1 (A)). Sans valeur par défaut.
+  autresImpotsNonRendus: number
   annee: number
   valeurs: Map<string, number>
   // Les échéances du dossier, LUES EN ENTIER, et l'exercice validé ou non : la régularisation estimée (TNS-Q2), sous
@@ -432,7 +435,8 @@ export default function VoletSocialCard({ dossierId, annee, valeurs, blocage, co
                   onRelire={relireLesParametres} />
               )}
               <EstimationCotisations annee={annee} revenuBrutSocial={revenuBrutSocial} resultat={estimation} cipav={cipav}
-                avecStructures={!cipav && (nombre(saisis.structures) ?? 0) > 0} parametresTenus={parametres?.tenus === true} />
+                avecStructures={!cipav && (nombre(saisis.structures) ?? 0) > 0} parametresTenus={parametres?.tenus === true}
+                autresImpotsNonRendus={autresImpotsNonRendus} />
               <EstimationRetraite profession={entree?.profession ?? null} resultat={retraite} annee={annee}
                 totalUrssaf={cipav && definitives.disponible ? definitives.estimation.total : null}
                 motifSansEntree={estimation.disponible ? null : estimation.motif}
@@ -450,8 +454,10 @@ export default function VoletSocialCard({ dossierId, annee, valeurs, blocage, co
   )
 }
 
-function EstimationCotisations({ annee, revenuBrutSocial, resultat, avecStructures, parametresTenus, cipav }: {
+function EstimationCotisations({ annee, revenuBrutSocial, resultat, avecStructures, parametresTenus, cipav, autresImpotsNonRendus }: {
   annee: number
+  // En centimes : la part « autres impôts » des échéances, rangée en BS, que DD ne rend pas (REL2035-Q1 (A)).
+  autresImpotsNonRendus: number
   // Une profession de la CIPAV : ni prise en charge, ni contribution de 3,25 %, ni CURPS — des lignes qu'elle n'a pas, et
   // que la carte tait plutôt que de les montrer à zéro ; sa retraite, recouvrée aussi par l'Urssaf, suit.
   cipav: boolean
@@ -557,6 +563,15 @@ function EstimationCotisations({ annee, revenuBrutSocial, resultat, avecStructur
               'que l’appel.'
             )}
           </p>
+          {/* REL2035-Q1 (A), 28/11/2026 : le revenu brut social suit le renvoi (26) imprimé, qui rend BK et BV, pas BS ; la part
+              « autres impôts » des échéances n'y est donc pas rendue, et c'est dit, seulement quand elle existe. */}
+          {autresImpotsNonRendus !== 0 && (
+            <p className="muted" style={{ margin: '6px 0 0' }}>
+              La part « autres impôts » des échéances de {annee} (contribution à la formation professionnelle et CURPS,
+              {' '}{euros(autresImpotsNonRendus / 100)}), rangée en BS, n’est pas rendue au revenu brut social : l’assiette suit le
+              renvoi (26) de la notice, qui ne rend que BK et BV.
+            </p>
+          )}
         </>
       )}
     </div>

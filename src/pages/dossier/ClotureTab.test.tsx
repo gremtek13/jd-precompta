@@ -2317,6 +2317,25 @@ describe('ClotureTab — les cases « dont » BT et la part de BK sans nature', 
     expect(montantDeLaCase('BK')).toBe('1 100,00 €')
   })
 
+  // REL2035-Q2 (A), 28/11/2026 : une écriture libre de l'expert-comptable sous un poste générique de BK n'a pas de catégorie à
+  // ranger ; la carte le dit.
+  it('dit qu’une écriture libre sous un poste générique de BK y reste sans nature', async () => {
+    poser()
+    faux.parTable.ecritures_libres = [{
+      id: 'el1', dossier_id: 'dossier-de-test', exercice: 2025, numero: 1, date: '2025-06-30', libelle: 'Prévoyance reclassée',
+      motif: 'Payée du compte personnel', avec_extourne: false, piece_citee_id: null, version: 1, cree_par: 'u-expert',
+      cree_le: '2025-07-01T09:00:00Z', modifie_par: null, modifie_le: null,
+      lignes: [
+        { compte: '646100', sens: 'debit', centimes: 30000, poste_2035: 'Charges sociales personnelles', compte_lib: null },
+        { compte: '108000', sens: 'credit', centimes: 30000, poste_2035: null, compte_lib: null },
+      ],
+    }]
+    monter(2025, false)
+    const carte = within((await screen.findByText('Charges sociales personnelles sans nature dite (1)')).closest('.card') as HTMLElement)
+    expect(carte.getByText(/Exercice 2025 : BK porte/).textContent?.replace(/\s/g, ' ')).toMatch(
+      /BK porte 300,00 € .*Dont 300,00 € par des écritures libres de l’expert-comptable sous un poste générique de BK : elles y restent sans nature/)
+  })
+
   it('se tait sans poste générique : BK n’est faite que des échéances — le garde symétrique', async () => {
     poser()
     monter(2025, false)
@@ -3976,6 +3995,19 @@ describe('ClotureTab — la déclaration 2035-SD', () => {
     expect(screen.getByText(/2035-SD : Dossier redevable de la TVA/)).toBeTruthy()
     expect(faux.entetes2035SD[0]).toMatchObject({ nom: 'Dossier de test', activite: 'Infirmier', siret: '12345678901234' })
     expect(clic).toHaveBeenCalledTimes(1)
+    vi.restoreAllMocks()
+  })
+
+  // 2035SD-Q4 (A), réponse du cabinet du 28/11/2026 : la dénomination imprimée quand elle est saisie, sinon le nom du dossier.
+  it('inscrit au déclarant la dénomination imprimée du dossier quand elle est saisie', async () => {
+    preparer()
+    poser()
+    faux.parTable.dossiers = [{ nom: 'Dossier de test', libelle_naf: 'Infirmier', siret: '12345678901234', denomination_imprimee: 'Claire Moreau EI' }]
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Déclaration 2035-SD/ })
+    await act(async () => { bouton.click() })
+    expect(faux.entetes2035SD[0]).toMatchObject({ nom: 'Claire Moreau EI', activite: 'Infirmier' })
     vi.restoreAllMocks()
   })
 

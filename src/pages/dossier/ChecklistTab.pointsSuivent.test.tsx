@@ -1,4 +1,5 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { ECRITURES_LIBRES_ABSENTES } from '../../lib/ecrituresLibresDesExports'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ChecklistTab from './ChecklistTab'
 import { ExercicesValidesProvider } from '../../context/ExercicesValidesContext'
@@ -79,7 +80,7 @@ const INFO: InformationsDossier = {
 
 function lecture(o: Partial<LectureDeLaChecklist>): LectureDeLaChecklist {
   return {
-    notesDeFrais: { etat: 'sans_objet' }, bordereauxDeposes: null,
+    notesDeFrais: { etat: 'sans_objet' }, bordereauxDeposes: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [],
     comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [], natures: [], categories: [], ecritures: [],
     emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [], reglementsPartiels: false, paiementsPartiels: false,

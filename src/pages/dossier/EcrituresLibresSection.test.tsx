@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import EcrituresLibresSection from './EcrituresLibresSection'
 import type { LectureDesEcrituresLibres } from '../../lib/ecrituresLibresVue'
@@ -114,6 +114,35 @@ describe('EcrituresLibresSection (EL5)', () => {
     monter({ dossierId: 'd1', etat: 'illisibles', motif: 'lecture interrompue après 500 ligne(s)' })
     expect(screen.getByText(/lecture interrompue après 500/)).toBeDefined()
     expect(screen.queryAllByRole('button')).toHaveLength(0)
+  })
+
+  // ELRA-Q1 (A), réponse du cabinet du 28/11/2026 : l'état des écritures libres ne part pas sur des pièces lues en partie.
+  it('les pièces lues en partie : les deux boutons de l’état retenus, la phrase dite ; un clic ne télécharge rien', () => {
+    monter(LUES, { pieces: PIECES, piecesIncompletes: 'lecture refusée' })
+    for (const nom of ['État des écritures libres (CSV)', 'État des écritures libres (PDF)']) {
+      expect((screen.getByText(nom) as HTMLButtonElement).disabled, nom).toBe(true)
+      fireEvent.click(screen.getByText(nom))
+    }
+    expect(faux.telecharges).toEqual([])
+    expect(screen.getByText(/Les pièces du dossier ne sont pas lues en entier \(lecture refusée\) : l’état des écritures libres ne se télécharge pas/))
+      .toBeDefined()
+    cleanup()
+    monter(LUES, { pieces: PIECES })
+    expect((screen.getByText('État des écritures libres (CSV)') as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.queryByText(/l’état des écritures libres ne se télécharge pas/)).toBeNull()
+  })
+
+  // ELRA-Q2 (A), réponse du cabinet du 28/11/2026 : la phrase d'EL-Q7 (A), adaptée, sous le libellé d'un compte saisi.
+  it('le libellé d’un compte saisi : la phrase du FEC dite sous lui, sans rien retenir', () => {
+    monter(LUES)
+    remplirUneEcritureEquilibree()
+    expect(screen.queryByText(/Ce libellé de compte part au FEC/)).toBeNull()
+    const fieldset = screen.getByRole('group', { name: 'Ligne 1' })
+    const champ = Array.from(fieldset.querySelectorAll('label')).find((l) => l.textContent?.startsWith('Libellé du compte'))!.querySelector('input')!
+    fireEvent.change(champ, { target: { value: 'Compte d’attente' } })
+    const phrase = within(fieldset).getByText(/Ce libellé de compte part au FEC : il ne porte jamais le nom d’un patient/)
+    expect(champ.getAttribute('aria-describedby')).toBe(phrase.id)
+    expect((screen.getByText('Passer l’écriture') as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('une lecture d’un autre dossier ne se montre pas', () => {
@@ -280,7 +309,8 @@ describe('EcrituresLibresSection (EL5)', () => {
     it('lues en partie : aucun choix, le motif dit, et rien n’empêche de passer l’écriture sans pièce', async () => {
       monter(LUES, { pieces: PIECES, piecesIncompletes: '3 ligne(s) lue(s) sur 9 annoncée(s)' })
       remplirUneEcritureEquilibree()
-      expect(screen.getByText(/3 ligne\(s\) lue\(s\) sur 9/)).toBeDefined()
+      // Le motif se dit au choix de la pièce, et sous les boutons de l'état, retenus (ELRA-Q1 (A)).
+      expect(screen.getAllByText(/3 ligne\(s\) lue\(s\) sur 9/)).toHaveLength(2)
       expect(screen.queryByRole('button', { name: 'Choisir une pièce du dossier' })).toBeNull()
       expect((screen.getByText('Passer l’écriture') as HTMLButtonElement).disabled).toBe(false)
       await passer()
