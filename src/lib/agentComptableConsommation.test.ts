@@ -14,7 +14,9 @@ import { BORNE_DES_TOKENS_DE_SORTIE, BORNE_DES_TOKENS_D_ENTREE, CONSOMMATION_TEN
 //   - servie, la constante est baissée, une fois, et le drapeau jumeau de l'application la redit ; levée, rien d'autre ne change ;
 //   - baissée, la fonction d'hier : elle ne lit ni n'écrit le journal, même la table au schéma, et le défaut est toujours là ;
 //   - levée, TOUT le contrat de la fonction passe (`contratDeLAgentComptable(true)`), les deux scénarios du défaut connu
-//     compris, sans défaut connu, et ceux du journal (une ligne par appel, quelle que soit l'issue ; l'écriture qui échoue) ;
+//     compris, sans défaut connu, et ceux du journal (une ligne par appel, quelle que soit l'issue ; l'écriture qui échoue ;
+//     depuis ASSIST1-Q1 (A), l'appel qui ne rend pas son décompte noté à sa borne supérieure, un refus d'avant le modèle jamais,
+//     une tentative par appel) ;
 //   - levée, chaque scénario commun aux deux états rend la même chose qu'hier — statut, réponse, ce qui part au modèle — : la
 //     constante ne change que le plafond ;
 //   - des défauts plantés dans la source levée : les juges voient ce qu'ils gardent.
@@ -124,7 +126,7 @@ describe('les juges voient ce qu’ils gardent', () => {
     const mutee = muter(levee(), remplacements)
     expect(await jugerScenario(leve, scenario(motif), contexte, mutee)).not.toEqual([])
   }
-  const NOTE = 'const consommationNotee = CONSOMMATION_TENUE_PAR_LA_FONCTION ? await noterConsommation(admin, consommateur, response.usage) : true'
+  const NOTE = 'const consommationNotee = consomme ? await noterConsommation(admin, consommateur, consomme) : true'
 
   it('la consommation jamais notée : la question suivante passe le plafond', async () => {
     await tombe([[NOTE, 'const consommationNotee = true']], 'le plafond de blocage : une réponse rendue (200)')
@@ -133,9 +135,53 @@ describe('les juges voient ce qu’ils gardent', () => {
 
   it('notée seulement à la réponse rendue : un refus du modèle ne se compte plus', async () => {
     await tombe([
-      [NOTE, 'const consommationNotee = toolUseBlocksDe(response).length === 0 && response.stop_reason === "end_turn" ? await noterConsommation(admin, consommateur, response.usage) : true'],
+      [NOTE, 'const consommationNotee = consomme && toolUseBlocksDe(response).length === 0 && response.stop_reason === "end_turn" ? await noterConsommation(admin, consommateur, consomme) : true'],
       ['async function noterConsommation(', 'function toolUseBlocksDe(r: { content: { type: string }[] }) { return r.content.filter((b) => b.type === "tool_use") }\n\nasync function noterConsommation('],
     ], 'un refus du modèle (502)')
+  })
+
+  // ASSIST1-Q1 (A) : l'appel qui ne rend pas son décompte, noté à sa borne supérieure.
+  const NOTE_DE_L_ECHEC = '      await noterConsommation(admin, consommateur, tokensDeLAppel(undefined, appelEnVol))\n'
+  const LA_BORNE = '  return { entree: Math.max(parLesOctets, parLAppelPrecedent) + MARGE_DE_L_API, sortie: demande.max_tokens }\n'
+  const LA_PREUVE = 'STATUTS_REFUSES_AVANT_LE_MODELE.has(statut)'
+
+  it('l’appel qui ne rend rien n’est pas noté : l’état préparé, un trou d’un appel par question', async () => {
+    await tombe([[NOTE_DE_L_ECHEC, '']], 'un tour noté, puis un appel qui ne rend rien')
+    await tombe([[NOTE_DE_L_ECHEC, '']], 'un appel interrompu à son délai')
+    await tombe([[NOTE_DE_L_ECHEC, '']], 'une erreur de Bedrock d’après l’envoi (500)')
+  })
+
+  it('la borne à zéro, ou sans rapport avec la demande', async () => {
+    await tombe([[LA_BORNE, '  return { entree: 0, sortie: 0 }\n']], 'un appel interrompu à son délai')
+    await tombe([[LA_BORNE, '  return { entree: BORNE_DES_TOKENS_D_ENTREE, sortie: demande.max_tokens }\n']], 'un appel interrompu à son délai')
+    await tombe([[LA_BORNE, '  return { entree: Math.max(parLesOctets, parLAppelPrecedent) + MARGE_DE_L_API, sortie: 0 }\n']], 'une erreur de Bedrock d’après l’envoi (424)')
+  })
+
+  it('la borne sans l’appel d’avant : la réflexion d’un tour d’outils ne se compte plus', async () => {
+    await tombe([['    : precedent.entree + precedent.sortie + octetsEnvoyes(demande.messages.slice(precedent.messages))\n', '    : 0\n']],
+      'le tour d’après une longue réflexion')
+  })
+
+  it('un refus d’avant le modèle compté, ou une erreur d’après l’envoi tenue pour un refus', async () => {
+    await tombe([[LA_PREUVE, 'false']], 'un refus de Bedrock d’avant le modèle (429)')
+    await tombe([[LA_PREUVE, 'false']], 'un tour noté, puis un refus d’avant le modèle (429)')
+    await tombe([[LA_PREUVE, 'true']], 'une erreur de Bedrock d’après l’envoi (503)')
+    await tombe([[LA_PREUVE, 'true']], 'une erreur de Bedrock d’après l’envoi (408)')
+  })
+
+  it('l’appel en vol oublié une fois sa réponse rendue : une erreur d’un outil, ensuite, se noterait comme un appel', async () => {
+    await tombe([['      appelEnVol = null\n', '']], 'une réponse illisible après son décompte')
+  })
+
+  it('un nombre illisible à zéro, comme avant ASSIST1-Q1', async () => {
+    await tombe([['laBorne().sortie, BORNE_DES_TOKENS_DE_SORTIE)', '0, BORNE_DES_TOKENS_DE_SORTIE)']], 'une consommation hors des bornes')
+    await tombe([['laBorne().entree, BORNE_DES_TOKENS_D_ENTREE)', '0, BORNE_DES_TOKENS_D_ENTREE)']], 'une réponse sans décompte')
+    await tombe([['  return typeof valeur === "number" && Number.isFinite(valeur) && valeur >= 0\n', '  return typeof valeur === "number"\n']],
+      'une consommation hors des bornes')
+  })
+
+  it('les nouvelles tentatives du client rendues : une tentative facturée que rien ne rend', async () => {
+    await tombe([['{ timeout: 20_000, maxRetries: 0 }', '{ timeout: 20_000 }']], 'une tentative par appel')
   })
 
   it('le plafond relit les lignes du navigateur', async () => {
@@ -172,9 +218,7 @@ describe('les juges voient ce qu’ils gardent', () => {
   })
 
   it('les tokens notés sans leurs bornes', async () => {
-    await tombe([['  return Math.min(Math.floor(valeur), borne)\n', '  return valeur\n'],
-      ['  if (typeof valeur !== "number" || !Number.isFinite(valeur) || valeur <= 0) return 0\n', '  if (typeof valeur !== "number") return 0\n']],
-    'une consommation hors des bornes')
+    await tombe([['  return Math.min(Math.max(Math.floor(valeur), 0), borne)\n', '  return valeur\n']], 'une consommation hors des bornes')
   })
 
   it('le message de la base recopié au journal de la fonction', async () => {
