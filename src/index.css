@@ -620,6 +620,8 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
 }
 .brouillon-banner strong { text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.78rem; }
 
+/* Sous un tableau rendu par tranches (lib/useTranchesDuTableau.ts) : le bouton qui rend la suite, centré. */
+.suite-du-tableau { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 0.75rem; }
 .table-scroll { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
 
 /* Un tableau qu'on REMPLIT (voir .table-formulaire dans le bloc mobile) : les champs suivent la

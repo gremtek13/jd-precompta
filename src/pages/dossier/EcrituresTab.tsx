@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
 import { COMPTES_BANCAIRES_PREVUS } from '../../lib/comptesBancaires'
 import { carteDeLEclatement, type LectureDuReleveDeLOuverture } from '../../lib/ouvertureEclatee'
@@ -63,6 +63,8 @@ import { correspondALaRecherche } from '../../lib/recherche'
 import { EnTeteTriable, SelecteurDeTri } from '../../components/EnTeteTriable'
 import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
 import { useTriDuTableau } from '../../lib/useTriDuTableau'
+import { useTranchesDuTableau } from '../../lib/useTranchesDuTableau'
+import SuiteDuTableau from '../../components/SuiteDuTableau'
 import { useAnnee } from '../../context/AnneeContext'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { useAuth } from '../../context/AuthContext'
@@ -231,6 +233,9 @@ export default function EcrituresTab({ dossierId, dossierNom, dossierSiret, assu
   // Une catégorie commune à tous les cabinets ne se règle que par le super-administrateur (lib/categoriesCommunes.ts).
   const { isSuperAdmin } = useAuth()
   const [recherche, setRecherche] = useState('')
+  // LA RECHERCHE DIFFÉRÉE (28/11/2026, outils/captures/charge.mjs) : le champ suit la frappe, la liste filtrée la suit dans un rendu
+  // que React peut interrompre — une année entière ne fige plus le champ à chaque lettre. Elle ne filtre toujours que l'AFFICHAGE.
+  const rechercheDifferee = useDeferredValue(recherche)
   // Le tri choisi d'un clic sur un en-tête (16/11/2026) : l'affichage seul, remis à l'ordre d'origine au changement de dossier.
   const { tri, trierPar, choisirTri } = useTriDuTableau(dossierId)
   // Exercice partagé avec Pièces/Banque/Statistiques/Clôture, sélectionné dans l'en-tête du dossier
@@ -625,11 +630,13 @@ export default function EcrituresTab({ dossierId, dossierNom, dossierSiret, assu
   // FEC amputé des lignes qui ne correspondent pas au texte tapé — un fichier fiscal incomplet sans
   // que rien ne le signale.
   const ecrituresAffichees = ecrituresFiltrees.filter((e) =>
-    correspondALaRecherche([e.date, formatDate(e.date), e.compte, e.libelle, e.sens, e.montant], recherche),
+    correspondALaRecherche([e.date, formatDate(e.date), e.compte, e.libelle, e.sens, e.montant], rechercheDifferee),
   )
   // LE TRI CHOISI PAR UN CLIC SUR UN EN-TÊTE (16/11/2026) : il n'ordonne que les lignes dessinées. Le FEC, la piste d'audit et les
   // totaux de TVA restent sur `ecrituresFiltrees`, dans l'ordre du brouillon.
   const ecrituresTriees = trierLignes(ecrituresAffichees, COLONNES_DES_ECRITURES, tri)
+  // Le RENDU par tranches (lib/useTranchesDuTableau.ts) : la liste reste entière pour les totaux et les exports.
+  const tranches = useTranchesDuTableau(ecrituresTriees, dossierId)
 
   // Sur les biens et services (445660) ET sur les immobilisations (445620) : la TVA de l'acquisition d'un bien
   // se déduit comme l'autre — en ligne 19 de la CA3 plutôt qu'en ligne 20.
@@ -2296,7 +2303,7 @@ export default function EcrituresTab({ dossierId, dossierNom, dossierSiret, assu
                 </tr>
               </thead>
               <tbody>
-                {ecrituresTriees.map((e) => (
+                {tranches.visibles.map((e) => (
                   <tr key={e.id}>
                     {/* Une `div` par cellule qui porte plusieurs éléments : repliée, la cellule est une rangée flex, et chaque
                         enfant direct y serait une pièce à part — la date et sa pastille écartées au bout de la rangée. */}
@@ -2333,6 +2340,7 @@ export default function EcrituresTab({ dossierId, dossierNom, dossierSiret, assu
                 ))}
               </tbody>
             </table>
+            <SuiteDuTableau restantes={tranches.restantes} afficherLaSuite={tranches.afficherLaSuite} sentinelle={tranches.sentinelle} />
           </div>
         )}
       </div>

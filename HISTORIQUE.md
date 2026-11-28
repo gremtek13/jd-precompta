@@ -55867,3 +55867,25 @@ ne se recompose pas garde solde et jours, sans geste, sous `SOLDE_NON_EXPLIQUE`.
 plus de pack ; elle renvoie à la sauvegarde et à la copie des fichiers attestée, et la confirmation, qui nomme ce qu'on perd, rappelle
 la sauvegarde téléchargée depuis l'onglet (la base n'en garde rien) et la date de la dernière copie complète (`lib/avantLaSuppression.ts`) ;
 la carte de la sauvegarde ne présente plus le pack comme la source des fichiers. Tests rouges avant, verts après, module et écran.
+
+### 28/11/2026 — LA LENTEUR À L'ÉCRAN SUR UNE ANNÉE DE TAILLE RÉELLE, MESURÉE DANS UN NAVIGATEUR
+
+(Agent dev, sans base.) `outils/charge/` mesurait les calculs ; jamais le rendu. Le banc de capture sert désormais, sous le levier
+`banc-charge`, un dossier `d-charge` tiré de `src/test/anneeDeCharge.ts` (1 500 pièces, 3 000 mouvements sur deux comptes, ~6 000
+lignes de brouillon, 300 factures, 24 relevés contrôlés), ses lectures rendues par pages de 1 000 comme PostgREST
+(`outils/captures/chargeDuBanc.ts`) ; `charge.mjs` mesure chaque onglet et écran client à 1440 et 390 px, CPU ×4 (« utile », « fin »,
+nœuds, tâches longues, puis l'INP et le calme de cinq gestes). Avant : Justificatifs rendait 28 805 nœuds (tri 6,2 s, frappe 4,2 s,
+défilement 11,8 s), Écritures 51 293 (frappe 5 s, tri 9 s ; à 390 px l'onglet faisait tomber la page), « Ma banque » 32 385 (7,6 s
+au chargement, tri 5,2 s), Banque 5 s au chargement et 6 s au tri. Cause commune : chaque tableau rendait toutes ses lignes, et
+chaque frappe refaisait le dossier entier. Corrigé sans toucher un calcul : le rendu par tranches de 200 (`lib/useTranchesDuTableau.ts`,
+`components/SuiteDuTableau.tsx` : une sentinelle et un bouton, la ligne ouverte toujours rendue, tout rendu avant une impression) dans
+Justificatifs, Banque, Écritures, Factures (« Mes ventes »), « Mes pièces » et « Ma banque » — la sélection, les comptes, les totaux,
+les exports et « précédent / suivant » lisent toujours la liste entière (trois tests d'écran dans `PiecesTab.test.tsx`) ; la recherche
+différée (`useDeferredValue`) dans les six ; des calculs sur le dossier entier mémoïsés sur leurs entrées (les doublons probables, la
+date impossible, le mois en double et les paiements de Justificatifs, la situation et les comptes du relevé de « Ma banque », « Mon
+année »). Après : 4 123 nœuds aux Justificatifs (fin 3,1 s, tri 2,1 s), 4 015 à la Banque
+(2,3 s, tri 1,5 s), 4 387 à « Ma banque » (2,6 s). Restent au-dessus du seuil (200 ms) : l'ouverture d'une fiche de pièce (≈ 5 s),
+la frappe aux Justificatifs et dans Écritures (2,5 à 3,7 s, le rendu urgent refaisant encore les calculs non mémoïsés), la tranche
+suivante de la Banque au défilement (≈ 3 s, le coût de 200 lignes), et des calculs de `src/lib` décrits pour l'architecte
+(`encaissementsDuMouvement` cherché par un filtre par mouvement, `etatsDesVentesFacturees`, `analyserEcritures`). Questions : CHARGE-Q1, CHARGE-Q2.
+

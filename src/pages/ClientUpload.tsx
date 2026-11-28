@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type DragEvent } from 'react'
+import { Fragment, useDeferredValue, useEffect, useRef, useState, type DragEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -15,6 +15,8 @@ import { correspondALaRecherche } from '../lib/recherche'
 import { EnTeteTriable, SelecteurDeTri } from '../components/EnTeteTriable'
 import { trierLignes, type ColonneTriable } from '../lib/triDesTableaux'
 import { useTriDuTableau } from '../lib/useTriDuTableau'
+import { tranchesDe, useEtatDesTranches } from '../lib/useTranchesDuTableau'
+import SuiteDuTableau from '../components/SuiteDuTableau'
 import FilCommentaires from '../components/FilCommentaires'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import { chargerCommentaires, cleCible, commentairesParCible } from '../lib/commentaires'
@@ -137,6 +139,9 @@ export default function ClientUpload() {
   const empreintesEnVol = useRef(new Set<string>())
   const [dragOver, setDragOver] = useState(false)
   const [recherche, setRecherche] = useState('')
+  // LA RECHERCHE DIFFÉRÉE (28/11/2026, outils/captures/charge.mjs) : le champ suit la frappe, la liste la suit dans un rendu que
+  // React peut interrompre. Elle ne filtre toujours que l'AFFICHAGE.
+  const rechercheDifferee = useDeferredValue(recherche)
   const [error, setError] = useState<string | null>(null)
   // Les précisions du dossier, chargées en une fois. Une requête par ligne de la liste en produirait
   // autant que de dépôts, pour un écran que le client ouvre sur son téléphone.
@@ -390,6 +395,9 @@ export default function ClientUpload() {
     if (e.dataTransfer.files.length > 0) handleFiles(e.dataTransfer.files)
   }
 
+  // L'état des tranches de la liste des envois (lib/useTranchesDuTableau.ts), posé avant le retour qui suit : c'est un crochet.
+  const etatDesTranches = useEtatDesTranches(dossierId)
+
   if (!dossierId) {
     return <p className="muted">Aucun dossier ne t'est encore rattaché — contacte ton cabinet comptable.</p>
   }
@@ -449,11 +457,13 @@ export default function ClientUpload() {
     const fil = d.cible ? parCible.get(cleCible(d.cible)) ?? [] : []
     return correspondALaRecherche(
       [d.nomFichier, d.label, d.createdAt, formatDate(d.createdAt), ...fil.map((c) => c.texte)],
-      recherche,
+      rechercheDifferee,
     )
   })
   // LE TRI CHOISI (16/11/2026) : il n'ordonne que les lignes dessinées ; l'ordre d'origine reste le plus récent d'abord.
   const depotsTries = trierLignes(depotsAffiches, COLONNES_DES_DEPOTS, tri)
+  // Le RENDU par tranches (lib/useTranchesDuTableau.ts) : les comptes et les gestes restent sur la liste entière.
+  const tranches = tranchesDe(depotsTries, etatDesTranches)
 
   // "Ce qu'il manque" — les 3 signaux communs à tous les dossiers (mêmes que le Dashboard cabinet),
   // pour que le client sache ce qu'il reste à envoyer sans avoir à demander. Volontairement limité à
@@ -665,7 +675,7 @@ export default function ClientUpload() {
                 </tr>
               </thead>
               <tbody>
-                {depotsTries.map((d) => {
+                {tranches.visibles.map((d) => {
                   const cle = d.cible ? cleCible(d.cible) : null
                   const fil = cle ? parCible.get(cle) ?? [] : []
                   const ouvert = cle !== null && filOuvert === cle
@@ -772,6 +782,7 @@ export default function ClientUpload() {
                 })}
               </tbody>
             </table>
+            <SuiteDuTableau restantes={tranches.restantes} afficherLaSuite={tranches.afficherLaSuite} sentinelle={tranches.sentinelle} />
           </div>
         )}
       </div>
