@@ -1,6 +1,9 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientSimulation from './ClientSimulation'
+import {
+  CONSEQUENCE_DE_LA_PROJECTION_MUETTE, CONSEQUENCE_DES_REPERES_PARTIELS, PROJECTION_MUETTE,
+} from '../lib/projectionDeLaSimulation'
 import { DRAPEAU_DES_REPRISES_AU_CLIENT } from '../lib/reprisesAuClient'
 import type {
   Categorie, CotisationDeclaree, LigneBancaire, Piece, ReferenceAnnuelle, ReglementGroupe, VentilationBancaire,
@@ -375,6 +378,53 @@ describe('ClientSimulation — une lecture qui échoue', () => {
     await monter()
 
     screen.getByText(/Tes données n'ont pas pu être affichées en entier/)
+  })
+})
+
+// RACLI-Q1 (A) : sur une lecture partielle de ce dont elle se calcule, la projection se tait — ni ses quatre chiffres, ni 0 — et
+// les repères annuels restent ; les repères seuls lus en partie ne la font pas taire. Données FICTIVES.
+describe('ClientSimulation — la projection muette sur une lecture partielle (RACLI-Q1 (A))', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-03-20T10:00:00Z'))
+  })
+
+  it('les recettes lues en partie : aucun des quatre chiffres, la phrase, et les repères gardés', async () => {
+    poser({ recettes: [recette(), recette({ id: 'r2', date_piece: '2026-02-10' })], reperes: [repere()] })
+    faux.muet = { pieces: 1 }
+    await monter()
+    expect(screen.getByTestId('projection-muette').textContent).toBe(PROJECTION_MUETTE)
+    for (const libelle of ['CA encaissé à date', 'CA projeté sur l\'année', 'Cotisations appelées à date', 'Cotisations projetées sur l\'année']) {
+      expect(screen.queryByText(libelle), libelle).toBeNull()
+    }
+    screen.getByText(/Tes données n'ont pas pu être affichées en entier/)
+    screen.getByText(new RegExp(CONSEQUENCE_DE_LA_PROJECTION_MUETTE.slice(0, 40)))
+    // Les repères : le cabinet les a saisis, ils restent.
+    expect(screen.getByRole('cell', { name: '2025' })).toBeTruthy()
+  })
+
+  it('le statut du dossier non lu : muette aussi', async () => {
+    poser({ recettes: [recette()] })
+    faux.refusees = new Set(['dossiers'])
+    await monter()
+    expect(screen.getByTestId('projection-muette')).toBeTruthy()
+    expect(screen.queryByText('CA encaissé à date')).toBeNull()
+  })
+
+  it('les repères seuls lus en partie : la projection parle, le bandeau dit les repères', async () => {
+    poser({ recettes: [recette()], reperes: [repere()] })
+    faux.refusees = new Set(['references_annuelles'])
+    await monter()
+    expect(screen.queryByTestId('projection-muette')).toBeNull()
+    expect(screen.getByText('CA encaissé à date')).toBeTruthy()
+    screen.getByText(new RegExp(CONSEQUENCE_DES_REPERES_PARTIELS.slice(0, 40)))
+  })
+
+  it('tout lu en entier : ni la phrase ni le bandeau', async () => {
+    poser({ recettes: [recette()] })
+    await monter()
+    expect(screen.queryByTestId('projection-muette')).toBeNull()
+    expect(screen.queryAllByText(/n'ont pas pu être affichées en entier/)).toHaveLength(0)
   })
 })
 

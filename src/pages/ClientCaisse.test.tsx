@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientCaisse from './ClientCaisse'
 import { motsDuCabinet } from '../lib/espaceVentes'
-import type { JourDeLaCaisseDuClient, OperationDuClient } from '../lib/caisseClient'
+import { SOLDE_NON_EXPLIQUE, type JourDeLaCaisseDuClient, type OperationDuClient } from '../lib/caisseClient'
 
 // « MA CAISSE » (espace client, ligne 26.6, étape C12a) : l'écran du praticien qui porte la case « Caisse ». Ce que ces cas
 // gardent :
@@ -237,6 +237,15 @@ describe('la caisse lue en entier', () => {
     await screen.findByText(/Ta caisse ne se recompose pas sur ce qui a été lu \(le solde du 01\/11\/2026 ne se recompose pas\)/)
     sansBouton('Enregistrer')
     sansBouton('Retirer')
+    // RACLI-Q2 (A) : le solde lu en base et le tableau des jours restent, une phrase sous le solde dit ce qu'ils n'affirment plus.
+    expect(screen.getByTestId('solde-non-explique').textContent).toBe(SOLDE_NON_EXPLIQUE)
+    expect(screen.getByText('Ta caisse')).toBeTruthy()
+    expect(screen.queryByRole('table')).not.toBeNull()
+  })
+
+  it('une caisse qui se recompose : pas de phrase sous le solde (RACLI-Q2 (A))', async () => {
+    await monter()
+    expect(screen.queryByTestId('solde-non-explique')).toBeNull()
   })
 
   it('un dossier qui n’est plus exonéré ni en franchise : dit, sans geste', async () => {

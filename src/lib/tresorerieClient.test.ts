@@ -466,6 +466,20 @@ describe('une échéance de cotisation déjà payée, un encaissement d’après
     ])
   })
 
+  // MONECH-Q1 (A) : une échéance appelée à 0 € n'a rien à payer ; l'échéancier ne lui donne aucun montant, et la trésorerie ne la
+  // dit pas « montant pas connu ». Données FICTIVES.
+  it('une échéance appelée à 0 € n’entre pas, et ne se dit pas sans montant', () => {
+    const nulle = { ...cotisation({ id: 'nulle' }), montant_appele: 0 }
+    const t = composerTresorerie({ achats: FERMES,
+      aujourdHui: AUJOURDHUI, depart: departLu(100000, '2026-10-31'), creances: { etat: 'fermees' },
+      echeances: { etat: 'lues', partiel: null, cotisations: [nulle], echeances: [echeance({ id: 'cotisation-nulle', date: nulle.echeance, montant: null })] },
+      releve: releve([]),
+    })
+    if (t.etat !== 'projetee') throw new Error(t.etat)
+    expect(t.mouvements).toEqual([])
+    expect(t.nonComptes.filter((n) => n.cle.startsWith('echeance-'))).toEqual([])
+  })
+
   it('un relevé lu en partie rend la projection muette', () => {
     const t = composerTresorerie({ achats: FERMES,
       aujourdHui: AUJOURDHUI, depart: departLu(0), creances: { etat: 'fermees' }, echeances: echeancesDe([cotisation({ id: 'c' })]),

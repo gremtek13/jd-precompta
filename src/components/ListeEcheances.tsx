@@ -1,4 +1,4 @@
-import { dateEnLettres, moisEnLettres, type EcheanceDuClient, type NatureEcheance } from '../lib/echeancierClient'
+import { dateEnLettres, moisEnLettres, montantDit, type EcheanceDuClient, type NatureEcheance } from '../lib/echeancierClient'
 import { formatMoney } from '../lib/format'
 
 // LA LISTE DES ÉCHÉANCES DU CLIENT (ligne 51.5, étape C1), écrite une fois pour « Mon échéancier » et la carte de l'accueil :
@@ -19,13 +19,18 @@ function Ligne({ echeance }: { echeance: EcheanceDuClient }) {
           {echeance.prevision && <span className="badge badge-warning">Prévisionnelle</span>}
         </div>
       </div>
-      {echeance.montant && (
-        <span className="echeance-montant">
-          {echeance.montant.estimation ? `≈ ${formatMoney(echeance.montant.valeur)}` : formatMoney(echeance.montant.valeur)}
-          {echeance.montant.estimation && <small>estimation</small>}
-        </span>
-      )}
+      {echeance.montant && <Montant dit={montantDit(echeance.montant)} />}
     </li>
+  )
+}
+
+// Le montant, toujours positif ; un remboursement et une estimation se disent sous lui (MONECH-Q1 (A)).
+function Montant({ dit }: { dit: ReturnType<typeof montantDit> }) {
+  return (
+    <span className="echeance-montant">
+      {dit.approche ? `≈ ${formatMoney(dit.texte)}` : formatMoney(dit.texte)}
+      {dit.mention && <small>{dit.mention}</small>}
+    </span>
   )
 }
 

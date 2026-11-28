@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import InformationsTab from './InformationsTab'
 import {
@@ -11,6 +11,7 @@ import { REFUS_IDENTITE_LEGALE } from '../../lib/parametresFacturation'
 import type { ModeleComptable } from '../../lib/engagement'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
+import { RENVOI_AVANT_LA_SUPPRESSION, rappelDeLaSauvegarde } from '../../lib/avantLaSuppression'
 
 // LA SUPPRESSION D'UN DOSSIER EST LE GESTE LE PLUS IRRÉVERSIBLE DE L'APPLICATION, et c'est celui
 // auquel se ramène une demande d'effacement — les données de patients sont dans les FICHIERS, pas
@@ -30,23 +31,13 @@ const faux = vi.hoisted(() => ({
   bilan: { demandes: 0, retires: 0, echecs: [] as unknown[], inventaireIncomplet: false },
   message: '',
   navigations: [] as string[],
-  // L'export produit bien son archive ; seul le LIEN de téléchargement échoue. C'est tout l'objet
-  // du second bloc de tests : le bouton ne doit pas se contenter de ne rien faire.
-  signError: null as { message: string } | null,
-  ouvertures: [] as string[],
-  // Le navigateur bloque-t-il la fenêtre surgissante ? `window.open` rend alors `null`, et c'est le
-  // SEUL signal disponible. Le faux rendait `null` en toutes circonstances : le test du cas passant
-  // exerçait donc, sans le dire, le chemin du blocage — un jeu d'essai infidèle ne fait pas
-  // qu'affaiblir un test, il lui fait prouver autre chose.
-  ouvertureBloquee: false,
   // Ce que la lecture des informations rend. `erreur` non nulle veut dire « on ne SAIT PAS ce que
   // porte le dossier » — et le formulaire, lui, a exactement la même tête que sur un dossier neuf.
   lecture: { informations: null as unknown, erreur: null as string | null },
   enregistrements: [] as unknown[],
-  // Les générations d'archive, les lignes `packs` et les suppressions parties ; chacune attend sa porte quand le test la
-  // pose — la fenêtre pendant laquelle un second clic arrive.
+  // Les générations d'archive et les lignes `packs` (SAUV-Q1 (A) : plus aucune ne part d'ici), et les suppressions parties,
+  // qui attendent leur porte quand le test la pose — la fenêtre pendant laquelle un second clic arrive.
   generations: 0,
-  porteGeneration: null as Promise<void> | null,
   insertionsPacks: 0,
   erreurPack: null as { message: string } | null,
   suppressions: 0,
@@ -69,6 +60,9 @@ const faux = vi.hoisted(() => ({
   designation: null as unknown,
   facturesQuiPartent: null as unknown,
   argumentsSuppression: [] as unknown[],
+  // La lecture des copies des fichiers du cabinet (SAUV-Q1 (A)) : ce qu'elle rend, et pour quels cabinets elle est partie.
+  copies: { lue: true, derniere: null, derniereComplete: null } as unknown,
+  copiesLues: [] as string[],
 }))
 
 vi.mock('../../lib/dossierDuCabinet', async (original) => {
@@ -126,7 +120,22 @@ vi.mock('./VehiculesCard', () => ({
     <p>Véhicules — {modele.mode} — {modele.compteNotesDeFrais}</p>
   ),
 }))
-vi.mock('./SauvegardeCard', () => ({ default: () => null }))
+// La carte de la sauvegarde a ses propres tests (SauvegardeCard.test.tsx) : doublée pour rendre à l'onglet une sauvegarde
+// téléchargée (SAUV-Q1 (A)), que la confirmation de la suppression rappelle.
+vi.mock('./SauvegardeCard', () => ({
+  default: ({ onSauvegardee }: { onSauvegardee: (s: unknown) => void }) => (
+    <button type="button" onClick={() => onSauvegardee({ nom: 'sauvegarde-fictive.json', faiteLe: '2026-11-28T08:05:00Z', restaurable: true, logosManquants: false })}>
+      Télécharger la sauvegarde
+    </button>
+  ),
+}))
+// La dernière copie des fichiers du cabinet (SAUV-Q1 (A)) : son module a ses propres tests.
+vi.mock('../../lib/copieDesFichiersLecture', () => ({
+  lireLesCopiesDuCabinet: async (cabinetId: string) => {
+    faux.copiesLues.push(cabinetId)
+    return faux.copies
+  },
+}))
 // La carte « Source des ventes » (étape VF8b) lit et écrit seule, et a ses propres tests (SourceDesVentesCard.test.tsx) :
 // doublée pour montrer ce que l'onglet lui PASSE — son dossier, et le chemin du réglage rendu jusqu'à la page.
 vi.mock('./SourceDesVentesCard', () => ({
@@ -152,7 +161,6 @@ vi.mock('./NumerotationDesFacturesCard', () => ({
 vi.mock('../../lib/packGenerator', () => ({
   generatePack: async () => {
     faux.generations += 1
-    await faux.porteGeneration
     return {
       nbPieces: 4, storagePathZip: 'd1/p/pack.zip', storagePathExcel: 'd1/p/recap.xlsx',
       totalTtc: 1200, manquantes: [],
@@ -181,7 +189,7 @@ vi.mock('../../lib/supabase', () => ({
           return { data: Object.fromEntries(demandees.map((c) => [c, ecrite[c] ?? null])), error: null }
         },
         update: (valeurs: Record<string, unknown>) => { mise = valeurs; return chaine },
-        // La ligne `packs` de l'export : rien d'autre ne s'insère depuis cet onglet.
+        // Une ligne `packs` : plus aucune ne part d'ici (SAUV-Q1 (A)) ; compter garde qu'elle ne revient pas.
         insert: () => {
           faux.insertionsPacks += 1
           return Promise.resolve({ error: faux.erreurPack })
@@ -190,15 +198,6 @@ vi.mock('../../lib/supabase', () => ({
       return chaine
     },
     auth: { getUser: () => Promise.resolve({ data: { user: { id: 'u1' } } }) },
-    storage: {
-      from: () => ({
-        createSignedUrl: () => Promise.resolve(
-          faux.signError
-            ? { data: null, error: faux.signError }
-            : { data: { signedUrl: 'https://exemple/pack.zip' }, error: null },
-        ),
-      }),
-    },
   },
 }))
 
@@ -248,13 +247,9 @@ beforeEach(() => {
   faux.bilan = { demandes: 0, retires: 0, echecs: [], inventaireIncomplet: false }
   faux.message = ''
   faux.navigations = []
-  faux.signError = null
-  faux.ouvertures = []
-  faux.ouvertureBloquee = false
   faux.lecture = { informations: null, erreur: null }
   faux.enregistrements = []
   faux.generations = 0
-  faux.porteGeneration = null
   faux.insertionsPacks = 0
   faux.erreurPack = null
   faux.suppressions = 0
@@ -270,10 +265,8 @@ beforeEach(() => {
   faux.designation = null
   faux.facturesQuiPartent = null
   faux.argumentsSuppression = []
-  window.open = ((url: string) => {
-    faux.ouvertures.push(url)
-    return faux.ouvertureBloquee ? null : { opener: window as unknown } as Window
-  }) as typeof window.open
+  faux.copies = { lue: true, derniere: null, derniereComplete: null }
+  faux.copiesLues = []
 })
 
 describe('le dossier du cabinet : son chef le supprime, la confirmation nomme ses factures (LM1-Q1 (B))', () => {
@@ -364,54 +357,52 @@ describe('suppression d’un dossier : ce qui reste dans le stockage se dit', ()
   })
 })
 
-describe('export avant suppression : un bouton ne fait jamais rien en silence', () => {
-  async function exporter() {
-    const bouton = screen.getByRole('button', { name: /Exporter/ })
-    await act(async () => { bouton.click() })
+// SAUV-Q1 (A) : la zone dangereuse ne construit plus de pack ; elle renvoie à la sauvegarde et à la copie des fichiers
+// attestée, avant le clic, et la confirmation de la suppression rappelle leur date, en plus de nommer ce qu'on perd.
+describe('la zone dangereuse renvoie à la sauvegarde et à la copie des fichiers attestée (SAUV-Q1 (A))', () => {
+  const COPIE = {
+    id: 'c1', faite_le: '2026-11-20T10:00:00Z', nb_fichiers: 12, empreinte_du_manifeste: 'e'.repeat(64), nb_ecarts: 0,
+    nb_manquants: 0, rangee_le: '2026-11-20T11:00:00Z',
   }
 
-  it('ouvre l’archive quand le lien se crée', async () => {
-    monter()
-    await act(async () => {})
-    await exporter()
-    expect(faux.ouvertures).toEqual(['https://exemple/pack.zip'])
-    // Garde SYMÉTRIQUE : sans lui, « l'écran dit quand ça échoue » serait satisfait par un écran
-    // qui se plaint TOUJOURS, y compris sur l'archive qui vient de s'ouvrir.
-    expect(screen.queryAllByText(/n'a pas pu être ouverte/)).toHaveLength(0)
+  it('aucun pack ne s’offre ni ne part ; le renvoi et les deux rappels se disent avant le clic', async () => {
+    faux.copies = { lue: true, derniere: COPIE, derniereComplete: COPIE }
+    monter(undefined, { dossierCabinetId: 'cab-1' })
+    await screen.findByRole('button', { name: /Supprimer ce dossier définitivement/ })
+    expect(screen.queryByRole('button', { name: /Exporter/ })).toBeNull()
+    expect(screen.getByText(RENVOI_AVANT_LA_SUPPRESSION)).toBeTruthy()
+    const rappels = screen.getByTestId('rappel-avant-la-suppression')
+    expect(rappels.textContent).toContain(rappelDeLaSauvegarde(null))
+    await screen.findByText(/la dernière complète et attestée date du 20\/11\/2026/)
+    expect(faux.copiesLues).toEqual(['cab-1'])
+    expect(faux.generations).toBe(0)
+    expect(faux.insertionsPacks).toBe(0)
   })
 
-  it('DIT que le navigateur a bloqué la fenêtre, au lieu de ne rien faire', async () => {
-    // Le lien EXISTE, l'archive EXISTE : seul l'onglet n'est pas parti. Sans ce message, l'écran
-    // est rigoureusement identique à un bouton cassé — et l'opérateur est sur le point de
-    // supprimer le dossier. `window.open` appelé après un `await` sort de la fenêtre d'activation
-    // transitoire du navigateur, donc ce cas n'a rien de théorique.
-    faux.ouvertureBloquee = true
-    monter()
-    await act(async () => {})
-    await exporter()
-
-    expect(faux.ouvertures).toEqual(['https://exemple/pack.zip'])
-    expect(screen.getByText(/bloquée par le navigateur/)).toBeTruthy()
-    expect(screen.getByText(/onglet Packs/)).toBeTruthy()
+  it('la confirmation nomme ce qui part, puis rappelle la sauvegarde téléchargée et la date de la copie', async () => {
+    faux.copies = { lue: true, derniere: COPIE, derniereComplete: COPIE }
+    monter(undefined, { dossierCabinetId: 'cab-1' })
+    await screen.findByText(/la dernière complète et attestée date du 20\/11\/2026/)
+    await act(async () => { screen.getByRole('button', { name: 'Télécharger la sauvegarde' }).click() })
+    await act(async () => { screen.getByRole('button', { name: /Supprimer ce dossier définitivement/ }).click() })
+    const texte = document.body.textContent ?? ''
+    expect(texte).toContain('supprime définitivement "Cabinet Martin" et tout ce qui lui est rattaché')
+    expect(texte).toContain('Sauvegarde des données : « sauvegarde-fictive.json », téléchargée le 28/11/2026 à 09:05.')
+    expect(texte).toContain('Copie des fichiers : la dernière complète et attestée date du 20/11/2026')
   })
 
-  it('DIT que le lien a échoué, et où reprendre l’archive', async () => {
-    // Le défaut d'origine : `const { data: signed } = …` sans erreur, puis `if (signed)`. Rien ne
-    // s'ouvrait, rien ne s'affichait, et l'opérateur — qui est sur le point de supprimer le dossier —
-    // en concluait que l'export n'avait rien produit.
-    faux.signError = { message: 'objet introuvable' }
+  it('aucune copie attestée, ou illisible, ou sans cabinet connu : le rappel le dit, jamais une date', async () => {
+    monter(undefined, { dossierCabinetId: 'cab-1' })
+    await screen.findByText(/aucune copie complète et attestée n’a encore été faite/)
+    cleanup()
+    faux.copies = { lue: false, motif: 'lecture refusée' }
+    monter(undefined, { dossierCabinetId: 'cab-1' })
+    await screen.findByText(/n’a pas pu être lue \(lecture refusée\)/)
+    cleanup()
+    faux.copiesLues = []
     monter()
-    await act(async () => {})
-    await exporter()
-
-    expect(faux.ouvertures).toEqual([])
-    // Le message vient désormais du point unique (lib/apercu.ts), mais il doit toujours dire les
-    // trois mêmes choses — l'archive EXISTE, la raison, et où la reprendre.
-    expect(screen.getByText(/L'archive est bien générée et enregistrée/)).toBeTruthy()
-    expect(screen.getByText(/n'a pas pu être créé/)).toBeTruthy()
-    // La RAISON, et la sortie : sans « onglet Packs », le message dit seulement qu'on a perdu.
-    expect(screen.getByText(/objet introuvable/)).toBeTruthy()
-    expect(screen.getByText(/onglet Packs/)).toBeTruthy()
+    await screen.findByText(/n’a pas pu être lue \(le cabinet du dossier n’est pas connu\)/)
+    expect(faux.copiesLues).toEqual([])
   })
 })
 
@@ -563,13 +554,12 @@ describe('la carte Véhicules reçoit le modèle comptable du dossier', () => {
   })
 })
 
-// L'EXPORT ET LA SUPPRESSION NE SE PROTÉGEAIENT QUE PAR UN ÉTAT (09/10/2026). `disabled={exportEnCours}` et
-// `enCours={suppressionEnCours}` ne prennent effet qu'au rendu suivant : deux clics du même rendu produisaient deux
-// archives et deux lignes `packs` ; et deux suppressions du même dossier couraient l'une contre l'autre dans le stockage —
+// LA SUPPRESSION NE SE PROTÉGEAIT QUE PAR UN ÉTAT (09/10/2026). `enCours={suppressionEnCours}` ne prend effet qu'au rendu
+// suivant : deux suppressions du même dossier couraient l'une contre l'autre dans le stockage —
 // la seconde, qui ne trouve plus les fichiers que la première vient de retirer, compte `retires < demandes` et
 // affirme qu'ils sont restés (« préviens l'administrateur »), sur un dossier proprement supprimé. Le cas à TROIS clics est
 // le seul à distinguer un verrou posé dans le `try`.
-function retenir(porte: 'porteGeneration' | 'porteSuppression' | 'porteIdentite'): () => Promise<void> {
+function retenir(porte: 'porteSuppression' | 'porteIdentite'): () => Promise<void> {
   let ouvrir = () => {}
   faux[porte] = new Promise<void>((resolve) => { ouvrir = resolve })
   return async () => {
@@ -577,49 +567,6 @@ function retenir(porte: 'porteGeneration' | 'porteSuppression' | 'porteIdentite'
     await act(async () => { ouvrir() })
   }
 }
-
-describe('le verrou de l’export avant suppression', () => {
-  async function boutonDExport() {
-    monter()
-    await act(async () => {})
-    return screen.getByRole('button', { name: /Exporter avant suppression/ }) as HTMLButtonElement
-  }
-
-  it('ne produit qu’une archive quand le bouton part deux fois dans le même rendu', async () => {
-    const bouton = await boutonDExport()
-    const liberer = retenir('porteGeneration')
-
-    await act(async () => { bouton.click(); bouton.click() })
-
-    expect(faux.generations).toBe(1)
-    expect(bouton.disabled).toBe(true)
-    expect(bouton.textContent).toBe('Export…')
-    await liberer()
-    expect(faux.insertionsPacks).toBe(1)
-    expect(faux.ouvertures).toEqual(['https://exemple/pack.zip'])
-  })
-
-  it('trois clics dans le même rendu n’en produisent qu’une', async () => {
-    const bouton = await boutonDExport()
-    const liberer = retenir('porteGeneration')
-
-    await act(async () => { bouton.click(); bouton.click(); bouton.click() })
-
-    expect(faux.generations).toBe(1)
-    await liberer()
-  })
-
-  it('relâche le verrou sur un refus de la base, pour laisser réessayer', async () => {
-    faux.erreurPack = { message: 'permission denied' }
-    const bouton = await boutonDExport()
-
-    await act(async () => { bouton.click() })
-    expect(screen.getByText(/permission denied/)).toBeTruthy()
-    await act(async () => { bouton.click() })
-
-    expect(faux.generations).toBe(2)
-  })
-})
 
 describe('le verrou de la suppression définitive', () => {
   // Le nom tapé comme le fait un opérateur : c'est cette garde-là qui active le bouton (voir `supprimer`, plus haut).

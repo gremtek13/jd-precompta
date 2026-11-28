@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { importsDesLecturesDExistence, LIGNE_DU_BORDEREAU_DANS_MES_PIECES, ligneDuBordereau } from './consigneDuBordereau'
+import {
+  importsDesLecturesDExistence, LIGNE_DU_BORDEREAU_DANS_MES_PIECES, LIGNE_DU_BORDEREAU_SANS_MA_BANQUE, ligneDuBordereau,
+  moduleDuFactureOuvert, PREMIERE_PHRASE_DU_BORDEREAU, renvoiAMaBanque,
+} from './consigneDuBordereau'
+import { MODULES_OPTIONNELS } from './modulesDuCabinet'
 import { motsDuCabinet } from './espaceVentes'
 import { CONSIGNE_DU_BORDEREAU_AU_CLIENT } from './refusDesBordereaux'
 
@@ -17,22 +21,50 @@ describe('la ligne du bordereau dans « Mes pièces »', () => {
 
   it('dite sur un code NAF de santé ou de la liste fermée, sans attendre les imports', () => {
     for (const code of ['86.90D', '8621Z', '47.73Z', '49.32Z']) {
-      expect(ligneDuBordereau(code, 'inconnu'), code).toBe(LIGNE_DU_BORDEREAU_DANS_MES_PIECES)
+      expect(ligneDuBordereau(code, 'inconnu', true), code).toBe(LIGNE_DU_BORDEREAU_DANS_MES_PIECES)
     }
   })
 
   it('dite hors de la santé dès qu’un import est lu, d’un côté ou de l’autre', () => {
-    expect(ligneDuBordereau('62.01Z', importsDesLecturesDExistence(true, false))).toBe(LIGNE_DU_BORDEREAU_DANS_MES_PIECES)
-    expect(ligneDuBordereau(null, importsDesLecturesDExistence(false, true))).toBe(LIGNE_DU_BORDEREAU_DANS_MES_PIECES)
+    expect(ligneDuBordereau('62.01Z', importsDesLecturesDExistence(true, false), true)).toBe(LIGNE_DU_BORDEREAU_DANS_MES_PIECES)
+    expect(ligneDuBordereau(null, importsDesLecturesDExistence(false, true), true)).toBe(LIGNE_DU_BORDEREAU_DANS_MES_PIECES)
   })
 
   it('muette hors de la santé sans import lu, et tant que le code n’est pas lu', () => {
-    expect(ligneDuBordereau('62.01Z', importsDesLecturesDExistence(false, false))).toBeNull()
-    expect(ligneDuBordereau(null, 'inconnu')).toBeNull()
-    expect(ligneDuBordereau('pas un code', 'inconnu')).toBeNull()
-    expect(ligneDuBordereau(undefined, 'inconnu')).toBeNull()
+    expect(ligneDuBordereau('62.01Z', importsDesLecturesDExistence(false, false), true)).toBeNull()
+    expect(ligneDuBordereau(null, 'inconnu', true)).toBeNull()
+    expect(ligneDuBordereau('pas un code', 'inconnu', true)).toBeNull()
+    expect(ligneDuBordereau(undefined, 'inconnu', true)).toBeNull()
     // Une lecture vide ne dit jamais « aucun » : seule une ligne lue change la règle.
     expect(importsDesLecturesDExistence(false, false)).toBe('inconnu')
     expect(importsDesLecturesDExistence(null, null)).toBe('inconnu')
+  })
+
+  // BOR6TQ1Q1-Q1 (B) : la première phrase partout ; le renvoi à « Ma banque » seulement à qui y voit la section du facturé.
+  describe('le renvoi à « Ma banque » (BOR6TQ1Q1-Q1 (B))', () => {
+    it('sans renvoi : la première phrase, puis le seul PDF du logiciel, aux mots du client', () => {
+      expect(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE).toBe('Un bordereau de télétransmission ne se dépose pas ici : il porte les noms '
+        + 'de tes patients. Un bordereau ne se photographie pas : il s’enregistre en PDF depuis ton logiciel de télétransmission.')
+      expect(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE).not.toContain('Ma banque')
+      expect(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE.startsWith(PREMIERE_PHRASE_DU_BORDEREAU)).toBe(true)
+      expect(LIGNE_DU_BORDEREAU_DANS_MES_PIECES.startsWith(PREMIERE_PHRASE_DU_BORDEREAU)).toBe(true)
+      expect(motsDuCabinet(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE)).toEqual([])
+      expect(ligneDuBordereau('86.90D', 'inconnu', false)).toBe(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE)
+      // Hors de la santé, rien, renvoi ou pas.
+      expect(ligneDuBordereau('62.01Z', 'inconnu', false)).toBeNull()
+    })
+
+    it('le module ouvert ET la case « Banque » relue : le renvoi ; l’un des deux manque, ou la case est illisible : non', () => {
+      expect(renvoiAMaBanque(true, true)).toBe(true)
+      expect(renvoiAMaBanque(false, true)).toBe(false)
+      expect(renvoiAMaBanque(true, false)).toBe(false)
+      expect(renvoiAMaBanque(true, null)).toBe(false)
+    })
+
+    it('le module est celui de la section du facturé, jugé comme « Ma banque »', () => {
+      expect(moduleDuFactureOuvert(MODULES_OPTIONNELS)).toBe(true)
+      expect(moduleDuFactureOuvert(MODULES_OPTIONNELS.filter((m) => m !== 'assurance_maladie'))).toBe(false)
+      expect(moduleDuFactureOuvert([])).toBe(false)
+    })
   })
 })

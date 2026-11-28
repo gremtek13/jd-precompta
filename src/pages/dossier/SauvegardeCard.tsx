@@ -2,17 +2,25 @@ import { useRef, useState } from 'react'
 import { exporterDossier, telechargerSauvegarde, type SauvegardeDossier } from '../../lib/sauvegardeDonnees'
 import { phraseDesLogosManquants } from '../../lib/sauvegardeLogos'
 import { messageErreur } from '../../lib/messageErreur'
+import type { SauvegardeDeLOnglet } from '../../lib/avantLaSuppression'
 
 // La sauvegarde des données d'un dossier, sous forme de fichier qui QUITTE la plateforme.
 //
-// Elle vit à côté de l'export de pack et de la zone dangereuse parce qu'on y vient pour la même
-// raison — mettre quelque chose à l'abri avant qu'il arrive malheur — mais les deux ne protègent pas
-// de la même chose, et l'écran doit le dire : un pack contient les FICHIERS (les justificatifs), une
-// sauvegarde contient les LIGNES (catégories, écritures, rapprochements, factures). Ni l'un ni
-// l'autre ne suffit seul, et c'est la confusion la plus coûteuse qu'on puisse laisser s'installer ici.
+// Elle vit à côté de la zone dangereuse parce qu'on y vient pour la même raison — mettre quelque chose à
+// l'abri avant qu'il arrive malheur — mais elle ne protège pas tout, et l'écran doit le dire : la copie
+// des fichiers attestée (tableau de bord, INAL6) porte les FICHIERS (les justificatifs, de tout statut ;
+// un pack n'en porte que les pièces validées et datées), une sauvegarde porte les LIGNES (catégories,
+// écritures, rapprochements, factures). Ni l'une ni l'autre ne suffit seule (SAUV-Q1 (A)), et c'est la
+// confusion la plus coûteuse qu'on puisse laisser s'installer ici.
 // Depuis l'étape A5c2b, la sauvegarde porte aussi le logo des factures (le seau `ventes`, qu'aucun pack ne porte) ; un
 // logo qu'elle n'a pas pu lire se dit en clair sous le nom du fichier téléchargé, jamais seulement dans le repli.
-export default function SauvegardeCard({ dossierId, dossierNom }: { dossierId: string; dossierNom: string }) {
+// `onSauvegardee` : la zone dangereuse de l'onglet rappelle, à la confirmation de la suppression, la sauvegarde téléchargée
+// d'ici (SAUV-Q1 (A), lib/avantLaSuppression.ts) — la base n'en garde aucune trace.
+export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }: {
+  dossierId: string
+  dossierNom: string
+  onSauvegardee: (s: SauvegardeDeLOnglet) => void
+}) {
   const [enCours, setEnCours] = useState(false)
   const [progression, setProgression] = useState<{ fait: number; total: number; table: string } | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -33,6 +41,10 @@ export default function SauvegardeCard({ dossierId, dossierNom }: { dossierId: s
       )
       const nom = await telechargerSauvegarde(sauvegarde)
       setResultat({ nom, sauvegarde })
+      onSauvegardee({
+        nom, faiteLe: new Date().toISOString(), restaurable: sauvegarde.manifeste.liensPerdus.length === 0,
+        logosManquants: phraseDesLogosManquants(sauvegarde.manifeste.logos) !== null,
+      })
     } catch (err) {
       setErreur(messageErreur(err, 'La sauvegarde a échoué.'))
     } finally {
@@ -56,10 +68,11 @@ export default function SauvegardeCard({ dossierId, dossierNom }: { dossierId: s
         reconstruire le dossier si ce compte Supabase devenait inaccessible.
       </p>
       <p className="muted">
-        <strong>À ne pas confondre avec un pack.</strong> Un pack contient les fichiers
-        (les justificatifs eux-mêmes) ; cette sauvegarde contient les données qui les relient, et le
-        seul fichier qu'aucun pack ne porte : le logo des factures. Il faut les deux pour repartir de
-        zéro.
+        <strong>À ne pas confondre avec les fichiers.</strong> Les fichiers (les justificatifs
+        eux-mêmes) se mettent à l'abri par la copie des fichiers, sur le tableau de bord — un pack n'en
+        porte que les pièces validées et datées ; cette sauvegarde contient les données qui les relient,
+        et le seul fichier que ni la copie ni un pack ne portent : le logo des factures. Il faut les deux
+        pour repartir de zéro.
       </p>
       {/* Le fichier porte le texte OCR intégral des pièces, qui sur un dossier de santé contient des
           noms de patients et des numéros de sécurité sociale. Le dire ici, au moment du

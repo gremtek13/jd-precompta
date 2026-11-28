@@ -3,6 +3,7 @@ import {
   CALENDRIER_IS_EXPORTE, DELAI_TELEDECLARATION_JOURS, SEUIL_ACOMPTE_CFE, SEUIL_ACOMPTES_CVAE, echeanceDuModeComptable, estEcheanceDeLImpot, euros,
   prochainesEcheancesDuDossier, type EcheanceDeLImpot, type EcheanceFiscale, type ImpotDuDossier,
 } from './echeancesFiscales'
+import { montantDeLEcheance } from './cotisationRapprochee'
 import { ajouterJours } from './format'
 import { PREMIERE_CLOTURE_A_CONFIRMER } from './impotSurLesSocietes'
 import type { CotisationDeclaree, ModeComptable, PeriodiciteTva, StatutTva } from './types'
@@ -272,12 +273,50 @@ function echeancesCotisations(
       id: `cotisation-${c.id}`, nature: 'cotisations', date: c.echeance, auMois: false,
       libelle: c.previsionnel ? 'Cotisations sociales : échéance prévisionnelle' : 'Cotisations sociales : échéance',
       precision: c.previsionnel ? PRECISION_PREVISIONNELLE : null,
-      // Sans « Banque », aucun montant, même si l'appelant en a passé un.
-      montant: avecMontants && typeof c.montant_appele === 'number' && Number.isFinite(c.montant_appele)
-        ? { valeur: c.montant_appele, estimation: c.previsionnel }
-        : null,
+      montant: avecMontants ? montantDeLaCotisation(c) : null,
       prevision: c.previsionnel,
     }))
+}
+
+// LE MONTANT D'UNE ÉCHÉANCE DE COTISATION (MONECH-Q1 (A), réponse du cabinet du 28/11/2026) : celui que le reste de
+// l'application compte — le versé quand il est saisi, sinon l'appelé (`montantDeLEcheance`, lib/cotisationRapprochee.ts, la 2035
+// comme le rapprochement), jamais une règle recopiée. Une mensualité couverte par un crédit de la caisse (versé saisi à 0 €) ne
+// s'annonce donc plus comme l'appel à payer : une échéance à 0 € ne porte AUCUN montant. Son signe dit ce qu'elle est : négatif,
+// un remboursement (dit « remboursement attendu » à l'écran, `montantDit`). Un versé saisi est connu : il n'est pas une
+// estimation, même sur une prévisionnelle. Appelé seulement sous « Banque » (l'appelant), et une ligne lue sans la colonne
+// de l'appel (la lecture ne la demande pas sans « Banque ») n'en invente aucun.
+function montantDeLaCotisation(c: CotisationDeLEcheancier): MontantDEcheance | null {
+  const valeur = montantCompte(c)
+  if (valeur === null || valeur === 0) return null
+  return { valeur, estimation: c.previsionnel && versePose(c) === null }
+}
+
+function versePose(c: CotisationDeLEcheancier): number | null {
+  return typeof c.montant_verse === 'number' && Number.isFinite(c.montant_verse) ? c.montant_verse : null
+}
+
+// Le montant compté, signé ; nul quand l'appel n'a pas été lu (sans « Banque », la colonne n'est pas demandée).
+function montantCompte(c: CotisationDeLEcheancier): number | null {
+  if (typeof c.montant_appele !== 'number' || !Number.isFinite(c.montant_appele)) return null
+  return montantDeLEcheance({ montant_verse: versePose(c), montant_appele: c.montant_appele })
+}
+
+/** Une échéance de cotisation à 0 € (versé saisi à zéro, ou appel nul) : rien à payer, rien à annoncer. */
+export function cotisationSansMontantAPayer(c: CotisationDeLEcheancier): boolean {
+  return montantCompte(c) === 0
+}
+
+/** La mention d'un remboursement, aux mots du client. */
+export const REMBOURSEMENT_ATTENDU = 'remboursement attendu'
+
+/**
+ * Le montant tel que le client le lit : toujours positif, « ≈ » devant une estimation, et sa mention — « remboursement attendu »
+ * pour un montant négatif (ce que la caisse lui rend), « estimation » pour une prévisionnelle, les deux le cas échéant.
+ */
+export function montantDit(m: MontantDEcheance): { texte: number; approche: boolean; mention: string | null } {
+  const remboursement = m.valeur < 0
+  const mentions = [remboursement ? REMBOURSEMENT_ATTENDU : null, m.estimation ? 'estimation' : null].filter((x): x is string => x !== null)
+  return { texte: Math.abs(m.valeur), approche: m.estimation, mention: mentions.length > 0 ? mentions.join(', ') : null }
 }
 
 // L'ordre : la date, puis (un même jour) les impôts, la TVA, les cotisations, puis l'identifiant — un tri TOTAL, pour que deux

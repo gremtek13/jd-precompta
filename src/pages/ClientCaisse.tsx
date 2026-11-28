@@ -8,7 +8,7 @@ import { euros } from '../lib/caisseEcran'
 import {
   anneeFigee, auteurPourLeClient, caisseRejouee, confirmationDeLaCorrection, confirmationDeLaSaisie, confirmationDuMois,
   confirmationDuRetrait, corrigeableParLeClient, devenirDeLaRetiree, dossierDuClient, GENRES_DU_CLIENT, joursDuMois,
-  libelleDeLaLigne, ligneVideDuClient, MOIS_DE_L_ANNEE, nomPourLeClient, RAPPEL_DU_BROUILLARD, refusDuRetraitDuClient,
+  libelleDeLaLigne, ligneVideDuClient, MOIS_DE_L_ANNEE, nomPourLeClient, RAPPEL_DU_BROUILLARD, refusDuRetraitDuClient, SOLDE_NON_EXPLIQUE,
   retireesDuMois, saisieDuClient, soldeLuAu, verdictDuFormulaire, verdictDuMoisDuClient,
   type FormulaireDuClient, type GenreDuClient, type OperationDuClient,
 } from '../lib/caisseClient'
@@ -318,6 +318,7 @@ export default function ClientCaisse() {
               gestes={gestes}
               enCours={enCours}
               raisonFermee={ouverture && !ouverture.ouverte ? ouverture.raison : null}
+              nonRecomposee={rejouee !== null && rejouee.etat === null}
               figee={figee === true}
               dossierRejoue={dossier}
               onCorriger={preparerLaCorrection}
@@ -493,6 +494,8 @@ interface ProprietesCaisse {
   enCours: boolean
   raisonFermee: string | null
   figee: boolean
+  /** La caisse ne se recompose pas sur ce qui a été lu (RACLI-Q2 (A)) : le solde reste, la phrase le dit. */
+  nonRecomposee: boolean
   dossierRejoue: ReturnType<typeof dossierDuClient> | null
   onCorriger: (o: OperationDuClient) => void
   onRetirer: (o: OperationDuClient) => void
@@ -517,6 +520,7 @@ function Caisse(p: ProprietesCaisse) {
           Au {jourDit(jourDuSolde)} : <strong>{euros(soldeLuAu(jours, jourDuSolde))}</strong>
           {' '}· à la fin de {nomDuMois} : {euros(soldeLuAu(jours, p.finDuMois))}
         </p>
+        {p.nonRecomposee && <p className="muted" data-testid="solde-non-explique" style={{ marginBottom: 0 }}>{SOLDE_NON_EXPLIQUE}</p>}
         {p.raisonFermee && <p className="muted" style={{ marginBottom: 0 }}>{p.raisonFermee}</p>}
         {p.figee && (
           <p className="muted" style={{ marginBottom: 0 }}>

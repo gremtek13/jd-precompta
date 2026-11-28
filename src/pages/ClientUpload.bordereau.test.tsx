@@ -1,8 +1,10 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientUpload from './ClientUpload'
-import { LIGNE_DU_BORDEREAU_DANS_MES_PIECES } from '../lib/consigneDuBordereau'
+import { LIGNE_DU_BORDEREAU_DANS_MES_PIECES, LIGNE_DU_BORDEREAU_SANS_MA_BANQUE } from '../lib/consigneDuBordereau'
+import { ModulesFournis } from '../context/ModulesOuverts'
+import { MODULES_OPTIONNELS } from '../lib/modulesDuCabinet'
 
 // « MES PIÈCES » ET LA CONSIGNE DU BORDEREAU (BOR6TQ1-Q1 (A)) : ce que la page fait des trois lectures de la société affichée —
 // la ligne sous la zone de dépôt sur un dossier de santé (code NAF, ou un import déjà lu), rien ailleurs, rien tant que la
@@ -16,6 +18,8 @@ const faux = vi.hoisted(() => ({
   facture: {} as Record<string, boolean>,
   portes: {} as Record<string, Promise<void>>,
   lus: [] as string[],
+  // La case « Banque » que `droits_sur_le_dossier` rend, par dossier ; absente, une erreur de la base.
+  droitsBase: {} as Record<string, { ventes: boolean; banque: boolean } | undefined>,
 }))
 
 vi.mock('../lib/codeNafDuDossierLecture', () => ({
@@ -45,9 +49,14 @@ vi.mock('../lib/supabase', () => ({
       })
       return chaine
     },
-    rpc: () => ({
-      then: (suite: (r: unknown) => unknown, echec?: (e: unknown) => unknown) =>
-        Promise.resolve({ data: [], error: null, count: null, status: 200, statusText: '' }).then(suite, echec),
+    rpc: (nom: string, args?: { p_dossier_id?: string }) => ({
+      then: (suite: (r: unknown) => unknown, echec?: (e: unknown) => unknown) => {
+        if (nom === 'droits_sur_le_dossier') {
+          const droits = faux.droitsBase[args?.p_dossier_id ?? '']
+          return Promise.resolve(droits ? { data: droits, error: null } : { data: null, error: { message: 'refusé' } }).then(suite, echec)
+        }
+        return Promise.resolve({ data: [], error: null, count: null, status: 200, statusText: '' }).then(suite, echec)
+      },
     }),
   },
 }))
@@ -72,7 +81,10 @@ async function monter() {
 }
 
 beforeEach(() => {
-  Object.assign(faux, { dossier: 'dossier-a', codes: {}, paiements: {}, facture: {}, portes: {}, lus: [] })
+  Object.assign(faux, {
+    dossier: 'dossier-a', codes: {}, paiements: {}, facture: {}, portes: {}, lus: [],
+    droitsBase: { 'dossier-a': { ventes: false, banque: true }, 'dossier-b': { ventes: false, banque: true } },
+  })
 })
 
 describe('ClientUpload — la consigne du bordereau, sur les seuls dossiers de santé', () => {
@@ -119,5 +131,41 @@ describe('ClientUpload — la consigne du bordereau, sur les seuls dossiers de s
     await act(async () => { ouvrirA() })
     await act(async () => { await Promise.resolve() })
     expect(ligne()).toBeNull()
+  })
+})
+
+// BOR6TQ1Q1-Q1 (B) : la première phrase partout ; le renvoi à « Ma banque », section « Facturé à l'assurance maladie », seulement
+// le module ouvert au cabinet ET la case « Banque » relue à la base. Données FICTIVES.
+describe('ClientUpload — le renvoi à « Ma banque » suit le module et la case « Banque » relue', () => {
+  function monterSous(ouverts: readonly (typeof MODULES_OPTIONNELS)[number][]) {
+    render(
+      <ModulesFournis etat={{ etat: 'lus', ouverts }}>
+        <MemoryRouter><ClientUpload key={faux.dossier} /></MemoryRouter>
+      </ModulesFournis>,
+    )
+  }
+
+  it('le module ouvert, la case relue : le renvoi', async () => {
+    faux.codes['dossier-a'] = '86.90E'
+    monterSous(MODULES_OPTIONNELS)
+    await waitFor(() => expect(ligne()?.textContent).toBe(LIGNE_DU_BORDEREAU_DANS_MES_PIECES))
+  })
+
+  it('le module fermé au cabinet : la première phrase, sans renvoi', async () => {
+    faux.codes['dossier-a'] = '86.90E'
+    monterSous(MODULES_OPTIONNELS.filter((m) => m !== 'assurance_maladie'))
+    await waitFor(() => expect(ligne()?.textContent).toBe(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE))
+    expect(ligne()?.textContent).not.toContain('Ma banque')
+  })
+
+  it('la case « Banque » que la base ne porte pas (même si la connexion la croyait), ou illisible : sans renvoi', async () => {
+    faux.codes['dossier-a'] = '86.90E'
+    faux.droitsBase = { 'dossier-a': { ventes: true, banque: false } }
+    monterSous(MODULES_OPTIONNELS)
+    await waitFor(() => expect(ligne()?.textContent).toBe(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE))
+    cleanup()
+    faux.droitsBase = {}
+    monterSous(MODULES_OPTIONNELS)
+    await waitFor(() => expect(ligne()?.textContent).toBe(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE))
   })
 })

@@ -2,8 +2,6 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { generatePack } from '../../lib/packGenerator'
-import { aujourdHuiSql } from '../../lib/format'
 import { supprimerDossierDefinitivement, messageNettoyage } from '../../lib/suppressionDossier'
 import ConfirmationSuppression from '../../components/ConfirmationSuppression'
 import type { VehiculeType } from '../../lib/types'
@@ -31,7 +29,11 @@ import { PAIEMENTS_ASSURANCE_MALADIE_PREVUS } from '../../lib/paiementsAssurance
 import { importsDeLaLecture, phraseDeLaSectionAuCabinet, sectionAssuranceMaladie } from '../../lib/sectionAssuranceMaladie'
 import { useLesPaiementsAssuranceMaladie } from '../../lib/lecturePaiementsAssuranceMaladie'
 import ModeleDuCabinetDossierCarte from './ModeleDuCabinetDossierCarte'
-import { ouvrirApercu } from '../../lib/apercu'
+import {
+  RENVOI_AVANT_LA_SUPPRESSION, rappelDeLaCopieAvantLaSuppression, rappelDeLaSauvegarde, type SauvegardeDeLOnglet,
+} from '../../lib/avantLaSuppression'
+import type { LectureDesCopies } from '../../lib/copieDesFichiers'
+import { lireLesCopiesDuCabinet } from '../../lib/copieDesFichiersLecture'
 import { chargerInformationsDossier, enregistrerInformationsDossier } from '../../lib/informationsDossier'
 import {
   IDENTITE_NON_ENREGISTREE, PHRASE_IDENTITE_LEGALE_NON_LUE, phraseIdentiteLegale,
@@ -47,7 +49,8 @@ import { useDerniereLecture } from '../../lib/derniereLecture'
 // de manière fiable dans un relevé bancaire. Alimentent la Checklist (justificatifs à obtenir) et,
 // plus tard, le calcul des paniers repas (jours_travailles_an).
 //
-// Porte aussi la "zone dangereuse" du dossier (export puis suppression définitive) — pas un onglet à
+// Porte aussi la "zone dangereuse" du dossier (ses renvois à la sauvegarde et à la copie des fichiers attestée, SAUV-Q1 (A),
+// puis la suppression définitive) — pas un onglet à
 // part : une action aussi rare mérite d'être au bout du même écran de réglages plutôt que de justifier
 // sa propre entrée de menu.
 //
@@ -174,16 +177,18 @@ export default function InformationsTab({
   // même rendu écrivaient deux fois.
   const identiteEnCours = useRef(false)
 
-  const [exportEnCours, setExportEnCours] = useState(false)
-  const [exportErreur, setExportErreur] = useState<string | null>(null)
+  // SAUV-Q1 (A) : la zone dangereuse renvoie à la sauvegarde et à la copie des fichiers attestée (lib/avantLaSuppression.ts),
+  // et la confirmation rappelle leur date. La sauvegarde téléchargée depuis cet onglet : la base n'en garde aucune trace.
+  const [sauvegardeFaite, setSauvegardeFaite] = useState<SauvegardeDeLOnglet | null>(null)
+  // La dernière copie des fichiers du cabinet du dossier, gardée avec le cabinet pour lequel elle a été lue ; nulle tant
+  // qu'elle n'est pas revenue.
+  const [copies, setCopies] = useState<{ cabinetId: string; lecture: LectureDesCopies } | null>(null)
   const [confirmerSuppression, setConfirmerSuppression] = useState(false)
   const [suppressionEnCours, setSuppressionEnCours] = useState(false)
   const [suppressionErreur, setSuppressionErreur] = useState<string | null>(null)
-  // Les verrous d'exécution de l'export et de la suppression, en `useRef` : les deux états ci-dessus ne prennent effet
-  // qu'au rendu suivant, et deux clics du même rendu passaient. Deux exports font deux archives et deux lignes `packs` ;
-  // deux suppressions courent l'une contre l'autre dans le stockage, et la seconde — qui ne trouve plus les fichiers que la
-  // première vient de retirer — dit qu'ils sont RESTÉS, sur un dossier proprement supprimé.
-  const exportEnVol = useRef(false)
+  // Le verrou d'exécution de la suppression, en `useRef` : l'état ci-dessus ne prend effet qu'au rendu suivant, et deux clics
+  // du même rendu passaient. Deux suppressions courent l'une contre l'autre dans le stockage, et la seconde — qui ne trouve
+  // plus les fichiers que la première vient de retirer — dit qu'ils sont RESTÉS, sur un dossier proprement supprimé.
   const suppressionEnVol = useRef(false)
   // Ce que le nettoyage du stockage n'a pas su faire. Séparé de `suppressionErreur` : le dossier EST
   // supprimé, ce n'est donc pas un échec à réessayer mais un reste à signaler.
@@ -295,60 +300,20 @@ export default function InformationsTab({
     }
   }
 
-  // Export "clôture" : un pack complet (ZIP des pièces + Excel récap), sur toute l'histoire du
-  // dossier plutôt qu'une période choisie — même mécanisme que l'onglet Packs (voir packGenerator),
-  // juste avec une plage assez large pour tout couvrir. Comme les packs périodiques, ne reprend que
-  // les pièces validées ayant une date renseignée (limite déjà connue de generatePack, pas nouvelle
-  // ici) — pense à valider les pièces en attente avant de l'utiliser en vue d'une suppression.
-  async function exporterAvantSuppression() {
-    // Posé avant le `try` : dedans, le `return` du deuxième clic sortirait par le `finally` et relâcherait le verrou du
-    // premier, encore en cours.
-    if (exportEnVol.current) return
-    exportEnVol.current = true
-    setExportEnCours(true)
-    setExportErreur(null)
-    try {
-      const periodeDebut = '2000-01-01'
-      // Calendrier civil et non UTC : un export lancé peu après minuit s'arrêterait sinon la veille.
-      const periodeFin = aujourdHuiSql()
-      const { nbPieces, storagePathZip, storagePathExcel, totalTtc, manquantes } = await generatePack(dossierId, dossierNom, periodeDebut, periodeFin)
-      if (nbPieces === 0) {
-        setExportErreur("Aucune pièce validée à exporter sur ce dossier (les pièces sans date ne sont jamais incluses dans un pack).")
-        return
-      }
-      const { data: userData } = await supabase.auth.getUser()
-      // Même raison qu'en PacksTab : le ZIP est déjà dans le stockage, la ligne est ce qui permet de
-      // le retrouver ensuite. Un échec te laissait un pack orphelin.
-      const { error: packError } = await supabase.from('packs').insert({
-        dossier_id: dossierId, periode_debut: periodeDebut, periode_fin: periodeFin,
-        generated_by: userData.user!.id, storage_path_zip: storagePathZip, storage_path_excel: storagePathExcel,
-        nb_pieces: nbPieces, total_ttc: totalTtc,
-      })
-      if (packError) throw packError
-      // Export fait juste avant une suppression définitive : un fichier absent de l'archive est
-      // perdu pour de bon une fois le dossier supprimé. À signaler avant, pas après.
-      if (manquantes.length > 0) {
-        setExportErreur(`Export terminé, mais ${manquantes.length} pièce(s) manquent à l'archive (fichier introuvable) : ${manquantes.slice(0, 3).join(', ')}${manquantes.length > 3 ? '…' : ''}. Vérifie avant toute suppression — le récapitulatif les liste dans son onglet « Pièces manquantes ».`)
-      }
-      // LE SEUL DES SEPT `createSignedUrl` DU PROJET À NE PAS LIRE SON ERREUR — les six autres le
-      // font. Sans ça, `signed` est simplement `undefined` et le bouton ne fait VISIBLEMENT RIEN :
-      // pas de message, pas d'onglet qui s'ouvre. Et c'est le pire endroit pour ça, l'export étant
-      // fait « juste avant une suppression définitive » (voir plus haut) : le réflexe est de croire
-      // que rien n'a été produit et de tout relancer, alors que l'archive est bien en place.
-      const resultat = await ouvrirApercu('packs', storagePathZip, 60, dossierId)
-      if (!resultat.ok) {
-        const dit = `L'archive est bien générée et enregistrée, mais elle n'a pas pu être ouverte. ${resultat.message} Récupère-la depuis l'onglet Packs — inutile de la régénérer.`
-        // On AJOUTE au message des pièces manquantes plutôt que de l'écraser : les deux comptent, et
-        // celui-là est à lire avant de supprimer quoi que ce soit.
-        setExportErreur((precedent) => (precedent ? `${precedent} ${dit}` : dit))
-      }
-    } catch (err) {
-      setExportErreur(messageErreur(err, "L'export a échoué."))
-    } finally {
-      exportEnVol.current = false
-      setExportEnCours(false)
-    }
-  }
+  // La dernière copie des fichiers du cabinet du dossier (SAUV-Q1 (A)) : lue une fois par cabinet, pour la zone dangereuse et
+  // la confirmation. Sans cabinet connu, elle ne se lit pas, et le rappel le dit.
+  useEffect(() => {
+    if (!dossierCabinetId) return
+    let annule = false
+    void lireLesCopiesDuCabinet(dossierCabinetId).then((lecture) => {
+      if (!annule) setCopies({ cabinetId: dossierCabinetId, lecture })
+    })
+    return () => { annule = true }
+  }, [dossierCabinetId])
+  const copiesLues: LectureDesCopies | null = !dossierCabinetId
+    ? { lue: false, motif: 'le cabinet du dossier n’est pas connu' }
+    : copies !== null && copies.cabinetId === dossierCabinetId ? copies.lecture : null
+  const rappelAvantLaSuppression = `${rappelDeLaSauvegarde(sauvegardeFaite)} ${rappelDeLaCopieAvantLaSuppression(copiesLues)}`
 
   async function confirmerEtSupprimer() {
     if (suppressionEnVol.current) return
@@ -583,7 +548,7 @@ export default function InformationsTab({
     {/* Juste avant la zone dangereuse, et pas dedans : sauvegarder n'est pas un geste de dernière
         minute avant une suppression, c'est ce qu'on fait régulièrement pour n'avoir jamais à le
         regretter. Le voisinage suffit à rappeler l'un quand on vient pour l'autre. */}
-    <SauvegardeCard dossierId={dossierId} dossierNom={dossierNom} />
+    <SauvegardeCard dossierId={dossierId} dossierNom={dossierNom} onSauvegardee={setSauvegardeFaite} />
 
     {/* La reprise d'un dossier venu d'un autre logiciel commence ici, à côté de la sauvegarde : ce
         sont les deux moments où des données ENTRENT et SORTENT de la plateforme en bloc. */}
@@ -604,17 +569,12 @@ export default function InformationsTab({
       <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
         Zone dangereuse <span className="badge badge-danger">irréversible</span>
       </h3>
-      <p className="muted" style={{ marginTop: -8 }}>
-        Exporte un pack complet (toutes les pièces validées, du début à aujourd'hui) avant de
-        supprimer ce dossier si tu comptes archiver le dossier en clôture — la suppression retire
-        aussi définitivement toutes les écritures, immobilisations, factures et accès client rattachés,
-        et rien de tout ça n'est récupérable ensuite.
-      </p>
-      {exportErreur && <p className="error-text">{exportErreur}</p>}
+      <p className="muted" style={{ marginTop: -8 }}>{RENVOI_AVANT_LA_SUPPRESSION}</p>
+      <ul className="muted" data-testid="rappel-avant-la-suppression" style={{ marginTop: 0 }}>
+        <li>{rappelDeLaSauvegarde(sauvegardeFaite)}</li>
+        <li>{rappelDeLaCopieAvantLaSuppression(copiesLues)}</li>
+      </ul>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <button type="button" className="btn btn-outline" onClick={exporterAvantSuppression} disabled={exportEnCours}>
-          {exportEnCours ? 'Export…' : 'Exporter avant suppression'}
-        </button>
         {estChef && suppressionRefusee === null && (
           <button type="button" className="btn btn-danger" onClick={() => setConfirmerSuppression(true)}>
             Supprimer ce dossier définitivement
@@ -634,7 +594,7 @@ export default function InformationsTab({
     {confirmerSuppression && (
       <ConfirmationSuppression
         titre="Supprimer ce dossier"
-        description={`Cette action supprime définitivement "${dossierNom}" et tout ce qui lui est rattaché (pièces, écritures, immobilisations, factures, accès client...). Elle est irréversible.${ceQuePerdLeDossier}${ceQuePerdLaSuppression}`}
+        description={`Cette action supprime définitivement "${dossierNom}" et tout ce qui lui est rattaché (pièces, écritures, immobilisations, factures, accès client...). Elle est irréversible.${ceQuePerdLeDossier}${ceQuePerdLaSuppression} ${rappelAvantLaSuppression}`}
         nomAttendu={dossierNom}
         boutonLabel="Supprimer définitivement"
         enCours={suppressionEnCours}

@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   AVIS_TVA_A_PRECISER, ECHEANCIER_CONDITIONS, ECHEANCIER_ILLISIBLE, ECHEANCIER_INTRODUCTION, ECHEANCIER_LECTURE_PARTIELLE,
-  ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE, composerEcheancier, dateEnLettres, finDeLaFenetre, motsDuClientPour,
-  type CotisationDeLEcheancier, type DossierDeLEcheancier,
+  ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE, REMBOURSEMENT_ATTENDU, composerEcheancier, cotisationSansMontantAPayer, dateEnLettres,
+  finDeLaFenetre, montantDit, motsDuClientPour, type CotisationDeLEcheancier, type DossierDeLEcheancier,
 } from './echeancierClient'
 import { SANS_IMPOT_SUR_LES_SOCIETES, echeancesFiscales } from './echeancesFiscales'
 import { motsDuCabinet } from './espaceVentes'
 import { aujourdHuiAParis } from './format'
+import { montantDeLEcheance } from './cotisationRapprochee'
 
 const SANS_TVA: DossierDeLEcheancier = { statut_tva: 'franchise', tva_periodicite: 'trimestrielle', mode_comptable: 'tresorerie' }
 
@@ -194,6 +195,54 @@ describe('les cotisations', () => {
     // Sous « Banque », une ligne lue sans montant (la colonne pas demandée) n'en invente pas.
     const sansColonne = composer({ cotisations: [{ id: 'x', echeance: '2026-12-01', previsionnel: false, paiement_personnel_le: null }], avecMontants: true })
     expect(sansColonne.echeances.find((e) => e.id === 'cotisation-x')?.montant).toBeNull()
+  })
+
+  // MONECH-Q1 (A) : le montant que le reste de l'application compte (`montantDeLEcheance`), un remboursement dit comme tel, une
+  // échéance à 0 € sans montant. Données FICTIVES.
+  describe('le montant compté (MONECH-Q1 (A))', () => {
+    const lues = [
+      cotisation({ id: 'couverte', echeance: '2026-12-05', montant_appele: 800, montant_verse: 0 }),
+      cotisation({ id: 'versee', echeance: '2026-12-06', montant_appele: 800, montant_verse: 650 }),
+      cotisation({ id: 'remboursement', echeance: '2026-12-07', montant_appele: -120, montant_verse: null }),
+      cotisation({ id: 'appel-nul', echeance: '2026-12-08', montant_appele: 0 }),
+      cotisation({ id: 'prevue-versee', echeance: '2027-01-05', previsionnel: true, montant_appele: 900, montant_verse: 870 }),
+    ]
+    const montant = (id: string, avecMontants = true) =>
+      composer({ cotisations: lues, avecMontants }).echeances.find((e) => e.id === `cotisation-${id}`)?.montant
+
+    it('le versé quand il est saisi, sinon l’appelé — le calcul de `montantDeLEcheance`', () => {
+      expect(montant('versee')).toEqual({ valeur: 650, estimation: false })
+      expect(montant('remboursement')).toEqual({ valeur: -120, estimation: false })
+      for (const c of lues.filter((x) => x.id === 'versee' || x.id === 'remboursement')) {
+        expect(montant(c.id)?.valeur).toBe(montantDeLEcheance({ montant_verse: c.montant_verse ?? null, montant_appele: c.montant_appele as number }))
+      }
+    })
+
+    it('une échéance à 0 € — couverte par un crédit, ou appelée à zéro — ne porte aucun montant, mais reste dite', () => {
+      expect(montant('couverte')).toBeNull()
+      expect(montant('appel-nul')).toBeNull()
+      expect(composer({ cotisations: lues, avecMontants: true }).echeances.map((e) => e.id)).toContain('cotisation-couverte')
+      expect(cotisationSansMontantAPayer(lues[0])).toBe(true)
+      expect(cotisationSansMontantAPayer(lues[1])).toBe(false)
+      // Sans la colonne de l'appel (pas lue), rien ne se juge.
+      expect(cotisationSansMontantAPayer({ id: 'x', echeance: '2026-12-01', previsionnel: false, paiement_personnel_le: null })).toBe(false)
+    })
+
+    it('un versé saisi n’est pas une estimation, même sur une prévisionnelle', () => {
+      expect(montant('prevue-versee')).toEqual({ valeur: 870, estimation: false })
+    })
+
+    it('sans « Banque », toujours aucun montant', () => {
+      for (const c of lues) expect(montant(c.id, false), c.id).toBeNull()
+    })
+
+    it('le montant dit : positif, « remboursement attendu » sous un négatif, « estimation » sous une prévisionnelle', () => {
+      expect(montantDit({ valeur: -120, estimation: false })).toEqual({ texte: 120, approche: false, mention: REMBOURSEMENT_ATTENDU })
+      expect(montantDit({ valeur: 950, estimation: true })).toEqual({ texte: 950, approche: true, mention: 'estimation' })
+      expect(montantDit({ valeur: -50, estimation: true })).toEqual({ texte: 50, approche: true, mention: `${REMBOURSEMENT_ATTENDU}, estimation` })
+      expect(montantDit({ valeur: 400, estimation: false })).toEqual({ texte: 400, approche: false, mention: null })
+      expect(motsDuCabinet(REMBOURSEMENT_ATTENDU)).toEqual([])
+    })
   })
 })
 
