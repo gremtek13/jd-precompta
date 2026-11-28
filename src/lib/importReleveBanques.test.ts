@@ -29,8 +29,9 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { colonneDeLaDateDeValeur, detectColumnMapping, estUnSoldeCourant, lignesDeDonnees, parseCsv, parseMontantBancaire, refusDeLaDevise } from './csv'
 import {
-  AUCUNE_DECISION, douteDuSens, interpreterReleve, partagerParMultiplicite, phraseDesEcartees, refusDesLignesATrancher,
-  refusDesTableauxSuivants, refusDuReglage, type MouvementSigne, type ReglageDeLImport,
+  AUCUNE_DECISION, douteDuSens, interpreterReleve, partagerParMultiplicite, phraseDeLOrigineDesSoldes, phraseDesDatesUniverselles,
+  phraseDesEcartees, phraseDuSoldeCourant, refusDesLignesATrancher, refusDesTableauxSuivants, refusDuReglage, signatureMouvement,
+  type MouvementSigne, type ReglageDeLImport,
 } from './importReleve'
 import { decoderReleve, lireReleveOfxQif } from './releveOfxQif'
 import { controlerSolde, phraseDesSoldes } from './soldeReleve'
@@ -51,6 +52,9 @@ function octets(nom: string, encodage: Encodage): Uint8Array {
   }))
 }
 
+// Le texte d'un jeu d'essai retouché (une ligne retirée, doublée, changée), en UTF-8.
+const retouche = (nom: string, f: (texte: string) => string) => new TextEncoder().encode(f(readFileSync(new URL(`./relevesDesBanques/${nom}`, import.meta.url), 'utf8')))
+
 // La chaîne de l'écran, de l'octet au relevé interprété, avec le relevé déjà en base (`existantes`).
 function commeLEcran(o: Uint8Array, existantes: readonly MouvementSigne[] = []) {
   const { texte, encodage } = decoderReleve(o)
@@ -62,15 +66,17 @@ function commeLEcran(o: Uint8Array, existantes: readonly MouvementSigne[] = []) 
     colDate: d.colDate, colLibelle: d.colLibelle, hasHeader: d.hasHeader, format: d.format, colMontant: d.colMontant,
     colDebit: d.colDebit, colCredit: d.colCredit, colSolde: d.colSolde, colDateValeur: colonneDeLaDateDeValeur(rows),
   }
-  const releve = interpreterReleve(donnees, reglage, AUCUNE_DECISION)
+  const releve = interpreterReleve(donnees, reglage, AUCUNE_DECISION, retirees)
   const refus = refusDesTableauxSuivants(donnees) ?? refusDeLaDevise(rows, donnees) ?? refusDuReglage(reglage)
     ?? refusDesLignesATrancher(releve.aTrancher)
   const { nouvelles, dejaPresentes } = partagerParMultiplicite(releve.operations, existantes)
   return {
     encodage, rows, detection: d, donnees, retirees, reglage, releve, refus, nouvelles, dejaPresentes,
-    controle: controlerSolde(releve.soldes, releve.operations), doute: douteDuSens(reglage, releve.operations),
+    controle: controlerSolde(releve.soldesDuControle, releve.operations), doute: douteDuSens(reglage, releve.operations),
   }
 }
+// Une phrase de l'écran comparée au texte : les montants y portent l'espace fine insécable de `formatMoney`.
+const espaces = (t: string | null) => t?.replace(/[\u202f\u00a0]/g, ' ') ?? null
 const lus = (r: ReturnType<typeof commeLEcran>) => r.releve.operations.map((o) => [o.date, o.montant])
 
 describe('Crédit Agricole [GESTAN « nouveau format 2020 », OF « Crédit Agricole avec point-virgule »]', () => {
@@ -211,9 +217,18 @@ describe('CIC et Crédit Mutuel [OF « CIC avec virgule », « Crédit Mutuel av
     expect(r.detection).toMatchObject({ format: 'signe', colDate: 0, colMontant: 2, colLibelle: 3, colSolde: 4, ligneEnTete: 0 })
     expect(lus(r)).toEqual([['2026-11-04', 1584], ['2026-11-05', -4], ['2026-11-06', 50]])
     expect(r.releve.operations[1].libelle).toBe('PRLV FICTIF, FRAIS DE TENUE')
-    // IMPORT-Q1, à trancher : la colonne du solde courant suit l'arithmétique du relevé, mais n'alimente aucun contrôle.
     expect(estUnSoldeCourant(r.donnees, 4, (row) => parseMontantBancaire(row[2]))).toBe(true)
-    expect(r.controle).toBeNull()
+    // IMPORT-Q1 (A) : la colonne du solde courant, prouvée sur chaque ligne, tire le contrôle — l'ouverture est le solde de la
+    // première opération moins son montant, la clôture celui de la dernière.
+    expect(r.releve.soldeCourant).toEqual({
+      etat: 'suit', ordre: 'fichier', ouverture: { date: '2026-11-04', montant: 17677.85 }, cloture: { date: '2026-11-06', montant: 19307.85 },
+    })
+    expect(r.controle).toMatchObject({ soldeInitial: 17677.85, soldeFinal: 19307.85, dateInitiale: '2026-11-04', dateFinale: '2026-11-06', coherent: true })
+    expect(espaces(phraseDeLOrigineDesSoldes(r.releve))).toBe('Soldes tirés de la colonne du solde courant, qui suit chaque montant au centime '
+      + 'dans l’ordre du fichier : 17 677,85 € au matin du 04/11/2026, 19 307,85 € au soir du 06/11/2026.')
+    expect(phraseDuSoldeCourant(r.releve.soldeCourant)).toBeNull()
+    // Les soldes tirés ne s'importent pas et ne sont pas des lignes : rien de plus n'est « pris pour un solde ».
+    expect(r.releve.soldes).toEqual([])
   })
 
   it('Crédit Mutuel en UTF-8 avec sa marque d’ordre : Débit négatif, « -1 053,57 », la colonne Solde jamais un montant', () => {
@@ -222,6 +237,7 @@ describe('CIC et Crédit Mutuel [OF « CIC avec virgule », « Crédit Mutuel av
     expect(r.detection).toMatchObject({ format: 'debit_credit', colDate: 0, colDebit: 2, colCredit: 3, colLibelle: 4, colSolde: 5, ligneEnTete: 0 })
     expect(lus(r)).toEqual([['2026-11-02', 344], ['2026-11-03', -10.84], ['2026-11-05', -1053.57], ['2026-11-06', 23]])
     expect(estUnSoldeCourant(r.donnees, 5, (row) => { const v = row[2] || row[3]; return parseMontantBancaire(v) })).toBe(true)
+    expect(r.controle).toMatchObject({ soldeInitial: 800.99, soldeFinal: 103.58, coherent: true })
   })
 })
 
@@ -231,11 +247,34 @@ describe('Caisse d’Épargne et Banque Populaire [GESTAN, OF « CE avec virgule
     expect(r.refus).toBeNull()
     expect(r.detection).toMatchObject({ format: 'debit_credit', colDate: 0, colDebit: 3, colCredit: 4, colLibelle: 2, ligneEnTete: 3 })
     expect(lus(r)).toEqual([['2026-11-30', 312.8], ['2026-11-25', -98], ['2026-11-12', -12.5], ['2026-11-05', 43.4]])
-    // BANQ-Q2, à trancher : le solde de fin est dans le préambule, celui de début n'a pas de date. Rien ne les date sans
-    // lire le préambule (« Date de début de téléchargement : 01/11/2026 ») ; aucun contrôle, et le solde de début se dit
-    // comme tel parmi les lignes écartées.
-    expect(r.releve.ecartees).toEqual([{ raison: 'solde sans date', nombre: 1 }])
+    // BANQ-Q2 (A) : le solde de fin, dans le préambule, et celui de début, en dernière ligne, datés par la période que le
+    // préambule dit (« Date de début de téléchargement : 01/11/2026 ; Date de fin de téléchargement : 30/11/2026 »).
+    expect(r.releve.ecartees).toEqual([])
+    expect(r.releve.periodeDuPreambule).toEqual({ du: '2026-11-01', au: '2026-11-30' })
+    expect(r.releve.soldes).toEqual([{ date: '2026-11-30', montant: 2350.03 }, { date: '2026-11-01', montant: 2104.33 }])
+    expect(r.controle).toMatchObject({ soldeInitial: 2104.33, soldeFinal: 2350.03, dateInitiale: '2026-11-01', dateFinale: '2026-11-30', coherent: true })
+    expect(espaces(phraseDeLOrigineDesSoldes(r.releve))).toBe('« Solde en début de période » et « Solde en fin de période » datés par la '
+      + 'période du préambule, du 01/11/2026 au 30/11/2026.')
+    // La dernière ligne de l'aperçu est le solde de début, non importé.
+    expect(r.releve.lignes.at(-1)).toMatchObject({ nature: 'solde', date: '2026-11-01', montant: 2104.33 })
+  })
+
+  // Sinon rien, comme hier : le solde de début reste « solde sans date », aucun contrôle.
+  it.each([
+    ['sans la date de début du préambule', (t: string) => t.replace('Date de début de téléchargement : 01/11/2026', '')],
+    ['sans la date de fin du préambule', (t: string) => t.replace('Date de fin de téléchargement : 30/11/2026', '')],
+    ['une date de fin illisible', (t: string) => t.replace('Date de fin de téléchargement : 30/11/2026', 'Date de fin de téléchargement : 31/11/2026')],
+    ['une période à rebours', (t: string) => t.replace('Date de fin de téléchargement : 30/11/2026', 'Date de fin de téléchargement : 31/10/2026')],
+    ['la date de début dite deux fois', (t: string) => t.replace(/;;\r?\n/, ';Date de début de téléchargement : 02/11/2026;\n')],
+    ['sans le solde de fin', (t: string) => t.replace(/Solde en fin de période;;;;2350,03;\r?\n/, '')],
+    ['le solde de début deux fois', (t: string) => `${t}Solde en début de période;;;;2104,33;\n`],
+    ['le solde de début sans montant', (t: string) => t.replace('Solde en début de période;;;;2104,33;', 'Solde en début de période;;;;;')],
+  ])('Caisse d’Épargne 2020 %s : aucun solde de période, comme hier', (_, f) => {
+    const r = commeLEcran(retouche('caisse-epargne-2020.csv', f))
+    expect(r.releve.periodeDuPreambule).toBeUndefined()
+    expect(r.releve.soldes).toEqual([])
     expect(r.controle).toBeNull()
+    expect(lus(r)).toHaveLength(4)
   })
 
   it('corrigé : Caisse d’Épargne 2024, la date de comptabilisation date le mouvement, pas celle de l’achat par carte', () => {
@@ -272,12 +311,147 @@ describe('BoursoBank [COZY, BOURSO, OF « Boursorama avec guillemet »]', () => 
   })
 })
 
-describe('Qonto [QONTO]', () => {
-  it('« JJ-MM-AAAA HH:MM:SS » en temps universel ne se lit pas : rien ne s’importe, chaque ligne comptée (BANQ-Q3)', () => {
-    // Le jour d'une date universelle n'est pas toujours celui de Paris (le 30/11 à 23 h 30 UTC est le 1er décembre) : la
-    // lire comme une date civile changerait de mois une opération de fin de mois. Du côté fermé, en attendant le cabinet.
+describe('Qonto [QONTO] — BANQ-Q3 (B), les dates en temps universel ramenées au jour de Paris', () => {
+  it('« Settlement date (UTC) » date le mouvement, au jour de Paris : le 31/12 à 23 h 30 UTC est un mouvement de 2027', () => {
     const r = commeLEcran(octets('qonto.csv', 'utf-8'))
+    expect(r.refus).toBeNull()
+    expect(r.detection).toMatchObject({ format: 'signe', colDate: 1, colMontant: 3, colLibelle: 5, ligneEnTete: 0 })
+    expect(r.releve.operations.map((o) => [o.date, o.libelle, o.montant])).toEqual([
+      ['2027-01-01', 'PHARMACIE FICTIVE', -12.5], // 31/12 23:30 UTC = 1er janvier 00:30 à Paris (heure d'hiver)
+      ['2026-12-01', 'FOURNISSEUR FICTIF', -45.9], // 30/11 23:00:00 UTC = minuit à Paris : déjà le 1er décembre
+      ['2026-11-30', 'PARKING FICTIF', -8], // 30/11 22:59:59 UTC = 23:59:59 à Paris
+      ['2026-11-28', 'CPAM FICTIVE', 312.8],
+      ['2026-10-25', 'TELEPHONIE FICTIVE', -60], // 25/10 22:30 UTC : l'heure d'hiver est revenue la nuit d'avant, 23:30 à Paris
+      ['2026-10-25', 'MUTUELLE FICTIVE', 90], // 24/10 22:30 UTC : encore l'heure d'été, 00:30 le 25 à Paris
+      ['2026-08-01', 'LIBRAIRIE FICTIVE', -20], // 31/07 22:00 UTC = minuit à Paris (heure d'été)
+      ['2026-07-31', 'BOULANGERIE FICTIVE', -5],
+    ])
+    expect(r.releve.ecartees).toEqual([])
+    // L'aperçu dit la conversion avant le clic.
+    expect(r.releve.datesEnTempsUniversel).toEqual({ ramenees: 8, changeesDeJour: 4 })
+    expect(phraseDesDatesUniverselles(r.releve.datesEnTempsUniversel)).toBe('Dates en temps universel (UTC), ramenées au jour de '
+      + 'Paris : 8 opération(s), dont 4 change(nt) de jour (une heure tardive en temps universel est déjà le lendemain à Paris).')
+    // Ni la date-heure de l'opération, ni le statut ne font le libellé ; la signature du dédoublonnage porte le jour de Paris.
+    expect(signatureMouvement(r.releve.operations[0])).toBe('2027-01-01|PHARMACIE FICTIVE|-12.50')
+  })
+
+  it('une colonne en heure locale l’emporte sur sa jumelle en temps universel, et ne se convertit pas', () => {
+    // Placée APRÈS la colonne en temps universel : la première colonne d'un rôle ne l'emporte plus.
+    const r = commeLEcran(retouche('qonto.csv', (t) => t
+      .replace('Payment method', 'Payment method,settlement_date_local')
+      .replace(/\nsettled,(\d\d)-(\d\d)-(\d{4}) ([^\n]*)/g, (_, j, m, a, reste) => `\nsettled,${j}-${m}-${a} ${reste},${j}/${m}/${a} 12:00`)))
+    expect(r.detection.colDate).toBe(7)
+    expect(r.releve.datesEnTempsUniversel).toBeUndefined()
+    expect(r.releve.operations[0].date).toBe('2026-12-31')
+  })
+
+  it('la date de valeur sous un en-tête « UTC » se ramène aussi au jour de Paris ; sans heure, illisible', () => {
+    const r = commeLEcran(retouche('qonto.csv', (t) => t
+      .replace('Payment method', 'Payment method,Value date (UTC)')
+      .replace(/\nsettled,(\d\d-\d\d-\d{4} \d\d:\d\d:\d\d)([^\n]*)/g, (_, d, reste) => `\nsettled,${d}${reste},${d}`)
+      .replace(/(PARKING FICTIF,card),[^\n]*/, '$1,30/11/2026')))
+    expect(r.reglage.colDateValeur).toBe(7)
+    expect(r.releve.operations.map((o) => o.dateValeur)).toEqual([
+      '2027-01-01', '2026-12-01', null, '2026-11-28', '2026-10-25', '2026-10-25', '2026-08-01', '2026-07-31',
+    ])
+    expect(r.releve.datesDeValeur).toEqual({ gardees: 7, sans: 0, illisibles: 1, eloignees: 0 })
+  })
+
+  it('sans colonne nommée comme le libellé, l’autre colonne de date n’en devient jamais un', () => {
+    const r = commeLEcran(retouche('qonto.csv', (t) => t.replace('Counterparty name', 'Tiers')))
+    expect(r.detection.colLibelle).toBe(5)
+    expect(r.releve.operations[0].libelle).toBe('PHARMACIE FICTIVE')
+  })
+
+  it('une date sans heure sous un en-tête « UTC » ne se convertit pas : illisible, jamais devinée', () => {
+    const r = commeLEcran(retouche('qonto.csv', (t) => t.replace('31-12-2026 23:30:00', '31/12/2026')))
+    expect(r.releve.operations).toHaveLength(7)
+    expect(r.releve.ecartees).toEqual([{ raison: 'date illisible', nombre: 1 }])
+  })
+
+  it('une date-heure sous un en-tête muet sur le fuseau se lit comme hier', () => {
+    const r = commeLEcran(retouche('qonto.csv', (t) => t.replace('Settlement date (UTC)', 'Settlement date')))
+    expect(r.releve.datesEnTempsUniversel).toBeUndefined()
+    // « JJ-MM-AAAA » n'est pas une date que l'import lisait : chaque ligne reste illisible, comme hier.
     expect(r.releve.operations).toEqual([])
-    expect(r.releve.ecartees).toEqual([{ raison: 'date illisible', nombre: 2 }])
+    const s = commeLEcran(retouche('qonto.csv', (t) => t.replace('Settlement date (UTC)', 'Settlement date').replace(/(\d\d)-(\d\d)-(\d{4}) /g, '$1/$2/$3 ')))
+    expect(s.releve.operations[0].date).toBe('2026-12-31')
+  })
+
+  it('la colonne « Currency » d’un compte en dollars refuse l’import, la date en temps universel lue', () => {
+    const r = commeLEcran(retouche('qonto.csv', (t) => t.replace(',-12.50,EUR,', ',-12.50,USD,')))
+    expect(r.refus).toMatch(/^La colonne 5 dit une autre monnaie que l’euro \(« USD »\)/)
+  })
+})
+
+describe('IMPORT-Q1 (A) — la colonne du solde courant, prouvée, tire le contrôle', () => {
+  it('« SOLDE PRECEDENT », son montant dans la seule colonne du solde, est une ligne de solde, plus « sans montant »', () => {
+    // Le fichier du banc du parcours du MVP (28/11/2026), deux paiements identiques le même jour.
+    const r = commeLEcran(octets('solde-courant-solde-precedent.csv', 'windows-1252'))
+    expect(r.detection).toMatchObject({ format: 'debit_credit', colSolde: 4 })
+    expect(r.releve.ecartees).toEqual([])
+    expect(r.releve.soldes).toEqual([{ date: '2026-10-01', montant: 1000 }])
+    expect(lus(r)).toEqual([['2026-10-02', 1250.4], ['2026-10-05', -45.9], ['2026-10-05', -45.9]])
+    expect(r.releve.soldeCourant).toMatchObject({ etat: 'suit', ordre: 'fichier', ouverture: { date: '2026-10-01', montant: 1000 } })
+    expect(r.controle).toMatchObject({ soldeInitial: 1000, soldeFinal: 2158.6, dateInitiale: '2026-10-01', dateFinale: '2026-10-05', coherent: true })
+  })
+
+  it('du plus récent au plus ancien : l’ordre établi par la preuve, deux opérations le même jour comprises', () => {
+    const r = commeLEcran(octets('solde-courant-decroissant.csv', 'windows-1252'))
+    expect(r.releve.soldeCourant).toEqual({
+      etat: 'suit', ordre: 'inverse', ouverture: { date: '2026-11-04', montant: 17690.35 }, cloture: { date: '2026-11-06', montant: 19307.85 },
+    })
+    expect(r.controle).toMatchObject({ coherent: true, sommeMouvements: 1617.5 })
+    expect(espaces(phraseDeLOrigineDesSoldes(r.releve))).toMatch(/du plus récent au plus ancien : 17 690,35 € au matin du 04\/11\/2026/)
+  })
+
+  it('une ligne qui manque : la colonne ne suit pas, l’écran dit la première ligne qui rompt, et le relevé s’importe sans contrôle tiré d’elle', () => {
+    const r = commeLEcran(octets('solde-courant-rompu.csv', 'utf-8'))
+    expect(r.refus).toBeNull()
+    expect(r.releve.soldeCourant).toEqual({ etat: 'rompu', genre: 'operation', date: '2026-11-06', montant: 23 })
+    expect(r.controle).toBeNull()
+    expect(espaces(phraseDuSoldeCourant(r.releve.soldeCourant))).toBe('La colonne du solde courant ne suit pas les montants à partir de '
+      + 'l’opération du 06/11/2026 (23,00 €) : elle ne contrôle pas ce relevé, qui s’importe sans contrôle tiré d’elle. Vérifie que '
+      + 'le fichier est complet et que la colonne choisie est bien celle du solde après chaque opération.')
+    expect(r.nouvelles).toHaveLength(3)
+  })
+
+  it('BoursoBank : le solde du jour de l’export sur chaque ligne n’alimente jamais le contrôle', () => {
+    const r = commeLEcran(octets('boursobank.csv', 'utf-8'))
+    expect(r.releve.soldeCourant).toEqual({ etat: 'muet', raison: 'constante' })
+    expect(r.controle).toBeNull()
+    expect(phraseDuSoldeCourant(r.releve.soldeCourant)).toMatch(/^La colonne du solde porte le même montant sur chaque ligne/)
+  })
+
+  it('une ligne écartée qui pouvait être un mouvement : le contrôle se tait plutôt que de mentir', () => {
+    // Le montant illisible du milieu manque à la somme ; même si la colonne enjambait la ligne, rien ne se tire d'elle.
+    const r = commeLEcran(retouche('credit-mutuel.csv', (t) => t.replace(';-10,84;;', ';-10,84 EUR;;')))
+    expect(r.releve.ecartees).toEqual([{ raison: 'montant illisible', nombre: 1 }])
+    expect(r.releve.soldeCourant).toEqual({ etat: 'muet', raison: 'lignes écartées', nombre: 1 })
+    expect(r.controle).toBeNull()
+  })
+
+  it('une opération sans solde lisible, ou une seule opération : la colonne se tait', () => {
+    const sans = commeLEcran(retouche('credit-mutuel.csv', (t) => t.replace(';1134,15', ';')))
+    expect(sans.releve.soldeCourant).toEqual({ etat: 'muet', raison: 'solde absent', date: '2026-11-03', montant: -10.84 })
+    expect(sans.controle).toBeNull()
+    const une = commeLEcran(retouche('credit-mutuel.csv', (t) => t.split('\n').slice(0, 2).join('\n')))
+    expect(une.releve.soldeCourant).toEqual({ etat: 'muet', raison: 'une opération au plus' })
+    expect(une.controle).toBeNull()
+  })
+
+  it('les dates départagent les deux ordres : jamais une date à rebours', () => {
+    // Le même +10 puis −10, à deux jours : l'arithmétique se vérifie dans les deux ordres, les dates dans un seul.
+    const r = commeLEcran(new TextEncoder().encode('Date;Libellé;Débit;Crédit;Solde\n02/11/2026;VIR FICTIF;;10,00;110,00\n'
+      + '03/11/2026;PRLV FICTIF;-10,00;;100,00\n'))
+    expect(r.releve.soldeCourant).toMatchObject({ etat: 'suit', ordre: 'fichier', ouverture: { date: '2026-11-02', montant: 100 } })
+  })
+
+  it('les deux ordres se vérifient sans donner les mêmes soldes : la colonne se tait', () => {
+    // Le même jour, +10 puis −10 : dans l'ordre du fichier, 110 puis 100 ; à l'envers aussi — mais l'ouverture diffère.
+    const r = commeLEcran(new TextEncoder().encode('Date;Libellé;Débit;Crédit;Solde\n02/11/2026;VIR FICTIF;;10,00;110,00\n'
+      + '02/11/2026;PRLV FICTIF;-10,00;;100,00\n'))
+    expect(r.releve.soldeCourant).toEqual({ etat: 'muet', raison: 'deux ordres' })
+    expect(r.controle).toBeNull()
   })
 })

@@ -34,7 +34,7 @@ describe('le CSV', () => {
   })
 
   it('sans colonne de la date de valeur : l’interprétation d’hier, à l’octet', () => {
-    const lu = interpreterReleve(CSV.slice(1), REGLAGE, AUCUNE_DECISION)
+    const lu = interpreterReleve(CSV.slice(1), REGLAGE, AUCUNE_DECISION, CSV.slice(0, 1))
     expect(lu.datesDeValeur).toBeUndefined()
     for (const o of lu.operations) expect(Object.keys(o)).toEqual(['date', 'libelle', 'montant', 'brut'])
     for (const l of lu.lignes) expect(l).not.toHaveProperty('valeur')
@@ -45,7 +45,7 @@ describe('le CSV', () => {
   })
 
   it('avec elle : chaque opération porte la sienne, ou rien, et ce qui s’écarte se compte', () => {
-    const lu = interpreterReleve(CSV.slice(1), { ...REGLAGE, colDateValeur: 1 }, AUCUNE_DECISION)
+    const lu = interpreterReleve(CSV.slice(1), { ...REGLAGE, colDateValeur: 1 }, AUCUNE_DECISION, CSV.slice(0, 1))
     expect(lu.operations.map((o) => [o.date, o.dateValeur])).toEqual([
       ['2025-12-30', '2026-01-02'], ['2026-01-05', null], ['2026-01-06', null], ['2026-01-07', null],
     ])
@@ -116,7 +116,7 @@ describe('l’OFX', () => {
     expect(colonne).toBe(3)
     expect(colonneDeLaDateDeValeurDuReleve('ofx-sgml')).toBe(3)
     expect(colonneDeLaDateDeValeurDuReleve('qif')).toBeNull()
-    const interpretation = interpreterReleve(lecture.lignes, { ...REGLAGE_OFX_QIF, colDateValeur: colonne }, AUCUNE_DECISION)
+    const interpretation = interpreterReleve(lecture.lignes, { ...REGLAGE_OFX_QIF, colDateValeur: colonne }, AUCUNE_DECISION, [])
     expect(interpretation.operations.map((o) => o.dateValeur)).toEqual(['2025-12-31', null, null])
     expect(interpretation.datesDeValeur).toEqual({ gardees: 1, sans: 1, illisibles: 1, eloignees: 0 })
     expect(interpretation.soldes).toEqual([])

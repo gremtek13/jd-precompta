@@ -109,12 +109,12 @@ beforeAll(() => {
   // L'import du relevé par le chemin de l'onglet Banque : le texte, la détection des colonnes, l'interprétation, le contrôle.
   const rows = parseCsv(texteDuReleveCsv())
   const detecte = detectColumnMapping(rows)
-  const { donnees } = lignesDeDonnees(rows, detecte.hasHeader, detecte.ligneEnTete)
+  const { donnees, retirees } = lignesDeDonnees(rows, detecte.hasHeader, detecte.ligneEnTete)
   const csv = interpreterReleve(donnees, {
     colDate: detecte.colDate, colLibelle: detecte.colLibelle, hasHeader: detecte.hasHeader, format: detecte.format,
     colMontant: detecte.colMontant, colDebit: detecte.colDebit, colCredit: detecte.colCredit, colSolde: detecte.colSolde,
-  }, AUCUNE_DECISION)
-  const controle = controlerSolde(csv.soldes, csv.operations)
+  }, AUCUNE_DECISION, retirees)
+  const controle = controlerSolde(csv.soldesDuControle, csv.operations)
   if (csv.operations.length !== MOUVEMENTS.length) throw new Error(`L'import rend ${csv.operations.length} opérations, l'année en a ${MOUVEMENTS.length}.`)
 
   // Les lignes de la base : l'opération importée, puis le classement que le cabinet (ou le praticien) lui donne.
@@ -266,7 +266,7 @@ describe('la répétition d’une année 2025 : le relevé importé', () => {
     expect(lu.doutes).toEqual([])
     expect(lu.sensDouteux).toEqual([])
     expect(lu.soldeAnnonce).toEqual({ nature: 'comptable', date: FIN, montant: c(BANQUE_AU_31_12) / 100 })
-    const ofx = interpreterReleve(lu.lignes, REGLAGE_OFX_QIF, AUCUNE_DECISION)
+    const ofx = interpreterReleve(lu.lignes, REGLAGE_OFX_QIF, AUCUNE_DECISION, [])
     expect(ofx.ecartees).toEqual([])
     expect(ofx.operations.map((o) => [o.date, o.libelle, o.montant])).toEqual(p.csv.operations.map((o) => [o.date, o.libelle, o.montant]))
   })

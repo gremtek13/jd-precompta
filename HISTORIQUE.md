@@ -55807,3 +55807,19 @@ partie, en trop, montant introuvable) ou des imports de l'assurance maladie. Rel
 exercice validé reste réclamé dans « Documents attendus » tant qu'il n'est pas coché clos (VUE-Q1) ; le tableau de bord ne réclame
 en janvier aucun relevé de l'exercice qu'on clôture et dit tout dossier « à jour » (VUE-Q2) ; la Banque s'ouvre sur « Non
 rapprochés » pour des points qui comptent des rapprochés, le détail seul le disant (VUE-Q3).
+
+### 28/11/2026 — L'IMPORT D'UN RELEVÉ : LE SOLDE COURANT, LES SOLDES DE PÉRIODE DE LA CAISSE D'ÉPARGNE, LES DATES UNIVERSELLES DE QONTO (IMPORT-Q1, BANQ-Q1 À Q3)
+
+(Agent architecte, sans base ni migration.) **IMPORT-Q1 (A)** : la colonne du solde courant tire le contrôle (l'ouverture, le solde
+de la première opération moins son montant ; la clôture, celui de la dernière), seulement PROUVÉE courante — chaque solde égal au
+précédent plus le montant de sa ligne, au centime, sur tout le fichier, lignes de solde comprises, aucune date à rebours, dans l'ordre
+du fichier ou l'inverse, établi par la preuve (`suivreLeSoldeCourant`, `soldesDuControle`). Elle se tait, et le dit avant le clic
+(`phraseDuSoldeCourant`), sur une ligne écartée qui pouvait être un mouvement, une opération sans solde, une colonne constante
+(BoursoBank `accountBalance`), une seule opération, deux ordres aux soldes différents ; rompue, elle nomme la première ligne et sa
+date, et le relevé s'importe sur ses seules lignes de solde, comme un relevé qui ne boucle pas s'importe et le dit. « SOLDE
+PRECEDENT », son montant dans la seule colonne du solde, est une ligne de solde. **BANQ-Q1 (A)** confirmée, rien à refaire.
+**BANQ-Q2 (A)** : les soldes de période de la Caisse d'Épargne datés par le préambule, lignes et dates une fois chacune, sinon rien.
+**BANQ-Q3 (B)**, contre la recommandation : une date (et une date de valeur) que l'en-tête dit « UTC » se ramène au jour de Paris par
+`Intl`, une colonne « local » l'emporte, sans heure elle reste illisible, l'aperçu dit la conversion ; Qonto lu, sa devise jugée.
+`interpreterReleve` prend les lignes d'avant les données (quatrième paramètre, obligatoire). Les signatures du dédoublonnage des seize
+formats déjà lus sont inchangées (comparées avant et après) ; seize mutations mordent, dont une à l'écran.
