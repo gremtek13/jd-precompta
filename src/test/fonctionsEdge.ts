@@ -147,17 +147,18 @@ export function relancesDeDemandesLevees(source: string): string {
   return muter(source, [[RELANCES_DE_DEMANDES_BAISSEES, RELANCES_DE_DEMANDES_LEVEES]])
 }
 
-/** La constante de agent-comptable qui tient la consommation de l'assistant (ASSIST-Q1), telle qu'elle est servie : baissée. */
+/** La constante de agent-comptable qui tient la consommation de l'assistant (ASSIST-Q1), baissée : la source d'avant sa migration. */
 export const CONSOMMATION_TENUE_BAISSEE = 'const CONSOMMATION_TENUE_PAR_LA_FONCTION = false'
-/** La même, levée : la source du jour où la migration `consommations_de_l_assistant` sera en base. */
+/** La même, levée, telle qu'elle est servie depuis la migration `consommations_de_l_assistant` (en production le 29/11/2026). */
 export const CONSOMMATION_TENUE_LEVEE = 'const CONSOMMATION_TENUE_PAR_LA_FONCTION = true'
 
 /**
- * La source de agent-comptable telle qu'elle se servira APRÈS la migration `consommations_de_l_assistant` : la constante levée,
- * en mémoire, rien d'autre de changé. Une occurrence exactement de la constante baissée, sinon `muter` lève.
+ * La source de agent-comptable telle qu'elle se servait AVANT la migration `consommations_de_l_assistant` : la constante
+ * baissée, en mémoire, rien d'autre de changé — son état d'avant reste éprouvé tant que son code existe. Une occurrence
+ * exactement de la constante levée, sinon `muter` lève.
  */
-export function consommationTenueLevee(source: string): string {
-  return muter(source, [[CONSOMMATION_TENUE_BAISSEE, CONSOMMATION_TENUE_LEVEE]])
+export function consommationTenueBaissee(source: string): string {
+  return muter(source, [[CONSOMMATION_TENUE_LEVEE, CONSOMMATION_TENUE_BAISSEE]])
 }
 
 /**

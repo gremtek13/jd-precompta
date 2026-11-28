@@ -84,7 +84,8 @@ export interface ContratFonction {
 
 // ── LES DÉFAUTS CONNUS : CONSTATÉS, NOMMÉS, COMPTÉS ──────────────────────────────────────────────────────────────────
 
-// AUCUN DÉFAUT CONNU DU 12/11/2026 AU 27/11/2026. `objetAuJournal` n'y est plus (23-journalEmail, décision du cabinet du
+// AUCUN DÉFAUT CONNU DU 12/11/2026 AU 27/11/2026, ET DE NOUVEAU DEPUIS LE 29/11/2026 (ASSIST-Q1 en production, la constante
+// servie levée : `plafondTenuParLeNavigateur` est tombé, ses deux scénarios se jouent sans défaut). `objetAuJournal` n'y est plus (23-journalEmail, décision du cabinet du
 // 18/10/2026) : receive-email ne journalise que des comptes — ni l'objet, ni l'expéditeur, ni une adresse ni un code de
 // collecte ; le contrat l'exige, au zéro. `tauxSansControle` non plus (ligne 23.4) : taux-change-bce contrôle son appelant
 // comme extract-piece, un compte RATTACHÉ, avant de lire le corps ; son contrat exige les refus, sans défaut. Le mécanisme
@@ -94,10 +95,9 @@ export interface ContratFonction {
 // l'assistant se compte sur des lignes que le navigateur du cabinet écrit et supprime, jamais la fonction (voir
 // `modeleQuiConsommeQuinzeDollars`). Sa correction, un journal que la fonction seule écrit, dans une table que ni le cabinet ni le
 // client ne touchent (ASSIST-Q1 (A), la migration préparée `consommations_de_l_assistant`), se tient derrière la constante
-// `CONSOMMATION_TENUE_PAR_LA_FONCTION` de la fonction, baissée tant que la migration n'est pas en base : servie baissée, le
-// défaut est là, deux scénarios, au nombre près ; servie levée, il n'est plus, et le décompte tombe à zéro de lui-même — les
-// deux scénarios se jouent alors sans défaut (agentComptableConsommation.test.ts les joue déjà ainsi, la constante levée en
-// mémoire, avec tout le contrat de la fonction).
+// `CONSOMMATION_TENUE_PAR_LA_FONCTION` de la fonction, levée le 29/11/2026 avec la migration en base : servie levée, il n'est
+// plus, et le décompte tombe à zéro de lui-même ; la constante baissée en mémoire, le défaut y est encore, deux scénarios, au
+// nombre près (agentComptableConsommation.test.ts joue les deux états, avec tout le contrat de la fonction).
 export type CleDefaut = 'plafondTenuParLeNavigateur'
 
 /** Vrai quand la source servie de agent-comptable tient elle-même la consommation de l'assistant (la constante levée). */

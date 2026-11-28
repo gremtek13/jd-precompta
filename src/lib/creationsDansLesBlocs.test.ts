@@ -324,9 +324,9 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // blocs réunis. Le même soir, quatre préparées de plus (SECU4-Q1, MCBR-Q2, NOE4R-Q1, NOE4R-Q2), puis deux rangées dans
     // l'export (260, 261 : SECU4-Q1 et MCBR-Q2) : 19 préparées, l'export à 261. Le 28/11/2026, trois rangées de plus (262 à
     // 264 : NOE4R-Q1, SECU4-Q2, MCBR2-Q2), après ASSIST-Q1 et `honoraires_restaures_avant_la_designation` : 20 préparées,
-    // l'export à 264.
-    expect(PREPAREES.length).toBeGreaterThanOrEqual(20)
-    expect(SCHEMA.length).toBeGreaterThanOrEqual(264)
+    // l'export à 264 ; puis ASSIST-Q1 rangée à son tour (265, `consommations_de_l_assistant`) : 19 préparées, l'export à 265.
+    expect(PREPAREES.length).toBeGreaterThanOrEqual(19)
+    expect(SCHEMA.length).toBeGreaterThanOrEqual(265)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
     // contraintes de paire (MCB5g, INV2, LIA2, AFF2, EL2 : quatre chacune), la boucle de la double authentification, le bloc
@@ -342,8 +342,8 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // `ni_piece_ni_document_ne_change_de_dossier` (SECU4-Q2, en production depuis le 28/11/2026, 263) et celui du filet
     // différé de MCBR2-Q2 (`banque_partagee_a_la_validation`, en production depuis le 28/11/2026, 264), relus par leurs
     // gardes de fin.
-    // Quarante-huit restrictives ensuite : celle de `consommations_de_l_assistant` (ASSIST-Q1, préparée), sous sa condition,
-    // sur la table qu'elle crée.
+    // Quarante-huit restrictives ensuite : celle de `consommations_de_l_assistant` (préparée, rangée dans l'export depuis que
+    // ASSIST-Q1 est en production, le 29/11/2026), sous sa condition, sur la table qu'elle crée.
     const tout = releve([...SCHEMA, ...PREPAREES])
     expect(tout.cas).toEqual({ restrictive: 48, paire: 20, balayage: 1, porteDesPreparees: 10 })
     expect(tout.verifications).toBe(27)
@@ -353,8 +353,9 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // rangés dans l'export : le plancher à 32. Le même soir, 41 (les neuf blocs des quatre préparées de plus), puis 37 : les
     // quatre de SECU4-Q1 et MCBR-Q2 (260, 261 : chacune sa garde de tête et sa garde de fin) rangés dans l'export. Le
     // 28/11/2026, 46 (les blocs d'ASSIST-Q1 et de `honoraires_restaures_avant_la_designation`), puis 40 : les six de NOE4R-Q1,
-    // SECU4-Q2 et MCBR2-Q2 (262 à 264 : chacune sa garde de tête et sa garde de fin) rangés dans l'export.
-    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(40)
+    // SECU4-Q2 et MCBR2-Q2 (262 à 264 : chacune sa garde de tête et sa garde de fin) rangés dans l'export ; puis 37 : les trois
+    // d'ASSIST-Q1 (265 : sa garde de tête, la restrictive sous condition, sa garde de fin) rangés dans l'export.
+    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(37)
   })
 
   it('aucune préparée ne crée dans un bloc un objet hors des cas nommés', () => {

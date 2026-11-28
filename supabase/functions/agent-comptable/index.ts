@@ -3571,7 +3571,7 @@ function balanceDesComptes(
 
 // ── DÉBUT CONSOMMATION ───────────────────────────────────────────────────────────────────────────────────────────────
 // LE JOURNAL DE CONSOMMATION DE L'ASSISTANT, QUE CETTE FONCTION ÉCRIT SEULE (ASSIST-Q1 (A), tranchée par le cabinet le
-// 27/11/2026 ; la migration préparée `consommations_de_l_assistant`, supabase/preparees/20261127232000_…). Jusqu'ici le plafond
+// 27/11/2026 ; la migration `consommations_de_l_assistant`, supabase/schema/20261129063258_consommations_de_l_assistant.sql, en production depuis le 29/11/2026). Jusqu'ici le plafond
 // mensuel se comptait sur les lignes `agent_conversations` que le NAVIGATEUR écrit après la réponse, avec les tokens qu'elle lui
 // rend, et que tout le cabinet du dossier réécrit ou retire ; un appel direct, une réponse en erreur après le modèle, n'en
 // écrivaient aucune (le défaut connu `plafondTenuParLeNavigateur`, src/test/contratsFonctions.ts). Levée, la constante fait
@@ -3615,10 +3615,11 @@ function balanceDesComptes(
 // chaque tentative envoyée peut se facturer, et la réponse ne rend que la dernière. La constante levée, `maxRetries: 0` : un
 // appel est une tentative, comptée ou bornée ; une question qui échoue se repose.
 //
-// LE DRAPEAU. Baissée tant que la migration n'est pas en base : la fonction d'hier, à l'octet — elle ne lit ni n'écrit le
-// journal. `CONSOMMATION_TENUE_PAR_LA_FONCTION` redit celle de src/lib/consommationDeLAssistant.ts (agentComptableConsommation.test.ts
-// rougit si elles divergent), qui ne se lève qu'avec elle, après la migration, la fonction déployée avant le navigateur.
-const CONSOMMATION_TENUE_PAR_LA_FONCTION = false
+// LE DRAPEAU, LEVÉ le 29/11/2026 avec la migration en base (ASSIST-Q1). Baissée — l'état d'avant, que les tests jouent encore en mémoire —,
+// la fonction d'hier, à l'octet : elle ne lit ni n'écrit le journal. `CONSOMMATION_TENUE_PAR_LA_FONCTION` redit celle de
+// src/lib/consommationDeLAssistant.ts (agentComptableConsommation.test.ts rougit si elles divergent), levées ensemble, la
+// fonction déployée avant que le navigateur cesse d'écrire les tokens.
+const CONSOMMATION_TENUE_PAR_LA_FONCTION = true
 
 const BORNE_DES_TOKENS_D_ENTREE = 10_000_000
 const BORNE_DES_TOKENS_DE_SORTIE = 1_000_000

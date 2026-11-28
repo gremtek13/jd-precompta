@@ -196,20 +196,27 @@ describe('le bloc ÉCRITURES LIBRES sait encore échouer', () => {
 describe('agent-comptable en HTTP : les écritures libres (EL6)', () => {
   const contrat = CONTRATS.find((c) => c.slug === 'agent-comptable')!
   const contexte: Contexte = { entetesDuNavigateur: [] }
+  // Le scénario tel que le contrat servi le joue : depuis ASSIST-Q1 en production (29/11/2026), chaque appel au modèle y laisse
+  // sa ligne au journal de consommation (`sousLeJournal`), sous le même nom.
+  const duContrat = (s: (typeof SCENARIOS_DES_ECRITURES_LIBRES)[number]) => {
+    const servi = contrat.scenarios.find((x) => x.nom === s.nom)
+    if (!servi) throw new Error(`le contrat ne porte pas « ${s.nom} »`)
+    return servi
+  }
 
   it('les scénarios du contrat sont dans le contrat de l’assistant', () => {
     expect(SCENARIOS_DES_ECRITURES_LIBRES.length).toBe(4)
-    for (const s of SCENARIOS_DES_ECRITURES_LIBRES) expect(contrat.scenarios).toContain(s)
+    for (const s of SCENARIOS_DES_ECRITURES_LIBRES) expect(contrat.scenarios.map((x) => x.nom)).toContain(s.nom)
   })
 
   for (const scenario of SCENARIOS_DES_ECRITURES_LIBRES) {
     it(scenario.nom, async () => {
-      expect(await jugerScenario(contrat, scenario, contexte)).toEqual([])
+      expect(await jugerScenario(contrat, duContrat(scenario), contexte)).toEqual([])
     })
   }
 
   // Les fautes que les mondes doivent attraper, plantées dans la vraie source.
-  const [tresorerie, , partielle] = SCENARIOS_DES_ECRITURES_LIBRES
+  const [tresorerie, , partielle] = SCENARIOS_DES_ECRITURES_LIBRES.map(duContrat)
   const LECTURE = 'ctx.appelant.from("ecritures_libres").select("id, dossier_id, exercice, numero, date, lignes, avec_extourne, piece_citee_id"'
   const MUTATIONS: readonly (readonly [string, typeof tresorerie, readonly (readonly [string, string])[]])[] = [
     ['la lecture au jeton du service', tresorerie, [[LECTURE, LECTURE.replace('ctx.appelant.', 'admin.')]]],

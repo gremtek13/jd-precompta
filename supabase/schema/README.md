@@ -1073,6 +1073,18 @@ que le catalogue range pour le déclencheur de contrainte ; 262 n'en ajoute aucu
 `585debf740c5f74f4e2669a0d4ebcc9c` (inchangé) — les trois à relever en production. Leurs retours restent dans
 `supabase/preparees/retour/` (HISTORIQUE.md, « TROIS MIGRATIONS EN PRODUCTION (262 À 264) »).
 
+**En production le 29/11/2026, `20261129063258_consommations_de_l_assistant` (265), par l'outil, sur l'accord du cabinet
+(ASSISTQ1-migration (A))** : le journal de consommation de l'assistant, que `agent-comptable` écrit seule sous la clé du service
+(la table sous RLS sans policy permissive, aucun droit aux rôles de l'API, sa garde, `consommation_de_l_assistant(p_depuis)` au
+super-administrateur seul). Préparé sous la version provisoire `20261127232000`, le fichier entre ici sous sa version, texte
+inchangé : la ligne d'historique rend `92731bb66c79fc24bbd492ccb504ec6f` (19 605 caractères, sans le saut de ligne final),
+celle du fichier. Elle ne touche aucune table du socle. Les trois contrôles, égaux dans le dépôt et sur une copie de
+`replique_227` portée à 265 (l'export à 261, puis les trois du matin sous leurs versions de production, `20261128112518`,
+`20261128112611` et `20261128112707`, puis elle) : la dérive, 265 fichiers, `d9c88fa2c570591e8f7eb80e14619bf1` ;
+l'inventaire, 3 572 objets, `6224d8e739c624f48ece7e0824d20e43` (dix-huit de plus que les 3 554 de 264, `0ef6c24b…`) ; le socle,
+85 instructions, `585debf740c5f74f4e2669a0d4ebcc9c` (inchangé) — les trois à relever en production. Son retour reste dans
+`supabase/preparees/retour/` (HISTORIQUE.md, « ASSIST-Q1 EN PRODUCTION (265) »).
+
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 
 Elle compare les **fichiers** aux **migrations**. Elle ne dit rien de ce que les migrations

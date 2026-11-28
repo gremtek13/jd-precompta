@@ -2,19 +2,19 @@
 // cabinet le 27/11/2026). Le constat de la relecture adverse de sécurité des Edge Functions du 27/11/2026 : le plafond mensuel de
 // l'assistant se comptait sur les lignes `agent_conversations` que CET écran écrit après la réponse (AssistantTab,
 // `enregistrer`), avec les tokens qu'elle lui rend, et que tout le cabinet du dossier réécrit ou retire ; un appel direct de la
-// fonction, une réponse en erreur après le modèle, n'en écrivaient aucune. La migration préparée `consommations_de_l_assistant`
-// (supabase/preparees/20261127232000_…) pose le journal : une ligne par appel au modèle, écrite et lue sous la clé du service,
+// fonction, une réponse en erreur après le modèle, n'en écrivaient aucune. La migration `consommations_de_l_assistant`
+// (supabase/schema/20261129063258_consommations_de_l_assistant.sql, en production depuis le 29/11/2026) pose le journal : une ligne par appel au modèle, écrite et lue sous la clé du service,
 // aucun droit aux rôles de l'API ; le super-administrateur en lit les sommes par `consommation_de_l_assistant(p_depuis)`. Le récit :
 // HISTORIQUE.md, « 27/11/2026 — ASSIST-Q1 : LE JOURNAL DE CONSOMMATION DE L'ASSISTANT (PRÉPARÉE, PAS APPLIQUÉE) ».
 //
-// LE DRAPEAU, JUMEAU DE LA CONSTANTE DE LA FONCTION (agentComptableConsommation.test.ts les veut égaux). Baissé : l'application
-// d'hier — l'assistant écrit les tokens de sa réponse dans `agent_conversations`, l'écran des comptes les y somme. Levé, dans le
-// commit qui range la migration dans l'export, la fonction déployée depuis ce commit AVANT sa fusion : l'assistant n'écrit plus de
-// tokens (les colonnes d'`agent_conversations` restent, pour l'historique d'avant) ; l'écran des comptes lit le journal par sa
-// fonction ; la table entre au plan de sauvegarde, une table du cabinet, hors de l'export d'un dossier.
+// LE DRAPEAU, JUMEAU DE LA CONSTANTE DE LA FONCTION (agentComptableConsommation.test.ts les veut égaux), LEVÉ le 29/11/2026 dans
+// le commit qui range la migration dans l'export : l'assistant n'écrit plus de tokens (les colonnes d'`agent_conversations`
+// restent, pour l'historique d'avant) ; l'écran des comptes lit le journal par sa fonction ; la table entre au plan de
+// sauvegarde, une table du cabinet, hors de l'export d'un dossier. Baissé — l'état d'avant, que les tests jouent encore —,
+// l'assistant écrivait les tokens de sa réponse dans `agent_conversations`, et l'écran des comptes les y sommait.
 
-/** Faux tant que la migration `consommations_de_l_assistant` n'est pas en base (le jumeau de la constante de la fonction). */
-export const CONSOMMATION_TENUE_PAR_LA_FONCTION: boolean = false
+/** Vrai depuis que la migration `consommations_de_l_assistant` est en base (le jumeau de la constante de la fonction). */
+export const CONSOMMATION_TENUE_PAR_LA_FONCTION: boolean = true
 
 /** La table du journal, au plan de sauvegarde derrière le drapeau. */
 export const TABLES_DES_CONSOMMATIONS = ['consommations_de_l_assistant'] as const

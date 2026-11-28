@@ -55904,3 +55904,17 @@ relève rien (une Edge Function ne lève que des `new …`). Dix-neuf scénarios
 d'avant (les sept refus d'avant le modèle et la réponse illisible après son décompte, verts avant, gardent le côté du trop) ;
 treize défauts plantés, neufs ou repris, tombent ; la constante baissée, les empreintes de l'assistant inchangées. ASSIST1-Q2 (A) : le journal gardé avec le cabinet, sans purge (RGPD.md,
 § 5) ; ASSIST1-Q3 (B) : le plafond relu une fois par question, l'état préparé. Question : ASSIST1Q1-Q1 (les nouvelles tentatives).
+
+### 29/11/2026 — ASSIST-Q1 EN PRODUCTION (265) : LE JOURNAL DE CONSOMMATION TENU PAR LA FONCTION, LES DEUX DRAPEAUX LEVÉS
+
+(Agent architecte, la mise en production préparée ; la session applique, range et déploie.) ASSISTQ1-migration (A) : la migration
+`consommations_de_l_assistant`, par l'outil, texte inchangé (`92731bb6…`, 19 605 caractères) ; le fichier rangé dans l'export
+sous sa version d'historique (`20261129063258_consommations_de_l_assistant.sql`), `CONSOMMATION_TENUE_PAR_LA_FONCTION` levée
+dans l'application et dans `agent-comptable` : le plafond ne lit plus que le journal, l'assistant n'écrit plus de tokens dans
+`agent_conversations`, l'écran des comptes lit les sommes par la fonction, la table entre au plan de sauvegarde (une table du
+cabinet). `DEFAUTS_CONNUS` vide : `plafondTenuParLeNavigateur` est tombé ; l'état d'avant se joue encore en mémoire
+(`consommationTenueBaissee`). Sur une copie de `replique_227` portée à 265 (l'export à 261, les trois du matin sous leurs
+versions de production, puis elle) : son essai 8/8, sa suppression 4/4 sous les deux rôles, `validationExercice` 250/250,
+`restauration.sql` IDENTIQUE, `rls.sql` 300 · 1 370 · 0 · 180 sur 180 (14 EN ATTENTE ; le bloc CO jugé) ; le retour rend la
+signature de 264 et `rls.sql` 297 · 1 359 · 0 · 178 ; inventaire 3 572 `6224d8e7…`, socle 85 `585debf7…`, la dérive à sa version.
+`consommationsDeLAssistant` sort de la famille « apres » du banc du leurre. Le mois de la mise en service ne compte que ce qui suit.
