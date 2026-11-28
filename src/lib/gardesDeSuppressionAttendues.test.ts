@@ -59,7 +59,7 @@ describe('le contrôle 141 de validationExercice.sql attend chaque garde de supp
     const gardes = gardesDeSuppression(TOUS)
     // 109 le 27/11/2026 : les 107 que le contrôle observe au bout de la chaîne des préparées, et les deux de la caisse — dont
     // 23 des préparées ; 110 le 28/11/2026, avec la garde du journal de consommation de l'assistant (ASSIST-Q1), dont 24 des
-    // préparées. Le plancher dépasse les 86 de l'export seul : sans les préparées, le relevé tomberait dessous ; une
+    // préparées — 23 de nouveau quand ASSIST-Q1, en production le même jour, entre dans l'export. Le plancher dépasse les 86 de l'export seul : sans les préparées, le relevé tomberait dessous ; une
     // préparée rangée dans l'export le jour de son collage y reste comptée.
     expect(gardes.length).toBeGreaterThanOrEqual(105)
     expect(gardes.filter((d) => ECARTEES_PAR_LA_REQUETE.includes(d.fonction))).toHaveLength(2)

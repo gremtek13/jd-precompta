@@ -221,7 +221,7 @@
 --      chef aussi, rien sans la case ; il ne l'écrit pas en direct (la garde) ; le catalogue. Deux mutations ; la section P7 la
 --      compte parmi les tables de la banque ; avant la migration, une ligne « EN ATTENTE ».
 --  23. Le journal de consommation de l'assistant (bloc CO, en fin de fichier ; migration `consommations_de_l_assistant`,
---      ASSIST-Q1 (A), préparée) : ni l'anonyme, ni le client, ni le chef, ni le super-administrateur sous sa session ne lisent
+--      ASSIST-Q1 (A), en production depuis le 29/11/2026) : ni l'anonyme, ni le client, ni le chef, ni le super-administrateur sous sa session ne lisent
 --      ni n'écrivent le journal (le droit) ; les sommes au super-administrateur seul ; le catalogue (et HR5, qui le met à part :
 --      aucun droit des rôles de l'API, voulu). Deux mutations ; avant la migration, une ligne « EN ATTENTE ».
 --
@@ -13581,7 +13581,8 @@ begin
     from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
 end $rj$;
 
--- ══ CO. Le journal de consommation de l'assistant (ASSIST-Q1 (A) ; migration `consommations_de_l_assistant`, PRÉPARÉE) ══════
+-- ══ CO. Le journal de consommation de l'assistant (ASSIST-Q1 (A) ; migration `consommations_de_l_assistant`, EN PRODUCTION) ══════
+-- ASSIST-Q1 en production depuis le 29/11/2026.
 -- Une table que la fonction `agent-comptable` écrit et lit seule, sous la clé du service : sous RLS, sans policy permissive, et
 -- AUCUN droit aux rôles de l'API — le contrôle positif de HR5 la met à part, sous sa raison. Ce bloc juge ce qui lui est propre
 -- (supabase/essais/consommationsDeLAssistant.sql en dit davantage).

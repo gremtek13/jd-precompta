@@ -570,7 +570,10 @@ describe('les essais de la base, rejoués en production', () => {
     // SECU4-Q2 en production, 20261128112518 et 20261128112611, par l'outil ; ils ne cherchent aucun semis ni le super-utilisateur
     // — le membre d'essai d'ESSAIS-Q1 est en production —, ils se jouent comme des essais de la production) ;
     // `remplacementDesJourneesAssuranceMaladie` reste « apres », sa migration (NOE4R-Q2) préparée après la première.
-    expect(cas.length).toBe(26)
+    // Vingt-cinq ensuite : `consommationsDeLAssistant` sorti (ASSIST-Q1 en production, 265, par l'outil ; il ne cherche aucun
+    // semis ni le super-utilisateur, il se joue comme un essai de la production : 8 verdicts justes sur une copie de la
+    // réplique portée à 265).
+    expect(cas.length).toBe(25)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

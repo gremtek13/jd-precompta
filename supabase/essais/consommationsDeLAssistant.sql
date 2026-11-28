@@ -1,6 +1,7 @@
 -- LE JOURNAL DE CONSOMMATION DE L'ASSISTANT (ASSIST-Q1 (A) ; la migration `consommations_de_l_assistant`, préparée le
--- 27/11/2026 : supabase/preparees/20261127232000_consommations_de_l_assistant.sql). Le récit : HISTORIQUE.md, « 27/11/2026 —
--- ASSIST-Q1 : LE JOURNAL DE CONSOMMATION DE L'ASSISTANT (PRÉPARÉE, PAS APPLIQUÉE) ». À rejouer par `execute_sql` après toute
+-- 27/11/2026, en production depuis le 29/11/2026 : supabase/schema/20261129063258_consommations_de_l_assistant.sql). Le récit :
+-- HISTORIQUE.md, « 27/11/2026 — ASSIST-Q1 : LE JOURNAL DE CONSOMMATION DE L'ASSISTANT (PRÉPARÉE, PAS APPLIQUÉE) », et
+-- « 29/11/2026 — ASSIST-Q1 EN PRODUCTION ». À rejouer par `execute_sql` après toute
 -- migration qui touche la table, sa garde, `consommation_de_l_assistant`, `is_super_admin`, `cabinets` ou `dossiers`. La sortie
 -- d'une ligne (la cascade du cabinet, la mise à nul du dossier retiré, une sortie directe refusée) se joue dans son compagnon,
 -- consommationsDeLAssistantSuppression.sql, que l'outil de la production ne joue pas.

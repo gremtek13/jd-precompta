@@ -1195,6 +1195,8 @@ const LECTURES_PAR_FONCTION = new Set([
 // d'un dossier et la coque lisent (ModulesDuDossier.tsx) : une lecture (`stable`), qui n'écrit rien.
 // Et les plafonds de l'assistant (`plafonds_de_l_assistant`, OPT1-Q3, en production depuis le 20/11/2026), que l'écran des cabinets
 // du super-administrateur lit au chargement : une lecture (`stable`), qui n'écrit rien.
+// Et les sommes du journal de consommation de l'assistant (`consommation_de_l_assistant`), que le même écran lit au chargement
+// (ASSIST-Q1, en production depuis le 29/11/2026) : une lecture (`stable`), qui n'écrit rien.
 const LECTURES_PAR_RPC = new Set([
   'rpc:couverture_du_releve', 'rpc:droits_sur_le_dossier', 'rpc:plan_du_dossier', 'rpc:pieces_jointes_ecartees_du_client',
   'rpc:etat_facture_electronique', 'rpc:dernier_changement_de_rib', 'rpc:dossiers_au_rib_a_confirmer',
@@ -1202,6 +1204,7 @@ const LECTURES_PAR_RPC = new Set([
   'rpc:depots_des_honoraires', 'rpc:honoraires_deposes_au_dossier', 'rpc:pieces_citees_de_la_simulation',
   'rpc:modele_du_cabinet',
   'rpc:lettres_de_mission_du_client', 'rpc:modules_ouverts_du_dossier', 'rpc:plafonds_de_l_assistant',
+  'rpc:consommation_de_l_assistant',
 ])
 
 // Ce qui referme ce qu'un geste a ouvert : tenté en dernier, sinon le formulaire disparaît avant d'être soumis.

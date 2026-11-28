@@ -1,18 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { CONTRATS, contratDeLAgentComptable, jouerScenario, jugerScenario, type Contexte, type Scenario } from '../test/contratsFonctions'
-import { CONSOMMATION_TENUE_BAISSEE, CONSOMMATION_TENUE_LEVEE, consommationTenueLevee, muter, prechauffer, sourceDe } from '../test/fonctionsEdge'
+import { CONSOMMATION_TENUE_BAISSEE, CONSOMMATION_TENUE_LEVEE, consommationTenueBaissee, muter, prechauffer, sourceDe } from '../test/fonctionsEdge'
 import { BORNE_DES_TOKENS_DE_SORTIE, BORNE_DES_TOKENS_D_ENTREE, CONSOMMATION_TENUE_PAR_LA_FONCTION } from './consommationDeLAssistant'
 
 // LE JOURNAL DE CONSOMMATION DE L'ASSISTANT, TENU PAR LA FONCTION (ASSIST-Q1 (A), tranchée par le cabinet le 27/11/2026). Le
 // défaut connu `plafondTenuParLeNavigateur` (relecture adverse de sécurité des Edge Functions, 27/11/2026) : le plafond mensuel se
 // comptait sur les lignes que le navigateur écrit. `agent-comptable` note désormais elle-même, sous la clé du service, ce que
 // chaque appel au modèle consomme, dans le journal `consommations_de_l_assistant` (la migration préparée du même nom), et le
-// plafond ne lit plus que lui — derrière `CONSOMMATION_TENUE_PAR_LA_FONCTION`, BAISSÉE tant que la migration n'est pas en base.
+// plafond ne lit plus que lui — derrière `CONSOMMATION_TENUE_PAR_LA_FONCTION`, LEVÉE le 29/11/2026 avec la migration en base.
 //
-// Ce que ce fichier établit, sur la vraie source, servie et levée en mémoire (`consommationTenueLevee`) :
-//   - servie, la constante est baissée, une fois, et le drapeau jumeau de l'application la redit ; levée, rien d'autre ne change ;
-//   - baissée, la fonction d'hier : elle ne lit ni n'écrit le journal, même la table au schéma, et le défaut est toujours là ;
+// Ce que ce fichier établit, sur la vraie source, servie et baissée en mémoire (`consommationTenueBaissee`) :
+//   - servie, la constante est levée, une fois, et le drapeau jumeau de l'application la redit ; baissée, rien d'autre ne change ;
+//   - baissée, la fonction d'hier : elle ne lit ni n'écrit le journal, même la table au schéma, et le défaut y est toujours ;
 //   - levée, TOUT le contrat de la fonction passe (`contratDeLAgentComptable(true)`), les deux scénarios du défaut connu
 //     compris, sans défaut connu, et ceux du journal (une ligne par appel, quelle que soit l'issue ; l'écriture qui échoue ;
 //     depuis ASSIST1-Q1 (A), l'appel qui ne rend pas son décompte noté à sa borne supérieure, un refus d'avant le modèle jamais,
@@ -23,21 +23,22 @@ import { BORNE_DES_TOKENS_DE_SORTIE, BORNE_DES_TOKENS_D_ENTREE, CONSOMMATION_TEN
 
 const contexte: Contexte = { entetesDuNavigateur: [] }
 const servie = () => sourceDe('agent-comptable')
-const levee = () => consommationTenueLevee(servie())
+const levee = servie
+const baissee = () => consommationTenueBaissee(servie())
 const baisse = contratDeLAgentComptable(false)
 const leve = contratDeLAgentComptable(true)
 const MIGRATION = readFileSync(
-  new URL('../../supabase/preparees/20261127232000_consommations_de_l_assistant.sql', import.meta.url), 'utf8')
+  new URL('../../supabase/schema/20261129063258_consommations_de_l_assistant.sql', import.meta.url), 'utf8')
 const propreALEtat = (nom: string) => nom.endsWith('(ASSIST-Q1)')
 
-beforeAll(() => { prechauffer(servie()); prechauffer(levee()) })
+beforeAll(() => { prechauffer(servie()); prechauffer(baissee()) })
 
 describe('la constante de la fonction et son jumeau de l’application', () => {
-  it('servie, la constante est baissée, une fois exactement ; levée en mémoire, rien d’autre ne change', () => {
+  it('servie, la constante est levée, une fois exactement ; baissée en mémoire, rien d’autre ne change', () => {
     const source = servie()
-    expect(source.split(CONSOMMATION_TENUE_BAISSEE)).toHaveLength(2)
-    expect(source.includes(CONSOMMATION_TENUE_LEVEE)).toBe(false)
-    expect(levee().replace(CONSOMMATION_TENUE_LEVEE, CONSOMMATION_TENUE_BAISSEE)).toBe(source)
+    expect(source.split(CONSOMMATION_TENUE_LEVEE)).toHaveLength(2)
+    expect(source.includes(CONSOMMATION_TENUE_BAISSEE)).toBe(false)
+    expect(baissee().replace(CONSOMMATION_TENUE_BAISSEE, CONSOMMATION_TENUE_LEVEE)).toBe(source)
   })
 
   it('le drapeau de l’application redit la constante servie : l’un ne se lève jamais sans l’autre', () => {
@@ -68,11 +69,11 @@ describe('la constante de la fonction et son jumeau de l’application', () => {
   })
 })
 
-describe('agent-comptable servie (constante baissée) : la fonction d’hier', () => {
+describe('agent-comptable, constante baissée en mémoire : la fonction d’hier', () => {
   const admis = baisse.scenarios.find((s) => s.nom === 'chef : admis — une réponse du modèle')!
 
   it('elle ne lit ni n’écrit le journal, même la table au schéma des préparées', async () => {
-    const { monde, r } = await jouerScenario(baisse, admis, contexte, { source: servie(), apres: (m) => { m.schemaPrepare = true } })
+    const { monde, r } = await jouerScenario(baisse, admis, contexte, { source: baissee(), apres: (m) => { m.schemaPrepare = true } })
     expect(r.statut).toBe(200)
     expect(monde.journal.filter((e) => (e.genre === 'lecture' || e.genre === 'ecriture') && e.table === 'consommations_de_l_assistant')).toEqual([])
   })
@@ -82,12 +83,12 @@ describe('agent-comptable servie (constante baissée) : la fonction d’hier', (
     expect(defauts).toHaveLength(2)
     for (const s of defauts) {
       const sansMarque: Scenario = { ...s, defautConnu: undefined }
-      expect(await jugerScenario(baisse, sansMarque, contexte, servie()), s.nom).not.toEqual([])
+      expect(await jugerScenario(baisse, sansMarque, contexte, baissee()), s.nom).not.toEqual([])
     }
   })
 })
 
-describe('agent-comptable, constante levée en mémoire : tout son contrat', () => {
+describe('agent-comptable servie (constante levée) : tout son contrat', () => {
   it('aucun défaut connu, et les scénarios du journal sont là', () => {
     expect(leve.scenarios.filter((s) => s.defautConnu)).toEqual([])
     expect(leve.scenarios.filter((s) => propreALEtat(s.nom)).length).toBeGreaterThanOrEqual(15)
@@ -111,7 +112,7 @@ describe('levée, la constante ne change que le plafond : chaque scénario commu
   })
 
   it.each(communs.map((s) => [s.nom] as const))('%s', async (nom) => {
-    expect(await rendu(leve, nom, levee())).toEqual(await rendu(baisse, nom, servie()))
+    expect(await rendu(leve, nom, levee())).toEqual(await rendu(baisse, nom, baissee()))
   })
 })
 

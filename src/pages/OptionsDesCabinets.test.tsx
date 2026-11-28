@@ -54,10 +54,12 @@ vi.mock('../lib/supabase', () => ({
       return chaine
     },
     rpc: (nom: string, params: Record<string, unknown>) => {
-      // Les plafonds de l'assistant (OPT1-Q3, en production depuis le 20/11/2026), que l'écran des cabinets lit au chargement :
-      // une lecture paginée, hors des réglages que ces tests comptent ; aucun plafond posé.
-      if (nom === 'plafonds_de_l_assistant') {
-        const lignes = (faux.tables.cabinets ?? []).map((c) => ({ cabinet_id: c.id, limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }))
+      // Les plafonds de l'assistant (OPT1-Q3, en production depuis le 20/11/2026), et les sommes du journal de consommation
+      // (ASSIST-Q1, en production depuis le 29/11/2026), que l'écran des cabinets lit au chargement : des lectures paginées, hors
+      // des réglages que ces tests comptent ; aucun plafond posé, rien de consommé.
+      if (nom === 'plafonds_de_l_assistant' || nom === 'consommation_de_l_assistant') {
+        const lignes = nom === 'consommation_de_l_assistant' ? []
+          : (faux.tables.cabinets ?? []).map((c) => ({ cabinet_id: c.id, limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }))
         const chaine: Record<string, unknown> = {}
         Object.assign(chaine, {
           order: () => chaine,
