@@ -1606,6 +1606,38 @@ describe('BanqueTab — import d’un relevé', () => {
     expect(alerte).toContain(`le solde de clôture indique ${formatMoney(1050)}`)
     expect(alerte).toContain(`Écart de ${formatMoney(100)}`)
   })
+
+  // IMPORT-Q1 (A), 28/11/2026 : la colonne du solde courant, prouvée, tire le contrôle conservé en base ; rompue, l'aperçu le
+  // dit avant le clic, et aucun contrôle ne se tire d'elle.
+  it('la colonne du solde courant qui suit chaque montant tire le contrôle, gardé en base', async () => {
+    reinitialiser()
+    rendre()
+    const csv = 'Date;Libellé;Débit;Crédit;Solde\n01/06/2025;SOLDE PRECEDENT;;;1 000,00\n02/06/2025;PRLV SEPA FOURNISSEUR;-100,00;;900,00\n'
+      + '05/06/2025;VIR CLIENT MARTIN;;250,00;1 150,00\n'
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([csv], 'releve-juin-solde.csv', { type: 'text/csv' })] } }) })
+    expect(await screen.findByText(/^Soldes tirés de la colonne du solde courant/)).toBeTruthy()
+    const bouton = await screen.findByRole('button', { name: /Importer \d+ ligne\(s\)/ })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(faux.upserts.some((u) => u.table === 'controles_releves_bancaires')).toBe(true))
+    expect(faux.upserts.find((u) => u.table === 'controles_releves_bancaires')?.valeur).toMatchObject({
+      solde_initial: 1000, solde_final: 1150, coherent: true, periode_debut: '2025-06-01', periode_fin: '2025-06-05',
+    })
+  })
+
+  it('la colonne du solde courant rompue se dit avant le clic, et ne tire aucun contrôle', async () => {
+    reinitialiser()
+    rendre()
+    const csv = 'Date;Libellé;Débit;Crédit;Solde\n02/06/2025;PRLV SEPA FOURNISSEUR;-100,00;;900,00\n'
+      + '05/06/2025;VIR CLIENT MARTIN;;250,00;1 050,00\n'
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([csv], 'releve-juin-rompu.csv', { type: 'text/csv' })] } }) })
+    expect(await screen.findByText(/La colonne du solde courant ne suit pas les montants à partir de l’opération du 05\/06\/2025/)).toBeTruthy()
+    const bouton = await screen.findByRole('button', { name: /Importer \d+ ligne\(s\)/ })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(alertes.some((a) => a.includes('ne suit pas les montants'))).toBe(true))
+    expect(faux.upserts.some((u) => u.table === 'controles_releves_bancaires')).toBe(false)
+  })
 })
 
 // LE RELEVÉ IMPORTÉ EN OFX OU EN QIF (`lib/releveOfxQif.ts`) : reconnu au contenu, il saute la détection des colonnes, dit

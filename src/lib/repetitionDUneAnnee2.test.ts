@@ -19,7 +19,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { detectColumnMapping, lignesDeDonnees, parseCsv } from './csv'
 import {
   AUCUNE_DECISION, douteDuSens, interpreterReleve, partagerParMultiplicite, phraseDesEcartees, phraseDesRecouvrements, recouvrements,
-  refusDesLignesATrancher, refusDuReglage, signatureMouvement, type ReglageDeLImport,
+  phraseDuSoldeCourant, refusDesLignesATrancher, refusDuReglage, signatureMouvement, type ReglageDeLImport,
 } from './importReleve'
 import { decoderReleve, lireReleveOfxQif, REGLAGE_OFX_QIF } from './releveOfxQif'
 import { controlerSolde, phraseDesSoldes, type ControleSolde } from './soldeReleve'
@@ -173,12 +173,12 @@ class Banque {
       }
       ligneEnTete = d.ligneEnTete
     }
-    const { donnees } = lignesDeDonnees(rows, reglage.hasHeader, ligneEnTete)
-    const interpretation = interpreterReleve(donnees, reglage, AUCUNE_DECISION)
+    const { donnees, retirees } = lignesDeDonnees(rows, reglage.hasHeader, ligneEnTete)
+    const interpretation = interpreterReleve(donnees, reglage, AUCUNE_DECISION, retirees)
     // `handleImport`, dans son ordre.
     const refus = refusDuReglage(reglage) ?? refusDesLignesATrancher(interpretation.aTrancher)
     if (refus) return { ...vide, erreur: refus }
-    const { operations, soldes, ecartees } = interpretation
+    const { operations, soldes, soldesDuControle, ecartees } = interpretation
     const toInsert = operations.map((o) => ({ date: o.date, libelle: o.libelle, montant: o.montant, source_fichier: nom, libelle_brut: o.brut }))
     const { nouvelles, dejaPresentes: doublons } = partagerParMultiplicite(toInsert, this.lignes)
     const aInserer = nouvelles // aucun exercice validé : rien n'est figé (`estFigee`, frontière nulle)
@@ -188,14 +188,15 @@ class Banque {
     const recouvrement = phraseDesRecouvrements(recouvrements(aInserer.map((l) => l.date), this.lignes))
     if (recouvrement !== null && !confirmer(recouvrement)) return { ...vide, doublons, recouvrement }
     this.lignes.push(...aInserer)
-    const controle = controlerSolde(soldes, toInsert)
+    const controle = controlerSolde(soldesDuControle, toInsert)
     // `handleImport` : les contrôles déjà en base, le relevé tel qu'il est devenu, le contrôle du fichier.
     const suite = controle ? phraseDeLaSuiteDuFichier(this.controlesEnBase(), this.lignes, controleDuFichier(nom, controle))
       : soldes.length > 0 ? phraseDeLaSuiteDuFichier(this.controlesEnBase(), this.lignes, null) : null
     if (controle) this.controles.set(nom, controle)
     return {
       erreur: null, inserees: aInserer.length, doublons, recouvrement, controle, suite, ecartees: phraseDesEcartees(ecartees),
-      phraseSoldes: soldes.length > 0 ? phraseDesSoldes(soldes.length) : null, doute: douteDuSens(reglage, interpretation.operations),
+      phraseSoldes: [soldes.length > 0 ? phraseDesSoldes(soldesDuControle.length) : null, phraseDuSoldeCourant(interpretation.soldeCourant)]
+        .filter((p): p is string => p !== null).join('\n\n') || null, doute: douteDuSens(reglage, interpretation.operations),
     }
   }
 

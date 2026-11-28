@@ -1445,7 +1445,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   QIF se lisent au contenu, sans réglage de colonnes, par le même aval (`lib/releveOfxQif.ts`), et ce qui n'est pas sûr
   se refuse (plusieurs comptes, une carte, une autre devise, un ordre jour/mois non prouvé) ; un CSV aussi, sous un second
   en-tête ou une « Devise » autre que l'euro, et son en-tête nommé fait foi pour le libellé et la date comptable (BANQ-Q1), éprouvé
-  contre les exports des banques (`importReleveBanques.test.ts`) → « L'IMPORT D'UN RELEVÉ PAR
+  contre les exports des banques (`importReleveBanques.test.ts`) ; la colonne du solde courant tire le contrôle seulement prouvée sur
+  tout le fichier, sinon se tait et le dit (IMPORT-Q1) ; les soldes de période de la Caisse d'Épargne datés par son préambule (BANQ-Q2) ;
+  une date que l'en-tête dit « UTC » ramenée au jour de Paris (BANQ-Q3) → « L'IMPORT D'UN RELEVÉ : LE SOLDE COURANT », « L'IMPORT D'UN RELEVÉ PAR
   FICHIER, CORRIGÉ AVANT L'ANNÉE 2025 DU PRATICIEN », « LE RELEVÉ IMPORTÉ EN OFX OU EN QIF (LIGNE 26.6, MVP) », « L'IMPORT D'UN
   RELEVÉ PAR FICHIER ÉPROUVÉ CONTRE LES EXPORTS RÉELS DES BANQUES ». **La date de valeur**
   (EXP58-Q4, en production depuis le 17/11/2026 (237), `DATE_DE_VALEUR_PREVUE` levé) : `lignes_bancaires.date_valeur` nullable, à 92 jours au plus

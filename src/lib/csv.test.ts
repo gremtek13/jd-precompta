@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { detectColumnMapping, libelleDeLigne, parseCsv, parseDateBancaire, parseMontantBancaire } from './csv'
+import {
+  dateDeLaCellule, dateUniverselleAuJourDeParis, detectColumnMapping, enTeteEnHeureLocale, enTeteEnTempsUniversel, jourUniversel,
+  libelleDeLigne, parseCsv, parseDateBancaire, parseMontantBancaire,
+} from './csv'
 
 describe('parseMontantBancaire', () => {
   it('lit le format français courant', () => {
@@ -215,5 +218,48 @@ describe('detectColumnMapping', () => {
       ['05/09/2026', 'LOYER', '-2 300,00'],
     ])
     expect(mapping).toMatchObject({ colDate: 0, colMontant: 2, colLibelle: 1 })
+  })
+})
+
+// BANQ-Q3 (B), 28/11/2026 : une date-heure en temps universel, ramenée au jour civil de Paris par `Intl`, quel que soit le
+// fuseau de la machine (la suite tourne sous Paris, UTC, New York et Auckland, `test:fuseaux`).
+describe('dateUniverselleAuJourDeParis', () => {
+  it.each([
+    ['31-12-2026 23:30:00', '2027-01-01'], // heure d'hiver, UTC+1 : le 1er janvier à Paris
+    ['31-12-2026 22:59:59', '2026-12-31'],
+    ['30-11-2026 23:00:00', '2026-12-01'], // minuit à Paris
+    ['30-11-2026 22:59', '2026-11-30'],
+    ['24-10-2026 22:30:00', '2026-10-25'], // encore l'heure d'été, UTC+2
+    ['25-10-2026 22:30:00', '2026-10-25'], // l'heure d'hiver revenue à 1 h UTC ce jour-là
+    ['28-03-2026 22:30:00', '2026-03-28'], // la veille du passage à l'heure d'été, UTC+1
+    ['29-03-2026 22:30:00', '2026-03-30'], // le passage fait, UTC+2
+    ['31/07/2026 22:00', '2026-08-01'],
+    ['2026-07-31T21:59:59Z', '2026-07-31'],
+    ['2026-07-31 22:00:00', '2026-08-01'],
+  ])('%s → %s', (brut, jour) => {
+    expect(dateUniverselleAuJourDeParis(brut)).toBe(jour)
+    expect(dateDeLaCellule(brut, true)).toBe(jour)
+  })
+  it.each(['31/12/2026', '31-12-2026', '2026-12-31', '31-12-2026 24:00:00', '31-02-2026 10:00:00', '2026-12-31T23:30:00+01:00', ''])(
+    'refuse « %s » : sans heure, ou ce qui ne se lit pas sûrement', (brut) => {
+      expect(dateUniverselleAuJourDeParis(brut)).toBeNull()
+      expect(dateDeLaCellule(brut, true)).toBeNull()
+    })
+  it('sans en-tête « UTC », la lecture d’hier', () => {
+    expect(dateDeLaCellule('31/12/2026 23:30', false)).toBe('2026-12-31')
+    expect(dateDeLaCellule('31-12-2026 23:30:00', false)).toBe(parseDateBancaire('31-12-2026 23:30:00'))
+  })
+  it('le jour universel tel qu’il est écrit', () => {
+    expect(jourUniversel('31-12-2026 23:30:00')).toBe('2026-12-31')
+    expect(jourUniversel('31/12/2026')).toBeNull()
+  })
+  it('l’en-tête dit le temps universel, ou l’heure locale', () => {
+    expect(enTeteEnTempsUniversel('Settlement date (UTC)')).toBe(true)
+    expect(enTeteEnTempsUniversel('settlement_date_utc')).toBe(true)
+    expect(enTeteEnTempsUniversel('Settlement date (local)')).toBe(false)
+    expect(enTeteEnTempsUniversel('Date de l’opération')).toBe(false)
+    expect(enTeteEnTempsUniversel('Bitcoin')).toBe(false)
+    expect(enTeteEnHeureLocale('settlement_date_local')).toBe(true)
+    expect(enTeteEnHeureLocale('Date')).toBe(false)
   })
 })

@@ -1,6 +1,9 @@
-import { enTetesSuivants, libelleDeLigne, montantDeLigne, parseDateBancaire, type ColumnMapping, type ReglageDesMontants } from './csv'
+import {
+  dateDeLaCellule, dateUniverselleAuJourDeParis, enTeteEnTempsUniversel, enTetesSuivants, jourUniversel, libelleDeLigne, montantDeLigne, parseDateBancaire,
+  parseMontantBancaire, type ColumnMapping, type ReglageDesMontants,
+} from './csv'
 import { lireDateDeValeur, type DatesDeValeurDuFichier, type LectureDeLaDateDeValeur } from './dateDeValeur'
-import { formatDate } from './format'
+import { formatDate, formatMoney } from './format'
 import { aLaFormeDUnSolde, lignesATrancher, lignesDeSolde } from './soldeReleve'
 
 // L'IMPORT D'UN RELEVÉ BANCAIRE PAR FICHIER, ce qui se décide avant d'écrire : l'interprétation des lignes (opérations,
@@ -101,13 +104,191 @@ export interface ReleveInterprete {
   ecartees: { raison: RaisonDEcart; nombre: number }[]
   // Le compte des dates de valeur des opérations — absent quand le réglage n'en lit aucune.
   datesDeValeur?: DatesDeValeurDuFichier
+  // Les deux soldes que reçoit le contrôle (`controlerSolde`), pour l'aperçu comme pour l'import : ceux que tire la colonne
+  // du solde courant quand elle SUIT (IMPORT-Q1), sinon les lignes de solde (`soldes`), comme hier.
+  soldesDuControle: { date: string; montant: number }[]
+  // Ce que la colonne du solde courant prouve — absent quand le réglage n'en lit aucune (IMPORT-Q1).
+  soldeCourant?: SoldeCourant
+  // La période du préambule qui date les soldes de début et de fin de période de la Caisse d'Épargne — absente quand ces
+  // lignes ne se lisent pas (BANQ-Q2).
+  periodeDuPreambule?: { du: string; au: string }
+  // Les dates en temps universel ramenées au jour de Paris — absent quand l'en-tête de la colonne de la date ne dit pas
+  // « UTC » (BANQ-Q3) : combien d'opérations, et combien ont changé de jour.
+  datesEnTempsUniversel?: { ramenees: number; changeesDeJour: number }
+}
+
+// ── La colonne du solde courant (IMPORT-Q1 (A), 28/11/2026) ──────────────────────────────────────────────────────────────
+// Quand le fichier porte le solde du compte après chaque opération (CIC, Crédit Mutuel ; wiki de Gestan, OpenFlyers), il
+// porte aussi le contrôle du relevé : le solde d'ouverture est celui de la première opération moins son montant, le solde de
+// clôture celui de la dernière. Mais une colonne nommée « Solde » n'est pas toujours un solde COURANT : BoursoBank écrit sur
+// chaque ligne le solde du compte au jour de l'export (`accountBalance`, le connecteur de Cozy), d'autres le solde du
+// préambule. La colonne n'alimente donc le contrôle que PROUVÉE courante — chaque solde égal au précédent plus le montant
+// signé de sa ligne, au centime, sur toutes les lignes, les lignes de solde comprises (leur montant est le solde du compte),
+// les dates jamais à rebours —, dans l'ordre du fichier ou dans l'ordre inverse (certaines banques exportent du plus récent
+// au plus ancien) : l'ordre s'établit par la preuve, jamais par supposition. Ce qui ne se prouve pas se tait et se dit :
+//   - « muet » : rien ne peut se prouver — une ligne qui pouvait être un mouvement a été écartée (sa date ou son montant ne
+//     se lit pas : son montant manquerait à l'arithmétique), une opération n'a pas de solde lisible, la colonne porte le même
+//     solde partout, une seule opération, ou les deux ordres se vérifient et ne donnent pas les mêmes soldes ;
+//   - « rompu » : la colonne ne suit pas les montants à partir d'une ligne, dite avec sa date avant le clic.
+// Ni muette ni rompue, la colonne ne commande rien : le relevé s'importe avec les seules lignes de solde, comme hier — la
+// même issue qu'un relevé dont l'arithmétique ne boucle pas, qui s'importe et le dit, sans jamais que l'import se refuse sur
+// une colonne dont on ne sait pas ce qu'elle est.
+export type SoldeCourant =
+  | { etat: 'suit'; ordre: 'fichier' | 'inverse'; ouverture: { date: string; montant: number }; cloture: { date: string; montant: number } }
+  | { etat: 'rompu'; genre: 'operation' | 'solde'; date: string; montant: number }
+  | { etat: 'muet'; raison: 'lignes écartées'; nombre: number }
+  | { etat: 'muet'; raison: 'solde absent'; date: string; montant: number }
+  | { etat: 'muet'; raison: 'constante' | 'une opération au plus' | 'deux ordres' }
+
+type MailleDuSolde =
+  | { genre: 'operation'; date: string; montant: number; solde: number | null }
+  | { genre: 'solde'; date: string; montant: number }
+
+type Parcours =
+  | { prouve: true; liens: number; ouverture: { date: string; montant: number }; cloture: { date: string; montant: number } }
+  | { prouve: false; liens: number; maille: MailleDuSolde }
+
+const centimes = (n: number) => Math.round(n * 100)
+
+// Les mailles dans l'ordre CHRONOLOGIQUE supposé : chaque solde suit le précédent, au centime, et aucune date ne recule.
+function parcourir(mailles: readonly MailleDuSolde[]): Parcours {
+  let solde: number | null = null
+  let liens = 0
+  let ouverture: { date: string; montant: number } | null = null
+  let datePrecedente: string | null = null
+  for (const m of mailles) {
+    if (datePrecedente !== null && m.date < datePrecedente) return { prouve: false, liens, maille: m }
+    const apres = m.genre === 'operation' ? centimes(m.solde as number) : centimes(m.montant)
+    if (solde === null) {
+      ouverture = { date: m.date, montant: m.genre === 'operation' ? (apres - centimes(m.montant)) / 100 : m.montant }
+    } else if ((m.genre === 'operation' ? solde + centimes(m.montant) : solde) !== apres) {
+      return { prouve: false, liens, maille: m }
+    } else liens++
+    solde = apres
+    datePrecedente = m.date
+  }
+  if (ouverture === null || solde === null || datePrecedente === null) return { prouve: true, liens: 0, ouverture: { date: '', montant: 0 }, cloture: { date: '', montant: 0 } }
+  return { prouve: true, liens, ouverture, cloture: { date: datePrecedente, montant: solde / 100 } }
+}
+
+function suivreLeSoldeCourant(mailles: readonly MailleDuSolde[], ecarteesQuiComptent: number): SoldeCourant {
+  if (ecarteesQuiComptent > 0) return { etat: 'muet', raison: 'lignes écartées', nombre: ecarteesQuiComptent }
+  const operations = mailles.filter((m): m is Extract<MailleDuSolde, { genre: 'operation' }> => m.genre === 'operation')
+  const sansSolde = operations.find((o) => o.solde === null)
+  if (sansSolde) return { etat: 'muet', raison: 'solde absent', date: sansSolde.date, montant: sansSolde.montant }
+  if (operations.length >= 2 && operations.every((o) => o.solde === operations[0].solde)) return { etat: 'muet', raison: 'constante' }
+  const avant = parcourir(mailles)
+  const arriere = parcourir([...mailles].reverse())
+  const prouve = (p: Parcours) => p.prouve && p.liens >= 1 && operations.length >= 1
+  if (prouve(avant) && prouve(arriere)) {
+    const a = avant as Extract<Parcours, { prouve: true }>
+    const b = arriere as Extract<Parcours, { prouve: true }>
+    const memes = a.ouverture.date === b.ouverture.date && centimes(a.ouverture.montant) === centimes(b.ouverture.montant)
+      && a.cloture.date === b.cloture.date && centimes(a.cloture.montant) === centimes(b.cloture.montant)
+    return memes ? { etat: 'suit', ordre: 'fichier', ouverture: a.ouverture, cloture: a.cloture } : { etat: 'muet', raison: 'deux ordres' }
+  }
+  if (prouve(avant) && avant.prouve) return { etat: 'suit', ordre: 'fichier', ouverture: avant.ouverture, cloture: avant.cloture }
+  if (prouve(arriere) && arriere.prouve) return { etat: 'suit', ordre: 'inverse', ouverture: arriere.ouverture, cloture: arriere.cloture }
+  if (avant.prouve || arriere.prouve) return { etat: 'muet', raison: 'une opération au plus' }
+  // Rompue dans les deux ordres : la rupture dite est celle de l'ordre qui va le plus loin (celui du fichier à égalité).
+  const rupture = arriere.liens > avant.liens ? arriere : avant
+  const m = (rupture as Extract<Parcours, { prouve: false }>).maille
+  return { etat: 'rompu', genre: m.genre, date: m.date, montant: m.montant }
+}
+
+// Ce que l'aperçu et l'alerte d'après l'import disent d'une colonne du solde courant qui ne contrôle pas le relevé, ou rien.
+export function phraseDuSoldeCourant(sc: SoldeCourant | undefined): string | null {
+  if (!sc || sc.etat === 'suit') return null
+  const suite = ' : elle ne contrôle pas ce relevé, qui s’importe sans contrôle tiré d’elle.'
+  if (sc.etat === 'rompu') {
+    return `La colonne du solde courant ne suit pas les montants à partir de ${sc.genre === 'operation' ? 'l’opération' : 'la ligne de solde'} `
+      + `du ${formatDate(sc.date)} (${formatMoney(sc.montant)})${suite} Vérifie que le fichier est complet et que la colonne choisie `
+      + 'est bien celle du solde après chaque opération.'
+  }
+  switch (sc.raison) {
+    case 'lignes écartées':
+      return `La colonne du solde courant se tait : ${sc.nombre} ligne(s) écartée(s) dont la date ou le montant ne se lit pas `
+        + `pouvaient être des mouvements, et leur montant manquerait à l’arithmétique${suite}`
+    case 'solde absent':
+      return `La colonne du solde courant se tait : l’opération du ${formatDate(sc.date)} (${formatMoney(sc.montant)}) n’y porte `
+        + `pas de solde lisible${suite}`
+    case 'constante':
+      return 'La colonne du solde porte le même montant sur chaque ligne : c’est le solde du compte au jour de l’export, pas '
+        + `un solde après chaque opération${suite}`
+    case 'une opération au plus':
+      return `La colonne du solde courant se tait : sur une seule opération, rien ne prouve qu’elle suive les montants${suite}`
+    case 'deux ordres':
+      return 'La colonne du solde courant se tait : ses soldes suivent les montants dans l’ordre du fichier comme dans l’ordre '
+        + `inverse, et les deux lectures ne donnent pas les mêmes soldes${suite}`
+  }
+}
+
+// D'où viennent les deux soldes du contrôle, quand ce ne sont pas deux lignes de solde datées : dit avant le clic.
+export function phraseDeLOrigineDesSoldes(r: Pick<ReleveInterprete, 'soldeCourant' | 'periodeDuPreambule'>): string | null {
+  if (r.soldeCourant?.etat === 'suit') {
+    const { ouverture, cloture, ordre } = r.soldeCourant
+    return `Soldes tirés de la colonne du solde courant, qui suit chaque montant au centime ${ordre === 'fichier' ? 'dans l’ordre du fichier'
+      : 'du plus récent au plus ancien'} : ${formatMoney(ouverture.montant)} au matin du ${formatDate(ouverture.date)}, `
+      + `${formatMoney(cloture.montant)} au soir du ${formatDate(cloture.date)}.`
+  }
+  if (r.periodeDuPreambule) {
+    return '« Solde en début de période » et « Solde en fin de période » datés par la période du préambule, du '
+      + `${formatDate(r.periodeDuPreambule.du)} au ${formatDate(r.periodeDuPreambule.au)}.`
+  }
+  return null
+}
+
+// Ce que l'aperçu dit des dates en temps universel (BANQ-Q3).
+export function phraseDesDatesUniverselles(d: ReleveInterprete['datesEnTempsUniversel']): string | null {
+  if (!d) return null
+  return `Dates en temps universel (UTC), ramenées au jour de Paris : ${d.ramenees} opération(s)`
+    + (d.changeesDeJour > 0 ? `, dont ${d.changeesDeJour} change(nt) de jour (une heure tardive en temps universel est déjà le lendemain à Paris).` : ', aucune ne change de jour.')
+}
+
+// ── Les soldes de début et de fin de période de la Caisse d'Épargne (BANQ-Q2 (A), 28/11/2026) ──────────────────────────────
+// L'export 2020 de la Caisse d'Épargne écrit « Solde en fin de période;;;;montant; » avant l'en-tête et « Solde en début de
+// période;;;;montant; » en dernière ligne, sans date ; son préambule dit la période (« Date de début de téléchargement :
+// JJ/MM/AAAA;Date de fin de téléchargement : JJ/MM/AAAA », wiki de Gestan, « CYBERBANQUE », panneau « Caisse d'Épargne
+// nouveau format 2020 » ; OpenFlyers, « Modèle d'import de relevé bancaire CSV CE avec virgule »). Les mots « début » et
+// « fin » disent lequel est lequel, le préambule les date : l'ouverture au matin du premier jour, la clôture au soir du
+// dernier. Seulement si les deux lignes et les deux dates sont là, une fois chacune, la ligne réduite à sa phrase et à un
+// montant lu par le réglage des montants ; sinon rien, comme hier (le solde de début reste « solde sans date »).
+const normaliserTexte = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim()
+
+interface SoldeDePeriode { ligne: readonly string[]; index: number | null; date: string; libelle: string; montant: number }
+
+function soldesDeLaPeriode(
+  donnees: readonly string[][], avantLesDonnees: readonly (readonly string[])[], reglage: ReglageDeLImport,
+): { du: string; au: string; debut: SoldeDePeriode; fin: SoldeDePeriode } | null {
+  const dates = (mot: 'debut' | 'fin') => avantLesDonnees.flatMap((row) => row.flatMap((c) => {
+    const m = normaliserTexte(c).match(new RegExp(`^date de ${mot} de telechargement ?: ?(\\S+)$`))
+    return m ? [parseDateBancaire(m[1])] : []
+  }))
+  const du = dates('debut')
+  const au = dates('fin')
+  if (du.length !== 1 || au.length !== 1 || !du[0] || !au[0] || du[0] > au[0]) return null
+  const lignes = (phrase: string) => [
+    ...avantLesDonnees.map((row) => ({ row, index: null as number | null })), ...donnees.map((row, index) => ({ row, index })),
+  ].flatMap(({ row, index }) => {
+    const pleines = row.map((c) => c.trim()).filter(Boolean)
+    if (pleines.length !== 2 || !pleines.some((c) => normaliserTexte(c) === phrase)) return []
+    const lecture = montantDeLigne([...row], reglage)
+    return 'montant' in lecture ? [{ ligne: row, index, libelle: pleines.find((c) => normaliserTexte(c) === phrase) as string, montant: lecture.montant }] : []
+  })
+  const debut = lignes('solde en debut de periode')
+  const fin = lignes('solde en fin de periode')
+  if (debut.length !== 1 || fin.length !== 1) return null
+  return { du: du[0], au: au[0], debut: { ...debut[0], date: du[0] }, fin: { ...fin[0], date: au[0] } }
 }
 
 // Les lignes du fichier (en-tête retiré), une à une : une opération, un solde, une ligne à trancher, ou une ligne écartée
 // avec sa raison — jamais un montant deviné. Une ligne écartée se COMPTE, et l'écran le dit avant comme après l'import.
-// `decisions` : ce que le cabinet a tranché des lignes à trancher (`AUCUNE_DECISION` avant tout choix).
+// `decisions` : ce que le cabinet a tranché des lignes à trancher (`AUCUNE_DECISION` avant tout choix). `avantLesDonnees` : les
+// lignes retirées avant les données (`lignesDeDonnees`), le préambule puis l'en-tête — ce qui date les soldes de la Caisse
+// d'Épargne (BANQ-Q2) et dit si les dates sont en temps universel (BANQ-Q3) ; `[]` pour un fichier sans en-tête.
 export function interpreterReleve(
   dataRows: readonly string[][], reglage: ReglageDeLImport, decisions: ReadonlyMap<readonly string[], DecisionDeSolde>,
+  avantLesDonnees: readonly (readonly string[])[],
 ): ReleveInterprete {
   const mapping = mappingDuReglage(reglage)
   const indicesSolde = new Set(lignesDeSolde([...dataRows], mapping).map((l) => l.index))
@@ -120,12 +301,37 @@ export function interpreterReleve(
   const compte = new Map<RaisonDEcart, number>()
   const colValeur = reglage.colDateValeur ?? null
   const datesDeValeur: DatesDeValeurDuFichier = { gardees: 0, sans: 0, illisibles: 0, eloignees: 0 }
+  const colSolde = reglage.colSolde
+  const mailles: MailleDuSolde[] = []
+  // L'en-tête est la dernière ligne retirée ; c'est lui seul qui dit le temps universel de la colonne de la date.
+  const enTete = avantLesDonnees.length > 0 ? avantLesDonnees[avantLesDonnees.length - 1] : null
+  const universelle = enTete !== null && enTeteEnTempsUniversel(enTete[reglage.colDate] ?? '')
+  // La date de valeur sous un en-tête « UTC » se ramène au jour de Paris comme la date du mouvement ; sans heure, illisible.
+  const valeurUniverselle = colValeur != null && enTete !== null && enTeteEnTempsUniversel(enTete[colValeur] ?? '')
+  const datesUniverselles = { ramenees: 0, changeesDeJour: 0 }
+  const periode = soldesDeLaPeriode(dataRows, avantLesDonnees, reglage)
+  const retenirUnSolde = (ligne: readonly string[], date: string, libelle: string, montant: number) => {
+    soldes.push({ date, montant })
+    soldesNommes.push({ ligne, date, libelle, montant })
+  }
+  // Le solde de période lu AVANT les données (celui de fin, dans le préambule de la Caisse d'Épargne) : il n'est pas une
+  // ligne de l'aperçu, mais il se nomme et entre au contrôle.
+  if (periode) for (const p of [periode.debut, periode.fin]) if (p.index === null) retenirUnSolde(p.ligne, p.date, p.libelle, p.montant)
   const ecarter = (index: number, libelle: string, raison: RaisonDEcart) => {
     lignes.push({ index, nature: 'ecartee', libelle, raison })
     compte.set(raison, (compte.get(raison) ?? 0) + 1)
   }
+  const soldeDeLaColonne = (row: readonly string[]) => (colSolde === null ? null : parseMontantBancaire((row[colSolde] ?? '').trim()))
   for (const [index, row] of dataRows.entries()) {
-    const date = parseDateBancaire(row[reglage.colDate] ?? '')
+    const dePeriode = periode ? [periode.debut, periode.fin].find((p) => p.index === index) : undefined
+    if (dePeriode) {
+      lignes.push({ index, nature: 'solde', date: dePeriode.date, libelle: dePeriode.libelle, montant: dePeriode.montant })
+      retenirUnSolde(row, dePeriode.date, dePeriode.libelle, dePeriode.montant)
+      mailles.push({ genre: 'solde', date: dePeriode.date, montant: dePeriode.montant })
+      continue
+    }
+    const celluleDate = row[reglage.colDate] ?? ''
+    const date = dateDeLaCellule(celluleDate, universelle)
     // Certaines banques laissent la colonne Libellé vide sur une partie des lignes : `libelleDeLigne` reconstitue alors le
     // texte depuis les autres colonnes (hors date et montants) ; le générique ne sert que si rien d'autre ne dit la ligne.
     const libelle = libelleDeLigne(row, mapping) || 'Mouvement bancaire'
@@ -136,13 +342,22 @@ export function interpreterReleve(
       const raison: RaisonDEcart = 'ecart' in lecture && lecture.ecart === 'absent' ? 'texte seul'
         // Le mot peut être dans la colonne de la date elle-même (« Solde en début de période;;;;2104,33; »), que le libellé
         // reconstitué ne reprend pas.
-        : 'montant' in lecture && (aLaFormeDUnSolde(libelle) || aLaFormeDUnSolde(row[reglage.colDate] ?? ''))
-          && !/\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/.test(row[reglage.colDate] ?? '') ? 'solde sans date'
+        : 'montant' in lecture && (aLaFormeDUnSolde(libelle) || aLaFormeDUnSolde(celluleDate))
+          && !/\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/.test(celluleDate) ? 'solde sans date'
         : 'date illisible'
       ecarter(index, libelle, raison)
       continue
     }
     if ('ecart' in lecture) {
+      // « SOLDE PRECEDENT » dont le montant n'est que dans la colonne du solde courant (IMPORT-Q1) : une ligne de solde, plus
+      // une ligne « sans montant » — son montant est le solde du compte, qu'elle date.
+      const soldeLu = lecture.ecart === 'absent' && aLaFormeDUnSolde(libelle) ? soldeDeLaColonne(row) : null
+      if (soldeLu !== null) {
+        lignes.push({ index, nature: 'solde', date, libelle, montant: soldeLu })
+        retenirUnSolde(row, date, libelle, soldeLu)
+        mailles.push({ genre: 'solde', date, montant: soldeLu })
+        continue
+      }
       ecarter(index, libelle, lecture.ecart === 'absent' ? 'sans montant' : lecture.ecart === 'illisible' ? 'montant illisible' : 'débit et crédit à la fois')
       continue
     }
@@ -155,11 +370,16 @@ export function interpreterReleve(
     }
     if (indicesSolde.has(index) || decision === 'solde') {
       lignes.push({ index, nature: 'solde', date, libelle, montant })
-      soldes.push({ date, montant })
-      soldesNommes.push({ ligne: row, date, libelle, montant })
+      retenirUnSolde(row, date, libelle, montant)
+      mailles.push({ genre: 'solde', date, montant })
       continue
     }
     if (montant === 0) { ecarter(index, libelle, 'montant nul'); continue }
+    if (universelle) {
+      datesUniverselles.ramenees++
+      if (jourUniversel(celluleDate) !== date) datesUniverselles.changeesDeJour++
+    }
+    mailles.push({ genre: 'operation', date, montant, solde: soldeDeLaColonne(row) })
     if (colValeur == null) {
       lignes.push({ index, nature: 'operation', date, libelle, montant })
       operations.push({ date, libelle, montant, brut: row.join(' | ') })
@@ -167,7 +387,10 @@ export function interpreterReleve(
     }
     // La date de valeur, lue comme la date d'opération et jamais devinée : vide, il n'y en a pas ; illisible ou trop loin
     // de la date d'opération, elle s'écarte et se compte, et le mouvement s'importe sans elle.
-    const valeur = lireDateDeValeur(row[colValeur] ?? '', date)
+    const brutValeur = row[colValeur] ?? ''
+    const ramenee = valeurUniverselle && brutValeur.trim() ? dateUniverselleAuJourDeParis(brutValeur) : null
+    const valeur: LectureDeLaDateDeValeur = !valeurUniverselle || !brutValeur.trim() ? lireDateDeValeur(brutValeur, date)
+      : ramenee === null ? { ecart: 'illisible' } : lireDateDeValeur(ramenee, date)
     if (valeur === null) datesDeValeur.sans++
     else if ('date' in valeur) datesDeValeur.gardees++
     else if (valeur.ecart === 'illisible') datesDeValeur.illisibles++
@@ -176,7 +399,18 @@ export function interpreterReleve(
     operations.push({ date, libelle, montant, brut: row.join(' | '), dateValeur: valeur && 'date' in valeur ? valeur.date : null })
   }
   const ecartees = ORDRE_DES_RAISONS.filter((r) => compte.has(r)).map((raison) => ({ raison, nombre: compte.get(raison)! }))
-  return { lignes, operations, soldes, soldesNommes, aTrancher, ecartees, ...(colValeur == null ? {} : { datesDeValeur }) }
+  // Les lignes écartées qui pouvaient être des mouvements : leur montant manquerait à l'arithmétique du solde courant.
+  const ecarteesQuiComptent = (['date illisible', 'montant illisible', 'débit et crédit à la fois'] as const)
+    .reduce((n, r) => n + (compte.get(r) ?? 0), 0)
+  const soldeCourant = colSolde === null ? undefined : suivreLeSoldeCourant(mailles, ecarteesQuiComptent)
+  const soldesDuControle = soldeCourant?.etat === 'suit' ? [soldeCourant.ouverture, soldeCourant.cloture] : soldes
+  return {
+    lignes, operations, soldes, soldesNommes, aTrancher, ecartees, soldesDuControle,
+    ...(colValeur == null ? {} : { datesDeValeur }),
+    ...(soldeCourant ? { soldeCourant } : {}),
+    ...(periode ? { periodeDuPreambule: { du: periode.du, au: periode.au } } : {}),
+    ...(universelle ? { datesEnTempsUniversel: datesUniverselles } : {}),
+  }
 }
 
 // Le refus d'un fichier qui porte un second tableau sous son propre en-tête (`enTetesSuivants`, 28/11/2026) : les opérations

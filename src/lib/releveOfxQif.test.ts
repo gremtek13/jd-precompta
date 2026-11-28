@@ -54,7 +54,7 @@ function lu(l: LectureOfxQif | null): ReleveOfxQifLu {
   return l
 }
 const refus = (l: LectureOfxQif | null) => (l && l.refus !== null ? l.refus : null)
-const interpreter = (l: ReleveOfxQifLu) => interpreterReleve(l.lignes, REGLAGE_OFX_QIF, AUCUNE_DECISION)
+const interpreter = (l: ReleveOfxQifLu) => interpreterReleve(l.lignes, REGLAGE_OFX_QIF, AUCUNE_DECISION, [])
 
 describe('la reconnaissance, au contenu', () => {
   it('reconnaît l’OFX 1.x à son en-tête, l’OFX 2.x à sa déclaration, le QIF à son type', () => {

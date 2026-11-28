@@ -10,8 +10,8 @@ import { DATE_DE_VALEUR_PREVUE, ECART_MAXIMAL_DE_LA_DATE_DE_VALEUR, phraseDesDat
 import { argumentsDuMode, MODE_DE_REGLEMENT_PREVU, modeDeLaFiche, type ModeDUnMouvement } from '../../lib/modeDeReglement'
 import { type EncodageLu } from '../../lib/decodageTexte'
 import {
-  AUCUNE_DECISION, douteDuSens, interpreterReleve, operationsDuPdf, partagerParMultiplicite, phraseDesEcartees,
-  phraseDesRecouvrements, recouvrements, refusDesLignesATrancher, refusDesTableauxSuivants, refusDuReglage, type DecisionDeSolde, type Recouvrement,
+  AUCUNE_DECISION, douteDuSens, interpreterReleve, operationsDuPdf, partagerParMultiplicite, phraseDeLOrigineDesSoldes,
+  phraseDesDatesUniverselles, phraseDesEcartees, phraseDuSoldeCourant, phraseDesRecouvrements, recouvrements, refusDesLignesATrancher, refusDesTableauxSuivants, refusDuReglage, type DecisionDeSolde, type Recouvrement,
   type ReglageDeLImport,
 } from '../../lib/importReleve'
 import { extractPdfLignes } from '../../lib/pdfText'
@@ -2963,6 +2963,10 @@ function ApercuInterprete({ interpretation, phraseSoldes, doute, recouvrement, s
           {phraseDesDatesDeValeur(interpretation.datesDeValeur)}
         </p>
       )}
+      {phraseDesDatesUniverselles(interpretation.datesEnTempsUniversel) && (
+        <p className="muted">{phraseDesDatesUniverselles(interpretation.datesEnTempsUniversel)}</p>
+      )}
+      {phraseDeLOrigineDesSoldes(interpretation) && <p className="muted">{phraseDeLOrigineDesSoldes(interpretation)}</p>}
       {phraseSoldes && <p style={AVERTISSEMENT}>{phraseSoldes}</p>}
       {recouvrement && <p style={AVERTISSEMENT}>{recouvrement}</p>}
       {suite && <p style={{ ...AVERTISSEMENT, whiteSpace: 'pre-line' }}>{suite}</p>}
@@ -3189,8 +3193,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     () => (rows ? interpreterReleve(dataRows, {
       colDate, colLibelle, hasHeader, format: mode, colMontant, colDebit, colCredit, colSolde,
       ...(DATE_DE_VALEUR_PREVUE ? { colDateValeur } : {}),
-    }, decisions) : null),
-    [rows, dataRows, colDate, colLibelle, hasHeader, mode, colMontant, colDebit, colCredit, colSolde, colDateValeur, decisions],
+    }, decisions, retirees) : null),
+    [rows, dataRows, retirees, colDate, colLibelle, hasHeader, mode, colMontant, colDebit, colCredit, colSolde, colDateValeur, decisions],
   )
   // Deux refus dits avant le clic, le bouton grisé : un réglage qui ferait entrer de faux montants, et une ligne qui dit
   // « solde » sans que le cabinet ait tranché ce qu'elle est.
@@ -3220,7 +3224,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // sans ses deux soldes : la phrase des soldes le dit déjà, rien de plus.
   const suiteCsv = useMemo(() => {
     if (!interpretation) return null
-    const controle = controlerSolde(interpretation.soldes, interpretation.operations)
+    const controle = controlerSolde(interpretation.soldesDuControle, interpretation.operations)
     if (!controle) return null
     const { nouvelles } = partagerParMultiplicite(interpretation.operations, lignesDuCompte)
     return phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...nouvelles.map((o) => ({ ...o, source_fichier: sourceFileName }))], controleDuFichier(sourceFileName, controle))
@@ -3416,7 +3420,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // pourront jamais être rapprochées. Elles sont écartées de l'import — et servent juste après à
       // contrôler le relevé lui-même. Les lignes dont la date ou le montant ne se lit pas sont écartées et
       // comptées, leur raison dite (`interpreterReleve`) : un montant illisible ne vaut jamais zéro.
-      const { operations, soldes, ecartees } = interpretation
+      const { operations, soldes, soldesDuControle, ecartees } = interpretation
       const toInsert = operations.map((o) => ({
         dossier_id: dossierId, date: o.date, libelle: o.libelle, montant: o.montant, statut: statutPourMouvement(o, regles),
         source_fichier: sourceFileName, libelle_brut: o.brut,
@@ -3469,7 +3473,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       if (valeursEcartees > 0) messages.push(`${valeursEcartees} date(s) de valeur non gardée(s)`)
       if (soldes.length > 0) messages.push(`${soldes.length} ligne(s) de solde écartée(s)`)
       // Une ou plus de deux lignes de solde : le relevé n'est pas vérifié, et l'alerte le dit (zéro, l'aperçu l'a dit).
-      const phraseSoldes = soldes.length > 0 ? phraseDesSoldes(soldes.length) : null
+      // La colonne du solde courant qui ne contrôle pas le relevé (IMPORT-Q1) se redit aussi.
+      const phraseSoldes = [soldes.length > 0 ? phraseDesSoldes(soldesDuControle.length) : null, phraseDuSoldeCourant(interpretation.soldeCourant)]
+        .filter((p): p is string => p !== null).join('\n\n') || null
 
       // Le contrôle que les lignes de solde rendent possible : solde d'ouverture + mouvements doit
       // donner le solde de clôture. Quand ça ne tombe pas juste, le relevé est incomplet — il vaut
@@ -3477,7 +3483,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // `toInsert` et non `aInserer` : le contrôle vérifie l'arithmétique DU FICHIER. Les lignes
       // écartées comme déjà présentes en base en font partie ; les retirer de la somme ferait
       // apparaître un écart qui n'existe pas dès qu'un relevé chevauche un import précédent.
-      const controle = controlerSolde(soldes, toInsert)
+      const controle = controlerSolde(soldesDuControle, toInsert)
       // Conservé en base, et pas seulement annoncé : l'alerte ci-dessous disparaît au premier clic,
       // alors qu'un relevé qui ne boucle pas reste un problème tant qu'il n'est pas traité.
       if (controle) await enregistrerControleReleve(dossierId, sourceFileName, controle, compteEcrit)
@@ -3491,7 +3497,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       const ignoresDites = phraseDesIgnores(aInserer, regles)
       const finDite = finNonPosee === null ? '' : `\n\nLa fin de l’identifiant de ce relevé OFX n’a pas pu être retenue sur son compte `
         + `(${finNonPosee}) : le prochain relevé OFX de ce compte ne s’y confrontera pas.`
-      if (doublons > 0 || phraseEcartees || soldes.length > 0 || figees > 0 || alerte || ignoresDites || suite || finDite) {
+      if (doublons > 0 || phraseEcartees || soldes.length > 0 || phraseSoldes || figees > 0 || alerte || ignoresDites || suite || finDite) {
         window.alert(messages.join(', ') + '.' + (figees > 0 && frontiere ? `\n\n${phraseLignesFigees(figees, frontiere, false)}` : '')
           + (phraseSoldes ? `\n\n${phraseSoldes}` : '') + alerte + (suite ? `\n\n${suite}` : '') + ignoresDites + finDite)
       }
@@ -3689,7 +3695,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
           {interpretation && (
             <ApercuInterprete
               interpretation={interpretation}
-              phraseSoldes={phraseDesSoldes(interpretation.soldes.length)}
+              phraseSoldes={[phraseDesSoldes(interpretation.soldesDuControle.length), phraseDuSoldeCourant(interpretation.soldeCourant)]
+                .filter((p): p is string => p !== null).join(' ') || null}
               doute={douteDuSens(reglage, interpretation.operations)}
               recouvrement={phraseDesRecouvrements(recouvrementsCsv)}
               suite={suiteCsv}

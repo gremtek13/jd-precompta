@@ -169,6 +169,69 @@ export function parseDateBancaire(raw: string): string | null {
   return null
 }
 
+// ── Les dates en temps universel (BANQ-Q3 (B), 28/11/2026) ─────────────────────────────────────────────────────────────
+// Qonto écrit ses dates « JJ-MM-AAAA HH:MM:SS » sous un en-tête « Settlement date (UTC) » (aide de Qonto, « What do the
+// fields of the 'full Export (CSV format)' mean? », help.qonto.com/en/articles/4359527 ; le format relevé par
+// dev.classmethod.jp, « Retrieving Qonto's transactions via the API »). Le jour universel n'est pas toujours celui de Paris :
+// le 30 novembre à 23 h 30 UTC est le 1er décembre à Paris, le 31 décembre à 23 h 30 UTC le 1er janvier — lu comme une date
+// civile, le mouvement changerait de mois, ou d'exercice. Le cabinet a choisi (B), contre la recommandation : ramener dès
+// maintenant toute date que l'EN-TÊTE dit « UTC » au jour civil de Paris, par `Intl` (l'heure d'été et d'hiver comprises),
+// sans attendre un fichier réel. Seul l'en-tête décide : une date-heure sous un en-tête muet sur le fuseau se lit comme hier
+// (`parseDateBancaire`, qui n'en prend que le jour), et une date SANS heure sous un en-tête « UTC » ne se convertit pas —
+// son jour de Paris ne se sait pas : elle reste illisible, jamais devinée.
+
+// L'en-tête d'une colonne dit-il le temps universel ? « Settlement date (UTC) », « date_utc », « Date UTC » ; jamais un
+// en-tête qui dit aussi « local ».
+export function enTeteEnTempsUniversel(cellule: string): boolean {
+  const t = cellule.replace(/_/g, ' ')
+  return /(^|[^a-z])utc([^a-z]|$)/i.test(t) && !enTeteEnHeureLocale(cellule)
+}
+
+// L'en-tête d'une colonne dit-il l'heure LOCALE (« settlement_date_local », « Settlement date (local) ») ? Une telle
+// colonne l'emporte sur sa jumelle en temps universel : elle porte déjà le jour du titulaire du compte.
+export function enTeteEnHeureLocale(cellule: string): boolean {
+  return /(^|[^a-z])local([^a-z]|$)/i.test(cellule.replace(/_/g, ' '))
+}
+
+const JOUR_DE_PARIS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' })
+
+// Une date-heure (« 30-11-2026 23:30:00 », « 30/11/2026 23:30 », « 2026-11-30T23:30:00Z »), ou `null` : sans heure, avec un
+// autre décalage que « Z », ou une date qui n'existe pas.
+function lireDateHeure(raw: string): { a: number; mo: number; j: number; h: number; mi: number; s: number } | null {
+  const t = raw.trim()
+  let m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/)
+  let v: { a: number; mo: number; j: number; h: number; mi: number; s: number }
+  if (m) v = { j: +m[1], mo: +m[2], a: +m[3], h: +m[4], mi: +m[5], s: +(m[6] ?? 0) }
+  else {
+    m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?Z?$/)
+    if (!m) return null
+    v = { a: +m[1], mo: +m[2], j: +m[3], h: +m[4], mi: +m[5], s: +(m[6] ?? 0) }
+  }
+  return dateExiste(v.a, v.mo, v.j) && v.h <= 23 && v.mi <= 59 && v.s <= 59 ? v : null
+}
+
+// Le jour universel d'une date-heure (AAAA-MM-JJ), tel qu'il est écrit : ce que l'aperçu compare au jour de Paris pour dire
+// combien de mouvements ont changé de jour.
+export function jourUniversel(raw: string): string | null {
+  const v = lireDateHeure(raw)
+  return v ? `${v.a}-${String(v.mo).padStart(2, '0')}-${String(v.j).padStart(2, '0')}` : null
+}
+
+// Une date-heure universelle ramenée à son jour civil de Paris (AAAA-MM-JJ), ou `null`.
+export function dateUniverselleAuJourDeParis(raw: string): string | null {
+  const v = lireDateHeure(raw)
+  if (!v) return null
+  const parts = JOUR_DE_PARIS.formatToParts(new Date(Date.UTC(v.a, v.mo - 1, v.j, v.h, v.mi, v.s)))
+  const lu = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${lu('year')}-${lu('month')}-${lu('day')}`
+}
+
+// La date d'une cellule de relevé : en temps universel quand l'en-tête de sa colonne le dit, ramenée au jour de Paris ;
+// sinon la lecture d'hier. La seule lecture de la date d'un mouvement CSV, pour l'aperçu, l'import et le refus de la devise.
+export function dateDeLaCellule(raw: string, enTempsUniversel: boolean): string | null {
+  return enTempsUniversel ? dateUniverselleAuJourDeParis(raw) : parseDateBancaire(raw)
+}
+
 // Versions strictes (toute la cellule, pas juste le début) utilisées pour la détection automatique
 // des colonnes — une cellule "01/01/2026" ne doit pas aussi compter comme un montant valide, et une
 // longue référence numérique ne doit pas compter comme une date.
@@ -291,19 +354,23 @@ function normaliserEntete(v: string): string {
 function roleDeLEntete(v: string): RoleDeColonne | null {
   const t = normaliserEntete(v)
   // « dateVal » de l'export CSV de BoursoBank, écrit d'un seul mot.
-  if (/^date (de )?valeur$/.test(t) || t === 'dateval') return 'date_valeur'
-  if (/^date( (de )?(comptabilisation|comptable|compta))$/.test(t)) return 'date_comptable'
+  if (/^date (de )?valeur$/.test(t) || t === 'dateval' || /^value date( local)?$/.test(t)) return 'date_valeur'
+  // « Settlement date (UTC) », « settlement_date_local » de Qonto (BANQ-Q3) : la date du règlement, celle qui passe le
+  // mouvement au compte — comme la date de comptabilisation (BANQ-Q1), elle l'emporte sur « Operation date ».
+  if (/^date( (de )?(comptabilisation|comptable|compta))$/.test(t) || /^settlement date( local)?$/.test(t)) return 'date_comptable'
   // « dateOp » de BoursoBank, d'un seul mot comme « dateVal ».
-  if (/^date( (d |de l |de )?operation| ope?)?$/.test(t) || t === 'dateop') return 'date'
+  if (/^date( (d |de l |de )?operation| ope?)?$/.test(t) || t === 'dateop' || /^operation date( local)?$/.test(t)) return 'date'
   if (/^(montant )?debits?$/.test(t)) return 'debit'
   if (/^(montant )?credits?$/.test(t)) return 'credit'
   // « Solde », « Solde courant », « Nouveau solde », « Solde après opération » ; « accountbalance » de BoursoBank, le solde
   // du compte, qui n'est jamais le montant d'un mouvement.
   if (/^(nouveau )?soldes?\b/.test(t) || t === 'accountbalance') return 'solde'
-  // « amount » : l'en-tête anglais de BoursoBank.
-  if (/^(montant|somme)( (d |de l |de )?operation)?$/.test(t) || t === 'amount') return 'montant'
+  // « amount » : l'en-tête anglais de BoursoBank ; « Total amount (incl. VAT) », celui de Qonto, le montant signé du mouvement.
+  if (/^(montant|somme)( (d |de l |de )?operation)?$/.test(t) || t === 'amount' || t === 'total amount') return 'montant'
   if (/^(devise|monnaie|currency)$/.test(t)) return 'devise'
-  if (/^(libelle( (d |de l |de )?operation)?|label|nature (d |de l |de )?operation)$/.test(t)) return 'libelle'
+  // « Counterparty name » : la contrepartie de l'export de Qonto, le seul texte qui dise le mouvement (BANQ-Q3) ; sans elle, la
+  // colonne la plus dense en texte était « Operation date (UTC) », et chaque mouvement entrait sous sa date-heure.
+  if (/^(libelle( (d |de l |de )?operation)?|label|nature (d |de l |de )?operation|counterparty name)$/.test(t)) return 'libelle'
   return null
 }
 
@@ -318,27 +385,47 @@ export interface EnteteReconnue {
   // La colonne de la monnaie de chaque mouvement, ou `null` (`refusDeLaDevise`).
   devise: number | null
   libelle: number | null
+  // L'en-tête de la colonne `date` dit le temps universel (BANQ-Q3, `enTeteEnTempsUniversel`) : ses dates se ramènent au
+  // jour de Paris.
+  dateEnTempsUniversel: boolean
+  // Les AUTRES colonnes que l'en-tête nomme comme une date (la date d'opération à côté de la date comptable, une jumelle en
+  // temps universel) : jamais le libellé.
+  autresDates: number[]
 }
 
 // Une ligne lue comme un en-tête, ou `null` : elle nomme au moins deux colonnes, dont une de montants. À rôle répété, la
-// première colonne l'emporte ; la date comptable, nommée, l'emporte sur la date d'opération.
+// première colonne l'emporte ; la date comptable, nommée, l'emporte sur la date d'opération ; parmi les colonnes d'une même
+// date, celle que l'en-tête dit en heure locale l'emporte sur sa jumelle en temps universel (BANQ-Q3).
 function enTeteDeLaLigne(row: readonly string[], ligne: number): EnteteReconnue | null {
   const trouve: EnteteReconnue = {
     ligne, date: null, dateValeur: null, debit: null, credit: null, solde: null, montant: null, devise: null, libelle: null,
+    dateEnTempsUniversel: false, autresDates: [],
   }
+  const datesNommees: number[] = []
   let comptable: number | null = null
+  let dateLocale: number | null = null
+  let comptableLocale: number | null = null
+  let valeurLocale: number | null = null
   let reconnues = 0
   row.forEach((cellule, col) => {
     const role = roleDeLEntete(cellule)
     if (!role) return
+    if (role === 'date_comptable' || role === 'date') datesNommees.push(col)
     if (role === 'date_comptable') {
       if (comptable === null) { comptable = col; reconnues++ }
+      if (comptableLocale === null && enTeteEnHeureLocale(cellule)) comptableLocale = col
       return
     }
+    if (role === 'date' && dateLocale === null && enTeteEnHeureLocale(cellule)) dateLocale = col
+    if (role === 'date_valeur' && valeurLocale === null && enTeteEnHeureLocale(cellule)) valeurLocale = col
     const cle = role === 'date_valeur' ? 'dateValeur' : role
     if (trouve[cle] === null) { trouve[cle] = col; reconnues++ }
   })
-  if (comptable !== null) trouve.date = comptable
+  if (dateLocale !== null) trouve.date = dateLocale
+  if (valeurLocale !== null) trouve.dateValeur = valeurLocale
+  if (comptable !== null) trouve.date = comptableLocale ?? comptable
+  if (trouve.date !== null) trouve.dateEnTempsUniversel = enTeteEnTempsUniversel(row[trouve.date] ?? '')
+  trouve.autresDates = datesNommees.filter((c) => c !== trouve.date)
   return reconnues >= 2 && (trouve.montant !== null || trouve.debit !== null || trouve.credit !== null) ? trouve : null
 }
 
@@ -369,7 +456,7 @@ export function refusDeLaDevise(rows: string[][], donnees: readonly string[][]):
   if (entete?.devise == null || entete.date === null) return null
   const col = entete.devise
   for (const row of donnees) {
-    if (!parseDateBancaire(row[entete.date] ?? '')) continue
+    if (!dateDeLaCellule(row[entete.date] ?? '', entete.dateEnTempsUniversel)) continue
     const devise = (row[col] ?? '').trim()
     if (devise === '' || /^(eur|euros?|€)$/i.test(devise)) continue
     return `La colonne ${col + 1} dit une autre monnaie que l’euro (« ${devise.slice(0, 12)} ») : le relevé d’un compte tenu en `
@@ -447,7 +534,8 @@ export function detectColumnMapping(rows: string[][]): DetectionDesColonnes {
     ?? scores.reduce((best, s) => (s.dateHits > (best?.dateHits ?? 0) ? s : best), null as Score | null)?.col ?? 0
   // Les lignes d'opérations : celles qui suivent l'en-tête, et qui portent une date.
   const donnees = (entete ? rows.slice(entete.ligne + 1, entete.ligne + 31) : echantillon)
-    .filter((r) => isFullDate((r[colDate] ?? '').trim()))
+    .filter((r) => isFullDate((r[colDate] ?? '').trim())
+      || (entete?.dateEnTempsUniversel === true && dateUniverselleAuJourDeParis(r[colDate] ?? '') !== null))
   const exclues = new Set([colDate, entete?.dateValeur, entete?.solde].filter((c): c is number => c != null))
   const candidates = scores.filter((s) => !exclues.has(s.col) && s.montantHits > 0)
   const lu = (r: string[], c: number) => parseMontantBancaire((r[c] ?? '').trim())
@@ -498,7 +586,8 @@ export function detectColumnMapping(rows: string[][]): DetectionDesColonnes {
 
   const colLibelle = (entete?.libelle != null && entete.libelle !== colDate && !utilisees.includes(entete.libelle) && entete.libelle !== colSolde
     ? entete.libelle : null) ?? scores
-    .filter((s) => s.col !== colDate && s.col !== entete?.dateValeur && !utilisees.includes(s.col) && s.col !== colSolde)
+    .filter((s) => s.col !== colDate && s.col !== entete?.dateValeur && !utilisees.includes(s.col) && s.col !== colSolde
+      && !(entete?.autresDates ?? []).includes(s.col))
     .reduce((best, s) => (s.densiteTexte > (best?.densiteTexte ?? -1) ? s : best), null as Score | null)?.col ?? Math.min(2, nbColonnes - 1)
 
   // En-tête : une ligne qui nomme les colonnes en est un ; sinon, si la toute première ligne ne ressemble pas elle-même à
