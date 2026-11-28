@@ -1787,7 +1787,7 @@ begin
       'OK', ''],
     -- Son chemin la suit : depuis CFCS-Q1 (`chemin_dans_son_dossier`, préparée), le premier segment du chemin d'une pièce est
     -- son dossier (`pieces_storage_path_dans_son_dossier`) ; le pas passe dans les deux états. Depuis SECU4-Q2
-    -- (`ni_piece_ni_document_ne_change_de_dossier`, préparée), aucune pièce ne change plus de dossier : la garde de la caisse la
+    -- (`ni_piece_ni_document_ne_change_de_dossier`, en production, 263), aucune pièce ne change plus de dossier : la garde de la caisse la
     -- laisse passer, puis celle du dossier, qui tire en DERNIER, la refuse sous ses mots — que le pas admet, et seulement eux ;
     -- un refus de la garde de la caisse, qui tire avant, le ferait virer au rouge dans les deux états.
     array['controle4', '214g. MUTATION : une pièce qu''aucun paiement ne cite change de dossier (SECU4-Q2 en base : la garde de la caisse la laisse passer, la règle du dossier la refuse)', 'chef', $q$do $x$ begin update pieces set dossier_id = '{W8}', storage_path = '{W8}/essai-qo.pdf' where id = '{QO}';

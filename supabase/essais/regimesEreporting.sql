@@ -403,7 +403,7 @@ begin
     array['controle', '101b. même reprise : son écart reste dans l''histoire de son dossier', 'postgres', $q$update pieces_ecartees_ereporting set retire_le = now() where id = '{E1}'; update pieces set dossier_id = '{A}' where id = '{P1}'$q$,
       '23514', 'Cette pièce a été écartée de l''e-reporting : elle ne change plus de dossier.'],
     -- Son chemin la suit : depuis CFCS-Q1 (`chemin_dans_son_dossier`, préparée), le premier segment du chemin d'une pièce est
-    -- son dossier ; le pas passe dans les deux états. Depuis SECU4-Q2 (`ni_piece_ni_document_ne_change_de_dossier`, préparée),
+    -- son dossier ; le pas passe dans les deux états. Depuis SECU4-Q2 (`ni_piece_ni_document_ne_change_de_dossier`, en production, 263),
     -- aucune pièce ne change plus de dossier : la garde de la pièce écartée la laisse passer, puis celle du dossier, qui tire en DERNIER, la
     -- refuse sous ses mots — que le pas admet, et seulement eux ; un refus de la garde d'avant le ferait virer au rouge dans
     -- les deux états.

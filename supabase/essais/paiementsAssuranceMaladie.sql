@@ -17,7 +17,7 @@
 -- obligatoire et un indu écrit sans régularisation, refusés —, et l'organisme complémentaire (BOR-Q5 (B), BORQ5-Q1 (A)) —
 -- nommé à côté du non dit, refusé sur la part obligatoire, à onze chiffres, en texte, ou absent de la forme ; de la clé du
 -- conflit et de « rien de neuf ». Depuis le 27/11/2026 (NOE4R-Q1 (A), la migration `periode_des_imports_assurance_maladie`,
--- préparée) : les étapes 24 et 72, qui lisent la période d'un import dont des paiements étaient déjà en base, attendent la règle
+-- en production depuis le 28/11/2026, 262) : les étapes 24 et 72, qui lisent la période d'un import dont des paiements étaient déjà en base, attendent la règle
 -- que la base porte — celle de tout le fichier sans la migration, celle des seuls paiements insérés avec elle (le marqueur
 -- `NOE4R-Q1` du corps de la fonction d'import) ; le reste de la règle : periodeDesImportsAssuranceMaladie.sql.
 --

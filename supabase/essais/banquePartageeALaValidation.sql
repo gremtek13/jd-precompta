@@ -1,5 +1,6 @@
 -- ESSAI DU FILET DE LA BANQUE PARTAGÉE À LA VALIDATION (ligne 26.6, MCBR2-Q2 ; migration `banque_partagee_a_la_validation`,
--- préparée le 27/11/2026, supabase/preparees/20261127231000_banque_partagee_a_la_validation.sql). SUR UNE RÉPLIQUE SEULEMENT :
+-- en production depuis le 28/11/2026, 264, par l'outil : supabase/schema/20261128112707_banque_partagee_a_la_validation.sql).
+-- SUR UNE RÉPLIQUE SEULEMENT :
 -- il crée des dossiers, des comptes bancaires, des relevés et des exercices validés fictifs, simule la fin de la transaction en
 -- rendant les contraintes immédiates, et falsifie la fonction et le déclencheur du filet. Joué ENTIER, en une transaction qui
 -- s'annule (`begin` … `rollback`), par psql, sans `-1` :

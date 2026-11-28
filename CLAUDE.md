@@ -278,8 +278,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   LECTEUR DU CABINET », « CFCS-Q1 : LE CHEMIN D'UN FICHIER DANS SON DOSSIER, EN BASE ».
 - **Une table que le CLIENT écrit** liste ses droits un par un (`piece_commentaires`) ; une parole datée ne se réécrit
   pas (aucune policy `UPDATE`).
-- **Ni une pièce ni un document ne change de dossier, pour tout auteur** (SECU4-Q2 (B), préparée le 27/11/2026, par l'outil) : une garde
-  qui ne lit rien, la DERNIÈRE des BEFORE de sa table, après celles qui disent ce qui cite la pièce → « SECU4-Q2 ET MCBR2-Q2 ».
+- **Ni une pièce ni un document ne change de dossier, pour tout auteur** (SECU4-Q2 (B), en production depuis le 28/11/2026, 263, par
+  l'outil) : une garde qui ne lit rien, la DERNIÈRE des BEFORE de sa table, après celles qui disent ce qui cite la pièce → « SECU4-Q2 ET
+  MCBR2-Q2 », « TROIS MIGRATIONS EN PRODUCTION (262 À 264) ».
 - **Edge Functions auto-porteuses** : aucun import de `src/` ; une logique partagée est COPIÉE entre des bornes
   `── DÉBUT/FIN …`, gardée par un test qui l'extrait, la transpile et l'exécute contre `src/lib`, jamais l'une contre
   l'autre → « Une Edge Function auto-portée duplique du code ».
@@ -504,7 +505,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Proposition de catégorie** : à éprouver par un premier clic réel du cabinet.
 - **La répétition générale des migrations préparées**, refaite à 261 le 28/11/2026 : les 21 s'appliquent seules, ensemble et en
   chaîne, retours compris, e7a refuse (REPET-Q1) ; toute garde de suppression a sa ligne au contrôle 141 de `validationExercice.sql` ;
-  tableau et ordre de collage : `docs/conceptions/60-…` → « LES TROIS PRÉPARÉES D'APRÈS LA RÉPÉTITION, RÉPÉTÉES SEULES ET EN CHAÎNE ».
+  trois en production depuis (262 à 264, NOE4R-Q1, SECU4-Q2, MCBR2-Q2, par l'outil), les 18 autres s'appliquent encore seules sur 264 ;
+  tableau et ordre de collage : `docs/conceptions/60-…` → « LES TROIS PRÉPARÉES D'APRÈS LA RÉPÉTITION, RÉPÉTÉES SEULES ET EN CHAÎNE »,
+  « TROIS MIGRATIONS EN PRODUCTION (262 À 264) ».
 - **En production le 15/11/2026, neuf migrations (218 → 227)**, leurs drapeaux levés : le 468 sur le relevé (PC4Q2-Q1), une
   reprise retient la trésorerie (A8B-Q3), le registre d'une facture reprise part de ce que sa pièce citée a reçu
   (A8Q5Q3-Q2), l'auteur d'une connexion de plateforme (B4RS-Q1 ; `plateforme-agreee` déployée, v14), le
@@ -578,9 +581,10 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   du PDF des paiements (attend une page, BOR6-Q2), un premier import réel** → « NOE3, NOE5 ET BOR3 EN PRODUCTION ». Le rangement de
   l'état des paiements (27/11/2026, `lib/etatDesPaiementsAssuranceMaladie.ts`, pur, sans appelant) : un état par journée et par
   organisme, rangé ou écarté ENTIER (total imprimé confronté ; aide en `forfait`, indu en régularisation ; versement sans facture
-  d'une complémentaire écarté), sa sortie admise par `refusDeLImport` → « LE RANGEMENT DE L'ÉTAT DES PAIEMENTS ». Préparées le 27/11/2026 : la
-  période d'un import sur ses seuls paiements insérés, les rejets ceux du fichier (NOE4R-Q1 (A), par l'outil) ; le remplacement d'une journée non
-  associée et sa trace, après elle (NOE4R-Q2 (B), à coller, `REMPLACEMENT_DES_JOURNEES_PREVU` baissé, NOE4RQ2-Q1 à Q4) → « NOE4R-Q1 ET NOE4R-Q2 ». NOE3 (`paiements_assurance_maladie`) ; NOE4, l'écran (17/11/2026 ; `components/PaiementsAssuranceMaladie.tsx`,
+  d'une complémentaire écarté), sa sortie admise par `refusDeLImport` → « LE RANGEMENT DE L'ÉTAT DES PAIEMENTS ». La période d'un import sur ses
+  seuls paiements insérés, les rejets ceux du fichier, en production depuis le 28/11/2026 (262, NOE4R-Q1 (A), par l'outil) ; préparé le 27/11/2026,
+  le remplacement d'une journée non associée et sa trace, après elle (NOE4R-Q2 (B), à coller, `REMPLACEMENT_DES_JOURNEES_PREVU` baissé, NOE4RQ2-Q1
+  à Q4) → « NOE4R-Q1 ET NOE4R-Q2 », « TROIS MIGRATIONS EN PRODUCTION (262 À 264) ». NOE3 (`paiements_assurance_maladie`) ; NOE4, l'écran (17/11/2026 ; `components/PaiementsAssuranceMaladie.tsx`,
   section de l'onglet Banque et de « Ma banque » : en-têtes et genres seuls, réglage vide, agrégats avant le clic, la phrase de
   NOE3-Q1 ; offerte, avec l'association de NOE5b, sur un code NAF de la division 86 ou de la liste fermée
   (47.73Z, 47.74Z, 47.78A, 49.32Z ; NOE4Q1-Q1 (B)), et, gestes compris, dès qu'un import du dossier est lu, quel que soit
@@ -1370,7 +1374,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 - **Un contrôle qui part d'un côté d'une relation ne voit pas l'autre** → « Un contrôle qui part d'un côté d'une
   relation ».
 - **Le 512 du principal partagé au 31 décembre retient la validation** (MCBR2-Q2 (A)) : un second compte non clos s'y écrit ? Chaque
-  solde se lit au relevé et leur somme fait le 512 reporté (`banque-partagee-retenue` ; filet différé préparé) → « SECU4-Q2 ET MCBR2-Q2 ».
+  solde se lit au relevé et leur somme fait le 512 reporté (`banque-partagee-retenue` ; le filet différé en base,
+  `banque_partagee_a_la_validation`, en production depuis le 28/11/2026, 264) → « SECU4-Q2 ET MCBR2-Q2 », « TROIS MIGRATIONS EN PRODUCTION
+  (262 À 264) ».
 - **Le bilan se lit depuis les soldes** (`lib/bilan.ts`, rubriques du 2033-A-SD) : aucune compensation (le sens jugé
   compte par compte et tiers par tiers), un compte non nommé est « à classer » ; la colonne N−1 est le MÊME bilan
   calculé sur N−1, jamais l'ouverture relue ; l'ouverture se confronte à la clôture précédente

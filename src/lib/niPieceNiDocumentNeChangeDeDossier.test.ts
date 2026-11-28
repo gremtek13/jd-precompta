@@ -1,17 +1,18 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { MOTS_DE_LA_REGLE_DU_DOSSIER, sansLaRegleDuDossier } from '../test/essaiSql'
 import { definitionsSql, fichiersDuSchema, fichiersPrepares } from '../test/schema'
 
-// NI UNE PIÈCE NI UN DOCUMENT NE CHANGE DE DOSSIER (SECU4-Q2 (B), décision du cabinet du 27/11/2026). La migration préparée
-// (supabase/preparees/20261127230000_ni_piece_ni_document_ne_change_de_dossier.sql) confrontée à son texte : une garde qui ne
-// lit rien, aux droits de l'appelant ; deux déclencheurs BEFORE UPDATE sans liste de colonnes, sous la condition que le dossier
+// NI UNE PIÈCE NI UN DOCUMENT NE CHANGE DE DOSSIER (SECU4-Q2 (B), décision du cabinet du 27/11/2026). La migration, en production
+// depuis le 28/11/2026 (263, par l'outil ; préparée sous 20261127230000, rangée dans l'export sous sa version d'historique, texte
+// inchangé : supabase/schema/20261128112611_ni_piece_ni_document_ne_change_de_dossier.sql), confrontée à son texte : une garde qui
+// ne lit rien, aux droits de l'appelant ; deux déclencheurs BEFORE UPDATE sans liste de colonnes, sous la condition que le dossier
 // change ; leur rang, le DERNIER des déclencheurs BEFORE de leur table, dans l'export comme dans les migrations préparées ; son
 // retour ; son essai ; et les essais d'hier dont le contrôle positif « une pièce que rien ne cite change de dossier » admet,
 // la règle en base, son refus sous ses mots — et seulement eux.
 
-const PREPAREE = readFileSync('supabase/preparees/20261127230000_ni_piece_ni_document_ne_change_de_dossier.sql', 'utf8')
+const REGLE_263 = readFileSync('supabase/schema/20261128112611_ni_piece_ni_document_ne_change_de_dossier.sql', 'utf8')
 const RETOUR = readFileSync('supabase/preparees/retour/20261127230100_retour_ni_piece_ni_document_ne_change_de_dossier.sql', 'utf8')
 const ESSAI = readFileSync('supabase/essais/niPieceNiDocumentNeChangeDeDossier.sql', 'utf8')
 const PIECE_RESTE = 'Une pièce reste dans le dossier où elle a été déposée : elle ne change pas de dossier.'
@@ -19,7 +20,7 @@ const DOCUMENT_RESTE = 'Un document reste dans le dossier où il a été dépos�
 const NOMS = { pieces: 'pieces_vers_un_autre_dossier', documents_divers: 'documents_divers_vers_un_autre_dossier' } as const
 
 describe('la garde du dossier d’une pièce ou d’un document, à son texte (SECU4-Q2)', () => {
-  const [{ definition }] = definitionsSql('garder_dossier_de_depot', [{ chemin: 'la préparée', texte: PREPAREE }])
+  const [{ definition }] = definitionsSql('garder_dossier_de_depot', [{ chemin: '263', texte: REGLE_263 }])
 
   it('elle ne lit rien et refuse sous les mots de sa table : aux droits de l’appelant, son chemin à vide', () => {
     expect(definition).toMatch(/^create function public\.garder_dossier_de_depot\(\) returns trigger\nlanguage plpgsql\nset search_path = ''\nas \$\$/i)
@@ -27,28 +28,28 @@ describe('la garde du dossier d’une pièce ou d’un document, à son texte (S
     expect(definition).not.toMatch(/\b(select|from|perform)\b/i)
     expect(definition).toContain(`raise exception '${PIECE_RESTE}' using errcode = '23514';`)
     expect(definition).toContain(`raise exception '${DOCUMENT_RESTE}' using errcode = '23514';`)
-    expect(PREPAREE).toContain('revoke all on function public.garder_dossier_de_depot() from public, anon, authenticated, service_role;')
+    expect(REGLE_263).toContain('revoke all on function public.garder_dossier_de_depot() from public, anon, authenticated, service_role;')
   })
 
   it('sa garde de fin et son retour attendent l’empreinte de son corps', () => {
     const ouverture = /\$(\w*)\$/.exec(definition) as RegExpExecArray
     const empreinte = createHash('md5').update(definition.slice(ouverture.index + ouverture[0].length)).digest('hex')
-    expect(PREPAREE).toContain(`is distinct from '${empreinte}'`)
+    expect(REGLE_263).toContain(`is distinct from '${empreinte}'`)
     expect(RETOUR).toContain(`is distinct from '${empreinte}'`)
   })
 
   it('ses deux déclencheurs : BEFORE UPDATE par ligne, SANS liste de colonnes, sous la condition que le dossier change', () => {
     for (const [table, nom] of Object.entries(NOMS)) {
-      expect(PREPAREE, table).toMatch(new RegExp(`create trigger ${nom}\\n {2}before update on public\\.${table}\\n`
+      expect(REGLE_263, table).toMatch(new RegExp(`create trigger ${nom}\\n {2}before update on public\\.${table}\\n`
         + ' {2}for each row when \\(old\\.dossier_id is distinct from new\\.dossier_id\\)\\n {2}execute function public\\.garder_dossier_de_depot\\(\\);', 'i'))
     }
-    expect(PREPAREE).not.toMatch(/before update of dossier_id on public\.(pieces|documents_divers)/i)
+    expect(REGLE_263).not.toMatch(/before update of dossier_id on public\.(pieces|documents_divers)/i)
   })
 
   it('par l’outil : ni retrait, ni vidage, ni barre oblique inverse ; aucune fonction remplacée', () => {
-    expect(PREPAREE).not.toMatch(/\b(drop|delete|truncate)\b/i)
-    expect(PREPAREE).not.toContain('\\')
-    expect(PREPAREE).not.toMatch(/create or replace/i)
+    expect(REGLE_263).not.toMatch(/\b(drop|delete|truncate)\b/i)
+    expect(REGLE_263).not.toContain('\\')
+    expect(REGLE_263).not.toMatch(/create or replace/i)
   })
 })
 
@@ -71,6 +72,17 @@ describe('le rang : le dernier des déclencheurs BEFORE de sa table, dans l’ex
     const apres = poses.filter((p) => (p.table === 'pieces' || p.table === 'documents_divers')
       && p.nom !== NOMS[p.table] && p.nom > NOMS[p.table])
     expect(apres).toEqual([])
+  })
+})
+
+describe('la migration, rangée (263)', () => {
+  it('rangée sous sa version d’historique, texte inchangé ; plus rien d’elle dans les préparées', () => {
+    // L'empreinte de la ligne d'historique, sans le saut de ligne final : celle que la production rend.
+    const sansFin = REGLE_263.replace(/\n$/, '')
+    expect(sansFin.length).toBe(12688)
+    expect(createHash('md5').update(sansFin).digest('hex')).toBe('4718f04c2fa187e229cfbcf9652d1698')
+    expect(readdirSync('supabase/preparees').some((f) => /_ni_piece_ni_document_ne_change_de_dossier\.sql$/.test(f))).toBe(false)
+    expect(fichiersPrepares().some(({ texte }) => /create\s+(?:or\s+replace\s+)?function\s+public\.garder_dossier_de_depot\b/i.test(texte))).toBe(false)
   })
 })
 

@@ -28,7 +28,7 @@ export function etapesDe(essai: string): Etape[] {
 }
 
 // LA RÈGLE DU DOSSIER D'UNE PIÈCE OU D'UN DOCUMENT (SECU4-Q2, migration `ni_piece_ni_document_ne_change_de_dossier`, préparée
-// le 27/11/2026). Un contrôle positif qui change le dossier d'une pièce ou d'un document s'écrit pour les deux états de la règle :
+// le 27/11/2026, en production depuis le 28/11/2026, 263). Un contrôle positif qui change le dossier d'une pièce ou d'un document s'écrit pour les deux états de la règle :
 // son instruction dans un bloc qui n'admet que le refus de la règle, sous ses mots, et seulement eux. La garde de sa relation tirant
 // avant la règle, ce que la base a répondu est celui de l'instruction seule, telle qu'on l'écrivait avant : le rejeu la lit ainsi.
 // Un bloc de cette forme qui admettrait d'autres mots lève — il pourrait taire un refus de la garde jugée.

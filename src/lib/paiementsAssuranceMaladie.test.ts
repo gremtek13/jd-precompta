@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -212,7 +213,8 @@ describe('le conflit et « rien de neuf », avant le clic (les étapes 23 à 25 
 })
 
 describe('la période d’un import : ses seuls paiements insérés (NOE4R-Q1 (A), la migration `periode_des_imports_assurance_maladie`)', () => {
-  // La migration se lit là où elle est : préparée, ou rangée dans l'export le jour de son application.
+  // La migration se lit là où elle est : préparée, ou rangée dans l'export le jour de son application — rangée depuis le
+  // 28/11/2026 (262, par l'outil ; préparée sous 20261127215000).
   const q1 = ['preparees', 'schema'].map((d) => resolve(process.cwd(), `supabase/${d}`))
     .flatMap((d) => readdirSync(d).filter((n) => /^\d{14}_periode_des_imports_assurance_maladie\.sql$/.test(n)).map((n) => `${d}/${n}`))
   const texteQ1 = q1.length === 1 ? readFileSync(q1[0], 'utf8') : ''
@@ -236,6 +238,14 @@ describe('la période d’un import : ses seuls paiements insérés (NOE4R-Q1 (A
     expect(insertion).toContain('(p_import #>> \'{rejets,nombre}\')::numeric::integer, (p_import #>> \'{rejets,montant_centimes}\')::numeric::bigint')
     // Hier (l'export de NOE3), la période se prenait sur tout le fichier : l'insertion de l'import n'avait aucun filtre.
     expect(insertionDe(corpsDe(texteDeLaMigration))).not.toContain('where not exists')
+  })
+
+  it('rangée sous sa version d’historique, texte inchangé (262, par l’outil)', () => {
+    expect(q1.map((c) => c.replace(/^.*\/supabase\//, ''))).toEqual(['schema/20261128112518_periode_des_imports_assurance_maladie.sql'])
+    // L'empreinte de la ligne d'historique, sans le saut de ligne final : celle que la production rend.
+    const sansFin = texteQ1.replace(/\n$/, '')
+    expect(sansFin.length).toBe(13797)
+    expect(createHash('md5').update(sansFin).digest('hex')).toBe('7cc09cb0d5836d4b1338624f007ed983')
   })
 
   it('un import qui n’insère rien se refuse toujours, AVANT l’écriture de l’import ; les refus d’hier sont les mêmes, sous les mêmes mots', () => {

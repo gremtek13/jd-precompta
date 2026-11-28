@@ -17,7 +17,7 @@
 --   3. LA PIÈCE, de même ; et le nul que la clé étrangère écrit à la suppression d'un sous-dossier passe ; une ligne qui change
 --      de dossier change aussi de chemin (2g, 2h, 3g) : le chemin d'une ligne commence par son dossier depuis CFCS-Q1
 --      (`chemin_dans_son_dossier`, 238, en production le 17/11/2026, après l'écriture de cet essai ; reprise le 27/11/2026) —
---      SECU4-Q2 en base (`ni_piece_ni_document_ne_change_de_dossier`, préparée), aucune ligne ne change plus de dossier : la
+--      SECU4-Q2 en base (`ni_piece_ni_document_ne_change_de_dossier`, en production, 263), aucune ligne ne change plus de dossier : la
 --      garde la laisse passer, puis la règle du dossier, qui tire en dernier, la refuse sous ses mots (2g, 2h, 3g le disent
 --      dans les deux états) ;
 --   4. LE SOUS-DOSSIER : qui range un document ou une pièce ne change pas de dossier, au chef comme au propriétaire ; vide, il
@@ -54,7 +54,7 @@ declare
   document_hors constant text := 'Le sous-dossier d''un document est un sous-dossier de son dossier.';
   piece_hors constant text := 'Le sous-dossier d''une pièce est un sous-dossier de son dossier.';
   occupe constant text := 'Ce sous-dossier range des documents ou des pièces de son dossier : il ne change pas de dossier.';
-  -- SECU4-Q2 (`ni_piece_ni_document_ne_change_de_dossier`, préparée) : la règle du dossier, en base ou non, et ses mots.
+  -- SECU4-Q2 (`ni_piece_ni_document_ne_change_de_dossier`, en production, 263) : la règle du dossier, en base ou non, et ses mots.
   depot constant boolean := to_regprocedure('public.garder_dossier_de_depot()') is not null;
   piece_reste constant text := 'Une pièce reste dans le dossier où elle a été déposée : elle ne change pas de dossier.';
   document_reste constant text := 'Un document reste dans le dossier où il a été déposé : il ne change pas de dossier.';
@@ -125,7 +125,7 @@ begin
         $q$update documents_divers set sous_dossier_id = '{SA}' where id = '{DOA}';$q$, 'chef',
         $q$update documents_divers set dossier_id = '{DB}' where id = '{DOA}';$q$,
         null, '23514', document_hors),
-      -- 2g, 2h et 3g, SECU4-Q2 en base (`ni_piece_ni_document_ne_change_de_dossier`, préparée) : aucune ligne ne change plus de
+      -- 2g, 2h et 3g, SECU4-Q2 en base (`ni_piece_ni_document_ne_change_de_dossier`, en production, 263) : aucune ligne ne change plus de
       -- dossier. La garde du sous-dossier, qui tire avant, la laisse passer, puis la règle du dossier la refuse sous ses mots :
       -- les pas les attendent, et un refus de la garde du sous-dossier les ferait virer au rouge dans les deux états.
       (9, '2g. … il y passe avec un sous-dossier de DB, dans la même mise à jour : accepté (SECU4-Q2 en base : la garde le laisse passer, la règle du dossier le refuse)',

@@ -1,6 +1,7 @@
 -- RETOUR ARRIÈRE DE `periode_des_imports_assurance_maladie` (conception 53, § 14.1 ; NOE4R-Q1 (A)) — PAR L'OUTIL : aucun mot
--- de retrait dans ce texte. La migration : supabase/preparees/20261127215000_periode_des_imports_assurance_maladie.sql
--- (préparée le 27/11/2026) ; le récit : HISTORIQUE.md, « 27/11/2026 — NOE4R-Q1 ET NOE4R-Q2 ».
+-- de retrait dans ce texte. La migration : supabase/schema/20261128112518_periode_des_imports_assurance_maladie.sql (en
+-- production depuis le 28/11/2026, 262, par l'outil ; préparée sous 20261127215000) ; le récit : HISTORIQUE.md, « 27/11/2026 —
+-- NOE4R-Q1 ET NOE4R-Q2 », puis « TROIS MIGRATIONS EN PRODUCTION (262 À 264) ».
 --
 -- L'ORDRE : D'ABORD le retour de `remplacement_des_journees_assurance_maladie` (NOE4R-Q2), s'il est en base — sa fonction appelle
 -- celle-ci et sa garde de tête en exige le corps —, PUIS ce texte. Aucun drapeau à baisser : l'écran ne dit rien que la règle de

@@ -19,7 +19,7 @@
 --         fait pas le 512000, le principal sans relevé — l'appel rend, la fin de la transaction refuse, aux mots de
 --         `ouverture_eclatee_attendue` ;
 --   OS-C. hors de ce seul cas, 2025 se valide comme hier : le second compte clos en 2025, ou qui ne tient son 512 qu'en 2027 ;
---         un dossier à un seul compte, son relevé en écart — MCBR2-Q2 en base (`banque_partagee_a_la_validation`, préparée), le
+--         un dossier à un seul compte, son relevé en écart — MCBR2-Q2 en base (`banque_partagee_a_la_validation`, en production, 264), le
 --         second compte de 2027, qui partage le 512000 au 31/12/2025 sans relevé, se refuse par le filet de la banque partagée
 --         (OS-C2 le dit dans les deux états), et le jeu porte les relevés de décembre 2024, qui font le 512000 que 2024 reporte ;
 --   OS-D. qui est jugé : la ligne qu'insère le propriétaire (comme `valider_exercice`, en definer) ; jamais celle que la
@@ -92,7 +92,7 @@ declare
   verif_2025 text;
   base text;
   releves_2024 text;
-  -- MCBR2-Q2 (`banque_partagee_a_la_validation`, préparée) : le filet de la banque partagée, en base ou non.
+  -- MCBR2-Q2 (`banque_partagee_a_la_validation`, en production, 264) : le filet de la banque partagée, en base ou non.
   partagee constant boolean := to_regprocedure('public.garder_banque_partagee_a_la_validation()') is not null;
   bonne jsonb;
   attendu text;
@@ -146,7 +146,7 @@ begin
       values ('{D}', '{COMPTE}', '{FICHIER}', {SOLDE}, {SOLDE}, 0, 0, true, '2025-12-01', '2025-12-31');$q$;
   releve := replace(releve, '{D}', d);
   -- Les relevés de décembre 2024, qui font les 1 250 € que 2024 reporte au 512000. Depuis MCBR2-Q2 (`banque_partagee_a_la_validation`,
-  -- préparée), la ligne de 2024 que le jeu insère sous le propriétaire se juge aussi à la fin de la transaction : le second compte
+  -- en production, 264), la ligne de 2024 que le jeu insère sous le propriétaire se juge aussi à la fin de la transaction : le second compte
   -- partage le 512000 au 31/12/2024. Sans ce filet, ces relevés ne disent rien de 2025 (ils ne couvrent pas son 31 décembre).
   releves_2024 := replace(replace(replace(replace(releve, '{COMPTE}', p), '{FICHIER}', 'essai_mcbr2_p_2024.csv'), '{SOLDE}', '1000'), '2025-12-', '2024-12-')
     || replace(replace(replace(replace(releve, '{COMPTE}', s), '{FICHIER}', 'essai_mcbr2_s_2024.csv'), '{SOLDE}', '250'), '2025-12-', '2024-12-');

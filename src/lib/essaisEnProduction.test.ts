@@ -361,7 +361,7 @@ describe('les essais de la base, rejoués en production', () => {
     // la garde ESSAI_HORS_REPLIQUE ; son compagnon, remplacementDesJourneesAssuranceMaladie.sql, se joue en production (aucune
     // suppression), et la lecture de la trace se rejoue partout : le bloc RJ de rls.sql.
     // Le quarante-quatrième, banquePartageeALaValidation, le 27/11/2026 (MCBR2-Q2, migration `banque_partagee_a_la_validation`,
-    // préparée) : comme celui de MCBR-Q2, il crée des dossiers, des comptes, des relevés et des exercices validés fictifs, rend les
+    // en production depuis le 28/11/2026, 264) : comme celui de MCBR-Q2, il crée des dossiers, des comptes, des relevés et des exercices validés fictifs, rend les
     // contraintes immédiates et mute la fonction et le déclencheur du filet. Son catalogue se relit partout (signature.sql) ; il ne
     // touche à aucune policy.
     // Le quarante-cinquième, honorairesRestaures, le 28/11/2026 (HR-Q1, migration `honoraires_restaures_avant_la_designation`,
@@ -566,7 +566,11 @@ describe('les essais de la base, rejoués en production', () => {
     // la famille « apres », après sa migration préparée ; 16 verdicts justes sur une copie de la réplique portée à 261, SÛR au banc.
     // Vingt-huit le même jour : `consommationsDeLAssistant` (ASSIST-Q1, `consommations_de_l_assistant`) entré dans la famille
     // « apres », après sa migration préparée ; joué sur une copie de la réplique portée à 261 (8 verdicts justes), SÛR au banc.
-    expect(cas.length).toBe(28)
+    // Vingt-six le 28/11/2026 : `periodeDesImportsAssuranceMaladie` et `niPieceNiDocumentNeChangeDeDossier` sortis (NOE4R-Q1 et
+    // SECU4-Q2 en production, 20261128112518 et 20261128112611, par l'outil ; ils ne cherchent aucun semis ni le super-utilisateur
+    // — le membre d'essai d'ESSAIS-Q1 est en production —, ils se jouent comme des essais de la production) ;
+    // `remplacementDesJourneesAssuranceMaladie` reste « apres », sa migration (NOE4R-Q2) préparée après la première.
+    expect(cas.length).toBe(26)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)
