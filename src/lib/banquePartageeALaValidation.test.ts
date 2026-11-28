@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { CompteDuReleve } from './importParCompte'
 import { REFUS_DE_L_ECLATEMENT, refusDeLaBanquePartagee, type EntreesDeLEclatement } from './ouvertureEclatee'
@@ -10,10 +10,11 @@ import { definitionsSql } from '../test/schema'
 // LE 512 DU PRINCIPAL PARTAGÉ AU 31 DÉCEMBRE, À LA VALIDATION (MCBR2-Q2 (A), décision du cabinet du 27/11/2026). Le module
 // (`refusDeLaBanquePartagee`, lib/ouvertureEclatee.ts) rejoué sur les cas de l'essai de sa migration
 // (supabase/essais/banquePartageeALaValidation.sql) — les mêmes comptes, les mêmes relevés, les mêmes refus, que l'essai attend de
-// la base mot pour mot —, et la migration préparée (supabase/preparees/20261127231000_banque_partagee_a_la_validation.sql)
+// la base mot pour mot —, et la migration (en production depuis le 28/11/2026, 264, par l'outil ; préparée sous 20261127231000,
+// rangée dans l'export sous sa version d'historique, texte inchangé : supabase/schema/20261128112707_banque_partagee_a_la_validation.sql)
 // confrontée à son texte : ses mots, son déclencheur, son rang, sa garde de tête, son retour. Données FICTIVES.
 
-const PREPAREE = readFileSync('supabase/preparees/20261127231000_banque_partagee_a_la_validation.sql', 'utf8')
+const FILET_264 = readFileSync('supabase/schema/20261128112707_banque_partagee_a_la_validation.sql', 'utf8')
 const RETOUR = readFileSync('supabase/preparees/retour/20261127231100_retour_banque_partagee_a_la_validation.sql', 'utf8')
 const RETOUR_OUVERTURE = readFileSync('supabase/preparees/retour/20261111235100_retour_ouverture_eclatee_par_compte.sql', 'utf8')
 const RETOUR_SUIVANTE = readFileSync('supabase/preparees/retour/20261127190100_retour_ouverture_suivante_a_la_validation.sql', 'utf8')
@@ -92,7 +93,7 @@ describe('le 512 du principal partagé au 31 décembre, sur les cas de l’essai
 })
 
 describe('la migration, à son texte (MCBR2-Q2)', () => {
-  const [{ definition: corps }] = definitionsSql('garder_banque_partagee_a_la_validation', [{ chemin: 'la préparée', texte: PREPAREE }])
+  const [{ definition: corps }] = definitionsSql('garder_banque_partagee_a_la_validation', [{ chemin: '264', texte: FILET_264 }])
 
   it('ses trois refus : ceux de l’éclatement, mot pour mot, sous leur code, dans l’ordre de la recomposition', () => {
     let position = 0
@@ -119,21 +120,21 @@ describe('la migration, à son texte (MCBR2-Q2)', () => {
   })
 
   it('son déclencheur : de contrainte, différé, sa condition sur le rôle, et il tire après celui de l’ouverture suivante (261)', () => {
-    expect(PREPAREE).toMatch(new RegExp('create constraint trigger exercices_valides_releves_de_la_banque_partagee\\n {2}after insert on public\\.exercices_valides\\n'
+    expect(FILET_264).toMatch(new RegExp('create constraint trigger exercices_valides_releves_de_la_banque_partagee\\n {2}after insert on public\\.exercices_valides\\n'
       + " {2}deferrable initially deferred\\n {2}for each row when \\(current_user <> 'authenticated'\\)\\n"
       + ' {2}execute function public\\.garder_banque_partagee_a_la_validation\\(\\);', 'i'))
     expect('exercices_valides_ouverture_suivante' < 'exercices_valides_releves_de_la_banque_partagee').toBe(true)
-    expect(PREPAREE).toContain('revoke all on function public.garder_banque_partagee_a_la_validation() from public, anon, authenticated, service_role;')
+    expect(FILET_264).toContain('revoke all on function public.garder_banque_partagee_a_la_validation() from public, anon, authenticated, service_role;')
     // Ni retrait ni vidage : par l'outil.
-    expect(PREPAREE).not.toMatch(/\b(drop|delete|truncate)\b/i)
-    expect(PREPAREE).not.toContain('\\')
+    expect(FILET_264).not.toMatch(/\b(drop|delete|truncate)\b/i)
+    expect(FILET_264).not.toContain('\\')
   })
 
   it('sa garde de tête attend le corps de `soldes_des_comptes_au_trente_et_un` que porte l’export (258)', () => {
     const [{ definition }] = definitionsSql('soldes_des_comptes_au_trente_et_un', [{ chemin: '258', texte: OUVERTURE_ECLATEE }])
     const ouverture = /\$(\w*)\$/.exec(definition) as RegExpExecArray
     const empreinte = createHash('md5').update(definition.slice(ouverture.index + ouverture[0].length)).digest('hex')
-    expect(PREPAREE).toContain(`is distinct from '${empreinte}' then`)
+    expect(FILET_264).toContain(`is distinct from '${empreinte}' then`)
   })
 
   it('les retours : le sien retire le déclencheur et la fonction ; ceux de l’ouverture éclatée (258) et de l’ouverture suivante (261) l’attendent', () => {
@@ -143,6 +144,14 @@ describe('la migration, à son texte (MCBR2-Q2)', () => {
       expect(retour).toContain("if to_regprocedure('public.garder_banque_partagee_a_la_validation()') is not null then")
       expect(retour.indexOf('garder_banque_partagee_a_la_validation')).toBeLessThan(retour.search(/^drop /im))
     }
+  })
+
+  it('la migration est rangée sous sa version d’historique, texte inchangé (264, par l’outil)', () => {
+    // L'empreinte de la ligne d'historique, sans le saut de ligne final : celle que la production rend.
+    const sansFin = FILET_264.replace(/\n$/, '')
+    expect(sansFin.length).toBe(13509)
+    expect(createHash('md5').update(sansFin).digest('hex')).toBe('ab1d3ebb3448cc196053eeffeb0e155f')
+    expect(readdirSync('supabase/preparees').some((f) => /_banque_partagee_a_la_validation\.sql$/.test(f))).toBe(false)
   })
 
   it('l’essai : de réplique seulement, EN ATTENTE sans la migration', () => {

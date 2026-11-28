@@ -236,7 +236,7 @@ export function paiementsInseres(imp: ImportAEnvoyer, enBase: readonly PaiementE
 
 /**
  * La période que la base écrit sur l'import (NOE4R-Q1 (A), réponse du cabinet du 27/11/2026 ; la migration
- * `periode_des_imports_assurance_maladie`) : la plus ancienne et la plus récente journée comptable des seuls paiements qu'il
+ * `periode_des_imports_assurance_maladie`, en production depuis le 28/11/2026, 262) : la plus ancienne et la plus récente journée comptable des seuls paiements qu'il
  * insère (`paiementsInseres`), jamais de ceux que la base passe ; nulle quand il n'en insère aucun — la base refuse alors
  * l'import (« rien de neuf ») plutôt que de l'écrire sans période. Les rejets, eux, restent ceux du fichier.
  * paiementsAssuranceMaladie.test.ts confronte la règle au texte de la migration.

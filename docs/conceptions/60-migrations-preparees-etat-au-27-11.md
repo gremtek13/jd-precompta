@@ -1,4 +1,13 @@
-# Les migrations préparées : leur état au 28/11/2026, la production à 261
+# Les migrations préparées : leur état au 28/11/2026, la production à 264
+
+**Le 28/11/2026 au soir, trois sont en production**, par l'outil, sur l'accord du cabinet (REPET3-Q1, REPET4-Q1,
+NOE4R-migrations, SECU4Q2-migration et MCBR2Q2-migration, toutes (A)), texte du fichier inchangé, et sorties du tableau (les
+lignes 19 ter, 19 ter a et 19 ter b), rangées dans `supabase/schema/` sous leur version : **262**,
+`periode_des_imports_assurance_maladie` (`20261128112518`, `7cc09cb0…`, 13 797 caractères) ; **263**,
+`ni_piece_ni_document_ne_change_de_dossier` (`20261128112611`, `4718f04c…`, 12 688) ; **264**, `banque_partagee_a_la_validation`
+(`20261128112707`, `ab1d3ebb…`, 13 509). Sur une copie de `replique_227` portée à 264 par l'export, les 18 préparées qui restent
+s'appliquent encore seules (ci-dessous), e7a refuse toujours. Le récit : HISTORIQUE.md, « TROIS MIGRATIONS EN PRODUCTION (262 À
+264) ».
 
 **Le 28/11/2026**, les trois préparées écrites pendant la répétition à 261 — `ni_piece_ni_document_ne_change_de_dossier`
 (SECU4-Q2), `banque_partagee_a_la_validation` (MCBR2-Q2) et `consommations_de_l_assistant` (ASSIST-Q1) — ont été jouées seules
@@ -18,6 +27,21 @@ pendant ce temps, deux sont passées en production par l'outil, texte du fichier
 `supabase/schema/` par ailleurs. Rejouée alors sur 261 : les 18 qui restent, et e7a. Le récit : HISTORIQUE.md, « 27/11/2026 —
 LA RÉPÉTITION DES MIGRATIONS PRÉPARÉES REFAITE À 261, AVEC LES QUATRE DU JOUR » ; celle du matin : « LA RÉPÉTITION DES
 MIGRATIONS PRÉPARÉES REFAITE À 254, PUIS À 255 ». La répétition n'a rien appliqué en production.
+
+## La production à 264 : les trois contrôles
+
+Une copie de `replique_227` portée à 264 par les 37 fichiers de l'export qui suivent 227, chacun avec sa ligne d'historique, et
+l'export rejoué dans une base vide (`rejouer.py` : 264 migrations, 102 objets du socle, 0 reprise ; ses neuf familles de
+`signature.sql` égales à la copie) : **dérive** 264 `0db830a08324a6d067ef6fba51b38d37`, **inventaire** 3 554
+`0ef6c24bb9ea15748de555fff2646526` (six objets de plus qu'à 261 : la garde et les deux déclencheurs de 263 ; la fonction, le
+déclencheur de contrainte et sa contrainte de 264 ; 262 ne remplace qu'un corps), **socle** 85 `585debf740c5f74f4e2669a0d4ebcc9c`
+(inchangé), égaux aux fichiers ; `signature.sql` change sur quatre familles (contraintes 1 054 `228317a7…`, déclencheurs 223
+`0d5608cc…`, fonctions 431 `cce9c9b2…`, droits des fonctions 431 `f3cd1c91…`), et les trois retours, à rebours, rendent celle de
+261. Sur la copie : `rls.sql` 297 · 1 359 · 0 · 178 sur 178, 15 EN ATTENTE, comme à 261 (aucune des trois n'y a de bloc) ;
+`restauration.sql` IDENTIQUE, 110 tables ; les 220 jeux d'essais rendent ceux de 261, hors des attentes levées sur des verdicts
+justes (`periodeDesImportsAssuranceMaladie` 11/11, `niPieceNiDocumentNeChangeDeDossier` 16/16, `banquePartageeALaValidation`
+17/17 et 8 mutations sur 8 sous les deux rôles) et des chemins que les trois changent, justes aussi (`paiementsAssuranceMaladie`
+24 et 72, `ouvertureSuivanteALaValidation` OS-C2, les contrôles 4c, 2c, 2g, 2h et 3g des essais d'hier que SECU4-Q2 retourne).
 
 ## La production à 261 : les trois contrôles
 
@@ -64,7 +88,7 @@ vit dans la grappe, se pose ou se remet à zéro selon la base que l'on juge.
 
 ## Le tableau
 
-| Ordre | Préparée | md5 · caractères | Ce qu'elle remplace, ce qu'elle pose | Mode | Après | Drapeau(x) | Retenue par | Seule, sur 261 | En chaîne (d1) |
+| Ordre | Préparée | md5 · caractères | Ce qu'elle remplace, ce qu'elle pose | Mode | Après | Drapeau(x) | Retenue par | Seule, sur 261 (s'applique aussi sur 264) | En chaîne (d1) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 5 | `20261107140000_trois_cases_de_l_acces` (B1) | `d5edd62c` · 22 148 | remplace `changer_droits_acces`, `client_du_dossier`, `droits_sur_le_dossier`, `tracer_les_droits` (les cases « Achats », « Notes de frais », « Documents ») | par l'outil | — (P1-trace, C4a en production) | `TROIS_CASES_EXPORTEES` | **B1-Q1**, sans réponse | 16/16 | 16/16 |
 | 6 | `20261111234000_documents_et_demandes` (B2) | `89e1cdb7` · 56 317 | pose cinq tables et le seau `documents-cabinet` | par l'outil | 5 | `DOCUMENTS_ET_DEMANDES_PREVUS` | B1-Q1 (par 5), puis l'accord | 81/81 ; sa suppression 17/17 | idem |
@@ -81,11 +105,8 @@ vit dans la grappe, se pose ou se remet à zéro selon la base que l'on juge.
 | 17 | `20261112235000_validation_de_l_inventaire` (INV3, hors BNC) | `39e5c3f5` · 105 135 | remplace `valider_exercice` (65df5e35…), `empreinte_exercice_forme_2`, `fichier_fige` (5e7016c0…) ; pose `inventaires_declares` | par l'outil | 13 ; avant tout autre remplaçant de `valider_exercice` (le filet de 261 ne le remplace pas) | `INVENTAIRE_PREVU`, `INVENTAIRE_EXPORTE` | INV8 | 71/71 (2 EN ATTENTE : 16), 25 sur 25 | 77/77, 26 sur 26 |
 | 18 | `20261112210000_exercices_du_dossier` (EXD2) | `8c279d73` · 32 192 | pose `exercices` et l'extension `btree_gist` | par l'outil (aucun retrait ; l'en-tête ne le dit pas) | — | `EXERCICES_DECALES_PREVUS` | EXD3 (à écrire), EXD-Q1 à Q8 ; hors de REPET-Q3 | 63/63 ; son retour garde `btree_gist` (voulu) | 63/63 |
 | 19 | `20261111241000_plan_depuis_la_balance` (PC6) | `6b6ed989` · 11 765 | remplace `enregistrer_a_nouveaux` | à coller | la levée de son drapeau et le déploiement | `PLAN_DEPUIS_LA_BALANCE_PREVU` | hors de REPET-Q3 | 26/26 | 26/26 |
-| 19 ter | `20261127215000_periode_des_imports_assurance_maladie` (NOE4R-Q1) | `7cc09cb0` · 13 797 | remplace `importer_paiements_assurance_maladie` (62b9f0f6…) : la période d'un import sur ses seuls paiements insérés | par l'outil | — (NOE3 en production) | aucun (l'écran ne dit rien que la règle décide) | rien : prête (NOE4R-Q1 (A)) | 11/11 | 11/11 |
-| 19 ter a | `20261127230000_ni_piece_ni_document_ne_change_de_dossier` (SECU4-Q2) | `4718f04c` · 12 688 | pose `garder_dossier_de_depot` (ne lit rien, aux droits de l'appelant) et deux déclencheurs BEFORE UPDATE, `pieces_vers_un_autre_dossier` et `documents_divers_vers_un_autre_dossier`, nommés pour tirer en dernier de leur table ; ne remplace rien | par l'outil | — (indépendante : les déclencheurs que 7, 8, 11 et 17 posent sur `pieces` se rangent avant les siens) | aucun | l'accord (SECU4Q2-migration) | 16/16 ; 219 jeux sur 220 identiques à 261 | 16/16 dans a, b et m |
-| 19 ter b | `20261127231000_banque_partagee_a_la_validation` (MCBR2-Q2) | `ab1d3ebb` · 13 509 | pose `garder_banque_partagee_a_la_validation` et le déclencheur de contrainte différé `exercices_valides_releves_de_la_banque_partagee`, qui tire après celui de 261 ; ne remplace pas `valider_exercice` | par l'outil | — (258 et 261 en production) ; avant ou après 17 | aucun (le préalable `banque-partagee-retenue` dit déjà le refus avant le clic) | l'accord (MCBR2Q2-migration) | 17/17, 8 sur 8, sous les deux rôles ; 218 jeux identiques | 17/17, 8 sur 8 dans a, b et m (avant et après 17) |
 | 19 ter c | `20261127232000_consommations_de_l_assistant` (ASSIST-Q1) | `92731bb6` · 19 605 | pose `consommations_de_l_assistant` (sous RLS, sans policy permissive, aucun droit aux rôles de l'API), sa garde, `consommation_de_l_assistant(p_depuis)` ; la restrictive `deux_facteurs` quand 20 est déjà là | par l'outil | — ; avant ou après 20 (la restrictive posée par la boucle de 20, ou par elle) | `CONSOMMATION_TENUE_PAR_LA_FONCTION` (l'application et `agent-comptable`, levés dans le commit qui range le fichier ; la fonction déployée avant la fusion) | l'accord, avec le déploiement de `agent-comptable` ; ASSIST1-Q1 à Q3 ne changent pas son texte | 8/8 ; sa suppression 4/4 ; `validationExercice` 250/250 avec la ligne du contrôle 141 (249/250 sans) | 8/8 et 4/4 dans a, b et m |
-| 19 quater | `20261127215500_remplacement_des_journees_assurance_maladie` (NOE4R-Q2) | `d578b16a` · 31 775 | pose `remplacements_assurance_maladie` (la trace), `remplacer_journees_assurance_maladie` ; épingle cinq fonctions à leur empreinte, dont celle de 19 ter | à coller (un `delete` dans le corps de sa fonction) | 19 ter (refusée sans elle) ; avant ou après 20 | `REMPLACEMENT_DES_JOURNEES_PREVU` | NOE4RQ2-Q1 à Q4 ; la lecture du client « Banque » présentée au cabinet | 35/35 ; sa suppression 7/7 | idem |
+| 19 quater | `20261127215500_remplacement_des_journees_assurance_maladie` (NOE4R-Q2) | `d578b16a` · 31 775 | pose `remplacements_assurance_maladie` (la trace), `remplacer_journees_assurance_maladie` ; épingle cinq fonctions à leur empreinte, dont celle de 19 ter | à coller (un `delete` dans le corps de sa fonction) | 19 ter (en production, 262 ; refusée sans elle) ; avant ou après 20 | `REMPLACEMENT_DES_JOURNEES_PREVU` | NOE4RQ2-Q1 à Q4 ; la lecture du client « Banque » présentée au cabinet | 35/35 ; sa suppression 7/7 | idem |
 | 20 | `20261107160000_deux_facteurs_exiges` (C7) | `42141f44` · 33 327 | pose `exigences_deux_facteurs`, `retraits_deux_facteurs`, une restrictive `deux_facteurs` par table et sur le stockage, la pré-requête de PostgREST | à coller ; retour en deux temps | en dernier | `DEUX_FACTEURS_EXIGES_EXPORTE` ; `DEUX_FACTEURS_EXIGES_EN_BASE` (quatorze Edge Functions) | SEC2-Q1 : après le MVP | 42/42, 15 sur 15 | idem |
 | — | `20261107120000_facture_internationale` (e7a) | `9ba1c647` · 82 246 | remplace `enregistrer_facture`, `garder_factures_validees` | à coller | — | `FACTURE_INTERNATIONALE_EXPORTEE` | **REPET-Q1 (B)** : rebasée à son collage, après le MVP | REFUSE (sa garde vise le corps d'`enregistrer_facture` d'`acomptes_des_devis`) | hors de la chaîne |
 
@@ -183,32 +204,34 @@ revient à 297 · 1 359 · 0 · 178 ; en n3 et n4, la signature d'avant entière
 `niPieceNiDocumentNeChangeDeDossier` et `consommationsDeLAssistant` SÛRS au bout de m et de n3 (et `periodeDesImportsAssuranceMaladie`
 en n3), `validationExercice` SÛR à 261 et avec 19 ter c seule.
 
-## L'ordre de collage recommandé (la production à 261)
+## L'ordre de collage recommandé (la production à 264)
 
-1. **`periode_des_imports_assurance_maladie`** (19 ter), prête, par l'outil : rien d'autre ne l'attend ni ne la retient. Après
-   elle (262) : socle 85 `585debf7…` et inventaire 3 548 `c69af6cf…` inchangés (elle ne remplace qu'un corps), la dérive à
-   relever sous sa version ; `paiementsAssuranceMaladie` 66/66 et son essai 11/11 à rejouer en production.
-2. **Les trois de 19 ter a à c**, par l'outil, dans n'importe quel ordre entre elles (les six sont joués) et à n'importe quelle
-   place de la chaîne (a, b, m) : `ni_piece_ni_document_ne_change_de_dossier` et `banque_partagee_a_la_validation` sur l'accord du
-   cabinet (SECU4Q2-migration, MCBR2Q2-migration) ; `consommations_de_l_assistant` avec son commit — le fichier rangé dans l'export
-   sous sa version, `CONSOMMATION_TENUE_PAR_LA_FONCTION` levé dans l'application et dans `agent-comptable` — et la fonction
-   déployée depuis ce commit avant sa fusion. Après 19 ter et elles (265) : socle 85 `585debf7…` inchangé (aucune ne touche une
-   table du socle : de `documents_divers`, le socle ne porte aucun déclencheur), inventaire 3 572 `6224d8e7…` (24 objets de plus :
-   trois pour 19 ter a, trois pour 19 ter b, dix-huit pour 19 ter c), la dérive à relever sous leurs versions ; à rejouer en
-   production : `niPieceNiDocumentNeChangeDeDossier` (16/16), `consommationsDeLAssistant` (8/8), `validationExercice` (250/250, la
-   ligne du contrôle 141 comptée) et `rls.sql` (le bloc CO) ; `banquePartageeALaValidation` et
-   `consommationsDeLAssistantSuppression` sur une réplique seulement. **19 ter a avant 6 et 7** : la réponse à une demande (6),
-   le paiement déclaré et la pièce vue (7) vérifient le dossier de leur pièce à leur insertion seulement, et aucune garde de 6 ou
-   de 7 ne retient ensuite la pièce ; sans la règle, elle changerait encore de dossier — sondé au bout de d1 : la pièce vue d'un
-   dossier cite alors la pièce d'un autre ; au bout de m, le refus de 19 ter a (23514).
-3. **`remplacement_des_journees_assurance_maladie`** (19 quater), à coller, après 19 ter, quand NOE4RQ2-Q1 à Q4 sont tranchées,
-   avec dans le même commit `REMPLACEMENT_DES_JOURNEES_PREVU` levé et la trace au plan de sauvegarde ; avant ou après 20 (sa
-   restrictive se pose sous condition, d3), avant ou après les trois de 19 ter a à c. Après 19 ter et elle (263) : socle 85,
-   inventaire 3 582 `ac470e3b…` ; après les trois aussi (266) : 3 606 `2a7f6b1a…` ; `validationExercice` 250/250 grâce aux lignes
-   du contrôle 141.
-4. **Puis les seize**, dans l'ordre du tableau, chacune quand ce qui la retient est levé : B1 (5) d'abord, qui retient 6 à 10 ;
+Le 28/11/2026, sur une copie de `replique_227` portée à 264 par l'export, chacune des 18 qui restent SEULE, après ses seules
+dépendances déclarées (la colonne « Après ») : elle s'applique, et une seconde application se refuse — par sa garde de tête, ou
+pour e6b, qui n'en a pas, par sa colonne déjà là ; 20 après le talon de la réplique (`auth.mfa_factors`, `auth.sessions`,
+`authenticator`), ses 123 restrictives posées ; e7a refuse (REPET-Q1 (B)) ; et `honoraires_restaures_avant_la_designation`
+(HR-Q1, préparée le 28/11/2026, hors du tableau : elle ne remplace que les deux gardes de LM7 et LM8) s'applique aussi. 19 quater
+seule sur 264 (sa garde exige le corps que 262 a posé, `a7ebd230…`) : son essai 35/35, sa suppression 7/7, `validationExercice`
+250/250, `paiementsAssuranceMaladie` 66/66 et `periodeDesImportsAssuranceMaladie` 11/11.
+
+1. **`consommations_de_l_assistant`** (19 ter c), par l'outil, avant 19 quater et les seize (REPET4-Q1 (A)), avec son commit —
+   le fichier rangé dans l'export sous sa version, `CONSOMMATION_TENUE_PAR_LA_FONCTION` levé dans l'application et dans
+   `agent-comptable` — et la fonction déployée depuis ce commit avant sa fusion. Après elle (265) : socle 85 `585debf7…` inchangé,
+   inventaire 3 572 `6224d8e7…` (dix-huit objets de plus) ; à rejouer en production : `consommationsDeLAssistant` (8/8),
+   `validationExercice` (250/250, la ligne du contrôle 141 comptée) et `rls.sql` (le bloc CO) ;
+   `consommationsDeLAssistantSuppression` sur une réplique seulement.
+2. **`remplacement_des_journees_assurance_maladie`** (19 quater), à coller, quand NOE4RQ2-Q1 à Q4 sont tranchées, avec dans le
+   même commit `REMPLACEMENT_DES_JOURNEES_PREVU` levé et la trace au plan de sauvegarde ; avant ou après 20 (sa restrictive se pose
+   sous condition, d3), avant ou après 19 ter c. Après elle seule (265) : socle 85, inventaire 3 588 `f52ea8bf…` ; après 19 ter c
+   et elle (266) : 3 606 `2a7f6b1a…` ; `validationExercice` 250/250 grâce aux lignes du contrôle 141.
+3. **Puis les seize**, dans l'ordre du tableau, chacune quand ce qui la retient est levé : B1 (5) d'abord, qui retient 6 à 10 ;
    13, 16 et 17 ensemble (INV8) ; 18 et 19 hors de REPET-Q3. **20 en dernier**, après le MVP (SEC2-Q1).
-5. **e7a** rebasée à son collage (REPET-Q1 (B)), après le MVP.
+4. **e7a** rebasée à son collage (REPET-Q1 (B)), après le MVP.
+
+Ce qu'était l'ordre à 261 : 19 ter d'abord (262), puis les trois de 19 ter a à c (dont 263 et 264), puis 19 quater — les deux
+premiers pas sont faits ; 19 ter a avant 6 et 7 aussi (la réponse à une demande, le paiement déclaré et la pièce vue ne
+vérifient le dossier de leur pièce qu'à leur insertion : sans la règle, la pièce changerait encore de dossier — sondé au bout de
+d1 ; au bout de m, le refus de 19 ter a, 23514), désormais acquis.
 
 **Au collage**, le socle se régénère au collage de 13, 14 et 15 (la ligne du brouillon, et un index chacune) et de 20 (douze
 restrictives sur les tables du socle) : 85 → 100 au bout de la chaîne, `3ccceb27…` — une instruction remplacée
@@ -222,10 +245,10 @@ touchent. L'inventaire ne nomme que des objets : la version des lignes d'histori
 - **REPET-Q1 (B)** : e7a se rebase à son collage, après le MVP.
 - **NOE4RQ2-Q1 à Q4** (19 quater) ; **SEC2-Q1** (20, après le MVP) ; **INV8** (13, 16, 17) ; **E6Q8-Q1** (12) ; **EXD-Q1 à Q8** et
   EXD3 (18) ; l'accord pour 11, 14 et 15 ; 18 et 19 hors de REPET-Q3 (B).
-- **REPET3-Q1** (posée par cette répétition) : 19 ter maintenant, par l'outil, avant les seize.
-- **SECU4Q2-migration** et **MCBR2Q2-migration** (posées le 27/11/2026) : l'accord pour 19 ter a et 19 ter b ; pour 19 ter c,
-  l'accord avec le déploiement d'`agent-comptable` (ASSIST1-Q1 à Q3 ne changent pas son texte).
-- **REPET4-Q1** (posée par la répétition du 28/11/2026) : les trois de 19 ter a à c après 19 ter, avant 19 quater et les seize.
+- **19 ter c** : l'accord avec le déploiement d'`agent-comptable` (ASSIST1-Q1 à Q3 ne changent pas son texte).
+- Tranchées le 28/11/2026, toutes (A) : **REPET3-Q1** (19 ter maintenant), **REPET4-Q1** (les trois de 19 ter a à c après 19 ter,
+  avant 19 quater et les seize), **NOE4R-migrations**, **SECU4Q2-migration** et **MCBR2Q2-migration** — 19 ter, 19 ter a et
+  19 ter b en production le soir même (262 à 264).
 
 ## Les répétitions d'avant (27/11/2026)
 

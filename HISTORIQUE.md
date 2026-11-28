@@ -55838,3 +55838,19 @@ boutons de l'état retenus, la phrase sous eux. **ELRA-Q2** : la phrase sous le 
 Quadra écrit « Perso du JJ/MM/AAAA », compté et dit avant le clic, le FEC inchangé (le test du refus récrit sur d'autres références).
 **BAL-Q1 non livré** : la copie d'`analyserEcritures` dans `agent-comptable` (hors du lot) diverge, son garde vire au rouge, et la
 génération écrit elle-même un groupe à un centime (HT lu + TVA ≠ TTC, payé au TTC) : posé au cabinet (BALQ1-Q1). Rouges avant, verts après.
+
+### 28/11/2026 — TROIS MIGRATIONS EN PRODUCTION (262 À 264)
+
+(Agent architecte, rangement ; aucun outil de la base.) Appliquées par l'outil sur l'accord du cabinet (NOE4R-migrations, REPET3-Q1,
+REPET4-Q1, SECU4Q2-migration, MCBR2Q2-migration, toutes (A)) : `periode_des_imports_assurance_maladie` (262, `20261128112518`,
+`7cc09cb0…`, 13 797 caractères, NOE4R-Q1), `ni_piece_ni_document_ne_change_de_dossier` (263, `20261128112611`, `4718f04c…`, 12 688,
+SECU4-Q2), `banque_partagee_a_la_validation` (264, `20261128112707`, `ab1d3ebb…`, 13 509, MCBR2-Q2) ; rangées dans `supabase/schema/`,
+textes inchangés ; retours, en-têtes d'essais et tests au nouveau chemin. Aucune ne touche le socle. Une copie de `replique_227`
+portée à 264 par l'export, et l'export rejoué dans une base vide (264 migrations, 102 objets du socle, 0 reprise, neuf familles
+égales) : dérive 264 `0db830a0…`, inventaire 3 554 `0ef6c24b…` (six objets de plus), socle 85 `585debf7…`, égaux aux fichiers ;
+`signature.sql` change sur quatre familles, les trois retours à rebours rendent 261. Les 220 jeux rendent ceux de 261 hors des
+attentes levées sur des verdicts justes (11/11, 16/16, 17/17 et 8 sur 8) et des chemins que SECU4-Q2 et 262 changent, justes ;
+`rls.sql` 297 · 1 359 · 0 · 178 sur 178 ; `restauration.sql` IDENTIQUE ; les treize essais modifiés (commentaires) SÛRS au banc.
+Le préalable `banque-partagee-retenue` est désormais tenu par la base (`refusDeLaValidation.test.ts` : le déclencheur et ses trois
+refus rangés, hors des « écran seul ») ; `periodeDesImportsAssuranceMaladie` et `niPieceNiDocumentNeChangeDeDossier` quittent la
+famille « apres » du banc (26 cas). Les 18 préparées qui restent s'appliquent encore seules sur 264, e7a refuse ; conception 60.

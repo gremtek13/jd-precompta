@@ -554,7 +554,7 @@ begin
       '23514', 'Cette pièce est l''exemplaire de la facture F2026-0002 : elle reste une pièce de vente — défaire d''abord la désignation.'],
     -- Une pièce qui change de dossier y emporte son chemin (78, 149, 227) : depuis CFCS-Q1 (`chemin_dans_son_dossier`,
     -- préparée), le premier segment du chemin d'une pièce est son dossier ; ces pas passent dans les deux états. Depuis SECU4-Q2
-    -- (`ni_piece_ni_document_ne_change_de_dossier`, préparée), aucune pièce ne change plus de dossier : la garde de l'exemplaire
+    -- (`ni_piece_ni_document_ne_change_de_dossier`, en production, 263), aucune pièce ne change plus de dossier : la garde de l'exemplaire
     -- (et celle de la vente d'un dossier basculé) la laisse passer, puis celle du dossier, qui tire en DERNIER, la refuse sous ses
     -- mots — que ces pas admettent, et seulement eux ; un refus d'une garde qui tire avant les ferait virer au rouge dans les
     -- deux états.

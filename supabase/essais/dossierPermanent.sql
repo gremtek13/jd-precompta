@@ -420,7 +420,7 @@ begin
     array['controle', '135. un document cité par la version courante', 'chef', $q$update documents_divers set dossier_id = '{A}' where id = '{D2}'$q$,
       '23514', 'Ce document est cité par le dossier permanent (lettre de mission) : il ne change plus de dossier, sauf avec son dossier.'],
     -- Son chemin la suit : depuis CFCS-Q1 (`chemin_dans_son_dossier`, préparée), le premier segment du chemin d'une pièce est
-    -- son dossier ; le pas passe dans les deux états. Depuis SECU4-Q2 (`ni_piece_ni_document_ne_change_de_dossier`, préparée),
+    -- son dossier ; le pas passe dans les deux états. Depuis SECU4-Q2 (`ni_piece_ni_document_ne_change_de_dossier`, en production, 263),
     -- aucune pièce ne change plus de dossier : la garde de la source citée la laisse passer, puis celle du dossier, qui tire en
     -- DERNIER, la refuse sous ses mots — que le pas admet, et seulement eux ; un refus de la garde de la source citée, qui tire
     -- avant, le ferait virer au rouge dans les deux états.

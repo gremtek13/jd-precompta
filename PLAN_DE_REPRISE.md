@@ -325,7 +325,9 @@ incompréhensible trois étapes plus loin.
    `a540bcd9…`, socle 85 `585debf7…`, inventaire 3 542 `58b4a599…`. Rejoué le même soir, SECU4-Q1 et MCBR-Q2 rangées (260,
    261) : « 261 migrations rejouées, 102 objets du socle intercalés, 6 forme(s) provisoire(s), 0 reprise(s) » en dix-sept
    secondes ; neuf familles sur neuf contre une copie portée à 261, dérive 261 `84978ecb…`, socle 85 `585debf7…`, inventaire
-   3 548 `c69af6cf…`.
+   3 548 `c69af6cf…`. Rejoué le 28/11/2026, NOE4R-Q1, SECU4-Q2 et MCBR2-Q2 rangées (262 à 264) : « 264 migrations rejouées,
+   102 objets du socle intercalés, 6 forme(s) provisoire(s), 0 reprise(s) » en une minute ; neuf familles sur neuf contre une
+   copie portée à 264, dérive 264 `0db830a0…`, socle 85 `585debf7…`, inventaire 3 554 `0ef6c24b…`.
 
    **Les pièges.**
    - **pg_net** n'existe pas dans une grappe nue, et `20260918111836` l'installe : `--doublure-pg-net` copie

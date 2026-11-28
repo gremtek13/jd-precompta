@@ -1,6 +1,6 @@
 -- NI UNE PIÈCE NI UN DOCUMENT NE CHANGE DE DOSSIER (SECU4-Q2 ; la migration `ni_piece_ni_document_ne_change_de_dossier`,
--- préparée le 27/11/2026, PAS APPLIQUÉE : supabase/preparees/20261127230000_ni_piece_ni_document_ne_change_de_dossier.sql). Le
--- récit : HISTORIQUE.md, « 27/11/2026 — SECU4-Q2 ET MCBR2-Q2 ». À rejouer après toute migration qui touche
+-- en production depuis le 28/11/2026, 263, par l'outil : supabase/schema/20261128112611_ni_piece_ni_document_ne_change_de_dossier.sql).
+-- Le récit : HISTORIQUE.md, « 27/11/2026 — SECU4-Q2 ET MCBR2-Q2 », puis « TROIS MIGRATIONS EN PRODUCTION (262 À 264) ». À rejouer après toute migration qui touche
 -- `garder_dossier_de_depot`, ou qui pose un déclencheur BEFORE sur `pieces` ou `documents_divers`. SANS LA MIGRATION (la garde
 -- absente du catalogue), il se dit EN ATTENTE.
 --

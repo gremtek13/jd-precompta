@@ -20,7 +20,7 @@ begin
   if to_regprocedure('public.garder_ouverture_suivante_a_la_validation()') is not null then
     raise exception 'Le filet de l''ouverture suivante (ouverture_suivante_a_la_validation, MCBR-Q2) est en base : son retour se colle d''abord.';
   end if;
-  -- Et celui de la banque partagée (MCBR2-Q2), préparé le 27/11/2026, qui lit `soldes_des_comptes_au_trente_et_un` à la fin de
+  -- Et celui de la banque partagée (MCBR2-Q2), en production depuis le 28/11/2026 (264), qui lit `soldes_des_comptes_au_trente_et_un` à la fin de
   -- chaque validation.
   if to_regprocedure('public.garder_banque_partagee_a_la_validation()') is not null then
     raise exception 'Le filet de la banque partagée (banque_partagee_a_la_validation, MCBR2-Q2) est en base : son retour se colle d''abord.';

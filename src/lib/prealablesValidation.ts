@@ -935,7 +935,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   // s'écrit au 512 du principal ce jour-là : `banque-au-releve`, un avertissement (MVPD7-Q2), qui chiffre aussi l'écart ici. Comme
   // `ouverture-suivante-retenue` : rien drapeau baissé, rien sur des contrôles illisibles (`releves-inconnus` retient la validation),
   // une lecture partielle s'est arrêtée plus haut, rien pour un exercice que la reprise précède. La base le refuse aussi, aux mêmes
-  // mots, une fois sa migration en base : supabase/preparees/20261127231000_banque_partagee_a_la_validation.sql.
+  // mots, depuis le 28/11/2026 (264) : supabase/schema/20261128112707_banque_partagee_a_la_validation.sql.
   if (d.comptesBancaires.etat === 'lus' && d.controlesReleves !== null && !(anneeOuverture !== null && d.annee < anneeOuverture)
     && !prealables.some((p) => p.id === 'ouverture-suivante-retenue')) {
     const refus = refusDeLaBanquePartagee({

@@ -334,8 +334,8 @@ export function detailDeLOuvertureSuivante(annee: number, role: string): string 
 // le groupe étant celui où la base écrit la banque d'un mouvement ce jour-là (`compteDeBanqueDuMouvement`). À la différence de
 // l'éclatement, un compte au solde nul ne dispense de rien ; un compte clos au plus tard le 31 décembre ne s'y écrit plus et ne
 // partage rien. Le préalable `banque-partagee-retenue` (lib/prealablesValidation.ts) le dit avant le clic, hors du cas de
-// `ouverture-suivante-retenue`, que la base dit d'abord ; la base le refuse au même calcul, une fois sa migration en base
-// (supabase/preparees/20261127231000_banque_partagee_a_la_validation.sql, le filet `garder_banque_partagee_a_la_validation`).
+// `ouverture-suivante-retenue`, que la base dit d'abord ; la base le refuse au même calcul depuis le 28/11/2026 (264 :
+// supabase/schema/20261128112707_banque_partagee_a_la_validation.sql, le filet `garder_banque_partagee_a_la_validation`).
 
 /**
  * Le refus que la validation de l'exercice `e.annee` opposerait au 512 du rôle partagé au 31 décembre — un solde qui ne se lit pas,

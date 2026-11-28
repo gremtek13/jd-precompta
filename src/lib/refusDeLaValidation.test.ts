@@ -83,8 +83,13 @@ const REFUS_DE_VALIDER_EXERCICE: Readonly<Record<string, Sort>> = {
 }
 
 const ECLATEMENT = ['ouverture-a-eclater'] as const
+// Le filet de la banque partagée (264) dit ses refus aux mots de l'éclatement ; il tire après celui de l'ouverture suivante (261),
+// qui les dit d'abord quand l'éclatement de l'exercice suivant se refuse — et le préalable `banque-partagee-retenue` se tait alors.
+const BANQUE_PARTAGEE = ['banque-partagee-retenue', 'ouverture-suivante-retenue'] as const
 // LES REFUS DES DÉCLENCHEURS DE `exercices_valides`, fonction par fonction. `ouverture_eclatee_attendue` est appelée par les
-// deux filets de l'ouverture (259, pour l'exercice validé ; 261, différé, pour le suivant).
+// deux filets de l'ouverture (259, pour l'exercice validé ; 261, différé, pour le suivant) ; le filet de la banque partagée
+// (264, différé, MCBR2-Q2) lit les soldes du 31 décembre (`soldes_des_comptes_au_trente_et_un`, qui ne refuse rien) et refuse
+// lui-même.
 const REFUS_DES_DECLENCHEURS: Readonly<Record<string, Readonly<Record<string, Sort>>>> = {
   garder_frontiere_de_la_tenue: {
     "Le module « Tenue et déclarations » n'est pas ouvert au cabinet de ce dossier : ni validation d'exercice, ni situation publiée, ni écriture libre.": { ecran: 'L’onglet Clôture, où vit la carte de validation, est du module `tenue` (`MODULE_DES_ONGLETS`) : sans lui, il ne se monte pas.' },
@@ -95,6 +100,11 @@ const REFUS_DES_DECLENCHEURS: Readonly<Record<string, Readonly<Record<string, So
     'L’écriture qui éclate l’ouverture de la banque au % n’est plus celle que les relevés du % commandent : la réécrire.': { prealables: ECLATEMENT },
   },
   garder_ouverture_suivante_a_la_validation: {},
+  garder_banque_partagee_a_la_validation: {
+    "Le solde au % du compte bancaire « % » ne se lit sur aucun de ses relevés contrôlés : importer le relevé qui finit ce jour-là, ou celui qui le couvre, avant d'éclater l'ouverture de la banque.": { prealables: BANQUE_PARTAGEE },
+    "Les relevés du compte bancaire « % » disent des soldes différents au % : l'un d'eux ne dit pas le bon, et l'ouverture de la banque ne s'éclate pas.": { prealables: BANQUE_PARTAGEE },
+    "Les soldes des relevés au % (% €) ne font pas l'ouverture du compte % (% €) : l'ouverture de la banque ne s'éclate pas entre ses comptes.": { prealables: BANQUE_PARTAGEE },
+  },
   ouverture_eclatee_attendue: {
     "L'exercice % n'a pas encore d'ouverture : elle s'écrira à la validation de l'exercice %, et l'ouverture de la banque s'éclatera ensuite entre ses comptes.": { prealables: ECLATEMENT },
     "Le solde au % du compte bancaire « % » ne se lit sur aucun de ses relevés contrôlés : importer le relevé qui finit ce jour-là, ou celui qui le couvre, avant d'éclater l'ouverture de la banque.": { prealables: ['ouverture-a-eclater', 'ouverture-suivante-retenue'] },
@@ -111,6 +121,7 @@ const DECLENCHEURS: Readonly<Record<string, SortDuDeclencheur>> = {
   'exercices_valides.frontiere_de_la_tenue': { fonction: 'garder_frontiere_de_la_tenue', refus: true },
   'exercices_valides.exercices_valides_ouverture_eclatee': { fonction: 'garder_ouverture_eclatee_a_la_validation', refus: true },
   'exercices_valides.exercices_valides_ouverture_suivante': { fonction: 'garder_ouverture_suivante_a_la_validation', refus: true },
+  'exercices_valides.exercices_valides_releves_de_la_banque_partagee': { fonction: 'garder_banque_partagee_a_la_validation', refus: true },
   'a_nouveaux._acces_avant_les_gardes': { fonction: 'acces_avant_les_gardes', raison: HORS_RLS },
   'ecritures_brouillon._acces_avant_les_gardes': { fonction: 'acces_avant_les_gardes', raison: HORS_RLS },
   'soldes_reportes._acces_avant_les_gardes': { fonction: 'acces_avant_les_gardes', raison: HORS_RLS },
@@ -146,7 +157,6 @@ const ECRAN_SEUL: Readonly<Record<string, string>> = {
   'inventaire-mal-numerote': 'Le refus d’INV3, préparée, pas en production.',
   'ouverture-sans-reprise': 'MVPD7-Q2 : la base ne confronte pas le relevé à la banque.',
   'ouverture-en-ecart': 'O33-Q1 : la confrontation de l’ouverture au bilan précédent se calcule dans l’application (lib/ouvertureConfrontee.ts).',
-  'banque-partagee-retenue': 'Son filet (`banque_partagee_a_la_validation`) est préparé, pas en production.',
   'concordance': 'La base ne recalcule pas la 2035.',
   'exclusions-2035': 'La base ne recalcule pas la 2035.',
   'postes-sans-case': 'La base ne recalcule pas la 2035.',
@@ -322,6 +332,9 @@ describe('les déclencheurs de la validation, confrontés aux préalables de l�
     // Le filet de l'exercice suivant n'a pas de refus à lui : il appelle le calcul de l'éclatement, rangé avec lui.
     expect(derniereDefinitionSql('garder_ouverture_suivante_a_la_validation')).toContain('public.ouverture_eclatee_attendue(new.dossier_id, new.annee + 1)')
     expect(derniereDefinitionSql('garder_ouverture_eclatee_a_la_validation')).toContain('public.ouverture_eclatee_attendue(new.dossier_id, new.annee)')
+    // Le filet de la banque partagée (264) lit les soldes de l'éclatement, sans son calcul, et refuse lui-même, à ses mots.
+    expect(derniereDefinitionSql('garder_banque_partagee_a_la_validation')).toContain('public.soldes_des_comptes_au_trente_et_un(new.dossier_id, new.annee)')
+    expect(derniereDefinitionSql('garder_banque_partagee_a_la_validation')).not.toContain('ouverture_eclatee_attendue')
     expect([...appelees, 'ouverture_eclatee_attendue'].sort()).toEqual(Object.keys(REFUS_DES_DECLENCHEURS).sort())
     for (const [fonction, classes] of Object.entries(REFUS_DES_DECLENCHEURS)) {
       const lus = refusDe(derniereDefinitionSql(fonction))

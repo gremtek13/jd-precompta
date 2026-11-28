@@ -12,7 +12,7 @@
 --   2. LE CÔTÉ PIÈCE : une pièce qu'une écriture libre cite ne change pas de dossier, sous la session d'un membre de l'équipe
 --      assigné aux deux dossiers (il n'est pas super-administrateur) comme pour le propriétaire hors de la RLS ; le refus nomme
 --      l'écriture de son dossier ; une pièce que rien ne cite change de dossier, avec son chemin (le contrôle positif) — SECU4-Q2
---      en base (`ni_piece_ni_document_ne_change_de_dossier`, préparée), la garde la laisse passer, puis la règle du dossier, qui
+--      en base (`ni_piece_ni_document_ne_change_de_dossier`, en production, 263), la garde la laisse passer, puis la règle du dossier, qui
 --      tire en dernier, la refuse sous ses mots (2c le dit dans les deux états) ;
 --   3. LE CÔTÉ ÉCRITURE : `enregistrer_ecriture_libre` refusait déjà la pièce d'un autre dossier (ses mots) ; la restauration du
 --      super-administrateur, qui écrit en direct, ne cite plus la pièce d'un autre dossier ni un identifiant inconnu (les mêmes
@@ -58,7 +58,7 @@ declare
   citee_par_l_ecriture constant text := 'Cette pièce est citée par l''écriture libre EL' || extract(year from (now() at time zone 'Europe/Paris'))::integer
     || '-0001 de son dossier : elle ne change pas de dossier.';
   de_son_dossier constant text := 'La pièce qu''une écriture libre cite est une pièce de son dossier.';
-  -- SECU4-Q2 (`ni_piece_ni_document_ne_change_de_dossier`, préparée) : la règle du dossier, en base ou non, et ses mots.
+  -- SECU4-Q2 (`ni_piece_ni_document_ne_change_de_dossier`, en production, 263) : la règle du dossier, en base ou non, et ses mots.
   depot constant boolean := to_regprocedure('public.garder_dossier_de_depot()') is not null;
   piece_reste constant text := 'Une pièce reste dans le dossier où elle a été déposée : elle ne change pas de dossier.';
   e record; v_code text; v_msg text; v_obs text; v_textes text[];
@@ -106,7 +106,7 @@ begin
         replace(ecrire, '{CITEE}', '{PA}'), 'proprio',
         $q$update pieces set dossier_id = '{DB}', storage_path = '{DB}/essai-secu4-pa.pdf' where id = '{PA}';$q$,
         null, '23514', citee_par_l_ecriture),
-      -- SECU4-Q2 en base (`ni_piece_ni_document_ne_change_de_dossier`, préparée) : aucune pièce ne change plus de dossier. La
+      -- SECU4-Q2 en base (`ni_piece_ni_document_ne_change_de_dossier`, en production, 263) : aucune pièce ne change plus de dossier. La
       -- garde de l'écriture libre, qui tire avant, la laisse passer, puis la règle du dossier la refuse sous ses mots : le pas les
       -- attend, et un refus de la garde de l'écriture libre le ferait virer au rouge dans les deux états.
       (5, '2c. une pièce que rien ne cite change de dossier, avec son chemin (le contrôle positif ; SECU4-Q2 en base : la garde la laisse passer, la règle du dossier la refuse)',

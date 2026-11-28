@@ -1055,6 +1055,24 @@ de plus : deux fonctions, trois déclencheurs, et la contrainte que le catalogue
 socle, 85 instructions, `585debf740c5f74f4e2669a0d4ebcc9c` (inchangé) — les trois à relever en production. Leurs retours restent
 dans `supabase/preparees/retour/` (HISTORIQUE.md, « SECU4-Q1 ET MCBR-Q2 EN PRODUCTION (260, 261) »).
 
+**En production le 28/11/2026, `20261128112518_periode_des_imports_assurance_maladie` (262),
+`20261128112611_ni_piece_ni_document_ne_change_de_dossier` (263) et `20261128112707_banque_partagee_a_la_validation` (264), par
+l'outil, sur l'accord du cabinet (NOE4R-migrations (A), SECU4Q2-migration (A), MCBR2Q2-migration (A))** : le corps
+d'`importer_paiements_assurance_maladie`, qui date un import par ses seuls paiements insérés (NOE4R-Q1) ; la garde qui ne laisse
+ni une pièce ni un document changer de dossier, pour tout auteur (une fonction, un déclencheur sur `pieces` et un sur
+`documents_divers`, SECU4-Q2) ; le filet différé de `exercices_valides` qui refuse la validation dont le 512 du principal, partagé
+au 31 décembre avec un second compte, n'est pas fait par leurs relevés (une fonction, un déclencheur de contrainte, MCBR2-Q2).
+Préparés sous `20261127215000`, `20261127230000` et `20261127231000`, les fichiers entrent ici sous leur version, texte inchangé :
+`7cc09cb0d5836d4b1338624f007ed983` (13 797 caractères), `4718f04c2fa187e229cfbcf9652d1698` (12 688) et
+`ab1d3ebb3448cc196053eeffeb0e155f` (13 509), sans le saut de ligne final, ceux des lignes d'historique. Aucune ne touche le
+socle : 262 ne remplace qu'un corps ; de `documents_divers`, table du socle, et de `pieces`, le socle ne porte aucun déclencheur ;
+`exercices_valides` n'en est pas. Les trois contrôles, égaux dans le dépôt, sur une copie de `replique_227` portée à 264 par les
+fichiers de l'export et sur l'export rejoué dans une base vide : la dérive, 264 fichiers, `0db830a08324a6d067ef6fba51b38d37` ;
+l'inventaire, 3 554 objets, `0ef6c24bb9ea15748de555fff2646526` (six de plus : deux fonctions, trois déclencheurs, et la contrainte
+que le catalogue range pour le déclencheur de contrainte ; 262 n'en ajoute aucun) ; le socle, 85 instructions,
+`585debf740c5f74f4e2669a0d4ebcc9c` (inchangé) — les trois à relever en production. Leurs retours restent dans
+`supabase/preparees/retour/` (HISTORIQUE.md, « TROIS MIGRATIONS EN PRODUCTION (262 À 264) »).
+
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 
 Elle compare les **fichiers** aux **migrations**. Elle ne dit rien de ce que les migrations

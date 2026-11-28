@@ -1,5 +1,6 @@
--- LE RETOUR DE `ni_piece_ni_document_ne_change_de_dossier` (SECU4-Q2 ; supabase/preparees/
--- 20261127230000_ni_piece_ni_document_ne_change_de_dossier.sql) — À COLLER (ses trois retraits retiennent l'outil), dans une
+-- LE RETOUR DE `ni_piece_ni_document_ne_change_de_dossier` (SECU4-Q2 ; supabase/schema/
+-- 20261128112611_ni_piece_ni_document_ne_change_de_dossier.sql, en production depuis le 28/11/2026, 263, par l'outil ; préparée
+-- sous 20261127230000) — À COLLER (ses trois retraits retiennent l'outil), dans une
 -- transaction, sur l'accord du cabinet. Il retire la garde et ses deux déclencheurs, rien d'autre ; aucune donnée. C'est un
 -- RELÂCHEMENT : une pièce ou un document que rien ne cite change de nouveau de dossier par l'API, comme avant la migration ;
 -- les gardes relation par relation, qu'elle n'a pas touchées, tiennent seules ce qu'elles tenaient. Il se refuse si la fonction

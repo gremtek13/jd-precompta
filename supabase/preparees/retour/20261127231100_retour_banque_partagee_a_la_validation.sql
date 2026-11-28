@@ -1,5 +1,5 @@
--- LE RETOUR de la migration `banque_partagee_a_la_validation` (supabase/preparees/20261127231000_…, préparée le 27/11/2026 ;
--- ligne 26.6, MCBR2-Q2).
+-- LE RETOUR de la migration `banque_partagee_a_la_validation` (supabase/schema/20261128112707_…, en production depuis le
+-- 28/11/2026, 264, par l'outil ; préparée sous 20261127231000 ; ligne 26.6, MCBR2-Q2).
 -- Il retire le déclencheur de contrainte de `exercices_valides` et sa fonction : la validation d'un exercice dont un second compte
 -- s'écrit au 512 du principal redevient celle d'hier — retenue par la base seulement l'année où l'ouverture suivante s'éclate
 -- (le filet de MCBR-Q2, 261), ailleurs par le seul préalable `banque-partagee-retenue` de l'application. DESTRUCTIF par sa forme

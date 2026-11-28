@@ -418,7 +418,8 @@ préparées, à coller dans cet ordre ; le récit : HISTORIQUE.md, « 27/11/2026
 
 ### 14.3 L'ordre, les retours, les questions
 
-- **Collage** : `periode_des_imports_assurance_maladie` (par l'outil : aucun mot de retrait), puis
+- **Collage** : `periode_des_imports_assurance_maladie` (par l'outil : aucun mot de retrait ; en production depuis le 28/11/2026,
+  262, `20261128112518`, rangée dans l'export), puis
   `remplacement_des_journees_assurance_maladie` (à coller : le retrait des paiements remplacés est un `delete` dans le corps de sa
   fonction ; sa garde de tête exige le corps de la première). Puis `REMPLACEMENT_DES_JOURNEES_PREVU` levé, les deux fichiers rangés
   dans l'export, les essais et `rls.sql` rejoués en production, les trois contrôles.
