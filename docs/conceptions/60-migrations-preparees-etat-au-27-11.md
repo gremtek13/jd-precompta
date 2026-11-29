@@ -297,3 +297,18 @@ Les trois en chaîne (l'ordre n'y change rien : aucune ne retire un objet) : 3 6
 Leurs retours : `retour/20261129123100_…`, `…121100_…`, `…122100_…` (les deux premiers retirent des colonnes ou une table : à coller,
 avec l'accord du cabinet). L'ordre de collage proposé : `version_tenue_par_la_base`, puis `sauvegardes_telechargees` (l'outil), puis
 `purges_de_minimisation` (collée) ; chaque drapeau se lève dans le commit qui range son fichier dans l'export.
+
+## Ajout du 29/11/2026 (soir) : RGPD5Q1-Q1, le message de l'import du facturé après la purge
+
+Éprouvée sur une copie de `replique_227` portée à 269 (l'export, puis `un_jour_de_forfait_pour_toute_la_chaine` et
+`sauvegardes_telechargees`) : seule, puis avant et après `purges_de_minimisation` ; elle refuse une seconde application, son retour
+rend le corps de BOR3 et son commentaire (la signature de 269) et la laisse se réappliquer. Elle ne remplace que le texte d'un refus de
+`importer_factures_assurance_maladie`, que la purge n'appelle ni ne vérifie : elle se colle dans l'un ou l'autre ordre avec elle, de
+préférence dans la même séance (son message nomme la purge). Récit : HISTORIQUE.md, « 29/11/2026 — RGPD5Q1-Q1 : LE MESSAGE DE L'IMPORT
+DU FACTURÉ APRÈS LA PURGE DES EMPREINTES ».
+
+| Préparée | Décision | md5 (sans saut final) | Octets | Voie | Inventaire après elle seule | Essai (réplique) |
+|---|---|---|---|---|---|---|
+| `20261129124000_message_de_l_import_apres_la_purge` | RGPD5Q1-Q1 (A) | `c9e690fb83de121b101c30236cc0729c` | 13562 | outil | 3 618 `014cb3b5…` (inchangé) | `facturesAssuranceMaladie.sql` 72 ; `purgesDeMinimisationSuppression.sql` 19, avec la purge |
+
+Son retour : `retour/20261129124100_…` (par l'outil : une fonction se remplace).

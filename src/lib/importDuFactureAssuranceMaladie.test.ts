@@ -1,20 +1,24 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { BordereauLu } from './bordereauDeTeletransmission'
+import { motsDuCabinet } from './espaceVentes'
 import { factureDesBordereaux } from './factureAssuranceMaladie'
 import {
   corpsDeLImportDuFacture,
   FACTURES_ASSURANCE_MALADIE_EN_BASE,
   FACTURES_ASSURANCE_MALADIE_PREVUES,
+  MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE,
   REFUS_DE_LA_FONCTION_DU_FACTURE,
   REFUS_DE_L_IMPORT_DU_FACTURE,
   refusDeLImportDuFacture,
   refusDuLotDejaImporte,
-  refusDuLotDUnImportRestaure,
+  refusDuLotDUnImportSansRegistre,
   type ImportDuFactureAEnvoyer,
 } from './importDuFactureAssuranceMaladie'
 import { entierTire, tirage } from '../test/encaissementsBatterie'
+import { definitionsSql, derniereDefinitionSql } from '../test/schema'
 
 // L'IMPORT DU FACTURÉ À L'ASSURANCE MALADIE (conception 59, BOR3) : les refus de la base, confrontés au texte de la migration
 // préparée et redits sous ses mots ; un relevé de la base rejugé à l'identique ; le corps de l'appel, tiré de BOR2, que la
@@ -68,11 +72,11 @@ describe('les mots de la base, au caractère près', () => {
     ])
   })
 
-  it('les refus de la fonction d’import : l’accès, un lot déjà importé, un import restauré, sous leurs jours', () => {
+  it('les refus de la fonction d’import : l’accès, un lot déjà importé, un import restauré (BOR3), sous leurs jours', () => {
     expect(texteDeLaMigration).toContain(`'${REFUS_DE_LA_FONCTION_DU_FACTURE.acces}'`)
     expect(refusDuLotDejaImporte(2, '2026-11-19')).toBe('Le bordereau 2 de l\'envoi a déjà été importé le 19/11/2026 : un lot ne s\'importe pas deux fois.')
     expect(texteDeLaMigration).toContain('\'Le bordereau % de l\'\'envoi a déjà été importé le % : un lot ne s\'\'importe pas deux fois.\'')
-    expect(refusDuLotDUnImportRestaure('2026-11-14')).toBe('Un import restauré, dont la sauvegarde ne porte pas le registre des lots, couvre le 14/11/2026 : le retirer d\'abord, puis réimporter ses bordereaux.')
+    expect(refusDuLotDUnImportSansRegistre('2026-11-14', false)).toBe('Un import restauré, dont la sauvegarde ne porte pas le registre des lots, couvre le 14/11/2026 : le retirer d\'abord, puis réimporter ses bordereaux.')
     expect(texteDeLaMigration).toContain('\'Un import restauré, dont la sauvegarde ne porte pas le registre des lots, couvre le % : le retirer d\'\'abord, puis réimporter ses bordereaux.\'')
   })
 
@@ -209,5 +213,102 @@ describe('le corps de l’appel, tiré de BOR2 : la base l’accepte, et il ne s
       { date_creation_lot: '2026-10-05', part: 'obligatoire', regime: 1, caisse: 691, organisme_complementaire: null, montant_centimes: 4500, nombre_de_lots: 1, nombre_de_factures: 3 },
       { date_creation_lot: '2026-10-05', part: 'complementaire', regime: null, caisse: null, organisme_complementaire: null, montant_centimes: 1200, nombre_de_lots: 1, nombre_de_factures: 3 },
     ])
+  })
+})
+
+// LE REFUS D'UN LOT SOUS UN IMPORT SANS REGISTRE, DIT JUSTE APRÈS LA PURGE DES EMPREINTES (RGPD5Q1-Q1 (A), 29/11/2026) : la
+// préparée `message_de_l_import_apres_la_purge` remplace, dans la fonction d'import de BOR3, le seul texte de ce refus — qui ne
+// parlait que d'un import restauré et proposait de le retirer puis de réimporter ses bordereaux, faux après la purge de
+// minimisation (RGPD5-Q1 (A)). Le drapeau dit si elle est dans l'export ; le module redit les mots du corps en base, l'un ou
+// l'autre ; les deux essais les attendent selon le corps en base.
+const md5 = (texte: string) => createHash('md5').update(texte, 'utf8').digest('hex')
+/** Le corps tel que la base le garde (`prosrc`) : ce qui suit le délimiteur ouvrant, les retours chariot écartés. */
+function corpsDe(definition: string): string {
+  const ouverture = /\$(\w*)\$/.exec(definition)!
+  return definition.slice(ouverture.index + ouverture[0].length).replace(/\r\n/g, '\n')
+}
+function leFichier(motif: RegExp, dossiers: readonly string[]): string {
+  const trouves = dossiers.flatMap((d) => {
+    const chemin = resolve(process.cwd(), d)
+    return existsSync(chemin) ? readdirSync(chemin).filter((n) => motif.test(n)).map((n) => resolve(chemin, n)) : []
+  })
+  expect(trouves, String(motif)).toHaveLength(1)
+  return readFileSync(trouves[0], 'utf8')
+}
+const MIGRATION_DU_MESSAGE = leFichier(/^\d{14}_message_de_l_import_apres_la_purge\.sql$/, ['supabase/preparees', 'supabase/schema'])
+const RETOUR_DU_MESSAGE = leFichier(/^\d{14}_retour_message_de_l_import_apres_la_purge\.sql$/, ['supabase/preparees/retour'])
+const ESSAI_DU_FACTURE = readFileSync(resolve(process.cwd(), ESSAIS[0]), 'utf8')
+const ESSAI_DES_PURGES = readFileSync(resolve(process.cwd(), 'supabase/essais/purgesDeMinimisationSuppression.sql'), 'utf8')
+/** Le corps de BOR3, en production depuis le 20/11/2026 ; celui que la préparée pose. */
+const CORPS_DE_BOR3 = '7a4d62773ec7914e7cc9259b3de82db2'
+const CORPS_DU_MESSAGE = '32882a0c7e7b34a069720f807e57de3d'
+/** Les mots du module en littéral SQL, tel que le corps les écrit : le jour rendu à `%`, les apostrophes doublées. */
+const enLitteral = (mots: string, jour: string) => `'${mots.replace(jour, '%').replace(/'/g, '\'\'')}'`
+
+describe('le refus d’un lot sous un import sans registre, dit juste après la purge des empreintes (RGPD5Q1-Q1 (A))', () => {
+  const avant = definitionsSql('importer_factures_assurance_maladie', [{ chemin: 'bor3', texte: texteDeLaMigration }])
+  const apres = definitionsSql('importer_factures_assurance_maladie', [{ chemin: 'message', texte: MIGRATION_DU_MESSAGE }])
+  const ancien = enLitteral(refusDuLotDUnImportSansRegistre('2026-11-14', false), '14/11/2026')
+  const neuf = enLitteral(refusDuLotDUnImportSansRegistre('2026-11-14', true), '14/11/2026')
+
+  it('le drapeau suit l’export ; le corps posé est celui de BOR3, ce seul message changé, en-tête de la fonction compris', () => {
+    const exportee = readdirSync(resolve(process.cwd(), 'supabase/schema')).some((n) => /^\d{14}_message_de_l_import_apres_la_purge\.sql$/.test(n))
+    expect(MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE).toBe(exportee)
+    expect(md5(corpsDe(derniereDefinitionSql('importer_factures_assurance_maladie'))))
+      .toBe(MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE ? CORPS_DU_MESSAGE : CORPS_DE_BOR3)
+    expect(avant).toHaveLength(1)
+    expect(apres).toHaveLength(1)
+    expect(md5(corpsDe(avant[0].definition))).toBe(CORPS_DE_BOR3)
+    expect(md5(corpsDe(apres[0].definition))).toBe(CORPS_DU_MESSAGE)
+    // Le message neuf, une fois ; rendu à l'ancien, la définition est celle de BOR3 à l'octet près (sécurité, chemin, résultat).
+    expect(corpsDe(apres[0].definition).split(neuf)).toHaveLength(2)
+    expect(corpsDe(apres[0].definition).replace(neuf, ancien)).toBe(corpsDe(avant[0].definition))
+    expect(apres[0].definition.replace(neuf, ancien)).toBe(avant[0].definition.replace('create function', 'create or replace function'))
+  })
+
+  it('la garde de tête part du corps de BOR3 et refuse une seconde application ; celle de fin relit le corps posé ; le retour rend BOR3 et son commentaire', () => {
+    const garde = /do \$garde\$([\s\S]*?)\$garde\$/.exec(MIGRATION_DU_MESSAGE)![1]
+    expect(garde).toContain(`is distinct from '${CORPS_DE_BOR3}'`)
+    expect(garde).toContain(`= '${CORPS_DU_MESSAGE}' then`)
+    expect(/do \$fin\$([\s\S]*?)\$fin\$/.exec(MIGRATION_DU_MESSAGE)![1]).toContain(`is distinct from '${CORPS_DU_MESSAGE}'`)
+    const rendu = definitionsSql('importer_factures_assurance_maladie', [{ chemin: 'retour', texte: RETOUR_DU_MESSAGE }])
+    expect(rendu).toHaveLength(1)
+    expect(md5(corpsDe(rendu[0].definition))).toBe(CORPS_DE_BOR3)
+    expect(/do \$garde\$([\s\S]*?)\$garde\$/.exec(RETOUR_DU_MESSAGE)![1]).toContain(`is distinct from '${CORPS_DU_MESSAGE}'`)
+    expect(/do \$fin\$([\s\S]*?)\$fin\$/.exec(RETOUR_DU_MESSAGE)![1]).toContain(`is distinct from '${CORPS_DE_BOR3}'`)
+    const commentaire = /comment on function public\.importer_factures_assurance_maladie\(uuid, jsonb\) is\n {2}'(?:[^']|'')*';/
+    expect(commentaire.exec(RETOUR_DU_MESSAGE)?.[0]).toBe(commentaire.exec(texteDeLaMigration)?.[0])
+    expect(commentaire.exec(MIGRATION_DU_MESSAGE)?.[0]).toContain('sans registre de ses lots (restauré d\'\'une sauvegarde, ou purgé de ses empreintes')
+    // Par l'outil : ni drop, ni truncate, ni delete, pas même en commentaire (l'outil les retient) ; ni barre oblique inverse,
+    // ni retour chariot.
+    for (const texte of [MIGRATION_DU_MESSAGE, RETOUR_DU_MESSAGE]) {
+      expect(texte).not.toMatch(/\b(drop|truncate|delete)\b/i)
+      expect(texte).not.toMatch(/[\\\r]/)
+    }
+  })
+
+  it('les mots du module sont ceux du corps en base, l’un ou l’autre, le chemin par défaut compris ; le client « Banque » les lit tels quels', () => {
+    expect(corpsDe(avant[0].definition)).toContain(ancien)
+    expect(corpsDe(apres[0].definition)).toContain(neuf)
+    expect(refusDuLotDUnImportSansRegistre('2026-11-14')).toBe(refusDuLotDUnImportSansRegistre('2026-11-14', MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE))
+    const mots = refusDuLotDUnImportSansRegistre('2024-03-15', true)
+    expect(mots).toBe('Un lot de l\'envoi, créé le 15/03/2024, tombe dans la période d\'un import sans registre de ses lots : la base ne '
+      + 'peut pas dire s\'il y est déjà, et un lot ne s\'importe pas deux fois. Si cet import a été restauré d\'une sauvegarde, qui ne '
+      + 'porte pas ce registre, il se retire, puis tous ses bordereaux se réimportent ; si ses empreintes ont été purgées, ses '
+      + 'exercices validés depuis un an au moins, il garde sa période, qui n\'accepte plus de lot.')
+    // Le remède d'hier ne se dit plus sans condition ; aucun mot du cabinet (le client « Banque » lit le refus tel que la base le rend).
+    expect(mots).not.toContain('le retirer d\'abord')
+    for (const enBase of [false, true]) expect(motsDuCabinet(refusDuLotDUnImportSansRegistre('2024-03-15', enBase))).toEqual([])
+  })
+
+  it('les essais attendent les mots du corps en base : l’étape 30 du facturé, l’un ou l’autre ; les étapes 17 à 19 des purges, après la purge', () => {
+    for (const empreinte of [CORPS_DE_BOR3, CORPS_DU_MESSAGE]) {
+      expect(ESSAI_DU_FACTURE, empreinte).toContain(`'${empreinte}'`)
+      expect(ESSAI_DES_PURGES, empreinte).toContain(`'${empreinte}'`)
+    }
+    for (const enBase of [false, true]) {
+      expect(ESSAI_DU_FACTURE).toContain(enLitteral(refusDuLotDUnImportSansRegistre('2026-11-14', enBase), '14/11/2026').replace('%', '{J-5fr}'))
+      expect(ESSAI_DES_PURGES).toContain(enLitteral(refusDuLotDUnImportSansRegistre('2024-03-15', enBase), '15/03/2024').replace('%', '15/03/2024'))
+    }
   })
 })

@@ -13,7 +13,8 @@
 -- un 7 écrit 7.0 compris ; retiré, il se réimporte ; personne — ni le cabinet, ni le client, ni la restauration — ne lit le
 -- registre ni la clé, et nul ne les écrit en direct ; l'empreinte gardée est le HMAC-SHA-256 sous la clé du dossier du
 -- numéro, de la date de création et de la caisse, et deux dossiers ont deux clés ; aucune colonne ne porte le numéro ; un
--- import restauré (sans registre) retient les lots de sa période jusqu'à son retrait ; la part complémentaire sous un
+-- import restauré (sans registre) retient les lots de sa période jusqu'à son retrait, sous les mots du corps en base — ceux de
+-- BOR3, ou ceux de RGPD5Q1-Q1 (`message_de_l_import_apres_la_purge`, préparée le 29/11/2026) ; la part complémentaire sous un
 -- organisme non dit ou nommé ; personne n'écrit ni ne réécrit en direct (ni le client, ni un chef qui n'est pas
 -- super-administrateur, ni le rôle des Edge Functions) ; le catalogue.
 --
@@ -40,6 +41,13 @@ declare
   restaure constant text := 'e5900000-0000-4000-8000-0000000000b1';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
   jour constant date := (now() at time zone 'Europe/Paris')::date;
+  -- Le refus d'un lot sous un import sans registre (l'étape 30), aux mots du corps en base : ceux de BOR3, ou ceux que pose
+  -- `message_de_l_import_apres_la_purge` (RGPD5Q1-Q1, préparée) ; un autre corps n'attend aucun des deux, et l'étape le dit.
+  sans_registre constant text := case (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+      where p.oid = to_regprocedure('public.importer_factures_assurance_maladie(uuid, jsonb)'))
+    when '7a4d62773ec7914e7cc9259b3de82db2' then 'Un import restauré, dont la sauvegarde ne porte pas le registre des lots, couvre le {J-5fr} : le retirer d''abord, puis réimporter ses bordereaux.'
+    when '32882a0c7e7b34a069720f807e57de3d' then 'Un lot de l''envoi, créé le {J-5fr}, tombe dans la période d''un import sans registre de ses lots : la base ne peut pas dire s''il y est déjà, et un lot ne s''importe pas deux fois. Si cet import a été restauré d''une sauvegarde, qui ne porte pas ce registre, il se retire, puis tous ses bordereaux se réimportent ; si ses empreintes ont été purgées, ses exercices validés depuis un an au moins, il garde sa période, qui n''accepte plus de lot.'
+    else 'un corps de la fonction d''import que l''essai ne connaît pas' end;
   -- L'envoi d'essai : trois lots de deux caisses sur deux jours, leurs totaux (la part obligatoire par caisse, la part
   -- complémentaire non dite) ; des numéros de lot fictifs, des centimes.
   base jsonb;
@@ -211,7 +219,7 @@ begin
         $q$with t as (update factures_assurance_maladie set nombre_de_lots = nombre_de_lots where dossier_id = '{DB}' returning 1) select count(*)::text from t$q$, 'OK', '0'),
       (30, '30. un import restauré, sans registre, retient un lot créé dans sa période (22023)',
         $q$insert into imports_factures_assurance_maladie (id, dossier_id, premier_lot_le, dernier_lot_le, nombre_de_lots, nombre_de_factures, importe_par) values ('{R}', '{DB}', '{J-6}', '{J-1}', 2, 2, '{CHEF}')$q$, null, 'client',
-        $q$select 1 from {IMP}$q$, '22023', 'Un import restauré, dont la sauvegarde ne porte pas le registre des lots, couvre le {J-5fr} : le retirer d''abord, puis réimporter ses bordereaux.'),
+        $q$select 1 from {IMP}$q$, '22023', '{SANS_REGISTRE}'),
       (130, '30 bis. … mais pas un lot créé hors de sa période',
         $q$insert into imports_factures_assurance_maladie (id, dossier_id, premier_lot_le, dernier_lot_le, nombre_de_lots, nombre_de_factures, importe_par) values ('{R}', '{DB}', '{J-6}', '{J-1}', 2, 2, '{CHEF}')$q$, null, 'client',
         $q$select i.nombre_de_lots::text from importer_factures_assurance_maladie('{DB}', '{EH}'::jsonb) i$q$, 'OK', '1'),
@@ -284,7 +292,7 @@ begin
         'OK', 'false false')
     ) as t(rang, etape, pose, pose_proprietaire, profil, requete, code, attendu) loop
       v_code := 'OK'; v_msg := null; v_obs := null;
-      v_attendu := replace(replace(replace(replace(replace(replace(replace(e.attendu,
+      v_attendu := replace(replace(replace(replace(replace(replace(replace(replace(e.attendu, '{SANS_REGISTRE}', sans_registre),
         '{Jfr}', to_char(jour, 'DD/MM/YYYY')), '{J-5fr}', to_char(jour - 5, 'DD/MM/YYYY')), '{J-5}', to_char(jour - 5, 'YYYY-MM-DD')),
         '{J-4}', to_char(jour - 4, 'YYYY-MM-DD')), '{J-1}', to_char(jour - 1, 'YYYY-MM-DD')), '{CHEF}', chef), '{CLIENT}', client);
       begin
