@@ -1,5 +1,5 @@
--- LE RETOUR de la migration `honoraires_restaures_avant_la_designation` (supabase/preparees/20261128100000_…, préparée le
--- 28/11/2026 ; ligne 47, HR-Q1). Il remet les deux gardes des honoraires au corps de LM7 et de LM8 : la restauration du
+-- LE RETOUR de la migration `honoraires_restaures_avant_la_designation` (supabase/schema/20261129101029_…, préparée le
+-- 28/11/2026, en production depuis le 29/11/2026, 267 ; ligne 47, HR-Q1). Il remet les deux gardes des honoraires au corps de LM7 et de LM8 : la restauration du
 -- super-administrateur s'arrête de nouveau au premier lien ou dépôt d'un dossier du cabinet que la base ne désigne pas.
 -- Rien ne se détruit : deux fonctions se remplacent. Par l'outil. Avant de le coller, baisser
 -- `HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS` (src/lib/honorairesALaRestauration.ts) : la restauration refuse alors de

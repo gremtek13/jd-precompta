@@ -189,6 +189,14 @@ function ecrivain(table: string) {
 
 // Le seau `ventes` (étape A5c2b) : le vrai SDK du stockage devant un seau factice (src/test/stockageFactice.ts), pour que la
 // lecture et le dépôt des logos aient les verdicts du SDK installé.
+// HR-Q1 : `honoraires_restaures_avant_la_designation` est en production depuis le 29/11/2026 (267) et son drapeau levé ; l'état
+// d'avant (le refus de commencer) reste éprouvé par cet accesseur, que le test du refus baisse le temps de son appel.
+const drapeauHr = vi.hoisted(() => ({ prevus: true }))
+vi.mock('./honorairesALaRestauration', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('./honorairesALaRestauration')>()
+  return { ...reel, get HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS() { return drapeauHr.prevus } }
+})
+
 vi.mock('./supabase', async () => ({
   supabase: {
     from: (table: string) => ({ select: () => constructeur(table), ...ecrivain(table) }),
@@ -596,23 +604,37 @@ describe('restauration', () => {
     expect(ecritures).toEqual([])
   })
 
+  const sauvegardeDuDossierDuCabinet = () => ({
+    manifeste: { ...manifesteVide(), dossierId: DOSSIER, cabinetId: CABINET },
+    contenu: {
+      dossiers: [{ id: DOSSIER, cabinet_id: CABINET }],
+      lettres_de_mission: [{ id: 'l1', dossier_id: DOSSIER, modele_id: null, remplace_id: null, document_signe_id: null }],
+      factures_emises: [{ id: 'f1', dossier_id: DOSSIER, numero: 1, facture_origine_id: null }],
+      honoraires_factures: [{ id: 'h1', dossier_id: DOSSIER, facture_id: 'f1', lettre_id: 'l1' }],
+      honoraires_deposes: [{ id: 'd1', dossier_id: DOSSIER, facture_id: 'f1' }],
+    },
+  })
+
+  it('la migration en production (267), la sauvegarde d’un dossier du cabinet se restaure avec ses honoraires (HR-Q1)', async () => {
+    baseVide()
+    await expect(restaurerSauvegarde(sauvegardeDuDossierDuCabinet())).resolves.toBeDefined()
+    const tables = ecritures.filter((e) => e.action === 'insert').map((e) => e.table)
+    expect(tables).toContain('honoraires_factures')
+    expect(tables).toContain('honoraires_deposes')
+  })
+
   it('refuse de commencer la sauvegarde d’un dossier du cabinet qui porte des honoraires, tant que leurs gardes ne s’ouvrent pas à la restauration (HR-Q1)', async () => {
     // Relecture adverse du 28/11/2026 : la désignation du dossier du cabinet n'est d'aucune sauvegarde, et les gardes de
-    // `honoraires_factures` et de `honoraires_deposes` l'exigent pour tout auteur — la base refusait le premier lien (23514)
-    // après le dossier, ses lettres et ses factures écrits. Avant ce refus, la restauration commençait.
+    // `honoraires_factures` et de `honoraires_deposes` l'exigeaient pour tout auteur — la base refusait le premier lien (23514)
+    // après le dossier, ses lettres et ses factures écrits. L'état d'avant la migration (ou d'après son retour), drapeau baissé.
     baseVide()
-    const sauvegarde = {
-      manifeste: { ...manifesteVide(), dossierId: DOSSIER, cabinetId: CABINET },
-      contenu: {
-        dossiers: [{ id: DOSSIER, cabinet_id: CABINET }],
-        lettres_de_mission: [{ id: 'l1', dossier_id: DOSSIER, modele_id: null, remplace_id: null, document_signe_id: null }],
-        factures_emises: [{ id: 'f1', dossier_id: DOSSIER, numero: 1, facture_origine_id: null }],
-        honoraires_factures: [{ id: 'h1', dossier_id: DOSSIER, facture_id: 'f1', lettre_id: 'l1' }],
-        honoraires_deposes: [{ id: 'd1', dossier_id: DOSSIER, facture_id: 'f1' }],
-      },
+    drapeauHr.prevus = false
+    try {
+      await expect(restaurerSauvegarde(sauvegardeDuDossierDuCabinet())).rejects.toThrow(
+        /Restauration refusée, rien n'a été écrit :\n- La sauvegarde porte 1 ligne\(s\) de « honoraires_factures » [^\n]*\n- La sauvegarde porte 1 ligne\(s\) de « honoraires_deposes »/)
+    } finally {
+      drapeauHr.prevus = true
     }
-    await expect(restaurerSauvegarde(sauvegarde)).rejects.toThrow(
-      /Restauration refusée, rien n'a été écrit :\n- La sauvegarde porte 1 ligne\(s\) de « honoraires_factures » [^\n]*\n- La sauvegarde porte 1 ligne\(s\) de « honoraires_deposes »/)
     expect(ecritures).toEqual([])
   })
 

@@ -1097,6 +1097,15 @@ aucune table du socle. Les trois contrôles, égaux dans le dépôt et relevés 
 de plus que les 3 572 de 265, `6224d8e7…`) ; le socle, 85 instructions, `585debf740c5f74f4e2669a0d4ebcc9c` (inchangé). Son retour
 reste dans `supabase/preparees/retour/` (HISTORIQUE.md, « NOE4R-Q2 EN PRODUCTION (266) »).
 
+**En production le 29/11/2026, `20261129101029_honoraires_restaures_avant_la_designation` (267), par l'outil (HR-Q1-migration
+(A))** : deux fonctions remplacées, aucun objet neuf. Préparé sous la version provisoire `20261128100000`, le fichier entre ici
+sous sa version, texte inchangé : `9f8bae90f78879d67d0084f57459a020` (15 181 caractères, sans le saut de ligne final), celle que
+la session a relevée sur la ligne d'historique. Elle ne touche aucune table du socle. Les trois contrôles, égaux dans le dépôt et
+relevés en production par la session le 29/11/2026 : la dérive, 267 fichiers, `45535e96a1b7308ce7f59245c8a9be81` ; l'inventaire,
+3 606 objets, `2a7f6b1ae2fedd8657899e4af02fe4a8` (inchangé : des corps remplacés, aucun nom nouveau) ; le socle, 85 instructions,
+`585debf740c5f74f4e2669a0d4ebcc9c` (inchangé). Son retour reste dans `supabase/preparees/retour/` (HISTORIQUE.md, « HR-Q1 EN
+PRODUCTION (267) »).
+
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 
 Elle compare les **fichiers** aux **migrations**. Elle ne dit rien de ce que les migrations

@@ -1,5 +1,6 @@
--- LES HONORAIRES DU DOSSIER DU CABINET SE RESTAURENT AVANT SA DÉSIGNATION (ligne 47, HR-Q1 ; la migration préparée
--- `honoraires_restaures_avant_la_designation`, supabase/preparees/20261128100000_…, après LM7 et LM8). Le récit :
+-- LES HONORAIRES DU DOSSIER DU CABINET SE RESTAURENT AVANT SA DÉSIGNATION (ligne 47, HR-Q1 ; la migration
+-- `honoraires_restaures_avant_la_designation`, supabase/schema/20261129101029_…, après LM7 et LM8, en production depuis le
+-- 29/11/2026, 267, par l'outil). Le récit :
 -- HISTORIQUE.md, « 28/11/2026 — LA RELECTURE ADVERSE DES HONORAIRES DU CABINET ».
 -- SUR UNE RÉPLIQUE SEULEMENT : il insère un dossier, une lettre, une facture validée, un lien et un dépôt, puis désigne le
 -- dossier du cabinet de la réplique. À rejouer, par psql (`-f`, pas `-1` : le fichier ouvre et ANNULE sa propre

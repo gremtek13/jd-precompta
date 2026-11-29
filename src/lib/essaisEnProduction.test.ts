@@ -365,7 +365,7 @@ describe('les essais de la base, rejoués en production', () => {
     // contraintes immédiates et mute la fonction et le déclencheur du filet. Son catalogue se relit partout (signature.sql) ; il ne
     // touche à aucune policy.
     // Le quarante-cinquième, honorairesRestaures, le 28/11/2026 (HR-Q1, migration `honoraires_restaures_avant_la_designation`,
-    // préparée) : il insère un dossier, une facture validée, un lien et un dépôt par la porte de la restauration, puis désigne le
+    // en production depuis le 29/11/2026, 267) : il insère un dossier, une facture validée, un lien et un dépôt par la porte de la restauration, puis désigne le
     // dossier du cabinet de la réplique, sous la garde ESSAI_HORS_REPLIQUE. Son catalogue se rejoue partout : les blocs HF et HD
     // de rls.sql.
     expect(Object.entries(CLASSEMENT.replique).map(([e, q]) => `${e} (${q})`)).toEqual([
