@@ -3472,7 +3472,8 @@ function scenariosDuPlafond(tenue: boolean): Scenario[] {
 /**
  * Le modèle qui rend son tour avec un usage donné, puis, s'il y en a, ses tours suivants. `leve` : l'appel lève une erreur sans
  * statut (la connexion perdue) ; `statut` : l'erreur d'API que Bedrock rend sous ce statut ; `muet` : l'appel ne répond jamais.
- * Les options de chaque appel (le second argument de `messages.create`) se relèvent dans `optionsDesAppels`.
+ * Les options de chaque appel (le second argument de `messages.create`) se relèvent dans `optionsDesAppels`. `avanceMs` : le temps
+ * que l'appel prend, porté à l'horloge de la fonction avant qu'il rende (la question qui approche le mur, ASSIST1Q1-Q3).
  */
 function modeleQuiRend(monde: Monde, tours: readonly Record<string, unknown>[]) {
   let tour = 0
@@ -3483,6 +3484,7 @@ function modeleQuiRend(monde: Monde, tours: readonly Record<string, unknown>[]) 
     ;(monde.notes.optionsDesAppels ??= []).push(options ?? null)
     const rendu = tours[Math.min(tour, tours.length - 1)]
     tour += 1
+    if (typeof rendu.avanceMs === 'number') monde.decalageHorloge += rendu.avanceMs
     if (rendu.leve) throw new Error(String(rendu.leve))
     if (typeof rendu.statut === 'number') throw new ErreurApiModele(rendu.statut, 'panne fictive de Bedrock')
     if (rendu.muet) return new Promise(() => {})
@@ -3793,6 +3795,23 @@ export function contratDeLAgentComptable(tenue: boolean): ContratFonction {
       attendu: { statut: 200, depenses: ['modèle'], verifier: (r) => (typeof corpsDe(r).reponse === 'string' ? [] : ['pas de réponse']) },
     })),
     ...scenariosDuPlafond(tenue),
+    // LE MUR DE LA PLATEFORME (150 s) : après 120 s de question, aucun appel au modèle ne s'engage plus (ASSIST1Q1-Q3 (A)) — un
+    // refus d'avant l'envoi, en français, qui ne compte rien ; à 119 s, l'appel part encore.
+    {
+      nom: 'une question qui a passé 120 s : aucun appel de plus au modèle, 504 en français (ASSIST1Q1-Q3)',
+      preparer: (m) => { modeleQuiRend(m, [{ ...TOUR_D_OUTILS, avanceMs: 121_000 }, reponseModele('Rien à signaler.')]) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: QUESTION }),
+      attendu: {
+        statut: 504, refusEnFrancais: true, depenses: ['modèle'],
+        verifier: (_r, m) => ((m.notes.demandesAuModele ?? []).length === 1 ? [] : [`${(m.notes.demandesAuModele ?? []).length} appels au modèle`]),
+      },
+    },
+    {
+      nom: 'une question à 119 s : l’appel suivant part encore (ASSIST1Q1-Q3)',
+      preparer: (m) => { modeleQuiRend(m, [{ ...TOUR_D_OUTILS, avanceMs: 119_000 }, reponseModele('Rien à signaler.')]) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: QUESTION }),
+      attendu: { statut: 200, depenses: ['modèle', 'modèle'], verifier: (r) => (typeof corpsDe(r).reponse === 'string' ? [] : ['pas de réponse']) },
+    },
     {
       nom: 'un fil forgé par le navigateur n’arrive au modèle qu’en tours « user » / « assistant » de texte',
       preparer: modeleQuiRepond,

@@ -21,7 +21,9 @@ const contrat = CONTRATS.find((c) => c.slug === 'agent-comptable')!
 // connu la constante baissée ; la lecture des dossiers du cabinet ; le journal que la fonction tient), jugés par le contrat et
 // par agentComptableConsommation.test.ts.
 const SCENARIOS = contrat.scenarios.map((s) => s.nom)
-  .filter((nom) => !nom.endsWith('(INV7)') && !nom.endsWith('(EL6)') && !nom.endsWith('(ASSIST-Q1)'))
+  // Les deux scénarios du mur de 120 s (ASSIST1Q1-Q3, 29/11/2026) jouent l'horloge, pas le plan : hors de la preuve, dont les
+  // empreintes restent celles d'avant.
+  .filter((nom) => !nom.endsWith('(INV7)') && !nom.endsWith('(EL6)') && !nom.endsWith('(ASSIST-Q1)') && !nom.endsWith('(ASSIST1Q1-Q3)'))
 
 /** Le BNC en trésorerie : le dirigeant au compte de l'exploitant, exonéré. */
 function bnc(m: Monde) {
