@@ -3,8 +3,8 @@ import { formatDate, formatMoney } from './format'
 import { cleDUnPaiement, refusDeLImport, type ImportAEnvoyer, type PaiementAgrege } from './paiementsAssuranceMaladie'
 
 // LE REMPLACEMENT D'UNE JOURNÉE COMPTABLE NON ASSOCIÉE PAR UN NOUVEL EXPORT DES PAIEMENTS DE L'ASSURANCE MALADIE (conception 53,
-// § 14.2 ; NOE4R-Q2 (B), réponse du cabinet du 27/11/2026 ; la base : supabase/preparees/
-// 20261127215500_remplacement_des_journees_assurance_maladie.sql, préparée, à coller APRÈS celle de NOE4R-Q1). PUR : ni base,
+// § 14.2 ; NOE4R-Q2 (B), réponse du cabinet du 27/11/2026 ; la base : supabase/schema/
+// 20261128220000_remplacement_des_journees_assurance_maladie.sql, en production depuis le 29/11/2026, 266, collée). PUR : ni base,
 // ni horloge, ni fichier ; ce que l'écran d'import (`components/PaiementsAssuranceMaladie.tsx`) nomme avant le clic, et les mots
 // de la base, redits sous les mêmes mots et dans le même ordre (remplacementDesJourneesAssuranceMaladie.test.ts les relit dans
 // le texte de la migration).
@@ -17,13 +17,14 @@ import { cleDUnPaiement, refusDeLImport, type ImportAEnvoyer, type PaiementAgreg
 // journée dont un paiement est associé à un crédit du relevé ne se remplace pas, et l'écran le dit ; la base vérifie la version
 // lue — les identifiants de TOUS les paiements en base de ces journées, que ce module rend (`paiementsLus`).
 //
-// Rien ici ne s'offre tant que `REMPLACEMENT_DES_JOURNEES_PREVU` est baissé : la fonction et la trace n'existent pas encore, et
-// un paiement en base avec d'autres chiffres refuse l'import, comme hier.
+// Rien ici ne s'offrirait `REMPLACEMENT_DES_JOURNEES_PREVU` baissé (son état d'avant la migration, que les tests jouent encore) :
+// un paiement en base avec d'autres chiffres refusait alors l'import. Levé depuis le 29/11/2026, la migration en production.
 
-/** Le drapeau de la migration `remplacement_des_journees_assurance_maladie` (NOE4R-Q2, préparée, pas appliquée) : levé, l'écran
- *  offre le remplacement d'une journée, la lecture des paiements lit la trace, et le plan de sauvegarde la porte. Baissé (son
- *  état tant que la migration n'est pas en base), rien de cela : un conflit refuse l'import sous les mots d'hier. */
-export const REMPLACEMENT_DES_JOURNEES_PREVU = false
+/** Le drapeau de la migration `remplacement_des_journees_assurance_maladie` (NOE4R-Q2, en production depuis le 29/11/2026, 266,
+ *  collée) : levé, l'écran offre le remplacement d'une journée, la lecture des paiements lit la trace, et le plan de sauvegarde la
+ *  porte. Baissé (son état d'avant la migration, que les tests jouent encore), rien de cela : un conflit refuse l'import sous les
+ *  mots d'hier. */
+export const REMPLACEMENT_DES_JOURNEES_PREVU = true
 
 /** La table de la trace, telle que le plan de sauvegarde la déclare derrière le drapeau. */
 export const TABLES_DES_REMPLACEMENTS_ASSURANCE_MALADIE: readonly string[] = ['remplacements_assurance_maladie']

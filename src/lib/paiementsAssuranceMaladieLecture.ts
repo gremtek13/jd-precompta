@@ -22,8 +22,8 @@ import type { ImportAssuranceMaladie, PaiementAssuranceMaladie, RemplacementAssu
 // retrait d'un import dont un paiement est associé se dit refusé avant le clic. Côté client, la policy qui les ouvre à un
 // accès « Banque » est celle de la migration (NOE5-Q1) : elle se présente au cabinet avant d'être appliquée.
 //
-// LA TRACE DES REMPLACEMENTS (NOE4R-Q2) se lit dans la même vague, sous `REMPLACEMENT_DES_JOURNEES_PREVU` seulement (avant sa
-// migration, la table n'existe pas : `null`, rien de lu). Elle dit quels paiements un nouvel export a remplacés : la section la
+// LA TRACE DES REMPLACEMENTS (NOE4R-Q2) se lit dans la même vague, sous `REMPLACEMENT_DES_JOURNEES_PREVU` seulement (levé depuis
+// le 29/11/2026 ; baissé, l'état d'avant la migration, la table absente : `null`, rien de lu). Elle dit quels paiements un nouvel export a remplacés : la section la
 // montre, et la confirmation du retrait d'un import qui en a remplacé dit qu'ils ne reviennent pas ; lue en partie, la section
 // n'offre aucun geste. Côté client, la policy qui l'ouvre à un accès « Banque » est celle de la migration (NOE4RQ2-Q1) : elle
 // se présente au cabinet avant d'être appliquée.

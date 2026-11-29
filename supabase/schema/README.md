@@ -1085,6 +1085,18 @@ l'inventaire, 3 572 objets, `6224d8e739c624f48ece7e0824d20e43` (dix-huit de plus
 85 instructions, `585debf740c5f74f4e2669a0d4ebcc9c` (inchangé) — les trois à relever en production. Son retour reste dans
 `supabase/preparees/retour/` (HISTORIQUE.md, « ASSIST-Q1 EN PRODUCTION (265) »).
 
+**En production le 29/11/2026, `20261128220000_remplacement_des_journees_assurance_maladie` (266), collée par le cabinet dans
+l'éditeur SQL avec sa ligne d'historique (NOE4R-Q2 (B) ; le retrait des paiements remplacés est un `delete` dans le corps de sa
+fonction)** : la trace `remplacements_assurance_maladie` (sous RLS, lue par le cabinet du dossier et par le client « Banque »,
+NOE4RQ2-Q1 ; sa garde ; la restrictive `deux_facteurs` sous condition) et `remplacer_journees_assurance_maladie`, après
+`periode_des_imports_assurance_maladie` (262), dont sa garde de tête exige le corps. Préparé sous la version provisoire
+`20261127215500`, le fichier entre ici sous sa version, texte inchangé : `d578b16a5f9e3a4e658c50139bb4eada` (31 775 caractères,
+sans le saut de ligne final), celle que la session a relevée sur la ligne d'historique. Elle ne touche
+aucune table du socle. Les trois contrôles, égaux dans le dépôt et relevés en production par la session le 29/11/2026 : la dérive,
+266 fichiers, `e9c37210fa3945cecfc84908c54975fb` ; l'inventaire, 3 606 objets, `2a7f6b1ae2fedd8657899e4af02fe4a8` (trente-quatre
+de plus que les 3 572 de 265, `6224d8e7…`) ; le socle, 85 instructions, `585debf740c5f74f4e2669a0d4ebcc9c` (inchangé). Son retour
+reste dans `supabase/preparees/retour/` (HISTORIQUE.md, « NOE4R-Q2 EN PRODUCTION (266) »).
+
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 
 Elle compare les **fichiers** aux **migrations**. Elle ne dit rien de ce que les migrations

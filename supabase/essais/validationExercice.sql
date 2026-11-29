@@ -808,7 +808,7 @@ begin
       -- `ecritures_libres_garde_de_la_contre_passation`, de la forme `dossier`), comptée quand sa fonction existe — relevée le
       -- 24/11/2026 sur une copie de la réplique à 250 munie des préparées d'EL7, d'EXP-Q4 et d'EXP58-Q2, où ce contrôle était faux
       -- (83 gardes observées, 82 attendues).
-      -- Et la garde de la trace des paiements remplacés (NOE4R-Q2, `remplacement_des_journees_assurance_maladie`, préparée :
+      -- Et la garde de la trace des paiements remplacés (NOE4R-Q2, `remplacement_des_journees_assurance_maladie`, en production depuis le 29/11/2026 :
       -- `remplacements_assurance_maladie_garde`, de la forme `dossier` — une trace ne part qu'avec son dossier), comptée quand sa
       -- table existe — relevée le 27/11/2026 par la répétition des préparées, sur une copie de la réplique à 259 munie de NOE4R-Q1
       -- et de NOE4R-Q2, où ce contrôle était faux (85 gardes observées, 84 attendues ; 107 contre 106 au bout de la chaîne).

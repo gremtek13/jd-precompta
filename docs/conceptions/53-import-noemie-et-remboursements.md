@@ -384,7 +384,7 @@ préparées, à coller dans cet ordre ; le récit : HISTORIQUE.md, « 27/11/2026
   base que le fichier ne porte pas RESTE. Retenu, plutôt que de remplacer la journée entière : un fichier lu sur une seule part (le
   réglage de l'écran), ou un export sans les forfaits qu'un état des paiements a portés, ne dit pas que les autres paiements sont
   partis — les retirer serait perdre en silence (NOE4RQ2-Q2).
-- **Jamais en silence.** Sous `REMPLACEMENT_DES_JOURNEES_PREVU` (baissé), là où un conflit refuse l'import, l'aperçu nomme chaque
+- **Jamais en silence.** Sous `REMPLACEMENT_DES_JOURNEES_PREVU` (levé le 29/11/2026), là où un conflit refuse l'import, l'aperçu nomme chaque
   journée, son total en base et son total après, et ce qui change (« 1 paiement remplacé, 1 ajouté, 1 gardé ») ; « Remplacer … et
   importer » ; une confirmation qui nomme les journées et ce que le geste ne défera pas ; puis l'appel. L'import seul refuse toujours
   le conflit sous ses mots d'hier : le remplacement est un autre geste, nommé, confirmé.
@@ -421,8 +421,9 @@ préparées, à coller dans cet ordre ; le récit : HISTORIQUE.md, « 27/11/2026
 - **Collage** : `periode_des_imports_assurance_maladie` (par l'outil : aucun mot de retrait ; en production depuis le 28/11/2026,
   262, `20261128112518`, rangée dans l'export), puis
   `remplacement_des_journees_assurance_maladie` (à coller : le retrait des paiements remplacés est un `delete` dans le corps de sa
-  fonction ; sa garde de tête exige le corps de la première). Puis `REMPLACEMENT_DES_JOURNEES_PREVU` levé, les deux fichiers rangés
-  dans l'export, les essais et `rls.sql` rejoués en production, les trois contrôles.
+  fonction ; sa garde de tête exige le corps de la première ; collée par le cabinet le 29/11/2026, 266, `20261128220000`, rangée
+  dans l'export). Puis `REMPLACEMENT_DES_JOURNEES_PREVU` levé (le 29/11/2026), les deux fichiers rangés dans l'export, les essais
+  et `rls.sql` rejoués en production, les trois contrôles.
 - **Retours**, à rebours : celui du remplacement (à coller ; il se refuse tant que la trace porte une ligne), puis celui de la période
   (par l'outil ; il se refuse tant que le remplacement est en base).
 - **Questions** : NOE4RQ2-Q1 (la lecture de la trace par le client « Banque »), NOE4RQ2-Q2 (les paiements de la journée que le

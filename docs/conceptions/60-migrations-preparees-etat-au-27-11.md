@@ -106,7 +106,7 @@ vit dans la grappe, se pose ou se remet à zéro selon la base que l'on juge.
 | 18 | `20261112210000_exercices_du_dossier` (EXD2) | `8c279d73` · 32 192 | pose `exercices` et l'extension `btree_gist` | par l'outil (aucun retrait ; l'en-tête ne le dit pas) | — | `EXERCICES_DECALES_PREVUS` | EXD3 (à écrire), EXD-Q1 à Q8 ; hors de REPET-Q3 | 63/63 ; son retour garde `btree_gist` (voulu) | 63/63 |
 | 19 | `20261111241000_plan_depuis_la_balance` (PC6) | `6b6ed989` · 11 765 | remplace `enregistrer_a_nouveaux` | à coller | la levée de son drapeau et le déploiement | `PLAN_DEPUIS_LA_BALANCE_PREVU` | hors de REPET-Q3 | 26/26 | 26/26 |
 | 19 ter c | **en production le 29/11/2026 (265)**, `20261129063258_consommations_de_l_assistant` (ASSIST-Q1, préparée sous 20261127232000) | `92731bb6` · 19 605 | pose `consommations_de_l_assistant` (sous RLS, sans policy permissive, aucun droit aux rôles de l'API), sa garde, `consommation_de_l_assistant(p_depuis)` ; la restrictive `deux_facteurs` quand 20 est déjà là | par l'outil | — ; avant ou après 20 (la restrictive posée par la boucle de 20, ou par elle) | `CONSOMMATION_TENUE_PAR_LA_FONCTION` (l'application et `agent-comptable`, levés dans le commit qui range le fichier ; la fonction déployée avant la fusion) | l'accord, avec le déploiement de `agent-comptable` ; ASSIST1-Q1 à Q3 ne changent pas son texte | 8/8 ; sa suppression 4/4 ; `validationExercice` 250/250 avec la ligne du contrôle 141 (249/250 sans) | 8/8 et 4/4 dans a, b et m |
-| 19 quater | `20261127215500_remplacement_des_journees_assurance_maladie` (NOE4R-Q2) | `d578b16a` · 31 775 | pose `remplacements_assurance_maladie` (la trace), `remplacer_journees_assurance_maladie` ; épingle cinq fonctions à leur empreinte, dont celle de 19 ter | à coller (un `delete` dans le corps de sa fonction) | 19 ter (en production, 262 ; refusée sans elle) ; avant ou après 20 | `REMPLACEMENT_DES_JOURNEES_PREVU` | NOE4RQ2-Q1 à Q4 ; la lecture du client « Banque » présentée au cabinet | 35/35 ; sa suppression 7/7 | idem |
+| 19 quater | **en production le 29/11/2026 (266, collée)**, `20261128220000_remplacement_des_journees_assurance_maladie` (NOE4R-Q2, préparée sous 20261127215500) | `d578b16a` · 31 775 | pose `remplacements_assurance_maladie` (la trace), `remplacer_journees_assurance_maladie` ; épingle cinq fonctions à leur empreinte, dont celle de 19 ter | à coller (un `delete` dans le corps de sa fonction) | 19 ter (en production, 262 ; refusée sans elle) ; avant ou après 20 | `REMPLACEMENT_DES_JOURNEES_PREVU` | NOE4RQ2-Q1 à Q4 ; la lecture du client « Banque » présentée au cabinet | 35/35 ; sa suppression 7/7 | idem |
 | 20 | `20261107160000_deux_facteurs_exiges` (C7) | `42141f44` · 33 327 | pose `exigences_deux_facteurs`, `retraits_deux_facteurs`, une restrictive `deux_facteurs` par table et sur le stockage, la pré-requête de PostgREST | à coller ; retour en deux temps | en dernier | `DEUX_FACTEURS_EXIGES_EXPORTE` ; `DEUX_FACTEURS_EXIGES_EN_BASE` (quatorze Edge Functions) | SEC2-Q1 : après le MVP | 42/42, 15 sur 15 | idem |
 | — | `20261107120000_facture_internationale` (e7a) | `9ba1c647` · 82 246 | remplace `enregistrer_facture`, `garder_factures_validees` | à coller | — | `FACTURE_INTERNATIONALE_EXPORTEE` | **REPET-Q1 (B)** : rebasée à son collage, après le MVP | REFUSE (sa garde vise le corps d'`enregistrer_facture` d'`acomptes_des_devis`) | hors de la chaîne |
 
@@ -220,7 +220,8 @@ seule sur 264 (sa garde exige le corps que 262 a posé, `a7ebd230…`) : son ess
    inventaire 3 572 `6224d8e7…` (dix-huit objets de plus) ; à rejouer en production : `consommationsDeLAssistant` (8/8),
    `validationExercice` (250/250, la ligne du contrôle 141 comptée) et `rls.sql` (le bloc CO) ;
    `consommationsDeLAssistantSuppression` sur une réplique seulement.
-2. **`remplacement_des_journees_assurance_maladie`** (19 quater), à coller, quand NOE4RQ2-Q1 à Q4 sont tranchées, avec dans le
+2. **`remplacement_des_journees_assurance_maladie`** (19 quater) — collée par le cabinet le 29/11/2026 sous `20261128220000` (266),
+   le fichier rangé dans l'export, `REMPLACEMENT_DES_JOURNEES_PREVU` levé ; la dérive de l'export `e9c37210…` sur 266 fichiers. Prévue : à coller, quand NOE4RQ2-Q1 à Q4 sont tranchées, avec dans le
    même commit `REMPLACEMENT_DES_JOURNEES_PREVU` levé et la trace au plan de sauvegarde ; avant ou après 20 (sa restrictive se pose
    sous condition, d3), avant ou après 19 ter c. Après elle seule (265) : socle 85, inventaire 3 588 `f52ea8bf…` ; après 19 ter c
    et elle (266) : 3 606 `2a7f6b1a…` ; `validationExercice` 250/250 grâce aux lignes du contrôle 141.
@@ -245,6 +246,8 @@ touchent. L'inventaire ne nomme que des objets : la version des lignes d'histori
 - **REPET-Q1 (B)** : e7a se rebase à son collage, après le MVP.
 - **NOE4RQ2-Q1 à Q4** (19 quater) ; **SEC2-Q1** (20, après le MVP) ; **INV8** (13, 16, 17) ; **E6Q8-Q1** (12) ; **EXD-Q1 à Q8** et
   EXD3 (18) ; l'accord pour 11, 14 et 15 ; 18 et 19 hors de REPET-Q3 (B).
+- **19 quater** : collée par le cabinet le 29/11/2026 (266), le fichier rangé dans l'export, `REMPLACEMENT_DES_JOURNEES_PREVU` levé ;
+  restent les essais et `rls.sql` rejoués en production.
 - **19 ter c** : accordée le 28/11/2026 (ASSISTQ1-migration (A)), appliquée par l'outil le 29/11/2026, le fichier rangé dans l'export, les
   deux drapeaux levés, `agent-comptable` redéployée (ASSIST1-Q1 à Q3 n'ont pas changé son texte).
 - Tranchées le 28/11/2026, toutes (A) : **REPET3-Q1** (19 ter maintenant), **REPET4-Q1** (les trois de 19 ter a à c après 19 ter,

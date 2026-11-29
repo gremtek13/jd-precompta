@@ -9,7 +9,7 @@ import {
 } from './sauvegarde'
 
 // LA TRACE DES PAIEMENTS DE L'ASSURANCE MALADIE REMPLACÉS AU PLAN DE SAUVEGARDE (NOE4R-Q2). Sa migration,
-// `remplacement_des_journees_assurance_maladie`, est préparée, pas appliquée : tant que la base ne la porte pas, le plan effectif ne
+// `remplacement_des_journees_assurance_maladie`, est en production depuis le 29/11/2026 (266, collée) ; tant que la base ne la portait pas, le plan effectif ne
 // dit RIEN de sa table — une sauvegarde lirait une table absente et échouerait —, et le plan PRÉVU est déjà juste, confronté aux
 // clés de la migration, pour que la ranger dans supabase/schema/ et lever `REMPLACEMENT_DES_JOURNEES_PREVU` suffisent le jour
 // venu. La migration se lit là où elle est : préparée, ou rangée dans l'export — ce test passe dans les deux états.

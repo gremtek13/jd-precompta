@@ -217,7 +217,7 @@
 --      ne réécrit ni ne retire rien ; le super-administrateur réinsère (la restauration) ; le catalogue. Quatre mutations,
 --      dont l'enregistrement sans son contrôle d'accès ; avant la migration, une ligne « EN ATTENTE ».
 --  22. La trace des paiements de l'assurance maladie remplacés (bloc RJ, en fin de fichier ; migration
---      `remplacement_des_journees_assurance_maladie`, NOE4R-Q2, préparée) : le client « Banque » lit la trace de son dossier, le
+--      `remplacement_des_journees_assurance_maladie`, NOE4R-Q2, en production depuis le 29/11/2026) : le client « Banque » lit la trace de son dossier, le
 --      chef aussi, rien sans la case ; il ne l'écrit pas en direct (la garde) ; le catalogue. Deux mutations ; la section P7 la
 --      compte parmi les tables de la banque ; avant la migration, une ligne « EN ATTENTE ».
 --  23. Le journal de consommation de l'assistant (bloc CO, en fin de fichier ; migration `consommations_de_l_assistant`,
@@ -1698,7 +1698,7 @@ declare
     || case when to_regclass('public.paiements_assurance_maladie_mouvements') is not null
             then array['paiements_assurance_maladie_mouvements'] else '{}'::text[] end
     -- La trace des paiements de l'assurance maladie remplacés (NOE4R-Q2 ; migration `remplacement_des_journees_assurance_maladie`,
-    -- PRÉPARÉE) : le client « Banque » lit celle de son dossier (NOE4RQ2-Q1), dès que la migration est en base.
+    -- EN PRODUCTION depuis le 29/11/2026) : le client « Banque » lit celle de son dossier (NOE4RQ2-Q1), dès que la migration est en base.
     || case when to_regclass('public.remplacements_assurance_maladie') is not null
             then array['remplacements_assurance_maladie'] else '{}'::text[] end;
   banque_lues text[];
@@ -13416,7 +13416,8 @@ begin
 end $rx$;
 
 -- ══ RJ. La trace des paiements de l'assurance maladie remplacés (NOE4R-Q2 ; migration `remplacement_des_journees_assurance_maladie`,
--- PRÉPARÉE) ══════
+-- EN PRODUCTION) ══════
+-- NOE4R-Q2 en production depuis le 29/11/2026 (266, collée).
 -- Une table que le client LIT sous sa case « Banque » — la trace de son dossier (NOE4RQ2-Q1, présentée au cabinet avant d'être
 -- appliquée) —, que le cabinet du dossier lit entière, et que personne n'écrit en direct : sa fonction, ou la restauration. La
 -- section P7 la compte parmi les tables de la banque (3bis, 3bis+, 4bis, M3bis, M4bis) ; ce bloc juge ce qui lui est propre.

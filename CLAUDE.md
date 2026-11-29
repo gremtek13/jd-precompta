@@ -117,7 +117,7 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
   toute migration : y ajouter son fichier et rejouer les trois contrôles de `supabase/schema/README.md` (dérive, socle,
   inventaire).
 - **Edge Functions** (`supabase/functions/`, Deno, déployées par MCP `deploy_edge_function`) :
-  - `agent-comptable` — assistant IA (Bedrock), à redéployer pour BAL-Q1 (v67 depuis le 29/11/2026, au commit `9e94885d`), plafond de coût mensuel par cabinet, compté sur un
+  - `agent-comptable` — assistant IA (Bedrock), à redéployer (v68 depuis le 29/11/2026, au commit `390bdcfa`), plafond de coût mensuel par cabinet, compté sur un
     journal que la fonction écrit seule, après chaque appel au modèle (ASSIST-Q1 (A), `consommations_de_l_assistant` en production depuis le 29/11/2026,
     sans policy ni droit d'API ; `CONSOMMATION_TENUE_PAR_LA_FONCTION` levée, jumelle de `lib/consommationDeLAssistant.ts`), l'appel qui ne rend pas
     son décompte à sa borne supérieure, une tentative par appel (ASSIST1-Q1 (A)) → « ASSIST-Q1 : LE JOURNAL DE CONSOMMATION », « ASSIST-Q1 EN PRODUCTION » ; aucun
@@ -507,7 +507,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Proposition de catégorie** : à éprouver par un premier clic réel du cabinet.
 - **La répétition générale des migrations préparées**, refaite à 261 le 28/11/2026 : les 21 s'appliquent seules, ensemble et en
   chaîne, retours compris, e7a refuse (REPET-Q1) ; toute garde de suppression a sa ligne au contrôle 141 de `validationExercice.sql` ;
-  trois en production depuis (262 à 264, NOE4R-Q1, SECU4-Q2, MCBR2-Q2, par l'outil), les 18 autres s'appliquent encore seules sur 264 ;
+  trois en production depuis (262 à 264, NOE4R-Q1, SECU4-Q2, MCBR2-Q2, par l'outil), puis NOE4R-Q2 (266, collée), les 17 autres
+  s'appliquent encore seules sur 264 ;
   tableau et ordre de collage : `docs/conceptions/60-…` → « LES TROIS PRÉPARÉES D'APRÈS LA RÉPÉTITION, RÉPÉTÉES SEULES ET EN CHAÎNE »,
   « TROIS MIGRATIONS EN PRODUCTION (262 À 264) ».
 - **En production le 15/11/2026, neuf migrations (218 → 227)**, leurs drapeaux levés : le 468 sur le relevé (PC4Q2-Q1), une
@@ -585,8 +586,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   organisme, rangé ou écarté ENTIER (total imprimé confronté ; aide en `forfait`, indu en régularisation ; versement sans facture
   d'une complémentaire écarté), sa sortie admise par `refusDeLImport` → « LE RANGEMENT DE L'ÉTAT DES PAIEMENTS ». La période d'un import sur ses
   seuls paiements insérés, les rejets ceux du fichier, en production depuis le 28/11/2026 (262, NOE4R-Q1 (A), par l'outil) ; préparé le 27/11/2026,
-  le remplacement d'une journée non associée et sa trace, après elle (NOE4R-Q2 (B), à coller, `REMPLACEMENT_DES_JOURNEES_PREVU` baissé, NOE4RQ2-Q1
-  à Q4) → « NOE4R-Q1 ET NOE4R-Q2 », « TROIS MIGRATIONS EN PRODUCTION (262 À 264) ». NOE3 (`paiements_assurance_maladie`) ; NOE4, l'écran (17/11/2026 ; `components/PaiementsAssuranceMaladie.tsx`,
+  le remplacement d'une journée non associée et sa trace (`remplacements_assurance_maladie`), après elle, en production depuis le 29/11/2026
+  (266, collée ; NOE4R-Q2 (B), `REMPLACEMENT_DES_JOURNEES_PREVU` levé, NOE4RQ2-Q1 à Q4) → « NOE4R-Q1 ET NOE4R-Q2 », « TROIS MIGRATIONS EN
+  PRODUCTION (262 À 264) », « NOE4R-Q2 EN PRODUCTION (266) ». NOE3 (`paiements_assurance_maladie`) ; NOE4, l'écran (17/11/2026 ; `components/PaiementsAssuranceMaladie.tsx`,
   section de l'onglet Banque et de « Ma banque » : en-têtes et genres seuls, réglage vide, agrégats avant le clic, la phrase de
   NOE3-Q1 ; offerte, avec l'association de NOE5b, sur un code NAF de la division 86 ou de la liste fermée
   (47.73Z, 47.74Z, 47.78A, 49.32Z ; NOE4Q1-Q1 (B)), et, gestes compris, dès qu'un import du dossier est lu, quel que soit
