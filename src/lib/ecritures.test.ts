@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SANS_FACTURE_SOURCE, SANS_EXEMPLAIRE } from '../test/ventesFacturees'
 import {
-  analyserEcritures, calculerBalance, ecrituresAGenerer, ecrituresSansObjet, ligneContrepartieBanque, ligneContrepartieDirigeant,
+  MOTS_DES_ECRITURES_DESEQUILIBREES, analyserEcritures, calculerBalance, ecrituresAGenerer, horsTaxeEtTvaHorsDuTtc, remedeDuDesequilibre, ecrituresSansObjet, ligneContrepartieBanque, ligneContrepartieDirigeant,
   lignesChargeProduitPourPiece, lignesOuvertes, lignesPourPiece, piecesAComptabiliser, soldeCompte,
 } from './ecritures'
 import type { CibleComptable, LigneAGenerer } from './ecritures'
@@ -281,15 +281,25 @@ describe('analyserEcritures', () => {
     expect(analyserEcritures(desequilibree, [], true, new Map(), TRESORERIE, null, SANS_EXEMPLAIRE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan)).groupesDesequilibres).toEqual([{ pieceId: 'y', solde: 20 }])
   })
 
-  it('absorbe un écart d’arrondi de deux centimes, pas davantage', () => {
-    const ecart = (montantBanque: number) =>
-      analyserEcritures([
-        ecriture({ piece_id: 'z', compte: ACHATS, sens: 'debit', montant: 120 }),
-        ecriture({ piece_id: 'z', compte: COMPTE_BANQUE, sens: 'credit', montant: montantBanque }),
-      ], [], true, new Map(), TRESORERIE, null, SANS_EXEMPLAIRE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan)).groupesDesequilibres.length
-
-    expect(ecart(119.99)).toBe(0) // un centime : arrondi
-    expect(ecart(119.9)).toBe(1)  // dix centimes : écart réel
+  // BAL-Q1 (A), réponse du cabinet du 28/11/2026 : ce test figeait la tolérance de deux centimes (un centime « arrondi »). Le
+  // groupe se juge désormais au centime, en centimes entiers, comme la Balance et le FEC ; le bruit des flottants n'en fabrique
+  // aucun.
+  it('juge le groupe au centime, en centimes entiers : un centime d’écart se dit, le bruit des flottants jamais', () => {
+    const groupes = (lignes: { compte: string; sens: 'debit' | 'credit'; montant: number }[]) =>
+      analyserEcritures(lignes.map((l, i) => ecriture({ id: `z${i}`, piece_id: 'z', ...l })),
+        [], true, new Map(), TRESORERIE, null, SANS_EXEMPLAIRE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan)).groupesDesequilibres
+    const ecart = (montantBanque: number) => groupes([
+      { compte: ACHATS, sens: 'debit', montant: 120 }, { compte: COMPTE_BANQUE, sens: 'credit', montant: montantBanque },
+    ])
+    expect(ecart(120)).toEqual([])
+    expect(ecart(119.99)).toEqual([{ pieceId: 'z', solde: 0.01 }]) // un centime : un FEC déséquilibré
+    expect(ecart(119.9)).toEqual([{ pieceId: 'z', solde: 0.1 }])
+    // 0,10 + 0,20 ≠ 0,30 en flottants ; en centimes entiers, l'égalité est exacte.
+    expect(0.1 + 0.2 - 0.3).not.toBe(0)
+    expect(groupes([
+      { compte: ACHATS, sens: 'debit', montant: 0.1 }, { compte: ACHATS, sens: 'debit', montant: 0.2 },
+      { compte: COMPTE_BANQUE, sens: 'credit', montant: 0.3 },
+    ])).toEqual([])
   })
 
   it('repère une pièce dont le montant ne correspond plus à son écriture', () => {
@@ -1683,5 +1693,42 @@ describe('l’exemplaire d’une facture source ne s’écrit pas', () => {
     const lignes = enBase(lignesPourPiece('d1', vente({ facture_id: 'f-autre' }), cible(VENTES), true, paiements.get('v1')!, TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan)))
     const aComptabiliser = piecesAComptabiliser([p], [HONORAIRES], new Map(), SOURCES)
     expect(analyserEcritures(lignes, aComptabiliser, true, paiements, TRESORERIE, null, exemplairesDe([p]), banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan)).piecesDesynchronisees).toEqual([p])
+  })
+})
+
+// BALQ1-Q1 (A), réponse du cabinet du 28/11/2026 : jugée au centime, l'écriture que la génération écrit pour une pièce dont le
+// hors taxe et la TVA ne font pas le TTC se dit déséquilibrée, et le remède nomme la correction de la pièce — « Régénérer »
+// réécrirait le même centime.
+describe('remedeDuDesequilibre', () => {
+  const montants = (ht: number | null, tva: number | null, ttc: number | null) => ({ montant_ht: ht, montant_tva: tva, montant_ttc: ttc })
+
+  it('reconnaît le hors taxe et la TVA qui ne font pas le TTC, en centimes entiers, pour un assujetti seulement', () => {
+    expect(horsTaxeEtTvaHorsDuTtc(montants(100.01, 20, 120), true)).toBe(true)
+    expect(horsTaxeEtTvaHorsDuTtc(montants(-100.01, -20, -120), true)).toBe(true)
+    // 0,10 + 0,20 = 0,30 au centime, quoi qu'en disent les flottants.
+    expect(horsTaxeEtTvaHorsDuTtc(montants(0.1, 0.2, 0.3), true)).toBe(false)
+    expect(horsTaxeEtTvaHorsDuTtc(montants(100, 20, 120), true)).toBe(false)
+    // Exonéré, la charge est le TTC : le désaccord ne déséquilibre rien.
+    expect(horsTaxeEtTvaHorsDuTtc(montants(100.01, 20, 120), false)).toBe(false)
+    // Un montant non lu ne se juge pas.
+    expect(horsTaxeEtTvaHorsDuTtc(montants(null, 20, 120), true)).toBe(false)
+    expect(horsTaxeEtTvaHorsDuTtc(montants(100, null, 120), true)).toBe(false)
+  })
+
+  it('nomme toujours la correction de la pièce — hors taxe, TVA ou TTC —, et le paiement qui manque quand le désaccord n’est pas établi', () => {
+    const desaccord = remedeDuDesequilibre(montants(100.01, 20, 120), true)
+    expect(desaccord).toMatch(/^Son hors taxe et sa TVA ne font pas son TTC : corriger la pièce — son hors taxe, sa TVA ou son TTC —/)
+    for (const autre of [remedeDuDesequilibre(montants(100, 20, 120), true), remedeDuDesequilibre(null, true), remedeDuDesequilibre(montants(100.01, 20, 120), false)]) {
+      expect(autre).toMatch(/son hors taxe, sa TVA ou son TTC/)
+      expect(autre).toMatch(/rapprocher le paiement qui manque/)
+      expect(autre).not.toBe(desaccord)
+    }
+  })
+
+  it('les deux phrases de l’écran disent le jugement au centime', () => {
+    for (const mots of Object.values(MOTS_DES_ECRITURES_DESEQUILIBREES)) {
+      expect(mots).toMatch(/au centime/)
+      expect(mots).toMatch(/même d’un centime/)
+    }
   })
 })

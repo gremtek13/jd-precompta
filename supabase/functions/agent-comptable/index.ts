@@ -1829,17 +1829,25 @@ function engagementDesynchronise(
 // En engagement, CHAQUE écriture s'équilibre seule — la facture comme chaque règlement — et chacune
 // partira sous son propre numéro dans le FEC : on les juge une par une, et non le groupe de la pièce,
 // dont la somme pourrait masquer deux écarts qui se compensent.
+// L'ÉQUILIBRE D'UN GROUPE D'ÉCRITURES D'UNE PIÈCE, AU CENTIME (BAL-Q1 (A), copiée de src/lib/ecritures.ts) : chaque montant
+// ramené à ses centimes entiers AVANT la somme, comme la Balance des comptes et le FEC (article A47 A-1). La tolérance de deux
+// centimes (`EPSILON_EQUILIBRE`) ne sert plus qu'à comparer une écriture à ce que la pièce produirait aujourd'hui.
+function soldeEnCentimes(lignes: readonly Pick<EcritureRow, "sens" | "montant">[]): number {
+  return lignes.reduce((sum, r) => sum + (r.sens === "debit" ? 1 : -1) * Math.round(r.montant * 100), 0)
+}
+
 function desequilibresEngagement(groupes: ReadonlyMap<string, readonly EcritureRow[]>): { pieceId: string; solde: number }[] {
   const desequilibres: { pieceId: string; solde: number }[] = []
   for (const [pieceId, lignes] of groupes) {
+    // Au centime, en centimes entiers (BAL-Q1 (A)) : chaque écriture part sous son numéro au FEC.
     const soldes = new Map<string, number>()
     for (const e of lignes) {
       const ecriture = e.ligne_bancaire_id ?? ""
-      soldes.set(ecriture, (soldes.get(ecriture) ?? 0) + (e.sens === "debit" ? e.montant : -e.montant))
+      soldes.set(ecriture, (soldes.get(ecriture) ?? 0) + soldeEnCentimes([e]))
     }
     const ordre = [...soldes.keys()].sort()
-    const premier = ordre.find((cle) => Math.abs(soldes.get(cle)!) > EPSILON_EQUILIBRE)
-    if (premier !== undefined) desequilibres.push({ pieceId, solde: soldes.get(premier)! })
+    const premier = ordre.find((cle) => soldes.get(cle)! !== 0)
+    if (premier !== undefined) desequilibres.push({ pieceId, solde: soldes.get(premier)! / 100 })
   }
   return desequilibres
 }
@@ -1907,8 +1915,9 @@ function analyserEcritures(
     ? desequilibresEngagement(piecesParGroupe)
     : [...piecesParGroupe.entries()]
       .filter(([pieceId, rows]) => rows.some((r) => contrepartie(pieceId, r)))
-      .map(([pieceId, rows]) => ({ pieceId, solde: rows.reduce((s, r) => s + (r.sens === "debit" ? r.montant : -r.montant), 0) }))
-      .filter((g) => Math.abs(g.solde) > EPSILON_EQUILIBRE)
+      .map(([pieceId, rows]) => ({ pieceId, centimes: soldeEnCentimes(rows) }))
+      .filter((g) => g.centimes !== 0)
+      .map(({ pieceId, centimes }) => ({ pieceId, solde: centimes / 100 }))
 
   const piecesDesynchronisees = aComptabiliser.filter(({ piece, ...cible }) => {
     const groupe = piecesParGroupe.get(piece.id) ?? []

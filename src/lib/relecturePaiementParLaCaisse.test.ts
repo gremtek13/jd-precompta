@@ -229,11 +229,13 @@ describe('défaut 2 — un paiement par la caisse d’un centime de moins que la
     expect(solde(ecrituresApres(-40).lignes)).toBe(0)
   })
 
-  it('témoin : 39,99 € — l’onglet Écritures et « payée en partie » se taisent, la numérotation de la validation le refuse', () => {
+  // Depuis BAL-Q1 (A) (29/11/2026), l'onglet Écritures juge l'équilibre au centime, comme la numérotation : il dit le centime
+  // que la tolérance de deux centimes taisait. « Payée en partie » se tait toujours (l'écart où une pièce se dit réglée).
+  it('témoin : 39,99 € — l’onglet Écritures le dit déséquilibré d’un centime, comme la numérotation de la validation ; « payée en partie » se tait', () => {
     const { p, lignes } = ecrituresApres(-39.99)
     const brouillon = auBrouillon(lignes)
     expect(analyserEcritures(brouillon, [{ piece: PIECE, compte: '606100', immobilisation: false }], false, p, TRESORERIE, null, SANS_EXEMPLAIRE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
-      .groupesDesequilibres).toEqual([])
+      .groupesDesequilibres).toEqual([{ pieceId: 'pc', solde: 0.01 }])
     expect(piecesPayeesEnPartie([PIECE], p, 'tresorerie')).toEqual([])
     const defauts = defautsDeNumerotation(numeroterFec(brouillon, [PIECE], [ACHATS], [], modeleDeTest('tresorerie'), [], SANS_ECRITURE_DE_VENTE,
       caisseLue([APPORT]), CHAMPS_BNC_NON_EXPORTES))

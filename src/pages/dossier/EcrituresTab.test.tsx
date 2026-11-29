@@ -425,6 +425,34 @@ describe('EcrituresTab — écritures que la pièce ne justifie plus', () => {
   })
 })
 
+// BAL-Q1 ET BALQ1-Q1 (A), 28/11/2026 : l'équilibre d'une écriture se juge au centime, et le remède nomme la correction de la
+// pièce. Ce que ce test garde : que l'écran affiche un centime d'écart (la tolérance de deux centimes le taisait) et le remède
+// du module, sous le statut de TVA du dossier.
+describe('EcrituresTab — l’écriture déséquilibrée d’un centime', () => {
+  const brouillon = [
+    ecriture({ id: 'e1', compte: '606100', sens: 'debit', montant: 100.01 }),
+    ecriture({ id: 'e2', compte: '445660', sens: 'debit', montant: 20 }),
+    ecriture({ id: 'e3', compte: '512000', sens: 'credit', montant: 120 }),
+  ]
+  const carte = async () => (await screen.findByRole('heading', { name: /Écritures déséquilibrées/ })).closest('.card') as HTMLElement
+
+  it('assujetti, le hors taxe et la TVA qui ne font pas le TTC : l’écart d’un centime et la pièce à corriger', async () => {
+    poser({ pieces: [piece({ montant_ht: 100.01, montant_tva: 20, montant_ttc: 120 })], ecritures_brouillon: brouillon })
+    monter(true)
+    const c = await carte()
+    expect(c.textContent).toContain('au centime')
+    expect(within(c).getByText(/0,01/)).toBeTruthy()
+    expect(within(c).getByText(/Son hors taxe et sa TVA ne font pas son TTC : corriger la pièce — son hors taxe, sa TVA ou son TTC/)).toBeTruthy()
+  })
+
+  it('sans ce désaccord, le remède nomme encore la correction de la pièce, et le paiement qui manque', async () => {
+    poser({ pieces: [piece({ montant_ht: 100, montant_tva: 20, montant_ttc: 120 })], ecritures_brouillon: brouillon })
+    monter(true)
+    const c = await carte()
+    expect(within(c).getByText(/Corriger la pièce si l’un de ses montants est faux — son hors taxe, sa TVA ou son TTC —, ou rapprocher le paiement qui manque/)).toBeTruthy()
+  })
+})
+
 // LA NOTE DE FRAIS EN TRÉSORERIE s'écrit face au compte de l'exploitant (lib/ecritures.ts) : sans cette contrepartie,
 // son écriture restait déséquilibrée et la validation de son exercice impossible. Ce que ces tests gardent : que la
 // génération et « Régénérer » l'écrivent, et que l'écriture d'avant se dise à régénérer, pas « en attente de

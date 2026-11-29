@@ -19,7 +19,7 @@ import { retenirLaVersionLue } from '../../lib/versionLue'
 import { anneeDe, formatDate, formatMoney } from '../../lib/format'
 import {
   SUGGESTIONS_COMPTE_PAR_CODE, analyserEcritures, ecrituresAGenerer, ecrituresSansObjet, lignesOuvertes, lignesPourPiece, piecesAComptabiliser,
-  soldeCompte,
+  MOTS_DES_ECRITURES_DESEQUILIBREES, remedeDuDesequilibre, soldeCompte,
 } from '../../lib/ecritures'
 import type { EcritureSansObjet, MotifSansObjet, SuiteDansUnExerciceValide } from '../../lib/ecritures'
 import { comptesDuDirigeant, EXPLICATIONS_MODE, LIBELLES_MODE, type ModeleComptable } from '../../lib/engagement'
@@ -1922,13 +1922,11 @@ export default function EcrituresTab({ dossierId, dossierNom, dossierSiret, assu
             Écritures déséquilibrées <span className="badge badge-danger">à vérifier</span>
           </h3>
           <p className="muted" style={{ marginTop: -8 }}>
-            {modele.mode === 'engagement'
-              ? 'Une écriture de ces pièces ne s’équilibre pas — le plus souvent une facture dont la TVA ne recoupe pas le TTC. Chaque écriture part sous son propre numéro dans le FEC, et une écriture déséquilibrée fait rejeter le fichier.'
-              : 'Le total des débits ne correspond pas à celui des crédits sur ces pièces — un montant réel de mouvement bancaire différent de la pièce (frais, paiement partiel...) l’explique parfois, mais ça mérite toujours une vérification avant l’export FEC.'}
+            {MOTS_DES_ECRITURES_DESEQUILIBREES[modele.mode === 'engagement' ? 'engagement' : 'tresorerie']}
           </p>
           <div className="table-scroll">
             <table>
-              <thead><tr><th>Pièce</th><th>Écart</th></tr></thead>
+              <thead><tr><th>Pièce</th><th>Écart</th><th>Remède</th></tr></thead>
               <tbody>
                 {groupesDesequilibres.map((g) => {
                   const piece = pieceById(g.pieceId)
@@ -1936,6 +1934,7 @@ export default function EcrituresTab({ dossierId, dossierNom, dossierSiret, assu
                     <tr key={g.pieceId}>
                       <td>{piece?.tiers ?? piece?.nom_fichier ?? g.pieceId.slice(0, 8)}</td>
                       <td>{formatMoney(g.solde)}</td>
+                      <td>{remedeDuDesequilibre(piece, assujettiTva)}</td>
                     </tr>
                   )
                 })}
