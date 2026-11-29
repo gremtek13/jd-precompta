@@ -13,8 +13,9 @@ import { describe, expect, it } from 'vitest'
 //     ===`, ne suffit pas : deux lectures de la MÊME clé se chevauchent encore.) Avec `useDerniereLecture`, le scanner vérifie aussi la PLACE : chaque écriture d'état qui
 //     suit une attente est précédée, depuis cette attente, d'un `if (!témoin()) return` (ou vit sous `if (témoin())`).
 //
-// Ce qu'il ne voit pas, et c'est dit : une fonction de lecture qu'aucun effet n'appelle (une relecture après un geste seulement,
-// sérialisée par le verrou du geste — verrousEcritures.test.ts) ; la place d'un drapeau `let annule` dans un effet (la forme
+// Depuis COURSES-Q1 (A), 29/11/2026, il juge aussi toute fonction au NOM de lecture qu'aucun effet n'appelle (une relecture après
+// un geste seulement, que le verrou du geste sérialise aujourd'hui), un geste qui pose son verrou mis à part (`GESTE`).
+// Ce qu'il ne voit pas, et c'est dit : une fonction de lecture d'un autre nom qu'aucun effet n'appelle ; la place d'un drapeau `let annule` dans un effet (la forme
 // établie depuis le 21/09/2026, éprouvée par les tests de course des écrans) ; une écriture par un rappel passé en propriété.
 //
 // Il part de TOUTE la source de production (pages, composants, contextes, lib) ; une exception porte sa raison et le nombre
@@ -24,11 +25,17 @@ type Source = { chemin: string; texte: string }
 type Unite = {
   cle: string
   ligne: number
-  genre: 'effet' | 'fonction'
+  genre: 'effet' | 'fonction' | 'relecture'
   garde: 'drapeau' | 'temoin' | 'compteur' | null
   /** Les écritures d'état qu'aucune garde du témoin ne précède depuis la dernière attente (forme `useDerniereLecture`). */
   malPlacees: number[]
 }
+
+// Le nom d'une fonction de lecture, appelée par un effet ou par un geste seul (COURSES-Q1) : elle lit, puis pose ce qu'elle a lu.
+const NOM_DE_LECTURE = /^(load|reload|refresh|fetch|lire|relire|charger|recharger|rafraichir|actualiser)([A-Z_]|$)/
+// Un GESTE qui porte un nom de lecture (« Relancer la lecture automatique », « Relire les statuts ») : il pose son verrou, ou passe
+// par `sousVerrou` ou `agir`, et c'est verrousEcritures.test.ts qui le juge ; deux clics ne se chevauchent pas.
+const GESTE = /\b[\w.]+\.current\s*=\s*true\b|\b(sousVerrou|agir)\(/
 
 const GARDE_DRAPEAU = /\b(annule|annulee|fermee|cancelled|perimee|estPerimee)\b/
 const GARDE_COMPTEUR = /\+\+[\w.]+\.current\b[\s\S]*[!=]==\s*[\w.]+\.current\b|[\w.]+\.current\s*[!=]==\s*(numero|no|jeton|sien|generation)\w*\b/
@@ -149,17 +156,24 @@ export function analyser(sources: readonly Source[]): { fichiers: number; unites
         unites.push({ cle: `${chemin} › ${nom}`, ligne: ligne(fn), genre: 'fonction', ...gardeDe(sf, fn, temoins) })
       }
     }
+    // COURSES-Q1 (A) : toute AUTRE fonction de lecture — une relecture qu'un geste seul appelle — porte aussi son numéro. Le
+    // verrou du geste la sérialise aujourd'hui ; rien ne la garderait le jour où un geste cesse d'attendre sa relecture.
+    for (const [nom, fns] of nommees) {
+      if (appelees.has(nom) || !NOM_DE_LECTURE.test(nom)) continue
+      for (const fn of fns) {
+        if (!fn.body || !attendPuisEcrit(fn.body) || GESTE.test(fn.getText(sf))) continue
+        unites.push({ cle: `${chemin} › ${nom}`, ligne: ligne(fn), genre: 'relecture', ...gardeDe(sf, fn, temoins) })
+      }
+    }
   }
   return { fichiers: sources.length, unites }
 }
 
 // Les exceptions : une clé (`fichier › nom` ou `fichier › effet`), sa raison, et le nombre d'unités qu'elle couvre.
 const EXCEPTIONS: Record<string, { raison: string; nombre: number }> = {
-  // La session de l'application : le fournisseur racine ne se démonte jamais et n'a pas de clé ; `getSession` donne la
-  // session du départ, `onAuthStateChange` ses changements, et l'un comme l'autre la pose ENTIÈRE (rien ne se mêle). Un
-  // événement arrivé avant la réponse de `getSession` serait recouvert par elle : le domaine de l'authentification, hors de
-  // l'audit des écrans (rapport du 28/11/2026), à juger à part plutôt qu'à garder ici en passant.
-  'src/context/AuthContext.tsx › effet': { raison: 'la session et ses événements, hors des écrans', nombre: 1 },
+  // La relecture d'UNE pièce, par son identifiant, après un geste de sa fiche : deux pièces relues ensemble ne se périment pas
+  // l'une l'autre (un numéro commun jetterait la première), et chacune ne remplace que sa ligne (`map` sur l'identifiant).
+  'src/pages/dossier/PiecesTab.tsx › relirePiece': { raison: 'une relecture par ligne, chacune ne remplaçant que la sienne', nombre: 1 },
 }
 
 export function fautesDe(a: ReturnType<typeof analyser>, exceptions: typeof EXCEPTIONS): string[] {
@@ -203,6 +217,7 @@ describe('une lecture plus lente n’écrit pas en dernier : chaque effet et cha
     expect(a.fichiers).toBeGreaterThan(400)
     expect(a.unites.filter((u) => u.genre === 'effet').length).toBeGreaterThanOrEqual(120)
     expect(a.unites.filter((u) => u.genre === 'fonction').length).toBeGreaterThanOrEqual(35)
+    expect(a.unites.filter((u) => u.genre === 'relecture').length).toBeGreaterThanOrEqual(30)
     expect(a.unites.filter((u) => u.garde === 'temoin').length).toBeGreaterThanOrEqual(25)
     expect(a.unites.filter((u) => u.garde === 'compteur').length).toBeGreaterThanOrEqual(5)
   })
@@ -213,7 +228,7 @@ describe('une lecture plus lente n’écrit pas en dernier : chaque effet et cha
     expect(garde('src/pages/dossier/PiecesTab.tsx › load')).toBe('compteur')
     expect(garde('src/pages/dossier/PacksTab.tsx › loadPreview')).toBe('drapeau')
     expect(garde('src/pages/dossier/TransmissionFactureModal.tsx › lireCanaux')).toBe('temoin')
-    expect(garde('src/pages/dossier/EreportingModal.tsx › effet :182')).toBe('drapeau')
+    expect(garde('src/pages/dossier/EreportingModal.tsx › effet :187')).toBe('drapeau')
   })
 
   it('ne trouve aucune faute', () => {
@@ -233,6 +248,18 @@ describe('le scanner des courses voit un défaut planté', () => {
 
   it('une fonction de lecture qu’un effet appelle, sans garde, est une faute', () => {
     expect(juger(LOAD_NU)).toEqual(['src/pages/Plante.tsx › load :4 — fonction qui attend puis écrit, sans garde'])
+  })
+
+  it('une relecture qu’un geste seul appelle, sans garde, est une faute (COURSES-Q1) ; un geste sous son verrou n’en est pas une', () => {
+    expect(juger(`function E({ id }) { const [x, setX] = useState(0)
+      async function relireLaListe() { const r = await lire(id); setX(r) }
+      return <button onClick={async () => { await ecrire(); await relireLaListe() }} /> }`))
+      .toEqual(['src/pages/Plante.tsx › relireLaListe :2 — relecture qui attend puis écrit, sans garde'])
+    expect(juger(`function E({ id }) { const verrou = useRef(false); const [x, setX] = useState(0)
+      async function relireLesStatuts() { if (verrou.current) return; verrou.current = true; const r = await releve(id); setX(r) }
+      return <button onClick={relireLesStatuts} /> }`)).toEqual([])
+    expect(juger(`function E({ id }) { const [x, setX] = useState(0)
+      async function enregistrer() { const r = await ecrire(id); setX(r) } }`)).toEqual([])
   })
 
   it('un effet qui écrit après une lecture, sans drapeau, est une faute', () => {

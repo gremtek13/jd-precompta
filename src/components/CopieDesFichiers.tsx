@@ -9,6 +9,7 @@ import {
 } from '../lib/copieDesFichiersLecture'
 import { aujourdHuiAParis } from '../lib/format'
 import { PLAFOND_DU_ZIP } from '../lib/zipEnFlux'
+import { useDerniereLecture } from '../lib/derniereLecture'
 
 // LA COPIE DES FICHIERS SUR UN SUPPORT DU CABINET (INAL6, lignes 20.65 et 44), sur le tableau de bord, HORS de la grille
 // (comme les RIB à confirmer) : le rappel (« la dernière copie complète date de plus d'un mois ») pour toute l'équipe du
@@ -72,6 +73,7 @@ export const LIBELLE_COPIER = 'Copier les fichiers des dossiers en un ZIP'
 export const LIBELLE_MANIFESTE = 'Recharger le manifeste (MANIFESTE.txt)'
 
 export default function CopieDesFichiers({ className }: { className?: string }) {
+  const commencerRelire = useDerniereLecture()
   const { estChef, monCabinetId } = useAuth()
   const [lecture, setLecture] = useState<{ cabinetId: string; lecture: LectureDesCopies } | null>(null)
   const [mesure, setMesure] = useState<{ cabinetId: string; issue: { ok: true; preparation: Preparation } | { ok: false; message: string } } | null>(null)
@@ -84,9 +86,11 @@ export default function CopieDesFichiers({ className }: { className?: string }) 
   const [enCours, setEnCours] = useState(false)
 
   const relire = useCallback(async (cabinetId: string) => {
+    const courante = commencerRelire()
     const lu = await lireLesCopiesDuCabinet(cabinetId)
+    if (!courante()) return
     setLecture({ cabinetId, lecture: lu })
-  }, [])
+  }, [commencerRelire])
 
   useEffect(() => {
     if (!COPIE_DES_FICHIERS_PREVUE || !monCabinetId) return

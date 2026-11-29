@@ -21,6 +21,7 @@ import type { ParametresFacturation } from '../../lib/types'
 import ConfirmationArticle from './ConfirmationArticle'
 import LogoDesFactures from './LogoDesFactures'
 import ParametresSaisieModal from './ParametresSaisieModal'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 
 // « PARAMÈTRES » (espace client, étape A5b1 ; conception : HISTORIQUE.md, « L'ESPACE CLIENT, LOGICIEL DE GESTION DU CLIENT : LE
 // PREMIER GROUPE, LA PARITÉ, ET AU-DELÀ », §A.5.2 et « LA FRAUDE AU FAUX RIB » ; MEG1-Q12, MEG1-Q13, A5-Q4 à A5-Q6) : les
@@ -59,6 +60,7 @@ const CONSEQUENCE_PARTIELLE = 'Aucun geste n’est donc offert : une version qu�
   + 'd’une version remplacée, et « en vigueur » d’un RIB qui ne l’est plus.'
 
 export default function ParametresVue(props: Props) {
+  const commencerRelire = useDerniereLecture()
   const { dossierId, espace } = props
   const client = espace === 'client'
   const dire = (texte: string) => pourLEspace(espace, texte)
@@ -92,7 +94,9 @@ export default function ParametresVue(props: Props) {
 
   // La relecture d'après une écriture : les gestes sont sous verrou, deux relectures ne se croisent donc pas.
   async function relire() {
+    const courante = commencerRelire()
     const lu = await lireLesParametresFacturation(dossierId)
+    if (!courante()) return
     if (dossierAffiche.current === dossierId) setLecture({ cle: dossierId, lu })
   }
 

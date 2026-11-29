@@ -53,6 +53,7 @@ import {
 } from '../lib/ouvertureDeMesPieces'
 import { useOuvertureDeMesPieces } from '../lib/ouvertureDeMesPiecesGeste'
 import { useLigneDuBordereau } from '../lib/consigneDuBordereauLecture'
+import { useDerniereLecture } from '../lib/derniereLecture'
 
 const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 const LABEL_CATEGORIE: Record<DocumentDivers['categorie'], string> = {
@@ -92,6 +93,7 @@ const COLONNES_DES_DEPOTS: ColonneTriable<Depot>[] = [
 ]
 
 export default function ClientUpload() {
+  const commencerRelireLaCaisse = useDerniereLecture()
   const { dossierActifId, session } = useAuth()
   // Les cases masquées par leur module (conception 56, OPT3) : le drapeau baissé, les droits d'hier.
   const droits = useDroitsAffiches()
@@ -202,11 +204,13 @@ export default function ClientUpload() {
     return () => { annule = true }
   }, [dossierId, caisseOuverte, anneeEnCours, especesHorsDesReprises])
   async function relireLaCaisse() {
+    const courante = commencerRelireLaCaisse()
     if (!dossierId) return
     const [caisseRelue, horsRelue] = await Promise.all([
       lireLaCaisseDuClient(dossierId, premiereAnneeLue(anneeEnCours), anneeEnCours),
       especesHorsDesReprises ? lireHorsDeLaCaisse(dossierId) : Promise.resolve(null),
     ])
+    if (!courante()) return
     setCaisseLue(caisseRelue)
     if (horsRelue !== null) setHorsDeLaCaisseLue({ dossierId, lecture: horsRelue })
   }

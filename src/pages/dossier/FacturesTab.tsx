@@ -123,6 +123,7 @@ const COLONNES_DES_FACTURES: ColonneTriable<FactureEmise>[] = [
 ]
 
 export default function FacturesTab(props: Props) {
+  const commencerLireConnexion = useDerniereLecture()
   const { dossierId, dossierNom, dossierSiret, dossierAdresse, statutTva, articleExoneration, numeroTvaAttribue, tvaSurDebits, reglageDesVentes, espace } = props
   const dire = (texte: string) => pourLEspace(espace, texte)
   const [factures, setFactures] = useState<FactureEmise[]>([])
@@ -253,7 +254,9 @@ export default function FacturesTab(props: Props) {
   useEffect(() => { load() }, [dossierId])
 
   async function lireConnexion() {
+    const courante = commencerLireConnexion()
     const r = await lireConnexionPlateforme(dossierId)
+    if (!courante()) return
     setConnexion(r.erreur === null ? r.donnees.connexion : undefined)
     setConnexionErreur(r.erreur)
   }

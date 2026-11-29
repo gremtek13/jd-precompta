@@ -30,6 +30,7 @@ import ContactSaisieModal from './ContactSaisieModal'
 import ContactsImportModal from './ContactsImportModal'
 import FichesLieesSection from './FichesLieesSection'
 import { FICHES_LIEES_PREVUES, contactNomme, type ContactNomme, type FicheLiee } from '../../lib/fichesLiees'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 
 // « CLIENTS » (espace client, étape A4b1 ; conception : HISTORIQUE.md, « L'ESPACE CLIENT, LOGICIEL DE GESTION DU CLIENT : LE
 // PREMIER GROUPE, LA PARITÉ, ET AU-DELÀ », §A.4) : le fichier des clients du client — la liste et ses gestes (nouveau client,
@@ -73,6 +74,7 @@ const CONSEQUENCE_PARTIELLE = 'Aucun geste n’est donc offert : une liste tronq
   + 'et « aucun client » d’un fichier qui en a.'
 
 export default function ContactsVue(props: Props) {
+  const commencerRelire = useDerniereLecture()
   const { dossierId, articleExoneration, espace } = props
   const dire = (texte: string) => pourLEspace(espace, texte)
   const acces = props.espace === 'cabinet' ? props.acces : ACCES_SANS_OBJET
@@ -121,10 +123,13 @@ export default function ContactsVue(props: Props) {
 
   // La relecture d'après une écriture : les gestes sont sous verrou, deux relectures ne se croisent donc pas.
   async function relire() {
+    const courante = commencerRelire()
     try {
       const lu = await lireLesContacts(dossierId)
+      if (!courante()) return
       if (dossierAffiche.current === dossierId) setLecture({ cle: dossierId, lu })
     } catch (e) {
+      if (!courante()) return
       if (dossierAffiche.current === dossierId) {
         setLecture({ cle: dossierId, echec: messageErreur(e, 'les clients n’ont pas pu être lus') })
       }

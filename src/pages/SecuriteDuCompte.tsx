@@ -7,6 +7,7 @@ import {
   type InscriptionCommencee, type SecuriteLue,
 } from '../lib/doubleAuthentificationAppels'
 import { formatDate } from '../lib/format'
+import { useDerniereLecture } from '../lib/derniereLecture'
 
 // « SÉCURITÉ DU COMPTE » (ligne 51.5, étape C7), depuis le menu du compte, au cabinet (vous) comme au client (tu) : les
 // appareils inscrits comme second facteur, en ajouter un (le code QR, et la clé à recopier), le confirmer par un code, en
@@ -21,6 +22,7 @@ function nomAffiche(f: Facteur): string {
 }
 
 export default function SecuriteDuCompte({ espace }: { espace: EspaceDuCompte }) {
+  const commencerRelire = useDerniereLecture()
   const registre = registreDe(espace)
   const mots = MOTS[registre]
   const [lecture, setLecture] = useState<Lecture>({ etat: 'chargement' })
@@ -44,7 +46,9 @@ export default function SecuriteDuCompte({ espace }: { espace: EspaceDuCompte })
   }, [registre])
 
   async function relire() {
+    const courante = commencerRelire()
     const issue = await lireLaSecurite(registre)
+    if (!courante()) return
     setLecture(issue.ok ? { etat: 'lue', securite: issue.valeur } : { etat: 'erreur', message: issue.message })
   }
 

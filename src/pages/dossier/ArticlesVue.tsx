@@ -16,6 +16,7 @@ import {
 } from '../../lib/articlesVue'
 import type { Article } from '../../lib/types'
 import ArticleSaisieModal from './ArticleSaisieModal'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 
 // « ARTICLES » (espace client, étape A2a ; conception : HISTORIQUE.md, « L'ESPACE CLIENT, LOGICIEL DE GESTION DU CLIENT : LE
 // PREMIER GROUPE, LA PARITÉ, ET AU-DELÀ », §A.1) : le catalogue du dossier — la liste et ses gestes (nouvel article, modifier,
@@ -49,6 +50,7 @@ const CONSEQUENCE_PARTIELLE = 'Aucun geste n’est donc offert : une liste tronq
   + 'et « aucun article » d’un catalogue qui en a.'
 
 export default function ArticlesVue(props: Props) {
+  const commencerRelire = useDerniereLecture()
   const { dossierId, espace } = props
   const dire = (texte: string) => pourLEspace(espace, texte)
   const acces = props.espace === 'cabinet' ? props.acces : ACCES_SANS_OBJET
@@ -78,10 +80,13 @@ export default function ArticlesVue(props: Props) {
 
   // La relecture d'après une écriture : les gestes sont sous verrou, deux relectures ne se croisent donc pas.
   async function relire() {
+    const courante = commencerRelire()
     try {
       const lu = await lireLesArticles(dossierId)
+      if (!courante()) return
       if (dossierAffiche.current === dossierId) setLecture({ cle: dossierId, lu })
     } catch (e) {
+      if (!courante()) return
       if (dossierAffiche.current === dossierId) {
         setLecture({ cle: dossierId, echec: messageErreur(e, 'les articles n’ont pas pu être lus') })
       }

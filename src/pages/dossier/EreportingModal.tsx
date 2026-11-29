@@ -30,6 +30,7 @@ import {
 } from '../../lib/regimesEreporting'
 import { EXONERATIONS, STATUTS_TVA } from '../../lib/statutTva'
 import type { PeriodiciteTva, RegimeEreporting, StatutTva } from '../../lib/types'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 
 // LA FENÊTRE DE L'E-REPORTING (ligne 28.5, étape e5c, phase C) : le régime que le dossier a déclaré à sa plateforme et son
 // histoire, les périodes à déclarer — objet par objet : achats à un fournisseur établi hors de France, ventes à des
@@ -150,6 +151,7 @@ const parDepuisDecroissant = (a: RegimeEreporting, b: RegimeEreporting) =>
 
 export default function EreportingModal({ dossierId, dossier, denomination = null, confirmerDEmblee = false, onClose, onUpdated }: Props) {
   // Nul tant que la première lecture n'est pas revenue : la fenêtre ne montre alors que « Chargement… ».
+  const commencerLire = useDerniereLecture()
   const [lu, setLu] = useState<LectureDeLEreporting | null>(null)
   const [erreurDeLecture, setErreurDeLecture] = useState<string | null>(null)
   const [objet, setObjet] = useState<ObjetEreporting>('achats')
@@ -169,10 +171,13 @@ export default function EreportingModal({ dossierId, dossier, denomination = nul
 
   // La lecture ne lève pas : une relecture ratée APRÈS une écriture ne doit pas faire dire que l'écriture a échoué.
   async function lire() {
+    const courante = commencerLire()
     try {
       setLu(await lireLEreporting(dossierId))
+      if (!courante()) return
       setErreurDeLecture(null)
     } catch (err) {
+      if (!courante()) return
       setLu(null)
       setErreurDeLecture(raisonDeLecture(err))
     }
