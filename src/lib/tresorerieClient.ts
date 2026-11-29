@@ -468,6 +468,10 @@ export function composerTresorerie(entree: {
       const cotisation = e.nature === 'cotisations' ? cotisations.get(e.id) : undefined
       const reglement = cotisation ? reglementDeLaCotisation(cotisation, releve.lignes, depart.au) : { etat: 'a_payer' as const }
       if (reglement.etat === 'dans_le_solde') continue
+      // Une échéance dont le montant compté est 0 € — appelée à 0 € sans versé, ou un versé saisi à 0 € (couverte par un
+      // crédit), sans mouvement du relevé qui la cite : rien à payer, elle ne se dit pas (MONECH-Q1 (A), MONECH-Q2 (A)).
+      // Un mouvement qui la paie garde la priorité : il dit ce que le relevé a vraiment vu.
+      if (reglement.etat !== 'apres_le_solde' && cotisation && cotisationSansMontantAPayer(cotisation)) continue
       if (reglement.etat !== 'a_payer') {
         nonComptes.push({
           cle: `echeance-${e.id}`,
@@ -478,9 +482,6 @@ export function composerTresorerie(entree: {
         })
         continue
       }
-      // Une échéance appelée à 0 € : rien à payer, et l'échéancier ne lui donne aucun montant (MONECH-Q1 (A)) — elle ne se
-      // dit pas « montant pas connu ».
-      if (cotisation && cotisationSansMontantAPayer(cotisation)) continue
       if (e.montant && Number.isFinite(e.montant.valeur) && dansLHorizon(e.date)) {
         prevus.push({
           id: e.id, date: e.date, nature: e.nature, libelle: e.libelle,

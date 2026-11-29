@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { EntetePanneau } from '../../components/PanneauDroit'
+import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import { AssociationDansLaFiche } from '../../components/AssociationsAssuranceMaladie'
 import {
   BOUTON_CATEGORIE_HABITUELLE, categorieHabituelleDite, type CategorieHabituelle,
@@ -687,6 +688,8 @@ export default function FicheMouvement({
   dossierId, envoisDuClient, accesDuReleve, piecesIncompletes, onDemanderAuClient,
   onEcarterProposition, onSupprimerMessage, assuranceMaladie, modeDeReglement,
 }: FicheMouvementProps) {
+  // Le focus perdu après un geste se rend dans la fiche (GESTES-Q1 (A), lib/focusApresGeste.ts) : son message, sinon son titre.
+  const conteneurDuFocus = useFocusApresGeste<HTMLDivElement>(occupe)
   const libelleCompteDirigeant = LIBELLES_COMPTES[compteDirigeant] ?? compteDirigeant
   const fige = figeePar !== null
   // Les paiements par la caisse pas lus en entier : aucune pièce ne s'associe d'ici (étape C9b).
@@ -1414,7 +1417,7 @@ export default function FicheMouvement({
   }
 
   return (
-    <div className="fiche-mouvement">
+    <div className="fiche-mouvement" ref={conteneurDuFocus}>
       {/* Pas de sous-titre : le libellé ouvre le corps, en entier — un libellé bancaire est souvent
           long, et l'en-tête le couperait. Répété juste au-dessus, il se lisait deux fois. */}
       <EntetePanneau

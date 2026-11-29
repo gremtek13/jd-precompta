@@ -52,8 +52,9 @@ import {
   fichierDeLaPiece, fichierDuDocument, LIBELLE_VOIR, nomAccessibleDuGeste, type FichierDUnEnvoi,
 } from '../lib/ouvertureDeMesPieces'
 import { useOuvertureDeMesPieces } from '../lib/ouvertureDeMesPiecesGeste'
-import { useLigneDuBordereau } from '../lib/consigneDuBordereauLecture'
 import { useDerniereLecture } from '../lib/derniereLecture'
+import { useConsigneDuBordereau } from '../lib/consigneDuBordereauLecture'
+import { refusDUnBordereauAuClient } from '../lib/refusDesBordereaux'
 
 const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 const LABEL_CATEGORIE: Record<DocumentDivers['categorie'], string> = {
@@ -101,7 +102,7 @@ export default function ClientUpload() {
   const moi = session?.user.id ?? null
   // BOR6TQ1-Q1 (A) : la consigne du bordereau, une ligne permanente sous la zone de dépôt, sur les seuls dossiers de santé de la
   // société affichée (lib/consigneDuBordereau.ts) ; nulle tant que ce qui la décide n'est pas lu.
-  const ligneDuBordereau = useLigneDuBordereau(dossierId)
+  const { ligne: ligneDuBordereau, renvoi: renvoiDuBordereau } = useConsigneDuBordereau(dossierId)
   const [pieces, setPieces] = useState<Piece[]>([])
   const [documents, setDocuments] = useState<DocumentDivers[]>([])
   // Les mois où le relevé porte un mouvement : l'accueil les lit de la même façon (voir ClientHome) — par
@@ -377,7 +378,11 @@ export default function ClientUpload() {
         return deposerFichier(dossierId, file, hashsEnVol)
       })
       if (resultat.statut === 'doublon') erreurs.push(`${file.name} : déjà déposé, pas réenvoyé.`)
-      else if (resultat.statut === 'erreur') erreurs.push(`${file.name} : ${resultat.message}.`)
+      // Un bordereau refusé : le refus suit la règle de la ligne, le renvoi à « Ma banque » sous le module et la case relue
+      // seulement (BOR6TQ1Q1-Q2 (A)) ; tant que rien n'est relu, sans renvoi.
+      else if (resultat.statut === 'erreur') {
+        erreurs.push(`${file.name} : ${resultat.bordereau ? refusDUnBordereauAuClient(resultat.bordereau, renvoiDuBordereau) : resultat.message}.`)
+      }
       else {
         if (resultat.lectureNonAboutie) nonAboutis.push(file.name)
         // Un seul fichier déposé : on ouvre sa zone de précision, tant que le client se souvient de ce

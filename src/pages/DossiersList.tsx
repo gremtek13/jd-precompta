@@ -25,12 +25,15 @@ import { MODELE_DU_CABINET_PREVU, modeleALaCreation, phraseDuModeleNonApplique, 
 import { appliquerLeModeleAuDossier, lireLeModeleDuCabinet } from '../lib/modeleDuCabinetLecture'
 import { messageErreur } from '../lib/messageErreur'
 import { useDerniereLecture } from '../lib/derniereLecture'
+import { badgeDesRelevesPrecedents, relevesPrecedentsManquants, type RelevesPrecedents } from '../lib/exercicePrecedentDuTableauDeBord'
 
 interface DossierRow extends Dossier {
   nbAValider: number
   moisPresents: number
   moisEcoules: number
   cotisationsOk: boolean
+  // L'exercice précédent encore réclamé et ses relevés manquants (VUE-Q2 (A), lib/exercicePrecedentDuTableauDeBord.ts), ou nul.
+  relevesPrecedents: RelevesPrecedents | null
 }
 
 interface DepotRecent {
@@ -128,9 +131,12 @@ export default function DossiersList() {
     // Lus une seule fois : « 8 mois écoulés » ne désigne des mois que rapporté à SON année.
     const { annee, moisEcoules } = anneeEtMoisEcoules()
     const debutAnnee = `${annee}-01-01`
+    // L'exercice précédent se réclame aussi, comme dans la Vue d'ensemble (VUE-Q2 (A)) : ses relevés, ses marques de clôture et
+    // ses exercices validés se lisent avec le reste.
+    const debutAnneePrecedente = `${annee - 1}-01-01`
     const debutTendance = new Date(debutSemaine(new Date()).getTime() - (NB_SEMAINES_TENDANCE - 1) * 7 * 24 * 3600 * 1000).toISOString()
 
-    const [dossiersRes, piecesRes, lignesRes, cotisationsRes, depotsRes, accesRes, designation] = await Promise.all([
+    const [dossiersRes, piecesRes, lignesRes, cotisationsRes, depotsRes, accesRes, designation, cloturesRes, validesRes] = await Promise.all([
       // LA LISTE ELLE-MÊME, qui manquait : les trois lectures satellites ci-dessous avaient été
       // portées, pas celle-ci — alors que c'est elle que CLAUDE.md désignait comme « la première
       // qui touchera le plafond ». Tri TOTAL : `nom` n'est unique que par hasard.
@@ -149,7 +155,7 @@ export default function DossiersList() {
       ),
       lireTout<{ dossier_id: string; date: string }>((debut, fin) =>
         supabase.from('lignes_bancaires').select('dossier_id, date', { count: 'exact' })
-          .gte('date', debutAnnee).order('id').range(debut, fin),
+          .gte('date', debutAnneePrecedente).order('id').range(debut, fin),
       ),
       lireTout<{ dossier_id: string }>((debut, fin) =>
         supabase.from('cotisations_declarees').select('dossier_id, echeance', { count: 'exact' })
@@ -161,6 +167,14 @@ export default function DossiersList() {
       ),
       userId ? lireLesAccesDuCompte(userId) : Promise.resolve({ illisibles: 'aucun compte connecté' }),
       lireLesDossiersDesCabinets(),
+      lireTout<{ dossier_id: string; annee: number }>((debut, fin) =>
+        supabase.from('exercices_clotures').select('dossier_id, annee', { count: 'exact' })
+          .eq('annee', annee - 1).order('id').range(debut, fin),
+      ),
+      lireTout<{ dossier_id: string; annee: number }>((debut, fin) =>
+        supabase.from('exercices_valides').select('dossier_id, annee', { count: 'exact' })
+          .eq('annee', annee - 1).order('dossier_id').order('annee').range(debut, fin),
+      ),
     ])
     // Les dossiers que le cabinet ouvre au compte, eux seuls : leurs lignes, leurs chiffres et leurs dépôts. Ce qui n'a pas
     // pu être vérifié manque — la panne se dit comme une liste incomplète, et rien ne s'affirme.
@@ -179,19 +193,31 @@ export default function DossiersList() {
       // vérifiés, comme d'une liste lue en entier.
       setErreurChargement(ouverts.motif)
     }
-    if (![piecesRes, lignesRes, cotisationsRes, depotsRes].every((r) => r.complete)) {
+    if (![piecesRes, lignesRes, cotisationsRes, depotsRes, cloturesRes, validesRes].every((r) => r.complete)) {
       setErreurIndicateurs(true)
     }
 
     const aValider = new Map<string, number>()
     for (const p of piecesRes.lignes) aValider.set(p.dossier_id, (aValider.get(p.dossier_id) ?? 0) + 1)
 
+    // Les mois couverts de l'année en cours, et ceux de l'année précédente, à part : la lecture part du 1er janvier d'avant.
     const moisParDossier = new Map<string, Set<number>>()
+    const moisPrecedentsParDossier = new Map<string, Set<number>>()
     for (const l of lignesRes.lignes) {
-      const set = moisParDossier.get(l.dossier_id) ?? new Set<number>()
+      const parDossier = l.date >= debutAnnee ? moisParDossier : moisPrecedentsParDossier
+      const set = parDossier.get(l.dossier_id) ?? new Set<number>()
       set.add(moisDe(l.date))
-      moisParDossier.set(l.dossier_id, set)
+      parDossier.set(l.dossier_id, set)
     }
+    // Une marque ou une validation illisible ne fait rien taire : l'exercice reste réclamé (le côté qui demande), et le
+    // bandeau des indicateurs partiels le dit.
+    const anneesDe = (lignes: readonly { dossier_id: string; annee: number }[]) => {
+      const parDossier = new Map<string, number[]>()
+      for (const l of lignes) parDossier.set(l.dossier_id, [...(parDossier.get(l.dossier_id) ?? []), l.annee])
+      return parDossier
+    }
+    const cloturees = anneesDe(cloturesRes.lignes)
+    const validees = anneesDe(validesRes.lignes)
 
     const cotisationsOk = new Set<string>()
     for (const c of cotisationsRes.lignes) cotisationsOk.add(c.dossier_id)
@@ -204,6 +230,9 @@ export default function DossiersList() {
       moisPresents: moisParDossier.get(d.id)?.size ?? 0,
       moisEcoules,
       cotisationsOk: cotisationsOk.has(d.id),
+      relevesPrecedents: relevesPrecedentsManquants(
+        annee, moisPrecedentsParDossier.get(d.id) ?? new Set(), cloturees.get(d.id) ?? [], validees.get(d.id) ?? [],
+      ),
     }))
     const lus = designation.etat === 'lue' ? designation.designes : new Set<string>()
     const { clients, duCabinet: duCabinetLus } = separerLeDossierDuCabinet(lignes, lus)
@@ -228,7 +257,7 @@ export default function DossiersList() {
 
   // Un dossier avec au moins un point à régler remonte en premier — inutile de parcourir toute la
   // liste pour repérer ce qui a besoin d'attention.
-  const alerte = (d: DossierRow) => d.nbAValider > 0 || d.moisPresents < d.moisEcoules || !d.cotisationsOk
+  const alerte = (d: DossierRow) => d.nbAValider > 0 || d.moisPresents < d.moisEcoules || !d.cotisationsOk || d.relevesPrecedents !== null
   const trie = [...filtered].sort((a, b) => Number(alerte(b)) - Number(alerte(a)) || a.nom.localeCompare(b.nom))
   // Sur `dossiers` et NON sur `filtered` : ce compte alimente trois chiffres qui décrivent le
   // CABINET — les tuiles « À régler » et « À jour », et le sous-titre des priorités — tous rendus
@@ -242,7 +271,8 @@ export default function DossiersList() {
   const totalAValider = dossiers.reduce((s, d) => s + d.nbAValider, 0)
 
   // Priorités : les dossiers en alerte, les plus chargés d'abord (pièces à valider, puis mois manquants).
-  const poids = (d: DossierRow) => d.nbAValider * 3 + Math.max(0, d.moisEcoules - d.moisPresents) * 2 + (d.cotisationsOk ? 0 : 1)
+  const poids = (d: DossierRow) => d.nbAValider * 3 + Math.max(0, d.moisEcoules - d.moisPresents) * 2
+    + (d.relevesPrecedents?.manquants ?? 0) * 2 + (d.cotisationsOk ? 0 : 1)
   const priorites = dossiers.filter(alerte).sort((a, b) => poids(b) - poids(a) || a.nom.localeCompare(b.nom)).slice(0, NB_PRIORITES)
 
   const tendanceDepots = depotsParSemaine(depotsRecents, NB_SEMAINES_TENDANCE)
@@ -382,6 +412,9 @@ export default function DossiersList() {
                           {d.moisEcoules > 0 && d.moisPresents < d.moisEcoules && (
                             <span className="badge badge-warning">{d.moisEcoules - d.moisPresents} relevé(s) manquant(s)</span>
                           )}
+                          {d.relevesPrecedents && (
+                            <span className="badge badge-warning">{badgeDesRelevesPrecedents(d.relevesPrecedents)}</span>
+                          )}
                           {!d.cotisationsOk && <span className="badge badge-neutral">cotisations {anneeChargee} absentes</span>}
                         </div>
                       </div>
@@ -479,6 +512,10 @@ export default function DossiersList() {
                               </div>
                               <div className="jauge-legende"><span>{d.moisPresents}/{d.moisEcoules} mois</span></div>
                             </div>
+                          )}
+                          {/* L'exercice précédent encore réclamé, sous un badge à part (VUE-Q2 (A)). */}
+                          {d.relevesPrecedents && (
+                            <div><span className="badge badge-warning">{badgeDesRelevesPrecedents(d.relevesPrecedents)}</span></div>
                           )}
                         </td>
                         <td className="hide-mobile">

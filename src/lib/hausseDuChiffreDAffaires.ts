@@ -684,6 +684,27 @@ export function phraseDuReglage(sens: SensDuSeuil, seuil: number | null): string
     : `${nom} enregistré : ${pourcent(seuil)} ✓`
 }
 
+/**
+ * CE QUE DEVIENT LA SAISIE APRÈS UN REFUS DE LA BASE (GESTES-Q2 (A), réponse du cabinet du 29/11/2026). Le refus le plus probable
+ * dit que le seuil a changé entre la lecture et l'écriture ; mais un refus pour une autre raison remettait aussi le champ à la
+ * valeur relue, et perdait ce qui avait été tapé — les autres saisies de l'application le gardent. Donc : la valeur relue n'a
+ * pas changé, la saisie reste (`garder`) ; elle a changé, le champ montre la valeur relue, et une phrase le dit. Une relecture
+ * illisible (`undefined`) ne prouve rien : la saisie reste, sans phrase. Un réglage réussi repart toujours de la valeur relue.
+ */
+export function saisieApresLEcriture(
+  sens: SensDuSeuil, ecrit: boolean, valeurLue: number | null, valeurRelue: number | null | undefined,
+): { garder: boolean; phrase: string | null } {
+  if (ecrit) return { garder: false, phrase: null }
+  if (valeurRelue === undefined || valeurRelue === valeurLue) return { garder: true, phrase: null }
+  return { garder: false, phrase: phraseDuSeuilChange(sens, valeurRelue) }
+}
+
+/** La phrase d'un seuil changé depuis sa lecture : le champ montre la valeur relue. */
+export function phraseDuSeuilChange(sens: SensDuSeuil, valeurRelue: number | null): string {
+  const nom = sens === 'hausse' ? 'Le seuil de hausse' : 'Le seuil de baisse'
+  return `${nom} a changé depuis sa lecture : le champ montre la valeur relue (${valeurRelue === null ? 'aucun seuil' : pourcent(valeurRelue)}).`
+}
+
 /** Les seuils en bref, pour le tableau de bord. */
 function seuilsEnBref(s: SeuilsDeLAlerte): string {
   if (s.hausse !== null && s.baisse !== null) return `seuils : hausse ${pourcent(s.hausse)}, baisse ${pourcent(s.baisse)}`

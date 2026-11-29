@@ -1,10 +1,11 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientUpload from './ClientUpload'
 import { LIGNE_DU_BORDEREAU_DANS_MES_PIECES, LIGNE_DU_BORDEREAU_SANS_MA_BANQUE } from '../lib/consigneDuBordereau'
 import { ModulesFournis } from '../context/ModulesOuverts'
 import { MODULES_OPTIONNELS } from '../lib/modulesDuCabinet'
+import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE } from '../lib/refusDesBordereaux'
 
 // « MES PIÈCES » ET LA CONSIGNE DU BORDEREAU (BOR6TQ1-Q1 (A)) : ce que la page fait des trois lectures de la société affichée —
 // la ligne sous la zone de dépôt sur un dossier de santé (code NAF, ou un import déjà lu), rien ailleurs, rien tant que la
@@ -35,7 +36,9 @@ vi.mock('../lib/paiementsAssuranceMaladieLecture', () => ({
 vi.mock('../lib/factureAssuranceMaladieLecture', () => ({
   unImportDuFactureLu: async (dossierId: string) => faux.facture[dossierId] === true,
 }))
-vi.mock('../lib/depot', () => ({ deposerFichier: vi.fn() }))
+vi.mock('../lib/depot', () => ({
+  deposerFichier: vi.fn(async () => ({ statut: 'erreur', message: 'le refus sans renvoi', bordereau: 'forme' })),
+}))
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
@@ -167,5 +170,38 @@ describe('ClientUpload — le renvoi à « Ma banque » suit le module et la cas
     faux.droitsBase = {}
     monterSous(MODULES_OPTIONNELS)
     await waitFor(() => expect(ligne()?.textContent).toBe(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE))
+  })
+})
+
+// BOR6TQ1Q1-Q2 (A) : le refus d'un bordereau au dépôt suit la règle de la ligne — le renvoi à « Ma banque » seulement sous le
+// module ouvert et la case « Banque » relue ; sinon, le PDF du logiciel de télétransmission seul. Données FICTIVES.
+describe('ClientUpload — le refus d’un bordereau suit la règle de la ligne', () => {
+  async function deposerUnBordereau(ouverts: readonly (typeof MODULES_OPTIONNELS)[number][], attendue: string) {
+    const { container } = render(
+      <ModulesFournis etat={{ etat: 'lus', ouverts }}>
+        <MemoryRouter><ClientUpload key={faux.dossier} /></MemoryRouter>
+      </ModulesFournis>,
+    )
+    await waitFor(() => expect(ligne()?.textContent).toBe(attendue))
+    const champ = container.querySelector('input[type="file"][multiple]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File(['x'], 'lot.pdf', { type: 'application/pdf' })] } }) })
+    return waitFor(() => {
+      const texte = container.querySelector('.error-text')?.textContent ?? ''
+      expect(texte).toContain('lot.pdf : ')
+      return texte
+    })
+  }
+
+  it('le module ouvert, la case relue : le refus renvoie à « Ma banque »', async () => {
+    faux.codes['dossier-a'] = '86.90E'
+    const texte = await deposerUnBordereau(MODULES_OPTIONNELS, LIGNE_DU_BORDEREAU_DANS_MES_PIECES)
+    expect(texte).toBe(`lot.pdf : ${REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE}.`)
+  })
+
+  it('le module fermé : le refus sans renvoi, jamais le message rendu tel quel', async () => {
+    faux.codes['dossier-a'] = '86.90E'
+    const texte = await deposerUnBordereau(MODULES_OPTIONNELS.filter((m) => m !== 'assurance_maladie'), LIGNE_DU_BORDEREAU_SANS_MA_BANQUE)
+    expect(texte).toBe(`lot.pdf : ${REFUS_D_UN_BORDEREAU_AU_CLIENT}.`)
+    expect(texte).not.toContain('Ma banque')
   })
 })

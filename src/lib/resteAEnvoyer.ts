@@ -67,6 +67,16 @@ export function exercicesAReclamer(
   return exercices
 }
 
+// UN EXERCICE VALIDÉ NE SE RÉCLAME PLUS (VUE-Q1 (A), réponse du cabinet du 29/11/2026) : la règle de la clôture date du
+// 22/09/2026, d'avant la validation. Un exercice validé est figé en base — un relevé ne peut plus y être importé —, et le
+// réclamer demanderait ce que la base refuse ; la seule façon de faire taire la demande était de cocher la clôture, qui purge.
+// Pour la seule liste de la Vue d'ensemble, un exercice validé compte donc comme clos, sans marque posée ni purge. Les écrans
+// du client gardent la règle d'hier : ils ne lisent pas les exercices validés (`ANNEES_ILLISIBLES`). Une liste des validés
+// illisible se passe vide : on continue de réclamer, le côté qui demande un document de trop.
+export function anneesQuiNeSeReclamentPlus(anneesCloturees: readonly number[], anneesValidees: readonly number[]): number[] {
+  return [...new Set([...anneesCloturees, ...anneesValidees])].sort((a, b) => a - b)
+}
+
 const MOIS_DE_L_ANNEE = Array.from({ length: 12 }, (_, i) => i + 1)
 
 // Les mois de CET exercice dont aucune ligne bancaire ne porte la date. `lignes` est la collection

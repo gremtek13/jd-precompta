@@ -480,6 +480,21 @@ describe('une échéance de cotisation déjà payée, un encaissement d’après
     expect(t.nonComptes.filter((n) => n.cle.startsWith('echeance-'))).toEqual([])
   })
 
+  // MONECH-Q2 (A) : un versé saisi à 0 € (couverte par un crédit), sans mouvement du relevé, n'a rien à payer non plus — elle ne se
+  // dit pas « peut-être déjà payée » ; un mouvement qui la cite garde la priorité. Données FICTIVES.
+  it('une échéance au versé saisi à 0 € ne se dit pas, sauf qu’un mouvement la cite', () => {
+    const couverte = { ...cotisation({ id: 'couverte', montant_verse: 0 }), montant_appele: 300 }
+    const prelevee = { ...cotisation({ id: 'prelevee', montant_verse: 0 }), montant_appele: 300 }
+    const t = composerTresorerie({ achats: FERMES,
+      aujourdHui: AUJOURDHUI, depart: departLu(100000, '2026-10-31'), creances: { etat: 'fermees' },
+      echeances: echeancesDe([couverte, prelevee]),
+      releve: releve([mouvement({ id: 'm2', cotisation_id: 'prelevee', date: '2026-11-05' })]),
+    })
+    if (t.etat !== 'projetee') throw new Error(t.etat)
+    expect(t.mouvements).toEqual([])
+    expect(t.nonComptes.filter((n) => n.cle.startsWith('echeance-')).map((n) => n.cle)).toEqual(['echeance-cotisation-prelevee'])
+  })
+
   it('un relevé lu en partie rend la projection muette', () => {
     const t = composerTresorerie({ achats: FERMES,
       aujourdHui: AUJOURDHUI, depart: departLu(0), creances: { etat: 'fermees' }, echeances: echeancesDe([cotisation({ id: 'c' })]),

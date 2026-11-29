@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
+import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import { estOuvert } from '../../lib/modulesDuCabinet'
 import { supabase } from '../../lib/supabase'
 import { cleFournisseur, normalizeTiers, slugify } from '../../lib/format'
@@ -230,6 +231,8 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   const [erreurProposition, setErreurProposition] = useState<string | null>(null)
   // Une saisie de la fiche « hors de France » en cours, non enregistrée : la garde du volet la protège comme le reste.
   const [ficheHorsDeFranceModifiee, setFicheHorsDeFranceModifiee] = useState(false)
+  // Le focus perdu après un geste se rend dans la fiche (GESTES-Q1 (A), lib/focusApresGeste.ts) : son message, sinon son titre.
+  const conteneurDuFocus = useFocusApresGeste<HTMLDivElement>(saving || deleting || extracting || conversionEnCours || lisantLaFacture || proposant)
 
   // Une saisie NON ENREGISTRÉE : tout champ qui s'écarte de la pièce telle qu'ouverte, un fichier
   // choisi, une extraction qui a rempli le formulaire. Dans une fenêtre modale la question ne se
@@ -954,7 +957,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       : libelleIssue(propositionAffichee.issue)
 
   return (
-    <div className="fiche-piece">
+    <div className="fiche-piece" ref={conteneurDuFocus}>
       <EntetePanneau
         titre={navigation?.position ?? (piece ? 'Justificatif' : 'Ajouter une pièce')}
         sousTitre={piece ? (tiers.trim() || piece.nom_fichier) : null}

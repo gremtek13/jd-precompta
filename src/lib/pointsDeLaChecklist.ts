@@ -62,7 +62,7 @@ import {
   type RechercheDesBordereaux,
 } from './bordereauxDeposes'
 import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
-import { exercicesAReclamer, moisManquantsDe, pointsUtiles, type ExerciceAReclamer } from './resteAEnvoyer'
+import { anneesQuiNeSeReclamentPlus, exercicesAReclamer, moisManquantsDe, pointsUtiles, type ExerciceAReclamer } from './resteAEnvoyer'
 import type { LectureDesVentesDuReleve } from './mouvementsDesVentes'
 import { detailDesEncaissementsSansMouvement, ventesDeLaChecklist } from './ventesDeLaChecklist'
 import {
@@ -313,7 +313,8 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // L'ARITHMÉTIQUE D'EXERCICE VIT DANS `lib/resteAEnvoyer.ts`, partagée avec les deux écrans client :
   // elle était écrite trois fois et avait déjà divergé deux fois. Ce qui reste ici est ce qui diffère
   // légitimement — le critère de comptage des pièces (voir plus bas) et le registre des libellés.
-  const exercices = exercicesAReclamer(anneeCourante, moisEcoules, anneesCloturees)
+  // Un exercice validé ne se réclame plus, sans marque posée ni purge (VUE-Q1 (A), `anneesQuiNeSeReclamentPlus`).
+  const exercices = exercicesAReclamer(anneeCourante, moisEcoules, anneesQuiNeSeReclamentPlus(anneesCloturees, anneesValidees))
   // L'exercice en cours est toujours le dernier rendu (le révolu vient avant, dans l'ordre
   // chronologique) — et il est toujours rendu, même marqué clos.
   const exerciceCourant = exercices[exercices.length - 1]

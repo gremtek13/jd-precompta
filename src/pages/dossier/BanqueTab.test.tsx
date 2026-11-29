@@ -7318,3 +7318,41 @@ describe('BanqueTab — la date de valeur d’un relevé (EXP58-Q4)', () => {
     expect(within(volet()).getByText('Date de valeur selon la banque : 03/06/2025')).toBeTruthy()
   })
 })
+
+// VUE-Q3 (A) : le bouton d'un point de la Vue d'ensemble ouvre Banque sur le filtre qu'il désigne — la page du dossier garde la
+// demande, l'onglet la prend une fois, sans aucune écriture. Données FICTIVES.
+describe('BanqueTab — le filtre demandé par un point de la Vue d’ensemble', () => {
+  function rendreAvecDemande(dossierDemande: string, pris: () => void) {
+    return render(
+      <FournisseurPanneauDroit>
+        <ContexteDossier annee="toutes" valides={[]}>
+          <BanqueTab dossierId="dossier-de-test" modele={TRESORERIE} assujettiTva={false} ventesParLesFactures={false} statutTva="redevable" codeNaf="86.90D"
+            filtreDemande={{ dossierId: dossierDemande, filtre: 'rapprochee' }} onFiltreDemandePris={pris} />
+        </ContexteDossier>
+        <EmplacementPanneauDroit />
+      </FournisseurPanneauDroit>,
+    )
+  }
+
+  it('s’ouvre sur « Rapprochés », rend la demande, et n’écrit rien', async () => {
+    reinitialiser()
+    faux.lignes = [ligneDeTest({ statut: 'rapprochee', piece_id: null, cotisation_id: null })]
+    const pris = vi.fn()
+    rendreAvecDemande('dossier-de-test', pris)
+    // Sans un clic sur « Rapprochés » : le mouvement rapproché se montre d'emblée.
+    await screen.findByText('Rapproché sans justificatif')
+    expect(pris).toHaveBeenCalled()
+    expect(faux.updatesLignes).toHaveLength(0)
+  })
+
+  it('une demande d’un autre dossier ne change rien : « Non rapprochés », comme hier', async () => {
+    reinitialiser()
+    faux.lignes = [ligneDeTest({ statut: 'rapprochee', piece_id: null, cotisation_id: null })]
+    const pris = vi.fn()
+    rendreAvecDemande('autre-dossier', pris)
+    await screen.findByRole('button', { name: 'Rapprochés' })
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByText('Rapproché sans justificatif')).toBeNull()
+    expect(pris).not.toHaveBeenCalled()
+  })
+})

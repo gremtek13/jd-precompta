@@ -168,7 +168,7 @@ describe('deposerFichier — un bordereau reconnu à la lecture', () => {
     etat.extractionBordereau = true
     const lot = new Set<string>()
     const issue = await deposerFichier('d1', new File(['photo'], 'photo.jpg', { type: 'image/jpeg' }), lot)
-    expect(issue).toEqual({ statut: 'erreur', message: REFUS_D_UN_BORDEREAU_LU_AU_CLIENT })
+    expect(issue).toEqual({ statut: 'erreur', message: REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, bordereau: 'lecture' })
     expect(journal).toEqual([])
     expect(corpsDeposes).toEqual([])
     expect(lot.size).toBe(0)

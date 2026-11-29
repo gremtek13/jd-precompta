@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
+import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import BarreRecherche from '../../components/BarreRecherche'
 import { useAnnee } from '../../context/AnneeContext'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
@@ -85,6 +86,8 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
   // partir, le temps qu'elle revienne.
   const ecritureEnCours = useRef(false)
   const [enCours, setEnCours] = useState(false)
+  // Le focus perdu après un geste se rend à son message de résultat (GESTES-Q1 (A), lib/focusApresGeste.ts).
+  const conteneurDuFocus = useFocusApresGeste<HTMLDivElement>(enCours)
   const formulaireRef = useRef<HTMLFormElement>(null)
 
   const enTresorerie = modele.mode === 'tresorerie'
@@ -319,7 +322,7 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
   )
 
   return (
-    <>
+    <div ref={conteneurDuFocus}>
       <p className="muted" style={{ marginTop: -8, marginBottom: 20 }}>
         La caisse du dossier : les recettes en espèces du praticien qui n’ont pas de facture dans l’application, ses apports
         et ses prélèvements — saisis depuis son brouillard de caisse, le détail restant chez lui. Aucun nom ici : un total par
@@ -328,7 +331,7 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
       </p>
 
       {message && (
-        <p className={message.genre === 'erreur' ? 'error-text' : 'muted'} role={message.genre === 'erreur' ? 'alert' : 'status'}>
+        <p className={message.genre === 'erreur' ? 'error-text' : 'muted'} role={message.genre === 'erreur' ? 'alert' : 'status'} data-focus-apres-geste="">
           {message.texte}
         </p>
       )}
@@ -633,6 +636,6 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
           </p>
         </details>
       )}
-    </>
+    </div>
   )
 }

@@ -4,7 +4,7 @@ import { messageErreur } from '../../lib/messageErreur'
 import {
   auteurDeChaqueSeuilPrevu, EXPLICATION_DE_LA_CARTE, HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE, LIBELLES_DES_SEUILS, REGLAGE_ILLISIBLE, SENS_DES_SEUILS,
   SEUIL_NON_ENREGISTRE, SOURCE_DU_CHIFFRE, TITRE_DE_LA_CARTE, marquesDansLOrdre, phraseDeLaMarque, phraseDesSeuilsDuDossier,
-  phraseDuReglage, phrasesDesSeuilsEtDeLeurReglage, refusDuSeuil, seuilDeLaSaisie, seuilDuSens, type SensDuSeuil,
+  phraseDuReglage, phrasesDesSeuilsEtDeLeurReglage, refusDuSeuil, saisieApresLEcriture, seuilDeLaSaisie, seuilDuSens, type SensDuSeuil,
 } from '../../lib/hausseDuChiffreDAffaires'
 import { lireLeReglageDeLaHausse, reglerLeSeuil, type LectureDuReglage } from '../../lib/hausseDuChiffreDAffairesLecture'
 
@@ -77,17 +77,22 @@ export default function HausseDuChiffreDAffairesCard({ dossierId }: { dossierId:
       setAvis(ecrit.ok
         ? { dossierId: dossierEcrit, erreur: null, fait: phraseDuReglage(sens, ecrit.seuil) }
         : { dossierId: dossierEcrit, erreur: ecrit.erreur, fait: null })
-      // Relue, quoi qu'il arrive : les deux seuils, le dernier réglage, tels que la base les tient maintenant. La saisie de CE
-      // seuil repart de la valeur relue ; celle de l'autre, pas encore enregistrée, reste.
+      // Relue, quoi qu'il arrive : les deux seuils, le dernier réglage, tels que la base les tient maintenant. Réglé, la saisie
+      // de CE seuil repart de la valeur relue ; refusé, elle reste si la valeur relue n'a pas changé, sinon le champ montre la
+      // valeur relue et le dit (GESTES-Q2 (A), `saisieApresLEcriture`). Celle de l'autre seuil, pas encore enregistrée, reste.
       const relue = await lireLeReglageDeLaHausse(dossierEcrit)
       if (dossierAffiche.current === dossierEcrit) {
+        const apres = saisieApresLEcriture(sens, ecrit.ok, valeurLue, relue.etat === 'lu' ? seuilDuSens(relue.seuil, sens) : undefined)
         setLu(relue)
-        setSaisies((avant) => {
-          if (avant?.dossierId !== dossierEcrit) return null
-          const reste = { ...avant.saisies }
-          delete reste[sens]
-          return { dossierId: dossierEcrit, saisies: reste }
-        })
+        if (!ecrit.ok && apres.phrase) setAvis({ dossierId: dossierEcrit, erreur: `${ecrit.erreur} ${apres.phrase}`, fait: null })
+        if (!apres.garder) {
+          setSaisies((avant) => {
+            if (avant?.dossierId !== dossierEcrit) return null
+            const reste = { ...avant.saisies }
+            delete reste[sens]
+            return { dossierId: dossierEcrit, saisies: reste }
+          })
+        }
       }
     } catch (erreurInattendue) {
       setAvis({ dossierId: dossierEcrit, erreur: messageErreur(erreurInattendue, SEUIL_NON_ENREGISTRE), fait: null })
