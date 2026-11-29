@@ -1,8 +1,8 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import HausseDuChiffreDAffairesCard from './HausseDuChiffreDAffairesCard'
 import {
-  DRAPEAU_DE_L_AUTEUR_DE_CHAQUE_SEUIL, LIBELLES_DES_SEUILS, REGLAGE_ILLISIBLE, SEUILS_HORS_BORNES, SEUILS_VIDES, type SensDuSeuil,
+  DRAPEAU_DE_L_AUTEUR_DE_CHAQUE_SEUIL, LIBELLES_DES_SEUILS, phraseDuSeuilChange, REGLAGE_ILLISIBLE, SEUILS_HORS_BORNES, SEUILS_VIDES, type SensDuSeuil,
 } from '../../lib/hausseDuChiffreDAffaires'
 import type { LectureDuReglage } from '../../lib/hausseDuChiffreDAffairesLecture'
 
@@ -131,15 +131,33 @@ describe('la carte des seuils', () => {
     expect(formulaire('hausse').champ.value).toBe('30')
   })
 
-  it('un refus de la base se dit, et la valeur relue reste', async () => {
+  // GESTES-Q2 (A) : un refus de la base garde ce qui a été tapé quand la valeur relue n'a pas changé (un refus pour une autre
+  // raison) ; elle a changé, le champ montre la valeur relue, et la carte le dit.
+  it('un refus de la base se dit ; la valeur relue inchangée, la saisie reste et le bouton aussi', async () => {
     faux.lectures.d1 = lu$('d1', 15)
-    faux.refus = 'Le seuil de hausse a changé depuis sa lecture : relis-le avant de l\'enregistrer.'
+    faux.refus = 'Le seuil n’a pas été enregistré.'
     render(<HausseDuChiffreDAffairesCard dossierId="d1" />)
     fireEvent.change(await screen.findByDisplayValue('15'), { target: { value: '30' } })
     await act(async () => { fireEvent.click(formulaire('hausse').bouton) })
     expect(await screen.findByText(faux.refus)).toBeTruthy()
     expect(faux.ecritures).toEqual([{ dossierId: 'd1', sens: 'hausse', lu: 15, seuil: 30 }])
-    expect(formulaire('hausse').champ.value).toBe('15')
+    expect(faux.lues.filter((d) => d === 'd1')).toHaveLength(2)
+    expect(formulaire('hausse').champ.value).toBe('30')
+    expect(formulaire('hausse').bouton.disabled).toBe(false)
+  })
+
+  it('un refus de la base, la valeur changée entre-temps : le champ montre la valeur relue, et la carte le dit', async () => {
+    faux.lectures.d1 = lu$('d1', 15)
+    faux.refus = 'Le seuil de hausse a changé depuis sa lecture : relis-le avant de l\'enregistrer.'
+    render(<HausseDuChiffreDAffairesCard dossierId="d1" />)
+    fireEvent.change(await screen.findByDisplayValue('15'), { target: { value: '30' } })
+    // Un autre compte a réglé 20 % pendant la saisie : la relecture le rend.
+    faux.lectures.d1 = lu$('d1', 20)
+    await act(async () => { fireEvent.click(formulaire('hausse').bouton) })
+    // Lu dans `textContent` : le pourcentage porte une espace insécable que `getByText` ramène à une espace.
+    await waitFor(() => expect([...document.querySelectorAll('.error-text')].map((p) => p.textContent))
+      .toContain(`${faux.refus} ${phraseDuSeuilChange('hausse', 20)}`))
+    expect(formulaire('hausse').champ.value).toBe('20')
   })
 })
 

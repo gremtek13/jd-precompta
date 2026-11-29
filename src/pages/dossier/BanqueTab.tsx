@@ -135,6 +135,7 @@ import {
 } from '../../lib/virementsInternes'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
+import type { FiltreDeBanqueDemande } from '../../lib/filtreDeBanqueDemande'
 
 const NOMS_MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
 
@@ -213,11 +214,14 @@ const COLONNES_DES_MOUVEMENTS: ColonneTriable<LigneBancaire>[] = [
 export const MOUVEMENT_CHANGE_DEPUIS =
   'Le mouvement n’a pas été remis à traiter : il a changé depuis la lecture du relevé (rapproché, classé ou remis ailleurs), ou la base ne l’a pas laissé écrire. Relis le relevé, puis recommence.'
 
-export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLesFactures, statutTva, codeNaf }: {
+export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLesFactures, statutTva, codeNaf, filtreDemande, onFiltreDemandePris }: {
   dossierId: string; modele: ModeleComptable; assujettiTva: boolean; ventesParLesFactures: boolean; statutTva: StatutTva | null
   /** `dossiers.code_naf` tel que la page l'a lu (`undefined` : pas encore lu) : la section des paiements de l'assurance
    *  maladie et leur association ne s'offrent que sur un code de santé (NOE4-Q1 (C)). */
   codeNaf: string | null | undefined
+  /** Le filtre qu'un point de la Vue d'ensemble désigne (VUE-Q3 (A), lib/filtreDeBanqueDemande.ts), pris une fois. */
+  filtreDemande?: FiltreDeBanqueDemande | null
+  onFiltreDemandePris?: () => void
 }) {
   // LES MODULES DU CABINET (conception 56, OPT3) : la connexion bancaire et les paiements de l'assurance maladie sous le leur.
   const { ouverts: modulesOuverts } = useModulesOuverts()
@@ -279,6 +283,12 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   const [reglementsIncomplets, setReglementsIncomplets] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'toutes' | StatutLigneBancaire>('non_rapprochee')
+  // Le filtre demandé par un point de la Vue d'ensemble (VUE-Q3 (A)) : posé, puis rendu — une seule fois. Aucune écriture.
+  useEffect(() => {
+    if (!filtreDemande || filtreDemande.dossierId !== dossierId) return
+    setFilter(filtreDemande.filtre)
+    onFiltreDemandePris?.()
+  }, [filtreDemande, dossierId, onFiltreDemandePris])
   // Exercice partagé avec Pièces/Écritures/Statistiques/Clôture, sélectionné dans l'en-tête du
   // dossier (voir AnneeContext) — pas de sélecteur local ici.
   const { annee: anneeFilter } = useAnnee()

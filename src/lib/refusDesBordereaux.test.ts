@@ -4,7 +4,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { bordereauFictifEnPdf } from '../test/bordereauFictif'
 import { porteLaFormeDUnBordereau, type PageDeTexte } from './bordereauDeTeletransmission'
 import type { OuvrirLeBordereau, TacheDeTextePdfJs } from './bordereauDeTeletransmissionLecture'
-import { REFUS_D_UN_BORDEREAU, REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_DES_BORDEREAUX_PREVU } from './refusDesBordereaux'
+import { REFUS_D_UN_BORDEREAU, REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE, REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, REFUS_D_UN_BORDEREAU_LU_AU_CLIENT_AVEC_MA_BANQUE, REFUS_DES_BORDEREAUX_PREVU, refusDUnBordereauAuClient } from './refusDesBordereaux'
 import { bordereauDansLeFichier } from './refusDesBordereauxLecture'
 
 // LA FORME D'UN BORDEREAU DE TÉLÉTRANSMISSION, AU DÉPÔT (conception 59, BOR6, première partie). La reconnaissance est celle de
@@ -68,16 +68,38 @@ describe('porteLaFormeDUnBordereau : les faux positifs, mesurés', () => {
 
 describe('les deux phrases du refus', () => {
   it('disent pourquoi et où importer, sans majuscule ni point final ; le client est tutoyé', () => {
-    for (const phrase of [REFUS_D_UN_BORDEREAU, REFUS_D_UN_BORDEREAU_AU_CLIENT]) {
+    for (const phrase of [REFUS_D_UN_BORDEREAU, REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE]) {
       expect(phrase).toMatch(/^[a-zé]/)
       expect(phrase).not.toMatch(/[.]$/)
       expect(phrase).toContain('noms de patients')
       expect(phrase).toContain('« Facturé à l’assurance maladie »')
     }
     expect(REFUS_D_UN_BORDEREAU).toContain('onglet Banque')
-    expect(REFUS_D_UN_BORDEREAU_AU_CLIENT).toContain('« Ma banque »')
-    expect(REFUS_D_UN_BORDEREAU_AU_CLIENT).toMatch(/\bouvre\b.*\bton\b/)
+    expect(REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE).toContain('« Ma banque »')
+    expect(REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE).toMatch(/\bouvre\b.*\bton\b/)
     expect(REFUS_D_UN_BORDEREAU).not.toMatch(/\b(tu|ton|ta|tes)\b/)
+  })
+
+  // BOR6TQ1Q1-Q2 (A) : le refus au client suit la règle de la ligne — le renvoi à « Ma banque » seulement sous le module et la
+  // case « Banque » relue ; sinon, le PDF du logiciel de télétransmission seul. Le refus vaut partout.
+  it('le refus au client ne nomme « Ma banque » que sous le renvoi, et dit toujours le PDF', () => {
+    expect(refusDUnBordereauAuClient('forme', true)).toBe(REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE)
+    expect(refusDUnBordereauAuClient('forme', false)).toBe(REFUS_D_UN_BORDEREAU_AU_CLIENT)
+    expect(refusDUnBordereauAuClient('lecture', true)).toBe(REFUS_D_UN_BORDEREAU_LU_AU_CLIENT_AVEC_MA_BANQUE)
+    expect(refusDUnBordereauAuClient('lecture', false)).toBe(REFUS_D_UN_BORDEREAU_LU_AU_CLIENT)
+    for (const sorte of ['forme', 'lecture'] as const) {
+      const sans = refusDUnBordereauAuClient(sorte, false)
+      const avec = refusDUnBordereauAuClient(sorte, true)
+      expect(sans).not.toContain('Ma banque')
+      expect(sans).not.toContain('Facturé à l’assurance maladie')
+      expect(avec).toContain('« Ma banque », section « Facturé à l’assurance maladie »')
+      for (const phrase of [sans, avec]) {
+        expect(phrase).toContain('noms de patients')
+        expect(phrase).toContain('il s’enregistre en PDF depuis ton logiciel de télétransmission')
+        expect(phrase).toMatch(/^[a-zé]/)
+        expect(phrase).not.toMatch(/[.]$/)
+      }
+    }
   })
 
   it('le drapeau est levé depuis l’essai dans un vrai navigateur (outils/captures/refusDesBordereaux.mjs) ; l’état d’avant reste joué par l’accesseur de bornesStockageBordereaux.test.ts', () => {

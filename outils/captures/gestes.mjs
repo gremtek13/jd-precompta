@@ -38,7 +38,8 @@
 //     carte ; un refus qui garde sa fenêtre et sa saisie le déclare (`fenetreGardee`) ;
 //   - les débordements et les boutons recouverts, par les mesures de debordements.mjs (mesures.mjs), sur l'écran d'après.
 // Et se dit sans se compter (une remarque) : un filtre d'écriture que le banc n'a pas su appliquer (le journal le nomme) ; le
-// focus rendu au document (`<body>`) une fois le geste fini — le bouton cliqué a quitté l'écran sans passer la main.
+// focus rendu au document (`<body>`) une fois le geste fini — le bouton cliqué a quitté l'écran sans passer la main —, sauf
+// dans les fiches d'un mouvement et d'une pièce et dans la caisse, où il est une faute (GESTES-Q1 (A), `GESTES_AU_FOCUS_RENDU`).
 import { chromium } from 'playwright-core'
 import { existsSync, readdirSync } from 'node:fs'
 import { BASE_DU_BANC, ecritureLibrePassee, ecritureLibreRetiree, SECTION_LIBRE } from './ecrituresLibres.mjs'
@@ -1172,6 +1173,16 @@ const navigateur = await chromium.launch({ executablePath: executable })
 
 const prefixe = process.env.GESTES ?? ''
 const joues = GESTES.filter((g) => g.nom.startsWith(prefixe))
+// Les gestes des fiches d'un mouvement et d'une pièce, et de la caisse (GESTES-Q1 (A)) : un focus perdu y est une faute.
+const GESTES_AU_FOCUS_RENDU = new Set([
+  'gestes/associer-une-piece', 'gestes/affecter-une-categorie', 'gestes/ignorer', 'gestes/toujours-ignorer',
+  'gestes/valider-et-rapprocher', 'gestes/echeance-de-cotisation', 'gestes/ventiler', 'gestes/virement-personnel',
+  'gestes/compte-de-bilan', 'gestes/reglement-groupe', 'gestes/echeance-d-emprunt', 'gestes/ecarter-la-proposition',
+  'gestes/mode-de-reglement', 'gestes/valider-une-piece', 'gestes/corriger-un-paiement',
+  'gestes/operation-de-caisse', 'gestes/caisse-un-mois', 'gestes/caisse-remplacer',
+])
+for (const nom of GESTES_AU_FOCUS_RENDU) if (!GESTES.some((g) => g.nom === nom)) throw new Error(`geste au focus rendu inconnu : ${nom}`)
+
 let fautesTotales = 0
 let remarquesTotales = 0
 for (const geste of joues) {
@@ -1236,7 +1247,13 @@ for (const geste of joues) {
   if (etat.fenetres > 0 && !geste.fenetreGardee) fautes.push(`${etat.fenetres} fenêtre(s) superposée(s) restée(s) ouverte(s) après le geste`)
   if (geste.ecrit && etat.journal.length === 0) fautes.push('aucune écriture n’est partie vers le faux Supabase')
   for (const e of etat.journal) if (e.filtresNonTenus.length > 0) remarques.push(`${e.genre} sur ${e.table} : filtre(s) non tenu(s) — ${e.filtresNonTenus.join(', ')}`)
-  if (etat.focus) remarques.push('le focus est rendu au document après le geste (le bouton cliqué a quitté l’écran sans le passer à un autre)')
+  // GESTES-Q1 (A) : dans les fiches d'un mouvement et d'une pièce, et dans la caisse, le focus perdu se rend
+  // (src/lib/focusApresGeste.ts) — là, un focus rendu au document est une FAUTE ; ailleurs, encore une remarque.
+  if (etat.focus) {
+    const phrase = 'le focus est rendu au document après le geste (le bouton cliqué a quitté l’écran sans le passer à un autre)'
+    if (GESTES_AU_FOCUS_RENDU.has(geste.nom)) fautes.push(phrase)
+    else remarques.push(phrase)
+  }
   fautes.push(...await mesurerLesDebordements(page, null, false))
   fautes.push(...(await mesurerLesBoutons(page, null)).fautes)
   await contexte.close()

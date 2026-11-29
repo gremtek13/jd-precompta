@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exercicesAReclamer, moisManquantsDe, pointsUtiles } from './resteAEnvoyer'
+import { anneesQuiNeSeReclamentPlus, exercicesAReclamer, moisManquantsDe, pointsUtiles } from './resteAEnvoyer'
 
 // Ce module existe parce que le calcul était écrit TROIS FOIS et avait déjà divergé deux fois. Les
 // tests portent donc sur ce qui a divergé : l'appariement année / mois, et la frontière du 1er
@@ -107,5 +107,19 @@ describe('pointsUtiles', () => {
   it("un exercice révolu entièrement à jour disparaît de la liste", () => {
     const aJour = [{ annee: 2025, ok: true, id: 'a' }, { annee: 2026, ok: true, id: 'a' }]
     expect(pointsUtiles(aJour, 2026)).toHaveLength(1)
+  })
+})
+
+// VUE-Q1 (A) : pour la Vue d'ensemble, un exercice validé compte comme clos, sans marque posée ; une liste vide des validés
+// (illisible) laisse la règle d'hier.
+describe('anneesQuiNeSeReclamentPlus', () => {
+  it('réunit les exercices clos et les exercices validés, sans doublon, dans l’ordre', () => {
+    expect(anneesQuiNeSeReclamentPlus([2024], [2025, 2024])).toEqual([2024, 2025])
+    expect(anneesQuiNeSeReclamentPlus([], [])).toEqual([])
+  })
+
+  it('l’exercice précédent validé mais pas clos ne se réclame plus ; non validé, si', () => {
+    expect(exercicesAReclamer(2026, 0, anneesQuiNeSeReclamentPlus([], [2025])).map((e) => e.annee)).toEqual([2026])
+    expect(exercicesAReclamer(2026, 0, anneesQuiNeSeReclamentPlus([], [2024])).map((e) => e.annee)).toEqual([2025, 2026])
   })
 })

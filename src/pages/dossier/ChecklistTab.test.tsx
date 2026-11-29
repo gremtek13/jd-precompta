@@ -1685,7 +1685,7 @@ describe('ChecklistTab — les échéances de cotisation payées', () => {
     // Et il dit où le trouver : Banque s'ouvre sur les non rapprochés, où il n'est pas.
     expect(screen.getByText('Dans Banque, filtre « Rapprochés » : ils portent la pastille « Ne s’écrit pas ».')).toBeTruthy()
     screen.getByRole('button', { name: 'Annuler ces rapprochements' }).click()
-    expect(onNavigate).toHaveBeenCalledWith('banque')
+    expect(onNavigate).toHaveBeenCalledWith('banque', undefined, 'rapprochee')
   })
 
   it('le mode arrive jusqu’aux refus : une CSG-CRDS au-delà du mouvement ne gêne qu’en trésorerie', async () => {
@@ -2090,7 +2090,7 @@ describe('ChecklistTab — les mouvements ignorés et les comptes de bilan', () 
     expect(point.closest('.check-ligne')!.querySelector('.check-dot')!.className).toContain('check-attention')
     expect(screen.getByText(/Dans Banque, filtre « Ignorés » : 300,00\s€ encaissés et 120,00\s€ payés\. Un doublon reste ignoré/)).toBeTruthy()
     screen.getByRole('button', { name: 'Voir les mouvements ignorés' }).click()
-    expect(onNavigate).toHaveBeenCalledWith('banque')
+    expect(onNavigate).toHaveBeenCalledWith('banque', undefined, 'ignoree')
   })
 
   it('ne compte ni un virement personnel, ni un mouvement antérieur à l’ouverture', async () => {
@@ -2915,7 +2915,7 @@ describe('ChecklistTab — les ventes facturées d’un dossier qui a basculé (
     // Chacun mène là où il se voit.
     await act(async () => { screen.getByRole('button', { name: 'Classer ces mouvements' }).click() })
     await act(async () => { screen.getByRole('button', { name: 'Voir ces règlements' }).click() })
-    expect(onNavigate.mock.calls).toEqual([['banque'], ['factures']])
+    expect(onNavigate.mock.calls).toEqual([['banque', undefined, 'non_rapprochee'], ['factures']])
   })
 
   it.each([
@@ -3423,6 +3423,17 @@ describe('ChecklistTab — le bouton d’un point règle l’exercice de l’en-
     fireEvent.click(within(libelle.closest('.check-ligne') as HTMLElement).getByRole('button', { name: 'Voir les opérations à rapprocher' }))
     expect(exerciceAffiche()).toBe('2025')
     expect(onNavigate).toHaveBeenCalledWith('banque')
+  })
+
+  // VUE-Q3 (A) : le bouton ouvre Banque sur le filtre que la phrase du point désigne. Données FICTIVES.
+  it('un mouvement ignoré : Banque s’ouvre sur le filtre « Ignorés », que la phrase nomme', async () => {
+    poser({ lignes: [ligne({ id: 'l1', date: '2026-03-20', statut: 'ignoree', piece_id: null })] })
+    const onNavigate = vi.fn()
+    monterSous(2026, onNavigate)
+    const libelle = await screen.findByText(/^1 mouvement\(s\) ignoré\(s\)/)
+    expect(libelle.closest('.check-ligne')?.textContent).toContain('Dans Banque, filtre « Ignorés »')
+    fireEvent.click(within(libelle.closest('.check-ligne') as HTMLElement).getByRole('button', { name: 'Voir les mouvements ignorés' }))
+    expect(onNavigate).toHaveBeenCalledWith('banque', undefined, 'ignoree')
   })
 
   it('un point sans exercice (le statut de TVA) ne touche pas à l’en-tête', async () => {

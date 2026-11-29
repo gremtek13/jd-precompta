@@ -12,7 +12,7 @@ import { messageErreur } from './messageErreur'
 import { ouvrirApercu } from './apercu'
 import { retirerFichiers } from './stockage'
 import { preparerPiece } from './bornesStockage'
-import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_LU_AU_CLIENT } from './refusDesBordereaux'
+import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, type SorteDuRefusDUnBordereau } from './refusDesBordereaux'
 import { lireAuDepot } from './lectureAuDepot'
 import { confianceDeLExtraction } from './dateDeduite'
 
@@ -28,7 +28,9 @@ import { confianceDeLExtraction } from './dateDeduite'
 export type ResultatDepot =
   | { statut: 'ok'; cible: CibleCommentaire; lectureNonAboutie?: true }
   | { statut: 'doublon' }
-  | { statut: 'erreur'; message: string }
+  // `bordereau` : un refus de bordereau de télétransmission (BOR6), sa sorte ; le message est alors la version SANS renvoi à
+  // « Ma banque », le côté fermé, que l'écran qui a relu la case remplace (`refusDUnBordereauAuClient`, BOR6TQ1Q1-Q2 (A)).
+  | { statut: 'erreur'; message: string; bordereau?: SorteDuRefusDUnBordereau }
 
 // Dépose un seul fichier pour un dossier client : hash anti-doublon, upload storage, extraction
 // automatique (sauf CSV, classé direct en relevé bancaire), puis insertion en pieces ou
@@ -69,7 +71,11 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
   const pret = await preparerPiece(file)
   // Un bordereau de télétransmission (BOR6) : refusé avant tout envoi, aux mots du client — ce dépôt est celui de l'espace
   // client seul (ClientUpload, ClientHome, ClientBanque).
-  if ('refus' in pret) return { statut: 'erreur', message: pret.refus.raison === 'bordereau' ? REFUS_D_UN_BORDEREAU_AU_CLIENT : pret.refus.message }
+  if ('refus' in pret) {
+    return pret.refus.raison === 'bordereau'
+      ? { statut: 'erreur', message: REFUS_D_UN_BORDEREAU_AU_CLIENT, bordereau: 'forme' }
+      : { statut: 'erreur', message: pret.refus.message }
+  }
   const hash = await hashFichier(file)
   // Ce `return` vient AVANT le `try` : l'empreinte appartient alors à un autre dépôt en vol, que le `finally` plus bas ne
   // doit surtout pas libérer à sa place.
@@ -95,7 +101,7 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
     let extraction: ExtractionResult | null = null
     if (!estCsv && textractPeutLire(file.name) && !pdfTropLourdPourEtreLu(file)) {
       const lecture = await lireAuDepot(file, file.name)
-      if (lecture.etat === 'bordereau') return { statut: 'erreur', message: REFUS_D_UN_BORDEREAU_LU_AU_CLIENT }
+      if (lecture.etat === 'bordereau') return { statut: 'erreur', message: REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, bordereau: 'lecture' }
       extraction = lecture.etat === 'lue' ? lecture.extraction : null // best-effort : à compléter par le cabinet si ratée
     }
 

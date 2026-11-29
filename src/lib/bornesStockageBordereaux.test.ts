@@ -122,7 +122,7 @@ describe('drapeau levé : le bordereau se refuse avant tout envoi', () => {
   it('le dépôt du client le refuse aux mots du client, sans toucher ni la base ni le stockage', async () => {
     drapeau.leve = true
     const resultat = await deposerFichier('00000000-0000-4000-8000-000000000001', fichier(await bordereauFictifEnPdf(), 'lot.pdf'), new Set())
-    expect(resultat).toEqual({ statut: 'erreur', message: REFUS_D_UN_BORDEREAU_AU_CLIENT })
+    expect(resultat).toEqual({ statut: 'erreur', message: REFUS_D_UN_BORDEREAU_AU_CLIENT, bordereau: 'forme' })
     expect(acces.n).toBe(0)
   })
 })

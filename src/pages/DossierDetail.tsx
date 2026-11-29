@@ -5,7 +5,7 @@ import { rechercherCodeNaf } from '../lib/sirene'
 import { EXPLICATIONS_MODE, modeleDuDossier } from '../lib/engagement'
 import { lireLePlanDuDossier, type LectureDuPlan } from '../lib/planComptable'
 import { STATUTS_TVA, libelleCourtStatutTva, resumeObligations } from '../lib/statutTva'
-import type { Dossier, ExerciceValide } from '../lib/types'
+import type { Dossier, ExerciceValide, StatutLigneBancaire } from '../lib/types'
 import PiecesTab from './dossier/PiecesTab'
 import FacturesTab from './dossier/FacturesTab'
 import PacksTab from './dossier/PacksTab'
@@ -48,6 +48,7 @@ import { reglageDesVentes } from '../lib/sourceDeLaVente'
 import { DOSSIER_FERME_PAR_LE_CABINET, POUR_OUVRIR_LE_DOSSIER, ouvertureIllisible, type OuvertureLue } from '../lib/dossiersOuverts'
 import { lireLOuverture } from '../lib/dossiersOuvertsLecture'
 import type { FicheDemandee } from '../lib/ficheDemandee'
+import { filtreDemandePour, type FiltreDeBanqueDemande } from '../lib/filtreDeBanqueDemande'
 
 // L'onglet actif fait partie de l'URL (voir la route /dossiers/:id/:tab dans App.tsx) plutôt qu'un
 // simple état React : sans ça, ouvrir une pièce dans un nouvel onglet puis faire "retour" ramenait
@@ -108,6 +109,9 @@ function PageDuDossier() {
   // La fiche qu'un onglet demande d'ouvrir dans un autre (BOR6T-Q2 (A), lib/ficheDemandee.ts) : la Vue d'ensemble renvoie à la
   // fiche d'un bordereau déjà déposé. L'onglet visé l'ouvre une fois sa liste lue, puis la rend.
   const [ficheDemandee, setFicheDemandee] = useState<FicheDemandee | null>(null)
+  // Le filtre de Banque qu'un point de la Vue d'ensemble désigne (VUE-Q3 (A), lib/filtreDeBanqueDemande.ts) : gardé de même,
+  // avec son dossier, pris une fois par l'onglet Banque.
+  const [filtreDemande, setFiltreDemande] = useState<FiltreDeBanqueDemande | null>(null)
   const [detectingNaf, setDetectingNaf] = useState(false)
   const [annees, setAnnees] = useState<{ id: string; liste: number[]; motif: string | null } | null>(null)
   const motifAnnees = annees && annees.id === id ? annees.motif : null
@@ -171,9 +175,10 @@ function PageDuDossier() {
     if (id && !tabParam) navigate(`/dossiers/${id}/checklist`, { replace: true })
   }, [id, tabParam, navigate])
 
-  function allerA(nouvelOnglet: DossierTab, fiche?: FicheDemandee) {
+  function allerA(nouvelOnglet: DossierTab, fiche?: FicheDemandee, filtre?: StatutLigneBancaire) {
     if (!id) return
     setFicheDemandee(fiche ?? null)
+    setFiltreDemande(filtre ? { dossierId: id, filtre } : null)
     navigate(`/dossiers/${id}/${nouvelOnglet}`)
   }
 
@@ -493,6 +498,7 @@ function PageDuDossier() {
                 ventesParLesFactures={dossier?.ventes_par_les_factures === true}
                 statutTva={dossier?.statut_tva ?? null}
                 codeNaf={dossier ? dossier.code_naf : undefined}
+                filtreDemande={filtreDemandePour(filtreDemande, id)} onFiltreDemandePris={() => setFiltreDemande(null)}
               />
             )}
             {/* L'onglet Caisse (ligne 26.6, étape C4) n'est routable que la caisse en base : `tab` ne vaut jamais 'caisse' avant. */}

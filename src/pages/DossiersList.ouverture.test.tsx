@@ -94,6 +94,8 @@ beforeEach(() => {
     ],
     lignes_bancaires: ['alpha', 'bravo', 'charlie'].flatMap((d) => aJour(d).releves),
     cotisations_declarees: ['alpha', 'bravo', 'charlie'].map((d) => aJour(d).cotisation),
+    // L'exercice précédent clos partout : le tableau de bord ne le réclame plus (VUE-Q2 (A)), hors du sujet de ce fichier.
+    exercices_clotures: ['alpha', 'bravo', 'charlie'].map((d) => ({ id: `${d}-clos`, dossier_id: d, annee: ANNEE - 1 })),
     // Le compte est client de Bravo ; un autre compte est client de Charlie — un chef lit aussi cet accès-là.
     memberships: [
       { id: 'm1', user_id: 'u-equipe', dossier_id: 'bravo' },

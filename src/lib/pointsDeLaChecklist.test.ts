@@ -133,6 +133,15 @@ describe('pointsDeLaChecklist', () => {
     expect(documentsAttendus.find((d) => d.id === 'banque-2026')?.coche).toBeUndefined()
   })
 
+  // VUE-Q1 (A) : un exercice validé n'est plus réclamé dans la Vue d'ensemble, même sans la marque de clôture, et rien ne la
+  // pose. Données FICTIVES.
+  it('ne réclame plus l’exercice précédent validé, même non marqué clos', () => {
+    const ids = (c: ContexteDeLaChecklist) => pointsDeLaChecklist(donnees({}), c).documentsAttendus.map((d) => d.id)
+    expect(ids(CONTEXTE)).toContain('banque-2025')
+    expect(ids({ ...CONTEXTE, anneesValidees: [2025], frontiere: '2025-12-31' })).not.toContain('banque-2025')
+    expect(ids({ ...CONTEXTE, anneesValidees: [2025], frontiere: '2025-12-31' })).toContain('banque-2026')
+  })
+
   it('les périodes de TVA échues se lisent au premier jour du mois que donne l’appelant, pas à l’horloge', () => {
     // Une activité en 2026, aucune déclaration : au 1er octobre, les deux premiers trimestres sont échus ; au 1er avril,
     // aucun encore.

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { anneeEtMoisEcoules } from '../lib/format'
@@ -110,6 +110,9 @@ async function afficher() {
     { dossier_id: 'bravo', echeance: `${ANNEE}-02-05` },
     { dossier_id: 'charlie', echeance: `${ANNEE}-02-05` },
   ]
+  // L'exercice précédent clos chez les trois : il ne se réclame plus (VUE-Q2 (A) a son propre test plus bas).
+  faux.parTable.exercices_clotures = ['alpha', 'bravo', 'charlie'].map((d) => ({ dossier_id: d, annee: ANNEE - 1 }))
+  faux.parTable.exercices_valides = []
   await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
 }
 
@@ -392,5 +395,26 @@ describe('DossiersList — le verrou de création d’un dossier', () => {
     // Le verrou est relâché : un nouvel essai part.
     await act(async () => { screen.getByRole('button', { name: 'Créer' }).click() })
     expect(faux.creations).toHaveLength(2)
+  })
+})
+
+// VUE-Q2 (A) : le tableau de bord réclame l'exercice précédent comme la Vue d'ensemble — ni clos, ni validé —, sous un badge à
+// part ; validé sans être marqué clos, il ne se réclame plus (VUE-Q1 (A)). Le faux client ne filtre pas l'année : les jeux le
+// font. Données FICTIVES.
+describe('DossiersList — l’exercice précédent encore réclamé', () => {
+  it('ni clos ni validé : le dossier passe « À régler », sous le badge de son année ; validé : à jour', async () => {
+    await afficher()
+    cleanup()
+    faux.parTable.exercices_clotures = [{ dossier_id: 'alpha', annee: ANNEE - 1 }]
+    faux.parTable.exercices_valides = [{ dossier_id: 'charlie', annee: ANNEE - 1 }]
+    faux.parTable.lignes_bancaires = [
+      ...relevesComplets('bravo'), ...relevesComplets('charlie'),
+      { dossier_id: 'bravo', date: `${ANNEE - 1}-03-05` },
+    ]
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+    // Alpha (sa pièce) et Bravo (onze mois de l'an dernier) : Charlie, validé sans marque, est à jour.
+    expect(valeurTuile('À régler')).toBe('2')
+    expect(valeurTuile('À jour')).toBe('1')
+    expect(screen.getAllByText(`11 relevé(s) ${ANNEE - 1} manquant(s)`).length).toBeGreaterThan(0)
   })
 })

@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  phraseDuSeuilChange, saisieApresLEcriture,
   aUnSeuil, alerteAVoir, atteintLeSeuil, atteintLeSeuilDeBaisse, BORNES_DES_SEUILS, bornesDesDouzeMois, bornesDuTrimestre, ceQueDitLaVue,
   chiffreDAffairesDesSources, confirmationDeLaMarque, deDevant, dernierTrimestreClos, franchissement, HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE,
   auteursDesMarques, jugerLaHausse, libelleDuTrimestre, marquesDansLOrdre, moisDeLaPeriode, moisEnMots, phraseDeLaMarque, phraseDesSeuils,
@@ -481,5 +482,23 @@ describe('les mots, neutres : le constat, les chiffres comparés, les seuils', (
       .toBe(`${SEUILS_VIDES} Dernier réglage le 16/11/2026, par toi.`)
     expect(phraseDuReglage('baisse', 15)).toBe(`Seuil de baisse enregistré : 15${NB}% ✓`)
     expect(phraseDuReglage('hausse', null)).toBe('Seuil de hausse retiré : l’alerte de hausse ne se calcule plus ✓')
+  })
+})
+
+// GESTES-Q2 (A) : après un refus, la saisie reste si la valeur relue n'a pas changé ; changée, le champ montre la valeur relue et
+// une phrase le dit ; un réglage réussi repart de la valeur relue ; une relecture illisible ne prouve rien.
+describe('saisieApresLEcriture', () => {
+  it('réglé : repart de la valeur relue, sans phrase', () => {
+    expect(saisieApresLEcriture('hausse', true, 15, 30)).toEqual({ garder: false, phrase: null })
+  })
+  it('refusé, la valeur relue inchangée ou illisible : la saisie reste', () => {
+    expect(saisieApresLEcriture('hausse', false, 15, 15)).toEqual({ garder: true, phrase: null })
+    expect(saisieApresLEcriture('baisse', false, null, null)).toEqual({ garder: true, phrase: null })
+    expect(saisieApresLEcriture('hausse', false, 15, undefined)).toEqual({ garder: true, phrase: null })
+  })
+  it('refusé, la valeur changée : la valeur relue, et la phrase qui le dit', () => {
+    expect(saisieApresLEcriture('hausse', false, 15, 20)).toEqual({ garder: false, phrase: phraseDuSeuilChange('hausse', 20) })
+    expect(phraseDuSeuilChange('baisse', null)).toBe('Le seuil de baisse a changé depuis sa lecture : le champ montre la valeur relue (aucun seuil).')
+    expect(phraseDuSeuilChange('hausse', 20)).toMatch(/^Le seuil de hausse a changé depuis sa lecture : le champ montre la valeur relue \(20\s%\)\.$/)
   })
 })

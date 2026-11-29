@@ -1,0 +1,34 @@
+import { anneesQuiNeSeReclamentPlus, exercicesAReclamer } from './resteAEnvoyer'
+
+// LE TABLEAU DE BORD RÉCLAME L'EXERCICE PRÉCÉDENT (VUE-Q2 (A), réponse du cabinet du 29/11/2026). Il ne lisait que les relevés
+// de l'année en cours : le 1er janvier, aucun mois n'est révolu, aucun dossier n'a de « relevé manquant », et la tuile « À
+// jour » affirmait « relevés et cotisations reçus » au moment où le cabinet court après décembre. La Vue d'ensemble de chaque
+// dossier, elle, réclame l'exercice précédent tant qu'il n'est ni clos ni validé (`exercicesAReclamer`,
+// `anneesQuiNeSeReclamentPlus`, VUE-Q1 (A)) : le tableau de bord suit la MÊME règle, sous un badge à part. Les mois se
+// comptent comme ceux de l'année en cours ici (un mois couvert dès qu'un mouvement du dossier y est daté), jamais compte par
+// compte : le détail reste à la Vue d'ensemble. Les marques de clôture ou les exercices validés illisibles se passent vides —
+// on continue de réclamer, le côté qui demande un document de trop, et l'écran dit ses indicateurs partiels.
+//
+// Un module PUR : ni base, ni horloge.
+
+/** Les relevés de l'exercice précédent qui manquent encore à un dossier. */
+export interface RelevesPrecedents { annee: number; manquants: number }
+
+/**
+ * L'exercice précédent est-il encore réclamé, et combien de ses mois n'ont aucun mouvement ? `annee` : l'année en cours ;
+ * `moisPresents` : les mois (1 à 12) de l'année précédente où un mouvement du dossier est daté. Nul quand l'exercice n'est plus
+ * réclamé (clos ou validé) ou que ses douze mois sont couverts.
+ */
+export function relevesPrecedentsManquants(
+  annee: number, moisPresents: ReadonlySet<number>, anneesCloturees: readonly number[], anneesValidees: readonly number[],
+): RelevesPrecedents | null {
+  const precedent = exercicesAReclamer(annee, 0, anneesQuiNeSeReclamentPlus(anneesCloturees, anneesValidees)).find((e) => !e.enCours)
+  if (!precedent) return null
+  const manquants = precedent.moisAttendus.filter((m) => !moisPresents.has(m)).length
+  return manquants > 0 ? { annee: precedent.annee, manquants } : null
+}
+
+/** Le badge du tableau de bord, à part de celui de l'année en cours. */
+export function badgeDesRelevesPrecedents(r: RelevesPrecedents): string {
+  return `${r.manquants} relevé(s) ${r.annee} manquant(s)`
+}

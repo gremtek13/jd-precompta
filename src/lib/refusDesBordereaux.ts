@@ -74,13 +74,42 @@ export const BORDEREAU_DEJA_AU_DOSSIER = 'Le fichier de cette pièce a la forme 
   + 'pièce, après confirmation. Ses totaux s’importent dans la section « Facturé à l’assurance maladie » de l’onglet Banque, '
   + 'depuis le PDF du logiciel de télétransmission.'
 
-export const REFUS_D_UN_BORDEREAU_LU_AU_CLIENT =
-  'ce document a la forme d’un bordereau de télétransmission (reconnu à sa lecture) : il porte des noms de patients, il ne se '
-  + `dépose donc pas ici, et rien n’en a été gardé ; ${CONSIGNE_DU_BORDEREAU_AU_CLIENT}`
+// LE REFUS AU CLIENT SUIT LA RÈGLE DE LA LIGNE (BOR6TQ1Q1-Q2 (A), réponse du cabinet du 29/11/2026) : comme la ligne permanente
+// de « Mes pièces » (lib/consigneDuBordereau.ts, `renvoiAMaBanque`), le refus ne renvoie à « Ma banque », section « Facturé à
+// l'assurance maladie », qu'à qui y voit la section — le module ouvert et la case « Banque » relue à la base ; sinon il dit
+// seulement que le bordereau s'enregistre en PDF depuis le logiciel de télétransmission. Le refus lui-même vaut pour tout
+// dossier et ne change pas. `deposerFichier` (lib/depot.ts) rend la version SANS renvoi, le côté fermé, et la sorte du refus ;
+// l'écran qui a relu la case la remplace par `refusDUnBordereauAuClient`.
 
-/** Le même refus, aux mots du client (le tutoiement de l'espace client) : sa banque est « Ma banque ». */
-export const REFUS_D_UN_BORDEREAU_AU_CLIENT =
-  'ce fichier a la forme d’un bordereau de télétransmission : il porte des noms de patients, il ne se dépose donc pas ici ; '
+/** La fin de la consigne sans le renvoi : la section que ce client ne voit pas ne se nomme pas. */
+const CONSIGNE_SANS_MA_BANQUE = 'un bordereau ne se photographie pas : il s’enregistre en PDF depuis ton logiciel de télétransmission'
+
+const DEBUT_DU_REFUS_LU = 'ce document a la forme d’un bordereau de télétransmission (reconnu à sa lecture) : il porte des noms '
+  + 'de patients, il ne se dépose donc pas ici, et rien n’en a été gardé ; '
+
+const DEBUT_DU_REFUS = 'ce fichier a la forme d’un bordereau de télétransmission : il porte des noms de patients, il ne se '
+  + 'dépose donc pas ici'
+
+/** Le refus d'un bordereau reconnu à sa lecture, au client qui voit la section du facturé dans « Ma banque ». */
+export const REFUS_D_UN_BORDEREAU_LU_AU_CLIENT_AVEC_MA_BANQUE = `${DEBUT_DU_REFUS_LU}${CONSIGNE_DU_BORDEREAU_AU_CLIENT}`
+
+/** Le même, sans le renvoi : ce que `deposerFichier` rend, le côté fermé. */
+export const REFUS_D_UN_BORDEREAU_LU_AU_CLIENT = `${DEBUT_DU_REFUS_LU}${CONSIGNE_SANS_MA_BANQUE}`
+
+/** Le refus d'un bordereau reconnu à sa forme, aux mots du client, quand il voit la section du facturé dans « Ma banque ». */
+export const REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE = `${DEBUT_DU_REFUS} ; `
   + 'pour en importer les totaux, ouvre « Ma banque », section « Facturé à l’assurance maladie » : le fichier y est lu sur ton '
   + 'appareil sans être envoyé (un bordereau ne se photographie pas : il s’enregistre en PDF depuis ton logiciel de '
   + 'télétransmission)'
+
+/** Le même, sans le renvoi : ce que `deposerFichier` rend, le côté fermé. */
+export const REFUS_D_UN_BORDEREAU_AU_CLIENT = `${DEBUT_DU_REFUS} (${CONSIGNE_SANS_MA_BANQUE})`
+
+/** La sorte d'un refus de bordereau au dépôt du client : reconnu à sa forme (pdf.js), ou à sa lecture (extract-piece). */
+export type SorteDuRefusDUnBordereau = 'forme' | 'lecture'
+
+/** Le refus à dire, selon sa sorte et le renvoi que l'écran a relu (`renvoiAMaBanque`). Sans défaut. */
+export function refusDUnBordereauAuClient(sorte: SorteDuRefusDUnBordereau, renvoi: boolean): string {
+  if (sorte === 'lecture') return renvoi ? REFUS_D_UN_BORDEREAU_LU_AU_CLIENT_AVEC_MA_BANQUE : REFUS_D_UN_BORDEREAU_LU_AU_CLIENT
+  return renvoi ? REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE : REFUS_D_UN_BORDEREAU_AU_CLIENT
+}
