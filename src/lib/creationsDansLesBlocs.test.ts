@@ -327,7 +327,8 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // l'export à 264 ; puis ASSIST-Q1 rangée à son tour (265, `consommations_de_l_assistant`) : 19 préparées, l'export à 265.
     // Le 29/11/2026, NOE4R-Q2 rangée (266, `remplacement_des_journees_assurance_maladie`, collée) : 18 préparées, l'export à 266 ;
     // puis `honoraires_restaures_avant_la_designation` rangée (267, HR-Q1, par l'outil) : 17 préparées, l'export à 267.
-    expect(PREPAREES.length).toBeGreaterThanOrEqual(17)
+    // puis `un_jour_de_forfait_pour_toute_la_chaine` (LM7R-Q1) et trois préparées de plus (VERS-Q1, SAUVQ1-Q1, RGPD5-Q1 et Q2) : 21.
+    expect(PREPAREES.length).toBeGreaterThanOrEqual(21)
     expect(SCHEMA.length).toBeGreaterThanOrEqual(267)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
@@ -346,9 +347,10 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // différé de MCBR2-Q2 (`banque_partagee_a_la_validation`, en production depuis le 28/11/2026, 264), relus par leurs
     // gardes de fin.
     // Quarante-huit restrictives ensuite : celle de `consommations_de_l_assistant` (préparée, rangée dans l'export depuis que
-    // ASSIST-Q1 est en production, le 29/11/2026), sous sa condition, sur la table qu'elle crée.
+    // ASSIST-Q1 est en production, le 29/11/2026), sous sa condition, sur la table qu'elle crée. Quarante-neuf le 29/11/2026 :
+    // celle de `sauvegardes_telechargees` (SAUVQ1-Q1, préparée), sous sa condition, sur la table qu'elle crée.
     const tout = releve([...SCHEMA, ...PREPAREES])
-    expect(tout.cas).toEqual({ restrictive: 48, paire: 20, balayage: 1, porteDesPreparees: 10 })
+    expect(tout.cas).toEqual({ restrictive: 49, paire: 20, balayage: 1, porteDesPreparees: 10 })
     expect(tout.verifications).toBe(27)
     expect(tout.blocs).toBeGreaterThanOrEqual(220)
     // 37 blocs dans les préparées le 27/11/2026, trois préparées rangées dans l'export (255 à 257) : le plancher à 35 ; puis
@@ -360,7 +362,9 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // d'ASSIST-Q1 (265 : sa garde de tête, la restrictive sous condition, sa garde de fin) rangés dans l'export. Le 29/11/2026,
     // 34 : les trois de NOE4R-Q2 (266 : sa garde de tête, la restrictive sous condition, sa garde de fin) rangés dans l'export ;
     // puis 32 : les deux de `honoraires_restaures_avant_la_designation` (267 : sa garde de tête, sa garde de fin) rangés à leur tour.
-    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(32)
+    // puis 41 : les deux de `un_jour_de_forfait_pour_toute_la_chaine` et les sept des trois préparées de VERS-Q1, SAUVQ1-Q1 et RGPD5
+    // (chacune sa garde de tête et sa garde de fin, et la restrictive sous condition de `sauvegardes_telechargees`).
+    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(41)
   })
 
   it('aucune préparée ne crée dans un bloc un objet hors des cas nommés', () => {
@@ -611,8 +615,9 @@ ${pose}`
     // Les nombres du relevé épinglé plus haut : un balayage, quarante-six tables sous condition (vingt-sept dans l'export,
     // dix-sept dans les préparées depuis qu'EL2 est rangée, le 23/11/2026, et deux de plus le 24/11/2026 : `reglages_d_export`, puis
     // le compteur des codes des fiches, `codes_des_clients` ; le 27/11/2026, quarante-sept : la trace des remplacements, NOE4R-Q2 ;
-    // puis quarante-huit : le journal de consommation de l'assistant, ASSIST-Q1).
-    expect(total([...SCHEMA, ...PREPAREES])).toEqual({ balayage: 1, sous_condition: 48, retrait: 0 })
+    // puis quarante-huit : le journal de consommation de l'assistant, ASSIST-Q1 ; le 29/11/2026, quarante-neuf : la trace des
+    // sauvegardes téléchargées, SAUVQ1-Q1).
+    expect(total([...SCHEMA, ...PREPAREES])).toEqual({ balayage: 1, sous_condition: 49, retrait: 0 })
     expect(RETOURS.filter((f) => formes[abs(f.chemin)].retrait > 0).map((f) => f.chemin)).toEqual([RETOUR_DF?.chemin])
     expect(total(RETOURS)).toEqual({ balayage: 0, sous_condition: 0, retrait: 1 })
   })

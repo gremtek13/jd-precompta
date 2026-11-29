@@ -156,6 +156,8 @@ const LECTEURS_DU_FACTURE_PERMIS: Readonly<Record<string, string>> = {
   'src/lib/factureAssuranceMaladieLecture.test.ts': 'les essais de cette lecture',
   'src/components/FactureAssuranceMaladie.tsx': 'l’écran d’import (BOR4), qui appelle la fonction d’import et celle du retrait',
   'src/components/FactureAssuranceMaladie.test.tsx': 'les essais de l’écran d’import',
+  'src/lib/purgesDeMinimisation.test.ts': 'les essais du module des purges (RGPD5-Q1), qui relisent dans la migration la porte '
+    + 'du retrait d’un import (`jd.factures_assurance_maladie`) ; le module, lui, n’appelle que ses fonctions',
 }
 
 describe('aucun moteur ne lit les tables du facturé à l’assurance maladie', () => {

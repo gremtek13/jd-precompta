@@ -4,6 +4,7 @@ import { estOuvert } from '../../lib/modulesDuCabinet'
 import { createPortal } from 'react-dom'
 import { supabase } from '../../lib/supabase'
 import { retenirLaVersionLue } from '../../lib/versionLue'
+import { colonnesRetenues } from '../../lib/versionTenueParLaBase'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from '../../lib/cheminDuDossier'
 import { colonneDeLaDateDeValeur, detectColumnMapping, lignesDeDonnees, parseCsv, refusDeLaDevise, type FormatDesMontants } from '../../lib/csv'
 import { DATE_DE_VALEUR_PREVUE, ECART_MAXIMAL_DE_LA_DATE_DE_VALEUR, phraseDesDatesDeValeur } from '../../lib/dateDeValeur'
@@ -1805,7 +1806,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         // jugés ; changée depuis, elle ne se valide pas sur eux, et la ligne rendue le dit.
         const { data: valide, error: errPiece } = await retenirLaVersionLue(
           supabase.from('pieces').update({ statut: 'validee' }).eq('id', a.piece.id),
-          a.piece as unknown as Record<string, unknown>, ['montant_ttc', 'date_piece', 'tiers'],
+          a.piece as unknown as Record<string, unknown>, colonnesRetenues('pieces', ['montant_ttc', 'date_piece', 'tiers']),
         ).select('id').maybeSingle()
         if (errPiece) { echecs.push(`${a.piece.tiers ?? a.piece.nom_fichier} : ${errPiece.message}`); continue }
         if (valide == null) {

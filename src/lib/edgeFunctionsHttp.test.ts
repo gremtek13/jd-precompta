@@ -1106,8 +1106,8 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'receive-email', quoi: 'l’insertion refusée, sans trace',
     remplacements: [[
-      '        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n        continue\n      }\n\n      nbImportees++',
-      '        continue\n      }\n\n      nbImportees++',
+      '        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n        continue\n      }\n\n      // PIECE-Q1 (A)',
+      '        continue\n      }\n\n      // PIECE-Q1 (A)',
     ]],
     scenario: 'l’insertion de la pièce tombe : le fichier déposé est retiré du stockage, et le dépôt échoué se consigne avec son poids',
   },

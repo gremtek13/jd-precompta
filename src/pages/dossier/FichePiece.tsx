@@ -44,6 +44,7 @@ import { confianceDeLExtraction, dateDeduite as estDateDeduite } from '../../lib
 import ReglementParLaCaisse, { type CaisseDeLaPiece } from './ReglementParLaCaisse'
 import AchatDeLaPiece from './AchatDeLaPiece'
 import { retenirLaVersionLue } from '../../lib/versionLue'
+import { colonnesRetenues } from '../../lib/versionTenueParLaBase'
 import { ACHATS_DU_CLIENT_PREVUS } from '../../lib/achatsClient'
 import {
   etatDeLaCaisseDeLaFiche, refusDeLaDesignationParLaCaisse, refusDeSuppressionParLaCaisse, refusDuTypeDeLaPiece,
@@ -754,7 +755,8 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         // onglet écrasait, champ par champ, une pièce modifiée depuis ; et une mise à jour que la base n'applique pas ne
         // lève rien, la fiche se fermait sur « enregistrée ». Aucune ligne rendue : rien n'est écrit, la liste se relit et la
         // saisie reste, pour que l'opérateur la compare à la pièce relue.
-        const retenues = Object.keys(payload).filter((c) => c !== 'storage_hash' && c !== 'nom_fichier' && c !== 'dossier_id')
+        // VERS-Q1 : la version que la base tient s'y ajoute, le drapeau levé (lib/versionTenueParLaBase.ts).
+        const retenues = colonnesRetenues('pieces', Object.keys(payload).filter((c) => c !== 'storage_hash' && c !== 'nom_fichier' && c !== 'dossier_id'))
         const { data: ecrite, error } = await retenirLaVersionLue(
           supabase.from('pieces').update(payload).eq('id', piece.id), piece as unknown as Record<string, unknown>, retenues,
         ).select('id').maybeSingle()
@@ -828,7 +830,8 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       // fermait la fiche sur « enregistré ».
       const { data: ecrite, error } = await retenirLaVersionLue(
         supabase.from('pieces').update({ sous_dossier_id: sousDossierId || null }).eq('id', piece.id),
-        { sous_dossier_id: piece.sous_dossier_id ?? null }, ['sous_dossier_id'],
+        { sous_dossier_id: piece.sous_dossier_id ?? null, updated_at: (piece as unknown as Record<string, unknown>).updated_at },
+        colonnesRetenues('pieces', ['sous_dossier_id']),
       ).select('id').maybeSingle()
       if (error) throw error
       if (!ecrite) { onSaved(); throw new Error(PIECE_CHANGEE_DEPUIS) }

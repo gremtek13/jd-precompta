@@ -737,12 +737,14 @@ const NOM_HORS_FORMAT = 'Brimvoltek-Quarzel.docx'
 const DOCX = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0, 0x06, 0])
 // Une pièce jointe écartée : lue chez Resend, téléchargée, puis CONSIGNÉE pour le cabinet (ligne 22.7) — rien au stockage.
 const ecartee = (pj: string) => ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/${pj}`, 'écriture upsert pieces_jointes_ecartees']
-// Une pièce jointe déposée de bout en bout : lue chez Resend, téléchargée, déposée au stockage, lue par extract-piece,
-// posée « à valider ».
-const deposee = (pj: string) => [
+// Une pièce jointe lue chez Resend, téléchargée, lue par extract-piece, déposée au stockage, son insertion tentée.
+const insertionTentee = (pj: string) => [
   'Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/${pj}`, `réseau POST ${HOTE_PROJET}/functions/v1/extract-piece`,
   'AWS textract DetectDocumentText', 'modèle', 'stockage upload pieces', 'écriture insert pieces',
 ]
+// Une pièce jointe déposée de bout en bout : l'insertion faite, son texte lu gardé dans `piece_textes_ocr` (PIECE-Q1 (A)),
+// posée « à valider ».
+const deposee = (pj: string) => [...insertionTentee(pj), 'écriture upsert piece_textes_ocr']
 // Deux noms de pièce jointe inventés (ligne 22.8), qu'aucun journal ni aucune trace ne doit porter : celle dont le dépôt
 // échoue avant toute lecture, celle que la base refuse avec le détail de la ligne.
 const NOM_PERDU = 'Zorvantelle-Quimbrade.pdf'
@@ -948,7 +950,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       requete: requeteWebhook(evenementRecu()),
       attendu: {
         statut: 200,
-        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces'],
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces', 'écriture upsert piece_textes_ocr'],
         verifier: (_r, m) => {
           const fautes: string[] = []
           const appels = (m.notes.appelsExtractPiece ?? []) as { apikey: string | null; autorisation: string | null }[]
@@ -961,6 +963,12 @@ const RECEIVE_EMAIL: ContratFonction = {
           }
           // Le témoin du plafond qui suit : une lecture sans date déduite garde sa confiance « haute ».
           if (piece && piece.confiance !== 'haute') fautes.push(`confiance écrite : ${String(piece.confiance)}`)
+          // PIECE-Q1 (A) : le texte lu se garde avec la pièce, dans son dossier, comme aux trois autres chemins du dépôt.
+          const textes = lignes(m, 'piece_textes_ocr')
+          if (textes.length !== 1 || !piece || textes[0].piece_id !== piece.id || textes[0].dossier_id !== D
+              || typeof textes[0].texte !== 'string' || (textes[0].texte as string).trim() === '' || textes[0].document_id != null) {
+            fautes.push(`texte lu gardé : ${textes.length} ligne(s)${textes[0] ? `, pièce ${textes[0].piece_id === piece?.id ? 'la sienne' : 'une autre'}` : ''}`)
+          }
           return fautes
         },
       },
@@ -976,7 +984,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       requete: requeteWebhook(evenementRecu({ destinataires: ['Client <client-du-dossier@ailleurs.invalid>', `Dossier <${ADRESSE_DU_DOSSIER}>`] })),
       attendu: {
         statut: 200,
-        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces'],
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces', 'écriture upsert piece_textes_ocr'],
         verifier: (_r, m) => {
           const piece = lignes(m, 'pieces')[0]
           return piece?.dossier_id === D && lignes(m, 'pieces').length === 1 ? [] : [`pièces posées : ${JSON.stringify(lignes(m, 'pieces').map((p) => p.dossier_id))}`]
@@ -989,7 +997,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       requete: requeteWebhook(evenementRecu({ destinataires: ['dossier-voisin@ailleurs.invalid', ADRESSE_DU_DOSSIER] })),
       attendu: {
         statut: 200,
-        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces'],
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces', 'écriture upsert piece_textes_ocr'],
         verifier: (_r, m) => (lignes(m, 'pieces').map((p) => p.dossier_id).join() === D
           ? [] : [`pièces posées dans ${JSON.stringify(lignes(m, 'pieces').map((p) => p.dossier_id))}, attendu le dossier de l’adresse de collecte`]),
       },
@@ -1021,7 +1029,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       requete: requeteWebhook(evenementRecu()),
       attendu: {
         statut: 200,
-        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces'],
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces', 'écriture upsert piece_textes_ocr'],
         verifier: (_r, m) => {
           const piece = lignes(m, 'pieces')[0]
           return piece && piece.date_piece === '2023-05-15' && piece.confiance === 'moyenne'
@@ -1039,7 +1047,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       requete: requeteWebhook(evenementRecu()),
       attendu: {
         statut: 200,
-        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces'],
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces', 'écriture upsert piece_textes_ocr'],
         verifier: (_r, m) => {
           const piece = lignes(m, 'pieces')[0]
           const vue = piece ? { ht: piece.montant_ht, tva: piece.montant_tva, ttc: piece.montant_ttc, devise: piece.devise, origine: piece.montant_devise } : null
@@ -1133,7 +1141,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       requete: requeteWebhook(evenementRecu()),
       attendu: {
         statut: 200,
-        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces'],
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces', 'écriture upsert piece_textes_ocr'],
         verifier: (_r, m) => (((m.notes.appelsExtractPiece ?? []) as unknown[]).length === 1 ? [] : ['la centième lecture du jour n’a pas eu lieu']),
       },
     },
@@ -1326,7 +1334,7 @@ const RECEIVE_EMAIL: ContratFonction = {
         depenses: [
           ...ecartee('pj-0'), 'Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-1`,
           `réseau POST ${HOTE_PROJET}/functions/v1/extract-piece`, 'AWS textract DetectDocumentText', 'modèle', 'stockage upload pieces',
-          'écriture insert pieces',
+          'écriture insert pieces', 'écriture upsert piece_textes_ocr',
         ],
         verifier: (_r, m) => [
           ...journalise(m, /pièce jointe écartée NON consignée \(format, 8 octets\) : délai dépassé/, 'le refus de la trace'),
@@ -1341,7 +1349,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       requete: requeteWebhook(evenementRecu({ fichier: { nom: 'facture-0.png', type: 'application/octet-stream' } })),
       attendu: {
         statut: 200,
-        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces'],
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces', 'écriture upsert piece_textes_ocr'],
         verifier: (_r, m) => {
           const corps = [...m.fichiers.values()]
           return corps.length === 1 && corps[0] instanceof Blob && corps[0].type === 'image/png'
@@ -1448,7 +1456,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_REFUSE, type: 'image/png' } })),
       attendu: {
         statut: 200,
-        depenses: [...deposee('pj-0'), 'stockage remove pieces', 'écriture upsert pieces_jointes_ecartees'],
+        depenses: [...insertionTentee('pj-0'), 'stockage remove pieces', 'écriture upsert pieces_jointes_ecartees'],
         verifier: (_r, m) => [
           ...journalise(m, /Insertion échouée: pj-0 \(23514 new row for relation "pieces" violates check constraint "pieces_montants"\)/, 'le refus de l’insertion'),
           ...journalise(m, new RegExp(`fichier ORPHELIN laissé dans le stockage : ${D}/\\d+-… \\(Le seau ne répond pas\\)`), 'l’orphelin, sans son nom'),
@@ -1466,7 +1474,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_REFUSE, type: 'image/png' } })),
       attendu: {
         statut: 200,
-        depenses: [...deposee('pj-0'), 'écriture upsert pieces_jointes_ecartees'],
+        depenses: [...insertionTentee('pj-0'), 'écriture upsert pieces_jointes_ecartees'],
         verifier: (_r, m) => [
           ...journalise(m, /Erreur traitement pièce jointe: pj-0/, 'l’exception'),
           ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], [NOM_REFUSE, 'png']),
@@ -7928,7 +7936,7 @@ export const BORDEREAUX_ECARTES_BAISSES = 'const BORDEREAUX_ECARTES_A_LA_RECEPTI
 const deposeePdf = (pj: string) => [
   'Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/${pj}`, `réseau POST ${HOTE_PROJET}/functions/v1/extract-piece`,
   'AWS s3 PutObject', 'AWS textract StartDocumentTextDetection', 'AWS textract GetDocumentTextDetection', 'AWS s3 DeleteObject',
-  'modèle', 'stockage upload pieces', 'écriture insert pieces',
+  'modèle', 'stockage upload pieces', 'écriture insert pieces', 'écriture upsert piece_textes_ocr',
 ]
 
 const sansExtractPiece = (m: Monde): string[] =>

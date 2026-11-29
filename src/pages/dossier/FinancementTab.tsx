@@ -6,6 +6,7 @@ import { banqueDesLecteurs } from '../../lib/banqueDuMouvement'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { retenirLaVersionLue } from '../../lib/versionLue'
+import { colonnesRetenues } from '../../lib/versionTenueParLaBase'
 import { lireTout } from '../../lib/lectureComplete'
 import { messageErreur } from '../../lib/messageErreur'
 import { ajouterMois, anneeDe, aujourdHuiSql, formatDate, formatMoney } from '../../lib/format'
@@ -1267,7 +1268,7 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
       if (emprunt) {
         const { data: modifie, error: erreurModification } = await retenirLaVersionLue(
           supabase.from('emprunts').update(payload).eq('id', emprunt.id), emprunt as unknown as Record<string, unknown>,
-          ['nom', 'organisme_preteur', 'capital_initial', 'taux_annuel', 'date_debut', 'duree_mois'],
+          colonnesRetenues('emprunts', ['nom', 'organisme_preteur', 'capital_initial', 'taux_annuel', 'date_debut', 'duree_mois']),
         ).select('id').maybeSingle()
         error = erreurModification
         ecrit = modifie !== null
