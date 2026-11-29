@@ -1796,8 +1796,8 @@ Deno.serve(async (req: Request) => {
       const deviseLue = extraction ? deviseDuTexte(extraction.texte_ocr) : null
       const enDevise = deviseLue !== null && deviseLue !== DEVISE_PIVOT
 
-      const insertError = orientation.destination === "pieces"
-        ? (await supabase.from("pieces").insert({
+      const { data: ecrite, error: insertError } = orientation.destination === "pieces"
+        ? await supabase.from("pieces").insert({
             dossier_id: dossier.id,
             source: "email",
             storage_path: path,
@@ -1813,14 +1813,14 @@ Deno.serve(async (req: Request) => {
             ...(enDevise ? { devise: deviseLue, montant_devise: extraction?.montant_ttc ?? null } : {}),
             // Une date DÉDUITE plafonne la confiance à « moyenne », comme aux trois autres chemins du dépôt (PIECES-Q1).
             confiance: extraction ? confianceDeLExtraction(extraction) : null,
-          })).error
-        : (await supabase.from("documents_divers").insert({
+          }).select("id").single()
+        : await supabase.from("documents_divers").insert({
             dossier_id: dossier.id,
             storage_path: path,
             storage_hash: hash,
             nom_fichier: nomFichier,
             categorie: orientation.categorie,
-          })).error
+          }).select("id").single()
 
       if (insertError) {
         // Le fichier est dans le stockage mais rien ne pointe dessus : on le retire avant de passer à
@@ -1843,6 +1843,17 @@ Deno.serve(async (req: Request) => {
         continue
       }
 
+      // PIECE-Q1 (A), décision du cabinet du 29/11/2026 : le texte lu se garde dans `piece_textes_ocr`, comme aux trois autres
+      // chemins du dépôt (src/lib/texteOcr.ts, `enregistrerTexteOcr`) — l'empreinte du texte attrape alors deux exports d'une
+      // même facture reçue par e-mail, et la fiche le relit. Une écriture de confort : son échec se journalise (son code, jamais
+      // le texte) et ne retire pas la pièce déposée.
+      const texteLu = (extraction?.texte_ocr ?? "").trim()
+      if (texteLu !== "" && typeof ecrite?.id === "string") {
+        const colonne = orientation.destination === "pieces" ? "piece_id" : "document_id"
+        const { error: erreurTexte } = await supabase.from("piece_textes_ocr")
+          .upsert({ dossier_id: dossier.id, [colonne]: ecrite.id, texte: texteLu }, { onConflict: colonne })
+        if (erreurTexte) console.error(`[receive-email] texte lu non enregistré : ${fichier.id} (${erreurTexte.code || "sans code"})`)
+      }
       nbImportees++
     } catch (err) {
       console.error("Erreur traitement pièce jointe:", fichier.id, err)

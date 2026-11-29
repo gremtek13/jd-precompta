@@ -371,15 +371,20 @@ describe('les essais de la base, rejoués en production', () => {
     // Le quarante-sixième, honorairesDeLaChaine, le 29/11/2026 (LM7R-Q1 (A), migration `un_jour_de_forfait_pour_toute_la_chaine`,
     // préparée) : il désigne le dossier du cabinet de la réplique, y crée des brouillons d'honoraires et en supprime un, sous la
     // garde ESSAI_HORS_REPLIQUE. Son catalogue se rejoue partout : le bloc HF de rls.sql.
+    // Les quarante-septième à quarante-neuvième, le 29/11/2026 (VERS-Q1, SAUVQ1-Q1, RGPD5-Q1 et Q2 ; les migrations
+    // `version_tenue_par_la_base`, `sauvegardes_telechargees` et `purges_de_minimisation`, préparées) : versionTenueParLaBase
+    // insère un dossier, ses lignes et une ligne validée du brouillon, ses déclencheurs écartés le temps de l'insérer ;
+    // sauvegardesTelechargees insère un dossier et affecte le membre d'essai ; purgesDeMinimisationSuppression insère des
+    // exercices validés, des imports et des conversations, puis en retire par les deux purges.
     expect(Object.entries(CLASSEMENT.replique).map(([e, q]) => `${e} (${q})`)).toEqual([
       'adresseDesAccesRetiresSuppression (son en-tête)', 'affectationDuResultat (son en-tête)', 'associationPaiementsAssuranceMaladieSuppression (son en-tête)', 'banquePartageeALaValidation (son en-tête)', 'caisseSuppression (son en-tête)', 'cheminsDansLeurDossier (son en-tête)', 'comptePropreHorsDesExercicesValides (son en-tête)', 'comptesBancairesSuppression (son en-tête)', 'consommationsDeLAssistantSuppression (son en-tête)', 'contrePassationDesEcrituresLibres (son en-tête)', 'departDuClient (son en-tête)', 'depotDesHonoraires (son en-tête)', 'deuxFacteurs (son en-tête)',
       'devisSuppression (son en-tête)', 'documentsCabinetSuppression (son en-tête)', 'dossierDuCabinet (son en-tête)', 'droitsHorsRls (son en-tête)', 'ecrituresLibres (son en-tête)', 'exercicesDuDossier (son en-tête)', 'facturesAssuranceMaladieSuppression (son en-tête)', 'fichesLieesAuxDossiers (son en-tête)', 'fichierCiteParUneEcritureLibre (son en-tête)',
       'frontiereDesEncaissements (son en-tête)', 'hausseDuChiffreDAffairesSuppression (son en-tête)', 'honorairesDeLaChaine (son en-tête)', 'honorairesFactures (son en-tête)', 'honorairesRestaures (son en-tête)', 'lettresDeMission (son en-tête)', 'lettresDuClient (son en-tête)',
       'logoDesFacturesSuppression (son en-tête)', 'missionsDuClient (son en-tête)', 'modeleDuCabinetSuppression (son en-tête)', 'operationsDInventaire (son en-tête)', 'optionsDesCabinetsEnCours (son en-tête)', 'originalDUnImport (son en-tête)', 'ouvertureSuivanteALaValidation (son en-tête)', 'pieceFigeeDansLeStockage (son en-tête)',
-      'provisions (son en-tête)',
-      'recompositionDesVentes (son en-tête)', 'reglagesDExport (son en-tête)', 'remplacementDesJourneesAssuranceMaladieSuppression (son en-tête)', 'restauration (une méta-commande de psql)', 'saisies2035e (son en-tête)',
+      'provisions (son en-tête)', 'purgesDeMinimisationSuppression (son en-tête)',
+      'recompositionDesVentes (son en-tête)', 'reglagesDExport (son en-tête)', 'remplacementDesJourneesAssuranceMaladieSuppression (son en-tête)', 'restauration (une méta-commande de psql)', 'saisies2035e (son en-tête)', 'sauvegardesTelechargees (son en-tête)',
       'situationsPublieesMutations (une méta-commande de psql)', 'stocks (son en-tête)', 'traceDesDroitsSuppression (son en-tête)',
-      'validationDeLInventaire (son en-tête)',
+      'validationDeLInventaire (son en-tête)', 'versionTenueParLaBase (son en-tête)',
     ])
     // Les outils ne se rejouent pas ; un outil de plus se lit avant d'entrer (l'audit du 29/10/2026 a lu ces cinq-là ; le
     // sixième, batterieDesLignes.mjs, est entré le 31/10/2026 avec la correction de la facture : il ne lit qu'une fonction

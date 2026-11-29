@@ -275,3 +275,20 @@ ci-dessus, pendant laquelle SECU4-Q1 (260) et MCBR-Q2 (261) sont passées en pro
 leur répétition seules, ensemble et en chaîne (ci-dessus). Leur récit : HISTORIQUE.md, « 27/11/2026 — SECU4-Q2 ET MCBR2-Q2 » et
 « 27/11/2026 — ASSIST-Q1 : LE JOURNAL DE CONSOMMATION DE L'ASSISTANT (PRÉPARÉE, PAS APPLIQUÉE) » ; celui de leur répétition :
 « 28/11/2026 — LES TROIS PRÉPARÉES D'APRÈS LA RÉPÉTITION, RÉPÉTÉES SEULES ET EN CHAÎNE ».
+
+## Ajout du 29/11/2026 : trois préparées de plus (VERS-Q1, SAUVQ1-Q1, RGPD5-Q1 et Q2)
+
+Éprouvées sur une copie de `replique_227` portée à la production du jour (267, HR-Q1 comprise), chacune seule, puis les trois en
+chaîne ; chacune refuse une seconde application, son retour la défait et la laisse se réappliquer, son essai rend « EN ATTENTE »
+sans elle. Aucune ne dépend d'une autre préparée ni n'en remplace une fonction : elles se collent dans n'importe quel ordre.
+
+| Préparée | Décision | md5 (sans saut final) | Octets | Voie | Inventaire après elle seule | Essai (réplique) |
+|---|---|---|---|---|---|---|
+| `20261129123000_version_tenue_par_la_base` | VERS-Q1 (A) | `b3c4eabd2924a6337acd0daadc0f02ba` | 10662 | outil | 3 614 `29d809a3…` | `versionTenueParLaBase.sql`, 13 verdicts |
+| `20261129121000_sauvegardes_telechargees` | SAUVQ1-Q1 (A) | `2f9b22bbde303a75c3537141ee16c456` | 11108 | outil | 3 618 `014cb3b5…` | `sauvegardesTelechargees.sql`, 15 verdicts |
+| `20261129122000_purges_de_minimisation` | RGPD5-Q1, Q2 (A) | `dca9826d0857e6785a1fd757e5b3aeef` | 14489 | à coller (`delete`) | 3 612 `840e2ecc…` | `purgesDeMinimisationSuppression.sql`, 16 verdicts |
+
+Les trois en chaîne (l'ordre n'y change rien : aucune ne retire un objet) : 3 632 objets, `e7629a93f11374d741d29c0d77294ffa` (départ : 3 606, `2a7f6b1a…`).
+Leurs retours : `retour/20261129123100_…`, `…121100_…`, `…122100_…` (les deux premiers retirent des colonnes ou une table : à coller,
+avec l'accord du cabinet). L'ordre de collage proposé : `version_tenue_par_la_base`, puis `sauvegardes_telechargees` (l'outil), puis
+`purges_de_minimisation` (collée) ; chaque drapeau se lève dans le commit qui range son fichier dans l'export.

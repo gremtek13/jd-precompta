@@ -1,0 +1,54 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { COLONNE_DE_VERSION, TABLES_A_VERSION_TENUE, VERSION_TENUE_PAR_LA_BASE_PREVUE, colonnesRetenues } from './versionTenueParLaBase'
+import { fichiersDuSchema, fichiersPrepares } from '../test/schema'
+
+// VERS-Q1 (A) : la base tient `updated_at` sur cinq tables. Ces tests confrontent le module au texte de la migration préparée,
+// jouent ses deux états, et gardent le câblage des écrans qui retiennent une version sur ces tables.
+
+const PREPAREE = 'supabase/preparees/20261129123000_version_tenue_par_la_base.sql'
+const textePrepare = () => fichiersPrepares().find((f) => f.chemin === PREPAREE)?.texte ?? ''
+
+describe('la version tenue par la base (VERS-Q1)', () => {
+  it('le drapeau est baissé : la migration est préparée, pas appliquée, et l’export n’en porte rien', () => {
+    expect(VERSION_TENUE_PAR_LA_BASE_PREVUE).toBe(false)
+    expect(textePrepare()).not.toBe('')
+    expect(fichiersDuSchema().some((f) => f.chemin.includes('version_tenue_par_la_base'))).toBe(false)
+  })
+
+  it('la migration pose son déclencheur sur les cinq tables du module, et la colonne là où elle manque', () => {
+    const texte = textePrepare()
+    const tables = [...texte.matchAll(/create trigger _version_tenue_par_la_base before update on public\.(\w+)/gi)].map((m) => m[1])
+    expect([...tables].sort()).toEqual([...TABLES_A_VERSION_TENUE].sort())
+    const ajoutees = [...texte.matchAll(/alter table public\.(\w+) add column updated_at timestamptz not null default now\(\)/gi)].map((m) => m[1])
+    expect(ajoutees.sort()).toEqual(['dossiers', 'emprunts'])
+    expect(texte).toContain('new.updated_at := greatest(pg_catalog.clock_timestamp()')
+  })
+
+  it('la colonne retenue : rien de plus le drapeau baissé, updated_at de plus le drapeau levé, sur les cinq tables seules', () => {
+    expect(colonnesRetenues('pieces', ['tiers'], false)).toEqual(['tiers'])
+    expect(colonnesRetenues('pieces', ['tiers'], true)).toEqual(['tiers', COLONNE_DE_VERSION])
+    for (const table of TABLES_A_VERSION_TENUE) expect(colonnesRetenues(table, [], true)).toEqual([COLONNE_DE_VERSION])
+    expect(colonnesRetenues('lignes_bancaires', ['statut'], true)).toEqual(['statut'])
+    expect(colonnesRetenues('pieces', ['updated_at'], true)).toEqual(['updated_at'])
+    const lues = ['nom']
+    colonnesRetenues('emprunts', lues, true)
+    expect(lues).toEqual(['nom'])
+  })
+
+  it('le chemin par défaut suit le drapeau', () => {
+    expect(colonnesRetenues('pieces', ['tiers'])).toEqual(colonnesRetenues('pieces', ['tiers'], VERSION_TENUE_PAR_LA_BASE_PREVUE))
+  })
+
+  it('les écrans qui retiennent une version sur ces tables passent par colonnesRetenues', () => {
+    const attendus: [string, number][] = [
+      ['src/pages/dossier/FichePiece.tsx', 2],
+      ['src/pages/dossier/FinancementTab.tsx', 1],
+      ['src/pages/dossier/BanqueTab.tsx', 1],
+    ]
+    for (const [fichier, nombre] of attendus) {
+      const source = readFileSync(fichier, 'utf8')
+      expect((source.match(/colonnesRetenues\('(pieces|emprunts)'/g) ?? []).length, fichier).toBe(nombre)
+    }
+  })
+})

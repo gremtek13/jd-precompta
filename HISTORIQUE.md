@@ -56009,3 +56009,19 @@ interne (son `updated_at` tenu par un déclencheur) reste à faire, sa lecture n
 deux écrivains à changer). Les faux clients de huit fichiers de tests rendent la ligne retirée ; la conversation de l'assistant compte ses
 lignes (`count: 'exact'`), une lecture sans compte heurtant `lecturesPaginees`.
 `misesAJourAvecLeurVersion.test.ts` part de tout pour les trois gestes, exceptions avec raison et nombre, défauts plantés.
+### 29/11/2026 — VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 : TROIS MIGRATIONS PRÉPARÉES, LE REGISTRE ET LE TEXTE LU D'UN E-MAIL
+
+29/11/2026 — (Agent architecte ; rien en production, aucun outil de la base ; une copie de `replique_227` portée à 267 par l'export et HR-Q1, supprimée.)
+29/11/2026 — **VERS-Q1 (A)** : `version_tenue_par_la_base` (outil, 20261129123000, `b3c4eabd…`) pose `updated_at` sur `dossiers` et `emprunts`, et `_version_tenue_par_la_base` sur les cinq tables (pièces, informations du dossier, emprunts, véhicules, dossiers) : l'instant, au moins une microseconde de plus que la version remplacée.
+29/11/2026 — Son nom le joue juste après la porte, avant toute garde : `pieces_vers_un_autre_dossier` reste la dernière (SECU4-Q2) ; `garder_piece_validee` et `garder_vehicule_valide` mettent déjà `updated_at` à part (corps vérifiés à l'empreinte) ; la forme 2 de l'empreinte d'un exercice ne la lit pas.
+29/11/2026 — Éprouvé sur une pièce figée par une ligne validée : la confiance se change et sa version bouge, le montant se refuse en 23514 comme hier ; deux mutations mordent. `colonnesRetenues` (`lib/versionTenueParLaBase.ts`) est câblé dans la fiche d'une pièce, Financement et la validation en lot de Banque ; les écrans de `dossiers` (TVA, modèle comptable, identité) construisent leur version sans la ligne : à câbler à la levée.
+29/11/2026 — **SAUVQ1-Q1 (A)** : `sauvegardes_telechargees` (outil, `2f9b22bb…`) : une ligne par sauvegarde téléchargée, l'auteur et l'instant posés par `attester_sauvegarde_telechargee`, lue par le cabinet du dossier seul, hors de la sauvegarde d'un dossier ; `lib/sauvegardesTelechargees.ts` dit la phrase de la confirmation.
+29/11/2026 — Établi en route : retirer les droits du DML de la table neuve mettait `rls.sql` (HR5) en faute — toute table les garde, la RLS seule refuse ; la préparée les garde, une mise à jour directe n'atteint aucune ligne.
+29/11/2026 — **RGPD5-Q1 et Q2 (A)** : `purges_de_minimisation` (à coller, `dca9826d…`) : compte et purge des empreintes des lots dont toutes les années de l'import sont validées depuis un an (par la porte du retrait d'un import, la garde intacte), et des conversations de l'assistant entières dont le dernier message a plus de douze mois ; au cabinet du dossier seul, sur un clic.
+29/11/2026 — Un import purgé garde sa période : la fonction d'import y refuse déjà tout lot, mais son message parle d'un import restauré (RGPD5Q1-Q1, posée).
+29/11/2026 — Essais neufs, sur une réplique : `versionTenueParLaBase.sql` (13), `sauvegardesTelechargees.sql` (15), `purgesDeMinimisationSuppression.sql` (16), justes, EN ATTENTE sans leur migration ; `rls.sql` et `validationExercice.sql` rejoués sur les trois en chaîne.
+29/11/2026 — Inventaire en simulation : 3 606 `2a7f6b1a…` → 3 614, 3 618, 3 612 seules ; 3 632 `e7629a93…` les trois.
+29/11/2026 — **RGPD5-Q3 (A)**, **Q4 (A)**, **Q5 (B, contre la recommandation)** et **PIECE-Q2 (A)** consignés au §5 de RGPD.md.
+29/11/2026 — **PIECE-Q1 (A)** : `receive-email` lit l'identifiant de la ligne écrite et garde le texte lu dans `piece_textes_ocr` (l'`upsert` des autres chemins), un échec journalisé par son code seul ; ses contrats HTTP l'attendent (`insertionTentee` et `deposee`, le texte relu avec sa pièce) ; à redéployer.
+29/11/2026 — Restent derrière leurs drapeaux baissés : les écrans des purges et de l'attestation (les modules en ont les mots).
+29/11/2026 — Questions posées : VERS-migration, SAUVQ1-migration, RGPD5-migration, RGPD5Q1-Q1.
