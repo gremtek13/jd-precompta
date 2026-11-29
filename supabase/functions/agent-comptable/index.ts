@@ -103,6 +103,13 @@ const MODEL = "eu.anthropic.claude-sonnet-4-6"
 // Borne la boucle agentique — évite un enchaînement d'appels d'outils sans fin (coût, latence) ;
 // largement suffisant pour les questions visées (quelques appels d'outils, jamais des dizaines).
 const MAX_TOURS_OUTILS = 8
+// Le mur d'une requête est à 150 s (la plateforme coupe la fonction, et rien ne s'exécute après) : un appel au modèle encore en
+// vol à cet instant ne se note jamais au journal de consommation. Au-delà de 120 s de question, aucun appel ne s'engage plus —
+// un refus d'avant l'envoi, qui ne compte rien, dit à l'utilisateur au lieu d'une coupure muette (ASSIST1Q1-Q3 (A)). 120 s laisse
+// le filet d'un appel (22 s, `avecTimeout`) et la note qui le suit tenir avant le mur.
+const DELAI_SANS_NOUVEL_APPEL_MS = 120_000
+const REFUS_QUESTION_TROP_LONGUE =
+  "La question a pris plus de deux minutes : l'assistant n'engage plus d'appel au modèle si près du délai de la plateforme. Repose-la, plus précise ou en plusieurs fois."
 
 // Tarifs Claude Sonnet — mêmes constantes que src/lib/coutsApi.ts, dupliquées ici (voir "fichier
 // auto-porteur" en en-tête) : servent uniquement à évaluer le plafond IA mensuel du cabinet (voir
@@ -5842,6 +5849,8 @@ async function refusDuModule(
 // ── FIN OPTION DU CABINET ────────────────────────────────────────────────────────────────────────────────────────────
 
 Deno.serve(async (req: Request) => {
+  // L'instant où la question arrive : le délai de la plateforme court depuis lui (DELAI_SANS_NOUVEL_APPEL_MS).
+  const debutDeLaQuestion = Date.now()
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders })
   }
@@ -6075,6 +6084,11 @@ Règles impératives :
     })
 
     for (let tour = 0; tour < MAX_TOURS_OUTILS; tour++) {
+      // Trop près du mur de la plateforme : aucun appel de plus, rien d'envoyé donc rien à noter (ASSIST1Q1-Q3 (A)).
+      if (Date.now() - debutDeLaQuestion >= DELAI_SANS_NOUVEL_APPEL_MS) {
+        console.log(`[agent-comptable] tour ${tour} : aucun appel engagé après ${DELAI_SANS_NOUVEL_APPEL_MS} ms de question`)
+        return json({ error: REFUS_QUESTION_TROP_LONGUE }, 504)
+      }
       // Repères de diagnostic (voir les logs de la fonction dans le Dashboard Supabase) : permet de
       // voir précisément si l'exécution atteint l'appel Bedrock, et combien de temps il prend, plutôt
       // que de deviner à partir d'un blocage silencieux côté plateforme.

@@ -55964,3 +55964,16 @@ sauvegarde du dossier du cabinet restaurée avec ses honoraires drapeau levé, r
 `45535e96…` ; l'inventaire, 3 606 objets, `2a7f6b1a…` (inchangé) ; le socle, 85, `585debf7…`. Les planchers des préparées
 descendent à 17 fichiers et 32 blocs. Restent `honorairesRestaures.sql` (14 étapes) et `depotDesHonoraires.sql` (68), réplique
 seulement, rejoués sur une copie portée à 267.
+### 29/11/2026 — ASSIST1Q1-Q1 À Q3 : L'ASSISTANT N'ENGAGE PLUS D'APPEL APRÈS 120 S DE QUESTION
+
+(Agent architecte ; rien en production, aucun outil de la base.) Le cabinet a tranché le 29/11/2026, à la recommandation.
+ASSIST1Q1-Q1 (A) et Q2 (A) : l'état mis en production reste — une tentative par appel (`maxRetries: 0`), et 408, 424 et 5xx
+de Bedrock comptés à leur borne supérieure ; rien à coder. ASSIST1Q1-Q3 (A) : `agent-comptable` note l'instant où la question
+arrive (`debutDeLaQuestion`, en tête du `Deno.serve`) et, avant chaque appel au modèle, n'en engage plus au-delà de 120 s
+(`DELAI_SANS_NOUVEL_APPEL_MS`) : 504, en français (« La question a pris plus de deux minutes… »), rien d'envoyé donc rien de noté
+au journal de consommation, inchangé ; 120 s laisse le filet d'un appel (22 s) et sa note tenir avant le mur de 150 s. Deux
+scénarios HTTP (`contratsFonctions.ts`, joués dans les deux états de la constante par `agentComptableConsommation.test.ts`) :
+l'appel qui porte l'horloge de la fonction à 121 s n'est suivi d'aucun autre (504, un seul appel), à 119 s le suivant part (200) ;
+le modèle factice avance l'horloge (`avanceMs`). Une mutation (le seuil à 1 000 s, puis à 100 s) fait virer un scénario chaque
+fois. `agent-comptable` à redéployer.
+
