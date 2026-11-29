@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { useFocusRenduDansLOnglet } from '../../lib/focusApresGeste'
 import { anneeDe, formatDate, formatMoney } from '../../lib/format'
 import { suggererCategorie } from '../../lib/tiersCategories'
 import { AVERTISSEMENT_PAIEMENT_DEFAIT, LIBELLE_MOTIF_TVA, moisEnDoubleSurAbonnement, piecesADateImpossible, piecesDeviseNonConvertie, piecesTvaImpossible } from '../../lib/controles'
@@ -97,6 +98,8 @@ export default function PiecesTab({
   modele?: ModeleComptable | null; assujettiTva?: boolean
   ficheDemandee?: FicheDemandee | null; onFicheDemandeePrise?: () => void
 }) {
+  // Le focus perdu après un geste — la fiche fermée ou remontée, un bouton de lot — se rend dans l'onglet (GESTES-Q1 (A)).
+  const focusDeLOnglet = useFocusRenduDansLOnglet<HTMLDivElement>()
   const [pieces, setPieces] = useState<Piece[]>([])
   const [categories, setCategories] = useState<Categorie[]>([])
   const [sousDossiers, setSousDossiers] = useState<SousDossier[]>([])
@@ -1056,7 +1059,7 @@ export default function PiecesTab({
   }
 
   return (
-    <>
+    <div ref={focusDeLOnglet.ref} onFocusCapture={focusDeLOnglet.onFocusCapture}>
       {demandeIntrouvable && <p className="error-text" role="status">{FICHE_DEMANDEE_INTROUVABLE.piece}</p>}
       <BandeauLecturePartielle
         quoi="Les pièces du dossier"
@@ -1628,6 +1631,6 @@ export default function PiecesTab({
           onApplied={load}
         />
       )}
-    </>
+    </div>
   )
 }

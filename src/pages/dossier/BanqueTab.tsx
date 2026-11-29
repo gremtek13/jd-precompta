@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
+import { useFocusRenduDansLOnglet } from '../../lib/focusApresGeste'
 import { estOuvert } from '../../lib/modulesDuCabinet'
 import { createPortal } from 'react-dom'
 import { supabase } from '../../lib/supabase'
@@ -283,6 +284,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   const [reglementsIncomplets, setReglementsIncomplets] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'toutes' | StatutLigneBancaire>('non_rapprochee')
+  // Le focus perdu après un geste — la fiche fermée ou remontée, un bouton de lot — se rend dans l'onglet (GESTES-Q1 (A)).
+  const focusDeLOnglet = useFocusRenduDansLOnglet<HTMLDivElement>()
   // Le filtre demandé par un point de la Vue d'ensemble (VUE-Q3 (A)) : posé, puis rendu — une seule fois. Aucune écriture.
   useEffect(() => {
     if (!filtreDemande || filtreDemande.dossierId !== dossierId) return
@@ -1985,7 +1988,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   }
 
   return (
-    <>
+    <div ref={focusDeLOnglet.ref} onFocusCapture={focusDeLOnglet.onFocusCapture}>
       <BandeauLecturePartielle
         quoi="Les mouvements bancaires"
         accord="lus"
@@ -2894,7 +2897,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       {/* Ce que l'assurance maladie doit (BOR5) : le facturé confronté au payé, estimé, en lecture seule, au cabinet seul, sous son
           drapeau baissé et le même module ; il ne compte dans aucun moteur. */}
       {estOuvert('assurance_maladie', modulesOuverts) && <DuContrePaye espace="cabinet" dossierId={dossierId} />}
-    </>
+    </div>
   )
 }
 
