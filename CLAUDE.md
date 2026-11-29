@@ -117,7 +117,7 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
   toute migration : y ajouter son fichier et rejouer les trois contrôles de `supabase/schema/README.md` (dérive, socle,
   inventaire).
 - **Edge Functions** (`supabase/functions/`, Deno, déployées par MCP `deploy_edge_function`) :
-  - `agent-comptable` — assistant IA (Bedrock), à redéployer (v65 depuis le 27/11/2026, au commit `17b569c9`), plafond de coût mensuel par cabinet, compté sur un
+  - `agent-comptable` — assistant IA (Bedrock), à redéployer pour BAL-Q1 (v67 depuis le 29/11/2026, au commit `9e94885d`), plafond de coût mensuel par cabinet, compté sur un
     journal que la fonction écrit seule, après chaque appel au modèle (ASSIST-Q1 (A), `consommations_de_l_assistant` en production depuis le 29/11/2026,
     sans policy ni droit d'API ; `CONSOMMATION_TENUE_PAR_LA_FONCTION` levée, jumelle de `lib/consommationDeLAssistant.ts`), l'appel qui ne rend pas
     son décompte à sa borne supérieure, une tentative par appel (ASSIST1-Q1 (A)) → « ASSIST-Q1 : LE JOURNAL DE CONSOMMATION », « ASSIST-Q1 EN PRODUCTION » ; aucun
