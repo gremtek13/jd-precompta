@@ -133,6 +133,7 @@ import {
   compteDeLaFiche, ecritureDuVirementInterne, messageDuVirementInacheve, virementsInternes, virementsInternesHorsDesLots,
 } from '../../lib/virementsInternes'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 
 const NOMS_MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
 
@@ -1214,7 +1215,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       'Les mouvements déjà affectés le restent ; ceux qui restent à traiter ne seront plus proposés.',
     )
     if (!confirme) return
-    const { error } = await supabase.from('regles_affectation_bancaire').delete().eq('id', regle.id)
+    const { data: retire, error: erreurRetrait } = await supabase.from('regles_affectation_bancaire').delete().eq('id', regle.id).select('id').maybeSingle()
+    const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
     if (error) window.alert(`La règle n'a pas pu être retirée : ${messageErreur(error, 'raison inconnue')}`)
     load()
   }
@@ -1581,7 +1583,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   }
 
   async function retirerRegle(id: string) {
-    const { error: erreurRetrait } = await supabase.from('regles_bancaires_ignorees').delete().eq('id', id)
+    const { data: retiree, error: erreurDuRetrait } = await supabase.from('regles_bancaires_ignorees').delete().eq('id', id).select('id').maybeSingle()
+    const erreurRetrait = erreurDuRetrait ?? (retiree ? null : AUCUNE_LIGNE_RETIREE)
     // Refusé, le retrait se DIT : la règle resterait active, et continuerait d'ignorer les prochains mouvements
     // importés que l'opérateur croit désormais à traiter.
     if (erreurRetrait) window.alert(`La règle n’a pas pu être retirée : ${finDePhrase(messageErreur(erreurRetrait, 'refus de la base'))}`)

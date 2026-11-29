@@ -1169,7 +1169,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 
 - **Une mise à jour lit la ligne qu'elle a écrite** (`.select('id').maybeSingle()` : aucune ligne = « changé depuis, ou refusé »,
   jamais un succès) et, quand une lecture a rempli ce qui part, retient la version lue en filtres (`lib/versionLue.ts`) ; gardé par
-  `misesAJourAvecLeurVersion.test.ts`, exceptions comptées → « LES MISES À JOUR DU NAVIGATEUR LISENT LEUR LIGNE ».
+  `misesAJourAvecLeurVersion.test.ts`, exceptions comptées ; une suppression lit la ligne retirée (`AUCUNE_LIGNE_RETIREE`), un upsert qui écrase
+  est compté (VERS-Q3, le scanner seul : ceux des formulaires attendent VERS-Q1) → « LES MISES À JOUR DU NAVIGATEUR LISENT LEUR LIGNE », « COURSES-Q1, COURSES-Q2, VERS-Q2 ».
 - **Une écriture est vérifiée**, jamais supposée réussie : `{ error }` lu et DIT (`ecrituresVerifiees.test.ts`,
   `edgeFunctionsEcritures.test.ts`) ; un `return` seul en fin de ligne JETTE l'écriture qui suit → « LES ÉCRITURES DU
   NAVIGATEUR LISENT LEUR ERREUR ».
@@ -1278,8 +1279,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   `useRef` », « LES GESTIONNAIRES D'ÉCRITURE SANS VERROU ».
 - **Une lecture plus lente écrit en dernier** : le drapeau d'annulation se pose avant la première écriture → « UNE
   LECTURE PLUS LENTE ÉCRIT EN DERNIER » ; une fonction de lecture qu'un effet appelle prend un numéro (`useDerniereLecture`,
-  `lib/derniereLecture.ts`), `if (!courante()) return` après chaque attente (`coursesDeLecture.test.ts`) → « LES COURSES DE
-  LECTURE DES ÉCRANS ». `AuthContext` ne relit les rôles qu'au changement d'IDENTIFIANT → « UN RETOUR
+  `lib/derniereLecture.ts`), `if (!courante()) return` après chaque attente, une relecture d'après un geste comprise (`coursesDeLecture.test.ts`, COURSES-Q1) → « LES COURSES DE
+  LECTURE DES ÉCRANS ». `AuthContext` ne pose plus la réponse de `getSession` après un événement (COURSES-Q2), ne relit les rôles qu'au changement d'IDENTIFIANT → « UN RETOUR
   SUR L'ONGLET RECHARGEAIT ». Banque : un seul verrou de rapprochement (`ecritureEnCours`) → « LE VOLET A OUVERT UNE
   COURSE ».
 - **Une recherche filtre l'affichage, jamais un total ni un export** (`recherchesEtTotaux.test.ts`). Un état qui porte

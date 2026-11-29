@@ -20,6 +20,7 @@ import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { exerciceQuiFige } from '../../lib/validationExercice'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { colonnesDe, retenirLaVersionLue } from '../../lib/versionLue'
 
 // Cadre 7 du 2035-B, « Barèmes kilométriques ». Sans ces lignes, la case BJ du 2035-A (ligne 23,
 // frais de véhicules) reste vide alors que le bas du 2035-B dit « Total A à reporter ligne 23 de
@@ -202,11 +203,15 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
     // dans la MÊME écriture (voir completerModificationVehicule). Le faire ici plutôt qu'au cas par cas
     // dans chaque `onChange` garantit qu'aucun champ ajouté plus tard n'y échappera par oubli.
     const champs = completerModificationVehicule(demande)
+    if (!ligne) return
     setVehicules((v) => v.map((x) => (x.id === id ? { ...x, ...champs } : x)))
     // La ligne rendue se lit (audit du 28/11/2026) : une mise à jour que la base n'applique pas ne lève rien, et le champ
-    // gardait sa valeur saisie. La version lue ne se retient pas ici : chaque frappe écrit, et deux écritures du même champ
-    // en vol se refuseraient l'une l'autre (question au cabinet, VERS-Q2).
-    const { data: modifie, error } = await supabase.from('vehicules').update(champs).eq('id', id).select('id').maybeSingle()
+    // gardait sa valeur saisie. VERS-Q2 (A), 29/11/2026 : un champ de saisie n'écrit plus à chaque frappe mais à sa sortie
+    // (une écriture par champ quitté, jamais deux en vol), et la valeur LUE de chaque colonne écrite est retenue : une autre
+    // session qui l'a changée entre-temps fait refuser l'écriture, qui se dit, au lieu de l'écraser.
+    const { data: modifie, error } = await retenirLaVersionLue(
+      supabase.from('vehicules').update(champs).eq('id', id), Object.fromEntries(Object.entries(ligne)), colonnesDe(champs),
+    ).select('id').maybeSingle()
     if (error) { setErreur(messageErreur(error, 'Le véhicule n’a pas pu être modifié.')); charger() }
     else if (!modifie) { setErreur('Le véhicule n’a pas été modifié : la base ne l’a pas laissé écrire, ou il a été retiré depuis. La liste est relue.'); charger() }
     else setErreur(null)
@@ -428,10 +433,12 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
                   <tr key={v.id}>
                     <td data-libelle="Modèle">
                       <input
-                        value={v.modele ?? ''}
+                        key={`${v.id}-modele-${v.modele ?? ''}`}
+                        aria-label={`Modèle de ${nomDuVehicule(v)}`}
+                        defaultValue={v.modele ?? ''}
                         placeholder="ex. Peugeot 308"
                         disabled={enCours || !!exerciceFige}
-                        onChange={(e) => modifier(v.id, { modele: e.target.value || null })}
+                        onBlur={(e) => { const modele = e.target.value || null; if (modele !== v.modele) modifier(v.id, { modele }) }}
                       />
                     </td>
                     <td data-libelle="Type">
@@ -442,10 +449,12 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
                     <td data-libelle="Puiss. fisc.">
                       <input
                         type="number" min={0} max={99}
-                        value={v.puissance_fiscale}
+                        key={`${v.id}-puissance-${v.puissance_fiscale}`}
+                        aria-label={`Puissance fiscale de ${nomDuVehicule(v)}`}
+                        defaultValue={v.puissance_fiscale}
                         // Le cyclomoteur n'a pas de puissance fiscale au sens du barème.
                         disabled={enCours || !!exerciceFige || v.type === 'cyclomoteur'}
-                        onChange={(e) => modifier(v.id, { puissance_fiscale: Number(e.target.value) || 0 })}
+                        onBlur={(e) => { const cv = Number(e.target.value) || 0; if (cv !== v.puissance_fiscale) modifier(v.id, { puissance_fiscale: cv }) }}
                       />
                     </td>
                     <td data-libelle="Motorisation">
@@ -475,10 +484,12 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
                     <td data-libelle="Km pro">
                       <input
                         type="number" min={0} step={1}
-                        value={v.km_professionnel}
+                        key={`${v.id}-km-${v.km_professionnel}`}
+                        aria-label={`Kilomètres professionnels de ${nomDuVehicule(v)}`}
+                        defaultValue={v.km_professionnel}
                         disabled={enCours || !!exerciceFige}
                         // Un nombre ENTIER de kilomètres : la colonne l'est en base, et « 12,5 » y serait refusé.
-                        onChange={(e) => modifier(v.id, { km_professionnel: kilometrageSaisi(e.target.value) })}
+                        onBlur={(e) => { const km = kilometrageSaisi(e.target.value); if (km !== v.km_professionnel) modifier(v.id, { km_professionnel: km }) }}
                       />
                     </td>
                     <td data-libelle="Indemnité" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>

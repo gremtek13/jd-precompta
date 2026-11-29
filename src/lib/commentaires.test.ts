@@ -5,6 +5,8 @@ import type { PieceCommentaire } from './types'
 // appel à la base, et ce qui se vérifie ici c'est justement la ligne envoyée — l'auteur, l'origine,
 // et laquelle des deux cibles est renseignée. Le faux client reproduit le chaînage réellement
 // utilisé (`from().insert().select().single()`, `from().select().eq().order()`).
+// La ligne que la suppression rend (VERS-Q4) : vrai, la base rend la ligne retirée.
+const reponsesRetiree = { oui: true }
 const reponses = {
   utilisateur: { data: { user: { id: 'u-auteur' } as { id: string } | null } },
   insert: { data: null as PieceCommentaire | null, error: null as { message: string } | null },
@@ -46,7 +48,9 @@ vi.mock('./supabase', () => ({
         return chaine
       },
       delete: () => {
-        const chaine = { eq: () => Promise.resolve(reponses.delete) }
+        // VERS-Q4 : la suppression lit la ligne retirée ; `retiree` faux, la base n'en rend aucune.
+        const rendue = () => Promise.resolve({ data: reponses.delete.error || !reponsesRetiree.oui ? null : { id: 'c1' }, error: reponses.delete.error })
+        const chaine = { eq: () => ({ select: () => ({ maybeSingle: rendue }) }) }
         return chaine
       },
     }),
@@ -69,6 +73,7 @@ beforeEach(() => {
   reponses.insert = { data: commentaire({ id: 'c-neuf' }), error: null }
   reponses.select = { data: [], muetApres: null }
   reponses.delete = { error: null }
+  reponsesRetiree.oui = true
 })
 
 describe('texteExploitable — un commentaire vide n’apprend rien', () => {
@@ -267,5 +272,10 @@ describe('lecture et suppression', () => {
 
   it('rend null quand la suppression passe', () => {
     return supprimerCommentaire('c1').then((m) => { expect(m).toBeNull() })
+  })
+
+  it('aucune ligne rendue se dit : déjà retirée, ou refusée (VERS-Q4)', () => {
+    reponsesRetiree.oui = false
+    return supprimerCommentaire('c1').then((m) => { expect(m).toBe('la ligne était déjà retirée, ou la base a refusé de la retirer') })
   })
 })

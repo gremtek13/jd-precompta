@@ -42,6 +42,7 @@ import type {
 } from '../../lib/types'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import FraisSansPosteNonComptes from '../../components/FraisSansPosteNonComptes'
+import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 
 // `ligne_bancaire_id` : le mouvement du relevé dont l'écriture est la contrepartie — de quoi reconnaître
 // celles d'un DÉBLOCAGE d'emprunt, que le solde compte et la moyenne des encaissements non.
@@ -354,9 +355,10 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
       return
     }
     if (!window.confirm(`Supprimer l'emprunt "${e.nom}" ? Cette action est irréversible.`)) return
-    const { error } = await supabase.from('emprunts').delete().eq('id', e.id)
+    const { data: retire, error: erreurRetrait } = await supabase.from('emprunts').delete().eq('id', e.id).select('id').maybeSingle()
+    const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
     if (error) {
-      window.alert(error.code === '23503'
+      window.alert('code' in error && error.code === '23503'
         ? `L’emprunt « ${e.nom} » n’a pas été supprimé : des mouvements du relevé y sont rapprochés. Annule d’abord ces rapprochements dans Banque.`
         : `L’emprunt n’a pas pu être supprimé : ${messageErreur(error, 'raison inconnue')}`)
     }

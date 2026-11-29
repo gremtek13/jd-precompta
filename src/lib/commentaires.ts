@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { lireTout } from './lectureComplete'
 import type { PieceCommentaire } from './types'
+import { AUCUNE_LIGNE_RETIREE } from './versionLue'
 
 // Commentaires portés sur une pièce ou un document déposé.
 //
@@ -127,6 +128,6 @@ export async function ajouterCommentaire(params: {
 }
 
 export async function supprimerCommentaire(id: string): Promise<string | null> {
-  const { error } = await supabase.from('piece_commentaires').delete().eq('id', id)
-  return error?.message ?? null
+  const { data: retire, error } = await supabase.from('piece_commentaires').delete().eq('id', id).select('id').maybeSingle()
+  return (error ?? (retire ? null : AUCUNE_LIGNE_RETIREE))?.message ?? null
 }

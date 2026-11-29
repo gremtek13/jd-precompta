@@ -95,6 +95,8 @@ vi.mock('../../lib/supabase', async () => {
             return c
           },
           not: (colonne: string, operateur: string, v: unknown) => { predicats.push(predicatNot(colonne, operateur, v)); return c },
+          // La version lue d'une valeur vide (VERS-Q2) : `.is(colonne, null)`.
+          is: (colonne: string, v: null) => { predicats.push(predicatEq(colonne, v)); return c },
           order: () => c,
           range: (d: number, f: number) => { debut = d; fin = f; return c },
           // La mise à jour d'un champ rend la ligne écrite (`.select('id').maybeSingle()`, audit du 28/11/2026) — aucune
@@ -267,7 +269,27 @@ describe('VehiculesCard', () => {
     monter(2025)
     const km = await screen.findByDisplayValue('12000')
     await act(async () => { fireEvent.change(km, { target: { value: '12345.7' } }) })
+    expect(faux.modifiees).toEqual([])
+    await act(async () => { fireEvent.blur(km) })
     expect(faux.modifiees.at(-1)).toEqual({ km_professionnel: 12345 })
+  })
+
+  // VERS-Q2 (A), 29/11/2026 : la frappe n'écrit plus, la sortie du champ écrit, une fois, la valeur LUE retenue. Rouge avant :
+  // chaque frappe partait, et la valeur changée par une autre session entre-temps était écrasée sans un mot.
+  it('écrit à la sortie du champ, la valeur lue retenue : une autre session passée entre-temps fait refuser l’écriture', async () => {
+    faux.vehicules = [vehicule()]
+    monter(2025)
+    const km = await screen.findByDisplayValue('12000')
+    fireEvent.change(km, { target: { value: '1' } })
+    fireEvent.change(km, { target: { value: '15' } })
+    fireEvent.change(km, { target: { value: '150' } })
+    expect(faux.modifiees).toEqual([])
+    // Une autre session écrit 13 000 km pendant que le champ est en cours de saisie.
+    faux.vehicules = faux.vehicules.map((x) => ({ ...x, km_professionnel: 13000 }))
+    await act(async () => { fireEvent.blur(km) })
+    expect(faux.modifiees).toEqual([{ km_professionnel: 150 }])
+    expect(faux.vehicules[0].km_professionnel).toBe(13000)
+    expect(await screen.findByText(/n’a pas été modifié/)).toBeTruthy()
   })
 })
 
@@ -590,7 +612,7 @@ describe('un exercice validé fige son cadre 7', () => {
     screen.getByRole('button', { name: /^Retirer$/ })
     screen.getByRole('button', { name: /Ajouter un véhicule sur 2026/ })
     expect(screen.queryByText(/son cadre 7 ne change plus/)).toBeNull()
-    await act(async () => { fireEvent.change(km, { target: { value: '12500' } }) })
+    await act(async () => { fireEvent.change(km, { target: { value: '12500' } }); fireEvent.blur(km) })
     expect(faux.modifiees.at(-1)).toEqual({ km_professionnel: 12500 })
   })
 })

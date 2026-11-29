@@ -62,7 +62,39 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
   },
 }
 
-/** Le plancher : les mises à jour que le garde voit. Moins, il est devenu aveugle (une forme qu'il ne suit plus). */
+/**
+ * VERS-Q4 (A), 29/11/2026 : les suppressions lisent aussi la ligne retirée (`.delete()….select('id')`, `AUCUNE_LIGNE_RETIREE`
+ * de lib/versionLue.ts) ; restent, comptées, celles qui retirent PLUSIEURS lignes dont zéro est une issue normale (classe c).
+ */
+const EXCEPTIONS_SUPPRESSIONS: Record<string, { nombre: number; raison: string }> = {
+  'lib/clotureExercice.ts': { nombre: 1, raison: 'classe c : la purge des textes lus des pièces d’un exercice clos — aucun texte à purger est une issue normale, son erreur se dit' },
+  'lib/contrepartieBanque.ts': { nombre: 3, raison: 'classe c : les lignes d’une pièce au brouillon, recomposées par l’application à chaque rapprochement — zéro ligne retirée est l’état d’une pièce jamais écrite' },
+  'lib/suppressionDossier.ts': { nombre: 1, raison: 'classe c : la suppression d’un dossier, que son bilan relit table par table après coup (lib/bilanSuppression.ts)' },
+  'pages/dossier/EcrituresTab.tsx': { nombre: 4, raison: 'classe c : le brouillon d’un exercice purgé avant sa réécriture — plusieurs lignes, zéro quand rien n’était écrit, et la relecture qui suit le montre' },
+  'pages/dossier/BalanceCard.tsx': { nombre: 1, raison: 'classe c : les à-nouveaux d’un dossier, plusieurs lignes, relus aussitôt par la carte' },
+  'pages/EquipePage.tsx': { nombre: 1, raison: 'à traiter : l’assignation d’un membre à un dossier, retirée dans une alternative avec son insertion (la relecture qui suit la montre)' },
+  'pages/dossier/SupplementsTab.tsx': { nombre: 2, raison: 'à traiter (hors BNC) : le retrait d’un supplément et d’un compte courant d’associé, comme ses mises à jour' },
+}
+
+/**
+ * VERS-Q3 (A), 29/11/2026 : un upsert remplace la ligne quand elle existe, la dernière session l'emportant sans rien dire. La
+ * forme voulue : une mise à jour qui retient la version lue si la ligne a été lue, une insertion sinon ; un upsert qui n'écrase
+ * jamais (`ignoreDuplicates: true`) est admis. Ceux d'un formulaire restent à traiter, comptés : leur version attend VERS-Q1 (un
+ * `updated_at` tenu par la base, préparé à part) — l'`updated_at` d'aujourd'hui est posé par l'écran, il ne prouve rien.
+ */
+const EXCEPTIONS_UPSERTS: Record<string, { nombre: number; raison: string }> = {
+  'lib/informationsDossier.ts': { nombre: 1, raison: 'à traiter après VERS-Q1 : les informations du dossier (MVP), dont l’updated_at est posé par l’écran, pas par la base' },
+  'lib/notesInternes.ts': { nombre: 1, raison: 'à traiter : la note interne, dont l’updated_at est tenu par un déclencheur — la mise à jour gardée sur lui, une insertion sinon' },
+  'pages/dossier/EstimationTab.tsx': { nombre: 4, raison: 'à traiter après VERS-Q1 : les repères annuels de l’Estimation et leurs postes, réécrits par un formulaire' },
+  'pages/dossier/FinancementTab.tsx': { nombre: 1, raison: 'à traiter après VERS-Q1 : le prévisionnel bancaire, réécrit par un formulaire' },
+  'lib/controlesReleves.ts': { nombre: 1, raison: 'classe c : le contrôle de solde d’un relevé, recalculé par l’application de ce que le relevé porte — aucune saisie lue ne s’y écrase' },
+  'lib/texteOcr.ts': { nombre: 1, raison: 'classe c : le texte lu d’une pièce, une copie dérivée que chaque lecture remplace entière' },
+  'pages/dossier/BanqueTab.tsx': { nombre: 1, raison: 'classe c : la règle d’affectation apprise d’un libellé, que le dernier classement remplace (une règle propose, le clic écrit)' },
+  'pages/dossier/CategoriserTiersModal.tsx': { nombre: 2, raison: 'classe c : la règle d’un fournisseur, que le dernier choix remplace' },
+  'pages/dossier/FichePiece.tsx': { nombre: 2, raison: 'classe c : la règle apprise d’un fournisseur et le texte lu de la pièce, que le dernier geste remplace' },
+}
+
+/** Le plancher : les mises à jour que le garde voit./** Le plancher : les mises à jour que le garde voit. Moins, il est devenu aveugle (une forme qu'il ne suit plus). */
 const PLANCHER = 45
 
 function sources(): { chemin: string; texte: string }[] {
@@ -164,21 +196,28 @@ function teteDe(code: string, point: number): number {
   return i
 }
 
-export function misesAJourDe(texte: string): MiseAJour[] {
+export function misesAJourDe(texte: string, geste: 'update' | 'delete' | 'upsert' = 'update'): MiseAJour[] {
   const code = sansCommentaires(texte)
   const ligneDe = (index: number) => code.slice(0, index).split('\n').length
   const trouvees: MiseAJour[] = []
   const vues = new Set<number>()
   for (const m of code.matchAll(/\.\s*from\s*\(/g)) {
     const { noms, appels, fin } = maillonsApres(code, m.index)
-    const rang = noms.indexOf('update')
+    const rang = noms.indexOf(geste)
     if (rang < 0) continue
-    const parenthese = appels.get('update')!
+    const parenthese = appels.get(geste)!
     vues.add(parenthese)
     const argument = code.slice(parenthese + 1, finDeGroupe(code, parenthese) - 1)
     const ligne = ligneDe(m.index)
     if (noms.slice(rang + 1).includes('select')) { trouvees.push({ ligne, verdict: 'lue', forme: 'select' }); continue }
     if (/count\s*:\s*'exact'/.test(argument)) { trouvees.push({ ligne, verdict: 'lue', forme: 'compte' }); continue }
+    // VERS-Q3 : un upsert qui n'écrase jamais (`ignoreDuplicates`) n'insère que l'absente ; tout autre remplace la ligne sans
+    // version retenue — une mise à jour gardée si la ligne a été lue, une insertion sinon.
+    if (geste === 'upsert') {
+      const sansEcrasement = /ignoreDuplicates\s*:\s*true/.test(code.slice(parenthese, finDeGroupe(code, parenthese)))
+      trouvees.push({ ligne, verdict: sansEcrasement ? 'lue' : 'faute', forme: sansEcrasement ? 'sans écrasement' : 'upsert' })
+      continue
+    }
     const tete = teteDe(code, m.index)
     const avant = code.slice(Math.max(0, tete - 200), tete)
     // Premier argument de `retenirLaVersionLue(` : le `.select(` suit la parenthèse fermante de l'appel.
@@ -200,7 +239,8 @@ export function misesAJourDe(texte: string): MiseAJour[] {
     trouvees.push({ ligne, verdict: 'faute', forme: 'sans lecture' })
   }
   // Un `.update(` hors de toute chaîne `.from(` : une forme que ce garde ne sait pas suivre.
-  for (const m of code.matchAll(/\.\s*update\s*\(/g)) {
+  // (Pas pour `.delete(` : celui d'un `Set` ou d'une `Map` est partout ; une suppression se voit à sa chaîne `.from(` seule.)
+  for (const m of geste === 'delete' ? [] : code.matchAll(new RegExp(`\\.\\s*${geste}\\s*\\(`, 'g'))) {
     const parenthese = m.index + m[0].length - 1
     if (vues.has(parenthese)) continue
     trouvees.push({ ligne: ligneDe(m.index), verdict: 'faute', forme: 'orpheline' })
@@ -234,6 +274,31 @@ describe('toute mise à jour du navigateur lit la ligne qu’elle a écrite', ()
       expect(e.raison.length, chemin).toBeGreaterThan(40)
       expect(e.nombre, chemin).toBeGreaterThan(0)
     }
+  })
+})
+
+describe('toute suppression lit la ligne retirée, et tout upsert qui écrase est compté (VERS-Q3, VERS-Q4)', () => {
+  for (const [geste, exceptions, plancher] of [['delete', EXCEPTIONS_SUPPRESSIONS, 30], ['upsert', EXCEPTIONS_UPSERTS, 14]] as const) {
+    const parFichier = sources().map(({ chemin, texte }) => ({ chemin, sites: misesAJourDe(texte, geste) }))
+    it(`${geste} : part de toute la source, le plancher vu, aucune faute hors des exceptions, chacune au nombre près`, () => {
+      expect(parFichier.reduce((n, f) => n + f.sites.length, 0)).toBeGreaterThanOrEqual(plancher)
+      const nombres: Record<string, number> = {}
+      for (const { chemin, sites } of parFichier) {
+        const n = sites.filter((x) => x.verdict === 'faute').length
+        if (n > 0) nombres[chemin] = n
+      }
+      expect(nombres).toEqual(Object.fromEntries(Object.entries(exceptions).map(([c, e]) => [c, e.nombre])))
+      for (const e of Object.values(exceptions)) expect(e.raison.length).toBeGreaterThan(40)
+    })
+  }
+
+  it('défauts plantés : une suppression qui ne lit rien, un upsert qui écrase ; leurs formes admises', () => {
+    const v = (code: string, g: 'delete' | 'upsert') => misesAJourDe(code, g).map((x) => `${x.forme}:${x.verdict}`)
+    expect(v("const { error } = await supabase.from('regles').delete().eq('id', id)", 'delete')).toEqual(['sans lecture:faute'])
+    expect(v("const { data, error } = await supabase.from('regles').delete().eq('id', id).select('id').maybeSingle()", 'delete')).toEqual(['select:lue'])
+    expect(v('const ok = reserves.delete(empreinte)', 'delete')).toEqual([])
+    expect(v("await supabase.from('t').upsert(ligne, { onConflict: 'dossier_id' })", 'upsert')).toEqual(['upsert:faute'])
+    expect(v("await supabase.from('t').upsert(ligne, { onConflict: 'cle', ignoreDuplicates: true })", 'upsert')).toEqual(['sans écrasement:lue'])
   })
 })
 

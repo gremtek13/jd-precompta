@@ -26,6 +26,7 @@ import { motifDeLaCaisse, recettesDeCaisseDuDossier, recettesPourLesMoteurs } fr
 import { ecrituresDesVentesPourLa2035 } from '../../lib/ecrituresVentesFactureesEcran'
 import { lireLesSourcesDesEcrituresDeVente, type LectureSourcesDesEcrituresDeVente } from '../../lib/ecrituresVentesFactureesLecture'
 import type { PlanComptable } from '../../lib/planComptable'
+import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 
 // L'exercice qui précède, lu à l'appel : la valeur initiale des formulaires de repère. Une constante
 // de module le figerait pour toute la session (voir src/lib/maintenantFige.test.ts).
@@ -382,7 +383,8 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
   async function supprimerReference(id: string) {
     if (!window.confirm('Retirer ce repère annuel ?')) return
     // Refusé, le retrait se DIT : la relecture remet le repère dans la liste, et sans un mot on le croirait parti.
-    const { error: erreurRetrait } = await supabase.from('references_annuelles').delete().eq('id', id)
+    const { data: retire, error: erreurDuRetrait } = await supabase.from('references_annuelles').delete().eq('id', id).select('id').maybeSingle()
+    const erreurRetrait = erreurDuRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
     setError(erreurRetrait ? `Le repère annuel n’a pas pu être retiré : ${finDePhrase(messageErreur(erreurRetrait, 'refus de la base'))}` : null)
     load()
   }
@@ -443,7 +445,8 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
 
   async function supprimerPoste(id: string) {
     if (!window.confirm('Retirer ce poste ?')) return
-    const { error: erreurRetrait } = await supabase.from('references_postes_annuels').delete().eq('id', id)
+    const { data: retire, error: erreurDuRetrait } = await supabase.from('references_postes_annuels').delete().eq('id', id).select('id').maybeSingle()
+    const erreurRetrait = erreurDuRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
     setError(erreurRetrait ? `Le poste n’a pas pu être retiré : ${finDePhrase(messageErreur(erreurRetrait, 'refus de la base'))}` : null)
     load()
   }

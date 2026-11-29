@@ -94,6 +94,8 @@ vi.mock('../../lib/supabase', async () => {
       not: (colonne: string, operateur: string, valeur: unknown) => { predicats.push(predicatNot(colonne, operateur, valeur)); return c },
       order: () => c, in: () => c,
       delete: () => { suppression = true; return c },
+      // VERS-Q4 : la suppression lit la ligne retirée (`.select('id').maybeSingle()`), rendue par `then` ci-dessous.
+      maybeSingle: () => c,
       range: (d: number, f: number) => { debut = d; fin = f; return c },
       upsert: (valeur: Record<string, unknown>) => {
         if (table === 'references_postes_annuels') faux.upserts.push(valeur)
@@ -110,7 +112,7 @@ vi.mock('../../lib/supabase', async () => {
           const garder = (l: unknown) => (l as { id: unknown }).id !== idVise
           if (table === 'references_annuelles') faux.references = faux.references.filter(garder)
           if (table === 'references_postes_annuels') faux.referencesPostes = faux.referencesPostes.filter(garder)
-          return Promise.resolve({ data: null, error: null }).then(suite)
+          return Promise.resolve({ data: { id: idVise }, error: null }).then(suite)
         }
         if (faux.refusees.has(table)) {
           return Promise.resolve({ data: null, error: { message: 'permission denied' }, count: null }).then(suite)

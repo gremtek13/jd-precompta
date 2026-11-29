@@ -63,22 +63,27 @@ vi.mock('../../lib/supabase', async () => {
         order: () => chaine,
         range: (debut: number, fin: number) => { plage = [debut, fin]; return chaine },
         delete: () => { suppression = true; return chaine },
+        // VERS-Q4 : la suppression lit la ligne retirée, rendue par `then` ci-dessous.
+        maybeSingle: () => chaine,
         eq: (colonne: string, valeur: unknown) => {
           // Les lignes, les événements de Super PDP : par leur facture, la table n'ayant pas de dossier.
           predicats.push(colonne === 'factures_emises.dossier_id' ? () => false : predicatEq(colonne, valeur))
           return chaine
         },
-        then: (suite: (r: { data: unknown[] | null; error: unknown; count: number | null }) => unknown) => {
+        then: (suite: (r: { data: unknown[] | { id: string } | null; error: unknown; count: number | null }) => unknown) => {
           if (suppression) {
             // La suppression directe MORD sur le faux, sur les lignes que ses filtres désignent : la relecture qui suit
             // voit le brouillon parti — ou elle est refusée, et rien ne bouge.
             faux.suppressionsDirectes += 1
             if (faux.refusDirect) return Promise.resolve({ data: null, error: { message: faux.refusDirect }, count: null }).then(suite)
+            let retiree: { id: string } | null = null
             if (table === 'factures_emises') {
               const visees = new Set(filtrer(faux.factures, predicats).map((f) => f.id))
+              const premiere = [...visees][0]
+              if (premiere !== undefined) retiree = { id: premiere }
               faux.factures = faux.factures.filter((f) => !visees.has(f.id))
             }
-            return Promise.resolve({ data: null, error: null, count: null }).then(suite)
+            return Promise.resolve({ data: retiree, error: null, count: null }).then(suite)
           }
           // Les autres tables de l'onglet sont vides : ce test ne regarde que la suppression d'un brouillon.
           const lignes = table === 'factures_emises' ? filtrer(faux.factures, predicats) : []

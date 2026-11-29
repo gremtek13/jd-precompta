@@ -14,6 +14,7 @@ import {
 } from '../lib/creationDesComptes'
 import { LONGUEUR_MINIMALE_MOT_DE_PASSE, REGLE_DU_MOT_DE_PASSE, refusDeLaRegle } from '../lib/recuperationMotDePasse'
 import { useDerniereLecture } from '../lib/derniereLecture'
+import { AUCUNE_LIGNE_RETIREE } from '../lib/versionLue'
 
 // Gestion de l'équipe du cabinet — réservée aux chefs de cabinet (voir Layout, lien affiché seulement
 // si estChef) : un "comptable en chef" voit tous les dossiers du cabinet, un simple "comptable"
@@ -178,7 +179,8 @@ export default function EquipePage() {
 
   async function retirer(m: CabinetAdmin) {
     if (!window.confirm(`Retirer ${m.email ?? 'ce membre'} du cabinet ? Son compte de connexion n'est pas supprimé, seul son accès l'est.`)) return
-    const { error } = await supabase.from('cabinet_admins').delete().eq('user_id', m.user_id)
+    const { data: retire, error: erreurRetrait } = await supabase.from('cabinet_admins').delete().eq('user_id', m.user_id).select('user_id').maybeSingle()
+    const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
     if (error) {
       window.alert(error.message)
       return

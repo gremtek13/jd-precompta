@@ -43,7 +43,10 @@ vi.mock('../../lib/supabase', () => ({
       let creation = false
       Object.assign(chaine, {
         select: () => chaine,
-        eq: () => (suppression ? Promise.resolve({ error: faux.erreurSuppression }) : chaine),
+        // VERS-Q4 : la suppression lit la ligne retirée (`.select('id').maybeSingle()`) ; refusée, aucune.
+        eq: () => (suppression
+          ? { select: () => ({ maybeSingle: () => Promise.resolve({ data: faux.erreurSuppression ? null : { id: 'retire' }, error: faux.erreurSuppression }) }) }
+          : chaine),
         in: () => chaine,
         order: () => chaine,
         range: () => chaine,

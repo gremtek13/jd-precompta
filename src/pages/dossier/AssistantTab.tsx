@@ -10,6 +10,7 @@ import { messageErreur } from '../../lib/messageErreur'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { EntetePanneau } from '../../components/PanneauDroit'
 import { IconAssistant, IconEnvoyer } from '../../components/icons'
+import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 
 interface MessageBrut {
   conversation_id: string
@@ -212,7 +213,10 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
     // L'écran retire la conversation de son état local, sans rechargement : un échec silencieux la
     // ferait disparaître de l'affichage alors qu'elle reste lisible en base par tout le cabinet —
     // exactement le contraire de ce que la confirmation vient de promettre.
-    const { error } = await supabase.from('agent_conversations').delete().eq('dossier_id', dossierId).eq('conversation_id', id)
+    // Plusieurs lignes (les messages de la conversation) : leur compte, et aucune retirée veut dire rien n'est parti — déjà
+    // retirée, ou refusée.
+    const { count: retires, error: erreurRetrait } = await supabase.from('agent_conversations').delete({ count: 'exact' }).eq('dossier_id', dossierId).eq('conversation_id', id)
+    const error = erreurRetrait ?? ((retires ?? 0) > 0 ? null : AUCUNE_LIGNE_RETIREE)
     if (error) {
       window.alert(`Cette conversation n'a pas pu être supprimée : ${error.message}\n\nElle est toujours lisible par le cabinet.`)
       return
