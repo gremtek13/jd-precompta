@@ -516,8 +516,10 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   (SAUVQ1-Q1 (A), `lib/sauvegardesTelechargees.ts`), en production depuis le 29/11/2026 (269, par l'outil), `SAUVEGARDES_TELECHARGEES_PREVUES`
   levé : la carte de la sauvegarde atteste chaque téléchargement, la confirmation d'une suppression rappelle la dernière gardée en base,
   la table hors de la sauvegarde d'un dossier ; `purges_de_minimisation` (RGPD5-Q1 et Q2 (A), à coller,
-  `lib/purgesDeMinimisation.ts`) ; RGPD5-Q3 à Q5 et PIECE-Q2 au §5 de RGPD.md ; PIECE-Q1 (A), `receive-email` garde le texte lu (déployée
-  le 29/11/2026, v30, au commit `e51fa5c5`) → « VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 ».
+  `lib/purgesDeMinimisation.ts`) ; `message_de_l_import_apres_la_purge` (RGPD5Q1-Q1 (A), par l'outil, dans l'un ou l'autre ordre avec
+  la précédente : le refus d'un lot sous un import sans registre dit la restauration et la purge, `MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE`) ;
+  RGPD5-Q3 à Q5 et PIECE-Q2 au §5 de RGPD.md ; PIECE-Q1 (A), `receive-email` garde le texte lu (déployée
+  le 29/11/2026, v30, au commit `e51fa5c5`) → « VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 », « RGPD5Q1-Q1 : LE MESSAGE DE L'IMPORT DU FACTURÉ ».
 - **En production le 15/11/2026, neuf migrations (218 → 227)**, leurs drapeaux levés : le 468 sur le relevé (PC4Q2-Q1), une
   reprise retient la trésorerie (A8B-Q3), le registre d'une facture reprise part de ce que sa pièce citée a reçu
   (A8Q5Q3-Q2), l'auteur d'une connexion de plateforme (B4RS-Q1 ; `plateforme-agreee` déployée, v14), le

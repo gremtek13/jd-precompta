@@ -19,7 +19,9 @@ import type { FactureDesBordereaux } from './factureAssuranceMaladie'
 //     `refus_de_l_import_des_factures_assurance_maladie` redite ; importDuFactureAssuranceMaladie.test.ts relit ses constantes
 //     dans le texte de la migration et rejuge un relevé de la base, importDuFactureAssuranceMaladie.releve.json), et les deux
 //     refus que la fonction d'import seule peut dire — le registre ne se lit par aucun rôle de l'API : un lot déjà importé,
-//     un lot dans la période d'un import restauré — composés à ses mots (`refusDuLotDejaImporte`, `refusDuLotDUnImportRestaure`).
+//     un lot dans la période d'un import sans registre (restauré, ou purgé de ses empreintes) — composés à ses mots
+//     (`refusDuLotDejaImporte`, `refusDuLotDUnImportSansRegistre`, ce dernier sous les mots du corps en base :
+//     `MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE`).
 
 /** Le drapeau de la BASE, à part de celui de l'écran (le patron de `COMPTES_BANCAIRES_EN_BASE`) : la migration
  *  `factures_assurance_maladie` (BOR3) est en production depuis le 20/11/2026 (collée, 248). Levé, le plan de sauvegarde
@@ -32,6 +34,16 @@ export const FACTURES_ASSURANCE_MALADIE_EN_BASE = true
  *  la section ne se monte pas et rien ne lit ni n'écrit les tables ; levé, elle s'offre dans l'onglet Banque et « Ma banque »,
  *  sous la règle et le module des paiements. Levé le 20/11/2026 ; son état d'avant reste joué par les tests de l'écran. */
 export const FACTURES_ASSURANCE_MALADIE_PREVUES = true
+
+/** LE REFUS D'UN LOT SOUS UN IMPORT SANS REGISTRE, DIT JUSTE APRÈS LA PURGE DES EMPREINTES (RGPD5Q1-Q1 (A), 29/11/2026). La
+ *  fonction d'import de BOR3 refuse tout lot créé dans la période d'un import qui n'a plus le registre de ses lots, mais ses mots
+ *  ne parlent que d'un import restauré et proposent de le retirer puis de réimporter ses bordereaux — faux après la purge de
+ *  minimisation (`purges_de_minimisation`, RGPD5-Q1 (A) : un lot de sa période ne se réimporte plus). La préparée
+ *  `message_de_l_import_apres_la_purge` (supabase/preparees/20261129124000_…) remplace ce seul texte. L'écran ne le recompose pas
+ *  (il montre le refus que la base rend) ; ce drapeau dit seulement sous quels mots la base le rend : baissé tant que la
+ *  migration n'est pas dans supabase/schema/, levé le jour où elle y entre (importDuFactureAssuranceMaladie.test.ts confronte
+ *  alors les mots neufs au corps exporté). */
+export const MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE: boolean = false
 
 /** Un lot, tel qu'il part à l'appel : ses quatre clés, et aucune autre. Le numéro ne s'écrit nulle part en base. */
 export interface LotAEnvoyer {
@@ -87,10 +99,20 @@ export function refusDuLotDejaImporte(rang: number, jourDeLImport: string): stri
   return `Le bordereau ${rang} de l'envoi a déjà été importé le ${enJourMoisAnnee(jourDeLImport)} : un lot ne s'importe pas deux fois.`
 }
 
-/** Le refus d'un lot créé dans la période d'un import restauré (sans registre) : la plus ancienne date en cause. */
-export function refusDuLotDUnImportRestaure(jour: string): string {
-  return `Un import restauré, dont la sauvegarde ne porte pas le registre des lots, couvre le ${enJourMoisAnnee(jour)} : `
-    + 'le retirer d\'abord, puis réimporter ses bordereaux.'
+/**
+ * Le refus d'un lot créé dans la période d'un import sans registre de ses lots — restauré d'une sauvegarde, ou purgé de ses
+ * empreintes : la plus ancienne date en cause. Sous les mots du corps en base : ceux de BOR3 tant que la migration de
+ * RGPD5Q1-Q1 n'y est pas (`enBase` baissé), les siens ensuite — un seul texte pour les deux cas, que la base ne distingue pas.
+ */
+export function refusDuLotDUnImportSansRegistre(jour: string, enBase: boolean = MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE): string {
+  if (!enBase) {
+    return `Un import restauré, dont la sauvegarde ne porte pas le registre des lots, couvre le ${enJourMoisAnnee(jour)} : `
+      + 'le retirer d\'abord, puis réimporter ses bordereaux.'
+  }
+  return `Un lot de l'envoi, créé le ${enJourMoisAnnee(jour)}, tombe dans la période d'un import sans registre de ses lots : `
+    + 'la base ne peut pas dire s\'il y est déjà, et un lot ne s\'importe pas deux fois. Si cet import a été restauré d\'une '
+    + 'sauvegarde, qui ne porte pas ce registre, il se retire, puis tous ses bordereaux se réimportent ; si ses empreintes ont '
+    + 'été purgées, ses exercices validés depuis un an au moins, il garde sa période, qui n\'accepte plus de lot.'
 }
 
 // ── La forme d'un import, redite (`refus_de_l_import_des_factures_assurance_maladie`) ────────────────────────────────────

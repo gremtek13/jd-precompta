@@ -3,14 +3,17 @@
 -- SUR UNE RÉPLIQUE SEULEMENT : il insère un dossier, deux exercices validés, trois imports du facturé et leurs empreintes, trois
 -- conversations de l'assistant, puis en RETIRE par les deux purges. À rejouer, par psql (`-f`, pas `-1` : le fichier ouvre et
 -- ANNULE sa propre transaction), après toute migration qui touche les deux purges, `garder_factures_assurance_maladie`,
--- `lots_teletransmission_importes` ou `agent_conversations`.
+-- `importer_factures_assurance_maladie`, `lots_teletransmission_importes` ou `agent_conversations`.
 --
 -- Ce qui se prouve ici, par impersonation : seul le cabinet du dossier compte et purge (le client d'essai et l'anonyme en 42501) ;
 -- une empreinte ne se purge que si toutes les années de son import sont validées depuis un an (2024 validé il y a deux ans : oui ;
 -- un import qui déborde sur 2025, validé il y a six mois : non) ; l'import et ses totaux restent ; une seconde purge ne retire
 -- rien ; sans la porte de la purge, la garde du facturé refuse le retrait direct d'une empreinte ; une conversation ne se retire
 -- qu'entière, et seulement si son DERNIER message a plus de douze mois. Deux mutations mordent : la sélection des imports sans
--- son année, et celle des conversations jugée sur leur premier message.
+-- son année, et celle des conversations jugée sur leur premier message. Après la purge (17 à 19, RGPD5Q1-Q1) : un lot créé dans
+-- la période de l'import purgé se refuse (22023), sous les mots du corps de la fonction d'import en base — ceux de BOR3, qui
+-- parlent d'un import restauré, ou ceux de `message_de_l_import_apres_la_purge` (préparée), qui disent la purge ; un lot de la
+-- période d'un import qui garde son registre, ou hors de toute période, s'importe.
 begin;
 create temp table essai_pm (rang int, controle text, attendu text, observe text, ok boolean) on commit drop;
 grant all on essai_pm to public;
@@ -157,6 +160,22 @@ begin
   exception when sqlstate 'P0042' then
     perform pg_temp.noter(16, 'mutation : jugée sur son premier message, la conversation reprise hier se purgerait (la mutation mord)', 'OK:1', sqlerrm);
   end;
+
+  -- 17 à 19. L'import de mars 2024, purgé, garde sa période sans registre (RGPD5Q1-Q1).
+  perform pg_temp.noter(17, 'après la purge, un lot créé dans la période de l''import purgé se refuse, sous les mots du corps de la fonction d''import en base',
+    '22023:' || case (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+                       where p.oid = 'public.importer_factures_assurance_maladie(uuid, jsonb)'::regprocedure)
+      when '7a4d62773ec7914e7cc9259b3de82db2' then 'Un import restauré, dont la sauvegarde ne porte pas le registre des lots, couvre le 15/03/2024 : le retirer d''abord, puis réimporter ses bordereaux.'
+      when '32882a0c7e7b34a069720f807e57de3d' then 'Un lot de l''envoi, créé le 15/03/2024, tombe dans la période d''un import sans registre de ses lots : la base ne peut pas dire s''il y est déjà, et un lot ne s''importe pas deux fois. Si cet import a été restauré d''une sauvegarde, qui ne porte pas ce registre, il se retire, puis tous ses bordereaux se réimportent ; si ses empreintes ont été purgées, ses exercices validés depuis un an au moins, il garde sa période, qui n''accepte plus de lot.'
+      else 'un corps de la fonction d''import que l''essai ne connaît pas' end,
+    pg_temp.essayer(super, format('select i.nombre_de_lots::text from public.importer_factures_assurance_maladie(%L, %L::jsonb) i', d,
+      '{"version": 1, "lots": [{"numero": 900301, "cree_le": "2024-03-15", "caisse": 691, "nombre_de_factures": 1}], "agregats": []}')));
+  perform pg_temp.noter(18, 'un lot de la période d''un import qui garde son registre (décembre 2024) s''importe', 'OK:1',
+    pg_temp.essayer(super, format('select i.nombre_de_lots::text from public.importer_factures_assurance_maladie(%L, %L::jsonb) i', d,
+      '{"version": 1, "lots": [{"numero": 900302, "cree_le": "2024-12-20", "caisse": 691, "nombre_de_factures": 1}], "agregats": []}')));
+  perform pg_temp.noter(19, 'un lot hors de toute période (juin 2024) s''importe', 'OK:1',
+    pg_temp.essayer(super, format('select i.nombre_de_lots::text from public.importer_factures_assurance_maladie(%L, %L::jsonb) i', d,
+      '{"version": 1, "lots": [{"numero": 900303, "cree_le": "2024-06-15", "caisse": 691, "nombre_de_factures": 1}], "agregats": []}')));
 end
 $essai$;
 

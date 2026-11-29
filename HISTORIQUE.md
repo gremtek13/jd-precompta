@@ -56049,3 +56049,20 @@ fichier ; un refus dit sans rien défaire, `lib/sauvegardesTelechargeesLecture.t
 avec son dossier, et la confirmation la rappelle sans sauvegarde de l'onglet (pas encore lue, illisible ou absente : dit, jamais « aucune »
 sur une lecture ratée) ; la sauvegarde de l'onglet est gardée avec son dossier. Contrôles attendus : dérive 269 `d6587be9…`, inventaire
 3 618 `014cb3b5…`, socle 85 `585debf7…`. Restent `honorairesDeLaChaine` et `sauvegardesTelechargees` rejoués sur une réplique portée à 269.
+### 29/11/2026 — RGPD5Q1-Q1 : LE MESSAGE DE L'IMPORT DU FACTURÉ APRÈS LA PURGE DES EMPREINTES
+
+(Agent architecte ; rien en production, aucun outil de la base ; une copie de `replique_227` portée à 269 — l'export, puis les deux
+préparées du matin —, supprimée.) RGPD5Q1-Q1 (A), tranchée le 29/11/2026 : la préparée `20261129124000_message_de_l_import_apres_la_purge`
+(par l'outil, `c9e690fb…` sans le saut de ligne final) remplace `importer_factures_assurance_maladie` au corps de BOR3 à l'octet près
+(`7a4d6277…`, vérifié en tête, seconde application refusée), moins le texte du refus d'un lot sous un import sans registre (corps
+`32882a0c…`, relu en fin avec la sécurité, le chemin et les droits), et son commentaire. Ni la restauration ni la purge ne laissent de
+trace : un seul message dit le fait, puis chaque cas — restauré, l'import se retire et tous ses bordereaux se réimportent (BOR3-Q1) ;
+purgé, il garde sa période, qui n'accepte plus de lot (RGPD5-Q1). Écartés : deux messages devinés de l'âge des exercices validés, une
+trace de la purge sur l'import, aucun remède. Indépendante de `purges_de_minimisation`, dans les deux ordres. Le module redit les deux
+textes (`refusDuLotDUnImportSansRegistre`, renommé ; `MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE` baissé) ; l'écran n'en recompose aucun.
+Sur la réplique : la purge seule, l'étape 17 neuve de `purgesDeMinimisationSuppression.sql` constate le défaut (« Un import restauré… ») ;
+avec la migration, avant ou après la purge, 19/19 sous les mots neufs ; `facturesAssuranceMaladie.sql` 72/72 sous les deux corps (l'étape
+30 attend ceux du corps en base ; un message muté la met en faute) ; un corps de BOR3 muté refusé en tête, un message muté en fin ; le
+retour rend la signature de 269 (fonctions 436 `782de238…`) et le commentaire ; `rls.sql` 303 invariants, 0 en faute, 182 mutations sur
+182, identique ; banc du leurre SÛR sous les deux corps ; inventaire inchangé (3 618 `014cb3b5…`). Planchers : 22 préparées, 43 blocs.
+PLAN_DE_REPRISE.md (§3, point 7) cite le message d'hier : à reprendre au collage.

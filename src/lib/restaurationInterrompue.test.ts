@@ -10,6 +10,7 @@ import {
   descriptionDuRetrait, dossierPartielDe, horsPerimetreAAfficher, messageApresRetrait, nomDuDossierPartiel,
   type DossierPartiel,
 } from './restaurationInterrompue'
+import { derniereDefinitionSql } from '../test/schema'
 
 // RESTAU-Q2 et RESTAU-Q3 (09/11/2026) : les mots de la restauration interrompue et de ce que la sauvegarde ne porte pas.
 // Que `restaurerSauvegarde` ne lève une `RestaurationInterrompue` qu'après avoir créé le dossier se garde dans
@@ -71,9 +72,14 @@ describe('ce que la sauvegarde ne porte pas (RESTAU-Q3)', () => {
     expect(HORS_PERIMETRE_DES_SECRETS).toEqual(horsPerimetreDesSecrets(FACTURES_ASSURANCE_MALADIE_EN_BASE, CODES_DES_CLIENTS_PREVUS))
     expect(FACTURE_HORS_PERIMETRE).toMatch(/`lots_teletransmission_importes`, `cles_des_lots_teletransmission`/)
     expect(FACTURE_HORS_PERIMETRE).toMatch(/Après une restauration, /)
-    // Ce que la phrase promet, la migration préparée le tient : le refus d'un lot dans la période d'un import restauré.
+    // Ce que la phrase promet, la base le tient : le refus d'un lot dans la période d'un import restauré, posé par BOR3, et dit
+    // par la dernière définition de l'export sous les mots de BOR3, ou sous ceux de RGPD5Q1-Q1 (`message_de_l_import_apres_la_
+    // purge`, préparée le 29/11/2026), qui gardent ce remède pour un import restauré.
     const migration = readFileSync(resolve(process.cwd(), 'supabase/schema/20261120110200_factures_assurance_maladie.sql'), 'utf8')
     expect(migration).toContain('Un import restauré, dont la sauvegarde ne porte pas le registre des lots, couvre le %')
+    const derniere = derniereDefinitionSql('importer_factures_assurance_maladie')
+    expect(derniere).toContain('and not exists (select 1 from public.lots_teletransmission_importes r where r.import_id = i.id));')
+    expect(derniere).toMatch(/Un import restauré, dont la sauvegarde ne porte pas le registre des lots, couvre le %|Si cet import a été restauré d''une sauvegarde, qui ne porte pas ce registre, il se retire, puis tous ses bordereaux se réimportent/)
   })
 
   it('la raison pour laquelle rien n’est perdu est celle du texte exporté : le plus grand du repère et du plus haut émis', () => {
