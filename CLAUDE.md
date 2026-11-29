@@ -729,6 +729,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   avant d'être désigné de nouveau : les deux gardes ouvertes au seul super-administrateur, en production depuis le 29/11/2026
   (267, par l'outil ; `honoraires_restaures_avant_la_designation`, HR-Q1, `HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS`
   levé) → « HR-Q1 EN PRODUCTION (267) ».
+  Un jour de forfait se facture une fois pour toute la chaîne des versions, quelle que soit sa périodicité (LM7R-Q1 (A)) : l'écran le
+  tient, la garde par la préparée `un_jour_de_forfait_pour_toute_la_chaine` (par l'outil, `UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE` baissé) ; les
+  jours facturés après la fin d'une lettre se disent dans « À facturer » (LM7R-Q2 (A)) → « LM7R-Q1 ET LM7R-Q2 ».
 - **Le départ d'un client** (ligne 44, INAL5, INAL-Q6) : `depart_du_client` préparée le 11/11/2026, à coller — les paquets
   d'archive téléchargés, la conservation dix ans posée et levée par le chef, la suppression gardée ; `DEPART_DU_CLIENT_PREVU`
   baissé ; le paquet d'archive porte aussi la piste d'audit et le PDF de la 2035 (INAL3c, 12/11/2026) ; INAL6 (ligne 20.65), la

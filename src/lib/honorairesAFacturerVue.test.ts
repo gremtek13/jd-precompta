@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { FactureDuCabinet, LettreAFacturer, LienDHonoraires, LigneDHonoraires } from './honorairesAFacturer'
 import {
-  aFacturerParClient, confirmationDeLaFacturation, libelleDuTaux, motsDeLaFacturee, motsDuProrata, refusDeLaSelection, type ElementPropose,
+  aFacturerParClient, confirmationDeLaFacturation, libelleDuTaux, motsDeLaFacturee, motsDesJoursApresLaFin, motsDuProrata, refusDeLaSelection,
+  type ElementPropose,
 } from './honorairesAFacturerVue'
 
 // « À FACTURER », CE QUE LA CARTE MONTRE (ligne 47, LM7) : par client puis par lettre acceptée, les forfaits échus et les
@@ -120,5 +121,24 @@ describe('avant le clic', () => {
     expect(texte).toContain('Total : 750,00 € HT, TVA à 20 % : 150,00 €, soit 900,00 € TTC.')
     expect(texte).toContain('Facturer une tâche la dit faite.')
     expect(libelleDuTaux(8.5)).toBe('8,5 % (Guadeloupe, Martinique, La Réunion)')
+  })
+})
+
+// LES JOURS FACTURÉS APRÈS LA FIN DE LA LETTRE (LM7R-Q2 (A)) : la carte les dit sous la lettre, hors du repli « Déjà
+// facturé », en nommant la facture, les jours et ce qui est à faire ; rien n'est retenu.
+describe('l’attention des jours facturés après la fin de la lettre (LM7R-Q2 (A))', () => {
+  it('nomme la facture, les jours et le remède ; muette après l’avoir total', () => {
+    const resiliee = lettre('LR', { fin_au: '2026-09-15', retiree_le: '2026-09-01' })
+    const liens = [lien('FR', 'LR', 1, '2026-09-01', '2026-09-30')]
+    const vue = voir([resiliee], liens, [facture('FR', 180, { numero: 'F2026-0009' })])
+    const facturee = vue[0].lettres[0].facturees[0]
+    expect(motsDesJoursApresLaFin(facturee)).toBe('La facture F2026-0009 facture du 16/09/2026 au 30/09/2026, après la fin de la lettre au 15/09/2026 '
+      + '(Tenue mensuelle — septembre 2026) : un avoir de ces jours est à faire.')
+    const brouillon = voir([resiliee], [lien('FB', 'LR', 1, '2026-09-30', '2026-09-30')], [facture('FB', 180, { statut: 'brouillon' })])
+    expect(motsDesJoursApresLaFin(brouillon[0].lettres[0].facturees[0])).toMatch(/^Un brouillon de facture facture le 30\/09\/2026, .* : le brouillon est à reprendre\.$/)
+    const creditee = voir([resiliee], liens, [facture('FR', 180, { numero: 'F2026-0009' }), avoir('AR', 'FR', 180)])
+    expect(motsDesJoursApresLaFin(creditee[0].lettres[0].facturees[0])).toBeNull()
+    const enVigueur = voir([lettre('LV')], [lien('FV', 'LV', 1, '2026-09-01', '2026-09-30')], [facture('FV', 180)])
+    expect(motsDesJoursApresLaFin(enVigueur[0].lettres[0].facturees[0])).toBeNull()
   })
 })

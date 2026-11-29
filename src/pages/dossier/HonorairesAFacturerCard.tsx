@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { HONORAIRES_FACTURES_PREVUS, TAUX_DES_HONORAIRES, type FactureDuCabinet } from '../../lib/honorairesAFacturer'
 import {
-  aFacturerParClient, confirmationDeLaFacturation, libelleDuTaux, motsDeLaFacturee, motsDuProrata, refusDeLaSelection, type ClientAFacturer,
+  aFacturerParClient, confirmationDeLaFacturation, libelleDuTaux, motsDeLaFacturee, motsDesJoursApresLaFin, motsDuProrata, refusDeLaSelection, type ClientAFacturer,
   type ElementPropose,
 } from '../../lib/honorairesAFacturerVue'
 import { facturerLesHonoraires, useHonorairesAFacturer } from '../../lib/honorairesAFacturerLecture'
@@ -167,6 +167,11 @@ function Carte({ dossierId, lues, onFacturee, ouvrirLeBrouillon }: Props) {
                     ))}
                   </ul>
                 )}
+                {/* Les jours facturés après la fin de la lettre (LM7R-Q2 (A)) : une attention, hors du repli, rien de bloqué. */}
+                {facturees.map((f) => {
+                  const mots = motsDesJoursApresLaFin(f)
+                  return mots === null ? null : <p key={`apres-${f.cle}`} className="alerte-tva">{mots}</p>
+                })}
                 {facturees.length > 0 && (
                   <details>
                     <summary>Déjà facturé ({facturees.length})</summary>

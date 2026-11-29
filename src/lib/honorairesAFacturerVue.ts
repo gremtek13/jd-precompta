@@ -1,5 +1,5 @@
 import {
-  factureCrediteeEnEntier, designationDeLElement, lettreEnVigueurLe, motsDuRefusDeLaFacturation, periodesAFacturer, racine,
+  factureCrediteeEnEntier, designationDeLElement, joursFacturesApresLaFin, lettreEnVigueurLe, motsDuRefusDeLaFacturation, periodesAFacturer, racine,
   refusDeLaDemande, refusDeLElement, totauxDuBrouillon, type AvoirRepris, type FactureDuCabinet, type LettreAFacturer,
   type LienDHonoraires, type Prorata,
 } from './honorairesAFacturer'
@@ -44,6 +44,8 @@ export interface PeriodeFacturee {
   statut: FactureDuCabinet['statut'] | null
   /** Créditée en entier par ses avoirs : la période se facture de nouveau. */
   crediteeEnEntier: boolean
+  /** Les jours que ce lien facture après la fin de sa lettre (LM7R-Q2 (A)), une attention ; null s'il n'y en a pas. */
+  apresLaFin: { du: string; au: string; finDeLaLettre: string } | null
 }
 
 export interface LettreDuClient {
@@ -130,6 +132,7 @@ export function aFacturerParClient(p: {
           designation: ligne ? designationDeLElement(ligne, h.periode_debut, h.periode_fin) : `Ligne ${h.ligne} — du ${formatDate(h.periode_debut)} au ${formatDate(h.periode_fin)}`,
           facture_id: h.facture_id, numero: facture?.numero ?? null, statut: facture?.statut ?? null,
           crediteeEnEntier: factureCrediteeEnEntier(h.facture_id, factures, avoirsRepris),
+          apresLaFin: joursFacturesApresLaFin(h, lettres, factures, avoirsRepris),
         }
       })
     if (elements.length === 0 && facturees.length === 0) continue
@@ -138,6 +141,18 @@ export function aFacturerParClient(p: {
     clients.set(clientId, client)
   }
   return [...clients.values()].sort((x, y) => (x.nomDuClient ?? '').localeCompare(y.nomDuClient ?? '', 'fr') || (x.clientId < y.clientId ? -1 : 1))
+}
+
+/** L'attention d'une période facturée après la fin de sa lettre (LM7R-Q2 (A)) : la facture, les jours, ce qui est à faire ;
+ *  rien n'est bloqué. Null quand la période n'en porte pas. */
+export function motsDesJoursApresLaFin(f: PeriodeFacturee): string | null {
+  if (f.apresLaFin === null) return null
+  const { du, au, finDeLaLettre } = f.apresLaFin
+  const jours = du === au ? `le ${formatDate(du)}` : `du ${formatDate(du)} au ${formatDate(au)}`
+  const facture = f.statut === null ? 'Une facture qui n’est pas dans la liste lue'
+    : f.statut === 'brouillon' ? 'Un brouillon de facture' : `La facture ${f.numero ?? '—'}${f.statut === 'importee' ? ' (reprise)' : ''}`
+  const remede = f.statut === 'brouillon' ? 'le brouillon est à reprendre' : 'un avoir de ces jours est à faire'
+  return `${facture} facture ${jours}, après la fin de la lettre au ${formatDate(finDeLaLettre)} (${f.designation}) : ${remede}.`
 }
 
 /** Les mots d'une période déjà facturée : sa facture et son état. */

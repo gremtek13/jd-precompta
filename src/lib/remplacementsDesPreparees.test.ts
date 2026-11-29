@@ -60,6 +60,12 @@ function remplacements(preparees: Fichier[], schema: Fichier[]): Remplacement[] 
 const EXCEPTIONS: Record<string, string> = {
   'facture_internationale:enregistrer_facture': 'e7a part du corps d’enregistrer_facture d’acomptes_des_devis (6dc9348c…), repris depuis '
     + 'par A8a puis LM1 : sa garde nomme ce corps d’hier et la migration refuse au collage — à rebaser sur celui du jour (REPET-Q1)',
+  // Le temps que le fichier de HR-Q1 (en production depuis le 29/11/2026, sous la version 20261129101029) entre dans l'export :
+  // l'exception tombe d'elle-même le jour où il y est.
+  ...(fichiersDuSchema().some((f) => /\/\d{14}_honoraires_restaures_avant_la_designation\.sql$/.test(f.chemin)) ? {} : {
+    'un_jour_de_forfait_pour_toute_la_chaine:garder_honoraires_factures': 'LM7R-Q1 part du corps de HR-Q1 (4163f6b9…), en production depuis '
+      + 'le 29/11/2026 mais pas encore dans l’export, qui porte encore celui de LM7 (079ede9a…) : sa garde nomme le corps de production',
+  }),
 }
 
 describe('une migration préparée qui remplace une fonction en vérifie le corps en production (REPET-Q2)', () => {
