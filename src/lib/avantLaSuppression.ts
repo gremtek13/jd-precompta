@@ -1,5 +1,6 @@
 import type { LectureDesCopies } from './copieDesFichiers'
 import { dateAParis, formatDate } from './format'
+import { phraseDeLaDerniereSauvegarde, type DerniereSauvegarde } from './sauvegardesTelechargees'
 
 // CE QUE LA ZONE DANGEREUSE D'UN DOSSIER RENVOIE AVANT SA SUPPRESSION (SAUV-Q1 (A), réponse du cabinet du 28/11/2026). Le geste
 // « Exporter avant suppression » construisait un pack de toute l'histoire du dossier : les seules pièces validées et datées, et
@@ -9,7 +10,13 @@ import { dateAParis, formatDate } from './format'
 // zone renvoie donc à ces deux gestes, faits avant le clic, et la confirmation de la suppression rappelle leur date ; le pack
 // d'une période reste dans l'onglet Packs. Au cabinet, sous la forme de la zone d'hier.
 //
-// Un module PUR : ni base, ni horloge — l'instant de la sauvegarde vient de l'écran, la lecture des copies de son appelant.
+// Depuis le 29/11/2026 (SAUVQ1-Q1 (A), `sauvegardes_telechargees`, 269), la base garde aussi la date de chaque sauvegarde
+// téléchargée : sans sauvegarde faite depuis l'onglet ouvert, la confirmation rappelle la DERNIÈRE que la base garde, lue par
+// son appelant (lib/sauvegardesTelechargees.ts) — pas encore lue, illisible ou absente, elle le dit, jamais « aucune » sur une
+// lecture ratée.
+//
+// Un module PUR : ni base, ni horloge — l'instant de la sauvegarde vient de l'écran, la lecture des copies et celle de la
+// dernière sauvegarde de son appelant.
 
 /** Le renvoi, avant le clic. */
 export const RENVOI_AVANT_LA_SUPPRESSION = 'Avant de supprimer ce dossier, mets-le à l’abri par deux gestes, dont aucun ne suffit '
@@ -19,7 +26,7 @@ export const RENVOI_AVANT_LA_SUPPRESSION = 'Avant de supprimer ce dossier, mets-
   + 'fait dans l’onglet Packs. La suppression retire aussi définitivement toutes les écritures, immobilisations, factures et accès '
   + 'client rattachés, et rien de tout ça n’est récupérable ensuite.'
 
-/** La sauvegarde téléchargée depuis cet onglet : la base n'en garde aucune trace, l'écran seul la connaît. */
+/** La sauvegarde téléchargée depuis cet onglet : l'écran en connaît le nom et les réserves, que la base ne garde pas. */
 export interface SauvegardeDeLOnglet {
   nom: string
   /** L'instant du téléchargement (ISO). */
@@ -32,19 +39,32 @@ export interface SauvegardeDeLOnglet {
 
 const HEURE_A_PARIS = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
-/** Ce que la confirmation rappelle de la sauvegarde. */
-export function rappelDeLaSauvegarde(s: SauvegardeDeLOnglet | null): string {
+/** « 28/11/2026 à 09:05 », au jour et à l'heure de Paris. */
+function jourEtHeureAParis(instant: string): string {
+  return `${formatDate(dateAParis(instant))} à ${HEURE_A_PARIS.format(new Date(instant))}`
+}
+
+/** Ce que la confirmation rappelle de la sauvegarde : celle de l'onglet, sinon la dernière que la base garde (`derniere`, nulle
+ *  tant que sa lecture n'est pas revenue ; « non gardée » quand la migration n'est pas en base). */
+export function rappelDeLaSauvegarde(s: SauvegardeDeLOnglet | null, derniere: DerniereSauvegarde | null): string {
   if (s === null) {
-    return 'Sauvegarde des données : aucune n’a été téléchargée depuis l’ouverture de cet onglet (l’application n’en garde pas '
-      + 'la trace) — sans elle, les lignes du dossier ne se reconstruisent pas.'
+    if (derniere === null) {
+      return 'Sauvegarde des données : aucune depuis l’ouverture de cet onglet, et la date de la dernière gardée en base n’est '
+        + 'pas encore lue.'
+    }
+    const phrase = phraseDeLaDerniereSauvegarde(derniere, jourEtHeureAParis)
+    if (phrase === null) {
+      return 'Sauvegarde des données : aucune n’a été téléchargée depuis l’ouverture de cet onglet (l’application n’en garde pas '
+        + 'la trace) — sans elle, les lignes du dossier ne se reconstruisent pas.'
+    }
+    return `Sauvegarde des données : aucune depuis l’ouverture de cet onglet. ${phrase}`
   }
-  const jour = formatDate(dateAParis(s.faiteLe))
-  const heure = HEURE_A_PARIS.format(new Date(s.faiteLe))
+  const quand = jourEtHeureAParis(s.faiteLe)
   const reserves = [
     s.restaurable ? null : 'elle ne pourra pas être restaurée en l’état : des liens y pointent une ligne qu’elle ne contient pas',
     s.logosManquants ? 'un logo des factures n’a pas pu y entrer' : null,
   ].filter((r): r is string => r !== null)
-  return `Sauvegarde des données : « ${s.nom} », téléchargée le ${jour} à ${heure}${reserves.length > 0 ? ` ; ${reserves.join(' ; ')}` : ''}.`
+  return `Sauvegarde des données : « ${s.nom} », téléchargée le ${quand}${reserves.length > 0 ? ` ; ${reserves.join(' ; ')}` : ''}.`
 }
 
 /** Ce que la confirmation rappelle de la copie des fichiers : la dernière faite, attestée et complète (ni écart ni manquant). */

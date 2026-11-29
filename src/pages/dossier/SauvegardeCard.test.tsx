@@ -7,7 +7,13 @@ import type { LogosDuManifeste } from '../../lib/sauvegardeLogos'
 // n'a pas pu lire se DIT à l'écran, en clair, sous le nom du fichier téléchargé — jamais seulement dans le repli « Ce que ce
 // fichier ne contient pas », qu'on n'ouvre pas. La lecture du dossier est simulée : son module a ses propres tests.
 
-const faux = vi.hoisted(() => ({ logos: undefined as unknown, rendues: [] as unknown[] }))
+const faux = vi.hoisted(() => ({
+  logos: undefined as unknown, rendues: [] as unknown[],
+  // L'attestation en base (SAUVQ1-Q1 (A)) : ce qu'elle rend, et ce qui est parti.
+  attestation: { etat: 'attestee', faiteLe: '2026-10-17T10:00:01Z' } as unknown,
+  attestations: [] as unknown[],
+  telechargements: 0,
+}))
 
 vi.mock('../../lib/sauvegardeDonnees', () => ({
   exporterDossier: async () => ({
@@ -19,7 +25,17 @@ vi.mock('../../lib/sauvegardeDonnees', () => ({
     contenu: { dossiers: [{ id: 'd1' }], parametres_facturation: [{ id: 'v1' }, { id: 'v2' }] },
     fichiers: [],
   }),
-  telechargerSauvegarde: async () => 'sauvegarde_Atelier_fictif_2026-10-17.json',
+  telechargerSauvegarde: async () => {
+    faux.telechargements += 1
+    return 'sauvegarde_Atelier_fictif_2026-10-17.json'
+  },
+}))
+// L'attestation : son module a ses propres tests (sauvegardesTelechargees.test.ts).
+vi.mock('../../lib/sauvegardesTelechargeesLecture', () => ({
+  attesterLaSauvegardeDuDossier: async (dossierId: string, nbLignes: number) => {
+    faux.attestations.push([dossierId, nbLignes])
+    return faux.attestation
+  },
 }))
 
 const MANQUE = 'Le stockage du dossier ne rend pas ce fichier (il manque au seau, ou la session qui sauvegarde ne le lit pas) : il '
@@ -28,6 +44,9 @@ const MANQUE = 'Le stockage du dossier ne rend pas ce fichier (il manque au seau
 beforeEach(() => {
   faux.logos = { inclus: [], manquants: [] } satisfies LogosDuManifeste
   faux.rendues = []
+  faux.attestation = { etat: 'attestee', faiteLe: '2026-10-17T10:00:01Z' }
+  faux.attestations = []
+  faux.telechargements = 0
 })
 
 function carte() {
@@ -83,5 +102,41 @@ describe('la sauvegarde téléchargée, rendue à l’onglet', () => {
     faux.logos = { inclus: [], manquants: [{ chemin: 'c', empreinte: 'h', raison: 'absent', explication: MANQUE }] } satisfies LogosDuManifeste
     await sauvegarder()
     expect(faux.rendues[0]).toMatchObject({ logosManquants: true })
+  })
+})
+
+// SAUVQ1-Q1 (A) : chaque téléchargement réussi s'atteste en base, et un refus se dit sans rien défaire.
+describe('la sauvegarde téléchargée, attestée en base (SAUVQ1-Q1 (A))', () => {
+  it('après le téléchargement : l’attestation part avec le dossier et le nombre de lignes du fichier, et se dit', async () => {
+    await sauvegarder()
+    expect(faux.telechargements).toBe(1)
+    expect(faux.attestations).toEqual([['d1', 3]])
+    expect((await screen.findByTestId('attestation-de-la-sauvegarde')).textContent).toContain('Sa date est gardée en base')
+  })
+
+  it('une attestation refusée se dit en clair ; le téléchargement reste fait, rendu à l’onglet', async () => {
+    faux.attestation = { etat: 'refusee', message: 'Accès refusé à ce dossier.' }
+    await sauvegarder()
+    const dit = await screen.findByTestId('attestation-de-la-sauvegarde')
+    expect(dit.className).toBe('error-text')
+    expect(dit.textContent).toContain('La sauvegarde est téléchargée, mais sa date n’a pas pu être gardée en base : Accès refusé à ce dossier.')
+    expect(faux.telechargements).toBe(1)
+    expect(faux.rendues).toHaveLength(1)
+    expect(screen.getByText('sauvegarde_Atelier_fictif_2026-10-17.json')).toBeTruthy()
+  })
+
+  it('le drapeau baissé (la migration défaite) : rien ne se dit de l’attestation', async () => {
+    faux.attestation = { etat: 'non_gardee' }
+    await sauvegarder()
+    expect(screen.queryByTestId('attestation-de-la-sauvegarde')).toBeNull()
+  })
+
+  it('deux clics du même rendu : un seul téléchargement, une seule attestation', async () => {
+    render(carte())
+    const bouton = screen.getByRole('button', { name: 'Télécharger la sauvegarde' })
+    await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    await screen.findByText('sauvegarde_Atelier_fictif_2026-10-17.json')
+    expect(faux.telechargements).toBe(1)
+    expect(faux.attestations).toHaveLength(1)
   })
 })

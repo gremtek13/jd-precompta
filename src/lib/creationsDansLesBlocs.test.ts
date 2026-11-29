@@ -327,9 +327,10 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // l'export à 264 ; puis ASSIST-Q1 rangée à son tour (265, `consommations_de_l_assistant`) : 19 préparées, l'export à 265.
     // Le 29/11/2026, NOE4R-Q2 rangée (266, `remplacement_des_journees_assurance_maladie`, collée) : 18 préparées, l'export à 266 ;
     // puis `honoraires_restaures_avant_la_designation` rangée (267, HR-Q1, par l'outil) : 17 préparées, l'export à 267.
-    // puis `un_jour_de_forfait_pour_toute_la_chaine` (LM7R-Q1) et trois préparées de plus (VERS-Q1, SAUVQ1-Q1, RGPD5-Q1 et Q2) : 21.
-    expect(PREPAREES.length).toBeGreaterThanOrEqual(21)
-    expect(SCHEMA.length).toBeGreaterThanOrEqual(267)
+    // puis `un_jour_de_forfait_pour_toute_la_chaine` (LM7R-Q1) et trois préparées de plus (VERS-Q1, SAUVQ1-Q1, RGPD5-Q1 et Q2) : 21 ;
+    // puis LM7R-Q1 et SAUVQ1-Q1 rangées (268, 269, par l'outil) : 19 préparées, l'export à 269.
+    expect(PREPAREES.length).toBeGreaterThanOrEqual(19)
+    expect(SCHEMA.length).toBeGreaterThanOrEqual(269)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
     // contraintes de paire (MCB5g, INV2, LIA2, AFF2, EL2 : quatre chacune), la boucle de la double authentification, le bloc
@@ -348,7 +349,8 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // gardes de fin.
     // Quarante-huit restrictives ensuite : celle de `consommations_de_l_assistant` (préparée, rangée dans l'export depuis que
     // ASSIST-Q1 est en production, le 29/11/2026), sous sa condition, sur la table qu'elle crée. Quarante-neuf le 29/11/2026 :
-    // celle de `sauvegardes_telechargees` (SAUVQ1-Q1, préparée), sous sa condition, sur la table qu'elle crée.
+    // celle de `sauvegardes_telechargees` (SAUVQ1-Q1, préparée, rangée dans l'export depuis sa mise en production le 29/11/2026,
+    // 269), sous sa condition, sur la table qu'elle crée.
     const tout = releve([...SCHEMA, ...PREPAREES])
     expect(tout.cas).toEqual({ restrictive: 49, paire: 20, balayage: 1, porteDesPreparees: 10 })
     expect(tout.verifications).toBe(27)
@@ -363,8 +365,9 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // 34 : les trois de NOE4R-Q2 (266 : sa garde de tête, la restrictive sous condition, sa garde de fin) rangés dans l'export ;
     // puis 32 : les deux de `honoraires_restaures_avant_la_designation` (267 : sa garde de tête, sa garde de fin) rangés à leur tour.
     // puis 41 : les deux de `un_jour_de_forfait_pour_toute_la_chaine` et les sept des trois préparées de VERS-Q1, SAUVQ1-Q1 et RGPD5
-    // (chacune sa garde de tête et sa garde de fin, et la restrictive sous condition de `sauvegardes_telechargees`).
-    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(41)
+    // (chacune sa garde de tête et sa garde de fin, et la restrictive sous condition de `sauvegardes_telechargees`) ; puis 36 :
+    // les deux de `un_jour_de_forfait_pour_toute_la_chaine` (268) et les trois de `sauvegardes_telechargees` (269) rangés dans l'export.
+    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(36)
   })
 
   it('aucune préparée ne crée dans un bloc un objet hors des cas nommés', () => {

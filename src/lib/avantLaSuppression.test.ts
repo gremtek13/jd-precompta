@@ -20,15 +20,31 @@ describe('avant la suppression d’un dossier', () => {
   })
 
   it('la sauvegarde : aucune depuis l’ouverture de l’onglet, ou son nom, son jour et son heure à Paris, et ses réserves', () => {
-    expect(rappelDeLaSauvegarde(null)).toMatch(/^Sauvegarde des données : aucune n’a été téléchargée/)
+    // La migration absente (le drapeau baissé) : la phrase d'avant SAUVQ1-Q1.
+    expect(rappelDeLaSauvegarde(null, { etat: 'non_gardee' })).toMatch(/^Sauvegarde des données : aucune n’a été téléchargée/)
     const faite = { nom: 'sauvegarde-test.json', faiteLe: '2026-11-28T08:05:00Z', restaurable: true, logosManquants: false }
-    expect(rappelDeLaSauvegarde(faite)).toBe('Sauvegarde des données : « sauvegarde-test.json », téléchargée le 28/11/2026 à 09:05.')
+    expect(rappelDeLaSauvegarde(faite, null)).toBe('Sauvegarde des données : « sauvegarde-test.json », téléchargée le 28/11/2026 à 09:05.')
+    // Celle de l'onglet l'emporte sur la dernière que la base garde, plus pauvre (ni nom ni réserves).
+    expect(rappelDeLaSauvegarde(faite, { etat: 'lue', faiteLe: '2026-11-01T08:00:00Z', nbLignes: 3 })).toBe(rappelDeLaSauvegarde(faite, null))
     // Le jour de Paris, pas celui d'UTC.
-    expect(rappelDeLaSauvegarde({ ...faite, faiteLe: '2026-11-27T23:30:00Z' })).toContain('le 28/11/2026 à 00:30')
-    expect(rappelDeLaSauvegarde({ ...faite, restaurable: false, logosManquants: true })).toBe(
+    expect(rappelDeLaSauvegarde({ ...faite, faiteLe: '2026-11-27T23:30:00Z' }, null)).toContain('le 28/11/2026 à 00:30')
+    expect(rappelDeLaSauvegarde({ ...faite, restaurable: false, logosManquants: true }, null)).toBe(
       'Sauvegarde des données : « sauvegarde-test.json », téléchargée le 28/11/2026 à 09:05 ; elle ne pourra pas être restaurée en '
       + 'l’état : des liens y pointent une ligne qu’elle ne contient pas ; un logo des factures n’a pas pu y entrer.',
     )
+  })
+
+  it('sans sauvegarde de l’onglet, la dernière que la base garde (SAUVQ1-Q1) : pas encore lue, lue, aucune, illisible', () => {
+    expect(rappelDeLaSauvegarde(null, null)).toBe('Sauvegarde des données : aucune depuis l’ouverture de cet onglet, et la date de la '
+      + 'dernière gardée en base n’est pas encore lue.')
+    expect(rappelDeLaSauvegarde(null, { etat: 'lue', faiteLe: '2026-11-27T23:30:00Z', nbLignes: 42 })).toBe('Sauvegarde des données : '
+      + 'aucune depuis l’ouverture de cet onglet. Dernière sauvegarde téléchargée : le 28/11/2026 à 00:30 (42 lignes).')
+    expect(rappelDeLaSauvegarde(null, { etat: 'aucune' })).toBe('Sauvegarde des données : aucune depuis l’ouverture de cet onglet. '
+      + 'Aucune sauvegarde de ce dossier n’est gardée en base : en télécharger une avant de supprimer.')
+    // Une lecture ratée ne se dit jamais « aucune ».
+    const illisible = rappelDeLaSauvegarde(null, { etat: 'illisible', message: 'refusé' })
+    expect(illisible).toContain('n’a pas pu être lue')
+    expect(illisible).not.toContain('Aucune sauvegarde')
   })
 
   it('la copie : pas encore lue, illisible, jamais faite, ou la date de la dernière complète et attestée', () => {

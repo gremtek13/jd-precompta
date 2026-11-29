@@ -55,6 +55,7 @@ import { COLONNE_DE_LA_CONTRE_PASSATION, CONTRE_PASSATION_DES_ECRITURES_LIBRES_P
 import { REGLAGES_D_EXPORT_PREVUS, TABLES_DES_REGLAGES_D_EXPORT } from './reglagesDExport'
 import { REMPLACEMENT_DES_JOURNEES_PREVU, TABLES_DES_REMPLACEMENTS_ASSURANCE_MALADIE } from './remplacementDesJourneesAssuranceMaladie'
 import { CONSOMMATION_TENUE_PAR_LA_FONCTION, TABLES_DES_CONSOMMATIONS } from './consommationDeLAssistant'
+import { SAUVEGARDES_TELECHARGEES_PREVUES, TABLES_DES_SAUVEGARDES_TELECHARGEES } from './sauvegardesTelechargees'
 
 /** Une relation de clé étrangère, telle que Postgres la déclare. */
 export interface Relation {
@@ -323,6 +324,20 @@ export function auPlanDesRemplacementsAssuranceMaladie(table: string, prevus: bo
 /** Une table au plan, côté journal de consommation : toutes, sauf la sienne tant que sa migration n'est pas en base. */
 export function auPlanDesConsommations(table: string, tenue: boolean): boolean {
   return tenue || !(TABLES_DES_CONSOMMATIONS as readonly string[]).includes(table)
+}
+
+// LES SAUVEGARDES TÉLÉCHARGÉES (SAUVQ1-Q1 (A) ; migration `sauvegardes_telechargees`, en production depuis le 29/11/2026, 269,
+// supabase/schema/20261129140356_…) : une ligne par sauvegarde d'un dossier remise au navigateur. HORS de l'export d'un dossier
+// (`acces: 'cabinet'`, que la restauration saute), comme l'en-tête de la migration le dit : une sauvegarde ne porte pas sa
+// propre trace, et un dossier restauré repart sans elle — la confirmation d'une suppression dit alors qu'aucune n'est gardée,
+// ce qui pousse à en refaire une. Sous le drapeau de la migration (`SAUVEGARDES_TELECHARGEES_PREVUES`,
+// src/lib/sauvegardesTelechargees.ts), levé ; baissé (son retour), le plan ne nomme plus la table. Sa relation (le dossier, en
+// cascade ; l'auteur sans clé étrangère), son rang (juste après le journal de consommation, son parent écrit avant), sa clé
+// commune, aucune vague. sauvegardeSauvegardesTelechargees.test.ts éprouve le plan prévu et le plan du jour.
+
+/** Une table au plan, côté sauvegardes téléchargées : toutes, sauf la sienne tant que sa migration n'est pas en base. */
+export function auPlanDesSauvegardesTelechargees(table: string, prevues: boolean): boolean {
+  return prevues || !(TABLES_DES_SAUVEGARDES_TELECHARGEES as readonly string[]).includes(table)
 }
 
 // LE FACTURÉ À L'ASSURANCE MALADIE (conception 59, BOR3 ; migration `factures_assurance_maladie`, préparée le 19/11/2026, en
@@ -818,6 +833,7 @@ export function auPlanAujourdHui(table: string): boolean {
     && auPlanDeLAssociationAssuranceMaladie(table, ASSOCIATIONS_ASSURANCE_MALADIE_PREVUES)
     && auPlanDesRemplacementsAssuranceMaladie(table, REMPLACEMENT_DES_JOURNEES_PREVU)
     && auPlanDesConsommations(table, CONSOMMATION_TENUE_PAR_LA_FONCTION)
+    && auPlanDesSauvegardesTelechargees(table, SAUVEGARDES_TELECHARGEES_PREVUES)
     && auPlanDesSaisies2035(table, SAISIES_2035_EN_BASE)
     && auPlanDesFacturesImportees(table, FACTURES_IMPORTEES_PREVUES)
     && auPlanDeLaNumerotationContinue(table, NUMEROTATION_CONTINUE_PREVUE)
@@ -1061,6 +1077,8 @@ export const RELATIONS_PREVUES: readonly Relation[] = [
   { enfant: 'lots_teletransmission_importes', parent: 'imports_factures_assurance_maladie', colonne: 'import_id', aLaSuppression: 'cascade' },
   { enfant: 'saisies_2035', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'saisies_2035e', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
+  // Les sauvegardes téléchargées (SAUVQ1-Q1) : une table du cabinet, hors de l'export d'un dossier.
+  { enfant: 'sauvegardes_telechargees', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'exercices', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'imports_factures', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'factures_importees', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
@@ -1463,6 +1481,9 @@ export const ORDRE_RESTAURATION_PREVU: readonly string[] = [
   // Le journal de consommation de l'assistant (ASSIST-Q1) : une table du cabinet, après ses deux parents (le cabinet et le
   // dossier) ; la restauration d'un dossier la saute.
   'consommations_de_l_assistant',
+  // Les sauvegardes téléchargées (SAUVQ1-Q1) : une table du cabinet, après son dossier, à côté de l'autre trace du cabinet ; la
+  // restauration d'un dossier la saute.
+  'sauvegardes_telechargees',
   'controles_releves_bancaires',
   // Les paiements de l'assurance maladie (NOE3, en production) : après le dossier, l'import avant ses paiements ; une place
   // qu'aucun voisin ne fixe — l'essai de restauration les met après `controles_releves_bancaires`.
@@ -2059,6 +2080,8 @@ export const CHEMINS_DOSSIER_PREVUS: Readonly<Record<string, CheminDossier>> = {
   plan_comptable_cabinet: { acces: 'cabinet' },
   // Le journal de consommation de l'assistant (ASSIST-Q1) : la consommation du cabinet, pas du dossier.
   consommations_de_l_assistant: { acces: 'cabinet' },
+  // Les sauvegardes téléchargées (SAUVQ1-Q1) : une sauvegarde ne porte pas sa propre trace.
+  sauvegardes_telechargees: { acces: 'cabinet' },
 
   categories: { acces: 'partage' },
   natures_immobilisation: { acces: 'partage' },

@@ -1,8 +1,8 @@
--- LE RETOUR de la migration `un_jour_de_forfait_pour_toute_la_chaine` (supabase/preparees/20261129120000_…, préparée le
--- 29/11/2026 ; ligne 47, LM7R-Q1 (A)). Il remet la garde des liens d'honoraires au corps de HR-Q1 : d'une version à l'autre
+-- LE RETOUR de la migration `un_jour_de_forfait_pour_toute_la_chaine` (supabase/schema/20261129140202_…, préparée le
+-- 29/11/2026, en production depuis le même jour, 268 ; ligne 47, LM7R-Q1 (A)). Il remet la garde des liens d'honoraires au corps de HR-Q1 : d'une version à l'autre
 -- de la même lettre, seuls les forfaits de même périodicité se comparent de nouveau. Rien ne se détruit : une fonction se
--- remplace. Par l'outil. L'écran garde la règle neuve, plus strict que la base (`UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE`
--- baissé, src/lib/honorairesAFacturer.ts) ; les liens posés sous la migration restent.
+-- remplace. Par l'outil. L'écran garde la règle neuve, plus strict que la base (baisser d'abord
+-- `UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE`, src/lib/honorairesAFacturer.ts) ; les liens posés sous la migration restent.
 do $garde$
 begin
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p

@@ -254,6 +254,11 @@ touchent. L'inventaire ne nomme que des objets : la version des lignes d'histori
 - **`honoraires_restaures_avant_la_designation`** (HR-Q1, hors du tableau) : accordée le 29/11/2026 (HR-Q1-migration (A)),
   appliquée par l'outil le même jour (267), le fichier rangé dans l'export, `HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS` levé ;
   restent `honorairesRestaures` et `depotDesHonoraires` rejoués sur une réplique portée à 267.
+- **`un_jour_de_forfait_pour_toute_la_chaine`** (LM7R-Q1, hors du tableau) et **`sauvegardes_telechargees`** (SAUVQ1-Q1, ci-dessous) :
+  accordées le 29/11/2026 (LM7RQ1-migration et SAUVQ1-migration (A)), appliquées par l'outil le même jour (268 sous `20261129140202`,
+  269 sous `20261129140356`), les fichiers rangés dans l'export sous leur version, textes inchangés,
+  `UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE` et `SAUVEGARDES_TELECHARGEES_PREVUES` levés ; restent `honorairesDeLaChaine` et
+  `sauvegardesTelechargees` rejoués sur une réplique portée à 269.
 - Tranchées le 28/11/2026, toutes (A) : **REPET3-Q1** (19 ter maintenant), **REPET4-Q1** (les trois de 19 ter a à c après 19 ter,
   avant 19 quater et les seize), **NOE4R-migrations**, **SECU4Q2-migration** et **MCBR2Q2-migration** — 19 ter, 19 ter a et
   19 ter b en production le soir même (262 à 264).
@@ -285,7 +290,7 @@ sans elle. Aucune ne dépend d'une autre préparée ni n'en remplace une fonctio
 | Préparée | Décision | md5 (sans saut final) | Octets | Voie | Inventaire après elle seule | Essai (réplique) |
 |---|---|---|---|---|---|---|
 | `20261129123000_version_tenue_par_la_base` | VERS-Q1 (A) | `b3c4eabd2924a6337acd0daadc0f02ba` | 10662 | outil | 3 614 `29d809a3…` | `versionTenueParLaBase.sql`, 13 verdicts |
-| `20261129121000_sauvegardes_telechargees` | SAUVQ1-Q1 (A) | `2f9b22bbde303a75c3537141ee16c456` | 11108 | outil | 3 618 `014cb3b5…` | `sauvegardesTelechargees.sql`, 15 verdicts |
+| `20261129121000_sauvegardes_telechargees` — **en production le 29/11/2026 (269)**, sous `20261129140356` | SAUVQ1-Q1 (A) | `2f9b22bbde303a75c3537141ee16c456` | 11108 | outil | 3 618 `014cb3b5…` | `sauvegardesTelechargees.sql`, 15 verdicts |
 | `20261129122000_purges_de_minimisation` | RGPD5-Q1, Q2 (A) | `dca9826d0857e6785a1fd757e5b3aeef` | 14489 | à coller (`delete`) | 3 612 `840e2ecc…` | `purgesDeMinimisationSuppression.sql`, 16 verdicts |
 
 Les trois en chaîne (l'ordre n'y change rien : aucune ne retire un objet) : 3 632 objets, `e7629a93f11374d741d29c0d77294ffa` (départ : 3 606, `2a7f6b1a…`).

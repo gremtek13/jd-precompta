@@ -405,8 +405,8 @@ describe('le prorata au jour près (LM7-Q4 (C))', () => {
 })
 
 // UN JOUR DE FORFAIT SE FACTURE UNE SEULE FOIS POUR TOUTE LA CHAÎNE (LM7R-Q1 (A), 29/11/2026) : le module tient la règle neuve
-// dès aujourd'hui (l'écran plus strict que la base) ; la préparée `un_jour_de_forfait_pour_toute_la_chaine` la pose dans la
-// garde, et le drapeau dit si elle est dans l'export. Le jeu de supabase/essais/honorairesDeLaChaine.sql, en mémoire : L7 (C7,
+// (l'écran aussi strict que la base) ; la migration `un_jour_de_forfait_pour_toute_la_chaine` (en production depuis le
+// 29/11/2026, 268) la pose dans la garde, et le drapeau dit si elle est dans l'export. Le jeu de supabase/essais/honorairesDeLaChaine.sql, en mémoire : L7 (C7,
 // un forfait mensuel de 150 €) et son avenant L7B, d'effet au 01/04/2026 (un trimestriel de 450 €, un mensuel de 150 €).
 const PREPAREE_CHAINE = leFichier(/^\d{14}_un_jour_de_forfait_pour_toute_la_chaine\.sql$/, ['../../supabase/preparees/', '../../supabase/schema/'])
 const RETOUR_CHAINE = leFichier(/^\d{14}_retour_un_jour_de_forfait_pour_toute_la_chaine\.sql$/, ['../../supabase/preparees/retour/'])

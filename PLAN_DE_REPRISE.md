@@ -378,7 +378,9 @@ incompréhensible trois étapes plus loin.
    (`tiers_categories_cabinet`, perdues : elles se réapprennent), le modèle de plan (le CSV que porte
    l'export d'un cabinet), l'historique des copies des fichiers (`copies_des_fichiers`), et le journal de consommation
    de l'assistant (`consommations_de_l_assistant`, ASSIST-Q1, en base depuis le 29/11/2026) : il repart vide, et le
-   plafond du mois en cours ne compte que ce qui suit.
+   plafond du mois en cours ne compte que ce qui suit. Et, d'un dossier, la date de ses sauvegardes téléchargées
+   (`sauvegardes_telechargees`, SAUVQ1-Q1, en base depuis le 29/11/2026) : aucune sauvegarde ne porte sa propre trace, et un
+   dossier restauré repart sans elle — la confirmation d'une suppression le dit, ce qui pousse à en refaire une.
 5. **Les dossiers, un par un** — écran super-admin → « Restaurer une sauvegarde ». L'écran lit le
    fichier, vérifie son empreinte, montre ce qu'il contient, et refuse tout ce qu'il ne peut pas
    faire honnêtement : un fichier abîmé, un dossier déjà présent, un cabinet absent, un lien
