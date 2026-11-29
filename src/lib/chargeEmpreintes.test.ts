@@ -61,7 +61,9 @@ const ATTENDUES = {
   // Et le 28/11/2026 : chaque point qui mène à Pièces ou à Banque porte l'exercice de ses éléments (`exercice`). `exerciceDesDates`
   // rendant toujours rien, l'empreinte d'avant revient à l'octet (1539672b…) : ni un compte ni un libellé n'a changé.
   checklist: 'a2b3110eff7fe7a2afb7aabaff1d5e4fa7d9640243cf07a8d7c519cd2edddc03',
-  prealables: '75e5e77afe295b80eb4fac969d6d4efe07bce7ae5b0112bc1cedc48250984c16',
+  // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
+  // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
+  prealables: '2182a3d83f94f272bf65c0a0a6046755a6502a9a3b209a0a75803fdefb584718',
   candidatsPieces: 'd17f190725fcb77be61dafac808fca9fc272f2b5194e1b20c1a401603b3de081',
   planAutomatique: '7848021bda2a831f466150029dd79a722cf5a34507448199ffbdf3de56bd0227',
   planAutomatiqueAuxBornes: '3be50ab0b345db476dcaf0a25522607f4548c28050f2582f96d0be1b9a5a04d0',

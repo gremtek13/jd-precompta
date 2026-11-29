@@ -350,13 +350,47 @@ export function soldeCompte(ecritures: EcritureBrouillon[], compte: string, sens
 
 // Tolérance de 2 centimes pour l'arrondi flottant — un écart réel (frais bancaires, paiement
 // partiel, pièce modifiée après génération...) est en général bien plus grand, donc quasiment jamais
-// absorbé par cette marge.
+// absorbé par cette marge. Elle ne sert plus qu'à COMPARER une écriture à ce que la pièce produirait aujourd'hui
+// (la désynchronisation) : l'ÉQUILIBRE d'un groupe se juge au centime, en centimes entiers (`soldeEnCentimes`, BAL-Q1 (A)).
 const EPSILON_EQUILIBRE = 0.02
+
+// L'ÉQUILIBRE D'UN GROUPE D'ÉCRITURES D'UNE PIÈCE, AU CENTIME (BAL-Q1 (A), réponse du cabinet du 28/11/2026) : chaque montant
+// ramené à ses centimes entiers AVANT la somme, comme la Balance des comptes et le FEC (article A47 A-1 : une écriture
+// équilibrée). Une somme de flottants (0,10 + 0,20 − 0,30) laisse un bruit de l'ordre de 1e-17 : en centimes entiers il
+// n'existe pas, et un centime réel d'écart se signale — la tolérance de deux centimes le taisait.
+function soldeEnCentimes(lignes: readonly Pick<EcritureBrouillon, 'sens' | 'montant'>[]): number {
+  return lignes.reduce((sum, r) => sum + (r.sens === 'debit' ? 1 : -1) * Math.round(r.montant * 100), 0)
+}
 
 export interface GroupeDesequilibre {
   pieceId: string
   solde: number
 }
+
+// LE REMÈDE D'UNE ÉCRITURE DÉSÉQUILIBRÉE (BALQ1-Q1 (A), réponse du cabinet du 28/11/2026). Jugée au centime (BAL-Q1), une
+// écriture que la génération elle-même écrit peut se dire déséquilibrée : la pièce d'un dossier assujetti dont le hors taxe
+// lu et la TVA ne font pas le TTC — la charge suit le hors taxe et la TVA, le paiement le TTC. « Régénérer » réécrirait le
+// même centime : le remède est de corriger la pièce, son hors taxe, sa TVA ou son TTC. Exonéré, la charge est le TTC (lib/
+// montantRetenu.ts) et ce désaccord ne déséquilibre rien. Les mots de l'onglet Écritures vivent ici, l'écran les affiche.
+export type MontantsDeLaPiece = Pick<Piece, 'montant_ht' | 'montant_tva' | 'montant_ttc'>
+
+export function horsTaxeEtTvaHorsDuTtc(piece: MontantsDeLaPiece, assujettiTva: boolean): boolean {
+  const { montant_ht: ht, montant_tva: tva, montant_ttc: ttc } = piece
+  if (!assujettiTva || ht == null || tva == null || ttc == null) return false
+  return Math.round(ht * 100) + Math.round(tva * 100) !== Math.round(ttc * 100)
+}
+
+export function remedeDuDesequilibre(piece: MontantsDeLaPiece | null | undefined, assujettiTva: boolean): string {
+  if (piece && horsTaxeEtTvaHorsDuTtc(piece, assujettiTva)) {
+    return 'Son hors taxe et sa TVA ne font pas son TTC : corriger la pièce — son hors taxe, sa TVA ou son TTC —, puis régénérer son écriture.'
+  }
+  return 'Corriger la pièce si l’un de ses montants est faux — son hors taxe, sa TVA ou son TTC —, ou rapprocher le paiement qui manque, puis régénérer son écriture.'
+}
+
+export const MOTS_DES_ECRITURES_DESEQUILIBREES = {
+  engagement: 'Une écriture de ces pièces ne s’équilibre pas au centime — le plus souvent une facture dont le hors taxe et la TVA ne font pas le TTC. Chaque écriture part sous son propre numéro dans le FEC, et une écriture déséquilibrée, même d’un centime, fait rejeter le fichier.',
+  tresorerie: 'Le total des débits ne correspond pas, au centime, à celui des crédits sur ces pièces — un hors taxe et une TVA qui ne font pas le TTC payé, ou un mouvement bancaire d’un autre montant que la pièce (frais, paiement partiel...). Une écriture déséquilibrée, même d’un centime, fait rejeter le FEC.',
+} as const
 
 export interface AnalyseEcritures {
   // Écriture encore à moitié générée (charge/produit sans sa contrepartie banque) — pas forcément un
@@ -630,11 +664,9 @@ export function analyserEcritures(
     ? desequilibresEngagement(piecesParGroupe)
     : [...piecesParGroupe.entries()]
       .filter(([pieceId, rows]) => rows.some((r) => contrepartie(pieceId, r)))
-      .map(([pieceId, rows]) => ({
-        pieceId,
-        solde: rows.reduce((sum, r) => sum + (r.sens === 'debit' ? r.montant : -r.montant), 0),
-      }))
-      .filter((g) => Math.abs(g.solde) > EPSILON_EQUILIBRE)
+      .map(([pieceId, rows]) => ({ pieceId, centimes: soldeEnCentimes(rows) }))
+      .filter((g) => g.centimes !== 0)
+      .map(({ pieceId, centimes }) => ({ pieceId, solde: centimes / 100 }))
 
   const piecesDesynchronisees = aComptabiliser.filter(({ piece, ...cible }) => {
     const groupe = piecesParGroupe.get(piece.id) ?? []
@@ -1044,14 +1076,15 @@ function engagementDesynchronise(
 function desequilibresEngagement(groupes: ReadonlyMap<string, readonly EcritureBrouillon[]>): GroupeDesequilibre[] {
   const desequilibres: GroupeDesequilibre[] = []
   for (const [pieceId, lignes] of groupes) {
+    // Au centime, en centimes entiers (BAL-Q1 (A)) : chaque écriture part sous son numéro au FEC.
     const soldes = new Map<string, number>()
     for (const e of lignes) {
       const ecriture = e.ligne_bancaire_id ?? ''
-      soldes.set(ecriture, (soldes.get(ecriture) ?? 0) + (e.sens === 'debit' ? e.montant : -e.montant))
+      soldes.set(ecriture, (soldes.get(ecriture) ?? 0) + soldeEnCentimes([e]))
     }
     const ordre = [...soldes.keys()].sort()
-    const premier = ordre.find((cle) => Math.abs(soldes.get(cle)!) > EPSILON_EQUILIBRE)
-    if (premier !== undefined) desequilibres.push({ pieceId, solde: soldes.get(premier)! })
+    const premier = ordre.find((cle) => soldes.get(cle)! !== 0)
+    if (premier !== undefined) desequilibres.push({ pieceId, solde: soldes.get(premier)! / 100 })
   }
   return desequilibres
 }

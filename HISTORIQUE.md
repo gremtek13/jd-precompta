@@ -55918,3 +55918,21 @@ versions de production, puis elle) : son essai 8/8, sa suppression 4/4 sous les 
 `restauration.sql` IDENTIQUE, `rls.sql` 300 · 1 370 · 0 · 180 sur 180 (14 EN ATTENTE ; le bloc CO jugé) ; le retour rend la
 signature de 264 et `rls.sql` 297 · 1 359 · 0 · 178 ; inventaire 3 572 `6224d8e7…`, socle 85 `585debf7…`, la dérive à sa version.
 `consommationsDeLAssistant` sort de la famille « apres » du banc du leurre. Le mois de la mise en service ne compte que ce qui suit.
+
+### 29/11/2026 — BAL-Q1 ET BALQ1-Q1 : L'ÉQUILIBRE D'UNE ÉCRITURE AU CENTIME, ET LE REMÈDE QUI NOMME LA PIÈCE
+
+(Agent architecte, sans base ni migration ; BAL-Q1 (A) et BALQ1-Q1 (A), tranchées le 28/11/2026.) `analyserEcritures` jugeait
+l'équilibre d'un groupe d'une pièce à deux centimes près (`EPSILON_EQUILIBRE`), sur une somme de flottants : un centime réel
+d'écart se taisait, que la Balance (déjà en centimes entiers) et le FEC refusent. Désormais `soldeEnCentimes` ramène chaque montant
+à ses centimes AVANT la somme, en trésorerie comme écriture par écriture en engagement ; la tolérance ne sert plus qu'à comparer
+une écriture à ce que la pièce produirait (la désynchronisation). La même logique dans la copie de `agent-comptable` (le garde
+`agentComptableAnalyse.test.ts` exige `soldeEnCentimes` dans le bloc ; à redéployer par la session). Le cas qui avait retenu la
+livraison du 28/11 — une pièce assujettie au hors taxe lu (100,01 + 20 ≠ 120), payée au TTC : la génération écrit elle-même un
+centime d'écart — se dit déséquilibré (le test de la note de frais récrit en le disant), et « Régénérer » ne le lève pas : le
+remède nomme la pièce (`remedeDuDesequilibre`, `horsTaxeEtTvaHorsDuTtc` : la phrase du désaccord pour un assujetti dont les trois
+montants sont lus, sinon la correction de la pièce ou le paiement qui manque). L'onglet Écritures montre l'écart au centime et une
+colonne « Remède » ; ses deux phrases (`MOTS_DES_ECRITURES_DESEQUILIBREES`) et le préalable `ecritures-desequilibrees` nomment la
+correction de la pièce. Le témoin du défaut 2 de la caisse (39,99 € pour 40,00 €) disait l'onglet muet : il le dit désormais
+déséquilibré d'un centime, comme la numérotation ; l'empreinte `prealables` du banc de charge est relevée de nouveau (seul le
+message change : l'ancien remis, elle revient à l'octet). Une mutation (retour à deux centimes) fait virer cinq tests au rouge,
+dont le garde de la copie.

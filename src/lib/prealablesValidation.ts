@@ -770,8 +770,8 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   bloque({
     id: 'ecritures-desequilibrees', nb: desequilibres.length, cible: d.modele.mode === 'tresorerie' ? 'banque' : 'ecritures',
     message: d.modele.mode === 'tresorerie'
-      ? "écriture(s) déséquilibrée(s) — le plus souvent une pièce dont le paiement n'est pas rapproché : rapprocher son paiement, ou la régénérer."
-      : "écriture(s) déséquilibrée(s) : les régénérer avant la validation.",
+      ? "écriture(s) déséquilibrée(s) — le plus souvent une pièce dont le paiement n'est pas rapproché, ou dont le hors taxe et la TVA ne font pas le TTC : rapprocher son paiement, ou corriger la pièce (hors taxe, TVA ou TTC), puis la régénérer."
+      : "écriture(s) déséquilibrée(s) : corriger la pièce dont le hors taxe et la TVA ne font pas le TTC (hors taxe, TVA ou TTC), puis les régénérer avant la validation.",
     detail: desequilibres.slice(0, 5).map((x) => x.type === 'desequilibre'
       ? `${x.pieceRef} (écart de ${(Math.abs(x.ecartCentimes) / 100).toFixed(2).replace('.', ',')} €)` : '').join(' ; ') || undefined,
   })

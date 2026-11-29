@@ -132,6 +132,8 @@ function extraire(source: string, plan: PlanComptable) {
     
     'function compteTvaDe(', 'function compteDeTiers(', 'function engagementDesynchronise(',
     'function desequilibresEngagement(', 'function paiementsDesPieces(', 'function banqueSuitLesPaiements(',
+    // L'équilibre d'un groupe au centime, en centimes entiers (BAL-Q1 (A)).
+    'function soldeEnCentimes(',
     'function frontiereDeValidation(', 'function estFigee(', 'function lignesPourPiece(', 'function partieOuverteDesynchronisee(',
     'function dateDuDepot(', '// ── DÉBUT FACTURES SOURCES ', '// ── FIN FACTURES SOURCES ', '// ── DÉBUT VIREMENT MIXTE ',
     '// ── FIN VIREMENT MIXTE ', 'function exemplaireDUneSource(', 'function facturesSourcesDe(', 'function exemplairesDesSources(',
@@ -957,13 +959,14 @@ describe.each(PLANS_DES_GARDES)('agent-comptable / la note de frais en trésorer
   // Sous chaque plan : la copie extraite sous lui, et ses entrées comme celles de src/lib portées sous lui (`entreesSous`).
   const deployee = entreesSous(extraire(sourceDeployee(), plan), plan)
   const memeResultat = memeResultatSous(plan, deployee)
-  it('accepte ce que la génération écrit : exonérée ou assujettie, remboursée ou non, en tout ou en partie', () => {
+  it('accepte ce que la génération écrit : exonérée ou assujettie, remboursée ou non, en tout ou en partie — sauf le centime qu’un TTC payé ne suit pas', () => {
     const notes: [string, Piece, boolean][] = [
       ['exonérée', noteDeFrais({ montant_ht: null, montant_tva: null, montant_ttc: 40 }), false],
       ['assujettie, hors taxe lu', noteDeFrais(), true],
       ['assujettie, sans hors taxe', noteDeFrais({ montant_ht: null }), true],
-      // Le hors taxe lu PRIME sur le TTC moins la TVA : un centime d'écart, que le total tolère, que la
-      // contrepartie suit.
+      // Le hors taxe lu PRIME sur le TTC moins la TVA : un centime d'écart, que la contrepartie au 108000 suit ; payé au TTC,
+      // le relevé ne le suit pas, et l'écriture se dit déséquilibrée d'un centime (BAL-Q1 et BALQ1-Q1 (A), 28/11/2026 : le
+      // remède est de corriger la pièce, son hors taxe, sa TVA ou son TTC — la tolérance de deux centimes le taisait).
       ['assujettie, hors taxe à un centime du TTC moins la TVA', noteDeFrais({ montant_ht: 100.01 }), true],
       ['négative — un trop-perçu rendu', noteDeFrais({ montant_ht: null, montant_tva: null, montant_ttc: -30 }), false],
     ]
@@ -972,8 +975,9 @@ describe.each(PLANS_DES_GARDES)('agent-comptable / la note de frais en trésorer
       // pour un trop-perçu que le dirigeant rend.
       const ttc = p.montant_ttc!
       for (const [quoi, mouvements] of [['sans paiement', []], ['à moitié', [rembourse(-ttc / 2)]], ['en entier', [rembourse(-ttc)]]] as const) {
+        const unCentime = nom.includes('un centime') && quoi === 'en entier'
         expect(memeResultat(brouillonTresorerie(p, [...mouvements], { assujettiTva }), [p], [], deployee, assujettiTva, [...mouvements]), `${nom}, remboursée ${quoi}`)
-          .toEqual(RIEN)
+          .toEqual(unCentime ? { ...RIEN, groupesDesequilibres: ['p1:0.01'] } : RIEN)
       }
     }
   })
