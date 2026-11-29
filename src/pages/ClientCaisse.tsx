@@ -16,6 +16,7 @@ import { lireLaCaisseDuClient, lireLesDepotsDesPieces, type DepotsDesPieces, typ
 import { paiementDansMaCaisse } from '../lib/paiementDeMesPieces'
 import { pourLEspace } from '../lib/espaceVentes'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
+import { useDerniereLecture } from '../lib/derniereLecture'
 
 // « MA CAISSE » (espace client, ligne 26.6, étape C12a ; conception : HISTORIQUE.md, « LA CAISSE : LA SAISIE DU PRATICIEN ET LA
 // PIÈCE RÉGLÉE PAR LA CAISSE — LA CONCEPTION REPRISE (CAISSE-Q1 ET Q4) », § 5 et 7). L'écran du praticien qui porte la case
@@ -55,6 +56,7 @@ function genreDit(o: Pick<OperationDuClient, 'genre' | 'montant' | 'piece_id'>, 
 }
 
 export default function ClientCaisse() {
+  const commencerRelire = useDerniereLecture()
   const { dossierActifId, session } = useAuth()
   const dossierId = dossierActifId
   const moi = session?.user.id ?? null
@@ -99,8 +101,10 @@ export default function ClientCaisse() {
   const depotsLus = depots?.dossierId === dossierId && depots.etat === 'lus' ? depots.depots : null
 
   async function relire() {
+    const courante = commencerRelire()
     if (!dossierId) return
     const l = await lireLaCaisseDuClient(dossierId, annee, anneeEnCours)
+    if (!courante()) return
     setLecture(l)
   }
 

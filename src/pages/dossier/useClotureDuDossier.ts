@@ -85,6 +85,7 @@ import {
 // exercice validé en trésorerie montre la 2035 TELLE QU'ELLE A ÉTÉ VALIDÉE — l'instantané gardé par la
 // base —, pas un calcul d'aujourd'hui, et dit les cases où un nouveau calcul ne la retrouverait plus.
 import { prealablesPourLaRevision, type PrealablesDeLaRevision } from '../../lib/prealablesDeLaRevision'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 
 // LA LECTURE ET LES CALCULS DE CLÔTURE, ÉCRITS UNE FOIS (ligne 41) : la 2035 de chaque exercice, ses contrôles et les
 // préalables de sa validation (lib/prealablesValidation.ts), tirés des mêmes lectures. Clôture les montre et y agit ; la
@@ -98,6 +99,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   modele: ModeleComptable
   ventesParLesFactures: boolean
 }) {
+  const commencerRelireLesSaisies = useDerniereLecture()
   const modeComptable = modele.mode
   // Seul le chef du cabinet valide un exercice (décision du 04/10/2026) — la base le refuse aux autres, et la
   // carte ne leur propose pas le geste.
@@ -122,10 +124,12 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     : saisiesLues?.dossierId === dossierId ? saisiesLues : null), [saisiesLues, dossierId])
   const saisiesIncompletes = motifDesSaisies2035(lectureDesSaisies)
   const relireLesSaisies = useCallback(async () => {
+    const courante = commencerRelireLesSaisies()
     if (!SAISIES_2035_EXPORTEES) return
     const lecture = await lireLesSaisies2035(dossierId)
+    if (!courante()) return
     setSaisiesLues(lecture)
-  }, [dossierId])
+  }, [dossierId, commencerRelireLesSaisies])
   useEffect(() => {
     if (!SAISIES_2035_EXPORTEES) return
     let annule = false

@@ -26,6 +26,7 @@ import DevisApercu from './DevisApercu'
 import DevisEmailModal from './DevisEmailModal'
 import DevisReponseModal from './DevisReponseModal'
 import DevisSaisieModal from './DevisSaisieModal'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 
 // « DEVIS » (espace client, étape P6a1 ; conception : HISTORIQUE.md, « L'ESPACE CLIENT DEVIENT LE LOGICIEL DE GESTION DU
 // CLIENT : LA CONCEPTION », §2.3 et §4.3) : la liste des devis du dossier et les gestes d'un brouillon — créer, modifier,
@@ -85,6 +86,7 @@ const CLASSE_ETAT: Readonly<Record<EtatDevis, string>> = {
 }
 
 export default function DevisVue(props: Props) {
+  const commencerRelire = useDerniereLecture()
   const { espace, dossierId, statutTva, articleExoneration } = props
   const dire = (texte: string) => pourLEspace(espace, texte)
   const [lecture, setLecture] = useState<LectureDesDevis | null>(null)
@@ -118,7 +120,9 @@ export default function DevisVue(props: Props) {
   }, [dossierId])
 
   async function relire() {
+    const courante = commencerRelire()
     const [lu, luAcomptes] = await Promise.all([lireLesDevis(dossierId), lireLesAcomptesDesDevis(dossierId)])
+    if (!courante()) return
     if (dossierAffiche.current === dossierId) {
       setLecture(lu)
       setAcomptes(luAcomptes)

@@ -51,6 +51,7 @@ import {
   type CaisseDeLaFenetre,
   type JugementDeLaCaisse,
 } from '../../lib/caisseDesEncaissements'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 
 // QUI REGARDE (espace client, étape P4a) : le cabinet, qui porte les deux droits (`gere_la_banque` en base) ; ou le client
 // « Ventes », avec ou sans « Banque » sur la société affichée. Les mêmes gestes, par les mêmes fonctions (P2 les lui
@@ -503,6 +504,8 @@ const messageDeclaration = (cle: (typeof REFUS_DECLARATION)[number]['cle']) =>
   (REFUS_DECLARATION.find((r) => r.cle === cle) as (typeof REFUS_DECLARATION)[number]).modele
 
 export default function EncaissementsFactureModal(props: Props) {
+  const commencerLireConnexion = useDerniereLecture()
+  const commencerLire = useDerniereLecture()
   const { dossierId, facture: factureOuverte, statutTva, onClose, onUpdated, espace, mouvementImpose, contrePassationImposee } = props
   // La contre-passation imposée, par ses identifiants : la première lecture en dépend, pas de l'objet qui les porte.
   const encaissementImpose = contrePassationImposee?.encaissementId ?? null
@@ -530,7 +533,9 @@ export default function EncaissementsFactureModal(props: Props) {
   // `vider` : le formulaire repart de ce qui vient d'être lu — à l'ouverture, et après un geste réussi, quand le reste
   // et les propositions ont changé. Après un refus de la base, la saisie reste, pour qu'on la corrige.
   async function lire(vider: boolean) {
+    const courante = commencerLire()
     const etat = etatLu(await lireDonnees(dossierId, factureOuverte.id, espace, gereLaBanque, compteCaisse), dossierId, factureOuverte.id, mouvementImpose)
+    if (!courante()) return
     setManques(etat.manques)
     setLu(etat.lu)
     if (vider && etat.formulaire !== undefined) setFormulaire(etat.formulaire)
@@ -558,7 +563,9 @@ export default function EncaissementsFactureModal(props: Props) {
   }, [dossierId, factureOuverte.id, espace, gereLaBanque, compteCaisse, mouvementImpose, encaissementImpose, debitImpose])
 
   async function lireConnexion() {
+    const courante = commencerLireConnexion()
     const r = await lireConnexionPlateforme(dossierId)
+    if (!courante()) return
     setConnexion(r.erreur === null ? r.donnees.connexion : undefined)
     setConnexionErreur(r.erreur)
   }

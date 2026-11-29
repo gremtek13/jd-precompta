@@ -59,6 +59,7 @@ import {
   apercuDeTransmission, bonDeCommandeOuvert, livraisonOuverte, mentionsAEnregistrer, refusDesMentions, saisieDesMentions,
   sirenDuSiret, sirenOuvert, siretAEnregistrer, versEntreprise, type ApercuTransmission, type SaisieMentions,
 } from '../../lib/mentionsFacture'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 
 // L'unité, la référence et la nature de la ligne (étape A7b) : ce qu'un article lui apporte, modifiable ; une ligne saisie à
 // la main les choisit. Elles ne partent que derrière `MENTIONS_FIGEES_EXPORTEES`.
@@ -161,6 +162,8 @@ type Props = QuiRedige & {
 // tout modifier librement. "Valider" attribue le numéro définitif (voir lib/factures.ts) et ferme la
 // possibilité de reéditer — geste volontairement séparé d'un simple enregistrement de brouillon.
 export default function FactureFormModal(props: Props) {
+  const commencerRelireContacts = useDerniereLecture()
+  const commencerRelireArticles = useDerniereLecture()
   const { dossierId, dossierNom, dossierSiret, dossierAdresse, statutTva, articleExoneration, numeroTvaAttribue, tvaSurDebits, reglageDesVentes, facture, facturesDeLaSerie, modelesDeNumerotation, onClose, onSaved } = props
   const { espace } = props
   const { acompte } = props
@@ -543,10 +546,13 @@ export default function FactureFormModal(props: Props) {
   const gesteContactEnCours = useRef(false)
 
   async function relireArticles() {
+    const courante = commencerRelireArticles()
     try {
       const lu = await lireLesArticles(dossierId)
+      if (!courante()) return
       if (dossierAffiche.current === dossierId) setLectureArticles({ cle: dossierId, lu })
     } catch (e) {
+      if (!courante()) return
       if (dossierAffiche.current === dossierId) {
         setLectureArticles({ cle: dossierId, echec: messageErreur(e, 'les articles n’ont pas pu être lus') })
       }
@@ -760,10 +766,13 @@ export default function FactureFormModal(props: Props) {
   const refusInterValidation = jugementInter.refusDeLaValidation
 
   async function relireContacts() {
+    const courante = commencerRelireContacts()
     try {
       const lu = await lireLesContacts(dossierId)
+      if (!courante()) return
       if (dossierAffiche.current === dossierId) setLectureContacts({ cle: dossierId, lu })
     } catch (e) {
+      if (!courante()) return
       if (dossierAffiche.current === dossierId) {
         setLectureContacts({ cle: dossierId, echec: messageErreur(e, 'les clients n’ont pas pu être lus') })
       }

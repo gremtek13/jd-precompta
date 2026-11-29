@@ -147,13 +147,19 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
         poserRecuperation(s.user.id)
       }
     }
+    // COURSES-Q2 (A), 29/11/2026 : `getSession` rend la session du DÉPART ; un événement d'`onAuthStateChange` arrivé
+    // avant elle (une déconnexion, une connexion dans un autre onglet, un jeton renouvelé) est plus récent. Sa réponse est
+    // alors périmée et ne se pose plus — sans quoi elle recouvrait l'événement par une session déjà close ou remplacée,
+    // jusqu'au suivant. Le démontage la périme aussi.
+    let perimee = false
     supabase.auth.getSession()
-      .then(({ data }) => constater(data.session))
+      .then(({ data }) => { if (!perimee) constater(data.session) })
       // Une lecture qui lève ne doit pas laisser « Chargement… » à l'écran pour toujours : faute de
       // session, c'est l'écran de connexion qui s'affiche — comme avant que le chargement se déduise.
       .catch((e: unknown) => console.error('[session] lecture impossible :', messageErreur(e, 'raison inconnue')))
       .finally(() => setSessionConnue(true))
     const { data: sub } = supabase.auth.onAuthStateChange((evenement, s) => {
+      perimee = true
       constater(s)
       // Émis aussi aux autres onglets (BroadcastChannel d'auth-js) : ils partagent la session, et l'écran avec elle.
       if (evenement === 'PASSWORD_RECOVERY' && s) poserRecuperation(s.user.id)
@@ -165,7 +171,7 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
       // Une connexion (ou un retour sur l'onglet) clôt ce qu'il y avait à dire d'un lien.
       if (evenement === 'SIGNED_IN') setAvisDuLien(null)
     })
-    return () => sub.subscription.unsubscribe()
+    return () => { perimee = true; sub.subscription.unsubscribe() }
   }, [])
 
   // Les rôles se relisent quand l'IDENTITÉ change, jamais sur l'objet session. Supabase en renvoie une

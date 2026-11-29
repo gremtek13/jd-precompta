@@ -39,6 +39,7 @@ import { lireJumellesDuDossier } from '../../lib/ventesJumellesLecture'
 import BilanReleveStatuts from './BilanReleveStatuts'
 import { pourLEspace } from '../../lib/espaceVentes'
 import { auteurDeLaConnexionDit } from '../../lib/auteurDesConnexions'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 
 // LA RÉCEPTION DES FACTURES PAR LA PLATEFORME AGRÉÉE DU CLIENT (ligne 28.5 de la feuille de route, étape b). Le
 // cabinet relie ici le dossier à la plateforme que son client a choisie — l'accès « client credentials » que le client
@@ -76,6 +77,7 @@ type Props = QuiRegarde & {
 }
 
 export default function PlateformeClientModal(props: Props) {
+  const commencerCharger = useDerniereLecture()
   const { dossierId, onClose, espace } = props
   const auCabinet = props.espace === 'cabinet'
   // Les erreurs rendues par la fonction peuvent porter des phrases du cabinet : le client les lit réécrites.
@@ -108,7 +110,9 @@ export default function PlateformeClientModal(props: Props) {
   const actionEnCours = useRef(false)
 
   async function charger(): Promise<void> {
+    const courante = commencerCharger()
     const r = await lireConnexionPlateforme(dossierId)
+    if (!courante()) return
     if (r.erreur !== null) {
       setErreurLecture(r.erreur)
       return

@@ -305,6 +305,34 @@ describe('AuthProvider — aucun rendu entre deux lectures', () => {
   })
 })
 
+// COURSES-Q2 (A), 29/11/2026 : la réponse de `getSession` est la session du DÉPART. Un événement arrivé avant elle est plus
+// récent ; elle ne le recouvre plus. Rouges avant la garde : la déconnexion revenait connectée, l'autre compte redevenait le premier.
+describe('AuthProvider — un événement arrivé avant la réponse de getSession l’emporte', () => {
+  it('une déconnexion arrivée avant la réponse reste une déconnexion', async () => {
+    const r = retenue()
+    faux.sessionRetenue = r.promesse
+    render(<AuthProvider><Ecran /></AuthProvider>)
+    await evenement('SIGNED_OUT', null)
+    expect(await screen.findByText('Écran de connexion')).toBeTruthy()
+    await act(async () => { r.relacher() })
+    await act(async () => {})
+    expect(screen.getByText('Écran de connexion')).toBeTruthy()
+    expect(screen.queryByLabelText('Saisie en cours')).toBeNull()
+  })
+
+  it('un autre compte connecté avant la réponse reste connecté : la session du départ ne le remplace pas', async () => {
+    const r = retenue()
+    faux.sessionRetenue = r.promesse
+    render(<AuthProvider><Ecran /></AuthProvider>)
+    await evenement('SIGNED_IN', session('u2', 'chef@cabinet.fr'))
+    expect(await screen.findByText('Connecté : chef@cabinet.fr')).toBeTruthy()
+    await act(async () => { r.relacher() })
+    await act(async () => {})
+    expect(screen.getByText('Connecté : chef@cabinet.fr')).toBeTruthy()
+    expect(screen.queryByText('Connecté : membre@cabinet.fr')).toBeNull()
+  })
+})
+
 // « MOT DE PASSE OUBLIÉ » : la session qu'un lien de récupération ouvre doit être reconnue DANS le rendu où elle arrive
 // — App.tsx montre alors l'écran du nouveau mot de passe avant tout autre. Deux sources : le jeton de l'adresse du
 // chargement (main.tsx), comparé à celui de la première session connue, et l'événement `PASSWORD_RECOVERY`, que le

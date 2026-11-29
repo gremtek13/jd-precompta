@@ -14,6 +14,7 @@ import {
   fixerLaDateDeReprise, importerLeLot, lireLEtatDeLImport, lireLesFichiers, retirerLImport, type IssueDUnGeste,
 } from '../../lib/importDesFacturesLecture'
 import type { NatureOperation, TypeClient } from '../../lib/types'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 
 // LES FACTURES DE L'ANCIEN LOGICIEL (ligne 51.5, étape A8d2b), sous la liste des factures du dossier, CÔTÉ CABINET seul,
 // derrière `IMPORT_DES_FACTURES_OFFERT` : baissé, rien n'est lu ni rendu (l'onglet d'hier). La règle et les mots vivent dans
@@ -32,6 +33,7 @@ interface Props {
 type Avis = { dossierId: string; erreur: string | null; fait: string | null }
 
 export default function ImportDesFactures({ dossierId, onChange }: Props) {
+  const commencerRelire = useDerniereLecture()
   const { estChef } = useAuth()
   const [lu, setLu] = useState<LectureDeLImport | null>(null)
   const [ouvert, setOuvert] = useState(false)
@@ -66,7 +68,9 @@ export default function ImportDesFactures({ dossierId, onChange }: Props) {
   const avisAffiche = avis?.dossierId === dossierId ? avis : null
 
   const relire = async (dossierEcrit: string) => {
+    const courante = commencerRelire()
     const l = await lireLEtatDeLImport(dossierEcrit)
+    if (!courante()) return
     if (dossierAffiche.current === dossierEcrit) setLu(l)
   }
 

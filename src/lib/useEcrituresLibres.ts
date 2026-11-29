@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ECRITURES_LIBRES_PREVUES } from './ecritureLibre'
 import { lireLesEcrituresLibres } from './ecrituresLibresLecture'
 import type { LectureDesEcrituresLibres } from './ecrituresLibresVue'
+import { useDerniereLecture } from './derniereLecture'
 
 // LES ÉCRITURES LIBRES D'UN DOSSIER, LUES PAR UN ÉCRAN DU CABINET QUI N'A PAS DE CHARGEMENT À LUI OÙ LES JOINDRE (EL5 ; le patron
 // de lib/useAdressesReception.ts) : `lu` est NUL tant que la lecture n'est pas revenue, gardée AVEC le dossier lu — un autre
@@ -11,6 +12,7 @@ export function useEcrituresLibres(dossierId: string, prevues: boolean = ECRITUR
   lu: LectureDesEcrituresLibres | null
   relire: () => Promise<void>
 } {
+  const commencerRelire = useDerniereLecture()
   const [lecture, setLecture] = useState<LectureDesEcrituresLibres | null>(null)
   const dossierAffiche = useRef(dossierId)
 
@@ -23,10 +25,12 @@ export function useEcrituresLibres(dossierId: string, prevues: boolean = ECRITUR
   }, [dossierId, prevues])
 
   const relire = useCallback(async () => {
+    const courante = commencerRelire()
     if (!prevues) return
     const lu = await lireLesEcrituresLibres(dossierId)
+    if (!courante()) return
     if (dossierAffiche.current === dossierId) setLecture(lu)
-  }, [dossierId, prevues])
+  }, [dossierId, prevues, commencerRelire])
 
   if (!prevues) return { lu: { dossierId, etat: 'absentes' }, relire }
   return { lu: lecture?.dossierId === dossierId ? lecture : null, relire }

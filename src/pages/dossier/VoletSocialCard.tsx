@@ -24,6 +24,7 @@ import {
 import type { ResultatRetraite } from '../../lib/retraiteDesLiberaux'
 import ParametresDesCotisationsCard from './ParametresDesCotisationsCard'
 import { messageErreur } from '../../lib/messageErreur'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 
 // Le volet social d'un praticien ou auxiliaire médical conventionné, sous le report du revenu brut
 // social (ligne 27 de la feuille de route, décision du cabinet du 28/09/2026) : les rubriques propres
@@ -104,6 +105,7 @@ export default function VoletSocialCard({ dossierId, annee, valeurs, blocage, co
   // recettes et l'estimation reposeraient sur une 2035 amputée, elles se suspendent.
   blocage: string | null
 }) {
+  const commencerRelireLesParametres = useDerniereLecture()
   const [lecture, setLecture] = useState<Lecture>({ etat: 'chargement' })
   const [champs, setChamps] = useState<Champs>(champsDe(null))
   const [enregistrement, setEnregistrement] = useState(false)
@@ -116,9 +118,11 @@ export default function VoletSocialCard({ dossierId, annee, valeurs, blocage, co
   // Drapeau baissé, rien ne se lit et l'estimation reçoit `{ tenus: false }`, celle d'hier.
   const [parametresLus, setParametresLus] = useState<LectureDesParametres | null>(null)
   const relireLesParametres = useCallback(async () => {
+    const courante = commencerRelireLesParametres()
     const lue = await lireLesParametresDesCotisations(dossierId)
+    if (!courante()) return
     setParametresLus(lue)
-  }, [dossierId])
+  }, [dossierId, commencerRelireLesParametres])
   useEffect(() => {
     if (!PARAMETRES_DES_COTISATIONS_EXPORTES) return
     let annule = false
