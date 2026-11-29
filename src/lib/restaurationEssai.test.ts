@@ -1140,7 +1140,7 @@ function blocDesCodesDesClients(texte: string): BlocDesArticles {
 /** Le plan que le script joue quand le compteur des codes existe : sa table après celle des contacts. */
 const avecLesCodesDesClients = avecLesArticles
 
-// LA TRACE DES PAIEMENTS DE L'ASSURANCE MALADIE REMPLACÉS (NOE4R-Q2, préparée) : un bloc à part, joué après celui du compteur des
+// LA TRACE DES PAIEMENTS DE L'ASSURANCE MALADIE REMPLACÉS (NOE4R-Q2, en production depuis le 29/11/2026, 266) : un bloc à part, joué après celui du compteur des
 // codes et avant celui des options, met sa table juste après `paiements_assurance_maladie` (que le bloc de NOE3, joué plus haut,
 // a mise au plan), les rangs qui suivent reculant d'un ; son chemin ; aucune vague.
 const MARQUE_DES_REMPLACEMENTS_AM = "-- ══ La trace des paiements de l'assurance maladie remplacés (NOE4R-Q2) ══"

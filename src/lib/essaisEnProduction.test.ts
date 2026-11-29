@@ -357,7 +357,7 @@ describe('les essais de la base, rejoués en production', () => {
     // rend les contraintes immédiates pour simuler la fin de la transaction, et mute la fonction et le déclencheur du filet. Son catalogue se relit partout
     // (signature.sql, familles des fonctions et des déclencheurs) ; il ne touche à aucune policy.
     // Le quarante-troisième, remplacementDesJourneesAssuranceMaladieSuppression, le 27/11/2026 (NOE4R-Q2, migration
-    // `remplacement_des_journees_assurance_maladie`, préparée) : il retire en direct une trace, un import et un dossier jetable, sous
+    // `remplacement_des_journees_assurance_maladie`, en production depuis le 29/11/2026, 266) : il retire en direct une trace, un import et un dossier jetable, sous
     // la garde ESSAI_HORS_REPLIQUE ; son compagnon, remplacementDesJourneesAssuranceMaladie.sql, se joue en production (aucune
     // suppression), et la lecture de la trace se rejoue partout : le bloc RJ de rls.sql.
     // Le quarante-quatrième, banquePartageeALaValidation, le 27/11/2026 (MCBR2-Q2, migration `banque_partagee_a_la_validation`,
@@ -573,7 +573,10 @@ describe('les essais de la base, rejoués en production', () => {
     // Vingt-cinq ensuite : `consommationsDeLAssistant` sorti (ASSIST-Q1 en production, 265, par l'outil ; il ne cherche aucun
     // semis ni le super-utilisateur, il se joue comme un essai de la production : 8 verdicts justes sur une copie de la
     // réplique portée à 265).
-    expect(cas.length).toBe(25)
+    // Vingt-quatre le 29/11/2026 : `remplacementDesJourneesAssuranceMaladie` sorti (NOE4R-Q2 en production, 266, collée ; il ne
+    // cherche aucun semis ni le super-utilisateur, il se joue comme un essai de la production : 35 verdicts justes sur une copie
+    // de la réplique portée à 266 par le bloc du collage).
+    expect(cas.length).toBe(24)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

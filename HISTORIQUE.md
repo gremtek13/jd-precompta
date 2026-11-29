@@ -55936,3 +55936,16 @@ correction de la pièce. Le témoin du défaut 2 de la caisse (39,99 € pour 40
 déséquilibré d'un centime, comme la numérotation ; l'empreinte `prealables` du banc de charge est relevée de nouveau (seul le
 message change : l'ancien remis, elle revient à l'octet). Une mutation (retour à deux centimes) fait virer cinq tests au rouge,
 dont le garde de la copie.
+
+### 29/11/2026 — NOE4R-Q2 EN PRODUCTION (266)
+
+(Agent architecte, le rangement après le collage ; la session a relevé la production.) Le cabinet a collé le 29/11/2026, dans
+l'éditeur SQL avec sa ligne d'historique, `remplacement_des_journees_assurance_maladie` (NOE4R-Q2 (B) : un `delete` dans le corps
+de sa fonction retenait l'outil) sous la version `20261128220000` ; la ligne d'historique rend `d578b16a…` (31 775 caractères),
+celle du fichier, rangé dans l'export sous cette version, texte inchangé ; son retour reste dans `supabase/preparees/retour/`.
+`REMPLACEMENT_DES_JOURNEES_PREVU` levé : l'écran d'import offre le remplacement d'une journée non associée, la lecture des
+paiements lit la trace, `remplacements_assurance_maladie` entre au plan de sauvegarde (RGPD.md la nomme) ; l'état d'avant reste
+joué par les tests (accesseurs sous `vi.mock`, le filtre du plan à ses deux valeurs). Les trois contrôles, égaux dans le dépôt et
+en production : la dérive, 266 fichiers, `e9c37210…` ; l'inventaire, 3 606 objets, `2a7f6b1a…` (34 de plus que 265) ; le socle,
+85, `585debf7…`. `remplacementDesJourneesAssuranceMaladie` sort de la famille « apres » du banc du leurre (24 cas) ; les planchers
+des préparées descendent à 18 fichiers et 34 blocs. Restent ses essais et `rls.sql` (bloc RJ) rejoués en production.

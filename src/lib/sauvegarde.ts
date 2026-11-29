@@ -293,10 +293,10 @@ export function auPlanDeLAssociationAssuranceMaladie(table: string, prevues: boo
 }
 
 // LA TRACE DES PAIEMENTS DE L'ASSURANCE MALADIE REMPLACÉS (conception 53, § 14.2, NOE4R-Q2 ; migration
-// `remplacement_des_journees_assurance_maladie`, préparée le 27/11/2026, PAS APPLIQUÉE, après `periode_des_imports_assurance_maladie`) :
+// `remplacement_des_journees_assurance_maladie`, préparée le 27/11/2026, en production depuis le 29/11/2026, 266, collée) :
 // un paiement qu'un nouvel export a remplacé, ses chiffres d'avant et d'après, sans aucune colonne de texte. Sous le drapeau de la
-// migration (`REMPLACEMENT_DES_JOURNEES_PREVU`, src/lib/remplacementDesJourneesAssuranceMaladie.ts), baissé : la lire avant elle
-// ferait échouer toute sauvegarde. Sa relation au dossier (cascade) — les deux imports qu'elle nomme le sont SANS clé étrangère :
+// migration (`REMPLACEMENT_DES_JOURNEES_PREVU`, src/lib/remplacementDesJourneesAssuranceMaladie.ts), levé le 29/11/2026 : la lire
+// avant elle aurait fait échouer toute sauvegarde. Sa relation au dossier (cascade) — les deux imports qu'elle nomme le sont SANS clé étrangère :
 // la trace survit à leur retrait, et la restauration la réinsère même quand l'un d'eux n'est plus là —, son rang (juste après
 // `paiements_assurance_maladie`, une place qu'aucun voisin ne fixe), son chemin, direct ; aucune vague ; sa clé est la commune,
 // `id`. La restauration la réinsère par la porte que sa garde et sa policy d'insertion ouvrent au super-administrateur, ses
@@ -1044,7 +1044,7 @@ export const RELATIONS_PREVUES: readonly Relation[] = [
   { enfant: 'imports_assurance_maladie', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'paiements_assurance_maladie', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'paiements_assurance_maladie', parent: 'imports_assurance_maladie', colonne: 'import_id', aLaSuppression: 'cascade' },
-  // La trace des paiements remplacés (NOE4R-Q2, préparée) : à son dossier, en cascade ; ses deux imports, sans clé étrangère.
+  // La trace des paiements remplacés (NOE4R-Q2, en production depuis le 29/11/2026) : à son dossier, en cascade ; ses deux imports, sans clé étrangère.
   { enfant: 'remplacements_assurance_maladie', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   // L'association d'un paiement à son crédit (NOE5, en production) : au dossier et au mouvement, en cascade ; au paiement, sans
   // action (elle retient le retrait de son import).
@@ -1468,7 +1468,7 @@ export const ORDRE_RESTAURATION_PREVU: readonly string[] = [
   // qu'aucun voisin ne fixe — l'essai de restauration les met après `controles_releves_bancaires`.
   'imports_assurance_maladie',
   'paiements_assurance_maladie',
-  // La trace des paiements remplacés (NOE4R-Q2, préparée) : après le dossier, sa seule clé ; juste après les paiements, une place
+  // La trace des paiements remplacés (NOE4R-Q2, en production depuis le 29/11/2026) : après le dossier, sa seule clé ; juste après les paiements, une place
   // qu'aucun voisin ne fixe — l'essai de restauration l'y met.
   'remplacements_assurance_maladie',
   'cotisations_declarees',

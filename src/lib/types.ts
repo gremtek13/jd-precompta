@@ -2571,7 +2571,7 @@ export interface PaiementAssuranceMaladie {
 }
 
 // LA TRACE DES PAIEMENTS DE L'ASSURANCE MALADIE REMPLACÉS (conception 53, § 14.2, NOE4R-Q2 ; migration
-// `remplacement_des_journees_assurance_maladie`, préparée, pas appliquée — lib/remplacementDesJourneesAssuranceMaladie.ts). Une
+// `remplacement_des_journees_assurance_maladie`, en production depuis le 29/11/2026, 266, collée — lib/remplacementDesJourneesAssuranceMaladie.ts). Une
 // ligne par paiement qu'un nouvel export a remplacé : sa clé, ses chiffres d'avant et d'après, l'import qui l'avait apporté et
 // celui qui le remplace (sans clé étrangère : la trace survit à leur retrait), qui et quand. Aucun texte, aucune donnée de
 // patient ; écrite par `remplacer_journees_assurance_maladie` seule, jamais modifiée.

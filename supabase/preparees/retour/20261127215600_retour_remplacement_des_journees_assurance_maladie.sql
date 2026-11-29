@@ -1,7 +1,8 @@
 -- RETOUR ARRIÈRE DE `remplacement_des_journees_assurance_maladie` (conception 53, § 14.2 ; NOE4R-Q2) — DESTRUCTIF, À ACCORDER PAR
 -- LE CABINET, À COLLER dans l'éditeur SQL de Supabase, dans une transaction, avec sa ligne d'historique (le texte retire une
--- table, sa garde et deux fonctions). La migration : supabase/preparees/20261127215500_remplacement_des_journees_assurance_maladie.sql
--- (préparée le 27/11/2026) ; le récit : HISTORIQUE.md, « 27/11/2026 — NOE4R-Q1 ET NOE4R-Q2 ».
+-- table, sa garde et deux fonctions). La migration : supabase/schema/20261128220000_remplacement_des_journees_assurance_maladie.sql
+-- (préparée le 27/11/2026 sous 20261127215500, en production depuis le 29/11/2026, 266, collée) ; le récit : HISTORIQUE.md,
+-- « 27/11/2026 — NOE4R-Q1 ET NOE4R-Q2 », puis « 29/11/2026 — NOE4R-Q2 EN PRODUCTION (266) ».
 --
 -- L'ORDRE : D'ABORD l'application, son drapeau baissé (`REMPLACEMENT_DES_JOURNEES_PREVU`, le fichier de la migration sorti de
 -- l'export) et remise en ligne — levé, une sauvegarde lirait la trace et l'écran appellerait la fonction —, PUIS ce texte ; le

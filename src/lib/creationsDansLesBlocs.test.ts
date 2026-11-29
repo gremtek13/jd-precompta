@@ -325,8 +325,9 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // l'export (260, 261 : SECU4-Q1 et MCBR-Q2) : 19 préparées, l'export à 261. Le 28/11/2026, trois rangées de plus (262 à
     // 264 : NOE4R-Q1, SECU4-Q2, MCBR2-Q2), après ASSIST-Q1 et `honoraires_restaures_avant_la_designation` : 20 préparées,
     // l'export à 264 ; puis ASSIST-Q1 rangée à son tour (265, `consommations_de_l_assistant`) : 19 préparées, l'export à 265.
-    expect(PREPAREES.length).toBeGreaterThanOrEqual(19)
-    expect(SCHEMA.length).toBeGreaterThanOrEqual(265)
+    // Le 29/11/2026, NOE4R-Q2 rangée (266, `remplacement_des_journees_assurance_maladie`, collée) : 18 préparées, l'export à 266.
+    expect(PREPAREES.length).toBeGreaterThanOrEqual(18)
+    expect(SCHEMA.length).toBeGreaterThanOrEqual(266)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
     // contraintes de paire (MCB5g, INV2, LIA2, AFF2, EL2 : quatre chacune), la boucle de la double authentification, le bloc
@@ -337,7 +338,8 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // comparés : les deux déclencheurs de `piece_d_une_ecriture_libre_dans_son_dossier` (SECU4-Q1, en production depuis le
     // 27/11/2026, 260), relus par sa garde de fin, et celui du déclencheur différé de MCBR-Q2 (`ouverture_suivante_a_la_validation`,
     // en production depuis le 27/11/2026, 261), sa condition sur le rôle comprise ; et quarante-sept restrictives : celle de
-    // `remplacements_assurance_maladie` (NOE4R-Q2, préparée), sous sa condition, sur la table qu'elle crée.
+    // `remplacements_assurance_maladie` (NOE4R-Q2, préparée, rangée dans l'export depuis sa mise en production le 29/11/2026,
+    // 266), sous sa condition, sur la table qu'elle crée.
     // Le même soir, vingt-sept rendus comparés : les deux déclencheurs de
     // `ni_piece_ni_document_ne_change_de_dossier` (SECU4-Q2, en production depuis le 28/11/2026, 263) et celui du filet
     // différé de MCBR2-Q2 (`banque_partagee_a_la_validation`, en production depuis le 28/11/2026, 264), relus par leurs
@@ -354,8 +356,9 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // quatre de SECU4-Q1 et MCBR-Q2 (260, 261 : chacune sa garde de tête et sa garde de fin) rangés dans l'export. Le
     // 28/11/2026, 46 (les blocs d'ASSIST-Q1 et de `honoraires_restaures_avant_la_designation`), puis 40 : les six de NOE4R-Q1,
     // SECU4-Q2 et MCBR2-Q2 (262 à 264 : chacune sa garde de tête et sa garde de fin) rangés dans l'export ; puis 37 : les trois
-    // d'ASSIST-Q1 (265 : sa garde de tête, la restrictive sous condition, sa garde de fin) rangés dans l'export.
-    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(37)
+    // d'ASSIST-Q1 (265 : sa garde de tête, la restrictive sous condition, sa garde de fin) rangés dans l'export. Le 29/11/2026,
+    // 34 : les trois de NOE4R-Q2 (266 : sa garde de tête, la restrictive sous condition, sa garde de fin) rangés dans l'export.
+    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(34)
   })
 
   it('aucune préparée ne crée dans un bloc un objet hors des cas nommés', () => {

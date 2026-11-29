@@ -54,7 +54,7 @@ import type { ImportAssuranceMaladie, PaiementAssuranceMaladie, RemplacementAssu
 // L'onglet Informations du cabinet dit pourquoi.
 //
 // LE REMPLACEMENT D'UNE JOURNÉE (NOE4R-Q2, lib/remplacementDesJourneesAssuranceMaladie.ts), sous
-// `REMPLACEMENT_DES_JOURNEES_PREVU` seulement (baissé tant que sa migration n'est pas en base) : là où un paiement en base avec
+// `REMPLACEMENT_DES_JOURNEES_PREVU` seulement (levé depuis le 29/11/2026, sa migration en production, 266) : là où un paiement en base avec
 // d'autres chiffres refuse l'import, l'aperçu nomme chaque journée à remplacer, son total en base et son total après ; une
 // journée associée à un crédit du relevé se dit refusée, sans geste ; sinon « Remplacer … et importer », une confirmation qui
 // nomme les journées et ce que le geste ne défera pas, puis `remplacer_journees_assurance_maladie`, sous le même verrou, avec
