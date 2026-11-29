@@ -47,7 +47,8 @@ describe('le filtre du plan, côté journal de consommation', () => {
 describe('le plan prévu, journal de consommation compris', () => {
   it('une table du cabinet : après ses deux parents, hors de l’export d’un dossier, la clé commune, ses deux relations, aucune vague', () => {
     const rang = ORDRE_RESTAURATION_PREVU.indexOf(TABLE)
-    expect(ORDRE_RESTAURATION_PREVU.slice(rang - 1, rang + 2)).toEqual(['connexions_plateformes', TABLE, 'controles_releves_bancaires'])
+    // Suivi, depuis SAUVQ1-Q1 (269), des sauvegardes téléchargées (sauvegardeSauvegardesTelechargees.test.ts).
+    expect(ORDRE_RESTAURATION_PREVU.slice(rang - 1, rang + 2)).toEqual(['connexions_plateformes', TABLE, 'sauvegardes_telechargees'])
     expect(ORDRE_RESTAURATION_PREVU.indexOf('cabinets')).toBeLessThan(rang)
     expect(ORDRE_RESTAURATION_PREVU.indexOf('dossiers')).toBeLessThan(rang)
     expect(CHEMINS_DOSSIER_PREVUS[TABLE]).toEqual({ acces: 'cabinet' })

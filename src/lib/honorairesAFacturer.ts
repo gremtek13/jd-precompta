@@ -29,12 +29,12 @@ import { prorataArrondi } from './ventesFacturees'
 export const HONORAIRES_FACTURES_PREVUS: boolean = true
 
 /** UN JOUR DE FORFAIT SE FACTURE UNE FOIS POUR TOUTE LA CHAÎNE DES VERSIONS (LM7R-Q1 (A), 29/11/2026) : la garde de la base
- *  ne compare encore, d'une version à l'autre, que les forfaits de même périodicité ; la préparée
- *  `un_jour_de_forfait_pour_toute_la_chaine` (supabase/preparees/20261129120000_…) l'étend à tout forfait. Ce module dit la
- *  règle neuve dès aujourd'hui — l'écran plus strict que la base, qui ne propose ni n'accepte au clic ce que la garde neuve
- *  refusera —, et ce drapeau dit seulement si la base la tient : baissé tant que la migration n'est pas dans
- *  supabase/schema/, levé le jour où elle y entre (honorairesAFacturer.test.ts confronte alors le module au corps exporté). */
-export const UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE: boolean = false
+ *  ne comparait, d'une version à l'autre, que les forfaits de même périodicité ; la migration
+ *  `un_jour_de_forfait_pour_toute_la_chaine` (supabase/schema/20261129140202_…, en production depuis le 29/11/2026, 268, par
+ *  l'outil) l'étend à tout forfait. Ce module dit la même règle — l'écran ne propose ni n'accepte au clic ce que la garde
+ *  refuse —, et ce drapeau dit seulement si la base la tient : levé depuis que la migration est dans supabase/schema/
+ *  (honorairesAFacturer.test.ts confronte le module au corps exporté) ; baissé si son retour est joué. */
+export const UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE: boolean = true
 
 /** Les taux que `facturer_honoraires` accepte : 20 %, 8,5 % (Guadeloupe, Martinique, La Réunion), nul (franchise). */
 export const TAUX_DES_HONORAIRES: readonly number[] = [20, 8.5, 0]

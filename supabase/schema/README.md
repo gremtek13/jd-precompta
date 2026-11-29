@@ -1106,6 +1106,19 @@ relevés en production par la session le 29/11/2026 : la dérive, 267 fichiers, 
 `585debf740c5f74f4e2669a0d4ebcc9c` (inchangé). Son retour reste dans `supabase/preparees/retour/` (HISTORIQUE.md, « HR-Q1 EN
 PRODUCTION (267) »).
 
+**En production le 29/11/2026, `20261129140202_un_jour_de_forfait_pour_toute_la_chaine` (268) et
+`20261129140356_sauvegardes_telechargees` (269), par l'outil (LM7RQ1-migration (A), SAUVQ1-migration (A))** : la première
+remplace une fonction (`garder_honoraires_factures`), aucun objet neuf ; la seconde pose `sauvegardes_telechargees`, sa lecture,
+son index, sa borne et `attester_sauvegarde_telechargee`, et la restrictive `deux_facteurs` sous condition (absente : la double
+authentification n'est pas en base). Préparés sous les versions provisoires `20261129120000` et `20261129121000`, les fichiers
+entrent ici sous leur version, textes inchangés : `d20ddedd27265953802edbf753e37e06` (10 197 caractères) et
+`2f9b22bbde303a75c3537141ee16c456` (10 850), sans le saut de ligne final, celles que la session a relevées sur les lignes
+d'historique. Aucune ne touche une table du socle. Les trois contrôles attendus dans le dépôt : la dérive, 269 fichiers,
+`d6587be954072a5f1784ca90859c7577` ; l'inventaire, 3 618 objets, `014cb3b589eca44b18ece48a0c746556` (douze de plus que 267, ceux
+de `sauvegardes_telechargees` ; la garde remplacée ne change aucun nom) ; le socle, 85 instructions,
+`585debf740c5f74f4e2669a0d4ebcc9c` (inchangé). Leurs retours restent dans `supabase/preparees/retour/` (HISTORIQUE.md, « LM7R-Q1
+ET SAUVQ1-Q1 EN PRODUCTION (268, 269) »).
+
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 
 Elle compare les **fichiers** aux **migrations**. Elle ne dit rien de ce que les migrations

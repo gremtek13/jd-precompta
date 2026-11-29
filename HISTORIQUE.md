@@ -56036,3 +56036,16 @@ lignes (`count: 'exact'`), une lecture sans compte heurtant `lecturesPaginees`.
 - MONECH-Q2 : une échéance dont le montant compté est 0 € (versé saisi à 0 €) ne se dit plus « peut-être déjà payée » dans « Ma trésorerie » ; un mouvement qui la cite garde la priorité.
 - BOR6TQ1Q1-Q2 : `deposerFichier` rend le refus d'un bordereau SANS renvoi et sa sorte ; « Mes pièces » le remplace par `refusDUnBordereauAuClient` sous le renvoi de la ligne (`useConsigneDuBordereau`). L'accueil et « Ma banque » gardent le refus sans renvoi.
 - Le banc joué le même jour : quatre fautes de focus d'abord (valider-et-rapprocher, echeance-de-cotisation, valider-une-piece, corriger-un-paiement). Le banc clique par programme (`doubleClic`), le focus n'est donc jamais passé au bouton, et un bouton de lot ou une fiche remontée échappe au crochet de la fiche. D'où `useFocusRenduDansLOnglet` (Banque, Justificatifs) : il retient le dernier élément focalisé de l'onglet ou d'une fiche (`focusin` du document, le panneau de droite vivant hors de l'arbre de l'onglet), voit un geste à un bouton désactivé, et rend le focus perdu à la fiche ouverte (`data-focus-apres-geste-conteneur`), sinon à l'onglet. Sur le document et non sur la racine : l'onglet rend « Chargement… » avant elle, et l'effet ne repassait pas. « echeance-de-cotisation » juge son focus dans la fiche, avant de passer à Cotisations. Le refus du seuil, au banc, garde la saisie (GESTES-Q2). Résultat : 63 gestes, 0 faute à 1440 et à 390 px.
+
+### 29/11/2026 — LM7R-Q1 ET SAUVQ1-Q1 EN PRODUCTION (268, 269)
+
+(Agent architecte, le rangement après l'application ; la session a relevé la production.) Sur l'accord du cabinet (LM7RQ1-migration et
+SAUVQ1-migration (A)), `un_jour_de_forfait_pour_toute_la_chaine` (268, `20261129140202`, `d20ddedd…`, 10 197 caractères) et
+`sauvegardes_telechargees` (269, `20261129140356`, `2f9b22bb…`, 10 850) ont été appliquées par l'outil ; les fichiers entrent dans
+l'export sous ces versions, textes inchangés, leurs retours restent dans `supabase/preparees/retour/`. `UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE`
+levé (le module tenait déjà la règle). `SAUVEGARDES_TELECHARGEES_PREVUES` levé avec l'écran qui manquait : la table au plan (`acces:
+'cabinet'`, hors de la sauvegarde d'un dossier) ; la carte de la sauvegarde atteste chaque téléchargement réussi (le nombre de lignes du
+fichier ; un refus dit sans rien défaire, `lib/sauvegardesTelechargeesLecture.ts`) ; l'onglet Informations lit la dernière gardée en base,
+avec son dossier, et la confirmation la rappelle sans sauvegarde de l'onglet (pas encore lue, illisible ou absente : dit, jamais « aucune »
+sur une lecture ratée) ; la sauvegarde de l'onglet est gardée avec son dossier. Contrôles attendus : dérive 269 `d6587be9…`, inventaire
+3 618 `014cb3b5…`, socle 85 `585debf7…`. Restent `honorairesDeLaChaine` et `sauvegardesTelechargees` rejoués sur une réplique portée à 269.

@@ -300,7 +300,8 @@ l'application devrait choisir seule.
   - le texte lu d'une pièce ou d'un document reçu par e-mail s'enregistre dans `piece_textes_ocr`, comme aux trois autres chemins du
     dépôt (PIECE-Q1 (A), `receive-email`, à redéployer) : la même copie dérivée, sans durée légale propre (§8.3) ;
   - la date, l'auteur (un identifiant de compte) et le nombre de lignes de chaque sauvegarde téléchargée d'un dossier se gardent
-    avec lui (`sauvegardes_telechargees`, SAUVQ1-Q1 (A), préparée), lus par son cabinet seul : aucun contenu.
+    avec lui (`sauvegardes_telechargees`, SAUVQ1-Q1 (A), en production depuis le 29/11/2026), lus par son cabinet seul : aucun
+    contenu ; hors de la sauvegarde d'un dossier, ils partent avec lui.
 
 ---
 

@@ -6,10 +6,10 @@ import {
 import { fichiersDuSchema, fichiersPrepares } from '../test/schema'
 
 // SAUVQ1-Q1 (A) : la date de chaque sauvegarde téléchargée, gardée en base. Ces tests confrontent le module au texte de la
-// migration préparée et jouent ses deux états sur un faux client.
+// migration, en production depuis le 29/11/2026 (269), et jouent ses deux états sur un faux client.
 
-const PREPAREE = 'supabase/preparees/20261129121000_sauvegardes_telechargees.sql'
-const textePrepare = () => fichiersPrepares().find((f) => f.chemin === PREPAREE)?.texte ?? ''
+const EXPORTEE = 'supabase/schema/20261129140356_sauvegardes_telechargees.sql'
+const textePrepare = () => fichiersDuSchema().find((f) => f.chemin === EXPORTEE)?.texte ?? ''
 
 function faux(lecture: { data: unknown; error: unknown }, appel: { data: unknown; error: unknown }) {
   const vus: unknown[] = []
@@ -27,10 +27,10 @@ function faux(lecture: { data: unknown; error: unknown }, appel: { data: unknown
 }
 
 describe('les sauvegardes téléchargées (SAUVQ1-Q1)', () => {
-  it('le drapeau est baissé : la migration est préparée, pas appliquée, et l’export n’en porte rien', () => {
-    expect(SAUVEGARDES_TELECHARGEES_PREVUES).toBe(false)
+  it('le drapeau est levé : la migration est dans l’export, et plus parmi les préparées', () => {
+    expect(SAUVEGARDES_TELECHARGEES_PREVUES).toBe(true)
     expect(textePrepare()).toContain('create table public.sauvegardes_telechargees')
-    expect(fichiersDuSchema().some((f) => f.chemin.includes('sauvegardes_telechargees'))).toBe(false)
+    expect(fichiersPrepares().some((f) => f.chemin.includes('sauvegardes_telechargees'))).toBe(false)
   })
 
   it('le module redit la migration : la borne, la fonction et ses deux paramètres, la lecture du cabinet', () => {
@@ -46,7 +46,6 @@ describe('les sauvegardes téléchargées (SAUVQ1-Q1)', () => {
     const { client, vus } = faux({ data: null, error: null }, { data: null, error: null })
     expect(await lireLaDerniereSauvegarde(client, 'd', false)).toEqual({ etat: 'non_gardee' })
     expect(await attesterLaSauvegarde(client, 'd', 3, false)).toEqual({ etat: 'non_gardee' })
-    expect(await lireLaDerniereSauvegarde(client, 'd')).toEqual({ etat: 'non_gardee' })
     expect(vus).toEqual([])
     expect(phraseDeLaDerniereSauvegarde({ etat: 'non_gardee' }, (i) => i)).toBeNull()
   })
@@ -61,6 +60,13 @@ describe('les sauvegardes téléchargées (SAUVQ1-Q1)', () => {
     expect(phraseDeLaDerniereSauvegarde({ etat: 'lue', faiteLe: 'x', nbLignes: 42 }, () => '29/11/2026')).toContain('le 29/11/2026 (42 lignes)')
     expect(phraseDeLaDerniereSauvegarde({ etat: 'aucune' }, (i) => i)).toContain('en télécharger une avant de supprimer')
     expect(phraseDeLaDerniereSauvegarde({ etat: 'illisible', message: 'm' }, (i) => i)).toContain('n’a pas pu être lue')
+  })
+
+  it('sans le dernier paramètre, le drapeau du module décide : levé, la lecture et l’attestation partent', async () => {
+    const { client, vus } = faux({ data: null, error: null }, { data: [{ id: 'i', faite_le: '2026-11-29T10:00:00+00:00' }], error: null })
+    expect(await lireLaDerniereSauvegarde(client, 'd')).toEqual({ etat: 'aucune' })
+    expect(await attesterLaSauvegarde(client, 'd', 3)).toEqual({ etat: 'attestee', faiteLe: '2026-11-29T10:00:00+00:00' })
+    expect(vus).toHaveLength(2)
   })
 
   it('le drapeau levé : l’attestation part avec ses deux paramètres, un nombre hors des bornes se refuse avant l’appel', async () => {

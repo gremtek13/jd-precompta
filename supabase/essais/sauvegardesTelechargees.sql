@@ -1,5 +1,5 @@
--- LA DATE DE CHAQUE SAUVEGARDE TÉLÉCHARGÉE (SAUVQ1-Q1 ; la migration préparée `sauvegardes_telechargees`,
--- supabase/preparees/20261129121000_…). Le récit : HISTORIQUE.md, « 29/11/2026 — VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 ».
+-- LA DATE DE CHAQUE SAUVEGARDE TÉLÉCHARGÉE (SAUVQ1-Q1 ; la migration `sauvegardes_telechargees`,
+-- supabase/schema/20261129140356_…, en production depuis le 29/11/2026, 269). Le récit : HISTORIQUE.md, « 29/11/2026 — VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 ».
 -- SUR UNE RÉPLIQUE SEULEMENT : il insère un dossier et affecte le membre d'essai de la réplique à lui. À rejouer, par psql (`-f`,
 -- pas `-1` : le fichier ouvre et ANNULE sa propre transaction), après toute migration qui touche `sauvegardes_telechargees`,
 -- `attester_sauvegarde_telechargee` ou `admin_du_dossier`.

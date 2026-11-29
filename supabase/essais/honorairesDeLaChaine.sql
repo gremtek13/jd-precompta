@@ -1,6 +1,6 @@
 -- UN JOUR DE FORFAIT SE FACTURE UNE SEULE FOIS POUR TOUTE LA CHAÎNE DES VERSIONS D'UNE LETTRE (ligne 47, LM7R-Q1 (A) ; la
--- migration préparée `un_jour_de_forfait_pour_toute_la_chaine`, supabase/preparees/20261129120000_…, après LM7 et HR-Q1). Le
--- récit : HISTORIQUE.md, « 29/11/2026 — LM7R-Q1 ET LM7R-Q2 ».
+-- migration `un_jour_de_forfait_pour_toute_la_chaine`, supabase/schema/20261129140202_…, après LM7 et HR-Q1, en production
+-- depuis le 29/11/2026, 268). Le récit : HISTORIQUE.md, « 29/11/2026 — LM7R-Q1 ET LM7R-Q2 ».
 -- SUR UNE RÉPLIQUE SEULEMENT : il désigne le dossier du cabinet de la réplique, y crée des brouillons et en supprime un. À
 -- rejouer, par psql (`-f`, pas `-1` : le fichier ouvre et ANNULE sa propre transaction), après toute migration qui touche
 -- `garder_honoraires_factures`, `facturer_honoraires` ou les lettres de mission.

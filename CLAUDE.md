@@ -507,13 +507,15 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Proposition de catégorie** : à éprouver par un premier clic réel du cabinet.
 - **La répétition générale des migrations préparées**, refaite à 261 le 28/11/2026 : les 21 s'appliquent seules, ensemble et en
   chaîne, retours compris, e7a refuse (REPET-Q1) ; toute garde de suppression a sa ligne au contrôle 141 de `validationExercice.sql` ;
-  trois en production depuis (262 à 264, NOE4R-Q1, SECU4-Q2, MCBR2-Q2, par l'outil), puis NOE4R-Q2 (266, collée), les 17 autres
-  s'appliquent encore seules sur 264 ;
+  trois en production depuis (262 à 264, NOE4R-Q1, SECU4-Q2, MCBR2-Q2, par l'outil), puis ASSIST-Q1 (265) et NOE4R-Q2 (266, collée) ;
+  des 17 préparées du tableau qui restent, 16 s'appliquent encore seules sur 264, e7a refuse ;
   tableau et ordre de collage : `docs/conceptions/60-…` → « LES TROIS PRÉPARÉES D'APRÈS LA RÉPÉTITION, RÉPÉTÉES SEULES ET EN CHAÎNE »,
   « TROIS MIGRATIONS EN PRODUCTION (262 À 264) ».
 - **Préparées le 29/11/2026, derrière leurs drapeaux baissés** : `version_tenue_par_la_base` (VERS-Q1 (A), par l'outil : `updated_at` tenue par la
   base sur cinq tables, `lib/versionTenueParLaBase.ts`, câblée dans la fiche d'une pièce, Financement et Banque) ; `sauvegardes_telechargees`
-  (SAUVQ1-Q1 (A), par l'outil, `lib/sauvegardesTelechargees.ts`) ; `purges_de_minimisation` (RGPD5-Q1 et Q2 (A), à coller,
+  (SAUVQ1-Q1 (A), `lib/sauvegardesTelechargees.ts`), en production depuis le 29/11/2026 (269, par l'outil), `SAUVEGARDES_TELECHARGEES_PREVUES`
+  levé : la carte de la sauvegarde atteste chaque téléchargement, la confirmation d'une suppression rappelle la dernière gardée en base,
+  la table hors de la sauvegarde d'un dossier ; `purges_de_minimisation` (RGPD5-Q1 et Q2 (A), à coller,
   `lib/purgesDeMinimisation.ts`) ; RGPD5-Q3 à Q5 et PIECE-Q2 au §5 de RGPD.md ; PIECE-Q1 (A), `receive-email` garde le texte lu (déployée
   le 29/11/2026, v30, au commit `e51fa5c5`) → « VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 ».
 - **En production le 15/11/2026, neuf migrations (218 → 227)**, leurs drapeaux levés : le 468 sur le relevé (PC4Q2-Q1), une
@@ -735,8 +737,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   (267, par l'outil ; `honoraires_restaures_avant_la_designation`, HR-Q1, `HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS`
   levé) → « HR-Q1 EN PRODUCTION (267) ».
   Un jour de forfait se facture une fois pour toute la chaîne des versions, quelle que soit sa périodicité (LM7R-Q1 (A)) : l'écran le
-  tient, la garde par la préparée `un_jour_de_forfait_pour_toute_la_chaine` (par l'outil, `UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE` baissé) ; les
-  jours facturés après la fin d'une lettre se disent dans « À facturer » (LM7R-Q2 (A)) → « LM7R-Q1 ET LM7R-Q2 ».
+  tient, la garde aussi, en production depuis le 29/11/2026 (268, par l'outil ; `un_jour_de_forfait_pour_toute_la_chaine`,
+  `UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE` levé) ; les jours facturés après la fin d'une lettre se disent dans « À facturer » (LM7R-Q2 (A))
+  → « LM7R-Q1 ET LM7R-Q2 », « LM7R-Q1 ET SAUVQ1-Q1 EN PRODUCTION (268, 269) ».
 - **Le départ d'un client** (ligne 44, INAL5, INAL-Q6) : `depart_du_client` préparée le 11/11/2026, à coller — les paquets
   d'archive téléchargés, la conservation dix ans posée et levée par le chef, la suppression gardée ; `DEPART_DU_CLIENT_PREVU`
   baissé ; le paquet d'archive porte aussi la piste d'audit et le PDF de la 2035 (INAL3c, 12/11/2026) ; INAL6 (ligne 20.65), la

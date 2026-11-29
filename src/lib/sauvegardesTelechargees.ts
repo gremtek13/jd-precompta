@@ -1,15 +1,20 @@
 // LA DATE DE CHAQUE SAUVEGARDE TÉLÉCHARGÉE D'UN DOSSIER, GARDÉE EN BASE (SAUVQ1-Q1 (A), tranchée par le cabinet le 29/11/2026).
-// La migration préparée `sauvegardes_telechargees` (supabase/preparees/20261129121000_…) garde une ligne par sauvegarde remise
-// au navigateur — le dossier, l'auteur, l'instant, le nombre de lignes, aucun contenu —, écrite par
-// `attester_sauvegarde_telechargee` seule et lue par le cabinet du dossier. Une fois le drapeau levé, la carte de la sauvegarde
-// l'atteste après le téléchargement, et la confirmation d'une suppression rappelle la dernière quel que soit l'onglet ou le jour
-// (lib/avantLaSuppression.ts). Sans le drapeau, rien ne se lit ni ne s'écrit : la base n'a pas la table. Le récit :
-// HISTORIQUE.md, « 29/11/2026 — VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 ». sauvegardesTelechargees.test.ts confronte ce module au
-// texte de la migration.
+// La migration `sauvegardes_telechargees` (supabase/schema/20261129140356_…, en production depuis le 29/11/2026, 269, par
+// l'outil) garde une ligne par sauvegarde remise au navigateur — le dossier, l'auteur, l'instant, le nombre de lignes, aucun
+// contenu —, écrite par `attester_sauvegarde_telechargee` seule et lue par le cabinet du dossier. Le drapeau levé, la carte de
+// la sauvegarde l'atteste après le téléchargement (SauvegardeCard.tsx), et la confirmation d'une suppression rappelle la
+// dernière quel que soit l'onglet ou le jour (InformationsTab.tsx, lib/avantLaSuppression.ts). Baissé (le retour de la
+// migration), rien ne se lit ni ne s'écrit : la base n'a plus la table. Le récit : HISTORIQUE.md, « 29/11/2026 — VERS-Q1,
+// SAUVQ1-Q1, RGPD5 ET PIECE-Q1 », « 29/11/2026 — LM7R-Q1 ET SAUVQ1-Q1 EN PRODUCTION (268, 269) ».
+// sauvegardesTelechargees.test.ts confronte ce module au texte de la migration.
 import { messageErreur } from './messageErreur'
 
-/** La migration `sauvegardes_telechargees` est en production. BAISSÉ : préparée, pas appliquée. */
-export const SAUVEGARDES_TELECHARGEES_PREVUES = false
+/** La migration `sauvegardes_telechargees` est en production. LEVÉ depuis le 29/11/2026 (269) ; baissé, l'état d'avant, que
+ *  les tests jouent encore : rien ne se lit ni ne s'écrit. */
+export const SAUVEGARDES_TELECHARGEES_PREVUES: boolean = true
+
+/** Les tables de la migration, au plan de sauvegarde derrière le drapeau (une table du cabinet, hors de l'export d'un dossier). */
+export const TABLES_DES_SAUVEGARDES_TELECHARGEES = ['sauvegardes_telechargees'] as const
 
 /** La borne du nombre de lignes, celle de la contrainte `sauvegardes_telechargees_nb_lignes` et de l'attestation. */
 export const NB_LIGNES_MAXIMUM = 100_000_000

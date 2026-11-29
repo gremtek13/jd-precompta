@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import InformationsTab from './InformationsTab'
 import {
@@ -63,6 +63,9 @@ const faux = vi.hoisted(() => ({
   // La lecture des copies des fichiers du cabinet (SAUV-Q1 (A)) : ce qu'elle rend, et pour quels cabinets elle est partie.
   copies: { lue: true, derniere: null, derniereComplete: null } as unknown,
   copiesLues: [] as string[],
+  // La dernière sauvegarde que la base garde (SAUVQ1-Q1 (A)) : ce que sa lecture rend, et pour quels dossiers elle est partie.
+  derniereSauvegarde: { etat: 'aucune' } as unknown,
+  sauvegardesLues: [] as string[],
 }))
 
 vi.mock('../../lib/dossierDuCabinet', async (original) => {
@@ -134,6 +137,13 @@ vi.mock('../../lib/copieDesFichiersLecture', () => ({
   lireLesCopiesDuCabinet: async (cabinetId: string) => {
     faux.copiesLues.push(cabinetId)
     return faux.copies
+  },
+}))
+// La dernière sauvegarde téléchargée que la base garde (SAUVQ1-Q1 (A)) : son module a ses propres tests.
+vi.mock('../../lib/sauvegardesTelechargeesLecture', () => ({
+  lireLaDerniereSauvegardeDuDossier: async (dossierId: string) => {
+    faux.sauvegardesLues.push(dossierId)
+    return faux.derniereSauvegarde
   },
 }))
 // La carte « Source des ventes » (étape VF8b) lit et écrit seule, et a ses propres tests (SourceDesVentesCard.test.tsx) :
@@ -267,6 +277,8 @@ beforeEach(() => {
   faux.argumentsSuppression = []
   faux.copies = { lue: true, derniere: null, derniereComplete: null }
   faux.copiesLues = []
+  faux.derniereSauvegarde = { etat: 'aucune' }
+  faux.sauvegardesLues = []
 })
 
 describe('le dossier du cabinet : son chef le supprime, la confirmation nomme ses factures (LM1-Q1 (B))', () => {
@@ -372,7 +384,7 @@ describe('la zone dangereuse renvoie à la sauvegarde et à la copie des fichier
     expect(screen.queryByRole('button', { name: /Exporter/ })).toBeNull()
     expect(screen.getByText(RENVOI_AVANT_LA_SUPPRESSION)).toBeTruthy()
     const rappels = screen.getByTestId('rappel-avant-la-suppression')
-    expect(rappels.textContent).toContain(rappelDeLaSauvegarde(null))
+    await waitFor(() => expect(rappels.textContent).toContain(rappelDeLaSauvegarde(null, { etat: 'aucune' })))
     await screen.findByText(/la dernière complète et attestée date du 20\/11\/2026/)
     expect(faux.copiesLues).toEqual(['cab-1'])
     expect(faux.generations).toBe(0)
@@ -389,6 +401,22 @@ describe('la zone dangereuse renvoie à la sauvegarde et à la copie des fichier
     expect(texte).toContain('supprime définitivement "Cabinet Martin" et tout ce qui lui est rattaché')
     expect(texte).toContain('Sauvegarde des données : « sauvegarde-fictive.json », téléchargée le 28/11/2026 à 09:05.')
     expect(texte).toContain('Copie des fichiers : la dernière complète et attestée date du 20/11/2026')
+  })
+
+  it('sans sauvegarde de l’onglet, la confirmation rappelle la dernière que la base garde, lue pour ce dossier (SAUVQ1-Q1 (A))', async () => {
+    faux.derniereSauvegarde = { etat: 'lue', faiteLe: '2026-11-27T23:30:00Z', nbLignes: 42 }
+    monter(undefined, { dossierCabinetId: 'cab-1' })
+    await screen.findByText(/Dernière sauvegarde téléchargée : le 28\/11\/2026 à 00:30 \(42 lignes\)/)
+    expect(faux.sauvegardesLues).toEqual(['d1'])
+    await act(async () => { screen.getByRole('button', { name: /Supprimer ce dossier définitivement/ }).click() })
+    expect((document.body.textContent ?? '').split('Dernière sauvegarde téléchargée : le 28/11/2026 à 00:30').length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('la dernière sauvegarde illisible se dit, jamais « aucune »', async () => {
+    faux.derniereSauvegarde = { etat: 'illisible', message: 'lecture refusée' }
+    monter(undefined, { dossierCabinetId: 'cab-1' })
+    await screen.findByText(/la date de la dernière sauvegarde n’a pas pu être lue/i)
+    expect(screen.getByTestId('rappel-avant-la-suppression').textContent).not.toContain('Aucune sauvegarde')
   })
 
   it('aucune copie attestée, ou illisible, ou sans cabinet connu : le rappel le dit, jamais une date', async () => {

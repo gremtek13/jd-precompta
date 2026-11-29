@@ -3,6 +3,8 @@ import { exporterDossier, telechargerSauvegarde, type SauvegardeDossier } from '
 import { phraseDesLogosManquants } from '../../lib/sauvegardeLogos'
 import { messageErreur } from '../../lib/messageErreur'
 import type { SauvegardeDeLOnglet } from '../../lib/avantLaSuppression'
+import type { Attestation } from '../../lib/sauvegardesTelechargees'
+import { attesterLaSauvegardeDuDossier } from '../../lib/sauvegardesTelechargeesLecture'
 
 // La sauvegarde des données d'un dossier, sous forme de fichier qui QUITTE la plateforme.
 //
@@ -15,7 +17,10 @@ import type { SauvegardeDeLOnglet } from '../../lib/avantLaSuppression'
 // Depuis l'étape A5c2b, la sauvegarde porte aussi le logo des factures (le seau `ventes`, qu'aucun pack ne porte) ; un
 // logo qu'elle n'a pas pu lire se dit en clair sous le nom du fichier téléchargé, jamais seulement dans le repli.
 // `onSauvegardee` : la zone dangereuse de l'onglet rappelle, à la confirmation de la suppression, la sauvegarde téléchargée
-// d'ici (SAUV-Q1 (A), lib/avantLaSuppression.ts) — la base n'en garde aucune trace.
+// d'ici (SAUV-Q1 (A), lib/avantLaSuppression.ts). Depuis SAUVQ1-Q1 (A) (`sauvegardes_telechargees`, 269), la carte atteste
+// aussi chaque téléchargement réussi en base (`attester_sauvegarde_telechargee`, le nombre de lignes du fichier) : la
+// confirmation la rappelle alors quel que soit l'onglet ou le jour. Une attestation refusée se DIT, sans rien défaire — le
+// fichier est déjà chez le cabinet.
 export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }: {
   dossierId: string
   dossierNom: string
@@ -25,6 +30,8 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
   const [progression, setProgression] = useState<{ fait: number; total: number; table: string } | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [resultat, setResultat] = useState<{ nom: string; sauvegarde: SauvegardeDossier } | null>(null)
+  // L'issue de l'attestation du dernier téléchargement ; nulle tant qu'aucun n'a réussi.
+  const [attestation, setAttestation] = useState<Attestation | null>(null)
   // Un verrou d'exécution est un ref, jamais un état : `setEnCours(true)` ne prend effet qu'au rendu
   // suivant, si bien que deux clics rapprochés entreraient tous deux dans le traitement.
   const verrou = useRef(false)
@@ -35,6 +42,7 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
     setEnCours(true)
     setErreur(null)
     setResultat(null)
+    setAttestation(null)
     try {
       const sauvegarde = await exporterDossier(dossierId, (fait, total, table) =>
         setProgression({ fait, total, table }),
@@ -45,6 +53,9 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
         nom, faiteLe: new Date().toISOString(), restaurable: sauvegarde.manifeste.liensPerdus.length === 0,
         logosManquants: phraseDesLogosManquants(sauvegarde.manifeste.logos) !== null,
       })
+      // Le fichier est remis au navigateur : la base l'atteste (elle pose l'auteur et l'instant). Ne lève jamais ; un refus se
+      // dit sous le nom du fichier, et le téléchargement reste fait.
+      setAttestation(await attesterLaSauvegardeDuDossier(dossierId, totalDesLignes(sauvegarde)))
     } catch (err) {
       setErreur(messageErreur(err, 'La sauvegarde a échoué.'))
     } finally {
@@ -55,7 +66,7 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
   }
 
   const manifeste = resultat?.sauvegarde.manifeste
-  const totalLignes = manifeste ? Object.values(manifeste.lignesParTable).reduce((s, n) => s + n, 0) : 0
+  const totalLignes = resultat ? totalDesLignes(resultat.sauvegarde) : 0
   const logosManquants = manifeste ? phraseDesLogosManquants(manifeste.logos) : null
 
   return (
@@ -111,6 +122,18 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
             {totalLignes > 1 ? 's' : ''} sur {Object.keys(manifeste.lignesParTable).length} tables.
           </p>
 
+          {attestation?.etat === 'attestee' && (
+            <p className="muted" data-testid="attestation-de-la-sauvegarde">
+              Sa date est gardée en base : la confirmation d’une suppression de ce dossier la rappellera.
+            </p>
+          )}
+          {attestation?.etat === 'refusee' && (
+            <p className="error-text" data-testid="attestation-de-la-sauvegarde">
+              La sauvegarde est téléchargée, mais sa date n’a pas pu être gardée en base : {attestation.message} La confirmation
+              d’une suppression ne la rappellera que depuis cet onglet.
+            </p>
+          )}
+
           {/* Un liens perdu n'empêche pas d'écrire le fichier, mais il empêchera de le restaurer :
               autant l'apprendre maintenant, tant qu'il est encore temps de comprendre pourquoi. */}
           {manifeste.liensPerdus.length > 0 && (
@@ -145,4 +168,9 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
       )}
     </div>
   )
+}
+
+/** Le nombre de lignes du fichier : la somme de ses tables, celle que la carte affiche et que la base atteste. */
+function totalDesLignes(sauvegarde: SauvegardeDossier): number {
+  return Object.values(sauvegarde.manifeste.lignesParTable).reduce((s, n) => s + n, 0)
 }

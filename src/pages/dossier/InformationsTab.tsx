@@ -34,6 +34,8 @@ import {
 } from '../../lib/avantLaSuppression'
 import type { LectureDesCopies } from '../../lib/copieDesFichiers'
 import { lireLesCopiesDuCabinet } from '../../lib/copieDesFichiersLecture'
+import type { DerniereSauvegarde } from '../../lib/sauvegardesTelechargees'
+import { lireLaDerniereSauvegardeDuDossier } from '../../lib/sauvegardesTelechargeesLecture'
 import { chargerInformationsDossier, enregistrerInformationsDossier } from '../../lib/informationsDossier'
 import {
   IDENTITE_NON_ENREGISTREE, PHRASE_IDENTITE_LEGALE_NON_LUE, phraseIdentiteLegale,
@@ -178,8 +180,13 @@ export default function InformationsTab({
   const identiteEnCours = useRef(false)
 
   // SAUV-Q1 (A) : la zone dangereuse renvoie à la sauvegarde et à la copie des fichiers attestée (lib/avantLaSuppression.ts),
-  // et la confirmation rappelle leur date. La sauvegarde téléchargée depuis cet onglet : la base n'en garde aucune trace.
-  const [sauvegardeFaite, setSauvegardeFaite] = useState<SauvegardeDeLOnglet | null>(null)
+  // et la confirmation rappelle leur date. La sauvegarde téléchargée depuis cet onglet, gardée avec son dossier (l'onglet ne se
+  // remonte pas d'un dossier à l'autre) : son nom et ses réserves, que la base ne garde pas.
+  const [sauvegardeDeLOnglet, setSauvegardeDeLOnglet] = useState<{ dossierId: string; sauvegarde: SauvegardeDeLOnglet } | null>(null)
+  const sauvegardeFaite = sauvegardeDeLOnglet !== null && sauvegardeDeLOnglet.dossierId === dossierId ? sauvegardeDeLOnglet.sauvegarde : null
+  // SAUVQ1-Q1 (A) : la dernière sauvegarde téléchargée que la base garde, gardée avec le dossier pour lequel elle a été lue ;
+  // nulle tant qu'elle n'est pas revenue (le rappel le dit, jamais « aucune »).
+  const [derniereLue, setDerniereLue] = useState<{ dossierId: string; derniere: DerniereSauvegarde } | null>(null)
   // La dernière copie des fichiers du cabinet du dossier, gardée avec le cabinet pour lequel elle a été lue ; nulle tant
   // qu'elle n'est pas revenue.
   const [copies, setCopies] = useState<{ cabinetId: string; lecture: LectureDesCopies } | null>(null)
@@ -310,10 +317,20 @@ export default function InformationsTab({
     })
     return () => { annule = true }
   }, [dossierCabinetId])
+  // La dernière sauvegarde gardée en base (SAUVQ1-Q1 (A)) : lue une fois par dossier, pour la zone dangereuse et la
+  // confirmation. Le module ne lève jamais : une lecture ratée revient « illisible ».
+  useEffect(() => {
+    let annule = false
+    void lireLaDerniereSauvegardeDuDossier(dossierId).then((derniere) => {
+      if (!annule) setDerniereLue({ dossierId, derniere })
+    })
+    return () => { annule = true }
+  }, [dossierId])
+  const derniereSauvegarde: DerniereSauvegarde | null = derniereLue !== null && derniereLue.dossierId === dossierId ? derniereLue.derniere : null
   const copiesLues: LectureDesCopies | null = !dossierCabinetId
     ? { lue: false, motif: 'le cabinet du dossier n’est pas connu' }
     : copies !== null && copies.cabinetId === dossierCabinetId ? copies.lecture : null
-  const rappelAvantLaSuppression = `${rappelDeLaSauvegarde(sauvegardeFaite)} ${rappelDeLaCopieAvantLaSuppression(copiesLues)}`
+  const rappelAvantLaSuppression = `${rappelDeLaSauvegarde(sauvegardeFaite, derniereSauvegarde)} ${rappelDeLaCopieAvantLaSuppression(copiesLues)}`
 
   async function confirmerEtSupprimer() {
     if (suppressionEnVol.current) return
@@ -548,7 +565,10 @@ export default function InformationsTab({
     {/* Juste avant la zone dangereuse, et pas dedans : sauvegarder n'est pas un geste de dernière
         minute avant une suppression, c'est ce qu'on fait régulièrement pour n'avoir jamais à le
         regretter. Le voisinage suffit à rappeler l'un quand on vient pour l'autre. */}
-    <SauvegardeCard dossierId={dossierId} dossierNom={dossierNom} onSauvegardee={setSauvegardeFaite} />
+    <SauvegardeCard
+      dossierId={dossierId} dossierNom={dossierNom}
+      onSauvegardee={(sauvegarde) => setSauvegardeDeLOnglet({ dossierId, sauvegarde })}
+    />
 
     {/* La reprise d'un dossier venu d'un autre logiciel commence ici, à côté de la sauvegarde : ce
         sont les deux moments où des données ENTRENT et SORTENT de la plateforme en bloc. */}
@@ -571,7 +591,7 @@ export default function InformationsTab({
       </h3>
       <p className="muted" style={{ marginTop: -8 }}>{RENVOI_AVANT_LA_SUPPRESSION}</p>
       <ul className="muted" data-testid="rappel-avant-la-suppression" style={{ marginTop: 0 }}>
-        <li>{rappelDeLaSauvegarde(sauvegardeFaite)}</li>
+        <li>{rappelDeLaSauvegarde(sauvegardeFaite, derniereSauvegarde)}</li>
         <li>{rappelDeLaCopieAvantLaSuppression(copiesLues)}</li>
       </ul>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>

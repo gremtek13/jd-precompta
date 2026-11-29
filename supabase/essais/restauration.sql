@@ -1356,6 +1356,26 @@ begin
   end if;
 end $$;
 
+-- ══ Les sauvegardes téléchargées (SAUVQ1-Q1) ══ Au plan du code quand `SAUVEGARDES_TELECHARGEES_PREVUES` est levé —
+-- c'est-à-dire quand leur migration (`sauvegardes_telechargees`, en production depuis le 29/11/2026, 269) est en base : le
+-- script met leur table juste après `consommations_de_l_assistant` (ORDRE_RESTAURATION_PREVU : une table du cabinet, après son
+-- dossier), les tables qui suivent reculant d'un rang ; son chemin (`cabinet`, que la restauration saute) ; aucune vague. Joué
+-- après le bloc du journal de consommation, dont il suit la table, et avant celui des options des cabinets, qui reste le
+-- dernier. Absente de la base, rien n'entre : le plan est celui d'hier. restaurationEssai.test.ts confronte ce bloc au plan
+-- prévu du code.
+do $$
+declare v_rang int;
+begin
+  if to_regclass('public.sauvegardes_telechargees') is not null then
+    select o.rang into v_rang from essai_restauration._ordre o where o.table_nom = 'consommations_de_l_assistant';
+    update essai_restauration._ordre set rang = -(rang + 1) where rang > v_rang;
+    update essai_restauration._ordre set rang = -rang where rang < 0;
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang + 1, 'sauvegardes_telechargees');
+    insert into essai_restauration._chemins (table_nom, acces, parent, colonne) values
+     ('sauvegardes_telechargees','cabinet',null,null);
+  end if;
+end $$;
+
 -- ══ Les options des cabinets (conception 56, OPT1) ══ Au plan du code quand `OPTIONS_DES_CABINETS_PREVUES` est levé —
 -- c'est-à-dire quand leur migration est en base : le script met leur table juste après `copies_des_fichiers`
 -- (ORDRE_RESTAURATION_PREVU : une table du cabinet, hors de l'export d'un dossier), les tables qui suivent reculant d'un
