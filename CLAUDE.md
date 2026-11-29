@@ -120,7 +120,7 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
   - `agent-comptable` — assistant IA (Bedrock), à redéployer (v69 depuis le 29/11/2026, au commit `4cff040d`), plafond de coût mensuel par cabinet, compté sur un
     journal que la fonction écrit seule, après chaque appel au modèle (ASSIST-Q1 (A), `consommations_de_l_assistant` en production depuis le 29/11/2026,
     sans policy ni droit d'API ; `CONSOMMATION_TENUE_PAR_LA_FONCTION` levée, jumelle de `lib/consommationDeLAssistant.ts`), l'appel qui ne rend pas
-    son décompte à sa borne supérieure, une tentative par appel (ASSIST1-Q1 (A), confirmé par ASSIST1Q1-Q1 et Q2), aucun appel engagé après 120 s de question, 504 (ASSIST1Q1-Q3 (A), à redéployer) → « ASSIST-Q1 : LE JOURNAL DE CONSOMMATION », « ASSIST-Q1 EN PRODUCTION » ; aucun
+    son décompte à sa borne supérieure, une tentative par appel (ASSIST1-Q1 (A), confirmé par ASSIST1Q1-Q1 et Q2), aucun appel engagé après 120 s de question, 504 (ASSIST1Q1-Q3 (A), déployé le 29/11/2026, v69) → « ASSIST-Q1 : LE JOURNAL DE CONSOMMATION », « ASSIST-Q1 EN PRODUCTION » ; aucun
     nom de cabinet (`cabinetEnDur.test.ts`), la TVA selon `lib/statutTva.ts` (`agentComptableConsigne.test.ts`) ; devant
     un dossier basculé, une garde provisoire (VF9a), que VF9c a levée — elle ne ferme plus qu'une source des ventes
     illisible → « VF9A, LA GARDE PROVISOIRE DE L'ASSISTANT DEVANT UN DOSSIER BASCULÉ », « VF9C, LES POINTS ET LES OUTILS
