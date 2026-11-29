@@ -49,3 +49,10 @@ export function retenirLaVersionLue<R extends FiltrableParVersion<R>>(
 export function colonnesDe(modification: Readonly<Record<string, unknown>>): string[] {
   return Object.keys(modification)
 }
+
+/**
+ * VERS-Q4 (A), 29/11/2026 : une suppression qui ne rend AUCUNE ligne n'a rien retiré — la ligne était déjà partie, ou la policy
+ * l'a écartée, sans erreur dans les deux cas. Elle lit donc la ligne retirée (`.delete()….select('id').maybeSingle()`) et, sans
+ * ligne, se dit par ce motif, comme une erreur de la base (`messageErreur` lit son `message`).
+ */
+export const AUCUNE_LIGNE_RETIREE: { readonly message: string } = { message: 'la ligne était déjà retirée, ou la base a refusé de la retirer' }

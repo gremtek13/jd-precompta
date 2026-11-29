@@ -76,6 +76,7 @@ import { lireLesModelesDeNumerotation } from '../../lib/numerotationContinueLect
 import type { ModeleDeLaSerie } from '../../lib/validationDeLaFacture'
 import type { LectureDuMandataire } from '../../lib/mentionsFigeesVue'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 
 // QUI REGARDE (espace client, étape P4a) : le cabinet, depuis l'onglet Factures d'un dossier, qui peut aussi enregistrer
 // l'adresse du dossier depuis une facture ; ou le client qui porte la case « Ventes », depuis « Mes ventes › Factures »,
@@ -366,7 +367,8 @@ export default function FacturesTab(props: Props) {
       if (SUPPRESSION_BROUILLON_EXPORTEE) {
         await supprimerBrouillon(dossierId, f.id)
       } else {
-        const { error: suppressionError } = await supabase.from('factures_emises').delete().eq('id', f.id)
+        const { data: retire, error: erreurRetrait } = await supabase.from('factures_emises').delete().eq('id', f.id).select('id').maybeSingle()
+        const suppressionError = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
         if (suppressionError) setErreur(messageErreur(suppressionError, 'Le brouillon n’a pas pu être supprimé.'))
       }
     } catch (e) {

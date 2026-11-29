@@ -316,7 +316,8 @@ vi.mock('../../lib/supabase', async () => {
             return Promise.resolve({ data: null, error: { message: faux.erreurRetraitRegleIgnoree } }).then(suite)
           }
           faux.reglesIgnorees = faux.reglesIgnorees.filter((r) => r.id !== idFiltre)
-          return Promise.resolve({ data: null, error: null }).then(suite)
+          // VERS-Q4 : la suppression lit la ligne retirée.
+          return Promise.resolve({ data: { id: idFiltre }, error: null }).then(suite)
         }
         if (table === 'regles_bancaires_ignorees') {
           return Promise.resolve({ data: faux.reglesIgnorees, error: null, count: faux.reglesIgnorees.length }).then(suite)
@@ -355,7 +356,7 @@ vi.mock('../../lib/supabase', async () => {
             faux.suppressionsRegles.push([...filtres])
             if (faux.erreurSuppressionRegle) return Promise.resolve({ data: null, error: { message: faux.erreurSuppressionRegle } }).then(suite)
             faux.reglesAffectation = faux.reglesAffectation.filter((r) => r.id !== idFiltre)
-            return Promise.resolve({ data: null, error: null }).then(suite)
+            return Promise.resolve({ data: { id: idFiltre }, error: null }).then(suite)
           }
           const lues = filtrer(faux.reglesAffectation, predicats)
           return Promise.resolve({ data: lues, error: null, count: lues.length }).then(suite)

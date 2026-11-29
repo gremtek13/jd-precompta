@@ -117,7 +117,10 @@ vi.mock('../../lib/supabase', async () => {
           select: () => chaine,
           delete: () => { suppression = true; faux.suppressions += 1; return chaine },
           eq: (colonne: string, valeur: unknown) => {
-            if (suppression) return Promise.resolve({ error: faux.erreurSuppression })
+            // VERS-Q4 : la suppression lit la ligne retirée (`.select('id').maybeSingle()`) ; refusée, aucune.
+            if (suppression) {
+              return { select: () => ({ maybeSingle: () => Promise.resolve({ data: faux.erreurSuppression ? null : { id: valeur }, error: faux.erreurSuppression }) }) }
+            }
             predicats.push(predicatEq(colonne, valeur))
             return chaine
           },

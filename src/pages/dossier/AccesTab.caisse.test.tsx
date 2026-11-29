@@ -75,7 +75,8 @@ vi.mock('../../lib/supabase', async () => {
           select: (liste: string) => { colonnes = liste.split(',').map((c) => c.trim()); return chaine },
           delete: () => ({ eq: (_c: string, id: unknown) => {
             faux.lignes = faux.lignes.filter((l) => l.id !== id)
-            return Promise.resolve({ error: null })
+            // VERS-Q4 : la suppression lit la ligne retirée.
+            return { select: () => ({ maybeSingle: () => Promise.resolve({ data: { id }, error: null }) }) }
           } }),
           eq: (colonne: string, valeur: unknown) => { predicats.push(predicatEq(colonne, valeur)); return chaine },
           order: () => chaine,

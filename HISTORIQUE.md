@@ -55992,3 +55992,20 @@ test de HR-Q1 accepte désormais les deux corps), `rls.sql` 303 invariants, 0 en
 quand l'une a facturé hors de sa vigueur, jusqu'à l'avoir total (LM7RQ1-Q1). LM7R-Q2 (A) : `joursFacturesApresLaFin` (un forfait
 actif qui couvre des jours après la fin de sa lettre — résiliation, avenant, fin sans reconduction) ; la carte « À facturer » le
 dit sous la lettre, hors du repli, en nommant la facture, les jours et le remède (`motsDesJoursApresLaFin`), rien de bloqué.
+### 29/11/2026 — COURSES-Q1, COURSES-Q2, VERS-Q2 À VERS-Q4 : LES RELECTURES NUMÉROTÉES, LA SESSION GARDÉE, LES SUPPRESSIONS QUI LISENT LEUR LIGNE
+
+(Agent dev, sans base ni migration ; tranchées (A) par le cabinet le 29/11/2026.) **COURSES-Q1** : les vingt relectures qu'un geste seul
+appelle prennent leur numéro (`useDerniereLecture`, un par fonction) ; `coursesDeLecture.test.ts` juge désormais toute fonction au NOM de
+lecture (`NOM_DE_LECTURE`), un geste qui pose son verrou mis à part (`GESTE`), une exception comptée (la relecture d'une pièce par son
+identifiant, qu'un numéro commun périmerait) ; 34 relectures vues (plancher 30), défauts plantés ; `useEcrituresLibres.course.test.tsx`
+rouge avant. **COURSES-Q2** : la réponse de `getSession` est périmée dès qu'un événement d'`onAuthStateChange` est passé (et au
+démontage) ; deux tests de course dans `AuthContext.test.tsx`, rouges avant ; l'exception d'AuthContext sort du scanner (0). **VERS-Q2** :
+la carte Véhicules écrit le modèle, la puissance et les kilomètres à la sortie du champ, la valeur lue retenue (`retenirLaVersionLue`) ;
+le test d'une autre session passée entre-temps, rouge avant. **VERS-Q4** : onze suppressions lisent la ligne retirée, aucune dite par
+`AUCUNE_LIGNE_RETIREE` (lib/versionLue.ts) ; restent treize, comptées (classe c, plusieurs lignes dont zéro est normal ; deux hors BNC ;
+l'assignation d'équipe). **VERS-Q3** : le scanner juge les upserts (`ignoreDuplicates` admis) ; aucun n'est converti, les quinze comptés :
+scanner seulement — ceux d'un formulaire (informations du dossier, repères de l'Estimation, prévisionnel) attendent VERS-Q1 ; la note
+interne (son `updated_at` tenu par un déclencheur) reste à faire, sa lecture ne rendant pas cette colonne (le type de la lecture et ses
+deux écrivains à changer). Les faux clients de huit fichiers de tests rendent la ligne retirée ; la conversation de l'assistant compte ses
+lignes (`count: 'exact'`), une lecture sans compte heurtant `lecturesPaginees`.
+`misesAJourAvecLeurVersion.test.ts` part de tout pour les trois gestes, exceptions avec raison et nombre, défauts plantés.

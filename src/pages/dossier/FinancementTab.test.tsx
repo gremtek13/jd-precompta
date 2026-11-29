@@ -114,7 +114,10 @@ vi.mock('../../lib/supabase', async () => {
       in: (colonne: string, valeurs: readonly unknown[]) => { predicats.push(predicatIn(colonne, valeurs)); return c },
       or: (expression: string) => { predicats.push(predicatOr(expression)); return c },
       range: (d: number, f: number) => { debut = d; fin = f; return c },
-      maybeSingle: () => (operation === 'update' && table === 'emprunts'
+      // VERS-Q4 : la suppression lit la ligne retirée — aucune quand la base l'a refusée.
+      maybeSingle: () => operation === 'delete'
+        ? Promise.resolve({ data: faux.erreurSuppression ? null : { id: 'retire' }, error: faux.erreurSuppression })
+        : (operation === 'update' && table === 'emprunts'
         ? Promise.resolve((() => {
           // La mise à jour d'un emprunt rend la ligne écrite — aucune quand il a changé depuis la lecture.
           const visee = filtrer(faux.emprunts, predicats)[0]

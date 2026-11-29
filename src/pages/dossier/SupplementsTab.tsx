@@ -11,6 +11,7 @@ import {
 import { lireTout } from '../../lib/lectureComplete'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 
 interface FactureOption { id: string; numero: string | null; tiers_nom: string }
 
@@ -477,7 +478,8 @@ function MouvementsModal({ compte, mouvements, onClose, onChanged }: {
     // d'obtenir le même silence — le défaut déjà payé sur `SuperPdpModal.retirer()`.
     // Et le solde d'un compte courant est TOUJOURS recalculé depuis l'historique complet : une
     // ligne qu'on croit retirée et qui reste est un solde que le cabinet croit faux.
-    const { error } = await supabase.from('mouvements_cca').delete().eq('id', m.id)
+    const { data: retire, error: erreurRetrait } = await supabase.from('mouvements_cca').delete().eq('id', m.id).select('id').maybeSingle()
+    const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
     if (error) {
       setErreur(messageErreur(error, "Ce mouvement n'a pas pu être supprimé."))
       return

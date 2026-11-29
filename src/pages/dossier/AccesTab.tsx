@@ -45,6 +45,7 @@ import { ACHATS_DU_CLIENT_PREVUS } from '../../lib/achatsClient'
 import { TROIS_CASES_EXPORTEES } from '../../lib/troisCasesDeLAcces'
 import { DOSSIER_DU_CABINET_PREVU, etatDuFormulaireDAcces, type EtatDuFormulaireDAcces } from '../../lib/dossierDuCabinet'
 import { useDesignationDuDossier } from '../../lib/dossierDuCabinetLecture'
+import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 
 // Les colonnes d'un accès. « Comptes » (étape C4b) n'est demandée qu'avec sa migration : avant, la colonne n'existe pas.
 // Typée comme la forme la plus longue : drapeau baissé, `droit_comptes` manque à la ligne, et `droitsDeLaLigne` n'en
@@ -458,7 +459,8 @@ export default function AccesTab({ dossierId, dossierNom, codeEmail }: { dossier
     // Le `load()` qui suit montre normalement l'échec (la ligne réapparaît) — sauf quand il échoue
     // pour la MÊME raison, et la liste se vide alors au lieu de garder sa ligne : l'écran dirait
     // « aucun accès » précisément quand l'accès est toujours là.
-    const { error: deleteError } = await supabase.from('memberships').delete().eq('id', row.id)
+    const { data: retire, error: erreurRetrait } = await supabase.from('memberships').delete().eq('id', row.id).select('id').maybeSingle()
+    const deleteError = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
     if (deleteError) {
       setError(messageErreur(deleteError, "L'accès n'a pas pu être retiré."))
       return
