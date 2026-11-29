@@ -514,8 +514,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Préparées le 29/11/2026, derrière leurs drapeaux baissés** : `version_tenue_par_la_base` (VERS-Q1 (A), par l'outil : `updated_at` tenue par la
   base sur cinq tables, `lib/versionTenueParLaBase.ts`, câblée dans la fiche d'une pièce, Financement et Banque) ; `sauvegardes_telechargees`
   (SAUVQ1-Q1 (A), par l'outil, `lib/sauvegardesTelechargees.ts`) ; `purges_de_minimisation` (RGPD5-Q1 et Q2 (A), à coller,
-  `lib/purgesDeMinimisation.ts`) ; RGPD5-Q3 à Q5 et PIECE-Q2 au §5 de RGPD.md ; PIECE-Q1 (A), `receive-email` garde le texte lu (à
-  redéployer) → « VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 ».
+  `lib/purgesDeMinimisation.ts`) ; RGPD5-Q3 à Q5 et PIECE-Q2 au §5 de RGPD.md ; PIECE-Q1 (A), `receive-email` garde le texte lu (déployée
+  le 29/11/2026, v30, au commit `e51fa5c5`) → « VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 ».
 - **En production le 15/11/2026, neuf migrations (218 → 227)**, leurs drapeaux levés : le 468 sur le relevé (PC4Q2-Q1), une
   reprise retient la trésorerie (A8B-Q3), le registre d'une facture reprise part de ce que sa pièce citée a reçu
   (A8Q5Q3-Q2), l'auteur d'une connexion de plateforme (B4RS-Q1 ; `plateforme-agreee` déployée, v14), le
