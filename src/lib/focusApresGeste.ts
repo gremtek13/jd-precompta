@@ -49,3 +49,56 @@ export function useFocusApresGeste<T extends HTMLElement>(enCours: boolean) {
   }, [enCours])
   return conteneur
 }
+
+/** Les conteneurs de fiche qui reçoivent d'abord le focus rendu par un onglet (le panneau de droite, rendu par portail). */
+export const CONTENEUR_DE_FICHE = '[data-focus-apres-geste-conteneur]'
+
+/**
+ * Le crochet d'un ONGLET (Banque, Justificatifs) : il couvre aussi le geste qui ferme ou remonte la fiche, ou dont le bouton vit
+ * hors d'elle (un lot, une ligne du tableau). L'onglet retient le dernier élément focalisé dans son arbre React
+ * (`onFocusCapture`, qui voit aussi les portails) ; dès que cet élément quitte la page et que le focus est perdu, le focus se rend
+ * à la fiche ouverte (`CONTENEUR_DE_FICHE` : son message, sinon son titre), sinon à un élément stable de l'onglet (son message
+ * marqué, son premier titre, sinon l'onglet lui-même). Un focus tenu ailleurs ne se déplace jamais.
+ */
+export function useFocusRenduDansLOnglet<T extends HTMLElement>() {
+  const racine = useRef<T | null>(null)
+  // Le dernier élément focalisé dans l'onglet ou dans une fiche (le panneau de droite vit hors de l'arbre de l'onglet), et s'il a
+  // été désactivé pendant que le focus était perdu (un bouton désactivé le temps du geste rend le focus au document).
+  const dernier = useRef<{ element: Element; desactive: boolean } | null>(null)
+  const noter = (cible: EventTarget | null) => {
+    if (!(cible instanceof Element)) return
+    const dedans = (racine.current?.contains(cible) ?? false) || cible.closest(CONTENEUR_DE_FICHE) !== null
+    dernier.current = dedans ? { element: cible, desactive: false } : null
+  }
+  useEffect(() => {
+    // Le document, et non celui de la racine : l'onglet peut rendre « Chargement… » avant elle, et l'effet ne repasse pas.
+    const doc = typeof document === 'undefined' ? null : document
+    if (!doc || typeof MutationObserver === 'undefined') return
+    const surFocus = (e: FocusEvent) => noter(e.target)
+    doc.addEventListener('focusin', surFocus)
+    // L'instant du dernier geste vu : un bouton de l'onglet ou d'une fiche désactivé (le verrou d'un geste le désactive). Un
+    // geste lancé sans que le focus soit d'abord passé au bouton (un clic de programme) se voit ainsi aussi.
+    let gesteVu = -Infinity
+    const dansLOnglet = (n: Node) => (racine.current?.contains(n) ?? false) || (n instanceof Element && n.closest(CONTENEUR_DE_FICHE) !== null)
+    const surveiller = new MutationObserver((changements) => {
+      for (const c of changements) {
+        if (c.type === 'attributes' && c.target instanceof HTMLButtonElement && c.target.disabled && dansLOnglet(c.target)) gesteVu = Date.now()
+      }
+      const quitte = dernier.current
+      // Désactivé le temps du geste — noté même si le navigateur ne rend le focus au document qu'au rendu suivant.
+      if (quitte && quitte.element.isConnected && quitte.element.matches(':disabled')) quitte.desactive = true
+      if (!focusPerdu(doc) || !racine.current?.isConnected) return
+      // Le focus perdu s'explique par un geste : l'élément focalisé a quitté la page ou a été désactivé, ou un geste vient d'être
+      // vu (dix secondes). Sinon, c'est le choix de l'utilisateur, et rien ne bouge.
+      const parLeFocalise = quitte !== null && (!quitte.element.isConnected || quitte.desactive)
+      if (!parLeFocalise && Date.now() - gesteVu > 10_000) return
+      if (quitte?.element.isConnected && quitte.element.matches(':disabled')) return
+      const fiche = doc.querySelector<HTMLElement>(CONTENEUR_DE_FICHE)
+      rendreLeFocus(fiche ?? racine.current)
+    })
+    surveiller.observe(doc.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled'] })
+    return () => { surveiller.disconnect(); doc.removeEventListener('focusin', surFocus) }
+  }, [])
+  const onFocusCapture = (e: { target: EventTarget | null }) => noter(e.target)
+  return { ref: racine, onFocusCapture }
+}

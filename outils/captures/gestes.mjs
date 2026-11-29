@@ -260,6 +260,11 @@ const GESTES = [
       await doubleClic(fiche.getByRole('button', { name: 'Associer cette échéance', exact: true }))
       await fiche.getByRole('button', { name: 'Annuler le rapprochement', exact: true }).waitFor({ timeout: 10000 })
       await uneSeuleFois(page, n, 'rpc rapprocher_cotisation')
+      // GESTES-Q1 (A) : le focus se juge ici, dans la fiche — le geste finit sur l'onglet Cotisations, où une navigation le rend
+      // au document (d'où son absence de `GESTES_AU_FOCUS_RENDU`).
+      await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 2000 }).catch(() => {
+        throw new Error('le focus est rendu au document après « Associer cette échéance »')
+      })
       // L'échéance relue par l'onglet Cotisations : son versement lu au relevé.
       await page.goto(`${BASE_DU_BANC}#/dossiers/d1/cotisations`)
       await page.getByText('310,00 € (relevé)').first().waitFor({ timeout: 10000 })
@@ -1097,11 +1102,8 @@ const GESTES = [
       const bouton = champ.locator('xpath=following::button[1]')
       await bouton.click()
       await refusDit(page, alertes)
-      // La carte remet à dessein le champ refusé à la valeur RELUE (HausseDuChiffreDAffairesCard.test.tsx, « un refus de la base
-      // se dit, et la valeur relue reste ») : le refus le plus probable dit que la base a changé depuis la lecture. La saisie se
-      // retape, et le bouton se rend (GESTES-Q2).
-      if ((await champ.inputValue()) !== '') throw new Error('le champ refusé ne montre pas la valeur relue')
-      await champ.fill('20')
+      // GESTES-Q2 (A) : la valeur relue n'a pas changé (le faux refuse sans rien écrire) — la saisie reste, et le bouton se rend.
+      if ((await champ.inputValue()) !== '20') throw new Error('le champ refusé n’a pas gardé la saisie, la valeur relue étant inchangée')
       await reclicable(bouton)
     },
   },
@@ -1174,9 +1176,10 @@ const navigateur = await chromium.launch({ executablePath: executable })
 const prefixe = process.env.GESTES ?? ''
 const joues = GESTES.filter((g) => g.nom.startsWith(prefixe))
 // Les gestes des fiches d'un mouvement et d'une pièce, et de la caisse (GESTES-Q1 (A)) : un focus perdu y est une faute.
+// « gestes/echeance-de-cotisation » juge le sien dans la fiche, avant de passer à l'onglet Cotisations.
 const GESTES_AU_FOCUS_RENDU = new Set([
   'gestes/associer-une-piece', 'gestes/affecter-une-categorie', 'gestes/ignorer', 'gestes/toujours-ignorer',
-  'gestes/valider-et-rapprocher', 'gestes/echeance-de-cotisation', 'gestes/ventiler', 'gestes/virement-personnel',
+  'gestes/valider-et-rapprocher', 'gestes/ventiler', 'gestes/virement-personnel',
   'gestes/compte-de-bilan', 'gestes/reglement-groupe', 'gestes/echeance-d-emprunt', 'gestes/ecarter-la-proposition',
   'gestes/mode-de-reglement', 'gestes/valider-une-piece', 'gestes/corriger-un-paiement',
   'gestes/operation-de-caisse', 'gestes/caisse-un-mois', 'gestes/caisse-remplacer',

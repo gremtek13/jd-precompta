@@ -1417,7 +1417,7 @@ export default function FicheMouvement({
   }
 
   return (
-    <div className="fiche-mouvement" ref={conteneurDuFocus}>
+    <div className="fiche-mouvement" ref={conteneurDuFocus} data-focus-apres-geste-conteneur="">
       {/* Pas de sous-titre : le libellé ouvre le corps, en entier — un libellé bancaire est souvent
           long, et l'en-tête le couperait. Répété juste au-dessus, il se lisait deux fois. */}
       <EntetePanneau

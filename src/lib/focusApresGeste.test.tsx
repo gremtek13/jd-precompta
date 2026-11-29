@@ -1,7 +1,7 @@
 import { act, render } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
-import { cibleDuFocus, rendreLeFocus, useFocusApresGeste } from './focusApresGeste'
+import { cibleDuFocus, rendreLeFocus, useFocusApresGeste, useFocusRenduDansLOnglet } from './focusApresGeste'
 
 // GESTES-Q1 (A) : après un geste, le focus PERDU se rend dans le conteneur — son message de résultat, sinon son titre, sinon
 // lui-même ; un focus encore tenu ne bouge jamais. Données FICTIVES.
@@ -52,6 +52,30 @@ describe('le focus rendu après un geste', () => {
     await act(async () => { (getByRole('button', { name: 'fin du geste' }) as HTMLButtonElement).click() })
     expect(document.activeElement).toBe(ailleurs)
     expect(rendreLeFocus(null)).toBe(false)
+  })
+
+  // Le geste qui remonte la fiche (ou dont le bouton vit hors d'elle) : l'onglet rend le focus à la fiche ouverte.
+  it('l’onglet : la fiche remontée après le geste reçoit le focus perdu', async () => {
+    function Onglet() {
+      const [cle, setCle] = useState(1)
+      const [occupe, setOccupe] = useState(false)
+      const onglet = useFocusRenduDansLOnglet<HTMLDivElement>()
+      return (
+        <div ref={onglet.ref} onFocusCapture={onglet.onFocusCapture}>
+          <h2>Banque</h2>
+          <div key={cle} data-focus-apres-geste-conteneur=""><h3>{`Fiche ${cle}`}</h3>
+            <button type="button" disabled={occupe} onClick={() => { setOccupe(true); setTimeout(() => { setOccupe(false); setCle((c) => c + 1) }, 0) }}>Valider</button>
+          </div>
+        </div>
+      )
+    }
+    const { getByRole, findByRole } = render(<Onglet />)
+    const valider = getByRole('button', { name: 'Valider' })
+    valider.focus()
+    await act(async () => { valider.click(); await new Promise((r) => setTimeout(r, 10)) })
+    const titre = await findByRole('heading', { name: 'Fiche 2' })
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)) })
+    expect(document.activeElement).toBe(titre)
   })
 
   it('la cible : le message, sinon le titre, sinon le conteneur', () => {

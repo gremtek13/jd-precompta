@@ -957,7 +957,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       : libelleIssue(propositionAffichee.issue)
 
   return (
-    <div className="fiche-piece" ref={conteneurDuFocus}>
+    <div className="fiche-piece" ref={conteneurDuFocus} data-focus-apres-geste-conteneur="">
       <EntetePanneau
         titre={navigation?.position ?? (piece ? 'Justificatif' : 'Ajouter une pièce')}
         sousTitre={piece ? (tiers.trim() || piece.nom_fichier) : null}
