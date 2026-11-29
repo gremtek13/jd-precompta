@@ -55949,3 +55949,18 @@ joué par les tests (accesseurs sous `vi.mock`, le filtre du plan à ses deux va
 en production : la dérive, 266 fichiers, `e9c37210…` ; l'inventaire, 3 606 objets, `2a7f6b1a…` (34 de plus que 265) ; le socle,
 85, `585debf7…`. `remplacementDesJourneesAssuranceMaladie` sort de la famille « apres » du banc du leurre (24 cas) ; les planchers
 des préparées descendent à 18 fichiers et 34 blocs. Restent ses essais et `rls.sql` (bloc RJ) rejoués en production.
+
+### 29/11/2026 — HR-Q1 EN PRODUCTION (267)
+
+(Agent architecte, le rangement après l'application ; la session a relevé la production.) Sur l'accord du cabinet (HR-Q1-migration
+(A)), `honoraires_restaures_avant_la_designation` a été appliquée par l'outil le 29/11/2026 sous la version `20261129101029` ; la
+ligne d'historique rend `9f8bae90…` (15 181 caractères), celle du fichier, rangé dans l'export sous cette version, texte inchangé ;
+son retour reste dans `supabase/preparees/retour/`. Deux fonctions remplacées (`garder_honoraires_factures`,
+`garder_honoraires_deposes`, ouvertes au seul super-administrateur dans un dossier que la base ne désigne pas encore), aucun objet
+neuf. `HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS` levé : la restauration du dossier du cabinet ne refuse plus une sauvegarde
+qui porte des liens ou des dépôts d'honoraires ; le refus d'avant reste écrit et joué par ses tests (un retour baisse d'abord le
+drapeau, PLAN_DE_REPRISE.md, point 10 ; `sauvegardeDonnees.test.ts` joue les deux états par un accesseur sous `vi.mock`, la
+sauvegarde du dossier du cabinet restaurée avec ses honoraires drapeau levé, refusée rien d'écrit drapeau baissé). Les trois contrôles, égaux dans le dépôt et en production : la dérive, 267 fichiers,
+`45535e96…` ; l'inventaire, 3 606 objets, `2a7f6b1a…` (inchangé) ; le socle, 85, `585debf7…`. Les planchers des préparées
+descendent à 17 fichiers et 32 blocs. Restent `honorairesRestaures.sql` (14 étapes) et `depotDesHonoraires.sql` (68), réplique
+seulement, rejoués sur une copie portée à 267.

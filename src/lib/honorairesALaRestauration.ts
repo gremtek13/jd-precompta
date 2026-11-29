@@ -5,18 +5,18 @@
 // d'aucune : un dossier du cabinet restauré revient sans elle (src/lib/sauvegarde.ts). Or les gardes de `honoraires_factures`
 // et de `honoraires_deposes`, en production depuis le 12/11/2026, exigent pour tout auteur, la restauration comprise, que le
 // dossier de la ligne SOIT le dossier désigné : la restauration du dossier du cabinet s'arrêtait à son premier lien
-// d'honoraires (23514), après avoir écrit le dossier, ses lettres et ses factures. La migration préparée
-// `honoraires_restaures_avant_la_designation` (supabase/preparees/20261128100000_…) ouvre cette porte au seul
-// super-administrateur, comme LM3 pour la fiche liée ; d'ici à son collage, la restauration REFUSE de commencer une
-// sauvegarde qui porte des liens ou des dépôts d'honoraires, rien d'écrit, plutôt que de s'arrêter à eux
-// (PLAN_DE_REPRISE.md, § 5 : elle « refuse tout ce qu'elle ne peut pas faire honnêtement »).
-//
-// Le drapeau se lève dans le commit qui suit le collage de la migration et son export (supabase/schema/).
+// d'honoraires (23514), après avoir écrit le dossier, ses lettres et ses factures. La migration
+// `honoraires_restaures_avant_la_designation` (supabase/schema/20261129101029_…, en production depuis le 29/11/2026, 267, par
+// l'outil) ouvre cette porte au seul super-administrateur, comme LM3 pour la fiche liée ; avant elle, la restauration
+// REFUSAIT de commencer une sauvegarde qui porte des liens ou des dépôts d'honoraires, rien d'écrit, plutôt que de s'arrêter
+// à eux (PLAN_DE_REPRISE.md, § 5 : elle « refuse tout ce qu'elle ne peut pas faire honnêtement »). Ce refus reste écrit et
+// éprouvé (honorairesALaRestauration.test.ts) : un retour arrière (supabase/preparees/retour/20261128100100_…) baisse
+// d'abord le drapeau.
 
-/** La migration `honoraires_restaures_avant_la_designation` est en production. BAISSÉ : préparée, pas appliquée. */
-export const HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS: boolean = false
+/** La migration `honoraires_restaures_avant_la_designation` est en production (267, le 29/11/2026). LEVÉ. */
+export const HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS: boolean = true
 
-/** Les tables dont la garde exige la désignation du dossier du cabinet tant que la migration n'est pas en base. */
+/** Les tables dont la garde exigeait la désignation du dossier du cabinet avant la migration (et l'exige après son retour). */
 export const TABLES_GARDEES_PAR_LA_DESIGNATION: readonly string[] = ['honoraires_factures', 'honoraires_deposes']
 
 /**

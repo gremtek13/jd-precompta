@@ -221,11 +221,13 @@ découvre avant.
    règle : la numérotation reprend du plus haut numéro ou du plus haut code restauré (`src/lib/restaurationInterrompue.ts`).
 10. **La désignation du dossier du cabinet** (`cabinets.dossier_du_cabinet`, ligne 47) : elle est à la ligne du cabinet,
    qu'aucune sauvegarde de dossier ne porte (point 2), et un dossier restauré n'est jamais désigné. Or les gardes de
-   `honoraires_factures` et de `honoraires_deposes` l'exigent pour tout auteur, la restauration comprise : jusqu'au collage
-   de la préparée `supabase/preparees/20261128100000_honoraires_restaures_avant_la_designation.sql` (HR-Q1, relecture du
-   28/11/2026), la restauration REFUSE de commencer une sauvegarde qui porte des liens ou des dépôts d'honoraires
-   (`src/lib/honorairesALaRestauration.ts`). Le dossier du cabinet se restaure donc, d'ici là, sans ses honoraires ; après
-   le collage, il se restaure entier, PUIS se désigne de nouveau (super-administrateur).
+   `honoraires_factures` et de `honoraires_deposes` l'exigeaient pour tout auteur, la restauration comprise. Depuis le
+   29/11/2026, `supabase/schema/20261129101029_honoraires_restaures_avant_la_designation.sql` (267, par l'outil ; HR-Q1,
+   relecture du 28/11/2026) ouvre ces deux gardes au seul super-administrateur : le dossier du cabinet se restaure entier,
+   PUIS se désigne de nouveau (super-administrateur). Si cette migration est défaite (son retour, dans
+   `supabase/preparees/retour/`), baisser d'abord `HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS`
+   (`src/lib/honorairesALaRestauration.ts`) : la restauration REFUSE alors de commencer une sauvegarde qui porte des liens
+   ou des dépôts d'honoraires, et le dossier du cabinet se restaure sans eux.
 11. **Les réglages du tableau de bord pour la double authentification** (premier temps, 06/11/2026) : l'application
    inscrit et vérifie une application d'authentification par `supabase.auth.mfa` (facteur TOTP,
    `src/lib/doubleAuthentificationAppels.ts`) ; les facteurs vivent dans `auth.mfa_factors`, hors du schéma de

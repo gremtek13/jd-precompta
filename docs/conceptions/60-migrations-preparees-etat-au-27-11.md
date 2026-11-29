@@ -210,7 +210,8 @@ Le 28/11/2026, sur une copie de `replique_227` portée à 264 par l'export, chac
 dépendances déclarées (la colonne « Après ») : elle s'applique, et une seconde application se refuse — par sa garde de tête, ou
 pour e6b, qui n'en a pas, par sa colonne déjà là ; 20 après le talon de la réplique (`auth.mfa_factors`, `auth.sessions`,
 `authenticator`), ses 123 restrictives posées ; e7a refuse (REPET-Q1 (B)) ; et `honoraires_restaures_avant_la_designation`
-(HR-Q1, préparée le 28/11/2026, hors du tableau : elle ne remplace que les deux gardes de LM7 et LM8) s'applique aussi. 19 quater
+(HR-Q1, préparée le 28/11/2026, hors du tableau : elle ne remplace que les deux gardes de LM7 et LM8) s'applique aussi ; elle
+est en production depuis le 29/11/2026 (267, par l'outil, HR-Q1-migration (A)), rangée dans l'export sous sa version. 19 quater
 seule sur 264 (sa garde exige le corps que 262 a posé, `a7ebd230…`) : son essai 35/35, sa suppression 7/7, `validationExercice`
 250/250, `paiementsAssuranceMaladie` 66/66 et `periodeDesImportsAssuranceMaladie` 11/11.
 
@@ -250,6 +251,9 @@ touchent. L'inventaire ne nomme que des objets : la version des lignes d'histori
   restent les essais et `rls.sql` rejoués en production.
 - **19 ter c** : accordée le 28/11/2026 (ASSISTQ1-migration (A)), appliquée par l'outil le 29/11/2026, le fichier rangé dans l'export, les
   deux drapeaux levés, `agent-comptable` redéployée (ASSIST1-Q1 à Q3 n'ont pas changé son texte).
+- **`honoraires_restaures_avant_la_designation`** (HR-Q1, hors du tableau) : accordée le 29/11/2026 (HR-Q1-migration (A)),
+  appliquée par l'outil le même jour (267), le fichier rangé dans l'export, `HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS` levé ;
+  restent `honorairesRestaures` et `depotDesHonoraires` rejoués sur une réplique portée à 267.
 - Tranchées le 28/11/2026, toutes (A) : **REPET3-Q1** (19 ter maintenant), **REPET4-Q1** (les trois de 19 ter a à c après 19 ter,
   avant 19 quater et les seize), **NOE4R-migrations**, **SECU4Q2-migration** et **MCBR2Q2-migration** — 19 ter, 19 ter a et
   19 ter b en production le soir même (262 à 264).

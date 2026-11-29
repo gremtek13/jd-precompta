@@ -501,8 +501,8 @@ export function auGrapheDuDossierDuCabinet(r: Relation, prevu: boolean): boolean
 // factures qu'elle cite ; son chemin, direct ; sa clé, la commune. La restauration la réinsère par la porte que sa policy
 // ouvre au super-administrateur, et sa garde accepte l'histoire telle qu'écrite — un lien d'une facture créditée en entier
 // à côté de celui qui facture de nouveau sa période — mais pas dans un dossier que la base d'arrivée ne désigne pas encore,
-// le cas de toute restauration du dossier du cabinet : jusqu'à la préparée `honoraires_restaures_avant_la_designation`, la
-// restauration refuse de commencer (HR-Q1, src/lib/honorairesALaRestauration.ts). sauvegardeHonorairesFactures.test.ts
+// le cas de toute restauration du dossier du cabinet : jusqu'à `honoraires_restaures_avant_la_designation` (en production depuis le 29/11/2026, 267), la
+// restauration refusait de commencer (HR-Q1, src/lib/honorairesALaRestauration.ts). sauvegardeHonorairesFactures.test.ts
 // éprouve les deux plans.
 export const TABLES_DES_HONORAIRES_FACTURES: readonly string[] = ['honoraires_factures']
 

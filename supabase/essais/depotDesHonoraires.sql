@@ -283,7 +283,7 @@ begin
   r := pg_temp.essayer(super, format('insert into honoraires_deposes (dossier_id, facture_id, depot, dossier_client_id, piece_id, empreinte, auteur) values (%L, %L, 1, %L, gen_random_uuid(), %L, %L) returning 1', k, fb, c, e4, super));
   perform pg_temp.noter(46, 'la restauration : pas un brouillon', '23514:Seule une facture ou un avoir validé du dossier du cabinet se dépose chez le client.', r);
   r := pg_temp.essayer(super, format('insert into honoraires_deposes (dossier_id, facture_id, depot, dossier_client_id, piece_id, empreinte, auteur) values (%L, %L, 1, %L, gen_random_uuid(), %L, %L) returning 1', c, f2, c, e4, super));
-  -- HR-Q1 (la préparée `honoraires_restaures_avant_la_designation`) : la restauration ne juge plus la désignation, que la
+  -- HR-Q1 (`honoraires_restaures_avant_la_designation`, en production depuis le 29/11/2026, 267) : la restauration ne juge plus la désignation, que la
   -- base d'arrivée n'a pas encore ; la facture d'un autre dossier se refuse alors au rang suivant (honorairesRestaures.sql).
   perform pg_temp.noter(47, 'la restauration : depuis le dossier de la facture seul',
     case when (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p where p.oid = 'public.garder_honoraires_deposes()'::regprocedure)

@@ -725,7 +725,10 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   son dossier, sans identité à elle (`fiche_liee_au_dossier_du_client`, `FICHES_LIEES_PREVUES`) ; LM5-Q2, les missions d'un client lues sans ses honoraires par qui suit son dossier
   (`missions_du_client`, `MISSIONS_DU_CLIENT_PREVUES`) → « LA SÉANCE DE COLLAGE DU 12/11/2026 » ; LM6, les lettres au client et R7 déduite, préparée le 12/11/2026 APRÈS B1 et LM4 (`lettres_du_client`, son drapeau baissé) → « LM6 : LES LETTRES DE MISSION DANS L'ESPACE CLIENT (LIGNE 47) », « LM1 : LE DOSSIER DU CABINET, EN BASE », « LM4 : LES LETTRES
   DE MISSION ET LEURS VERSIONS FIGÉES, EN BASE », « LM8 : LA FACTURE D'HONORAIRES DÉPOSÉE CHEZ LE CLIENT, EN BASE », « LM3 : LA
-  FICHE DE FACTURATION D'UN CLIENT DU CABINET, LIÉE À SON DOSSIER ».
+  FICHE DE FACTURATION D'UN CLIENT DU CABINET, LIÉE À SON DOSSIER ». Le dossier du cabinet se restaure avec ses honoraires
+  avant d'être désigné de nouveau : les deux gardes ouvertes au seul super-administrateur, en production depuis le 29/11/2026
+  (267, par l'outil ; `honoraires_restaures_avant_la_designation`, HR-Q1, `HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS`
+  levé) → « HR-Q1 EN PRODUCTION (267) ».
 - **Le départ d'un client** (ligne 44, INAL5, INAL-Q6) : `depart_du_client` préparée le 11/11/2026, à coller — les paquets
   d'archive téléchargés, la conservation dix ans posée et levée par le chef, la suppression gardée ; `DEPART_DU_CLIENT_PREVU`
   baissé ; le paquet d'archive porte aussi la piste d'audit et le PDF de la 2035 (INAL3c, 12/11/2026) ; INAL6 (ligne 20.65), la
