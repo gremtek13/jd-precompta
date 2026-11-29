@@ -2,8 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { definitionsSql } from '../test/schema'
 import {
-  HONORAIRES_FACTURES_PREVUS, REFUS_DE_LA_FACTURATION, TAUX_DES_HONORAIRES, centimesAuProrata, designationDeLElement,
-  factureCrediteeEnEntier, joursDeVigueur, joursDuProrata, lettreEnVigueurLe, lienQuiCouvre, motsDuRefusDeLaFacturation,
+  HONORAIRES_FACTURES_PREVUS, REFUS_DE_LA_FACTURATION, TAUX_DES_HONORAIRES, UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE, centimesAuProrata,
+  designationDeLElement, factureCrediteeEnEntier, joursDeVigueur, joursFacturesApresLaFin, joursDuProrata, lettreEnVigueurLe, lienQuiCouvre, motsDuRefusDeLaFacturation,
   periodeCivile, periodeDeForfaitValide, periodeDeTacheValide, periodesAFacturer, periodesDuForfait, refusDeLElement,
   refusDeLaDemande, totauxDuBrouillon,
   type FactureDuCabinet, type LettreAFacturer, type LienDHonoraires, type LigneDHonoraires,
@@ -401,5 +401,88 @@ describe('le prorata au jour près (LM7-Q4 (C))', () => {
     for (const p of lus) expect(ESSAI, p.designation).toContain(p.designation)
     expect(designationDeLElement(H5[0], '2026-01-31', '2026-01-31')).toBe('Tenue au prorata — janvier 2026, le 31/01/2026 (1 jour sur 31)')
     expect(designationDeLElement(H5[1], '2026-02-16', '2026-03-31')).toBe('Social au prorata — 1er trimestre 2026, du 16/02/2026 au 31/03/2026 (44 jours sur 90)')
+  })
+})
+
+// UN JOUR DE FORFAIT SE FACTURE UNE SEULE FOIS POUR TOUTE LA CHAÎNE (LM7R-Q1 (A), 29/11/2026) : le module tient la règle neuve
+// dès aujourd'hui (l'écran plus strict que la base) ; la préparée `un_jour_de_forfait_pour_toute_la_chaine` la pose dans la
+// garde, et le drapeau dit si elle est dans l'export. Le jeu de supabase/essais/honorairesDeLaChaine.sql, en mémoire : L7 (C7,
+// un forfait mensuel de 150 €) et son avenant L7B, d'effet au 01/04/2026 (un trimestriel de 450 €, un mensuel de 150 €).
+const PREPAREE_CHAINE = leFichier(/^\d{14}_un_jour_de_forfait_pour_toute_la_chaine\.sql$/, ['../../supabase/preparees/', '../../supabase/schema/'])
+const RETOUR_CHAINE = leFichier(/^\d{14}_retour_un_jour_de_forfait_pour_toute_la_chaine\.sql$/, ['../../supabase/preparees/retour/'])
+const ESSAI_CHAINE = readFileSync(new URL('../../supabase/essais/honorairesDeLaChaine.sql', import.meta.url), 'utf8')
+const L7 = lettre('L7', { dossier_client_id: 'C7', honoraires: [{ forme: 'forfait', libelle: 'Tenue mensuelle', montant_ht: 150, periodicite: 'mois' }] })
+const L7B = lettre('L7B', { dossier_client_id: 'C7', remplace_id: 'L7', date_effet: '2026-04-01', acceptee_le: '2026-05-10', fin_initiale: '2027-03-31',
+  honoraires: [{ forme: 'forfait', libelle: 'Tenue trimestrielle (avenant)', montant_ht: 450, periodicite: 'trimestre' },
+    { forme: 'forfait', libelle: 'Social mensuel (avenant)', montant_ht: 150, periodicite: 'mois' }] })
+
+describe('un jour de forfait se facture une fois pour toute la chaîne des versions (LM7R-Q1 (A))', () => {
+  it('le drapeau suit l’export ; la préparée ôte la comparaison des périodicités, et elle seule, sur le corps de HR-Q1', () => {
+    const exportee = readdirSync(new URL('../../supabase/schema/', import.meta.url)).some((n) => /^\d{14}_un_jour_de_forfait_pour_toute_la_chaine\.sql$/.test(n))
+    expect(UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE).toBe(exportee)
+    const garde = definitionsSql('garder_honoraires_factures', [{ chemin: 'chaine', texte: PREPAREE_CHAINE }])
+    expect(garde).toHaveLength(1)
+    expect(garde[0].definition).toContain("when 'forfait' then true")
+    expect(garde[0].definition).not.toContain("->> 'periodicite' = v_ligne ->> 'periodicite'")
+    expect(garde[0].definition).toContain('and not public.is_super_admin()')
+    // La garde de tête part du corps de HR-Q1, celle de fin vérifie le corps posé ; le retour rend le premier.
+    for (const md5 of ['4163f6b990755e54af3d917b52739be9', '55c6c5f76b737f9d84d896043390b095']) {
+      expect(PREPAREE_CHAINE, md5).toContain(md5)
+      expect(RETOUR_CHAINE, md5).toContain(md5)
+    }
+    // Rien ne se détruit : aucune instruction drop, truncate ni delete (le « DELETE » de la garde n'est que son tg_op).
+    expect(PREPAREE_CHAINE).not.toMatch(/^\s*(drop|truncate|delete\s+from)\b/im)
+    expect(ESSAI_CHAINE).toContain("= '55c6c5f76b737f9d84d896043390b095'")
+  })
+
+  it('le trimestre de l’avenant qui couvre un mois facturé en mensuel se refuse ; mai, juillet et mars non (les étapes 3 à 7)', () => {
+    const lettres = [L7, L7B]
+    const factures = [facture('F7', 180, { statut: 'brouillon' })]
+    const liens = [lien('F7', 'L7', 1, '2026-04-01', '2026-04-30')]
+    expect(lienQuiCouvre(el('L7B', 1, '2026-04-01', '2026-06-30'), lettres, liens, factures, [])).not.toBeNull()
+    expect(refusDeLElement(el('L7B', 1, '2026-04-01', '2026-06-30'), lettres, liens, factures, [], AUJOURDHUI)).toBe('dejaFacturee')
+    expect(lienQuiCouvre(el('L7B', 2, '2026-04-01', '2026-04-30'), lettres, liens, factures, [])).not.toBeNull()
+    expect(lienQuiCouvre(el('L7B', 2, '2026-05-01', '2026-05-31'), lettres, liens, factures, [])).toBeNull()
+    expect(lienQuiCouvre(el('L7B', 1, '2026-07-01', '2026-09-30'), lettres, liens, factures, [])).toBeNull()
+    expect(lienQuiCouvre(el('L7', 1, '2026-03-01', '2026-03-31'), lettres, liens, factures, [])).toBeNull()
+    // La carte ne propose pas le deuxième trimestre ; le troisième, si.
+    const proposes = periodesAFacturer(lettres, liens, factures, [], AUJOURDHUI, 'echu').filter((p) => p.lettre_id === 'L7B' && p.ligne === 1)
+    expect(proposes.map((p) => p.periode_debut)).toEqual(['2026-07-01'])
+    // Le brouillon supprimé (le lien parti), ou la facture créditée en entier, rend le trimestre.
+    expect(lienQuiCouvre(el('L7B', 1, '2026-04-01', '2026-06-30'), lettres, [], factures, [])).toBeNull()
+    const creditee = [facture('F7', 180), avoir('A7', 'F7', 180)]
+    expect(lienQuiCouvre(el('L7B', 1, '2026-04-01', '2026-06-30'), lettres, liens, creditee, [])).toBeNull()
+  })
+
+  it('deux lignes d’une même version restent indépendantes ; une tâche garde son livrable', () => {
+    const factures = [facture('F8', 360)]
+    // L1 : le forfait mensuel et le trimestriel de la même lettre se facturent l'un et l'autre sur avril.
+    const liens = [lien('F8', 'L1', 1, '2026-04-01', '2026-04-30')]
+    expect(lienQuiCouvre(el('L1', 3, '2026-04-01', '2026-06-30'), [L1], liens, factures, [])).toBeNull()
+    // L'avenant L1B : sa 2035 bute sur la 2035 de L1, son conseil (« autre ») jamais.
+    const taches = [lien('F8', 'L1', 2, '2026-01-01', '2026-12-31'), lien('F8', 'L1', 4, '2026-01-01', '2026-12-31')]
+    expect(lienQuiCouvre(el('L1B', 2, '2026-01-01', '2026-12-31'), [L1, L1B], taches, factures, [])).not.toBeNull()
+    expect(lienQuiCouvre(el('L1B', 3, '2026-01-01', '2026-12-31'), [L1, L1B], taches, factures, [])).toBeNull()
+  })
+})
+
+// LES JOURS FACTURÉS APRÈS LA FIN DE LA LETTRE (LM7R-Q2 (A), 29/11/2026) : une attention, rien de bloqué.
+describe('les jours facturés après la fin de la lettre (LM7R-Q2 (A))', () => {
+  it('une résiliation dans une période facturée : les jours d’après la fin, tant que la facture n’est pas créditée en entier', () => {
+    const annuel = lettre('L9', { dossier_client_id: 'C9', fin_au: '2026-03-15', retiree_le: '2026-03-01',
+      honoraires: [{ forme: 'forfait', libelle: 'Forfait annuel', montant_ht: 1200, periodicite: 'annee' }, H1[1]] })
+    const lettres = [annuel]
+    const l = lien('F9', 'L9', 1, '2026-01-01', '2026-12-31')
+    expect(joursFacturesApresLaFin(l, lettres, [facture('F9', 1440)], [])).toEqual({ du: '2026-03-16', au: '2026-12-31', finDeLaLettre: '2026-03-15' })
+    expect(joursFacturesApresLaFin(l, lettres, [facture('F9', 1440), avoir('A9', 'F9', 1440)], [])).toBeNull()
+    // Un avoir partiel la laisse dite.
+    expect(joursFacturesApresLaFin(l, lettres, [facture('F9', 1440), avoir('A9', 'F9', 100)], [])).not.toBeNull()
+    // Une période qui finit avec la lettre, ou une tâche, ne dit rien.
+    expect(joursFacturesApresLaFin(lien('F9', 'L9', 1, '2026-01-01', '2026-03-15'), lettres, [facture('F9', 1440)], [])).toBeNull()
+    expect(joursFacturesApresLaFin(lien('F9', 'L9', 2, '2026-01-01', '2026-12-31'), lettres, [facture('F9', 1440)], [])).toBeNull()
+    // Une lettre sans fin ne dit rien ; un avenant posé ensuite, si : L7 finit au 31/03 sous L7B.
+    expect(joursFacturesApresLaFin(lien('F9', 'L1', 1, '2026-04-01', '2026-04-30'), [L1], [facture('F9', 180)], [])).toBeNull()
+    expect(joursFacturesApresLaFin(lien('F7', 'L7', 1, '2026-04-01', '2026-04-30'), [L7, L7B], [facture('F7', 180)], []))
+      .toEqual({ du: '2026-04-01', au: '2026-04-30', finDeLaLettre: '2026-03-31' })
   })
 })

@@ -55977,3 +55977,18 @@ l'appel qui porte l'horloge de la fonction à 121 s n'est suivi d'aucun autre (5
 le modèle factice avance l'horloge (`avanceMs`). Une mutation (le seuil à 1 000 s, puis à 100 s) fait virer un scénario chaque
 fois. `agent-comptable` à redéployer.
 
+### 29/11/2026 — LM7R-Q1 ET LM7R-Q2 : UN JOUR DE FORFAIT FACTURÉ UNE FOIS POUR TOUTE LA CHAÎNE, ET LES JOURS APRÈS LA FIN DITS
+
+(Agent architecte ; rien en production ; une copie de `replique_227` portée à 267 — l'export, puis HR-Q1 sous `20261129101029` —,
+supprimée.) LM7R-Q1 (A) : d'une autre version de la même lettre, TOUT forfait actif qui couvre un jour bloque, quelle que soit sa
+périodicité. Le module (`lienQuiCouvre`) la tient dès aujourd'hui, l'écran plus strict que la base ; la préparée
+`20261129120000_un_jour_de_forfait_pour_toute_la_chaine` (par l'outil) remplace la seule garde des liens, du corps de HR-Q1
+(`4163f6b9…`, vérifié en tête) au corps `55c6c5f7…` (vérifié en fin), son retour en 20261129120100 ; `UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE`
+baissé dit seulement si la base la tient. Sur la réplique, l'essai neuf `honorairesDeLaChaine.sql` (11 étapes) constate le défaut
+sans elle (le trimestre d'un avenant d'effet au 1er avril se facture sur un avril facturé en mensuel), le corrige avec elle, et son
+retour rend l'état d'avant ; `honorairesFactures.sql` 75/75, `depotDesHonoraires.sql` 68/68, `honorairesRestaures.sql` 14/14 (son
+test de HR-Q1 accepte désormais les deux corps), `rls.sql` 303 invariants, 0 en faute, 182 mutations sur 182. Reste, à la lettre de
+(A) : deux forfaits DIFFÉRENTS d'une lettre (une tenue mensuelle et un forfait annuel) se bloquent aussi d'une version à l'autre
+quand l'une a facturé hors de sa vigueur, jusqu'à l'avoir total (LM7RQ1-Q1). LM7R-Q2 (A) : `joursFacturesApresLaFin` (un forfait
+actif qui couvre des jours après la fin de sa lettre — résiliation, avenant, fin sans reconduction) ; la carte « À facturer » le
+dit sous la lettre, hors du repli, en nommant la facture, les jours et le remède (`motsDesJoursApresLaFin`), rien de bloqué.

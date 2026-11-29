@@ -215,4 +215,13 @@ describe('drapeau levé', () => {
     expect(texte()).toContain('Redevenue à facturer : la facture F2026-0007 a été créditée en entier par un avoir.')
     expect(texte()).toContain('créditée en entier par un avoir : à facturer de nouveau')
   })
+
+  it('une période facturée après la fin de la lettre se dit, hors du repli, sans rien retenir (LM7R-Q2 (A))', () => {
+    etat.lecture = { ...(lue([{ facture_id: 'f1', lettre_id: 'l1', ligne: 1, periode_debut: '2026-10-01', periode_fin: '2026-10-31', facturation: 1 }]) as Extract<LectureDesHonoraires, { etat: 'lue' }>),
+      lettres: [{ ...lettre, fin_au: '2026-10-15', retiree_le: '2026-10-10' }] }
+    render(carte(lues(null, [factureFigee({ id: 'f1', dossier_id: K, montant_ttc: 180, numero: 'F2026-0007' })])))
+    const alerte = screen.getByText(/^La facture F2026-0007 facture du 16\/10\/2026 au 31\/10\/2026, après la fin de la lettre au 15\/10\/2026/)
+    expect(alerte.closest('details')).toBeNull()
+    expect(texte()).toContain('un avoir de ces jours est à faire.')
+  })
 })

@@ -28,6 +28,14 @@ import { prorataArrondi } from './ventesFacturees'
  *  Baissé, l'état d'avant, que les tests jouent encore : rien ne se lit. */
 export const HONORAIRES_FACTURES_PREVUS: boolean = true
 
+/** UN JOUR DE FORFAIT SE FACTURE UNE FOIS POUR TOUTE LA CHAÎNE DES VERSIONS (LM7R-Q1 (A), 29/11/2026) : la garde de la base
+ *  ne compare encore, d'une version à l'autre, que les forfaits de même périodicité ; la préparée
+ *  `un_jour_de_forfait_pour_toute_la_chaine` (supabase/preparees/20261129120000_…) l'étend à tout forfait. Ce module dit la
+ *  règle neuve dès aujourd'hui — l'écran plus strict que la base, qui ne propose ni n'accepte au clic ce que la garde neuve
+ *  refusera —, et ce drapeau dit seulement si la base la tient : baissé tant que la migration n'est pas dans
+ *  supabase/schema/, levé le jour où elle y entre (honorairesAFacturer.test.ts confronte alors le module au corps exporté). */
+export const UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE: boolean = false
+
 /** Les taux que `facturer_honoraires` accepte : 20 %, 8,5 % (Guadeloupe, Martinique, La Réunion), nul (franchise). */
 export const TAUX_DES_HONORAIRES: readonly number[] = [20, 8.5, 0]
 
@@ -230,6 +238,25 @@ export function joursDeVigueur(lettre: LettreLue, lettres: readonly LettreLue[])
   return fin !== null && fin < lettre.date_effet ? null : { debut: lettre.date_effet, fin }
 }
 
+/**
+ * LES JOURS FACTURÉS APRÈS LA FIN DE LA LETTRE (LM7R-Q2 (A), 29/11/2026 : une attention, rien de bloqué). Un forfait facturé à
+ * échoir, ou avant une résiliation, un avenant ou la fin d'une première période sans reconduction posés ensuite, couvre des
+ * jours où sa lettre n'est plus en vigueur (`retirer_lettre_de_mission` ne regarde pas ce qui est facturé) : ces jours, du
+ * lendemain de la fin au dernier jour du lien, quand le lien est ACTIF (sa facture n'est pas créditée en entier) ; null
+ * sinon, et pour une tâche, dont la période n'est pas faite de jours de vigueur.
+ */
+export function joursFacturesApresLaFin(
+  lien: LienDHonoraires, lettres: readonly LettreAFacturer[], factures: readonly FactureDuCabinet[], avoirsRepris: readonly AvoirRepris[],
+): { du: string; au: string; finDeLaLettre: string } | null {
+  const lettre = lettres.find((l) => l.id === lien.lettre_id)
+  if (!lettre || lettre.honoraires[lien.ligne - 1]?.forme !== 'forfait') return null
+  const vigueur = joursDeVigueur(lettre, lettres)
+  if (vigueur === null || vigueur.fin === null || lien.periode_fin <= vigueur.fin) return null
+  if (factureCrediteeEnEntier(lien.facture_id, factures, avoirsRepris)) return null
+  const lendemain = jourDecale(vigueur.fin, 1)
+  return { du: lien.periode_debut > lendemain ? lien.periode_debut : lendemain, au: lien.periode_fin, finDeLaLettre: vigueur.fin }
+}
+
 /** `facture_creditee_en_entier` : validée ou reprise, d'un TTC positif, que ses avoirs — ceux qu'elle origine et ceux
  *  qu'une reprise cite — atteignent. Un brouillon ne l'est jamais. En centimes entiers. */
 export function factureCrediteeEnEntier(factureId: string, factures: readonly FactureDuCabinet[], avoirsRepris: readonly AvoirRepris[]): boolean {
@@ -257,8 +284,9 @@ export function racine(lettreId: string, lettres: readonly LettreLue[]): string 
 }
 
 /** Le lien ACTIF qui couvre déjà cette période — pour un forfait, l'un de ses jours —, comme la garde le cherche : la même
- *  ligne de la même lettre, ou, d'une autre version de la même lettre, une ligne de même forme et de même périodicité
- *  (forfait) ou de même livrable (tâche, sauf « autre ») ; sa facture n'est pas créditée en entier. */
+ *  ligne de la même lettre, ou, d'une autre version de la même lettre, TOUT forfait, quelle que soit sa périodicité
+ *  (LM7R-Q1 (A) : un jour de forfait se facture une fois pour toute la chaîne ; une ligne n'a pas d'identité d'une version à
+ *  l'autre), ou une tâche de même livrable (sauf « autre ») ; sa facture n'est pas créditée en entier. */
 export function lienQuiCouvre(
   element: { lettre_id: string; ligne: number; periode_debut: string; periode_fin: string },
   lettres: readonly LettreAFacturer[], liens: readonly LienDHonoraires[], factures: readonly FactureDuCabinet[],
@@ -280,7 +308,7 @@ export function lienQuiCouvre(
     const sa = autre?.honoraires[h.ligne - 1]
     if (!autre || !sa || autre.dossier_client_id !== lettre.dossier_client_id || racine(autre.id, lettres) !== sienne) return false
     if (sa.forme !== ligne.forme) return false
-    return ligne.forme === 'forfait' ? sa.periodicite === ligne.periodicite : sa.livrable === ligne.livrable && ligne.livrable !== 'autre'
+    return ligne.forme === 'forfait' ? true : sa.livrable === ligne.livrable && ligne.livrable !== 'autre'
   }) ?? null
 }
 
