@@ -25,7 +25,7 @@ import { banquesDuDossier } from './banqueDuMouvement'
 const SANS_LETTRAGE: ReadonlyMap<string, LettrageDeLigne> = new Map()
 
 // Sans registre : la plupart de ces cas n'ont pas de dotation, donc rien à y chercher.
-const SANS_REGISTRE: RegistreAudit = { immobilisations: [], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } }
+const SANS_REGISTRE: RegistreAudit = { ouverture: null, immobilisations: [], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } }
 
 const TRESORERIE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }
 
@@ -523,7 +523,7 @@ describe('pisteAudit — les dotations aux amortissements', () => {
   it('donnent le tableau d’amortissement pour justificatif, et la facture d’acquisition pour preuve', () => {
     // La facture elle-même reste une ligne à part — un justificatif qu'aucune écriture ne cite tant que
     // l'acquisition ne s'écrit pas (ligne 26.6, étape b3).
-    const lignes = pisteAudit([dotation()], [facture], [], [], { immobilisations: [ordinateur], factures: [facture], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })
+    const lignes = pisteAudit([dotation()], [facture], [], [], { ouverture: null, immobilisations: [ordinateur], factures: [facture], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })
     expect(lignes.map((l) => [l.ecritureId, l.manque])).toEqual([[null, ['écriture']], ['dot-d', []]])
     const ligne = lignes.find((l) => l.ecritureId === 'dot-d')!
     expect([ligne.pieceFichier, ligne.pieceEmpreinte, ligne.pieceTiers, ligne.pieceDate, ligne.mouvementDate, ligne.manque]).toEqual([
@@ -532,12 +532,23 @@ describe('pisteAudit — les dotations aux amortissements', () => {
   })
 
   it('disent la facture d’acquisition manquante quand le bien l’a perdue', () => {
-    const [ligne] = pisteAudit([dotation()], [], [], [], { immobilisations: [{ ...ordinateur, piece_id: null }], factures: [facture], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })
+    const [ligne] = pisteAudit([dotation()], [], [], [], { ouverture: null, immobilisations: [{ ...ordinateur, piece_id: null }], factures: [facture], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })
     expect([ligne.pieceFichier, ligne.pieceEmpreinte, ligne.manque]).toEqual(["Tableau d'amortissement : Ordinateur", null, ['facture d’acquisition']])
   })
 
+  // IMMO-Q2 : un bien acquis avant l'ouverture du dossier s'inscrit sans pièce, la balance reprise portant sa valeur. Sa
+  // dotation ne manque d'aucune facture — la troisième passe de la répétition (repetitionDUneAnnee3.test.ts) la disait rompue.
+  it('ne disent rien manquer à la dotation d’un bien repris sans pièce, acquis avant l’ouverture du dossier', () => {
+    const repris = { ...ordinateur, piece_id: null, date_acquisition: '2022-03-01' }
+    const piste = (ouverture: string | null) => pisteAudit([dotation()], [], [], [], { ...SANS_REGISTRE, ouverture, immobilisations: [repris] })[0]
+    expect([piste('2025-01-01').pieceFichier, piste('2025-01-01').manque]).toEqual(["Tableau d'amortissement : Ordinateur — bien repris à l’ouverture du 01/01/2025", []])
+    // Sans ouverture (un dossier né dans l'application), ou acquis depuis l'ouverture : la facture manque, comme hier.
+    expect(piste(null).manque).toEqual(['facture d’acquisition'])
+    expect(piste('2022-01-01').manque).toEqual(['facture d’acquisition'])
+  })
+
   it('distinguent un lien rompu d’une ligne absente du jeu chargé', () => {
-    expect(pisteAudit([dotation()], [], [], [], { immobilisations: [ordinateur], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })[0].manque)
+    expect(pisteAudit([dotation()], [], [], [], { ouverture: null, immobilisations: [ordinateur], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })[0].manque)
       .toEqual(['facture d’acquisition hors du jeu chargé'])
     expect(pisteAudit([dotation()], [], [], [], SANS_REGISTRE)[0].manque).toEqual(['bien hors du jeu chargé'])
   })
@@ -545,7 +556,7 @@ describe('pisteAudit — les dotations aux amortissements', () => {
   it('trouvent la facture d’un bien acheté un autre exercice, sans la compter parmi les justificatifs de celui-ci', () => {
     // Le défaut que le registre corrige : cherchée parmi les pièces de l'EXERCICE, la facture d'un bien de 2025
     // manquait à chacune de ses dotations suivantes. Elle n'est pas pour autant un justificatif de 2026.
-    const lignes = pisteAudit([dotation()], [], [], [], { immobilisations: [ordinateur], factures: [facture], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })
+    const lignes = pisteAudit([dotation()], [], [], [], { ouverture: null, immobilisations: [ordinateur], factures: [facture], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })
     expect(lignes.map((l) => [l.ecritureId, l.pieceFichier, l.manque])).toEqual([
       ['dot-d', "Tableau d'amortissement : Ordinateur — facture : Pièce déposée le 10/03/2026, empreinte ffffffff", []],
     ])
@@ -575,7 +586,7 @@ describe('pisteAudit — les forfaits kilométriques', () => {
   })
 
   it('donnent le barème, le véhicule et le kilométrage pour justificatif, sans empreinte', () => {
-    const [ligne] = pisteAudit([forfait()], [], [], [], { immobilisations: [], factures: [], vehicules: [zoe], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })
+    const [ligne] = pisteAudit([forfait()], [], [], [], { ouverture: null, immobilisations: [], factures: [], vehicules: [zoe], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })
     expect([ligne.pieceFichier, ligne.pieceEmpreinte, ligne.pieceDate, ligne.pieceId, ligne.mouvementDate, ligne.manque]).toEqual([
       'Barème kilométrique 2026 : Zoé, 20\u202f000 km professionnels', null, '2026-12-31', null, null, [],
     ])

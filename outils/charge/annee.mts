@@ -203,6 +203,7 @@ function mesurer(k: number): Map<string, number | string> {
     const etatsCalcules = etatsDesVentes()
     t('FEC (numérotation et format)', () => formaterFec(numeroterFec(brouillon, a.pieces, CATEGORIES, [], MODELE, a.lignes, a.compositionDesVentes, operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, a.libres), new Map(), MODELE.mode))
     t('piste d\'audit', () => pisteAudit(brouillon, a.pieces, a.lignes, [], {
+      ouverture: null,
       immobilisations: a.immobilisations, factures: a.pieces, vehicules: [], caisse: operationsDeCaisse, plan: PLAN, banques: BANQUES,
       ventes: { ecritures: a.compositionDesVentes, factures: a.factures, encaissements: a.encaissements, exemplaires: [], transmissions: [], piecesCitees: AUCUNE_PIECE_CITEE },
       ecrituresLibres: a.libres,

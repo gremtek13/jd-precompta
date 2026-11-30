@@ -63,7 +63,7 @@ describe('la piste d’audit', () => {
   })
   it('la ligne d’un 512 propre sans mouvement manque de son mouvement bancaire', () => {
     const registre = (banques: BanquesDuDossier) => ({
-      immobilisations: [], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques,
+      ouverture: null, immobilisations: [], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques,
     })
     expect(pisteAudit([sansMouvement], [], [], [], registre(PAR_COMPTE))[0].manque).toContain('mouvement bancaire')
     expect(pisteAudit([sansMouvement], [], [], [], registre(ROLE))[0].manque).not.toContain('mouvement bancaire')

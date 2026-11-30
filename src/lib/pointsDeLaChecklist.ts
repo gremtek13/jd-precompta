@@ -1,7 +1,7 @@
 import { analyserEcritures, ecrituresSansObjet, piecesAComptabiliser } from './ecritures'
 import { estOuvert, MODULE_DE_L_ONGLET, type Module, type ModuleOptionnel } from './modulesDuCabinet'
 import { banquesDuDossier } from './banqueDuMouvement'
-import { detailDesNotesRapprochees, LIBELLE_NOTES_RAPPROCHEES, notesDeFraisRapprochees } from './noteDeFraisEnTresorerie'
+import { detailDesNotesRapprochees, horsDesNotesDeLExploitant, LIBELLE_NOTES_RAPPROCHEES, notesDeFraisRapprochees } from './noteDeFraisEnTresorerie'
 import {
   detailDesJustificatifsARanger, justificatifsARanger, LIBELLE_JUSTIFICATIFS_A_RANGER, type NotesDeFraisDesControles,
 } from './notesDeFraisEnComptabilite'
@@ -661,8 +661,12 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // Ni l'exemplaire d'une facture source (étape VF6a) : il ne se règle pas, sa facture s'encaisse — l'envoyer chercher dans
   // le relevé mènerait à le rapprocher, ce que G4 (VF6b) refusera.
   // Une caisse lue en partie le tait aussi : une pièce payée en espèces n'a, par construction, aucun mouvement du relevé.
+  // Ni, en trésorerie, la note de frais de l'exploitant (L1, lib/noteDeFraisEnTresorerie.ts) : elle compte à sa date, face au
+  // compte de l'exploitant, et ne justifie aucun mouvement — une note jamais remboursée, ou remboursée l'année suivante,
+  // n'a pas de montant à trouver dans le relevé, et ce point en erreur la disait « suspecte » (la troisième passe de la
+  // répétition, src/lib/repetitionDUneAnnee3.test.ts).
   const montantSuspect = paiementsDeLaCaisseInconnus ? [] : piecesMontantIntrouvableEnBanque(
-    validesQuiComptent.filter((p) => !piecesRapprocheesIds.has(p.id) && !lettreesALaMain.has(p.id)),
+    horsDesNotesDeLExploitant(validesQuiComptent, modele.mode).filter((p) => !piecesRapprocheesIds.has(p.id) && !lettreesALaMain.has(p.id)),
     lignes,
   )
 

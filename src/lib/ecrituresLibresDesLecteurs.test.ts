@@ -227,6 +227,7 @@ describe('le FEC : une écriture par écriture libre et par date, au journal OD,
 })
 
 const registre = (libres?: EcrituresLibresDesExports): RegistreAudit => ({
+  ouverture: null,
   immobilisations: [], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES,
   plan: PLAN_PAR_DEFAUT, banques: ROLE, ...(libres === undefined ? {} : { ecrituresLibres: libres }),
 })

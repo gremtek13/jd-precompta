@@ -346,6 +346,7 @@ describe('la piste d’audit : le brouillard du praticien, sans empreinte ; jama
 
   it('la ligne d’une opération de caisse', () => {
     const lignes = pisteAudit(BROUILLON, [], [], [], {
+      ouverture: null,
       immobilisations: [], factures: [], vehicules: [], ventes: { ...SANS_VENTE_FACTUREE, exemplaires: [], transmissions: [] }, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null }
     })
     expect(lignes.map((l) => [l.compte, l.pieceFichier, l.pieceDate, l.pieceEmpreinte, l.pieceId, l.mouvementDate, l.manque])).toEqual([

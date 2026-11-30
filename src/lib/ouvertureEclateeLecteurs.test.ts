@@ -92,7 +92,7 @@ describe('le FEC : une écriture au journal OD, les relevés au 31/12 pour pièc
 
 describe('la piste d’audit et ses détecteurs', () => {
   const registre = (banques: BanquesDuDossier) => ({
-    immobilisations: [], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques,
+    ouverture: null, immobilisations: [], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques,
   })
 
   it('ni sans justificatif, ni sans mouvement, sous les deux banques ; hors de la source, les deux ruptures d’hier', () => {

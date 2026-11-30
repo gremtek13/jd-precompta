@@ -99,6 +99,26 @@ describe('pointsDeLaChecklist', () => {
     expect(piste({ ecritures: [...ecritures, ecriture({ id: 'o', compte: '606100' })], lignes: declasse })).toBe(3)
   })
 
+  // La troisième passe de la répétition (repetitionDUneAnnee3.test.ts) : la note de frais de décembre, que l'exploitant se
+  // rembourse en janvier — ou jamais —, n'a aucun mouvement dans le relevé de l'année, et L1 lui interdit d'en justifier un.
+  it('« montant suspect » ne compte pas une note de frais de l’exploitant en trésorerie ; en engagement, si', () => {
+    const note: Piece = {
+      id: 'n1', dossier_id: 'd1', uploaded_by: null, source: 'upload', storage_path: 'd1/n1.pdf', nom_fichier: 'n1.pdf', storage_hash: 'h-n1',
+      date_piece: '2026-03-20', tiers: 'Fournisseur fictif', montant_ht: 47.3, montant_tva: 0, montant_ttc: 47.3, devise: 'EUR', montant_devise: null,
+      taux_change: null, conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'note_frais', statut: 'validee',
+      confiance: 'haute', superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
+      identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+      created_at: '2026-03-20T09:00:00Z', updated_at: '2026-03-20T09:00:00Z',
+    }
+    const lignes = [ligne({ id: 'm1', montant: -812.4 })]
+    const suspect = (piece: Piece, mode: 'tresorerie' | 'engagement') => pointsDeLaChecklist(donnees({ piecesValidees: [piece], lignes }),
+      { ...CONTEXTE, modele: { ...CONTEXTE.modele, mode } }).tousLesPointsATraiter.find((x) => x.id === 'montant-suspect')?.nb
+    expect(suspect(note, 'tresorerie')).toBe(0)
+    // La même pièce en achat, et la note en engagement (une dette au dirigeant, réglée par la banque) : comme hier.
+    expect(suspect({ ...note, type_piece: 'achat' }, 'tresorerie')).toBe(1)
+    expect(suspect(note, 'engagement')).toBe(1)
+  })
+
   it('« rapprochés sans justificatif » ne compte pas un mouvement classé par ses encaissements de factures (VF5a1)', () => {
     const compte = (lignes: LigneBancaire[]) =>
       pointsDeLaChecklist(donnees({ lignes }), CONTEXTE).tousLesPointsATraiter.find((p) => p.id === 'rapproches-sans-objet')?.nb

@@ -713,9 +713,11 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // L'exemplaire d'une facture source n'attend aucun mouvement : sa vente se règle par les encaissements de sa facture.
   // Mémoïsée parce que `piecesMontantSuspect` en dépend : recréée à chaque rendu, elle relançait la recherche de chaque
   // montant dans le relevé entier à chaque frappe dans la recherche (le banc de charge, 27/11/2026).
-  const piecesSansMouvement = useMemo(() => piecesValidees.filter((p) =>
+  // Hors des notes de frais de l'exploitant en trésorerie (`justificatifsDuReleve`, L1) : elles ne se rapprochent d'aucun
+  // mouvement, et leur montant n'a pas à se trouver dans le relevé — la Vue d'ensemble les écarte de même (`montant-suspect`).
+  const piecesSansMouvement = useMemo(() => justificatifsDuReleve.filter((p) =>
     !piecesRapprochees.has(p.id) && !lettreesALaMain.has(p.id) && !exemplaireDUneSource(p, facturesSources)),
-  [piecesValidees, piecesRapprochees, lettreesALaMain, facturesSources])
+  [justificatifsDuReleve, piecesRapprochees, lettreesALaMain, facturesSources])
   // EN TRÉSORERIE, UNE PIÈCE QUI PORTE ELLE-MÊME UNE ÉCRITURE VALIDÉE NE SE RAPPROCHE PLUS. Son écriture s'équilibre déjà
   // sans paiement — une note de frais, face au compte de l'exploitant —, et la rapprocher la redaterait au paiement, ce
   // que la base refuse, pendant que la 2035 de l'exercice suivant la compterait une seconde fois. Le remboursement d'une
