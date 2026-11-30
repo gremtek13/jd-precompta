@@ -358,6 +358,9 @@ vi.mock('./dossier/EcrituresTab', () => ({
 // d'abord un autre exercice — par le vrai contexte d'exercice de la page.
 // Elle demande aussi à la page de relire les exercices validés après une validation : le double le fait, comme
 // la vraie, sur un clic.
+// Les modèles que la double de Clôture a reçus, rendu après rendu (CHARGE2-Q1) : leur IDENTITÉ décide si la vraie refait la 2035
+// et la validation de chaque exercice.
+const modelesDeCloture = vi.hoisted((): unknown[] => [])
 vi.mock('./dossier/ClotureTab', async () => {
   const { useAnnee } = await import('../context/AnneeContext')
   const { useExercicesValides } = await import('../context/ExercicesValidesContext')
@@ -369,6 +372,7 @@ vi.mock('./dossier/ClotureTab', async () => {
     }) {
       const { setAnnee } = useAnnee()
       const { frontiere, relire } = useExercicesValides()
+      modelesDeCloture.push(modele)
       return (
         <>
           <p>Clôture — frontière {frontiere ?? 'aucune'}</p>
@@ -1218,6 +1222,31 @@ describe('Page d’un dossier — les exercices validés', () => {
     await afficher('/dossiers/d1/pieces')
     const exercice = screen.getByRole('tablist', { name: 'Exercice' })
     expect(within(exercice).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Toutes', '2026', '2025', '2020'])
+  })
+
+  // CHARGE2-Q1 (30/11/2026) : recomposé à chaque rendu de la page, le modèle était un objet neuf, et Clôture refaisait la 2035 et
+  // les préalables de chaque exercice (son `useMemo` en dépend). Il garde son identité tant que le dossier et son plan ne changent
+  // pas — et se refait quand ils changent.
+  it('le modèle garde son identité d’un rendu de la page à l’autre, et se refait avec le dossier', async () => {
+    faux.valides = { d1: [2024] }
+    await afficher('/dossiers/d1/cloture')
+    expect(screen.getByText('Clôture — modèle tresorerie')).toBeTruthy()
+    const premier = modelesDeCloture.at(-1)
+    modelesDeCloture.length = 0
+    faux.valides = { d1: [2024, 2025] }
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Relire les exercices validés' })) })
+    expect(screen.getByText('Clôture — frontière 2025-12-31')).toBeTruthy()
+    // La page s'est rendue de nouveau (la frontière a changé), avec le même modèle.
+    expect(modelesDeCloture.length).toBeGreaterThan(0)
+    expect(modelesDeCloture.every((m) => m === premier)).toBe(true)
+
+    // Un autre dossier, sans quitter la page : par la barre latérale, puis son onglet Clôture.
+    await allerAuDossier('Bravo Santé')
+    const arbre = screen.getByRole('region', { name: 'Dossier ouvert' })
+    await act(async () => { fireEvent.click(within(arbre).getByRole('button', { name: 'Comptabilité' })) })
+    await act(async () => { fireEvent.click(within(arbre).getByRole('link', { name: 'Clôture' })) })
+    expect(await screen.findByText('Clôture — modèle engagement')).toBeTruthy()
+    expect(modelesDeCloture.at(-1)).not.toBe(premier)
   })
 
   it('une validation faite dans Clôture déplace la frontière pour tous les onglets', async () => {

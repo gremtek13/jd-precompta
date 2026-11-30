@@ -129,8 +129,10 @@ function interdits(nom: string): { motif: string; gabarit: RegExp }[] {
 // total, un sous-compte ou le M du compteur se prennent sur la liste d'avant le tri. Un total sur des lignes triées
 // serait juste aujourd'hui — l'ordre ne change pas une somme —, mais l'ensemble trié est celui d'après la recherche :
 // le laisser servir de source à un chiffre, c'est rouvrir la porte que ce fichier ferme.
+// L'ensemble trié se lit aussi sous `useMemo(() => trierLignes(…), […])` (CHARGE2-Q1, 30/11/2026) : la forme mémoïsée ne change
+// pas ce que l'ensemble est, et un tri mémoïsé que le scanner ne lirait pas lui échapperait.
 export function lireTris(texte: string): string[] {
-  const noms = [...sansCommentaires(texte).matchAll(/^\s*const\s+(\w+)\s*=\s*trierLignes\s*\(/gm)].map((m) => m[1])
+  const noms = [...sansCommentaires(texte).matchAll(/^\s*const\s+(\w+)\s*=\s*(?:useMemo\s*\(\s*\(\s*\)\s*=>\s*)?trierLignes\s*\(/gm)].map((m) => m[1])
   return [...new Set(noms)]
 }
 
@@ -212,6 +214,11 @@ describe('une recherche filtre l’affichage, jamais un total', () => {
       '  return affichees.map((l) => <Ligne l={l} />)',
     ].join('\n')
     expect(fautes(correct)).toEqual([])
+    // La forme mémoïsée se lit comme l'autre, et porte les mêmes fautes.
+    const memoise = synthetique.replace('const affichees = trierLignes(filtrees, COLONNES, tri)',
+      'const affichees = useMemo(() => trierLignes(filtrees, COLONNES, tri), [filtrees, tri])')
+    expect(lireTris(memoise)).toEqual(['affichees'])
+    expect(fautes(memoise)).toHaveLength(3)
   })
 
   it('et une forme qu’il ne sait pas lire est signalée, jamais ignorée', () => {

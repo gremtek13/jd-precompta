@@ -568,6 +568,59 @@ describe('PiecesTab — la fiche d’une pièce dans le panneau de droite', () =
     expect(screen.getByText('BETA', { selector: 'td' }).closest('tr')!.className).toContain('ligne-ouverte')
   })
 
+  // LA LIGNE MÉMOÏSÉE (CHARGE2-Q1, 30/11/2026) : une ligne ne se refait que si ce qu'elle montre change. Ces trois cas gardent
+  // qu'elle change quand il le faut — la fiche passée à une autre pièce, une case cochée puis décochée, la pièce relue après un geste.
+  it('la ligne marquée suit la fiche, d’une pièce à l’autre', async () => {
+    poser(trois())
+    monter('toutes')
+    await ouvrir('BETA')
+    const ligne = (tiers: string) => screen.getByText(tiers, { selector: 'td' }).closest('tr')!
+    await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: 'Justificatif suivant' })) })
+    expect(ligne('GAMMA').className).toContain('ligne-ouverte')
+    expect(ligne('BETA').className).not.toContain('ligne-ouverte')
+    expect(document.querySelectorAll('tr.ligne-ouverte')).toHaveLength(1)
+  })
+
+  it('une case cochée se coche, puis se décoche', async () => {
+    poser(trois())
+    monter('toutes')
+    const caseDe = async (tiers: string) =>
+      (await screen.findByText(tiers, { selector: 'td' })).closest('tr')!.querySelector('input[type="checkbox"]') as HTMLInputElement
+    // Cherchée HORS de l'`act` : elle paraît après le chargement.
+    const alpha = await caseDe('ALPHA')
+    await act(async () => { fireEvent.click(alpha) })
+    expect((await caseDe('ALPHA')).checked).toBe(true)
+    expect((await caseDe('GAMMA')).checked).toBe(false)
+    const encore = await caseDe('ALPHA')
+    await act(async () => { fireEvent.click(encore) })
+    expect((await caseDe('ALPHA')).checked).toBe(false)
+  })
+
+  // Les gestes de la ligne sont ceux du DERNIER rendu : « texte lu » se replie au second clic (une copie du premier rendu le
+  // rouvrirait sans fin, l'état lu au premier rendu disant toujours « replié »).
+  it('« texte lu » se déplie, puis se replie', async () => {
+    poser(trois())
+    faux.avecTexte = new Set(['p1'])
+    monter('toutes')
+    const deplier = await screen.findByRole('button', { name: '▸ texte lu' })
+    await act(async () => { fireEvent.click(deplier) })
+    expect(screen.getByText('Texte lu sur le document')).toBeTruthy()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '▾ texte lu' })) })
+    expect(screen.queryByText('Texte lu sur le document')).toBeNull()
+    expect(screen.getByRole('button', { name: '▸ texte lu' })).toBeTruthy()
+  })
+
+  it('une pièce validée dans sa fiche le dit sur sa ligne', async () => {
+    poser(trois())
+    monter('toutes')
+    await screen.findByText('ALPHA', { selector: 'td' })
+    const statut = () => screen.getByText('ALPHA', { selector: 'td' }).closest('tr')!.querySelector('td[data-libelle="Statut"]')!.textContent
+    expect(statut()).toContain('À valider')
+    await ouvrir('ALPHA')
+    await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: 'Valider' })) })
+    await waitFor(() => expect(statut()).toContain('Validée'))
+  })
+
   it('« précédent » et « suivant » parcourent la liste affichée, et s’arrêtent à ses bouts', async () => {
     poser(trois())
     monter('toutes')

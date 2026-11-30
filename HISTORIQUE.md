@@ -56187,3 +56187,21 @@ seconde application refusée, neuf mutations de la garde de tête et deux de la 
 identique ; `restauration.sql` IDENTIQUE (111 tables, 23 lignes, les versions tenues comprises) ; `revueAnalytique.sql` 228, 0 en faute, identique ;
 `versionTenueParLaBase.sql` 13/13. Attendus après elle : socle 85 `5e5d02c4…` (régénéré), inventaire 3 637 `c1ce4a1c…`, dérive 273. Planchers : 18
 préparées, 34 blocs ; `retenirLaVersionLue` 16 ; « mise à jour » 12. Question posée : RETVERS-migration.
+
+### 30/11/2026 — CHARGE2-Q1 (A) : LES LENTEURS À L'ÉCRAN DE JUSTIFICATIFS, D'ÉCRITURES ET DE CLÔTURE, SUR LA RECOMMANDATION, EN AUTONOMIE
+
+(Agent dev, sans base ; aucun calcul ni règle changés.) Le banc (`outils/captures/charge.mjs`, 1440 px, CPU ×4) mesuré avant, profilé (CDP),
+remesuré après. Le calme du banc se déclarait trop tôt : un rendu différé (`useDeferredValue`) se découpe sans tâche longue et ne touche le
+DOM qu'à sa fin ; il attend désormais que React n'ait plus de travail en attente (`pendingLanes`, par le crochet des outils de
+développement), et l'avant a été remesuré ainsi. Trois causes : chaque rendu de Justificatifs refaisait ses deux cents lignes — une ligne
+mémoïsée (`LigneDePiece`) reçoit ce qu'elle montre, ses gestes ceux du dernier rendu sous une identité stable, et les cartes de ses badges
+(TVA impossible, devise, doublons de contenu, marques, fils, espèces) se calculent une fois par lecture ; la recherche et le tri d'Écritures
+refaisaient tout l'onglet — ils vivent dans `TableauDesEcritures`, sur `ecrituresFiltrees` que l'onglet garde (totaux et FEC inchangés) ;
+`DossierDetail` recomposait le modèle à chaque rendu, et le `useMemo` de `useClotureDuDossier` (Clôture, Révision) refaisait chaque exercice
+— il est mémoïsé sur la ligne du dossier et son plan. En ms, INP / calme, avant → après : Justificatifs, frappe 2 640 / 2 766 → 224 / 354,
+tri 2 432 / 2 438 → 1 160 / 1 182, fiche 2 344 / 4 466 → 1 168 / 3 850, suivant 2 384 / 2 975 → 592 / 1 016 ; Écritures, frappe 4 464 /
+6 958 → 592 / 891, tri 2 560 / 2 874 → 944 / 979 ; Clôture, chargement 1 524 → 1 194 (machine partagée, au bruit près). Gardés : la ligne
+marquée, la case, « texte lu » replié et la pièce relue (`PiecesTab.test.tsx`), le tableau qui suit recherche, tri et exercice
+(`EcrituresTab.test.tsx`), le modèle qui garde son identité puis change avec le dossier (`DossierDetail.test.tsx`) — chacun vire au rouge
+sous sa mutation ; le scanner des tris lit la forme `useMemo(() => trierLignes(…))`. Restent : la fiche (le montage de `FichePiece`, ses
+listes d'options, les lectures du faux Supabase), le tri de Justificatifs (deux cents lignes neuves à monter). Question : CHARGE2-Q2.
