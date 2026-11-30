@@ -3,8 +3,10 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   DU_CONTRE_PAYE_PREVU, EN_FACE_DIT, LIBELLES_DES_TRANCHES, PRESENTATION_DU_DU, RAISONS_NON_COMPARABLES, RELECTURE_DU_CLIENT,
-  RESERVE_DES_CAISSES, TITRE_DU_DU, fenetreDuClientDite, fenetreProposee, motsDuDu, organismeDuDuDit, phraseSansCompte, phraseSansLecture,
+  RESERVE_DES_CAISSES, TITRE_DU_DU, fenetreDuClientDite, fenetreProposee, motsDuDu, organismeDuDuDit, phraseDuPayeAPart, phraseSansCompte,
+  phraseSansLecture,
 } from './duContrePayeVue'
+import { duContrePaye } from './duContrePaye'
 import { MOTS_DU_CABINET, motsDuCabinet } from './espaceVentes'
 
 // Les mots de la section BOR5 (lib/duContrePayeVue.ts) : le drapeau baissé, la fenêtre commune, les états muets dits, aucun
@@ -71,6 +73,25 @@ describe('les mots de ce que l’assurance maladie doit', () => {
     for (const t of [...duClient, ...partages]) expect(motsDuCabinet(t), t).toEqual([])
     for (const m of MOTS_DU_CABINET) for (const t of duClient) expect(t, m.nom).not.toMatch(m.motif)
     expect(fenetreDuClientDite({ du: '2026-03-05', au: '2026-03-30' })).toBe('Lots créés du 05/03/2026 au 30/03/2026, la période que tes bordereaux et tes paiements importés couvrent ensemble.')
+  })
+
+  it('le payé à part (DUCP-Q1 (A)) se dit sous le reste, neutre, et se tait quand il n’y en a pas', () => {
+    const lot = (d: string) => ({ date_creation_lot: d, part: 'obligatoire' as const, regime: 1, caisse: 349, montant_centimes: 1_000, nombre_de_factures: 1 })
+    const pai = (d: string, m: number) => ({ date_journee_comptable: d, regime: 1, caisse: 349, part: 'obligatoire' as const, montant_centimes: m, regularisations_centimes: 0, nombre_de_factures: 1 })
+    const r = (paiements: ReturnType<typeof pai>[]) => {
+      const c = duContrePaye({
+        facture: { imports: { complete: true, lignes: [{ premier_lot_le: '2026-01-02', dernier_lot_le: '2026-01-31' }] }, totaux: { complete: true, lignes: [lot('2026-01-02')] } },
+        paye: { imports: { complete: true, lignes: [{ periode_du: '2026-01-02', periode_au: '2026-01-31' }] }, paiements: { complete: true, lignes: paiements } },
+        fenetre: { du: '2026-01-02', au: '2026-01-31' }, aujourdHui: '2026-02-01',
+      })
+      if (c.etat !== 'compte') throw new Error(c.etat)
+      return c
+    }
+    expect(phraseDuPayeAPart(r([pai('2026-01-09', 1_000)]))).toBeNull()
+    const p = phraseDuPayeAPart(r([pai('2026-01-03', 250), pai('2026-01-08', 500)]))!
+    expect(p.replace(/\s/g, ' ')).toBe('Payé pouvant régler des lots d’avant l’origine : 7,50 € sur 2 journées comptables, du 02/01/2026 au 08/01/2026 '
+      + '(les 7 premiers jours des imports communs). Il ne s’impute à aucun lot : le reste estimé peut en être surestimé d’autant au plus.')
+    expect(motsDuCabinet(p)).toEqual([])
   })
 
   it('sans lecture : la case « Banque » retirée se dit au client, le motif d’un échec se dit, jamais un vide', () => {

@@ -2,6 +2,7 @@ import { formatDate, formatMoney } from './format'
 import { regimeChoisi } from './regimesAssuranceMaladie'
 import type { EspaceVentes } from './espaceVentes'
 import type { CoteDuDu, DuContrePaye, LigneComparee, LigneNonComparable, TrancheDuReste } from './duContrePaye'
+import { JOURS_DU_DELAI_DE_PAIEMENT, dateDuRang, rangDuJour } from './duContrePaye'
 
 // CE QUE L'ASSURANCE MALADIE DOIT, À L'ÉCRAN : LES MOTS ET LA FENÊTRE PROPOSÉE (conception 59, lot BOR5 ; le calcul :
 // lib/duContrePaye.ts). Une section des deux espaces, EN LECTURE SEULE, sous `DU_CONTRE_PAYE_PREVU` baissé jusqu'à ce que le
@@ -127,6 +128,17 @@ export const RAISONS_NON_COMPARABLES: Readonly<Record<LigneNonComparable['raison
   complementaire_non_dite: 'le bordereau ne nomme pas l’organisme complémentaire : aucun reste ne s’en déduit',
   avoir_dans_le_facture: 'un lot d’avoirs : la règle d’imputation ne sait pas à quel lot il se rapporte',
   organisme_du_paiement_non_dit: 'le paiement ne dit pas son régime ou sa caisse',
+}
+
+/** Le payé des premiers jours du compte, mis à part (DUCP-Q1 (A), 30/11/2026) : dit sous le reste, jamais tu. Nul quand il n'y en
+ *  a pas. Neutre : il sert les deux espaces. */
+export function phraseDuPayeAPart(r: Extract<DuContrePaye, { etat: 'compte' }>): string | null {
+  if (r.total.journeesAPart === 0) return null
+  const n = r.total.journeesAPart
+  const veille = r.originePaye <= r.origine ? r.origine : dateDuRang((rangDuJour(r.originePaye) as number) - 1)
+  return `Payé pouvant régler des lots d’avant l’origine : ${montantDuDu(r.total.payeAPartCentimes)} sur ${n} journée${n > 1 ? 's' : ''} `
+    + `comptable${n > 1 ? 's' : ''}, du ${formatDate(r.origine)} au ${formatDate(veille)} (les ${JOURS_DU_DELAI_DE_PAIEMENT} premiers jours `
+    + 'des imports communs). Il ne s’impute à aucun lot : le reste estimé peut en être surestimé d’autant au plus.'
 }
 
 const moisDit = (m: string) => `${m.slice(5, 7)}/${m.slice(0, 4)}`

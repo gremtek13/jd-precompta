@@ -630,7 +630,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   L'ASSURANCE MALADIE, EN BASE ». BOR4 (20/11/2026), l'écran, `FACTURES_ASSURANCE_MALADIE_PREVUES` levé
   (`components/FactureAssuranceMaladie.tsx`, à côté de NOE4, même règle et même module) → « BOR4 : L'ÉCRAN D'IMPORT DU FACTURÉ ».
   BOR5 (20/11/2026), le dû contre le payé, estimé, en compte courant par organisme (`lib/duContrePaye.ts`, pur ; la section du cabinet sous
-  `DU_CONTRE_PAYE_PREVU` baissé, et, pour le client « Banque », dans « Ma banque », DU-Q3) → « BOR5 : CE QUE L'ASSURANCE MALADIE DOIT ».
+  `DU_CONTRE_PAYE_PREVU` baissé, et, pour le client « Banque », dans « Ma banque », DU-Q3 ; le payé des sept premiers jours du compte,
+  qui peut régler des lots d'avant l'origine, ne s'impute à aucun lot et se dit à part sous le reste, DUCP-Q1 (A)) → « BOR5 : CE QUE
+  L'ASSURANCE MALADIE DOIT », « DUCP-Q1 ».
   NOE6 (20/11/2026), sans migration, `CONTROLES_ASSURANCE_MALADIE_PREVUS` levé le 24/11/2026 après sa relecture adverse (leur silence
   dit à part, jamais dans « les données du dossier ») (`lib/controlesAssuranceMaladie.ts`, pur) :
   cinq attentions de la Vue d'ensemble et de la Révision (cycle recettes), jamais préalables, sous la règle de la section et le module ;

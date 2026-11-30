@@ -9,14 +9,14 @@ import {
   type EncodageDuFichier, type Separateur,
 } from '../lib/contactsImportFichier'
 import {
-  PAIEMENTS_ASSURANCE_MALADIE_PREVUS, confrontationAuxPaiementsEnBase, genresDesColonnes, importAEnvoyer, lireLesPaiements,
+  PAIEMENTS_ASSURANCE_MALADIE_PREVUS, aLaFormeDUnEnTete, confrontationAuxPaiementsEnBase, genresDesColonnes, importAEnvoyer, lireLesPaiements,
   refusAvantLEnvoi, refusDeLImport, refusDuReglage, type ImportAEnvoyer,
 } from '../lib/paiementsAssuranceMaladie'
 import {
   LIBELLES_DES_PARTS, PRESENTATION_AU_CABINET, PRESENTATION_AU_CLIENT, RAPPEL_AU_CABINET, SANS_LA_CASE_BANQUE, USAGES, VIDE_DIT,
   confirmationDeLImport, confirmationDuRetrait, ecartsDits, genreDit, montantDit, organismeDuPaiementDit, phraseApresLImport,
   refusDeLaTailleDesPaiements, reglageChoisi, reglageVide, rejetsDits, totalDesPaiements, type ReglageDUnePartALEcran,
-  type UsageDUneColonne,
+  type UsageDUneColonne, PREMIERE_LIGNE_SANS_EN_TETE,
 } from '../lib/paiementsAssuranceMaladieVue'
 import {
   REMPLACEMENT_DES_JOURNEES_PREVU, boutonDuRemplacement, confirmationDuRemplacement, journeeARemplacerDite,
@@ -117,7 +117,9 @@ function Section({ espace, dossierId, lecture, children }: {
   // Les imports dont un paiement est associé à un crédit : leur retrait se refuse, et se dit avant le clic.
   const associes = entier ? importsAssocies(entier.paiements.lignes, entier.associations) : null
   // Les paiements associés à un crédit (NOE4R-Q2) : une journée qui en porte un ne se remplace pas, et se dit avant le clic.
-  const paiementsAssocies = new Set(entier?.associations?.lignes.map((a) => a.paiement_id) ?? [])
+  // Mémoïsé sur la lecture : un Set neuf à chaque rendu referait tout l'aperçu de la fenêtre d'import.
+  const lignesAssociees = entier?.associations?.lignes
+  const paiementsAssocies = useMemo(() => new Set(lignesAssociees?.map((a) => a.paiement_id) ?? []), [lignesAssociees])
 
   // Importer, ou remplacer des journées puis importer (NOE4R-Q2) : un geste, sous le même verrou, relâché après la relecture.
   async function importer(imp: ImportAEnvoyer, paiementsLus: readonly string[] | null) {
@@ -387,7 +389,8 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
   const [fichier, setFichier] = useState<FichierLu | null>(null)
   const [lectureEnCours, setLectureEnCours] = useState(false)
   const [separateur, setSeparateur] = useState<Separateur>(';')
-  const [enTete, setEnTete] = useState(true)
+  // La case « en-tête » : nulle, elle suit la forme de la première ligne (`aLaFormeDUnEnTete`) ; cochée ou décochée, le choix.
+  const [enTeteChoisi, setEnTeteChoisi] = useState<boolean | null>(null)
   const [reglage, setReglage] = useState<ReglageRetenu | null>(null)
   // La confirmation, retenue avec la signature de ce qu'elle a nommé : un aperçu qui change ensuite (une relecture après un
   // refus, NOE4R-Q2) la fait tomber, et rien ne part sur des chiffres que la confirmation n'a pas dits.
@@ -418,7 +421,7 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
       }
       setFichier({ jeton, texte: lu.texte, encodage: lu.encodage })
       setSeparateur(separateurPropose(lu.texte))
-      setEnTete(true)
+      setEnTeteChoisi(null)
     } catch (err) {
       // Jamais la valeur d'une cellule : le message d'une lecture ratée ne porte que la raison.
       if (dernierChoix.current === jeton) setFichier({ jeton, refus: messageErreur(err, 'Ce fichier n’a pas pu être lu.') })
@@ -429,13 +432,22 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
 
   const texte = fichier && 'texte' in fichier ? fichier.texte : null
   const decoupe = useMemo(() => (texte == null ? null : decouperLeFichier(texte, separateur, espace)), [texte, separateur, espace])
-  const tableau = useMemo(
-    () => (decoupe && 'enregistrements' in decoupe ? tableauDuFichier(decoupe.enregistrements, enTete) : null),
-    [decoupe, enTete],
+  const enregistrements = decoupe && 'enregistrements' in decoupe ? decoupe.enregistrements : null
+  const enTeteLisible = useMemo(
+    () => enregistrements !== null && enregistrements.length > 0 && aLaFormeDUnEnTete(enregistrements[0].cellules),
+    [enregistrements],
   )
+  const enTete = enTeteChoisi ?? enTeteLisible
+  // Une première ligne sans la forme d'un en-tête ne se montre jamais : cochée, elle est ôtée des données, et les colonnes
+  // gardent leur rang pour nom.
+  const tableau = useMemo(() => {
+    if (enregistrements === null) return null
+    const t = tableauDuFichier(enregistrements, enTete)
+    return enTete && !enTeteLisible ? { ...t, colonnes: t.colonnes.map((_, i) => `Colonne ${i + 1}`) } : t
+  }, [enregistrements, enTete, enTeteLisible])
   const genres = useMemo(() => (tableau ? genresDesColonnes(tableau.lignes, tableau.colonnes.length) : []), [tableau])
   const cle = fichier ? `${fichier.jeton}|${separateur}|${enTete}` : ''
-  const parts = reglage?.cle === cle ? reglage.parts : reglageVide()
+  const parts = useMemo(() => (reglage?.cle === cle ? reglage.parts : reglageVide()), [reglage, cle])
 
   function changer(index: number, change: Partial<ReglageDUnePartALEcran>) {
     setAConfirmer(null)
@@ -446,25 +458,33 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
     changer(index, { colonnes: { ...p.colonnes, [usage]: valeur === '' ? null : Number(valeur) } })
   }
 
-  // La saisie TELLE QU'ELLE PART : le réglage, puis la lecture, puis l'import et ses refus, recalculés à chaque rendu.
-  const choisi = tableau ? reglageChoisi(parts, espace) : null
-  const refusReglage = tableau && choisi?.reglage ? refusDuReglage(choisi.reglage, tableau.colonnes.length) : null
-  const lecture = tableau && choisi?.reglage && !refusReglage ? lireLesPaiements(tableau.lignes, choisi.reglage) : null
-  const imp = lecture ? importAEnvoyer(lecture) : null
+  // La saisie TELLE QU'ELLE PART : le réglage, puis la lecture, puis l'import et ses refus — mémoïsés sur le fichier découpé,
+  // l'en-tête et le réglage (la lecture parcourt tout le fichier : elle ne se refait pas à chaque rendu, un clic sur
+  // « Importer » compris) ; une clé qui change les recalcule.
+  const choisi = useMemo(() => (tableau ? reglageChoisi(parts, espace) : null), [tableau, parts, espace])
+  const reglageRetenu = choisi?.reglage ?? null
+  const refusReglage = useMemo(
+    () => (tableau && reglageRetenu ? refusDuReglage(reglageRetenu, tableau.colonnes.length) : null), [tableau, reglageRetenu],
+  )
+  const lecture = useMemo(
+    () => (tableau && reglageRetenu && !refusReglage ? lireLesPaiements(tableau.lignes, reglageRetenu) : null),
+    [tableau, reglageRetenu, refusReglage],
+  )
+  const imp = useMemo(() => (lecture ? importAEnvoyer(lecture) : null), [lecture])
   const jour = aujourdHuiAParis()
-  const confrontation = imp ? confrontationAuxPaiementsEnBase(imp, enBase) : null
+  const confrontation = useMemo(() => (imp ? confrontationAuxPaiementsEnBase(imp, enBase) : null), [imp, enBase])
   // Le remplacement d'une journée (NOE4R-Q2), sous son drapeau : un import bien formé dont un paiement est en base avec
   // d'autres chiffres ne se refuse plus — il se propose en remplacement, nommé, confirmé.
-  const remplacement = REMPLACEMENT_DES_JOURNEES_PREVU && imp !== null && refusDeLImport(imp, jour) === null
-    && confrontation?.conflit != null ? remplacementDesJournees(imp, enBase, associes) : null
-  const refus = imp === null ? null
-    : remplacement ? refusDuRemplacementAvantLEnvoi(imp, jour, remplacement) : refusAvantLEnvoi(imp, jour, enBase)
+  const remplacement = useMemo(() => (REMPLACEMENT_DES_JOURNEES_PREVU && imp !== null && refusDeLImport(imp, jour) === null
+    && confrontation?.conflit != null ? remplacementDesJournees(imp, enBase, associes) : null), [imp, jour, confrontation, enBase, associes])
+  const refus = useMemo(() => (imp === null ? null
+    : remplacement ? refusDuRemplacementAvantLEnvoi(imp, jour, remplacement) : refusAvantLEnvoi(imp, jour, enBase)), [imp, jour, remplacement, enBase])
   const journeeAssociee = remplacement?.journees.find((j) => j.associee) ?? null
   const dejaImportes = confrontation?.dejaImportes ?? 0
   const pret = imp !== null && refus === null
   // Ce que la confirmation nomme : l'import qui part, et, pour un remplacement, la version des journées et leurs totaux.
-  const signature = imp === null ? null : JSON.stringify([imp, remplacement?.paiementsLus ?? null,
-    remplacement?.journees.map((j) => [j.totalEnBase, j.totalApres]) ?? null])
+  const signature = useMemo(() => (imp === null ? null : JSON.stringify([imp, remplacement?.paiementsLus ?? null,
+    remplacement?.journees.map((j) => [j.totalEnBase, j.totalApres]) ?? null])), [imp, remplacement])
   const confirme = aConfirmer !== null && aConfirmer === signature
 
   return (
@@ -506,9 +526,14 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
               </div>
               <div className="field">
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <input type="checkbox" checked={enTete} disabled={occupe} onChange={(e) => { setAConfirmer(null); setEnTete(e.target.checked) }} />
+                  <input type="checkbox" checked={enTete} disabled={occupe} onChange={(e) => { setAConfirmer(null); setEnTeteChoisi(e.target.checked) }} />
                   La première ligne est un en-tête (les noms des colonnes)
                 </label>
+                {enregistrements !== null && !enTeteLisible && (
+                  <p className="muted" style={{ marginTop: 4, fontSize: '0.85rem' }}>
+                    {PREMIERE_LIGNE_SANS_EN_TETE}
+                  </p>
+                )}
               </div>
             </div>
 

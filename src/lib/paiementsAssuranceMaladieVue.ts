@@ -52,6 +52,10 @@ export function organismeDuPaiementDit(p: { regime: number | null; caisse: numbe
 
 export const montantDit = (centimes: number) => formatMoney(centimes / 100)
 
+/** Dit sous la case « en-tête » quand la première ligne n'en a pas la forme (`aLaFormeDUnEnTete`) : neutre, les deux espaces. */
+export const PREMIERE_LIGNE_SANS_EN_TETE = 'La première ligne n’a pas la forme d’un en-tête (une de ses cellules porte des chiffres '
+  + 'sans aucune lettre) : ses cellules ne s’affichent pas, et les colonnes se nomment par leur rang (« Colonne 1 », « Colonne 2 »…).'
+
 /** Le genre d'une colonne, en mots : ce que toutes ses cellules non vides sont. « texte » quand ce n'est ni une date, ni un
  *  montant, ni un code, ni un statut — une colonne de noms se lit ainsi, et ne se choisit pas comme montant sans qu'on le voie. */
 export function genreDit(genre: GenreDUneColonne): string {

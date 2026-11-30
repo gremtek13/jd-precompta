@@ -120,6 +120,15 @@ describe('lireBalance', () => {
   })
 })
 
+describe('une balance de très nombreuses lignes', () => {
+  it('se lit sans lever : la largeur se mesure par une boucle, jamais en passant chaque ligne en argument', () => {
+    // 300 000 lignes : `Math.max(...lignes.map())` dépasse la pile du moteur bien avant.
+    const rows = Array.from({ length: 300_000 }, (_, i) => [String(401000 + (i % 1000)), 'Fournisseur', '10,00', ''])
+    rows[7] = [...rows[7], 'colonne de plus']
+    expect(() => lireBalance(rows)).not.toThrow()
+  })
+})
+
 describe('controlerBalance', () => {
   it('confirme une balance équilibrée', () => {
     const r = controlerBalance(lireBalance(parseCsv(BALANCE_AVEC_ENTETE)).lignes)

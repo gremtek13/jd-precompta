@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import PaiementsAssuranceMaladie from './PaiementsAssuranceMaladie'
 import { REFUS_DE_LA_FONCTION, refusDuConflit } from '../lib/paiementsAssuranceMaladie'
-import { phraseApresLImport } from '../lib/paiementsAssuranceMaladieVue'
+import { PREMIERE_LIGNE_SANS_EN_TETE, phraseApresLImport } from '../lib/paiementsAssuranceMaladieVue'
 import { refusDuRetraitDImportDit } from '../lib/associationsAssuranceMaladieVue'
 import { REFUS_DU_REMPLACEMENT, refusDeLaJourneeAssocieeDit } from '../lib/remplacementDesJourneesAssuranceMaladie'
 import type { PaiementsLus } from '../lib/paiementsAssuranceMaladieLecture'
@@ -19,16 +19,22 @@ const faux = vi.hoisted(() => ({
   remplacement: false,
   lecture: null as PaiementsLus | null,
   lectures: 0,
+  // Les lectures du fichier par `lireLesPaiements` : la fenêtre ne la refait qu'à une clé qui change (le fichier, le réglage).
+  lecturesDuFichier: 0,
   appels: [] as { nom: string; args: Record<string, unknown> }[],
   retenir: [] as (() => void)[],
   // La réponse que rend la base au prochain appel (un refus, pour l'éprouver).
   erreur: null as { message: string; code: string } | null,
 }))
 
-vi.mock('../lib/paiementsAssuranceMaladie', async (original) => ({
-  ...await original<typeof import('../lib/paiementsAssuranceMaladie')>(),
-  get PAIEMENTS_ASSURANCE_MALADIE_PREVUS() { return faux.drapeau },
-}))
+vi.mock('../lib/paiementsAssuranceMaladie', async (original) => {
+  const o = await original<typeof import('../lib/paiementsAssuranceMaladie')>()
+  return {
+    ...o,
+    get PAIEMENTS_ASSURANCE_MALADIE_PREVUS() { return faux.drapeau },
+    lireLesPaiements: (...args: Parameters<typeof o.lireLesPaiements>) => { faux.lecturesDuFichier++; return o.lireLesPaiements(...args) },
+  }
+})
 vi.mock('../lib/remplacementDesJourneesAssuranceMaladie', async (original) => ({
   ...await original<typeof import('../lib/remplacementDesJourneesAssuranceMaladie')>(),
   get REMPLACEMENT_DES_JOURNEES_PREVU() { return faux.remplacement },
@@ -48,7 +54,7 @@ vi.mock('../lib/supabase', () => ({
 
 beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-17T10:00:00Z')) })
 afterAll(() => { vi.useRealTimers() })
-afterEach(() => { faux.drapeau = true; faux.remplacement = false; faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []; faux.erreur = null })
+afterEach(() => { faux.drapeau = true; faux.remplacement = false; faux.lecture = null; faux.lectures = 0; faux.lecturesDuFichier = 0; faux.appels = []; faux.retenir = []; faux.erreur = null })
 
 const lue = <T,>(lignes: T[], complete = true) => ({ lignes, complete, motif: complete ? null : 'lecture interrompue' })
 const lus = (paiements: PaiementAssuranceMaladie[] = [], complete = true): PaiementsLus =>
@@ -74,10 +80,10 @@ function fichier(texte: string): File {
 const fenetre = () => screen.getByRole('dialog')
 const lisible = (t: string | null) => (t ?? '').replace(/[  ]/g, ' ')
 
-async function ouvrirEtDeposer() {
+async function ouvrirEtDeposer(texte = EXPORT) {
   fireEvent.click(await screen.findByRole('button', { name: 'Importer un fichier de paiements' }))
   const entree = within(fenetre()).getByLabelText(/^Fichier CSV/) as HTMLInputElement
-  Object.defineProperty(entree, 'files', { value: [fichier(EXPORT)], configurable: true })
+  Object.defineProperty(entree, 'files', { value: [fichier(texte)], configurable: true })
   await act(async () => { fireEvent.change(entree) })
 }
 
@@ -157,6 +163,42 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     expect(lisible(apercu.textContent)).toContain('45,50 €')
     expect(lisible(fenetre().textContent)).toContain('1 rejet, 12,00 €')
     for (const s of SECRETS) expect(document.body.textContent).not.toContain(s)
+  })
+
+  it('un fichier SANS en-tête : sa première ligne de données ne s’affiche jamais, les colonnes se nomment par leur rang, la case décochée', async () => {
+    faux.lecture = lus()
+    render(<PaiementsAssuranceMaladie espace="client" dossierId="d1" codeNaf="86.90D" />)
+    await ouvrirEtDeposer(EXPORT.split('\n').slice(1).join('\n'))
+    const f = within(fenetre())
+    const caseEnTete = f.getByLabelText('La première ligne est un en-tête (les noms des colonnes)') as HTMLInputElement
+    expect(caseEnTete.checked).toBe(false)
+    expect(f.getByText(PREMIERE_LIGNE_SANS_EN_TETE)).toBeTruthy()
+    const colonnes = f.getByRole('table', { name: 'Colonnes du fichier' })
+    expect([...colonnes.querySelectorAll('tbody tr td:first-child')].map((c) => c.textContent))
+      .toEqual(['Colonne 1', 'Colonne 2', 'Colonne 3', 'Colonne 4', 'Colonne 5', 'Colonne 6', 'Colonne 7'])
+    expect(lisible(fenetre().textContent)).toContain('3 lignes.')
+    for (const s of SECRETS) expect(document.body.textContent).not.toContain(s)
+    // Cochée quand même : la ligne est ôtée des données, et ses cellules ne deviennent toujours pas des noms.
+    fireEvent.click(caseEnTete)
+    expect(lisible(fenetre().textContent)).toContain('2 lignes, l’en-tête ôté.')
+    expect(f.getAllByText('Colonne 1').length).toBeGreaterThan(0)
+    for (const s of SECRETS) expect(document.body.textContent).not.toContain(s)
+  })
+
+  it('la lecture du fichier ne se refait qu’à une clé qui change : un clic sur « Importer » ne relit rien, un réglage changé relit', async () => {
+    faux.lecture = lus()
+    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    await ouvrirEtDeposer()
+    expect((within(fenetre()).getByLabelText('La première ligne est un en-tête (les noms des colonnes)') as HTMLInputElement).checked).toBe(true)
+    expect(within(fenetre()).queryByText(PREMIERE_LIGNE_SANS_EN_TETE)).toBeNull()
+    regler()
+    const apres = faux.lecturesDuFichier
+    expect(apres).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Importer 1 paiement' }))
+    expect(screen.getByRole('button', { name: 'Confirmer l’import' })).toBeTruthy()
+    expect(faux.lecturesDuFichier).toBe(apres)
+    fireEvent.change(within(fenetre()).getByLabelText('Statut (au choix)'), { target: { value: '' } })
+    expect(faux.lecturesDuFichier).toBe(apres + 1)
   })
 
   it('le refus de la base se dit avant le clic : un paiement déjà en base avec d’autres chiffres, puis rien de neuf', async () => {

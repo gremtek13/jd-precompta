@@ -3,7 +3,7 @@ import { aujourdHuiAParis } from '../lib/format'
 import { duContrePaye, TRANCHES_DU_RESTE } from '../lib/duContrePaye'
 import {
   DU_CONTRE_PAYE_PREVU, EN_FACE_DIT, LIBELLES_DES_TRANCHES, RAISONS_NON_COMPARABLES, RELECTURE_DU_CLIENT,
-  avisDuCompte, fenetreDuClientDite, fenetreProposee, montantDuDu, motsDuDu, organismeDuDuDit, phraseSansCompte, phraseSansLecture,
+  avisDuCompte, fenetreDuClientDite, fenetreProposee, montantDuDu, motsDuDu, organismeDuDuDit, phraseDuPayeAPart, phraseSansCompte, phraseSansLecture,
 } from '../lib/duContrePayeVue'
 import type { EspaceVentes } from '../lib/espaceVentes'
 import { FACTURES_ASSURANCE_MALADIE_PREVUES } from '../lib/importDuFactureAssuranceMaladie'
@@ -128,6 +128,7 @@ function SectionDuDu({ espace, dossierId, codeNaf }: { espace: EspaceVentes; dos
               </table>
             </div>
             {r.lignes.length === 0 && <p className="muted">Aucun montant de la part obligatoire sur cette fenêtre.</p>}
+            {phraseDuPayeAPart(r) !== null && <p className="muted">{phraseDuPayeAPart(r)}</p>}
             {r.nonComparables.length > 0 && (
               <>
                 <h4 style={{ marginBottom: 6 }}>Non comparable</h4>

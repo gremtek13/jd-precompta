@@ -56238,3 +56238,21 @@ entrées permutées et les fuseaux d'Auckland et de New York (le décalage véri
 (`horsDesNotesDeLExploitant`). La dotation d'un bien repris sans pièce (IMMO-Q2) se disait « facture d'acquisition » manquante dans la
 piste exportée et le paquet d'archive : `RegistreAudit.ouverture` (l'ouverture du DOSSIER, obligatoire) la juge par `bienReprisSansPiece`.
 Observé sans défaut : au 31/12 de l'année en cours, la dotation non écrite et la pièce à valider ne se disent qu'aux préalables.
+
+### 30/11/2026 — DUCP-Q1 (A) ET QUATRE SUITES DE LA RELECTURE ADVERSE DE L'ASSURANCE MALADIE (SANS MIGRATION)
+
+(Agent dev ; sans migration, sur la recommandation, en autonomie, à la demande du cabinet du 30/11/2026.) **DUCP-Q1 (A)** : sous la
+fenêtre proposée, qui commence au premier lot importé, les journées des premiers jours payaient des lots d'avant l'origine (non
+importés), s'imputaient aux premiers lots de la fenêtre, et tout se décalait — un lot de 100 € par jour du 5 au 30 janvier payé trois
+jours plus tard laissait 300 € dus, le module rendait 0. `lib/duContrePaye.ts` n'impute le payé qu'à partir de l'origine plus
+`JOURS_DU_DELAI_DE_PAIEMENT` (sept jours civils, la borne de la première tranche, désormais nommée) ; les journées d'avant se rendent à
+part (`payeAPartCentimes`, `journeesAPart`, au total sur tout organisme comparé) et l'écran le dit sous le reste, dans les deux espaces
+(`phraseDuPayeAPart`). `JOURS_APRES_LA_JOURNEE` (cinq jours) lu et écarté : il mesure la journée comptable jusqu'au crédit, et le
+module pur n'importe que des types. Le reste devient un MAJORANT : 700 € sur la démonstration, le vrai (300 €) entre le reste moins le
+payé à part et le reste ; exact quand le délai réel vaut sept jours ; l'écart vaut la différence des délais (DUCP1-Q1). La fenêtre
+d'import NOEMIE mémoïse sa lecture sur le fichier, l'en-tête et le réglage (un clic sur « Importer » ne relit plus le fichier) ; une
+première ligne sans la forme d'un en-tête (une cellule de chiffres sans lettre, `aLaFormeDUnEnTete`) ne s'affiche plus, les colonnes
+se nomment par leur rang et la case part décochée (le facturé ne lit que des PDF : rien à y faire). Le plafond d'une ligne de paiement
+reste celui de la base (10^14 centimes) : aucun plafond plus bas n'est chiffré par une conception (DUCP1-Q2). `lib/balanceImport.ts` :
+la largeur par une boucle, plus `Math.max(...)` (300 000 lignes levaient).
+

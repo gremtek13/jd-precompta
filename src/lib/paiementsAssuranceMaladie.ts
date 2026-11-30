@@ -343,6 +343,18 @@ function codeDe(cellule: string, chiffres: number): number | null {
   return new RegExp(`^\\d{1,${chiffres}}$`).test(t) ? Number(t) : null
 }
 
+/**
+ * La première ligne d'un fichier a-t-elle la forme d'un EN-TÊTE ? Oui quand une de ses cellules au moins n'est pas vide et
+ * qu'AUCUNE n'a la forme d'une valeur — un chiffre au moins et aucune lettre (une date, un montant, un numéro de sécurité
+ * sociale, un code de caisse). Sinon c'est une ligne de DONNÉES : l'écran n'affiche pas ses cellules comme noms de colonnes
+ * (un nom, un numéro y paraîtraient) et propose la case « en-tête » décochée. Un en-tête fait de chiffres seuls (« 2026 ») se
+ * prend pour une donnée : les colonnes se nomment alors par leur rang, rien ne se perd.
+ */
+export function aLaFormeDUnEnTete(cellules: readonly string[]): boolean {
+  const pleines = cellules.map((c) => c.trim()).filter((c) => c !== '')
+  return pleines.length > 0 && pleines.every((c) => !/\d/.test(c) || /\p{L}/u.test(c))
+}
+
 /** Le genre de chaque colonne, pour l'écran du réglage : ce que toutes ses cellules non vides sont. Jamais une valeur. */
 export interface GenreDUneColonne {
   vide: boolean
