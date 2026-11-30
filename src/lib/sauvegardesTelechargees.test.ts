@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   NB_LIGNES_MAXIMUM, SAUVEGARDES_TELECHARGEES_PREVUES, attesterLaSauvegarde, lireLaDerniereSauvegarde, nombreDeLignesAccepte,
-  phraseDeLaDerniereSauvegarde, type ClientDesSauvegardes,
+  phraseDeLaDerniereSauvegarde, raisonDeNePasAttester, type ClientDesSauvegardes,
 } from './sauvegardesTelechargees'
 import { fichiersDuSchema, fichiersPrepares } from '../test/schema'
 
@@ -83,5 +83,20 @@ describe('les sauvegardes téléchargées (SAUVQ1-Q1)', () => {
     expect(borne.vus).toEqual([])
     expect(nombreDeLignesAccepte(0)).toBe(true)
     expect(nombreDeLignesAccepte(NB_LIGNES_MAXIMUM + 1)).toBe(false)
+  })
+})
+
+// SAUVQ1-R1 (A) : seule une sauvegarde restaurable et complète s'atteste.
+describe('ce qui ne s’atteste pas (SAUVQ1-R1)', () => {
+  it('restaurable et complète : rien n’empêche l’attestation', () => {
+    expect(raisonDeNePasAttester({ restaurable: true, logosManquants: false })).toBeNull()
+  })
+
+  it('chaque réserve se dit, seule ou avec l’autre', () => {
+    expect(raisonDeNePasAttester({ restaurable: false, logosManquants: false })).toContain('elle ne pourra pas être restaurée en l’état')
+    expect(raisonDeNePasAttester({ restaurable: true, logosManquants: true })).toContain('un logo des factures n’a pas pu y entrer')
+    const deux = raisonDeNePasAttester({ restaurable: false, logosManquants: true }) ?? ''
+    expect(deux).toContain('contient pas) ; un logo des factures')
+    expect(deux.startsWith('Sa date n’est pas gardée en base : ')).toBe(true)
   })
 })

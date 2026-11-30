@@ -3905,6 +3905,29 @@ async function verifierPlafondCabinet(admin: ReturnType<typeof createClient>, ca
   }
 }
 
+/**
+ * Le refus d'un plafond lu (`verifierPlafondCabinet`), ou null s'il laisse passer. Le refus NOMME sa cause : « plafond atteint »
+ * (402) et « plafond invérifiable » (503) appellent deux gestes opposés — attendre le mois prochain ou réessayer — et le premier
+ * message envoyé sur le second cas ferait chercher un dépassement qui n'existe pas. `enCours` : le plafond relu AVANT UN APPEL
+ * DE PLUS d'une question déjà commencée (ASSIST2-Q1 (A), sur la recommandation, en autonomie, 30/11/2026) — la question
+ * s'arrête là, sans réponse partielle (la boucle n'en a aucune : un tour d'outils n'est pas une réponse), et le message le dit.
+ */
+function refusDuPlafondCabinet(plafond: PlafondResultat, enCours: boolean): Response | null {
+  const arret = "La question s'est arrêtée avant d'engager un nouvel appel au modèle : aucune réponse n'a été rendue, ce qui a déjà été consommé l'est."
+  if (plafond.indetermine) {
+    return json({
+      error: enCours
+        ? `Le plafond d'usage du cabinet n'a pas pu être vérifié en cours de question (${plafond.indetermine}). ${arret} Réessaie dans un instant.`
+        : `Le plafond d'usage du cabinet n'a pas pu être vérifié (${plafond.indetermine}). La question n'a pas été envoyée : tant qu'on ne sait pas ce qui a déjà été consommé ce mois-ci, la poser reviendrait à dépenser sans garde-fou. Réessaie dans un instant.`,
+    }, 503)
+  }
+  if (plafond.bloque) {
+    const atteint = `Plafond mensuel d'usage de l'agent atteint pour ce cabinet (${plafond.coutMoisUsd.toFixed(2)} $ ce mois-ci, limite ${plafond.limiteBlocageUsd?.toFixed(2)} $). Il sera réinitialisé le mois prochain, ou peut être relevé depuis Comptes master.`
+    return json({ error: enCours ? `${atteint} ${arret}` : atteint }, 402)
+  }
+  return null
+}
+
 // ── DÉBUT INVENTAIRE ─────────────────────────────────────────────────────────────────────────────
 // LES ÉCRITURES D'INVENTAIRE, LUES PAR L'ASSISTANT (ligne 35, lot INV7 ; docs/conceptions/35-inventaire.md, § 5.6) — copiées
 // de src/lib/inventaireDeLaValidation.ts (`ciblePrecedente`, `lignesCommandees`, `regularisationAJour`, `extourneEntiere`) et
@@ -5962,19 +5985,9 @@ Deno.serve(async (req: Request) => {
   // Plafond IA du cabinet (voir verifierPlafondCabinet) : vérifié avant tout appel Bedrock — un
   // cabinet bloqué ne doit générer aucun coût supplémentaire, pas même un premier tour d'outils.
   const plafond = await verifierPlafondCabinet(admin, dossierRow.cabinet_id as string)
-  // Le refus NOMME sa cause : « plafond atteint » et « plafond invérifiable » appellent deux gestes
-  // opposés — attendre le mois prochain ou réessayer — et le premier message envoyé sur le second
-  // cas ferait chercher un dépassement qui n'existe pas.
-  if (plafond.indetermine) {
-    return json({
-      error: `Le plafond d'usage du cabinet n'a pas pu être vérifié (${plafond.indetermine}). La question n'a pas été envoyée : tant qu'on ne sait pas ce qui a déjà été consommé ce mois-ci, la poser reviendrait à dépenser sans garde-fou. Réessaie dans un instant.`,
-    }, 503)
-  }
-  if (plafond.bloque) {
-    return json({
-      error: `Plafond mensuel d'usage de l'agent atteint pour ce cabinet (${plafond.coutMoisUsd.toFixed(2)} $ ce mois-ci, limite ${plafond.limiteBlocageUsd?.toFixed(2)} $). Il sera réinitialisé le mois prochain, ou peut être relevé depuis Comptes master.`,
-    }, 402)
-  }
+  // Le refus nomme sa cause (`refusDuPlafondCabinet`) ; relu avant chaque appel de plus de la boucle (ASSIST2-Q1).
+  const refusDuPlafond = refusDuPlafondCabinet(plafond, false)
+  if (refusDuPlafond) return refusDuPlafond
 
   const historique = historiqueDuClient(payload.historique)
 
@@ -6088,6 +6101,18 @@ Règles impératives :
       if (Date.now() - debutDeLaQuestion >= DELAI_SANS_NOUVEL_APPEL_MS) {
         console.log(`[agent-comptable] tour ${tour} : aucun appel engagé après ${DELAI_SANS_NOUVEL_APPEL_MS} ms de question`)
         return json({ error: REFUS_QUESTION_TROP_LONGUE }, 504)
+      }
+      // LE PLAFOND RELU AVANT CHAQUE APPEL DE PLUS (ASSIST2-Q1 (A), sur la recommandation, en autonomie, 30/11/2026) : lu une seule
+      // fois à l'arrivée de la question, il laissait ses huit appels passer au-delà, et des questions parallèles avec eux. Le
+      // journal relu (bloc CONSOMMATION) compte les appels déjà notés, ceux de cette question et des autres ; atteint, ou
+      // illisible (côté fermé), aucun appel ne s'engage. L'alerte reste celle de l'arrivée. Baissée, la constante : la fonction
+      // d'hier, qui ne relit rien (la consommation du navigateur ne s'écrit qu'après la réponse).
+      if (CONSOMMATION_TENUE_PAR_LA_FONCTION && tour > 0) {
+        const refusEnCours = refusDuPlafondCabinet(await verifierPlafondCabinet(admin, consommateur.cabinetId), true)
+        if (refusEnCours) {
+          console.log(`[agent-comptable] tour ${tour} : aucun appel engagé, le plafond du cabinet relu le refuse`)
+          return refusEnCours
+        }
       }
       // Repères de diagnostic (voir les logs de la fonction dans le Dashboard Supabase) : permet de
       // voir précisément si l'exécution atteint l'appel Bedrock, et combien de temps il prend, plutôt

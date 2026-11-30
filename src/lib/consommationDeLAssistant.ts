@@ -12,6 +12,11 @@
 // restent, pour l'historique d'avant) ; l'écran des comptes lit le journal par sa fonction ; la table entre au plan de
 // sauvegarde, une table du cabinet, hors de l'export d'un dossier. Baissé — l'état d'avant, que les tests jouent encore —,
 // l'assistant écrivait les tokens de sa réponse dans `agent_conversations`, et l'écran des comptes les y sommait.
+//
+// LE PLAFOND RELU AVANT CHAQUE APPEL (ASSIST2-Q1 (A), sur la recommandation, en autonomie, 30/11/2026) : levée, la fonction relit
+// le journal avant chaque appel au modèle d'une question, pas seulement à son arrivée ; atteint en cours de question, elle s'arrête
+// en 402 (illisible, 503), sans réponse partielle, et cet écran dit son erreur comme celle d'un plafond atteint à l'arrivée.
+// Rien ne se copie ici : la règle vit dans la fonction seule, gardée par agentComptableConsommation.test.ts.
 
 /** Vrai depuis que la migration `consommations_de_l_assistant` est en base (le jumeau de la constante de la fonction). */
 export const CONSOMMATION_TENUE_PAR_LA_FONCTION: boolean = true

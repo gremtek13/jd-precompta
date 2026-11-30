@@ -3,7 +3,7 @@ import { exporterDossier, telechargerSauvegarde, type SauvegardeDossier } from '
 import { phraseDesLogosManquants } from '../../lib/sauvegardeLogos'
 import { messageErreur } from '../../lib/messageErreur'
 import type { SauvegardeDeLOnglet } from '../../lib/avantLaSuppression'
-import type { Attestation } from '../../lib/sauvegardesTelechargees'
+import { raisonDeNePasAttester, type Attestation } from '../../lib/sauvegardesTelechargees'
 import { attesterLaSauvegardeDuDossier } from '../../lib/sauvegardesTelechargeesLecture'
 
 // La sauvegarde des données d'un dossier, sous forme de fichier qui QUITTE la plateforme.
@@ -20,7 +20,8 @@ import { attesterLaSauvegardeDuDossier } from '../../lib/sauvegardesTelechargees
 // d'ici (SAUV-Q1 (A), lib/avantLaSuppression.ts). Depuis SAUVQ1-Q1 (A) (`sauvegardes_telechargees`, 269), la carte atteste
 // aussi chaque téléchargement réussi en base (`attester_sauvegarde_telechargee`, le nombre de lignes du fichier) : la
 // confirmation la rappelle alors quel que soit l'onglet ou le jour. Une attestation refusée se DIT, sans rien défaire — le
-// fichier est déjà chez le cabinet.
+// fichier est déjà chez le cabinet. Depuis SAUVQ1-R1 (A) (30/11/2026), seule une sauvegarde restaurable et complète s'atteste
+// (`raisonDeNePasAttester`) : une autre se télécharge comme hier, et la carte dit pourquoi sa date n'est pas gardée.
 export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }: {
   dossierId: string
   dossierNom: string
@@ -30,8 +31,9 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
   const [progression, setProgression] = useState<{ fait: number; total: number; table: string } | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [resultat, setResultat] = useState<{ nom: string; sauvegarde: SauvegardeDossier } | null>(null)
-  // L'issue de l'attestation du dernier téléchargement ; nulle tant qu'aucun n'a réussi.
-  const [attestation, setAttestation] = useState<Attestation | null>(null)
+  // L'issue de l'attestation du dernier téléchargement ; nulle tant qu'aucun n'a réussi. « non_attestee » : la sauvegarde n'est
+  // pas restaurable ou pas complète, rien n'est parti vers la base (SAUVQ1-R1 (A)).
+  const [attestation, setAttestation] = useState<Attestation | { etat: 'non_attestee'; raison: string } | null>(null)
   // Un verrou d'exécution est un ref, jamais un état : `setEnCours(true)` ne prend effet qu'au rendu
   // suivant, si bien que deux clics rapprochés entreraient tous deux dans le traitement.
   const verrou = useRef(false)
@@ -49,13 +51,18 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
       )
       const nom = await telechargerSauvegarde(sauvegarde)
       setResultat({ nom, sauvegarde })
-      onSauvegardee({
+      const deLOnglet: SauvegardeDeLOnglet = {
         nom, faiteLe: new Date().toISOString(), restaurable: sauvegarde.manifeste.liensPerdus.length === 0,
         logosManquants: phraseDesLogosManquants(sauvegarde.manifeste.logos) !== null,
-      })
-      // Le fichier est remis au navigateur : la base l'atteste (elle pose l'auteur et l'instant). Ne lève jamais ; un refus se
-      // dit sous le nom du fichier, et le téléchargement reste fait.
-      setAttestation(await attesterLaSauvegardeDuDossier(dossierId, totalDesLignes(sauvegarde)))
+      }
+      onSauvegardee(deLOnglet)
+      // Le fichier est remis au navigateur : la base l'atteste (elle pose l'auteur et l'instant) s'il est restaurable et complet,
+      // sinon la carte dit pourquoi elle ne l'atteste pas. Ne lève jamais ; un refus se dit sous le nom du fichier, et le
+      // téléchargement reste fait.
+      const raison = raisonDeNePasAttester(deLOnglet)
+      setAttestation(raison === null
+        ? await attesterLaSauvegardeDuDossier(dossierId, totalDesLignes(sauvegarde))
+        : { etat: 'non_attestee', raison })
     } catch (err) {
       setErreur(messageErreur(err, 'La sauvegarde a échoué.'))
     } finally {
@@ -132,6 +139,9 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
               La sauvegarde est téléchargée, mais sa date n’a pas pu être gardée en base : {attestation.message} La confirmation
               d’une suppression ne la rappellera que depuis cet onglet.
             </p>
+          )}
+          {attestation?.etat === 'non_attestee' && (
+            <p className="alerte-tva" data-testid="attestation-de-la-sauvegarde">{attestation.raison}</p>
           )}
 
           {/* Un liens perdu n'empêche pas d'écrire le fichier, mais il empêchera de le restaurer :

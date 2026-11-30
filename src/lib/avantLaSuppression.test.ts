@@ -38,7 +38,7 @@ describe('avant la suppression d’un dossier', () => {
     expect(rappelDeLaSauvegarde(null, null)).toBe('Sauvegarde des données : aucune depuis l’ouverture de cet onglet, et la date de la '
       + 'dernière gardée en base n’est pas encore lue.')
     expect(rappelDeLaSauvegarde(null, { etat: 'lue', faiteLe: '2026-11-27T23:30:00Z', nbLignes: 42 })).toBe('Sauvegarde des données : '
-      + 'aucune depuis l’ouverture de cet onglet. Dernière sauvegarde téléchargée : le 28/11/2026 à 00:30 (42 lignes).')
+      + 'aucune depuis l’ouverture de cet onglet. Dernière sauvegarde complète téléchargée : le 28/11/2026 à 00:30 (42 lignes).')
     expect(rappelDeLaSauvegarde(null, { etat: 'aucune' })).toBe('Sauvegarde des données : aucune depuis l’ouverture de cet onglet. '
       + 'Aucune sauvegarde de ce dossier n’est gardée en base : en télécharger une avant de supprimer.')
     // Une lecture ratée ne se dit jamais « aucune ».

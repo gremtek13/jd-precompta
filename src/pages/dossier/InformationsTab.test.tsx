@@ -444,10 +444,10 @@ describe('la zone dangereuse renvoie à la sauvegarde et à la copie des fichier
   it('sans sauvegarde de l’onglet, la confirmation rappelle la dernière que la base garde, lue pour ce dossier (SAUVQ1-Q1 (A))', async () => {
     faux.derniereSauvegarde = { etat: 'lue', faiteLe: '2026-11-27T23:30:00Z', nbLignes: 42 }
     monter(undefined, { dossierCabinetId: 'cab-1' })
-    await screen.findByText(/Dernière sauvegarde téléchargée : le 28\/11\/2026 à 00:30 \(42 lignes\)/)
+    await screen.findByText(/Dernière sauvegarde complète téléchargée : le 28\/11\/2026 à 00:30 \(42 lignes\)/)
     expect(faux.sauvegardesLues).toEqual(['d1'])
     await act(async () => { screen.getByRole('button', { name: /Supprimer ce dossier définitivement/ }).click() })
-    expect((document.body.textContent ?? '').split('Dernière sauvegarde téléchargée : le 28/11/2026 à 00:30').length).toBeGreaterThanOrEqual(3)
+    expect((document.body.textContent ?? '').split('Dernière sauvegarde complète téléchargée : le 28/11/2026 à 00:30').length).toBeGreaterThanOrEqual(3)
   })
 
   // Relecture adverse du 30/11/2026. Rouge avant : lue une seule fois au montage, la confirmation disait « aucune sauvegarde
@@ -460,7 +460,7 @@ describe('la zone dangereuse renvoie à la sauvegarde et à la copie des fichier
     // Un autre onglet télécharge une sauvegarde, attestée en base.
     faux.derniereSauvegarde = { etat: 'lue', faiteLe: '2026-11-29T09:00:00Z', nbLignes: 7 }
     await act(async () => { screen.getByRole('button', { name: /Supprimer ce dossier définitivement/ }).click() })
-    await waitFor(() => expect(document.body.textContent ?? '').toContain('Dernière sauvegarde téléchargée : le 29/11/2026 à 10:00 (7 lignes).'))
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Dernière sauvegarde complète téléchargée : le 29/11/2026 à 10:00 (7 lignes).'))
     expect(document.body.textContent ?? '').not.toContain('Aucune sauvegarde de ce dossier n’est gardée en base')
     expect(faux.sauvegardesLues).toEqual(['d1', 'd1'])
     expect(faux.copiesLues).toEqual(['cab-1', 'cab-1'])
