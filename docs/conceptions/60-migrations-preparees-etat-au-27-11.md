@@ -351,7 +351,7 @@ ne touche ces deux corps), avant ou après LM6.
 
 | Préparée | Décision | md5 (sans saut final) | Caractères | Voie | Inventaire après elle seule | Essai (réplique) |
 |---|---|---|---|---|---|---|
-| `20261130150000_continuation_des_forfaits` | LM7RR-Q1 (A) ; sa mise en production attend **LM7RR-migration** | `9e694ba1cc9902829c51c822e8a83d28` | 25 325 | outil | 3 635 `1a42bc56c8b128bbb727e5edf90e4f29` (trois objets de plus : `forfaits_relies`, `garder_continuation_des_forfaits`, son déclencheur) | `honorairesDeLaChaine.sql` 50 ; `honorairesRestaures.sql` 14 ; `lettresDuClient.sql` 25, avec B1 et LM6 |
+| `20261130170000_continuation_des_forfaits` | LM7RR-Q1 (A) ; sa mise en production attend **LM7RR-migration** | `9e694ba1cc9902829c51c822e8a83d28` | 25 325 | outil | 3 635 `1a42bc56c8b128bbb727e5edf90e4f29` (trois objets de plus : `forfaits_relies`, `garder_continuation_des_forfaits`, son déclencheur) | `honorairesDeLaChaine.sql` 50 ; `honorairesRestaures.sql` 14 ; `lettresDuClient.sql` 25, avec B1 et LM6 |
 
 Son retour : `retour/20261130150100_…` (`3ca0d8a7a5c0e74d38f5f10f573b6cca`, à coller : il retire le déclencheur et deux fonctions).
 `CONTINUATION_DES_FORFAITS_PREVUE` se lève dans le commit qui range son fichier dans l'export ; la dérive dépendra de sa version
