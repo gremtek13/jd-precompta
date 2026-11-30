@@ -56066,3 +56066,15 @@ avec la migration, avant ou après la purge, 19/19 sous les mots neufs ; `factur
 retour rend la signature de 269 (fonctions 436 `782de238…`) et le commentaire ; `rls.sql` 303 invariants, 0 en faute, 182 mutations sur
 182, identique ; banc du leurre SÛR sous les deux corps ; inventaire inchangé (3 618 `014cb3b5…`). Planchers : 22 préparées, 43 blocs.
 PLAN_DE_REPRISE.md (§3, point 7) cite le message d'hier : à reprendre au collage.
+
+### 30/11/2026 — RGPD5, VERS-Q1 ET RGPD5Q1-Q1 EN PRODUCTION (270 À 272)
+
+(Agent architecte, le rangement après l'application.) `purges_de_minimisation` (270, collée le 29/11/2026, `20261129160000`, `dca9826d…`),
+`version_tenue_par_la_base` (271, par l'outil le 30/11/2026, `20261130082310`, `b3c4eabd…`) et `message_de_l_import_apres_la_purge` (272, par
+l'outil le 30/11/2026, `20261130090136`, `c9e690fb…`) entrent dans l'export, textes inchangés ; leurs retours restent dans `supabase/preparees/retour/`.
+`VERSION_TENUE_PAR_LA_BASE_PREVUE` levé : `updated_at` aux types de `dossiers` et d'`emprunts` ; le formulaire des informations du dossier
+(cabinet et client) n'upserte plus : une mise à jour qui retient la ligne lue et sa version, une insertion sans ligne lue, « changée depuis »
+relue (VERS-Q3 ; un verrou `useRef` de plus par écran) ; Estimation et prévisionnel restent comptés, leurs tables hors de VERS-Q1.
+`PURGES_DE_MINIMISATION_PREVUES` levé avec l'écran : deux sections de l'onglet Informations, chacune sous son module (`MODULE_DE_LA_SECTION`),
+les empreintes sous la règle de la section de l'assurance maladie. `MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE` levé ; RGPD5Q1Q1-Q1 (A) : rien
+ne change. Contrôles attendus : dérive 272 `98e4daae…`, inventaire 3 632 `e7629a93…`, socle 85 `585debf7…`. Restent trois essais rejoués à 272.

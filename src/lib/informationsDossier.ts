@@ -1,6 +1,8 @@
 import { supabase } from './supabase'
 import { messageErreur } from './messageErreur'
 import type { InformationsDossier, VehiculeType } from './types'
+import { retenirLaVersionLue } from './versionLue'
+import { colonnesRetenues } from './versionTenueParLaBase'
 
 // Les informations déclaratives d'un dossier : véhicule, jours travaillés, avantages, notes.
 //
@@ -67,19 +69,57 @@ export function payloadInformations(dossierId: string, saisie: SaisieInformation
     tickets_restaurant: saisie.ticketsRestaurant,
     cheques_vacances: saisie.chequesVacances,
     notes: saisie.notes.trim() || null,
-    updated_at: new Date().toISOString(),
   }
 }
 
-// Upsert sur `dossier_id` (contrainte unique en base) : une seule ligne par dossier, qu'elle existe
-// déjà ou non. Les deux colonnes de justificatifs reçus ne figurent PAS dans le payload, donc un
-// update les laisse telles quelles — elles se cochent depuis la Checklist, pas depuis ce formulaire.
+/**
+ * Les colonnes qu'une modification retient, avec la version que la base tient : celles du formulaire, sauf `notes` — un texte
+ * libre sans borne, qui partirait dans l'adresse de la requête ; `updated_at`, tenue par la base, en dit le changement.
+ */
+export const COLONNES_RETENUES = [
+  'vehicule_type', 'vehicule_libelle', 'jours_travailles_an', 'tickets_restaurant', 'cheques_vacances',
+] as const
+
+/** Ce que l'écran dit quand la ligne lue n'est plus celle de la base (ou que la base a écarté l'écriture). */
+export const INFORMATIONS_CHANGEES_DEPUIS =
+  'Les informations ont changé depuis leur lecture, ou la base a refusé de les écrire : rien n’est enregistré. '
+  + 'Elles sont relues ; reprenez votre modification sur elles.'
+
+/** L'issue d'un enregistrement refusé : le message, et `changee` quand l'appelant doit relire la ligne. */
+export interface RefusDesInformations {
+  message: string
+  changee: boolean
+}
+
+// UNE MISE À JOUR QUI RETIENT LA LIGNE LUE, UNE INSERTION SINON (VERS-Q3 (A), branché le 30/11/2026 avec VERS-Q1 en
+// production). L'upsert d'hier remplaçait la ligne sans la regarder : deux onglets ouverts, le second l'emportait sans un
+// mot. La ligne lue (`lue`, celle que le formulaire affiche) se retient désormais — les colonnes du formulaire et
+// `updated_at`, que la base tient (lib/versionTenueParLaBase.ts) : un justificatif coché depuis la Checklist la change aussi,
+// et l'écriture se refuse plutôt que de l'ignorer. Aucune ligne rendue : « changé depuis, ou refusé », jamais un succès.
+// Sans ligne lue, une insertion : une ligne créée entre-temps pour ce dossier la fait refuser par la contrainte unique.
+// Les deux colonnes de justificatifs reçus ne figurent PAS dans le payload : elles se cochent depuis la Checklist.
+// Rend `null` quand l'écriture passe, le refus sinon.
 export async function enregistrerInformationsDossier(
   dossierId: string,
   saisie: SaisieInformations,
-): Promise<string | null> {
-  const { error } = await supabase
-    .from('informations_dossier')
-    .upsert(payloadInformations(dossierId, saisie), { onConflict: 'dossier_id' })
-  return error ? messageErreur(error, "Les informations n'ont pas pu être enregistrées.") : null
+  lue: InformationsDossier | null,
+): Promise<RefusDesInformations | null> {
+  const payload = payloadInformations(dossierId, saisie)
+  if (lue) {
+    const { dossier_id: _dossier, ...modification } = payload
+    const { data: ecrite, error } = await retenirLaVersionLue(
+      supabase.from('informations_dossier').update(modification).eq('id', lue.id).eq('dossier_id', dossierId),
+      lue as unknown as Record<string, unknown>,
+      colonnesRetenues('informations_dossier', COLONNES_RETENUES),
+    ).select('id').maybeSingle()
+    if (error) return { message: messageErreur(error, "Les informations n'ont pas pu être enregistrées."), changee: false }
+    return ecrite ? null : { message: INFORMATIONS_CHANGEES_DEPUIS, changee: true }
+  }
+  const { error } = await supabase.from('informations_dossier').insert(payload)
+  if (!error) return null
+  // 23505 : une ligne a été créée pour ce dossier depuis la lecture (un autre onglet, l'autre espace).
+  const doublon = typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '23505'
+  return doublon
+    ? { message: INFORMATIONS_CHANGEES_DEPUIS, changee: true }
+    : { message: messageErreur(error, "Les informations n'ont pas pu être enregistrées."), changee: false }
 }

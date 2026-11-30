@@ -1,5 +1,5 @@
--- LES DEUX PURGES DE MINIMISATION (RGPD5-Q1 ET RGPD5-Q2 ; la migration préparée `purges_de_minimisation`,
--- supabase/preparees/20261129122000_…). Le récit : HISTORIQUE.md, « 29/11/2026 — VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 ».
+-- LES DEUX PURGES DE MINIMISATION (RGPD5-Q1 ET RGPD5-Q2 ; la migration `purges_de_minimisation`, en production depuis le
+-- 29/11/2026, 270, supabase/schema/20261129160000_…). Le récit : HISTORIQUE.md, « 29/11/2026 — VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 ».
 -- SUR UNE RÉPLIQUE SEULEMENT : il insère un dossier, deux exercices validés, trois imports du facturé et leurs empreintes, trois
 -- conversations de l'assistant, puis en RETIRE par les deux purges. À rejouer, par psql (`-f`, pas `-1` : le fichier ouvre et
 -- ANNULE sa propre transaction), après toute migration qui touche les deux purges, `garder_factures_assurance_maladie`,
@@ -12,7 +12,7 @@
 -- qu'entière, et seulement si son DERNIER message a plus de douze mois. Deux mutations mordent : la sélection des imports sans
 -- son année, et celle des conversations jugée sur leur premier message. Après la purge (17 à 19, RGPD5Q1-Q1) : un lot créé dans
 -- la période de l'import purgé se refuse (22023), sous les mots du corps de la fonction d'import en base — ceux de BOR3, qui
--- parlent d'un import restauré, ou ceux de `message_de_l_import_apres_la_purge` (préparée), qui disent la purge ; un lot de la
+-- parlent d'un import restauré, ou ceux de `message_de_l_import_apres_la_purge` (en production depuis le 30/11/2026, 272), qui disent la purge ; un lot de la
 -- période d'un import qui garde son registre, ou hors de toute période, s'importe.
 begin;
 create temp table essai_pm (rang int, controle text, attendu text, observe text, ok boolean) on commit drop;

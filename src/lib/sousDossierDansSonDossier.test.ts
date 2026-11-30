@@ -109,7 +109,9 @@ describe('DOCF-Q1-B — la migration, son retour et le module', () => {
       expect(autres, table).toContain('_acces_avant_les_gardes')
       expect(autres, table).toContain(plancher)
       for (const autre of autres) {
-        if (autre === '_acces_avant_les_gardes') expect(avant(autre, nom), autre).toBe(true)
+        // La porte, puis, sur `pieces`, la version tenue par la base (VERS-Q1, en production depuis le 30/11/2026, 271) : elle ne
+        // pose que `updated_at`, et son nom la place exprès juste après la porte, avant toute garde.
+        if (autre === '_acces_avant_les_gardes' || autre === '_version_tenue_par_la_base') expect(avant(autre, nom), autre).toBe(true)
         else expect(avant(nom, autre), `${nom} avant ${autre}`).toBe(true)
       }
     }

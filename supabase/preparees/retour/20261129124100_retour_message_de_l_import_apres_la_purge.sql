@@ -1,5 +1,5 @@
--- LE RETOUR de la migration `message_de_l_import_apres_la_purge` (supabase/preparees/20261129124000_…, préparée le
--- 29/11/2026 ; RGPD5Q1-Q1 (A)). Il remet la fonction d'import du facturé au corps de BOR3 (`factures_assurance_maladie`) et son
+-- LE RETOUR de la migration `message_de_l_import_apres_la_purge` (supabase/schema/20261130090136_…, préparée le
+-- 29/11/2026, en production depuis le 30/11/2026, 272 ; RGPD5Q1-Q1 (A)). Il remet la fonction d'import du facturé au corps de BOR3 (`factures_assurance_maladie`) et son
 -- commentaire : le refus d'un lot sous un import sans registre reparle d'un import restauré. Rien ne se détruit : une fonction
 -- se remplace. Par l'outil. Baisser d'abord `MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE` (src/lib/importDuFactureAssuranceMaladie.ts)
 -- s'il a été levé : le module redit alors les mots de BOR3, que l'écran montre de nouveau tels que la base les rend.

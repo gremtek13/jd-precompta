@@ -1,0 +1,152 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PurgeDesConversationsDeLAssistant, PurgeDesEmpreintesAssuranceMaladie } from './PurgesDeMinimisation'
+import { confirmationDeLaPurge, type IssueDeLaPurge, type Purgeable, type QuoiPurger } from '../../lib/purgesDeMinimisation'
+
+// LES DEUX PURGES DE MINIMISATION, À L'ÉCRAN (RGPD5-Q1 et Q2 (A)) : chaque section lit son compte, ne dit « rien à purger »
+// que lu, n'offre le bouton que sur un compte non nul, ne purge qu'après une confirmation qui nomme ce qui part, une fois sous
+// deux clics du même rendu, dit ce que la base a retiré, puis relit.
+
+const faux = vi.hoisted(() => ({
+  comptes: [] as Purgeable[],
+  lectures: [] as [string, string][],
+  purges: [] as [string, string][],
+  issue: { etat: 'faite', empreintes: 2 } as IssueDeLaPurge,
+  porte: null as Promise<void> | null,
+  retenue: null as Promise<void> | null,
+}))
+
+vi.mock('../../lib/purgesDeMinimisationLecture', () => ({
+  lireLaPurgeableDuDossier: async (quoi: string, dossierId: string) => {
+    faux.lectures.push([quoi, dossierId])
+    if (faux.retenue) await faux.retenue
+    return faux.comptes.shift() ?? { etat: 'illisible', message: 'plus de réponse' }
+  },
+  purgerDuDossier: async (quoi: string, dossierId: string) => {
+    faux.purges.push([quoi, dossierId])
+    if (faux.porte) await faux.porte
+    return faux.issue
+  },
+}))
+
+let confirmer: ReturnType<typeof vi.spyOn>
+
+beforeEach(() => {
+  faux.comptes = []
+  faux.lectures = []
+  faux.purges = []
+  faux.issue = { etat: 'faite', empreintes: 2 }
+  faux.porte = null
+  faux.retenue = null
+  confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
+})
+
+afterEach(() => { confirmer.mockRestore() })
+
+function monter(quoi: QuoiPurger) {
+  return render(quoi === 'empreintes'
+    ? <PurgeDesEmpreintesAssuranceMaladie dossierId="d1" />
+    : <PurgeDesConversationsDeLAssistant dossierId="d1" />)
+}
+
+const section = (quoi: QuoiPurger) => within(screen.getByTestId(`purge-${quoi}`))
+
+describe('la purge des empreintes des lots (RGPD5-Q1)', () => {
+  it('« Chargement… » avant la lecture, ni phrase ni bouton', async () => {
+    let relacher: () => void = () => {}
+    faux.retenue = new Promise<void>((r) => { relacher = r })
+    faux.comptes = [{ etat: 'lu', nombre: 0 }]
+    monter('empreintes')
+    expect(section('empreintes').getByText('Chargement…')).toBeTruthy()
+    expect(section('empreintes').queryByRole('button')).toBeNull()
+    expect(section('empreintes').queryByText(/Aucune empreinte/)).toBeNull()
+    await act(async () => { relacher() })
+    expect(await screen.findByText(/^Aucune empreinte de lot n’est à purger/)).toBeTruthy()
+  })
+
+  it('zéro : « rien à purger », sans bouton', async () => {
+    faux.comptes = [{ etat: 'lu', nombre: 0 }]
+    monter('empreintes')
+    expect(await screen.findByText(/^Aucune empreinte de lot n’est à purger/)).toBeTruthy()
+    expect(section('empreintes').queryByRole('button')).toBeNull()
+    expect(faux.lectures).toEqual([['empreintes', 'd1']])
+  })
+
+  it('illisible : dit, sans bouton, jamais zéro', async () => {
+    faux.comptes = [{ etat: 'illisible', message: 'Accès refusé à ce dossier.' }]
+    monter('empreintes')
+    expect(await screen.findByText(/n’a pas pu être lu \(Accès refusé à ce dossier\.\)/)).toBeTruthy()
+    expect(section('empreintes').queryByRole('button')).toBeNull()
+    expect(section('empreintes').queryByText(/Aucune/)).toBeNull()
+  })
+
+  it('un compte non nul : la confirmation nomme ce qui part ; confirmée, la purge part, son issue se dit, le compte se relit', async () => {
+    faux.comptes = [{ etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 0 }]
+    monter('empreintes')
+    const bouton = await screen.findByRole('button', { name: 'Purger les empreintes' })
+    expect(section('empreintes').getByText(/^2 empreinte\(s\) de lots de télétransmission peuvent être purgées/)).toBeTruthy()
+    await act(async () => { fireEvent.click(bouton) })
+    expect(confirmer).toHaveBeenCalledWith(confirmationDeLaPurge('empreintes', 2))
+    expect(String(confirmer.mock.calls[0][0])).toContain('ne se défait pas')
+    expect(faux.purges).toEqual([['empreintes', 'd1']])
+    expect(screen.getByRole('status').textContent).toBe('2 empreinte(s) de lots retirée(s).')
+    expect(faux.lectures).toHaveLength(2)
+    expect(section('empreintes').getByText(/^Aucune empreinte de lot n’est à purger/)).toBeTruthy()
+    expect(section('empreintes').queryByRole('button')).toBeNull()
+  })
+
+  it('la confirmation refusée : rien ne part', async () => {
+    confirmer.mockReturnValue(false)
+    faux.comptes = [{ etat: 'lu', nombre: 2 }]
+    monter('empreintes')
+    const bouton = await screen.findByRole('button', { name: 'Purger les empreintes' })
+    await act(async () => { fireEvent.click(bouton) })
+    expect(faux.purges).toEqual([])
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('deux clics du même rendu : une seule purge (le verrou)', async () => {
+    let ouvrir: () => void = () => {}
+    faux.porte = new Promise<void>((r) => { ouvrir = r })
+    faux.comptes = [{ etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 0 }]
+    monter('empreintes')
+    const bouton = await screen.findByRole('button', { name: 'Purger les empreintes' })
+    await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    expect(faux.purges).toHaveLength(1)
+    await act(async () => { ouvrir() })
+    expect(faux.purges).toHaveLength(1)
+  })
+
+  it('un refus de la base se dit, en erreur, et le compte se relit', async () => {
+    faux.issue = { etat: 'refusee', message: 'Accès refusé à ce dossier.' }
+    faux.comptes = [{ etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 2 }]
+    monter('empreintes')
+    const bouton = await screen.findByRole('button', { name: 'Purger les empreintes' })
+    await act(async () => { fireEvent.click(bouton) })
+    const statut = screen.getByRole('status')
+    expect(statut.textContent).toBe('La purge n’a pas été faite : Accès refusé à ce dossier.')
+    expect(statut.className).toBe('error-text')
+    expect(faux.lectures).toHaveLength(2)
+  })
+})
+
+describe('la purge des conversations de l’assistant (RGPD5-Q2)', () => {
+  it('lit son compte par sa fonction, nomme ce qui part et dit ce que la base a retiré', async () => {
+    faux.comptes = [{ etat: 'lu', nombre: 3 }, { etat: 'lu', nombre: 0 }]
+    faux.issue = { etat: 'faite', conversations: 3, messages: 12 }
+    monter('conversations')
+    const bouton = await screen.findByRole('button', { name: 'Purger les conversations' })
+    expect(faux.lectures).toEqual([['conversations', 'd1']])
+    await act(async () => { fireEvent.click(bouton) })
+    expect(String(confirmer.mock.calls[0][0])).toContain('3 conversation(s)')
+    expect(faux.purges).toEqual([['conversations', 'd1']])
+    expect(screen.getByRole('status').textContent).toBe('3 conversation(s) retirée(s), avec 12 message(s).')
+  })
+
+  it('zéro : « rien à purger », sans bouton', async () => {
+    faux.comptes = [{ etat: 'lu', nombre: 0 }]
+    monter('conversations')
+    expect(await screen.findByText(/^Aucune conversation n’est à purger/)).toBeTruthy()
+    expect(section('conversations').queryByRole('button')).toBeNull()
+  })
+})

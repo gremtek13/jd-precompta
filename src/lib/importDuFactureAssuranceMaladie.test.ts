@@ -217,7 +217,7 @@ describe('le corps de l’appel, tiré de BOR2 : la base l’accepte, et il ne s
 })
 
 // LE REFUS D'UN LOT SOUS UN IMPORT SANS REGISTRE, DIT JUSTE APRÈS LA PURGE DES EMPREINTES (RGPD5Q1-Q1 (A), 29/11/2026) : la
-// préparée `message_de_l_import_apres_la_purge` remplace, dans la fonction d'import de BOR3, le seul texte de ce refus — qui ne
+// migration `message_de_l_import_apres_la_purge` (en production depuis le 30/11/2026, 272) remplace, dans la fonction d'import de BOR3, le seul texte de ce refus — qui ne
 // parlait que d'un import restauré et proposait de le retirer puis de réimporter ses bordereaux, faux après la purge de
 // minimisation (RGPD5-Q1 (A)). Le drapeau dit si elle est dans l'export ; le module redit les mots du corps en base, l'un ou
 // l'autre ; les deux essais les attendent selon le corps en base.

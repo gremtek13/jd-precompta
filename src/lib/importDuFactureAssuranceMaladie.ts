@@ -38,12 +38,14 @@ export const FACTURES_ASSURANCE_MALADIE_PREVUES = true
 /** LE REFUS D'UN LOT SOUS UN IMPORT SANS REGISTRE, DIT JUSTE APRÈS LA PURGE DES EMPREINTES (RGPD5Q1-Q1 (A), 29/11/2026). La
  *  fonction d'import de BOR3 refuse tout lot créé dans la période d'un import qui n'a plus le registre de ses lots, mais ses mots
  *  ne parlent que d'un import restauré et proposent de le retirer puis de réimporter ses bordereaux — faux après la purge de
- *  minimisation (`purges_de_minimisation`, RGPD5-Q1 (A) : un lot de sa période ne se réimporte plus). La préparée
- *  `message_de_l_import_apres_la_purge` (supabase/preparees/20261129124000_…) remplace ce seul texte. L'écran ne le recompose pas
+ *  minimisation (`purges_de_minimisation`, RGPD5-Q1 (A), en production depuis le 29/11/2026, 270 : un lot de sa période ne se
+ *  réimporte plus). La préparée
+ *  `message_de_l_import_apres_la_purge` (supabase/schema/20261130090136_…, en production depuis le 30/11/2026, 272, par l'outil)
+ *  remplace ce seul texte. L'écran ne le recompose pas
  *  (il montre le refus que la base rend) ; ce drapeau dit seulement sous quels mots la base le rend : baissé tant que la
  *  migration n'est pas dans supabase/schema/, levé le jour où elle y entre (importDuFactureAssuranceMaladie.test.ts confronte
  *  alors les mots neufs au corps exporté). */
-export const MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE: boolean = false
+export const MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE: boolean = true
 
 /** Un lot, tel qu'il part à l'appel : ses quatre clés, et aucune autre. Le numéro ne s'écrit nulle part en base. */
 export interface LotAEnvoyer {

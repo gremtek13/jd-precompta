@@ -63,7 +63,7 @@ function extraire(source: string, plan: PlanComptable): Copie {
 
 const emprunt = (o: Partial<Emprunt>): Emprunt => ({
   id: 'a', dossier_id: 'd', nom: 'Prêt matériel', organisme_preteur: null, capital_initial: 12000, taux_annuel: 3.6,
-  date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z', ...o,
+  date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z', updated_at: '2025-01-05T10:00:00Z', ...o,
 })
 // Un 31 du mois (l'échéance de février se ramène au dernier jour), un taux nul, un capital et un taux qui
 // arrondissent mal, un prêt qui enjambe une année bissextile.

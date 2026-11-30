@@ -329,9 +329,11 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // puis `honoraires_restaures_avant_la_designation` rangée (267, HR-Q1, par l'outil) : 17 préparées, l'export à 267.
     // puis `un_jour_de_forfait_pour_toute_la_chaine` (LM7R-Q1) et trois préparées de plus (VERS-Q1, SAUVQ1-Q1, RGPD5-Q1 et Q2) : 21 ;
     // puis LM7R-Q1 et SAUVQ1-Q1 rangées (268, 269, par l'outil) : 19 préparées, l'export à 269 ;
-    // puis `message_de_l_import_apres_la_purge` (RGPD5Q1-Q1) : 20.
-    expect(PREPAREES.length).toBeGreaterThanOrEqual(20)
-    expect(SCHEMA.length).toBeGreaterThanOrEqual(269)
+    // puis `message_de_l_import_apres_la_purge` (RGPD5Q1-Q1) : 20 ; puis `purges_de_minimisation` (270, collée, 29/11/2026) et
+    // `version_tenue_par_la_base` (271, par l'outil, 30/11/2026) rangées : 18 préparées, l'export à 271 ; puis
+    // `message_de_l_import_apres_la_purge` (272, par l'outil, 30/11/2026) : 17 préparées, l'export à 272.
+    expect(PREPAREES.length).toBeGreaterThanOrEqual(17)
+    expect(SCHEMA.length).toBeGreaterThanOrEqual(272)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
     // contraintes de paire (MCB5g, INV2, LIA2, AFF2, EL2 : quatre chacune), la boucle de la double authentification, le bloc
@@ -368,8 +370,10 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // puis 41 : les deux de `un_jour_de_forfait_pour_toute_la_chaine` et les sept des trois préparées de VERS-Q1, SAUVQ1-Q1 et RGPD5
     // (chacune sa garde de tête et sa garde de fin, et la restrictive sous condition de `sauvegardes_telechargees`) ; puis 36 :
     // les deux de `un_jour_de_forfait_pour_toute_la_chaine` (268) et les trois de `sauvegardes_telechargees` (269) rangés dans l'export ;
-    // puis 38 : les deux de `message_de_l_import_apres_la_purge` (RGPD5Q1-Q1 : sa garde de tête et sa garde de fin).
-    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(38)
+    // puis 38 : les deux de `message_de_l_import_apres_la_purge` (RGPD5Q1-Q1 : sa garde de tête et sa garde de fin) ; puis 34 :
+    // les deux de `purges_de_minimisation` (270) et les deux de `version_tenue_par_la_base` (271) rangés dans l'export ; puis 32 :
+    // les deux de `message_de_l_import_apres_la_purge` (272) rangés à leur tour.
+    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(32)
   })
 
   it('aucune préparée ne crée dans un bloc un objet hors des cas nommés', () => {

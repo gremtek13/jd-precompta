@@ -6,6 +6,7 @@ const PRET: Emprunt = {
   id: 'test', dossier_id: 'test', nom: 'Prêt matériel', organisme_preteur: null,
   capital_initial: 50000, taux_annuel: 4.2, date_debut: '2026-03-10', duree_mois: 60,
   created_at: '2026-03-01T00:00:00Z',
+  updated_at: '2026-03-01T00:00:00Z',
 }
 
 describe('calculerMensualite', () => {

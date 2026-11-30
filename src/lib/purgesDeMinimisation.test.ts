@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DELAI_DES_CONVERSATIONS, DELAI_DES_EMPREINTES, PURGES_DE_MINIMISATION_PREVUES, confirmationDeLaPurge, lireLesPurgeables,
-  purgerLesConversations, purgerLesEmpreintes, type ClientDesPurges, type FonctionDesPurges,
+  DELAI_DES_CONVERSATIONS, DELAI_DES_EMPREINTES, PURGES_DE_MINIMISATION_PREVUES, confirmationDeLaPurge, lireLaPurgeable,
+  lireLesPurgeables, phraseDeLIssue, phraseDuCompte, purger, purgerLesConversations, purgerLesEmpreintes,
+  type ClientDesPurges, type FonctionDesPurges,
 } from './purgesDeMinimisation'
 import { fichiersDuSchema, fichiersPrepares } from '../test/schema'
 
-// RGPD5-Q1 (A) et RGPD5-Q2 (A) : les deux purges de minimisation. Ces tests confrontent le module au texte de la migration
-// préparée et jouent ses deux états sur un faux client.
+// RGPD5-Q1 (A) et RGPD5-Q2 (A) : les deux purges de minimisation. Ces tests confrontent le module au texte de la migration, en
+// production depuis le 29/11/2026 (270), et jouent ses deux états sur un faux client.
 
-const PREPAREE = 'supabase/preparees/20261129122000_purges_de_minimisation.sql'
-const textePrepare = () => fichiersPrepares().find((f) => f.chemin === PREPAREE)?.texte ?? ''
+const EXPORTEE = 'supabase/schema/20261129160000_purges_de_minimisation.sql'
+const textePrepare = () => fichiersDuSchema().find((f) => f.chemin === EXPORTEE)?.texte ?? ''
 
 function faux(reponses: Partial<Record<FonctionDesPurges, { data: unknown; error: unknown }>>) {
   const vus: [string, unknown][] = []
@@ -20,10 +21,10 @@ function faux(reponses: Partial<Record<FonctionDesPurges, { data: unknown; error
 }
 
 describe('les purges de minimisation (RGPD5-Q1, RGPD5-Q2)', () => {
-  it('le drapeau est baissé : la migration est préparée, pas appliquée, et l’export n’en porte rien', () => {
-    expect(PURGES_DE_MINIMISATION_PREVUES).toBe(false)
+  it('le drapeau est levé : la migration est dans l’export, et plus parmi les préparées', () => {
+    expect(PURGES_DE_MINIMISATION_PREVUES).toBe(true)
     expect(textePrepare()).not.toBe('')
-    expect(fichiersDuSchema().some((f) => f.chemin.includes('purges_de_minimisation'))).toBe(false)
+    expect(fichiersPrepares().some((f) => f.chemin.includes('_purges_de_minimisation.sql'))).toBe(false)
   })
 
   it('le module redit la migration : ses quatre fonctions, leurs délais, la porte du facturé', () => {
@@ -40,10 +41,42 @@ describe('les purges de minimisation (RGPD5-Q1, RGPD5-Q2)', () => {
   it('le drapeau baissé, rien ne s’appelle', async () => {
     const { client, vus } = faux({})
     expect(await lireLesPurgeables(client, 'd', false)).toEqual({ etat: 'non_offertes' })
-    expect(await lireLesPurgeables(client, 'd')).toEqual({ etat: 'non_offertes' })
-    expect(await purgerLesEmpreintes(client, 'd')).toEqual({ etat: 'non_offerte' })
-    expect(await purgerLesConversations(client, 'd')).toEqual({ etat: 'non_offerte' })
+    expect(await lireLaPurgeable(client, 'empreintes', 'd', false)).toEqual({ etat: 'non_offerte' })
+    expect(await purgerLesEmpreintes(client, 'd', false)).toEqual({ etat: 'non_offerte' })
+    expect(await purgerLesConversations(client, 'd', false)).toEqual({ etat: 'non_offerte' })
+    expect(await purger(client, 'conversations', 'd', false)).toEqual({ etat: 'non_offerte' })
     expect(vus).toEqual([])
+  })
+
+  it('sans le dernier paramètre, le drapeau du module décide : levé, les appels partent', async () => {
+    const { client, vus } = faux({ empreintes_des_lots_purgeables: { data: 0, error: null }, purger_empreintes_des_lots: { data: 0, error: null } })
+    expect(await lireLaPurgeable(client, 'empreintes', 'd')).toEqual({ etat: 'lu', nombre: 0 })
+    expect(await purger(client, 'empreintes', 'd')).toEqual({ etat: 'faite', empreintes: 0 })
+    expect(vus).toEqual([['empreintes_des_lots_purgeables', { p_dossier_id: 'd' }], ['purger_empreintes_des_lots', { p_dossier_id: 'd' }]])
+  })
+
+  it('le compte d’UNE purge : sa fonction seule, lu, ou illisible — jamais zéro sur une erreur', async () => {
+    const lu = faux({ conversations_de_l_assistant_purgeables: { data: 4, error: null } })
+    expect(await lireLaPurgeable(lu.client, 'conversations', 'd1', true)).toEqual({ etat: 'lu', nombre: 4 })
+    expect(lu.vus).toEqual([['conversations_de_l_assistant_purgeables', { p_dossier_id: 'd1' }]])
+    const refus = faux({ empreintes_des_lots_purgeables: { data: null, error: { message: 'Accès refusé à ce dossier.' } } })
+    expect(await lireLaPurgeable(refus.client, 'empreintes', 'd', true)).toEqual({ etat: 'illisible', message: 'Accès refusé à ce dossier.' })
+    const forme = faux({ empreintes_des_lots_purgeables: { data: -1, error: null } })
+    expect((await lireLaPurgeable(forme.client, 'empreintes', 'd', true)).etat).toBe('illisible')
+    const leve: ClientDesPurges = { rpc: () => { throw new Error('réseau') } }
+    expect((await lireLaPurgeable(leve, 'empreintes', 'd', true)).etat).toBe('illisible')
+  })
+
+  it('les phrases : le compte, zéro compris, et l’issue — ce que la base a retiré, ou son refus', () => {
+    expect(phraseDuCompte('empreintes', 0)).toMatch(/^Aucune empreinte/)
+    expect(phraseDuCompte('empreintes', 3)).toContain('3 empreinte(s)')
+    expect(phraseDuCompte('conversations', 0)).toMatch(/^Aucune conversation/)
+    expect(phraseDuCompte('conversations', 2)).toContain('2 conversation(s)')
+    expect(phraseDeLIssue({ etat: 'faite', empreintes: 2 })).toBe('2 empreinte(s) de lots retirée(s).')
+    expect(phraseDeLIssue({ etat: 'faite', empreintes: 0 })).toContain('plus rien à purger')
+    expect(phraseDeLIssue({ etat: 'faite', conversations: 1, messages: 4 })).toBe('1 conversation(s) retirée(s), avec 4 message(s).')
+    expect(phraseDeLIssue({ etat: 'faite', conversations: 0, messages: 0 })).toContain('plus rien à purger')
+    expect(phraseDeLIssue({ etat: 'refusee', message: 'Accès refusé' })).toBe('La purge n’a pas été faite : Accès refusé')
   })
 
   it('le drapeau levé : les deux comptes lus, ou illisibles — jamais zéro sur une erreur', async () => {

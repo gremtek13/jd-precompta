@@ -1119,6 +1119,21 @@ de `sauvegardes_telechargees` ; la garde remplacée ne change aucun nom) ; le so
 `585debf740c5f74f4e2669a0d4ebcc9c` (inchangé). Leurs retours restent dans `supabase/preparees/retour/` (HISTORIQUE.md, « LM7R-Q1
 ET SAUVQ1-Q1 EN PRODUCTION (268, 269) »).
 
+**En production le 29/11/2026, `20261129160000_purges_de_minimisation` (270), collée par le cabinet (RGPD5-Q1 et Q2 (A)), et le
+30/11/2026, `20261130082310_version_tenue_par_la_base` (271) et `20261130090136_message_de_l_import_apres_la_purge` (272), par
+l'outil (VERS-Q1 (A), RGPD5Q1-migration (A))** : la première pose les deux sélections et
+les quatre fonctions des purges de minimisation (le compte et la purge des empreintes des lots, puis des conversations de
+l'assistant), au cabinet du dossier seul ; la seconde pose `updated_at` sur `dossiers` et `emprunts`, `tenir_la_version()` et le
+déclencheur `_version_tenue_par_la_base` sur cinq tables ; la troisième remplace le seul message du refus d'un lot sous un import
+sans registre dans `importer_factures_assurance_maladie` (aucun objet neuf). Préparés sous les versions provisoires
+`20261129122000`, `20261129123000` et `20261129124000`, les fichiers entrent ici sous leur version, textes inchangés :
+`dca9826d0857e6785a1fd757e5b3aeef`, `b3c4eabd2924a6337acd0daadc0f02ba` et `c9e690fb83de121b101c30236cc0729c`, sans le saut de ligne final, celles que la session a relevées sur les lignes d'historique.
+Aucune ne touche une table du socle au-delà d'une colonne et d'un déclencheur (`dossiers`, `pieces`, `informations_dossier`,
+`vehicules`, `emprunts`) : l'inventaire les compte, le socle reste. Les trois contrôles attendus dans le dépôt : la dérive, 272
+fichiers, `98e4daae449cf2bb8deb557d3eeebd1d` ; l'inventaire, 3 632 objets, `e7629a93f11374d741d29c0d77294ffa` (quatorze de plus que
+269 : six pour les purges, huit pour la version tenue ; la fonction remplacée ne change aucun nom) ; le socle, 85 instructions, `585debf740c5f74f4e2669a0d4ebcc9c` (inchangé).
+Leurs retours restent dans `supabase/preparees/retour/` (HISTORIQUE.md, « RGPD5, VERS-Q1 ET RGPD5Q1-Q1 EN PRODUCTION (270 À 272) »).
+
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 
 Elle compare les **fichiers** aux **migrations**. Elle ne dit rien de ce que les migrations

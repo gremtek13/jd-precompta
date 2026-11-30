@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../context/AuthContext'
-import type { VehiculeType } from '../lib/types'
+import type { InformationsDossier, VehiculeType } from '../lib/types'
 import { messageErreur } from '../lib/messageErreur'
 import { chargerInformationsDossier, enregistrerInformationsDossier } from '../lib/informationsDossier'
 import { useDerniereLecture } from '../lib/derniereLecture'
@@ -26,6 +26,9 @@ export default function ClientInformations() {
   // Jumeau du cabinet : « on n'a pas pu lire » et « il n'y a rien à lire » donnent le même formulaire
   // vide, et l'enregistrement porte TOUS les champs (voir lib/informationsDossier.ts).
   const [erreurChargement, setErreurChargement] = useState<string | null>(null)
+  // La ligne lue, que l'enregistrement retient (VERS-Q1, lib/informationsDossier.ts) ; nulle, il insère.
+  const [informationsLues, setInformationsLues] = useState<InformationsDossier | null>(null)
+  const enregistrementEnCours = useRef(false)
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
   const commencerLecture = useDerniereLecture()
@@ -36,6 +39,7 @@ export default function ClientInformations() {
     const { informations, erreur } = await chargerInformationsDossier(dossierId)
     if (!courante()) return
     setErreurChargement(erreur)
+    setInformationsLues(informations)
     if (informations) {
       setVehiculeType(informations.vehicule_type)
       setVehiculeLibelle(informations.vehicule_libelle ?? '')
@@ -54,15 +58,20 @@ export default function ClientInformations() {
     if (!dossierId) return
     // Enregistrer ce qu'on n'a pas su lire, c'est l'effacer. Seconde ceinture : le bouton est grisé.
     if (erreurChargement) return
+    // Le verrou d'exécution : sans ligne lue, l'enregistrement INSÈRE (VERS-Q1), et deux envois du même rendu se heurteraient.
+    if (enregistrementEnCours.current) return
+    enregistrementEnCours.current = true
     setSaving(true)
     setError(null)
     setSaved(false)
     try {
       const erreur = await enregistrerInformationsDossier(dossierId, {
         vehiculeType, vehiculeLibelle, joursTravailles, ticketsRestaurant, chequesVacances, notes,
-      })
+      }, informationsLues)
       if (erreur) {
-        setError(erreur)
+        setError(erreur.message)
+        // Changées depuis la lecture : la ligne se relit, pour que le prochain enregistrement parte de ce que la base porte.
+        if (erreur.changee) load()
         return
       }
       setSaved(true)
@@ -70,6 +79,7 @@ export default function ClientInformations() {
     } catch (err) {
       setError(messageErreur(err))
     } finally {
+      enregistrementEnCours.current = false
       setSaving(false)
     }
   }

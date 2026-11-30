@@ -1852,7 +1852,7 @@ describe('ClotureTab — les échéances d’emprunt', () => {
   // 5 décembre), la douzième le 5 janvier 2026.
   const EMPRUNT: Emprunt = {
     id: 'emp-1', dossier_id: 'dossier-de-test', nom: 'Prêt matériel', organisme_preteur: 'Banque du Midi',
-    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z',
+    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z', updated_at: '2025-01-05T10:00:00Z',
   }
   const ECHEANCIER = genererEcheancier(EMPRUNT)
   function echeanceRapprochee(numero: number, o: Record<string, unknown> = {}) {
@@ -3265,7 +3265,7 @@ describe('ClotureTab — un exercice validé ne réclame plus rien', () => {
   })
   const EMPRUNT: Emprunt = {
     id: 'emp-1', dossier_id: 'dossier-de-test', nom: 'Prêt matériel', organisme_preteur: 'Banque du Midi',
-    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z',
+    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z', updated_at: '2025-01-05T10:00:00Z',
   }
   const VALIDE_2025 = {
     dossier_id: 'dossier-de-test', annee: 2025, valide_le: '2026-01-15T10:00:00Z', valide_par: 'chef', mode_comptable: 'tresorerie',

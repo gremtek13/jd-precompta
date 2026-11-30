@@ -198,8 +198,16 @@ découvre avant.
    (`lots_teletransmission_importes`, `cles_des_lots_teletransmission`) : aucune policy, la sauvegarde les lit vides, et
    c'est voulu — une empreinte d'un numéro de lot se renverserait avec sa clé (RGPD.md §8.7). Un import du facturé à
    l'assurance maladie restauré ne reconnaît donc plus ses lots : la base refuse tout lot créé dans sa période tant qu'il
-   n'est pas retiré (« Un import restauré, dont la sauvegarde ne porte pas le registre des lots, couvre le … »), puis ses
-   bordereaux se réimportent. Les paiements NOEMIE, eux, sont des agrégats sans registre : ils reviennent avec le dossier.
+   n'est pas retiré (« Un lot de l'envoi, créé le …, tombe dans la période d'un import sans registre de ses lots … », les
+   mots de `message_de_l_import_apres_la_purge`, en base depuis le 30/11/2026, qui disent aussi le cas d'un import purgé de
+   ses empreintes), puis ses bordereaux se réimportent. Les paiements NOEMIE, eux, sont des agrégats sans registre : ils reviennent avec le dossier.
+
+   **Et, depuis le 29/11/2026 (RGPD5-Q1 et Q2, migration `purges_de_minimisation`), ce que les purges de minimisation ont
+   retiré** : une sauvegarde téléchargée AVANT une purge porte encore les conversations de l'assistant qu'elle a retirées, et
+   les rend à la restauration ; la purge se refait alors d'un clic (l'onglet Informations). Les empreintes des lots, hors de la
+   sauvegarde, ne reviennent jamais. Depuis le 30/11/2026 (VERS-Q1), `dossiers.updated_at` et `emprunts.updated_at` sont dans
+   chaque sauvegarde ; celle d'avant ne les porte pas, et la restauration leur donne l'instant où elle écrit — une colonne née
+   après la sauvegarde n'est pas un écart.
 8. **L'application enregistrée chez Enable Banking** (connexion bancaire, bac à sable au 30/09/2026) :
    sa clé publique et son adresse de retour, `https://compta.jdarnis.fr/retour-banque.html`, vivent dans
    le panneau de contrôle d'Enable Banking, pas dans ce dépôt. Un projet Supabase recréé ne change rien

@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  COLONNES_RETENUES,
+  INFORMATIONS_CHANGEES_DEPUIS,
   chargerInformationsDossier,
   enregistrerInformationsDossier,
   payloadInformations,
   type SaisieInformations,
 } from './informationsDossier'
+import { VERSION_TENUE_PAR_LA_BASE_PREVUE } from './versionTenueParLaBase'
 import type { InformationsDossier } from './types'
 
 // CE QUE CE MODULE DOIT SAVOIR DIRE : la différence entre « ce dossier n'a rien rempli » et « on
@@ -12,23 +15,35 @@ import type { InformationsDossier } from './types'
 // suit porte TOUS les champs — donc écrase ce qu'on n'a pas lu.
 const faux = vi.hoisted(() => ({
   lecture: { data: null as InformationsDossier | null, error: null as { message: string } | null },
-  ecriture: { error: null as { message: string } | null },
+  ecriture: { error: null as { message: string; code?: string } | null },
+  // Ce que rend la modification d'une ligne lue : la ligne écrite, ou rien (changée depuis, ou écartée).
+  modification: { data: { id: 'i1' } as { id: string } | null, error: null as { message: string } | null },
   payloads: [] as unknown[],
-  conflits: [] as unknown[],
+  insertions: [] as unknown[],
+  modifications: [] as unknown[],
+  filtres: [] as [string, string, unknown][],
 }))
 
 vi.mock('./supabase', () => ({
   supabase: {
     from: () => {
       const chaine: Record<string, unknown> = {}
+      let enModification = false
       Object.assign(chaine, {
         select: () => chaine,
-        eq: () => chaine,
-        maybeSingle: () => Promise.resolve(faux.lecture),
-        upsert: (payload: unknown, options: unknown) => {
+        eq: (colonne: string, valeur: unknown) => { faux.filtres.push(['eq', colonne, valeur]); return chaine },
+        is: (colonne: string, valeur: unknown) => { faux.filtres.push(['is', colonne, valeur]); return chaine },
+        maybeSingle: () => Promise.resolve(enModification ? faux.modification : faux.lecture),
+        insert: (payload: unknown) => {
           faux.payloads.push(payload)
-          faux.conflits.push(options)
+          faux.insertions.push(payload)
           return Promise.resolve(faux.ecriture)
+        },
+        update: (payload: unknown) => {
+          enModification = true
+          faux.payloads.push(payload)
+          faux.modifications.push(payload)
+          return chaine
         },
       })
       return chaine
@@ -56,8 +71,11 @@ function saisie(o: Partial<SaisieInformations> = {}): SaisieInformations {
 beforeEach(() => {
   faux.lecture = { data: null, error: null }
   faux.ecriture = { error: null }
+  faux.modification = { data: { id: 'i1' }, error: null }
   faux.payloads = []
-  faux.conflits = []
+  faux.insertions = []
+  faux.modifications = []
+  faux.filtres = []
 })
 
 describe('chargerInformationsDossier — « rien à lire » et « pas pu lire » ne sont pas la même chose', () => {
@@ -135,19 +153,52 @@ describe('payloadInformations — ce que le formulaire envoie vraiment', () => {
   })
 })
 
-describe('enregistrerInformationsDossier', () => {
-  it('vise la contrainte unique du dossier', async () => {
-    await enregistrerInformationsDossier('d1', saisie())
-    expect(faux.conflits).toEqual([{ onConflict: 'dossier_id' }])
+describe('enregistrerInformationsDossier (VERS-Q1, VERS-Q3)', () => {
+  it('sans ligne lue, une insertion — jamais un upsert qui écraserait une ligne créée entre-temps', async () => {
+    expect(await enregistrerInformationsDossier('d1', saisie(), null)).toBeNull()
+    expect(faux.insertions).toHaveLength(1)
+    expect(faux.modifications).toHaveLength(0)
+    expect(faux.insertions[0]).toMatchObject({ dossier_id: 'd1' })
+    expect('updated_at' in (faux.insertions[0] as Record<string, unknown>)).toBe(false)
   })
 
-  it('rend null quand l’écriture passe', async () => {
-    expect(await enregistrerInformationsDossier('d1', saisie())).toBeNull()
+  it('une ligne créée entre-temps (23505) se dit « changée depuis », pour que l’écran relise', async () => {
+    faux.ecriture = { error: { message: 'duplicate key value violates unique constraint', code: '23505' } }
+    expect(await enregistrerInformationsDossier('d1', saisie(), null)).toEqual({ message: INFORMATIONS_CHANGEES_DEPUIS, changee: true })
   })
 
-  it('REND le message quand l’écriture échoue', async () => {
+  it('REND le message quand l’insertion échoue autrement', async () => {
     faux.ecriture = { error: { message: 'new row violates row-level security policy' } }
-    const erreur = await enregistrerInformationsDossier('d1', saisie())
-    expect(erreur).toContain('row-level security')
+    const erreur = await enregistrerInformationsDossier('d1', saisie(), null)
+    expect(erreur?.message).toContain('row-level security')
+    expect(erreur?.changee).toBe(false)
+  })
+
+  it('une ligne lue se MODIFIE en retenant ses colonnes et la version que la base tient', async () => {
+    expect(VERSION_TENUE_PAR_LA_BASE_PREVUE).toBe(true)
+    const lue = ligne({ vehicule_libelle: null, notes: 'long texte libre' })
+    expect(await enregistrerInformationsDossier('d1', saisie(), lue)).toBeNull()
+    expect(faux.insertions).toHaveLength(0)
+    expect(faux.modifications).toHaveLength(1)
+    const modification = faux.modifications[0] as Record<string, unknown>
+    expect('dossier_id' in modification).toBe(false)
+    expect('updated_at' in modification).toBe(false)
+    expect(faux.filtres).toEqual([
+      ['eq', 'id', 'i1'], ['eq', 'dossier_id', 'd1'],
+      ['eq', 'vehicule_type', 'personnel_ik'], ['is', 'vehicule_libelle', null], ['eq', 'jours_travailles_an', 218],
+      ['eq', 'tickets_restaurant', true], ['eq', 'cheques_vacances', true], ['eq', 'updated_at', '2026-09-20T10:00:00Z'],
+    ])
+    // Le texte libre ne part pas dans l'adresse de la requête : la version le couvre.
+    expect(COLONNES_RETENUES).not.toContain('notes')
+  })
+
+  it('aucune ligne rendue : « changée depuis, ou refusée », jamais un succès', async () => {
+    faux.modification = { data: null, error: null }
+    expect(await enregistrerInformationsDossier('d1', saisie(), ligne())).toEqual({ message: INFORMATIONS_CHANGEES_DEPUIS, changee: true })
+  })
+
+  it('une erreur de la modification se dit, sans relecture', async () => {
+    faux.modification = { data: null, error: { message: 'JWT expired' } }
+    expect(await enregistrerInformationsDossier('d1', saisie(), ligne())).toEqual({ message: 'JWT expired', changee: false })
   })
 })

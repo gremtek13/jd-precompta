@@ -1,14 +1,16 @@
-// LES DEUX PURGES DE MINIMISATION (RGPD5-Q1 (A) et RGPD5-Q2 (A), tranchées par le cabinet le 29/11/2026). La migration préparée
-// `purges_de_minimisation` (supabase/preparees/20261129122000_…) pose, au cabinet du dossier seul, le compte et la purge des
+// LES DEUX PURGES DE MINIMISATION (RGPD5-Q1 (A) et RGPD5-Q2 (A), tranchées par le cabinet le 29/11/2026). La migration
+// `purges_de_minimisation` (supabase/schema/20261129160000_…, en production depuis le 29/11/2026, 270, collée) pose, au cabinet
+// du dossier seul, le compte et la purge des
 // empreintes des lots de télétransmission (un an après la validation de toutes les années de leur import ; l'import et ses totaux
 // restent) et des conversations de l'assistant (entières, quand leur dernier message a plus de douze mois). Rien ne se purge
-// seul : une purge part d'un clic du cabinet, après une confirmation qui nomme ce qui part. Sans le drapeau, rien ne s'appelle :
-// la base n'a pas les fonctions. Le récit : HISTORIQUE.md, « 29/11/2026 — VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 » ; le registre :
-// RGPD.md, §5. purgesDeMinimisation.test.ts confronte ce module au texte de la migration.
+// seul : une purge part d'un clic du cabinet, après une confirmation qui nomme ce qui part (l'onglet Informations,
+// pages/dossier/PurgesDeMinimisation.tsx). Sans le drapeau, rien ne s'appelle. Le récit : HISTORIQUE.md, « 29/11/2026 — VERS-Q1,
+// SAUVQ1-Q1, RGPD5 ET PIECE-Q1 », « 30/11/2026 — RGPD5, VERS-Q1 ET RGPD5Q1-Q1 EN PRODUCTION (270 À 272) » ; le registre : RGPD.md, §5.
+// purgesDeMinimisation.test.ts confronte ce module au texte de la migration.
 import { messageErreur } from './messageErreur'
 
-/** La migration `purges_de_minimisation` est en production. BAISSÉ : préparée, pas appliquée. */
-export const PURGES_DE_MINIMISATION_PREVUES = false
+/** La migration `purges_de_minimisation` est en production (270, 29/11/2026), et l'écran l'offre. LEVÉ. */
+export const PURGES_DE_MINIMISATION_PREVUES = true
 
 /** Les deux délais de la base, tels que la migration les écrit (l'horloge de la base juge, jamais celle du navigateur). */
 export const DELAI_DES_EMPREINTES = "interval '1 year'"
@@ -50,6 +52,38 @@ export async function lireLesPurgeables(
     const c = entier(conversations.data)
     if (e === null || c === null) return { etat: 'illisible', message: 'Ce qu’une purge retirerait a été lu sous une forme inattendue.' }
     return { etat: 'lu', empreintes: e, conversations: c }
+  } catch (erreur) {
+    return { etat: 'illisible', message: messageErreur(erreur, 'Ce qu’une purge retirerait n’a pas pu être lu.') }
+  }
+}
+
+/** Les deux purges, chacune sa section de l'onglet Informations. */
+export type QuoiPurger = 'empreintes' | 'conversations'
+
+/** Ce qu'UNE purge retirerait maintenant : lu, illisible, ou pas offert (le drapeau baissé). */
+export type Purgeable =
+  | { etat: 'lu'; nombre: number }
+  | { etat: 'illisible'; message: string }
+  | { etat: 'non_offerte' }
+
+const FONCTION_DU_COMPTE: Readonly<Record<QuoiPurger, FonctionDesPurges>> = {
+  empreintes: 'empreintes_des_lots_purgeables',
+  conversations: 'conversations_de_l_assistant_purgeables',
+}
+
+/** Lit le compte d'UNE purge (une section ne lit que le sien). Ne lève jamais : un échec se dit « illisible », jamais zéro. */
+export async function lireLaPurgeable(
+  client: ClientDesPurges,
+  quoi: QuoiPurger,
+  dossierId: string,
+  prevues: boolean = PURGES_DE_MINIMISATION_PREVUES,
+): Promise<Purgeable> {
+  if (!prevues) return { etat: 'non_offerte' }
+  try {
+    const { data, error } = await client.rpc(FONCTION_DU_COMPTE[quoi], { p_dossier_id: dossierId })
+    if (error) return { etat: 'illisible', message: messageErreur(error, 'Ce qu’une purge retirerait n’a pas pu être lu.') }
+    const n = entier(data)
+    return n === null ? { etat: 'illisible', message: 'Ce qu’une purge retirerait a été lu sous une forme inattendue.' } : { etat: 'lu', nombre: n }
   } catch (erreur) {
     return { etat: 'illisible', message: messageErreur(erreur, 'Ce qu’une purge retirerait n’a pas pu être lu.') }
   }
@@ -98,6 +132,37 @@ export async function purgerLesConversations(
   } catch (erreur) {
     return { etat: 'refusee', message: messageErreur(erreur, 'Les conversations n’ont pas pu être purgées.') }
   }
+}
+
+/** Purge l'une ou l'autre. Ne lève jamais. */
+export function purger(client: ClientDesPurges, quoi: QuoiPurger, dossierId: string, prevues: boolean = PURGES_DE_MINIMISATION_PREVUES): Promise<IssueDeLaPurge> {
+  return quoi === 'empreintes' ? purgerLesEmpreintes(client, dossierId, prevues) : purgerLesConversations(client, dossierId, prevues)
+}
+
+/** Ce que l'écran dit après une purge : ce que la base a retiré (zéro compris : quelqu'un a pu purger entre-temps), ou le refus. */
+export function phraseDeLIssue(issue: IssueDeLaPurge): string {
+  if (issue.etat === 'refusee') return `La purge n’a pas été faite : ${issue.message}`
+  if (issue.etat === 'non_offerte') return 'La purge n’est pas offerte.'
+  if ('empreintes' in issue) {
+    return issue.empreintes === 0
+      ? 'Aucune empreinte n’a été retirée : il n’y avait plus rien à purger.'
+      : `${issue.empreintes} empreinte(s) de lots retirée(s).`
+  }
+  return issue.conversations === 0
+    ? 'Aucune conversation n’a été retirée : il n’y avait plus rien à purger.'
+    : `${issue.conversations} conversation(s) retirée(s), avec ${issue.messages} message(s).`
+}
+
+/** Ce que la section dit du compte lu : rien à purger, ou combien. Jamais sur une lecture illisible ou pas revenue. */
+export function phraseDuCompte(quoi: QuoiPurger, nombre: number): string {
+  if (quoi === 'empreintes') {
+    return nombre === 0
+      ? 'Aucune empreinte de lot n’est à purger : aucun import n’a toutes ses années validées depuis plus d’un an.'
+      : `${nombre} empreinte(s) de lots de télétransmission peuvent être purgées : toutes les années de leur import sont validées depuis plus d’un an.`
+  }
+  return nombre === 0
+    ? 'Aucune conversation n’est à purger : aucune n’a son dernier message vieux de plus de douze mois.'
+    : `${nombre} conversation(s) de l’assistant peuvent être purgées : leur dernier message a plus de douze mois.`
 }
 
 /** La confirmation qui NOMME ce qui part, avant le clic ; rien à purger, aucune confirmation (le bouton ne s'offre pas). */
