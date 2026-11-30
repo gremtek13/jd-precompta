@@ -330,10 +330,14 @@ REPÈRES ET DU PRÉVISIONNEL (PRÉPARÉE, PAS APPLIQUÉE) ».
 
 | Préparée | Décision | md5 (sans saut final) | Octets | Voie | Inventaire après elle seule | Essai (réplique) |
 |---|---|---|---|---|---|---|
-| `20261130150000_version_tenue_des_reperes_et_du_previsionnel` | RETVERS-Q1 (A) | `8bb5915cde18677d51a72434e9d0afa8` | 13316 | outil | 3 637 `c1ce4a1c…` | `versionDesReperes.sql`, 14 verdicts |
+| `20261130150000_version_tenue_des_reperes_et_du_previsionnel` — **en production le 30/11/2026 (273)**, sous `20261130191628` | RETVERS-Q1 (A) | `8bb5915cde18677d51a72434e9d0afa8` | 13316 | outil | 3 637 `c1ce4a1c…` | `versionDesReperes.sql`, 14 verdicts |
 
 Son retour : `retour/20261130150100_…` (il retire deux colonnes : à coller, avec l'accord du cabinet). Au rangement, le socle se
 régénère : `references_annuelles` et `references_postes_annuels` y prennent `updated_at` (85 instructions, `5e5d02c4…`).
+En production le 30/11/2026 (273, par l'outil, RETVERS-migration (A)), texte inchangé, rangée dans `supabase/schema/` sous
+`20261130191628`, `VERSION_DES_REPERES_PREVUE` levé ; dérive 273 `7adb0d2a…`, socle 85 `5e5d02c4…`, inventaire 3 637 `c1ce4a1c…`,
+égaux sur une copie de la réplique portée à 273 (`replique_273`, gardée) et au rejeu de l'export dans une grappe neuve. Le reste
+du tableau : 19 préparées.
 ## Ajout du 30/11/2026 : LM7RR-Q1, l'avenant dit ce que chacun de ses forfaits continue
 
 Tranchée (A) sur la recommandation, en autonomie, à la demande du cabinet du 30/11/2026. Éprouvée sur une copie de `replique_272`

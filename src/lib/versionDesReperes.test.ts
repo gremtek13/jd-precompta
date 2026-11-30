@@ -52,20 +52,20 @@ vi.mock('./supabase', () => ({
   },
 }))
 
-// La ligne telle que la base la rendra, la migration appliquée : sa version en plus (les types de src/lib/types.ts la
-// prendront à la levée du drapeau, avec la migration rangée dans l'export).
-type RepereLu = ReferenceAnnuelle & { updated_at?: string }
-type PosteLuAvecSaVersion = ReferencePosteAnnuel & { updated_at?: string }
-
-function repere(o: Partial<RepereLu> = {}): RepereLu {
+// La ligne telle que la base la rend, la migration en production (273) : sa version comprise (src/lib/types.ts). Une ligne lue
+// SANS sa version (une lecture qui l'aurait omise) s'écrit `{ updated_at: undefined }`.
+function repere(o: Partial<ReferenceAnnuelle> = {}): ReferenceAnnuelle {
   return {
     id: 'r24', dossier_id: 'd1', annee: 2024, chiffre_affaires: 50000, total_cotisations_sociales: 9000, resultat_net: 30000,
-    source: 'saisie_manuelle', notes: null, created_at: '2026-01-10T08:00:00Z', ...o,
+    source: 'saisie_manuelle', notes: null, created_at: '2026-01-10T08:00:00Z', updated_at: '2026-01-10T08:00:00Z', ...o,
   }
 }
 
-function poste(o: Partial<PosteLuAvecSaVersion> = {}): PosteLuAvecSaVersion {
-  return { id: 'p24', dossier_id: 'd1', annee: 2024, poste: 'Loyer', montant: 6000, created_at: '2026-01-10T08:00:00Z', ...o }
+function poste(o: Partial<ReferencePosteAnnuel> = {}): ReferencePosteAnnuel {
+  return {
+    id: 'p24', dossier_id: 'd1', annee: 2024, poste: 'Loyer', montant: 6000, created_at: '2026-01-10T08:00:00Z',
+    updated_at: '2026-01-10T08:00:00Z', ...o,
+  }
 }
 
 function previsionnel(o: Partial<PrevisionnelBancaire> = {}): PrevisionnelBancaire {
@@ -81,11 +81,16 @@ beforeEach(() => {
   faux.appels = []
 })
 
-describe('la migration préparée (RETVERS-Q1)', () => {
-  it('le drapeau est baissé tant qu’elle n’est que préparée, levé quand elle entre dans l’export', () => {
+describe('la migration (RETVERS-Q1, en production depuis le 30/11/2026, 273)', () => {
+  it('le drapeau est levé, la migration rangée dans l’export sous sa version d’historique, texte inchangé', () => {
     expect(migration()).not.toBe('')
     expect(VERSION_DES_REPERES_PREVUE).toBe(migrationRangee(NOM))
-    expect(VERSION_DES_REPERES_PREVUE).toBe(false)
+    expect(VERSION_DES_REPERES_PREVUE).toBe(true)
+    expect(fichiersPrepares().some((f) => f.chemin.endsWith(`_${NOM}.sql`))).toBe(false)
+    const rangee = fichiersDuSchema().find((f) => f.chemin.endsWith(`_${NOM}.sql`))
+    expect(rangee?.chemin).toMatch(/20261130191628_version_tenue_des_reperes_et_du_previsionnel\.sql$/)
+    // L'empreinte de la ligne d'historique (le texte sans son saut de ligne final), relevée par la session le 30/11/2026.
+    expect(md5((rangee?.texte ?? '').replace(/\n$/, ''))).toBe('8bb5915cde18677d51a72434e9d0afa8')
   })
 
   it('pose le déclencheur de VERS-Q1 sur les trois tables du module, et la colonne là où elle manque', () => {
@@ -175,7 +180,7 @@ describe('enregistrerRepereAnnuel', () => {
   })
 
   it('une ligne lue sans sa version lève, sans rien écrire : retenir une version absente laisserait tout passer', async () => {
-    await expect(enregistrerRepereAnnuel('d1', valeurs, repere())).rejects.toThrow(/updated_at/)
+    await expect(enregistrerRepereAnnuel('d1', valeurs, repere({ updated_at: undefined }))).rejects.toThrow(/updated_at/)
     expect(faux.appels.every((a) => a.geste !== 'insert')).toBe(true)
   })
 

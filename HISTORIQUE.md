@@ -56333,3 +56333,17 @@ orientée, montant puis date d'abord, la note la plus proche en tête ; l'appari
 le lot des règles (BanqueTab) et la fiche d'un mouvement ; ni la Vue d'ensemble ni l'assistant n'en portent de copie. Une note déjà
 remboursée retient encore un second débit du même montant (le virement personnel ne cite aucune pièce) : le côté sûr, un clic.
 Mesuré : 3 000 débits × 1 500 pièces, 10 à 45 ms. Le bloc NDF-Q1 de `repetitionDUneAnnee4.test.ts` retourné (la 2035 compte la note une fois).
+
+### 30/11/2026 — RETVERS-Q1 EN PRODUCTION (273)
+
+(Agent architecte, le rangement après l'application ; aucun outil de la base.) `version_tenue_des_reperes_et_du_previsionnel` (273, par
+l'outil le 30/11/2026 sur RETVERS-migration (A), `20261130191628`, `8bb5915c…` sans le saut de ligne final) entre dans l'export, texte
+inchangé ; son retour reste dans `supabase/preparees/retour/`. Le socle régénéré : `updated_at` en dernière colonne des deux repères.
+`VERSION_DES_REPERES_PREVUE` levé, `updated_at` aux types des deux repères ; le code d'hier reste, éprouvé sous le drapeau baissé, pour
+le retour (qui demande de baisser le drapeau d'abord) : ses cinq upserts restent comptés (4 et 1). Financement se teste levé par défaut ;
+l'Estimation baissé par défaut, ses vingt et un tests du calcul lisant les totaux dans l'upsert d'hier (calculés avant l'embranchement).
+Planchers : 19 préparées, 36 blocs, l'export à 273. Sur une copie de `replique_272` portée à 273 (gardée : `replique_273`) : dérive 273
+`7adb0d2a…`, socle 85 `5e5d02c4…`, inventaire 3 637 `c1ce4a1c…`, base et fichiers égaux ; `versionDesReperes.sql` 14/14,
+`versionTenueParLaBase.sql` 13/13, `rls.sql` 303 · 0 en faute · 182 mutations sur 182, sortie identique à 272 ; `restauration.sql`
+IDENTIQUE ; `rejouer.py` dans une grappe neuve : 273 migrations, 102 objets du socle, 0 reprise, `signature.sql` égal sur neuf familles.
+Restent les trois contrôles rejoués en production par la session.

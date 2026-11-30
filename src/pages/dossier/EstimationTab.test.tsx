@@ -29,8 +29,11 @@ vi.mock('../../lib/caisseLecture', async (original) => {
 })
 afterEach(() => { caisseDuTest.lecture = null })
 
-// RETVERS-Q1 : le drapeau `VERSION_DES_REPERES_PREVUE`, baissé tant que sa migration est préparée, joué dans ses deux états par
-// un accesseur ; baissé par défaut, comme en production. Levé, les écritures du module sont doublées — leur forme se joue dans
+// RETVERS-Q1 : le drapeau `VERSION_DES_REPERES_PREVUE`, levé depuis que sa migration est en production (273, 30/11/2026), joué
+// dans ses deux états par un accesseur (le code d'hier reste pour le retour). BAISSÉ par défaut ici, contre la production, et
+// voulu : les tests du calcul des repères (une vingtaine) lisent les totaux dans ce qu'écrit l'upsert d'hier, et ces totaux se
+// calculent avant l'embranchement, identiques dans les deux états ; le câblage du drapeau levé (le describe RETVERS-Q1, qui le
+// lève dans son beforeEach) se joue sur les écritures doublées. Levé, les écritures du module sont doublées — leur forme se joue dans
 // lib/versionDesReperes.test.ts — : ce qui se joue ici est le câblage (la ligne lue passée, le message dit, la relecture, le
 // verrou). Le reste du module (la ligne lue d'une année, la phrase d'un détail refusé en route) est le vrai.
 const reperesDuTest = vi.hoisted(() => ({
@@ -885,13 +888,13 @@ describe('EstimationTab — un retrait refusé se dit', () => {
     return {
       id: 'ref-2024', dossier_id: 'dossier-de-test', annee: 2024, chiffre_affaires: 50000,
       total_cotisations_sociales: 12000, resultat_net: null, source: 'saisie_manuelle', notes: null,
-      created_at: '2025-01-10T09:00:00Z', ...o,
+      created_at: '2025-01-10T09:00:00Z', updated_at: '2025-01-10T09:00:00Z', ...o,
     }
   }
   function posteDeTest(o: Partial<ReferencePosteAnnuel> = {}): ReferencePosteAnnuel {
     return {
       id: 'poste-loyer', dossier_id: 'dossier-de-test', annee: 2024, poste: 'Loyer', montant: 6000,
-      created_at: '2025-01-10T09:00:00Z', ...o,
+      created_at: '2025-01-10T09:00:00Z', updated_at: '2025-01-10T09:00:00Z', ...o,
     }
   }
   beforeEach(() => {

@@ -515,7 +515,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   `lib/versionTenueParLaBase.ts`), en production depuis le 30/11/2026 (271, par l'outil), `VERSION_TENUE_PAR_LA_BASE_PREVUE` levé : retenue par
   la fiche d'une pièce, Financement, Banque et le formulaire des informations du dossier (une mise à jour, une insertion sans ligne lue,
   VERS-Q3), et les gestes d'un champ sur `dossiers` et `vehicules`, la version rendue gardée (`LIGNE_ECRITE_ET_SA_VERSION`, VERS-Q2), la nature des recettes de l'onglet Accès comprise (VERS2-Q1 (A)) ; étendue aux
-  repères de l'Estimation et au prévisionnel par une préparée (RETVERS-Q1 (A), `VERSION_DES_REPERES_PREVUE` baissé) → « RETVERS-Q1 » ; `sauvegardes_telechargees`
+  repères de l'Estimation et au prévisionnel (RETVERS-Q1 (A)), en production depuis le 30/11/2026 (273, par l'outil), `VERSION_DES_REPERES_PREVUE` levé, le code d'hier gardé pour le retour → « RETVERS-Q1 », « RETVERS-Q1 EN PRODUCTION (273) » ; `sauvegardes_telechargees`
   (SAUVQ1-Q1 (A), `lib/sauvegardesTelechargees.ts`), en production depuis le 29/11/2026 (269, par l'outil), `SAUVEGARDES_TELECHARGEES_PREVUES`
   levé : la carte de la sauvegarde atteste chaque téléchargement restaurable et complet, une autre dit pourquoi (SAUVQ1-R1 (A)), la confirmation d'une suppression rappelle la dernière gardée en base,
   la table hors de la sauvegarde d'un dossier ; `purges_de_minimisation` (RGPD5-Q1 et Q2 (A), `lib/purgesDeMinimisation.ts`), en

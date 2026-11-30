@@ -846,6 +846,9 @@ export interface ReferencePosteAnnuel {
   poste: string
   montant: number
   created_at: string
+  // La version de la ligne, tenue par la base à chaque mise à jour (RETVERS-Q1, `version_tenue_des_reperes_et_du_previsionnel`,
+  // 273) : l'Estimation la retient en filtre de ce qu'elle réécrit (lib/versionDesReperes.ts).
+  updated_at: string
 }
 
 export type SourceReference = 'calculee' | 'saisie_manuelle'
@@ -867,6 +870,9 @@ export interface ReferenceAnnuelle {
   source: SourceReference
   notes: string | null
   created_at: string
+  // La version de la ligne, tenue par la base à chaque mise à jour (RETVERS-Q1, `version_tenue_des_reperes_et_du_previsionnel`,
+  // 273) : l'Estimation la retient en filtre de ce qu'elle réécrit (lib/versionDesReperes.ts).
+  updated_at: string
 }
 
 // La périodicité de la CA3 d'un dossier assujetti (voir lib/declarationTva.ts).

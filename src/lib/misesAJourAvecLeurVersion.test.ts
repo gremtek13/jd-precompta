@@ -83,13 +83,15 @@ const EXCEPTIONS_SUPPRESSIONS: Record<string, { nombre: number; raison: string }
  * `updated_at` tenu par la base). VERS-Q1 en production (271, 30/11/2026), celui des informations du dossier, sur une des cinq
  * tables qu'elle tient, est devenu une mise à jour qui retient la ligne lue, une insertion sinon (lib/informationsDossier.ts).
  * Ceux de l'Estimation et du prévisionnel écrivent des tables que VERS-Q1 ne tient pas : RETVERS-Q1 (A), 30/11/2026, en prépare
- * la migration (`version_tenue_des_reperes_et_du_previsionnel`) et la forme d'écriture (lib/versionDesReperes.ts, derrière
- * `VERSION_DES_REPERES_PREVUE` baissé) ; leurs cinq upserts restent comptés tant que le code d'hier vit sous le drapeau baissé.
+ * la migration (`version_tenue_des_reperes_et_du_previsionnel`) et la forme d'écriture (lib/versionDesReperes.ts). En production
+ * depuis le 30/11/2026 (273), `VERSION_DES_REPERES_PREVUE` levé : les écrans retiennent la ligne lue ; le code d'hier reste, éprouvé
+ * sous le drapeau baissé, pour le retour de la migration (qui demande de baisser le drapeau d'abord) — ses cinq upserts restent
+ * comptés, au nombre près, tant qu'il vit.
  */
 const EXCEPTIONS_UPSERTS: Record<string, { nombre: number; raison: string }> = {
   'lib/notesInternes.ts': { nombre: 1, raison: 'à traiter : la note interne, dont l’updated_at est tenu par un déclencheur — la mise à jour gardée sur lui, une insertion sinon' },
-  'pages/dossier/EstimationTab.tsx': { nombre: 4, raison: 'le code d’hier des repères annuels de l’Estimation et de leurs postes, gardé à l’identique sous `VERSION_DES_REPERES_PREVUE` baissé (RETVERS-Q1, migration préparée) : drapeau levé, lib/versionDesReperes.ts retient la ligne lue ; à retirer à la levée' },
-  'pages/dossier/FinancementTab.tsx': { nombre: 1, raison: 'le code d’hier du prévisionnel bancaire, gardé à l’identique sous `VERSION_DES_REPERES_PREVUE` baissé (RETVERS-Q1, migration préparée) : drapeau levé, lib/versionDesReperes.ts retient la ligne lue ; à retirer à la levée' },
+  'pages/dossier/EstimationTab.tsx': { nombre: 4, raison: 'le code d’hier des repères annuels de l’Estimation et de leurs postes, gardé à l’identique sous `VERSION_DES_REPERES_PREVUE` baissé pour le retour de la migration (RETVERS-Q1, en production depuis le 30/11/2026, 273) : drapeau levé, lib/versionDesReperes.ts retient la ligne lue' },
+  'pages/dossier/FinancementTab.tsx': { nombre: 1, raison: 'le code d’hier du prévisionnel bancaire, gardé à l’identique sous `VERSION_DES_REPERES_PREVUE` baissé pour le retour de la migration (RETVERS-Q1, en production depuis le 30/11/2026, 273) : drapeau levé, lib/versionDesReperes.ts retient la ligne lue' },
   'lib/controlesReleves.ts': { nombre: 1, raison: 'classe c : le contrôle de solde d’un relevé, recalculé par l’application de ce que le relevé porte — aucune saisie lue ne s’y écrase' },
   'lib/texteOcr.ts': { nombre: 1, raison: 'classe c : le texte lu d’une pièce, une copie dérivée que chaque lecture remplace entière' },
   'pages/dossier/BanqueTab.tsx': { nombre: 1, raison: 'classe c : la règle d’affectation apprise d’un libellé, que le dernier classement remplace (une règle propose, le clic écrit)' },
