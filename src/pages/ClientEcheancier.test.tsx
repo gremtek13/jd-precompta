@@ -16,11 +16,24 @@ const faux = vi.hoisted(() => ({
   erreurs: {} as Record<string, { message: string } | undefined>,
   selects: [] as { table: string; colonnes: string }[],
   droits: {} as Record<string, { ventes: boolean; banque: boolean; caisse: boolean }>,
+  // Les cases telles que la BASE les rend (`droits_sur_le_dossier`) : par défaut celles du contexte ; une case retirée
+  // pendant la session les fait différer.
+  droitsEnBase: null as Record<string, { ventes: boolean; banque: boolean; caisse: boolean }> | null,
+  erreurDesDroits: null as { message: string } | null,
+  rpc: [] as string[],
   porte: null as Promise<void> | null,
 }))
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
+    rpc: async (nom: string, args: { p_dossier_id: string }) => {
+      faux.rpc.push(nom)
+      await faux.porte
+      if (nom !== 'droits_sur_le_dossier') return { data: null, error: { message: `fonction inconnue : ${nom}` } }
+      if (faux.erreurDesDroits) return { data: null, error: faux.erreurDesDroits }
+      const d = (faux.droitsEnBase ?? faux.droits)[args.p_dossier_id]
+      return { data: d ?? { ventes: false, banque: false, caisse: false }, error: null }
+    },
     from: (table: string) => {
       const filtres: [string, unknown][] = []
       let colonnes = '*'
@@ -64,6 +77,9 @@ function poser(statut_tva: string | null = 'franchise', tva_periodicite = 'trime
   faux.erreurs = {}
   faux.selects = []
   faux.droits = {}
+  faux.droitsEnBase = null
+  faux.erreurDesDroits = null
+  faux.rpc = []
   faux.porte = null
 }
 
@@ -135,6 +151,39 @@ describe('« Mon échéancier »', () => {
     expect(document.querySelector('[data-echeance="cotisation-c-couverte"]')).not.toBeNull()
     expect(document.querySelector('[data-echeance="cotisation-c-couverte"] .echeance-montant')).toBeNull()
     expect(document.body.textContent).not.toContain(formatMoney(800))
+  })
+
+  // RELECTURE ADVERSE DE L'ESPACE DU PRATICIEN (30/11/2026) : la case « Banque » du contexte est lue à la connexion, et une
+  // application installée reste ouverte des jours. Le cabinet retire « Banque » entre-temps : la base laisse encore lire les
+  // montants des cotisations à tout accès (la règle est d'écran), donc l'écran seul les cachait — d'après une case périmée.
+  // La case se relit à la base avant que la colonne soit demandée.
+  it('« Banque » retirée pendant la session : la case relue à la base, aucun montant demandé ni montré', async () => {
+    avecBanque()
+    faux.droitsEnBase = { d1: { ventes: false, banque: false, caisse: false } }
+    page()
+    expect(await screen.findByText(ECHEANCIER_SANS_MONTANTS)).toBeTruthy()
+    expect(document.body.textContent).not.toContain(formatMoney(1234.5))
+    expect(faux.rpc).toContain('droits_sur_le_dossier')
+    const cotisations = faux.selects.filter((s) => s.table === 'cotisations_declarees')
+    expect(cotisations.length).toBeGreaterThan(0)
+    expect(cotisations.every((s) => !s.colonnes.includes('montant'))).toBe(true)
+  })
+
+  it('« Banque » illisible à la base : le côté fermé, aucun montant', async () => {
+    avecBanque()
+    faux.erreurDesDroits = { message: 'coupure' }
+    page()
+    expect(await screen.findByText(ECHEANCIER_SANS_MONTANTS)).toBeTruthy()
+    expect(document.body.textContent).not.toContain(formatMoney(1234.5))
+    expect(faux.selects.filter((s) => s.table === 'cotisations_declarees').every((s) => !s.colonnes.includes('montant'))).toBe(true)
+  })
+
+  it('la carte de l’accueil aussi : « Banque » retirée pendant la session, aucun montant', async () => {
+    avecBanque()
+    faux.droitsEnBase = { d1: { ventes: false, banque: false, caisse: false } }
+    carte()
+    expect(await screen.findByText(ECHEANCIER_SANS_MONTANTS)).toBeTruthy()
+    expect(document.body.textContent).not.toContain(formatMoney(1234.5))
   })
 
   it('sans « Banque » : les mêmes échéances, aucun montant, ni versé ni appelé demandé', async () => {

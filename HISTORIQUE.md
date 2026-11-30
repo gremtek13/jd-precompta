@@ -56289,3 +56289,19 @@ après le conflit. Éprouvée : appliquée, seconde application refusée, retour
 les essais complétés (période 11 à 21, remplacement 35 à 42, au marqueur `NOEAM-Q1`) justes avant et après, seize mutations sur
 seize ; `rls.sql` 485 · 1 392 · 0 · 182 sur 182 inchangé ; restauration IDENTIQUE ; banc SÛR sur les deux états ; dérive simulée
 273 `0827d7f6…`, socle et inventaire inchangés (3 632 `e7629a93…`). Fiche : NOEAM-migration.
+
+### 30/11/2026 — RELECTURE ADVERSE DE L'ESPACE DU PRATICIEN (MVP) : « MON ÉCHÉANCIER » RELIT « BANQUE », LE DÉPÔT DU CLIENT LAISSE SON ORPHELIN
+
+(Agent architecte ; une copie de la réplique 272, rien en production.) Rejoué sur la copie, par impersonation du client d'essai muni de
+toutes ses cases sur `test` : les 119 fonctions `security definer` ouvertes à `authenticated` dont le premier paramètre est un dossier,
+appelées sur un AUTRE dossier du cabinet — toutes refusent en 42501, hormis les prédicats eux-mêmes ; les policies qui ouvrent une
+lecture ou une écriture au client relues une à une (rien de neuf au-delà de la règle d'écran connue). **Établi et corrigé** : « Mon
+échéancier » et la carte de l'accueil demandaient et montraient les montants des cotisations d'après la case « Banque » du CONTEXTE,
+lue à la connexion ; la base laissant lire ces montants à tout accès (`cotisations_declarees`, la règle est d'écran), une case retirée
+pendant que l'application restait ouverte les laissait à l'écran jusqu'au rechargement. `lireLEcheancierDuClient`
+(`lib/echeancierClientLecture.ts`) relit la case à la base (`droits_sur_le_dossier`) AVANT de demander la colonne, côté fermé sur une
+réponse illisible ; la lecture rend les montants demandés (`montants`), que les deux écrans suivent. Trois tests rouges avant, verts
+après (`ClientEcheancier.test.tsx`). **Établi, laissé au cabinet (fiche DEPOT-CLIENT-Q1)** : `lib/depot.ts`, que seuls les écrans du
+client appellent, retire le fichier déposé quand la base refuse sa ligne ; mais aucune policy du seau `pieces` n'ouvre la suppression
+au client (`pieces_storage_delete` : `admin_du_dossier`), et le retrait rend zéro objet sans erreur (prouvé sur la copie) — l'orphelin
+reste, invisible de tous, jusqu'à la suppression du dossier ; le corriger touche la base.

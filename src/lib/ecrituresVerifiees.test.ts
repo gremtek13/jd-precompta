@@ -105,11 +105,12 @@ const CONSOMMATEURS: Record<string, { nombre: number; raison: string }> = {
   },
   lireLeDroitBanque: {
     // 2 depuis l'étape P9 : « Ma banque » relit aussi la case « Banque » à la base ; 1 depuis l'étape VF5g, où « Ma
-    // banque » lit les deux cases par `lireLesDroitsVentes`.
-    nombre: 1,
+    // banque » lit les deux cases par `lireLesDroitsVentes` ; 2 depuis le 30/11/2026, où « Mon échéancier » relit la case
+    // avant de demander les montants des cotisations (`lib/echeancierClientLecture.ts`).
+    nombre: 2,
     raison:
       'ce n’est pas une écriture : `droits_sur_le_dossier` LIT les cases de l’appelant (étape P1), pour « Ma ' +
-      'simulation » (P7). `lib/couvertureReleve.ts` attend la requête et lit son erreur : un refus ' +
+      'simulation » (P7) et « Mon échéancier ». `lib/couvertureReleve.ts` attend la requête et lit son erreur : un refus ' +
       'FERME l’écran, avec son motif',
   },
   lireLeDroitCaisse: {
