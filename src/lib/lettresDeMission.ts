@@ -20,7 +20,7 @@ export const ACCEPTATION_EN_LIGNE_OUVERTE: boolean = false
 
 /** L'AVENANT DIT CE QUE CHACUN DE SES FORFAITS CONTINUE (LM7RR-Q1 (A), 30/11/2026) : la clé `continue` d'une ligne de forfait —
  *  le rang de la ligne de forfait de la version remplacée qu'il continue, ou nulle (une mission neuve) ; absente, rien de
- *  déclaré —, que la migration `continuation_des_forfaits` (supabase/preparees/20261130150000_…, PRÉPARÉE, pas appliquée)
+ *  déclaré —, que la migration `continuation_des_forfaits` (supabase/preparees/20261130170000_…, PRÉPARÉE, pas appliquée)
  *  admet et juge, et selon laquelle sa garde compare les forfaits de deux versions. BAISSÉ tant que son fichier n'est pas
  *  dans supabase/schema/ : la base refuserait la clé ; l'avenant n'offre pas le choix et « À facturer » compare tout forfait
  *  de la chaîne, comme depuis 268 (lettresDeMission.test.ts confronte le drapeau à l'export). */

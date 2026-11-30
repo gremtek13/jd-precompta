@@ -18,7 +18,7 @@
 -- garde de tête refuse de le jouer hors d'une réplique (ESSAI_HORS_REPLIQUE), avant toute écriture.
 --
 -- LA SECONDE PARTIE (étapes 11 à 49) : L'AVENANT DIT CE QUE CHACUN DE SES FORFAITS CONTINUE (LM7RR-Q1 (A), la migration
--- `continuation_des_forfaits`, supabase/preparees/20261130150000_…, PRÉPARÉE le 30/11/2026). Sans elle, une ligne dit qu'elle
+-- `continuation_des_forfaits`, supabase/preparees/20261130170000_…, PRÉPARÉE le 30/11/2026). Sans elle, une ligne dit qu'elle
 -- attend (EN ATTENTE). Le jeu, pour un second client C2 : S1, d'effet au 01/01/2026 (une tenue trimestrielle, un bilan
 -- annuel, une 2035 à la tâche), dont le deuxième et le troisième trimestres et le bilan de 2026 sont facturés à échoir ;
 -- S1B, son avenant d'effet au 01/05/2026 — la tenue CONTINUE la tenue, la paie mensuelle est une mission NEUVE, le social

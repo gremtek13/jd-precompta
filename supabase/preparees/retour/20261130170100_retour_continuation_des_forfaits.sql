@@ -1,4 +1,4 @@
--- LE RETOUR de la migration `continuation_des_forfaits` (supabase/preparees/20261130150000_…, préparée le 30/11/2026 ;
+-- LE RETOUR de la migration `continuation_des_forfaits` (supabase/preparees/20261130170000_…, préparée le 30/11/2026 ;
 -- ligne 47, LM7RR-Q1 (A)). Il remet la garde des liens d'honoraires au corps de 268 (`un_jour_de_forfait_pour_toute_la_chaine` :
 -- d'une version à l'autre de la même lettre, tout forfait se compare de nouveau) et la forme des honoraires à celle de LM4,
 -- puis retire le déclencheur et les deux fonctions qu'elle a posés. À COLLER : il retire des objets. Baisser d'abord
