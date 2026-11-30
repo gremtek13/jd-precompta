@@ -77,6 +77,13 @@ vi.mock('../../lib/supabase', async () => {
 })
 // Jamais atteinte : la lecture d'une ancienne 2035 n'est pas ce qui se joue ici.
 vi.mock('../../lib/extraction', () => ({ extractPiece: async () => { throw new Error('non atteinte') } }))
+// RETVERS-Q1 : `VERSION_DES_REPERES_PREVUE`, levé depuis que sa migration est en production (273, 30/11/2026), forcé BAISSÉ ici :
+// ces tests lisent les totaux calculés dans ce qu'écrit l'upsert d'hier, et ces totaux se calculent avant l'embranchement,
+// identiques dans les deux états. Le câblage du drapeau levé se joue dans EstimationTab.test.tsx (le describe RETVERS-Q1).
+vi.mock('../../lib/versionDesReperes', async (original) => ({
+  ...(await original<typeof import('../../lib/versionDesReperes')>()),
+  VERSION_DES_REPERES_PREVUE: false,
+}))
 
 const D = 'dossier-de-test'
 function piece(o: Partial<Piece> = {}): Piece {

@@ -158,7 +158,7 @@ function repere(o: Partial<ReferenceAnnuelle> = {}): ReferenceAnnuelle {
   return {
     id: 'ref-2025', dossier_id: 'dossier-de-test', annee: 2025, chiffre_affaires: 3000,
     total_cotisations_sociales: 1500, resultat_net: null, source: 'saisie_manuelle', notes: null,
-    created_at: '2026-02-01T09:00:00Z', ...o,
+    created_at: '2026-02-01T09:00:00Z', updated_at: '2026-02-01T09:00:00Z', ...o,
   }
 }
 

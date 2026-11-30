@@ -53,11 +53,11 @@ vi.mock('../../lib/previsionsPubliees', async (original) => {
 })
 afterEach(() => { previsionsDuTest.prevues = false })
 
-// RETVERS-Q1 : le drapeau `VERSION_DES_REPERES_PREVUE`, baissé tant que sa migration est préparée, joué dans ses deux états par
-// un accesseur ; baissé par défaut, comme en production. Levé, l'écriture du prévisionnel est doublée — sa forme se joue dans
+// RETVERS-Q1 : le drapeau `VERSION_DES_REPERES_PREVUE`, levé depuis que sa migration est en production (273, 30/11/2026), joué
+// dans ses deux états par un accesseur (le code d'hier reste pour le retour) ; levé par défaut, comme en production. Levé, l'écriture du prévisionnel est doublée — sa forme se joue dans
 // lib/versionDesReperes.test.ts — : ce qui se joue ici est le câblage (la ligne lue passée, la fenêtre, l'avis, la relecture).
 const prevDuTest = vi.hoisted(() => ({
-  leve: false,
+  leve: true,
   appels: [] as unknown[][],
   refus: null as null | { message: string; changee: boolean },
   porte: null as Promise<void> | null,
@@ -74,7 +74,7 @@ vi.mock('../../lib/versionDesReperes', async (original) => {
     },
   }
 })
-afterEach(() => { prevDuTest.leve = false; prevDuTest.appels = []; prevDuTest.refus = null; prevDuTest.porte = null })
+afterEach(() => { prevDuTest.leve = true; prevDuTest.appels = []; prevDuTest.refus = null; prevDuTest.porte = null })
 
 const faux = vi.hoisted(() => ({
   pieces: [] as unknown[],

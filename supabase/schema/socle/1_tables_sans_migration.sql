@@ -121,6 +121,7 @@ create table public.references_annuelles (
   notes text,
   created_at timestamp with time zone default now() not null,
   resultat_net numeric,
+  updated_at timestamp with time zone default now() not null,
   constraint references_annuelles_dossier_id_annee_key UNIQUE (dossier_id, annee),
   constraint references_annuelles_pkey PRIMARY KEY (id),
   constraint references_annuelles_dossier_id_fkey FOREIGN KEY (dossier_id) REFERENCES dossiers(id) ON DELETE CASCADE,
@@ -134,6 +135,7 @@ create table public.references_postes_annuels (
   poste text not null,
   montant numeric not null,
   created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null,
   constraint references_postes_annuels_dossier_id_annee_poste_key UNIQUE (dossier_id, annee, poste),
   constraint references_postes_annuels_pkey PRIMARY KEY (id),
   constraint references_postes_annuels_dossier_id_fkey FOREIGN KEY (dossier_id) REFERENCES dossiers(id) ON DELETE CASCADE

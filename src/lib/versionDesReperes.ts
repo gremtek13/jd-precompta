@@ -7,7 +7,8 @@ import { COLONNE_DE_VERSION } from './versionTenueParLaBase'
 
 // LA VERSION DES REPÈRES DE L'ESTIMATION ET DU PRÉVISIONNEL BANCAIRE, TENUE PAR LA BASE (RETVERS-Q1 (A), tranchée le 30/11/2026
 // à la recommandation, le cabinet ayant demandé ce jour-là d'avancer en autonomie sur les recommandations). La migration
-// `version_tenue_des_reperes_et_du_previsionnel` (supabase/preparees/20261130150000_…, PRÉPARÉE, PAS APPLIQUÉE) pose
+// `version_tenue_des_reperes_et_du_previsionnel` (supabase/schema/20261130191628_…, EN PRODUCTION depuis le 30/11/2026, 273,
+// par l'outil) pose
 // `updated_at` sur `references_annuelles` et `references_postes_annuels`, et fait tenir la colonne des trois tables — le
 // prévisionnel compris, dont le navigateur écrivait lui-même l'instant — par le déclencheur de VERS-Q1.
 //
@@ -18,11 +19,12 @@ import { COLONNE_DE_VERSION } from './versionTenueParLaBase'
 // une insertion quand l'écran n'en a lu aucune. Aucune ligne rendue : « changée depuis, ou refusée », jamais un succès ; une
 // ligne créée entre-temps fait refuser l'insertion par la contrainte unique (23505), dite de même. Une ligne lue sans sa
 // version fait lever `retenirLaVersionLue`, et l'écran le dit, sans rien écrire. Le drapeau baissé, les écrans gardent le code
-// d'hier, à l'identique. Le récit : HISTORIQUE.md, « 30/11/2026 — RETVERS-Q1 ». versionDesReperes.test.ts confronte ce module au
-// texte de la migration et joue ses deux états.
+// d'hier, à l'identique : il reste, éprouvé, pour le retour de la migration (qui demande de baisser le drapeau avant). Le récit :
+// HISTORIQUE.md, « 30/11/2026 — RETVERS-Q1 » et « RETVERS-Q1 EN PRODUCTION (273) ». versionDesReperes.test.ts confronte ce module
+// au texte de la migration et joue ses deux états.
 
-/** La migration `version_tenue_des_reperes_et_du_previsionnel` est en base. BAISSÉ : préparée, pas appliquée. */
-export const VERSION_DES_REPERES_PREVUE = false
+/** La migration `version_tenue_des_reperes_et_du_previsionnel` est en base. LEVÉ : en production depuis le 30/11/2026 (273). */
+export const VERSION_DES_REPERES_PREVUE = true
 
 /** Les trois tables dont la migration fait tenir `updated_at` par la base, en plus des cinq de VERS-Q1. */
 export const TABLES_DES_REPERES = ['references_annuelles', 'references_postes_annuels', 'previsionnels_bancaires'] as const
