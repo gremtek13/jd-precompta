@@ -120,7 +120,7 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
   - `agent-comptable` — assistant IA (Bedrock), à redéployer (v69 depuis le 29/11/2026, au commit `4cff040d`), plafond de coût mensuel par cabinet, compté sur un
     journal que la fonction écrit seule, après chaque appel au modèle (ASSIST-Q1 (A), `consommations_de_l_assistant` en production depuis le 29/11/2026,
     sans policy ni droit d'API ; `CONSOMMATION_TENUE_PAR_LA_FONCTION` levée, jumelle de `lib/consommationDeLAssistant.ts`), l'appel qui ne rend pas
-    son décompte à sa borne supérieure, une tentative par appel (ASSIST1-Q1 (A), confirmé par ASSIST1Q1-Q1 et Q2), aucun appel engagé après 120 s de question, 504 (ASSIST1Q1-Q3 (A), déployé le 29/11/2026, v69) → « ASSIST-Q1 : LE JOURNAL DE CONSOMMATION », « ASSIST-Q1 EN PRODUCTION » ; aucun
+    son décompte à sa borne supérieure, une tentative par appel (ASSIST1-Q1 (A), confirmé par ASSIST1Q1-Q1 et Q2), aucun appel engagé après 120 s de question, 504 (ASSIST1Q1-Q3 (A), déployé le 29/11/2026, v69), le plafond relu avant chaque appel de plus, 402 ou 503 (ASSIST2-Q1 (A), à redéployer) → « ASSIST-Q1 : LE JOURNAL DE CONSOMMATION », « ASSIST-Q1 EN PRODUCTION » ; aucun
     nom de cabinet (`cabinetEnDur.test.ts`), la TVA selon `lib/statutTva.ts` (`agentComptableConsigne.test.ts`) ; devant
     un dossier basculé, une garde provisoire (VF9a), que VF9c a levée — elle ne ferme plus qu'une source des ventes
     illisible → « VF9A, LA GARDE PROVISOIRE DE L'ASSISTANT DEVANT UN DOSSIER BASCULÉ », « VF9C, LES POINTS ET LES OUTILS
@@ -516,7 +516,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   la fiche d'une pièce, Financement, Banque et le formulaire des informations du dossier (une mise à jour, une insertion sans ligne lue,
   VERS-Q3), et les gestes d'un champ sur `dossiers` et `vehicules`, la version rendue gardée (`LIGNE_ECRITE_ET_SA_VERSION`, VERS-Q2), la nature des recettes de l'onglet Accès comprise (VERS2-Q1 (A)) ; `sauvegardes_telechargees`
   (SAUVQ1-Q1 (A), `lib/sauvegardesTelechargees.ts`), en production depuis le 29/11/2026 (269, par l'outil), `SAUVEGARDES_TELECHARGEES_PREVUES`
-  levé : la carte de la sauvegarde atteste chaque téléchargement, la confirmation d'une suppression rappelle la dernière gardée en base,
+  levé : la carte de la sauvegarde atteste chaque téléchargement restaurable et complet, une autre dit pourquoi (SAUVQ1-R1 (A)), la confirmation d'une suppression rappelle la dernière gardée en base,
   la table hors de la sauvegarde d'un dossier ; `purges_de_minimisation` (RGPD5-Q1 et Q2 (A), `lib/purgesDeMinimisation.ts`), en
   production depuis le 29/11/2026 (270, collée), `PURGES_DE_MINIMISATION_PREVUES` levé : deux sections de l'onglet Informations
   (`pages/dossier/PurgesDeMinimisation.tsx`), chacune sous son module, les empreintes sous la règle de la section de l'assurance maladie ou dès qu'un import du facturé est lu (PURGE-Q1 (A)) ;

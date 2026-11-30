@@ -8,7 +8,7 @@ import type { LogosDuManifeste } from '../../lib/sauvegardeLogos'
 // fichier ne contient pas », qu'on n'ouvre pas. La lecture du dossier est simulée : son module a ses propres tests.
 
 const faux = vi.hoisted(() => ({
-  logos: undefined as unknown, rendues: [] as unknown[],
+  logos: undefined as unknown, rendues: [] as unknown[], liensPerdus: [] as unknown[],
   // L'attestation en base (SAUVQ1-Q1 (A)) : ce qu'elle rend, et ce qui est parti.
   attestation: { etat: 'attestee', faiteLe: '2026-10-17T10:00:01Z' } as unknown,
   attestations: [] as unknown[],
@@ -20,7 +20,7 @@ vi.mock('../../lib/sauvegardeDonnees', () => ({
     manifeste: {
       version: 2, dossierId: 'd1', dossierNom: 'Atelier fictif', cabinetId: 'c1', faiteLe: '2026-10-17T10:00:00.000Z',
       lignesParTable: { dossiers: 1, parametres_facturation: 2 }, comptes: { obligatoires: [], facultatifs: [] },
-      referencesExternes: [], liensPerdus: [], horsPerimetre: ['Une ligne de ce que la sauvegarde ne porte pas.'], logos: faux.logos,
+      referencesExternes: [], liensPerdus: faux.liensPerdus, horsPerimetre: ['Une ligne de ce que la sauvegarde ne porte pas.'], logos: faux.logos,
     },
     contenu: { dossiers: [{ id: 'd1' }], parametres_facturation: [{ id: 'v1' }, { id: 'v2' }] },
     fichiers: [],
@@ -47,6 +47,7 @@ beforeEach(() => {
   faux.attestation = { etat: 'attestee', faiteLe: '2026-10-17T10:00:01Z' }
   faux.attestations = []
   faux.telechargements = 0
+  faux.liensPerdus = []
 })
 
 function carte() {
@@ -138,5 +139,42 @@ describe('la sauvegarde téléchargée, attestée en base (SAUVQ1-Q1 (A))', () =
     await screen.findByText('sauvegarde_Atelier_fictif_2026-10-17.json')
     expect(faux.telechargements).toBe(1)
     expect(faux.attestations).toHaveLength(1)
+  })
+})
+
+// SAUVQ1-R1 (A) : seule une sauvegarde restaurable et complète s'atteste ; une autre se télécharge comme hier, et la carte dit
+// pourquoi sa date n'est pas gardée.
+describe('une sauvegarde qui n’est pas restaurable ou pas complète ne s’atteste pas (SAUVQ1-R1 (A))', () => {
+  it('un lien perdu, même effaçable : téléchargée, rendue à l’onglet, aucune attestation, et la raison dite', async () => {
+    faux.liensPerdus = [{ table: 'lignes_bancaires', colonne: 'piece_id', parent: 'pieces', valeur: 'p-absente', effacable: true }]
+    await sauvegarder()
+    expect(faux.telechargements).toBe(1)
+    expect(faux.rendues[0]).toMatchObject({ restaurable: false, logosManquants: false })
+    expect(faux.attestations).toEqual([])
+    const dit = await screen.findByTestId('attestation-de-la-sauvegarde')
+    expect(dit.className).toBe('alerte-tva')
+    expect(dit.textContent).toBe('Sa date n’est pas gardée en base : elle ne pourra pas être restaurée en l’état (des liens y pointent '
+      + 'une ligne qu’elle ne contient pas). La confirmation d’une suppression de ce dossier ne la rappellera que depuis cet onglet ; '
+      + 'ailleurs, elle rappellera la dernière sauvegarde complète.')
+    expect(screen.queryByText(/Sa date est gardée en base/)).toBeNull()
+  })
+
+  it('un logo des factures manquant : téléchargée, aucune attestation, et la raison dite', async () => {
+    faux.logos = { inclus: [], manquants: [{ chemin: 'c', empreinte: 'h', raison: 'absent', explication: MANQUE }] } satisfies LogosDuManifeste
+    await sauvegarder()
+    expect(faux.telechargements).toBe(1)
+    expect(faux.attestations).toEqual([])
+    const dit = await screen.findByTestId('attestation-de-la-sauvegarde')
+    expect(dit.textContent).toContain('Sa date n’est pas gardée en base : un logo des factures n’a pas pu y entrer.')
+    expect(dit.textContent).not.toContain('restaurée')
+  })
+
+  it('les deux à la fois : les deux raisons, aucune attestation', async () => {
+    faux.liensPerdus = [{ table: 'ecritures_brouillon', colonne: 'piece_id', parent: 'pieces', valeur: 'p-absente', effacable: false }]
+    faux.logos = { inclus: [], manquants: [{ chemin: 'c', empreinte: 'h', raison: 'absent', explication: MANQUE }] } satisfies LogosDuManifeste
+    await sauvegarder()
+    expect(faux.attestations).toEqual([])
+    expect((await screen.findByTestId('attestation-de-la-sauvegarde')).textContent)
+      .toContain('ne pourra pas être restaurée en l’état (des liens y pointent une ligne qu’elle ne contient pas) ; un logo des factures n’a pas pu y entrer.')
   })
 })

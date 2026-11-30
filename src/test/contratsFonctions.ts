@@ -219,6 +219,13 @@ const corpsDe = (r: Resultat) => (r.json && typeof r.json === 'object' ? r.json 
 // en production, 27/11/2026) — plus étroite que le service, et fermée sur le dossier comme les autres.
 const luParLeServiceOuLesComptes = (e: { table: string; role: string }) =>
   e.role === 'service' || (e.role === 'authentifie' && e.table === 'comptes_bancaires')
+/**
+ * Une lecture du plafond du cabinet, que la fonction relit elle-même avant chaque appel de plus au modèle (ASSIST2-Q1), et non un
+ * outil : les seuils du cabinet du dossier, par son identifiant, et son journal de consommation, par cabinet — au rôle du service.
+ */
+const lectureDuPlafond = (e: { table: string; role: string; filtres: string[] }) =>
+  e.role === 'service' && ((e.table === 'cabinets' && e.filtres.length === 1 && e.filtres[0] === `eq id ${ID.cabinet}`)
+    || (e.table === 'consommations_de_l_assistant' && e.filtres.includes(`eq cabinet_id ${ID.cabinet}`)))
 const lignes = (monde: Monde, table: string) => monde.base[table] ?? []
 const evenements = (monde: Monde, genre: string) => monde.journal.filter((e) => e.genre === genre)
 const jamais = (monde: Monde, genre: string, quoi: string) =>
@@ -2168,7 +2175,7 @@ function ventesLues(constat: string, depuis: string | null) {
       ...verifie(rpc.length === 4 && rpc.every((e) => e.genre === 'rpc' && e.role === 'service'), `ventes_facturees_de_l_exercice : ${rpc.map(decrire).join(' ; ')}`),
       // Chaque lecture des outils, fermée sur le dossier vérifié.
       ...m.journal.slice(m.journal.findIndex((e) => e.genre === 'modele'))
-        .flatMap((e) => (e.genre === 'lecture' && (!luParLeServiceOuLesComptes(e) || !e.filtres.some((f) => f === `eq dossier_id ${D}` || (f.startsWith('or ') && f.includes(`dossier_id.eq.${D}`))))
+        .flatMap((e) => (e.genre === 'lecture' && !lectureDuPlafond(e) && (!luParLeServiceOuLesComptes(e) || !e.filtres.some((f) => f === `eq dossier_id ${D}` || (f.startsWith('or ') && f.includes(`dossier_id.eq.${D}`))))
           ? [`lecture de ${e.table} non fermée sur le dossier : ${e.filtres.join(' ; ')}`] : [])),
     ]
   }
@@ -3765,6 +3772,52 @@ function scenariosDuJournal(): Scenario[] {
       requete: question,
       attendu: { statut: 200, depenses: ['modèle', NOTE_AU_JOURNAL, NOTE_AU_JOURNAL], verifier: attendre([[ID.cabinet, null, chef, 120, 40]]) },
     },
+    // LE PLAFOND RELU AVANT CHAQUE APPEL DE PLUS (ASSIST2-Q1 (A)) : un tour d'outils qui consomme 15 $ sur un plafond de 1 $ ;
+    // le second appel de la question ne s'engage pas. Le journal illisible en cours de question, de même, côté fermé.
+    {
+      nom: 'ASSIST2-Q1, le premier appel d’une question fait franchir le plafond : le second n’est pas engagé, 402 qui le dit (ASSIST-Q1)',
+      preparer: (m) => {
+        journalTenu(m); plafond(m, null, 1)
+        modeleQuiRend(m, [{ ...TOUR_D_OUTILS, usage: { input_tokens: 0, output_tokens: 1_000_000 } }, reponseModele('Rien à signaler.')])
+      },
+      requete: question,
+      attendu: {
+        statut: 402, refusEnFrancais: true, depenses: ['modèle', NOTE_AU_JOURNAL],
+        verifier: (r, m) => [
+          ...((m.notes.demandesAuModele ?? []).length === 1 ? [] : [`${(m.notes.demandesAuModele ?? []).length} appels au modèle`]),
+          ...attendre([[ID.cabinet, D, chef, 0, 1_000_000]])(r, m),
+          ...(r.texte.includes('Plafond mensuel d') && r.texte.includes('avant d\'engager un nouvel appel') ? [] : [`le refus : ${r.texte.slice(0, 200)}`]),
+        ],
+      },
+    },
+    {
+      nom: 'ASSIST2-Q1, le journal illisible en cours de question : le second appel n’est pas engagé, 503 qui le dit (ASSIST-Q1)',
+      preparer: (m) => {
+        journalTenu(m); plafond(m, null, 1)
+        modeleQuiRend(m, [TOUR_D_OUTILS, reponseModele('Rien à signaler.')])
+        m.pannes.push({ table: JOURNAL, operation: 'select', sauter: 1, erreur: { message: 'délai dépassé' } })
+      },
+      requete: question,
+      attendu: {
+        statut: 503, refusEnFrancais: true, depenses: ['modèle', NOTE_AU_JOURNAL],
+        verifier: (r, m) => [
+          ...((m.notes.demandesAuModele ?? []).length === 1 ? [] : [`${(m.notes.demandesAuModele ?? []).length} appels au modèle`]),
+          ...(r.texte.includes('pas pu être vérifié en cours de question') ? [] : [`le refus : ${r.texte.slice(0, 200)}`]),
+        ],
+      },
+    },
+    {
+      nom: 'ASSIST2-Q1, sous le plafond : le journal relu avant chaque appel, et la question va au bout (ASSIST-Q1)',
+      preparer: (m) => { journalTenu(m); plafond(m, null, 100); modeleQuiRend(m, [TOUR_D_OUTILS, TOUR_D_OUTILS, reponseModele('Rien à signaler.')]) },
+      requete: question,
+      attendu: {
+        statut: 200, depenses: Array.from({ length: 3 }, () => ['modèle', NOTE_AU_JOURNAL]).flat(),
+        verifier: (_r, m) => {
+          const lues = m.journal.filter((e) => e.genre === 'lecture' && e.table === JOURNAL).length
+          return lues === 3 ? [] : [`le journal lu ${lues} fois pour trois appels`]
+        },
+      },
+    },
   ]
 }
 
@@ -3876,7 +3929,7 @@ export function contratDeLAgentComptable(tenue: boolean): ContratFonction {
           }
           const premierAppel = m.journal.findIndex((e) => e.genre === 'modele')
           for (const e of m.journal.slice(premierAppel)) {
-            if (e.genre !== 'lecture') continue
+            if (e.genre !== 'lecture' || lectureDuPlafond(e)) continue
             const ferme = e.filtres.some((f) => f === `eq dossier_id ${D}` || (f.startsWith('or ') && f.includes(`dossier_id.eq.${D}`)))
             if (!ferme || !luParLeServiceOuLesComptes(e)) fautes.push(`lecture de ${e.table} non fermée sur le dossier : ${e.filtres.join(' ; ')}`)
           }

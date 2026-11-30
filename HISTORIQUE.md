@@ -56157,3 +56157,15 @@ nommait le compte du montage — il se relit avant elle. Pour le cabinet (fiches
 facturer sur une période qu'un autre forfait de la version d'avant couvre (essai sur la réplique : la paie neuve de mai refusée) ;
 le plafond de l'assistant n'est jugé qu'une fois par question (huit appels, et des questions parallèles, le dépassent) ; une
 sauvegarde non restaurable s'atteste comme une autre ; la purge ne prend pas le compte qu'elle a montré.
+
+### 30/11/2026 — ASSIST2-Q1 ET SAUVQ1-R1 : LE PLAFOND RELU AVANT CHAQUE APPEL, LA SAUVEGARDE ATTESTÉE SEULEMENT COMPLÈTE
+
+(Agent architecte ; sans migration, sans outil de la base, rien déployé ; sur la recommandation, en autonomie.) **ASSIST2-Q1 (A)** :
+`agent-comptable` relit le plafond du cabinet (`verifierPlafondCabinet`, une lecture du journal) avant CHAQUE appel de plus d'une
+question, pas seulement à son arrivée ; atteint, 402, illisible, 503, aux mots du refus d'arrivée plus une phrase qui dit l'arrêt
+(`refusDuPlafondCabinet`) ; pas de réponse partielle (un tour d'outils n'en est pas une) ; l'alerte reste celle de l'arrivée ; la
+constante baissée, rien ne change. Trois scénarios du harnais (le second appel non engagé ; le journal illisible ; trois lectures
+pour trois appels), trois défauts plantés ; les juges « fermé sur le dossier » admettent les deux lectures du plafond. À redéployer.
+**SAUVQ1-R1 (A)** : la carte n'atteste qu'une sauvegarde restaurable (aucun lien perdu, effaçable compris : la restauration les
+refuse tous) et complète (aucun logo manquant), `raisonDeNePasAttester` ; sinon le téléchargement se fait et la carte dit pourquoi ;
+la confirmation dit « Dernière sauvegarde complète téléchargée ».

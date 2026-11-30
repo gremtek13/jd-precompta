@@ -227,6 +227,24 @@ describe('les juges voient ce qu’ils gardent', () => {
       'la consommation de la réponse non notée')
   })
 
+  // ASSIST2-Q1 (A) : le plafond relu avant chaque appel de plus.
+  const RELU = '      if (CONSOMMATION_TENUE_PAR_LA_FONCTION && tour > 0) {\n'
+
+  it('le plafond lu une seule fois par question : le second appel passe au-delà, ou sur un journal illisible', async () => {
+    await tombe([[RELU, '      if (false) {\n']], 'ASSIST2-Q1, le premier appel d’une question fait franchir le plafond')
+    await tombe([[RELU, '      if (false) {\n']], 'ASSIST2-Q1, le journal illisible en cours de question')
+    await tombe([[RELU, '      if (false) {\n']], 'ASSIST2-Q1, sous le plafond')
+  })
+
+  it('le plafond relu, mais pas avant l’appel qui suit un tour d’outils', async () => {
+    await tombe([[RELU, '      if (CONSOMMATION_TENUE_PAR_LA_FONCTION && tour > 1) {\n']], 'ASSIST2-Q1, le premier appel d’une question fait franchir le plafond')
+  })
+
+  it('le refus en cours de question qui tait l’arrêt de la question', async () => {
+    await tombe([['    return json({ error: enCours ? `${atteint} ${arret}` : atteint }, 402)', '    return json({ error: atteint }, 402)']],
+      'ASSIST2-Q1, le premier appel d’une question fait franchir le plafond')
+  })
+
   it('la consommation notée sous un autre compte que celui de la session', async () => {
     await tombe([['compte: callerData.user.id }', 'compte: PERSONNE_DU_CABINET }'],
       ['const REFUS_CONSOMMATION_NON_NOTEE =', 'const PERSONNE_DU_CABINET = "a1000000-0000-4000-8000-000000000001"\nconst REFUS_CONSOMMATION_NON_NOTEE =']],

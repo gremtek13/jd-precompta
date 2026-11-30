@@ -67,6 +67,23 @@ export async function lireLaDerniereSauvegarde(
 /** L'issue d'une attestation : écrite (l'instant posé par la base), refusée (le message), ou pas gardée (le drapeau baissé). */
 export type Attestation = { etat: 'attestee'; faiteLe: string } | { etat: 'refusee'; message: string } | { etat: 'non_gardee' }
 
+/**
+ * Pourquoi une sauvegarde téléchargée ne s'atteste pas en base (SAUVQ1-R1 (A), sur la recommandation, en autonomie, 30/11/2026),
+ * null quand elle s'atteste. L'attestation dit qu'une sauvegarde de ce dossier est à l'abri, et la confirmation d'une suppression la
+ * rappelle d'un autre onglet ou d'un autre jour ; une sauvegarde qui ne se restaurerait pas en l'état — un lien vers une ligne
+ * qu'elle ne porte pas, que la restauration refuse quel qu'il soit, effaçable compris (lib/sauvegardeDonnees.ts) — ou à laquelle
+ * manque un logo des factures ne l'est pas. Les deux réserves sont celles que la carte connaît (`SauvegardeDeLOnglet`).
+ */
+export function raisonDeNePasAttester(s: { restaurable: boolean; logosManquants: boolean }): string | null {
+  const reserves = [
+    s.restaurable ? null : 'elle ne pourra pas être restaurée en l’état (des liens y pointent une ligne qu’elle ne contient pas)',
+    s.logosManquants ? 'un logo des factures n’a pas pu y entrer' : null,
+  ].filter((r): r is string => r !== null)
+  if (reserves.length === 0) return null
+  return `Sa date n’est pas gardée en base : ${reserves.join(' ; ')}. La confirmation d’une suppression de ce dossier ne la `
+    + 'rappellera que depuis cet onglet ; ailleurs, elle rappellera la dernière sauvegarde complète.'
+}
+
 /** Un nombre de lignes que l'attestation accepte : un entier de 0 à la borne. */
 export function nombreDeLignesAccepte(nbLignes: number): boolean {
   return Number.isInteger(nbLignes) && nbLignes >= 0 && nbLignes <= NB_LIGNES_MAXIMUM
@@ -95,7 +112,7 @@ export async function attesterLaSauvegarde(
 /** Ce que la confirmation d'une suppression dit de la dernière sauvegarde gardée en base (`date` formate l'instant). */
 export function phraseDeLaDerniereSauvegarde(derniere: DerniereSauvegarde, date: (instant: string) => string): string | null {
   switch (derniere.etat) {
-    case 'lue': return `Dernière sauvegarde téléchargée : le ${date(derniere.faiteLe)} (${derniere.nbLignes} lignes).`
+    case 'lue': return `Dernière sauvegarde complète téléchargée : le ${date(derniere.faiteLe)} (${derniere.nbLignes} lignes).`
     case 'aucune': return 'Aucune sauvegarde de ce dossier n’est gardée en base : en télécharger une avant de supprimer.'
     case 'illisible': return 'La date de la dernière sauvegarde n’a pas pu être lue : en télécharger une avant de supprimer.'
     case 'non_gardee': return null
