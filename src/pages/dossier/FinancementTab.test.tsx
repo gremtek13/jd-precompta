@@ -53,6 +53,29 @@ vi.mock('../../lib/previsionsPubliees', async (original) => {
 })
 afterEach(() => { previsionsDuTest.prevues = false })
 
+// RETVERS-Q1 : le drapeau `VERSION_DES_REPERES_PREVUE`, baissé tant que sa migration est préparée, joué dans ses deux états par
+// un accesseur ; baissé par défaut, comme en production. Levé, l'écriture du prévisionnel est doublée — sa forme se joue dans
+// lib/versionDesReperes.test.ts — : ce qui se joue ici est le câblage (la ligne lue passée, la fenêtre, l'avis, la relecture).
+const prevDuTest = vi.hoisted(() => ({
+  leve: false,
+  appels: [] as unknown[][],
+  refus: null as null | { message: string; changee: boolean },
+  porte: null as Promise<void> | null,
+}))
+vi.mock('../../lib/versionDesReperes', async (original) => {
+  const vrai = await original<typeof import('../../lib/versionDesReperes')>()
+  return {
+    ...vrai,
+    get VERSION_DES_REPERES_PREVUE() { return prevDuTest.leve },
+    enregistrerPrevisionnel: async (...args: unknown[]) => {
+      prevDuTest.appels.push(args)
+      await prevDuTest.porte
+      return prevDuTest.refus
+    },
+  }
+})
+afterEach(() => { prevDuTest.leve = false; prevDuTest.appels = []; prevDuTest.refus = null; prevDuTest.porte = null })
+
 const faux = vi.hoisted(() => ({
   pieces: [] as unknown[],
   categories: [] as unknown[],
@@ -87,6 +110,9 @@ const faux = vi.hoisted(() => ({
   erreurCreation: null as { message: string } | null,
   // Les tables que l'écran a nommées, dans l'ordre : ce qu'il lit (ou écrit) de la base.
   lues: [] as string[],
+  // Le prévisionnel en base (RETVERS-Q1), rendu par sa lecture `maybeSingle` ; et les upserts partis, le code d'hier.
+  previsionnel: null as unknown,
+  upserts: [] as { table: string; valeur: unknown; options: unknown }[],
 }))
 
 vi.mock('../../lib/supabase', async () => {
@@ -108,6 +134,7 @@ vi.mock('../../lib/supabase', async () => {
       delete: () => { operation = 'delete'; faux.suppressions.push({ table }); return c },
       update: (valeur: Record<string, unknown>) => { operation = 'update'; faux.misesAJour.push({ table, valeur }); return c },
       insert: (ligne: unknown) => { operation = 'insert'; faux.creations.push({ table, ligne }); return c },
+      upsert: (valeur: unknown, options: unknown) => { operation = 'upsert'; faux.upserts.push({ table, valeur, options }); return c },
       not: (colonne: string, operateur: string, valeur: unknown) => { predicats.push(predicatNot(colonne, operateur, valeur)); return c },
       // Les ventes facturées lisent les factures validées ET reprises (A8c : `.in('statut', etatsDesVentes())`) : le faux
       // applique ce filtre comme la base, une facture reprise d'un autre état écartée.
@@ -128,12 +155,13 @@ vi.mock('../../lib/supabase', async () => {
         })())
         : (faux.porte ?? Promise.resolve()).then(() => (faux.refusees.has(table)
         ? { data: null, error: { message: 'JWT expired' } }
-        : { data: null, error: null }))),
+        : { data: table === 'previsionnels_bancaires' ? faux.previsionnel : null, error: null }))),
       then: (suite: (r: unknown) => unknown) => {
         if (operation === 'delete') {
           return Promise.resolve({ data: null, error: faux.erreurSuppression }).then(suite)
         }
         if (operation === 'update') return Promise.resolve({ data: null, error: null }).then(suite)
+        if (operation === 'upsert') return Promise.resolve({ data: null, error: null }).then(suite)
         if (operation === 'insert') {
           // Composée quand elle PART : une création retenue puis libérée répond selon l'état du moment de sa libération.
           const repondre = () => ({ data: null, error: faux.erreurCreation })
@@ -1665,5 +1693,109 @@ describe('FinancementTab — une recette de caisse sans poste', () => {
     await waitFor(() => expect(generer()[0].disabled).toBe(false))
     fireEvent.click(generer()[0])
     expect(screen.getByText(/Recettes de caisse que la situation ne compte pas.*\(1\) : Recettes en espèces du 14\/08\/2026 — Honoraires\./)).toBeTruthy()
+  })
+})
+
+// RETVERS-Q1 (A), 30/11/2026 : le prévisionnel, le drapeau levé, s'enregistre par lib/versionDesReperes.ts — la ligne LUE
+// retenue par sa version, une insertion sans ligne lue — et plus par l'upsert d'hier, qui remplaçait la ligne sans la regarder
+// et y écrivait l'heure du navigateur. Le drapeau baissé, l'upsert d'hier part, à l'identique. Changé depuis, la fenêtre se
+// ferme, l'onglet relit le prévisionnel et le dit : rouverte, elle part de ce que la base porte.
+describe('FinancementTab — RETVERS-Q1 : le prévisionnel retient la ligne lue', () => {
+  const LU = {
+    dossier_id: 'd', annee_reference: 2025, ca_reference: 60000, charges_reference: 25000, taux_croissance_ca: 3,
+    taux_croissance_charges: 2, note_hypotheses: 'Ouverture d’un second cabinet', updated_by: null, updated_at: '2026-11-30T09:00:00Z',
+  }
+  beforeEach(() => {
+    faux.previsionnel = LU
+    faux.upserts = []
+    faux.lues = []
+    prevDuTest.leve = true
+  })
+  afterEach(() => { faux.previsionnel = null })
+
+  async function ouvrir() {
+    render(<FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={false} dossierId="d" assujettiTva modeComptable="tresorerie" />)
+    const tuile = screen.getByText('Trésorerie actuelle (banque)').parentElement as HTMLElement
+    await waitFor(() => expect(tuile.querySelector('strong')?.textContent).not.toBe('—'))
+    const titre = screen.getByRole('heading', { name: 'Prévisionnel à 3 ans', level: 3 })
+    const bouton = within(titre.parentElement as HTMLElement).getByRole('button', { name: 'Modifier' }) as HTMLButtonElement
+    await waitFor(() => expect(bouton.disabled).toBe(false))
+    await act(async () => { bouton.click() })
+    return screen.getByRole('button', { name: 'Enregistrer les hypothèses' })
+  }
+  const lecturesDuPrevisionnel = () => faux.lues.filter((t) => t === 'previsionnels_bancaires').length
+
+  it('le module reçoit les valeurs du formulaire et la ligne lue ; la fenêtre se ferme, aucun upsert ne part', async () => {
+    const enregistrer = await ouvrir()
+    await act(async () => { fireEvent.change(screen.getByLabelText('Croissance CA (%/an)'), { target: { value: '4' } }) })
+    await act(async () => { enregistrer.click() })
+
+    expect(prevDuTest.appels).toHaveLength(1)
+    const [dossier, valeurs, lu] = prevDuTest.appels[0]
+    expect(dossier).toBe('d')
+    expect(valeurs).toEqual({
+      annee_reference: 2025, ca_reference: 60000, charges_reference: 25000, taux_croissance_ca: 4, taux_croissance_charges: 2,
+      note_hypotheses: 'Ouverture d’un second cabinet',
+    })
+    expect(lu).toMatchObject({ updated_at: '2026-11-30T09:00:00Z' })
+    expect(faux.upserts).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Enregistrer les hypothèses' })).toBeNull()
+  })
+
+  it('changé depuis : la fenêtre se ferme, l’onglet relit le prévisionnel et le dit ; rouverte, l’avis s’efface', async () => {
+    prevDuTest.refus = { message: 'Le prévisionnel a changé depuis sa lecture.', changee: true }
+    const enregistrer = await ouvrir()
+    const lectures = lecturesDuPrevisionnel()
+    await act(async () => { enregistrer.click() })
+
+    expect(await screen.findByText('Le prévisionnel a changé depuis sa lecture.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Enregistrer les hypothèses' })).toBeNull()
+    await waitFor(() => expect(lecturesDuPrevisionnel()).toBeGreaterThan(lectures))
+    const titre = screen.getByRole('heading', { name: 'Prévisionnel à 3 ans', level: 3 })
+    const modifier = within(titre.parentElement as HTMLElement).getByRole('button', { name: 'Modifier' }) as HTMLButtonElement
+    await waitFor(() => expect(modifier.disabled).toBe(false))
+    await act(async () => { modifier.click() })
+    expect(screen.queryByText('Le prévisionnel a changé depuis sa lecture.')).toBeNull()
+  })
+
+  it('refusé autrement : la fenêtre reste ouverte et dit la raison', async () => {
+    prevDuTest.refus = { message: 'JWT expired', changee: false }
+    const enregistrer = await ouvrir()
+    await act(async () => { enregistrer.click() })
+    expect(await screen.findByText('JWT expired')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Enregistrer les hypothèses' })).toBeTruthy()
+  })
+
+  it('deux envois du même rendu : un seul enregistrement, le drapeau levé comme baissé', async () => {
+    let liberer: () => void = () => {}
+    prevDuTest.porte = new Promise((r) => { liberer = r })
+    let enregistrer = await ouvrir()
+    await act(async () => { enregistrer.click(); enregistrer.click() })
+    expect(prevDuTest.appels).toHaveLength(1)
+    await act(async () => { liberer() })
+    cleanup()
+
+    prevDuTest.leve = false
+    prevDuTest.appels = []
+    enregistrer = await ouvrir()
+    await act(async () => { enregistrer.click(); enregistrer.click() })
+    expect(faux.upserts).toHaveLength(1)
+    expect(prevDuTest.appels).toHaveLength(0)
+  })
+
+  it('le drapeau baissé : l’upsert d’hier part, l’instant du navigateur compris, et le module n’est pas appelé', async () => {
+    prevDuTest.leve = false
+    const enregistrer = await ouvrir()
+    await act(async () => { enregistrer.click() })
+    expect(faux.upserts).toHaveLength(1)
+    expect(faux.upserts[0]).toMatchObject({
+      table: 'previsionnels_bancaires',
+      valeur: {
+        dossier_id: 'd', annee_reference: 2025, ca_reference: 60000, charges_reference: 25000, taux_croissance_ca: 3,
+        taux_croissance_charges: 2, note_hypotheses: 'Ouverture d’un second cabinet', updated_at: expect.any(String),
+      },
+      options: { onConflict: 'dossier_id' },
+    })
+    expect(prevDuTest.appels).toHaveLength(0)
   })
 })

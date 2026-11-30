@@ -44,6 +44,7 @@ import type {
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import FraisSansPosteNonComptes from '../../components/FraisSansPosteNonComptes'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
+import { VERSION_DES_REPERES_PREVUE, enregistrerPrevisionnel } from '../../lib/versionDesReperes'
 
 // `ligne_bancaire_id` : le mouvement du relevé dont l'écriture est la contrepartie — de quoi reconnaître
 // celles d'un DÉBLOCAGE d'emprunt, que le solde compte et la moyenne des encaissements non.
@@ -98,6 +99,9 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
   // pas » : l'enregistrement est un upsert qui porte TOUS les champs (voir PrevisionnelModal).
   const [previsionnelIllisible, setPrevisionnelIllisible] = useState<string | null>(null)
   const [previsionnelOuvert, setPrevisionnelOuvert] = useState(false)
+  // RETVERS-Q1, le drapeau levé : le prévisionnel changé depuis sa lecture n'est pas écrasé ; la fenêtre se ferme, il se relit, et
+  // l'onglet le dit jusqu'à la prochaine ouverture — rouverte, la fenêtre part de ce que la base porte.
+  const [avisDuPrevisionnel, setAvisDuPrevisionnel] = useState<string | null>(null)
   // LES VENTES FACTURÉES DU DOSSIER (ligne 28.6, chantier EC-Q3, étape VF3b3 ; lib/ventesFactureesLecture.ts), lues tout ou
   // rien avec le reste : une facture validée SOURCE de sa vente compte dans la situation intermédiaire, les ratios et le
   // préremplissage du prévisionnel, et son exemplaire ne compte plus. Nulles tant qu'elles ne sont pas revenues. Tant qu'elles
@@ -492,7 +496,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 10 }}>
         <h3 style={{ margin: 0 }}>Prévisionnel à 3 ans</h3>
         <button
-          className="btn btn-outline btn-sm" onClick={() => setPrevisionnelOuvert(true)}
+          className="btn btn-outline btn-sm" onClick={() => { setAvisDuPrevisionnel(null); setPrevisionnelOuvert(true) }}
           // Les ventes facturées revenues, entières ou non : incomplètes, il se saisit à la main, sans préremplissage.
           disabled={ventesEnAttente || caisseEnAttente || !!previsionnelIllisible} aria-busy={ventesEnAttente || caisseEnAttente || undefined}
         >
@@ -506,6 +510,9 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
           <> Dernière hypothèse enregistrée : {previsionnel.taux_croissance_ca} % CA / {previsionnel.taux_croissance_charges} % charges par an.</>
         )}
       </p>
+      {avisDuPrevisionnel && (
+        <p className="error-text" role="status" style={{ marginTop: -20, marginBottom: 26 }}>{avisDuPrevisionnel}</p>
+      )}
       {previsionnelIllisible && (
         <p className="error-text" style={{ marginTop: -20, marginBottom: 26 }}>
           {previsionnelIllisible} Le formulaire reste fermé : il s'enregistre en remplaçant tous ses
@@ -671,6 +678,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
           ecrituresLibres={ecrituresLibres}
           onClose={() => setPrevisionnelOuvert(false)}
           onSaved={load}
+          onChangeDepuis={(avis) => { setAvisDuPrevisionnel(avis); setPrevisionnelOuvert(false); load() }}
         />
       )}
     </>
@@ -1044,7 +1052,7 @@ function VentesFactureesDeLaSituation({ situation }: { situation: SituationInter
   )
 }
 
-function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionnel, piecesValidees, paiements, partsReleve, categories, immobilisations, cotisations, ventesFacturees, recettesDeCaisse, plan, ecrituresDesVentes, lectureIncomplete, ecrituresLibres, onClose, onSaved }: {
+function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionnel, piecesValidees, paiements, partsReleve, categories, immobilisations, cotisations, ventesFacturees, recettesDeCaisse, plan, ecrituresDesVentes, lectureIncomplete, ecrituresLibres, onClose, onSaved, onChangeDepuis }: {
   // Nulles quand elles ne sont pas lues en entier (EL5) : le préremplissage est suspendu, comme sans la caisse.
   ecrituresLibres: EcrituresLibresDesExports | null
   dossierId: string; assujettiTva: boolean; modeComptable: ModeComptable; previsionnel: PrevisionnelBancaire | null
@@ -1059,6 +1067,8 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
   plan: PlanComptable; ecrituresDesVentes: EcrituresDesVentesDeLa2035 | null
   lectureIncomplete: string | null
   onClose: () => void; onSaved: () => void
+  // RETVERS-Q1, le drapeau levé : le prévisionnel a changé depuis sa lecture — l'onglet ferme la fenêtre, le relit et le dit.
+  onChangeDepuis: (avis: string) => void
 }) {
   const anneeParDefaut = new Date().getFullYear() - 1
   const [anneeReference, setAnneeReference] = useState(previsionnel?.annee_reference ?? anneeParDefaut)
@@ -1069,6 +1079,9 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
   const [note, setNote] = useState(previsionnel?.note_hypotheses ?? '')
   const [saving, setSaving] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
+  // Le verrou d'exécution : le drapeau levé, sans prévisionnel lu, l'enregistrement INSÈRE (RETVERS-Q1), et deux envois du même
+  // rendu se heurteraient ; le drapeau baissé, deux upserts du même rendu écrivaient deux fois la même ligne.
+  const enregistrementDuPrevisionnel = useRef(false)
 
   // Simple point de départ, jamais enregistré tel quel — réutilise le même calcul que la situation
   // intermédiaire (voir plus haut) sur une année civile complète, pour préremplir CA et charges de
@@ -1096,25 +1109,56 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
   )
 
   async function enregistrer() {
+    if (enregistrementDuPrevisionnel.current) return
+    enregistrementDuPrevisionnel.current = true
     setSaving(true)
     setErreur(null)
-    const { error } = await supabase.from('previsionnels_bancaires').upsert({
-      dossier_id: dossierId,
-      annee_reference: anneeReference,
-      ca_reference: parseFloat(caReference) || 0,
-      charges_reference: parseFloat(chargesReference) || 0,
-      taux_croissance_ca: parseFloat(tauxCa) || 0,
-      taux_croissance_charges: parseFloat(tauxCharges) || 0,
-      note_hypotheses: note.trim() || null,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'dossier_id' })
-    setSaving(false)
-    if (error) {
-      setErreur(error.message)
-      return
+    try {
+      if (VERSION_DES_REPERES_PREVUE) {
+        // Le prévisionnel lu se modifie en retenant sa version, que la base tient ; sans prévisionnel lu, il s'insère. Changé
+        // depuis (un autre onglet), il n'est pas écrasé : l'onglet le relit et le dit.
+        const refus = await enregistrerPrevisionnel(dossierId, {
+          annee_reference: anneeReference,
+          ca_reference: parseFloat(caReference) || 0,
+          charges_reference: parseFloat(chargesReference) || 0,
+          taux_croissance_ca: parseFloat(tauxCa) || 0,
+          taux_croissance_charges: parseFloat(tauxCharges) || 0,
+          note_hypotheses: note.trim() || null,
+        }, previsionnel)
+        if (refus?.changee) {
+          onChangeDepuis(refus.message)
+          return
+        }
+        if (refus) {
+          setErreur(refus.message)
+          return
+        }
+        onSaved()
+        onClose()
+        return
+      }
+      const { error } = await supabase.from('previsionnels_bancaires').upsert({
+        dossier_id: dossierId,
+        annee_reference: anneeReference,
+        ca_reference: parseFloat(caReference) || 0,
+        charges_reference: parseFloat(chargesReference) || 0,
+        taux_croissance_ca: parseFloat(tauxCa) || 0,
+        taux_croissance_charges: parseFloat(tauxCharges) || 0,
+        note_hypotheses: note.trim() || null,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'dossier_id' })
+      if (error) {
+        setErreur(error.message)
+        return
+      }
+      onSaved()
+      onClose()
+    } catch (err) {
+      setErreur(messageErreur(err, 'Le prévisionnel n’a pas pu être enregistré.'))
+    } finally {
+      enregistrementDuPrevisionnel.current = false
+      setSaving(false)
     }
-    onSaved()
-    onClose()
   }
 
   return (

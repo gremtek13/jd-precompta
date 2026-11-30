@@ -73,8 +73,10 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
 const CONSOMMATEURS: Record<string, { nombre: number; raison: string }> = {
   retenirLaVersionLue: {
     // 13 depuis VERS-Q2 (30/11/2026) : le statut de TVA, l'identité du dossier et la profession détectée retiennent la version
-    // du dossier ; 14 depuis VERS2-Q1 (30/11/2026) : la nature des recettes de l'onglet Accès aussi.
-    nombre: 14,
+    // du dossier ; 14 depuis VERS2-Q1 (30/11/2026) : la nature des recettes de l'onglet Accès aussi. 17 depuis RETVERS-Q1
+    // (30/11/2026, lib/versionDesReperes.ts, derrière `VERSION_DES_REPERES_PREVUE` baissé) : le repère annuel, le poste d'un repère et
+    // le prévisionnel lus retiennent leur version.
+    nombre: 17,
     raison:
       '`lib/versionLue.ts` ne fait qu’ajouter à la mise à jour les filtres de la version lue (`.eq`, `.is`) et rend la MÊME ' +
       'requête : chaque appelant la poursuit par `.select(…).maybeSingle()` et lit `{ data, error }` — gardé par ' +

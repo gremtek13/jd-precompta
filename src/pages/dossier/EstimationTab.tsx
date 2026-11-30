@@ -27,6 +27,10 @@ import { ecrituresDesVentesPourLa2035 } from '../../lib/ecrituresVentesFacturees
 import { lireLesSourcesDesEcrituresDeVente, type LectureSourcesDesEcrituresDeVente } from '../../lib/ecrituresVentesFactureesLecture'
 import type { PlanComptable } from '../../lib/planComptable'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
+import {
+  VERSION_DES_REPERES_PREVUE, enregistrerPosteAnnuel, enregistrerPostesCalcules, enregistrerRepereAnnuel, phraseDesPostesRefuses, posteLu,
+  repereLu,
+} from '../../lib/versionDesReperes'
 
 // L'exercice qui précède, lu à l'appel : la valeur initiale des formulaires de repère. Une constante
 // de module le figerait pour toute la session (voir src/lib/maintenantFige.test.ts).
@@ -89,6 +93,12 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
   // qu'au rendu suivant, et deux dépôts du même rendu payaient deux lectures FACTURÉES du même formulaire — la plus lente
   // réécrivant le CA et les cotisations déjà corrigés d'après la première.
   const lecture2035EnCours = useRef(false)
+  // UN SEUL VERROU POUR LES QUATRE ÉCRITURES DES REPÈRES (RETVERS-Q1, lib/versionDesReperes.ts) : le repère saisi, le repère
+  // calculé, le détail calculé et le poste saisi écrivent les mêmes deux tables, et, le drapeau levé, chacun choisit entre la
+  // modification d'une ligne lue et une insertion d'après les repères relus — deux envois du même rendu se heurteraient, et un
+  // second geste parti avant la relecture du premier partirait de lignes déjà remplacées. Posé avant le `try`, relâché dans le
+  // `finally`, après la relecture quand elle est attendue.
+  const ecritureDesReperes = useRef(false)
   const [lecture2035Error, setLecture2035Error] = useState<string | null>(null)
   const [lecture2035Diag, setLecture2035Diag] = useState<string[] | undefined>(undefined)
   const [diagResultat, setDiagResultat] = useState<string[] | undefined>(undefined)
@@ -324,9 +334,33 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
 
   async function enregistrerReference(e: FormEvent) {
     e.preventDefault()
+    if (ecritureDesReperes.current) return
+    ecritureDesReperes.current = true
     setSaving(true)
     setError(null)
     try {
+      if (VERSION_DES_REPERES_PREVUE) {
+        // Le repère de l'année, s'il est parmi ceux que l'onglet a lus, se modifie en retenant sa version ; sinon il s'insère.
+        // Refusé parce qu'il a changé depuis, il se relit, et la saisie reste pour être reprise sur lui.
+        const annee = parseInt(anneeSaisie, 10)
+        const refus = await enregistrerRepereAnnuel(dossierId, {
+          annee,
+          chiffre_affaires: caSaisi ? parseFloat(caSaisi) : null,
+          total_cotisations_sociales: cotisationsSaisies ? parseFloat(cotisationsSaisies) : null,
+          resultat_net: resultatSaisi ? parseFloat(resultatSaisi) : null,
+          source: 'saisie_manuelle',
+        }, repereLu(references, annee))
+        if (refus) {
+          setError(refus.message)
+          if (refus.changee) await load()
+          return
+        }
+        setResultatSaisi('')
+        setCaSaisi('')
+        setCotisationsSaisies('')
+        await load()
+        return
+      }
       const { error: upsertError } = await supabase.from('references_annuelles').upsert(
         {
           dossier_id: dossierId,
@@ -346,6 +380,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
     } catch (err) {
       setError(messageErreur(err))
     } finally {
+      ecritureDesReperes.current = false
       setSaving(false)
     }
   }
@@ -357,10 +392,22 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
   async function calculerDepuisAppli() {
     const annee = parseInt(anneeACalculer, 10)
     if (!annee || calculDuCaSuspendu || recettesFacturees === null || recettesDeCaisse === null || ecrituresLibres === null) return
+    if (ecritureDesReperes.current) return
+    ecritureDesReperes.current = true
     setCalculating(true)
     setError(null)
     try {
       const { ca, cotis } = totauxPourAnnee(recettesValidees, comptees, annee, assujettiTva, paiements, modeComptable, parts, recettesFacturees, recettesDeCaisse, ecrituresLibres)
+      if (VERSION_DES_REPERES_PREVUE) {
+        // Le repère calculé remplace le chiffre d'affaires et les cotisations du repère lu de l'année, jamais son bénéfice
+        // déclaré ; changé depuis, il se refuse et se relit.
+        const refus = await enregistrerRepereAnnuel(dossierId, {
+          annee, chiffre_affaires: ca || null, total_cotisations_sociales: cotis || null, source: 'calculee',
+        }, repereLu(references, annee))
+        if (refus) setError(refus.message)
+        if (!refus || refus.changee) await load()
+        return
+      }
       const { error: upsertError } = await supabase.from('references_annuelles').upsert(
         {
           dossier_id: dossierId,
@@ -376,6 +423,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
     } catch (err) {
       setError(messageErreur(err))
     } finally {
+      ecritureDesReperes.current = false
       setCalculating(false)
     }
   }
@@ -392,6 +440,8 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
   async function calculerPostesDepuisAppli() {
     const annee = parseInt(anneeACalculer, 10)
     if (!annee || lectureIncomplete || ecrituresDuDetail === null || paiementsDeLaCaisse === null) return
+    if (ecritureDesReperes.current) return
+    ecritureDesReperes.current = true
     setCalculatingPostes(true)
     setError(null)
     try {
@@ -400,6 +450,14 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
       )
       if (totaux.size === 0) {
         setError("Aucune pièce ni aucun mouvement affecté avec un poste 2035 renseigné pour cette année — complète d'abord les postes manquants dans l'onglet Clôture.")
+        return
+      }
+      if (VERSION_DES_REPERES_PREVUE) {
+        // Poste par poste, chacun contre la ligne lue de son poste ; le premier refus arrête la suite, ce qui est écrit le
+        // reste et se dit, puis le détail se relit.
+        const issue = await enregistrerPostesCalcules(dossierId, annee, totaux, referencesPostes)
+        setError(phraseDesPostesRefuses(issue, totaux.size))
+        await load()
         return
       }
       for (const [poste, montant] of totaux) {
@@ -413,6 +471,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
     } catch (err) {
       setError(messageErreur(err))
     } finally {
+      ecritureDesReperes.current = false
       setCalculatingPostes(false)
     }
   }
@@ -420,9 +479,27 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
   async function enregistrerPoste(e: FormEvent) {
     e.preventDefault()
     if (!libellePoste.trim() || !montantPoste) return
+    if (ecritureDesReperes.current) return
+    ecritureDesReperes.current = true
     setSavingPoste(true)
     setError(null)
     try {
+      if (VERSION_DES_REPERES_PREVUE) {
+        // Le poste de l'année au même libellé, s'il est parmi ceux que l'onglet a lus, se modifie en retenant sa version ;
+        // sinon il s'insère. Refusé parce qu'il a changé depuis, le détail se relit, et la saisie reste.
+        const annee = parseInt(anneePoste, 10)
+        const poste = libellePoste.trim()
+        const refus = await enregistrerPosteAnnuel(dossierId, { annee, poste, montant: parseFloat(montantPoste) }, posteLu(referencesPostes, annee, poste))
+        if (refus) {
+          setError(refus.message)
+          if (refus.changee) await load()
+          return
+        }
+        setLibellePoste('')
+        setMontantPoste('')
+        await load()
+        return
+      }
       const { error: upsertError } = await supabase.from('references_postes_annuels').upsert(
         {
           dossier_id: dossierId,
@@ -439,6 +516,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
     } catch (err) {
       setError(messageErreur(err))
     } finally {
+      ecritureDesReperes.current = false
       setSavingPoste(false)
     }
   }

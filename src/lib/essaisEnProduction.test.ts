@@ -377,6 +377,10 @@ describe('les essais de la base, rejoués en production', () => {
     // insère un dossier, ses lignes et une ligne validée du brouillon, ses déclencheurs écartés le temps de l'insérer ;
     // sauvegardesTelechargees insère un dossier et affecte le membre d'essai ; purgesDeMinimisationSuppression insère des
     // exercices validés, des imports et des conversations, puis en retire par les deux purges.
+    // Le cinquantième, versionDesReperes, le 30/11/2026 (RETVERS-Q1, la migration préparée
+    // `version_tenue_des_reperes_et_du_previsionnel`) : il insère un dossier, ses repères, un poste et un prévisionnel, et un
+    // repère dans le dossier du client d'essai, écarte un déclencheur le temps de poser les versions d'hier, et plante une garde
+    // le temps d'une mutation ; sans la migration, sa seule ligne 0 dit « EN ATTENTE ».
     expect(Object.entries(CLASSEMENT.replique).map(([e, q]) => `${e} (${q})`)).toEqual([
       'adresseDesAccesRetiresSuppression (son en-tête)', 'affectationDuResultat (son en-tête)', 'associationPaiementsAssuranceMaladieSuppression (son en-tête)', 'banquePartageeALaValidation (son en-tête)', 'caisseSuppression (son en-tête)', 'cheminsDansLeurDossier (son en-tête)', 'comptePropreHorsDesExercicesValides (son en-tête)', 'comptesBancairesSuppression (son en-tête)', 'consommationsDeLAssistantSuppression (son en-tête)', 'contrePassationDesEcrituresLibres (son en-tête)', 'departDuClient (son en-tête)', 'depotDesHonoraires (son en-tête)', 'deuxFacteurs (son en-tête)',
       'devisSuppression (son en-tête)', 'documentsCabinetSuppression (son en-tête)', 'dossierDuCabinet (son en-tête)', 'droitsHorsRls (son en-tête)', 'ecrituresLibres (son en-tête)', 'exercicesDuDossier (son en-tête)', 'facturesAssuranceMaladieSuppression (son en-tête)', 'fichesLieesAuxDossiers (son en-tête)', 'fichierCiteParUneEcritureLibre (son en-tête)',
@@ -385,7 +389,7 @@ describe('les essais de la base, rejoués en production', () => {
       'provisions (son en-tête)', 'purgesDeMinimisationSuppression (son en-tête)',
       'recompositionDesVentes (son en-tête)', 'reglagesDExport (son en-tête)', 'remplacementDesJourneesAssuranceMaladieSuppression (son en-tête)', 'restauration (une méta-commande de psql)', 'saisies2035e (son en-tête)', 'sauvegardesTelechargees (son en-tête)',
       'situationsPublieesMutations (une méta-commande de psql)', 'stocks (son en-tête)', 'traceDesDroitsSuppression (son en-tête)',
-      'validationDeLInventaire (son en-tête)', 'versionTenueParLaBase (son en-tête)',
+      'validationDeLInventaire (son en-tête)', 'versionDesReperes (son en-tête)', 'versionTenueParLaBase (son en-tête)',
     ])
     // Les outils ne se rejouent pas ; un outil de plus se lit avant d'entrer (l'audit du 29/10/2026 a lu ces cinq-là ; le
     // sixième, batterieDesLignes.mjs, est entré le 31/10/2026 avec la correction de la facture : il ne lit qu'une fonction
