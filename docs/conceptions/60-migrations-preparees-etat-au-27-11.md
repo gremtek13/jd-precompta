@@ -319,3 +319,18 @@ DU FACTURÉ APRÈS LA PURGE DES EMPREINTES ».
 | `20261129124000_message_de_l_import_apres_la_purge` — **en production le 30/11/2026 (272)**, sous `20261130090136` | RGPD5Q1-Q1 (A) | `c9e690fb83de121b101c30236cc0729c` | 13562 | outil | 3 618 `014cb3b5…` (inchangé) | `facturesAssuranceMaladie.sql` 72 ; `purgesDeMinimisationSuppression.sql` 19, avec la purge |
 
 Son retour : `retour/20261129124100_…` (par l'outil : une fonction se remplace).
+
+## Ajout du 30/11/2026 : RETVERS-Q1, la version tenue des repères de l'Estimation et du prévisionnel
+
+Éprouvée sur une copie de `replique_272` (la production du jour, 272) : elle s'applique seule, refuse une seconde application, son
+retour la défait (dérive, socle et inventaire de 272 rendus) et la laisse se réappliquer ; son essai rend « EN ATTENTE » sans elle.
+Elle exige `tenir_la_version()` de VERS-Q1 (271), au corps de l'export. Aucune autre préparée ne nomme ses trois tables (relevé au
+texte) ; elle n'a pas été répétée en chaîne avec elles. Récit : HISTORIQUE.md, « 30/11/2026 — RETVERS-Q1 : LA VERSION TENUE DES
+REPÈRES ET DU PRÉVISIONNEL (PRÉPARÉE, PAS APPLIQUÉE) ».
+
+| Préparée | Décision | md5 (sans saut final) | Octets | Voie | Inventaire après elle seule | Essai (réplique) |
+|---|---|---|---|---|---|---|
+| `20261130150000_version_tenue_des_reperes_et_du_previsionnel` | RETVERS-Q1 (A) | `8bb5915cde18677d51a72434e9d0afa8` | 13316 | outil | 3 637 `c1ce4a1c…` | `versionDesReperes.sql`, 14 verdicts |
+
+Son retour : `retour/20261130150100_…` (il retire deux colonnes : à coller, avec l'accord du cabinet). Au rangement, le socle se
+régénère : `references_annuelles` et `references_postes_annuels` y prennent `updated_at` (85 instructions, `5e5d02c4…`).

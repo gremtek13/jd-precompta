@@ -331,8 +331,9 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // puis LM7R-Q1 et SAUVQ1-Q1 rangées (268, 269, par l'outil) : 19 préparées, l'export à 269 ;
     // puis `message_de_l_import_apres_la_purge` (RGPD5Q1-Q1) : 20 ; puis `purges_de_minimisation` (270, collée, 29/11/2026) et
     // `version_tenue_par_la_base` (271, par l'outil, 30/11/2026) rangées : 18 préparées, l'export à 271 ; puis
-    // `message_de_l_import_apres_la_purge` (272, par l'outil, 30/11/2026) : 17 préparées, l'export à 272.
-    expect(PREPAREES.length).toBeGreaterThanOrEqual(17)
+    // `message_de_l_import_apres_la_purge` (272, par l'outil, 30/11/2026) : 17 préparées, l'export à 272 ; puis
+    // `version_tenue_des_reperes_et_du_previsionnel` (RETVERS-Q1, préparée le 30/11/2026) : 18.
+    expect(PREPAREES.length).toBeGreaterThanOrEqual(18)
     expect(SCHEMA.length).toBeGreaterThanOrEqual(272)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
@@ -372,8 +373,9 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // les deux de `un_jour_de_forfait_pour_toute_la_chaine` (268) et les trois de `sauvegardes_telechargees` (269) rangés dans l'export ;
     // puis 38 : les deux de `message_de_l_import_apres_la_purge` (RGPD5Q1-Q1 : sa garde de tête et sa garde de fin) ; puis 34 :
     // les deux de `purges_de_minimisation` (270) et les deux de `version_tenue_par_la_base` (271) rangés dans l'export ; puis 32 :
-    // les deux de `message_de_l_import_apres_la_purge` (272) rangés à leur tour.
-    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(32)
+    // les deux de `message_de_l_import_apres_la_purge` (272) rangés à leur tour ; puis 34 : les deux de
+    // `version_tenue_des_reperes_et_du_previsionnel` (RETVERS-Q1 : sa garde de tête et sa garde de fin, aucune création dedans).
+    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(34)
   })
 
   it('aucune préparée ne crée dans un bloc un objet hors des cas nommés', () => {

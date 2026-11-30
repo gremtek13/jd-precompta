@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import EstimationTab from './EstimationTab'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
@@ -29,6 +29,40 @@ vi.mock('../../lib/caisseLecture', async (original) => {
 })
 afterEach(() => { caisseDuTest.lecture = null })
 
+// RETVERS-Q1 : le drapeau `VERSION_DES_REPERES_PREVUE`, baissé tant que sa migration est préparée, joué dans ses deux états par
+// un accesseur ; baissé par défaut, comme en production. Levé, les écritures du module sont doublées — leur forme se joue dans
+// lib/versionDesReperes.test.ts — : ce qui se joue ici est le câblage (la ligne lue passée, le message dit, la relecture, le
+// verrou). Le reste du module (la ligne lue d'une année, la phrase d'un détail refusé en route) est le vrai.
+const reperesDuTest = vi.hoisted(() => ({
+  leve: false,
+  appels: [] as { fonction: string; args: unknown[] }[],
+  refus: null as null | { message: string; changee: boolean },
+  issue: null as null | { ecrits: number; refus: { message: string; changee: boolean } | null },
+  porte: null as Promise<void> | null,
+}))
+vi.mock('../../lib/versionDesReperes', async (original) => {
+  const vrai = await original<typeof import('../../lib/versionDesReperes')>()
+  const doubler = (fonction: string, rendu: () => unknown) => async (...args: unknown[]) => {
+    reperesDuTest.appels.push({ fonction, args })
+    await reperesDuTest.porte
+    return rendu()
+  }
+  return {
+    ...vrai,
+    get VERSION_DES_REPERES_PREVUE() { return reperesDuTest.leve },
+    enregistrerRepereAnnuel: doubler('repere', () => reperesDuTest.refus),
+    enregistrerPosteAnnuel: doubler('poste', () => reperesDuTest.refus),
+    enregistrerPostesCalcules: doubler('postes', () => reperesDuTest.issue ?? { ecrits: 0, refus: null }),
+  }
+})
+afterEach(() => {
+  reperesDuTest.leve = false
+  reperesDuTest.appels = []
+  reperesDuTest.refus = null
+  reperesDuTest.issue = null
+  reperesDuTest.porte = null
+})
+
 const faux = vi.hoisted(() => ({
   pieces: [] as unknown[],
   categories: [] as unknown[],
@@ -58,6 +92,8 @@ const faux = vi.hoisted(() => ({
   refusRetrait: null as string | null,
   // Les écritures libres de l'expert-comptable (EL4-Q1), lues par `useEcrituresLibres` (le drapeau levé) : vides par défaut.
   ecrituresLibres: [] as unknown[],
+  // Les lectures des repères et de leurs postes (RETVERS-Q1) : une écriture refusée parce que changée depuis les relit.
+  lecturesDesReperes: 0,
 }))
 
 // Doublée pour ne rien facturer : ce qui se joue ici est le NOMBRE de lectures, pas ce qu'elles lisent.
@@ -81,6 +117,7 @@ vi.mock('../../lib/supabase', async () => {
     // une pièce — l'estimation perdait alors les recettes affectées sans qu'un test tombe.
     const predicats: Predicat[] = []
     let suppression = false
+    let ecriture = false
     let idVise: unknown = undefined
     const c: Record<string, unknown> = {}
     Object.assign(c, {
@@ -98,6 +135,7 @@ vi.mock('../../lib/supabase', async () => {
       maybeSingle: () => c,
       range: (d: number, f: number) => { debut = d; fin = f; return c },
       upsert: (valeur: Record<string, unknown>) => {
+        ecriture = true
         if (table === 'references_postes_annuels') faux.upserts.push(valeur)
         if (table === 'references_annuelles') faux.upsertsAnnuels.push(valeur)
         return c
@@ -114,6 +152,7 @@ vi.mock('../../lib/supabase', async () => {
           if (table === 'references_postes_annuels') faux.referencesPostes = faux.referencesPostes.filter(garder)
           return Promise.resolve({ data: { id: idVise }, error: null }).then(suite)
         }
+        if (!ecriture && (table === 'references_annuelles' || table === 'references_postes_annuels')) faux.lecturesDesReperes += 1
         if (faux.refusees.has(table)) {
           return Promise.resolve({ data: null, error: { message: 'permission denied' }, count: null }).then(suite)
         }
@@ -942,5 +981,176 @@ describe('EstimationTab — les recettes de caisse', () => {
     expect(annuel.hasAttribute('disabled')).toBe(true)
     await act(async () => { annuel.click() })
     expect(faux.upsertsAnnuels).toHaveLength(0)
+  })
+})
+
+// RETVERS-Q1 (A), 30/11/2026 : les quatre écritures des repères, le drapeau levé, passent par lib/versionDesReperes.ts — la
+// ligne LUE de l'année (et du poste) retenue par sa version, une insertion sans ligne lue — et plus par l'upsert d'hier, qui
+// remplaçait la ligne sans la regarder. Le drapeau baissé, l'upsert d'hier part, à l'identique. Les deux états ici ; un même
+// verrou garde les quatre gestes (deux envois du même rendu : un seul part), rouge sur le code d'avant.
+describe('EstimationTab — RETVERS-Q1 : les repères retiennent la ligne lue', () => {
+  const annee = () => new Date().getFullYear() - 1
+  // La ligne telle que la base la rendra, la migration appliquée : sa version en plus.
+  function repereLuDeTest(o: Partial<ReferenceAnnuelle & { updated_at: string }> = {}): ReferenceAnnuelle & { updated_at: string } {
+    return {
+      id: 'ref-lue', dossier_id: 'dossier-de-test', annee: annee(), chiffre_affaires: 50000, total_cotisations_sociales: 12000,
+      resultat_net: 31000, source: 'saisie_manuelle', notes: null, created_at: '2025-01-10T09:00:00Z', updated_at: '2026-11-30T09:00:00Z', ...o,
+    }
+  }
+  function posteLuDeTest(o: Partial<ReferencePosteAnnuel & { updated_at: string }> = {}): ReferencePosteAnnuel & { updated_at: string } {
+    return {
+      id: 'poste-lu', dossier_id: 'dossier-de-test', annee: annee(), poste: 'Loyer', montant: 6000,
+      created_at: '2025-01-10T09:00:00Z', updated_at: '2026-11-30T09:00:00Z', ...o,
+    }
+  }
+  beforeEach(() => {
+    faux.pieces = [pieceDeTest({ date_piece: `${annee()}-03-01` })]
+    faux.categories = [categorieDeTest()]
+    faux.immobilisations = []
+    faux.muetPieces = null
+    faux.upserts = []
+    faux.upsertsAnnuels = []
+    faux.references = [repereLuDeTest()]
+    faux.referencesPostes = [posteLuDeTest()]
+    faux.lecturesDesReperes = 0
+    reperesDuTest.leve = true
+  })
+  afterEach(() => {
+    faux.references = []
+    faux.referencesPostes = []
+  })
+
+  async function saisirLeRepere(an: number, ca: string) {
+    await rendre()
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Année (saisie manuelle, ex. depuis la 2035)'), { target: { value: String(an) } })
+      fireEvent.change(screen.getByLabelText('Chiffre d\'affaires'), { target: { value: ca } })
+    })
+  }
+  const envoyerLeRepere = () => screen.getByRole('button', { name: 'Enregistrer ce repère' }).click()
+
+  it('le repère saisi d’une année lue : le module reçoit cette ligne, aucun upsert ne part, la saisie se vide et les repères se relisent', async () => {
+    await saisirLeRepere(annee(), '52000')
+    const lectures = faux.lecturesDesReperes
+    await act(async () => { envoyerLeRepere() })
+
+    expect(reperesDuTest.appels).toHaveLength(1)
+    const [dossier, valeurs, lu] = reperesDuTest.appels[0].args
+    expect(reperesDuTest.appels[0].fonction).toBe('repere')
+    expect(dossier).toBe('dossier-de-test')
+    expect(valeurs).toEqual({ annee: annee(), chiffre_affaires: 52000, total_cotisations_sociales: null, resultat_net: null, source: 'saisie_manuelle' })
+    expect(lu).toMatchObject({ id: 'ref-lue', updated_at: '2026-11-30T09:00:00Z' })
+    expect(faux.upsertsAnnuels).toHaveLength(0)
+    expect(faux.lecturesDesReperes).toBeGreaterThan(lectures)
+    expect((screen.getByLabelText('Chiffre d\'affaires') as HTMLInputElement).value).toBe('')
+  })
+
+  it('une année sans repère lu : le module reçoit null — une insertion', async () => {
+    await saisirLeRepere(annee() - 3, '40000')
+    await act(async () => { envoyerLeRepere() })
+    expect(reperesDuTest.appels[0].args[2]).toBeNull()
+  })
+
+  it('changé depuis : la phrase se dit, la saisie reste, et les repères se relisent', async () => {
+    reperesDuTest.refus = { message: 'Le repère de cette année a changé depuis sa lecture.', changee: true }
+    await saisirLeRepere(annee(), '52000')
+    const lectures = faux.lecturesDesReperes
+    await act(async () => { envoyerLeRepere() })
+
+    expect(await screen.findByText('Le repère de cette année a changé depuis sa lecture.')).toBeTruthy()
+    expect((screen.getByLabelText('Chiffre d\'affaires') as HTMLInputElement).value).toBe('52000')
+    expect(faux.lecturesDesReperes).toBeGreaterThan(lectures)
+  })
+
+  it('refusé autrement : la raison se dit, sans relecture', async () => {
+    reperesDuTest.refus = { message: 'JWT expired', changee: false }
+    await saisirLeRepere(annee(), '52000')
+    const lectures = faux.lecturesDesReperes
+    await act(async () => { envoyerLeRepere() })
+
+    expect(await screen.findByText('JWT expired')).toBeTruthy()
+    expect(faux.lecturesDesReperes).toBe(lectures)
+  })
+
+  it('deux envois du même rendu : un seul enregistrement, le drapeau levé comme baissé', async () => {
+    let liberer: () => void = () => {}
+    reperesDuTest.porte = new Promise((r) => { liberer = r })
+    await saisirLeRepere(annee(), '52000')
+    await act(async () => { envoyerLeRepere(); envoyerLeRepere() })
+    expect(reperesDuTest.appels).toHaveLength(1)
+    await act(async () => { liberer() })
+    cleanup()
+
+    reperesDuTest.leve = false
+    reperesDuTest.appels = []
+    await saisirLeRepere(annee(), '52000')
+    await act(async () => { envoyerLeRepere(); envoyerLeRepere() })
+    expect(faux.upsertsAnnuels).toHaveLength(1)
+    expect(reperesDuTest.appels).toHaveLength(0)
+  })
+
+  it('le drapeau baissé : l’upsert d’hier part, à l’identique, et le module n’est pas appelé', async () => {
+    reperesDuTest.leve = false
+    await saisirLeRepere(annee(), '52000')
+    await act(async () => { envoyerLeRepere() })
+    expect(faux.upsertsAnnuels).toEqual([{
+      dossier_id: 'dossier-de-test', annee: annee(), chiffre_affaires: 52000, total_cotisations_sociales: null, resultat_net: null,
+      source: 'saisie_manuelle',
+    }])
+    expect(reperesDuTest.appels).toHaveLength(0)
+  })
+
+  it('le repère calculé : le chiffre d’affaires et les cotisations, contre le repère lu de l’année, jamais le bénéfice', async () => {
+    faux.pieces = [pieceDeTest({ type_piece: 'vente', categorie_id: null, date_piece: `${annee()}-06-01`, montant_ht: 1500 })]
+    await rendre()
+    await act(async () => { screen.getByRole('button', { name: 'Calculer CA + cotisations' }).click() })
+
+    expect(reperesDuTest.appels).toHaveLength(1)
+    const [, valeurs, lu] = reperesDuTest.appels[0].args
+    expect(valeurs).toEqual({ annee: annee(), chiffre_affaires: 1500, total_cotisations_sociales: null, source: 'calculee' })
+    expect(lu).toMatchObject({ id: 'ref-lue' })
+    expect(faux.upsertsAnnuels).toHaveLength(0)
+  })
+
+  it('le détail calculé : les totaux et les postes lus au module ; un refus en route dit ce qui est écrit, puis le détail se relit', async () => {
+    const ASSURANCE = categorieDeTest({ id: 'cat-assurance', code: '616000', libelle: 'Assurance', compte_comptable: '616000', poste_2035: 'Assurance' })
+    faux.categories = [categorieDeTest(), ASSURANCE]
+    faux.pieces = [
+      pieceDeTest({ id: 'loyer', date_piece: `${annee()}-03-01` }),
+      pieceDeTest({ id: 'assurance', categorie_id: 'cat-assurance', date_piece: `${annee()}-04-01`, montant_ht: 300 }),
+    ]
+    reperesDuTest.issue = { ecrits: 1, refus: { message: 'Le poste « Assurance » de cette année a changé depuis sa lecture.', changee: true } }
+    const bouton = await rendre()
+    const lectures = faux.lecturesDesReperes
+    await act(async () => { bouton.click() })
+
+    expect(reperesDuTest.appels).toHaveLength(1)
+    const [dossier, an, totaux, lus] = reperesDuTest.appels[0].args
+    expect(reperesDuTest.appels[0].fonction).toBe('postes')
+    expect(dossier).toBe('dossier-de-test')
+    expect(an).toBe(annee())
+    expect([...(totaux as Map<string, number>)].sort()).toEqual([['Assurance', 300], ['Loyer', 1000]])
+    expect(lus).toEqual([expect.objectContaining({ id: 'poste-lu' })])
+    expect(await screen.findByText('1 poste sur 2 enregistré avant le refus. Le poste « Assurance » de cette année a changé depuis sa lecture.')).toBeTruthy()
+    expect(faux.upserts).toHaveLength(0)
+    expect(faux.lecturesDesReperes).toBeGreaterThan(lectures)
+  })
+
+  it('le poste saisi : la ligne lue de l’année et du libellé exact, blancs retirés ; la saisie se vide', async () => {
+    await rendre()
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Année'), { target: { value: String(annee()) } })
+      fireEvent.change(screen.getByLabelText('Poste'), { target: { value: '  Loyer  ' } })
+      fireEvent.change(screen.getByLabelText('Montant'), { target: { value: '6100' } })
+    })
+    await act(async () => { screen.getByRole('button', { name: 'Ajouter ce poste' }).click() })
+
+    expect(reperesDuTest.appels).toHaveLength(1)
+    const [, valeurs, lu] = reperesDuTest.appels[0].args
+    expect(reperesDuTest.appels[0].fonction).toBe('poste')
+    expect(valeurs).toEqual({ annee: annee(), poste: 'Loyer', montant: 6100 })
+    expect(lu).toMatchObject({ id: 'poste-lu' })
+    expect(faux.upserts).toHaveLength(0)
+    expect((screen.getByLabelText('Poste') as HTMLInputElement).value).toBe('')
   })
 })

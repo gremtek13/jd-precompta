@@ -56169,3 +56169,21 @@ pour trois appels), trois défauts plantés ; les juges « fermé sur le dossier
 **SAUVQ1-R1 (A)** : la carte n'atteste qu'une sauvegarde restaurable (aucun lien perdu, effaçable compris : la restauration les
 refuse tous) et complète (aucun logo manquant), `raisonDeNePasAttester` ; sinon le téléchargement se fait et la carte dit pourquoi ;
 la confirmation dit « Dernière sauvegarde complète téléchargée ».
+### 30/11/2026 — RETVERS-Q1 : LA VERSION TENUE DES REPÈRES ET DU PRÉVISIONNEL (PRÉPARÉE, PAS APPLIQUÉE)
+
+(Agent architecte ; rien en production, aucun outil de la base ; une copie de `replique_272`, sur un port à part, supprimée.) RETVERS-Q1 (A),
+tranchée à la recommandation : le cabinet a demandé ce jour-là d'avancer en autonomie sur les recommandations. La préparée
+`version_tenue_des_reperes_et_du_previsionnel` (par l'outil, `20261130150000`, `8bb5915c…` sans le saut de ligne final) pose `updated_at` sur `references_annuelles` et
+`references_postes_annuels`, et `_version_tenue_par_la_base` (la `tenir_la_version()` de VERS-Q1, reprise) sur elles et sur `previsionnels_bancaires`,
+dont le navigateur écrivait lui-même l'instant. Cherché : aucun déclencheur sur les trois tables ; deux fonctions les lisent, colonne par colonne
+(`centimes_du_repere_annuel`, `expliquer_variation`). Sa garde de tête exige la fonction au corps de l'export (`cc526ba4…`, ses droits), la colonne du
+prévisionnel, aucun déclencheur hors de la porte, aucune autre fonction lectrice ; sa garde de fin relit huit déclencheurs sur la fonction. Le client
+lira la colonne des deux repères (« Ma simulation », `select('*')`) : présenté dans RETVERS-migration. `lib/versionDesReperes.ts`
+(`VERSION_DES_REPERES_PREVUE` baissé) : levé, les cinq upserts deviennent la forme d'`informationsDossier.ts` (la ligne lue de l'année, du poste ou le
+prévisionnel retenu par sa seule version, une insertion sinon, 23505 « changé depuis ») ; baissé, l'upsert d'hier à l'identique. Un verrou pour les
+quatre écritures de l'Estimation, un pour le prévisionnel (changé depuis : la fenêtre se ferme, l'onglet relit et le dit). Sur la copie : appliquée,
+seconde application refusée, neuf mutations de la garde de tête et deux de la garde de fin mordent (témoin et porte admis) ; `versionDesReperes.sql`
+14/14 (deux mutations), EN ATTENTE sans elle ; le retour rend dérive, socle et inventaire d'avant ; `rls.sql` 303 · 1 392 · 0 · 182 sur 182, sortie
+identique ; `restauration.sql` IDENTIQUE (111 tables, 23 lignes, les versions tenues comprises) ; `revueAnalytique.sql` 228, 0 en faute, identique ;
+`versionTenueParLaBase.sql` 13/13. Attendus après elle : socle 85 `5e5d02c4…` (régénéré), inventaire 3 637 `c1ce4a1c…`, dérive 273. Planchers : 18
+préparées, 34 blocs ; `retenirLaVersionLue` 16 ; « mise à jour » 12. Question posée : RETVERS-migration.
