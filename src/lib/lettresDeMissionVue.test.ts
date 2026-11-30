@@ -1,16 +1,17 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { definitionsSql } from '../test/schema'
 import {
-  REFUS_DE_LA_PROPOSITION, REFUS_DE_LA_REPONSE, REFUS_DU_BROUILLON, REFUS_DU_MODELE, REFUS_DU_RETRAIT, REFUS_DU_RETRAIT_DU_MODELE,
-  motsDuRefus,
+  REFUS_DE_LA_CONTINUATION, REFUS_DE_LA_PROPOSITION, REFUS_DE_LA_REPONSE, REFUS_DU_BROUILLON, REFUS_DU_MODELE, REFUS_DU_RETRAIT,
+  REFUS_DU_RETRAIT_DU_MODELE, motsDuRefus,
 } from './lettresDeMission'
 import {
   COLONNES_SANS_MONTANT, REFUS_DU_PAPIER_SIGNE, avisDuModele, confirmationDeLaProposition, confirmationDeLaReponse, confirmationDuModele,
   confirmationDuRetrait, contenuDuBrouillon, contenuDuPdf, messageDUneSuppressionRetenue, missionsEnVigueur, montantEnCentimes,
   montantEnEuros, nomDuPdf, refusDeLaNouvelleVersion, refusDeLaProposition, refusDeLaReponse, refusDuBrouillon, refusDuModele,
-  refusDuPapierSigne, refusDuRetrait, refusDuRetraitDuModele, saisieDeLaLettre,
-  type LettreComplete, type ModeleLu, type SaisieDeLaLettre, type SaisieDuModele,
+  refusDuPapierSigne, refusDuRetrait, refusDuRetraitDuModele, saisieDeLaLettre, saisieDUneNouvelleVersion, forfaitsContinuables,
+  refusDesSuites, suiteDeLaValeur, valeurDeLaSuite, versionRemplacee,
+  type LettreComplete, type ModeleLu, type SaisieDeLaLettre, type SaisieDuModele, type SuiteDuForfait,
 } from './lettresDeMissionVue'
 import { couperEnLignes, enWinAnsi, pdfDeLaLettre } from './pdfLettreDeMission'
 
@@ -18,6 +19,13 @@ import { couperEnLignes, enWinAnsi, pdfDeLaLettre } from './pdfLettreDeMission'
 // mots ; le contenu d'un brouillon n'a que les clés que la fonction accepte ; le PDF ne lit que des valeurs figées ; le
 // papier signé se dit avant la suppression que sa clé retient (23503) ; un membre lit les missions SANS montant.
 // Données FICTIVES.
+
+// LM7RR-Q1 : le drapeau de la continuation des forfaits, joué dans ses deux états (baissé par défaut).
+const etat = vi.hoisted(() => ({ continuation: false }))
+vi.mock('./lettresDeMission', async (original) => {
+  const reel = await original<typeof import('./lettresDeMission')>()
+  return { ...reel, get CONTINUATION_DES_FORFAITS_PREVUE() { return etat.continuation } }
+})
 
 const MIGRATION = (() => {
   const dossier = new URL('../../supabase/schema/', import.meta.url).pathname
@@ -71,7 +79,7 @@ describe('le montant saisi', () => {
 describe('le brouillon', () => {
   it('ne porte que les clés que la fonction accepte, et des honoraires à la forme que la base valide', () => {
     const cles = /k not in \(([^)]*)\)/.exec(fonction('enregistrer_brouillon_de_lettre'))![1].match(/'([a-z_]+)'/g)!.map((s) => s.slice(1, -1))
-    const c = contenuDuBrouillon(saisie(), 'l0')
+    const c = contenuDuBrouillon(saisie(), 'l0', true)
     expect(c.ok).toBe(true)
     if (!c.ok) return
     for (const k of Object.keys(c.contenu)) expect(cles, k).toContain(k)
@@ -83,9 +91,9 @@ describe('le brouillon', () => {
   })
 
   it('un champ blanc vaut nul ; un montant illisible ne se range jamais à zéro', () => {
-    const c = contenuDuBrouillon(saisie({ dateEffet: '', premierExercice: '', signataireNom: ' ' }), null)
+    const c = contenuDuBrouillon(saisie({ dateEffet: '', premierExercice: '', signataireNom: ' ' }), null, false)
     expect(c.ok && [c.contenu.date_effet, c.contenu.premier_exercice, c.contenu.signataire_nom]).toEqual([null, null, null])
-    expect(contenuDuBrouillon(saisie({ honoraires: [{ forme: 'tache', libelle: 'x', montant: 'douze', periodicite: 'mois', livrable: 'bilan' }] }), null))
+    expect(contenuDuBrouillon(saisie({ honoraires: [{ forme: 'tache', libelle: 'x', montant: 'douze', periodicite: 'mois', livrable: 'bilan' }] }), null, false))
       .toEqual({ ok: false, cle: 'honoraires' })
   })
 
@@ -160,7 +168,7 @@ describe('la proposition', () => {
     expect(refusDeLaProposition(lettre(), { ...ctx, clients: [] })).toBeNull()
   })
   it('la confirmation nomme tout ce qui se fige', () => {
-    const t = confirmationDeLaProposition(lettre(), { nomDuClient: 'Client fictif', modele: modele() })
+    const t = confirmationDeLaProposition(lettre(), { nomDuClient: 'Client fictif', modele: modele(), remplacee: null })
     for (const attendu of ['« Client fictif »', 'FIGE', 'Tenue de la comptabilité', 'Tenue : 150,00 € HT par mois', 'Signataire fictif, Gérant',
       '« Modèle fictif »', 'Sous-traitance des données personnelles', 'l’identité du client et celle du cabinet', 'empreinte']) {
       expect(t, attendu).toContain(attendu)
@@ -252,5 +260,95 @@ describe('les missions en vigueur, lues depuis le dossier d’un client', () => 
     const vues = missionsEnVigueur([l], CLIENT, '2027-02-01')
     expect(vues).toEqual([{ lettreId: 'l1', missions: ['tenue_comptable'], dateEffet: '2027-01-01', finInitiale: '2027-12-31', reconduction: true }])
     expect(missionsEnVigueur([l], CLIENT, '2026-12-01')).toEqual([])
+  })
+})
+
+// L'AVENANT DIT CE QUE CHACUN DE SES FORFAITS CONTINUE (LM7RR-Q1 (A), 30/11/2026) : les deux états du drapeau. Baissé (la base
+// refuserait la clé), aucune déclaration ne part ; levé, sur un avenant seulement, le rang continué ou nul (une mission neuve),
+// rien sans déclaration ; relue telle quelle, jamais copiée dans une nouvelle version ; la garde dite avant le clic ; la
+// confirmation la nomme, le PDF (que le client signe) n'en dit rien.
+describe('la continuation des forfaits d’un avenant (LM7RR-Q1)', () => {
+  const dossier = new URL('../../supabase/preparees/', import.meta.url).pathname
+  const PREPAREE = readFileSync(dossier + readdirSync(dossier).find((n) => /^\d{14}_continuation_des_forfaits\.sql$/.test(n))!, 'utf8')
+  const admises = /k not in \(([^)]*)\)/.exec(definitionsSql('honoraires_valides', [{ chemin: 'continuation', texte: PREPAREE }]).at(-1)!.definition)![1]
+    .match(/'([a-z_]+)'/g)!.map((s) => s.slice(1, -1))
+  const avant = proposee({ id: 'l0', acceptee_le: '2026-11-20T10:00:00Z', honoraires: [
+    { forme: 'forfait', libelle: 'Tenue', montant_ht: 450, periodicite: 'trimestre' },
+    { forme: 'tache', libelle: 'Déclaration 2035', montant_ht: 500, livrable: 'declaration_2035' },
+    { forme: 'forfait', libelle: 'Social', montant_ht: 60, periodicite: 'mois' }] })
+  const avenant = (suites: (SuiteDuForfait | undefined)[]) => saisie({ honoraires: [
+    { forme: 'forfait', libelle: 'Tenue', montant: '450', periodicite: 'trimestre', livrable: 'declaration_2035', suite: suites[0] },
+    { forme: 'forfait', libelle: 'Paie', montant: '80', periodicite: 'mois', livrable: 'declaration_2035', suite: suites[1] },
+    { forme: 'tache', libelle: 'Déclaration 2035', montant: '500', periodicite: 'mois', livrable: 'declaration_2035', suite: 1 }] })
+  const leve = <T,>(f: () => T): T => {
+    etat.continuation = true
+    try { return f() } finally { etat.continuation = false }
+  }
+  const sansCle = (c: ReturnType<typeof contenuDuBrouillon>) => c.ok && (c.contenu.honoraires as object[]).every((h) => !('continue' in h))
+  const declaree = proposee({ id: 'l1', remplace_id: 'l0', honoraires: [
+    { forme: 'forfait', libelle: 'Tenue', montant_ht: 450, periodicite: 'trimestre', continue: 1 },
+    { forme: 'forfait', libelle: 'Paie', montant_ht: 80, periodicite: 'mois', continue: null },
+    { forme: 'forfait', libelle: 'Social', montant_ht: 60, periodicite: 'mois' }] })
+
+  it('baissé : aucune déclaration ne part, quelle que soit la saisie', () => {
+    expect(sansCle(contenuDuBrouillon(avenant([1, 'neuve']), 'l0', true))).toBe(true)
+  })
+
+  it('levé, sur un avenant : le rang continué, nul pour une mission neuve, rien sans déclaration ni sur une tâche, aux clés de la préparée', () => {
+    const c = leve(() => contenuDuBrouillon(avenant([1, 'neuve']), 'l0', true))
+    expect(c.ok).toBe(true)
+    if (!c.ok) return
+    expect(c.contenu.honoraires).toEqual([
+      { forme: 'forfait', libelle: 'Tenue', montant_ht: 450, periodicite: 'trimestre', continue: 1 },
+      { forme: 'forfait', libelle: 'Paie', montant_ht: 80, periodicite: 'mois', continue: null },
+      { forme: 'tache', libelle: 'Déclaration 2035', montant_ht: 500, livrable: 'declaration_2035' }])
+    for (const h of c.contenu.honoraires as object[]) for (const k of Object.keys(h)) expect(admises, k).toContain(k)
+    expect(sansCle(leve(() => contenuDuBrouillon(avenant([undefined, 'sans_declaration']), 'l0', true)))).toBe(true)
+    // Une lettre qui ne remplace rien ne déclare rien ; un rang illisible se refuse, jamais rangé ailleurs.
+    expect(sansCle(leve(() => contenuDuBrouillon(avenant([1, 'neuve']), null, false)))).toBe(true)
+    for (const x of [0, 51, 1.5, Number.NaN]) {
+      expect(leve(() => contenuDuBrouillon(avenant([x, 'neuve']), 'l0', true)), String(x)).toEqual({ ok: false, cle: 'honoraires' })
+    }
+  })
+
+  it('relue, la déclaration revient ; une nouvelle version repart sans aucune ; le choix de l’écran, aller et retour', () => {
+    expect(saisieDeLaLettre(declaree).honoraires.map((h) => h.suite)).toEqual([1, 'neuve', undefined])
+    expect(saisieDUneNouvelleVersion(declaree).honoraires.every((h) => !('suite' in h))).toBe(true)
+    expect([valeurDeLaSuite(undefined), valeurDeLaSuite('sans_declaration'), valeurDeLaSuite('neuve'), valeurDeLaSuite(3)]).toEqual(['', '', 'neuve', '3'])
+    expect([suiteDeLaValeur(''), suiteDeLaValeur('neuve'), suiteDeLaValeur('3')]).toEqual(['sans_declaration', 'neuve', 3])
+  })
+
+  it('les forfaits continuables, et le refus de la garde dit avant le clic, sur les honoraires tels qu’ils partent', () => {
+    expect(forfaitsContinuables(avant).map((f) => f.rang)).toEqual([1, 3])
+    expect(forfaitsContinuables(null)).toEqual([])
+    const mots = (cle: string) => motsDuRefus(REFUS_DE_LA_CONTINUATION, cle)
+    const ctx = ctxBrouillon({ lettres: [lettre(), avant], remplace: avant })
+    expect(leve(() => refusDuBrouillon(avenant([3, 'neuve']), ctx))).toBeNull()
+    expect(leve(() => refusDuBrouillon(avenant([2, 'neuve']), ctx))).toBe(mots('forfaitContinue'))
+    expect(leve(() => refusDuBrouillon(avenant([9, 'neuve']), ctx))).toBe(mots('forfaitContinue'))
+    // Baissé, rien ne part : rien à refuser.
+    expect(refusDuBrouillon(avenant([2, 'neuve']), ctx)).toBeNull()
+    expect(refusDesSuites([{ forme: 'forfait', libelle: 'x', montant_ht: 1, periodicite: 'mois', continue: null }], null)).toBe(mots('sansVersionRemplacee'))
+    // Le brouillon d'un avenant, réécrit : la version qu'il remplace se lit parmi les lettres.
+    const brouillon = lettre({ id: 'l2', remplace_id: 'l0' })
+    expect(versionRemplacee({ lettres: [avant, brouillon], existante: brouillon, remplace: null })?.id).toBe('l0')
+    expect(leve(() => refusDuBrouillon(avenant([2, 'neuve']), ctxBrouillon({ lettres: [avant, brouillon], existante: brouillon }))))
+      .toBe(mots('forfaitContinue'))
+  })
+
+  it('la confirmation nomme ce que chaque forfait continue, levé et sur un avenant seulement ; le PDF n’en dit rien', () => {
+    const t = leve(() => confirmationDeLaProposition(declaree, { nomDuClient: 'Client fictif', modele: modele(), remplacee: avant }))
+    for (const attendu of ['« Tenue » : continue « Tenue » de la version d’avant', '« Paie » : mission neuve', '« Social » : rien de déclaré',
+      'le client n’en voit rien']) {
+      expect(t, attendu).toContain(attendu)
+    }
+    expect(confirmationDeLaProposition(declaree, { nomDuClient: 'Client fictif', modele: modele(), remplacee: avant })).not.toContain('continue')
+    const sansCles = { ...declaree, honoraires: declaree.honoraires.map((h) => {
+      if (h.forme !== 'forfait') return h
+      const { continue: _continue, ...reste } = h
+      return reste
+    }) }
+    expect(contenuDuPdf(declaree, modele())).not.toBeNull()
+    expect(contenuDuPdf(declaree, modele())).toEqual(contenuDuPdf(sansCles, modele()))
   })
 })

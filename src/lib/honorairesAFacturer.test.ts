@@ -1,13 +1,21 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { definitionsSql } from '../test/schema'
 import {
   HONORAIRES_FACTURES_PREVUS, REFUS_DE_LA_FACTURATION, TAUX_DES_HONORAIRES, UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE, centimesAuProrata,
-  designationDeLElement, factureCrediteeEnEntier, joursDeVigueur, joursFacturesApresLaFin, joursDuProrata, lettreEnVigueurLe, lienQuiCouvre, motsDuRefusDeLaFacturation,
+  designationDeLElement, factureCrediteeEnEntier, forfaitsRelies, forfaitsReliesSelonLesDeclarations, joursDeVigueur, joursFacturesApresLaFin,
+  joursDuProrata, lettreEnVigueurLe, lienQuiCouvre, motsDuRefusDeLaFacturation,
   periodeCivile, periodeDeForfaitValide, periodeDeTacheValide, periodesAFacturer, periodesDuForfait, refusDeLElement,
   refusDeLaDemande, totauxDuBrouillon,
   type FactureDuCabinet, type LettreAFacturer, type LienDHonoraires, type LigneDHonoraires,
 } from './honorairesAFacturer'
+
+// LM7RR-Q1 : le drapeau de la continuation des forfaits, joué dans ses deux états (baissé par défaut, comme l'export).
+const etat = vi.hoisted(() => ({ continuation: false }))
+vi.mock('./lettresDeMission', async (original) => {
+  const reel = await original<typeof import('./lettresDeMission')>()
+  return { ...reel, get CONTINUATION_DES_FORFAITS_PREVUE() { return etat.continuation } }
+})
 
 // « À FACTURER » (ligne 47, LM7) : le module redit la migration `honoraires_factures` — préparée le 11/11/2026, dans
 // l'export le jour de son application — : les refus de `facturer_honoraires` puis de sa garde, dans leur ordre, à leurs mots
@@ -432,7 +440,8 @@ describe('un jour de forfait se facture une fois pour toute la chaîne des versi
     }
     // Rien ne se détruit : aucune instruction drop, truncate ni delete (le « DELETE » de la garde n'est que son tg_op).
     expect(PREPAREE_CHAINE).not.toMatch(/^\s*(drop|truncate|delete\s+from)\b/im)
-    expect(ESSAI_CHAINE).toContain("= '55c6c5f76b737f9d84d896043390b095'")
+    // L'essai reconnaît la règle de 268 à son corps, ou à celui de `continuation_des_forfaits` (LM7RR-Q1), qui la garde.
+    expect(ESSAI_CHAINE).toContain("in ('55c6c5f76b737f9d84d896043390b095', '346c5b3d7990e9f14a1f601587745046')")
   })
 
   it('le trimestre de l’avenant qui couvre un mois facturé en mensuel se refuse ; mai, juillet et mars non (les étapes 3 à 7)', () => {
@@ -484,5 +493,98 @@ describe('les jours facturés après la fin de la lettre (LM7R-Q2 (A))', () => {
     expect(joursFacturesApresLaFin(lien('F9', 'L1', 1, '2026-04-01', '2026-04-30'), [L1], [facture('F9', 180)], [])).toBeNull()
     expect(joursFacturesApresLaFin(lien('F7', 'L7', 1, '2026-04-01', '2026-04-30'), [L7, L7B], [facture('F7', 180)], []))
       .toEqual({ du: '2026-04-01', au: '2026-04-30', finDeLaLettre: '2026-03-31' })
+  })
+})
+
+// L'AVENANT DIT CE QUE CHACUN DE SES FORFAITS CONTINUE (LM7RR-Q1 (A), 30/11/2026). La migration `continuation_des_forfaits`
+// (préparée) remplace, dans la garde des liens, « tout forfait d'une autre version » par `forfaits_relies` ; le module dit la
+// même relation, derrière `CONTINUATION_DES_FORFAITS_PREVUE`. Le jeu de la seconde partie de honorairesDeLaChaine.sql, en
+// mémoire, et ses verdicts relus dans l'essai (étapes 30 et 32), qui les a jugés sur une réplique.
+const PREPAREE_CONTINUATION = leFichier(/^\d{14}_continuation_des_forfaits\.sql$/, ['../../supabase/preparees/', '../../supabase/schema/'])
+const RETOUR_CONTINUATION = leFichier(/^\d{14}_retour_continuation_des_forfaits\.sql$/, ['../../supabase/preparees/retour/'])
+const TENUE: LigneDHonoraires = { forme: 'forfait', libelle: 'Tenue trimestrielle', montant_ht: 450, periodicite: 'trimestre' }
+const BILAN: LigneDHonoraires = { forme: 'forfait', libelle: 'Bilan annuel', montant_ht: 1200, periodicite: 'annee' }
+const PAIE: LigneDHonoraires = { forme: 'forfait', libelle: 'Paie mensuelle', montant_ht: 80, periodicite: 'mois' }
+const SOCIAL: LigneDHonoraires = { forme: 'forfait', libelle: 'Social mensuel', montant_ht: 60, periodicite: 'mois' }
+const CONSEIL: LigneDHonoraires = { forme: 'forfait', libelle: 'Conseil mensuel', montant_ht: 100, periodicite: 'mois' }
+const T2035: LigneDHonoraires = { forme: 'tache', libelle: 'Déclaration 2035', montant_ht: 500, livrable: 'declaration_2035' }
+const S1 = lettre('S1', { dossier_client_id: 'C2', honoraires: [TENUE, BILAN, T2035] })
+const S1B = lettre('S1B', { dossier_client_id: 'C2', remplace_id: 'S1', date_effet: '2026-05-01', fin_initiale: '2027-04-30',
+  honoraires: [{ ...TENUE, continue: 1 }, { ...PAIE, continue: null }, SOCIAL] })
+const S1C = lettre('S1C', { dossier_client_id: 'C2', remplace_id: 'S1B', date_effet: '2026-08-01', fin_initiale: '2027-07-31',
+  honoraires: [{ ...TENUE, continue: 1 }, { ...PAIE, continue: 2 }, { ...BILAN, continue: null }, { ...CONSEIL, continue: null }] })
+const S1D = lettre('S1D', { dossier_client_id: 'C2', remplace_id: 'S1', date_effet: '2026-05-01', retiree_le: '2026-06-01', fin_au: '2026-06-30',
+  honoraires: [{ ...TENUE, continue: 1 }] })
+const CHAINE_S = [S1, S1B, S1C, S1D, L1]
+const leve = <T,>(f: () => T): T => {
+  etat.continuation = true
+  try { return f() } finally { etat.continuation = false }
+}
+/** Les verdicts qu'une étape de l'essai attend : son troisième argument, une suite de « true » et de « false ». */
+const attendusDeLEtape = (rang: number) => {
+  const m = new RegExp(`perform pg_temp\\.noter\\(${rang}, [\\s\\S]*?'((?:true|false)(?: (?:true|false))*)'`).exec(ESSAI_CHAINE)
+  expect(m, `étape ${rang}`).not.toBeNull()
+  return m![1]
+}
+
+describe('l’avenant dit ce que chacun de ses forfaits continue (LM7RR-Q1 (A))', () => {
+  it('la préparée remplace le corps de 268, elle seule, et compare par la relation ; son retour rend 268 et la forme de LM4', () => {
+    const garde = definitionsSql('garder_honoraires_factures', [{ chemin: 'continuation', texte: PREPAREE_CONTINUATION }])
+    expect(garde).toHaveLength(1)
+    expect(garde[0].definition).toContain("when 'forfait' then public.forfaits_relies(new.lettre_id, new.ligne, h.lettre_id, h.ligne)")
+    expect(garde[0].definition).not.toContain("when 'forfait' then true")
+    expect(garde[0].definition).toContain('and not public.is_super_admin()')
+    for (const md5 of ['55c6c5f76b737f9d84d896043390b095', '01934c5a721fb0efd5e3fe701e32fa84', '346c5b3d7990e9f14a1f601587745046',
+      'c6b85fdfe375466c80b3aa7af03ce84a']) {
+      expect(PREPAREE_CONTINUATION, md5).toContain(md5)
+      expect(RETOUR_CONTINUATION, md5).toContain(md5)
+    }
+    // Par l'outil : aucune instruction qui retire (le « DELETE » de la garde n'est que son tg_op), aucun mot qui retienne l'outil.
+    expect(PREPAREE_CONTINUATION).not.toMatch(/\b(drop|truncate)\b|delete\s+from/i)
+    expect(RETOUR_CONTINUATION).toMatch(/drop function public\.forfaits_relies\(uuid, integer, uuid, integer\);/i)
+    expect(RETOUR_CONTINUATION).toMatch(/drop trigger lettres_de_mission_suite_des_forfaits on public\.lettres_de_mission;/i)
+    expect(RETOUR_CONTINUATION).toContain("e ? 'continue'")
+  })
+
+  it('la relation, paire par paire : celle que l’essai a jugée sur la réplique (étapes 30 et 32)', () => {
+    const r = (a: string, la: number, b: string, lb: number) =>
+      String(forfaitsReliesSelonLesDeclarations({ lettre_id: a, ligne: la }, { lettre_id: b, ligne: lb }, CHAINE_S))
+    expect([r('S1C', 1, 'S1', 1), r('S1', 1, 'S1C', 1), r('S1C', 1, 'S1', 2), r('S1C', 2, 'S1', 1), r('S1C', 2, 'S1', 2), r('S1C', 3, 'S1', 2),
+      r('S1C', 4, 'S1', 1), r('S1C', 4, 'S1', 2), r('S1C', 4, 'S1B', 3), r('S1C', 2, 'S1B', 2), r('S1C', 2, 'S1B', 3), r('S1B', 3, 'S1', 1),
+      r('S1B', 2, 'S1', 2)].join(' ')).toBe(attendusDeLEtape(30))
+    expect([r('S1D', 1, 'S1B', 2), r('S1D', 1, 'S1', 2), r('S1', 1, 'L1', 1)].join(' ')).toBe(attendusDeLEtape(32))
+    // Baissé, la relation est celle de 268 : tout forfait d'une autre version.
+    expect(forfaitsRelies({ lettre_id: 'S1B', ligne: 2 }, { lettre_id: 'S1', ligne: 2 }, CHAINE_S)).toBe(true)
+    expect(leve(() => forfaitsRelies({ lettre_id: 'S1B', ligne: 2 }, { lettre_id: 'S1', ligne: 2 }, CHAINE_S))).toBe(false)
+  })
+
+  it('« À facturer », levé : la paie neuve de mai se facture, la tenue continuée et le social sans déclaration non (étapes 16 à 18) ; baissé, comme 268', () => {
+    const lettres = [S1, S1B]
+    const factures = [facture('FT2', 540, { statut: 'brouillon' }), facture('FB', 1440, { statut: 'brouillon' })]
+    const liens = [lien('FT2', 'S1', 1, '2026-04-01', '2026-06-30'), lien('FB', 'S1', 2, '2026-01-01', '2026-12-31')]
+    const couvre = (e: ReturnType<typeof el>) => lienQuiCouvre(e, lettres, liens, factures, [])
+    expect(leve(() => couvre(el('S1B', 2, '2026-05-01', '2026-05-31')))).toBeNull()
+    expect(leve(() => couvre(el('S1B', 1, '2026-05-01', '2026-06-30')))).not.toBeNull()
+    expect(leve(() => couvre(el('S1B', 3, '2026-05-01', '2026-05-31')))).not.toBeNull()
+    expect(couvre(el('S1B', 2, '2026-05-01', '2026-05-31'))).not.toBeNull()
+    // La carte, levée, propose la paie de mai ; baissée, non.
+    const proposees = () => periodesAFacturer(lettres, liens, factures, [], AUJOURDHUI, 'echu')
+      .filter((p) => p.lettre_id === 'S1B' && p.ligne === 2).map((p) => p.periode_debut)
+    expect(leve(proposees)).toContain('2026-05-01')
+    expect(proposees()).not.toContain('2026-05-01')
+  })
+
+  it('une mission neuve d’une troisième version reste comparée à une mission que la deuxième n’a pas reprise, puis libre (étapes 22 à 29)', () => {
+    const lettres = [S1, S1B, S1C]
+    const factures = [facture('FT3', 540, { statut: 'brouillon' }), facture('FB', 1440, { statut: 'brouillon' })]
+    const avecBilan = [lien('FT3', 'S1', 1, '2026-07-01', '2026-09-30'), lien('FB', 'S1', 2, '2026-01-01', '2026-12-31')]
+    const sansBilan = avecBilan.slice(0, 1)
+    const couvre = (e: ReturnType<typeof el>, liens: LienDHonoraires[]) => leve(() => lienQuiCouvre(e, lettres, liens, factures, []))
+    expect(couvre(el('S1C', 3, '2026-08-01', '2026-12-31'), avecBilan)).not.toBeNull()
+    expect(couvre(el('S1C', 4, '2026-08-01', '2026-08-31'), avecBilan)).not.toBeNull()
+    expect(couvre(el('S1C', 4, '2026-08-01', '2026-08-31'), sansBilan)).toBeNull()
+    expect(couvre(el('S1C', 3, '2026-08-01', '2026-12-31'), sansBilan)).toBeNull()
+    // La tenue de S1C, continuée deux fois, bute sur le troisième trimestre de S1 (étape 22).
+    expect(couvre(el('S1C', 1, '2026-08-01', '2026-09-30'), sansBilan)).not.toBeNull()
   })
 })

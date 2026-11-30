@@ -18,6 +18,8 @@
 -- contenu ne répond plus à l'empreinte (la garde suspendue, le texte du modèle changé) ; un cabinet sans dossier désigné
 -- le dit ; un dossier passé à un autre cabinet ne montre pas les lettres du premier ; l'acceptation en ligne reste fermée ;
 -- — et le catalogue (security definer, chemin fixé, stable, jsonb, les connectés seuls).
+-- Avec `continuation_des_forfaits` (LM7RR-Q1, préparée), ce qu'un forfait d'un avenant continue ne sort pas (25) ; sans
+-- elle, une ligne dit qu'il attend.
 --
 -- Le jeu, inséré par le propriétaire : au cabinet de la réplique, le dossier du cabinet K, deux dossiers clients C et C2
 -- et, à un second cabinet sans dossier désigné, le dossier O ; l'accès du client d'essai sur C (d'abord sans la case
@@ -76,6 +78,8 @@ declare
   missions_m constant jsonb := '{"tenue_comptable": "Tenir la comptabilité de trésorerie.", "declaration_2035": "Établir la 2035.", "facturation_au_nom_du_client": "Établir les factures au nom et pour le compte du client."}';
   contenu jsonb;
   m uuid; l1 uuid; l2 uuid; l3 uuid; l4 uuid; l5 uuid; l6 uuid;
+  -- LM7RR-Q1 : la migration `continuation_des_forfaits` (préparée) est-elle en base ? (le contrôle 25)
+  continuee boolean := to_regprocedure('public.forfaits_relies(uuid, integer, uuid, integer)') is not null;
   r text;
   v jsonb;
   interdits text;
@@ -117,7 +121,11 @@ begin
   -- L5, pour C : la nouvelle version de L1, qui désigne le compte du client pour signer, proposée.
   r := pg_temp.essayer(super, format($q$select (enregistrer_brouillon_de_lettre(%L, null, %L::jsonb, null)).id$q$, k,
     contenu || jsonb_build_object('dossier_client_id', c, 'remplace_id', l1, 'date_effet', '2027-01-01', 'premier_exercice', 2027,
-                                  'fin_initiale', '2027-12-31', 'signataire_compte', client)));
+                                  'fin_initiale', '2027-12-31', 'signataire_compte', client)
+            -- Avec `continuation_des_forfaits` (LM7RR-Q1), son forfait dit qu'il continue celui de L1 (le contrôle 25).
+            || case when continuee then jsonb_build_object('honoraires', jsonb_build_array((contenu -> 'honoraires' -> 0) || '{"continue": 1}',
+                                                                                          contenu -> 'honoraires' -> 1))
+                    else '{}'::jsonb end));
   l5 := substr(r, 4)::uuid;
   r := pg_temp.essayer(super, format($q$select (proposer_lettre_de_mission(%L, %L, (select modifiee_le from lettres_de_mission where id = %L))).id$q$, k, l5, l5));
   if r <> 'OK:' || l5 then raise exception 'le jeu : L5 n''est pas proposée (%)', r; end if;
@@ -231,6 +239,23 @@ begin
      and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute')
      and not coalesce((select bool_or(a.grantee = 0) from aclexplode(p.proacl) a where a.privilege_type = 'EXECUTE'), false);
   perform pg_temp.noter(23, 'security definer, chemin fixé, stable, jsonb ; les connectés seuls, ni l''anonyme ni PUBLIC', '1', n::text);
+
+  -- LM7RR-Q1 : ce qu'un forfait d'un avenant CONTINUE reste au cabinet. Le client lit les honoraires de L5 sans la clé, et rien
+  -- d'autre n'en est ôté ; ce contrôle voit la clé là où elle est (sur la ligne de la table).
+  if continuee then
+    perform pg_temp.noter(25, 'L5 : ses honoraires sans la clé continue, rien d''autre ôté ; la ligne de la table la porte',
+      'aucune clé égaux 1',
+      coalesce((select case when exists (select 1 from jsonb_array_elements(v -> 'lettres') x, jsonb_array_elements(x -> 'honoraires') h
+                                          where h ? 'continue') then 'une clé' else 'aucune clé' end
+                       || ' ' || case when (e -> 'honoraires') = (select jsonb_agg(h.value - 'continue' order by h.ordinality)
+                                                                    from lettres_de_mission l, jsonb_array_elements(l.honoraires) with ordinality h
+                                                                   where l.id = l5) then 'égaux' else 'différents' end
+                       || ' ' || coalesce((select l.honoraires -> 0 ->> 'continue' from lettres_de_mission l where l.id = l5), '∅')
+                  from jsonb_array_elements(v -> 'lettres') e where e ->> 'id' = l5::text), '∅'));
+  else
+    insert into essai_lc values (25, 'LC. ce que le forfait d''un avenant continue : EN ATTENTE de la migration continuation_des_forfaits',
+      'la migration', 'absente', true);
+  end if;
 end
 $essai$;
 

@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react'
-import { LETTRES_DE_MISSION_PREVUES, etatDeLaLettre, motsDuRefus, REFUS_DU_BROUILLON, type Clause, type Mission } from '../../lib/lettresDeMission'
 import {
-  CLAUSES, LIBELLE_CLAUSE, LIBELLE_ETAT, LIBELLE_LIVRABLE, LIBELLE_MISSION, LIBELLE_PERIODICITE, MISSIONS,
+  CONTINUATION_DES_FORFAITS_PREVUE, LETTRES_DE_MISSION_PREVUES, etatDeLaLettre, motsDuRefus, REFUS_DU_BROUILLON, type Clause, type Mission,
+} from '../../lib/lettresDeMission'
+import {
+  CLAUSES, EXPLICATION_DES_SUITES, LIBELLE_CLAUSE, LIBELLE_ETAT, LIBELLE_LIVRABLE, LIBELLE_MISSION, LIBELLE_PERIODICITE, MISSIONS,
   avisDuModele, confirmationDeLaNouvelleVersion, confirmationDeLaProposition, confirmationDeLaReponse, confirmationDuModele,
-  confirmationDuRetrait, confirmationDuRetraitDuModele, contenuDuBrouillon, contenuDuPdf, libelleDesHonoraires, modeleCourant,
-  nomDuPdf, parametresDuModele, refusDeLaNouvelleVersion, refusDeLaProposition, refusDeLaReponse, refusDuBrouillon, refusDuModele,
-  refusDuRetrait, refusDuRetraitDuModele, saisieDeLaLettre,
+  confirmationDuRetrait, confirmationDuRetraitDuModele, contenuDuBrouillon, contenuDuPdf, forfaitsContinuables, libelleDesHonoraires,
+  modeleCourant, nomDuPdf, parametresDuModele, refusDeLaNouvelleVersion, refusDeLaProposition, refusDeLaReponse, refusDuBrouillon,
+  refusDuModele, refusDuRetrait, refusDuRetraitDuModele, saisieDUneNouvelleVersion, saisieDeLaLettre, suiteDeLaValeur, valeurDeLaSuite,
+  versionRemplacee,
   type LettreComplete, type Livrable, type ModeleLu, type Periodicite, type Reponse, type SaisieDeLaLettre, type SaisieDuModele,
 } from '../../lib/lettresDeMissionVue'
 import {
@@ -154,7 +157,9 @@ function Carte({ dossierId }: { dossierId: string }) {
         <FormulaireDeLettre edition={ed} lecture={l} enCours={enCours} onChange={(saisie) => ouvrir({ ...ed, saisie })}
           onAnnuler={() => setEdition(null)}
           onEnregistrer={() => {
-            const c = contenuDuBrouillon(ed.saisie, ed.existante === null ? ed.remplace?.id ?? null : null)
+            // LM7RR-Q1 : un avenant (une nouvelle version, ou le brouillon d'une) écrit ce que ses forfaits continuent.
+            const c = contenuDuBrouillon(ed.saisie, ed.existante === null ? ed.remplace?.id ?? null : null,
+              ed.remplace !== null || (ed.existante?.remplace_id ?? null) !== null)
             if (!c.ok) return
             void agir(() => enregistrerLeBrouillon(dossierId, ed.existante?.id ?? null, c.contenu, ed.existante?.modifiee_le ?? null),
               'Brouillon enregistré')
@@ -228,7 +233,8 @@ function LigneDeLettre({ lettre, lecture, aujourdhui, enCours, nomDuClient, ouvr
               })}>Reprendre</button>
               <button className="btn btn-primary btn-sm" disabled={enCours || refusProposition !== null} title={refusProposition ?? undefined}
                 onClick={() => {
-                  if (modele === null || !window.confirm(confirmationDeLaProposition(lettre, { nomDuClient, modele }))) return
+                  const remplacee = lecture.lettres.find((x) => x.id === lettre.remplace_id) ?? null
+                  if (modele === null || !window.confirm(confirmationDeLaProposition(lettre, { nomDuClient, modele, remplacee }))) return
                   proposer()
                 }}>Proposer</button>
             </>
@@ -244,7 +250,7 @@ function LigneDeLettre({ lettre, lecture, aujourdhui, enCours, nomDuClient, ouvr
             <button className="btn btn-outline btn-sm" disabled={enCours || refusVersion !== null} title={refusVersion ?? undefined}
               onClick={() => {
                 if (!window.confirm(confirmationDeLaNouvelleVersion(lettre, nomDuClient))) return
-                ouvrir({ genre: 'lettre', existante: null, remplace: lettre, saisie: saisieDeLaLettre(lettre) })
+                ouvrir({ genre: 'lettre', existante: null, remplace: lettre, saisie: saisieDUneNouvelleVersion(lettre) })
               }}>Nouvelle version</button>
           )}
           {lettre.retiree_le === null && lettre.refusee_le === null && (
@@ -306,6 +312,9 @@ function FormulaireDeLettre({ edition, lecture, enCours, onChange, onAnnuler, on
   // dira s'il a été remplacé).
   const modeles = lecture.modeles.filter((m) => (modeleCourant(m, lecture.modeles) && m.retire_le === null) || m.id === s.modeleId)
   const clientFige = edition.remplace !== null || edition.existante?.remplace_id != null
+  // LM7RR-Q1 : sur un avenant, chaque forfait dit ce qu'il continue de la version d'avant (rien de déclaré, d'emblée).
+  const declarer = CONTINUATION_DES_FORFAITS_PREVUE && clientFige
+  const continuables = forfaitsContinuables(versionRemplacee({ lettres: lecture.lettres, existante: edition.existante, remplace: edition.remplace }))
   const temps = edition.existante?.honoraires.some((h) => h.forme === 'temps') ?? false
   const majHonoraire = (i: number, champ: Partial<SaisieDeLaLettre['honoraires'][number]>) =>
     onChange({ ...s, honoraires: s.honoraires.map((h, j) => (j === i ? { ...h, ...champ } : h)) })
@@ -350,6 +359,7 @@ function FormulaireDeLettre({ edition, lecture, enCours, onChange, onAnnuler, on
       </fieldset>
       <fieldset><legend>Honoraires (hors taxes)</legend>
         {temps && <p className="muted">Une ligne au temps passé de cette lettre n’est pas reprise ici : le temps passé ne se facture pas encore.</p>}
+        {declarer && <p className="muted" style={{ fontSize: '0.8rem' }}>{EXPLICATION_DES_SUITES}</p>}
         {s.honoraires.map((h, i) => (
           <div className="field-row" key={i}>
             <select aria-label={`Forme de la ligne ${i + 1}`} value={h.forme} onChange={(e) => majHonoraire(i, { forme: e.target.value as 'forfait' | 'tache' })}>
@@ -364,6 +374,14 @@ function FormulaireDeLettre({ edition, lecture, enCours, onChange, onAnnuler, on
             ) : (
               <select aria-label={`Tâche facturée de la ligne ${i + 1}`} value={h.livrable} onChange={(e) => majHonoraire(i, { livrable: e.target.value as Livrable })}>
                 {(Object.keys(LIBELLE_LIVRABLE) as Livrable[]).map((p) => <option key={p} value={p}>{LIBELLE_LIVRABLE[p]}</option>)}
+              </select>
+            )}
+            {declarer && h.forme === 'forfait' && (
+              <select aria-label={`Ce que continue le forfait de la ligne ${i + 1}`} value={valeurDeLaSuite(h.suite)}
+                onChange={(e) => majHonoraire(i, { suite: suiteDeLaValeur(e.target.value) })}>
+                <option value="">Rien de déclaré : comparé à tous les forfaits d’avant</option>
+                {continuables.map((f) => <option key={f.rang} value={String(f.rang)}>Continue « {f.libelle} »</option>)}
+                <option value="neuve">Mission neuve : facturée à côté des forfaits d’avant</option>
               </select>
             )}
             <button type="button" className="btn btn-outline btn-sm" onClick={() => onChange({ ...s, honoraires: s.honoraires.filter((_, j) => j !== i) })}>Ôter</button>

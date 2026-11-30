@@ -20,7 +20,7 @@
 // par la batterie de src/test/batterieDesProrata.ts) ; deux parts d'un même mois au même prix font ce prix, jamais un
 // centime de plus. Une tâche ne se proratise pas. Récit : HISTORIQUE.md, « LM5Q2-Q1 ET LM7-Q4 ».
 
-import { lettresEnVigueur, type LettreLue } from './lettresDeMission'
+import { CONTINUATION_DES_FORFAITS_PREVUE, lettresEnVigueur, type LettreLue } from './lettresDeMission'
 import { calculerLigne } from './montantsFacture'
 import { prorataArrondi } from './ventesFacturees'
 
@@ -79,6 +79,9 @@ export interface LigneDHonoraires {
   montant_ht: number
   periodicite?: 'mois' | 'trimestre' | 'annee'
   livrable?: 'declaration_2035' | 'declaration_tva' | 'bilan' | 'autre'
+  /** LM7RR-Q1 (A), un forfait d'un avenant : le rang de la ligne de forfait de la version remplacée qu'il continue, ou nul
+   *  (une mission neuve) ; absent, rien de déclaré (`continuation_des_forfaits`, préparée). */
+  continue?: number | null
 }
 
 /** Ce que l'écran lit d'une lettre pour la facturer : son histoire (`LettreLue`), ses honoraires et son premier exercice. */
@@ -283,10 +286,81 @@ export function racine(lettreId: string, lettres: readonly LettreLue[]): string 
   return courante?.id ?? lettreId
 }
 
+type LigneCitee = { lettre_id: string; ligne: number }
+
+/** La ligne où l'on arrive dans la version `haut`, en remontant de `ligne` de `version` par les seules continuations
+ *  DÉCLARÉES (un rang) ; null quand une ligne ne déclare pas de rang (rien, ou une mission neuve) avant d'y arriver. */
+function continuationDeclaree(version: string, ligne: number, haut: string, parId: ReadonlyMap<string, LettreAFacturer>): number | null {
+  let v = version
+  let l = ligne
+  for (let pas = 0; pas <= 1000 && v !== haut; pas++) {
+    const lettre = parId.get(v)
+    const suite = lettre?.honoraires[l - 1]
+    if (!lettre || lettre.remplace_id === null || !suite || suite.forme !== 'forfait' || typeof suite.continue !== 'number') return null
+    l = suite.continue
+    v = lettre.remplace_id
+  }
+  return v === haut ? l : null
+}
+
+/**
+ * `forfaits_relies` (LM7RR-Q1 (A), la migration `continuation_des_forfaits`, préparée) : deux forfaits de deux versions d'une
+ * même lettre se comparent — un jour ne se facture qu'une fois pour eux deux — SAUF quand les déclarations de l'avenant
+ * PROUVENT deux missions différentes. De la plus récente, on remonte par les continuations déclarées jusqu'à la version de
+ * l'autre : on y arrive sur une autre ligne (deux lignes d'une même version sont indépendantes) ; ou l'on rencontre une
+ * mission NEUVE, déclarée dans la version qui suit celle de l'autre, ou plus bas sans qu'une ligne de la version qu'elle
+ * remplace continue, de proche en proche, la ligne de l'autre (une mission qui n'a pas été continuée a pu être reprise).
+ * Rien de déclaré sur le chemin, ou deux branches de la chaîne : rien n'est prouvé, ils se comparent (comme depuis 268).
+ * Sur des lettres lues EN ENTIER, comme la garde les lit ; supabase/essais/honorairesDeLaChaine.sql juge la même relation.
+ */
+export function forfaitsReliesSelonLesDeclarations(a: LigneCitee, b: LigneCitee, lettres: readonly LettreAFacturer[]): boolean {
+  const parId = new Map(lettres.map((l) => [l.id, l]))
+  const ancetreStrict = (haut: string, bas: string) => {
+    const vues = new Set<string>()
+    let c = parId.get(bas)?.remplace_id ?? null
+    while (c !== null && !vues.has(c)) {
+      if (c === haut) return true
+      vues.add(c)
+      c = parId.get(c)?.remplace_id ?? null
+    }
+    return false
+  }
+  let haut: LigneCitee
+  let bas: LigneCitee
+  if (ancetreStrict(a.lettre_id, b.lettre_id)) [haut, bas] = [a, b]
+  else if (ancetreStrict(b.lettre_id, a.lettre_id)) [haut, bas] = [b, a]
+  else return true
+  let version = bas.lettre_id
+  let ligne = bas.ligne
+  for (let pas = 0; pas <= 1000; pas++) {
+    if (version === haut.lettre_id) return ligne === haut.ligne
+    const lettre = parId.get(version)
+    const suite = lettre?.honoraires[ligne - 1]
+    const remplace = lettre?.remplace_id ?? null
+    // Rien de déclaré : rien ne se prouve.
+    if (remplace === null || !suite || suite.forme !== 'forfait' || suite.continue === undefined) return true
+    if (suite.continue === null) {
+      if (remplace === haut.lettre_id) return false
+      const versionRemplacee = parId.get(remplace)
+      return !(versionRemplacee?.honoraires ?? []).some((q, i) => q.forme === 'forfait'
+        && continuationDeclaree(remplace, i + 1, haut.lettre_id, parId) === haut.ligne)
+    }
+    ligne = suite.continue
+    version = remplace
+  }
+  return true
+}
+
+/** La relation que la garde applique : selon les déclarations quand la base les tient (`CONTINUATION_DES_FORFAITS_PREVUE`),
+ *  sinon tout forfait d'une autre version de la chaîne (LM7R-Q1 (A), 268). */
+export function forfaitsRelies(a: LigneCitee, b: LigneCitee, lettres: readonly LettreAFacturer[]): boolean {
+  return !CONTINUATION_DES_FORFAITS_PREVUE || forfaitsReliesSelonLesDeclarations(a, b, lettres)
+}
+
 /** Le lien ACTIF qui couvre déjà cette période — pour un forfait, l'un de ses jours —, comme la garde le cherche : la même
- *  ligne de la même lettre, ou, d'une autre version de la même lettre, TOUT forfait, quelle que soit sa périodicité
- *  (LM7R-Q1 (A) : un jour de forfait se facture une fois pour toute la chaîne ; une ligne n'a pas d'identité d'une version à
- *  l'autre), ou une tâche de même livrable (sauf « autre ») ; sa facture n'est pas créditée en entier. */
+ *  ligne de la même lettre, ou, d'une autre version de la même lettre, un forfait que rien ne prouve être une autre mission
+ *  (`forfaitsRelies` ; LM7RR-Q1 (A), la continuation déclarée par l'avenant ; sans déclaration, TOUT forfait, LM7R-Q1 (A)),
+ *  ou une tâche de même livrable (sauf « autre ») ; sa facture n'est pas créditée en entier. */
 export function lienQuiCouvre(
   element: { lettre_id: string; ligne: number; periode_debut: string; periode_fin: string },
   lettres: readonly LettreAFacturer[], liens: readonly LienDHonoraires[], factures: readonly FactureDuCabinet[],
@@ -308,7 +382,7 @@ export function lienQuiCouvre(
     const sa = autre?.honoraires[h.ligne - 1]
     if (!autre || !sa || autre.dossier_client_id !== lettre.dossier_client_id || racine(autre.id, lettres) !== sienne) return false
     if (sa.forme !== ligne.forme) return false
-    return ligne.forme === 'forfait' ? true : sa.livrable === ligne.livrable && ligne.livrable !== 'autre'
+    return ligne.forme === 'forfait' ? forfaitsRelies(element, h, lettres) : sa.livrable === ligne.livrable && ligne.livrable !== 'autre'
   }) ?? null
 }
 

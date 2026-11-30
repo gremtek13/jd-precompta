@@ -27,7 +27,8 @@
 -- que d'une lettre qui y répond, comme il ne montre un logo que vérifié à son empreinte) et `signataire_designe` (le compte
 -- qui lit est-il celui que la lettre désigne pour signer). RIEN d'autre : ni le dossier du cabinet, ni le compte du
 -- signataire, ni les auteurs (qui a écrit, proposé, enregistré la réponse ou retiré), ni le document du papier signé ni son
--- empreinte (un fichier du dossier du cabinet), ni une autre lettre, ni un autre client.
+-- empreinte (un fichier du dossier du cabinet), ni une autre lettre, ni un autre client. Ni, d'un forfait, la ligne qu'il continue
+-- (LM7RR-Q1 : la clé `continue` ôtée de ses honoraires).
 --
 -- ÉCARTÉS : une policy sur `lettres_de_mission` (la RLS ne masque pas une colonne : elle ouvrirait les auteurs, le dossier du
 -- cabinet, le document signé, et les brouillons sauf à les filtrer) ; une vue aux droits de son propriétaire (une relation
@@ -102,7 +103,10 @@ begin
                'remplace_id', l.remplace_id,
                'missions', to_jsonb(l.missions),
                'repartition', l.repartition,
-               'honoraires', l.honoraires,
+               -- Sans la clé `continue` d'un forfait (LM7RR-Q1, `continuation_des_forfaits`, préparée le 30/11/2026) : ce
+               -- qu'un forfait d'un avenant continue reste au cabinet. Une lettre qui ne la porte pas rend ses honoraires tels quels.
+               'honoraires', (select coalesce(jsonb_agg(e.value - 'continue' order by e.ordinality), '[]'::jsonb)
+                                from jsonb_array_elements(l.honoraires) with ordinality e),
                'date_effet', l.date_effet,
                'premier_exercice', l.premier_exercice,
                'fin_initiale', l.fin_initiale,

@@ -91,6 +91,11 @@ describe('une migration préparée qui remplace une fonction en vérifie le corp
       .toBe('5e7016c08bcdda1190d6e56202661113')
     // Aucune préparée ne remplace une fonction que l'export n'a pas : un `create or replace` d'une fonction neuve se lirait ici.
     expect(liste.filter((r) => r.production === null)).toEqual([])
+    // `continuation_des_forfaits` (LM7RR-Q1, préparée le 30/11/2026) : la garde des liens au corps de 268 (55c6c5f7…) et la forme
+    // des honoraires au corps de LM4 (01934c5a…), chacune nommée par sa garde de tête.
+    expect(liste.filter((r) => r.migration === 'continuation_des_forfaits').map((r) => `${r.fonction}:${r.verifiee}:${r.production}`).sort())
+      .toEqual(['garder_honoraires_factures:true:55c6c5f76b737f9d84d896043390b095', 'honoraires_valides:true:01934c5a721fb0efd5e3fe701e32fa84'])
+    expect(liste.length).toBeGreaterThanOrEqual(10)
   })
 
   it('le scanner voit un défaut planté : sans l’empreinte, en commentaire seulement, ou celle d’un corps d’hier', () => {
