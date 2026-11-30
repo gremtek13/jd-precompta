@@ -63,13 +63,22 @@ function SectionDeLaPurge({ quoi, dossierId, titre, explication }: {
     if (purgeEnCours.current) return
     // Seconde ceinture : le bouton ne se rend que sur un compte lu et non nul.
     if (purgeable?.etat !== 'lu') return
-    const confirmation = confirmationDeLaPurge(quoi, purgeable.nombre)
-    if (confirmation === null || !window.confirm(confirmation)) return
     purgeEnCours.current = true
     setEnCours(true)
     setDit(null)
     const pourLeDossier = dossierId
     try {
+      // Relecture adverse du 30/11/2026 : le compte se RELIT avant la confirmation. Lu au montage seulement, il pouvait dater
+      // de la veille — une conversation passée depuis à ses douze mois, une année à son an de validation —, et la confirmation
+      // nommait moins que ce que la purge, qui juge à l'horloge de la base, retire. Relu, il se montre ; nul ou illisible,
+      // rien ne se demande. (La base purge encore ce qu'elle juge au moment du clic : l'issue dit le nombre retiré.)
+      const courante = commencerLecture()
+      const frais = await lireLaPurgeableDuDossier(quoi, pourLeDossier)
+      if (!courante()) return
+      setLu({ dossierId: pourLeDossier, purgeable: frais })
+      if (frais.etat !== 'lu') return
+      const confirmation = confirmationDeLaPurge(quoi, frais.nombre)
+      if (confirmation === null || !window.confirm(confirmation)) return
       const resultat = await purgerDuDossier(quoi, pourLeDossier)
       setDit({ dossierId: pourLeDossier, issue: resultat })
       await lire()

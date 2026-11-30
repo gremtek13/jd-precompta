@@ -206,6 +206,10 @@ export default function InformationsTab({
   // La dernière copie des fichiers du cabinet du dossier, gardée avec le cabinet pour lequel elle a été lue ; nulle tant
   // qu'elle n'est pas revenue.
   const [copies, setCopies] = useState<{ cabinetId: string; lecture: LectureDesCopies } | null>(null)
+  // Relecture adverse du 30/11/2026 : les deux dates se RELISENT à l'ouverture de la confirmation. Lues une seule fois au
+  // montage, elles disaient « aucune sauvegarde gardée en base », ou une date d'avant, alors qu'une sauvegarde avait été
+  // téléchargée depuis, d'un autre onglet, par un autre membre ou un autre jour — ce que SAUVQ1-Q1 (A) voulait rappeler.
+  const [relectureDesRappels, setRelectureDesRappels] = useState(0)
   const [confirmerSuppression, setConfirmerSuppression] = useState(false)
   const [suppressionEnCours, setSuppressionEnCours] = useState(false)
   const [suppressionErreur, setSuppressionErreur] = useState<string | null>(null)
@@ -348,7 +352,7 @@ export default function InformationsTab({
       if (!annule) setCopies({ cabinetId: dossierCabinetId, lecture })
     })
     return () => { annule = true }
-  }, [dossierCabinetId])
+  }, [dossierCabinetId, relectureDesRappels])
   // La dernière sauvegarde gardée en base (SAUVQ1-Q1 (A)) : lue une fois par dossier, pour la zone dangereuse et la
   // confirmation. Le module ne lève jamais : une lecture ratée revient « illisible ».
   useEffect(() => {
@@ -357,12 +361,20 @@ export default function InformationsTab({
       if (!annule) setDerniereLue({ dossierId, derniere })
     })
     return () => { annule = true }
-  }, [dossierId])
+  }, [dossierId, relectureDesRappels])
   const derniereSauvegarde: DerniereSauvegarde | null = derniereLue !== null && derniereLue.dossierId === dossierId ? derniereLue.derniere : null
   const copiesLues: LectureDesCopies | null = !dossierCabinetId
     ? { lue: false, motif: 'le cabinet du dossier n’est pas connu' }
     : copies !== null && copies.cabinetId === dossierCabinetId ? copies.lecture : null
   const rappelAvantLaSuppression = `${rappelDeLaSauvegarde(sauvegardeFaite, derniereSauvegarde)} ${rappelDeLaCopieAvantLaSuppression(copiesLues)}`
+
+  // La confirmation s'ouvre sur des dates RELUES : « pas encore lue » le temps qu'elles reviennent, jamais celles du montage.
+  function ouvrirLaConfirmation() {
+    setDerniereLue(null)
+    setCopies(null)
+    setRelectureDesRappels((n) => n + 1)
+    setConfirmerSuppression(true)
+  }
 
   async function confirmerEtSupprimer() {
     if (suppressionEnVol.current) return
@@ -639,7 +651,7 @@ export default function InformationsTab({
       </ul>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         {estChef && suppressionRefusee === null && (
-          <button type="button" className="btn btn-danger" onClick={() => setConfirmerSuppression(true)}>
+          <button type="button" className="btn btn-danger" onClick={ouvrirLaConfirmation}>
             Supprimer ce dossier définitivement
           </button>
         )}

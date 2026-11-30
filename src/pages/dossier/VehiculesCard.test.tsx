@@ -48,6 +48,8 @@ const faux = vi.hoisted(() => ({
   misesAJourEnVol: 0,
   enVolAuPlus: 0,
   relacherMiseAJour: null as (() => void) | null,
+  // Le refus de la PROCHAINE mise à jour (une coupure, un délai) : une erreur de la base, pas une ligne changée depuis.
+  refusMiseAJour: null as string | null,
 }))
 
 vi.mock('../../lib/supabase', async () => {
@@ -115,6 +117,11 @@ vi.mock('../../lib/supabase', async () => {
               faux.enVolAuPlus = Math.max(faux.enVolAuPlus, faux.misesAJourEnVol)
               if (faux.retenirMisesAJour) await new Promise<void>((r) => { faux.relacherMiseAJour = r })
               faux.misesAJourEnVol -= 1
+              if (faux.refusMiseAJour !== null) {
+                const message = faux.refusMiseAJour
+                faux.refusMiseAJour = null
+                return { data: null, error: { message } }
+              }
             }
             const visee = faux.vehicules.find((x) => predicats.every((p) => p(x as unknown as Record<string, unknown>)))
             if (operation !== 'update' || !visee) return { data: visee ? { id: visee.id } : null, error: null }
@@ -190,7 +197,7 @@ beforeEach(() => {
   Object.assign(faux, {
     vehicules: [], ecritures: [], aNouveaux: [], inserts: [], resoudreInsert: null, modifiees: [], rpcs: [], refusRpc: {},
     muetApres: {}, retenirLectures: false, relacher: null, retenue: null,
-    versions: 0, retenirMisesAJour: false, misesAJourEnVol: 0, enVolAuPlus: 0, relacherMiseAJour: null,
+    versions: 0, retenirMisesAJour: false, misesAJourEnVol: 0, enVolAuPlus: 0, relacherMiseAJour: null, refusMiseAJour: null,
   })
 })
 
@@ -332,6 +339,34 @@ describe('VehiculesCard', () => {
     await waitFor(() => expect(faux.vehicules[0]).toMatchObject({ km_professionnel: 15000, modele: 'Clio', updated_at: '2026-11-30T10:00:02Z' }))
     expect(faux.enVolAuPlus).toBe(1)
     expect(screen.queryByText(/n’a pas été modifié/)).toBeNull()
+  })
+
+  // Relecture adverse du 30/11/2026 : la première écriture de la file échoue (une coupure), la seconde attend son tour. Rouge
+  // avant : la liste se relisait AUSSITÔT, avant que la seconde parte — la carte montrait alors la valeur d'avant de la seconde,
+  // pourtant écrite, et le succès de la seconde effaçait le refus de la première, sa saisie perdue sans un mot.
+  it('un échec au milieu de la file : la relecture attend la fin de la file, et le refus reste dit', async () => {
+    faux.vehicules = [vehicule()]
+    faux.retenirMisesAJour = true
+    faux.refusMiseAJour = 'délai dépassé'
+    monter(2025)
+    const km = await screen.findByDisplayValue('12000')
+    const modele = screen.getByDisplayValue('Peugeot 308')
+    await act(async () => {
+      fireEvent.change(km, { target: { value: '15000' } })
+      fireEvent.blur(km)
+      fireEvent.change(modele, { target: { value: 'Clio' } })
+      fireEvent.blur(modele)
+    })
+    // Les kilomètres échouent ; le modèle part ensuite, de la version lue (rien n'a été écrit).
+    await act(async () => { faux.relacherMiseAJour?.() })
+    await waitFor(() => expect(faux.modifiees).toEqual([{ km_professionnel: 15000 }, { modele: 'Clio' }]))
+    await act(async () => { faux.relacherMiseAJour?.() })
+    await waitFor(() => expect(faux.vehicules[0]).toMatchObject({ km_professionnel: 12000, modele: 'Clio' }))
+    // La carte montre ce que la base porte : le modèle écrit, les kilomètres d'avant ; et le refus des kilomètres reste dit.
+    expect(await screen.findByDisplayValue('Clio')).toBeTruthy()
+    expect(await screen.findByDisplayValue('12000')).toBeTruthy()
+    expect(screen.queryByDisplayValue('Peugeot 308')).toBeNull()
+    expect(screen.getByText(/délai dépassé/)).toBeTruthy()
   })
 
   it('une ligne changée entre-temps, sur une autre colonne, se refuse par sa version, se dit et se relit', async () => {
