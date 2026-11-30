@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  detailDesNotesRapprochees, estNoteDeLExploitant, horsDesNotesDeLExploitant, notesDeFraisRapprochees, notesRembourseesPeutEtre,
-  refusNoteDeFraisAuReleve,
+  detailDesNotesRapprochees, estNoteDeLExploitant, horsDesNotesDeLExploitant, JOURS_DU_REMBOURSEMENT_APRES_LA_NOTE,
+  JOURS_DU_REMBOURSEMENT_AVANT_LA_NOTE, notesDeFraisRapprochees, notesRembourseesPeutEtre, refusNoteDeFraisAuReleve,
 } from './noteDeFraisEnTresorerie'
+import { JOURS_TOLERANCE, piecesDuMemeMontant } from './appariementBanque'
 import { SANS_FACTURE_SOURCE } from '../test/ventesFacturees'
 import type { PaiementDePiece } from './rattachement'
 import type { LigneBancaire, Piece } from './types'
@@ -42,13 +43,61 @@ describe('la note de frais de l’exploitant en trésorerie (conception 58, § 2
 
   it('un débit du même montant la rembourse peut-être ; ni un crédit, ni en engagement, ni une note déjà rapprochée', () => {
     expect(notesRembourseesPeutEtre(ligne(), [piece()], AUCUNE, SANS_FACTURE_SOURCE, 'tresorerie').map((p) => p.id)).toEqual(['n1'])
-    // Le remboursement de janvier d'une note de décembre : dans la fenêtre de l'appariement.
+    // Le remboursement d'une note de décembre, une semaine plus tard.
     expect(notesRembourseesPeutEtre(ligne({ date: '2025-12-27' }), [piece()], AUCUNE, SANS_FACTURE_SOURCE, 'tresorerie')).toHaveLength(1)
     expect(notesRembourseesPeutEtre(ligne({ montant: 84.5 }), [piece()], AUCUNE, SANS_FACTURE_SOURCE, 'tresorerie')).toEqual([])
     expect(notesRembourseesPeutEtre(ligne(), [piece()], AUCUNE, SANS_FACTURE_SOURCE, 'engagement')).toEqual([])
     expect(notesRembourseesPeutEtre(ligne(), [piece()], new Set(['n1']), SANS_FACTURE_SOURCE, 'tresorerie')).toEqual([])
     expect(notesRembourseesPeutEtre(ligne(), [piece({ type_piece: 'achat' })], AUCUNE, SANS_FACTURE_SOURCE, 'tresorerie')).toEqual([])
     expect(notesRembourseesPeutEtre(ligne({ montant: -90 }), [piece()], AUCUNE, SANS_FACTURE_SOURCE, 'tresorerie')).toEqual([])
+  })
+
+  // NDF-Q1 (A) : la fenêtre d'un remboursement possible court sur les quatre-vingt-douze jours qui SUIVENT la note ; avant elle,
+  // les sept jours de l'appariement (une note rédigée après le virement). La note est du 20/12/2025.
+  it('NDF-Q1 : un débit la rembourse peut-être à huit et à quatre-vingt-douze jours, plus à quatre-vingt-treize', () => {
+    const rembourse = (date: string) => notesRembourseesPeutEtre(ligne({ date }), [piece()], AUCUNE, SANS_FACTURE_SOURCE, 'tresorerie').length
+    expect(JOURS_DU_REMBOURSEMENT_APRES_LA_NOTE).toBe(92)
+    expect(rembourse('2025-12-28')).toBe(1) // huit jours : hors de l'appariement d'hier
+    expect(rembourse('2026-01-25')).toBe(1) // le mois suivant
+    expect(rembourse('2026-03-22')).toBe(1) // quatre-vingt-douze jours
+    expect(rembourse('2026-03-23')).toBe(0) // quatre-vingt-treize
+    // Avant la note : sept jours, comme hier, jamais plus.
+    expect(JOURS_DU_REMBOURSEMENT_AVANT_LA_NOTE).toBe(JOURS_TOLERANCE)
+    expect(rembourse('2025-12-13')).toBe(1)
+    expect(rembourse('2025-12-12')).toBe(0)
+  })
+
+  it('NDF-Q1 : l’appariement des pièces garde ses sept jours — un achat à huit jours n’est le justificatif possible de rien', () => {
+    const achat = piece({ id: 'a1', type_piece: 'achat' })
+    expect(JOURS_TOLERANCE).toBe(7)
+    expect(piecesDuMemeMontant(ligne({ date: '2025-12-27' }), [achat], AUCUNE, SANS_FACTURE_SOURCE)).toHaveLength(1)
+    expect(piecesDuMemeMontant(ligne({ date: '2025-12-28' }), [achat], AUCUNE, SANS_FACTURE_SOURCE)).toEqual([])
+    // Et l'achat n'est pas une note : la fenêtre longue ne le voit jamais.
+    expect(notesRembourseesPeutEtre(ligne({ date: '2026-01-25' }), [achat], AUCUNE, SANS_FACTURE_SOURCE, 'tresorerie')).toEqual([])
+  })
+
+  it('NDF-Q1 : deux notes du même montant sont toutes deux nommées, la plus proche du débit d’abord', () => {
+    const ancienne = piece({ id: 'n-oct', date_piece: '2025-10-15' })
+    const recente = piece({ id: 'n-dec', date_piece: '2025-12-20' })
+    const ids = (date: string, entrees: Piece[] = [ancienne, recente], deja: ReadonlySet<string> = AUCUNE) =>
+      notesRembourseesPeutEtre(ligne({ date }), entrees, deja, SANS_FACTURE_SOURCE, 'tresorerie').map((p) => p.id)
+    expect(ids('2026-01-10')).toEqual(['n-dec', 'n-oct'])
+    // Dans l'autre ordre des entrées, le même rendu.
+    expect(ids('2026-01-10', [recente, ancienne])).toEqual(['n-dec', 'n-oct'])
+    // L'ancienne sort de la fenêtre le 16/01/2026 (quatre-vingt-treize jours) : la récente reste.
+    expect(ids('2026-01-16')).toEqual(['n-dec'])
+    // Rapprochée (un ancien rapprochement, L1), une note ne retient plus rien ; l'autre, si.
+    expect(ids('2026-01-10', [ancienne, recente], new Set(['n-dec']))).toEqual(['n-oct'])
+  })
+
+  // Une note remboursée par un virement personnel : ce virement ne cite aucune pièce, rien ne dit laquelle il a remboursée. Un
+  // second débit du même montant, dans la fenêtre, est retenu à son tour — le côté sûr : un clic, jamais la dépense comptée
+  // deux fois.
+  it('NDF-Q1 : une note déjà remboursée retient encore un second débit du même montant dans sa fenêtre (le côté sûr)', () => {
+    const remboursement = ligne({ id: 'm1', date: '2025-12-23', prelevement_personnel: true, statut: 'rapprochee' })
+    const second = ligne({ id: 'm2', date: '2026-02-10' })
+    expect(notesRembourseesPeutEtre(remboursement, [piece()], AUCUNE, SANS_FACTURE_SOURCE, 'tresorerie')).toHaveLength(1)
+    expect(notesRembourseesPeutEtre(second, [piece()], AUCUNE, SANS_FACTURE_SOURCE, 'tresorerie').map((p) => p.id)).toEqual(['n1'])
   })
 
   it('l’ancien rapprochement se dit, en trésorerie, sur un exercice ouvert, par le relevé seulement', () => {

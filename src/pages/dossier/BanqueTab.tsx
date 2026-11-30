@@ -1747,7 +1747,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     return planAffectationParRegles(lignes, reglesAffectation, categories, assujettiTva, (l) => {
       const justificatif = justificatifPossible(l, justificatifs)
       if (justificatif) return justificatif
-      // La question large (`piecesDuMemeMontant`, par `notesRembourseesPeutEtre`) : un remboursement POSSIBLE retient le lot.
+      // La question large (`notesRembourseesPeutEtre`, les quatre-vingt-douze jours qui suivent la note, NDF-Q1) : un remboursement
+      // POSSIBLE retient le lot.
       if (notesRembourseesPeutEtre(l, pieces, piecesRapprochees, facturesSources, modele.mode).length > 0) return RAISON_REMBOURSEMENT_D_UNE_NOTE
       const emprunt = empruntPlausible(l, emprunts, lignes)
       if (emprunt) return raisonEmpruntPlausible(emprunt)

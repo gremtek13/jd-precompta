@@ -374,6 +374,36 @@ function piecesEnFace(
     && Math.abs(jourDe(p.date_piece) - jourDe(ligne.date)) <= joursTolerance)
 }
 
+/** Une fenêtre ORIENTÉE autour d'un mouvement : la pièce datée au plus `avantLeMouvement` jours avant lui, au plus `apresLeMouvement` après. */
+export interface FenetreOrientee {
+  avantLeMouvement: number
+  apresLeMouvement: number
+}
+
+/**
+ * `piecesEnFace`, sur une fenêtre ORIENTÉE (NDF-Q1 : le remboursement d'une note de frais de l'exploitant suit la note, de loin
+ * parfois, et la précède rarement). Les mêmes conditions, dans les deux sens ; les signaux bon marché d'abord — le montant, puis
+ * la date —, le reste ensuite. Le rendu : la pièce la plus proche du mouvement d'abord, à égalité l'ordre des entrées.
+ */
+export function piecesEnFaceDansLaFenetre(
+  ligne: LigneBancaire,
+  pieces: readonly Piece[],
+  dejaRapprochees: ReadonlySet<string>,
+  sources: FacturesSources,
+  fenetre: FenetreOrientee,
+): Piece[] {
+  const jour = jourDe(ligne.date)
+  const retenues: { piece: Piece; ecart: number }[] = []
+  for (const p of pieces) {
+    if (p.date_piece == null || !montantEgal(p.montant_ttc, ligne.montant)) continue
+    const ecart = jour - jourDe(p.date_piece)
+    if (ecart > fenetre.avantLeMouvement || -ecart > fenetre.apresLeMouvement) continue
+    if (dejaRapprochees.has(p.id) || exemplaireDUneSource(p, sources)) continue
+    retenues.push({ piece: p, ecart: Math.abs(ecart) })
+  }
+  return retenues.sort((a, b) => a.ecart - b.ecart).map((x) => x.piece)
+}
+
 /**
  * Les pièces validées qui conviennent à ce mouvement — toutes, jamais la première, et seulement DANS LE SENS du mouvement
  * (`sensCoherent`) : ce sont elles que « Tout rapprocher » écrit et que la fiche propose. Jamais l'exemplaire d'une facture

@@ -1353,7 +1353,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   TRÉSORERIE » ; la 2035 se calcule depuis les sources et se compare aux écritures → « LA 2035 SE COMPARE AUX
   ÉCRITURES ».
 - **En trésorerie, la note de frais de l'exploitant ne justifie aucun mouvement** (`lib/noteDeFraisEnTresorerie.ts`) : ni
-  proposée, ni au choix, ni dans un lot, refusée au rapprochement ; son remboursement se propose en virement personnel, et un
+  proposée, ni au choix, ni dans un lot, refusée au rapprochement ; son remboursement se propose en virement personnel et
+  retient le lot dans les 92 jours qui suivent la note, 7 avant (NDF-Q1 (A), → « NDF-Q1 : LE REMBOURSEMENT D'UNE NOTE »), et un
   ancien rapprochement se dit en attention (`notes-de-frais-rapprochees`). Une note de B7 approuvée ou remboursée : la section
   du cabinet dit le type de son justificatif (l'exploitant en « Note de frais », un salarié en « Achat », compté à son
   remboursement), proposé d'après la case « Achats » pour une note saisie pour soi, et signale une pièce rangée autrement, sans

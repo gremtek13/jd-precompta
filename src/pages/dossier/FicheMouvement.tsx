@@ -923,7 +923,7 @@ export default function FicheMouvement({
   // l'affichage des cartes, puisque la section C6 le montre déjà, et rien d'autre n'est alors proposé (`proposeeParLEncaissement`).
   // En trésorerie, la note de frais de l'exploitant n'est le justificatif d'aucun mouvement (conception 58, § 2.1 ;
   // lib/noteDeFraisEnTresorerie.ts) : ni proposée, ni au choix, ni au règlement groupé. Le débit qui la rembourse peut-être
-  // se propose en virement personnel (`noteRembourseePeutEtre`).
+  // se propose en virement personnel (`noteRembourseePeutEtre`), dans les quatre-vingt-douze jours qui suivent la note (NDF-Q1).
   const justificatifsDuReleve = horsDesNotesDeLExploitant(piecesValidees, modeComptable)
   const piecesCandidates = aTraiter
     ? candidatsPieces(ligne, justificatifsDuReleve, horsRapprochement, exemplairesDesSources.sources)

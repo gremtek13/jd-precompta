@@ -56320,3 +56320,16 @@ chèque de décembre payés en janvier, prélèvement du 29/12 rejeté puis repr
 deux 2035, à leurs paiements ; avant l'import de janvier la numérotation refuse l'écriture sans contrepartie ; l'ouverture de 2026
 = la clôture de 2025. **Fiché (NDF-Q1)** : `notesRembourseesPeutEtre` ne regarde que sept jours ; la note de juin remboursée le 25,
 une règle sur ce libellé l'affecte en lot à une charge, et la dépense compte deux fois sans que rien ne le dise.
+
+### 30/11/2026 — NDF-Q1 : LE REMBOURSEMENT D'UNE NOTE DE FRAIS CHERCHÉ DANS LES 92 JOURS QUI LA SUIVENT
+
+(Agent dev, sans migration ; NDF-Q1, option (A), tranchée en autonomie sur la recommandation, à la demande du cabinet du
+30/11/2026.) Le défaut fiché par la quatrième passe : `notesRembourseesPeutEtre` ne cherchait le remboursement d'une note de
+l'exploitant qu'à sept jours (`JOURS_TOLERANCE`) ; la note de juin remboursée le 25 partait dans le lot d'une règle, et la 2035
+comptait la dépense deux fois. Désormais `JOURS_DU_REMBOURSEMENT_APRES_LA_NOTE` (92) après la note, et avant elle les sept jours
+d'hier, gardés (`JOURS_DU_REMBOURSEMENT_AVANT_LA_NOTE`) : le code acceptait déjà un débit jusqu'à sept jours AVANT la note, et une
+note rédigée après le virement est un cas réel ; c'est la fenêtre qui RETIENT. `piecesEnFaceDansLaFenetre` (lib/appariementBanque.ts),
+orientée, montant puis date d'abord, la note la plus proche en tête ; l'appariement des pièces garde ses sept jours. Deux appelants,
+le lot des règles (BanqueTab) et la fiche d'un mouvement ; ni la Vue d'ensemble ni l'assistant n'en portent de copie. Une note déjà
+remboursée retient encore un second débit du même montant (le virement personnel ne cite aucune pièce) : le côté sûr, un clic.
+Mesuré : 3 000 débits × 1 500 pièces, 10 à 45 ms. Le bloc NDF-Q1 de `repetitionDUneAnnee4.test.ts` retourné (la 2035 compte la note une fois).
