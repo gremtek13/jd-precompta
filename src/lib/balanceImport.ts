@@ -48,13 +48,22 @@ function estNumeroDeCompte(valeur: string): boolean {
   return NUMERO_DE_COMPTE.test(valeur.trim())
 }
 
+// La largeur la plus grande des lignes, par une boucle : `Math.max(...lignes.map())` passe chaque ligne en argument et lève
+// (« Maximum call stack size exceeded ») au-delà de quelques dizaines de milliers de lignes — le défaut corrigé dans
+// contactsImportFichier.ts.
+function largeurDes(lignes: readonly (readonly string[])[]): number {
+  let largeur = 0
+  for (const l of lignes) if (l.length > largeur) largeur = l.length
+  return largeur
+}
+
 // La colonne des comptes est celle qui porte le PLUS de numéros de compte — pas la première qui en
 // porte un. Une colonne « numéro de pièce » peut contenir par hasard des valeurs qui en ont l'air ;
 // elle n'en portera pas sur toutes les lignes.
 function colonneDesComptes(lignes: string[][]): number {
   let meilleure = -1
   let meilleurCompte = 0
-  const largeur = Math.max(0, ...lignes.map((l) => l.length))
+  const largeur = largeurDes(lignes)
   for (let c = 0; c < largeur; c++) {
     const n = lignes.filter((l) => estNumeroDeCompte(l[c] ?? '')).length
     if (n > meilleurCompte) {
@@ -74,7 +83,7 @@ function colonneDesComptes(lignes: string[][]): number {
 // les distinguer autrement — les deux colonnes portent des nombres positifs de même nature. Un
 // en-tête reconnu tranche quand il existe (voir `colonnesParEntete`), la position sert de repli.
 function colonnesDeMontants(lignesDeCompte: string[][], colonneCompte: number): [number, number] | null {
-  const largeur = Math.max(0, ...lignesDeCompte.map((l) => l.length))
+  const largeur = largeurDes(lignesDeCompte)
   const scores: { colonne: number; n: number }[] = []
   for (let c = 0; c < largeur; c++) {
     if (c === colonneCompte) continue
@@ -113,7 +122,7 @@ function colonnesParEntete(lignes: string[][]): { debit: number; credit: number 
 // moyenne de longueur ferait gagner une colonne presque toujours vide dès que ses rares valeurs sont
 // longues (voir csv.ts).
 function colonneDuLibelle(lignesDeCompte: string[][], exclues: number[]): number {
-  const largeur = Math.max(0, ...lignesDeCompte.map((l) => l.length))
+  const largeur = largeurDes(lignesDeCompte)
   let meilleure = -1
   let meilleurCompte = 0
   for (let c = 0; c < largeur; c++) {

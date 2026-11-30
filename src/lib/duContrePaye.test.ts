@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { tirage } from '../test/encaissementsBatterie'
-import { TRANCHES_DU_RESTE, duContrePaye, rangDuJour, type EntreesDuDu, type LigneComparee } from './duContrePaye'
+import {
+  JOURS_DU_DELAI_DE_PAIEMENT, TRANCHES_DU_RESTE, dateDuRang, duContrePaye, rangDuJour, type EntreesDuDu, type LigneComparee,
+} from './duContrePaye'
+import { fenetreProposee } from './duContrePayeVue'
 
 // BOR5 : le facturé confronté au payé (src/lib/duContrePaye.ts ; conception 59, § 6). Des chiffres FABRIQUÉS, aucun dossier réel.
 
@@ -41,6 +44,12 @@ describe('le calendrier civil en entiers', () => {
     expect(rangDuJour('2000-03-01')! - rangDuJour('2000-02-28')!).toBe(2)
     expect(rangDuJour('2100-03-01')! - rangDuJour('2100-02-28')!).toBe(1)
     for (const faux of ['2026-02-29', '2026-13-01', '2026-00-10', '26-01-01', '2026-01-01T00:00:00Z', null, 20260101]) expect(rangDuJour(faux)).toBeNull()
+  })
+
+  it('rend la date d’un rang, l’inverse exact du rang, sur quatre siècles et leurs années bissextiles', () => {
+    expect(dateDuRang(0)).toBe('1970-01-01')
+    expect(dateDuRang(rangDuJour('2024-02-29')!)).toBe('2024-02-29')
+    for (let r = rangDuJour('1900-01-01')!; r <= rangDuJour('2300-12-31')!; r += 1) expect(rangDuJour(dateDuRang(r))).toBe(r)
   })
 })
 
@@ -90,7 +99,12 @@ describe('le compte courant par organisme et par part', () => {
     // Le 2 avril (hors de la fenêtre, avant la situation) ferme les 1 000 du lot du 10 février, puis 500 de celui du 30 mars :
     // 1 500 restent, seize jours avant la situation du 15 avril.
     expect(l.tranches).toEqual({ sept_jours_au_plus: 0, de_8_a_30_jours: 1_500, de_31_a_90_jours: 0, plus_de_90_jours: 0 })
-    expect(r.total).toEqual({ factureCentimes: 17_000, payeDesJourneesCentimes: 17_000, resteEstimeCentimes: 1_500, payeSansLotEnFaceCentimes: 3_000 })
+    // Aucune journée avant le 9 janvier (l'origine du 2, plus sept jours) : rien à part, le compte d'avant DUCP-Q1 inchangé.
+    expect(r.originePaye).toBe('2026-01-09')
+    expect(r.total).toEqual({
+      factureCentimes: 17_000, payeDesJourneesCentimes: 17_000, resteEstimeCentimes: 1_500, payeSansLotEnFaceCentimes: 3_000,
+      payeAPartCentimes: 0, journeesAPart: 0,
+    })
   })
 
   it('les bornes : sept jours tout juste ; un paiement sans lot hors de la fenêtre ; une journée après le jour ne paie rien', () => {
@@ -118,17 +132,19 @@ describe('le compte courant par organisme et par part', () => {
 
   it('l’origine est le plus tardif des deux débuts : un paiement d’un lot plus ancien ne ferme pas un lot de la fenêtre', () => {
     const e = ouverte(entrees([lot('2026-01-05', 1_000)], [paiement('2026-01-03', 800), paiement('2026-01-20', 1_000)]))
-    // Le payé commence le 2 janvier, le facturé le 2 janvier : origine le 2 ; le paiement du 3 précède tout lot.
+    // Le payé commence le 2 janvier, le facturé le 2 janvier : origine le 2 ; le paiement du 3, dans le délai qui suit l'origine,
+    // peut payer un lot d'avant elle : il est mis à part (DUCP-Q1 (A)), ni imputé ni « sans lot en face ».
     const r = compte(e)
     expect(r.origine).toBe('2026-01-02')
-    expect(r.lignes[0]).toMatchObject({ resteEstimeCentimes: 0, payeSansLotEnFaceCentimes: 800 })
+    expect(r.lignes[0]).toMatchObject({ resteEstimeCentimes: 0, payeSansLotEnFaceCentimes: 0, payeAPartCentimes: 800, journeesAPart: 1, payeDesJourneesCentimes: 1_800 })
     // Un payé importé depuis le 15 janvier seulement : la fenêtre doit commencer après lui.
     const tard = { ...e, paye: { ...e.paye, imports: { complete: true, lignes: [{ periode_du: '2026-01-15', periode_au: '2026-04-15' }] } } }
     expect(duContrePaye(tard)).toMatchObject({ etat: 'non_couvert', cotes: ['paye'] })
     const r2 = compte({ ...tard, fenetre: { du: '2026-01-15', au: '2026-03-31' } })
     expect(r2.origine).toBe('2026-01-15')
-    // Le lot du 5 janvier est avant l'origine : hors du compte ; le paiement du 20 n'a aucun lot en face.
-    expect(r2.lignes[0]).toMatchObject({ factureCentimes: 0, payeSansLotEnFaceCentimes: 1_000, enFace: 'paye_seul' })
+    // Le lot du 5 janvier est avant l'origine : hors du compte ; le paiement du 20, dans les sept jours qui la suivent, peut le
+    // payer : à part (DUCP-Q1 (A)), jamais « sans lot en face ».
+    expect(r2.lignes[0]).toMatchObject({ factureCentimes: 0, payeSansLotEnFaceCentimes: 0, payeAPartCentimes: 1_000, enFace: 'paye_seul' })
   })
 
   it('un lot de décembre payé en janvier : la situation, pas la fenêtre, borne le payé', () => {
@@ -141,6 +157,54 @@ describe('le compte courant par organisme et par part', () => {
     const r = compte({ ...e, fenetre: { du: '2025-12-01', au: '2025-12-30' } })
     expect(r.lignes[0]).toMatchObject({ factureCentimes: 4_000, payeDesJourneesCentimes: 0, resteEstimeCentimes: 0, payeImputeCentimes: 4_000 })
     expect(r.moisSansPaiement).toEqual(['2025-12'])
+  })
+})
+
+describe('DUCP-Q1 (A) : le payé des premiers jours du compte ne s’impute à aucun lot', () => {
+  // La démonstration de la relecture adverse du 30/11/2026 : un lot de 100 € chaque jour du 5 au 30 janvier, chaque journée
+  // comptable payant le lot de `decalage` jours plus tôt ; les premières journées paient des lots d'avant l'origine, non importés.
+  function suite(decalage: number) {
+    const jours = Array.from({ length: 26 }, (_, i) => `2026-01-${String(5 + i).padStart(2, '0')}`)
+    const e: EntreesDuDu = {
+      facture: { imports: { complete: true, lignes: [{ premier_lot_le: '2026-01-05', dernier_lot_le: '2026-01-30' }] }, totaux: { complete: true, lignes: jours.map((d) => lot(d, 10_000)) } },
+      paye: { imports: { complete: true, lignes: [{ periode_du: '2026-01-05', periode_au: '2026-01-30' }] }, paiements: { complete: true, lignes: jours.map((d) => paiement(d, 10_000)) } },
+      fenetre: { du: '2026-01-05', au: '2026-01-30' }, aujourdHui: '2026-01-31',
+    }
+    const proposee = fenetreProposee(e.facture.imports.lignes, e.paye.imports.lignes, e.aujourdHui)
+    expect(proposee).toEqual({ du: '2026-01-05', au: '2026-01-30' })
+    const vrai = decalage * 10_000 // les `decalage` derniers lots, que nulle journée importée n'a encore payés
+    return { r: compte({ ...e, fenetre: proposee! }), vrai }
+  }
+
+  it('sous la fenêtre proposée, le reste n’est plus nul : il majore le vrai, et l’écart tient dans le payé mis à part', () => {
+    expect(JOURS_DU_DELAI_DE_PAIEMENT).toBe(7)
+    const { r, vrai } = suite(3)
+    expect(vrai).toBe(30_000)
+    // Avant DUCP-Q1, le module rendait 0 : les journées du 5, 6 et 7, qui paient les lots des 2, 3 et 4, fermaient ceux du 5, 6
+    // et 7, et tout se décalait. Les journées du 5 au 11 sont mises à part (700 €) ; celles du 12 au 30 paient les lots du 5 au 23.
+    expect(r.originePaye).toBe('2026-01-12')
+    expect(r.total).toMatchObject({ resteEstimeCentimes: 70_000, payeAPartCentimes: 70_000, journeesAPart: 7, payeSansLotEnFaceCentimes: 0 })
+    // L'écart résiduel (400 €) : les lots du 5 au 8, vraiment payés les 8 à 11, par des journées mises à part. Le délai réel (trois
+    // jours) est plus court que celui du module (sept) : chaque jour de différence garde un lot ouvert. Le vrai reste est encadré.
+    expect(r.total.resteEstimeCentimes - vrai).toBe((JOURS_DU_DELAI_DE_PAIEMENT - 3) * 10_000)
+    expect(vrai).toBeGreaterThanOrEqual(r.total.resteEstimeCentimes - r.total.payeAPartCentimes)
+    expect(vrai).toBeLessThanOrEqual(r.total.resteEstimeCentimes)
+  })
+
+  it('un délai réel égal à celui du module : le reste est exact', () => {
+    const { r, vrai } = suite(JOURS_DU_DELAI_DE_PAIEMENT)
+    expect(r.total.resteEstimeCentimes).toBe(vrai)
+  })
+
+  it('le bord : une journée la veille du délai est à part, celle du jour du délai s’impute', () => {
+    const e = ouverte(entrees([lot('2026-01-02', 1_000)], [paiement('2026-01-08', 400), paiement('2026-01-09', 500)]))
+    const r = compte(e)
+    expect([r.origine, r.originePaye]).toEqual(['2026-01-02', '2026-01-09'])
+    expect(r.lignes[0]).toMatchObject({ payeAPartCentimes: 400, journeesAPart: 1, resteEstimeCentimes: 500, payeImputeCentimes: 500, payeDesJourneesCentimes: 900 })
+    // Le payé à part d'un organisme se compte au total, même quand la fenêtre choisie ne le montre pas.
+    const tard = compte({ ...e, fenetre: { du: '2026-02-01', au: '2026-03-31' } })
+    expect(tard.lignes).toEqual([])
+    expect(tard.total).toMatchObject({ payeAPartCentimes: 400, journeesAPart: 1 })
   })
 })
 
@@ -196,8 +260,10 @@ describe('une batterie tirée d’une graine : les égalités du compte tiennent
         expect(l.resteEstimeCentimes).toBeGreaterThanOrEqual(0)
         expect(l.resteEstimeCentimes).toBe(l.factureCentimes - l.payeImputeCentimes)
         expect(TRANCHES_DU_RESTE.reduce((s, t) => s + l.tranches[t], 0)).toBe(l.resteEstimeCentimes)
-        expect(l.payeImputeCentimes + l.payeSansLotEnFaceCentimes).toBeLessThanOrEqual(
+        expect(l.payeImputeCentimes + l.payeSansLotEnFaceCentimes + l.payeAPartCentimes).toBeLessThanOrEqual(
           paiements.filter((p) => p.caisse === l.caisse).reduce((s, p) => s + p.montant_centimes, 0))
+        expect(l.payeAPartCentimes).toBe(paiements.filter((p) => p.caisse === l.caisse && p.date_journee_comptable < r.originePaye)
+          .reduce((s, p) => s + p.montant_centimes, 0))
         for (const v of [l.factureCentimes, l.payeDesJourneesCentimes, l.resteEstimeCentimes, l.payeSansLotEnFaceCentimes]) expect(Number.isSafeInteger(v)).toBe(true)
       }
       // Le facturé de la fenêtre, tout entier dans les lignes.

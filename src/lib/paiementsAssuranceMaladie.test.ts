@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { decoderLeFichier, decouperLeFichier, tableauDuFichier } from './contactsImportFichier'
 import {
+  aLaFormeDUnEnTete,
   confrontationAuxPaiementsEnBase,
   genresDesColonnes,
   importAEnvoyer,
@@ -76,6 +77,18 @@ const paiement = (p: Partial<PaiementAgrege> = {}): PaiementAgrege => ({
 const importDe = (paiements: PaiementAgrege[], rejets: ImportAEnvoyer['rejets'] = { nombre: 2, montant_centimes: 1500 }): ImportAEnvoyer =>
   ({ version: 1, paiements, rejets })
 const JOUR = '2026-11-16'
+
+describe('la forme d’un en-tête : aucune cellule faite de chiffres sans lettre', () => {
+  it('un en-tête de noms ; une ligne de données (date, montant, numéro, code) ; les bords', () => {
+    expect(aLaFormeDUnEnTete(['N° facture', 'Nom du patient', 'NIR', 'Journée comptable', 'Caisse', 'Montant AMO 2026', ''])).toBe(true)
+    // Une ligne FABRIQUÉE, des valeurs manifestement fausses : le nom seul ressemblerait à un nom de colonne, pas la ligne.
+    expect(aLaFormeDUnEnTete(['F-778801', 'DUPONT-ESSAI Jeannine', '2 99 99 99 999 999 01', '02/11/2026', '691', '26,50', 'Payée'])).toBe(false)
+    for (const valeur of ['02/11/2026', '2026-11-02', '26,50', '-12.00 €', '691', '2026', '1 234,56']) expect(aLaFormeDUnEnTete(['Nom', valeur]), valeur).toBe(false)
+    expect(aLaFormeDUnEnTete([])).toBe(false)
+    expect(aLaFormeDUnEnTete(['', '  '])).toBe(false)
+    expect(aLaFormeDUnEnTete(['Écart (%)', 'Part RO'])).toBe(true)
+  })
+})
 
 describe('le drapeau et les fichiers de la migration', () => {
   it('levé, la migration dans l’export (en production depuis le 20/11/2026), son retour et son essai à côté, plus rien de préparé', () => {

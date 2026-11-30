@@ -20,7 +20,11 @@
 //     juste, sa date ne l'est pas) ; le reste et ses tranches portent ce mot.
 //   - LE COMPTE COURANT PART D'UNE ORIGINE COMMUNE, le plus tardif des deux débuts (le premier lot importé, la première journée
 //     importée), pour qu'un paiement d'un lot plus ancien ne s'impute pas à un lot de la fenêtre ; la FENÊTRE ne choisit que ce
-//     qui est montré. La SITUATION est la dernière journée comptable importée, jamais le jour : les anciennetés s'y mesurent.
+//     qui est montré. LE PAYÉ, LUI, NE S'IMPUTE QU'À PARTIR DE L'ORIGINE DÉCALÉE DU DÉLAI DE PAIEMENT (DUCP-Q1 (A), 30/11/2026) :
+//     les journées des `JOURS_DU_DELAI_DE_PAIEMENT` premiers jours du compte peuvent payer des lots d'AVANT l'origine, que rien
+//     n'importe ; imputées aux premiers lots du compte, elles décalaient tout et le reste tombait à zéro. Elles ne s'imputent à
+//     aucun lot et se rendent à part (« payé à part », montant et journées) : le reste peut en être SURESTIMÉ d'autant au plus
+//     (une journée précoce qui paie un lot du compte), jamais sous-estimé par elles ; l'écran le dit sous le reste. La SITUATION est la dernière journée comptable importée, jamais le jour : les anciennetés s'y mesurent.
 //   - LE BRUT d'un paiement (net moins régularisations) paie des factures ; les RÉGULARISATIONS (indus, trop-perçus) et les
 //     FORFAITS (aides, sommes sans facture) n'ont pas de facturé en face : ils se comptent à part, des faits, hors du reste.
 //   - LE NOMBRE DE FACTURES est un ORDRE DE GRANDEUR des deux côtés (BOR2-Q1 (A) ; NOE3) : il se montre, il ne se soustrait pas.
@@ -86,8 +90,13 @@ export interface LigneComparee {
   tranches: Record<TrancheDuReste, number>
   /** Le plus ancien lot de la fenêtre dont la règle laisse une part ouverte, ou nul. */
   plusAncienLotOuvert: string | null
-  /** Le brut des journées de la fenêtre qu'aucun lot ouvert n'attendait (un paiement d'un lot non importé, ou d'avant l'origine). */
+  /** Le brut des journées de la fenêtre qu'aucun lot ouvert n'attendait (un paiement d'un lot non importé, ou d'un lot d'avant
+   *  l'origine payé après le délai). */
   payeSansLotEnFaceCentimes: number
+  /** Le brut des journées du compte d'avant `originePaye` : il peut régler des lots d'avant l'origine, il ne s'impute à aucun lot. */
+  payeAPartCentimes: number
+  /** Le nombre de ces journées comptables. */
+  journeesAPart: number
   /** Des ordres de grandeur, jamais soustraits. */
   facturesFacturees: number
   facturesPayees: number
@@ -121,11 +130,17 @@ export type DuContrePaye =
     fenetre: { du: string; au: string }
     /** Le début du compte courant : le plus tardif des deux premiers jours importés. */
     origine: string
+    /** Le premier jour dont le payé s'impute : l'origine plus `JOURS_DU_DELAI_DE_PAIEMENT` (DUCP-Q1 (A)). */
+    originePaye: string
     /** La dernière journée comptable importée (au plus le jour) : les anciennetés s'y mesurent. */
     situationAu: string
     joursDepuisLaSituation: number
     lignes: LigneComparee[]
-    total: { factureCentimes: number; payeDesJourneesCentimes: number; resteEstimeCentimes: number; payeSansLotEnFaceCentimes: number }
+    total: {
+      factureCentimes: number; payeDesJourneesCentimes: number; resteEstimeCentimes: number; payeSansLotEnFaceCentimes: number
+      /** Sur tous les organismes comparés, montrés ou non sous la fenêtre. */
+      payeAPartCentimes: number; journeesAPart: number
+    }
     nonComparables: LigneNonComparable[]
     /** Des journées de la fenêtre, sans facturé en face : les forfaits (positifs) et les régularisations (négatives ou nulles). */
     horsFacture: { forfaitsCentimes: number; regularisationsCentimes: number }
@@ -155,10 +170,30 @@ export function rangDuJour(date: unknown): number | null {
   return ere * 146097 + jourDeLEre - 719468
 }
 
+/** La date civile AAAA-MM-JJ d'un rang (l'inverse de `rangDuJour`, « civil from days »). */
+export function dateDuRang(rang: number): string {
+  const z = rang + 719468
+  const ere = Math.floor(z / 146097)
+  const jourDeLEre = z - ere * 146097
+  const anDeLEre = Math.floor((jourDeLEre - Math.floor(jourDeLEre / 1460) + Math.floor(jourDeLEre / 36524) - Math.floor(jourDeLEre / 146096)) / 365)
+  const jourDeLAn = jourDeLEre - (365 * anDeLEre + Math.floor(anDeLEre / 4) - Math.floor(anDeLEre / 100))
+  const mp = Math.floor((5 * jourDeLAn + 2) / 153)
+  const jour = jourDeLAn - Math.floor((153 * mp + 2) / 5) + 1
+  const mois = mp < 10 ? mp + 3 : mp - 9
+  const annee = anDeLEre + ere * 400 + (mois <= 2 ? 1 : 0)
+  return `${String(annee).padStart(4, '0')}-${String(mois).padStart(2, '0')}-${String(jour).padStart(2, '0')}`
+}
+
 const entier = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n)
 
+/** Le délai de paiement, en jours CIVILS : celui de la première tranche (« sept jours au plus »), le seul que ce module tient.
+ *  `JOURS_APRES_LA_JOURNEE` (lib/rapprochementAssuranceMaladie.ts, cinq jours) mesure autre chose — de la journée comptable au
+ *  crédit du relevé — et ce module pur n'importe que des types. Les sept jours OUVRÉS de D. 161-13-3 en font au moins neuf
+ *  civils : un lot d'avant l'origine payé plus tard que sept jours civils s'impute encore (DUCP-Q1 (A), dit au rapport). */
+export const JOURS_DU_DELAI_DE_PAIEMENT = 7
+
 function trancheDe(age: number): TrancheDuReste {
-  if (age <= 7) return 'sept_jours_au_plus'
+  if (age <= JOURS_DU_DELAI_DE_PAIEMENT) return 'sept_jours_au_plus'
   if (age <= 30) return 'de_8_a_30_jours'
   if (age <= 90) return 'de_31_a_90_jours'
   return 'plus_de_90_jours'
@@ -186,8 +221,10 @@ interface CompteDUnOrganisme {
   /** Facturé par date de création, sommé sur les imports. */
   lots: Map<string, number>
   facturesFacturees: number
-  /** Le brut par journée comptable. */
+  /** Le brut par journée comptable, à partir de `originePaye`. */
   paiements: Map<string, number>
+  /** Le brut des journées du compte d'avant `originePaye`, qui ne s'impute à aucun lot. */
+  aPart: Map<string, number>
   facturesPayees: number
 }
 
@@ -231,6 +268,8 @@ export function duContrePaye(entrees: EntreesDuDu): DuContrePaye {
   const origine = etendues.facture.du > etendues.paye.du ? etendues.facture.du : etendues.paye.du
   const situationAu = etendues.paye.au < aujourdHui ? etendues.paye.au : aujourdHui
   const rangSituation = rangDuJour(situationAu) as number
+  const rangOriginePaye = (rangDuJour(origine) as number) + JOURS_DU_DELAI_DE_PAIEMENT
+  const originePaye = dateDuRang(rangOriginePaye)
   const dansLaFenetre = (d: string) => d >= fenetre.du && d <= fenetre.au
   const dansLeCompte = (d: string) => d >= origine && d <= situationAu
 
@@ -240,7 +279,7 @@ export function duContrePaye(entrees: EntreesDuDu): DuContrePaye {
     const cle = cleDOrganisme(regime, caisse)
     let o = organismes.get(cle)
     if (o === undefined) {
-      o = { regime, caisse, lots: new Map(), facturesFacturees: 0, paiements: new Map(), facturesPayees: 0 }
+      o = { regime, caisse, lots: new Map(), facturesFacturees: 0, paiements: new Map(), aPart: new Map(), facturesPayees: 0 }
       organismes.set(cle, o)
     }
     return o
@@ -283,18 +322,20 @@ export function duContrePaye(entrees: EntreesDuDu): DuContrePaye {
     }
     if (!dansLeCompte(d)) continue
     const o = organisme(p.regime, p.caisse)
-    o.paiements.set(d, (o.paiements.get(d) ?? 0) + brut)
+    const journees = d < originePaye ? o.aPart : o.paiements
+    journees.set(d, (journees.get(d) ?? 0) + brut)
     if (dansLaFenetre(d)) o.facturesPayees += p.nombre_de_factures
   }
 
   const lignes: LigneComparee[] = []
   const nonComparables: LigneNonComparable[] = []
+  const aPart = { payeAPartCentimes: 0, journeesAPart: 0 }
   const ordonnes = [...organismes.values()].sort((a, b) => a.regime - b.regime || a.caisse - b.caisse)
   for (const o of ordonnes) {
     const lotsDuCompte = [...o.lots.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     const sommeFenetre = (m: Map<string, number>) => [...m.entries()].filter(([d]) => dansLaFenetre(d)).reduce((s, [, v]) => s + v, 0)
     const factureCentimes = sommeFenetre(o.lots)
-    const payeDesJourneesCentimes = sommeFenetre(o.paiements)
+    const payeDesJourneesCentimes = sommeFenetre(o.paiements) + sommeFenetre(o.aPart)
     if (lotsDuCompte.some(([, montant]) => montant < 0)) {
       nonComparables.push({ part: 'obligatoire', regime: o.regime, caisse: o.caisse, raison: 'avoir_dans_le_facture', factureCentimes, payeDesJourneesCentimes })
       continue
@@ -321,12 +362,16 @@ export function duContrePaye(entrees: EntreesDuDu): DuContrePaye {
       tranches[trancheDe(rangSituation - (rangDuJour(lot.date) as number))] += lot.reste
       plusAncienLotOuvert ??= lot.date
     }
+    const payeAPartCentimes = [...o.aPart.values()].reduce((s, v) => s + v, 0)
+    aPart.payeAPartCentimes += payeAPartCentimes
+    aPart.journeesAPart += o.aPart.size
     if (factureCentimes === 0 && payeDesJourneesCentimes === 0 && o.facturesFacturees === 0 && o.facturesPayees === 0) continue
     lignes.push({
       part: 'obligatoire', regime: o.regime, caisse: o.caisse,
-      enFace: o.lots.size === 0 ? 'paye_seul' : o.paiements.size === 0 ? 'facture_seul' : 'les_deux',
+      enFace: o.lots.size === 0 ? 'paye_seul' : o.paiements.size === 0 && o.aPart.size === 0 ? 'facture_seul' : 'les_deux',
       factureCentimes, payeDesJourneesCentimes, payeImputeCentimes: factureCentimes - resteEstimeCentimes, resteEstimeCentimes,
-      tranches, plusAncienLotOuvert, payeSansLotEnFaceCentimes, facturesFacturees: o.facturesFacturees, facturesPayees: o.facturesPayees,
+      tranches, plusAncienLotOuvert, payeSansLotEnFaceCentimes, payeAPartCentimes, journeesAPart: o.aPart.size,
+      facturesFacturees: o.facturesFacturees, facturesPayees: o.facturesPayees,
     })
   }
   nonComparables.push(...[...sansOrganisme.values()])
@@ -342,11 +387,11 @@ export function duContrePaye(entrees: EntreesDuDu): DuContrePaye {
   const somme = (cle: 'factureCentimes' | 'payeDesJourneesCentimes' | 'resteEstimeCentimes' | 'payeSansLotEnFaceCentimes') =>
     lignes.reduce((s, l) => s + l[cle], 0)
   return {
-    etat: 'compte', fenetre: { du: fenetre.du, au: fenetre.au }, origine, situationAu, joursDepuisLaSituation: jour - rangSituation,
+    etat: 'compte', fenetre: { du: fenetre.du, au: fenetre.au }, origine, originePaye, situationAu, joursDepuisLaSituation: jour - rangSituation,
     lignes,
     total: {
       factureCentimes: somme('factureCentimes'), payeDesJourneesCentimes: somme('payeDesJourneesCentimes'),
-      resteEstimeCentimes: somme('resteEstimeCentimes'), payeSansLotEnFaceCentimes: somme('payeSansLotEnFaceCentimes'),
+      resteEstimeCentimes: somme('resteEstimeCentimes'), payeSansLotEnFaceCentimes: somme('payeSansLotEnFaceCentimes'), ...aPart,
     },
     nonComparables, horsFacture,
     moisSansLot: mois.filter((m) => !moisAvecLot.has(m)),

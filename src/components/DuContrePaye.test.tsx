@@ -101,6 +101,10 @@ describe('ce que l’assurance maladie doit, à l’écran du cabinet', () => {
     expect(tableau.textContent).toContain('CPAM, caisse 349')
     expect(tableau.textContent?.replace(/\s/g, ' ')).toMatch(/40,00 €/)
     expect(texte()).toContain('Situation au 10/04/2026')
+    // DUCP-Q1 (A) : la journée du 9 mars, dans les sept jours qui suivent l'origine du 5, peut payer le lot du 2 : à part, dit.
+    expect(texte().replace(/\s/g, ' ')).toContain('Payé pouvant régler des lots d’avant l’origine : 100,00 € sur 1 journée comptable, '
+      + 'du 05/03/2026 au 11/03/2026 (les 7 premiers jours des imports communs). Il ne s’impute à aucun lot : le reste estimé peut en être '
+      + 'surestimé d’autant au plus.')
     expect(texte()).not.toMatch(/impay/i)
     fireEvent.change(du, { target: { value: '2026-03-01' } })
     expect(texte()).toContain('Rien n’est confronté sur cette fenêtre : les bordereaux et les paiements NOEMIE ne la couvrent pas.')

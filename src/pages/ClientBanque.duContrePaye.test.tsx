@@ -166,6 +166,8 @@ describe('« Ma banque » : ce que l’assurance maladie te doit (DU-Q3)', () =>
     expect(t).toContain('Lots créés du 05/03/2026 au 30/03/2026, la période que tes bordereaux et tes paiements importés couvrent ensemble.')
     expect(within(section).getByRole('table').textContent).toContain('CPAM, caisse 349')
     expect(t).toMatch(/40,00 €/)
+    // DUCP-Q1 (A) : la journée du 9 mars, dans les sept jours qui suivent l'origine, se dit à part, sous le reste, au client aussi.
+    expect(t.replace(/\s/g, ' ')).toContain('Payé pouvant régler des lots d’avant l’origine : 100,00 € sur 1 journée comptable, du 05/03/2026 au 11/03/2026')
     expect(within(section).queryAllByRole('button')).toEqual([])
     expect(section.querySelectorAll('input, select, textarea')).toHaveLength(0)
     expect(motsDuCabinet(t)).toEqual([])
