@@ -74,6 +74,13 @@ saut de ligne final, la boucle shell en pose un. Sans lui les deux empreintes di
 on conclut à une dérive qui n'existe pas — ce qui est la pire issue possible pour un contrôle, parce
 qu'on cesse alors de le croire. Vérifié en s'y faisant prendre.
 
+**Une seule forme sert dans tout ce fichier, celle-ci** : l'agrégat de la requête ci-dessus (`string_agg(… order by version)`,
+sans saut de ligne final) et la boucle shell qui en retire le saut de ligne final par `head -c -1`, sur les fichiers triés par nom. C'est celle des valeurs relevées en
+production et sur les répliques (170 à 272 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
+`md5sum`, ou `md5(string_agg(…) || E'\n')` côté base — est tout aussi cohérente d'un côté à l'autre, et rend une AUTRE valeur
+(`e0bc3dfdf2af339129674a79a776c38e` à 269 fichiers, `98e4daae449cf2bb8deb557d3eeebd1d` à 272) : aucun paragraphe ne l'emploie, et
+une valeur de cette forme ne se compare jamais à celles d'ici.
+
 Les deux empreintes égales ⇒ aucune dérive, et on n'a lu que deux chaînes. Elles diffèrent ⇒ on
 déroule la comparaison ligne à ligne ci-dessus pour savoir LAQUELLE a bougé.
 
@@ -1130,7 +1137,7 @@ sans registre dans `importer_factures_assurance_maladie` (aucun objet neuf). Pr�
 `dca9826d0857e6785a1fd757e5b3aeef`, `b3c4eabd2924a6337acd0daadc0f02ba` et `c9e690fb83de121b101c30236cc0729c`, sans le saut de ligne final, celles que la session a relevées sur les lignes d'historique.
 Aucune ne touche une table du socle au-delà d'une colonne et d'un déclencheur (`dossiers`, `pieces`, `informations_dossier`,
 `vehicules`, `emprunts`) : l'inventaire les compte, le socle reste. Les trois contrôles attendus dans le dépôt : la dérive, 272
-fichiers, `98e4daae449cf2bb8deb557d3eeebd1d` ; l'inventaire, 3 632 objets, `e7629a93f11374d741d29c0d77294ffa` (quatorze de plus que
+fichiers, `ffea50a5017bc7e927a8e38faf3483bf` ; l'inventaire, 3 632 objets, `e7629a93f11374d741d29c0d77294ffa` (quatorze de plus que
 269 : six pour les purges, huit pour la version tenue ; la fonction remplacée ne change aucun nom) ; le socle, 85 instructions, `585debf740c5f74f4e2669a0d4ebcc9c` (inchangé).
 Leurs retours restent dans `supabase/preparees/retour/` (HISTORIQUE.md, « RGPD5, VERS-Q1 ET RGPD5Q1-Q1 EN PRODUCTION (270 À 272) »).
 

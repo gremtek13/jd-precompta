@@ -143,7 +143,7 @@ const volet = (debut: string) => {
 }
 
 async function ouvrir() {
-  render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" />)
+  render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
   await screen.findByText('client@exemple.fr')
 }
 
@@ -287,7 +287,7 @@ describe('« Droits changés » — la trace lue en partie, refusée ou rompue',
 
   it('la liste des accès non lue : l’accès de la trace n’est pas dit « retiré », et le vide ne se dit pas', async () => {
     faux.accesRefuses = true
-    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" />)
+    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
     await screen.findAllByText(/Accès absent de la liste lue/, { selector: 'summary' })
     expect(screen.queryByText(/Accès retiré/)).toBeNull()
     expect(screen.queryByText(/aucun changement/i)).toBeNull()
@@ -296,7 +296,7 @@ describe('« Droits changés » — la trace lue en partie, refusée ou rompue',
   it('un dossier dont rien n’a changé, trace lue en entier, le dit une fois', async () => {
     faux.trace = []
     faux.acces = []
-    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" />)
+    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
     await screen.findByText('Aucun changement de droits tracé pour ce dossier.')
   })
 })

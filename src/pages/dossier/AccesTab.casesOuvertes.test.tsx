@@ -98,7 +98,7 @@ describe('AccesTab — la phrase des cases, les deux étapes en base', () => {
       acces({ id: 'm1', dossier_id: 'd1', email: 'client@exemple.fr', droit_ventes: true }),
       acces({ id: 'm2', dossier_id: 'd2', email: 'autre@exemple.fr' }),
     ]
-    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" />)
+    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
     // La lecture revenue : l'accès du dossier, et lui seul.
     await screen.findByText('client@exemple.fr')
     expect(screen.queryByText('autre@exemple.fr')).toBeNull()

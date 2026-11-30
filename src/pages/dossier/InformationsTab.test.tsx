@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import InformationsTab from './InformationsTab'
 import {
   CAPITAL_ILLISIBLE, IDENTITE_NON_ENREGISTREE, PHRASE_IDENTITE_LEGALE, PHRASE_IDENTITE_LEGALE_FIGEE, PHRASE_IDENTITE_LEGALE_NON_LUE, RAISON_DENOMINATION_EI,
@@ -30,6 +30,9 @@ const faux = vi.hoisted(() => ({
   paiementsAssuranceMaladie: false,
   // Ce que la lecture des imports rend (NOE4Q1-Q2 (A)) : `null`, pas revenue.
   paiementsLus: null as unknown,
+  // Ce que la lecture d'un import du facturé rend (PURGE-Q1 (A)) : vrai seulement d'une ligne lue ; et le module qu'elle a reçu.
+  factureLu: false,
+  facturesDemandees: [] as { dossierId: string; actif: boolean }[],
   bilan: { demandes: 0, retires: 0, echecs: [] as unknown[], inventaireIncomplet: false },
   message: '',
   navigations: [] as string[],
@@ -96,6 +99,12 @@ vi.mock('../../lib/paiementsAssuranceMaladie', async (original) => ({
 }))
 vi.mock('../../lib/lecturePaiementsAssuranceMaladie', () => ({
   useLesPaiementsAssuranceMaladie: () => ({ lu: faux.paiementsLus, relire: async () => {} }),
+}))
+vi.mock('../../lib/lectureDuFactureAssuranceMaladie', () => ({
+  useUnImportDuFacture: (dossierId: string, actif: boolean) => {
+    faux.facturesDemandees.push({ dossierId, actif })
+    return actif && faux.factureLu
+  },
 }))
 vi.mock('../../lib/informationsDossier', () => ({
   chargerInformationsDossier: () => { faux.lecturesInformations += 1; return Promise.resolve(faux.lecture) },
@@ -624,6 +633,48 @@ describe('la phrase des paiements de l’assurance maladie (NOE4-Q1 (C)) : au ca
       faux.paiementsAssuranceMaladie = false
       faux.paiementsLus = null
     }
+  })
+})
+
+describe('la purge des empreintes suit aussi un import du facturé lu (PURGE-Q1 (A))', () => {
+  afterEach(() => {
+    faux.paiementsAssuranceMaladie = false
+    faux.factureLu = false
+    faux.facturesDemandees = []
+  })
+
+  it('hors de la santé, un import du facturé lu : les empreintes sont offertes, la phrase de la section des paiements ne dit rien de plus', async () => {
+    faux.paiementsAssuranceMaladie = true
+    faux.factureLu = true
+    monter(undefined, { dossierCodeNaf: '69.20Z' })
+    expect(await screen.findByText('Purge des empreintes — d1')).toBeTruthy()
+    expect(screen.getByText('Purge des conversations — d1')).toBeTruthy()
+    const carte = screen.getByRole('heading', { name: 'Paiements de l’assurance maladie' }).closest('.card') as HTMLElement
+    expect(within(carte).getByText(/n’est pas offerte : le code NAF du dossier \(69\.20Z\)/)).toBeTruthy()
+  })
+
+  it('hors de la santé, aucun import du facturé lu (pas lu, refusé ou partiel sans ligne : faux) : pas d’empreintes', async () => {
+    faux.paiementsAssuranceMaladie = true
+    faux.factureLu = false
+    monter(undefined, { dossierCodeNaf: '69.20Z' })
+    expect(await screen.findByText('Purge des conversations — d1')).toBeTruthy()
+    expect(screen.queryByText(/Purge des empreintes/)).toBeNull()
+  })
+
+  it('le module fermé : l’import du facturé ne rouvre rien, et rien ne se lit pour lui ; la lecture porte le dossier de l’onglet', async () => {
+    faux.paiementsAssuranceMaladie = true
+    faux.factureLu = true
+    monter(undefined, { dossierCodeNaf: '69.20Z' }, ['assistant'])
+    expect(await screen.findByText('Purge des conversations — d1')).toBeTruthy()
+    expect(screen.queryByText(/Purge des empreintes/)).toBeNull()
+    expect(faux.facturesDemandees.every((d) => d.dossierId === 'd1' && d.actif === false)).toBe(true)
+  })
+
+  it('un code de santé offre toujours les empreintes, sans import du facturé', async () => {
+    faux.paiementsAssuranceMaladie = true
+    faux.factureLu = false
+    monter(undefined, { dossierCodeNaf: '86.90D' })
+    expect(await screen.findByText('Purge des empreintes — d1')).toBeTruthy()
   })
 })
 

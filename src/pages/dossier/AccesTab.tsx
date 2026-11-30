@@ -62,7 +62,19 @@ const COLONNES_DES_ACCES = (TROIS_CASES_EXPORTEES
 type AccesLu = Pick<Membership, 'id' | 'user_id' | 'email' | 'droit_ventes' | 'droit_banque' | 'droit_caisse' | 'droit_comptes'
   | 'droit_achats' | 'droit_frais' | 'droit_documents'>
 
-export default function AccesTab({ dossierId, dossierNom, codeEmail }: { dossierId: string; dossierNom: string; codeEmail: string | null }) {
+export default function AccesTab({
+  dossierId, dossierNom, codeEmail, versionDuDossier, onNatureUpdated, onDossierARelire,
+}: {
+  dossierId: string
+  dossierNom: string
+  codeEmail: string | null
+  // VERS2-Q1 (A), 30/11/2026 : la version du dossier que la PAGE a lue. « Enregistrer la nature » la retient, rend à la page celle
+  // que la base pose (`onNatureUpdated`, avec la nature gardée) et, quand rien n'est écrit ou que la version rendue manque, lui
+  // demande de relire le dossier (`onDossierARelire`) : le geste suivant d'un autre onglet part de la version tenue.
+  versionDuDossier: string | null
+  onNatureUpdated: (dossierEcrit: string, categorieId: string | null, version: string | null) => void
+  onDossierARelire: () => void
+}) {
   // LES MODULES DU CABINET (conception 56, OPT3) : une case ne s'offre que si son module est ouvert (`MODULE_DE_LA_CASE`) ;
   // cochée, elle reste en base (§ 3.3), et la confirmation du retrait d'un accès la nomme toujours (`DOMAINES`). Le drapeau
   // baissé : toutes les cases d'hier.
@@ -396,7 +408,16 @@ export default function AccesTab({ dossierId, dossierNom, codeEmail }: { dossier
     setNatureEnCours(true)
     setAvisNature(null)
     try {
-      const ecrite = await fixerLaNatureDesRecettes(dossierId, categorieId)
+      const ecrite = await fixerLaNatureDesRecettes(dossierId, categorieId, versionDuDossier)
+      // Écrite : la page garde la nature et la version rendues (sans version rendue, elle relit le dossier plutôt que d'en garder
+      // une que la base a remplacée). Refusée ou écartée sans ligne : rien n'a changé, et si la base n'a rien dit, le dossier a
+      // peut-être changé depuis sa lecture — la page le relit.
+      if (ecrite.ecrite) {
+        onNatureUpdated(dossierId, ecrite.categorieId, ecrite.version)
+        if (ecrite.version === null) onDossierARelire()
+      } else if (ecrite.refus === null) {
+        onDossierARelire()
+      }
       setAvisNature(ecrite.ecrite
         ? { ok: true, texte: ecrite.categorieId === null ? 'La nature des recettes du client est retirée.' : 'La nature des recettes du client est enregistrée.' }
         : { ok: false, texte: `La nature n’a pas été enregistrée : ${ecrite.refus ?? NATURE_NON_ENREGISTREE}` })

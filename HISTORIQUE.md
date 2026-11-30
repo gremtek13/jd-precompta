@@ -56130,3 +56130,15 @@ et, sous `banc-honoraires`, le cabinet désigné sur d1, une lettre résiliée a
 `honoraires/jours-apres-la-fin`) avant `ereporting/*`. Un défaut à 390 px : le nom du fichier téléchargé, dans la carte de la sauvegarde et dans le rappel de la zone dangereuse,
 sortait du panneau (9 et 22 px) ; il porte `.nom-fichier`. Le bouton « Facturer » collait au repli « Déjà facturé » : `details + .field-row.aligne-bas` (index.css).
 Captures lues à 1440 et 390 px : les boutons passent à la ligne, aucun montant coupé. Rien d'autre à corriger.
+### 30/11/2026 — VERS2-Q1 (A), PURGE-Q1 (A) ET LA DÉRIVE D'UNE SEULE FORME (TROIS PETITS LOTS, SANS MIGRATION)
+
+(Agent dev ; le cabinet a demandé d'avancer en autonomie le 30/11/2026 : les trois lots suivent les recommandations.) VERS2-Q1 (A) : « Enregistrer la nature »
+de l'onglet Accès (`fixerLaNatureDesRecettes`) retient `updated_at` de la version que la page a lue (`versionDuDossier`, nouvelle prop) et rend la nature gardée
+et la version posée (`onNatureUpdated`, que `DossierDetail` fusionne par `modifierDossier`) ; sans ligne rendue — dossier changé depuis, ou refusé sans mot — ou sans
+version rendue, la page relit le dossier (`onDossierARelire`) ; un refus de la base ne demande rien. Le geste suivant d'un autre onglet passe donc du premier coup
+(`DossierDetail.test.tsx`, la profession détectée ensuite, rouge sans la fusion). Compteur : `retenirLaVersionLue` de `ecrituresVerifiees.test.ts`, de 13 à 14.
+PURGE-Q1 (A) : la purge des empreintes (Informations) se montre aussi dès qu'un import du FACTURÉ du dossier est lu, quel que soit le code NAF, sous `estOuvert('assurance_maladie')`
+(`useUnImportDuFacture`, une ligne par `unImportDuFactureLu`, gardée avec le dossier ; pas lu, refusé, partiel sans ligne : faux, le côté fermé). La phrase de la section des paiements ne change pas.
+Dérive : la forme du raccourci du README (agrégat sans saut de ligne final, `head -c -1`) est celle de toutes les valeurs relevées (170 à 269, et 272 sur la réplique) ; `98e4daae…` à 272
+était l'AUTRE forme (la boucle passée telle quelle à `md5sum`), qui donne `e0bc3dfd…` à 269. Le README garde la première (272 : `ffea50a5017bc7e927a8e38faf3483bf`), dit l'autre une fois, et l'entrée
+du 30/11/2026 qui attendait `98e4daae…` à 272 se lit avec cette ligne.

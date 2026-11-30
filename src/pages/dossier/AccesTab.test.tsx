@@ -208,7 +208,7 @@ vi.mock('../../components/DeuxFacteursDesComptes', () => ({
 }))
 
 function monter() {
-  return render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" />)
+  return render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
 }
 
 // Un mot de passe initial qui suit la règle du projet (lib/recuperationMotDePasse.ts) : sans elle, le formulaire refuse
@@ -448,7 +448,7 @@ describe('retirer un accès client : on demande avant, on dit après', () => {
 })
 
 async function monterFormulaireRempli() {
-  render(<AccesTab dossierId="d1" dossierNom="Dossier Test" codeEmail={null} />)
+  render(<AccesTab dossierId="d1" dossierNom="Dossier Test" codeEmail={null} versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
   // Champs requis (HTML `required`) : jsdom bloque la soumission d'un formulaire tant qu'ils sont
   // vides, donc sans ça le clic n'atteindrait jamais `handleCreateAccess`.
   await act(async () => {

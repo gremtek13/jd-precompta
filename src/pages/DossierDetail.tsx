@@ -660,7 +660,20 @@ function PageDuDossier() {
               />
             )}
             {tab === 'virements' && modele && <VirementsTab dossierId={id} modele={modele} />}
-            {tab === 'acces' && <AccesTab dossierId={id} dossierNom={dossier?.nom ?? ''} codeEmail={dossier?.code_email ?? null} />}
+            {tab === 'acces' && (
+              <AccesTab
+                dossierId={id}
+                dossierNom={dossier?.nom ?? ''}
+                codeEmail={dossier?.code_email ?? null}
+                // VERS2-Q1 (A) : la nature des recettes retient la version lue de la page et lui rend celle que la base pose.
+                versionDuDossier={dossier?.updated_at ?? null}
+                onNatureUpdated={(dossierEcrit, categorieId, version) => modifierDossier(
+                  dossierEcrit,
+                  version === null ? { categorie_recettes_client: categorieId } : { categorie_recettes_client: categorieId, updated_at: version },
+                )}
+                onDossierARelire={relireLeDossier}
+              />
+            )}
           </AnneeProvider>
         </ExercicesValidesProvider>
       )}
