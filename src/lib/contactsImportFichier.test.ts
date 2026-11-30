@@ -192,6 +192,18 @@ describe('l’en-tête et les colonnes', () => {
   it('aucune ligne : aucune colonne', () => {
     expect(tableauDuFichier([], true)).toEqual({ colonnes: [], lignes: [] })
   })
+
+  // Relecture adverse du 30/11/2026 : la largeur se prenait par `Math.max(0, ...lignes)`, un appel à autant d'arguments que
+  // de lignes, qui lève « Maximum call stack size exceeded » au-delà de quelques centaines de milliers (un CSV de paiements de
+  // 9 Mo, sous la borne de 10 Mo, en porte 400 000) : levée dans un `useMemo` de la fenêtre d'import, l'erreur démontait
+  // l'application entière. La plus longue ligne qui dit la largeur est la dernière, pour qu'un calcul qui l'ignorerait se voie.
+  it('un fichier de 400 000 lignes se met en tableau sans lever, sa largeur prise de sa ligne la plus longue', () => {
+    const beaucoup: { ligne: number; cellules: string[] }[] = Array.from({ length: 400_000 }, (_, i) => ({ ligne: i + 1, cellules: ['a', 'b'] }))
+    beaucoup.push({ ligne: 400_001, cellules: ['a', 'b', 'c'] })
+    const tableau = tableauDuFichier(beaucoup, false)
+    expect(tableau.colonnes).toEqual(['Colonne 1', 'Colonne 2', 'Colonne 3'])
+    expect(tableau.lignes).toHaveLength(400_001)
+  })
 })
 
 describe('la correspondance des colonnes', () => {

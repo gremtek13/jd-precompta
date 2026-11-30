@@ -56205,3 +56205,18 @@ marquée, la case, « texte lu » replié et la pièce relue (`PiecesTab.test.ts
 (`EcrituresTab.test.tsx`), le modèle qui garde son identité puis change avec le dossier (`DossierDetail.test.tsx`) — chacun vire au rouge
 sous sa mutation ; le scanner des tris lit la forme `useMemo(() => trierLignes(…))`. Restent : la fiche (le montage de `FichePiece`, ses
 listes d'options, les lectures du faux Supabase), le tri de Justificatifs (deux cents lignes neuves à monter). Question : CHARGE2-Q2.
+
+### 30/11/2026 — LA RELECTURE ADVERSE DU CHEMIN DE L'ASSURANCE MALADIE (NOE, BOR, ASSOCIATION, DÛ CONTRE PAYÉ)
+
+(Agent architecte ; sans migration, sans outil de la base, rien déployé ; une copie de la réplique 272, supprimée à la fin.)
+Relus : les douze modules du chemin, les deux sections d'import, l'association de l'onglet Banque, les migrations 246 à 249, 262,
+266, 270 et 272. Aucune donnée de patient ne sort du fichier par un chemin écrit : les refus et les écarts ne citent que des rangs
+et des codes, une colonne mal choisie écarte la part sans sa valeur. Un défaut de MODULE corrigé, son test rouge avant : la
+largeur d'un CSV se prenait par `Math.max(0, ...lignes)` (`tableauDuFichier`, partagé avec l'import des clients), qui lève
+« Maximum call stack size exceeded » dès 200 000 lignes — 9 Mo, sous la borne de 10 Mo, en portent 400 000 —, au rendu de la
+fenêtre d'import, et l'erreur démontait l'application ; une boucle la remplace. Pour le cabinet (fiches) : la base refuse un
+import dont une journée déjà en base AUX MÊMES CHIFFRES tombe dans un exercice validé, alors qu'elle la passerait (essai sur la
+copie : décembre identique et un janvier neuf, refusés ; janvier seul, accepté) ; sous la fenêtre proposée, le dû contre le payé
+impute aux premiers lots les paiements des lots d'avant l'origine (le reste estimé dit 0 € quand 300 € restent dus). Mineurs, dits
+au rapport : la lecture de l'aperçu refaite à chaque rendu (près d'une seconde à 400 000 lignes), la première ligne de données
+montrée comme en-tête quand le fichier n'en a pas, aucun montant par facture jugé invraisemblable.

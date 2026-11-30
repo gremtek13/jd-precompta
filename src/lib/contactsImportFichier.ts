@@ -253,7 +253,10 @@ export interface TableauDuFichier {
 export function tableauDuFichier(enregistrements: readonly EnregistrementDuFichier[], enTete: boolean): TableauDuFichier {
   const entete = enTete ? enregistrements[0] : undefined
   const lignes = enTete ? enregistrements.slice(1) : [...enregistrements]
-  const largeur = Math.max(0, ...enregistrements.map((e) => e.cellules.length))
+  // Une boucle, jamais `Math.max(...lignes)` : un appel à un argument par ligne lève au-delà de quelques centaines de milliers
+  // de lignes (un CSV sous la borne de 10 Mo en porte autant), et l'erreur, levée au rendu, démontait l'application.
+  let largeur = 0
+  for (const e of enregistrements) if (e.cellules.length > largeur) largeur = e.cellules.length
   const colonnes = Array.from({ length: largeur }, (_, i) => {
     const nom = entete ? sansBlancsAuxBords(entete.cellules[i] ?? '') : ''
     return nom === '' ? `Colonne ${i + 1}` : nom
