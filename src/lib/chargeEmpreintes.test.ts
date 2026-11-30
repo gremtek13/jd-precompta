@@ -175,6 +175,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
     etatsDesVentesAEcrire: empreinte(etats(sansLesVentes, [])),
     etatsDesVentesAReecrire: empreinte([etats(decales, []), etats(decales, [ANNEE - 1])]),
     pisteAudit: empreinte(pisteAudit(brouillon, a.pieces, a.lignes, [], {
+      ouverture: null,
       immobilisations: a.immobilisations, factures: a.pieces, vehicules: [], caisse: operationsDeCaisse, plan: PLAN, banques: BANQUES,
       ventes: { ecritures: a.compositionDesVentes, factures: a.factures, encaissements: a.encaissements, exemplaires: [], transmissions: [], piecesCitees: AUCUNE_PIECE_CITEE },
       ecrituresLibres: a.libres,

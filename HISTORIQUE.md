@@ -56220,3 +56220,21 @@ copie : décembre identique et un janvier neuf, refusés ; janvier seul, accept�
 impute aux premiers lots les paiements des lots d'avant l'origine (le reste estimé dit 0 € quand 300 € restent dus). Mineurs, dits
 au rapport : la lecture de l'aperçu refaite à chaque rendu (près d'une seconde à 400 000 lignes), la première ligne de données
 montrée comme en-tête quand le fichier n'en a pas, aucun montant par facture jugé invraisemblable.
+
+### 30/11/2026 — LA RÉPÉTITION D'UNE ANNÉE, TROISIÈME PASSE : UNE ANNÉE TIRÉE, DES INVARIANTS CROISÉS (MVP-D6)
+
+**Fait** (agent architecte, sans migration ni déploiement). `src/test/repetitionTiree.ts` tire d'une graine (`tirage`) l'année 2025
+d'un praticien de santé BNC en trésorerie, exonéré, basculé : achats, une note de frais de juin remboursée en virement personnel et une
+de décembre jamais remboursée en 2025, une facture de décembre 2024 payée le 3 janvier, l'appareil immobilisé et un bien REPRIS sans
+pièce, l'Urssaf (une échéance payée du compte personnel, une régularisation datée), la CARPIMKO, un emprunt et ses douze échéances,
+les journées de l'assurance maladie associées à leurs crédits, la caisse, douze relevés mensuels (onze CSV, juin en OFX, mars importé
+deux fois). `src/lib/repetitionDUneAnnee3.test.ts` (deux graines, 0,6 s) n'écrit aucun attendu : l'import entier et chaque contrôle
+qui boucle, une issue par mouvement, le 512 = le relevé = le dernier solde imprimé, AA = crédits classés en recettes + encaissements +
+caisse, chaque pièce comptée une fois son montant, la concordance, la validation sans réserve, le FEC équilibré par écriture et par
+journal et son 512 = le relevé, la piste sans manque, l'instantané relu = la 2035 recalculée, la demande de validation complète, les
+entrées permutées et les fuseaux d'Auckland et de New York (le décalage vérifié) sans effet ; huit gestes retirés, chacun dit.
+**Deux défauts trouvés et corrigés.** La note de frais de l'exploitant sans mouvement (jamais remboursée, ou l'an suivant) était une
+**erreur** « montant suspect » de la Vue d'ensemble et une « pièce sans mouvement » de Banque, contre L1 : écartée des deux
+(`horsDesNotesDeLExploitant`). La dotation d'un bien repris sans pièce (IMMO-Q2) se disait « facture d'acquisition » manquante dans la
+piste exportée et le paquet d'archive : `RegistreAudit.ouverture` (l'ouverture du DOSSIER, obligatoire) la juge par `bienReprisSansPiece`.
+Observé sans défaut : au 31/12 de l'année en cours, la dotation non écrite et la pièce à valider ne se disent qu'aux préalables.

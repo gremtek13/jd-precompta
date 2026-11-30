@@ -105,7 +105,7 @@ describe('le FEC et la numérotation : une écriture par régularisation et par 
 
 describe('la piste d’audit : l’état d’inventaire pour justificatif, aucune rupture', () => {
   const registre = {
-    immobilisations: [], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES,
+    ouverture: null, immobilisations: [], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES,
     plan: PLAN_PAR_DEFAUT, banques: ROLE,
   }
 

@@ -13,6 +13,7 @@ import { justificatifDeLaCaisse, operationsDe, type OperationsDeCaisse } from '.
 import type { EcritureVenteFacturee } from './ecrituresVentesFacturees'
 import { MOYENS_ENCAISSEMENT } from './encaissementsFactures'
 import { dateAParis, formatDate } from './format'
+import { bienReprisSansPiece } from './amortissements'
 import { libelleDUnePiece, nomDuClientEcrit, tiersAuFec } from './libellesDesVentes'
 import { libelleDeLEcritureDuReleve } from './libellesDuReleve'
 import type { PlanComptable } from './planComptable'
@@ -303,6 +304,12 @@ export interface RegistreAudit {
   // FACULTATIVES, et leur absence est l'état du drapeau baissé (`ECRITURES_LIBRES_PREVUES`) : aucune ligne ne cite alors une
   // écriture libre. Oubliées le drapeau levé, une telle ligne le dit (« écriture libre hors du jeu chargé »), jamais muette.
   ecrituresLibres?: EcrituresLibresDesExports
+  // L'ouverture du DOSSIER : la date de sa balance reprise (la table `a_nouveaux`), nulle pour un dossier né dans
+  // l'application — jamais l'ouverture de l'exercice exporté, que `aNouveaux` porte. Un bien acquis avant elle s'inscrit sans
+  // pièce (IMMO-Q2, `bienReprisSansPiece`) : la balance reprise porte sa valeur, et sa dotation ne manque d'aucune facture.
+  // Obligatoire, sans valeur par défaut, comme pour la Vue d'ensemble (`immobilisationsSansJustificatif`) : oubliée, chaque
+  // dotation d'un bien repris se disait rompue dans la piste exportée (la troisième passe de la répétition).
+  ouverture: string | null
 }
 
 // LA PISTE D'AUDIT NE NOMME PAS UN PATIENT (JJ1Q1-Q1, tranchée par le cabinet le 07/11/2026 sur la recommandation ;
@@ -389,7 +396,7 @@ export function pisteAudit(
     if (porteUneSourceDeVente(e) || ventes.has(e.id)) {
       return ligneDUneVenteFacturee(e, ventes.get(e.id) ?? null, index, registre.ventes, ligneParId, libelleDuMouvement)
     }
-    if (!e.piece_id && !e.ligne_bancaire_id && e.immobilisation_id) return ligneDeDotation(e, bienParId, factureParId)
+    if (!e.piece_id && !e.ligne_bancaire_id && e.immobilisation_id) return ligneDeDotation(e, bienParId, factureParId, registre.ouverture)
     if (!e.piece_id && !e.ligne_bancaire_id && e.vehicule_id) return ligneDuForfait(e, vehiculeParId)
     if (!e.piece_id && !e.ligne_bancaire_id && e.declaration_tva_id) return ligneDeLiquidation(e)
     if (!e.piece_id && !e.ligne_bancaire_id && e.cotisation_id) return ligneDuPaiementPersonnel(e)
@@ -605,16 +612,18 @@ function ligneDeDotation(
   e: EcritureBrouillon,
   bienParId: ReadonlyMap<string, Immobilisation>,
   factureParId: ReadonlyMap<string, Piece>,
+  ouverture: string | null,
 ): LignePisteAudit {
   const bien = bienParId.get(e.immobilisation_id!) ?? null
   const facture = bien?.piece_id ? factureParId.get(bien.piece_id) ?? null : null
+  const repris = bien !== null && bienReprisSansPiece(bien, ouverture)
   const manque: string[] = []
   // Même distinction qu'ailleurs : un lien nul est une rupture, un lien vers une ligne absente du jeu
-  // chargé est un filtre de l'appelant.
+  // chargé est un filtre de l'appelant. Un bien repris n'a pas de facture au registre : la balance reprise est sa preuve.
   if (!bien) manque.push('bien hors du jeu chargé')
-  else if (!bien.piece_id) manque.push('facture d’acquisition')
-  else if (!facture) manque.push('facture d’acquisition hors du jeu chargé')
-  const tableau = `Tableau d'amortissement : ${bien?.libelle ?? 'bien'}`
+  else if (!bien.piece_id && !repris) manque.push('facture d’acquisition')
+  else if (bien.piece_id && !facture) manque.push('facture d’acquisition hors du jeu chargé')
+  const tableau = `Tableau d'amortissement : ${bien?.libelle ?? 'bien'}${repris && ouverture ? ` — bien repris à l’ouverture du ${formatDate(ouverture)}` : ''}`
   return {
     ecritureId: e.id,
     date: e.date,

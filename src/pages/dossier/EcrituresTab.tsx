@@ -914,6 +914,7 @@ export default function EcrituresTab({
     return genererPisteAuditCsv(citerLesPaiementsDansLaPiste(pisteAudit(
       ecrituresFiltrees, piecesExercice, mouvements.lignes, aNouveauxExercice,
       {
+        ouverture: aNouveauxIncomplets !== null ? null : ouverture,
         // La pièce citée d'une écriture libre, quel que soit son statut (ELQ8-Q1 (B)) : jointe aux validées, où la piste la cherche.
         immobilisations, factures: [...piecesValidees, ...piecesCiteesParDesEcrituresLibres(
           piecesDuDossier.filter((p) => p.statut !== 'validee'),
