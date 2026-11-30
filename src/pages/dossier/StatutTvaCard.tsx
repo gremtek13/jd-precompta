@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
+import { retenirLaVersionLue } from '../../lib/versionLue'
+import { colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
 import { avisDuStatutSousLaCase } from '../../lib/droitsAcces'
 import { lireLesAccesCaisseDuDossier, type LectureDesAccesCaisse } from '../../lib/accesCaisseDuDossierLecture'
 import { numeroTvaFrancais, sirenDe, sirenValide } from '../../lib/factureCii'
@@ -44,6 +46,8 @@ export interface ModificationStatutTva {
   article_exoneration: ArticleExoneration | null
   assujetti_tva: boolean
   numero_tva_attribue: boolean
+  /** La version du dossier que la base a posée en l'écrivant (VERS-Q2) : la page la garde, le geste suivant part d'elle. */
+  updated_at?: string
 }
 
 interface Props {
@@ -55,6 +59,10 @@ interface Props {
   siret: string | null
   // Ce que la base a écrit — `assujetti_tva` compris, que son déclencheur déduit du statut.
   onStatutUpdated: (modification: ModificationStatutTva) => void
+  /** La version du dossier lu (`updated_at`, VERS-Q1), que l'enregistrement retient (VERS-Q2). Sans valeur par défaut. */
+  versionDuDossier: string
+  /** Relit la ligne du dossier, quand l'enregistrement n'a rien écrit : changée depuis, ou refusée. */
+  onDossierARelire: () => void
 }
 
 const LIBELLE_STATUT: Record<StatutTva, string> = Object.fromEntries(STATUTS_TVA.map((s) => [s.statut, s.libelle])) as Record<StatutTva, string>
@@ -71,7 +79,9 @@ function numeroAnnonce(siret: string | null): string {
 const SANS_NUMERO = 'Sans numéro de TVA intracommunautaire, ses factures sans TVA restent imprimables et envoyables par '
   + 'e-mail, mais ne partent pas par une plateforme agréée (règle G1.47 de la DGFiP).'
 
-export default function StatutTvaCard({ dossierId, statut, article, numeroTvaAttribue, siret, onStatutUpdated }: Props) {
+export default function StatutTvaCard({
+  dossierId, statut, article, numeroTvaAttribue, siret, onStatutUpdated, versionDuDossier, onDossierARelire,
+}: Props) {
   // Un statut à préciser s'affiche d'office en édition — c'est la question à laquelle cette carte existe pour
   // répondre —, et c'est le rendu qui le décide, pas cet état : il ne dit que « Changer le statut » a été cliqué.
   const [edition, setEdition] = useState(false)
@@ -127,17 +137,25 @@ export default function StatutTvaCard({ dossierId, statut, article, numeroTvaAtt
     setEnCours(true)
     setErreur(null)
     try {
-      const { data, error } = await supabase
-        .from('dossiers')
-        .update(prevu)
-        .eq('id', dossierId)
-        .select('statut_tva, article_exoneration, assujetti_tva, numero_tva_attribue')
-        .single()
-      if (error || !data) {
+      // VERS-Q2 (30/11/2026) : la version du dossier lu se retient — un statut changé depuis, d'un autre onglet, n'est plus
+      // écrasé sans un mot — et la ligne rendue porte la nouvelle, que la page garde. Aucune ligne rendue : changée depuis, ou
+      // refusée ; le dossier se relit.
+      const { data, error } = await retenirLaVersionLue(
+        supabase.from('dossiers').update(prevu).eq('id', dossierId), { updated_at: versionDuDossier }, colonnesRetenues('dossiers', []),
+      ).select('statut_tva, article_exoneration, assujetti_tva, numero_tva_attribue, updated_at').maybeSingle()
+      if (error) {
         setErreur(messageErreur(error, 'Le statut de TVA n’a pas pu être enregistré.'))
         return
       }
+      if (!data) {
+        setErreur('Le statut de TVA n’a pas été enregistré : le dossier a changé depuis sa lecture, ou la base ne l’a pas laissé écrire. Il est relu : recommencez.')
+        onDossierARelire()
+        return
+      }
+      // La ligne rendue, sa version comprise : la page la prend telle quelle.
       onStatutUpdated(data as ModificationStatutTva)
+      // Écrit, mais sans sa version rendue : le dossier se relit, plutôt que de garder une version que la base a remplacée.
+      if (versionRendue(data) === null) onDossierARelire()
       setEdition(false)
     } catch (err) {
       setErreur(messageErreur(err, 'Le statut de TVA n’a pas pu être enregistré.'))

@@ -41,6 +41,13 @@ const faux = vi.hoisted(() => ({
   retenirLectures: false,
   relacher: null as (() => void) | null,
   retenue: null as Promise<void> | null,
+  // VERS-Q1 : la base tient `updated_at` à chaque mise à jour ; le faux en pose une neuve, de plus en plus tard.
+  versions: 0,
+  // Retient la réponse des mises à jour : deux champs quittés coup sur coup ne doivent jamais partir ensemble (VERS-Q2).
+  retenirMisesAJour: false,
+  misesAJourEnVol: 0,
+  enVolAuPlus: 0,
+  relacherMiseAJour: null as (() => void) | null,
 }))
 
 vi.mock('../../lib/supabase', async () => {
@@ -101,10 +108,20 @@ vi.mock('../../lib/supabase', async () => {
           range: (d: number, f: number) => { debut = d; fin = f; return c },
           // La mise à jour d'un champ rend la ligne écrite (`.select('id').maybeSingle()`, audit du 28/11/2026) — aucune
           // quand ses filtres n'en désignent pas.
-          maybeSingle: () => {
+          // VERS-Q2 : elle rend aussi la version que la base vient de poser (`select('id, updated_at')`).
+          maybeSingle: async () => {
+            if (operation === 'update') {
+              faux.misesAJourEnVol += 1
+              faux.enVolAuPlus = Math.max(faux.enVolAuPlus, faux.misesAJourEnVol)
+              if (faux.retenirMisesAJour) await new Promise<void>((r) => { faux.relacherMiseAJour = r })
+              faux.misesAJourEnVol -= 1
+            }
             const visee = faux.vehicules.find((x) => predicats.every((p) => p(x as unknown as Record<string, unknown>)))
-            if (operation === 'update') faux.vehicules = faux.vehicules.map((x) => (x === visee ? { ...x, ...valeur } : x))
-            return Promise.resolve({ data: visee ? { id: visee.id } : null, error: null })
+            if (operation !== 'update' || !visee) return { data: visee ? { id: visee.id } : null, error: null }
+            faux.versions += 1
+            const ecrite = { ...visee, ...valeur, updated_at: `2026-11-30T10:00:${String(faux.versions).padStart(2, '0')}Z` }
+            faux.vehicules = faux.vehicules.map((x) => (x === visee ? ecrite : x))
+            return { data: { id: ecrite.id, updated_at: ecrite.updated_at }, error: null }
           },
           then: (suite: (r: { data: unknown[] | null; error: unknown; count: number }) => unknown) => {
             if (operation === 'update') {
@@ -173,6 +190,7 @@ beforeEach(() => {
   Object.assign(faux, {
     vehicules: [], ecritures: [], aNouveaux: [], inserts: [], resoudreInsert: null, modifiees: [], rpcs: [], refusRpc: {},
     muetApres: {}, retenirLectures: false, relacher: null, retenue: null,
+    versions: 0, retenirMisesAJour: false, misesAJourEnVol: 0, enVolAuPlus: 0, relacherMiseAJour: null,
   })
 })
 
@@ -290,6 +308,55 @@ describe('VehiculesCard', () => {
     expect(faux.modifiees).toEqual([{ km_professionnel: 150 }])
     expect(faux.vehicules[0].km_professionnel).toBe(13000)
     expect(await screen.findByText(/n’a pas été modifié/)).toBeTruthy()
+  })
+
+  // VERS-Q2, 30/11/2026 : la version du véhicule (`updated_at`, tenue par la base) se retient aussi, et celle que l'écriture rend
+  // se garde. Rouge avant : la seconde saisie partait de la version d'avant la première, et la base l'aurait refusée.
+  it('deux saisies de suite passent : la file n’en laisse partir qu’une, la seconde part de la version rendue par la première', async () => {
+    faux.vehicules = [vehicule()]
+    faux.retenirMisesAJour = true
+    monter(2025)
+    const km = await screen.findByDisplayValue('12000')
+    const modele = screen.getByDisplayValue('Peugeot 308')
+    await act(async () => {
+      fireEvent.change(km, { target: { value: '15000' } })
+      fireEvent.blur(km)
+      fireEvent.change(modele, { target: { value: 'Clio' } })
+      fireEvent.blur(modele)
+    })
+    // La première est en vol ; la seconde attend son tour.
+    expect(faux.modifiees).toEqual([{ km_professionnel: 15000 }])
+    await act(async () => { faux.relacherMiseAJour?.() })
+    await waitFor(() => expect(faux.modifiees).toEqual([{ km_professionnel: 15000 }, { modele: 'Clio' }]))
+    await act(async () => { faux.relacherMiseAJour?.() })
+    await waitFor(() => expect(faux.vehicules[0]).toMatchObject({ km_professionnel: 15000, modele: 'Clio', updated_at: '2026-11-30T10:00:02Z' }))
+    expect(faux.enVolAuPlus).toBe(1)
+    expect(screen.queryByText(/n’a pas été modifié/)).toBeNull()
+  })
+
+  it('une ligne changée entre-temps, sur une autre colonne, se refuse par sa version, se dit et se relit', async () => {
+    faux.vehicules = [vehicule()]
+    monter(2025)
+    const km = await screen.findByDisplayValue('12000')
+    expect(screen.getByDisplayValue('6')).toBeTruthy()
+    // Une autre session change la puissance : les kilomètres lus sont toujours là, la version non.
+    faux.vehicules = faux.vehicules.map((x) => ({ ...x, puissance_fiscale: 7, updated_at: '2026-11-30T09:00:00Z' }))
+    await act(async () => {
+      fireEvent.change(km, { target: { value: '15000' } })
+      fireEvent.blur(km)
+    })
+    expect(faux.modifiees).toEqual([{ km_professionnel: 15000 }])
+    expect(faux.vehicules[0]).toMatchObject({ km_professionnel: 12000, puissance_fiscale: 7 })
+    expect(await screen.findByText(/n’a pas été modifié : il a changé depuis sa lecture/)).toBeTruthy()
+    // La liste relue montre ce que la base porte : la puissance de l'autre session, les kilomètres d'avant.
+    expect(await screen.findByDisplayValue('7')).toBeTruthy()
+    expect(await screen.findByDisplayValue('12000')).toBeTruthy()
+    // Et la saisie suivante part de la version relue : elle passe.
+    await act(async () => {
+      fireEvent.change(screen.getByDisplayValue('12000'), { target: { value: '15000' } })
+      fireEvent.blur(screen.getByDisplayValue('15000'))
+    })
+    await waitFor(() => expect(faux.vehicules[0].km_professionnel).toBe(15000))
   })
 })
 

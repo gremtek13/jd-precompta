@@ -17,8 +17,11 @@ import type { Dossier } from '../../lib/types'
 // de sa lecture (lib/basculeDesVentesLecture.ts), qui ne rejette jamais. Rien ne s'offre avant le retour de la lecture, ni sur
 // une lecture partielle. L'écriture pose la seule colonne du réglage : la garde de la base date la bascule elle-même.
 
-/** Le réglage tel que la base l'a rendu après l'écriture. */
-export type ReglageRendu = Pick<Dossier, 'ventes_par_les_factures' | 'ventes_par_les_factures_depuis'>
+/**
+ * Le réglage tel que la base l'a rendu après l'écriture, et la version du dossier qu'elle y a posée (VERS-Q2, 30/11/2026) : la
+ * page la garde, et le geste suivant d'un autre onglet sur le dossier part d'elle au lieu d'être refusé comme « changé depuis ».
+ */
+export type ReglageRendu = Pick<Dossier, 'ventes_par_les_factures' | 'ventes_par_les_factures_depuis'> & { updated_at?: string }
 
 interface Props {
   dossierId: string
@@ -66,10 +69,11 @@ export default function SourceDesVentesCard({ dossierId, onReglageRendu }: Props
       setEnCours(true)
       setAvis(null)
       // Une seule colonne, relue avec sa date : une policy qui écarte la ligne ne lève rien, et PostgREST rend un succès sur
-      // zéro ligne — sans ligne rendue, rien n'est écrit et la carte ne le prétend pas.
+      // zéro ligne — sans ligne rendue, rien n'est écrit et la carte ne le prétend pas. La version du dossier rendue aussi
+      // (VERS-Q2) ; elle ne se retient pas ici : la bascule se juge sur la lecture de la carte et par la garde de la base.
       const { data, error } = await supabase.from('dossiers')
         .update({ ventes_par_les_factures: geste.apres }).eq('id', dossierEcrit)
-        .select('ventes_par_les_factures, ventes_par_les_factures_depuis').maybeSingle()
+        .select('ventes_par_les_factures, ventes_par_les_factures_depuis, updated_at').maybeSingle()
       if (error) setAvis({ dossierId: dossierEcrit, erreur: messageErreur(error, REPLI_DU_REGLAGE), fait: null })
       else if (!data) setAvis({ dossierId: dossierEcrit, erreur: REGLAGE_NON_ENREGISTRE, fait: null })
       else {

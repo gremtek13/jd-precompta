@@ -58,6 +58,9 @@ const faux = vi.hoisted(() => ({
   aucuneLigne: false,
   reponseIdentite: null as ((mise: Record<string, unknown>) => Record<string, unknown>) | null,
   identitesRendues: [] as unknown[],
+  // VERS-Q2 : les filtres d'égalité de l'écriture de l'identité (la version du dossier retenue), et les relectures demandées.
+  filtresIdentite: [] as [string, unknown][],
+  relecturesDuDossier: 0,
   // Ce que la carte « Source des ventes » a passé à la page (étape VF8b) : le dossier écrit et le réglage rendu.
   reglagesRendus: [] as unknown[],
   // LE DOSSIER DU CABINET (LM1-Q1 (B)) : le drapeau, la désignation et les factures qui partiraient, tels que leurs lectures
@@ -198,17 +201,20 @@ vi.mock('../../lib/supabase', () => ({
       const chaine: Record<string, unknown> = {}
       let mise: Record<string, unknown> | null = null
       let colonnes = ''
+      const filtres: [string, unknown][] = []
       Object.assign(chaine, {
         select: (lues?: string) => { colonnes = lues ?? ''; return chaine },
-        eq: () => chaine,
+        eq: (colonne: string, valeur: unknown) => { filtres.push([colonne, valeur]); return chaine },
         // La base rend la ligne qu'elle a écrite, limitée aux colonnes demandées ; sans `update`, rien à rendre.
         maybeSingle: async () => {
           if (mise === null) return { data: null, error: null }
           faux.ecritures.push({ mise, colonnes })
+          faux.filtresIdentite = [...filtres]
           await faux.porteIdentite
           if (faux.erreurIdentite) return { data: null, error: faux.erreurIdentite }
           if (faux.aucuneLigne) return { data: null, error: null }
-          const ecrite = faux.reponseIdentite ? faux.reponseIdentite(mise) : mise
+          // VERS-Q1 : la base pose une version neuve, que la ligne écrite rend (VERS-Q2).
+          const ecrite: Record<string, unknown> = { updated_at: '2026-11-30T10:00:01Z', ...(faux.reponseIdentite ? faux.reponseIdentite(mise) : mise) }
           const demandees = colonnes.split(',').map((c) => c.trim())
           return { data: Object.fromEntries(demandees.map((c) => [c, ecrite[c] ?? null])), error: null }
         },
@@ -261,6 +267,8 @@ function monter(
       dossierCodeNaf={null}
       modele={modele}
       onIdentiteUpdated={(rendue) => { faux.identitesRendues.push(rendue) }}
+      versionDuDossier="2026-11-29T08:00:00Z"
+      onDossierARelire={() => { faux.relecturesDuDossier += 1 }}
       onReglageUpdated={(id, reglage) => { faux.reglagesRendus.push([id, reglage]) }}
       onPlanRelu={() => {}}
       {...identite}
@@ -290,6 +298,8 @@ beforeEach(() => {
   faux.aucuneLigne = false
   faux.reponseIdentite = null
   faux.identitesRendues = []
+  faux.filtresIdentite = []
+  faux.relecturesDuDossier = 0
   faux.dossierDuCabinetLeve = false
   faux.designation = null
   faux.facturesQuiPartent = null
@@ -803,8 +813,10 @@ describe('l’identité du dossier : six colonnes, une écriture', () => {
         siret: '12345678901234', adresse: '1 rue des Essais', denomination_imprimee: 'Société Fictive', rcs_ville: null,
         forme_juridique: SAS, capital: 1500.5,
       },
-      colonnes: 'siret, adresse, denomination_imprimee, rcs_ville, forme_juridique, capital',
+      colonnes: 'siret, adresse, denomination_imprimee, rcs_ville, forme_juridique, capital, updated_at',
     }])
+    // VERS-Q2 : la version du dossier lu se retient.
+    expect(faux.filtresIdentite).toEqual([['id', 'd1'], ['updated_at', '2026-11-29T08:00:00Z']])
     expect(screen.getByText('Enregistré ✓')).toBeTruthy()
   })
 
@@ -818,7 +830,9 @@ describe('l’identité du dossier : six colonnes, une écriture', () => {
 
     expect(faux.identitesRendues).toEqual([{
       siret: null, adresse: null, denomination_imprimee: 'RENDUE PAR LA BASE', rcs_ville: null, forme_juridique: SAS, capital: 1500.5,
+      updated_at: '2026-11-30T10:00:01Z',
     }])
+    expect(faux.relecturesDuDossier).toBe(0)
     expect(champ(LIBELLE_DENOMINATION_IDENTITE).value).toBe('RENDUE PAR LA BASE')
     expect(champ(/^Capital social/).value).toBe('1500,50')
   })
@@ -841,7 +855,9 @@ describe('l’identité du dossier : six colonnes, une écriture', () => {
     expect(screen.getByText(IDENTITE_NON_ENREGISTREE)).toBeTruthy()
     expect(screen.queryByText('Enregistré ✓')).toBeNull()
     expect(faux.identitesRendues).toEqual([])
-    // Le formulaire garde la saisie : rien n'a été relu.
+    // VERS-Q2 : changée depuis, ou refusée — la ligne du dossier se relit, pour que le prochain enregistrement parte de la base.
+    expect(faux.relecturesDuDossier).toBe(1)
+    // Le formulaire garde la saisie.
     expect(champ(LIBELLE_DENOMINATION_IDENTITE).value).toBe('Société Fictive')
   })
 
@@ -960,10 +976,10 @@ describe('l’identité du dossier : six colonnes, une écriture', () => {
 
       saisir('SIRET', ' 99999999999999 ')
       await act(async () => { bouton().click() })
-      expect(faux.ecritures).toEqual([{ mise: { siret: '99999999999999', adresse: '1 rue des Essais' }, colonnes: 'siret, adresse' }])
+      expect(faux.ecritures).toEqual([{ mise: { siret: '99999999999999', adresse: '1 rue des Essais' }, colonnes: 'siret, adresse, updated_at' }])
       // Jamais nul sur ce qu'on n'a pas lu : la clé n'est même pas dans l'écriture.
       expect(Object.keys(faux.ecritures[0].mise)).toEqual(['siret', 'adresse'])
-      expect(faux.identitesRendues).toEqual([{ siret: '99999999999999', adresse: '1 rue des Essais' }])
+      expect(faux.identitesRendues).toEqual([{ siret: '99999999999999', adresse: '1 rue des Essais', updated_at: '2026-11-30T10:00:01Z' }])
     })
 
     it('une seule colonne absente suffit : rien ne s’offre', async () => {

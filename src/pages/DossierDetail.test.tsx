@@ -27,6 +27,9 @@ interface LigneDossier {
   denomination_imprimee?: string | null; rcs_ville?: string | null; forme_juridique?: string | null; capital?: number | null
   // La bascule des ventes (VF2) : absente des lignes d'essai d'avant, donc jamais une bascule.
   ventes_par_les_factures?: boolean
+  // La version que la base tient (VERS-Q1) et la profession détectée : absentes des lignes d'essai d'avant.
+  updated_at?: string
+  code_naf?: string | null; libelle_naf?: string | null
 }
 
 const faux = vi.hoisted(() => ({
@@ -50,6 +53,9 @@ const faux = vi.hoisted(() => ({
   // La mise à jour d'un dossier (le code NAF détecté), retenue puis refusée à la demande.
   retenueMaj: null as Promise<void> | null,
   erreurMaj: null as { message: string } | null,
+  // VERS-Q2 : les filtres de la dernière mise à jour d'un dossier, et les versions que la base y pose.
+  filtresMaj: [] as [string, unknown][],
+  versions: 0,
   // La réponse de l'onglet TVA (doublé) à un changement de statut, retenue à la demande, et le nombre de celles
   // qui sont arrivées : c'est ce qui prouve qu'une réponse tardive est bien parvenue à la page.
   retenueStatut: null as Promise<void> | null,
@@ -128,6 +134,8 @@ vi.mock('../lib/supabase', () => ({
     from: (table: string) => {
       let unique = false
       let maj = false
+      let valeursMaj: Record<string, unknown> = {}
+      const egalites: [string, unknown][] = []
       let id = ''
       let dossierId = ''
       // Les filtres des ventes facturées, appliqués : `.eq` (un chemin pointé suit la jointure) et `.is(colonne, null)`.
@@ -137,8 +145,9 @@ vi.mock('../lib/supabase', () => ({
       const chaine: Record<string, unknown> = {}
       Object.assign(chaine, {
         select: () => chaine,
-        update: () => { maj = true; return chaine },
+        update: (valeurs: Record<string, unknown>) => { maj = true; valeursMaj = valeurs; return chaine },
         eq: (colonne: string, valeur: unknown) => {
+          egalites.push([colonne, valeur])
           if (colonne === 'id') id = valeur as string
           if (colonne === 'dossier_id') dossierId = valeur as string
           else filtres.push((l) => valeurDe(l, colonne) === valeur)
@@ -153,6 +162,20 @@ vi.mock('../lib/supabase', () => ({
         order: () => chaine,
         range: () => chaine,
         single: () => { unique = true; return chaine },
+        // La mise à jour d'un dossier (la profession détectée) : ses filtres d'égalité S'APPLIQUENT — la version retenue
+        // (VERS-Q2) comprise —, la base y pose une version neuve, et la ligne écrite la rend.
+        maybeSingle: async () => {
+          if (table !== 'dossiers' || !maj) throw new Error(`forme inconnue du faux client : maybeSingle sur ${table}`)
+          faux.filtresMaj = [...egalites]
+          await (faux.retenueMaj ?? Promise.resolve())
+          if (faux.erreurMaj) return { data: null, error: faux.erreurMaj }
+          const ligne = faux.dossiers[id] as unknown as Record<string, unknown> | undefined
+          if (!ligne || !egalites.every(([c, v]) => ligne[c] === v)) return { data: null, error: null }
+          faux.versions += 1
+          const ecrite = { ...ligne, ...valeursMaj, updated_at: `2026-11-30T10:00:0${faux.versions}Z` }
+          faux.dossiers[id] = ecrite as unknown as LigneDossier
+          return { data: { id, updated_at: ecrite.updated_at }, error: null }
+        },
         then: (suite: (r: unknown) => unknown) => {
           if (table === 'dossiers' && maj) {
             return (faux.retenueMaj ?? Promise.resolve()).then(() => ({ data: null, error: faux.erreurMaj })).then(suite)
@@ -450,6 +473,7 @@ vi.mock('./dossier/InventaireTab', () => ({
 vi.mock('./dossier/TvaTab', () => ({
   default: ({
     assujettiTva, statutTva, articleExoneration, numeroTvaAttribue, siret, onStatutUpdated, periodicite, surDebits, onRegimeUpdated,
+    versionDuDossier, onDossierARelire,
   }: {
     assujettiTva: boolean
     statutTva: string | null
@@ -461,9 +485,14 @@ vi.mock('./dossier/TvaTab', () => ({
     }) => void
     periodicite: string
     surDebits: boolean
-    onRegimeUpdated: (m: { tva_periodicite?: 'mensuelle' | 'trimestrielle' }) => void
+    onRegimeUpdated: (m: { tva_periodicite?: 'mensuelle' | 'trimestrielle'; updated_at?: string }) => void
+    versionDuDossier: string
+    onDossierARelire: () => void
   }) => (
     <>
+      <p>Version du dossier : {versionDuDossier}</p>
+      <button onClick={() => onRegimeUpdated({ tva_periodicite: 'mensuelle', updated_at: '2026-11-30T11:00:00Z' })}>Écrire au mois (version rendue)</button>
+      <button onClick={onDossierARelire}>Relire le dossier</button>
       <p>
         TVA — {assujettiTva ? 'assujetti' : 'exonéré'} — {statutTva ?? 'à préciser'}{articleExoneration ? ` (${articleExoneration})` : ''}
         {' '}— {periodicite} — {surDebits ? 'débits' : 'encaissements'}
@@ -508,6 +537,11 @@ vi.mock('../context/AuthContext', () => ({
 }))
 vi.mock('../lib/branding', () => ({ useCabinetBranding: () => null }))
 vi.mock('../lib/theme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: () => {} }) }))
+// La recherche publique d'un SIRET (lib/sirene.ts) : aucun appel réseau, une profession fictive, les appels comptés.
+const sirene = vi.hoisted(() => ({ appels: 0 }))
+vi.mock('../lib/sirene', () => ({
+  rechercherCodeNaf: async () => { sirene.appels += 1; return { codeNaf: '86.23Z', libelleNaf: 'Pratique dentaire' } },
+}))
 
 // `auDessus` : les modules du cabinet du COMPTE, que la coque reçoit de l'application (OptionsDuCabinetContext) ; sans lui,
 // aucun fournisseur, comme dans les tests d'hier.
@@ -575,6 +609,9 @@ beforeEach(() => {
   faux.retenueStatut = null
   faux.statutsRendus = 0
   faux.erreurMaj = null
+  faux.filtresMaj = []
+  faux.versions = 0
+  sirene.appels = 0
   faux.valides = {}
   faux.retenuesValides = {}
   faux.erreurValides = null
@@ -885,6 +922,35 @@ describe('Page d’un dossier — le statut TVA atteint les onglets dont un mont
 // L'ONGLET TVA PRÉPARE LA DÉCLARATION SELON LE RÉGIME DU DOSSIER : une périodicité ou une option
 // venues d'un autre dossier — ou codées en dur — prépareraient la CA3 d'une autre période, avec une
 // autre règle de date, sans que rien ne le dise.
+// LA PROFESSION DÉTECTÉE DEPUIS LE SIRET (VERS-Q2, 30/11/2026) : la mise à jour retient la version du dossier lu, sous un verrou
+// posé avant l'appel à SIRENE ; la version rendue se garde ; sans ligne rendue, la page le dit et relit le dossier.
+describe('Page d’un dossier — la profession détectée retient la version du dossier', () => {
+  const detecter = () => screen.getByRole('button', { name: 'Détecter la profession (SIRET)' })
+
+  it('deux clics du même rendu, une écriture ; la version lue retenue, la rendue gardée', async () => {
+    faux.dossiers.d1 = { ...faux.dossiers.d1, updated_at: '2026-11-29T08:00:00Z' }
+    await afficher('/dossiers/d1/tva')
+    await act(async () => { fireEvent.click(detecter()); fireEvent.click(detecter()) })
+    expect(sirene.appels).toBe(1)
+    expect(faux.filtresMaj).toEqual([['id', 'd1'], ['updated_at', '2026-11-29T08:00:00Z']])
+    expect(faux.dossiers.d1).toMatchObject({ code_naf: '86.23Z', updated_at: '2026-11-30T10:00:01Z' })
+    expect(screen.getByText('Pratique dentaire')).toBeTruthy()
+    expect(screen.getByText('Version du dossier : 2026-11-30T10:00:01Z')).toBeTruthy()
+  })
+
+  it('un dossier changé depuis sa lecture : rien d’écrit, la page le dit et le relit', async () => {
+    faux.dossiers.d1 = { ...faux.dossiers.d1, updated_at: '2026-11-29T08:00:00Z' }
+    await afficher('/dossiers/d1/tva')
+    faux.dossiers.d1 = { ...faux.dossiers.d1, updated_at: '2026-11-29T09:00:00Z' }
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    await act(async () => { fireEvent.click(detecter()) })
+    expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/^La profession n’a pas été enregistrée : le dossier a changé depuis sa lecture/))
+    expect(faux.dossiers.d1.code_naf).toBeUndefined()
+    expect(screen.getByText('Version du dossier : 2026-11-29T09:00:00Z')).toBeTruthy()
+    alerte.mockRestore()
+  })
+})
+
 describe('Page d’un dossier — l’onglet TVA reçoit le régime du dossier affiché', () => {
   it('passe le statut, la périodicité et l’option de CE dossier', async () => {
     await afficher('/dossiers/d1/tva')
@@ -896,6 +962,22 @@ describe('Page d’un dossier — l’onglet TVA reçoit le régime du dossier a
     await afficher('/dossiers/d2/tva')
     expect(screen.getByText('TVA — assujetti — redevable — mensuelle — débits')).toBeTruthy()
     expect(screen.getByText('Numéro de TVA : non — SIRET 22222222222222')).toBeTruthy()
+  })
+
+  // VERS-Q2 (30/11/2026) : la page passe la version du dossier lu, garde celle que l'écriture d'un onglet rend, et relit la ligne
+  // quand l'onglet le demande.
+  it('passe la version du dossier, garde celle qu’une écriture rend, et relit la ligne à la demande', async () => {
+    faux.dossiers.d1 = { ...faux.dossiers.d1, updated_at: '2026-11-29T08:00:00Z' }
+    await afficher('/dossiers/d1/tva')
+    expect(screen.getByText('Version du dossier : 2026-11-29T08:00:00Z')).toBeTruthy()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Écrire au mois (version rendue)' })) })
+    expect(screen.getByText('Version du dossier : 2026-11-30T11:00:00Z')).toBeTruthy()
+    expect(screen.getByText('TVA — exonéré — exonere (cgi_261_4_1) — mensuelle — encaissements')).toBeTruthy()
+    // Une autre session a changé le dossier : relu, il montre ce que la base porte, et sa version.
+    faux.dossiers.d1 = { ...faux.dossiers.d1, tva_sur_debits: true, updated_at: '2026-11-30T12:00:00Z' }
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Relire le dossier' })) })
+    expect(screen.getByText('Version du dossier : 2026-11-30T12:00:00Z')).toBeTruthy()
+    expect(screen.getByText('TVA — exonéré — exonere (cgi_261_4_1) — trimestrielle — débits')).toBeTruthy()
   })
 
   it('un régime changé dans l’onglet se voit aussitôt', async () => {

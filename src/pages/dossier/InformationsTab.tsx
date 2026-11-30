@@ -48,6 +48,8 @@ import {
 } from '../../lib/identiteLegaleVue'
 import { LIBELLE_ADRESSE_IDENTITE, LIBELLE_DENOMINATION_IDENTITE, LIBELLE_RCS_VILLE_IDENTITE } from '../../lib/droitsAcces'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { retenirLaVersionLue } from '../../lib/versionLue'
+import { COLONNE_DE_VERSION, colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
 
 // Informations déclaratives saisies une fois par le cabinet (ou récupérées auprès du client) plutôt
 // que déduites d'un document — un type de véhicule ou l'existence de tickets-restaurant ne se lit pas
@@ -89,7 +91,13 @@ interface Props {
   // (voir VehiculesCard).
   modele: ModeleComptable
   // Les colonnes écrites, TELLES QUE LA BASE LES A RENDUES (les six, ou le SIRET et l'adresse seuls).
-  onIdentiteUpdated: (identite: Partial<IdentiteRendue>) => void
+  // Et la version du dossier que la base a posée en les écrivant (VERS-Q2) : la page la garde, le geste suivant part d'elle.
+  onIdentiteUpdated: (identite: Partial<IdentiteRendue> & { updated_at?: string }) => void
+  // La version du dossier lu (`updated_at`, tenue par la base, VERS-Q1), que l'enregistrement de l'identité retient (VERS-Q2).
+  // Nulle, le dossier n'est pas lu : la base refuse, rien n'est écrasé. Sans valeur par défaut.
+  versionDuDossier: string | null
+  // Relit la ligne du dossier, quand l'enregistrement de l'identité n'a rien écrit : changée depuis, ou refusée.
+  onDossierARelire: () => void
   // La source des ventes, telle que la base l'a rendue après la bascule (carte « Source des ventes », étape VF8b), pour le
   // dossier écrit : la page la fusionne dans sa ligne, et les onglets qui la lisent la voient sans relecture.
   onReglageUpdated: (dossierId: string, reglage: ReglageRendu) => void
@@ -100,7 +108,7 @@ interface Props {
 
 export default function InformationsTab({
   dossierId, dossierNom, dossierSiret, dossierAdresse, dossierCabinetId, dossierDenomination, dossierRcsVille, dossierFormeJuridique, dossierCapital,
-  dossierCodeNaf, modele, onIdentiteUpdated, onReglageUpdated, onPlanRelu,
+  dossierCodeNaf, modele, onIdentiteUpdated, versionDuDossier, onDossierARelire, onReglageUpdated, onPlanRelu,
 }: Props) {
   const { estChef, isSuperAdmin } = useAuth()
   const navigate = useNavigate()
@@ -266,18 +274,24 @@ export default function InformationsTab({
     try {
       // Une seule écriture pour les six colonnes, relue avec la ligne modifiée : une policy qui écarte la ligne ne lève rien,
       // et PostgREST rend un succès sur zéro ligne — sans ligne rendue, rien n'est écrit et la carte ne le prétend pas.
-      const { data, error: updateError } = await supabase.from('dossiers')
-        .update(ecritureQuiPart(saisie, identiteLue)).eq('id', dossierId)
-        .select(colonnesEcrites(identiteLue)).maybeSingle()
+      // VERS-Q2 (30/11/2026) : la version du dossier lu se retient — une identité changée depuis, d'un autre onglet, n'est plus
+      // écrasée en entier sans un mot — et la ligne rendue porte la nouvelle, que la page garde ; sans ligne, le dossier se relit.
+      const { data, error: updateError } = await retenirLaVersionLue(
+        supabase.from('dossiers').update(ecritureQuiPart(saisie, identiteLue)).eq('id', dossierId),
+        { updated_at: versionDuDossier }, colonnesRetenues('dossiers', []),
+      ).select(`${colonnesEcrites(identiteLue)}, ${COLONNE_DE_VERSION}`).maybeSingle()
       if (updateError) {
         setErreurIdentite(refusDeLaBase(updateError, 'L’identité du dossier n’a pas pu être enregistrée.'))
         return
       }
       if (!data) {
         setErreurIdentite(IDENTITE_NON_ENREGISTREE)
+        onDossierARelire()
         return
       }
-      const rendue = data as unknown as Partial<IdentiteRendue>
+      // Écrite, mais sans sa version rendue : le dossier se relit, plutôt que de garder une version que la base a remplacée.
+      if (versionRendue(data) === null) onDossierARelire()
+      const rendue = data as unknown as Partial<IdentiteRendue> & { updated_at?: string }
       const relue = identiteDepuisLaReponse(rendue, identiteLue)
       setSaisie(saisieDepuisLaLigne(relue))
       setCapitalEnregistre(relue.capital)

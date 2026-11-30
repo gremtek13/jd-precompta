@@ -21,6 +21,7 @@ import { exerciceQuiFige } from '../../lib/validationExercice'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { colonnesDe, retenirLaVersionLue } from '../../lib/versionLue'
+import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
 
 // Cadre 7 du 2035-B, « Barèmes kilométriques ». Sans ces lignes, la case BJ du 2035-A (ligne 23,
 // frais de véhicules) reste vide alors que le bas du 2035-B dit « Total A à reporter ligne 23 de
@@ -103,6 +104,14 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
   const ecritureEnCours = useRef(false)
   const [enCours, setEnCours] = useState(false)
   const { frontiere, anneesValidees } = useExercicesValides()
+  // VERS-Q2 (30/11/2026) : chaque modification retient aussi la version du véhicule (`updated_at`, tenue par la base, VERS-Q1).
+  // La version de chaque ligne, telle que la base l'a rendue en dernier — à la lecture, puis à chaque écriture : dans un `useRef`
+  // et non dans l'état, parce que la modification suivante de la file part dès que la précédente revient, avant le rendu qui
+  // poserait l'état. La réponse de l'écriture la porte : aucune relecture de plus.
+  const versionsLues = useRef(new Map<string, string>())
+  // La file des modifications : une seule en vol, chacune partant de la version que la précédente a rendue. Deux champs quittés
+  // coup sur coup partaient ensemble de la même version, et la base aurait refusé le second comme « changé depuis ».
+  const fileDesModifications = useRef<Promise<void>>(Promise.resolve())
 
   // Null quand l'en-tête est sur « toutes années » : un kilométrage se rattache forcément à un
   // exercice précis, et la carte n'en choisit PAS un à la place de l'utilisateur. Elle retombait
@@ -139,6 +148,7 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
       ),
     ])
     if (!courante()) return
+    versionsLues.current = new Map(lectureVehicules.lignes.map((v) => [v.id, v.updated_at]))
     setVehicules(lectureVehicules.lignes)
     setEcrituresForfaits(lectureEcritures.lignes)
     setOuverture(lectureOuverture.lignes[0]?.date ?? null)
@@ -194,27 +204,52 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
   // Écriture immédiate sur changement de champ : une modale de plus pour six champs ferait perdre
   // plus de temps qu'elle n'en fait gagner. L'échec est dit, jamais avalé. Une modification n'écrit que la
   // ligne : son forfait, s'il est écrit, paraît alors « à réécrire », et c'est « Écrire les N » qui le remplace.
-  async function modifier(id: string, demande: Partial<VehiculeDossier>) {
-    if (ecritureEnCours.current) return
+  function modifier(id: string, demande: Partial<VehiculeDossier>): Promise<void> {
+    if (ecritureEnCours.current) return fileDesModifications.current
     // Seconde ceinture : les champs d'un exercice figé sont grisés.
     const ligne = vehicules.find((x) => x.id === id)
-    if (ligne && exerciceQuiFige(ligne.annee, anneesValidees)) { setErreur(phraseFige(ligne.annee)); return }
+    if (ligne && exerciceQuiFige(ligne.annee, anneesValidees)) { setErreur(phraseFige(ligne.annee)); return fileDesModifications.current }
     // Passe systématiquement par la règle de cohérence : un champ devenu sans objet est remis à zéro
     // dans la MÊME écriture (voir completerModificationVehicule). Le faire ici plutôt qu'au cas par cas
     // dans chaque `onChange` garantit qu'aucun champ ajouté plus tard n'y échappera par oubli.
     const champs = completerModificationVehicule(demande)
-    if (!ligne) return
+    if (!ligne) return fileDesModifications.current
+    // Les valeurs LUES des colonnes écrites, prises avant l'affichage optimiste : celles que la base doit encore porter.
+    const valeurs: Readonly<Record<string, unknown>> = Object.fromEntries(Object.entries(ligne))
+    const lues = Object.fromEntries(colonnesDe(champs).map((c) => [c, valeurs[c]]))
     setVehicules((v) => v.map((x) => (x.id === id ? { ...x, ...champs } : x)))
-    // La ligne rendue se lit (audit du 28/11/2026) : une mise à jour que la base n'applique pas ne lève rien, et le champ
-    // gardait sa valeur saisie. VERS-Q2 (A), 29/11/2026 : un champ de saisie n'écrit plus à chaque frappe mais à sa sortie
-    // (une écriture par champ quitté, jamais deux en vol), et la valeur LUE de chaque colonne écrite est retenue : une autre
-    // session qui l'a changée entre-temps fait refuser l'écriture, qui se dit, au lieu de l'écraser.
-    const { data: modifie, error } = await retenirLaVersionLue(
-      supabase.from('vehicules').update(champs).eq('id', id), Object.fromEntries(Object.entries(ligne)), colonnesDe(champs),
-    ).select('id').maybeSingle()
-    if (error) { setErreur(messageErreur(error, 'Le véhicule n’a pas pu être modifié.')); charger() }
-    else if (!modifie) { setErreur('Le véhicule n’a pas été modifié : la base ne l’a pas laissé écrire, ou il a été retiré depuis. La liste est relue.'); charger() }
-    else setErreur(null)
+    const suite = fileDesModifications.current.then(() => ecrireLaModification(id, champs, lues))
+    fileDesModifications.current = suite
+    return suite
+  }
+
+  // La ligne rendue se lit (audit du 28/11/2026) : une mise à jour que la base n'applique pas ne lève rien, et le champ
+  // gardait sa valeur saisie. VERS-Q2 (A), 29/11/2026 : un champ de saisie n'écrit plus à chaque frappe mais à sa sortie
+  // (une écriture par champ quitté, une seule en vol : la file), et la valeur LUE de chaque colonne écrite est retenue, avec la
+  // version du véhicule (30/11/2026) : une autre session qui l'a changé entre-temps fait refuser l'écriture, qui se dit et relit
+  // la liste, au lieu de l'écraser. Elle ne rejette jamais : la file continue après un échec.
+  async function ecrireLaModification(id: string, champs: Partial<VehiculeDossier>, lues: Record<string, unknown>) {
+    try {
+      const { data: modifie, error } = await retenirLaVersionLue(
+        supabase.from('vehicules').update(champs).eq('id', id),
+        { ...lues, updated_at: versionsLues.current.get(id) ?? null }, colonnesRetenues('vehicules', colonnesDe(champs)),
+      ).select(LIGNE_ECRITE_ET_SA_VERSION).maybeSingle()
+      if (error) { setErreur(messageErreur(error, 'Le véhicule n’a pas pu être modifié.')); void charger(); return }
+      if (!modifie) {
+        setErreur('Le véhicule n’a pas été modifié : il a changé depuis sa lecture, la base ne l’a pas laissé écrire, ou il a été retiré. La liste est relue.')
+        void charger()
+        return
+      }
+      setErreur(null)
+      const version = versionRendue(modifie)
+      // Écrit, mais sans sa version rendue : la liste se relit, plutôt que de garder une version que la base a remplacée.
+      if (version === null) { void charger(); return }
+      versionsLues.current.set(id, version)
+      setVehicules((v) => v.map((x) => (x.id === id ? { ...x, updated_at: version } : x)))
+    } catch (err) {
+      setErreur(messageErreur(err, 'Le véhicule n’a pas pu être modifié.'))
+      void charger()
+    }
   }
 
   // PAR LA BASE, PLUS PAR UNE SUPPRESSION DIRECTE : la clé d'un forfait vers son véhicule est sans action, et
@@ -250,6 +285,8 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
     ecritureEnCours.current = true
     setEnCours(true)
     try {
+      // Les modifications déjà parties s'achèvent d'abord : le retrait ne croise pas l'écriture d'un champ de la ligne.
+      await fileDesModifications.current
       const { error } = await supabase.rpc('retirer_vehicule', { p_vehicule_id: v.id })
       setErreur(error ? `Le véhicule n’a pas pu être retiré : ${messageErreur(error, 'raison inconnue')}` : null)
       await charger()
@@ -268,6 +305,8 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
     ecritureEnCours.current = true
     setEnCours(true)
     try {
+      // Les modifications déjà parties s'achèvent d'abord : un forfait ne s'écrit pas pendant que sa ligne change.
+      await fileDesModifications.current
       const echecs: string[] = []
       for (const f of aEcrire) {
         const { error } = await supabase.rpc('ecrire_forfait_kilometrique', {

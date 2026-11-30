@@ -4,6 +4,7 @@ import { calculerLigne, calculerTotaux, enregistrerFacture, lignesSaisies, menti
 import { aujourdHuiAParis, formatDate, formatMoney, formaterPrixUnitaire } from '../../lib/format'
 import type { Article, ArticleExoneration, Contact, FactureEmise, FactureLigne, StatutTva } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
+import { LIGNE_ECRITE_ET_SA_VERSION, versionRendue } from '../../lib/versionTenueParLaBase'
 import { LIBELLE_NOTES_FACTURE, LIBELLE_NOTES_FACTURE_CLIENT } from '../../lib/droitsAcces'
 import { pourLEspace, pourLEspaceSiTexte } from '../../lib/espaceVentes'
 import { MENTION_FRANCHISE, exonerationDe, manqueMentionTva, mentionTva, refusDeLaMentionTva, refusTauxPositif } from '../../lib/statutTva'
@@ -123,7 +124,7 @@ function ligneVide(statut: StatutTva | null, cle: string): LigneEdit {
 // Le cabinet passe aussi le nom du cabinet du dossier (étape P4 ; lib/mandataireLecture.ts), que sa validation fige comme mandataire et
 // que la facture imprime : `null` tant que la lecture n'est pas revenue, et la validation attend. Le client n'en a pas.
 type QuiRedige =
-  | { espace: 'cabinet'; onAdresseUpdated: (adresse: string) => void; mandataire: LectureDuMandataire | null }
+  | { espace: 'cabinet'; onAdresseUpdated: (adresse: string, version: string | null) => void; mandataire: LectureDuMandataire | null }
   | { espace: 'client' }
 
 type Props = QuiRedige & {
@@ -1031,9 +1032,11 @@ export default function FactureFormModal(props: Props) {
       if (onAdresseUpdated && enregistrerAdresseDossier && emetteurAdresse.trim()) {
         // La ligne rendue se lit, et un échec se DIT (audit du 28/11/2026) : la case cochée promettait l'adresse au dossier, et
         // une mise à jour refusée ou que la base n'applique pas se taisait — la facture, elle, reste enregistrée.
+        // La version du dossier que la base y pose se rend aussi (VERS-Q2) : la page la garde, et le geste suivant d'un autre
+        // onglet sur le dossier part d'elle. Elle ne se retient pas ici : l'adresse saisie dans la facture remplace celle du dossier.
         const { data: adresseEcrite, error: adresseError } = await supabase.from('dossiers').update({ adresse: emetteurAdresse.trim() })
-          .eq('id', dossierId).select('id').maybeSingle()
-        if (!adresseError && adresseEcrite) onAdresseUpdated(emetteurAdresse.trim())
+          .eq('id', dossierId).select(LIGNE_ECRITE_ET_SA_VERSION).maybeSingle()
+        if (!adresseError && adresseEcrite) onAdresseUpdated(emetteurAdresse.trim(), versionRendue(adresseEcrite))
         else window.alert(`La facture est enregistrée, mais l’adresse n’a pas été retenue sur le dossier : ${adresseError ? messageErreur(adresseError, 'refus de la base') : 'la base ne l’a pas laissé écrire'}.`)
       }
 

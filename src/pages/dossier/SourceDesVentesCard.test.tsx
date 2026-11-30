@@ -69,6 +69,8 @@ vi.mock('../../lib/supabase', () => ({
             data: {
               ventes_par_les_factures: valeurs.ventes_par_les_factures,
               ventes_par_les_factures_depuis: valeurs.ventes_par_les_factures ? '2026-10-26T09:15:00+00:00' : null,
+              // VERS-Q1 : la version que la base pose à chaque mise à jour.
+              updated_at: '2026-10-26T09:15:00.000001+00:00',
             },
             error: null,
           }
@@ -210,9 +212,12 @@ describe('la bascule', () => {
     expect(CONFIRMATION).toContain('3 pièces de vente à valider')
     expect(faux.ecritures).toEqual([{
       table: 'dossiers', valeurs: { ventes_par_les_factures: true }, id: 'd1',
-      colonnes: 'ventes_par_les_factures, ventes_par_les_factures_depuis',
+      colonnes: 'ventes_par_les_factures, ventes_par_les_factures_depuis, updated_at',
     }])
-    expect(rendus).toEqual([['d1', { ventes_par_les_factures: true, ventes_par_les_factures_depuis: '2026-10-26T09:15:00+00:00' }]])
+    // VERS-Q2 : la version que la base a posée passe aussi à la page, qui la garde pour le geste suivant sur le dossier.
+    expect(rendus).toEqual([['d1', {
+      ventes_par_les_factures: true, ventes_par_les_factures_depuis: '2026-10-26T09:15:00+00:00', updated_at: '2026-10-26T09:15:00.000001+00:00',
+    }]])
     expect(faux.lues).toEqual(['d1', 'd1'])
     expect(await screen.findByText('Les factures de ce dossier sont la source de leurs ventes depuis le 26/10/2026.')).toBeTruthy()
     expect(screen.getByText('Les ventes se comptent désormais par les factures ✓')).toBeTruthy()
@@ -296,7 +301,7 @@ describe('le retour aux pièces', () => {
     await act(async () => { fireEvent.click(bouton) })
     expect(confirmations).toEqual([CONFIRMATION_DU_RETOUR])
     expect(faux.ecritures[0].valeurs).toEqual({ ventes_par_les_factures: false })
-    expect(rendus).toEqual([['d1', { ventes_par_les_factures: false, ventes_par_les_factures_depuis: null }]])
+    expect(rendus).toEqual([['d1', { ventes_par_les_factures: false, ventes_par_les_factures_depuis: null, updated_at: '2026-10-26T09:15:00.000001+00:00' }]])
     expect(await screen.findByText(ETAT_PAR_SES_PIECES)).toBeTruthy()
   })
 
