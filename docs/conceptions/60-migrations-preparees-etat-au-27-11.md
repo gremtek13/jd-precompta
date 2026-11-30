@@ -94,7 +94,7 @@ vit dans la grappe, se pose ou se remet à zéro selon la base que l'on juge.
 | 6 | `20261111234000_documents_et_demandes` (B2) | `89e1cdb7` · 56 317 | pose cinq tables et le seau `documents-cabinet` | par l'outil | 5 | `DOCUMENTS_ET_DEMANDES_PREVUS` | B1-Q1 (par 5), puis l'accord | 81/81 ; sa suppression 17/17 | idem |
 | 7 | `20261111237000_achats_du_client` (B4) | `bfd305ba` · 30 160 | pose `paiements_declares`, `pieces_vues` | par l'outil | 5 | `ACHATS_DU_CLIENT_PREVUS` | B1-Q1 (par 5), puis l'accord | 63/63 | 63/63 |
 | 8 | `20261111238000_notes_de_frais` (B7) | `f43786e1` · 47 187 | pose `notes_de_frais`, le rôle `personnel` au 421000 | par l'outil | 5 | `NOTES_DE_FRAIS_PREVUES` | B1-Q1 (par 5) | 84/84 | 84/84 |
-| 9 | `20261112100000_lettres_du_client` (LM6) | `74d40992` · 10 621 | les lettres de mission au client (l'acceptation en ligne reste fermée, LM-Q10) | par l'outil | 5 (LM1, LM4 en production) | `DRAPEAU_DES_LETTRES_DU_CLIENT` | B1-Q1 (par 5) | 24/24 | 24/24 |
+| 9 | `20261112100000_lettres_du_client` (LM6 ; amendée le 30/11/2026 : ses honoraires sans la clé `continue`, LM7RR-Q1) | `da3e84de` · 11 142 (`74d40992` · 10 621 avant) | les lettres de mission au client (l'acceptation en ligne reste fermée, LM-Q10) | par l'outil | 5 (LM1, LM4 en production) | `DRAPEAU_DES_LETTRES_DU_CLIENT` | B1-Q1 (par 5) | 24/24 | 24/24 |
 | 10 | `20261111239000_relance_des_demandes_par_email` (B3b) | `95eb3083` · 8 732 | remplace la contrainte `emails_envoyes_type_check` | à coller | 5 et 6 | `RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE` ; `RELANCES_DE_DEMANDES_EN_BASE` (`send-email`) | B1-Q1 (par 6) ; puis `send-email` déployée | 20/20, 4 mutations sur 4 | idem |
 | 11 | `20261111191000_depart_du_client` (INAL5) | `e6d4b7d9` · 25 213 | pose `conservations_des_dossiers`, `paquets_d_archive_telecharges` | à coller (son en-tête) | — | `DEPART_DU_CLIENT_PREVU` | l'accord (INAL-Q6 tranchée) | 49/49, 4 sur 4 | idem |
 | 12 | `20261106130000_identifiant_du_fichier_ereporting` (e6b) | `461a0458` · 22 714 | retire et recrée `declarer_ereporting_hors_application` | à coller | — | `IDENTIFIANT_DU_FICHIER_EXPORTE` | E6Q8-Q1 : avec le bouton de téléchargement | 18/18 | 18/18 |
@@ -334,3 +334,25 @@ REPÈRES ET DU PRÉVISIONNEL (PRÉPARÉE, PAS APPLIQUÉE) ».
 
 Son retour : `retour/20261130150100_…` (il retire deux colonnes : à coller, avec l'accord du cabinet). Au rangement, le socle se
 régénère : `references_annuelles` et `references_postes_annuels` y prennent `updated_at` (85 instructions, `5e5d02c4…`).
+## Ajout du 30/11/2026 : LM7RR-Q1, l'avenant dit ce que chacun de ses forfaits continue
+
+Tranchée (A) sur la recommandation, en autonomie, à la demande du cabinet du 30/11/2026. Éprouvée sur une copie de `replique_272`
+(la production du jour, ses trois contrôles égaux aux fichiers : dérive 272 `ffea50a5…`, socle 85 `585debf7…`, inventaire 3 632
+`e7629a93…`) : elle s'applique, une seconde application se refuse, son essai `honorairesDeLaChaine.sql` rend 50/50 (12/12, la seconde
+partie EN ATTENTE, sans elle) et treize mutations sur treize mordent ; `rls.sql` 303 lignes · 1 392 vérifications · 0 en faute · 182
+mutations sur 182 · 13 EN ATTENTE, avec et sans elle ; `restauration.sql` IDENTIQUE, 111 tables ; des 181 autres jeux d'essais (ces
+deux-là, la signature, l'inventaire et le socle à part), 180 rendent la même sortie avec et sans elle, `honorairesDeLaChaine` son attente levée ; une batterie tirée d'une graine fixe
+(1 186 versions au hasard, branches comprises, 15 748 paires de forfaits) : la relation du module égale à celle de la base sur chaque
+paire. Avec B1 et LM6 (amendée) : `lettresDuClient.sql` 25/25 (la clé ne sort pas ; LM6 d'avant la laisse sortir, le contrôle 25
+mord). Son retour rend la signature de 272 (`signature.sql`, ses neuf familles) et la laisse se réappliquer ; il se refuse tant qu'une lettre
+déclare une continuation. Elle remplace la garde des liens au corps de 268 (`55c6c5f7…`) et la forme des honoraires au corps de LM4
+(`01934c5a…`), toutes deux vérifiées en tête : elle se colle après 268, dans n'importe quel ordre avec les autres préparées (aucune
+ne touche ces deux corps), avant ou après LM6.
+
+| Préparée | Décision | md5 (sans saut final) | Caractères | Voie | Inventaire après elle seule | Essai (réplique) |
+|---|---|---|---|---|---|---|
+| `20261130150000_continuation_des_forfaits` | LM7RR-Q1 (A) ; sa mise en production attend **LM7RR-migration** | `9e694ba1cc9902829c51c822e8a83d28` | 25 325 | outil | 3 635 `1a42bc56c8b128bbb727e5edf90e4f29` (trois objets de plus : `forfaits_relies`, `garder_continuation_des_forfaits`, son déclencheur) | `honorairesDeLaChaine.sql` 50 ; `honorairesRestaures.sql` 14 ; `lettresDuClient.sql` 25, avec B1 et LM6 |
+
+Son retour : `retour/20261130150100_…` (`3ca0d8a7a5c0e74d38f5f10f573b6cca`, à coller : il retire le déclencheur et deux fonctions).
+`CONTINUATION_DES_FORFAITS_PREVUE` se lève dans le commit qui range son fichier dans l'export ; la dérive dépendra de sa version
+d'application (sous `20261130150000`, simulée : 273 `54d66dc3…`).

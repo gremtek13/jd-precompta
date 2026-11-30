@@ -18,6 +18,14 @@ export const LETTRES_DE_MISSION_PREVUES: boolean = true
 /** Le drapeau de la base, `acceptation_en_ligne_ouverte()` : faux jusqu'à la réponse sur le droit de rétractation. */
 export const ACCEPTATION_EN_LIGNE_OUVERTE: boolean = false
 
+/** L'AVENANT DIT CE QUE CHACUN DE SES FORFAITS CONTINUE (LM7RR-Q1 (A), 30/11/2026) : la clé `continue` d'une ligne de forfait —
+ *  le rang de la ligne de forfait de la version remplacée qu'il continue, ou nulle (une mission neuve) ; absente, rien de
+ *  déclaré —, que la migration `continuation_des_forfaits` (supabase/preparees/20261130150000_…, PRÉPARÉE, pas appliquée)
+ *  admet et juge, et selon laquelle sa garde compare les forfaits de deux versions. BAISSÉ tant que son fichier n'est pas
+ *  dans supabase/schema/ : la base refuserait la clé ; l'avenant n'offre pas le choix et « À facturer » compare tout forfait
+ *  de la chaîne, comme depuis 268 (lettresDeMission.test.ts confronte le drapeau à l'export). */
+export const CONTINUATION_DES_FORFAITS_PREVUE: boolean = false
+
 /** Le catalogue fermé des missions (`missions_de_lettre`), dans son ordre. */
 export const MISSIONS = [
   'tenue_comptable', 'presentation_des_comptes', 'declaration_2035', 'declarations_tva', 'volet_social',
@@ -100,6 +108,16 @@ export const REFUS_DU_BROUILLON: readonly Refus[] = [
   { cle: 'versionLue', code: '22023', modele: 'La lettre a changé depuis sa lecture : relire avant de l’enregistrer.' },
   { cle: 'remplacementChange', code: '22023', modele: 'Une lettre garde la lettre qu’elle remplace : en remplacer une autre est une nouvelle lettre.' },
   { cle: 'memeClientReecrit', code: '22023', modele: MEME_CLIENT },
+]
+
+/** Les refus de la garde de la continuation des forfaits (`garder_continuation_des_forfaits`, LM7RR-Q1 (A), la migration
+ *  `continuation_des_forfaits`, préparée), dans son ordre : elle se joue à l'écriture du brouillon, après la fonction. */
+export const REFUS_DE_LA_CONTINUATION: readonly Refus[] = [
+  {
+    cle: 'sansVersionRemplacee', code: '23514',
+    modele: 'Seul le forfait d’une nouvelle version dit ce qu’il continue : cette lettre n’en remplace aucune.',
+  },
+  { cle: 'forfaitContinue', code: '23514', modele: 'Un forfait continue un forfait de la lettre que sa version remplace, dans son dossier.' },
 ]
 
 /** Les refus de `proposer_lettre_de_mission`, dans l'ordre de la fonction. */

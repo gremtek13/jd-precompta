@@ -74,8 +74,9 @@ begin
     return;
   end if;
   migree := (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p where p.oid = 'public.garder_honoraires_factures()'::regprocedure)
-              -- Le corps de HR-Q1, ou celui de LM7R-Q1 (`un_jour_de_forfait_pour_toute_la_chaine`), qui le reprend.
-              in ('4163f6b990755e54af3d917b52739be9', '55c6c5f76b737f9d84d896043390b095')
+              -- Le corps de HR-Q1, ou celui de LM7R-Q1 (`un_jour_de_forfait_pour_toute_la_chaine`), qui le reprend, ou celui de
+              -- LM7RR-Q1 (`continuation_des_forfaits`, préparée), qui reprend celui de LM7R-Q1.
+              in ('4163f6b990755e54af3d917b52739be9', '55c6c5f76b737f9d84d896043390b095', '346c5b3d7990e9f14a1f601587745046')
         and (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p where p.oid = 'public.garder_honoraires_deposes()'::regprocedure)
               = '1159501c7f11ba9dd1e27421b6bb1a9a';
   insert into essai_hr values (0, case when migree then 'HR. la migration honoraires_restaures_avant_la_designation est en base : les attendus d''après'

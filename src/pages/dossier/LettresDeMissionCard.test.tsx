@@ -15,6 +15,8 @@ import MissionsEnVigueurCard from './MissionsEnVigueurCard'
 
 const etat = vi.hoisted(() => ({
   leve: true,
+  // LM7RR-Q1 : la continuation des forfaits d'un avenant (baissée par défaut, comme l'export).
+  continuation: false,
   lecture: null as LectureDesLettres | null,
   missions: null as LectureDesMissions | null,
   appels: [] as [string, unknown[]][],
@@ -23,7 +25,11 @@ const etat = vi.hoisted(() => ({
 
 vi.mock('../../lib/lettresDeMission', async (original) => {
   const reel = await original<typeof import('../../lib/lettresDeMission')>()
-  return { ...reel, get LETTRES_DE_MISSION_PREVUES() { return etat.leve } }
+  return {
+    ...reel,
+    get LETTRES_DE_MISSION_PREVUES() { return etat.leve },
+    get CONTINUATION_DES_FORFAITS_PREVUE() { return etat.continuation },
+  }
 })
 vi.mock('../../lib/lettresDeMissionLecture', () => {
   const geste = (nom: string) => async (...args: unknown[]) => { etat.appels.push([nom, args]); return { ok: true } }
@@ -59,7 +65,7 @@ const lue = (p: Partial<Extract<LectureDesLettres, { etat: 'lue' }>> = {}): Lect
   identiteDuCabinet: { siret: '11111111111111', adresse: '2 rue fictive' }, ...p,
 })
 
-beforeEach(() => { etat.leve = true; etat.lecture = lue(); etat.missions = null; etat.appels = []; etat.lectures = 0 })
+beforeEach(() => { etat.leve = true; etat.continuation = false; etat.lecture = lue(); etat.missions = null; etat.appels = []; etat.lectures = 0 })
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('la carte des lettres de mission', () => {
@@ -136,6 +142,63 @@ describe('la carte des lettres de mission', () => {
   it('le PDF n’est offert que pour une lettre proposée', () => {
     render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
     expect(screen.queryByRole('button', { name: 'PDF' })).toBeNull()
+  })
+})
+
+// L'AVENANT DIT CE QUE CHACUN DE SES FORFAITS CONTINUE (LM7RR-Q1 (A)) : baissé, la nouvelle version n'offre aucun choix ; levé,
+// chaque forfait d'un avenant offre « rien de déclaré » (d'emblée : rien ne se libère sans un geste), « continue » un forfait
+// de la version d'avant, ou « mission neuve » ; ce qui part est le rang continué, ou nul ; la confirmation le nomme.
+describe('la continuation des forfaits d’un avenant, à l’écran', () => {
+  const acceptee = lettre({
+    proposee_le: '2026-11-10T09:00:00Z', acceptee_le: '2026-11-12T09:00:00Z', empreinte: 'a'.repeat(64), clauses: ['sous_traitance'],
+    identite_client: {}, identite_cabinet: {}, mode_acceptation: 'papier', document_signe_id: 'd1', empreinte_papier: 'b'.repeat(64),
+    signee_le: '2026-11-11', honoraires: [{ forme: 'forfait', libelle: 'Tenue', montant_ht: 150, periodicite: 'mois' }],
+  })
+  const ouvrirLaNouvelleVersion = () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    etat.lecture = lue({ lettres: [acceptee] })
+    render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    // Le modèle a aussi sa « Nouvelle version » : celle de la lettre vient après lui.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Nouvelle version' }).at(-1)!)
+  }
+
+  it('baissé : aucun choix, aucune déclaration ne part', async () => {
+    ouvrirLaNouvelleVersion()
+    expect(screen.queryByLabelText('Ce que continue le forfait de la ligne 1')).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' })) })
+    expect(etat.appels).toHaveLength(1)
+    const contenu = etat.appels[0][1][2] as { honoraires: object[]; remplace_id: string }
+    expect(contenu.remplace_id).toBe('l1')
+    expect(contenu.honoraires.every((h) => !('continue' in h))).toBe(true)
+  })
+
+  it('levé : rien de déclaré d’emblée ; « mission neuve » part nulle, « continue » part le rang, sous un seul appel', async () => {
+    etat.continuation = true
+    ouvrirLaNouvelleVersion()
+    const choix = screen.getByLabelText('Ce que continue le forfait de la ligne 1') as HTMLSelectElement
+    expect(choix.value).toBe('')
+    expect([...choix.options].map((o) => o.textContent)).toEqual([
+      'Rien de déclaré : comparé à tous les forfaits d’avant', 'Continue « Tenue : 150,00 € HT par mois »',
+      'Mission neuve : facturée à côté des forfaits d’avant'])
+    expect(screen.getByText(/dites ce qu’il continue de la version d’avant/)).toBeTruthy()
+    fireEvent.change(choix, { target: { value: 'neuve' } })
+    const enregistrer = screen.getByRole('button', { name: 'Enregistrer le brouillon' })
+    await act(async () => { fireEvent.click(enregistrer); fireEvent.click(enregistrer) })
+    expect(etat.appels).toHaveLength(1)
+    expect((etat.appels[0][1][2] as { honoraires: object[] }).honoraires).toEqual([
+      { forme: 'forfait', libelle: 'Tenue', montant_ht: 150, periodicite: 'mois', continue: null }])
+  })
+
+  it('levé : le brouillon d’un avenant relit sa déclaration, et la confirmation de sa proposition la nomme', () => {
+    etat.continuation = true
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const avenant = lettre({ id: 'l2', remplace_id: 'l1', honoraires: [{ forme: 'forfait', libelle: 'Tenue', montant_ht: 160, periodicite: 'mois', continue: 1 }] })
+    etat.lecture = lue({ lettres: [acceptee, avenant] })
+    render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Proposer' }).at(-1)!)
+    expect(confirmer.mock.calls[0][0]).toContain('« Tenue » : continue « Tenue » de la version d’avant')
+    fireEvent.click(screen.getByRole('button', { name: 'Reprendre' }))
+    expect((screen.getByLabelText('Ce que continue le forfait de la ligne 1') as HTMLSelectElement).value).toBe('1')
   })
 })
 

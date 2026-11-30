@@ -2,8 +2,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { definitionsSql } from '../test/schema'
 import {
-  ACCEPTATION_EN_LIGNE_OUVERTE, CLAUSES, FORMES_D_HONORAIRES, LETTRES_DE_MISSION_PREVUES, LIVRABLES, MISSIONS, PERIODICITES,
-  REFUS_DE_LA_PROPOSITION, REFUS_DE_LA_REPONSE, REFUS_DU_BROUILLON, REFUS_DU_MODELE, REFUS_DU_RETRAIT,
+  ACCEPTATION_EN_LIGNE_OUVERTE, CLAUSES, CONTINUATION_DES_FORFAITS_PREVUE, FORMES_D_HONORAIRES, LETTRES_DE_MISSION_PREVUES, LIVRABLES,
+  MISSIONS, PERIODICITES, REFUS_DE_LA_CONTINUATION, REFUS_DE_LA_PROPOSITION, REFUS_DE_LA_REPONSE, REFUS_DU_BROUILLON, REFUS_DU_MODELE,
+  REFUS_DU_RETRAIT,
   REFUS_DU_RETRAIT_DU_MODELE, clausesRequises, etatDeLaLettre, lettresEnVigueur, motsDuRefus, type LettreLue,
 } from './lettresDeMission'
 
@@ -104,6 +105,34 @@ describe('les lettres de mission, confrontées à leur migration', () => {
     expect(RLS).toContain('LM. les lettres de mission : EN ATTENTE de la migration lettres_de_mission')
     for (const cle of ['acces', 'horsDuDossierDuCabinet']) expect(droit(ESSAI)).toContain(droit(motsDuRefus(REFUS_DU_MODELE, cle)).replace(/'/g, "''"))
     expect(ESSAI).toContain(motsDuRefus(REFUS_DE_LA_PROPOSITION, 'tempsPasse').split(' :')[0])
+  })
+})
+
+// L'AVENANT DIT CE QUE CHACUN DE SES FORFAITS CONTINUE (LM7RR-Q1 (A), 30/11/2026) : la migration `continuation_des_forfaits`
+// (préparée) admet la clé `continue` sur un forfait et la juge par sa garde ; le drapeau suit l'export, et le module redit
+// les refus de la garde, dans leur ordre, à leurs mots et à leur code.
+describe('la continuation des forfaits d’un avenant, confrontée à sa migration préparée (LM7RR-Q1)', () => {
+  const CONTINUATION = leFichier(/^\d{14}_continuation_des_forfaits\.sql$/, ['../../supabase/preparees/', '../../supabase/schema/'])
+  const garde = definitionsSql('garder_continuation_des_forfaits', [{ chemin: 'continuation', texte: CONTINUATION }])
+  it('le drapeau est levé avec la migration dans l’export, baissé sans elle', () => {
+    const exportee = readdirSync(new URL('../../supabase/schema/', import.meta.url).pathname).some((n) => /^\d{14}_continuation_des_forfaits\.sql$/.test(n))
+    expect(CONTINUATION_DES_FORFAITS_PREVUE).toBe(exportee)
+  })
+  it('la garde de la lettre refuse dans l’ordre du module, à ses mots et à son code', () => {
+    expect(garde).toHaveLength(1)
+    // Un même refus pour la lettre remplacée introuvable et pour un rang qui n'y est pas un forfait : chacun une fois, à son rang.
+    const distincts = refusSql(garde[0].definition).filter((r, i, tous) => tous.findIndex((x) => x.modele === r.modele) === i)
+    expect(distincts).toEqual(attendus(REFUS_DE_LA_CONTINUATION))
+  })
+  it('la forme admet la clé sur un forfait seulement : un rang de 1 à 50, ou nulle', () => {
+    const forme = definitionsSql('honoraires_valides', [{ chemin: 'continuation', texte: CONTINUATION }]).at(-1)!.definition
+    expect(/k not in \(([^)]*)\)/.exec(forme)![1]).toContain("'continue'")
+    expect(forme).toContain("(e ->> 'continue') !~ '^[1-9][0-9]?$'")
+    expect(forme).toContain("else (e ->> 'continue')::integer > 50")
+    // Une tâche et le temps passé ne déclarent rien ; la forme d'hier (celle de l'export) n'admet pas la clé.
+    expect(forme).toContain("or e ? 'periodicite' or e ? 'continue'")
+    expect(forme).toContain("when e ->> 'forme' = 'temps' then e ? 'periodicite' or e ? 'livrable' or e ? 'continue'")
+    expect(/k not in \(([^)]*)\)/.exec(fonction('honoraires_valides'))![1]).not.toContain("'continue'")
   })
 })
 

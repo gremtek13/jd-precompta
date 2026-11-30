@@ -57,6 +57,11 @@ describe('confronté à la migration, à son retour et à son essai', () => {
     expect(MIGRATION).not.toMatch(/\b(drop|delete|truncate)\b/i)
     expect(RETOUR).toContain(`drop function public.${FONCTION_DES_LETTRES_DU_CLIENT}(uuid);`)
   })
+  it('ce qu’un forfait d’un avenant continue reste au cabinet (LM7RR-Q1) : ses honoraires sortent sans la clé, et l’essai le juge', () => {
+    expect(MIGRATION).toContain("'honoraires', (select coalesce(jsonb_agg(e.value - 'continue' order by e.ordinality), '[]'::jsonb)")
+    expect(MIGRATION).not.toContain("'honoraires', l.honoraires,")
+    expect(ESSAI).toContain("perform pg_temp.noter(25, 'L5 : ses honoraires sans la clé continue")
+  })
 })
 
 describe('la valeur, reconnue entière', () => {

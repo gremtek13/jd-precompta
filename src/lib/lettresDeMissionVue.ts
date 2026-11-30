@@ -9,8 +9,8 @@
 // l'Ordre se dit dans les conditions générales du modèle, que le cabinet saisit.
 
 import {
-  CLAUSES, MISSIONS, REFUS_DE_LA_PROPOSITION, REFUS_DE_LA_REPONSE, REFUS_DU_BROUILLON, REFUS_DU_MODELE, REFUS_DU_RETRAIT,
-  REFUS_DU_RETRAIT_DU_MODELE, clausesRequises, etatDeLaLettre, lettresEnVigueur, motsDuRefus,
+  CLAUSES, CONTINUATION_DES_FORFAITS_PREVUE, MISSIONS, REFUS_DE_LA_CONTINUATION, REFUS_DE_LA_PROPOSITION, REFUS_DE_LA_REPONSE, REFUS_DU_BROUILLON,
+  REFUS_DU_MODELE, REFUS_DU_RETRAIT, REFUS_DU_RETRAIT_DU_MODELE, clausesRequises, etatDeLaLettre, lettresEnVigueur, motsDuRefus,
   type Clause, type EtatDeLaLettre, type LettreLue, type Mission,
 } from './lettresDeMission'
 import { dateAParis } from './format'
@@ -40,9 +40,11 @@ export const LIBELLE_ETAT: Record<EtatDeLaLettre, string> = {
 export type Periodicite = keyof typeof LIBELLE_PERIODICITE
 export type Livrable = keyof typeof LIBELLE_LIVRABLE
 
-/** Une ligne d'honoraires telle que la base la range (`honoraires_valides`). Le temps passé n'est jamais saisi ici (LM9). */
+/** Une ligne d'honoraires telle que la base la range (`honoraires_valides`). Le temps passé n'est jamais saisi ici (LM9).
+ *  `continue` (LM7RR-Q1 (A), un forfait d'un avenant) : le rang de la ligne de forfait de la version remplacée qu'il
+ *  continue, ou nul (une mission neuve) ; absent, rien de déclaré. */
 export type LigneDHonoraires =
-  | { forme: 'forfait'; libelle: string; montant_ht: number; periodicite: Periodicite }
+  | { forme: 'forfait'; libelle: string; montant_ht: number; periodicite: Periodicite; continue?: number | null }
   | { forme: 'tache'; libelle: string; montant_ht: number; livrable: Livrable }
   | { forme: 'temps'; libelle: string; montant_ht: number }
 
@@ -188,6 +190,13 @@ export function confirmationDuRetraitDuModele(m: ModeleLu): string {
 
 // ══ Le brouillon ══════════
 
+/**
+ * Ce qu'un forfait d'un AVENANT déclare de la version qu'il remplace (LM7RR-Q1 (A)) : rien — il se compare à tous les forfaits
+ * des versions d'avant, comme depuis 268 ; la valeur de départ, qui ne libère rien —, le rang de la ligne de forfait qu'il
+ * continue, ou une mission neuve, qui se facture à côté d'eux.
+ */
+export type SuiteDuForfait = 'sans_declaration' | 'neuve' | number
+
 export interface LigneSaisie {
   forme: 'forfait' | 'tache'
   libelle: string
@@ -195,6 +204,8 @@ export interface LigneSaisie {
   montant: string
   periodicite: Periodicite
   livrable: Livrable
+  /** LM7RR-Q1 : ce que ce forfait continue, sur un avenant seulement ; absent, rien de déclaré. */
+  suite?: SuiteDuForfait
 }
 
 export interface SaisieDeLaLettre {
@@ -229,20 +240,32 @@ const dansLeSiecle = (d: string) => DATE.test(d) && d >= '2000-01-01' && d <= '2
 
 /**
  * Le contenu que `enregistrer_brouillon_de_lettre` reçoit, ou la clé du refus de la saisie (un montant illisible ne se
- * range jamais à zéro). Un champ blanc vaut nul : un brouillon peut être incomplet, la proposition le dira.
+ * range jamais à zéro). Un champ blanc vaut nul : un brouillon peut être incomplet, la proposition le dira. `avenant` : la
+ * lettre remplace une version (une nouvelle, ou un brouillon qui en remplace une) — ses forfaits écrivent alors ce qu'ils
+ * continuent (LM7RR-Q1), quand la base le tient ; sinon aucune déclaration ne part, quelle que soit la saisie.
  */
-export function contenuDuBrouillon(s: SaisieDeLaLettre, remplaceId: string | null):
+export function contenuDuBrouillon(s: SaisieDeLaLettre, remplaceId: string | null, avenant: boolean):
   { ok: true; contenu: Record<string, unknown> } | { ok: false; cle: 'repartition' | 'honoraires' | 'dates' | 'preavis' | 'signataire' } {
   if (s.repartition.length > 60 || s.repartition.some((t) => blanc(t.tache) || t.tache.length > 500)) return { ok: false, cle: 'repartition' }
   const honoraires: LigneDHonoraires[] = []
   if (s.honoraires.length > 50) return { ok: false, cle: 'honoraires' }
+  const declarer = CONTINUATION_DES_FORFAITS_PREVUE && avenant
   for (const l of s.honoraires) {
     const centimes = montantEnCentimes(l.montant)
     if (centimes === null || blanc(l.libelle) || l.libelle.length > 300) return { ok: false, cle: 'honoraires' }
     const montant_ht = centimes / 100
-    honoraires.push(l.forme === 'forfait'
-      ? { forme: 'forfait', libelle: l.libelle.trim(), montant_ht, periodicite: l.periodicite }
-      : { forme: 'tache', libelle: l.libelle.trim(), montant_ht, livrable: l.livrable })
+    if (l.forme === 'forfait') {
+      const ligne: LigneDHonoraires = { forme: 'forfait', libelle: l.libelle.trim(), montant_ht, periodicite: l.periodicite }
+      const suite = l.suite ?? 'sans_declaration'
+      if (declarer && suite !== 'sans_declaration') {
+        // La forme que `honoraires_valides` admet : un rang de 1 à 50, ou nul.
+        if (suite !== 'neuve' && !(Number.isInteger(suite) && suite >= 1 && suite <= 50)) return { ok: false, cle: 'honoraires' }
+        ligne.continue = suite === 'neuve' ? null : suite
+      }
+      honoraires.push(ligne)
+    } else {
+      honoraires.push({ forme: 'tache', libelle: l.libelle.trim(), montant_ht, livrable: l.livrable })
+    }
   }
   const dateEffet = blanc(s.dateEffet) ? null : s.dateEffet
   const finInitiale = blanc(s.finInitiale) ? null : s.finInitiale
@@ -294,7 +317,8 @@ export function refusDuBrouillon(s: SaisieDeLaLettre, ctx: {
 }): string | null {
   const mots = (cle: string) => motsDuRefus(REFUS_DU_BROUILLON, cle)
   if (!ctx.dossierDuCabinet) return mots('horsDuDossierDuCabinet')
-  const c = contenuDuBrouillon(s, ctx.remplace?.id ?? null)
+  const remplacee = versionRemplacee(ctx)
+  const c = contenuDuBrouillon(s, ctx.remplace?.id ?? null, remplacee !== null || (ctx.existante?.remplace_id ?? null) !== null)
   if (new Set(s.missions).size !== s.missions.length) return mots('missions')
   if (!c.ok) return mots(c.cle)
   const client = c.contenu.dossier_client_id as string | null
@@ -309,7 +333,7 @@ export function refusDuBrouillon(s: SaisieDeLaLettre, ctx: {
       if (ctx.remplace.dossier_client_id === null || client !== ctx.remplace.dossier_client_id) return mots('memeClient')
       if (suiteVivante(ctx.remplace, ctx.lettres) !== null) return mots('suiteVivante')
     }
-    return null
+    return refusDesSuites(c.contenu.honoraires as LigneDHonoraires[], remplacee)
   }
   const e = ctx.existante
   if (!ctx.lettres.some((l) => l.id === e.id)) return mots('introuvable')
@@ -318,7 +342,58 @@ export function refusDuBrouillon(s: SaisieDeLaLettre, ctx: {
   if (e.remplace_id !== null && client !== (ctx.lettres.find((l) => l.id === e.remplace_id)?.dossier_client_id ?? null)) {
     return mots('memeClientReecrit')
   }
-  return null
+  return refusDesSuites(c.contenu.honoraires as LigneDHonoraires[], remplacee)
+}
+
+// ══ La continuation des forfaits d'un avenant (LM7RR-Q1 (A)) ══════════
+
+/** La version qu'une lettre éditée remplace : celle d'une nouvelle version, ou celle que le brouillon réécrit remplace. */
+export function versionRemplacee(ctx: { lettres: readonly LettreComplete[]; existante: LettreComplete | null; remplace: LettreComplete | null }):
+  LettreComplete | null {
+  if (ctx.existante === null) return ctx.remplace
+  const id = ctx.existante.remplace_id
+  return id === null ? null : ctx.lettres.find((l) => l.id === id) ?? null
+}
+
+/** Les forfaits de la version remplacée qu'un forfait de l'avenant peut continuer : leur rang et leur libellé. */
+export function forfaitsContinuables(remplacee: LettreComplete | null): { rang: number; libelle: string }[] {
+  return (remplacee?.honoraires ?? []).flatMap((h, i) => (h.forme === 'forfait' ? [{ rang: i + 1, libelle: libelleDesHonoraires(h) }] : []))
+}
+
+/** Le refus de la garde de la continuation, avant le clic, sur les honoraires TELS QU'ILS PARTENT : une déclaration sans
+ *  version remplacée, ou un rang qui n'est pas un forfait de la version remplacée. */
+export function refusDesSuites(honoraires: readonly LigneDHonoraires[], remplacee: LettreComplete | null): string | null {
+  const declarees = honoraires.filter((h) => h.forme === 'forfait' && h.continue !== undefined)
+  if (declarees.length === 0) return null
+  if (remplacee === null) return motsDuRefus(REFUS_DE_LA_CONTINUATION, 'sansVersionRemplacee')
+  const continuables = new Set(forfaitsContinuables(remplacee).map((f) => f.rang))
+  return declarees.some((h) => h.forme === 'forfait' && typeof h.continue === 'number' && !continuables.has(h.continue))
+    ? motsDuRefus(REFUS_DE_LA_CONTINUATION, 'forfaitContinue') : null
+}
+
+/** La valeur du choix d'une déclaration, à l'écran : '' (rien de déclaré), 'neuve', ou le rang continué. */
+export function valeurDeLaSuite(s: SuiteDuForfait | undefined): string {
+  return s === undefined || s === 'sans_declaration' ? '' : String(s)
+}
+
+/** La déclaration d'un choix de l'écran ; un rang illisible part tel quel, et `contenuDuBrouillon` le refuse. */
+export function suiteDeLaValeur(v: string): SuiteDuForfait {
+  return v === '' ? 'sans_declaration' : v === 'neuve' ? 'neuve' : Number(v)
+}
+
+/** Ce que l'écran dit, sous les honoraires d'un avenant, de la déclaration de chaque forfait. */
+export const EXPLICATION_DES_SUITES = 'Pour chaque forfait, dites ce qu’il continue de la version d’avant. Sans rien déclarer, il se '
+  + 'compare à tous les forfaits des versions d’avant : une période qu’un autre forfait a déjà facturée ne se facture pas. « Continue » : '
+  + 'il ne se compare qu’à ce forfait-là et à ce qu’il continuait. « Mission neuve » : il se facture à côté des forfaits d’avant. '
+  + 'La déclaration se fige avec la lettre proposée ; le client n’en voit rien.'
+
+/** La phrase d'une déclaration, pour la confirmation de la proposition. */
+export function phraseDeLaSuite(h: LigneDHonoraires, remplacee: LettreComplete | null): string | null {
+  if (h.forme !== 'forfait') return null
+  if (h.continue === undefined) return `« ${h.libelle} » : rien de déclaré — comparé à tous les forfaits des versions d’avant`
+  if (h.continue === null) return `« ${h.libelle} » : mission neuve — facturée à côté des forfaits de la version d’avant`
+  const continue_ = remplacee?.honoraires[h.continue - 1]
+  return `« ${h.libelle} » : continue ${continue_ ? `« ${continue_.libelle} »` : `la ligne ${h.continue}`} de la version d’avant`
 }
 
 /** La saisie qui reprend une lettre : son brouillon à réécrire, ou la copie d'une lettre proposée pour sa nouvelle version. */
@@ -339,6 +414,8 @@ export function saisieDeLaLettre(l: LettreComplete | null): SaisieDeLaLettre {
     honoraires: l.honoraires.flatMap((h): LigneSaisie[] => h.forme === 'temps' ? [] : [{
       forme: h.forme, libelle: h.libelle, montant: formaterMontantSaisi(h.montant_ht),
       periodicite: h.forme === 'forfait' ? h.periodicite : 'mois', livrable: h.forme === 'tache' ? h.livrable : 'declaration_2035',
+      // LM7RR-Q1 : ce que le forfait du brouillon déclarait, relu tel quel (absent : rien de déclaré).
+      ...(h.forme === 'forfait' && h.continue !== undefined ? { suite: h.continue === null ? 'neuve' as const : h.continue } : {}),
     }]),
     dateEffet: l.date_effet ?? '',
     premierExercice: l.premier_exercice === null ? '' : String(l.premier_exercice),
@@ -348,6 +425,13 @@ export function saisieDeLaLettre(l: LettreComplete | null): SaisieDeLaLettre {
     signataireNom: l.signataire_nom ?? '',
     signataireQualite: l.signataire_qualite ?? '',
   }
+}
+
+/** La saisie d'une NOUVELLE VERSION, copiée de la lettre proposée qu'elle remplacera : ce que ses forfaits déclaraient
+ *  visait la version d'avant elle, jamais la sienne — chaque forfait repart sans déclaration (LM7RR-Q1), ce qui ne libère rien. */
+export function saisieDUneNouvelleVersion(l: LettreComplete): SaisieDeLaLettre {
+  const s = saisieDeLaLettre(l)
+  return { ...s, honoraires: s.honoraires.map(({ suite: _suite, ...h }) => h) }
 }
 
 function formaterMontantSaisi(n: number): string {
@@ -399,16 +483,20 @@ export function refusDeLaProposition(l: LettreComplete, ctx: {
 }
 
 /** La confirmation de la proposition : elle NOMME tout ce qui se fige. */
-export function confirmationDeLaProposition(l: LettreComplete, ctx: { nomDuClient: string; modele: ModeleLu }): string {
+export function confirmationDeLaProposition(l: LettreComplete, ctx: { nomDuClient: string; modele: ModeleLu; remplacee: LettreComplete | null }): string {
   const missions = l.missions.map((m) => LIBELLE_MISSION[m]).join(', ')
   const honoraires = l.honoraires.map((h) => `• ${libelleDesHonoraires(h)}`).join('\n')
   const clauses = clausesRequises(l.missions).map((c) => LIBELLE_CLAUSE[c]).join(', ')
   const parCabinet = l.repartition.filter((t) => t.par === 'cabinet').length
+  // LM7RR-Q1 : un avenant nomme ce que chacun de ses forfaits continue, qui se fige avec lui.
+  const suites = CONTINUATION_DES_FORFAITS_PREVUE && l.remplace_id !== null
+    ? l.honoraires.map((h) => phraseDeLaSuite(h, ctx.remplacee)).filter((p): p is string => p !== null) : []
   return `Proposer la lettre de mission de « ${ctx.nomDuClient} » ?\n\n`
     + `Elle se FIGE, et ne se modifiera plus — une nouvelle version la remplacera :\n`
     + `• les missions : ${missions} ;\n`
     + `• la répartition de ${l.repartition.length} tâche(s), dont ${parCabinet} au cabinet ;\n`
     + `• les honoraires :\n${honoraires}\n`
+    + (suites.length > 0 ? `• ce que chaque forfait continue de la version d’avant (le client n’en voit rien) :\n${suites.map((p) => `  – ${p}`).join('\n')}\n` : '')
     + `• la durée : effet au ${dateCivile(l.date_effet)}, premier exercice ${l.premier_exercice}, première période jusqu’au `
     + `${dateCivile(l.fin_initiale)}, ${l.reconduction_tacite ? 'reconduite tacitement' : 'sans reconduction tacite'}, préavis de `
     + `${l.preavis_mois} mois ;\n`

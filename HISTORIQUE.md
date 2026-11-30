@@ -56256,3 +56256,19 @@ se nomment par leur rang et la case part décochée (le facturé ne lit que des 
 reste celui de la base (10^14 centimes) : aucun plafond plus bas n'est chiffré par une conception (DUCP1-Q2). `lib/balanceImport.ts` :
 la largeur par une boucle, plus `Math.max(...)` (300 000 lignes levaient).
 
+
+### 30/11/2026 — LM7RR-Q1 : L'AVENANT DIT CE QUE CHACUN DE SES FORFAITS CONTINUE (PRÉPARÉE, PAS APPLIQUÉE)
+
+(Agent architecte ; tranchée (A) sur la recommandation, en autonomie, à la demande du cabinet du 30/11/2026 ; rien en production,
+aucun outil de la base ; une copie de `replique_272`, supprimée.) Depuis 268, tout forfait d'une autre version bloquait : la paie
+ajoutée par un avenant ne se facturait pas sur le trimestre de tenue déjà facturé. `continuation_des_forfaits` (par l'outil,
+`9e694ba1…`) : la clé `continue` d'une ligne de forfait (le rang continué dans la version remplacée, ou nulle : une mission neuve ;
+absente, rien de déclaré), dans les honoraires — figée et scellée avec eux, rien à changer à LM4 que leur forme (`honoraires_valides`
+remplacée, son corps vérifié en tête) ; une garde de la lettre (le rang vise un forfait de la version remplacée) ; `forfaits_relies`,
+et la garde des liens au corps de 268 moins `when 'forfait' then true`. Règle : deux forfaits se comparent SAUF quand les déclarations
+PROUVENT deux missions — sans déclaration (les versions d'avant), deux branches, ou une mission non continuée puis reprise en neuve
+restent comparées. Écran derrière `CONTINUATION_DES_FORFAITS_PREVUE` baissé : un choix par forfait d'un avenant (« rien de déclaré »
+d'emblée), la nouvelle version repart sans déclaration, la confirmation la nomme, le PDF n'en dit rien. LM6 amendée : la clé ôtée de
+ce que le client lit. Réplique : `honorairesDeLaChaine` 50/50, 13 mutations sur 13 ; `rls.sql` 303 · 1 392 · 0 · 182/182 ; les 180 autres
+jeux inchangés ; une batterie de 15 748 paires, module égal à la base ; retour à la signature de 272. Inventaire 3 632 → 3 635
+`1a42bc56…`. Questions : LM7RR-migration, LM7RR-Q2 (déclarer après coup), Q3 (exiger un choix), Q4 (la mission reprise).
