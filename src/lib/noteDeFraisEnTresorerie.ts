@@ -10,11 +10,11 @@
 //
 // D'où, en trésorerie seulement : une pièce « note de frais » n'est ni proposée ni acceptée comme justificatif d'un mouvement
 // du relevé (`horsDesNotesDeLExploitant`, `refusNoteDeFraisAuReleve`) ; le débit du même montant qu'une note se propose en
-// virement personnel (`notesRembourseesPeutEtre`) et n'entre dans aucun lot des règles ; un rapprochement déjà fait se dit
-// dans la Vue d'ensemble, en attention, sans rien réécrire (`notesDeFraisRapprochees`). En engagement rien ne change : la
+// virement personnel (`notesRembourseesPeutEtre`, dans les quatre-vingt-douze jours qui suivent la note, NDF-Q1) et n'entre dans
+// aucun lot des règles ; un rapprochement déjà fait se dit dans la Vue d'ensemble, en attention, sans rien réécrire (`notesDeFraisRapprochees`). En engagement rien ne change : la
 // dette au dirigeant passe par le compte choisi, et son règlement par la banque. Les notes de frais d'un SALARIÉ (chantier B7,
 // la table `notes_de_frais`, au 421) ne sont pas des pièces : ce module ne les voit pas.
-import { piecesDuMemeMontant } from './appariementBanque'
+import { JOURS_TOLERANCE, piecesEnFaceDansLaFenetre } from './appariementBanque'
 import type { FacturesSources } from './facturesSources'
 import { formatDate, formatMoney } from './format'
 import { estParLeReleve, type PaiementsDesPieces } from './rattachement'
@@ -38,10 +38,28 @@ export function refusNoteDeFraisAuReleve(piece: Pick<Piece, 'type_piece'> | null
   return piece && estNoteDeLExploitant(piece, mode) ? REFUS_NOTE_DE_FRAIS_AU_RELEVE : null
 }
 
+// LA FENÊTRE D'UN REMBOURSEMENT POSSIBLE (NDF-Q1, option (A), tranchée en autonomie sur la recommandation à la demande du
+// cabinet du 30/11/2026). Elle était celle de l'appariement des pièces (`JOURS_TOLERANCE`, sept jours autour de la note) : la
+// répétition d'une année (quatrième passe) a montré la note de juin remboursée le 25, à plus de sept jours ; une règle qui
+// désignait le libellé du virement l'affectait en lot à une charge, et la dépense comptait deux fois dans la 2035 — la note à sa
+// date, le débit à la sienne —, sans que rien ne le dise. Un exploitant se rembourse quand il y pense : la fenêtre court donc
+// sur les quatre-vingt-douze jours qui SUIVENT la note (un trimestre). Avant la note, elle garde
+// les sept jours d'hier : une note établie après coup (le virement du 28, la note rédigée le 30) est un cas réel, et la fenêtre
+// est celle qui RETIENT un lot — un faux positif coûte un clic, un faux négatif compte la dépense deux fois. L'appariement des
+// PIÈCES garde ses sept jours (`JOURS_TOLERANCE`, lib/appariementBanque.ts) : ce qui suit ne propose aucun rapprochement.
+/** Les jours qui suivent la note, dans lesquels un débit du même montant la rembourse peut-être. */
+export const JOURS_DU_REMBOURSEMENT_APRES_LA_NOTE = 92
+/** Les jours qui précèdent la note : ceux de l'appariement, ni plus ni moins (une note rédigée après le virement). */
+export const JOURS_DU_REMBOURSEMENT_AVANT_LA_NOTE = JOURS_TOLERANCE
+
 /**
- * Les notes de frais de l'exploitant que ce DÉBIT rembourse peut-être : du même montant, dans la fenêtre de l'appariement
- * (`piecesDuMemeMontant`), pas encore rapprochées. Aucune sur un crédit, en engagement, ni sur l'exemplaire d'une facture
- * source. La fiche les nomme et propose le virement personnel ; le lot des règles retient le mouvement.
+ * Les notes de frais de l'exploitant que ce DÉBIT rembourse peut-être : du même montant, datées de quatre-vingt-douze jours au
+ * plus avant lui (sept au plus après lui), pas encore rapprochées, la plus proche du mouvement d'abord. Aucune sur un crédit,
+ * en engagement, ni sur l'exemplaire d'une facture source. La fiche nomme la première et propose le virement personnel ; le
+ * lot des règles retient le mouvement.
+ *
+ * Une note déjà remboursée par un virement personnel le reste ici tant que la fenêtre court : ce virement ne cite aucune pièce,
+ * rien ne dit laquelle il a remboursée, et un second débit du même montant est retenu à son tour (le côté sûr : un clic).
  */
 export function notesRembourseesPeutEtre(
   ligne: LigneBancaire,
@@ -51,7 +69,13 @@ export function notesRembourseesPeutEtre(
   mode: ModeComptable,
 ): Piece[] {
   if (mode !== 'tresorerie' || ligne.montant >= 0) return []
-  return piecesDuMemeMontant(ligne, pieces.filter((p) => estNoteDeLExploitant(p, mode)), dejaRapprochees, sources)
+  // Le type d'abord, le moins cher : le lot pose la question pour chaque débit qu'une règle désigne, sur toutes les pièces.
+  const notes = pieces.filter((p) => estNoteDeLExploitant(p, mode))
+  if (notes.length === 0) return []
+  return piecesEnFaceDansLaFenetre(ligne, notes, dejaRapprochees, sources, {
+    // La note datée au plus quatre-vingt-douze jours AVANT le débit, au plus sept APRÈS lui.
+    avantLeMouvement: JOURS_DU_REMBOURSEMENT_APRES_LA_NOTE, apresLeMouvement: JOURS_DU_REMBOURSEMENT_AVANT_LA_NOTE,
+  })
 }
 
 export const RAISON_REMBOURSEMENT_D_UNE_NOTE = 'Une note de frais de l’exploitant du même montant est peut-être remboursée par ce '

@@ -106,8 +106,8 @@ const REGLES: RegleAffectationBancaire[] = [
   regle(9, 'VERSEMENT ESPECES', 'encaissement', RECETTES.id),
   regle(10, 'VIR SEPA HONORAIRES', 'encaissement', RECETTES.id),
 ]
-// La règle qui désignerait le remboursement d'une note de frais de l'exploitant : le lot ne la retient que dans les sept jours
-// de la note (NDF-Q1, plus bas) — elle est jouée à part, sur le plus petit cas.
+// La règle qui désignerait le remboursement d'une note de frais de l'exploitant : le lot retient le remboursement dans les
+// quatre-vingt-douze jours qui suivent la note (NDF-Q1, plus bas) — elle est jouée à part.
 const REGLE_DU_REMBOURSEMENT = regle(11, 'VIR REMBOURSEMENT FRAIS', 'decaissement', AUTRE.id)
 
 /** La chaîne de l'onglet Banque (pages/dossier/BanqueTab.tsx), sur des lectures faites en entier, rien d'autre. */
@@ -348,12 +348,12 @@ describe.each(GRAINES)('les lots du relevé, sur l’année tirée (graine %i)',
 
 // ── NDF-Q1 : LE REMBOURSEMENT D'UNE NOTE DE FRAIS AU-DELÀ DE SEPT JOURS ──────────────────────────────────────────────────
 // Trouvé par la quatrième passe : sur l'année tirée, la note de juin (datée du 2 au 14) est remboursée le 25, à onze jours au
-// moins. `notesRembourseesPeutEtre` ne regarde que la fenêtre de l'appariement (`JOURS_TOLERANCE`, sept jours) : au-delà, une
-// règle qui désigne le libellé du remboursement l'affecte EN LOT à une charge, et la dépense compte deux fois dans la 2035 —
-// la note à sa date (L1), le débit à la sienne. Rien ne le dit ensuite (`notes-de-frais-rapprochees` ne voit qu'un
-// rapprochement). Fiché, PAS corrigé : la fenêtre d'un remboursement possible est un choix du cabinet (NDF-Q1). Ce test garde
-// le défaut tel qu'il est : il vire au rouge le jour où la fenêtre change, et se récrit alors.
-describe('NDF-Q1 : le remboursement d’une note de frais, au-delà de la fenêtre de sept jours (défaut fiché)', () => {
+// moins. `notesRembourseesPeutEtre` ne regardait que la fenêtre de l'appariement (`JOURS_TOLERANCE`, sept jours) : au-delà,
+// une règle qui désignait le libellé du remboursement l'affectait EN LOT à une charge, et la dépense comptait deux fois dans la
+// 2035 — la note à sa date (L1), le débit à la sienne. Corrigé (NDF-Q1, option (A), tranchée en autonomie sur la recommandation
+// à la demande du cabinet du 30/11/2026) : la fenêtre court sur les quatre-vingt-douze jours qui SUIVENT la note
+// (`JOURS_DU_REMBOURSEMENT_APRES_LA_NOTE`). Ces tests gardaient le défaut ; ils gardent maintenant la correction.
+describe('NDF-Q1 : le remboursement d’une note de frais, au-delà de sept jours, retient le lot', () => {
   let note: (date: string) => Piece
   let remboursement: LigneBancaire
   beforeAll(() => {
@@ -361,29 +361,52 @@ describe('NDF-Q1 : le remboursement d’une note de frais, au-delà de la fenêt
     note = (date) => ({ ...s.annee.noteDeFrais, date_piece: date, montant_ttc: 80, montant_ht: 80 })
     remboursement = { ...s.depart.lignes[0], id: ID_AJOUTE(9), date: '2025-06-25', libelle: 'VIR REMBOURSEMENT FRAIS', libelle_brut: null, montant: -80 }
   })
-  it('à sept jours, le lot le retient ; à huit, il ne le voit plus', () => {
-    expect(notesRembourseesPeutEtre(remboursement, [note('2025-06-18')], new Set(), AUCUNE_FACTURE_SOURCE, 'tresorerie')).toHaveLength(1)
-    expect(notesRembourseesPeutEtre(remboursement, [note('2025-06-17')], new Set(), AUCUNE_FACTURE_SOURCE, 'tresorerie')).toHaveLength(0)
+  it('à sept, à huit et à quatre-vingt-douze jours le lot le retient ; à quatre-vingt-treize, plus', () => {
+    const retient = (date: string) => notesRembourseesPeutEtre(remboursement, [note(date)], new Set(), AUCUNE_FACTURE_SOURCE, 'tresorerie').length
+    expect(retient('2025-06-18')).toBe(1)
+    expect(retient('2025-06-17')).toBe(1)
+    expect(retient('2025-03-25')).toBe(1)
+    expect(retient('2025-03-24')).toBe(0)
   })
-  it('sur l’année tirée, la note de juin est remboursée à plus de sept jours, et le lot des règles affecte le remboursement', () => {
+  it('sur l’année tirée, la note de juin remboursée le 25 ne part plus dans le lot des règles, et le lot dit pourquoi', () => {
     for (const graine of GRAINES) {
       const { scenario: s } = chemins.get(graine)!
       const ligne = s.depart.lignes.find((l) => l.libelle === 'VIR REMBOURSEMENT FRAIS')!
       expect(ecartEnJours(s.annee.noteDeFrais.date_piece!, ligne.date)).toBeGreaterThan(7)
       const l = lesLots(s.annee, s.composition, s.depart, [...REGLES, REGLE_DU_REMBOURSEMENT])
-      expect(l.regles.propositions.filter((p) => p.ligne.id === ligne.id).map((p) => p.categorie.id)).toEqual([AUTRE.id])
+      expect(l.regles.propositions.filter((p) => p.ligne.id === ligne.id)).toEqual([])
+      expect(l.regles.aRapprocher.filter((x) => x.ligne.id === ligne.id).map((x) => x.raison)).toEqual([RAISON_REMBOURSEMENT_D_UNE_NOTE])
     }
   })
-  it('à huit jours, la règle l’affecte à une charge : la dépense compterait deux fois', () => {
-    const n = note('2025-06-17')
-    const plan = planAffectationParRegles([remboursement], [REGLE_DU_REMBOURSEMENT], CATEGORIES, false, (l) =>
-      (notesRembourseesPeutEtre(l, [n], new Set(), AUCUNE_FACTURE_SOURCE, 'tresorerie').length > 0 ? RAISON_REMBOURSEMENT_D_UNE_NOTE : null), new Map())
+  it('sur l’année tirée, la 2035 compte la note une fois, à sa date, et le remboursement jamais', () => {
+    for (const graine of GRAINES) {
+      const { scenario: s } = chemins.get(graine)!
+      const k = s.composition
+      const ligne = s.depart.lignes.find((l) => l.libelle === 'VIR REMBOURSEMENT FRAIS')!
+      // Le relevé après tous les lots, la règle du remboursement comprise : ce que la base aurait écrit.
+      const l = lesLots(s.annee, k, s.depart, [...REGLES, REGLE_DU_REMBOURSEMENT])
+      const apres = appliquer(s.depart, l)
+      expect(apres.lignes.find((x) => x.id === ligne.id)!.statut).toBe('non_rapprochee')
+      const d = declarer(k, s.annee, ANNEE, apres.pieces, apres.lignes)
+      const note = s.annee.noteDeFrais
+      expect(centimesDe(d, note.id)).toBe(c(note.montant_ttc!))
+      expect(d.contributions.filter((x) => x.source.type === 'mouvement' && x.source.id === ligne.id)).toEqual([])
+      expect(rattachementsTresorerie(note, []).map((r) => [r.source, r.date])).toEqual([['note_de_frais', note.date_piece]])
+    }
+  })
+  it('sans la correction, la règle l’aurait affecté à une charge : la dépense aurait compté deux fois', () => {
+    // Le garde du défaut d'hier, sur le plus petit cas : sans la raison du remboursement, la règle propose la charge, et le
+    // débit affecté compte en dépense à côté de la note.
+    const plan = planAffectationParRegles([remboursement], [REGLE_DU_REMBOURSEMENT], CATEGORIES, false, () => null, new Map())
     expect(plan.propositions.map((p) => p.categorie.id)).toEqual([AUTRE.id])
     const affecte = { ...remboursement, statut: 'rapprochee' as const, categorie_id: AUTRE.id }
-    const parts = partsDuReleve([affecte], CATEGORIES, [], false)
-    // Le débit compte en dépense ; la note, payée de la poche de l'exploitant, compte déjà à sa date (`note_de_frais`).
-    expect(parts.map((p) => [p.nature, c(Math.abs(p.ligne.montant))])).toEqual([['depense', c(80)]])
-    expect(rattachementsTresorerie(n, []).map((r) => [r.source, r.date])).toEqual([['note_de_frais', '2025-06-17']])
+    expect(partsDuReleve([affecte], CATEGORIES, [], false).map((p) => [p.nature, c(Math.abs(p.ligne.montant))])).toEqual([['depense', c(80)]])
+    // Avec elle, à huit jours, le lot la retient.
+    const n = note('2025-06-17')
+    const retenu = planAffectationParRegles([remboursement], [REGLE_DU_REMBOURSEMENT], CATEGORIES, false, (x) =>
+      (notesRembourseesPeutEtre(x, [n], new Set(), AUCUNE_FACTURE_SOURCE, 'tresorerie').length > 0 ? RAISON_REMBOURSEMENT_D_UNE_NOTE : null), new Map())
+    expect(retenu.propositions).toEqual([])
+    expect(retenu.aRapprocher.map((x) => x.raison)).toEqual([RAISON_REMBOURSEMENT_D_UNE_NOTE])
   })
 })
 

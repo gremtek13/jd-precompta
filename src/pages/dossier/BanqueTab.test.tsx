@@ -5549,10 +5549,10 @@ describe('BanqueTab — une pièce figée par un exercice validé', () => {
   const NOTE = pieceDeTest({ id: 'note-1', type_piece: 'note_frais', tiers: 'Restaurant du Port', nom_fichier: 'note.pdf', date_piece: '2025-12-30', montant_ttc: 1000 })
   const ECRITURE_DE_LA_NOTE = { id: 'ev-note', statut: 'validee', date: '2025-12-30', piece_id: 'note-1', immobilisation_id: null }
   const FRAIS = categorieDeTest()
-  function preparer({ figee = true, montant = -1000 }: { figee?: boolean; montant?: number } = {}) {
+  function preparer({ figee = true, montant = -1000, date = '2026-01-02' }: { figee?: boolean; montant?: number; date?: string } = {}) {
     reinitialiser()
     faux.pieces = [NOTE]
-    faux.lignes = [ligneDeTest({ id: 'l-rembt', libelle: 'VIR REMBOURSEMENT FRAIS', date: '2026-01-02', montant })]
+    faux.lignes = [ligneDeTest({ id: 'l-rembt', libelle: 'VIR REMBOURSEMENT FRAIS', date, montant })]
     faux.ecrituresValidees = figee ? [ECRITURE_DE_LA_NOTE] : []
   }
   const texte = () => volet().textContent!.replace(/\s/g, ' ')
@@ -5728,6 +5728,32 @@ describe('BanqueTab — une pièce figée par un exercice validé', () => {
     expect(screen.getByText(/1 mouvement à rapprocher plutôt qu'affecter/)).toBeTruthy()
     expect(screen.getByText(/Une note de frais de l’exploitant du même montant est peut-être remboursée par ce mouvement : à classer en virement personnel, pas à affecter/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Affecter les / })).toBeNull()
+  })
+
+  // NDF-Q1 (A) : le remboursement se cherche dans les quatre-vingt-douze jours qui suivent la note — la note du 30/12/2025
+  // remboursée le 20/02/2026, à cinquante-deux jours, se dit dans la fiche et retient le lot ; le 02/04/2026, à
+  // quatre-vingt-treize, plus rien ne la nomme, et la règle affecte.
+  it('NDF-Q1 : à cinquante-deux jours de la note, la fiche propose le virement personnel et le lot retient le débit', async () => {
+    preparer({ figee: false, date: '2026-02-20' })
+    faux.categories = [FRAIS]
+    faux.reglesAffectation = [regleDeTest({ motif: 'remboursement', sens: 'decaissement', categorie_id: 'cat-frais' })]
+    rendre(TRESORERIE, false, [2025])
+    expect(await screen.findByText('Affectations proposées par vos règles (0)')).toBeTruthy()
+    expect(screen.getByText(/Une note de frais de l’exploitant du même montant est peut-être remboursée par ce mouvement : à classer en virement personnel, pas à affecter/)).toBeTruthy()
+    await ouvrir('VIR REMBOURSEMENT FRAIS')
+    expect(texte()).toMatch(/Une note de frais de l’exploitant du 30\/12\/2025, de 1 000,00 €, est peut-être remboursée par ce mouvement\./)
+    expect(within(volet()).getByRole('button', { name: 'Classer en virement personnel' })).toBeTruthy()
+  })
+
+  it('NDF-Q1 : à quatre-vingt-treize jours de la note, ni la fiche ni le lot ne la nomment', async () => {
+    preparer({ figee: false, date: '2026-04-02' })
+    faux.categories = [FRAIS]
+    faux.reglesAffectation = [regleDeTest({ motif: 'remboursement', sens: 'decaissement', categorie_id: 'cat-frais' })]
+    rendre(TRESORERIE, false, [2025])
+    expect(await screen.findByText('Affectations proposées par vos règles (1)')).toBeTruthy()
+    expect(screen.queryByText(/Une note de frais de l’exploitant du même montant/)).toBeNull()
+    await ouvrir('VIR REMBOURSEMENT FRAIS')
+    expect(texte()).not.toMatch(/est peut-être remboursée par ce mouvement/)
   })
 
   it('une pièce figée qui n’est pas une note de frais ne retient pas le paiement du lot', async () => {
