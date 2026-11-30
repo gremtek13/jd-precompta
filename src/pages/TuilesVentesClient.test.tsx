@@ -339,7 +339,9 @@ describe('l’accueil ne monte les tuiles qu’avec « Mes ventes » ouvert', ()
   })
 
   it('sans elle : ni tuile, ni lecture des droits ni des ventes', async () => {
-    faux.droitsParDossier = { d1: { ventes: false, banque: true } }
+    // Sans « Banque » non plus : depuis le 30/11/2026, la carte de l'échéancier relit « Banque » à la base avant de demander les
+    // montants (lib/echeancierClientLecture.ts) ; c'est la lecture des droits POUR LES VENTES que ce test refuse.
+    faux.droitsParDossier = { d1: { ventes: false, banque: false } }
     monterAccueil()
     await screen.findByText(/^Cotisations /)
     await act(async () => {})

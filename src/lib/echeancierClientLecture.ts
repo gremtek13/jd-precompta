@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { lireLeDroitBanque } from './couvertureReleve'
 import type { CotisationDeLEcheancier, DossierDeLEcheancier } from './echeancierClient'
 import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
@@ -16,10 +17,18 @@ import { supabase } from './supabase'
 // l'autre). Le crochet la GARDE avec la société et le droit pour lesquels elle a été faite, et reste nul tant qu'elle n'est pas
 // revenue : un client à plusieurs sociétés ne voit jamais l'échéancier de l'une sous l'autre, ni un montant lu sous « Banque »
 // après que la société affichée a changé.
+//
+// LA CASE « BANQUE » RELUE À LA BASE AVANT LA COLONNE (relecture adverse de l'espace du praticien, 30/11/2026) : la case que
+// l'écran passe est celle du contexte, lue à la connexion, et une application installée reste ouverte des jours. La base
+// laisse lire les montants des cotisations à tout accès du dossier (la règle est d'écran) : une case retirée entre-temps
+// laissait l'écran demander et montrer les montants jusqu'au rechargement. `lireLEcheancierDuClient` relit la case
+// (`droits_sur_le_dossier`) AVANT de demander la colonne, comme « Ma banque » et « Ma simulation » ; refusée, illisible ou
+// d'une autre forme, elle tombe du côté fermé (`lireLeDroitBanque`). La lecture rend les montants qu'elle a demandés
+// (`montants`), que l'écran suit au lieu de la case du contexte.
 
 export type LectureEcheancier =
-  | { etat: 'lu'; dossier: DossierDeLEcheancier; cotisations: CotisationDeLEcheancier[]; motif: null }
-  | { etat: 'partiel'; dossier: DossierDeLEcheancier | null; cotisations: CotisationDeLEcheancier[]; motif: string }
+  | { etat: 'lu'; dossier: DossierDeLEcheancier; cotisations: CotisationDeLEcheancier[]; motif: null; montants: boolean }
+  | { etat: 'partiel'; dossier: DossierDeLEcheancier | null; cotisations: CotisationDeLEcheancier[]; motif: string; montants: boolean }
   | { etat: 'illisible'; motif: string }
 
 // Chaîne pour chaîne : le compilateur confronte chaque colonne à son type.
@@ -61,12 +70,25 @@ export async function lireLEcheancier(dossierId: string, avecMontants: boolean):
     ])
     const dossier = 'dossier' in lu ? lu.dossier : null
     const motifs = ['motif' in lu ? lu.motif : null, cotisations.complete ? null : cotisations.motif].filter((m): m is string => !!m)
-    if (dossier !== null && cotisations.complete) return { etat: 'lu', dossier, cotisations: cotisations.lignes, motif: null }
+    if (dossier !== null && cotisations.complete) {
+      return { etat: 'lu', dossier, cotisations: cotisations.lignes, motif: null, montants: avecMontants }
+    }
     if (dossier === null && cotisations.lignes.length === 0 && !cotisations.complete) return { etat: 'illisible', motif: motifs.join(' ; ') }
-    return { etat: 'partiel', dossier, cotisations: cotisations.lignes, motif: motifs.join(' ; ') }
+    return { etat: 'partiel', dossier, cotisations: cotisations.lignes, motif: motifs.join(' ; '), montants: avecMontants }
   } catch (e) {
     return { etat: 'illisible', motif: messageErreur(e, 'la lecture a échoué') }
   }
+}
+
+/**
+ * La lecture de l'échéancier par un écran du client : `avecMontants` est la case du CONTEXTE ; vraie, la case « Banque » se
+ * relit à la base avant que la colonne des montants soit demandée, et seule une réponse `true` l'accorde. Ne rejette jamais.
+ */
+export async function lireLEcheancierDuClient(dossierId: string, avecMontants: boolean): Promise<LectureEcheancier> {
+  const montants = avecMontants
+    ? (await lireLeDroitBanque(supabase.rpc('droits_sur_le_dossier', { p_dossier_id: dossierId }))).banque
+    : false
+  return lireLEcheancier(dossierId, montants)
 }
 
 /**
@@ -79,7 +101,7 @@ export function useEcheancierDuClient(dossierId: string | null, avecMontants: bo
   useEffect(() => {
     if (!dossierId) return
     let annule = false
-    lireLEcheancier(dossierId, avecMontants).then((lecture) => { if (!annule) setLue({ dossierId, avecMontants, lecture }) })
+    lireLEcheancierDuClient(dossierId, avecMontants).then((lecture) => { if (!annule) setLue({ dossierId, avecMontants, lecture }) })
     return () => { annule = true }
   }, [dossierId, avecMontants])
 

@@ -23,9 +23,12 @@ export default function EcheancierAccueil({ dossierId }: { dossierId: string }) 
   // La case « Banque » masquée par son module (conception 56, OPT3) : le drapeau baissé, celle d'hier.
   const avecMontants = droitsMasques(droitsSur(droitsParDossier ?? {}, dossierId), ouverts).banque === true
   const lecture = useEcheancierDuClient(dossierId, avecMontants)
+  // Les montants que la lecture a DEMANDÉS — la case relue à la base (lib/echeancierClientLecture.ts) —, jamais la case du
+  // contexte, lue à la connexion.
+  const montantsLus = lecture !== null && lecture.etat !== 'illisible' && lecture.montants
   const echeancier = lecture && lecture.etat !== 'illisible'
     ? composerEcheancier({
-      aujourdHui: aujourdHuiAParis(), dossier: lecture.dossier, cotisations: lecture.cotisations, avecMontants,
+      aujourdHui: aujourdHuiAParis(), dossier: lecture.dossier, cotisations: lecture.cotisations, avecMontants: montantsLus,
       // Le régime d'imposition ne se lit pas encore en base (LIA4) : aucun dossier n'a d'IS au calendrier (LIA8).
       impot: SANS_IMPOT_SUR_LES_SOCIETES,
     })
@@ -54,7 +57,7 @@ export default function EcheancierAccueil({ dossierId }: { dossierId: string }) 
           ) : lecture.etat === 'lu' ? (
             <p className="widget-vide">{ECHEANCIER_VIDE}</p>
           ) : null}
-          {!avecMontants && <p className="echeancier-note">{ECHEANCIER_SANS_MONTANTS}</p>}
+          {!montantsLus && <p className="echeancier-note">{ECHEANCIER_SANS_MONTANTS}</p>}
         </>
       )}
     </Widget>

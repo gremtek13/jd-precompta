@@ -29,9 +29,12 @@ export default function ClientEcheancier() {
     return <p className="muted">Aucun dossier ne t'est encore rattaché — contacte ton cabinet comptable.</p>
   }
 
+  // Les montants que la lecture a DEMANDÉS — la case relue à la base (lib/echeancierClientLecture.ts) —, jamais la case du
+  // contexte, lue à la connexion.
+  const montantsLus = lecture !== null && lecture.etat !== 'illisible' && lecture.montants
   const echeancier = lecture && lecture.etat !== 'illisible'
     ? composerEcheancier({
-      aujourdHui: aujourdHuiAParis(), dossier: lecture.dossier, cotisations: lecture.cotisations, avecMontants,
+      aujourdHui: aujourdHuiAParis(), dossier: lecture.dossier, cotisations: lecture.cotisations, avecMontants: montantsLus,
       // Le régime d'imposition ne se lit pas encore en base (LIA4) : aucun dossier n'a d'IS au calendrier (LIA8).
       impot: SANS_IMPOT_SUR_LES_SOCIETES,
     })
@@ -62,7 +65,7 @@ export default function ClientEcheancier() {
             {echeancier.avisTva && <p className="echeancier-note">{echeancier.avisTva}</p>}
             {echeancier.avisImpot && <p className="echeancier-note">{echeancier.avisImpot}</p>}
             <p className="echeancier-note">{ECHEANCIER_CONDITIONS}</p>
-            {!avecMontants && <p className="echeancier-note">{ECHEANCIER_SANS_MONTANTS}</p>}
+            {!montantsLus && <p className="echeancier-note">{ECHEANCIER_SANS_MONTANTS}</p>}
           </>
         )}
       </div>
