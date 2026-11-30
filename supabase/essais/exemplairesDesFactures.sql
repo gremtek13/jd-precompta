@@ -21,7 +21,8 @@
 --     ensemble ;
 --   - CE QUI S'ÉCRIT : la désignation, et elle seule ; plusieurs exemplaires d'une même facture ; l'exemplaire d'un avoir ;
 --     défaire, puis désigner de nouveau ; une désignation à une autre facture qui REMPLACE la première (VF6-Q1) ; le réglage
---     `jd.exemplaire_facture` retiré après chaque appel ;
+--     `jd.exemplaire_facture` retiré après chaque appel ; « elle seule » (29, 35, 316) met `updated_at` à part, que la base
+--     pose à toute mise à jour d'une pièce depuis `version_tenue_par_la_base` (271, en production le 30/11/2026) ;
 --   - CE QUE LA GARDE TIENT SANS LES FONCTIONS : personne — le cabinet par sa policy, le propriétaire, le rôle des Edge
 --     Functions — ne pose, ne retire ni ne change la désignation directement ; le client qui dépose une pièce ne la pose
 --     pas, et son dépôt ordinaire passe toujours ; il ne met à jour aucune pièce ; la restauration par le
@@ -472,7 +473,7 @@ begin
     -- ══ 28 à 36. Ce qui s'écrit ══════════
     array['lecture', '28. la désignation s''écrit, et la fonction rend la pièce écrite', 'chef', $q$select (p).id || ' ' || (p).facture_id from (select designer_exemplaire_facture('{T}', '{PV1}', '{F1}') as p) x$q$,
       '', '{PV1} {F1}'],
-    array['lecture', '29. elle seule : le reste de la pièce n''a pas bougé', 'chef', $q$select ((select to_jsonb(p) - 'facture_id' from pieces p where p.id = '{PV1}') = (select to_jsonb(d) - 'facture_id' from designer_exemplaire_facture('{T}', '{PV1}', '{F1}') d))::text$q$,
+    array['lecture', '29. elle seule : le reste de la pièce n''a pas bougé', 'chef', $q$select ((select to_jsonb(p) - array['facture_id', 'updated_at'] from pieces p where p.id = '{PV1}') = (select to_jsonb(d) - array['facture_id', 'updated_at'] from designer_exemplaire_facture('{T}', '{PV1}', '{F1}') d))::text$q$,
       '', 'true'],
     array['lecture', '30. plusieurs exemplaires d''une même facture : une pièce à valider, une validée, et celles du jeu', 'chef', $q$select designer_exemplaire_facture('{T}', '{PV1}', '{F1}'); select designer_exemplaire_facture('{T}', '{PV2}', '{F1}'); select string_agg(nom_fichier, ',' order by nom_fichier collate "C") from pieces where facture_id = '{F1}'$q$,
       '', 'essai-vf1a-pfig2.pdf,essai-vf1a-pv1.pdf,essai-vf1a-pv2.pdf,essai-vf1a-pv5.pdf'],
@@ -484,7 +485,7 @@ begin
       '42501', 'Une pièce ne se désigne exemplaire d''une facture, et ne cesse de l''être, que par l''application.'],
     array['lecture', '34. défaire, puis désigner de nouveau, à une autre facture', 'chef', $q$select defaire_exemplaire_facture('{T}', '{PV4}'); select designer_exemplaire_facture('{T}', '{PV4}', '{F1}'); select facture_id::text from pieces where id = '{PV4}'$q$,
       '', '{F1}'],
-    array['lecture', '35. défaire : la désignation, et elle seule — la fonction rend la pièce écrite', 'chef', $q$select ((select to_jsonb(p) - 'facture_id' from pieces p where p.id = '{PV5}') = (select to_jsonb(d) - 'facture_id' from defaire_exemplaire_facture('{T}', '{PV5}') d) and (select facture_id from pieces p where p.id = '{PV5}') is not null)::text$q$,
+    array['lecture', '35. défaire : la désignation, et elle seule — la fonction rend la pièce écrite', 'chef', $q$select ((select to_jsonb(p) - array['facture_id', 'updated_at'] from pieces p where p.id = '{PV5}') = (select to_jsonb(d) - array['facture_id', 'updated_at'] from defaire_exemplaire_facture('{T}', '{PV5}') d) and (select facture_id from pieces p where p.id = '{PV5}') is not null)::text$q$,
       '', 'true'],
     array['lecture', '36. défaire : la pièce ne désigne plus rien', 'chef', $q$select defaire_exemplaire_facture('{T}', '{PV5}'); select coalesce((select facture_id::text from pieces where id = '{PV5}'), 'nulle')$q$,
       '', 'nulle'],
@@ -773,7 +774,7 @@ begin
       '22023', 'Les preuves de cette pièce se contredisent — elle porte plusieurs factures émises, ou une autre nature que la facture que son numéro désigne : vérifiez-la sur la plateforme avant de la déclarer.'],
     array['controle', '315. … ou la nature', 'chef', $q$select declarer_vente_hors_des_factures('{J}', '{PJ5}')$q$,
       '22023', 'Les preuves de cette pièce se contredisent — elle porte plusieurs factures émises, ou une autre nature que la facture que son numéro désigne : vérifiez-la sur la plateforme avant de la déclarer.'],
-    array['lecture', '316. elle se déclare : la déclaration, et elle seule, et une ligne au journal', 'chef', $q$select set_config('essai.seule', ((select to_jsonb(p) - 'vente_hors_des_factures' from pieces p where p.id = '{PJ9}') = (select to_jsonb(d) - 'vente_hors_des_factures' from declarer_vente_hors_des_factures('{J}', '{PJ9}') d))::text, true); select current_setting('essai.seule') || '|' || (select vente_hors_des_factures from pieces where id = '{PJ9}') || '|' || (select string_agg(geste, ',') from designations_des_pieces where piece_id = '{PJ9}')$q$,
+    array['lecture', '316. elle se déclare : la déclaration, et elle seule, et une ligne au journal', 'chef', $q$select set_config('essai.seule', ((select to_jsonb(p) - array['vente_hors_des_factures', 'updated_at'] from pieces p where p.id = '{PJ9}') = (select to_jsonb(d) - array['vente_hors_des_factures', 'updated_at'] from declarer_vente_hors_des_factures('{J}', '{PJ9}') d))::text, true); select current_setting('essai.seule') || '|' || (select vente_hors_des_factures from pieces where id = '{PJ9}') || '|' || (select string_agg(geste, ',') from designations_des_pieces where piece_id = '{PJ9}')$q$,
       '', 'true|true|declaration'],
     array['lecture', '317. la désignation en cours se remplace (VF6-Q1) : deux lignes au journal', 'chef', $q$select declarer_vente_hors_des_factures('{J}', '{PXS}'); select coalesce(facture_id::text, '-') || '|' || vente_hors_des_factures || '|' || (select string_agg(geste || '=' || coalesce(facture_id::text, '-'), ',' order by geste collate "C") from designations_des_pieces where piece_id = '{PXS}') from pieces where id = '{PXS}'$q$,
       '', '-|true|declaration=-,designation={FS2},retrait_designation={FS2}'],

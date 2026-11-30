@@ -9,7 +9,9 @@
 -- Ce qui se prouve ici, et ne se relit pas :
 --   1. LE CATALOGUE : la garde de la ligne aux droits de son propriétaire, celle du sous-dossier aux droits de l'appelant,
 --      chacune son chemin fixé, exécutables par aucun rôle de session ; leurs trois déclencheurs, et leur rang — sur
---      `documents_divers` et `pieces`, la première garde BEFORE après la porte d'accès ;
+--      `documents_divers` et `pieces`, la première garde BEFORE après la porte d'accès (`_version_tenue_par_la_base`, en
+--      production depuis le 30/11/2026, 271, tire avant elle sur `pieces` et n'est pas une garde : elle ne refuse rien, elle
+--      pose `updated_at` ; le rang se lit donc sans elle, comme sans la porte) ;
 --   2. LE DOCUMENT : rangé dans le sous-dossier d'un autre dossier, ou d'un identifiant inconnu, il se refuse sous les mêmes
 --      mots (la garde tire avant la clé étrangère), au chef comme au propriétaire hors de la RLS, à l'insertion comme à la mise
 --      à jour ; il ne change pas de dossier avec son sous-dossier, il en change avec un sous-dossier de l'autre dossier ou sans
@@ -103,7 +105,8 @@ begin
         $q$(select string_agg(x.tgrelid::regclass::text || ':' || x.tgname, ',' order by x.tgrelid::regclass::text collate "C")
               from (select distinct on (t.tgrelid) t.tgrelid, t.tgname from pg_trigger t
                      where t.tgrelid in ('public.documents_divers'::regclass, 'public.pieces'::regclass)
-                       and not t.tgisinternal and (t.tgtype & 2) = 2 and t.tgname <> '_acces_avant_les_gardes'
+                       and not t.tgisinternal and (t.tgtype & 2) = 2
+                       and t.tgname not in ('_acces_avant_les_gardes', '_version_tenue_par_la_base')
                      order by t.tgrelid, t.tgname collate "C") x)$q$,
         'OK', 'documents_divers:documents_divers_au_sous_dossier_de_leur_dossier,pieces:pieces_au_sous_dossier_de_leur_dossier'),
       (3, '2. le chef range le document de DA dans un sous-dossier de DB : refusé',

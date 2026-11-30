@@ -56078,3 +56078,15 @@ relue (VERS-Q3 ; un verrou `useRef` de plus par écran) ; Estimation et prévisi
 `PURGES_DE_MINIMISATION_PREVUES` levé avec l'écran : deux sections de l'onglet Informations, chacune sous son module (`MODULE_DE_LA_SECTION`),
 les empreintes sous la règle de la section de l'assurance maladie. `MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE` levé ; RGPD5Q1Q1-Q1 (A) : rien
 ne change. Contrôles attendus : dérive 272 `98e4daae…`, inventaire 3 632 `e7629a93…`, socle 85 `585debf7…`. Restent trois essais rejoués à 272.
+
+### 30/11/2026 — LES ESSAIS REJOUÉS SUR UNE RÉPLIQUE À 272, ET DEUX ESSAIS EN RETARD SUR `_version_tenue_par_la_base`
+
+(Agent architecte, vérification sans migration.) `replique_227` copiée puis portée à 272 par les fichiers de l'export, chacun sous `proprietaire`
+avec sa ligne d'historique : dérive 272 `ffea50a5…` des deux côtés (et non `98e4daae…`, que l'entrée d'avant attendait : les 269 premiers fichiers
+redonnent `d6587be9…`, aucune variante des trois derniers ne redonne `98e4daae…` — à confronter une fois à la production), socle 85 `585debf7…`,
+inventaire 3 632 `e7629a93…`. Justes : les essais de 268 à 272, du facturé, des honoraires, `accesAvantLesGardes` 24/24, `restauration.sql`
+IDENTIQUE, `rls.sql` 303 · 1 392 · 0 · 182 sur 182, `validationExercice.sql` 250/250 ; le banc du leurre, 126 essais joués en production, tous
+SÛRS ; les essais de réplique seulement aussi, hors des préparées absentes. DEUX ESSAIS EN RETARD SUR LE SCHÉMA, pas la base : `_version_tenue_par_la_base`
+(271, BEFORE UPDATE, elle ne refuse rien) tire sur `pieces` avant `pieces_au_sous_dossier_de_leur_dossier` et pose `updated_at` — l'étape 1b de
+`sousDossierDansSonDossier.sql` (« la première garde BEFORE après la porte ») la met à part comme la porte, et les étapes 29, 35 et 316
+d'`exemplairesDesFactures.sql` (« elle seule ») mettent `updated_at` à part de la ligne comparée. 27/27 et 323/323 après, SÛRS au banc.
