@@ -422,6 +422,22 @@ export interface Composition {
   fec: string
   piste: LignePisteAudit[]
   balance: LigneBalance[]
+  /** Les entrées que les moteurs ont reçues, telles quelles : de quoi rejouer un autre écran ou une autre année sur la même
+   *  année tirée (la quatrième passe, src/lib/repetitionDUneAnnee4.test.ts). */
+  entrees: EntreesDeLaComposition
+}
+
+export interface EntreesDeLaComposition {
+  encaissements: EncaissementDesEcritures[]
+  parts: PartVendue[]
+  sourcesEcritures: SourcesDesEcrituresDeVente
+  caisseLue: CaisseLue
+  paiementsDeLaCaisse: NonNullable<ReturnType<typeof paiementsParLaCaisseDuDossier>>
+  recettesDeCaisse: NonNullable<ReturnType<typeof recettesPourLesMoteurs>>
+  associations: AssociationAssuranceMaladie[]
+  ventes: ReturnType<typeof ventesFacturees>
+  ecrituresDesVentes: Extract<ReturnType<typeof ecrituresDesVentesPourLa2035>, { etat: 'pret' }>['ecritures']
+  piecesValidees: Piece[]
 }
 
 export interface Options {
@@ -624,5 +640,9 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   return {
     releve, lignes, mouvementDeLaLigne, brouillon, numerotation, declaration, cases: valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs, concordance,
     checklist, validation, fec, piste, balance: calculerBalance(brouillon, CATEGORIES, a.aNouveaux),
+    entrees: {
+      encaissements, parts, sourcesEcritures, caisseLue, paiementsDeLaCaisse, recettesDeCaisse, associations, ventes,
+      ecrituresDesVentes: pourLa2035.ecritures, piecesValidees,
+    },
   }
 }
