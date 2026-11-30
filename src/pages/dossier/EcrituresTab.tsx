@@ -31,7 +31,7 @@ import {
 } from '../../lib/fec'
 import { CHAMPS_BNC_EXPORTES } from '../../lib/champsBncDuFec'
 import { lireLesChampsBnc, type LectureDesChampsBnc } from '../../lib/champsBncLecture'
-import { etatsDesLettragesManuels, lettrages, lettragesDesFactures, phraseDuLettrage, piecesLettreesALaMain } from '../../lib/lettrage'
+import { etatsDesLettragesManuels, lettrages, lettragesDesFactures, phraseDuLettrage, piecesLettreesALaMain, type LettrageDeLigne } from '../../lib/lettrage'
 import { estFigee } from '../../lib/validationExercice'
 import { lireTout } from '../../lib/lectureComplete'
 import { lireLesSoldesReportes } from '../../lib/soldesReportesLecture'
@@ -240,12 +240,7 @@ export default function EcrituresTab({
   const [comptesEdit, setComptesEdit] = useState<Record<string, string>>({})
   // Une catégorie commune à tous les cabinets ne se règle que par le super-administrateur (lib/categoriesCommunes.ts).
   const { isSuperAdmin } = useAuth()
-  const [recherche, setRecherche] = useState('')
-  // LA RECHERCHE DIFFÉRÉE (28/11/2026, outils/captures/charge.mjs) : le champ suit la frappe, la liste filtrée la suit dans un rendu
-  // que React peut interrompre — une année entière ne fige plus le champ à chaque lettre. Elle ne filtre toujours que l'AFFICHAGE.
-  const rechercheDifferee = useDeferredValue(recherche)
-  // Le tri choisi d'un clic sur un en-tête (16/11/2026) : l'affichage seul, remis à l'ordre d'origine au changement de dossier.
-  const { tri, trierPar, choisirTri } = useTriDuTableau(dossierId)
+  // La recherche et le tri du tableau vivent dans `TableauDesEcritures` (CHARGE2-Q1, plus bas) : une frappe ne refait plus l'onglet.
   // Exercice partagé avec Pièces/Banque/Statistiques/Clôture, sélectionné dans l'en-tête du dossier
   // (voir AnneeContext) — pas de sélecteur local ici.
   const { annee: anneeFilter } = useAnnee()
@@ -632,19 +627,7 @@ export default function EcrituresTab({
     )
     : null
 
-  // La recherche ne filtre QUE les lignes affichées, jamais les données de calcul ni l'export : les
-  // totaux de TVA ci-dessous et le FEC exporté plus bas portent sur `ecrituresFiltrees`. Les brancher
-  // sur la recherche ferait varier la TVA déductible au fil de la frappe, et surtout exporterait un
-  // FEC amputé des lignes qui ne correspondent pas au texte tapé — un fichier fiscal incomplet sans
-  // que rien ne le signale.
-  const ecrituresAffichees = ecrituresFiltrees.filter((e) =>
-    correspondALaRecherche([e.date, formatDate(e.date), e.compte, e.libelle, e.sens, e.montant], rechercheDifferee),
-  )
-  // LE TRI CHOISI PAR UN CLIC SUR UN EN-TÊTE (16/11/2026) : il n'ordonne que les lignes dessinées. Le FEC, la piste d'audit et les
-  // totaux de TVA restent sur `ecrituresFiltrees`, dans l'ordre du brouillon.
-  const ecrituresTriees = trierLignes(ecrituresAffichees, COLONNES_DES_ECRITURES, tri)
-  // Le RENDU par tranches (lib/useTranchesDuTableau.ts) : la liste reste entière pour les totaux et les exports.
-  const tranches = useTranchesDuTableau(ecrituresTriees, dossierId)
+  // La recherche, le tri et le rendu par tranches du tableau : `TableauDesEcritures` (plus bas), sur `ecrituresFiltrees`.
 
   // Sur les biens et services (445660) ET sur les immobilisations (445620) : la TVA de l'acquisition d'un bien
   // se déduit comme l'autre — en ligne 19 de la CA3 plutôt qu'en ligne 20.
@@ -2287,80 +2270,117 @@ export default function EcrituresTab({
         </button>
       </div>
 
-      <div style={{ marginBottom: 14 }}>
-        <BarreRecherche
-          valeur={recherche}
-          onChange={setRecherche}
-          placeholder="Rechercher un compte, un libellé, un montant…"
-          affiches={ecrituresAffichees.length}
-          total={ecrituresFiltrees.length}
-        />
-      </div>
+      <TableauDesEcritures dossierId={dossierId} ecrituresFiltrees={ecrituresFiltrees} lettrage={lettrage} loading={loading} />
+    </>
+  )
+}
 
-      {/* Repliée en fiches sous 520 pixels de carte (08/10/2026) : sur téléphone, le montant et le sens — ce qui fait
-          l'écriture — sortaient de la vue, ou passaient derrière un défilement latéral que rien n'annonce. */}
-      <div className="card table-scroll" style={{ padding: 0 }}>
-        {loading ? (
-          <p className="muted" style={{ padding: 20 }}>Chargement…</p>
-        ) : ecrituresAffichees.length === 0 ? (
-          <div className="empty-state">
-            {recherche.trim() ? `Aucune écriture ne correspond à « ${recherche.trim()} ».` : "Aucune écriture proposée pour l'instant."}
-          </div>
-        ) : (
-          <div className="tableau-adaptable">
-            <SelecteurDeTri colonnes={COLONNES_DES_ECRITURES} etat={tri} onChoisir={choisirTri} etroite />
-            <table className="table-empilable-etroite">
-              <thead>
-                <tr>
-                  <EnTeteTriable colonne="date" etat={tri} onTrier={trierPar}>Date</EnTeteTriable>
-                  <EnTeteTriable colonne="compte" etat={tri} onTrier={trierPar}>Compte</EnTeteTriable>
-                  <EnTeteTriable colonne="libelle" etat={tri} onTrier={trierPar}>Libellé</EnTeteTriable>
-                  <EnTeteTriable colonne="montant" etat={tri} onTrier={trierPar}>Montant</EnTeteTriable>
-                  <EnTeteTriable colonne="sens" etat={tri} onTrier={trierPar}>Sens</EnTeteTriable>
-                </tr>
-              </thead>
-              <tbody>
-                {tranches.visibles.map((e) => (
-                  <tr key={e.id}>
-                    {/* Une `div` par cellule qui porte plusieurs éléments : repliée, la cellule est une rangée flex, et chaque
-                        enfant direct y serait une pièce à part — la date et sa pastille écartées au bout de la rangée. */}
-                    <td data-libelle="Date">
-                      <div>
-                        {formatDate(e.date)}
-                        {e.statut === 'validee' && (
-                          <>{' '}<span className="badge badge-ok" title="Exercice validé : cette écriture ne se modifie ni ne se retire plus.">validée</span></>
-                        )}
-                      </div>
-                    </td>
-                    <td data-libelle="Compte">
-                      {/* La chasse fixe est sur la `div`, pas sur la cellule : repliée, le libellé de la fiche (`::before`) hériterait de
-                          celle de la cellule, et « Compte » s'écrirait en chiffres de machine. */}
-                      <div style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
-                        {e.compte}
-                        {/* Le lettrage de la ligne (lib/lettrage.ts) : la facture et les règlements qui la soldent portent le
-                            même code, celui du FEC (EcritureLet). */}
-                        {lettrage.has(e.id) && (
-                          <>{' '}<span className="badge badge-neutral" title={`Lettrée le ${formatDate(lettrage.get(e.id)!.date)} : les lignes de ce code se soldent sur ce compte — une facture et ses règlements, ou les pièces lettrées à la main.`}>
-                            lettrage {lettrage.get(e.id)!.code}
-                          </span></>
-                        )}
-                      </div>
-                    </td>
-                    <td data-libelle="Libellé">{e.libelle}</td>
-                    <td data-libelle="Montant">{formatMoney(e.montant)}</td>
-                    <td data-libelle="Sens">
-                      {e.sens === 'debit'
-                        ? <span className="badge badge-neutral">Débit</span>
-                        : <span className="badge badge-ok">Crédit</span>}
-                    </td>
+// LE TABLEAU DU BROUILLON, SA RECHERCHE ET SON TRI (CHARGE2-Q1, 30/11/2026, outils/captures/charge.mjs). Gardés dans l'onglet, la
+// recherche et le tri refaisaient à chaque lettre tout ce que l'onglet calcule sur l'année — la génération, les contrôles, les
+// ventes facturées, le lettrage — : 3,8 s par frappe, CPU ralenti ×4, sur une année réelle. Ici, une frappe ou un tri ne refait
+// que ce tableau. Ce qui ne change pas : la recherche ne filtre QUE les lignes affichées, jamais les données de calcul ni
+// l'export — les totaux de TVA et le FEC portent sur `ecrituresFiltrees`, que l'onglet garde. Les brancher sur la recherche
+// ferait varier la TVA déductible au fil de la frappe, et surtout exporterait un FEC amputé des lignes qui ne correspondent pas
+// au texte tapé — un fichier fiscal incomplet sans que rien ne le signale.
+function TableauDesEcritures({ dossierId, ecrituresFiltrees, lettrage, loading }: {
+  dossierId: string
+  /** Les écritures de l'exercice choisi, celles des totaux et des exports : la recherche n'en filtre que l'affichage. */
+  ecrituresFiltrees: readonly EcritureBrouillon[]
+  /** Le lettrage de chaque ligne (lib/lettrage.ts), celui du FEC. */
+  lettrage: ReadonlyMap<string, LettrageDeLigne>
+  loading: boolean
+}) {
+  const [recherche, setRecherche] = useState('')
+  // LA RECHERCHE DIFFÉRÉE (28/11/2026, outils/captures/charge.mjs) : le champ suit la frappe, la liste filtrée la suit dans un rendu
+  // que React peut interrompre — une année entière ne fige plus le champ à chaque lettre. Elle ne filtre toujours que l'AFFICHAGE.
+  const rechercheDifferee = useDeferredValue(recherche)
+  // Le tri choisi d'un clic sur un en-tête (16/11/2026) : l'affichage seul, remis à l'ordre d'origine au changement de dossier.
+  const { tri, trierPar, choisirTri } = useTriDuTableau(dossierId)
+  // Recalculés quand la liste, la recherche différée ou le tri changent, jamais au rendu urgent d'une frappe.
+  const ecrituresAffichees = useMemo(() => ecrituresFiltrees.filter((e) =>
+    correspondALaRecherche([e.date, formatDate(e.date), e.compte, e.libelle, e.sens, e.montant], rechercheDifferee),
+  ), [ecrituresFiltrees, rechercheDifferee])
+  // LE TRI CHOISI PAR UN CLIC SUR UN EN-TÊTE (16/11/2026) : il n'ordonne que les lignes dessinées. Le FEC, la piste d'audit et les
+  // totaux de TVA restent sur `ecrituresFiltrees`, dans l'ordre du brouillon.
+  const ecrituresTriees = useMemo(() => trierLignes(ecrituresAffichees, COLONNES_DES_ECRITURES, tri), [ecrituresAffichees, tri])
+  // Le RENDU par tranches (lib/useTranchesDuTableau.ts) : la liste reste entière pour les totaux et les exports.
+  const tranches = useTranchesDuTableau(ecrituresTriees, dossierId)
+  return (
+    <>
+        <div style={{ marginBottom: 14 }}>
+          <BarreRecherche
+            valeur={recherche}
+            onChange={setRecherche}
+            placeholder="Rechercher un compte, un libellé, un montant…"
+            affiches={ecrituresAffichees.length}
+            total={ecrituresFiltrees.length}
+          />
+        </div>
+
+        {/* Repliée en fiches sous 520 pixels de carte (08/10/2026) : sur téléphone, le montant et le sens — ce qui fait
+            l'écriture — sortaient de la vue, ou passaient derrière un défilement latéral que rien n'annonce. */}
+        <div className="card table-scroll" style={{ padding: 0 }}>
+          {loading ? (
+            <p className="muted" style={{ padding: 20 }}>Chargement…</p>
+          ) : ecrituresAffichees.length === 0 ? (
+            <div className="empty-state">
+              {recherche.trim() ? `Aucune écriture ne correspond à « ${recherche.trim()} ».` : "Aucune écriture proposée pour l'instant."}
+            </div>
+          ) : (
+            <div className="tableau-adaptable">
+              <SelecteurDeTri colonnes={COLONNES_DES_ECRITURES} etat={tri} onChoisir={choisirTri} etroite />
+              <table className="table-empilable-etroite">
+                <thead>
+                  <tr>
+                    <EnTeteTriable colonne="date" etat={tri} onTrier={trierPar}>Date</EnTeteTriable>
+                    <EnTeteTriable colonne="compte" etat={tri} onTrier={trierPar}>Compte</EnTeteTriable>
+                    <EnTeteTriable colonne="libelle" etat={tri} onTrier={trierPar}>Libellé</EnTeteTriable>
+                    <EnTeteTriable colonne="montant" etat={tri} onTrier={trierPar}>Montant</EnTeteTriable>
+                    <EnTeteTriable colonne="sens" etat={tri} onTrier={trierPar}>Sens</EnTeteTriable>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            <SuiteDuTableau restantes={tranches.restantes} afficherLaSuite={tranches.afficherLaSuite} sentinelle={tranches.sentinelle} />
-          </div>
-        )}
-      </div>
+                </thead>
+                <tbody>
+                  {tranches.visibles.map((e) => (
+                    <tr key={e.id}>
+                      {/* Une `div` par cellule qui porte plusieurs éléments : repliée, la cellule est une rangée flex, et chaque
+                          enfant direct y serait une pièce à part — la date et sa pastille écartées au bout de la rangée. */}
+                      <td data-libelle="Date">
+                        <div>
+                          {formatDate(e.date)}
+                          {e.statut === 'validee' && (
+                            <>{' '}<span className="badge badge-ok" title="Exercice validé : cette écriture ne se modifie ni ne se retire plus.">validée</span></>
+                          )}
+                        </div>
+                      </td>
+                      <td data-libelle="Compte">
+                        {/* La chasse fixe est sur la `div`, pas sur la cellule : repliée, le libellé de la fiche (`::before`) hériterait de
+                            celle de la cellule, et « Compte » s'écrirait en chiffres de machine. */}
+                        <div style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+                          {e.compte}
+                          {/* Le lettrage de la ligne (lib/lettrage.ts) : la facture et les règlements qui la soldent portent le
+                              même code, celui du FEC (EcritureLet). */}
+                          {lettrage.has(e.id) && (
+                            <>{' '}<span className="badge badge-neutral" title={`Lettrée le ${formatDate(lettrage.get(e.id)!.date)} : les lignes de ce code se soldent sur ce compte — une facture et ses règlements, ou les pièces lettrées à la main.`}>
+                              lettrage {lettrage.get(e.id)!.code}
+                            </span></>
+                          )}
+                        </div>
+                      </td>
+                      <td data-libelle="Libellé">{e.libelle}</td>
+                      <td data-libelle="Montant">{formatMoney(e.montant)}</td>
+                      <td data-libelle="Sens">
+                        {e.sens === 'debit'
+                          ? <span className="badge badge-neutral">Débit</span>
+                          : <span className="badge badge-ok">Crédit</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <SuiteDuTableau restantes={tranches.restantes} afficherLaSuite={tranches.afficherLaSuite} sentinelle={tranches.sentinelle} />
+            </div>
+          )}
+        </div>
     </>
   )
 }

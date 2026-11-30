@@ -1,9 +1,9 @@
-import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useFocusRenduDansLOnglet } from '../../lib/focusApresGeste'
 import { anneeDe, formatDate, formatMoney } from '../../lib/format'
 import { suggererCategorie } from '../../lib/tiersCategories'
-import { AVERTISSEMENT_PAIEMENT_DEFAIT, LIBELLE_MOTIF_TVA, moisEnDoubleSurAbonnement, piecesADateImpossible, piecesDeviseNonConvertie, piecesTvaImpossible } from '../../lib/controles'
+import { AVERTISSEMENT_PAIEMENT_DEFAIT, LIBELLE_MOTIF_TVA, moisEnDoubleSurAbonnement, piecesADateImpossible, piecesDeviseNonConvertie, piecesTvaImpossible, type MotifTvaImpossible } from '../../lib/controles'
 import { finDePhrase, messageErreur } from '../../lib/messageErreur'
 import { DEVISE_PIVOT } from '../../lib/devises'
 import { piecesARelire, relireDocuments } from '../../lib/relectureDocuments'
@@ -474,7 +474,8 @@ export default function PiecesTab({
   // chaque rendu — une frappe, une case cochée, un tri —, et sur une année réelle ils coûtaient à eux seuls plus que le rendu.
   // Mêmes fonctions, mêmes entrées : seul le moment du calcul change.
   const paiementsDeLaCaisse = useMemo(() => paiementsDeLaLecture(lectureCaisse, dossierId), [lectureCaisse, dossierId])
-  const payeesEnEspeces = caisseTenue ? piecesPayeesEnEspeces(paiementsDeLaCaisse ?? []) : new Set<string>()
+  const payeesEnEspeces = useMemo(
+    () => (caisseTenue ? piecesPayeesEnEspeces(paiementsDeLaCaisse ?? []) : new Set<string>()), [caisseTenue, paiementsDeLaCaisse])
   const paiementsPourLaFiche = useMemo(() => (entreesDesPaiements?.complete && paiementsDeLaCaisse !== null
     ? paiementsDesPieces(entreesDesPaiements.lignes, entreesDesPaiements.reglements, entreesDesPaiements.encaissees, paiementsDeLaCaisse)
     : null), [entreesDesPaiements, paiementsDeLaCaisse])
@@ -521,7 +522,9 @@ export default function PiecesTab({
   })
   // Sur le dossier entier, pas sur le filtre affiché : c'est l'écran où la pièce se corrige encore,
   // et le montant reste faux quel que soit l'exercice qu'on regarde (voir lib/controles.ts).
-  const motifTvaParPiece = new Map(piecesTvaImpossible(pieces).map(({ piece, motif }) => [piece.id, motif]))
+  // Comme ses voisins, une fois par liste lue (CHARGE2-Q1) : ce que la LIGNE reçoit d'une carte doit garder son identité d'un rendu
+  // à l'autre, pour que la ligne mémoïsée (`LigneDePiece`) ne se refasse que si ce qu'elle montre change.
+  const motifTvaParPiece = useMemo(() => new Map(piecesTvaImpossible(pieces).map(({ piece, motif }) => [piece.id, motif])), [pieces])
 
   // Deux échéances d'un même abonnement dans le même mois, avec un mois voisin vide : l'une des deux
   // porte une date mal lue (voir lib/controles.ts). Sur la LIGNE, comme la TVA impossible, parce que
@@ -530,10 +533,13 @@ export default function PiecesTab({
   // Le même document déposé deux fois sous deux fichiers différents — ce que l'empreinte du FICHIER
   // ne peut pas voir (voir lib/doublonsTexte.ts). Sur la ligne, comme les deux autres badges : c'est
   // ici qu'on ouvre les deux pièces pour décider laquelle supprimer.
-  const doublonParPiece = new Map<string, number>()
-  for (const doublon of doublonsTexte) {
-    for (const id of doublon.pieceIds) doublonParPiece.set(id, doublon.pieceIds.length + doublon.documentIds.length)
-  }
+  const doublonParPiece = useMemo(() => {
+    const parPiece = new Map<string, number>()
+    for (const doublon of doublonsTexte) {
+      for (const id of doublon.pieceIds) parPiece.set(id, doublon.pieceIds.length + doublon.documentIds.length)
+    }
+    return parPiece
+  }, [doublonsTexte])
 
   // LES DEUX BADGES QUI MANQUAIENT. Cinq contrôles de la famille « donnée démontrée fausse »
   // envoient l'opérateur ici depuis la Checklist (`cible: 'pieces'`), et trois seulement marquaient
@@ -550,8 +556,9 @@ export default function PiecesTab({
   // part, et son badge « Devise non convertie » se tait comme le point de la Checklist qui y envoie (étape VF6a). Le pont
   // pas encore revenu ou lu en partie, le badge garde la règle d'hier, sur toutes les pièces : il en montre plus que la
   // Checklist n'en compte, jamais moins.
-  const sourcesLues = ventesEmises === null ? null : sourcesDuPont(ventesEmises)
-  const deviseNonConvertieIds = new Set(piecesDeviseNonConvertie(pieces, sourcesLues ?? SOURCES_NON_LUES).map((piece) => piece.id))
+  const sourcesLues = useMemo(() => (ventesEmises === null ? null : sourcesDuPont(ventesEmises)), [ventesEmises])
+  const deviseNonConvertieIds = useMemo(
+    () => new Set(piecesDeviseNonConvertie(pieces, sourcesLues ?? SOURCES_NON_LUES).map((piece) => piece.id)), [pieces, sourcesLues])
 
   // LA PIÈCE JUMELLE ET LA VENTE COMPTÉE DEUX FOIS (ligne 28.6), sur le dossier entier comme la Checklist, qui y envoie
   // l'opérateur : « Comptée deux fois » se corrige ici, en ne gardant qu'une pièce. Muettes sur une lecture partielle des
@@ -559,12 +566,15 @@ export default function PiecesTab({
   // se contredisent pour la jumelle d'une autre, et une pièce non lue tairait le double —, le bandeau disant pourquoi.
   // PAR RÉGIME (étape VF6e) : la bascule du dossier et ses factures sources — l'exemplaire d'une facture source, la pièce à
   // désigner dans un dossier basculé, la vente déclarée hors des factures (lib/ventesJumelles.ts).
-  const jumelles = ventesEmises && sourcesLues !== null && lectureIncomplete === null
-    ? jumellesDuDossier(ventesEmises.factures, ventesEmises.transmissions, pieces)
-    : null
-  const marqueParPiece = jumelles && ventesEmises && sourcesLues !== null
-    ? marquesDesPieces(ventesEmises.factures, jumelles, { dossierBascule: ventesParLesFactures, sources: sourcesLues }, pieces)
-    : new Map<string, MarqueDeLaPiece>()
+  // Une fois par lecture (CHARGE2-Q1) : la marque d'une pièce est un objet que sa ligne reçoit.
+  const marqueParPiece = useMemo(() => {
+    const jumelles = ventesEmises && sourcesLues !== null && lectureIncomplete === null
+      ? jumellesDuDossier(ventesEmises.factures, ventesEmises.transmissions, pieces)
+      : null
+    return jumelles && ventesEmises && sourcesLues !== null
+      ? marquesDesPieces(ventesEmises.factures, jumelles, { dossierBascule: ventesParLesFactures, sources: sourcesLues }, pieces)
+      : new Map<string, MarqueDeLaPiece>()
+  }, [ventesEmises, sourcesLues, lectureIncomplete, pieces, ventesParLesFactures])
 
   // CE QUE LA GARDE G3 REFUSERAIT À « VALIDER LA SÉLECTION » (étape VF6d ; lib/lotsDeLaJumelleInversee.ts). Dans un dossier
   // basculé, une pièce de vente qui devient validée est l'exemplaire de la facture que le pont prouve, ou désignée, ou
@@ -623,8 +633,9 @@ export default function PiecesTab({
   const categorieLabel = (id: string | null) => categories.find((c) => c.id === id)?.libelle ?? '—'
   // Cherchable = ce qui est lisible sur la ligne. Le montant TTC en fait partie : retrouver « 192 »
   // parmi des dizaines de factures d'un même fournisseur est un usage courant.
-  const commentairesParPiece = commentairesParCible(commentaires)
-  const filDeLaPiece = (id: string) => commentairesParPiece.get(`piece:${id}`) ?? []
+  // Une fois par lecture (CHARGE2-Q1) : le fil d'une pièce est un tableau que sa ligne reçoit ; vide, toujours le même.
+  const commentairesParPiece = useMemo(() => commentairesParCible(commentaires), [commentaires])
+  const filDeLaPiece = (id: string): PieceCommentaire[] => commentairesParPiece.get(`piece:${id}`) ?? AUCUN_COMMENTAIRE
 
   // Le texte des précisions entre dans la recherche : c'est souvent le seul endroit où figure ce
   // qu'était vraiment l'achat, quand ni le nom du fichier ni le tiers lu par l'OCR ne le disent. Et le numéro de la
@@ -781,6 +792,18 @@ export default function PiecesTab({
       return next
     })
   }
+
+  // LES GESTES D'UNE LIGNE, D'IDENTITÉ STABLE (CHARGE2-Q1, 30/11/2026) : la ligne mémoïsée (`LigneDePiece`) ne se refait que si ce
+  // qu'elle montre change — une frappe dans la recherche, la fiche ouverte sur une autre ligne, une case cochée ne refont plus les
+  // deux cents lignes rendues. Ses gestes appellent ceux du DERNIER rendu, comme hier les fonctions fléchées de la ligne : la
+  // garde de la fiche, le panneau et la pièce affichée sont ceux qu'on lit au moment du clic.
+  const gestesDuDernierRendu = useRef({ ouvrirPiece, toggleSelect, basculerTexteOcr })
+  useLayoutEffect(() => { gestesDuDernierRendu.current = { ouvrirPiece, toggleSelect, basculerTexteOcr } })
+  const gestesDesLignes = useMemo((): GestesDUneLigne => ({
+    ouvrir: (p) => gestesDuDernierRendu.current.ouvrirPiece(p),
+    cocher: (id) => gestesDuDernierRendu.current.toggleSelect(id),
+    basculerTexte: (id) => { void gestesDuDernierRendu.current.basculerTexteOcr(id) },
+  }), [])
 
   // Les pièces que G3 refuserait ne partent pas (`validationDeLaSelection`) : l'écran les a dites avant le clic, et elles
   // restent sélectionnées après lui, à valider.
@@ -1306,219 +1329,34 @@ export default function PiecesTab({
                 </tr>
               </thead>
               <tbody>
-                {tranches.visibles.map((p) => (
-                  <Fragment key={p.id}>
-                  <tr className={`clickable${ficheVisible && editing?.id === p.id ? ' ligne-ouverte' : ''}`}>
-                    <td className="col-checkbox" onClick={(e) => e.stopPropagation()}>
-                      <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggleSelect(p.id)} />
-                    </td>
-                    <td data-libelle="Date" onClick={() => ouvrirPiece(p)}>{formatDate(p.date_piece)}</td>
-                    <td data-libelle="Tiers" onClick={() => ouvrirPiece(p)}>
-                      {p.tiers ?? '—'}
-                      {/* La SUITE du texte — la précision, le lien « texte lu », les pastilles — dans un bloc (`cellule-suite`) : repliée,
-                          la cellule est une rangée flex, et chaque enfant direct y serait une pièce à part, écartée au bout de la
-                          rangée ; le bloc passe sous le texte, sur toute la largeur de la fiche. */}
-                      <div className="cellule-suite">
-                        {/* La dernière précision est lue ICI, sur la ligne, pas dans la fiche : si
-                            l'opérateur doit ouvrir une modale pour savoir ce qu'est « BOULANGER
-                            MARSEILLE », il choisira la catégorie sans l'avoir lue. Le plus récent des
-                            commentaires prime — quand le cabinet a rappelé le client, sa note vaut mieux
-                            que la précision initiale. */}
-                        {(() => {
-                          const fil = filDeLaPiece(p.id)
-                          const dernier = dernierCommentaire(fil)
-                          if (!dernier) return null
-                          return (
-                            <div className="piece-precision" title={fil.map((c) => `${c.origine === 'cabinet' ? 'Cabinet' : 'Client'} : ${c.texte}`).join('\n')}>
-                              <span className={`badge ${dernier.origine === 'cabinet' ? 'badge-neutral' : 'badge-ok'}`}>
-                                {dernier.origine === 'cabinet' ? 'Cabinet' : 'Client'}
-                              </span>
-                              <span>{dernier.texte}</span>
-                              {fil.length > 1 && <span className="muted"> +{fil.length - 1}</span>}
-                            </div>
-                          )
-                        })()}
-                        {/* « BOULANGER MARSEILLE » ne dit pas ce qui a été acheté — le texte du document,
-                            lui, le dit. Il était lu à l'extraction puis jeté ; il se consulte maintenant
-                            ici, sans quitter la ligne ni ouvrir la fiche. */}
-                        {avecTexteOcr.has(p.id) && (
-                          <button
-                            type="button"
-                            className="lien-texte-lu"
-                            onClick={(e) => { e.stopPropagation(); basculerTexteOcr(p.id) }}
-                            title="Afficher le texte lu par la reconnaissance automatique sur ce document"
-                          >
-                            {ocrOuvert?.pieceId === p.id ? '▾ texte lu' : '▸ texte lu'}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                    <td className="hide-mobile hide-tres-etroit" onClick={() => ouvrirPiece(p)}>
-                      {p.categorie_id ? (
-                        categorieLabel(p.categorie_id)
-                      ) : suggestionPour(p) ? (
-                        <>— <span className="muted" style={{ fontSize: '0.8rem' }}>(suggéré : {categorieLabel(suggestionPour(p))})</span></>
-                      ) : '—'}
-                    </td>
-                    <td className="hide-mobile hide-etroit" onClick={() => ouvrirPiece(p)}>{sousDossierLabel(p.sous_dossier_id)}</td>
-                    <td data-libelle="Montant TTC" onClick={() => ouvrirPiece(p)}>
-                      {formatMoney(p.montant_ttc)}
-                      <div className="cellule-suite">
-                        {/* Le montant affiché est en euros ; le document, lui, dit autre chose. Sans ce
-                            rappel, chercher « 24 » sur une facture OpenAI ne donne rien — la ligne
-                            porte 20,52. */}
-                        {p.devise !== DEVISE_PIVOT && (
-                          <div className="muted" style={{ fontSize: '0.75rem' }}>
-                            {p.montant_devise != null ? `${p.montant_devise.toFixed(2)} ${p.devise}` : p.devise}
-                            {/* Provisoire tant que la banque n'a pas tranché : le taux BCE ignore le
-                                spread et les frais réellement appliqués. Le dire évite qu'un montant à
-                                quelques centimes près passe pour définitif. */}
-                            {p.taux_change == null
-                              ? ' — à convertir'
-                              : p.conversion_source === 'bce' && ' — provisoire'}
-                          </div>
-                        )}
-                        {/* Sur la ligne, pas seulement dans un onglet de contrôle : c'est ici que la
-                            pièce se valide, et une fois validée le chiffre part tel quel en TVA
-                            déductible. Le badge dit ce qui est démontré faux, pas « à vérifier ». */}
-                        {motifTvaParPiece.has(p.id) && (
-                          <div style={{ marginTop: 4 }}>
-                            <span className="badge badge-danger" style={{ fontSize: '0.7rem' }} title={`TVA lue : ${formatMoney(p.montant_tva)} — ${LIBELLE_MOTIF_TVA[motifTvaParPiece.get(p.id)!]}`}>
-                              TVA impossible
-                            </span>
-                          </div>
-                        )}
-                        {moisSuspectParPiece.has(p.id) && (
-                          <div style={{ marginTop: 4 }}>
-                            <span className="badge badge-danger" style={{ fontSize: '0.7rem' }} title={moisSuspectParPiece.get(p.id)}>
-                              Mois à vérifier
-                            </span>
-                          </div>
-                        )}
-                        {dateImpossibleParPiece.has(p.id) && (
-                          <div style={{ marginTop: 4 }}>
-                            <span
-                              className="badge badge-danger"
-                              style={{ fontSize: '0.7rem' }}
-                              title={`Datée du ${formatDate(dateImpossibleParPiece.get(p.id)!.date)}, déposée le ${formatDate(dateImpossibleParPiece.get(p.id)!.borne)} : on ne photographie pas une facture qui n'existe pas encore. Ce qui a été lu est autre chose — une validité, une échéance, ou un chiffre mal reconnu. Telle quelle, la pièce part dans un exercice où personne ne la compte comme manquante.`}
-                            >
-                              Date impossible
-                            </span>
-                          </div>
-                        )}
-                        {deviseNonConvertieIds.has(p.id) && (
-                          <div style={{ marginTop: 4 }}>
-                            <span
-                              className="badge badge-danger"
-                              style={{ fontSize: '0.7rem' }}
-                              title={`Montant en ${p.devise} sans taux de change : ce qui entre en comptabilité est la valeur en devise prise pour des euros. Le montant définitif se lit sur le relevé bancaire, pas sur un cours de référence.`}
-                            >
-                              Devise non convertie
-                            </span>
-                          </div>
-                        )}
-                        {/* La facture émise que la pièce porte (ligne 28.6) : sa preuve en infobulle, et le reste dans sa fiche. */}
-                        {marqueParPiece.has(p.id) && (
-                          <div style={{ marginTop: 4 }}>
-                            <span
-                              className={`badge ${PASTILLE_DE_LA_MARQUE[marqueParPiece.get(p.id)!.genre]}`}
-                              style={{ fontSize: '0.7rem' }}
-                              title={marqueParPiece.get(p.id)!.explication}
-                            >
-                              {marqueParPiece.get(p.id)!.libelle}
-                            </span>
-                          </div>
-                        )}
-                        {/* Le doublon probable (D1) : un doute, pas une certitude — en attention, la phrase nomme l'autre pièce. */}
-                        {doublons.parPiece.has(p.id) && (
-                          <div style={{ marginTop: 4 }}>
-                            <span className="badge badge-warning" style={{ fontSize: '0.7rem' }} title={phraseDesDoublons(p.id) ?? undefined}>
-                              Doublon probable
-                            </span>
-                          </div>
-                        )}
-                        {doublonParPiece.has(p.id) && (
-                          <div style={{ marginTop: 4 }}>
-                            <span
-                              className="badge badge-danger"
-                              style={{ fontSize: '0.7rem' }}
-                              title={`${doublonParPiece.get(p.id)} pièces/documents de ce dossier ont exactement le même texte lu — c'est le même document déposé plusieurs fois, sous des fichiers différents. L'empreinte du fichier ne peut pas le voir.`}
-                            >
-                              Doublon de contenu
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                    <td className="hide-mobile hide-etroit" onClick={() => ouvrirPiece(p)}>
-                      {p.confiance === 'basse' && <span className="badge badge-danger">Basse — à vérifier</span>}
-                      {p.confiance === 'moyenne' && <span className="badge badge-warning">Moyenne</span>}
-                      {p.confiance === 'haute' && <span className="badge badge-ok">Haute</span>}
-                      {!p.confiance && <span className="muted">—</span>}
-                      {/* Une facture électronique, pas une lecture de document : sa confiance dit ce que l'import a
-                          vérifié (le destinataire, la cohérence des montants), et ses remarques sont dans ses notes. */}
-                      {p.source === 'plateforme' && (
-                        <div className="muted" style={{ fontSize: '0.75rem', marginTop: 2 }}>facture électronique</div>
-                      )}
-                    </td>
-                    <td data-libelle="Statut" onClick={() => ouvrirPiece(p)}>
-                      <div>
-                        {p.statut === 'validee'
-                          ? <span className="badge badge-ok">Validée</span>
-                          : <span className="badge badge-warning">À valider</span>}
-                        {/* Sur la ligne et non dans la colonne de la confiance, que le téléphone masque : la pièce est
-                            entièrement à saisir (D5). */}
-                        {pieceNonLue(p) && (
-                          <span
-                            className="badge badge-danger"
-                            style={{ marginLeft: 4, fontSize: '0.7rem' }}
-                            title="Aucun montant n'a été lu sur ce document : à saisir dans la fiche, ou à relire par « Relire les documents »."
-                          >
-                            {badgeDeLaPieceNonLue(p)}
-                          </span>
-                        )}
-                        {/* Distinct de la validation (voir audit ergonomie comparatif) : une pièce validée
-                            n'est pas forcément encore rapprochée d'un mouvement bancaire réel — l'un ne
-                            dit rien de l'autre, jamais fusionnés dans un seul badge "tout est fait". */}
-                        {p.statut === 'validee' && (
-                          <div style={{ marginTop: 4 }}>
-                            {piecesRejetees.has(p.id)
-                              ? !payeesEnEspeces.has(p.id) && <span className="badge badge-warning" style={{ fontSize: '0.7rem' }}>Paiement rejeté</span>
-                              : piecesRapprochees.has(p.id)
-                              ? <span className="badge badge-ok" style={{ fontSize: '0.7rem' }}>Rapprochée</span>
-                              : !payeesEnEspeces.has(p.id) && <span className="badge badge-neutral" style={{ fontSize: '0.7rem' }}>Non rapprochée</span>}
-                          </div>
-                        )}
-                        {/* Un paiement par la caisse n'est pas un mouvement bancaire (étape C9b) : il se dit à part, à valider
-                            comme validée — la caisse règle une pièce dès qu'elle est saisie. */}
-                        {payeesEnEspeces.has(p.id) && (
-                          <div style={{ marginTop: 4 }}>
-                            <span className="badge badge-ok" style={{ fontSize: '0.7rem' }}>Payée en espèces</span>
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                  {ocrOuvert?.pieceId === p.id && (
-                    <tr>
-                      <td colSpan={8} style={{ background: 'var(--color-surface-2)' }}>
-                        <div className="texte-lu">
-                          <div className="texte-lu-entete">
-                            <strong>Texte lu sur le document</strong>
-                            <span className="muted">
-                              Tel que la reconnaissance automatique l'a lu, sans correction — c'est ce
-                              qui a servi à remplir les champs ci-dessus.
-                            </span>
-                          </div>
-                          {ocrOuvert.texte === null
-                            ? <p className="muted" style={{ margin: 0 }}>Chargement…</p>
-                            : <pre className="texte-lu-corps">{ocrOuvert.texte}</pre>}
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                  </Fragment>
-                ))}
+                {tranches.visibles.map((p) => {
+                  const suggestion = suggestionPour(p)
+                  return (
+                    <LigneDePiece
+                      key={p.id}
+                      piece={p}
+                      ouverte={ficheVisible && editing?.id === p.id}
+                      cochee={selected.has(p.id)}
+                      texteOuvert={ocrOuvert?.pieceId === p.id ? ocrOuvert : null}
+                      avecTexteLu={avecTexteOcr.has(p.id)}
+                      fil={filDeLaPiece(p.id)}
+                      categorie={p.categorie_id ? categorieLabel(p.categorie_id) : null}
+                      categorieSuggeree={!p.categorie_id && suggestion ? categorieLabel(suggestion) : null}
+                      sousDossier={sousDossierLabel(p.sous_dossier_id)}
+                      motifTva={motifTvaParPiece.get(p.id) ?? null}
+                      moisSuspect={moisSuspectParPiece.get(p.id) ?? null}
+                      dateImpossible={dateImpossibleParPiece.get(p.id) ?? null}
+                      deviseNonConvertie={deviseNonConvertieIds.has(p.id)}
+                      marque={marqueParPiece.get(p.id) ?? null}
+                      doublonProbable={doublons.parPiece.has(p.id) ? phraseDesDoublons(p.id) ?? '' : null}
+                      doublonDeContenu={doublonParPiece.get(p.id) ?? null}
+                      rejetee={piecesRejetees.has(p.id)}
+                      rapprochee={piecesRapprochees.has(p.id)}
+                      enEspeces={payeesEnEspeces.has(p.id)}
+                      gestes={gestesDesLignes}
+                    />
+                  )
+                })}
               </tbody>
             </table>
             <SuiteDuTableau restantes={tranches.restantes} afficherLaSuite={tranches.afficherLaSuite} sentinelle={tranches.sentinelle} />
@@ -1634,3 +1472,262 @@ export default function PiecesTab({
     </div>
   )
 }
+
+const AUCUN_COMMENTAIRE: PieceCommentaire[] = []
+
+/** Les gestes d'une ligne de Justificatifs : ceux du dernier rendu de l'onglet, sous une identité stable. */
+interface GestesDUneLigne {
+  ouvrir: (p: Piece) => void
+  cocher: (id: string) => void
+  basculerTexte: (id: string) => void
+}
+
+// UNE LIGNE DE JUSTIFICATIFS, MÉMOÏSÉE (CHARGE2-Q1, 30/11/2026, outils/captures/charge.mjs). Sur une année réelle, chaque rendu de
+// l'onglet — une lettre tapée dans la recherche, une fiche ouverte, une case cochée — refaisait les deux cents lignes rendues :
+// 2,6 s par frappe et 3,3 s à l'ouverture d'une fiche, CPU ralenti ×4. La ligne reçoit désormais ce qu'elle MONTRE, calculé par
+// l'onglet sur le dossier entier comme hier (les badges, les libellés, l'état du paiement), et ne se refait que si l'une de ces
+// valeurs change. Rien ne se calcule ici : la règle de chaque badge reste celle de l'onglet, dont les cartes sont mémoïsées sur
+// leurs lectures.
+const LigneDePiece = memo(function LigneDePiece({
+  piece: p, ouverte, cochee, texteOuvert, avecTexteLu, fil, categorie, categorieSuggeree, sousDossier, motifTva, moisSuspect,
+  dateImpossible, deviseNonConvertie, marque, doublonProbable, doublonDeContenu, rejetee, rapprochee, enEspeces, gestes,
+}: {
+  piece: Piece
+  /** La fiche ouverte est celle de cette pièce : la ligne se marque. */
+  ouverte: boolean
+  cochee: boolean
+  /** Le texte lu, déplié sous la ligne ; nul replié. */
+  texteOuvert: { texte: string | null } | null
+  avecTexteLu: boolean
+  fil: PieceCommentaire[]
+  /** Le libellé de sa catégorie, nul sans catégorie ; et celui de la catégorie suggérée, nul sans suggestion. */
+  categorie: string | null
+  categorieSuggeree: string | null
+  sousDossier: string
+  motifTva: MotifTvaImpossible | null
+  moisSuspect: string | null
+  dateImpossible: { date: string; borne: string } | null
+  deviseNonConvertie: boolean
+  marque: MarqueDeLaPiece | null
+  /** La phrase du doublon probable (vide si elle ne se dit pas), nulle hors des doublons probables. */
+  doublonProbable: string | null
+  /** Le nombre de pièces et documents au même texte lu, nul hors des doublons de contenu. */
+  doublonDeContenu: number | null
+  rejetee: boolean
+  rapprochee: boolean
+  enEspeces: boolean
+  gestes: GestesDUneLigne
+}) {
+  return (
+    <>
+      <tr className={`clickable${ouverte ? ' ligne-ouverte' : ''}`}>
+        <td className="col-checkbox" onClick={(e) => e.stopPropagation()}>
+          <input type="checkbox" checked={cochee} onChange={() => gestes.cocher(p.id)} />
+        </td>
+        <td data-libelle="Date" onClick={() => gestes.ouvrir(p)}>{formatDate(p.date_piece)}</td>
+        <td data-libelle="Tiers" onClick={() => gestes.ouvrir(p)}>
+          {p.tiers ?? '—'}
+          {/* La SUITE du texte — la précision, le lien « texte lu », les pastilles — dans un bloc (`cellule-suite`) : repliée,
+              la cellule est une rangée flex, et chaque enfant direct y serait une pièce à part, écartée au bout de la
+              rangée ; le bloc passe sous le texte, sur toute la largeur de la fiche. */}
+          <div className="cellule-suite">
+            {/* La dernière précision est lue ICI, sur la ligne, pas dans la fiche : si
+                l'opérateur doit ouvrir une modale pour savoir ce qu'est « BOULANGER
+                MARSEILLE », il choisira la catégorie sans l'avoir lue. Le plus récent des
+                commentaires prime — quand le cabinet a rappelé le client, sa note vaut mieux
+                que la précision initiale. */}
+            {(() => {
+              const dernier = dernierCommentaire(fil)
+              if (!dernier) return null
+              return (
+                <div className="piece-precision" title={fil.map((c) => `${c.origine === 'cabinet' ? 'Cabinet' : 'Client'} : ${c.texte}`).join('\n')}>
+                  <span className={`badge ${dernier.origine === 'cabinet' ? 'badge-neutral' : 'badge-ok'}`}>
+                    {dernier.origine === 'cabinet' ? 'Cabinet' : 'Client'}
+                  </span>
+                  <span>{dernier.texte}</span>
+                  {fil.length > 1 && <span className="muted"> +{fil.length - 1}</span>}
+                </div>
+              )
+            })()}
+            {/* « BOULANGER MARSEILLE » ne dit pas ce qui a été acheté — le texte du document,
+                lui, le dit. Il était lu à l'extraction puis jeté ; il se consulte maintenant
+                ici, sans quitter la ligne ni ouvrir la fiche. */}
+            {avecTexteLu && (
+              <button
+                type="button"
+                className="lien-texte-lu"
+                onClick={(e) => { e.stopPropagation(); gestes.basculerTexte(p.id) }}
+                title="Afficher le texte lu par la reconnaissance automatique sur ce document"
+              >
+                {texteOuvert !== null ? '▾ texte lu' : '▸ texte lu'}
+              </button>
+            )}
+          </div>
+        </td>
+        <td className="hide-mobile hide-tres-etroit" onClick={() => gestes.ouvrir(p)}>
+          {categorie !== null ? (
+            categorie
+          ) : categorieSuggeree !== null ? (
+            <>— <span className="muted" style={{ fontSize: '0.8rem' }}>(suggéré : {categorieSuggeree})</span></>
+          ) : '—'}
+        </td>
+        <td className="hide-mobile hide-etroit" onClick={() => gestes.ouvrir(p)}>{sousDossier}</td>
+        <td data-libelle="Montant TTC" onClick={() => gestes.ouvrir(p)}>
+          {formatMoney(p.montant_ttc)}
+          <div className="cellule-suite">
+            {/* Le montant affiché est en euros ; le document, lui, dit autre chose. Sans ce
+                rappel, chercher « 24 » sur une facture OpenAI ne donne rien — la ligne
+                porte 20,52. */}
+            {p.devise !== DEVISE_PIVOT && (
+              <div className="muted" style={{ fontSize: '0.75rem' }}>
+                {p.montant_devise != null ? `${p.montant_devise.toFixed(2)} ${p.devise}` : p.devise}
+                {/* Provisoire tant que la banque n'a pas tranché : le taux BCE ignore le
+                    spread et les frais réellement appliqués. Le dire évite qu'un montant à
+                    quelques centimes près passe pour définitif. */}
+                {p.taux_change == null
+                  ? ' — à convertir'
+                  : p.conversion_source === 'bce' && ' — provisoire'}
+              </div>
+            )}
+            {/* Sur la ligne, pas seulement dans un onglet de contrôle : c'est ici que la
+                pièce se valide, et une fois validée le chiffre part tel quel en TVA
+                déductible. Le badge dit ce qui est démontré faux, pas « à vérifier ». */}
+            {motifTva !== null && (
+              <div style={{ marginTop: 4 }}>
+                <span className="badge badge-danger" style={{ fontSize: '0.7rem' }} title={`TVA lue : ${formatMoney(p.montant_tva)} — ${LIBELLE_MOTIF_TVA[motifTva]}`}>
+                  TVA impossible
+                </span>
+              </div>
+            )}
+            {moisSuspect !== null && (
+              <div style={{ marginTop: 4 }}>
+                <span className="badge badge-danger" style={{ fontSize: '0.7rem' }} title={moisSuspect}>
+                  Mois à vérifier
+                </span>
+              </div>
+            )}
+            {dateImpossible !== null && (
+              <div style={{ marginTop: 4 }}>
+                <span
+                  className="badge badge-danger"
+                  style={{ fontSize: '0.7rem' }}
+                  title={`Datée du ${formatDate(dateImpossible.date)}, déposée le ${formatDate(dateImpossible.borne)} : on ne photographie pas une facture qui n'existe pas encore. Ce qui a été lu est autre chose — une validité, une échéance, ou un chiffre mal reconnu. Telle quelle, la pièce part dans un exercice où personne ne la compte comme manquante.`}
+                >
+                  Date impossible
+                </span>
+              </div>
+            )}
+            {deviseNonConvertie && (
+              <div style={{ marginTop: 4 }}>
+                <span
+                  className="badge badge-danger"
+                  style={{ fontSize: '0.7rem' }}
+                  title={`Montant en ${p.devise} sans taux de change : ce qui entre en comptabilité est la valeur en devise prise pour des euros. Le montant définitif se lit sur le relevé bancaire, pas sur un cours de référence.`}
+                >
+                  Devise non convertie
+                </span>
+              </div>
+            )}
+            {/* La facture émise que la pièce porte (ligne 28.6) : sa preuve en infobulle, et le reste dans sa fiche. */}
+            {marque !== null && (
+              <div style={{ marginTop: 4 }}>
+                <span
+                  className={`badge ${PASTILLE_DE_LA_MARQUE[marque.genre]}`}
+                  style={{ fontSize: '0.7rem' }}
+                  title={marque.explication}
+                >
+                  {marque.libelle}
+                </span>
+              </div>
+            )}
+            {/* Le doublon probable (D1) : un doute, pas une certitude — en attention, la phrase nomme l'autre pièce. */}
+            {doublonProbable !== null && (
+              <div style={{ marginTop: 4 }}>
+                <span className="badge badge-warning" style={{ fontSize: '0.7rem' }} title={doublonProbable || undefined}>
+                  Doublon probable
+                </span>
+              </div>
+            )}
+            {doublonDeContenu !== null && (
+              <div style={{ marginTop: 4 }}>
+                <span
+                  className="badge badge-danger"
+                  style={{ fontSize: '0.7rem' }}
+                  title={`${doublonDeContenu} pièces/documents de ce dossier ont exactement le même texte lu — c'est le même document déposé plusieurs fois, sous des fichiers différents. L'empreinte du fichier ne peut pas le voir.`}
+                >
+                  Doublon de contenu
+                </span>
+              </div>
+            )}
+          </div>
+        </td>
+        <td className="hide-mobile hide-etroit" onClick={() => gestes.ouvrir(p)}>
+          {p.confiance === 'basse' && <span className="badge badge-danger">Basse — à vérifier</span>}
+          {p.confiance === 'moyenne' && <span className="badge badge-warning">Moyenne</span>}
+          {p.confiance === 'haute' && <span className="badge badge-ok">Haute</span>}
+          {!p.confiance && <span className="muted">—</span>}
+          {/* Une facture électronique, pas une lecture de document : sa confiance dit ce que l'import a
+              vérifié (le destinataire, la cohérence des montants), et ses remarques sont dans ses notes. */}
+          {p.source === 'plateforme' && (
+            <div className="muted" style={{ fontSize: '0.75rem', marginTop: 2 }}>facture électronique</div>
+          )}
+        </td>
+        <td data-libelle="Statut" onClick={() => gestes.ouvrir(p)}>
+          <div>
+            {p.statut === 'validee'
+              ? <span className="badge badge-ok">Validée</span>
+              : <span className="badge badge-warning">À valider</span>}
+            {/* Sur la ligne et non dans la colonne de la confiance, que le téléphone masque : la pièce est
+                entièrement à saisir (D5). */}
+            {pieceNonLue(p) && (
+              <span
+                className="badge badge-danger"
+                style={{ marginLeft: 4, fontSize: '0.7rem' }}
+                title="Aucun montant n'a été lu sur ce document : à saisir dans la fiche, ou à relire par « Relire les documents »."
+              >
+                {badgeDeLaPieceNonLue(p)}
+              </span>
+            )}
+            {/* Distinct de la validation (voir audit ergonomie comparatif) : une pièce validée
+                n'est pas forcément encore rapprochée d'un mouvement bancaire réel — l'un ne
+                dit rien de l'autre, jamais fusionnés dans un seul badge "tout est fait". */}
+            {p.statut === 'validee' && (
+              <div style={{ marginTop: 4 }}>
+                {rejetee
+                  ? !enEspeces && <span className="badge badge-warning" style={{ fontSize: '0.7rem' }}>Paiement rejeté</span>
+                  : rapprochee
+                  ? <span className="badge badge-ok" style={{ fontSize: '0.7rem' }}>Rapprochée</span>
+                  : !enEspeces && <span className="badge badge-neutral" style={{ fontSize: '0.7rem' }}>Non rapprochée</span>}
+              </div>
+            )}
+            {/* Un paiement par la caisse n'est pas un mouvement bancaire (étape C9b) : il se dit à part, à valider
+                comme validée — la caisse règle une pièce dès qu'elle est saisie. */}
+            {enEspeces && (
+              <div style={{ marginTop: 4 }}>
+                <span className="badge badge-ok" style={{ fontSize: '0.7rem' }}>Payée en espèces</span>
+              </div>
+            )}
+          </div>
+        </td>
+      </tr>
+      {texteOuvert !== null && (
+        <tr>
+          <td colSpan={8} style={{ background: 'var(--color-surface-2)' }}>
+            <div className="texte-lu">
+              <div className="texte-lu-entete">
+                <strong>Texte lu sur le document</strong>
+                <span className="muted">
+                  Tel que la reconnaissance automatique l'a lu, sans correction — c'est ce
+                  qui a servi à remplir les champs ci-dessus.
+                </span>
+              </div>
+              {texteOuvert.texte === null
+                ? <p className="muted" style={{ margin: 0 }}>Chargement…</p>
+                : <pre className="texte-lu-corps">{texteOuvert.texte}</pre>}
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
+  )
+})

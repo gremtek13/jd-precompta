@@ -12,7 +12,7 @@
 //   - « fin » : plus aucun « Chargement… » dans le panneau central, tenu 400 ms ;
 //   - les nœuds du DOM, les tâches longues (> 50 ms, `PerformanceObserver` longtask) du chargement : leur nombre, leur total ;
 //   - puis des gestes, chacun mesuré par l'Event Timing du navigateur (la durée de l'évènement jusqu'au rendu qui le suit, ce que
-//     Chrome appelle INP) et par le temps jusqu'au calme (aucune tâche longue pendant 300 ms) : une frappe dans la recherche (la
+//     Chrome appelle INP) et par le temps jusqu'au calme (aucune tâche longue ni rendu de React pendant 300 ms, et aucun rendu en attente) : une frappe dans la recherche (la
 //     pire de cinq), un tri par l'en-tête, l'ouverture d'une fiche (une ligne du tableau), « suivant » dans la fiche, le changement
 //     d'exercice (2025 puis retour), le défilement jusqu'en bas (la pire image).
 // Un geste sans objet sur un écran (pas de recherche, pas de tableau) se dit « — ». Le seuil du lent : un geste > 200 ms ou un
@@ -71,8 +71,20 @@ const ECHAUFFEMENT = { cabinet: '#/dossiers', client: '#/mes-informations' }
 
 // Les observateurs, posés avant tout script de la page : les tâches longues et l'Event Timing, gardés dans `window.__perf`.
 function poserLesObservateurs() {
-  const perf = { longues: [], evenements: [] }
+  const perf = { longues: [], evenements: [], derniereMutation: 0 }
   window.__perf = perf
+  // REACT AUSSI (CHARGE2-Q1, 30/11/2026) : un rendu différé (`useDeferredValue`) se découpe en tranches de quelques
+  // millisecondes, sans aucune tâche longue, et ne touche le DOM qu'à sa fin — le calme se déclarait alors avant que la liste
+  // filtrée soit à l'écran. Le crochet que React offre aux outils de développement (le même en production) donne la racine :
+  // tant qu'elle porte un travail en attente (`pendingLanes`), rien n'est calme, et la dernière mise à l'écran compte comme la fin
+  // d'une tâche. Le rafraîchissement de Vite enveloppe ce crochet sans le remplacer.
+  const racines = new Set()
+  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+    supportsFiber: true, isDisabled: false, renderers: new Map(), inject: () => 1, checkDCE: () => {},
+    onScheduleFiberRoot: () => {}, onCommitFiberUnmount: () => {}, onPostCommitFiberRoot: () => {},
+    onCommitFiberRoot: (_id, racine) => { racines.add(racine); perf.derniereMutation = performance.now() },
+  }
+  perf.reactOccupe = () => [...racines].some((r) => r.pendingLanes !== 0)
   new PerformanceObserver((l) => { for (const e of l.getEntries()) perf.longues.push({ debut: e.startTime, duree: e.duration }) })
     .observe({ type: 'longtask', buffered: true })
   new PerformanceObserver((l) => {
@@ -84,9 +96,9 @@ function poserLesObservateurs() {
     for (;;) {
       await image(); await image()
       const fins = perf.longues.filter((t) => t.debut + t.duree >= t0).map((t) => t.debut + t.duree)
-      const derniere = fins.length ? Math.max(...fins) : t0
+      const derniere = Math.max(fins.length ? Math.max(...fins) : t0, perf.derniereMutation)
       const maintenant = performance.now()
-      if (maintenant - derniere >= attente) return Math.max(derniere, t0) - t0
+      if (maintenant - derniere >= attente && !perf.reactOccupe()) return Math.max(derniere, t0) - t0
       if (maintenant - t0 > plafond) return maintenant - t0
       await new Promise((r) => setTimeout(r, 50))
     }

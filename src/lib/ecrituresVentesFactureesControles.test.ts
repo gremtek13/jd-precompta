@@ -51,7 +51,8 @@ function emploisDuBrouillon(texte: string): string[] {
       // Ni le NOM d'une propriété qui s'appelle de même (étape VF4c2) : `composition.ecritures`, les écritures composées des
       // ventes facturées, ou la clé `{ ecritures: … }` d'un objet — ce n'est pas le brouillon, et sa valeur, si elle en est
       // un emploi, est rangée à part.
-      else if ((ts.isPropertyAccessExpression(p) || ts.isPropertyAssignment(p)) && p.name === n) { /* nom de propriété */ }
+      else if ((ts.isPropertyAccessExpression(p) || ts.isPropertyAssignment(p) || ts.isPropertySignature(p) || ts.isJsxAttribute(p))
+        && p.name === n) { /* nom de propriété, d'un type ou d'un attribut JSX */ }
       else if (ts.isPropertyAccessExpression(p) && p.expression === n) {
         // Un receveur : `.length`, `.some(…)`, `.filter(…)`. Un `.filter` dont le résultat part à une fonction se range
         // sous cette fonction, filtré.
@@ -103,6 +104,8 @@ const INVENTAIRE: Record<string, { nombre: number; raison: string }> = {
   'méthode:some': { nombre: 2, raison: 'par `piece_id` : la part figée d’une pièce' },
   'appel:trierLignes': { nombre: 1, raison: 'les lignes affichées du journal, dans l’ordre du tri choisi par un clic sur un en-tête (16/11/2026) : l’affichage seul, le FEC et les totaux restent sur `ecrituresFiltrees`' },
   'autre:conditionnelle': { nombre: 1, raison: '`ecrituresFiltrees`, toutes années : le brouillon entier' },
+  'autre:JsxExpression': { nombre: 1, raison: 'CHARGE2-Q1 : `ecrituresFiltrees` passée à `TableauDesEcritures`, qui ne fait que la filtrer par la recherche, la trier et la dessiner' },
+  'autre:ArrayLiteralExpression': { nombre: 2, raison: 'CHARGE2-Q1 : les dépendances des deux `useMemo` du tableau (la liste affichée, puis triée) : elles ne lisent rien, elles disent quand refaire' },
 }
 
 describe('le relevé : chaque emploi du brouillon dans l’onglet Écritures, et ce qu’il fait d’une vente facturée', () => {

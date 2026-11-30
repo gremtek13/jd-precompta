@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ContexteDossier } from '../../test/exercicesValides'
+import { useAnnee } from '../../context/AnneeContext'
 import type { ValeurAnnee } from '../../components/AnneeTabs'
 import type { ModeleComptable } from '../../lib/engagement'
 import type { ModeComptable } from '../../lib/types'
@@ -359,8 +360,14 @@ const ENGAGEMENT: ModeleComptable = { mode: 'engagement', compteNotesDeFrais: '4
 
 // Le modèle vit dans la page du dossier, qui le remet à l'onglet après l'enregistrement : ce porteur
 // joue ce rôle, sans quoi un changement de modèle ne se verrait jamais à l'écran.
-function Onglet({ assujettiTva, modeleInitial, annee, valides }: {
-  assujettiTva: boolean; modeleInitial: ModeleComptable; annee: ValeurAnnee; valides: readonly number[]
+// Le choix d'un autre exercice, comme l'en-tête de la page le fait (CHARGE2-Q1) : par le contexte partagé.
+function ChoixDeLExercice({ annee }: { annee: ValeurAnnee }) {
+  const { setAnnee } = useAnnee()
+  return <button type="button" onClick={() => setAnnee(annee)}>Choisir l’exercice {String(annee)} (test)</button>
+}
+
+function Onglet({ assujettiTva, modeleInitial, annee, valides, autreExercice }: {
+  assujettiTva: boolean; modeleInitial: ModeleComptable; annee: ValeurAnnee; valides: readonly number[]; autreExercice?: ValeurAnnee
 }) {
   const [modele, setModele] = useState(modeleInitial)
   // La version du dossier lu, comme la page la tient (VERS-Q2) : celle de la ligne en base au montage, puis celle que chaque
@@ -369,6 +376,7 @@ function Onglet({ assujettiTva, modeleInitial, annee, valides }: {
   const [version, setVersion] = useState<string | null>(() => ligneEnBase().updated_at ?? null)
   return (
     <ContexteDossier annee={annee} valides={valides}>
+      {autreExercice !== undefined && <ChoixDeLExercice annee={autreExercice} />}
       <EcrituresTab
         dossierId="dossier-de-test" dossierNom="Dossier de test" dossierSiret="12345678901234" assujettiTva={assujettiTva}
         modele={modele}
@@ -737,6 +745,41 @@ describe('EcrituresTab — une recherche filtre l’affichage, jamais le FEC', (
     expect(telecharge.fichiers).toHaveLength(1)
     expect(telecharge.fichiers[0].contenu).toContain('606100')
     expect(telecharge.fichiers[0].contenu).toContain('445660')
+  })
+})
+
+// LE TABLEAU ET SA RECHERCHE, DANS LEUR COMPOSANT (CHARGE2-Q1, 30/11/2026) : la liste affichée et son tri sont mémoïsés sur
+// l'exercice, la recherche et le tri. Chacun qui change refait la liste — jamais une liste d'avant servie après coup.
+describe('EcrituresTab — le tableau suit l’exercice, la recherche et le tri', () => {
+  it('une autre recherche, un tri, puis un autre exercice refont la liste affichée', async () => {
+    poser({
+      pieces: [piece()],
+      ecritures_brouillon: [
+        ecriture({ id: 'e1', date: '2025-03-20', compte: '606100', montant: 100 }),
+        ecriture({ id: 'e2', date: '2025-03-21', compte: '445660', montant: 20 }),
+        ecriture({ id: 'e3', date: '2025-03-22', compte: '606300', montant: 30 }),
+        ecriture({ id: 'e4', date: '2026-01-10', compte: '606400', montant: 40 }),
+      ],
+    })
+    render(<Onglet assujettiTva={false} modeleInitial={TRESORERIE} annee={2025} valides={[]} autreExercice={2026} />)
+    await screen.findByText('606100')
+    const comptes = () => [...document.querySelectorAll('tbody td[data-libelle="Compte"]')].map((td) => td.textContent?.trim())
+    const champ = screen.getByRole('searchbox', { name: /Rechercher un compte/ })
+    await act(async () => { fireEvent.change(champ, { target: { value: '606' } }) })
+    expect(comptes()).toEqual(['606100', '606300'])
+    await act(async () => { fireEvent.change(champ, { target: { value: '4456' } }) })
+    expect(comptes()).toEqual(['445660'])
+
+    await act(async () => { fireEvent.change(champ, { target: { value: '606' } }) })
+    // Le tri par le montant, croissant : 30 avant 100.
+    const enTete = () => screen.getAllByRole('button', { name: /^Montant/ }).find((b) => b.closest('th') !== null)!
+    await act(async () => { fireEvent.click(enTete()) })
+    expect(comptes()).toEqual(['606300', '606100'])
+
+    // L'exercice 2026 : la recherche et le tri restent, la liste est celle de 2026.
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Choisir l’exercice 2026 (test)' })) })
+    expect(await screen.findByText('606400')).toBeTruthy()
+    expect(comptes()).toEqual(['606400'])
   })
 })
 

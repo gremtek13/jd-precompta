@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { rechercherCodeNaf } from '../lib/sirene'
@@ -161,7 +161,10 @@ function PageDuDossier() {
   // — un dossier en engagement lu en trésorerie ferait signaler « à régénérer » toutes ses écritures.
   // Il porte le plan du dossier, et le compte du dirigeant n'y entre que validé par ce plan : un compte qu'aucun des
   // trois rôles du dirigeant ne porte est un refus, dit comme une lecture ratée.
-  const lectureDuModele = dossier && plan ? modeleDuDossier(dossier, plan) : null
+  // UNE FOIS PAR LECTURE (CHARGE2-Q1, 30/11/2026) : recomposé à chaque rendu de la page, le modèle était un objet neuf, et chaque
+  // onglet qui mémoïse sur lui (Clôture et Révision : la 2035 et la validation de chaque exercice) refaisait tout à chaque rendu
+  // de la page. Même fonction, mêmes entrées : la ligne du dossier et son plan, relus, en rendent un neuf.
+  const lectureDuModele = useMemo(() => (dossier && plan ? modeleDuDossier(dossier, plan) : null), [dossier, plan])
   const modele = lectureDuModele?.modele ?? null
   const erreurModele = lectureDuModele?.refus ?? null
   // Les refus qui suivent de la fermeture — le plan s'y refuse (42501) — ne se disent qu'une fois le dossier ouvert : avant le
