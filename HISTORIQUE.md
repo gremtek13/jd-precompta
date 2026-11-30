@@ -56090,3 +56090,17 @@ SÛRS ; les essais de réplique seulement aussi, hors des préparées absentes. 
 (271, BEFORE UPDATE, elle ne refuse rien) tire sur `pieces` avant `pieces_au_sous_dossier_de_leur_dossier` et pose `updated_at` — l'étape 1b de
 `sousDossierDansSonDossier.sql` (« la première garde BEFORE après la porte ») la met à part comme la porte, et les étapes 29, 35 et 316
 d'`exemplairesDesFactures.sql` (« elle seule ») mettent `updated_at` à part de la ligne comparée. 27/27 et 323/323 après, SÛRS au banc.
+### 30/11/2026 — VERS-Q2 : LES GESTES D'UN CHAMP RETIENNENT LA VERSION TENUE PAR LA BASE
+
+(Agent dev, sans base ni migration.) Les gestes d'un champ sur `dossiers` et `vehicules` retiennent `updated_at` (VERS-Q1, 271) et gardent la
+version que l'écriture rend (`select(LIGNE_ECRITE_ET_SA_VERSION)`, `versionRendue`, lib/versionTenueParLaBase.ts), sans relecture de plus.
+La page du dossier passe `versionDuDossier` et `onDossierARelire` à TVA (régime et statut), Écritures (modèle) et Informations (identité) ;
+elle garde la version rendue par `modifierDossier` et relit la seule ligne du dossier (`relectureDossier`) quand un geste n'a rien écrit —
+changé depuis, ou refusé —, ce que l'écran dit. Le régime de TVA et la profession détectée prennent un verrou `useRef` (deux envois de la
+même version : le second serait refusé ; « mise à jour » de `verrousEcritures` passe de 19 à 17, et l'exigibilité tentée pendant la
+périodicité en vol sort d'`ecransAvantLecture` ; le consommateur `retenirLaVersionLue` d'`ecrituresVerifiees` passe de 10 à 13). Véhicules : une file (`fileDesModifications`) n'en laisse partir qu'une, chacune de la
+version rendue par la précédente (`versionsLues`, un `useRef`) ; le lot des forfaits et le retrait l'attendent. Laissés sans version
+retenue, mais rendant la leur à la page : la bascule des ventes (jugée par sa lecture et la garde) et l'adresse retenue d'une facture. Laissée
+telle quelle : la nature des recettes de l'onglet Accès (sa lecture à elle, sans retour à la page) — après elle, le geste suivant d'un autre
+onglet se refuse et relit. Tests : deux saisies de suite passent, une ligne changée entre-temps se refuse et se relit (Véhicules, TVA,
+statut, modèle, profession), chacun rouge avant sur le refus.

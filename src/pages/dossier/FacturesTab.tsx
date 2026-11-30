@@ -87,7 +87,7 @@ import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 // ou de contre-passer des espèces d'une facture source (la relecture de la caisse du 31/10/2026) ; le client ne lit pas la
 // caisse.
 type QuiRegarde =
-  | { espace: 'cabinet'; onAdresseUpdated: (adresse: string) => void; compteCaisse: string }
+  | { espace: 'cabinet'; onAdresseUpdated: (adresse: string, version: string | null) => void; compteCaisse: string }
   | { espace: 'client'; banque: boolean }
 
 type VueDeLOnglet = 'factures' | 'devis' | 'reglements' | 'articles' | 'clients' | 'parametres'

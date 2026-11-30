@@ -31,3 +31,18 @@ export function colonnesRetenues(
   }
   return liste
 }
+
+/**
+ * Ce qu'une mise à jour de ces tables relit de la ligne écrite (VERS-Q2, 30/11/2026) : son identifiant ET la version que la base
+ * vient d'y poser. Un geste d'un champ qui retient `updated_at` doit garder la version rendue : sans elle, la saisie suivante
+ * partirait de la version d'avant, et la base la refuserait comme « changée depuis ». La réponse de l'écriture suffit : aucune
+ * relecture de plus.
+ */
+export const LIGNE_ECRITE_ET_SA_VERSION = `id, ${COLONNE_DE_VERSION}`
+
+/** La version que la base a rendue avec la ligne écrite, ou nulle si la réponse ne la porte pas (une chaîne non vide seule). */
+export function versionRendue(ligne: unknown): string | null {
+  if (ligne === null || typeof ligne !== 'object') return null
+  const valeur = (ligne as Record<string, unknown>)[COLONNE_DE_VERSION]
+  return typeof valeur === 'string' && valeur !== '' ? valeur : null
+}

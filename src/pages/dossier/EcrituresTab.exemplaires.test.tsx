@@ -128,7 +128,7 @@ function monter(o: { modele?: ModeleComptable; bascule?: boolean } = {}) {
     <ContexteDossier annee="toutes" valides={[]}>
       <EcrituresTab
         dossierId={D} dossierNom="Dossier fictif" dossierSiret={null} assujettiTva modele={o.modele ?? TRESORERIE}
-        ventesParLesFactures={o.bascule ?? true} onModeleUpdated={() => {}}
+        ventesParLesFactures={o.bascule ?? true} onModeleUpdated={() => {}} versionDuDossier={null} onDossierARelire={() => {}}
       />
     </ContexteDossier>,
   )

@@ -16,27 +16,39 @@ const faux = vi.hoisted(() => ({
   refus: null as string | null,
   // Non nul : la base retient sa réponse jusqu'à ce que le test la libère.
   retenue: null as null | Promise<void>,
+  // VERS-Q1 : la version du dossier en base, que la base change à chaque mise à jour ; et les relectures demandées (VERS-Q2).
+  version: '2026-11-29T08:00:00Z',
+  versions: 0,
+  relectures: 0,
 }))
 
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: (table: string) => ({
-      update: (valeurs: Record<string, unknown>) => ({
-        eq: (_colonne: string, id: string) => ({
+      update: (valeurs: Record<string, unknown>) => {
+        const filtres: [string, unknown][] = []
+        const chaine = {
+          eq: (colonne: string, valeur: unknown) => { filtres.push([colonne, valeur]); return chaine },
+          is: (colonne: string, valeur: null) => { filtres.push([colonne, valeur]); return chaine },
           select: (colonnes: string) => ({
-            single: () => {
-              faux.ecritures.push({ table, valeurs, id })
+            maybeSingle: () => {
+              faux.ecritures.push({ table, valeurs, id: filtres.find(([c]) => c === 'id')?.[1] as string })
               return (faux.retenue ?? Promise.resolve()).then(() => {
                 if (faux.refus) return { data: null, error: { message: faux.refus } }
+                // La version retenue (VERS-Q2) : une autre version en base, aucune ligne rendue, sans erreur.
+                if (!filtres.every(([c, v]) => c === 'id' || (c === 'updated_at' && v === faux.version))) return { data: null, error: null }
+                faux.versions += 1
+                faux.version = `2026-11-30T10:00:${String(faux.versions).padStart(2, '0')}Z`
                 // Le déclencheur `dossiers_deduire_assujetti_tva` : le booléen suit le statut. Et la base ne rend que
                 // les colonnes demandées : une colonne oubliée dans le `select` arriverait absente à la page.
-                const ligne: Record<string, unknown> = { ...valeurs, assujetti_tva: valeurs.statut_tva === 'redevable' }
+                const ligne: Record<string, unknown> = { ...valeurs, assujetti_tva: valeurs.statut_tva === 'redevable', updated_at: faux.version }
                 return { data: Object.fromEntries(colonnes.split(',').map((c) => c.trim()).map((c) => [c, ligne[c]])), error: null }
               })
             },
           }),
-        }),
-      }),
+        }
+        return chaine
+      },
     }),
   },
 }))
@@ -68,6 +80,8 @@ interface Depart { statut: StatutTva | null; article: ArticleExoneration | null;
 // Comme la page du dossier : ce que la base a écrit devient le statut que la carte reçoit.
 function Hote({ depart, rendus }: { depart: Depart; rendus: ModificationStatutTva[] }) {
   const [tva, setTva] = useState(depart)
+  // La version du dossier, comme la page la tient : celle que chaque écriture rend, relue sur demande (VERS-Q2).
+  const [version, setVersion] = useState(faux.version)
   return (
     <StatutTvaCard
       dossierId="d1"
@@ -75,10 +89,13 @@ function Hote({ depart, rendus }: { depart: Depart; rendus: ModificationStatutTv
       article={tva.article}
       numeroTvaAttribue={tva.numero}
       siret={tva.siret}
-      onStatutUpdated={(m) => {
+      onStatutUpdated={({ updated_at: rendue, ...m }) => {
         rendus.push(m)
         setTva({ ...tva, statut: m.statut_tva, article: m.article_exoneration, numero: m.numero_tva_attribue })
+        if (rendue) setVersion(rendue)
       }}
+      versionDuDossier={version}
+      onDossierARelire={() => { faux.relectures += 1; setVersion(faux.version) }}
     />
   )
 }
@@ -87,6 +104,9 @@ function monter(statut: StatutTva | null, article: ArticleExoneration | null = n
   faux.ecritures = []
   faux.refus = null
   faux.retenue = null
+  faux.version = '2026-11-29T08:00:00Z'
+  faux.versions = 0
+  faux.relectures = 0
   accesFaux.reponse = { etat: 'lus', avecLaCase: 0 }
   accesFaux.lectures = []
   accesFaux.porte = null
@@ -187,6 +207,34 @@ describe('StatutTvaCard — choisir le statut de TVA du dossier', () => {
     await act(async () => { enregistrer().click() })
     expect(faux.ecritures).toHaveLength(2)
     expect(rendus).toEqual([{ statut_tva: 'redevable', article_exoneration: null, assujetti_tva: true, numero_tva_attribue: false }])
+  })
+
+  // VERS-Q2, 30/11/2026 : la version du dossier (`updated_at`, tenue par la base) se retient, et celle que l'écriture rend se garde.
+  it('deux enregistrements de suite passent : le second part de la version que le premier a rendue', async () => {
+    const rendus = monter('redevable')
+    await act(async () => { fireEvent.click(bouton('Changer le statut')) })
+    fireEvent.click(bouton('Franchise en base (art. 293 B du CGI)'))
+    await act(async () => { enregistrer().click() })
+    await act(async () => { fireEvent.click(bouton('Changer le statut')) })
+    fireEvent.click(bouton('Redevable de la TVA'))
+    await act(async () => { enregistrer().click() })
+    expect(rendus.map((r) => r.statut_tva)).toEqual(['franchise', 'redevable'])
+    expect(faux.version).toBe('2026-11-30T10:00:02Z')
+    expect(faux.relectures).toBe(0)
+  })
+
+  it('un dossier changé entre-temps se refuse par sa version, se dit, et se relit ; l’essai suivant passe', async () => {
+    const rendus = monter('redevable')
+    // Une autre session a écrit le dossier (son régime, par exemple) : la version lue n'est plus la sienne.
+    faux.version = '2026-11-29T09:00:00Z'
+    await act(async () => { fireEvent.click(bouton('Changer le statut')) })
+    fireEvent.click(bouton('Franchise en base (art. 293 B du CGI)'))
+    await act(async () => { enregistrer().click() })
+    expect(rendus).toEqual([])
+    expect(screen.getByText(/Le statut de TVA n’a pas été enregistré : le dossier a changé depuis sa lecture.*Il est relu/)).toBeTruthy()
+    expect(faux.relectures).toBe(1)
+    await act(async () => { enregistrer().click() })
+    expect(rendus.map((r) => r.statut_tva)).toEqual(['franchise'])
   })
 
   // LA CASE DU NUMÉRO DE TVA (décision du cabinet du 08/10/2026) : elle ne se pose qu'en franchise ou exonéré, dit le

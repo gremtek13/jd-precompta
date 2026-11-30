@@ -451,12 +451,12 @@ const ECRANS: Ecran[] = [
   { nom: 'CotisationsTab', fichier: 'pages/dossier/CotisationsTab.tsx', rendre: () => <Dossier1><CotisationsTab dossierId="d1" modele={{ mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }} /></Dossier1> },
   { nom: 'DocumentsTab', fichier: 'pages/dossier/DocumentsTab.tsx', rendre: () => <Dossier1><DocumentsTab dossierId="d1" /></Dossier1> },
   { nom: 'EcrituresTab', fichier: 'pages/dossier/EcrituresTab.tsx', rendre: () => (
-    <Dossier1><EcrituresTab dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} assujettiTva={false} modele={TRESORERIE} ventesParLesFactures={false} onModeleUpdated={rien} /></Dossier1>
+    <Dossier1><EcrituresTab dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} assujettiTva={false} modele={TRESORERIE} ventesParLesFactures={false} onModeleUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} /></Dossier1>
   ) },
   // Un dossier qui a BASCULÉ (étape VF4c1) : l'onglet lit aussi ses ventes facturées, et la section qui les écrit n'offre
   // aucun geste avant que le brouillon et elles soient revenus en entier.
   { nom: 'EcrituresTab (ventes facturées)', fichier: 'pages/dossier/EcrituresTab.tsx', rendre: () => (
-    <Dossier1><EcrituresTab dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} assujettiTva={false} modele={TRESORERIE} ventesParLesFactures onModeleUpdated={rien} /></Dossier1>
+    <Dossier1><EcrituresTab dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} assujettiTva={false} modele={TRESORERIE} ventesParLesFactures onModeleUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} /></Dossier1>
   ) },
   { nom: 'EncaissementsFactureModal', fichier: 'pages/dossier/EncaissementsFactureModal.tsx', rendre: () => (
     <Dossier1><EncaissementsFactureModal espace="cabinet" acces={ACCES_EN_COURS} compteCaisse="530000" dossierId="d1" facture={facture()} mouvementImpose={null} contrePassationImposee={null} statutTva="redevable" onClose={rien} onUpdated={rien} /></Dossier1>
@@ -573,7 +573,7 @@ const ECRANS: Ecran[] = [
   { nom: 'FinancementTab (basculé)', fichier: 'pages/dossier/FinancementTab.tsx', rendre: () => <Dossier1><FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={true} dossierId="d1" assujettiTva={false} modeComptable="tresorerie" /></Dossier1> },
   { nom: 'ImmobilisationsTab', fichier: 'pages/dossier/ImmobilisationsTab.tsx', rendre: () => <Dossier1><ImmobilisationsTab dossierId="d1" assujettiTva={false} plan={PLAN_PAR_DEFAUT} /></Dossier1> },
   { nom: 'InformationsTab', fichier: 'pages/dossier/InformationsTab.tsx', rendre: () => (
-    <Dossier1><InformationsTab dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} dossierAdresse={null} dossierCabinetId={null} dossierDenomination={null} dossierRcsVille={null} dossierFormeJuridique={null} dossierCapital={null} dossierCodeNaf={null} modele={TRESORERIE} onIdentiteUpdated={rien} onReglageUpdated={rien} onPlanRelu={rien} /></Dossier1>
+    <Dossier1><InformationsTab dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} dossierAdresse={null} dossierCabinetId={null} dossierDenomination={null} dossierRcsVille={null} dossierFormeJuridique={null} dossierCapital={null} dossierCodeNaf={null} modele={TRESORERIE} onIdentiteUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} onReglageUpdated={rien} onPlanRelu={rien} /></Dossier1>
   ) },
   // Les purges de minimisation (RGPD5-Q1 et Q2) : chaque section lit son compte au montage ; avant le retour, ni « rien à
   // purger » ni bouton.
@@ -617,6 +617,7 @@ const ECRANS: Ecran[] = [
       <TvaTab
         dossierId="d1" plan={PLAN_PAR_DEFAUT} assujettiTva statutTva="redevable" articleExoneration={null} numeroTvaAttribue={false} siret={null}
         onStatutUpdated={rien} periodicite="trimestrielle" surDebits={false} onRegimeUpdated={rien} modeComptable="tresorerie"
+        versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien}
         ventesParLesFactures
       />
     </Dossier1>
@@ -1133,7 +1134,8 @@ const ECRITURES_SANS_LISTE: { ecran: string; geste: string; ecritures: string[];
   { ecran: 'SupplementsTab', geste: 'form « Type', ecritures: ['supplements insert'], raison: 'une prestation neuve, saisie en entier' },
   { ecran: 'SupplementsTab', geste: 'form « Nom de l\'associé', ecritures: ['comptes_courants_associes insert'], raison: 'un compte courant neuf, saisi en entier' },
   { ecran: 'TvaTab', geste: 'select « Trimestrielle', ecritures: ['dossiers update'], raison: 'la seule périodicité choisie, une propriété du dossier reçue de la page' },
-  { ecran: 'TvaTab', geste: 'select « À l’encaissement', ecritures: ['dossiers update'], raison: 'la seule exigibilité choisie, une propriété du dossier reçue de la page' },
+  // L'exigibilité ne part plus ici (VERS-Q2, 30/11/2026) : la périodicité, tentée juste avant, est encore en vol — aucune réponse
+  // ne revient —, et le verrou du régime grise les deux listes jusqu'à son retour (la version du dossier qu'elle rendra).
   {
     ecran: 'TvaTab', geste: 'button « Enregistrer', ecritures: ['dossiers update'],
     raison: 'le statut de TVA saisi dans sa carte (StatutTvaCard), une propriété du dossier reçue de la page',

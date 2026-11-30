@@ -507,7 +507,8 @@ describe('FacturesTab en mode client — les gestes du cabinet retirés', () => 
     fireEvent.change(screen.getAllByRole('spinbutton')[1], { target: { value: '100' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' })) })
     expect(faux.ecritures).toEqual(['dossiers update'])
-    expect(adresseEnregistree).toHaveBeenCalledWith('2 rue Fictive')
+    // VERS-Q2 : avec la version que la base rend (le faux n'en pose pas : nulle, et la page relira le dossier).
+    expect(adresseEnregistree).toHaveBeenCalledWith('2 rue Fictive', null)
   })
 
   it('un statut de TVA à préciser se dit au client, avec la phrase de la conception ; pas au cabinet', async () => {

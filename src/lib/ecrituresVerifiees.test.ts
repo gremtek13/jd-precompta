@@ -72,7 +72,9 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
  */
 const CONSOMMATEURS: Record<string, { nombre: number; raison: string }> = {
   retenirLaVersionLue: {
-    nombre: 10,
+    // 13 depuis VERS-Q2 (30/11/2026) : le statut de TVA, l'identité du dossier et la profession détectée retiennent la version
+    // du dossier.
+    nombre: 13,
     raison:
       '`lib/versionLue.ts` ne fait qu’ajouter à la mise à jour les filtres de la version lue (`.eq`, `.is`) et rend la MÊME ' +
       'requête : chaque appelant la poursuit par `.select(…).maybeSingle()` et lit `{ data, error }` — gardé par ' +

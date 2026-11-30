@@ -4,6 +4,7 @@ import { estOuvert, LIBELLES_DES_MODULES, MOTS_DU_REFUS } from '../../lib/module
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { retenirLaVersionLue } from '../../lib/versionLue'
+import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
 import { lireTout } from '../../lib/lectureComplete'
 import { messageErreur } from '../../lib/messageErreur'
 import { anneeDe, aujourdHuiAParis, aujourdHuiSql, formatDate, formatMoney } from '../../lib/format'
@@ -105,7 +106,14 @@ interface Props {
   onStatutUpdated: (modification: ModificationStatutTva) => void
   periodicite: PeriodiciteTva
   surDebits: boolean
-  onRegimeUpdated: (modification: { tva_periodicite?: PeriodiciteTva; tva_sur_debits?: boolean }) => void
+  onRegimeUpdated: (modification: { tva_periodicite?: PeriodiciteTva; tva_sur_debits?: boolean; updated_at?: string }) => void
+  /**
+   * La version du dossier lu (`updated_at`, tenue par la base, VERS-Q1), que les gestes de cet onglet sur `dossiers` retiennent
+   * (VERS-Q2) ; la page la remplace par celle que chaque écriture rend. Sans valeur par défaut.
+   */
+  versionDuDossier: string
+  /** Relit la ligne du dossier, quand un geste qui retenait sa version n'a rien écrit : changée depuis, ou refusée. */
+  onDossierARelire: () => void
   // Le modèle comptable du dossier : les écritures d'une vente facturée se composent selon lui. Sans valeur par défaut.
   modeComptable: ModeComptable
   // Le réglage du dossier (`ventes_par_les_factures`) : basculé, ses factures sont la source de leur vente, et la
@@ -258,7 +266,7 @@ function etatDuRemboursement(s: SuiviDeDeclaration<DeclarationTva, LigneBancaire
 
 export default function TvaTab({
   dossierId, plan, assujettiTva, statutTva, articleExoneration, numeroTvaAttribue, siret, denomination = null, onStatutUpdated, periodicite, surDebits,
-  onRegimeUpdated, modeComptable, ventesParLesFactures,
+  onRegimeUpdated, versionDuDossier, onDossierARelire, modeComptable, ventesParLesFactures,
 }: Props) {
   // Les exercices validés : une déclaration dont la période y tombe est figée avec eux, et ne s'y enregistre plus.
   // Les banques du dossier (MCB5) : la composition des ventes facturées écrit la jambe de banque au 512 du mouvement.
@@ -339,22 +347,46 @@ export default function TvaTab({
     await lire(dossierId, ventesParLesFactures)
   }
 
+  // Le verrou du régime, posé avant le premier `await` et relâché dans un `finally` : la mise à jour retient la version du dossier
+  // (VERS-Q2), et un second changement parti avant le retour du premier — de la même version — serait refusé par la base après
+  // que le premier l'a changée. Les deux listes se grisent le temps de l'écriture (`regimeEnCours`).
+  const ecritureRegime = useRef(false)
+  const [regimeEnCours, setRegimeEnCours] = useState(false)
+
   async function changerRegime(modification: { tva_periodicite?: PeriodiciteTva; tva_sur_debits?: boolean }) {
+    if (ecritureRegime.current) return
+    ecritureRegime.current = true
+    setRegimeEnCours(true)
     const avant = { tva_periodicite: periodicite, tva_sur_debits: surDebits }
     setErreurRegime(null)
     onRegimeUpdated(modification) // optimiste, annulé si l'enregistrement échoue
-    // Le régime tel que lu se retient, et la ligne rendue se lit (audit du 28/11/2026) : réglé depuis un autre onglet, il était
-    // remplacé sans un mot ; une mise à jour que la base n'applique pas ne lève rien, et l'écran le croyait enregistré.
-    const { data: regle, error } = await retenirLaVersionLue(
-      supabase.from('dossiers').update(modification).eq('id', dossierId), avant, Object.keys(modification),
-    ).select('id').maybeSingle()
-    if (error || !regle) {
-      onRegimeUpdated(avant)
-      setErreurRegime(error
-        ? messageErreur(error, "Le régime de TVA n'a pas pu être enregistré.")
-        : 'Le régime de TVA n’a pas été enregistré : il a changé depuis la lecture du dossier, ou la base ne l’a pas laissé écrire. Rechargez le dossier, puis recommencez.')
-    } else {
+    try {
+      // Le régime tel que lu se retient, et la ligne rendue se lit (audit du 28/11/2026) : réglé depuis un autre onglet, il était
+      // remplacé sans un mot ; une mise à jour que la base n'applique pas ne lève rien, et l'écran le croyait enregistré.
+      // VERS-Q2 : la version du dossier se retient aussi, et celle que la base rend se garde — le changement suivant part d'elle.
+      const { data: regle, error } = await retenirLaVersionLue(
+        supabase.from('dossiers').update(modification).eq('id', dossierId), { ...avant, updated_at: versionDuDossier },
+        colonnesRetenues('dossiers', Object.keys(modification)),
+      ).select(LIGNE_ECRITE_ET_SA_VERSION).maybeSingle()
+      if (error || !regle) {
+        onRegimeUpdated(avant)
+        setErreurRegime(error
+          ? messageErreur(error, "Le régime de TVA n'a pas pu être enregistré.")
+          : 'Le régime de TVA n’a pas été enregistré : le dossier a changé depuis sa lecture, ou la base ne l’a pas laissé écrire. Il est relu : recommencez.')
+        if (!error) onDossierARelire()
+        return
+      }
+      const version = versionRendue(regle)
+      if (version !== null) onRegimeUpdated({ ...modification, updated_at: version })
+      // Écrit, mais sans sa version rendue : le dossier se relit, plutôt que de garder une version que la base a remplacée.
+      else onDossierARelire()
       setStatutChange(true)
+    } catch (err) {
+      onRegimeUpdated(avant)
+      setErreurRegime(messageErreur(err, "Le régime de TVA n'a pas pu être enregistré."))
+    } finally {
+      ecritureRegime.current = false
+      setRegimeEnCours(false)
     }
   }
 
@@ -365,6 +397,8 @@ export default function TvaTab({
       article={articleExoneration}
       numeroTvaAttribue={numeroTvaAttribue}
       siret={siret}
+      versionDuDossier={versionDuDossier}
+      onDossierARelire={onDossierARelire}
       onStatutUpdated={(modification) => {
         setStatutChange(true)
         onStatutUpdated(modification)
@@ -730,6 +764,7 @@ export default function TvaTab({
             <select
               id="tva-periodicite"
               value={periodicite}
+              disabled={regimeEnCours}
               onChange={(e) => changerRegime({ tva_periodicite: e.target.value as PeriodiciteTva })}
             >
               <option value="trimestrielle">Trimestrielle</option>
@@ -741,6 +776,7 @@ export default function TvaTab({
             <select
               id="tva-exigibilite"
               value={surDebits ? 'debits' : 'encaissements'}
+              disabled={regimeEnCours}
               onChange={(e) => changerRegime({ tva_sur_debits: e.target.value === 'debits' })}
             >
               <option value="encaissements">À l’encaissement (prestations de services)</option>

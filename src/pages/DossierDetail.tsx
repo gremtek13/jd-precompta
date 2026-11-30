@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { rechercherCodeNaf } from '../lib/sirene'
@@ -45,6 +45,8 @@ import { anneeDe } from '../lib/format'
 import { lireTout } from '../lib/lectureComplete'
 import { messageErreur } from '../lib/messageErreur'
 import { reglageDesVentes } from '../lib/sourceDeLaVente'
+import { retenirLaVersionLue } from '../lib/versionLue'
+import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../lib/versionTenueParLaBase'
 import { DOSSIER_FERME_PAR_LE_CABINET, POUR_OUVRIR_LE_DOSSIER, ouvertureIllisible, type OuvertureLue } from '../lib/dossiersOuverts'
 import { lireLOuverture } from '../lib/dossiersOuvertsLecture'
 import type { FicheDemandee } from '../lib/ficheDemandee'
@@ -106,6 +108,10 @@ function PageDuDossier() {
   const dossier = lu && lu.id === id ? lu.dossier : null
   const erreurDossier = lu && lu.id === id ? lu.erreur : null
   const [essaiDossier, setEssaiDossier] = useState(0)
+  // VERS-Q2 (30/11/2026) : la ligne du dossier se relit seule, sans les années ni le plan, quand un geste qui retenait sa
+  // version (`updated_at`, tenue par la base) n'a rien écrit — changée depuis, ou refusée : l'onglet repart de ce que la base porte.
+  const [relectureDossier, setRelectureDossier] = useState(0)
+  const relireLeDossier = useCallback(() => setRelectureDossier((n) => n + 1), [])
   // La fiche qu'un onglet demande d'ouvrir dans un autre (BOR6T-Q2 (A), lib/ficheDemandee.ts) : la Vue d'ensemble renvoie à la
   // fiche d'un bordereau déjà déposé. L'onglet visé l'ouvre une fois sa liste lue, puis la rend.
   const [ficheDemandee, setFicheDemandee] = useState<FicheDemandee | null>(null)
@@ -113,6 +119,9 @@ function PageDuDossier() {
   // avec son dossier, pris une fois par l'onglet Banque.
   const [filtreDemande, setFiltreDemande] = useState<FiltreDeBanqueDemande | null>(null)
   const [detectingNaf, setDetectingNaf] = useState(false)
+  // Le verrou de la détection, posé avant le premier `await` (l'appel à SIRENE) : la mise à jour retient la version du dossier
+  // (VERS-Q2), et un second envoi du même rendu, parti de la même version, serait refusé après que le premier l'a changée.
+  const detectionEnCours = useRef(false)
   const [annees, setAnnees] = useState<{ id: string; liste: number[]; motif: string | null } | null>(null)
   const motifAnnees = annees && annees.id === id ? annees.motif : null
   // Les exercices validés du dossier (voir ExercicesValidesContext), lus comme son identité : avec
@@ -195,7 +204,7 @@ function PageDuDossier() {
       setLu({ id, dossier: error ? null : data, erreur })
     })
     return () => { annule = true }
-  }, [id, essaiDossier])
+  }, [id, essaiDossier, relectureDossier])
 
   // Lus par tranches comme les autres collections, et la lecture partielle tient lieu de refus : un exercice
   // validé qu'on n'aurait pas lu laisserait les onglets proposer de modifier ce qu'il fige.
@@ -306,27 +315,41 @@ function PageDuDossier() {
   // automatiquement à la création d'un nouveau dossier) — un clic explicite, pas automatique au
   // chargement, pour ne jamais appeler une API externe sans que le cabinet l'ait demandé.
   async function detecterProfession() {
-    if (!dossier?.siret) return
+    if (!dossier?.siret || detectionEnCours.current) return
+    detectionEnCours.current = true
     setDetectingNaf(true)
-    const infos = await rechercherCodeNaf(dossier.siret)
-    setDetectingNaf(false)
-    if (!infos) {
-      window.alert("Profession introuvable pour ce SIRET (réseau indisponible ou SIRET non reconnu par la base SIRENE).")
-      return
+    try {
+      const infos = await rechercherCodeNaf(dossier.siret)
+      if (!infos) {
+        window.alert("Profession introuvable pour ce SIRET (réseau indisponible ou SIRET non reconnu par la base SIRENE).")
+        return
+      }
+      // La ligne rendue se lit (audit du 28/11/2026) : une mise à jour que la base n'applique pas ne lève rien, et l'écran
+      // montrait une profession que le dossier ne porte pas. VERS-Q2 : la version lue du dossier se retient, et celle que la
+      // base rend se garde — le geste suivant sur le dossier part d'elle.
+      const modification = { code_naf: infos.codeNaf, libelle_naf: infos.libelleNaf }
+      const { data: ecrit, error } = await retenirLaVersionLue(
+        supabase.from('dossiers').update(modification).eq('id', dossier.id), { updated_at: dossier.updated_at }, colonnesRetenues('dossiers', []),
+      ).select(LIGNE_ECRITE_ET_SA_VERSION).maybeSingle()
+      const version = versionRendue(ecrit)
+      if (error) {
+        window.alert(messageErreur(error, 'La profession n’a pas pu être enregistrée.'))
+        return
+      }
+      if (!ecrit) {
+        window.alert('La profession n’a pas été enregistrée : le dossier a changé depuis sa lecture, ou la base ne l’a pas laissé écrire. Il est relu : recommencez.')
+        relireLeDossier()
+        return
+      }
+      modifierDossier(dossier.id, version === null ? modification : { ...modification, updated_at: version })
+      // Écrite, mais sans sa version rendue : la ligne se relit, plutôt que de garder une version que la base a remplacée.
+      if (version === null) relireLeDossier()
+    } catch (err) {
+      window.alert(messageErreur(err, 'La profession n’a pas pu être enregistrée.'))
+    } finally {
+      detectionEnCours.current = false
+      setDetectingNaf(false)
     }
-    // La ligne rendue se lit (audit du 28/11/2026) : une mise à jour que la base n'applique pas ne lève rien, et l'écran
-    // montrait une profession que le dossier ne porte pas.
-    const { data: ecrit, error } = await supabase.from('dossiers').update({ code_naf: infos.codeNaf, libelle_naf: infos.libelleNaf })
-      .eq('id', dossier.id).select('id').maybeSingle()
-    if (error) {
-      window.alert(error.message)
-      return
-    }
-    if (!ecrit) {
-      window.alert('La profession n’a pas été enregistrée : la base ne l’a pas laissé écrire.')
-      return
-    }
-    modifierDossier(dossier.id, { code_naf: infos.codeNaf, libelle_naf: infos.libelleNaf })
   }
 
   // "Cockpit" du dossier : avatar, nom, identifiants et réglages en pastilles, sélecteur d'exercice à
@@ -488,7 +511,11 @@ function PageDuDossier() {
                 // La source des ventes, lue avec le dossier, et ses exercices validés, lus EN ENTIER avant que l'onglet se monte
                 // (étape VF8c) : une colonne absente se dit illisible, jamais « pas basculé ».
                 reglageDesVentes={reglageDesVentes(dossier, exercicesValides ? exercicesValides.map((e) => e.annee) : null)}
-                onAdresseUpdated={(adresse) => modifierDossier(id, { adresse })}
+                onAdresseUpdated={(adresse, version) => {
+                  // La version que la base a posée en écrivant l'adresse (VERS-Q2) ; sans elle, le dossier se relit.
+                  if (version === null) { modifierDossier(id, { adresse }); relireLeDossier() }
+                  else modifierDossier(id, { adresse, updated_at: version })
+                }}
               />
             )}
             {tab === 'packs' && dossier && <PacksTab dossierId={id} dossierNom={dossier.nom} />}
@@ -519,6 +546,8 @@ function PageDuDossier() {
                 modele={modele}
                 ventesParLesFactures={dossier?.ventes_par_les_factures === true}
                 onModeleUpdated={(modification) => modifierDossier(id, modification)}
+                versionDuDossier={dossier?.updated_at ?? null}
+                onDossierARelire={relireLeDossier}
               />
             )}
             {tab === 'statistiques' && modele && <StatistiquesTab dossierId={id} onNavigate={allerA} modele={modele} />}
@@ -549,6 +578,8 @@ function PageDuDossier() {
                 periodicite={dossier.tva_periodicite}
                 surDebits={dossier.tva_sur_debits}
                 onRegimeUpdated={(modification) => modifierDossier(id, modification)}
+                versionDuDossier={dossier.updated_at}
+                onDossierARelire={relireLeDossier}
                 modeComptable={modele.mode}
                 ventesParLesFactures={dossier.ventes_par_les_factures === true}
               />
@@ -618,6 +649,8 @@ function PageDuDossier() {
                 modele={modele}
                 // Les valeurs que la base a RENDUES après l'écriture : le dossier lu les prend telles quelles.
                 onIdentiteUpdated={(identite) => modifierDossier(id, identite)}
+                versionDuDossier={dossier?.updated_at ?? null}
+                onDossierARelire={relireLeDossier}
                 // La source des ventes RENDUE par la base après la bascule, pour le dossier écrit (`modifierDossier` ne
                 // touche que lui) : les onglets qui lisent le réglage le voient sans relire le dossier.
                 onReglageUpdated={(dossierEcrit, reglage) => modifierDossier(dossierEcrit, reglage)}

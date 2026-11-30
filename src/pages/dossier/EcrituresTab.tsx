@@ -16,6 +16,7 @@ import { EXPORT_VERS_UN_LOGICIEL_OFFERT } from '../../lib/profilsDExport'
 import { INVENTAIRE_DU_PAQUET_SANS_OBJET, piecesCiteesParLExercice, piecesSansEmpreinte, type PisteDuPaquet } from '../../lib/paquetDArchive'
 import { supabase } from '../../lib/supabase'
 import { retenirLaVersionLue } from '../../lib/versionLue'
+import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
 import { anneeDe, formatDate, formatMoney } from '../../lib/format'
 import {
   SUGGESTIONS_COMPTE_PAR_CODE, analyserEcritures, ecrituresAGenerer, ecrituresSansObjet, lignesOuvertes, lignesPourPiece, piecesAComptabiliser,
@@ -180,7 +181,9 @@ const COLONNES_DES_ECRITURES: ColonneTriable<EcritureBrouillon>[] = [
   { cle: 'sens', libelle: 'Sens', type: 'rang', valeur: (e) => e.sens, ordre: ['debit', 'credit'] },
 ]
 
-export default function EcrituresTab({ dossierId, dossierNom, dossierSiret, assujettiTva, modele, ventesParLesFactures, onModeleUpdated }: {
+export default function EcrituresTab({
+  dossierId, dossierNom, dossierSiret, assujettiTva, modele, ventesParLesFactures, onModeleUpdated, versionDuDossier, onDossierARelire,
+}: {
   dossierId: string
   dossierNom: string
   dossierSiret: string | null
@@ -190,7 +193,12 @@ export default function EcrituresTab({ dossierId, dossierNom, dossierSiret, assu
   // Sans valeur par défaut : la section des ventes facturées (étape VF4c1) n'existe que pour un dossier qui a basculé, et
   // un appelant qui l'oublierait la tairait en silence.
   ventesParLesFactures: boolean
-  onModeleUpdated: (modification: { mode_comptable?: ModeComptable; compte_notes_de_frais?: CompteNotesDeFrais }) => void
+  onModeleUpdated: (modification: { mode_comptable?: ModeComptable; compte_notes_de_frais?: CompteNotesDeFrais; updated_at?: string }) => void
+  // La version du dossier lu (`updated_at`, tenue par la base, VERS-Q1), que le réglage du modèle retient (VERS-Q2) ; la page la
+  // remplace par celle que l'écriture rend. Nulle, le dossier n'est pas lu : la base refuse, rien n'est écrasé. Sans défaut.
+  versionDuDossier: string | null
+  // Relit la ligne du dossier, quand le réglage n'a rien écrit : changée depuis, ou refusée.
+  onDossierARelire: () => void
 }) {
   // Le module des paiements de l'assurance maladie (NOE6) : ouvert, la piste d'audit cite le paiement associé à un crédit.
   const { ouverts: modulesOuverts } = useModulesOuverts()
@@ -1193,13 +1201,23 @@ export default function EcrituresTab({ dossierId, dossierNom, dossierSiret, assu
     try {
       // Le modèle tel que lu se retient, et la ligne rendue se lit (audit du 28/11/2026) : réglé depuis un autre onglet, il
       // était remplacé sans un mot ; une mise à jour que la base n'applique pas ne lève rien.
-      const lu: Record<string, unknown> = { mode_comptable: modele.mode, compte_notes_de_frais: modele.compteNotesDeFrais }
+      // VERS-Q2 (30/11/2026) : la version du dossier se retient aussi, et celle que la base rend se garde — le réglage suivant
+      // part d'elle ; sans ligne rendue, le dossier se relit.
+      const lu: Record<string, unknown> = {
+        mode_comptable: modele.mode, compte_notes_de_frais: modele.compteNotesDeFrais, updated_at: versionDuDossier,
+      }
       const { data: regle, error: updateError } = await retenirLaVersionLue(
-        supabase.from('dossiers').update(modification).eq('id', dossierId), lu, Object.keys(modification),
-      ).select('id').maybeSingle()
+        supabase.from('dossiers').update(modification).eq('id', dossierId), lu, colonnesRetenues('dossiers', Object.keys(modification)),
+      ).select(LIGNE_ECRITE_ET_SA_VERSION).maybeSingle()
       if (updateError) throw updateError
-      if (!regle) throw new Error('Le modèle comptable n’a pas été enregistré : il a changé depuis la lecture du dossier, ou la base ne l’a pas laissé écrire. Rechargez le dossier, puis recommencez.')
-      onModeleUpdated(modification)
+      if (!regle) {
+        onDossierARelire()
+        throw new Error('Le modèle comptable n’a pas été enregistré : le dossier a changé depuis sa lecture, ou la base ne l’a pas laissé écrire. Il est relu : recommencez.')
+      }
+      const version = versionRendue(regle)
+      onModeleUpdated(version === null ? modification : { ...modification, updated_at: version })
+      // Écrit, mais sans sa version rendue : le dossier se relit, plutôt que de garder une version que la base a remplacée.
+      if (version === null) onDossierARelire()
     } catch (err) {
       setError(messageErreur(err, 'Le modèle comptable n’a pas pu être enregistré.'))
     } finally {

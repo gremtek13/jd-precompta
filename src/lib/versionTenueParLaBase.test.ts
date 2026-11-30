@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { COLONNE_DE_VERSION, TABLES_A_VERSION_TENUE, VERSION_TENUE_PAR_LA_BASE_PREVUE, colonnesRetenues } from './versionTenueParLaBase'
+import {
+  COLONNE_DE_VERSION, LIGNE_ECRITE_ET_SA_VERSION, TABLES_A_VERSION_TENUE, VERSION_TENUE_PAR_LA_BASE_PREVUE, colonnesRetenues, versionRendue,
+} from './versionTenueParLaBase'
 import { fichiersDuSchema, fichiersPrepares } from '../test/schema'
 
 // VERS-Q1 (A) : la base tient `updated_at` sur cinq tables. Ces tests confrontent le module au texte de la migration, en
@@ -48,10 +50,27 @@ describe('la version tenue par la base (VERS-Q1)', () => {
       ['src/pages/dossier/BanqueTab.tsx', 1],
       // VERS-Q3, branché avec la migration en production (30/11/2026) : le formulaire des informations du dossier.
       ['src/lib/informationsDossier.ts', 1],
+      // VERS-Q2 (30/11/2026) : les gestes d'un champ sur `dossiers` et `vehicules`, qui gardent la version que l'écriture rend.
+      ['src/pages/DossierDetail.tsx', 1],
+      ['src/pages/dossier/TvaTab.tsx', 1],
+      ['src/pages/dossier/StatutTvaCard.tsx', 1],
+      ['src/pages/dossier/EcrituresTab.tsx', 1],
+      ['src/pages/dossier/InformationsTab.tsx', 1],
+      ['src/pages/dossier/VehiculesCard.tsx', 1],
     ]
     for (const [fichier, nombre] of attendus) {
       const source = readFileSync(fichier, 'utf8')
-      expect((source.match(/colonnesRetenues\('(pieces|emprunts|informations_dossier)'/g) ?? []).length, fichier).toBe(nombre)
+      expect((source.match(/colonnesRetenues\('(pieces|emprunts|informations_dossier|dossiers|vehicules)'/g) ?? []).length, fichier).toBe(nombre)
     }
+  })
+
+  it('la version rendue par l’écriture : la ligne écrite la demande, une chaîne non vide seule se garde (VERS-Q2)', () => {
+    expect(LIGNE_ECRITE_ET_SA_VERSION).toBe('id, updated_at')
+    expect(versionRendue({ id: 'd', updated_at: '2026-11-30T10:00:00Z' })).toBe('2026-11-30T10:00:00Z')
+    expect(versionRendue({ id: 'd' })).toBeNull()
+    expect(versionRendue({ id: 'd', updated_at: '' })).toBeNull()
+    expect(versionRendue({ id: 'd', updated_at: 12 })).toBeNull()
+    expect(versionRendue(null)).toBeNull()
+    expect(versionRendue('2026-11-30')).toBeNull()
   })
 })

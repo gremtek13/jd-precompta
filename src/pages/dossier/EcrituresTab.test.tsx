@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ContexteDossier } from '../../test/exercicesValides'
 import type { ValeurAnnee } from '../../components/AnneeTabs'
 import type { ModeleComptable } from '../../lib/engagement'
+import type { ModeComptable } from '../../lib/types'
 import type { Predicat } from '../../test/filtresPostgrest'
 import EcrituresTab from './EcrituresTab'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, PREFIXES_DECALES } from '../../lib/planComptable'
@@ -24,6 +25,9 @@ import { ECRITURES_LIBRES_PREVUES } from '../../lib/ecritureLibre'
 
 const faux = vi.hoisted(() => ({
   parTable: {} as Record<string, unknown[]>,
+  // VERS-Q2 : les versions que la base pose sur le dossier, et les relectures du dossier que l'onglet demande.
+  versions: 0,
+  relecturesDuDossier: 0,
   // Les tables que l'écran demande, dans l'ordre (EL5 : le drapeau des écritures libres baissé, jamais `ecritures_libres`,
   // levé, elle aussi).
   tablesDemandees: [] as string[],
@@ -220,12 +224,16 @@ vi.mock('../../lib/supabase', async () => {
             const valeurs: Record<string, unknown> = miseAJour
             faux.misesAJour.push({ table, valeurs })
             if (faux.refusMiseAJour) return Promise.resolve({ data: null, error: { message: faux.refusMiseAJour } })
-            let rendue: { id: unknown } | null = null
+            let rendue: { id: unknown; updated_at?: string } | null = null
             faux.parTable[table] = (faux.parTable[table] ?? []).map((l) => {
               const ligne = l as Record<string, unknown>
               if (!filtres.every(([colonne, valeur]) => correspond(ligne, colonne, valeur)) || !policeLaisse(table, ligne)) return l
-              rendue ??= { id: ligne.id }
-              return { ...ligne, ...valeurs }
+              // VERS-Q1 : la base pose une version neuve à chaque mise à jour du dossier, et la ligne écrite la rend (VERS-Q2).
+              if (table !== 'dossiers') { rendue ??= { id: ligne.id }; return { ...ligne, ...valeurs } }
+              faux.versions += 1
+              const version = `2026-11-30T10:00:${String(faux.versions).padStart(2, '0')}Z`
+              rendue ??= { id: ligne.id, updated_at: version }
+              return { ...ligne, ...valeurs, updated_at: version }
             })
             return Promise.resolve({ data: rendue, error: null })
           },
@@ -330,6 +338,8 @@ function poser(tables: Partial<Record<string, unknown[]>>) {
   faux.relacher = null
   faux.misesAJour = []
   faux.refusMiseAJour = null
+  faux.versions = 0
+  faux.relecturesDuDossier = 0
   faux.suppressions = []
   faux.rpcs = []
   faux.erreurRpc = null
@@ -353,16 +363,32 @@ function Onglet({ assujettiTva, modeleInitial, annee, valides }: {
   assujettiTva: boolean; modeleInitial: ModeleComptable; annee: ValeurAnnee; valides: readonly number[]
 }) {
   const [modele, setModele] = useState(modeleInitial)
+  // La version du dossier lu, comme la page la tient (VERS-Q2) : celle de la ligne en base au montage, puis celle que chaque
+  // écriture rend ; relue sur demande, avec le modèle.
+  const ligneEnBase = () => (faux.parTable.dossiers?.[0] ?? {}) as { updated_at?: string; mode_comptable?: ModeComptable; compte_notes_de_frais?: string }
+  const [version, setVersion] = useState<string | null>(() => ligneEnBase().updated_at ?? null)
   return (
     <ContexteDossier annee={annee} valides={valides}>
       <EcrituresTab
         dossierId="dossier-de-test" dossierNom="Dossier de test" dossierSiret="12345678901234" assujettiTva={assujettiTva}
         modele={modele}
         ventesParLesFactures={false}
-        onModeleUpdated={(m) => setModele((avant) => ({
-          mode: m.mode_comptable ?? avant.mode, compteNotesDeFrais: m.compte_notes_de_frais ?? avant.compteNotesDeFrais, plan: avant.plan,
-          libelles: avant.libelles, prefixes: avant.prefixes,
-        }))}
+        onModeleUpdated={(m) => {
+          setModele((avant) => ({
+            mode: m.mode_comptable ?? avant.mode, compteNotesDeFrais: m.compte_notes_de_frais ?? avant.compteNotesDeFrais, plan: avant.plan,
+            libelles: avant.libelles, prefixes: avant.prefixes,
+          }))
+          if (m.updated_at) setVersion(m.updated_at)
+        }}
+        versionDuDossier={version}
+        onDossierARelire={() => {
+          faux.relecturesDuDossier += 1
+          const lue = ligneEnBase()
+          setVersion(lue.updated_at ?? null)
+          setModele((avant) => ({
+            ...avant, mode: lue.mode_comptable ?? avant.mode, compteNotesDeFrais: lue.compte_notes_de_frais ?? avant.compteNotesDeFrais,
+          }))
+        }}
       />
     </ContexteDossier>
   )
@@ -1694,6 +1720,39 @@ describe('EcrituresTab — le modèle comptable', () => {
     expect(screen.getByText(/Ce compte reçoit aussi les virements entre le compte de l’entreprise et le compte personnel/)).toBeTruthy()
     await act(async () => { screen.getByRole('button', { name: /^108 – Compte de l’exploitant/ }).click() })
     expect(faux.misesAJour.at(-1)).toEqual({ table: 'dossiers', valeurs: { compte_notes_de_frais: '108000' } })
+  })
+
+  // VERS-Q2, 30/11/2026 : la version du dossier (`updated_at`, tenue par la base) se retient aussi, et celle que l'écriture rend
+  // se garde. Rouge avant : le second réglage partait de la version d'avant le premier, et la base l'aurait refusé.
+  it('deux réglages de suite passent : le second part de la version que le premier a rendue, sans relecture', async () => {
+    poser({})
+    faux.parTable.dossiers = [{ id: 'dossier-de-test', mode_comptable: 'tresorerie', compte_notes_de_frais: '455000', updated_at: '2026-11-29T08:00:00Z' }]
+    monter()
+    const engagement = await screen.findByRole('button', { name: 'Engagement (BIC, IS)' })
+    await act(async () => { engagement.click() })
+    const exploitant = await screen.findByRole('button', { name: /^108 – Compte de l’exploitant/ })
+    await act(async () => { exploitant.click() })
+    expect(faux.misesAJour).toEqual([
+      { table: 'dossiers', valeurs: { mode_comptable: 'engagement' } }, { table: 'dossiers', valeurs: { compte_notes_de_frais: '108000' } },
+    ])
+    expect(faux.parTable.dossiers[0]).toMatchObject({ mode_comptable: 'engagement', compte_notes_de_frais: '108000', updated_at: '2026-11-30T10:00:02Z' })
+    expect(faux.relecturesDuDossier).toBe(0)
+  })
+
+  it('un dossier changé entre-temps sur une autre colonne se refuse par sa version, se dit, et se relit', async () => {
+    poser({})
+    faux.parTable.dossiers = [{ id: 'dossier-de-test', mode_comptable: 'tresorerie', compte_notes_de_frais: '455000', updated_at: '2026-11-29T08:00:00Z' }]
+    monter()
+    const engagement = await screen.findByRole('button', { name: 'Engagement (BIC, IS)' })
+    // Une autre session a écrit le dossier (son statut de TVA, par exemple) : le modèle lu est toujours là, la version non.
+    faux.parTable.dossiers = [{ ...(faux.parTable.dossiers[0] as object), updated_at: '2026-11-29T09:00:00Z' }]
+    await act(async () => { engagement.click() })
+    expect((faux.parTable.dossiers[0] as { mode_comptable: string }).mode_comptable).toBe('tresorerie')
+    expect(await screen.findByText(/Le modèle comptable n’a pas été enregistré : le dossier a changé depuis sa lecture.*Il est relu/)).toBeTruthy()
+    expect(faux.relecturesDuDossier).toBe(1)
+    // Relu, le réglage suivant part de la version de la base : il passe.
+    await act(async () => { screen.getByRole('button', { name: 'Engagement (BIC, IS)' }).click() })
+    expect((faux.parTable.dossiers[0] as { mode_comptable: string }).mode_comptable).toBe('engagement')
   })
 
   it('n’enregistre rien sur un clic du modèle déjà en place', async () => {

@@ -57,6 +57,11 @@ const faux = vi.hoisted(() => ({
   // Non nul : la relecture des déclarations qui SUIT un appel à la base attend qu'on la libère.
   relectureSuspendue: null as null | { liberer: () => void },
   miseAJourRefusee: false,
+  // VERS-Q2 : la version du dossier que la base pose à chaque mise à jour, et les relectures du dossier demandées par l'onglet.
+  versions: 0,
+  relecturesDuDossier: 0,
+  // Non nul : la mise à jour du dossier attend qu'on la libère, pour éprouver le verrou du régime.
+  suspendueMiseAJour: null as null | { liberer: () => void },
   // Non nul : la base refuse l'appel avec ce message.
   rpcRefuse: null as string | null,
   // Non nul : toutes les lectures attendent qu'on le libère — c'est ainsi qu'on regarde l'onglet PENDANT sa première lecture.
@@ -125,16 +130,19 @@ vi.mock('../../lib/supabase', async () => {
             const filtres: [string, unknown][] = []
             const chaine = {
               eq: (colonne: string, v: unknown) => { filtres.push([colonne, v]); return chaine },
+              is: (colonne: string, v: null) => { filtres.push([colonne, v]); return chaine },
               select: () => ({
-                // Le statut de TVA relit ce que la base a écrit : `assujetti_tva`, son déclencheur le déduit du statut.
-                single: () => Promise.resolve(faux.miseAJourRefusee
-                  ? { data: null, error: refus }
-                  : { data: { ...valeurs, assujetti_tva: valeurs.statut_tva === 'redevable' }, error: null }),
-                maybeSingle: () => {
-                  if (faux.miseAJourRefusee) return Promise.resolve({ data: null, error: refus })
+                // VERS-Q1 : la base pose une version neuve à chaque mise à jour, et la ligne écrite la rend (VERS-Q2) ; le statut
+                // de TVA relit aussi ce qu'elle a écrit : `assujetti_tva`, son déclencheur le déduit du statut.
+                maybeSingle: async () => {
+                  if (faux.suspendueMiseAJour) await new Promise<void>((r) => { faux.suspendueMiseAJour!.liberer = r })
+                  if (faux.miseAJourRefusee) return { data: null, error: refus }
                   const visee = filtres.every(([c, v]) => faux.dossierEnBase[c] === v)
-                  if (visee) Object.assign(faux.dossierEnBase, valeurs)
-                  return Promise.resolve({ data: visee ? { id: faux.dossierEnBase.id } : null, error: null })
+                  if (!visee) return { data: null, error: null }
+                  faux.versions += 1
+                  Object.assign(faux.dossierEnBase, valeurs, { updated_at: `2027-04-15T10:00:${String(faux.versions).padStart(2, '0')}Z` })
+                  const deduit = 'statut_tva' in valeurs ? { assujetti_tva: valeurs.statut_tva === 'redevable' } : {}
+                  return { data: { id: faux.dossierEnBase.id, ...valeurs, ...deduit, updated_at: faux.dossierEnBase.updated_at }, error: null }
                 },
               }),
             }
@@ -264,9 +272,16 @@ function Hote({
   espion?: (m: unknown) => void
 }) {
   const [regime, setRegime] = useState(() => {
-    faux.dossierEnBase = { id: dossier, tva_periodicite: periodicite, tva_sur_debits: surDebits }
+    faux.dossierEnBase = { id: dossier, tva_periodicite: periodicite, tva_sur_debits: surDebits, updated_at: '2027-04-01T08:00:00Z' }
     return { tva_periodicite: periodicite, tva_sur_debits: surDebits }
   })
+  // La version du dossier lu, comme la page la tient : remplacée par celle que chaque écriture rend, relue sur demande.
+  const [version, setVersion] = useState('2027-04-01T08:00:00Z')
+  const relire = () => {
+    faux.relecturesDuDossier += 1
+    setRegime({ tva_periodicite: faux.dossierEnBase.tva_periodicite as PeriodiciteTva, tva_sur_debits: faux.dossierEnBase.tva_sur_debits as boolean })
+    setVersion(faux.dossierEnBase.updated_at as string)
+  }
   // Comme la page du dossier : ce que la base a écrit remplace le statut ET le booléen qu'elle en déduit.
   const [tva, setTva] = useState({
     statut_tva: statut === undefined ? (assujetti ? 'redevable' as const : null) : statut,
@@ -284,10 +299,16 @@ function Hote({
         articleExoneration={tva.article_exoneration}
         numeroTvaAttribue={tva.numero_tva_attribue}
         siret={siret}
-        onStatutUpdated={(m) => { espion?.(m); setTva(m) }}
+        onStatutUpdated={(m) => { espion?.(m); setTva(m); if (m.updated_at) setVersion(m.updated_at) }}
         periodicite={regime.tva_periodicite}
         surDebits={regime.tva_sur_debits}
-        onRegimeUpdated={(m) => { espion?.(m); setRegime((r) => ({ ...r, ...m })) }}
+        onRegimeUpdated={({ updated_at: rendue, ...m }) => {
+          espion?.(m)
+          setRegime((r) => ({ ...r, ...m }))
+          if (rendue) setVersion(rendue)
+        }}
+        versionDuDossier={version}
+        onDossierARelire={relire}
         modeComptable={mode}
         ventesParLesFactures={bascule}
       />
@@ -317,6 +338,9 @@ beforeEach(() => {
   faux.suspendue = null
   faux.relectureSuspendue = null
   faux.miseAJourRefusee = false
+  faux.versions = 0
+  faux.relecturesDuDossier = 0
+  faux.suspendueMiseAJour = null
   faux.rpcRefuse = null
   faux.porte = null
   faux.attentes = {}
@@ -789,12 +813,57 @@ describe('l’onglet TVA', () => {
 
   // AUDIT DU 28/11/2026 : le régime lu se retient, et la ligne rendue se lit. Réglé depuis un autre onglet, il était remplacé
   // sans un mot ; écarté par la base sans erreur, l'écran le croyait enregistré.
-  it('un régime changé depuis la lecture n’est pas remplacé : l’écran revient, et le dit', async () => {
+  it('un régime changé depuis la lecture n’est pas remplacé : l’écran le dit, et montre le dossier relu', async () => {
     await afficher()
     faux.dossierEnBase.tva_sur_debits = true
+    faux.dossierEnBase.tva_periodicite = 'mensuelle'
+    await act(async () => { fireEvent.change(screen.getByLabelText('Déclaration CA3'), { target: { value: 'mensuelle' } }) })
+    // Rien d'écrit par l'onglet : la base porte ce que l'autre session a posé, et l'écran le montre, relu (VERS-Q2).
+    expect(faux.dossierEnBase.updated_at).toBe('2027-04-01T08:00:00Z')
+    expect(faux.relecturesDuDossier).toBe(1)
+    expect((screen.getByLabelText('TVA des recettes due') as HTMLSelectElement).value).toBe('debits')
+    expect(screen.getByText(/Le régime de TVA n’a pas été enregistré : le dossier a changé depuis sa lecture/)).toBeTruthy()
+  })
+
+  // VERS-Q2, 30/11/2026 : la version du dossier (`updated_at`, tenue par la base) se retient aussi, et celle que l'écriture rend
+  // se garde. Rouge avant : le second changement partait de la version d'avant le premier, et la base l'aurait refusé.
+  it('deux changements de suite passent : le second part de la version que le premier a rendue, sans relecture', async () => {
+    await afficher()
+    await act(async () => { fireEvent.change(screen.getByLabelText('Déclaration CA3'), { target: { value: 'mensuelle' } }) })
     await act(async () => { fireEvent.change(screen.getByLabelText('TVA des recettes due'), { target: { value: 'debits' } }) })
+    expect(faux.misesAJour.map((m) => m.valeurs)).toEqual([{ tva_periodicite: 'mensuelle' }, { tva_sur_debits: true }])
+    expect(faux.dossierEnBase).toMatchObject({ tva_periodicite: 'mensuelle', tva_sur_debits: true, updated_at: '2027-04-15T10:00:02Z' })
+    expect((screen.getByLabelText('TVA des recettes due') as HTMLSelectElement).value).toBe('debits')
+    expect(faux.relecturesDuDossier).toBe(0)
+    expect(screen.queryByText(/n’a pas été enregistré/)).toBeNull()
+  })
+
+  it('le verrou du régime : les deux listes se grisent tant que l’écriture n’est pas revenue, et un second envoi ne part pas', async () => {
+    await afficher()
+    faux.suspendueMiseAJour = { liberer: () => {} }
+    await act(async () => { fireEvent.change(screen.getByLabelText('Déclaration CA3'), { target: { value: 'mensuelle' } }) })
+    expect((screen.getByLabelText('TVA des recettes due') as HTMLSelectElement).disabled).toBe(true)
+    await act(async () => { fireEvent.change(screen.getByLabelText('TVA des recettes due'), { target: { value: 'debits' } }) })
+    expect(faux.misesAJour).toHaveLength(1)
+    const suspendue = faux.suspendueMiseAJour
+    faux.suspendueMiseAJour = null
+    await act(async () => { suspendue.liberer() })
+    expect((screen.getByLabelText('TVA des recettes due') as HTMLSelectElement).disabled).toBe(false)
+  })
+
+  it('un dossier changé entre-temps sur une autre colonne se refuse par sa version, se dit, et se relit', async () => {
+    await afficher()
+    // Une autre session a écrit le dossier (son statut, par exemple) : le régime lu est toujours là, la version non.
+    faux.dossierEnBase.updated_at = '2027-04-14T09:00:00Z'
+    faux.dossierEnBase.tva_periodicite = 'trimestrielle'
+    await act(async () => { fireEvent.change(screen.getByLabelText('TVA des recettes due'), { target: { value: 'debits' } }) })
+    expect(faux.dossierEnBase.tva_sur_debits).toBe(false)
     expect((screen.getByLabelText('TVA des recettes due') as HTMLSelectElement).value).toBe('encaissements')
-    expect(screen.getByText(/Le régime de TVA n’a pas été enregistré : il a changé depuis la lecture du dossier/)).toBeTruthy()
+    expect(screen.getByText(/Le régime de TVA n’a pas été enregistré : le dossier a changé depuis sa lecture.*Il est relu/)).toBeTruthy()
+    expect(faux.relecturesDuDossier).toBe(1)
+    // Relu, le changement suivant part de la version de la base : il passe.
+    await act(async () => { fireEvent.change(screen.getByLabelText('TVA des recettes due'), { target: { value: 'debits' } }) })
+    expect(faux.dossierEnBase.tva_sur_debits).toBe(true)
   })
 
   it('dit la recette qu’aucun paiement ne rattache, au lieu de se taire sur elle', async () => {
