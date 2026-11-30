@@ -1308,7 +1308,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   peut MONTRER ce qu'il compte → « Un rapprochement qui hésite dit un symptôme ».
 - **Un calcul refait pour chaque mouvement du relevé se mesure** sur un relevé fictif de 3 000 mouvements libres : ce
   qui parcourt le relevé ne se joue qu'après les signaux bon marché, qui ne font que filtrer → « LES CANDIDATS DU
-  RELEVÉ ».
+  RELEVÉ ». Un groupe se complète en place (`push`), jamais `[...(m.get(k) ?? []), x]` → « CHARGE-Q2 ».
 - **Un écran de saisie ne choisit pas l'exercice** à la place du cabinet ; un champ devenu sans objet est remis à zéro
   dans la même écriture. **Un lot parallèle réserve l'empreinte** dans un `Set` avant toute attente, partagé par TOUS
   les lots de l'écran (`ClientUpload`, un `useRef`), libérée à la fin du dépôt, réussi ou non (`lib/depot.ts`) → « LE

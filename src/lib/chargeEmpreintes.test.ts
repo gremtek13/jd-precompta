@@ -8,10 +8,10 @@ import { operationsDeCaisseDuDossier, operationsPourLesControles } from './contr
 import type { LectureDesControles } from './controlesAssuranceMaladie'
 import { cotisationsComptees } from './cotisationRapprochee'
 import { calculerDeclaration2035 } from './declaration2035'
-import { analyserEcritures, ecrituresSansObjet, piecesAComptabiliser } from './ecritures'
+import { analyserEcritures, calculerBalance, ecrituresSansObjet, piecesAComptabiliser } from './ecritures'
 import { ecrituresDesVentesPourLa2035, etatsDesVentesFacturees, mouvementsClassesParEncaissements } from './ecrituresVentesFactureesEcran'
 import { AUCUNE_PIECE_CITEE } from './facturesSources'
-import { CHAMPS_BNC_NON_EXPORTES } from './fec'
+import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec } from './fec'
 import { dateAParis, formatMoney } from './format'
 import { INVENTAIRE_SANS_OBJET } from './inventaireDeLaValidation'
 import { paiementsParLaCaisseDuDossier } from './paiementParLaCaisse'
@@ -25,6 +25,12 @@ import type { EcritureBrouillon, Piece } from './types'
 import { ventesDeLaChecklist } from './ventesDeLaChecklist'
 import { SANS_ACOMPTE, ventesFacturees } from './ventesFacturees'
 import { ANNEE, BANQUES, CATEGORIES, D, genererAnnee, LECTURE_DES_COMPTES, MODELE, PLAN, type AnneeDeCharge } from '../test/anneeDeCharge'
+import { entierTire, tirage } from '../test/encaissementsBatterie'
+import { ACCES_SANS_OBJET } from './auteursVentes'
+import { bilanDeLExercice } from './bilan'
+import { INVENTAIRE_DES_CONTROLES_SANS_OBJET } from './inventaireDesControles'
+import { ventesDuReleve } from './mouvementsDesVentes'
+import { defautsDeNumerotation } from './validationExercice'
 
 // LES OPTIMISATIONS DU BANC DE CHARGE RENDENT CE QUE RENDAIT LE CODE D'AVANT, À L'OCTET (27/11/2026 ; outils/charge/annee.mts,
 // HISTORIQUE.md « LE BANC DE CHARGE D'UNE ANNÉE, AU NIVEAU D'AUJOURD'HUI »). Chaque calcul accéléré — `dateAParis` et
@@ -211,3 +217,76 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
     })),
   }
 }
+
+// LE LOT DE CHARGE-Q2 (30/11/2026) : la balance (et le bilan qui la lit), les défauts de la numérotation, l'ordre des lignes du
+// FEC, les ventes du relevé et les ventes facturées, accélérés par des index et des listes complétées en place. Leur rendu est
+// relevé sur des jeux TIRÉS de l'année du banc — l'ordre de chaque liste mélangé, une part des encaissements, des parts et des
+// lignes de facture retirée (ce qui fait naître des ventes écartées), tous les mouvements du relevé lus avec les ventes —, et
+// comparé à l'empreinte relevée sur le code d'AVANT ce lot (4f0754d8) : une liste dont l'ordre changerait, ou un index qui
+// perdrait un élément, change l'empreinte.
+const ATTENDUES_DU_TIRAGE = {
+  balance: '7db7aa2c6d2752ae4de94357582a8e40fd1b41a721169ef9a35e13863c90102e',
+  bilan: '03e3b38fcab57a675d57b652e4ac5866a6079de32020a427926850451a8c55f5',
+  numerotation: '9fffdf7162d2631931bd9c75dd1f7b862ca23dd96720d910bfcae287ce1088e8',
+  ventesDuReleve: 'ebaa78d5fcd6bf5aba254e879a5cfaddeaaf3e21f2365bdf8cb2d583238a849d',
+  ventesFacturees: 'cf1be73341b41618ab9e4c2ab164128b9cd009e00b3084f172ce2179768aac47',
+}
+
+function melange<T>(suivant: () => number, liste: readonly T[]): T[] {
+  const copie = [...liste]
+  for (let i = copie.length - 1; i > 0; i--) {
+    const j = entierTire(suivant, i + 1)
+    ;[copie[i], copie[j]] = [copie[j], copie[i]]
+  }
+  return copie
+}
+const sansUnePart = <T,>(suivant: () => number, liste: readonly T[], part: number) => liste.filter(() => suivant() >= part)
+
+function releveDuTirage(graine: number): Record<keyof typeof ATTENDUES_DU_TIRAGE, unknown> {
+  const t = tirage(graine)
+  const brouillon = melange(t, a.brouillon)
+  // Plusieurs éléments sous une même clé, que l'année du banc ne porte pas : un avoir pour une facture sur dix, une seconde
+  // ligne pour une sur cinq, et un encaissement sur cinq coupé en deux, chacun sa part.
+  const avoirs = a.factures.filter(() => t() < 0.1).map((f) => ({ ...f, id: `${f.id}-avoir`, type: 'avoir' as const, facture_origine_id: f.id, numero: `A-${f.numero}` }))
+  const lignesEnPlus = [
+    ...avoirs.map((f) => ({ ...a.lignesDeFacture[0], facture_id: f.id, prix_unitaire_ht: 10 })),
+    ...a.lignesDeFacture.filter(() => t() < 0.2).map((l) => ({ ...l, ordre: 2, prix_unitaire_ht: 5 })),
+  ]
+  const coupes = a.encaissements.filter(() => t() < 0.2)
+  const coupe = new Set(coupes.map((e) => e.id))
+  const moitie = (m: number) => Math.round(m * 50) / 100
+  const encaissementsCoupes = coupes.flatMap((e) => [{ ...e, montant: moitie(e.montant) }, { ...e, id: `${e.id}-bis`, montant: Math.round((e.montant - moitie(e.montant)) * 100) / 100 }])
+  const partsCoupees = encaissementsCoupes.map((e) => ({ ...a.parts.find((p) => p.encaissement_id === e.id.replace('-bis', ''))!, encaissement_id: e.id, montant: e.montant }))
+  const encaissements = sansUnePart(t, melange(t, [...a.encaissements.filter((e) => !coupe.has(e.id)), ...encaissementsCoupes]), 0.05)
+  const parts = sansUnePart(t, melange(t, [...a.parts.filter((p) => !coupe.has(p.encaissement_id)), ...partsCoupees]), 0.03)
+  const lignesDeFacture = sansUnePart(t, melange(t, [...a.lignesDeFacture, ...lignesEnPlus]), 0.02)
+  const factures = melange(t, [...a.factures, ...avoirs])
+  const sources = {
+    ...a.sourcesEcritures, factures, lignes: lignesDeFacture, encaissements, parts, mouvements: melange(t, a.lignes),
+  }
+  const numerotation = numeroterFec(brouillon, a.pieces, CATEGORIES, [], MODELE, a.lignes, a.compositionDesVentes,
+    operationsPourLesControles(operationsDeCaisseDuDossier(a.caisseLue, D))!, CHAMPS_BNC_NON_EXPORTES, a.libres)
+  return {
+    balance: calculerBalance(brouillon, CATEGORIES, []),
+    bilan: bilanDeLExercice({ exercice: ANNEE, ecritures: brouillon, categories: CATEGORIES, reprise: [], reportes: [], anneesValidees: [], pieces: a.pieces, modele: MODELE, aujourdHui: `${ANNEE}-11-07`, inventaire: INVENTAIRE_DES_CONTROLES_SANS_OBJET }),
+    numerotation: [defautsDeNumerotation(numerotation), formaterFec(numerotation, new Map(), MODELE.mode)],
+    ventesDuReleve: ventesDuReleve(true, D, { dossierId: D, etat: 'lue', sources }, ACCES_SANS_OBJET),
+    ventesFacturees: ventesFacturees({ dossierId: D, factures, lignes: lignesDeFacture, encaissements, parts, acomptes: SANS_ACOMPTE, piecesCitees: AUCUNE_PIECE_CITEE }),
+  }
+}
+
+describe('le lot de CHARGE-Q2 rend, sur des jeux tirés, le rendu d\'avant', () => {
+  it('relève les empreintes de quatre tirages', () => {
+    const rendus = [20261130, 1, 77, 4242].map(releveDuTirage)
+    const relevees = Object.fromEntries(Object.keys(ATTENDUES_DU_TIRAGE)
+      .map((cle) => [cle, empreinte(rendus.map((r) => r[cle as keyof typeof ATTENDUES_DU_TIRAGE]))]))
+    // Le tirage fait naître des ventes écartées, et le relevé des mouvements classés : sinon l'empreinte ne garderait que le chemin heureux.
+    expect(rendus.every((r) => (r.ventesFacturees as ReturnType<typeof ventesFacturees>).ecartees.length > 0)).toBe(true)
+    expect(rendus.every((r) => (r.ventesFacturees as ReturnType<typeof ventesFacturees>).documents.some((d) => d.avoirId !== null))).toBe(true)
+    expect(rendus.every((r) => {
+      const v = r.ventesDuReleve as ReturnType<typeof ventesDuReleve>
+      return v.etat === 'lue' && [...v.mouvements.values()].some((m) => m.etat === 'classe')
+    })).toBe(true)
+    expect(relevees).toEqual(ATTENDUES_DU_TIRAGE)
+  })
+})

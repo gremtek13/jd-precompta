@@ -158,7 +158,12 @@ export function defautsDeNumerotation(n: NumerotationFec): DefautDeNumerotation[
     groupes.set(cle, g)
   }
   const parJournal = new Map<JournalCode, Groupe[]>()
-  for (const g of groupes.values()) parJournal.set(g.journal, [...(parJournal.get(g.journal) ?? []), g])
+  // Ajoutée en place (CHARGE-Q2, 30/11/2026) : recopier la liste à chaque groupe coûtait le carré des écritures d'un journal.
+  for (const g of groupes.values()) {
+    const liste = parJournal.get(g.journal)
+    if (liste) liste.push(g)
+    else parJournal.set(g.journal, [g])
+  }
   for (const [journal, liste] of parJournal) {
     const tries = [...liste].sort((a, b) => a.numero - b.numero)
     if (tries.some((g, i) => g.numero !== i + 1)) defauts.push({ type: 'numeros', journal })

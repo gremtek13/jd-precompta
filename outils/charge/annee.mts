@@ -124,7 +124,9 @@ function mesurer(k: number): Map<string, number | string> {
     }
 
     // ── L'onglet Banque (pages/dossier/BanqueTab.tsx), dans l'ordre de ses `useMemo` ─────────────────────────────────
-    const lectureDuReleve = { dossierId: D, etat: 'lue' as const, sources: sourcesEcritures }
+    // Tous les mouvements du dossier, comme l'onglet les lit (lib/ecrituresVentesFactureesLecture.ts) : l'année n'y met que
+    // ceux que leurs encaissements classent, et `ventesDuReleve` se mesurait sur un relevé vingt fois plus court (CHARGE-Q2).
+    const lectureDuReleve = { dossierId: D, etat: 'lue' as const, sources: { ...sourcesEcritures, mouvements: a.lignes } }
     t('Banque — ventes du relevé', () => ventesDuReleve(true, D, lectureDuReleve, ACCES_SANS_OBJET))
     const ventesReleve = ventesDuReleve(true, D, lectureDuReleve, ACCES_SANS_OBJET)
     const anneesValidees: number[] = []

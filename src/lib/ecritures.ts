@@ -1133,8 +1133,12 @@ export function calculerBalance(
   }
 
   const lignesParCompte = new Map<string, { sens: EcritureBrouillon['sens']; montant: number }[]>()
+  // Ajoutée en place, dans le même ordre (CHARGE-Q2, 30/11/2026) : recopier la liste à chaque ligne coûtait le carré des
+  // lignes d'un compte — la banque en porte des milliers.
   for (const e of [...ecritures, ...aNouveaux]) {
-    lignesParCompte.set(e.compte, [...(lignesParCompte.get(e.compte) ?? []), e])
+    const lignes = lignesParCompte.get(e.compte)
+    if (lignes) lignes.push(e)
+    else lignesParCompte.set(e.compte, [e])
   }
 
   return [...lignesParCompte.entries()]
