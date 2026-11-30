@@ -629,7 +629,7 @@ export default function InformationsTab({
       </h3>
       <p className="muted" style={{ marginTop: -8 }}>{RENVOI_AVANT_LA_SUPPRESSION}</p>
       <ul className="muted" data-testid="rappel-avant-la-suppression" style={{ marginTop: 0 }}>
-        <li>{rappelDeLaSauvegarde(sauvegardeFaite, derniereSauvegarde)}</li>
+        <li className="nom-fichier">{rappelDeLaSauvegarde(sauvegardeFaite, derniereSauvegarde)}</li>
         <li>{rappelDeLaCopieAvantLaSuppression(copiesLues)}</li>
       </ul>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>

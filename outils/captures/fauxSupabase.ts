@@ -2237,6 +2237,62 @@ function rpcDesReglagesDExport(nom: string, args?: Ligne): { data: unknown; erro
   return { data: version, error: null }
 }
 
+// LES DEUX PURGES DE MINIMISATION ET L'ATTESTATION D'UNE SAUVEGARDE (29 et 30/11/2026, migrations 269 à 272). Les comptes que la
+// base rendrait (trois lots d'empreintes, douze conversations), la purge qui les retire le temps de la page, et l'attestation d'un
+// téléchargement, qui rend l'instant posé par la base. Le levier `banc-purges` joue ce que l'écran dit autrement : `zero` (rien à
+// purger), `illisible` (la lecture refusée), `refus` (la purge refusée) ; `banc-attestation` = `refus` joue l'attestation refusée.
+const PURGES_FAITES = new Set<string>()
+function rpcDesPurges(nom: string, args?: Ligne): { data: unknown; error: null | { message: string } } | null {
+  const levier = levierDuBanc('banc-purges')
+  if (nom === 'empreintes_des_lots_purgeables' || nom === 'conversations_de_l_assistant_purgeables') {
+    if (levier === 'illisible') return { data: null, error: { message: 'permission denied for function ' + nom } }
+    const cle = nom.startsWith('empreintes') ? 'empreintes' : 'conversations'
+    return { data: levier === 'zero' || PURGES_FAITES.has(cle) ? 0 : cle === 'empreintes' ? 3 : 12, error: null }
+  }
+  if (nom === 'purger_empreintes_des_lots' || nom === 'purger_conversations_de_l_assistant') {
+    if (levier === 'refus') return { data: null, error: { message: 'Accès refusé à ce dossier.' } }
+    const cle = nom.startsWith('purger_empreintes') ? 'empreintes' : 'conversations'
+    PURGES_FAITES.add(cle)
+    return { data: cle === 'empreintes' ? 3 : [{ conversations: 12, messages: 87 }], error: null }
+  }
+  if (nom === 'attester_sauvegarde_telechargee') {
+    if (levierDuBanc('banc-attestation') === 'refus') return { data: null, error: { message: 'Accès refusé à ce dossier.' } }
+    return { data: [{ faite_le: '2026-11-30T10:15:00+01:00' }], error: null }
+  }
+  void args
+  return null
+}
+
+// « À FACTURER » (LM7, LM7R-Q2) sous le levier `banc-honoraires` : le cabinet désigne le cabinet infirmier (d1) comme son dossier, et
+// la lettre de la kinésithérapeute (d9), en effet depuis le 1er janvier 2026, résiliée au 30 juin, a un forfait mensuel facturé en
+// juin puis en juillet — les jours d'après la fin de la lettre, dits en attention — et une tâche à facturer. Sans levier, rien.
+const HONORAIRES_DU_BANC: Record<string, Ligne[]> = {
+  lettres_de_mission: [{
+    id: 'lm1', dossier_id: 'd1', remplace_id: null, dossier_client_id: 'd9', date_effet: '2026-01-01', fin_initiale: null,
+    reconduction_tacite: true, proposee_le: '2025-12-10T09:00:00Z', acceptee_le: '2025-12-15T09:00:00Z', refusee_le: null, retiree_le: null,
+    fin_au: '2026-06-30', cree_le: '2025-12-10T09:00:00Z', premier_exercice: 2026,
+    honoraires: [
+      { forme: 'forfait', libelle: 'Tenue de la comptabilité et révision mensuelle des comptes', montant_ht: 150, periodicite: 'mois' },
+      { forme: 'tache', libelle: 'Déclaration de résultat 2035 et annexes', montant_ht: 420, livrable: 'declaration_2035' },
+    ],
+  }],
+  honoraires_factures: [
+    { id: 'hf1', dossier_id: 'd1', facture_id: 'fh1', lettre_id: 'lm1', ligne: 1, periode_debut: '2026-06-01', periode_fin: '2026-06-30', facturation: 1, cree_le: '2026-07-02T09:00:00Z' },
+    { id: 'hf2', dossier_id: 'd1', facture_id: 'fh2', lettre_id: 'lm1', ligne: 1, periode_debut: '2026-07-01', periode_fin: '2026-07-31', facturation: 1, cree_le: '2026-08-03T09:00:00Z' },
+  ],
+}
+function honorairesDuBanc(table: string): Ligne[] | null {
+  if (levierDuBanc('banc-honoraires') !== '1') return null
+  if (table === 'cabinets') return (TABLES.cabinets ?? []).map((c) => ({ ...c, dossier_du_cabinet: 'd1' }))
+  if (table === 'factures_emises') {
+    const modele = (TABLES.factures_emises ?? []).find((f) => f.id === 'f13')
+    if (!modele) return null
+    const facture = (id: string, numero: string, jour: string) => ({ ...modele, id, numero, statut: 'validee', date_emission: jour, tiers_nom: 'Hélène Marchand', superpdp_invoice_id: null, superpdp_dernier_statut: null })
+    return [...(TABLES.factures_emises ?? []), facture('fh1', 'M2026-0007', '2026-07-02'), facture('fh2', 'M2026-0009', '2026-08-03')]
+  }
+  return HONORAIRES_DU_BANC[table] ?? null
+}
+
 function rpcDesParametres(nom: string, args?: Ligne): { data: unknown; error: null } | null {
   const versions = () => TABLES.parametres_facturation ?? []
   if (nom === 'enregistrer_parametres_facturation' && args) {
@@ -2370,6 +2426,8 @@ function semerSousLeLevier(): void {
   TABLES.lignes_bancaires = (TABLES.lignes_bancaires ?? []).map((l) => ({ mode_reglement: null, ...l }))
 }
 function lignesDuBanc(table: string): Ligne[] {
+  const honoraires = honorairesDuBanc(table)
+  if (honoraires !== null) return honoraires
   const base = TABLES[table] ?? []
   // SANS LE LEVIER, UN COMPTE PRINCIPAL PAR DOSSIER (28/11/2026). En base, chaque dossier a son compte principal et chaque mouvement,
   // chaque relevé contrôlé, son compte (MCB1, NOT NULL) ; `COMPTES_BANCAIRES_PREVUS` est levé depuis le 27/11/2026. Le banc ne servait
@@ -3983,7 +4041,7 @@ export const supabase = {
       // en entier » et ne se calculait pas. Le dossier basculé (d12) n'est pas servi : sa simulation le dit.
       : nom === 'ventes_facturees_de_la_simulation' && (TABLES.dossiers ?? []).some((d) => d.id === args?.p_dossier_id && d.ventes_par_les_factures !== true)
         ? Promise.resolve({ data: { par_mois: {}, sources: [] }, error: null })
-      : Promise.resolve(journaliserLaFonction(nom, rpcDesParametres(nom, args) ?? rpcDesEcrituresLibres(nom, args) ?? rpcDesReglagesDExport(nom, args))
+      : Promise.resolve(journaliserLaFonction(nom, rpcDesParametres(nom, args) ?? rpcDesEcrituresLibres(nom, args) ?? rpcDesReglagesDExport(nom, args) ?? rpcDesPurges(nom, args))
         ?? rpcDesGestes(nom, args)
         ?? rpcDesVentes(nom, args)
         ?? rpcDuBanc(nom, args?.p_dossier_id))),

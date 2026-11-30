@@ -199,6 +199,9 @@ h3 { font-size: 1.02rem; }
    non un `alignItems` en ligne : sur téléphone la rangée devient une colonne, où `flex-end` calerait les
    champs à DROITE, à la largeur de leur contenu — le style en ligne l'emporterait sur la règle mobile. */
 .field-row.aligne-bas { align-items: flex-end; }
+/* Une rangée de boutons qui suit un repli (« Déjà facturé (2) » de « À facturer ») ne le touche plus : sans cette marge, le bouton
+   collait au triangle du résumé (banc, 30/11/2026). */
+details + .field-row.aligne-bas { margin-top: 12px; }
 
 /* L'export vers un logiciel comptable (onglet Écritures), dans la rangée des exports, calée à DROITE : sur téléphone sa carte
    prenait la largeur du nom du logiciel dans sa liste et sortait de l'écran par la GAUCHE (vu au banc, 25/11/2026). `min-width: 0`

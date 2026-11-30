@@ -118,7 +118,7 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
       {manifeste && (
         <div style={{ marginTop: 14 }}>
           <p style={{ marginBottom: 6 }}>
-            <strong>{resultat!.nom}</strong> — {totalLignes.toLocaleString('fr-FR')} ligne
+            <strong className="nom-fichier">{resultat!.nom}</strong> — {totalLignes.toLocaleString('fr-FR')} ligne
             {totalLignes > 1 ? 's' : ''} sur {Object.keys(manifeste.lignesParTable).length} tables.
           </p>
 

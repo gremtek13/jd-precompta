@@ -56122,3 +56122,11 @@ classement, mauvaise clé du tri) virent au rouge. Minimum de trois passes, mach
 d'ensemble 95,8 / 253,8 → 70,7 / 139,5 ; préalables 109,3 / 238,8 → 84,8 / 169,5 ; FEC 79,8 → 74 à 2N (au bruit près). Restent,
 linéaires : l'analyse du brouillon (`tresorerieDesynchronisee`, pièce par pièce), la numérotation du FEC, la piste d'audit
 (`dateAParis` par ligne), `candidatsDeLaVente` (le reste de chaque facture sur tout le registre, 17 ms à 2N).
+### 30/11/2026 — LA PASSE VISUELLE DES PURGES, DE LA SAUVEGARDE ATTESTÉE ET D'« À FACTURER »
+
+(Agent dev, sans migration.) Les écrans des 29 et 30/11/2026 vus pour la première fois dans un navigateur. Le faux Supabase du banc sert `empreintes_des_lots_purgeables`,
+`conversations_de_l_assistant_purgeables`, leurs purges et `attester_sauvegarde_telechargee` (leviers `banc-purges` : `zero`, `illisible`, `refus` ; `banc-attestation` : `refus`),
+et, sous `banc-honoraires`, le cabinet désigné sur d1, une lettre résiliée au 30/06/2026 et deux forfaits facturés dont l'un après sa fin. Neuf visites (`purges/*`, `sauvegarde/*`,
+`honoraires/jours-apres-la-fin`) avant `ereporting/*`. Un défaut à 390 px : le nom du fichier téléchargé, dans la carte de la sauvegarde et dans le rappel de la zone dangereuse,
+sortait du panneau (9 et 22 px) ; il porte `.nom-fichier`. Le bouton « Facturer » collait au repli « Déjà facturé » : `details + .field-row.aligne-bas` (index.css).
+Captures lues à 1440 et 390 px : les boutons passent à la ligne, aucun montant coupé. Rien d'autre à corriger.

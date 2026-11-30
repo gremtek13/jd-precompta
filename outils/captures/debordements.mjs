@@ -348,6 +348,83 @@ const VISITES_DES_ECRANS_RECENTS = [
       await sansLevier(page, 'banc-super')
     },
   },
+  // LES DEUX PURGES DE MINIMISATION (RGPD5-Q1 et Q2) et la carte de la sauvegarde avec son attestation (SAUVQ1-Q1), dans l'onglet
+  // Informations du cabinet infirmier (d1, code NAF de la division 86 : les deux sections se montent), puis « À facturer » et les jours
+  // facturés après la fin d'une lettre (LM7R-Q2). Les leviers du faux (`banc-purges`, `banc-attestation`, `banc-honoraires`) se posent,
+  // la page se recharge, puis se retirent.
+  {
+    dossier: 'd1', onglet: 'informations', nom: 'purges/comptes',
+    apres: async (page) => {
+      await page.getByRole('button', { name: 'Purger les empreintes', exact: true }).waitFor({ timeout: 10000 })
+      await page.getByRole('button', { name: 'Purger les conversations', exact: true }).scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'informations', nom: 'purges/rien-a-purger',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-purges', 'zero')
+      await page.getByTestId('purge-conversations').getByText(/^Aucune conversation/).first().waitFor({ timeout: 10000 })
+      await page.getByTestId('purge-conversations').scrollIntoViewIfNeeded()
+      await sansLevier(page, 'banc-purges')
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'informations', nom: 'purges/illisibles',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-purges', 'illisible')
+      await page.getByTestId('purge-empreintes').getByText(/n’a pas pu être lu/).waitFor({ timeout: 10000 })
+      await page.getByTestId('purge-conversations').scrollIntoViewIfNeeded()
+      await sansLevier(page, 'banc-purges')
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'informations', nom: 'purges/faite',
+    apres: async (page) => {
+      await page.reload()
+      page.once('dialog', (d) => { void d.accept() })
+      await page.getByRole('button', { name: 'Purger les conversations', exact: true }).click()
+      await page.getByTestId('purge-conversations').getByRole('status').waitFor({ timeout: 10000 })
+      await page.getByTestId('purge-conversations').scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'informations', nom: 'purges/refusee',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-purges', 'refus')
+      page.once('dialog', (d) => { void d.accept() })
+      await page.getByRole('button', { name: 'Purger les empreintes', exact: true }).click()
+      await page.getByTestId('purge-empreintes').getByRole('status').waitFor({ timeout: 10000 })
+      await page.getByTestId('purge-empreintes').scrollIntoViewIfNeeded()
+      await sansLevier(page, 'banc-purges')
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'informations', nom: 'sauvegarde/attestee',
+    apres: async (page) => {
+      await page.getByRole('button', { name: 'Télécharger la sauvegarde', exact: true }).click()
+      await page.getByTestId('attestation-de-la-sauvegarde').waitFor({ timeout: 30000 })
+      await page.getByRole('heading', { name: 'Sauvegarde des données' }).scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'informations', nom: 'sauvegarde/attestation-refusee',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-attestation', 'refus')
+      await page.getByRole('button', { name: 'Télécharger la sauvegarde', exact: true }).click()
+      await page.getByTestId('attestation-de-la-sauvegarde').getByText(/n’a pas pu être gardée en base/).waitFor({ timeout: 30000 })
+      await page.getByRole('heading', { name: 'Sauvegarde des données' }).scrollIntoViewIfNeeded()
+      await sansLevier(page, 'banc-attestation')
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'factures', nom: 'honoraires/jours-apres-la-fin',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-honoraires', '1')
+      await page.getByText(/après la fin de la lettre au 30\/06\/2026/).first().waitFor({ timeout: 10000 })
+      await page.getByRole('heading', { name: 'À facturer' }).scrollIntoViewIfNeeded()
+      await sansLevier(page, 'banc-honoraires')
+    },
+  },
 ]
 
 const VISITES = [
