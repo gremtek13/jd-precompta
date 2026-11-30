@@ -10,6 +10,9 @@ export interface Emprunt {
   date_debut: string
   duree_mois: number
   created_at: string
+  // Tenue par la base à chaque mise à jour (VERS-Q1 (A), migration `version_tenue_par_la_base`, en production depuis le
+  // 30/11/2026, 271) : la version qu'une modification retient (lib/versionTenueParLaBase.ts).
+  updated_at: string
 }
 
 export interface LigneEcheancier {

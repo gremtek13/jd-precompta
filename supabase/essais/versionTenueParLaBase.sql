@@ -1,5 +1,5 @@
--- LA VERSION TENUE PAR LA BASE (VERS-Q1 ; la migration préparée `version_tenue_par_la_base`,
--- supabase/preparees/20261129123000_…). Le récit : HISTORIQUE.md, « 29/11/2026 — VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 ».
+-- LA VERSION TENUE PAR LA BASE (VERS-Q1 ; la migration `version_tenue_par_la_base`, en production depuis le 30/11/2026, 271,
+-- supabase/schema/20261130082310_…). Le récit : HISTORIQUE.md, « 29/11/2026 — VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 ».
 -- SUR UNE RÉPLIQUE SEULEMENT : il insère un dossier, une pièce, un emprunt, un véhicule et leurs informations, puis une ligne
 -- validée du brouillon, ses déclencheurs écartés le temps de l'insérer, pour figer la pièce. À rejouer, par psql (`-f`, pas
 -- `-1` : le fichier ouvre et ANNULE sa propre transaction), après toute migration qui touche `tenir_la_version`, les gardes des

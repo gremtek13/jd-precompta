@@ -85,7 +85,7 @@ export function bien(o: Partial<Immobilisation>): Immobilisation {
 export function emprunt(o: Partial<Emprunt>): Emprunt {
   return {
     id: 'em', dossier_id: DOSSIER, nom: `${MARQUE_SAISIE} prêt`, organisme_preteur: `${MARQUE_SAISIE} banque`,
-    capital_initial: 12000, taux_annuel: 0, date_debut: '2025-01-01', duree_mois: 12, created_at: '2025-01-01T10:00:00Z', ...o,
+    capital_initial: 12000, taux_annuel: 0, date_debut: '2025-01-01', duree_mois: 12, created_at: '2025-01-01T10:00:00Z', updated_at: '2025-01-01T10:00:00Z', ...o,
   }
 }
 

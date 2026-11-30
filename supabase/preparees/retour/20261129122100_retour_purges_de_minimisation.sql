@@ -1,4 +1,5 @@
--- RETOUR DE `purges_de_minimisation` (RGPD5-Q1 et RGPD5-Q2 ; supabase/preparees/20261129122000_purges_de_minimisation.sql). À
+-- RETOUR DE `purges_de_minimisation` (RGPD5-Q1 et RGPD5-Q2 ; supabase/schema/20261129160000_purges_de_minimisation.sql, en
+-- production depuis le 29/11/2026, 270, collée). À
 -- jouer seulement si la migration doit être défaite, APRÈS avoir baissé `PURGES_DE_MINIMISATION_PREVUES`. Il retire les six
 -- fonctions et rien d'autre : aucune ligne ne part. CE QU'IL NE REND PAS : ce qu'une purge a déjà retiré (des empreintes de lots,
 -- des conversations) ne revient pas — la sauvegarde quotidienne de la base seule le porte. Il retire des fonctions : À COLLER.

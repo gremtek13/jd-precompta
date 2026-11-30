@@ -36,7 +36,8 @@ vi.mock('../lib/supabase', () => ({
           const id = dossierId
           return (faux.retenues[id] ?? Promise.resolve()).then(() => ({ data: faux.informations[id] ?? null, error: null }))
         },
-        upsert: (ligne: Record<string, unknown>) => {
+        // Sans ligne lue, l'enregistrement insère (VERS-Q1, lib/informationsDossier.ts) ; une ligne lue se modifie.
+        insert: (ligne: Record<string, unknown>) => {
           faux.enregistrements.push(ligne)
           return Promise.resolve({ error: null })
         },

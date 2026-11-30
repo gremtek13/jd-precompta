@@ -1,13 +1,13 @@
-// UNE COLONNE DE VERSION TENUE PAR LA BASE (VERS-Q1 (A), tranchée par le cabinet le 29/11/2026). La migration préparée
-// `version_tenue_par_la_base` (supabase/preparees/20261129123000_…) pose `updated_at` sur `dossiers` et `emprunts`, et un
-// déclencheur qui la tient à chaque mise à jour sur les cinq tables que des formulaires larges réécrivent. Une fois la migration
-// en base et ce drapeau levé, une mise à jour de ces tables retient AUSSI `updated_at` (`retenirLaVersionLue`, lib/versionLue.ts) :
-// une colonne qu'un écran ajoute demain à son formulaire sans l'ajouter à sa retenue ne passe plus sans contrôle. Le récit :
-// HISTORIQUE.md, « 29/11/2026 — VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 ». versionTenueParLaBase.test.ts confronte ce module au
-// texte de la migration.
+// UNE COLONNE DE VERSION TENUE PAR LA BASE (VERS-Q1 (A), tranchée par le cabinet le 29/11/2026). La migration
+// `version_tenue_par_la_base` (supabase/schema/20261130082310_…, en production depuis le 30/11/2026, 271, par l'outil) pose
+// `updated_at` sur `dossiers` et `emprunts`, et un déclencheur qui la tient à chaque mise à jour sur les cinq tables que des
+// formulaires larges réécrivent. Le drapeau levé, une mise à jour de ces tables retient AUSSI `updated_at` (`retenirLaVersionLue`,
+// lib/versionLue.ts) : une colonne qu'un écran ajoute demain à son formulaire sans l'ajouter à sa retenue ne passe plus sans
+// contrôle. Le récit : HISTORIQUE.md, « 29/11/2026 — VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 », « 30/11/2026 — RGPD5, VERS-Q1 ET
+// RGPD5Q1-Q1 EN PRODUCTION (270 À 272) ». versionTenueParLaBase.test.ts confronte ce module au texte de la migration.
 
-/** La migration `version_tenue_par_la_base` est en production. BAISSÉ : préparée, pas appliquée. */
-export const VERSION_TENUE_PAR_LA_BASE_PREVUE = false
+/** La migration `version_tenue_par_la_base` est en production (271, 30/11/2026). LEVÉ. */
+export const VERSION_TENUE_PAR_LA_BASE_PREVUE = true
 
 /** Les cinq tables dont la base tient `updated_at` à chaque mise à jour, la migration en base. */
 export const TABLES_A_VERSION_TENUE = ['pieces', 'informations_dossier', 'emprunts', 'vehicules', 'dossiers'] as const

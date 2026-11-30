@@ -90,6 +90,7 @@ import FicheHorsDeFrance, { type DonneesHorsDeFrance } from './dossier/FicheHors
 import FinancementTab from './dossier/FinancementTab'
 import ImmobilisationsTab from './dossier/ImmobilisationsTab'
 import InformationsTab from './dossier/InformationsTab'
+import { PurgeDesConversationsDeLAssistant, PurgeDesEmpreintesAssuranceMaladie } from './dossier/PurgesDeMinimisation'
 import PacksTab from './dossier/PacksTab'
 import PiecesTab from './dossier/PiecesTab'
 import PlateformeClientModal from './dossier/PlateformeClientModal'
@@ -218,7 +219,7 @@ Object.defineProperty(window, 'matchMedia', {
 function dossier(o: Partial<Dossier> = {}): Dossier {
   return {
     id: 'd1', nom: 'Dossier fictif', cabinet_id: 'cab1', siret: '12345678901234', contact_nom: null, contact_email: null,
-    archive: false, created_at: '2026-01-05T09:00:00Z', code_email: 'abc123', assujetti_tva: true,
+    archive: false, created_at: '2026-01-05T09:00:00Z', updated_at: '2026-01-05T09:00:00Z', code_email: 'abc123', assujetti_tva: true,
     statut_tva: 'redevable', article_exoneration: null, numero_tva_attribue: false, tva_periodicite: 'trimestrielle',
     tva_sur_debits: false, mode_comptable: 'tresorerie', compte_notes_de_frais: '108000', code_naf: null, libelle_naf: null,
     adresse: null, ventes_par_les_factures: false, ventes_par_les_factures_depuis: null, reprise_des_factures_le: null, categorie_recettes_client: null, ...o,
@@ -573,6 +574,11 @@ const ECRANS: Ecran[] = [
   { nom: 'ImmobilisationsTab', fichier: 'pages/dossier/ImmobilisationsTab.tsx', rendre: () => <Dossier1><ImmobilisationsTab dossierId="d1" assujettiTva={false} plan={PLAN_PAR_DEFAUT} /></Dossier1> },
   { nom: 'InformationsTab', fichier: 'pages/dossier/InformationsTab.tsx', rendre: () => (
     <Dossier1><InformationsTab dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} dossierAdresse={null} dossierCabinetId={null} dossierDenomination={null} dossierRcsVille={null} dossierFormeJuridique={null} dossierCapital={null} dossierCodeNaf={null} modele={TRESORERIE} onIdentiteUpdated={rien} onReglageUpdated={rien} onPlanRelu={rien} /></Dossier1>
+  ) },
+  // Les purges de minimisation (RGPD5-Q1 et Q2) : chaque section lit son compte au montage ; avant le retour, ni « rien à
+  // purger » ni bouton.
+  { nom: 'PurgesDeMinimisation', fichier: 'pages/dossier/PurgesDeMinimisation.tsx', rendre: () => (
+    <Dossier1><PurgeDesEmpreintesAssuranceMaladie dossierId="d1" /><PurgeDesConversationsDeLAssistant dossierId="d1" /></Dossier1>
   ) },
   { nom: 'PacksTab', fichier: 'pages/dossier/PacksTab.tsx', rendre: () => <Dossier1><PacksTab dossierId="d1" dossierNom="Dossier fictif" /></Dossier1> },
   { nom: 'PiecesTab', fichier: 'pages/dossier/PiecesTab.tsx', rendre: () => <Dossier1><PiecesTab dossierId="d1" ventesParLesFactures={false} /></Dossier1> },
@@ -1197,6 +1203,9 @@ const LECTURES_PAR_FONCTION = new Set([
 // du super-administrateur lit au chargement : une lecture (`stable`), qui n'écrit rien.
 // Et les sommes du journal de consommation de l'assistant (`consommation_de_l_assistant`), que le même écran lit au chargement
 // (ASSIST-Q1, en production depuis le 29/11/2026) : une lecture (`stable`), qui n'écrit rien.
+// Et les deux comptes des purges de minimisation (`empreintes_des_lots_purgeables`, `conversations_de_l_assistant_purgeables`,
+// RGPD5-Q1 et Q2, en production depuis le 29/11/2026), que leurs sections de l'onglet Informations lisent au montage : des
+// lectures (`stable`), qui n'écrivent rien.
 const LECTURES_PAR_RPC = new Set([
   'rpc:couverture_du_releve', 'rpc:droits_sur_le_dossier', 'rpc:plan_du_dossier', 'rpc:pieces_jointes_ecartees_du_client',
   'rpc:etat_facture_electronique', 'rpc:dernier_changement_de_rib', 'rpc:dossiers_au_rib_a_confirmer',
@@ -1204,7 +1213,7 @@ const LECTURES_PAR_RPC = new Set([
   'rpc:depots_des_honoraires', 'rpc:honoraires_deposes_au_dossier', 'rpc:pieces_citees_de_la_simulation',
   'rpc:modele_du_cabinet',
   'rpc:lettres_de_mission_du_client', 'rpc:modules_ouverts_du_dossier', 'rpc:plafonds_de_l_assistant',
-  'rpc:consommation_de_l_assistant',
+  'rpc:consommation_de_l_assistant', 'rpc:empreintes_des_lots_purgeables', 'rpc:conversations_de_l_assistant_purgeables',
 ])
 
 // Ce qui referme ce qu'un geste a ouvert : tenté en dernier, sinon le formulaire disparaît avant d'être soumis.

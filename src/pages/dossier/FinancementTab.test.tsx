@@ -987,7 +987,7 @@ describe('FinancementTab — les mouvements affectés sans justificatif', () => 
 describe('FinancementTab — les emprunts et le relevé', () => {
   const EMPRUNT: Emprunt = {
     id: 'emp-1', dossier_id: 'd', nom: 'Prêt matériel', organisme_preteur: 'Banque du Midi',
-    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z',
+    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z', updated_at: '2025-01-05T10:00:00Z',
   }
   function mouvement(o: Partial<LigneBancaire>): LigneBancaire {
     return {
@@ -1502,7 +1502,7 @@ describe('FinancementTab — une échéance de cotisation payée par le relevé'
 describe('FinancementTab — rien ne se chiffre avant la lecture', () => {
   const PRET: Emprunt = {
     id: 'emp-1', dossier_id: 'd', nom: 'Prêt matériel', organisme_preteur: 'Banque du Midi',
-    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2026-01-05', duree_mois: 60, created_at: '2026-01-05T10:00:00Z',
+    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2026-01-05', duree_mois: 60, created_at: '2026-01-05T10:00:00Z', updated_at: '2026-01-05T10:00:00Z',
   }
   const tuile = (libelle: string) => screen.getByText(libelle).parentElement?.querySelector('strong')?.textContent ?? ''
   const generer = () => screen.getAllByRole('button', { name: 'Générer' }) as HTMLButtonElement[]

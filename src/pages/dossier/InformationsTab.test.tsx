@@ -12,6 +12,8 @@ import type { ModeleComptable } from '../../lib/engagement'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 import { RENVOI_AVANT_LA_SUPPRESSION, rappelDeLaSauvegarde } from '../../lib/avantLaSuppression'
+import { ModulesFournis } from '../../context/ModulesOuverts'
+import type { ModuleOptionnel } from '../../lib/modulesDuCabinet'
 
 // LA SUPPRESSION D'UN DOSSIER EST LE GESTE LE PLUS IRRÉVERSIBLE DE L'APPLICATION, et c'est celui
 // auquel se ramène une demande d'effacement — les données de patients sont dans les FICHIERS, pas
@@ -35,6 +37,10 @@ const faux = vi.hoisted(() => ({
   // porte le dossier » — et le formulaire, lui, a exactement la même tête que sur un dossier neuf.
   lecture: { informations: null as unknown, erreur: null as string | null },
   enregistrements: [] as unknown[],
+  // La ligne que chaque enregistrement retient (VERS-Q1), le refus qu'il rend, et le nombre de lectures parties.
+  lignesRetenues: [] as unknown[],
+  refusEnregistrement: null as { message: string; changee: boolean } | null,
+  lecturesInformations: 0,
   // Les générations d'archive et les lignes `packs` (SAUV-Q1 (A) : plus aucune ne part d'ici), et les suppressions parties,
   // qui attendent leur porte quand le test la pose — la fenêtre pendant laquelle un second clic arrive.
   generations: 0,
@@ -89,11 +95,19 @@ vi.mock('../../lib/lecturePaiementsAssuranceMaladie', () => ({
   useLesPaiementsAssuranceMaladie: () => ({ lu: faux.paiementsLus, relire: async () => {} }),
 }))
 vi.mock('../../lib/informationsDossier', () => ({
-  chargerInformationsDossier: () => Promise.resolve(faux.lecture),
-  enregistrerInformationsDossier: (_id: string, saisie: unknown) => {
+  chargerInformationsDossier: () => { faux.lecturesInformations += 1; return Promise.resolve(faux.lecture) },
+  enregistrerInformationsDossier: (_id: string, saisie: unknown, lue: unknown) => {
     faux.enregistrements.push(saisie)
-    return Promise.resolve(null)
+    faux.lignesRetenues.push(lue)
+    return Promise.resolve(faux.refusEnregistrement)
   },
+}))
+
+// Les deux purges de minimisation (RGPD5-Q1 et Q2) : leurs sections ont leur propre test (PurgesDeMinimisation.test.tsx) ;
+// ici, seulement où et sous quoi l'onglet les monte.
+vi.mock('./PurgesDeMinimisation', () => ({
+  PurgeDesEmpreintesAssuranceMaladie: ({ dossierId }: { dossierId: string }) => <p>Purge des empreintes — {dossierId}</p>,
+  PurgeDesConversationsDeLAssistant: ({ dossierId }: { dossierId: string }) => <p>Purge des conversations — {dossierId}</p>,
 }))
 
 vi.mock('../../lib/suppressionDossier', () => ({
@@ -231,8 +245,9 @@ async function supprimer(nom: string) {
 function monter(
   modele: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT },
   identite: Partial<ComponentProps<typeof InformationsTab>> = {},
+  ouverts?: ModuleOptionnel[],
 ) {
-  return render(
+  const onglet = (
     <InformationsTab
       dossierId="d1"
       dossierNom="Cabinet Martin"
@@ -249,8 +264,9 @@ function monter(
       onReglageUpdated={(id, reglage) => { faux.reglagesRendus.push([id, reglage]) }}
       onPlanRelu={() => {}}
       {...identite}
-    />,
+    />
   )
+  return render(ouverts === undefined ? onglet : <ModulesFournis etat={{ etat: 'lus', ouverts }}>{onglet}</ModulesFournis>)
 }
 
 beforeEach(() => {
@@ -259,6 +275,9 @@ beforeEach(() => {
   faux.navigations = []
   faux.lecture = { informations: null, erreur: null }
   faux.enregistrements = []
+  faux.lignesRetenues = []
+  faux.refusEnregistrement = null
+  faux.lecturesInformations = 0
   faux.generations = 0
   faux.insertionsPacks = 0
   faux.erreurPack = null
@@ -505,6 +524,29 @@ describe('informations du client : on n’écrase jamais ce qu’on n’a pas su
     expect((screen.getByLabelText(/Jours travaillés/) as HTMLInputElement).value).toBe('218')
     expect((screen.getByLabelText(/Autres informations/) as HTMLTextAreaElement).value).toBe('Local partagé')
   })
+
+  it('VERS-Q1 : l’enregistrement retient la ligne lue ; changée depuis, il le dit et la relit', async () => {
+    const lue = {
+      id: 'i1', dossier_id: 'd1', vehicule_type: 'aucun', vehicule_libelle: null, jours_travailles_an: 210,
+      tickets_restaurant: false, justificatif_tickets_restaurant_recu: false, cheques_vacances: false,
+      justificatif_cheques_vacances_recu: false, notes: null, updated_at: '2026-11-30T08:00:00.000001+00:00',
+    }
+    faux.lecture = { informations: lue, erreur: null }
+    faux.refusEnregistrement = { message: 'Les informations ont changé depuis leur lecture', changee: true }
+    monter()
+    await act(async () => {})
+    const lecturesAvant = faux.lecturesInformations
+    await act(async () => { formulaireInformations().getByRole('button', { name: /^Enregistrer$/ }).click() })
+    expect(faux.lignesRetenues).toEqual([lue])
+    expect(screen.getByText(/ont changé depuis leur lecture/)).toBeTruthy()
+    expect(faux.lecturesInformations).toBe(lecturesAvant + 1)
+
+    // Un refus qui n'est pas un changement (la base, le réseau) se dit sans relire : la saisie reste.
+    faux.refusEnregistrement = { message: 'réseau coupé', changee: false }
+    await act(async () => { formulaireInformations().getByRole('button', { name: /^Enregistrer$/ }).click() })
+    expect(screen.getByText(/réseau coupé/)).toBeTruthy()
+    expect(faux.lecturesInformations).toBe(lecturesAvant + 1)
+  })
 })
 
 describe('la carte « Source des ventes » (étape VF8b)', () => {
@@ -571,6 +613,45 @@ describe('la phrase des paiements de l’assurance maladie (NOE4-Q1 (C)) : au ca
     } finally {
       faux.paiementsAssuranceMaladie = false
       faux.paiementsLus = null
+    }
+  })
+})
+
+describe('les purges de minimisation (RGPD5-Q1 et Q2) : chacune sous son module, les empreintes sous la règle de la section', () => {
+  it('tout ouvert, un code de santé : les deux sections, pour le dossier de l’onglet', async () => {
+    faux.paiementsAssuranceMaladie = true
+    try {
+      monter(undefined, { dossierCodeNaf: '86.90D' })
+      expect(await screen.findByText('Purge des empreintes — d1')).toBeTruthy()
+      expect(screen.getByText('Purge des conversations — d1')).toBeTruthy()
+    } finally {
+      faux.paiementsAssuranceMaladie = false
+    }
+  })
+
+  it('hors de la santé, sans import : pas d’empreintes, les conversations restent', async () => {
+    faux.paiementsAssuranceMaladie = true
+    try {
+      monter(undefined, { dossierCodeNaf: '69.20Z' })
+      expect(await screen.findByText('Purge des conversations — d1')).toBeTruthy()
+      expect(screen.queryByText(/Purge des empreintes/)).toBeNull()
+    } finally {
+      faux.paiementsAssuranceMaladie = false
+    }
+  })
+
+  it('les modules fermés : aucune des deux ; le seul module de l’assistant : les conversations seules', async () => {
+    faux.paiementsAssuranceMaladie = true
+    try {
+      const vue = monter(undefined, { dossierCodeNaf: '86.90D' }, [])
+      expect(await screen.findByText('Numérotation des factures — d1')).toBeTruthy()
+      expect(screen.queryByText(/Purge des/)).toBeNull()
+      vue.unmount()
+      monter(undefined, { dossierCodeNaf: '86.90D' }, ['assistant'])
+      expect(await screen.findByText('Purge des conversations — d1')).toBeTruthy()
+      expect(screen.queryByText(/Purge des empreintes/)).toBeNull()
+    } finally {
+      faux.paiementsAssuranceMaladie = false
     }
   })
 })

@@ -79,14 +79,16 @@ const EXCEPTIONS_SUPPRESSIONS: Record<string, { nombre: number; raison: string }
 /**
  * VERS-Q3 (A), 29/11/2026 : un upsert remplace la ligne quand elle existe, la dernière session l'emportant sans rien dire. La
  * forme voulue : une mise à jour qui retient la version lue si la ligne a été lue, une insertion sinon ; un upsert qui n'écrase
- * jamais (`ignoreDuplicates: true`) est admis. Ceux d'un formulaire restent à traiter, comptés : leur version attend VERS-Q1 (un
- * `updated_at` tenu par la base, préparé à part) — l'`updated_at` d'aujourd'hui est posé par l'écran, il ne prouve rien.
+ * jamais (`ignoreDuplicates: true`) est admis. Ceux d'un formulaire restaient à traiter, comptés, en attente de VERS-Q1 (un
+ * `updated_at` tenu par la base). VERS-Q1 en production (271, 30/11/2026), celui des informations du dossier, sur une des cinq
+ * tables qu'elle tient, est devenu une mise à jour qui retient la ligne lue, une insertion sinon (lib/informationsDossier.ts).
+ * Ceux de l'Estimation et du prévisionnel écrivent des tables que VERS-Q1 ne tient pas : leur version demanderait une
+ * migration de plus, ou les colonnes lues retenues une à une.
  */
 const EXCEPTIONS_UPSERTS: Record<string, { nombre: number; raison: string }> = {
-  'lib/informationsDossier.ts': { nombre: 1, raison: 'à traiter après VERS-Q1 : les informations du dossier (MVP), dont l’updated_at est posé par l’écran, pas par la base' },
   'lib/notesInternes.ts': { nombre: 1, raison: 'à traiter : la note interne, dont l’updated_at est tenu par un déclencheur — la mise à jour gardée sur lui, une insertion sinon' },
-  'pages/dossier/EstimationTab.tsx': { nombre: 4, raison: 'à traiter après VERS-Q1 : les repères annuels de l’Estimation et leurs postes, réécrits par un formulaire' },
-  'pages/dossier/FinancementTab.tsx': { nombre: 1, raison: 'à traiter après VERS-Q1 : le prévisionnel bancaire, réécrit par un formulaire' },
+  'pages/dossier/EstimationTab.tsx': { nombre: 4, raison: 'à traiter : les repères annuels de l’Estimation et leurs postes, réécrits par un formulaire, sur des tables que VERS-Q1 ne tient pas' },
+  'pages/dossier/FinancementTab.tsx': { nombre: 1, raison: 'à traiter : le prévisionnel bancaire, réécrit par un formulaire, sur une table que VERS-Q1 ne tient pas' },
   'lib/controlesReleves.ts': { nombre: 1, raison: 'classe c : le contrôle de solde d’un relevé, recalculé par l’application de ce que le relevé porte — aucune saisie lue ne s’y écrase' },
   'lib/texteOcr.ts': { nombre: 1, raison: 'classe c : le texte lu d’une pièce, une copie dérivée que chaque lecture remplace entière' },
   'pages/dossier/BanqueTab.tsx': { nombre: 1, raison: 'classe c : la règle d’affectation apprise d’un libellé, que le dernier classement remplace (une règle propose, le clic écrit)' },

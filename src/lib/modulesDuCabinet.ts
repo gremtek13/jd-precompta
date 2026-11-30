@@ -238,6 +238,9 @@ export const MODULE_DE_LA_SECTION: Readonly<Record<string, ModuleOptionnel>> = {
   AssociationDansLaSection: 'assurance_maladie',
   EcrituresLibresSection: 'tenue',
   ConnexionBancaireCard: 'connexion_bancaire',
+  // Les purges de minimisation (RGPD5-Q1 et Q2 (A), l'onglet Informations, pages/dossier/PurgesDeMinimisation.tsx).
+  PurgeDesEmpreintesAssuranceMaladie: 'assurance_maladie',
+  PurgeDesConversationsDeLAssistant: 'assistant',
 }
 
 /** Les noms de fichier qui désignent un module : tout composant ainsi nommé, monté hors de son propre fichier, est une section

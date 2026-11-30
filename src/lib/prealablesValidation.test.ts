@@ -668,7 +668,7 @@ describe('prealablesDeValidation — les anomalies, ramenées à l’exercice', 
   it('avertit sans refuser d’une échéance d’emprunt de l’exercice que rien ne paie', () => {
     const pret: Emprunt = {
       id: 'emp1', dossier_id: 'd1', nom: 'Prêt cabinet', organisme_preteur: null, capital_initial: 12000, taux_annuel: 3,
-      date_debut: '2025-01-05', duree_mois: 60, created_at: '2025-01-01T00:00:00Z',
+      date_debut: '2025-01-05', duree_mois: 60, created_at: '2025-01-01T00:00:00Z', updated_at: '2025-01-01T00:00:00Z',
     }
     const etat = prealablesDeValidation(donnees({ emprunts: [pret], lignes: [L1, ligne('l8', { date: '2025-12-20', statut: 'ignoree' })] }))
     const avertissement = etat.prealables.find((p) => p.id === 'echeances-emprunt-non-rapprochees')

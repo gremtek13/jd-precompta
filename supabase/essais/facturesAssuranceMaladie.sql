@@ -14,7 +14,7 @@
 -- registre ni la clé, et nul ne les écrit en direct ; l'empreinte gardée est le HMAC-SHA-256 sous la clé du dossier du
 -- numéro, de la date de création et de la caisse, et deux dossiers ont deux clés ; aucune colonne ne porte le numéro ; un
 -- import restauré (sans registre) retient les lots de sa période jusqu'à son retrait, sous les mots du corps en base — ceux de
--- BOR3, ou ceux de RGPD5Q1-Q1 (`message_de_l_import_apres_la_purge`, préparée le 29/11/2026) ; la part complémentaire sous un
+-- BOR3, ou ceux de RGPD5Q1-Q1 (`message_de_l_import_apres_la_purge`, en production depuis le 30/11/2026) ; la part complémentaire sous un
 -- organisme non dit ou nommé ; personne n'écrit ni ne réécrit en direct (ni le client, ni un chef qui n'est pas
 -- super-administrateur, ni le rôle des Edge Functions) ; le catalogue.
 --
@@ -42,7 +42,7 @@ declare
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
   jour constant date := (now() at time zone 'Europe/Paris')::date;
   -- Le refus d'un lot sous un import sans registre (l'étape 30), aux mots du corps en base : ceux de BOR3, ou ceux que pose
-  -- `message_de_l_import_apres_la_purge` (RGPD5Q1-Q1, préparée) ; un autre corps n'attend aucun des deux, et l'étape le dit.
+  -- `message_de_l_import_apres_la_purge` (RGPD5Q1-Q1, en production depuis le 30/11/2026, 272) ; un autre corps n'attend aucun des deux, et l'étape le dit.
   sans_registre constant text := case (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
       where p.oid = to_regprocedure('public.importer_factures_assurance_maladie(uuid, jsonb)'))
     when '7a4d62773ec7914e7cc9259b3de82db2' then 'Un import restauré, dont la sauvegarde ne porte pas le registre des lots, couvre le {J-5fr} : le retirer d''abord, puis réimporter ses bordereaux.'

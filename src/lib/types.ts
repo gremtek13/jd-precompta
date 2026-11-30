@@ -26,6 +26,9 @@ export interface Dossier {
   contact_email: string | null
   archive: boolean
   created_at: string
+  // Tenue par la base à chaque mise à jour (VERS-Q1 (A), migration `version_tenue_par_la_base`, en production depuis le
+  // 30/11/2026, 271) : la version qu'une modification retient (lib/versionTenueParLaBase.ts).
+  updated_at: string
   code_email: string
   // DÉDUIT de `statut_tva` par un déclencheur en base (`dossiers_deduire_assujetti_tva`) : vrai si et
   // seulement si le dossier est redevable. Il reste lu partout où l'on demande si le dossier récupère la

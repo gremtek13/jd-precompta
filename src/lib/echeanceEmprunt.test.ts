@@ -18,7 +18,7 @@ import { NON_VALIDEE } from '../test/ecritures'
 
 const EMPRUNT: Emprunt = {
   id: 'emp1', dossier_id: 'd1', nom: 'Prêt matériel', organisme_preteur: 'Banque', capital_initial: 12000,
-  taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z',
+  taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z', updated_at: '2025-01-05T10:00:00Z',
 }
 const ECHEANCIER = genererEcheancier(EMPRUNT)
 

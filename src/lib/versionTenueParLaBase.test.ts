@@ -3,17 +3,18 @@ import { describe, expect, it } from 'vitest'
 import { COLONNE_DE_VERSION, TABLES_A_VERSION_TENUE, VERSION_TENUE_PAR_LA_BASE_PREVUE, colonnesRetenues } from './versionTenueParLaBase'
 import { fichiersDuSchema, fichiersPrepares } from '../test/schema'
 
-// VERS-Q1 (A) : la base tient `updated_at` sur cinq tables. Ces tests confrontent le module au texte de la migration préparée,
-// jouent ses deux états, et gardent le câblage des écrans qui retiennent une version sur ces tables.
+// VERS-Q1 (A) : la base tient `updated_at` sur cinq tables. Ces tests confrontent le module au texte de la migration, en
+// production depuis le 30/11/2026 (271), jouent ses deux états, et gardent le câblage des écrans qui retiennent une version sur
+// ces tables.
 
-const PREPAREE = 'supabase/preparees/20261129123000_version_tenue_par_la_base.sql'
-const textePrepare = () => fichiersPrepares().find((f) => f.chemin === PREPAREE)?.texte ?? ''
+const EXPORTEE = 'supabase/schema/20261130082310_version_tenue_par_la_base.sql'
+const textePrepare = () => fichiersDuSchema().find((f) => f.chemin === EXPORTEE)?.texte ?? ''
 
 describe('la version tenue par la base (VERS-Q1)', () => {
-  it('le drapeau est baissé : la migration est préparée, pas appliquée, et l’export n’en porte rien', () => {
-    expect(VERSION_TENUE_PAR_LA_BASE_PREVUE).toBe(false)
+  it('le drapeau est levé : la migration est dans l’export, et plus parmi les préparées', () => {
+    expect(VERSION_TENUE_PAR_LA_BASE_PREVUE).toBe(true)
     expect(textePrepare()).not.toBe('')
-    expect(fichiersDuSchema().some((f) => f.chemin.includes('version_tenue_par_la_base'))).toBe(false)
+    expect(fichiersPrepares().some((f) => f.chemin.includes('version_tenue_par_la_base'))).toBe(false)
   })
 
   it('la migration pose son déclencheur sur les cinq tables du module, et la colonne là où elle manque', () => {
@@ -45,10 +46,12 @@ describe('la version tenue par la base (VERS-Q1)', () => {
       ['src/pages/dossier/FichePiece.tsx', 2],
       ['src/pages/dossier/FinancementTab.tsx', 1],
       ['src/pages/dossier/BanqueTab.tsx', 1],
+      // VERS-Q3, branché avec la migration en production (30/11/2026) : le formulaire des informations du dossier.
+      ['src/lib/informationsDossier.ts', 1],
     ]
     for (const [fichier, nombre] of attendus) {
       const source = readFileSync(fichier, 'utf8')
-      expect((source.match(/colonnesRetenues\('(pieces|emprunts)'/g) ?? []).length, fichier).toBe(nombre)
+      expect((source.match(/colonnesRetenues\('(pieces|emprunts|informations_dossier)'/g) ?? []).length, fichier).toBe(nombre)
     }
   })
 })

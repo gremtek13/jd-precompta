@@ -372,8 +372,8 @@ describe('les essais de la base, rejoués en production', () => {
     // en production depuis le 29/11/2026, 268) : il désigne le dossier du cabinet de la réplique, y crée des brouillons d'honoraires et en supprime un, sous la
     // garde ESSAI_HORS_REPLIQUE. Son catalogue se rejoue partout : le bloc HF de rls.sql.
     // Les quarante-septième à quarante-neuvième, le 29/11/2026 (VERS-Q1, SAUVQ1-Q1, RGPD5-Q1 et Q2 ; les migrations
-    // `version_tenue_par_la_base` et `purges_de_minimisation`, préparées ; `sauvegardes_telechargees`, en production depuis le
-    // 29/11/2026, 269) : versionTenueParLaBase
+    // `sauvegardes_telechargees`, en production depuis le 29/11/2026, 269 ; `purges_de_minimisation`, depuis le 29/11/2026, 270 ;
+    // `version_tenue_par_la_base`, depuis le 30/11/2026, 271) : versionTenueParLaBase
     // insère un dossier, ses lignes et une ligne validée du brouillon, ses déclencheurs écartés le temps de l'insérer ;
     // sauvegardesTelechargees insère un dossier et affecte le membre d'essai ; purgesDeMinimisationSuppression insère des
     // exercices validés, des imports et des conversations, puis en retire par les deux purges.

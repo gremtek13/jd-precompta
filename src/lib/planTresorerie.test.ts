@@ -198,6 +198,7 @@ describe('échéances connues', () => {
     id: 'e1', dossier_id: 'd1', nom: 'Matériel', organisme_preteur: null,
     capital_initial: 12000, taux_annuel: 3, date_debut: '2026-01-31', duree_mois: 24,
     created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
   }
 
   it('ne retient que les échéances d’emprunt de la période demandée', () => {

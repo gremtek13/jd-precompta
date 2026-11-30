@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { supprimerDossierDefinitivement, messageNettoyage } from '../../lib/suppressionDossier'
 import ConfirmationSuppression from '../../components/ConfirmationSuppression'
-import type { VehiculeType } from '../../lib/types'
+import type { InformationsDossier, VehiculeType } from '../../lib/types'
 import type { ModeleComptable } from '../../lib/engagement'
 import type { LectureDuPlan } from '../../lib/planComptable'
 import VehiculesCard from './VehiculesCard'
@@ -29,6 +29,9 @@ import { PAIEMENTS_ASSURANCE_MALADIE_PREVUS } from '../../lib/paiementsAssurance
 import { importsDeLaLecture, phraseDeLaSectionAuCabinet, sectionAssuranceMaladie } from '../../lib/sectionAssuranceMaladie'
 import { useLesPaiementsAssuranceMaladie } from '../../lib/lecturePaiementsAssuranceMaladie'
 import ModeleDuCabinetDossierCarte from './ModeleDuCabinetDossierCarte'
+import { PurgeDesConversationsDeLAssistant, PurgeDesEmpreintesAssuranceMaladie } from './PurgesDeMinimisation'
+import { useModulesOuverts } from '../../context/ModulesOuverts'
+import { estOuvert } from '../../lib/modulesDuCabinet'
 import {
   RENVOI_AVANT_LA_SUPPRESSION, rappelDeLaCopieAvantLaSuppression, rappelDeLaSauvegarde, type SauvegardeDeLOnglet,
 } from '../../lib/avantLaSuppression'
@@ -116,6 +119,8 @@ export default function InformationsTab({
   // que soit le code NAF, et la carte de la section le dit. La lecture de l'onglet Banque, la même ; rien sous le drapeau
   // baissé. Pas revenue, refusée ou partielle sans ligne : la phrase dit ce que le code seul décide.
   const paiementsAssuranceMaladie = useLesPaiementsAssuranceMaladie(dossierId, 'cabinet')
+  // Les modules du cabinet du dossier : les deux purges de minimisation sont des sections de leurs modules (RGPD5-Q1 et Q2).
+  const { ouverts: modulesOuverts } = useModulesOuverts()
   const departLu = depart?.etat === 'lue' && depart.dossierId === dossierId ? depart : null
   // LM1-Q1 (B) : le chef du cabinet supprime aussi le dossier du cabinet, ses factures avec lui ; la confirmation NOMME ces
   // factures (leur nombre et leurs numéros), lues en entier — sinon la suppression ne s'offre pas. Avant que la désignation
@@ -210,6 +215,9 @@ export default function InformationsTab({
   // « On n'a pas pu lire » et « il n'y a rien à lire » donnent le même formulaire vide. Tant que ce
   // drapeau est levé, enregistrer écraserait ce qu'on ignore (voir lib/informationsDossier.ts).
   const [erreurChargement, setErreurChargement] = useState<string | null>(null)
+  // La ligne lue, que l'enregistrement retient (VERS-Q1, lib/informationsDossier.ts) ; nulle, il insère.
+  const [informationsLues, setInformationsLues] = useState<InformationsDossier | null>(null)
+  const enregistrementEnCours = useRef(false)
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
   const commencerLecture = useDerniereLecture()
@@ -219,6 +227,7 @@ export default function InformationsTab({
     const { informations, erreur } = await chargerInformationsDossier(dossierId)
     if (!courante()) return
     setErreurChargement(erreur)
+    setInformationsLues(informations)
     if (informations) {
       setVehiculeType(informations.vehicule_type)
       setVehiculeLibelle(informations.vehicule_libelle ?? '')
@@ -284,18 +293,23 @@ export default function InformationsTab({
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    // Enregistrer ce qu'on n'a pas su lire, c'est l'écraser : l'upsert porte tous les champs et le
+    // Enregistrer ce qu'on n'a pas su lire, c'est l'écraser : l'enregistrement porte tous les champs et le
     // formulaire est resté sur ses valeurs par défaut. Seconde ceinture, le bouton étant déjà grisé.
     if (erreurChargement) return
+    // Le verrou d'exécution : sans ligne lue, l'enregistrement INSÈRE (VERS-Q1), et deux envois du même rendu se heurteraient.
+    if (enregistrementEnCours.current) return
+    enregistrementEnCours.current = true
     setSaving(true)
     setError(null)
     setSaved(false)
     try {
       const erreur = await enregistrerInformationsDossier(dossierId, {
         vehiculeType, vehiculeLibelle, joursTravailles, ticketsRestaurant, chequesVacances, notes,
-      })
+      }, informationsLues)
       if (erreur) {
-        setError(erreur)
+        setError(erreur.message)
+        // Changées depuis la lecture : la ligne se relit, pour que le prochain enregistrement parte de ce que la base porte.
+        if (erreur.changee) load()
         return
       }
       setSaved(true)
@@ -303,6 +317,7 @@ export default function InformationsTab({
     } catch (err) {
       setError(messageErreur(err))
     } finally {
+      enregistrementEnCours.current = false
       setSaving(false)
     }
   }
@@ -579,6 +594,15 @@ export default function InformationsTab({
 
     {/* Les catégories propres au dossier (ligne 43, PC7), derrière CATEGORIES_DU_DOSSIER_PREVUES. */}
     <CategoriesDuDossierCard dossierId={dossierId} plan={modele.plan} />
+
+    {/* Les purges de minimisation (RGPD5-Q1 et Q2 (A)), au cabinet seul, avant le départ et la zone dangereuse : retirer ce
+        qui ne sert plus n'est pas supprimer le dossier. Les empreintes des lots là seulement où la section de l'assurance
+        maladie se montre (la règle de lib/sectionAssuranceMaladie.ts, celle de l'onglet Banque) ; les conversations sous le
+        module de l'assistant. */}
+    {PAIEMENTS_ASSURANCE_MALADIE_PREVUS && estOuvert('assurance_maladie', modulesOuverts)
+      && sectionAssuranceMaladie(dossierCodeNaf, importsDeLaLecture(paiementsAssuranceMaladie.lu, dossierId)).offerte
+      && <PurgeDesEmpreintesAssuranceMaladie key={`empreintes-${dossierId}`} dossierId={dossierId} />}
+    {estOuvert('assistant', modulesOuverts) && <PurgeDesConversationsDeLAssistant key={`conversations-${dossierId}`} dossierId={dossierId} />}
 
     {/* Le départ d'un client (ligne 44, INAL5) : les deux voies, juste avant la zone dangereuse qui porte la suppression. */}
     <DepartDuClientCard

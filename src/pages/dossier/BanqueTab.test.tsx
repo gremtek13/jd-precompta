@@ -3107,7 +3107,7 @@ describe('BanqueTab — une échéance d’emprunt se découpe et s’écrit', (
   // porte 36,00 € d'intérêts pour 482,97 € de capital ; l'échéance 3 (5 avril), 33,10 € pour 485,87 €.
   const EMPRUNT: Emprunt = {
     id: 'emp-1', dossier_id: 'dossier-de-test', nom: 'Prêt matériel', organisme_preteur: 'Banque du Midi',
-    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z',
+    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z', updated_at: '2025-01-05T10:00:00Z',
   }
   // Le prélèvement porte 21,03 € de plus que l'échéance : l'assurance de l'emprunteur.
   const ECHEANCE = { libelle: 'PRLV ECHEANCE PRET', montant: -540, date: '2025-02-06' }
@@ -5280,7 +5280,7 @@ describe('BanqueTab — un exercice validé', () => {
   })
   const EMPRUNT: Emprunt = {
     id: 'emp-1', dossier_id: 'dossier-de-test', nom: 'Prêt matériel', organisme_preteur: 'Banque du Midi',
-    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z',
+    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z', updated_at: '2025-01-05T10:00:00Z',
   }
   async function voirLesRapproches() {
     await act(async () => { (await screen.findByRole('button', { name: 'Rapprochés' })).click() })
@@ -6191,7 +6191,7 @@ describe('BanqueTab — sous le plan du dossier', () => {
   const DECALE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: PLAN_DECALE.associe, plan: PLAN_DECALE, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_DECALES }
   const EMPRUNT: Emprunt = {
     id: 'emp-1', dossier_id: 'dossier-de-test', nom: 'Prêt matériel', organisme_preteur: 'Banque du Midi',
-    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z',
+    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z', updated_at: '2025-01-05T10:00:00Z',
   }
 
   it('propose l’échéance d’un emprunt aux comptes du plan, et l’écrit sur eux', async () => {

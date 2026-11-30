@@ -1741,7 +1741,7 @@ describe('ChecklistTab — les échéances d’emprunt', () => {
   // Échéances le 5 de chaque mois à partir du 5 février 2025.
   const EMPRUNT: Emprunt = {
     id: 'emp-1', dossier_id: 'dossier-de-test', nom: 'Prêt matériel', organisme_preteur: null,
-    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z',
+    capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z', updated_at: '2025-01-05T10:00:00Z',
   }
   const echeance2 = (o: Partial<LigneBancaire> = {}) => ligne({
     id: 'l-ech-2', date: '2025-03-06', libelle: 'PRLV ECHEANCE PRET', montant: -540, statut: 'rapprochee', piece_id: null,

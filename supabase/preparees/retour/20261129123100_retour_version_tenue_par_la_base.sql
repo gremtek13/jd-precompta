@@ -1,4 +1,5 @@
--- RETOUR DE `version_tenue_par_la_base` (VERS-Q1 ; supabase/preparees/20261129123000_version_tenue_par_la_base.sql). À jouer
+-- RETOUR DE `version_tenue_par_la_base` (VERS-Q1 ; supabase/schema/20261130082310_version_tenue_par_la_base.sql, en production
+-- depuis le 30/11/2026, 271, par l'outil). À jouer
 -- seulement si la migration doit être défaite, APRÈS avoir baissé `VERSION_TENUE_PAR_LA_BASE_PREVUE` : un écran qui retient
 -- `updated_at` sur `dossiers` ou `emprunts` lèverait sans la colonne. CE QU'IL DÉTRUIT : les deux colonnes `dossiers.updated_at`
 -- et `emprunts.updated_at` (des instants, aucune donnée du cabinet) ; les trois autres tables gardent leur colonne, qui n'est plus
