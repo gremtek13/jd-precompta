@@ -604,7 +604,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   seuls paiements insérés, les rejets ceux du fichier, en production depuis le 28/11/2026 (262, NOE4R-Q1 (A), par l'outil) ; préparé le 27/11/2026,
   le remplacement d'une journée non associée et sa trace (`remplacements_assurance_maladie`), après elle, en production depuis le 29/11/2026
   (266, collée ; NOE4R-Q2 (B), `REMPLACEMENT_DES_JOURNEES_PREVU` levé, NOE4RQ2-Q1 à Q4) → « NOE4R-Q1 ET NOE4R-Q2 », « TROIS MIGRATIONS EN
-  PRODUCTION (262 À 264) », « NOE4R-Q2 EN PRODUCTION (266) ». NOE3 (`paiements_assurance_maladie`) ; NOE4, l'écran (17/11/2026 ; `components/PaiementsAssuranceMaladie.tsx`,
+  PRODUCTION (262 À 264) », « NOE4R-Q2 EN PRODUCTION (266) » ; l'identique d'une année validée passé, préparé, à coller
+  (NOEAM-Q1 (A), `paiements_identiques_dans_un_exercice_valide`) → « NOEAM-Q1 ». NOE3 (`paiements_assurance_maladie`) ; NOE4, l'écran (17/11/2026 ; `components/PaiementsAssuranceMaladie.tsx`,
   section de l'onglet Banque et de « Ma banque » : en-têtes et genres seuls, réglage vide, agrégats avant le clic, la phrase de
   NOE3-Q1 ; offerte, avec l'association de NOE5b, sur un code NAF de la division 86 ou de la liste fermée
   (47.73Z, 47.74Z, 47.78A, 49.32Z ; NOE4Q1-Q1 (B)), et, gestes compris, dès qu'un import du dossier est lu, quel que soit

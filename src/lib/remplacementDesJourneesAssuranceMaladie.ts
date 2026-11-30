@@ -121,7 +121,8 @@ export function remplacementDesJournees(imp: ImportAEnvoyer, enBase: readonly Pa
  * Le refus que la base opposerait au remplacement, dit avant le clic, ou nul, dans son ordre : la forme de l'import (les mots
  * de la base), puis rien à remplacer, puis la plus ancienne journée associée. Ni la forme des paiements lus (ce module la
  * fait), ni la version (la base seule la juge, au clic), ni les exercices validés (le client ne les lit pas, `ANNEES_ILLISIBLES` ;
- * la base seule en juge, sous les mots de l'import), ne se disent ici.
+ * la base seule en juge, sous les mots de l'import — sous NOEAM-Q1, sur les seuls paiements qu'elle remplacerait ou ferait
+ * entrer, un paiement égal passé quelle que soit son année), ne se disent ici.
  */
 export function refusDuRemplacementAvantLEnvoi(imp: ImportAEnvoyer, jour: string, r: RemplacementCalcule): string | null {
   const forme = refusDeLImport(imp, jour)

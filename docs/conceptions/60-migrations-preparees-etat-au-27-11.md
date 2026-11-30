@@ -356,3 +356,22 @@ ne touche ces deux corps), avant ou après LM6.
 Son retour : `retour/20261130150100_…` (`3ca0d8a7a5c0e74d38f5f10f573b6cca`, à coller : il retire le déclencheur et deux fonctions).
 `CONTINUATION_DES_FORFAITS_PREVUE` se lève dans le commit qui range son fichier dans l'export ; la dérive dépendra de sa version
 d'application (sous `20261130150000`, simulée : 273 `54d66dc3…`).
+## Ajout du 30/11/2026 : NOEAM-Q1, l'identique d'une année validée passé
+
+NOEAM-Q1 (A), sur la recommandation, en autonomie (le cabinet l'a demandé le 30/11/2026) ; à appliquer sur son accord (la fiche
+« NOEAM-migration »). Elle remplace les deux fonctions qui jugent l'exercice validé, `importer_paiements_assurance_maladie` (262,
+`a7ebd230…`) et `remplacer_journees_assurance_maladie` (266, `cb3ec980…`), par leurs corps de production au seul filtre près :
+l'exercice validé ne se juge plus que sur les paiements que la base ne passe pas (absents, ou à d'autres chiffres) ; un paiement
+déjà en base aux mêmes chiffres est passé, quelle que soit son année. Aucune autre préparée ne remplace ces deux fonctions ni n'en
+vérifie le corps : elle se colle seule, avant ou après les seize du tableau ; son retour se joue avant ceux de NOE4R-Q2 et de
+NOE4R-Q1 (leurs gardes exigent les corps qu'il rend). Éprouvée sur une copie de `replique_272` : seule, seconde application
+refusée, retour (la signature d'avant rendue, commentaires compris), réapplication ; ses deux essais justes avant (la règle
+d'hier) et après (la nouvelle), seize mutations sur seize qui mordent ; `rls.sql` 485 · 1 392 · 0 · 182 sur 182, 13 EN ATTENTE,
+inchangé ; `restauration.sql` IDENTIQUE (111 tables, 20 lignes) ; banc du leurre SÛR sur les deux états. Récit : HISTORIQUE.md,
+« 30/11/2026 — NOEAM-Q1 : L'IDENTIQUE D'UNE ANNÉE VALIDÉE PASSÉ (PRÉPARÉE, PAS APPLIQUÉE) ».
+
+| Préparée | Décision | md5 (sans saut final) | Octets | Voie | Inventaire après elle seule | Essai (réplique) |
+|---|---|---|---|---|---|---|
+| `20261130160000_paiements_identiques_dans_un_exercice_valide` | NOEAM-Q1 (A) | `0836d0bde9905de5475678a775b82122` | 28630 | à coller (le `delete` du remplacement, d'hier) | 3 632 `e7629a93…` (inchangé) ; dérive 273 `0827d7f6…` | `periodeDesImportsAssuranceMaladie.sql` 22 ; `remplacementDesJourneesAssuranceMaladie.sql` 43 |
+
+Son retour : `retour/20261130160100_…` (à coller : il rend le corps du remplacement, et son `delete`).

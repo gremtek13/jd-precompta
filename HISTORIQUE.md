@@ -56272,3 +56272,20 @@ d'emblée), la nouvelle version repart sans déclaration, la confirmation la nom
 ce que le client lit. Réplique : `honorairesDeLaChaine` 50/50, 13 mutations sur 13 ; `rls.sql` 303 · 1 392 · 0 · 182/182 ; les 180 autres
 jeux inchangés ; une batterie de 15 748 paires, module égal à la base ; retour à la signature de 272. Inventaire 3 632 → 3 635
 `1a42bc56…`. Questions : LM7RR-migration, LM7RR-Q2 (déclarer après coup), Q3 (exiger un choix), Q4 (la mission reprise).
+
+### 30/11/2026 — NOEAM-Q1 : L'IDENTIQUE D'UNE ANNÉE VALIDÉE PASSÉ (PRÉPARÉE, PAS APPLIQUÉE)
+
+(Agent architecte ; aucun outil de la base, rien en production ; NOEAM-Q1 (A), sur la recommandation, en autonomie : le cabinet
+l'a demandé le 30/11/2026.) Le défaut, prouvé sur une copie de `replique_272` : `importer_paiements_assurance_maladie` (262) et
+`remplacer_journees_assurance_maladie` (266) jugeaient l'exercice validé sur TOUS les paiements du fichier ; le 30/12/2025 importé,
+2025 validé, un export portant ce 30/12/2025 aux mêmes chiffres et le 05/01/2026 neuf se refusait en bloc, le 05/01/2026 seul
+passait. `paiements_identiques_dans_un_exercice_valide` (préparée, À COLLER : le `delete` du corps du remplacement, inchangé)
+remplace les deux corps de production (gardes sur `a7ebd230…` et `cb3ec980…`), au seul filtre près — un `not exists` sur un
+paiement de même clé et de mêmes chiffres : l'identique passe quelle que soit son année ; le différent et l'absent d'une année
+validée refusent comme hier, mêmes mots, même rang ; un fichier tout entier en base se dit « rien de neuf » (« rien à remplacer »),
+comme l'écran avant le clic. Aucun drapeau : le module ne dit pas l'exercice validé, et les paiements « passés » de la
+confirmation deviennent vrais. Écartées : (B) le dire avant le clic (le client ne lit pas les exercices validés), (C) rien, juger
+après le conflit. Éprouvée : appliquée, seconde application refusée, retour (signature d'avant, commentaires compris), réapplication ;
+les essais complétés (période 11 à 21, remplacement 35 à 42, au marqueur `NOEAM-Q1`) justes avant et après, seize mutations sur
+seize ; `rls.sql` 485 · 1 392 · 0 · 182 sur 182 inchangé ; restauration IDENTIQUE ; banc SÛR sur les deux états ; dérive simulée
+273 `0827d7f6…`, socle et inventaire inchangés (3 632 `e7629a93…`). Fiche : NOEAM-migration.

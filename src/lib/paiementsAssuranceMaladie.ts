@@ -223,7 +223,9 @@ export function confrontationAuxPaiementsEnBase(imp: ImportAEnvoyer, enBase: rea
  * Les paiements que la base INSÈRE de cet import : ceux qu'aucun paiement en base ne porte aux mêmes chiffres sous leur clé (un
  * paiement égal est passé). Sous l'import seul, un paiement de même clé et d'autres chiffres le refuse : il n'en reste que les
  * clés neuves ; sous le remplacement d'une journée (NOE4R-Q2, lib/remplacementDesJourneesAssuranceMaladie.ts), celui qui diffère
- * est retiré d'abord, et il entre avec elles.
+ * est retiré d'abord, et il entre avec elles. Ce sont aussi les seuls que la base juge contre un exercice validé, sous la
+ * migration `paiements_identiques_dans_un_exercice_valide` (NOEAM-Q1 (A), préparée le 30/11/2026, à coller) : un paiement égal y
+ * est passé quelle que soit son année, comme la confirmation de l'import le dit déjà (paiementsIdentiquesDansUnExerciceValide.test.ts).
  */
 export function paiementsInseres(imp: ImportAEnvoyer, enBase: readonly PaiementEnBase[]): PaiementAgrege[] {
   const parCle = new Map(enBase.map((p) => [cleDUnPaiement(p), p]))
@@ -249,7 +251,8 @@ export function periodeDeLImport(imp: ImportAEnvoyer, enBase: readonly PaiementE
 /**
  * Le refus que la base opposerait à cet import, dit avant le clic, ou nul : la forme, puis un paiement déjà en base avec
  * d'autres chiffres, puis rien de neuf. Les exercices validés ne se disent pas ici : le client ne les lit pas
- * (`ANNEES_ILLISIBLES`) ; la base seule en juge, sous ses mots.
+ * (`ANNEES_ILLISIBLES`) ; la base seule en juge, sous ses mots — sur tous les paiements du fichier aujourd'hui, sur les seuls
+ * qu'elle ne passe pas (`paiementsInseres`) sous NOEAM-Q1. Aucun drapeau : ce que ce module dit est le même dans les deux états.
  */
 export function refusAvantLEnvoi(imp: ImportAEnvoyer, jour: string, enBase: readonly PaiementEnBase[]): string | null {
   const forme = refusDeLImport(imp, jour)
