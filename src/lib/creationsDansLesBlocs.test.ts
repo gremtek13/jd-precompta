@@ -333,8 +333,9 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // `version_tenue_par_la_base` (271, par l'outil, 30/11/2026) rangées : 18 préparées, l'export à 271 ; puis
     // `message_de_l_import_apres_la_purge` (272, par l'outil, 30/11/2026) : 17 préparées, l'export à 272 ; puis
     // `version_tenue_des_reperes_et_du_previsionnel` (RETVERS-Q1, préparée le 30/11/2026) : 18 ; puis
-    // `continuation_des_forfaits` (LM7RR-Q1, préparée le 30/11/2026) : 19.
-    expect(PREPAREES.length).toBeGreaterThanOrEqual(19)
+    // `continuation_des_forfaits` (LM7RR-Q1, préparée le 30/11/2026) : 19 ; puis
+    // `paiements_identiques_dans_un_exercice_valide` (NOEAM-Q1, préparée le 30/11/2026, à coller) : 20.
+    expect(PREPAREES.length).toBeGreaterThanOrEqual(20)
     expect(SCHEMA.length).toBeGreaterThanOrEqual(272)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
@@ -377,7 +378,8 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // les deux de `message_de_l_import_apres_la_purge` (272) rangés à leur tour ; puis 34 : les deux de
     // `version_tenue_des_reperes_et_du_previsionnel` (RETVERS-Q1 : sa garde de tête et sa garde de fin, aucune création dedans).
     // Puis 36 : les deux de `continuation_des_forfaits` (LM7RR-Q1 : sa garde de tête et sa garde de fin ; ses créations en clair).
-    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(36)
+    // Puis 38 : les deux de `paiements_identiques_dans_un_exercice_valide` (NOEAM-Q1 : sa garde de tête et sa garde de fin).
+    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(38)
   })
 
   it('aucune préparée ne crée dans un bloc un objet hors des cas nommés', () => {

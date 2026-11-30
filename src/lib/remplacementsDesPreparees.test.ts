@@ -78,7 +78,9 @@ describe('une migration préparée qui remplace une fonction en vérifie le corp
   })
 
   it('le plancher : il lit les remplacements des préparées, dont les trois d’INV3, valider_exercice au corps de production', () => {
-    expect(liste.length).toBeGreaterThanOrEqual(8)
+    // Douze le 30/11/2026 : les deux de `paiements_identiques_dans_un_exercice_valide` (NOEAM-Q1, l'import et le remplacement
+    // des paiements de l'assurance maladie, à leurs corps de 262 et de 266) entrés ; le plancher à dix.
+    expect(liste.length).toBeGreaterThanOrEqual(10)
     const inv3 = liste.filter((r) => r.migration === 'validation_de_l_inventaire').map((r) => `${r.fonction}:${r.verifiee}`).sort()
     expect(inv3).toEqual(['empreinte_exercice_forme_2:true', 'fichier_fige:true', 'valider_exercice:true'])
     // Le corps de production depuis le 25/11/2026 : celui de `codes_des_clients` (EXP58-Q2, 253), sur lequel INV3 a été reprise

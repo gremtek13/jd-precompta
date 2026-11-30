@@ -115,6 +115,9 @@ const LECTEURS_PERMIS: Readonly<Record<string, string>> = {
     + 'première porte celui de la table des imports)',
   'src/lib/gardesDeSuppressionAttendues.test.ts': 'le relevé des gardes de suppression que le contrôle 141 de validationExercice.sql '
     + 'attend, qui nomme la garde de la trace des remplacements dans son défaut planté ; il ne lit aucune ligne',
+  // NOEAM-Q1 (préparée le 30/11/2026) : le texte de sa migration confronté aux corps de production.
+  'src/lib/paiementsIdentiquesDansUnExerciceValide.test.ts': 'les essais de la migration de NOEAM-Q1, qui relisent le filtre de '
+    + 'l’exercice validé et le retrait des paiements remplacés dans le texte des deux fonctions ; ils ne lisent aucune ligne',
 }
 
 function fichiers(dossier: string): string[] {

@@ -17,6 +17,17 @@
 -- toujours le conflit ; personne n'écrit ni ne réécrit la trace en direct, hors de la restauration ; le retrait du nouvel import
 -- ne rend pas le paiement remplacé et laisse la trace, celui de l'ancien aussi ; l'anonyme ; le catalogue.
 --
+-- Depuis le 30/11/2026, les étapes 35 à 42 (NOEAM-Q1 (A) ; la migration `paiements_identiques_dans_un_exercice_valide`,
+-- préparée : supabase/preparees/20261130160000_paiements_identiques_dans_un_exercice_valide.sql) : l'exercice validé jugé sur
+-- les seuls paiements que le remplacement écrirait. Le 30/12/2025 et le 05/01/2026 importés, 2025 validé (posé par le chef
+-- comme la restauration le pose), un nouvel export qui porte ce 30/12/2025 aux mêmes chiffres et le 05/01/2026 à d'autres
+-- chiffres remplace la journée du 05/01/2026, la trace ne nommant qu'elle ; un 30/12/2025 qui diffère de la base ou qu'elle n'a
+-- pas refuse le remplacement sous les mots de l'import, avant la version des paiements lus ; un export identique à la base se
+-- dit « rien à remplacer ». Ces étapes suivent la règle que la base porte, au marqueur `NOEAM-Q1` du corps de la fonction du
+-- remplacement : un code « NOEAM <code> » attend, sous la migration, ce code et cet attendu ; sans elle, le refus de l'exercice
+-- validé (22023), que la base oppose alors au fichier entier. Leurs dates sont fixes : 2025 validé, 2026 ouvert. La requête
+-- d'une étape NOEAM qui écrit PUIS lit le fait en deux instructions : la seconde voit ce que la première a écrit.
+--
 -- Trois dossiers jetables du cabinet du dossier `test` (préfixe `e5320000-0000-4000-8000`) : DB, où l'accès du client d'essai
 -- porte « Banque », DS, où il ne la porte pas, et DX, où il n'a aucun accès. Chaque étape se joue dans sa sous-transaction et
 -- s'y ANNULE (`ANNULATION_ETAPE`) : ce que le chef pose d'abord (sous sa session), ce que le propriétaire pose ensuite, puis la
@@ -45,7 +56,21 @@ declare
   lus3 constant text := $l$(select array_agg(p.id) from paiements_assurance_maladie p where p.dossier_id = '{D}' and p.date_journee_comptable = '{J-3}')$l$;
   importer_a constant text := $q$select 1 from importer_paiements_assurance_maladie('{DB}', '{A}'::jsonb)$q$;
   remplacer_b constant text := $q$select 1 from remplacer_journees_assurance_maladie('{DB}', '{B}'::jsonb, {LUS3})$q$;
-  e record; v_code text; v_msg text; v_req text; v_pose text; v_obs text; v_attendu text;
+  -- NOEAM-Q1 : la règle que la base porte (vrai quand la fonction du remplacement ne juge l'exercice validé que sur les
+  -- paiements qu'elle écrirait), et le refus de l'exercice validé, ses mots.
+  noeam constant boolean := exists (select 1 from pg_proc p
+    where p.oid = to_regprocedure('public.remplacer_journees_assurance_maladie(uuid,jsonb,uuid[])') and p.prosrc like '%NOEAM-Q1%');
+  refus_exercice constant text := 'Un paiement de l''import tombe dans un exercice que le cabinet a validé : il ne s''importe plus.';
+  -- L'export d'avant la validation de 2025 (le 30/12/2025 et le 05/01/2026) ; le nouvel export, le 30/12/2025 aux mêmes
+  -- chiffres ; puis à d'autres chiffres (son net), ou sous une autre caisse ; le 05/01/2026 à d'autres chiffres dans les trois.
+  b25 jsonb; b26 jsonb; b26_autre jsonb;
+  imp_avant text; imp_identique text; imp_net text; imp_caisse text;
+  -- Les paiements en base du 05/01/2026, et des deux journées, tels qu'un écran les lit.
+  lus_2026 constant text := $l$(select array_agg(p.id) from paiements_assurance_maladie p where p.dossier_id = '{DB}' and p.date_journee_comptable = '2026-01-05')$l$;
+  lus_2025_2026 constant text := $l$(select array_agg(p.id) from paiements_assurance_maladie p where p.dossier_id = '{DB}' and p.date_journee_comptable in ('2025-12-30', '2026-01-05'))$l$;
+  -- Ce que le chef pose d'abord aux étapes NOEAM : l'export d'avant la validation, puis l'exercice 2025 validé.
+  noeam_en_base constant text := $q$select 1 from importer_paiements_assurance_maladie('{DB}', '{NOEAM_AVANT}'::jsonb); insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes, nb_ecritures, total_debit, total_credit, empreinte) values ('{DB}', 2025, now(), '{CHEF}', 'engagement', 0, 0, 0, 0, repeat('0', 64))$q$;
+  e record; v_code text; v_msg text; v_req text; v_pose text; v_obs text; v_attendu text; v_code_attendu text;
   verdicts jsonb := '[]'::jsonb;
 begin
   if to_regclass('public.remplacements_assurance_maladie') is null
@@ -73,6 +98,18 @@ begin
         'part', 'obligatoire', 'montant_centimes', 1500, 'regularisations_centimes', 0, 'nombre_de_factures', 1),
       jsonb_build_object('date_journee_comptable', to_char(jour - 1, 'YYYY-MM-DD'), 'regime', 1, 'caisse', 691, 'organisme_complementaire', null,
         'part', 'obligatoire', 'montant_centimes', 900, 'regularisations_centimes', -100, 'nombre_de_factures', 1)))::text;
+  -- NOEAM-Q1 : le 30/12/2025 et le 05/01/2026 (parts obligatoires), puis les exports des étapes 35 à 41.
+  b25 := jsonb_build_object('date_journee_comptable', '2025-12-30', 'regime', 1, 'caisse', 691, 'organisme_complementaire', null,
+    'part', 'obligatoire', 'montant_centimes', 12345, 'regularisations_centimes', 0, 'nombre_de_factures', 7);
+  b26 := jsonb_build_object('date_journee_comptable', '2026-01-05', 'regime', 1, 'caisse', 691, 'organisme_complementaire', null,
+    'part', 'obligatoire', 'montant_centimes', 900, 'regularisations_centimes', 0, 'nombre_de_factures', 1);
+  b26_autre := jsonb_set(jsonb_set(b26, '{montant_centimes}', '1000'), '{nombre_de_factures}', '2');
+  imp_avant := jsonb_build_object('version', 1, 'rejets', null, 'paiements', jsonb_build_array(b25, b26))::text;
+  imp_identique := jsonb_build_object('version', 1, 'rejets', null, 'paiements', jsonb_build_array(b25, b26_autre))::text;
+  imp_net := jsonb_build_object('version', 1, 'rejets', null,
+    'paiements', jsonb_build_array(jsonb_set(b25, '{montant_centimes}', '13000'), b26_autre))::text;
+  imp_caisse := jsonb_build_object('version', 1, 'rejets', null,
+    'paiements', jsonb_build_array(jsonb_set(b25, '{caisse}', '692'), b26_autre))::text;
   begin
     -- Le jeu : trois dossiers jetables, et un accès du client d'essai à DB (« Banque ») et à DS (sans elle), insérés par le
     -- propriétaire comme `create-client-access` les insère — la case posée à l'insertion.
@@ -191,18 +228,54 @@ begin
         $q$select (select count(*) from remplacements_assurance_maladie) || ' ' || has_function_privilege('anon', 'public.remplacer_journees_assurance_maladie(uuid, jsonb, uuid[])', 'execute')$q$,
         'OK', '0 false'),
       (33, '33. aucun connecté n''exécute la garde de la trace', null, null, 'client',
-        $q$select has_function_privilege('authenticated', 'public.garder_remplacements_assurance_maladie()', 'execute')::text$q$, 'OK', 'false')
+        $q$select has_function_privilege('authenticated', 'public.garder_remplacements_assurance_maladie()', 'execute')::text$q$, 'OK', 'false'),
+      -- NOEAM-Q1 : le chef importe le 30/12/2025 et le 05/01/2026, puis pose 2025 validé.
+      (35, '35. NOEAM-Q1 : le 30/12/2025 en base aux mêmes chiffres, 2025 validé, un nouvel export qui le porte remplace la journée du 05/01/2026, sa période sur elle seule (le client « Banque ») ; sans la migration, il se refuse en entier (22023)',
+        '{NOEAM_EN_BASE}', null, 'client',
+        $q$select i.periode_du || ' ' || i.periode_au from remplacer_journees_assurance_maladie('{DB}', '{NOEAM_IDENTIQUE}'::jsonb, {LUS_2026}) i$q$,
+        'NOEAM OK', '2026-01-05 2026-01-05'),
+      (36, '36. … la trace ne nomme que le 05/01/2026 remplacé ; le 30/12/2025 reste à l''import qui l''a apporté, à ses chiffres',
+        '{NOEAM_EN_BASE}', null, 'chef',
+        $q$select 1 from remplacer_journees_assurance_maladie('{DB}', '{NOEAM_IDENTIQUE}'::jsonb, {LUS_2026}); select (select string_agg(t.date_journee_comptable || ' ' || t.ancien_montant_centimes || '/' || t.nouveau_montant_centimes, ',') from remplacements_assurance_maladie t where t.dossier_id = '{DB}') || ' ' || (select string_agg(p.date_journee_comptable || ':' || p.montant_centimes || ':' || i.periode_du || '..' || i.periode_au, ',' order by p.date_journee_comptable) from paiements_assurance_maladie p join imports_assurance_maladie i on i.id = p.import_id where p.dossier_id = '{DB}')$q$,
+        'NOEAM OK', '2026-01-05 900/1000 2025-12-30:12345:2025-12-30..2026-01-05,2026-01-05:1000:2026-01-05..2026-01-05'),
+      (37, '37. un 30/12/2025 qui diffère de la base (son net) refuse le remplacement entier, sous les mots de l''import (22023)',
+        '{NOEAM_EN_BASE}', null, 'chef',
+        $q$select 1 from remplacer_journees_assurance_maladie('{DB}', '{NOEAM_NET}'::jsonb, {LUS_2025_2026})$q$, '22023', '{REFUS_EXERCICE}'),
+      (38, '38. … un 30/12/2025 que la base n''a pas, les mêmes chiffres sous une autre caisse (22023)',
+        '{NOEAM_EN_BASE}', null, 'client',
+        $q$select 1 from remplacer_journees_assurance_maladie('{DB}', '{NOEAM_CAISSE}'::jsonb, {LUS_2026})$q$, '22023', '{REFUS_EXERCICE}'),
+      (39, '39. … et l''exercice validé passe avant la version des paiements lus : le net de l''étape 37, des paiements lus périmés (22023)',
+        '{NOEAM_EN_BASE}', null, 'chef',
+        $q$select 1 from remplacer_journees_assurance_maladie('{DB}', '{NOEAM_NET}'::jsonb, array[gen_random_uuid()])$q$, '22023', '{REFUS_EXERCICE}'),
+      (40, '40. … la caisse de l''étape 38 aussi (22023)',
+        '{NOEAM_EN_BASE}', null, 'chef',
+        $q$select 1 from remplacer_journees_assurance_maladie('{DB}', '{NOEAM_CAISSE}'::jsonb, array[gen_random_uuid()])$q$, '22023', '{REFUS_EXERCICE}'),
+      (41, '41. un export identique à la base, 2025 compris : rien à remplacer (22023) ; sans la migration, l''exercice validé (22023)',
+        '{NOEAM_EN_BASE}', null, 'client',
+        $q$select 1 from remplacer_journees_assurance_maladie('{DB}', '{NOEAM_AVANT}'::jsonb, {LUS_2026})$q$,
+        'NOEAM 22023', 'Aucune journée de l''import ne porte d''autres chiffres que la base : rien à remplacer.')
     ) as t(rang, etape, pose, pose_proprietaire, profil, requete, code, attendu) loop
       v_code := 'OK'; v_msg := null; v_obs := null;
-      v_attendu := replace(replace(replace(replace(replace(replace(e.attendu,
+      v_attendu := replace(replace(replace(replace(replace(replace(replace(e.attendu,
         '{J-3fr}', to_char(jour - 3, 'DD/MM/YYYY')), '{J-3}', to_char(jour - 3, 'YYYY-MM-DD')), '{J-1}', to_char(jour - 1, 'YYYY-MM-DD')),
-        '{J}', to_char(jour, 'YYYY-MM-DD')), '{CHEF}', chef), '{CLIENT}', client);
+        '{J}', to_char(jour, 'YYYY-MM-DD')), '{CHEF}', chef), '{CLIENT}', client), '{REFUS_EXERCICE}', refus_exercice);
+      -- NOEAM-Q1 : « NOEAM <code> » attend, sous la migration, ce code et cet attendu ; sans elle, le refus de l'exercice validé.
+      v_code_attendu := e.code;
+      if e.code like 'NOEAM %' then
+        if noeam then
+          v_code_attendu := substr(e.code, 7);
+        else
+          v_code_attendu := '22023';
+          v_attendu := refus_exercice;
+        end if;
+      end if;
       begin
         if e.profil = 'chef_simple' then
           insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable_en_chef');
         end if;
         if e.pose is not null then
-          v_pose := replace(replace(e.pose, '{IMPA}', importer_a), '{REMPB}', remplacer_b);
+          v_pose := replace(replace(replace(e.pose, '{NOEAM_EN_BASE}', noeam_en_base), '{NOEAM_AVANT}', imp_avant), '{CHEF}', chef);
+          v_pose := replace(replace(v_pose, '{IMPA}', importer_a), '{REMPB}', remplacer_b);
           v_pose := replace(replace(replace(replace(replace(replace(replace(replace(v_pose, '{LUS3}', replace(lus3, '{D}', '{DB}')),
             '{A}', imp_a), '{B}', imp_b), '{DB}', db), '{DS}', ds), '{J-3}', to_char(jour - 3, 'YYYY-MM-DD')),
             '{J-2}', to_char(jour - 2, 'YYYY-MM-DD')), '{J-1}', to_char(jour - 1, 'YYYY-MM-DD'));
@@ -216,7 +289,9 @@ begin
         if e.pose_proprietaire is not null then
           execute replace(replace(replace(e.pose_proprietaire, '{DB}', db), '{CHEF}', chef), '{J-3}', to_char(jour - 3, 'YYYY-MM-DD'));
         end if;
-        v_req := replace(replace(replace(replace(replace(replace(replace(replace(replace(e.requete,
+        v_req := replace(replace(replace(replace(replace(replace(e.requete, '{LUS_2026}', lus_2026), '{LUS_2025_2026}', lus_2025_2026),
+          '{NOEAM_IDENTIQUE}', imp_identique), '{NOEAM_NET}', imp_net), '{NOEAM_CAISSE}', imp_caisse), '{NOEAM_AVANT}', imp_avant);
+        v_req := replace(replace(replace(replace(replace(replace(replace(replace(replace(v_req,
           '{LUS3}', replace(lus3, '{D}', '{DB}')), '{A}', imp_a), '{B}', imp_b), '{DB}', db), '{DS}', ds), '{DX}', dx),
           '{CHEF}', chef), '{CLIENT}', client), '{J-3}', to_char(jour - 3, 'YYYY-MM-DD'));
         v_req := replace(v_req, '{J-1}', to_char(jour - 1, 'YYYY-MM-DD'));
@@ -252,7 +327,7 @@ begin
       reset role;
       perform set_config('request.jwt.claims', '', true);
       verdicts := verdicts || jsonb_build_object('rang', e.rang, 'etape', e.etape,
-        'ok', v_code = e.code and v_msg = v_attendu, 'observe', v_code || ' ' || coalesce(v_msg, '-'));
+        'ok', v_code = v_code_attendu and v_msg = v_attendu, 'observe', v_code || ' ' || coalesce(v_msg, '-'));
     end loop;
 
     -- Le catalogue : la RLS active ; trois policies permissives, toutes à authenticated, aux expressions exactes ; la garde
@@ -284,6 +359,13 @@ begin
                 and has_function_privilege('authenticated', p.oid, 'execute')
                 and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)) = 1,
       'observe', 'relu au catalogue');
+    -- NOEAM-Q1 : le marqueur du corps et le commentaire de la fonction vont ensemble (la migration pose les deux, son retour
+    -- les retire tous deux), et la fonction d'import suit la même règle que celle du remplacement.
+    verdicts := verdicts || jsonb_build_object('rang', 42, 'etape', '42. le catalogue (NOEAM-Q1) : le corps du remplacement porte le marqueur si et seulement si son commentaire dit la règle, et la fonction d''import aussi',
+      'ok', noeam = coalesce(obj_description('public.remplacer_journees_assurance_maladie(uuid, jsonb, uuid[])'::regprocedure, 'pg_proc') like '%NOEAM-Q1%', false)
+        and noeam = exists (select 1 from pg_proc p
+              where p.oid = 'public.importer_paiements_assurance_maladie(uuid, jsonb)'::regprocedure and p.prosrc like '%NOEAM-Q1%'),
+      'observe', case when noeam then 'la règle de NOEAM-Q1, relue au catalogue' else 'la règle d''hier, relue au catalogue' end);
     raise exception 'ANNULATION_ESSAI_GLOBALE';
   exception when others then
     if sqlerrm <> 'ANNULATION_ESSAI_GLOBALE' then
@@ -291,15 +373,16 @@ begin
     end if;
   end;
 
-  -- Rien n'est resté : ni les dossiers jetables, ni leurs accès, ni leurs imports, paiements, mouvements et traces, ni le compte
-  -- d'essai dans le cabinet.
-  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leurs imports, paiements, mouvements et traces, ni le compte d''essai dans le cabinet',
+  -- Rien n'est resté : ni les dossiers jetables, ni leurs accès, ni leurs imports, paiements, mouvements, traces et exercices
+  -- validés, ni le compte d'essai dans le cabinet.
+  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leurs imports, paiements, mouvements, traces et exercices validés, ni le compte d''essai dans le cabinet',
     'ok', not exists (select 1 from dossiers where id in (db::uuid, ds::uuid, dx::uuid))
       and not exists (select 1 from memberships where id in (acces_b::uuid, acces_s::uuid))
       and not exists (select 1 from imports_assurance_maladie where dossier_id in (db::uuid, ds::uuid, dx::uuid))
       and not exists (select 1 from paiements_assurance_maladie where dossier_id in (db::uuid, ds::uuid, dx::uuid))
       and not exists (select 1 from lignes_bancaires where dossier_id in (db::uuid, ds::uuid, dx::uuid))
       and not exists (select 1 from remplacements_assurance_maladie where dossier_id in (db::uuid, ds::uuid, dx::uuid))
+      and not exists (select 1 from exercices_valides where dossier_id in (db::uuid, ds::uuid, dx::uuid))
       and not exists (select 1 from cabinet_admins where user_id::text = client),
     'observe', 'relu');
   perform set_config('essai.remplacement_des_journees', verdicts::text, true);

@@ -429,3 +429,18 @@ préparées, à coller dans cet ordre ; le récit : HISTORIQUE.md, « 27/11/2026
 - **Questions** : NOE4RQ2-Q1 (la lecture de la trace par le client « Banque »), NOE4RQ2-Q2 (les paiements de la journée que le
   nouvel export ne porte pas : gardés), NOE4RQ2-Q3 (qui remplace : le cabinet et le praticien), NOE4RQ2-Q4 (le retrait du nouvel
   import ne rend pas les paiements remplacés) ; leurs fiches sont dans la page « Arbitrages du cabinet ».
+
+### 14.4 Le 30/11/2026 : l'identique d'une année validée passé (NOEAM-Q1 (A))
+
+- **Le défaut** (la relecture adverse du chemin de l'assurance maladie, prouvé sur une réplique à 272) : les deux fonctions jugeaient
+  l'exercice validé sur TOUS les paiements du fichier ; le 30/12/2025 importé puis 2025 validé, un export qui le portait aux mêmes
+  chiffres avec le 05/01/2026 neuf se refusait en bloc, alors que la base passait l'identique et que l'écran le disait « passé ».
+- **La règle** (A), sur la recommandation, en autonomie : l'exercice validé ne se juge que sur les paiements que la base ne passe pas
+  — ceux qu'aucun paiement en base ne porte sous leur clé aux mêmes chiffres ; l'identique est passé quelle que soit son année ; le
+  différent et l'absent d'une année validée refusent comme hier, sous les mêmes mots, au même rang (avant le conflit à l'import, à
+  l'étape 3 du remplacement). Un fichier tout entier déjà en base se dit « rien de neuf » (« rien à remplacer »), comme l'écran le
+  disait avant le clic. Rien d'autre ne change ; aucun drapeau (l'écran ne dit pas l'exercice validé, le client ne le lit pas).
+- **La migration** : `paiements_identiques_dans_un_exercice_valide`, préparée, à coller (le `delete` du corps du remplacement,
+  inchangé), sur l'accord du cabinet ; son retour, à coller, avant ceux de NOE4R-Q2 et de NOE4R-Q1. Les essais : les étapes 11 à 21
+  de `periodeDesImportsAssuranceMaladie.sql`, 35 à 42 de `remplacementDesJourneesAssuranceMaladie.sql`, qui suivent la règle que la
+  base porte (le marqueur `NOEAM-Q1`) ; le test : `src/lib/paiementsIdentiquesDansUnExerciceValide.test.ts`.
