@@ -56305,3 +56305,18 @@ après (`ClientEcheancier.test.tsx`). **Établi, laissé au cabinet (fiche DEPOT
 client appellent, retire le fichier déposé quand la base refuse sa ligne ; mais aucune policy du seau `pieces` n'ouvre la suppression
 au client (`pieces_storage_delete` : `admin_du_dossier`), et le retrait rend zéro objet sans erreur (prouvé sur la copie) — l'orphelin
 reste, invisible de tous, jusqu'à la suppression du dossier ; le corriger touche la base.
+### 30/11/2026 — LA RÉPÉTITION D'UNE ANNÉE, QUATRIÈME PASSE : LES LOTS DU RELEVÉ, LES COTISATIONS, LA FRONTIÈRE (MVP-D6)
+
+**Fait** (agent architecte, sans migration, sans correction de module). `src/lib/repetitionDUneAnnee4.test.ts` (deux graines, ~9 s)
+rejoue l'année tirée (`Composition.entrees` ajouté à `src/test/repetitionTiree.ts`). (1) Les lots depuis le relevé SANS classement, par
+la chaîne de BanqueTab, dix règles dont sept pièges : jamais deux pièces pour un mouvement ni l'inverse, chaque écriture d'un lot =
+celle de l'année faite, les ambigus injectés (doublon validé, jumelles à deux jours, crédit CPAM candidat de la facture impayée,
+ventes, versements, emprunt, virements personnels) dans aucun lot, rejouer n'écrit rien, l'ordre ne change rien ; ôter les
+justificatifs fait virer cinq invariants. La facture de 2024 payée à plus de cinq jours reste à la main, tenue « à rapprocher ».
+(2) L'Urssaf et la CARPIMKO balayées euro par euro : totaux monotones, marches aux seuls taux arrondis au centième de point (maladie
+jusqu'à 14 €, allocations familiales 7 €), muettes sans début d'activité, égales à l'oracle du dépôt ; régularisation = définitives −
+provisionnelles de N, signée ; une régularisation de 2024 rendue retire deux fois sa part ; trois fuseaux identiques. (3) Carte et
+chèque de décembre payés en janvier, prélèvement du 29/12 rejeté puis repris, chèque crédité le 04/01 : comptés une fois sur les
+deux 2035, à leurs paiements ; avant l'import de janvier la numérotation refuse l'écriture sans contrepartie ; l'ouverture de 2026
+= la clôture de 2025. **Fiché (NDF-Q1)** : `notesRembourseesPeutEtre` ne regarde que sept jours ; la note de juin remboursée le 25,
+une règle sur ce libellé l'affecte en lot à une charge, et la dépense compte deux fois sans que rien ne le dise.
