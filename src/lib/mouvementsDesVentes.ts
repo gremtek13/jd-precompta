@@ -217,8 +217,12 @@ export function ventesDuReleve(
   if (lecture.etat === 'incomplete') return { etat: 'incomplete', motif: lecture.motif }
   if (lecture.sources.dossierId !== dossierId) return { etat: 'en_cours' }
   const mouvements = new Map<string, MouvementDeVente>()
+  // Les mouvements qu'un encaissement cite (CHARGE-Q2, 30/11/2026) : un mouvement qu'aucun ne cite et que ses encaissements ne
+  // classent pas n'est ni classé ni réservé (`refusDuClassementDuReleve` ne trouve rien), sans parcourir le registre pour lui.
+  const cites = new Set(lecture.sources.encaissements.map((e) => e.ligne_bancaire_id))
   for (const m of lecture.sources.mouvements) {
     if (m.dossier_id !== dossierId) continue
+    if (!m.encaissements_de_factures && !cites.has(m.id)) continue
     const vente = mouvementDeVente(m, lecture.sources, acces)
     if (vente) mouvements.set(m.id, vente)
   }

@@ -325,9 +325,10 @@ interface MontantsDuTaux {
 
 // Les montants d'un document par taux, dans le sens du document (un avoir en positif) : le calcul de la facture
 // électronique transmise, que la base refait (`montants_par_taux_facture`).
-function parTaux(document: FactureVendue, lignes: readonly LigneDeFacture[]): Map<number, MontantsDuTaux> {
+function parTaux(document: FactureVendue, lignesDe: LignesDuDocument): Map<number, MontantsDuTaux> {
   const m = new Map<number, MontantsDuTaux>()
-  for (const g of montantsDuDocument(document, lignes.filter((l) => l.facture_id === document.id), null).groupes) {
+  // Une copie, comme le filtre en rendait une : l'index ne se prête à personne.
+  for (const g of montantsDuDocument(document, [...lignesDe(document.id)], null).groupes) {
     const actuel = m.get(g.taux) ?? { base: 0, tva: 0 }
     m.set(g.taux, { base: actuel.base + g.baseCentimes, tva: actuel.tva + g.tvaCentimes })
   }
@@ -385,14 +386,32 @@ interface RepriseDeLaVente {
 }
 
 // Les montants d'un document repris par taux, selon la règle de TVA de ses montants déclarés (`montants_par_taux_du_document`).
-function parTauxRepris(document: FactureVendue, montantTva: number, lignes: readonly LigneDeFacture[]): Map<number, MontantsDuTaux> {
-  return new Map(montantsParTauxDuDocument({ ...document, montant_tva: montantTva }, lignes)
+function parTauxRepris(document: FactureVendue, montantTva: number, lignesDe: LignesDuDocument): Map<number, MontantsDuTaux> {
+  return new Map(montantsParTauxDuDocument({ ...document, montant_tva: montantTva }, lignesDe(document.id))
     .map((t) => [t.taux, { base: t.baseCentimes, tva: t.tvaCentimes }]))
 }
 
+// LES LIGNES D'UN DOCUMENT, ET LES PARTS D'UN ENCAISSEMENT, LUES DANS UN INDEX (CHARGE-Q2, 30/11/2026) : chaque facture
+// filtrait toutes les lignes et toutes les parts du dossier, le carré des factures sur une année. L'index rend, pour un
+// identifiant, ce que le filtre rendait, dans le même ordre (`chargeEmpreintes.test.ts`, sur un tirage).
+type LignesDuDocument = (documentId: string) => readonly LigneDeFacture[]
+type PartsDeLEncaissement = (encaissementId: string) => readonly PartVendue[]
+
+function parCle<T>(liste: readonly T[], cle: (x: T) => string | null | undefined): (id: string) => readonly T[] {
+  const index = new Map<string, T[]>()
+  for (const x of liste) {
+    const k = cle(x)
+    if (k == null) continue
+    const groupe = index.get(k)
+    if (groupe) groupe.push(x)
+    else index.set(k, [x])
+  }
+  return (id) => index.get(id) ?? []
+}
+
 function uneFacture(
-  facture: FactureVendue, avoirs: readonly FactureVendue[], lignes: readonly LigneDeFacture[],
-  encaissements: readonly EncaissementVendu[], partsLues: readonly PartVendue[], acompte: MarqueDAcompte,
+  facture: FactureVendue, avoirs: readonly FactureVendue[], lignes: LignesDuDocument,
+  encaissements: readonly EncaissementVendu[], partsDe: PartsDeLEncaissement, acompte: MarqueDAcompte,
   reprise: RepriseDeLaVente | null,
 ): Resultat {
   const regime = regimeDeLaFacture(facture)
@@ -431,7 +450,7 @@ function uneFacture(
   const partsParEncaissement = new Map<string, Map<number, number>>()
   for (const e of comptes) {
     const montant = centimesExacts(e.montant)
-    const siennes = partsLues.filter((p) => p.encaissement_id === e.id)
+    const siennes = partsDe(e.id)
     const parTauxDeE = new Map<number, number>()
     let somme = 0
     for (const p of siennes) {
@@ -614,14 +633,20 @@ export function ventesFacturees(sources: SourcesVentesFacturees): VentesFacturee
     piecesCitees: sources.piecesCitees,
   }
   const factures = validees.filter((f) => f.type === 'facture').sort((a, b) => ordreC(a.id, b.id))
+  // Les avoirs, les encaissements, les lignes et les parts, indexés une fois (CHARGE-Q2) : ce que le filtre de chaque facture
+  // rendait, dans le même ordre.
+  // Les avoirs de l'application : `facture_origine_id`, que seule leur validation pose — jamais un avoir repris.
+  const avoirsDe = parCle(validees.filter((a) => a.type === 'avoir' && !estUneFactureReprise(a)), (a) => a.facture_origine_id)
+  const encaissementsDe = parCle(encaissements, (e) => e.facture_id)
+  const lignesDe = parCle(sources.lignes, (l) => l.facture_id)
+  const partsDe = parCle(partsLues, (p) => p.encaissement_id)
   for (const facture of factures) {
-    // Les avoirs de l'application : `facture_origine_id`, que seule leur validation pose — jamais un avoir repris.
-    const avoirs = validees.filter((a) => a.type === 'avoir' && a.facture_origine_id === facture.id && !estUneFactureReprise(a))
+    const avoirs = avoirsDe(facture.id)
     const reprise = estUneFactureReprise(facture) ? repriseDeLaVente(facture, validees, reprisesLues) : null
     const r = reprise === 'illisible'
       ? ecart('reprise_illisible')
       : uneFacture(
-        facture, avoirs, sources.lignes, encaissements.filter((e) => e.facture_id === facture.id), partsLues,
+        facture, avoirs, lignesDe, encaissementsDe(facture.id), partsDe,
         marqueDAcompte(facture, factures, sources.acomptes), reprise,
       )
     if ('ecart' in r) {

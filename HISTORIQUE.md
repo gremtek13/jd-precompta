@@ -56104,3 +56104,21 @@ retenue, mais rendant la leur à la page : la bascule des ventes (jugée par sa 
 telle quelle : la nature des recettes de l'onglet Accès (sa lecture à elle, sans retour à la page) — après elle, le geste suivant d'un autre
 onglet se refuse et relit. Tests : deux saisies de suite passent, une ligne changée entre-temps se refuse et se relit (Véhicules, TVA,
 statut, modèle, profession), chacun rouge avant sur le refus.
+### 30/11/2026 — CHARGE-Q2 (A) : LE LOT DE PERFORMANCE AVANT LES DONNÉES RÉELLES, MESURÉ PAR LE BANC DE CHARGE
+
+(Agent dev, sans base, aucune règle comptable touchée.) Le banc (`outils/charge/`) mesuré avant, profilé (`--cpu-prof`), remesuré
+après ; il lit désormais tous les mouvements du dossier avec les ventes, comme l'onglet Banque (il n'y mettait que les mouvements
+classés, et `ventesDuReleve` se mesurait sur un relevé vingt fois plus court). Cinq causes, corrigées sans changer un rendu :
+`calculerBalance` (que le bilan lit) et `defautsDeNumerotation` recopiaient la liste d'un compte, ou d'un journal, à chaque ligne
+(le carré de la banque) — complétées en place ; `ventesDuReleve` jugeait chaque mouvement sur tout le registre, il saute ceux
+qu'aucun encaissement ne cite et que leurs encaissements ne classent pas ; `ventesFacturees` filtrait, pour chaque facture, les
+avoirs, les encaissements, toutes les lignes et toutes les parts — un index par clé (`parCle`), même ordre, une copie pour
+`montantsDuDocument` ; `ordonnerLignes` (FEC) recomposait deux clés à chaque comparaison. `chargeEmpreintes.test.ts` relève
+cinq empreintes neuves sur quatre jeux TIRÉS de l'année (`tirage` : listes mélangées, encaissements coupés, avoirs, lignes en
+plus, une part retirée), égales à celles du code d'avant (4f0754d8) ; les mutations (ordre d'un groupe, élément perdu, garde du
+classement, mauvaise clé du tri) virent au rouge. Minimum de trois passes, machine très chargée, en ms (N / 2N) : balance 11,7 /
+39,9 → 0,9 / 1,2 ; bilan 13,3 / 38,5 → 2,6 / 4,8 ; ventes facturées 11,3 / 15,3 → 2,4 / 3,7 ; ventes du relevé 12,9 / 39,9 →
+5,2 / 12,9 ; états des ventes 16,4 / 38,2 → 13,6 / 28,7 ; contrôles de l'assurance maladie 16,3 / 49,8 → 9,4 / 21,9 ; Vue
+d'ensemble 95,8 / 253,8 → 70,7 / 139,5 ; préalables 109,3 / 238,8 → 84,8 / 169,5 ; FEC 79,8 → 74 à 2N (au bruit près). Restent,
+linéaires : l'analyse du brouillon (`tresorerieDesynchronisee`, pièce par pièce), la numérotation du FEC, la piste d'audit
+(`dateAParis` par ligne), `candidatsDeLaVente` (le reste de chaque facture sur tout le registre, 17 ms à 2N).

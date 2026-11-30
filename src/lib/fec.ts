@@ -228,9 +228,12 @@ function ordonnerLignes(lignes: LigneFec[]): LigneFec[] {
     const actuelle = premiere.get(cle)
     if (actuelle === undefined || l.ecriture.date < actuelle) premiere.set(cle, l.ecriture.date)
   }
+  // La première date de chaque ligne, lue une fois avant le tri (CHARGE-Q2, 30/11/2026) : le comparateur recomposait deux clés
+  // et les cherchait à chaque comparaison. Même comparateur sur les mêmes valeurs : le même ordre.
+  const premiereDe = new Map(lignes.map((l) => [l, premiere.get(`${l.journal}|${l.numero}`)!]))
   return [...lignes].sort((a, b) => {
-    const pa = premiere.get(`${a.journal}|${a.numero}`)!
-    const pb = premiere.get(`${b.journal}|${b.numero}`)!
+    const pa = premiereDe.get(a)!
+    const pb = premiereDe.get(b)!
     return pa.localeCompare(pb) || a.pieceDate.localeCompare(b.pieceDate) || a.journal.localeCompare(b.journal)
       || a.numero - b.numero || a.ecriture.date.localeCompare(b.ecriture.date)
       || (a.ecriture.sens === b.ecriture.sens ? 0 : a.ecriture.sens === 'debit' ? -1 : 1)
