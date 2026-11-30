@@ -87,7 +87,7 @@ const acces = (id: string, email: string): LigneAcces => ({
 describe('AccesTab — la case « Comptes »', () => {
   it('levé : la colonne lue, la quatrième case et sa phrase ; cocher passe par la forme à cinq, puis relit', async () => {
     faux.lignes = [acces('m1', 'client@exemple.fr')]
-    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" />)
+    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
     await screen.findByText('client@exemple.fr')
     expect(faux.colonnes.some((c) => c.includes('droit_comptes'))).toBe(true)
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toContain('Comptes')

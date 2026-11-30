@@ -104,7 +104,7 @@ const acces = (id: string, email: string): LigneAcces => ({
 describe('AccesTab — les trois cases de B1', () => {
   it('levé : les trois colonnes lues, les trois cases et leurs phrases ; cocher « Notes de frais » passe par la forme à huit, puis relit', async () => {
     faux.lignes = [acces('m1', 'client@exemple.fr')]
-    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" />)
+    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
     await screen.findByText('client@exemple.fr')
     expect(faux.colonnes.some((c) => ['droit_achats', 'droit_frais', 'droit_documents', 'droit_comptes'].every((n) => c.includes(n))))
       .toBe(true)
@@ -136,13 +136,13 @@ describe('AccesTab — les trois cases de B1', () => {
 
   it('la case « Documents » sous les deux états de sa migration : « ne change encore rien », puis ce qu’elle ouvre', async () => {
     faux.lignes = [acces('m1', 'client@exemple.fr')]
-    const baisse = render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" />)
+    const baisse = render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
     await screen.findByText('client@exemple.fr')
     expect(screen.getByText(ceQueDitLaCaseSansEffet('documents'))).toBeTruthy()
     expect(screen.queryByText(ceQueDitLaCaseDocuments())).toBeNull()
     baisse.unmount()
     drapeau.documents = true
-    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" />)
+    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
     await screen.findByText('client@exemple.fr')
     expect(screen.getByText(ceQueDitLaCaseDocuments())).toBeTruthy()
     expect(screen.queryByText(ceQueDitLaCaseSansEffet('documents'))).toBeNull()
@@ -152,13 +152,13 @@ describe('AccesTab — les trois cases de B1', () => {
 
   it('la case « Achats » sous les deux états de sa migration : « ne change encore rien », puis ce qu’elle ouvre', async () => {
     faux.lignes = [acces('m1', 'client@exemple.fr')]
-    const baisse = render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" />)
+    const baisse = render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
     await screen.findByText('client@exemple.fr')
     expect(screen.getByText(ceQueDitLaCaseSansEffet('achats'))).toBeTruthy()
     expect(screen.queryByText(ceQueDitLaCaseAchats())).toBeNull()
     baisse.unmount()
     drapeau.achats = true
-    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" />)
+    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
     await screen.findByText('client@exemple.fr')
     expect(screen.getByText(ceQueDitLaCaseAchats())).toBeTruthy()
     expect(screen.queryByText(ceQueDitLaCaseSansEffet('achats'))).toBeNull()

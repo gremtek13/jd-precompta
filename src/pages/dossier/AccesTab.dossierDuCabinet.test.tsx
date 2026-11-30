@@ -74,7 +74,7 @@ vi.mock('../../lib/supabase', () => {
   }
 })
 
-const monter = () => render(<AccesTab dossierId={D} dossierNom="Cabinet fictif" codeEmail="abc123" />)
+const monter = () => render(<AccesTab dossierId={D} dossierNom="Cabinet fictif" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
 const lue = (dossierActuel: string | null, dossierId = D): DesignationPourLesAcces => ({ etat: 'lue', dossierId, dossierActuel })
 const LIEN = 'Envoyer un lien de réinitialisation'
 

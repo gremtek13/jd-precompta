@@ -514,12 +514,12 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Préparées le 29/11/2026** : `version_tenue_par_la_base` (VERS-Q1 (A) : `updated_at` tenue par la base sur cinq tables,
   `lib/versionTenueParLaBase.ts`), en production depuis le 30/11/2026 (271, par l'outil), `VERSION_TENUE_PAR_LA_BASE_PREVUE` levé : retenue par
   la fiche d'une pièce, Financement, Banque et le formulaire des informations du dossier (une mise à jour, une insertion sans ligne lue,
-  VERS-Q3), et les gestes d'un champ sur `dossiers` et `vehicules`, la version rendue gardée (`LIGNE_ECRITE_ET_SA_VERSION`, VERS-Q2) ; `sauvegardes_telechargees`
+  VERS-Q3), et les gestes d'un champ sur `dossiers` et `vehicules`, la version rendue gardée (`LIGNE_ECRITE_ET_SA_VERSION`, VERS-Q2), la nature des recettes de l'onglet Accès comprise (VERS2-Q1 (A)) ; `sauvegardes_telechargees`
   (SAUVQ1-Q1 (A), `lib/sauvegardesTelechargees.ts`), en production depuis le 29/11/2026 (269, par l'outil), `SAUVEGARDES_TELECHARGEES_PREVUES`
   levé : la carte de la sauvegarde atteste chaque téléchargement, la confirmation d'une suppression rappelle la dernière gardée en base,
   la table hors de la sauvegarde d'un dossier ; `purges_de_minimisation` (RGPD5-Q1 et Q2 (A), `lib/purgesDeMinimisation.ts`), en
   production depuis le 29/11/2026 (270, collée), `PURGES_DE_MINIMISATION_PREVUES` levé : deux sections de l'onglet Informations
-  (`pages/dossier/PurgesDeMinimisation.tsx`), chacune sous son module, les empreintes sous la règle de la section de l'assurance maladie ;
+  (`pages/dossier/PurgesDeMinimisation.tsx`), chacune sous son module, les empreintes sous la règle de la section de l'assurance maladie ou dès qu'un import du facturé est lu (PURGE-Q1 (A)) ;
   `message_de_l_import_apres_la_purge` (RGPD5Q1-Q1 (A)), en production depuis le 30/11/2026 (272, par l'outil) : le refus d'un lot sous un
   import sans registre dit la restauration et la purge, `MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE` levé (le retrait d'un import purgé
   reste ouvert, RGPD5Q1Q1-Q1 (A)) ;

@@ -30,6 +30,8 @@ interface LigneDossier {
   // La version que la base tient (VERS-Q1) et la profession détectée : absentes des lignes d'essai d'avant.
   updated_at?: string
   code_naf?: string | null; libelle_naf?: string | null
+  // La nature des recettes que l'onglet Accès fixe (VERS2-Q1).
+  categorie_recettes_client?: string | null
 }
 
 const faux = vi.hoisted(() => ({
@@ -172,9 +174,9 @@ vi.mock('../lib/supabase', () => ({
           const ligne = faux.dossiers[id] as unknown as Record<string, unknown> | undefined
           if (!ligne || !egalites.every(([c, v]) => ligne[c] === v)) return { data: null, error: null }
           faux.versions += 1
-          const ecrite = { ...ligne, ...valeursMaj, updated_at: `2026-11-30T10:00:0${faux.versions}Z` }
+          const ecrite: Record<string, unknown> = { ...ligne, ...valeursMaj, updated_at: `2026-11-30T10:00:0${faux.versions}Z` }
           faux.dossiers[id] = ecrite as unknown as LigneDossier
-          return { data: { id, updated_at: ecrite.updated_at }, error: null }
+          return { data: { id, updated_at: ecrite.updated_at, categorie_recettes_client: ecrite.categorie_recettes_client ?? null }, error: null }
         },
         then: (suite: (r: unknown) => unknown) => {
           if (table === 'dossiers' && maj) {
@@ -515,6 +517,35 @@ vi.mock('./dossier/TvaTab', () => ({
     </>
   ),
 }))
+// L'ONGLET ACCÈS (VERS2-Q1, 30/11/2026) : doublé pour montrer ce qu'il REÇOIT de la page — la version du dossier lu — et rendre à la page ce
+// que la base a posé. Il écrit par la VRAIE `fixerLaNatureDesRecettes` (le faux client applique les filtres de version, comme la base), puis
+// rend sa réponse à la page comme l'onglet réel (AccesTab.caisse.test.tsx tient ce câblage-là).
+vi.mock('./dossier/AccesTab', async () => {
+  const { fixerLaNatureDesRecettes } = await import('../lib/natureDesRecettesLecture')
+  return {
+    default: ({ dossierId, versionDuDossier, onNatureUpdated, onDossierARelire }: {
+      dossierId: string
+      versionDuDossier: string | null
+      onNatureUpdated: (dossierEcrit: string, categorieId: string | null, version: string | null) => void
+      onDossierARelire: () => void
+    }) => (
+      <>
+        <p>Version du dossier (Accès) : {versionDuDossier}</p>
+        <button
+          onClick={async () => {
+            const ecrite = await fixerLaNatureDesRecettes(dossierId, 'honoraires', versionDuDossier)
+            if (ecrite.ecrite) {
+              onNatureUpdated(dossierId, ecrite.categorieId, ecrite.version)
+              if (ecrite.version === null) onDossierARelire()
+            } else if (ecrite.refus === null) onDossierARelire()
+          }}
+        >
+          Fixer la nature
+        </button>
+      </>
+    ),
+  }
+})
 vi.mock('./dossier/AssistantTab', () => ({
   default: ({ dossierId, dossierNom }: { dossierId: string; dossierNom: string | null }) => (
     <p>Assistant de {dossierNom} ({dossierId})</p>
@@ -948,6 +979,39 @@ describe('Page d’un dossier — la profession détectée retient la version du
     expect(faux.dossiers.d1.code_naf).toBeUndefined()
     expect(screen.getByText('Version du dossier : 2026-11-29T09:00:00Z')).toBeTruthy()
     alerte.mockRestore()
+  })
+})
+
+// LA NATURE DES RECETTES DE L'ONGLET ACCÈS RETIENT LA VERSION DU DOSSIER ET LA RENDRE À LA PAGE (VERS2-Q1 (A), 30/11/2026) : sans cela, le
+// geste suivant d'un autre onglet partait de la version d'avant et se refusait « changé depuis ».
+describe('Page d’un dossier — la nature des recettes de l’onglet Accès rend la version à la page', () => {
+  const fixer = () => screen.getByRole('button', { name: 'Fixer la nature' })
+  const detecter = () => screen.getByRole('button', { name: 'Détecter la profession (SIRET)' })
+
+  it('écrite à la version lue, la nature rend la version posée : le geste suivant d’un autre onglet passe du premier coup', async () => {
+    faux.dossiers.d1 = { ...faux.dossiers.d1, updated_at: '2026-11-29T08:00:00Z' }
+    await afficher('/dossiers/d1/acces')
+    expect(screen.getByText('Version du dossier (Accès) : 2026-11-29T08:00:00Z')).toBeTruthy()
+    await act(async () => { fireEvent.click(fixer()) })
+    expect(faux.filtresMaj).toEqual([['id', 'd1'], ['updated_at', '2026-11-29T08:00:00Z']])
+    expect(faux.dossiers.d1).toMatchObject({ categorie_recettes_client: 'honoraires', updated_at: '2026-11-30T10:00:01Z' })
+    expect(screen.getByText('Version du dossier (Accès) : 2026-11-30T10:00:01Z')).toBeTruthy()
+    // Le geste suivant, d'un autre onglet (la profession détectée, dans l'en-tête) : la version qu'il retient est celle que la nature a posée.
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    await act(async () => { fireEvent.click(detecter()) })
+    expect(alerte).not.toHaveBeenCalled()
+    expect(faux.filtresMaj).toEqual([['id', 'd1'], ['updated_at', '2026-11-30T10:00:01Z']])
+    expect(faux.dossiers.d1).toMatchObject({ code_naf: '86.23Z', categorie_recettes_client: 'honoraires', updated_at: '2026-11-30T10:00:02Z' })
+    alerte.mockRestore()
+  })
+
+  it('un dossier changé depuis sa lecture : la nature n’est pas écrite, et la page relit le dossier', async () => {
+    faux.dossiers.d1 = { ...faux.dossiers.d1, updated_at: '2026-11-29T08:00:00Z' }
+    await afficher('/dossiers/d1/acces')
+    faux.dossiers.d1 = { ...faux.dossiers.d1, updated_at: '2026-11-29T09:00:00Z' }
+    await act(async () => { fireEvent.click(fixer()) })
+    expect(faux.dossiers.d1.categorie_recettes_client).toBeUndefined()
+    expect(screen.getByText('Version du dossier (Accès) : 2026-11-29T09:00:00Z')).toBeTruthy()
   })
 })
 

@@ -13,7 +13,7 @@ const faux = vi.hoisted(() => ({
   sansFiltreOr: false,
   // L'écriture : ce qu'elle rend, et ce qu'on lui a demandé.
   ecritures: [] as { table: string; valeurs: unknown; filtres: string[]; colonnes: string }[],
-  reponseEcriture: { data: { categorie_recettes_client: 'honoraires' } as unknown, error: null as unknown },
+  reponseEcriture: { data: { categorie_recettes_client: 'honoraires', updated_at: 'v2' } as unknown, error: null as unknown },
   leveEcriture: null as unknown,
 }))
 
@@ -33,6 +33,7 @@ vi.mock('./supabase', async () => {
           select: (liste: string) => { colonnes = liste; return c },
           update: (v: unknown) => { valeurs = v; return c },
           eq: (colonne: string, valeur: unknown) => { predicats.push(predicatEq(colonne, valeur)); filtres.push(`${colonne}=${String(valeur)}`); return c },
+          is: (colonne: string, valeur: null) => { filtres.push(`${colonne} is ${String(valeur)}`); return c },
           or: (expression: string) => { if (!faux.sansFiltreOr) predicats.push(predicatOr(expression)); return c },
           order: () => c,
           range: (d: number, f: number) => { debut = d; fin = f; return c },
@@ -65,7 +66,7 @@ beforeEach(() => {
   faux.leveLecture = null
   faux.sansFiltreOr = false
   faux.ecritures = []
-  faux.reponseEcriture = { data: { categorie_recettes_client: 'honoraires' }, error: null }
+  faux.reponseEcriture = { data: { categorie_recettes_client: 'honoraires', updated_at: 'v2' }, error: null }
   faux.leveEcriture = null
 })
 
@@ -101,22 +102,28 @@ describe('lireLesCategoriesDeLaNature', () => {
 })
 
 describe('fixerLaNatureDesRecettes', () => {
-  it('écrit la colonne seule, sur le dossier demandé, et rend ce que la base a gardé', async () => {
-    expect(await fixerLaNatureDesRecettes('d1', 'honoraires')).toEqual({ ecrite: true, categorieId: 'honoraires' })
+  it('écrit la colonne seule, sur le dossier demandé, à la version lue, et rend ce que la base a gardé avec sa version', async () => {
+    expect(await fixerLaNatureDesRecettes('d1', 'honoraires', 'v1')).toEqual({ ecrite: true, categorieId: 'honoraires', version: 'v2' })
     expect(faux.ecritures).toEqual([{
-      table: 'dossiers', valeurs: { categorie_recettes_client: 'honoraires' }, filtres: ['id=d1'], colonnes: 'categorie_recettes_client',
+      table: 'dossiers', valeurs: { categorie_recettes_client: 'honoraires' }, filtres: ['id=d1', 'updated_at=v1'],
+      colonnes: 'categorie_recettes_client, updated_at',
     }])
-    faux.reponseEcriture = { data: { categorie_recettes_client: null }, error: null }
-    expect(await fixerLaNatureDesRecettes('d1', null)).toEqual({ ecrite: true, categorieId: null })
+    faux.reponseEcriture = { data: { categorie_recettes_client: null, updated_at: 'v3' }, error: null }
+    expect(await fixerLaNatureDesRecettes('d1', null, 'v2')).toEqual({ ecrite: true, categorieId: null, version: 'v3' })
   })
 
-  it('un refus de la base se dit par ses mots ; aucune ligne rendue n’est pas un succès ; une exception ne rejette pas', async () => {
+  it('une réponse sans version la rend nulle : la page relit le dossier plutôt que d’en garder une fausse', async () => {
+    faux.reponseEcriture = { data: { categorie_recettes_client: 'honoraires' }, error: null }
+    expect(await fixerLaNatureDesRecettes('d1', 'honoraires', 'v1')).toEqual({ ecrite: true, categorieId: 'honoraires', version: null })
+  })
+
+  it('un refus de la base se dit par ses mots ; aucune ligne rendue (refusée, ou changée depuis) n’est pas un succès ; une exception ne rejette pas', async () => {
     faux.reponseEcriture = { data: null, error: { message: 'La nature des recettes en espèces du client est une catégorie de produit…', code: '23514' } }
-    expect(await fixerLaNatureDesRecettes('d1', 'x')).toEqual({ ecrite: false, refus: 'La nature des recettes en espèces du client est une catégorie de produit…' })
+    expect(await fixerLaNatureDesRecettes('d1', 'x', 'v1')).toEqual({ ecrite: false, refus: 'La nature des recettes en espèces du client est une catégorie de produit…' })
     faux.reponseEcriture = { data: null, error: null }
-    expect(await fixerLaNatureDesRecettes('d1', 'honoraires')).toEqual({ ecrite: false, refus: null })
+    expect(await fixerLaNatureDesRecettes('d1', 'honoraires', 'v1')).toEqual({ ecrite: false, refus: null })
     faux.leveEcriture = new Error('Failed to fetch')
-    const rompue = await fixerLaNatureDesRecettes('d1', 'honoraires')
+    const rompue = await fixerLaNatureDesRecettes('d1', 'honoraires', 'v1')
     expect(rompue.ecrite).toBe(false)
   })
 })

@@ -27,6 +27,7 @@ import { aujourdHuiAParis } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
 import { PAIEMENTS_ASSURANCE_MALADIE_PREVUS } from '../../lib/paiementsAssuranceMaladie'
 import { importsDeLaLecture, phraseDeLaSectionAuCabinet, sectionAssuranceMaladie } from '../../lib/sectionAssuranceMaladie'
+import { useUnImportDuFacture } from '../../lib/lectureDuFactureAssuranceMaladie'
 import { useLesPaiementsAssuranceMaladie } from '../../lib/lecturePaiementsAssuranceMaladie'
 import ModeleDuCabinetDossierCarte from './ModeleDuCabinetDossierCarte'
 import { PurgeDesConversationsDeLAssistant, PurgeDesEmpreintesAssuranceMaladie } from './PurgesDeMinimisation'
@@ -129,6 +130,8 @@ export default function InformationsTab({
   const paiementsAssuranceMaladie = useLesPaiementsAssuranceMaladie(dossierId, 'cabinet')
   // Les modules du cabinet du dossier : les deux purges de minimisation sont des sections de leurs modules (RGPD5-Q1 et Q2).
   const { ouverts: modulesOuverts } = useModulesOuverts()
+  // PURGE-Q1 (A) : un import du facturé LU offre aussi la purge des empreintes, quel que soit le code NAF — jamais lu hors du module.
+  const importDuFactureLu = useUnImportDuFacture(dossierId, estOuvert('assurance_maladie', modulesOuverts))
   const departLu = depart?.etat === 'lue' && depart.dossierId === dossierId ? depart : null
   // LM1-Q1 (B) : le chef du cabinet supprime aussi le dossier du cabinet, ses factures avec lui ; la confirmation NOMME ces
   // factures (leur nombre et leurs numéros), lues en entier — sinon la suppression ne s'offre pas. Avant que la désignation
@@ -610,11 +613,13 @@ export default function InformationsTab({
     <CategoriesDuDossierCard dossierId={dossierId} plan={modele.plan} />
 
     {/* Les purges de minimisation (RGPD5-Q1 et Q2 (A)), au cabinet seul, avant le départ et la zone dangereuse : retirer ce
-        qui ne sert plus n'est pas supprimer le dossier. Les empreintes des lots là seulement où la section de l'assurance
-        maladie se montre (la règle de lib/sectionAssuranceMaladie.ts, celle de l'onglet Banque) ; les conversations sous le
-        module de l'assistant. */}
-    {PAIEMENTS_ASSURANCE_MALADIE_PREVUS && estOuvert('assurance_maladie', modulesOuverts)
-      && sectionAssuranceMaladie(dossierCodeNaf, importsDeLaLecture(paiementsAssuranceMaladie.lu, dossierId)).offerte
+        qui ne sert plus n'est pas supprimer le dossier. Les empreintes des lots là où la section de l'assurance maladie se montre
+        (la règle de lib/sectionAssuranceMaladie.ts, celle de l'onglet Banque) ET dès qu'un import du facturé du dossier est lu,
+        quel que soit le code NAF (PURGE-Q1 (A)) ; les conversations sous le module de l'assistant. */}
+    {estOuvert('assurance_maladie', modulesOuverts)
+      && ((PAIEMENTS_ASSURANCE_MALADIE_PREVUS
+        && sectionAssuranceMaladie(dossierCodeNaf, importsDeLaLecture(paiementsAssuranceMaladie.lu, dossierId)).offerte)
+        || importDuFactureLu)
       && <PurgeDesEmpreintesAssuranceMaladie key={`empreintes-${dossierId}`} dossierId={dossierId} />}
     {estOuvert('assistant', modulesOuverts) && <PurgeDesConversationsDeLAssistant key={`conversations-${dossierId}`} dossierId={dossierId} />}
 

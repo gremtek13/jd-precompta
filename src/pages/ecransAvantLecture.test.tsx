@@ -396,7 +396,7 @@ const ECRANS: Ecran[] = [
   { nom: 'RetourBanque', fichier: 'pages/RetourBanque.tsx', rendre: () => (
     <MemoryRouter initialEntries={['/retour-banque?code=code-fictif&state=etat-fictif']}><RetourBanque /></MemoryRouter>
   ) },
-  { nom: 'AccesTab', fichier: 'pages/dossier/AccesTab.tsx', rendre: () => <Dossier1><AccesTab dossierId="d1" dossierNom="Dossier fictif" codeEmail="abc123" /></Dossier1> },
+  { nom: 'AccesTab', fichier: 'pages/dossier/AccesTab.tsx', rendre: () => <Dossier1><AccesTab dossierId="d1" dossierNom="Dossier fictif" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} /></Dossier1> },
   { nom: 'AssistantTab', fichier: 'pages/dossier/AssistantTab.tsx', rendre: () => <Dossier1><AssistantTab dossierId="d1" dossierNom="Dossier fictif" onFermer={rien} /></Dossier1> },
   { nom: 'BalanceCard', fichier: 'pages/dossier/BalanceCard.tsx', rendre: () => <Dossier1><BalanceCard dossierId="d1" planLu={TRESORERIE} onPlanRelu={rien} /></Dossier1> },
   // La reprise qui propose le plan (PC6) : les catégories du dossier lues en entier avant toute proposition, donc tout geste.

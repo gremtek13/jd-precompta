@@ -120,19 +120,22 @@ const natureFaux = vi.hoisted(() => ({
   categories: [] as CategorieDeLaCaisse[],
   lecture: 'lues' as 'lues' | 'incompletes',
   ecritures: [] as (string | null)[],
+  // Les versions du dossier que l'écriture a reçues (VERS2-Q1), et ce que la page a reçu de l'onglet : la nature gardée et la version rendue.
+  versionsRetenues: [] as (string | null)[],
   porte: null as Promise<void> | null,
-  reponse: null as null | { ecrite: true; categorieId: string | null } | { ecrite: false; refus: string | null },
+  reponse: null as null | { ecrite: true; categorieId: string | null; version: string | null } | { ecrite: false; refus: string | null },
 }))
 vi.mock('../../lib/natureDesRecettesLecture', () => ({
   lireLesCategoriesDeLaNature: async (dossierId: string) => (natureFaux.lecture === 'lues'
     ? { dossierId, etat: 'lues', categories: natureFaux.categories }
     : { dossierId, etat: 'incompletes', motif: 'délai dépassé' }),
-  fixerLaNatureDesRecettes: async (_dossierId: string, categorieId: string | null) => {
+  fixerLaNatureDesRecettes: async (_dossierId: string, categorieId: string | null, version: string | null) => {
     natureFaux.ecritures.push(categorieId)
+    natureFaux.versionsRetenues.push(version)
     if (natureFaux.porte) await natureFaux.porte
     if (natureFaux.reponse) return natureFaux.reponse
     dossierFaux.nature = { etat: 'lue', categorieId }
-    return { ecrite: true, categorieId }
+    return { ecrite: true, categorieId, version: 'v2' }
   },
 }))
 
@@ -147,8 +150,20 @@ const HONORAIRES: CategorieDeLaCaisse = { id: 'honoraires', dossier_id: 'd1', li
 const FOURNITURES: CategorieDeLaCaisse = { id: 'fournitures', dossier_id: 'd1', libelle: 'Fournitures', compte_comptable: '606000' }
 const COMMUNE: CategorieDeLaCaisse = { id: 'commune', dossier_id: null, libelle: 'Produits divers', compte_comptable: '758000' }
 
+// Ce que la page reçoit de l'onglet (VERS2-Q1) : la nature écrite avec la version rendue, et les demandes de relecture du dossier.
+const page = vi.hoisted(() => ({
+  naturesRendues: [] as [string, string | null, string | null][],
+  relectures: 0,
+}))
+
 function monter() {
-  return render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" />)
+  return render(
+    <AccesTab
+      dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1"
+      onNatureUpdated={(dossier, categorieId, version) => { page.naturesRendues.push([dossier, categorieId, version]) }}
+      onDossierARelire={() => { page.relectures += 1 }}
+    />,
+  )
 }
 
 const caseDe = (droit: 'Ventes' | 'Banque' | 'Caisse', personne = 'client@exemple.fr') =>
@@ -180,6 +195,9 @@ beforeEach(() => {
   natureFaux.categories = [HONORAIRES, FOURNITURES, COMMUNE]
   natureFaux.lecture = 'lues'
   natureFaux.ecritures = []
+  natureFaux.versionsRetenues = []
+  page.naturesRendues = []
+  page.relectures = 0
   natureFaux.porte = null
   natureFaux.reponse = null
   window.confirm = () => true
@@ -444,6 +462,36 @@ describe('la nature des recettes du client, sous la liste', () => {
     expect(natureFaux.ecritures).toEqual(['honoraires'])
     expect(await screen.findByText(phraseDeLaNature({ etat: 'fixee', libelle: 'Honoraires' }))).toBeTruthy()
     expect(screen.getByRole('status').textContent).toBe('La nature des recettes du client est enregistrée.')
+  })
+
+  // VERS2-Q1 (A) : la version du dossier lu par la page part avec l'écriture ; celle que la base rend revient à la page, avec la
+  // nature gardée ; sans version rendue, ou sans ligne rendue, la page relit le dossier ; un refus de la base ne lui demande rien.
+  it('retient la version du dossier lu, rend à la page la nature gardée et la version posée', async () => {
+    monter()
+    fireEvent.change(await screen.findByLabelText(/^Nature/), { target: { value: 'honoraires' } })
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer la nature' }).click() })
+    expect(natureFaux.versionsRetenues).toEqual(['v1'])
+    expect(page.naturesRendues).toEqual([['d1', 'honoraires', 'v2']])
+    expect(page.relectures).toBe(0)
+  })
+
+  it('écrite sans version rendue : la page relit le dossier ; sans ligne rendue : de même ; refusée par la base : rien à relire', async () => {
+    monter()
+    fireEvent.change(await screen.findByLabelText(/^Nature/), { target: { value: 'honoraires' } })
+    natureFaux.reponse = { ecrite: true, categorieId: 'honoraires', version: null }
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer la nature' }).click() })
+    expect(page.naturesRendues).toEqual([['d1', 'honoraires', null]])
+    expect(page.relectures).toBe(1)
+    natureFaux.reponse = { ecrite: false, refus: null }
+    fireEvent.change(screen.getByLabelText(/^Nature/), { target: { value: 'honoraires' } })
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer la nature' }).click() })
+    expect(page.naturesRendues).toHaveLength(1)
+    expect(page.relectures).toBe(2)
+    natureFaux.reponse = { ecrite: false, refus: MOTS_DE_LA_CAISSE.nature_hors_produit.gabarit }
+    fireEvent.change(screen.getByLabelText(/^Nature/), { target: { value: 'honoraires' } })
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer la nature' }).click() })
+    expect(page.naturesRendues).toHaveLength(1)
+    expect(page.relectures).toBe(2)
   })
 
   it('un refus de la base se dit à ses mots ; aucune ligne rendue se dit aussi', async () => {
