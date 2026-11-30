@@ -56142,3 +56142,18 @@ PURGE-Q1 (A) : la purge des empreintes (Informations) se montre aussi dès qu'un
 Dérive : la forme du raccourci du README (agrégat sans saut de ligne final, `head -c -1`) est celle de toutes les valeurs relevées (170 à 269, et 272 sur la réplique) ; `98e4daae…` à 272
 était l'AUTRE forme (la boucle passée telle quelle à `md5sum`), qui donne `e0bc3dfd…` à 269. Le README garde la première (272 : `ffea50a5017bc7e927a8e38faf3483bf`), dit l'autre une fois, et l'entrée
 du 30/11/2026 qui attendait `98e4daae…` à 272 se lit avec cette ligne.
+### 30/11/2026 — LA RELECTURE ADVERSE DE CE QUI EST ENTRÉ EN PRODUCTION LES 29 ET 30/11/2026 (265 À 272)
+
+(Agent architecte ; aucune migration, aucun outil de la base ; une copie de `replique_272`, supprimée.) Sécurité : les six fonctions
+`security definer` neuves rejouées par impersonation (anonyme, client, membre non affecté, chef d'un autre cabinet) — refus partout,
+rien d'appris ; `tenir_la_version` ne gêne ni les gardes (deux seules comparent la ligne entière, `updated_at` à part), ni les
+fonctions qui écrivent ces tables, ni une mise à jour de masse (20 000 pièces : environ 14 µs de plus par ligne). Trois défauts
+d'ÉCRAN corrigés, chacun avec son test rouge avant : la carte Véhicules relisait la liste AUSSITÔT après l'échec d'une écriture de
+la file, avant la suivante — la carte montrait l'ancienne valeur d'une saisie pourtant écrite, et le succès de la suivante
+effaçait le refus (la relecture va au bout de la file, `relireApresLaFile` ; le refus ne s'efface qu'à un geste neuf) ; la
+confirmation de la suppression d'un dossier rappelait la dernière sauvegarde et la copie lues au MONTAGE (« aucune gardée en
+base » après une sauvegarde faite depuis, d'un autre onglet) — elles se relisent à l'ouverture ; la confirmation d'une purge
+nommait le compte du montage — il se relit avant elle. Pour le cabinet (fiches) : l'avenant qui AJOUTE un forfait ne peut le
+facturer sur une période qu'un autre forfait de la version d'avant couvre (essai sur la réplique : la paie neuve de mai refusée) ;
+le plafond de l'assistant n'est jugé qu'une fois par question (huit appels, et des questions parallèles, le dépassent) ; une
+sauvegarde non restaurable s'atteste comme une autre ; la purge ne prend pas le compte qu'elle a montré.

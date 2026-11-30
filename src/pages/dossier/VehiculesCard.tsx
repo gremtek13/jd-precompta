@@ -217,6 +217,8 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
     // Les valeurs LUES des colonnes écrites, prises avant l'affichage optimiste : celles que la base doit encore porter.
     const valeurs: Readonly<Record<string, unknown>> = Object.fromEntries(Object.entries(ligne))
     const lues = Object.fromEntries(colonnesDe(champs).map((c) => [c, valeurs[c]]))
+    // Un geste neuf efface le refus d'avant ; jamais le succès d'une écriture de la file, qui tairait le refus d'une autre.
+    setErreur(null)
     setVehicules((v) => v.map((x) => (x.id === id ? { ...x, ...champs } : x)))
     const suite = fileDesModifications.current.then(() => ecrireLaModification(id, champs, lues))
     fileDesModifications.current = suite
@@ -228,27 +230,33 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
   // (une écriture par champ quitté, une seule en vol : la file), et la valeur LUE de chaque colonne écrite est retenue, avec la
   // version du véhicule (30/11/2026) : une autre session qui l'a changé entre-temps fait refuser l'écriture, qui se dit et relit
   // la liste, au lieu de l'écraser. Elle ne rejette jamais : la file continue après un échec.
+  // La relecture d'après un échec, AU BOUT de la file (relecture adverse du 30/11/2026) : partie aussitôt, elle revenait avant
+  // les écritures encore en attente, et la carte montrait la valeur d'avant d'une saisie pourtant écrite ensuite — et la version
+  // relue, plus ancienne que celle que cette écriture rendait, pouvait la remplacer. Elle ne rejette jamais : la file continue.
+  function relireApresLaFile() {
+    fileDesModifications.current = fileDesModifications.current.then(() => charger()).catch(() => undefined)
+  }
+
   async function ecrireLaModification(id: string, champs: Partial<VehiculeDossier>, lues: Record<string, unknown>) {
     try {
       const { data: modifie, error } = await retenirLaVersionLue(
         supabase.from('vehicules').update(champs).eq('id', id),
         { ...lues, updated_at: versionsLues.current.get(id) ?? null }, colonnesRetenues('vehicules', colonnesDe(champs)),
       ).select(LIGNE_ECRITE_ET_SA_VERSION).maybeSingle()
-      if (error) { setErreur(messageErreur(error, 'Le véhicule n’a pas pu être modifié.')); void charger(); return }
+      if (error) { setErreur(messageErreur(error, 'Le véhicule n’a pas pu être modifié.')); relireApresLaFile(); return }
       if (!modifie) {
         setErreur('Le véhicule n’a pas été modifié : il a changé depuis sa lecture, la base ne l’a pas laissé écrire, ou il a été retiré. La liste est relue.')
-        void charger()
+        relireApresLaFile()
         return
       }
-      setErreur(null)
       const version = versionRendue(modifie)
       // Écrit, mais sans sa version rendue : la liste se relit, plutôt que de garder une version que la base a remplacée.
-      if (version === null) { void charger(); return }
+      if (version === null) { relireApresLaFile(); return }
       versionsLues.current.set(id, version)
       setVehicules((v) => v.map((x) => (x.id === id ? { ...x, updated_at: version } : x)))
     } catch (err) {
       setErreur(messageErreur(err, 'Le véhicule n’a pas pu être modifié.'))
-      void charger()
+      relireApresLaFile()
     }
   }
 

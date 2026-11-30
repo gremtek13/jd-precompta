@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PurgeDesConversationsDeLAssistant, PurgeDesEmpreintesAssuranceMaladie } from './PurgesDeMinimisation'
 import { confirmationDeLaPurge, type IssueDeLaPurge, type Purgeable, type QuoiPurger } from '../../lib/purgesDeMinimisation'
@@ -81,7 +81,7 @@ describe('la purge des empreintes des lots (RGPD5-Q1)', () => {
   })
 
   it('un compte non nul : la confirmation nomme ce qui part ; confirmée, la purge part, son issue se dit, le compte se relit', async () => {
-    faux.comptes = [{ etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 0 }]
+    faux.comptes = [{ etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 0 }]
     monter('empreintes')
     const bouton = await screen.findByRole('button', { name: 'Purger les empreintes' })
     expect(section('empreintes').getByText(/^2 empreinte\(s\) de lots de télétransmission peuvent être purgées/)).toBeTruthy()
@@ -90,14 +90,36 @@ describe('la purge des empreintes des lots (RGPD5-Q1)', () => {
     expect(String(confirmer.mock.calls[0][0])).toContain('ne se défait pas')
     expect(faux.purges).toEqual([['empreintes', 'd1']])
     expect(screen.getByRole('status').textContent).toBe('2 empreinte(s) de lots retirée(s).')
-    expect(faux.lectures).toHaveLength(2)
+    expect(faux.lectures).toHaveLength(3)
     expect(section('empreintes').getByText(/^Aucune empreinte de lot n’est à purger/)).toBeTruthy()
     expect(section('empreintes').queryByRole('button')).toBeNull()
   })
 
+  // Relecture adverse du 30/11/2026. Rouge avant : la confirmation nommait le compte lu au montage, peut-être la veille, et la
+  // purge, qui juge à l'horloge de la base, retirait davantage que ce qu'elle annonçait.
+  it('le compte se relit avant la confirmation : elle nomme le compte du moment, et un compte devenu nul ne demande rien', async () => {
+    faux.comptes = [{ etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 5 }, { etat: 'lu', nombre: 0 }]
+    faux.issue = { etat: 'faite', empreintes: 5 }
+    monter('empreintes')
+    const bouton = await screen.findByRole('button', { name: 'Purger les empreintes' })
+    await act(async () => { fireEvent.click(bouton) })
+    expect(confirmer).toHaveBeenCalledWith(confirmationDeLaPurge('empreintes', 5))
+    expect(faux.purges).toEqual([['empreintes', 'd1']])
+    cleanup()
+    confirmer.mockClear()
+    faux.purges = []
+    faux.comptes = [{ etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 0 }]
+    monter('empreintes')
+    const second = await screen.findByRole('button', { name: 'Purger les empreintes' })
+    await act(async () => { fireEvent.click(second) })
+    expect(confirmer).not.toHaveBeenCalled()
+    expect(faux.purges).toEqual([])
+    expect(section('empreintes').getByText(/^Aucune empreinte de lot n’est à purger/)).toBeTruthy()
+  })
+
   it('la confirmation refusée : rien ne part', async () => {
     confirmer.mockReturnValue(false)
-    faux.comptes = [{ etat: 'lu', nombre: 2 }]
+    faux.comptes = [{ etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 2 }]
     monter('empreintes')
     const bouton = await screen.findByRole('button', { name: 'Purger les empreintes' })
     await act(async () => { fireEvent.click(bouton) })
@@ -108,7 +130,7 @@ describe('la purge des empreintes des lots (RGPD5-Q1)', () => {
   it('deux clics du même rendu : une seule purge (le verrou)', async () => {
     let ouvrir: () => void = () => {}
     faux.porte = new Promise<void>((r) => { ouvrir = r })
-    faux.comptes = [{ etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 0 }]
+    faux.comptes = [{ etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 0 }]
     monter('empreintes')
     const bouton = await screen.findByRole('button', { name: 'Purger les empreintes' })
     await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
@@ -119,20 +141,20 @@ describe('la purge des empreintes des lots (RGPD5-Q1)', () => {
 
   it('un refus de la base se dit, en erreur, et le compte se relit', async () => {
     faux.issue = { etat: 'refusee', message: 'Accès refusé à ce dossier.' }
-    faux.comptes = [{ etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 2 }]
+    faux.comptes = [{ etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 2 }]
     monter('empreintes')
     const bouton = await screen.findByRole('button', { name: 'Purger les empreintes' })
     await act(async () => { fireEvent.click(bouton) })
     const statut = screen.getByRole('status')
     expect(statut.textContent).toBe('La purge n’a pas été faite : Accès refusé à ce dossier.')
     expect(statut.className).toBe('error-text')
-    expect(faux.lectures).toHaveLength(2)
+    expect(faux.lectures).toHaveLength(3)
   })
 })
 
 describe('la purge des conversations de l’assistant (RGPD5-Q2)', () => {
   it('lit son compte par sa fonction, nomme ce qui part et dit ce que la base a retiré', async () => {
-    faux.comptes = [{ etat: 'lu', nombre: 3 }, { etat: 'lu', nombre: 0 }]
+    faux.comptes = [{ etat: 'lu', nombre: 3 }, { etat: 'lu', nombre: 3 }, { etat: 'lu', nombre: 0 }]
     faux.issue = { etat: 'faite', conversations: 3, messages: 12 }
     monter('conversations')
     const bouton = await screen.findByRole('button', { name: 'Purger les conversations' })

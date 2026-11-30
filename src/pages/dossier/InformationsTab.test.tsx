@@ -450,6 +450,22 @@ describe('la zone dangereuse renvoie à la sauvegarde et à la copie des fichier
     expect((document.body.textContent ?? '').split('Dernière sauvegarde téléchargée : le 28/11/2026 à 00:30').length).toBeGreaterThanOrEqual(3)
   })
 
+  // Relecture adverse du 30/11/2026. Rouge avant : lue une seule fois au montage, la confirmation disait « aucune sauvegarde
+  // gardée en base » alors qu'une avait été téléchargée depuis, d'un autre onglet ou par un autre membre.
+  it('la confirmation relit la dernière sauvegarde et la copie : une sauvegarde faite depuis le montage se rappelle', async () => {
+    faux.copies = { lue: true, derniere: COPIE, derniereComplete: COPIE }
+    monter(undefined, { dossierCabinetId: 'cab-1' })
+    const rappels = await screen.findByTestId('rappel-avant-la-suppression')
+    await waitFor(() => expect(rappels.textContent).toContain(rappelDeLaSauvegarde(null, { etat: 'aucune' })))
+    // Un autre onglet télécharge une sauvegarde, attestée en base.
+    faux.derniereSauvegarde = { etat: 'lue', faiteLe: '2026-11-29T09:00:00Z', nbLignes: 7 }
+    await act(async () => { screen.getByRole('button', { name: /Supprimer ce dossier définitivement/ }).click() })
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Dernière sauvegarde téléchargée : le 29/11/2026 à 10:00 (7 lignes).'))
+    expect(document.body.textContent ?? '').not.toContain('Aucune sauvegarde de ce dossier n’est gardée en base')
+    expect(faux.sauvegardesLues).toEqual(['d1', 'd1'])
+    expect(faux.copiesLues).toEqual(['cab-1', 'cab-1'])
+  })
+
   it('la dernière sauvegarde illisible se dit, jamais « aucune »', async () => {
     faux.derniereSauvegarde = { etat: 'illisible', message: 'lecture refusée' }
     monter(undefined, { dossierCabinetId: 'cab-1' })
