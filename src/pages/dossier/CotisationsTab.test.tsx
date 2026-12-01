@@ -49,6 +49,8 @@ const faux = vi.hoisted(() => ({
   erreurInsertion: null as { message: string; code?: string } | null,
   // Les fichiers retirés du stockage : un dépôt dont la base refuse la ligne retire son fichier (relecture du 28/11/2026).
   retraits: [] as string[][],
+  // Le stockage rend une liste vide, sans erreur, au retrait : il ne retire rien (DEPOT-EDGE-Q1).
+  retraitSansEffet: false,
   // Les fichiers envoyés au stockage, et les lectures d'avis demandées : un double dépôt en ferait deux de chaque, la
   // seconde lecture FACTURÉE.
   envois: [] as string[],
@@ -163,7 +165,11 @@ vi.mock('../../lib/supabase', async () => {
             faux.typesEnvoyes.push(corps?.type ?? '(aucun corps)')
             return (faux.porteEnvoi ?? Promise.resolve()).then(() => ({ error: faux.erreurEnvoi }))
           },
-          remove: (chemins: string[]) => { faux.retraits.push(chemins); return Promise.resolve({ error: null }) },
+          // Comme le stockage : les objets retirés, sous leur nom entier (lib/retraitDuDepot.ts lit cette liste).
+          remove: (chemins: string[]) => {
+            faux.retraits.push(chemins)
+            return Promise.resolve({ data: faux.retraitSansEffet ? [] : chemins.map((name) => ({ name })), error: null })
+          },
         }),
       },
     },
@@ -239,6 +245,7 @@ beforeEach(() => {
   faux.porteInsertion = null
   faux.erreurInsertion = null
   faux.retraits = []
+  faux.retraitSansEffet = false
   faux.envois = []
   faux.typesEnvoyes = []
   faux.porteEnvoi = null
@@ -1037,10 +1044,28 @@ describe('CotisationsTab — les bornes du seau', () => {
     expect(faux.retraits).toEqual([[faux.envois[0]]])
     expect(faux.envois[0]).toMatch(/^dossier-de-test\/documents\//)
 
+    // Retiré, vérifié : l'erreur ne dit aucun fichier resté (DEPOT-EDGE-Q1).
+    expect(document.querySelector('.error-text')?.textContent).toMatch(/permission denied/)
+    expect(document.querySelector('.error-text')?.textContent).not.toMatch(/retiré/)
+
     faux.erreurInsertion = { code: '', message: 'TypeError: Failed to fetch' }
     await act(async () => { fireEvent.change(champDeDepot(), { target: { files: [new File(['jpeg2'], 'avis2.jpg', { type: '' })] } }) })
     expect(faux.envois).toHaveLength(2)
     expect(faux.retraits).toHaveLength(1)
+    expect(document.querySelector('.error-text')?.textContent)
+      .toMatch(/Failed to fetch\. Faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré\.$/)
+  })
+
+  // DEPOT-EDGE-Q1 (A), 01/12/2026 : le retrait se VÉRIFIE sur ce que le stockage rend retiré ; un fichier resté se dit.
+  it('la base refuse la ligne de l’avis et le stockage ne retire rien : l’erreur dit le fichier resté', async () => {
+    faux.erreurInsertion = { code: '42501', message: 'permission denied' }
+    faux.retraitSansEffet = true
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    await act(async () => { fireEvent.change(champDeDepot(), { target: { files: [new File(['jpeg'], 'avis.jpg', { type: '' })] } }) })
+    expect(faux.retraits).toEqual([[faux.envois[0]]])
+    expect(document.querySelector('.error-text')?.textContent)
+      .toBe('permission denied. Le fichier envoyé n’a pas pu être retiré : il reste dans le dossier, sans pièce ni document qui le désigne.')
   })
 
   it('un avis dans les bornes part sous le type décidé', async () => {

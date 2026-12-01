@@ -49,6 +49,8 @@ const faux = vi.hoisted(() => ({
   cheminsSignes: [] as string[],
   urlSignee: false,
   retraits: [] as string[][],
+  // Le stockage rend une liste vide, sans erreur, au retrait : il ne retire rien (DEPOT-EDGE-Q1).
+  retraitSansEffet: false,
   // Les lectures automatiques demandées — chacune FACTURÉE (OCR puis citation) —, la porte qui retient leur réponse, et
   // l'échec qu'un test peut leur faire rendre.
   extractions: 0,
@@ -154,9 +156,10 @@ vi.mock('../../lib/supabase', () => ({
             ? { data: { signedUrl: `https://stockage.exemple/${chemin}` }, error: null }
             : { data: null, error: { message: 'non utilisé' } })
         },
+        // Comme le stockage : les objets retirés, sous leur nom entier (lib/retraitDuDepot.ts lit cette liste).
         remove: (chemins: string[]) => {
           faux.retraits.push(chemins)
-          return Promise.resolve({ error: null })
+          return Promise.resolve({ data: faux.retraitSansEffet ? [] : chemins.map((name) => ({ name })), error: null })
         },
       }),
     },
@@ -193,6 +196,7 @@ vi.mock('../../lib/extraction', () => ({
 }))
 
 function monter() {
+  faux.retraitSansEffet = false
   faux.inserts = []
   faux.uploads = []
   faux.typesDeposes = []
@@ -295,11 +299,27 @@ describe('FichePiece — le verrou d’enregistrement d’une pièce', () => {
     expect(faux.retraits).toEqual([[faux.uploads[0]]])
     expect(faux.uploads[0]).toMatch(/^d1\//)
 
-    // Le second essai : une coupure (le client rend un code vide). Rien n'est retiré.
+    // Retiré, vérifié : l'erreur ne dit aucun fichier resté (DEPOT-EDGE-Q1).
+    expect(document.querySelector('.error-text')?.textContent ?? screen.getByText(/Refusée par la policy/).textContent).not.toMatch(/retiré/)
+
+    // Le second essai : une coupure (le client rend un code vide). Rien n'est retiré, et l'erreur le dit.
     await act(async () => { screen.getByRole('button', { name: 'Valider' }).click() })
     await act(async () => { faux.resoudreInsert?.({ error: { code: '', message: 'TypeError: Failed to fetch' } }) })
     expect(faux.uploads).toHaveLength(2)
     expect(faux.retraits).toHaveLength(1)
+    expect(screen.getByText(/Failed to fetch/).textContent).toMatch(/Faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré\.$/)
+  })
+
+  // DEPOT-EDGE-Q1 (A), 01/12/2026 : le retrait se VÉRIFIE sur ce que le stockage rend retiré ; un fichier resté se dit.
+  it('la base refuse la ligne et le stockage ne retire rien : l’erreur dit le fichier resté', async () => {
+    faux.retraits = []
+    const bouton = monter()
+    faux.retraitSansEffet = true
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudreInsert?.({ error: { code: '42501', message: 'Refusée par la policy' } }) })
+    expect(faux.retraits).toEqual([[faux.uploads[0]]])
+    expect(screen.getByText(/Refusée par la policy/).textContent)
+      .toMatch(/Le fichier envoyé n’a pas pu être retiré : il reste dans le dossier, sans pièce ni document qui le désigne\.$/)
   })
 
   // Le second chemin d'enregistrement de la même fiche, et il porte le MÊME verrou — un test qui

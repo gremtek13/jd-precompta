@@ -1482,7 +1482,8 @@ describe('plateforme-agreee — le câblage du gestionnaire', () => {
     for (const j of journaux) {
       const inserees = expressionsInserees(j).map((e) => e.replace(/\b\w+(\.\w+)*\.length\b/g, ''))
       for (const expression of inserees) {
-        expect(expression, j).toMatch(/^\s*(action|[\w.]*statut|[\w.]*etat|document|recherche\.pages|\(e as \{ name\?: unknown \}\)\?\.name \?\? "\?"|Object\.values\(recherche\.ecartes\)\.reduce\(\(a, b\) => a \+ b, 0\)|recherche\.complete \? "complet" : "incomplet"|compte\.(?:pages|gardes|dejaLus|ecartes|echecs|codes|enAttente|reportes)|releve\.complete \? "complet" : "incomplet")?\s*$/)
+        // `restes` : le nombre de fichiers déposés que le stockage n'a pas rendus retirés (DEPOT-EDGE-Q1), un compte.
+        expect(expression, j).toMatch(/^\s*(action|restes|[\w.]*statut|[\w.]*etat|document|recherche\.pages|\(e as \{ name\?: unknown \}\)\?\.name \?\? "\?"|Object\.values\(recherche\.ecartes\)\.reduce\(\(a, b\) => a \+ b, 0\)|recherche\.complete \? "complet" : "incomplet"|compte\.(?:pages|gardes|dejaLus|ecartes|echecs|codes|enAttente|reportes)|releve\.complete \? "complet" : "incomplet")?\s*$/)
       }
       const horsTexte = j.slice(j.indexOf('(') + 1, -1).replace(/`(?:\\.|\$\{[^}]*(?:\{[^}]*\}[^}]*)*\}|[^`\\])*`|"(?:\\.|[^"\\])*"/g, '')
       expect(horsTexte.replace(/[\s+]/g, ''), j).toBe('')

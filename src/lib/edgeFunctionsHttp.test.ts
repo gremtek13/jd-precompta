@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
-  CONTRATS, DEFAUTS_CONNUS, jugerScenario, LECTURES_AU_BORD, LECTURES_AU_PLAFOND, LECTURES_DES_TROIS_SOURCES, LECTURES_HORS_DU_COMPTE,
+  CONTRATS, DEFAUTS_CONNUS, RECEPTION_AU_RETRAIT_SANS_EFFET, RECEPTION_REFUSEE_PAR_LA_BASE, RECEPTION_SANS_REPONSE_DE_LA_BASE,
+  SCENARIOS_RECEPTION_SOUS_L_AUTEUR, jugerScenario, LECTURES_AU_BORD, LECTURES_AU_PLAFOND, LECTURES_DES_TROIS_SOURCES, LECTURES_HORS_DU_COMPTE,
   LECTURES_ILLISIBLES, type ContratFonction, type Contexte,
 } from '../test/contratsFonctions'
 import { CLE_PUBLIABLE, URL_PROJET, muter, prechauffer, slugsDesFonctions, sourceDe } from '../test/fonctionsEdge'
@@ -1106,17 +1107,16 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'receive-email', quoi: 'l’insertion refusée, sans trace',
     remplacements: [[
-      '        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n        continue\n      }\n\n      // PIECE-Q1 (A)',
-      '        continue\n      }\n\n      // PIECE-Q1 (A)',
+      '        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n        continue\n      }\n      fichierSansLigne = false\n',
+      '        continue\n      }\n      fichierSansLigne = false\n',
     ]],
     scenario: 'l’insertion de la pièce tombe : le fichier déposé est retiré du stockage, et le dépôt échoué se consigne avec son poids',
   },
   {
     slug: 'receive-email', quoi: 'l’exception, sans trace',
     remplacements: [[
-      '      console.error("Erreur traitement pièce jointe:", fichier.id, err)\n'
-      + '      await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n',
-      '      console.error("Erreur traitement pièce jointe:", fichier.id, err)\n',
+      '      }\n      await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n    }\n  }\n',
+      '      }\n    }\n  }\n',
     ]],
     scenario: 'une exception après la lecture (l’insertion lève) : le dépôt échoué se consigne avec le poids lu',
   },
@@ -1155,8 +1155,40 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   },
   {
     slug: 'receive-email', quoi: 'le chemin du fichier orphelin, nom compris, rendu au journal',
-    remplacements: [['stockage : ${dossier.id}/${horodatage}-… (${erreurRetrait.message})', 'stockage : ${path} (${erreurRetrait.message})']],
+    remplacements: [['(retrait ${resultat}) : pièce jointe ${fichier.id}', '(retrait ${resultat}) : ${path}']],
     scenario: 'l’insertion refusée avec le détail de la ligne, et le fichier qui ne se retire pas : le dépôt échoué se consigne, et le journal ne porte ni le nom ni les valeurs lues',
+  },
+  // DEPOT-EDGE-Q1 (A), 01/12/2026 : le retrait sur un refus rendu seulement, vérifié, ce qui reste compté.
+  {
+    slug: 'receive-email', quoi: 'le fichier retiré sur toute erreur, coupure comprise',
+    remplacements: [['        if (refusRenduParLaBase(insertError)) {\n', '        if (insertError) {\n']],
+    scenario: 'l’insertion sans réponse de la base (une coupure, un code vide) : le fichier n’est pas retiré, il se compte, et la pièce jointe se consigne',
+  },
+  {
+    slug: 'receive-email', quoi: 'le fichier laissé sans réponse de la base, non compté',
+    remplacements: [[
+      '          console.error(`[receive-email] 1 fichier laissé dans le stockage, l\'insertion sans réponse de la base (la pièce peut-être écrite) : pièce jointe ${fichier.id}`)\n',
+      '',
+    ]],
+    scenario: 'l’insertion sans réponse de la base (une coupure, un code vide) : le fichier n’est pas retiré, il se compte, et la pièce jointe se consigne',
+  },
+  {
+    slug: 'receive-email', quoi: 'le retrait supposé fait, sans lire ce que le stockage rend',
+    remplacements: [['    return cheminsRetires([chemin], nomsRendusRetires(data)).length === 1 ? "retire" : "sans effet"\n', '    return "retire"\n']],
+    scenario: 'l’insertion refusée, et le stockage qui ne retire rien (une liste vide, sans erreur) : le fichier se compte',
+  },
+  {
+    slug: 'receive-email', quoi: 'la pièce jointe d’une insertion sans réponse non consignée',
+    remplacements: [[
+      '        fichierSansLigne = false\n        // La pièce jointe se consigne en dépôt échoué dans les deux cas',
+      '        fichierSansLigne = false\n        if (!refusRenduParLaBase(insertError)) continue\n        // La pièce jointe se consigne en dépôt échoué dans les deux cas',
+    ]],
+    scenario: 'l’insertion sans réponse de la base (une coupure, un code vide) : le fichier n’est pas retiré, il se compte, et la pièce jointe se consigne',
+  },
+  {
+    slug: 'receive-email', quoi: 'le fichier d’une insertion interrompue, non compté',
+    remplacements: [['      if (fichierSansLigne) {\n', '      if (false) {\n']],
+    scenario: 'une exception après la lecture (l’insertion lève) : le dépôt échoué se consigne avec le poids lu',
   },
   {
     slug: 'receive-email', quoi: 'le refus de la trace qui lève et arrête la boucle',
@@ -1367,6 +1399,44 @@ describe.each(DEFAUTS_PLANTES.map((d) => [`${d.slug} : ${d.quoi}`, d] as const))
 
   it('les juges le voient — et ne voient rien sur la vraie source', async () => {
     const scenario = contrat.scenarios.find((s) => s.nom === defaut.scenario)
+    expect(scenario, `scénario « ${defaut.scenario} » introuvable`).toBeDefined()
+    expect(await jugerScenario(contrat, scenario!, contexte)).toEqual([])
+    const fautes = await jugerScenario(contrat, scenario!, contexte, mutee)
+    expect(fautes.length, 'le défaut planté est passé inaperçu').toBeGreaterThan(0)
+  })
+})
+
+// DEPOT-EDGE-Q1 (A), 01/12/2026 : les défauts plantés de `recevoir_achat` (plateforme-agreee), dont les scénarios se jouent
+// sous l'auteur de la connexion (SCENARIOS_RECEPTION_SOUS_L_AUTEUR, auteurDesConnexionsHttp.test.ts).
+const DEFAUTS_DE_LA_RECEPTION: readonly { quoi: string; remplacements: [string, string][]; scenario: string }[] = [
+  {
+    quoi: 'les fichiers retirés sur toute erreur, coupure comprise',
+    remplacements: [['    if (!refusRenduParLaBase(erreurPiece)) {\n', '    if (false) {\n']],
+    scenario: RECEPTION_SANS_REPONSE_DE_LA_BASE,
+  },
+  {
+    quoi: 'le retrait supposé fait, sans lire ce que le stockage rend',
+    remplacements: [['    retires = error ? [] : cheminsRetires(chemins, nomsRendusRetires(data))\n', '    retires = error ? [] : chemins\n']],
+    scenario: RECEPTION_AU_RETRAIT_SANS_EFFET,
+  },
+  {
+    quoi: 'les fichiers d’une pièce refusée laissés au stockage',
+    remplacements: [['    const restes = await retirerDeposes(c.admin, fichiers)\n', '    const restes = 0\n']],
+    scenario: RECEPTION_REFUSEE_PAR_LA_BASE,
+  },
+]
+
+describe.each(DEFAUTS_DE_LA_RECEPTION.map((d) => [d.quoi, d] as const))('défaut planté — plateforme-agreee : %s', (_nom, defaut) => {
+  const contrat = CONTRATS.find((c) => c.slug === 'plateforme-agreee')!
+  let mutee = ''
+  beforeAll(() => {
+    mutee = muter(sourceDe('plateforme-agreee'), defaut.remplacements)
+    prechauffer(sourceDe('plateforme-agreee'))
+    prechauffer(mutee)
+  })
+
+  it('les juges le voient — et ne voient rien sur la vraie source', async () => {
+    const scenario = SCENARIOS_RECEPTION_SOUS_L_AUTEUR.find((s) => s.nom === defaut.scenario)
     expect(scenario, `scénario « ${defaut.scenario} » introuvable`).toBeDefined()
     expect(await jugerScenario(contrat, scenario!, contexte)).toEqual([])
     const fautes = await jugerScenario(contrat, scenario!, contexte, mutee)
