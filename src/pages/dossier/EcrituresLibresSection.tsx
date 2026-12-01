@@ -53,6 +53,9 @@ import type { Categorie, Piece } from '../../lib/types'
 //   contre-passation rendrait négative se dit avant le clic, en avertissement (REPBASE2-Q1 (A), `CaseNegativeDeLaContrePassation`) ; le geste passe par `contre_passer_ecriture_libre` seule, sous son verrou `useRef`,
 //   relâché après la relecture. Une contre-passation ne se modifie pas : ouverte, elle se retire (l'écriture d'origine redevient à
 //   contre-passer) ; la liste dit qui contre-passe qui.
+// Les refus de la date d'une contre-passation : sous eux, la case négative ne se dit pas (relecture adverse du 01/12/2026).
+const DATE_REFUSEE: ReadonlySet<string> = new Set(['dateIllisible', 'dateFigee', 'avantLOuverture', 'dateAVenir'])
+
 export default function EcrituresLibresSection({
   dossierId, annee, mode, lecture, frontiere, ouverture, categories, pieces, piecesIncompletes, relecture, relire, reglagesDeLa2035,
 }: {
@@ -478,7 +481,8 @@ export default function EcrituresLibresSection({
           )}
           {/* La case que « les postes de l'écriture d'origine » rendraient négative : un avertissement, jamais un refus (REPBASE2-Q1). */}
           {mode === 'tresorerie' && porteUnPoste(visee) && (
-            <CaseNegativeDeLaContrePassation dossierId={dossierId} reglages={reglagesDeLa2035} ecriture={visee} saisie={contrePassation.saisie} />
+            <CaseNegativeDeLaContrePassation dossierId={dossierId} reglages={reglagesDeLa2035} ecriture={visee} saisie={contrePassation.saisie}
+              dateRefusee={refusDeLaSaisie.some((r) => DATE_REFUSEE.has(r.cle))} />
           )}
           {refusDeLaSaisie.map((r) => <p key={r.cle} className="error-text">{r.message}</p>)}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>

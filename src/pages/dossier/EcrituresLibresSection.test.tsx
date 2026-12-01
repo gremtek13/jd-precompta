@@ -579,3 +579,35 @@ describe('EcrituresLibresSection — la case négative de la contre-passation (R
     expect(screen.queryByText(/rend négative/)).toBeNull()
   })
 })
+
+// Relecture adverse du 01/12/2026 : une date saisie dans l'exercice validé est refusée avant le clic ; l'avertissement ne doit pas
+// promettre, en face du refus, que la carte « Case négative » « retiendra la validation » d'un exercice déjà validé.
+describe('EcrituresLibresSection — la case négative ne se dit pas d’une date que la contre-passation refuse', () => {
+  it('date dans l’exercice validé : le refus seul, aucun avertissement sur la 2035 de cet exercice', () => {
+    faux.contrePassation = true
+    const ACHAT: EcritureLibreDeLEtat = {
+      ...ECRITURE, id: 'a1', libelle: 'Achat fictif',
+      lignes: [
+        { compte: '606100', sens: 'debit', centimes: 5000, poste_2035: 'Achats', compte_lib: null },
+        { compte: '108000', sens: 'credit', centimes: 5000, poste_2035: null, compte_lib: null },
+      ],
+    }
+    faux.la2035 = {
+      etat: 'lue',
+      declarationDe: (annee, enPlus) => calculerDeclaration2035(
+        annee, [], [], [], [], [], false, paiementsDesPieces([], [], [], []), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'),
+        { etat: 'sans_bascule' }, CAISSE_ABSENTE, avecDesEcrituresLibresEnPlus({ etat: 'lues', ecritures: [], auteurs: new Map() }, enPlus)),
+    }
+    render(
+      <EcrituresLibresSection dossierId="d1" annee={2025} mode="tresorerie" lecture={{ ...LUES, ecritures: [ACHAT] }} frontiere="2025-12-31"
+        ouverture={null} categories={[]} pieces={[]} piecesIncompletes={null} relecture={false} relire={relire} reglagesDeLa2035={REGLAGES} />,
+    )
+    fireEvent.click(screen.getByText('Contre-passer'))
+    fireEvent.change(screen.getByLabelText(/^Motif de la contre-passation/), { target: { value: 'Elle était fausse.' } })
+    fireEvent.click(screen.getByLabelText(/Les postes de l’écriture d’origine/))
+    expect(screen.getByText(/rend négative une case de la 2035 de 2026/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Date de la contre-passation'), { target: { value: '2025-12-31' } })
+    expect(screen.queryByText(/retiendra la validation de 2025/)).toBeNull()
+    expect(screen.queryByText(/de la 2035 de 2025/)).toBeNull()
+  })
+})
