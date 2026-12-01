@@ -414,10 +414,17 @@ l'inventaire de 273 et la laisse se réappliquer. Récit : HISTORIQUE.md, « 01/
 
 | Préparée | Décision | md5 (sans saut final) | Caractères | Voie | Inventaire après elle seule | Essai (réplique) |
 |---|---|---|---|---|---|---|
-| `20261201143000_orphelin_du_depot_du_client` | DEPOT-CLIENT-Q1 (A) ; sa mise en production attend **DEPOT-CLIENT-migration** | `46c486527eadd227f74d7e836e22f338` | 21 732 | à coller (`for delete`) | 3 639 `fb92ae67…` (deux objets de plus : `fichier_designe`, la policy) ; dérive 274 `67d9e1a7…` sous sa version | `depotOrphelinDuClient.sql` 37 (29 contrôles, 8 mutations) |
+| `20261201143000_orphelin_du_depot_du_client` — **en production le 01/12/2026 (276)**, collée, sous sa version | DEPOT-CLIENT-Q1 (A) ; DEPOT-CLIENT-migration (A), le 01/12/2026 | `46c486527eadd227f74d7e836e22f338` | 21 732 | à coller (`for delete`) | 3 639 `fb92ae67…` (deux objets de plus : `fichier_designe`, la policy) ; dérive 274 `67d9e1a7…` sous sa version | `depotOrphelinDuClient.sql` 37 (29 contrôles, 8 mutations) |
 
 Son retour : `retour/20261201143100_…` (`1cf5bb51c42a833bc692618ef4be8582`, à coller : il retire la policy et la fonction). Aucun
 drapeau : l'écran du client (`lib/depot.ts`) lit déjà ce que le stockage a retiré et dit le fichier resté, avec ou sans elle.
+Collée par le cabinet le 01/12/2026 (276, DEPOT-CLIENT-migration (A)) sous sa version `20261201143000` : texte inchangé, rangée dans
+`supabase/schema/` ; le corps de `fichier_designe` en production `37dd5e62…`, la policy posée. Dérive 276 `9f9e1a4b…`, socle 85
+`5e5d02c4…` (inchangé), inventaire 3 642 `fde6e373…` (3 640 + la fonction et la policy), égaux sur une copie de `replique_275`
+portée à 276 (`replique_276`, gardée) ; `signature.sql` (fonctions 446, une de plus ; les huit autres familles inchangées),
+`depotOrphelinDuClient.sql` 29 justes et 8 mutations sur 8 (en une transaction, `-1`), `rls.sql` 308 · 1 397 · 0 · 184 sur 184 ·
+13 EN ATTENTE (le bloc OD jugé), `restauration.sql` IDENTIQUE. Reste l'essai manuel du retrait par l'API (RGPD.md §8.6). Le reste du
+tableau : 18 préparées.
 ## Ajout du 01/12/2026 : ODA-Q1, une transmission d'ailleurs se dit introuvable
 
 ODA-Q1 (A), sur la recommandation, en autonomie (le cabinet l'a demandé le 30/11/2026) ; à appliquer sur son accord (la fiche

@@ -56464,3 +56464,16 @@ suivante reconnaît une pièce écrite à son flux ou à son empreinte). En pass
 une écriture jamais partie, retire aussi) et `CotisationsTab` vérifient le retrait et disent le fichier resté ou l'issue incertaine
 (`fichierLaisseAuCabinet`). Le faux stockage du harnais rend les seuls objets retirés (`retraitsSansEffet`) ; cinq scénarios neufs, huit
 défauts plantés qui mordent ; `DEFAUTS_CONNUS` vide ; `tsc -p tsconfig.edge.json` aux mêmes 33 lignes. Reste : les deux déploiements.
+
+### 01/12/2026 — DEPOT-CLIENT-Q1 EN PRODUCTION (276)
+
+(Agent architecte, le rangement après le collage ; aucun outil de la base.) `orphelin_du_depot_du_client` (276, collée par le cabinet le
+01/12/2026 sur DEPOT-CLIENT-migration (A), sous sa version `20261201143000`, `46c48652…` sans le saut final ; la policy
+`pieces_storage_orphelin_du_deposant` posée, `fichier_designe` au corps `37dd5e62…`) entre dans l'export, texte inchangé ; son retour
+reste dans `supabase/preparees/retour/`. **Le doute levé** : la préparée supposait que le stockage note le déposant ; relevé en
+production par la session, 137 objets du seau `pieces` sur 146 portent un `owner_id`, les 9 autres déposés sous la clé de service
+(réception par e-mail ou par la plateforme), que la policy n'ouvre à personne. Planchers : 18 préparées, 34 blocs, l'export à 276.
+Copie de `replique_275` portée à 276 (gardée : `replique_276` ; `replique_274` supprimée) : dérive 276 `9f9e1a4b…`, socle 85
+`5e5d02c4…`, inventaire 3 642 `fde6e373…`, base et fichiers égaux ; `signature.sql` fonctions et droits 446 (une de plus), le reste
+inchangé ; `depotOrphelinDuClient.sql` 29 justes et 8 mutations sur 8 (en une transaction, `-1`), `rls.sql` 308 · 1 397 · 0 · 184
+sur 184 · 13 EN ATTENTE (le bloc OD jugé), `restauration.sql` IDENTIQUE. Restent le bloc OD rejoué en production et l'essai manuel.

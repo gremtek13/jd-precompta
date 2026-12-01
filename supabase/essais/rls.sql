@@ -225,7 +225,7 @@
 --      ni n'écrivent le journal (le droit) ; les sommes au super-administrateur seul ; le catalogue (et HR5, qui le met à part :
 --      aucun droit des rôles de l'API, voulu). Deux mutations ; avant la migration, une ligne « EN ATTENTE ».
 --  24. Le retrait de son orphelin par le déposant (bloc OD, en fin de fichier ; migration `orphelin_du_depot_du_client`,
---      DEPOT-CLIENT-Q1 (A), préparée) : la policy du seau `pieces` et `fichier_designe`, lues au catalogue ; le prédicat jugé
+--      DEPOT-CLIENT-Q1 (A), en production depuis le 01/12/2026, 276) : la policy du seau `pieces` et `fichier_designe`, lues au catalogue ; le prédicat jugé
 --      sans supprimer — le client, son fichier qu'aucune ligne ne désigne et lui seul ; ni le fichier désigné, ni celui d'un
 --      autre propriétaire, ni un fichier vieux de seize minutes, ni un chemin hors de la forme du dépôt ; ni le chef ni un compte
 --      rattaché à rien. PF2 l'admet à son prédicat mot pour mot. Deux mutations ; avant la migration, une ligne « EN ATTENTE ».
@@ -8380,7 +8380,7 @@ end $nc$;
 --        `fichier_fige`.
 --   PF2. Aucune autre policy permissive de suppression, ni « pour tout », ne nomme le seau `pieces` : une seconde, jointe
 --        par OU, défairait le resserrement. Une seule y est admise, celle du déposant (DEPOT-CLIENT-Q1, migration
---        `orphelin_du_depot_du_client`, préparée), à son prédicat mot pour mot : elle n'ouvre qu'un fichier qu'aucune ligne ne
+--        `orphelin_du_depot_du_client`, en production depuis le 01/12/2026, 276), à son prédicat mot pour mot : elle n'ouvre qu'un fichier qu'aucune ligne ne
 --        désigne, donc jamais un fichier figé (le bloc OD la juge).
 --   PF3. Le prédicat de la policy, lu au catalogue et jugé sous la session du chef (lecture et suppression : la suppression
 --        de l'API nomme et rend ses lignes, la policy de lecture s'y applique aussi), sur trois fichiers d'un dossier
@@ -13772,7 +13772,7 @@ begin
     from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
 end $co$;
 
--- ══ OD. Le retrait de son orphelin par le déposant (DEPOT-CLIENT-Q1 (A) ; migration `orphelin_du_depot_du_client`, PRÉPARÉE) ═══
+-- ══ OD. Le retrait de son orphelin par le déposant (DEPOT-CLIENT-Q1 (A) ; migration `orphelin_du_depot_du_client`, 276) ═══
 -- `pieces_storage_orphelin_du_deposant` ouvre au client la suppression du fichier qu'il vient de déposer dans un dossier dont il
 -- est membre — sous la forme du dépôt du client, depuis moins d'un quart d'heure, qu'aucune ligne ne désigne
 -- (`fichier_designe`). Une suppression ne se joue pas en production : ce bloc la juge sans elle (la suppression elle-même se joue

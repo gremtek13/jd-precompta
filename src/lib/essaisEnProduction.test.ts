@@ -381,8 +381,8 @@ describe('les essais de la base, rejoués en production', () => {
     // `version_tenue_des_reperes_et_du_previsionnel`) : il insère un dossier, ses repères, un poste et un prévisionnel, et un
     // repère dans le dossier du client d'essai, écarte un déclencheur le temps de poser les versions d'hier, et plante une garde
     // le temps d'une mutation ; sans la migration, sa seule ligne 0 dit « EN ATTENTE ».
-    // Le cinquante et unième, depotOrphelinDuClient, le 01/12/2026 (DEPOT-CLIENT-Q1 (A), la migration préparée
-    // `orphelin_du_depot_du_client`) : il retire des lignes de `storage.objects` sous le réglage de l'API, insère un compte jetable
+    // Le cinquante et unième, depotOrphelinDuClient, le 01/12/2026 (DEPOT-CLIENT-Q1 (A), la migration
+    // `orphelin_du_depot_du_client`, en production depuis le 01/12/2026, 276, collée) : il retire des lignes de `storage.objects` sous le réglage de l'API, insère un compte jetable
     // dans `auth.users` et mute la policy du déposant et `fichier_designe` ; sans la migration, sa ligne 0 rejoue le défaut (le
     // client ne retire pas son propre orphelin) et dit « EN ATTENTE ». Son catalogue et son prédicat se rejouent partout : le
     // bloc OD de rls.sql.

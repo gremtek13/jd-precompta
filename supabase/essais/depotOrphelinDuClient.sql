@@ -1,5 +1,5 @@
 -- LE CLIENT RETIRE LE FICHIER QU'IL VIENT DE DÉPOSER, QUAND AUCUNE LIGNE NE LE DÉSIGNE (DEPOT-CLIENT-Q1 (A) ; migration
--- `orphelin_du_depot_du_client`, PRÉPARÉE) — SUR UNE RÉPLIQUE SEULEMENT, par psql : ce fichier porte des SUPPRESSIONS de lignes
+-- `orphelin_du_depot_du_client`, en production depuis le 01/12/2026, 276) — SUR UNE RÉPLIQUE SEULEMENT, par psql -1 : ce fichier porte des SUPPRESSIONS de lignes
 -- de `storage.objects`, un compte jetable d'`auth.users` et des mutations du schéma, qu'on ne joue pas sur la base du cabinet ;
 -- tout se joue dans des sous-transactions annulées, il ne laisse rien. Le catalogue et le prédicat jugé sans suppression se
 -- rejouent par le bloc OD de `rls.sql`, en production aussi. Le récit : HISTORIQUE.md, « 01/12/2026 — DEPOT-CLIENT-Q1 ».

@@ -76,7 +76,7 @@ qu'on cesse alors de le croire. Vérifié en s'y faisant prendre.
 
 **Une seule forme sert dans tout ce fichier, celle-ci** : l'agrégat de la requête ci-dessus (`string_agg(… order by version)`,
 sans saut de ligne final) et la boucle shell qui en retire le saut de ligne final par `head -c -1`, sur les fichiers triés par nom. C'est celle des valeurs relevées en
-production et sur les répliques (170 à 275 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
+production et sur les répliques (170 à 276 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
 `md5sum`, ou `md5(string_agg(…) || E'\n')` côté base — est tout aussi cohérente d'un côté à l'autre, et rend une AUTRE valeur
 (`e0bc3dfdf2af339129674a79a776c38e` à 269 fichiers, `98e4daae449cf2bb8deb557d3eeebd1d` à 272) : aucun paragraphe ne l'emploie, et
 une valeur de cette forme ne se compare jamais à celles d'ici.
@@ -1172,6 +1172,16 @@ copie de `replique_273` portée à 274 (gardée, `replique_274`) puis à 275 dan
 sur l'export rejoué dans une grappe neuve (`reprise/rejouer.py` : 275 migrations, 102 objets du socle, 0 reprise ; `signature.sql`
 égal sur ses neuf familles). Leurs retours restent dans `supabase/preparees/retour/` (HISTORIQUE.md, « LM7RR-Q1 ET NOEAM-Q1 EN
 PRODUCTION (274, 275) »).
+
+**En production le 01/12/2026, `20261201143000_orphelin_du_depot_du_client` (276), collée par le cabinet (DEPOT-CLIENT-Q1 (A),
+DEPOT-CLIENT-migration (A))** : elle pose `fichier_designe(text)` (`security definer`, corps `37dd5e62…`) et la policy de suppression
+`pieces_storage_orphelin_du_deposant` sur le seau `pieces` ; aucune table, aucun corps remplacé, aucune table du socle. Le fichier entre
+ici sous sa version, texte inchangé : `46c486527eadd227f74d7e836e22f338` sans le saut de ligne final, l'empreinte que la session a
+relevée sur la ligne d'historique. Les trois contrôles attendus dans le dépôt : la dérive, 276 fichiers,
+`9f9e1a4b2be14b465040518a8de14433` ; l'inventaire, 3 642 objets, `fde6e373b93a73af412b6da86a021be4` (deux de plus que 275 : la
+fonction et la policy) ; le socle, 85 instructions, `5e5d02c45d2f75b299dbe723fdc85ce9` (inchangé). Égaux, base et fichiers, sur une
+copie de `replique_275` portée à 276 (gardée, `replique_276`). Son retour reste dans `supabase/preparees/retour/` (HISTORIQUE.md,
+« DEPOT-CLIENT-Q1 EN PRODUCTION (276) »).
 
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 
