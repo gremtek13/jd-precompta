@@ -56609,3 +56609,16 @@ généralise la règle à l'ASCII strict de Quadra et du TRA, d'un exercice vali
 deviennent « ? », un point de code pour un, les enregistrements gardent 251 et 222 caractères (tests) ; non validé, le refus reste et
 son remède dit « choisis Windows-1252, ou corrige ce texte s'il vient d'une saisie » — un libellé de journal ou un chemin saisi pour le
 TRA, « corrige ce que tu as saisi ». Les deux profils restent derrière leurs drapeaux baissés.
+
+### 01/12/2026 — ODA-Q1 EN PRODUCTION (277)
+
+(Agent architecte ; rangement dans l'export, sans outil Supabase.) La session a appliqué par l'outil, sur ODA-migration (A),
+`transmission_d_ailleurs_introuvable` sous la version `20261201152235` : 277 migrations, l'historique `b68e3c43…` (fins de ligne
+ramenées), le corps d'`abandonner_transmission` en production `490a58e2…`, la dérive `cfbac72a…`. Le fichier passe de
+supabase/preparees/ à supabase/schema/ sous sa version, texte inchangé à l'octet ; son retour reste dans preparees/retour/. Planchers :
+17 préparées, 32 blocs, l'export à 277, dix remplacements (plus aucun d'`abandonner_transmission`) ; le test de la migration exige sa
+place, sa version et ses deux empreintes. Contrôles attendus : dérive 277 `cfbac72a…`, socle 85 `5e5d02c4…` et inventaire 3 642
+`fde6e373…`, tous deux inchangés (un corps remplacé), égaux, base et fichiers, sur une copie de `replique_276` portée à 277 (gardée,
+`replique_277`). Sur elle : `objetsDAilleurs.sql` 147 couples, 0 en faute, la faute connue tombée (0, 103 prouvés), deux sociétés 928
+sondes à 0 ; `abandonTransmission.sql` 13/13 (2 et 3 : P0002) ; `ventesClient.sql` 90 verdicts, 0 en faute (33 et 34 : P0002).
+Restent, en production, `abandonTransmission.sql` et `ventesClient.sql` rejoués par la session.

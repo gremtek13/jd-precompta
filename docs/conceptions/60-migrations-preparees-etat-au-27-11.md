@@ -441,7 +441,13 @@ INTROUVABLE (PRÉPARÉE, PAS APPLIQUÉE) ».
 
 | Préparée | Décision | md5 (sans saut final) | Caractères | Voie | Inventaire après elle seule | Essai (réplique) |
 |---|---|---|---|---|---|---|
-| `20261201110000_transmission_d_ailleurs_introuvable` | ODA-Q1 (A) | `b68e3c43ab1dbbac76e4e1cbf4b93f9b` | 10 612 | outil | 3 640 `98e0feea…` (inchangé) ; dérive simulée 276 `01c09c2a…` | `objetsDAilleurs.sql` 147 couples, 0 faute connue ; `abandonTransmission.sql` 13 ; `ventesClient.sql` 90 |
+| `20261201110000_transmission_d_ailleurs_introuvable` — **en production le 01/12/2026 (277)**, par l'outil, sous la version `20261201152235` | ODA-Q1 (A) ; ODA-migration (A), le 01/12/2026 | `b68e3c43ab1dbbac76e4e1cbf4b93f9b` | 10 612 | outil | 3 640 `98e0feea…` (inchangé) ; dérive simulée 276 `01c09c2a…` | `objetsDAilleurs.sql` 147 couples, 0 faute connue ; `abandonTransmission.sql` 13 ; `ventesClient.sql` 90 |
 
 Son retour : `retour/20261201110100_…` (`af56726b7029109ee5e7541d559eb797`, par l'outil : il rend le corps et le commentaire de
 production). Aucun drapeau. Le reste du tableau : 18 préparées.
+Appliquée par l'outil le 01/12/2026 (277, ODA-migration (A)) sous la version `20261201152235` : texte inchangé, rangée dans
+`supabase/schema/` ; l'empreinte de l'historique `b68e3c43…` (fins de ligne ramenées), le corps d'`abandonner_transmission` en
+production `490a58e2…`. Dérive 277 `cfbac72a…`, socle 85 `5e5d02c4…` et inventaire 3 642 `fde6e373…` (tous deux inchangés : un corps
+remplacé), égaux sur une copie de `replique_276` portée à 277 (`replique_277`, gardée) ; `objetsDAilleurs.sql` 147 couples, 0 en faute,
+0 faute connue, 103 prouvés ; `abandonTransmission.sql` 13/13 ; `ventesClient.sql` 90 verdicts, 0 en faute. Son retour reste dans
+`supabase/preparees/retour/`. Le reste du tableau : 17 préparées.

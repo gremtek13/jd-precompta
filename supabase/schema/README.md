@@ -76,7 +76,7 @@ qu'on cesse alors de le croire. Vérifié en s'y faisant prendre.
 
 **Une seule forme sert dans tout ce fichier, celle-ci** : l'agrégat de la requête ci-dessus (`string_agg(… order by version)`,
 sans saut de ligne final) et la boucle shell qui en retire le saut de ligne final par `head -c -1`, sur les fichiers triés par nom. C'est celle des valeurs relevées en
-production et sur les répliques (170 à 276 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
+production et sur les répliques (170 à 277 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
 `md5sum`, ou `md5(string_agg(…) || E'\n')` côté base — est tout aussi cohérente d'un côté à l'autre, et rend une AUTRE valeur
 (`e0bc3dfdf2af339129674a79a776c38e` à 269 fichiers, `98e4daae449cf2bb8deb557d3eeebd1d` à 272) : aucun paragraphe ne l'emploie, et
 une valeur de cette forme ne se compare jamais à celles d'ici.
@@ -1182,6 +1182,17 @@ relevée sur la ligne d'historique. Les trois contrôles attendus dans le dépô
 fonction et la policy) ; le socle, 85 instructions, `5e5d02c45d2f75b299dbe723fdc85ce9` (inchangé). Égaux, base et fichiers, sur une
 copie de `replique_275` portée à 276 (gardée, `replique_276`). Son retour reste dans `supabase/preparees/retour/` (HISTORIQUE.md,
 « DEPOT-CLIENT-Q1 EN PRODUCTION (276) »).
+
+**En production le 01/12/2026, `20261201152235_transmission_d_ailleurs_introuvable` (277), par l'outil (ODA-Q1 (A), ODA-migration
+(A))** : elle remplace le corps d'`abandonner_transmission(uuid)` (celui de `ventes_du_client`, `ef3d14ae…`, vérifié en tête) par
+le sien, `490a58e297560205a2167cac30343c1e` en production : la transmission se cherche sous le droit, et une transmission d'un dossier
+que l'appelant ne gère pas se dit introuvable, sans verrou ; aucune table, aucun objet neuf, aucune table du socle. Le fichier entre
+ici sous sa version, texte inchangé : `b68e3c43ab1dbbac76e4e1cbf4b93f9b` sans le saut de ligne final, l'empreinte que la session a
+relevée sur la ligne d'historique. Les trois contrôles attendus dans le dépôt : la dérive, 277 fichiers,
+`cfbac72a79501f17b45351f33590b717` (celle que la session a relevée en production) ; l'inventaire, 3 642 objets,
+`fde6e373b93a73af412b6da86a021be4`, et le socle, 85 instructions, `5e5d02c45d2f75b299dbe723fdc85ce9` (tous deux inchangés : un corps
+remplacé). Égaux, base et fichiers, sur une copie de `replique_276` portée à 277 (gardée, `replique_277`). Son retour reste dans
+`supabase/preparees/retour/` (HISTORIQUE.md, « ODA-Q1 EN PRODUCTION (277) »).
 
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 

@@ -37,13 +37,16 @@
 -- `DEUX SOCIÉTÉS : n sondes · 0 en faute` (928 sondes). Rejouer après toute migration qui crée une fonction exécutable par
 -- `authenticated` ou touche une policy qu'un accès client ouvre.
 --
--- 01/12/2026, ODA-Q1 (A) : la migration `transmission_d_ailleurs_introuvable` (préparée) fait juger le droit par la recherche
+-- 01/12/2026, ODA-Q1 (A) : la migration `transmission_d_ailleurs_introuvable` (277, en production depuis le 01/12/2026, par
+-- l'outil) fait juger le droit par la recherche
 -- de la transmission. La faute connue n'est comptée que tant que la base porte le corps d'avant : le marqueur `ODA-Q1` du corps
 -- d'`abandonner_transmission` la retire de la liste, et le couple doit alors se PROUVER comme les autres (une faute de plus le
 -- dirait EN FAUTE). Et `forfaits_relies(p_autre_lettre)` (274, `continuation_des_forfaits`) prend sa cible : sans elle, l'essai
 -- était EN FAUTE à 275 (« sans cible ») avant comme après la migration. Sur une copie de la réplique à 275 : sans la migration,
 -- 147 couples, 126 fonctions, 0 en faute, 1 faute connue, 102 prouvés, 44 aveugles, 0 sans cible ; avec elle, 0 faute connue,
--- 103 prouvés, le reste égal.
+-- 103 prouvés, le reste égal. Sur la réplique à 277 (la production du 01/12/2026, la migration appliquée par l'outil), la
+-- faute connue tombée : 147 couples, 126 fonctions, 0 en faute, 0 faute connue, 103 prouvés, 44 aveugles, 1 exception, 0 sans
+-- cible ; DEUX SOCIÉTÉS, 928 sondes, 0 en faute.
 
 begin;
 do $$ begin

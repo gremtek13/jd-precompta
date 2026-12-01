@@ -78,12 +78,12 @@
 -- réplique de la production à 171 migrations, 90 verdicts, 0 en faute, sans les deux migrations des devis comme avec
 -- elles ; la liste d'avant y rend 0c en faute, des deux côtés.
 --
--- ADAPTÉ LE 01/12/2026 À ODA-Q1 (A) (migration `transmission_d_ailleurs_introuvable`, PRÉPARÉE, pas encore en base) :
+-- ADAPTÉ LE 01/12/2026 À ODA-Q1 (A) (migration `transmission_d_ailleurs_introuvable`, en production depuis le 01/12/2026, 277) :
 -- `abandonner_transmission` juge le droit dans la recherche de la transmission (`and public.gere_les_ventes(t.dossier_id)`),
 -- et une transmission que l'appelant ne gère pas se dit introuvable. Le contrôle 0c lit les deux formes du contrôle par
 -- `gere_les_ventes` (sa liste ne change pas) ; 33 et 34 suivent la règle que la base porte, au marqueur `ODA-Q1` du corps :
 -- sans la migration, le refus d'accès (42501) ; avec elle, « Transmission introuvable. » (P0002). Sur une copie de la réplique
--- à 275, 90 verdicts, 0 en faute, dans les deux états.
+-- à 275, 90 verdicts, 0 en faute, dans les deux états ; de même sur la réplique à 277 (33 et 34 : P0002).
 do $essai$
 declare
   client uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';

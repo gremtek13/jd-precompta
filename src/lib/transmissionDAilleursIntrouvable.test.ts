@@ -6,8 +6,9 @@ import { definitionsSql, fichiersDuSchema } from '../test/schema'
 import { DELAI_AVANT_ABANDON_MS, ETATS_ACTIFS } from './transmissionsFactures'
 
 // UNE TRANSMISSION D'UN DOSSIER QUE L'APPELANT NE GÈRE PAS SE DIT INTROUVABLE, ET NE SE VERROUILLE PAS (ODA-Q1 (A), 01/12/2026,
-// sur la recommandation, en autonomie). La migration `transmission_d_ailleurs_introuvable` (préparée, par l'outil ; rangée sous
-// sa version le jour de son application : ce test passe dans les deux états) remplace `abandonner_transmission` par son corps
+// sur la recommandation, en autonomie). La migration `transmission_d_ailleurs_introuvable` (appliquée par l'outil le 01/12/2026
+// sur ODA-migration (A) : en production depuis le 01/12/2026, 277, rangée dans l'export sous sa version `20261201152235`, texte
+// inchangé ; son retour reste dans supabase/preparees/retour/) remplace `abandonner_transmission` par son corps
 // de production (`ventes_du_client`), à la seule recherche près : elle juge le droit (`gere_les_ventes`, sur le dossier de la
 // transmission) dans la même requête, et le refus d'accès qui la suivait disparaît. Ce test confronte son texte au corps que
 // l'export porte avant elle, et ce que le module redit (le quart d'heure, l'état « envoi ») au corps qu'elle pose ; les essais
@@ -73,6 +74,17 @@ const RECHERCHE = `  select * into v_transmission from public.transmissions_fact
     raise exception 'Transmission introuvable.' using errcode = 'P0002';
   end if;
 `
+
+describe('la migration en production (277, par l’outil, le 01/12/2026)', () => {
+  it('vit dans l’export, hors des préparées, sous sa version et l’empreinte de sa ligne d’historique', () => {
+    expect(OU).toEqual(['supabase/schema/20261201152235_transmission_d_ailleurs_introuvable.sql'])
+    // L'historique garde le texte sans son saut de ligne final : son empreinte relevée en production par la session.
+    expect(MIGRATION.endsWith(';\n')).toBe(true)
+    expect(md5(MIGRATION.slice(0, -1))).toBe('b68e3c43ab1dbbac76e4e1cbf4b93f9b')
+    // Le corps que la production porte depuis, relevé par la session (retours chariot écartés) : celui qu'elle pose.
+    expect(md5(corpsDe(unique(MIGRATION)))).toBe(POSE)
+  })
+})
 
 describe('la migration, à un seul endroit, et son retour à côté', () => {
   it('préparée, ou rangée sous sa version le jour de son application ; par l’outil (aucun mot de retrait) ; sans barre oblique inverse ni retour chariot', () => {
