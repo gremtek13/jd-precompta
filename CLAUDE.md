@@ -1172,7 +1172,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   production, `signature.sql` égal sur ses neuf familles ; un écart créé hors migration (`pieces.uploaded_by` nullable)
   vit dans `reprise/ecarts_hors_export.sql` ; à rejouer après chaque lot de migrations ; les dix catégories communes de la
   production (identifiants, comptes, postes) dans `reprise/categories_communes.sql`, posé en dernier, sinon une restauration
-  les double (REPBASE-Q1) → « UN EXPORT DE SCHÉMA N'EST PAS UN SCHÉMA », « L'EXPORT REJOUÉ DANS UNE BASE VIDE »,
+  les double (REPBASE-Q1) ; la restauration se refuse avant toute écriture devant une commune absente sous son identifiant
+  dont le code est déjà là, ou sur une lecture des communes partielle (`lib/categoriesCommunesALaRestauration.ts`, REVUE-Q1 (A))
+  → « UN EXPORT DE SCHÉMA N'EST PAS UN SCHÉMA », « L'EXPORT REJOUÉ DANS UNE BASE VIDE »,
   « REPBASE-Q1 : LES CATÉGORIES COMMUNES DANS UNE BASE REBÂTIE ».
 - **Une colonne GÉNÉRÉE ne se restaure pas, elle se recalcule** (`COLONNES_GENEREES`, `planReinsertion`) ; une empreinte
   qu'une GARDE vérifie reste une colonne ordinaire → « UNE COLONNE GÉNÉRÉE NE SE RESTAURE PAS, ELLE SE RECALCULE ».

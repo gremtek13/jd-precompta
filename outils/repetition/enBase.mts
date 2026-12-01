@@ -84,6 +84,7 @@ import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec, numerotationValidee
 import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
 import { aujourdHuiAParis } from '../../src/lib/format'
 import { estLignePartagee, identiteLigne, planExportDossier, planReinsertion } from '../../src/lib/sauvegarde'
+import { categoriesCommunesDeLaSauvegarde, refusDesCategoriesCommunes } from '../../src/lib/categoriesCommunesALaRestauration'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2)
@@ -730,6 +731,13 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   const lignesSauvees = Object.values(contenu).reduce((n, l) => n + l.length, 0)
   const plan = planReinsertion(contenu)
   console.log(`13. la sauvegarde : ${lignesSauvees} lignes, ${Object.values(contenu).filter((l) => l.length > 0).length} tables ; tables hors de l'ordre : ${plan.tablesIgnorees.join(', ') || 'aucune'}`)
+  // Le refus de l'application devant une catégorie commune qu'elle doublerait (REVUE-Q1), jugé par le même module, AVANT
+  // toute suppression : sous les identifiants de la production (`categories_communes.sql` joué plus haut), il est vide.
+  const refusDesCommunes = refusDesCategoriesCommunes(categoriesCommunesDeLaSauvegarde(contenu), {
+    lue: true, lignes: JSON.parse(requete(`select coalesce(json_agg(c), '[]') from categories c where dossier_id is null`)) as Record<string, unknown>[],
+  })
+  console.log(`  refus des catégories communes : ${refusDesCommunes.length === 0 ? 'aucun' : refusDesCommunes.join(' ')}`)
+  if (refusDesCommunes.length > 0) throw new Error('la restauration se refuserait : la répétition s’arrête avant la suppression')
   const SUPER = `${RUN}-0000-4000-9000-000000000004`
   bilan('13a. la suppression du dossier, et un super-administrateur jetable', jouer([
     { tag: 'suppression', corps: `delete from dossiers where id = '${DOSSIER}'` },
