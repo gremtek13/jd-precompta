@@ -2223,6 +2223,7 @@ export default function EcrituresTab({
             nomDuFec={nomFichierFec(dossierSiret, anneeFilter)}
             fec={numerotationDuFec}
             pieces={piecesValidees}
+            exerciceValide={typeof anneeFilter === 'number' && frontiere !== null && `${anneeFilter}-12-31` <= frontiere}
             indisponible={
               brouillonIncomplet ?? aNouveauxIncomplets ?? reportesIncomplets ?? lettragesManquants ?? ventesIndisponibles
               ?? caisseIndisponible ?? (champsBncIndisponibles !== null && fecValide === null ? champsBncIndisponibles : null)

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LigneFec, NumerotationFec } from '../../lib/fec'
 import { ecriture } from '../../test/revision'
@@ -123,9 +123,9 @@ beforeEach(() => {
   }
 })
 
-function monter(fec: string = FEC) {
+function monter(fec: string = FEC, exerciceValide = false) {
   render(
-    <ExportVersUnLogiciel dossierId="d1" nomDuFec="123456789FEC20261231.txt" pieces={PIECES} indisponible={null}
+    <ExportVersUnLogiciel exerciceValide={exerciceValide} dossierId="d1" nomDuFec="123456789FEC20261231.txt" pieces={PIECES} indisponible={null}
       fec={() => ({ contenu: fec, numerotation: NUMEROTATION })} />,
   )
   fireEvent.click(screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }))
@@ -135,7 +135,7 @@ const octetsDe = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer())
 
 describe('l’export vers un logiciel comptable, à l’écran', () => {
   it('indisponible : le bouton le dit et ne s’ouvre pas', () => {
-    render(<ExportVersUnLogiciel dossierId="d1" nomDuFec="x.txt" pieces={[]} indisponible="brouillon lu en partie" fec={() => null} />)
+    render(<ExportVersUnLogiciel exerciceValide={false} dossierId="d1" nomDuFec="x.txt" pieces={[]} indisponible="brouillon lu en partie" fec={() => null} />)
     const bouton = screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }) as HTMLButtonElement
     expect(bouton.disabled).toBe(true)
     expect(bouton.title).toBe('brouillon lu en partie')
@@ -159,6 +159,23 @@ describe('l’export vers un logiciel comptable, à l’écran', () => {
     expect(journaux.textContent).toContain('HA')
     fireEvent.change(screen.getByRole('spinbutton', { name: /Longueur des comptes/ }), { target: { value: '13' } })
     expect(screen.getByRole('alert').textContent).toMatch(/de 6 à 12/)
+  })
+
+  it('un exercice validé (EXPACD-Q2 (A)) : le caractère se remplace, nommé avant le clic ; non validé, le refus d’hier', async () => {
+    const avecUnCaractere = FEC.replace(/Téléphone/g, 'Téléphone ă')
+    monter(avecUnCaractere, true)
+    const note = screen.getByRole('note', { name: 'Caractères remplacés' })
+    expect(note.textContent).toContain('L’exercice est validé : ses libellés ne se corrigent plus.')
+    expect(note.textContent).toContain('Le caractère « ă » (U+0103) devient « a », 2 fois, dans l’écriture AC00002.')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger le fichier' })) })
+    await waitFor(() => expect(faux.telechargements).toBe(1))
+    const lignes = decoder.decode(await octetsDe(faux.fichiers[0].blob)).replace(/\r\n$/, '').split('\r\n').slice(1).map((l) => l.split('\t'))
+    expect(lignes.map((l) => l[10])).toEqual(['Fournitures — été', 'Fournitures — été', 'Téléphone a', 'Téléphone a'])
+    cleanup()
+    monter(avecUnCaractere, false)
+    expect(screen.queryByRole('note', { name: 'Caractères remplacés' })).toBeNull()
+    expect(screen.getByRole('alert').textContent).toMatch(/le caractère « ă » \(U\+0103\) n’existe pas en Windows-1252/)
   })
 
   it('deux journaux sous un même code (EXPACD-Q1 (A)) : accepté, la réunion dite avant le clic, un seul libellé dans le fichier', async () => {
