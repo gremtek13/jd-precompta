@@ -1,0 +1,675 @@
+// LA RÉPÉTITION D'UNE ANNÉE, EN BASE (MVP-D6, cinquième passe) — l'année 2025 FICTIVE de la répétition tirée
+// (src/test/repetitionTiree.ts, une graine fixe), écrite dans une RÉPLIQUE de la base par les fonctions SQL que l'application
+// appelle, puis validée par `valider_exercice` avec la demande que l'application compose, puis l'ouverture de 2026.
+//
+// Mode d'emploi, depuis la racine du dépôt (`tsx` n'est pas une dépendance : le lanceur passe par Vite, déjà installé) :
+//
+//     node outils/repetition/lancer.mjs postgresql://postgres@127.0.0.1:<port>/<base> [--graine=20251] [--fois=1]
+//
+// `--fois=N` fond N années tirées (graines successives) en une seule, N fois plus grosse, pour mesurer `valider_exercice`.
+// L'outil REFUSE une base nommée `postgres` (jamais la production) : il écrit. Il pose d'abord, en superutilisateur, ce
+// que l'application ne fait pas (un compte et un cabinet jetables, ses modules ouverts, les comptes et les postes des
+// catégories communes que la production porte et que l'export ne porte pas), puis joue chaque geste SOUS LE CHEF DU CABINET
+// par impersonation (`set role authenticated` et les revendications du jeton, comme supabase/essais/), chacun dans son bloc :
+// un refus se dit sous son geste et n'arrête rien. Les identifiants fixes de l'année tirée prennent un préfixe propre à
+// l'exécution : l'outil se rejoue sur la même réplique, chaque fois dans un dossier neuf.
+//
+// Ce que l'outil vérifie (le compte rendu, sur la sortie) : (1) chaque fonction ACCEPTE ce que l'application compose ;
+// (2) les préalables de l'écran (lib/prealablesValidation.ts) et la réponse de `valider_exercice` concordent ; (3) le FEC
+// relu des colonnes figées = le FEC composé avant la validation (ValidDate mise à part), l'empreinte vérifiée par
+// `verifier_exercice_valide`, les tables figées refusant 2025 et acceptant 2026 ; (4) l'ouverture de 2026 = la clôture de
+// 2025, 512 compris ; (6) le temps de `valider_exercice`. La sauvegarde et la restauration (5) ne sont pas jouées ici.
+// Le récit : HISTORIQUE.md, « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
+
+import { spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import type {
+  ANouveau, Categorie, ControleReleveBancaire, SoldeReporte, CotisationDeclaree, EcritureBrouillon, Immobilisation,
+  LigneBancaire, NatureImmobilisation, OperationCaisse, Piece, VehiculeDossier, ExerciceValide,
+} from '../../src/lib/types'
+import type { Emprunt as EmpruntLu } from '../../src/lib/emprunts'
+import {
+  ANNEE, CATEGORIES, D, FIN, MODELE, NATURE_MATERIEL, OUVERTURE, PLAN, composer, tirerLAnnee, type AnneeTiree, type Composition,
+  type MouvementTire,
+} from '../../src/test/repetitionTiree'
+import { banquesDuDossier, type BanquesDuDossier } from '../../src/lib/banqueDuMouvement'
+import type { CompteDuReleve } from '../../src/lib/importParCompte'
+import { ecritureDuMouvement } from '../../src/lib/affectationBanque'
+import { ecritureDuVirementPersonnel } from '../../src/lib/virementPersonnel'
+import { ecritureDuCompteDeBilan } from '../../src/lib/compteDeBilan'
+import { ecritureDeLEcheance } from '../../src/lib/echeanceEmprunt'
+import { ecritureDeLaCotisation, cotisationsComptees } from '../../src/lib/cotisationRapprochee'
+import { ecritureDuPaiementPersonnel } from '../../src/lib/cotisationPersonnelle'
+import { ecritureDeLOperation } from '../../src/lib/caisse'
+import { ecritureDeLaDotation, acquisitionsDesBiens } from '../../src/lib/amortissements'
+import { ecritureDuForfait } from '../../src/lib/forfaitKilometrique'
+import { mentionTva } from '../../src/lib/statutTva'
+import { ecrituresAGenerer, piecesAComptabiliser, calculerBalance } from '../../src/lib/ecritures'
+import { paiementsDesPieces } from '../../src/lib/rattachement'
+import { partsDuReleve } from '../../src/lib/partsDuReleve'
+import { recettesDeCaisseDuDossier, recettesPourLesMoteurs, type CaisseLue } from '../../src/lib/recettesDeCaisse'
+import { operationsDeCaisseDuDossier, operationsPourLesControles } from '../../src/lib/controlesDeLaCaisse'
+import { paiementsParLaCaisseDuDossier } from '../../src/lib/paiementParLaCaisse'
+import { SANS_ACOMPTE, ventesFacturees, type PartVendue } from '../../src/lib/ventesFacturees'
+import {
+  argumentsDuGeste, ecrituresDesVentesPourLa2035, etatsDesVentesFacturees, mouvementsClassesParEncaissements,
+  type EncaissementDesEcritures, type FactureDesEcritures, type SourcesDesEcrituresDeVente,
+} from '../../src/lib/ecrituresVentesFactureesEcran'
+import type { LigneDeFacture } from '../../src/lib/encaissementsFactures'
+import { ecrituresDesVentesFacturees } from '../../src/lib/ecrituresVentesFacturees'
+import { AUCUNE_PIECE_CITEE } from '../../src/lib/facturesSources'
+import { calculerDeclaration2035 } from '../../src/lib/declaration2035'
+import { valeursDesCases, arrondirPourFormulaire } from '../../src/lib/cases2035'
+import { AUCUNE_SAISIE_2035 } from '../../src/lib/saisies2035'
+import { concordance2035 } from '../../src/lib/concordance2035'
+import { prealablesDeValidation } from '../../src/lib/prealablesValidation'
+import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
+import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
+import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
+import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec, numerotationValidee } from '../../src/lib/fec'
+import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
+import { estLignePartagee, planExportDossier, planReinsertion } from '../../src/lib/sauvegarde'
+
+// ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
+const args = process.argv.slice(2)
+const adresse = args.find((a) => !a.startsWith('--'))
+const option = (nom: string, defaut: number) => Number(args.find((a) => a.startsWith(`--${nom}=`))?.slice(nom.length + 3) ?? defaut)
+const GRAINE = option('graine', 20251)
+const FOIS = option('fois', 1)
+/** Les gestes laissés à faire (`--sans=a,b`), pour confronter ce que l'écran dit avant le clic à ce que la base refuse. */
+const SANS = new Set(args.filter((a) => a.startsWith('--sans=')).flatMap((a) => a.slice(7).split(',')))
+const GESTES_RETIRABLES = ['mouvement-libre', 'cotisation-non-rapprochee', 'encaissement-non-classe', 'piece-sans-ecriture', 'vente-non-ecrite',
+  'dotation-non-ecrite', 'forfait-non-ecrit', 'paiement-personnel', 'piece-a-valider', 'associations-am', 'emprunt-non-rapproche', 'versement-non-ecrit']
+for (const g of SANS) if (!GESTES_RETIRABLES.includes(g)) throw new Error(`Geste inconnu : ${g} (connus : ${GESTES_RETIRABLES.join(', ')}).`)
+if (!adresse) throw new Error('Donnez l’adresse de la base : postgresql://postgres@127.0.0.1:<port>/<base>.')
+const nomDeLaBase = new URL(adresse).pathname.replace(/^\//, '')
+if (nomDeLaBase === '' || nomDeLaBase === 'postgres') throw new Error(`Base « ${nomDeLaBase} » refusée : l’outil écrit, il ne joue que sur une réplique.`)
+
+// ── La base : psql, des gestes dans leur bloc ────────────────────────────────────────────────────────────────────────
+const RUN = randomBytes(4).toString('hex')
+const CHEF = `${RUN}-0000-4000-9000-000000000001`
+const CABINET = `${RUN}-0000-4000-9000-000000000002`
+const COMPTE_BANCAIRE = `${RUN}-0000-4000-9000-000000000003`
+const remplacements: [string, string][] = []
+/** Les identifiants fixes de l'année tirée, sous le préfixe de l'exécution ; les catégories et la nature, celles de la base. */
+const R = (s: string) => {
+  let r = s
+  for (const [de, vers] of remplacements) r = r.replaceAll(de, vers)
+  return r.replaceAll('00000000-0000-4000-8', `${RUN}-0000-4000-8`).replaceAll('cb-essai', COMPTE_BANCAIRE)
+}
+const DOSSIER = R(D)
+
+function psql(script: string): { sortie: string; erreurs: string; code: number } {
+  const r = spawnSync('psql', [adresse!, '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1'], { input: script, encoding: 'utf8', maxBuffer: 1 << 30 })
+  return { sortie: r.stdout, erreurs: r.stderr, code: r.status ?? -1 }
+}
+function requete(sql: string): string {
+  const r = psql(sql)
+  if (r.code !== 0) throw new Error(`Requête refusée : ${r.erreurs}\n${sql.slice(0, 400)}`)
+  return r.sortie.trim()
+}
+const lit = (s: string | null) => (s === null ? 'null' : `'${s.replaceAll("'", "''")}'`)
+const js = (v: unknown) => `$J$${JSON.stringify(v)}$J$::jsonb`
+
+interface Geste { tag: string; corps: string }
+interface Issue { ok: boolean; retour: string; refus: string }
+const JETON = (sub: string) => JSON.stringify({ sub, role: 'authenticated' })
+/** Joue des gestes, chacun dans son bloc (une sous-transaction) : sous le chef du cabinet, ou en superutilisateur. */
+function jouer(gestes: readonly Geste[], qui: 'chef' | 'postgres' = 'chef'): Map<string, Issue> {
+  return jouerSous(qui === 'chef' ? CHEF : null, gestes)
+}
+function jouerSous(compte: string | null, gestes: readonly Geste[]): Map<string, Issue> {
+  const tete = compte !== null
+    ? `set role authenticated;\nselect set_config('request.jwt.claims', ${lit(JETON(compte))}, false);\n` : ''
+  const corps = gestes.map((g, i) => `do $G$ declare r text; begin\n${R(g.corps)};\nset constraints all immediate;\n`
+    + `raise notice 'OK§${i}§%', replace(coalesce(r, ''), E'\\n', ' ');\n`
+    + `exception when others then raise notice 'REFUS§${i}§%§%', sqlstate, replace(sqlerrm, E'\\n', ' '); end $G$;`).join('\n')
+  const r = psql(`set client_min_messages = notice;\n${tete}${corps}\n`)
+  if (r.code !== 0) throw new Error(`Le script ne s'est pas joué : ${r.erreurs.slice(-1500)}`)
+  const issues = new Map<string, Issue>()
+  for (const ligne of r.erreurs.split('\n')) {
+    const m = /NOTICE: {2}(OK|REFUS)§([^§]*)§(.*)$/.exec(ligne)
+    if (!m) continue
+    issues.set(gestes[Number(m[2])].tag, m[1] === 'OK' ? { ok: true, retour: m[3], refus: '' } : { ok: false, retour: '', refus: m[3] })
+  }
+  for (const g of gestes) if (!issues.has(g.tag)) issues.set(g.tag, { ok: false, retour: '', refus: 'aucune issue rendue' })
+  return issues
+}
+
+// ── Le compte rendu ──────────────────────────────────────────────────────────────────────────────────────────────────
+const refus: { etape: string; tag: string; refus: string }[] = []
+const constats: string[] = []
+function bilan(etape: string, issues: Map<string, Issue>) {
+  const ko = [...issues].filter(([, i]) => !i.ok)
+  for (const [tag, i] of ko) refus.push({ etape, tag, refus: i.refus })
+  console.log(`${etape} : ${issues.size - ko.length}/${issues.size} accepté(s)${ko.length ? ` — refus : ${ko.slice(0, 4).map(([t, i]) => `${t} « ${i.refus} »`).join(' ; ')}` : ''}`)
+}
+const constat = (s: string) => { constats.push(s); console.log(`  · ${s}`) }
+
+// ── L'année, éventuellement grossie ──────────────────────────────────────────────────────────────────────────────────
+const RE_UUID = /00000000-0000-4000-8(\d{3})-(\d{12})/g
+function decaler<T>(v: T, k: number): T {
+  return JSON.parse(JSON.stringify(v).replace(RE_UUID, (u, genre: string, n: string) => (u === D || u === NATURE_MATERIEL.id ? u
+    : `00000000-0000-4000-8${genre}-${String(Number(n) + k * 1_000_000).padStart(12, '0')}`))) as T
+}
+function fusionner(annees: AnneeTiree[]): AnneeTiree {
+  if (annees.length === 1) return annees[0]
+  const decalees = annees.map((a, k) => {
+    const credits = new Map([...a.paiementsDuCredit].map(([rang, ids]) => [a.mouvements[rang], ids]))
+    const mouvements = a.mouvements.map((x) => ({ ...decaler(x, k), libelle: `${x.libelle} ${k}` }))
+    const credit = new Map<MouvementTire, string[]>()
+    a.mouvements.forEach((x, i) => { const ids = credits.get(x); if (ids) credit.set(mouvements[i], decaler(ids, k)) })
+    return { a, k, mouvements, credit }
+  })
+  const premiere = annees[0]
+  const tous = decalees.flatMap((d) => d.mouvements).sort((x, y) => x.date.localeCompare(y.date))
+  const paiementsDuCredit = new Map<number, string[]>()
+  for (const d of decalees) for (const [x, ids] of d.credit) paiementsDuCredit.set(tous.indexOf(x), ids)
+  const sommeDes = (compte: string) => decalees.reduce((s, d) => s + d.a.aNouveaux.filter((x) => x.compte === compte)
+    .reduce((t, x) => t + (x.sens === 'debit' ? 1 : -1) * Math.round(x.montant * 100), 0), 0)
+  const aNouveaux = premiere.aNouveaux.map((x) => { const net = sommeDes(x.compte); return { ...x, sens: net >= 0 ? 'debit' as const : 'credit' as const, montant: Math.abs(net) / 100 } })
+  return {
+    ...premiere,
+    soldeOuverture: decalees.reduce((s, d) => s + Math.round(d.a.soldeOuverture * 100), 0) / 100,
+    pieces: decalees.flatMap((d) => decaler(d.a.pieces, d.k)),
+    immobilisations: decalees.flatMap((d) => decaler(d.a.immobilisations, d.k)),
+    vehicules: decalees.flatMap((d) => decaler(d.a.vehicules, d.k)),
+    cotisations: decalees.flatMap((d) => decaler(d.a.cotisations, d.k)),
+    factures: decalees.flatMap((d) => decaler(d.a.factures, d.k)),
+    operationsDeCaisse: decalees.flatMap((d) => decaler(d.a.operationsDeCaisse, d.k)),
+    emprunts: decalees.flatMap((d) => decaler(d.a.emprunts, d.k)),
+    // Une journée de deux graines se rencontre : chaque graine sous sa caisse, pour qu'un même paiement ne s'importe pas deux fois.
+    paiementsAm: decalees.flatMap((d) => decaler(d.a.paiementsAm, d.k).map((p) => ({ ...p, caisse: (p.caisse ?? 0) + d.k, import_id: premiere.importAm.id }))),
+    mouvements: tous, aNouveaux, paiementsDuCredit,
+  }
+}
+
+const annee = fusionner(Array.from({ length: FOIS }, (_, k) => tirerLAnnee(GRAINE + k)))
+// Les mouvements de l'emprunt d'une année fondue gardent leur emprunt : le composer n'en lit qu'un (le premier) ; une année
+// grossie rapproche chaque échéance du sien, par le décalage de son libellé.
+const empruntDuMouvement = (x: MouvementTire) => {
+  const k = FOIS === 1 ? 0 : Number(x.libelle.split(' ').at(-1))
+  return annee.emprunts[k]
+}
+const t0 = Date.now()
+const compose: Composition = composer(annee)
+console.log(`${SANS.size ? `GESTES LAISSÉS À FAIRE : ${[...SANS].join(', ')}\n` : ''}Année ${ANNEE}, graine ${GRAINE}, ×${FOIS} : ${annee.mouvements.length} mouvements, ${annee.pieces.length} pièces, `
+  + `${annee.factures.length} factures, ${compose.brouillon.length} lignes au brouillon composé (${Date.now() - t0} ms) ; exécution ${RUN}.`)
+if (!compose.validation.validable) {
+  console.log(`  la composition elle-même n'est pas validable : ${compose.validation.prealables.filter((p) => p.bloquant).map((p) => p.message).join(' | ')}`)
+}
+
+// ── 0. Ce que l'application ne fait pas : le compte, le cabinet, ses modules, les catégories communes ─────────────────
+const categoriesDeLaBase = JSON.parse(requete(`select coalesce(json_agg(c), '[]') from categories c where dossier_id is null`)) as Categorie[]
+for (const k of CATEGORIES) {
+  const enBase = categoriesDeLaBase.find((c) => c.code === k.code)
+  if (!enBase) throw new Error(`La catégorie commune ${k.code} manque à la base.`)
+  remplacements.push([k.id, enBase.id])
+}
+const naturesDeLaBase = JSON.parse(requete(`select coalesce(json_agg(n), '[]') from natures_immobilisation n where dossier_id is null`)) as NatureImmobilisation[]
+const nature = naturesDeLaBase.find((n) => n.compte_immobilisation === NATURE_MATERIEL.compte_immobilisation)
+if (!nature) throw new Error('Aucune nature commune au 215400.')
+remplacements.push([NATURE_MATERIEL.id, nature.id])
+bilan('0. le cabinet jetable et les catégories communes', jouer([
+  { tag: 'compte', corps: `insert into auth.users (id, email) values ('${CHEF}', 'chef-${RUN}@repetition.invalid')` },
+  { tag: 'cabinet', corps: `insert into cabinets (id, nom) values ('${CABINET}', 'Cabinet de répétition ${RUN}')` },
+  { tag: 'chef', corps: `insert into cabinet_admins (user_id, cabinet_id, role, email) values ('${CHEF}', '${CABINET}', 'comptable_en_chef', 'chef-${RUN}@repetition.invalid')` },
+  { tag: 'modules', corps: `insert into options_des_cabinets (cabinet_id, module, ouverte) select '${CABINET}', m, true from unnest(array['tenue','facturation','assurance_maladie','assistant','facture_electronique','connexion_bancaire','honoraires','espace_client']) m on conflict (cabinet_id, module) do update set ouverte = true` },
+  ...CATEGORIES.map((k) => ({ tag: `categorie ${k.code}`, corps: `update categories set compte_comptable = ${lit(k.compte_comptable)}, poste_2035 = ${lit(k.poste_2035)} where dossier_id is null and code = ${lit(k.code)}` })),
+], 'postgres'))
+
+// ── 1. Le dossier, son modèle, son statut de TVA, la bascule, son compte bancaire, sa balance reprise ─────────────────
+const ventesDeFaitures = [...annee.factures].sort((a, b) => a.facture.date_emission.localeCompare(b.facture.date_emission))
+bilan('1. le dossier', jouer([
+  { tag: 'dossier', corps: `insert into dossiers (id, nom, code_naf, libelle_naf) values ('${DOSSIER}', 'RÉPÉTITION ${RUN}', '86.90E', 'Activités des professionnels de la rééducation')` },
+  { tag: 'modèle', corps: `update dossiers set compte_notes_de_frais = '${MODELE.compteNotesDeFrais}' where id = '${DOSSIER}'` },
+  { tag: 'statut de TVA', corps: `update dossiers set statut_tva = 'exonere', article_exoneration = 'cgi_261_4_1' where id = '${DOSSIER}'` },
+  { tag: 'bascule', corps: `update dossiers set ventes_par_les_factures = true where id = '${DOSSIER}'` },
+  { tag: 'compte bancaire', corps: `insert into comptes_bancaires (id, dossier_id, libelle, principal) values ('${COMPTE_BANCAIRE}', '${DOSSIER}', 'Compte courant', true)` },
+  { tag: 'balance reprise', corps: `perform enregistrer_a_nouveaux('${DOSSIER}', '${OUVERTURE}', 'balance-${ANNEE - 1}.csv', '${'0'.repeat(56)}${RUN}', ${js(annee.aNouveaux.map((a) => ({ compte: a.compte, compte_origine: a.compte_origine ?? '', libelle: a.libelle, sens: a.sens, montant: a.montant })))})` },
+]))
+
+// ── 2. Les relevés importés, les pièces, les biens, le véhicule, les échéances, l'emprunt ─────────────────────────────
+const lignesComposees = compose.lignes
+bilan('2a. les relevés', jouer([
+  ...chunk(lignesComposees, 200).map((lot, i) => ({ tag: `lot ${i}`, corps: `insert into lignes_bancaires (id, dossier_id, compte_bancaire_id, date, libelle, montant, statut, source_fichier, libelle_brut) select * from json_to_recordset(${js(lot.map((l) => ({ id: l.id, dossier_id: l.dossier_id, compte_bancaire_id: l.compte_bancaire_id, date: l.date, libelle: l.libelle, montant: l.montant, statut: 'non_rapprochee', source_fichier: l.source_fichier, libelle_brut: l.libelle_brut })))}::json) as x(id uuid, dossier_id uuid, compte_bancaire_id uuid, date date, libelle text, montant numeric, statut text, source_fichier text, libelle_brut text)` })),
+  ...[...compose.releve.controles].map(([nom, k]) => ({ tag: `contrôle ${nom}`, corps: `insert into controles_releves_bancaires (dossier_id, compte_bancaire_id, source_fichier, solde_initial, solde_final, somme_mouvements, ecart, coherent, periode_debut, periode_fin) values ('${DOSSIER}', '${COMPTE_BANCAIRE}', ${lit(nom)}, ${k.soldeInitial}, ${k.soldeFinal}, ${k.sommeMouvements}, ${k.ecart}, ${k.coherent}, ${lit(k.dateInitiale)}, ${lit(k.dateFinale)}) on conflict (dossier_id, source_fichier) do nothing` })),
+]))
+const pieceInseree = (p: Piece) => ({
+  id: p.id, dossier_id: p.dossier_id, uploaded_by: CHEF, source: p.source, storage_path: p.storage_path, nom_fichier: p.nom_fichier,
+  storage_hash: p.storage_hash, date_piece: p.date_piece, tiers: p.tiers, montant_ht: p.montant_ht, montant_tva: p.montant_tva,
+  montant_ttc: p.montant_ttc, devise: p.devise, categorie_id: p.categorie_id, type_piece: p.type_piece, statut: p.statut, confiance: p.confiance,
+  created_at: p.created_at,
+})
+const COLONNES_PIECE = Object.keys(pieceInseree(annee.pieces[0])).join(', ')
+const piecesInserees = SANS.has('piece-a-valider') ? [...annee.pieces, annee.aValider] : annee.pieces
+bilan('2b. les pièces, les biens, le véhicule, les échéances, l’emprunt', jouer([
+  ...piecesInserees.map((p) => ({ tag: `pièce ${p.nom_fichier}`, corps: `insert into pieces (${COLONNES_PIECE}) select ${COLONNES_PIECE} from json_populate_record(null::pieces, ${js(pieceInseree(p))}::json)` })),
+  ...annee.immobilisations.map((b) => ({ tag: `bien ${b.libelle} ${b.id.slice(-6)}`, corps: `insert into immobilisations (id, dossier_id, piece_id, nature_id, libelle, valeur, date_acquisition, date_mise_en_service, duree_annees) values ('${b.id}', '${DOSSIER}', ${lit(b.piece_id)}, '${b.nature_id}', ${lit(b.libelle)}, ${b.valeur}, '${b.date_acquisition}', ${lit(b.date_mise_en_service)}, ${b.duree_annees})` })),
+  ...annee.vehicules.map((v) => ({ tag: `véhicule ${v.id.slice(-6)}`, corps: `insert into vehicules (id, dossier_id, annee, modele, type, puissance_fiscale, bareme, motorisation, carburant, km_professionnel, inscrit_immobilisations) values ('${v.id}', '${DOSSIER}', ${v.annee}, ${lit(v.modele)}, ${lit(v.type)}, ${v.puissance_fiscale}, ${lit(v.bareme)}, ${lit(v.motorisation)}, ${lit(v.carburant)}, ${v.km_professionnel}, ${v.inscrit_immobilisations})` })),
+  ...annee.cotisations.map((k) => ({ tag: `échéance ${k.echeance} ${k.organisme} ${k.id.slice(-4)}`, corps: `insert into cotisations_declarees (id, dossier_id, echeance, montant_appele, montant_verse, montant_csg_crds, previsionnel, organisme, annee_payee, nature) values ('${k.id}', '${DOSSIER}', '${k.echeance}', ${k.montant_appele}, ${k.montant_verse}, ${k.montant_csg_crds}, ${k.previsionnel}, ${lit(k.organisme ?? null)}, ${k.annee_payee}, ${lit(k.nature ?? null)})` })),
+  ...annee.emprunts.map((e) => ({ tag: `emprunt ${e.id.slice(-6)}`, corps: `insert into emprunts (id, dossier_id, nom, organisme_preteur, capital_initial, taux_annuel, date_debut, duree_mois) values ('${e.id}', '${DOSSIER}', ${lit(e.nom)}, null, ${e.capital_initial}, ${e.taux_annuel}, '${e.date_debut}', ${e.duree_mois})` })),
+]))
+
+// ── 3. Les factures, validées dans l'ordre de leurs dates (la garde refuse une date d'avant la plus récente de la série) ─
+const mention = mentionTva('exonere', 'cgi_261_4_1')
+const issuesFactures = jouer(ventesDeFaitures.map((f) => ({
+  tag: f.facture.id,
+  corps: `select x.facture_id::text || '|' || coalesce(x.numero, '') into r from enregistrer_facture('${DOSSIER}', null, ${js({
+    type: 'facture', type_client: 'non_assujetti', tiers_nom: f.facture.tiers_nom, date_emission: f.facture.date_emission, date_echeance: null,
+    mentions_legales: mention, emetteur_nom: `RÉPÉTITION ${RUN}`, emetteur_siret: null, emetteur_adresse: null,
+    montant_ht: f.facture.montant_ttc, montant_tva: 0, montant_ttc: f.facture.montant_ttc, contact_id: null, nature_operation: 'services',
+  })}, ${js([{ designation: f.ligne.designation, quantite: f.ligne.quantite, prix_unitaire_ht: f.ligne.prix_unitaire_ht, taux_tva: 0 }])}, true) x`,
+})))
+bilan('3a. les factures (enregistrer_facture, validées)', issuesFactures)
+const factureDeLaBase = new Map<string, string>()
+// Le numéro que la base a donné (la série du mandataire, le cabinet validant), et celui que la composition a tiré : le FEC
+// composé des deux côtés se compare sous les numéros de la composition.
+const numeroDeLaComposition = new Map<string, string>()
+for (const [tag, i] of issuesFactures) {
+  if (!i.ok) continue
+  const [id, numero] = i.retour.split('|')
+  factureDeLaBase.set(R(tag), id)
+  numeroDeLaComposition.set(numero, annee.factures.find((f) => f.facture.id === tag)!.facture.numero!)
+}
+const sousLesNumerosComposes = (fec: string) => fec.replaceAll(RUN, '00000000').replace(/M\d{4}-\d{4}/g, (n) => numeroDeLaComposition.get(n) ?? n)
+const encaissementsComposes = compose.entrees.encaissements
+const issuesEncaissements = jouer([...encaissementsComposes].sort((a, b) => a.date_encaissement.localeCompare(b.date_encaissement)).flatMap((e) => {
+  const facture = factureDeLaBase.get(R(e.facture_id))
+  if (!facture) return []
+  return [{ tag: e.id, corps: `r := (select enregistrer_encaissement('${DOSSIER}', '${facture}', '${e.date_encaissement}', ${e.montant}, ${lit(e.moyen)}, ${e.ligne_bancaire_id ? `'${e.ligne_bancaire_id}'` : 'null'}, ${js([{ taux: 0, montant: e.montant }])}))::text` }]
+}))
+bilan('3b. les encaissements (enregistrer_encaissement)', issuesEncaissements)
+
+// ── 4. La caisse ─────────────────────────────────────────────────────────────────────────────────────────────────────
+bilan('4. la caisse', jouer([...annee.operationsDeCaisse].sort((a, b) => a.date.localeCompare(b.date)).map((op) => {
+  if (op.genre === 'paiement') return { tag: `paiement ${op.date}`, corps: `perform regler_piece_par_la_caisse('${DOSSIER}', '${op.piece_id}', '${op.date}', ${op.montant})` }
+  const categorie = CATEGORIES.find((k) => k.id === op.categorie_id) ?? null
+  const ecritures = ecritureDeLOperation({ genre: op.genre, date: op.date, montant: op.montant, taux_tva: op.taux_tva, categorie }, MODELE)
+  return { tag: `${op.genre} ${op.date}`, corps: `perform enregistrer_operation_caisse('${DOSSIER}', '${op.genre}', '${op.date}', ${op.montant}, ${op.categorie_id ? `'${op.categorie_id}'` : 'null'}, null, ${op.encaissements_du_jour === null ? 'null' : `array[${op.encaissements_du_jour.map((x) => `'${x}'`).join(',')}]::uuid[]`}, ${js(ecritures)})` }
+})))
+
+// ── 5. Chaque mouvement par SA fonction ──────────────────────────────────────────────────────────────────────────────
+function gesteDuMouvement(l: LigneBancaire, x: MouvementTire): Geste | null {
+  const k = x.classement
+  const tag = `${l.date} ${l.libelle} ${l.id.slice(-4)}`
+  switch (k.type) {
+    case 'piece': return { tag, corps: `update lignes_bancaires set statut = 'rapprochee', piece_id = '${k.pieceId}' where id = '${l.id}' and statut = 'non_rapprochee' returning id into r; if r is null then raise exception 'aucune ligne rapprochée'; end if` }
+    case 'categorie': return { tag, corps: `perform affecter_mouvement_bancaire('${l.id}', '${k.categorie.id}', ${js(ecritureDuMouvement(l, k.categorie.compte_comptable!, null, PLAN))}, null)` }
+    case 'cotisation': return { tag, corps: `perform rapprocher_cotisation('${l.id}', '${k.cotisationId}', ${js(ecritureDeLaCotisation(l, annee.cotisations.find((c) => c.id === k.cotisationId)!, MODELE.mode, PLAN))})` }
+    case 'personnel': return { tag, corps: `perform classer_virement_personnel('${l.id}', ${js(ecritureDuVirementPersonnel(l, MODELE))})` }
+    case 'caisse': return { tag, corps: `perform ecrire_mouvement_compte_bilan('${l.id}', '${PLAN.caisse}', ${js(ecritureDuCompteDeBilan(l, PLAN.caisse, PLAN))})` }
+    case 'emprunt': {
+      const d = { echeance: k.echeance.numero, interets: k.echeance.interets, assurance: k.assurance }
+      return { tag, corps: `perform rapprocher_echeance_emprunt('${l.id}', '${empruntDuMouvement(x).id}', ${d.echeance}, ${d.interets}, ${d.assurance}, ${js(ecritureDeLEcheance(l, d, PLAN))})` }
+    }
+    case 'encaissements': return { tag, corps: `perform classer_mouvement_par_encaissements('${DOSSIER}', '${l.id}')` }
+  }
+}
+const RETRAIT_DU_TYPE: Record<string, string> = {
+  'mouvement-libre': 'categorie', 'cotisation-non-rapprochee': 'cotisation', 'encaissement-non-classe': 'encaissements',
+  'emprunt-non-rapproche': 'emprunt', 'versement-non-ecrit': 'caisse',
+}
+const typesRetires = new Set([...SANS].flatMap((g) => (RETRAIT_DU_TYPE[g] ? [RETRAIT_DU_TYPE[g]] : [])))
+const retires = new Set<string>()
+for (const l of compose.lignes) {
+  const t = compose.mouvementDeLaLigne.get(l.id)!.classement.type
+  if (typesRetires.has(t) && ![...retires].some((id) => compose.mouvementDeLaLigne.get(id)!.classement.type === t)) retires.add(l.id)
+}
+const gestesDuReleve = compose.lignes.filter((l) => !retires.has(l.id)).flatMap((l) => { const g = gesteDuMouvement(l, compose.mouvementDeLaLigne.get(l.id)!); return g ? [g] : [] })
+const issuesReleve = jouer(gestesDuReleve)
+bilan('5. le relevé, mouvement par mouvement', issuesReleve)
+const parType = new Map<string, [number, number]>()
+compose.lignes.forEach((l) => {
+  if (retires.has(l.id)) return
+  const g = gesteDuMouvement(l, compose.mouvementDeLaLigne.get(l.id)!)!
+  const t = compose.mouvementDeLaLigne.get(l.id)!.classement.type
+  const [n, ok] = parType.get(t) ?? [0, 0]
+  parType.set(t, [n + 1, ok + (issuesReleve.get(g.tag)?.ok ? 1 : 0)])
+})
+console.log(`  par geste : ${[...parType].map(([t, [n, ok]]) => `${t} ${ok}/${n}`).join(', ')}`)
+
+// ── 6. L'échéance payée du compte personnel, et les paiements de l'assurance maladie ───────────────────────────────────
+bilan('6a. le paiement personnel d’une échéance', jouer(annee.cotisations.filter((k) => k.paiement_personnel_le && !SANS.has('paiement-personnel')).map((k) => ({
+  tag: k.id, corps: `perform enregistrer_paiement_personnel_cotisation('${DOSSIER}', '${k.id}', '${k.paiement_personnel_le}', ${js(ecritureDuPaiementPersonnel(k, MODELE))})`,
+}))))
+const importAm = {
+  version: 1,
+  paiements: annee.paiementsAm.map((p) => ({ date_journee_comptable: p.date_journee_comptable, regime: p.regime, caisse: p.caisse,
+    organisme_complementaire: p.organisme_complementaire, part: p.part, montant_centimes: p.montant_centimes,
+    regularisations_centimes: p.regularisations_centimes, nombre_de_factures: p.nombre_de_factures })),
+  rejets: null,
+}
+bilan('6b. l’import des paiements de l’assurance maladie', jouer([{ tag: 'import', corps: `r := (select (importer_paiements_assurance_maladie('${DOSSIER}', ${js(importAm)})).id)::text` }]))
+// Les paiements de la base retrouvés par leur clé (journée, organisme, part) ; puis associés à leur crédit, comme la fiche.
+const paiementsDeLaBase = JSON.parse(requete(`select coalesce(json_agg(p), '[]') from paiements_assurance_maladie p where dossier_id = '${DOSSIER}'`)) as typeof annee.paiementsAm
+const cle = (p: { date_journee_comptable: string; regime: number | null; caisse: number | null; part: string; montant_centimes: number }) => `${p.date_journee_comptable}|${p.regime}|${p.caisse}|${p.part}|${p.montant_centimes}`
+const paiementDeLaBase = new Map(paiementsDeLaBase.map((p) => [cle(p), p.id]))
+const associations: { paiement: string; ligne: string }[] = []
+for (const [rang, ids] of annee.paiementsDuCredit) {
+  const x = annee.mouvements[rang]
+  const ligne = compose.lignes.find((l) => compose.mouvementDeLaLigne.get(l.id) === x)
+  if (!ligne) continue
+  for (const id of ids) {
+    const p = annee.paiementsAm.find((q) => q.id === id)!
+    const enBase = paiementDeLaBase.get(cle(p))
+    if (enBase) associations.push({ paiement: enBase, ligne: ligne.id })
+  }
+}
+bilan('6c. les associations aux crédits', jouer(chunk(SANS.has('associations-am') ? associations.filter((a) => a.ligne !== associations[0]?.ligne) : associations, 100).map((lot, i) => ({
+  tag: `lot ${i}`, corps: `perform associer_paiements_assurance_maladie('${DOSSIER}', array[${lot.map((a) => `'${a.paiement}'`).join(',')}]::uuid[], array[${lot.map((a) => `'${a.ligne}'`).join(',')}]::uuid[])`,
+}))))
+
+// ── La lecture du dossier, comme les écrans la font (en entier), et ce que les moteurs en tirent ──────────────────────
+interface Lu {
+  pieces: Piece[]; categories: Categorie[]; natures: NatureImmobilisation[]; immobilisations: Immobilisation[]; vehicules: VehiculeDossier[]
+  cotisations: CotisationDeclaree[]; lignes: LigneBancaire[]; brouillon: EcritureBrouillon[]; aNouveaux: ANouveau[]; caisse: OperationCaisse[]
+  factures: FactureDesEcritures[]; lignesDeFacture: LigneDeFacture[]; encaissements: EncaissementDesEcritures[]; parts: PartVendue[]
+  emprunts: EmpruntLu[]; controles: ControleReleveBancaire[]; comptes: CompteDuReleve[]; exercices: ExerciceValide[]
+  soldesReportes: { compte: string; sens: 'debit' | 'credit'; montant: number; date: string }[]
+}
+function lire(): Lu {
+  const t = (table: string, filtre = `dossier_id = '${DOSSIER}'`, ordre = 'id') => `'${table}', (select coalesce(json_agg(x order by ${ordre}), '[]') from ${table} x where ${filtre})`
+  const json = requete(`select json_build_object(${[
+    t('pieces'), t('categories', `dossier_id = '${DOSSIER}' or dossier_id is null`), t('natures_immobilisation', `dossier_id = '${DOSSIER}' or dossier_id is null`),
+    t('immobilisations'), t('vehicules'), t('cotisations_declarees'), t('lignes_bancaires'), t('ecritures_brouillon'), t('a_nouveaux'), t('operations_caisse'),
+    t('factures_emises'), t('facture_lignes', `facture_id in (select id from factures_emises where dossier_id = '${DOSSIER}')`, 'facture_id, ordre'),
+    t('encaissements_factures'), t('encaissements_factures_taux', `encaissement_id in (select id from encaissements_factures where dossier_id = '${DOSSIER}')`, 'encaissement_id, taux'),
+    t('emprunts'), t('controles_releves_bancaires'), t('comptes_bancaires'), t('exercices_valides', `dossier_id = '${DOSSIER}'`, 'annee'), t('soldes_reportes'),
+  ].join(', ')})`)
+  const o = JSON.parse(json) as Record<string, unknown[]>
+  const parts = (o.encaissements_factures_taux as { encaissement_id: string; taux: number; montant: number }[]).map((p) => ({ ...p, dossier_id: DOSSIER }))
+  return {
+    pieces: o.pieces as Piece[], categories: o.categories as Categorie[], natures: o.natures_immobilisation as NatureImmobilisation[],
+    immobilisations: o.immobilisations as Immobilisation[], vehicules: o.vehicules as VehiculeDossier[], cotisations: o.cotisations_declarees as CotisationDeclaree[],
+    lignes: o.lignes_bancaires as LigneBancaire[], brouillon: o.ecritures_brouillon as EcritureBrouillon[], aNouveaux: o.a_nouveaux as ANouveau[],
+    caisse: o.operations_caisse as OperationCaisse[], factures: o.factures_emises as FactureDesEcritures[], lignesDeFacture: o.facture_lignes as LigneDeFacture[],
+    encaissements: o.encaissements_factures as EncaissementDesEcritures[], parts, emprunts: o.emprunts as EmpruntLu[],
+    controles: o.controles_releves_bancaires as ControleReleveBancaire[], comptes: o.comptes_bancaires as CompteDuReleve[],
+    exercices: o.exercices_valides as ExerciceValide[], soldesReportes: o.soldes_reportes as Lu['soldesReportes'],
+  }
+}
+
+function moteurs(lu: Lu) {
+  const banques: BanquesDuDossier = banquesDuDossier({ etat: 'lus', comptes: lu.comptes }, PLAN)
+  const caisseLue: CaisseLue = { dossierId: DOSSIER, enBase: true, lignes: lu.caisse, complete: true, motif: null }
+  const recettesDeCaisse = recettesPourLesMoteurs(recettesDeCaisseDuDossier(caisseLue, DOSSIER, lu.categories, false))
+  const operationsDeCaisse = operationsPourLesControles(operationsDeCaisseDuDossier(caisseLue, DOSSIER))
+  const paiementsDeLaCaisse = paiementsParLaCaisseDuDossier(caisseLue, DOSSIER)
+  if (recettesDeCaisse === null || operationsDeCaisse === null || paiementsDeLaCaisse === null) throw new Error('La caisse de la base ne se lit pas.')
+  const paiements = paiementsDesPieces(lu.lignes, [], [], paiementsDeLaCaisse)
+  const partsReleve = partsDuReleve(lu.lignes, lu.categories, [], false)
+  const comptees = cotisationsComptees(lu.cotisations, lu.lignes, MODELE.mode)
+  const ventes = ventesFacturees({ piecesCitees: AUCUNE_PIECE_CITEE, dossierId: DOSSIER, factures: lu.factures, lignes: lu.lignesDeFacture, encaissements: lu.encaissements, parts: lu.parts, acomptes: SANS_ACOMPTE })
+  // Tous les mouvements du dossier, comme `lireLesSourcesDesEcrituresDeVente` les lit : un mouvement RÉSERVÉ à un encaissement
+  // (pas encore classé) en est, et la Vue d'ensemble comme les préalables le reconnaissent par là.
+  const mouvementsDesEncaissements = lu.lignes
+  const sourcesEcritures: SourcesDesEcrituresDeVente = {
+    piecesCitees: AUCUNE_PIECE_CITEE, dossierId: DOSSIER, factures: lu.factures, lignes: lu.lignesDeFacture, encaissements: lu.encaissements, parts: lu.parts,
+    mouvements: mouvementsDesEncaissements, exemplaires: [], reprises: [],
+  }
+  const pourLa2035 = ecrituresDesVentesPourLa2035({
+    dossierId: DOSSIER, ventesParLesFactures: true, facturesSources: ventes.sources, lecture: { dossierId: DOSSIER, etat: 'lue', sources: sourcesEcritures },
+    mode: MODELE.mode, plan: PLAN, banques,
+  })
+  const composition = ecrituresDesVentesFacturees({
+    sources: { dossierId: DOSSIER, factures: lu.factures, lignes: lu.lignesDeFacture, encaissements: lu.encaissements, parts: lu.parts },
+    mouvements: mouvementsDesEncaissements, comptesDeContrepartie: new Map(), exemplaires: [], mode: MODELE.mode, plan: PLAN, banques,
+  })
+  const acquisitions = acquisitionsDesBiens(lu.immobilisations, lu.natures, OUVERTURE)
+  const validees = lu.pieces.filter((p) => p.statut === 'validee')
+  const generation = ecrituresAGenerer(DOSSIER, piecesAComptabiliser(validees, lu.categories, acquisitions, ventes.sources), lu.brouillon, false, paiements, MODELE, null, banques)
+  return { banques, caisseLue, recettesDeCaisse, operationsDeCaisse, paiements, partsReleve, comptees, ventes, sourcesEcritures, pourLa2035, composition, generation, validees }
+}
+
+// ── 7. La génération des écritures des pièces (l'insertion directe d'« Générer ») ────────────────────────────────────
+{
+  const m = moteurs(lire())
+  const pieceRetiree = SANS.has('piece-sans-ecriture') ? m.generation.lignes.find((l) => l.piece_id && l.date.startsWith(`${ANNEE}-07`))?.piece_id ?? null : null
+  bilan('7. « Générer les écritures » des pièces', jouer(chunk(m.generation.lignes.filter((l) => l.piece_id !== pieceRetiree || pieceRetiree === null), 200).map((lot, i) => ({
+    tag: `lot ${i}`, corps: `insert into ecritures_brouillon (${colonnes(lot)}) select ${colonnes(lot)} from json_populate_recordset(null::ecritures_brouillon, ${js(lot)}::json)`,
+  }))))
+}
+
+// ── 8. Les écritures des ventes facturées (`ecrire_vente_facturee`, source par source) ────────────────────────────────
+{
+  const lu = lire()
+  const m = moteurs(lu)
+  const etats = etatsDesVentesFacturees({ sources: m.sourcesEcritures, brouillon: lu.brouillon, mode: MODELE.mode, plan: PLAN, banques: m.banques, anneesValidees: [], ventesParLesFactures: true })
+  if (etats.etat !== 'lus') { constat(`les états des ventes facturées ne se calculent pas : ${JSON.stringify(etats).slice(0, 300)}`) } else {
+    const aEcrire = etats.sources.filter((s) => s.geste === 'ecrire' || s.geste === 'reecrire').slice(SANS.has('vente-non-ecrite') ? 1 : 0)
+    const autres = new Map<string, number>()
+    for (const s of etats.sources) autres.set(String(s.etat), (autres.get(String(s.etat)) ?? 0) + 1)
+    console.log(`  états des sources avant : ${[...autres].map(([k, n]) => `${k} ${n}`).join(', ')}`)
+    bilan('8. « Écrire » les ventes facturées', jouer(aEcrire.map((s, i) => {
+      const g = argumentsDuGeste(s, etats.contexte)
+      if (g.fonction !== 'ecrire_vente_facturee') throw new Error('geste inattendu')
+      const a = g.args
+      return { tag: `source ${i} ${a.p_source}`, corps: `perform ecrire_vente_facturee('${a.p_dossier_id}', '${a.p_source}', '${a.p_source_id}', ${js(a.p_lignes)})` }
+    })))
+  }
+}
+
+// ── 9. Les dotations et le forfait kilométrique ─────────────────────────────────────────────────────────────────────
+{
+  const lu = lire()
+  bilan('9. les dotations et le forfait', jouer([
+    ...lu.immobilisations.filter((b) => !(SANS.has('dotation-non-ecrite') && b.piece_id === null)).map((b) => ({ tag: `dotation ${b.libelle} ${b.id.slice(-6)}`, corps: `perform ecrire_dotation_amortissement('${b.id}', ${ANNEE}, ${js(ecritureDeLaDotation(b, lu.natures.find((n) => n.id === b.nature_id)!.compte_immobilisation!, ANNEE, OUVERTURE, PLAN))})` })),
+    ...lu.vehicules.filter(() => !SANS.has('forfait-non-ecrit')).map((v) => ({ tag: `forfait ${v.id.slice(-6)}`, corps: `perform ecrire_forfait_kilometrique('${v.id}', ${js(ecritureDuForfait(v, MODELE, null) ?? [])})` })),
+  ]))
+}
+
+// ── 10. Ce que l'écran de Clôture dit, puis `valider_exercice` avec la demande qu'il compose ──────────────────────────
+/** Ce que la carte de validation de Clôture calcule pour un exercice, sur le dossier lu en entier (useClotureDuDossier.ts). */
+function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
+  const m = moteurs(lu)
+  const declaration = calculerDeclaration2035(an, m.validees, lu.categories, lu.immobilisations, m.comptees, lu.vehicules, false, m.paiements, m.partsReleve, [], PLAN, m.ventes, pourLa2035Pret(m.pourLa2035), m.recettesDeCaisse, ECRITURES_LIBRES_ABSENTES)
+  const valeurs = valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs
+  const concordance = concordance2035(declaration, lu.brouillon, {
+    piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set(lu.immobilisations.map((i) => i.piece_id ?? '')),
+    mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lu.lignes),
+  }, null)
+  const lectureDesSources = { dossierId: DOSSIER, etat: 'lue' as const, sources: m.sourcesEcritures }
+  const facturesEmises = lu.factures.map((f) => ({ ...f, emetteur_siret: null, superpdp_invoice_id: null }))
+  const etat = prealablesDeValidation({
+    notesDeFrais: { etat: 'sans_objet' as const }, annee: an, anneeCourante: an + 1, aujourdHui: `${an + 1}-01-20`, modele: MODELE, assujettiTva: false, anneesValidees,
+    lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, piecesValidees: m.validees, piecesAValider: lu.pieces.filter((p) => p.statut === 'a_valider'),
+    categories: lu.categories, immobilisations: lu.immobilisations, natures: lu.natures, ecritures: lu.brouillon, lignes: lu.lignes, ventilations: [], reglements: [], encaissees: [],
+    cotisations: lu.cotisations, vehicules: lu.vehicules, emprunts: lu.emprunts, aNouveaux: lu.aNouveaux, soldesReportes: lu.soldesReportes as unknown as SoldeReporte[], declarationsTva: [], periodiciteTva: 'mensuelle',
+    comptesBancaires: { etat: 'lus', comptes: lu.comptes }, controlesReleves: lu.controles, doublonsTexte: [], facturesEmises, transmissions: [], facturesSources: m.ventes.sources,
+    piecesCitees: m.ventes.piecesCitees,
+    etatsDesVentes: etatsDesVentesFacturees({ sources: m.sourcesEcritures, brouillon: lu.brouillon, mode: MODELE.mode, plan: PLAN, banques: m.banques, anneesValidees, ventesParLesFactures: true }),
+    ventesDeLaChecklist: ventesDeLaChecklist(lectureDesSources, null), operationsDeCaisse: m.operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
+    declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, concordance,
+  })
+  return { m, declaration, valeurs, etat }
+}
+const avant = lire()
+const { m: ma, declaration, valeurs, etat } = ecranDeValidation(ANNEE, [], avant)
+console.log(`10. les préalables de l'écran : ${etat.validable ? 'validable' : 'NON validable'} ; ${etat.prealables.length} préalable(s)`
+  + `${etat.prealables.length ? ` — ${etat.prealables.map((p) => `${p.bloquant ? "[bloquant] " : ""}${p.id} : ${p.message}`).join(' | ')}` : ''}`)
+const numerotationAvant = numeroterFec(avant.brouillon, ma.validees, avant.categories, avant.aNouveaux, MODELE, avant.lignes, ma.composition.ecritures, ma.operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, ECRITURES_LIBRES_ABSENTES)
+const fecAvant = formaterFec(numerotationAvant, new Map(), MODELE.mode)
+console.log(`  le FEC composé de la base : ${fecAvant.split('\n').length - 1} lignes ; celui de la composition en modules : ${compose.fec.split('\n').length - 1} ; ${comparerFec(sousLesNumerosComposes(fecAvant), compose.fec)}`)
+console.log(`  brouillon : ${avant.brouillon.length} lignes en base, ${compose.brouillon.length} composées ; balance égale : ${egaliteDesBalances(calculerBalance(avant.brouillon, avant.categories, avant.aNouveaux), compose.balance)}`)
+const entete = { nom: `RÉPÉTITION ${RUN}`, activite: 'Activités des professionnels de la rééducation', siret: null }
+const demande = demandeDeValidation(etat.numerotation ?? numerotationAvant, instantane2035(declaration, valeurs, arrondirPourFormulaire(valeurs, ANNEE), entete))
+const issueValidation = jouer([{
+  tag: 'valider_exercice',
+  corps: `r := clock_timestamp()::text; perform valider_exercice('${DOSSIER}', ${ANNEE}, ${js(demande.p_lignes)}, ${js(demande.p_a_nouveaux)}, ${js(demande.p_declaration)}); r := (extract(epoch from clock_timestamp() - r::timestamptz) * 1000)::int::text`,
+}])
+bilan('10. valider_exercice', issueValidation)
+const valide = issueValidation.get('valider_exercice')!
+if (valide.ok) console.log(`  durée de valider_exercice : ${valide.retour} ms (${demande.p_lignes.length} lignes demandées)`)
+if (etat.validable !== valide.ok) constat(`DISCORDANCE : l’écran dit ${etat.validable ? 'validable' : 'non validable'}, la base ${valide.ok ? 'valide' : `refuse (« ${valide.refus} »)`}`)
+
+/** Le FEC de l'exercice validé, relu de ses colonnes figées comme l'onglet Écritures le relit (`numerotationValidee`). */
+function fecValideRelu(): string {
+  const lu = lire()
+  const ex = lu.exercices.find((e) => e.annee === ANNEE)
+  if (!ex) return '(aucun exercice validé)'
+  return formaterFec(numerotationValidee(lu.brouillon.filter((e) => e.date <= FIN), lu.aNouveaux, ex.valide_le, null), new Map(), MODELE.mode)
+}
+
+// ── 11. Après la validation : l'empreinte, le FEC relu, les tables figées ────────────────────────────────────────────
+if (valide.ok) {
+  bilan('11a. verifier_exercice_valide', jouer([{ tag: 'empreinte', corps: `r := (select verifier_exercice_valide('${DOSSIER}', ${ANNEE}))::text; if r <> 'true' then raise exception 'empreinte : %', r; end if` }]))
+  const apres = lire()
+  const fecRelu = fecValideRelu()
+  console.log(`  FEC relu des colonnes figées contre le FEC composé avant : ${comparerFec(fecRelu, fecAvant, true)}`)
+  // Les tables figées : 2025 refusée, 2026 acceptée (chaque essai annulé : une exception volontaire défait ce qui a passé).
+  const essai = (tag: string, sql: string, attendu: 'refus' | 'accepte'): Geste => ({
+    tag: `${attendu} ${tag}`,
+    corps: `begin ${sql}; raise exception using errcode = 'P0003', message = 'ACCEPTÉ'; exception when sqlstate 'P0003' then r := 'accepte'; when others then r := 'refus : ' || sqlerrm; end; if r not like '${attendu}%' then raise exception '% (attendu : ${attendu})', r; end if`,
+  })
+  const piece = apres.pieces.find((p) => p.statut === 'validee' && p.date_piece?.startsWith(`${ANNEE}-`) && p.type_piece === 'achat')!
+  const ligne = apres.lignes.find((l) => l.date.startsWith(`${ANNEE}-`) && l.categorie_id)!
+  const bien = apres.immobilisations.find((b) => b.piece_id !== null)!
+  const cot = apres.cotisations.find((k) => k.echeance.startsWith(`${ANNEE}-`))!
+  bilan('11b. les sources figées', jouer([
+    essai('pièce de 2025 modifiée', `update pieces set tiers = 'Autre' where id = '${piece.id}'`, 'refus'),
+    // Une pièce de 2025 arrivée tard s'insère (la garde des pièces ne juge que la modification et la suppression) : ses
+    // écritures, elles, ne s'écriront pas dans l'exercice validé.
+    essai('pièce de 2025 insérée', `insert into pieces (dossier_id, storage_path, nom_fichier, date_piece, statut, type_piece, montant_ttc) values ('${DOSSIER}', '${DOSSIER}/neuve.pdf', 'neuve.pdf', '${ANNEE}-06-01', 'validee', 'achat', 10)`, 'accepte'),
+    essai('pièce de 2026 insérée', `insert into pieces (dossier_id, storage_path, nom_fichier, date_piece, statut, type_piece, montant_ttc) values ('${DOSSIER}', '${DOSSIER}/neuve.pdf', 'neuve.pdf', '${ANNEE + 1}-01-15', 'validee', 'achat', 10)`, 'accepte'),
+    essai('mouvement de 2025 inséré', `insert into lignes_bancaires (dossier_id, compte_bancaire_id, date, libelle, montant, statut) values ('${DOSSIER}', '${COMPTE_BANCAIRE}', '${ANNEE}-12-30', 'TARDIF', -5, 'non_rapprochee')`, 'refus'),
+    essai('mouvement de 2025 déclassé', `update lignes_bancaires set statut = 'non_rapprochee', categorie_id = null where id = '${ligne.id}'`, 'refus'),
+    essai('mouvement de 2026 inséré', `insert into lignes_bancaires (dossier_id, compte_bancaire_id, date, libelle, montant, statut) values ('${DOSSIER}', '${COMPTE_BANCAIRE}', '${ANNEE + 1}-01-02', 'NEUF', -5, 'non_rapprochee')`, 'accepte'),
+    essai('écriture de 2025 modifiée', `update ecritures_brouillon set libelle = 'x' where id = '${apres.brouillon.find((e) => e.date.startsWith(`${ANNEE}-06`))!.id}'`, 'refus'),
+    essai('écriture de 2025 insérée', `insert into ecritures_brouillon (dossier_id, date, compte, libelle, montant, sens, statut) values ('${DOSSIER}', '${ANNEE}-06-30', '606100', 'x', 1, 'debit', 'proposee')`, 'refus'),
+    essai('bien de 2025 modifié', `update immobilisations set valeur = valeur + 1 where id = '${bien.id}'`, 'refus'),
+    essai('échéance de 2025 modifiée', `update cotisations_declarees set montant_verse = montant_verse + 1 where id = '${cot.id}'`, 'refus'),
+    essai('échéance de 2026 insérée', `insert into cotisations_declarees (dossier_id, echeance, montant_appele, montant_verse, montant_csg_crds) values ('${DOSSIER}', '${ANNEE + 1}-01-05', 100, 100, 30)`, 'accepte'),
+    essai('opération de caisse de 2025', `perform enregistrer_operation_caisse('${DOSSIER}', 'prelevement', '${ANNEE}-12-30', 1, null, null, null, ${js(ecritureDeLOperation({ genre: 'prelevement', date: `${ANNEE}-12-30`, montant: 1, taux_tva: null, categorie: null }, MODELE))})`, 'refus'),
+    essai('opération de caisse de 2026', `perform enregistrer_operation_caisse('${DOSSIER}', 'prelevement', '${ANNEE + 1}-01-03', 1, null, null, null, ${js(ecritureDeLOperation({ genre: 'prelevement', date: `${ANNEE + 1}-01-03`, montant: 1, taux_tva: null, categorie: null }, MODELE))})`, 'accepte'),
+  ]))
+
+  // ── 12. L'ouverture de 2026 : les soldes reportés contre la clôture de 2025 ─────────────────────────────────────────
+  const balance = calculerBalance(apres.brouillon.filter((e) => e.date <= FIN), apres.categories, apres.aNouveaux.filter((a) => a.date === OUVERTURE))
+  const cloture = new Map(balance.filter((b) => Math.round(b.solde * 100) !== 0).map((b) => [b.compte, Math.round(b.solde * 100)]))
+  const ouverture = new Map<string, number>()
+  for (const s of apres.soldesReportes) ouverture.set(s.compte, (ouverture.get(s.compte) ?? 0) + (s.sens === 'debit' ? 1 : -1) * Math.round(s.montant * 100))
+  // Le compte de l'exploitant (108) et le résultat (classes 6 et 7) se versent au capital individuel (101) : ils se jugent
+  // ensemble, sous « capitaux » ; tout autre compte de bilan, un à un.
+  const groupe = (c: string) => (/^(10|6|7)/.test(c) ? 'capitaux' : c)
+  const parGroupe = (m: Map<string, number>) => { const g = new Map<string, number>(); for (const [c, v] of m) g.set(groupe(c), (g.get(groupe(c)) ?? 0) + v); return g }
+  const gc = parGroupe(cloture)
+  const go = parGroupe(ouverture)
+  const ecarts = [...new Set([...gc.keys(), ...go.keys()])].filter((c) => (gc.get(c) ?? 0) !== (go.get(c) ?? 0))
+  const resultat = [...cloture].filter(([c]) => /^[67]/.test(c)).reduce((s, [, v]) => s + v, 0)
+  console.log(`12. l'ouverture de ${ANNEE + 1} : ${apres.soldesReportes.length} soldes reportés ; 512 clôture ${(cloture.get(PLAN.banque) ?? 0) / 100} / ouverture ${(ouverture.get(PLAN.banque) ?? 0) / 100} `
+    + `/ dernier relevé ${dernierSoldeDuReleve(compose) / 100} ; résultat ${-resultat / 100} ; capitaux ${(gc.get('capitaux') ?? 0) / 100} → ${(go.get('capitaux') ?? 0) / 100} ; `
+    + `écarts : ${ecarts.length ? ecarts.map((c) => `${c} ${(gc.get(c) ?? 0) / 100} → ${(go.get(c) ?? 0) / 100}`).join(', ') : 'aucun'}`)
+  if (ecarts.length > 0) constat(`l’ouverture de ${ANNEE + 1} n’est pas la clôture de ${ANNEE} : ${ecarts.join(', ')}`)
+  // Un premier mouvement de 2026 : importé, puis affecté au loyer par sa fonction.
+  const loyer = apres.categories.find((k) => k.code === 'loyer')!
+  const neuf: LigneBancaire = { ...compose.lignes[0], id: `${RUN}-0000-4000-9000-000000002026`, date: `${ANNEE + 1}-01-03`, libelle: 'PRLV LOYER CABINET', montant: -700, statut: 'non_rapprochee', categorie_id: null, piece_id: null }
+  bilan(`12b. un premier mouvement de ${ANNEE + 1}`, jouer([
+    { tag: 'import', corps: `insert into lignes_bancaires (id, dossier_id, compte_bancaire_id, date, libelle, montant, statut, source_fichier) values ('${neuf.id}', '${DOSSIER}', '${COMPTE_BANCAIRE}', '${neuf.date}', '${neuf.libelle}', ${neuf.montant}, 'non_rapprochee', 'releve-${ANNEE + 1}-01.csv')` },
+    { tag: 'affectation', corps: `perform affecter_mouvement_bancaire('${neuf.id}', '${loyer.id}', ${js(ecritureDuMouvement(neuf, loyer.compte_comptable!, null, PLAN))}, null)` },
+    // Et les dotations de 2026, que l'écran de 2026 réclamerait : l'ouverture d'un exercice suivant, au bout de son année.
+    ...apres.immobilisations.map((b) => ({ tag: `dotation ${ANNEE + 1} ${b.id.slice(-6)}`, corps: `perform ecrire_dotation_amortissement('${b.id}', ${ANNEE + 1}, ${js(ecritureDeLaDotation(b, apres.natures.find((n) => n.id === b.nature_id)!.compte_immobilisation!, ANNEE + 1, OUVERTURE, PLAN))})` })),
+  ]))
+}
+
+// ── 12c. Ce que l'écran dit de 2026 ouvert par les soldes reportés (au 20 janvier 2027, l'exercice clos) ────────────────
+if (valide.ok) {
+  const e = ecranDeValidation(ANNEE + 1, [ANNEE], lire()).etat
+  console.log(`12c. l'écran de ${ANNEE + 1} : ${e.validable ? 'validable' : 'NON validable'} ; ${e.prealables.map((p) => `${p.bloquant ? '[bloquant] ' : ''}${p.id} : ${p.message}`).join(' | ') || 'aucun préalable'}`)
+}
+
+// ── 13. La sauvegarde du dossier validé, sa suppression, puis sa restauration par le super-administrateur ─────────────
+// Le plan de lecture et de réinsertion de lib/sauvegarde.ts (`planExportDossier`, `planReinsertion`), lu ici en SQL table par
+// table selon son chemin ; la restauration écrit chaque étape par lots de même forme, comme `ecrireParLots` (PostgREST nomme
+// l'union des clés), sous un super-administrateur jetable, dans la base même, déclencheurs compris. Les lignes partagées
+// (catégories communes) sont déjà là : elles se laissent. Les fichiers du stockage ne sont pas joués.
+if (valide.ok && !args.includes('--sans-restauration')) {
+  const fecAvantSauvegarde = fecValideRelu()
+  const empreinteAvant = requete(`select empreinte from exercices_valides where dossier_id = '${DOSSIER}' and annee = ${ANNEE}`)
+  const contenu: Record<string, Record<string, unknown>[]> = {}
+  for (const { table, chemin } of planExportDossier()) {
+    const filtre = chemin.acces === 'le_dossier' ? `id = '${DOSSIER}'`
+      : chemin.acces === 'direct' ? `dossier_id = '${DOSSIER}'`
+        : chemin.acces === 'partage' ? `dossier_id = '${DOSSIER}' or dossier_id is null`
+          : chemin.acces === 'par_parent' ? (() => {
+            const ids = (contenu[chemin.parent] ?? []).map((l) => String(l.id))
+            return ids.length === 0 ? 'false' : `${chemin.colonne} in (${ids.map((i) => `'${i}'`).join(',')})`
+          })() : 'false'
+    // Lue SOUS LE CHEF DU CABINET, comme la sauvegarde de l'écran la lit (la RLS : `facture_numerotation`, sans policy, rend zéro ligne).
+    contenu[table] = JSON.parse(requete(`set role authenticated; select set_config('request.jwt.claims', ${lit(JETON(CHEF))}, false) \\g /dev/null\nselect coalesce(json_agg(x), '[]') from ${table} x where ${filtre}`)) as Record<string, unknown>[]
+  }
+  const lignesSauvees = Object.values(contenu).reduce((n, l) => n + l.length, 0)
+  const plan = planReinsertion(contenu)
+  console.log(`13. la sauvegarde : ${lignesSauvees} lignes, ${Object.values(contenu).filter((l) => l.length > 0).length} tables ; tables hors de l'ordre : ${plan.tablesIgnorees.join(', ') || 'aucune'}`)
+  const SUPER = `${RUN}-0000-4000-9000-000000000004`
+  bilan('13a. la suppression du dossier, et un super-administrateur jetable', jouer([
+    { tag: 'suppression', corps: `delete from dossiers where id = '${DOSSIER}'` },
+    { tag: 'compte', corps: `insert into auth.users (id, email) values ('${SUPER}', 'super-${RUN}@repetition.invalid')` },
+    { tag: 'super', corps: `insert into super_admins (user_id) values ('${SUPER}')` },
+  ], 'postgres'))
+  const gestes: Geste[] = []
+  plan.etapes.forEach((etape, i) => {
+    const aEcrire = etape.lignes.filter((l) => !estLignePartagee(etape.table, l))
+    const parForme = new Map<string, Record<string, unknown>[]>()
+    for (const l of aEcrire) { const k = JSON.stringify(Object.keys(l).sort()); parForme.set(k, [...(parForme.get(k) ?? []), l]) }
+    let n = 0
+    for (const lot of [...parForme.values()].flatMap((l) => chunk(l, 500))) {
+      gestes.push({ tag: `${i} ${etape.table} ${n++}`, corps: `insert into ${etape.table} (${colonnes(lot)}) select ${colonnes(lot)} from json_populate_recordset(null::${etape.table}, ${js(lot)}::json)` })
+    }
+  })
+  for (const passe of plan.secondePasse) for (const v of passe.valeurs) {
+    gestes.push({ tag: `seconde passe ${passe.table} ${v.id}`, corps: `update ${passe.table} set ${passe.colonne} = ${lit(String(v.valeur))} where id = '${v.id}'` })
+  }
+  // Toute la restauration d'un seul tenant n'est pas ce que fait l'écran (un appel par lot) : chaque lot dans son bloc, comme
+  // chaque appel de PostgREST dans sa transaction.
+  const issuesRestauration = jouerSous(SUPER, gestes)
+  bilan('13b. la restauration (super-administrateur)', issuesRestauration)
+  bilan('13c. l’empreinte du dossier restauré', jouer([{ tag: 'empreinte', corps: `r := (select verifier_exercice_valide('${DOSSIER}', ${ANNEE}))::text; if r <> 'true' then raise exception 'empreinte : %', r; end if` }]))
+  const empreinteApres = requete(`select empreinte from exercices_valides where dossier_id = '${DOSSIER}' and annee = ${ANNEE}`)
+  console.log(`  empreinte gardée : ${empreinteAvant === empreinteApres ? 'la même' : `DIFFÉRENTE (${empreinteAvant} / ${empreinteApres})`} ; FEC relu du dossier restauré : ${comparerFec(fecValideRelu(), fecAvantSauvegarde)}`)
+  // Le dossier restauré continue : la frontière tient (2025 refusée), et la première facture de 2026 reprend sa série.
+  const premiere = jouer([
+    { tag: 'frontière', corps: `begin insert into lignes_bancaires (dossier_id, compte_bancaire_id, date, libelle, montant, statut) values ('${DOSSIER}', '${COMPTE_BANCAIRE}', '${ANNEE}-12-30', 'TARDIF', -5, 'non_rapprochee'); r := 'accepte'; exception when others then r := 'refus'; end; if r <> 'refus' then raise exception 'un mouvement de ${ANNEE} s’insère dans le dossier restauré'; end if` },
+    { tag: 'facture de 2026', corps: `select x.numero into r from enregistrer_facture('${DOSSIER}', null, ${js({
+      type: 'facture', type_client: 'non_assujetti', tiers_nom: 'Particulier', date_emission: `${ANNEE + 1}-01-05`, date_echeance: null, mentions_legales: mention,
+      emetteur_nom: `RÉPÉTITION ${RUN}`, emetteur_siret: null, emetteur_adresse: null, montant_ht: 50, montant_tva: 0, montant_ttc: 50, contact_id: null, nature_operation: 'services',
+    })}, ${js([{ designation: 'Séance', quantite: 1, prix_unitaire_ht: 50, taux_tva: 0 }])}, true) x` },
+  ])
+  bilan('13d. le dossier restauré continue', premiere)
+  if (premiere.get('facture de 2026')?.ok) console.log(`  la première facture de ${ANNEE + 1} du dossier restauré : ${premiere.get('facture de 2026')!.retour}`)
+}
+
+console.log(`\nRÉSUMÉ — ${refus.length} refus : ${refus.length ? '\n' + refus.map((r) => `  [${r.etape}] ${r.tag} : ${r.refus}`).slice(0, 60).join('\n') : 'aucun'}`)
+console.log(`Dossier ${DOSSIER} (cabinet ${CABINET}) laissé dans la réplique.`)
+
+// ── Utilitaires ──────────────────────────────────────────────────────────────────────────────────────────────────────
+function pourLa2035Pret(p: ReturnType<typeof ecrituresDesVentesPourLa2035>) {
+  if (p.etat !== 'pret') throw new Error(`Les écritures des ventes ne sont pas prêtes : ${p.etat}`)
+  return p.ecritures
+}
+/** L'union des clés d'un lot, comme PostgREST la nomme : une colonne qu'aucune ligne ne porte prend son défaut. */
+function colonnes(lot: readonly object[]): string {
+  return [...new Set(lot.flatMap((l) => Object.keys(l)))].join(', ')
+}
+function chunk<T>(l: readonly T[], n: number): T[][] {
+  return Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, (i + 1) * n))
+}
+function comparerFec(a: string, b: string, sansValidDate = false): string {
+  const net = (s: string) => s.split('\n').map((l) => (sansValidDate ? l.split('\t').map((c, i) => (i === 15 ? '' : c)).join('\t') : l))
+  const la = net(a)
+  const lb = net(b)
+  if (la.join('\n') === lb.join('\n')) return 'IDENTIQUES à l’octet'
+  const diff = la.map((l, i) => [i, l, lb[i]] as const).filter(([, x, y]) => x !== y)
+  return `${diff.length} ligne(s) diffèrent (${la.length} / ${lb.length}) ; la première, n° ${diff[0]?.[0]} :\n    ${diff[0]?.[1]}\n    ${diff[0]?.[2]}`
+}
+function egaliteDesBalances(a: { compte: string; solde: number }[], b: { compte: string; solde: number }[]): string {
+  const m = (l: typeof a) => new Map(l.map((x) => [x.compte, Math.round(x.solde * 100)]))
+  const ma = m(a)
+  const mb = m(b)
+  const ecarts = [...new Set([...ma.keys(), ...mb.keys()])].filter((c) => (ma.get(c) ?? 0) !== (mb.get(c) ?? 0))
+  return ecarts.length === 0 ? 'oui' : `non (${ecarts.map((c) => `${c} ${(ma.get(c) ?? 0) / 100} / ${(mb.get(c) ?? 0) / 100}`).join(', ')})`
+}
+function dernierSoldeDuReleve(c: Composition): number {
+  const k = [...c.releve.controles.values()].sort((x, y) => (x.dateFinale ?? '').localeCompare(y.dateFinale ?? '')).at(-1)
+  return k ? Math.round(k.soldeFinal * 100) : 0
+}

@@ -56500,3 +56500,23 @@ TRA inchangés). 2. `nomFichierFec` ne posait le repère `A_COMPLETER` que pour 
 contraint pas la forme), le fichier s'appelait `FEC20261231.txt` ou `12345678FEC…` ; le repère vaut désormais sous neuf chiffres.
 Laissés au cabinet : deux journaux de l'application sous un même code du logiciel (EXPACD-Q1), un caractère hors de Windows-1252
 dans un exercice validé, qui ferme l'export pour toujours (EXPACD-Q2).
+### 01/12/2026 — LA RÉPÉTITION D'UNE ANNÉE, EN BASE : DE LA PIÈCE À L'OUVERTURE DE 2026, SUR UNE RÉPLIQUE (MVP-D6)
+
+(Agent architecte ; une copie de `replique_276`, supprimée ; rien en production, aucune migration.) `outils/repetition/enBase.mts`
+(lancé par `lancer.mjs`, une adresse de réplique, `--graine`, `--fois`, `--sans=<geste>`) écrit l'année tirée de la troisième passe
+par les fonctions que l'application appelle, sous un chef de cabinet jetable par impersonation, chaque geste dans son bloc (les
+contraintes différées jouées dedans) : dossier, modèle, statut, bascule, compte, balance reprise, douze relevés, pièces, biens,
+échéances, emprunt, 47 factures validées et leurs encaissements, la caisse, chaque mouvement par SA fonction, le paiement personnel,
+l'import et l'association de l'assurance maladie, « Générer », « Écrire » les ventes, dotations, forfait, puis `valider_exercice` avec
+la demande de Clôture. **Tout est accepté** (graines 20251 et 7 ; ×10 aussi) ; le FEC composé de la base = celui des modules (sous
+les numéros de la composition), le FEC relu des colonnes figées = celui d'avant (ValidDate à part), l'empreinte vérifiée, treize
+gestes sur les sources figées comme attendu, l'ouverture de 2026 = la clôture (512 = relevé ; 108 et résultat au 101), 2026
+validable à l'écran une fois ses dotations écrites ; la sauvegarde lue sous le chef, le dossier supprimé puis restauré par un
+super-administrateur : même empreinte, même FEC, la série reprend (M2026-0001). `valider_exercice` : 82 à 136 ms pour ~420 lignes,
+417 à 485 ms pour 4 156. Douze gestes retirés tour à tour : chaque refus de la base est dit avant le clic ; cinq bloquants de l'écran
+passent à l'API (pièce à valider, sans écriture, dotation, forfait, paiement personnel), rangés « écran seul » dans
+`refusDeLaValidation.test.ts`. **Corrigé** : la fabrique de la répétition ne donnait aux sources des ventes que les mouvements
+classés ; l'écran les lit tous, et un mouvement réservé non classé ne s'y disait pas `mouvements-reserves` (le refus de la base)
+mais « à traiter » et « lever ce qui la retient » (`src/test/repetitionTiree.ts`). **Fiché (REPBASE-Q1)** : les comptes et postes des catégories communes ne sont pas dans l'export ;
+une base rebâtie a les catégories de la graine, sans compte et sous d'autres identifiants, et la restauration d'un dossier y
+ajoute les siennes en double (l'identité d'une ligne partagée est sa clé).

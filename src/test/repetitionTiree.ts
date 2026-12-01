@@ -523,7 +523,10 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   const cotisations = mel(a.cotisations)
   const comptees = cotisationsComptees(cotisations, lignesMelangees, MODELE.mode)
   const ventes = ventesFacturees({ piecesCitees: AUCUNE_PIECE_CITEE, dossierId: D, factures, lignes: lignesDeFacture, encaissements: mel(encaissements), parts: mel(parts), acomptes: SANS_ACOMPTE })
-  const mouvementsDesEncaissements = lignesMelangees.filter((l) => l.encaissements_de_factures)
+  // TOUS les mouvements du relevé, comme `lireLesSourcesDesEcrituresDeVente` les lit (lib/ecrituresVentesFactureesLecture.ts) :
+  // un mouvement réservé à un encaissement, pas encore classé, en est — sans lui, les préalables ne disent pas
+  // `mouvements-reserves`, le refus que la base oppose (la répétition en base, outils/repetition/enBase.mts, 01/12/2026).
+  const mouvementsDesEncaissements = lignesMelangees
   const sourcesEcritures: SourcesDesEcrituresDeVente = {
     piecesCitees: AUCUNE_PIECE_CITEE, dossierId: D, factures, lignes: lignesDeFacture, encaissements, parts, mouvements: mouvementsDesEncaissements, exemplaires: [], reprises: [],
   }

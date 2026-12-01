@@ -204,6 +204,8 @@ outils/fec/      lancer.mjs : le FEC FICTIF d'une année (la répétition de 202
                   champs, écrit hors du dépôt pour Test Compta Demat et l'import chez l'expert-comptable (FEC22f).
 outils/gardefou/ lectureSeule.mjs : le garde-fou de MVP-D9 (un hook qui ne laisse partir seule qu'une LECTURE SIMPLE
                   par execute_sql) ; préparé, PAS branché — le bloc à poser et ce qu'il retire dans son README.
+outils/repetition/ enBase.mts : l'année tirée de la répétition écrite dans une RÉPLIQUE par les fonctions de l'application,
+                  validée, ouverte, sauvegardée et restaurée (refuse une base `postgres`) → « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
 outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `donnees.ts` seule source ; nos
                   chiffres jamais commités, seule leur empreinte → « LES DOSSIERS DE RÉFÉRENCE ».
 ```
