@@ -9,7 +9,7 @@ import { estUnBordereauLu, lireAvantLeStockage } from '../../lib/lectureAuDepot'
 import { BORDEREAU_DEJA_AU_DOSSIER, REFUS_D_UN_BORDEREAU_LU } from '../../lib/refusDesBordereaux'
 import { suggererCategorie } from '../../lib/tiersCategories'
 import { AVERTISSEMENT_PAIEMENT_DEFAIT, LIBELLE_MOTIF_TVA, piecesTvaImpossible } from '../../lib/controles'
-import { convertirMontants, deviseDuTexte, DEVISE_PIVOT, libelleConversion } from '../../lib/devises'
+import { convertirMontants, deviseDuTexte, DEVISE_PIVOT, libelleConversion, montantEnDevise } from '../../lib/devises'
 import { montantsPourPiece, tauxBce } from '../../lib/tauxChange'
 import { EXPLICATION_DE_LA_LECTURE, lectureDeLaFactureOfferte, lireLaFactureRecue } from '../../lib/factureRecueVue'
 import { lireLOriginalRecu } from '../../lib/factureRecueLecture'
@@ -1246,7 +1246,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
                 ) : (
                   <span className="muted">
                     {' — '}non convertie : aucun taux BCE n'a pu être obtenu au dépôt.
-                    {montantDevise != null && ` Montant lu sur le document : ${montantDevise.toFixed(2)} ${devise}.`}
+                    {montantDevise != null && ` Montant lu sur le document : ${montantEnDevise(montantDevise, devise)}.`}
                   </span>
                 )}
               </div>

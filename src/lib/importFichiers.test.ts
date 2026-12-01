@@ -248,6 +248,7 @@ describe('importerFichierDossier', () => {
     expect(resultat.statut).toBe('ok')
     expect(journal.find((j) => j.action === 'insert:pieces')?.cible).toBe('vente')
     expect(resultat.message).toContain('recette')
+    expect(resultat.message).toBe('Classé « Justificatif de recette » → Justificatifs')
   })
 
   it('classe un CSV en relevé sans tenter d’extraction', async () => {
@@ -255,6 +256,9 @@ describe('importerFichierDossier', () => {
     etat.extractionLeve = true // prouverait un appel à l'extraction en faisant échouer le test
     const resultat = await importer('export.csv')
     expect(resultat.message).toContain('Relevé bancaire')
+    // Il nomme l'onglet où il arrive comme la barre latérale le nomme (parcours du banc, 01/12/2026) : « → Documents » laissait
+    // chercher un onglet qui s'appelle « Documents administratifs », sous le groupe « Documents ».
+    expect(resultat.message).toBe('Classé « Relevé bancaire » → Documents administratifs')
   })
 
   it('archive quand même le fichier si l’extraction échoue', async () => {

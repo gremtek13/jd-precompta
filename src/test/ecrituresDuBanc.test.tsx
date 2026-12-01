@@ -183,3 +183,58 @@ describe('la seconde passe du banc, sous le levier `banc-ecritures`', () => {
     expect((refus.error as { context: Response }).context.status).toBe(400)
   })
 })
+
+// LE PARCOURS DU PREMIER DOSSIER RÉEL (outils/captures/parcours.mjs, 01/12/2026) : le dépôt d'une pièce (le seau `pieces` et la lecture
+// fictive d'`extract-piece`), le début d'activité, les écritures du 31 décembre, et le journal des appels que le banc ne sert pas.
+describe('le faux Supabase du banc, ce que le parcours lui demande', () => {
+  type Seau = {
+    upload: (chemin: string, corps: Blob) => Promise<Rendu>
+    createSignedUrl: (chemin: string, s: number) => Promise<Rendu>
+  }
+  const seau = (nom: string) => (supabase as unknown as { storage: { from: (s: string) => Seau } }).storage.from(nom)
+  const fonctions = () => (supabase as unknown as { functions: { invoke: (nom: string, o: object) => Promise<Rendu> } }).functions
+  const nonServis = () => (window as unknown as { __nonServisDuBanc: string[] }).__nonServisDuBanc
+  const fichier = (texte: string) => new TextEncoder().encode(texte).buffer
+
+  it('sans le levier, le seau des pièces et la lecture répondent « maquette » comme hier, et le journal des non servis les nomme', async () => {
+    const avant = nonServis().length
+    expect((await seau('pieces').upload('d1/essai.pdf', new Blob(['x']))).error).toEqual({ message: 'maquette' })
+    expect((await fonctions().invoke('extract-piece', { body: fichier('BANC-TIERS: X\nBANC-TTC: 1') })).error).toEqual({ message: 'maquette' })
+    expect((await banc.rpc('fonction_que_le_banc_ne_connait_pas', {})).data).toBe(false)
+    expect(nonServis().slice(avant)).toEqual(['stockage pieces : dépôt', 'invoke extract-piece', 'rpc fonction_que_le_banc_ne_connait_pas'])
+  })
+
+  it('sous le levier, garde la pièce déposée (son aperçu se signe) et la lit par ses seules balises ; sans balise, la lecture échoue', async () => {
+    localStorage.setItem('banc-ecritures', '1')
+    expect((await seau('pieces').upload('d1/1-ticket.pdf', new Blob(['x']))).data).toEqual({ path: 'd1/1-ticket.pdf' })
+    expect((await seau('pieces').upload('d1/1-ticket.pdf', new Blob(['x']))).error).toEqual(expect.objectContaining({ statusCode: '409' }))
+    expect((await seau('pieces').createSignedUrl('d1/1-ticket.pdf', 60)).data).toEqual({ signedUrl: expect.stringMatching(/^data:image\/svg\+xml/) })
+    const lue = await fonctions().invoke('extract-piece', { body: fichier('(BANC-TIERS: Pharmacie Fictive) Tj (BANC-DATE: 2026-11-24) Tj (BANC-TTC: 18.90) Tj (BANC-TVA: 0) Tj') })
+    expect(lue.data).toEqual(expect.objectContaining({
+      tiers: 'Pharmacie Fictive', date_piece: '2026-11-24', montant_ttc: 18.9, montant_tva: 0, montant_ht: 18.9, classification: 'facture',
+    }))
+    const ratee = await fonctions().invoke('extract-piece', { body: fichier('un PDF sans balise') })
+    expect(ratee.data).toBeNull()
+    expect((ratee.error as { context: Response }).context.status).toBe(422)
+  })
+
+  it('enregistre le début d’activité du dossier, et ne compte que ce qui change', async () => {
+    localStorage.setItem('banc-ecritures', '1')
+    const args = { p_dossier_id: 'd1', p_annee: 2026, p_lus: {}, p_saisis: { debut_activite: '2019-09-01', acre: null, taux_dentiste: null } }
+    expect((await banc.rpc('enregistrer_parametres_des_cotisations', args)).data).toBe(1)
+    expect((await banc.from('debuts_d_activite').select('date_debut').eq('dossier_id', 'd1').maybeSingle()).data).toEqual(expect.objectContaining({ date_debut: '2019-09-01' }))
+    expect((await banc.rpc('enregistrer_parametres_des_cotisations', args)).data).toBe(0)
+  })
+
+  it('écrit la dotation d’un bien et le forfait d’un véhicule au 31 décembre, à la place de leur écriture d’hier', async () => {
+    localStorage.setItem('banc-ecritures', '1')
+    const ecritures = [{ compte: '681100', sens: 'debit', montant: 320, libelle: 'Dotation 2026' }, { compte: '281840', sens: 'credit', montant: 320, libelle: 'Dotation 2026' }]
+    await banc.rpc('ecrire_dotation_amortissement', { p_immobilisation_id: 'i-d1', p_annee: 2026, p_ecritures: ecritures })
+    await banc.rpc('ecrire_dotation_amortissement', { p_immobilisation_id: 'i-d1', p_annee: 2026, p_ecritures: ecritures })
+    const dotation = ((await banc.from('ecritures_brouillon').select('*').eq('dossier_id', 'd1')).data as Ligne[]).filter((b) => b.immobilisation_id === 'i-d1')
+    expect(dotation.map((b) => [b.date, b.compte, b.montant])).toEqual([['2026-12-31', '681100', 320], ['2026-12-31', '281840', 320]])
+    await banc.rpc('ecrire_forfait_kilometrique', { p_vehicule_id: 've2', p_ecritures: [{ compte: '625110', sens: 'debit', montant: 10, libelle: 'IK' }, { compte: '108000', sens: 'credit', montant: 10, libelle: 'IK' }] })
+    const forfait = ((await banc.from('ecritures_brouillon').select('*').eq('dossier_id', 'd1')).data as Ligne[]).filter((b) => b.vehicule_id === 've2')
+    expect(forfait.map((b) => [b.date, b.compte, b.montant])).toEqual([['2026-12-31', '625110', 10], ['2026-12-31', '108000', 10]])
+  })
+})

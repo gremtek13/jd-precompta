@@ -56381,3 +56381,19 @@ cités dans un jsonb (`enregistrer_facture`, `enregistrer_devis`, `enregistrer_c
 supprimer chaque table, le stockage, chaque fonction d'un dossier) égales à celles d'un seul accès ; la mutation de
 `client_du_dossier` sans le dossier en fait virer 63. À l'écran, `<Outlet key>` de la coque gardé par deux tests (`Layout.test.tsx`),
 qui virent sans la clé. Les scénarios d'écran (double clic, deux onglets, session expirée, retour) : rien de prouvé.
+### 01/12/2026 — LE PARCOURS DU PREMIER DOSSIER RÉEL, JOUÉ PAR LES ÉCRANS
+
+(Agent dev ; rien en production, aucune migration.) `outils/captures/parcours.mjs` joue d'un seul tenant, dans une page, ce que le
+cabinet fera pour le premier dossier réel : le dossier ouvert, ses comptes bancaires, des kilomètres et leur forfait, un relevé
+fictif de novembre (aperçu, import, contrôle du solde), deux pièces FICTIVES déposées et lues, une fiche validée, une pièce associée,
+un crédit classé, un virement personnel, une sélection validée, « Tout rapprocher », une échéance et son prélèvement, un bien repris
+et ses dotations, le brouillon, le FEC, la piste d'audit, le début d'activité, la 2035 (AA +1 830, BK +410, BJ, BR, CH suivent), le
+PDF du formulaire, les préalables, la Vue d'ensemble ; puis « Mes pièces » (un dépôt, « Voir ») et « Ma banque » : 29 étapes à 1 440 px,
+27 à 390 px, 0 faute. Le faux Supabase sert, sous `banc-ecritures`, le seau `pieces` et une lecture fictive d'`extract-piece` (balises
+« BANC-… » d'un PDF écrit par le script), le début d'activité, la dotation et le forfait du 31 décembre, et nomme les appels qu'il ne
+sert pas (`window.__nonServisDuBanc`). **Corrigés** (test rouge avant, vert après) : la date ISO « (2026-11-19) » des cartes « Pièces
+validées sans catégorie » (Écritures, Clôture) et du bilan de « Relire les documents » (`phraseDesDatesDeduites`) ; « 108.00 USD »
+dans Justificatifs et la fiche (`montantEnDevise`) ; « → Pièces » et « → Documents » des messages de l'import, au nom des onglets
+(`libelleDeLOnglet`). **Relevé, laissé au cabinet** (VALSEL-Q1) : « Valider la sélection » valide sans un mot une pièce sans catégorie,
+que la Vue d'ensemble dit aussitôt en erreur. Hors du banc : la validation de l'exercice ; l'espace du praticien ne voit pas ce que le
+cabinet a écrit (deux contextes).

@@ -2318,6 +2318,35 @@ function rpcDesParametres(nom: string, args?: Ligne): { data: unknown; error: nu
     TABLES.parametres_facturation = versions().map((x) => (x.id === v.id ? ecrite : x))
     return { data: ecrite, error: null }
   }
+  // `enregistrer_parametres_des_cotisations` (TNS-Q1, la carte du volet social, Clôture), sous le levier `banc-ecritures` (parcours.mjs,
+  // 01/12/2026) : son EFFET seul, d'après son texte exporté — le début d'activité du dossier (`debuts_d_activite`, une ligne par
+  // dossier) et les cases de l'exercice (`parametres_des_cotisations`, une par exercice), chacun écrit s'il change ; rend le nombre de
+  // lignes écrites. Jamais ses refus (la version lue changée, l'exonération sans le cumul) : le banc n'est pas la base.
+  if (nom === 'enregistrer_parametres_des_cotisations' && args && ecrituresTenues()) {
+    const saisis = (args.p_saisis ?? {}) as Ligne
+    const maintenant = new Date().toISOString()
+    let n = 0
+    const debuts = TABLES.debuts_d_activite ?? []
+    const debut = debuts.find((d) => d.dossier_id === args.p_dossier_id)
+    if ((debut?.date_debut ?? null) !== (saisis.debut_activite ?? null)) {
+      TABLES.debuts_d_activite = debut
+        ? debuts.map((d) => (d === debut ? { ...d, date_debut: saisis.debut_activite ?? null, updated_at: maintenant } : d))
+        : [...debuts, { id: idDuBanc(), dossier_id: args.p_dossier_id, date_debut: saisis.debut_activite ?? null, created_at: maintenant, updated_at: maintenant }]
+      n += 1
+    }
+    const cases = Object.fromEntries(['acre', 'taux_dentiste', 'cumul_emploi_retraite', 'dispense_complementaire', 'exoneration_zone_prioritaire']
+      .filter((k) => k in saisis).map((k) => [k, saisis[k] ?? null]))
+    const exercices = TABLES.parametres_des_cotisations ?? []
+    const exercice = exercices.find((p) => p.dossier_id === args.p_dossier_id && p.annee === args.p_annee)
+    if (Object.entries(cases).some(([k, v]) => (exercice?.[k] ?? null) !== v)) {
+      TABLES.parametres_des_cotisations = exercice
+        ? exercices.map((p) => (p === exercice ? { ...p, ...cases, updated_at: maintenant } : p))
+        : [...exercices, { id: idDuBanc(), dossier_id: args.p_dossier_id, annee: args.p_annee, acre: null, taux_dentiste: null, cumul_emploi_retraite: null,
+          dispense_complementaire: null, exoneration_zone_prioritaire: null, ...cases, created_at: maintenant, updated_at: maintenant }]
+      n += 1
+    }
+    return { data: n, error: null }
+  }
   return null
 }
 
@@ -3195,6 +3224,26 @@ function rpcDesGestes(nom: string, args?: Ligne): { data: unknown; error: null }
       data = declasser(args.p_ligne_bancaire_id, { ventilee: false })
       TABLES.ventilations_bancaires = (TABLES.ventilations_bancaires ?? []).filter((v) => v.ligne_bancaire_id !== args.p_ligne_bancaire_id)
       break
+    // LES ÉCRITURES DU 31 DÉCEMBRE (parcours.mjs, 01/12/2026), d'après leur texte exporté : la dotation d'un bien pour un exercice,
+    // et le forfait kilométrique d'un véhicule pour le sien — l'écriture d'hier de la même source remplacée par celle que l'écran
+    // compose, au 31 décembre, sans pièce ni mouvement. Jamais leurs vérifications (le barème refait, le plan, l'exercice figé).
+    case 'ecrire_dotation_amortissement': {
+      const bien = (TABLES.immobilisations ?? []).find((i) => i.id === args.p_immobilisation_id)
+      if (!bien) return null
+      const date = `${args.p_annee}-12-31`
+      const neuves = lignesDuBrouillonDe(bien.dossier_id, date, args.p_ecritures, { immobilisation_id: bien.id })
+      TABLES.ecritures_brouillon = [...brouillon().filter((b) => !(b.immobilisation_id === bien.id && b.date === date && b.piece_id == null)), ...neuves]
+      data = null
+      break
+    }
+    case 'ecrire_forfait_kilometrique': {
+      const vehicule = (TABLES.vehicules ?? []).find((v) => v.id === args.p_vehicule_id)
+      if (!vehicule) return null
+      const neuves = lignesDuBrouillonDe(vehicule.dossier_id, `${vehicule.annee}-12-31`, args.p_ecritures, { vehicule_id: vehicule.id })
+      TABLES.ecritures_brouillon = [...brouillon().filter((b) => b.vehicule_id !== vehicule.id), ...neuves]
+      data = null
+      break
+    }
     case 'classer_virement_personnel':
       data = classer(args.p_ligne_bancaire_id, { prelevement_personnel: true }, args.p_ecritures)
       TABLES.lignes_bancaires = mouvements().map((l) => (l.id === args.p_ligne_bancaire_id ? { ...l, statut: 'ignoree' } : l))
@@ -3922,6 +3971,10 @@ function rpcDuBanc(nom: string, dossierId: string | undefined): { data: unknown;
     const pieces = PIECES_HORS_DE_LA_CAISSE.filter((l) => l.dossier_id === dossierId && l.retire_le === null).map((l) => l.piece_id).sort()
     return { data: pieces, error: null }
   }
+  // Une fonction que le banc ne sert pas : la réponse d'hier (faux, sans erreur), et son nom au journal des appels non servis, que
+  // parcours.mjs relève — un écran qui prend ce `false` pour une réponse de la base dirait un état que personne n'a lu.
+  // (`is_super_admin` y est servie : le compte du banc ne l'est pas, sauf sous le levier `banc-super`, jugé plus haut.)
+  if (nom !== 'verifier_exercice_valide' && nom !== 'is_super_admin') nonServi(`rpc ${nom}`)
   return { data: nom === 'verifier_exercice_valide', error: null }
 }
 
@@ -3995,6 +4048,46 @@ const QR_DU_BANC = "data:image/svg+xml;utf-8,<svg xmlns='http://www.w3.org/2000/
 const DEPOTS_DU_BANC: { seau: string; chemin: string; taille: number }[] = []
 if (typeof window !== 'undefined') (window as unknown as { __depotsDuBanc: typeof DEPOTS_DU_BANC }).__depotsDuBanc = DEPOTS_DU_BANC
 
+// LES APPELS QUE LE BANC NE SERT PAS (parcours.mjs, 01/12/2026) : une fonction SQL ou une Edge Function sans réponse à elle, un seau
+// qui répond « maquette ». Le faux répond comme hier ; le journal `window.__nonServisDuBanc` les nomme, pour qu'un écran qui avale
+// la réponse ne passe pas inaperçu au parcours (qui les dit en remarque, et en faute quand l'étape les attend servis).
+const NON_SERVIS_DU_BANC: string[] = []
+if (typeof window !== 'undefined') (window as unknown as { __nonServisDuBanc: string[] }).__nonServisDuBanc = NON_SERVIS_DU_BANC
+function nonServi(quoi: string): void {
+  NON_SERVIS_DU_BANC.push(quoi)
+}
+
+// LE SEAU DES PIÈCES ET LA LECTURE D'UNE PIÈCE, SOUS LE LEVIER `banc-ecritures` (parcours.mjs, 01/12/2026) : le dépôt d'une pièce
+// (Justificatifs du cabinet, « Mes pièces » du client) lit le fichier par `extract-piece` puis l'envoie au seau `pieces`. Sans le
+// levier, les deux répondent « maquette » comme hier. Sous lui, le seau garde le fichier le temps de la page (l'aperçu le rend), et
+// la lecture est FICTIVE : elle ne lit que les lignes balisées d'un fichier écrit par le banc (« BANC-TIERS: », « BANC-DATE: »
+// AAAA-MM-JJ, « BANC-TTC: », « BANC-TVA: », « BANC-SENS: vente »), jamais un vrai document ; un fichier sans balise rend une lecture
+// ratée (une erreur), comme Textract sur une page illisible. Le banc n'est pas Textract : ce mode juge l'écran du dépôt.
+const SEAU_PIECES = new Map<string, Blob>()
+async function lectureFictiveDuBanc(corps: unknown): Promise<{ data: unknown; error: unknown }> {
+  // Un `ArrayBuffer` se reconnaît à sa marque, pas par `instanceof` : celui d'un autre domaine d'exécution (le test d'écran) y échoue.
+  const octets = Object.prototype.toString.call(corps) === '[object ArrayBuffer]' ? new Uint8Array(corps as ArrayBuffer)
+    : corps instanceof Blob ? new Uint8Array(await corps.arrayBuffer()) : null
+  const texte = octets === null ? '' : new TextDecoder('latin1').decode(octets)
+  const balise = (nom: string) => texte.match(new RegExp(`BANC-${nom}: ?([^\\n\\r)]+)`))?.[1]?.trim() ?? null
+  const tiers = balise('TIERS')
+  const ttc = balise('TTC')
+  if (tiers === null || ttc === null) {
+    const reponse = new Response(JSON.stringify({ error: 'Lecture fictive du banc : aucune balise dans ce fichier.' }), { status: 422, headers: { 'Content-Type': 'application/json' } })
+    return { data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: reponse } }
+  }
+  const montantTtc = Number(ttc)
+  const tva = balise('TVA') === null ? 0 : Number(balise('TVA'))
+  return {
+    data: {
+      tiers, date_piece: balise('DATE'), montant_ttc: montantTtc, montant_tva: tva, montant_ht: Math.round((montantTtc - tva) * 100) / 100,
+      confiance: 'haute', classification: balise('SENS') === 'vente' ? 'facture_vente' : 'facture',
+      texte_ocr: `FACTURE\n${tiers}\nTotal TTC ${ttc}`, lecture_2035: { recettes: null, charges_sociales_personnelles: null, resultat: null },
+    },
+    error: null,
+  }
+}
+
 export const supabase = {
   auth: {
     refreshSession: () => Promise.resolve({ data: { session, user: session.user }, error: null }),
@@ -4050,18 +4143,35 @@ export const supabase = {
     // Le seau `ventes` (étape A5c2a) rend et range les logos ; les autres seaux restent une maquette.
     from: (seau: string) => ({
       getPublicUrl: () => ({ data: { publicUrl: LOGO_DU_BANC ?? '' } }),
-      createSignedUrl: (chemin: string) => Promise.resolve(seau === 'pieces' && chemin.startsWith('d1/documents/') && chemin.endsWith('.png')
-        ? { data: { signedUrl: APERCU_DU_BANC }, error: null }
-        : { data: null, error: { message: 'maquette' } }),
+      createSignedUrl: (chemin: string) => {
+        if (seau === 'pieces' && chemin.startsWith('d1/documents/') && chemin.endsWith('.png')) return Promise.resolve({ data: { signedUrl: APERCU_DU_BANC }, error: null })
+        // Une pièce déposée au banc (sous le levier) : son aperçu est l'image fictive du banc.
+        if (seau === 'pieces' && SEAU_PIECES.has(chemin)) return Promise.resolve({ data: { signedUrl: APERCU_DU_BANC }, error: null })
+        nonServi(`stockage ${seau} : url signée`)
+        return Promise.resolve({ data: null, error: { message: 'maquette' } })
+      },
       download: (chemin: string) => {
-        if (seau !== 'ventes') return Promise.resolve({ data: null, error: { message: 'maquette' } })
+        if (seau === 'pieces' && SEAU_PIECES.has(chemin)) return Promise.resolve({ data: SEAU_PIECES.get(chemin), error: null })
+        if (seau !== 'ventes') {
+          nonServi(`stockage ${seau} : téléchargement`)
+          return Promise.resolve({ data: null, error: { message: 'maquette' } })
+        }
         const fichier = SEAU_VENTES.get(chemin)
         return Promise.resolve(fichier ? { data: fichier, error: null } : { data: null, error: erreurDuStockage(400, '404', 'Object not found') })
       },
       list: () => Promise.resolve({ data: [], error: null }),
       upload: (chemin: string, corps: Blob) => {
         DEPOTS_DU_BANC.push({ seau, chemin, taille: corps.size })
-        if (seau !== 'ventes') return Promise.resolve({ data: null, error: { message: 'maquette' } })
+        if (seau === 'pieces' && ecrituresTenues()) {
+          if (SEAU_PIECES.has(chemin)) return Promise.resolve({ data: null, error: erreurDuStockage(409, '409', 'The resource already exists') })
+          SEAU_PIECES.set(chemin, corps)
+          JOURNAL_DES_ECRITURES.push({ genre: 'upload', table: 'pieces', lignes: 1, filtresNonTenus: [] })
+          return Promise.resolve({ data: { path: chemin }, error: null })
+        }
+        if (seau !== 'ventes') {
+          nonServi(`stockage ${seau} : dépôt`)
+          return Promise.resolve({ data: null, error: { message: 'maquette' } })
+        }
         if (SEAU_VENTES.has(chemin)) return Promise.resolve({ data: null, error: erreurDuStockage(409, '409', 'The resource already exists') })
         SEAU_VENTES.set(chemin, corps)
         return Promise.resolve({ data: { path: chemin }, error: null })
@@ -4112,6 +4222,12 @@ export const supabase = {
         }
         if (client) return Promise.resolve({ data: { ok: true, compte: 'existant' }, error: null })
       }
+      // La lecture fictive d'une pièce déposée (voir `lectureFictiveDuBanc`), sous le seul levier `banc-ecritures`.
+      if (nom === 'extract-piece' && ecrituresTenues()) {
+        JOURNAL_DES_ECRITURES.push({ genre: `invoke ${nom}`, table: '', lignes: 0, filtresNonTenus: [] })
+        return lectureFictiveDuBanc(options?.body)
+      }
+      nonServi(`invoke ${nom}`)
       return Promise.resolve({ data: null, error: { message: 'maquette' } })
     },
   },

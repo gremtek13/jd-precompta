@@ -5,8 +5,8 @@ import { anneeDe, formatDate, formatMoney } from '../../lib/format'
 import { suggererCategorie } from '../../lib/tiersCategories'
 import { AVERTISSEMENT_PAIEMENT_DEFAIT, LIBELLE_MOTIF_TVA, moisEnDoubleSurAbonnement, piecesADateImpossible, piecesDeviseNonConvertie, piecesTvaImpossible, type MotifTvaImpossible } from '../../lib/controles'
 import { finDePhrase, messageErreur } from '../../lib/messageErreur'
-import { DEVISE_PIVOT } from '../../lib/devises'
-import { piecesARelire, relireDocuments } from '../../lib/relectureDocuments'
+import { DEVISE_PIVOT, montantEnDevise } from '../../lib/devises'
+import { phraseDesDatesDeduites, piecesARelire, relireDocuments } from '../../lib/relectureDocuments'
 import { badgeDeLaPieceNonLue, pieceNonLue, rangSousAValider } from '../../lib/lectureDesPieces'
 import { piecesAvecTexteOcr, texteOcrDeLaPiece } from '../../lib/texteOcr'
 import { chargerDoublonsDeTexte, type DoublonDeTexte } from '../../lib/doublonsTexte'
@@ -1046,11 +1046,7 @@ export default function PiecesTab({
       // Dites à part, avec leur date : elles viennent de la règle de dernier recours (première date
       // en ordre de lecture) et non d'un libellé reconnu. Juste dans la très grande majorité des
       // mises en page, mais c'est une déduction — elle se vérifie d'un coup d'œil sur la liste.
-      lignes.push(
-        `\nDont ${deduites.length} déduite(s) de la mise en page, à vérifier :\n` +
-        deduites.slice(0, 10).map((d) => `• ${d.nomFichier} → ${d.date}`).join('\n') +
-        (deduites.length > 10 ? `\n… et ${deduites.length - 10} autre(s)` : ''),
-      )
+      lignes.push(phraseDesDatesDeduites(deduites))
     }
     if (resultat.sansDate.length > 0) {
       // Les dates vues sont affichées telles quelles : c'est ce qui permet de comprendre pourquoi la
@@ -1580,7 +1576,7 @@ const LigneDePiece = memo(function LigneDePiece({
                 porte 20,52. */}
             {p.devise !== DEVISE_PIVOT && (
               <div className="muted" style={{ fontSize: '0.75rem' }}>
-                {p.montant_devise != null ? `${p.montant_devise.toFixed(2)} ${p.devise}` : p.devise}
+                {p.montant_devise != null ? montantEnDevise(p.montant_devise, p.devise) : p.devise}
                 {/* Provisoire tant que la banque n'a pas tranché : le taux BCE ignore le
                     spread et les frais réellement appliqués. Le dire évite qu'un montant à
                     quelques centimes près passe pour définitif. */}
