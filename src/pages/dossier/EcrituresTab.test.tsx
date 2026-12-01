@@ -517,6 +517,19 @@ describe('EcrituresTab — la note de frais en trésorerie', () => {
 // de sa NATURE — lue avec celles du cabinet —, sa TVA au 445620. Ce que ces tests gardent et qu'aucun test de
 // lib ne voit : l'écran LIT les natures, les passe à la génération, à la régénération et aux contrôles, et
 // suspend la génération quand elles sont lues en partie.
+// LA DATE D'UNE PIÈCE SANS CATÉGORIE, DITE AU CALENDRIER CIVIL (parcours du banc, 01/12/2026) : la carte « Pièces validées sans
+// catégorie » imprimait la date telle que la base la rend, « (2025-03-10) », là où tout écran dit « 10/03/2025 » (lib/format.ts).
+describe('EcrituresTab — la carte des pièces validées sans catégorie', () => {
+  it('dit la date de la pièce au format jour/mois/année, jamais l’ISO de la base', async () => {
+    poser({ pieces: [piece({ categorie_id: null, tiers: 'Librairie fictive', montant_ttc: 42.5 })] })
+    monter()
+    const carte = (await screen.findByText('Pièces validées sans catégorie')).closest('.card') as HTMLElement
+    expect(carte.textContent).toContain('Librairie fictive')
+    expect(carte.textContent).toContain('(10/03/2025)')
+    expect(carte.textContent).not.toContain('2025-03-10')
+  })
+})
+
 describe('EcrituresTab — l’écriture d’acquisition d’un bien', () => {
   const NATURE = { id: 'n1', dossier_id: null, libelle: 'Matériel informatique', duree_annees_defaut: 3, ordre: 1, compte_immobilisation: '218300' }
   const BIEN = { id: 'i1', dossier_id: 'dossier-de-test', piece_id: 'p1', nature_id: 'n1' }

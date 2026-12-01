@@ -102,13 +102,13 @@ describe('D2 — la date « déduite » (règle de la première date) ne se perd
   it('cabinet (Justificatifs) : de même, et le message dit la date à vérifier', async () => {
     etat.extraction = extractionDeduite
     const r = await importerFichierDossier({ dossierId: 'd1', file: pdf('avis.pdf'), sousDossierId: null, hashsConnus: new Set(), userId: 'u1' })
-    expect(r).toEqual({ statut: 'ok', message: `Classé « Facture » → Pièces — ${DATE_DEDUITE_A_VERIFIER}` })
+    expect(r).toEqual({ statut: 'ok', message: `Classé « Facture » → Justificatifs — ${DATE_DEDUITE_A_VERIFIER}` })
     expect(pieceEcrite()).toMatchObject({ date_piece: '2023-05-15', confiance: 'moyenne' })
   })
 
   it('témoin : une date lue sur un libellé garde sa confiance et son message', async () => {
     const r = await importerFichierDossier({ dossierId: 'd1', file: pdf('ticket.pdf'), sousDossierId: null, hashsConnus: new Set(), userId: 'u1' })
-    expect(r).toEqual({ statut: 'ok', message: 'Classé « Facture » → Pièces' })
+    expect(r).toEqual({ statut: 'ok', message: 'Classé « Facture » → Justificatifs' })
     expect(pieceEcrite().confiance).toBe('haute')
     await deposerFichier('d1', pdf('ticket2.pdf'), new Set())
     expect(pieceEcrite(1).confiance).toBe('haute')
@@ -181,13 +181,13 @@ describe('D5 — une lecture ratée ou incomplète se dit, sans être confondue 
       confiance: 'moyenne', texte_ocr: 'PHARMACIE\nTOTAL 38,40', _citation_erreur: 'délai de la citation dépassé (30 s)',
     }
     const r = await importerFichierDossier({ dossierId: 'd1', file: pdf('ticket.pdf'), sousDossierId: null, hashsConnus: new Set(), userId: 'u1' })
-    expect(r).toEqual({ statut: 'ok', message: 'Classé « Facture » → Pièces — montant non lu, à saisir', aCompleter: true })
+    expect(r).toEqual({ statut: 'ok', message: 'Classé « Facture » → Justificatifs — montant non lu, à saisir', aCompleter: true })
     etat.extraction = { ...etat.extraction, date_piece: null }
     const r2 = await importerFichierDossier({ dossierId: 'd1', file: pdf('t2.pdf'), sousDossierId: null, hashsConnus: new Set(), userId: 'u1' })
-    expect(r2.message).toBe('Classé « Facture » → Pièces — montant et date non lus, à saisir')
+    expect(r2.message).toBe('Classé « Facture » → Justificatifs — montant et date non lus, à saisir')
     etat.extraction = { ...etat.extraction, montant_ttc: 38.4 }
     const r3 = await importerFichierDossier({ dossierId: 'd1', file: pdf('t3.pdf'), sousDossierId: null, hashsConnus: new Set(), userId: 'u1' })
-    expect(r3.message).toBe('Classé « Facture » → Pièces — date non lue, à saisir')
+    expect(r3.message).toBe('Classé « Facture » → Justificatifs — date non lue, à saisir')
   })
 
   it('cabinet : l’extraction qui échoue en entier reste dite, et comptée à compléter', async () => {
@@ -199,7 +199,7 @@ describe('D5 — une lecture ratée ou incomplète se dit, sans être confondue 
   it('cabinet : un document rangé par la lecture le dit, avec le geste qui le reprend en facture (D4)', async () => {
     etat.extraction = { classification: 'attestation', confiance: 'haute' }
     const r = await importerFichierDossier({ dossierId: 'd1', file: pdf('a.pdf'), sousDossierId: null, hashsConnus: new Set(), userId: 'u1' })
-    expect(r).toEqual({ statut: 'ok', message: 'Classé « Attestation » → Documents par la lecture — une facture se reprend par « C’est une facture »' })
+    expect(r).toEqual({ statut: 'ok', message: 'Classé « Attestation » → Documents administratifs par la lecture — une facture se reprend par « C’est une facture »' })
   })
 
   it('un PDF de 15 Mio, que le seau prend et que la lecture refuse, n’est pas envoyé à la lecture, et se dit des deux côtés', async () => {

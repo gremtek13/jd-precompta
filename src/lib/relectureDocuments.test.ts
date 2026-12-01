@@ -99,7 +99,7 @@ vi.mock('./extraction', async (importOriginal) => {
   }
 })
 
-const { relireDocuments, piecesADater, piecesARelire, documentsARelire, relireTextesDocuments } =
+const { relireDocuments, piecesADater, piecesARelire, documentsARelire, relireTextesDocuments, phraseDesDatesDeduites } =
   await import('./relectureDocuments')
 
 // Aucune pièce n'a de texte archivé, sauf mention contraire : c'est l'état d'un dossier existant au
@@ -575,5 +575,25 @@ describe('un chemin hors du dossier de la ligne n’est jamais demandé au stock
     expect(journal).toEqual([])
     expect(r.echecs).toHaveLength(1)
     expect(r.echecs[0].message).not.toContain('autre')
+  })
+})
+
+// LES DATES DÉDUITES, DITES AU CALENDRIER CIVIL (parcours du banc, 01/12/2026) : le bilan de « Relire les documents » listait chaque
+// date déduite telle que la lecture la rend, « → 2026-11-19 », là où tout écran dit « 19/11/2026 » (lib/format.ts).
+describe('phraseDesDatesDeduites — le bilan des dates déduites de la mise en page', () => {
+  it('nomme chaque fichier et sa date au format jour/mois/année, jamais l’ISO de la lecture', () => {
+    const phrase = phraseDesDatesDeduites([{ nomFichier: 'ticket.pdf', date: '2026-11-19' }, { nomFichier: 'note.pdf', date: '2026-01-02' }])
+    expect(phrase).toBe('\nDont 2 déduite(s) de la mise en page, à vérifier :\n• ticket.pdf → 19/11/2026\n• note.pdf → 02/01/2026')
+    expect(phrase).not.toContain('2026-11-19')
+  })
+
+  it('n’en nomme que dix, et compte les autres', () => {
+    const phrase = phraseDesDatesDeduites(Array.from({ length: 12 }, (_, i) => ({ nomFichier: `f${i}.pdf`, date: '2026-03-04' })))
+    expect(phrase.match(/• /g)).toHaveLength(10)
+    expect(phrase.endsWith('\n… et 2 autre(s)')).toBe(true)
+  })
+
+  it('ne dit rien quand aucune date n’est déduite', () => {
+    expect(phraseDesDatesDeduites([])).toBe('')
   })
 })

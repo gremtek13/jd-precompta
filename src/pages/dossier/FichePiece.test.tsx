@@ -792,6 +792,13 @@ describe('FichePiece — une pièce figée par un exercice validé', () => {
     expect((screen.getByRole('button', { name: /Convertir au taux du/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 
+  // Le montant lu sur le document, à la française (parcours du banc, 01/12/2026) : « Montant lu sur le document : 108.00 USD. »
+  it('une pièce en devise non convertie dit le montant lu avec la virgule décimale, jamais le point', () => {
+    monterFigee(null, { devise: 'USD', montant_devise: 108, montant_ttc: null, taux_change: null, conversion_source: null })
+    expect(screen.getByText(/Montant lu sur le document : 108,00\s?USD\./)).toBeTruthy()
+    expect(screen.queryByText(/108\.00/)).toBeNull()
+  })
+
   // Le garde symétrique : la même pièce, que rien ne fige, garde tous ses gestes.
   it('non figée, la même pièce se modifie, se valide et se supprime', () => {
     monterFigee(null)

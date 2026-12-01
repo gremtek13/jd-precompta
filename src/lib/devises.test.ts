@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { convertirMontants, deviseDuTexte, enEuros, libelleConversion, montantPlausiblePourDevise, reglerSurMontantReel, tauxApplicable, tauxDepuisBanque } from './devises'
+import { convertirMontants, deviseDuTexte, enEuros, libelleConversion, montantEnDevise, montantPlausiblePourDevise, reglerSurMontantReel, tauxApplicable, tauxDepuisBanque } from './devises'
 
 // Les taux utilisés ici sont les vrais taux BCE des dates concernées, relevés sur le portail de la
 // banque : USD 1,1698 au 09/07/2025, 1,1648 au 08/08/2025. Les factures OpenAI du dossier portent
@@ -211,5 +211,15 @@ describe('montantPlausiblePourDevise', () => {
     // un achat.
     expect(montantPlausiblePourDevise(20.60, -20.60)).toBe(true)
     expect(montantPlausiblePourDevise(-20.60, 20.60)).toBe(true)
+  })
+})
+
+// LE MONTANT LU SUR UN DOCUMENT EN DEVISE, À LA FRANÇAISE (parcours du banc, 01/12/2026) : Justificatifs et la fiche d'une pièce
+// l'écrivaient par `toFixed(2)`, « 108.00 USD », le point anglais à côté des montants en euros écrits « 100,00 € ».
+describe('montantEnDevise', () => {
+  it('écrit la virgule décimale, deux décimales, l’espace des milliers, et la devise après une espace insécable', () => {
+    expect(montantEnDevise(108, 'USD')).toBe('108,00\u00a0USD')
+    expect(montantEnDevise(1234.5, 'GBP')).toBe('1\u202f234,50\u00a0GBP')
+    expect(montantEnDevise(-24.987, 'CHF')).toBe('-24,99\u00a0CHF')
   })
 })

@@ -111,6 +111,13 @@ export function libelleConversion(montantDevise: number, devise: string, taux: n
   return `${montant} ${devise} au taux BCE du ${jour}/${mois}/${annee} (1 EUR = ${cours} ${devise})`
 }
 
+// « 108,00 USD » — le montant lu sur un document en devise, écrit comme un montant en euros de l'application : la virgule décimale,
+// deux décimales, l'espace fine insécable des milliers, et une espace insécable avant la devise, pour qu'il ne se coupe pas en fin
+// de ligne. `toFixed(2)` l'écrivait « 108.00 USD » dans Justificatifs et la fiche d'une pièce (parcours du banc, 01/12/2026).
+export function montantEnDevise(montant: number, devise: string): string {
+  return `${montant.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0${devise}`
+}
+
 // Le taux réellement subi, déduit d'un rapprochement bancaire — et non demandé à la BCE.
 //
 // C'est la meilleure source possible, et pas seulement la plus pratique : en BNC, la dépense

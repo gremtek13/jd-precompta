@@ -5,6 +5,7 @@ import { montantsPourPiece } from './tauxChange'
 import { enregistrerTexteOcr, texteOcrExploitable } from './texteOcr'
 import type { DocumentDivers, Piece } from './types'
 import { messageErreur } from './messageErreur'
+import { formatDate } from './format'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from './cheminDuDossier'
 
 // Rejoue l'extraction sur des pièces déjà enregistrées, pour combler ce qui leur manque : la date, et
@@ -41,6 +42,17 @@ import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from './cheminDuDossier
 // (convertis comme au dépôt, `montantsPourPiece`) et le tiers s'il est vide — et l'écriture le RE-VÉRIFIE en base : elle ne
 // part que si la pièce est encore à valider et sans montant (et sans tiers, pour l'écrire), sinon elle ne touche rien et
 // le dit. Ni la confiance, ni la catégorie, ni le statut : la pièce reste à valider, sous les yeux du cabinet.
+
+/**
+ * Le bilan des dates DÉDUITES de la mise en page (la règle de dernier recours), que « Relire les documents » dit à part : chaque
+ * fichier et sa date au calendrier civil (lib/format.ts), dix au plus, puis le compte des autres ; vide quand il n'y en a aucune.
+ */
+export function phraseDesDatesDeduites(deduites: readonly { nomFichier: string; date: string }[]): string {
+  if (deduites.length === 0) return ''
+  return `\nDont ${deduites.length} déduite(s) de la mise en page, à vérifier :\n`
+    + deduites.slice(0, 10).map((d) => `• ${d.nomFichier} → ${formatDate(d.date)}`).join('\n')
+    + (deduites.length > 10 ? `\n… et ${deduites.length - 10} autre(s)` : '')
+}
 
 export interface ResultatRelecture {
   // Pièces effectivement datées et enregistrées. `deduite` distingue une date lue sur un libellé

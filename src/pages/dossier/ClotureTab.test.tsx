@@ -920,6 +920,16 @@ describe('ClotureTab — la facture d’un bien n’est pas une pièce sans cat�
     await screen.findByText(/Pièces validées sans catégorie/)
   })
 
+  // La date de la pièce, au calendrier civil (parcours du banc, 01/12/2026) : la carte imprimait l'ISO de la base, « (2025-03-10) ».
+  it('dit la date de la pièce sans catégorie au format jour/mois/année, jamais l’ISO de la base', async () => {
+    poser({}, [])
+    faux.parTable.pieces = [{ ...PIECE, categorie_id: null }]
+    monter()
+    const carte = (await screen.findByText(/Pièces validées sans catégorie/)).closest('.card') as HTMLElement
+    expect(carte.textContent).toContain('(10/03/2025)')
+    expect(carte.textContent).not.toContain('2025-03-10')
+  })
+
   // Ni parmi les catégories à qui il manque un poste : la 2035 écarte la facture d'un bien, donc le poste de
   // sa catégorie ne décide de rien — la carte enverrait compléter un poste qui ne compte nulle part.
   it('ne réclame pas de poste pour la catégorie de la facture d’un bien', async () => {

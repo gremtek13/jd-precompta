@@ -202,12 +202,12 @@ describe('AjouterDocumentsModal — ce que la lecture n’a pas rendu', () => {
   }
 
   it('un import à compléter porte un badge d’attention, et se compte à part', async () => {
-    faux.resultat = { statut: 'ok', message: 'Classé « Facture » → Pièces — montant non lu, à saisir', aCompleter: true }
+    faux.resultat = { statut: 'ok', message: 'Classé « Facture » → Justificatifs — montant non lu, à saisir', aCompleter: true }
     const champ = monter()
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['x'], 'ticket.pdf', { type: 'application/pdf' })] } }) })
     await act(async () => { screen.getByRole('button', { name: /Importer 1 fichier/ }).click() })
     await act(async () => { faux.resoudreHashs?.() })
-    const badge = await screen.findByText('Classé « Facture » → Pièces — montant non lu, à saisir')
+    const badge = await screen.findByText('Classé « Facture » → Justificatifs — montant non lu, à saisir')
     expect(badge.className).toContain('badge-warning')
     await screen.findByText(/0 importé\(s\), 1 importé\(s\) sans lecture complète, à compléter, 0 déjà présent\(s\), 0 en erreur/)
     faux.resultat = { statut: 'ok', message: 'Importé' }

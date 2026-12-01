@@ -349,6 +349,15 @@ describe('PiecesTab — les badges des données démontrées fausses', () => {
     expect(await screen.findByText('Devise non convertie')).toBeDefined()
   })
 
+  // Le montant du document, à la française (parcours du banc, 01/12/2026) : la ligne disait « 108.00 USD », le point anglais.
+  it('dit le montant lu en devise avec la virgule décimale, jamais le point', async () => {
+    poser([piece({ id: 'devise', devise: 'USD', montant_devise: 108, montant_ttc: 100, taux_change: 1.08, conversion_source: 'bce' })])
+    monter('toutes')
+
+    expect(await screen.findByText(/^108,00\s?USD — provisoire$/)).toBeDefined()
+    expect(screen.queryByText(/108\.00/)).toBeNull()
+  })
+
   it('ne marque rien sur une pièce datée avant son dépôt et libellée en euros', async () => {
     poser([piece({ id: 'saine' })])
     monter('toutes')

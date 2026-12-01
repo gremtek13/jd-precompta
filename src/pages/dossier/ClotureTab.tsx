@@ -532,7 +532,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
           </p>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {piecesSansCategorie.map((p) => (
-              <li key={p.id}>{p.tiers ?? p.nom_fichier} — {formatMoney(p.montant_ttc)}{p.date_piece ? ` (${p.date_piece})` : ''}</li>
+              <li key={p.id}>{p.tiers ?? p.nom_fichier} — {formatMoney(p.montant_ttc)}{p.date_piece ? ` (${formatDate(p.date_piece)})` : ''}</li>
             ))}
           </ul>
         </div>

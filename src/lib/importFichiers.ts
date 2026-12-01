@@ -13,6 +13,13 @@ import { preparerPiece } from './bornesStockage'
 import { lireAuDepot } from './lectureAuDepot'
 import { REFUS_D_UN_BORDEREAU_LU } from './refusDesBordereaux'
 import { confianceDeLExtraction, dateDeduite, DATE_DEDUITE_A_VERIFIER } from './dateDeduite'
+import { libelleDeLOnglet } from './ongletsDossier'
+
+// L'onglet où arrive chaque fichier, nommé comme la barre latérale et les onglets du dossier le nomment (lib/ongletsDossier.ts) :
+// le message disait « → Pièces » et « → Documents », là où la fenêtre même et la barre disent « Justificatifs » et « Documents
+// administratifs » (parcours du banc, 01/12/2026).
+const VERS_LES_PIECES = `→ ${libelleDeLOnglet('pieces')}`
+const VERS_LES_DOCUMENTS = `→ ${libelleDeLOnglet('documents')}`
 
 // Logique de dépôt de fichier(s) dans un dossier, partagée entre l'import en masse d'une arborescence
 // (ImportDossierModal) et l'ajout ponctuel d'un ou plusieurs fichiers (AjouterDocumentsModal) : même
@@ -153,7 +160,7 @@ export async function importerFichierDossier(params: {
       nom_fichier: file.name,
       categorie: 'releve_bancaire',
     })
-    return { statut: 'ok', message: `Classé « ${LABEL_CLASSIFICATION.releve_bancaire} » → Documents` }
+    return { statut: 'ok', message: `Classé « ${LABEL_CLASSIFICATION.releve_bancaire} » ${VERS_LES_DOCUMENTS}` }
   }
 
   const orientation = extraction ? orientationDe(extraction.classification) : ACHAT_PAR_DEFAUT
@@ -175,7 +182,7 @@ export async function importerFichierDossier(params: {
     await enregistrerTexteOcr(dossierId, { type: 'document', id: documentId }, extraction?.texte_ocr)
     // Rangé PAR LA LECTURE, et le message le dit avec le geste qui le reprend (relecture du 04/11/2026, D4) : une facture
     // qu'un mot croisé y aurait envoyée sort de la 2035, et rien ne pousse à regarder Documents.
-    return { statut: 'ok', message: `Classé « ${LABEL_CLASSIFICATION[orientation.categorie]} » → Documents par la lecture — ${SI_C_EST_UNE_FACTURE}` }
+    return { statut: 'ok', message: `Classé « ${LABEL_CLASSIFICATION[orientation.categorie]} » ${VERS_LES_DOCUMENTS} par la lecture — ${SI_C_EST_UNE_FACTURE}` }
   }
 
   // Même conversion que côté client (lib/depot.ts) : la devise du document ne dépend pas de qui le
@@ -204,8 +211,8 @@ export async function importerFichierDossier(params: {
   // fenêtre compte la pièce à part (`aCompleter`).
   if (!extraction) return { statut: 'ok', message: tropLourd ? PDF_NON_LU_CABINET : LECTURE_RATEE_CABINET, aCompleter: true }
   const classe = orientation.type_piece === 'vente'
-    ? 'Classé « Justificatif de recette » → Pièces'
-    : 'Classé « Facture » → Pièces'
+    ? `Classé « Justificatif de recette » ${VERS_LES_PIECES}`
+    : `Classé « Facture » ${VERS_LES_PIECES}`
   const manque = ceQuiManque(extraction)
   if (manque !== null) return { statut: 'ok', message: lectureIncompleteCabinet(classe, manque), aCompleter: true }
   return { statut: 'ok', message: dateDeduite(extraction) ? `${classe} — ${DATE_DEDUITE_A_VERIFIER}` : classe }
