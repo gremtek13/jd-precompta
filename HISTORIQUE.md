@@ -56484,3 +56484,19 @@ Les deux fonctions sont redéployées par leur ligne d'import au commit `19a73d7
 (`verify_jwt` faux pour `receive-email`, vrai pour `plateforme-agreee`, comme `supabase/config.toml`). L'aller-retour dit les
 deux copies identiques au dépôt ; sans session, `plateforme-agreee` rend 401 et `receive-email` 400 sur un corps vide.
 `receive-email` porte du même coup la lecture avant le stockage de BOR6, troisième partie.
+### 01/12/2026 — LA RELECTURE ADVERSE DU FEC D'UN BNC ET DE L'EXPORT POUR ACD : DEUX DÉFAUTS
+
+(Agent architecte ; sans migration ; le livrable du MVP, MVP-D5.) Éprouvés : la forme de l'article A47 A-1 (tabulation, CRLF, dates
+AAAAMMJJ, virgule, montants strictement positifs — `ecritures_brouillon_montant_positif`, `a_nouveaux` et `soldes_reportes` en
+`numeric(14,2)` positifs —, équilibre et numérotation par journal, PieceRef jamais vide) ; aucun nom de patient par EcritureLib,
+CompAuxLib, PieceRef, IdClient ni par le nom d'un justificatif du ZIP (la référence neutre seule, `REFERENCE_NEUTRE`) ; le profil ACD
+(Windows-1252 refusé caractère par caractère, comptes bourrés sans troncature ni confusion, journaux « à saisir »). **Deux défauts,
+prouvés par un test rouge avant la correction.** 1. `champFec` ne neutralisait que la tabulation, CR et LF : un Ctrl-Z (la fin de
+fichier d'un ancien export de relevé, qui termine un fichier lu en mode texte sous Windows), un NUL, un saut de page, U+0085, U+2028
+ou U+2029 venus d'un libellé de banque, d'un tiers lu ou d'une catégorie passaient dans le fichier à plat, et en Windows-1252 dans
+l'export ACD (qui relit ce texte) sans refus ; tout `\p{Cc}`, `\p{Zl}`, `\p{Zp}` devient une espace — la règle que `send-email` et les
+lecteurs du CDAR tenaient déjà ; un fichier qui n'en porte aucun ne change pas d'un octet (le FEC fictif, les profils ACD, Quadra et
+TRA inchangés). 2. `nomFichierFec` ne posait le repère `A_COMPLETER` que pour un SIRET nul : vide, blanc ou trop court (la base n'en
+contraint pas la forme), le fichier s'appelait `FEC20261231.txt` ou `12345678FEC…` ; le repère vaut désormais sous neuf chiffres.
+Laissés au cabinet : deux journaux de l'application sous un même code du logiciel (EXPACD-Q1), un caractère hors de Windows-1252
+dans un exercice validé, qui ferme l'export pour toujours (EXPACD-Q2).
