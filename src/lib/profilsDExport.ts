@@ -77,15 +77,48 @@ export function pointDeCode(c: string): string {
 // par sa forme sans signe diacritique quand elle existe en Windows-1252 (décomposition canonique NFD, marques retirées), sinon par
 // « ? » —, et chaque remplacement se nomme à l'écran avant le clic. Le FEC réglementaire, en UTF-8, n'est pas touché : seul le
 // fichier du logiciel le porte. Une seule fonction pour les trois profils (ACD, Quadra, TRA), en amont de leur mise en forme :
-// leurs refus d'aujourd'hui ne voient plus de caractère hors de Windows-1252 ; un encodage ASCII strict (Quadra, TRA) refuse
-// encore la lettre accentuée qui reste, comme hier.
+// leurs refus d'aujourd'hui ne voient plus de caractère hors de Windows-1252.
+//
+// EXPACD2-Q1 (A), écrite le 01/12/2026 sur la recommandation, en autonomie (le cabinet n'a pas encore répondu à la fiche) : la
+// même règle vise l'ASCII strict de Quadra et du TRA, d'un exercice validé — « é » devient « e », toute autre chose hors de
+// l'ASCII « ? ». Une lettre dont la forme sans accent n'est pas une lettre de la cible (« œ », « æ », « ß » : aucune
+// décomposition canonique ne les sépare, et « oe », « ae », « ss » feraient deux caractères) devient « ? » : un point de code
+// pour un point de code, jamais un champ élargi, et les largeurs fixes de Quadra et du TRA tiennent.
 
-/** Ce qu'un caractère hors de Windows-1252 devient : sa forme sans signe diacritique si elle s'écrit en Windows-1252, sinon « ? ».
+/** L'encodage que le texte doit tenir : Windows-1252 (les trois profils), ou l'ASCII strict (Quadra et TRA). */
+export type CibleDesRemplacements = 'windows-1252' | 'ascii'
+
+function dansLaCible(c: string, cible: CibleDesRemplacements): boolean {
+  const p = c.codePointAt(0)!
+  return cible === 'ascii' ? p <= 0x7f : octetWindows1252(p) !== null
+}
+
+function horsDeLaCible(texte: string, cible: CibleDesRemplacements): boolean {
+  for (const c of texte) if (!dansLaCible(c, cible)) return true
+  return false
+}
+
+/** Ce qu'un caractère hors de la cible devient : sa forme sans signe diacritique si elle est UNE lettre de la cible, sinon « ? ».
  *  Une LETTRE seulement : un signe diacritique accompagne une lettre. Un symbole que NFD décompose aussi — « ≠ » en « = » et une
  *  barre, « ≮ » en « < » — perdrait sa négation et dirait le contraire : il devient « ? ». */
-export function remplacantWindows1252(c: string): string {
+export function remplacantDans(c: string, cible: CibleDesRemplacements): string {
   const sansMarque = c.normalize('NFD').replace(/\p{M}/gu, '')
-  return /^\p{L}$/u.test(c) && /^\p{L}+$/u.test(sansMarque) && sansMarque !== c && horsDeWindows1252(sansMarque) === null ? sansMarque : '?'
+  return /^\p{L}$/u.test(c) && /^\p{L}$/u.test(sansMarque) && sansMarque !== c && !horsDeLaCible(sansMarque, cible) ? sansMarque : '?'
+}
+
+/** Ce que le refus d'un caractère hors de l'encodage dit de faire, d'un exercice NON validé (EXPACD2-Q1 (A)) : un libellé du
+ *  relevé, d'un journal ou composé par l'application ne se corrige pas dans l'application — seul celui d'une saisie ; en
+ *  ASCII strict, la lettre accentuée de nos propres libellés se refuserait toujours, d'où Windows-1252 d'abord ; et l'exercice
+ *  validé, le caractère se remplace, nommé avant le clic. */
+export function remedeDuCaractereHorsDeLEncodage(cible: CibleDesRemplacements): string {
+  return (cible === 'ascii' ? 'choisis l’encodage Windows-1252, ou corrige ce texte dans l’application s’il vient d’une saisie'
+    : 'corrige ce texte dans l’application s’il vient d’une saisie')
+    + ' ; une fois l’exercice validé, il se remplacera, nommé avant le clic.'
+}
+
+/** Ce qu'un caractère hors de Windows-1252 devient (`remplacantDans`, cible Windows-1252). */
+export function remplacantWindows1252(c: string): string {
+  return remplacantDans(c, 'windows-1252')
 }
 
 /** Un caractère remplacé : par quoi, combien de fois, dans quelles écritures (l'EcritureNum du FEC, dans l'ordre du fichier). */
@@ -102,13 +135,13 @@ export function lignesQuiPartent(sansANouveaux: boolean): (journalCode: string) 
   return (journal) => !(sansANouveaux && journal === 'AN')
 }
 
-/** Le FEC (le texte de `formaterFec`) sans caractère hors de Windows-1252 hors de son en-tête, et ce qui a été remplacé sur les
+/** Le FEC (le texte de `formaterFec`) sans caractère hors de la cible hors de son en-tête, et ce qui a été remplacé sur les
  *  lignes qui PARTENT (REVUE-Q2 (A), écrite le 01/12/2026 sur la recommandation, en autonomie : le cabinet n'a pas encore
  *  répondu). Le texte ne dépend pas de `partent` — toutes ses lignes se remplacent, le profil écarte ensuite les siennes, et le
  *  fichier ne change pas d'un octet —, la liste si : exporté sans les à-nouveaux, un caractère d'une ligne AN seulement ne
  *  s'annonce plus. Un FEC qui n'en porte aucun revient à l'identique ; une ligne qui en porte se recompose d'abord (NFC). */
-export function remplacerHorsDeWindows1252(
-  fec: string, partent: (journalCode: string) => boolean = () => true,
+export function remplacerHorsDe(
+  fec: string, cible: CibleDesRemplacements, partent: (journalCode: string) => boolean = () => true,
 ): { texte: string; remplacements: RemplacementDeCaractere[] } {
   const lignes = fec.split('\r\n')
   const entete = (lignes[0] ?? '').split('\t')
@@ -116,7 +149,7 @@ export function remplacerHorsDeWindows1252(
   const iJournal = entete.indexOf('JournalCode')
   const parCaractere = new Map<string, RemplacementDeCaractere>()
   const sortie = lignes.map((brute, rang) => {
-    if (rang === 0 || horsDeWindows1252(brute) === null) return brute
+    if (rang === 0 || !horsDeLaCible(brute, cible)) return brute
     // La forme composée d'abord (relecture adverse du 01/12/2026) : « e » suivi de l'accent combinant U+0301 est le « é » que
     // Windows-1252 écrit ; remplacé point de code par point de code, l'accent isolé devenait « ? » (« Cafe? »).
     const ligne = brute.normalize('NFC')
@@ -125,8 +158,8 @@ export function remplacerHorsDeWindows1252(
     const partira = partent(iJournal >= 0 ? champs[iJournal] ?? '' : '')
     let neuve = ''
     for (const c of ligne) {
-      if (octetWindows1252(c.codePointAt(0)!) !== null) { neuve += c; continue }
-      const par = remplacantWindows1252(c)
+      if (dansLaCible(c, cible)) { neuve += c; continue }
+      const par = remplacantDans(c, cible)
       if (partira) {
         const r = parCaractere.get(c) ?? { caractere: c, par, fois: 0, ecritures: [] }
         parCaractere.set(c, r)
@@ -140,6 +173,13 @@ export function remplacerHorsDeWindows1252(
   return { texte: sortie.join('\r\n'), remplacements: [...parCaractere.values()] }
 }
 
+/** Le FEC sans caractère hors de Windows-1252 (`remplacerHorsDe`, cible Windows-1252) : le texte que les trois profils reçoivent. */
+export function remplacerHorsDeWindows1252(
+  fec: string, partent?: (journalCode: string) => boolean,
+): { texte: string; remplacements: RemplacementDeCaractere[] } {
+  return remplacerHorsDe(fec, 'windows-1252', partent)
+}
+
 /** La phrase d'un remplacement, dite avant le clic. */
 export function phraseDUnRemplacement(r: RemplacementDeCaractere): string {
   const nommees = r.ecritures.slice(0, REFUS_NOMMES_AU_PLUS)
@@ -151,9 +191,12 @@ export function phraseDUnRemplacement(r: RemplacementDeCaractere): string {
 }
 
 /** L'avis qui précède la liste des remplacements. */
-export const AVIS_DES_REMPLACEMENTS = 'L’exercice est validé : ses libellés ne se corrigent plus. Dans le fichier du logiciel, les '
-  + 'caractères qui n’existent pas en Windows-1252 se remplacent par leur forme sans accent, sinon par « ? » ; le FEC réglementaire, '
-  + 'en UTF-8, les garde.'
+export function avisDesRemplacements(cible: CibleDesRemplacements): string {
+  return 'L’exercice est validé : ses libellés ne se corrigent plus. Dans le fichier du logiciel, les caractères qui n’existent '
+    + `pas en ${cible === 'ascii' ? 'ASCII strict' : 'Windows-1252'} se remplacent par leur forme sans accent, sinon par « ? » ; `
+    + 'le FEC réglementaire, en UTF-8, les garde.'
+}
+export const AVIS_DES_REMPLACEMENTS = avisDesRemplacements('windows-1252')
 
 // ── LES PROFILS ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -397,7 +440,7 @@ export function mettreEnFormePourAcd(fec: string, reglages: ReglagesDuProfil): E
     if (c) {
       const nomDeLaColonne = entete[champs.findIndex((v) => horsDeWindows1252(v) !== null)]
       horsEncodage.push(`Ligne ${numeroDeLigne} du fichier (écriture ${numeroDuFec}, colonne ${nomDeLaColonne}) : le caractère « ${c} » `
-        + `(${pointDeCode(c)}) n’existe pas en Windows-1252 — corrige le libellé dans l’application.`)
+        + `(${pointDeCode(c)}) n’existe pas en Windows-1252 — ${remedeDuCaractereHorsDeLEncodage('windows-1252')}`)
     }
     sortie.push(ligne)
   }

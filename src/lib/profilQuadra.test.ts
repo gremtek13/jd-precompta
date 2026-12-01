@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { composerLeFecFictif, type FecFictif } from '../test/fecFictif'
 import { ecriture } from '../test/revision'
 import type { LigneFec, NumerotationFec } from './fec'
-import { journauxDuFec } from './profilsDExport'
+import { journauxDuFec, remplacerHorsDe } from './profilsDExport'
 import {
   dateQuadra, enregistrementM, justificatifsDeLExportQuadra, LONGUEUR_DE_L_ENREGISTREMENT_M, mettreEnFormePourQuadra, montantQuadra, referenceDeLaPieceQuadra,
   nomDuFichierQuadra, nomDuJustificatifQuadra, PROFIL_QUADRA_OFFERT, ZONES_DE_L_ENREGISTREMENT_M, type ReglagesQuadra,
@@ -149,9 +149,22 @@ describe('les réglages, sans défaut', () => {
     expect(w.octets.length).toBe(2 * (251 + 2))
     const a = mettreEnFormePourQuadra(DEUX, reglages({ encodage: 'ascii' }))
     expect(a.ok).toBe(false)
-    if (!a.ok) expect(a.refus[0]).toBe('Ligne 1 du fichier (écriture AC00001), son libellé : le caractère « — » (U+2014) n’existe pas en ASCII strict — corrige-le dans l’application.')
+    if (!a.ok) expect(a.refus[0]).toBe('Ligne 1 du fichier (écriture AC00001), son libellé : le caractère « — » (U+2014) n’existe pas en ASCII strict — choisis l’encodage Windows-1252, ou corrige ce texte dans l’application s’il vient d’une saisie ; une fois l’exercice validé, il se remplacera, nommé avant le clic.')
     const ascii = mettreEnFormePourQuadra(DEUX.replaceAll('Fournitures — été', 'Fournitures'), reglages({ encodage: 'ascii' }))
     expect(ascii.ok && ascii.octets.every((o) => o < 0x80)).toBe(true)
+  })
+
+  // EXPACD2-Q1 (A) : d'un exercice validé, le texte remplacé vers l'ASCII part ; « œ » devient « ? », jamais « oe » : la largeur tient.
+  it('d’un exercice validé, l’ASCII strict reçoit le texte remplacé : chaque enregistrement garde sa largeur', () => {
+    const source = DEUX.replaceAll('Fournitures — été', 'Fournitures — été œuvre ß')
+    const { texte, remplacements } = remplacerHorsDe(source, 'ascii')
+    expect(remplacements.map((r) => [r.caractere, r.par])).toEqual([['—', '?'], ['é', 'e'], ['œ', '?'], ['ß', '?']])
+    const a = mettreEnFormePourQuadra(texte, reglages({ encodage: 'ascii' }))
+    if (!a.ok) throw new Error(a.refus.join(' '))
+    expect(a.octets.every((o) => o < 0x80)).toBe(true)
+    const enregistrements = new TextDecoder('ascii').decode(a.octets).replace(/\r\n$/, '').split('\r\n')
+    expect(enregistrements.map((e) => e.length)).toEqual([251, 251])
+    expect(zone(enregistrements[0], 'libelle')).toMatch(/^Fournitures \? ete \?uvre \?/)
   })
 
   it('la fin d’enregistrement choisie : CR LF, ou CR seul, après chaque M, le dernier compris', () => {

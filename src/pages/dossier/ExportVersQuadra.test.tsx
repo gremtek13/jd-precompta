@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LigneFec, NumerotationFec } from '../../lib/fec'
 import { ecriture } from '../../test/revision'
@@ -96,9 +96,9 @@ beforeEach(() => {
   }
 })
 
-async function monterSurQuadra(contenu: string = FEC) {
+async function monterSurQuadra(contenu: string = FEC, exerciceValide = false) {
   render(
-    <ExportVersUnLogiciel exerciceValide={false} dossierId="d1" nomDuFec="123456789FEC20261231.txt" pieces={PIECES} indisponible={null}
+    <ExportVersUnLogiciel exerciceValide={exerciceValide} dossierId="d1" nomDuFec="123456789FEC20261231.txt" pieces={PIECES} indisponible={null}
       fec={() => ({ contenu, numerotation: NUMEROTATION })} />,
   )
   fireEvent.click(screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }))
@@ -199,5 +199,30 @@ describe('le profil Quadra, à l’écran', () => {
     expect(zip).not.toContain('eeeeeeee.pdf')
     expect(screen.getByRole('status').textContent)
       .toMatch(/le fichier d’écritures et 1 justificatif\(s\), chacun nommé dans le fichier — 1 justificatif\(s\) n’y sont PAS : 20260106-eeeeeeee : le stockage ne l’a pas rendu\./)
+  })
+
+  // EXPACD2-Q1 (A) : d'un exercice validé, l'ASCII strict reçoit le texte remplacé, chaque remplacement nommé avant le clic ;
+  // non validé, le refus d'hier, sans « corrige-le dans l'application » pour un texte qui ne s'y corrige pas.
+  it('ASCII strict : validé, la lettre perd son accent, nommée avant le clic ; non validé, le refus dit quoi faire', async () => {
+    await monterSurQuadra(FEC, true)
+    regler()
+    fireEvent.click(screen.getByRole('radio', { name: /ASCII strict/ }))
+    const note = screen.getByRole('note', { name: 'Caractères remplacés' })
+    expect(note.textContent).toContain('les caractères qui n’existent pas en ASCII strict se remplacent')
+    expect(note.textContent).toContain('Le caractère « é » (U+00E9) devient « e »')
+    expect(note.textContent).toContain('Le caractère « — » (U+2014) devient « ? »')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger le fichier' })) })
+    await waitFor(() => expect(faux.telechargements).toBe(1))
+    const octets = await octetsDe(faux.fichiers[0].blob)
+    expect([...octets].every((o) => o < 0x80)).toBe(true)
+    expect(new TextDecoder('ascii').decode(octets)).toContain('Fournitures ? ete')
+    cleanup()
+    await monterSurQuadra(FEC, false)
+    regler()
+    fireEvent.click(screen.getByRole('radio', { name: /ASCII strict/ }))
+    expect(screen.queryByRole('note', { name: 'Caractères remplacés' })).toBeNull()
+    expect(screen.getByRole('alert').textContent).toMatch(/n’existe pas en ASCII strict — choisis l’encodage Windows-1252/)
+    expect(screen.getByRole('alert').textContent).not.toMatch(/corrige-le dans l’application/)
   })
 })

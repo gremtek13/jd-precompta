@@ -1,5 +1,6 @@
 import {
-  comptesConfondus, encoderWindows1252, horsDeWindows1252, pointDeCode, REFUS_NOMMES_AU_PLUS, type CompteDeLExport,
+  comptesConfondus, encoderWindows1252, horsDeWindows1252, pointDeCode, REFUS_NOMMES_AU_PLUS, remedeDuCaractereHorsDeLEncodage,
+  type CompteDeLExport,
 } from './profilsDExport'
 
 // LE PROFIL « TRA » DE L'EXPORT VERS UN LOGICIEL COMPTABLE (EXP4, 27/11/2026 ; la recherche :
@@ -71,7 +72,7 @@ export const PROFIL_TRA = { id: 'tra', libelle: 'Cegid Expert, Loop, MyUnisoft (
 export type EncodageTra = 'windows-1252' | 'ascii'
 export const ENCODAGES_TRA: readonly { id: EncodageTra; libelle: string }[] = [
   { id: 'windows-1252', libelle: 'Windows-1252 (les lettres accentuées passent)' },
-  { id: 'ascii', libelle: 'ASCII strict (toute lettre accentuée se refuse)' },
+  { id: 'ascii', libelle: 'ASCII strict (une lettre accentuée se refuse ; d’un exercice validé, elle perd son accent)' },
 ]
 
 export type FinDEnregistrementTra = 'crlf' | 'lf' | 'cr'
@@ -495,11 +496,13 @@ export function mettreEnFormePourTra(
   let documentEnAttente: string | null = null
   let ecritureEnCours: string | null = null
 
-  const verifierLEncodage = (ou: string, quoi: string, valeur: string) => {
+  // Le remède dit d'où vient le texte (EXPACD2-Q1 (A)) : un texte du FEC se corrige dans l'application s'il vient d'une saisie, et
+  // se remplace une fois l'exercice validé ; le libellé d'un journal ou le chemin des justificatifs, saisis ici, se corrigent ici.
+  const verifierLEncodage = (ou: string, quoi: string, valeur: string, saisiIci = false) => {
     const hors = horsDeLEncodage(valeur, encodage)
     if (hors) {
       horsEncodage.push(`${ou}, ${quoi} : le caractère « ${hors} » (${pointDeCode(hors)}) n’existe pas en ${nomDeLEncodage(encodage)} — `
-        + 'corrige-le dans l’application.')
+        + (saisiIci ? 'corrige ce que tu as saisi pour l’export.' : remedeDuCaractereHorsDeLEncodage(encodage === 'ascii' ? 'ascii' : 'windows-1252')))
       return false
     }
     return true
@@ -508,7 +511,7 @@ export function mettreEnFormePourTra(
   const completer = (compte: string) => compte.padEnd(longueur, '0')
   for (const j of journaux.values()) {
     const ou = `Le journal ${j.nous}`
-    verifierLEncodage(ou, 'son libellé', j.libelle)
+    verifierLEncodage(ou, 'son libellé', j.libelle, true)
     sortie.push(enregistrementTra(ZONES_DU_JOURNAL, {
       fixe: '***', identifiant: 'JAL', code: j.eux, libelle: j.libelle, nature: j.nature,
       compte: NATURES_A_CONTREPARTIE.includes(j.nature) ? completer(j.contrepartie) : '',
@@ -586,7 +589,7 @@ export function mettreEnFormePourTra(
     if (joint !== undefined) {
       const document = `${prefixe}${joint}`
       if ([...document].length > ZONES_DU_DOCUMENT.document[1]) refus.push(`${ou} : le chemin du justificatif passe 255 caractères.`)
-      else if (verifierLEncodage(ou, 'le chemin de son justificatif', document)) {
+      else if (verifierLEncodage(ou, 'le chemin de son justificatif', document, true)) {
         documentEnAttente = enregistrementTra(ZONES_DU_DOCUMENT, {
           journal: journal.eux, date, typePiece: journal.typeDePiece, general: compteEcrit, typeCompte: 'G', refInterne: piece.valeur, document,
         })

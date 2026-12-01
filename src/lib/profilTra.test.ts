@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { composerLeFecFictif, type FecFictif } from '../test/fecFictif'
-import { journauxDuFec } from './profilsDExport'
+import { journauxDuFec, remplacerHorsDe } from './profilsDExport'
 import {
   dateTra, enregistrementTra, JOURNAL_TRA_A_SAISIR, LONGUEUR_DE_L_ECRITURE, LONGUEUR_DE_L_EN_TETE, LONGUEUR_DU_DOCUMENT,
   LONGUEUR_DU_JOURNAL, mettreEnFormePourTra, montantTra, nomDeLArchiveTra, nomDuFichierTra, nomDuJustificatifTra, PROFIL_TRA_OFFERT,
@@ -216,13 +216,25 @@ describe('les réglages, sans défaut', () => {
     expect(a.ok).toBe(false)
     if (!a.ok) {
       expect(a.refus).toEqual([
-        'Le journal AC, son libellé : le caractère « é » (U+00E9) n’existe pas en ASCII strict — corrige-le dans l’application.',
-        'Ligne 1 des écritures (écriture AC00001), son libellé : le caractère « — » (U+2014) n’existe pas en ASCII strict — corrige-le dans l’application.',
-        'Ligne 2 des écritures (écriture AC00001), son libellé : le caractère « — » (U+2014) n’existe pas en ASCII strict — corrige-le dans l’application.',
+        'Le journal AC, son libellé : le caractère « é » (U+00E9) n’existe pas en ASCII strict — corrige ce que tu as saisi pour l’export.',
+        'Ligne 1 des écritures (écriture AC00001), son libellé : le caractère « — » (U+2014) n’existe pas en ASCII strict — choisis l’encodage Windows-1252, ou corrige ce texte dans l’application s’il vient d’une saisie ; une fois l’exercice validé, il se remplacera, nommé avant le clic.',
+        'Ligne 2 des écritures (écriture AC00001), son libellé : le caractère « — » (U+2014) n’existe pas en ASCII strict — choisis l’encodage Windows-1252, ou corrige ce texte dans l’application s’il vient d’une saisie ; une fois l’exercice validé, il se remplacera, nommé avant le clic.',
       ])
     }
     const ascii = mettreEnFormePourTra(DEUX.replaceAll('Fournitures — été', 'Fournitures'), reglages({ encodage: 'ascii' }), SANS)
     expect(ascii.ok && ascii.octets.every((o) => o < 0x80)).toBe(true)
+  })
+
+  // EXPACD2-Q1 (A) : d'un exercice validé, le texte remplacé vers l'ASCII part ; « æ » devient « ? », jamais « ae » : la largeur tient.
+  it('d’un exercice validé, l’ASCII strict reçoit le texte remplacé : chaque enregistrement garde sa largeur', () => {
+    const source = DEUX.replaceAll('Fournitures — été', `Fournitures — e${String.fromCodePoint(0x301)}té æ ≠`)
+    const { texte, remplacements } = remplacerHorsDe(source, 'ascii')
+    expect(remplacements.map((r) => [r.caractere, r.par])).toEqual([['—', '?'], ['é', 'e'], ['æ', '?'], ['≠', '?']])
+    const a = mettreEnFormePourTra(texte, reglages({ encodage: 'ascii' }), SANS)
+    if (!a.ok) throw new Error(a.refus.join(' '))
+    expect(a.octets.every((o) => o < 0x80)).toBe(true)
+    expect(a.octets.length).toBe(165 + 2 + 517 + 2 + 2 * (222 + 2))
+    expect(ecr(enregistrements(new TextDecoder('ascii').decode(a.octets))[2], 'libelle')).toMatch(/^Fournitures \? ete \? \?/)
   })
 
   it('la fin d’enregistrement choisie : CR LF, LF ou CR seul, après chaque enregistrement, le dernier compris', () => {

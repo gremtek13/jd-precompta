@@ -1,6 +1,7 @@
 import { referenceDuPaiementPersonnel, type NumerotationFec } from './fec'
 import {
   comptesConfondus, encoderWindows1252, horsDeWindows1252, justificatifsDeLExport, pointDeCode, REFUS_NOMMES_AU_PLUS,
+  remedeDuCaractereHorsDeLEncodage,
   type CompteDeLExport, type JournalDeLExport, type JustificatifAJoindre, type JustificatifsDeLExport, type PieceDesJustificatifs,
 } from './profilsDExport'
 
@@ -57,7 +58,7 @@ export const PROFIL_QUADRA = { id: 'quadra', libelle: 'Cegid Quadra (fichier ASC
 export type EncodageQuadra = 'windows-1252' | 'ascii'
 export const ENCODAGES_QUADRA: readonly { id: EncodageQuadra; libelle: string }[] = [
   { id: 'windows-1252', libelle: 'Windows-1252 (les lettres accentuées passent)' },
-  { id: 'ascii', libelle: 'ASCII strict (toute lettre accentuée se refuse)' },
+  { id: 'ascii', libelle: 'ASCII strict (une lettre accentuée se refuse ; d’un exercice validé, elle perd son accent)' },
 ]
 
 export type FinDEnregistrementQuadra = 'crlf' | 'cr'
@@ -354,7 +355,7 @@ export function mettreEnFormePourQuadra(fec: string, reglages: ReglagesQuadra, j
       const hors = horsDeLEncodage(valeur, reglages.encodage)
       if (hors) {
         horsEncodage.push(`${ou}, ${nom === 'libelle' ? 'son libellé' : 'son numéro de pièce'} : le caractère « ${hors} » (${pointDeCode(hors)}) `
-          + `n’existe pas en ${reglages.encodage === 'ascii' ? 'ASCII strict' : 'Windows-1252'} — corrige-le dans l’application.`)
+          + `n’existe pas en ${reglages.encodage === 'ascii' ? 'ASCII strict' : 'Windows-1252'} — ${remedeDuCaractereHorsDeLEncodage(reglages.encodage === 'ascii' ? 'ascii' : 'windows-1252')}`)
         break
       }
     }

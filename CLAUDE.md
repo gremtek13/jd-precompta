@@ -683,7 +683,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   l'ASCII de Cegid Quadra (`lib/profilQuadra.ts`, chaque zone de l'enregistrement `M` citant la fiche publique KB0014530), derrière
   `PROFIL_QUADRA_OFFERT` BAISSÉ jusqu'à un essai réel ; la pièce du compte personnel en « Perso du JJ/MM/AAAA » (EXPR-Q1 (A)) ; l'encodage, la fin d'enregistrement, la longueur et les journaux à saisir, aucun
   préchoisi ; réglages non gardés (la base ne connaît qu'`acd`, EXP3-Q4) → « EXP3 : LE PROFIL CEGID QUADRA ». EXP4 (27/11/2026) : le TRA
-  (`lib/profilTra.ts`, la description Cegid v11 publiée par MyUnisoft), même règle, derrière `PROFIL_TRA_OFFERT` BAISSÉ → « EXP4 : LE PROFIL TRA ».
+  (`lib/profilTra.ts`, la description Cegid v11 publiée par MyUnisoft), même règle, derrière `PROFIL_TRA_OFFERT` BAISSÉ → « EXP4 : LE PROFIL TRA ». D'un exercice validé, leur ASCII strict reçoit le texte
+  remplacé par la même règle (`remplacerHorsDe`, une lettre sans son accent, sinon « ? », un point de code pour un, « œ » compris),
+  nommé avant le clic ; non validé, le refus dit le remède possible (`remedeDuCaractereHorsDeLEncodage`, EXPACD2-Q1 (A)).
 - **L'écriture libre de l'expert-comptable** (16/11/2026), conçue (`docs/conceptions/54-ecriture-libre-de-l-expert-comptable.md`) :
   une OD source du brouillon ; en trésorerie, chaque ligne de résultat sous un poste de la 2035 ou « hors de la 2035 », une charge
   ou un produit rattaché hors de la 2035 seulement (`rattacheeComptee`, EXP58-Q3 (A) : la désignation « contre la règle »
