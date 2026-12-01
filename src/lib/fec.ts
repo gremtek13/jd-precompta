@@ -1192,9 +1192,11 @@ export function genererFec(
 // SirenFECAAAAMMJJ.txt — nom de fichier imposé par le format (AAAAMMJJ = date de clôture de
 // l'exercice couvert). Le SIRET saisi sur le dossier commence par le SIREN (9 premiers chiffres) ;
 // à défaut de SIRET renseigné, un repère à corriger avant transmission plutôt qu'un fichier qui a
-// l'air valide sans l'être.
+// l'air valide sans l'être. Le repère vaut pour tout SIRET qui ne donne pas neuf chiffres — vide, blanc ou trop court, la base
+// n'en contraignant pas la forme —, pas seulement pour un SIRET nul (relecture adverse du 01/12/2026).
 export function nomFichierFec(siret: string | null, anneeCloture: number): string {
-  const siren = siret ? siret.replace(/\D/g, '').slice(0, 9) : 'A_COMPLETER'
+  const chiffres = (siret ?? '').replace(/\D/g, '')
+  const siren = chiffres.length >= 9 ? chiffres.slice(0, 9) : 'A_COMPLETER'
   return `${siren}FEC${anneeCloture}1231.txt`
 }
 
