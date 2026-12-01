@@ -517,6 +517,16 @@ describe('libelleCompte et nomFichierFec', () => {
     // Sans SIRET, un repère visible plutôt qu'un fichier qui a l'air valide sans l'être.
     expect(nomFichierFec(null, 2026)).toBe('A_COMPLETERFEC20261231.txt')
   })
+
+  // Relecture adverse du 01/12/2026 : un SIRET vide, blanc ou trop court (la base n'en contraint pas la forme) donnait
+  // « FEC20261231.txt » ou « 12345678FEC20261231.txt », un nom qui a l'air valide sans porter le SIREN de neuf chiffres que
+  // l'article A47 A-1 impose — le repère n'apparaissait que pour un SIRET nul.
+  it('pose le repère pour tout SIRET qui ne donne pas neuf chiffres, pas seulement pour un SIRET nul', () => {
+    expect(nomFichierFec('', 2026)).toBe('A_COMPLETERFEC20261231.txt')
+    expect(nomFichierFec('   ', 2026)).toBe('A_COMPLETERFEC20261231.txt')
+    expect(nomFichierFec('12345678', 2026)).toBe('A_COMPLETERFEC20261231.txt')
+    expect(nomFichierFec('123456789', 2026)).toBe('123456789FEC20261231.txt')
+  })
 })
 
 // ═══ Engagement (lib/engagement.ts) ═══════════════════════════════════════════════════════════════
