@@ -4,6 +4,14 @@ import EcrituresLibresSection from './EcrituresLibresSection'
 import type { LectureDesEcrituresLibres } from '../../lib/ecrituresLibresVue'
 import type { EcritureLibreDeLEtat } from '../../lib/ecrituresLibresDesExports'
 import type { Piece } from '../../lib/types'
+import type { La2035DeLaContrePassation } from '../../lib/caseNegativeDeLaContrePassation'
+import { avecDesEcrituresLibresEnPlus } from '../../lib/caseNegativeDeLaContrePassation'
+import { calculerDeclaration2035 } from '../../lib/declaration2035'
+import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
+import { paiementsDesPieces } from '../../lib/rattachement'
+import { CAISSE_ABSENTE } from '../../lib/recettesDeCaisse'
+import { modeleDeTest } from '../../test/modeles'
+import { ventesFactureesVides } from '../../test/ventesFacturees'
 
 // LA SECTION « ÉCRITURES DE L'EXPERT-COMPTABLE » (EL5) : ce qu'aucun calcul pur ne voit — une lecture partielle n'offre AUCUN
 // geste ; le refus du module se dit avant le clic et retient le bouton ; deux clics dans le même `act` ne font qu'UN appel ; la
@@ -18,7 +26,10 @@ const faux = vi.hoisted(() => ({
   contrePassation: false,
   // Les fichiers texte que la section télécharge (l'état des écritures libres en CSV).
   telecharges: [] as { nom: string; contenu: string }[],
+  // La 2035 que la lecture de Clôture rend au formulaire de la contre-passation (REPBASE2-Q1 (A)).
+  la2035: { etat: 'en_cours' } as La2035DeLaContrePassation,
 }))
+vi.mock('./useClotureDuDossier', () => ({ useClotureDuDossier: () => ({ la2035DeLaContrePassation: faux.la2035 }) }))
 vi.mock('../../lib/fec', async (original) => {
   const m = await original<typeof import('../../lib/fec')>()
   return { ...m, telechargerTexte: (nom: string, contenu: string) => { faux.telecharges.push({ nom, contenu }) } }
@@ -65,6 +76,7 @@ const PIECES: Piece[] = [
 ]
 
 const relire = vi.fn(async () => {})
+const REGLAGES = { assujettiTva: false, periodiciteTva: 'trimestrielle' as const, modele: modeleDeTest('tresorerie'), ventesParLesFactures: false }
 function monter(
   lecture: LectureDesEcrituresLibres | null,
   o: { ouverture?: string | null | undefined; pieces?: Piece[]; piecesIncompletes?: string | null } = {},
@@ -72,7 +84,7 @@ function monter(
   const ouverture = 'ouverture' in o ? o.ouverture : null
   return render(
     <EcrituresLibresSection dossierId="d1" annee={2025} mode="tresorerie" lecture={lecture} frontiere={null} ouverture={ouverture}
-      categories={[]} pieces={o.pieces ?? []} piecesIncompletes={o.piecesIncompletes ?? null} relecture={false} relire={relire} />,
+      categories={[]} pieces={o.pieces ?? []} piecesIncompletes={o.piecesIncompletes ?? null} relecture={false} relire={relire} reglagesDeLa2035={REGLAGES} />,
   )
 }
 
@@ -360,7 +372,7 @@ describe('EcrituresLibresSection — la contre-passation (EL7)', () => {
     return render(
       <EcrituresLibresSection dossierId="d1" annee={o.annee ?? 2025} mode="tresorerie" lecture={lecture}
         frontiere={'frontiere' in o ? o.frontiere ?? null : '2025-12-31'} ouverture={null} categories={[]} pieces={[]}
-        piecesIncompletes={null} relecture={false} relire={relire} />,
+        piecesIncompletes={null} relecture={false} relire={relire} reglagesDeLa2035={REGLAGES} />,
     )
   }
   const ouvrir = () => fireEvent.click(screen.getByText('Contre-passer'))
@@ -506,5 +518,64 @@ describe('EcrituresLibresSection — la contre-passation (EL7)', () => {
     })
     expect(faux.rpcs).toEqual([{ nom: 'retirer_ecriture_libre', args: { p_id: 'c1', p_version_lue: 1 } }])
     expect(vi.mocked(window.confirm).mock.calls[0][0]).toContain('L’écriture EL2025-0001 qu’elle contre-passe redevient à contre-passer.')
+  })
+})
+
+// REPBASE2-Q1 (A) : LA CASE QUE LA CONTRE-PASSATION « SOUS LES POSTES D'ORIGINE » RENDRAIT NÉGATIVE, dite avant le clic, sur la 2035
+// que la lecture de Clôture rend (le moteur même) ; un avertissement, jamais un refus ; muet en le disant tant qu'elle n'est pas lue.
+describe('EcrituresLibresSection — la case négative de la contre-passation (REPBASE2-Q1)', () => {
+  const ACHAT: EcritureLibreDeLEtat = {
+    ...ECRITURE, id: 'a1', libelle: 'Achat fictif',
+    lignes: [
+      { compte: '606100', sens: 'debit', centimes: 5000, poste_2035: 'Achats', compte_lib: null },
+      { compte: '108000', sens: 'credit', centimes: 5000, poste_2035: null, compte_lib: null },
+    ],
+  }
+  const lues: LectureDesEcrituresLibres = { ...LUES, ecritures: [ACHAT] }
+  const la2035Lue: La2035DeLaContrePassation = {
+    etat: 'lue',
+    declarationDe: (annee, enPlus) => calculerDeclaration2035(
+      annee, [], [], [], [], [], false, paiementsDesPieces([], [], [], []), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'),
+      { etat: 'sans_bascule' }, CAISSE_ABSENTE, avecDesEcrituresLibresEnPlus({ etat: 'lues', ecritures: [ACHAT], auteurs: new Map() }, enPlus)),
+  }
+  function ouvrirLaContrePassation() {
+    render(
+      <EcrituresLibresSection dossierId="d1" annee={2025} mode="tresorerie" lecture={lues} frontiere="2025-12-31" ouverture={null}
+        categories={[]} pieces={[]} piecesIncompletes={null} relecture={false} relire={relire} reglagesDeLa2035={REGLAGES} />,
+    )
+    fireEvent.click(screen.getByText('Contre-passer'))
+    fireEvent.change(screen.getByLabelText(/^Motif de la contre-passation/), { target: { value: 'Elle était fausse.' } })
+  }
+
+  beforeEach(() => { faux.contrePassation = true; faux.la2035 = la2035Lue })
+
+  it('hors de la 2035 (d’emblée) : rien ; sous les postes d’origine : la case dite, le bouton toujours offert', async () => {
+    ouvrirLaContrePassation()
+    expect(screen.queryByText(/rend négative/)).toBeNull()
+    fireEvent.click(screen.getByLabelText(/Les postes de l’écriture d’origine/))
+    const avis = screen.getByText(/Sous les postes d’origine, cette contre-passation rend négative une case de la 2035 de 2026/)
+    expect(avis.className).toBe('alerte-tva')
+    expect(avis.textContent).toContain('retiendra la validation de 2026')
+    expect(avis.textContent).toMatch(/0,00\s€ → -50,00\s€|0,00\s€ → −50,00\s€/)
+    const bouton = screen.getByText('Contre-passer l’écriture') as HTMLButtonElement
+    expect(bouton.disabled).toBe(false)
+    await act(async () => {
+      fireEvent.click(bouton)
+      await new Promise((r) => setTimeout(r, 5))
+    })
+    expect(faux.rpcs.map((r) => r.nom)).toEqual(['contre_passer_ecriture_libre'])
+  })
+
+  it('la 2035 pas encore lue, ou lue en partie : muet, et le disant', () => {
+    faux.la2035 = { etat: 'en_cours' }
+    ouvrirLaContrePassation()
+    fireEvent.click(screen.getByLabelText(/Les postes de l’écriture d’origine/))
+    expect(screen.getByText('Ce que ce choix fait aux cases de la 2035 de 2026 se calcule…')).toBeDefined()
+    cleanup()
+    faux.la2035 = { etat: 'illisible', motif: 'la caisse du dossier, lue en partie' }
+    ouvrirLaContrePassation()
+    fireEvent.click(screen.getByLabelText(/Les postes de l’écriture d’origine/))
+    expect(screen.getByText(/ne se dit pas : la caisse du dossier, lue en partie/)).toBeDefined()
+    expect(screen.queryByText(/rend négative/)).toBeNull()
   })
 })

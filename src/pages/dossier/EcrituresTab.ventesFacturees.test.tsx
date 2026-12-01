@@ -175,7 +175,7 @@ function poser(tables: Partial<Record<string, Record<string, unknown>[]>> = {}) 
 function monter(o: { modele?: ModeleComptable; bascule?: boolean; valides?: readonly number[]; dossierId?: string; annee?: number } = {}) {
   const onglet = (dossierId: string) => (
     <ContexteDossier annee={o.annee ?? 'toutes'} valides={o.valides ?? []}>
-      <EcrituresTab
+      <EcrituresTab periodiciteTva="trimestrielle"
         dossierId={dossierId} dossierNom="Dossier fictif" dossierSiret={null} assujettiTva modele={o.modele ?? TRESORERIE}
         ventesParLesFactures={o.bascule ?? true} onModeleUpdated={() => {}} versionDuDossier={null} onDossierARelire={() => {}}
       />

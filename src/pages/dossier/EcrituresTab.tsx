@@ -45,6 +45,7 @@ import {
 import type {
   ANouveau, Categorie, CompteNotesDeFrais, DeclarationTva, EcritureBrouillon, Immobilisation, LettrageManuel, LigneBancaire, ModeComptable,
   NatureImmobilisation, Piece, ReglementGroupe, SoldeReporte, VehiculeDossier, VentilationBancaire,
+  PeriodiciteTva,
 } from '../../lib/types'
 import { etatDeLOuverture, ouvertureDeLExercice, type EtatDeLOuverture } from '../../lib/reportDesSoldes'
 import { acquisitionsDesBiens } from '../../lib/amortissements'
@@ -182,12 +183,15 @@ const COLONNES_DES_ECRITURES: ColonneTriable<EcritureBrouillon>[] = [
 ]
 
 export default function EcrituresTab({
-  dossierId, dossierNom, dossierSiret, assujettiTva, modele, ventesParLesFactures, onModeleUpdated, versionDuDossier, onDossierARelire,
+  dossierId, dossierNom, dossierSiret, assujettiTva, periodiciteTva, modele, ventesParLesFactures, onModeleUpdated, versionDuDossier, onDossierARelire,
 }: {
   dossierId: string
   dossierNom: string
   dossierSiret: string | null
   assujettiTva: boolean
+  // La périodicité de la TVA du dossier, que la lecture de Clôture demande : la contre-passation d'une écriture libre y lit sa 2035
+  // (REPBASE2-Q1 (A)). Sans défaut.
+  periodiciteTva: PeriodiciteTva
   modele: ModeleComptable
   // Les factures du dossier sont-elles la source de leurs ventes (`dossiers.ventes_par_les_factures`, chantier EC-Q3) ?
   // Sans valeur par défaut : la section des ventes facturées (étape VF4c1) n'existe que pour un dossier qui a basculé, et
@@ -1404,6 +1408,7 @@ export default function EcrituresTab({
           piecesIncompletes={piecesIncompletes}
           relecture={loading}
           relire={load}
+          reglagesDeLa2035={{ assujettiTva, periodiciteTva, modele, ventesParLesFactures }}
         />
       )}
 

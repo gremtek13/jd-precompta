@@ -377,7 +377,7 @@ function Onglet({ assujettiTva, modeleInitial, annee, valides, autreExercice }: 
   return (
     <ContexteDossier annee={annee} valides={valides}>
       {autreExercice !== undefined && <ChoixDeLExercice annee={autreExercice} />}
-      <EcrituresTab
+      <EcrituresTab periodiciteTva="trimestrielle"
         dossierId="dossier-de-test" dossierNom="Dossier de test" dossierSiret="12345678901234" assujettiTva={assujettiTva}
         modele={modele}
         ventesParLesFactures={false}

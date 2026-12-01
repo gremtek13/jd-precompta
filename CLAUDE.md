@@ -715,7 +715,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   « EL3 : L'ÉCRITURE LIBRE DANS LE FEC », « EL4 : L'ÉCRITURE LIBRE DANS LA 2035 », « EL4-Q1 : LES COTISATIONS DE L'ESTIMATION ».
   EL7 (24/11/2026), la contre-passation d'une écriture figée (`contre_passe_id`, `contre_passer_ecriture_libre` et sa garde), en production
   depuis le 25/11/2026 (251, par l'outil), `CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE` levé (l'écran et la sauvegarde) ; l'état
-  nomme l'écriture contre-passée d'après le lien, RA253-Q1 (A) → « EL7 : LA CONTRE-PASSATION D'UNE ÉCRITURE LIBRE VALIDÉE », « TROIS
+  nomme l'écriture contre-passée d'après le lien, RA253-Q1 (A) ; sous les postes d'origine, la case qu'elle
+  rendrait négative dans la 2035 de l'exercice ouvert se dit avant le clic, jamais refusée, sur la 2035 de Clôture (`lib/caseNegativeDeLaContrePassation.ts`,
+  REPBASE2-Q1 (A)) → « EL7 : LA CONTRE-PASSATION D'UNE ÉCRITURE LIBRE VALIDÉE », « TROIS
   MIGRATIONS EN PRODUCTION (251 À 253) », « RA253-Q1 ».
 - **Les options par cabinet** (demande du 17/11/2026), conçues (`docs/conceptions/56-options-par-cabinet.md`), hors MVP : le socle
   (la précomptabilité) et huit modules que le super-administrateur ouvre seul (`options_des_cabinets`), refusés à l'écran et dans

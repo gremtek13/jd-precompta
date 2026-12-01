@@ -451,12 +451,12 @@ const ECRANS: Ecran[] = [
   { nom: 'CotisationsTab', fichier: 'pages/dossier/CotisationsTab.tsx', rendre: () => <Dossier1><CotisationsTab dossierId="d1" modele={{ mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }} /></Dossier1> },
   { nom: 'DocumentsTab', fichier: 'pages/dossier/DocumentsTab.tsx', rendre: () => <Dossier1><DocumentsTab dossierId="d1" /></Dossier1> },
   { nom: 'EcrituresTab', fichier: 'pages/dossier/EcrituresTab.tsx', rendre: () => (
-    <Dossier1><EcrituresTab dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} assujettiTva={false} modele={TRESORERIE} ventesParLesFactures={false} onModeleUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} /></Dossier1>
+    <Dossier1><EcrituresTab periodiciteTva="trimestrielle" dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} assujettiTva={false} modele={TRESORERIE} ventesParLesFactures={false} onModeleUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} /></Dossier1>
   ) },
   // Un dossier qui a BASCULÉ (étape VF4c1) : l'onglet lit aussi ses ventes facturées, et la section qui les écrit n'offre
   // aucun geste avant que le brouillon et elles soient revenus en entier.
   { nom: 'EcrituresTab (ventes facturées)', fichier: 'pages/dossier/EcrituresTab.tsx', rendre: () => (
-    <Dossier1><EcrituresTab dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} assujettiTva={false} modele={TRESORERIE} ventesParLesFactures onModeleUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} /></Dossier1>
+    <Dossier1><EcrituresTab periodiciteTva="trimestrielle" dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} assujettiTva={false} modele={TRESORERIE} ventesParLesFactures onModeleUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} /></Dossier1>
   ) },
   { nom: 'EncaissementsFactureModal', fichier: 'pages/dossier/EncaissementsFactureModal.tsx', rendre: () => (
     <Dossier1><EncaissementsFactureModal espace="cabinet" acces={ACCES_EN_COURS} compteCaisse="530000" dossierId="d1" facture={facture()} mouvementImpose={null} contrePassationImposee={null} statutTva="redevable" onClose={rien} onUpdated={rien} /></Dossier1>
