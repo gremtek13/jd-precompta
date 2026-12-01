@@ -16,6 +16,9 @@ export interface LecturePiecesFigees {
   // que des écritures validées. En trésorerie, elles ne se rapprochent plus d'aucun mouvement (voir BanqueTab) : leur
   // écriture, validée, s'équilibre déjà sans paiement.
   avecEcritureValidee: Set<string>
+  // Les pièces qui justifient un bien du registre, toutes, figées ou non (VALSEL-Q1) : l'exception du point « validée sans
+  // catégorie » (`sansCategorieQuiCompte`). Nulle quand les biens ne sont pas lus en entier.
+  piecesDesBiens: ReadonlySet<string> | null
   motif: string | null
 }
 
@@ -31,6 +34,7 @@ export async function lirePiecesFigees(dossierId: string): Promise<LecturePieces
   return {
     figees: piecesFigees(lectureEcritures.lignes, lectureBiens.lignes),
     avecEcritureValidee: new Set(lectureEcritures.lignes.flatMap((e) => (e.piece_id ? [e.piece_id] : []))),
+    piecesDesBiens: lectureBiens.complete ? new Set(lectureBiens.lignes.flatMap((b) => (b.piece_id ? [b.piece_id] : []))) : null,
     motif: [lectureEcritures, lectureBiens].find((l) => !l.complete)?.motif ?? null,
   }
 }

@@ -191,7 +191,7 @@ function EcartDeLaValidation({ resume, paires }: {
   )
 }
 
-const AUCUNE_PIECE_FIGEE: LecturePiecesFigees = { figees: new Map(), avecEcritureValidee: new Set(), motif: null }
+const AUCUNE_PIECE_FIGEE: LecturePiecesFigees = { figees: new Map(), avecEcritureValidee: new Set(), piecesDesBiens: null, motif: null }
 
 // `modele` : le modèle comptable du dossier (lib/engagement.ts). En trésorerie, un rapprochement
 // écrit la contrepartie banque de la pièce ; en engagement, le RÈGLEMENT de la facture — le compte de

@@ -99,7 +99,7 @@ function piece(o: Partial<Piece> & Pick<Piece, 'id'>): Piece {
   return {
     dossier_id: D, uploaded_by: null, source: 'upload', storage_path: `${D}/${o.id}.pdf`, nom_fichier: `${o.id}.pdf`, storage_hash: null,
     date_piece: '2026-06-02', tiers: 'Client fictif', montant_ht: null, montant_tva: null, montant_ttc: 120, devise: 'EUR',
-    montant_devise: null, taux_change: null, conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'vente',
+    montant_devise: null, taux_change: null, conversion_source: null, categorie_id: 'cat-1', sous_dossier_id: null, type_piece: 'vente',
     statut: 'a_valider', confiance: 'haute', superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null,
     identite_numero: null, identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null,
     vente_hors_des_factures: false, created_at: '2026-06-02T09:00:00Z', updated_at: '2026-06-02T09:00:00Z', ...o,
@@ -115,10 +115,11 @@ const FACTURE = {
 
 // Cinq pièces à valider : un achat ; une vente que rien ne marque ; l'exemplaire désigné de F2026-0021 ; la jumelle de
 // F2026-0021, revenue de la plateforme et pas encore désignée ; une vente déclarée hors des factures de l'application.
+// Toutes catégorisées, sauf l'exemplaire : celui d'une facture source n'en attend aucune (VALSEL-Q1), la confirmation se tait.
 const PIECES = [
   piece({ id: 'achat', type_piece: 'achat', tiers: 'Fournisseur fictif' }),
   piece({ id: 'vente-nue' }),
-  piece({ id: 'exemplaire', facture_id: 'f1' }),
+  piece({ id: 'exemplaire', facture_id: 'f1', categorie_id: null }),
   piece({ id: 'jumelle', flux_hote: 'pa.exemple.fr', flux_id: 'flux-9' }),
   piece({ id: 'declaree', vente_hors_des_factures: true }),
 ]
@@ -192,8 +193,11 @@ describe('dans un dossier basculé : la sélection écarte ce que G3 refuserait,
     await toutSelectionner()
     const bouton = screen.getByRole('button', { name: 'Valider la sélection (3)' })
     expect(resume()).toEqual([])
+    // L'exemplaire de la facture source part sans catégorie et sans un mot : le point de la Vue d'ensemble ne le dit pas.
+    const confirmation = vi.spyOn(window, 'confirm')
     await act(async () => { bouton.click() })
     await waitFor(() => expect(validees()).toEqual([['achat', 'exemplaire', 'declaree']]))
+    expect(confirmation).not.toHaveBeenCalled()
   })
 
   // AUDIT DU 28/11/2026 : la validation en lot vise les pièces encore « à valider », et lit les lignes rendues. Une pièce
@@ -229,6 +233,54 @@ describe('dans un dossier basculé : la sélection écarte ce que G3 refuserait,
     rendre(true)
     await toutSelectionner()
     screen.getByRole('button', { name: 'Valider la sélection (1 sur 5)' })
+  })
+})
+
+// VALSEL-Q1 (A) : une pièce qui partirait sans catégorie se NOMME dans la confirmation, rien n'est écarté ; Annuler n'envoie rien.
+// La facture d'un bien du registre, lu en entier, ne se nomme pas — la règle du point de la Vue d'ensemble.
+describe('la pièce sans catégorie se nomme avant de partir', () => {
+  it('la confirmation la nomme ; Annuler n’envoie rien, OK envoie toute la sélection', async () => {
+    faux.parTable.pieces = faux.parTable.pieces.map((p) => (p.id === 'achat' ? { ...p, categorie_id: null } : p))
+    faux.parTable.immobilisations = []
+    rendre(false)
+    await toutSelectionner()
+    const bouton = screen.getByRole('button', { name: 'Valider la sélection (5)' })
+    expect(resume()).toEqual([])
+    let message = ''
+    const confirmation = vi.spyOn(window, 'confirm').mockImplementation((m?: string) => { message = m ?? ''; return false })
+    await act(async () => { bouton.click() })
+    expect(confirmation).toHaveBeenCalledTimes(1)
+    expect(message).toContain('• achat.pdf — sans catégorie : elle n’entre ni dans la 2035 ni au FEC')
+    expect(message).not.toContain('exemplaire.pdf')
+    expect(validees()).toEqual([])
+    confirmation.mockReturnValue(true)
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(validees()).toEqual([['achat', 'vente-nue', 'exemplaire', 'jumelle', 'declaree']]))
+  })
+
+  it('la facture d’un bien du registre ne se nomme pas ; le registre lu en partie, elle se nomme, et la phrase le dit', async () => {
+    faux.parTable.pieces = [piece({ id: 'ordinateur', type_piece: 'achat', categorie_id: null })] as unknown as Record<string, unknown>[]
+    faux.parTable.immobilisations = [{ id: 'bien-1', dossier_id: D, piece_id: 'ordinateur' }, { id: 'bien-2', dossier_id: D, piece_id: null }]
+    rendre(false)
+    await toutSelectionner()
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await act(async () => { screen.getByRole('button', { name: 'Valider la sélection (1)' }).click() })
+    await waitFor(() => expect(validees()).toEqual([['ordinateur']]))
+    expect(confirmation).not.toHaveBeenCalled()
+    cleanup()
+
+    poser()
+    faux.parTable.pieces = [piece({ id: 'ordinateur', type_piece: 'achat', categorie_id: null })] as unknown as Record<string, unknown>[]
+    faux.parTable.immobilisations = [{ id: 'bien-1', dossier_id: D, piece_id: 'ordinateur' }, { id: 'bien-2', dossier_id: D, piece_id: null }]
+    faux.muet = { immobilisations: 1 }
+    rendre(false)
+    await toutSelectionner()
+    let message = ''
+    confirmation.mockImplementation((m?: string) => { message = m ?? ''; return false })
+    await act(async () => { screen.getByRole('button', { name: 'Valider la sélection (1)' }).click() })
+    expect(message).toContain('• ordinateur.pdf — sans catégorie : elle n’entre ni dans la 2035 ni au FEC, sauf si elle justifie un '
+      + 'bien du registre, qui n’a pas été lu en entier')
+    expect(validees()).toEqual([])
   })
 })
 

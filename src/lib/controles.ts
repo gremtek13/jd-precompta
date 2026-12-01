@@ -74,8 +74,18 @@ function utilisee(
 export function piecesValideesSansCategorie(
   pieces: Piece[], pieceIdsImmobilisees: ReadonlySet<string>, sources: FacturesSources,
 ): Piece[] {
-  return pieces.filter((p) => p.statut === 'validee' && !p.categorie_id && !pieceIdsImmobilisees.has(p.id)
-    && !exemplaireDUneSource(p, sources))
+  return pieces.filter((p) => p.statut === 'validee' && sansCategorieQuiCompte(p, pieceIdsImmobilisees, sources))
+}
+
+// LA RÈGLE DE CE POINT, SANS LE STATUT (VALSEL-Q1 (A), 01/12/2026) : « Valider la sélection » la demande d'une pièce encore
+// « à valider », pour la NOMMER dans sa confirmation avant qu'elle devienne ce que le point ci-dessus dit en erreur. Une seule
+// règle pour les deux, ses exceptions comprises : une confirmation qui dirait « elle n'entre nulle part » d'un bien immobilisé
+// ou de l'exemplaire d'une facture source mentirait, comme le point le ferait.
+/** La pièce, une fois validée, serait-elle « sans catégorie — invisible en compta » ? Le statut n'est pas regardé. */
+export function sansCategorieQuiCompte(
+  p: Pick<Piece, 'id' | 'categorie_id' | 'facture_id'>, pieceIdsImmobilisees: ReadonlySet<string>, sources: FacturesSources,
+): boolean {
+  return !p.categorie_id && !pieceIdsImmobilisees.has(p.id) && !exemplaireDUneSource(p, sources)
 }
 
 // UN POINT DE CHECKLIST DOIT VÉRIFIER QUE SA CIBLE PEUT MONTRER CE QU'IL COMPTE — et la pièce SANS

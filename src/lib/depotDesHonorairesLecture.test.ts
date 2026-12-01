@@ -10,12 +10,20 @@ const faux = vi.hoisted(() => ({
   envois: [] as { chemin: string; type: string | undefined }[],
   envoiRefuse: null as { message: string } | null,
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
-  reponses: {} as Record<string, { data: unknown; error: { message: string } | null; count?: number | null }>,
+  reponses: {} as Record<string, { data: unknown; error: { message: string; code?: string } | null; count?: number | null }>,
   lignes: { data: [] as unknown[], error: null as { message: string } | null },
   retraits: [] as string[][],
+  // Le stockage ne rend rien retiré (DEPOT-CABINET-Q1) : le fichier reste.
+  retraitMuet: false,
 }))
 
-vi.mock('./stockage', () => ({ retirerFichiers: async (_s: string, chemins: string[]) => { faux.retraits.push(chemins) } }))
+vi.mock('./stockage', async (original) => ({
+  ...(await original<typeof import('./stockage')>()),
+  retirerEtVerifier: async (_s: string, chemins: string[]) => {
+    faux.retraits.push(chemins)
+    return faux.retraitMuet ? { retires: [], restes: chemins } : { retires: chemins, restes: [] }
+  },
+}))
 vi.mock('./supabase', () => ({
   supabase: {
     from: () => {
@@ -49,7 +57,7 @@ const C = 'c0000000-0000-4000-8000-00000000000c'
 const ligne = { id: 'l1', facture_id: 'f1', ordre: 1, designation: 'Honoraires fictifs', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 }
 
 beforeEach(() => {
-  faux.envois = []; faux.envoiRefuse = null; faux.rpcs = []; faux.retraits = []
+  faux.envois = []; faux.envoiRefuse = null; faux.rpcs = []; faux.retraits = []; faux.retraitMuet = false
   faux.lignes = { data: [ligne], error: null }
   faux.reponses = { deposer_honoraires_chez_le_client: { data: 'piece-1', error: null } }
 })
@@ -69,10 +77,34 @@ describe('le clic « Déposer chez le client »', () => {
   })
 
   it('un refus de la base se dit à ses mots et retire le fichier déposé', async () => {
-    faux.reponses.deposer_honoraires_chez_le_client = { data: null, error: { message: 'Cette facture est déjà déposée chez le client.' } }
+    faux.reponses.deposer_honoraires_chez_le_client = { data: null, error: { code: 'P0001', message: 'Cette facture est déjà déposée chez le client.' } }
     const issue = await deposerChezLeClient({ dossierId: K, facture: factureFigee(), numeroDeLOrigine: null, dossierClientId: C })
     expect(issue).toEqual({ ok: false, message: 'Cette facture est déjà déposée chez le client.' })
     expect(faux.retraits).toEqual([[faux.envois[0].chemin]])
+  })
+
+  // DEPOT-CABINET-Q1 (A), 01/12/2026 : la règle du dépôt du client.
+  it('une coupure pendant l’enregistrement ne retire rien : la pièce a pu être écrite, et l’échec le dit', async () => {
+    faux.reponses.deposer_honoraires_chez_le_client = { data: null, error: { code: '', message: 'Failed to fetch' } }
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const issue = await deposerChezLeClient({ dossierId: K, facture: factureFigee(), numeroDeLOrigine: null, dossierClientId: C })
+      expect(issue).toEqual({
+        ok: false, message: 'Failed to fetch. Faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré.',
+      })
+      expect(faux.retraits).toEqual([])
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
+  it('un refus dont le fichier ne part pas le dit', async () => {
+    faux.reponses.deposer_honoraires_chez_le_client = { data: null, error: { code: '42501', message: 'Accès refusé.' } }
+    faux.retraitMuet = true
+    const issue = await deposerChezLeClient({ dossierId: K, facture: factureFigee(), numeroDeLOrigine: null, dossierClientId: C })
+    expect(issue).toEqual({
+      ok: false, message: 'Accès refusé. Le fichier envoyé n’a pas pu être retiré : il reste dans le dossier, sans pièce ni document qui le désigne.',
+    })
   })
 
   it('un envoi refusé ne va pas jusqu’à la base', async () => {

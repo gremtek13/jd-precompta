@@ -38,6 +38,8 @@ const etat = {
   cacheTauxRefuse: false,
   uploadRefuse: new Set<string>(),
   insertErreur: null as { code: string; message: string } | null,
+  /** Le stockage répond sans erreur mais ne rend rien retiré (DEPOT-CABINET-Q1) : les fichiers restent. */
+  retraitMuet: false,
   /** La note interne d'une pièce refusée par la base (espace client, P0). */
   noteRefusee: null as { code: string; message: string } | null,
   /** Ce que rend le retrait d'une pièce dont la note n'a pas pu s'écrire : la ligne, aucune ligne, ou une erreur. */
@@ -161,7 +163,8 @@ vi.mock('./supabase', async () => {
           },
           remove: async (chemins: string[]) => {
             journal.retraits.push(chemins)
-            return { error: null }
+            // Le stockage rend les objets qu'il a retirés, sous leur nom entier.
+            return { data: etat.retraitMuet ? [] : chemins.map((name) => ({ name })), error: null }
           },
         }),
       },
@@ -182,6 +185,7 @@ const {
   nomDuFichier, notesDImport, planReception, pointDeReprise, preparerReception, recevoirFactures, releverStatutsDesFactures,
 } = await import('./receptionPlateforme')
 const { lireFactureXml } = await import('./factureElectronique')
+const { phraseDeLIssue } = await import('./plateformeClient')
 
 // ── Les factures fictives ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -259,6 +263,7 @@ beforeEach(() => {
   etat.cacheTauxRefuse = false
   etat.uploadRefuse = new Set()
   etat.insertErreur = null
+  etat.retraitMuet = false
   etat.noteRefusee = null
   etat.retraitPiece = 'retiree'
   etat.tauxBce = { taux: 1.1698, date_du_taux: '2026-09-15' }
@@ -817,6 +822,47 @@ describe('importerFlux', () => {
     expect(await importerFlux(contexte, deposer(flux()))).toMatchObject({ statut: 'deja_importee' })
     expect(journal.retraits).toEqual([[journal.uploads[0].chemin, journal.uploads[1].chemin]])
     expect(contexte.hashsConnus.size).toBe(0)
+  })
+
+  // DEPOT-CABINET-Q1 (A), 01/12/2026 : la règle du dépôt du client. Sans refus rendu, la pièce a peut-être été écrite : ses
+  // fichiers ne se retirent pas, et l'issue le dit ; un retrait que le stockage ne rend pas fait se dit aussi.
+  it('une coupure à l’enregistrement ne retire rien : la pièce a pu être écrite, et l’issue le dit', async () => {
+    etat.insertErreur = { code: '', message: 'Failed to fetch' }
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await importerFlux(ctx(), deposer(flux()))).toMatchObject({
+        statut: 'echec', definitif: false,
+        message: 'Failed to fetch. Faute de réponse, on ne sait pas si la pièce a été enregistrée : les fichiers envoyés n’ont pas été retirés.',
+      })
+      expect(journal.retraits).toEqual([])
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
+  it('des fichiers que le stockage ne rend pas retirés se disent, sur un refus comme sur la facture déjà là', async () => {
+    etat.retraitMuet = true
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      etat.insertErreur = { code: '42501', message: 'new row violates row-level security policy' }
+      expect(await importerFlux(ctx(), deposer(flux()))).toMatchObject({
+        statut: 'echec',
+        message: 'new row violates row-level security policy. Les fichiers envoyés n’ont pas pu être retirés : ils restent dans le '
+          + 'dossier, sans pièce ni document qui les désigne.',
+      })
+      etat.insertErreur = { code: '23505', message: 'duplicate key value violates unique constraint "pieces_flux_unique"' }
+      const deja = await importerFlux(ctx(), deposer(flux()))
+      expect(deja).toMatchObject({ statut: 'deja_importee', fichiersLaisses: expect.stringMatching(/^les fichiers envoyés n’ont pas pu être retirés/) })
+      expect(phraseDeLIssue(deja)).toMatch(/^déjà dans le dossier\. Les fichiers envoyés n’ont pas pu être retirés/)
+      // La version lisible refusée : l'original, seul déposé, se dit au singulier.
+      etat.insertErreur = null
+      etat.uploadRefuse = new Set(['-lisible'])
+      expect(await importerFlux(ctx(), deposer(flux({ nom: 'FA-3.xml' })))).toMatchObject({
+        statut: 'echec', message: expect.stringMatching(/\. Le fichier envoyé n’a pas pu être retiré : il reste dans le dossier/),
+      })
+    } finally {
+      console_.mockRestore()
+    }
   })
 
   it('une autre écriture refusée est un échec à reprendre, et ses fichiers repartent', async () => {

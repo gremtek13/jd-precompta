@@ -275,10 +275,14 @@ const ETAPES = [
   // La seconde pièce, validée par « Valider la sélection », puis rapprochée par le lot « Tout rapprocher automatiquement ».
   {
     nom: 'cabinet/justificatifs-valider-la-selection', chemin: dossier('pieces'), ecrit: ['update pieces'],
-    jouer: async (page) => {
+    jouer: async (page, etat) => {
       await page.locator('tr', { hasText: 'Librairie Medicale Fictive' }).first().locator('input[type=checkbox]').check()
       await doubleClic(page.getByRole('button', { name: /^Valider la sélection/ }).first())
       await page.locator('tr', { hasText: 'Librairie Medicale Fictive' }).first().getByText(/Validée/).waitFor({ timeout: 10000 })
+      // VALSEL-Q1 (A) : elle part sans catégorie, et la confirmation (acceptée par le banc) l'a nommée avant l'envoi.
+      if (!etat.alertes.some((a) => /sans catégorie : elle n’entre ni dans la 2035 ni au FEC/.test(a))) {
+        throw new Error(`la pièce validée sans catégorie est partie sans que la confirmation la nomme (${etat.alertes.join(' | ') || 'aucune alerte'})`)
+      }
     },
   },
   {

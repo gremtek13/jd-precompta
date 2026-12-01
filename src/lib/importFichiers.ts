@@ -8,7 +8,9 @@ import {
 import { ceQuiManque, LECTURE_RATEE_CABINET, lectureIncompleteCabinet, PDF_NON_LU_CABINET, SI_C_EST_UNE_FACTURE } from './lectureDesPieces'
 import { enregistrerTexteOcr } from './texteOcr'
 import { montantsPourPiece } from './tauxChange'
-import { retirerFichiers } from './stockage'
+import { refusRenduParLaBase, retirerEtVerifier } from './stockage'
+import { fichierLaisseAuCabinet } from './orphelinDuDepot'
+import { messageErreur } from './messageErreur'
 import { preparerPiece } from './bornesStockage'
 import { lireAuDepot } from './lectureAuDepot'
 import { REFUS_D_UN_BORDEREAU_LU } from './refusDesBordereaux'
@@ -126,23 +128,32 @@ export async function importerFichierDossier(params: {
   const { error: uploadError } = await supabase.storage.from('pieces').upload(path, pret.corps)
   if (uploadError) throw uploadError
 
-  // Le fichier est dans le stockage mais rien ne pointe encore dessus : si l'insertion échoue, on le
+  // Le fichier est dans le stockage mais rien ne pointe encore dessus : si la base REFUSE la ligne, on le
   // retire avant de remonter l'erreur, sinon il y resterait orphelin jusqu'à la suppression du
   // dossier entier. L'empreinte n'est retenue qu'une fois la ligne écrite — l'ajouter avant faisait
   // passer pour « déjà présent » un fichier dont l'import venait en réalité d'échouer.
+  //
+  // LA RÈGLE DU DÉPÔT DU CLIENT (DEPOT-CABINET-Q1 (A), 01/12/2026 ; lib/depot.ts) :
+  //   - on ne retire que sur un REFUS que la base a rendu (`refusRenduParLaBase`) : une coupure, ou une insertion
+  //     acceptée dont la relecture est vide, laisse la ligne peut-être écrite — retirer le fichier risquerait une pièce
+  //     sans fichier, pire qu'un orphelin ;
+  //   - LE RETRAIT LUI-MÊME SE VÉRIFIE, sur ce que le stockage rend (`retirerEtVerifier`, qui journalise le chemin resté
+  //     et ne LÈVE jamais) : une compensation dont on jette le résultat laisse exactement l'orphelin qu'elle existe pour
+  //     éviter, sans témoin — rien ne relit le STOCKAGE, et chaque nouvel essai déposerait un fichier de plus (le chemin
+  //     porte un horodatage). L'erreur remontée reste celle de l'INSERTION, la seule qui explique ce qui s'est passé, et
+  //     dit en plus le fichier resté ou l'issue incertaine (`fichierLaisseAuCabinet`).
   // Rend l'identifiant écrit : il sert à rattacher le texte OCR à la pièce (voir lib/texteOcr.ts),
   // dont la policy exige que la pièce existe déjà.
   const enregistrer = async (table: 'pieces' | 'documents_divers', ligne: Record<string, unknown>): Promise<string> => {
     const { data, error } = await supabase.from(table).insert(ligne).select('id').single()
     if (error || !data) {
-      // ET LE RETRAIT LUI-MÊME SE VÉRIFIE : une compensation dont on jette le résultat laisse
-      // exactement l'orphelin qu'elle existe pour éviter. Rien ne recharge le STOCKAGE — aucun écran
-      // ne le relit jamais — donc l'échec n'aurait aucun témoin, et chaque nouvel essai déposerait un
-      // fichier de plus (le chemin porte un horodatage). `retirerFichiers` journalise et ne LÈVE
-      // jamais — c'est ce qui garantit que l'erreur remontée reste celle de l'INSERTION, la seule
-      // qui explique à l'utilisateur ce qui s'est passé, et non une coupure réseau survenue après.
-      await retirerFichiers('pieces', [path], 'importFichiers', dossierId)
-      throw error ?? new Error("l'enregistrement n'a rien rendu")
+      if (refusRenduParLaBase(error)) {
+        const bilan = await retirerEtVerifier('pieces', [path], 'importFichiers', dossierId)
+        if (bilan.restes.length === 0) throw error
+        throw new Error(`${messageErreur(error, 'refus de la base')} ; ${fichierLaisseAuCabinet('reste', 1)}`)
+      }
+      console.error(`[importFichiers] la base n'a pas rendu de refus : le fichier ${path} n'est pas retiré, sa ligne a peut-être été écrite`)
+      throw new Error(`${messageErreur(error, "l'enregistrement n'a rien rendu")} ; ${fichierLaisseAuCabinet('incertain', 1)}`)
     }
     hashsConnus.add(hash)
     return data.id as string

@@ -59,7 +59,7 @@ import { fichesEmporteesParLaSuppression, type LectureFichesHorsDeFrance } from 
 import PiecesJointesEcartees from './PiecesJointesEcartees'
 import NotesDeFraisDuClient from './NotesDeFraisDuClient'
 import { NOTES_DE_FRAIS_PREVUES } from '../../lib/notesDeFrais'
-import type { FacturesSources } from '../../lib/facturesSources'
+import { AUCUNE_FACTURE_SOURCE, type FacturesSources } from '../../lib/facturesSources'
 import { jugeDeLaValidation, resumeDeLaSelection } from '../../lib/lotsDeLaJumelleInversee'
 import { confirmationDeLaSelection, selectionDeLaValidation } from '../../lib/validationDeLaSelection'
 import { doublonsProbables, phraseDuDoublon, piecesRegleesPourLesDoublons } from '../../lib/doublonsProbables'
@@ -217,6 +217,9 @@ export default function PiecesTab({
   // à part : lue en partie, la liste ne cache aucune pièce, mais une pièce figée peut paraître modifiable.
   const [figees, setFigees] = useState<Map<string, number>>(new Map())
   const [figeesIncompletes, setFigeesIncompletes] = useState<string | null>(null)
+  // Les pièces des biens du registre, lues avec les pièces figées : l'exception du point « validée sans catégorie » que la
+  // confirmation de « Valider la sélection » applique (VALSEL-Q1). Nulle tant qu'elles ne sont pas lues en entier.
+  const [piecesDesBiens, setPiecesDesBiens] = useState<ReadonlySet<string> | null>(null)
   // LA VENTE QUI REVIENT (ligne 28.6, lib/ventesJumelles.ts) : les factures émises validées du dossier et leurs
   // transmissions, pour marquer la pièce qui EST une facture émise, et celles qui la comptent deux fois. Nulle avant sa
   // première lecture : aucune marque ne se pose sur une liste pas encore revenue.
@@ -393,6 +396,7 @@ export default function PiecesTab({
     setCommentairesIncomplets(lectureCommentaires.motif)
     setFigees(lectureFigees.figees)
     setFigeesIncompletes(lectureFigees.motif)
+    setPiecesDesBiens(lectureFigees.piecesDesBiens)
     setVentesEmises(lectureVentesEmises)
     setFacturesProposees(lectureFacturesProposees)
     setCitations(lectureCitations)
@@ -584,13 +588,16 @@ export default function PiecesTab({
   const jugeDeValidation = jugeDeLaValidation(ventesParLesFactures, facturesProposees, ventesEmises, pieces)
   // La sélection telle que la validation l'envoie (relecture du 04/11/2026, D7 ; lib/validationDeLaSelection.ts) : les pièces
   // lues, dans l'ordre de la sélection. Ce qui n'a pas de montant lu, et ce que G3 refuserait, est ÉCARTÉ et nommé avant le
-  // clic ; ce qui part mais mérite un regard — sans date, de confiance basse, en doublon probable — se nomme dans la
-  // confirmation. Le nombre du bouton est celui qui part.
+  // clic ; ce qui part mais mérite un regard — sans catégorie (VALSEL-Q1, par la règle du point de la Vue d'ensemble), sans
+  // date, de confiance basse, en doublon probable — se nomme dans la confirmation. Le nombre du bouton est celui qui part.
   const selectionLue = [...selected].flatMap((id) => {
     const p = pieces.find((x) => x.id === id)
     return p !== undefined ? [p] : []
   })
-  const validationDeLaSelection = selectionDeLaValidation(selectionLue, jugeDeValidation, doublons.parPiece)
+  const validationDeLaSelection = selectionDeLaValidation(selectionLue, jugeDeValidation, doublons.parPiece,
+    // Les factures sources lues en entier, comme le point ; sinon, un dossier qui n'a pas basculé n'en a aucune (la base les y
+    // refuse) : ce vide-là est une affirmation.
+    { piecesDesBiens, sources: sourcesLues ?? (ventesParLesFactures ? null : AUCUNE_FACTURE_SOURCE) })
   const ecartesDeLaSelection = validationDeLaSelection.ecartees
 
   const moisSuspectParPiece = useMemo(() => {
@@ -814,7 +821,7 @@ export default function PiecesTab({
     // Posé AVANT le `try` et la confirmation : un second clic du même rendu ne rouvre pas une seconde fenêtre, et n'envoie rien.
     validationEnCours.current = true
     try {
-      // Ce qui part et mérite un regard — sans date, de confiance basse, en doublon probable — se nomme ici, avant l'envoi
+      // Ce qui part et mérite un regard — sans catégorie, sans date, de confiance basse, en doublon probable — se nomme ici, avant l'envoi
       // (lib/validationDeLaSelection.ts) ; Annuler n'envoie rien. Rien à nommer : l'envoi part comme hier.
       const confirmation = confirmationDeLaSelection(ids.length, validationDeLaSelection.aSignaler)
       if (confirmation !== null && !window.confirm(confirmation)) return
