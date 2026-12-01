@@ -306,10 +306,11 @@ incompréhensible trois étapes plus loin.
    du README du schéma compare leur nombre et leurs empreintes à la base), le socle (`socle/`), et `reprise/` : les fondations d'une grappe
    nue (`0_fondations_supabase.sql`, ce qu'un projet Supabase porte déjà, au minimum, ses approximations dites en tête),
    une doublure de pg_net (`pg_net/`), les objets d'hier (`objets_d_hier.sql`), l'écart hors export
-   (`ecarts_hors_export.sql`) et le script qui joue le tout, `reprise/rejouer.py`. Ni « les migrations, puis le socle »
+   (`ecarts_hors_export.sql`), les catégories communes de la production (`categories_communes.sql`, une donnée, depuis le
+   01/12/2026) et le script qui joue le tout, `reprise/rejouer.py`. Ni « les migrations, puis le socle »
    ni l'inverse ne passent : le socle est un INSTANTANÉ d'aujourd'hui, qui porte ce que des migrations ajoutent ensuite.
    Le script intercale le socle objet par objet — ce qu'une migration crée lui est laissé, le reste se pose dès qu'il le
-   peut, un objet qu'une migration supprime avant de le recréer se pose juste avant elle (ses six règles en tête du
+   peut, un objet qu'une migration supprime avant de le recréer se pose juste avant elle (ses sept règles en tête du
    fichier) — et rejoue chaque migration dans l'ordre de sa version, avec sa ligne d'historique dans la même
    transaction, comme `apply_migration` : sept migrations y cherchent une version précédente.
 
@@ -357,6 +358,18 @@ incompréhensible trois étapes plus loin.
      les droits égaux à la mère). Jamais son texte retouché, jamais sa ligne d'historique posée sans elle.
    - **L'écart hors export** : `pieces.uploaded_by`, NOT NULL dans sa migration, nullable en production (levé hors
      migration). Sans `ecarts_hors_export.sql`, la base rebâtie refuse une pièce sans déposant.
+   - **Les catégories communes** (REPBASE-Q1, 01/12/2026) : la migration de départ en insère neuf sous des identifiants
+     tirés au hasard, sans compte ni poste ; la production en a dix (« Gains divers » en plus), comptes et postes posés hors
+     migration. Or l'étape 5 réinsère une ligne partagée dont la CLÉ manque : sans `categories_communes.sql`, chaque
+     dossier restauré ajouterait ses catégories communes en double (la contrainte `(dossier_id, code)` ne heurte pas deux
+     NULL). Le fichier, posé en dernier par `rejouer.py` (règle 7), donne aux neuf de la graine l'identifiant, le libellé,
+     l'ordre, le compte et le poste relevés en production le 01/12/2026, insère la dixième, et vérifie les dix ; il est
+     idempotent, ne supprime rien, ne touche pas une catégorie qui porte déjà son identifiant de production (la production
+     elle-même n'en est pas changée), et refuse sans rien écrire une base où une catégorie de la liste est déjà en double
+     ou citée sous l'identifiant qui changerait. Les gardes restent armées : le propriétaire ne subit pas la RLS, et chaque
+     compte est en classe 6 ou 7. Une catégorie commune ajoutée ou changée en production après le 01/12/2026 se reporte
+     dans le fichier et dans `categoriesCommunesDeReprise.test.ts` ; une réplique bâtie avant ce fichier (`replique_276`)
+     ne le porte pas : une réplique mère future le joue, et `outils/repetition/` le joue lui-même.
    - **Six formes provisoires et deux objets d'hier** : des objets qu'une migration supprimait, absents de tout fichier.
      Les premiers (cinq policies d'avant `multi_cabinet_rls`, une contrainte d'avant
      `affectation_des_mouvements_bancaires`) ne sont lus de personne ; les seconds — la note de `documents_divers` que
@@ -373,7 +386,8 @@ incompréhensible trois étapes plus loin.
    **Sur un projet Supabase neuf : NON répété.** `rejouer.py` crée et supprime des bases et pose des fondations qu'un
    projet porte déjà : il ne s'y adresse pas. La voie, à éprouver d'abord sur une branche Supabase (plan Pro) : le même
    ordre — `plan.json` le donne, migration par migration et objet par objet —, chaque migration par `apply_migration`,
-   les objets du socle, d'hier et provisoires et l'écart par l'éditeur SQL, sous `postgres` ; avant la première, les
+   les objets du socle, d'hier et provisoires, l'écart et les catégories communes par l'éditeur SQL, sous `postgres`,
+   les catégories communes AVANT toute restauration d'un dossier (étape 5) ; avant la première, les
    droits par défaut vérifiés (ci-dessus). Les essais d'après (`rls.sql`, `restauration.sql`) demandent un semis, qui
    n'est pas dans le dépôt : la répétition a versé celui de la réplique mère.
 3. **Les comptes utilisateurs**, avec leurs UUID d'origine (§3.1).

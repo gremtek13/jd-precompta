@@ -21,6 +21,8 @@ qui ne touche à AUCUNE migration :
      une recopie de données), elle la reçoit d'`objets_d_hier.sql`, tirée de l'histoire du dépôt, juste avant elle ;
   5. après la dernière migration, ce qui reste du socle se pose ; ce qui existe déjà (posé par une migration) se saute ;
   6. puis `ecarts_hors_export.sql` : ce que ni les migrations ni le socle ne portent, relevé par `signature.sql`.
+  7. enfin `categories_communes.sql` : une DONNÉE, les dix catégories communes de la production sous leurs identifiants,
+     comptes et postes (REPBASE-Q1) — sans elle, la restauration d'un dossier y réinsère ses catégories communes en double.
 Une règle de plus, avant la première migration : les droits par défaut du propriétaire dans public doivent être ceux
 qu'exige la garde de tête de la dernière, `droits_hors_rls` (sinon l'arrêt se dit avant de rien rejouer).
 Le plan suivi s'écrit en JSON (`<journal>/plan.json`), le journal de chaque étape aussi (`<journal>/journal.txt`).
@@ -433,6 +435,12 @@ def rejouer(laisses, plan):
         raise Arret(f'les écarts hors export ne se posent pas : {etat} {msg}')
     plan.append({'ecarts_hors_export': 'ecarts_hors_export.sql'})
     dire('écarts hors export posés (ecarts_hors_export.sql)')
+    # Règle 7 : les catégories communes de la production (REPBASE-Q1), une donnée de référence, après tout le schéma.
+    code, etat, msg = psql(PROPRIETAIRE, base, 'begin;\n' + (ICI / 'categories_communes.sql').read_text(encoding='utf8') + '\ncommit;\n')
+    if code:
+        raise Arret(f'les catégories communes de la production ne se posent pas : {etat} {msg}')
+    plan.append({'donnees_de_reference': 'categories_communes.sql'})
+    dire('catégories communes de la production posées (categories_communes.sql)')
     return provisoires
 
 

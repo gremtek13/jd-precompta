@@ -8,8 +8,9 @@
 //
 // `--fois=N` fond N années tirées (graines successives) en une seule, N fois plus grosse, pour mesurer `valider_exercice`.
 // L'outil REFUSE une base nommée `postgres` (jamais la production) : il écrit. Il pose d'abord, en superutilisateur, ce
-// que l'application ne fait pas (un compte et un cabinet jetables, ses modules ouverts, les comptes et les postes des
-// catégories communes que la production porte et que l'export ne porte pas), puis joue chaque geste SOUS LE CHEF DU CABINET
+// que l'application ne fait pas (un compte et un cabinet jetables, ses modules ouverts, et les catégories communes de la
+// production par supabase/schema/reprise/categories_communes.sql, idempotent, que `rejouer.py` pose aussi dans une base
+// rebâtie : REPBASE-Q1), puis joue chaque geste SOUS LE CHEF DU CABINET
 // par impersonation (`set role authenticated` et les revendications du jeton, comme supabase/essais/), chacun dans son bloc :
 // un refus se dit sous son geste et n'arrête rien. Les identifiants fixes de l'année tirée prennent un préfixe propre à
 // l'exécution : l'outil se rejoue sur la même réplique, chaque fois dans un dossier neuf.
@@ -27,6 +28,7 @@
 // Le récit : HISTORIQUE.md, « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
 
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import type {
   ANouveau, Categorie, ControleReleveBancaire, SoldeReporte, CotisationDeclaree, EcritureBrouillon, Immobilisation,
@@ -81,7 +83,7 @@ import {
 import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec, numerotationValidee } from '../../src/lib/fec'
 import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
 import { aujourdHuiAParis } from '../../src/lib/format'
-import { estLignePartagee, planExportDossier, planReinsertion } from '../../src/lib/sauvegarde'
+import { estLignePartagee, identiteLigne, planExportDossier, planReinsertion } from '../../src/lib/sauvegarde'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2)
@@ -213,22 +215,27 @@ if (!compose.validation.validable) {
 }
 
 // ── 0. Ce que l'application ne fait pas : le compte, le cabinet, ses modules, les catégories communes ─────────────────
+// Les catégories communes de la production (REPBASE-Q1) : le fichier de la reprise, idempotent (une base rebâtie par
+// `rejouer.py` les porte déjà ; une réplique d'avant le fichier les reçoit ici). Plus aucun identifiant ne se remplace : la
+// sauvegarde du dossier citera ceux de la production, comme une sauvegarde de la production.
+requete(`begin;\n${readFileSync(new URL('../../supabase/schema/reprise/categories_communes.sql', import.meta.url), 'utf8')}\ncommit;`)
 const categoriesDeLaBase = JSON.parse(requete(`select coalesce(json_agg(c), '[]') from categories c where dossier_id is null`)) as Categorie[]
 for (const k of CATEGORIES) {
-  const enBase = categoriesDeLaBase.find((c) => c.code === k.code)
-  if (!enBase) throw new Error(`La catégorie commune ${k.code} manque à la base.`)
-  remplacements.push([k.id, enBase.id])
+  const enBase = categoriesDeLaBase.filter((c) => c.code === k.code)
+  if (enBase.length !== 1 || enBase[0].id !== k.id || enBase[0].compte_comptable !== k.compte_comptable || enBase[0].poste_2035 !== k.poste_2035) {
+    throw new Error(`La catégorie commune ${k.code} de la base n'est pas celle de la production (${JSON.stringify(enBase)}).`)
+  }
 }
+const communesAvant = categoriesDeLaBase.length
 const naturesDeLaBase = JSON.parse(requete(`select coalesce(json_agg(n), '[]') from natures_immobilisation n where dossier_id is null`)) as NatureImmobilisation[]
 const nature = naturesDeLaBase.find((n) => n.compte_immobilisation === NATURE_MATERIEL.compte_immobilisation)
 if (!nature) throw new Error('Aucune nature commune au 215400.')
 remplacements.push([NATURE_MATERIEL.id, nature.id])
-bilan('0. le cabinet jetable et les catégories communes', jouer([
+bilan('0. le cabinet jetable', jouer([
   { tag: 'compte', corps: `insert into auth.users (id, email) values ('${CHEF}', 'chef-${RUN}@repetition.invalid')` },
   { tag: 'cabinet', corps: `insert into cabinets (id, nom) values ('${CABINET}', 'Cabinet de répétition ${RUN}')` },
   { tag: 'chef', corps: `insert into cabinet_admins (user_id, cabinet_id, role, email) values ('${CHEF}', '${CABINET}', 'comptable_en_chef', 'chef-${RUN}@repetition.invalid')` },
   { tag: 'modules', corps: `insert into options_des_cabinets (cabinet_id, module, ouverte) select '${CABINET}', m, true from unnest(array['tenue','facturation','assurance_maladie','assistant','facture_electronique','connexion_bancaire','honoraires','espace_client']) m on conflict (cabinet_id, module) do update set ouverte = true` },
-  ...CATEGORIES.map((k) => ({ tag: `categorie ${k.code}`, corps: `update categories set compte_comptable = ${lit(k.compte_comptable)}, poste_2035 = ${lit(k.poste_2035)} where dossier_id is null and code = ${lit(k.code)}` })),
 ], 'postgres'))
 
 // ── 1. Le dossier, son modèle, son statut de TVA, la bascule, son compte bancaire, sa balance reprise ─────────────────
@@ -701,8 +708,10 @@ if (valide.ok) {
 // ── 13. La sauvegarde du dossier validé, sa suppression, puis sa restauration par le super-administrateur ─────────────
 // Le plan de lecture et de réinsertion de lib/sauvegarde.ts (`planExportDossier`, `planReinsertion`), lu ici en SQL table par
 // table selon son chemin ; la restauration écrit chaque étape par lots de même forme, comme `ecrireParLots` (PostgREST nomme
-// l'union des clés), sous un super-administrateur jetable, dans la base même, déclencheurs compris. Les lignes partagées
-// (catégories communes) sont déjà là : elles se laissent. Les fichiers du stockage ne sont pas joués.
+// l'union des clés), sous un super-administrateur jetable, dans la base même, déclencheurs compris. Une ligne partagée (une
+// catégorie commune) s'écrit SEULEMENT si sa clé manque, comme `restaurerSauvegarde` (lib/sauvegardeDonnees.ts) : sous les
+// identifiants de la production (REPBASE-Q1), aucune ne s'écrit, et le compte des communes ne bouge pas. Les fichiers du
+// stockage ne sont pas joués.
 if (valide.ok && !args.includes('--sans-restauration')) {
   const fecAvantSauvegarde = fecValideRelu()
   const empreinteAvant = requete(`select empreinte from exercices_valides where dossier_id = '${DOSSIER}' and annee = ${ANNEE}`)
@@ -729,7 +738,11 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   ], 'postgres'))
   const gestes: Geste[] = []
   plan.etapes.forEach((etape, i) => {
-    const aEcrire = etape.lignes.filter((l) => !estLignePartagee(etape.table, l))
+    const partagees = etape.lignes.filter((l) => estLignePartagee(etape.table, l))
+    const presentes = partagees.length === 0 ? new Set<string>()
+      : new Set((JSON.parse(requete(`select coalesce(json_agg(x), '[]') from ${etape.table} x where dossier_id is null`)) as Record<string, unknown>[]).map((l) => identiteLigne(etape.table, l)))
+    const aEcrire = etape.lignes.filter((l) => !estLignePartagee(etape.table, l) || !presentes.has(identiteLigne(etape.table, l)))
+    if (aEcrire.some((l) => estLignePartagee(etape.table, l))) console.log(`  ${etape.table} : ${aEcrire.filter((l) => estLignePartagee(etape.table, l)).length} ligne(s) partagée(s) à réinsérer`)
     const parForme = new Map<string, Record<string, unknown>[]>()
     for (const l of aEcrire) { const k = JSON.stringify(Object.keys(l).sort()); parForme.set(k, [...(parForme.get(k) ?? []), l]) }
     let n = 0
@@ -744,6 +757,9 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   // chaque appel de PostgREST dans sa transaction.
   const issuesRestauration = jouerSous(SUPER, gestes)
   bilan('13b. la restauration (super-administrateur)', issuesRestauration)
+  const communesApres = Number(requete(`select count(*) from categories where dossier_id is null`))
+  const doublons = requete(`select coalesce(string_agg(code, ', '), '') from (select code from categories where dossier_id is null group by code having count(*) > 1) d`)
+  console.log(`  catégories communes : ${communesAvant} avant, ${communesApres} après la restauration ; en double : ${doublons || 'aucune'}`)
   bilan('13c. l’empreinte du dossier restauré', jouer([{ tag: 'empreinte', corps: `r := (select verifier_exercice_valide('${DOSSIER}', ${ANNEE}))::text; if r <> 'true' then raise exception 'empreinte : %', r; end if` }]))
   const empreinteApres = requete(`select empreinte from exercices_valides where dossier_id = '${DOSSIER}' and annee = ${ANNEE}`)
   console.log(`  empreinte gardée : ${empreinteAvant === empreinteApres ? 'la même' : `DIFFÉRENTE (${empreinteAvant} / ${empreinteApres})`} ; FEC relu du dossier restauré : ${comparerFec(fecValideRelu(), fecAvantSauvegarde)}`)
