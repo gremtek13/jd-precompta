@@ -135,6 +135,25 @@ describe('genererFec — intégrité du fichier', () => {
     )
     expect(colonnes(fec).every((r) => r.length === 18)).toBe(true)
   })
+
+  // Relecture adverse du 01/12/2026 : seuls la tabulation, CR et LF se neutralisaient. Un caractère de commande (le Ctrl-Z
+  // qu'un ancien export de relevé laisse en fin de fichier, et qui termine un fichier lu en mode texte sous Windows ; un NUL ;
+  // un saut de page) ou un séparateur de ligne Unicode (U+0085, U+2028, U+2029, qu'un lecteur Unicode coupe) passaient tels
+  // quels dans un fichier « à plat » — et, sous les cinq premiers, en Windows-1252 dans l'export pour ACD, sans refus.
+  it('neutralise tout caractère de commande et tout séparateur de ligne Unicode, comme la tabulation', () => {
+    const libelle = 'PRLV\u001aSEPA\u0000ACME\u000bSARL\u000cLYON\u0085FR X Y\u007fZ'
+    const fec = genererFec(
+      [ligne('p1', { libelle }), ligne('p1', { compte: COMPTE_BANQUE, sens: 'credit', libelle })],
+      [piece('p1')], [{ id: 'c', compte_comptable: '606100', libelle: 'Achats\u001a' } as Categorie], [],
+      modeleDeTest('tresorerie'), [], SANS_LETTRAGE, SANS_ECRITURE_DE_VENTE, OPERATIONS_DE_CAISSE_ABSENTES, CHAMPS_BNC_NON_EXPORTES,
+    )
+    // Hors des tabulations et des CRLF qui font le fichier, aucun caractère de commande ni séparateur de ligne.
+    expect(fec.replace(/\t|\r\n/g, '')).not.toMatch(/[\p{Cc}\p{Zl}\p{Zp}]/u)
+    const rows = colonnes(fec)
+    expect(rows.every((r) => r.length === 18)).toBe(true)
+    expect(rows[1][10]).toBe('PRLV SEPA ACME SARL LYON FR X Y Z')
+    expect(rows.slice(1).map((r) => r[5])).toContain('Achats')
+  })
 })
 
 // La forme que l'article A47 A-1 impose au fichier à plat : noms des champs en première ligne,

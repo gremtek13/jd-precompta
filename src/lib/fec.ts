@@ -99,8 +99,14 @@ function montant(n: number): string {
 // un en-tête de facture sur plusieurs lignes ressort tel quel — "CAISSE\nD'EPARGNE\nCEPAC" est un
 // cas réellement présent en base. Tout séparateur est donc remplacé par une espace, et les espaces
 // multiples réduites, ce qui garde le libellé lisible sans casser le format.
+//
+// ET TOUT AUTRE CARACTÈRE DE COMMANDE, ET LES SÉPARATEURS DE LIGNE D'UNICODE (relecture adverse du 01/12/2026) : le Ctrl-Z
+// qu'un ancien export de relevé laisse en fin de fichier termine un fichier lu en mode texte sous Windows, un NUL ou un saut
+// de page n'a rien à faire dans un fichier « à plat », et U+0085, U+2028 et U+2029 coupent la ligne pour un lecteur Unicode.
+// Ils passaient tels quels — et en Windows-1252 dans l'export pour ACD, qui relit ce texte. Un fichier qui n'en porte aucun
+// ne change pas d'un octet.
 function champFec(valeur: string): string {
-  return valeur.replace(/[\t\r\n]+/g, ' ').replace(/ {2,}/g, ' ').trim()
+  return valeur.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').replace(/ {2,}/g, ' ').trim()
 }
 
 // La pièce d'une liquidation de TVA : la CA3 arrêtée au dernier jour de sa période, qui est la date de l'écriture.
