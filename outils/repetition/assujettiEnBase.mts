@@ -18,6 +18,7 @@
 // la RLS. Le récit : HISTORIQUE.md, « LA RÉPÉTITION D'UNE ANNÉE, EN BASE » (01/12/2026, seconde entrée).
 
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import type {
   ANouveau, Categorie, ControleReleveBancaire, DeclarationTva, EcritureBrouillon, LigneBancaire, Piece, RegleAffectationBancaire,
@@ -155,6 +156,8 @@ const lignesDe = (liste: readonly MouvementPrevu[], statut: (m: MouvementPrevu) 
 }))
 
 // ── 0. Le cabinet jetable, le dossier assujetti ──────────────────────────────────────────────────────────────────────
+// Les catégories communes de la production, par le fichier de la reprise (REPBASE-Q1, idempotent), comme enBase.mts.
+requete(`begin;\n${readFileSync(new URL('../../supabase/schema/reprise/categories_communes.sql', import.meta.url), 'utf8')}\ncommit;`)
 const categoriesDeLaBase = JSON.parse(requete(`select coalesce(json_agg(c), '[]') from categories c where dossier_id is null`)) as Categorie[]
 const cat = (code: string) => categoriesDeLaBase.find((c) => c.code === code)!
 for (const p of pieces) p.categorie_id = cat('achats_fournisseurs').id
@@ -164,7 +167,6 @@ bilan('0. le cabinet jetable', jouer([
   { tag: 'cabinet', corps: `insert into cabinets (id, nom) values ('${CABINET}', 'Cabinet de répétition ${RUN}')` },
   { tag: 'chef', corps: `insert into cabinet_admins (user_id, cabinet_id, role, email) values ('${CHEF}', '${CABINET}', 'comptable_en_chef', 'chef-${RUN}@repetition.invalid')` },
   { tag: 'modules', corps: `insert into options_des_cabinets (cabinet_id, module, ouverte) select '${CABINET}', m, true from unnest(array['tenue','facturation','assurance_maladie','assistant','facture_electronique','connexion_bancaire','honoraires','espace_client']) m on conflict (cabinet_id, module) do update set ouverte = true` },
-  ...CATEGORIES.map((k) => ({ tag: `categorie ${k.code}`, corps: `update categories set compte_comptable = ${lit(k.compte_comptable)}, poste_2035 = ${lit(k.poste_2035)} where dossier_id is null and code = ${lit(k.code)}` })),
 ], 'postgres'))
 const SOLDE_OUVERTURE = 5000
 bilan('1. le dossier assujetti', jouer([

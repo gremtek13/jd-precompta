@@ -1348,8 +1348,10 @@ socle, la dérive et le relevé complet des droits. L'ordre « les migrations da
 ne passe pas — il bute dès `20260904160206`, qui pose une policy sur `references_annuelles`, une table que seul le socle
 crée — ni l'inverse, le socle étant un instantané d'aujourd'hui. Ce qui passe vit dans `reprise/` : les fondations
 d'une grappe nue, la doublure de pg_net, les objets d'hier, l'écart que ni les migrations ni le socle ne portent
-(`pieces.uploaded_by`, nullable en production), et `rejouer.py`, qui intercale le socle objet par objet (ses règles en
-tête). Le mode d'emploi et ses pièges : `PLAN_DE_REPRISE.md`, §4, étape 2 ; le récit : HISTORIQUE.md, « L'EXPORT
+(`pieces.uploaded_by`, nullable en production), les dix catégories communes de la production sous leurs identifiants,
+comptes et postes (`categories_communes.sql`, une DONNÉE, posée en dernier depuis le 01/12/2026, REPBASE-Q1 : sans elle,
+la restauration d'un dossier y réinsère ses catégories communes en double), et `rejouer.py`, qui intercale le socle objet
+par objet (ses règles en tête). Le mode d'emploi et ses pièges : `PLAN_DE_REPRISE.md`, §4, étape 2 ; le récit : HISTORIQUE.md, « L'EXPORT
 REJOUÉ DANS UNE BASE VIDE ». Les fichiers de `reprise/` ne sont ni des migrations ni le socle : ni la dérive ni
 `socle.py` ni `inventaire.py` ne les lisent.
 

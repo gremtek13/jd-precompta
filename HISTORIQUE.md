@@ -56542,3 +56542,23 @@ négative la case de l'exercice ouvert, ce que la validation de cet exercice dit
 `affecter_mouvement_bancaire` accepte un mouvement ignoré (il remplace, comme « Réaffecter ») quand `rapprocher_cotisation` le
 refuse — l'écran n'offre que « Remettre à traiter », rien à corriger. Non joué : le lot d'un dossier basculé (ses candidats de
 la vente), le paiement de TVA daté dans sa période.
+
+### 01/12/2026 — REPBASE-Q1 : LES CATÉGORIES COMMUNES DANS UNE BASE REBÂTIE
+
+(Agent architecte ; option (A) écrite **sur la recommandation, en autonomie** : le cabinet n'avait pas encore répondu à
+REPBASE-Q1 ; rien en production, aucune migration.) La graine `20260826164719_precompta_seed_categories` insère neuf catégories
+communes sous des identifiants tirés au hasard, sans compte ni poste ; la production en a dix (« Gains divers »), comptes et
+postes posés hors migration. La restauration réinsère une ligne partagée dont la CLÉ manque (`restaurerSauvegarde`,
+`identiteLigne`) : dans une base rebâtie, chaque dossier restauré doublait ses catégories communes — mesuré sur une copie de
+`replique_276`, l'insertion de « Achats fournisseurs » sous son identifiant de production passe, deux lignes au même code.
+`supabase/schema/reprise/categories_communes.sql` (une donnée, la règle 7 de `rejouer.py`, après l'écart hors export) donne aux
+neuf l'identifiant, le libellé, l'ordre, le compte et le poste du relevé du 01/12/2026, insère la dixième, vérifie les dix ;
+idempotent, rien supprimé, une catégorie déjà sous son identifiant de production jamais réécrite. Éprouvé : cinq refus sans
+rien écrire (doublon déjà là, identifiant pris, nature des recettes d'un dossier, citation par `tiers_categories` lue du
+catalogue, et la garde (f) sur un compte 512000, restée armée) ; deux passages égaux au relevé ; une grappe neuve rejouée
+(« 276 migrations rejouées, 102 objets du socle intercalés, 6 forme(s) provisoire(s), 0 reprise(s) »), ses dix catégories
+égales au relevé. `outils/repetition/` joue le fichier au lieu de poser comptes et postes, ne remplace plus d'identifiant, et
+restaure les lignes partagées comme l'application (si leur clé manque) : « 10 avant, 10 après la restauration ; en double :
+aucune », 0 refus, l'assujetti aussi. Gardé par `categoriesCommunesDeReprise.test.ts` (trois mutations mordent). Restent :
+une réplique mère future joue le fichier. Les natures d'immobilisation communes n'ont pas ce défaut : aucune migration n'en
+insère, une base rebâtie n'en a aucune, et chaque sauvegarde porte toutes les communes, réinsérées sous leur clé.
