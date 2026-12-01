@@ -56593,3 +56593,19 @@ lecture (clés étrangères toutes à une colonne, aucune policy forcée) ; l'ou
 l'application et compte les doublons). Coût de REPBASE2-Q1 : une lecture de Clôture par formulaire ouvert, puis deux 2035 par
 rendu sous « les postes d'origine » (5,9 à 8,3 ms chacune au banc de charge, 1 500 à 3 000 pièces). **Laissé** : sans à-nouveaux, un
 caractère d'une ligne AN se dit remplacé alors qu'elle ne part pas ; questions REVUE-Q1 et REVUE-Q2.
+
+### 01/12/2026 — REVUE-Q1, REVUE-Q2 ET EXPACD2-Q1 : TROIS SUITES DE LA RELECTURE ADVERSE, SANS MIGRATION
+
+(Agent architecte ; écrites sur la recommandation (A) de chaque fiche, **en autonomie** : le cabinet n'avait pas encore répondu.)
+**REVUE-Q1** : une catégorie commune de la sauvegarde absente de la base sous son identifiant, mais dont le code y est sous un autre,
+fait refuser la restauration avant toute écriture, codes nommés, le remède dit (`categories_communes.sql` dans une base rebâtie) ;
+jugé sur une lecture des communes faite en entier, et, lue en partie ou refusée, refus aussi (`lib/categoriesCommunesALaRestauration.ts`,
+pur ; l'outil de la répétition le joue avant la suppression). L'ordre, le retrait d'un dossier partiel (RESTAU-Q2) et la réinsertion
+inchangés ; deux mutations mordent. Les natures d'immobilisation communes restent hors de la règle : aucune clé naturelle (ni code, ni
+unicité), les rapprocher par le libellé jugerait deux lignes égales sur un nom. **REVUE-Q2** : la liste des caractères remplacés ne
+nomme que les lignes qui partent dans le fichier du profil (`lignesQuiPartent`) ; le texte remplacé n'en dépend pas, les octets d'ACD
+égaux avec et sans les à-nouveaux (test) ; Quadra et le TRA nomment les leurs dans leur carte. **EXPACD2-Q1** : `remplacerHorsDe`
+généralise la règle à l'ASCII strict de Quadra et du TRA, d'un exercice validé ; « œ », « æ », « ß » (sans décomposition canonique)
+deviennent « ? », un point de code pour un, les enregistrements gardent 251 et 222 caractères (tests) ; non validé, le refus reste et
+son remède dit « choisis Windows-1252, ou corrige ce texte s'il vient d'une saisie » — un libellé de journal ou un chemin saisi pour le
+TRA, « corrige ce que tu as saisi ». Les deux profils restent derrière leurs drapeaux baissés.

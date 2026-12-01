@@ -6,7 +6,8 @@ import type { LigneFec, NumerotationFec } from './fec'
 import {
   encoderWindows1252, EXPORT_VERS_UN_LOGICIEL_OFFERT, extensionDuType, horsDeWindows1252, journauxDuFec, justificatifsDeLExport,
   mettreEnFormePourAcd, nomDeLArchive, octetWindows1252, phraseDesJournauxReunis, phraseDUnRemplacement, REFUS_NOMMES_AU_PLUS,
-  lignesQuiPartent, remplacantWindows1252, remplacerHorsDeWindows1252, REGLAGES_PROPOSES_ACD, type ReglagesDuProfil,
+  lignesQuiPartent, remplacantDans, remplacantWindows1252, remplacerHorsDe, remplacerHorsDeWindows1252, REGLAGES_PROPOSES_ACD,
+  type ReglagesDuProfil,
 } from './profilsDExport'
 
 // LE PROFIL « ACD » DE L'EXPORT VERS UN LOGICIEL COMPTABLE (EXP1). Ce que ces cas gardent : l'encodeur Windows-1252 relu par
@@ -260,6 +261,19 @@ describe('le caractère hors de Windows-1252 d’un exercice validé (EXPACD-Q2)
       expect(a.ok).toBe(true)
       expect(a.ok && b.ok && a.octets).toEqual(b.ok && b.octets)
     }
+  })
+
+  // EXPACD2-Q1 (A) : la même règle vers l'ASCII strict ; une lettre sans forme ASCII d'une lettre devient « ? », jamais deux caractères.
+  it('vers l’ASCII strict : la lettre perd son accent, « œ », « æ », « ß » et les symboles deviennent « ? »', () => {
+    expect(['é', 'À', 'ç', 'ă', 'Ș', 'ő'].map((c) => remplacantDans(c, 'ascii'))).toEqual(['e', 'A', 'c', 'a', 'S', 'o'])
+    expect(['œ', 'Æ', 'ß', 'ø', '≠', '€', '’', '—'].map((c) => remplacantDans(c, 'ascii'))).toEqual(['?', '?', '?', '?', '?', '?', '?', '?'])
+    // Windows-1252 garde ce qu'il écrit : la même fonction, l'autre cible.
+    expect(['ă', 'ő', '≠'].map((c) => remplacantDans(c, 'windows-1252'))).toEqual(['a', 'o', '?'])
+    const fec = fec18(ligne18({ libelle: `Cafe${String.fromCodePoint(0x301)} — Ștefan œ` }))
+    const { texte } = remplacerHorsDe(fec, 'ascii')
+    expect(colonnesDe(texte)[1][10]).toBe('Cafe ? Stefan ?')
+    expect([...texte].every((c) => c.codePointAt(0)! <= 0x7f)).toBe(true)
+    expect(remplacerHorsDe(fec, 'windows-1252')).toEqual(remplacerHorsDeWindows1252(fec))
   })
 
   it('au-delà du plafond, les écritures se comptent', () => {
