@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,6 +10,7 @@ import PanneauDroit from './PanneauDroit'
 import { signalerMajDossiers } from '../lib/listeDossiers'
 import { usePanneauDroit } from '../lib/panneauDroit'
 import { reponseDesModules } from '../test/modulesDuCabinet'
+import * as useAuthImporte from '../context/AuthContext'
 
 // La barre latérale d'ordinateur (Layout + BarreDossiers) : ce qu'elle promet, c'est de montrer les
 // écrans du dossier ouvert et TOUS les dossiers du cabinet, à un clic chacun. Ce qui la ferait mentir
@@ -107,19 +109,31 @@ vi.mock('../lib/supabase', async () => {
 // thème, eux, touchent au navigateur (`matchMedia` n'existe pas sous jsdom).
 // Le chef de cabinet par défaut ; un comptable dans le test qui vérifie à qui l'apparence est réservée, un client dans ceux
 // de sa navigation.
-const compte = vi.hoisted(() => ({ estChef: true, role: 'cabinet' as 'cabinet' | 'client' }))
-vi.mock('../context/AuthContext', () => ({
-  useAuth: () => ({
-    session: { user: { id: 'u-equipe', email: 'chef@cabinet-de-test.fr' } },
-    role: compte.role,
-    isSuperAdmin: false,
-    estChef: compte.estChef,
-    mesSocietes: [],
-    dossierActifId: null,
-    setDossierActifId: () => {},
-    signOut: async () => {},
-  }),
+// Les sociétés d'un client et la société affichée, que le sélecteur change comme `AuthContext` : un état qui fait re-rendre.
+const compte = vi.hoisted(() => ({
+  estChef: true, role: 'cabinet' as 'cabinet' | 'client',
+  mesSocietes: [] as { id: string; nom: string }[], dossierActifId: null as string | null,
+  abonnes: new Set<() => void>(),
 }))
+vi.mock('../context/AuthContext', async () => {
+  const { useSyncExternalStore } = await import('react')
+  const abonner = (f: () => void) => { compte.abonnes.add(f); return () => { compte.abonnes.delete(f) } }
+  return {
+    useAuth: () => {
+      const dossierActifId = useSyncExternalStore(abonner, () => compte.dossierActifId)
+      return {
+        session: { user: { id: 'u-equipe', email: 'chef@cabinet-de-test.fr' } },
+        role: compte.role,
+        isSuperAdmin: false,
+        estChef: compte.estChef,
+        mesSocietes: compte.mesSocietes,
+        dossierActifId,
+        setDossierActifId: (id: string) => { compte.dossierActifId = id; compte.abonnes.forEach((f) => f()) },
+        signOut: async () => {},
+      }
+    },
+  }
+})
 // La charte du cabinet : nulle par défaut, un logo dans le test qui vérifie sous quel nom
 // l'application s'installe.
 const charte = vi.hoisted(() => ({
@@ -135,6 +149,25 @@ function EcranAvecVolet() {
     <>
       <button type="button" onClick={() => (ouvert ? fermer() : ouvrir())}>{ouvert ? 'Fermer le volet' : 'Ouvrir le volet'}</button>
       <PanneauDroit nom="essai"><p>Contenu du volet</p></PanneauDroit>
+    </>
+  )
+}
+
+// Un écran du client qui garde un état et lance un geste lent : ce que la société quittée laisserait derrière elle.
+const gestes = vi.hoisted(() => ({ partis: [] as string[], finir: null as null | (() => void) }))
+function EcranDUneSociete() {
+  const { useAuth } = useAuthImporte
+  const { dossierActifId } = useAuth()
+  const [saisie, setSaisie] = useState('')
+  const [issue, setIssue] = useState<string | null>(null)
+  return (
+    <>
+      <label>Saisie de la société<input value={saisie} onChange={(e) => setSaisie(e.target.value)} /></label>
+      <button type="button" onClick={() => {
+        const dossier = dossierActifId ?? ''
+        void new Promise<void>((fin) => { gestes.finir = fin }).then(() => { gestes.partis.push(dossier); setIssue(`écrit sur ${dossier}`) })
+      }}>Geste lent</button>
+      {issue && <p>{issue}</p>}
     </>
   )
 }
@@ -168,6 +201,7 @@ async function afficher(chemin: string) {
             <Route path="/accueil" element={<p>Écran de l’accueil</p>} />
             <Route path="/mes-pieces" element={<EcranAvecPrecedent texte="Écran des pièces du client" />} />
             <Route path="/mon-echeancier" element={<p>Écran de l’échéancier du client</p>} />
+            <Route path="/mes-informations" element={<EcranDUneSociete />} />
             {/* L'arrivée sur la racine, redirigée comme dans App.tsx : une redirection n'empile rien. */}
             <Route path="/" element={<Navigate to={compte.role === 'client' ? '/accueil' : '/dossiers'} replace />} />
           </Route>
@@ -180,6 +214,10 @@ async function afficher(chemin: string) {
 beforeEach(() => {
   localStorage.clear()
   compte.role = 'cabinet'
+  compte.mesSocietes = []
+  compte.dossierActifId = null
+  gestes.partis = []
+  gestes.finir = null
   charte.valeur = null
   faux.dossiers = [
     { id: 'd1', nom: 'Cabinet Hélène' },
@@ -500,6 +538,33 @@ describe('Barre latérale — la navigation du client', () => {
 // là où le cabinet les a voulues, plutôt qu'en lien permanent dans la navigation et en bouton au-dessus
 // du compte. Les deux menus (le bas de la barre sur ordinateur, « … » sur téléphone) portent les MÊMES
 // entrées : écrites une fois, elles ne peuvent pas diverger.
+// UN CLIENT DE DEUX SOCIÉTÉS (relecture adverse du 01/12/2026) : changer de société remonte l'écran (`<Outlet key>`), et rien
+// de la société quittée ne passe sur l'autre — ni une saisie à l'écran, ni l'issue d'un geste parti avant le changement, qui
+// s'écrit là où il a été demandé.
+describe('Le client de deux sociétés change de société', () => {
+  beforeEach(() => {
+    compte.role = 'client'
+    compte.mesSocietes = [{ id: 'd1', nom: 'Société Alpha' }, { id: 'd2', nom: 'Société Bravo' }]
+    compte.dossierActifId = 'd1'
+  })
+
+  it('une saisie de la société quittée ne reste pas à l’écran de l’autre', async () => {
+    await afficher('/mes-informations')
+    fireEvent.change(screen.getByLabelText('Saisie de la société'), { target: { value: 'IBAN de la société Alpha' } })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Société'), { target: { value: 'd2' } }) })
+    expect((screen.getByLabelText('Saisie de la société') as HTMLInputElement).value).toBe('')
+  })
+
+  it('un geste parti avant le changement s’écrit sur sa société, et son issue ne s’affiche pas sur l’autre', async () => {
+    await afficher('/mes-informations')
+    fireEvent.click(screen.getByRole('button', { name: 'Geste lent' }))
+    await act(async () => { fireEvent.change(screen.getByLabelText('Société'), { target: { value: 'd2' } }) })
+    await act(async () => { gestes.finir?.() })
+    expect(gestes.partis).toEqual(['d1'])
+    expect(screen.queryByText(/écrit sur/)).toBeNull()
+  })
+})
+
 describe('Barre latérale — le menu du compte', () => {
   afterEach(() => { compte.estChef = true })
 
