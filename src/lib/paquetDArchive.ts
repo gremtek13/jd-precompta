@@ -199,7 +199,8 @@ export function nomsDesOriginaux(pieces: readonly PieceDuPaquet[]): Map<string, 
 
 export function nomDuPaquet(siret: string | null, annee: number): string {
   const siren = siret ? siret.replace(/\D/g, '').slice(0, 9) : ''
-  return `${siren || 'A_COMPLETER'}-exercice-${annee}-archive.zip`
+  // Un SIRET trop court ne donne pas un SIREN : le repère, comme le nom du FEC, jamais un numéro tronqué.
+  return `${siren.length === 9 ? siren : 'A_COMPLETER'}-exercice-${annee}-archive.zip`
 }
 
 const encodeur = new TextEncoder()

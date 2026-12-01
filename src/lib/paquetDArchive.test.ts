@@ -236,5 +236,7 @@ describe('le paquet d’archive d’un exercice validé', () => {
   it('le nom du paquet porte le SIREN, jamais le nom du dossier', () => {
     expect(nomDuPaquet('123 456 789 00012', 2025)).toBe('123456789-exercice-2025-archive.zip')
     expect(nomDuPaquet(null, 2025)).toBe('A_COMPLETER-exercice-2025-archive.zip')
+    expect(nomDuPaquet('12345678', 2025)).toBe('A_COMPLETER-exercice-2025-archive.zip')
+    expect(nomDuPaquet('   ', 2025)).toBe('A_COMPLETER-exercice-2025-archive.zip')
   })
 })
