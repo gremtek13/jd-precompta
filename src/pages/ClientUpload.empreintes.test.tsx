@@ -57,7 +57,8 @@ vi.mock('../lib/supabase', () => ({
     storage: {
       from: () => ({
         upload: () => { monde.uploads += 1; return Promise.resolve({ error: null }) },
-        remove: () => Promise.resolve({ error: null }),
+        // Comme le stockage : les objets retirés, sous leur nom entier (lib/depot.ts lit ce qui est parti, DEPOT-CLIENT-Q1).
+        remove: (chemins: string[]) => Promise.resolve({ data: chemins.map((name) => ({ name })), error: null }),
       }),
     },
   },
@@ -129,7 +130,8 @@ describe('ClientUpload — le même fichier d’un lot à l’autre', () => {
   it('libère l’empreinte d’un dépôt raté : le même fichier repart au lot suivant', async () => {
     const { container } = await monter()
 
-    monde.insertErreur = new Error('permission denied')
+    // Un refus RENDU par la base porte son code (42501, une policy) : le dépôt retire alors son fichier (DEPOT-CLIENT-Q1).
+    monde.insertErreur = Object.assign(new Error('permission denied'), { code: '42501' })
     await lots(container, [pdf('facture.pdf', 'EDF')])
     await screen.findByText('facture.pdf : permission denied.')
     expect(monde.insertions).toEqual([])

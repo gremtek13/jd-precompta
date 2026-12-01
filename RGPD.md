@@ -795,6 +795,20 @@ déclaration tant qu'elle n'est pas validée. Lue au catalogue par `rls.sql` (bl
 l'API posé. L'essai manuel : retirer par l'API, depuis un client authentifié, le fichier d'une pièce qu'une écriture libre cite,
 et constater le refus.
 
+Le seau `pieces`, le dépôt du CLIENT (DEPOT-CLIENT-Q1 (A), décision du cabinet du 01/12/2026 ; migration
+`orphelin_du_depot_du_client`, préparée le 01/12/2026, NON APPLIQUÉE) : quand la base refuse la ligne d'un fichier que le client
+vient de déposer, le dépôt le retire — mais aucune policy ne lui ouvrait ce retrait, et le fichier restait au stockage, qu'aucun
+écran ne montre, jusqu'à la suppression du dossier. La policy du déposant le lui ouvre, et rien d'autre : son propre fichier
+(`owner_id`, tiré de son jeton par l'API), dans un dossier dont il est membre, sous la forme exacte du chemin de son dépôt
+(`<dossier>/<horodatage>-<nom>`), déposé depuis moins d'un quart d'heure, qu'aucune ligne de pièce ni de document ne désigne
+(`fichier_designe` : donc jamais un fichier figé, ni l'ancien fichier d'une pièce remplacée, PIECE-Q2, déposé plus tôt). Un
+fichier qui peut porter des données personnelles ne reste plus sans raison (minimisation, art. 5, 1, c). Dès aujourd'hui, sans
+la migration, l'écran du client dit le fichier resté (`lib/depot.ts`, « il reste dans ton dossier, sans pièce qui le désigne »)
+et ne le retire que sur un refus que la base a rendu. Lue au catalogue par `rls.sql` (bloc OD), jouée sur une réplique par
+`depotOrphelinDuClient.sql`, le réglage de l'API posé. L'essai manuel, le jour où elle est appliquée : sous une session client,
+déposer un fichier par l'API au chemin de son dépôt, puis le retirer (la réponse le nomme) ; retirer de même le fichier d'une
+pièce qu'il a déposée (la réponse est vide).
+
 ### 8.7 — Hébergement de données de santé (HDS) *(tranché le 24/09/2026 : non requis, sous condition)*
 
 **La question** : l'article L.1111-8 du Code de la santé publique impose un hébergeur certifié HDS à

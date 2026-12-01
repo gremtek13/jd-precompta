@@ -393,3 +393,28 @@ préparation, antérieure : texte inchangé, rangée dans `supabase/schema/` sou
 (ordre des versions) dans une grappe neuve, `signature.sql` égal ; `periodeDesImportsAssuranceMaladie.sql` 22/22,
 `remplacementDesJourneesAssuranceMaladie.sql` 43/43, `paiementsAssuranceMaladie.sql` 66/66, `rls.sql` et `restauration.sql` inchangés.
 Le reste du tableau : 17 préparées.
+## Ajout du 01/12/2026 : DEPOT-CLIENT-Q1, le client retire son orphelin
+
+DEPOT-CLIENT-Q1 (A), tranchée par le cabinet le 01/12/2026 ; à appliquer sur son accord (la fiche « DEPOT-CLIENT-migration ») : elle
+ÉLARGIT un droit du client. Elle pose une fonction `security definer` (`fichier_designe` : une ligne de pièce ou de document désigne-t-elle
+ce chemin ? nul à qui ne lit pas le dossier) et une policy permissive de suppression sur le seau `pieces`
+(`pieces_storage_orphelin_du_deposant` : la forme exacte du chemin du dépôt du client, son propriétaire `owner_id`, un membre du
+dossier, créé depuis moins d'un quart d'heure, qu'aucune ligne ne désigne) ; aucune table, aucune autre fonction ni policy touchée.
+Elle ne remplace aucun corps ; elle épingle `admin_du_dossier` et `is_super_admin` (qu'aucune préparée ne remplace) et la surface de
+suppression du seau d'INAL1 (`pieces_storage_delete` seule) : elle se colle seule, dans n'importe quel ordre avec les seize du tableau,
+la restrictive de 20 la couvrant posée avant ou après. Éprouvée sur une copie de `replique_273` (dérive 273 `7adb0d2a…`, socle 85
+`5e5d02c4…`, inventaire 3 637 `c1ce4a1c…`, égaux aux fichiers) : elle s'applique, une seconde application se refuse ; son essai rend
+29 contrôles justes et 8 mutations sur 8 (sans elle, sa ligne 0 rejoue le défaut : zéro ligne retirée, aucune erreur) ; `rls.sql`
+492 · 1 397 · 0 en faute · 184 mutations sur 184 · 13 EN ATTENTE (486 · 1 393 · 0 · 182 · 14 sans elle, le bloc OD attendant) ;
+`restauration.sql` IDENTIQUE (111 tables, 20 lignes) ; des 188 jeux d'essais, 183 rendent la même sortie avec et sans elle (les valeurs
+tirées au hasard ramenées), `parametresFacturation` à l'heure près, et quatre changent comme attendu (son essai, `rls.sql`,
+`signature.sql` : une fonction de plus, l'inventaire : deux objets de plus) ; banc du leurre : `rls` SÛR. Son retour rend la signature et
+l'inventaire de 273 et la laisse se réappliquer. Récit : HISTORIQUE.md, « 01/12/2026 — DEPOT-CLIENT-Q1 : LE CLIENT RETIRE SON ORPHELIN
+(PRÉPARÉE, PAS APPLIQUÉE) ».
+
+| Préparée | Décision | md5 (sans saut final) | Caractères | Voie | Inventaire après elle seule | Essai (réplique) |
+|---|---|---|---|---|---|---|
+| `20261201143000_orphelin_du_depot_du_client` | DEPOT-CLIENT-Q1 (A) ; sa mise en production attend **DEPOT-CLIENT-migration** | `46c486527eadd227f74d7e836e22f338` | 21 732 | à coller (`for delete`) | 3 639 `fb92ae67…` (deux objets de plus : `fichier_designe`, la policy) ; dérive 274 `67d9e1a7…` sous sa version | `depotOrphelinDuClient.sql` 37 (29 contrôles, 8 mutations) |
+
+Son retour : `retour/20261201143100_…` (`1cf5bb51c42a833bc692618ef4be8582`, à coller : il retire la policy et la fonction). Aucun
+drapeau : l'écran du client (`lib/depot.ts`) lit déjà ce que le stockage a retiré et dit le fichier resté, avec ou sans elle.

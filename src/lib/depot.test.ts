@@ -16,6 +16,9 @@ const etat = {
   // Le retrait de compensation échoue lui aussi : le fichier reste en place, et il faut que ça
   // se dise — rien ne recharge le stockage, donc personne ne le verrait autrement.
   removeError: null as Error | null,
+  // Le retrait que la policy du seau n'ouvre pas : le stockage rend une liste VIDE, sans erreur (DEPOT-CLIENT-Q1 — sous la
+  // session du client, sans la policy du déposant, c'est ce qu'il rend toujours).
+  removeRendVide: false,
   // Écriture acceptée mais relecture vide : ce que rendrait une policy qui autorise l'insert sans
   // autoriser le select. Ni erreur, ni ligne — le cas qu'un `if (error)` seul laisserait passer.
   insertRendVide: false,
@@ -73,9 +76,12 @@ vi.mock('./supabase', () => ({
           corpsDeposes.push(corps)
           return Promise.resolve({ error: etat.uploadError })
         },
+        // Comme le stockage : les objets retirés, sous leur nom entier ; rien sur une erreur ; une liste vide quand sa policy
+        // ne l'ouvre pas.
         remove: (chemins: string[]) => {
           journal.push({ action: 'remove', cible: chemins.join(',') })
-          return Promise.resolve({ error: etat.removeError })
+          if (etat.removeError) return Promise.resolve({ data: null, error: etat.removeError })
+          return Promise.resolve({ data: etat.removeRendVide ? [] : chemins.map((name) => ({ name })), error: null })
         },
       }),
     },
@@ -103,6 +109,7 @@ vi.mock('./extraction', async (importOriginal) => {
 })
 
 const { deposerFichier } = await import('./depot')
+const { ENREGISTREMENT_INCERTAIN_AU_DEPOT, FICHIER_RESTE_AU_DEPOT } = await import('./orphelinDuDepot')
 
 // Le contenu porte le hash (voir le faux `hashFichier`), le nom ne compte que pour le chemin et
 // l'aiguillage CSV — exactement comme en vrai, où deux noms différents peuvent désigner le même
@@ -118,6 +125,7 @@ beforeEach(() => {
   etat.uploadError = null
   etat.insertError = null
   etat.removeError = null
+  etat.removeRendVide = false
   etat.insertRendVide = false
   etat.extraction = { classification: 'facture', date_piece: '2026-03-10', tiers: 'EDF', montant_ttc: 120, confiance: 'haute' }
   etat.extractionLeve = false
@@ -242,30 +250,96 @@ describe('deposerFichier', () => {
     expect(journal).toEqual([])
   })
 
-  it('retire le fichier du stockage quand l’insertion échoue', async () => {
+  // Un refus RENDU par la base : une erreur PostgREST porte son code (42501 pour une policy, P0001, 23514…). Une instance
+  // d'Error, comme celles que le client rend (voir plus haut).
+  const refusDeLaBase = () => Object.assign(new Error('permission denied'), { code: '42501' })
+
+  it('retire le fichier du stockage quand la base refuse la ligne, et le stockage le rend retiré', async () => {
     // Sans ce nettoyage le fichier restait dans le stockage sans aucune ligne pointant dessus : le
     // client ne voyait rien, le cabinet non plus, et seule la suppression du dossier entier
     // l'aurait ramassé.
-    etat.insertError = new Error('permission denied')
+    etat.insertError = refusDeLaBase()
     expect(await deposer('facture.pdf')).toEqual({ statut: 'erreur', message: 'permission denied' })
     expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces', 'remove'])
   })
 
-  it('journalise le fichier resté ORPHELIN quand le retrait échoue lui aussi', async () => {
+  it('DIT le fichier resté quand le stockage ne le rend pas retiré — sa policy ne l’ouvre pas, sans erreur (DEPOT-CLIENT-Q1)', async () => {
+    // Le défaut de la relecture adverse du 30/11/2026 : sous la session du client, aucune policy ne lui ouvrait le retrait,
+    // le stockage rendait une liste vide SANS erreur, et le dépôt se croyait propre. Un retrait sans erreur n'est pas un
+    // retrait : l'écran dit le fichier resté, le journal nomme son chemin.
+    etat.insertError = refusDeLaBase()
+    etat.removeRendVide = true
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await deposer('facture.pdf')).toEqual({
+        statut: 'erreur', message: `permission denied ; ${FICHIER_RESTE_AU_DEPOT}`, fichierLaisse: 'reste',
+      })
+      expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces', 'remove'])
+      const dit = console_.mock.calls.map((c) => c.map(String).join(' '))
+      const chemin = journal.find((j) => j.action === 'upload')!.cible
+      expect(dit.some((m) => m.includes('ORPHELIN') && m.includes(chemin))).toBe(true)
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
+  it('journalise le fichier resté ORPHELIN quand le retrait échoue lui aussi, et le dit', async () => {
     // Le retrait est une COMPENSATION : s'il rate en silence, il laisse exactement l'orphelin qu'il
     // existe pour éviter. Rien ne recharge le STOCKAGE — aucun écran ne le relit jamais — donc le
-    // journal est la seule trace possible ; et chaque nouvel essai en déposerait un de plus, le
-    // chemin portant un horodatage.
-    etat.insertError = new Error('permission denied')
+    // journal en garde le chemin, et l'écran dit qu'un fichier reste ; chaque nouvel essai en
+    // déposerait un de plus, le chemin portant un horodatage.
+    etat.insertError = refusDeLaBase()
     etat.removeError = { message: 'objet verrouillé' } as never
     const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      expect((await deposer('facture.pdf')).statut).toBe('erreur')
-      const dit = console_.mock.calls.map((c) => String(c[0]))
+      expect(await deposer('facture.pdf')).toMatchObject({ statut: 'erreur', fichierLaisse: 'reste' })
+      const dit = console_.mock.calls.map((c) => c.map(String).join(' '))
       expect(dit.some((m) => m.includes('ORPHELIN'))).toBe(true)
       // Le CHEMIN, pas seulement « ça a raté » : sans lui, le signalement ne désigne aucun fichier.
       const chemin = journal.find((j) => j.action === 'upload')!.cible
       expect(dit.some((m) => m.includes(chemin))).toBe(true)
+      expect(dit.some((m) => m.includes('objet verrouillé'))).toBe(true)
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
+  it('ne retire PAS le fichier quand la base n’a pas rendu de refus : la pièce a peut-être été enregistrée', async () => {
+    // Une coupure (une erreur sans code) laisse l'insertion incertaine : retirer le fichier risquerait une pièce sans
+    // fichier, pire qu'un orphelin — la règle de la fiche et des cotisations (relecture du 28/11/2026). L'écran le dit.
+    etat.insertError = new Error('Failed to fetch')
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await deposer('facture.pdf')).toEqual({
+        statut: 'erreur', message: `Failed to fetch ; ${ENREGISTREMENT_INCERTAIN_AU_DEPOT}`, fichierLaisse: 'incertain',
+      })
+      expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces'])
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
+  it('ni sur une insertion acceptée dont la relecture revient vide — la ligne est peut-être là', async () => {
+    etat.insertRendVide = true
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await deposer('facture.pdf')).toEqual({
+        statut: 'erreur', message: `l'enregistrement n'a rien rendu ; ${ENREGISTREMENT_INCERTAIN_AU_DEPOT}`, fichierLaisse: 'incertain',
+      })
+      expect(journal.map((j) => j.action)).not.toContain('remove')
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
+  it('le refus d’un document (un relevé) suit la même règle', async () => {
+    etat.extraction = { classification: 'releve_bancaire' }
+    etat.insertError = refusDeLaBase()
+    etat.removeRendVide = true
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await deposer('releve.pdf')).toMatchObject({ statut: 'erreur', fichierLaisse: 'reste' })
+      expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:documents_divers', 'remove'])
     } finally {
       console_.mockRestore()
     }
@@ -375,11 +449,18 @@ describe('la ligne créée est nommée', () => {
     expect(await deposer('releve.pdf')).toMatchObject({ cible: { type: 'document' } })
   })
 
-  it('traite une insertion qui ne rend aucune ligne comme un échec, et nettoie le stockage', async () => {
+  it('traite une insertion qui ne rend aucune ligne comme un échec, sans retirer le fichier que la ligne désigne peut-être', async () => {
     // Une policy qui laisse passer l'écriture mais interdit la relecture rendrait `data` nul sans
     // erreur. Sans cette garde, le dépôt s'annoncerait réussi en désignant une cible inexistante.
+    // Et la ligne est alors probablement ÉCRITE : retirer le fichier la laisserait sans lui (DEPOT-CLIENT-Q1 — la policy du
+    // déposant le refuserait d'ailleurs, la ligne le désignant) ; l'écran dit l'issue incertaine.
     etat.insertRendVide = true
-    expect((await deposer('facture.pdf')).statut).toBe('erreur')
-    expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces', 'remove'])
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await deposer('facture.pdf')).toMatchObject({ statut: 'erreur', fichierLaisse: 'incertain' })
+      expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces'])
+    } finally {
+      console_.mockRestore()
+    }
   })
 })

@@ -224,6 +224,11 @@
 --      ASSIST-Q1 (A), en production depuis le 29/11/2026) : ni l'anonyme, ni le client, ni le chef, ni le super-administrateur sous sa session ne lisent
 --      ni n'écrivent le journal (le droit) ; les sommes au super-administrateur seul ; le catalogue (et HR5, qui le met à part :
 --      aucun droit des rôles de l'API, voulu). Deux mutations ; avant la migration, une ligne « EN ATTENTE ».
+--  24. Le retrait de son orphelin par le déposant (bloc OD, en fin de fichier ; migration `orphelin_du_depot_du_client`,
+--      DEPOT-CLIENT-Q1 (A), préparée) : la policy du seau `pieces` et `fichier_designe`, lues au catalogue ; le prédicat jugé
+--      sans supprimer — le client, son fichier qu'aucune ligne ne désigne et lui seul ; ni le fichier désigné, ni celui d'un
+--      autre propriétaire, ni un fichier vieux de seize minutes, ni un chemin hors de la forme du dépôt ; ni le chef ni un compte
+--      rattaché à rien. PF2 l'admet à son prédicat mot pour mot. Deux mutations ; avant la migration, une ligne « EN ATTENTE ».
 --
 -- Les écritures d'essai sont annulées par le mécanisme de sous-transaction de PL/pgSQL : un bloc
 -- `BEGIN ... EXCEPTION` est un point de reprise implicite, donc lever volontairement une exception à
@@ -8374,7 +8379,9 @@ end $nc$;
 --        prédicat mot pour mot (lu sous un chemin vide, qui nomme le schéma de chaque fonction), et qui dépend de
 --        `fichier_fige`.
 --   PF2. Aucune autre policy permissive de suppression, ni « pour tout », ne nomme le seau `pieces` : une seconde, jointe
---        par OU, défairait le resserrement.
+--        par OU, défairait le resserrement. Une seule y est admise, celle du déposant (DEPOT-CLIENT-Q1, migration
+--        `orphelin_du_depot_du_client`, préparée), à son prédicat mot pour mot : elle n'ouvre qu'un fichier qu'aucune ligne ne
+--        désigne, donc jamais un fichier figé (le bloc OD la juge).
 --   PF3. Le prédicat de la policy, lu au catalogue et jugé sous la session du chef (lecture et suppression : la suppression
 --        de l'API nomme et rend ses lignes, la policy de lecture s'y applique aussi), sur trois fichiers d'un dossier
 --        jetable de son cabinet : le fichier d'une pièce qu'une écriture validée cite ne se supprimerait pas ; celui d'une
@@ -8394,6 +8401,9 @@ declare
   piece_libre uuid := 'f19e0000-0000-4000-8109-000000000f03';
   chemin_avant text := current_setting('search_path');
   attendu_predicat constant text := '((bucket_id = ''pieces''::text) AND public.admin_du_dossier(((storage.foldername(name))[1])::uuid) AND (NOT public.fichier_fige(name)))';
+  -- La policy du déposant (DEPOT-CLIENT-Q1), seule admise à côté (PF2), à son prédicat mot pour mot, les blancs ramenés à un seul.
+  attendu_orphelin constant text := '((bucket_id = ''pieces''::text) AND CASE WHEN (name ~ ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9]{1,20}-[A-Za-z0-9._]*$''::text) THEN ((owner_id = ( SELECT (auth.uid())::text AS uid)) AND (created_at > (now() - ''00:15:00''::interval)) AND (EXISTS ( SELECT 1 FROM public.memberships m WHERE ((m.dossier_id = (split_part(objects.name, ''/''::text, 1))::uuid) AND (m.user_id = ( SELECT auth.uid() AS uid))))) AND (NOT public.fichier_designe(name))) ELSE false END)';
+  orphelin_conforme bigint;
   q_catalogue constant text := $q$select count(*) from pg_policy p
      where p.polrelid = 'storage.objects'::regclass and p.polname = 'pieces_storage_delete' and p.polcmd = 'd' and p.polpermissive
        and p.polroles = array['authenticated'::regrole]::oid[] and p.polwithcheck is null
@@ -8498,11 +8508,17 @@ begin
   select string_agg(p.polname, ',' order by p.polname collate "C") into autres from pg_policy p
    where p.polrelid = 'storage.objects'::regclass and p.polpermissive and p.polcmd in ('d', '*')
      and coalesce(pg_get_expr(p.polqual, p.polrelid), '') like '%''pieces''%';
+  select count(*) into orphelin_conforme from pg_policy p
+   where p.polrelid = 'storage.objects'::regclass and p.polname = 'pieces_storage_orphelin_du_deposant' and p.polcmd = 'd'
+     and p.polpermissive and p.polroles = array['authenticated'::regrole]::oid[] and p.polwithcheck is null
+     and regexp_replace(pg_get_expr(p.polqual, p.polrelid), '[[:space:]]+', ' ', 'g') = attendu_orphelin;
   perform set_config('search_path', chemin_avant, true);
   verdicts := verdicts || jsonb_build_object('controle', 'PF1. pieces_storage_delete : de suppression, permissive, à authenticated seul, son prédicat mot pour mot, qui dépend de fichier_fige (lecture du catalogue)',
     'cible', 'storage.objects', 'observe', n || ' conforme(s)', 'ok', n = 1);
-  verdicts := verdicts || jsonb_build_object('controle', 'PF2. aucune autre policy permissive de suppression, ni « pour tout », ne nomme le seau pieces (lecture du catalogue)',
-    'cible', 'storage.objects', 'observe', coalesce(autres, 'aucune'), 'ok', autres = 'pieces_storage_delete');
+  verdicts := verdicts || jsonb_build_object('controle', 'PF2. aucune autre policy permissive de suppression, ni « pour tout », ne nomme le seau pieces, hors de celle du déposant à son prédicat mot pour mot (lecture du catalogue)',
+    'cible', 'storage.objects', 'observe', coalesce(autres, 'aucune'),
+    'ok', autres = 'pieces_storage_delete'
+      or (autres = 'pieces_storage_delete,pieces_storage_orphelin_du_deposant' and orphelin_conforme = 1));
   -- PF4 : la fonction.
   verdicts := verdicts || jsonb_build_object('controle', 'PF4. fichier_fige : security definer, stable, son chemin de recherche ; authenticated l''exécute, ni l''anonyme ni PUBLIC (lecture du catalogue)',
     'cible', 'fichier_fige',
@@ -13755,6 +13771,173 @@ begin
   insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
     from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
 end $co$;
+
+-- ══ OD. Le retrait de son orphelin par le déposant (DEPOT-CLIENT-Q1 (A) ; migration `orphelin_du_depot_du_client`, PRÉPARÉE) ═══
+-- `pieces_storage_orphelin_du_deposant` ouvre au client la suppression du fichier qu'il vient de déposer dans un dossier dont il
+-- est membre — sous la forme du dépôt du client, depuis moins d'un quart d'heure, qu'aucune ligne ne désigne
+-- (`fichier_designe`). Une suppression ne se joue pas en production : ce bloc la juge sans elle (la suppression elle-même se joue
+-- sur une réplique seulement, `depotOrphelinDuClient.sql`).
+--   OD1. Le catalogue : la policy, de suppression, permissive, à authenticated seul, sans vérification, son prédicat mot pour mot
+--        (lu sous un chemin vide, les blancs ramenés à un seul), et qui dépend de `fichier_designe`.
+--   OD2. `fichier_designe` : `security definer`, stable, son chemin de recherche ; authenticated l'exécute, ni l'anonyme ni
+--        PUBLIC.
+--   OD3. Le prédicat, lu au catalogue et jugé sans supprimer (lecture et suppression : la suppression de l'API nomme et rend ses
+--        lignes), sur cinq fichiers d'un dossier jetable du cabinet du chef dont le client d'essai est membre, déposés à l'instant
+--        sous la forme du dépôt : sous la session du client, le sien qu'aucune ligne ne désigne (le contrôle POSITIF), et lui seul
+--        — ni celui qu'une pièce désigne, ni celui d'un autre propriétaire, ni le sien déposé il y a seize minutes, ni le sien hors
+--        de la forme ; sous celle du chef (propriétaire d'un fichier, mais pas membre du dossier) et d'un compte rattaché à rien,
+--        aucun.
+--   OD4. `fichier_designe`, au client : vrai pour le fichier désigné, faux pour l'orphelin ; nul à un compte rattaché à rien.
+-- Deux mutations, qui doivent mordre : M-OD1 (le prédicat sans la désignation : le fichier désigné se supprimerait), M-OD2 (la
+-- policy rendue à public : OD1 tombe). Avant la migration, une ligne dit que le bloc attend. Le récit : HISTORIQUE.md,
+-- « 01/12/2026 — DEPOT-CLIENT-Q1 ».
+do $od$
+declare
+  chef   uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
+  client uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  inconnu uuid := gen_random_uuid();
+  cabinet uuid;
+  dossier uuid := 'de90a000-0000-4000-8124-0000000000a1';
+  piece uuid := 'de90a000-0000-4000-8124-000000000f01';
+  chemin_avant text := current_setting('search_path');
+  attendu_predicat constant text := '((bucket_id = ''pieces''::text) AND CASE WHEN (name ~ ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9]{1,20}-[A-Za-z0-9._]*$''::text) THEN ((owner_id = ( SELECT (auth.uid())::text AS uid)) AND (created_at > (now() - ''00:15:00''::interval)) AND (EXISTS ( SELECT 1 FROM public.memberships m WHERE ((m.dossier_id = (split_part(objects.name, ''/''::text, 1))::uuid) AND (m.user_id = ( SELECT auth.uid() AS uid))))) AND (NOT public.fichier_designe(name))) ELSE false END)';
+  q_catalogue constant text := $q$select count(*) from pg_policy p
+     where p.polrelid = 'storage.objects'::regclass and p.polname = 'pieces_storage_orphelin_du_deposant' and p.polcmd = 'd'
+       and p.polpermissive and p.polroles = array['authenticated'::regrole]::oid[] and p.polwithcheck is null
+       and regexp_replace(pg_get_expr(p.polqual, p.polrelid), '[[:space:]]+', ' ', 'g') = $1
+       and exists (select 1 from pg_depend d where d.classid = 'pg_policy'::regclass and d.objid = p.oid
+                     and d.refclassid = 'pg_proc'::regclass and d.refobjid = 'public.fichier_designe(text)'::regprocedure)$q$;
+  -- La table sous son nom, sans autre alias : le prédicat rendu par le catalogue la nomme (`objects.name`, dans sa sous-requête).
+  q_juge constant text := 'select coalesce(string_agg(split_part(objects.name, ''/'', 2), '','' order by objects.name collate "C"), '''') from storage.objects where objects.bucket_id = ''pieces'' and objects.name like %L and (%s)';
+  predicat text; vu_client text; vu_chef text; vu_inconnu text; muee text; designe text; nul_inconnu text;
+  n bigint; n_mutee bigint; erreur text; construit boolean := false;
+  verdicts jsonb := '[]'::jsonb; mutations jsonb := '[]'::jsonb;
+begin
+  if to_regprocedure('public.fichier_designe(text)') is null then
+    insert into rls_verdict values ('OD. le retrait de son orphelin par le déposant : EN ATTENTE de la migration orphelin_du_depot_du_client',
+      'storage.objects', 'absente : elle se juge dès que la migration y est', true);
+    return;
+  end if;
+  select ca.cabinet_id into cabinet from cabinet_admins ca where ca.user_id = chef and ca.role = 'comptable_en_chef'
+   order by ca.cabinet_id limit 1;
+  begin
+    -- ── Le jeu : un dossier jetable du cabinet du chef, l'accès du client d'essai, une pièce, cinq fichiers déposés sous la
+    -- forme du dépôt du client (sauf un), leurs propriétaires tels que l'API les pose.
+    perform set_config('request.jwt.claims', '', true);
+    insert into dossiers (id, nom, cabinet_id) values (dossier, 'ESSAI RLS OD', cabinet);
+    insert into memberships (user_id, dossier_id, role, email) values (client, dossier, 'client', 'rls-od@example.test');
+    insert into pieces (id, dossier_id, storage_path, nom_fichier) values
+      (piece, dossier, dossier::text || '/1764600000001-designe.pdf', 'designe.pdf');
+    insert into storage.objects (bucket_id, name, owner, owner_id, created_at)
+    select 'pieces', dossier::text || '/' || f.nom, f.qui, f.qui::text, now() - f.age
+      from (values ('1764600000000-orphelin.pdf', client, interval '0'), ('1764600000001-designe.pdf', client, interval '0'),
+                   ('1764600000002-autre_proprietaire.pdf', chef, interval '0'), ('1764600000003-ancien.pdf', client, interval '16 minutes'),
+                   ('hors-forme.pdf', client, interval '0')) f(nom, qui, age);
+    construit := true;
+
+    -- OD3 : le prédicat de la policy, tel que le catalogue le porte (lu sous un chemin vide), jugé sous chaque session.
+    perform set_config('search_path', '', true);
+    select pg_get_expr(p.polqual, p.polrelid) into predicat from pg_policy p
+     where p.polrelid = 'storage.objects'::regclass and p.polname = 'pieces_storage_orphelin_du_deposant';
+    perform set_config('search_path', chemin_avant, true);
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+    execute format(q_juge, dossier::text || '/%', predicat) into vu_client;
+    select fichier_designe(dossier::text || '/1764600000001-designe.pdf')::text || '/'
+           || fichier_designe(dossier::text || '/1764600000000-orphelin.pdf')::text into designe;
+    perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+    execute format(q_juge, dossier::text || '/%', predicat) into vu_chef;
+    perform set_config('request.jwt.claims', json_build_object('sub', inconnu, 'role', 'authenticated')::text, true);
+    execute format(q_juge, dossier::text || '/%', predicat) into vu_inconnu;
+    select coalesce(fichier_designe(dossier::text || '/1764600000001-designe.pdf')::text, 'nul') into nul_inconnu;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    verdicts := verdicts || jsonb_build_object('controle', 'OD3. le prédicat du retrait de son orphelin, jugé sans supprimer : le client, son fichier qu''aucune ligne ne désigne et lui seul (le contrôle positif) ; le chef et un compte rattaché à rien, aucun',
+      'cible', 'storage.objects (pieces)',
+      'observe', 'le client : ' || coalesce(nullif(vu_client, ''), 'rien') || ' | le chef : ' || coalesce(nullif(vu_chef, ''), 'rien')
+        || ' | un compte rattaché à rien : ' || coalesce(nullif(vu_inconnu, ''), 'rien'),
+      'ok', vu_client = '1764600000000-orphelin.pdf' and vu_chef = '' and vu_inconnu = '');
+    verdicts := verdicts || jsonb_build_object('controle', 'OD4. fichier_designe : au client, vrai pour le fichier qu''une pièce désigne, faux pour son orphelin ; nul à un compte rattaché à rien',
+      'cible', 'fichier_designe', 'observe', coalesce(designe, '?') || ' | ' || coalesce(nul_inconnu, '?'),
+      'ok', designe = 'true/false' and nul_inconnu = 'nul');
+
+    -- M-OD1 : le prédicat sans la désignation, le temps d'une sous-transaction.
+    begin
+      execute format('alter policy pieces_storage_orphelin_du_deposant on storage.objects using (%s)',
+                     replace(predicat, ' AND (NOT public.fichier_designe(name))', ''));
+      perform set_config('search_path', '', true);
+      select pg_get_expr(p.polqual, p.polrelid) into predicat from pg_policy p
+       where p.polrelid = 'storage.objects'::regclass and p.polname = 'pieces_storage_orphelin_du_deposant';
+      perform set_config('search_path', chemin_avant, true);
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      execute format(q_juge, dossier::text || '/%', predicat) into muee;
+      reset role;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('search_path', chemin_avant, true);
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-OD1 — le retrait de son orphelin sans la désignation',
+      'attendu', 'le fichier qu''une pièce désigne se supprimerait', 'observe', coalesce(muee, '?'),
+      'mord', coalesce(muee like '%designe.pdf%', false));
+
+    -- M-OD2 : la policy rendue à public — OD1 tombe.
+    begin
+      alter policy pieces_storage_orphelin_du_deposant on storage.objects to public;
+      perform set_config('search_path', '', true);
+      execute q_catalogue into n_mutee using attendu_predicat;
+      perform set_config('search_path', chemin_avant, true);
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    perform set_config('search_path', chemin_avant, true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-OD2 — le retrait de son orphelin rendu à public',
+      'attendu', 'OD1 tombe (0 policy conforme)', 'observe', coalesce(n_mutee::text, '?') || ' conforme(s)', 'mord', coalesce(n_mutee = 0, false));
+
+    raise exception 'ANNULATION_ESSAI';
+  exception
+    when sqlstate 'P0001' then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := sqlerrm; end if;
+    when others then erreur := sqlstate || ' ' || sqlerrm;
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('search_path', chemin_avant, true);
+
+  -- OD1 : le catalogue.
+  perform set_config('search_path', '', true);
+  execute q_catalogue into n using attendu_predicat;
+  perform set_config('search_path', chemin_avant, true);
+  verdicts := verdicts || jsonb_build_object('controle', 'OD1. pieces_storage_orphelin_du_deposant : de suppression, permissive, à authenticated seul, son prédicat mot pour mot, qui dépend de fichier_designe (lecture du catalogue)',
+    'cible', 'storage.objects', 'observe', n || ' conforme(s)', 'ok', n = 1);
+  -- OD2 : la fonction.
+  verdicts := verdicts || jsonb_build_object('controle', 'OD2. fichier_designe : security definer, stable, son chemin de recherche ; authenticated l''exécute, ni l''anonyme ni PUBLIC (lecture du catalogue)',
+    'cible', 'fichier_designe',
+    'observe', (select p.prosecdef || '/' || p.provolatile::text || '/' || coalesce(array_to_string(p.proconfig, ','), '')
+                  from pg_proc p where p.oid = 'public.fichier_designe(text)'::regprocedure)
+      || ' | anon ' || has_function_privilege('anon', 'public.fichier_designe(text)', 'execute')
+      || ' | authenticated ' || has_function_privilege('authenticated', 'public.fichier_designe(text)', 'execute')
+      || ' | public ' || coalesce((select bool_or(a.grantee = 0) from pg_proc p cross join lateral aclexplode(p.proacl) a
+                                    where p.oid = 'public.fichier_designe(text)'::regprocedure), false),
+    'ok', (select p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=public']
+             from pg_proc p where p.oid = 'public.fichier_designe(text)'::regprocedure)
+      and not has_function_privilege('anon', 'public.fichier_designe(text)', 'execute')
+      and has_function_privilege('authenticated', 'public.fichier_designe(text)', 'execute')
+      and not coalesce((select bool_or(a.grantee = 0) from pg_proc p cross join lateral aclexplode(p.proacl) a
+                         where p.oid = 'public.fichier_designe(text)'::regprocedure), false));
+  verdicts := verdicts || jsonb_build_object('controle', 'OD. le jeu d''essai du retrait de son orphelin s''est construit, et rien n''en est resté', 'cible', 'le dossier jetable',
+    'observe', case when construit and erreur is null then 'construit' else coalesce(erreur, 'non construit') end
+      || ' | restés : ' || ((select count(*) from dossiers where id = dossier)
+                            + (select count(*) from storage.objects where bucket_id = 'pieces' and name like dossier::text || '/%')),
+    'ok', construit and erreur is null and not exists (select 1 from dossiers where id = dossier)
+      and not exists (select 1 from storage.objects where bucket_id = 'pieces' and name like dossier::text || '/%'));
+
+  insert into rls_verdict select v.controle, v.cible, v.observe, v.ok
+    from jsonb_to_recordset(verdicts) as v(controle text, cible text, observe text, ok boolean);
+  insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
+    from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
+end $od$;
 
 -- Le verdict, les deux moitiés dans UN seul tableau. Ce n'est pas une coquetterie de présentation :
 -- `execute_sql` ne rend que le résultat de la DERNIÈRE requête, donc en deux `select` le verdict des
