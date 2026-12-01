@@ -96,26 +96,44 @@ export interface RemplacementDeCaractere {
   ecritures: string[]
 }
 
-/** Le FEC (le texte de `formaterFec`) sans caractère hors de Windows-1252 hors de son en-tête, et ce qui a été remplacé. Un FEC
- *  qui n'en porte aucun revient à l'identique ; une ligne qui en porte se recompose d'abord (NFC), puis se remplace. */
-export function remplacerHorsDeWindows1252(fec: string): { texte: string; remplacements: RemplacementDeCaractere[] } {
+/** Les lignes qui partent dans le fichier d'un profil : toutes, sauf le journal des à-nouveaux quand on l'écarte — la règle
+ *  même des trois mises en forme (`sansANouveaux`, ACD, Quadra et TRA). */
+export function lignesQuiPartent(sansANouveaux: boolean): (journalCode: string) => boolean {
+  return (journal) => !(sansANouveaux && journal === 'AN')
+}
+
+/** Le FEC (le texte de `formaterFec`) sans caractère hors de Windows-1252 hors de son en-tête, et ce qui a été remplacé sur les
+ *  lignes qui PARTENT (REVUE-Q2 (A), écrite le 01/12/2026 sur la recommandation, en autonomie : le cabinet n'a pas encore
+ *  répondu). Le texte ne dépend pas de `partent` — toutes ses lignes se remplacent, le profil écarte ensuite les siennes, et le
+ *  fichier ne change pas d'un octet —, la liste si : exporté sans les à-nouveaux, un caractère d'une ligne AN seulement ne
+ *  s'annonce plus. Un FEC qui n'en porte aucun revient à l'identique ; une ligne qui en porte se recompose d'abord (NFC). */
+export function remplacerHorsDeWindows1252(
+  fec: string, partent: (journalCode: string) => boolean = () => true,
+): { texte: string; remplacements: RemplacementDeCaractere[] } {
   const lignes = fec.split('\r\n')
-  const iNum = (lignes[0] ?? '').split('\t').indexOf('EcritureNum')
+  const entete = (lignes[0] ?? '').split('\t')
+  const iNum = entete.indexOf('EcritureNum')
+  const iJournal = entete.indexOf('JournalCode')
   const parCaractere = new Map<string, RemplacementDeCaractere>()
   const sortie = lignes.map((brute, rang) => {
     if (rang === 0 || horsDeWindows1252(brute) === null) return brute
     // La forme composée d'abord (relecture adverse du 01/12/2026) : « e » suivi de l'accent combinant U+0301 est le « é » que
     // Windows-1252 écrit ; remplacé point de code par point de code, l'accent isolé devenait « ? » (« Cafe? »).
     const ligne = brute.normalize('NFC')
-    const numero = iNum >= 0 ? ligne.split('\t')[iNum] ?? '' : ''
+    const champs = ligne.split('\t')
+    const numero = iNum >= 0 ? champs[iNum] ?? '' : ''
+    const partira = partent(iJournal >= 0 ? champs[iJournal] ?? '' : '')
     let neuve = ''
     for (const c of ligne) {
       if (octetWindows1252(c.codePointAt(0)!) !== null) { neuve += c; continue }
-      const r = parCaractere.get(c) ?? { caractere: c, par: remplacantWindows1252(c), fois: 0, ecritures: [] }
-      parCaractere.set(c, r)
-      r.fois++
-      if (numero !== '' && !r.ecritures.includes(numero)) r.ecritures.push(numero)
-      neuve += r.par
+      const par = remplacantWindows1252(c)
+      if (partira) {
+        const r = parCaractere.get(c) ?? { caractere: c, par, fois: 0, ecritures: [] }
+        parCaractere.set(c, r)
+        r.fois++
+        if (numero !== '' && !r.ecritures.includes(numero)) r.ecritures.push(numero)
+      }
+      neuve += par
     }
     return neuve
   })

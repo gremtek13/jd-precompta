@@ -674,7 +674,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   saisis), les justificatifs en ZIP sous leur PieceRef, sans rien changer au FEC ; deux de nos journaux sous un même code n'y écrivent qu'un libellé,
   celui du premier du fichier, dit avant le clic (`phraseDesJournauxReunis`, EXPACD-Q1 (A)) ; d'un exercice validé, un
   caractère hors de Windows-1252 se remplace (la lettre sans accent, sinon « ? »), nommé avant le clic, pour les trois profils, le FEC
-  intact (`remplacerHorsDeWindows1252`, EXPACD-Q2 (A)) ; restent l'essai chez l'expert-comptable et EXP-Q2 à Q5
+  intact (`remplacerHorsDeWindows1252`, EXPACD-Q2 (A)), la liste ne nommant que les lignes qui partent dans le fichier du profil
+  (`lignesQuiPartent`, REVUE-Q2 (A)) ; restent l'essai chez l'expert-comptable et EXP-Q2 à Q5
   → « EXP1 : L'EXPORT VERS UN LOGICIEL COMPTABLE, PROFIL ACD ». Les réglages d'un dossier pour un logiciel (EXP-Q4 (A), 24/11/2026) :
   la longueur des comptes, la forme des tiers, le code de chacun des cinq journaux, « à saisir » tant qu'ils manquent, jamais un défaut,
   en base (`reglages_d_export`, en production depuis le 25/11/2026 (252, par l'outil) ; `lib/reglagesDExport.ts`, `REGLAGES_D_EXPORT_PREVUS`

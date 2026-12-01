@@ -6,7 +6,7 @@ import type { LigneFec, NumerotationFec } from './fec'
 import {
   encoderWindows1252, EXPORT_VERS_UN_LOGICIEL_OFFERT, extensionDuType, horsDeWindows1252, journauxDuFec, justificatifsDeLExport,
   mettreEnFormePourAcd, nomDeLArchive, octetWindows1252, phraseDesJournauxReunis, phraseDUnRemplacement, REFUS_NOMMES_AU_PLUS,
-  remplacantWindows1252, remplacerHorsDeWindows1252, REGLAGES_PROPOSES_ACD, type ReglagesDuProfil,
+  lignesQuiPartent, remplacantWindows1252, remplacerHorsDeWindows1252, REGLAGES_PROPOSES_ACD, type ReglagesDuProfil,
 } from './profilsDExport'
 
 // LE PROFIL « ACD » DE L'EXPORT VERS UN LOGICIEL COMPTABLE (EXP1). Ce que ces cas gardent : l'encodeur Windows-1252 relu par
@@ -236,6 +236,30 @@ describe('le caractère hors de Windows-1252 d’un exercice validé (EXPACD-Q2)
     expect(remplacements.map((r) => [r.caractere, r.par])).toEqual([['Ș', 'S']])
     // Une marque qu'aucune lettre ne compose en Windows-1252 reste un « ? », nommé.
     expect(colonnesDe(remplacerHorsDeWindows1252(fec18(ligne18({ libelle: `x${String.fromCodePoint(0x20dd)}` }))).texte)[1][10]).toBe('x?')
+  })
+
+  // REVUE-Q2 (A) : la liste ne nomme que les remplacements des lignes qui partent ; le texte, lui, ne bouge pas d'un octet.
+  it('sans les à-nouveaux, un caractère d’une ligne AN seulement ne s’annonce plus, et le texte reste le même', () => {
+    const fec = fec18(
+      ligne18({ journal: 'AN', num: 'AN00001', libelle: 'Reprise Ștefan ≠' }),
+      ligne18({ num: 'BQ00002', libelle: 'Soins ă ≠' }),
+    )
+    const tout = remplacerHorsDeWindows1252(fec)
+    const sansAN = remplacerHorsDeWindows1252(fec, lignesQuiPartent(true))
+    expect(sansAN.texte).toBe(tout.texte)
+    expect(remplacerHorsDeWindows1252(fec, lignesQuiPartent(false))).toEqual(tout)
+    expect(tout.remplacements.map((r) => [r.caractere, r.fois, r.ecritures])).toEqual([
+      ['Ș', 1, ['AN00001']], ['≠', 2, ['AN00001', 'BQ00002']], ['ă', 1, ['BQ00002']],
+    ])
+    expect(sansAN.remplacements.map((r) => [r.caractere, r.fois, r.ecritures])).toEqual([['ă', 1, ['BQ00002']], ['≠', 1, ['BQ00002']]])
+    // Les fichiers des profils, faits du même texte, sont les mêmes octets quel que soit ce que la liste nomme.
+    for (const sansANouveaux of [false, true]) {
+      const r = reglages({ sansANouveaux })
+      const a = mettreEnFormePourAcd(tout.texte, r)
+      const b = mettreEnFormePourAcd(remplacerHorsDeWindows1252(fec, lignesQuiPartent(sansANouveaux)).texte, r)
+      expect(a.ok).toBe(true)
+      expect(a.ok && b.ok && a.octets).toEqual(b.ok && b.octets)
+    }
   })
 
   it('au-delà du plafond, les écritures se comptent', () => {
