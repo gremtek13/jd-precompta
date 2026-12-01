@@ -226,6 +226,18 @@ describe('le caractère hors de Windows-1252 d’un exercice validé (EXPACD-Q2)
     expect(remplacerHorsDeWindows1252(sansRien)).toEqual({ texte: sansRien, remplacements: [] })
   })
 
+  // Relecture adverse du 01/12/2026 : un libellé saisi en forme DÉCOMPOSÉE (« e » puis l'accent combinant U+0301, ce que
+  // produisent un nom de fichier venu d'un Mac ou un copier-coller) porte un « é » que Windows-1252 écrit ; remplacé point de
+  // code par point de code, l'accent isolé devenait « ? » et « Café » partait « Cafe? ». La forme composée (NFC) d'abord.
+  it('une lettre accentuée en forme décomposée se recompose, jamais « e? »', () => {
+    const fec = fec18(ligne18({ libelle: `Cafe${String.fromCodePoint(0x301)} S${String.fromCodePoint(0x326)}x` }))
+    const { texte, remplacements } = remplacerHorsDeWindows1252(fec)
+    expect(colonnesDe(texte)[1][10]).toBe('Café Sx')
+    expect(remplacements.map((r) => [r.caractere, r.par])).toEqual([['Ș', 'S']])
+    // Une marque qu'aucune lettre ne compose en Windows-1252 reste un « ? », nommé.
+    expect(colonnesDe(remplacerHorsDeWindows1252(fec18(ligne18({ libelle: `x${String.fromCodePoint(0x20dd)}` }))).texte)[1][10]).toBe('x?')
+  })
+
   it('au-delà du plafond, les écritures se comptent', () => {
     const lignes = Array.from({ length: REFUS_NOMMES_AU_PLUS + 2 }, (_, i) => ligne18({ num: `BQ${String(i + 1).padStart(5, '0')}`, libelle: 'ă' }))
     const { remplacements } = remplacerHorsDeWindows1252(fec18(...lignes))

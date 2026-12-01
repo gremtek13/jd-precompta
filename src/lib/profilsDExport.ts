@@ -97,13 +97,16 @@ export interface RemplacementDeCaractere {
 }
 
 /** Le FEC (le texte de `formaterFec`) sans caractère hors de Windows-1252 hors de son en-tête, et ce qui a été remplacé. Un FEC
- *  qui n'en porte aucun revient à l'identique. */
+ *  qui n'en porte aucun revient à l'identique ; une ligne qui en porte se recompose d'abord (NFC), puis se remplace. */
 export function remplacerHorsDeWindows1252(fec: string): { texte: string; remplacements: RemplacementDeCaractere[] } {
   const lignes = fec.split('\r\n')
   const iNum = (lignes[0] ?? '').split('\t').indexOf('EcritureNum')
   const parCaractere = new Map<string, RemplacementDeCaractere>()
-  const sortie = lignes.map((ligne, rang) => {
-    if (rang === 0 || horsDeWindows1252(ligne) === null) return ligne
+  const sortie = lignes.map((brute, rang) => {
+    if (rang === 0 || horsDeWindows1252(brute) === null) return brute
+    // La forme composée d'abord (relecture adverse du 01/12/2026) : « e » suivi de l'accent combinant U+0301 est le « é » que
+    // Windows-1252 écrit ; remplacé point de code par point de code, l'accent isolé devenait « ? » (« Cafe? »).
+    const ligne = brute.normalize('NFC')
     const numero = iNum >= 0 ? ligne.split('\t')[iNum] ?? '' : ''
     let neuve = ''
     for (const c of ligne) {
