@@ -12,7 +12,8 @@ import {
 
 // UN PAIEMENT DE L'ASSURANCE MALADIE DÉJÀ EN BASE AUX MÊMES CHIFFRES NE RETIENT PLUS UN IMPORT DANS UN EXERCICE VALIDÉ
 // (NOEAM-Q1 (A), 30/11/2026, sur la recommandation, en autonomie). La migration `paiements_identiques_dans_un_exercice_valide`
-// (préparée, à coller ; rangée sous sa version le jour de son collage : ce test passe dans les deux états) remplace les deux
+// (préparée, à coller ; collée par le cabinet le 01/12/2026, 275, rangée sous sa version `20261130160000` : ce test passe dans
+// les deux états) remplace les deux
 // fonctions qui jugent l'exercice validé — `importer_paiements_assurance_maladie` (NOE4R-Q1, 262) et
 // `remplacer_journees_assurance_maladie` (NOE4R-Q2, 266) — par leurs corps de production, au seul filtre près : l'exercice
 // validé ne se juge plus que sur les paiements que la base ne passe pas. Ce test confronte son texte au corps que l'export

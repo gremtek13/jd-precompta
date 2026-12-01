@@ -335,9 +335,11 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // `version_tenue_des_reperes_et_du_previsionnel` (RETVERS-Q1, préparée le 30/11/2026) : 18 ; puis
     // `continuation_des_forfaits` (LM7RR-Q1, préparée le 30/11/2026) : 19 ; puis
     // `paiements_identiques_dans_un_exercice_valide` (NOEAM-Q1, préparée le 30/11/2026, à coller) : 20 ; puis
-    // `version_tenue_des_reperes_et_du_previsionnel` (273, par l'outil, 30/11/2026) rangée : 19 préparées, l'export à 273.
-    expect(PREPAREES.length).toBeGreaterThanOrEqual(19)
-    expect(SCHEMA.length).toBeGreaterThanOrEqual(273)
+    // `version_tenue_des_reperes_et_du_previsionnel` (273, par l'outil, 30/11/2026) rangée : 19 préparées, l'export à 273 ;
+    // puis `continuation_des_forfaits` (274, par l'outil, 01/12/2026) et `paiements_identiques_dans_un_exercice_valide` (275,
+    // collée le même jour) rangées : 17 préparées, l'export à 275.
+    expect(PREPAREES.length).toBeGreaterThanOrEqual(17)
+    expect(SCHEMA.length).toBeGreaterThanOrEqual(275)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
     // contraintes de paire (MCB5g, INV2, LIA2, AFF2, EL2 : quatre chacune), la boucle de la double authentification, le bloc
@@ -381,7 +383,9 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // Puis 36 : les deux de `continuation_des_forfaits` (LM7RR-Q1 : sa garde de tête et sa garde de fin ; ses créations en clair).
     // Puis 38 : les deux de `paiements_identiques_dans_un_exercice_valide` (NOEAM-Q1 : sa garde de tête et sa garde de fin).
     // Puis 36 : les deux de `version_tenue_des_reperes_et_du_previsionnel` (273, 30/11/2026) rangés dans l'export.
-    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(36)
+    // Puis 32 : les deux de `continuation_des_forfaits` (274, 01/12/2026) et les deux de
+    // `paiements_identiques_dans_un_exercice_valide` (275, le même jour) rangés à leur tour.
+    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(32)
   })
 
   it('aucune préparée ne crée dans un bloc un objet hors des cas nommés', () => {

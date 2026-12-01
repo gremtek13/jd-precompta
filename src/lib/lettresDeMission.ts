@@ -20,11 +20,12 @@ export const ACCEPTATION_EN_LIGNE_OUVERTE: boolean = false
 
 /** L'AVENANT DIT CE QUE CHACUN DE SES FORFAITS CONTINUE (LM7RR-Q1 (A), 30/11/2026) : la clé `continue` d'une ligne de forfait —
  *  le rang de la ligne de forfait de la version remplacée qu'il continue, ou nulle (une mission neuve) ; absente, rien de
- *  déclaré —, que la migration `continuation_des_forfaits` (supabase/preparees/20261130170000_…, PRÉPARÉE, pas appliquée)
- *  admet et juge, et selon laquelle sa garde compare les forfaits de deux versions. BAISSÉ tant que son fichier n'est pas
- *  dans supabase/schema/ : la base refuserait la clé ; l'avenant n'offre pas le choix et « À facturer » compare tout forfait
- *  de la chaîne, comme depuis 268 (lettresDeMission.test.ts confronte le drapeau à l'export). */
-export const CONTINUATION_DES_FORFAITS_PREVUE: boolean = false
+ *  déclaré —, que la migration `continuation_des_forfaits` (en production depuis le 01/12/2026, 274, par l'outil :
+ *  supabase/schema/20261201074947_…) admet et juge, et selon laquelle sa garde compare les forfaits de deux versions. LEVÉ
+ *  avec son fichier dans l'export (lettresDeMission.test.ts confronte le drapeau à l'export). Baissé, l'état d'avant, que les
+ *  tests jouent encore tant que son code existe (le retour demande de le baisser d'abord : la base refuserait sinon la
+ *  clé) : l'avenant n'offre pas le choix et « À facturer » compare tout forfait de la chaîne, comme depuis 268. */
+export const CONTINUATION_DES_FORFAITS_PREVUE: boolean = true
 
 /** Le catalogue fermé des missions (`missions_de_lettre`), dans son ordre. */
 export const MISSIONS = [

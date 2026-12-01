@@ -80,7 +80,7 @@ export interface LigneDHonoraires {
   periodicite?: 'mois' | 'trimestre' | 'annee'
   livrable?: 'declaration_2035' | 'declaration_tva' | 'bilan' | 'autre'
   /** LM7RR-Q1 (A), un forfait d'un avenant : le rang de la ligne de forfait de la version remplacée qu'il continue, ou nul
-   *  (une mission neuve) ; absent, rien de déclaré (`continuation_des_forfaits`, préparée). */
+   *  (une mission neuve) ; absent, rien de déclaré (`continuation_des_forfaits`, en production depuis le 01/12/2026, 274). */
   continue?: number | null
 }
 
@@ -304,7 +304,7 @@ function continuationDeclaree(version: string, ligne: number, haut: string, parI
 }
 
 /**
- * `forfaits_relies` (LM7RR-Q1 (A), la migration `continuation_des_forfaits`, préparée) : deux forfaits de deux versions d'une
+ * `forfaits_relies` (LM7RR-Q1 (A), la migration `continuation_des_forfaits`, en production depuis le 01/12/2026, 274) : deux forfaits de deux versions d'une
  * même lettre se comparent — un jour ne se facture qu'une fois pour eux deux — SAUF quand les déclarations de l'avenant
  * PROUVENT deux missions différentes. De la plus récente, on remonte par les continuations déclarées jusqu'à la version de
  * l'autre : on y arrive sur une autre ligne (deux lignes d'une même version sont indépendantes) ; ou l'on rencontre une

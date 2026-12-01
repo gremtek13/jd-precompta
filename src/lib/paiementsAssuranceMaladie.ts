@@ -224,7 +224,7 @@ export function confrontationAuxPaiementsEnBase(imp: ImportAEnvoyer, enBase: rea
  * paiement égal est passé). Sous l'import seul, un paiement de même clé et d'autres chiffres le refuse : il n'en reste que les
  * clés neuves ; sous le remplacement d'une journée (NOE4R-Q2, lib/remplacementDesJourneesAssuranceMaladie.ts), celui qui diffère
  * est retiré d'abord, et il entre avec elles. Ce sont aussi les seuls que la base juge contre un exercice validé, sous la
- * migration `paiements_identiques_dans_un_exercice_valide` (NOEAM-Q1 (A), préparée le 30/11/2026, à coller) : un paiement égal y
+ * migration `paiements_identiques_dans_un_exercice_valide` (NOEAM-Q1 (A), en production depuis le 01/12/2026, 275, collée) : un paiement égal y
  * est passé quelle que soit son année, comme la confirmation de l'import le dit déjà (paiementsIdentiquesDansUnExerciceValide.test.ts).
  */
 export function paiementsInseres(imp: ImportAEnvoyer, enBase: readonly PaiementEnBase[]): PaiementAgrege[] {

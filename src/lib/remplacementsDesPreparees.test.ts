@@ -79,7 +79,9 @@ describe('une migration préparée qui remplace une fonction en vérifie le corp
 
   it('le plancher : il lit les remplacements des préparées, dont les trois d’INV3, valider_exercice au corps de production', () => {
     // Douze le 30/11/2026 : les deux de `paiements_identiques_dans_un_exercice_valide` (NOEAM-Q1, l'import et le remplacement
-    // des paiements de l'assurance maladie, à leurs corps de 262 et de 266) entrés ; le plancher à dix.
+    // des paiements de l'assurance maladie, à leurs corps de 262 et de 266) entrés ; le plancher à dix. Dix le 01/12/2026, le plancher
+    // atteint : les deux de `continuation_des_forfaits` (274) et les deux de `paiements_identiques_dans_un_exercice_valide`
+    // (275) rangés dans l'export ; restent deux d'e7a, quatre de B1, un de PC6 et trois d'INV3 (relevé le jour même).
     expect(liste.length).toBeGreaterThanOrEqual(10)
     const inv3 = liste.filter((r) => r.migration === 'validation_de_l_inventaire').map((r) => `${r.fonction}:${r.verifiee}`).sort()
     expect(inv3).toEqual(['empreinte_exercice_forme_2:true', 'fichier_fige:true', 'valider_exercice:true'])
@@ -93,10 +95,15 @@ describe('une migration préparée qui remplace une fonction en vérifie le corp
       .toBe('5e7016c08bcdda1190d6e56202661113')
     // Aucune préparée ne remplace une fonction que l'export n'a pas : un `create or replace` d'une fonction neuve se lirait ici.
     expect(liste.filter((r) => r.production === null)).toEqual([])
-    // `continuation_des_forfaits` (LM7RR-Q1, préparée le 30/11/2026) : la garde des liens au corps de 268 (55c6c5f7…) et la forme
-    // des honoraires au corps de LM4 (01934c5a…), chacune nommée par sa garde de tête.
-    expect(liste.filter((r) => r.migration === 'continuation_des_forfaits').map((r) => `${r.fonction}:${r.verifiee}:${r.production}`).sort())
-      .toEqual(['garder_honoraires_factures:true:55c6c5f76b737f9d84d896043390b095', 'honoraires_valides:true:01934c5a721fb0efd5e3fe701e32fa84'])
+    // `continuation_des_forfaits` (LM7RR-Q1, préparée le 30/11/2026, en production depuis le 01/12/2026, 274) : rangée dans
+    // l'export, ses deux remplacements (la garde des liens au corps de 268, 55c6c5f7…, et la forme des honoraires au corps de
+    // LM4, 01934c5a…) sortent de la liste, et aucune préparée ne remplace plus ces deux fonctions, dont les corps de
+    // production sont désormais les siens (346c5b3d…, c6b85fdf…).
+    expect(liste.filter((r) => r.migration === 'continuation_des_forfaits')).toEqual([])
+    expect(liste.filter((r) => r.fonction === 'garder_honoraires_factures' || r.fonction === 'honoraires_valides')).toEqual([])
+    // `paiements_identiques_dans_un_exercice_valide` (NOEAM-Q1, collée le 01/12/2026, 275) : rangée de même, ses deux
+    // remplacements (l'import et le remplacement des journées) sortent de la liste.
+    expect(liste.filter((r) => r.migration === 'paiements_identiques_dans_un_exercice_valide')).toEqual([])
     expect(liste.length).toBeGreaterThanOrEqual(10)
   })
 
