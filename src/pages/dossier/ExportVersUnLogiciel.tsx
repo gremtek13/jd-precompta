@@ -2,7 +2,8 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import type { NumerotationFec } from '../../lib/fec'
 import {
   FORMES_DES_TIERS, justificatifsDeLExport, journauxDuFec, LONGUEUR_DES_COMPTES_MAX, LONGUEUR_DES_COMPTES_MIN,
-  mettreEnFormePourAcd, nomDeLArchive, phraseDesJournauxReunis, PROFILS_D_EXPORT, QUATRE_CHAMPS_DANS_L_EXPORT, REGLAGES_PROPOSES_ACD,
+  AVIS_DES_REMPLACEMENTS, mettreEnFormePourAcd, nomDeLArchive, phraseDesJournauxReunis, phraseDUnRemplacement, PROFILS_D_EXPORT,
+  remplacerHorsDeWindows1252, type RemplacementDeCaractere, QUATRE_CHAMPS_DANS_L_EXPORT, REGLAGES_PROPOSES_ACD,
   type ExportMisEnForme, type PieceDesJustificatifs, type PoidsInconnu, type ProfilDExport, type QuatreChampsDansLExport,
 } from '../../lib/profilsDExport'
 import {
@@ -58,13 +59,16 @@ import { messageErreur } from '../../lib/messageErreur'
 
 type EtatDeLaLecture = { etat: 'en_cours' } | LectureDesReglagesDExport
 
+/** Le FEC que les profils mettent en forme, et les caractères remplacés d'un exercice validé (vide sinon). */
+type FecDesProfils = { contenu: string; numerotation: NumerotationFec; remplacements: readonly RemplacementDeCaractere[] }
+
 /** Les profils dont la base ne garde pas les réglages (`logiciels_d_export()` ne rend qu'`acd`) : rien ne se lit ni ne s'enregistre pour eux. */
 type ProfilAPart = typeof PROFIL_QUADRA.id | typeof PROFIL_TRA.id
 function estAPart(p: ProfilDExport | ProfilAPart): p is ProfilAPart {
   return p === PROFIL_QUADRA.id || p === PROFIL_TRA.id
 }
 
-export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces, indisponible }: {
+export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces, indisponible, exerciceValide }: {
   dossierId: string
   /** `<SIREN>FEC<AAAAMMJJ>.txt`, comme le FEC (`nomFichierFec`). */
   nomDuFec: string
@@ -74,12 +78,15 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
   pieces: readonly PieceDesJustificatifs[]
   /** Pourquoi le FEC ne peut pas encore se calculer (une lecture partielle de l'onglet), ou nul. */
   indisponible: string | null
+  /** L'exercice est-il figé par une validation ? Ses libellés ne se corrigent plus : un caractère hors de Windows-1252 se remplace,
+   *  nommé avant le clic, au lieu de se refuser (EXPACD-Q2 (A)). Sans défaut. */
+  exerciceValide: boolean
 }) {
   const exportEnCours = useRef(false)
   const enregistrementEnCours = useRef(false)
   const lectureDemandee = useRef(0)
   const [ouvert, setOuvert] = useState(false)
-  const [instantane, setInstantane] = useState<{ contenu: string; numerotation: NumerotationFec } | null>(null)
+  const [instantane, setInstantane] = useState<FecDesProfils | null>(null)
   const [profil, setProfil] = useState<ProfilDExport | ProfilAPart>('acd')
   // Le drapeau baissé : les réglages proposés, ressaisis à chaque export (l'écran d'hier).
   const [longueur, setLongueur] = useState(String(REGLAGES_PROPOSES_ACD.longueurDesComptes))
@@ -106,11 +113,21 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
     if (preremplir(lu)) setSaisie(lu.etat === 'lus' ? saisieDesReglagesGardes(lu.gardes) : SAISIE_A_SAISIR)
   }
 
+  /** Le FEC tel que les profils le reçoivent : celui de l'onglet ; d'un exercice validé, ses caractères hors de Windows-1252
+   *  remplacés et nommés (EXPACD-Q2 (A)). Le même remplacement à chaque appel : la comparaison avant le téléchargement tient. */
+  function fecDesProfils(): FecDesProfils | null {
+    const brut = fec()
+    if (brut === null) return null
+    if (!exerciceValide) return { ...brut, remplacements: [] }
+    const { texte, remplacements } = remplacerHorsDeWindows1252(brut.contenu)
+    return { contenu: texte, numerotation: brut.numerotation, remplacements }
+  }
+
   function ouvrir() {
     if (ouvert) { setOuvert(false); return }
     setErreur(null)
     setFait(null)
-    const calcule = fec()
+    const calcule = fecDesProfils()
     if (calcule === null) { setErreur('Le FEC de l’exercice ne peut pas encore se calculer : rien ne peut partir.'); return }
     setInstantane(calcule)
     setAvecJustificatifs(false)
@@ -188,7 +205,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
     setEnCours(true)
     try {
       // Les écritures ont-elles bougé depuis l'aperçu ? Le fichier ne part que tel que l'écran l'a montré.
-      const maintenant = fec()
+      const maintenant = fecDesProfils()
       if (maintenant === null || maintenant.contenu !== instantane.contenu) {
         if (maintenant !== null) setInstantane(maintenant)
         setErreur('Les écritures ont changé depuis l’aperçu : relis-le, puis relance l’export.')
@@ -251,17 +268,24 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
         Exporter vers un logiciel comptable
       </button>
       {erreur && <p className="error-text" role="alert" style={{ flexBasis: '100%' }}>{erreur}</p>}
+      {/* D'un exercice validé, chaque caractère remplacé se nomme avant le clic, quel que soit le profil (EXPACD-Q2 (A)). */}
+      {ouvert && instantane !== null && instantane.remplacements.length > 0 && (
+        <div role="note" aria-label="Caractères remplacés" style={{ flexBasis: '100%' }}>
+          <p className="alerte-tva">{AVIS_DES_REMPLACEMENTS}</p>
+          <ul>{instantane.remplacements.map((r) => <li key={r.caractere}>{phraseDUnRemplacement(r)}</li>)}</ul>
+        </div>
+      )}
       {ouvert && instantane !== null && enLecture && (
         <div className="card carte-export-logiciel" aria-label="Export vers un logiciel comptable">
           <p className="muted" role="status">Lecture des réglages que le dossier garde pour ce logiciel…</p>
         </div>
       )}
       {ouvert && instantane !== null && profil === PROFIL_QUADRA.id && (
-        <ExportVersQuadra dossierId={dossierId} nomDuFec={nomDuFec} instantane={instantane} fec={fec} pieces={pieces}
+        <ExportVersQuadra dossierId={dossierId} nomDuFec={nomDuFec} instantane={instantane} fec={fecDesProfils} pieces={pieces}
           choixDuLogiciel={choixDuLogiciel} />
       )}
       {ouvert && instantane !== null && profil === PROFIL_TRA.id && (
-        <ExportVersTra dossierId={dossierId} nomDuFec={nomDuFec} instantane={instantane} fec={fec} pieces={pieces}
+        <ExportVersTra dossierId={dossierId} nomDuFec={nomDuFec} instantane={instantane} fec={fecDesProfils} pieces={pieces}
           choixDuLogiciel={choixDuLogiciel} />
       )}
       {ouvert && instantane !== null && !estAPart(profil) && misEnForme !== null && (

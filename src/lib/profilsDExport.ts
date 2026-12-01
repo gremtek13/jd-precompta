@@ -68,6 +68,72 @@ export function pointDeCode(c: string): string {
   return `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`
 }
 
+// ── LE CARACTÈRE HORS DE WINDOWS-1252 D'UN EXERCICE VALIDÉ (EXPACD-Q2 (A)) ────────────────────────────────────────────
+
+// Un exercice NON validé : le caractère se refuse, nommé par sa ligne, et le cabinet corrige le libellé dans l'application (la
+// mise en forme de chaque profil). Un exercice VALIDÉ : son libellé est figé par la base, il ne se corrige plus, et le refus
+// fermerait l'export pour toujours (relecture adverse du 01/12/2026). EXPACD-Q2 (A), écrite le 01/12/2026 sur la recommandation,
+// en autonomie (le cabinet n'a pas encore répondu à la fiche) : le caractère se remplace dans le TEXTE que les profils reçoivent —
+// par sa forme sans signe diacritique quand elle existe en Windows-1252 (décomposition canonique NFD, marques retirées), sinon par
+// « ? » —, et chaque remplacement se nomme à l'écran avant le clic. Le FEC réglementaire, en UTF-8, n'est pas touché : seul le
+// fichier du logiciel le porte. Une seule fonction pour les trois profils (ACD, Quadra, TRA), en amont de leur mise en forme :
+// leurs refus d'aujourd'hui ne voient plus de caractère hors de Windows-1252 ; un encodage ASCII strict (Quadra, TRA) refuse
+// encore la lettre accentuée qui reste, comme hier.
+
+/** Ce qu'un caractère hors de Windows-1252 devient : sa forme sans signe diacritique si elle s'écrit en Windows-1252, sinon « ? ».
+ *  Une LETTRE seulement : un signe diacritique accompagne une lettre. Un symbole que NFD décompose aussi — « ≠ » en « = » et une
+ *  barre, « ≮ » en « < » — perdrait sa négation et dirait le contraire : il devient « ? ». */
+export function remplacantWindows1252(c: string): string {
+  const sansMarque = c.normalize('NFD').replace(/\p{M}/gu, '')
+  return /^\p{L}$/u.test(c) && /^\p{L}+$/u.test(sansMarque) && sansMarque !== c && horsDeWindows1252(sansMarque) === null ? sansMarque : '?'
+}
+
+/** Un caractère remplacé : par quoi, combien de fois, dans quelles écritures (l'EcritureNum du FEC, dans l'ordre du fichier). */
+export interface RemplacementDeCaractere {
+  caractere: string
+  par: string
+  fois: number
+  ecritures: string[]
+}
+
+/** Le FEC (le texte de `formaterFec`) sans caractère hors de Windows-1252 hors de son en-tête, et ce qui a été remplacé. Un FEC
+ *  qui n'en porte aucun revient à l'identique. */
+export function remplacerHorsDeWindows1252(fec: string): { texte: string; remplacements: RemplacementDeCaractere[] } {
+  const lignes = fec.split('\r\n')
+  const iNum = (lignes[0] ?? '').split('\t').indexOf('EcritureNum')
+  const parCaractere = new Map<string, RemplacementDeCaractere>()
+  const sortie = lignes.map((ligne, rang) => {
+    if (rang === 0 || horsDeWindows1252(ligne) === null) return ligne
+    const numero = iNum >= 0 ? ligne.split('\t')[iNum] ?? '' : ''
+    let neuve = ''
+    for (const c of ligne) {
+      if (octetWindows1252(c.codePointAt(0)!) !== null) { neuve += c; continue }
+      const r = parCaractere.get(c) ?? { caractere: c, par: remplacantWindows1252(c), fois: 0, ecritures: [] }
+      parCaractere.set(c, r)
+      r.fois++
+      if (numero !== '' && !r.ecritures.includes(numero)) r.ecritures.push(numero)
+      neuve += r.par
+    }
+    return neuve
+  })
+  return { texte: sortie.join('\r\n'), remplacements: [...parCaractere.values()] }
+}
+
+/** La phrase d'un remplacement, dite avant le clic. */
+export function phraseDUnRemplacement(r: RemplacementDeCaractere): string {
+  const nommees = r.ecritures.slice(0, REFUS_NOMMES_AU_PLUS)
+  const reste = r.ecritures.length - nommees.length
+  const ecritures = nommees.length === 0 ? ''
+    : `, dans ${r.ecritures.length === 1 ? 'l’écriture' : 'les écritures'} ${nommees.length === 1 ? nommees[0] : `${nommees.slice(0, -1).join(', ')} et ${nommees.at(-1)}`}`
+      + (reste > 0 ? ` (et ${reste} autre(s))` : '')
+  return `Le caractère « ${r.caractere} » (${pointDeCode(r.caractere)}) devient « ${r.par} », ${r.fois} fois${ecritures}.`
+}
+
+/** L'avis qui précède la liste des remplacements. */
+export const AVIS_DES_REMPLACEMENTS = 'L’exercice est validé : ses libellés ne se corrigent plus. Dans le fichier du logiciel, les '
+  + 'caractères qui n’existent pas en Windows-1252 se remplacent par leur forme sans accent, sinon par « ? » ; le FEC réglementaire, '
+  + 'en UTF-8, les garde.'
+
 // ── LES PROFILS ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Les logiciels qui ont un profil. La liste est OUVERTE : un profil s'ajoute à l'essai d'un cabinet qui a le logiciel. */

@@ -5,7 +5,8 @@ import { ecriture } from '../test/revision'
 import type { LigneFec, NumerotationFec } from './fec'
 import {
   encoderWindows1252, EXPORT_VERS_UN_LOGICIEL_OFFERT, extensionDuType, horsDeWindows1252, journauxDuFec, justificatifsDeLExport,
-  mettreEnFormePourAcd, nomDeLArchive, octetWindows1252, phraseDesJournauxReunis, REFUS_NOMMES_AU_PLUS, REGLAGES_PROPOSES_ACD, type ReglagesDuProfil,
+  mettreEnFormePourAcd, nomDeLArchive, octetWindows1252, phraseDesJournauxReunis, phraseDUnRemplacement, REFUS_NOMMES_AU_PLUS,
+  remplacantWindows1252, remplacerHorsDeWindows1252, REGLAGES_PROPOSES_ACD, type ReglagesDuProfil,
 } from './profilsDExport'
 
 // LE PROFIL « ACD » DE L'EXPORT VERS UN LOGICIEL COMPTABLE (EXP1). Ce que ces cas gardent : l'encodeur Windows-1252 relu par
@@ -190,6 +191,45 @@ describe('deux journaux sous un même code du logiciel (EXPACD-Q1)', () => {
     // Les empreintes relevées sur le code d'avant EXPACD-Q1, le 01/12/2026 (identiques sous Paris et Auckland).
     expect(empreinte({})).toBe('78046334cb3cfa13a4000adba086cd85959508544e341ae7111ec979dd1d427f')
     expect(empreinte({ BQ: 'CA1', OD: 'OD', AC: 'HA', VE: 'VT', AN: 'RAN' })).toBe('0aa4b2d03eecc434701bac317eb07f933c76bc62bf2a8ba88badd464c14c569c')
+  })
+})
+
+// EXPACD-Q2 (A) : UN CARACTÈRE HORS DE WINDOWS-1252 D'UN EXERCICE VALIDÉ. Sa forme sans signe diacritique quand elle s'écrit en
+// Windows-1252, sinon « ? » ; chaque remplacement nommé (le caractère, par quoi, combien de fois, dans quelles écritures) ; un FEC
+// qui n'en porte aucun revient à l'identique ; l'en-tête n'est jamais touché.
+describe('le caractère hors de Windows-1252 d’un exercice validé (EXPACD-Q2)', () => {
+  it('la forme sans signe diacritique quand elle existe en Windows-1252, sinon « ? »', () => {
+    expect(['ă', 'ő', 'Ș', 'ț', 'ĉ', 'ǎ'].map(remplacantWindows1252)).toEqual(['a', 'o', 'S', 't', 'c', 'a'])
+    // Un symbole que NFD décompose ne perd pas sa négation : « ≠ » ne devient jamais « = ».
+    expect(['≠', '≮', '→', 'ﬁ', '中', 'ǅ'].map(remplacantWindows1252)).toEqual(['?', '?', '?', '?', '?', '?'])
+  })
+
+  it('remplace hors de l’en-tête, compte et nomme les écritures ; le fichier ACD part alors, le FEC sans eux revient tel quel', () => {
+    const fec = fec18(
+      ligne18({ libelle: 'Soins Ștefan — ă' }), ligne18({ libelle: 'Soins Ștefan' }),
+      ligne18({ num: 'BQ00002', libelle: 'Achat ≠ facture ă' }),
+    )
+    expect(mettreEnFormePourAcd(fec, reglages()).ok).toBe(false)
+    const { texte, remplacements } = remplacerHorsDeWindows1252(fec)
+    expect(horsDeWindows1252(texte)).toBeNull()
+    expect(texte.split('\r\n')[0]).toBe(ENTETE_18.join('\t'))
+    expect(colonnesDe(texte).slice(1).map((l) => l[10])).toEqual(['Soins Stefan — a', 'Soins Stefan', 'Achat ? facture a'])
+    expect(remplacements).toEqual([
+      { caractere: 'Ș', par: 'S', fois: 2, ecritures: ['BQ00001'] },
+      { caractere: 'ă', par: 'a', fois: 2, ecritures: ['BQ00001', 'BQ00002'] },
+      { caractere: '≠', par: '?', fois: 1, ecritures: ['BQ00002'] },
+    ])
+    expect(phraseDUnRemplacement(remplacements[1])).toBe('Le caractère « ă » (U+0103) devient « a », 2 fois, dans les écritures BQ00001 et BQ00002.')
+    expect(phraseDUnRemplacement(remplacements[2])).toBe('Le caractère « ≠ » (U+2260) devient « ? », 1 fois, dans l’écriture BQ00002.')
+    expect(mettreEnFormePourAcd(texte, reglages()).ok).toBe(true)
+    const sansRien = fec18(ligne18(), ligne18({ num: 'BQ00002', libelle: 'Fournitures — été €' }))
+    expect(remplacerHorsDeWindows1252(sansRien)).toEqual({ texte: sansRien, remplacements: [] })
+  })
+
+  it('au-delà du plafond, les écritures se comptent', () => {
+    const lignes = Array.from({ length: REFUS_NOMMES_AU_PLUS + 2 }, (_, i) => ligne18({ num: `BQ${String(i + 1).padStart(5, '0')}`, libelle: 'ă' }))
+    const { remplacements } = remplacerHorsDeWindows1252(fec18(...lignes))
+    expect(phraseDUnRemplacement(remplacements[0])).toMatch(/BQ00011 et BQ00012 \(et 2 autre\(s\)\)\.$/)
   })
 })
 

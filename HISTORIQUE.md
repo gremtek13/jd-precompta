@@ -56562,3 +56562,18 @@ restaure les lignes partagées comme l'application (si leur clé manque) : « 10
 aucune », 0 refus, l'assujetti aussi. Gardé par `categoriesCommunesDeReprise.test.ts` (trois mutations mordent). Restent :
 une réplique mère future joue le fichier. Les natures d'immobilisation communes n'ont pas ce défaut : aucune migration n'en
 insère, une base rebâtie n'en a aucune, et chaque sauvegarde porte toutes les communes, réinsérées sous leur clé.
+### 01/12/2026 — REPBASE2-Q1, EXPACD-Q1 ET EXPACD-Q2 : TROIS AVIS AVANT LE CLIC, SANS MIGRATION
+
+(Agent dev ; écrits sur la recommandation (A) de chaque fiche, en autonomie : le cabinet n'avait pas encore répondu.) **REPBASE2-Q1** :
+la contre-passation « sous les postes d'origine » qui rend négative une case de la 2035 de l'exercice ouvert le dit avant le clic, en
+avertissement (`lib/caseNegativeDeLaContrePassation.ts`) ; la 2035 se calcule deux fois par `calculerDeclaration2035`, sur la lecture de
+Clôture (`useClotureDuDossier`, `la2035DeLaContrePassation`, montée par le formulaire seul), la contre-passation ajoutée aux écritures
+libres comme la base l'écrira, et les cases sont celles de `casesNegatives` — une case déjà négative sans elle ne se redit pas ; muette en
+le disant sur une lecture partielle ; l'onglet Écritures reçoit la périodicité de la TVA. **EXPACD-Q1** : deux de nos journaux sous un
+même code ACD, accepté, un seul libellé sous ce code (celui du premier journal du fichier), `reunis` et `phraseDesJournauxReunis` sous le
+tableau des journaux ; sans code partagé, le fichier fictif garde ses empreintes SHA-256 d'avant. **EXPACD-Q2** : d'un exercice validé
+(la frontière de validation), le texte que les trois profils reçoivent remplace chaque caractère hors de Windows-1252
+(`remplacerHorsDeWindows1252`, en amont d'ACD, Quadra et TRA, qui partageaient le même refus), nommé avant le clic ; non validé, le
+refus d'hier ; le FEC réglementaire intact. **Écart à la lettre de la fiche, prouvé par un test rouge** : NFD décompose aussi « ≠ » en
+« = » et une barre — la marque retirée, le libellé dirait le contraire ; seule une LETTRE perd son signe, tout autre caractère devient
+« ? ». L'ASCII strict de Quadra et TRA refuse encore la lettre accentuée qui reste (question posée).
