@@ -30,11 +30,12 @@
 -- verdict (9 379 caractères, empreinte 4820f09c05968c14cbaf842e35ecd6ec) ; sur une réplique égale à la production, la
 -- copie et ce fichier rendent les mêmes verdicts, à l'octet.
 --
--- ADAPTÉ LE 01/12/2026 À ODA-Q1 (A) (migration `transmission_d_ailleurs_introuvable`, PRÉPARÉE, pas encore en base) : la
+-- ADAPTÉ LE 01/12/2026 À ODA-Q1 (A) (migration `transmission_d_ailleurs_introuvable`, en production depuis le 01/12/2026, 277) : la
 -- recherche de la transmission juge le droit, et une transmission d'un dossier que l'appelant ne gère pas se dit introuvable,
 -- comme une transmission qui n'existe pas. Les contrôles 2 et 3 suivent la règle que la base porte, au marqueur `ODA-Q1` du
 -- corps de la fonction : sans la migration, le refus d'accès (42501) ; avec elle, la réponse du contrôle 10 (P0002), mot
--- pour mot. 13 sur 13 dans les deux états, sur une copie de la réplique à 275.
+-- pour mot. 13 sur 13 dans les deux états, sur une copie de la réplique à 275 ; 13 sur 13 sur la réplique à 277 (2 et 3 :
+-- « P0002 Transmission introuvable. »).
 do $$
 declare
   inconnu uuid := gen_random_uuid();

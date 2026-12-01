@@ -1588,7 +1588,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   IMPRIMÉ ET NOMMÉ À LA CONFIRMATION (P4, LIGNE 51.5) ».
 - **Le dépôt** : une seule transmission ACTIVE par facture, RÉSERVÉE avant l'envoi ; une issue inconnue n'est jamais
   réessayée, elle s'abandonne après un quart d'heure (`DELAI_AVANT_ABANDON_MS`) → « LA FACTURE ÉLECTRONIQUE SE DÉPOSE » ;
-  celle d'un dossier non géré se dira introuvable, sans verrou (ODA-Q1 (A), préparée, par l'outil). Une facture rejetée
+  celle d'un dossier non géré se dit introuvable, sans verrou (ODA-Q1 (A), en production depuis le 01/12/2026, 277, par
+  l'outil) → « ODA-Q1 EN PRODUCTION (277) ». Une facture rejetée
   ou refusée ne repart pas : un avoir interne, non transmis ; chez Super PDP, 213 et 501 rejettent, 202 et la suite
   acceptent, un rejet l'emporte → « LES ÉCRANS DE LA FACTURE ÉLECTRONIQUE ».
 - **Les encaissements** : un REGISTRE, jamais déduit d'un rapprochement, par `enregistrer_encaissement` seule (plafonds
