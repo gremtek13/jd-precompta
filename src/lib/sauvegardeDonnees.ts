@@ -2,6 +2,9 @@ import { supabase } from './supabase'
 import { LOGO_DES_FACTURES_EXPORTE } from './logoDesFactures'
 import { ORIGINAUX_DES_IMPORTS_PREVUS } from './bornesStockage'
 import { HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS, refusDesHonorairesALaRestauration } from './honorairesALaRestauration'
+import {
+  categoriesCommunesDeLaSauvegarde, refusDesCategoriesCommunes, type LectureDesCategoriesCommunes,
+} from './categoriesCommunesALaRestauration'
 import { lireLeLogo } from './logoDesFacturesLecture'
 import { deposerLeLogo } from './logoDesFacturesEcriture'
 import { finDePhrase, messageErreur } from './messageErreur'
@@ -495,6 +498,19 @@ export async function restaurerSauvegarde(
         refus.push(`${externe.parent} « ${attendu} » doit exister dans la base d'arrivée (pointé par ${externe.table}.${externe.colonne}) et n'y est pas.`)
       }
     }
+  }
+
+  // Les catégories communes que la réinsertion doublerait sous un autre identifiant (REVUE-Q1, voir
+  // `categoriesCommunesALaRestauration.ts`) : jugées sur une lecture faite en entier, et, lue en partie ou refusée, refus.
+  const communesSauvegardees = categoriesCommunesDeLaSauvegarde(contenu)
+  if (communesSauvegardees.length > 0) {
+    let lecture: LectureDesCategoriesCommunes
+    try {
+      lecture = { lue: true, lignes: await lireToutesLesLignes('categories', (r) => r.is('dossier_id', null)) }
+    } catch (e) {
+      lecture = { lue: false, raison: messageErreur(e, 'la base n’a pas répondu').replace(/^Sauvegarde refusée : /, '') }
+    }
+    refus.push(...refusDesCategoriesCommunes(communesSauvegardees, lecture))
   }
 
   // Ne jamais restaurer par-dessus. Un dossier déjà présent signifie soit qu'on se trompe de base,

@@ -656,6 +656,48 @@ describe('restauration', () => {
     expect(ecritures).toEqual([])
   })
 
+  // REVUE-Q1 (A) : une catégorie commune absente sous son identifiant mais dont le code est déjà là serait doublée.
+  describe('les catégories communes (REVUE-Q1)', () => {
+    async function sauvegardeAvecUneCommune() {
+      base.tables.categories = [{ id: 'c-prod', dossier_id: null, code: 'achats', nom: 'Achats fournisseurs' }]
+      base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER, categorie_id: 'c-prod' }]
+      const sauvegarde = await exporterDossier(DOSSIER)
+      baseVide()
+      return sauvegarde
+    }
+
+    it('se refuse avant toute écriture quand le code est déjà là sous un autre identifiant, et dit quoi faire', async () => {
+      const sauvegarde = await sauvegardeAvecUneCommune()
+      base.tables.categories = [{ id: 'c-graine', dossier_id: null, code: 'achats', nom: 'Achats fournisseurs' }]
+      await expect(restaurerSauvegarde(sauvegarde)).rejects.toThrow(
+        /Restauration refusée, rien n'a été écrit :\n- La sauvegarde porte 1 catégorie\(s\) commune\(s\) [^\n]*« achats »[^\n]*categories_communes\.sql/)
+      expect(ecritures).toEqual([])
+      expect(base.tables.categories).toHaveLength(1)
+    })
+
+    it('réinsère la commune dont ni l’identifiant ni le code ne sont là, comme hier', async () => {
+      const sauvegarde = await sauvegardeAvecUneCommune()
+      base.tables.categories = [{ id: 'c-autre', dossier_id: null, code: 'divers', nom: 'Divers' }]
+      const resultat = await restaurerSauvegarde(sauvegarde)
+      expect(resultat.lignesParTable.categories).toBe(1)
+      expect(base.tables.categories.map((c) => c.id).sort()).toEqual(['c-autre', 'c-prod'])
+    })
+
+    it('se refuse, en le disant, sur une lecture des communes partielle ou refusée', async () => {
+      const sauvegarde = await sauvegardeAvecUneCommune()
+      base.tables.categories = []
+      base.compteAnnonce.categories = 3
+      await expect(restaurerSauvegarde(sauvegarde)).rejects.toThrow(
+        /Les catégories communes de cette base n'ont pas pu être lues en entier \(la table « categories » annonce 3 lignes/)
+      expect(ecritures).toEqual([])
+
+      delete base.compteAnnonce.categories
+      base.erreurParTable.categories = new Error('permission denied for table categories')
+      await expect(restaurerSauvegarde(sauvegarde)).rejects.toThrow(/lues en entier \(permission denied for table categories\)/)
+      expect(ecritures).toEqual([])
+    })
+  })
+
   it('refuse une sauvegarde d’un format plus récent que le code qui la lit', async () => {
     baseVide()
     const sauvegarde = {
