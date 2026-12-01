@@ -56632,3 +56632,12 @@ CONFIRMÉES par le cabinet, rien n'est à reprendre — les catégories communes
 contre-passation (REPBASE2-Q1), les journaux réunis et le caractère remplacé de l'export (EXPACD-Q1 et Q2), l'ASCII strict
 et l'écart « seule une lettre perd son signe » (EXPACD2-Q1 et Q2), la restauration qui refuse de doubler une commune et la
 liste des seules lignes qui partent (REVUE-Q1 et Q2). Restent ouvertes : EXPACD2-Q3 et REVUE1-Q1, écrites sur (A).
+
+### 01/12/2026 — ODA-Q1 : LES CONTRÔLES ET L'ESSAI DE L'ABANDON REJOUÉS EN PRODUCTION À 277
+
+Après le rangement : l'inventaire rejoué en production rend 3 642 objets, `fde6e373b93a73af412b6da86a021be4`, égal au dépôt ;
+la dérive à 277 `cfbac72a79501f17b45351f33590b717`, égale ; le socle (85 instructions, `5e5d02c4…`) avait été rejoué le matin
+à 276 et la migration ne touche aucun de ses objets. `abandonTransmission.sql` rejoué en production par `execute_sql`, ses
+lignes de commentaire retirées : 13 contrôles sur 13, les contrôles 2 et 3 rendant « P0002 Transmission introuvable. »,
+« transmissions +0 » à la fin (rien n'est resté). `ventesClient.sql` (54 Ko) n'a PAS été rejoué en production ce jour : il
+l'est sur la réplique à 277 (90 verdicts, 0 en faute) ; `objetsDAilleurs.sql` ne se joue que sur réplique.
