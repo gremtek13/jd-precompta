@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { sansCommentaires } from '../test/blocsSql'
-import { definitionsSql, fichiersDuSchema, fichiersPrepares } from '../test/schema'
+import { definitionsSql, fichiersDuSchema, fichiersPrepares, migrationRangee } from '../test/schema'
 
 // UNE MIGRATION PRÉPARÉE QUI REMPLACE UNE FONCTION PART DU CORPS EN PRODUCTION LE JOUR DE SON COLLAGE (CLAUDE.md, « Cinq
 // chantiers préparés remplacent valider_exercice : chacun part du corps EN PRODUCTION le jour de son collage » ; REPET-Q2 (A),
@@ -81,8 +81,9 @@ describe('une migration préparée qui remplace une fonction en vérifie le corp
     // Douze le 30/11/2026 : les deux de `paiements_identiques_dans_un_exercice_valide` (NOEAM-Q1, l'import et le remplacement
     // des paiements de l'assurance maladie, à leurs corps de 262 et de 266) entrés ; le plancher à dix. Dix le 01/12/2026, le plancher
     // atteint : les deux de `continuation_des_forfaits` (274) et les deux de `paiements_identiques_dans_un_exercice_valide`
-    // (275) rangés dans l'export ; restent deux d'e7a, quatre de B1, un de PC6 et trois d'INV3 (relevé le jour même).
-    expect(liste.length).toBeGreaterThanOrEqual(10)
+    // (275) rangés dans l'export ; restent deux d'e7a, quatre de B1, un de PC6 et trois d'INV3 (relevé le jour même). Onze le
+    // même jour : celui d'ODA-Q1 (ci-dessous).
+    expect(liste.length).toBeGreaterThanOrEqual(11)
     const inv3 = liste.filter((r) => r.migration === 'validation_de_l_inventaire').map((r) => `${r.fonction}:${r.verifiee}`).sort()
     expect(inv3).toEqual(['empreinte_exercice_forme_2:true', 'fichier_fige:true', 'valider_exercice:true'])
     // Le corps de production depuis le 25/11/2026 : celui de `codes_des_clients` (EXP58-Q2, 253), sur lequel INV3 a été reprise
@@ -104,7 +105,12 @@ describe('une migration préparée qui remplace une fonction en vérifie le corp
     // `paiements_identiques_dans_un_exercice_valide` (NOEAM-Q1, collée le 01/12/2026, 275) : rangée de même, ses deux
     // remplacements (l'import et le remplacement des journées) sortent de la liste.
     expect(liste.filter((r) => r.migration === 'paiements_identiques_dans_un_exercice_valide')).toEqual([])
-    expect(liste.length).toBeGreaterThanOrEqual(10)
+    // `transmission_d_ailleurs_introuvable` (ODA-Q1, préparée le 01/12/2026, par l'outil) : `abandonner_transmission` au corps
+    // de `ventes_du_client` (ef3d14ae…), vérifié en tête ; onze remplacements, le plancher à onze. Rangée dans l'export le jour de
+    // son application, elle sort de la liste (le plancher redescend à dix dans le même commit).
+    expect(liste.filter((r) => r.migration === 'transmission_d_ailleurs_introuvable').map((r) => `${r.fonction}:${r.production}:${r.verifiee}`))
+      .toEqual(migrationRangee('transmission_d_ailleurs_introuvable') ? [] : ['abandonner_transmission:ef3d14aea99a07be17c6c8535ff52e3b:true'])
+    expect(liste.length).toBeGreaterThanOrEqual(11)
   })
 
   it('le scanner voit un défaut planté : sans l’empreinte, en commentaire seulement, ou celle d’un corps d’hier', () => {

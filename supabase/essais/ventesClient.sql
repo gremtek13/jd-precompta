@@ -77,11 +77,21 @@
 -- définition de l'export, égale au catalogue de la réplique : le contrôle d'accès est sa première instruction. Sur une
 -- réplique de la production à 171 migrations, 90 verdicts, 0 en faute, sans les deux migrations des devis comme avec
 -- elles ; la liste d'avant y rend 0c en faute, des deux côtés.
+--
+-- ADAPTÉ LE 01/12/2026 À ODA-Q1 (A) (migration `transmission_d_ailleurs_introuvable`, PRÉPARÉE, pas encore en base) :
+-- `abandonner_transmission` juge le droit dans la recherche de la transmission (`and public.gere_les_ventes(t.dossier_id)`),
+-- et une transmission que l'appelant ne gère pas se dit introuvable. Le contrôle 0c lit les deux formes du contrôle par
+-- `gere_les_ventes` (sa liste ne change pas) ; 33 et 34 suivent la règle que la base porte, au marqueur `ODA-Q1` du corps :
+-- sans la migration, le refus d'accès (42501) ; avec elle, « Transmission introuvable. » (P0002). Sur une copie de la réplique
+-- à 275, 90 verdicts, 0 en faute, dans les deux états.
 do $essai$
 declare
   client uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   inconnu uuid := gen_random_uuid();
+  -- ODA-Q1 : la règle que la base porte (le marqueur du corps de la fonction).
+  oda constant boolean := coalesce((select p.prosrc like '%ODA-Q1%' from pg_proc p
+                                     where p.oid = to_regprocedure('public.abandonner_transmission(uuid)')), false);
   cabinet uuid;
   ids jsonb;
   avant text; apres text;
@@ -171,7 +181,7 @@ begin
       -- `reprises_au_client`), security definer, search_path fixé, ni anon ni PUBLIC.
       ('0c', 'valeur', 'les fonctions de la vente contrôlent l''accès par gere_les_ventes : les huit des factures (la numérotation par numerotation_suivante), les onze de l''espace client (A1 à A6), les cinq des devis et de leur acompte, et la reprise d''une facture', 'proprietaire', null,
         $q$select string_agg(p.proname, ',' order by p.proname) from pg_proc p
-            where p.pronamespace = 'public'::regnamespace and p.prosrc ~ 'if not public\.gere_les_ventes\('
+            where p.pronamespace = 'public'::regnamespace and p.prosrc ~ '(if not|and) public\.gere_les_ventes\('
               and p.prosrc !~ 'if not admin_du_dossier\('$q$,
         'OK', 'abandonner_transmission,annuler_encaissement,decider_devis,declarer_adresse_reception,declarer_encaissement_hors_application,effacer_contact,enregistrer_article,enregistrer_contact,enregistrer_devis,enregistrer_encaissement,enregistrer_facture,enregistrer_parametres_facturation,etat_facture_electronique,facturer_acompte_devis,facturer_devis,importer_contacts,numerotation_suivante,reprendre_article,reprendre_contact,reprise_de_la_facture,retirer_article,retirer_contact,retirer_encaissement,supprimer_brouillon_devis,supprimer_brouillon_facture', null),
 
@@ -337,10 +347,13 @@ begin
         $q$insert into transmissions_factures (dossier_id, facture_id, canal, hote, sha256, cree_le)
              values ('{DB}', '{FB}', 'plateforme', 'pa.exemple.fr', repeat('ab', 32), now() - interval '20 minutes') returning id::text$q$,
         'OK', null, 'TB'),
+      -- Sous ODA-Q1, ni l'un ni l'autre n'apprend que la transmission existe : la réponse d'un identifiant qu'aucune ligne ne porte.
       ('33', 'controle', 'le client sans droit n''abandonne pas', 'client', 'aucun',
-        $q$select etat from abandonner_transmission('{T1}')$q$, '42501', 'Accès refusé à ce dossier.', null),
+        $q$select etat from abandonner_transmission('{T1}')$q$, case when oda then 'P0002' else '42501' end,
+        case when oda then 'Transmission introuvable.' else 'Accès refusé à ce dossier.' end, null),
       ('34', 'controle', 'le client portant « Ventes » n''abandonne pas la transmission d''un autre dossier', 'client', 'ventes',
-        $q$select etat from abandonner_transmission('{TB}')$q$, '42501', 'Accès refusé à ce dossier.', null),
+        $q$select etat from abandonner_transmission('{TB}')$q$, case when oda then 'P0002' else '42501' end,
+        case when oda then 'Transmission introuvable.' else 'Accès refusé à ce dossier.' end, null),
       ('35', 'controle', 'le client portant « Ventes » abandonne, et le détail dit que c''est lui', 'client', 'ventes',
         $q$select etat || ' : ' || detail from abandonner_transmission('{T1}')$q$,
         'OK', 'echec : Abandonnée par le client, qui a vérifié que la plateforme ne l''a pas reçue : la facture peut repartir.', null),

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { derniereDefinitionSql } from '../test/schema'
 import { CODES_STATUT_RECU } from './cdarRecu'
 import {
   DELAI_AVANT_ABANDON_MS, ETATS_ACTIFS, ETATS_TRANSMISSION, STATUTS_ANNULATION_PLATEFORME, STATUTS_ANNULATION_SUPERPDP,
@@ -70,6 +71,12 @@ describe('l’abandon d’une transmission sans issue connue', () => {
 
   it('le délai est celui que la base exige', () => {
     expect(MIGRATION_ABANDON).toContain(`cree_le > now() - interval '${DELAI_AVANT_ABANDON_MS / 60_000} minutes'`)
+    // Et dans le corps EN VIGUEUR, la dernière définition de l'export (`ventes_du_client`, puis ODA-Q1 le jour où sa
+    // migration y est rangée : transmissionDAilleursIntrouvable.test.ts confronte la préparée) : le délai, et l'état
+    // « envoi » qu'`abandonnable` redit.
+    const enVigueur = derniereDefinitionSql('abandonner_transmission')
+    expect(enVigueur).toContain(`if v_transmission.cree_le > now() - interval '${DELAI_AVANT_ABANDON_MS / 60_000} minutes' then`)
+    expect(enVigueur).toContain('if v_transmission.etat <> \'envoi\' then')
   })
 
   it('un envoi s’abandonne passé le délai, pas avant ; rien d’autre ne s’abandonne', () => {

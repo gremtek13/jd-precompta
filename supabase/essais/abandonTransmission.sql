@@ -29,12 +29,21 @@
 -- copie adaptée de la tête 0a711c7, ses lignes de commentaire retirées et une ligne qui rend le texte reçu ajoutée au
 -- verdict (9 379 caractères, empreinte 4820f09c05968c14cbaf842e35ecd6ec) ; sur une réplique égale à la production, la
 -- copie et ce fichier rendent les mêmes verdicts, à l'octet.
+--
+-- ADAPTÉ LE 01/12/2026 À ODA-Q1 (A) (migration `transmission_d_ailleurs_introuvable`, PRÉPARÉE, pas encore en base) : la
+-- recherche de la transmission juge le droit, et une transmission d'un dossier que l'appelant ne gère pas se dit introuvable,
+-- comme une transmission qui n'existe pas. Les contrôles 2 et 3 suivent la règle que la base porte, au marqueur `ODA-Q1` du
+-- corps de la fonction : sans la migration, le refus d'accès (42501) ; avec elle, la réponse du contrôle 10 (P0002), mot
+-- pour mot. 13 sur 13 dans les deux états, sur une copie de la réplique à 275.
 do $$
 declare
   inconnu uuid := gen_random_uuid();
   client uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   empreinte text := repeat('ab', 32);
+  -- ODA-Q1 : la règle que la base porte (le marqueur du corps de la fonction).
+  oda constant boolean := coalesce((select p.prosrc like '%ODA-Q1%' from pg_proc p
+                                     where p.oid = to_regprocedure('public.abandonner_transmission(uuid)')), false);
 
   facture_v uuid; dossier_f uuid; ident uuid;
   accepte boolean; code_recu text; message_recu text; obs text; motif text; code_attendu text; etat_depart text;
@@ -60,11 +69,14 @@ begin
   select count(*) into transmissions_avant from transmissions_factures;
 
   -- ══ 1 à 3. L'anonyme n'exécute pas la fonction ; le compte rattaché à rien et le client n'atteignent pas le dossier ═
+  -- Sous ODA-Q1, ils n'apprennent même pas que la transmission existe : la réponse d'une transmission inexistante (10).
   for obs, code_attendu, motif in
     select * from (values
       ('1. anonyme', '42501', 'permission denied for function abandonner_transmission'),
-      ('2. rattaché à rien', '42501', 'Accès refusé à ce dossier.'),
-      ('3. client', '42501', 'Accès refusé à ce dossier.')
+      ('2. rattaché à rien', case when oda then 'P0002' else '42501' end,
+        case when oda then 'Transmission introuvable.' else 'Accès refusé à ce dossier.' end),
+      ('3. client', case when oda then 'P0002' else '42501' end,
+        case when oda then 'Transmission introuvable.' else 'Accès refusé à ce dossier.' end)
     ) t(o, c, m)
   loop
     accepte := false; code_recu := null; message_recu := null;

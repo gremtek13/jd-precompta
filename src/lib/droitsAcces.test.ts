@@ -1090,8 +1090,11 @@ describe('ce que disent les cases, confronté à l’export', () => {
       ...(CONTACTS_EXPORTES ? Object.values(LU_AVEC_CONTACTS).flat() : []),
       ...(PARAMETRES_FACTURATION_EXPORTES ? Object.values(LU_AVEC_PARAMETRES).flat() : []),
     ].sort())
+    // L'abandon d'une transmission juge le droit dans la recherche de la transmission depuis ODA-Q1 (migration
+    // `transmission_d_ailleurs_introuvable`, préparée le 01/12/2026) : la même condition, sur le dossier de la ligne cherchée.
     for (const fonction of new Set(Object.values(GESTES_AVEC_VENTES).flat())) {
-      expect(derniereDefinitionSql(fonction), fonction).toMatch(/if not public\.gere_les_ventes\((p_dossier_id|v_transmission\.dossier_id)\) then/)
+      expect(derniereDefinitionSql(fonction), fonction)
+        .toMatch(/if not public\.gere_les_ventes\((p_dossier_id|v_transmission\.dossier_id)\) then|where t\.id = p_transmission_id and public\.gere_les_ventes\(t\.dossier_id\)\n\s+for update;/)
     }
     expect(derniereDefinitionSql('enregistrer_encaissement'))
       .toContain('if p_ligne_bancaire_id is not null and not public.gere_la_banque(p_dossier_id) then')
