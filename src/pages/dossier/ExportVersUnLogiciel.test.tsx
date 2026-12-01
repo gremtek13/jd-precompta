@@ -161,6 +161,20 @@ describe('l’export vers un logiciel comptable, à l’écran', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/de 6 à 12/)
   })
 
+  it('deux journaux sous un même code (EXPACD-Q1 (A)) : accepté, la réunion dite avant le clic, un seul libellé dans le fichier', async () => {
+    monter(FEC.replace(/^AC\tAchats\t(AC00002.*)$/gm, 'BQ\tBanque\t$1'))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Code du journal AC dans le logiciel' }), { target: { value: 'HA' } })
+    expect(screen.queryByText(/partent sous le même code/)).toBeNull()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Code du journal BQ dans le logiciel' }), { target: { value: 'HA' } })
+    expect(screen.getByText('Les journaux AC (Achats) et BQ (Banque) partent sous le même code HA, sous un seul libellé de journal : '
+      + '« Achats », celui du premier journal du fichier qui porte ce code.')).toBeDefined()
+    expect(screen.queryByRole('alert')).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger le fichier' })) })
+    await waitFor(() => expect(faux.telechargements).toBe(1))
+    const lignes = decoder.decode(await octetsDe(faux.fichiers[0].blob)).replace(/\r\n$/, '').split('\r\n').slice(1).map((l) => l.split('\t'))
+    expect(lignes.map((l) => [l[0], l[1]])).toEqual([['HA', 'Achats'], ['HA', 'Achats'], ['HA', 'Achats'], ['HA', 'Achats']])
+  })
+
   it('deux clics dans le même act : un seul fichier, relu en Windows-1252 tel que l’aperçu l’a montré', async () => {
     monter()
     fireEvent.change(screen.getByRole('textbox', { name: 'Code du journal AC dans le logiciel' }), { target: { value: 'HA' } })

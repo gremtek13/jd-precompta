@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import type { NumerotationFec } from '../../lib/fec'
 import {
   FORMES_DES_TIERS, justificatifsDeLExport, journauxDuFec, LONGUEUR_DES_COMPTES_MAX, LONGUEUR_DES_COMPTES_MIN,
-  mettreEnFormePourAcd, nomDeLArchive, PROFILS_D_EXPORT, QUATRE_CHAMPS_DANS_L_EXPORT, REGLAGES_PROPOSES_ACD,
+  mettreEnFormePourAcd, nomDeLArchive, phraseDesJournauxReunis, PROFILS_D_EXPORT, QUATRE_CHAMPS_DANS_L_EXPORT, REGLAGES_PROPOSES_ACD,
   type ExportMisEnForme, type PieceDesJustificatifs, type PoidsInconnu, type ProfilDExport, type QuatreChampsDansLExport,
 } from '../../lib/profilsDExport'
 import {
@@ -377,6 +377,8 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
                   <tbody>{misEnForme.journaux.map((j) => <tr key={j.nous}><td>{j.nous}</td><td>{j.eux}</td><td>{j.libelle}</td></tr>)}</tbody>
                 </table>
               </div>
+              {/* Plusieurs de nos journaux sous un même code : un seul libellé dans le fichier, dit avant le clic (EXPACD-Q1 (A)). */}
+              {misEnForme.reunis.map((r) => <p key={r.eux} role="note">{phraseDesJournauxReunis(r)}</p>)}
               <div className="table-scroll">
                 <table>
                   <caption>Les comptes tels qu’ils partiront</caption>

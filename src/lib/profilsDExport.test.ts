@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
 import { composerLeFecFictif, type FecFictif } from '../test/fecFictif'
 import { ecriture } from '../test/revision'
 import type { LigneFec, NumerotationFec } from './fec'
 import {
   encoderWindows1252, EXPORT_VERS_UN_LOGICIEL_OFFERT, extensionDuType, horsDeWindows1252, journauxDuFec, justificatifsDeLExport,
-  mettreEnFormePourAcd, nomDeLArchive, octetWindows1252, REFUS_NOMMES_AU_PLUS, REGLAGES_PROPOSES_ACD, type ReglagesDuProfil,
+  mettreEnFormePourAcd, nomDeLArchive, octetWindows1252, phraseDesJournauxReunis, REFUS_NOMMES_AU_PLUS, REGLAGES_PROPOSES_ACD, type ReglagesDuProfil,
 } from './profilsDExport'
 
 // LE PROFIL « ACD » DE L'EXPORT VERS UN LOGICIEL COMPTABLE (EXP1). Ce que ces cas gardent : l'encodeur Windows-1252 relu par
@@ -145,6 +146,50 @@ describe('le profil ACD sur le FEC fictif', () => {
     if (!r.ok) throw new Error(r.refus.join(' '))
     expect(r.vingtDeux).toBe(false)
     expect(colonnesDe(r.texte).every((l) => l.length === 18)).toBe(true)
+  })
+})
+
+// EXPACD-Q1 (A) : DEUX DE NOS JOURNAUX SOUS UN MÊME CODE DU LOGICIEL. Accepté ; ce code n'écrit qu'un libellé de journal, celui du
+// premier journal du fichier qui le porte, et le résultat le dit ; sans code partagé, le fichier d'hier, à l'octet.
+describe('deux journaux sous un même code du logiciel (EXPACD-Q1)', () => {
+  const ligneDe = (journal: string, libelle: string, num: string, compte: string, debit: string, credit: string) =>
+    ligne18({ num, compte, debit, credit }).replace(/^BQ\tBanque\t/, `${journal}\t${libelle}\t`)
+  const FEC_DEUX = fec18(
+    ligneDe('AC', 'Achats', 'AC00001', '606100', '100,00', '0,00'), ligneDe('AC', 'Achats', 'AC00001', '401000', '0,00', '100,00'),
+    ligneDe('BQ', 'Banque', 'BQ00001', '401000', '100,00', '0,00'), ligneDe('BQ', 'Banque', 'BQ00001', '512000', '0,00', '100,00'),
+    ligneDe('OD', 'Opérations diverses', 'OD00001', '108000', '5,00', '0,00'), ligneDe('OD', 'Opérations diverses', 'OD00001', '512000', '0,00', '5,00'),
+  )
+
+  it('accepté : sous le code partagé, un seul libellé, celui du premier journal du fichier qui le porte ; les autres intacts', () => {
+    const r = mettreEnFormePourAcd(FEC_DEUX, reglages({ journaux: { AC: 'HA', BQ: 'HA' } }))
+    if (!r.ok) throw new Error(r.refus.join(' '))
+    expect(colonnesDe(r.texte).slice(1).map((l) => [l[0], l[1]])).toEqual([
+      ['HA', 'Achats'], ['HA', 'Achats'], ['HA', 'Achats'], ['HA', 'Achats'], ['OD', 'Opérations diverses'], ['OD', 'Opérations diverses'],
+    ])
+    expect(r.journaux).toEqual([
+      { nous: 'AC', eux: 'HA', libelle: 'Achats' }, { nous: 'BQ', eux: 'HA', libelle: 'Achats' }, { nous: 'OD', eux: 'OD', libelle: 'Opérations diverses' },
+    ])
+    expect(r.reunis).toEqual([{ eux: 'HA', libelle: 'Achats', journaux: [{ nous: 'AC', libelleDuFec: 'Achats' }, { nous: 'BQ', libelleDuFec: 'Banque' }] }])
+    expect(phraseDesJournauxReunis(r.reunis[0])).toBe('Les journaux AC (Achats) et BQ (Banque) partent sous le même code HA, sous un '
+      + 'seul libellé de journal : « Achats », celui du premier journal du fichier qui porte ce code.')
+    // Le premier du FICHIER, pas celui de la saisie : OD réuni à BQ prend « Banque ».
+    const r2 = mettreEnFormePourAcd(FEC_DEUX, reglages({ journaux: { OD: 'BQ' } }))
+    if (!r2.ok) throw new Error(r2.refus.join(' '))
+    expect(colonnesDe(r2.texte).slice(5).map((l) => [l[0], l[1]])).toEqual([['BQ', 'Banque'], ['BQ', 'Banque']])
+    expect(r2.reunis.map((x) => [x.eux, x.journaux.map((j) => j.nous).join('+')])).toEqual([['BQ', 'BQ+OD']])
+  })
+
+  it('sans code partagé : aucun réuni, et le fichier fictif sort identique à l’octet à celui d’avant EXPACD-Q1', () => {
+    const fictif = composerLeFecFictif({ sansReglement: 'vides' })
+    const empreinte = (journaux: Record<string, string>) => {
+      const r = mettreEnFormePourAcd(fictif.vingtDeux, reglages({ journaux }))
+      if (!r.ok) throw new Error(r.refus.join(' '))
+      expect(r.reunis).toEqual([])
+      return createHash('sha256').update(r.octets).digest('hex')
+    }
+    // Les empreintes relevées sur le code d'avant EXPACD-Q1, le 01/12/2026 (identiques sous Paris et Auckland).
+    expect(empreinte({})).toBe('78046334cb3cfa13a4000adba086cd85959508544e341ae7111ec979dd1d427f')
+    expect(empreinte({ BQ: 'CA1', OD: 'OD', AC: 'HA', VE: 'VT', AN: 'RAN' })).toBe('0aa4b2d03eecc434701bac317eb07f933c76bc62bf2a8ba88badd464c14c569c')
   })
 })
 

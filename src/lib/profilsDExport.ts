@@ -159,6 +159,27 @@ export const REFUS_NOMMES_AU_PLUS = 12
 export interface CompteDeLExport { nous: string; eux: string }
 export interface JournalDeLExport { nous: string; eux: string; libelle: string }
 
+/**
+ * Plusieurs de nos journaux sous un même code du logiciel (EXPACD-Q1 (A), 01/12/2026, écrite sur la recommandation, en autonomie :
+ * le cabinet n'a pas encore répondu à la fiche). L'export reste accepté — réunir deux journaux est un choix du cabinet — mais un
+ * code ne porte qu'UN libellé de journal dans le fichier : celui du premier journal du fichier qui porte ce code (un logiciel
+ * qui crée le journal à l'import le nommerait de deux façons, ou refuserait la seconde). `journaux` : les nôtres, dans l'ordre
+ * du fichier, chacun avec le libellé que le FEC lui donne.
+ */
+export interface JournauxReunis {
+  eux: string
+  libelle: string
+  journaux: readonly { nous: string; libelleDuFec: string }[]
+}
+
+/** La phrase que l'écran dit, avant le clic, d'un code qui réunit plusieurs de nos journaux. */
+export function phraseDesJournauxReunis(r: JournauxReunis): string {
+  const noms = r.journaux.map((j) => `${j.nous} (${j.libelleDuFec})`)
+  const liste = `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}`
+  return `Les journaux ${liste} partent sous le même code ${r.eux}, sous un seul libellé de journal : « ${r.libelle} », celui du `
+    + 'premier journal du fichier qui porte ce code.'
+}
+
 export type ExportMisEnForme =
   | {
     ok: true
@@ -173,6 +194,8 @@ export type ExportMisEnForme =
     numeros: ReadonlyMap<string, number>
     comptes: CompteDeLExport[]
     journaux: JournalDeLExport[]
+    /** Les codes du logiciel qui réunissent plusieurs de nos journaux, dans l'ordre du fichier ; vide le plus souvent. */
+    reunis: JournauxReunis[]
     /** Le fichier porte les vingt-deux colonnes d'un BNC en trésorerie. */
     vingtDeux: boolean
   }
@@ -190,7 +213,9 @@ function plafonner(refus: string[]): string[] {
  * Le FEC réglementaire (le texte de `formaterFec`) mis en forme pour ACD. Refuse, AVANT tout fichier, ce qui ne passerait
  * pas : une longueur de comptes hors de 6 à 12, un code de journal vide ou qui n'est pas fait de lettres et de chiffres, un
  * compte plus long que la longueur choisie, un caractère qui n'existe pas en Windows-1252 — chacun nommé par sa ligne du
- * fichier. Rien ne se remplace en silence : ni un caractère, ni un compte tronqué.
+ * fichier. Rien ne se remplace en silence : ni un caractère, ni un compte tronqué. Deux de nos journaux sous un même code du
+ * logiciel : accepté, ce code n'écrit qu'un libellé de journal, celui du premier journal du fichier qui le porte, et le résultat
+ * le dit (`reunis`, EXPACD-Q1 (A)) ; sans code partagé, le fichier est celui d'hier, à l'octet.
  */
 export function mettreEnFormePourAcd(fec: string, reglages: ReglagesDuProfil): ExportMisEnForme {
   const refus: string[] = []
@@ -212,6 +237,7 @@ export function mettreEnFormePourAcd(fec: string, reglages: ReglagesDuProfil): E
     return { ok: false, refus: ['Le FEC relu n’a pas les colonnes attendues : rien ne part.'] }
   }
   const iJournal = colonne('JournalCode')
+  const iJournalLib = colonne('JournalLib')
   const iNum = colonne('EcritureNum')
   const iCompte = colonne('CompteNum')
   const vingtDeux = entete.length === 22 && colonne('NatOp') >= 0
@@ -225,6 +251,9 @@ export function mettreEnFormePourAcd(fec: string, reglages: ReglagesDuProfil): E
   const numeros = new Map<string, number>()
   const comptes = new Map<string, string>()
   const journaux = new Map<string, JournalDeLExport>()
+  // Le libellé de chaque code du logiciel : celui du premier journal du fichier qui le porte (EXPACD-Q1 (A)).
+  const libelleDuCode = new Map<string, string>()
+  const libellesDuFec = new Map<string, string>()
   const tropLongs = new Map<string, string>()
   const horsEncodage: string[] = []
   const sortie: string[] = [entete.join('\t')]
@@ -243,8 +272,14 @@ export function mettreEnFormePourAcd(fec: string, reglages: ReglagesDuProfil): E
     const numeroDeLigne = sortie.length + 1
 
     const eux = reglages.journaux[journal] ?? journal
-    if (!journaux.has(journal)) journaux.set(journal, { nous: journal, eux, libelle: champs[colonne('JournalLib')] })
+    if (!libelleDuCode.has(eux)) libelleDuCode.set(eux, champs[iJournalLib])
+    const libelleDuJournal = libelleDuCode.get(eux)!
+    if (!journaux.has(journal)) {
+      journaux.set(journal, { nous: journal, eux, libelle: libelleDuJournal })
+      libellesDuFec.set(journal, champs[iJournalLib])
+    }
     champs[iJournal] = eux
+    champs[iJournalLib] = libelleDuJournal
     champs[iNum] = String(numero)
 
     const compte = champs[iCompte]
@@ -291,8 +326,22 @@ export function mettreEnFormePourAcd(fec: string, reglages: ReglagesDuProfil): E
     ok: true, texte, octets: encoderWindows1252(texte), ecritures: numeros.size, lignes: sortie.length - 1, numeros,
     comptes: [...comptes].map(([nous, euxCompte]) => ({ nous, eux: euxCompte })).sort((a, b) => a.nous.localeCompare(b.nous)),
     journaux: [...journaux.values()],
+    reunis: journauxReunis([...journaux.values()], libellesDuFec),
     vingtDeux,
   }
+}
+
+/** Les codes du logiciel qui portent plusieurs de nos journaux, dans l'ordre du fichier. */
+function journauxReunis(journaux: readonly JournalDeLExport[], libellesDuFec: ReadonlyMap<string, string>): JournauxReunis[] {
+  const parCode = new Map<string, JournalDeLExport[]>()
+  for (const j of journaux) {
+    const groupe = parCode.get(j.eux)
+    if (groupe) groupe.push(j)
+    else parCode.set(j.eux, [j])
+  }
+  return [...parCode].filter(([, groupe]) => groupe.length > 1).map(([eux, groupe]) => ({
+    eux, libelle: groupe[0].libelle, journaux: groupe.map((j) => ({ nous: j.nous, libelleDuFec: libellesDuFec.get(j.nous) ?? '' })),
+  }))
 }
 
 /** Les codes de journaux d'un FEC, dans l'ordre du fichier : ceux que l'écran propose de faire correspondre. */
