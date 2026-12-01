@@ -52,7 +52,8 @@ import { AUCUNE_FACTURE_SOURCE, horsDesExemplairesDesSources } from '../../lib/f
 import { lireLaCaisse, type LectureDeLaCaisse } from '../../lib/caisseLecture'
 import { lireLesEcrituresLibres } from '../../lib/ecrituresLibresLecture'
 import { ecrituresLibresPourLesMoteurs, motifDesEcrituresLibres, type LectureDesEcrituresLibres } from '../../lib/ecrituresLibresVue'
-import { ECRITURES_LIBRES_ABSENTES } from '../../lib/ecrituresLibresDesExports'
+import { ECRITURES_LIBRES_ABSENTES, type EcritureLibreDesExports } from '../../lib/ecrituresLibresDesExports'
+import { avecDesEcrituresLibresEnPlus, type La2035DeLaContrePassation } from '../../lib/caseNegativeDeLaContrePassation'
 import { lireLesNotesDeFraisDesControles } from '../../lib/notesDeFraisLecture'
 import { NOTES_DE_FRAIS_SANS_OBJET, type NotesDeFraisDesControles } from '../../lib/notesDeFraisEnComptabilite'
 import { AUCUNE_SAISIE_2035, motifDesSaisies2035, SAISIES_2035_EXPORTEES, saisiesDeLExercice } from '../../lib/saisies2035'
@@ -618,6 +619,14 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       ? [] : exercices.map((a) =>
         calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres),
       )
+    // LA 2035 D'UN EXERCICE AVEC DES ÉCRITURES LIBRES EN PLUS (REPBASE2-Q1 (A), lib/caseNegativeDeLaContrePassation.ts) : le même
+    // moteur, sur les mêmes lectures, pour dire avant le clic la case qu'une contre-passation rendrait négative ; nulle quand la 2035
+    // ne se calcule pas (les mêmes conditions que `declarations`).
+    const declarationAvecDesEcrituresLibres = ventesFacturees === null || ecrituresDesVentes === null || recettesDeCaisse === null
+      || ecrituresLibres === null ? null
+      : (annee: number, enPlus: readonly EcritureLibreDesExports[]) => calculerDeclaration2035(annee, piecesValidees, categories,
+        immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees,
+        ecrituresDesVentes, recettesDeCaisse, avecDesEcrituresLibresEnPlus(ecrituresLibres, enPlus))
 
     // Chaque exercice est rendu dans la forme du formulaire officiel — une case par encadré, dans
     // l'ordre imprimé. Une 2035 est annuelle : plutôt que de cumuler des cases de plusieurs exercices
@@ -856,7 +865,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       paiements, comptees, anneeCourante, anneesValidees, anneesDisponibles, exercices, formulaires, ouvert, declarationsOuvertes,
       postesSansCase, categoriesSansCase, piecesAContresens, incoherences, bkSansNature, doublonsVehicules, carburantsSousBareme,
       csgSansVentilation, amortissementsSansJustificatif, echeancesManquantes, interetsManquants, amortissementsVehicules,
-      vehiculesNonCalcules, concordances, negatives, entete, validationDe, motifValidation,
+      vehiculesNonCalcules, concordances, negatives, entete, validationDe, motifValidation, declarationAvecDesEcrituresLibres,
     }
   }, [
     // Les réglages du dossier et le jour.
@@ -874,8 +883,15 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     paiements, comptees, anneeCourante, anneesValidees, anneesDisponibles, exercices, formulaires, ouvert, declarationsOuvertes,
     postesSansCase, categoriesSansCase, piecesAContresens, incoherences, bkSansNature, doublonsVehicules, carburantsSousBareme,
     csgSansVentilation, amortissementsSansJustificatif, echeancesManquantes, interetsManquants, amortissementsVehicules,
-    vehiculesNonCalcules, concordances, negatives, entete, validationDe, motifValidation,
+    vehiculesNonCalcules, concordances, negatives, entete, validationDe, motifValidation, declarationAvecDesEcrituresLibres,
   } = calculs
+
+  // CE QUE LE FORMULAIRE DE LA CONTRE-PASSATION SAIT DE LA 2035 (REPBASE2-Q1 (A)) : rien avant le retour des lectures ; lue en
+  // partie, le motif ; sinon le moteur, exercice par exercice, avec les écritures libres en plus.
+  const motifDeLa2035 = lectureIncomplete ?? caisseIncomplete ?? ventesIncompletes ?? motifDesEcrituresLibres(lectureLibres)
+  const la2035DeLaContrePassation: La2035DeLaContrePassation = loading ? { etat: 'en_cours' }
+    : motifDeLa2035 !== null ? { etat: 'illisible', motif: motifDeLa2035 }
+      : declarationAvecDesEcrituresLibres === null ? { etat: 'en_cours' } : { etat: 'lue', declarationDe: declarationAvecDesEcrituresLibres }
 
   // LES PRÉALABLES DE L'EXERCICE POUR L'ONGLET RÉVISION (ligne 41, lib/prealablesDeLaRevision.ts) : ce que la carte « Valider
   // l'exercice » reçoit plus haut (`validationDe`), sur la 2035 de l'exercice en trésorerie, sans elle en engagement — comme
@@ -901,6 +917,6 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     anneesValidees, anneesDisponibles, exercices, formulaires, ouvert, declarationsOuvertes, postesSansCase,
     categoriesSansCase, piecesAContresens, incoherences, bkSansNature, doublonsVehicules, carburantsSousBareme,
     csgSansVentilation, amortissementsSansJustificatif, echeancesManquantes, interetsManquants, amortissementsVehicules,
-    vehiculesNonCalcules, concordances, negatives, entete, validationDe, prealablesDeLExercice
+    vehiculesNonCalcules, concordances, negatives, entete, validationDe, prealablesDeLExercice, la2035DeLaContrePassation,
   }
 }

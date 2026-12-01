@@ -546,6 +546,7 @@ function PageDuDossier() {
                 dossierNom={dossier?.nom ?? ''}
                 dossierSiret={dossier?.siret ?? null}
                 assujettiTva={dossier?.assujetti_tva ?? false}
+                periodiciteTva={dossier?.tva_periodicite ?? 'trimestrielle'}
                 modele={modele}
                 ventesParLesFactures={dossier?.ventes_par_les_factures === true}
                 onModeleUpdated={(modification) => modifierDossier(id, modification)}

@@ -126,7 +126,7 @@ function poser(tables: Partial<Record<string, Record<string, unknown>[]>> = {}) 
 function monter(o: { modele?: ModeleComptable; bascule?: boolean } = {}) {
   return render(
     <ContexteDossier annee="toutes" valides={[]}>
-      <EcrituresTab
+      <EcrituresTab periodiciteTva="trimestrielle"
         dossierId={D} dossierNom="Dossier fictif" dossierSiret={null} assujettiTva modele={o.modele ?? TRESORERIE}
         ventesParLesFactures={o.bascule ?? true} onModeleUpdated={() => {}} versionDuDossier={null} onDossierARelire={() => {}}
       />

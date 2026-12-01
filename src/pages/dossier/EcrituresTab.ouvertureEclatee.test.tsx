@@ -129,7 +129,7 @@ function poser(tables: Partial<Record<string, Record<string, unknown>[]>> = {}) 
 function monter(o: { annee?: number | 'toutes'; valides?: readonly number[] } = {}) {
   return render(
     <ContexteDossier annee={o.annee ?? 2026} valides={o.valides ?? [2025]}>
-      <EcrituresTab dossierId={D} dossierNom="Dossier fictif" dossierSiret={null} assujettiTva={false} modele={TRESORERIE}
+      <EcrituresTab periodiciteTva="trimestrielle" dossierId={D} dossierNom="Dossier fictif" dossierSiret={null} assujettiTva={false} modele={TRESORERIE}
         ventesParLesFactures={false} onModeleUpdated={() => {}} versionDuDossier={null} onDossierARelire={() => {}} />
     </ContexteDossier>,
   )

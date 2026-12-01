@@ -12,6 +12,7 @@ import { telechargerTexte } from '../../lib/fec'
 import { telechargerUnPdf } from '../../lib/apercu'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import ChoixDuJustificatif from './ChoixDuJustificatif'
+import CaseNegativeDeLaContrePassation, { type ReglagesDeLa2035 } from './CaseNegativeDeLaContrePassation'
 import {
   AVERTISSEMENT_DU_LIBELLE, AVERTISSEMENT_DU_LIBELLE_DE_COMPTE, POSTES_DES_DEPENSES, POSTES_DES_RECETTES, avertissementsDeLEcritureLibre, classeDeResultat,
   composerEcrituresLibres, ecritureLibrePourLaBase, estRattachee, posteProposeDuCompte, propositionDeLaRegle,
@@ -48,11 +49,12 @@ import type { Categorie, Piece } from '../../lib/types'
 //   base refuserait ; elle s'offre à « Contre-passer », sauf ce que son état retient, dit avant le clic (extournée, déjà
 //   contre-passée). Le formulaire propose le premier jour de l'exercice ouvert, le libellé qui nomme l'écriture d'origine, hors de
 //   la 2035 ; le motif est obligatoire ; les refus du module se disent avant le clic ; la confirmation NOMME les lignes au sens
-//   inverse, les totaux et l'effet sur la 2035 ; le geste passe par `contre_passer_ecriture_libre` seule, sous son verrou `useRef`,
+//   inverse, les totaux et l'effet sur la 2035 ; sous les postes d'origine, la case de la 2035 de l'exercice ouvert que la
+//   contre-passation rendrait négative se dit avant le clic, en avertissement (REPBASE2-Q1 (A), `CaseNegativeDeLaContrePassation`) ; le geste passe par `contre_passer_ecriture_libre` seule, sous son verrou `useRef`,
 //   relâché après la relecture. Une contre-passation ne se modifie pas : ouverte, elle se retire (l'écriture d'origine redevient à
 //   contre-passer) ; la liste dit qui contre-passe qui.
 export default function EcrituresLibresSection({
-  dossierId, annee, mode, lecture, frontiere, ouverture, categories, pieces, piecesIncompletes, relecture, relire,
+  dossierId, annee, mode, lecture, frontiere, ouverture, categories, pieces, piecesIncompletes, relecture, relire, reglagesDeLa2035,
 }: {
   dossierId: string
   annee: number | 'toutes' | 'sans_date'
@@ -70,6 +72,9 @@ export default function EcrituresLibresSection({
   piecesIncompletes: string | null
   relecture: boolean
   relire: () => Promise<void>
+  // Les réglages du dossier dont la 2035 de Clôture a besoin : le formulaire de la contre-passation y lit la case que le choix
+  // « les postes de l'écriture d'origine » rendrait négative (REPBASE2-Q1 (A)). Sans défaut.
+  reglagesDeLa2035: ReglagesDeLa2035
 }) {
   const [formulaire, setFormulaire] = useState<FormulaireDEcritureLibre | null>(null)
   const [message, setMessage] = useState<{ genre: 'ok' | 'erreur'; texte: string } | null>(null)
@@ -470,6 +475,10 @@ export default function EcrituresLibresSection({
                 Les postes de l’écriture d’origine, au sens inverse : la 2035 de cette année compte la correction
               </label>
             </fieldset>
+          )}
+          {/* La case que « les postes de l'écriture d'origine » rendraient négative : un avertissement, jamais un refus (REPBASE2-Q1). */}
+          {mode === 'tresorerie' && porteUnPoste(visee) && (
+            <CaseNegativeDeLaContrePassation dossierId={dossierId} reglages={reglagesDeLa2035} ecriture={visee} saisie={contrePassation.saisie} />
           )}
           {refusDeLaSaisie.map((r) => <p key={r.cle} className="error-text">{r.message}</p>)}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
