@@ -56477,3 +56477,10 @@ Copie de `replique_275` portée à 276 (gardée : `replique_276` ; `replique_274
 `5e5d02c4…`, inventaire 3 642 `fde6e373…`, base et fichiers égaux ; `signature.sql` fonctions et droits 446 (une de plus), le reste
 inchangé ; `depotOrphelinDuClient.sql` 29 justes et 8 mutations sur 8 (en une transaction, `-1`), `rls.sql` 308 · 1 397 · 0 · 184
 sur 184 · 13 EN ATTENTE (le bloc OD jugé), `restauration.sql` IDENTIQUE. Restent le bloc OD rejoué en production et l'essai manuel.
+
+### 01/12/2026 — DEPOT-EDGE-Q1 DÉPLOYÉE : RECEIVE-EMAIL (V31) ET PLATEFORME-AGREEE (V17)
+
+Les deux fonctions sont redéployées par leur ligne d'import au commit `19a73d7005b66ba4fd2717e58265faee8f8244c0` de `main`
+(`verify_jwt` faux pour `receive-email`, vrai pour `plateforme-agreee`, comme `supabase/config.toml`). L'aller-retour dit les
+deux copies identiques au dépôt ; sans session, `plateforme-agreee` rend 401 et `receive-email` 400 sur un corps vide.
+`receive-email` porte du même coup la lecture avant le stockage de BOR6, troisième partie.
