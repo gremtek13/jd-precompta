@@ -3,7 +3,7 @@ import type { NumerotationFec } from '../../lib/fec'
 import {
   FORMES_DES_TIERS, justificatifsDeLExport, journauxDuFec, LONGUEUR_DES_COMPTES_MAX, LONGUEUR_DES_COMPTES_MIN,
   AVIS_DES_REMPLACEMENTS, mettreEnFormePourAcd, nomDeLArchive, phraseDesJournauxReunis, phraseDUnRemplacement, PROFILS_D_EXPORT,
-  remplacerHorsDeWindows1252, type RemplacementDeCaractere, QUATRE_CHAMPS_DANS_L_EXPORT, REGLAGES_PROPOSES_ACD,
+  lignesQuiPartent, remplacerHorsDeWindows1252, QUATRE_CHAMPS_DANS_L_EXPORT, REGLAGES_PROPOSES_ACD,
   type ExportMisEnForme, type PieceDesJustificatifs, type PoidsInconnu, type ProfilDExport, type QuatreChampsDansLExport,
 } from '../../lib/profilsDExport'
 import {
@@ -59,8 +59,23 @@ import { messageErreur } from '../../lib/messageErreur'
 
 type EtatDeLaLecture = { etat: 'en_cours' } | LectureDesReglagesDExport
 
-/** Le FEC que les profils mettent en forme, et les caractères remplacés d'un exercice validé (vide sinon). */
-type FecDesProfils = { contenu: string; numerotation: NumerotationFec; remplacements: readonly RemplacementDeCaractere[] }
+/** Le FEC que les profils mettent en forme, et, d'un exercice validé, le FEC d'avant les remplacements (null sinon) : chaque
+ *  profil y compte ce que remplacent les lignes qui partent dans SON fichier (REVUE-Q2 (A)). */
+type FecDesProfils = { contenu: string; numerotation: NumerotationFec; brutValide: string | null }
+
+/** Les caractères remplacés d'un exercice validé, nommés avant le clic, sur les seules lignes qui partent (REVUE-Q2 (A)) :
+ *  rien d'un exercice non validé, rien quand aucune ligne qui part n'en porte. */
+function CaracteresRemplaces({ brutValide, partent }: { brutValide: string | null; partent: (journalCode: string) => boolean }) {
+  const remplacements = useMemo(
+    () => brutValide === null ? [] : remplacerHorsDeWindows1252(brutValide, partent).remplacements, [brutValide, partent])
+  if (remplacements.length === 0) return null
+  return (
+    <div role="note" aria-label="Caractères remplacés" style={{ flexBasis: '100%' }}>
+      <p className="alerte-tva">{AVIS_DES_REMPLACEMENTS}</p>
+      <ul>{remplacements.map((r) => <li key={r.caractere}>{phraseDUnRemplacement(r)}</li>)}</ul>
+    </div>
+  )
+}
 
 /** Les profils dont la base ne garde pas les réglages (`logiciels_d_export()` ne rend qu'`acd`) : rien ne se lit ni ne s'enregistre pour eux. */
 type ProfilAPart = typeof PROFIL_QUADRA.id | typeof PROFIL_TRA.id
@@ -98,6 +113,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
     { enCours: false, fait: null, erreur: null })
   const [quatreChamps, setQuatreChamps] = useState<QuatreChampsDansLExport>(REGLAGES_PROPOSES_ACD.quatreChamps)
   const [sansANouveaux, setSansANouveaux] = useState(REGLAGES_PROPOSES_ACD.sansANouveaux)
+  const partentAcd = useMemo(() => lignesQuiPartent(sansANouveaux), [sansANouveaux])
   const [avecJustificatifs, setAvecJustificatifs] = useState(false)
   const [poids, setPoids] = useState<PoidsDesJustificatifs | PoidsInconnu>('a_mesurer')
   const [enCours, setEnCours] = useState(false)
@@ -118,9 +134,8 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
   function fecDesProfils(): FecDesProfils | null {
     const brut = fec()
     if (brut === null) return null
-    if (!exerciceValide) return { ...brut, remplacements: [] }
-    const { texte, remplacements } = remplacerHorsDeWindows1252(brut.contenu)
-    return { contenu: texte, numerotation: brut.numerotation, remplacements }
+    if (!exerciceValide) return { ...brut, brutValide: null }
+    return { contenu: remplacerHorsDeWindows1252(brut.contenu).texte, numerotation: brut.numerotation, brutValide: brut.contenu }
   }
 
   function ouvrir() {
@@ -268,12 +283,10 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
         Exporter vers un logiciel comptable
       </button>
       {erreur && <p className="error-text" role="alert" style={{ flexBasis: '100%' }}>{erreur}</p>}
-      {/* D'un exercice validé, chaque caractère remplacé se nomme avant le clic, quel que soit le profil (EXPACD-Q2 (A)). */}
-      {ouvert && instantane !== null && instantane.remplacements.length > 0 && (
-        <div role="note" aria-label="Caractères remplacés" style={{ flexBasis: '100%' }}>
-          <p className="alerte-tva">{AVIS_DES_REMPLACEMENTS}</p>
-          <ul>{instantane.remplacements.map((r) => <li key={r.caractere}>{phraseDUnRemplacement(r)}</li>)}</ul>
-        </div>
+      {/* D'un exercice validé, chaque caractère remplacé se nomme avant le clic (EXPACD-Q2 (A)), sur les lignes qui partent dans
+          le fichier d'ACD (REVUE-Q2 (A)) ; Quadra et le TRA nomment les leurs. */}
+      {ouvert && instantane !== null && !estAPart(profil) && (
+        <CaracteresRemplaces brutValide={instantane.brutValide} partent={partentAcd} />
       )}
       {ouvert && instantane !== null && enLecture && (
         <div className="card carte-export-logiciel" aria-label="Export vers un logiciel comptable">
@@ -442,7 +455,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
 function ExportVersQuadra({ dossierId, nomDuFec, instantane, fec, pieces, choixDuLogiciel }: {
   dossierId: string
   nomDuFec: string
-  instantane: { contenu: string; numerotation: NumerotationFec }
+  instantane: FecDesProfils
   fec: () => { contenu: string; numerotation: NumerotationFec } | null
   pieces: readonly PieceDesJustificatifs[]
   choixDuLogiciel: ReactNode
@@ -453,6 +466,7 @@ function ExportVersQuadra({ dossierId, nomDuFec, instantane, fec, pieces, choixD
   const [longueur, setLongueur] = useState('')
   const [journaux, setJournaux] = useState<Record<string, string>>({})
   const [sansANouveaux, setSansANouveaux] = useState(false)
+  const partent = useMemo(() => lignesQuiPartent(sansANouveaux), [sansANouveaux])
   const [avecJustificatifs, setAvecJustificatifs] = useState(false)
   const [poids, setPoids] = useState<PoidsDesJustificatifs | PoidsInconnu>('a_mesurer')
   const [enCours, setEnCours] = useState(false)
@@ -518,6 +532,8 @@ function ExportVersQuadra({ dossierId, nomDuFec, instantane, fec, pieces, choixD
   }
 
   return (
+    <>
+    <CaracteresRemplaces brutValide={instantane.brutValide} partent={partent} />
     <div className="card carte-export-logiciel" aria-label="Export vers un logiciel comptable">
       <div className="field-row aligne-bas" style={{ flexWrap: 'wrap', gap: 12 }}>
         {choixDuLogiciel}
@@ -621,6 +637,7 @@ function ExportVersQuadra({ dossierId, nomDuFec, instantane, fec, pieces, choixD
       {erreur && <p className="error-text" role="alert">{erreur}</p>}
       {fait && <p className="muted" role="status">{fait}</p>}
     </div>
+    </>
   )
 }
 
@@ -632,7 +649,7 @@ function ExportVersQuadra({ dossierId, nomDuFec, instantane, fec, pieces, choixD
 function ExportVersTra({ dossierId, nomDuFec, instantane, fec, pieces, choixDuLogiciel }: {
   dossierId: string
   nomDuFec: string
-  instantane: { contenu: string; numerotation: NumerotationFec }
+  instantane: FecDesProfils
   fec: () => { contenu: string; numerotation: NumerotationFec } | null
   pieces: readonly PieceDesJustificatifs[]
   choixDuLogiciel: ReactNode
@@ -647,6 +664,7 @@ function ExportVersTra({ dossierId, nomDuFec, instantane, fec, pieces, choixDuLo
   const [numeroDePiece, setNumeroDePiece] = useState<NumeroDePieceTra | null>(null)
   const [journaux, setJournaux] = useState<Record<string, JournalTra>>({})
   const [sansANouveaux, setSansANouveaux] = useState(false)
+  const partent = useMemo(() => lignesQuiPartent(sansANouveaux), [sansANouveaux])
   const [modeDuChemin, setModeDuChemin] = useState<'nom_seul' | 'dossier' | null>(null)
   const [dossierDesJustificatifs, setDossierDesJustificatifs] = useState('')
   const [avecJustificatifs, setAvecJustificatifs] = useState(false)
@@ -725,6 +743,8 @@ function ExportVersTra({ dossierId, nomDuFec, instantane, fec, pieces, choixDuLo
   }
 
   return (
+    <>
+    <CaracteresRemplaces brutValide={instantane.brutValide} partent={partent} />
     <div className="card carte-export-logiciel" aria-label="Export vers un logiciel comptable">
       <div className="field-row aligne-bas" style={{ flexWrap: 'wrap', gap: 12 }}>
         {choixDuLogiciel}
@@ -901,6 +921,7 @@ function ExportVersTra({ dossierId, nomDuFec, instantane, fec, pieces, choixDuLo
       {erreur && <p className="error-text" role="alert">{erreur}</p>}
       {fait && <p className="muted" role="status">{fait}</p>}
     </div>
+    </>
   )
 }
 

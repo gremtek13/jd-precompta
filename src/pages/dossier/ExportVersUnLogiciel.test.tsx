@@ -178,6 +178,18 @@ describe('l’export vers un logiciel comptable, à l’écran', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/le caractère « ă » \(U\+0103\) n’existe pas en Windows-1252/)
   })
 
+  it('sans les à-nouveaux (REVUE-Q2 (A)) : un caractère d’une ligne AN seulement ne s’annonce plus', () => {
+    const an = ['AN', 'À-nouveaux', 'AN00001', '20260101', '512000', 'Banque', '', '', 'AN-1', '20260101', 'Reprise ă', '5,00', '0,00', '', '', '20260101', '', ''].join('\t')
+    const an2 = ['AN', 'À-nouveaux', 'AN00001', '20260101', '101000', 'Capital', '', '', 'AN-1', '20260101', 'Reprise ă', '0,00', '5,00', '', '', '20260101', '', ''].join('\t')
+    monter(`${FEC}\r\n${an}\r\n${an2}`, true)
+    expect(screen.getByRole('note', { name: 'Caractères remplacés' }).textContent).toContain('« ă » (U+0103) devient « a », 2 fois, dans l’écriture AN00001.')
+    const case_ = screen.getByRole('checkbox', { name: /Sans le journal des à-nouveaux/ }) as HTMLInputElement
+    if (!case_.checked) fireEvent.click(case_)
+    expect(screen.queryByRole('note', { name: 'Caractères remplacés' })).toBeNull()
+    fireEvent.click(case_)
+    expect(screen.getByRole('note', { name: 'Caractères remplacés' })).toBeDefined()
+  })
+
   it('deux journaux sous un même code (EXPACD-Q1 (A)) : accepté, la réunion dite avant le clic, un seul libellé dans le fichier', async () => {
     monter(FEC.replace(/^AC\tAchats\t(AC00002.*)$/gm, 'BQ\tBanque\t$1'))
     fireEvent.change(screen.getByRole('textbox', { name: 'Code du journal AC dans le logiciel' }), { target: { value: 'HA' } })
