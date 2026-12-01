@@ -1,4 +1,5 @@
 import type { FluxEcartes, IssueImport, PlanReception, SaisieConnexion } from './receptionPlateforme'
+import { avecLeFichierLaisse } from './orphelinDuDepot'
 
 // CE QUE LA FENÊTRE « PLATEFORME DU CLIENT » DIT (pages/dossier/PlateformeClientModal.tsx), à part de l'écran pour se
 // tester sans lui : ce qu'une saisie a de faux avant le clic, les écarts d'une recherche et le bilan d'un import, en
@@ -127,7 +128,8 @@ export function phraseDeLIssue(issue: IssueImport): string {
           + `(${issue.noteNonGardee}) : reportez-les dans sa fiche avant de la valider.`
         : `importée — à vérifier : ${issue.avertissements.join(' ')}`
     case 'deja_importee':
-      return 'déjà dans le dossier.'
+      // Ses fichiers déposés une seconde fois, que rien ne désigne, restés au stockage (DEPOT-CABINET-Q1) : dit, jamais tu.
+      return avecLeFichierLaisse('déjà dans le dossier.', issue.fichiersLaisses ?? null)
     case 'doublon':
       return 'son fichier est déjà au dossier : rien n’est importé une seconde fois.'
     case 'autre_entreprise':

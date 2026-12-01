@@ -8,7 +8,8 @@ import { chargerHashsExistants } from './importFichiers'
 import { enregistrerTexteOcr } from './texteOcr'
 import { enregistrerNoteInterne } from './notesInternes'
 import { montantsPourPiece, type MontantsPourPiece } from './tauxChange'
-import { retirerFichiers } from './stockage'
+import { refusRenduParLaBase, retirerEtVerifier } from './stockage'
+import { avecLeFichierLaisse, fichierLaisseAuCabinet } from './orphelinDuDepot'
 import {
   concordanceAvecLeDossier,
   confianceDeLaFacture,
@@ -333,7 +334,8 @@ export type IssueImport =
    * pourquoi elles ne sont pas sur la pièce. Absent quand tout s'est écrit.
    */
   | { statut: 'importee'; flux: FluxVu; pieceId: string; avertissements: string[]; noteNonGardee?: string }
-  | { statut: 'deja_importee'; flux: FluxVu }
+  /** `fichiersLaisses` : les fichiers de ce second dépôt, que rien ne désigne, n'ont pas pu être retirés (la phrase qui le dit). */
+  | { statut: 'deja_importee'; flux: FluxVu; fichiersLaisses?: string }
   /** Le même fichier est déjà au dossier (déposé à la main). */
   | { statut: 'doublon'; flux: FluxVu }
   /** La facture désigne une autre entreprise que le dossier. */
@@ -341,6 +343,14 @@ export type IssueImport =
   | { statut: 'echec'; flux: FluxVu; definitif: boolean; message: string }
   /** La connexion a changé, ou la plateforme refuse l'identité : la suite de l'import n'a pas de sens. */
   | { statut: 'interrompu'; flux: FluxVu; raison: 'perimee' | 'acces'; message: string }
+
+// LE RETRAIT DES FICHIERS DÉPOSÉS SE VÉRIFIE (DEPOT-CABINET-Q1 (A), 01/12/2026) : sur ce que le stockage rend retiré
+// (`retirerEtVerifier`, qui journalise le chemin resté et ne lève jamais). Rend la phrase de ce qui reste, nulle quand tout
+// est parti : une compensation dont on jette le résultat laisse l'orphelin qu'elle existe pour éviter, sans témoin.
+async function retirerLesDeposes(fichiers: string[], dossierId: string): Promise<string | null> {
+  const bilan = await retirerEtVerifier('pieces', fichiers, 'receptionPlateforme', dossierId)
+  return bilan.restes.length === 0 ? null : fichierLaisseAuCabinet('reste', bilan.restes.length)
+}
 
 /** Ce qui est traité pour de bon : le point de reprise peut dépasser ces factures. */
 export function estTermine(issue: IssueImport): boolean {
@@ -550,8 +560,12 @@ export async function importerFlux(ctx: ContexteImport, flux: FluxVu): Promise<I
   if (depotLisible && cheminLisible) {
     const { error: erreurLisible } = await supabase.storage.from('pieces').upload(cheminLisible, depotLisible.corps, { upsert: false })
     if (erreurLisible) {
-      await retirerFichiers('pieces', [chemin], 'receptionPlateforme', ctx.dossierId)
-      return { statut: 'echec', flux, definitif: false, message: messageErreur(erreurLisible, 'Sa version lisible n’a pas pu être déposée.') }
+      // Aucune ligne n'a été tentée : l'original ne désigne rien, il repart — et son retrait se vérifie.
+      const laisse = await retirerLesDeposes([chemin], ctx.dossierId)
+      return {
+        statut: 'echec', flux, definitif: false,
+        message: avecLeFichierLaisse(messageErreur(erreurLisible, 'Sa version lisible n’a pas pu être déposée.'), laisse),
+      }
     }
   }
 
@@ -575,12 +589,28 @@ export async function importerFlux(ctx: ContexteImport, flux: FluxVu): Promise<I
   }).select('id').single()
   const fichiers = cheminLisible ? [chemin, cheminLisible] : [chemin]
   if (error || !data) {
-    // Rien ne pointe sur les fichiers déposés : ils repartent, sinon ils resteraient orphelins jusqu'à la suppression du
-    // dossier entier.
-    await retirerFichiers('pieces', fichiers, 'receptionPlateforme', ctx.dossierId)
+    // LA RÈGLE DU DÉPÔT DU CLIENT (DEPOT-CABINET-Q1 (A), 01/12/2026 ; lib/depot.ts). Sur un REFUS que la base a rendu, rien
+    // ne pointe sur les fichiers déposés : ils repartent, sinon ils resteraient orphelins jusqu'à la suppression du dossier
+    // entier, et leur retrait se vérifie (`retirerLesDeposes`). Sans refus rendu — une coupure, une insertion acceptée dont
+    // la relecture est vide —, la pièce a peut-être été écrite : ses fichiers restent (retirés, elle ne désignerait plus
+    // rien), et l'issue dit qu'on ne sait pas ; la facture revient à la recherche suivante, qui la reconnaîtra si elle est là.
+    if (!refusRenduParLaBase(error)) {
+      console.error(`[receptionPlateforme] la base n'a pas rendu de refus : ${fichiers.join(', ')} non retiré(s), la pièce a peut-être été écrite`)
+      return {
+        statut: 'echec', flux, definitif: false,
+        message: avecLeFichierLaisse(messageErreur(error, 'La pièce n’a pas pu être enregistrée.'),
+          fichierLaisseAuCabinet('incertain', fichiers.length)),
+      }
+    }
+    const laisse = await retirerLesDeposes(fichiers, ctx.dossierId)
     const code = (error as { code?: unknown } | null)?.code
-    if (code === '23505' && /pieces_flux_unique/.test(messageErreur(error, ''))) return { statut: 'deja_importee', flux }
-    return { statut: 'echec', flux, definitif: false, message: messageErreur(error, 'La pièce n’a pas pu être enregistrée.') }
+    if (code === '23505' && /pieces_flux_unique/.test(messageErreur(error, ''))) {
+      return laisse === null ? { statut: 'deja_importee', flux } : { statut: 'deja_importee', flux, fichiersLaisses: laisse }
+    }
+    return {
+      statut: 'echec', flux, definitif: false,
+      message: avecLeFichierLaisse(messageErreur(error, 'La pièce n’a pas pu être enregistrée.'), laisse),
+    }
   }
   const pieceId = data.id as string
 
@@ -599,10 +629,10 @@ export async function importerFlux(ctx: ContexteImport, flux: FluxVu): Promise<I
       const raison = messageErreur(e, 'La note interne n’a pas pu être enregistrée.')
       const { data: retiree, error: erreurRetrait } = await supabase.from('pieces').delete().eq('id', pieceId).select('id').maybeSingle()
       if (!erreurRetrait && retiree) {
-        await retirerFichiers('pieces', fichiers, 'receptionPlateforme', ctx.dossierId)
+        const laisse = await retirerLesDeposes(fichiers, ctx.dossierId)
         return {
           statut: 'echec', flux, definitif: false,
-          message: `Ses remarques n’ont pas pu être gardées dans sa note interne (${raison}) : elle n’est pas importée.`,
+          message: avecLeFichierLaisse(`Ses remarques n’ont pas pu être gardées dans sa note interne (${raison}) : elle n’est pas importée.`, laisse),
         }
       }
       noteNonGardee = raison

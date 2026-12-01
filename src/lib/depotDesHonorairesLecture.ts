@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
-import { retirerFichiers } from './stockage'
+import { refusRenduParLaBase, retirerEtVerifier } from './stockage'
+import { avecLeFichierLaisse, fichierLaisseAuCabinet } from './orphelinDuDepot'
 import { preparerContenu } from './bornesStockage'
 import { empreinteSha256 } from './logoDesFactures'
 import { DEPOT_DES_HONORAIRES_PREVU, cheminDuDepot, type DepotLu } from './depotDesHonoraires'
@@ -83,7 +84,17 @@ export async function deposerChezLeClient(p: {
   numeroDeLOrigine: string | null
   dossierClientId: string
 }): Promise<IssueDuDepot> {
+  // DEPOT-CABINET-Q1 (A), 01/12/2026 — la règle du dépôt du client (lib/depot.ts) : le fichier déposé ne se retire que tant
+  // qu'aucune pièce ne peut le désigner — avant l'appel de la fonction, ou sur un REFUS qu'elle a rendu
+  // (`refusRenduParLaBase`) ; une coupure pendant l'appel laisse la pièce peut-être écrite chez le client, et la retirer
+  // laisserait une pièce sans fichier. Le retrait se vérifie (`retirerEtVerifier`), et l'échec dit le fichier resté.
   let chemin: string | null = null
+  let fonctionAppelee = false
+  const retirerLeDepose = async (contexte: string): Promise<string | null> => {
+    if (chemin === null) return null
+    const bilan = await retirerEtVerifier('pieces', [chemin], contexte, p.dossierClientId)
+    return bilan.restes.length === 0 ? null : fichierLaisseAuCabinet('reste', 1)
+  }
   try {
     const lignes = await lireTout<FactureLigne>((debut, fin) => supabase.from('facture_lignes').select('*', { count: 'exact' })
       .eq('facture_id', p.facture.id).order('ordre').order('id').range(debut, fin))
@@ -103,17 +114,27 @@ export async function deposerChezLeClient(p: {
       chemin = null
       return { ok: false, message: messageErreur(envoi.error, 'le PDF n’a pas pu être déposé dans le dossier du client') }
     }
+    fonctionAppelee = true
     const { data, error } = await supabase.rpc('deposer_honoraires_chez_le_client', {
       p_dossier_id: p.dossierId, p_facture_id: p.facture.id, p_chemin: chemin, p_empreinte: empreinte,
     })
     if (error || typeof data !== 'string') {
-      await retirerFichiers('pieces', [chemin], 'dépôt des honoraires refusé', p.dossierClientId)
-      return { ok: false, message: messageErreur(error, 'la base n’a pas rendu la pièce déposée') }
+      const message = messageErreur(error, 'la base n’a pas rendu la pièce déposée')
+      if (!refusRenduParLaBase(error)) {
+        console.error(`[dépôt des honoraires] la base n'a pas rendu de refus : le fichier ${chemin} n'est pas retiré, la pièce a peut-être été écrite`)
+        return { ok: false, message: avecLeFichierLaisse(message, fichierLaisseAuCabinet('incertain', 1)) }
+      }
+      return { ok: false, message: avecLeFichierLaisse(message, await retirerLeDepose('dépôt des honoraires refusé')) }
     }
     return { ok: true, pieceId: data }
   } catch (e) {
-    if (chemin !== null) await retirerFichiers('pieces', [chemin], 'dépôt des honoraires interrompu', p.dossierClientId)
-    return { ok: false, message: messageErreur(e, 'le dépôt chez le client a échoué') }
+    const message = messageErreur(e, 'le dépôt chez le client a échoué')
+    if (chemin === null) return { ok: false, message }
+    if (fonctionAppelee) {
+      console.error(`[dépôt des honoraires] interrompu pendant l'enregistrement : le fichier ${chemin} n'est pas retiré, la pièce a peut-être été écrite`)
+      return { ok: false, message: avecLeFichierLaisse(message, fichierLaisseAuCabinet('incertain', 1)) }
+    }
+    return { ok: false, message: avecLeFichierLaisse(message, await retirerLeDepose('dépôt des honoraires interrompu')) }
   }
 }
 

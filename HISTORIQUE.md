@@ -56429,3 +56429,21 @@ seconde application et corps muté refusés, retour (signature de 275), réappli
 · 0 faute connue · 103 prouvés (avant : 1 · 102 ; la faute connue au marqueur `ODA-Q1` du corps ; `forfaits_relies(p_autre_lettre)`,
 274, pourvue de sa cible : l'essai était « 1 sans cible ») ; `abandonTransmission.sql` 13/13, `ventesClient.sql` 90/90 dans les deux
 états, trois mutations vues ; `rls.sql` identique ; leurre SÛR ; inventaire 3 640 `98e0feea…` inchangé. Aucune sœur dans la famille.
+### 01/12/2026 — VALSEL-Q1 ET DEPOT-CABINET-Q1 : LA PIÈCE SANS CATÉGORIE NOMMÉE, LE DÉPÔT DU CABINET SOUS LA RÈGLE DU CLIENT
+
+(Agent dev ; sans migration ; tranchées en autonomie sur la recommandation (A), à la demande du cabinet du 30/11/2026.) **VALSEL-Q1** :
+« Valider la sélection » nomme dans sa confirmation, la première de ses raisons, une pièce qui partirait sans catégorie (« sans
+catégorie : elle n'entre ni dans la 2035 ni au FEC »), sans rien écarter ni bloquer, par la règle même du point de la Vue d'ensemble,
+sortie de `piecesValideesSansCategorie` en `sansCategorieQuiCompte` (lib/controles.ts) : ni la facture d'un bien du registre, ni
+l'exemplaire d'une facture source. Justificatifs lisait déjà les biens (`lirePiecesFigees`, qui rend désormais `piecesDesBiens`, nul
+sur une lecture partielle) et les factures sources (`sourcesDuPont`) ; non lues en entier, la pièce est nommée et la phrase dit
+l'exception non écartée (un dossier non basculé n'a aucune source, `AUCUNE_FACTURE_SOURCE`). Le parcours du banc accepte déjà les
+fenêtres ; il exige désormais que la confirmation la nomme (non rejoué ici). **DEPOT-CABINET-Q1** : l'import d'un dossier et
+« Ajouter des documents » (`importFichiers.ts`), la réception par la plateforme (`receptionPlateforme.ts`) et le dépôt des honoraires
+(`depotDesHonorairesLecture.ts`) retiraient le fichier sur toute erreur, coupure comprise (une pièce peut-être écrite perdait son
+fichier), sans vérifier le retrait : désormais sur un refus rendu seulement (`refusRenduParLaBase`), par `retirerEtVerifier`, l'échec
+disant le fichier resté ou l'issue incertaine (`fichierLaisseAuCabinet`, `avecLeFichierLaisse`, lib/orphelinDuDepot.ts) ; une facture
+déjà reçue dont les fichiers restent le dit (`fichiersLaisses`). Tests rouges avant (5), verts après. **Restent, décrits, non
+modifiés** : `receive-email` (retrait sur toute `insertError`, non vérifié) et `plateforme-agreee` (`recevoir_achat` : sur
+`erreurPiece || !piece`, non vérifié) — à la session, avec leur déploiement ; `procesVerbalEcriture.ts` (retrait sur toute erreur de
+`joindre_document_affectation`) ; `FichePiece` et `CotisationsTab` retirent déjà sur un refus seul, sans vérifier ni dire.

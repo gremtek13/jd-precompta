@@ -1,3 +1,5 @@
+import { sansCategorieQuiCompte } from './controles'
+import type { FacturesSources } from './facturesSources'
 import { formatMoney } from './format'
 import { validationEnLot, type JugeDeLaValidation, type ValidationEnLot } from './lotsDeLaJumelleInversee'
 import type { PiecePourDoublon } from './doublonsProbables'
@@ -17,14 +19,44 @@ import type { Piece } from './types'
 //     CONFIRMATION, qui la nomme : rien de ce qui part n'est tu. Annuler ne valide rien.
 // Ce qui ne mérite aucun regard part comme hier, sans confirmation. Une pièce déjà validée ne change pas d'état : elle ne se
 // signale pas.
+//
+// LA PIÈCE SANS CATÉGORIE (VALSEL-Q1 (A), 01/12/2026, tranchée en autonomie sur la recommandation, à la demande du cabinet du
+// 30/11/2026). Elle partait sans un mot, et la Vue d'ensemble la disait aussitôt en ERREUR (« validée sans catégorie —
+// invisibles en compta »). La confirmation la nomme désormais, la première de ses raisons, sans rien écarter ni bloquer : par
+// la règle même du point (`sansCategorieQuiCompte`, lib/controles.ts), exceptions comprises — un bien immobilisé, l'exemplaire
+// d'une facture source. Ces exceptions se lisent (les biens du registre, les factures sources) ; non lues en entier, l'écran
+// tombe du côté qui NOMME, et la phrase dit l'exception qu'il n'a pas pu écarter : rien de ce qu'elle affirme n'est faux.
 
 /** La raison d'une pièce écartée faute de montant : la validation en lot ne compte que ce qui a été lu. */
 export const RAISON_SANS_MONTANT = 'aucun montant lu : elle se valide dans sa fiche, une fois son montant saisi.'
 
 export interface PieceASignaler<P> {
   piece: P
-  /** Ce qui mérite un regard, dans l'ordre : la date, la confiance, le doublon probable. */
+  /** Ce qui mérite un regard, dans l'ordre : la catégorie, la date, la confiance, le doublon probable. */
   motifs: string[]
+}
+
+/**
+ * Les exceptions du point « validée sans catégorie », lues par l'écran. Nulle : pas lue en entier — la pièce est nommée, et la
+ * phrase dit l'exception qui n'a pas pu être écartée. `piecesDesBiens` : les pièces qui justifient un bien du registre ;
+ * `sources` : les factures sources de leur vente (lib/facturesSources.ts).
+ */
+export interface ExceptionsDeLaCategorie {
+  piecesDesBiens: ReadonlySet<string> | null
+  sources: FacturesSources | null
+}
+
+/** Le mot de la confirmation pour une pièce sans catégorie. */
+export const MOTIF_SANS_CATEGORIE = 'sans catégorie : elle n’entre ni dans la 2035 ni au FEC'
+
+const AUCUNE: ReadonlySet<string> = new Set()
+
+function motifSansCategorie(exceptions: ExceptionsDeLaCategorie): string {
+  const inconnues = [
+    exceptions.piecesDesBiens === null ? 'justifie un bien du registre, qui n’a pas été lu en entier' : null,
+    exceptions.sources === null ? 'est l’exemplaire d’une facture source, les ventes n’ayant pas été lues en entier' : null,
+  ].filter((x): x is string => x !== null)
+  return inconnues.length === 0 ? MOTIF_SANS_CATEGORIE : `${MOTIF_SANS_CATEGORIE}, sauf si elle ${inconnues.join(', ou si elle ')}`
 }
 
 export interface SelectionDeLaValidation<P> extends ValidationEnLot<P> {
@@ -35,16 +67,22 @@ export interface SelectionDeLaValidation<P> extends ValidationEnLot<P> {
 /**
  * La sélection telle que « Valider la sélection » l'enverra. `selection` : les pièces sélectionnées, lues, dans l'ordre de la
  * sélection ; `juge` : la garde G3 (lib/lotsDeLaJumelleInversee.ts) ; `doublons` : pour chaque pièce, les autres pièces qui la
- * doublent probablement (lib/doublonsProbables.ts, `parPiece`). Rien n'a de valeur par défaut.
+ * doublent probablement (lib/doublonsProbables.ts, `parPiece`) ; `exceptions` : ce qui exempte une pièce sans catégorie du point
+ * de la Vue d'ensemble. Rien n'a de valeur par défaut.
  */
 export function selectionDeLaValidation<P extends Piece>(
   selection: readonly P[], juge: JugeDeLaValidation, doublons: ReadonlyMap<string, readonly PiecePourDoublon[]>,
+  exceptions: ExceptionsDeLaCategorie,
 ): SelectionDeLaValidation<P> {
   const sansMontant = selection.filter((p) => p.montant_ttc == null)
   const lot = validationEnLot(selection.filter((p) => p.montant_ttc != null), juge)
   const aSignaler = lot.aValider.flatMap((piece) => {
     if (piece.statut !== 'a_valider') return []
     const motifs: string[] = []
+    // Les exceptions non lues valent « aucune » : la pièce est nommée, la phrase disant ce qui n'a pas pu être écarté.
+    if (sansCategorieQuiCompte(piece, exceptions.piecesDesBiens ?? AUCUNE, exceptions.sources ?? AUCUNE)) {
+      motifs.push(motifSansCategorie(exceptions))
+    }
     if (!piece.date_piece) motifs.push('sans date : elle n’entre dans aucun exercice tant qu’elle n’en a pas')
     if (piece.confiance === 'basse') motifs.push(`confiance basse de la lecture (${formatMoney(piece.montant_ttc)}) : un champ est peut-être faux`)
     const autres = doublons.get(piece.id) ?? []

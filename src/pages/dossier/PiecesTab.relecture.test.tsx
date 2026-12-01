@@ -129,12 +129,13 @@ afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 describe('D7 — « Valider la sélection » dit ce qui part, et ce qui ne part pas', () => {
   // Quatre pièces déposées pour la répétition : une lue entière ; une dont la lecture n'a rendu aucune date ; une de confiance
-  // basse ; une dont la lecture a échoué (aucun montant). Quatre fournisseurs distincts.
+  // basse ; une dont la lecture a échoué (aucun montant). Quatre fournisseurs distincts, chacun catégorisé : la pièce sans
+  // catégorie a son test (VALSEL-Q1, PiecesTab.validationEnLot.test.tsx).
   const QUATRE = [
-    piece({ id: 'lue', tiers: 'ALPHA' }),
-    piece({ id: 'sans-date', date_piece: null, tiers: 'BRAVO' }),
-    piece({ id: 'basse', confiance: 'basse', montant_ttc: 4120, tiers: 'CHARLIE' }),
-    piece({ id: 'sans-montant', montant_ttc: null, confiance: null, tiers: 'DELTA' }),
+    piece({ id: 'lue', tiers: 'ALPHA', categorie_id: 'cat-1' }),
+    piece({ id: 'sans-date', date_piece: null, tiers: 'BRAVO', categorie_id: 'cat-1' }),
+    piece({ id: 'basse', confiance: 'basse', montant_ttc: 4120, tiers: 'CHARLIE', categorie_id: 'cat-1' }),
+    piece({ id: 'sans-montant', montant_ttc: null, confiance: null, tiers: 'DELTA', categorie_id: 'cat-1' }),
   ]
   beforeEach(() => { faux.parTable = { pieces: QUATRE.map((p) => ({ ...p })) as unknown as Record<string, unknown>[] } })
 

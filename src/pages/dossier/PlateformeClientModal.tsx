@@ -321,9 +321,10 @@ export default function PlateformeClientModal(props: Props) {
   })
 
   const compte = bilan ? compteDesIssues(bilan.issues) : null
-  // Le détail ne redit ni l'interruption, dite à part, ni ce qui était déjà au dossier, compté au-dessus.
+  // Le détail ne redit ni l'interruption, dite à part, ni ce qui était déjà au dossier, compté au-dessus — sauf quand les
+  // fichiers de ce second dépôt n'ont pas pu être retirés (DEPOT-CABINET-Q1) : cela se dit.
   const aSignaler = bilan
-    ? bilan.issues.filter((i) => i.statut !== 'interrompu' && i.statut !== 'deja_importee' &&
+    ? bilan.issues.filter((i) => i.statut !== 'interrompu' && (i.statut !== 'deja_importee' || i.fichiersLaisses !== undefined) &&
       (i.statut !== 'importee' || i.avertissements.length > 0))
     : []
 

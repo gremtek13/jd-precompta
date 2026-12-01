@@ -7,10 +7,12 @@ const etat = {
   pieces: { data: [] as { storage_hash: string | null }[], error: null as { message: string } | null },
   documents: { data: [] as { storage_hash: string | null }[], error: null as { message: string } | null },
   uploadError: null as { message: string } | null,
-  insertError: null as { message: string } | null,
+  insertError: null as { message: string; code?: string } | null,
   // Le retrait de compensation échoue lui aussi : le fichier reste en place, et il faut que ça
   // se dise — rien ne recharge le stockage, donc personne ne le verrait autrement.
   removeError: null as { message: string } | null,
+  // Le stockage répond sans erreur mais ne rend rien retiré (une policy qui ne l'ouvre pas) : le retrait n'a pas eu lieu.
+  removeMuet: false,
   extraction: null as Record<string, unknown> | null,
   extractionLeve: false,
   extractionBordereau: false,
@@ -87,7 +89,9 @@ vi.mock('./supabase', () => {
           },
           remove: (chemins: string[]) => {
             journal.push({ action: 'remove', cible: chemins.join(',') })
-            return Promise.resolve({ error: etat.removeError })
+            // Le stockage rend les objets qu'il a retirés, sous leur nom entier ; rien quand il refuse ou ne voit rien.
+            const data = etat.removeError || etat.removeMuet ? [] : chemins.map((name) => ({ name }))
+            return Promise.resolve({ data: etat.removeError ? null : data, error: etat.removeError })
           },
         }),
       },
@@ -124,6 +128,7 @@ beforeEach(() => {
   etat.uploadError = null
   etat.insertError = null
   etat.removeError = null
+  etat.removeMuet = false
   etat.extraction = { classification: 'facture', date_piece: '2026-03-10', tiers: 'EDF', montant_ttc: 120, confiance: 'haute' }
   etat.extractionLeve = false
   etat.extractionBordereau = false
@@ -275,24 +280,52 @@ describe('importerFichierDossier', () => {
     expect(journal).toEqual([])
   })
 
-  it('retire le fichier du stockage quand l’insertion échoue', async () => {
-    // Sans ce nettoyage, un import interrompu laissait des fichiers que plus rien ne référence,
-    // jusqu'à la suppression du dossier entier.
-    etat.insertError = { message: 'permission denied' }
+  // DEPOT-CABINET-Q1 (A), 01/12/2026 : la règle du dépôt du client (lib/depot.ts). Le fichier ne se retire que sur un REFUS
+  // que la base a rendu, le retrait se vérifie sur ce que le stockage rend, et l'erreur dit le fichier resté ou l'issue
+  // incertaine. Sans cela, un import interrompu laissait des fichiers que plus rien ne référence — ou, sur une coupure, une
+  // pièce peut-être écrite dont le fichier aurait été retiré.
+  it('retire le fichier quand la base REFUSE la ligne ; le retrait vérifié, l’erreur est celle de l’insertion', async () => {
+    etat.insertError = { message: 'permission denied', code: '42501' }
     await expect(importer('facture.pdf')).rejects.toMatchObject({ message: 'permission denied' })
     expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces', 'remove'])
+  })
+
+  it('une coupure (aucun refus rendu) ne retire rien : la pièce a pu être écrite, et l’erreur le dit', async () => {
+    etat.insertError = { message: 'Failed to fetch', code: '' }
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await expect(importer('facture.pdf')).rejects.toMatchObject({
+        message: 'Failed to fetch ; faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré',
+      })
+      expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces'])
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
+  it('un retrait que le stockage ne rend pas fait se dit : le fichier reste, l’erreur le nomme', async () => {
+    etat.insertError = { message: 'permission denied', code: '42501' }
+    etat.removeMuet = true
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await expect(importer('facture.pdf')).rejects.toMatchObject({
+        message: 'permission denied ; le fichier envoyé n’a pas pu être retiré : il reste dans le dossier, sans pièce ni document qui le désigne',
+      })
+    } finally {
+      console_.mockRestore()
+    }
   })
 
   it('journalise le fichier resté ORPHELIN quand le retrait échoue lui aussi', async () => {
     // Le retrait est une COMPENSATION : s'il rate en silence, il laisse exactement l'orphelin qu'il
     // existe pour éviter. Rien ne recharge le STOCKAGE — aucun écran ne le relit jamais — donc le
-    // journal est la seule trace possible ; et chaque nouvel essai en déposerait un de plus, le
+    // journal et l'erreur dite sont les seules traces possibles ; et chaque nouvel essai en déposerait un de plus, le
     // chemin portant un horodatage.
-    etat.insertError = { message: 'permission denied' }
+    etat.insertError = { message: 'permission denied', code: '42501' }
     etat.removeError = { message: 'objet verrouillé' } as never
     const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      await expect(importer('facture.pdf')).rejects.toMatchObject({ message: 'permission denied' })
+      await expect(importer('facture.pdf')).rejects.toMatchObject({ message: expect.stringMatching(/^permission denied ; le fichier envoyé n’a pas pu être retiré/) })
       const dit = console_.mock.calls.map((c) => String(c[0]))
       expect(dit.some((m) => m.includes('ORPHELIN'))).toBe(true)
       // Le CHEMIN, pas seulement « ça a raté » : sans lui, le signalement ne désigne aucun fichier.
@@ -307,7 +340,7 @@ describe('importerFichierDossier', () => {
     // Elle était ajoutée avant l'envoi : un fichier dont l'import venait d'échouer était ensuite
     // annoncé « déjà présent », et n'était jamais réimporté.
     const hashs = new Set<string>()
-    etat.insertError = { message: 'permission denied' }
+    etat.insertError = { message: 'permission denied', code: '42501' }
     await expect(importer('facture.pdf', hashs)).rejects.toThrow()
     expect(hashs.size).toBe(0)
 

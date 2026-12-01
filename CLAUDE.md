@@ -277,7 +277,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   ni segment `.`/`..`), gardé par le scanner `cheminsDuStockage.test.ts` ; la contrainte en base est en production depuis
   le 17/11/2026 (238, `chemin_dans_son_dossier`, par l'outil) → « LE CHEMIN D'UNE LIGNE VÉRIFIÉ PAR CHAQUE
   LECTEUR DU CABINET », « CFCS-Q1 : LE CHEMIN D'UN FICHIER DANS SON DOSSIER, EN BASE ». Le dépôt du client dit le fichier resté ;
-  le retrait de son orphelin, préparé, à coller (DEPOT-CLIENT-Q1 (A)) → « DEPOT-CLIENT-Q1 ».
+  le retrait de son orphelin, préparé, à coller (DEPOT-CLIENT-Q1 (A)) → « DEPOT-CLIENT-Q1 ». Le dépôt du cabinet suit la même règle
+  (import, « Ajouter des documents », réception par la plateforme, honoraires : retrait sur un refus rendu seulement, vérifié, dit ;
+  `fichierLaisseAuCabinet`, DEPOT-CABINET-Q1 (A)) → « VALSEL-Q1 ET DEPOT-CABINET-Q1 ».
 - **Une table que le CLIENT écrit** liste ses droits un par un (`piece_commentaires`) ; une parole datée ne se réécrit
   pas (aucune policy `UPDATE`).
 - **Ni une pièce ni un document ne change de dossier, pour tout auteur** (SECU4-Q2 (B), en production depuis le 28/11/2026, 263, par
@@ -1514,7 +1516,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   de tout), l'une au moins non réglée — en attention dans Justificatifs, les fiches, la Vue d'ensemble, Clôture et
   avant la validation, jamais bloquant. Une date déduite plafonne la confiance à « moyenne » aux quatre chemins du dépôt
   (`lib/dateDeduite.ts`, copié dans `receive-email`, PIECES-Q1 (A), sans trace gardée) ; « Valider la sélection » compte ce qui part et nomme avant
-  le clic ce qu'elle écarte ou ce qui mérite un regard (`lib/validationDeLaSelection.ts`) → « RELECTURE : UNE ANNÉE DE
+  le clic ce qu'elle écarte ou ce qui mérite un regard, une pièce sans catégorie comprise, par la règle du point de la Vue
+  d'ensemble (`sansCategorieQuiCompte`, VALSEL-Q1 (A)) (`lib/validationDeLaSelection.ts`) → « RELECTURE : UNE ANNÉE DE
   PIÈCES, DU DÉPÔT À LA 2035 (MVP-D6) », « LES PIÈCES : LE DOUBLON PROBABLE, LA DATE DÉDUITE, LA VALIDATION EN LOT QUI
   DIT TOUT (PIECES-Q1, PIECES-Q2, D7) ».
 - **Une facture se reconnaît à son titre** (`lib/titreDeFacture.ts`, copié dans `extract-piece`, PIECES-Q3) : une des
