@@ -56520,3 +56520,25 @@ classés ; l'écran les lit tous, et un mouvement réservé non classé ne s'y d
 mais « à traiter » et « lever ce qui la retient » (`src/test/repetitionTiree.ts`). **Fiché (REPBASE-Q1)** : les comptes et postes des catégories communes ne sont pas dans l'export ;
 une base rebâtie a les catégories de la graine, sans compte et sous d'autres identifiants, et la restauration d'un dossier y
 ajoute les siennes en double (l'identité d'une ligne partagée est sa clé).
+
+### 01/12/2026 — LA RÉPÉTITION D'UNE ANNÉE, EN BASE : LES ÉCRITURES LIBRES, UN DOSSIER ASSUJETTI, LES RÈGLES ET LE LOT, UN SECOND COMPTE
+
+(Agent architecte ; une copie de `replique_276`, supprimée ; rien en production, aucune migration.) `enBase.mts` joue en plus,
+sauf `--sans-libres`, trois écritures libres composées par `lib/ecritureLibre.ts` (sous un poste, rattachée au 408 avec son
+extourne, hors de la 2035) et passées par `enregistrer_ecriture_libre`, quatre saisies que le module refuse (banque,
+déséquilibre, poste sur le bilan, avant l'ouverture), puis après la validation une saisie dans l'exercice figé et la
+contre-passation d'une écriture figée, deux fois : **chaque refus de l'écran est celui de la base, au même code** ; la 2035 bouge
+de la seule ligne sous un poste, la hors-2035 se dit en attention ; le FEC de la demande (sorte `libre`, « EL2025-000n ») = le FEC
+relu des colonnes figées, à l'octet ; la sauvegarde et la restauration portent la contre-passation (graines 20251 et 7).
+`assujettiEnBase.mts` (`lancer.mjs --assujetti`) : un BNC redevable, trimestriel, en trésorerie — seize pièces avec TVA
+« associées », les recettes du relevé à 20 % (une à l'unité et sa règle, puis le lot des règles par `planAffectationParRegles`,
+`envoisDuLot`, `affecter_mouvements_bancaires`), « Ignorer », « Toujours ignorer » (la règle, les mouvements reconnus, puis un
+import qui la suit), « Générer », quatre CA3 de `calculerCa3` enregistrées avec leur liquidation, trois paiements rapprochés,
+`valider_exercice`, puis un 512 propre et un virement entre comptes : **tout est accepté**, la concordance 2035 / écritures tient
+(arrondis de liquidation au 658 / 758 compris), le 44571 et le 44566 soldés au 31/12, le 44551 du dernier trimestre reporté, le
+FEC relu égal ; les refus de l'enregistrement (période qui chevauche, période en cours), d'une recette sans taux et d'un 512 propre
+depuis l'exercice validé sont dits avant le clic. **Aucun défaut.** Vu : la contre-passation « sous les postes d'origine » rend
+négative la case de l'exercice ouvert, ce que la validation de cet exercice dit, pas le formulaire (REPBASE2-Q1) ;
+`affecter_mouvement_bancaire` accepte un mouvement ignoré (il remplace, comme « Réaffecter ») quand `rapprocher_cotisation` le
+refuse — l'écran n'offre que « Remettre à traiter », rien à corriger. Non joué : le lot d'un dossier basculé (ses candidats de
+la vente), le paiement de TVA daté dans sa période.
