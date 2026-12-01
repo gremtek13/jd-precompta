@@ -281,7 +281,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   ni segment `.`/`..`), gardé par le scanner `cheminsDuStockage.test.ts` ; la contrainte en base est en production depuis
   le 17/11/2026 (238, `chemin_dans_son_dossier`, par l'outil) → « LE CHEMIN D'UNE LIGNE VÉRIFIÉ PAR CHAQUE
   LECTEUR DU CABINET », « CFCS-Q1 : LE CHEMIN D'UN FICHIER DANS SON DOSSIER, EN BASE ». Le dépôt du client dit le fichier resté ;
-  le retrait de son orphelin, préparé, à coller (DEPOT-CLIENT-Q1 (A)) → « DEPOT-CLIENT-Q1 ». Le dépôt du cabinet suit la même règle
+  le retrait de son orphelin (DEPOT-CLIENT-Q1 (A), `orphelin_du_depot_du_client`) en production depuis le 01/12/2026 (276,
+  collée) → « DEPOT-CLIENT-Q1 », « DEPOT-CLIENT-Q1 EN PRODUCTION (276) ». Le dépôt du cabinet suit la même règle
   (import, « Ajouter des documents », réception par la plateforme, honoraires : retrait sur un refus rendu seulement, vérifié, dit ;
   `fichierLaisseAuCabinet`, DEPOT-CABINET-Q1 (A)) → « VALSEL-Q1 ET DEPOT-CABINET-Q1 ».
 - **Une table que le CLIENT écrit** liste ses droits un par un (`piece_commentaires`) ; une parole datée ne se réécrit

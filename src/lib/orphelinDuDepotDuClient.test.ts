@@ -8,8 +8,10 @@ import { cheminDuDepotDuClient } from './orphelinDuDepot'
 import { cheminDuProcesVerbal } from './procesVerbalDAffectation'
 
 // LE CLIENT RETIRE LE FICHIER QU'IL VIENT DE DÉPOSER, QUAND AUCUNE LIGNE NE LE DÉSIGNE (DEPOT-CLIENT-Q1 (A), tranchée par le
-// cabinet le 01/12/2026 ; la migration `orphelin_du_depot_du_client`, PRÉPARÉE, pas appliquée : elle élargit un droit du
-// client). Ce test confronte son texte — préparé, ou rangé dans l'export le jour de son collage — à ce qui l'entoure, sans base :
+// cabinet le 01/12/2026 ; la migration `orphelin_du_depot_du_client`, qui élargit un droit du client, collée par le cabinet le
+// même jour sur DEPOT-CLIENT-migration (A) : en production depuis le 01/12/2026, 276, rangée dans l'export sous sa version
+// `20261201143000`, texte inchangé). Ce test confronte son texte à ce qui l'entoure, sans base :
+//   - elle vit dans l'export, une seule fois, sous la version et l'empreinte que la ligne d'historique de la production porte ;
 //   - la FORME que sa policy ouvre au retrait est celle que le dépôt du client compose (`cheminDuDepotDuClient`, lib/depot.ts),
 //     pour tout nom de fichier, et aucune autre forme de chemin de l'application ne s'y range par erreur ;
 //   - le prédicat que sa garde de fin attend, tel que le catalogue le rend, est celui que son retour, le bloc PF et le bloc OD de
@@ -55,6 +57,17 @@ function texteDeLaForme(): string {
 const formeDeLaPolicy = () => new RegExp(texteDeLaForme())
 
 const DOSSIER = 'de90a000-0000-4000-8000-0000000000a1'
+
+describe('la migration en production (276, collée le 01/12/2026)', () => {
+  it('vit dans l’export, hors des préparées, sous sa version et l’empreinte de sa ligne d’historique', () => {
+    const { chemin, texte } = laMigration()
+    expect(chemin.endsWith(`supabase/schema/20261201143000_${NOM}.sql`), chemin).toBe(true)
+    expect(fichiersPrepares().filter((f) => f.chemin.includes(NOM))).toEqual([])
+    // L'historique garde le texte sans son saut de ligne final : son empreinte relevée en production par la session.
+    expect(texte.endsWith(';\n')).toBe(true)
+    expect(md5(texte.slice(0, -1))).toBe('46c486527eadd227f74d7e836e22f338')
+  })
+})
 
 describe('la forme que la policy du déposant ouvre au retrait', () => {
   const forme = formeDeLaPolicy()
