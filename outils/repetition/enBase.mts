@@ -18,7 +18,12 @@
 // (2) les préalables de l'écran (lib/prealablesValidation.ts) et la réponse de `valider_exercice` concordent ; (3) le FEC
 // relu des colonnes figées = le FEC composé avant la validation (ValidDate mise à part), l'empreinte vérifiée par
 // `verifier_exercice_valide`, les tables figées refusant 2025 et acceptant 2026 ; (4) l'ouverture de 2026 = la clôture de
-// 2025, 512 compris ; (6) le temps de `valider_exercice`. La sauvegarde et la restauration (5) ne sont pas jouées ici.
+// 2025, 512 compris ; (5) la sauvegarde, la suppression et la restauration (`--sans-restauration` les saute) ; (6) le temps
+// de `valider_exercice`. Et, sauf `--sans-libres` (10L, 12L) : trois écritures libres de l'expert-comptable composées par
+// lib/ecritureLibre.ts et passées par `enregistrer_ecriture_libre` — sous un poste, rattachée avec son extourne, hors de la
+// 2035 —, quatre saisies que le module refuse confrontées aux refus de la base, la 2035 et le FEC avec elles, la validation,
+// puis la contre-passation d'une écriture figée (`contre_passer_ecriture_libre`) et ses refus. Le dossier assujetti à la
+// TVA, les règles et le lot de l'onglet Banque, « Ignorer », un second compte : `--assujetti` (assujettiEnBase.mts).
 // Le récit : HISTORIQUE.md, « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
 
 import { spawnSync } from 'node:child_process'
@@ -65,9 +70,17 @@ import { concordance2035 } from '../../src/lib/concordance2035'
 import { prealablesDeValidation } from '../../src/lib/prealablesValidation'
 import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
-import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
+import { ECRITURES_LIBRES_ABSENTES, type EcrituresLibresDesExports, type EcritureLibreDeLEtat } from '../../src/lib/ecrituresLibresDesExports'
+import {
+  composerEcrituresLibres, ecritureLibrePourLaBase, propositionDeLaRegle, refusDeLEcritureLibre, type ContexteDEcritureLibre, type SaisieDEcritureLibre,
+} from '../../src/lib/ecritureLibre'
+import { colonnesDesEcrituresLibres, ecritureLibreDeLaLigne, ecrituresLibresPourLesMoteurs } from '../../src/lib/ecrituresLibresVue'
+import {
+  composerLaContrePassation, contrePassationPourLaBase, refusDeLaContrePassation, saisieProposeeDeLaContrePassation,
+} from '../../src/lib/contrePassationDesEcrituresLibres'
 import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec, numerotationValidee } from '../../src/lib/fec'
 import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
+import { aujourdHuiAParis } from '../../src/lib/format'
 import { estLignePartagee, planExportDossier, planReinsertion } from '../../src/lib/sauvegarde'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -367,6 +380,8 @@ interface Lu {
   factures: FactureDesEcritures[]; lignesDeFacture: LigneDeFacture[]; encaissements: EncaissementDesEcritures[]; parts: PartVendue[]
   emprunts: EmpruntLu[]; controles: ControleReleveBancaire[]; comptes: CompteDuReleve[]; exercices: ExerciceValide[]
   soldesReportes: { compte: string; sens: 'debit' | 'credit'; montant: number; date: string }[]
+  /** Les écritures libres lues comme l'onglet les lit (`ecritureLibreDeLaLigne`), puis passées aux moteurs. */
+  libres: EcritureLibreDeLEtat[]; ecrituresLibres: EcrituresLibresDesExports
 }
 function lire(): Lu {
   const t = (table: string, filtre = `dossier_id = '${DOSSIER}'`, ordre = 'id') => `'${table}', (select coalesce(json_agg(x order by ${ordre}), '[]') from ${table} x where ${filtre})`
@@ -376,8 +391,13 @@ function lire(): Lu {
     t('factures_emises'), t('facture_lignes', `facture_id in (select id from factures_emises where dossier_id = '${DOSSIER}')`, 'facture_id, ordre'),
     t('encaissements_factures'), t('encaissements_factures_taux', `encaissement_id in (select id from encaissements_factures where dossier_id = '${DOSSIER}')`, 'encaissement_id, taux'),
     t('emprunts'), t('controles_releves_bancaires'), t('comptes_bancaires'), t('exercices_valides', `dossier_id = '${DOSSIER}'`, 'annee'), t('soldes_reportes'),
+    `'ecritures_libres', (select coalesce(json_agg(x order by exercice, numero, id), '[]') from (select ${colonnesDesEcrituresLibres(true)} from ecritures_libres where dossier_id = '${DOSSIER}') x)`,
   ].join(', ')})`)
   const o = JSON.parse(json) as Record<string, unknown[]>
+  const libres = (o.ecritures_libres as unknown[]).map((l) => ecritureLibreDeLaLigne(l, DOSSIER))
+  if (libres.some((e) => e === null)) throw new Error('Une écriture libre de la base n’a pas la forme que l’onglet lit.')
+  const ecrituresLibres = ecrituresLibresPourLesMoteurs({ dossierId: DOSSIER, etat: 'lues', ecritures: libres as EcritureLibreDeLEtat[], auteurs: new Map(), motifDesAuteurs: null }, DOSSIER)
+  if (ecrituresLibres === null) throw new Error('Les écritures libres ne se passent pas aux moteurs.')
   const parts = (o.encaissements_factures_taux as { encaissement_id: string; taux: number; montant: number }[]).map((p) => ({ ...p, dossier_id: DOSSIER }))
   return {
     pieces: o.pieces as Piece[], categories: o.categories as Categorie[], natures: o.natures_immobilisation as NatureImmobilisation[],
@@ -387,6 +407,7 @@ function lire(): Lu {
     encaissements: o.encaissements_factures as EncaissementDesEcritures[], parts, emprunts: o.emprunts as EmpruntLu[],
     controles: o.controles_releves_bancaires as ControleReleveBancaire[], comptes: o.comptes_bancaires as CompteDuReleve[],
     exercices: o.exercices_valides as ExerciceValide[], soldesReportes: o.soldes_reportes as Lu['soldesReportes'],
+    libres: libres as EcritureLibreDeLEtat[], ecrituresLibres,
   }
 }
 
@@ -463,7 +484,7 @@ function moteurs(lu: Lu) {
 /** Ce que la carte de validation de Clôture calcule pour un exercice, sur le dossier lu en entier (useClotureDuDossier.ts). */
 function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
   const m = moteurs(lu)
-  const declaration = calculerDeclaration2035(an, m.validees, lu.categories, lu.immobilisations, m.comptees, lu.vehicules, false, m.paiements, m.partsReleve, [], PLAN, m.ventes, pourLa2035Pret(m.pourLa2035), m.recettesDeCaisse, ECRITURES_LIBRES_ABSENTES)
+  const declaration = calculerDeclaration2035(an, m.validees, lu.categories, lu.immobilisations, m.comptees, lu.vehicules, false, m.paiements, m.partsReleve, [], PLAN, m.ventes, pourLa2035Pret(m.pourLa2035), m.recettesDeCaisse, lu.ecrituresLibres)
   const valeurs = valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs
   const concordance = concordance2035(declaration, lu.brouillon, {
     piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set(lu.immobilisations.map((i) => i.piece_id ?? '')),
@@ -473,7 +494,7 @@ function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
   const facturesEmises = lu.factures.map((f) => ({ ...f, emetteur_siret: null, superpdp_invoice_id: null }))
   const etat = prealablesDeValidation({
     notesDeFrais: { etat: 'sans_objet' as const }, annee: an, anneeCourante: an + 1, aujourdHui: `${an + 1}-01-20`, modele: MODELE, assujettiTva: false, anneesValidees,
-    lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, piecesValidees: m.validees, piecesAValider: lu.pieces.filter((p) => p.statut === 'a_valider'),
+    lectureIncomplete: null, ecrituresLibres: lu.ecrituresLibres, piecesValidees: m.validees, piecesAValider: lu.pieces.filter((p) => p.statut === 'a_valider'),
     categories: lu.categories, immobilisations: lu.immobilisations, natures: lu.natures, ecritures: lu.brouillon, lignes: lu.lignes, ventilations: [], reglements: [], encaissees: [],
     cotisations: lu.cotisations, vehicules: lu.vehicules, emprunts: lu.emprunts, aNouveaux: lu.aNouveaux, soldesReportes: lu.soldesReportes as unknown as SoldeReporte[], declarationsTva: [], periodiciteTva: 'mensuelle',
     comptesBancaires: { etat: 'lus', comptes: lu.comptes }, controlesReleves: lu.controles, doublonsTexte: [], facturesEmises, transmissions: [], facturesSources: m.ventes.sources,
@@ -485,13 +506,84 @@ function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
   return { m, declaration, valeurs, etat }
 }
 const avant = lire()
-const { m: ma, declaration, valeurs, etat } = ecranDeValidation(ANNEE, [], avant)
+const ecranSansLibres = ecranDeValidation(ANNEE, [], avant)
+{
+  const ma = ecranSansLibres.m
+  const numerotationAvant = numeroterFec(avant.brouillon, ma.validees, avant.categories, avant.aNouveaux, MODELE, avant.lignes, ma.composition.ecritures, ma.operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, ECRITURES_LIBRES_ABSENTES)
+  const fecSansLibres = formaterFec(numerotationAvant, new Map(), MODELE.mode)
+  console.log(`10. le FEC composé de la base : ${fecSansLibres.split('\n').length - 1} lignes ; celui de la composition en modules : ${compose.fec.split('\n').length - 1} ; ${comparerFec(sousLesNumerosComposes(fecSansLibres), compose.fec)}`)
+  console.log(`  brouillon : ${avant.brouillon.length} lignes en base, ${compose.brouillon.length} composées ; balance égale : ${egaliteDesBalances(calculerBalance(avant.brouillon, avant.categories, avant.aNouveaux), compose.balance)}`)
+}
+
+// ── 10L. Les écritures libres de l'expert-comptable (EL1, EL5, EL7) : composées par le module, passées par la fonction ───
+// que l'onglet Écritures appelle ; leurs refus dits avant le clic confrontés à ceux de la base ; puis la 2035 et le FEC.
+const AVEC_LIBRES = !args.includes('--sans-libres')
+/** Le contexte que l'onglet lit avant de juger : la frontière, l'ouverture (les à-nouveaux), le jour de Paris. */
+const contexteLibre = (frontiere: string | null): ContexteDEcritureLibre => ({ mode: 'tresorerie', frontiere, ouverture: OUVERTURE, aujourdhui: aujourdHuiAParis() })
+const ligneLibre = (compte: string, sens: 'debit' | 'credit', centimes: number, poste2035: string | null) => ({ compte, sens, centimes, poste2035, compteLib: null })
+const SAISIES_LIBRES: Record<string, SaisieDEcritureLibre> = {
+  'sous un poste': {
+    date: `${ANNEE}-11-30`, libelle: 'Frais de congrès réglés personnellement', motif: 'Facture du congrès payée par la carte personnelle.', avecExtourne: false,
+    lignes: [ligneLibre('625600', 'debit', 18000, 'Frais de réception, de représentation et de congrès'), ligneLibre(PLAN.exploitant, 'credit', 18000, null)],
+  },
+  // Une charge rattachée (le 408 en face), du 31 décembre : la règle propose « hors de la 2035 » et l'extourne au 1er janvier.
+  'rattachée, avec son extourne': propositionDeLaRegle({
+    date: FIN, libelle: 'Facture d’énergie de décembre à recevoir', motif: 'Facture reçue en janvier.', avecExtourne: false,
+    lignes: [ligneLibre('606100', 'debit', 30000, 'Achats'), ligneLibre('408000', 'credit', 30000, null)],
+  }, 'tresorerie'),
+  'hors de la 2035': {
+    date: `${ANNEE}-12-15`, libelle: 'Charge exceptionnelle hors de la 2035', motif: 'Pénalité non déductible.', avecExtourne: false,
+    lignes: [ligneLibre('671200', 'debit', 5000, null), ligneLibre(PLAN.exploitant, 'credit', 5000, null)],
+  },
+}
+/** Des saisies que le module REFUSE : l'écran ne les enverrait pas ; la base doit les refuser aussi, au même code. */
+const SAISIES_REFUSEES: Record<string, SaisieDEcritureLibre> = {
+  'sur la banque': { ...SAISIES_LIBRES['sous un poste'], lignes: [ligneLibre('625600', 'debit', 100, null), ligneLibre(PLAN.banque, 'credit', 100, null)] },
+  'déséquilibrée': { ...SAISIES_LIBRES['sous un poste'], lignes: [ligneLibre('625600', 'debit', 100, null), ligneLibre(PLAN.exploitant, 'credit', 90, null)] },
+  'un poste sur le bilan': { ...SAISIES_LIBRES['sous un poste'], lignes: [ligneLibre('625600', 'debit', 100, null), ligneLibre(PLAN.exploitant, 'credit', 100, 'Recettes')] },
+  'avant l’ouverture': { ...SAISIES_LIBRES['sous un poste'], date: `${ANNEE - 1}-12-30` },
+}
+/** Le geste, tel que la fonction le reçoit ; une saisie que le module refuse part avec ses lignes brutes, pour la base seule. */
+const gesteLibre = (tag: string, saisie: SaisieDEcritureLibre, frontiere: string | null): Geste => {
+  const proposees = composerEcrituresLibres(saisie, contexteLibre(frontiere))
+    ?? [{ date: saisie.date, journal: 'OD', libelle: saisie.libelle.trim(), lignes: saisie.lignes.map((l) => ({ compte: l.compte, sens: l.sens, centimes: l.centimes })) }]
+  return { tag, corps: `perform enregistrer_ecriture_libre('${DOSSIER}', ${js(ecritureLibrePourLaBase(saisie, null, null))}, ${js(proposees)}, null)` }
+}
+/** Ce que l'écran dit avant le clic, contre ce que la base répond : un refus du module doit être un refus de la base, et un geste
+ *  que le module accepte doit passer. */
+function confronterLesRefus(etape: string, saisies: Record<string, SaisieDEcritureLibre>, frontiere: string | null) {
+  const issues = jouer(Object.entries(saisies).map(([tag, s]) => gesteLibre(tag, s, frontiere)))
+  for (const [tag, s] of Object.entries(saisies)) {
+    const dits = refusDeLEcritureLibre(s, contexteLibre(frontiere))
+    const i = issues.get(tag)!
+    const code = /^(\w{5})§/.exec(i.refus)?.[1] ?? null
+    if (dits.length > 0 && i.ok) constat(`${etape} « ${tag} » : l’écran refuse (${dits[0].cle}), la base ACCEPTE`)
+    else if (dits.length === 0 && !i.ok) constat(`${etape} « ${tag} » : l’écran n’en dit rien, la base refuse (« ${i.refus} »)`)
+    else if (dits.length > 0 && code !== dits[0].code) constat(`${etape} « ${tag} » : l’écran dit ${dits[0].cle} (${dits[0].code}), la base ${code} (« ${i.refus} »)`)
+    else console.log(`  ${etape} « ${tag} » : ${dits.length ? `refusée des deux côtés (${dits[0].cle}, ${code})` : 'acceptée'}`)
+  }
+  return issues
+}
+if (AVEC_LIBRES) {
+  bilan('10L. les écritures libres (enregistrer_ecriture_libre)', confronterLesRefus('10L.', SAISIES_LIBRES, null))
+  confronterLesRefus('10L. refusée', SAISIES_REFUSEES, null)
+}
+
+const lu10 = lire()
+const { m: ma, declaration, valeurs, etat } = ecranDeValidation(ANNEE, [], lu10)
 console.log(`10. les préalables de l'écran : ${etat.validable ? 'validable' : 'NON validable'} ; ${etat.prealables.length} préalable(s)`
   + `${etat.prealables.length ? ` — ${etat.prealables.map((p) => `${p.bloquant ? "[bloquant] " : ""}${p.id} : ${p.message}`).join(' | ')}` : ''}`)
-const numerotationAvant = numeroterFec(avant.brouillon, ma.validees, avant.categories, avant.aNouveaux, MODELE, avant.lignes, ma.composition.ecritures, ma.operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, ECRITURES_LIBRES_ABSENTES)
+// Les écritures DE L'EXERCICE, comme les préalables et l'onglet Écritures les numérotent : l'extourne d'une écriture libre du
+// 31 décembre, datée du 1er janvier suivant, n'est pas du FEC de l'exercice.
+const numerotationAvant = numeroterFec(lu10.brouillon.filter((e) => e.date >= OUVERTURE && e.date <= FIN), ma.validees, lu10.categories, lu10.aNouveaux, MODELE, lu10.lignes, ma.composition.ecritures, ma.operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, lu10.ecrituresLibres)
 const fecAvant = formaterFec(numerotationAvant, new Map(), MODELE.mode)
-console.log(`  le FEC composé de la base : ${fecAvant.split('\n').length - 1} lignes ; celui de la composition en modules : ${compose.fec.split('\n').length - 1} ; ${comparerFec(sousLesNumerosComposes(fecAvant), compose.fec)}`)
-console.log(`  brouillon : ${avant.brouillon.length} lignes en base, ${compose.brouillon.length} composées ; balance égale : ${egaliteDesBalances(calculerBalance(avant.brouillon, avant.categories, avant.aNouveaux), compose.balance)}`)
+if (AVEC_LIBRES) {
+  const lignesLibres = fecAvant.split('\n').filter((l) => /\tEL\d{4}-\d{4}\t/.test(l) || /^OD\t/.test(l))
+  console.log(`  le FEC avec les écritures libres : ${fecAvant.split('\n').length - 1} lignes, dont ${lignesLibres.length} des écritures libres :\n    ${lignesLibres.join('\n    ')}`)
+  const diff = [...new Set([...valeurs.keys(), ...ecranSansLibres.valeurs.keys()])].filter((k) => (valeurs.get(k) ?? 0) !== (ecranSansLibres.valeurs.get(k) ?? 0))
+  console.log(`  la 2035 avec les écritures libres : ${diff.map((k) => `${k} ${ecranSansLibres.valeurs.get(k) ?? 0} → ${valeurs.get(k) ?? 0}`).join(', ') || 'aucune case ne change'}`)
+  if (etat.numerotation && formaterFec(etat.numerotation, new Map(), MODELE.mode) !== fecAvant) constat('la numérotation des préalables n’est pas celle du FEC composé avec les écritures libres')
+}
 const entete = { nom: `RÉPÉTITION ${RUN}`, activite: 'Activités des professionnels de la rééducation', siret: null }
 const demande = demandeDeValidation(etat.numerotation ?? numerotationAvant, instantane2035(declaration, valeurs, arrondirPourFormulaire(valeurs, ANNEE), entete))
 const issueValidation = jouer([{
@@ -570,12 +662,40 @@ if (valide.ok) {
     // Et les dotations de 2026, que l'écran de 2026 réclamerait : l'ouverture d'un exercice suivant, au bout de son année.
     ...apres.immobilisations.map((b) => ({ tag: `dotation ${ANNEE + 1} ${b.id.slice(-6)}`, corps: `perform ecrire_dotation_amortissement('${b.id}', ${ANNEE + 1}, ${js(ecritureDeLaDotation(b, apres.natures.find((n) => n.id === b.nature_id)!.compte_immobilisation!, ANNEE + 1, OUVERTURE, PLAN))})` })),
   ]))
+
+  // ── 12L. Les écritures libres après la validation : une saisie dans l'exercice figé, la contre-passation d'une figée ──────
+  if (AVEC_LIBRES) {
+    confronterLesRefus('12L.', { 'dans l’exercice validé': { ...SAISIES_LIBRES['sous un poste'], date: `${ANNEE}-12-20` } }, FIN)
+    const contrePasser = (tag: string): void => {
+      const lu = lire()
+      const e1 = lu.libres.find((e) => e.libelle === SAISIES_LIBRES['sous un poste'].libelle && (e.contre_passe_id ?? null) === null)!
+      const saisie = { ...saisieProposeeDeLaContrePassation(e1, FIN), motif: 'Le congrès a été remboursé.' }
+      const ctx = contexteLibre(FIN)
+      const dits = refusDeLaContrePassation(e1, saisie, ctx, lu.libres)
+      const proposees = composerLaContrePassation(e1, saisie, ctx, lu.libres)
+        ?? [{ date: saisie.date, journal: 'OD', libelle: saisie.libelle.trim(), lignes: e1.lignes.map((l) => ({ compte: l.compte, sens: l.sens === 'debit' ? 'credit' : 'debit', centimes: l.centimes })) }]
+      const i = jouer([{ tag, corps: `perform contre_passer_ecriture_libre('${e1.id}', ${e1.version}, ${js(contrePassationPourLaBase(saisie))}, ${js(proposees)})` }]).get(tag)!
+      const code = /^(\w{5})§/.exec(i.refus)?.[1] ?? null
+      if (dits.length > 0 && i.ok) constat(`12L. ${tag} : l’écran refuse (${dits[0].cle}), la base ACCEPTE`)
+      else if (dits.length === 0 && !i.ok) constat(`12L. ${tag} : l’écran n’en dit rien, la base refuse (« ${i.refus} »)`)
+      else if (dits.length > 0 && code !== dits[0].code) constat(`12L. ${tag} : l’écran dit ${dits[0].cle} (${dits[0].code}), la base ${code} (« ${i.refus} »)`)
+      else console.log(`  12L. ${tag} : ${dits.length ? `refusée des deux côtés (${dits[0].cle}, ${code})` : `acceptée (${saisie.date}, « ${saisie.libelle} »)`}`)
+    }
+    contrePasser('contre-passation de l’écriture figée')
+    contrePasser('seconde contre-passation de la même')
+  }
 }
 
 // ── 12c. Ce que l'écran dit de 2026 ouvert par les soldes reportés (au 20 janvier 2027, l'exercice clos) ────────────────
 if (valide.ok) {
-  const e = ecranDeValidation(ANNEE + 1, [ANNEE], lire()).etat
+  const lu = lire()
+  const { etat: e, valeurs: v } = ecranDeValidation(ANNEE + 1, [ANNEE], lu)
   console.log(`12c. l'écran de ${ANNEE + 1} : ${e.validable ? 'validable' : 'NON validable'} ; ${e.prealables.map((p) => `${p.bloquant ? '[bloquant] ' : ''}${p.id} : ${p.message}`).join(' | ') || 'aucun préalable'}`)
+  if (AVEC_LIBRES) {
+    const sans = ecranDeValidation(ANNEE + 1, [ANNEE], { ...lu, ecrituresLibres: ECRITURES_LIBRES_ABSENTES }).valeurs
+    const diff = [...new Set([...v.keys(), ...sans.keys()])].filter((k) => (v.get(k) ?? 0) !== (sans.get(k) ?? 0))
+    console.log(`  la 2035 de ${ANNEE + 1} et la contre-passation : ${diff.map((k) => `${k} ${sans.get(k) ?? 0} → ${v.get(k) ?? 0}`).join(', ') || 'aucune case ne change'}`)
+  }
 }
 
 // ── 13. La sauvegarde du dossier validé, sa suppression, puis sa restauration par le super-administrateur ─────────────
