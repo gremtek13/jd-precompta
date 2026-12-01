@@ -276,7 +276,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   vérifie lui-même (`lib/cheminDuDossier.ts`, dans `ouvrirApercu` et `retirerFichiers` ; ni barre oblique inversée, ni `%`,
   ni segment `.`/`..`), gardé par le scanner `cheminsDuStockage.test.ts` ; la contrainte en base est en production depuis
   le 17/11/2026 (238, `chemin_dans_son_dossier`, par l'outil) → « LE CHEMIN D'UNE LIGNE VÉRIFIÉ PAR CHAQUE
-  LECTEUR DU CABINET », « CFCS-Q1 : LE CHEMIN D'UN FICHIER DANS SON DOSSIER, EN BASE ».
+  LECTEUR DU CABINET », « CFCS-Q1 : LE CHEMIN D'UN FICHIER DANS SON DOSSIER, EN BASE ». Le dépôt du client dit le fichier resté ;
+  le retrait de son orphelin, préparé, à coller (DEPOT-CLIENT-Q1 (A)) → « DEPOT-CLIENT-Q1 ».
 - **Une table que le CLIENT écrit** liste ses droits un par un (`piece_commentaires`) ; une parole datée ne se réécrit
   pas (aucune policy `UPDATE`).
 - **Ni une pièce ni un document ne change de dossier, pour tout auteur** (SECU4-Q2 (B), en production depuis le 28/11/2026, 263, par

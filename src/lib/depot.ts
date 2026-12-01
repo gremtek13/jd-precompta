@@ -4,13 +4,15 @@ import {
   type ExtractionResult,
 } from './extraction'
 import { issueDeLaLecture } from './lectureDesPieces'
-import { slugify } from './format'
 import type { CibleCommentaire } from './commentaires'
+import {
+  cheminDuDepotDuClient, ENREGISTREMENT_INCERTAIN_AU_DEPOT, FICHIER_RESTE_AU_DEPOT, type FichierLaisse,
+} from './orphelinDuDepot'
 import { enregistrerTexteOcr } from './texteOcr'
 import { montantsPourPiece } from './tauxChange'
 import { messageErreur } from './messageErreur'
 import { ouvrirApercu } from './apercu'
-import { retirerFichiers } from './stockage'
+import { refusRenduParLaBase, retirerEtVerifier } from './stockage'
 import { preparerPiece } from './bornesStockage'
 import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, type SorteDuRefusDUnBordereau } from './refusDesBordereaux'
 import { lireAuDepot } from './lectureAuDepot'
@@ -30,7 +32,11 @@ export type ResultatDepot =
   | { statut: 'doublon' }
   // `bordereau` : un refus de bordereau de télétransmission (BOR6), sa sorte ; le message est alors la version SANS renvoi à
   // « Ma banque », le côté fermé, que l'écran qui a relu la case remplace (`refusDUnBordereauAuClient`, BOR6TQ1Q1-Q2 (A)).
-  | { statut: 'erreur'; message: string; bordereau?: SorteDuRefusDUnBordereau }
+  // `fichierLaisse` : la ligne n'a pas été écrite et le fichier déposé n'est pas parti (DEPOT-CLIENT-Q1) — `reste` quand la
+  // base a refusé la ligne et que le stockage n'a pas rendu le fichier retiré, `incertain` quand la base n'a pas répondu (la
+  // ligne a peut-être été écrite : le fichier n'est pas retiré). Le message le dit (`FICHIER_RESTE_AU_DEPOT`,
+  // `ENREGISTREMENT_INCERTAIN_AU_DEPOT`).
+  | { statut: 'erreur'; message: string; bordereau?: SorteDuRefusDUnBordereau; fichierLaisse?: FichierLaisse }
 
 // Dépose un seul fichier pour un dossier client : hash anti-doublon, upload storage, extraction
 // automatique (sauf CSV, classé direct en relevé bancaire), puis insertion en pieces ou
@@ -47,7 +53,11 @@ export type ResultatDepot =
 // Pièces/Documents. Les deux existent parce que les contrats diffèrent (le cabinet importe un lot et
 // laisse remonter ses erreurs, le client dépose un fichier et reçoit un statut), mais toute
 // correction apportée à l'un doit être portée à l'autre — c'est ainsi que le nettoyage de l'orphelin
-// ci-dessous a manqué ici pendant un temps alors qu'il existait déjà là-bas.
+// ci-dessous a manqué ici pendant un temps alors qu'il existait déjà là-bas. Et ce nettoyage, porté
+// ici, ne retirait rien : sous la session du client, aucune policy du seau ne lui ouvrait la
+// suppression, et le stockage rendait zéro objet sans erreur (relecture adverse de l'espace du
+// praticien, 30/11/2026 ; DEPOT-CLIENT-Q1, la policy du déposant, préparée le 01/12/2026). Le jumeau
+// du cabinet, lui, retire : `pieces_storage_delete` le lui ouvre.
 //
 // `hashsEnVol` est l'équivalent du `hashsConnus` du cabinet, mais il n'a pas le même rôle et ne peut
 // pas avoir la même mécanique : le cabinet traite ses fichiers en série et n'y note un fichier
@@ -84,6 +94,9 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
   // (JavaScript est mono-thread). Elle est relâchée à la fin du dépôt, quelle qu'en soit l'issue : un fichier dont
   // l'envoi a raté serait sinon annoncé « déjà déposé » et ne repartirait jamais.
   hashsEnVol.add(hash)
+  // Ce qu'est devenu le fichier déposé quand sa ligne n'a pas été écrite : posé par `enregistrer`, lu par le `catch` (un
+  // objet, que le contrôle de flux du compilateur ne fige pas à sa valeur initiale).
+  const issue: { fichierLaisse: FichierLaisse | null } = { fichierLaisse: null }
 
   try {
     if (await fichierDejaPresent(dossierId, hash)) return { statut: 'doublon' }
@@ -105,25 +118,41 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
       extraction = lecture.etat === 'lue' ? lecture.extraction : null // best-effort : à compléter par le cabinet si ratée
     }
 
-    const path = `${dossierId}/${Date.now()}-${slugify(file.name)}`
+    const path = cheminDuDepotDuClient(dossierId, Date.now(), file.name)
     const { error: uploadError } = await supabase.storage.from('pieces').upload(path, pret.corps)
     if (uploadError) throw uploadError
 
-    // Le fichier est dans le stockage mais rien ne pointe encore dessus : si l'insertion échoue, on
-    // le retire avant de remonter l'erreur. Sans cela il y restait orphelin — un client ne voit rien,
-    // et seule la suppression du dossier entier l'aurait nettoyé.
+    // Le fichier est dans le stockage mais rien ne pointe encore dessus : si la base REFUSE la ligne,
+    // on le retire avant de remonter l'erreur ; sans cela il resterait orphelin, qu'aucun écran ne
+    // montre, jusqu'à la suppression du dossier entier. Ce retrait n'existe sous la session du client
+    // qu'avec la policy du déposant (DEPOT-CLIENT-Q1, préparée le 01/12/2026, pas appliquée) : son
+    // propre fichier, dans un dossier dont il est membre, sous la forme du chemin ci-dessus, déposé
+    // depuis moins d'un quart d'heure, qu'aucune ligne ne désigne. Sans elle, le stockage ne retire
+    // rien et ne rend aucune erreur — l'écran le dit (`fichierLaisse`), comme avec elle s'il échoue.
+    //
+    // Deux règles, qui ne dépendent pas de la migration (aucun drapeau : le geste et sa lecture sont
+    // les mêmes, seul le stockage répond autrement) :
+    //   - on ne retire que sur un REFUS que la base a rendu (`refusRenduParLaBase`, la règle de la
+    //     fiche et des cotisations, 28/11/2026) : une coupure, ou une insertion acceptée dont la
+    //     relecture est vide, laisse la ligne peut-être écrite — retirer le fichier risquerait une
+    //     pièce sans fichier, pire qu'un orphelin ; la policy le refuserait d'ailleurs si la ligne
+    //     était déjà là, mais pas si elle s'écrivait après ;
+    //   - LE RETRAIT LUI-MÊME SE VÉRIFIE, sur ce que le stockage rend : un retrait sans erreur n'est
+    //     pas un retrait (une policy qui ne l'ouvre pas rend une liste vide). `retirerEtVerifier` ne
+    //     LÈVE jamais — l'erreur remontée reste celle de l'INSERTION, la seule qui explique ce qui
+    //     s'est passé — et journalise le chemin resté ; l'écran, lui, dit qu'un fichier reste.
     // Rend l'identifiant de la ligne écrite : l'écran en a besoin pour proposer tout de suite une
     // précision sur CE dépôt-là.
     const enregistrer = async (table: 'pieces' | 'documents_divers', ligne: Record<string, unknown>): Promise<string> => {
       const { data, error } = await supabase.from(table).insert(ligne).select('id').single()
       if (error || !data) {
-        // ET LE RETRAIT LUI-MÊME SE VÉRIFIE : une compensation dont on jette le résultat laisse
-        // exactement l'orphelin qu'elle existe pour éviter. Rien ne recharge le STOCKAGE — aucun écran
-        // ne le relit jamais — donc l'échec n'aurait aucun témoin, et chaque nouvel essai déposerait un
-        // fichier de plus (le chemin porte un horodatage). `retirerFichiers` journalise et ne LÈVE
-        // jamais — c'est ce qui garantit que l'erreur remontée reste celle de l'INSERTION, la seule
-        // qui explique à l'utilisateur ce qui s'est passé, et non une coupure réseau survenue après.
-        await retirerFichiers('pieces', [path], 'depot', dossierId)
+        if (refusRenduParLaBase(error)) {
+          const bilan = await retirerEtVerifier('pieces', [path], 'depot', dossierId)
+          issue.fichierLaisse = bilan.restes.length > 0 ? 'reste' : null
+        } else {
+          issue.fichierLaisse = 'incertain'
+          console.error(`[depot] la base n'a pas rendu de refus : le fichier ${path} n'est pas retiré, sa ligne a peut-être été écrite`)
+        }
         throw error ?? new Error("l'enregistrement n'a rien rendu")
       }
       return data.id as string
@@ -173,7 +202,14 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
         : { statut: 'ok', cible: { type: 'piece', id }, lectureNonAboutie: true }
     }
   } catch (err) {
-    return { statut: 'erreur', message: messageErreur(err, "l'envoi a échoué")}
+    const message = messageErreur(err, "l'envoi a échoué")
+    if (issue.fichierLaisse === 'reste') {
+      return { statut: 'erreur', message: `${message} ; ${FICHIER_RESTE_AU_DEPOT}`, fichierLaisse: 'reste' }
+    }
+    if (issue.fichierLaisse === 'incertain') {
+      return { statut: 'erreur', message: `${message} ; ${ENREGISTREMENT_INCERTAIN_AU_DEPOT}`, fichierLaisse: 'incertain' }
+    }
+    return { statut: 'erreur', message }
   } finally {
     // Réussi, doublon de la base ou raté : l'empreinte n'est plus en vol. La ligne écrite, s'il y en a une, l'est avant
     // d'arriver ici — le même fichier redéposé ensuite se heurte à la base.

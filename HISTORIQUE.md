@@ -56397,3 +56397,22 @@ dans Justificatifs et la fiche (`montantEnDevise`) ; « → Pièces » et « →
 (`libelleDeLOnglet`). **Relevé, laissé au cabinet** (VALSEL-Q1) : « Valider la sélection » valide sans un mot une pièce sans catégorie,
 que la Vue d'ensemble dit aussitôt en erreur. Hors du banc : la validation de l'exercice ; l'espace du praticien ne voit pas ce que le
 cabinet a écrit (deux contextes).
+### 01/12/2026 — DEPOT-CLIENT-Q1 : LE CLIENT RETIRE SON ORPHELIN (PRÉPARÉE, PAS APPLIQUÉE)
+
+(Agent architecte ; rien en production ; une copie de `replique_273`, supprimée.) DEPOT-CLIENT-Q1 (A), tranchée par le cabinet le
+01/12/2026. **La migration** `20261201143000_orphelin_du_depot_du_client` (à COLLER : `for delete` ; `46c48652…`, 21 732 caractères ;
+retour `1cf5bb51…`) : `fichier_designe(chemin)`, `security definer`, vrai quand une ligne de `pieces` (fichier ou version lisible) ou de
+`documents_divers` porte le chemin, cherchée partout, NUL à qui ne lit pas le dossier ; `pieces_storage_orphelin_du_deposant`, de
+suppression, `to authenticated` : la forme du dépôt du client jugée d'abord dans un `case` (`<uuid>/<chiffres>-<[A-Za-z0-9._]*>`), puis
+`owner_id` = l'appelant (la colonne que la documentation de Supabase désigne, que son serveur remplit toujours ; `owner`, dépréciée, ne
+l'est que pour un `sub` en UUID), membre du dossier, l'objet créé depuis moins d'un quart d'heure (la borne écarte l'ancien fichier d'une
+pièce remplacée, PIECE-Q2, et ceux d'une restauration), aucune ligne qui le désigne (donc jamais figé : `fichier_fige` rend nul au
+client, inutilisable ici). **L'écran**, sans drapeau (`lib/depot.ts`) : le fichier ne se retire que sur un refus RENDU par la base
+(`refusRenduParLaBase`, la règle du 28/11/2026 ; l'ancien test exigeait le retrait après une insertion acceptée à la relecture vide, où
+la ligne existe), par `retirerEtVerifier` (`lib/stockage.ts`, le même unique appel au stockage), qui lit ce que le stockage rend retiré ;
+l'erreur dit le fichier resté (`fichierLaisse`, `lib/orphelinDuDepot.ts`). **Appris** : un non-membre est refusé trois fois (la lecture
+du seau, la fonction, la policy) ; la mutation de l'appartenance ne mord que jugée sur le prédicat seul, pour le super-administrateur.
+**Preuves** : l'essai `depotOrphelinDuClient.sql` 29 justes et 8 mutations sur 8 (sans elle, la ligne 0 : zéro retiré, aucune erreur) ;
+`rls.sql` 492 · 1 397 · 0 · 184 sur 184 (bloc OD ; PF2 l'admet mot pour mot) ; 183 jeux sur 188 inchangés, les autres attendus ;
+`restauration.sql` IDENTIQUE ; dérive 274 `67d9e1a7…`, socle 85, inventaire 3 639 `fb92ae67…` simulés égaux ; retour → la signature de
+273, réapplication ; banc du leurre `rls` SÛR. Reste : l'accord (DEPOT-CLIENT-migration), le collage, l'essai manuel (RGPD.md §8.6).

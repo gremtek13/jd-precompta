@@ -7,6 +7,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const etat = {
   error: null as { message: string } | null,
   leve: false,
+  // Ce que le stockage rend d'un retrait sans erreur : par défaut, les objets demandés, sous leur nom entier ; une liste
+  // vide quand sa policy ne les ouvre pas à l'appelant ; autre chose qu'une liste, une réponse illisible.
+  rendus: null as unknown,
 }
 const journal: string[] = []
 
@@ -17,18 +20,20 @@ vi.mock('./supabase', () => ({
         remove: (chemins: string[]) => {
           journal.push(`${bucket}:${chemins.join(',')}`)
           if (etat.leve) return Promise.reject(new Error('réseau coupé'))
-          return Promise.resolve({ error: etat.error })
+          if (etat.error) return Promise.resolve({ data: null, error: etat.error })
+          return Promise.resolve({ data: etat.rendus ?? chemins.map((name) => ({ name })), error: null })
         },
       }),
     },
   },
 }))
 
-const { retirerFichiers } = await import('./stockage')
+const { retirerEtVerifier, retirerFichiers } = await import('./stockage')
 
 beforeEach(() => {
   etat.error = null
   etat.leve = false
+  etat.rendus = null
   journal.length = 0
 })
 
@@ -103,5 +108,74 @@ describe('retirerFichiers', () => {
     const messages = await dit(() => retirerFichiers('packs', ['d1/x.zip', 'd1/y.xlsx'], 'Test', 'd1'))
     expect(messages[0]).toContain('d1/x.zip')
     expect(messages[0]).toContain('d1/y.xlsx')
+  })
+})
+
+// UN RETRAIT SANS ERREUR N'EST PAS UN RETRAIT (DEPOT-CLIENT-Q1, 01/12/2026) : le stockage nomme et rend les objets qu'il
+// supprime, et un objet que sa policy n'ouvre pas à l'appelant n'est pas supprimé — la réponse est une liste vide, sans
+// erreur. `retirerEtVerifier` lit cette liste et nomme ce qui reste.
+describe('retirerEtVerifier', () => {
+  async function bilan(action: () => Promise<{ retires: string[]; restes: string[] }>) {
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const rendu = await action()
+      return { rendu, dit: console_.mock.calls.map((c) => c.map(String).join(' ')) }
+    } finally {
+      console_.mockRestore()
+    }
+  }
+
+  it('rend retirés les chemins que le stockage nomme, et ne dit rien', async () => {
+    const { rendu, dit } = await bilan(() => retirerEtVerifier('pieces', ['d1/a.pdf', 'd1/b.pdf'], 'Test', 'd1'))
+    expect(rendu).toEqual({ retires: ['d1/a.pdf', 'd1/b.pdf'], restes: [] })
+    expect(dit).toEqual([])
+  })
+
+  it('une liste VIDE sans erreur — la policy ne l’ouvre pas — laisse le fichier : il reste, et le journal le nomme', async () => {
+    etat.rendus = []
+    const { rendu, dit } = await bilan(() => retirerEtVerifier('pieces', ['d1/a.pdf'], 'depot', 'd1'))
+    expect(rendu).toEqual({ retires: [], restes: ['d1/a.pdf'] })
+    expect(dit).toHaveLength(1)
+    expect(dit[0]).toContain('ORPHELIN')
+    expect(dit[0]).toContain('d1/a.pdf')
+    expect(dit[0]).toContain('depot')
+  })
+
+  it('un retrait en partie : ce que la réponse ne nomme pas reste', async () => {
+    etat.rendus = [{ name: 'd1/b.pdf' }]
+    const { rendu, dit } = await bilan(() => retirerEtVerifier('pieces', ['d1/a.pdf', 'd1/b.pdf'], 'Test', 'd1'))
+    expect(rendu).toEqual({ retires: ['d1/b.pdf'], restes: ['d1/a.pdf'] })
+    expect(dit[0]).toContain('d1/a.pdf')
+    expect(dit[0]).not.toContain('d1/b.pdf')
+  })
+
+  it('une réponse qui n’est pas une liste ne vaut aucun retrait', async () => {
+    etat.rendus = { message: 'ok' }
+    const { rendu, dit } = await bilan(() => retirerEtVerifier('pieces', ['d1/a.pdf'], 'Test', 'd1'))
+    expect(rendu).toEqual({ retires: [], restes: ['d1/a.pdf'] })
+    expect(dit[0]).toContain('illisible')
+  })
+
+  it('une erreur, ou un rejet : rien de retiré, la raison au journal, et il ne LÈVE jamais', async () => {
+    etat.error = { message: 'objet verrouillé' }
+    const refuse = await bilan(() => retirerEtVerifier('pieces', ['d1/a.pdf'], 'Test', 'd1'))
+    expect(refuse.rendu).toEqual({ retires: [], restes: ['d1/a.pdf'] })
+    expect(refuse.dit[0]).toContain('objet verrouillé')
+    etat.error = null
+    etat.leve = true
+    const coupe = await bilan(() => retirerEtVerifier('pieces', ['d1/a.pdf'], 'Test', 'd1'))
+    expect(coupe.rendu).toEqual({ retires: [], restes: ['d1/a.pdf'] })
+    expect(coupe.dit[0]).toContain('réseau coupé')
+  })
+
+  it('un chemin hors de sa racine n’est jamais demandé, et reste', async () => {
+    const { rendu } = await bilan(() => retirerEtVerifier('pieces', ['d1/a.pdf', 'd2/b.pdf'], 'Test', 'd1'))
+    expect(journal).toEqual(['pieces:d1/a.pdf'])
+    expect(rendu).toEqual({ retires: ['d1/a.pdf'], restes: ['d2/b.pdf'] })
+  })
+
+  it('retirerFichiers, lui, ne journalise toujours que l’erreur (ses appelants ne lisent pas le bilan)', async () => {
+    etat.rendus = []
+    expect(await dit(() => retirerFichiers('pieces', ['d1/a.pdf'], 'Test', 'd1'))).toEqual([])
   })
 })
