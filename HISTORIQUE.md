@@ -56622,3 +56622,13 @@ place, sa version et ses deux empreintes. Contrôles attendus : dérive 277 `cfb
 `replique_277`). Sur elle : `objetsDAilleurs.sql` 147 couples, 0 en faute, la faute connue tombée (0, 103 prouvés), deux sociétés 928
 sondes à 0 ; `abandonTransmission.sql` 13/13 (2 et 3 : P0002) ; `ventesClient.sql` 90 verdicts, 0 en faute (33 et 34 : P0002).
 Restent, en production, `abandonTransmission.sql` et `ventesClient.sql` rejoués par la session.
+
+### 01/12/2026 — NEUF RÉPONSES DU CABINET : ODA-MIGRATION, EXPACD-Q1 ET Q2, EXPACD2-Q1 ET Q2, REPBASE-Q1, REPBASE2-Q1, REVUE-Q1 ET Q2
+
+Relevées sur la page des arbitrages le 01/12/2026 (réponses de 14 h 15 à 14 h 17 UTC), toutes à la recommandation (A).
+ODA-migration : l'accord d'appliquer par l'outil, fait le même jour (277, entrée précédente). Les huit autres avaient été
+écrites « sur la recommandation, en autonomie » plus tôt dans la journée (demandes n° 458 et 459) : elles sont désormais
+CONFIRMÉES par le cabinet, rien n'est à reprendre — les catégories communes à la reprise (REPBASE-Q1), l'avertissement de la
+contre-passation (REPBASE2-Q1), les journaux réunis et le caractère remplacé de l'export (EXPACD-Q1 et Q2), l'ASCII strict
+et l'écart « seule une lettre perd son signe » (EXPACD2-Q1 et Q2), la restauration qui refuse de doubler une commune et la
+liste des seules lignes qui partent (REVUE-Q1 et Q2). Restent ouvertes : EXPACD2-Q3 et REVUE1-Q1, écrites sur (A).
