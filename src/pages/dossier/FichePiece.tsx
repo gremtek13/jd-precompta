@@ -24,7 +24,8 @@ import { messageErreur } from '../../lib/messageErreur'
 import { refusDeSuppressionParUneEcritureLibre } from '../../lib/pieceCiteeParUneEcritureLibre'
 import { NumerosEntiers } from '../../components/NumerosEntiers'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from '../../lib/cheminDuDossier'
-import { refusRenduParLaBase, retirerFichiers } from '../../lib/stockage'
+import { refusRenduParLaBase, retirerEtVerifier, retirerFichiers } from '../../lib/stockage'
+import { avecLeFichierLaisse, fichierLaisseAuCabinet } from '../../lib/orphelinDuDepot'
 import { fichierAMontrer, fichiersDeLaPiece } from '../../lib/fichiersPiece'
 import { ouvrirJustificatif } from '../../lib/depot'
 import { libelleIssue, type PropositionCategorie } from '../../lib/categorisationIa'
@@ -707,6 +708,10 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
     // le retirent. Seulement sur une RÉPONSE de la base (un code) : sur une coupure, l'écriture a peut-être eu lieu, et retirer
     // le fichier laisserait une ligne sans fichier — pire qu'un orphelin.
     let deposeSansLigne: string | null = null
+    // L'écriture de la ligne est-elle partie ? Et la mise à jour n'a-t-elle rendu aucune ligne (la base a RÉPONDU, rien n'est
+    // écrit) ? Dans les deux cas où rien n'a pu s'écrire, le fichier déposé ne désigne rien, comme sur un refus (DEPOT-EDGE-Q1).
+    let ecritureEnvoyee = false
+    let aucuneLigneEcrite = false
     try {
       if (statut === 'validee' && !montantTtc) {
         throw new Error('Le montant TTC est obligatoire pour valider une pièce.')
@@ -760,13 +765,16 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         // saisie reste, pour que l'opérateur la compare à la pièce relue.
         // VERS-Q1 : la version que la base tient s'y ajoute, le drapeau levé (lib/versionTenueParLaBase.ts).
         const retenues = colonnesRetenues('pieces', Object.keys(payload).filter((c) => c !== 'storage_hash' && c !== 'nom_fichier' && c !== 'dossier_id'))
+        ecritureEnvoyee = true
         const { data: ecrite, error } = await retenirLaVersionLue(
           supabase.from('pieces').update(payload).eq('id', piece.id), piece as unknown as Record<string, unknown>, retenues,
         ).select('id').maybeSingle()
         if (error) throw error
-        if (!ecrite) { onSaved(); throw new Error(PIECE_CHANGEE_DEPUIS) }
+        if (!ecrite) { aucuneLigneEcrite = true; onSaved(); throw new Error(PIECE_CHANGEE_DEPUIS) }
       } else {
-        const { error } = await supabase.from('pieces').insert({ ...payload, uploaded_by: userData.user!.id })
+        const ligne = { ...payload, uploaded_by: userData.user!.id }
+        ecritureEnvoyee = true
+        const { error } = await supabase.from('pieces').insert(ligne)
         if (error) throw error
       }
       deposeSansLigne = null
@@ -810,8 +818,18 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       if (statut === 'validee' && piece && onValidee) onValidee(piece.id)
       else onClose()
     } catch (err) {
-      if (deposeSansLigne !== null && refusRenduParLaBase(err)) await retirerFichiers('pieces', [deposeSansLigne], 'FichePiece', dossierId)
-      setError(messageErreur(err))
+      // Le retrait se VÉRIFIE sur ce que le stockage rend retiré (`retirerEtVerifier`), et l'erreur dit le fichier resté, ou
+      // l'issue incertaine d'une écriture sans réponse, qui ne retire rien (DEPOT-EDGE-Q1, comme lib/importFichiers.ts).
+      let laisse: string | null = null
+      if (deposeSansLigne !== null) {
+        if (refusRenduParLaBase(err) || aucuneLigneEcrite || !ecritureEnvoyee) {
+          const bilan = await retirerEtVerifier('pieces', [deposeSansLigne], 'FichePiece', dossierId)
+          if (bilan.restes.length > 0) laisse = fichierLaisseAuCabinet('reste', 1)
+        } else {
+          laisse = fichierLaisseAuCabinet('incertain', 1)
+        }
+      }
+      setError(avecLeFichierLaisse(messageErreur(err), laisse))
     } finally {
       enregistrementEnCours.current = false
       setSaving(false)

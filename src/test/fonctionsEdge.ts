@@ -267,6 +267,8 @@ export interface Monde {
   hotes: Record<string, Traitant>
   /** La base de demain (migration B1, `trois_cases_de_l_acces`) : `droits_sur_le_dossier` rend la clé « achats » (étape B4r). */
   troisCasesEnBase?: boolean
+  /** Le stockage rend une liste VIDE, sans erreur, à tout retrait : il ne retire rien (DEPOT-EDGE-Q1). */
+  retraitsSansEffet?: boolean
   textract: ((commande: string, entree: Record<string, unknown>) => unknown) | null
   s3: ((commande: string, entree: Record<string, unknown>) => unknown) | null
   // `options` : ce que la fonction passe en second argument de `messages.create` — le signal qui borne l'appel
@@ -1450,8 +1452,12 @@ function clientSupabase(monde: Monde, env: Environnement, url: unknown, cleRecue
           monde.journal.push({ genre: 'stockage', seau, operation: 'remove', chemins })
           const panne = panneDe(monde, (p) => 'stockage' in p && p.stockage === 'remove')
           if (panne) return { data: null, error: panne }
-          for (const c of chemins) monde.fichiers.delete(`${seau}/${c}`)
-          return { data: chemins.map((name) => ({ name })), error: null }
+          // Comme le stockage : la liste des objets VRAIMENT supprimés, sous leur nom entier — un objet absent n'y est pas, sans
+          // erreur. `retraitsSansEffet` : le stockage répond sans rien retirer (la policy qui ne l'ouvre pas, DEPOT-EDGE-Q1).
+          if (monde.retraitsSansEffet) return { data: [], error: null }
+          const retires = chemins.filter((c) => monde.fichiers.has(`${seau}/${c}`))
+          for (const c of retires) monde.fichiers.delete(`${seau}/${c}`)
+          return { data: retires.map((name) => ({ name })), error: null }
         },
       }),
     },

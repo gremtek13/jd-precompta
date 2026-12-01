@@ -140,6 +140,21 @@ async function classifierEtExtraire(bytes: Uint8Array, supabaseUrl: string, cleS
   }
 }
 
+// LE RETRAIT D'UN FICHIER DÉPOSÉ, VÉRIFIÉ (DEPOT-EDGE-Q1) : « retire » quand le stockage le rend retiré (le bloc
+// retraitDuDepot) ; « refusé » sur une erreur, « sans effet » sur une réponse qui ne le nomme pas, « interrompu » sur une
+// exception. Ne lève jamais, et ne journalise rien : l'appelant compte ce qui reste.
+async function retirerLeFichierDepose(
+  supabase: ReturnType<typeof createClient>, chemin: string,
+): Promise<"retire" | "refusé" | "sans effet" | "interrompu"> {
+  try {
+    const { data, error } = await supabase.storage.from("pieces").remove([chemin])
+    if (error) return "refusé"
+    return cheminsRetires([chemin], nomsRendusRetires(data)).length === 1 ? "retire" : "sans effet"
+  } catch {
+    return "interrompu"
+  }
+}
+
 // LA TRACE D'UNE PIÈCE JOINTE ÉCARTÉE (ligne 22.7 ; décision du cabinet du 13/10/2026, S226-Q3). Écartée sans trace,
 // elle manquait à tout le monde : le client croyait l'avoir envoyée, le cabinet n'en savait rien — le journal de la
 // fonction ne se garde qu'un temps et ne s'ouvre pas depuis l'application. Une ligne par pièce jointe dans
@@ -316,6 +331,46 @@ export function confianceDeLExtraction(
   return dateDeduite(extraction) && extraction.confiance === 'haute' ? 'moyenne' : extraction.confiance
 }
 // ── FIN COPIE dateDeduite ────────────────────────────────────────────────────────────────────────────────────────────
+
+// ── DÉBUT COPIE retraitDuDepot ───────────────────────────────────────────────────────────────────────────────────────
+// UN FICHIER DÉPOSÉ NE SE RETIRE QUE SUR UN REFUS RENDU PAR LA BASE, ET SON RETRAIT SE VÉRIFIE (la règle des écrans depuis le
+// 28/11/2026 et DEPOT-CLIENT-Q1 ; portée aux Edge Functions par DEPOT-EDGE-Q1 (A), 01/12/2026, tranchée en autonomie sur la
+// recommandation, à la demande du cabinet du 30/11/2026). L'original vit dans src/lib/retraitDuDepot.ts ; il est copié À
+// L'IDENTIQUE dans receive-email et plateforme-agreee, auto-portées, et retraitDuDepotCopie.test.ts compare les copies au
+// caractère près et les exécute contre l'original.
+
+/**
+ * L'erreur est-elle un REFUS que la base a rendu (une erreur PostgREST qui porte un code : 42501, P0001, 23514, 23505…) ? Seule
+ * une réponse dit que rien n'a été écrit, et autorise à retirer le fichier déposé juste avant ; une coupure, un délai, une
+ * réponse sans code (le client rend alors un code vide) laissent l'écriture incertaine — retirer le fichier risquerait une
+ * ligne qui ne désigne plus rien, et un orphelin vaut mieux.
+ */
+export function refusRenduParLaBase(erreur: unknown): boolean {
+  if (erreur === null || typeof erreur !== 'object') return false
+  const code = (erreur as { code?: unknown }).code
+  return typeof code === 'string' && code.trim() !== ''
+}
+
+/**
+ * Les noms que la réponse d'un retrait rend : le stockage supprime en nommant les objets qu'il a supprimés, sous leur nom
+ * entier. Nul quand la réponse n'est pas une liste : rien ne s'y lit retiré.
+ */
+export function nomsRendusRetires(donnees: unknown): string[] | null {
+  if (!Array.isArray(donnees)) return null
+  return donnees
+    .map((o) => (o !== null && typeof o === 'object' ? (o as { name?: unknown }).name : undefined))
+    .filter((n): n is string => typeof n === 'string')
+}
+
+/**
+ * Les chemins demandés que la réponse NOMME retirés — jamais un succès supposé : un objet que le stockage ne retire pas (sa
+ * policy, ou déjà absent) n'est pas rendu, sans erreur ; une erreur ou une réponse illisible (`rendus` nul) n'en nomme aucun.
+ */
+export function cheminsRetires(demandes: readonly string[], rendus: readonly string[] | null): string[] {
+  if (rendus === null) return []
+  return demandes.filter((c) => rendus.includes(c))
+}
+// ── FIN COPIE retraitDuDepot ─────────────────────────────────────────────────────────────────────────────────────────
 
 // ── DÉBUT COPIE deviseDuTexte ────────────────────────────────────────────────────────────────────────────────────────
 // LA DEVISE LUE SUR LE TEXTE D'UNE PIÈCE. L'original vit ici ; il est copié À L'IDENTIQUE dans receive-email, auto-portée (la
@@ -1648,6 +1703,8 @@ Deno.serve(async (req: Request) => {
   // L'échéance commune des lectures de PDF de cet e-mail (BOR6) : posée une fois, avant la première pièce jointe.
   const finDesLecturesMs = performance.now() + LECTURE_DES_PDF_MS
   for (const fichier of fichiers) {
+    // Vrai entre le dépôt au stockage et la réponse de l'insertion : le fichier n'est désigné par aucune ligne connue.
+    let fichierSansLigne = false
     // Le poids de la pièce jointe, une fois téléchargée : inconnu (null) tant que rien n'a été lu — Resend ne l'a pas
     // rendue, son téléchargement a échoué, une exception est venue avant —, et dit tel quel au cabinet, jamais deviné.
     let octets: number | null = null
@@ -1770,9 +1827,7 @@ Deno.serve(async (req: Request) => {
       }
       const extraction = lecture?.etat === "lue" ? lecture.extraction : null
 
-      // L'horodatage à part : le journal d'un fichier orphelin le cite sans le nom que porte le chemin.
-      const horodatage = Date.now()
-      const path = `${dossier.id}/${horodatage}-${slugify(nomFichier)}`
+      const path = `${dossier.id}/${Date.now()}-${slugify(nomFichier)}`
 
       // Un Blob du type décidé ci-dessus : c'est lui que le stockage juge (supabase-js envoie un Blob en multipart, la
       // partie portant son type).
@@ -1784,6 +1839,9 @@ Deno.serve(async (req: Request) => {
         await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)
         continue
       }
+      // Le fichier est au stockage, sans ligne qui le désigne tant que l'insertion n'a pas répondu : une exception d'ici à
+      // l'insertion (le `catch` plus bas) le laisse en place, et le journal le compte (DEPOT-EDGE-Q1).
+      fichierSansLigne = true
 
       const classification = estCsv ? "releve_bancaire" : (extraction?.classification ?? "facture")
       const orientation = orientationDe(classification)
@@ -1823,25 +1881,31 @@ Deno.serve(async (req: Request) => {
           }).select("id").single()
 
       if (insertError) {
-        // Le fichier est dans le stockage mais rien ne pointe dessus : on le retire avant de passer à
-        // la pièce jointe suivante. Sans ça il y reste orphelin, invisible de tout écran, et seule la
-        // suppression du dossier entier l'aurait nettoyé — même règle que `depot.ts` et
-        // `importFichiers.ts`, qui la portent depuis longtemps.
-        // Et une compensation dont on jette le résultat laisse exactement l'orphelin qu'elle existe
-        // pour éviter — même défaut que les deux `delete` de create-cabinet. Rien ne recharge
-        // derrière : personne ne relit le seau, donc le fichier resterait là sans qu'aucun écran ni
-        // aucun compte ne puisse le montrer.
         // Le code et le message de PostgREST, jamais son détail : il recopie la ligne refusée — le nom du fichier, le
         // tiers et les montants lus.
         console.error(`Insertion échouée: ${fichier.id} (${insertError.code || "sans code"} ${insertError.message})`)
-        const { error: erreurRetrait } = await supabase.storage.from("pieces").remove([path])
-        if (erreurRetrait) {
-          // Le dossier et l'horodatage le retrouvent dans le seau ; le reste du chemin est le nom du fichier.
-          console.error(`[receive-email] fichier ORPHELIN laissé dans le stockage : ${dossier.id}/${horodatage}-… (${erreurRetrait.message})`)
+        // LE FICHIER DÉPOSÉ NE SE RETIRE QUE SUR UN REFUS RENDU PAR LA BASE (DEPOT-EDGE-Q1 (A), 01/12/2026 ; le bloc
+        // retraitDuDepot, la règle des écrans). Refusée, la ligne n'est pas écrite : le fichier, que rien ne désigne, repart
+        // — et son retrait se VÉRIFIE, sur ce que le stockage rend retiré. Sans réponse de la base (une coupure, un délai, une
+        // erreur sans code), la ligne a pu être écrite : retirer le fichier laisserait une pièce qui ne désigne plus rien. Il
+        // reste, et le journal le COMPTE — un compte et la pièce jointe, jamais un chemin ni un nom (le journal ne porte que
+        // des comptes, 23-journalEmail).
+        if (refusRenduParLaBase(insertError)) {
+          const resultat = await retirerLeFichierDepose(supabase, path)
+          if (resultat !== "retire") {
+            console.error(`[receive-email] 1 fichier laissé dans le stockage sans pièce qui le désigne (retrait ${resultat}) : pièce jointe ${fichier.id}`)
+          }
+        } else {
+          console.error(`[receive-email] 1 fichier laissé dans le stockage, l'insertion sans réponse de la base (la pièce peut-être écrite) : pièce jointe ${fichier.id}`)
         }
+        fichierSansLigne = false
+        // La pièce jointe se consigne en dépôt échoué dans les deux cas : c'est le côté qui ne perd rien et ne double rien. Le
+        // client la renvoie ; si la pièce avait été écrite malgré tout, son empreinte la retrouve au dossier (le doublon plus
+        // haut) et rien ne s'écrit deux fois ; sinon elle s'écrit cette fois. Resend ne rejoue pas : la fonction répond 200.
         await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)
         continue
       }
+      fichierSansLigne = false
 
       // PIECE-Q1 (A), décision du cabinet du 29/11/2026 : le texte lu se garde dans `piece_textes_ocr`, comme aux trois autres
       // chemins du dépôt (src/lib/texteOcr.ts, `enregistrerTexteOcr`) — l'empreinte du texte attrape alors deux exports d'une
@@ -1857,6 +1921,11 @@ Deno.serve(async (req: Request) => {
       nbImportees++
     } catch (err) {
       console.error("Erreur traitement pièce jointe:", fichier.id, err)
+      // Une exception entre le dépôt et la réponse de l'insertion : la ligne a pu être écrite, le fichier n'est pas retiré —
+      // et il se compte (DEPOT-EDGE-Q1).
+      if (fichierSansLigne) {
+        console.error(`[receive-email] 1 fichier laissé dans le stockage, l'insertion interrompue (la pièce peut-être écrite) : pièce jointe ${fichier.id}`)
+      }
       await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)
     }
   }

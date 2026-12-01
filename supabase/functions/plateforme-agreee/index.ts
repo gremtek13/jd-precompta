@@ -3525,6 +3525,46 @@ function actionPermise(table: Readonly<Record<string, DroitExige>>, action: stri
 }
 // ── FIN COPIE droitsDeLAppelant ──────────────────────────────────────────────────────────────────────────────────────
 
+// ── DÉBUT COPIE retraitDuDepot ───────────────────────────────────────────────────────────────────────────────────────
+// UN FICHIER DÉPOSÉ NE SE RETIRE QUE SUR UN REFUS RENDU PAR LA BASE, ET SON RETRAIT SE VÉRIFIE (la règle des écrans depuis le
+// 28/11/2026 et DEPOT-CLIENT-Q1 ; portée aux Edge Functions par DEPOT-EDGE-Q1 (A), 01/12/2026, tranchée en autonomie sur la
+// recommandation, à la demande du cabinet du 30/11/2026). L'original vit dans src/lib/retraitDuDepot.ts ; il est copié À
+// L'IDENTIQUE dans receive-email et plateforme-agreee, auto-portées, et retraitDuDepotCopie.test.ts compare les copies au
+// caractère près et les exécute contre l'original.
+
+/**
+ * L'erreur est-elle un REFUS que la base a rendu (une erreur PostgREST qui porte un code : 42501, P0001, 23514, 23505…) ? Seule
+ * une réponse dit que rien n'a été écrit, et autorise à retirer le fichier déposé juste avant ; une coupure, un délai, une
+ * réponse sans code (le client rend alors un code vide) laissent l'écriture incertaine — retirer le fichier risquerait une
+ * ligne qui ne désigne plus rien, et un orphelin vaut mieux.
+ */
+export function refusRenduParLaBase(erreur: unknown): boolean {
+  if (erreur === null || typeof erreur !== 'object') return false
+  const code = (erreur as { code?: unknown }).code
+  return typeof code === 'string' && code.trim() !== ''
+}
+
+/**
+ * Les noms que la réponse d'un retrait rend : le stockage supprime en nommant les objets qu'il a supprimés, sous leur nom
+ * entier. Nul quand la réponse n'est pas une liste : rien ne s'y lit retiré.
+ */
+export function nomsRendusRetires(donnees: unknown): string[] | null {
+  if (!Array.isArray(donnees)) return null
+  return donnees
+    .map((o) => (o !== null && typeof o === 'object' ? (o as { name?: unknown }).name : undefined))
+    .filter((n): n is string => typeof n === 'string')
+}
+
+/**
+ * Les chemins demandés que la réponse NOMME retirés — jamais un succès supposé : un objet que le stockage ne retire pas (sa
+ * policy, ou déjà absent) n'est pas rendu, sans erreur ; une erreur ou une réponse illisible (`rendus` nul) n'en nomme aucun.
+ */
+export function cheminsRetires(demandes: readonly string[], rendus: readonly string[] | null): string[] {
+  if (rendus === null) return []
+  return demandes.filter((c) => rendus.includes(c))
+}
+// ── FIN COPIE retraitDuDepot ─────────────────────────────────────────────────────────────────────────────────────────
+
 // ── DÉBUT RÉCEPTION PAR LE CLIENT ────────────────────────────────────────────────────────────────────────────────────
 // La réception des factures d'ACHAT par l'accès « Achats » (espace client, ligne 51.5, étape B4r ; B4-Q1 à B4-Q3, tranchées
 // par le cabinet le 11/11/2026 à la recommandation). Deux actions hors de `QUI_PEUT_QUOI` (`RECEPTION_PAR_LE_CLIENT`) : elles
@@ -3616,9 +3656,20 @@ async function empreinteDe(octets: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("")
 }
 
-async function retirerDeposes(admin: ReturnType<typeof createClient>, chemins: string[]): Promise<void> {
-  const { error } = await admin.storage.from("pieces").remove(chemins)
-  if (error) console.error(`[plateforme-agreee] recevoir_achat : ${chemins.length} fichier(s) déposé(s) non retiré(s)`)
+// Le retrait des fichiers déposés, VÉRIFIÉ (DEPOT-EDGE-Q1) : ce que le stockage rend retiré (le bloc retraitDuDepot) ; une
+// erreur, une exception ou une réponse qui ne les nomme pas les laissent. Ce qui reste se COMPTE au journal — un nombre,
+// jamais un chemin ni un nom — et se rend. Ne lève jamais.
+async function retirerDeposes(admin: ReturnType<typeof createClient>, chemins: string[]): Promise<number> {
+  let retires: string[] = []
+  try {
+    const { data, error } = await admin.storage.from("pieces").remove(chemins)
+    retires = error ? [] : cheminsRetires(chemins, nomsRendusRetires(data))
+  } catch {
+    retires = []
+  }
+  const restes = chemins.length - retires.length
+  if (restes > 0) console.error(`[plateforme-agreee] recevoir_achat : ${restes} fichier(s) déposé(s) non retiré(s)`)
+  return restes
 }
 
 async function receptionParLeClient(c: ContexteDeLaReception): Promise<Response> {
@@ -3862,8 +3913,10 @@ async function recevoirUnAchat(
   if (lisible && cheminLisible) {
     const { error } = await c.admin.storage.from("pieces").upload(cheminLisible, new Blob([new Uint8Array(lisible)], { type: "application/pdf" }), { upsert: false })
     if (error) {
-      await retirerDeposes(c.admin, [cheminOriginal])
-      return json({ error: `Sa version lisible n'a pas pu être déposée (${error.message}).` }, 500)
+      // Aucune pièce n'est encore écrite : l'original déposé repart, son retrait vérifié, et ce qui reste se dit.
+      const restes = await retirerDeposes(c.admin, [cheminOriginal])
+      const laisse = restes === 0 ? "" : " Le fichier envoyé n'a pas pu être retiré : il reste dans le dossier, sans pièce qui le désigne."
+      return json({ error: `Sa version lisible n'a pas pu être déposée (${error.message}).${laisse}`, fichiers_laisses: restes }, 500)
     }
   }
   const fichiers = cheminLisible ? [cheminOriginal, cheminLisible] : [cheminOriginal]
@@ -3882,12 +3935,27 @@ async function recevoirUnAchat(
     confiance: "basse",
   }).select("id").single()
   if (erreurPiece || !piece) {
-    // Rien ne pointe sur les fichiers déposés : ils repartent.
-    await retirerDeposes(c.admin, fichiers)
-    if (erreurPiece?.code === "23505" && /pieces_flux_unique/.test(erreurPiece.message ?? "")) {
-      return json({ hote, flowId, issue: "deja_recue" })
+    // LES FICHIERS NE REPARTENT QUE SUR UN REFUS RENDU PAR LA BASE (DEPOT-EDGE-Q1 (A), 01/12/2026 ; le bloc retraitDuDepot, la
+    // règle des écrans). Sans réponse (une coupure, un délai, une erreur sans code, rien de rendu), la pièce a pu être écrite :
+    // retirer ses fichiers la laisserait sans fichier. Ils restent, comptés au journal, et la réponse le dit. Rien ne se perd
+    // ni ne se double : à la relève suivante, une pièce écrite se reconnaît à son flux (« déjà reçue ») ou à son empreinte
+    // (« doublon »), et une pièce qui ne l'a pas été s'écrit cette fois, sous un autre chemin.
+    if (!refusRenduParLaBase(erreurPiece)) {
+      console.error(`[plateforme-agreee] recevoir_achat : la base n'a pas répondu, ${fichiers.length} fichier(s) déposé(s) laissé(s)`)
+      return json({
+        error: "La base n'a pas répondu : on ne sait pas si la pièce a été enregistrée, et ses fichiers n'ont pas été retirés. Une nouvelle relève reconnaît une facture déjà reçue.",
+        incertaine: true,
+      }, 503)
     }
-    return json({ error: `La pièce n'a pas pu être enregistrée (${erreurPiece?.message ?? "rien de rendu"}).` }, 500)
+    // Refusée, la pièce n'est pas écrite : rien ne pointe sur les fichiers déposés, ils repartent — et ce qui reste se dit.
+    const restes = await retirerDeposes(c.admin, fichiers)
+    if (erreurPiece?.code === "23505" && /pieces_flux_unique/.test(erreurPiece.message ?? "")) {
+      return json({ hote, flowId, issue: "deja_recue", ...(restes > 0 ? { fichiers_laisses: restes } : {}) })
+    }
+    const laisses = restes === 0 ? "" : restes === 1
+      ? " Le fichier envoyé n'a pas pu être retiré : il reste dans le dossier, sans pièce qui le désigne."
+      : " Les fichiers envoyés n'ont pas pu être retirés : ils restent dans le dossier, sans pièce qui les désigne."
+    return json({ error: `La pièce n'a pas pu être enregistrée (${erreurPiece?.message ?? "rien de rendu"}).${laisses}`, fichiers_laisses: restes }, 500)
   }
   if (lisible) console.log("[plateforme-agreee] recevoir_achat : reçue")
   else console.log("[plateforme-agreee] recevoir_achat : reçue, sans version lisible")

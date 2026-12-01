@@ -56447,3 +56447,20 @@ déjà reçue dont les fichiers restent le dit (`fichiersLaisses`). Tests rouges
 modifiés** : `receive-email` (retrait sur toute `insertError`, non vérifié) et `plateforme-agreee` (`recevoir_achat` : sur
 `erreurPiece || !piece`, non vérifié) — à la session, avec leur déploiement ; `procesVerbalEcriture.ts` (retrait sur toute erreur de
 `joindre_document_affectation`) ; `FichePiece` et `CotisationsTab` retirent déjà sur un refus seul, sans vérifier ni dire.
+
+### 01/12/2026 — DEPOT-EDGE-Q1 : LES EDGE FUNCTIONS NE RETIRENT QUE SUR UN REFUS RENDU
+
+(Agent architecte ; sans migration ; DEPOT-EDGE-Q1, option (A), tranchée en autonomie sur la recommandation, à la demande du cabinet
+du 30/11/2026.) La règle des écrans (`refusRenduParLaBase`, `retirerEtVerifier`) passe dans un module pur, `lib/retraitDuDepot.ts`
+(`refusRenduParLaBase`, `nomsRendusRetires`, `cheminsRetires`), que `lib/stockage.ts` relit et réexporte, copié entre ses bornes dans
+`receive-email` et `plateforme-agreee` (`retraitDuDepotCopie.test.ts` : au caractère près, compilé seul, exécuté contre le module sur
+une grille, l'usage et deux dérives plantées). **`receive-email`** : une insertion refusée (un code) retire le fichier, le retrait lu
+(`retirerLeFichierDepose` : retiré, refusé, sans effet, interrompu) ; sans réponse (code vide, coupure) ou sur une exception après le
+dépôt, rien n'est retiré ; dans les deux cas, ce qui reste se compte (« 1 fichier laissé… : pièce jointe <id> », jamais un chemin : le
+dossier et l'horodatage d'hier sortent du journal) et la pièce jointe se consigne `depot` — le côté qui ne perd rien (le client la
+renvoie) et ne double rien (une pièce écrite malgré tout se retrouve à son empreinte). **`plateforme-agreee`**, `recevoir_achat` : sans
+réponse, 503 `incertaine`, les deux fichiers laissés et comptés ; refusée, le retrait vérifié, `fichiers_laisses` rendu et dit (la relève
+suivante reconnaît une pièce écrite à son flux ou à son empreinte). En passant, `FichePiece` (une mise à jour qui ne rend aucune ligne, ou
+une écriture jamais partie, retire aussi) et `CotisationsTab` vérifient le retrait et disent le fichier resté ou l'issue incertaine
+(`fichierLaisseAuCabinet`). Le faux stockage du harnais rend les seuls objets retirés (`retraitsSansEffet`) ; cinq scénarios neufs, huit
+défauts plantés qui mordent ; `DEFAUTS_CONNUS` vide ; `tsc -p tsconfig.edge.json` aux mêmes 33 lignes. Reste : les deux déploiements.

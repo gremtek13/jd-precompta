@@ -37,7 +37,8 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { dateFigee } from '../../lib/validationExercice'
 import { preparerPiece } from '../../lib/bornesStockage'
-import { refusRenduParLaBase, retirerFichiers } from '../../lib/stockage'
+import { refusRenduParLaBase, retirerEtVerifier } from '../../lib/stockage'
+import { avecLeFichierLaisse, fichierLaisseAuCabinet } from '../../lib/orphelinDuDepot'
 import { remplacementsDesPrevisionnelles, texteDeLAmbiguite, texteDuRemplacement } from '../../lib/previsionnelles'
 import {
   candidatesALaReunion, jugerLaModification, raisonDeNePasReunir, refusDeLaReunion, refusDesMontantsDeLEcheance,
@@ -592,8 +593,14 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       if (insertError) {
         // Le fichier vient d'être déposé et la base refuse la ligne qui le désigne : il est retiré, comme aux autres dépôts
         // (relecture adverse du chemin d'une pièce, 28/11/2026) — sur une réponse de la base seulement (`refusRenduParLaBase`).
-        if (refusRenduParLaBase(insertError)) await retirerFichiers('pieces', [path], 'CotisationsTab', dossierId)
-        throw insertError
+        // Le retrait se VÉRIFIE sur ce que le stockage rend retiré (`retirerEtVerifier`), et l'erreur dit le fichier resté, ou
+        // l'issue incertaine d'une insertion sans réponse (DEPOT-EDGE-Q1, comme lib/importFichiers.ts).
+        if (refusRenduParLaBase(insertError)) {
+          const bilan = await retirerEtVerifier('pieces', [path], 'CotisationsTab', dossierId)
+          if (bilan.restes.length === 0) throw insertError
+          throw new Error(avecLeFichierLaisse(messageErreur(insertError), fichierLaisseAuCabinet('reste', 1)))
+        }
+        throw new Error(avecLeFichierLaisse(messageErreur(insertError), fichierLaisseAuCabinet('incertain', 1)))
       }
       load()
       const extraction = lecture.etat === 'lue' ? lecture.extraction : null

@@ -1196,8 +1196,9 @@ const RECEIVE_EMAIL: ContratFonction = {
       },
     },
     {
+      // Un REFUS rendu par la base (un code) : la ligne n'est pas écrite, le fichier repart (DEPOT-EDGE-Q1).
       nom: 'l’insertion de la pièce tombe : le fichier déposé est retiré du stockage, et le dépôt échoué se consigne avec son poids',
-      preparer: (m, voisine) => { boiteAuxLettres(m, voisine); m.pannes.push({ table: 'pieces', operation: 'insert', erreur: { message: 'refusée' } }) },
+      preparer: (m, voisine) => { boiteAuxLettres(m, voisine); m.pannes.push({ table: 'pieces', operation: 'insert', erreur: { code: 'P0001', message: 'refusée' } }) },
       requete: requeteWebhook(evenementRecu()),
       attendu: {
         statut: 200,
@@ -1208,6 +1209,7 @@ const RECEIVE_EMAIL: ContratFonction = {
         verifier: (_r, m) => [
           ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], ['facture-0']),
           ...(m.fichiers.size === 0 ? [] : ['le fichier déposé est resté au stockage']),
+          ...(m.journaux.some((j) => j.texte.includes('fichier laissé')) ? ['un fichier dit laissé alors qu’il est parti'] : []),
         ],
       },
     },
@@ -1466,7 +1468,49 @@ const RECEIVE_EMAIL: ContratFonction = {
         depenses: [...insertionTentee('pj-0'), 'stockage remove pieces', 'écriture upsert pieces_jointes_ecartees'],
         verifier: (_r, m) => [
           ...journalise(m, /Insertion échouée: pj-0 \(23514 new row for relation "pieces" violates check constraint "pieces_montants"\)/, 'le refus de l’insertion'),
-          ...journalise(m, new RegExp(`fichier ORPHELIN laissé dans le stockage : ${D}/\\d+-… \\(Le seau ne répond pas\\)`), 'l’orphelin, sans son nom'),
+          ...journalise(m, /^\[receive-email\] 1 fichier laissé dans le stockage sans pièce qui le désigne \(retrait refusé\) : pièce jointe pj-0$/, 'l’orphelin, compté sans son chemin'),
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], [NOM_REFUSE, 'png']),
+          ...(m.fichiers.size === 1 ? [] : [`${m.fichiers.size} fichier(s) au stockage au lieu de l’orphelin`]),
+        ],
+      },
+    },
+    // DEPOT-EDGE-Q1 (A), 01/12/2026 : le fichier déposé ne se retire que sur un REFUS rendu par la base, son retrait se vérifie,
+    // et ce qui reste se compte — jamais un chemin ni un nom au journal.
+    {
+      nom: 'l’insertion sans réponse de la base (une coupure, un code vide) : le fichier n’est pas retiré, il se compte, et la pièce jointe se consigne',
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        // Ce que supabase-js rend d'une coupure : un message, un code VIDE — la ligne a pu être écrite.
+        m.pannes.push({ table: 'pieces', operation: 'insert', erreur: { code: '', message: 'TypeError: fetch failed' } })
+        m.sensibles.push(NOM_REFUSE)
+      },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_REFUSE, type: 'image/png' } })),
+      attendu: {
+        statut: 200,
+        depenses: [...insertionTentee('pj-0'), 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
+          ...(m.journal.some((e) => e.genre === 'stockage' && e.operation === 'remove') ? ['un retrait tenté sans refus rendu'] : []),
+          ...(m.fichiers.size === 1 ? [] : [`${m.fichiers.size} fichier(s) au stockage au lieu d’un`]),
+          ...journalise(m, /^\[receive-email\] 1 fichier laissé dans le stockage, l'insertion sans réponse de la base \(la pièce peut-être écrite\) : pièce jointe pj-0$/, 'le fichier laissé, compté'),
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], [NOM_REFUSE, 'png']),
+        ],
+      },
+    },
+    {
+      nom: 'l’insertion refusée, et le stockage qui ne retire rien (une liste vide, sans erreur) : le fichier se compte',
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.pannes.push({ table: 'pieces', operation: 'insert', erreur: { code: '23514', status: 400, message: 'new row for relation "pieces" violates check constraint "pieces_montants"' } })
+        m.retraitsSansEffet = true
+        m.sensibles.push(NOM_REFUSE)
+      },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_REFUSE, type: 'image/png' } })),
+      attendu: {
+        statut: 200,
+        depenses: [...insertionTentee('pj-0'), 'stockage remove pieces', 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
+          ...(m.fichiers.size === 1 ? [] : [`${m.fichiers.size} fichier(s) au stockage au lieu d’un`]),
+          ...journalise(m, /^\[receive-email\] 1 fichier laissé dans le stockage sans pièce qui le désigne \(retrait sans effet\) : pièce jointe pj-0$/, 'le retrait sans effet, compté'),
           ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], [NOM_REFUSE, 'png']),
         ],
       },
@@ -1485,6 +1529,9 @@ const RECEIVE_EMAIL: ContratFonction = {
         verifier: (_r, m) => [
           ...journalise(m, /Erreur traitement pièce jointe: pj-0/, 'l’exception'),
           ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], [NOM_REFUSE, 'png']),
+          // L'insertion a levé après le dépôt : la ligne a pu être écrite, le fichier reste et se compte (DEPOT-EDGE-Q1).
+          ...(m.fichiers.size === 1 ? [] : [`${m.fichiers.size} fichier(s) au stockage au lieu d’un`]),
+          ...journalise(m, /^\[receive-email\] 1 fichier laissé dans le stockage, l'insertion interrompue \(la pièce peut-être écrite\) : pièce jointe pj-0$/, 'le fichier laissé, compté'),
         ],
       },
     },
@@ -7181,6 +7228,16 @@ function refusDeLAuteurNonLu(r: Resultat, monde: Monde): string[] {
 // cabinet a écrit la configuration en vigueur, donc sous la source servie, dont `AUTEUR_DES_CONNEXIONS_EN_BASE` est levée
 // depuis le 15/11/2026 (auteurDesConnexionsHttp.test.ts), sur le schéma des migrations préparées (la case « Achats » de B1),
 // l'auteur de la connexion posé au chef.
+// Les scénarios de DEPOT-EDGE-Q1, que les défauts plantés désignent (edgeFunctionsHttp.test.ts).
+export const RECEPTION_REFUSEE_PAR_LA_BASE = 'recevoir_achat — la pièce refusée par la base (un code) : ses deux fichiers se retirent, le retrait vérifié, rien ne reste'
+export const RECEPTION_SANS_REPONSE_DE_LA_BASE = 'recevoir_achat — la pièce sans réponse de la base (une coupure, un code vide) : rien de retiré, les deux fichiers comptés, la réponse le dit'
+export const RECEPTION_AU_RETRAIT_SANS_EFFET = 'recevoir_achat — la pièce refusée, et le stockage qui ne retire rien : les deux fichiers comptés, la réponse le dit'
+// Ce que la réception dépense jusqu'à l'insertion de la pièce.
+const DEPOT_D_UN_ACHAT = [
+  ...TELECHARGEMENTS_D_UN_ACHAT, `réseau GET ${HOTE_PLATEFORME}/afnor/v1/flows/achat-1`,
+  'stockage upload pieces', 'stockage upload pieces', 'écriture insert pieces',
+]
+
 export const SCENARIOS_RECEPTION_SOUS_L_AUTEUR: readonly Scenario[] = ([
   (() => {
     const recherches: unknown[] = []
@@ -7274,6 +7331,63 @@ export const SCENARIOS_RECEPTION_SOUS_L_AUTEUR: readonly Scenario[] = ([
         const range = String(p.storage_path).startsWith(`${D}/`) && String(p.lisible_path).startsWith(`${D}/`) && p.dossier_id === D
         return corpsDe(r).issue === 'recue' && range ? [] : [`${r.texte.slice(0, 200)} ; ${JSON.stringify(p).slice(0, 300)}`]
       },
+    },
+  },
+  // DEPOT-EDGE-Q1 (A), 01/12/2026 : les fichiers déposés ne repartent que sur un REFUS rendu par la base, leur retrait se
+  // vérifie, et ce qui reste se compte — un nombre au journal, jamais un chemin ni un nom.
+  {
+    nom: RECEPTION_REFUSEE_PAR_LA_BASE,
+    preparer: (m) => {
+      plateformeDesAchats()(m); accesAchats(true)(m)
+      m.pannes.push({ table: 'pieces', operation: 'insert', erreur: { code: '42501', status: 403, message: 'new row violates row-level security policy for table "pieces"' } })
+    },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: RECEPTION_D_UN_ACHAT }),
+    attendu: {
+      statut: 500, refusEnFrancais: true,
+      depenses: [...DEPOT_D_UN_ACHAT, 'stockage remove pieces'],
+      verifier: (r, m) => [
+        ...(m.fichiers.size === 0 ? [] : [`${m.fichiers.size} fichier(s) resté(s) au stockage`]),
+        ...(corpsDe(r).fichiers_laisses === 0 && !r.texte.includes('retiré') ? [] : [r.texte.slice(0, 300)]),
+        ...(m.journaux.some((j) => /non retiré|laissé/.test(j.texte)) ? ['un fichier dit laissé alors qu’il est parti'] : []),
+        ...(lignes(m, 'pieces').length === 0 ? [] : ['une pièce écrite']),
+      ],
+    },
+  },
+  {
+    nom: RECEPTION_SANS_REPONSE_DE_LA_BASE,
+    preparer: (m) => {
+      plateformeDesAchats()(m); accesAchats(true)(m)
+      // Ce que supabase-js rend d'une coupure : un message, un code VIDE — la pièce a pu être écrite.
+      m.pannes.push({ table: 'pieces', operation: 'insert', erreur: { code: '', message: 'TypeError: fetch failed' } })
+    },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: RECEPTION_D_UN_ACHAT }),
+    attendu: {
+      statut: 503, refusEnFrancais: true,
+      depenses: DEPOT_D_UN_ACHAT,
+      verifier: (r, m) => [
+        ...(m.journal.some((e) => e.genre === 'stockage' && e.operation === 'remove') ? ['un retrait tenté sans refus rendu'] : []),
+        ...(m.fichiers.size === 2 ? [] : [`${m.fichiers.size} fichier(s) au stockage au lieu des deux`]),
+        ...(corpsDe(r).incertaine === true && /on ne sait pas si la pièce a été enregistrée/.test(String(corpsDe(r).error)) ? [] : [r.texte.slice(0, 300)]),
+        ...journalise(m, /^\[plateforme-agreee\] recevoir_achat : la base n'a pas répondu, 2 fichier\(s\) déposé\(s\) laissé\(s\)$/, 'les fichiers laissés, comptés'),
+      ],
+    },
+  },
+  {
+    nom: RECEPTION_AU_RETRAIT_SANS_EFFET,
+    preparer: (m) => {
+      plateformeDesAchats()(m); accesAchats(true)(m)
+      m.pannes.push({ table: 'pieces', operation: 'insert', erreur: { code: '23514', status: 400, message: 'new row for relation "pieces" violates check constraint' } })
+      m.retraitsSansEffet = true
+    },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: RECEPTION_D_UN_ACHAT }),
+    attendu: {
+      statut: 500, refusEnFrancais: true,
+      depenses: [...DEPOT_D_UN_ACHAT, 'stockage remove pieces'],
+      verifier: (r, m) => [
+        ...(m.fichiers.size === 2 ? [] : [`${m.fichiers.size} fichier(s) au stockage au lieu des deux`]),
+        ...(corpsDe(r).fichiers_laisses === 2 && /Les fichiers envoyés n'ont pas pu être retirés/.test(String(corpsDe(r).error)) ? [] : [r.texte.slice(0, 300)]),
+        ...journalise(m, /^\[plateforme-agreee\] recevoir_achat : 2 fichier\(s\) déposé\(s\) non retiré\(s\)$/, 'les fichiers restés, comptés'),
+      ],
     },
   },
 ] as Scenario[]).map((s) => ({

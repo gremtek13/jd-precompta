@@ -1,6 +1,11 @@
 import { supabase } from './supabase'
 import { messageErreur } from './messageErreur'
 import { cheminDuDossier } from './cheminDuDossier'
+import { cheminsRetires, nomsRendusRetires } from './retraitDuDepot'
+
+// La règle du retrait d'un fichier déposé vit dans un module pur, que deux Edge Functions copient (DEPOT-EDGE-Q1) : les écrans
+// la lisent d'ici, comme hier.
+export { refusRenduParLaBase } from './retraitDuDepot'
 
 // Retirer un fichier du stockage, sans jamais le faire en silence.
 //
@@ -61,10 +66,7 @@ async function retirer(
     if (error) return { aRetirer, rendus: null, erreur: messageErreur(error, 'retrait refusé par le stockage') }
     // Les objets retirés, sous leur nom entier (le stockage rend les lignes qu'il a supprimées) ; une réponse d'une autre forme
     // ne dit rien : aucun chemin ne s'y lit retiré.
-    const rendus = Array.isArray(data)
-      ? data.map((o) => (o as { name?: unknown } | null)?.name).filter((n): n is string => typeof n === 'string')
-      : null
-    return { aRetirer, rendus, erreur: null }
+    return { aRetirer, rendus: nomsRendusRetires(data), erreur: null }
   } catch (err) {
     return { aRetirer, rendus: null, erreur: messageErreur(err, 'retrait interrompu') }
   }
@@ -91,7 +93,7 @@ export async function retirerEtVerifier(
   racine: string,
 ): Promise<BilanDuRetrait> {
   const { aRetirer, rendus, erreur } = await retirer(bucket, chemins, contexte, racine)
-  const retires = rendus === null ? [] : aRetirer.filter((c) => rendus.includes(c))
+  const retires = cheminsRetires(aRetirer, rendus)
   const restesDuDossier = aRetirer.filter((c) => !retires.includes(c))
   if (restesDuDossier.length > 0) {
     console.error(
@@ -102,16 +104,4 @@ export async function retirerEtVerifier(
     )
   }
   return { retires, restes: chemins.filter((c) => !retires.includes(c)) }
-}
-
-/**
- * L'erreur est-elle un REFUS que la base a rendu (une erreur PostgREST qui porte un code : 42501, P0001, 23514…) ? Seule
- * une réponse dit que rien n'a été écrit, et autorise à retirer le fichier déposé juste avant ; une coupure (le client rend
- * alors un code vide) laisse l'écriture incertaine — retirer le fichier risquerait une ligne qui ne désigne plus rien, et un
- * orphelin vaut mieux (relecture adverse du chemin d'une pièce, 28/11/2026 : FichePiece, CotisationsTab).
- */
-export function refusRenduParLaBase(erreur: unknown): boolean {
-  if (erreur === null || typeof erreur !== 'object') return false
-  const code = (erreur as { code?: unknown }).code
-  return typeof code === 'string' && code.trim() !== ''
 }
