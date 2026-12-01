@@ -56364,3 +56364,20 @@ puis à 275 dans l'ordre de la production (gardée : `replique_275`) : dérive 2
 303 · 1 392 · 0 · 182 sur 182 · 13 EN ATTENTE, `restauration.sql` IDENTIQUE ; LM6 (amendée) s'applique encore après B1 ; `rejouer.py`
 (ordre des versions) dans une grappe neuve : 275 migrations, 102 objets du socle, 0 reprise, `signature.sql` égal sur neuf familles.
 Restent les trois contrôles rejoués en production par la session.
+### 01/12/2026 — RELECTURE ADVERSE DE L'ESPACE DU PRATICIEN, SUITE : L'OBJET D'AILLEURS, LE CLIENT DE DEUX SOCIÉTÉS
+
+(Agent architecte ; une copie de `replique_273`, rien en production, aucune migration.) **L'objet d'ailleurs** :
+`supabase/essais/objetsDAilleurs.sql` (réplique seulement, une transaction annulée ; ~5 s) part de `pg_proc` — toute fonction exécutable
+par `authenticated` qui reçoit un uuid autre que le dossier y entre d'elle-même, sa table résolue par `oda_cibles` (un paramètre sans
+cible ni exception motivée est EN FAUTE). Il sème un objet de chaque table dans `test`, dans un dossier voisin du même cabinet et
+dans un dossier d'un autre cabinet (contraintes CHECK retirées le temps du semis, reposées NOT VALID), puis appelle chaque fonction
+sous le client d'essai (toutes ses cases), le membre d'essai et un chef semé (le chef de la réplique est super-administrateur) avec
+le dossier PROPRE et l'objet d'ailleurs : l'objet d'ailleurs doit rendre exactement ce que rend un identifiant inexistant, le témoin
+(l'objet propre) autre chose, et aucune écriture (empreinte de public). 125 fonctions, 145 couples : 102 prouvés, 42 aveugles
+(refus avant l'objet : relus au corps, sous `admin_du_dossier` ou la RLS), une faute connue — `abandonner_transmission` lit la
+transmission avant le droit et dit « introuvable » ou « Accès refusé » selon qu'elle existe (fiche ODA-Q1, mineure). Les objets
+cités dans un jsonb (`enregistrer_facture`, `enregistrer_devis`, `enregistrer_contact`) relus : tous filtrés par le dossier.
+**Deux sociétés** (section B du même essai) : le client, « Banque » sur l'une, « Ventes » sur l'autre ; 928 sondes (lire, modifier,
+supprimer chaque table, le stockage, chaque fonction d'un dossier) égales à celles d'un seul accès ; la mutation de
+`client_du_dossier` sans le dossier en fait virer 63. À l'écran, `<Outlet key>` de la coque gardé par deux tests (`Layout.test.tsx`),
+qui virent sans la clé. Les scénarios d'écran (double clic, deux onglets, session expirée, retour) : rien de prouvé.
