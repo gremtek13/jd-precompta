@@ -56577,3 +56577,19 @@ tableau des journaux ; sans code partagé, le fichier fictif garde ses empreinte
 refus d'hier ; le FEC réglementaire intact. **Écart à la lettre de la fiche, prouvé par un test rouge** : NFD décompose aussi « ≠ » en
 « = » et une barre — la marque retirée, le libellé dirait le contraire ; seule une LETTRE perd son signe, tout autre caractère devient
 « ? ». L'ASCII strict de Quadra et TRA refuse encore la lettre accentuée qui reste (question posée).
+
+### 01/12/2026 — LA RELECTURE ADVERSE DE REPBASE-Q1, REPBASE2-Q1, EXPACD-Q1 ET EXPACD-Q2
+
+(Agent architecte, relecture indépendante des quatre commits du jour.) **Deux défauts prouvés, corrigés.** EXPACD-Q2 : un libellé
+en forme DÉCOMPOSÉE (« e » puis l'accent combinant U+0301) portait un « é » que Windows-1252 écrit ; remplacé point de code par point
+de code, l'accent isolé devenait « ? » (« Cafe? ») — la ligne se recompose (NFC) avant le remplacement (`remplacerHorsDeWindows1252`).
+REPBASE2-Q1 : une date saisie dans l'exercice validé se refusait, et l'avertissement disait en face que la carte « retiendra la
+validation de 2025 », un exercice déjà validé — sous un refus de la date, le refus seul (`dateRefusee`). Chacun montré rouge avant.
+**Éprouvé sans défaut** : le remplacement en amont de la mise en forme garde les largeurs de Quadra et du TRA (un caractère hors du
+plan de base ou une ligature devient un seul « ? », compté en points de code) ; aucun séparateur produit (`champFec` retire les
+contrôles) ; le FEC réglementaire et les justificatifs lisent le FEC brut ; non validé, le refus d'hier ; un code de journal partagé,
+le libellé du premier journal du fichier, l'identité à l'octet tenue (un JournalLib par code) ; `categories_communes.sql` rejoué à la
+lecture (clés étrangères toutes à une colonne, aucune policy forcée) ; l'outil de la répétition ne masque rien (il réinsère comme
+l'application et compte les doublons). Coût de REPBASE2-Q1 : une lecture de Clôture par formulaire ouvert, puis deux 2035 par
+rendu sous « les postes d'origine » (5,9 à 8,3 ms chacune au banc de charge, 1 500 à 3 000 pièces). **Laissé** : sans à-nouveaux, un
+caractère d'une ligne AN se dit remplacé alors qu'elle ne part pas ; questions REVUE-Q1 et REVUE-Q2.
