@@ -56416,3 +56416,16 @@ du seau, la fonction, la policy) ; la mutation de l'appartenance ne mord que jug
 `rls.sql` 492 · 1 397 · 0 · 184 sur 184 (bloc OD ; PF2 l'admet mot pour mot) ; 183 jeux sur 188 inchangés, les autres attendus ;
 `restauration.sql` IDENTIQUE ; dérive 274 `67d9e1a7…`, socle 85, inventaire 3 639 `fb92ae67…` simulés égaux ; retour → la signature de
 273, réapplication ; banc du leurre `rls` SÛR. Reste : l'accord (DEPOT-CLIENT-migration), le collage, l'essai manuel (RGPD.md §8.6).
+
+### 01/12/2026 — ODA-Q1 : UNE TRANSMISSION D'AILLEURS SE DIT INTROUVABLE (PRÉPARÉE, PAS APPLIQUÉE)
+
+(Agent architecte ; ODA-Q1, option (A), sur la recommandation, en autonomie, à la demande du cabinet du 30/11/2026 ; une copie de
+`replique_275`, rien en production.) `supabase/preparees/20261201110000_transmission_d_ailleurs_introuvable.sql` (par l'outil,
+`b68e3c43…` sans le saut final) remplace `abandonner_transmission` au corps de `ventes_du_client` (`ef3d14ae…`, vérifié en tête) :
+la recherche porte `gere_les_ventes(t.dossier_id)`, le refus 42501 qui la suivait tombe, le reste à l'octet (`490a58e2…`). Une
+transmission d'ailleurs répond « Transmission introuvable. » (P0002) et ne se verrouille pas : deux sessions (l'une tient la ligne,
+l'autre appelle sous `lock_timeout` 2 s) rendent P0002 en 0,2 s, contre 55P03 en 2 s avant elle et après son retour. Sur la copie :
+seconde application et corps muté refusés, retour (signature de 275), réapplication ; `objetsDAilleurs.sql` 147 couples · 0 en faute
+· 0 faute connue · 103 prouvés (avant : 1 · 102 ; la faute connue au marqueur `ODA-Q1` du corps ; `forfaits_relies(p_autre_lettre)`,
+274, pourvue de sa cible : l'essai était « 1 sans cible ») ; `abandonTransmission.sql` 13/13, `ventesClient.sql` 90/90 dans les deux
+états, trois mutations vues ; `rls.sql` identique ; leurre SÛR ; inventaire 3 640 `98e0feea…` inchangé. Aucune sœur dans la famille.

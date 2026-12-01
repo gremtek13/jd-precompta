@@ -36,6 +36,14 @@
 -- 1 faute connue (ODA-Q1), 102 prouvés, 42 aveugles, 1 exception. Puis la section B (un client de deux sociétés) et son bilan
 -- `DEUX SOCIÉTÉS : n sondes · 0 en faute` (928 sondes). Rejouer après toute migration qui crée une fonction exécutable par
 -- `authenticated` ou touche une policy qu'un accès client ouvre.
+--
+-- 01/12/2026, ODA-Q1 (A) : la migration `transmission_d_ailleurs_introuvable` (préparée) fait juger le droit par la recherche
+-- de la transmission. La faute connue n'est comptée que tant que la base porte le corps d'avant : le marqueur `ODA-Q1` du corps
+-- d'`abandonner_transmission` la retire de la liste, et le couple doit alors se PROUVER comme les autres (une faute de plus le
+-- dirait EN FAUTE). Et `forfaits_relies(p_autre_lettre)` (274, `continuation_des_forfaits`) prend sa cible : sans elle, l'essai
+-- était EN FAUTE à 275 (« sans cible ») avant comme après la migration. Sur une copie de la réplique à 275 : sans la migration,
+-- 147 couples, 126 fonctions, 0 en faute, 1 faute connue, 102 prouvés, 44 aveugles, 0 sans cible ; avec elle, 0 faute connue,
+-- 103 prouvés, le reste égal.
 
 begin;
 do $$ begin
@@ -73,7 +81,8 @@ insert into oda_cibles (param, tbl) values
   ('p_paiements','paiements_assurance_maladie'), ('p_paiements_lus','paiements_assurance_maladie'), ('p_piece_id','pieces'),
   ('p_pieces','pieces'), ('p_prevision_id','previsions_publiees'), ('p_proposition_id','justificatifs_proposes'),
   ('p_regime_id','regimes_ereporting'), ('p_situation_id','situations_publiees'), ('p_transmission_id','transmissions_factures'),
-  ('p_vehicule_id','vehicules'), ('p_version_id','parametres_facturation'), ('p_reprise_de','revision_justifications');
+  ('p_vehicule_id','vehicules'), ('p_version_id','parametres_facturation'), ('p_reprise_de','revision_justifications'),
+  ('p_autre_lettre','lettres_de_mission');
 insert into oda_cibles (param, fonction, tbl) values
   ('p_import_id','retirer_import','imports_factures'),
   ('p_import_id','retirer_import_assurance_maladie','imports_assurance_maladie'),
@@ -99,11 +108,14 @@ insert into oda_exceptions values
   ('empreinte_exercice_forme_2', 'p_valide_par',
    'un compte (l''auteur de la validation), pas un objet ; la fonction calcule une empreinte et ne lit rien par lui');
 
--- Les fautes CONNUES, fichées au cabinet : comptées à part, jamais tues. Toute autre faute fait échouer l'essai.
+-- Les fautes CONNUES, fichées au cabinet : comptées à part, jamais tues. Toute autre faute fait échouer l'essai. ODA-Q1 ne
+-- l'est que tant que la base porte le corps d'avant `transmission_d_ailleurs_introuvable` : son marqueur dans le corps la retire.
 create temp table oda_fautes_connues (fonction text not null, param text not null, fiche text not null) on commit drop;
-insert into oda_fautes_connues values
-  ('abandonner_transmission', 'p_transmission_id',
-   'ODA-Q1 : la transmission lue (et verrouillée) avant le droit ; « introuvable » (P0002) contre « Accès refusé » (42501) dit qu''elle existe');
+insert into oda_fautes_connues
+  select 'abandonner_transmission', 'p_transmission_id',
+         'ODA-Q1 : la transmission lue (et verrouillée) avant le droit ; « introuvable » (P0002) contre « Accès refusé » (42501) dit qu''elle existe'
+   where not coalesce((select p.prosrc like '%ODA-Q1%' from pg_proc p
+                        where p.oid = to_regprocedure('public.abandonner_transmission(uuid)')), false);
 
 -- Les arguments plausibles, là où le défaut du type ferait refuser la fonction avant qu'elle regarde l'objet (sinon AVEUGLE).
 create temp table oda_arguments (fonction text not null, param text not null, expr text not null) on commit drop;

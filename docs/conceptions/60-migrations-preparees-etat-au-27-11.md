@@ -418,3 +418,23 @@ l'inventaire de 273 et la laisse se réappliquer. Récit : HISTORIQUE.md, « 01/
 
 Son retour : `retour/20261201143100_…` (`1cf5bb51c42a833bc692618ef4be8582`, à coller : il retire la policy et la fonction). Aucun
 drapeau : l'écran du client (`lib/depot.ts`) lit déjà ce que le stockage a retiré et dit le fichier resté, avec ou sans elle.
+## Ajout du 01/12/2026 : ODA-Q1, une transmission d'ailleurs se dit introuvable
+
+ODA-Q1 (A), sur la recommandation, en autonomie (le cabinet l'a demandé le 30/11/2026) ; à appliquer sur son accord (la fiche
+« ODA-migration »). Elle remplace `abandonner_transmission` au corps de `ventes_du_client` (`ef3d14ae…`, vérifié en tête) par le
+même corps, à la seule recherche près : la transmission se cherche sous le droit (`gere_les_ventes`, sur son dossier), et le refus
+d'accès qui suivait tombe ; une transmission d'un dossier que l'appelant ne gère pas répond comme un identifiant inexistant
+(« Transmission introuvable. », P0002) et ne se verrouille pas. Aucune autre préparée ne remplace cette fonction ni n'en vérifie le
+corps : elle s'applique seule, avant ou après les dix-sept du tableau. Éprouvée sur une copie de `replique_275` : seule, seconde
+application refusée, corps muté d'un caractère refusé, retour (la signature de 275 rendue), réapplication ; `objetsDAilleurs.sql`
+sans faute connue (103 prouvés), `abandonTransmission.sql` 13/13 et `ventesClient.sql` 90/90 dans les deux états, `rls.sql` 303 ·
+1 392 · 0 · 182 sur 182 · 13 EN ATTENTE inchangé, banc du leurre SÛR, l'épreuve des deux sessions (P0002 sans attendre, contre
+55P03 au bout du `lock_timeout` avant elle). Récit : HISTORIQUE.md, « 01/12/2026 — ODA-Q1 : UNE TRANSMISSION D'AILLEURS SE DIT
+INTROUVABLE (PRÉPARÉE, PAS APPLIQUÉE) ».
+
+| Préparée | Décision | md5 (sans saut final) | Caractères | Voie | Inventaire après elle seule | Essai (réplique) |
+|---|---|---|---|---|---|---|
+| `20261201110000_transmission_d_ailleurs_introuvable` | ODA-Q1 (A) | `b68e3c43ab1dbbac76e4e1cbf4b93f9b` | 10 612 | outil | 3 640 `98e0feea…` (inchangé) ; dérive simulée 276 `01c09c2a…` | `objetsDAilleurs.sql` 147 couples, 0 faute connue ; `abandonTransmission.sql` 13 ; `ventesClient.sql` 90 |
+
+Son retour : `retour/20261201110100_…` (`af56726b7029109ee5e7541d559eb797`, par l'outil : il rend le corps et le commentaire de
+production). Aucun drapeau. Le reste du tableau : 18 préparées.
