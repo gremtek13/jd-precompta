@@ -20,7 +20,8 @@ import { couperEnLignes, enWinAnsi, pdfDeLaLettre } from './pdfLettreDeMission'
 // papier signé se dit avant la suppression que sa clé retient (23503) ; un membre lit les missions SANS montant.
 // Données FICTIVES.
 
-// LM7RR-Q1 : le drapeau de la continuation des forfaits, joué dans ses deux états (baissé par défaut).
+// LM7RR-Q1 : le drapeau de la continuation des forfaits, joué dans ses deux états (baissé par défaut : l'état d'avant, gardé tant
+// que son code existe ; levé, comme l'export depuis 274).
 const etat = vi.hoisted(() => ({ continuation: false }))
 vi.mock('./lettresDeMission', async (original) => {
   const reel = await original<typeof import('./lettresDeMission')>()
@@ -268,9 +269,10 @@ describe('les missions en vigueur, lues depuis le dossier d’un client', () => 
 // rien sans déclaration ; relue telle quelle, jamais copiée dans une nouvelle version ; la garde dite avant le clic ; la
 // confirmation la nomme, le PDF (que le client signe) n'en dit rien.
 describe('la continuation des forfaits d’un avenant (LM7RR-Q1)', () => {
-  const dossier = new URL('../../supabase/preparees/', import.meta.url).pathname
-  const PREPAREE = readFileSync(dossier + readdirSync(dossier).find((n) => /^\d{14}_continuation_des_forfaits\.sql$/.test(n))!, 'utf8')
-  const admises = /k not in \(([^)]*)\)/.exec(definitionsSql('honoraires_valides', [{ chemin: 'continuation', texte: PREPAREE }]).at(-1)!.definition)![1]
+  // Dans l'export depuis le 01/12/2026 (274).
+  const dossier = new URL('../../supabase/schema/', import.meta.url).pathname
+  const MIGRATION = readFileSync(dossier + readdirSync(dossier).find((n) => /^\d{14}_continuation_des_forfaits\.sql$/.test(n))!, 'utf8')
+  const admises = /k not in \(([^)]*)\)/.exec(definitionsSql('honoraires_valides', [{ chemin: 'continuation', texte: MIGRATION }]).at(-1)!.definition)![1]
     .match(/'([a-z_]+)'/g)!.map((s) => s.slice(1, -1))
   const avant = proposee({ id: 'l0', acceptee_le: '2026-11-20T10:00:00Z', honoraires: [
     { forme: 'forfait', libelle: 'Tenue', montant_ht: 450, periodicite: 'trimestre' },

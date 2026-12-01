@@ -355,11 +355,18 @@ ne touche ces deux corps), avant ou après LM6.
 
 | Préparée | Décision | md5 (sans saut final) | Caractères | Voie | Inventaire après elle seule | Essai (réplique) |
 |---|---|---|---|---|---|---|
-| `20261130170000_continuation_des_forfaits` | LM7RR-Q1 (A) ; sa mise en production attend **LM7RR-migration** | `9e694ba1cc9902829c51c822e8a83d28` | 25 325 | outil | 3 635 `1a42bc56c8b128bbb727e5edf90e4f29` (trois objets de plus : `forfaits_relies`, `garder_continuation_des_forfaits`, son déclencheur) | `honorairesDeLaChaine.sql` 50 ; `honorairesRestaures.sql` 14 ; `lettresDuClient.sql` 25, avec B1 et LM6 |
+| `20261130170000_continuation_des_forfaits` — **en production le 01/12/2026 (274)**, sous `20261201074947` | LM7RR-Q1 (A) ; LM7RR-migration (A), le 01/12/2026 | `9e694ba1cc9902829c51c822e8a83d28` | 25 325 | outil | 3 635 `1a42bc56c8b128bbb727e5edf90e4f29` (trois objets de plus : `forfaits_relies`, `garder_continuation_des_forfaits`, son déclencheur) | `honorairesDeLaChaine.sql` 50 ; `honorairesRestaures.sql` 14 ; `lettresDuClient.sql` 25, avec B1 et LM6 |
 
 Son retour : `retour/20261130150100_…` (`3ca0d8a7a5c0e74d38f5f10f573b6cca`, à coller : il retire le déclencheur et deux fonctions).
 `CONTINUATION_DES_FORFAITS_PREVUE` se lève dans le commit qui range son fichier dans l'export ; la dérive dépendra de sa version
 d'application (sous `20261130150000`, simulée : 273 `54d66dc3…`).
+En production le 01/12/2026 (274, par l'outil, LM7RR-migration (A)), texte inchangé, rangée dans `supabase/schema/` sous
+`20261201074947`, `CONTINUATION_DES_FORFAITS_PREVUE` levé ; dérive 274 `56a7d195…`, socle 85 `5e5d02c4…` (inchangé), inventaire
+3 640 `98e0feea…` (les trois objets de plus), égaux sur une copie de `replique_273` portée à 274 (`replique_274`, gardée) et au
+rejeu de l'export dans une grappe neuve ; `honorairesDeLaChaine.sql` 50/50, `honorairesFactures.sql` 75/75, `honorairesRestaures.sql`
+14/14, `lettresDeMission.sql` 62/62, `rls.sql` 303 · 1 392 · 0 · 182 sur 182 · 13 EN ATTENTE, `restauration.sql` IDENTIQUE. LM6
+(amendée) s'applique encore, après B1, sur 274 (ses gardes de tête acceptées, la base portant les corps de 274 : `346c5b3d…`,
+`c6b85fdf…`). Le reste du tableau : 18 préparées.
 ## Ajout du 30/11/2026 : NOEAM-Q1, l'identique d'une année validée passé
 
 NOEAM-Q1 (A), sur la recommandation, en autonomie (le cabinet l'a demandé le 30/11/2026) ; à appliquer sur son accord (la fiche
@@ -376,6 +383,13 @@ inchangé ; `restauration.sql` IDENTIQUE (111 tables, 20 lignes) ; banc du leurr
 
 | Préparée | Décision | md5 (sans saut final) | Octets | Voie | Inventaire après elle seule | Essai (réplique) |
 |---|---|---|---|---|---|---|
-| `20261130160000_paiements_identiques_dans_un_exercice_valide` | NOEAM-Q1 (A) | `0836d0bde9905de5475678a775b82122` | 28630 | à coller (le `delete` du remplacement, d'hier) | 3 632 `e7629a93…` (inchangé) ; dérive 273 `0827d7f6…` | `periodeDesImportsAssuranceMaladie.sql` 22 ; `remplacementDesJourneesAssuranceMaladie.sql` 43 |
+| `20261130160000_paiements_identiques_dans_un_exercice_valide` — **en production le 01/12/2026 (275)**, collée, sous sa version | NOEAM-Q1 (A) ; NOEAM-migration (A), le 01/12/2026 | `0836d0bde9905de5475678a775b82122` | 28630 | à coller (le `delete` du remplacement, d'hier) | 3 632 `e7629a93…` (inchangé) ; dérive 273 `0827d7f6…` | `periodeDesImportsAssuranceMaladie.sql` 22 ; `remplacementDesJourneesAssuranceMaladie.sql` 43 |
 
 Son retour : `retour/20261130160100_…` (à coller : il rend le corps du remplacement, et son `delete`).
+Collée par le cabinet le 01/12/2026 (275, NOEAM-migration (A)), APRÈS `continuation_des_forfaits` (274) mais sous sa version de
+préparation, antérieure : texte inchangé, rangée dans `supabase/schema/` sous `20261130160000` ; ses deux corps en production
+`d47f7690…` (import) et `b6a2f01c…` (remplacement). Dérive 275 `055fd4cb…`, socle 85 `5e5d02c4…`, inventaire 3 640 `98e0feea…`
+(inchangés par elle), égaux sur une copie portée à 275 dans l'ordre de la production (`replique_275`, gardée) et au rejeu de l'export
+(ordre des versions) dans une grappe neuve, `signature.sql` égal ; `periodeDesImportsAssuranceMaladie.sql` 22/22,
+`remplacementDesJourneesAssuranceMaladie.sql` 43/43, `paiementsAssuranceMaladie.sql` 66/66, `rls.sql` et `restauration.sql` inchangés.
+Le reste du tableau : 17 préparées.

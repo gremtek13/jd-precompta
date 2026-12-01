@@ -604,8 +604,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   seuls paiements insérés, les rejets ceux du fichier, en production depuis le 28/11/2026 (262, NOE4R-Q1 (A), par l'outil) ; préparé le 27/11/2026,
   le remplacement d'une journée non associée et sa trace (`remplacements_assurance_maladie`), après elle, en production depuis le 29/11/2026
   (266, collée ; NOE4R-Q2 (B), `REMPLACEMENT_DES_JOURNEES_PREVU` levé, NOE4RQ2-Q1 à Q4) → « NOE4R-Q1 ET NOE4R-Q2 », « TROIS MIGRATIONS EN
-  PRODUCTION (262 À 264) », « NOE4R-Q2 EN PRODUCTION (266) » ; l'identique d'une année validée passé, préparé, à coller
-  (NOEAM-Q1 (A), `paiements_identiques_dans_un_exercice_valide`) → « NOEAM-Q1 ». NOE3 (`paiements_assurance_maladie`) ; NOE4, l'écran (17/11/2026 ; `components/PaiementsAssuranceMaladie.tsx`,
+  PRODUCTION (262 À 264) », « NOE4R-Q2 EN PRODUCTION (266) » ; l'identique d'une année validée passé, en production depuis
+  le 01/12/2026 (275, collée ; NOEAM-Q1 (A), `paiements_identiques_dans_un_exercice_valide`) → « NOEAM-Q1 », « LM7RR-Q1 ET NOEAM-Q1 EN PRODUCTION (274, 275) ». NOE3 (`paiements_assurance_maladie`) ; NOE4, l'écran (17/11/2026 ; `components/PaiementsAssuranceMaladie.tsx`,
   section de l'onglet Banque et de « Ma banque » : en-têtes et genres seuls, réglage vide, agrégats avant le clic, la phrase de
   NOE3-Q1 ; offerte, avec l'association de NOE5b, sur un code NAF de la division 86 ou de la liste fermée
   (47.73Z, 47.74Z, 47.78A, 49.32Z ; NOE4Q1-Q1 (B)), et, gestes compris, dès qu'un import du dossier est lu, quel que soit
@@ -752,7 +752,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   tient, la garde aussi, en production depuis le 29/11/2026 (268, par l'outil ; `un_jour_de_forfait_pour_toute_la_chaine`,
   `UN_JOUR_POUR_TOUTE_LA_CHAINE_EN_BASE` levé) ; les jours facturés après la fin d'une lettre se disent dans « À facturer » (LM7R-Q2 (A))
   → « LM7R-Q1 ET LM7R-Q2 », « LM7R-Q1 ET SAUVQ1-Q1 EN PRODUCTION (268, 269) » ; l'avenant qui déclare ce que ses forfaits
-  continuent, préparé (`continuation_des_forfaits`, LM7RR-Q1 (A), drapeau baissé) → « LM7RR-Q1 ».
+  continuent, en production depuis le 01/12/2026 (274, par l'outil), `CONTINUATION_DES_FORFAITS_PREVUE` levé
+  (`continuation_des_forfaits`, LM7RR-Q1 (A)) → « LM7RR-Q1 », « LM7RR-Q1 ET NOEAM-Q1 EN PRODUCTION (274, 275) ».
 - **Le départ d'un client** (ligne 44, INAL5, INAL-Q6) : `depart_du_client` préparée le 11/11/2026, à coller — les paquets
   d'archive téléchargés, la conservation dix ans posée et levée par le chef, la suppression gardée ; `DEPART_DU_CLIENT_PREVU`
   baissé ; le paquet d'archive porte aussi la piste d'audit et le PDF de la 2035 (INAL3c, 12/11/2026) ; INAL6 (ligne 20.65), la

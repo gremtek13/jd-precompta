@@ -10,7 +10,8 @@ import {
   type FactureDuCabinet, type LettreAFacturer, type LienDHonoraires, type LigneDHonoraires,
 } from './honorairesAFacturer'
 
-// LM7RR-Q1 : le drapeau de la continuation des forfaits, joué dans ses deux états (baissé par défaut, comme l'export).
+// LM7RR-Q1 : le drapeau de la continuation des forfaits, joué dans ses deux états (baissé par défaut : l'état d'avant, gardé tant que
+// son code existe ; levé, comme l'export depuis 274).
 const etat = vi.hoisted(() => ({ continuation: false }))
 vi.mock('./lettresDeMission', async (original) => {
   const reel = await original<typeof import('./lettresDeMission')>()

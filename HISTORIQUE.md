@@ -56347,3 +56347,20 @@ Planchers : 19 préparées, 36 blocs, l'export à 273. Sur une copie de `repliqu
 `versionTenueParLaBase.sql` 13/13, `rls.sql` 303 · 0 en faute · 182 mutations sur 182, sortie identique à 272 ; `restauration.sql`
 IDENTIQUE ; `rejouer.py` dans une grappe neuve : 273 migrations, 102 objets du socle, 0 reprise, `signature.sql` égal sur neuf familles.
 Restent les trois contrôles rejoués en production par la session.
+
+### 01/12/2026 — LM7RR-Q1 ET NOEAM-Q1 EN PRODUCTION (274, 275)
+
+(Agent architecte, le rangement après l'application ; aucun outil de la base.) `continuation_des_forfaits` (274, par l'outil le
+01/12/2026 sur LM7RR-migration (A), `20261201074947`, `9e694ba1…`), puis `paiements_identiques_dans_un_exercice_valide` (275, collée
+par le cabinet le même jour sur NOEAM-migration (A), APRÈS elle mais sous la version antérieure `20261130160000`, `0836d0bd…` ; ses
+deux corps `d47f7690…` et `b6a2f01c…`), toutes deux sans le saut de ligne final, entrent dans l'export, textes inchangés ; leurs
+retours restent dans `supabase/preparees/retour/`. `CONTINUATION_DES_FORFAITS_PREVUE` levé ; l'état d'avant reste joué par les trois
+tests qui forcent le drapeau (baissé par défaut), pour le retour (qui demande de le baisser d'abord) ; aucun drapeau pour NOEAM.
+Planchers : 17 préparées, 32 blocs, 10 remplacements, l'export à 275. Copie de `replique_273` portée à 274 (gardée : `replique_274`),
+puis à 275 dans l'ordre de la production (gardée : `replique_275`) : dérive 275 `055fd4cb…`, socle 85 `5e5d02c4…` et inventaire
+3 640 `98e0feea…` (inchangés par 275 : deux corps remplacés), base et fichiers égaux ; à 275, `honorairesDeLaChaine.sql` 50/50,
+`honorairesFactures.sql` 75/75, `honorairesRestaures.sql` 14/14, `lettresDeMission.sql` 62/62, `periodeDesImportsAssuranceMaladie.sql`
+22/22, `remplacementDesJourneesAssuranceMaladie.sql` 43/43, `paiementsAssuranceMaladie.sql` 66/66 (en une transaction, `-1`), `rls.sql`
+303 · 1 392 · 0 · 182 sur 182 · 13 EN ATTENTE, `restauration.sql` IDENTIQUE ; LM6 (amendée) s'applique encore après B1 ; `rejouer.py`
+(ordre des versions) dans une grappe neuve : 275 migrations, 102 objets du socle, 0 reprise, `signature.sql` égal sur neuf familles.
+Restent les trois contrôles rejoués en production par la session.

@@ -76,7 +76,7 @@ qu'on cesse alors de le croire. Vérifié en s'y faisant prendre.
 
 **Une seule forme sert dans tout ce fichier, celle-ci** : l'agrégat de la requête ci-dessus (`string_agg(… order by version)`,
 sans saut de ligne final) et la boucle shell qui en retire le saut de ligne final par `head -c -1`, sur les fichiers triés par nom. C'est celle des valeurs relevées en
-production et sur les répliques (170 à 273 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
+production et sur les répliques (170 à 275 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
 `md5sum`, ou `md5(string_agg(…) || E'\n')` côté base — est tout aussi cohérente d'un côté à l'autre, et rend une AUTRE valeur
 (`e0bc3dfdf2af339129674a79a776c38e` à 269 fichiers, `98e4daae449cf2bb8deb557d3eeebd1d` à 272) : aucun paragraphe ne l'emploie, et
 une valeur de cette forme ne se compare jamais à celles d'ici.
@@ -1153,6 +1153,25 @@ attendus dans le dépôt : la dérive, 273 fichiers, `7adb0d2a8cf1115ce308bb214e
 `replique_273`) et sur l'export rejoué dans une grappe neuve (`reprise/rejouer.py` : 273 migrations, 102 objets du socle, 0
 reprise ; `signature.sql` égal sur ses neuf familles). Son retour reste dans `supabase/preparees/retour/` (HISTORIQUE.md,
 « RETVERS-Q1 EN PRODUCTION (273) »).
+
+**En production le 01/12/2026, `20261201074947_continuation_des_forfaits` (274), par l'outil (LM7RR-Q1 (A), LM7RR-migration (A)), puis
+`20261130160000_paiements_identiques_dans_un_exercice_valide` (275), collée par le cabinet (NOEAM-Q1 (A), NOEAM-migration (A))** : la
+première admet la clé `continue` d'une ligne de forfait (`honoraires_valides` remplacée), remplace la garde des liens
+`garder_honoraires_factures` (au corps de 268 moins le forfait comparé à tout) et pose `forfaits_relies` et la garde de la lettre
+`garder_continuation_des_forfaits` avec son déclencheur ; la seconde remplace `importer_paiements_assurance_maladie` et
+`remplacer_journees_assurance_maladie` (corps `d47f7690…` et `b6a2f01c…`), aucun objet neuf. Appliquée APRÈS la première, la seconde
+porte une version ANTÉRIEURE (sa version de préparation, gardée par le collage) : elle se range avant dans l'ordre des fichiers et
+de l'agrégat, ce que la dérive ne voit pas (elle trie par version des deux côtés) ; le rejeu de l'export la joue dans cet ordre, sans
+écart (les deux ne touchent aucun objet commun). Les fichiers entrent ici sous leurs versions, textes inchangés :
+`9e694ba1cc9902829c51c822e8a83d28` et `0836d0bde9905de5475678a775b82122` sans le saut de ligne final, celles que la session a relevées
+sur les lignes d'historique. Aucune ne touche une table du socle. Les trois contrôles attendus dans le dépôt : la dérive, 275
+fichiers, `055fd4cb2d868fa23afa4f85e7435a42` (274 : `56a7d1957bcf90ac35ec8fa84becc293`) ; l'inventaire, 3 640 objets,
+`98e0feeaad56dba5ecfdb8c6969b1305` (trois de plus que 273 : deux fonctions et un déclencheur ; les quatre fonctions remplacées ne
+changent aucun nom) ; le socle, 85 instructions, `5e5d02c45d2f75b299dbe723fdc85ce9` (inchangé). Égaux, base et fichiers, sur une
+copie de `replique_273` portée à 274 (gardée, `replique_274`) puis à 275 dans l'ordre de la production (gardée, `replique_275`), et
+sur l'export rejoué dans une grappe neuve (`reprise/rejouer.py` : 275 migrations, 102 objets du socle, 0 reprise ; `signature.sql`
+égal sur ses neuf familles). Leurs retours restent dans `supabase/preparees/retour/` (HISTORIQUE.md, « LM7RR-Q1 ET NOEAM-Q1 EN
+PRODUCTION (274, 275) »).
 
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 
