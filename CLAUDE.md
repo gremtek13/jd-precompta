@@ -1432,7 +1432,10 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   04/11/2026) : la mise à jour retient la version lue ; rapprochée, le rapprochement reste et son écriture se réécrit
   dans le geste ; « Réunir » porte la gardée à la somme PUIS retire l'autre, un échec entre les deux se dit
   « inachevée », sa retirée hors de toute autre réunion ; « Écrire », « Modifier », « Retirer » et « Réunir » relisent d'abord le
-  rapprochement de l'échéance et ne partent que s'il est celui qu'ils ont lu (`rapprocher_cotisation` le rétablirait). Un mouvement
+  rapprochement de l'échéance et ne partent que s'il est celui qu'ils ont lu (`rapprocher_cotisation` le rétablirait). Une échéance
+  datée d'un exercice validé qu'un rapprochement ferait ou déferait changer d'exercice de compte se dit, jamais refusée, sur sa ligne
+  et dans la fiche du mouvement avant « Associer » ou « Annuler le rapprochement » (`avisDuChangementDExercice` sur
+  `exercicesDesEcheances`, COTISR-Q1 (B)) → « COTISR-Q1 DANS LA FICHE D'UN MOUVEMENT ». Un mouvement
   classé par une catégorie au poste « Cotisations sociales personnelles », que plus rien ne
   propose, retient la validation (`cotisations-classees-par-categorie`, COT-Q2) ; une échéance datée d'un exercice validé qu'un
   rapprochement fait ou défait changerait d'exercice de compte le dit sur sa ligne, sans refus (`avisDuChangementDExercice`,

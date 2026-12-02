@@ -45,7 +45,7 @@ import {
 } from '../../lib/previsionnelles'
 import {
   candidatesALaReunion, jugerLaModification, raisonDeNePasReunir, refusDeLaReunion, refusDesMontantsDeLEcheance,
-  avisDuChangementDExercice, refusDuRetrait, reunionInacheveeDite, valeursReunies, type ContexteDesGestes, type ReunionInachevee, type SaisieDeLEcheance,
+  avisDuChangementDExercice, exercicesDesEcheances, refusDuRetrait, reunionInacheveeDite, valeursReunies, type ContexteDesGestes, type ReunionInachevee, type SaisieDeLEcheance,
   type ValeursDeLEcheance,
 } from '../../lib/gestesDesEcheances'
 import ModifierEcheanceModal from './ModifierEcheanceModal'
@@ -766,8 +766,9 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   // L'exercice validé qui fige une échéance, dit avec les mots de la base : sa date est celle du mouvement qui la paie,
   // sinon celle de son paiement depuis le compte personnel, sinon son échéance (`garder_cotisation_valide`). Sur un relevé
   // lu en partie, un paiement non lu fait juger l'échéance à sa date à elle : la base reste juge, et son refus se dit.
-  const figeeDe = (c: CotisationDeclaree) =>
-    dateFigee(paiementDe.get(c.id)?.date ?? c.paiement_personnel_le ?? c.echeance, anneesValidees)
+  // La règle, écrite une fois pour cet onglet et la fiche d'un mouvement (`exercicesDesEcheances`).
+  const exercicesDesGestes = exercicesDesEcheances((c) => paiementDe.get(c.id) ?? null, anneesValidees)
+  const figeeDe = exercicesDesGestes.figee
   // Ceux qu'on peut écrire : pas d'un exercice validé, où la base refuse d'écrire. La colonne « Paiement » dit pourtant
   // ce qu'il en est de CHAQUE échéance, figée comprise (`idsSansEcritureJuste`) : une échéance figée sans écriture
   // manque au FEC de son exercice, et le dire vaut mieux que de le taire — sans la compter dans un geste refusé.
@@ -837,8 +838,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   // brouillon. Lu en partie, un paiement non lu ferait paraître une échéance libre, ou un avis non lu la confirmation fausse.
   const gestesSuspendus = lectureIncomplete ?? ecritureSuspendue
   const contexteDesGestes: ContexteDesGestes = {
-    mode: modeComptable, plan: modele.plan, banques, mouvementDe: (c) => paiementDe.get(c.id) ?? null, figee: figeeDe,
-    dateFigee: (date) => dateFigee(date, anneesValidees), ecritures,
+    mode: modeComptable, plan: modele.plan, banques, ...exercicesDesGestes, ecritures,
   }
   const echeanceAModifier = modificationDe === null ? null : cotisations.find((c) => c.id === modificationDe) ?? null
   const echeanceGardee = reunionAvec === null ? null : cotisations.find((c) => c.id === reunionAvec) ?? null

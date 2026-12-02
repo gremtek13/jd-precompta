@@ -30,6 +30,7 @@ import { nomDeLaPiece, piecesPayeesEnTrop, refusReglementGroupe, refusSecondPaie
 import { useAnnee } from '../../context/AnneeContext'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { dateFigee, estFigee } from '../../lib/validationExercice'
+import { avisDuChangementDExercice, exercicesDesEcheances } from '../../lib/gestesDesEcheances'
 import BarreRecherche from '../../components/BarreRecherche'
 import { correspondALaRecherche } from '../../lib/recherche'
 import { propositionsDuReleve } from '../../lib/propositionsDuReleve'
@@ -746,6 +747,15 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     [lignes],
   )
   const cotisationsSansMouvement = cotisations.filter((c) => !cotisationsRapprochees.has(c.id))
+  // L'ÉCHÉANCE QUI CHANGERAIT D'EXERCICE DE COMPTE (COTISR-Q1 (B), suite du 02/12/2026) : la phrase de l'onglet Cotisations, par la
+  // même fonction et sur la même règle des exercices (`exercicesDesEcheances`), dite dans la fiche avant le geste. Sur un relevé et
+  // des échéances lus EN ENTIER seulement — un paiement non lu ferait paraître une échéance libre — ; nulle sinon, rien d'affirmé.
+  const changementDExercice = useMemo(() => {
+    if (loading || lignesIncompletes !== null || referencesIncompletes !== null) return null
+    const paiementDe = new Map(lignes.flatMap((l) => (l.cotisation_id ? [[l.cotisation_id, l] as const] : [])))
+    const exercices = exercicesDesEcheances((c) => paiementDe.get(c.id) ?? null, anneesValidees)
+    return (c: CotisationDeclaree) => avisDuChangementDExercice(c, exercices)
+  }, [loading, lignesIncompletes, referencesIncompletes, lignes, anneesValidees])
   // LES PROPOSITIONS DE CHAQUE MOUVEMENT À TRAITER (lib/propositionsDuReleve.ts) : la pièce, l'échéance et la récurrence que la
   // liste et la fiche disent, par les critères de lib/appariementBanque.ts — les mêmes que « Tout rapprocher », par
   // construction. La pièce proposée est la première candidate ; la fiche montre de toute façon TOUTES les pièces triées par
@@ -2795,6 +2805,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             piecesRapprochees={piecesRapprochees}
             piecesFigees={piecesFigeesHorsRapprochement}
             cotisationsRapprochees={cotisationsRapprochees}
+            changementDExercice={changementDExercice}
             recurrence={recurrenceDe(ligneOuverte)}
             navigation={navigationMouvement}
             occupe={actionMouvementEnCours || rapprochementAuto || affectationLotEnCours}

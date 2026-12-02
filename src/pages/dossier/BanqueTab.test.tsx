@@ -3102,6 +3102,108 @@ describe('BanqueTab — une échéance de cotisation rapprochée s’écrit', ()
 // paiement qui ne ressemble à rien garde le geste replié ; que la liste et la fiche disent l'échéance au
 // lieu d'un « Rapproché » nu — et qu'un paiement qui ressemble à une échéance n'entre pas dans le lot des
 // règles, où son capital serait affecté en charge.
+// COTISR-Q1 (B), suite du 02/12/2026 : l'échéance datée d'un exercice validé qu'un rapprochement fait ou défait changerait
+// d'exercice de compte — la phrase de l'onglet Cotisations (`avisDuChangementDExercice`), dite dans la fiche avant le geste,
+// jamais refusée ; rien d'affirmé sur un exercice ouvert ni sur des échéances lues en partie.
+describe('BanqueTab — l’échéance qui changerait d’exercice de compte (COTISR-Q1)', () => {
+  function echeance(o: Partial<CotisationDeclaree> = {}): CotisationDeclaree {
+    return {
+      id: 'cot-1', dossier_id: 'dossier-de-test', echeance: '2025-12-31', montant_appele: 100, montant_verse: null,
+      montant_csg_crds: 9.7, previsionnel: false, created_at: '2025-01-10T09:00:00Z', paiement_personnel_le: null, ...o,
+    }
+  }
+  function preparer(ligne: Partial<LigneBancaire> = {}) {
+    reinitialiser()
+    faux.pieces = []
+    faux.cotisations = [echeance()]
+    faux.lignes = [ligneDeTest({ libelle: 'PRLV URSSAF', date: '2026-01-05', montant: -100, ...ligne })]
+  }
+  const avis = () => volet().querySelectorAll('[data-avis="changement-d-exercice"]')
+  const AVANT = /L'exercice 2025 est validé : datée du 31\/12\/2025, cette échéance y compte\. Rapprochée dans l’onglet Banque d’un mouvement d’un exercice ouvert, elle changera d’exercice de compte/
+  const APRES = /L'exercice 2025 est validé : datée du 31\/12\/2025, cette échéance compte pourtant dans l’exercice ouvert du prélèvement du 05\/01\/2026 .* Ce rapprochement défait dans l’onglet Banque, elle reviendra dans l’exercice validé et ne se supprimera plus\./
+
+  it('l’échéance proposée le dit avant « Associer », qui part quand même', async () => {
+    preparer()
+    rendre(TRESORERIE, false, [2025])
+    await ouvrir('PRLV URSSAF')
+    expect(within(volet()).getByRole('heading', { name: 'Échéance proposée' })).toBeTruthy()
+    expect(avis()).toHaveLength(1)
+    expect(avis()[0].textContent).toMatch(AVANT)
+    const bouton = within(volet()).getByRole('button', { name: 'Associer cette échéance' })
+    expect(bouton.hasAttribute('disabled')).toBe(false)
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(faux.rpcs).toHaveLength(1))
+    expect(faux.rpcs[0]).toEqual({ nom: 'rapprocher_cotisation', args: expect.objectContaining({ p_cotisation_id: 'cot-1' }) })
+  })
+
+  it('l’échéance choisie à la main le dit sous la liste, avant « Associer »', async () => {
+    // Un montant qui ne correspond pas : rien n'est proposé, le choix à la main l'offre.
+    preparer({ montant: -250 })
+    rendre(TRESORERIE, false, [2025])
+    await ouvrir('PRLV URSSAF')
+    expect(avis()).toHaveLength(0)
+    const liste = within(volet()).getByLabelText('Échéance de cotisation') as HTMLSelectElement
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cot-1' } }) })
+    const champ = liste.closest('.field') as HTMLElement
+    expect(champ.querySelector('[data-avis="changement-d-exercice"]')?.textContent).toMatch(AVANT)
+    expect(within(champ).getByRole('button', { name: 'Associer' }).hasAttribute('disabled')).toBe(false)
+  })
+
+  it('l’échéance rapprochée le dit avant « Annuler le rapprochement », qui part quand même', async () => {
+    preparer({ statut: 'rapprochee', cotisation_id: 'cot-1' })
+    rendre(TRESORERIE, false, [2025])
+    await act(async () => { (await screen.findByRole('button', { name: 'Rapprochés' })).click() })
+    await ouvrir('PRLV URSSAF')
+    expect(avis()).toHaveLength(1)
+    expect(avis()[0].textContent).toMatch(APRES)
+    await act(async () => { within(volet()).getByRole('button', { name: 'Annuler le rapprochement' }).click() })
+    await waitFor(() => expect(faux.rpcs).toEqual([{ nom: 'retirer_rapprochement_cotisation', args: { p_ligne_bancaire_id: 'ligne-1' } }]))
+  })
+
+  it('rien ne se dit sur un exercice ouvert, ni sur des échéances lues en partie', async () => {
+    preparer()
+    rendre(TRESORERIE, false, [])
+    await ouvrir('PRLV URSSAF')
+    expect(within(volet()).getByRole('heading', { name: 'Échéance proposée' })).toBeTruthy()
+    expect(avis()).toHaveLength(0)
+    cleanup()
+
+    preparer({ statut: 'rapprochee', cotisation_id: 'cot-1' })
+    rendre(TRESORERIE, false, [])
+    await act(async () => { (await screen.findByRole('button', { name: 'Rapprochés' })).click() })
+    await ouvrir('PRLV URSSAF')
+    expect(within(volet()).getByRole('heading', { name: 'Rapproché avec' })).toBeTruthy()
+    expect(avis()).toHaveLength(0)
+    cleanup()
+
+    // La seconde échéance n'est pas lue : ce qu'elle dirait des paiements n'est pas connu, et rien ne s'affirme.
+    preparer()
+    faux.cotisations = [echeance(), echeance({ id: 'cot-2', echeance: '2025-11-30', montant_appele: 80 })]
+    faux.muet = { cotisations_declarees: 1 }
+    rendre(TRESORERIE, false, [2025])
+    await ouvrir('PRLV URSSAF')
+    expect(within(volet()).getByRole('heading', { name: 'Échéance proposée' })).toBeTruthy()
+    expect(avis()).toHaveLength(0)
+  })
+
+  it('rien non plus sur un mouvement figé par la validation : aucun geste ne s’y offre', async () => {
+    preparer({ date: '2025-12-30' })
+    rendre(TRESORERIE, false, [2025])
+    await ouvrir('PRLV URSSAF')
+    expect(within(volet()).getByRole('heading', { name: 'Échéance proposée' })).toBeTruthy()
+    expect(within(volet()).queryByRole('button', { name: 'Associer cette échéance' })).toBeNull()
+    expect(avis()).toHaveLength(0)
+    cleanup()
+
+    preparer({ statut: 'rapprochee', cotisation_id: 'cot-1', date: '2025-12-31' })
+    rendre(TRESORERIE, false, [2025])
+    await act(async () => { (await screen.findByRole('button', { name: 'Rapprochés' })).click() })
+    await ouvrir('PRLV URSSAF')
+    expect(within(volet()).getByRole('heading', { name: 'Rapproché avec' })).toBeTruthy()
+    expect(avis()).toHaveLength(0)
+  })
+})
+
 describe('BanqueTab — une échéance d’emprunt se découpe et s’écrit', () => {
   // 12 000 € à 3,6 % sur 24 mois depuis le 5 janvier 2025 : mensualité 518,97 €, et l'échéance 1 (5 février)
   // porte 36,00 € d'intérêts pour 482,97 € de capital ; l'échéance 3 (5 avril), 33,10 € pour 485,87 €.
