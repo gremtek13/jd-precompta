@@ -115,6 +115,14 @@
 -- la garde peut exiger — joué en production, l'essai ne dépend pas du statut de cette facture. Le contrôle 100 attend le
 -- calcul de la base où elle se trouve : la virgule flottante d'hier (1,005 € fait 1,00 € ; 0,285 €, 0,28 €), ou, la
 -- migration appliquée, le décimal exact, le demi éloigné de zéro (1,01 € ; 0,29 €).
+--
+-- REPRIS LE 02/12/2026 POUR FACT2-Q1 ET FACT2-Q2 (migration `montants_et_taux_a_la_validation`, PRÉPARÉE) : la validation
+-- refuse une ligne taxée d'un dossier en franchise, et un en-tête qui n'est pas la somme de ses lignes. Le dossier de la
+-- facture d'essai devient redevable, avec l'article d'une exonération (sa ligne à 0 %), ses factures sous la mention de
+-- cet article ; la facture `fx` du contrôle 13 (une TVA de 21 € pour 20) ne se valide plus : elle naît par le chemin qui
+-- reste, la restauration du super-administrateur dans un dossier jetable sans série (`restauration_des_factures`), comme
+-- une facture validée avant la migration. Chaque verdict est celui d'hier, avant comme après la migration (une copie de
+-- la réplique à 277, 113 justes).
 do $$
 declare
   inconnu uuid := gen_random_uuid();
@@ -125,6 +133,8 @@ declare
 
   facture_v uuid; dossier_f uuid; autre_dossier uuid; taux_v numeric; chef_super boolean;
   fm uuid; fb uuid; fa uuid; f19 uuid; fx uuid;
+  -- Le dossier jetable de la facture restaurée `fx` (FACT2-Q1), annulé avec le jeu.
+  dossier_x uuid := 'f2a00000-0000-4000-8000-0000000000d1';
   m_credit uuid; m_cent uuid; m_mille uuid; m_98 uuid; m_debit uuid; m_zero uuid; m_autre uuid;
   ident uuid; ident2 uuid; ident3 uuid;
   accepte boolean; code_recu text; message_recu text; obs text; motif text; code_attendu text; prep text; appel text;
@@ -293,14 +303,16 @@ begin
 
   -- ══ Les factures, les mouvements et l'état d'essai : nés ici, annulés à la fin du bloc ══════════
   begin
-    -- Le dossier de la facture d'essai, en franchise le temps du bloc, quel que soit son statut : depuis la correction de
-    -- la facture (31/10/2026), une facture d'une franchise porte sa mention, et l'essai ne dépend plus du statut du dossier.
-    update dossiers set statut_tva = 'franchise', article_exoneration = null where id = dossier_f;
+    -- Le dossier de la facture d'essai, redevable avec l'article d'une exonération le temps du bloc, quel que soit son
+    -- statut : ses factures portent des lignes taxées (20 %, 5,5 %, 19 %) et une ligne à 0 %, qu'un dossier en franchise
+    -- ne facture pas (FACT2-Q2 : la TVA mentionnée est due, CGI, art. 283, 3) et qu'un redevable sans article ne valide pas
+    -- (A7C-Q1). En franchise jusqu'au 02/12/2026 ; l'essai ne dépend toujours pas du statut du dossier.
+    update dossiers set statut_tva = 'redevable', article_exoneration = 'cgi_261_4_1' where id = dossier_f;
     set local role authenticated;
     perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
     -- Trois taux : 1 200,00 € à 20 %, 105,50 € à 5,5 %, 50,00 € à 0 % — 1 355,50 € TTC.
     select r.facture_id into fm from enregistrer_facture(dossier_f, null,
-      jsonb_build_object('tiers_nom', 'Essai', 'date_emission', jour, 'mentions_legales', 'TVA non applicable, art. 293 B du CGI.',
+      jsonb_build_object('tiers_nom', 'Essai', 'date_emission', jour, 'mentions_legales', 'Exonération de TVA, art. 261, 4, 1° du CGI.',
         'montant_ht', 1150, 'montant_tva', 205.5, 'montant_ttc', 1355.5),
       '[{"designation":"a","quantite":1,"prix_unitaire_ht":1000,"taux_tva":20},{"designation":"b","quantite":1,"prix_unitaire_ht":100,"taux_tva":5.5},{"designation":"c","quantite":1,"prix_unitaire_ht":50,"taux_tva":0}]'::jsonb,
       true) r;
@@ -313,17 +325,42 @@ begin
           || 'Exonération de TVA, art. 261, 4, 4° a du CGI. Exonération de TVA, art. 261, 4, 4° b du CGI. '
           || 'Exonération de TVA, art. 261 C, 2° du CGI.', 'montant_ht', -1, 'montant_tva', 0, 'montant_ttc', -1),
       '[{"designation":"a","quantite":-1,"prix_unitaire_ht":1,"taux_tva":0}]'::jsonb, true) r;
-    -- Un taux que la facturation électronique n'admet pas (19 %), et une facture dont l'en-tête dit une TVA de 21 €
-    -- quand sa ligne en porte 20 : enregistrer_facture prend les montants de l'en-tête tels qu'ils lui viennent.
+    -- Un taux que la facturation électronique n'admet pas (19 %).
     select r.facture_id into f19 from enregistrer_facture(dossier_f, null,
-      jsonb_build_object('tiers_nom', 'Essai', 'date_emission', jour, 'mentions_legales', 'TVA non applicable, art. 293 B du CGI.',
+      jsonb_build_object('tiers_nom', 'Essai', 'date_emission', jour, 'mentions_legales', 'Exonération de TVA, art. 261, 4, 1° du CGI.',
         'montant_ht', 100, 'montant_tva', 19, 'montant_ttc', 119),
       '[{"designation":"a","quantite":1,"prix_unitaire_ht":100,"taux_tva":19}]'::jsonb, true) r;
-    select r.facture_id into fx from enregistrer_facture(dossier_f, null,
-      jsonb_build_object('tiers_nom', 'Essai', 'date_emission', jour, 'mentions_legales', 'TVA non applicable, art. 293 B du CGI.',
-        'montant_ht', 100, 'montant_tva', 21, 'montant_ttc', 121),
-      '[{"designation":"a","quantite":1,"prix_unitaire_ht":100,"taux_tva":20}]'::jsonb, true) r;
     reset role;
+    -- Une facture dont l'en-tête dit une TVA de 21 € quand sa ligne en porte 20 (le contrôle 13). Depuis FACT2-Q1
+    -- (`montants_et_taux_a_la_validation`), la validation la refuse ; elle naît encore d'une restauration — une facture
+    -- validée avant cette migration, ou d'une sauvegarde — : le super-administrateur l'insère validée dans un dossier
+    -- jetable sans série (`restauration_des_factures`), sans mentions figées, comme une facture d'avant A7. Si le chef
+    -- d'essai n'est pas super-administrateur, elle se valide comme hier, ce que la migration refuse : le contrôle 13 le dit.
+    if chef_super then
+      insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais, statut_tva)
+        values (dossier_x, 'ESSAI ENCAISSEMENTS RESTAURATION', (select d.cabinet_id from dossiers d where d.id = dossier_f),
+                'tresorerie', '455000', 'redevable');
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+      insert into factures_emises (dossier_id, tiers_nom, statut, numero, validated_at, date_emission,
+                                   montant_ht, montant_tva, montant_ttc)
+        values (dossier_x, 'Essai', 'validee', 'F2026-0001', now(), jour, 100, 21, 121) returning id into fx;
+      insert into facture_lignes (facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva)
+        values (fx, 0, 'a', 1, 100, 20);
+      reset role;
+    else
+      dossier_x := dossier_f;
+      begin
+        set local role authenticated;
+        perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+        select r.facture_id into fx from enregistrer_facture(dossier_f, null,
+          jsonb_build_object('tiers_nom', 'Essai', 'date_emission', jour,
+            'montant_ht', 100, 'montant_tva', 21, 'montant_ttc', 121),
+          '[{"designation":"a","quantite":1,"prix_unitaire_ht":100,"taux_tva":20}]'::jsonb, true) r;
+      exception when others then fx := null;
+      end;
+      reset role;
+    end if;
     insert into lignes_bancaires (dossier_id, date, libelle, montant) values (dossier_f, jour, 'essai', 1355.5) returning id into m_credit;
     insert into lignes_bancaires (dossier_id, date, libelle, montant) values (dossier_f, jour, 'essai', 100) returning id into m_cent;
     insert into lignes_bancaires (dossier_id, date, libelle, montant) values (dossier_f, jour, 'essai', 1000) returning id into m_mille;
@@ -360,7 +397,7 @@ begin
           format('select enregistrer_encaissement(%L, %L, %L, 1, ''virement'', null, ''[{"taux": 20, "montant": 1}]'')', dossier_f, fm, jour),
           '22023', 'Cette facture a été rejetée ou refusée%'),
         ('13. des lignes qui ne redonnent pas les montants enregistrés', null,
-          format('select enregistrer_encaissement(%L, %L, %L, 1, ''virement'', null, ''[{"taux": 20, "montant": 1}]'')', dossier_f, fx, jour),
+          format('select enregistrer_encaissement(%L, %L, %L, 1, ''virement'', null, ''[{"taux": 20, "montant": 1}]'')', dossier_x, fx, jour),
           '22023', 'Les montants enregistrés de la facture ne se retrouvent pas dans ses lignes%'),
         ('14. une date absente', null,
           format('select enregistrer_encaissement(%L, %L, null, 1, ''virement'', null, ''[{"taux": 20, "montant": 1}]'')', dossier_f, fm),

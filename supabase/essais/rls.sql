@@ -809,7 +809,8 @@
 -- d'avant la plus récente de sa série — et, à un accès « Ventes » seulement, celle d'un dossier au statut de TVA à
 -- préciser ou exonéré sans article : M5ter numérote une facture de 1999 (une année passée qu'aucun dossier ne facture ;
 -- 2099 serait à venir), et les blocs du droit « Ventes », FE, VB et SI posent le dossier du client en franchise le temps
--- du bloc, quel que soit son statut, leurs factures portant la mention de l'art. 293 B. Joué ENTIER par psql sur la
+-- du bloc, quel que soit son statut, leurs factures portant la mention de l'art. 293 B (redevable depuis le 02/12/2026 :
+-- FACT2-Q2, préparée, refuse une ligne taxée d'un dossier en franchise). Joué ENTIER par psql sur la
 -- réplique de l'étape (la production du jour, 168 migrations, ses neuf familles égales à celles de la production, le
 -- journal semé), sans puis avec la migration : 90 invariants, 0 en faute, 68 mutations sur 68 qui mordent, les devis EN
 -- ATTENTE — les deux sorties égales, et égales à celle du texte d'avant hors de la ligne M5ter. Le passage en production
@@ -2174,14 +2175,15 @@ begin
 
   begin
     -- ── Le jeu d'essai, dans le dossier du client ──
-    -- Le dossier du client en franchise le temps du bloc, quel que soit son statut, et une facture de 1999 qui porte sa
-    -- mention : depuis la correction de la facture (31/10/2026), ni une date à venir (l'année fictive d'hier, 2099) ni,
-    -- sans sa mention, une facture d'un dossier en franchise ou exonéré ne se valident.
-    update dossiers set statut_tva = 'franchise', article_exoneration = null where id = dossier_du_client;
+    -- Le dossier du client redevable le temps du bloc, quel que soit son statut, et une facture de 1999 : depuis la
+    -- correction de la facture (31/10/2026), une date à venir (l'année fictive d'hier, 2099) ne se valide pas, et depuis
+    -- FACT2-Q2 (02/12/2026, préparée), une ligne à 20 % d'un dossier en franchise non plus (il y était, la facture portant
+    -- sa mention) ; ses montants sont la somme de ses lignes (FACT2-Q1).
+    update dossiers set statut_tva = 'redevable', article_exoneration = null where id = dossier_du_client;
     set local role authenticated;
     perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
     select e.facture_id into f_validee from enregistrer_facture(dossier_du_client, null,
-      '{"tiers_nom":"ESSAI RLS","date_emission":"1999-01-15","mentions_legales":"TVA non applicable, art. 293 B du CGI.","montant_ht":100,"montant_tva":20,"montant_ttc":120,"type_client":"assujetti","tiers_adresse":"Adresse fictive du client","nature_operation":"services"}'::jsonb,
+      '{"tiers_nom":"ESSAI RLS","date_emission":"1999-01-15","montant_ht":100,"montant_tva":20,"montant_ttc":120,"type_client":"assujetti","tiers_adresse":"Adresse fictive du client","nature_operation":"services"}'::jsonb,
       '[{"designation":"essai","quantite":1,"prix_unitaire_ht":100,"taux_tva":20}]'::jsonb, true) e;
     select e.facture_id into f_brouillon from enregistrer_facture(dossier_du_client, null,
       '{"tiers_nom":"ESSAI RLS","date_emission":"1999-01-16","montant_ht":100,"montant_tva":20,"montant_ttc":120}'::jsonb,
@@ -4543,12 +4545,13 @@ begin
       values (dossier_du_client, '2025-12-31', 'ESSAI RLS FE', 10, 'non_rapprochee') returning id into m_fige;
     insert into lignes_bancaires (dossier_id, date, libelle, montant, statut)
       values (dossier_du_client, '2026-01-05', 'ESSAI RLS FE', 10, 'non_rapprochee') returning id into m_apres;
-    -- En franchise le temps du bloc, la facture portant sa mention (la correction de la facture, 31/10/2026).
-    update dossiers set statut_tva = 'franchise', article_exoneration = null where id = dossier_du_client;
+    -- Redevable le temps du bloc, quel que soit son statut : sa facture porte une ligne à 20 %, qu'un dossier en franchise
+    -- ne valide plus (FACT2-Q2, CGI, art. 283, 3 ; en franchise jusqu'au 02/12/2026, la facture portant sa mention).
+    update dossiers set statut_tva = 'redevable', article_exoneration = null where id = dossier_du_client;
     set local role authenticated;
     perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
     select e.facture_id into f_source from enregistrer_facture(dossier_du_client, null,
-      '{"tiers_nom":"ESSAI RLS FE","date_emission":"2025-06-15","mentions_legales":"TVA non applicable, art. 293 B du CGI.","montant_ht":100,"montant_tva":20,"montant_ttc":120,"type_client":"assujetti","tiers_adresse":"Adresse fictive du client","nature_operation":"services"}'::jsonb,
+      '{"tiers_nom":"ESSAI RLS FE","date_emission":"2025-06-15","montant_ht":100,"montant_tva":20,"montant_ttc":120,"type_client":"assujetti","tiers_adresse":"Adresse fictive du client","nature_operation":"services"}'::jsonb,
       '[{"designation":"essai","quantite":1,"prix_unitaire_ht":100,"taux_tva":20}]'::jsonb, true) e;
     reset role;
 
@@ -4734,12 +4737,13 @@ begin
     update memberships set droit_ventes = true, droit_banque = true where user_id = client;
     insert into lignes_bancaires (dossier_id, date, libelle, montant, statut)
       values (dossier_du_client, '2025-03-10', 'ESSAI RLS VB', 120, 'non_rapprochee') returning id into m_reserve;
-    -- En franchise le temps du bloc, la facture portant sa mention (la correction de la facture, 31/10/2026).
-    update dossiers set statut_tva = 'franchise', article_exoneration = null where id = dossier_du_client;
+    -- Redevable le temps du bloc, quel que soit son statut : sa facture porte une ligne à 20 %, qu'un dossier en franchise
+    -- ne valide plus (FACT2-Q2, CGI, art. 283, 3 ; en franchise jusqu'au 02/12/2026, la facture portant sa mention).
+    update dossiers set statut_tva = 'redevable', article_exoneration = null where id = dossier_du_client;
     set local role authenticated;
     perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
     select e.facture_id into f_source from enregistrer_facture(dossier_du_client, null,
-      '{"tiers_nom":"ESSAI RLS VB","date_emission":"2025-03-01","mentions_legales":"TVA non applicable, art. 293 B du CGI.","montant_ht":100,"montant_tva":20,"montant_ttc":120,"type_client":"assujetti","tiers_adresse":"Adresse fictive du client","nature_operation":"services"}'::jsonb,
+      '{"tiers_nom":"ESSAI RLS VB","date_emission":"2025-03-01","montant_ht":100,"montant_tva":20,"montant_ttc":120,"type_client":"assujetti","tiers_adresse":"Adresse fictive du client","nature_operation":"services"}'::jsonb,
       '[{"designation":"essai","quantite":1,"prix_unitaire_ht":100,"taux_tva":20}]'::jsonb, true) e;
     perform enregistrer_encaissement(dossier_du_client, f_source, '2025-03-10', 120, 'virement', m_reserve, '[{"taux":20,"montant":120}]'::jsonb);
     reset role;
@@ -4894,8 +4898,9 @@ begin
     -- étape VF8f).
     update dossiers set ventes_par_les_factures = true
      where id in (select m.dossier_id from memberships m where m.user_id = client) and not ventes_par_les_factures;
-    -- En franchise le temps du bloc, la facture portant sa mention (la correction de la facture, 31/10/2026).
-    update dossiers set statut_tva = 'franchise', article_exoneration = null where id = dossier_du_client;
+    -- Redevable le temps du bloc, quel que soit son statut : sa facture porte une ligne à 20 %, qu'un dossier en franchise
+    -- ne valide plus (FACT2-Q2, CGI, art. 283, 3 ; en franchise jusqu'au 02/12/2026, la facture portant sa mention).
+    update dossiers set statut_tva = 'redevable', article_exoneration = null where id = dossier_du_client;
     -- La date de la facture : le 10/01/2026, ou la plus récente facture validée de sa série si elle est plus tardive
     -- (`greatest` ignore le nul d'une série vide) ; l'encaissement cinq jours après, sans quitter le mois de la facture
     -- (qu'une simulation en trésorerie compte à l'encaissement, en engagement à l'émission) ni dépasser le jour de Paris.
@@ -4914,7 +4919,7 @@ begin
     perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
     select e.facture_id into f_source from enregistrer_facture(dossier_du_client, null,
       jsonb_build_object('tiers_nom', 'ESSAI RLS SI', 'date_emission', jour_facture,
-        'mentions_legales', 'TVA non applicable, art. 293 B du CGI.', 'montant_ht', 100, 'montant_tva', 20, 'montant_ttc', 120,
+        'montant_ht', 100, 'montant_tva', 20, 'montant_ttc', 120,
         'type_client', 'assujetti', 'tiers_adresse', 'Adresse fictive du client', 'nature_operation', 'services'),
       '[{"designation":"essai","quantite":1,"prix_unitaire_ht":100,"taux_tva":20}]'::jsonb, true) e;
     perform enregistrer_encaissement(dossier_du_client, f_source, jour_encaissement, 120, 'cheque', null, '[{"taux":20,"montant":120}]'::jsonb);

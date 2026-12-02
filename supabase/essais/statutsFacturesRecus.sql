@@ -56,6 +56,10 @@
 -- d'essai, que l'essai ne choisit pas, passe en franchise le temps du bloc qui s'annule — non assujetti comme hier ; quel
 -- qu'ait été son statut, l'essai le pose —, et la facture et son avoir portent la mention de l'art. 293 B. Rien d'autre ne
 -- change : chaque verdict est celui d'hier, avant comme après la migration.
+--
+-- REPRIS LE 02/12/2026 POUR FACT2-Q2 (migration `montants_et_taux_a_la_validation`, PRÉPARÉE) : un dossier en franchise
+-- ne valide plus une ligne taxée ; le dossier des factures d'essai devient redevable le temps du bloc, la facture et son
+-- avoir sans mention. Chaque verdict est celui d'hier, avant comme après la migration.
 do $$
 declare
   inconnu uuid := gen_random_uuid();
@@ -261,19 +265,20 @@ begin
 
   -- ══ Les factures d'essai : nées ici, annulées à la fin du bloc ══════════
   begin
-    -- Le dossier en franchise le temps du bloc, quel que soit son statut : depuis la correction de la facture (31/10/2026),
-    -- une facture d'une franchise porte sa mention, et l'essai ne dépend plus du statut du dossier.
-    update dossiers set statut_tva = 'franchise', article_exoneration = null where id = dossier_f;
+    -- Le dossier redevable le temps du bloc, quel que soit son statut : ses factures portent une ligne à 20 %, qu'un dossier
+    -- en franchise ne valide plus (FACT2-Q2, CGI, art. 283, 3 ; en franchise jusqu'au 02/12/2026, sous la mention de
+    -- l'art. 293 B). L'essai ne dépend toujours pas du statut du dossier.
+    update dossiers set statut_tva = 'redevable', article_exoneration = null where id = dossier_f;
     set local role authenticated;
     perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
     -- 120,00 € à 20 %, son avoir de 12,00 €, et un brouillon.
     select r.facture_id into fm from enregistrer_facture(dossier_f, null,
-      jsonb_build_object('tiers_nom', 'Essai', 'date_emission', jour, 'mentions_legales', 'TVA non applicable, art. 293 B du CGI.',
+      jsonb_build_object('tiers_nom', 'Essai', 'date_emission', jour,
         'montant_ht', 100, 'montant_tva', 20, 'montant_ttc', 120),
       '[{"designation":"a","quantite":1,"prix_unitaire_ht":100,"taux_tva":20}]'::jsonb, true) r;
     select r.facture_id into av from enregistrer_facture(dossier_f, null,
       jsonb_build_object('type', 'avoir', 'facture_origine_id', fm, 'tiers_nom', 'Essai', 'date_emission', jour,
-        'mentions_legales', 'TVA non applicable, art. 293 B du CGI.', 'montant_ht', -10, 'montant_tva', -2, 'montant_ttc', -12),
+        'montant_ht', -10, 'montant_tva', -2, 'montant_ttc', -12),
       '[{"designation":"a","quantite":-1,"prix_unitaire_ht":10,"taux_tva":20}]'::jsonb, true) r;
     select r.facture_id into brouillon from enregistrer_facture(dossier_f, null,
       jsonb_build_object('tiers_nom', 'Essai', 'date_emission', jour, 'montant_ht', 100, 'montant_tva', 20, 'montant_ttc', 120),
