@@ -6,9 +6,9 @@ import { deposerFichier } from '../lib/depot'
 import { conseilPdfTropLourd, pdfTropLourdPourEtreLu } from '../lib/extraction'
 import { avisDeLectureClient, DEPOTS_LUS_A_LA_FOIS, pieceNonLue } from '../lib/lectureDesPieces'
 import { creerReservoir } from '../lib/reservoir'
-import { anneeDe, anneeLocaleDe, anneeEtMoisEcoules, aujourdHuiAParis, formatDate } from '../lib/format'
+import { anneeEtMoisEcoules, aujourdHuiAParis, formatDate } from '../lib/format'
 import { lireAnneesCloturees } from '../lib/clotureExercice'
-import { exercicesAReclamer, moisManquantsDe, pointsUtiles, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
+import { exercicesAReclamer, pointsAEnvoyer, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
 import type { CotisationDeclaree, DocumentDivers, LigneBancaire, Piece, PieceCommentaire } from '../lib/types'
 import BarreRecherche from '../components/BarreRecherche'
 import { correspondALaRecherche } from '../lib/recherche'
@@ -56,7 +56,6 @@ import { useDerniereLecture } from '../lib/derniereLecture'
 import { useConsigneDuBordereau } from '../lib/consigneDuBordereauLecture'
 import { refusDUnBordereauAuClient } from '../lib/refusDesBordereaux'
 
-const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 const LABEL_CATEGORIE: Record<DocumentDivers['categorie'], string> = {
   releve_bancaire: 'Relevé bancaire',
   cotisation: 'Appel de cotisation',
@@ -122,6 +121,8 @@ export default function ClientUpload() {
   // lecture, elle ne peut pas dire « aucun dépôt » — le client croirait ses envois perdus. Une lecture
   // ratée des relevés, elle, laisse cette phrase vraie.
   const [depotsIncomplets, setDepotsIncomplets] = useState(false)
+  // Chaque liste de « ce qu'il reste à envoyer » lue en entier, ou non (PRAT-Q2 (A)) : un point dont la liste ne l'est pas ne dit rien.
+  const [listesEntieres, setListesEntieres] = useState({ releves: false, cotisations: false, depots: false })
   // À part de `lectureIncomplete` : un fil de précisions tronqué n'a pas la même conséquence qu'une
   // liste d'envois tronquée, et le bandeau ne sert qu'à dire CE QUI est devenu faux.
   const [precisionsIncompletes, setPrecisionsIncompletes] = useState<string | null>(null)
@@ -324,6 +325,10 @@ export default function ClientUpload() {
         .find((l) => !l.complete)?.motif ?? null,
     )
     setDepotsIncomplets(!lecturePieces.complete || !lectureDocuments.complete)
+    setListesEntieres({
+      releves: lectureLignes.complete, cotisations: lectureCotisations.complete,
+      depots: lecturePieces.complete && lectureDocuments.complete,
+    })
     setPiecesEntieres(lecturePieces.complete)
     setCotisations(lectureCotisations.lignes)
     setCommentaires(commentairesData.commentaires)
@@ -490,38 +495,8 @@ export default function ClientUpload() {
   // reste propre à cet écran est le CRITÈRE — on compte les DÉPÔTS (« ai-je envoyé quelque
   // chose ? »), là où le cabinet compte les pièces DATÉES de l'exercice.
   const exercices = exercicesAReclamer(ANNEE_COURANTE, MOIS_ECOULES, anneesCloturees)
-  const items = pointsUtiles(exercices.flatMap((ex) => {
-    const manquants = moisManquantsDe(ex, lignes)
-    const cotisationsEx = cotisations.filter((c) => anneeDe(c.echeance) === ex.annee)
-    const depotsEx = depots.filter((d) => anneeLocaleDe(d.createdAt) === ex.annee)
-    return [
-      {
-        annee: ex.annee,
-        id: `banque-${ex.annee}`,
-        label: `Relevés bancaires ${ex.annee}`,
-        ok: manquants.length === 0,
-        detail: ex.moisAttendus.length === 0
-          ? "Aucun mois encore terminé cette année"
-          : manquants.length > 0
-            ? `Mois manquants : ${manquants.map((m) => NOMS_MOIS[m - 1]).join(', ')}`
-            : `${ex.moisAttendus.length}/${ex.moisAttendus.length} mois reçus`,
-      },
-      {
-        annee: ex.annee,
-        id: `cotisations-${ex.annee}`,
-        label: `Appels de cotisation ${ex.annee}`,
-        ok: cotisationsEx.length > 0,
-        detail: cotisationsEx.length > 0 ? `${cotisationsEx.length} échéance(s) reçue(s)` : "Aucun appel reçu pour l'instant",
-      },
-      {
-        annee: ex.annee,
-        id: `depots-${ex.annee}`,
-        label: `Factures et documents ${ex.annee}`,
-        ok: depotsEx.length > 0,
-        detail: `${depotsEx.length} déposé(s)`,
-      },
-    ]
-  }), ANNEE_COURANTE)
+  // Les points et leur lecture : `lib/resteAEnvoyer.ts`, partagé avec l'accueil (PRAT-Q2 (A)).
+  const items = pointsAEnvoyer({ exercices, anneeEnCours: ANNEE_COURANTE, lignes, cotisations, depots, entieres: listesEntieres })
 
   return (
     <>
@@ -553,7 +528,8 @@ export default function ClientUpload() {
               className="pastille"
               style={{
                 width: 14, height: 14, borderRadius: '50%', flexShrink: 0,
-                background: item.ok ? 'var(--color-primary)' : 'var(--color-danger)',
+                // Une liste lue en partie : ni reçu ni manquant, une pastille neutre (PRAT-Q2 (A)).
+                background: !item.lu ? 'var(--color-border)' : item.ok ? 'var(--color-primary)' : 'var(--color-danger)',
               }}
             />
             <div className="checklist-item-body">

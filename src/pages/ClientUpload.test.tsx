@@ -318,6 +318,17 @@ describe('ClientUpload — une lecture qui échoue', () => {
     screen.getByText(/Tes envois n'ont pas pu être affichés en entier/)
     screen.getByText("Aucun dépôt pour l'instant.")
   })
+
+  // PRAT-Q2 (A), 02/12/2026 : sous une lecture des cotisations refusée, le point disait « Aucun appel reçu pour l'instant » sous une
+  // pastille rouge ; il dit qu'il n'a pas pu être lu, et les deux autres points restent dits.
+  it('les cotisations refusées : leur point dit « lecture incomplète », jamais « Aucun appel reçu »', async () => {
+    poser()
+    faux.refusees = new Set(['cotisations_declarees'])
+    await monter()
+    expect(detailDe('Appels de cotisation 2026')).toBe('lecture incomplète, recharge la page')
+    expect(screen.queryByText(/Aucun appel reçu/)).toBeNull()
+    expect(detailDe('Factures et documents 2026')).toBe('0 déposé(s)')
+  })
 })
 
 describe('ClientUpload — déposer', () => {

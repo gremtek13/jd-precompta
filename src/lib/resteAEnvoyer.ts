@@ -27,7 +27,7 @@
 // personne n'a coché qu'il est clos. Une date fixe (« jusqu'au 30 avril ») aurait été arbitraire, et
 // se serait trompée sur tous les dossiers en retard — c'est-à-dire ceux qui ont justement besoin
 // qu'on réclame.
-import { anneeDe, moisDe } from './format'
+import { anneeDe, anneeLocaleDe, moisDe } from './format'
 
 export interface ExerciceAReclamer {
   annee: number
@@ -123,4 +123,63 @@ export function reserveCloturesInconnues(
   }
   return `Impossible de vérifier si l'exercice ${annee - 1} est clôturé (${motif}) : il reste donc `
     + `réclamé ci-dessous. Si sa clôture est déjà cochée dans l'onglet Clôture, ces points-là sont à ignorer.`
+}
+
+// LES POINTS DE « CE QU'IL RESTE À ENVOYER », écrits une fois pour l'accueil et « Mes pièces » (PRAT-Q2 (A), 02/12/2026, sur la
+// recommandation, en autonomie). Chaque point repose sur SA liste : les relevés (ou leur couverture), les appels de cotisation, les
+// dépôts (pièces et documents). Une liste qui n'est pas lue en entier ne dit rien de son point : ni « Aucun appel reçu » (une lecture
+// refusée rend une liste vide, et l'affirmation devenait fausse), ni « Envoyer » (on réclamerait un document déjà envoyé), et le point
+// ne compte pas dans l'anneau. Le point se montre quand même, sous « lecture incomplète, recharge la page » : le taire ferait croire
+// le dossier plus à jour qu'on ne le sait.
+export const POINT_LU_EN_PARTIE = 'lecture incomplète, recharge la page'
+
+const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+
+export interface PointAEnvoyer {
+  annee: number
+  id: string
+  label: string
+  /** La liste du point lue en entier : sinon, ni « reçu » ni « en attente » — rien ne se compte ni ne s'offre. */
+  lu: boolean
+  /** Reçu, sur une liste lue en entier ; toujours faux sur une liste lue en partie. */
+  ok: boolean
+  detail: string
+}
+
+export function pointsAEnvoyer(e: {
+  exercices: readonly ExerciceAReclamer[]
+  anneeEnCours: number
+  lignes: { date: string }[]
+  cotisations: readonly { echeance: string }[]
+  depots: readonly { createdAt: string }[]
+  /** Chaque liste lue en entier, ou non. Sans valeur par défaut : un écran qui l'oublierait affirmerait sur une liste tronquée. */
+  entieres: { releves: boolean; cotisations: boolean; depots: boolean }
+}): PointAEnvoyer[] {
+  const point = (annee: number, id: string, label: string, lu: boolean, ok: boolean, detail: string): PointAEnvoyer =>
+    lu ? { annee, id, label, lu, ok, detail } : { annee, id, label, lu, ok: false, detail: POINT_LU_EN_PARTIE }
+  // `pointsUtiles` garde ce qui n'est pas « ok » : un point d'un exercice révolu lu en partie reste donc dit.
+  return pointsUtiles(e.exercices.flatMap((ex) => {
+    const manquants = moisManquantsDe(ex, e.lignes)
+    const cotisationsEx = e.cotisations.filter((c) => anneeDe(c.echeance) === ex.annee)
+    const depotsEx = e.depots.filter((d) => anneeLocaleDe(d.createdAt) === ex.annee)
+    return [
+      point(ex.annee, `banque-${ex.annee}`, `Relevés bancaires ${ex.annee}`, e.entieres.releves, manquants.length === 0,
+        ex.moisAttendus.length === 0
+          ? 'Aucun mois encore terminé cette année'
+          : manquants.length > 0
+            ? `Mois manquants : ${manquants.map((m) => NOMS_MOIS[m - 1]).join(', ')}`
+            : `${ex.moisAttendus.length}/${ex.moisAttendus.length} mois reçus`),
+      point(ex.annee, `cotisations-${ex.annee}`, `Appels de cotisation ${ex.annee}`, e.entieres.cotisations, cotisationsEx.length > 0,
+        cotisationsEx.length > 0 ? `${cotisationsEx.length} échéance(s) reçue(s)` : "Aucun appel reçu pour l'instant"),
+      point(ex.annee, `depots-${ex.annee}`, `Factures et documents ${ex.annee}`, e.entieres.depots, depotsEx.length > 0,
+        `${depotsEx.length} déposé(s)`),
+    ]
+  }), e.anneeEnCours)
+}
+
+/** Ce que l'anneau compte : les points LUS seulement ; les autres se disent à part. */
+export function comptesDesPoints(points: readonly PointAEnvoyer[]): { lus: number; recus: number; manquants: number; illisibles: number } {
+  const lus = points.filter((p) => p.lu)
+  const recus = lus.filter((p) => p.ok).length
+  return { lus: lus.length, recus, manquants: lus.length - recus, illisibles: points.length - lus.length }
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { anneesQuiNeSeReclamentPlus, exercicesAReclamer, moisManquantsDe, pointsUtiles } from './resteAEnvoyer'
+import {
+  POINT_LU_EN_PARTIE, anneesQuiNeSeReclamentPlus, comptesDesPoints, exercicesAReclamer, moisManquantsDe, pointsAEnvoyer, pointsUtiles,
+} from './resteAEnvoyer'
 
 // Ce module existe parce que le calcul était écrit TROIS FOIS et avait déjà divergé deux fois. Les
 // tests portent donc sur ce qui a divergé : l'appariement année / mois, et la frontière du 1er
@@ -121,5 +123,27 @@ describe('anneesQuiNeSeReclamentPlus', () => {
   it('l’exercice précédent validé mais pas clos ne se réclame plus ; non validé, si', () => {
     expect(exercicesAReclamer(2026, 0, anneesQuiNeSeReclamentPlus([], [2025])).map((e) => e.annee)).toEqual([2026])
     expect(exercicesAReclamer(2026, 0, anneesQuiNeSeReclamentPlus([], [2024])).map((e) => e.annee)).toEqual([2025, 2026])
+  })
+})
+
+// PRAT-Q2 (A), 02/12/2026 : un point dont la liste n'est pas lue en entier ne dit ni « reçu » ni « en attente », et ne compte pas.
+describe('pointsAEnvoyer — une liste lue en partie ne dit rien de son point', () => {
+  const exercices = exercicesAReclamer(2026, 8, [2025])
+  const entieres = { releves: true, cotisations: true, depots: true }
+  const base = { exercices, anneeEnCours: 2026, lignes: [], cotisations: [], depots: [] }
+
+  it('tout lu : les mots d’hier ; les cotisations lues en partie : « lecture incomplète », jamais « Aucun appel reçu »', () => {
+    const lus = pointsAEnvoyer({ ...base, entieres })
+    expect(lus.find((p) => p.id === 'cotisations-2026')).toMatchObject({ lu: true, ok: false, detail: "Aucun appel reçu pour l'instant" })
+    const enPartie = pointsAEnvoyer({ ...base, entieres: { ...entieres, cotisations: false } })
+    expect(enPartie.find((p) => p.id === 'cotisations-2026')).toMatchObject({ lu: false, ok: false, detail: POINT_LU_EN_PARTIE })
+    expect(enPartie.find((p) => p.id === 'banque-2026')).toMatchObject({ lu: true })
+  })
+
+  it('l’anneau ne compte que les points lus', () => {
+    const points = pointsAEnvoyer({
+      ...base, cotisations: [{ echeance: '2026-02-05' }], entieres: { releves: false, cotisations: true, depots: false },
+    })
+    expect(comptesDesPoints(points)).toEqual({ lus: 1, recus: 1, manquants: 0, illisibles: 2 })
   })
 })
