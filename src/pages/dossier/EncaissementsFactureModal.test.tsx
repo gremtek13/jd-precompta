@@ -10,6 +10,7 @@ import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import { CAISSE_JUGEE_PAR_LA_BASE } from '../../lib/caisseDesEncaissements'
 import { DRAPEAU_DES_REPRISES_AU_CLIENT } from '../../lib/reprisesAuClient'
 import { DRAPEAU_DE_LA_PIECE_RECUE } from '../../lib/recuParLaPieceCitee'
+import { questionDeLaFermeture } from '../../lib/clavierDesFenetres'
 
 import type {
   EncaissementFacture, EncaissementFactureTaux, FactureEmise, FactureSuperpdpEvent, LigneBancaire, Piece, ReglementGroupe,
@@ -224,6 +225,8 @@ function monter(o: {
   lignesEnPlus?: Record<string, unknown>[]
   // Le mouvement que la fiche d'un crédit impose (étape VF5c) ; aucun par défaut, comme l'onglet Factures.
   mouvementImpose?: string
+  // La fermeture de la fenêtre (Échap, FEN-Q1) ; rien par défaut.
+  onClose?: () => void
   // La contre-passation que la fiche d'un débit impose (étape VF5d) ; aucune par défaut, comme l'onglet Factures.
   contrePassationImposee?: ContrePassationImposee
   // La caisse du dossier (la relecture du 31/10/2026), que le cabinet seul lit : ses opérations et la reprise ; aucune par
@@ -259,7 +262,7 @@ function monter(o: {
     <EncaissementsFactureModal {...qui}
       dossierId="d1" facture={f} statutTva={o.statutTva === undefined ? 'redevable' : o.statutTva}
       mouvementImpose={o.mouvementImpose ?? null} contrePassationImposee={o.contrePassationImposee ?? null}
-      onClose={() => {}} onUpdated={onUpdated}
+      onClose={o.onClose ?? (() => {})} onUpdated={onUpdated}
     />,
   )
 }
@@ -362,6 +365,44 @@ describe('EncaissementsFactureModal — ce que la fenêtre dit avant tout geste'
     await bouton()
     fireEvent.change(champ('Moyen de paiement'), { target: { value: 'cheque' } })
     screen.getByText(/Date à retenir : Le jour où le chèque est remis, ou reçu s’il est envoyé par la poste/)
+  })
+})
+
+// FEN-Q1 (A) : Échap ferme une fenêtre sans saisie, demande confirmation s'il y a une saisie. Le formulaire que la lecture
+// PROPOSE (la date, le montant, la répartition du reste) n'est pas une saisie : le banc des fenêtres (outils/captures/fenetres.mjs)
+// trouvait la question posée à l'ouverture, rien de tapé, le 02/12/2026.
+describe('EncaissementsFactureModal — Échap (FEN-Q1)', () => {
+  const echap = () => act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
+
+  it('le formulaire proposé, rien de tapé : Échap ferme sans question ; une saisie tapée la pose, et un refus garde la fenêtre', async () => {
+    const onClose = vi.fn()
+    monter({ onClose })
+    await bouton()
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    echap()
+    expect(confirmer).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1)
+
+    fireEvent.change(champ('Moyen de paiement'), { target: { value: 'virement' } })
+    echap()
+    expect(confirmer).toHaveBeenCalledWith(questionDeLaFermeture('l\'encaissement en cours de saisie'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('l’étape d’une déclaration ouverte, rien de tapé : pas de question ; une note tapée la pose', async () => {
+    const onClose = vi.fn()
+    monterDeclarations({ onClose })
+    fireEvent.click(within(await ligneDe('À déclarer sur flux.plateforme-demo.fr')).getByRole('button', { name: 'Déclaré sur la plateforme' }))
+    const note = await screen.findByLabelText(LIBELLE_NOTE_DECLARATION)
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    echap()
+    expect(confirmer).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1)
+
+    fireEvent.change(note, { target: { value: 'Référence PLAT-002' } })
+    echap()
+    expect(confirmer).toHaveBeenCalledWith(questionDeLaFermeture('la déclaration ou la contre-passation en cours de saisie'))
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
 

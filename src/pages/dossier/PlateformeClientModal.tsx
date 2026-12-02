@@ -418,7 +418,9 @@ export default function PlateformeClientModal(props: Props) {
             </div>
             <div className="field">
               <label htmlFor="pa-nom">Nom de la plateforme</label>
-              <input id="pa-nom" {...champ('nom')} />
+              {/* « Modifier », qui ouvre ce formulaire, disparaît avec son clic : le focus vient au premier champ, sinon il se perdrait
+                  hors de la fenêtre (FEN-Q1, le banc des fenêtres, 02/12/2026). */}
+              <input id="pa-nom" autoFocus {...champ('nom')} />
             </div>
             <div className="field">
               <label htmlFor="pa-flux">Adresse du service des flux (API AFNOR)</label>

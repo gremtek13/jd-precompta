@@ -242,6 +242,8 @@ describe('relier la plateforme', () => {
     m.enregistrerConnexionPlateforme.mockResolvedValue(ok({ connexion: connexion({ nom: 'Plateforme renommée' }) }))
     ouvrir()
     fireEvent.click(await screen.findByText('Modifier'))
+    // « Modifier » disparaît avec son clic : le focus vient au premier champ, dans la fenêtre (FEN-Q1, le banc des fenêtres).
+    expect(document.activeElement).toBe(screen.getByLabelText('Nom de la plateforme'))
     expect((screen.getByLabelText('Secret (client_secret)') as HTMLInputElement).value).toBe('')
     expect(screen.getByText('Laissé vide, le secret enregistré est gardé tant que les deux adresses restent les mêmes : il ne s’affiche jamais. Une adresse changée le fait ressaisir.')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Nom de la plateforme'), { target: { value: 'Plateforme renommée' } })

@@ -359,6 +359,8 @@ describe('EquipePage — l’entrée dans l’équipe d’un client de ce cabine
     expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe(ADRESSE)
     expect(screen.getByLabelText<HTMLInputElement>('Mot de passe').value).toBe(MOT_DE_PASSE)
     expect(bouton('Créer le compte').disabled).toBe(false)
+    // L'ouvreur de la confirmation était désactivé pendant l'appel : le focus lui revient, réactivé (FEN-Q1, le banc des fenêtres).
+    expect(document.activeElement).toBe(bouton('Créer le compte'))
   })
 
   it('« Faire entrer dans l’équipe » envoie le second appel — le booléen true, et ce qui est parti au premier —, puis dit l’avis', async () => {
