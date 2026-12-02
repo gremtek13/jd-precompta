@@ -158,7 +158,7 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
     factures, dépose, relève les statuts) RENDENT, l'écran importe ; le secret d'une connexion ne revient jamais au
     navigateur, ni ne part vers une adresse changée sans être ressaisi. `recevoir_achat` ne retire ses fichiers que sur un
     refus rendu par la base, le retrait vérifié (bloc `retraitDuDepot`, copié de `lib/retraitDuDepot.ts`, DEPOT-EDGE-Q1,
-    déployée le 01/12/2026, v17) ; `plateforme-agreee` et `superpdp-emit` restent à redéployer depuis FE2 → « DEPOT-EDGE-Q1 : LES EDGE FUNCTIONS NE RETIRENT QUE SUR UN REFUS RENDU ».
+    déployée le 01/12/2026, v17) ; `plateforme-agreee` (v18) et `superpdp-emit` (v20) redéployées le 02/12/2026 au commit `0f861387` (FE2) → « DEPOT-EDGE-Q1 : LES EDGE FUNCTIONS NE RETIRENT QUE SUR UN REFUS RENDU ».
 
 ## Stack technique
 
