@@ -56744,3 +56744,23 @@ chemin de l'écran, sans autre défaut ; 10 000 lignes s'interprètent en 0,14 s
 retour à la ligne dans un champ, les séparateurs de milliers, le signe en fin, les parenthèses, l'ordre inversé, les lignes de
 total, la multiplicité, l'unicité des lots dans les deux sens, les bornes du seuil min(2 %, 5 €). Restent une question (le
 fichier UTF-16, lu aujourd'hui en windows-1252 et tout écarté) et la précédence pièce > cotisation du lot, décision d'écran.
+### 02/12/2026 — LE CONTRÔLE DE LA SÉCURITÉ DE LA BASE À 277 : REJOUÉ, UN ESSAI NEUF, UN DÉFAUT PRÉPARÉ (CATDOS-Q1)
+
+(Agent architecte ; une copie de `replique_277`, aucun outil de la base, rien en production.) **Rejoués, 0 en faute** : `rls.sql` 308 ·
+1 397 · 0 · 184 sur 184 · 13 EN ATTENTE ; `accesAvantLesGardes.sql` 24/24 ; `droitsHorsRls.sql` 20/20 (123 tables) ; `objetsDAilleurs.sql`
+147 couples, 103 prouvés, deux sociétés 928 sondes ; `signature.sql` (fonctions 446 `f625fbaa…`, policies 235) ; `bornesStockage.sql` ;
+`ventesClient` 90, `banqueClient` 86, `caisse` 687, `situationsPubliees` 38 et ses 8 mutations, `droitsAcces` 115 (un second accès du client
+posé dans la transaction : le semis n'en a qu'un), `traceDesDroits`, `previsionsPubliees`, `auteurDesOuvertures`, `pieceFigeeDansLeStockage`,
+`originauxDesImports`, `logoDesFactures`, `depotOrphelinDuClient`, `cheminsDansLeurDossier`, `plafondsHorsDuClient` et sept autres. Non joués :
+`deuxFacteurs.sql` (la préparée et `auth.mfa_factors` absentes de la copie), `notesInternes.sql` (son jeu de départ manque au semis). Le
+catalogue : 246 fonctions `security definer`, toutes au chemin fixé, cinq exécutables par l'anonyme (les prédicats et `mon_cabinet_id`, faux
+ou nuls sans session) ; 123 tables sous RLS ; toute policy à `public` jugée par `auth.uid()` ou un prédicat. **Neuf** :
+`fonctionsDuDossierParDAutres.sql` — les 119 fonctions dont le premier paramètre est un dossier, appelées sur un dossier d'ailleurs par le
+membre, le chef d'un autre cabinet, le client d'un autre dossier et un compte rattaché à rien : 476 appels, 452 refus en 42501, 24
+indistincts (les six prédicats), deux mutations sur deux. **Établi** : le membre affecté à `test` seul pose la catégorie propre d'un autre
+dossier sur une pièce, un mouvement et une règle de tiers de `test` (trois écritures acceptées), quand les policies des ventilations et des
+règles d'affectation la refusent ; préparée `categorie_dans_son_dossier` (CATDOS-Q1 : une garde `security definer`, la porte posée en clair
+sur `tiers_categories`, le côté catégorie déjà tenu par PC7), son retour, son essai `categorieDansSonDossier.sql` (EN ATTENTE sans elle ;
+avec elle 9/9 et deux mutations, `rls.sql` et `accesAvantLesGardes.sql` inchangés, 34 tables à la porte ; le retour rend la signature).
+Laissés : `documents_divers.attached_to_cotisation_id` cite la cotisation d'un autre dossier, client compris (mise à nul à la suppression,
+l'écran ne lit que son dossier) ; `references_annuelles.notes`, que le client lit et que rien n'écrit.
