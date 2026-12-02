@@ -363,7 +363,7 @@ begin
   end;
 end $f$;
 select pg_temp.cds2_muter(1001, 'M1. sans le déclencheur de CATDOS-Q1, la catégorie d''un mouvement d''ailleurs passe (mord si EN FAUTE)',
-  'public.lignes_bancaires', 'lignes_bancaires_a_categorie_de_leur_dossier', 'categorie_id', 'public.categories');
+  'public.lignes_bancaires', 'lignes_bancaires_tient_sa_citation_categorie', 'categorie_id', 'public.categories');
 select pg_temp.cds2_muter(1002, 'M2. sans le déclencheur de CATDOS2-Q1, l''immobilisation d''une écriture d''ailleurs passe (mord si EN FAUTE)',
   'public.ecritures_brouillon', 'ecritures_brouillon_tient_sa_citation_immobilisation', 'immobilisation_id', 'public.immobilisations');
 select pg_temp.cds2_muter(1003, 'M3. sans la garde d''hier (A8Q5-Q4), la pièce d''un mouvement d''ailleurs passe (mord si EN FAUTE)',
@@ -388,10 +388,28 @@ begin
 end $m4$;
 
 \pset footer off
+-- Un couple qu'une des deux migrations préparées couvre, ouvert tant qu'elle n'est pas en base, se dit EN ATTENTE (la règle
+-- des blocs de rls.sql) : son verdict reste EN FAUTE dans sa ligne, mais le bilan ne le compte pas en faute ; tout autre
+-- couple ouvert, ou un couple couvert ouvert alors que sa migration est en base, est en faute (REPET5-Q1, 02/12/2026).
+create temp table cds2_couverts (couple text primary key, garde regprocedure) on commit drop;
+insert into cds2_couverts
+select x, to_regprocedure('public.garder_citation_dans_son_dossier()') from unnest(array[
+  'pieces.categorie_id', 'lignes_bancaires.categorie_id', 'lignes_bancaires.cotisation_id', 'lignes_bancaires.declaration_tva_id',
+  'tiers_categories.categorie_id', 'immobilisations.nature_id', 'documents_divers.attached_to_cotisation_id',
+  'ecritures_brouillon.declaration_tva_id']) x
+union all
+select x, to_regprocedure('public.garder_citation_entre_dossiers()') from unnest(array[
+  'ecritures_brouillon.immobilisation_id', 'ecritures_brouillon.ligne_bancaire_id', 'ecritures_brouillon.piece_id',
+  'ecritures_brouillon.vehicule_id', 'emails_envoyes.devis_id', 'emails_envoyes.facture_id', 'facture_superpdp_events.facture_id',
+  'factures_emises.facture_origine_id', 'immobilisations.piece_id', 'lignes_bancaires.emprunt_id', 'supplements.facture_id']) x;
+update cds2_verdict v set ok = true, observe = 'EN ATTENTE (sa migration n''est pas en base) — ' || v.observe
+  from cds2_couverts c
+ where not v.ok and v.rang between 1 and 499 and c.garde is null and split_part(v.couple, ' → ', 1) = c.couple;
 select rang, couple, verdict, ok, left(observe, 400) as observe from cds2_verdict order by rang;
-select count(*) filter (where not ok) || ' en faute / ' || count(*) || ' lignes — couples : '
+select case when exists (select 1 from cds2_couverts where garde is null) then 'EN ATTENTE (CATDOS-Q1 ou CATDOS2-Q1 pas en base) — ' else '' end
+       || count(*) filter (where not ok) || ' en faute / ' || count(*) || ' lignes — couples : '
        || count(*) filter (where rang between 1 and 499 and verdict = 'refusé') || ' refusés, '
-       || count(*) filter (where rang between 1 and 499 and verdict = 'EN FAUTE') || ' en faute, '
+       || count(*) filter (where rang between 1 and 499 and verdict = 'EN FAUTE') || ' ouverts, '
        || count(*) filter (where rang between 1 and 499 and verdict = 'non éprouvable') || ' non éprouvables ; cités : '
        || count(*) filter (where rang between 501 and 999 and verdict = 'refusé') || ' refusés, '
        || count(*) filter (where rang between 501 and 999 and verdict = 'hors de la règle') || ' hors de la règle' as bilan

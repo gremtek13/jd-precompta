@@ -37,15 +37,18 @@
 --      colonne, rien de la ligne citée, et ne distingue pas celle d'un autre dossier d'un identifiant inconnu : la garde tire
 --      avant la clé étrangère.
 --   2. `garder_dossier_d_un_objet_cite_entre_dossiers`, une garde qui ne lit rien (ni `security definer`, ni porte à lui poser),
---      sœur de `garder_dossier_d_un_objet_cite` : un bien, un mouvement, un véhicule, un devis, un emprunt ne changent pas de
---      dossier. La pièce (SECU4-Q2) et la facture (`garder_factures_validees`) le sont déjà.
+--      sœur de `garder_dossier_d_un_objet_cite` : un bien, un mouvement, un véhicule, un devis, un emprunt, un e-mail envoyé ne
+--      changent pas de dossier. La pièce (SECU4-Q2) et la facture (`garder_factures_validees`) le sont déjà. L'e-mail envoyé est
+--      cité par la relance d'une demande (`relances_demandes.email_id`, B2 et B3b, préparées), que sa garde juge à l'écriture :
+--      la garde du cité se pose quelle que soit leur présence (REPET5-Q1, 02/12/2026 : sans elle, citationsEntreDossiers.sql
+--      disait `emails_envoyes` « hors de la règle » dans la chaîne).
 --   3. La porte d'accès, EN CLAIR, sur les trois tables citantes qui ne la portent pas (`emails_envoyes`,
 --      `facture_superpdp_events`, `supplements`) : la garde neuve y est la première garde `security definer`.
---   4. Seize déclencheurs BEFORE : onze citants (`<table>_tient_sa_citation_<objet>`) et cinq cités
+--   4. Dix-sept déclencheurs BEFORE : onze citants (`<table>_tient_sa_citation_<objet>`) et six cités
 --      (`<table>_vers_un_autre_dossier`). Leurs noms les font tirer APRÈS les gardes d'hier de leur table, qui disent pourquoi
 --      une ligne ne change pas (l'exercice validé, le bien figé, le compte bancaire du mouvement : leurs mots restent — posé
---      d'abord devant, sous la forme `…_a_<objet>_de_leur_dossier` de CATDOS-Q1, le citant volait deux refus de
---      validationExercice.sql, 51 et 85), et la garde du cité la dernière des BEFORE (« tient » avant « vers »). Sur
+--      d'abord devant, sous la forme `…_a_<objet>_de_leur_dossier` que CATDOS-Q1 portait alors, le citant volait deux refus de
+--      validationExercice.sql, 51 et 85 ; CATDOS-Q1 a pris depuis la même forme), et la garde du cité la dernière des BEFORE (« tient » avant « vers »). Sur
 --      `ecritures_brouillon`, la famille de G5 (`ecritures_brouillon_vente_facturee…`, gardes_de_la_validation_allegees)
 --      reste la dernière des gardes de la modification. Aucun ne se pose sur `pieces` ni sur `documents_divers` : la garde
 --      de SECU4-Q2 y reste la dernière des BEFORE.
@@ -84,7 +87,7 @@ begin
                                     'immobilisations_tient_sa_citation_piece', 'lignes_bancaires_tient_sa_citation_emprunt',
                                     'supplements_tient_sa_citation_facture', 'immobilisations_vers_un_autre_dossier',
                                     'lignes_bancaires_vers_un_autre_dossier', 'vehicules_vers_un_autre_dossier',
-                                    'devis_vers_un_autre_dossier', 'emprunts_vers_un_autre_dossier')) then
+                                    'devis_vers_un_autre_dossier', 'emprunts_vers_un_autre_dossier', 'emails_envoyes_vers_un_autre_dossier')) then
     raise exception 'CATDOS2-Q1 : la garde des citations entre dossiers est déjà en base : cette migration ne se rejoue pas.';
   end if;
   -- CATDOS-Q1 d'abord : ses deux gardes et ses onze déclencheurs.
@@ -266,13 +269,15 @@ begin
     raise exception 'Un véhicule reste dans son dossier : il ne change pas de dossier.' using errcode = '23514';
   elsif tg_table_name = 'devis' then
     raise exception 'Un devis reste dans son dossier : il ne change pas de dossier.' using errcode = '23514';
+  elsif tg_table_name = 'emails_envoyes' then
+    raise exception 'Un e-mail envoyé reste dans son dossier : il ne change pas de dossier.' using errcode = '23514';
   end if;
   raise exception 'Un emprunt reste dans son dossier : il ne change pas de dossier.' using errcode = '23514';
 end
 $$;
 
 comment on function public.garder_dossier_d_un_objet_cite_entre_dossiers() is
-  'CATDOS2-Q1 : un bien (immobilisations), un mouvement (lignes_bancaires), un véhicule (vehicules), un devis (devis) ou un emprunt (emprunts) ne change pas de dossier, pour tout auteur (23514). Ne lit rien. Sœur de garder_dossier_d_un_objet_cite (CATDOS-Q1).';
+  'CATDOS2-Q1 : un bien (immobilisations), un mouvement (lignes_bancaires), un véhicule (vehicules), un devis (devis), un e-mail envoyé (emails_envoyes) ou un emprunt (emprunts) ne change pas de dossier, pour tout auteur (23514). Ne lit rien. Sœur de garder_dossier_d_un_objet_cite (CATDOS-Q1).';
 
 revoke all on function public.garder_dossier_d_un_objet_cite_entre_dossiers() from public, anon, authenticated, service_role;
 
@@ -348,6 +353,12 @@ create trigger emprunts_vers_un_autre_dossier
   before update of dossier_id on public.emprunts
   for each row when (old.dossier_id is distinct from new.dossier_id)
   execute function public.garder_dossier_d_un_objet_cite_entre_dossiers();
+-- L'e-mail envoyé, que cite la relance d'une demande par e-mail (`relances_demandes.email_id`, B2 et B3b, préparées) : posée
+-- quelle que soit leur présence, pour que l'ordre des collages n'ouvre aucune fenêtre (REPET5-Q1, 02/12/2026).
+create trigger emails_envoyes_vers_un_autre_dossier
+  before update of dossier_id on public.emails_envoyes
+  for each row when (old.dossier_id is distinct from new.dossier_id)
+  execute function public.garder_dossier_d_un_objet_cite_entre_dossiers();
 
 -- ══ 6. La garde de fin : les corps posés, leurs droits, les déclencheurs, leur ordre ══════════
 do $fin$
@@ -357,7 +368,7 @@ begin
      or (select not p.prosecdef or p.proconfig is distinct from array['search_path=public'] from pg_catalog.pg_proc p
           where p.oid = to_regprocedure('public.garder_citation_entre_dossiers()'))
      or (select md5(replace(p.prosrc, chr(13), '')) from pg_catalog.pg_proc p
-          where p.oid = to_regprocedure('public.garder_dossier_d_un_objet_cite_entre_dossiers()')) is distinct from 'b0a8fcd46d9ca56102f6a37fed4c4c58'
+          where p.oid = to_regprocedure('public.garder_dossier_d_un_objet_cite_entre_dossiers()')) is distinct from 'f6693a822c032060a243759d7f47c463'
      or (select p.prosecdef or p.proconfig is distinct from array['search_path=""'] from pg_catalog.pg_proc p
           where p.oid = to_regprocedure('public.garder_dossier_d_un_objet_cite_entre_dossiers()'))
      or has_function_privilege('anon', 'public.garder_citation_entre_dossiers()', 'execute')
@@ -376,11 +387,11 @@ begin
                                  'public.immobilisations'::regclass, 'public.lignes_bancaires'::regclass, 'public.supplements'::regclass))
               or (t.tgfoid = to_regprocedure('public.garder_dossier_d_un_objet_cite_entre_dossiers()')
                   and t.tgrelid in ('public.immobilisations'::regclass, 'public.lignes_bancaires'::regclass, 'public.vehicules'::regclass,
-                                    'public.devis'::regclass, 'public.emprunts'::regclass))
+                                    'public.devis'::regclass, 'public.emprunts'::regclass, 'public.emails_envoyes'::regclass))
               or (t.tgname = '_acces_avant_les_gardes'
                   and t.tgrelid in ('public.emails_envoyes'::regclass, 'public.facture_superpdp_events'::regclass,
-                                    'public.supplements'::regclass)))) <> 19 then
-    raise exception 'CATDOS2-Q1 : les dix-neuf déclencheurs ne sont pas ceux de cette migration : rien n''est appliqué.';
+                                    'public.supplements'::regclass)))) <> 20 then
+    raise exception 'CATDOS2-Q1 : les vingt déclencheurs ne sont pas ceux de cette migration : rien n''est appliqué.';
   end if;
   -- La porte tire la première des BEFORE de chaque table citante ; le citant, après toute autre garde de sa table que celle du
   -- cité ; la garde du cité, la dernière des BEFORE de sa table.

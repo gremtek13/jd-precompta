@@ -1,8 +1,8 @@
 -- LE RETOUR DE CATDOS2-Q1 (`citations_entre_dossiers`, supabase/preparees/20261202140000_citations_entre_dossiers.sql) : retire
--- ce que la migration a posé, et rien d'autre — les onze déclencheurs du citant, les cinq du cité, la porte d'accès des trois
+-- ce que la migration a posé, et rien d'autre — les onze déclencheurs du citant, les six du cité, la porte d'accès des trois
 -- tables qui ne la portaient pas (`emails_envoyes`, `facture_superpdp_events`, `supplements`), puis les deux fonctions. Aucune
 -- donnée ne change : les clés étrangères simples d'hier restent, et une ligne qui cite ce qui appartient à un autre dossier
--- redevient possible sur ces onze couples, comme avant ; un bien, un mouvement, un véhicule, un devis ou un emprunt peut de
+-- redevient possible sur ces onze couples, comme avant ; un bien, un mouvement, un véhicule, un devis, un e-mail envoyé ou un emprunt peut de
 -- nouveau changer de dossier. CATDOS-Q1 (`citations_dans_leur_dossier`) reste en place : son retour, s'il le faut, vient APRÈS
 -- celui-ci.
 -- Il contient des retraits : il se colle dans l'éditeur SQL de Supabase, dans une transaction, avec la ligne d'historique
@@ -15,6 +15,7 @@ begin
   end if;
 end
 $garde$;
+drop trigger emails_envoyes_vers_un_autre_dossier on public.emails_envoyes;
 drop trigger emprunts_vers_un_autre_dossier on public.emprunts;
 drop trigger devis_vers_un_autre_dossier on public.devis;
 drop trigger vehicules_vers_un_autre_dossier on public.vehicules;
