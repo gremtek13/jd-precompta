@@ -3758,6 +3758,12 @@ function requete(table: string) {
       if (tablesDuLevier('banc-lecture-refusee').includes(table)) {
         reponse = { data: null, error: { message: `permission denied for table ${table}`, code: '42501', details: null, hint: null }, count: null }
       }
+      // LA LECTURE PARTIELLE (02/12/2026) : `banc-lecture-partielle` (une liste de tables, `*` pour toutes) annonce une ligne de plus
+      // que ce qu'il rend, comme un PostgREST plafonné qui le tait ; `lireTout` le voit et l'écran doit le dire, sans geste.
+      const partielles = tablesDuLevier('banc-lecture-partielle')
+      if ((partielles.includes(table) || partielles.includes('*')) && typeof (reponse as { count?: unknown }).count === 'number') {
+        reponse = { ...(reponse as object), count: (reponse as { count: number }).count + 1 }
+      }
       const lentes = tablesDuLevier('banc-lecture-lente')
       if (lentes.includes(table) || lentes.includes('*')) return new Promise((r) => setTimeout(() => r(reponse), 4000)).then(suite, echec)
       return Promise.resolve(reponse).then(suite, echec)
