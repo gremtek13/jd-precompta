@@ -4,6 +4,12 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import * as comptes from './comptes'
 import { PLAN_PAR_DEFAUT } from './planComptable'
 
+// LIMITE ADMISE (GARD-Q1 (A), décision du cabinet du 02/12/2026). Ce scanner lit le TEXTE de la source, jamais ce
+// qu'elle calcule : un numéro de rôle composé de morceaux (`'512' + '000'`, `` `51${'2000'}` ``, `String(512000)`)
+// lui échappe. Le contrôle des gardiens du 02/12/2026 a planté ces évasions et les a vues passer ; le cabinet admet la
+// limite plutôt qu'un évaluateur d'expressions. Ce qui la couvre : la relecture d'une demande de fusion. Un vert ici
+// ne prouve que l'absence de la forme écrite en clair.
+
 // AUCUN COMPTE DE RÔLE ÉCRIT EN DUR HORS DU CATALOGUE (ligne 43, étape PC3 ; conception, § 5.2). Depuis l'étape PC2, la
 // base REFUSE une écriture composée à un autre compte que celui du plan du dossier ; l'application compose donc avec le
 // plan qu'elle lit (lib/planComptable.ts), et un numéro de rôle resté en dur écrirait — ou chercherait — au compte par

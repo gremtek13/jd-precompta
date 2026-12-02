@@ -2,6 +2,12 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+// LIMITE ADMISE (GARD-Q1 (A), décision du cabinet du 02/12/2026). Ce scanner lit le TEXTE de la source, jamais ce
+// qu'elle calcule : un nom de cabinet composé de morceaux (`'JD ' + 'Consult'`, `` `JD ${'Consult'}` ``, un tableau joint)
+// lui échappe. Le contrôle des gardiens du 02/12/2026 a planté ces évasions et les a vues passer ; le cabinet admet la
+// limite plutôt qu'un évaluateur d'expressions. Ce qui la couvre : la relecture d'une demande de fusion. Un vert ici
+// ne prouve que l'absence de la forme écrite en clair.
+
 // AUCUN CABINET NOMMÉ EN DUR dans ce que l'application dit ou envoie. Elle est multi-cabinets dès l'origine (`cabinets`,
 // `cabinet_admins`) ; la consigne de l'assistant nommait pourtant « le cabinet JD Consult » pour tous, et quatre écrans
 // client disaient « contacte JD Consult » à un client de n'importe quel cabinet. Le nom d'un cabinet se lit dans sa ligne
