@@ -119,7 +119,8 @@ describe('le choix d’une fiche liée dans la facture (LM3)', () => {
     const reliees = within(fenetre).getByRole('list', { name: 'Clients reliés à leur dossier' })
     expect(reliees.textContent).toContain('UN SARL — relié à son dossier')
     fireEvent.click(within(reliees).getByRole('button'))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    // La fenêtre du choix se ferme ; celle de la facture reste (un dialogue elle aussi depuis le 02/12/2026).
+    expect(screen.queryByRole('dialog', { name: 'Choisir un client' })).toBeNull()
     expect([valeur('#tiers-nom'), valeur('#tiers-adresse'), valeur('#tiers-siret'), valeur('#type-client'), valeur('#tiers-adresse-electronique'), valeur('#date-echeance')])
       .toEqual(['UN SARL', '1 rue A', '12345678200010', 'assujetti', '123456782', '2027-12-01'])
     expect(document.body.textContent).toContain('Client relié à son dossier : UN SARL')

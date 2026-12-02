@@ -206,7 +206,12 @@ const lignesBrouillon = () => screen.getAllByRole('row').filter((r) => r.textCon
 const sansLeTri = (html: string) => html
   .replace(/<th aria-sort="none"><button type="button" class="tri-en-tete">(.*?)<\/button><\/th>/g, '<th>$1</th>')
   .replace(/<label class="tri-replie"><span>Trier par<\/span><select>.*?<\/select><\/label>/g, '')
-const empreinte = (html: string) => createHash('sha256').update(sansLeTri(html)).digest('hex')
+// LES FENÊTRES DE LA VENTE EN DIALOGUES (02/12/2026, lib/focusApresGeste.ts) sont venues après elles aussi : leur rôle, `aria-modal`,
+// le lien vers leur titre, l'identifiant et le `tabindex` du titre qui prend le focus sont retirés avant l'empreinte — rien d'autre.
+const sansLeDialogue = (html: string) => html
+  .replace(/ role="dialog" aria-modal="true" aria-labelledby="fenetre-vente-[a-z]+"/g, '')
+  .replace(/<h2 id="fenetre-vente-[a-z]+"( style="[^"]*")?( tabindex="-1")?>/g, '<h2$1>')
+const empreinte = (html: string) => createHash('sha256').update(sansLeDialogue(sansLeTri(html))).digest('hex')
 const texte = (el: Element) => (el.textContent ?? '').replace(/\s/g, ' ')
 const sansMotsDuCabinet = (espace: 'cabinet' | 'client', t: string) => {
   if (espace === 'client') expect(motsDuCabinet(t)).toEqual([])
