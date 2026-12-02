@@ -100,7 +100,8 @@ export function motDuClientPourLaPiece(nature: string): string {
   return nature === 'avoir' ? 'Avoir d’honoraires déposé par ton cabinet' : 'Facture d’honoraires déposée par ton cabinet'
 }
 
-/** Ce que « Mes pièces » dit quand la lecture des honoraires déposés a échoué : une ligne discrète, jamais le silence. */
-export function honorairesDeposesIllisibles(motif: string): string {
-  return `On n’a pas pu lire quelles pièces ton cabinet a déposées pour ses honoraires (${motif}).`
-}
+/**
+ * Ce que « Mes pièces » dit quand la lecture des honoraires déposés a échoué : une ligne discrète, jamais le silence. Le motif de
+ * la base n'entre pas dans la phrase du praticien (PRAT-Q1, PRAT2) : l'écran le porte en infobulle.
+ */
+export const HONORAIRES_DEPOSES_ILLISIBLES = 'On n’a pas pu lire quelles pièces ton cabinet a déposées pour ses honoraires.'

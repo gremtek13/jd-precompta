@@ -1,4 +1,5 @@
 import { useFocusDeLaFenetre } from '../lib/focusApresGeste'
+import { scinderLeMotif } from '../lib/motifAuClient'
 import { useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
@@ -182,9 +183,9 @@ function Section({ espace, dossierId, lecture, children }: {
       {lu === null ? (
         <p className="muted">Chargement…</p>
       ) : lu.etat === 'echec' ? (
-        <p className="error-text">
+        <p className="error-text" title={client ? scinderLeMotif(lu.motif).technique ?? undefined : undefined}>
           {client
-            ? `Tes paiements de l’assurance maladie ne s’affichent pas : ${lu.motif}. Rien ne t’est proposé. Recharge la page.`
+            ? `Tes paiements de l’assurance maladie ne s’affichent pas : ${scinderLeMotif(lu.motif).phrase}. Rien ne t’est proposé. Recharge la page.`
             : `Les paiements de l’assurance maladie ne s’affichent pas : ${lu.motif}. Aucun import n’est offert.`}
         </p>
       ) : lu.etat === 'sans_banque' ? (

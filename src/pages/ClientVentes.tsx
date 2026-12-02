@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { motifDeLaLecture, scinderLeMotif } from '../lib/motifAuClient'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { messageErreur } from '../lib/messageErreur'
@@ -60,7 +61,7 @@ export default function ClientVentes() {
     ]).then(([societe, cases]) => {
       if (annule) return
       if (societe.error) {
-        setLecture({ etat: 'echec', motif: messageErreur(societe.error, 'ta société n’a pas pu être lue') })
+        setLecture({ etat: 'echec', motif: motifDeLaLecture('ta société n’a pas pu être lue', societe.error) })
       } else if (!societe.data) {
         setLecture({ etat: 'echec', motif: 'ta société n’a pas été trouvée' })
       } else if (cases.droits === null) {
@@ -71,7 +72,7 @@ export default function ClientVentes() {
         setLecture({ etat: 'lu', societe: societe.data as SocieteLue, droits: cases.droits })
       }
     }, (erreur: unknown) => {
-      if (!annule) setLecture({ etat: 'echec', motif: messageErreur(erreur, 'ta société n’a pas pu être lue') })
+      if (!annule) setLecture({ etat: 'echec', motif: motifDeLaLecture('ta société n’a pas pu être lue', erreur) })
     })
     return () => { annule = true }
   }, [dossierId])
@@ -86,8 +87,8 @@ export default function ClientVentes() {
       {lecture.etat === 'chargement' ? (
         <p className="muted">Chargement…</p>
       ) : lecture.etat === 'echec' ? (
-        <p className="error-text">
-          Tes factures ne s’affichent pas : {lecture.motif}. Sans elle, rien ne t’est proposé — une facture rédigée sur une
+        <p className="error-text" title={scinderLeMotif(lecture.motif).technique ?? undefined}>
+          Tes factures ne s’affichent pas : {scinderLeMotif(lecture.motif).phrase}. Sans elle, rien ne t’est proposé — une facture rédigée sur une
           société mal lue partirait avec une mention de TVA fausse. Recharge la page.
         </p>
       ) : lecture.etat === 'sans_ventes' ? (

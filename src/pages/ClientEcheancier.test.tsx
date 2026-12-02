@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientEcheancier from './ClientEcheancier'
 import EcheancierAccueil from './EcheancierAccueil'
-import { ECHEANCIER_ILLISIBLE, ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE } from '../lib/echeancierClient'
+import { ECHEANCIER_ILLISIBLE, ECHEANCIER_MONTANTS_INVERIFIABLES, ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE } from '../lib/echeancierClient'
 import { formatMoney } from '../lib/format'
 
 // « MON ÉCHÉANCIER » ET SA CARTE DE L'ACCUEIL (ligne 51.5, étape C1) : « Chargement… » tant que la lecture n'est pas revenue ;
@@ -169,13 +169,27 @@ describe('« Mon échéancier »', () => {
     expect(cotisations.every((s) => !s.colonnes.includes('montant'))).toBe(true)
   })
 
-  it('« Banque » illisible à la base : le côté fermé, aucun montant', async () => {
+  // PRAT2 (02/12/2026) : illisible, la case n'est pas « absente » — la phrase le dit tel quel, le motif en infobulle, jamais « que
+  // ton cabinet peut t'ouvrir », qui affirmait au praticien une case qu'on n'avait pas pu lire.
+  it('« Banque » illisible à la base : le côté fermé, aucun montant, et la phrase dit l’accès non vérifié', async () => {
     avecBanque()
-    faux.erreurDesDroits = { message: 'coupure' }
+    faux.erreurDesDroits = { message: 'permission denied for function droits_sur_le_dossier' }
     page()
-    expect(await screen.findByText(ECHEANCIER_SANS_MONTANTS)).toBeTruthy()
+    const phrase = await screen.findByText(ECHEANCIER_MONTANTS_INVERIFIABLES)
+    expect(phrase.getAttribute('title')).toContain('permission denied')
+    expect(screen.queryByText(ECHEANCIER_SANS_MONTANTS)).toBeNull()
+    expect(document.body.textContent).not.toContain('permission denied')
     expect(document.body.textContent).not.toContain(formatMoney(1234.5))
     expect(faux.selects.filter((s) => s.table === 'cotisations_declarees').every((s) => !s.colonnes.includes('montant'))).toBe(true)
+  })
+
+  it('la carte de l’accueil aussi : « Banque » illisible, l’accès dit non vérifié', async () => {
+    avecBanque()
+    faux.erreurDesDroits = { message: 'permission denied for function droits_sur_le_dossier' }
+    carte()
+    expect(await screen.findByText(ECHEANCIER_MONTANTS_INVERIFIABLES)).toBeTruthy()
+    expect(screen.queryByText(ECHEANCIER_SANS_MONTANTS)).toBeNull()
+    expect(document.body.textContent).not.toContain('permission denied')
   })
 
   it('la carte de l’accueil aussi : « Banque » retirée pendant la session, aucun montant', async () => {

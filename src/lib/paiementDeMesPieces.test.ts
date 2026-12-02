@@ -262,7 +262,7 @@ describe('la caisse que « Mes pièces » lit', () => {
     jours: { lignes: [jour({ jour: '2025-01-01', report: 100, solde: 100 })], complete: true, motif: null }, ...o,
   })
   const entree = (o: Partial<Parameters<typeof caisseDeMesPieces>[0]> = {}) => caisseDeMesPieces({
-    ouverte: true, lecture: lue(), dossierId: 'd1', anneeEnCours: 2026, moi: MOI, aujourdhui: AUJOURDHUI, piecesLuesEnEntier: true, ...o,
+    ouverte: true, lecture: lue(), dossierId: 'd1', anneeEnCours: 2026, moi: MOI, aujourdhui: AUJOURDHUI, pieces: 'en_entier', ...o,
   })
 
   it('fermée sans la case ; en attente avant le retour, ou pour une autre société, ou une autre année', () => {
@@ -291,7 +291,9 @@ describe('la caisse que « Mes pièces » lit', () => {
       .toMatchObject({ etat: 'lue', dossier: null, raison: paiementDuClientOuvert({ statut_tva: 'redevable', mode_comptable: 'tresorerie' }) })
     expect(entree({ lecture: lue({ dossier: { ...DOSSIER, mode_comptable: 'engagement' } }) }))
       .toMatchObject({ etat: 'lue', dossier: null, raison: 'La caisse ne se tient que dans un dossier en comptabilité de trésorerie.' })
-    expect(entree({ piecesLuesEnEntier: false })).toMatchObject({ etat: 'lue', dossier: null, raison: expect.stringContaining('Tes pièces') })
+    expect(entree({ pieces: 'en_partie' })).toMatchObject({ etat: 'lue', dossier: null, raison: expect.stringContaining('Tes pièces') })
+    // PRAT2 (02/12/2026) : pas encore revenues, ni geste ni phrase d'échec.
+    expect(entree({ pieces: 'en_cours' })).toMatchObject({ etat: 'lue', dossier: null, raison: null })
     // Le paiement ne lit pas la nature des recettes : sans elle, il s'ouvre.
     expect(paiementDuClientOuvert({ statut_tva: 'franchise', mode_comptable: 'tresorerie' })).toBeNull()
   })

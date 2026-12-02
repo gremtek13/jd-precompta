@@ -27,8 +27,8 @@ import { supabase } from './supabase'
 // (`montants`), que l'écran suit au lieu de la case du contexte.
 
 export type LectureEcheancier =
-  | { etat: 'lu'; dossier: DossierDeLEcheancier; cotisations: CotisationDeLEcheancier[]; motif: null; montants: boolean }
-  | { etat: 'partiel'; dossier: DossierDeLEcheancier | null; cotisations: CotisationDeLEcheancier[]; motif: string; montants: boolean }
+  | { etat: 'lu'; dossier: DossierDeLEcheancier; cotisations: CotisationDeLEcheancier[]; motif: null; montants: boolean; droitIllisible: string | null }
+  | { etat: 'partiel'; dossier: DossierDeLEcheancier | null; cotisations: CotisationDeLEcheancier[]; motif: string; montants: boolean; droitIllisible: string | null }
   | { etat: 'illisible'; motif: string }
 
 // Chaîne pour chaîne : le compilateur confronte chaque colonne à son type.
@@ -71,10 +71,10 @@ export async function lireLEcheancier(dossierId: string, avecMontants: boolean):
     const dossier = 'dossier' in lu ? lu.dossier : null
     const motifs = ['motif' in lu ? lu.motif : null, cotisations.complete ? null : cotisations.motif].filter((m): m is string => !!m)
     if (dossier !== null && cotisations.complete) {
-      return { etat: 'lu', dossier, cotisations: cotisations.lignes, motif: null, montants: avecMontants }
+      return { etat: 'lu', dossier, cotisations: cotisations.lignes, motif: null, montants: avecMontants, droitIllisible: null }
     }
     if (dossier === null && cotisations.lignes.length === 0 && !cotisations.complete) return { etat: 'illisible', motif: motifs.join(' ; ') }
-    return { etat: 'partiel', dossier, cotisations: cotisations.lignes, motif: motifs.join(' ; '), montants: avecMontants }
+    return { etat: 'partiel', dossier, cotisations: cotisations.lignes, motif: motifs.join(' ; '), montants: avecMontants, droitIllisible: null }
   } catch (e) {
     return { etat: 'illisible', motif: messageErreur(e, 'la lecture a échoué') }
   }
@@ -85,10 +85,13 @@ export async function lireLEcheancier(dossierId: string, avecMontants: boolean):
  * relit à la base avant que la colonne des montants soit demandée, et seule une réponse `true` l'accorde. Ne rejette jamais.
  */
 export async function lireLEcheancierDuClient(dossierId: string, avecMontants: boolean): Promise<LectureEcheancier> {
-  const montants = avecMontants
-    ? (await lireLeDroitBanque(supabase.rpc('droits_sur_le_dossier', { p_dossier_id: dossierId }))).banque
-    : false
-  return lireLEcheancier(dossierId, montants)
+  const droit = avecMontants
+    ? await lireLeDroitBanque(supabase.rpc('droits_sur_le_dossier', { p_dossier_id: dossierId }))
+    : { banque: false, motif: null }
+  const lecture = await lireLEcheancier(dossierId, droit.banque)
+  // La case relue illisible (PRAT2, 02/12/2026) : les montants se taisent, et l'écran le dit tel quel — jamais « que ton cabinet
+  // peut t'ouvrir », qui affirmerait une case absente qu'on n'a pas pu lire.
+  return lecture.etat === 'illisible' ? lecture : { ...lecture, droitIllisible: droit.motif }
 }
 
 /**

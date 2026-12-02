@@ -69,7 +69,7 @@ describe('useVentesDuClient', () => {
     faux.societe = { data: null, error: { message: 'permission denied' } }
     const refusee = renderHook(() => useVentesDuClient('d1'))
     await rendre(1)
-    expect(refusee.result.current).toEqual({ etat: 'echec', motif: 'permission denied' })
+    expect(refusee.result.current).toEqual({ etat: 'echec', motif: 'ta société n’a pas pu être lue (permission denied)' })
     faux.societe = { data: null, error: null }
     const absente = renderHook(() => useVentesDuClient('d1'))
     await rendre(2)

@@ -1,4 +1,5 @@
 import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { scinderLeMotif } from '../lib/motifAuClient'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { estOuvert } from '../lib/modulesDuCabinet'
 import { useAuth } from '../context/AuthContext'
@@ -371,8 +372,8 @@ export default function ClientBanque() {
       {lecture.etat === 'chargement' ? (
         <p className="muted">Chargement…</p>
       ) : lecture.etat === 'echec' ? (
-        <p className="error-text">
-          Ta banque ne s’affiche pas : {lecture.motif}. Sans elle, rien ne t’est montré ni proposé. Recharge la page.
+        <p className="error-text" title={scinderLeMotif(lecture.motif).technique ?? undefined}>
+          Ta banque ne s’affiche pas : {scinderLeMotif(lecture.motif).phrase}. Sans elle, rien ne t’est montré ni proposé. Recharge la page.
         </p>
       ) : lecture.etat === 'sans_banque' ? (
         <p className="muted">

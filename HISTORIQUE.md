@@ -57215,3 +57215,20 @@ muets, volontairement : un bouton (l'assistant, la proposition de catégorie, le
 (Informations), l'espace client (le client ne règle rien). **La carte** `components/ModulesDeVotreCabinet.tsx`, dans « Apparence du
 cabinet » (le chef seul) : les huit modules ouverts ou fermés, ce que chacun ouvre, qui les ouvre ; aucun geste ni lecture de plus
 (l'état que la coque a lu) ; illisible, elle le dit et n'en affirme aucun. Le banc n'a pas de visite du cabinet neuf : rien ajouté.
+### 02/12/2026 — PRAT2 : l'espace client sous chaque fonction refusée ou lente, et FEN1-Q1
+
+- Le faux Supabase du banc ne jugeait que les lectures de TABLES : deux leviers neufs, `banc-fonction-refusee=<nom|*>` (42501,
+  la chaîne paginée gardée) et `banc-fonction-lente` (4 s), et le journal `window.__fonctionsDuBanc` (`fonctionsDuBanc.test.tsx`).
+- Chaque écran du client joué au banc à 390 px (passes « Banque » et « Caisse ») sous chaque fonction qu'il appelle, refusée puis
+  lente : lecture ratée dite sans message brut (PRAT-Q1), aucun vide ni zéro affirmé, aucun geste qui en dépende.
+- Défauts prouvés par un test d'écran rouge avant, corrigés : le message de la base DANS la phrase sous `droits_sur_le_dossier`
+  refusée (Ma banque, Mes ventes, Mes comptes, Ma caisse ; même règle posée sur Mes achats, Mes documents, Mes notes de frais et la
+  branche client de NOEMIE et du facturé), sous `honoraires_deposes_au_dossier` et `pieces_hors_de_la_caisse_du_client` (Mes
+  pièces), et la société refusée qui devenait la phrase entière (`motifDeLaLecture`, `scinderLeMotif`, `lib/motifAuClient.ts`) ;
+  l'échéancier qui disait « ne s'affichent qu'avec l'accès à ta banque » d'une case seulement illisible
+  (`ECHEANCIER_MONTANTS_INVERIFIABLES`) ; Mes pièces qui affirmait « tes pièces n'ont pas pu être lues » pendant leur chargement.
+- Écartés : les routes de module sous `modules_ouverts_du_dossier` refusée renvoient à l'accueil (OPT3, voulu) ; la réserve de
+  « Ma simulation » sous un refus des ventes facturées (ne pas taire une réserve qu'on ne sait écarter, `estimation.ts`).
+- FEN1-Q1 (A), sur la recommandation, en autonomie : `useSaisieModifiee` oublie son départ quand la saisie cesse d'être prête ;
+  Échap ne questionne plus dans la plateforme du client ni l'adresse de réception sans valeur changée depuis le formulaire prêt,
+  pré-remplissage tardif compris ; le prévisionnel l'était déjà, son test le garde.

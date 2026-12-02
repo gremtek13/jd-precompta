@@ -72,7 +72,8 @@ export type PiecesHorsDeLaCaisse =
   /** Pas encore revenue, ou revenue pour une autre société : aucun geste ne s'offre. */
   | { etat: 'attente' }
   /** Illisible : aucun geste ne s'offre, et la phrase le dit. */
-  | { etat: 'illisibles'; texte: string }
+  // La phrase, sans le message de la base, que l'écran porte en infobulle (PRAT-Q1, PRAT2).
+  | { etat: 'illisibles'; texte: string; motif: string }
   | { etat: 'lues'; pieces: ReadonlySet<string> }
 
 /**
@@ -84,15 +85,18 @@ export function piecesHorsDeLaCaisseSelon(prevues: boolean, lue: { dossierId: st
   if (!prevues) return { etat: 'sans_objet' }
   if (lue === null || lue.dossierId !== dossierId) return { etat: 'attente' }
   if (lue.lecture.etat === 'illisibles') {
-    return { etat: 'illisibles', texte: `La liste des pièces dont ton cabinet enregistre lui-même le paiement en espèces n’a pas pu être lue (${lue.lecture.motif}) : aucun paiement en espèces ne t’est proposé. Recharge la page.` }
+    return {
+      etat: 'illisibles', motif: lue.lecture.motif,
+      texte: 'La liste des pièces dont ton cabinet enregistre lui-même le paiement en espèces n’a pas pu être lue : aucun paiement en espèces ne t’est proposé. Recharge la page.',
+    }
   }
   return { etat: 'lues', pieces: lue.lecture.pieces }
 }
 
 /** Les gestes de la caisse s'offrent-ils sur « Mes pièces » ? Sans objet ou lue en entier ; sinon non, et la phrase s'il y en a une. */
-export function gestesDeLaCaisseOfferts(hors: PiecesHorsDeLaCaisse): { offerts: boolean; raison: string | null } {
-  if (hors.etat === 'sans_objet' || hors.etat === 'lues') return { offerts: true, raison: null }
-  return { offerts: false, raison: hors.etat === 'illisibles' ? hors.texte : null }
+export function gestesDeLaCaisseOfferts(hors: PiecesHorsDeLaCaisse): { offerts: boolean; raison: string | null; motif: string | null } {
+  if (hors.etat === 'sans_objet' || hors.etat === 'lues') return { offerts: true, raison: null, motif: null }
+  return { offerts: false, raison: hors.etat === 'illisibles' ? hors.texte : null, motif: hors.etat === 'illisibles' ? hors.motif : null }
 }
 
 /**

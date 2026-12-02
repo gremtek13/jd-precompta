@@ -366,6 +366,9 @@ export const ECHEANCIER_CONDITIONS =
   'Une échéance marquée « Seulement si » ne te concerne peut-être pas : ton cabinet sait si c’est ton cas.'
 export const ECHEANCIER_SANS_MONTANTS =
   'Les montants de tes cotisations ne s’affichent qu’avec l’accès à ta banque, que ton cabinet peut t’ouvrir.'
+// La case « Banque » relue à la base et illisible (PRAT2, 02/12/2026) : les montants se taisent, sans affirmer que la case manque.
+export const ECHEANCIER_MONTANTS_INVERIFIABLES =
+  'Les montants de tes cotisations ne s’affichent pas : ton accès à ta banque n’a pas pu être vérifié. Recharge la page.'
 export const ECHEANCIER_ILLISIBLE = 'Ton échéancier n’a pas pu être lu : recharge la page dans un moment.'
 export const ECHEANCIER_VIDE = 'Aucune échéance sur les douze mois qui viennent.'
 export const ECHEANCIER_LECTURE_PARTIELLE =
