@@ -223,6 +223,21 @@ describe('« Tes plateformes », selon l’état', () => {
     expect(relireConnexion).toHaveBeenCalledTimes(1)
     expect(appelsDe('superpdp-credentials', 'status').length).toBeGreaterThanOrEqual(3)
   })
+
+  // FEN2-Q2 (A) : la fermeture relit Super PDP, et son bouton (l'ouvreur) quitte la page le temps de la lecture ; le focus
+  // revient au titre de l'encart, jamais au document.
+  it('la fenêtre Super PDP fermée, son bouton parti le temps de la relecture : le focus revient au titre « Tes plateformes » (FEN2-Q2)', async () => {
+    monterSection(null)
+    const ouvreur = await screen.findByRole('button', { name: 'Relier Super PDP' })
+    ouvreur.focus()
+    fireEvent.click(ouvreur)
+    await screen.findByRole('heading', { name: 'Super PDP' })
+    const fermer = screen.getByRole('button', { name: 'Fermer' })
+    fermer.focus()
+    await act(async () => { fireEvent.click(fermer) })
+    expect(ouvreur.isConnected).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Tes plateformes' }))
+  })
 })
 
 // ── 2. Les fenêtres en mode client ───────────────────────────────────────────────────────────────────────────────────
@@ -547,6 +562,19 @@ describe('« Ton adresse de réception »', () => {
     await screen.findByRole('button', { name: 'Gérer ton adresse' })
     expect(faux.lecturesAdresses).toBeGreaterThan(avant)
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('la fenêtre de l’adresse fermée, son bouton parti le temps de la relecture : le focus revient au titre de l’encart (FEN2-Q2)', async () => {
+    monterSection()
+    const ouvreur = await screen.findByRole('button', { name: 'Déclarer ton adresse' })
+    ouvreur.focus()
+    fireEvent.click(ouvreur)
+    await screen.findByRole('dialog', { name: 'Ton adresse de réception' })
+    const fermer = screen.getByRole('button', { name: 'Fermer' })
+    fermer.focus()
+    await act(async () => { fireEvent.click(fermer) })
+    expect(ouvreur.isConnected).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Tes plateformes' }))
   })
 
   it('rien ne part chez une plateforme ni vers l’annuaire : aucun appel de fonction pour l’adresse', async () => {

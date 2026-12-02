@@ -2,7 +2,7 @@ import { CABINET_DU_DOSSIER } from '../../test/mentionsFigees'
 import { readFileSync } from 'node:fs'
 import { SANS_ACOMPTE } from '../../lib/acomptesDesFactures'
 import { resolve } from 'node:path'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FactureFormModal from './FactureFormModal'
 import { motsDuCabinet, pourLEspace } from '../../lib/espaceVentes'
@@ -360,6 +360,25 @@ describe.each(['cabinet', 'client'] as const)('Un client dans la facture — le 
     expect(client().codeService).toBe('SERVICE-7')
     expect(client().echeance).toBe('2027-12-16')
     expect(valeur('#numero-engagement')).toBe('ENG-2027-1')
+  })
+
+  // FEN2-Q1 (A) : la fenêtre de choix s'est fermée avant la confirmation ; à sa fermeture, le focus revient à « Choisir un client ».
+  it.each(['Annuler', 'Remplacer'])('« %s » sur la confirmation : le focus revient à « Choisir un client » (FEN2-Q1)', async (geste) => {
+    await monter(espace)
+    await chargerLesContacts()
+    saisirChamp('#tiers-nom', 'Client à la main')
+    const ouvreur = bouton('Choisir un client')
+    ouvreur.focus()
+    fireEvent.click(ouvreur)
+    const fenetre = await screen.findByRole('dialog', { name: 'Choisir un client' })
+    const choix = within(fenetre).getByRole('button', { name: /^Aubert SAS/ })
+    choix.focus()
+    fireEvent.click(choix)
+    const confirmation = await screen.findByRole('alertdialog', { name: 'Remplacer le client de la facture ?' })
+    within(confirmation).getByRole('button', { name: geste }).focus()
+    fireEvent.click(within(confirmation).getByRole('button', { name: geste }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(bouton('Choisir un client')))
   })
 
   it('un client sans SIREN ni adresse de facturation électronique : ces champs repartent VIDES, jamais un reste du client précédent', async () => {

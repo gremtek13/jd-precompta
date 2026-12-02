@@ -57386,3 +57386,16 @@ par compte exact), donc ni libellé de crédit, ni client de facture, ni ligne r
 `agentComptableRechercheParTiers.test.ts` (HTTP, trois mutations dont le filtre de type retiré) et huit dérives du bloc. Le défaut
 planté « le filtre par tiers oublié » réancré sur le motif échappé ; les empreintes `bnc` et `societe` de `agentComptableAuPlan.test.ts`
 relevées de nouveau, la source à la seule description d'avant rendant les quatre d'avant à l'identique.
+### 02/12/2026 — FEN2-Q1 ET FEN2-Q2 : LE FOCUS QUAND L'OUVREUR A QUITTÉ LA PAGE ; LES PASSES DU BANC REJOUÉES
+
+(Agent dev ; le banc seul, rien en base.) **FEN2-Q1 (A)** : la confirmation d'un remplacement (un article sur une ligne saisie, un client sur
+un client saisi) s'ouvre depuis la fenêtre de choix, fermée avant elle ; à sa fermeture (« Annuler », « Remplacer », Échap), le focus
+revient au bouton qui a ouvert le choix — « Choisir un article » de la ligne, « Choisir un client » —, aucun bouton « Remplacer » n'existant
+dans la ligne. **FEN2-Q2 (A)** : les fenêtres Super PDP et adresse de réception du client (et la plateforme) rendent le focus au titre
+« Tes plateformes » quand leur bouton est parti le temps de la relecture. Un crochet commun, `useFocusRenduALaFermeture`
+(lib/focusApresGeste.ts) : un focus PERDU seulement se rend. Six cas d'écran, rouges sans le correctif. `fenetres.mjs` ne note plus un
+ouvreur parti : le focus rendu dans la page est juste et se compte, retombé au document c'est une faute. **Un défaut d'écran corrigé** :
+volet à 340 px, le jour et le montant d'un paiement par la caisse se serraient à 56 px sans passer à la ligne (`min-width: 0` de
+`.fiche-hdf`), le libellé sortait de 2 px ; une base de 140 px (`.caisse-saisie`). Passes : `debordements.mjs` 1 440 px et volets
+extrêmes, client, client-banque, client-caisse à 390 et 1 440 px ; `fenetres.mjs` cabinet 390 et 1 440, client 1 440, client-banque
+1 440 ; `gestes.mjs` et `parcours.mjs` — tout à 0 hors `noemie/du-contre-paye` (drapeau baissé) et `gestes/reglement-groupe` (connu, VENTE2).

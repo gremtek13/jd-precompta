@@ -246,7 +246,7 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
                       </>
                     )}
                   {ouverte && correction !== null && (
-                    <div className="field-row aligne-bas" style={{ marginTop: 6 }}>
+                    <div className="field-row aligne-bas caisse-saisie" style={{ marginTop: 6 }}>
                       <div className="field">
                         <label htmlFor="caisse-correction-date">Jour corrigé</label>
                         <input
@@ -292,7 +292,7 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
         )
         : (
           <>
-            <div className="field-row aligne-bas">
+            <div className="field-row aligne-bas caisse-saisie">
               <div className="field">
                 <label htmlFor="caisse-paiement-date">Jour du paiement en espèces</label>
                 <input
