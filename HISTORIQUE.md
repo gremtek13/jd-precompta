@@ -56838,3 +56838,20 @@ n'en reçoit pas) : le point demande ce câblage, laissé à une mission à part
 SECU4-Q2 rend impossible) ne venant plus. Les deux lignes sont RETIRÉES ; la visite attend la phrase de la déclaration. Banc rejoué :
 `pieces-basculees` (3 visites) et `sauvegarde` (2) à 1 440 et 390 px, 0 faute ; la passe cabinet entière à 1 440 px, 4 fautes, toutes d'un
 drapeau baissé (`cloture/saisies-*`, `noemie/du-contre-paye`), 0 sous `BANC_DRAPEAUX=SAISIES_2035_EXPORTEES,DU_CONTRE_PAYE_PREVU`.
+### 02/12/2026 — EDGE-Q3 (A), PATIENT-Q1 (A) ET CATDOS-Q1 (B) : LE COMPTE CRÉÉ RETIRÉ, LA VENTE HORS DU MODÈLE, LES CITATIONS DANS LEUR DOSSIER
+
+(Agent architecte ; une copie de `replique_277`, port 54661, supprimée ; rien en production ; trois fonctions à redéployer.)
+**EDGE-Q3** : `create-team-member` et `create-client-access` retirent le compte qu'elles viennent de CRÉER (`auth.admin.deleteUser`,
+jamais un compte repris) quand l'écriture qui suit est refusée, comme `create-cabinet` ; un retrait raté se dit ; la garde du
+dossier du cabinet garde ses mots en 409 ; cinq scénarios HTTP rouges sur la source d'avant. **PATIENT-Q1** : `proposer-categorie`
+refuse une pièce de vente (type enregistré ou affiché) en 422, après l'appelant (un dossier d'ailleurs reste 404) et avant de lire
+le texte ; la fiche n'offre pas le bouton (`lib/propositionDeCategorieOfferte.ts`). **CATDOS-Q1** : établis par impersonation, le
+membre d'essai pose dans `test`, une ligne acceptée chaque fois, la nature d'un autre dossier sur un bien, son échéance sur un
+document et sur un MOUVEMENT, sa déclaration de TVA sur un MOUVEMENT et sur une écriture du brouillon ; le client dépose un document
+rattaché à l'échéance d'ailleurs. Les deux couples de `lignes_bancaires`, trouvés en éprouvant, sont joints : même famille, même
+table déjà gardée. La préparée, renommée `citations_dans_leur_dossier`, pose une garde `security definer` (la colonne en argument
+du déclencheur), et côté cité une garde qui ne lit rien, nommée `…_vers_un_autre_dossier` pour tirer la dernière (posée d'abord
+devant, elle volait le refus de `cotisationPersonnelle.sql` 52b). Essai 21/21, quatre mutations ; `rls.sql` 308 · 1 397 · 0 · 184/184
+· 13 EN ATTENTE ; porte 24/24 ; `caisse`, `cotisationPersonnelle`, `liquidationTva` sans faute, `validationExercice` les 24 fautes
+du jeu d'avant (le rôle `proprietaire` sans `session_replication_role`) ; le retour rend la signature. Restent 81 couples de clés
+étrangères entre deux tables d'un dossier, dont une partie sans garde : un essai qui les balaie tous (CATDOS2-Q1).

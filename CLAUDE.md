@@ -130,7 +130,8 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
     ligne rattachée à rien sans libellé ; un débit garde le sien (VF9CQ1), sauf celui qui rend ou défait l'argent d'un
     client, nommé de même (VF9CQ1B) → « VF9CQ1, NI LE LIBELLÉ D'UN CRÉDIT NI CELUI D'UNE ÉCRITURE RATTACHÉE À RIEN AU
     MODÈLE », « VF9CQ1B, LE DÉBIT QUI REND OU DÉFAIT L'ARGENT D'UN CLIENT, SOUS SA DATE ET SON MONTANT ».
-  - `create-cabinet`, `delete-cabinet` (super-admin) ; `create-team-member`, `create-client-access`.
+  - `create-cabinet`, `delete-cabinet` (super-admin) ; `create-team-member`, `create-client-access` ; les trois retirent le compte
+    qu'elles viennent de CRÉER, jamais un compte repris, quand l'écriture qui suit est refusée (EDGE-Q3 (A), les deux dernières à redéployer).
   - `extract-piece` — OCR (Textract) puis citation des champs ; réservée à un compte RATTACHÉ et à `receive-email` (clé
     secrète en `apikey`) ; le corps lu sous la borne de la lecture (10 Mio, 413), jamais en entier avant elle.
   - `receive-email` (webhook Resend, par dossier ; au-delà de `PLAFOND_DES_LECTURES_PAR_JOUR` (100) pièces jointes lues par
@@ -143,7 +144,8 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
     lue en base (FACT-Q3) → « FACT-Q1 À Q3 ET DEUX DURCISSEMENTS DES EDGE FUNCTIONS ».
   - `superpdp-credentials`, `superpdp-sync`, `superpdp-emit` — Super PDP ; le client « Ventes » relie et transmet, la
     réception reste au cabinet ; un identifiant de la liste qui n'est pas un entier exact s'écarte et se compte.
-  - `proposer-categorie` (sur un clic, rien d'écrit) ; `evaluer-extraction` (harnais de MESURE, facturé dans une fenêtre
+  - `proposer-categorie` (sur un clic, rien d'écrit ; une pièce de vente refusée en 422 avant toute dépense, le bouton absent de sa
+    fiche, PATIENT-Q1 (A), à redéployer) ; `evaluer-extraction` (harnais de MESURE, facturé dans une fenêtre
     datée seulement) ; `taux-change-bce`, réservée à un compte RATTACHÉ comme `extract-piece` (son bloc APPELANT
     recopié, ligne 23.4) → « TAUX-CHANGE-BCE CONTRÔLE SON APPELANT (LIGNE 23.4) ».
   - `banque-connexion` (Enable Banking, bac à sable) et `plateforme-agreee` (la plateforme du CLIENT : rend les
@@ -295,6 +297,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Ni une pièce ni un document ne change de dossier, pour tout auteur** (SECU4-Q2 (B), en production depuis le 28/11/2026, 263, par
   l'outil) : une garde qui ne lit rien, la DERNIÈRE des BEFORE de sa table, après celles qui disent ce qui cite la pièce → « SECU4-Q2 ET
   MCBR2-Q2 », « TROIS MIGRATIONS EN PRODUCTION (262 À 264) ».
+- **Ce qu'une ligne cite est de son dossier** (CATDOS-Q1 (B), `citations_dans_leur_dossier`, PRÉPARÉE le 02/12/2026, par l'outil) : la
+  catégorie, la nature d'un bien, l'échéance de cotisation, la déclaration de TVA, commune ou du dossier ; le cité ne change pas de dossier.
 - **Edge Functions auto-porteuses** : aucun import de `src/` ; une logique partagée est COPIÉE entre des bornes
   `── DÉBUT/FIN …`, gardée par un test qui l'extrait, la transpile et l'exécute contre `src/lib`, jamais l'une contre
   l'autre → « Une Edge Function auto-portée duplique du code ».
@@ -1166,7 +1170,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   `attribuer_numero_facture` ne sont exécutées par aucun rôle ; une lecture ne rend que ce que son essai vérifie. À
   revérifier : qu'une NOUVELLE fonction `SECURITY DEFINER` n'écrive pas sans contrôle interne.
 - `rls_enabled_no_policy` sur `super_admins`, `superpdp_credentials`, `facture_numerotation`, `devis_numerotation`,
-  `connexions_bancaires`, `connexions_plateformes`, `originaux_liberes`, `contacts_numerotation`, `consommations_de_l_assistant` : volontaire. `function_search_path_mutable` sur `retour_declencheur` : bénin (`immutable`,
+  `connexions_bancaires`, `connexions_plateformes`, `originaux_liberes`, `contacts_numerotation`, `consommations_de_l_assistant`, `cles_des_lots_teletransmission`, `lots_teletransmission_importes` : volontaire. `function_search_path_mutable` sur `retour_declencheur` : bénin (`immutable`,
   ne nomme aucun objet).
 
 ### Base de données et schéma
