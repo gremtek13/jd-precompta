@@ -1,3 +1,4 @@
+import { dernierJourDuMois, finDeCouverture, intervallesCouverts, type ControleAnalyse, type Intervalle } from './analyseDeMaBanque'
 import { chiffreDAffairesDeLaPeriode, recettesFactureesDuDossier } from './estimation'
 import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import { formatDate, formatMoney } from './format'
@@ -8,6 +9,8 @@ import { partsDuReleve } from './partsDuReleve'
 import { paiementsDesPieces, type PartEncaissee } from './rattachement'
 import { variationEnDixiemes } from './revueAnalytique'
 import { parQui } from './revueAnalytiqueEcran'
+import type { CompteDuReleve, LectureDesComptes } from './importParCompte'
+import { compteAttenduLeMois } from './releveParCompte'
 import type { Categorie, LigneBancaire, ModeComptable, Piece, ReglementGroupe, StatutLigneBancaire, VentilationBancaire } from './types'
 import type { VentesFacturees } from './ventesFacturees'
 
@@ -26,8 +29,11 @@ import type { VentesFacturees } from './ventesFacturees'
 // entiers ; la variation montrée, au dixième de point (`variationEnDixiemes`, la règle de la revue analytique).
 //
 // QUAND RIEN NE SE DIT. Sans aucun seuil : rien. Un seul trimestre se juge, le DERNIER CLOS au jour de Paris, et seulement
-// quand ses trois mois sont au relevé (un mouvement au moins dans chacun, la règle des mois reçus de la Vue d'ensemble,
-// `moisManquantsDe`) et qu'aucun de ses crédits n'est encore à traiter — sinon il est « en attente ». Une comparaison ne se
+// quand ses trois mois sont REÇUS et qu'aucun de ses crédits n'est encore à traiter — sinon il est « en attente ». Un mois est
+// reçu quand il est couvert jusqu'à son dernier jour par un relevé contrôlé cohérent, pour CHAQUE compte bancaire qui l'attend
+// (COTISR-Q2 (A), 02/12/2026 : la règle de « Mon année », `intervallesCouverts` et `finDeCouverture` de lib/analyseDeMaBanque.ts,
+// réutilisées ; le compte attendu, `compteAttenduLeMois` de lib/releveParCompte.ts). Un mouvement dans le mois n'y suffit plus :
+// un relevé importé jusqu'au 15 décembre faisait juger le 4e trimestre sur un demi-mois de recettes (−11,1 % annoncés à tort). Une comparaison ne se
 // fait que si ses DEUX périodes sont ainsi complètes et que la période d'un an plus tôt a des recettes : sinon elle est « non
 // comparable » ; les douze mois demandent donc deux ans de relevé, mois par mois. Sans aucune comparaison, l'alerte est « sans
 // comparaison ». Une lecture partielle ne se juge jamais : la lecture le dit (`illisible`) et ce module n'est pas appelé.
@@ -36,9 +42,8 @@ import type { VentesFacturees } from './ventesFacturees'
 // 15/11/2026 : la baisse s'y est ajoutée sans les renommer (ni le schéma, ni le plan de sauvegarde, ni les essais ne changent
 // de nom) ; les mots que l'écran montre, eux, disent les deux sens.
 //
-// LIMITE ÉCRITE : un mois se dit au relevé sur l'ensemble du dossier. Le drapeau `COMPTES_BANCAIRES_PREVUS` levé (plusieurs
-// comptes bancaires), il faudra le juger compte par compte (`moisManquantsParCompte`) : un compte importé ne couvre pas le
-// trou de l'autre.
+// PLUSIEURS COMPTES BANCAIRES : un mois se juge compte par compte (COTISR-Q2) — un compte couvert ne couvre pas le trou de
+// l'autre. Un mois qu'aucun compte n'attend n'est pas reçu : rien ne prouve qu'il soit complet.
 
 /** La migration `hausse_du_chiffre_d_affaires` (supabase/preparees/20261115140000_hausse_du_chiffre_d_affaires.sql) est-elle
  *  en base ? Baissé : aucune lecture, aucun écran, aucune table au plan de sauvegarde. */
@@ -109,8 +114,55 @@ export function aUnSeuil(s: SeuilsDeLAlerte): boolean {
   return s.hausse !== null || s.baisse !== null
 }
 
-/** Un mouvement du relevé, pour dire un mois reçu et un crédit encore à traiter. */
+/** Un mouvement du relevé, pour dire un crédit encore à traiter. */
 export type MouvementDuReleve = Pick<LigneBancaire, 'date' | 'montant' | 'statut'>
+
+/** Un compte bancaire du dossier, pour dire ses mois reçus : le compte (nul quand le dossier n'en distingue pas), les dates de
+ *  ses mouvements (qui datent son ouverture s'il ne la dit pas) et les contrôles de ses relevés. */
+export interface CompteCouvert {
+  compte: Pick<CompteDuReleve, 'principal' | 'ouvert_le' | 'clos_le'> | null
+  lignes: readonly Pick<LigneBancaire, 'date'>[]
+  controles: readonly ControleAnalyse[]
+}
+
+/** Les mouvements et les relevés contrôlés partagés entre les comptes lus du dossier ; ou le motif qui retient l'alerte (des
+ *  comptes illisibles, une ligne d'un compte que la lecture n'a pas rendu) — elle se tait alors, comme sur une lecture partielle. */
+export function comptesCouverts(
+  comptes: LectureDesComptes,
+  lignes: readonly (Pick<LigneBancaire, 'date'> & { compte_bancaire_id?: string | null })[],
+  controles: readonly (ControleAnalyse & { compte_bancaire_id?: string | null })[],
+): { ok: true; comptes: CompteCouvert[] } | { ok: false; motif: string } {
+  if (comptes.etat === 'sans_objet') return { ok: true, comptes: [{ compte: null, lignes, controles }] }
+  if (comptes.etat !== 'lus') return { ok: false, motif: comptes.etat === 'illisible' ? comptes.motif : 'les comptes bancaires ne sont pas lus' }
+  const ids = new Set(comptes.comptes.map((c) => c.id))
+  if (comptes.comptes.length === 0) return { ok: false, motif: 'le dossier ne tient aucun compte bancaire' }
+  if ([...lignes, ...controles].some((l) => !l.compte_bancaire_id || !ids.has(l.compte_bancaire_id))) {
+    return { ok: false, motif: 'un mouvement ou un relevé est d’un compte bancaire que la lecture n’a pas rendu' }
+  }
+  return {
+    ok: true,
+    comptes: comptes.comptes.map((c) => ({
+      compte: c,
+      lignes: lignes.filter((l) => l.compte_bancaire_id === c.id),
+      controles: controles.filter((l) => l.compte_bancaire_id === c.id),
+    })),
+  }
+}
+
+/** Les mois reçus : un mois l'est quand au moins un compte l'attend et que CHAQUE compte qui l'attend le couvre, du 1er à son
+ *  dernier jour, par des relevés contrôlés cohérents (la règle de « Mon année »). */
+export function moisRecusDuReleve(comptes: readonly CompteCouvert[]): (mois: string) => boolean {
+  const parts = comptes.map((c) => ({ ...c, intervalles: intervallesCouverts(c.controles) as readonly Intervalle[] }))
+  return (mois) => {
+    const attendus = parts.filter((p) => compteAttenduLeMois(p, mois))
+    if (attendus.length === 0) return false
+    const dernier = dernierJourDuMois(mois)
+    return attendus.every((p) => {
+      const fin = finDeCouverture(p.intervalles, `${mois}-01`)
+      return fin !== null && fin >= dernier
+    })
+  }
+}
 
 // ── Les trimestres, les mois ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -258,8 +310,10 @@ export interface EntreesDeLaHausse {
   seuils: SeuilsDeLAlerte
   // Aujourd'hui à Paris (AAAA-MM-JJ, `aujourdHuiAParis`), lu au rendu.
   aujourdHui: string
-  // Tout le relevé du dossier, tous statuts.
+  // Tout le relevé du dossier, tous statuts : ses crédits encore à traiter.
   releve: readonly MouvementDuReleve[]
+  // Chaque compte bancaire du dossier et ses relevés contrôlés : ses mois reçus (`comptesCouverts`, COTISR-Q2). Obligatoire.
+  comptes: readonly CompteCouvert[]
   // Le chiffre d'affaires d'une période, en centimes — celui de l'estimation (`chiffreDAffairesDesSources`).
   chiffreDAffaires: (debut: string, fin: string) => number
   // Les marques « vue avec le client » du dossier.
@@ -268,9 +322,9 @@ export interface EntreesDeLaHausse {
 
 /** Ce qui empêche une période de se juger : un mois absent du relevé d'abord, puis un crédit encore à traiter ; ou rien. */
 function completudeDe(
-  debut: string, fin: string, moisRecus: ReadonlySet<string>, creditsATraiter: readonly MouvementDuReleve[],
+  debut: string, fin: string, moisRecu: (mois: string) => boolean, creditsATraiter: readonly MouvementDuReleve[],
 ): { raison: 'releve_manquant' | 'mouvements_a_traiter'; mois: string[] } | null {
-  const manquants = moisDeLaPeriode(debut, fin).filter((m) => !moisRecus.has(m))
+  const manquants = moisDeLaPeriode(debut, fin).filter((m) => !moisRecu(m))
   if (manquants.length > 0) return { raison: 'releve_manquant', mois: manquants }
   const aTraiter = [...new Set(creditsATraiter.filter((l) => l.date >= debut && l.date <= fin).map((l) => l.date.slice(0, 7)))].sort()
   return aTraiter.length > 0 ? { raison: 'mouvements_a_traiter', mois: aTraiter } : null
@@ -304,7 +358,7 @@ export function franchissement(centimes: number, precedentCentimes: number, seui
 }
 
 function comparer(
-  debut: string, fin: string, seuils: SeuilsDeLAlerte, moisRecus: ReadonlySet<string>, creditsATraiter: readonly MouvementDuReleve[],
+  debut: string, fin: string, seuils: SeuilsDeLAlerte, moisRecus: (mois: string) => boolean, creditsATraiter: readonly MouvementDuReleve[],
   chiffreDAffaires: (debut: string, fin: string) => number,
 ): ComparaisonDeLaPeriode {
   const debutPrecedent = unAnPlusTot(debut)
@@ -332,7 +386,7 @@ export function jugerLaHausse(e: EntreesDeLaHausse): HausseDuChiffreDAffaires {
   const seuils = e.seuils
   const trimestre = dernierTrimestreClos(e.aujourdHui)
   const { debut, fin } = bornesDuTrimestre(trimestre)
-  const moisRecus = new Set(e.releve.map((l) => l.date.slice(0, 7)))
+  const moisRecus = moisRecusDuReleve(e.comptes)
   const creditsATraiter = e.releve.filter((l) => l.montant > 0 && l.statut === ('non_rapprochee' satisfies StatutLigneBancaire))
   // Les deux autres périodes contiennent le trimestre : tant qu'il attend, aucune ne se compare.
   const enAttente = completudeDe(debut, fin, moisRecus, creditsATraiter)
@@ -431,8 +485,8 @@ export const EXPLICATION_DE_LA_CARTE = 'À la fin de chaque trimestre civil, les
   + 'à celles du même trimestre de l’année d’avant, le cumul depuis le 1er janvier au cumul de l’année d’avant à la même date, '
   + 'et les douze mois qui finissent avec le trimestre aux douze mois d’avant. Quand l’une de ces variations atteint le seuil '
   + 'de hausse ou le seuil de baisse du dossier, réglés chacun à part, l’alerte se dit dans la Vue d’ensemble et sur le tableau '
-  + 'de bord du cabinet. Le trimestre ne se juge qu’une fois son relevé importé et ses encaissements traités. Rien n’est '
-  + 'montré au client.'
+  + 'de bord du cabinet. Le trimestre ne se juge qu’une fois son relevé importé et contrôlé jusqu’à la '
+  + 'fin de chaque mois, sur chaque compte bancaire, et ses encaissements traités. Rien n’est montré au client.'
 export const SOURCE_DU_CHIFFRE = 'Les recettes encaissées, comptées comme l’onglet Estimation les compte : les pièces de vente à '
   + 'leur encaissement, les recettes du relevé, les ventes facturées et les espèces de la caisse.'
 export const SEUILS_VIDES = 'Aucun seuil : l’alerte ne se calcule pas pour ce dossier.'
@@ -503,7 +557,7 @@ function pourquoiNonComparable(c: Extract<ComparaisonDeLaPeriode, { etat: 'non_c
     return nature === 'douze_mois' ? 'les douze mois d’avant n’ont pas de recettes' : 'l’année d’avant n’a pas de recettes sur la même période'
   }
   const mois = deDevant(moisEnMots(c.mois))
-  return c.raison === 'releve_manquant' ? `le relevé ${mois} manque` : `des encaissements ${mois} restent à traiter`
+  return c.raison === 'releve_manquant' ? `le relevé ${mois} n’est pas importé et contrôlé en entier` : `des encaissements ${mois} restent à traiter`
 }
 
 const SANS_COMPARAISON: Readonly<Record<NatureDeLaComparaison, string>> = {
@@ -568,7 +622,7 @@ export function ceQueDitLaVue(l: LectureDeLaHausse): CeQueDitLaVue {
     return {
       genre: 'discret',
       phrase: h.raison === 'releve_manquant'
-        ? `${NOM_DE_L_ALERTE} : le ${libelleDuTrimestre(h.trimestre)} se jugera quand le relevé ${mois} sera importé.`
+        ? `${NOM_DE_L_ALERTE} : le ${libelleDuTrimestre(h.trimestre)} se jugera quand le relevé ${mois} sera importé et contrôlé en entier.`
         : `${NOM_DE_L_ALERTE} : le ${libelleDuTrimestre(h.trimestre)} se jugera quand ses encaissements ${mois} seront traités.`,
     }
   }

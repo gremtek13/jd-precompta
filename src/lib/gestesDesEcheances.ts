@@ -387,6 +387,33 @@ export function refusDuRetrait(c: CotisationDeclaree, ctx: Pick<ContexteDesGeste
   return null
 }
 
+/**
+ * L'ÉCHÉANCE QUI CHANGERAIT D'EXERCICE DE COMPTE (COTISR-Q1 (B), écrite sur la recommandation le 02/12/2026) : dit avant le
+ * clic, jamais refusé. Une échéance se compte à la date du mouvement qui la paie, sinon à sa date propre (son échéance ; une
+ * échéance payée depuis le compte personnel ne se rapproche d'aucun mouvement, elle n'est pas concernée). Datée d'un exercice
+ * validé, elle y compte tant que rien ne la paie : la rapprocher, dans l'onglet Banque, d'un mouvement d'un exercice ouvert la fait
+ * passer dans l'exercice de ce mouvement ; payée ainsi, défaire ce rapprochement la ramène dans l'exercice validé, où elle ne se
+ * supprime plus (`refusDuRetrait`). La base accepte les deux gestes ; l'onglet Cotisations le dit sur la ligne. Nul quand la
+ * date propre est d'un exercice ouvert, ou que le mouvement qui la paie est lui-même d'un exercice validé (rien ne s'y défait).
+ */
+export function avisDuChangementDExercice(
+  c: CotisationDeclaree, ctx: Pick<ContexteDesGestes, 'figee' | 'dateFigee' | 'mouvementDe'>,
+): string | null {
+  if (c.paiement_personnel_le) return null
+  const propre = ctx.dateFigee(c.echeance)
+  if (!propre) return null
+  const mouvement = ctx.mouvementDe(c)
+  if (mouvement === null) {
+    return `${propre} : datée du ${formatDate(c.echeance)}, cette échéance y compte. Rapprochée dans l’onglet Banque d’un mouvement `
+      + 'd’un exercice ouvert, elle changera d’exercice de compte et comptera à la date de ce mouvement ; ce rapprochement défait, '
+      + 'elle reviendra dans l’exercice validé et ne se supprimera plus.'
+  }
+  if (ctx.figee(c)) return null
+  return `${propre} : datée du ${formatDate(c.echeance)}, cette échéance compte pourtant dans l’exercice ouvert du ${natureDu(mouvement)} `
+    + `du ${formatDate(mouvement.date)} (${formatMoney(Math.abs(mouvement.montant))}), `
+    + 'qui la paie. Ce rapprochement défait dans l’onglet Banque, elle reviendra dans l’exercice validé et ne se supprimera plus.'
+}
+
 // Une échéance figée ou payée depuis le compte personnel : sa description seule change, la saisie portant ses montants,
 // sa date et son marqueur tels qu'ils sont. Tout le reste garde le refus d'hier, sous les mots de la base.
 function jugerLaDescriptionSeule(

@@ -45,7 +45,7 @@ import {
 } from '../../lib/previsionnelles'
 import {
   candidatesALaReunion, jugerLaModification, raisonDeNePasReunir, refusDeLaReunion, refusDesMontantsDeLEcheance,
-  refusDuRetrait, reunionInacheveeDite, valeursReunies, type ContexteDesGestes, type ReunionInachevee, type SaisieDeLEcheance,
+  avisDuChangementDExercice, refusDuRetrait, reunionInacheveeDite, valeursReunies, type ContexteDesGestes, type ReunionInachevee, type SaisieDeLEcheance,
   type ValeursDeLEcheance,
 } from '../../lib/gestesDesEcheances'
 import ModifierEcheanceModal from './ModifierEcheanceModal'
@@ -1259,6 +1259,11 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
                   const refus = refuses.get(c.id)
                   const verse = verseDe(c)
                   const figee = figeeDe(c)
+                  // COTISR-Q1 (B) : l'échéance datée d'un exercice validé, qu'un rapprochement fait ou défait dans l'onglet Banque ferait
+                  // changer d'exercice de compte — dit avant le clic, jamais refusé ; sur un relevé et des exercices lus en entier.
+                  const changementDExercice = paiementsIncomplets === null && lectureIncomplete === null
+                    ? avisDuChangementDExercice(c, contexteDesGestes)
+                    : null
                   return (
                     <tr key={c.id}>
                       {/* Une `div` par cellule qui porte plusieurs éléments : repliée, la cellule est une rangée flex, et chaque
@@ -1292,6 +1297,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
                         <td data-libelle="dont autres impôts">{c.montant_autres_impots != null ? formatMoney(c.montant_autres_impots) : '—'}</td>
                       )}
                       <td data-libelle="Paiement">
+                        <div>
                         {/* Payée depuis le compte personnel : un fait de la ligne elle-même, dit même sur un relevé lu en
                             partie ; l'état de son écriture, seulement sur un brouillon lu en entier. */}
                         {c.paiement_personnel_le ? (
@@ -1364,6 +1370,10 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
                               {refus && !figee && <span className="muted" style={{ flexBasis: '100%', fontSize: '0.85rem' }}>{refus} Annule ce rapprochement dans l’onglet Banque.</span>}
                             </span>
                           )}
+                        {changementDExercice && (
+                          <span className="muted" style={{ display: 'block', fontSize: '0.85rem' }}>{changementDExercice}</span>
+                        )}
+                        </div>
                       </td>
                       <td data-libelle="Pièce jointe" onClick={(e) => e.stopPropagation()}>
                         {documentAttache ? (

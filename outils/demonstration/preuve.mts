@@ -102,7 +102,9 @@ const sources = {
 const ca = chiffreDAffairesDesSources(sources, false, MODELE.mode)
 if (!ca.ok) throw new Error(`Le chiffre d'affaires ne se calcule pas : ${ca.motif}`)
 for (const jour of ['2026-12-15', '2027-01-15']) {
-  const h = jugerLaHausse({ seuils: { hausse: 5, baisse: 5 }, aujourdHui: jour, releve: lu.lignes, vues: [], chiffreDAffaires: ca.chiffreDAffaires })
+  // Le dossier de démonstration tient un seul compte : ses relevés contrôlés disent ses mois reçus (COTISR-Q2).
+  const comptes = [{ compte: null, lignes: lu.lignes, controles: lu.controles }]
+  const h = jugerLaHausse({ seuils: { hausse: 5, baisse: 5 }, aujourdHui: jour, releve: lu.lignes, comptes, vues: [], chiffreDAffaires: ca.chiffreDAffaires })
   const resume = h.etat === 'jugee'
     ? `${h.hausse ? 'HAUSSE' : ''}${h.baisse ? 'BAISSE' : ''}${!h.hausse && !h.baisse ? 'aucun seuil atteint' : ''} (${[h.duTrimestre, h.duCumul, h.surDouzeMois].filter((c) => c?.etat === 'comparee').map((c) => `${(c as { comparaison: { variationDixiemes: number } }).comparaison.variationDixiemes / 10} %`).join(', ')})`
     : `${h.etat}${'raison' in h ? ` (${String(h.raison)}${'mois' in h ? ` ${(h.mois as string[]).join(', ')}` : ''})` : ''}`

@@ -57135,3 +57135,16 @@ prouvé, laissé à une décision** (VENTE2-Q1) : une facture émise aujourd'hui
 **Une question** (VENTE2-Q2) : le message libre d'un e-mail de facture, de devis ou de relance ne refuse pas un IBAN ni ne se borne. Banc
 entier, 76 gestes : 4 fautes à 1 440 px comme à 390 (rejoué seul, le relevé qui ne boucle pas est vert), toutes hors de ce lot —
 `reglement-groupe`, qui échoue de même sur le faux d'avant ce lot, et `statut-de-tva`, d'un autre chantier ; les treize neufs sans faute.
+
+### 02/12/2026 — COTISR-Q2 ET COTISR-Q1 : LE MOIS REÇU DE L'ALERTE DU CHIFFRE D'AFFAIRES, L'ÉCHÉANCE QUI CHANGERAIT D'EXERCICE
+
+(Agent architecte, sur la recommandation, en autonomie ; aucune migration, aucun droit du client.) **COTISR-Q2 (A)** : l'alerte disait
+un mois reçu dès qu'un mouvement y tombait ; un relevé importé et contrôlé jusqu'au 15/12/2026, lue le 10/01/2027, elle annonçait une
+baisse du 4e trimestre de 11,1 % sur un demi-mois de recettes. Un mois n'est plus reçu que couvert jusqu'à son dernier jour par un relevé
+contrôlé cohérent, pour chaque compte qui l'attend (`moisRecusDuReleve` : `intervallesCouverts` et `finDeCouverture` de « Mon année »,
+`compteAttenduLeMois`) ; la lecture lit les comptes et `controles_releves_bancaires` (`comptesCouverts`, illisible sinon). La base ne
+redit pas la règle (la migration ne garde que les seuils et les marques). Mots : « importé et contrôlé en entier ». Tests : le cas
+reproduit, un second compte arrêté fin octobre (puis clos), et 1 500 dossiers tirés par `tirage` contre un oracle jour par jour ; deux
+mutations (couverture partielle admise, un compte sur deux) mordent. `outils/demonstration/preuve.mts` passe son compte unique.
+**COTISR-Q1 (B)** : `avisDuChangementDExercice` (lib/gestesDesEcheances.ts), dit sur la ligne de l'onglet Cotisations, jamais refusé ;
+les gestes eux-mêmes restent dans l'onglet Banque, qui ne le dit pas encore.

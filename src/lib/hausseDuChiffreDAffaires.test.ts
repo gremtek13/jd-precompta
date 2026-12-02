@@ -9,7 +9,7 @@ import {
   auteursDesMarques, jugerLaHausse, libelleDuTrimestre, marquesDansLOrdre, moisDeLaPeriode, moisEnMots, phraseDeLaMarque, phraseDesSeuils,
   phraseDesSeuilsDuDossier, phraseDuReglage, phraseDuTableauDeBord, pourcentDesDixiemes, REFUS_DE_LA_BASE, refusDuSeuil,
   seuilDeLaSaisie, seuilsDeLaLigne, SEUILS_HORS_BORNES, SEUILS_VIDES, TITRE_DE_L_ALERTE, TITRE_DE_L_ALERTE_DANS_LES_DEUX_SENS,
-  TITRE_DE_L_ALERTE_DE_BAISSE, type EntreesDeLaHausse, type HausseDuChiffreDAffaires, type HausseVue, type MouvementDuReleve,
+  TITRE_DE_L_ALERTE_DE_BAISSE, comptesCouverts, moisRecusDuReleve, type CompteCouvert, type EntreesDeLaHausse, type HausseDuChiffreDAffaires, type HausseVue, type MouvementDuReleve,
   type SeuilDuDossier, type SourcesDuChiffreDAffaires,
 } from './hausseDuChiffreDAffaires'
 import { CAISSE_ABSENTE } from './recettesDeCaisse'
@@ -18,6 +18,8 @@ import { totauxPourAnnee } from './estimation'
 import { recettesFactureesVides, ventesFactureesVides } from '../test/ventesFacturees'
 import type { LigneBancaire, Piece } from './types'
 import { formatMoney } from './format'
+import { dernierJourDuMois, type ControleAnalyse } from './analyseDeMaBanque'
+import { entierTire, tirage } from '../test/encaissementsBatterie'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 
 // L'espace insécable devant « % » : un pourcentage ne se coupe pas de son signe.
@@ -195,9 +197,18 @@ const MOIS_2024 = Object.fromEntries(moisDeLaPeriode('2024-01-01', '2024-12-31')
 const MOIS_2025 = Object.fromEntries(moisDeLaPeriode('2025-01-01', '2025-12-31').map((m) => [m, 1_000_000]))
 const MOIS_2026_PLAT = Object.fromEntries(moisDeLaPeriode('2026-01-01', '2026-10-31').map((m) => [m, 1_000_000]))
 
+/** Un relevé contrôlé cohérent de chaque mois qui porte un mouvement, du 1er à son dernier jour : le compte d'un dossier à un
+ *  seul compte, dont les mois reçus sont ceux d'hier (un mouvement dans le mois). */
+function couvertureDe(releve: readonly MouvementDuReleve[]): CompteCouvert[] {
+  const mois = [...new Set(releve.map((l) => l.date.slice(0, 7)))].sort()
+  const controles: ControleAnalyse[] = mois.map((m) => ({ id: `c-${m}`, coherent: true, periode_debut: `${m}-01`, periode_fin: dernierJourDuMois(m) }))
+  return [{ compte: null, lignes: releve, controles }]
+}
+
 function entrees(e: Partial<EntreesDeLaHausse> = {}): EntreesDeLaHausse {
+  const releve = e.releve ?? releveDe('2025-01', '2026-10')
   return {
-    seuils: { hausse: 20, baisse: null }, aujourdHui: '2026-11-15', releve: releveDe('2025-01', '2026-10'),
+    seuils: { hausse: 20, baisse: null }, aujourdHui: '2026-11-15', releve, comptes: couvertureDe(releve),
     chiffreDAffaires: chiffreParMois({ ...MOIS_2025, ...MOIS_2026_PLAT }), vues: [], ...e,
   }
 }
@@ -330,6 +341,151 @@ describe('le jugement du dernier trimestre clos', () => {
   })
 })
 
+// ── COTISR-Q2 (A), 02/12/2026 : un mois reçu est un mois couvert jusqu'à sa fin, sur chaque compte ─────────────────────────
+
+/** Un relevé contrôlé cohérent, du premier au dernier jour donnés. */
+const controle = (id: string, debut: string, fin: string, compte_bancaire_id?: string): ControleAnalyse =>
+  ({ id, coherent: true, periode_debut: debut, periode_fin: fin, compte_bancaire_id })
+
+/** Un mouvement rapproché le 10 de chaque mois, du premier au dernier mois donnés, sur un compte. */
+const mouvementsDe = (premier: string, dernier: string, compte_bancaire_id: string) =>
+  releveDe(premier, dernier).map((l) => ({ ...l, compte_bancaire_id }))
+
+const COMPTE = { libelle: 'Compte', fin_d_identifiant: null, compte: null, compte_propre_depuis: null, clos_le: null }
+const PRINCIPAL = { ...COMPTE, id: 'cb-1', principal: true, ouvert_le: null }
+const SECOND = { ...COMPTE, id: 'cb-2', libelle: 'Second', principal: false, compte: '512100', ouvert_le: '2024-01-01' }
+
+describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin par un relevé contrôlé, compte par compte', () => {
+  // Le défaut reproduit : un relevé importé et contrôlé jusqu'au 15/12/2026, l'alerte lue le 10/01/2027 ; un mouvement en
+  // décembre suffisait à dire le mois reçu, et un demi-mois de recettes faisait annoncer une baisse du 4e trimestre de 11,1 %.
+  const CHIFFRE_DEMI_DECEMBRE = chiffreParMois({
+    ...Object.fromEntries(moisDeLaPeriode('2025-01-01', '2026-11-30').map((m) => [m, 900_000])), '2026-12': 600_000,
+  })
+  const BAISSE = { hausse: null, baisse: 10 }
+
+  it('un relevé contrôlé jusqu’au 15 décembre : le 4e trimestre attend, aucune baisse annoncée', () => {
+    const releve = releveDe('2025-01', '2026-12')
+    const comptes: CompteCouvert[] = [{ compte: null, lignes: releve, controles: [controle('c1', '2025-01-01', '2026-12-15')] }]
+    const h = jugerLaHausse(entrees({ aujourdHui: '2027-01-10', seuils: BAISSE, releve, comptes, chiffreDAffaires: CHIFFRE_DEMI_DECEMBRE }))
+    expect(h).toMatchObject({ etat: 'en_attente', raison: 'releve_manquant', mois: ['2026-12'] })
+    expect(alerteAVoir(h)).toBe(false)
+    // Le même relevé contrôlé jusqu'au 31 décembre : le trimestre se juge, et la baisse (−11,1 %) se dit.
+    const couvert: CompteCouvert[] = [{ compte: null, lignes: releve, controles: [controle('c1', '2025-01-01', '2026-12-31')] }]
+    const enEntier = jugee(jugerLaHausse(entrees({
+      aujourdHui: '2027-01-10', seuils: BAISSE, releve, comptes: couvert, chiffreDAffaires: CHIFFRE_DEMI_DECEMBRE,
+    })))
+    expect(enEntier.duTrimestre).toMatchObject({ etat: 'comparee', comparaison: { variationDixiemes: -111, franchit: 'baisse' } })
+  })
+
+  it('un relevé incohérent, ou sans date de début, ne couvre rien', () => {
+    const releve = releveDe('2025-01', '2026-12')
+    const entier = controle('c1', '2025-01-01', '2026-12-31')
+    for (const c of [{ ...entier, coherent: false }, { ...entier, periode_debut: null }]) {
+      const h = jugerLaHausse(entrees({ aujourdHui: '2027-01-10', releve, comptes: [{ compte: null, lignes: releve, controles: [c] }] }))
+      expect(h.etat).toBe('en_attente')
+    }
+  })
+
+  it('un second compte dont le relevé s’arrête plus tôt retient le trimestre, même le principal couvert', () => {
+    const lignes = [...mouvementsDe('2025-01', '2026-12', 'cb-1'), ...mouvementsDe('2025-01', '2026-12', 'cb-2')]
+    const controles = [controle('c1', '2025-01-01', '2026-12-31', 'cb-1'), controle('c2', '2025-01-01', '2026-10-31', 'cb-2')]
+    const partage = comptesCouverts({ etat: 'lus', comptes: [PRINCIPAL, SECOND] }, lignes, controles)
+    if (!partage.ok) throw new Error(partage.motif)
+    expect(partage.comptes.map((c) => [c.lignes.length, c.controles.length])).toEqual([[24, 1], [24, 1]])
+    const h = jugerLaHausse(entrees({
+      aujourdHui: '2027-01-10', seuils: BAISSE, releve: lignes, comptes: partage.comptes, chiffreDAffaires: CHIFFRE_DEMI_DECEMBRE,
+    }))
+    expect(h).toMatchObject({ etat: 'en_attente', raison: 'releve_manquant', mois: ['2026-11', '2026-12'] })
+    // Clos fin octobre, le second compte n'attend plus novembre ni décembre : le trimestre se juge sur le principal.
+    const avantLaCloture = lignes.filter((l) => l.compte_bancaire_id === 'cb-1' || l.date < '2026-11')
+    const clos = comptesCouverts({ etat: 'lus', comptes: [PRINCIPAL, { ...SECOND, clos_le: '2026-10-31' }] }, avantLaCloture, controles)
+    if (!clos.ok) throw new Error(clos.motif)
+    const recu = moisRecusDuReleve(clos.comptes)
+    expect(['2026-10', '2026-11', '2026-12'].map(recu)).toEqual([true, true, true])
+    // Le principal, sans date d'ouverture, attend tout : 2023 n'est pas couvert.
+    expect(recu('2023-06')).toBe(false)
+  })
+
+  it('les comptes illisibles, ou un relevé d’un compte que la lecture n’a pas rendu : l’alerte se tait', () => {
+    expect(comptesCouverts({ etat: 'illisible', motif: 'refusée' }, [], [])).toEqual({ ok: false, motif: 'refusée' })
+    expect(comptesCouverts({ etat: 'lus', comptes: [PRINCIPAL] }, [], [controle('c1', '2025-01-01', '2025-01-31', 'cb-9')]).ok).toBe(false)
+    expect(comptesCouverts({ etat: 'lus', comptes: [PRINCIPAL] }, mouvementsDe('2025-01', '2025-01', 'cb-9'), []).ok).toBe(false)
+    expect(comptesCouverts({ etat: 'en_cours' }, [], []).ok).toBe(false)
+    expect(comptesCouverts({ etat: 'lus', comptes: [] }, [], []).ok).toBe(false)
+    expect(comptesCouverts({ etat: 'sans_objet' }, [], [])).toEqual({ ok: true, comptes: [{ compte: null, lignes: [], controles: [] }] })
+    // Aucun compte n'attend le mois : il n'est pas reçu.
+    expect(moisRecusDuReleve([])('2026-01')).toBe(false)
+  })
+
+  // LE BALAYAGE : des dossiers tirés (un à trois comptes, des relevés d'un mois chacun, des trous, des relevés incohérents, un
+  // dernier relevé coupé au 15, un compte clos) ; un oracle naïf, jour par jour, dit si un mois est couvert par chaque compte qui
+  // l'attend. Jamais une période comparée n'a un mois mal couvert ; un trimestre « en attente » d'un relevé l'est vraiment.
+  it('balayage tiré : jamais d’alerte sur une période dont un mois n’est pas couvert jusqu’à sa fin', () => {
+    const suivant = tirage(20261202)
+    const JOUR = 86_400_000
+    const jourDe = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))) / JOUR
+    type Cpt = { id: string; principal: boolean; ouvert_le: string | null; clos_le: string | null; controles: ControleAnalyse[] }
+    const couvertParLOracle = (c: Cpt, mois: string) => {
+      for (let j = jourDe(`${mois}-01`); j <= jourDe(dernierJourDuMois(mois)); j += 1) {
+        const couvre = c.controles.some((k) => k.coherent && k.periode_debut && k.periode_fin
+          && jourDe(k.periode_debut) <= j && j <= jourDe(k.periode_fin))
+        if (!couvre) return false
+      }
+      return true
+    }
+    const attendu = (c: Cpt, mois: string) =>
+      (c.ouvert_le === null || c.ouvert_le.slice(0, 7) <= mois) && (c.clos_le === null || c.clos_le.slice(0, 7) >= mois)
+    const recuParLOracle = (cpts: Cpt[], mois: string) => {
+      const attendus = cpts.filter((c) => attendu(c, mois))
+      return attendus.length > 0 && attendus.every((c) => couvertParLOracle(c, mois))
+    }
+    const tousLesMois = moisDeLaPeriode('2023-01-01', '2028-12-31')
+    let comparees = 0
+    let alertes = 0
+    let enAttente = 0
+    for (let n = 0; n < 1500; n += 1) {
+      const nb = 1 + entierTire(suivant, 3)
+      const cpts: Cpt[] = Array.from({ length: nb }, (_, i) => {
+        const debut = i === 0 && entierTire(suivant, 2) === 0 ? null : tousLesMois[entierTire(suivant, 30)]
+        const fin = tousLesMois[30 + entierTire(suivant, tousLesMois.length - 30)]
+        const clos = i > 0 && entierTire(suivant, 5) === 0 ? `${tousLesMois[24 + entierTire(suivant, 30)]}-20` : null
+        const controles: ControleAnalyse[] = moisDeLaPeriode(`${debut ?? '2023-01'}-01`, `${fin}-01`).flatMap((m) => {
+          const t = entierTire(suivant, 100)
+          if (t < 3) return []
+          const coupe = m === fin && entierTire(suivant, 3) === 0
+          return [{ id: `${i}-${m}`, coherent: t >= 6, periode_debut: `${m}-01`, periode_fin: coupe ? `${m}-15` : dernierJourDuMois(m) }]
+        })
+        return { id: `cb-${i}`, principal: i === 0, ouvert_le: debut === null ? null : `${debut}-01`, clos_le: clos, controles }
+      })
+      const parMois = Object.fromEntries(tousLesMois.map((m) => [m, 500_000 + entierTire(suivant, 1_000_000)]))
+      const jour = String(1 + entierTire(suivant, 28)).padStart(2, '0')
+      const aujourdHui = `${tousLesMois[36 + entierTire(suivant, 36)]}-${jour}`
+      const comptes: CompteCouvert[] = cpts.map((c) => ({ compte: c, lignes: [], controles: c.controles }))
+      const h = jugerLaHausse({
+        seuils: { hausse: 5, baisse: 5 }, aujourdHui, releve: [], comptes, chiffreDAffaires: chiffreParMois(parMois), vues: [],
+      })
+      if (h.etat === 'en_attente') {
+        enAttente += 1
+        if (h.mois.some((m) => recuParLOracle(cpts, m))) throw new Error(`tirage ${n} : ${h.mois.join(', ')} dits manquants, couverts`)
+      }
+      if (h.etat !== 'jugee') continue
+      for (const c of [h.duTrimestre, h.duCumul, h.surDouzeMois]) {
+        if (c === null || c.etat !== 'comparee') continue
+        comparees += 1
+        if (c.comparaison.franchit !== null) alertes += 1
+        const { debut, fin, debutPrecedent, finPrecedent } = c.comparaison
+        const mois = [...moisDeLaPeriode(debut, fin), ...moisDeLaPeriode(debutPrecedent, finPrecedent)]
+        const malCouverts = mois.filter((m) => !recuParLOracle(cpts, m))
+        if (malCouverts.length > 0) throw new Error(`tirage ${n} : ${malCouverts.join(', ')} comparés sans être couverts`)
+      }
+    }
+    // Un plancher : le balayage n'est pas aveugle — des comparaisons, des alertes, et des trimestres retenus.
+    expect(comparees).toBeGreaterThan(200)
+    expect(alertes).toBeGreaterThan(100)
+    expect(enAttente).toBeGreaterThan(200)
+  })
+})
+
 // ── Le chiffre tiré des sources : le moteur de l'estimation ───────────────────────────────────────────────────────────
 
 const piece = (o: Partial<Piece>): Piece => ({
@@ -394,7 +550,7 @@ describe('les mots, neutres : le constat, les chiffres comparés, les seuils', (
     expect(dit.phrases).toEqual([
       `Le chiffre d’affaires du 3e trimestre 2026 (juillet à septembre) est de ${formatMoney(37_500)}, contre ${formatMoney(30_000)} au même trimestre de 2025 : +25,0${NB}%.`,
       `Depuis le 1er janvier 2026 : ${formatMoney(97_500)}, contre ${formatMoney(90_000)} du 1er janvier au 30/09/2025 : +8,3${NB}%.`,
-      'Les douze mois glissants ne se comparent pas : le relevé d’octobre 2024 à décembre 2024 manque.',
+      'Les douze mois glissants ne se comparent pas : le relevé d’octobre 2024 à décembre 2024 n’est pas importé et contrôlé en entier.',
       `Le seuil de hausse de ce dossier est de 20${NB}%.`,
     ])
     for (const p of dit.phrases) expect(p).not.toMatch(CONSEIL)
@@ -434,10 +590,10 @@ describe('les mots, neutres : le constat, les chiffres comparés, les seuils', (
     expect(ceQueDitLaVue({ etat: 'lue', hausse: jugerLaHausse(entrees()) })).toEqual({ genre: 'rien' })
     expect(ceQueDitLaVue({ etat: 'illisible', motif: 'x' }).genre).toBe('discret')
     const enAttente = ceQueDitLaVue({ etat: 'lue', hausse: jugerLaHausse(entrees({ releve: releveDe('2025-01', '2026-08') })) })
-    expect(enAttente).toEqual({ genre: 'discret', phrase: 'Alerte du chiffre d’affaires : le 3e trimestre 2026 (juillet à septembre) se jugera quand le relevé de septembre 2026 sera importé.' })
+    expect(enAttente).toEqual({ genre: 'discret', phrase: 'Alerte du chiffre d’affaires : le 3e trimestre 2026 (juillet à septembre) se jugera quand le relevé de septembre 2026 sera importé et contrôlé en entier.' })
     const sansAout = releveDe('2025-01', '2026-10').filter((l) => !l.date.startsWith('2026-08'))
     expect(ceQueDitLaVue({ etat: 'lue', hausse: jugerLaHausse(entrees({ releve: sansAout })) })).toEqual({
-      genre: 'discret', phrase: 'Alerte du chiffre d’affaires : le 3e trimestre 2026 (juillet à septembre) se jugera quand le relevé d’août 2026 sera importé.',
+      genre: 'discret', phrase: 'Alerte du chiffre d’affaires : le 3e trimestre 2026 (juillet à septembre) se jugera quand le relevé d’août 2026 sera importé et contrôlé en entier.',
     })
     const credit: MouvementDuReleve = { date: '2026-08-20', montant: 450, statut: 'non_rapprochee' }
     expect(ceQueDitLaVue({ etat: 'lue', hausse: jugerLaHausse(entrees({ releve: [...releveDe('2025-01', '2026-10'), credit] })) })).toEqual({
@@ -446,7 +602,7 @@ describe('les mots, neutres : le constat, les chiffres comparés, les seuils', (
     expect(ceQueDitLaVue({ etat: 'lue', hausse: jugerLaHausse(entrees({ releve: releveDe('2026-01', '2026-10') })) })).toEqual({
       genre: 'discret',
       phrase: 'Alerte du chiffre d’affaires : le 3e trimestre 2026 (juillet à septembre) ne se compare pas à l’année d’avant — le relevé '
-        + 'de juillet 2025 à septembre 2025 manque.',
+        + 'de juillet 2025 à septembre 2025 n’est pas importé et contrôlé en entier.',
     })
   })
 
