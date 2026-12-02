@@ -49,6 +49,21 @@ describe('parseMontantBancaire', () => {
   })
 })
 
+// UNE ANNÉE À TROIS CHIFFRES N'EST PAS UNE ANNÉE (relecture adverse de l'entrée des données, 02/12/2026) : l'expression
+// admettait de deux à quatre chiffres sans borne de fin — « 15/01/202 » (une cellule tronquée) rendait « 202-01-15 », qui
+// n'est pas une date ISO et faisait échouer l'insertion de tout le lot, « 15/01/20261 » le 15 janvier 2026, et « 15/01/0025 »,
+// écrit sur quatre chiffres, prenait le siècle d'une année à deux.
+describe('parseDateBancaire — l’année sur deux ou quatre chiffres, entière', () => {
+  it.each(['15/01/202', '15/01/20261', '15/01/0025', '2025-01-155', '15.01.2'])('« %s » ne se lit pas', (brut) => {
+    expect(parseDateBancaire(brut)).toBeNull()
+  })
+  it('lit toujours l’année à deux chiffres, une heure qui suit, et l’ISO', () => {
+    expect(parseDateBancaire('15/01/25')).toBe('2025-01-15')
+    expect(parseDateBancaire('15/01/2025 12:30')).toBe('2025-01-15')
+    expect(parseDateBancaire('2025-01-15T10:00:00')).toBe('2025-01-15')
+  })
+})
+
 describe('parseDateBancaire', () => {
   it('lit le format français et l’ISO', () => {
     expect(parseDateBancaire('02/09/2026')).toBe('2026-09-02')

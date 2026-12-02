@@ -154,15 +154,19 @@ function dateExiste(annee: number, mois: number, jour: number): boolean {
 // Date au format JJ/MM/AAAA (le plus courant sur les relevés français) ou déjà ISO AAAA-MM-JJ.
 export function parseDateBancaire(raw: string): string | null {
   const trimmed = raw.trim()
-  let m = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)
+  // Le dernier nombre se lit ENTIER (relecture du 02/12/2026) : une année de deux ou quatre chiffres, jamais suivie d'un
+  // autre chiffre — « 15/01/202 » rendait « 202-01-15 », « 15/01/20261 » le 15 janvier 2026 ; et seule une année écrite
+  // sur deux chiffres reçoit son siècle (« 15/01/0025 » n'est pas 2025). Une heure qui suit se lit toujours.
+  let m = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/)
   if (m) {
-    if (!dateExiste(+m[1], +m[2], +m[3])) return null
+    if (+m[1] < 1000 || !dateExiste(+m[1], +m[2], +m[3])) return null
     return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
   }
-  m = trimmed.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})/)
+  m = trimmed.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2})(?!\d)/)
   if (m) {
     let year = +m[3]
-    if (year < 100) year += year < 70 ? 2000 : 1900
+    if (m[3].length === 4 && year < 1000) return null
+    if (m[3].length === 2) year += year < 70 ? 2000 : 1900
     if (!dateExiste(year, +m[2], +m[1])) return null
     return `${year}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`
   }
