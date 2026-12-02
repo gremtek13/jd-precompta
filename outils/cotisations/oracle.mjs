@@ -202,6 +202,24 @@ for (const annee of [2025, 2026]) {
   for (const revenuBrutSocial of BORNES[annee]) {
     cas.push({ nom: `${annee}, ${revenuBrutSocial} €, médecin secteur 1 à une borne de la prise en charge`, annee, profession: 'medecin_secteur_1', remplacant: false, revenuBrutSocial, partConventionnee: 1, partDepassements: 0 })
   }
+  // LES BORNES DE L'ASSIETTE, DE PART ET D'AUTRE (02/12/2026) : le revenu brut social dont l'assiette (le revenu moins son
+  // abattement de 26 %, borné à 1,76 % et à 130 % du plafond) tombe à 0,2, 0,4, 0,6, 1,1, 1,4, 3 et 5 plafonds — les
+  // tranches du taux de maladie, des allocations familiales et des indemnités journalières —, et le revenu où l'abattement
+  // touche chacune de ses deux bornes ; un euro dessous, pile, un euro dessus. Une grille dense de 4 030 cas (de −2 000 à
+  // 400 000 €, ces bornes comprises, les six professions) a été jouée une fois hors du dépôt, sans un écart : on n'en garde
+  // que les bornes, pour l'infirmière et la CIPAV. Le plafond de l'année, écrit ici : le test le confronte à celui du moteur.
+  const PASS = { 2025: 47_100, 2026: 48_060 }[annee]
+  const bornesDeLAssiette = new Set()
+  for (const k of [0.2, 0.4, 0.6, 1.1, 1.4, 3, 5]) {
+    const assiette = k * PASS
+    const revenu = Math.round(assiette <= 3.7 * PASS ? assiette / 0.74 : assiette + 1.3 * PASS)
+    for (const d of [-1, 0, 1]) bornesDeLAssiette.add(revenu + d)
+  }
+  for (const k of [0.0176 / 0.26, 1.3 / 0.26]) for (const d of [-1, 0, 1]) bornesDeLAssiette.add(Math.round(k * PASS) + d)
+  for (const revenuBrutSocial of [...bornesDeLAssiette].sort((a, b) => a - b)) {
+    cas.push({ nom: `${annee}, ${revenuBrutSocial} €, à une borne de l'assiette`, annee, profession: 'auxiliaire_medical', remplacant: false, revenuBrutSocial, partConventionnee: 1, partDepassements: 0 })
+    cas.push({ nom: `${annee}, ${revenuBrutSocial} €, CIPAV à une borne de l'assiette`, annee, profession: 'liberal_cipav', remplacant: false, revenuBrutSocial, partConventionnee: 0, partDepassements: 0 })
+  }
   cas.push({ nom: `${annee}, 60000 €, médecin secteur 1 remplaçant`, annee, profession: 'medecin_secteur_1', remplacant: true, revenuBrutSocial: 60_000, partConventionnee: 1, partDepassements: 0 })
   cas.push({ nom: `${annee}, 130000 €, médecin secteur 2 tout conventionné`, annee, profession: 'medecin_secteur_2', remplacant: false, revenuBrutSocial: 130_000, partConventionnee: 1, partDepassements: 0 })
 
