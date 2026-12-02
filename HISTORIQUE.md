@@ -57373,3 +57373,16 @@ sauvegarde et restauration inchangées. Vu en passant : l'alerte au 15/12 ne com
 douze mois attendent le relevé CONTRÔLÉ de juin 2025, que l'année tirée n'a pas (mars importé deux fois), depuis COTISR-Q2 ; le
 « +19,1 % » du déroulé était périmé, réécrit. Banc : `versLeBanc.mjs` emporte quatre tables de plus, `demonstration.mjs` associe
 les quatre crédits, attend « exercice clôturé » et l'estimation ; 0 faute à 1 440 et 390 px. Questions DEMO4-Q1 à Q3.
+
+### 02/12/2026 — SECU5-Q1 (B) : LA RECHERCHE PAR TIERS DE `lister_pieces` NE COMPTE PLUS UN NOM TU
+
+(Agent architecte, sur la recommandation ; aucune migration ; `agent-comptable` à redéployer.) Le filtre `ilike` sur `tiers` comptait,
+parmi toutes les pièces, celles dont le modèle ne reçoit pas le tiers, `%` et `_` du mot servant de jokers : un oracle sur un patient.
+Dans un dossier de santé (`dossierDeSanteAuModele`, fermé dans le doute), la recherche ne porte plus que sur `typesDeLaRechercheParTiers`
+(les types que `tiersQuiSeDit` dit en santé : achat, note de frais), et la réponse porte `recherche_par_tiers` ; hors santé, VF9C-Q1
+inchangé. Partout, `motifDeLaRechercheParTiers` échappe `\`, `%`, `_` et refuse `*`, que PostgREST lit « % » sans échappement possible ;
+le faux Supabase des tests honore désormais l'échappement. Négatif : aucun autre outil ne filtre sur un texte du modèle (`lister_ecritures`
+par compte exact), donc ni libellé de crédit, ni client de facture, ni ligne rattachée à rien n'offre ce compte.
+`agentComptableRechercheParTiers.test.ts` (HTTP, trois mutations dont le filtre de type retiré) et huit dérives du bloc. Le défaut
+planté « le filtre par tiers oublié » réancré sur le motif échappé ; les empreintes `bnc` et `societe` de `agentComptableAuPlan.test.ts`
+relevées de nouveau, la source à la seule description d'avant rendant les quatre d'avant à l'identique.

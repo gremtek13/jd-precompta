@@ -117,7 +117,7 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
   toute migration : y ajouter son fichier et rejouer les trois contrôles de `supabase/schema/README.md` (dérive, socle,
   inventaire).
 - **Edge Functions** (`supabase/functions/`, Deno, déployées par MCP `deploy_edge_function`) :
-  - `agent-comptable` — assistant IA (Bedrock), v71 depuis le 02/12/2026, au commit `480a5314`, plafond de coût mensuel par cabinet, compté sur un
+  - `agent-comptable` — assistant IA (Bedrock), à redéployer (v71 depuis le 02/12/2026, au commit `480a5314`), plafond de coût mensuel par cabinet, compté sur un
     journal que la fonction écrit seule, après chaque appel au modèle (ASSIST-Q1 (A), `consommations_de_l_assistant` en production depuis le 29/11/2026,
     sans policy ni droit d'API ; `CONSOMMATION_TENUE_PAR_LA_FONCTION` levée, jumelle de `lib/consommationDeLAssistant.ts`), l'appel qui ne rend pas
     son décompte à sa borne supérieure, une tentative par appel (ASSIST1-Q1 (A), confirmé par ASSIST1Q1-Q1 et Q2), aucun appel engagé après 120 s de question, 504 (ASSIST1Q1-Q3 (A), déployé le 29/11/2026, v69), le plafond relu avant chaque appel de plus, 402 ou 503 (ASSIST2-Q1 (A), déployé le 02/12/2026, v71) → « ASSIST-Q1 : LE JOURNAL DE CONSOMMATION », « ASSIST-Q1 EN PRODUCTION » ; aucun
@@ -131,7 +131,9 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
     client, nommé de même (VF9CQ1B) → « VF9CQ1, NI LE LIBELLÉ D'UN CRÉDIT NI CELUI D'UNE ÉCRITURE RATTACHÉE À RIEN AU
     MODÈLE », « VF9CQ1B, LE DÉBIT QUI REND OU DÉFAIT L'ARGENT D'UN CLIENT, SOUS SA DATE ET SON MONTANT » ; dans un dossier de
     santé (la règle de la section, copiée : `sectionAssuranceMaladieCopie.test.ts`), une pièce « autre » sans tiers ni fichier,
-    et la ligne d'une pièce sur un crédit sous le mouvement (PATIENT-Q3 (A), déployé le 02/12/2026, v71) → « PATIENT-Q3 ET GARD-Q2 ».
+    et la ligne d'une pièce sur un crédit sous le mouvement (PATIENT-Q3 (A), déployé le 02/12/2026, v71) → « PATIENT-Q3 ET GARD-Q2 » ; la recherche
+    par tiers de `lister_pieces`, en santé parmi les achats et notes de frais seuls, dite au modèle, partout littérale (« * » refusé ;
+    SECU5-Q1 (B), à redéployer) → « SECU5-Q1 (B) ».
   - `create-cabinet`, `delete-cabinet` (super-admin) ; `create-team-member`, `create-client-access` ; les trois retirent le compte
     qu'elles viennent de CRÉER, jamais un compte repris, quand l'écriture qui suit est refusée (EDGE-Q3 (A), déployées le 02/12/2026 au commit `bb4100e8`).
   - `extract-piece` — OCR (Textract) puis citation des champs ; réservée à un compte RATTACHÉ et à `receive-email` (clé

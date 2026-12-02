@@ -4424,7 +4424,7 @@ const TOOLS: Anthropic.Tool[] = [
       type: "object",
       properties: {
         statut: { type: "string", enum: ["a_valider", "validee"] },
-        tiers: { type: "string", description: "Filtre par tiers (recherche partielle, insensible à la casse), sur le nom que l'utilisateur a écrit : il trouve aussi une pièce de vente, sans rendre son tiers." },
+        tiers: { type: "string", description: "Filtre par tiers (recherche partielle et littérale, insensible à la casse ; « * » refusé), sur le nom que l'utilisateur a écrit : hors d'un dossier de santé, il trouve aussi une pièce de vente, sans rendre son tiers ; dans un dossier de santé, il ne porte que sur les pièces d'achat et les notes de frais, et la réponse le dit (recherche_par_tiers)." },
         annee: { type: "integer" },
         limite: { type: "integer" },
       },
@@ -4941,6 +4941,26 @@ function tiersQuiSeDit(typePiece: unknown, sante: boolean): boolean {
   return typeof typePiece === "string" && TYPES_DONT_LE_TIERS_SE_DIT.includes(typePiece) && !(sante && typePiece === "autre")
 }
 
+// Les types d'une pièce sur lesquels porte la recherche par tiers de `lister_pieces` (SECU5-Q1 (B)). Le filtre se pose en base,
+// parmi les pièces du dossier, et le nombre qu'il rend part au modèle : dans un dossier de santé, il ne porte que sur les types
+// dont le tiers s'y dit (`tiersQuiSeDit`) — sinon ce nombre dirait si un nom tu (un patient) est celui d'une pièce de vente ou
+// « autre » ; hors santé, sur toutes les pièces (nul : aucun filtre de type), comme VF9C-Q1 l'a accepté.
+function typesDeLaRechercheParTiers(sante: boolean): readonly string[] | null {
+  return sante ? TYPES_DONT_LE_TIERS_SE_DIT.filter((t) => tiersQuiSeDit(t, true)) : null
+}
+
+// Ce que la réponse de `lister_pieces` dit au modèle d'une recherche par tiers dans un dossier de santé (SECU5-Q1 (B)).
+const RECHERCHE_PAR_TIERS_EN_SANTE = "Dans ce dossier de santé, la recherche par tiers ne porte que sur les pièces d'achat et les notes de frais : une pièce de vente ou « autre » n'y est ni cherchée ni comptée, quel que soit son tiers — ne conclus rien sur elles de cette recherche."
+
+// Le motif ILIKE d'une recherche par tiers LITTÉRALE, par sous-chaîne (SECU5-Q1 (B)) : la barre oblique inverse, « % » et « _ »
+// échappés par la barre oblique inverse, le caractère d'échappement de LIKE par défaut (PostgreSQL, « Pattern Matching ») ;
+// aucun motif d'un mot qui porte « * », que PostgREST lit comme « % » dans un motif (« * as an alias of the percent sign »),
+// sans échappement possible — un caractère générique de plus, refusé plutôt que deviné.
+function motifDeLaRechercheParTiers(mot: string): string | null {
+  if (mot.includes("*")) return null
+  return `%${mot.replace(/[\\%_]/g, (c) => "\\" + c)}%`
+}
+
 // Le nom d'un crédit du relevé : la date et le montant du mouvement, jamais son libellé.
 function nomDUnCreditDuReleve(mouvement: MouvementNomme): string {
   const date = typeof mouvement.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(mouvement.date)
@@ -5372,13 +5392,25 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
       .select(basculee ? "date_piece, tiers, nom_fichier, montant_ht, montant_tva, montant_ttc, type_piece, statut, confiance, categorie_id, facture_id" : "date_piece, tiers, nom_fichier, montant_ht, montant_tva, montant_ttc, type_piece, statut, confiance, categorie_id", { count: "exact" })
       .eq("dossier_id", dossierId)
     if (typeof input.statut === "string" && input.statut) q = q.eq("statut", input.statut)
-    if (typeof input.tiers === "string" && input.tiers) q = q.ilike("tiers", `%${input.tiers}%`)
+    // SECU5-Q1 (B) : le mot du modèle se cherche tel quel, par sous-chaîne, ses caractères génériques échappés ; dans un dossier
+    // de santé, parmi les seules pièces dont le tiers s'y dit, et la réponse le dit (bloc PIÈCES DE VENTE).
+    let typesCherches: readonly string[] | null = null
+    if (typeof input.tiers === "string" && input.tiers) {
+      const motif = motifDeLaRechercheParTiers(input.tiers)
+      if (motif === null) return { erreur: "Le tiers cherché ne peut pas contenir « * » : cherche une partie du nom sans ce caractère." }
+      q = q.ilike("tiers", motif)
+      typesCherches = typesDeLaRechercheParTiers(sante)
+      if (typesCherches !== null) q = q.in("type_piece", typesCherches)
+    }
+    // La phrase d'une recherche par tiers restreinte aux types dont le tiers se dit, jointe à la réponse.
+    const ditLaRecherche = (resultat: Record<string, unknown>): Record<string, unknown> =>
+      typesCherches === null ? resultat : { ...resultat, recherche_par_tiers: RECHERCHE_PAR_TIERS_EN_SANTE }
     if (date_debut) q = q.gte("date_piece", date_debut).lte("date_piece", date_fin!)
     const { data, error, count } = await q.order("date_piece", { ascending: false }).limit(limite)
     if (error) return { erreur: error.message }
     // VF9C-Q1 : chaque pièce passe d'abord par le seul passage vers le modèle (bloc PIÈCES DE VENTE) — une pièce de vente
     // part sans son tiers ni le nom de son fichier, l'exemplaire d'une facture source compris. Le filtre par tiers, lui, a
-    // filtré en base : il trouve encore une pièce de vente, sous le seul mot que le modèle a écrit.
+    // filtré en base : hors santé, il trouve encore une pièce de vente, sous le seul mot que le modèle a écrit.
     const lues = ((data ?? []) as Record<string, unknown>[]).map((piece) => pieceVueParLeModele(piece, sante))
     // « Sans catégorie » est une AFFIRMATION, et elle part en français à un comptable qui n'ira pas
     // vérifier : une lecture refusée rendait toutes les pièces `categorie: null`, y compris celles
@@ -5405,17 +5437,17 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
           exemplaire_de: { facture: numeros.get(facture_id) ?? "sans numéro", ne_compte_pas: "sa facture compte la vente" },
         }
       })
-      return resultatListe(pieces, count, "pieces")
+      return ditLaRecherche(resultatListe(pieces, count, "pieces"))
     }
     const avecCategorie = lues.map(({ categorie_id, ...reste }) => ({
       ...reste,
       categorie: typeof categorie_id === "string" ? libelleParCategorie.get(categorie_id) ?? null : null,
     }))
-    return avecLaGarde(
+    return ditLaRecherche(avecLaGarde(
       resultatListe(avecCategorie, count, "pieces"),
       ventes,
       "Les ventes facturées n'y sont pas distinguées : l'exemplaire d'une facture y paraît comme une pièce de vente, alors que c'est sa facture qui compte la vente — n'additionne pas ces pièces et ne conclus rien sur les ventes de ce dossier, renvoie à la Vue d'ensemble.",
-    )
+    ))
   }
 
   if (nom === "lister_ecritures_libres") {

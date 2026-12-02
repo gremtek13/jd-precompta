@@ -74,6 +74,9 @@ interface Bloc extends BlocLie {
   tiersQuiSeDit: (type: unknown, sante: boolean) => boolean
   nomParLeMouvement: (ligne: Record<string, unknown>) => string | null
   DEBIT_LIBRE: string
+  typesDeLaRechercheParTiers: (sante: boolean) => readonly string[] | null
+  RECHERCHE_PAR_TIERS_EN_SANTE: string
+  motifDeLaRechercheParTiers: (mot: string) => string | null
 }
 
 interface BlocLie {
@@ -128,6 +131,7 @@ const NOMS = [
   'RATTACHEMENT_DE_L_OUVERTURE', 'nomDeLOuvertureEclatee', 'libelleDUneLigneDOuverture',
   'referenceDUneLigneLibre', 'nomDUneLigneLibre', 'libelleDUneLigneLibre',
   'nomDUnePieceAutre', 'tiersQuiSeDit', 'nomParLeMouvement', 'DEBIT_LIBRE',
+  'typesDeLaRechercheParTiers', 'RECHERCHE_PAR_TIERS_EN_SANTE', 'motifDeLaRechercheParTiers',
 ] as const
 /** Les types que le bloc déclare : ce qu'il nomme d'une pièce, d'un mouvement, des factures, des encaissements et d'une opération de caisse ; ce qu'il lit d'une ligne d'un mouvement. */
 const TYPES_DU_BLOC = ['PieceNommee', 'MouvementNomme', 'LigneDuMouvementLue', 'OperationDeCaisseNommee', 'FactureNommeeRow', 'EncaissementNommeRow', 'VentesNommees', 'EcritureLibreNommee']
@@ -416,6 +420,23 @@ const CAS_DE_LA_SANTE: readonly (readonly [nom: string, rendu: (b: Bloc) => unkn
   ['la marque d’un débit libre ne ressemble à aucun nom composé', (b) => /^_/.test(b.DEBIT_LIBRE), true],
 ]
 
+// SECU5-Q1 (B), 02/12/2026 : la recherche par tiers de `lister_pieces` — en santé, les seuls types dont le tiers se dit, et la
+// phrase qui le dit ; partout, le mot cherché tel quel, ses caractères génériques échappés, « * » refusé.
+const CAS_DE_LA_RECHERCHE: readonly (readonly [nom: string, rendu: (b: Bloc) => unknown, attendu: unknown])[] = [
+  ['recherche par tiers : en santé, l’achat et la note de frais seuls', (b) => b.typesDeLaRechercheParTiers(true), ['achat', 'note_frais']],
+  ['recherche par tiers : hors santé, aucun filtre de type', (b) => b.typesDeLaRechercheParTiers(false), null],
+  ['recherche par tiers : en santé, les types cherchés sont ceux dont le tiers se dit',
+    (b) => (b.typesDeLaRechercheParTiers(true) ?? []).every((t) => b.tiersQuiSeDit(t, true)) && b.TYPES_DONT_LE_TIERS_SE_DIT.filter((t) => b.tiersQuiSeDit(t, true)).length === 2, true],
+  ['recherche par tiers : la phrase nomme les deux types cherchés et ceux qui ne le sont pas',
+    (b) => ['pièces d\'achat et les notes de frais', 'pièce de vente ou « autre »', 'ni cherchée ni comptée'].every((m) => b.RECHERCHE_PAR_TIERS_EN_SANTE.includes(m)), true],
+  ['recherche par tiers : un mot ordinaire, une sous-chaîne', (b) => b.motifDeLaRechercheParTiers('Dupont'), '%Dupont%'],
+  ['recherche par tiers : « % » littéral', (b) => b.motifDeLaRechercheParTiers('50%'), '%50\\%%'],
+  ['recherche par tiers : « _ » littéral', (b) => b.motifDeLaRechercheParTiers('a_b'), '%a\\_b%'],
+  ['recherche par tiers : la barre oblique inverse littérale', (b) => b.motifDeLaRechercheParTiers('a\\b'), '%a\\\\b%'],
+  ['recherche par tiers : chaque caractère générique, pas le premier seul', (b) => b.motifDeLaRechercheParTiers('%_%_'), '%\\%\\_\\%\\_%'],
+  ['recherche par tiers : « * », que PostgREST lit « % », refusé', (b) => b.motifDeLaRechercheParTiers('Du*'), null],
+]
+
 const CAS: readonly (readonly [nom: string, rendu: (b: Bloc) => unknown, attendu: unknown])[] = [
   // Le nom d'une pièce de vente : sa date, son montant TTC.
   ['le nom : une date et un montant', (b) => b.nomDUnePieceDeVente({ date_piece: '2026-01-15', montant_ttc: 120 }), 'Pièce de vente du 15/01/2026, 120,00 €'],
@@ -622,6 +643,7 @@ const CAS: readonly (readonly [nom: string, rendu: (b: Bloc) => unknown, attendu
   ...CAS_DE_L_OUVERTURE,
   ...CAS_DE_L_ECRITURE_LIBRE,
   ...CAS_DE_LA_SANTE,
+  ...CAS_DE_LA_RECHERCHE,
   // Ce qui est rendu tel quel l'est vraiment : ni copie ni clé ajoutée.
   ['une pièce d’achat : le même objet', (b) => {
     const p = piece({ type_piece: 'achat' })
@@ -842,6 +864,15 @@ describe('le bloc PIÈCES DE VENTE sait encore échouer', () => {
     ['libelleDUneLigneDePiece : un mouvement non lu laisse la pièce le nommer',
       '    if (parLeMouvement !== DEBIT_LIBRE) return parLeMouvement\n', '    if (parLeMouvement !== DEBIT_LIBRE && parLeMouvement !== null) return parLeMouvement\n'],
     ['libelleDUneLigneDePiece : une pièce « autre » de santé sans libellé', '? nomDUnePieceAutre(nommee) : null\n', '? null : null\n'],
+    // SECU5-Q1 (B) : la recherche par tiers.
+    ['typesDeLaRechercheParTiers : toutes les pièces cherchées en santé', '  return sante ? TYPES_DONT_LE_TIERS_SE_DIT.filter', '  return false ? TYPES_DONT_LE_TIERS_SE_DIT.filter'],
+    ['typesDeLaRechercheParTiers : hors santé restreint', '  return sante ? TYPES_DONT_LE_TIERS_SE_DIT.filter', '  return true ? TYPES_DONT_LE_TIERS_SE_DIT.filter'],
+    ['typesDeLaRechercheParTiers : « autre » cherché en santé', '.filter((t) => tiersQuiSeDit(t, true))', '.filter((t) => tiersQuiSeDit(t, false))'],
+    ['RECHERCHE_PAR_TIERS_EN_SANTE : la note de frais oubliée', 'ne porte que sur les pièces d\'achat et les notes de frais :', 'ne porte que sur les pièces d\'achat :'],
+    ['motifDeLaRechercheParTiers : « % » générique', '/[\\\\%_]/g', '/[\\\\_]/g'],
+    ['motifDeLaRechercheParTiers : « _ » générique', '/[\\\\%_]/g', '/[\\\\%]/g'],
+    ['motifDeLaRechercheParTiers : le premier seul échappé', '/[\\\\%_]/g', '/[\\\\%_]/'],
+    ['motifDeLaRechercheParTiers : « * » laissé passer', '  if (mot.includes("*")) return null\n', ''],
     ['libelleEtSource : le dossier de santé perdu', 'libelleDUneLigneDePiece(ligne, sante)', 'libelleDUneLigneDePiece(ligne, false)'],
     ['ecritureVueParLeModele : le dossier de santé perdu', 'libelleEtSource(ligne, ventes, sante)', 'libelleEtSource(ligne, ventes, false)'],
     ['RACINES_DES_COMPTES_D_UN_CLIENT : le client en sort', '["7", "41"]', '["7"]'],

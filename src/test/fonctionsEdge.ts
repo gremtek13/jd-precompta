@@ -923,9 +923,20 @@ function predicatComparaison(colonne: string, operateur: 'neq' | 'gt' | 'gte' | 
   }
 }
 
-/** `like` / `ilike` : `%` (ou `*`, que PostgREST admet dans une adresse) pour une suite, `_` pour un caractère. */
+/**
+ * `like` / `ilike` : `%` (ou `*`, que PostgREST admet dans une adresse, sans échappement) pour une suite, `_` pour un caractère ;
+ * la barre oblique inverse, le caractère d'échappement de LIKE par défaut, rend le suivant littéral (SECU5-Q1) — sauf `*`, que
+ * PostgREST a déjà changé en `%`, qui devient un `%` littéral.
+ */
 function predicatMotif(colonne: string, motif: string, casse: boolean): Predicat {
-  const corps = [...motif].map((c) => (c === '%' || c === '*' ? '.*' : c === '_' ? '.' : c.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))).join('')
+  const litteral = (c: string) => c.replace(/[.+?^${}()|[\]\\*]/g, '\\$&')
+  const caracteres = [...motif.replace(/\*/g, '%')]
+  let corps = ''
+  for (let i = 0; i < caracteres.length; i += 1) {
+    const c = caracteres[i]
+    if (c === '\\' && i + 1 < caracteres.length) { i += 1; corps += litteral(caracteres[i]); continue }
+    corps += c === '%' ? '.*' : c === '_' ? '.' : litteral(c)
+  }
   const expression = new RegExp(`^${corps}$`, casse ? 's' : 'is')
   return (ligne) => typeof ligne[colonne] === 'string' && expression.test(ligne[colonne] as string)
 }
