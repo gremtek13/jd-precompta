@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { anneeEtMoisEcoules } from '../lib/format'
-import DossiersList from './DossiersList'
+import DossiersList, { PRIORITES_SANS_DOSSIER } from './DossiersList'
 
 // « Une recherche filtre l'affichage, jamais un total » — la règle que cet écran violait, et dans le
 // sens le plus dangereux du dépôt : elle ne fabriquait pas une alerte, elle en EFFAÇAIT une.
@@ -416,5 +416,24 @@ describe('DossiersList — l’exercice précédent encore réclamé', () => {
     expect(valeurTuile('À régler')).toBe('2')
     expect(valeurTuile('À jour')).toBe('1')
     expect(screen.getAllByText(`11 relevé(s) ${ANNEE - 1} manquant(s)`).length).toBeGreaterThan(0)
+  })
+})
+
+// LE CABINET NEUF (02/12/2026) : son premier jour, aucun dossier. Le tableau de bord disait « Tous les dossiers sont à jour —
+// Rien à traiter — beau travail. » : vrai de zéro dossier, mais un vide affirmé comme un état atteint, au chef qui n'a encore
+// rien créé. La liste lue en entier et vide dit qu'il n'y a pas encore de dossier, et où en créer un.
+describe('DossiersList — un cabinet sans aucun dossier', () => {
+  beforeEach(() => { faux.parTable = { dossiers: [] } })
+
+  it('ne dit pas « tous à jour » ni « beau travail » : il dit qu’aucun dossier n’est encore suivi', async () => {
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+    expect(await screen.findByText(PRIORITES_SANS_DOSSIER)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Tous les dossiers sont à jour|beau travail/)
+  })
+
+  it('dès un dossier, la phrase du cabinet sans dossier ne se dit plus', async () => {
+    faux.parTable = { dossiers: [dossier('alpha', 'Alpha Santé')] }
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+    expect(screen.queryByText(PRIORITES_SANS_DOSSIER)).toBeNull()
   })
 })

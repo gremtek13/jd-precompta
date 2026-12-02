@@ -27,13 +27,16 @@ const faux = vi.hoisted(() => ({
   // Les réponses des appels suivants, une par appel, dans l'ordre (23Q2Q2-Q1 : le premier refuse avec son marqueur, le
   // second répond) : fabriquées à l'appel, chacune avec son corps neuf — un corps ne se lit qu'une fois.
   suite: [] as (() => { data: unknown; error: unknown })[],
+  // Les membres que la lecture de `cabinet_admins` rend (vide par défaut).
+  membres: [] as unknown[],
 }))
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
     // Les trois lectures de l'écran — membres, dossiers, affectations — rendent un cabinet sans personne d'autre, lu en
     // entier : rien de ce que ce test garde n'en dépend.
-    from: () => {
+    from: (table: string) => {
+      const lignes = table === 'cabinet_admins' ? faux.membres : []
       const chaine: Record<string, unknown> = {}
       Object.assign(chaine, {
         select: () => chaine,
@@ -41,7 +44,7 @@ vi.mock('../lib/supabase', () => ({
         order: () => chaine,
         range: () => chaine,
         then: (suite: (r: { data: unknown[]; error: null; count: number }) => unknown) =>
-          Promise.resolve({ data: [], error: null, count: 0 }).then(suite),
+          Promise.resolve({ data: lignes, error: null, count: lignes.length }).then(suite),
       })
       return chaine
     },
@@ -70,6 +73,7 @@ beforeEach(() => {
   faux.reponse = { ok: true }
   faux.erreur = null
   faux.suite = []
+  faux.membres = []
 })
 
 // Une porte laissée par un test qui échoue ne doit pas faire échouer les suivants.
@@ -474,5 +478,17 @@ describe('EquipePage — l’entrée dans l’équipe d’un client de ce cabine
       corpsDuMembre('nouvelle@example.test', MOT_DE_PASSE, 'comptable_en_chef', false),
     ])
     expect(avis()).toEqual(["nouvelle@example.test a rejoint l'équipe : communique-lui le mot de passe que tu as saisi."])
+  })
+})
+
+// LE CABINET NEUF (02/12/2026) : le premier écran d'un chef neuf est son équipe, où il est seul. Sa ligne le marquait « (toi) » —
+// le tutoiement de l'espace client, dans un écran du cabinet, qui vouvoie partout ailleurs.
+describe('EquipePage — la ligne du compte connecté, aux mots du cabinet', () => {
+  it('le chef seul dans son équipe : son adresse, marquée « (vous) », jamais « (toi) »', async () => {
+    faux.membres = [{ user_id: 'u1', cabinet_id: 'cab1', role: 'comptable_en_chef', email: 'chef@cabinet-fictif.fr', created_at: '2026-12-02T08:00:00Z' }]
+    await act(async () => { render(<EquipePage />) })
+    const cellule = await screen.findByText(/chef@cabinet-fictif\.fr/)
+    expect(cellule.textContent).toBe('chef@cabinet-fictif.fr (vous)')
+    expect(document.body.textContent).not.toMatch(/\(toi\)/)
   })
 })

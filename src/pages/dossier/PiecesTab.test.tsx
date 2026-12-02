@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { AnneeProvider } from '../../context/AnneeContext'
 import { EmplacementPanneauDroit, FournisseurPanneauDroit } from '../../components/PanneauDroit'
 import PiecesTab from './PiecesTab'
+import { ModulesFournis } from '../../context/ModulesOuverts'
+import { TOUS_LES_MODULES } from '../../lib/modulesDuCabinet'
 import type { Piece, PieceCommentaire } from '../../lib/types'
 import type { Predicat } from '../../test/filtresPostgrest'
 import { AVERTISSEMENT_PAIEMENT_DEFAIT } from '../../lib/controles'
@@ -513,6 +515,32 @@ describe('PiecesTab — les factures reçues de la plateforme du client', () => 
     expect(screen.getByText('Fenêtre de l’adresse — espace cabinet, dossier dossier-de-test')).toBeTruthy()
     await act(async () => { screen.getByRole('button', { name: 'Fermer (double)' }).click() })
     expect(screen.queryByText(/Fenêtre de l’adresse/)).toBeNull()
+  })
+
+  // LE CABINET AU SOCLE SEUL (NEUF, 02/12/2026) : la plateforme agréée, la plateforme du client et l'adresse de réception sont le
+  // module « Facture électronique » (conception 56, § 1.3, E) ; Justificatifs les offrait toujours, et leurs Edge Functions refusent
+  // en 403 un module fermé (OPT5). Sans le module, ni les trois boutons ni leurs fenêtres ; avec lui seul ouvert, les trois.
+  it('sans le module « Facture électronique », ni « Facture électronique », ni « Plateforme du client », ni « Adresse de réception »', async () => {
+    poser([piece()])
+    const montrer = (ouverts: typeof TOUS_LES_MODULES) => render(
+      <ModulesFournis etat={{ etat: 'lus', ouverts }}>
+        <FournisseurPanneauDroit>
+          <AnneeProvider defaut="toutes">
+            <PiecesTab dossierId="dossier-de-test" dossierSiret="12345678200010" ventesParLesFactures={false} />
+          </AnneeProvider>
+          <EmplacementPanneauDroit />
+        </FournisseurPanneauDroit>
+      </ModulesFournis>,
+    )
+    const boutons = () => screen.getAllByRole('button').map((b) => b.textContent ?? '')
+      .filter((t) => /Facture électronique|Plateforme du client|Adresse de réception/.test(t))
+    const premier = montrer([])
+    await screen.findByText('FOURNISSEUR')
+    expect(boutons()).toEqual([])
+    premier.unmount()
+    montrer(['facture_electronique'])
+    await screen.findByText('FOURNISSEUR')
+    expect(boutons()).toEqual(['🔌 Facture électronique', 'Plateforme du client', 'Adresse de réception'])
   })
 
   it('une facture importée par la fenêtre paraît dans la liste : l’onglet la relit', async () => {

@@ -32,6 +32,8 @@ import { useGardePanneau, usePanneauDroit } from '../../lib/panneauDroit'
 import AjouterDocumentsModal from './AjouterDocumentsModal'
 import ImportDossierModal from './ImportDossierModal'
 import SuperPdpModal from './SuperPdpModal'
+import { useModulesOuverts } from '../../context/ModulesOuverts'
+import { estOuvert } from '../../lib/modulesDuCabinet'
 import PlateformeClientModal from './PlateformeClientModal'
 import AdresseReceptionModal from './AdresseReceptionModal'
 import CategoriserTiersModal from './CategoriserTiersModal'
@@ -145,6 +147,10 @@ export default function PiecesTab({
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [ajoutOuvert, setAjoutOuvert] = useState(false)
   const [importDossierOuvert, setImportDossierOuvert] = useState(false)
+  // La plateforme agréée, la plateforme du client et l'adresse de réception sont le module « Facture électronique » (conception
+  // 56, § 1.3, E) : fermé (un cabinet au socle seul), ni leurs boutons ni leurs fenêtres — leurs Edge Functions refuseraient
+  // en 403 (OPT5). NEUF, 02/12/2026.
+  const factureElectroniqueOuverte = estOuvert('facture_electronique', useModulesOuverts().ouverts)
   const [superPdpOpen, setSuperPdpOpen] = useState(false)
   const [plateformeOuverte, setPlateformeOuverte] = useState(false)
   const [adresseOuverte, setAdresseOuverte] = useState(false)
@@ -1259,6 +1265,7 @@ export default function PiecesTab({
               </button>
             </>
           )}
+          {factureElectroniqueOuverte && (<>
           <button className="btn btn-outline btn-sm" onClick={() => setSuperPdpOpen(true)}>🔌 Facture électronique</button>
           <button
             className="btn btn-outline btn-sm"
@@ -1274,6 +1281,7 @@ export default function PiecesTab({
           >
             Adresse de réception
           </button>
+          </>)}
           <button className="btn btn-outline btn-sm" onClick={() => setImportDossierOuvert(true)} title="Pour importer une arborescence de dossiers depuis ton ordinateur, avec sous-dossiers automatiques">
             📁 Importer un dossier complet
           </button>
@@ -1441,11 +1449,11 @@ export default function PiecesTab({
         />
       )}
 
-      {superPdpOpen && (
+      {factureElectroniqueOuverte && superPdpOpen && (
         <SuperPdpModal espace="cabinet" dossierId={dossierId} onClose={() => setSuperPdpOpen(false)} onImported={load} />
       )}
 
-      {plateformeOuverte && (
+      {factureElectroniqueOuverte && plateformeOuverte && (
         <PlateformeClientModal
           espace="cabinet"
           dossierId={dossierId}
@@ -1456,7 +1464,7 @@ export default function PiecesTab({
         />
       )}
 
-      {adresseOuverte && (
+      {factureElectroniqueOuverte && adresseOuverte && (
         <AdresseReceptionModal espace="cabinet" dossierId={dossierId} onClose={() => setAdresseOuverte(false)} />
       )}
 

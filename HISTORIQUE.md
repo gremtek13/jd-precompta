@@ -57107,3 +57107,17 @@ rang en tête. Script régénéré (640 848 octets, `e45b18f8…`), preuve juste
 PieceRef en double ; contrôleur : 0 faute sur les trois FEC et l'export ACD (23 justificatifs, un pour un) ; la 2035, l'écart connu
 d'EXPDEMO-Q2. **Le contrôleur** : dans un journal, une PieceRef ne porte qu'une PieceDate (A47 A-1, I) ; les montants ne se jugent
 pas (une pièce payée en plusieurs règlements) ; deux pièces confondues d'un même jour lui échappent. Défaut planté, mutation mordue.
+
+### 02/12/2026 — LE CABINET NEUF : LA RELECTURE ADVERSE DU PREMIER JOUR
+
+Avant de montrer l'application à un autre cabinet (janvier 2027), le parcours d'un cabinet NEUF rejoué. **En base** (copie de la
+réplique à 277, `supabase/essais/cabinetNeuf.sql`, 18 étapes) : le cabinet créé comme `create-cabinet` le fait n'a aucune option (le
+socle) ; son chef ne lit rien de l'autre cabinet sur 125 tables et vues ; les 147 fonctions `security definer` exécutables, appelées sur
+le dossier, le cabinet et les objets de l'autre, refusent toutes en 42501 avant toute lecture, ou rendent faux, nul ou ce qui est au chef ;
+l'amorçage est juste (cabinet posé par le déclencheur, plan du catalogue, aucun modèle appliqué, catégories communes seules, ni passage
+dans l'autre cabinet, ni plafonds réglés, affectation d'un comptable d'ailleurs inerte), la tenue refusée. Quatre mutations mordent. Un
+défaut : le seau public `cabinet-logos` se LISTE par tout rôle, `anon` compris (policy sans `to`), et donne l'identifiant de chaque
+cabinet → NEUF-Q1, l'étape EN ATTENTE. **À l'écran** (banc, levier `banc-cabinet-neuf`, `socle` ou `vide`) : aucune erreur, aucun
+débordement ; corrigés, chacun prouvé rouge avant — l'avis du RIB offrait « Aller aux factures » sans le module « Facturation », les
+trois boutons de la facture électronique de Justificatifs restaient sans leur module, le tableau de bord sans dossier disait « Tous les
+dossiers sont à jour — beau travail », et l'équipe et le point des saisies de caisse tutoyaient le cabinet. En questions : NEUF-Q1 à Q4.
