@@ -61,7 +61,9 @@ const ATTENDUES = {
   etatsDesVentes: '07fc39503233f4f5dcb9603c3fb1f5b2adf7a409ae94cd35d5f82a615efaa937',
   etatsDesVentesAEcrire: 'a4a35fab5ea391d739d7d48aeb9f7d25b82e3419f9fb19e97bb435f92f8766d2',
   etatsDesVentesAReecrire: '7b9840c13e4e5ca4bfd04feb893a9438d5a7b6754cacf411e0d424aa3168fc5b',
-  pisteAudit: '629321b5415bedec0a78effe734048514430fe6b6fe347deddc433ed6fc197a5',
+  // Relevée de nouveau le 02/12/2026 : EXPDEMO-Q3 (A) fait dire à une pièce sans empreinte SHA-256 (celles du banc n'en ont pas)
+  // « sans empreinte, référence <PieceRef> ». Cette mention retirée du rendu, l'empreinte d'avant revient à l'octet (629321b5…).
+  pisteAudit: '88ff2989f61aa5c68289dcb9c4dd5f888c8dc8adc76b83df544af20303ea5bd8',
   // Relevée de nouveau le 27/11/2026 : BOR6T-Q2 (309aae1f) a ajouté le point `bordereaux-deposes`, à zéro sans recherche, à la
   // liste de tous les points. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (393a216b…) : rien d'autre n'a changé.
   // Et le 28/11/2026 : chaque point qui mène à Pièces ou à Banque porte l'exercice de ses éléments (`exercice`). `exerciceDesDates`
