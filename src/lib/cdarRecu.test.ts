@@ -302,6 +302,18 @@ describe('le rattachement à une facture du dossier : l’identité de G1.42', (
       .toEqual({ factureId: 'avoir-3' })
   })
 
+  // Relecture FE2 (02/12/2026) : une facture d'acompte se transmet en 386, son avoir en 503 (factureCii.ts, G1.01), et le
+  // statut « Encaissée » d'un acompte porte 386 (`typeDeLaFactureCdar`) ; le rattachement les reconnaît à la marque lue.
+  it('une facture d’acompte (386) et l’avoir d’un acompte (503) se rattachent sous leur type', () => {
+    expect(rattacher({ typeObjet: '386' }, factureRecue({ acompte: true }))).toEqual({ factureId: 'facture-42' })
+    expect(rattacher({ typeObjet: null }, factureRecue({ acompte: true }))).toEqual({ factureId: 'facture-42' })
+    expect(rattacher({ reference: 'A2027-0003', typeObjet: '503' },
+      factureRecue({ id: 'avoir-3', numero: 'A2027-0003', type: 'avoir', origine_acompte: true }))).toEqual({ factureId: 'avoir-3' })
+    // La marque d'une facture ne décide pas du type d'un avoir, ni l'inverse.
+    expect(rattacher({ reference: 'A2027-0003', typeObjet: '381' },
+      factureRecue({ id: 'avoir-3', numero: 'A2027-0003', type: 'avoir', acompte: true, origine_acompte: false }))).toEqual({ factureId: 'avoir-3' })
+  })
+
   it('chaque statut du tableau 8 se rattache ; un autre code non', () => {
     for (const code of CODES_STATUT_RECU) expect(rattacher({ code }), code).toEqual({ factureId: 'facture-42' })
     for (const code of ['199', '214', '501', '601', '250']) expect(rattacher({ code }), code).toMatchObject({ ecart: 'statut_inconnu' })
@@ -325,6 +337,12 @@ describe('le rattachement à une facture du dossier : l’identité de G1.42', (
     ['un avoir pour une facture', { typeObjet: '381' }, factureRecue(), SIREN_VENDEUR_RECU, 'incoherent', /type 381/],
     ['une facture pour un avoir', { reference: 'A2027-0003' }, factureRecue({ numero: 'A2027-0003', type: 'avoir' }), SIREN_VENDEUR_RECU, 'incoherent', /un avoir \(381\)/],
     ['une autofacture', { typeObjet: '389' }, factureRecue(), SIREN_VENDEUR_RECU, 'incoherent', /type 389/],
+    ['un acompte pour une facture', { typeObjet: '386' }, factureRecue(), SIREN_VENDEUR_RECU, 'incoherent', /type 386 : F2027-0042 est une facture \(380\)/],
+    ['une facture pour un acompte', { typeObjet: '380' }, factureRecue({ acompte: true }), SIREN_VENDEUR_RECU, 'incoherent', /une facture d’acompte \(386\)/],
+    ['l’avoir d’un acompte pour un avoir', { reference: 'A2027-0003', typeObjet: '503' }, factureRecue({ numero: 'A2027-0003', type: 'avoir' }), SIREN_VENDEUR_RECU, 'incoherent', /un avoir \(381\)/],
+    ['un avoir pour l’avoir d’un acompte', { reference: 'A2027-0003', typeObjet: '381' }, factureRecue({ numero: 'A2027-0003', type: 'avoir', origine_acompte: true }), SIREN_VENDEUR_RECU, 'incoherent', /\(503\)/],
+    ['un type dit, la marque d’acompte pas lue', { typeObjet: '380' }, factureRecue({ acompte: null }), SIREN_VENDEUR_RECU, 'incoherent', /marque d’acompte de F2027-0042.*n’est pas lue/],
+    ['un type dit, la marque de la facture corrigée pas lue', { reference: 'A2027-0003', typeObjet: '381' }, factureRecue({ numero: 'A2027-0003', type: 'avoir', origine_acompte: null }), SIREN_VENDEUR_RECU, 'incoherent', /n’est pas lue/],
   ]
   it.each(ecarts)('%s ne se rattache pas', (_, o, facture, sirenDuDossier, ecart, raison) => {
     const r = rattacher(o, facture as ReturnType<typeof factureRecue>, sirenDuDossier)

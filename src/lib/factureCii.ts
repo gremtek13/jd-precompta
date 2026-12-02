@@ -521,13 +521,13 @@ export function refusEmission(d: DonneesCii): string[] {
 
   // Le vendeur.
   const sirenVendeur = sirenDe(v.siret)
-  if (!v.nom?.trim()) refus.push('Le nom du dossier manque à la facture.')
+  if (videAlEcriture(v.nom)) refus.push('Le nom du dossier manque à la facture.')
   if (!sirenValide(sirenVendeur)) refus.push('Le SIRET du dossier, figé sur la facture, ne donne pas un SIREN valide (neuf chiffres et leur clé).')
   if (!v.adresse?.trim()) refus.push('L’adresse du dossier manque à la facture.')
 
   // Le client.
   if (versEntreprise) {
-    if (!f.tiers_nom.trim()) refus.push('Le nom du client manque.')
+    if (videAlEcriture(f.tiers_nom)) refus.push('Le nom du client manque.')
     if (!sirenValide(f.tiers_siren)) refus.push('Le SIREN du client manque ou ne passe pas sa clé de contrôle.')
     if (!f.tiers_adresse?.trim()) refus.push('L’adresse du client manque.')
     const siret = f.tiers_siret?.replace(/\s/g, '') ?? null
@@ -556,7 +556,7 @@ export function refusEmission(d: DonneesCii): string[] {
   const motifs = new Set<string>()
   triees.forEach((l, i) => {
     const n = i + 1
-    if (!l.designation.trim()) refus.push(`Ligne ${n} : sa désignation manque.`)
+    if (videAlEcriture(l.designation)) refus.push(`Ligne ${n} : sa désignation manque.`)
     if (decimal(l.quantite, 4) == null) refus.push(`Ligne ${n} : la quantité ne s’écrit pas avec quatre décimales au plus.`)
     if (decimal(Math.abs(l.prix_unitaire_ht), 6) == null) refus.push(`Ligne ${n} : le prix ne s’écrit pas avec six décimales au plus.`)
     if (!TAUX_ADMIS.includes(l.taux_tva)) {
@@ -697,9 +697,10 @@ interface Noeud {
 }
 
 // Les caractères que XML 1.0 n'admet pas sont retirés, les autres échappés.
+const HORS_DE_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu
 function echapper(t: string): string {
   return t
-    .replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '')
+    .replace(HORS_DE_XML, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -707,6 +708,9 @@ function echapper(t: string): string {
 }
 
 const uneLigne = (t: string) => t.replace(/\s+/g, ' ').trim()
+// Un texte que l'écriture viderait — des blancs et des caractères qu'`echapper` retire (un caractère de commande collé d'un
+// PDF, une moitié de paire de substitution) — : son élément partirait vide (BR-25, BR-6, BR-7). Relecture FE2.
+const videAlEcriture = (t: string | null | undefined) => uneLigne((t ?? '').replace(HORS_DE_XML, '')) === ''
 
 function el(nom: string, contenu: string | (Noeud | null)[], attributs?: Record<string, string>): Noeud {
   return typeof contenu === 'string' ? { nom, attributs, texte: contenu } : { nom, attributs, enfants: contenu }
