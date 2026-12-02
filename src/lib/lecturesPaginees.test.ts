@@ -130,7 +130,12 @@ interface LectureTrouvee { fichier: string; table: string; extrait: string }
 // RACCOURCIR le corps, ce qui est le sens sûr : un corps trop court se signale, un corps trop long
 // se tait.
 export function lecturesNonPagineesDe(fichier: string, source: string): LectureTrouvee[] {
-  const departs = [...source.matchAll(/\.from\('([a-z_]+)'\)/g)]
+  // Le départ accepte toute forme du nom de table (contrôle des gardiens du 02/12/2026 : `.from(TABLE)`, une
+  // constante, et `.from("pieces")` passaient sans être examinés) ; un nom qui n'est pas un littéral se compte sous
+  // son expression. `storage.from(` est un seau, jamais une table.
+  const departs = [...source.matchAll(
+    /(?<!(?:storage|Array|Buffer)\s*)\.from\(\s*(?:'([a-z_]+)'|"([a-z_]+)"|`([a-z_]+)`|([A-Za-z_$][\w$.]*))\s*\)/g,
+  )].map((m) => Object.assign(m, { 1: m[1] ?? m[2] ?? m[3] ?? m[4] }))
   const trouves: LectureTrouvee[] = []
   for (const [i, depart] of departs.entries()) {
     const debut = depart.index + depart[0].length
@@ -140,7 +145,15 @@ export function lecturesNonPagineesDe(fichier: string, source: string): LectureT
     // couper là ferait passer la lecture pour une écriture faute d'y voir son `.select(`.
     const coupure = reste.search(/;|\n\s*(?:const|let|return|if|await|\})/)
     const corps = coupure === -1 ? reste : reste.slice(0, coupure)
-    if (!corps.includes('.select(')) continue                       // écriture, pas lecture
+    if (!corps.includes('.select(')) {
+      // Ni lecture ni écriture visibles : la chaîne est coupée (`const q = supabase.from('t')`, puis `q.select(…)`
+      // plus loin). Une forme non reconnue se SIGNALE, jamais ne passe pour une écriture (contrôle des gardiens du
+      // 02/12/2026 : une lecture nue par une requête nommée passait).
+      if (!/\.(?:insert|update|upsert|delete)\(/.test(corps)) {
+        trouves.push({ fichier, table: `${depart[1]} (chaîne coupée)`, extrait: corps.split(/\s+/).join(' ').slice(0, 90) })
+      }
+      continue
+    }
     if (corps.includes('count:')) continue                          // paginée et déclarée
     if (corps.includes('.single()') || corps.includes('.maybeSingle()')) continue  // une ligne
     if (/\.limit\(\s*\d+\s*\)/.test(corps)) continue                // plafond VOULU et écrit
@@ -203,6 +216,25 @@ describe('plafond PostgREST — aucune collection lue sans compte annoncé', () 
     ].join('\n')
     expect(lecturesNonPagineesDe('synthetique.ts', source).map((l) => l.table))
       .toEqual(['cotisations_declarees'])
+  })
+
+  it('voit une lecture nue dont la table est une constante ou entre guillemets doubles', () => {
+    const source = [
+      "const TABLE = 'pieces'",
+      'const r = await supabase.from(TABLE).select(\'id\').eq(\'dossier_id\', d)',
+      'const s = await supabase.from("vehicules").select(\'id\').eq(\'dossier_id\', d)',
+      "const t = await supabase.storage.from(seau).list(chemin)",
+    ].join('\n')
+    expect(lecturesNonPagineesDe('synthetique.ts', source).map((l) => l.table)).toEqual(['TABLE', 'vehicules'])
+  })
+
+  it('signale une chaîne coupée, qui ne montre ni lecture ni écriture', () => {
+    const source = [
+      "const q = supabase.from('pieces')",
+      "const r = await q.select('id').eq('dossier_id', d)",
+      'const octets = Uint8Array.from(liste)',
+    ].join('\n')
+    expect(lecturesNonPagineesDe('synthetique.ts', source).map((l) => l.table)).toEqual(['pieces (chaîne coupée)'])
   })
 
   // Et le symétrique : il ne doit pas crier au loup sur une lecture correcte, sinon on ajouterait
