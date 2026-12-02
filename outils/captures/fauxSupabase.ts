@@ -2529,6 +2529,8 @@ const TABLES: Record<string, Ligne[]> = {
   paiements_assurance_maladie_mouvements: [
     { id: 'aam1', dossier_id: 'd1', paiement_id: 'pam1', ligne_bancaire_id: 'l8', associe_par: 'u-banc', associe_le: '2026-10-02T09:05:00Z' },
   ],
+  // La trace des journées remplacées (NOE4R-Q2) : vide au départ, écrite par `remplacer_journees_assurance_maladie` sous le levier.
+  remplacements_assurance_maladie: [],
   revision_seuils: REVUE_D9.seuils,
   revision_explications: REVUE_D9.explications,
   references_annuelles: REVUE_D9.reperes,
@@ -3403,19 +3405,58 @@ function rpcDesGestes(nom: string, args?: Ligne): { data: unknown; error: null }
         && (p.regime ?? null) === (e.regime ?? null) && (p.caisse ?? null) === (e.caisse ?? null) && p.part === e.part
         && (p.organisme_complementaire ?? null) === (e.organisme_complementaire ?? null)
       const paiements = imp.paiements ?? []
-      const dates = paiements.map((e) => String(e.date_journee_comptable)).sort()
+      // La période d'un import est celle de ses seuls paiements INSÉRÉS (NOE4R-Q1 (A)) : une journée passée, déjà en base aux
+      // mêmes chiffres, ne l'étend pas.
+      const inseres = paiements.filter((e) => !deja.some((p) => meme(p, e)))
+      const dates = inseres.map((e) => String(e.date_journee_comptable)).sort()
       const importLigne = {
         id: idDuBanc(), dossier_id: args.p_dossier_id, periode_du: dates[0] ?? null, periode_au: dates[dates.length - 1] ?? null,
         nombre_de_rejets: Number(imp.rejets?.nombre ?? 0), montant_rejete_centimes: Number(imp.rejets?.montant_centimes ?? 0),
         importe_par: session.user.id, importe_le: new Date().toISOString(),
       }
       TABLES.imports_assurance_maladie = [...(TABLES.imports_assurance_maladie ?? []), importLigne]
-      TABLES.paiements_assurance_maladie = [...deja, ...paiements.filter((e) => !deja.some((p) => meme(p, e))).map((e) => ligneNeuve('paiements_assurance_maladie', {
+      TABLES.paiements_assurance_maladie = [...deja, ...inseres.map((e) => ligneNeuve('paiements_assurance_maladie', {
         dossier_id: args.p_dossier_id, import_id: importLigne.id, date_journee_comptable: e.date_journee_comptable, regime: e.regime ?? null,
         caisse: e.caisse ?? null, organisme_complementaire: e.organisme_complementaire ?? null, part: e.part,
         montant_centimes: e.montant_centimes, regularisations_centimes: e.regularisations_centimes ?? 0, nombre_de_factures: e.nombre_de_factures,
       }))]
       data = importLigne
+      break
+    }
+    // Le retrait d'un import (ses paiements avec lui) et le remplacement d'une journée (NOE4R-Q2) : l'EFFET seul, d'après le texte
+    // exporté — les paiements en base de même clé et d'autres chiffres retirés et tracés, puis l'import comme ci-dessus. Ni la
+    // version lue (`p_paiements_lus`), ni une journée associée, ni un exercice validé ne se jugent ici : la base seule les refuse.
+    case 'retirer_import_assurance_maladie': {
+      const avant = (TABLES.paiements_assurance_maladie ?? []).length
+      TABLES.paiements_assurance_maladie = (TABLES.paiements_assurance_maladie ?? []).filter((p) => p.import_id !== args.p_import_id)
+      TABLES.imports_assurance_maladie = (TABLES.imports_assurance_maladie ?? []).filter((i) => i.id !== args.p_import_id)
+      data = avant - (TABLES.paiements_assurance_maladie ?? []).length
+      break
+    }
+    case 'remplacer_journees_assurance_maladie': {
+      const imp = (args.p_import ?? {}) as { paiements?: Ligne[] }
+      const cle = (p: Ligne) => [p.date_journee_comptable, p.regime ?? null, p.caisse ?? null, p.part, p.organisme_complementaire ?? null].join('|')
+      const fichier = new Map((imp.paiements ?? []).map((e) => [cle(e), e]))
+      const differe = (p: Ligne, e: Ligne) => p.montant_centimes !== e.montant_centimes
+        || (p.regularisations_centimes ?? 0) !== (e.regularisations_centimes ?? 0) || p.nombre_de_factures !== e.nombre_de_factures
+      const remplaces = (TABLES.paiements_assurance_maladie ?? []).filter((p) => p.dossier_id === args.p_dossier_id
+        && fichier.has(cle(p)) && differe(p, fichier.get(cle(p)) as Ligne))
+      TABLES.paiements_assurance_maladie = (TABLES.paiements_assurance_maladie ?? []).filter((p) => !remplaces.includes(p))
+      const resultat = rpcDesGestes('importer_paiements_assurance_maladie', { p_dossier_id: args.p_dossier_id, p_import: args.p_import })
+      JOURNAL_DES_ECRITURES.pop()
+      const importId = (resultat?.data as Ligne | null)?.id
+      TABLES.remplacements_assurance_maladie = [...(TABLES.remplacements_assurance_maladie ?? []), ...remplaces.map((p) => {
+        const e = fichier.get(cle(p)) as Ligne
+        return ligneNeuve('remplacements_assurance_maladie', {
+          dossier_id: args.p_dossier_id, import_id: importId, ancien_import_id: p.import_id, date_journee_comptable: p.date_journee_comptable,
+          regime: p.regime ?? null, caisse: p.caisse ?? null, organisme_complementaire: p.organisme_complementaire ?? null, part: p.part,
+          ancien_montant_centimes: p.montant_centimes, ancien_regularisations_centimes: p.regularisations_centimes ?? 0,
+          ancien_nombre_de_factures: p.nombre_de_factures, nouveau_montant_centimes: e.montant_centimes,
+          nouveau_regularisations_centimes: e.regularisations_centimes ?? 0, nouveau_nombre_de_factures: e.nombre_de_factures,
+          remplace_par: session.user.id, remplace_le: new Date().toISOString(),
+        })
+      })]
+      data = resultat?.data ?? null
       break
     }
     case 'associer_paiements_assurance_maladie': {

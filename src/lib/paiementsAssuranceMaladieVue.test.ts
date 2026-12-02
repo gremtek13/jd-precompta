@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { motsDuCabinet } from './espaceVentes'
 import type { ImportAEnvoyer, LectureDesPaiements } from './paiementsAssuranceMaladie'
+import { organismeDuFactureDit } from './factureAssuranceMaladieVue'
 import {
   PRESENTATION_AU_CLIENT, SANS_LA_CASE_BANQUE, VIDE_DIT, confirmationDeLImport, confirmationDuRetrait, ecartsDits, genreDit,
   organismeDit, organismeDuPaiementDit, phraseApresLImport, refusDeLaTailleDesPaiements, reglageChoisi, reglageVide, rejetsDits,
@@ -49,10 +50,16 @@ describe('les mots de l’aperçu', () => {
 
   it('l’organisme et les rejets : un non-dit n’est jamais zéro', () => {
     expect(organismeDit(null, null)).toBe('non dit')
-    expect(organismeDit(1, 691)).toBe('régime 1, caisse 691')
+    expect(organismeDit(1, 691)).toBe('CPAM (régime 01), caisse 691')
+    // Sous la forme du facturé (relecture du 02/12/2026) : un régime hors de la liste fermée par son code, la caisse sur trois
+    // chiffres, un code seul sans l'autre.
+    expect(organismeDit(42, 7)).toBe('régime 42, caisse 007')
+    expect(organismeDit(2, null)).toBe('MSA (régime 02)')
+    expect(organismeDit(null, 751)).toBe('caisse 751')
+    expect(organismeDit(1, 751)).toBe(organismeDuFactureDit({ part: 'obligatoire', regime: 1, caisse: 751, organisme_complementaire: null }))
     // L'organisme complémentaire, dit quand il l'est (la migration amendée le 19/11/2026).
-    expect(organismeDuPaiementDit({ regime: 1, caisse: 691, organisme_complementaire: null })).toBe('régime 1, caisse 691')
-    expect(organismeDuPaiementDit({ regime: 1, caisse: 691, organisme_complementaire: 1234567890 })).toBe('régime 1, caisse 691, organisme complémentaire 1234567890')
+    expect(organismeDuPaiementDit({ regime: 1, caisse: 691, organisme_complementaire: null })).toBe('CPAM (régime 01), caisse 691')
+    expect(organismeDuPaiementDit({ regime: 1, caisse: 691, organisme_complementaire: 1234567890 })).toBe('CPAM (régime 01), caisse 691, organisme complémentaire 1234567890')
     expect(organismeDuPaiementDit({ regime: null, caisse: null, organisme_complementaire: 1234567890 })).toBe('organisme complémentaire 1234567890')
     expect(organismeDuPaiementDit({ regime: null, caisse: null, organisme_complementaire: null })).toBe('non dit')
     expect(rejetsDits(null)).toBe('les rejets ne sont pas dits par le fichier')
@@ -120,7 +127,10 @@ describe('la confirmation et la phrase d’après l’import', () => {
     const importLu = { id: 'i1', dossier_id: 'd1', periode_du: '2026-11-02', periode_au: '2026-11-03', nombre_de_rejets: null, montant_rejete_centimes: null, importe_par: 'u1', importe_le: '2026-11-16T10:00:00Z' }
     const lus = [{ id: 'p1', dossier_id: 'd1', import_id: 'i1', ...imp.paiements[0] }, { id: 'p2', dossier_id: 'd1', import_id: 'autre', ...imp.paiements[1] }]
     const texte = confirmationDuRetrait(importLu, lus, 'client', 0)
-    expect(texte).toMatch(/^Retirer l’import des journées du 02\/11\/2026 au 03\/11\/2026 : 1 paiement, 45,50\s€ au total, part avec lui\./)
+    expect(texte).toMatch(/^Retirer l’import des journées comptables du 02\/11\/2026 au 03\/11\/2026 : 1 paiement, 45,50\s€ au total, part avec lui\./)
+    // Une seule journée, au singulier (relecture à l'écran du 02/12/2026).
+    expect(confirmationDuRetrait({ ...importLu, periode_au: '2026-11-02' }, lus, 'cabinet', 0))
+      .toMatch(/^Retirer l’import de la journée comptable du 02\/11\/2026 : /)
     expect(texte).not.toContain('remplacé')
     // NOE4R-Q2 : un import qui a remplacé des paiements d'un import antérieur le dit — ils ne reviennent pas.
     expect(confirmationDuRetrait(importLu, lus, 'client', 2)).toContain('Il avait remplacé 2 paiements d’un import antérieur : ils ne reviendront pas')

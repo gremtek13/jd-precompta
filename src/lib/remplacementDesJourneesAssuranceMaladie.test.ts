@@ -190,8 +190,18 @@ describe('les mots de l’écran', () => {
     ])
   })
 
+  it('une seule journée, un seul paiement : au singulier (relecture à l’écran du 02/12/2026)', () => {
+    expect(presentationDuRemplacement(1, 'client')).toContain('une journée comptable déjà importée avec d’autres chiffres. Tu peux la remplacer : pour elle, ')
+    expect(presentationDuRemplacement(1, 'cabinet')).toContain('Elle peut être remplacée : pour elle, ')
+    expect(presentationDuRemplacement(2, 'cabinet')).toContain('Elles peuvent être remplacées : pour chacune, ')
+    expect(presentationDuRemplacement(2, 'client')).toContain('Tu peux les remplacer : pour chacune, ')
+    expect(retraitDUnImportQuiARemplaceDit(1, 'client')).toMatch(/réimporte ton ancien fichier pour le retrouver\.$/)
+    expect(retraitDUnImportQuiARemplaceDit(1, 'cabinet')).toMatch(/l’ancien fichier se réimporte pour le retrouver\.$/)
+    expect(retraitDUnImportQuiARemplaceDit(3, 'cabinet')).toMatch(/pour les retrouver\.$/)
+  })
+
   it('les phrases du client ne portent aucun mot du cabinet', () => {
-    const textes = [presentationDuRemplacement(2, 'client'), confirmationDuRemplacement(r, 'client'),
+    const textes = [presentationDuRemplacement(1, 'client'), presentationDuRemplacement(2, 'client'), confirmationDuRemplacement(r, 'client'),
       refusDeLaJourneeAssocieeDit('2026-11-02', 'client'), retraitDUnImportQuiARemplaceDit(2, 'client')]
     for (const t of textes) expect(motsDuCabinet(t)).toEqual([])
   })

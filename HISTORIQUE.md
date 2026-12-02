@@ -57256,3 +57256,18 @@ rejouer par un scanner seulement après la réponse.
   impossible », le motif en `title` de cette ligne (`Widget`, `infobulleDuSousTitre`) et de la phrase, jamais dedans
   (`phraseDeLaLectureRatee` rend `{ phrase, technique }` par `scinderLeMotif`) ; au cabinet, la phrase d'hier ; visite au banc.
 - Relevé sans changement : neuf lectures de la base, côté cabinet, rendent le message brut à la place de la phrase (PRAT3-Q1).
+
+### 02/12/2026 — UN DOSSIER DE SANTÉ FICTIF RELU À L'ÉCRAN, DE L'IMPORT DES PAIEMENTS AUX ATTENTIONS DE NOE6
+
+(Agent dev, au banc `outils/captures/`, des jetons pour toute donnée.) Côté cabinet et « Ma banque », à 1440 et 390 px : un fichier à
+deux parts, deux régimes, un rejet, une régularisation et une part en attente ; l'aperçu avant le clic, le même fichier (« rien de neuf »,
+sans geste), une journée remplacée, une journée associée refusée, l'association depuis la fiche et en lot, la catégorie habituelle,
+« Défaire », le facturé (BOR4) avec un PDF qui n'est pas un bordereau et le même lot deux fois, puis la Vue d'ensemble et la Révision.
+Aucun débordement, aucun nom, aucun geste sur une lecture partielle. **Le bouton d'un point de NOE6 ouvrait Banque sur « Non
+rapprochés »**, où le crédit cité (classé en recette, ou associé puis ignoré) ne se voit pas : le détail nomme désormais le filtre de ses
+crédits (le leur, sinon « Tous », `nomDuFiltreDesStatuts`), et la Révision le suit comme la Vue d'ensemble (VUE-Q3). L'organisme d'un
+paiement se dit comme celui du facturé (« CPAM (régime 01), caisse 751 », non plus « régime 1 ») ; quatre phrases au singulier ou
+au pluriel faux ; la catégorie habituelle déjà choisie se dit au lieu d'un bouton grisé ; une seule journée se dit « le … ». Le faux
+gagne le retrait et le remplacement, la période d'un import sur ses seuls paiements insérés ; deux gestes neufs. Limites : le faux ne
+rend que des effets — le lot de bordereaux déjà importé (HMAC) n'est refusé qu'en base, sans mot avant le clic (SANTE-Q1), et
+l'association incohérente ne se produit pas par l'écran ; un vrai bordereau reste à éprouver.

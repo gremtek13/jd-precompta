@@ -10,22 +10,35 @@ import type { StatutLigneBancaire } from './types'
 //
 // Un module PUR.
 
-/** Les filtres de l'onglet Banque, tels que ses boutons les nomment (BanqueTab.tsx). */
-const FILTRES_NOMMES: Readonly<Record<string, StatutLigneBancaire>> = {
+/** Un filtre de l'onglet Banque : un statut du mouvement, ou « Tous ». */
+export type FiltreDeBanque = StatutLigneBancaire | 'toutes'
+
+/** Les filtres de l'onglet Banque, tels que ses boutons les nomment (BanqueTab.tsx). « Tous » depuis la relecture du
+ *  02/12/2026 : un point qui cite des crédits de statuts différents (l'un classé, l'autre ignoré) ne les montre que sous lui. */
+const FILTRES_NOMMES: Readonly<Record<string, FiltreDeBanque>> = {
   'Non rapprochés': 'non_rapprochee',
   Rapprochés: 'rapprochee',
   Ignorés: 'ignoree',
+  Tous: 'toutes',
+}
+
+/** Le nom qu'un point écrit pour le filtre de ces statuts : le statut commun, sinon « Tous » (aucun mouvement : « Tous »). */
+export function nomDuFiltreDesStatuts(statuts: readonly (StatutLigneBancaire | undefined)[]): string {
+  const distincts = new Set(statuts)
+  const seul = distincts.size === 1 ? [...distincts][0] : undefined
+  if (seul === undefined) return 'Tous'
+  return Object.entries(FILTRES_NOMMES).find(([, f]) => f === seul)?.[0] ?? 'Tous'
 }
 
 /** Le filtre que le détail d'un point désigne dans Banque, ou nul : un nom inconnu ne se devine pas. */
-export function filtreDeBanqueDuDetail(detail: string | undefined): StatutLigneBancaire | null {
+export function filtreDeBanqueDuDetail(detail: string | undefined): FiltreDeBanque | null {
   const trouve = detail?.match(/Dans Banque, filtre « ([^»]+) »/)
   return trouve ? FILTRES_NOMMES[trouve[1]] ?? null : null
 }
 
 export interface FiltreDeBanqueDemande {
   readonly dossierId: string
-  readonly filtre: StatutLigneBancaire
+  readonly filtre: FiltreDeBanque
 }
 
 /** La demande, si elle vise ce dossier ; nulle sinon. */

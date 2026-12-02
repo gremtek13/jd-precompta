@@ -7531,4 +7531,26 @@ describe('BanqueTab — le filtre demandé par un point de la Vue d’ensemble',
     expect(screen.queryByText('Rapproché sans justificatif')).toBeNull()
     expect(pris).not.toHaveBeenCalled()
   })
+
+  // Relecture à l'écran du 02/12/2026 : un point qui cite un crédit classé et un crédit ignoré nomme « Tous ».
+  it('« Tous » : les deux statuts se montrent d’emblée', async () => {
+    reinitialiser()
+    faux.lignes = [
+      ligneDeTest({ id: 'l1', statut: 'rapprochee', piece_id: null, cotisation_id: null }),
+      ligneDeTest({ id: 'l2', statut: 'ignoree', piece_id: null, cotisation_id: null, libelle: 'VIR FICTIF IGNORE' }),
+    ]
+    const pris = vi.fn()
+    render(
+      <FournisseurPanneauDroit>
+        <ContexteDossier annee="toutes" valides={[]}>
+          <BanqueTab dossierId="dossier-de-test" modele={TRESORERIE} assujettiTva={false} ventesParLesFactures={false} statutTva="redevable" codeNaf="86.90D"
+            filtreDemande={{ dossierId: 'dossier-de-test', filtre: 'toutes' }} onFiltreDemandePris={pris} />
+        </ContexteDossier>
+        <EmplacementPanneauDroit />
+      </FournisseurPanneauDroit>,
+    )
+    await screen.findByText('Rapproché sans justificatif')
+    expect(screen.getAllByText('VIR FICTIF IGNORE').length).toBeGreaterThan(0)
+    expect(pris).toHaveBeenCalled()
+  })
 })

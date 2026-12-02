@@ -3,7 +3,7 @@ import { EntetePanneau } from '../../components/PanneauDroit'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import { AssociationDansLaFiche } from '../../components/AssociationsAssuranceMaladie'
 import {
-  BOUTON_CATEGORIE_HABITUELLE, categorieHabituelleDite, type CategorieHabituelle,
+  BOUTON_CATEGORIE_HABITUELLE, CATEGORIE_HABITUELLE_DEJA_CHOISIE, categorieHabituelleDite, type CategorieHabituelle,
 } from '../../lib/categorieHabituelleAssuranceMaladie'
 import type { AssuranceMaladieDeLaFiche } from '../../lib/associationsAssuranceMaladieVue'
 import type { GroupeAAssocier } from '../../lib/rapprochementAssuranceMaladie'
@@ -2022,15 +2022,20 @@ export default function FicheMouvement({
             {assuranceMaladie.categorieHabituelle && (
               <div className="carte-rapprochement">
                 <p style={{ margin: 0 }}>{categorieHabituelleDite(assuranceMaladie.categorieHabituelle)}</p>
-                <div className="fiche-mouvement-boutons">
-                  <button
-                    type="button" className="btn btn-outline btn-sm"
-                    disabled={occupe || categorieChoisie === assuranceMaladie.categorieHabituelle.categorieId}
-                    onClick={() => { if (assuranceMaladie.categorieHabituelle) setCategorieChoisie(assuranceMaladie.categorieHabituelle.categorieId) }}
-                  >
-                    {BOUTON_CATEGORIE_HABITUELLE}
-                  </button>
-                </div>
+                {/* Déjà au choix (une règle l'a proposée, ou un clic) : le dire, plutôt qu'un bouton grisé sans raison (relecture à
+                    l'écran du 02/12/2026). */}
+                {categorieChoisie === assuranceMaladie.categorieHabituelle.categorieId ? (
+                  <p className="muted" style={{ margin: 0 }}>{CATEGORIE_HABITUELLE_DEJA_CHOISIE}</p>
+                ) : (
+                  <div className="fiche-mouvement-boutons">
+                    <button
+                      type="button" className="btn btn-outline btn-sm" disabled={occupe}
+                      onClick={() => { if (assuranceMaladie.categorieHabituelle) setCategorieChoisie(assuranceMaladie.categorieHabituelle.categorieId) }}
+                    >
+                      {BOUTON_CATEGORIE_HABITUELLE}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
             {choixDeCategorie('Affecter')}

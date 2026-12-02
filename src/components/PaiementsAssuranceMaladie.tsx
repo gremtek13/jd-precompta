@@ -282,7 +282,7 @@ function ListeDesImports({ espace, imports, paiements, enCours, associes, rempla
               return (
                 <tr key={i.id}>
                   <td data-libelle="Importé le">{formatDate(i.importe_le)}</td>
-                  <td data-libelle="Journées">{`du ${formatDate(i.periode_du)} au ${formatDate(i.periode_au)}`}</td>
+                  <td data-libelle="Journées">{i.periode_du === i.periode_au ? `le ${formatDate(i.periode_du)}` : `du ${formatDate(i.periode_du)} au ${formatDate(i.periode_au)}`}</td>
                   <td data-libelle="Paiements">{siens.length}</td>
                   <td data-libelle="Total">{montantDit(totalDesPaiements(siens))}</td>
                   <td data-libelle="Rejets du fichier">{rejetsDits({ nombre: i.nombre_de_rejets, montant_centimes: i.montant_rejete_centimes })}</td>

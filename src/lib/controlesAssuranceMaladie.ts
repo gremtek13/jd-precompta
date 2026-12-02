@@ -35,6 +35,7 @@ import { libelleExploitable } from './appariementBanque'
 import { natureDuCompte } from './affectationBanque'
 import { retenusParLesVentes } from './associationsAssuranceMaladieVue'
 import { ACCES_SANS_OBJET } from './auteursVentes'
+import { nomDuFiltreDesStatuts } from './filtreDeBanqueDemande'
 import { ajouterJours, formatDate } from './format'
 import type { LectureComplete } from './lectureComplete'
 import { ventesDuReleve, type LectureDesVentesDuReleve } from './mouvementsDesVentes'
@@ -47,7 +48,7 @@ import {
   type PaiementDuRapprochement,
 } from './rapprochementAssuranceMaladie'
 import { sectionAssuranceMaladie, type ImportsDeLaSection } from './sectionAssuranceMaladie'
-import type { Categorie, EcritureBrouillon, ImportAssuranceMaladie, LigneBancaire, VentilationBancaire } from './types'
+import type { Categorie, EcritureBrouillon, ImportAssuranceMaladie, LigneBancaire, StatutLigneBancaire, VentilationBancaire } from './types'
 
 /** Levé le 24/11/2026, après la relecture adverse du lot (HISTORIQUE.md, « 24/11/2026 — NOE6 RELU ET SON DRAPEAU LEVÉ »).
  *  Baissé, la Vue d'ensemble et la Révision ne liraient ni ne diraient rien des paiements de l'assurance maladie, et la piste
@@ -137,6 +138,8 @@ export interface ControlesCalcules {
   readonly associationsARevoir: readonly Extract<ControleDuRapprochement, { genre: 'association_incoherente' | 'association_contredite' }>[]
   /** Nul : les ventilations lues en partie, la confrontation se tait. */
   readonly exercicesEnEcart: readonly ConfrontationDeLExercice[] | null
+  /** Le statut de chaque mouvement du relevé : le détail d'un point nomme le filtre de Banque qui montre ses crédits. */
+  readonly statutsDuReleve: ReadonlyMap<string, StatutLigneBancaire>
 }
 
 export type ControlesDeLAssuranceMaladie =
@@ -297,7 +300,8 @@ export function controlesDeLAssuranceMaladie(e: EntreeDesControles): ControlesDe
       }))
   }
 
-  return { etat: 'calcules', creditsSansPaiement, creditsHorsDesImports, paiementsSansCredit, associationsARevoir, exercicesEnEcart }
+  const statutsDuReleve = new Map(e.releve.lignes.map((m) => [m.id, m.statut]))
+  return { etat: 'calcules', creditsSansPaiement, creditsHorsDesImports, paiementsSansCredit, associationsARevoir, exercicesEnEcart, statutsDuReleve }
 }
 
 // ── Les mots des points : des dates et des montants, jamais un libellé, jamais un nom ────────────────────────────────────
@@ -317,6 +321,13 @@ const lesDu = (n: number, singulier: string, plurielDuMot: string, genre: 'm' | 
 
 const creditDit = (c: { date: string; montantCentimes: number }) => `${formatDate(c.date)} (${montantDit(c.montantCentimes)})`
 
+// LE FILTRE DE BANQUE QUI MONTRE LES CRÉDITS CITÉS (relecture à l'écran du 02/12/2026). Le bouton d'un point ouvre Banque sur
+// le filtre que son détail nomme (VUE-Q3 (A), lib/filtreDeBanqueDemande.ts) ; sans phrase, sur « Non rapprochés ». Or un crédit
+// classé en recette sans paiement, ou associé puis ignoré, n'y est pas : le bouton ouvrait une liste qui ne le montrait pas. Le
+// filtre se tire du statut des crédits CITÉS : le leur s'ils le partagent, sinon « Tous ».
+const filtreDesCredits = (c: ControlesCalcules, ids: readonly string[]) =>
+  ` Dans Banque, filtre « ${nomDuFiltreDesStatuts(ids.map((id) => c.statutsDuReleve.get(id)))} ».`
+
 export const LIBELLE_CREDITS_SANS_PAIEMENT =
   'crédit(s) de l’assurance maladie, dans la période d’un import, qu’aucun paiement importé ne justifie'
 export const LIBELLE_CREDITS_HORS_DES_IMPORTS =
@@ -331,12 +342,14 @@ export function detailDesCreditsSansPaiement(c: ControlesCalcules): string | und
   if (c.creditsSansPaiement.length === 0) return undefined
   return `${lesDu(c.creditsSansPaiement.length, 'crédit', 'crédits')} ${enumeres(c.creditsSansPaiement.map(creditDit))}. Dans Banque, la fiche du crédit dit ce que les `
     + 'paiements importés de ces jours-là font. S’il rembourse le praticien comme assuré, c’est un virement personnel.'
+    + filtreDesCredits(c, c.creditsSansPaiement.map((x) => x.mouvementId))
 }
 
 export function detailDesCreditsHorsDesImports(c: ControlesCalcules): string | undefined {
   if (c.creditsHorsDesImports.length === 0) return undefined
   return `${lesDu(c.creditsHorsDesImports.length, 'crédit', 'crédits')} ${enumeres(c.creditsHorsDesImports.map(creditDit))}. Les paiements de ces jours-là s’importent `
     + 'dans Banque, section « Paiements de l’assurance maladie ».'
+    + filtreDesCredits(c, c.creditsHorsDesImports.map((x) => x.mouvementId))
 }
 
 export function detailDesPaiementsSansCredit(c: ControlesCalcules): string | undefined {
@@ -353,6 +366,7 @@ export function detailDesAssociationsARevoir(c: ControlesCalcules): string | und
     ? `${formatDate(a.date)} (les paiements ne font plus son montant)`
     : `${formatDate(a.date)} (${a.raison === 'ventes' ? 'classé par des encaissements de factures' : a.raison === 'personnel' ? 'classé en virement personnel' : 'écarté'})`)
   return `${lesDu(dits.length, 'crédit', 'crédits')} ${enumeres(dits)}. Dans Banque, la fiche du crédit défait l’association.`
+    + filtreDesCredits(c, c.associationsARevoir.map((x) => x.mouvementId))
 }
 
 export function detailDesExercicesEnEcart(c: ControlesCalcules): string | undefined {
@@ -369,7 +383,13 @@ export function detailDesExercicesEnEcart(c: ControlesCalcules): string | undefi
       : ''
     return `Exercice ${x.annee} (à la date du crédit) : paiements associés ${montantDit(x.paiementsAssociesCentimes)}, crédits de `
       + `l’assurance maladie classés en recette ${montantDit(x.creditsEnRecetteCentimes)}${causes.length > 0 ? ` — crédits ${causes.join(' ; ')}` : ''}.${aClasser}`
-  }).join(' ')
+  }).join(' ') + filtreDesCreditsCites(c, ecarts)
+}
+
+/** Un seul filtre pour tous les exercices (le bouton n'en lit qu'un), et rien quand aucun crédit n'est cité. */
+function filtreDesCreditsCites(c: ControlesCalcules, ecarts: readonly ConfrontationDeLExercice[]): string {
+  const ids = ecarts.flatMap((x) => [...x.associesHorsRecette, ...x.enRecetteSansPaiement, ...x.associesEnEcart].map((d) => d.mouvementId))
+  return ids.length > 0 ? filtreDesCredits(c, ids) : ''
 }
 
 /** Ce que la Vue d'ensemble et la Révision disent d'un calcul MUET (une lecture partielle ou refusée), À PART de « les données

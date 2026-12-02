@@ -37,8 +37,7 @@ import {
 import type { FicheDemandee } from '../../lib/ficheDemandee'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useAnneeSiPresente } from '../../context/AnneeContext'
-import { filtreDeBanqueDuDetail } from '../../lib/filtreDeBanqueDemande'
-import type { StatutLigneBancaire } from '../../lib/types'
+import { filtreDeBanqueDuDetail, type FiltreDeBanque } from '../../lib/filtreDeBanqueDemande'
 
 const NB_MOIS_TRESORERIE = 12
 const NB_MOIS_COLONNES = 6
@@ -77,7 +76,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
   ventesParLesFactures: boolean
   // `fiche` : la fiche à ouvrir dans l'onglet visé (BOR6T-Q2 (A), lib/ficheDemandee.ts) — un bordereau déjà déposé.
   // `filtre` : le filtre de Banque que le point désigne (VUE-Q3 (A), lib/filtreDeBanqueDemande.ts).
-  onNavigate: (tab: DossierTab, fiche?: FicheDemandee, filtre?: StatutLigneBancaire) => void
+  onNavigate: (tab: DossierTab, fiche?: FicheDemandee, filtre?: FiltreDeBanque) => void
 }) {
   const { ouverts: modulesOuverts } = useModulesOuverts()
   // L'exercice de l'en-tête, que le bouton d'un point règle sur celui de ses éléments AVANT d'ouvrir l'onglet (relecture adverse

@@ -66,3 +66,6 @@ export function categorieHabituelleDite(c: CategorieHabituelle): string {
 
 /** Le bouton qui la choisit, sans rien écrire. */
 export const BOUTON_CATEGORIE_HABITUELLE = 'Choisir cette catégorie'
+
+/** Elle est déjà au choix (une règle l'a proposée, ou le bouton) : la phrase remplace le bouton, qu'on ne grise pas sans raison. */
+export const CATEGORIE_HABITUELLE_DEJA_CHOISIE = 'Elle est déjà choisie ci-dessous : « Affecter » l’écrit.'
