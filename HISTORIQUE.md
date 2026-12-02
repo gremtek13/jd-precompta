@@ -56659,3 +56659,23 @@ webhook pendant que le premier lit encore (EDGE-Q2) ; le compte créé laissé d
 corps et la dépense dans les quinze autres, `QUI_PEUT_QUOI`, les journaux (des comptes, jamais une valeur), les gardes de copie,
 les outils de l'assistant bornés au dossier de la requête, `superpdp-sync` (l'index unique tient la course). Mineurs, non
 corrigés : la BCE appelée sans délai ni contrôle du calendrier (`2026-02-31`), `delete-cabinet` « ok » d'un cabinet inconnu.
+### 02/12/2026 — LA FACTURATION D'UN PRATICIEN, RELUE PAR L'EXÉCUTION : L'EN-TÊTE ET LES TAUX JUGÉS À LA VALIDATION (FACT2-Q1, FACT2-Q2)
+
+Relecture adverse, sur une copie de la réplique à 277 (port 54641, supprimée ensuite). Rejoués d'abord tels quels, sans
+faute : `factures`, `encaissementsFactures`, `ventesClient`, `devis`, `acomptesDesDevis`, `ecrituresVentesFacturees`,
+`ventesFacturees`, `validationDesVentesFacturees`, `exemplairesDesFactures`, `relancesDesFactures`, `envoiDesDevis`,
+`parametresFacturation`, `frontiereDesEncaissements`, `recompositionDesVentes`. Deux sessions psql qui valident à la fois
+dans la série du mandataire : la seconde attend le verrou et prend le numéro suivant (M2026-0002, M2026-0003), ni double ni
+trou. **DEUX DÉFAUTS ÉTABLIS** : `enregistrer_facture` stocke l'en-tête tel que l'appelant l'envoie (le choix d'avant
+l'espace client, « Ce qui est déjà testé en TypeScript n'est pas réécrit en SQL ») — une facture de lignes à 100 € validée
+sous un en-tête de 1 €, deux avoirs d'en-tête -0,01 € et de lignes -100 € qui passent le plafond (il lit l'en-tête) et
+créditent 200 € une facture de 100 € pour tout ce qui lit les lignes ; et une ligne à 20 % d'un dossier exonéré, que l'écran
+refuse (`refusTauxPositif`), se valide par un appel direct du client « Ventes ». Préparée, PAS appliquée :
+`montants_et_taux_a_la_validation` (un déclencheur après la garde et celle des mentions, `enregistrer_facture` intact ; les
+mots de l'écran, confrontés par `montantsEtTauxALaValidation.test.ts`, mutations mordantes). Appliquée sur la copie : quinze
+essais inchangés, mais `rls` (4 jeux d'essai), `factures` (105), `numerotationContinue` (66), `encaissementsFactures`,
+`facturesImportees` et `transmissionsEncaissements` bâtissent des factures qu'elle refuse (franchise et ligne à 20 %, en-tête
+à 0 ou TVA de 21 € pour 20) : à reprendre au collage. Vus sans défaut : le CII refuse un particulier (aucun nom de patient
+n'y part) ; le plafond d'e-mails se lit sans se réserver (choix déjà écrit). Ouvertes : une facture au total négatif, une
+facture d'une année passée ouvrant sa série en décembre de l'année suivante (FACT2-Q3, FACT2-Q4). Non joué : le validateur
+officiel EN 16931 (ses artefacts se tirent par git hors du dépôt, refusé dans ce worktree).
