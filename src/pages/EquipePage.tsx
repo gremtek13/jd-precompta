@@ -54,7 +54,8 @@ export default function EquipePage() {
   // l'appel et le focus perdu — la fenêtre ne savait le rendre à personne (le banc des fenêtres, 02/12/2026). On le rend au
   // bouton, réactivé, une fois la confirmation partie.
   const boutonCreer = useRef<HTMLButtonElement | null>(null)
-  const rendreLeFocusAuBouton = useRef(false)
+  // Un état, pas un `useRef` booléen : ce n'est pas un verrou d'exécution (verrousExecution.test.ts).
+  const [focusARendre, setFocusARendre] = useState(false)
 
   const [gestionDossiersDe, setGestionDossiersDe] = useState<CabinetAdmin | null>(null)
 
@@ -94,10 +95,10 @@ export default function EquipePage() {
 
   useEffect(() => { load() }, [monCabinetId])
   useEffect(() => {
-    if (aConfirmer !== null || !rendreLeFocusAuBouton.current) return
-    rendreLeFocusAuBouton.current = false
+    if (aConfirmer !== null || !focusARendre) return
+    setFocusARendre(false)
     boutonCreer.current?.focus()
-  }, [aConfirmer])
+  }, [aConfirmer, focusARendre])
 
   async function ajouterMembre(e: FormEvent) {
     e.preventDefault()
@@ -340,7 +341,7 @@ export default function EquipePage() {
           <ConfirmationArticle
             titre={confirmation.titre} boutonLabel={confirmation.bouton} occupe={enregistrement} refus={null} erreur={null}
             onConfirmer={() => { void confirmerLEntree() }}
-            onAnnuler={() => { rendreLeFocusAuBouton.current = true; setAConfirmer(null) }}
+            onAnnuler={() => { setFocusARendre(true); setAConfirmer(null) }}
           >
             <p>
               {confirmation.adresse.avant}<strong className="courriel">{confirmation.adresse.adresse}</strong>{confirmation.adresse.apres}
