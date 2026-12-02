@@ -50,7 +50,7 @@ const REDEVABLE: DossierCii = { statut_tva: 'redevable', article_exoneration: nu
 
 describe('FactureApercu — les mentions imprimées', () => {
   it('imprime les mentions que la facture porte', async () => {
-    render(<FactureApercu facture={validee({
+    render(<FactureApercu espace="cabinet" facture={validee({
       type_client: 'organisme_public', tiers_siren: SIREN_CLIENT, nature_operation: 'mixte', periode_debut: '2026-09-01',
       periode_fin: '2026-09-30', livraison_adresse: '3 quai des Essais', livraison_code_postal: '1000', livraison_ville: 'Bruxelles',
       livraison_pays: 'BE', option_debits: true, code_service: 'SERVICE-ACHATS', numero_engagement: 'EJ-42',
@@ -68,7 +68,7 @@ describe('FactureApercu — les mentions imprimées', () => {
   })
 
   it('une facture d’avant n’imprime aucune mention à la place de celles qu’elle n’a pas, et jamais ses notes', async () => {
-    render(<FactureApercu facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)
     await screen.findByText('Mission de conseil')
     expect(screen.queryByText(/SIREN du client|Opérations :|Période :|Adresse de livraison|Code service/)).toBeNull()
     expect(screen.queryByText(/relancer/)).toBeNull()
@@ -81,7 +81,7 @@ describe('FactureApercu — les mentions imprimées', () => {
       ['franchise', false, null], ['exonere', false, null], [null, false, null],
     ]
     for (const [statut_tva, numero_tva_attribue, attendu] of cas) {
-      render(<FactureApercu facture={validee({ emetteur_siret: SIRET_VENDEUR })}
+      render(<FactureApercu espace="cabinet" facture={validee({ emetteur_siret: SIRET_VENDEUR })}
         dossier={{ statut_tva, article_exoneration: null, numero_tva_attribue }} onClose={() => {}} />)
       await screen.findByText('Mission de conseil')
       const imprime = screen.queryByText(/^N° TVA intracommunautaire/)?.textContent ?? null
@@ -99,7 +99,7 @@ describe('FactureApercu — les mentions imprimées', () => {
 // du même poids que le bloc d'impression, doivent le précéder pour que celui-ci gagne sans `!important`.
 describe('FactureApercu — la mise en page de l’écran ne s’impose pas à l’impression', () => {
   it('la rangée des boutons, la carte et le voile ne portent aucun style en ligne', async () => {
-    render(<FactureApercu facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)
     await screen.findByText('Mission de conseil')
     const carte = document.querySelector<HTMLElement>('.facture-imprimable')!
     const actions = carte.querySelector<HTMLElement>('.facture-imprimable-actions')!
@@ -137,7 +137,7 @@ describe('FactureApercu — le taux de TVA imprimé', () => {
       { ...faux.uneLigne, id: 'l2', ordre: 1, designation: 'Livret imprimé', taux_tva: 5.5 },
       { ...faux.uneLigne, id: 'l3', ordre: 2, designation: 'Débours', taux_tva: 0 },
     ]
-    render(<FactureApercu facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)
     await screen.findByText('Livret imprimé')
     const taux = [...document.querySelectorAll('td[data-libelle="TVA"]')].map((c) => c.textContent)
     expect(taux).toEqual(['20\u00a0%', '5,5\u00a0%', '0\u00a0%'])
@@ -155,21 +155,21 @@ describe('FactureApercu — le prix unitaire, jamais arrondi en silence', () => 
   it('une facture AU CENTIME s’imprime EXACTEMENT comme avant : chaque prix unitaire est celui de `formatMoney`, au caractère près', async () => {
     const prix = [100, 85.5, 0.01, 349.9, 1234.5, 12345678.9, 0]
     faux.lignes = lignesDe(...prix)
-    render(<FactureApercu facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)
     await screen.findByText('Ligne 1')
     expect(prixUnitaires()).toEqual(prix.map((p) => formatMoney(p)))
   })
 
   it('un prix à six décimales s’imprime sans arrondi, deux décimales au moins', async () => {
     faux.lignes = lignesDe(0.123456, 1.5, 12.34567, 0.000001)
-    render(<FactureApercu facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)
     await screen.findByText('Ligne 1')
     expect(prixUnitaires().map((t) => t?.replace(/[\u00a0\u202f]/g, ' '))).toEqual(['0,123456 €', '1,50 €', '12,34567 €', '0,000001 €'])
   })
 
   it('les montants de la ligne restent au centime : le prix unitaire seul gagne des décimales', async () => {
     faux.lignes = [{ id: 'l1', facture_id: 'f1', ordre: 0, designation: 'Pièce', quantite: 1000, prix_unitaire_ht: 0.123456, taux_tva: 0 }]
-    render(<FactureApercu facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)
     await screen.findByText('Pièce')
     const ligne = document.querySelector('tbody tr')!
     expect(ligne.querySelector('td[data-libelle="Total HT"]')?.textContent).toBe(formatMoney(123.46))

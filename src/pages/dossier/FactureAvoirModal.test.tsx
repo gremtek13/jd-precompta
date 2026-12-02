@@ -73,6 +73,13 @@ vi.mock('../../lib/supabase', () => ({
   },
 }))
 
+// La lecture de ce que l'avoir d'une facture reprise demande : illisible, sous un motif de la base (PRAT-Q1, suite) ; elle ne se
+// lit que pour une facture reprise.
+vi.mock('../../lib/avoirDUneFactureRepriseLecture', () => ({
+  lireCeQueLAvoirDUneRepriseDemande: async (_dossierId: string, factureId: string) =>
+    ({ etat: 'illisible', factureId, motif: 'motif de la base' }),
+}))
+
 const factureOrigine: FactureEmise = {
   id: 'f1',
   dossier_id: 'd1',
@@ -403,5 +410,21 @@ describe('FactureAvoirModal — la mention proposée à l’avoir d’un particu
   it('une facture d’avant, sans type de client, garde aussi sa phrase', async () => {
     await monter({ origine: { ...factureOrigine, type_client: null, mentions_legales: AVEC_LA_PHRASE } })
     expect(champ().value).toBe(AVEC_LA_PHRASE)
+  })
+})
+
+// PRAT-Q1 (A), suite : la retenue de l'avoir d'une facture reprise dont la lecture est illisible — au client, le motif de la base
+// sort de la phrase pour l'infobulle ; au cabinet, la phrase entière, comme hier.
+describe('la retenue de l’avoir d’une facture reprise illisible, dite à chaque espace', () => {
+  it.each([
+    ['cabinet', true],
+    ['client', false],
+  ] as const)('%s : la phrase, le motif dedans au cabinet seul, en infobulle au client', async (espace, motifDansLaPhrase) => {
+    const bouton = await monter({ espace, origine: { ...factureOrigine, statut: 'importee' as FactureEmise['statut'], numero: 'ANC-0042' } })
+    const retenue = await screen.findByText(/ce que son avoir demande n’a pas pu être lu/)
+    expect((retenue.textContent ?? '').includes('motif de la base')).toBe(motifDansLaPhrase)
+    if (espace === 'client') expect(retenue.getAttribute('title')).toBe('motif de la base')
+    else expect(retenue.getAttribute('title')).toBeNull()
+    expect(bouton.disabled).toBe(true)
   })
 })

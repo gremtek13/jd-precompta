@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   AUCUN_RIB_CONFIRME, AVIS_SANS_FORME, FACTURE_D_AVANT, INDEMNITE_DE_RECOUVREMENT, PROVENANCE_VIDE, RETENUE_CHAINE_ROMPUE,
   RETENUE_EN_LECTURE, RETENUE_MANDATAIRE_EN_LECTURE, RETENUE_MANDATAIRE_VIDE, avisSansDenomination, mentionDuMandat, retenueMandataireIllisible, ceQueLaFactureImprime, ceQueLaValidationFigera, confirmationDesMentions, formeEtCapital,
-  jugementDesMentions, logoNonImprime, parametresEnVigueur, provenanceDeLArticle, provenanceDeLaLigneLue, provenanceQuiPart, retenueIllisible,
+  jugementDesMentions, logoNonImprime, motifDuLogoNonImprime, parametresEnVigueur, provenanceDeLArticle, provenanceDeLaLigneLue, provenanceQuiPart, retenueIllisible,
   REFUS_SANS_PENALITES, mentionDeLAvoirProposee, refusSansPenalites, sansPhraseDeRetard, serieDeQuiValide, uniteImprimee, type LectureDeLaValidation, type LectureDuMandataire, type SaisieAJuger,
 } from './mentionsFigeesVue'
 import { REFUS_DE_LA_PROVENANCE, REFUS_DE_LA_VALIDATION_FIGEE, mentionsAFiger } from './mentionsFigees'
@@ -434,11 +434,20 @@ describe('ce que l’aperçu d’une facture figée imprime, de ses seules colon
   })
 
   it('un logo qui ne rend pas son empreinte ne s’imprime pas, et l’écran dit pourquoi', () => {
-    expect(logoNonImprime({ etat: 'verifie', corps: new Blob(), type: 'image/png', taille: 1 })).toBeNull()
-    expect(logoNonImprime({ etat: 'autre_empreinte' })).toMatch(/son empreinte diffère/)
-    expect(logoNonImprime({ etat: 'absent' })).toMatch(/n’est pas \(ou plus\) rendu/)
-    expect(logoNonImprime({ etat: 'refuse', motif: 'm' })).toMatch(/\(m\)/)
-    expect(logoNonImprime({ etat: 'illisible' })).toMatch(/PNG ou JPEG/)
+    expect(logoNonImprime({ etat: 'verifie', corps: new Blob(), type: 'image/png', taille: 1 }, 'cabinet')).toBeNull()
+    expect(logoNonImprime({ etat: 'autre_empreinte' }, 'cabinet')).toMatch(/son empreinte diffère/)
+    expect(logoNonImprime({ etat: 'absent' }, 'cabinet')).toMatch(/n’est pas \(ou plus\) rendu/)
+    expect(logoNonImprime({ etat: 'refuse', motif: 'm' }, 'cabinet')).toMatch(/\(m\)/)
+    expect(logoNonImprime({ etat: 'illisible' }, 'cabinet')).toMatch(/PNG ou JPEG/)
+  })
+
+  it('au client, le motif du stockage sort de la phrase du logo refusé, et se rend à part pour l’infobulle (PRAT-Q1)', () => {
+    const refuse = { etat: 'refuse', motif: 'motif de la base' } as const
+    expect(logoNonImprime(refuse, 'client')).toBe('Le stockage n’a pas rendu le fichier du logo que la facture a figé : il ne s’imprime pas.')
+    expect(logoNonImprime(refuse, 'cabinet')).toMatch(/\(motif de la base\)/)
+    expect(motifDuLogoNonImprime(refuse)).toBe('motif de la base')
+    expect(motifDuLogoNonImprime({ etat: 'absent' })).toBeNull()
+    expect(logoNonImprime({ etat: 'absent' }, 'client')).toBe(logoNonImprime({ etat: 'absent' }, 'cabinet'))
   })
 })
 

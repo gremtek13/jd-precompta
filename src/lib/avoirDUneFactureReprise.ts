@@ -40,8 +40,9 @@ export type LectureDeLaRepriseDeLOrigine =
 export const RETENUE_REPRISE_EN_LECTURE = 'La facture est reprise de l’ancien logiciel : la date de reprise des factures du '
   + 'dossier et ses avoirs repris se lisent encore — l’avoir attend.'
 
-export function retenueRepriseIllisible(motif: string): string {
-  return `La facture est reprise de l’ancien logiciel, et ce que son avoir demande n’a pas pu être lu (${motif}) : l’avoir `
+// Le motif null : la phrase sans lui, celle du client, qui le lit en infobulle (PRAT-Q1 (A), suite du 02/12/2026).
+export function retenueRepriseIllisible(motif: string | null): string {
+  return `La facture est reprise de l’ancien logiciel, et ce que son avoir demande n’a pas pu être lu${motif === null ? '' : ` (${motif})`} : l’avoir `
     + 'ne se crée pas sur ce qu’on ne sait pas. Réessaie.'
 }
 
@@ -55,6 +56,23 @@ export function retenueDeLaReprise(origine: OrigineDeLAvoir, lecture: LectureDeL
   if (!estUneFactureReprise(origine)) return null
   if (lecture === null || lecture.factureId !== origine.id) return RETENUE_REPRISE_EN_LECTURE
   return lecture.etat === 'illisible' ? retenueRepriseIllisible(lecture.motif) : null
+}
+
+/**
+ * La retenue de la reprise telle que l'écran la DIT à qui regarde : au cabinet la phrase entière, motif compris ; au client,
+ * le motif de la base hors de la phrase, rendu à part pour l'infobulle (PRAT-Q1 (A)). Null quand rien ne retient.
+ */
+export function retenueDeLaRepriseDite(
+  origine: OrigineDeLAvoir,
+  lecture: LectureDeLaRepriseDeLOrigine | null,
+  espace: 'cabinet' | 'client',
+): { texte: string; motif: string | null } | null {
+  const retenue = retenueDeLaReprise(origine, lecture)
+  if (retenue === null) return null
+  if (espace === 'client' && lecture !== null && lecture.etat === 'illisible' && lecture.factureId === origine.id) {
+    return { texte: retenueRepriseIllisible(null), motif: lecture.motif }
+  }
+  return { texte: retenue, motif: null }
 }
 
 const [MIXTE, AVANT_LA_REPRISE] = REFUS_AVOIR_D_UNE_REPRISE

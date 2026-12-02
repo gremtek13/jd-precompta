@@ -899,6 +899,7 @@ export default function FacturesTab(props: Props) {
         <FactureApercu
           facture={apercu}
           dossier={{ statut_tva: statutTva, article_exoneration: articleExoneration, numero_tva_attribue: numeroTvaAttribue }}
+          espace={espace}
           onClose={() => setApercu(null)}
         />
       )}

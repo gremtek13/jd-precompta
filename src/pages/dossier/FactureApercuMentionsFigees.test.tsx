@@ -21,6 +21,8 @@ import type { DossierCii } from '../../lib/factureCii'
 const faux = vi.hoisted(() => ({
   lignes: [] as Record<string, unknown>[],
   seau: new Map<string, Blob>(),
+  // Un chemin dont le stockage REFUSE le téléchargement (un autre refus qu'« introuvable ») : le motif de la base.
+  refus: new Map<string, string>(),
   telechargements: [] as string[],
   urls: [] as string[],
   revoquees: [] as string[],
@@ -60,6 +62,8 @@ vi.mock('../../lib/supabase', () => ({
         return {
           download: async (chemin: string) => {
             faux.telechargements.push(chemin)
+            const refus = faux.refus.get(chemin)
+            if (refus !== undefined) return { data: null, error: { status: 403, message: refus } }
             const fichier = faux.seau.get(chemin)
             return fichier ? { data: fichier, error: null } : { data: null, error: { status: 404, message: 'Object not found' } }
           },
@@ -77,6 +81,7 @@ const LIGNE = { id: 'l1', facture_id: 'f1', ordre: 0, designation: 'Séance d’
 beforeEach(() => {
   faux.lignes = [LIGNE]
   faux.seau = new Map()
+  faux.refus = new Map()
   faux.telechargements = []
   faux.urls = []
   faux.revoquees = []
@@ -99,7 +104,7 @@ const lisible = (t: string) => t.replace(/[  ]/g, ' ')
 
 describe('l’aperçu d’une facture figée n’imprime que ses colonnes figées', () => {
   it('le nom légal, l’identité, le numéro de TVA écrit par la base — même sous un dossier qui a changé depuis', async () => {
-    render(<FactureApercu facture={factureFigee({ forme_juridique: '5710', capital: 1000, rcs_ville: 'Lyon', mentions_identite: 'Capital variable', denomination_imprimee: 'Essai SAS' })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ forme_juridique: '5710', capital: 1000, rcs_ville: 'Lyon', mentions_identite: 'Capital variable', denomination_imprimee: 'Essai SAS' })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     const p = papier()
     expect(p).toContain('Essai SAS')
@@ -113,13 +118,13 @@ describe('l’aperçu d’une facture figée n’imprime que ses colonnes figée
   })
 
   it('un numéro de TVA que la facture n’a pas figé ne s’imprime pas, même sous un dossier redevable aujourd’hui', async () => {
-    render(<FactureApercu facture={factureFigee({ numero_tva_imprime: null })} dossier={{ statut_tva: 'redevable', article_exoneration: null, numero_tva_attribue: false }} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ numero_tva_imprime: null })} dossier={{ statut_tva: 'redevable', article_exoneration: null, numero_tva_attribue: false }} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     expect(papier()).not.toMatch(/N° TVA intracommunautaire/)
   })
 
   it('les conditions de paiement d’un professionnel, l’indemnité, le RIB figé, les mentions complémentaires, le pied de page', async () => {
-    render(<FactureApercu facture={factureFigee()} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee()} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     const p = papier()
     for (const attendu of [
@@ -132,7 +137,7 @@ describe('l’aperçu d’une facture figée n’imprime que ses colonnes figée
   })
 
   it('à un particulier : ni escompte, ni pénalités, ni indemnité ; le RIB et le moyen préféré, si', async () => {
-    render(<FactureApercu facture={factureFigee({ type_client: 'non_assujetti' })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ type_client: 'non_assujetti' })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     const p = papier()
     expect(p).not.toContain('Pénalités de retard')
@@ -144,14 +149,14 @@ describe('l’aperçu d’une facture figée n’imprime que ses colonnes figée
   })
 
   it('sans RIB figé, aucun RIB — même si le dossier en a un aujourd’hui (rien n’est relu)', async () => {
-    render(<FactureApercu facture={factureFigee({ iban_imprime: null, bic_imprime: null, titulaire_imprime: null, rib_parametres_id: null })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ iban_imprime: null, bic_imprime: null, titulaire_imprime: null, rib_parametres_id: null })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     expect(papier()).not.toMatch(/IBAN|Coordonnées bancaires/)
   })
 
   it('l’unité et la référence de chaque ligne', async () => {
     faux.lignes = [LIGNE, { ...LIGNE, id: 'l2', ordre: 1, designation: 'Forfait', unite: null, reference: null }]
-    render(<FactureApercu facture={factureFigee()} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee()} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
     await screen.findByText('Forfait')
     expect(screen.getByRole('columnheader', { name: 'Unité' })).toBeTruthy()
     expect(Array.from(document.querySelectorAll('td[data-libelle="Unité"]')).map((c) => c.textContent)).toEqual(['heure', ''])
@@ -159,14 +164,14 @@ describe('l’aperçu d’une facture figée n’imprime que ses colonnes figée
   })
 
   it('le numéro d’engagement s’imprime pour tout acheteur, sous « Bon de commande » hors d’un organisme public (A7B-Q3)', async () => {
-    render(<FactureApercu facture={factureFigee({ type_client: 'assujetti', numero_engagement: 'BC-42' })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ type_client: 'assujetti', numero_engagement: 'BC-42' })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     expect(papier()).toContain('Bon de commande : BC-42')
     expect(papier()).not.toContain('Numéro d’engagement')
   })
 
   it('aucun avis à l’écran pour une facture figée sans logo', async () => {
-    render(<FactureApercu facture={factureFigee()} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee()} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     expect(document.querySelector('.facture-imprimable-avis')).toBeNull()
   })
@@ -180,7 +185,7 @@ describe('le mandat de facturation s’imprime sous l’identité de l’émette
   const dossier = DOSSIER_CHANGE
 
   it('une facture validée par le cabinet : la mention, juste sous l’identité de l’émetteur et avant le client', async () => {
-    render(<FactureApercu facture={factureFigee({ mandataire_nom: 'Cabinet Fictif' })} dossier={dossier} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ mandataire_nom: 'Cabinet Fictif' })} dossier={dossier} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     const p = papier()
     expect(p).toContain(MENTION)
@@ -192,31 +197,31 @@ describe('le mandat de facturation s’imprime sous l’identité de l’émette
   })
 
   it('le nom légal est celui que l’aperçu imprime pour l’émetteur : la dénomination figée, sinon le nom de la facture', async () => {
-    render(<FactureApercu facture={factureFigee({ mandataire_nom: 'Cabinet Fictif', denomination_imprimee: null })} dossier={dossier} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ mandataire_nom: 'Cabinet Fictif', denomination_imprimee: null })} dossier={dossier} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     expect(papier()).toContain('Facture établie par Cabinet Fictif au nom et pour le compte de Nom interne du dossier')
   })
 
   it('un avoir : « Avoir établi par … »', async () => {
-    render(<FactureApercu facture={factureFigee({ type: 'avoir', numero: 'A2027-0001', mandataire_nom: 'Cabinet Fictif' })} dossier={dossier} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ type: 'avoir', numero: 'A2027-0001', mandataire_nom: 'Cabinet Fictif' })} dossier={dossier} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     expect(papier()).toContain('Avoir établi par Cabinet Fictif au nom et pour le compte de Camille Essai EI')
     expect(papier()).not.toContain('Facture établie par')
   })
 
   it('sans mandataire figé (le client « Ventes » a validé) : rien', async () => {
-    render(<FactureApercu facture={factureFigee({ mandataire_nom: null })} dossier={dossier} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ mandataire_nom: null })} dossier={dossier} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     expect(papier()).not.toMatch(/établie? par|au nom et pour le compte/)
   })
 
   it('une facture d’avant A7 s’imprime comme hier, même si sa colonne porte un nom ; le drapeau baissé aussi', async () => {
-    render(<FactureApercu facture={factureFigee({ mentions_figees: false, mandataire_nom: 'Cabinet Fictif' })} dossier={dossier} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ mentions_figees: false, mandataire_nom: 'Cabinet Fictif' })} dossier={dossier} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     expect(papier()).not.toMatch(/établie? par|au nom et pour le compte/)
     cleanup()
     faux.figees = false
-    render(<FactureApercu facture={factureFigee({ mandataire_nom: 'Cabinet Fictif' })} dossier={dossier} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ mandataire_nom: 'Cabinet Fictif' })} dossier={dossier} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     expect(papier()).not.toMatch(/établie? par|au nom et pour le compte/)
   })
@@ -227,7 +232,7 @@ describe('le client établi hors de France : ses colonnes figées et la mention 
 
   it('drapeau levé, une facture figée imprime le pays, le numéro de TVA du client et la mention de son régime', async () => {
     faux.international = true
-    render(<FactureApercu facture={factureFigee(AUTOLIQUIDEE)} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee(AUTOLIQUIDEE)} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     const p = papier()
     expect(p).toContain('Pays : DE')
@@ -237,7 +242,7 @@ describe('le client établi hors de France : ses colonnes figées et la mention 
 
   it('drapeau baissé, la même facture s’imprime comme hier ; levé, une facture d’avant et une facture sans ces colonnes aussi', async () => {
     const hier = (f: Parameters<typeof factureFigee>[0]) => {
-      render(<FactureApercu facture={factureFigee(f)} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+      render(<FactureApercu espace="cabinet" facture={factureFigee(f)} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
       return screen.findByText('Séance d’essai').then(() => { const p = papier(); cleanup(); return p })
     }
     const sansRien = await hier({ type_client: 'etranger' })
@@ -258,7 +263,7 @@ describe('le logo figé, vérifié à son empreinte figée avant toute image', (
     const empreinte = await empreinteDe(octets)
     const chemin = `d1/logos/${empreinte}.png`
     faux.seau.set(chemin, new Blob([octets]))
-    render(<FactureApercu facture={factureFigee({ logo_chemin: chemin, logo_sha256: empreinte })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ logo_chemin: chemin, logo_sha256: empreinte })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
     const image = await screen.findByAltText('Logo') as HTMLImageElement
     expect(image.getAttribute('src')).toBe('blob:logo-1')
     expect(document.querySelector('.facture-imprimable-avis')).toBeNull()
@@ -271,7 +276,7 @@ describe('le logo figé, vérifié à son empreinte figée avant toute image', (
     const chemin = `d1/logos/${empreinteFigee}.png`
     // Le fichier sous ce nom n'est pas celui que la facture a figé.
     faux.seau.set(chemin, new Blob([logoDe(2)]))
-    render(<FactureApercu facture={factureFigee({ logo_chemin: chemin, logo_sha256: empreinteFigee })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ logo_chemin: chemin, logo_sha256: empreinteFigee })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
     await waitFor(() => expect(texte()).toMatch(/n’est pas le logo que la facture a figé \(son empreinte diffère\) : il ne s’imprime pas/))
     expect(screen.queryByAltText('Logo')).toBeNull()
     expect(faux.urls).toEqual([])
@@ -279,9 +284,25 @@ describe('le logo figé, vérifié à son empreinte figée avant toute image', (
     expect(papier()).not.toMatch(/empreinte/)
   })
 
+  // PRAT-Q1 (A), suite : au client, le motif du stockage sort de la phrase pour l'infobulle ; au cabinet, rien ne change.
+  it.each([
+    ['cabinet', true],
+    ['client', false],
+  ] as const)('un fichier que le stockage refuse (%s) : la phrase, le motif dedans au cabinet seul, en infobulle', async (espace, motifDansLaPhrase) => {
+    const empreinte = await empreinteDe(logoDe(4))
+    const chemin = `d1/logos/${empreinte}.png`
+    faux.refus.set(chemin, 'permission denied for bucket ventes')
+    render(<FactureApercu espace={espace} facture={factureFigee({ logo_chemin: chemin, logo_sha256: empreinte })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    await waitFor(() => expect(texte()).toMatch(/Le stockage n’a pas rendu le fichier du logo que la facture a figé/))
+    const avis = [...document.querySelectorAll('.facture-imprimable-avis p')].find((p) => /fichier du logo/.test(p.textContent ?? ''))!
+    expect((avis.textContent ?? '').includes('permission denied')).toBe(motifDansLaPhrase)
+    expect(avis.getAttribute('title')).toMatch(/permission denied for bucket ventes/)
+    expect(screen.queryByAltText('Logo')).toBeNull()
+  })
+
   it('un fichier absent du stockage : rien ne s’affiche, et l’écran le dit', async () => {
     const empreinte = await empreinteDe(logoDe(3))
-    render(<FactureApercu facture={factureFigee({ logo_chemin: `d1/logos/${empreinte}.png`, logo_sha256: empreinte })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ logo_chemin: `d1/logos/${empreinte}.png`, logo_sha256: empreinte })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
     await waitFor(() => expect(texte()).toMatch(/n’est pas \(ou plus\) rendu par le stockage/))
     expect(screen.queryByAltText('Logo')).toBeNull()
   })
@@ -290,7 +311,7 @@ describe('le logo figé, vérifié à son empreinte figée avant toute image', (
 describe('une facture d’avant s’imprime comme hier, et l’écran — jamais le papier — le dit', () => {
   it('le nom qu’elle porte, le numéro de TVA du jour, sans conditions ni RIB ; l’avis de l’écran', async () => {
     const dAvant = factureFigee({ mentions_figees: false, denomination_imprimee: null, numero_tva_imprime: null, iban_imprime: null, escompte: null, penalites: null, moyen_prefere: null, mentions_complementaires: null, pied_de_page: null, parametres_id: null, bic_imprime: null, titulaire_imprime: null, rib_parametres_id: null })
-    render(<FactureApercu facture={dAvant} dossier={{ statut_tva: 'redevable', article_exoneration: null, numero_tva_attribue: false }} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={dAvant} dossier={{ statut_tva: 'redevable', article_exoneration: null, numero_tva_attribue: false }} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     expect(document.querySelector('.facture-imprimable-avis')?.textContent).toContain(FACTURE_D_AVANT)
     const p = papier()
@@ -304,7 +325,7 @@ describe('une facture d’avant s’imprime comme hier, et l’écran — jamais
 describe('le drapeau baissé : tout s’imprime comme hier, même une facture figée', () => {
   it('le nom qu’elle porte, le numéro de TVA recalculé du dossier, rien de figé, aucun avis', async () => {
     faux.figees = false
-    render(<FactureApercu facture={factureFigee()} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee()} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     const p = papier()
     expect(p).toContain('Nom interne du dossier')
@@ -324,7 +345,7 @@ describe('l’impression retire l’avis de l’écran', () => {
   })
 
   it('l’avis ne porte aucun style en ligne, que l’impression ne saurait défaire', async () => {
-    render(<FactureApercu facture={factureFigee({ mentions_figees: false })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ mentions_figees: false })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
     await screen.findByText('Séance d’essai')
     expect(document.querySelector('.facture-imprimable-avis')!.getAttribute('style')).toBeNull()
   })

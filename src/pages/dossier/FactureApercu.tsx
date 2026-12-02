@@ -8,13 +8,14 @@ import type { FactureEmise, FactureLigne } from '../../lib/types'
 import { MENTIONS_FIGEES_EXPORTEES } from '../../lib/mentionsFigees'
 import { ceQueLaFactureInternationaleImprime } from '../../lib/factureInternationaleVue'
 import {
-  FACTURE_D_AVANT, LOGO_EN_LECTURE, ceQueLaFactureImprime, logoNonImprime, tauxImprime as tauxLisible, uniteImprimee,
+  FACTURE_D_AVANT, LOGO_EN_LECTURE, ceQueLaFactureImprime, logoNonImprime, motifDuLogoNonImprime, tauxImprime as tauxLisible, uniteImprimee,
 } from '../../lib/mentionsFigeesVue'
 import { lireLeLogo } from '../../lib/logoDesFacturesLecture'
 import type { LogoLu } from '../../lib/logoDesFactures'
 import { acompteSansLecture, lireLAcompteDeLaFacture } from '../../lib/acompteDeLaFactureLecture'
 import { ceQueLAcompteImprime, type LectureAcompte } from '../../lib/acompteDeLaFactureVue'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
+import type { EspaceVentes } from '../../lib/espaceVentes'
 
 // Aperçu imprimable d'une facture validée — pas de génération PDF côté serveur pour l'instant (voir
 // discussion sur la transmission via une plateforme agréée, pas encore branchée) : la boîte de
@@ -44,7 +45,10 @@ import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 // impriment leur titre et leurs références tels que `ceQueLAcompteImprime` (lib/acompteDeLaFactureVue.ts) les décide, sur
 // la lecture de lib/acompteDeLaFactureLecture.ts gardée avec la facture lue. Drapeau baissé, ou sans acompte, rien ne
 // change ; pas encore lue ou illisible, l'écran le dit et l'impression ne s'offre pas.
-export default function FactureApercu({ facture, dossier, onClose }: { facture: FactureEmise; dossier: DossierCii; onClose: () => void }) {
+// QUI REGARDE (`espace`, obligatoire) : au client, le motif de la base sort des phrases pour l'infobulle (PRAT-Q1 (A)).
+export default function FactureApercu({ facture, dossier, espace, onClose }: {
+  facture: FactureEmise; dossier: DossierCii; espace: EspaceVentes; onClose: () => void
+}) {
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
@@ -91,7 +95,8 @@ export default function FactureApercu({ facture, dossier, onClose }: { facture: 
     }
   }, [logoChemin, logoEmpreinte])
   const logoCourant = logoLu?.cle === `${logoChemin}|${logoEmpreinte}` ? logoLu : null
-  const avisLogo = logoChemin === null ? null : logoCourant === null ? LOGO_EN_LECTURE : logoNonImprime(logoCourant.lu)
+  const avisLogo = logoChemin === null ? null : logoCourant === null ? LOGO_EN_LECTURE : logoNonImprime(logoCourant.lu, espace)
+  const motifDuLogo = logoCourant === null ? null : motifDuLogoNonImprime(logoCourant.lu)
   // L'unité ne prend une colonne que sur une facture figée dont une ligne en porte une.
   // L'acompte, lu pour CETTE facture : une réponse arrivée pour une autre ne s'applique pas ; le drapeau baissé, sans lecture.
   const [acompteLu, setAcompteLu] = useState<LectureAcompte | null>(null)
@@ -158,7 +163,7 @@ export default function FactureApercu({ facture, dossier, onClose }: { facture: 
         {(dAvant || avisLogo || avisAcompte) && (
           <div className="facture-imprimable-avis" role="note">
             {dAvant && <p>{FACTURE_D_AVANT}</p>}
-            {avisLogo && <p>{avisLogo}</p>}
+            {avisLogo && <p title={motifDuLogo ?? undefined}>{avisLogo}</p>}
             {avisAcompte && <p>{avisAcompte}</p>}
           </div>
         )}
