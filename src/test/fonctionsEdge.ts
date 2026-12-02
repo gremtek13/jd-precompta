@@ -236,7 +236,7 @@ export interface ErreurFactice {
 export type Panne = { erreur: ErreurFactice; fois?: number; sauter?: number } & (
   | { table: string; operation?: Operation }
   | { rpc: string }
-  | { auth: 'getUser' | 'createUser' | 'listUsers' | 'updateUserById' | 'getUserById' }
+  | { auth: 'getUser' | 'createUser' | 'listUsers' | 'updateUserById' | 'getUserById' | 'deleteUser' }
   | { stockage: 'upload' | 'remove' | 'list' }
 )
 
@@ -1322,7 +1322,7 @@ function serviceAuthentification(monde: Monde, contexte: { cle: 'publiable' | 's
   const reponseCompte = (compte: Compte | null, erreur: ErreurFactice | null) =>
     ({ data: { user: compte ? { id: compte.id, email: compte.email, aud: 'authenticated', role: 'authenticated' } : null }, error: erreur })
   const refusAdmin = { status: 403, code: 'not_admin', message: 'User not allowed' }
-  const admin = <T>(operation: 'createUser' | 'listUsers' | 'updateUserById' | 'getUserById', faire: () => T) => {
+  const admin = <T>(operation: 'createUser' | 'listUsers' | 'updateUserById' | 'getUserById' | 'deleteUser', faire: () => T) => {
     monde.journal.push({ genre: 'comptes', operation })
     if (contexte.cle !== 'secrete') return { data: { user: null, users: [] }, error: refusAdmin }
     const panne = panneDe(monde, (p) => 'auth' in p && p.auth === operation)
@@ -1379,6 +1379,13 @@ function serviceAuthentification(monde: Monde, contexte: { cle: 'publiable' | 's
       getUserById: async (id: string) => admin('getUserById', () => {
         const compte = monde.comptes.find((c) => c.id === id) ?? null
         return compte ? reponseCompte(compte, null) : reponseCompte(null, { status: 404, code: 'user_not_found', message: 'User not found' })
+      }),
+      // Le retrait d'un compte (`DELETE /admin/users/{id}`), qui rend le compte retiré ; un identifiant inconnu, 404.
+      deleteUser: async (id: string) => admin('deleteUser', () => {
+        const indice = monde.comptes.findIndex((c) => c.id === id)
+        if (indice < 0) return reponseCompte(null, { status: 404, code: 'user_not_found', message: 'User not found' })
+        const [compte] = monde.comptes.splice(indice, 1)
+        return reponseCompte(compte, null)
       }),
     },
   }

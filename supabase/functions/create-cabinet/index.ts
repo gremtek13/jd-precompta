@@ -283,11 +283,18 @@ Deno.serve(async (req: Request) => {
     .from("cabinet_admins")
     .insert({ user_id: created.user.id, cabinet_id: cabinet.id, role: "comptable_en_chef", email })
   if (insertError) {
+    // LE COMPTE CRÉÉ PART AVEC LE CABINET (relecture adverse des seize Edge Functions, 02/12/2026). Il vient d'être créé par
+    // cet appel, confirmé, sous le mot de passe que le super-administrateur a choisi : laissé là, il restait rattaché à rien, et
+    // toute nouvelle tentative sous la même adresse se heurtait à « Un compte existe déjà ». Le compte d'abord (il n'est cité
+    // par rien, le chef n'ayant pas été écrit), puis le cabinet ; un retrait qui échoue se dit, comme celui du cabinet. Un
+    // refus d'unicité ne peut plus venir que d'une course sur ce compte neuf : il ne se dit plus « appartient déjà à un cabinet ».
+    const { error: erreurRetrait } = await admin.auth.admin.deleteUser(created.user.id)
+    if (erreurRetrait) console.error(`[create-cabinet] compte créé NON retiré après échec : ${erreurRetrait.message}`)
+    const compteReste = erreurRetrait
+      ? " (Attention : le compte créé pour cette adresse n'a pas pu être retiré — il reste sans cabinet, à retirer depuis le tableau de bord de Supabase avant de recommencer.)"
+      : ""
     const fantome = await retirerCabinet(admin, cabinet.id)
-    if (/duplicate|unique/i.test(insertError.message)) {
-      return json({ error: "Cette personne appartient déjà à un cabinet (le sien ou un autre)." + fantome }, 409)
-    }
-    return json({ error: insertError.message + fantome }, 500)
+    return json({ error: `Le comptable en chef du cabinet n'a pas pu être enregistré (${insertError.message}) : le cabinet et le compte créés par cette demande se retirent.${compteReste}${fantome}` }, 500)
   }
 
   return json({ ok: true, cabinetId: cabinet.id })
