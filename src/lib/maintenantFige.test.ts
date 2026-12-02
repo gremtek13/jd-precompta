@@ -42,6 +42,9 @@ function sources(dossier: string): string[] {
   for (const entree of readdirSync(dossier)) {
     const chemin = join(dossier, entree)
     if (statSync(chemin).isDirectory()) {
+      // `src/test/` porte les fabriques des tests, jamais servies : un contrat d'Edge Function y est un objet de
+      // fonctions qui lisent l'horloge à l'appel, pas au chargement.
+      if (chemin === join('src', 'test')) continue
       out.push(...sources(chemin))
       continue
     }
@@ -57,16 +60,32 @@ function sources(dossier: string): string[] {
 // commentaire, jamais un commentaire de fin de ligne — le code fautif serait de toute façon avant le
 // `//`, et couper là risquerait d'avaler une chaîne contenant `//`, c'est-à-dire de rendre le scanner
 // aveugle sur cette ligne (le seul sens dangereux). Voir `retraitsStockage.test.ts`.
-const DECLARATION_MODULE = /^(?:export\s+)?const\s+(\w+)\s*=\s*(.*)$/
-const LECTURE_HORLOGE = /new Date\(\s*\)|anneeEtMoisEcoules\(\)|aujourdHuiSql\(\)|premierJourDuMoisCourant\(\)/
+// La déclaration se lit ENTIÈRE, jamais sa seule première ligne (contrôle des gardiens du 02/12/2026 : une
+// constante repliée — `const ANNEE =` puis `new Date()` à la ligne — passait, comme une constante annotée
+// `const ANNEE: number = …`, `let`, et les lectures `Date.now()` et `aujourdHuiAParis()`). La suite d'une
+// déclaration de tête est faite des lignes indentées ou qui commencent par `.`, `)`, `]`, `}` ou un opérateur ;
+// un initialiseur qui est une FONCTION (flèche, `function`, `async`) ne s'exécute pas au chargement et ne compte pas.
+const DECLARATION_MODULE = /^(?:export\s+)?(?:const|let|var)\s+(\w+)\s*(?::[^=]*?)?=(?!>)\s*(.*)$/
+const LECTURE_HORLOGE =
+  /new Date\(\s*\)|Date\.now\(\s*\)|anneeEtMoisEcoules\(\)|aujourdHuiSql\(\)|aujourdHuiAParis\(\)|premierJourDuMoisCourant\(\)/
+const SUITE_DE_DECLARATION = /^(?:\s|[.)\]}?:|&+\-*/,]|$)/
+const INITIALISEUR_FONCTION = /^(?:async\b|function\b|\(|<\w)/
 
 export function constantesFigees(fichiers: { chemin: string; texte: string }[]) {
   const trouvees: { fichier: string; nom: string }[] = []
   for (const { chemin, texte } of fichiers) {
-    for (const ligne of texte.split('\n')) {
+    const lignes = texte.split('\n')
+    for (let i = 0; i < lignes.length; i++) {
+      const ligne = lignes[i]
       if (ligne.trimStart().startsWith('//')) continue
       const m = DECLARATION_MODULE.exec(ligne)
-      if (m && LECTURE_HORLOGE.test(m[2])) trouvees.push({ fichier: chemin, nom: m[1] })
+      if (!m) continue
+      let initialiseur = m[2]
+      for (let j = i + 1; j < lignes.length && lignes[j] !== '' && SUITE_DE_DECLARATION.test(lignes[j]); j++) {
+        if (!lignes[j].trimStart().startsWith('//')) initialiseur += '\n' + lignes[j]
+      }
+      if (INITIALISEUR_FONCTION.test(initialiseur.trimStart())) continue
+      if (LECTURE_HORLOGE.test(initialiseur)) trouvees.push({ fichier: chemin, nom: m[1] })
     }
   }
   return trouvees
@@ -115,6 +134,15 @@ describe('aucune valeur de « maintenant » figée au chargement d’un module',
           "const NOMS = ['a', 'b']",
           'const ANNEE_FIGEE = new Date().getFullYear()',
           'export const PAIRE_FIGEE = anneeEtMoisEcoules()',
+          'export const REPLIEE =',
+          '  new Date()',
+          '    .getFullYear()',
+          'const ANNOTEE: number = Date.now()',
+          'let JOUR_FIGE = aujourdHuiAParis()',
+          'const PARESSEUSE = () => new Date()',
+          'const DIFFEREE = async () => {',
+          '  return aujourdHuiAParis()',
+          '}',
           'function Ecran() {',
           '  const { annee } = anneeEtMoisEcoules()',
           '  return annee',
@@ -123,7 +151,7 @@ describe('aucune valeur de « maintenant » figée au chargement d’un module',
       },
     ]
     const trouvees = constantesFigees(synthetique)
-    expect(trouvees.map((t) => t.nom)).toEqual(['ANNEE_FIGEE', 'PAIRE_FIGEE'])
+    expect(trouvees.map((t) => t.nom)).toEqual(['ANNEE_FIGEE', 'PAIRE_FIGEE', 'REPLIEE', 'ANNOTEE', 'JOUR_FIGE'])
   })
 
   it('NE CRIE PAS AU LOUP sur ce qui est légitime', () => {
