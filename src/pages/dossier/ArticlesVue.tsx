@@ -4,6 +4,7 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { correspondALaRecherche } from '../../lib/recherche'
 import { formatDate, formaterPrixUnitaire } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
+import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { pourLEspace } from '../../lib/espaceVentes'
 import { ACCES_SANS_OBJET, type AccesDuDossier } from '../../lib/auteursVentes'
 import { libelleUnite, nomDansUnRefus } from '../../lib/articles'
@@ -39,7 +40,8 @@ type Props = QuiRegarde & { dossierId: string }
 
 // La lecture, gardée AVEC le dossier pour lequel elle a été faite : un autre dossier repart en chargement, et la réponse
 // tardive d'un dossier quitté ne s'affiche pas.
-type Lecture = { cle: string; lu: LectureDesArticles } | { cle: string; echec: string }
+// L'échec garde l'erreur elle-même : sa phrase dépend de l'espace, son message de la base n'est dit qu'au cabinet (PRAT4-Q1).
+type Lecture = { cle: string; lu: LectureDesArticles } | { cle: string; echec: unknown }
 
 // Une description longue ne se déroule pas dans une cellule : sa suite est dans « Modifier ».
 const DESCRIPTION_AFFICHEE_MAX = 140
@@ -73,7 +75,7 @@ export default function ArticlesVue(props: Props) {
     dossierAffiche.current = dossierId
     lireLesArticles(dossierId).then(
       (lu) => { if (!annule) setLecture({ cle: dossierId, lu }) },
-      (e: unknown) => { if (!annule) setLecture({ cle: dossierId, echec: messageErreur(e, 'les articles n’ont pas pu être lus') }) },
+      (e: unknown) => { if (!annule) setLecture({ cle: dossierId, echec: e }) },
     )
     return () => { annule = true }
   }, [dossierId])
@@ -88,7 +90,7 @@ export default function ArticlesVue(props: Props) {
     } catch (e) {
       if (!courante()) return
       if (dossierAffiche.current === dossierId) {
-        setLecture({ cle: dossierId, echec: messageErreur(e, 'les articles n’ont pas pu être lus') })
+        setLecture({ cle: dossierId, echec: e })
       }
     }
   }
@@ -118,12 +120,10 @@ export default function ArticlesVue(props: Props) {
   const courante = lecture?.cle === dossierId ? lecture : null
   if (courante == null) return <p className="muted">Chargement…</p>
   if ('echec' in courante) {
-    return (
-      <p className="error-text">
-        {espace === 'client' ? 'Tes articles ne s’affichent pas' : 'Les articles ne s’affichent pas'} : {courante.echec}. Rouvre cette vue
-        pour les relire.
-      </p>
-    )
+    const dit = motifSelonLEspace(espace, motifDeLaLecture(
+      espace === 'client' ? 'Tes articles ne s’affichent pas' : 'Les articles ne s’affichent pas', courante.echec,
+    ))
+    return <p className="error-text" title={dit.infobulle}>{dit.texte} Rouvre cette vue pour les relire.</p>
   }
 
   const { lignes: articles, complete, motif } = courante.lu

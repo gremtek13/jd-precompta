@@ -32,6 +32,8 @@ const faux = vi.hoisted(() => ({
   ecritures: [] as string[],
   rpcs: [] as string[],
   retenir: false,
+  // Une table dont la lecture lève l'objet nu de PostgREST (PRAT4-Q1).
+  leveSur: null as string | null,
   enAttente: [] as (() => void)[],
   telecharges: [] as { nom: string; contenu: string }[],
 }))
@@ -70,6 +72,7 @@ vi.mock('../../lib/supabase', async () => {
         let ecriture: string | null = null
         const partir = () => {
           if (ecriture) { faux.ecritures.push(`${table} ${ecriture}`); return { data: null, error: null } }
+          if (faux.leveSur === table) throw { message: `permission denied for table ${table}`, code: '42501' }
           faux.lectures.push(table)
           const toutes = filtrer(faux.tables[table], predicats)
           const rendu = toutes.slice(debut, Math.min(fin + 1, toutes.length, faux.muetApres[table] ?? Infinity))
@@ -197,6 +200,7 @@ beforeEach(() => {
   faux.ecritures = []
   faux.rpcs = []
   faux.retenir = false
+  faux.leveSur = null
   faux.enAttente = []
   faux.telecharges = []
 })
@@ -219,6 +223,18 @@ describe('Règlements — avant et après la lecture', () => {
     await act(async () => { faux.retenir = false; for (const r of faux.enAttente.splice(0)) r() })
     expect(await lignes()).toHaveLength(4)
     expect(screen.queryByText('Chargement…')).toBeNull()
+  })
+
+  it.each(['cabinet', 'client'] as const)('une lecture qui lève (%s) : au cabinet le message de la base, au client en infobulle seule', async (espace) => {
+    await monter(espace, true)
+    faux.leveSur = 'lignes_bancaires'
+    versLesReglements()
+    const echec = await screen.findByText(espace === 'client'
+      ? /^Tes règlements ne s’affichent pas\. Rouvre cette vue/
+      : /^Les règlements ne s’affichent pas \(permission denied for table lignes_bancaires\)\. Rouvre cette vue/)
+    expect(echec.getAttribute('title')).toBe(espace === 'client' ? 'permission denied for table lignes_bancaires' : null)
+    if (espace === 'client') expect(document.body.textContent).not.toContain('permission denied')
+    expect(screen.queryByRole('table', { name: 'Règlements' })).toBeNull()
   })
 
   it('un registre vide, lu en entier : il le dit, sans total, l’export grisé', async () => {

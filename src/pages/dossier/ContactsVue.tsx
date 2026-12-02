@@ -6,6 +6,7 @@ import { correspondALaRecherche } from '../../lib/recherche'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 import { telechargerTexte } from '../../lib/fec'
 import { messageErreur } from '../../lib/messageErreur'
+import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { pourLEspace } from '../../lib/espaceVentes'
 import { ACCES_SANS_OBJET, type AccesDuDossier } from '../../lib/auteursVentes'
 import { nomDansUnRefus } from '../../lib/articles'
@@ -63,8 +64,9 @@ type Props = QuiRegarde & {
 
 // La lecture, gardée AVEC le dossier pour lequel elle a été faite : un autre dossier repart en chargement, et la réponse
 // tardive d'un dossier quitté ne s'affiche pas.
-type Lecture = { cle: string; lu: LectureDesContacts } | { cle: string; echec: string }
-type LectureActivites = { cle: string; lu: LectureDesActivites } | { cle: string; echec: string }
+// L'échec garde l'erreur elle-même : sa phrase dépend de l'espace, son message de la base n'est dit qu'au cabinet (PRAT4-Q1).
+type Lecture = { cle: string; lu: LectureDesContacts } | { cle: string; echec: unknown }
+type LectureActivites = { cle: string; lu: LectureDesActivites } | { cle: string; echec: unknown }
 
 // La liste des clients sans activité depuis trois ans ne se dit que de lectures ENTIÈRES (les clients, leurs factures et leurs
 // devis) : une facture ou un devis qu'on n'a pas lu rendrait « sans activité » un client qui en a.
@@ -78,6 +80,10 @@ export default function ContactsVue(props: Props) {
   const commencerRelire = useDerniereLecture()
   const { dossierId, articleExoneration, espace } = props
   const dire = (texte: string) => pourLEspace(espace, texte)
+  // La lecture ratée des factures et des devis : la phrase, puis le message de la base au cabinet seul (PRAT4-Q1).
+  const activitesNonLues = (erreur: unknown) => motifSelonLEspace(espace, motifDeLaLecture(
+    espace === 'client' ? 'Tes factures et tes devis n’ont pas pu être lus' : 'Les factures et les devis n’ont pas pu être lus', erreur,
+  ))
   const acces = props.espace === 'cabinet' ? props.acces : ACCES_SANS_OBJET
   const [lecture, setLecture] = useState<Lecture | null>(null)
   const [recherche, setRecherche] = useState('')
@@ -106,7 +112,7 @@ export default function ContactsVue(props: Props) {
     dossierAffiche.current = dossierId
     lireLesContacts(dossierId).then(
       (lu) => { if (!annule) setLecture({ cle: dossierId, lu }) },
-      (e: unknown) => { if (!annule) setLecture({ cle: dossierId, echec: messageErreur(e, 'les clients n’ont pas pu être lus') }) },
+      (e: unknown) => { if (!annule) setLecture({ cle: dossierId, echec: e }) },
     )
     return () => { annule = true }
   }, [dossierId])
@@ -117,7 +123,7 @@ export default function ContactsVue(props: Props) {
     let annule = false
     lireLesActivitesDesContacts(dossierId).then(
       (lu) => { if (!annule) setActivites({ cle: dossierId, lu }) },
-      (e: unknown) => { if (!annule) setActivites({ cle: dossierId, echec: messageErreur(e, 'les factures et les devis n’ont pas pu être lus') }) },
+      (e: unknown) => { if (!annule) setActivites({ cle: dossierId, echec: e }) },
     )
     return () => { annule = true }
   }, [dossierId])
@@ -132,7 +138,7 @@ export default function ContactsVue(props: Props) {
     } catch (e) {
       if (!courante()) return
       if (dossierAffiche.current === dossierId) {
-        setLecture({ cle: dossierId, echec: messageErreur(e, 'les clients n’ont pas pu être lus') })
+        setLecture({ cle: dossierId, echec: e })
       }
     }
   }
@@ -163,12 +169,10 @@ export default function ContactsVue(props: Props) {
   const courante = lecture?.cle === dossierId ? lecture : null
   if (courante == null) return <p className="muted">Chargement…</p>
   if ('echec' in courante) {
-    return (
-      <p className="error-text">
-        {espace === 'client' ? 'Tes clients ne s’affichent pas' : 'Les clients ne s’affichent pas'} : {courante.echec}. Rouvre cette vue
-        pour les relire.
-      </p>
-    )
+    const dit = motifSelonLEspace(espace, motifDeLaLecture(
+      espace === 'client' ? 'Tes clients ne s’affichent pas' : 'Les clients ne s’affichent pas', courante.echec,
+    ))
+    return <p className="error-text" title={dit.infobulle}>{dit.texte} Rouvre cette vue pour les relire.</p>
   }
 
   const { lignes: contacts, complete, motif } = courante.lu
@@ -478,7 +482,9 @@ export default function ContactsVue(props: Props) {
           </p>
           {etatSansActivite === 'attente' && <p className="muted">Chargement…</p>}
           {etatSansActivite === 'echec' && activitesCourantes != null && 'echec' in activitesCourantes && (
-            <p className="error-text" role="alert">{activitesCourantes.echec} : la liste ne se dit pas.</p>
+            <p className="error-text" role="alert" title={activitesNonLues(activitesCourantes.echec).infobulle}>
+              {activitesNonLues(activitesCourantes.echec).texte} La liste ne se dit pas.
+            </p>
           )}
           {etatSansActivite === 'partielle' && (
             <BandeauLecturePartielle

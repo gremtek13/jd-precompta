@@ -14,7 +14,7 @@ import {
   ceQueLeChoixDeContactRemplace, choixDeContact, clientEnSaisie, confirmationDuChoixDeContact, contactDeLaProvenance,
   mentionsAvecLeClient,
 } from '../../lib/contactsFacture'
-import { messageErreur } from '../../lib/messageErreur'
+import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import type { ArticleExoneration, Contact, StatutTva } from '../../lib/types'
 import ContactChoixModal from './ContactChoixModal'
 import ConfirmationArticle from './ConfirmationArticle'
@@ -59,12 +59,17 @@ type Props = {
   onEnregistrer: (saisie: SaisieDevis, emettre: boolean, contactsDuDossier: readonly Contact[] | null) => void
 }
 
-type LectureContacts = { lu: LectureDesContacts } | { echec: string }
+// L'échec garde l'erreur elle-même : sa phrase dépend de l'espace, son message de la base n'est dit qu'au cabinet (PRAT4-Q1).
+type LectureContacts = { lu: LectureDesContacts } | { echec: unknown }
 type Remplacement = { contact: ContactNomme; remplace: string[] }
 
 export default function DevisSaisieModal(props: Props) {
   const { espace, dossierId, statutTva, cible, aujourdHui, occupe, erreur } = props
   const dire = (texte: string) => pourLEspace(espace, texte)
+  // La lecture ratée des clients : la phrase, puis le message de la base au cabinet seul (PRAT4-Q1).
+  const clientsNonLus = (erreur: unknown) => motifSelonLEspace(espace, motifDeLaLecture(
+    espace === 'client' ? 'Tes clients n’ont pas pu être lus' : 'Les clients n’ont pas pu être lus', erreur,
+  ))
   const [saisie, setSaisie] = useState(props.depart)
   const [lignes, setLignes] = useState(props.lignesDeDepart)
   // Les clés des lignes ajoutées : jamais celles des lignes lues (« l0 », « l1 »…).
@@ -86,7 +91,7 @@ export default function DevisSaisieModal(props: Props) {
     let annule = false
     lireLesContacts(dossierId).then(
       (lu) => { if (!annule) setLectureContacts({ lu }) },
-      (e: unknown) => { if (!annule) setLectureContacts({ echec: messageErreur(e, 'les clients n’ont pas pu être lus') }) },
+      (e: unknown) => { if (!annule) setLectureContacts({ echec: e }) },
     )
     return () => { annule = true }
   }, [dossierId])
@@ -156,7 +161,9 @@ export default function DevisSaisieModal(props: Props) {
               Choisir un client
             </button>
             {lectureContacts == null && <span className="muted">Clients : Chargement…</span>}
-            {lectureContacts != null && 'echec' in lectureContacts && <span className="error-text">{lectureContacts.echec}</span>}
+            {lectureContacts != null && 'echec' in lectureContacts && (
+              <span className="error-text" title={clientsNonLus(lectureContacts.echec).infobulle}>{clientsNonLus(lectureContacts.echec).texte}</span>
+            )}
             {lectureContacts != null && 'lu' in lectureContacts && !lectureContacts.lu.complete && (
               <span className="error-text">{dire('Les clients du dossier n’ont été lus qu’en partie : aucun choix n’est offert.')}</span>
             )}

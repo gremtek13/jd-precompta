@@ -3,7 +3,7 @@ import BarreRecherche from '../../components/BarreRecherche'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { correspondALaRecherche } from '../../lib/recherche'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
-import { messageErreur } from '../../lib/messageErreur'
+import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { telechargerTexte } from '../../lib/fec'
 import { pourLEspace } from '../../lib/espaceVentes'
 import { MOYENS_ENCAISSEMENT } from '../../lib/encaissementsFactures'
@@ -39,7 +39,8 @@ type Props = QuiRegarde & {
 
 // La lecture, gardée AVEC ce pour quoi elle a été faite : un autre dossier, ou un autre droit « Banque », repart en
 // chargement, et la réponse tardive d'une clé quittée ne s'affiche pas.
-type Lecture = { cle: string; lu: LectureDesReglements } | { cle: string; echec: string }
+// L'échec garde l'erreur elle-même : son message de la base n'est dit qu'au cabinet (PRAT4-Q1).
+type Lecture = { cle: string; lu: LectureDesReglements } | { cle: string; echec: unknown }
 
 const CLASSES_DECLARATION: Record<EtatDeclaration, string> = {
   declaree: 'badge-ok',
@@ -70,7 +71,7 @@ export default function ReglementsSection(props: Props) {
     let annule = false
     lireLesReglements(dossierId, gereLaBanque).then(
       (lu) => { if (!annule) setLecture({ cle, lu }) },
-      (erreur: unknown) => { if (!annule) setLecture({ cle, echec: messageErreur(erreur, 'les règlements n’ont pas pu être lus') }) },
+      (erreur: unknown) => { if (!annule) setLecture({ cle, echec: erreur }) },
     )
     return () => { annule = true }
   }, [dossierId, gereLaBanque, cle, version])
@@ -78,7 +79,10 @@ export default function ReglementsSection(props: Props) {
   const courante = lecture?.cle === cle ? lecture : null
   if (courante == null) return <p className="muted">Chargement…</p>
   if ('echec' in courante) {
-    return <p className="error-text">Les règlements ne s’affichent pas : {courante.echec}. Rouvre cette vue pour les relire.</p>
+    const dit = motifSelonLEspace(espace, motifDeLaLecture(
+      espace === 'client' ? 'Tes règlements ne s’affichent pas' : 'Les règlements ne s’affichent pas', courante.echec,
+    ))
+    return <p className="error-text" title={dit.infobulle}>{dit.texte} Rouvre cette vue pour les relire.</p>
   }
 
   // Le jour à Paris, lu au rendu : une déclaration en retard l'est au jour de la base, pas à celui de la lecture.

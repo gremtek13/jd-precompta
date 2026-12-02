@@ -10,14 +10,16 @@ import type { LectureDesContacts } from '../../lib/contactsLecture'
 // saisi qui diffère ne se remplace qu'après confirmation ; une liste partielle n'offre aucun choix ; drapeau baissé, ni
 // bouton ni lecture.
 
-const etat = vi.hoisted(() => ({ drapeau: true, lecture: null as unknown as LectureDesContacts, lus: 0 }))
+const etat = vi.hoisted(() => ({ drapeau: true, lecture: null as unknown as LectureDesContacts, lus: 0, leve: null as unknown }))
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
 vi.mock('../../lib/devis', async (original) => {
   const vrai = await original<typeof import('../../lib/devis')>()
   return { ...vrai, get DEVIS_CITENT_UN_CONTACT() { return etat.drapeau } }
 })
-vi.mock('../../lib/contactsLecture', () => ({ lireLesContacts: () => { etat.lus += 1; return Promise.resolve(etat.lecture) } }))
+vi.mock('../../lib/contactsLecture', () => ({
+  lireLesContacts: () => { etat.lus += 1; return etat.leve === null ? Promise.resolve(etat.lecture) : Promise.reject(etat.leve) },
+}))
 
 const KA = contact({ id: 'ka', nom: 'Société Choisie', adresse: '3 rue du Choix', siren: '123456782', siret: '12345678200010', email: 'compta@exemple.invalid' })
 const EMISSION: EmissionAJuger = {
@@ -25,10 +27,10 @@ const EMISSION: EmissionAJuger = {
   cabinet: true,
 }
 
-function monter(onEnregistrer = vi.fn()) {
+function monter(onEnregistrer = vi.fn(), espace: 'cabinet' | 'client' = 'cabinet') {
   render(
     <DevisSaisieModal
-      espace="cabinet" dossierId="d1" statutTva="redevable" articleExoneration={null} cible={{ nouveau: true }}
+      espace={espace} dossierId="d1" statutTva="redevable" articleExoneration={null} cible={{ nouveau: true }}
       depart={saisieDuDevis(null, { aujourdHui: '2026-11-06', statutTva: 'redevable', articleExoneration: null })}
       lignesDeDepart={[{ ...ligneDevisVide('redevable', 'l0'), designation: 'Prestation', quantite: '1', prix: '100' }]}
       aujourdHui="2026-11-06" emission={EMISSION} occupe={false} erreur={null} onClose={vi.fn()} onEnregistrer={onEnregistrer}
@@ -41,6 +43,7 @@ beforeEach(() => {
   etat.drapeau = true
   etat.lecture = { lignes: [KA], complete: true, motif: null }
   etat.lus = 0
+  etat.leve = null
 })
 
 describe('drapeau levé', () => {
@@ -85,6 +88,16 @@ describe('drapeau levé', () => {
     expect((screen.getByLabelText('Client (nom ou raison sociale)') as HTMLInputElement).value).toBe('Autre client')
     fireEvent.click(screen.getByRole('button', { name: 'Remplacer' }))
     expect((screen.getByLabelText('Client (nom ou raison sociale)') as HTMLInputElement).value).toBe('Société Choisie')
+  })
+
+  it.each(['cabinet', 'client'] as const)('une lecture qui lève (%s) : le message de la base au cabinet, en infobulle au client (PRAT4-Q1)', async (espace) => {
+    etat.leve = { message: 'permission denied for table contacts', code: '42501' }
+    monter(vi.fn(), espace)
+    const echec = await screen.findByText(espace === 'client'
+      ? /^Tes clients n’ont pas pu être lus\.$/ : /^Les clients n’ont pas pu être lus \(permission denied for table contacts\)\.$/)
+    expect(echec.getAttribute('title')).toBe(espace === 'client' ? 'permission denied for table contacts' : null)
+    if (espace === 'client') expect(document.body.textContent).not.toContain('permission denied')
+    expect((screen.getByRole('button', { name: 'Choisir un client' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('une liste lue en partie n’offre aucun choix, et le dit', async () => {

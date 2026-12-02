@@ -112,6 +112,6 @@ describe('lireLesDevis', () => {
   it('une requête qui lève ne rejette pas : l’échec se dit avec son motif', async () => {
     faux.leve = new Error('réseau rompu')
     const lu = await lireLesDevis('d1')
-    expect(lu).toEqual({ dossierId: 'd1', etat: 'echec', motif: 'réseau rompu' })
+    expect(lu).toEqual({ dossierId: 'd1', etat: 'echec', motif: 'les devis n’ont pas pu être lus (réseau rompu)' })
   })
 })

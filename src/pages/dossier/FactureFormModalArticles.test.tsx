@@ -242,7 +242,11 @@ describe.each(['cabinet', 'client'] as const)('Un article dans la facture — la
     faux.leve = true
     await monter(espace)
     saisir(0, 'designation', 'Prestation')
-    await screen.findByText(new RegExp(`^${espace === 'client' ? 'Tes articles ne se lisent pas' : 'Les articles ne se lisent pas'} : réseau coupé\\.`))
+    // PRAT4-Q1 : au cabinet la phrase puis le message de la base ; au client la phrase seule, le message en infobulle.
+    const echec = await screen.findByText(new RegExp(espace === 'client'
+      ? '^Tes articles ne se lisent pas\\. Aucun' : '^Les articles ne se lisent pas \\(réseau coupé\\)\\. Aucun'))
+    expect(echec.getAttribute('title')).toBe(espace === 'client' ? 'réseau coupé' : null)
+    if (espace === 'client') expect(document.body.textContent).not.toContain('réseau coupé')
     expect(boutonsDeLigne('Choisir un article')).toHaveLength(0)
     expect(boutonsDeLigne('Enregistrer comme article')).toHaveLength(0)
   })

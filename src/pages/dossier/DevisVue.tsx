@@ -4,6 +4,7 @@ import BarreRecherche from '../../components/BarreRecherche'
 import { correspondALaRecherche } from '../../lib/recherche'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
+import { motifDeLaLecture, motifSelonLEspace, scinderLeMotif } from '../../lib/motifAuClient'
 import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
 import {
   ACOMPTES_PREVUS, DEVIS_EXPORTES, ENVOI_DES_DEVIS_OFFERT, confirmationDeLEnvoiDuDevis, refusDeLEnvoiDuDevis,
@@ -136,12 +137,13 @@ export default function DevisVue(props: Props) {
   const acomptesCourants = acomptes?.dossierId === dossierId ? acomptes : null
   if (courante == null || (ACOMPTES_PREVUS && acomptesCourants == null)) return <p className="muted">Chargement…</p>
   if (courante.etat === 'echec') {
-    return (
-      <p className="error-text">
-        {espace === 'client' ? 'Tes devis ne s’affichent pas' : 'Les devis ne s’affichent pas'} : {courante.motif}. Rouvre cette vue
-        pour les relire.
-      </p>
-    )
+    // Le motif de la lecture (`motifDeLaLecture`) porte le message de la base dans sa parenthèse finale : repris sous la phrase de
+    // l'espace, dit au cabinet, en infobulle au client (PRAT4-Q1).
+    const dit = motifSelonLEspace(espace, motifDeLaLecture(
+      espace === 'client' ? 'Tes devis ne s’affichent pas' : 'Les devis ne s’affichent pas',
+      scinderLeMotif(courante.motif).technique ?? '',
+    ))
+    return <p className="error-text" title={dit.infobulle}>{dit.texte} Rouvre cette vue pour les relire.</p>
   }
 
   const { devis, liens, factures, complete, motif } = courante

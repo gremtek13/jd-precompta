@@ -86,7 +86,8 @@ interface LigneEdit extends ProvenanceDeLigne {
 type LigneDAcompteLue = Pick<FactureLigne, 'designation' | 'quantite' | 'prix_unitaire_ht' | 'taux_tva' | 'unite' | 'reference' | 'article_id' | 'nature'>
 
 // La lecture des articles, gardée avec le dossier pour lequel elle a été faite : lue, ou ratée avec son motif.
-type LectureArticles = { cle: string; lu: LectureDesArticles } | { cle: string; echec: string }
+// L'échec garde l'erreur elle-même : sa phrase dépend de l'espace, son message de la base n'est dit qu'au cabinet (PRAT4-Q1).
+type LectureArticles = { cle: string; lu: LectureDesArticles } | { cle: string; echec: unknown }
 
 // La fenêtre d'article ouverte, une seule à la fois : le choix, la saisie d'un article neuf tiré d'une ligne, et les deux
 // confirmations (remplacer une ligne déjà saisie, mettre l'article à ce prix).
@@ -97,7 +98,7 @@ type FenetreArticle =
   | { genre: 'prix'; cle: string }
 
 // La lecture des contacts, gardée avec le dossier pour lequel elle a été faite : lue, ou ratée avec son motif.
-type LectureContacts = { cle: string; lu: LectureDesContacts } | { cle: string; echec: string }
+type LectureContacts = { cle: string; lu: LectureDesContacts } | { cle: string; echec: unknown }
 
 // La fenêtre de client ouverte, une seule à la fois : le choix, la saisie d'un contact neuf tiré du client de la facture, et la
 // confirmation d'un remplacement (le client déjà saisi, et ce que le choix en remplace).
@@ -171,6 +172,10 @@ export default function FactureFormModal(props: Props) {
   const commencerRelireArticles = useDerniereLecture()
   const { dossierId, dossierNom, dossierSiret, dossierAdresse, statutTva, articleExoneration, numeroTvaAttribue, tvaSurDebits, reglageDesVentes, facture, facturesDeLaSerie, modelesDeNumerotation, onClose, onSaved } = props
   const { espace } = props
+  // La lecture ratée des articles ou des clients : la phrase, puis le message de la base au cabinet seul (PRAT4-Q1).
+  const lectureRatee = (quoi: 'articles' | 'clients', erreur: unknown) => motifSelonLEspace(espace, motifDeLaLecture(
+    `${espace === 'client' ? 'Tes' : 'Les'} ${quoi} ne se lisent pas`, erreur,
+  ))
   const { acompte } = props
   // Les lignes du brouillon d'un acompte, lues telles quelles : elles repartent sans retouche (étape P5b5b).
   const [lignesDAcompte, setLignesDAcompte] = useState<LigneDAcompteLue[] | null>(null)
@@ -304,7 +309,7 @@ export default function FactureFormModal(props: Props) {
     dossierAffiche.current = dossierId
     lireLesArticles(dossierId).then(
       (lu) => { if (!annule) setLectureArticles({ cle: dossierId, lu }) },
-      (e: unknown) => { if (!annule) setLectureArticles({ cle: dossierId, echec: messageErreur(e, 'les articles n’ont pas pu être lus') }) },
+      (e: unknown) => { if (!annule) setLectureArticles({ cle: dossierId, echec: e }) },
     )
     return () => { annule = true }
   }, [dossierId])
@@ -337,7 +342,7 @@ export default function FactureFormModal(props: Props) {
     dossierAffiche.current = dossierId
     lireLesContacts(dossierId).then(
       (lu) => { if (!annule) setLectureContacts({ cle: dossierId, lu }) },
-      (e: unknown) => { if (!annule) setLectureContacts({ cle: dossierId, echec: messageErreur(e, 'les clients n’ont pas pu être lus') }) },
+      (e: unknown) => { if (!annule) setLectureContacts({ cle: dossierId, echec: e }) },
     )
     return () => { annule = true }
   }, [dossierId])
@@ -578,7 +583,7 @@ export default function FactureFormModal(props: Props) {
     } catch (e) {
       if (!courante()) return
       if (dossierAffiche.current === dossierId) {
-        setLectureArticles({ cle: dossierId, echec: messageErreur(e, 'les articles n’ont pas pu être lus') })
+        setLectureArticles({ cle: dossierId, echec: e })
       }
     }
   }
@@ -799,7 +804,7 @@ export default function FactureFormModal(props: Props) {
     } catch (e) {
       if (!courante()) return
       if (dossierAffiche.current === dossierId) {
-        setLectureContacts({ cle: dossierId, echec: messageErreur(e, 'les clients n’ont pas pu être lus') })
+        setLectureContacts({ cle: dossierId, echec: e })
       }
     }
   }
@@ -1169,9 +1174,9 @@ export default function FactureFormModal(props: Props) {
               ? <p className="muted" style={{ marginTop: 0 }}>Clients : Chargement…</p>
               : 'echec' in contactsCourants
                 ? (
-                  <p className="error-text" style={{ marginTop: 0 }}>
-                    {espace === 'client' ? 'Tes clients ne se lisent pas' : 'Les clients ne se lisent pas'} : {contactsCourants.echec}. Aucun
-                    client ne peut être choisi ni enregistré d’ici ; rouvre la facture pour les relire.
+                  <p className="error-text" style={{ marginTop: 0 }} title={lectureRatee('clients', contactsCourants.echec).infobulle}>
+                    {lectureRatee('clients', contactsCourants.echec).texte} Aucun client ne peut être choisi ni enregistré d’ici ; rouvre la
+                    facture pour les relire.
                   </p>
                 )
                 : (
@@ -1468,9 +1473,9 @@ export default function FactureFormModal(props: Props) {
                 ? <p className="muted" style={{ marginTop: 8 }}>Articles : Chargement…</p>
                 : 'echec' in courante
                   ? (
-                    <p className="error-text" style={{ marginTop: 8 }}>
-                      {espace === 'client' ? 'Tes articles ne se lisent pas' : 'Les articles ne se lisent pas'} : {courante.echec}. Aucun
-                      article ne peut être choisi ni enregistré d’ici ; rouvre la facture pour les relire.
+                    <p className="error-text" style={{ marginTop: 8 }} title={lectureRatee('articles', courante.echec).infobulle}>
+                      {lectureRatee('articles', courante.echec).texte} Aucun article ne peut être choisi ni enregistré d’ici ; rouvre la
+                      facture pour les relire.
                     </p>
                   )
                   : (
@@ -1604,7 +1609,10 @@ export default function FactureFormModal(props: Props) {
             offertes: fichesAChoisir.offertes, onChoisir: choisirFicheLiee,
             ligne: identitesCourantes == null ? 'Les clients reliés à leur dossier se lisent…'
               : identitesCourantes.etat === 'illisible'
-                ? `Les clients reliés à leur dossier ne se proposent pas : leur identité ne s’est pas lue (${identitesCourantes.motif}).`
+                // La ligne est un texte : au client, la phrase seule, sans le message de la base (PRAT4-Q1).
+                ? motifSelonLEspace(espace, motifDeLaLecture(
+                  'Les clients reliés à leur dossier ne se proposent pas : leur identité ne s’est pas lue', identitesCourantes.motif,
+                )).texte
                 : ligneDesFichesTues(fichesAChoisir.parties, fichesAChoisir.illisibles),
           } : null}
           onChoisir={choisirContact} onClose={() => setFenetreContact(null)}

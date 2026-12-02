@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { aujourdHuiAParis } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
+import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
 import { LIBELLE_PLATEFORME_ADRESSE, LIBELLE_PLATEFORME_ADRESSE_CLIENT } from '../../lib/droitsAcces'
 import { ACCES_EN_COURS, ACCES_SANS_OBJET, type AccesDuDossier } from '../../lib/auteursVentes'
@@ -118,6 +119,9 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
   const versions = historiqueDesVersions(adresses.lignes, dossierId)
   const autorise = peutDeclarer(lu, dossierId)
   const siretLu = siret.lu ? siret.siret : null
+  const siretNonLu = (message: string) => motifSelonLEspace(espace, motifDeLaLecture(
+    client ? 'Le SIRET de ta société n’a pas pu être lu' : 'Le SIRET du dossier n’a pas pu être lu', message,
+  ))
   const siren = sirenDuDossier(siretLu)
 
   function ouvrir(remplace: AdresseReception | null) {
@@ -286,9 +290,10 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
       />
       {adresses.complete && versions === 'rompue' && <p className="error-text" role="alert">{TEXTE_ROMPUE}</p>}
       {!siret.lu && (
-        <p className="error-text" role="alert">
-          {client ? 'Le SIRET de ta société' : 'Le SIRET du dossier'} n’a pas pu être lu ({siret.motif}) : l’adresse ne se déclare pas
-          d’ici tant qu’il ne l’est pas, car elle doit commencer par son SIREN.
+        // La phrase, puis le message de la base : au cabinet entre parenthèses, au client en infobulle (PRAT4-Q1).
+        <p className="error-text" role="alert" title={siretNonLu(siret.motif).infobulle}>
+          {siretNonLu(siret.motif).texte} L’adresse ne se déclare pas d’ici tant qu’il ne l’est pas, car elle doit commencer par son
+          SIREN.
         </p>
       )}
 

@@ -85,10 +85,20 @@ describe('la section, drapeau levé', () => {
     expect(screen.queryByText('Aucun client sans facture ni devis depuis trois ans.')).toBeNull()
   })
 
-  it('une lecture qui lève le dit, sans liste', async () => {
+  it('une lecture qui lève le dit, sans liste ; au cabinet le message de la base, visible (PRAT4-Q1)', async () => {
     etat.activites = Promise.reject(new Error('réseau coupé'))
     render(<ContactsVue espace="cabinet" acces={ACCES} dossierId="d1" articleExoneration={null} />)
-    await screen.findByText(/la liste ne se dit pas/)
+    const echec = await screen.findByText(/^Les factures et les devis n’ont pas pu être lus \(réseau coupé\)\. La liste ne se dit pas\./)
+    expect(echec.getAttribute('title')).toBeNull()
+    expect(LISTE()).toBeNull()
+  })
+
+  it('au client, une lecture qui lève : la phrase seule, le message de la base en infobulle (PRAT4-Q1)', async () => {
+    etat.activites = Promise.reject({ message: 'permission denied for table devis', code: '42501' })
+    render(<ContactsVue espace="client" dossierId="d1" articleExoneration={null} />)
+    const echec = await screen.findByText(/^Tes factures et tes devis n’ont pas pu être lus\. La liste ne se dit pas\./)
+    expect(echec.getAttribute('title')).toBe('permission denied for table devis')
+    expect(document.body.textContent).not.toContain('permission denied')
     expect(LISTE()).toBeNull()
   })
 
