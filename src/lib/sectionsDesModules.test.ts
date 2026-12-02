@@ -64,12 +64,29 @@ function expressionEnveloppante(texte: string, position: number): string | null 
   return null
 }
 
+// Le contrôle des gardiens (02/12/2026) : une section se monte aussi sous un AUTRE nom — l'import par défaut nommé autrement
+// (`import Paiements from '…/PaiementsAssuranceMaladie'`), un import renommé (`{ X as Y }`), une constante (`const Y = X`), un
+// `lazy(() => import('…/X'))` — et par `createElement(X` : chacun de ces noms se cherche comme le sien.
+function nomsDansLaSource(texte: string, nom: string): string[] {
+  const noms = new Set([nom])
+  const motifs = [
+    new RegExp(`import\\s+(\\w+)\\s*(?:,\\s*\\{[^}]*\\})?\\s+from\\s+['"][^'"]*/${nom}['"]`, 'g'),
+    new RegExp(`import\\s*(?:\\w+\\s*,\\s*)?\\{[^}]*\\b${nom}\\s+as\\s+(\\w+)`, 'g'),
+    new RegExp(`(?:const|let|var)\\s+(\\w+)\\s*=\\s*${nom}\\s*(?:[;\\n]|$)`, 'g'),
+    new RegExp(`(?:const|let|var)\\s+(\\w+)\\s*=\\s*(?:React\\.)?lazy\\(\\s*\\(\\)\\s*=>\\s*import\\(\\s*['"][^'"]*/${nom}['"]`, 'g'),
+  ]
+  for (const motif of motifs) for (const m of texte.matchAll(motif)) noms.add(m[1])
+  return [...noms]
+}
+
 function montages(sources: readonly Source[], nom: string, horsDe: string | null): { chemin: string; position: number }[] {
-  const motif = new RegExp('<' + nom + '(?=[\\s/>])', 'g')
   const sortie: { chemin: string; position: number }[] = []
   for (const s of sources) {
     if (s.chemin === horsDe) continue
-    for (const m of s.texte.matchAll(motif)) sortie.push({ chemin: s.chemin, position: m.index! })
+    for (const n of nomsDansLaSource(s.texte, nom)) {
+      const motif = new RegExp('<' + n + '(?=[\\s/>])|createElement\\(\\s*' + n + '\\b', 'g')
+      for (const m of s.texte.matchAll(motif)) sortie.push({ chemin: s.chemin, position: m.index! })
+    }
   }
   return sortie
 }
@@ -136,6 +153,26 @@ describe('le relevé des sections, éprouvé par des défauts plantés', () => {
   it('montée sans garde, ou sous la garde d’un autre module : une faute', () => {
     expect(fautesDesSections([section, page('<PaiementsAssuranceMaladie />')], table, {}).fautes).toHaveLength(1)
     expect(fautesDesSections([section, page(`{estOuvert('tenue', o) && <PaiementsAssuranceMaladie />}`)], table, {}).fautes).toHaveLength(1)
+  })
+  // Le contrôle des gardiens (02/12/2026) : le défaut sous trois formes — canonique (ci-dessus), replié sur plusieurs lignes,
+  // déguisé par un autre nom ; et le contrôle positif de chaque forme, gardée.
+  it('montée sans garde sur plusieurs lignes, ou sous un autre nom (import par défaut, renommé, constante, lazy, createElement) : une faute', () => {
+    const replie = page(`{conditionSansRapport && (\n  <PaiementsAssuranceMaladie\n    a={1}\n  />\n)}`)
+    expect(fautesDesSections([section, replie], table, {}).fautes).toHaveLength(1)
+    const sous = (entete: string, corps: string) => ({ chemin: 'src/pages/Ecran.tsx', texte: `${entete}\nexport default function Ecran() { return (<div>${corps}</div>) }` })
+    const formes: [string, string][] = [
+      ["import Paiements from '../components/PaiementsAssuranceMaladie'", '<Paiements />'],
+      ["import { PaiementsAssuranceMaladie as Paiements } from '../components/sections'", '<Paiements />'],
+      ['const Paiements = PaiementsAssuranceMaladie', '<Paiements />'],
+      ["const Paiements = lazy(() => import('../components/PaiementsAssuranceMaladie'))", '<Paiements />'],
+      ['', '{createElement(PaiementsAssuranceMaladie)}'],
+    ]
+    for (const [entete, corps] of formes) {
+      const gardee = `{estOuvert('assurance_maladie', o) && <PaiementsAssuranceMaladie />}`
+      // Montée aussi, gardée, sous son nom : seul le second montage, sous l'autre nom, est la faute.
+      expect(fautesDesSections([section, sous(entete, gardee + corps)], table, {}).fautes, entete || corps).toHaveLength(1)
+      expect(fautesDesSections([section, sous(entete, `{estOuvert('assurance_maladie', o) && ${corps.replace(/^\{|\}$/g, '')}}`)], table, {}).fautes, entete || corps).toEqual([])
+    }
   })
   it('une garde refermée avant la balise ne la couvre pas', () => {
     expect(fautesDesSections([section, page(`{estOuvert('assurance_maladie', o) && <p />}<PaiementsAssuranceMaladie />`)], table, {}).fautes).toHaveLength(1)
