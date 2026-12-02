@@ -553,9 +553,9 @@ export default function FactureFormModal(props: Props) {
   const [fenetreArticle, setFenetreArticle] = useState<FenetreArticle | null>(null)
   // FEN2-Q1 (A) : la confirmation d'un remplacement s'ouvre depuis la fenêtre de choix, qui se ferme avant elle ; à sa fermeture,
   // le focus revient au bouton qui a ouvert le choix — « Choisir un article » de la ligne, « Choisir un client » —, jamais au document.
-  const boutonsDeChoixDArticle = useRef(new Map<string, HTMLButtonElement>())
+  const boutonsDeChoixDArticle = useRef<Record<string, HTMLButtonElement | null>>({})
   const boutonDeChoixDuClient = useRef<HTMLButtonElement | null>(null)
-  useFocusRenduALaFermeture(fenetreArticle?.genre === 'remplacer' ? fenetreArticle.cle : null, (cle) => boutonsDeChoixDArticle.current.get(cle) ?? null)
+  useFocusRenduALaFermeture(fenetreArticle?.genre === 'remplacer' ? fenetreArticle.cle : null, (cle) => boutonsDeChoixDArticle.current[cle] ?? null)
   useFocusRenduALaFermeture(fenetreContact?.genre === 'remplacer' ? 'client' : null, () => boutonDeChoixDuClient.current)
   const [articleOccupe, setArticleOccupe] = useState(false)
   const [erreurArticle, setErreurArticle] = useState<string | null>(null)
@@ -701,7 +701,7 @@ export default function FactureFormModal(props: Props) {
             <button
               type="button" className="btn btn-outline btn-sm" disabled={gesteBloque}
               aria-label={`Choisir un article, ligne ${i + 1}`} onClick={() => ouvrirFenetre({ genre: 'choix', cle: l.cle })}
-              ref={(el) => { if (el) boutonsDeChoixDArticle.current.set(l.cle, el); else boutonsDeChoixDArticle.current.delete(l.cle) }}
+              ref={(el) => { boutonsDeChoixDArticle.current[l.cle] = el }}
             >
               Choisir un article
             </button>

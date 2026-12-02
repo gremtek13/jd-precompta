@@ -1575,7 +1575,11 @@ const executable = process.env.CHROMIUM ?? (revision
 const navigateur = await chromium.launch({ executablePath: executable })
 
 const prefixe = process.env.GESTES ?? ''
-const joues = GESTES.filter((g) => g.nom.startsWith(prefixe))
+// `GESTES_SAUF=gestes/reglement-groupe` : écarter des gestes nommés (séparés par des virgules) — un geste connu en faute qui, sur un
+// banc engorgé, bloque la page au lieu d'expirer (02/12/2026, à 390 px) ; le total le dit.
+const sauf = (process.env.GESTES_SAUF ?? '').split(',').map((n) => n.trim()).filter(Boolean)
+const joues = GESTES.filter((g) => g.nom.startsWith(prefixe) && !sauf.includes(g.nom))
+if (sauf.length > 0) console.log(`Écartés à la demande : ${sauf.join(', ')}`)
 // Les gestes des fiches d'un mouvement et d'une pièce, et de la caisse (GESTES-Q1 (A)) : un focus perdu y est une faute.
 // « gestes/echeance-de-cotisation » juge le sien dans la fiche, avant de passer à l'onglet Cotisations.
 const GESTES_AU_FOCUS_RENDU = new Set([
