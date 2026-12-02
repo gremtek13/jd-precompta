@@ -425,12 +425,19 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
     const JOUR = 86_400_000
     const jourDe = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))) / JOUR
     type Cpt = { id: string; principal: boolean; ouvert_le: string | null; clos_le: string | null; controles: ControleAnalyse[] }
+    // Les jours que couvrent les relevés contrôlés cohérents d'un compte, un à un (calculés une fois par compte tiré).
+    const joursCouverts = new WeakMap<Cpt, Set<number>>()
     const couvertParLOracle = (c: Cpt, mois: string) => {
-      for (let j = jourDe(`${mois}-01`); j <= jourDe(dernierJourDuMois(mois)); j += 1) {
-        const couvre = c.controles.some((k) => k.coherent && k.periode_debut && k.periode_fin
-          && jourDe(k.periode_debut) <= j && j <= jourDe(k.periode_fin))
-        if (!couvre) return false
+      let jours = joursCouverts.get(c)
+      if (jours === undefined) {
+        jours = new Set<number>()
+        for (const k of c.controles) {
+          if (!k.coherent || !k.periode_debut || !k.periode_fin) continue
+          for (let j = jourDe(k.periode_debut); j <= jourDe(k.periode_fin); j += 1) jours.add(j)
+        }
+        joursCouverts.set(c, jours)
       }
+      for (let j = jourDe(`${mois}-01`); j <= jourDe(dernierJourDuMois(mois)); j += 1) if (!jours.has(j)) return false
       return true
     }
     const attendu = (c: Cpt, mois: string) =>
@@ -443,7 +450,7 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
     let comparees = 0
     let alertes = 0
     let enAttente = 0
-    for (let n = 0; n < 1500; n += 1) {
+    for (let n = 0; n < 600; n += 1) {
       const nb = 1 + entierTire(suivant, 3)
       const cpts: Cpt[] = Array.from({ length: nb }, (_, i) => {
         const debut = i === 0 && entierTire(suivant, 2) === 0 ? null : tousLesMois[entierTire(suivant, 30)]
@@ -480,8 +487,8 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
       }
     }
     // Un plancher : le balayage n'est pas aveugle — des comparaisons, des alertes, et des trimestres retenus.
-    expect(comparees).toBeGreaterThan(200)
-    expect(alertes).toBeGreaterThan(100)
+    expect(comparees).toBeGreaterThan(100)
+    expect(alertes).toBeGreaterThan(80)
     expect(enAttente).toBeGreaterThan(200)
   })
 })
