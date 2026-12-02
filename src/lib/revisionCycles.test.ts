@@ -340,7 +340,7 @@ describe('le rangement des contrôles existants', () => {
     ],
     emprunts: ['echeances-emprunt-perimees', 'echeances-emprunt-non-rapprochees'],
     social: [
-      'cotisations-sans-ecriture', 'cotisations-rapprochement-refuse', 'cotisations-classees-par-categorie', 'csg-non-saisie', 'paiements-personnels-a-reprendre',
+      'cotisations-sans-ecriture', 'cotisations-rapprochement-refuse', 'cotisations-classees-par-categorie', 'cotisations-facultatives-au-dela-du-plafond', 'csg-non-saisie', 'paiements-personnels-a-reprendre',
       'cotisations',
       // Étape 2035S2 : la prévisionnelle qu'aucun prélèvement ne paie.
       'previsionnelles-sans-paiement',

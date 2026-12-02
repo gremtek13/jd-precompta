@@ -297,6 +297,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'cotisations-sans-ecriture': 'social',
   'cotisations-rapprochement-refuse': 'social',
   'cotisations-classees-par-categorie': 'social',
+  // Les cotisations facultatives au-delà des plafonds de l'art. 154 bis, II (MADELIN-Q2 (A)) : la ligne 25, ses « dont » BZ et BU.
+  'cotisations-facultatives-au-dela-du-plafond': 'social',
   'csg-non-saisie': 'social',
   'paiements-personnels-a-reprendre': 'social',
   'previsionnelles-sans-paiement': 'social',
