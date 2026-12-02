@@ -170,6 +170,8 @@ async function noterLaPieceJointeEcartee(
   supabase: ReturnType<typeof createClient>, dossierId: string, emailId: string, pieceJointeId: string,
   raison: "format" | "taille" | "depot" | "vide" | "bordereau", octets: number | null,
 ): Promise<void> {
+  // Un dépôt échoué n'achève pas la réservation de sa pièce jointe (EDGE-Q2) : un rejeu après quatre minutes la reprend.
+  if (raison === "depot") DEPOTS_ECHOUES.add(cleDeLaPieceJointe(emailId, pieceJointeId))
   let erreur: string | null
   try {
     const empreinte = await hashBytes(new TextEncoder().encode(JSON.stringify([emailId, pieceJointeId])))
@@ -1534,6 +1536,56 @@ const OCTETS_DECOMPRESSES_MAX = 48 * 1024 * 1024
 // le reconnaît alors et le dit (`BORDEREAU_DEJA_AU_DOSSIER`) — RECEPQ1-Q1, au cabinet.
 export const PLAFOND_DES_LECTURES_PAR_JOUR = 100
 
+// LA RÉSERVATION D'UNE PIÈCE JOINTE REÇUE (EDGE-Q2 (A), tranchée par le cabinet sur la recommandation, préparée le 02/12/2026).
+// Resend rejoue un webhook resté sans réponse ; la recherche du doublon (l'empreinte du fichier) précède la lecture, qui dure
+// plusieurs secondes : un rejeu arrivé pendant que la première réception lit encore déposait la même pièce deux fois, et payait
+// deux lectures. Chaque pièce jointe se RÉSERVE en base avant tout traitement (son téléchargement compris), sous l'empreinte des
+// deux identifiants que Resend lui donne — celle des pièces jointes écartées, jamais les identifiants, l'objet, l'expéditeur ni
+// le nom du fichier —, par `reserver_une_reception` (la migration préparée `lectures_directes_et_receptions_reservees`), unique
+// en base : une réception qui ne l'obtient pas la saute, et le rejeu rend 200 sans rien refaire. Après la boucle, chaque
+// réservation dont l'issue est FINALE (déposée, déjà au dossier, écartée pour son format, son poids, vide ou bordereau)
+// s'ACHÈVE (`achever_une_reception`) ; celle d'un dépôt échoué (la raison `depot`) reste ouverte, et se reprend après quatre
+// minutes (le mur d'une fonction est à 150 s) : un rejeu plus tardif — celui que le cabinet demande à Resend pour une pièce
+// jointe perdue — la traite comme aujourd'hui, et le dédoublonnage par l'empreinte du fichier attrape une pièce déposée avant une
+// interruption. Une réservation qui ne répond pas : la pièce jointe se consigne en dépôt échoué, et rien ne se dépose — le côté
+// fermé, comme toute autre perte. La constante, BAISSÉE jusqu'à ce que la migration soit en base, et son jumeau
+// `RECEPTIONS_RESERVEES_EN_BASE` de src/lib/lecturesDirectesEtReceptions.ts (edgeLecturesDirectesEtReceptions.test.ts les veut
+// égaux, et joue les deux états). Baissée : la fonction d'hier, rien n'est réservé ni achevé.
+const RECEPTIONS_RESERVEES_EN_BASE = false
+
+/** Les pièces jointes dont le dépôt a échoué, le temps d'une réception : leur réservation ne s'achève pas. */
+const DEPOTS_ECHOUES = new Set<string>()
+const cleDeLaPieceJointe = (emailId: string, pieceJointeId: string) => JSON.stringify(Array.of(emailId, pieceJointeId))
+
+/** Réserve une pièce jointe : son empreinte quand elle est à cette réception, « prise » si une autre l'a, « illisible » sinon. */
+async function reserverLaPieceJointe(
+  supabase: ReturnType<typeof createClient>, dossierId: string, emailId: string, pieceJointeId: string,
+): Promise<{ empreinte: string } | "prise" | "illisible"> {
+  try {
+    // L'empreinte de `noterLaPieceJointeEcartee`, au caractère près (edgeLecturesDirectesEtReceptions.test.ts les confronte).
+    const empreinte = await hashBytes(new TextEncoder().encode(JSON.stringify(Array.of(emailId, pieceJointeId))))
+    const { data, error } = await supabase.rpc("reserver_une_reception", { p_dossier: dossierId, p_empreinte: empreinte })
+    if (error || typeof data !== "boolean") {
+      console.error(`[receive-email] réservation de la pièce jointe illisible (${error?.code || "sans code"}) : ${pieceJointeId}`)
+      return "illisible"
+    }
+    return data ? { empreinte } : "prise"
+  } catch {
+    console.error(`[receive-email] réservation de la pièce jointe interrompue : ${pieceJointeId}`)
+    return "illisible"
+  }
+}
+
+/** Achève la réservation d'une pièce jointe ; un échec se journalise (la réservation se reprendra après quatre minutes). */
+async function acheverLaPieceJointe(supabase: ReturnType<typeof createClient>, empreinte: string, pieceJointeId: string): Promise<void> {
+  try {
+    const { error } = await supabase.rpc("achever_une_reception", { p_empreinte: empreinte })
+    if (error) console.error(`[receive-email] réservation de la pièce jointe non achevée (${error.code || "sans code"}) : ${pieceJointeId}`)
+  } catch {
+    console.error(`[receive-email] réservation de la pièce jointe non achevée (interrompue) : ${pieceJointeId}`)
+  }
+}
+
 // LA CLÉ D'UN FICHIER SANS SON NOM (PATIENT-Q2 (A), 02/12/2026) : la règle de src/lib/cleDuFichier.ts, copiée à l'identique
 // (cleDuFichierCopie.test.ts). Le nom de la pièce jointe reste dans la ligne, jamais dans la clé du stockage.
 // ── DÉBUT COPIE cleDuFichier ─────────────────────────────────────────────────────────────────────────────────────────
@@ -1772,9 +1824,26 @@ Deno.serve(async (req: Request) => {
   // est illisible (aucune lecture pour tout l'e-mail), sinon tenu à la main à chaque lecture demandée.
   let lectures: number | null | undefined = undefined
   let nbSansLecture = 0
+  // Les pièces jointes réservées par cette réception (EDGE-Q2), achevées après la boucle, et celles qu'une autre réception du
+  // même e-mail avait déjà prises : sautées, comptées au journal.
+  const reservees: { empreinte: string; pieceJointe: string }[] = []
+  let nbDejaPrises = 0
   // L'échéance commune des lectures de PDF de cet e-mail (BOR6) : posée une fois, avant la première pièce jointe.
   const finDesLecturesMs = performance.now() + LECTURE_DES_PDF_MS
   for (const fichier of fichiers) {
+    // La réservation (EDGE-Q2), avant tout traitement de la pièce jointe, son téléchargement compris.
+    if (RECEPTIONS_RESERVEES_EN_BASE) {
+      const reservee = await reserverLaPieceJointe(supabase, dossier.id, email_id, fichier.id)
+      if (reservee === "prise") {
+        nbDejaPrises++
+        continue
+      }
+      if (reservee === "illisible") {
+        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)
+        continue
+      }
+      reservees.push({ empreinte: reservee.empreinte, pieceJointe: fichier.id })
+    }
     // Vrai entre le dépôt au stockage et la réponse de l'insertion : le fichier n'est désigné par aucune ligne connue.
     let fichierSansLigne = false
     // Le poids de la pièce jointe, une fois téléchargée : inconnu (null) tant que rien n'a été lu — Resend ne l'a pas
@@ -2002,6 +2071,16 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  // Les réservations de cette réception (EDGE-Q2) : achevées quand l'issue est finale, laissées ouvertes sur un dépôt échoué.
+  // Les dépôts échoués de l'e-mail s'oublient ensuite, réservés ou non : rien ne reste d'une réception à l'autre.
+  for (const { empreinte, pieceJointe } of reservees) {
+    if (!DEPOTS_ECHOUES.has(cleDeLaPieceJointe(email_id, pieceJointe))) await acheverLaPieceJointe(supabase, empreinte, pieceJointe)
+  }
+  for (const fichier of fichiers) DEPOTS_ECHOUES.delete(cleDeLaPieceJointe(email_id, fichier.id))
+  if (nbDejaPrises > 0) {
+    // Un rejeu de Resend, ou deux réceptions du même e-mail ensemble : un compte, jamais une pièce jointe.
+    console.log(`[receive-email] ${nbDejaPrises} pièce(s) jointe(s) de l'e-mail ${email_id} déjà prise(s) par une autre réception`)
+  }
   if (nbSansLecture > 0) {
     // Un compte et sa raison, jamais le compte lu ni une pièce jointe : le cabinet voit les pièces « à valider » non lues.
     const raison = lectures === null ? "compte des lectures du jour illisible" : `plafond de ${PLAFOND_DES_LECTURES_PAR_JOUR} lectures par jour atteint`

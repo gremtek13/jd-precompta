@@ -270,8 +270,10 @@ describe('la table, la fonction qui l’écrit et l’écran disent la même cho
     // texte (un PDF), puis, après le doublon, la lecture d'extract-piece (une photo, un PDF numérisé : BOR6, troisième partie),
     // avant le stockage.
     const appels = [...RECEIVE_EMAIL.matchAll(/noterLaPieceJointeEcartee\(supabase, dossier\.id, email_id, fichier\.id, "(\w+)", ([\w.]+)\)/g)]
+    // Depuis EDGE-Q2 (02/12/2026), une perte de plus en tête, au poids inconnu : la réservation de la pièce jointe qui ne
+    // répond pas, sous la constante `RECEPTIONS_RESERVEES_EN_BASE`.
     expect(appels.map((m) => `${m[1]}:${m[2]}`)).toEqual([
-      'depot:null', 'depot:null', 'vide:0', 'format:bytes.byteLength', 'taille:bytes.byteLength', 'bordereau:bytes.byteLength',
+      'depot:null', 'depot:null', 'depot:null', 'vide:0', 'format:bytes.byteLength', 'taille:bytes.byteLength', 'bordereau:bytes.byteLength',
       'depot:octets', 'bordereau:bytes.byteLength', 'depot:octets', 'depot:octets', 'depot:octets',
     ])
     const lu = RECEIVE_EMAIL.indexOf('      octets = bytes.byteLength\n')

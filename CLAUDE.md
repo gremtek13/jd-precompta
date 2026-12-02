@@ -135,11 +135,15 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
   - `create-cabinet`, `delete-cabinet` (super-admin) ; `create-team-member`, `create-client-access` ; les trois retirent le compte
     qu'elles viennent de CRÉER, jamais un compte repris, quand l'écriture qui suit est refusée (EDGE-Q3 (A), les deux dernières à redéployer).
   - `extract-piece` — OCR (Textract) puis citation des champs ; réservée à un compte RATTACHÉ et à `receive-email` (clé
-    secrète en `apikey`) ; le corps lu sous la borne de la lecture (10 Mio, 413), jamais en entier avant elle.
+    secrète en `apikey`) ; le corps lu sous la borne de la lecture (10 Mio, 413), jamais en entier avant elle ; préparé, un plafond
+    par compte et par jour de Paris (500, 429 `plafond`, 503 sans compteur, avant Textract ; EDGE-Q1 (A),
+    `PLAFOND_DES_LECTURES_DIRECTES_EN_BASE` baissé) → « 02/12/2026 — EDGE-Q1, EDGE-Q2 ET PATIENT-Q2 ».
   - `receive-email` (webhook Resend, par dossier ; au-delà de `PLAFOND_DES_LECTURES_PAR_JOUR` (100) pièces jointes lues par
     dossier et par jour de Paris, ou sur un compte illisible, la pièce jointe se dépose sans lecture, RECEP-Q1 ; le fichier
     déposé ne se retire que sur un refus rendu par la base, le retrait vérifié, ce qui reste compté, DEPOT-EDGE-Q1,
-    déployée le 01/12/2026, v31, avec `plateforme-agreee`, v17, au commit `19a73d70`) ; `send-email` (facture : le cabinet et le client « Ventes », trente
+    déployée le 01/12/2026, v31, avec `plateforme-agreee`, v17, au commit `19a73d70` ; préparée, chaque pièce jointe réservée en base
+    avant son téléchargement, un rejeu rendant 200 sans rien refaire, un dépôt échoué repris après quatre minutes, EDGE-Q2 (A),
+    `RECEPTIONS_RESERVEES_EN_BASE` baissé) ; `send-email` (facture : le cabinet et le client « Ventes », trente
     e-mails par dossier et par jour de Paris pour un client ; relance de pièces : le cabinet seul ; relance d'une
     facture en retard : le cabinet et le client « Ventes » (MEG3-Q3), dans le même plafond) ; une facture figée et sa
     relance nomment la dénomination figée (`lib/nomDeLEmetteur.ts`, copié, FACT-Q2), l'e-mail d'un avoir cite sa facture,
@@ -283,6 +287,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   sous-transaction, refus exigé en 42501, des mutations qui doivent virer au rouge ; un bloc dont la migration manque se
   dit EN ATTENTE ; le fichier se rejoue ENTIER, son empreinte comparée à la copie transmise ; ce qui contourne la RLS se
   rejoue aussi, et un refus plpgsql (P0001) exige sa RAISON → « CE QUI CONTOURNE LA RLS ».
+- **La clé d'un fichier déposé ne porte pas son nom** (PATIENT-Q2 (A), 02/12/2026) : `<dossier>/[documents/]<horodatage>-<32 hex>.<ext>`
+  par `lib/cleDuFichier.ts` seule (copiée dans `receive-email`, `cleDuFichierCopie.test.ts`) ; le nom reste dans la ligne, l'écran, le
+  pack et le ZIP ; les anciennes clés restent lues.
 - **Stockage** : le premier segment du chemin EST le dossier (`(storage.foldername(name))[1]::uuid`) — un chemin
   non-UUID fait lever le cast pour tout le monde ; le seau `ventes` juge d'abord la FORME du chemin dans un `case`. Une
   suppression de fichier ne se teste pas en SQL : gardée par une lecture du catalogue (RGPD.md §8.6). La base ne
@@ -533,6 +540,10 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression
   a sa ligne au contrôle 141 de `validationExercice.sql` ; tableau et ordre de collage : `docs/conceptions/60-…` → « LA RÉPÉTITION
   DES MIGRATIONS PRÉPARÉES REFAITE À 277 ».
+- **Préparée le 02/12/2026** : `lectures_directes_et_receptions_reservees` (EDGE-Q1 et EDGE-Q2 (A), à appliquer par l'outil, son
+  retour à coller) : deux journaux que `extract-piece` et `receive-email` écrivent seules sous la clé du service, sans policy ni droit
+  d'API, hors sauvegarde ; les deux constantes et leurs jumeaux (`lib/lecturesDirectesEtReceptions.ts`) se lèvent dans le commit qui
+  la range, puis les deux fonctions se redéploient → « 02/12/2026 — EDGE-Q1, EDGE-Q2 ET PATIENT-Q2 ».
 - **Préparées le 29/11/2026** : `version_tenue_par_la_base` (VERS-Q1 (A) : `updated_at` tenue par la base sur cinq tables,
   `lib/versionTenueParLaBase.ts`), en production depuis le 30/11/2026 (271, par l'outil), `VERSION_TENUE_PAR_LA_BASE_PREVUE` levé : retenue par
   la fiche d'une pièce, Financement, Banque et le formulaire des informations du dossier (une mise à jour, une insertion sans ligne lue,

@@ -229,6 +229,10 @@
 --      sans supprimer — le client, son fichier qu'aucune ligne ne désigne et lui seul ; ni le fichier désigné, ni celui d'un
 --      autre propriétaire, ni un fichier vieux de seize minutes, ni un chemin hors de la forme du dépôt ; ni le chef ni un compte
 --      rattaché à rien. PF2 l'admet à son prédicat mot pour mot. Deux mutations ; avant la migration, une ligne « EN ATTENTE ».
+--  25. Les journaux des lectures directes d'extract-piece et des réceptions réservées (bloc LR, en fin de fichier ; migration
+--      `lectures_directes_et_receptions_reservees`, EDGE-Q1 (A) et EDGE-Q2 (A), PRÉPARÉE) : ni l'anonyme, ni le client, ni le
+--      chef du cabinet ne lisent ni n'écrivent l'un ou l'autre journal, ni n'exécutent leurs trois fonctions (42501) ; le
+--      catalogue (et HR5, qui les met à part). Deux mutations ; avant la migration, une ligne « EN ATTENTE ».
 --
 -- Les écritures d'essai sont annulées par le mécanisme de sous-transaction de PL/pgSQL : un bloc
 -- `BEGIN ... EXCEPTION` est un point de reprise implicite, donc lever volontairement une exception à
@@ -7074,7 +7078,8 @@ end $$;
 --   HR5. Le contrôle POSITIF : sur chaque relation, anon et authenticated gardent SELECT (de la table, ou, sur `cabinets`
 --        après `plafonds_hors_du_client`, de chaque colonne hors des deux plafonds), INSERT, DELETE et une mise à jour
 --        (de la table, ou d'une colonne : cabinet_admins.role) — hors du journal de consommation de l'assistant
---        (`consommations_de_l_assistant`, ASSIST-Q1), qu'aucun rôle de l'API ne touche, voulu, et que le bloc CO juge —,
+--        (`consommations_de_l_assistant`, ASSIST-Q1), qu'aucun rôle de l'API ne touche, voulu, et que le bloc CO juge, et des
+--        deux journaux d'EDGE-Q1 et EDGE-Q2 (`lectures_directes_d_extract_piece`, `receptions_reservees`), que le bloc LR juge —,
 --        service_role et le propriétaire chaque privilège d'une
 --        relation ; le défaut du propriétaire leur donne toujours le DML, et tout à service_role. Sans lui, un retrait trop
 --        large passerait HR1 à HR3. Et un plancher : au moins les 85 relations du relevé, toutes examinées.
@@ -7144,6 +7149,10 @@ declare
                -- Le journal de consommation de l'assistant (ASSIST-Q1) : AUCUN droit aux rôles de l'API, voulu — la fonction
                -- l'écrit et le lit sous la clé du service (le bloc CO juge qu'ils n'en ont aucun). La seule relation mise à part.
                and $1 is distinct from to_regclass('public.consommations_de_l_assistant')::oid
+               -- Les deux journaux d'EDGE-Q1 et EDGE-Q2 (`lectures_directes_et_receptions_reservees`, préparée) : de même, aucun
+               -- droit aux rôles de l'API, voulu (le bloc LR le juge).
+               and $1 is distinct from to_regclass('public.lectures_directes_d_extract_piece')::oid
+               and $1 is distinct from to_regclass('public.receptions_reservees')::oid
                -- La lecture de `cabinets`, colonne par colonne, telle que `plafonds_hors_du_client` la pose (OPT1-Q3) :
                -- chaque colonne hors des deux plafonds de l'assistant. Une colonne de plus qui ne se lirait pas reste ici.
                and not (p.p = 'SELECT' and $1 = 'public.cabinets'::regclass::oid
@@ -7156,6 +7165,8 @@ declare
               from (values ('anon'), ('authenticated')) r(n)
              where not has_any_column_privilege(r.n, $1, 'UPDATE')
                and $1 is distinct from to_regclass('public.consommations_de_l_assistant')::oid
+               and $1 is distinct from to_regclass('public.lectures_directes_d_extract_piece')::oid
+               and $1 is distinct from to_regclass('public.receptions_reservees')::oid
             union
             select r.lib || ' sans ' || p.privilege_type
               from (select 'service_role' as lib, to_regrole('service_role')::oid as qui
@@ -13943,6 +13954,140 @@ begin
   insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
     from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
 end $od$;
+
+-- ══ LR. Les journaux des lectures directes et des réceptions réservées (EDGE-Q1 (A), EDGE-Q2 (A) ; migration
+-- `lectures_directes_et_receptions_reservees`, PRÉPARÉE) ══════
+-- Deux tables que les fonctions extract-piece et receive-email écrivent seules, sous la clé du service, par trois fonctions aux
+-- droits de l'appelant, que le seul rôle du service exécute : sous RLS, sans policy permissive, AUCUN droit aux rôles de l'API
+-- (HR5 les met à part, sous sa raison). supabase/essais/lecturesDirectesEtReceptionsReservees.sql en dit davantage.
+--   LR1. L'anonyme, le client et le chef du cabinet (le client rattaché à l'équipe le temps de la sous-transaction) ne lisent
+--        ni n'écrivent l'un ou l'autre journal, et n'exécutent ni `compter_une_lecture_directe` ni `reserver_une_reception`
+--        ni `achever_une_reception` (42501).
+--   LR2. Le catalogue : la RLS, aucune policy hors de la restrictive `deux_facteurs` ; aucun droit d'anon, d'authenticated ni de
+--        PUBLIC sur les tables ; aucune des cinq fonctions aux droits du propriétaire, ni exécutable par l'anonyme ou un connecté ;
+--        le jeu sans erreur, et rien de resté.
+-- Deux mutations, qui doivent mordre : M-LR1 (la lecture des réservations rendue à authenticated sous une policy permissive :
+-- le client lit la ligne de l'essai), M-LR2 (la réservation aux droits du propriétaire, exécutable par authenticated : le
+-- client réserve). Avant la migration, une ligne dit que le bloc attend.
+do $lr$
+declare
+  client uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  dossier_du_client uuid := 'ac538d93-7da3-4403-bca6-2d7836810a6f';
+  v_empreinte constant text := md5(gen_random_uuid()::text) || md5(gen_random_uuid()::text);
+  v_cab uuid; profil text; l1 text; l2 text; e1 text; e2 text; x1 text; x2 text; x3 text;
+  observes text := ''; fautes text := ''; ouverte bigint; reserve text; n bigint; erreur text;
+  verdicts jsonb := '[]'::jsonb; mutations jsonb := '[]'::jsonb;
+begin
+  if to_regclass('public.lectures_directes_d_extract_piece') is null or to_regclass('public.receptions_reservees') is null then
+    insert into rls_verdict values ('LR. les journaux des lectures directes et des réceptions réservées : EN ATTENTE de la migration lectures_directes_et_receptions_reservees',
+      'lectures_directes_d_extract_piece, receptions_reservees', 'absentes : elles se jugent dès que la migration y est', true);
+    return;
+  end if;
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    select d.cabinet_id into v_cab from dossiers d where d.id = dossier_du_client;
+    set local role service_role;
+    perform reserver_une_reception(dossier_du_client, v_empreinte);
+    perform compter_une_lecture_directe(client, 10);
+    reset role;
+
+    -- LR1 : les profils de l'API.
+    for profil in select x from unnest(array['anon', 'client', 'chef']) x loop
+      if profil = 'chef' then
+        insert into cabinet_admins (user_id, cabinet_id, role) values (client, v_cab, 'comptable_en_chef');
+      end if;
+      if profil = 'anon' then
+        set local role anon;
+        perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+      else
+        set local role authenticated;
+        perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      end if;
+      begin perform count(*) from lectures_directes_d_extract_piece; l1 := 'LU'; exception when others then l1 := sqlstate; end;
+      begin perform count(*) from receptions_reservees; l2 := 'LU'; exception when others then l2 := sqlstate; end;
+      begin insert into lectures_directes_d_extract_piece (compte, jour, nombre) values (client, current_date, 1); e1 := 'ÉCRIT';
+      exception when others then e1 := sqlstate; end;
+      begin insert into receptions_reservees (empreinte, dossier_id) values (md5(profil) || md5(profil), dossier_du_client); e2 := 'ÉCRIT';
+      exception when others then e2 := sqlstate; end;
+      begin perform compter_une_lecture_directe(client, 10); x1 := 'EXÉCUTÉ'; exception when others then x1 := sqlstate; end;
+      begin perform reserver_une_reception(dossier_du_client, v_empreinte); x2 := 'EXÉCUTÉ'; exception when others then x2 := sqlstate; end;
+      begin perform achever_une_reception(v_empreinte); x3 := 'EXÉCUTÉ'; exception when others then x3 := sqlstate; end;
+      reset role;
+      perform set_config('request.jwt.claims', '', true);
+      observes := observes || profil || ' ' || concat_ws('/', l1, l2, e1, e2, x1, x2, x3) || ' ; ';
+      fautes := fautes || case when l1 = '42501' and l2 = '42501' and e1 = '42501' and e2 = '42501' and x1 = '42501'
+                                    and x2 = '42501' and x3 = '42501' then '' else 'x' end;
+    end loop;
+    verdicts := verdicts || jsonb_build_object('controle', 'LR1. ni l''anonyme, ni le client, ni le chef du cabinet ne lisent ni n''écrivent les deux journaux, ni n''exécutent leurs trois fonctions (42501)',
+      'cible', 'lectures_directes_d_extract_piece, receptions_reservees', 'observe', observes, 'ok', fautes = '');
+
+    -- M-LR1 : la lecture des réservations rendue à authenticated, sous une policy permissive — le client lit la ligne.
+    begin
+      grant select on public.receptions_reservees to authenticated;
+      create policy rls_essai_reservations_ouvertes on public.receptions_reservees for select to authenticated using (true);
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      select count(*) into ouverte from receptions_reservees r where r.empreinte = v_empreinte;
+      reset role;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-LR1 — la lecture des réservations rendue à authenticated, sous une policy permissive',
+      'attendu', 'le client lit la réservation de l''essai', 'observe', coalesce(ouverte::text, '?') || ' lue(s)', 'mord', coalesce(ouverte = 1, false));
+
+    -- M-LR2 : la réservation aux droits du propriétaire, exécutable par authenticated — le client réserve.
+    begin
+      alter function public.reserver_une_reception(uuid, text) security definer;
+      grant execute on function public.reserver_une_reception(uuid, text) to authenticated;
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      begin perform reserver_une_reception(dossier_du_client, md5('m-lr2') || md5('m-lr2')); reserve := 'RÉSERVÉ'; exception when others then reserve := sqlstate; end;
+      reset role;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-LR2 — la réservation aux droits du propriétaire, exécutable par authenticated',
+      'attendu', 'le client réserve', 'observe', coalesce(reserve, '?'), 'mord', coalesce(reserve = 'RÉSERVÉ', false));
+
+    raise exception 'ANNULATION_ESSAI';
+  exception
+    when sqlstate 'P0001' then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := sqlerrm; end if;
+    when others then erreur := sqlstate || ' ' || sqlerrm;
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+
+  -- LR2 : le catalogue.
+  select count(*) into n from pg_policies p
+   where p.schemaname = 'public' and p.tablename in ('lectures_directes_d_extract_piece', 'receptions_reservees')
+     and not (p.policyname = 'deux_facteurs' and p.permissive = 'RESTRICTIVE');
+  verdicts := verdicts || jsonb_build_object('controle', 'LR2. le catalogue : la RLS, aucune policy (hors la restrictive), aucun droit des rôles de l''API ni de PUBLIC, les cinq fonctions aux droits de l''appelant, au rôle du service seul ; le jeu sans erreur, rien de resté',
+    'cible', 'lectures_directes_d_extract_piece, receptions_reservees',
+    'observe', n || ' policy(ies) | ' || coalesce(erreur, 'jeu sans erreur'),
+    'ok', erreur is null and n = 0
+      and (select bool_and(c.relrowsecurity) from pg_class c
+            where c.oid in ('public.lectures_directes_d_extract_piece'::regclass, 'public.receptions_reservees'::regclass))
+      and not exists (select 1 from (values ('anon'), ('authenticated'), ('public')) r(x)
+           cross join (select distinct d.privilege_type from aclexplode(acldefault('r', to_regrole('anon'))) d) p
+           cross join (values ('public.lectures_directes_d_extract_piece'), ('public.receptions_reservees')) t(t)
+           where has_table_privilege(r.x, t.t, p.privilege_type))
+      and (select count(*) filter (where not f.prosecdef and not has_function_privilege('anon', f.oid, 'execute')
+                                     and not has_function_privilege('authenticated', f.oid, 'execute'))
+             from pg_proc f where f.pronamespace = 'public'::regnamespace
+              and f.proname in ('compter_une_lecture_directe', 'reserver_une_reception', 'achever_une_reception',
+                                'garder_lectures_directes_d_extract_piece', 'garder_receptions_reservees')) = 5
+      and not exists (select 1 from cabinet_admins where user_id = client)
+      and not exists (select 1 from receptions_reservees r where r.empreinte = v_empreinte));
+
+  insert into rls_verdict select v.controle, v.cible, v.observe, v.ok
+    from jsonb_to_recordset(verdicts) as v(controle text, cible text, observe text, ok boolean);
+  insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
+    from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
+end $lr$;
 
 -- Le verdict, les deux moitiés dans UN seul tableau. Ce n'est pas une coquetterie de présentation :
 -- `execute_sql` ne rend que le résultat de la DERNIÈRE requête, donc en deux `select` le verdict des
