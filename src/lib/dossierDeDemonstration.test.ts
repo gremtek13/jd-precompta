@@ -11,6 +11,7 @@ import { cheminDuDossier } from './cheminDuDossier'
 import { comptesRequis, estLignePartagee, liensPerdus, planReinsertion, referencesExternes, sansAnciennesNotes } from './sauvegarde'
 import { lireSauvegarde, serialiserSauvegarde } from './sauvegardeFichier'
 import type { Piece } from './types'
+import { referenceDUnePiece } from './fec'
 import {
   AUJOURD_HUI, CATEGORIES_CITEES, DOSSIER_DE_DEMONSTRATION, FAITE_LE, NOM_DE_LA_DEMONSTRATION, composerLeDossier, contenuDeLaSauvegarde,
   controlesDuDossier, resumeDuPoint, sauvegardeDeDemonstration,
@@ -21,6 +22,16 @@ const sauvegarde = sauvegardeDeDemonstration(CABINET)
 const { contenu } = sauvegarde
 
 describe('le fichier de la démonstration', () => {
+  it('chaque pièce porte une empreinte de forme SHA-256 et sa propre PieceRef (EXPDEMO, 02/12/2026)', () => {
+    const pieces = contenu.pieces as unknown as Piece[]
+    expect(pieces.length).toBeGreaterThan(10)
+    for (const p of pieces) expect(p.storage_hash).toMatch(/^[0-9a-f]{64}$/)
+    const references = pieces.map(referenceDUnePiece)
+    expect(new Set(references).size).toBe(pieces.length)
+    // Et la partie « empreinte » de la référence distingue chaque pièce, pas seulement sa date (deux pièces d'un même jour).
+    expect(new Set(references.map((r) => r.slice(-8))).size).toBe(pieces.length)
+  })
+
   it('passe le lecteur de l’écran de restauration, et se compose à l’octet près deux fois', async () => {
     const texte = await serialiserSauvegarde(sauvegarde)
     const relue = await lireSauvegarde(texte)

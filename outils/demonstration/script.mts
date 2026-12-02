@@ -42,7 +42,7 @@ import { mentionTva } from '../../src/lib/statutTva'
 import { argumentsDuGeste, etatsDesVentesFacturees } from '../../src/lib/ecrituresVentesFactureesEcran'
 import { arrondirPourFormulaire } from '../../src/lib/cases2035'
 import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
-import { CHAMPS_BNC_NON_EXPORTES, numeroterFec } from '../../src/lib/fec'
+import { CHAMPS_BNC_NON_EXPORTES, numeroterFec, referenceDUnePiece } from '../../src/lib/fec'
 import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
 import { pdfDUneFacture, FOURNISSEURS, PIECES_DE_DECEMBRE } from './fichiers.mts'
 import { COMPTE_BANCAIRE, DOSSIER, NOM_DU_DOSSIER, PREFIXE, ecranDeValidation, lireLeDossier, moteurs, type Lu } from './commun.mts'
@@ -310,9 +310,17 @@ const chunk = <T,>(l: readonly T[], n: number): T[][] => Array.from({ length: Ma
 
 // ── Les gestes d'une année : pièces, factures, encaissements, caisse, relevé, assurance maladie, Générer, Écrire ─────────
 const mention = mentionTva('exonere', 'cgi_261_4_1')
+// L'EMPREINTE D'UN FICHIER ABSENT (DEMO-Q1 (A) : la démonstration ne dépose aucun fichier). Elle a la FORME d'un SHA-256 — le
+// SHA-256 d'un texte fixe propre à la pièce, dit dans le README —, unique et la même d'une génération à l'autre : la PieceRef du
+// FEC (« AAAAMMJJ-<huit premiers caractères> », `referenceDUnePiece`) et la piste d'audit la lisent comme celle d'un dépôt réel.
+// Avant (EXPDEMO, 02/12/2026), « demonstration-0000000000NN » n'en avait pas la forme : la PieceRef retombait sur le début de
+// l'identifiant, le même pour toutes (`de300000`), et deux pièces d'un même jour se confondaient.
+const empreinteDUnFichierAbsent = (quoi: string) => createHash('sha256').update(`jd-precompta, dossier de démonstration, fichier absent : ${quoi}`).digest('hex')
+const empreinteDeLaPiece = (p: Piece) => empreinteDUnFichierAbsent(`pièce ${R(p.id)}`)
+const EMPREINTE_DE_LA_BALANCE = empreinteDUnFichierAbsent('balance reprise au 01/01/2025')
 const pieceInseree = (p: Piece) => ({
   id: R(p.id), dossier_id: DOSSIER, uploaded_by: J_CHEF, source: p.source, storage_path: R(p.storage_path!), nom_fichier: p.nom_fichier,
-  storage_hash: `demonstration-${R(p.id).slice(-12)}`, date_piece: p.date_piece, tiers: p.tiers, montant_ht: p.montant_ht, montant_tva: p.montant_tva,
+  storage_hash: empreinteDeLaPiece(p), date_piece: p.date_piece, tiers: p.tiers, montant_ht: p.montant_ht, montant_tva: p.montant_tva,
   montant_ttc: p.montant_ttc, devise: p.devise, categorie_id: p.categorie_id, type_piece: p.type_piece, statut: p.statut, confiance: p.confiance,
   created_at: p.created_at,
 })
@@ -320,6 +328,17 @@ const gestesDesPieces = (pieces: readonly Piece[]): Geste[] => chunk(pieces, 50)
   const lignes = lot.map(pieceInseree)
   return { tag: `pièces ${i}`, sql: `insert into pieces (${colonnes(lignes)}) select ${colonnes(lignes)} from json_populate_recordset(null::pieces, ${js(lignes)}::json)`, attendu: lot.length }
 })
+// Aucune PieceRef du FEC en double : chaque pièce insérée, sa référence tirée par la fonction du FEC (EXPDEMO, 02/12/2026).
+{
+  const vues = new Map<string, string>()
+  for (const p of [...a25.pieces, ...a26.pieces, ...a26.aValider]) {
+    const ligne = pieceInseree(p)
+    const ref = referenceDUnePiece(ligne)
+    const autre = vues.get(ref)
+    if (autre !== undefined && autre !== ligne.id) throw new Error(`Deux pièces sous la PieceRef ${ref} : ${autre} et ${ligne.id}.`)
+    vues.set(ref, ligne.id)
+  }
+}
 const gestesDesFactures = (factures: readonly FactureDemo[]): Geste[] => [...factures].sort((p, q) => p.facture.date_emission.localeCompare(q.facture.date_emission)).map((f) => ({
   tag: `facture du ${f.facture.date_emission}`,
   sql: `select enregistrer_facture('${DOSSIER}', null, ${js({
@@ -409,7 +428,7 @@ jouer('1. le dossier, son modèle, son statut de TVA, la bascule, son compte, sa
   { tag: 'statut de TVA', sql: `update dossiers set statut_tva = 'exonere', article_exoneration = 'cgi_261_4_1' where id = '${DOSSIER}'`, attendu: 1 },
   { tag: 'bascule', sql: `update dossiers set ventes_par_les_factures = true where id = '${DOSSIER}'`, attendu: 1 },
   { tag: 'compte bancaire', sql: `insert into comptes_bancaires (id, dossier_id, libelle, principal) values ('${COMPTE_BANCAIRE}', '${DOSSIER}', 'Compte courant', true)`, attendu: 1 },
-  { tag: 'balance reprise', sql: `select enregistrer_a_nouveaux('${DOSSIER}', '${OUVERTURE}', 'balance-2024.csv', '${'0'.repeat(56)}de300001', ${js(a25.aNouveaux.map((a) => ({ compte: a.compte, compte_origine: a.compte_origine ?? '', libelle: a.libelle, sens: a.sens, montant: a.montant })))})` },
+  { tag: 'balance reprise', sql: `select enregistrer_a_nouveaux('${DOSSIER}', '${OUVERTURE}', 'balance-2024.csv', '${EMPREINTE_DE_LA_BALANCE}', ${js(a25.aNouveaux.map((a) => ({ compte: a.compte, compte_origine: a.compte_origine ?? '', libelle: a.libelle, sens: a.sens, montant: a.montant })))})` },
 ])
 capturer('a_nouveaux')
 
