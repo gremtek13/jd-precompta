@@ -1,4 +1,56 @@
-# Les migrations préparées : leur état au 28/11/2026, la production à 264
+# Les migrations préparées : leur état au 02/12/2026, la production à 277
+
+## La répétition refaite à 277 (02/12/2026)
+
+Rien en production, aucun outil de la base. Une copie de `replique_277` (la production du 01/12/2026), ses trois contrôles égaux aux
+fichiers — dérive 277 `cfbac72a…`, socle 85 `5e5d02c4…`, inventaire 3 642 `fde6e373…` — et `rls.sql` 308 · 1 397 · 0 · 184 sur 184 ·
+13 EN ATTENTE ; chaque passe sur une base tirée d'elle (`create database … template`), la double authentification après le talon de
+la réplique. Les treize migrations entrées en production depuis la répétition à 264 (265 à 277) ne touchent aucun corps qu'une des
+seize préparées du tableau remplace ou épingle : aucune garde de tête ne refuse, aucune n'est à refaire.
+
+**Seules**, après leurs seules dépendances déclarées (la colonne « Après ») : chacune s'applique, une seconde application se refuse
+(sa garde de tête ; e6b, qui n'en a pas, par sa colonne déjà là ; PC6 par l'empreinte du corps qu'elle vient de poser), son retour
+rend la signature étendue d'avant elle (les neuf familles de `signature.sql`, les policies et fonctions du stockage, les seaux, les
+colonnes d'auth, les réglages des rôles, les extensions, les commentaires, les données de public et de storage) et la laisse se
+réappliquer ; `validationExercice` 250/250 avec chacune.
+
+| Ordre | Préparée | Son essai, seule sur 277 | `rls.sql` avec elle (lignes · vérifications · en faute · mutations, EN ATTENTE) | Retour |
+| --- | --- | --- | --- | --- |
+| 5 | B1 | `troisCasesDeLAcces` 16/16 | 311 · 1 400 · 0 · 186 sur 186, 12 | signature d'avant |
+| 6 | B2 | `documentsCabinet` 81/81 ; `documentsCabinetSuppression` 17/17 ; `bornesStockage` 7/7 | 315 · 1 444 · 0 · 190 sur 190, 11 | idem |
+| 7 | B4 | `achatsClient` 63/63 | 315 · 1 420 · 0 · 190 sur 190, 11 | idem |
+| 8 | B7 | `notesDeFrais` 84/84 | 314 · 1 411 · 0 · 189 sur 189, 11 | idem |
+| 9 | LM6 (amendée) | `lettresDuClient` 25/25 | 318 · 1 407 · 0 · 189 sur 189, 11 | idem |
+| 10 | B3b | `relanceDesDemandesParEmail` 20/20, 4 sur 4 | 315 · 1 444 · 0 · 190 sur 190, 11 | idem |
+| 11 | INAL5 | `departDuClient` 49/49, 4 sur 4 ; `accesAvantLesGardes` 24/24 ; `frontiereDesEncaissements` 13/13 | 316 · 1 421 · 0 · 186 sur 186, 12 | idem |
+| 12 | e6b | `identifiantDuFichierEreporting` 18/18 | 308 · 1 397 · 0 · 184 sur 184, 13 | idem |
+| 13 | INV2 | `operationsDInventaire` 92/92, 14 sur 14 ; `accesAvantLesGardes` 24/24 | 311 · 1 408 · 0 · 187 sur 187, 12 | idem |
+| 14 | LIA2 | `stocks` 31/31, 5 sur 5 ; `accesAvantLesGardes` 24/24 | 311 · 1 408 · 0 · 187 sur 187, 12 | idem |
+| 15 | AFF2 | `affectationDuResultat` 58/58, 13 sur 13 ; `accesAvantLesGardes` 24/24 | 311 · 1 416 · 0 · 187 sur 187, 12 | idem |
+| 16 | INV4 | `provisions` 74/74, 8 sur 8 ; `accesAvantLesGardes` 24/24 | 314 · 1 419 · 0 · 190 sur 190, 11 | idem |
+| 17 | INV3 | `validationDeLInventaire` 71/71 (2 EN ATTENTE : 16), 25 sur 25 ; `accesAvantLesGardes` 24/24 | 314 · 1 419 · 0 · 190 sur 190, 11 | idem |
+| 18 | EXD2 | `exercicesDuDossier` 63/63 ; `accesAvantLesGardes` 24/24 | 311 · 1 408 · 0 · 187 sur 187, 12 | idem, `btree_gist` gardé (voulu) |
+| 19 | PC6 | `planDepuisLaBalance` 26/26 | 308 · 1 397 · 0 · 184 sur 184, 13 | idem |
+| 20 | C7 | `deuxFacteurs` 42 vérifications, 0 en faute, 15 sur 15 | 312 · 1 535 · 0 · 191 sur 191, 12 | idem (en deux temps) |
+| — | e7a | REFUSE : sa garde attend `enregistrer_facture` d'`acomptes_des_devis` (`6dc9348c…`), la production porte celui de LM1 (`a5e2f40e…`) | — | — |
+
+**En chaîne**, dans l'ordre du tableau (5 à 19, puis 20), chaque préparée sous une ligne d'historique qui suit 277 : 293 migrations ;
+**dérive** 293 `468e3e811a6080b21bd4cce1b5369b1e`, **socle** 100 `726242d533d3038712a11f1cdc667204` (régénéré du catalogue comme au
+collage : la ligne du brouillon remplacée, les index de 13, 14 et 15, les restrictives de 20 sur les tables du socle ; `3ccceb27…` à 264,
+avant que 273 donne `updated_at` à `references_annuelles` et `references_postes_annuels`), **inventaire** 4 391
+`4664474644214161043d2c79a7366811`, chacun égal à l'export simulé (le dépôt, chaque préparée sous sa version, le socle régénéré) ;
+`rls.sql` 359 · 1 735 · 0 · 226 sur 226, aucune EN ATTENTE ; les essais des seize justes, aux mêmes chiffres que seules, INV3 rendant
+77/77 et 26 sur 26 (INV4 là), `validationExercice` 250/250. Les retours, à rebours, chacun sous sa ligne d'historique : 277 rendue
+(`rls.sql` 308 · 1 397 · 0 · 184 sur 184 · 13 EN ATTENTE, socle 85 `5e5d02c4…`, inventaire 3 642 `fde6e373…`, la signature étendue
+d'avant, `btree_gist` excepté). Joués sans leur ligne d'historique, le bloc DF de `rls.sql` croit encore la double authentification en
+base et appelle `deux_facteurs_satisfaits()` retirée : une erreur du banc, que le collage réel (le retour et sa ligne) n'a pas.
+
+**e7a** : le fichier du dépôt refuse toujours (REPET-Q1 (B), rebasée à son collage, après le MVP). Le candidat du 14/11/2026, hors du
+dépôt, s'applique encore sur 277 (sa garde vise le corps de LM1, inchangé depuis le 12/11/2026, et `garder_factures_validees`
+`d79a5f95…`) : `factureInternationale` juste, `factures` 145/145, `rls.sql` inchangé, son retour rendant la signature de 277. Récit :
+HISTORIQUE.md, « 02/12/2026 — LA RÉPÉTITION DES MIGRATIONS PRÉPARÉES REFAITE À 277 ».
+
+## L'état au 28/11/2026, la production à 264
 
 **Le 28/11/2026 au soir, trois sont en production**, par l'outil, sur l'accord du cabinet (REPET3-Q1, REPET4-Q1,
 NOE4R-migrations, SECU4Q2-migration et MCBR2Q2-migration, toutes (A)), texte du fichier inchangé, et sorties du tableau (les
