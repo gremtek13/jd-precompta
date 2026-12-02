@@ -1,0 +1,452 @@
+#!/usr/bin/env python3
+"""LE BANC DES MIGRATIONS PRÉPARÉES : la répétition de supabase/preparees sur une COPIE de réplique, jamais en production
+(docs/conceptions/60-migrations-preparees-etat-au-27-11.md, « La répétition refaite à 277 » ; REPET5-Q1 (A)).
+
+Le tableau (ordre, dépendances, essais, statut de chaque préparée) vit dans tableau.json, sa seule source. Deux passes :
+  seules [no…]  chaque préparée sur une base neuve, après ses seules dépendances (« apres ») : elle s'applique sous une ligne
+                d'historique ; une seconde application se refuse ; ses essais et les « communs » sont justes ; rls.sql entier
+                est juste ; son retour (sous sa ligne d'historique ; celui de C7 en deux temps) rend la signature étendue
+                d'avant elle (signature.sql et signature_etendue.sql), aux « ecarts_voulus » près ; elle se réapplique.
+                Une préparée « refusee » doit refuser de s'appliquer sous les mots de « refus_attendu ».
+  chaine [no…]  toutes, dans « ordre_de_la_chaine » (ou l'ordre donné), chacune sous sa ligne d'historique ; rls.sql ; les
+                essais de chacune et les communs ; les trois contrôles de la base (dérive, socle, inventaire) ; puis les
+                retours à rebours, chacun sous sa ligne d'historique : la signature étendue de départ rendue, rls.sql juste.
+  tout          seules, puis chaine.
+Un essai est JUSTE quand psql rend 0, sans ERROR, sans verdict « f », sans « en faute » ni « NE MORD PAS » ; rls.sql quand
+ses vérifications sont toutes justes et que toutes ses mutations mordent. Un bloc EN ATTENTE se compte, il n'est pas une faute.
+
+Usage (en root ou sous l'utilisateur postgres ; PostgreSQL 17, la grappe d'une COPIE de réplique, base modèle `mere`) :
+  cp -a <replique> <copie> && rm -f <copie>/postmaster.pid
+  python3 -I outils/preparees/banc.py --grappe <copie> --port <port> --sorties <dossier> [--bin /usr/lib/postgresql/17/bin]
+      [--modele mere] [--proprietaire proprietaire] [--garder] seules|chaine|tout [no …]
+Le banc démarre la grappe s'il la trouve arrêtée (socket dans un dossier temporaire) et l'arrête alors à la fin ; il ne crée
+et ne supprime que des bases nommées banc_prep_* ; il refuse une grappe nommée replique_* (une réplique mère se copie
+d'abord) et le port 5432. Il rend 0 si tout est juste, 1 sur une faute, 2 s'il ne peut pas conclure.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+RACINE = os.path.dirname(os.path.dirname(ICI))
+PREP = os.path.join(RACINE, 'supabase', 'preparees')
+ESSAIS = os.path.join(RACINE, 'supabase', 'essais')
+TABLEAU = json.load(open(os.path.join(ICI, 'tableau.json'), encoding='utf-8'))
+PAR_NO = {p['no']: p for p in TABLEAU['preparees']}
+PREFIXE = 'banc_prep_'
+COUPURE_DU_RETOUR = '-- ══ SECOND TEMPS'
+BALISE = '$historique_du_banc$'
+
+
+class Arret(Exception):
+    """Le banc ne peut pas conclure (code 2)."""
+
+
+class Banc:
+    def __init__(self, a):
+        self.a = a
+        self.bin = a.bin
+        self.sous = ['runuser', '-u', 'postgres', '--'] if os.geteuid() == 0 else []
+        self.tmp = tempfile.mkdtemp(prefix='banc_preparees_')
+        os.chmod(self.tmp, 0o755)
+        self.sock = os.path.join(self.tmp, 'sock')
+        os.makedirs(self.sock)
+        if self.sous:
+            shutil.chown(self.tmp, 'postgres', 'postgres')
+            shutil.chown(self.sock, 'postgres', 'postgres')
+        self.demarree_ici = False
+        self.version = 29990101000000  # les lignes d'historique du banc suivent toute version réelle
+        os.makedirs(a.sorties, exist_ok=True)
+        self.journal = open(os.path.join(a.sorties, 'journal.jsonl'), 'a', encoding='utf-8')
+        self.fautes = 0
+
+    # ── La grappe ────────────────────────────────────────────────────────────────────────────────────────────────────
+    def pg_ctl(self, *args):
+        return subprocess.run(self.sous + [os.path.join(self.bin, 'pg_ctl'), '-D', self.a.grappe, *args],
+                              capture_output=True, text=True)
+
+    def demarrer(self):
+        if self.pg_ctl('status').returncode == 0:
+            pid = open(os.path.join(self.a.grappe, 'postmaster.pid')).read().splitlines()
+            # les lignes 4 et 5 du fichier : le port et le dossier de la socket de la grappe déjà démarrée
+            if len(pid) < 5 or not pid[4]:
+                raise Arret('la grappe tourne, mais son postmaster.pid ne dit pas sa socket')
+            self.a.port, self.sock = int(pid[3]), pid[4]
+            return
+        r = self.pg_ctl('-o', f'-p {self.a.port} -k {self.sock} -c listen_addresses=', '-l',
+                        os.path.join(self.tmp, 'pg.log'), '-w', 'start')
+        if r.returncode != 0:
+            raise Arret('la grappe ne démarre pas : ' + (r.stderr or r.stdout)[-400:])
+        self.demarree_ici = True
+
+    def arreter(self):
+        if self.demarree_ici:
+            self.pg_ctl('-m', 'fast', '-w', 'stop')
+
+    # ── psql ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+    def psql(self, base, texte=None, fichier=None, une_transaction=False, arret=False, tuples=False, timeout=5400):
+        args = self.sous + [os.path.join(self.bin, 'psql'), '-h', self.sock, '-p', str(self.a.port), '-U', 'postgres',
+                            '-d', base, '-X', '-A']
+        if tuples:
+            args.append('-t')
+        if une_transaction:
+            args.append('-1')
+        if arret:
+            args += ['-v', 'ON_ERROR_STOP=1']
+        args += ['-f', fichier or '-']
+        r = subprocess.run(args, input=None if fichier else texte, capture_output=True, text=True, timeout=timeout)
+        return r.returncode, r.stdout, r.stderr
+
+    def deposer(self, nom, texte):
+        """psql tourne sous postgres : le texte passe par un fichier qu'il peut lire."""
+        chemin = os.path.join(self.tmp, nom)
+        with open(chemin, 'w', encoding='utf-8') as f:
+            f.write(texte)
+        os.chmod(chemin, 0o644)
+        return chemin
+
+    def creer_base(self, base):
+        assert base.startswith(PREFIXE)
+        self.psql('postgres', f'drop database if exists {base} with (force);', tuples=True)
+        rc, _, e = self.psql('postgres', f'create database {base} template {self.a.modele} owner {self.a.proprietaire};',
+                             tuples=True)
+        if rc != 0 or 'ERROR' in e:
+            raise Arret(f'création de {base} : {e.strip()[:300]}')
+
+    def supprimer_base(self, base):
+        assert base.startswith(PREFIXE)
+        if not self.a.garder:
+            self.psql('postgres', f'drop database if exists {base} with (force);', tuples=True)
+
+    def pre_requete_a_zero(self):
+        """C7 pose la pré-requête de PostgREST sur le rôle `authenticator`, pour toute la grappe : chaque base la reçoit
+        d'une ardoise nette."""
+        self.psql('postgres', "do $$ begin if to_regrole('authenticator') is not null then "
+                              "execute 'alter role authenticator reset pgrst.db_pre_request'; end if; end $$;", tuples=True)
+
+    # ── Appliquer, défaire ───────────────────────────────────────────────────────────────────────────────────────────
+    def appliquer_texte(self, base, texte, nom=None):
+        """Comme l'outil : une transaction, sous le propriétaire ; une ligne d'historique quand `nom` est donné."""
+        if BALISE in texte:
+            raise Arret('la balise de l\'historique paraît dans un texte')
+        s = 'begin;\n' + f'set local role {self.a.proprietaire};\n' + texte + '\n;\nreset role;\n'
+        if nom:
+            self.version += 1
+            s += (f"insert into supabase_migrations.schema_migrations (version, name, statements) values "
+                  f"('{self.version}', '{nom}', array[{BALISE}{texte.rstrip(chr(10))}{BALISE}]);\n")
+        s += 'commit;\n'
+        rc, _, e = self.psql(base, fichier=self.deposer('appliquer.sql', s), arret=True, tuples=True)
+        err = ' '.join(l for l in e.splitlines() if 'ERROR' in l or 'DETAIL' in l)[:500]
+        return rc == 0 and 'ERROR' not in e, err
+
+    def appliquer(self, base, no, historique=True):
+        p = PAR_NO[no]
+        return self.appliquer_texte(base, lire(os.path.join(PREP, p['fichier'])),
+                                    p['fichier'][15:-4] if historique else None)
+
+    def seconde_application(self, base, no):
+        p = PAR_NO[no]
+        s = 'begin;\n' + f'set local role {self.a.proprietaire};\n' + lire(os.path.join(PREP, p['fichier'])) + '\n;\nrollback;\n'
+        rc, _, e = self.psql(base, fichier=self.deposer('seconde.sql', s), arret=True, tuples=True)
+        return rc != 0 and 'ERROR' in e, ' '.join(l for l in e.splitlines() if 'ERROR' in l)[:300]
+
+    def retour(self, base, no):
+        p = PAR_NO[no]
+        texte = lire(os.path.join(PREP, 'retour', p['retour']))
+        nom = p['retour'][15:-4]
+        if p.get('retour_en_deux_temps'):
+            i = texte.index(COUPURE_DU_RETOUR)
+            ok1, e1 = self.appliquer_texte(base, texte[:i])
+            if not ok1:
+                return False, 'premier temps : ' + e1
+            ok2, e2 = self.appliquer_texte(base, texte[i:], nom)
+            return ok2, ('second temps : ' + e2) if not ok2 else ''
+        return self.appliquer_texte(base, texte, nom)
+
+    def talon(self, base):
+        rc, o, e = self.psql(base, fichier=self.deposer('talon.sql', lire(os.path.join(ICI, 'talon_auth_mfa.sql'))),
+                             tuples=True)
+        if rc != 0 or 'ERROR' in e or 'talon|t|t|t|t' not in o:
+            raise Arret('le talon ne se pose pas : ' + (e or o)[-300:])
+
+    # ── Juger ────────────────────────────────────────────────────────────────────────────────────────────────────────
+    def signature(self, base):
+        sortie = ''
+        for nom, chemin in (('signature.sql', os.path.join(ESSAIS, 'signature.sql')),
+                            ('signature_etendue.sql', os.path.join(ICI, 'signature_etendue.sql'))):
+            rc, o, e = self.psql(base, fichier=self.deposer(nom, lire(chemin)), tuples=True)
+            if rc != 0 or 'ERROR' in e:
+                raise Arret(f'{nom} ne se joue pas : {e.strip()[:300]}')
+            sortie += o
+        return sortie
+
+    def essai(self, base, nom, etiquette):
+        chemin = os.path.join(ESSAIS, nom + '.sql')
+        if not os.path.exists(chemin):
+            raise Arret(f"l'essai {nom} n'existe pas")
+        texte = lire(chemin)
+        une = (nom in TABLEAU['en_une_transaction'] or 'psql -1' in texte[:6000]
+               or (re.search(r"set_config\('essai\.[^']*', [^;]*, true\)", texte) is not None
+                   and re.search(r'(?mi)^begin;', texte) is None))
+        rc, o, e = self.psql(base, fichier=self.deposer(nom + '.sql', texte), une_transaction=une)
+        self.garder_sortie(f'{etiquette}__{nom}', o, e)
+        lignes = o.splitlines()
+        verdicts = [verdict(l) for l in lignes]
+        fautives = [l for l in lignes if ligne_en_faute(l)]
+        r = {'rc': rc, 'lignes': len(lignes),
+             'vrais': verdicts.count('t'),
+             'faux': verdicts.count('f'),
+             'en_faute': len(fautives),
+             'en_attente': sum(1 for l in lignes if 'EN ATTENTE' in l),
+             'ne_mord_pas': sum(1 for l in lignes if 'NE MORD PAS' in l),
+             'fautives': [l[:240] for l in fautives][:4],
+             'erreurs': [l[:200] for l in e.splitlines() if 'ERROR' in l][:3]}
+        r['juste'] = rc == 0 and not r['erreurs'] and r['faux'] == 0 and r['en_faute'] == 0 and r['ne_mord_pas'] == 0
+        return r
+
+    def rls(self, base, etiquette):
+        rc, o, e = self.psql(base, fichier=self.deposer('rls.sql', lire(os.path.join(ESSAIS, 'rls.sql'))))
+        self.garder_sortie(f'{etiquette}__rls', o, e)
+        lignes = o.splitlines()
+        fautes = verifs = 0
+        for l in lignes:
+            m = re.search(r'\|(\d+) en faute / (\d+) vérifications', l)
+            if m:
+                fautes += int(m.group(1))
+                verifs += int(m.group(2))
+        mutations = [l for l in lignes if l.startswith('MUTATIONS|')]
+        r = {'rc': rc, 'invariants': sum(1 for l in lignes if l.startswith('INVARIANTS|')), 'verifications': verifs,
+             'en_faute': fautes, 'mutations': len(mutations),
+             'mordent': sum(1 for l in mutations if '|le contrôle mord|' in l),
+             'en_attente': sum(1 for l in lignes if l.startswith('INVARIANTS|') and 'EN ATTENTE' in l),
+             'erreurs': [l[:200] for l in e.splitlines() if 'ERROR' in l][:3]}
+        r['juste'] = (rc == 0 and not r['erreurs'] and fautes == 0 and verifs > 0 and r['mutations'] > 0
+                      and r['mordent'] == r['mutations'])
+        return r
+
+    def controles(self, base):
+        """Les trois contrôles de l'export, lus sur la base (supabase/schema/README.md)."""
+        r = {}
+        rc, o, e = self.psql(base, "select count(*) || ' ' || md5(string_agg(md5(rtrim(replace(array_to_string(statements, "
+                             "E'\\n'), E'\\r\\n', E'\\n'), E'\\n') || E'\\n') || '  ' || version || '_' || name, E'\\n' "
+                             "order by version)) from supabase_migrations.schema_migrations;", tuples=True)
+        r['derive'] = o.strip()
+        for nom in ('socle', 'inventaire'):
+            rc, o, e = self.psql(base, fichier=self.deposer(nom + '.sql', lire(os.path.join(ESSAIS, nom + '.sql'))),
+                                 tuples=True)
+            r[nom] = o.strip().splitlines()[-1] if o.strip() else ('ERREUR ' + e.strip()[:200])
+        return r
+
+    def garder_sortie(self, nom, o, e):
+        with open(os.path.join(self.a.sorties, nom + '.out'), 'w', encoding='utf-8') as f:
+            f.write(o + '\n--STDERR--\n' + e)
+
+    def consigner(self, genre, res):
+        res['juste'] = bool(res.get('juste'))
+        if not res['juste']:
+            self.fautes += 1
+        self.journal.write(json.dumps({'genre': genre, 'heure': time.strftime('%H:%M:%S'), **res}, ensure_ascii=False) + '\n')
+        self.journal.flush()
+        print(f"{genre:7} {res.get('no') or res.get('etiquette'):>8}  {'JUSTE' if res['juste'] else 'EN FAUTE'}  "
+              + resume(res), flush=True)
+
+    # ── Les passes ───────────────────────────────────────────────────────────────────────────────────────────────────
+    def seule(self, no):
+        p = PAR_NO[no]
+        base = PREFIXE + 's' + re.sub(r'\W', '', no)
+        res = {'no': no, 'nom': p['nom'], 'fichier': p['fichier']}
+        self.creer_base(base)
+        try:
+            self.pre_requete_a_zero()
+            if p.get('talon'):
+                self.talon(base)
+            for d in p['apres']:
+                ok, err = self.appliquer(base, d)
+                if not ok:
+                    raise Arret(f'sa dépendance {d} ne s\'applique pas : {err}')
+            avant = self.signature(base)
+            ok, err = self.appliquer(base, no)
+            res['applique'] = ok
+            if p['statut'] == 'refusee':
+                res['refus'] = err
+                res['juste'] = (not ok) and p['refus_attendu'] in err
+                return res
+            if not ok:
+                res['erreur'] = err
+                return res
+            res['seconde_refusee'], res['seconde'] = self.seconde_application(base, no)
+            res['essais'] = {e: self.essai(base, e, 'seule' + no) for e in dedoublonner(p['essais'] + TABLEAU['communs'])}
+            res['rls'] = self.rls(base, 'seule' + no)
+            res['retour'], res['retour_erreur'] = self.retour(base, no)
+            ecarts = ecarts_de_signature(avant, self.signature(base), p.get('ecarts_voulus', []))
+            res['signature_rendue'] = not ecarts
+            res['ecarts'] = ecarts[:8]
+            res['reapplique'], res['reapplique_erreur'] = self.appliquer(base, no, historique=False)
+            res['juste'] = (res['seconde_refusee'] and all(r['juste'] for r in res['essais'].values())
+                            and res['rls']['juste'] and res['retour'] and res['signature_rendue'] and res['reapplique'])
+            return res
+        finally:
+            self.pre_requete_a_zero()
+            self.supprimer_base(base)
+
+    def chaine(self, ordre):
+        base = PREFIXE + 'chaine'
+        res = {'etiquette': 'chaine', 'ordre': ordre}
+        self.creer_base(base)
+        try:
+            self.pre_requete_a_zero()
+            if any(PAR_NO[no].get('talon') for no in ordre):
+                self.talon(base)
+            depart = self.signature(base)
+            res['depart'] = self.controles(base)
+            res['application'] = []
+            for no in ordre:
+                ok, err = self.appliquer(base, no)
+                res['application'].append([no, ok, err])
+                if not ok:
+                    return res
+            res['bout'] = self.controles(base)
+            res['rls'] = self.rls(base, 'chaine')
+            essais = dedoublonner([e for no in ordre for e in PAR_NO[no]['essais']] + TABLEAU['communs'])
+            res['essais'] = {e: self.essai(base, e, 'chaine') for e in essais}
+            res['retours'] = []
+            for no in reversed(ordre):
+                ok, err = self.retour(base, no)
+                res['retours'].append([no, ok, err])
+                if not ok:
+                    return res
+            voulus = [v for no in ordre for v in PAR_NO[no].get('ecarts_voulus', [])]
+            ecarts = ecarts_de_signature(depart, self.signature(base), voulus)
+            res['signature_rendue'] = not ecarts
+            res['ecarts'] = ecarts[:8]
+            res['rls_apres_retours'] = self.rls(base, 'chaine_retours')
+            res['apres_retours'] = self.controles(base)
+            res['juste'] = (res['rls']['juste'] and all(r['juste'] for r in res['essais'].values())
+                            and res['signature_rendue'] and res['rls_apres_retours']['juste']
+                            and res['apres_retours']['socle'] == res['depart']['socle']
+                            and res['apres_retours']['inventaire'] == res['depart']['inventaire'])
+            return res
+        finally:
+            self.pre_requete_a_zero()
+            self.supprimer_base(base)
+
+
+def lire(chemin):
+    with open(chemin, encoding='utf-8') as f:
+        return f.read()
+
+
+def verdict(ligne):
+    """Le verdict d'une ligne d'essai : le premier champ « t » ou « f » parmi les trois qui suivent le premier (le numéro ou
+    le libellé du contrôle ; « 1001|M1. …|mord|t|… » pour une mutation). Un « f » plus loin est une valeur, pas un verdict."""
+    for champ in ligne.split('|')[1:4]:
+        if champ in ('t', 'f'):
+            return champ
+        if champ == 'ok' or 'EN FAUTE' in champ:  # « controle|libellé|ok|observé… » : la suite est une valeur
+            return None
+    return None
+
+
+def ligne_en_faute(ligne):
+    """Les formes de faute des essais : « *** EN FAUTE *** », « N en faute » (N > 0), un BILAN « N / cas ; a / b » qui en
+    compte (N > 0, ou a < b mutations qui mordent). Une mutation qui mord dit « EN FAUTE » de ce qu'elle plante : pas une faute."""
+    if 'NE MORD PAS' in ligne:
+        return True
+    if re.search(r'(^|\|)(le contrôle )?mord(\||$)', ligne):
+        return False
+    m = re.search(r'^BILAN\|[^|]*\|(\d+) / \d+ ; (\d+) / (\d+)', ligne)
+    if m:
+        return int(m.group(1)) > 0 or int(m.group(2)) < int(m.group(3))
+    return bool(re.search(r'\*\*\* EN FAUTE \*\*\*|(^|[^\d])[1-9]\d* en faute', ligne))
+
+
+def dedoublonner(liste):
+    vus, sortie = set(), []
+    for x in liste:
+        if x not in vus:
+            vus.add(x)
+            sortie.append(x)
+    return sortie
+
+
+def ecarts_de_signature(avant, apres, voulus):
+    """Les lignes de la signature étendue qui diffèrent, hors de celles dont le préfixe est un écart voulu."""
+    la, lb = avant.splitlines(), apres.splitlines()
+    if len(la) != len(lb):
+        return [f'{len(la)} lignes avant, {len(lb)} après']
+    return [f'{x} != {y}' for x, y in zip(la, lb) if x != y and not any(x.startswith(v) for v in voulus)]
+
+
+def resume(res):
+    morceaux = []
+    if 'refus' in res:
+        morceaux.append('refusée : ' + res['refus'][:160])
+    for e, r in (res.get('essais') or {}).items():
+        morceaux.append(f"{e} {r['vrais']}/{r['vrais'] + r['faux']}" + (f" ({r['en_attente']} EN ATTENTE)" if r['en_attente'] else '')
+                        + ('' if r['juste'] else ' FAUX'))
+    for cle in ('rls', 'rls_apres_retours'):
+        r = res.get(cle)
+        if r:
+            morceaux.append(f"{cle} {r['invariants']} · {r['verifications']} · {r['en_faute']} · {r['mordent']} sur "
+                            f"{r['mutations']}, {r['en_attente']} EN ATTENTE")
+    for cle in ('seconde_refusee', 'retour', 'signature_rendue', 'reapplique'):
+        if cle in res:
+            morceaux.append(f'{cle}={res[cle]}')
+    for cle in ('depart', 'bout', 'apres_retours'):
+        if cle in res:
+            morceaux.append(f"{cle} {res[cle]}")
+    for cle in ('erreur', 'retour_erreur', 'ecarts'):
+        if res.get(cle):
+            morceaux.append(f'{cle}: {res[cle]}')
+    for no, ok, err in (res.get('application') or []) + (res.get('retours') or []):
+        if not ok:
+            morceaux.append(f'{no} refusée : {err}')
+    return ' ; '.join(morceaux)
+
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    a.add_argument('--grappe', required=True)
+    a.add_argument('--port', required=True, type=int)
+    a.add_argument('--sorties', required=True)
+    a.add_argument('--bin', default='/usr/lib/postgresql/17/bin')
+    a.add_argument('--modele', default='mere')
+    a.add_argument('--proprietaire', default='proprietaire')
+    a.add_argument('--garder', action='store_true')
+    a.add_argument('passe', choices=['seules', 'chaine', 'tout'])
+    a.add_argument('numeros', nargs='*')
+    a = a.parse_args()
+    if os.path.basename(os.path.normpath(a.grappe)).startswith('replique_') or a.port == 5432:
+        print('Refusé : une réplique mère se copie d\'abord (cp -a), et le banc ne joue pas sur le port 5432.')
+        return 2
+    inconnus = [n for n in a.numeros if n not in PAR_NO]
+    if inconnus:
+        print('Inconnues du tableau : ' + ', '.join(inconnus))
+        return 2
+    banc = Banc(a)
+    try:
+        banc.demarrer()
+        if a.passe in ('seules', 'tout'):
+            for no in a.numeros or [p['no'] for p in TABLEAU['preparees']]:
+                banc.consigner('SEULE', banc.seule(no))
+        if a.passe in ('chaine', 'tout'):
+            ordre = [n for n in a.numeros if PAR_NO[n]['statut'] == 'a_repeter'] if a.numeros else TABLEAU['ordre_de_la_chaine']
+            banc.consigner('CHAINE', banc.chaine(ordre))
+    except Arret as ex:
+        print('Le banc ne peut pas conclure : ' + str(ex))
+        return 2
+    finally:
+        banc.arreter()
+        shutil.rmtree(banc.tmp, ignore_errors=True)
+    print(f'{banc.fautes} en faute.')
+    return 1 if banc.fautes else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

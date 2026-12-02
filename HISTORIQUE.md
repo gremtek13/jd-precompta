@@ -56912,3 +56912,15 @@ elle : 8 lignes en faute, 155 mutations) ; 45 autres essais de la facturation id
 côtés, son jeu de départ) ; le retour rend la signature. Nouvel essai
 `montantsEtTauxALaValidation.sql` (33 verdicts, EN ATTENTE sans elle) ; dix mutations de la fonction mordent — ôter une seule des
 trois comparaisons ne mord pas : la contrainte du TTC rend chacune redondante, ôter deux mord. Banc du leurre : neuf essais SÛRS.
+### 02/12/2026 — LE BANC DES MIGRATIONS PRÉPARÉES (REPET5-Q1 (A)), ET LE LEURRE SUR LES ESSAIS DU JOUR
+
+(Agent architecte ; une copie de `replique_277`, port 54691, supprimée ; rien en production.) **Le leurre** (`outils/leurre/banc.py`) sur
+`factures.sql` et `validationExercice.sql`, changés le matin : SÛRS sur 277 (146 et 251 verdicts, aucun écart, motif ni écriture du
+leurre) et sur 277 munie des trois préparées du jour. **Le banc** `outils/preparees/` (`banc.py`, son tableau `tableau.json` gardé par
+`bancDesPreparees.test.ts`, le talon et la signature étendue de la répétition) : les seize, seules, justes aux chiffres de la conception 60 ;
+e7a refuse ; la chaîne des dix-neuf rend 277 (dérive 296 au bout, socle 100 `726242d5…`, inventaire 4 428 `fa140099…` ; retours : socle 85,
+inventaire 3 642, signature d'avant hors de btree_gist et de son commentaire, voulu). Il a trouvé ce que les essais déclarés taisaient :
+`montants_et_taux_a_la_validation` casse `rls.sql` (36 en faute, 29 mutations perdues : les jeux 3bis, FE, SI, VB valident en franchise
+des lignes à 20 %) et six essais joués en production ; les deux préparées des citations cassent onze essais (l'ordre des déclencheurs relu
+au catalogue, un refus qui change de mots), et `affectationDuResultat` E33d en chaîne avec AFF2. `factures.sql` 105 adapté ; le reste
+attend sa correction avant tout collage. Le tableau nomme désormais ces essais : le banc les rejoue et rend EN FAUTE.
