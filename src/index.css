@@ -1698,6 +1698,8 @@ a.btn { text-decoration: none; }
 }
 .check-dot { width: 10px; height: 10px; border-radius: 50%; border: none; flex-shrink: 0; padding: 0; background: var(--color-primary); }
 .check-dot.check-manque { background: var(--color-danger); }
+/* Un point dont la liste n'est pas lue en entier : ni reçu ni manquant (PRAT-Q2 (A)). */
+.check-dot.check-inconnu { background: var(--color-border); }
 .check-dot.check-attention { background: var(--color-warning); }
 .check-dot.check-cliquable { cursor: pointer; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 12%, transparent); }
 /* « Ton dossier chez ton cabinet » (CarteEtatDuDossier) : une liste de lignes de check, sans la puce ni le retrait d'une liste. */

@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { deposerFichier } from '../lib/depot'
 import { anneeDe, anneeLocaleDe, anneeEtMoisEcoules, comptesParMois } from '../lib/format'
 import { lireAnneesCloturees } from '../lib/clotureExercice'
-import { exercicesAReclamer, moisManquantsDe, pointsUtiles, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
+import { comptesDesPoints, exercicesAReclamer, moisManquantsDe, pointsAEnvoyer, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
 import { IconBanque, IconCaisse, IconCamera, IconDocuments, IconEcheancier, IconEstimation, IconTresorerie, IconInformations } from '../components/icons'
 import EcheancierAccueil from './EcheancierAccueil'
 import KpiTile from '../components/widgets/KpiTile'
@@ -36,7 +36,6 @@ import DerniersEnvoisAccueil, { type EnvoiDeLAccueil } from './DerniersEnvoisAcc
 import { useDerniereLecture } from '../lib/derniereLecture'
 
 const CLE_ONBOARDING_VU = 'jd-precompta-client-onboarding-vu'
-const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 const NB_MOIS_TENDANCE = 12
 const NB_DERNIERS_DEPOTS = 5
 
@@ -269,40 +268,18 @@ export default function ClientHome() {
   // gonfler le numérateur, d'où le Math.min qui vivait sur la tuile.
   const moisRecus = exerciceCourant.moisAttendus.length - moisManquants.length
 
-  const aEnvoyer = pointsUtiles(exercices.flatMap((ex) => {
-    const manquants = ex.annee === ANNEE_COURANTE ? moisManquants : moisManquantsDe(ex, lignes)
-    const cotisationsEx = cotisations.filter((c) => anneeDe(c.echeance) === ex.annee)
-    const depotsEx = depots.filter((d) => anneeLocaleDe(d.createdAt) === ex.annee)
-    return [
-      {
-        annee: ex.annee,
-        id: `banque-${ex.annee}`,
-        label: `Relevés bancaires ${ex.annee}`,
-        ok: manquants.length === 0,
-        detail: ex.moisAttendus.length === 0
-          ? "Aucun mois encore terminé cette année"
-          : manquants.length > 0
-            ? `Mois manquants : ${manquants.map((m) => NOMS_MOIS[m - 1]).join(', ')}`
-            : `${ex.moisAttendus.length}/${ex.moisAttendus.length} mois reçus`,
-      },
-      {
-        annee: ex.annee,
-        id: `cotisations-${ex.annee}`,
-        label: `Appels de cotisation ${ex.annee}`,
-        ok: cotisationsEx.length > 0,
-        detail: cotisationsEx.length > 0 ? `${cotisationsEx.length} échéance(s) reçue(s)` : "Aucun appel reçu pour l'instant",
-      },
-      {
-        annee: ex.annee,
-        id: `depots-${ex.annee}`,
-        label: `Factures et documents ${ex.annee}`,
-        ok: depotsEx.length > 0,
-        detail: `${depotsEx.length} déposé(s)`,
-      },
-    ]
-  }), ANNEE_COURANTE)
-  const nbEnvoye = aEnvoyer.filter((i) => i.ok).length
-  const nbManquant = aEnvoyer.length - nbEnvoye
+  // Les points et leur lecture : `lib/resteAEnvoyer.ts`, partagé avec « Mes pièces » (PRAT-Q2 (A), 02/12/2026). Un point dont la liste
+  // n'est pas lue en entier ne compte pas dans l'anneau et n'offre pas « Envoyer ».
+  const aEnvoyer = pointsAEnvoyer({
+    exercices, anneeEnCours: ANNEE_COURANTE, lignes, cotisations, depots,
+    entieres: { releves: listesEntieres.couverture, cotisations: listesEntieres.cotisations, depots: listesEntieres.pieces && listesEntieres.documents },
+  })
+  const { lus: nbLus, recus: nbEnvoye, manquants: nbManquant, illisibles: nbIllisibles } = comptesDesPoints(aEnvoyer)
+  const sousTitreDuReste = nbIllisibles > 0
+    ? nbManquant > 0
+      ? `${nbManquant} point(s) en attente de ta part ; d’autres n’ont pas pu être lus, recharge la page`
+      : 'Certains points n’ont pas pu être lus : recharge la page.'
+    : nbManquant === 0 ? 'Ton dossier est à jour, rien à faire.' : `${nbManquant} point(s) en attente de ta part`
   // Ce que chaque tuile compte, lu en entier ou non (voir `listesEntieres`) : sinon « — » et « lecture incomplète ».
   const depotsEntiers = listesEntieres.pieces && listesEntieres.documents
   const LU_EN_PARTIE = 'lecture incomplète, recharge la page'
@@ -466,26 +443,30 @@ export default function ClientHome() {
           <Widget
             className="span-7"
             titre="Ce qu'il reste à envoyer"
-            sousTitre={nbManquant === 0 ? 'Ton dossier est à jour, rien à faire.' : `${nbManquant} point(s) en attente de ta part`}
-            action={
+            sousTitre={sousTitreDuReste}
+            action={nbLus === 0 ? undefined : (
               <ProgressRing
-                ratio={nbEnvoye / aEnvoyer.length}
+                ratio={nbEnvoye / nbLus}
                 statut={nbManquant > 0 ? 'warning' : 'ok'}
                 taille={56}
                 epaisseur={6}
-                libelle={`${nbEnvoye} sur ${aEnvoyer.length} points à jour`}
+                libelle={`${nbEnvoye} sur ${nbLus} points à jour`}
               />
-            }
+            )}
           >
             <div>
               {aEnvoyer.map((item) => (
                 <div key={item.id} className="check-ligne">
-                  <span className={`check-dot ${item.ok ? '' : 'check-manque'}`} aria-label={item.ok ? 'Reçu' : 'En attente'} />
+                  {/* Lu en partie : une pastille neutre, ni « Reçu » ni « En attente » (PRAT-Q2 (A)). */}
+                  <span
+                    className={`check-dot ${!item.lu ? 'check-inconnu' : item.ok ? '' : 'check-manque'}`}
+                    aria-label={!item.lu ? 'Lecture incomplète' : item.ok ? 'Reçu' : 'En attente'}
+                  />
                   <div className="check-ligne-corps">
                     <div className="check-ligne-libelle">{item.label}</div>
                     <div className="check-ligne-detail">{item.detail}</div>
                   </div>
-                  {!item.ok && (
+                  {item.lu && !item.ok && (
                     <Link to="/mes-pieces" className="btn btn-outline btn-sm">Envoyer</Link>
                   )}
                 </div>

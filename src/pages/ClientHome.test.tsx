@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientHome from './ClientHome'
@@ -347,5 +347,45 @@ describe('ClientHome — une liste lue en partie ne fait dire « 0 » à aucune 
     await screen.findByText('tout est traité')
     expect(screen.getByText(/Rien d'envoyé pour l'instant/)).toBeTruthy()
     expect(screen.getByText('aucun appel reçu')).toBeTruthy()
+  })
+})
+
+// « CE QU'IL RESTE À ENVOYER » SUR UNE LISTE LUE EN PARTIE (PRAT-Q2 (A), 02/12/2026) : le point disait « Aucun appel reçu pour
+// l'instant », comptait « en attente » dans l'anneau et offrait « Envoyer » sous une lecture des cotisations refusée. Il dit
+// désormais « lecture incomplète, recharge la page », ne compte pas, et n'offre rien.
+describe('ClientHome — « Ce qu’il reste à envoyer » ne compte ni ne réclame un point lu en partie', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-09-25T09:00:00Z')) })
+  afterEach(() => { vi.useRealTimers() })
+
+  const ligneDu = (libelle: string) => screen.getByText(libelle).closest('.check-ligne') as HTMLElement
+
+  it('les cotisations refusées : le point le dit, sans « Envoyer » ; l’anneau ne compte que les deux autres', async () => {
+    poser()
+    faux.refusees.add('cotisations_declarees')
+    monter()
+    await screen.findByText('Appels de cotisation 2026')
+    const ligne = ligneDu('Appels de cotisation 2026')
+    expect(ligne.textContent).toContain('lecture incomplète, recharge la page')
+    expect(ligne.textContent).not.toContain('Aucun appel reçu')
+    expect(within(ligne).queryByRole('link', { name: 'Envoyer' })).toBeNull()
+    expect(ligne.querySelector('[aria-label="Lecture incomplète"]')).toBeTruthy()
+    // Les autres points, lus, comptent seuls (relevés manquants et aucun dépôt, de 2026 et de 2025 non close) : chacun offre
+    // « Envoyer », et l'anneau en compte autant, aucun de plus.
+    const lus = screen.getAllByRole('link', { name: 'Envoyer' }).length
+    expect(lus).toBeGreaterThan(0)
+    expect(screen.getByRole('img', { name: `0 sur ${lus} points à jour` })).toBeTruthy()
+    expect(screen.getByText(new RegExp(`^${lus} point\\(s\\) en attente de ta part ; d’autres n’ont pas pu être lus`))).toBeTruthy()
+    expect(within(ligneDu('Relevés bancaires 2026')).getByRole('link', { name: 'Envoyer' })).toBeTruthy()
+  })
+
+  it('tout refusé : aucun anneau, aucun « Envoyer », ni « à jour »', async () => {
+    poser()
+    for (const t of ['cotisations_declarees', 'pieces', 'lignes_bancaires']) faux.refusees.add(t)
+    monter()
+    await screen.findByText('Appels de cotisation 2026')
+    expect(screen.queryAllByRole('link', { name: 'Envoyer' })).toEqual([])
+    expect(screen.queryByText(/points à jour/)).toBeNull()
+    expect(screen.queryByText(/Ton dossier est à jour/)).toBeNull()
+    expect(screen.getByText('Certains points n’ont pas pu être lus : recharge la page.')).toBeTruthy()
   })
 })
