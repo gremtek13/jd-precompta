@@ -13,7 +13,7 @@ import type { JustificatifsDesVentes } from './pisteAudit'
 // piste qui tairait l'empreinte d'un exemplaire qu'elle n'a pas lu la laisserait croire absente. GARDÉE AVEC LE DOSSIER :
 // chaque ligne rendue est confrontée au dossier demandé. Ce module ne rejette jamais.
 
-export const COLONNES_EXEMPLAIRES = 'id, dossier_id, facture_id, storage_hash, created_at'
+export const COLONNES_EXEMPLAIRES = 'id, dossier_id, facture_id, date_piece, storage_hash, created_at'
 export const COLONNES_TRANSMISSIONS = 'id, dossier_id, facture_id, etat, sha256, hote'
 
 type Exemplaire = JustificatifsDesVentes['exemplaires'][number] & { dossier_id: string }

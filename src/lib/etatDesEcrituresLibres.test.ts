@@ -115,3 +115,26 @@ describe('le CSV et le PDF, selon que la lecture porte le lien', () => {
       .toContain('Contre-passée par EL2026-0001 du 02/01/2026.')
   })
 })
+
+// EXPDEMO-Q3 (A), 02/12/2026 : la pièce citée se désigne comme dans la piste d'audit (`designationDUnePiece`), et la colonne
+// « Empreinte SHA-256 » n'imprime que ce qui en a la forme (`sha256DeLaPiece`) — elle imprimait le `storage_hash` brut.
+describe('l’état : la pièce citée et son empreinte, par la règle de la piste (EXPDEMO-Q3 (A))', () => {
+  const ID = 'c0ffee00-0000-4000-8000-000000000001'
+  const citee = (storage_hash: string | null) => ({ id: ID, date_piece: '2026-03-30', created_at: '2026-03-31T08:00:00Z', storage_hash })
+  const avecCitee = (storage_hash: string | null) => lignesDeLEtat([{ ...ORDINAIRE, piece_citee_id: ID }], 2026, {
+    ...contexte(false), pieces: new Map([[ID, citee(storage_hash)]]),
+  })[0]
+
+  it('une empreinte qui n’a pas la forme d’un SHA-256 n’est pas imprimée comme telle ; la pièce dit sa PieceRef', () => {
+    const l = avecCitee('demonstration-000000000021')
+    expect(l.pieceEmpreinte).toBe('')
+    expect(l.pieceCitee).toBe('Pièce déposée le 31/03/2026, sans empreinte, référence 20260330-c0ffee00')
+    expect(avecCitee(null).pieceEmpreinte).toBe('')
+  })
+
+  it('une empreinte entière s’imprime, la désignation cite ses huit premiers caractères', () => {
+    const l = avecCitee(` ${'0a'.repeat(32)} `)
+    expect(l.pieceEmpreinte).toBe('0a'.repeat(32))
+    expect(l.pieceCitee).toBe('Pièce déposée le 31/03/2026, empreinte 0a0a0a0a')
+  })
+})
