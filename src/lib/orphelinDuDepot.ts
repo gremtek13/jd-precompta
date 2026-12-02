@@ -1,4 +1,4 @@
-import { slugify } from './format'
+import { cleDuFichierDepose } from './cleDuFichier'
 
 // LE FICHIER QUE LE CLIENT DÉPOSE, ET CE QUE L'ÉCRAN DIT QUAND IL RESTE SANS PIÈCE (DEPOT-CLIENT-Q1 (A), 01/12/2026). Module
 // pur, sans client de la base : le dépôt du client (lib/depot.ts) compose le chemin et les mots d'ici, et
@@ -6,11 +6,12 @@ import { slugify } from './format'
 // `orphelin_du_depot_du_client`, préparée).
 
 /**
- * Le chemin du fichier que le client dépose : `<dossier>/<horodatage>-<nom passé par slugify>`. C'est la forme, et la seule,
+ * Le chemin du fichier que le client dépose : `<dossier>/<horodatage>-<aléatoire>.<extension>`, sans le nom du fichier
+ * (PATIENT-Q2 (A), lib/cleDuFichier.ts ; `type` : celui que les bornes du seau ont décidé). La forme entre dans celle, la seule,
  * que la policy du déposant ouvre au retrait : une autre forme ici, et le retrait d'un orphelin se refuserait.
  */
-export function cheminDuDepotDuClient(dossierId: string, horodatage: number, nom: string): string {
-  return `${dossierId}/${horodatage}-${slugify(nom)}`
+export function cheminDuDepotDuClient(dossierId: string, horodatage: number, type: string): string {
+  return cleDuFichierDepose(dossierId, horodatage, type)
 }
 
 /**

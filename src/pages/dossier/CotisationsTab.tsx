@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { cleDuFichierDepose } from '../../lib/cleDuFichier'
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { planDuMouvement } from '../../lib/banqueDuMouvement'
 import { supabase } from '../../lib/supabase'
 import { lireTout } from '../../lib/lectureComplete'
-import { anneeDe, aujourdHuiAParis, formatDate, formatMoney, slugify } from '../../lib/format'
+import { anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { fichierDejaPresent, hashFichier } from '../../lib/extraction'
 import { lireAvantLeStockage } from '../../lib/lectureAuDepot'
 import { REFUS_D_UN_BORDEREAU_LU } from '../../lib/refusDesBordereaux'
@@ -584,7 +585,8 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         setError(`Ce fichier n’est pas déposé : ${REFUS_D_UN_BORDEREAU_LU}.`)
         return
       }
-      const path = `${dossierId}/documents/${Date.now()}-${slugify(file.name)}`
+      // La clé sans le nom du fichier (PATIENT-Q2 (A)) : le nom reste dans la ligne.
+      const path = cleDuFichierDepose(dossierId, Date.now(), pret.type, 'documents')
       const { error: uploadError } = await supabase.storage.from('pieces').upload(path, pret.corps)
       if (uploadError) throw uploadError
       const { error: insertError } = await supabase.from('documents_divers').insert({
