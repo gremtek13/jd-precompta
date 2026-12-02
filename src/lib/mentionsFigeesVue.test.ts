@@ -108,7 +108,12 @@ describe('le jugement de la saisie, dans l’ordre de la base', () => {
 
   it('la validation ATTEND sa lecture ; illisible ou rompue, elle n’est pas offerte, et le dit', () => {
     expect(jugementDesMentions(saisie({ lecture: null }))).toMatchObject({ retenue: RETENUE_EN_LECTURE, mentions: null, refusDeLaValidation: null })
-    expect(jugementDesMentions(saisie({ lecture: { etat: 'illisible', motif: 'réseau coupé' } })).retenue).toBe(retenueIllisible('réseau coupé'))
+    // Au client, le motif de la base sort de la phrase pour l'infobulle ; au cabinet, il reste dans la phrase (PRAT-Q1 (A), 02/12/2026).
+    const motif = 'permission denied for table dossiers'
+    expect(jugementDesMentions(saisie({ lecture: { etat: 'illisible', motif } }))).toMatchObject({ retenue: retenueIllisible(null), motifDeLaRetenue: motif })
+    expect(retenueIllisible(null)).not.toContain('permission')
+    expect(jugementDesMentions(saisie({ espace: 'cabinet', lecture: { etat: 'illisible', motif } }))).toMatchObject({ retenue: retenueIllisible(motif), motifDeLaRetenue: motif })
+    expect(retenueIllisible(motif)).toContain(`(${motif})`)
     const rompue: LectureDeLaValidation = { etat: 'lu', identite: identiteDuDossier(), versions: [versionParametres({ id: 'v2', remplace_id: 'v1' })] }
     expect(jugementDesMentions(saisie({ lecture: rompue })).retenue).toBe(RETENUE_CHAINE_ROMPUE)
   })

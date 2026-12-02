@@ -211,7 +211,11 @@ describe('avec la case « Caisse »', () => {
     faux.jours = { 2025: [jour({ report: 100, solde: 100 })], 2026: [jour({ jour: '2026-03-12', operations: -80, solde: 20 })] }
     faux.muetApres = { operations_caisse: 0 }
     await monter()
-    await screen.findByText(/Ta caisse n’a pas pu être lue en entier/)
+    const phrase = await screen.findByText(/Ta caisse n’a pas pu être lue en entier/)
+    // Le motif de la lecture en infobulle, jamais dans le texte lu (PRAT-Q1 (A), 02/12/2026).
+    const motif = phrase.getAttribute('title')
+    expect(motif).toBeTruthy()
+    expect(document.body.textContent).not.toContain(motif)
     sansBouton(/espèces/)
     expect(screen.queryByText(/Payée en espèces le/)).toBeNull()
   })

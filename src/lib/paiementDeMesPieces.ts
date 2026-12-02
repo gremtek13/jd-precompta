@@ -63,8 +63,12 @@ export type CaisseDeMesPieces =
   | { etat: 'fermee' }
   /** Pas encore revenue : rien n'est dit, rien n'est offert. */
   | { etat: 'attente' }
-  /** Illisible, sans la case à la base, ou lue en partie : la phrase le dit ; aucun paiement n'est dit, aucun geste offert. */
-  | { etat: 'muette'; texte: string }
+  /**
+   * Illisible, sans la case à la base, ou lue en partie : la phrase le dit ; aucun paiement n'est dit, aucun geste offert. Le motif
+   * de la base (« permission denied for table … », « 1 ligne lue sur 2 ») n'est pas dans la phrase : l'écran le met en infobulle
+   * (PRAT-Q1 (A), 02/12/2026 — la règle de `BandeauLecturePartielle` sous `technique={false}`) ; nul quand il n'y en a pas.
+   */
+  | { etat: 'muette'; texte: string; motif: string | null }
   | {
     etat: 'lue'
     operations: readonly OperationDuClient[]
@@ -105,14 +109,14 @@ export function caisseDeMesPieces(e: {
   const l = e.lecture
   if (l === null || l.dossierId !== e.dossierId || l.annee !== premiereAnneeLue(e.anneeEnCours)) return { etat: 'attente' }
   if (l.etat === 'echec') {
-    return { etat: 'muette', texte: `Ta caisse n’a pas pu être lue (${l.motif}) : tes paiements en espèces ne s’affichent pas ici, et aucun ne t’est proposé. Recharge la page.` }
+    return { etat: 'muette', texte: 'Ta caisse n’a pas pu être lue : tes paiements en espèces ne s’affichent pas ici, et aucun ne t’est proposé. Recharge la page.', motif: l.motif }
   }
   if (l.etat === 'sans_caisse') {
-    return { etat: 'muette', texte: 'Ton accès ne porte plus « Caisse » sur cette société : tes paiements en espèces ne s’affichent pas ici.' }
+    return { etat: 'muette', texte: 'Ton accès ne porte plus « Caisse » sur cette société : tes paiements en espèces ne s’affichent pas ici.', motif: null }
   }
   if (!l.operations.complete || !l.jours.complete) {
     const motif = l.operations.motif ?? l.jours.motif ?? 'lecture incomplète'
-    return { etat: 'muette', texte: `Ta caisse n’a pas pu être lue en entier (${motif}) : tes paiements en espèces ne s’affichent pas ici, et aucun ne t’est proposé. Recharge la page.` }
+    return { etat: 'muette', texte: 'Ta caisse n’a pas pu être lue en entier : tes paiements en espèces ne s’affichent pas ici, et aucun ne t’est proposé. Recharge la page.', motif }
   }
   const base = { etat: 'lue' as const, operations: l.operations.lignes, jours: l.jours.lignes }
   const rejouee = caisseRejouee(l.jours.lignes, l.operations.lignes, premiereAnneeLue(e.anneeEnCours))

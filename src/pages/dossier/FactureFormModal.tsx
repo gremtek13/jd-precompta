@@ -1559,7 +1559,7 @@ export default function FactureFormModal(props: Props) {
                 refuse, puis ce que le cabinet valide encore et qu'on lui dit. */}
             {jugementMentions?.refusDeLEnregistrement && <p className="error-text" role="alert">{jugementMentions.refusDeLEnregistrement}</p>}
             {jugementMentions && !jugementMentions.refusDeLEnregistrement && jugementMentions.retenue && (
-              <p className="muted" role="status">{jugementMentions.retenue}</p>
+              <p className="muted" role="status" title={jugementMentions.motifDeLaRetenue ?? undefined}>{jugementMentions.retenue}</p>
             )}
             {jugementMentions?.refusDeLaValidation && <p className="error-text" role="alert">{jugementMentions.refusDeLaValidation}</p>}
             {refusConformite && <p className="error-text" role="alert">{pourLEspace(espace, refusConformite)}</p>}

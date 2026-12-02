@@ -283,7 +283,15 @@ for (const espace of ['cabinet', 'client'] as const) {
       await screen.findAllByRole('button', { name: /^Choisir un article, ligne/ })
       fireEvent.change(document.querySelector('#tiers-nom')!, { target: { value: 'Patient fictif' } })
       fireEvent.change(designation(), { target: { value: 'Séance' } })
-      expect(await screen.findByText(/n’a pas pu être lu entier \(les paramètres de facturation ne sont lus qu’en partie/)).toBeTruthy()
+      // Le motif dans la phrase au cabinet ; au client, dans l'infobulle seule (PRAT-Q1 (A), 02/12/2026).
+      const phrase = await screen.findByText(/Ce que la validation figera n’a pas pu être lu entier/)
+      const motif = /les paramètres de facturation ne sont lus qu’en partie/
+      if (espace === 'cabinet') expect(phrase.textContent).toMatch(motif)
+      else {
+        expect(phrase.textContent).not.toMatch(motif)
+        expect(phrase.getAttribute('title')).toMatch(motif)
+        expect(document.body.textContent).not.toMatch(motif)
+      }
       expect(valider().disabled).toBe(true)
       expect(brouillon().disabled).toBe(false)
     })

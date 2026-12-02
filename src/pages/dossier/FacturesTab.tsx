@@ -318,6 +318,12 @@ export default function FacturesTab(props: Props) {
   // reste dû, ni encaissé ni crédité par un avoir. Une liste incomplète ne dit ni « en retard » ni « à jour ».
   const relancesCourantes = relancesLues?.dossierId === dossierId ? relancesLues.lecture : null
   const listesLues = !loading && lectureIncomplete == null && encaissementsIncomplets == null
+  // LES GESTES DE LA LISTE, SUR DES FACTURES LUES EN ENTIER SEULEMENT (CLAUDE.md, « Les écrans de l'espace client — règles
+  // communes » : lue en partie, refusée ou rompue, l'écran le dit et n'offre AUCUN geste ; relecture du 02/12/2026). Sous une lecture
+  // partielle ou refusée de `factures_emises`, « + Nouvelle facture », « Supprimer », « Avoir », « Transmettre », « Encaissements »,
+  // « Envoyer par e-mail » et « Relancer » restaient offerts, un brouillon s'ouvrait en saisie : seul « Aperçu » reste, qui ne
+  // fait que lire. Les deux espaces : le cabinet aussi juge une suite légale qu'il ne voit pas entière.
+  const gestesOfferts = !loading && lectureIncomplete == null
   const retardDe = (f: FactureEmise): RetardDeLaFacture | null => {
     if (!RELANCES_EXPORTEES) return null
     const reste = listesLues
@@ -491,6 +497,7 @@ export default function FacturesTab(props: Props) {
           <BandeauLecturePartielle
             quoi="Les factures du dossier"
             motif={lectureIncomplete}
+            technique={espace === 'cabinet'}
             consequence={
               'La suite des numéros est LÉGALE : une liste tronquée fait croire à un trou là où il n’y en ' +
               'a pas. Recharge la page avant d’en conclure quoi que ce soit.'
@@ -501,6 +508,7 @@ export default function FacturesTab(props: Props) {
               quoi="Les acomptes des devis"
               accord="lus"
               motif={acomptesCourants?.etat === 'illisible' ? acomptesCourants.motif : null}
+              technique={espace === 'cabinet'}
               consequence={
                 'Aucune facture ne dit donc si elle est une facture d’acompte ou une facture finale, et ni un brouillon ni un avoir '
                 + 'ne s’offre : la base refuserait ce que l’écran ne saurait pas dire avant. Recharge la page.'
@@ -510,6 +518,7 @@ export default function FacturesTab(props: Props) {
           <BandeauLecturePartielle
             quoi="Les transmissions des factures"
             motif={transmissionsIncompletes}
+            technique={espace === 'cabinet'}
             consequence={
               'Une facture peut paraître jamais transmise alors qu’elle l’a été, et aucune ne dit ce qui reste à déclarer de ses '
               + 'encaissements. La fenêtre « Transmettre » relit celles de sa facture avant de proposer un envoi.'
@@ -519,6 +528,7 @@ export default function FacturesTab(props: Props) {
             quoi="Les encaissements des factures"
             accord="lus"
             motif={encaissementsIncomplets}
+            technique={espace === 'cabinet'}
             consequence={
               'Aucune facture ne dit donc ce qui en est encaissé : une liste tronquée ferait dire « À encaisser » d’une facture '
               + 'payée. La fenêtre « Encaissements » relit ceux de sa facture.'
@@ -528,6 +538,7 @@ export default function FacturesTab(props: Props) {
             quoi="Les déclarations des encaissements"
             accord="lues"
             motif={declarationsIncompletes}
+            technique={espace === 'cabinet'}
             consequence={
               'Aucune facture ne dit donc ce qui reste à déclarer : une liste tronquée ferait dire « À déclarer » d’un encaissement '
               + 'déjà déclaré. La fenêtre « Encaissements » relit celles de sa facture.'
@@ -537,6 +548,7 @@ export default function FacturesTab(props: Props) {
             quoi={dire('Les statuts lus sur la plateforme du client')}
             accord="lus"
             motif={statutsIncomplets}
+            technique={espace === 'cabinet'}
             consequence={
               'Aucune facture ne dit donc son dernier statut ni ce qui reste à déclarer : un refus de l’acheteur qu’on ne verrait '
               + 'pas laisserait dire « À déclarer » d’une facture refusée. La fenêtre « Encaissements » relit ceux de sa facture.'
@@ -591,9 +603,11 @@ export default function FacturesTab(props: Props) {
             </div>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
-            <button className="btn btn-primary btn-sm" onClick={() => setEditing('new')}>+ Nouvelle facture</button>
-          </div>
+          {gestesOfferts && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
+              <button className="btn btn-primary btn-sm" onClick={() => setEditing('new')}>+ Nouvelle facture</button>
+            </div>
+          )}
 
           {/* Le client relie lui-même sa plateforme agréée et Super PDP (étape P4b, sous EC-Q4) : la section dit leur état, une
               lecture ratée comprise, et ouvre leurs fenêtres en mode client. Rien ne s'y dit avant la lecture. */}
@@ -630,7 +644,10 @@ export default function FacturesTab(props: Props) {
           {/* Le journal des relances lu en partie ou refusé : ni « Relancée le … » ni « Relancer » — on relancerait sans
               savoir qu'on l'a déjà fait. */}
           {RELANCES_EXPORTEES && relancesCourantes && !relancesCourantes.complete && (
-            <p className="error-text">Les relances déjà envoyées n’ont pas pu être lues ({relancesCourantes.raison}) : « Relancer » n’est pas offert.</p>
+            // Le motif de la base dans la phrase au cabinet seul ; au client, dans l'infobulle (PRAT-Q1 (A), 02/12/2026).
+            espace === 'cabinet'
+              ? <p className="error-text">Les relances déjà envoyées n’ont pas pu être lues ({relancesCourantes.raison}) : « Relancer » n’est pas offert.</p>
+              : <p className="error-text" title={relancesCourantes.raison}>Les relances déjà envoyées n’ont pas pu être lues : « Relancer » n’est pas offert.</p>
           )}
 
           <div className="card table-scroll" style={{ padding: 0 }}>
@@ -672,7 +689,10 @@ export default function FacturesTab(props: Props) {
                       const acompte = acompteDe(f.id)
                       const marque = marqueDeLaFacture(acompte)
                       return (
-                        <tr key={f.id} className="clickable" onClick={() => ouvrir(f)}>
+                        <tr
+                          key={f.id} className={f.statut === 'validee' || gestesOfferts ? 'clickable' : undefined}
+                          onClick={() => { if (f.statut === 'validee' || gestesOfferts) ouvrir(f) }}
+                        >
                           {/* Une `div` par cellule qui porte plusieurs éléments : repliée, la cellule est une rangée flex, et
                               chaque enfant direct y serait une pièce à part — le numéro, la pastille « Avoir » et la facture
                               corrigée écartés au bout de la rangée. */}
@@ -773,13 +793,13 @@ export default function FacturesTab(props: Props) {
                             </div>
                           </td>
                           <td className="td-actions" onClick={(e) => e.stopPropagation()}>
-                            {f.statut === 'brouillon' && (
+                            {gestesOfferts && f.statut === 'brouillon' && (
                               <button className="btn btn-danger btn-sm" onClick={() => supprimer(f)}>Supprimer</button>
                             )}
                             {f.statut === 'validee' && (
                               <button className="btn btn-outline btn-sm" onClick={() => setApercu(f)}>Aperçu</button>
                             )}
-                            {f.statut === 'validee' && f.type === 'facture' && (
+                            {gestesOfferts && f.statut === 'validee' && f.type === 'facture' && (
                               // Refusée ou rejetée sur sa plateforme, elle s'annule par un avoir INTERNE : le bouton le dit, et
                               // l'avoir ne se transmettra pas (la fenêtre de transmission et la base le refusent).
                               statutsIncomplets == null && annuleeSurSaPlateforme(statutsLus, f.id) ? (
@@ -798,26 +818,26 @@ export default function FacturesTab(props: Props) {
                                 <button className="btn btn-outline btn-sm" onClick={() => setAvoirDe(f)}>Avoir</button>
                               )
                             )}
-                            {estUneFactureReprise(f) && f.type === 'facture' && (
+                            {gestesOfferts && estUneFactureReprise(f) && f.type === 'facture' && (
                               // Une facture reprise de l'ancien logiciel (étape A8c6) se corrige par un avoir de l'application ; la
                               // fenêtre dit sa série, ce qu'il fige, et les refus de la base pour une reprise.
                               <button className="btn btn-outline btn-sm" onClick={() => setAvoirDe(f)} title={TITRE_AVOIR_D_UNE_REPRISE}>
                                 Avoir
                               </button>
                             )}
-                            {f.statut === 'validee' && (
+                            {gestesOfferts && f.statut === 'validee' && (
                               <button className="btn btn-outline btn-sm" onClick={() => setTransmissionDe(f.id)}>Transmettre</button>
                             )}
-                            {(f.statut === 'validee' || (reprisesAuClientPrevues() && estUneFactureReprise(f))) && f.type === 'facture' && (
+                            {gestesOfferts && (f.statut === 'validee' || (reprisesAuClientPrevues() && estUneFactureReprise(f))) && f.type === 'facture' && (
                               // Une facture reprise de l'ancien logiciel reçoit ses encaissements d'après la reprise (A8b) : la fenêtre
                               // lit ce que sa reprise porte par `reprise_de_la_facture`, au cabinet comme au client « Ventes »
                               // (A8C-Q1), le drapeau de la migration `reprises_au_client` levé.
                               <button className="btn btn-outline btn-sm" onClick={() => setEncaissementsDe(f.id)}>Encaissements</button>
                             )}
-                            {f.statut === 'validee' && (
+                            {gestesOfferts && f.statut === 'validee' && (
                               <button className="btn btn-outline btn-sm" onClick={() => setEmailDe(f)}>Envoyer par e-mail</button>
                             )}
-                            {retardDe(f)?.etat === 'en_retard' && relancesCourantes?.complete && (
+                            {gestesOfferts && retardDe(f)?.etat === 'en_retard' && relancesCourantes?.complete && (
                               <button className="btn btn-outline btn-sm" onClick={() => setRelanceDe(f)}>Relancer</button>
                             )}
                           </td>
