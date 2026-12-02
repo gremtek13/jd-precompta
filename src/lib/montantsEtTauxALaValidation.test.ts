@@ -13,7 +13,7 @@ const MIGRATION = readFileSync(
 
 /** Le texte du `raise exception` qui suit `if new.statut_tva = '<statut>'`, ou celui du refus de l'exonéré qui suit. */
 function gabarit(statut: 'franchise' | 'exonere'): string {
-  const corps = MIGRATION.slice(MIGRATION.indexOf('create function public.garder_montants_a_la_validation'))
+  const corps = MIGRATION.slice(MIGRATION.search(/create\s+function\s+public\.garder_montants_a_la_validation/i))
   const messages = [...corps.matchAll(/raise exception '((?:[^']|'')*)'/g)].map((m) => m[1].replace(/''/g, "'"))
   return statut === 'franchise' ? messages[0] : messages[1]
 }
