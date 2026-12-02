@@ -1,0 +1,417 @@
+// LA DÉMONSTRATION DE JANVIER 2027, JOUÉE À L'ÉCRAN (02/12/2026) — outils/demonstration/DEROULE.md étape par étape, dans un vrai
+// navigateur, sur le dossier « Démonstration » tel que `demonstration.sql` l'écrit (2025 validé, 2026 tenu jusqu'au 30 novembre) :
+// le levier `banc-demonstration` du faux Supabase sert ses lignes, lues sur une réplique où le script est collé
+// (outils/demonstration/versLeBanc.mjs, puis outils/captures/demonstrationDuBanc.ts). La date de la page est figée au jour de la
+// séance (`DATE_DEMO`, le 14/01/2027 à 10 h par défaut ; seule l'heure est figée, les minuteries tournent).
+//
+//   node outils/demonstration/versLeBanc.mjs "postgresql://…"     # une fois : les lignes du dossier, hors du dépôt
+//   BANC_PORT=5207 npx vite --config outils/captures/vite.config.ts
+//   BANC_PORT=5207 node outils/captures/demonstration.mjs [largeur] [--sortie=<dossier>]   # 1440 par défaut ; 390 : le téléphone
+//   DATE_DEMO=2026-12-16T10:00:00+01:00 node outils/captures/demonstration.mjs …             # la séance avant le 31 décembre
+//
+// Comme parcours.mjs : une seule page par espace, sous `banc-ecritures` (les gestes s'appliquent aux lignes servies le temps de la
+// page) ; chaque étape porte le numéro et le titre de DEROULE.md. Après chaque étape, se relèvent et se comptent : l'attente de
+// l'étape (une faute si elle expire), toute erreur de la page, un message brut, un bandeau de lecture partielle ou d'échec, un
+// verrou qui ne se relâche pas, les débordements et les boutons recouverts (mesures.mjs). La capture et le texte du panneau central
+// vont dans le dossier de sortie (par défaut outils/captures/sorties/demonstration/<largeur>/, hors du dépôt).
+//
+// Ce que le banc ne joue pas, et pourquoi : la lecture des six PDF (la lecture fictive du banc ne lit que ses propres pièces : les
+// pièces déposées arrivent sans champs, ce qui ne se voit pas en séance) ; ce que le cabinet a écrit, vu depuis l'espace du
+// praticien (deux contextes, deux bancs).
+import { chromium } from 'playwright-core'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { BASE_DU_BANC } from './ecrituresLibres.mjs'
+import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
+
+const args = process.argv.slice(2)
+const largeur = Number(args.find((a) => /^\d+$/.test(a)) ?? 1440)
+const telephone = largeur <= 720
+const SORTIE = `${args.find((a) => a.startsWith('--sortie='))?.slice(9) ?? new URL('./sorties/demonstration/', import.meta.url).pathname}/${largeur}/`
+rmSync(SORTIE, { recursive: true, force: true })
+mkdirSync(SORTIE, { recursive: true })
+const DATE_DEMO = process.env.DATE_DEMO ?? '2027-01-14T10:00:00+01:00'
+const FICHIERS = new URL('../demonstration/fichiers/', import.meta.url).pathname
+const fichier = (nom, mimeType) => ({ name: nom, mimeType, buffer: readFileSync(`${FICHIERS}${nom}`) })
+
+const D = 'de300000-0000-4000-8000-000000003025'
+const dossier = (onglet) => `#/dossiers/${D}/${onglet}`
+const aller = async (page, chemin) => {
+  await page.goto(`${BASE_DU_BANC}${chemin}`)
+  await page.waitForTimeout(1500)
+}
+const doubleClic = (bouton) => bouton.evaluate((b) => { b.click(); b.click() })
+const attendre = (page, texte, timeout = 15000) => page.locator('.main').getByText(texte).first().waitFor({ timeout })
+async function exercice(page, annee) {
+  const onglet = page.getByRole('tab', { name: String(annee), exact: true }).first()
+  await onglet.waitFor({ timeout: 10000 })
+  await onglet.click()
+  await page.waitForTimeout(1500)
+}
+async function fermerLePanneau(page) {
+  const fermer = page.getByRole('button', { name: 'Fermer le panneau', exact: true }).first()
+  if (await fermer.isVisible().catch(() => false)) await fermer.click()
+}
+async function ouvrirLeMouvement(page, libelle) {
+  await page.locator('tr.clickable', { hasText: libelle }).first().click()
+  const fiche = page.locator('.fiche-mouvement').first()
+  await fiche.getByText(libelle).first().waitFor({ timeout: 10000 })
+  return fiche
+}
+// Un montant de l'écran, lu en nombre : « 58 850,05 € » → 58850.05.
+const nombre = (texte) => Number(texte.replace(/[\s  €]/g, '').replace('−', '-').replace(',', '.'))
+async function caseDeLa2035(page, code) {
+  const ligne = page.locator('.main tr', { has: page.locator('td', { hasText: new RegExp(`^${code}$`) }) }).first()
+  await ligne.waitFor({ timeout: 15000 })
+  const cellules = await ligne.locator('td').allInnerTexts()
+  return nombre(cellules[cellules.length - 1])
+}
+async function soldeDeLaBalance(page, compte) {
+  const ligne = page.locator('.main tr', { has: page.locator('td', { hasText: new RegExp(`^${compte}$`) }) }).first()
+  await ligne.waitFor({ timeout: 15000 })
+  const cellules = await ligne.locator('td').allInnerTexts()
+  return nombre(cellules[cellules.length - 1].replace(/ (débiteur|créditeur)$/, ''))
+}
+function egal(nom, a, b) {
+  if (Math.abs(a - b) > 0.005) throw new Error(`${nom} : ${a} à un écran, ${b} à l'autre`)
+}
+
+const ETAPES = [
+  // ── 0 et 1. Précomptabilité ───────────────────────────────────────────────────────────────────────────────────────
+  {
+    nom: '1.1-tableau-de-bord', chemin: '#/dossiers',
+    jouer: async (page) => { await page.locator('.main').getByText('Démonstration').first().waitFor({ timeout: 15000 }) },
+  },
+  {
+    nom: '1.2-vue-d-ensemble', chemin: dossier('checklist'),
+    jouer: async (page, etat) => {
+      await attendre(page, 'Pièces à valider')
+      const texte = await page.locator('.main').innerText()
+      etat.memo.vue = texte
+      if (!/ligne\(s\) bancaire\(s\) non rapprochée\(s\)/.test(texte)) throw new Error('la Vue d’ensemble ne dit pas les mouvements à rapprocher')
+      if (!/même achat entré deux fois/.test(texte)) throw new Error('la Vue d’ensemble ne dit pas le doublon probable')
+    },
+  },
+  {
+    nom: '1.3-banque-associer-la-piece-proposee', chemin: dossier('banque'), ecritQuelqueChose: true,
+    jouer: async (page) => {
+      await exercice(page, 2026)
+      const fiche = await ouvrirLeMouvement(page, 'CB PHARMADEMO 15')
+      await fiche.getByText('Pharmadémo').first().waitFor({ timeout: 10000 })
+      await page.screenshot({ path: `${SORTIE}1.3-fiche-proposee.png` })
+      writeFileSync(`${SORTIE}1.3-fiche-proposee.txt`, await fiche.innerText())
+      // « Associer cette pièce » vit au pied du panneau, hors de la fiche ; l'« Associer » de la fiche est celui du choix à la main.
+      await doubleClic(page.getByRole('button', { name: 'Associer cette pièce', exact: true }))
+      await fiche.locator('.badge', { hasText: /^Rapproché$/ }).first().waitFor({ timeout: 10000 })
+      await fermerLePanneau(page)
+    },
+  },
+  {
+    nom: '1.4-banque-import-de-decembre', chemin: dossier('banque'), ecrit: ['insert lignes_bancaires'],
+    jouer: async (page, etat) => {
+      const carte = page.locator('.card', { hasText: 'Importer un relevé bancaire' }).first()
+      await carte.locator('input[type=file]').first().setInputFiles(fichier('releve-2026-12.csv', 'text/csv'))
+      await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
+      await carte.getByText('CB MEDIFOURNI FICTIF').first().waitFor({ timeout: 10000 })
+      await page.screenshot({ path: `${SORTIE}1.4-apercu.png` })
+      writeFileSync(`${SORTIE}1.4-apercu.txt`, await carte.innerText())
+      await doubleClic(carte.getByRole('button', { name: /^Importer \d+ ligne\(s\)$/ }))
+      await page.waitForTimeout(2500)
+      if (etat.alertes.some((a) => /ne boucle pas/.test(a))) throw new Error(`le relevé de décembre ne boucle pas : ${etat.alertes.join(' | ')}`)
+    },
+  },
+  {
+    nom: '1.5-justificatifs-depot-des-six-factures', chemin: dossier('pieces'), ecrit: ['insert pieces'],
+    jouer: async (page) => {
+      await page.getByRole('button', { name: '+ Ajouter des documents', exact: true }).click()
+      const fenetre = page.locator('.card', { has: page.getByRole('heading', { name: 'Ajouter des documents' }) }).first()
+      const pdf = readdirSync(FICHIERS).filter((f) => f.endsWith('.pdf')).map((f) => fichier(f, 'application/pdf'))
+      await fenetre.locator('input[type=file]').setInputFiles(pdf)
+      await doubleClic(fenetre.getByRole('button', { name: `Importer ${pdf.length} fichier(s)`, exact: true }))
+      await fenetre.getByText(new RegExp(`${pdf.length} importé\\(s\\)`)).waitFor({ timeout: 30000 })
+      await page.screenshot({ path: `${SORTIE}1.5-depot.png` })
+      writeFileSync(`${SORTIE}1.5-depot.txt`, await fenetre.innerText())
+      await fenetre.getByRole('button', { name: 'Fermer', exact: true }).click()
+    },
+  },
+  {
+    nom: '1.6-justificatifs-a-valider-et-doublon', chemin: dossier('pieces'),
+    jouer: async (page) => {
+      await exercice(page, 2026)
+      await page.getByRole('button', { name: /^Doublons probables/ }).first().click()
+      await page.locator('tr', { hasText: 'Hygiène Plus Démo' }).first().waitFor({ timeout: 10000 })
+    },
+  },
+  {
+    nom: '1.6-caisse', chemin: dossier('caisse'),
+    jouer: async (page) => { await exercice(page, 2026); await attendre(page, 'Solde de la caisse') },
+  },
+  {
+    // La pièce de Pharmadémo, validée, n'a pas d'écriture : associée en 1.3, elle se génère payée. (Générée AVANT son paiement, son
+    // écriture de trésorerie n'aurait pas de jambe de banque : le déroulé fait associer d'abord.)
+    nom: '1.7-ecritures-2026-generer', chemin: dossier('ecritures'), ecritQuelqueChose: true,
+    jouer: async (page, etat) => {
+      await exercice(page, 2026)
+      await attendre(page, /écritures proposées/)
+      const generer = page.getByRole('button', { name: 'Générer les écritures manquantes (1)', exact: true })
+      await generer.scrollIntoViewIfNeeded()
+      await page.screenshot({ path: `${SORTIE}1.7-avant.png` })
+      await doubleClic(generer)
+      // Écrite, la pièce quitte le compte « en attente de génération », et le bouton s'en va.
+      await page.waitForFunction(() => !/en attente de génération/.test(document.querySelector('.main')?.innerText ?? ''), null, { timeout: 15000 })
+        .catch(async () => {
+          throw new Error(`après « Générer » : ${(await page.locator('.main').innerText()).match(/\d+ écritures proposées[^\n]*/)?.[0] ?? '?'}`)
+        })
+      if (/déséquilibr/i.test(await page.locator('.main').innerText())) throw new Error('après « Générer », une écriture se dit déséquilibrée')
+      etat.memo.ecritures2026 = await page.locator('.main').innerText()
+    },
+  },
+  {
+    nom: '1.7-balance-2026', chemin: dossier('statistiques'),
+    // Le compte des recettes, et non « Total » : sur téléphone, la balance se replie en fiches.
+    jouer: async (page) => { await exercice(page, 2026); await attendre(page, '706000') },
+  },
+  // ── 2. Facturation, plateforme agréée, assurance maladie ─────────────────────────────────────────────────────────────
+  {
+    nom: '2.1-factures-en-retard', chemin: dossier('factures'),
+    jouer: async (page) => {
+      const ligne = page.locator('tr', { hasText: 'M2026-0040' }).first()
+      await ligne.waitFor({ timeout: 15000 })
+      await ligne.scrollIntoViewIfNeeded()
+      if (!/En retard/.test(await ligne.innerText())) throw new Error('M2026-0040 ne se dit pas « En retard »')
+      await ligne.getByRole('button', { name: 'Relancer', exact: true }).click()
+      await page.getByText(/^En retard de \d+ jours?$/).first().waitFor({ timeout: 10000 })
+      await page.screenshot({ path: `${SORTIE}2.1-relance.png` })
+      await page.getByRole('button', { name: 'Annuler', exact: true }).last().click()
+    },
+  },
+  {
+    // L'encart « Facture électronique » vit dans la Vue d'ensemble (ChecklistTab), pas dans Informations.
+    nom: '2.2-vue-d-ensemble-facture-electronique', chemin: dossier('checklist'),
+    jouer: async (page) => {
+      const carte = page.locator('.main').getByText('Facture électronique', { exact: true }).first()
+      await carte.waitFor({ timeout: 15000 })
+      await carte.scrollIntoViewIfNeeded()
+      await attendre(page, 'Aucune adresse de réception déclarée.')
+    },
+  },
+  {
+    nom: '2.3-assurance-maladie-import', chemin: dossier('banque'), ecrit: ['rpc importer_paiements_assurance_maladie'],
+    jouer: async (page) => {
+      await page.getByRole('button', { name: 'Importer un fichier de paiements', exact: true }).click()
+      const fenetre = page.getByRole('dialog', { name: 'Importer des paiements de l’assurance maladie' })
+      await fenetre.locator('#paiements-am-fichier').setInputFiles(fichier('paiements-assurance-maladie-2026-12.csv', 'text/csv'))
+      // Le groupe d'une part se trouve par sa légende : son texte porte aussi le nom des autres colonnes (les options).
+      const groupe = (part) => fenetre.locator('fieldset').filter({ has: page.locator('legend', { hasText: part }) }).first()
+      const obligatoire = groupe('Part obligatoire')
+      await obligatoire.locator('legend input[type=checkbox]').check()
+      await obligatoire.getByLabel('Journée comptable').selectOption({ label: 'Journée comptable' })
+      await obligatoire.getByLabel('Montant payé').selectOption({ label: 'Part obligatoire' })
+      await obligatoire.getByLabel('Code du régime (au choix)').selectOption({ label: 'Régime' })
+      await obligatoire.getByLabel('Numéro de la caisse (au choix)').selectOption({ label: 'Caisse' })
+      await obligatoire.getByLabel('Statut (au choix)').selectOption({ label: 'Statut' })
+      const complementaire = groupe('Part complémentaire')
+      await complementaire.locator('legend input[type=checkbox]').check()
+      await complementaire.getByLabel('Journée comptable').selectOption({ label: 'Journée comptable' })
+      await complementaire.getByLabel('Montant payé').selectOption({ label: 'Part complémentaire' })
+      await complementaire.getByLabel('Statut (au choix)').selectOption({ label: 'Statut' })
+      await page.waitForTimeout(800)
+      await page.screenshot({ path: `${SORTIE}2.3-apercu.png` })
+      writeFileSync(`${SORTIE}2.3-apercu.txt`, await fenetre.innerText())
+      // Le déroulé annonce trois agrégats : deux journées de la part obligatoire, une de la complémentaire.
+      await fenetre.getByRole('button', { name: 'Importer 3 paiements', exact: true }).click()
+      await doubleClic(fenetre.getByRole('button', { name: 'Confirmer l’import', exact: true }))
+      await page.getByText(/^Importé\. Seuls les chiffres ont été gardés/).first().waitFor({ timeout: 10000 })
+    },
+  },
+  {
+    nom: '2.3-assurance-maladie-associer-les-credits', chemin: dossier('banque'), ecritQuelqueChose: true,
+    jouer: async (page) => {
+      await exercice(page, 2026)
+      // Le crédit du 12/12 (2 314,53 €) fait la part obligatoire ET la part complémentaire du 10/12 : la fiche ne le propose pas,
+      // le contrôle de la section le dit (vérifié plus bas). Le déroulé n'associe que les deux autres.
+      for (const [libelle, journee] of [['VIR CPAM 751 261116', '16/11/2026'], ['VIR CPAM 751 261204', '04/12/2026']]) {
+        const fiche = await ouvrirLeMouvement(page, libelle)
+        const section = fiche.getByRole('region', { name: 'Paiement de l’assurance maladie' })
+        await section.getByText(new RegExp(`journée comptable du ${journee.replaceAll('/', '\\/')}`)).first().waitFor({ timeout: 10000 })
+        const nom = libelle.split(' ').pop()
+        await page.screenshot({ path: `${SORTIE}2.3-fiche-${nom}.png` })
+        writeFileSync(`${SORTIE}2.3-fiche-${nom}.txt`, await fiche.innerText())
+        await doubleClic(section.getByRole('button', { name: /^Associer/ }).first())
+        await page.waitForTimeout(1500)
+        writeFileSync(`${SORTIE}2.3-fiche-${nom}-associe.txt`, await fiche.innerText())
+        await fermerLePanneau(page)
+        await page.waitForTimeout(500)
+      }
+      await attendre(page, /Crédit de l’assurance maladie du 12\/12\/2026 \(2.314,53.€\) : la référence du virement désigne la journée comptable du 10\/12\/2026, dont les paiements importés font ensemble son montant/)
+    },
+  },
+  {
+    nom: '2.4-alerte-du-chiffre-d-affaires', chemin: dossier('checklist'),
+    jouer: async (page) => { await attendre(page, /chiffre d’affaires/) },
+  },
+  // ── 3. L'envoi vers le logiciel de l'expert-comptable ─────────────────────────────────────────────────────────────────
+  {
+    nom: '3.1-cloture-2025', chemin: dossier('cloture'),
+    jouer: async (page, etat) => {
+      await exercice(page, 2025)
+      await attendre(page, /2035 validée le/)
+      etat.memo.aa = await caseDeLa2035(page, 'AA')
+      etat.memo.cp = await caseDeLa2035(page, 'CP')
+      egal('recettes de la 2035 validée (AA) contre le déroulé', etat.memo.aa, 58850.05)
+      egal('bénéfice de la 2035 validée (CP) contre le déroulé', etat.memo.cp, 26570.27)
+    },
+  },
+  {
+    nom: '3.1-balance-2025-contre-la-2035', chemin: dossier('statistiques'),
+    jouer: async (page, etat) => {
+      await exercice(page, 2025)
+      egal('706000 de la Balance contre AA de la 2035', await soldeDeLaBalance(page, '706000'), etat.memo.aa)
+    },
+  },
+  {
+    nom: '3.2-ecritures-2025-fec', chemin: dossier('ecritures'),
+    jouer: async (page) => {
+      await exercice(page, 2025)
+      const [telechargement] = await Promise.all([
+        page.waitForEvent('download', { timeout: 20000 }),
+        page.getByRole('button', { name: /^Exporter FEC 2025/ }).first().click(),
+      ])
+      const chemin = `${SORTIE}${telechargement.suggestedFilename()}`
+      await telechargement.saveAs(chemin)
+      const lignes = readFileSync(chemin, 'utf8').split(/\r?\n/).filter((l) => l.trim() !== '')
+      // Le séparateur est la tabulation (l'article A47 A-1 admet aussi la barre verticale) : il se lit sur l'en-tête.
+      const separateur = lignes[0].includes('\t') ? '\t' : '|'
+      const ecritures = new Set(lignes.slice(1).map((l) => { const c = l.split(separateur); return `${c[0]}|${c[2]}` }))
+      writeFileSync(`${SORTIE}3.2-fec.txt`, `${telechargement.suggestedFilename()} : ${lignes.length - 1} lignes, ${ecritures.size} écritures\n`)
+      if (lignes.length - 1 !== 415 || ecritures.size !== 188) throw new Error(`FEC 2025 : ${lignes.length - 1} lignes, ${ecritures.size} écritures (le déroulé dit 415 et 188)`)
+    },
+  },
+  {
+    nom: '3.2-export-vers-un-logiciel', chemin: dossier('ecritures'),
+    jouer: async (page) => {
+      await exercice(page, 2025)
+      await page.getByRole('button', { name: 'Exporter vers un logiciel comptable', exact: true }).click()
+      await page.waitForTimeout(1200)
+    },
+    fenetreGardee: true,
+  },
+  {
+    nom: '3.3-cloture-2026-prealables', chemin: dossier('cloture'),
+    jouer: async (page) => {
+      await exercice(page, 2026)
+      const titre = page.locator('.main').getByText(/Avant de valider|ce qui retient|retient la validation/).first()
+      await titre.waitFor({ timeout: 15000 })
+      await titre.scrollIntoViewIfNeeded()
+    },
+  },
+  // ── 4. L'espace du praticien ───────────────────────────────────────────────────────────────────────────────────────
+  { nom: '4.1-praticien-accueil', client: true, chemin: '#/', jouer: async (page) => { await page.waitForTimeout(1500) } },
+  { nom: '4.2-praticien-mes-pieces', client: true, chemin: '#/mes-pieces', jouer: async (page) => { await page.waitForTimeout(1500) } },
+  {
+    nom: '4.3-praticien-mon-annee', client: true, chemin: '#/ma-banque',
+    jouer: async (page) => {
+      // En janvier, « Mon année » s'ouvre sur l'année en cours, qu'aucun relevé ne couvre encore : choisir 2026.
+      await page.locator('.main').getByText('Mon année', { exact: true }).first().scrollIntoViewIfNeeded()
+      await page.getByLabel('Année', { exact: true }).first().selectOption('2026')
+      await page.getByText(/Comparer les années/).first().waitFor({ timeout: 10000 })
+      await page.getByText(/Comparer les années/).first().scrollIntoViewIfNeeded()
+    },
+  },
+  { nom: '4.4-praticien-mes-factures', client: true, chemin: '#/mes-ventes', jouer: async (page) => { await page.locator('.main').getByText('M2026-0040').first().waitFor({ timeout: 15000 }) } },
+  { nom: '4.4-praticien-mon-echeancier', client: true, chemin: '#/mon-echeancier', jouer: async (page) => { await page.waitForTimeout(1500) } },
+]
+
+const BRUT = /maquette|permission denied|violates|duplicate key|\[object Object\]|\bundefined\b|\bNaN\b|TypeError|ReferenceError|Cannot read prop|PGRST\d|42501|23514|P0001|\d\.\d{2}\s?(?:€|[A-Z]{3}\b)|(?<![\w-])\d{4}-\d{2}-\d{2}(?![\w-])/
+// Ce qui ne doit pas paraître devant un expert-comptable : un bandeau de lecture partielle ou d'échec.
+const PARTIEL = /lu(e|s|es)? en partie|lecture partielle|n’a pas pu être lu|n'a pas pu être lu|Impossible de (lire|charger)|illisibles?\b/i
+
+const RACINE_NAVIGATEURS = '/opt/pw-browsers'
+const revision = existsSync(RACINE_NAVIGATEURS)
+  ? readdirSync(RACINE_NAVIGATEURS).filter((d) => /^chromium-\d+$/.test(d)).sort().pop()
+  : undefined
+const executable = process.env.CHROMIUM ?? (revision
+  ? ['chrome-linux', 'chrome-linux64'].map((d) => `${RACINE_NAVIGATEURS}/${revision}/${d}/chrome`).find((f) => existsSync(f))
+  : undefined)
+// Le mandataire de l'environnement n'est JAMAIS donné au navigateur (voir l'en-tête de vitrine.mjs).
+const navigateur = await chromium.launch({ executablePath: executable })
+
+const espaces = new Map()
+async function pageDe(espace) {
+  if (espaces.has(espace.nom)) return espaces.get(espace.nom)
+  const contexte = await navigateur.newContext({ viewport: { width: largeur, height: telephone ? 844 : 900 }, acceptDownloads: true })
+  await contexte.addInitScript((leviers) => {
+    try {
+      localStorage.setItem('banc-ecritures', '1')
+      localStorage.setItem('banc-demonstration', '1')
+      for (const [cle, valeur] of Object.entries(leviers)) localStorage.setItem(cle, valeur)
+    } catch { /* un cadre sans stockage */ }
+  }, espace.leviers)
+  const page = await contexte.newPage()
+  await page.clock.setFixedTime(new Date(DATE_DEMO))
+  const etat = { page, fautes: [], remarques: [], alertes: [], memo: {} }
+  page.on('console', (m) => {
+    if (m.type() === 'error' || (m.type() === 'warning' && /React|Warning:/.test(m.text()))) etat.fautes.push(`console (${m.type()}) : ${m.text().split('\n')[0].slice(0, 200)}`)
+  })
+  page.on('pageerror', (e) => etat.fautes.push(`exception de la page : ${String(e?.message ?? e).split('\n')[0].slice(0, 200)}`))
+  page.on('dialog', (d) => {
+    etat.alertes.push(d.message())
+    d.accept(d.type() === 'prompt' ? d.defaultValue() : undefined).catch(() => {})
+  })
+  espaces.set(espace.nom, etat)
+  return etat
+}
+const CABINET = { nom: 'cabinet', leviers: {} }
+const PRATICIEN = { nom: 'praticien', leviers: { 'banc-client': '1', 'jd-precompta-dossier-actif': D } }
+
+let fautesTotales = 0
+let numero = 0
+const memo = {}
+for (const etape of ETAPES) {
+  numero += 1
+  const etat = await pageDe(etape.client ? PRATICIEN : CABINET)
+  const { page } = etat
+  etat.memo = memo
+  etat.fautes = []
+  etat.remarques = []
+  etat.alertes = []
+  const avant = await page.evaluate(() => window.__ecrituresDuBanc?.length ?? 0).catch(() => 0)
+  if (etape.chemin) await aller(page, etape.chemin)
+  try {
+    await etape.jouer(page, etat)
+  } catch (e) {
+    const lignes = String(e?.message ?? e).split('\n')
+    etat.fautes.push(`l’étape n’a pas abouti : ${lignes[0].slice(0, 260)}`)
+  }
+  await page.waitForTimeout(1000)
+  for (const a of etat.alertes) if (BRUT.test(a)) etat.fautes.push(`message brut dans une alerte : « ${a.replace(/\s+/g, ' ').slice(0, 200)} »`)
+  const releve = await page.evaluate(({ brut, partiel, depuis }) => {
+    const texte = document.querySelector('.main')?.innerText ?? document.body.innerText
+    const lignes = texte.split('\n')
+    return {
+      bruts: lignes.filter((l) => new RegExp(brut).test(l)).map((l) => l.trim().slice(0, 160)),
+      partiels: lignes.filter((l) => new RegExp(partiel, 'i').test(l)).map((l) => l.trim().slice(0, 200)),
+      bloques: [...document.querySelectorAll('button:disabled')].map((b) => (b.innerText || '').trim()).filter((t) => /…$/.test(t)),
+      journal: (window.__ecrituresDuBanc ?? []).slice(depuis).map((e) => `${e.genre}${e.table ? ` ${e.table}` : ''}`),
+    }
+  }, { brut: BRUT.source, partiel: PARTIEL.source, depuis: avant })
+  if (releve.journal.length) writeFileSync(`${SORTIE}${String(numero).padStart(2, '0')}-journal.txt`, releve.journal.join('\n'))
+  for (const b of releve.bruts) etat.fautes.push(`message brut à l’écran : « ${b} »`)
+  for (const b of releve.partiels) etat.remarques.push(`à relire (lecture partielle, échec ou illisible ?) : « ${b} »`)
+  for (const b of releve.bloques) etat.fautes.push(`verrou qui ne se relâche pas : « ${b} »`)
+  if (etape.ecritQuelqueChose && releve.journal.length === 0) etat.fautes.push('aucune écriture n’est partie')
+  for (const attendue of etape.ecrit ?? []) {
+    if (!releve.journal.includes(attendue)) etat.fautes.push(`l’écriture « ${attendue} » n’est pas partie (journal : ${releve.journal.join(', ') || 'vide'})`)
+  }
+  etat.fautes.push(...await mesurerLesDebordements(page, null, false))
+  etat.fautes.push(...(await mesurerLesBoutons(page, null)).fautes)
+  const base = `${SORTIE}${String(numero).padStart(2, '0')}-${etape.nom}`
+  await page.screenshot({ path: `${base}.png` })
+  writeFileSync(`${base}.txt`, await page.locator('.main').innerText().catch(() => ''))
+  console.log(`${String(numero).padStart(2, '0')} ${etape.nom} : ${etat.fautes.length === 0 ? 'joué, rien à redire' : `${etat.fautes.length} faute(s)`}`
+    + `${etat.alertes.length ? `\n   alertes : ${etat.alertes.map((a) => `« ${a.replace(/\s+/g, ' ').slice(0, 160)} »`).join(' ; ')}` : ''}`
+    + etat.fautes.map((f) => `\n   FAUTE ${f}`).join('') + etat.remarques.map((r) => `\n   remarque : ${r}`).join(''))
+  fautesTotales += etat.fautes.length
+}
+await navigateur.close()
+console.log(`\n${ETAPES.length} étape(s) jouée(s) à ${largeur} px, le ${DATE_DEMO} : ${fautesTotales} faute(s).`)
+process.exitCode = fautesTotales > 0 ? 1 : 0

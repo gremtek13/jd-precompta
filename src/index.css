@@ -1498,6 +1498,9 @@ circle.annee-banque-courbe { stroke-dasharray: none; stroke-width: 1.5; }
   box-shadow: var(--shadow-md); font-size: 0.76rem; font-variant-numeric: tabular-nums; pointer-events: none;
 }
 .colonnes-info strong { font-size: 0.72rem; color: var(--color-text-light); text-transform: capitalize; }
+/* La colonne d'un bord cale son infobulle sur ce bord (MonthlyBars, `calageDeLInfo`) : centrée, elle sortait de la carte. */
+.colonnes-info-fin { left: auto; right: 0; transform: none; }
+.colonnes-info-debut { left: 0; transform: none; }
 
 /* ---------- Contrôle segmenté (AnneeTabs & co) ---------- */
 .segmented {
@@ -1545,11 +1548,16 @@ circle.annee-banque-courbe { stroke-dasharray: none; stroke-width: 1.5; }
     var(--color-surface);
   border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
 }
-.cockpit-identite { flex: 1; min-width: 220px; display: flex; align-items: center; gap: 16px; }
+/* L'identité garde de quoi porter l'avatar, le nom et ses pastilles : à 220 px, les années et l'assistant restaient à côté d'elle
+   sur un panneau de 680 px (un portable de 1 024 px), et « Démonstration » sortait de sa boîte, ses pastilles sur trois lignes ;
+   au-dessous de ce que l'identité demande, la partie de droite passe à la ligne (relevé en jouant la démonstration, 02/12/2026). */
+.cockpit-identite { flex: 1; min-width: min(100%, 360px); display: flex; align-items: center; gap: 16px; }
 .cockpit h1 { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
 .cockpit-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .cockpit-siret { font-size: 0.8rem; color: var(--color-text-light); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
-.cockpit-droite { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* Les années ne se resserrent pas à côté de l'identité (le contrôle segmenté défilerait) : elles passent à la ligne entières, et
+   ne défilent que sous la largeur du panneau. */
+.cockpit-droite { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex-shrink: 0; max-width: 100%; }
 .badge-bouton { border: none; cursor: pointer; font: inherit; font-size: 0.78rem; font-weight: 600; }
 .badge-bouton:hover { filter: brightness(0.96); }
 

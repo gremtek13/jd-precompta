@@ -538,6 +538,20 @@ describe('FacturesTab en mode client — les gestes du cabinet retirés', () => 
     screen.getByRole('button', { name: 'Lire les statuts de la plateforme' })
   })
 
+  // Le cabinet se vouvoie, le client se tutoie : la phrase de l'avoir se disait au tutoiement aux deux (relevé en jouant la
+  // démonstration à l'écran, 02/12/2026).
+  it('la phrase de la facture validée tutoie le client et vouvoie le cabinet', async () => {
+    await monter('client')
+    screen.getByText(/corrige une erreur par une facture d'avoir/)
+    screen.getByText(/si tu préfères l'envoyer toi-même\./)
+    expect(screen.queryByText(/corrigez|vous préférez/)).toBeNull()
+    cleanup()
+    await monter('cabinet')
+    screen.getByText(/corrigez une erreur par une facture d'avoir/)
+    screen.getByText(/si vous préférez l'envoyer vous-même\./)
+    expect(screen.queryByText(/\bcorrige une erreur|tu préfères|toi-même/)).toBeNull()
+  })
+
   it('pour le cabinet, rien de tout cela', async () => {
     await monter('cabinet', { statutTva: null })
     await act(async () => {})

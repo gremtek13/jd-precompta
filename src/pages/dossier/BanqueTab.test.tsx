@@ -2766,6 +2766,8 @@ describe('BanqueTab — les règles d’affectation et le lot', () => {
     rendre()
     await ouvrir('PRLV SEPA SWISSLIFE')
     expect(within(volet()).getByText(/Un justificatif de ce tiers n’est rapproché d’aucun mouvement\. Avant d’affecter/)).toBeTruthy()
+    // Le cabinet se vouvoie (relevé en jouant la démonstration, 02/12/2026) : « vérifie » s'y lisait.
+    expect(within(volet()).getByText(/Avant d’affecter, vérifiez que ce n’est pas ce paiement/)).toBeTruthy()
     // Le garde symétrique : sans pièce de ce tiers, rien à dire.
     cleanup()
     preparer()

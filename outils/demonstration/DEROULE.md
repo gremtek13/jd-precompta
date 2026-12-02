@@ -13,64 +13,98 @@ agrégats par journée. Les pièces de 2025 et 2026 n'ont pas de fichier (le scr
 ## 0. Avant la séance (cinq minutes, la veille)
 
 - Se connecter comme chef du cabinet ; ouvrir le dossier « Démonstration » ; vérifier que la Vue d'ensemble s'affiche.
-- Si la séance a lieu **après le 31 décembre 2026** : l'alerte du chiffre d'affaires porte sur le 4ᵉ trimestre, et attend le
-  relevé de décembre (« en attente ») ; elle apparaîtra au moment 2.3, une fois le relevé importé et ses crédits traités.
+- Si la séance a lieu **après le 31 décembre 2026** (janvier 2027, comme prévu) :
+  - chaque onglet qui a un exercice s'ouvre sur **2027**, vide : choisir **2026** en haut à droite (Banque, Justificatifs,
+    Caisse, Écritures, Balance), puis **2025** pour la Clôture validée et le FEC ; « Ma banque › Mon année » du praticien aussi ;
+  - l'alerte du chiffre d'affaires porte sur le 4ᵉ trimestre : avant l'import, « se jugera quand le relevé de décembre 2026 sera
+    importé » ; après, « … quand ses encaissements de novembre 2026 à décembre 2026 seront traités » — elle attend que TOUS les
+    crédits de novembre et de décembre soient classés, ce que la séance ne fait pas. La montrer « en attente », et dire
+    pourquoi : elle ne compare jamais un trimestre dont un encaissement manque (voir 2.4).
 - Un accès client de démonstration pour la partie téléphone (onglet « Accès client », une adresse fictive que le cabinet
   contrôle, cases « Banque » et « Ventes ») : à créer la veille, pas pendant la séance.
 
 ## 1. Précomptabilité (sept minutes)
 
 1. **Tableau de bord du cabinet** (accueil) : le dossier « Démonstration » parmi les dossiers ; dire « chaque dossier montre ce
-   qui l'attend ». S'il y a la ligne de l'alerte du chiffre d'affaires, la montrer d'un mot (on y revient en 2.3).
-2. **Vue d'ensemble** du dossier : les points à traiter — trois mouvements à traiter en novembre, deux pièces à valider (dont
-   un doublon probable), une facture en retard. Dire : « l'application ne valide rien seule ; elle dit ce qui manque ».
-3. **Banque** (janvier à novembre 2026 importés, un relevé par mois contrôlé par son solde) : ouvrir le débit
-   « CB PHARMADEMO 15 » du 21/11 → la fiche **propose** la pièce de Pharmadémo, en disant les signaux (montant, date,
-   fournisseur) ; cliquer « Associer ». Dire : « la proposition se justifie, le clic écrit ».
-4. **Importer le relevé de décembre en direct** : Banque → importer `fichiers/releve-2026-12.csv` (ou l'OFX) ; l'aperçu
-   montre les mouvements signés et le contrôle du solde (le solde d'ouverture = celui de novembre en base) ; importer.
-5. **Justificatifs** → déposer les six PDF `fichiers/facture-*.pdf` : la lecture (OCR) cite le fournisseur, la date et les
-   montants ; les pièces arrivent « à valider ». Valider la sélection (la phrase dit ce qui part). Revenir à Banque : les
-   débits de décembre « CB MEDIFOURNI FICTIF »… proposent chacun sa pièce.
-6. **Justificatifs** : les deux pièces à valider de 2026 — dont le doublon probable, que l'écran signale — et la
-   **Caisse** (les recettes en espèces du mois, une pièce payée par la caisse).
-7. **Écritures** : « Générer les écritures » des pièces nouvellement validées ; montrer le brouillon et la Balance.
+   qui l'attend ». S'il y a la ligne de l'alerte du chiffre d'affaires, la montrer d'un mot (on y revient en 2.4).
+2. **Vue d'ensemble** du dossier : la ligne de l'alerte (en attente du relevé de décembre), les tuiles (deux pièces à valider,
+   la trésorerie du brouillon, six anomalies), puis « Travail à effectuer » — le doublon probable (deux pièces de Hygiène Plus
+   Démo du 02/08/2026, 217,86 €), les deux dotations aux amortissements de 2026 à écrire, les trois lignes bancaires non
+   rapprochées — et « Documents attendus » : le relevé de décembre manquant. La facture en retard ne s'y dit PAS : elle se
+   montre en 2.1. Dire : « l'application ne valide rien seule ; elle dit ce qui manque ».
+3. **Banque** (exercice 2026 ; janvier à novembre importés, un relevé par mois contrôlé par son solde) : ouvrir le débit
+   « CB PHARMADEMO 15 » du 21/11. La fiche commence par « Contre-passer l'encaissement d'une facture » (le geste de tout débit
+   d'un dossier aux ventes facturées : le passer, DEMO2-Q6), puis **propose** la pièce de Pharmadémo sous « Pièce proposée »,
+   avec ses trois signaux (même montant, un jour d'écart, le fournisseur retrouvé dans le libellé) ; cliquer **« Associer
+   cette pièce »**, au pied du panneau (l'« Associer » de la fiche est celui du choix à la main). Dire : « la proposition se
+   justifie, le clic écrit ».
+4. **Importer le relevé de décembre en direct** : Banque → carte « Importer un relevé bancaire » → `fichiers/releve-2026-12.csv`
+   (ou l'OFX) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et le contrôle du solde (le solde d'ouverture
+   = celui de novembre en base) ; « Importer 16 ligne(s) » : « 16 ligne(s) importée(s), 2 ligne(s) de solde écartée(s) ».
+5. **Justificatifs** → « + Ajouter des documents » → les six PDF `fichiers/facture-*.pdf` : la lecture (OCR) cite le
+   fournisseur, la date et les montants ; les pièces arrivent « à valider ». Valider la sélection (la phrase dit ce qui part).
+   Revenir à Banque : les débits de décembre « CB MEDIFOURNI FICTIF »… proposent chacun sa pièce — **les associer** (au moins
+   ceux dont on générera l'écriture en 7).
+6. **Justificatifs** : les deux pièces à valider de 2026 — dont le doublon probable, que le filtre « Doublons probables »
+   montre — et la **Caisse** (exercice 2026 : le solde de fin d'année, les recettes en espèces, les versements en banque).
+7. **Écritures** (exercice 2026) : la section « Ventes facturées » vient d'abord, longue (toutes les sources du dossier,
+   2025 comprise) : descendre jusqu'au brouillon (DEMO2-Q7). « Générer les écritures manquantes (1) » écrit la pièce de
+   Pharmadémo, associée en 3. **Ne générer que des pièces payées** (associées à leur débit) : sur une pièce validée qu'aucun
+   paiement ne règle, « Générer » écrit sa charge seule, déséquilibrée (DEMO2-Q4). Puis la Balance (exercice 2026).
 
 ## 2. Facturation, plateforme agréée, assurance maladie (six minutes)
 
 1. **Factures émises** : la série M2026-…, une facture validée et figée ; la facture **en retard** (M2026-0040, échue le
    22/10/2026) et le geste de relance (l'e-mail ne part que sur un clic ; ne pas l'envoyer pendant la séance, l'adresse
    d'un « Particulier » fictif n'existe pas). Dire : « une facture validée ne se modifie plus : un avoir, puis une nouvelle ».
-2. **Plateforme agréée** : dans « Informations du dossier », la carte « Facture électronique » et l'adresse de réception ;
-   dire ce qui est prêt (le CII, le dépôt sur la plateforme du client, la réception, le cycle de vie) et ce qui ne se montre
-   pas en direct (voir plus bas : aucune plateforme réelle n'est reliée à ce dossier).
-3. **L'assurance maladie** : Banque → section « Paiements de l'assurance maladie » : importer
-   `fichiers/paiements-assurance-maladie-2026-12.csv` ; régler les colonnes (journée : « Journée comptable » ; part
-   obligatoire : montant « Part obligatoire », régime « Régime », caisse « Caisse », statut « Statut » ; part complémentaire :
-   montant « Part complémentaire », statut « Statut ») ; l'écran montre les agrégats AVANT le clic (trois : deux journées,
-   une part complémentaire) — aucun nom, aucun numéro de facture. Puis ouvrir le crédit « VIR CPAM 751 261116 » du 18/11 :
-   la fiche propose les paiements de sa journée ; associer, puis affecter la recette. Faire de même pour un crédit CPAM de
-   décembre. Montrer « ce que l'assurance maladie doit » (le dû contre le payé, estimé).
-4. Si l'alerte du chiffre d'affaires est affichée (Vue d'ensemble, carte « Variation du chiffre d'affaires ») : la lire
-   (« des mots neutres, jamais un conseil »), et « Vue avec le client ».
+2. **Plateforme agréée** : dans la **Vue d'ensemble** (pas dans « Informations du dossier »), l'encart « Facture
+   électronique » : « À compléter : 2 points » — aucune plateforme de réception reliée, aucune adresse de réception déclarée,
+   et son bouton « Adresse de réception » ; dire ce qui est prêt (le CII, le dépôt sur la plateforme du client, la réception,
+   le cycle de vie) et ce qui ne se montre pas en direct (voir plus bas : aucune plateforme réelle n'est reliée à ce
+   dossier).
+3. **L'assurance maladie** : Banque → section « Paiements de l'assurance maladie » → « Importer un fichier de paiements » →
+   `fichiers/paiements-assurance-maladie-2026-12.csv` ; cocher la part obligatoire puis la part complémentaire et régler leurs
+   colonnes (journée : « Journée comptable » ; part obligatoire : montant « Part obligatoire », régime « Régime », caisse
+   « Caisse », statut « Statut » ; part complémentaire : montant « Part complémentaire », statut « Statut ») ; l'écran montre
+   les agrégats AVANT le clic (trois : deux journées de la part obligatoire, une de la complémentaire, 4 331,90 € au total) —
+   aucun nom, aucun numéro de facture ; « Importer 3 paiements », puis « Confirmer l'import ». Ouvrir le crédit « VIR CPAM 751
+   261116 » du 18/11 : la fiche propose le paiement de sa journée (même montant au centime, deux jours après, la référence du
+   virement) ; « Associer », puis l'affecter en recette comme tout crédit. Faire de même pour **« VIR CPAM 751 261204 »** du
+   06/12 (huit factures, 2 017,37 €). Le crédit du **12/12 (2 314,53 €)** ne se propose pas : il fait la part obligatoire ET la
+   part complémentaire du 10/12, et la section « Le rapprochement avec le relevé » le dit (« … font ensemble son montant, sous
+   une forme que la proposition ne fait pas ») — le montrer comme un contrôle, pas comme un geste (DEMO2-Q5).
+   « Ce que l'assurance maladie doit » ne se montre PAS : son écran attend un premier import réel du facturé
+   (`DU_CONTRE_PAYE_PREVU` baissé, DU-Q1).
+4. **L'alerte du chiffre d'affaires** (Vue d'ensemble, la ligne en tête) : en janvier, elle reste « en attente » (voir 0) ; la
+   lire et dire qu'elle ne compare jamais un trimestre dont un encaissement manque. Une séance tenue AVANT le 31 décembre la
+   voit dite sur le 3ᵉ trimestre : le cumul depuis le 1ᵉʳ janvier en hausse (+19,1 %), le trimestre seul en baisse (−2,0 %),
+   les douze mois glissants « ne se comparent pas » (le relevé d'octobre à décembre 2024 manque) ; des mots neutres, jamais un
+   conseil, et « Vue avec le client » (DEMO2-Q2).
 
 ## 3. L'envoi vers le logiciel de l'expert-comptable (quatre minutes)
 
-1. **Clôture**, exercice **2025** : validé ; la 2035 de 2025 (recettes 58 850,05 €, résultat 26 570,27 €), son PDF, la
-   concordance avec les écritures. Dire : « l'exercice validé est figé en base, son empreinte se vérifie ».
+1. **Clôture**, exercice **2025** : validé (« 2035 validée le … : elle est relue telle qu'elle a été validée ») ; la 2035 de
+   2025 (recettes AA 58 850,05 €, résultat CP 26 570,27 €), son PDF ; la **Balance** de 2025 redit le 706000 au centime. Dire :
+   « l'exercice validé est figé en base, son empreinte se vérifie ». Ne PAS cliquer « 🔒 Clôturer l'exercice » : c'est un
+   autre geste (la purge du texte lu des bordereaux et la fin des réclamations), irréversible, que le script ne joue pas.
 2. **Écritures**, exercice 2025 : télécharger le **FEC** (415 lignes, 188 écritures), puis l'**export vers un logiciel
    comptable**, profil ACD (le FEC remis en forme, Windows-1252, et les justificatifs en ZIP sous leur référence). Dire :
    « l'expert-comptable importe ce fichier ; rien ne change au FEC ».
-3. **Clôture**, exercice **2026** : les préalables de la validation, dits avant le clic — l'exercice en cours, les
-   mouvements et pièces à traiter, les dotations de fin d'année à écrire. Dire : « on sait toujours ce qui retient ».
+3. **Clôture**, exercice **2026**, carte « Avant de valider » : les préalables, dits avant le clic — les mouvements à traiter
+   (ceux de décembre compris), les deux pièces à valider, les six PDF déposés s'ils sont encore sans date, les écarts entre la
+   2035 et les écritures, les dotations à écrire ; puis « À lire avant de valider » (le doublon, le 512 contre le relevé du
+   31/12, l'échéance d'emprunt de décembre). L'estimation des cotisations de 2026 n'y est pas : la profession reste « à
+   choisir » et le début d'activité n'est pas saisi (DEMO2-Q3). Dire : « on sait toujours ce qui retient ».
 
 ## 4. L'espace du praticien, sur téléphone (trois minutes)
 
 Se connecter sur le téléphone avec l'accès client de démonstration (créé la veille) :
 
-1. L'accueil : le solde du compte et sa courbe (« Banque »), les tuiles.
+1. L'accueil : le solde du compte et sa courbe (« Banque »), les tuiles. Le solde est celui du dernier relevé que le cabinet
+   a CONTRÔLÉ : le relevé de décembre importé en 1.4 s'y voit donc aussi (même base).
 2. **Mes pièces** : déposer une photo de ticket (une pièce arrive « à valider » chez le cabinet).
-3. **Ma banque** → « Mon année » et « Comparer les années » (2025 contre 2026).
+3. **Ma banque** → « Mon année » : en janvier, elle s'ouvre sur 2027, qu'aucun relevé ne couvre ; choisir **2026** dans
+   « Année », puis « Comparer les années » (2025 contre 2026).
 4. **Mes ventes › Factures** : la facture en retard, vue par le praticien ; **Mon échéancier** : l'appel Urssaf de février 2027
    saisi d'avance, la 2035 de mai.
 
@@ -92,3 +126,13 @@ Se connecter sur le téléphone avec l'accès client de démonstration (créé l
 | Le départ d'un client (conservation dix ans) | `depart_du_client` préparée, drapeau baissé | Le collage d'INAL5 |
 | La double authentification EXIGÉE | Second temps préparé, pas appliqué | Le collage de `deux_facteurs_exiges` |
 | L'assistant IA | Montrable, mais chaque question se paie et part vers Bedrock | Le montrer seulement si le cabinet le veut (une question au plus) |
+
+## Le déroulé joué à l'écran (02/12/2026)
+
+`outils/captures/demonstration.mjs` joue ce déroulé dans un vrai navigateur, sur le banc de capture, contre les lignes du dossier
+telles que `demonstration.sql` les écrit (le levier `banc-demonstration` du faux Supabase, servi par
+`outils/demonstration/versLeBanc.mjs` depuis une réplique où le script est collé), la date figée au 14/01/2027 : 24 étapes, des
+parties 1 à 4, chacune vérifiée (l'attente de l'étape, les écritures parties, les messages bruts, les débordements) à 1 440,
+1 280, 1 024 et 390 px ; la 2035 validée confrontée à la Balance, le FEC de 2025 compté (415 lignes, 188 écritures). Le banc
+ne joue pas la lecture des six PDF (sa lecture fictive ne lit que ses propres pièces : déposés, ils arrivent sans date), ni
+l'effet, côté praticien, de ce que le cabinet a fait (deux espaces, deux pages).
