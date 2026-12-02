@@ -610,7 +610,11 @@ describe('les essais de la base, rejoués en production', () => {
     // de la réplique portée à 266 par le bloc du collage).
     // Vingt-cinq le 02/12/2026 : `montantsEtTauxALaValidation` (FACT2-Q1 et Q2, `montants_et_taux_a_la_validation`) entré dans
     // la famille « apres », après sa migration préparée ; 33 verdicts justes sur une copie de la réplique à 277, SÛR au banc.
-    expect(cas.length).toBe(25)
+    // Vingt-sept le même jour : `signeEtChronologieALaValidation` (FACT2-Q3 et Q4, `signe_et_chronologie_a_la_validation`) et
+    // `lecturesDirectesEtReceptionsReservees` (EDGE-Q1 et Q2, `lectures_directes_et_receptions_reservees`) entrés dans la
+    // famille « apres », après leurs migrations préparées — rejoués sur 277, ils ne disaient que leur ligne « EN ATTENTE » ;
+    // 20 et 9 verdicts justes sur une copie de la réplique à 277 munie des cinq préparées du jour, SÛRS au banc.
+    expect(cas.length).toBe(27)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)
