@@ -56817,3 +56817,18 @@ les cinq cartes portent `role="dialog"`, `aria-modal` et leur titre. Échap ne f
 enfermé nulle part : une question au cabinet (FEN-Q1). Éprouvés sans défaut : les écrans du praticien sous une lecture refusée ou
 lente (chacun le dit, sans geste), une recette de caisse à sept chiffres en double clic (une confirmation, une écriture), une facture
 au nom de client de 130 caractères et à 1 234 567,89 € HT à 390 px (rien ne déborde).
+### 02/12/2026 — IMPREL-Q1, IMPREL-Q2, RAPP-Q1 ET FACT2-Q3 (ÉCRAN) ÉCRITS SUR LA RECOMMANDATION ; MADELIN-Q1 LAISSÉ
+
+(Agent dev, en autonomie ; aucune migration.) **IMPREL-Q1 (A)** : `decoderReleve` (lib/releveOfxQif.ts) lit l'UTF-16 annoncé par sa
+marque d'ordre en mode strict, comme `decoderLeFichier` de l'import des clients ; une marque démentie, ou un caractère nul sans
+marque, rendent `refus`, que l'onglet Banque dit sans aperçu ; l'écran dit « Fichier lu en UTF-16 ». **IMPREL-Q2 (A)** :
+`douteDeLaDerniereLigne` (lib/importReleve.ts) avertit, sans refuser, quand le fichier ne finit pas par une fin de ligne, que moins de
+deux soldes nourrissent le contrôle et que la dernière opération, dernière ligne remplie, est la seule sans décimales parmi trois au
+moins ; muet sur un OFX ou un QIF. **RAPP-Q1 (A)** : `planRapprochementAutomatique` laisse hors du lot un mouvement qu'une pièce et une
+échéance attendent toutes deux, compté parmi les ambigus ; l'ancien test de la précédence remplacé ; les empreintes de
+`chargeEmpreintes.test.ts` inchangées (le relevé fictif n'a aucun tel mouvement). **FACT2-Q3 (A), l'écran** : `refusDuTotalNegatif`
+(lib/validationDeLaFacture.ts, hors de `REFUS_DE_LA_VALIDATION` : la base ne le porte pas) retient la validation d'une facture au TTC
+négatif dans FactureFormModal, le brouillon restant enregistrable. **MADELIN-Q1 non écrit** : les taux de l'art. 154 bis, II confirmés
+sur Légifrance (version du 11/03/2023, en vigueur au 02/12/2026), mais la Vue d'ensemble ne calcule aucune 2035 (`pointsDeLaChecklist`
+n'en reçoit pas) : le point demande ce câblage, laissé à une mission à part (MADELIN-Q2).
+

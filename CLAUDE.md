@@ -1489,7 +1489,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   remède nomme la correction de la pièce, hors taxe, TVA ou TTC (`remedeDuDesequilibre`, BALQ1-Q1 (A)) → « BAL-Q1 ET BALQ1-Q1 ».
 - **Rapprochement** : valider automatiquement demande TROIS signaux ; un lot n'écrit que ce qui n'a qu'un candidat dans
   les DEUX sens ; la banque fait foi sous `min(2 %, 5 €)` ; un mouvement n'a qu'un lien
-  (`lignes_bancaires_un_seul_rapprochement`) → « LA BANQUE FAIT FOI, MAIS SOUS UN SEUIL ». **Un exercice validé se
+  (`lignes_bancaires_un_seul_rapprochement`) ; une pièce et une échéance candidates du même mouvement le laissent hors du lot (RAPP-Q1) → « LA BANQUE FAIT FOI, MAIS SOUS UN SEUIL ». **Un exercice validé se
   fige** par DÉCLENCHEURS, frontière au 31 décembre, deux sorties seulement (suppression du dossier, restauration) ; une
   échéance de cotisation se fige à la date qui la compte ; préalables dits avant le clic (`prealablesValidation.ts`), chaque
   refus de `valider_exercice` et des déclencheurs de ses tables rangé dans `refusDeLaValidation.test.ts`, qui part de l'export
@@ -1518,7 +1518,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   en-tête ou une « Devise » autre que l'euro, et son en-tête nommé fait foi pour le libellé et la date comptable (BANQ-Q1), éprouvé
   contre les exports des banques (`importReleveBanques.test.ts`) ; la colonne du solde courant tire le contrôle seulement prouvée sur
   tout le fichier, sinon se tait et le dit (IMPORT-Q1) ; les soldes de période de la Caisse d'Épargne datés par son préambule (BANQ-Q2) ;
-  une date que l'en-tête dit « UTC » ramenée au jour de Paris (BANQ-Q3) → « L'IMPORT D'UN RELEVÉ : LE SOLDE COURANT », « L'IMPORT D'UN RELEVÉ PAR
+  une date que l'en-tête dit « UTC » ramenée au jour de Paris (BANQ-Q3) ; l'UTF-16 lu par sa marque, un nul refusé (IMPREL-Q1) ; une dernière ligne
+  sans décimales d'un fichier sans fin de ligne ni contrôle, dite (IMPREL-Q2) → « L'IMPORT D'UN RELEVÉ : LE SOLDE COURANT », « L'IMPORT D'UN RELEVÉ PAR
   FICHIER, CORRIGÉ AVANT L'ANNÉE 2025 DU PRATICIEN », « LE RELEVÉ IMPORTÉ EN OFX OU EN QIF (LIGNE 26.6, MVP) », « L'IMPORT D'UN
   RELEVÉ PAR FICHIER ÉPROUVÉ CONTRE LES EXPORTS RÉELS DES BANQUES ». **La date de valeur**
   (EXP58-Q4, en production depuis le 17/11/2026 (237), `DATE_DE_VALEUR_PREVUE` levé) : `lignes_bancaires.date_valeur` nullable, à 92 jours au plus
@@ -1571,7 +1572,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   `nomDeLEmetteur`, copié à côté du générateur (FACT-Q5) —
   et une facture d'avant s'écrit à l'octet près comme hier → « LA FACTURE ÉLECTRONIQUE LIT CE QUE LA FACTURE A FIGÉ
   (A7C, LIGNE 28.55) ». **Une facture validée est
-  figée en base** ; la numérotation par `enregistrer_facture` seule → « UNE FACTURE VALIDÉE SE FIGE EN BASE ». Depuis
+  figée en base** ; la numérotation par `enregistrer_facture` seule → « UNE FACTURE VALIDÉE SE FIGE EN BASE ». Une facture au TTC
+  négatif se retient avant le clic, à l'écran seul (`refusDuTotalNegatif`, FACT2-Q3 (A)). Depuis
   le 02/11/2026, la garde refuse une date à venir ou d'avant la plus récente de sa série (dites avant le clic depuis le
   06/11/2026, au jour de Paris, celui de la date proposée et de l'aperçu de transmission), des mentions sans la
   mention de TVA au caractère près, et, au seul accès « Ventes », un statut de TVA à préciser ou un exonéré sans
