@@ -562,39 +562,93 @@ function exercicesDesEcritures(dates: readonly string[], dateDeLaSource: string)
  */
 export const ETATS_TOUJOURS_MONTRES: ReadonlySet<EtatSourceDeVente> = new Set(['a_ecrire', 'a_reecrire', 'a_retirer', 'ne_s_ecrit_pas'])
 
+/**
+ * Les états qu'un bouton replie dans l'exercice choisi (DEMO2-Q7 (A) les validées, DEMO3-Q1 (A) les à jour) : aucun geste
+ * ne les attend, et ils sont dans l'ordre où leurs boutons s'affichent.
+ */
+export const ETATS_REPLIABLES = ['a_jour', 'validee'] as const
+export type EtatRepliable = (typeof ETATS_REPLIABLES)[number]
+
+/** Ce que le cabinet a déplié dans l'exercice choisi : chaque repli est indépendant de l'autre. */
+export type Depliees = Readonly<Record<EtatRepliable, boolean>>
+
+/** L'état d'un exercice qu'on vient de choisir : tout replié. */
+export const RIEN_DE_DEPLIE: Depliees = { a_jour: false, validee: false }
+
+/** Le repli d'un état dans l'exercice choisi. */
+export interface Repli {
+  /** Les sources de cet état dans l'exercice, dépliées ou non : ce que le bouton compte. */
+  deLExercice: number
+  /** Repliées : leur nombre ; 0 une fois dépliées. */
+  repliees: number
+}
+
 export interface AffichageDesSources {
   /** Les sources à l'écran, dans l'ordre du module. */
   montrees: SourceDeVenteEtat[]
-  /** Les sources « validée » de l'exercice, repliées : leur nombre, que le bouton dit. 0 une fois dépliées. */
-  valideesRepliees: number
-  /** Les sources « validée » de l'exercice, dépliées ou non : ce que le bouton de repli compte. */
-  valideesDeLExercice: number
+  /** Les sources de chaque état repliable de l'exercice, sous leur bouton. */
+  replis: Readonly<Record<EtatRepliable, Repli>>
   /** Les sources à jour ou validées d'AUTRES exercices, qui ne demandent rien : non montrées, comptées. */
   autresExercices: number
 }
 
 /**
- * Ce que la section montre de ses sources (DEMO2-Q7 (A)) : celles dont une écriture est de l'exercice choisi (`annees`),
- * les validées repliées tant que le cabinet ne les déplie pas, et, de tout exercice, celles qui demandent un regard
- * (`ETATS_TOUJOURS_MONTRES`). « Toutes » ne filtre aucun exercice ; « sans date » non plus (aucune source n'en manque).
- * Un AFFICHAGE seulement : les états, leurs compteurs, les exports et les gestes se calculent sur toutes les sources.
+ * Ce que la section montre de ses sources (DEMO2-Q7 (A), DEMO3-Q1 (A)) : celles dont une écriture est de l'exercice choisi
+ * (`annees`), les validées et les à jour chacune repliée sous son bouton tant que le cabinet ne les déplie pas, et, de tout
+ * exercice, celles qui demandent un regard (`ETATS_TOUJOURS_MONTRES`). « Toutes » ne filtre aucun exercice ; « sans date »
+ * non plus (aucune source n'en manque). Un AFFICHAGE seulement : les états, leurs compteurs, les exports et les gestes se
+ * calculent sur toutes les sources.
  */
 export function affichageDesSources(
-  sources: readonly SourceDeVenteEtat[], annee: number | 'toutes' | 'sans_date', valideesDepliees: boolean,
+  sources: readonly SourceDeVenteEtat[], annee: number | 'toutes' | 'sans_date', depliees: Depliees,
 ): AffichageDesSources {
   const deLExercice = (s: SourceDeVenteEtat) => typeof annee !== 'number' || s.annees.includes(annee)
   const montrees: SourceDeVenteEtat[] = []
-  let valideesDeLExercice = 0
+  const compte: Record<EtatRepliable, number> = { a_jour: 0, validee: 0 }
   let autresExercices = 0
   for (const s of sources) {
     if (ETATS_TOUJOURS_MONTRES.has(s.etat)) montrees.push(s)
     else if (!deLExercice(s)) autresExercices += 1
-    else if (s.etat === 'validee') {
-      valideesDeLExercice += 1
-      if (valideesDepliees) montrees.push(s)
+    else if (s.etat === 'validee' || s.etat === 'a_jour') {
+      compte[s.etat] += 1
+      if (depliees[s.etat]) montrees.push(s)
     } else montrees.push(s)
   }
-  return { montrees, valideesRepliees: valideesDepliees ? 0 : valideesDeLExercice, valideesDeLExercice, autresExercices }
+  const repli = (etat: EtatRepliable): Repli => ({ deLExercice: compte[etat], repliees: depliees[etat] ? 0 : compte[etat] })
+  return { montrees, replis: { a_jour: repli('a_jour'), validee: repli('validee') }, autresExercices }
+}
+
+const MOTS_DU_REPLI: Readonly<Record<EtatRepliable, { un: string; plusieurs: string; raisonUn: string; raisonPlusieurs: string }>> = {
+  a_jour: { un: 'à jour', plusieurs: 'à jour', raisonUn: 'son écriture est passée', raisonPlusieurs: 'leurs écritures sont passées' },
+  validee: { un: 'validée', plusieurs: 'validées', raisonUn: 'rien ne s’y écrit plus', raisonPlusieurs: 'rien ne s’y écrit plus' },
+}
+
+/** La phrase qui compte les sources d'un état repliable de l'exercice (`exercice` : « de 2026 », « du dossier ») ; nulle sans aucune. */
+export function phraseDuRepli(etat: EtatRepliable, r: Repli, exercice: string): string | null {
+  const n = r.deLExercice
+  if (n === 0) return null
+  const m = MOTS_DU_REPLI[etat]
+  const pl = n > 1
+  const sources = `${n} source${pl ? 's' : ''} ${pl ? m.plusieurs : m.un} ${exercice}`
+  return r.repliees === 0
+    ? `${sources}, montrée${pl ? 's' : ''} ci-dessous.`
+    : `${sources}, repliée${pl ? 's' : ''} : ${pl ? m.raisonPlusieurs : m.raisonUn}.`
+}
+
+/** La phrase qui compte les sources d'autres exercices, non montrées ; nulle sans aucune. */
+export function phraseDesAutresExercices(n: number): string | null {
+  if (n === 0) return null
+  return n > 1
+    ? `${n} sources d’autres exercices, à jour ou validées, ne sont pas montrées ici : leur exercice, ou « Toutes », les montre.`
+    : '1 source d’autres exercices, à jour ou validée, n’est pas montrée ici : son exercice, ou « Toutes », la montre.'
+}
+
+/** Le texte du bouton qui déplie ou replie les sources d'un état de l'exercice. */
+export function boutonDuRepli(etat: EtatRepliable, r: Repli): string {
+  const m = MOTS_DU_REPLI[etat]
+  const n = r.deLExercice
+  if (r.repliees > 0) return n > 1 ? `Montrer les ${n} sources ${m.plusieurs}` : `Montrer la source ${m.un}`
+  return n > 1 ? `Replier les sources ${m.plusieurs}` : `Replier la source ${m.un}`
 }
 
 // ── Ce que l'écran envoie ─────────────────────────────────────────────────────────────────────────────────────────────

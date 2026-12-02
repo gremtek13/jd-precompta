@@ -188,6 +188,10 @@ function monter(o: { modele?: ModeleComptable; bascule?: boolean; valides?: read
 const section = () => screen.getByRole('heading', { name: /^Ventes facturées/ }).closest('.card') as HTMLElement
 const ligneDe = (texte: RegExp) => within(section()).getByText(texte).closest('tr') as HTMLElement
 const NOM_E1 = /^L’encaissement du 20\/11\/2025 de la facture F2025-0001/
+// DEMO3-Q1 (A) : les sources « à jour » de l'exercice sont repliées sous leur bouton ; il les déplie.
+const deplierLesAJour = async () => fireEvent.click(
+  await waitFor(() => within(section()).getByRole('button', { name: /^Montrer (la source à jour|les \d+ sources à jour)$/ })),
+)
 
 let confirmation: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
@@ -244,8 +248,13 @@ describe('Écrire, Réécrire, Retirer : la fonction seule, sur un clic confirm�
         ],
       },
     })
-    await waitFor(() => expect(within(ligneDe(NOM_E1)).getByText('à jour')).toBeTruthy())
+    // Relue « à jour », la source se replie sous le bouton qui compte les à jour (DEMO3-Q1 (A)) ; dépliée, elle n'offre aucun geste.
+    await waitFor(() => expect(within(section()).queryByText(NOM_E1)).toBeNull())
+    expect(within(section()).getByText(/^1 source à jour du dossier, repliée : son écriture est passée\./)).toBeTruthy()
+    await deplierLesAJour()
+    expect(within(ligneDe(NOM_E1)).getByText('à jour')).toBeTruthy()
     expect(within(ligneDe(NOM_E1)).queryByRole('button')).toBeNull()
+    expect(within(section()).getByRole('button', { name: 'Replier la source à jour' }).getAttribute('aria-expanded')).toBe('true')
   })
 
   it('une confirmation refusée n’écrit rien', async () => {
@@ -272,7 +281,8 @@ describe('Écrire, Réécrire, Retirer : la fonction seule, sur un clic confirm�
     expect(faux.rpcs).toHaveLength(1)
     faux.retenirApresRpc = false
     await act(async () => { faux.relacher?.(); faux.attente = null })
-    await waitFor(() => expect(within(ligneDe(NOM_E1)).getByText('à jour')).toBeTruthy())
+    await deplierLesAJour()
+    expect(within(ligneDe(NOM_E1)).getByText('à jour')).toBeTruthy()
     expect(faux.rpcs).toHaveLength(1)
   })
 
@@ -301,7 +311,8 @@ describe('Écrire, Réécrire, Retirer : la fonction seule, sur un clic confirm�
     await waitFor(() => expect(faux.rpcs).toHaveLength(1))
     expect(String(confirmation.mock.calls[0][0])).toMatch(/^Réécrire l’encaissement .* \? Ses 3 lignes proposées sont remplacées par /)
     expect(faux.rpcs[0].nom).toBe('ecrire_vente_facturee')
-    await waitFor(() => expect(within(ligneDe(NOM_E1)).getByText('à jour')).toBeTruthy())
+    await deplierLesAJour()
+    expect(within(ligneDe(NOM_E1)).getByText('à jour')).toBeTruthy()
   })
 
   it('un encaissement retiré qui garde ses lignes (R3) : « Retirer » passe la fonction du retrait, et la source s’en va', async () => {
@@ -393,6 +404,7 @@ describe('le compte de contrepartie d’une compensation', () => {
   it('« Changer le compte » : le champ s’ouvre sur un clic, le refus se dit avant, la confirmation nomme l’ancien et le nouveau', async () => {
     changeable()
     monter()
+    await deplierLesAJour()
     const ligne = await waitFor(() => ligneDe(NOM_E1))
     expect(within(ligne).getByText('à jour')).toBeTruthy()
     expect(within(ligne).queryByRole('textbox')).toBeNull()
@@ -428,6 +440,7 @@ describe('le compte de contrepartie d’une compensation', () => {
   it('« Annuler » referme le champ sans rien envoyer ; une confirmation refusée n’envoie rien non plus', async () => {
     changeable()
     monter()
+    await deplierLesAJour()
     const ligne = await waitFor(() => ligneDe(NOM_E1))
     fireEvent.click(within(ligne).getByRole('button', { name: 'Changer le compte' }))
     fireEvent.change(within(ligne).getByRole('textbox'), { target: { value: '467200' } })
@@ -441,6 +454,7 @@ describe('le compte de contrepartie d’une compensation', () => {
   it('deux clics du même `act` sur le changement ne l’envoient qu’une fois', async () => {
     changeable()
     monter()
+    await deplierLesAJour()
     const ligne = await waitFor(() => ligneDe(NOM_E1))
     fireEvent.click(within(ligne).getByRole('button', { name: 'Changer le compte' }))
     fireEvent.change(within(ligne).getByRole('textbox'), { target: { value: '467200' } })
@@ -666,7 +680,8 @@ describe('le FEC, la piste d’audit et le lettrage d’un dossier qui a bascul�
   it('le FEC porte chaque écriture sous sa pièce, son journal et l’auxiliaire du client, lettrée par facture', async () => {
     poser({ ecritures_brouillon: ECRITES })
     monter({ modele: ENGAGEMENT, annee: 2025 })
-    await waitFor(() => expect(within(ligneDe(/^La facture F2025-0001/)).getByText('à jour')).toBeTruthy())
+    await deplierLesAJour()
+    expect(within(ligneDe(/^La facture F2025-0001/)).getByText('à jour')).toBeTruthy()
     expect(screen.queryByText(/ne seront? pas dans ce FEC/)).toBeNull()
     // Ce qui ne se lettre pas se dit dans la section, facture par facture ; ici, elle l'est.
     expect(within(ligneDe(/^La facture F2025-0001/)).getByText(/^Lettrée A au 411000/)).toBeTruthy()
@@ -694,7 +709,8 @@ describe('le FEC, la piste d’audit et le lettrage d’un dossier qui a bascul�
       }],
     })
     monter({ modele: ENGAGEMENT, annee: 2025 })
-    await waitFor(() => expect(within(ligneDe(/^La facture F2025-0001/)).getByText('à jour')).toBeTruthy())
+    // Repliées (DEMO3-Q1 (A)), les sources à jour s'exportent comme les autres : le bouton qui les compte dit la lecture faite.
+    await waitFor(() => within(section()).getByRole('button', { name: /^Montrer les \d+ sources à jour$/ }))
     faux.tables = []
     await act(async () => { screen.getByRole('button', { name: /Exporter la piste d'audit 2025/ }).click() })
     await waitFor(() => expect(telecharge.fichiers).toHaveLength(1))
@@ -714,6 +730,7 @@ describe('le FEC, la piste d’audit et le lettrage d’un dossier qui a bascul�
     poser({ ecritures_brouillon: ECRITES.map((e) => (e.id === 'w7' ? { ...e, montant: 20.01 } : e.id === 'w6' ? { ...e, montant: 20.01 } : e)) })
     monter({ modele: ENGAGEMENT, annee: 2025 })
     await waitFor(() => expect(within(ligneDe(NOM_E1)).getByText('à réécrire')).toBeTruthy())
+    await deplierLesAJour()
     expect(screen.getByText(/4 écritures ne seront pas dans ce FEC .* dont 4 d’une vente facturée, à réécrire ou à retirer/)).toBeTruthy()
     expect(within(ligneDe(/^La facture F2025-0001/)).getByText(/^Non lettrée au 411000 : ses lignes se soldent, mais une de ses écritures est à réécrire/)).toBeTruthy()
     await act(async () => { screen.getByRole('button', { name: /Exporter FEC 2025/ }).click() })
@@ -739,7 +756,8 @@ describe('le FEC, la piste d’audit et le lettrage d’un dossier qui a bascul�
       transmissions_factures: [{ id: 't1', dossier_id: D, facture_id: 'f1', etat: 'accepte', sha256: 'b'.repeat(64), hote: 'api.superpdp.tech' }],
     })
     monter({ modele: ENGAGEMENT, annee: 2025 })
-    await waitFor(() => expect(within(ligneDe(/^La facture F2025-0001/)).getByText('à jour')).toBeTruthy())
+    // Repliées (DEMO3-Q1 (A)), les sources à jour s'exportent comme les autres : le bouton qui les compte dit la lecture faite.
+    await waitFor(() => within(section()).getByRole('button', { name: /^Montrer les \d+ sources à jour$/ }))
     faux.muet = { transmissions_factures: 0 }
     await act(async () => { screen.getByRole('button', { name: /Exporter la piste d'audit 2025/ }).click() })
     expect(await screen.findByText(/Les preuves des factures n'ont pas pu être lues en entier/)).toBeTruthy()

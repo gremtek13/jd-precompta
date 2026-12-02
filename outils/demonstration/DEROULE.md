@@ -68,6 +68,10 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
    PDF ne sont pas validés), et les six de décembre validées en 5 (« (7) »). **Ne générer que des pièces payées** (associées à
    leur débit) : le bouton ne choisit pas, et sur une pièce validée qu'aucun paiement ne règle, il écrit sa charge seule,
    déséquilibrée (DEMO2-Q4). Puis la « Balance des comptes » (exercice 2026).
+   46 encaissements de 2026, « à jour », se replient de même sous « Montrer les 46 sources à jour » (DEMO3-Q1 (A)) : le
+   brouillon suit de près, et un clic les montre au besoin. « Générer les écritures
+   manquantes (1) » écrit la pièce de Pharmadémo, associée en 3. **Ne générer que des pièces payées** (associées à leur débit) : sur une pièce validée qu'aucun
+   paiement ne règle, « Générer » écrit sa charge seule, déséquilibrée (DEMO2-Q4). Puis la Balance (exercice 2026).
 
 ## 2. Facturation, plateforme agréée, assurance maladie (six minutes)
 

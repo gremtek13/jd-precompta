@@ -173,6 +173,12 @@ const ETAPES = [
       if (venteDe2025 !== undefined && !/à écrire|à réécrire|à retirer|ne s’écrit pas/.test(await ventes.innerText())) {
         throw new Error(`la section « Ventes facturées » de 2026 montre une source datée du ${venteDe2025}`)
       }
+      // DEMO3-Q1 (A) : ses sources à jour aussi, repliées sous leur bouton — aucune ligne « à jour » à l'écran, le brouillon tout près.
+      const etatsMontres = await ventes.locator('tbody tr td[data-libelle="État"]').allInnerTexts()
+      if (etatsMontres.some((e) => e.trim().startsWith('à jour'))) {
+        throw new Error(`la section « Ventes facturées » de 2026 montre ${etatsMontres.filter((e) => e.trim().startsWith('à jour')).length} source(s) à jour`)
+      }
+      await ventes.getByRole('button', { name: /^Montrer (la source à jour|les \d+ sources à jour)$/ }).waitFor({ timeout: 10000 })
       writeFileSync(`${SORTIE}1.7-ventes-facturees.txt`, await ventes.innerText())
       const generer = page.getByRole('button', { name: 'Générer les écritures manquantes (1)', exact: true })
       await generer.scrollIntoViewIfNeeded()
