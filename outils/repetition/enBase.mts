@@ -765,6 +765,33 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   // chaque appel de PostgREST dans sa transaction.
   const issuesRestauration = jouerSous(SUPER, gestes)
   bilan('13b. la restauration (super-administrateur)', issuesRestauration)
+  // 13b'. Le dossier restauré relu par le même chemin et confronté à la sauvegarde, ligne à ligne et colonne à colonne, comme
+  // `verifierRestauration` (lib/sauvegardeDonnees.ts) : un déclencheur qui réécrirait une valeur à la réinsertion, ou une ligne
+  // qu'une garde laisserait de côté, se verrait ici, ce que l'empreinte et le FEC ne disent que pour l'exercice validé (SAUV2).
+  const relu: Record<string, Record<string, unknown>[]> = {}
+  const ecartsRelus: string[] = []
+  for (const { table, chemin } of planExportDossier()) {
+    const filtre = chemin.acces === 'le_dossier' ? `id = '${DOSSIER}'`
+      : chemin.acces === 'direct' ? `dossier_id = '${DOSSIER}'`
+        : chemin.acces === 'partage' ? `dossier_id = '${DOSSIER}' or dossier_id is null`
+          : chemin.acces === 'par_parent' ? (() => {
+            const ids = (relu[chemin.parent] ?? []).map((l) => String(l.id))
+            return ids.length === 0 ? 'false' : `${chemin.colonne} in (${ids.map((i) => `'${i}'`).join(',')})`
+          })() : 'false'
+    relu[table] = JSON.parse(requete(`set role authenticated; select set_config('request.jwt.claims', ${lit(JETON(CHEF))}, false) \\g /dev/null\nselect coalesce(json_agg(x), '[]') from ${table} x where ${filtre}`)) as Record<string, unknown>[]
+    const avant = new Map((contenu[table] ?? []).map((l) => [identiteLigne(table, l), l]))
+    const apres = new Map(relu[table].map((l) => [identiteLigne(table, l), l]))
+    for (const [id, ligne] of avant) {
+      const l2 = apres.get(id)
+      if (!l2) { ecartsRelus.push(`${table} ${id} : absente`); continue }
+      for (const c of Object.keys(ligne)) {
+        if (JSON.stringify(ligne[c]) !== JSON.stringify(l2[c])) ecartsRelus.push(`${table} ${id} : ${c} ${JSON.stringify(ligne[c])} → ${JSON.stringify(l2[c])}`)
+      }
+    }
+    for (const [id, ligne] of apres) if (!avant.has(id) && !estLignePartagee(table, ligne)) ecartsRelus.push(`${table} ${id} : en trop`)
+  }
+  console.log(`  le dossier restauré relu contre la sauvegarde : ${ecartsRelus.length === 0 ? 'IDENTIQUE, ligne à ligne' : `${ecartsRelus.length} écart(s)\n    ${ecartsRelus.slice(0, 20).join('\n    ')}`}`)
+  if (ecartsRelus.length > 0) refus.push({ etape: '13b\'', tag: 'relecture', refus: `${ecartsRelus.length} écart(s) entre la sauvegarde et le dossier restauré` })
   const communesApres = Number(requete(`select count(*) from categories where dossier_id is null`))
   const doublons = requete(`select coalesce(string_agg(code, ', '), '') from (select code from categories where dossier_id is null group by code having count(*) > 1) d`)
   console.log(`  catégories communes : ${communesAvant} avant, ${communesApres} après la restauration ; en double : ${doublons || 'aucune'}`)
