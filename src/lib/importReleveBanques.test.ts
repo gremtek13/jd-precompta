@@ -277,6 +277,14 @@ describe('Caisse d’Épargne et Banque Populaire [GESTAN, OF « CE avec virgule
     expect(lus(r)).toHaveLength(4)
   })
 
+  // Le contrôle des gardiens (02/12/2026) : une période d'un seul jour (début = fin) est une période, pas une période à
+  // rebours ; `du > au` refuse, jamais `du >= au`.
+  it('Caisse d’Épargne 2020 téléchargé pour un seul jour : la période du préambule date encore ses deux soldes', () => {
+    const r = commeLEcran(retouche('caisse-epargne-2020.csv', (t) => t.replace('Date de début de téléchargement : 01/11/2026', 'Date de début de téléchargement : 30/11/2026')))
+    expect(r.releve.periodeDuPreambule).toEqual({ du: '2026-11-30', au: '2026-11-30' })
+    expect(r.releve.soldes).toEqual([{ date: '2026-11-30', montant: 2350.03 }, { date: '2026-11-30', montant: 2104.33 }])
+  })
+
   it('corrigé : Caisse d’Épargne 2024, la date de comptabilisation date le mouvement, pas celle de l’achat par carte', () => {
     const r = commeLEcran(octets('caisse-epargne-2024.csv', 'windows-1252'))
     expect(r.detection).toMatchObject({ format: 'debit_credit', colDate: 0, colDebit: 8, colCredit: 9, colLibelle: 2 })
