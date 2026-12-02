@@ -37,12 +37,14 @@ const ligneEcriture = (o: Record<string, unknown>) => ({
 })
 
 /** Le dossier d'un praticien de santé, en trésorerie, exonéré, marqué à chaque entrée que l'assistant lit. */
-function dossierDuPraticienMarque(m: Monde, typeDeLaPiece: string) {
+function dossierDuPraticienMarque(m: Monde, typeDeLaPiece: string, codeNaf: string | null = '86.23Z', imports = false) {
   const dossier = m.base.dossiers.find((d) => d.id === D)!
   Object.assign(dossier, {
     mode_comptable: 'tresorerie', compte_notes_de_frais: '108000', assujetti_tva: false, statut_tva: 'exonere',
-    article_exoneration: 'CGI, art. 261, 4, 1°', tva_periodicite: 'trimestrielle', code_naf: '86.23Z', ventes_par_les_factures: false,
+    article_exoneration: 'CGI, art. 261, 4, 1°', tva_periodicite: 'trimestrielle', code_naf: codeNaf, ventes_par_les_factures: false,
   })
+  // Un import des paiements de l'assurance maladie : la règle de la section le tient pour un dossier de santé, quel que soit son code.
+  if (imports) m.base.imports_assurance_maladie = [{ id: identifiantGenere(), dossier_id: D }]
   const piece = identifiantGenere()
   const pieceAValider = identifiantGenere()
   const credit = identifiantGenere()
@@ -88,10 +90,10 @@ const contrat = contratDeLAgentComptable(CONSOMMATION_TENUE_SERVIE)
 // La transpilation de la source (6 000 lignes) se paie une fois, ici, jamais dans le délai d'un test.
 beforeAll(() => { prechauffer(sourceDe('agent-comptable')) })
 
-async function ceQuiPartAuModele(typeDeLaPiece: string) {
+async function ceQuiPartAuModele(typeDeLaPiece: string, codeNaf: string | null = '86.23Z', imports = false) {
   const scenario: Scenario = {
-    nom: `le dossier d'un praticien marqué (${typeDeLaPiece})`,
-    preparer: (m) => dossierDuPraticienMarque(m, typeDeLaPiece),
+    nom: `le dossier d'un praticien marqué (${typeDeLaPiece}, ${codeNaf ?? 'sans code'})`,
+    preparer: (m) => dossierDuPraticienMarque(m, typeDeLaPiece, codeNaf, imports),
     requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D, message: 'Quelles sont les anomalies ?' } }),
     attendu: { statut: 200 },
   }
@@ -127,5 +129,39 @@ describe('aucune donnée de patient au modèle de l’assistant (RGPD.md § 8.7)
     // lister_pieces — preuve que le monde est lu, et que l'absence du cas précédent n'est pas celle d'une lecture vide.
     const { resultats } = await ceQuiPartAuModele('achat')
     expect(outilsQuiLePortent(resultats)).toContain('pieces')
+  })
+
+  // PATIENT-Q3 (A), 02/12/2026 : dans un dossier de SANTÉ, une pièce « autre » part sans son tiers ni le nom de son fichier, et
+  // l'écriture d'un crédit se nomme par le mouvement, quelle que soit la pièce citée.
+  it('santé : une pièce « autre » (une note d’honoraires, un reçu) citée par un crédit : rien du patient ne part', async () => {
+    const { r, resultats, tout, journaux } = await ceQuiPartAuModele('autre')
+    expect(r.statut).toBe(200)
+    expect(outilsQuiLePortent(resultats)).toEqual([])
+    expect(tout).not.toContain('ZZPATIENT')
+    expect(tout).not.toContain(NIR)
+    expect(journaux).not.toContain('ZZPATIENT')
+    expect(resultats.ecritures).toContain('Crédit du relevé du 04/03/2026, 50,00 €')
+    expect(resultats.pieces).toContain('"type_piece":"autre"')
+  })
+
+  it('santé : une note d’honoraires classée « achat » citée par un crédit : ses écritures ne la nomment plus, seul son tiers reste (un achat a un fournisseur)', async () => {
+    const { resultats, journaux } = await ceQuiPartAuModele('achat')
+    // Ce qui reste : lister_pieces rend le tiers d'une pièce d'achat, sous ses trois formes jouées.
+    expect(outilsQuiLePortent(resultats)).toEqual(['pieces', 'pieces-a-valider', 'pieces-tiers'])
+    expect(resultats.ecritures).toContain('Crédit du relevé du 04/03/2026, 50,00 €')
+    expect(journaux).not.toContain('ZZPATIENT')
+  })
+
+  it('santé par la règle de la section : un code hors de la santé, mais des paiements de l’assurance maladie importés', async () => {
+    const { resultats } = await ceQuiPartAuModele('autre', '62.01Z', true)
+    expect(outilsQuiLePortent(resultats)).toEqual([])
+  })
+
+  it('hors santé, rien ne change : la pièce « autre » garde son tiers, son écriture le libellé du brouillon (le contrôle n’est pas aveugle)', async () => {
+    for (const code of ['62.01Z', null]) {
+      const { resultats } = await ceQuiPartAuModele('autre', code)
+      expect(outilsQuiLePortent(resultats), String(code)).toEqual(['ecritures', 'ecritures-512', 'ecritures-706', 'pieces', 'pieces-a-valider', 'pieces-tiers'])
+      expect(resultats.ecritures, String(code)).not.toContain('Crédit du relevé du 04/03/2026')
+    }
   })
 })

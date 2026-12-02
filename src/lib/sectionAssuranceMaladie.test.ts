@@ -1,7 +1,37 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CODES_HORS_DE_LA_DIVISION, codeNafLu, importsDeLaLecture, phraseDeLaSectionAuCabinet, sectionAssuranceMaladie,
+  CODES_HORS_DE_LA_DIVISION, codeNafLu, dossierDeSanteAuModele, importsDeLaLecture, importsDesComptes, phraseDeLaSectionAuCabinet,
+  sectionAssuranceMaladie,
 } from './sectionAssuranceMaladie'
+
+// PATIENT-Q3 (A), 02/12/2026 : le dossier de SANTÉ de l'assistant, par la règle de la section et le côté fermé de la vie privée.
+describe('le dossier de santé de l’assistant (PATIENT-Q3)', () => {
+  const lu = (count: number | null) => ({ count, error: null })
+  const refuse = { count: null, error: { message: 'refusé' } }
+
+  it('importsDesComptes : un compte positif prouve un import ; « aucun » seulement de comptes tous lus et nuls ; le reste inconnu', () => {
+    expect(importsDesComptes([lu(0), lu(2)])).toBe('au-moins-un')
+    expect(importsDesComptes([refuse, lu(1)])).toBe('au-moins-un')
+    expect(importsDesComptes([lu(0), lu(0)])).toBe('aucun')
+    expect(importsDesComptes([lu(0), refuse])).toBe('inconnu')
+    expect(importsDesComptes([lu(0), lu(null)])).toBe('inconnu')
+    expect(importsDesComptes([{ count: 4, error: { message: 'refusé' } }])).toBe('inconnu')
+    expect(importsDesComptes([])).toBe('inconnu')
+  })
+
+  it('dossierDeSanteAuModele : la section offerte, ou des imports qu’on n’a pas pu compter', () => {
+    expect(dossierDeSanteAuModele('86.23Z', 'aucun')).toBe(true)
+    expect(dossierDeSanteAuModele('49.32Z', 'aucun')).toBe(true)
+    expect(dossierDeSanteAuModele('62.01Z', 'au-moins-un')).toBe(true)
+    expect(dossierDeSanteAuModele('62.01Z', 'inconnu')).toBe(true)
+    expect(dossierDeSanteAuModele(null, 'inconnu')).toBe(true)
+    // Hors santé : un code lu hors de la santé, absent ou illisible, et des imports comptés nuls.
+    expect(dossierDeSanteAuModele('62.01Z', 'aucun')).toBe(false)
+    expect(dossierDeSanteAuModele(null, 'aucun')).toBe(false)
+    expect(dossierDeSanteAuModele('santé', 'aucun')).toBe(false)
+    expect(dossierDeSanteAuModele('47.78B', 'aucun')).toBe(false)
+  })
+})
 
 // NOE4-Q1 (C) : la section des paiements de l'assurance maladie, et l'association de ses paiements au relevé, ne s'offrent que
 // sur un code NAF lu de la division 86 (santé humaine, NAF rév. 2). Un code absent, illisible ou pas encore lu ne les offre
