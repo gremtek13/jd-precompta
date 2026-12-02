@@ -56924,3 +56924,18 @@ inventaire 3 642, signature d'avant hors de btree_gist et de son commentaire, vo
 des lignes à 20 %) et six essais joués en production ; les deux préparées des citations cassent onze essais (l'ordre des déclencheurs relu
 au catalogue, un refus qui change de mots), et `affectationDuResultat` E33d en chaîne avec AFF2. `factures.sql` 105 adapté ; le reste
 attend sa correction avant tout collage. Le tableau nomme désormais ces essais : le banc les rejoue et rend EN FAUTE.
+### 02/12/2026 — LE CONTRÔLE DES GARDIENS, SUITE : LES MUTATIONS RESTANTES ET SIX SCANNERS
+
+Quatre-vingt-treize mutations de plus (bornes, arrondis, signes, conditions), chacune contre les seuls tests qui importent son
+module : la caisse (#5 à #15), l'import du relevé, le montant retenu, `paiementsDesPieces`, la régularisation des cotisations,
+les ventes facturées et leurs écritures, l'e-reporting, le bilan. Six trous réels fermés par un test chacun, sans défaut de
+l'application : une période d'un seul jour de la Caisse d'Épargne (`du > au`, jamais `>=`) ; deux paiements en espèces du même
+jour départagés par leur opération (`rang(a) - rang(b)`) ; un taux repris sans encaissé ni TTC qui ne s'écarte pas
+(`p === 0`) ; 0,29 € lu en 29 centimes par l'entier le plus proche, dans la part de régularisation et le détail par tiers du
+bilan ; les échéances à décrire dans l'ordre des dates. Neuf survivantes équivalentes (une branche que rien n'atteint, un zéro
+déjà filtré, une clé du bilan à un chiffre qui n'existe pas, une fin de période d'e-reporting qui ne tombe jamais le 1er). Six
+scanners éprouvés sous trois formes, tous aveugles à l'une au moins, réparés, verts sur le code d'aujourd'hui, l'ancien relevé
+rouge sur chaque défaut planté : `porteDevantLesGardes` (guillemets, options après le corps, `alter function`, autre schéma),
+`sectionsDesModules` (une section montée sous un autre nom), `modulesDeclares` (`add` sans COLUMN, une clé de QUI_PEUT_QUOI entre
+guillemets), `recherchesEtTotaux` (l'ensemble recopié, la chaîne d'appels), `refusDeLaValidation` (un refus replié, en capitales,
+sans niveau, par `using message`), `ecransAvantLecture` (un sous-dossier neuf, les guillemets doubles, l'import dynamique).
