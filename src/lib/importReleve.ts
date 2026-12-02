@@ -550,3 +550,43 @@ export function phraseDesRecouvrements(liste: readonly Recouvrement[]): string |
     + 'autre format (PDF puis CSV, par exemple), ses mouvements entreraient deux fois : le dédoublonnage ne reconnaît que les '
     + 'mêmes date, libellé et montant, et aucun écran ne retire un mouvement importé.'
 }
+
+// ── La dernière ligne peut-être tronquée (IMPREL-Q2 (A), 02/12/2026) ─────────────────────────────────────────────────────
+// Un fichier coupé en route (un téléchargement interrompu, une copie partielle) perd sa fin : la dernière ligne s'arrête au
+// milieu de son montant, « -12 » pour « -12,50 », et se lit comme un montant juste. Rien ne le prouve, mais trois indices
+// ensemble le font craindre : le fichier ne finit pas par une fin de ligne (`finSansRetour`, lu sur le texte décodé), aucun
+// contrôle de solde ne le rattraperait (moins de deux soldes pour `controlerSolde`), et le montant de la dernière opération
+// est le seul sans décimales parmi au moins trois. L'écran le dit, l'import ne se refuse pas : un relevé peut honnêtement
+// finir par un montant rond.
+function aDesDecimales(cellule: string): boolean {
+  // Le signe, la devise ou un espace qui suivent le nombre ne comptent pas ; « 1.234 » (trois chiffres) est un millier.
+  return /[.,]\d{1,2}$/.test(cellule.trim().replace(/[^\d]+$/, ''))
+}
+
+function celluleDuMontant(row: readonly string[], r: ReglageDesMontants): string {
+  if (r.format === 'signe') return (row[r.colMontant] ?? '').trim()
+  const debit = (row[r.colDebit] ?? '').trim()
+  // La cellule qui porte le montant : celle qui n'est ni vide ni un zéro de remplissage.
+  if (debit && parseMontantBancaire(debit) !== 0) return debit
+  return (row[r.colCredit] ?? '').trim()
+}
+
+export function douteDeLaDerniereLigne(
+  dataRows: readonly (readonly string[])[], reglage: ReglageDesMontants,
+  releve: Pick<ReleveInterprete, 'lignes' | 'soldesDuControle'>, finSansRetour: boolean,
+): string | null {
+  if (!finSansRetour || releve.soldesDuControle.length >= 2) return null
+  const operations = releve.lignes.filter((l) => l.nature === 'operation')
+  if (operations.length < 3) return null
+  const derniere = operations[operations.length - 1]
+  if (derniere.nature === 'ecartee') return null
+  // La dernière opération doit être la dernière ligne remplie du fichier : c'est elle seule qu'une coupure aurait atteinte.
+  const derniereRemplie = dataRows.reduce((d, row, i) => (row.some((c) => c.trim() !== '') ? i : d), -1)
+  if (derniere.index !== derniereRemplie) return null
+  const cellules = operations.map((l) => celluleDuMontant(dataRows[l.index] ?? [], reglage))
+  if (aDesDecimales(cellules[cellules.length - 1])) return null
+  if (!cellules.slice(0, -1).every(aDesDecimales)) return null
+  return `La dernière ligne (« ${derniere.libelle} », ${formatMoney(derniere.montant)}) est la seule dont le montant n’a pas de `
+    + 'décimales, et le fichier ne finit pas par une fin de ligne : il a peut-être été coupé en route, et aucun solde du fichier '
+    + 'ne permet de le contrôler. Vérifie ce montant sur le relevé de la banque avant d’importer.'
+}
