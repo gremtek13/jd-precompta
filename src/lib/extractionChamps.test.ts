@@ -106,3 +106,25 @@ describe('verifierCitations — le modèle cite, le code vérifie', () => {
     expect(PROMPT_EXTRACTION).toMatch(/rends null/)
   })
 })
+
+// UNE CITATION TRONQUÉE N'EST PAS UNE CITATION (relecture adverse de l'entrée des données, 02/12/2026). La vérification
+// cherchait la citation comme une SOUS-CHAÎNE du texte : « 34,56 » se retrouvait dans « 1 234,56 », « 1/06/2025 » dans
+// « 11/06/2025 », « 4,5 » dans « 4,56 » — un montant ou une date que le document n'imprime pas passait pour cité, et
+// s'écrivait sur la pièce, puis en 2035 et au FEC. Un nombre cité doit être ENTIER dans le texte : ni chiffre collé avant ou
+// après, ni la suite d'un nombre (« 1.234,56 » → « 234,56 », « 1 234,56 » → « 234,56 »).
+describe('verifierCitations — une citation tronquée ne passe pas', () => {
+  const texte = 'PHARMACIE DU CENTRE\nFacture du 11/06/2025\nTotal HT 1 234,56 €\nTVA 4,56 €\nNet à payer 1.239,12 €\nQté 3 x 12,50'
+  it.each([
+    ['totalTtc', '34,56'], ['totalTtc', '234,56'], ['totalTtc', '234,56 €'], ['totalHt', '1 234,5'], ['totalHt', '1 234'],
+    ['totalTva', '4,5'], ['totalTtc', '239,12'], ['totalTtc', '39,12 €'], ['date', '1/06/2025'], ['date', '11/06/202'],
+    ['totalTtc', '2,50'],
+  ] as const)('rejette %s cité « %s »', (champ, citation) => {
+    expect(verifierCitations({ [champ]: citation }, texte).retenues).toEqual({})
+  })
+  it.each([
+    ['totalHt', '1 234,56 €'], ['totalHt', '1234,56'], ['totalTva', '4,56'], ['totalTtc', '1.239,12 €'], ['date', '11/06/2025'],
+    ['totalTtc', '12,50'], ['tiers', 'Pharmacie du centre'],
+  ] as const)('retient %s cité « %s »', (champ, citation) => {
+    expect(verifierCitations({ [champ]: citation }, texte).retenues).toEqual({ [champ]: citation })
+  })
+})

@@ -72,6 +72,9 @@ for (const fonction of FONCTIONS_AUTOPORTEES) describe(`${fonction} / verifierCi
     { tiers: '' },                                                 // chaîne vide
     { tiers: '   ' },
     {},
+    // Une citation tronquée (02/12/2026) : un nombre ne se coupe pas, ni avant ni après.
+    { totalTtc: '080,00 €' }, { totalHt: '400,00' }, { totalTtc: '4 080,0' }, { totalTva: '80,00 €' }, { date: '3 mars 202' },
+    { totalTtc: '4080,00' }, { date: '3 mars 2025', totalHt: '3400,00 €' },
     { totalTtc: '4 080,00 €', totalHt: '3 400,00 €', totalTva: '680,00 €' },
   ]
 
