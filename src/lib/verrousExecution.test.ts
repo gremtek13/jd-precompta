@@ -80,7 +80,24 @@ function estDansUnFinally(source: string, position: number): boolean {
 export interface VerrouEnFaute {
   fichier: string
   verrou: string
-  motif: 'jamais relâché' | 'relâché hors d’un finally'
+  motif: 'jamais relâché' | 'relâché hors d’un finally' | 'relâché avant une attente de son finally'
+}
+
+/**
+ * Une attente (`await`) qui SUIT cette position dans le même bloc `finally`. Le verrou se relâche APRÈS la relecture
+ * (CLAUDE.md) : relâché avant `await relire()`, il laisse un second clic agir sur l'état d'avant le geste (contrôle des
+ * gardiens du 02/12/2026 : inverser les deux lignes passait).
+ */
+function attenteApresDansLeFinally(source: string, position: number): boolean {
+  let profondeur = 0
+  for (let i = position; i < source.length; i++) {
+    if (source[i] === '{') profondeur++
+    else if (source[i] === '}') {
+      if (profondeur === 0) return /\bawait\b/.test(source.slice(position, i))
+      profondeur--
+    }
+  }
+  return false
 }
 
 /** Tous les verrous d'une source dont le relâchement ne tient pas dans un `finally`. */
@@ -97,6 +114,8 @@ export function verrousEnFaute(fichier: string, source: string): VerrouEnFaute[]
     }
     if (relachements.some((position) => !estDansUnFinally(source, position))) {
       fautes.push({ fichier, verrou: nom, motif: 'relâché hors d’un finally' })
+    } else if (relachements.some((position) => attenteApresDansLeFinally(source, position))) {
+      fautes.push({ fichier, verrou: nom, motif: 'relâché avant une attente de son finally' })
     }
   }
   return fautes
@@ -227,6 +246,22 @@ describe('le scanner lui-même — défaut PLANTÉ, pas espéré', () => {
   it('attrape un verrou jamais relâché, et le nomme autrement', () => {
     expect(verrousEnFaute('synthetique.tsx', jamaisRelache)).toEqual([
       { fichier: 'synthetique.tsx', verrou: 'monte', motif: 'jamais relâché' },
+    ])
+  })
+
+  it('attrape un verrou relâché AVANT la relecture de son finally', () => {
+    const avantLaRelecture = [
+      'async function retirer() {',
+      '  if (enCours.current) return',
+      '  enCours.current = true',
+      '  try { await ecrire() } finally {',
+      '    enCours.current = false',
+      '    await relire()',
+      '  }',
+      '}',
+    ].join('\n')
+    expect(verrousEnFaute('synthetique.tsx', avantLaRelecture)).toEqual([
+      { fichier: 'synthetique.tsx', verrou: 'enCours', motif: 'relâché avant une attente de son finally' },
     ])
   })
 
