@@ -205,7 +205,7 @@ vi.mock('./supabase', async () => ({
 }))
 
 const {
-  exporterDossier, horsPerimetre, lotsDEcriture, restaurerSauvegarde, retirerDossierPartiel, verifierRestauration, ETAPE_DES_LOGOS, LOGO_HORS_PERIMETRE, ORIGINAUX_HORS_PERIMETRE,
+  exporterDossier, horsPerimetre, lotsDEcriture, refusDuDossierDuManifeste, restaurerSauvegarde, retirerDossierPartiel, verifierRestauration, ETAPE_DES_LOGOS, LOGO_HORS_PERIMETRE, ORIGINAUX_HORS_PERIMETRE,
   TAILLE_LOT_ECRITURE, TAILLE_PAGE, VERSION_SAUVEGARDE,
 } = await import('./sauvegardeDonnees')
 const { LOGO_DES_FACTURES_EXPORTE, cheminDuLogo } = await import('./logoDesFactures')
@@ -647,6 +647,39 @@ describe('restauration', () => {
     expect(ecritures).toEqual([])
   })
 
+  // SAUV2 (relecture adverse du 02/12/2026) : l'empreinte d'un fichier ne couvre que son contenu, jamais son manifeste.
+  // Un manifeste qui nomme un AUTRE dossier que la ligne `dossiers` du contenu faisait juger « déjà là » sur le premier,
+  // écrire le second, puis, sur un arrêt après sa création, lever l'erreur nue au lieu de `RestaurationInterrompue` — le
+  // dossier à moitié écrit restait en base sans que l'écran en propose le retrait (RESTAU-Q2), et la vérification relisait
+  // le dossier du manifeste, absent.
+  describe('le dossier que le manifeste nomme est celui du contenu (SAUV2)', () => {
+    const AUTRE = '99999999-9999-4999-8999-999999999999'
+    it('refuse un manifeste qui nomme un autre dossier que celui du contenu, avant toute écriture', async () => {
+      baseVide()
+      const sauvegarde = {
+        manifeste: { ...manifesteVide(), dossierId: AUTRE, cabinetId: CABINET },
+        contenu: { dossiers: [{ id: DOSSIER, cabinet_id: CABINET }] },
+      }
+      await expect(restaurerSauvegarde(sauvegarde)).rejects.toThrow(/ne porte pas le seul dossier que son manifeste nomme/)
+      expect(ecritures).toEqual([])
+    })
+    it('refuse un contenu de deux dossiers, ou d’aucun, avant toute écriture', async () => {
+      baseVide()
+      const deux = {
+        manifeste: { ...manifesteVide(), dossierId: DOSSIER, cabinetId: CABINET },
+        contenu: { dossiers: [{ id: DOSSIER, cabinet_id: CABINET }, { id: AUTRE, cabinet_id: CABINET }] },
+      }
+      await expect(restaurerSauvegarde(deux)).rejects.toThrow(/ne porte pas le seul dossier que son manifeste nomme/)
+      const aucun = { manifeste: { ...manifesteVide(), dossierId: DOSSIER, cabinetId: CABINET }, contenu: { dossiers: [] } }
+      await expect(restaurerSauvegarde(aucun)).rejects.toThrow(/ne porte pas le seul dossier que son manifeste nomme/)
+      expect(ecritures).toEqual([])
+    })
+    it('laisse passer le dossier que le manifeste nomme', () => {
+      expect(refusDuDossierDuManifeste(DOSSIER, { dossiers: [{ id: DOSSIER }] })).toEqual([])
+      expect(refusDuDossierDuManifeste(DOSSIER, { dossiers: [{ id: AUTRE }] })).toHaveLength(1)
+    })
+  })
+
   it('refuse quand le cabinet n’est pas dans la base d’arrivée', async () => {
     // La ligne `cabinets` est un prérequis, pas une donnée de la sauvegarde. Sans cette lecture,
     // son absence se découvrirait sur la toute première écriture.
@@ -989,8 +1022,10 @@ describe('restauration', () => {
     expect(base.tables.dossiers).toEqual([])
   })
 
-  it('un dossier écrit sous un autre identifiant que celui du manifeste ne se désigne pas : seul celui qu’on a vu absent', async () => {
-    // Un fichier retouché à la main : la lecture préalable n'a vu absent que le dossier du manifeste.
+  it('un dossier sous un autre identifiant que celui du manifeste ne s’écrit plus : refusé avant toute écriture (SAUV2)', async () => {
+    // Un fichier retouché à la main : la lecture préalable n'a vu absent que le dossier du manifeste. Jusqu'au 02/12/2026, le
+    // dossier « autre » s'écrivait, puis l'arrêt sur les pièces le laissait en base sans le désigner (aucun retrait proposé) ;
+    // il se refuse désormais avant la première écriture (`refusDuDossierDuManifeste`).
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }]
     const sauvegarde = await exporterDossier(DOSSIER)
     sauvegarde.contenu.dossiers = sauvegarde.contenu.dossiers.map((l) => ({ ...l, id: 'autre' }))
@@ -998,8 +1033,10 @@ describe('restauration', () => {
     baseVide()
     base.erreurParTable.pieces = new Error('refus')
     const erreur = await erreurDe(restaurerSauvegarde(sauvegarde))
-    expect((erreur as Error).message).toMatch(/^Restauration interrompue sur « pieces »/)
+    expect((erreur as Error).message).toMatch(/^Restauration refusée, rien n'a été écrit/)
+    expect((erreur as Error).message).toMatch(/ne porte pas le seul dossier que son manifeste nomme/)
     expect(dossierPartielDe(erreur)).toBeNull()
+    expect(base.tables.dossiers).toEqual([])
   })
 
   it('un objet qui imite le champ ne désigne rien : seule l’erreur de la restauration fait foi', () => {
