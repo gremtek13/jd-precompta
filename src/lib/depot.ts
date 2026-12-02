@@ -13,7 +13,7 @@ import { montantsPourPiece } from './tauxChange'
 import { messageErreur } from './messageErreur'
 import { ouvrirApercu } from './apercu'
 import { refusRenduParLaBase, retirerEtVerifier } from './stockage'
-import { preparerPiece } from './bornesStockage'
+import { MESSAGE_D_UN_FICHIER_ILLISIBLE, preparerPiece } from './bornesStockage'
 import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, type SorteDuRefusDUnBordereau } from './refusDesBordereaux'
 import { lireAuDepot } from './lectureAuDepot'
 import { confianceDeLExtraction } from './dateDeduite'
@@ -86,7 +86,10 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
       ? { statut: 'erreur', message: REFUS_D_UN_BORDEREAU_AU_CLIENT, bordereau: 'forme' }
       : { statut: 'erreur', message: pret.refus.message }
   }
-  const hash = await hashFichier(file)
+  // L'empreinte relit le fichier entier : sa lecture peut lever comme celle des premiers octets (un fichier changé depuis son
+  // choix, `NotReadableError`), et le dépôt rend alors son erreur au lieu de rejeter (relecture du 02/12/2026).
+  const hash = await hashFichier(file).catch(() => null)
+  if (hash === null) return { statut: 'erreur', message: MESSAGE_D_UN_FICHIER_ILLISIBLE }
   // Ce `return` vient AVANT le `try` : l'empreinte appartient alors à un autre dépôt en vol, que le `finally` plus bas ne
   // doit surtout pas libérer à sa place.
   if (hashsEnVol.has(hash)) return { statut: 'doublon' }
