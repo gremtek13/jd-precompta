@@ -26,19 +26,29 @@ les factures. Tiré de la répétition (`src/test/repetitionTiree.ts`, graines 2
 Aucune instruction SQL de suppression n'est fournie, ni nécessaire : la suppression d'un dossier est une des deux sorties
 qu'un exercice validé admet. Un nouveau collage le recrée tel quel.
 
-**Ce que le dossier porte** : 2025 validé (47 factures et leurs encaissements, 157 mouvements écrits un à un par leur
-fonction, la caisse, l'emprunt, les échéances Urssaf et CARPIMKO, l'assurance maladie importée et associée, un bien acheté et
-un bien repris amortis, le forfait kilométrique ; 2035 : recettes 58 850,05 €, résultat 26 570,27 €) ; 2026 jusqu'au
-30 novembre, avec, voulus pour la démonstration : trois mouvements à traiter en novembre (un crédit de l'assurance maladie à
-associer, le débit d'une pièce validée — le rapprochement proposé —, des frais bancaires), deux pièces à valider dont un
-doublon probable, une facture échue impayée (M2026-0040), un appel Urssaf de février 2027 saisi d'avance, des seuils d'alerte
-du chiffre d'affaires à 5 % (au 3ᵉ trimestre, la hausse du cumul depuis le 1ᵉʳ janvier ; les douze mois glissants ne se
-comparent pas, le relevé de la fin de 2024 manquant ; en janvier 2027, « en attente » tant que les crédits de novembre et de
-décembre ne sont pas tous classés), les dotations de 2026 non écrites. Joué à l'écran : `outils/captures/demonstration.mjs`
-(DEROULE.md, dernière section).
+**Ce que le dossier porte** : 2025 validé **et clôturé** (47 factures et leurs encaissements, 157 mouvements écrits un à un par
+leur fonction, la caisse, l'emprunt, les échéances Urssaf et CARPIMKO, l'assurance maladie importée et associée, un bien acheté
+et un bien repris amortis, le forfait kilométrique ; 2035 : recettes 58 850,05 €, résultat 26 570,27 € ; la clôture posée par
+le geste de l'écran, DEMO2-Q9 (A), sans texte lu à purger : la Clôture de 2025 n'offre plus que « ↻ Rattraper la purge ») ;
+2026 jusqu'au 30 novembre, avec, voulus pour la démonstration : trois mouvements à traiter en novembre (un crédit de
+l'assurance maladie à associer, le débit d'une pièce validée — le rapprochement proposé —, des frais bancaires), deux pièces à
+valider dont un doublon probable, une facture échue impayée (M2026-0040), un appel Urssaf de février 2027 saisi d'avance, des
+seuils d'alerte du chiffre d'affaires à 5 % (au 3ᵉ trimestre, le trimestre seul se compare, −2,0 %, sans seuil atteint ; le
+cumul et les douze mois glissants ne se comparent pas, le relevé contrôlé de juin 2025 manquant — l'année tirée importe mars
+deux fois et pas juin — et celui de la fin de 2024 aussi ; en janvier 2027, « en attente » tant que les crédits de novembre et
+de décembre ne sont pas tous classés), les dotations de 2026 non écrites ; et, pour que l'estimation des cotisations de 2026
+se montre (DEMO2-Q3 (A)) : le début d'activité au 01/03/2019 et l'ACRE « non » posés par
+`enregistrer_parametres_des_cotisations`, le volet social de 2026 (auxiliaire médical, donc la CARPIMKO ; honoraires
+conventionnés : 90 % des recettes de 2026 au 30 novembre, arrondis à l'euro inférieur). Les pièces portent un nom de fichier
+fictif qui dit ce qu'elles sont (« facture-hygiene-plus-2026-08-02.pdf », « photo-ticket-… » pour le doublon, DEMO2-Q1 (A)).
+Le relevé de décembre (`fichiers/`) sépare les deux parts de l'assurance maladie : la CPAM ne verse que l'obligatoire, une
+mutuelle fictive la complémentaire, quatre jours après la journée (DEMO2-Q5 (A)) ; le solde de fin d'année est inchangé. Joué
+à l'écran : `outils/captures/demonstration.mjs` (DEROULE.md, dernière section).
 
 **Ce qu'il ne porte pas** : aucun fichier de pièce (le script n'écrit que la base ; « Aperçu indisponible. », dit en séance —
-DEMO-Q1 (A)), aucun accès client, aucune connexion de banque ni de plateforme. **L'empreinte d'un fichier absent** : chaque pièce
+DEMO-Q1 (A)), aucun accès client, aucune connexion de banque ni de plateforme. **La clé d'un fichier absent** : chaque pièce a
+sa clé de stockage propre, à la forme de PATIENT-Q2 (`<dossier>/<horodatage>-<32 hex>.pdf`, les 32 caractères tirés de son
+identifiant), qu'aucun fichier ne porte ; jusqu'au 02/12/2026, `piece-N.pdf` se partageait entre 2025 et 2026. **L'empreinte d'un fichier absent** : chaque pièce
 porte pour `storage_hash` le SHA-256 du texte « jd-precompta, dossier de démonstration, fichier absent : pièce <identifiant> »,
 et la balance reprise celui de « … : balance reprise au 01/01/2025 » — la forme d'une empreinte, unique, la même à chaque
 génération, qu'aucun fichier ne porte. La PieceRef du FEC (« AAAAMMJJ » et ses huit premiers caractères) et la piste d'audit la
@@ -63,8 +73,11 @@ node outils/demonstration/lancer.mjs preuve "postgresql://postgres@localhost/mer
 
 `preuve.mts` colle le script d'un bloc (`psql -1`, sous `postgres`, comme l'éditeur SQL), le recolle (refusé), puis vérifie :
 `verifier_exercice_valide`, la 2035 de 2025 recalculée contre l'instantané validé et contre les écritures, le FEC relu des
-colonnes figées et son export ACD, l'écran de Clôture de 2026, l'alerte, les fichiers relus par les modules d'import, la
-sauvegarde du dossier, sa suppression et sa restauration par un super-administrateur.
+colonnes figées et son export ACD, le FEC jugé par `outils/fec/controleur.mjs` (sans aucune fonction de l'application) et
+confronté à la 2035 et au relevé du 31/12, la Balance (706…) contre AA, aucune PieceRef en double, l'écran de Clôture de 2026,
+l'exercice clôturé, l'estimation des cotisations de 2026 refaite comme l'écran la fait, l'alerte (chaque période et son
+verdict), les fichiers relus par les modules d'import, la sauvegarde du dossier, sa suppression et sa restauration par un
+super-administrateur.
 
 **Ce qu'un expert-comptable ouvrira** (02/12/2026) : sur la copie où la preuve a collé le script, `node outils/fec/lancer.mjs
 demonstration "<adresse>" <dossier hors du dépôt>` écrit, par les fonctions des écrans, le FEC 2025 (18 et 22 champs), le FEC 2026

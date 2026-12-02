@@ -231,11 +231,27 @@ const libelleDeBanque = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036
 /** Les noms de la répétition (« Fournisseur n », « CB FOURNISSEUR i ») deviennent des noms inventés, manifestement fictifs. */
 function renommer(a: AnneeTiree): AnneeTiree {
   const nom = (t: string | null) => (t && /^Fournisseur \d+$/.test(t) ? FOURNISSEURS[(Number(t.split(' ')[1]) - 1) % FOURNISSEURS.length] : t)
-  const pieces = a.pieces.map((p) => ({ ...p, tiers: nom(p.tiers) }))
+  // LE NOM DU FICHIER (DEMO2-Q1 (A)) : un nom fictif PARLANT, comme un cabinet en reçoit — la nature, le fournisseur, la date —,
+  // jamais « piece-0.pdf ». Le doublon probable est la photo du même ticket ; deux noms égaux d'une même année se suffixent.
+  const vus = new Map<string, number>()
+  const nommer = (p: Piece, nature: string): Piece => {
+    const base = `${nature}-${slugDuFournisseur(nom(p.tiers) ?? 'fournisseur')}-${p.date_piece}`
+    const n = (vus.get(base) ?? 0) + 1
+    vus.set(base, n)
+    return { ...p, tiers: nom(p.tiers), nom_fichier: `${base}${n > 1 ? `-${n}` : ''}.pdf` }
+  }
+  const natureDe = (p: Piece) => (p.type_piece === 'note_frais' ? 'note-de-frais' : 'facture')
+  const pieces = a.pieces.map((p) => nommer(p, natureDe(p)))
   const tiersDe = new Map(pieces.map((p) => [p.id, p.tiers]))
   const mouvements = a.mouvements.map((x) => (x.classement.type === 'piece' && x.libelle.startsWith('CB FOURNISSEUR')
     ? { ...x, libelle: libelleDeBanque(`CB ${tiersDe.get(x.classement.pieceId) ?? 'FOURNISSEUR'} ${x.libelle.split(' ').at(-1)}`) } : x))
-  return { ...a, pieces, mouvements, doublon: { ...a.doublon, tiers: nom(a.doublon.tiers) }, aValider: { ...a.aValider, tiers: nom(a.aValider.tiers) }, noteDeFrais: { ...a.noteDeFrais, tiers: nom(a.noteDeFrais.tiers) } }
+  return { ...a, pieces, mouvements, doublon: nommer(a.doublon, 'photo-ticket'), aValider: nommer(a.aValider, natureDe(a.aValider)), noteDeFrais: pieces.find((p) => p.id === a.noteDeFrais.id)! }
+}
+/** Le fournisseur dans un nom de fichier : sans accents ni capitales, sans les mots qui le disent fictif (« Hygiène Plus Démo »
+ *  → « hygiene-plus ») — la ligne de la pièce garde son nom entier, celui que l'écran montre. */
+function slugDuFournisseur(t: string): string {
+  return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/)
+    .filter((m) => m !== '' && !/^(fictif|fictive|fictifs|fictives|demo|imaginaire|imaginaires)$/.test(m)).join('-') || 'fournisseur'
 }
 const a25 = renommer(tirerLAnnee(GRAINE_2025))
 
@@ -281,7 +297,24 @@ function annee2026(): Annee2026 {
   // Les factures dont le virement arrive en décembre ne s'encaissent pas dans le script : leur crédit est au relevé de décembre.
   const facturesDuScript = factures.map((f) => (f.paiement && f.paiement.date > FIN_NOV ? { ...f, paiement: null } : f))
   // Six pièces de décembre, des PDF lisibles, et leurs débits au relevé de décembre.
-  const decembre = [...tous.filter((m) => m.date > FIN_NOV), ...PIECES_DE_DECEMBRE.map((p) => ({ date: p.paiement, libelle: libelleDeBanque(`CB ${p.fournisseur}`), montant: -p.ttc, classement: { type: 'categorie' as const, categorie: LOYER }, paiementsAm: [] }))]
+  // DEMO2-Q5 (A) : en décembre, le crédit de l'assurance maladie ne porte que la part obligatoire de sa journée ; la part
+  // complémentaire arrive par un crédit de la mutuelle, à part, quatre jours après la journée (dans les cinq jours où la fiche
+  // propose un paiement) — comme ameli scinde le remboursement d'une journée. La somme du mois, donc le solde final, ne change pas.
+  const scinder = (m: (typeof tous)[number]): (typeof tous)[number][] => {
+    if (m.date <= FIN_NOV || m.paiementsAm.length < 2) return [m]
+    const parts = m.paiementsAm.map((id) => x.paiementsAm.find((p) => p.id === id)!)
+    const obligatoire = parts.filter((p) => p.part === 'obligatoire')
+    const complementaire = parts.filter((p) => p.part === 'complementaire')
+    if (obligatoire.length !== 1 || complementaire.length !== 1) throw new Error(`Décembre : le crédit du ${m.date} ne porte pas une part de chaque.`)
+    const journee = new Date(`${complementaire[0].date_journee_comptable}T12:00:00Z`); journee.setUTCDate(journee.getUTCDate() + 4)
+    const dateMutuelle = journee.toISOString().slice(0, 10)
+    if (dateMutuelle > '2026-12-31') throw new Error('Décembre : le crédit de la mutuelle tomberait en 2027.')
+    return [
+      { ...m, montant: obligatoire[0].montant_centimes / 100, paiementsAm: [obligatoire[0].id] },
+      { ...m, date: dateMutuelle, libelle: 'VIR MUTUELLE FICTIVE TIERS PAYANT', montant: complementaire[0].montant_centimes / 100, paiementsAm: [complementaire[0].id] },
+    ]
+  }
+  const decembre = [...tous.filter((m) => m.date > FIN_NOV).flatMap(scinder), ...PIECES_DE_DECEMBRE.map((p) => ({ date: p.paiement, libelle: libelleDeBanque(`CB ${p.fournisseur}`), montant: -p.ttc, classement: { type: 'categorie' as const, categorie: LOYER }, paiementsAm: [] }))]
     .sort((p, q) => p.date.localeCompare(q.date))
   return {
     pieces: x.pieces.filter((p) => !exclues.has(p.id) && (p.date_piece ?? '') <= FIN_NOV),
@@ -318,8 +351,12 @@ const mention = mentionTva('exonere', 'cgi_261_4_1')
 const empreinteDUnFichierAbsent = (quoi: string) => createHash('sha256').update(`jd-precompta, dossier de démonstration, fichier absent : ${quoi}`).digest('hex')
 const empreinteDeLaPiece = (p: Piece) => empreinteDUnFichierAbsent(`pièce ${R(p.id)}`)
 const EMPREINTE_DE_LA_BALANCE = empreinteDUnFichierAbsent('balance reprise au 01/01/2025')
+// LA CLÉ D'UN FICHIER ABSENT (DEMO2-Q1, 02/12/2026) : la forme d'un dépôt d'aujourd'hui (`<dossier>/<horodatage>-<32 hex>.pdf`,
+// lib/cleDuFichier.ts, PATIENT-Q2), sans le nom du fichier, l'horodatage celui du dépôt et les chiffres tirés de l'identifiant de
+// la pièce (les mêmes à chaque génération). Jusque-là « <dossier>/piece-N.pdf », une clé que 2025 et 2026 partageaient.
+const cleDuFichierAbsent = (p: Piece) => `${DOSSIER}/${Date.parse(p.created_at)}-${createHash('sha256').update(`jd-precompta, dossier de démonstration, clé : pièce ${R(p.id)}`).digest('hex').slice(0, 32)}.pdf`
 const pieceInseree = (p: Piece) => ({
-  id: R(p.id), dossier_id: DOSSIER, uploaded_by: J_CHEF, source: p.source, storage_path: R(p.storage_path!), nom_fichier: p.nom_fichier,
+  id: R(p.id), dossier_id: DOSSIER, uploaded_by: J_CHEF, source: p.source, storage_path: cleDuFichierAbsent(p), nom_fichier: p.nom_fichier,
   storage_hash: empreinteDeLaPiece(p), date_piece: p.date_piece, tiers: p.tiers, montant_ht: p.montant_ht, montant_tva: p.montant_tva,
   montant_ttc: p.montant_ttc, devise: p.devise, categorie_id: p.categorie_id, type_piece: p.type_piece, statut: p.statut, confiance: p.confiance,
   created_at: p.created_at,
@@ -501,6 +538,16 @@ capturer('ecritures_brouillon')
   console.log(`3. la demande de validation : ${demande.p_lignes.length} lignes, ${demande.p_a_nouveaux.length} à-nouveaux ; 2035 : recettes ${declaration.totalRecettes}, résultat ${declaration.resultat}`)
   jouer('3. valider_exercice 2025', [{ tag: 'valider_exercice', sql: `select valider_exercice('${DOSSIER}', ${ANNEE}, ${js(demande.p_lignes)}, ${js(demande.p_a_nouveaux)}, ${js(demande.p_declaration)})` }])
 }
+// ── 3b. La clôture de 2025 (DEMO2-Q9 (A)) : le geste de l'onglet Clôture (lib/clotureExercice.ts, `cloturerExercice`), pour que la
+// séance ne trouve plus « 🔒 Clôturer l'exercice », irréversible, sous l'exercice validé. Le geste écrit la marque, puis purge le
+// texte lu des pièces de vente validées de l'exercice ; le dossier n'en porte aucune (vérifié ici sur la réplique), et la purge
+// ne retire donc rien : le script n'écrit que la marque, sans aucune suppression.
+{
+  const sensibles = requete(`select count(*) from pieces p where p.dossier_id = '${DOSSIER}' and p.statut = 'validee' and p.type_piece = 'vente' and p.date_piece between '${ANNEE}-01-01' and '${ANNEE}-12-31'`)
+  const textes = requete(`select count(*) from piece_textes_ocr t join pieces p on p.id = t.piece_id where p.dossier_id = '${DOSSIER}'`)
+  if (sensibles !== '0' || textes !== '0') throw new Error(`La clôture de ${ANNEE} purgerait quelque chose (${sensibles} pièce(s) de vente, ${textes} texte(s) lu(s)) : le script n'écrit aucune suppression.`)
+  jouer(`3b. la clôture de ${ANNEE}`, [{ tag: `clôture ${ANNEE}`, sql: `insert into exercices_clotures (dossier_id, annee) values ('${DOSSIER}', ${ANNEE})`, attendu: 1 }])
+}
 
 // ── 4. L'année 2026 jusqu'au 30 novembre, avec ce qui reste à montrer ────────────────────────────────────────────────
 // Le relevé de 2026 s'importe par le chemin de l'onglet Banque (ReleveEnBase), mois par mois, du solde de clôture de 2025.
@@ -560,6 +607,25 @@ jouer('4k. les seuils de l’alerte du chiffre d’affaires', [
   { tag: 'seuil de hausse', sql: `select regler_seuil_du_chiffre_d_affaires('${DOSSIER}', 'hausse', null, 5)` },
   { tag: 'seuil de baisse', sql: `select regler_seuil_du_chiffre_d_affaires('${DOSSIER}', 'baisse', null, 5)` },
 ])
+// ── 4l. Les paramètres des cotisations et le volet social de 2026 (DEMO2-Q3 (A)) : pour que l'estimation des cotisations de 2026
+// s'affiche dans la Clôture. Le début d'activité et l'ACRE par la fonction de la carte « Paramètres des cotisations »
+// (`enregistrer_parametres_des_cotisations`, la forme à six clés que la carte envoie, lib/parametresDesCotisations.ts) ; la
+// profession (un masseur-kinésithérapeute : un auxiliaire médical, de la CARPIMKO) et les honoraires du relevé SNIR par
+// l'écriture même de la carte du volet social (VoletSocialCard.tsx, `volet_social_pamc`). Le relevé SNIR est fictif : les
+// honoraires conventionnés font 90 % des recettes de 2026 au 30 novembre (DSAV ≤ DSCS, que la ligne 4 de la 2035-A donne),
+// sans dépassement ni recette en structure de soins.
+const DEBUT_D_ACTIVITE = '2019-03-01'
+{
+  const vides = { debut_activite: null, acre: null, taux_dentiste: null, cumul_emploi_retraite: null, dispense_complementaire: null, exoneration_zone_prioritaire: null }
+  const recettes26 = arrondirPourFormulaire(ecranDeValidation(2026, [ANNEE], lire(), '2026-12-15').valeurs, 2026).get('AD') ?? 0
+  if (recettes26 <= 0) throw new Error('Les recettes de 2026 (ligne 4) sont nulles : le volet social ne se remplit pas.')
+  const honoraires = Math.floor(recettes26 * 0.9)
+  console.log(`4l. le volet social de 2026 : recettes (AD) ${recettes26}, honoraires conventionnés (DSAV) ${honoraires}`)
+  jouer('4l. les paramètres des cotisations et le volet social de 2026', [
+    { tag: 'paramètres des cotisations 2026', sql: `select enregistrer_parametres_des_cotisations('${DOSSIER}', 2026, ${js(vides)}, ${js({ ...vides, debut_activite: DEBUT_D_ACTIVITE, acre: false })})` },
+    { tag: 'volet social 2026', sql: `insert into volet_social_pamc (dossier_id, annee, profession, remplacant, recettes_brutes, honoraires_conventionnes, depassements, recettes_structures) values ('${DOSSIER}', 2026, 'auxiliaire_medical', false, null, ${honoraires}, 0, 0)`, attendu: 1 },
+  ])
+}
 
 // ── 5. Le script ──────────────────────────────────────────────────────────────────────────────────────────────────────
 const corps = script.join('\n')
