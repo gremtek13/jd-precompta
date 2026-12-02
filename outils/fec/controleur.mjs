@@ -113,7 +113,7 @@ export function controlerLeFec(octets, options = {}) {
       if (v('NatOp').trim() === '') fautes.push(`${ici} : NatOp vide (VIII, 7°)`)
     }
     lignes.push({ numero, journal: v('JournalCode'), journalLib: v('JournalLib'), ecriture: v('EcritureNum'), date: v('EcritureDate'), compte: v('CompteNum'),
-      compteLib: v('CompteLib'), pieceRef: v('PieceRef'), libelle: v('EcritureLib'), debit, credit, champs: c })
+      compteLib: v('CompteLib'), pieceRef: v('PieceRef'), pieceDate: v('PieceDate'), libelle: v('EcritureLib'), debit, credit, champs: c })
   }
 
   // Les écritures : lignes contiguës, une date, un journal, équilibrées au centime.
@@ -137,6 +137,24 @@ export function controlerLeFec(octets, options = {}) {
     if (ls.length < 2) fautes.push(`écriture ${num} (${ls[0].journal}) : une seule ligne`)
   }
   for (const [num, n] of parNumeroSeul) if (n > 1) fautes.push(`le numéro ${num} sert à ${n} écritures de journaux différents`)
+
+  // Une PieceRef désigne UNE pièce justificative : l'article A47 A-1, I, lui donne « la date de la pièce justificative »
+  // (PieceDate), une seule. Dans un journal, deux PieceDate sous une même PieceRef, ce sont deux pièces que la référence
+  // confond — le lecteur ne sait plus laquelle ouvrir, et l'archive n'en porte qu'un fichier. Les MONTANTS ne se jugent pas :
+  // une pièce payée en plusieurs règlements fait légitimement plusieurs écritures de montants différents sous sa référence
+  // (le FEC d'un BNC en trésorerie écrit une écriture par règlement). Deux pièces confondues d'un même jour ne se voient pas
+  // ici : elles ont la même PieceDate.
+  const datesParReference = new Map()
+  for (const l of lignes) {
+    if (l.pieceRef.trim() === '' || dateLue(l.pieceDate) === null) continue
+    const cle = `${l.journal}\t${l.pieceRef}`
+    if (!datesParReference.has(cle)) datesParReference.set(cle, new Set())
+    datesParReference.get(cle).add(l.pieceDate)
+  }
+  for (const [cle, dates] of datesParReference) {
+    const [journal, reference] = cle.split('\t')
+    if (dates.size > 1) fautes.push(`journal ${journal} : la PieceRef ${reference} désigne des pièces de dates différentes (${[...dates].sort().join(', ')})`)
+  }
 
   // Les journaux : un libellé chacun, équilibrés, numérotés sans trou dans l'ordre chronologique.
   const journaux = new Map()

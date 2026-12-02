@@ -71,6 +71,17 @@ describe('le contrôleur indépendant du FEC', () => {
     const caisse = [...l, ['OD', 'Opérations diverses', 'OD99999', '20250101', '530000', 'Caisse', '', '', 'X', '20250101', 'Sortie', '0,00', '9999,00', '', '', '20250101', '', ''].join('\t'),
       ['OD', 'Opérations diverses', 'OD99999', '20250101', '108000', 'Exploitant', '', '', 'X', '20250101', 'Sortie', '9999,00', '0,00', '', '', '20250101', '', ''].join('\t')]
     expect(controlerLeFec(enOctets(caisse.join('\r\n'))).fautes.some((f: string) => /caisse est créditrice/.test(f))).toBe(true)
+    // Une PieceRef qui confond deux pièces de dates différentes dans un journal (relevé sur la démonstration, EXPDEMO,
+    // 02/12/2026 : des empreintes qui n'en avaient pas la forme donnaient la même référence). Une pièce payée en plusieurs
+    // règlements, sous sa référence et sa date, à des montants différents, ne l'est pas.
+    const ac = l.filter((x) => x.startsWith('AC\t'))
+    const premiere_ac = ac[0].split('\t')
+    const autre = ac.find((x) => x.split('\t')[9] !== premiere_ac[9] && x.split('\t')[2] !== premiere_ac[2])!.split('\t')[2]
+    const confondues = l.map((x) => (x.startsWith('AC\t') && x.split('\t')[2] === autre ? champ(x, 8, premiere_ac[8]) : x))
+    expect(controlerLeFec(enOctets(confondues.join('\r\n')), { exercice: 2025 }).fautes.filter((f: string) => /désigne des pièces de dates différentes/.test(f)))
+      .toEqual([expect.stringContaining(`journal AC : la PieceRef ${premiere_ac[8]} désigne des pièces de dates différentes`)])
+    const memeDate = l.map((x) => (x.startsWith('AC\t') && x.split('\t')[2] === autre ? champ(champ(x, 8, premiere_ac[8]), 9, premiere_ac[9]) : x))
+    expect(controlerLeFec(enOctets(memeDate.join('\r\n')), { exercice: 2025 }).fautes).toEqual([])
     // L'encodage : une marque d'ordre des octets, un octet qui n'est pas de l'UTF-8.
     expect(controlerLeFec(new Uint8Array([0xef, 0xbb, 0xbf, ...enOctets(fictif18)])).fautes.some((f: string) => /BOM/.test(f))).toBe(true)
     expect(controlerLeFec(new Uint8Array([...enOctets(fictif18), 0xff])).fautes.some((f: string) => /UTF-8/.test(f))).toBe(true)

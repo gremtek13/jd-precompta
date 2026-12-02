@@ -208,8 +208,8 @@ outils/captures/  banc VERSIONNÉ : l'application et un faux Supabase sous Playw
 outils/cotisations/  oracle.mjs : les cas de référence Urssaf (moteur installé à la demande, jamais en dépendance).
 outils/facturation/  valider.mjs, cdar/valider.mjs, ereporting/valider.mjs : les exemples fictifs jugés par les
                   instruments officiels (hors du dépôt, à leur empreinte), confrontés par leurs tests.
-outils/fec/      lancer.mjs : le FEC FICTIF d'une année (la répétition de 2025, par les vrais moteurs) à 18 et à 22
-                  champs, écrit hors du dépôt pour Test Compta Demat et l'import chez l'expert-comptable (FEC22f).
+outils/fec/      lancer.mjs : le FEC FICTIF d'une année à 18 et à 22 champs (FEC22f), et les exports de la démonstration ;
+                  controleur.mjs les juge sans rien de src/ (A47 A-1, une PieceRef une PieceDate par journal) → « EXPDEMO ».
 outils/gardefou/ lectureSeule.mjs : le garde-fou de MVP-D9 (un hook qui ne laisse partir seule qu'une LECTURE SIMPLE
                   par execute_sql) ; préparé, PAS branché — le bloc à poser et ce qu'il retire dans son README.
 outils/preparees/ banc.py : les migrations préparées rejouées sur une COPIE de réplique — seules, puis en chaîne, retours à
@@ -217,8 +217,8 @@ outils/preparees/ banc.py : les migrations préparées rejouées sur une COPIE d
 outils/repetition/ enBase.mts : l'année tirée de la répétition écrite dans une RÉPLIQUE par les fonctions de l'application,
                   validée, ouverte, sauvegardée et restaurée (refuse une base `postgres`) → « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
 outils/demonstration/  demonstration.sql : le dossier « Démonstration » (2025 validé, 2026 en cours) à coller par le cabinet,
-                  généré sur une réplique par script.mts (des jetons pour les identifiants tirés), prouvé par preuve.mts ;
-                  fichiers/ d'une démonstration en direct ; DEROULE.md → « LE DOSSIER DE DÉMONSTRATION EN PRODUCTION ».
+                  généré sur une réplique par script.mts (des jetons ; l'empreinte SHA-256 d'un fichier absent, aucune
+                  PieceRef en double), prouvé par preuve.mts ; fichiers/, DEROULE.md → « LE DOSSIER DE DÉMONSTRATION EN PRODUCTION ».
 outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `donnees.ts` seule source ; nos
                   chiffres jamais commités, seule leur empreinte → « LES DOSSIERS DE RÉFÉRENCE ».
 ```
