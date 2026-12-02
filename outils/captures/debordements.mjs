@@ -1893,12 +1893,12 @@ const VISITES = [
   },
   // CE QUE CETTE PIÈCE EST (ligne 28.65, chantier EC-Q3, étape VF6c), sur la consultante d12 : la fiche de l'original de
   // F2026-0021 que le pont reconnaît (à désigner : la déclaration refusée, la facture nommée, « Valider » retenu par G3), celle
-  // du PDF désigné de F2026-0022 (son journal), celle de la formation déclarée hors des factures (son journal, et deux gestes
-  // restés dans le dossier d'où elle vient). Avant l'e-reporting, qui fige l'horloge.
+  // du PDF désigné de F2026-0022 (son journal), celle de la formation déclarée hors des factures (sa déclaration ; plus de gestes
+  // restés dans un autre dossier depuis le 02/12/2026 : une pièce ne change plus de dossier, SECU4-Q2). Avant l'e-reporting, qui fige l'horloge.
   ...[
     ['pieces-basculees/a-designer', 'Cabinet Durand, original rendu par la plateforme', /^Cette pièce est la facture F2026-0021 émise/],
     ['pieces-basculees/exemplaire', 'SARL Horizon Logistique, PDF déposé', /^Désignée exemplaire de la facture F2026-0022/],
-    ['pieces-basculees/declaree', 'Formation inter-entreprises facturée ailleurs', /^2 gestes du journal de cette pièce sont restés/],
+    ['pieces-basculees/declaree', 'Formation inter-entreprises facturée ailleurs', /^Cette pièce est déclarée vente hors des factures de l’application/],
   ].map(([nom, tiers, attendu]) => ({
     dossier: 'd12', onglet: 'pieces', nom,
     apres: async (page) => {

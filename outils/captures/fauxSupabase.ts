@@ -1678,12 +1678,10 @@ const PIECES_D12: Ligne[] = [
 ]
 const JOURNAL_D12: Ligne[] = [
   { id: 'jd1', dossier_id: 'd12', piece_id: 'pb2', geste: 'designation', facture_id: 'fb2', auteur_id: 'u1', fait_le: '2026-10-03T08:15:00Z' },
-  // La formation, déclarée, sa déclaration retirée, puis déclarée de nouveau par un autre membre de l'équipe. Jusqu'au 02/12/2026
-  // les deux premiers gestes étaient ceux du cabinet infirmier (d1), la pièce « déplacée » ensuite : une pièce ne change plus de
-  // dossier (SECU4-Q2), et ces deux lignes faisaient de la sauvegarde de d1 une sauvegarde aux liens perdus, que SAUVQ1-R1 n'atteste
-  // plus — la visite `sauvegarde/attestation-refusee` ne pouvait plus se jouer.
-  { id: 'jd2', dossier_id: 'd12', piece_id: 'pb3', geste: 'declaration', facture_id: null, auteur_id: 'u1', fait_le: '2026-09-28T14:00:00Z' },
-  { id: 'jd3', dossier_id: 'd12', piece_id: 'pb3', geste: 'retrait_declaration', facture_id: null, auteur_id: 'u1', fait_le: '2026-09-29T09:30:00Z' },
+  // La formation, déclarée par un autre membre de l'équipe. Jusqu'au 02/12/2026 deux gestes du cabinet infirmier (d1), `jd2` et
+  // `jd3`, la précédaient, la pièce « déplacée » ensuite : une pièce ne change plus de dossier (SECU4-Q2), et ces deux lignes
+  // faisaient de la sauvegarde de d1 une sauvegarde aux liens perdus, que SAUVQ1-R1 n'atteste plus. Elles sont retirées, pas
+  // déplacées : portées par d12, elles donnaient trois gestes au journal de la pièce, que `pieces-basculees/declaree` n'attend pas.
   { id: 'jd4', dossier_id: 'd12', piece_id: 'pb3', geste: 'declaration', facture_id: null, auteur_id: 'u-collegue', fait_le: '2026-10-03T08:20:00Z' },
 ]
 
