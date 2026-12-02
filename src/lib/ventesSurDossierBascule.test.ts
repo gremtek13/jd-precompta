@@ -339,8 +339,10 @@ describe('les essais qui cochent « Ventes »', () => {
     // auteurDesConnexions.sql (13/11/2026, B4RS-Q1) : le client porte « Ventes » sur DT, un dossier jetable inséré basculé.
     // objetsDAilleurs.sql (01/12/2026, relecture adverse, réplique seulement) : le client porte « Ventes » sur `test` et sur un
     // dossier voisin, chacun basculé dans la transaction annulée avant que la case ne soit cochée.
+    // citationsEntreDossiers.sql (02/12/2026, CATDOS2-Q1, réplique seulement) : le client porte toutes ses cases sur `test`,
+    // basculé dans la transaction annulée avant qu'elles ne soient cochées.
     expect(ecrivent).toEqual([
-      'acomptesDesDevis.sql', 'adresseDuClientExigee.sql', 'apercuFactureElectronique.sql', 'articles.sql', 'auteurDesConnexions.sql', 'banqueClient.sql', 'batterieEncaissements.mjs', 'caisse.sql', 'codesDesClients.sql', 'contacts.sql', 'dernierChangementDeRib.sql', 'devis.sql',
+      'acomptesDesDevis.sql', 'adresseDuClientExigee.sql', 'apercuFactureElectronique.sql', 'articles.sql', 'auteurDesConnexions.sql', 'banqueClient.sql', 'batterieEncaissements.mjs', 'caisse.sql', 'citationsEntreDossiers.sql', 'codesDesClients.sql', 'contacts.sql', 'dernierChangementDeRib.sql', 'devis.sql',
       'devisCitentUnContact.sql', 'dossiersAuRibAConfirmer.sql', 'droitsAcces.sql', 'ecrituresVentesFacturees.sql', 'encaissementsDesReprises.sql', 'envoiDesDevis.sql', 'etatFactureElectronique.sql',
       'exemplairesDesFactures.sql', 'factureInternationale.sql', 'factures.sql', 'facturesImportees.sql', 'ibanHorsDesParametres.sql', 'importContacts.sql', 'logoDesFactures.sql', 'logoDesFacturesSuppression.sql',
       'mentionsFigees.sql', 'numerotationContinue.sql', 'objetsDAilleurs.sql', 'originalDUnImport.sql', 'originauxDesImports.sql', 'parametresFacturation.sql', 'pieceDUneFactureReprise.sql', 'piecesJointesEcartees.sql', 'relanceDesDemandesParEmail.sql', 'relancesDesFactures.sql', 'reprisesAuClient.sql', 'rls.sql',

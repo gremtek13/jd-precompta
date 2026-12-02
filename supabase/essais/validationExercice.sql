@@ -660,7 +660,13 @@ begin
     array['controle', '106. une ligne du cadre 7 de 2024 venue d''un autre dossier est refusée, une de 2025 passe', 'chef', $q$do $x$ begin
         begin update vehicules set dossier_id = '{A}' where id = '{XV24}'; raise exception 'PASSÉE';
         exception when sqlstate '23514' then if sqlerrm <> 'L''exercice 2024 est validé : son cadre 7 ne change plus.' then raise; end if; end;
-        update vehicules set dossier_id = '{A}' where id = '{XV25}'; end $x$$q$, 'OK', ''],
+        -- Depuis CATDOS2-Q1 (migration citations_entre_dossiers, préparée), un véhicule ne change plus de dossier, quel qu'il
+        -- soit : la ligne de 2025 se refuse alors sous ses mots, et sous eux seulement.
+        begin update vehicules set dossier_id = '{A}' where id = '{XV25}';
+        exception when sqlstate '23514' then
+          if sqlerrm <> 'Un véhicule reste dans son dossier : il ne change pas de dossier.'
+             or to_regprocedure('public.garder_dossier_d_un_objet_cite_entre_dossiers()') is null then raise; end if;
+        end; end $x$$q$, 'OK', ''],
     array['controle', '107. une ligne du cadre 7 de 2024 ne quitte pas son dossier', 'chef', $q$update vehicules set dossier_id = '{X}' where id = '{V1}'$q$, '23514', 'L''exercice 2024 est validé : son cadre 7 ne change plus.'],
     array['controle', '108. une échéance payée en 2024', 'chef', $q$update cotisations_declarees set montant_csg_crds = 9 where id = '{C1}'$q$, '23514', 'L''exercice 2024 est validé : cette échéance ne change plus.'],
     array['controle', '109. sa sauvegarde sans changement passe', 'chef', $q$update cotisations_declarees set montant_appele = montant_appele where id = '{C1}'$q$, 'OK', ''],

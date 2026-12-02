@@ -56855,3 +56855,19 @@ devant, elle volait le refus de `cotisationPersonnelle.sql` 52b). Essai 21/21, q
 · 13 EN ATTENTE ; porte 24/24 ; `caisse`, `cotisationPersonnelle`, `liquidationTva` sans faute, `validationExercice` les 24 fautes
 du jeu d'avant (le rôle `proprietaire` sans `session_replication_role`) ; le retour rend la signature. Restent 81 couples de clés
 étrangères entre deux tables d'un dossier, dont une partie sans garde : un essai qui les balaie tous (CATDOS2-Q1).
+### 02/12/2026 — CATDOS2-Q1 (A) : TOUTES LES CITATIONS ENTRE DEUX DOSSIERS, BALAYÉES DEPUIS LE CATALOGUE
+
+(Agent architecte ; une copie de `replique_277`, port 54671, supprimée ; rien en production.) **L'essai** `citationsEntreDossiers.sql`
+(réplique seule : il retire les CHECK, qui ne lisent que leur ligne, et sème sous `session_replication_role`) part de chaque clé
+étrangère à une colonne entre deux tables publiques portant `dossier_id` (plancher 99) ; le membre d'essai puis le client de `test`
+tentent, en modification et en insertion, de citer l'objet d'un dossier voisin ; puis chaque cité tente de changer de dossier. Sur 277 :
+19 couples EN FAUTE (les huit de CATDOS-Q1 et onze autres : le bien, le mouvement, la pièce et le véhicule d'une écriture du brouillon, le
+devis et la facture d'un e-mail envoyé, la facture d'un évènement Super PDP, d'un supplément, la facture d'origine, la pièce d'un bien,
+l'emprunt d'un mouvement), 7 cités qui changent de dossier. **La préparée** `citations_entre_dossiers` (après la première) : une garde
+sœur, statique, et une garde du cité qui ne lit rien, la porte posée en clair sur trois tables. Noms : posés d'abord en `…_a_…`, les
+citants volaient les refus 51 et 85 de `validationExercice.sql` ; en `…_vers_sa_citation_…`, ils passaient après G5, dont
+`gardesDeLaValidationAllegees.test.ts` exige qu'elle reste la dernière ; d'où `…_tient_sa_citation_…`, la garde de fin vérifiant l'ordre.
+Résultat : 0 en faute, 38 couples refusés, 61 non éprouvables (écriture fermée aux deux appelants, ou témoin déjà refusé « de son
+dossier »), 36 cités refusés, quatre mutations qui mordent ; `rls.sql` 308 · 0 · 184/184 ; porte 24/24 ; 43 essais identiques avant et
+après hors des deux essais des citations (`factures.sql` 105 et `validationExercice.sql` 106 adaptés) ; second collage refusé ; les deux
+retours rendent la signature de 277.
