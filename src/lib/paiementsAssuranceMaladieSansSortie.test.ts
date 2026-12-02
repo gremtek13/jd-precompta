@@ -118,6 +118,11 @@ const LECTEURS_PERMIS: Readonly<Record<string, string>> = {
   // NOEAM-Q1 (préparée le 30/11/2026) : le texte de sa migration confronté aux corps de production.
   'src/lib/paiementsIdentiquesDansUnExerciceValide.test.ts': 'les essais de la migration de NOEAM-Q1, qui relisent le filtre de '
     + 'l’exercice validé et le retrait des paiements remplacés dans le texte des deux fonctions ; ils ne lisent aucune ligne',
+  // PATIENT-Q3 (A, 02/12/2026) : agent-comptable COMPTE les imports (`head`, aucune ligne rendue) pour la règle de la section.
+  'src/lib/sectionAssuranceMaladieCopie.test.ts': 'la garde de la copie de la règle de la section dans agent-comptable, qui exige les '
+    + 'deux comptes `head` des imports ; aucune ligne lue, aucun montant',
+  'src/lib/aucunPatientAuModele.test.ts': 'le relevé de ce qui part au modèle, dont le faux client pose un import pour faire du '
+    + 'dossier un dossier de santé ; aucun montant compté',
 }
 
 function fichiers(dossier: string): string[] {
@@ -161,6 +166,8 @@ const LECTEURS_DU_FACTURE_PERMIS: Readonly<Record<string, string>> = {
   'src/components/FactureAssuranceMaladie.test.tsx': 'les essais de l’écran d’import',
   'src/lib/purgesDeMinimisation.test.ts': 'les essais du module des purges (RGPD5-Q1), qui relisent dans la migration la porte '
     + 'du retrait d’un import (`jd.factures_assurance_maladie`) ; le module, lui, n’appelle que ses fonctions',
+  'src/lib/sectionAssuranceMaladieCopie.test.ts': 'la garde de la copie de la règle de la section dans agent-comptable (PATIENT-Q3), '
+    + 'qui exige le compte `head` des imports du facturé ; aucune ligne lue',
 }
 
 describe('aucun moteur ne lit les tables du facturé à l’assurance maladie', () => {
