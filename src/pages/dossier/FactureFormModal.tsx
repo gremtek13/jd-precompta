@@ -34,7 +34,7 @@ import {
 } from '../../lib/factureInternationaleVue'
 import {
   ADRESSE_DU_CLIENT_EXIGEE, avisDuStatutDeTva, refusDeLAdresseDuClient, refusDeLaDateDEmission, refusDeLaLigneAZero,
-  refusDuStatutDeTva, type FactureDeLaSerie, type ModeleDeLaSerie,
+  refusDuStatutDeTva, refusDuTotalNegatif, type FactureDeLaSerie, type ModeleDeLaSerie,
 } from '../../lib/validationDeLaFacture'
 import {
   PROVENANCE_VIDE, confirmationDesMentions, jugementDesMentions, provenanceDeLArticle, provenanceDeLaLigneLue,
@@ -476,6 +476,9 @@ export default function FactureFormModal(props: Props) {
       type: 'facture', statutTva, articleExoneration, regimeInternational: qp.regime, tauxDesLignes: lignesValides.map((l) => l.taux_tva),
     })
     : null
+  // UNE FACTURE AU TOTAL NÉGATIF (FACT2-Q3 (A)) : un avoir qui ne dit pas son nom, jugé sur le TTC TEL QU'IL PART ; la
+  // validation se retient avant le clic, le brouillon reste enregistrable (le temps de corriger une ligne).
+  const refusDuTotal = refusDuTotalNegatif({ type: 'facture', montantTtc: entete.montant_ttc })
   // Ce que la base refuserait des mentions : ni le brouillon ni la validation ne partent, et l'écran dit pourquoi.
   const refusMentions = refusDesMentions(mentions, tiersSiret, 'facture')
   // L'option pour les débits ne vise que des prestations de services (CGI, ann. II, art. 242 nonies A, I, 11° bis).
@@ -924,6 +927,10 @@ export default function FactureFormModal(props: Props) {
     // Seconde ceinture : le bouton de validation est déjà grisé sur ce refus.
     if (statutCible === 'validee' && refusTaxe) {
       setError(refusTaxe)
+      return
+    }
+    if (statutCible === 'validee' && refusDuTotal) {
+      setError(refusDuTotal)
       return
     }
     if (statutCible === 'validee' && refusConformite) {
@@ -1551,6 +1558,7 @@ export default function FactureFormModal(props: Props) {
             {refusDeLaDate && <p className="error-text" role="alert">{pourLEspace(espace, refusDeLaDate.message)}</p>}
             {refusDeLAdresse && <p className="error-text" role="alert">{pourLEspace(espace, refusDeLAdresse.message)}</p>}
             {refusDeLaLigne && <p className="error-text" role="alert">{pourLEspace(espace, refusDeLaLigne.message)}</p>}
+            {refusDuTotal && <p className="error-text" role="alert">{pourLEspace(espace, refusDuTotal)}</p>}
             {refusInterValidation && <p className="error-text" role="alert">{pourLEspace(espace, refusInterValidation)}</p>}
             {jugementMentions?.avis.map((a) => <p key={a} className="note-info" role="note">{a}</p>)}
             {avisDuStatut && <p className="note-info" role="note">{avisDuStatut}</p>}
@@ -1562,7 +1570,7 @@ export default function FactureFormModal(props: Props) {
               <button type="submit" className="btn btn-outline" disabled={!!saving || articleOccupe || contactOccupe || refusMentions.length > 0 || refusFigeBrouillon != null || refusInterBrouillon != null}>
                 {saving === 'brouillon' ? 'Enregistrement…' : 'Enregistrer le brouillon'}
               </button>
-              <button type="button" className="btn btn-primary" disabled={!!saving || articleOccupe || contactOccupe || refusTaxe != null || refusConformite != null || refusDuStatut != null || refusDeLaDate != null || refusDeLAdresse != null || refusDeLaLigne != null || refusMentions.length > 0 || refusFigeValidation != null || jugementSource.refus != null || refusDeLAcompte != null || refusInterValidation != null} onClick={() => enregistrer('validee')} title="Attribue un numéro définitif — la facture ne sera plus modifiable ensuite">
+              <button type="button" className="btn btn-primary" disabled={!!saving || articleOccupe || contactOccupe || refusTaxe != null || refusDuTotal != null || refusConformite != null || refusDuStatut != null || refusDeLaDate != null || refusDeLAdresse != null || refusDeLaLigne != null || refusMentions.length > 0 || refusFigeValidation != null || jugementSource.refus != null || refusDeLAcompte != null || refusInterValidation != null} onClick={() => enregistrer('validee')} title="Attribue un numéro définitif — la facture ne sera plus modifiable ensuite">
                 {saving === 'validation' ? 'Validation…' : 'Valider la facture'}
               </button>
             </div>

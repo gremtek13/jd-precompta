@@ -12,7 +12,7 @@ import { REGIMES_INTERNATIONAUX, horsDeLaTvaFrancaise } from './factureInternati
 import {
   ADRESSE_DU_CLIENT_EXIGEE, AVIS_ARTICLE_A_CHOISIR, AVIS_STATUT_A_PRECISER, REFUS_ADRESSE_DU_CLIENT, REFUS_DE_LA_VALIDATION,
   REFUS_LIGNE_A_ZERO, avisDuStatutDeTva, plusRecentesDeLaSerie, REFUS_DATE_AVANT_LA_REPRISE, refusDeLAdresseDuClient, serieDeLaValidation, refusDeLaDateDEmission,
-  refusDeLaLigneAZero, refusDeLaValidation, refusDuStatutDeTva, type AdresseDuClientAJuger, type FactureDeLaSerie, type ModeleDeLaSerie,
+  REFUS_DU_TOTAL_NEGATIF, refusDeLaLigneAZero, refusDeLaValidation, refusDuStatutDeTva, refusDuTotalNegatif, type AdresseDuClientAJuger, type FactureDeLaSerie, type ModeleDeLaSerie,
   type LigneAZeroAJuger, type ValidationAJuger,
 } from './validationDeLaFacture'
 
@@ -691,5 +691,21 @@ describe('la mention de TVA d’un avoir', () => {
     expect(refusDeLaMentionTvaDeLAvoir({ statutTva: 'franchise', articleExoneration: null }, 'rien')?.cle).toBe('mention_tva_absente')
     expect(refusDeLaMentionTvaDeLAvoir({ statutTva: 'redevable', articleExoneration: null }, '')).toBeNull()
     expect(refusDeLaMentionTvaDeLAvoir(null, '')).toBeNull()
+  })
+})
+
+// FACT2-Q3 (A), la partie de l'écran : une FACTURE au TTC négatif se refuse avant le clic ; un avoir, ou un total nul, non.
+describe('refusDuTotalNegatif (FACT2-Q3)', () => {
+  it('refuse une facture au TTC négatif, au centime', () => {
+    expect(refusDuTotalNegatif({ type: 'facture', montantTtc: -0.01 })).toBe(REFUS_DU_TOTAL_NEGATIF)
+  })
+  it('laisse un total nul ou positif, et tout avoir', () => {
+    expect(refusDuTotalNegatif({ type: 'facture', montantTtc: 0 })).toBeNull()
+    expect(refusDuTotalNegatif({ type: 'facture', montantTtc: 120 })).toBeNull()
+    expect(refusDuTotalNegatif({ type: 'avoir', montantTtc: -120 })).toBeNull()
+  })
+  it('ne se range pas parmi les refus de la base, qu’elle ne porte pas', () => {
+    expect(REFUS_DE_LA_VALIDATION.some((r) => r.modele === REFUS_DU_TOTAL_NEGATIF)).toBe(false)
+    expect(pourLEspace('client', REFUS_DU_TOTAL_NEGATIF)).toBe(REFUS_DU_TOTAL_NEGATIF)
   })
 })
