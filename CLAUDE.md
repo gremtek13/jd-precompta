@@ -795,7 +795,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   de 2035S-Q2 à Q5, confirmée par le cabinet le 02/11/2026 pour Q2 à Q4 — BY, BW, BZ et BU d'un poste qui
   les nomme (une seconde case AJOUTÉE, jamais retirée de la porteuse), BT des seules échéances de l'onglet Cotisations (les
   régimes obligatoires, l'écran le dit), DB des indemnités journalières ; une case « dont » plus forte que sa porteuse
-  retient la validation (`cases-dont-incoherentes`, 03/11/2026) ; l'appel définitif du même mois remplace, au clic, la
+  retient la validation (`cases-dont-incoherentes`, 03/11/2026), BZ + BU au-delà des plafonds de l'art. 154 bis, II s'y disent en attention (MADELIN-Q2 (A), `lib/plafondDesFacultatives.ts`) ; l'appel définitif du même mois remplace, au clic, la
   prévisionnelle qu'aucun paiement ne
   date, et une autre se dit en attention (`lib/previsionnelles.ts`) ; un modèle par millésime, le dernier livré sans le sien
   (`lib/modeles2035.ts`) — 2035S-Q5, contre la recommandation : imprimé sur le dernier millésime, l'avertissement dit à l'écran et sur le PDF ; les quatre postes neufs sont entrés le 01/11/2026 dans les listes fermées du FEC (ci-dessous).
@@ -1329,6 +1329,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 - **Le focus perdu après un geste se rend** (GESTES-Q1, `lib/focusApresGeste.ts`) dans les fiches d'un mouvement et d'une pièce
   et la caisse — le message `data-focus-apres-geste`, sinon le titre ; le banc en fait une faute là (`GESTES_AU_FOCUS_RENDU`).
   Le bouton d'un point ouvre Banque sur le filtre que sa phrase nomme (VUE-Q3, `lib/filtreDeBanqueDemande.ts`).
+  Une fenêtre (`role="dialog"`, `aria-modal`, son titre `fenetre-…`) porte `useFocusDeLaFenetre` : la vente, et depuis le 02/12/2026 celles du cabinet (`focusDesFenetres.test.tsx`) ; rien sur Échap ni Tab (FEN-Q1) → « LES FENÊTRES DU CABINET EN DIALOGUES ».
 - **Un verrou d'exécution est un `useRef`**, posé AVANT le `try`, relâché dans un `finally` (après la relecture), sous
   un nom à lui ; deux clics dans le MÊME `act` (`verrousExecution.test.ts`) ; toute fonction d'écran qui écrit passe un
   verrou ou une enveloppe (`sousVerrou`, `agir`) (`verrousEcritures.test.ts`) → « Un verrou d'exécution est un

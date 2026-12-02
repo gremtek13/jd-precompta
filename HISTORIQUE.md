@@ -56871,3 +56871,16 @@ Résultat : 0 en faute, 38 couples refusés, 61 non éprouvables (écriture ferm
 dossier »), 36 cités refusés, quatre mutations qui mordent ; `rls.sql` 308 · 0 · 184/184 ; porte 24/24 ; 43 essais identiques avant et
 après hors des deux essais des citations (`factures.sql` 105 et `validationExercice.sql` 106 adaptés) ; second collage refusé ; les deux
 retours rendent la signature de 277.
+
+### 02/12/2026 — MADELIN-Q2 (A) ET LES FENÊTRES DU CABINET EN DIALOGUES
+
+(Agent dev, en autonomie ; aucune migration.) **MADELIN-Q2 (A)** : `lib/plafondDesFacultatives.ts`, pur, rend les trois plafonds de
+l'art. 154 bis, II du CGI (LEGIARTI000047288764 : retraite, prévoyance, perte d'emploi) en centimes entiers, sur le bénéfice de la 2035
+d'avant les facultatives (CP − CR + BZ + BU, plancher zéro) et le PASS de `PLAFONDS_SECURITE_SOCIALE` ; muet sans PASS. Les préalables
+de la validation, seuls, portent l'attention `cotisations-facultatives-au-dela-du-plafond` (non bloquante, cycle social) quand BZ + BU
+passent leur SOMME, la lecture la plus large : la phrase nomme les montants et dit « à vérifier » (les revenus exonérés qui relèvent le
+plafond ne sont pas connus). Tests aux bornes (planchers, 4/3 PASS, 4,53 PASS, 8 PASS, un centime au-delà). **Les fenêtres du cabinet**
+(Super PDP, plateforme du client, transmission, aperçu du devis — son nom « Aperçu du devis » gardé —, confirmation d'une suppression,
+import d'un dossier, catégorisation, ajout de documents, six de Financement, quatre de Suppléments) portent `useFocusDeLaFenetre` et
+le rôle de dialogue. Le crochet lit désormais l'élément d'avant au PREMIER RENDU : un champ `autoFocus` prenait le focus avant l'effet,
+et la fermeture le rendait au document. Banc : `FENETRE_ARTICLE` écarte tout titre `fenetre-…` ; 1 440 et 390 px, les quatre fautes connues.
