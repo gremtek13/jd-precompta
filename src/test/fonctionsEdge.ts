@@ -161,6 +161,26 @@ export function consommationTenueBaissee(source: string): string {
   return muter(source, [[CONSOMMATION_TENUE_LEVEE, CONSOMMATION_TENUE_BAISSEE]])
 }
 
+/** La constante d'extract-piece qui compte les lectures directes (EDGE-Q1), telle qu'elle est servie : baissée. */
+export const LECTURES_DIRECTES_BAISSEES = 'const PLAFOND_DES_LECTURES_DIRECTES_EN_BASE = false'
+/** La même, levée : la source du jour où la migration `lectures_directes_et_receptions_reservees` sera en base. */
+export const LECTURES_DIRECTES_LEVEES = 'const PLAFOND_DES_LECTURES_DIRECTES_EN_BASE = true'
+
+/** La source d'extract-piece telle qu'elle se servira APRÈS la migration : la constante levée, rien d'autre de changé. */
+export function lecturesDirectesLevees(source: string): string {
+  return muter(source, [[LECTURES_DIRECTES_BAISSEES, LECTURES_DIRECTES_LEVEES]])
+}
+
+/** La constante de receive-email qui réserve chaque pièce jointe reçue (EDGE-Q2), telle qu'elle est servie : baissée. */
+export const RECEPTIONS_RESERVEES_BAISSEES = 'const RECEPTIONS_RESERVEES_EN_BASE = false'
+/** La même, levée : la source du jour où la migration `lectures_directes_et_receptions_reservees` sera en base. */
+export const RECEPTIONS_RESERVEES_LEVEES = 'const RECEPTIONS_RESERVEES_EN_BASE = true'
+
+/** La source de receive-email telle qu'elle se servira APRÈS la migration : la constante levée, rien d'autre de changé. */
+export function receptionsReserveesLevees(source: string): string {
+  return muter(source, [[RECEPTIONS_RESERVEES_BAISSEES, RECEPTIONS_RESERVEES_LEVEES]])
+}
+
 /**
  * Le `verify_jwt` d'une fonction, tel que `supabase/config.toml` le fixe — la valeur que tout déploiement repasse. Une
  * fonction sans section lève : la passerelle la traiterait à `true`, et le harnais ne devine pas.
@@ -325,6 +345,16 @@ export interface Monde {
    * comme hier.
    */
   modulesFermes: Record<string, string[]>
+  /**
+   * Le compteur des lectures directes d'extract-piece (EDGE-Q1, migration PRÉPARÉE `lectures_directes_et_receptions_reservees`),
+   * par compte, le jour du scénario : ce que `compter_une_lecture_directe` avance. Vide par défaut.
+   */
+  lecturesDirectes: Record<string, number>
+  /**
+   * Les réservations des pièces jointes reçues (EDGE-Q2, même migration), par empreinte : le dossier, l'instant de la
+   * réservation et celui de l'achèvement (millisecondes de l'horloge du monde). Vide par défaut.
+   */
+  receptionsReservees: Record<string, { dossier: string; reserveeLe: number; acheveeLe: number | null }>
 }
 
 /** Ce qu'une fonction SQL qui rend un tableau (`returns text[]`) rend : UNE valeur, que PostgREST ne pagine ni ne tronque
@@ -353,6 +383,8 @@ export function nouveauMonde(): Monde {
     sessions: {},
     deuxFacteurs: { exiges: [], jetonsAal2: [], jetonsAvantRetrait: [] },
     modulesFermes: {},
+    lecturesDirectes: {},
+    receptionsReservees: {},
     hotes: {},
     textract: null,
     s3: null,
@@ -607,6 +639,61 @@ const FONCTIONS_SQL: Record<string, (monde: Monde, appelant: Appelant, args: Rec
       { id: identifiantGenere(), dossier_id: args.p_dossier_id, acces_id: args.p_acces_id, trace_id: identifiantGenere(), auteur_id: utilisateur, atteste_le: le }]
     monde.journal.push({ genre: 'ecriture', table: 'auteurs_des_ouvertures', operation: 'insert', role })
     return le
+  },
+  // `compter_une_lecture_directe(p_compte, p_plafond)` (migration PRÉPARÉE `lectures_directes_et_receptions_reservees`,
+  // EDGE-Q1) : exécutable par le service seul, 42501 sinon ; 22023 sur un compte nul ou un plafond hors de 1..100000 ; le compte
+  // du jour de Paris avancé d'un et rendu, ou nul au plafond (rien n'est alors compté).
+  compter_une_lecture_directe: (monde, { role }, args) => {
+    if (Object.keys(args).sort().join() !== 'p_compte,p_plafond') {
+      throw new Error(`Faux PostgREST : compter_une_lecture_directe(${JSON.stringify(args)}) n'est pas modélisé`)
+    }
+    if (role !== 'service') {
+      throw new ErreurPostgrest({ code: '42501', message: 'permission denied for function compter_une_lecture_directe', status: 403 })
+    }
+    const plafond = args.p_plafond
+    if (typeof args.p_compte !== 'string' || typeof plafond !== 'number' || !Number.isInteger(plafond) || plafond < 1 || plafond > 100_000) {
+      throw new ErreurPostgrest({ code: '22023', message: 'Le plafond des lectures directes tient entre 1 et 100000.', status: 400 })
+    }
+    // Le jour de Paris, que la base pose, ne se modélise pas : un scénario se joue dans la journée (l'essai de la base,
+    // lecturesDirectesEtReceptionsReservees.sql, éprouve le jour).
+    const cle = args.p_compte
+    const nombre = monde.lecturesDirectes[cle] ?? 0
+    if (nombre >= plafond) return null
+    monde.lecturesDirectes[cle] = nombre + 1
+    return nombre + 1
+  },
+  // `reserver_une_reception(p_dossier, p_empreinte)` (même migration, EDGE-Q2) : exécutable par le service seul ; vrai quand
+  // la pièce jointe est à cette réception (neuve, ou reprise d'une réservation du même dossier, non achevée, de plus de quatre
+  // minutes), faux sinon.
+  reserver_une_reception: (monde, { role }, args) => {
+    if (Object.keys(args).sort().join() !== 'p_dossier,p_empreinte') {
+      throw new Error(`Faux PostgREST : reserver_une_reception(${JSON.stringify(args)}) n'est pas modélisé`)
+    }
+    if (role !== 'service') {
+      throw new ErreurPostgrest({ code: '42501', message: 'permission denied for function reserver_une_reception', status: 403 })
+    }
+    if (typeof args.p_dossier !== 'string' || typeof args.p_empreinte !== 'string' || !/^[0-9a-f]{64}$/.test(args.p_empreinte)) {
+      throw new ErreurPostgrest({ code: '23514', message: 'new row violates check constraint', status: 400 })
+    }
+    const maintenant = Date.now() + monde.decalageHorloge
+    const deja = monde.receptionsReservees[args.p_empreinte]
+    if (deja && (deja.acheveeLe !== null || deja.dossier !== args.p_dossier || deja.reserveeLe >= maintenant - 4 * 60_000)) return false
+    monde.receptionsReservees[args.p_empreinte] = { dossier: args.p_dossier, reserveeLe: maintenant, acheveeLe: null }
+    return true
+  },
+  // `achever_une_reception(p_empreinte)` (même migration, EDGE-Q2) : exécutable par le service seul ; vrai quand une réservation
+  // non achevée s'achève, faux sinon.
+  achever_une_reception: (monde, { role }, args) => {
+    if (Object.keys(args).join() !== 'p_empreinte') {
+      throw new Error(`Faux PostgREST : achever_une_reception(${JSON.stringify(args)}) n'est pas modélisé`)
+    }
+    if (role !== 'service') {
+      throw new ErreurPostgrest({ code: '42501', message: 'permission denied for function achever_une_reception', status: 403 })
+    }
+    const reservee = typeof args.p_empreinte === 'string' ? monde.receptionsReservees[args.p_empreinte] : undefined
+    if (!reservee || reservee.acheveeLe !== null) return false
+    reservee.acheveeLe = Date.now() + monde.decalageHorloge
+    return true
   },
   // `plan_du_dossier(p_dossier_id)` (migration `plan_comptable_des_dossiers`, ligne 43) : AUX DROITS DE L'APPELANT
   // (ni `security definer`, ni réservée au service), son corps refuse en 42501 qui n'est pas admis au dossier — le rôle du

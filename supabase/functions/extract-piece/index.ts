@@ -105,6 +105,53 @@ const TAILLE_MAX_LECTURE = 10 * 1024 * 1024
 // 9110, § 15.5.14, « Content Too Large »), en français, avant toute dépense chez AWS.
 const REFUS_TROP_VOLUMINEUX = "Fichier trop volumineux pour l'extraction automatique (max 10 Mo)."
 
+// LE PLAFOND DES LECTURES DIRECTES (EDGE-Q1 (A), tranchée par le cabinet sur la recommandation, préparée le 02/12/2026). Tout
+// compte rattaché — chef, membre, client — appelait cette fonction sans limite : une boucle hors de l'écran faisait payer au
+// cabinet autant de lectures (Textract, puis le modèle) qu'elle voulait. Chaque lecture d'un COMPTE se compte désormais en base,
+// par compte et par jour de Paris, dans un journal que la fonction écrit seule sous la clé du service
+// (`lectures_directes_d_extract_piece`, `compter_une_lecture_directe`, la migration préparée
+// `lectures_directes_et_receptions_reservees`) : au-delà du plafond, 429 sous le code `plafond`, avant toute dépense chez AWS ;
+// un compteur qui ne répond pas, 503, de même — le côté fermé. Le compte se fait APRÈS le corps lu et jugé (un fichier vide ou
+// trop gros ne coûte rien et ne se compte pas), AVANT Textract. La clé secrète de receive-email ne se compte pas : elle a son
+// plafond par dossier (RECEP-Q1). Les écrans lisent le 429 comme une lecture ratée (src/lib/lectureAuDepot.ts) : la pièce se
+// dépose sans texte. Le journal ne dit que le fait, jamais le compte. La constante, BAISSÉE jusqu'à ce que la migration soit en
+// base, et son jumeau `PLAFOND_DES_LECTURES_DIRECTES_EN_BASE` de src/lib/lecturesDirectesEtReceptions.ts
+// (edgeLecturesDirectesEtReceptions.test.ts les veut égaux, et joue les deux états). Baissée : la fonction d'hier.
+const PLAFOND_DES_LECTURES_DIRECTES_EN_BASE = false
+const PLAFOND_DES_LECTURES_DIRECTES_PAR_JOUR = 500
+const CODE_DU_PLAFOND_DES_LECTURES = "plafond"
+const REFUS_DU_PLAFOND_DES_LECTURES =
+  "Le plafond des lectures automatiques de ce compte pour aujourd'hui est atteint : la pièce se dépose sans lecture, et se lira demain."
+const REFUS_DU_COMPTEUR_DES_LECTURES =
+  "Le compteur des lectures automatiques n'a pas répondu : la lecture n'est pas faite, recommencer dans un instant."
+
+/** Compte une lecture directe d'un compte ; une réponse de refus (429 au plafond, 503 si le compteur ne répond pas), sinon nul. */
+async function refusDuPlafondDesLectures(
+  admin: { rpc: (nom: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }> },
+  compte: string,
+): Promise<Response | null> {
+  let rendu: { data: unknown; error: { code?: string } | null }
+  try {
+    rendu = await admin.rpc("compter_une_lecture_directe", { p_compte: compte, p_plafond: PLAFOND_DES_LECTURES_DIRECTES_PAR_JOUR })
+  } catch {
+    console.error("[extract-piece] compteur des lectures directes injoignable")
+    return json({ error: REFUS_DU_COMPTEUR_DES_LECTURES }, 503)
+  }
+  if (rendu.error) {
+    console.error(`[extract-piece] compteur des lectures directes illisible (${rendu.error.code || "sans code"})`)
+    return json({ error: REFUS_DU_COMPTEUR_DES_LECTURES }, 503)
+  }
+  if (rendu.data === null) {
+    console.warn("[extract-piece] plafond des lectures directes du jour atteint : lecture refusée")
+    return json({ error: REFUS_DU_PLAFOND_DES_LECTURES, code: CODE_DU_PLAFOND_DES_LECTURES }, 429)
+  }
+  if (typeof rendu.data !== "number" || !Number.isInteger(rendu.data) || rendu.data < 1) {
+    console.error("[extract-piece] compteur des lectures directes : réponse d'une autre forme")
+    return json({ error: REFUS_DU_COMPTEUR_DES_LECTURES }, 503)
+  }
+  return null
+}
+
 /** Le corps lu sans jamais en garder plus que `borne` octets ; `null` dès qu'il la dépasse (annoncé ou lu). */
 async function corpsSousSaBorne(req: Request, borne: number): Promise<Uint8Array | null> {
   const annonce = req.headers.get("Content-Length")?.trim() ?? ""
@@ -1616,6 +1663,9 @@ Deno.serve(async (req: Request) => {
   try {
     // AVANT de lire le corps : un appelant refusé ne doit rien coûter, pas même la lecture de ses
     // 10 Mo. Voir `appelantAutorise`.
+    // Le compte de la session (EDGE-Q1), posé par le rappel quand le service d'authentification le reconnaît : nul sous la clé
+    // secrète (receive-email), qui ne se compte pas ; un compte non rattaché ne va pas plus loin que le 401.
+    let compteDeLAppelant: string | null = null
     const cleSecrete = cleSupabase("SUPABASE_SECRET_KEYS", Deno.env.get("SUPABASE_SECRET_KEYS"))
     const autorise = await appelantAutorise(
       req.headers.get("Authorization"),
@@ -1630,6 +1680,7 @@ Deno.serve(async (req: Request) => {
         // jeton de l'appelant a le droit de voir, et un compte inscrit seul n'en voit rien.
         const admin = createClient(url, cleSecrete)
         const id = data.user.id
+        compteDeLAppelant = id
         const [chefs, clients, superAdmins] = await Promise.all([
           admin.from("cabinet_admins").select("user_id", { count: "exact", head: true }).eq("user_id", id),
           admin.from("memberships").select("user_id", { count: "exact", head: true }).eq("user_id", id),
@@ -1659,6 +1710,12 @@ Deno.serve(async (req: Request) => {
 
     if (fileBytes.byteLength === 0) {
       return json({ error: "Fichier vide." }, 400)
+    }
+
+    // Le plafond des lectures directes (EDGE-Q1), après le corps jugé, avant toute dépense chez AWS : un compte seulement.
+    if (PLAFOND_DES_LECTURES_DIRECTES_EN_BASE && compteDeLAppelant !== null) {
+      const refusDuPlafond = await refusDuPlafondDesLectures(createClient(Deno.env.get("SUPABASE_URL")!, cleSecrete), compteDeLAppelant)
+      if (refusDuPlafond) return refusDuPlafond
     }
 
     // UNE SEULE région pour les trois clients AWS — Textract, le S3 du chemin asynchrone, et Bedrock.

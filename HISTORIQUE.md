@@ -56967,3 +56967,21 @@ comme `BandeauLecturePartielle` sous `technique={false}`, tests à l'appui, et d
 `parcours.mjs` expirait : le Chromium 1243 n'émet pas l'événement « page » pour l'aperçu `data:` du banc ; elle juge désormais l'appel
 à `window.open` et sa fenêtre rendue. Restent en questions le même motif brut dans les bandeaux de « Mes ventes » et la caisse de
 « Mes pièces », et « Ce qu'il reste à envoyer », qui dit « Aucun appel reçu » sous une lecture refusée. `gestes/statut-de-tva` (cabinet) échoue, non relu.
+
+### 02/12/2026 — EDGE-Q1, EDGE-Q2 ET PATIENT-Q2
+
+(Agent architecte ; rien en production.) **PATIENT-Q2 (A)**, sans migration : la clé d'un fichier déposé ne reprend plus son nom
+(`lib/cleDuFichier.ts`, copiée dans `receive-email`) — `<dossier>/[documents/]<horodatage>-<32 hex>.<extension du type>` ; le nom
+reste dans la ligne, l'affichage, le pack et le ZIP ; la policy 276 (`orphelin_du_depot_du_client`) admet déjà cette forme, aucune
+garde en base ne lit le nom. Inchangés : la réception par la plateforme (son `-lisible.pdf` s'apparie au nom), le dépôt des
+honoraires (le numéro du cabinet), les anciens chemins. **EDGE-Q1 et EDGE-Q2 (A)**, une préparée pour les deux
+(`lectures_directes_et_receptions_reservees`, à appliquer par l'outil), deux journaux écrits sous la clé du service seule, sans
+policy ni droit d'API, aucune fonction `security definer`, hors sauvegarde. Le plafond se compte par COMPTE et par jour de Paris
+(la fiche ; extract-piece ne reçoit aucun dossier), 500 lectures, 429 `plafond` ou 503 avant Textract, la clé de receive-email
+exemptée. La réservation, une par pièce jointe sous l'empreinte des pièces jointes écartées, prise avant le téléchargement ; achevée
+sur une issue finale, laissée ouverte sur un dépôt échoué (un rejeu demandé à Resend la reprend après quatre minutes, comme
+aujourd'hui) ; une réservation illisible consigne un `depot`. Constantes baissées, jumeaux dans `lib/lecturesDirectesEtReceptions.ts`.
+Sur une copie de la réplique à 277 : application, seconde refusée ; essai 8/8, sept mutations qui mordent ; `rls.sql` 0 en faute,
+bloc LR et ses deux mutations ; `accesAvantLesGardes` 0 faute ; `validationExercice.sql` 0 faute (le contrôle 141 compte les deux
+gardes) ; les trois contrôles simulés égaux ; le retour (à coller) rend la signature. HTTP : les deux contrats entiers sous les
+constantes levées, sept mutations des fonctions qui mordent.
