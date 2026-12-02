@@ -18,12 +18,14 @@ if (base === '' || base === 'postgres') throw new Error(`Base « ${base} » refu
 const DOSSIER = 'de300000-0000-4000-8000-000000003025'
 // Les tables d'un dossier que le script remplit (relevé le 02/12/2026 sur la réplique à 277 : toute table de `public` qui porte un
 // `dossier_id` et une ligne du dossier). Une table neuve que le script remplirait se lit ici : l'outil compte, et refuse, ce qu'il
-// n'emporte pas.
+// n'emporte pas. Le 02/12/2026 (DEMO2-Q3 et DEMO2-Q9) : la clôture de 2025, le début d'activité, les paramètres des cotisations et le
+// volet social de 2026, que l'écran Cotisations lit pour montrer l'estimation.
 const TABLES = [
-  'a_nouveaux', 'comptes_bancaires', 'controles_releves_bancaires', 'cotisations_declarees', 'ecritures_brouillon', 'emprunts',
-  'encaissements_factures', 'encaissements_factures_taux', 'exercices_valides', 'facture_numerotation', 'factures_emises', 'immobilisations',
-  'imports_assurance_maladie', 'lignes_bancaires', 'operations_caisse', 'paiements_assurance_maladie', 'paiements_assurance_maladie_mouvements',
-  'pieces', 'seuils_du_chiffre_d_affaires', 'soldes_reportes', 'vehicules',
+  'a_nouveaux', 'comptes_bancaires', 'controles_releves_bancaires', 'cotisations_declarees', 'debuts_d_activite', 'ecritures_brouillon', 'emprunts',
+  'encaissements_factures', 'encaissements_factures_taux', 'exercices_clotures', 'exercices_valides', 'facture_numerotation', 'factures_emises',
+  'immobilisations', 'imports_assurance_maladie', 'lignes_bancaires', 'operations_caisse', 'paiements_assurance_maladie',
+  'paiements_assurance_maladie_mouvements', 'parametres_des_cotisations', 'pieces', 'seuils_du_chiffre_d_affaires', 'soldes_reportes',
+  'vehicules', 'volet_social_pamc',
 ]
 
 function requete(sql) {

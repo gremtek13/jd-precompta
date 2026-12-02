@@ -25,6 +25,12 @@ import { importAEnvoyer, lireLesPaiements } from '../../src/lib/paiementsAssuran
 import { estLignePartagee, identiteLigne, planExportDossier, planReinsertion } from '../../src/lib/sauvegarde'
 import { DOSSIER, ecranDeValidation, lireLeDossier, type Lu } from './commun.mts'
 import { PIECES_DE_DECEMBRE } from './fichiers.mts'
+import { confronterA2035, controlerLeFec } from '../fec/controleur.mjs'
+import { referenceDUnePiece } from '../../src/lib/fec'
+import { arrondirPourFormulaire } from '../../src/lib/cases2035'
+import { estimerCotisationsUrssaf, recettesBrutesRetenues, type EntreeEstimation } from '../../src/lib/voletSocialPamc'
+import { estimerLaRetraiteAffichee } from '../../src/lib/retraiteAffichee'
+import type { VoletSocialPamc } from '../../src/lib/types'
 
 const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
 if (!adresse) throw new Error('Donnez l’adresse d’une réplique neuve.')
@@ -90,11 +96,49 @@ const ecritures = new Set(fec.split('\n').slice(1).map((l) => l.split('\t').slic
 const acd = mettreEnFormePourAcd(fec, REGLAGES_PROPOSES_ACD)
 console.log(`4. le FEC de 2025 relu des colonnes figées : ${lignesFec} lignes, ${ecritures} écritures ; l'export ACD : ${acd.ok ? `${acd.ecritures} écritures, ${acd.octets.length} octets en Windows-1252` : `REFUSÉ (${JSON.stringify(acd).slice(0, 300)})`}`)
 writeFileSync(`${tmpdir()}/demonstration-fec-2025.txt`, fec)
+// Le FEC jugé par le contrôleur indépendant (outils/fec/controleur.mjs : rien de src/), puis confronté à la 2035 validée et au
+// solde du relevé du 31/12 ; et aucune PieceRef en double parmi les pièces du dossier, relues de la base (EXPDEMO).
+{
+  const controle = controlerLeFec(new TextEncoder().encode(fec), { exercice: ANNEE })
+  const releve3112 = lu.controles.filter((k) => k.periode_fin === `${ANNEE}-12-31`).map((k) => k.solde_final)
+  const face = confronterA2035(controle, instantane.cases, releve3112.length === 1 ? { compte: PLAN.banque, releve: releve3112[0] } : null)
+  console.log(`  le contrôleur indépendant : ${controle.lignes.length} lignes, ${controle.ecritures} écritures, ${controle.fautes.length} faute(s)${controle.fautes.length ? ` (${controle.fautes.slice(0, 5).join(' | ')})` : ''}, ${controle.remarques.length} remarque(s)`)
+  console.log(`  confronté à la 2035 validée : recettes ${face.recettes}, charges ${face.charges} + BV ${face.bv}, résultat ${face.resultat}, banque ${face.soldeBanque} ; écarts : ${face.ecarts.length ? face.ecarts.join(' | ') : 'aucun'}`)
+  const balance706 = lu.brouillon.filter((e) => e.date >= `${ANNEE}-01-01` && e.date <= `${ANNEE}-12-31` && e.compte.startsWith('706'))
+    .reduce((s, e) => s + (e.sens === 'credit' ? 1 : -1) * Math.round(Number(e.montant) * 100), 0)
+  console.log(`  la Balance de 2025 (706…) : ${balance706 / 100} ; AA de la 2035 validée : ${instantane.cases.AA} ; ${balance706 === Math.round((instantane.cases.AA ?? 0) * 100) ? 'égales' : 'DIFFÉRENTES'}`)
+  const refs = new Map<string, string[]>()
+  for (const p of lu.pieces) { const r = referenceDUnePiece(p); refs.set(r, [...(refs.get(r) ?? []), p.id]) }
+  const doubles = [...refs].filter(([, ids]) => ids.length > 1)
+  console.log(`  PieceRef des ${lu.pieces.length} pièces relues : ${doubles.length === 0 ? 'aucune en double' : `EN DOUBLE : ${doubles.map(([r]) => r).join(', ')}`} ; noms de fichier distincts : ${new Set(lu.pieces.map((p) => p.nom_fichier)).size} ; clés « piece-N » : ${lu.pieces.filter((p) => /\/piece-\d+\.pdf$/.test(p.storage_path ?? '')).length}`)
+}
 
 // ── 5 et 6. 2026 : l'écran de Clôture, l'alerte, la facture en retard, l'assurance maladie ──────────────────────────
 const e26 = ecranDeValidation(2026, [ANNEE], lu, '2026-12-15')
 console.log(`5. l'écran de Clôture de 2026 (au 15/12/2026) : ${e26.etat.validable ? 'validable' : 'non validable'}`)
 for (const p of e26.etat.prealables) console.log(`   ${p.bloquant ? '[bloquant]' : '[attention]'} ${p.id} : ${p.message}`)
+// DEMO2-Q9 : 2025 clôturé (la Clôture n'offre plus « Clôturer l'exercice ») ; DEMO2-Q3 : l'estimation des cotisations de 2026,
+// calculée comme la carte du volet social la calcule (VoletSocialCard.tsx), sur les lignes relues sous le chef.
+console.log(`   exercices clôturés : ${sous(CHEF, `select coalesce(string_agg(annee::text, ', ' order by annee), 'aucun') from exercices_clotures where dossier_id = '${DOSSIER}'`)}`)
+{
+  const f26 = arrondirPourFormulaire(e26.valeurs, 2026)
+  const volet = JSON.parse(sous(CHEF, `select coalesce(row_to_json(v)::text, 'null') from volet_social_pamc v where dossier_id = '${DOSSIER}' and annee = 2026`)) as VoletSocialPamc | null
+  const debut = sous(CHEF, `select coalesce(max(date_debut)::text, '') from debuts_d_activite where dossier_id = '${DOSSIER}'`) || null
+  const acre = sous(CHEF, `select coalesce(max(acre::text), '') from parametres_des_cotisations where dossier_id = '${DOSSIER}' and annee = 2026`)
+  if (volet === null) throw new Error('Le volet social de 2026 n’est pas en base.')
+  const entree: EntreeEstimation = {
+    annee: 2026, profession: volet.profession, remplacant: volet.remplacant, revenuBrutSocial: (f26.get('DD') ?? 0) - (f26.get('DC') ?? 0),
+    revenuProfessionnelPositif: (f26.get('CP') ?? 0) > 0, recettesBrutes: recettesBrutesRetenues(volet, f26.get('AD') ?? 0).montant,
+    honorairesConventionnes: volet.honoraires_conventionnes === null ? null : Number(volet.honoraires_conventionnes),
+    depassements: volet.depassements === null ? null : Number(volet.depassements),
+    parametres: { tenus: true, debutActivite: debut, acre: acre === '' ? null : acre === 'true', tauxDentiste: null },
+  }
+  const urssaf = estimerCotisationsUrssaf(entree)
+  const retraite = estimerLaRetraiteAffichee(entree, { tenues: true, cumul: null, dispense: null, exoneration: { tenue: true, exoneration: null } })
+  console.log(`   l'estimation des cotisations de 2026 (profession ${volet.profession}, début ${debut}, ACRE ${acre}, DSAV ${volet.honoraires_conventionnes}) : `
+    + `${urssaf.disponible ? `Urssaf ${urssaf.estimation.total} € sur une assiette de ${urssaf.estimation.assiette} €` : `INDISPONIBLE (${urssaf.motif})`} ; `
+    + `retraite (${retraite.disponible ? `${retraite.estimation.caisse}) ${retraite.estimation.total / 100} €` : `indisponible : ${retraite.motif})`}`)
+}
 const sources = {
   dossierId: DOSSIER, piecesDeVente: lu.pieces.filter((p) => p.type_piece === 'vente'), lignes: lu.lignes, ventilations: [], reglements: [], categories: lu.categories,
   ventesFacturees: e26.m.ventes, encaissees: [], caisse: { dossierId: DOSSIER, enBase: true, lignes: lu.caisse, complete: true, motif: null }, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
@@ -106,7 +150,11 @@ for (const jour of ['2026-12-15', '2027-01-15']) {
   const comptes = [{ compte: null, lignes: lu.lignes, controles: lu.controles }]
   const h = jugerLaHausse({ seuils: { hausse: 5, baisse: 5 }, aujourdHui: jour, releve: lu.lignes, comptes, vues: [], chiffreDAffaires: ca.chiffreDAffaires })
   const resume = h.etat === 'jugee'
-    ? `${h.hausse ? 'HAUSSE' : ''}${h.baisse ? 'BAISSE' : ''}${!h.hausse && !h.baisse ? 'aucun seuil atteint' : ''} (${[h.duTrimestre, h.duCumul, h.surDouzeMois].filter((c) => c?.etat === 'comparee').map((c) => `${(c as { comparaison: { variationDixiemes: number } }).comparaison.variationDixiemes / 10} %`).join(', ')})`
+    ? `${h.hausse ? 'HAUSSE' : ''}${h.baisse ? 'BAISSE' : ''}${!h.hausse && !h.baisse ? 'aucun seuil atteint' : ''} (`
+      // Chaque période dit son verdict, comparée ou non (et pourquoi) : le déroulé les nomme une à une.
+      + ([['trimestre', h.duTrimestre], ['cumul', h.duCumul], ['douze mois', h.surDouzeMois]] as const).map(([nom, c]) => `${nom} ${c === null
+        ? 'sans objet'
+        : c.etat === 'comparee' ? `${(c as { comparaison: { variationDixiemes: number } }).comparaison.variationDixiemes / 10} %` : JSON.stringify(c)}`).join(' ; ') + ')'
     : `${h.etat}${'raison' in h ? ` (${String(h.raison)}${'mois' in h ? ` ${(h.mois as string[]).join(', ')}` : ''})` : ''}`
   console.log(`6. l'alerte du chiffre d'affaires au ${jour} : ${resume}`)
 }

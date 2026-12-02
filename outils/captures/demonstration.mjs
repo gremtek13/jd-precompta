@@ -227,13 +227,16 @@ const ETAPES = [
     nom: '2.3-assurance-maladie-associer-les-credits', chemin: dossier('banque'), ecritQuelqueChose: true,
     jouer: async (page) => {
       await exercice(page, 2026)
-      // Le crédit du 12/12 (2 314,53 €) fait la part obligatoire ET la part complémentaire du 10/12 : la fiche ne le propose pas,
-      // le contrôle de la section le dit (vérifié plus bas). Le déroulé n'associe que les deux autres.
-      for (const [libelle, journee] of [['VIR CPAM 751 261116', '16/11/2026'], ['VIR CPAM 751 261204', '04/12/2026']]) {
+      // DEMO2-Q5 (A) : en décembre, la CPAM ne verse que la part obligatoire, la complémentaire arrive par le crédit d'une mutuelle,
+      // quatre jours après la journée. Chaque crédit se propose seul ; le déroulé les associe tous les quatre.
+      for (const [libelle, journee] of [
+        ['VIR CPAM 751 261116', '16/11/2026'], ['VIR CPAM 751 261204', '04/12/2026'], ['VIR CPAM 751 261210', '10/12/2026'],
+        ['VIR MUTUELLE FICTIVE TIERS PAYANT', '10/12/2026'],
+      ]) {
         const fiche = await ouvrirLeMouvement(page, libelle)
         const section = fiche.getByRole('region', { name: 'Paiement de l’assurance maladie' })
         await section.getByText(new RegExp(`journée comptable du ${journee.replaceAll('/', '\\/')}`)).first().waitFor({ timeout: 10000 })
-        const nom = libelle.split(' ').pop()
+        const nom = /MUTUELLE/.test(libelle) ? 'mutuelle' : libelle.split(' ').pop()
         await page.screenshot({ path: `${SORTIE}2.3-fiche-${nom}.png` })
         writeFileSync(`${SORTIE}2.3-fiche-${nom}.txt`, await fiche.innerText())
         await doubleClic(section.getByRole('button', { name: /^Associer/ }).first())
@@ -242,7 +245,8 @@ const ETAPES = [
         await fermerLePanneau(page)
         await page.waitForTimeout(500)
       }
-      await attendre(page, /Crédit de l’assurance maladie du 12\/12\/2026 \(2.314,53.€\) : la référence du virement désigne la journée comptable du 10\/12\/2026, dont les paiements importés font ensemble son montant/)
+      // Les trois paiements importés sont associés : aucun ne reste à associer (le contrôle d'hier sur le crédit mixte ne se dit plus).
+      if (/font ensemble son montant/.test(await page.locator('.main').innerText())) throw new Error('un crédit se dit encore fait de deux parts')
     },
   },
   {
@@ -259,6 +263,10 @@ const ETAPES = [
       etat.memo.cp = await caseDeLa2035(page, 'CP')
       egal('recettes de la 2035 validée (AA) contre le déroulé', etat.memo.aa, 58850.05)
       egal('bénéfice de la 2035 validée (CP) contre le déroulé', etat.memo.cp, 26570.27)
+      // DEMO2-Q9 (A) : 2025 est clôturé par le script ; la Clôture n'offre plus le geste irréversible, seulement le rattrapage.
+      await attendre(page, 'exercice clôturé')
+      if (await page.getByRole('button', { name: /Clôturer l’exercice/ }).count()) throw new Error('2025 offre encore « Clôturer l’exercice »')
+      await page.getByRole('button', { name: '↻ Rattraper la purge', exact: true }).first().waitFor({ timeout: 10000 })
     },
   },
   {
@@ -302,6 +310,11 @@ const ETAPES = [
       const titre = page.locator('.main').getByText(/Avant de valider|ce qui retient|retient la validation/).first()
       await titre.waitFor({ timeout: 15000 })
       await titre.scrollIntoViewIfNeeded()
+      // DEMO2-Q3 (A) : la profession (CARPIMKO) et le début d'activité posés par le script, l'estimation de 2026 se montre.
+      const estimation = page.locator('.main').getByText('Cotisations Urssaf estimées sur les revenus 2026').first()
+      await estimation.waitFor({ timeout: 15000 })
+      await estimation.scrollIntoViewIfNeeded()
+      await page.screenshot({ path: `${SORTIE}3.3-estimation.png` })
     },
   },
   // ── 4. L'espace du praticien ───────────────────────────────────────────────────────────────────────────────────────

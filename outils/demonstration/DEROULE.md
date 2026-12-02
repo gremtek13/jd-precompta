@@ -8,7 +8,8 @@ démonstration (une clé, ou téléchargés depuis le dépôt).
 
 À dire d'emblée : **tout est fictif** — les fournisseurs sont inventés, aucun patient n'est nommé ; les soins ne sont que des
 agrégats par journée. Les pièces de 2025 et 2026 n'ont pas de fichier (le script n'écrit que la base) : leur fiche dit
-« Aperçu indisponible. » ; les six pièces de décembre, elles, se déposent sous les yeux de l'interlocuteur.
+« Aperçu indisponible. », sous un nom fictif qui dit ce qu'elles sont (« facture-hygiene-plus-2026-08-02.pdf », DEMO2-Q1) ;
+les six pièces de décembre, elles, se déposent sous les yeux de l'interlocuteur.
 
 ## 0. Avant la séance (cinq minutes, la veille)
 
@@ -40,7 +41,7 @@ agrégats par journée. Les pièces de 2025 et 2026 n'ont pas de fichier (le scr
    justifie, le clic écrit ».
 4. **Importer le relevé de décembre en direct** : Banque → carte « Importer un relevé bancaire » → `fichiers/releve-2026-12.csv`
    (ou l'OFX) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et le contrôle du solde (le solde d'ouverture
-   = celui de novembre en base) ; « Importer 16 ligne(s) » : « 16 ligne(s) importée(s), 2 ligne(s) de solde écartée(s) ».
+   = celui de novembre en base) ; « Importer 17 ligne(s) » : « 17 ligne(s) importée(s), 2 ligne(s) de solde écartée(s) ».
 5. **Justificatifs** → « + Ajouter des documents » → les six PDF `fichiers/facture-*.pdf` : la lecture (OCR) cite le
    fournisseur, la date et les montants ; les pièces arrivent « à valider ». Valider la sélection (la phrase dit ce qui part).
    Revenir à Banque : les débits de décembre « CB MEDIFOURNI FICTIF »… proposent chacun sa pièce — **les associer** (au moins
@@ -70,31 +71,42 @@ agrégats par journée. Les pièces de 2025 et 2026 n'ont pas de fichier (le scr
    aucun nom, aucun numéro de facture ; « Importer 3 paiements », puis « Confirmer l'import ». Ouvrir le crédit « VIR CPAM 751
    261116 » du 18/11 : la fiche propose le paiement de sa journée (même montant au centime, deux jours après, la référence du
    virement) ; « Associer », puis l'affecter en recette comme tout crédit. Faire de même pour **« VIR CPAM 751 261204 »** du
-   06/12 (huit factures, 2 017,37 €). Le crédit du **12/12 (2 314,53 €)** ne se propose pas : il fait la part obligatoire ET la
-   part complémentaire du 10/12, et la section « Le rapprochement avec le relevé » le dit (« … font ensemble son montant, sous
-   une forme que la proposition ne fait pas ») — le montrer comme un contrôle, pas comme un geste (DEMO2-Q5).
+   06/12 (huit factures, 2 017,37 €) et **« VIR CPAM 751 261210 »** du 12/12 (la part obligatoire du 10/12, cinq factures,
+   2 246,47 €). La part complémentaire du 10/12 arrive à part, comme dans la réalité du tiers payant : le crédit **« VIR
+   MUTUELLE FICTIVE TIERS PAYANT » du 14/12 (68,06 €)** se propose aussi (même montant, quatre jours après ; « organisme non
+   dit », la référence ne porte pas la journée) — l'associer (DEMO2-Q5 (A)). Les trois paiements importés sont alors associés.
    « Ce que l'assurance maladie doit » ne se montre PAS : son écran attend un premier import réel du facturé
    (`DU_CONTRE_PAYE_PREVU` baissé, DU-Q1).
 4. **L'alerte du chiffre d'affaires** (Vue d'ensemble, la ligne en tête) : en janvier, elle reste « en attente » (voir 0) ; la
    lire et dire qu'elle ne compare jamais un trimestre dont un encaissement manque. Une séance tenue AVANT le 31 décembre la
-   voit dite sur le 3ᵉ trimestre : le cumul depuis le 1ᵉʳ janvier en hausse (+19,1 %), le trimestre seul en baisse (−2,0 %),
-   les douze mois glissants « ne se comparent pas » (le relevé d'octobre à décembre 2024 manque) ; des mots neutres, jamais un
-   conseil, et « Vue avec le client » (DEMO2-Q2).
+   voit dite sur le 3ᵉ trimestre : le trimestre seul se compare (−2,0 %, aucun seuil de 5 % atteint) ; le cumul depuis le
+   1ᵉʳ janvier et les douze mois glissants « ne se comparent pas » — les mois reçus sont ceux des relevés CONTRÔLÉS (COTISR-Q2),
+   et l'année 2025 tirée a importé mars deux fois et pas juin (le relevé d'octobre à décembre 2024 manque aussi aux douze
+   mois) ; des mots neutres, jamais un conseil, et « Vue avec le client » (DEMO2-Q2). Le « +19,1 % » d'hier ne se voit plus
+   (question DEMO4-Q2).
 
 ## 3. L'envoi vers le logiciel de l'expert-comptable (quatre minutes)
 
 1. **Clôture**, exercice **2025** : validé (« 2035 validée le … : elle est relue telle qu'elle a été validée ») ; la 2035 de
    2025 (recettes AA 58 850,05 €, résultat CP 26 570,27 €), son PDF ; la **Balance** de 2025 redit le 706000 au centime. Dire :
-   « l'exercice validé est figé en base, son empreinte se vérifie ». Ne PAS cliquer « 🔒 Clôturer l'exercice » : c'est un
-   autre geste (la purge du texte lu des bordereaux et la fin des réclamations), irréversible, que le script ne joue pas.
+   « l'exercice validé est figé en base, son empreinte se vérifie ». 2025 est aussi **clôturé** (le badge « exercice
+   clôturé », DEMO2-Q9 (A)) : le script a joué le geste de l'écran, et la Clôture n'offre plus « 🔒 Clôturer l'exercice »,
+   irréversible, mais « ↻ Rattraper la purge » (la purge du texte lu des pièces de vente validées depuis la clôture : il n'y
+   en a aucune) — inutile de le cliquer. Dire : « valider fige les comptes ; clôturer met fin aux réclamations et purge ce qui
+   n'a plus à être gardé ».
 2. **Écritures**, exercice 2025 : télécharger le **FEC** (415 lignes, 188 écritures), puis l'**export vers un logiciel
    comptable**, profil ACD (le FEC remis en forme, Windows-1252, et les justificatifs en ZIP sous leur référence). Dire :
    « l'expert-comptable importe ce fichier ; rien ne change au FEC ».
 3. **Clôture**, exercice **2026**, carte « Avant de valider » : les préalables, dits avant le clic — les mouvements à traiter
    (ceux de décembre compris), les deux pièces à valider, les six PDF déposés s'ils sont encore sans date, les écarts entre la
    2035 et les écritures, les dotations à écrire ; puis « À lire avant de valider » (le doublon, le 512 contre le relevé du
-   31/12, l'échéance d'emprunt de décembre). L'estimation des cotisations de 2026 n'y est pas : la profession reste « à
-   choisir » et le début d'activité n'est pas saisi (DEMO2-Q3). Dire : « on sait toujours ce qui retient ».
+   31/12, l'échéance d'emprunt de décembre). Dire : « on sait toujours ce qui retient ». Plus bas, **l'estimation des
+   cotisations de 2026** (DEMO2-Q3 (A) : le script a posé le début d'activité, le 01/03/2019, et le volet social, auxiliaire
+   médical) : « Cotisations Urssaf estimées sur les revenus 2026 », assiette 33 595 € (revenu brut social 45 399 € moins
+   l'abattement de 26 %), **3 803 €** à la charge du praticien, puis la retraite de la **CARPIMKO**, **7 778 €** (chiffres du
+   banc au 14/01/2027, sur l'année tenue au 30 novembre). La ligne « Contribution de 3,25 % » (109 €) vient de ce que les
+   honoraires conventionnés saisis sont 90 % des recettes : le dire, ou ne pas s'y arrêter (question DEMO4-Q1). Dire : « une
+   estimation, comme le simulateur de l'Urssaf ; seul l'avis de l'organisme chiffre ».
 
 ## 4. L'espace du praticien, sur téléphone (trois minutes)
 
@@ -133,6 +145,8 @@ Se connecter sur le téléphone avec l'accès client de démonstration (créé l
 telles que `demonstration.sql` les écrit (le levier `banc-demonstration` du faux Supabase, servi par
 `outils/demonstration/versLeBanc.mjs` depuis une réplique où le script est collé), la date figée au 14/01/2027 : 24 étapes, des
 parties 1 à 4, chacune vérifiée (l'attente de l'étape, les écritures parties, les messages bruts, les débordements) à 1 440,
-1 280, 1 024 et 390 px ; la 2035 validée confrontée à la Balance, le FEC de 2025 compté (415 lignes, 188 écritures). Le banc
+1 280, 1 024 et 390 px ; la 2035 validée confrontée à la Balance, le FEC de 2025 compté (415 lignes, 188 écritures). Depuis
+le 02/12/2026 au soir (DEMO2-Q1, Q3, Q5, Q9) : les quatre crédits de l'assurance maladie associés un à un, mutuelle comprise ;
+2025 dit clôturé, sans « Clôturer l'exercice » ; l'estimation de 2026 attendue dans la Clôture. Le banc
 ne joue pas la lecture des six PDF (sa lecture fictive ne lit que ses propres pièces : déposés, ils arrivent sans date), ni
 l'effet, côté praticien, de ce que le cabinet a fait (deux espaces, deux pages).

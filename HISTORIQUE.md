@@ -57356,3 +57356,20 @@ dernier mois des colonnes, hors de sa carte sur téléphone (calée sur son bord
 retard ne se dit pas dans la Vue d'ensemble, l'alerte reste « en attente » en janvier tant qu'un crédit de novembre ou décembre est à
 classer, chaque onglet s'ouvre sur 2027, le crédit CPAM du 12/12 ne se propose pas (deux parts), « Associer cette pièce » est au pied
 du panneau. Réécrit. Questions DEMO2-Q1 à Q7.
+### 02/12/2026 — DEMO2-Q1, Q3, Q5 ET Q9 : LE DOSSIER DE DÉMONSTRATION REGÉNÉRÉ
+
+(Agent architecte ; trois copies de `replique_277`, supprimées ; rien en production : le cabinet colle le script dans la seconde
+quinzaine de décembre.) Quatre réponses (A) écrites dans `script.mts`. Q1 : chaque pièce porte un nom fictif qui dit ce qu'elle
+est (« facture-<fournisseur>-<date>.pdf », « photo-ticket-… » pour le doublon) et une clé de stockage à elle, à la forme de
+PATIENT-Q2, tirée de son identifiant (`piece-N.pdf` se partageait entre 2025 et 2026) ; toujours aucun fichier. Q3 : le début
+d'activité (01/03/2019, ACRE « non ») par `enregistrer_parametres_des_cotisations`, le volet social de 2026 (auxiliaire médical,
+honoraires conventionnés à 90 % des recettes au 30 novembre) : la Clôture de 2026 montre l'Urssaf (3 803 €) et la CARPIMKO
+(7 778 €). Q5 : en décembre, la CPAM ne verse que la part obligatoire (2 246,47 €), une « VIR MUTUELLE FICTIVE TIERS PAYANT » la
+complémentaire (68,06 €) quatre jours après la journée ; chaque crédit se propose seul, le solde de fin d'année inchangé. Q9 : 2025
+clôturé par l'insertion de l'écran, après avoir vérifié sur la réplique qu'il n'y a aucun texte lu à purger. Script : 688 gestes,
+644 569 octets, collé en 3 s d'un bloc. Preuve sur une copie neuve : 2035 = instantané (47/47), FEC jugé sans faute par
+`controleur.mjs` (seul l'écart connu BA/BH d'EXPDEMO-Q2 à la confrontation), Balance 706 = AA, 43 PieceRef distinctes,
+sauvegarde et restauration inchangées. Vu en passant : l'alerte au 15/12 ne compare plus que le trimestre (−2,0 %) — le cumul et les
+douze mois attendent le relevé CONTRÔLÉ de juin 2025, que l'année tirée n'a pas (mars importé deux fois), depuis COTISR-Q2 ; le
+« +19,1 % » du déroulé était périmé, réécrit. Banc : `versLeBanc.mjs` emporte quatre tables de plus, `demonstration.mjs` associe
+les quatre crédits, attend « exercice clôturé » et l'estimation ; 0 faute à 1 440 et 390 px. Questions DEMO4-Q1 à Q3.
