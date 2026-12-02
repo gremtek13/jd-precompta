@@ -3,7 +3,7 @@ import { estUneBanque, type BanquesDuDossier } from './banqueDuMouvement'
 import { resteRegleParSaReprise, type PiecesCitees } from './facturesSources'
 import { mouvementJustifieParLeReleve, referenceDuReleve } from './affectationBanque'
 import { nomDuVehicule } from './forfaitKilometrique'
-import { LONGUEUR_DE_L_EMPREINTE_COURTE, referenceDeLaLiquidation, referenceDeLOuvertureEclatee, referenceDuPaiementPersonnel } from './fec'
+import { empreinteCourte, referenceDeLaLiquidation, referenceDeLOuvertureEclatee, referenceDuPaiementPersonnel } from './fec'
 import { exerciceDeLaLigneDInventaire, referenceDeLInventaire } from './pieceDeLInventaire'
 import {
   ECRITURES_LIBRES_ABSENTES, auteurDeLaVersion, indexDesEcrituresLibres, instantDeLaVersion, referenceDeLEcritureLibre,
@@ -334,9 +334,15 @@ export interface RegistreAudit {
 /** Ce que la piste dit d'une pièce à la place du nom de son fichier : son dépôt, au jour de Paris, et son empreinte courte. */
 export function designationDUnePiece(piece: Pick<Piece, 'created_at' | 'storage_hash'>): string {
   const depot = formatDate(dateAParis(piece.created_at))
-  const empreinte = piece.storage_hash?.trim() ?? ''
-  return empreinte === '' ? `Pièce déposée le ${depot}, sans empreinte`
-    : `Pièce déposée le ${depot}, empreinte ${empreinte.slice(0, LONGUEUR_DE_L_EMPREINTE_COURTE)}`
+  const court = empreinteCourte(piece.storage_hash)
+  return court === null ? `Pièce déposée le ${depot}, sans empreinte` : `Pièce déposée le ${depot}, empreinte ${court}`
+}
+
+/** L'empreinte que la colonne « Empreinte SHA-256 » imprime : soixante-quatre chiffres hexadécimaux, sinon rien — une valeur
+ *  d'une autre forme n'est pas un SHA-256, et la colonne ne l'affirme pas (EXPDEMO, relevé sur le dossier de démonstration). */
+export function sha256DeLaPiece(storageHash: string | null | undefined): string | null {
+  const empreinte = (storageHash ?? '').trim()
+  return /^[0-9a-f]{64}$/i.test(empreinte) ? empreinte : null
 }
 
 /** Les comptes de l'écriture de chaque mouvement cité, tels que `libelleDeLEcritureDuReleve` les lit. */
@@ -447,7 +453,7 @@ export function pisteAudit(
       // importé. La colonne reste vide plutôt que de laisser croire à une preuve d'intégrité. Une pièce se désigne par son
       // dépôt et son empreinte courte, jamais par le nom de son fichier (JJ1Q1-Q1).
       pieceFichier: piece ? designationDUnePiece(piece) : releve ? justificatifDuReleve(releve) : null,
-      pieceEmpreinte: piece?.storage_hash ?? null,
+      pieceEmpreinte: sha256DeLaPiece(piece?.storage_hash),
       mouvementDate: mouvement?.date ?? parLaCaisse?.date ?? null,
       mouvementLibelle: mouvement ? libelleDuMouvement(mouvement) : parLaCaisse ? libelleDuPaiementParLaCaisse(parLaCaisse) : null,
       mouvementMontant: mouvement?.montant ?? parLaCaisse?.montant ?? null,
@@ -486,7 +492,7 @@ export function pisteAudit(
       pieceDate: p.date_piece,
       pieceMontantTtc: p.montant_ttc,
       pieceFichier: designationDUnePiece(p),
-      pieceEmpreinte: p.storage_hash,
+      pieceEmpreinte: sha256DeLaPiece(p.storage_hash),
       mouvementDate: null,
       mouvementLibelle: null,
       mouvementMontant: null,
@@ -571,7 +577,7 @@ function ligneDUneVenteFacturee(
     // Une seule transmission ACTIVE par facture (la base le garantit) ; seule une transmission déposée ou acceptée a remis
     // le CII à la plateforme.
     const transmis = justificatifs.transmissions.find((t) => t.facture_id === doc.id && (t.etat === 'depose' || t.etat === 'accepte'))
-    const empreintes = exemplaires.map((p) => p.storage_hash).filter((h): h is string => h != null)
+    const empreintes = exemplaires.map((p) => sha256DeLaPiece(p.storage_hash)).filter((h): h is string => h !== null)
     const preuve = exemplaires.length > 0 ? ` — exemplaire : ${exemplaires.map(designationDUnePiece).join(', ')}`
       : transmis ? ` — CII transmis à ${transmis.hote}` : ''
     return {
@@ -636,7 +642,7 @@ function ligneDeDotation(
     pieceDate: e.date,
     pieceMontantTtc: null,
     pieceFichier: facture ? `${tableau} — facture : ${designationDUnePiece(facture)}` : tableau,
-    pieceEmpreinte: facture?.storage_hash ?? null,
+    pieceEmpreinte: sha256DeLaPiece(facture?.storage_hash),
     mouvementDate: null,
     mouvementLibelle: null,
     mouvementMontant: null,
@@ -748,7 +754,7 @@ function ligneDUneEcritureLibre(
   if (citee === null) return { ...base, pieceDate: libre.date, pieceFichier: etat, manque: ['pièce citée hors du jeu chargé'] }
   return {
     ...base, pieceDate: libre.date, pieceFichier: `${etat} ; pièce citée : ${designationDUnePiece(citee)}`,
-    pieceEmpreinte: citee.storage_hash?.trim() || null,
+    pieceEmpreinte: sha256DeLaPiece(citee.storage_hash),
   }
 }
 

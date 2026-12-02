@@ -57037,3 +57037,18 @@ déclencheurs. **Les essais** : les listes de déclencheurs connaissent les gard
 cite une pièce de son dossier ; `citationsEntreDossiers` dit EN ATTENTE un couple couvert dont la migration manque. Les 189 essais sans
 puis avec 22+23 : mêmes verdicts hors des deux essais des citations (168 justes ; 21 injouables seuls, des deux côtés) ; banc : 21, 22
 et 23 seules JUSTES, la chaîne des dix-neuf JUSTE (inventaire 4 429) ; huit mutations mordent ; leurre : huit essais SÛRS, avec et sans.
+### 02/12/2026 — LA CHAÎNE DE L'EXPERT-COMPTABLE SUR LE DOSSIER DE DÉMONSTRATION : UN CONTRÔLEUR INDÉPENDANT DU FEC
+
+(Agent architecte ; une copie de `replique_277` où la preuve a collé `demonstration.sql`, supprimée ; rien en production.) Ce qu'un
+expert-comptable regardera d'abord en janvier, produit par les fonctions des écrans (`outils/fec/exportDemonstration.mts`, `node
+outils/fec/lancer.mjs demonstration …`) : le FEC 2025 validé à 18 champs (415 lignes, 188 écritures, cinq journaux), à 22 champs
+(le brouillon, FEC22-Q1 « vides »), le FEC 2026 en cours (375 lignes), l'export ACD (54 933 octets) et son archive (23 justificatifs
+servis par un faux stockage), la piste d'audit (415 lignes, débit = crédit = 141 166,08, aucun « ce qui manque ») et le PDF de la
+2035 (aucune case non placée ; les totaux en somme des lignes arrondies : BR 30 946, CP 26 571). Le contrôleur (`outils/fec/controleur.mjs`,
+aucun import de src/, gardé par `controleurDuFec.test.ts` sur le FEC fictif et dix-sept défauts plantés) : article A47 A-1 (en-tête,
+dates, montants, équilibre par écriture et par journal, numérotation continue et chronologique, champs obligatoires, chapitres
+du PCG, caisse jamais créditrice), Windows-1252 strict et PieceRef ↔ archive un pour un ; zéro faute partout. Confronté à la 2035 :
+recettes, BF, BJ, BK, BM, BN, CH, résultat et 512 au relevé du 31/12 (13 382,76) égaux ; seul écart, le 606100 (fournitures non
+stockables au PCG, BH à la notice) rangé en BA (EXPDEMO-Q2). Défaut corrigé : la piste imprimait comme SHA-256 une empreinte qui
+n'en a pas la forme (« demonstration-… ») et la désignait autrement que la PieceRef du FEC ; `empreinteCourte` sert les deux,
+`sha256DeLaPiece` la colonne. Questions : EXPDEMO-Q1 (les empreintes et le SIRET fictifs de la démonstration), EXPDEMO-Q2, EXPDEMO-Q3.

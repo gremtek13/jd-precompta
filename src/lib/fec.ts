@@ -148,10 +148,16 @@ export const LONGUEUR_DE_L_EMPREINTE_COURTE = 8
 export function referenceDUnePiece(piece: Pick<Piece, 'id' | 'date_piece' | 'created_at' | 'storage_hash'>): string {
   const date = piece.date_piece ?? dateAParis(piece.created_at)
   const jour = `${date.slice(0, 4)}${date.slice(5, 7)}${date.slice(8, 10)}`
-  const empreinte = (piece.storage_hash ?? '').trim()
-  const court = /^[0-9a-f]{8}/i.test(empreinte) ? empreinte.slice(0, LONGUEUR_DE_L_EMPREINTE_COURTE)
-    : piece.id.slice(0, LONGUEUR_DE_L_EMPREINTE_COURTE)
-  return `${jour}-${court.toLowerCase()}`
+  const court = empreinteCourte(piece.storage_hash) ?? piece.id.slice(0, LONGUEUR_DE_L_EMPREINTE_COURTE).toLowerCase()
+  return `${jour}-${court}`
+}
+
+/** Les huit premiers caractères de l'empreinte d'une pièce, en minuscules, ou nul quand elle n'en a pas la forme (absente, ou
+ *  qui ne commence pas par huit chiffres hexadécimaux). La PieceRef du FEC et la désignation de la piste d'audit
+ *  (`designationDUnePiece`) les lisent ici, pour désigner la même pièce par les mêmes caractères (EXPDEMO, 02/12/2026). */
+export function empreinteCourte(storageHash: string | null | undefined): string | null {
+  const empreinte = (storageHash ?? '').trim()
+  return /^[0-9a-f]{8}/i.test(empreinte) ? empreinte.slice(0, LONGUEUR_DE_L_EMPREINTE_COURTE).toLowerCase() : null
 }
 
 // Libellé du compte pour la colonne CompteLib — les comptes que l'application tient elle-même (TVA,
