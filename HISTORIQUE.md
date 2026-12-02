@@ -56785,3 +56785,18 @@ modules d'import (relevé cohérent avec novembre, 3 agrégats, six PDF au texte
 suppression, restauration : empreinte et FEC inchangés. Vu : « Générer » sur une pièce validée non payée écrit sa charge seule
 (déséquilibrée) ; le script ne la génère pas. Et la barrière (`tsc -b`) a attrapé un instantané composé sans son
 en-tête (`entete: {}`), que la Clôture aurait dit illisible : corrigé (l'en-tête de l'écran), la preuve le relit désormais. Question au cabinet : DEMO-Q1 (les fichiers des pièces d'avant décembre).
+### 02/12/2026 — LE CONTRÔLE DES GARDIENS : DES SCANNERS ET DES TESTS QUI NE GARDAIENT RIEN
+
+Une chasse par mutations à la main, une à la fois, contre les seuls tests qui leur répondent. Trente scanners de source ont
+reçu leur défaut interdit sous trois formes (canonique, repliée sur plusieurs lignes, déguisée par un alias ou un appel
+indirect). Deux étaient aveugles aux trois : `embarquementsNommes`, réécrit pour lire dans l'export les paires de tables liées
+par deux clés, et `policiesDeMiseAJour`, qui exige désormais que le WITH CHECK d'une policy de mise à jour appelle les
+fonctions de son USING. Neuf en manquaient une et sont réparés, un commit chacun (`maintenantFige`, `datesAffichees`,
+`lecturesPaginees`, `coursesDeLecture`, `verrousEcritures`, `verrousExecution`, `edgeFunctionsEcritures`,
+`lecturesVerifiees`, `edgeFunctionsLectures`), chacun avec son défaut planté, verts sur le code d'aujourd'hui. Restent : les
+évasions par concaténation ou gabarit de `comptesEnDur`, `cabinetEnDur`, `clesSupabase`, `edgeFunctionsRegions` (limite d'un
+scanner de texte) et la forme `if` d'`erreursSupabase`, que rien n'emploie. Soixante mutations des moteurs (2035, FEC, CA3,
+amortissements, estimation, caisse en partie) : deux trous réels de la CA3 fermés par deux tests (`Math.floor` sur les
+centimes d'une charge, le hors taxe déduit du TTC), les autres survivantes équivalentes aux bornes. Les gardes de copie
+virent au rouge dans les deux sens ; une mutation d'`extract-piece` hors de ses bornes copiées survit. Aucun test incapable
+d'échouer, aucun défaut de l'application. Restent à jouer : la caisse depuis #5, l'import du relevé, le montant retenu.
