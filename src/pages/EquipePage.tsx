@@ -50,6 +50,11 @@ export default function EquipePage() {
   // compte que le premier vient de créer et répond une ERREUR sur un membre bien ajouté (même défaut qu'`AccesTab`). La
   // confirmation de l'entrée d'un client passe sous le MÊME verrou.
   const ajoutEnCours = useRef(false)
+  // « Annuler » ou Échap sur la confirmation de l'entrée (FEN-Q1) : son ouvreur, « Créer le compte », était désactivé pendant
+  // l'appel et le focus perdu — la fenêtre ne savait le rendre à personne (le banc des fenêtres, 02/12/2026). On le rend au
+  // bouton, réactivé, une fois la confirmation partie.
+  const boutonCreer = useRef<HTMLButtonElement | null>(null)
+  const rendreLeFocusAuBouton = useRef(false)
 
   const [gestionDossiersDe, setGestionDossiersDe] = useState<CabinetAdmin | null>(null)
 
@@ -88,6 +93,11 @@ export default function EquipePage() {
   }
 
   useEffect(() => { load() }, [monCabinetId])
+  useEffect(() => {
+    if (aConfirmer !== null || !rendreLeFocusAuBouton.current) return
+    rendreLeFocusAuBouton.current = false
+    boutonCreer.current?.focus()
+  }, [aConfirmer])
 
   async function ajouterMembre(e: FormEvent) {
     e.preventDefault()
@@ -312,7 +322,7 @@ export default function EquipePage() {
               <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
                 {/* Pendant la confirmation de l'entrée d'un client (23Q2Q2-Q1), le formulaire attend sa réponse. */}
                 <button type="button" className="btn btn-outline" onClick={() => setAjout(false)} disabled={enregistrement || aConfirmer !== null}>Annuler</button>
-                <button type="submit" className="btn btn-primary" disabled={enregistrement || aConfirmer !== null}>
+                <button ref={boutonCreer} type="submit" className="btn btn-primary" disabled={enregistrement || aConfirmer !== null}>
                   {enregistrement ? 'Création…' : 'Créer le compte'}
                 </button>
               </div>
@@ -330,7 +340,7 @@ export default function EquipePage() {
           <ConfirmationArticle
             titre={confirmation.titre} boutonLabel={confirmation.bouton} occupe={enregistrement} refus={null} erreur={null}
             onConfirmer={() => { void confirmerLEntree() }}
-            onAnnuler={() => setAConfirmer(null)}
+            onAnnuler={() => { rendreLeFocusAuBouton.current = true; setAConfirmer(null) }}
           >
             <p>
               {confirmation.adresse.avant}<strong className="courriel">{confirmation.adresse.adresse}</strong>{confirmation.adresse.apres}

@@ -373,6 +373,25 @@ describe('le régime', () => {
     const saisir = async (libelle: string | RegExp, valeur: string) => { await act(async () => { fireEvent.change(champ(libelle), { target: { value: valeur } }) }) }
     const confirmer = () => bouton('Confirmer le régime') as HTMLButtonElement
 
+    // FEN-Q1 : le bouton qui ouvre le formulaire disparaît avec son clic ; le focus vient au premier champ, et le formulaire tel
+    // qu'il s'ouvre n'est pas une saisie — Échap ferme sans question (le banc des fenêtres, 02/12/2026). Un jour tapé la pose.
+    it('ouvert, le focus sur « À partir du » ; Échap sans rien taper ferme sans question, un jour tapé la pose', async () => {
+      await monter()
+      surfaces.ferme.mockClear()
+      await ouvrirLaConfirmation()
+      expect(document.activeElement).toBe(champ('À partir du'))
+      const question = vi.spyOn(window, 'confirm').mockReturnValue(false)
+      const echap = () => act(() => { fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }) })
+      echap()
+      expect(question).not.toHaveBeenCalled()
+      expect(surfaces.ferme).toHaveBeenCalledTimes(1)
+      await saisir('À partir du', '2027-09-01')
+      echap()
+      expect(question).toHaveBeenCalledTimes(1)
+      expect(surfaces.ferme).toHaveBeenCalledTimes(1)
+      question.mockRestore()
+    })
+
     it('s’ouvre sur le statut de l’onglet TVA — SAUF le jour, que le cabinet saisit', async () => {
       await monter()
       await ouvrirLaConfirmation()

@@ -69,6 +69,7 @@
 // Une ligne de plus dit le compte avant le total.
 import { chromium } from 'playwright-core'
 import { existsSync, readdirSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import {
   BASE_DU_BANC, SECTION_LIBRE, contrePassationFaite, contrePassationOuverte, contrePassationRetiree, ecritureLibrePassee, ecritureLibreRetiree, ecrituresFigeesOuvertes, ecrituresLibresSemees,
   ensembleDeLExerciceClos, exportOuvert, panneauFerme, pieceCiteeFigeeOuverte, reglagesEnregistres, saisieLibreRemplie,
@@ -435,7 +436,7 @@ const VISITES_DES_ECRANS_RECENTS = [
   },
 ]
 
-const VISITES = [
+export const VISITES = [
   // L'onglet TVA sur le seul dossier assujetti tenu en trésorerie : sur le cabinet infirmier, exonéré,
   // il ne montrerait qu'un message, et la vérification ne verrait jamais la déclaration elle-même.
   ...ONGLETS.map((onglet) => ({ dossier: onglet === 'tva' ? 'd7' : 'd1', onglet, nom: onglet })),
@@ -2041,7 +2042,7 @@ const VISITES = [
 // la transmission, les encaissements (sans « Banque », le relevé n'est pas lu et la fenêtre le dit), la déclaration et la
 // contre-passation, l'avoir, l'aperçu. Puis l'accueil et « Mes pièces », pour la barre du bas du téléphone et ses cinq
 // entrées (`nav`). La page ne se recharge pas d'une visite à l'autre : chacune ferme d'abord ce qui est ouvert.
-const VISITES_CLIENT = [
+export const VISITES_CLIENT = [
   { chemin: '#/mes-ventes', nom: 'client/mes-ventes', nav: true },
   // « Mon échéancier » (ligne 51.5, étape C1), ouvert à tout accès : les dates, et les montants des cotisations sous « Banque »
   // (la passe `client-banque`). La barre du bas y gagne son entrée.
@@ -2468,7 +2469,7 @@ const VISITES_CLIENT = [
 // Chaque visite VÉRIFIE ce qu'elle mesure : une liste qui montrerait Marc Petit, ou une page qui monterait ses onglets, fait
 // tomber le banc au lieu d'être mesurée.
 const NOMS_DU_MEMBRE = ['Atelier Bernard Conseil', 'Cabinet infirmier Moreau']
-const VISITES_MEMBRE = [
+export const VISITES_MEMBRE = [
   {
     nom: 'membre/tableau-de-bord', chemin: '#/dossiers', sansAssistant: true,
     apres: async (page) => {
@@ -2506,7 +2507,7 @@ const choisirSeptembre = async (page) => {
   await page.locator('#caisse-mois').selectOption('9')
   await page.getByRole('heading', { name: 'Septembre 2026' }).waitFor({ timeout: 10000 })
 }
-const VISITES_CAISSE_CLIENT = [
+export const VISITES_CAISSE_CLIENT = [
   { chemin: '#/accueil', nom: 'client/caisse-accueil', apres: async (page) => { await page.getByRole('link', { name: /Ma caisse/ }).first().waitFor({ timeout: 10000 }) } },
   // « Mon échéancier » (étape C1) sur le cabinet infirmier, avec « Banque » : ses cotisations et leurs montants, et la carte de
   // l'accueil, sous les sept entrées de la barre du bas (huit avec la sienne).
@@ -2619,7 +2620,7 @@ const VISITES_CAISSE_CLIENT = [
   })),
 ]
 
-const VISITES_BANQUE_CLIENT = [
+export const VISITES_BANQUE_CLIENT = [
   { chemin: '#/ma-banque', nom: 'client/ma-banque', nav: true },
   // « MA TRÉSORERIE À 90 JOURS » (ligne 51.5, étape C8 ; drapeau levé le 15/11/2026, C8-Q1) : la case « Banque » l'ouvre, sur
   // la société affichée ; la projection, ses lignes, et ce qui n'est pas compté. AVANT les visites du dossier basculé, qui
@@ -2819,6 +2820,31 @@ function exercice(annee) {
   }
 }
 
+// La passe d'un contexte : les largeurs des volets choisies, le compte du banc en membre de l'équipe ou en client (fenetres.mjs
+// la reprend, avec les visites ci-dessus, exportées pour lui).
+export async function preparerLaPasse(contexte, options) {
+  await contexte.addInitScript(({ barre, panneau, client, membre }) => {
+  if (barre) localStorage.setItem('jd-precompta-largeur-barre', barre)
+  if (panneau) localStorage.setItem('jd-precompta-largeur-panneau', panneau)
+  // Le compte du banc en « Comptable » du cabinet, assigné à d1 et d7, client de d3 (voir fauxSupabase.ts).
+  if (membre) localStorage.setItem('banc-membre', '1')
+  // Le compte du banc en client, rattaché à l'atelier avec « Ventes » (voir fauxSupabase.ts), qui est la société affichée.
+  if (client === 'client-caisse') {
+    // « Ma caisse » : le seul cabinet infirmier, avec « Caisse » (voir fauxSupabase.ts).
+    localStorage.setItem('banc-client', '1')
+    localStorage.setItem('banc-client-caisse', '1')
+    localStorage.setItem('jd-precompta-dossier-actif', 'd1')
+  } else if (client) {
+    localStorage.setItem('banc-client', '1')
+    localStorage.setItem('banc-client-ventes', client === 'client-banque' ? 'banque' : 'sans-banque')
+    localStorage.setItem('jd-precompta-dossier-actif', 'd7')
+  }
+}, options)
+}
+
+const BASE = BASE_DU_BANC
+// Lancé seul, le banc mesure ; importé (fenetres.mjs), il ne prête que ses visites.
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
 const largeur = Number(process.argv[2] ?? 1440)
 // La passe du client : `client` (la case « Ventes » seule), `client-banque` (et « Banque »), ou `client-caisse` (« Ma caisse »,
 // sur le cabinet infirmier).
@@ -2845,26 +2871,9 @@ const executable = process.env.CHROMIUM ?? (revision
   ? ['chrome-linux', 'chrome-linux64'].map((d) => `${RACINE_NAVIGATEURS}/${revision}/${d}/chrome`).find((f) => existsSync(f))
   : undefined)
 
-const BASE = BASE_DU_BANC
 const navigateur = await chromium.launch({ executablePath: executable })
 const contexte = await navigateur.newContext({ viewport: { width: largeur, height: 900 } })
-await contexte.addInitScript(({ barre, panneau, client, membre }) => {
-  if (barre) localStorage.setItem('jd-precompta-largeur-barre', barre)
-  if (panneau) localStorage.setItem('jd-precompta-largeur-panneau', panneau)
-  // Le compte du banc en « Comptable » du cabinet, assigné à d1 et d7, client de d3 (voir fauxSupabase.ts).
-  if (membre) localStorage.setItem('banc-membre', '1')
-  // Le compte du banc en client, rattaché à l'atelier avec « Ventes » (voir fauxSupabase.ts), qui est la société affichée.
-  if (client === 'client-caisse') {
-    // « Ma caisse » : le seul cabinet infirmier, avec « Caisse » (voir fauxSupabase.ts).
-    localStorage.setItem('banc-client', '1')
-    localStorage.setItem('banc-client-caisse', '1')
-    localStorage.setItem('jd-precompta-dossier-actif', 'd1')
-  } else if (client) {
-    localStorage.setItem('banc-client', '1')
-    localStorage.setItem('banc-client-ventes', client === 'client-banque' ? 'banque' : 'sans-banque')
-    localStorage.setItem('jd-precompta-dossier-actif', 'd7')
-  }
-}, { barre: choisies.barre ?? null, panneau: choisies.panneau ?? null, client: passeClient, membre: passeMembre })
+await preparerLaPasse(contexte, { barre: choisies.barre ?? null, panneau: choisies.panneau ?? null, client: passeClient, membre: passeMembre })
 // Aucune requête hors du serveur local (voir le piège du mandataire dans vitrine.mjs).
 await contexte.route(/^https?:\/\//, (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
 const page = await contexte.newPage()
@@ -2931,3 +2940,4 @@ const etatDuPanneau = panneauOuvert ? 'ouvert'
 console.log(`\n${boutonsRecouverts} bouton(s) de fenêtre superposée recouvert(s), sur ${boutonsSondes} sondés dans ${fenetresSondees} fenêtre(s).`)
 console.log(`\n${total} débordement(s) à ${largeur} px, panneau de droite ${etatDuPanneau}${volets ? ` (largeurs choisies : ${volets})` : ''}${passeClient ? `, passe du client (${passeClient})` : ''}${passeMembre ? ', passe du membre de l’équipe' : ''}${nonJouees ? ` ; ${nonJouees} visite(s) non jouée(s), drapeau baissé` : ''}.`)
 process.exitCode = total > 0 ? 1 : 0
+}

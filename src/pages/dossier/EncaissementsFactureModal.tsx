@@ -53,6 +53,7 @@ import {
 } from '../../lib/caisseDesEncaissements'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
+import { saisieDiffere } from '../../lib/clavierDesFenetres'
 
 // QUI REGARDE (espace client, étape P4a) : le cabinet, qui porte les deux droits (`gere_la_banque` en base) ; ou le client
 // « Ventes », avec ou sans « Banque » sur la société affichée. Les mêmes gestes, par les mêmes fonctions (P2 les lui
@@ -522,12 +523,22 @@ export default function EncaissementsFactureModal(props: Props) {
   const [manques, setManques] = useState<Manque[]>([])
   const [formulaire, setFormulaire] = useState<Formulaire | null>(null)
   const [etape, setEtape] = useState<Etape | null>(null)
+  // Ce que la lecture a PROPOSÉ (la date, le montant, la répartition du reste) et l'étape telle qu'elle s'est ouverte : la saisie
+  // modifiée se juge contre eux, jamais contre le vide — rien n'est perdu tant que rien n'a été tapé (FEN-Q1 : Échap posait la
+  // question dès l'ouverture, le banc des fenêtres, 02/12/2026).
+  const [formulairePropose, setFormulairePropose] = useState<Formulaire | null>(null)
+  const cleEtape = etape === null ? null : `${etape.type}:${etape.encaissementId}`
+  const [etapeOuverte, setEtapeOuverte] = useState<{ cle: string; etape: Etape } | null>(null)
+  // L'état d'un rendu précédent, ajusté pendant le rendu (le motif que React documente) : une étape neuve devient la référence.
+  if (cleEtape !== (etapeOuverte?.cle ?? null)) setEtapeOuverte(etape === null || cleEtape === null ? null : { cle: cleEtape, etape })
+  const formulaireModifie = formulaire !== null && saisieDiffere(formulaire, formulairePropose)
+  const etapeModifiee = etape !== null && etapeOuverte !== null && etapeOuverte.cle === cleEtape && saisieDiffere(etape, etapeOuverte.etape)
   const [enCours, setEnCours] = useState<string | null>(null)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
     enCours: enCours != null,
-    saisieModifiee: formulaire !== null ? "l'encaissement en cours de saisie" : etape !== null ? 'la déclaration ou la contre-passation en cours de saisie' : null,
+    saisieModifiee: formulaireModifie ? "l'encaissement en cours de saisie" : etapeModifiee ? 'la déclaration ou la contre-passation en cours de saisie' : null,
   })
   const [erreur, setErreur] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -545,7 +556,10 @@ export default function EncaissementsFactureModal(props: Props) {
     if (!courante()) return
     setManques(etat.manques)
     setLu(etat.lu)
-    if (vider && etat.formulaire !== undefined) setFormulaire(etat.formulaire)
+    if (vider && etat.formulaire !== undefined) {
+      setFormulaire(etat.formulaire)
+      setFormulairePropose(etat.formulaire)
+    }
   }
 
   // La première lecture. Rien ne la devance : la fenêtre est clée par facture dans l'onglet, et ses gestes attendent
@@ -557,7 +571,10 @@ export default function EncaissementsFactureModal(props: Props) {
       const etat = etatLu(r, dossierId, factureOuverte.id, mouvementImpose)
       setManques(etat.manques)
       setLu(etat.lu)
-      if (etat.formulaire !== undefined) setFormulaire(etat.formulaire)
+      if (etat.formulaire !== undefined) {
+        setFormulaire(etat.formulaire)
+        setFormulairePropose(etat.formulaire)
+      }
       // Imposée par la fiche d'un débit : son étape s'ouvre, une fois, sur ce qui vient d'être lu en entier.
       if (etat.lu && encaissementImpose !== null && debitImpose !== null) setEtape(etapeImposee(etat.lu, encaissementImpose, debitImpose))
     })

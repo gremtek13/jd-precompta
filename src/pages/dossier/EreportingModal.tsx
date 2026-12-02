@@ -1,4 +1,4 @@
-import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
+import { saisieDiffere } from '../../lib/clavierDesFenetres'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { supabase } from '../../lib/supabase'
@@ -166,7 +166,11 @@ export default function EreportingModal({ dossierId, dossier, denomination = nul
   const [message, setMessage] = useState<string | null>(null)
   // UN SEUL verrou pour les trois gestes : relâché après la relecture (voir l'en-tête).
   const verrou = useRef(false)
-  const ereportingAChange = useSaisieModifiee({ formulaireRegime, declaration }, true)
+  // Le formulaire du régime s'ouvre sur ce que le dossier déclare, la déclaration sur deux champs vides : ni l'un ni l'autre n'est
+  // une saisie tant que rien n'y a été tapé (FEN-Q1 : Échap posait la question à la seule ouverture, le banc des fenêtres,
+  // 02/12/2026).
+  const ereportingAChange = (formulaireRegime !== null && saisieDiffere(formulaireRegime, formulaireRegimeDuDossier(dossier)))
+    || saisieDiffere(declaration, { plateforme: '', note: '' })
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
@@ -572,7 +576,9 @@ function SectionRegime({ lu, dossier, aujourdHui, enCours, formulaire, setFormul
           </p>
           <div className="field">
             <label htmlFor="ereporting-depuis">À partir du</label>
-            <input id="ereporting-depuis" type="date" value={formulaire.depuis} disabled={enCours != null} onChange={(e) => changer({ depuis: e.target.value })} />
+            {/* Le bouton qui ouvre ce formulaire disparaît avec son clic : le focus vient au premier champ, sinon il se perdrait hors de
+                la fenêtre (FEN-Q1, le banc des fenêtres). */}
+            <input id="ereporting-depuis" type="date" autoFocus value={formulaire.depuis} disabled={enCours != null} onChange={(e) => changer({ depuis: e.target.value })} />
           </div>
           <div className="field">
             <label htmlFor="ereporting-statut">Statut de TVA</label>
