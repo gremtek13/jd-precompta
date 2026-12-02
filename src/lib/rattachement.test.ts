@@ -220,6 +220,19 @@ describe('paiementsDesPieces', () => {
     expect(paiementsDesPieces([...lignes].reverse(), [], [], []).get('p1')?.map((p) => cleDuPaiement(p))).toEqual(['a', 'b'])
   })
 
+  // Le contrôle des gardiens (02/12/2026) : `rang(a) - rang(b)`, jamais `+` — deux paiements en espèces du même jour se
+  // départagent aussi par leur opération, quel que soit l'ordre de la lecture de la caisse.
+  it('départage deux paiements en espèces du même jour par leur opération, et met le relevé du jour avant eux', () => {
+    const caisse = [
+      { operation_caisse_id: 'k2', piece_id: 'p1', date: '2026-01-15', montant: -10 },
+      { operation_caisse_id: 'k1', piece_id: 'p1', date: '2026-01-15', montant: -20 },
+    ]
+    const releve = [mouvement({ id: 'm', montant: -5, date: '2026-01-15' })]
+    const attendu = ['m', 'caisse:k1', 'caisse:k2']
+    expect(paiementsDesPieces(releve, [], [], caisse).get('p1')?.map((p) => cleDuPaiement(p))).toEqual(attendu)
+    expect(paiementsDesPieces(releve, [], [], [...caisse].reverse()).get('p1')?.map((p) => cleDuPaiement(p))).toEqual(attendu)
+  })
+
   // Une part ne paie que si son mouvement est LU, RAPPROCHÉ et RÉGLÉ EN GROUPE : sinon rien ne la date,
   // et `reglementsGroupesIncoherents` le dit.
   it('écarte une part dont le mouvement manque, n’est plus rapproché ou ne règle pas en groupe', () => {
