@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CabinetBrandingPage from './CabinetBrandingPage'
 import type { Cabinet } from '../lib/types'
+import { ModulesFournis } from '../context/ModulesOuverts'
+import { PHRASE_ILLISIBLE } from '../lib/moduleFerme'
 
 // « ENREGISTRER » LA CHARTE NE SE PROTÉGEAIT QUE PAR UN ÉTAT (09/10/2026).
 //
@@ -192,5 +194,32 @@ describe('CabinetBrandingPage — les bornes du seau public des logos', () => {
     await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
     expect(faux.envois).toEqual([expect.stringMatching(/^cab1\/logo-\d+\.png$/)])
     expect(faux.typesEnvoyes).toEqual(['image/png'])
+  })
+})
+
+// NEUF-Q2 (A), 02/12/2026 : la carte « Modules de votre cabinet », en lecture seule, sur l'état que la coque a lu — aucune
+// lecture de plus (le faux client lève sur toute table autre que `cabinets`, et `cabinets` n'est lue que par la charte).
+describe('CabinetBrandingPage — les modules de votre cabinet (NEUF-Q2)', () => {
+  const page = async (etat: Parameters<typeof ModulesFournis>[0]['etat']) => {
+    await act(async () => { render(<ModulesFournis etat={etat}><CabinetBrandingPage /></ModulesFournis>) })
+  }
+  const carte = () => screen.getByRole('heading', { name: 'Modules de votre cabinet' }).closest('section') as HTMLElement
+
+  it('au socle seul : les huit modules fermés, sans geste dans la carte', async () => {
+    await page({ etat: 'lus', ouverts: [] })
+    expect(carte().textContent).toContain('Aucun des 8 modules n’est ouvert à votre cabinet.')
+    expect(carte().querySelectorAll('[data-module]')).toHaveLength(8)
+    expect(carte().querySelectorAll('button, input, select')).toHaveLength(0)
+  })
+
+  it('tout ouvert : les huit ouverts', async () => {
+    await page({ etat: 'lus', ouverts: ['tenue', 'facturation', 'facture_electronique', 'assurance_maladie', 'espace_client', 'assistant', 'honoraires', 'connexion_bancaire'] })
+    expect(carte().textContent).toContain('Les 8 modules sont ouverts à votre cabinet.')
+  })
+
+  it('illisible : la carte le dit, sans aucun module', async () => {
+    await page({ etat: 'illisibles', ouverts: [], motif: 'refusé' })
+    expect(carte().textContent).toContain(PHRASE_ILLISIBLE)
+    expect(carte().querySelectorAll('[data-module]')).toHaveLength(0)
   })
 })

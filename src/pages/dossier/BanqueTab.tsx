@@ -1,3 +1,4 @@
+import AvisDuModuleFerme from '../../components/AvisDuModuleFerme'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import { useFocusRenduDansLOnglet } from '../../lib/focusApresGeste'
@@ -2118,7 +2119,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       {/* `lectureEnCours` : pendant la lecture de l'onglet — la première comme chaque relecture —, `lignes` et `regles` sont
           vides ou d'avant la dernière écriture. Un import y dédoublonnerait contre rien : la sœur de la lecture tronquée. */}
       {/* La connexion bancaire, sous son module (conception 56, OPT3) ; l'import par fichier reste au socle. */}
-      {estOuvert('connexion_bancaire', modulesOuverts) && <ConnexionBancaireCard
+      {estOuvert('connexion_bancaire', modulesOuverts) ? <ConnexionBancaireCard
         dossierId={dossierId}
         lignes={lignes}
         regles={regles}
@@ -2127,7 +2128,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         frontiere={frontiere}
         lectureDesComptes={lectureDesComptesDuReleve}
         onImported={load}
-      />}
+      /> : <AvisDuModuleFerme quoi="La connexion bancaire, qui importe le relevé depuis la banque," module="connexion_bancaire" cadre="dossier" />}
 
       <ImportCsv
         dossierId={dossierId}
@@ -2910,6 +2911,11 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       {/* Ce que l'assurance maladie doit (BOR5) : le facturé confronté au payé, estimé, en lecture seule, au cabinet seul, sous son
           drapeau baissé et le même module ; il ne compte dans aucun moteur. */}
       {estOuvert('assurance_maladie', modulesOuverts) && <DuContrePaye espace="cabinet" dossierId={dossierId} />}
+      {/* Fermées par leur module, les sections de l'assurance maladie le disent une fois, là seulement où le code NAF les offrirait
+          (la règle de lib/sectionAssuranceMaladie.ts, sans les imports, qu'un module fermé ne lit pas ; NEUF-Q2 (A)). */}
+      {!estOuvert('assurance_maladie', modulesOuverts) && sectionAssuranceMaladie(codeNaf, 'inconnu').offerte && (
+        <AvisDuModuleFerme quoi="L’import des paiements de l’assurance maladie" module="assurance_maladie" cadre="dossier" />
+      )}
     </div>
   )
 }

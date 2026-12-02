@@ -32,10 +32,11 @@ import AssistantDossier, { BoutonAssistant } from './dossier/AssistantDossier'
 import DossierParcours, { type DossierTab } from '../components/DossierParcours'
 import { CAISSE_EXPORTEE } from '../lib/caisse'
 import { INVENTAIRE_EXPORTE } from '../lib/inventaire'
-import { ongletsValides } from '../lib/ongletsDossier'
+import { libelleDeLOnglet, ongletsValides } from '../lib/ongletsDossier'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { ModulesDuDossier } from '../context/ModulesDuDossier'
-import { estOuvert, MOTS_DU_REFUS, TOUS_LES_MODULES } from '../lib/modulesDuCabinet'
+import { estOuvert, MODULE_DE_L_ONGLET, MOTS_DU_REFUS, TOUS_LES_MODULES } from '../lib/modulesDuCabinet'
+import AvisDuModuleFerme from '../components/AvisDuModuleFerme'
 import AnneeTabs, { type ValeurAnnee } from '../components/AnneeTabs'
 import { AnneeProvider, useAnnee } from '../context/AnneeContext'
 import { ExercicesValidesProvider } from '../context/ExercicesValidesContext'
@@ -98,6 +99,8 @@ function PageDuDossier() {
   const tab: DossierTab = (modulesEnLecture ? ongletsConnus : ongletsOffertsIci).includes(tabParam as DossierTab) ? (tabParam as DossierTab) : 'checklist'
   const ongletFerme = !modulesEnLecture && tabParam !== undefined && !ongletsOffertsIci.includes(tabParam as DossierTab)
     && ongletsConnus.includes(tabParam as DossierTab)
+  // Le module de l'onglet fermé, que la page nomme (NEUF-Q2 (A)) ; le socle quand rien n'est fermé.
+  const moduleDeLOngletFerme = ongletFerme ? MODULE_DE_L_ONGLET[tabParam as DossierTab] : 'socle'
   // Le dossier lu, AVEC l'identifiant pour lequel il l'a été — et de même pour les années. Cette page
   // ne se remonte pas quand la barre latérale mène d'un dossier à l'autre (même route, autre :id) :
   // un état gardé seul désignerait encore l'ANCIEN dossier jusqu'à la fin de la lecture du nouveau,
@@ -487,7 +490,11 @@ function PageDuDossier() {
             />
 
             {modules.etat === 'illisibles' && <p className="error-text" role="status">{MOTS_DU_REFUS.optionsDuDossierIllisibles}</p>}
-            {ongletFerme && <p className="error-text" role="status">{MOTS_DU_REFUS.ecranDuDossier}</p>}
+            {/* L'onglet de l'adresse, fermé par son module : nommé, avec qui l'ouvre (NEUF-Q2 (A)). Les options illisibles : la
+                phrase le dit sans le prétendre fermé (lib/moduleFerme.ts). */}
+            {moduleDeLOngletFerme !== 'socle' && (
+              <AvisDuModuleFerme quoi={`L’onglet « ${libelleDeLOnglet(tabParam as DossierTab)} »`} module={moduleDeLOngletFerme} cadre="dossier" />
+            )}
             {tab === 'checklist' && modele && <ChecklistTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} periodiciteTva={dossier?.tva_periodicite ?? 'trimestrielle'} statutTva={dossier?.statut_tva ?? null} modele={modele} ventesParLesFactures={dossier?.ventes_par_les_factures === true} codeNaf={dossier ? dossier.code_naf : undefined} onNavigate={allerA} />}
             {tab === 'pieces' && (
               <PiecesTab

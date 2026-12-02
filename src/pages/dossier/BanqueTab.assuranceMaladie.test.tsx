@@ -10,6 +10,8 @@ import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 import { A_EGALITE_DIT, RESTE_CLASSABLE } from '../../lib/associationsAssuranceMaladieVue'
 import { MUET } from '../../lib/rapprochementAssuranceMaladie'
+import { ModulesFournis, type EtatDesModules } from '../../context/ModulesOuverts'
+import { phraseDuModuleFerme, phraseDuModuleIllisible } from '../../lib/moduleFerme'
 
 // L'ASSOCIATION DES PAIEMENTS DE L'ASSURANCE MALADIE AUX CRÉDITS DU RELEVÉ, DANS L'ONGLET BANQUE (conception 53, NOE5b). Les
 // deux drapeaux — NOE3 et NOE5 — joués par des accesseurs : baissés, rien n'est lu ni monté ; levés, la fiche d'un crédit
@@ -144,15 +146,16 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); drapeaux.paiements = false; d
 const TRESORERIE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }
 
 // Le code NAF lu par la page, dans une boîte : `undefined` (pas lu) ne doit pas prendre la valeur par défaut.
-function rendre(naf: { lu: string | null | undefined } = { lu: '86.90D' }) {
-  return render(
+function rendre(naf: { lu: string | null | undefined } = { lu: '86.90D' }, modules?: EtatDesModules) {
+  const onglet = (
     <FournisseurPanneauDroit>
       <ContexteDossier annee="toutes" valides={[]}>
         <BanqueTab dossierId={D} modele={TRESORERIE} assujettiTva={false} ventesParLesFactures={false} statutTva="exonere" codeNaf={naf.lu} />
       </ContexteDossier>
       <EmplacementPanneauDroit />
-    </FournisseurPanneauDroit>,
+    </FournisseurPanneauDroit>
   )
+  return render(modules ? <ModulesFournis etat={modules}>{onglet}</ModulesFournis> : onglet)
 }
 
 const volet = () => screen.getByRole('complementary', { name: 'Panneau contextuel' })
@@ -309,5 +312,35 @@ describe('l’association des paiements de l’assurance maladie, dans l’ongle
     await ouvrir('VIR CPAM 0012345678260303')
     await waitFor(() => expect(sans(volet().textContent)).toContain('Associé au paiement de l’assurance maladie'))
     expect(within(volet()).queryByRole('button', { name: 'Choisir cette catégorie' })).toBeNull()
+  })
+})
+
+// NEUF-Q2 (A), 02/12/2026 : au socle seul, les sections de l'assurance maladie et la connexion bancaire ne se montent pas ; à leur
+// place, leur module nommé et qui l'ouvre — l'assurance maladie une fois, là seulement où le code NAF l'offrirait. Illisibles, les
+// options ne les font jamais dire fermés.
+describe('l’onglet Banque au socle seul (NEUF-Q2)', () => {
+  const AM = phraseDuModuleFerme('L’import des paiements de l’assurance maladie', 'assurance_maladie', 'dossier')
+  const CB = phraseDuModuleFerme('La connexion bancaire, qui importe le relevé depuis la banque,', 'connexion_bancaire', 'dossier')
+  it('un dossier de santé : les deux avis, aucune section', async () => {
+    rendre({ lu: '86.90D' }, { etat: 'lus', ouverts: [] })
+    expect(await screen.findByText(AM)).toBeTruthy()
+    expect(screen.getAllByText(AM)).toHaveLength(1)
+    expect(screen.getByText(CB)).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: /Paiements? de l’assurance maladie/ })).toBeNull()
+  })
+  it('hors de la santé : la connexion bancaire seule', async () => {
+    rendre({ lu: '69.20Z' }, { etat: 'lus', ouverts: [] })
+    expect(await screen.findByText(CB)).toBeTruthy()
+    expect(screen.queryByText(AM)).toBeNull()
+  })
+  it('illisibles : la phrase de l’illisible, jamais « pas ouvert »', async () => {
+    rendre({ lu: '86.90D' }, { etat: 'illisibles', ouverts: [], motif: 'refusé' })
+    expect(await screen.findByText(phraseDuModuleIllisible('L’import des paiements de l’assurance maladie', 'assurance_maladie', 'dossier'))).toBeTruthy()
+    expect(screen.queryByText(/n’est pas ouvert au cabinet de ce dossier/)).toBeNull()
+  })
+  it('tout ouvert : aucun avis', async () => {
+    rendre({ lu: '86.90D' }, { etat: 'lus', ouverts: ['assurance_maladie', 'connexion_bancaire'] })
+    await ouvrir('VIR CPAM 0012345678260303')
+    expect(screen.queryByText(/appartient au module/)).toBeNull()
   })
 })

@@ -1,3 +1,4 @@
+import AvisDuModuleFerme from '../../components/AvisDuModuleFerme'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
 import { COMPTES_BANCAIRES_PREVUS } from '../../lib/comptesBancaires'
@@ -1395,7 +1396,7 @@ export default function EcrituresTab({
       {/* Les écritures de l'expert-comptable (EL5) : derrière le drapeau de leur migration, rien ne se monte ni ne se lit avant.
           L'écriture libre est de la tenue (OPT-Q4 (A)) : la section ne se monte que sous son module ; fermé, les écritures déjà
           passées restent lues, comptées et exportées (OPT-Q2 (A)), et la base refuse d'en passer d'autres (OPT6). */}
-      {ECRITURES_LIBRES_PREVUES && estOuvert('tenue', modulesOuverts) && (
+      {ECRITURES_LIBRES_PREVUES && estOuvert('tenue', modulesOuverts) ? (
         <EcrituresLibresSection
           dossierId={dossierId}
           annee={anneeFilter}
@@ -1410,6 +1411,9 @@ export default function EcrituresTab({
           relire={load}
           reglagesDeLa2035={{ assujettiTva, periodiciteTva, modele, ventesParLesFactures }}
         />
+      ) : ECRITURES_LIBRES_PREVUES && (
+        // Fermée par son module : la section le dit, avec qui l'ouvre (NEUF-Q2 (A)).
+        <AvisDuModuleFerme quoi="L’écriture libre de l’expert-comptable" module="tenue" cadre="dossier" />
       )}
 
       {/* L'ouverture de la banque éclatée entre les comptes bancaires (MCB5, sixième partie) : derrière son drapeau. */}

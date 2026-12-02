@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TvaTab from './TvaTab'
 import { ModulesFournis } from '../../context/ModulesOuverts'
-import { MOTS_DU_REFUS, type ModuleOptionnel } from '../../lib/modulesDuCabinet'
+import { type ModuleOptionnel } from '../../lib/modulesDuCabinet'
+import { phraseDuModuleFerme } from '../../lib/moduleFerme'
 import type {
   ANouveau, ArticleExoneration, Categorie, DeclarationTva, LigneBancaire, ModeComptable, PeriodiciteTva, Piece, ReglementGroupe,
   StatutTva, VentilationBancaire,
@@ -1436,20 +1437,25 @@ describe('TvaTab — sous les modules du cabinet du dossier (OPT3-Q2)', () => {
   it('au socle seul, un dossier exonéré : l’obligation de facture électronique se dit, l’e-reporting ne s’offre pas', async () => {
     await afficher({ assujetti: false, statut: 'exonere', article: 'cgi_261_4_1', modules: [] })
     expect(titres()).toContain('Facturation électronique')
-    expect(titres()).not.toContain('E-reporting')
+    // NEUF-Q2 (A) : la carte de l'e-reporting ne s'offre pas ; à sa place, son module nommé et qui l'ouvre.
+    expect(screen.getByText(phraseDuModuleFerme('La déclaration d’e-reporting', 'facture_electronique', 'dossier'))).toBeTruthy()
+    // Rien de la carte n'est lu : ses régimes restent hors de portée.
+    expect(faux.tablesLues).not.toContain('regimes_ereporting')
   })
 
   it('au socle seul, un redevable : la CA3 ne s’offre pas (la tenue), l’obligation se dit, l’e-reporting non', async () => {
     render(<Hote modules={[]} />)
     await act(async () => {})
-    expect(screen.getByText(/La préparation de la CA3 appartient au module/).textContent).toContain(MOTS_DU_REFUS.ecranDuDossier)
+    // NEUF-Q2 (A) : le module nommé, et qui l'ouvre.
+    expect(screen.getByText(phraseDuModuleFerme('La préparation de la CA3', 'tenue', 'dossier'))).toBeTruthy()
     expect(titres()).toContain('Facturation électronique')
-    expect(titres()).not.toContain('E-reporting')
+    expect(screen.getByText(phraseDuModuleFerme('La déclaration d’e-reporting', 'facture_electronique', 'dossier'))).toBeTruthy()
   })
 
   it('le module « Facture électronique » ouvert : les deux cartes', async () => {
     await afficher({ assujetti: false, statut: 'exonere', article: 'cgi_261_4_1', modules: ['facture_electronique'] })
     expect(titres()).toContain('Facturation électronique')
     expect(titres()).toContain('E-reporting')
+    expect(screen.queryByText(/n’est pas ouvert au cabinet de ce dossier/)).toBeNull()
   })
 })
