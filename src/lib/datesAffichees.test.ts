@@ -30,6 +30,18 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
       + "ClientHome, DossiersList) et rend « il y a 3 h » — un instant, dont le jour dépend "
       + 'légitimement du fuseau de qui le regarde.',
   },
+  'src/lib/avantLaSuppression.ts': {
+    nombre: 1,
+    raison:
+      "`HEURE_A_PARIS.format(new Date(instant))` rend l'HEURE d'un horodatage (la date d'une sauvegarde gardée), par un "
+      + "formateur réglé sur Europe/Paris : un instant, lu au fuseau du cabinet, jamais une date civile.",
+  },
+  'src/lib/etatDesEcrituresLibres.ts': {
+    nombre: 1,
+    raison:
+      "Le même `HEURE_A_PARIS.format(new Date(instant))` : l'heure de l'horodatage qui date l'état des écritures "
+      + 'libres, lue à Paris par un formateur réglé sur ce fuseau ; jamais une colonne `date`.',
+  },
   'src/pages/RestaurationCard.tsx': {
     nombre: 1,
     raison:
@@ -83,12 +95,24 @@ function sansCommentaires(source: string): string {
     .join('\n')
 }
 
+// Contrôle des gardiens du 02/12/2026 : la même faute passait par un NOM (`const d = new Date(v)` puis
+// `d.toLocaleDateString()`) et par `Intl.DateTimeFormat(…).format(new Date(v))`. Le nom se suit dans le fichier qui
+// le déclare ; le formateur d'`Intl` se lit comme `toLocaleDateString`.
+const DATE_NOMMEE = /\b(?:const|let|var)\s+(\w+)\s*(?::\s*Date\s*)?=\s*new\s+Date\s*\(\s*[^)\s]/g
+const FORMAT_INTL_SUR_VALEUR = /\.\s*format\s*\(\s*new\s+Date\s*\(\s*[^)\s]/g
+
+function compterLesSites(source: string): number {
+  const texte = sansCommentaires(source)
+  let nombre = (texte.match(FORMATAGE_SUR_VALEUR) ?? []).length + (texte.match(FORMAT_INTL_SUR_VALEUR) ?? []).length
+  for (const nom of new Set([...texte.matchAll(DATE_NOMMEE)].map((m) => m[1]))) {
+    nombre += (texte.match(new RegExp(`\\b${nom}\\s*\\.\\s*toLocale(?:Date)?String\\s*\\(`, 'g')) ?? []).length
+  }
+  return nombre
+}
+
 export function sitesFautifs(fichiers: { chemin: string; source: string }[]): { chemin: string; nombre: number }[] {
   return fichiers
-    .map(({ chemin, source }) => ({
-      chemin,
-      nombre: (sansCommentaires(source).match(FORMATAGE_SUR_VALEUR) ?? []).length,
-    }))
+    .map(({ chemin, source }) => ({ chemin, nombre: compterLesSites(source) }))
     .filter((f) => f.nombre > 0)
 }
 
@@ -128,8 +152,11 @@ describe('une date civile ne passe jamais par `new Date` pour être affichée', 
         source: 'const g = (v: string) =>\n  new Date(\n    v,\n  ).toLocaleDateString(\n    "fr-FR",\n  )',
       },
       { chemin: 'faux/c.ts', source: "const h = (v: string) => new Date(v).toLocaleString('fr-FR')" },
+      { chemin: 'faux/h.ts', source: "function k(v: string) { const d = new Date(v); return d.toLocaleDateString('fr-FR') }" },
+      { chemin: 'faux/i.ts', source: "const FMT = new Intl.DateTimeFormat('fr-FR')\nconst m = (v: string) => FMT.format(new Date(v))" },
     ]
-    expect(sitesFautifs(replante).map((f) => f.chemin)).toEqual(['faux/a.ts', 'faux/b.tsx', 'faux/c.ts'])
+    expect(sitesFautifs(replante).map((f) => f.chemin))
+      .toEqual(['faux/a.ts', 'faux/b.tsx', 'faux/c.ts', 'faux/h.ts', 'faux/i.ts'])
   })
 
   it('ne crie pas au loup sur ce qui est légitime', () => {
