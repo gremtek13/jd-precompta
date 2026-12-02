@@ -56832,3 +56832,9 @@ négatif dans FactureFormModal, le brouillon restant enregistrable. **MADELIN-Q1
 sur Légifrance (version du 11/03/2023, en vigueur au 02/12/2026), mais la Vue d'ensemble ne calcule aucune 2035 (`pointsDeLaChecklist`
 n'en reçoit pas) : le point demande ce câblage, laissé à une mission à part (MADELIN-Q2).
 
+
+**ET LA FORMATION DE D12 PORTAIT TROIS GESTES.** Déplacées à d12, `jd2` et `jd3` faisaient trois gestes au journal de `pb3` :
+`pieces-basculees/declaree` expirait à 1 440 et 390 px, sa phrase (« 2 gestes … sont restés » dans un autre dossier, une situation que
+SECU4-Q2 rend impossible) ne venant plus. Les deux lignes sont RETIRÉES ; la visite attend la phrase de la déclaration. Banc rejoué :
+`pieces-basculees` (3 visites) et `sauvegarde` (2) à 1 440 et 390 px, 0 faute ; la passe cabinet entière à 1 440 px, 4 fautes, toutes d'un
+drapeau baissé (`cloture/saisies-*`, `noemie/du-contre-paye`), 0 sous `BANC_DRAPEAUX=SAISIES_2035_EXPORTEES,DU_CONTRE_PAYE_PREVU`.
