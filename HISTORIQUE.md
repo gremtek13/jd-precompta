@@ -57098,7 +57098,7 @@ le motif de la retenue des mentions) et le logo que le stockage refuse dans l'ap
 une copie de `replique_277`, supprimée ; rien en production.) **EXPDEMO-Q3 (A)** : une pièce sans empreinte de la forme d'un SHA-256
 (`sha256DeLaPiece` nul) se dit « Pièce déposée le …, sans empreinte, référence <PieceRef> », tirée par `referenceDUnePiece`, la
 fonction même du FEC ; l'état des écritures libres n'imprime plus le `storage_hash` brut (la même règle) ; la lecture des exemplaires
-lit `date_piece`. **La démonstration** : « demonstration-0000000000NN » n'ayant pas la forme d'une empreinte, la PieceRef retombait
+lit `date_piece` ; l'empreinte de la piste au banc de charge relevée de nouveau (la mention retirée, celle d'avant revient). **La démonstration** : « demonstration-0000000000NN » n'ayant pas la forme d'une empreinte, la PieceRef retombait
 sur le début de l'identifiant, `de300000` pour toutes — la pièce du 02/08/2026 et son doublon probable (à valider) se confondaient.
 Défaut du JEU, pas de l'application : un dossier réel a des identifiants tirés au hasard et des SHA-256 entiers, et l'export ACD
 écarte déjà deux pièces sous une même référence. `script.mts` pose le SHA-256 d'un texte fixe propre à chaque pièce et à la balance
