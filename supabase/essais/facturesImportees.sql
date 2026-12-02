@@ -327,11 +327,13 @@ begin
         -- Celle des mentions à la validation (JJ-Q4, en production depuis le 08/11/2026) entre la garde d'hier et celle des
         -- reprises ; avec la numérotation qui continue (A9a, préparée), son déclencheur après la marque d'acompte ; avec
         -- celle des montants et des taux (FACT2-Q1 et Q2, préparée, `montants_et_taux_a_la_validation`), la sienne après
-        -- celle des mentions — attendue si sa fonction est en base, refusée sinon.
+        -- celle des mentions — attendue si sa fonction est en base, refusée sinon ; de même celle du total et de la chronologie
+        -- (FACT2-Q3 et Q4, préparée, `signe_et_chronologie_a_la_validation`), avant la source de la vente.
         and (select string_agg(t.tgname, ',' order by t.tgname collate "C") from pg_trigger t
               where t.tgrelid = 'public.factures_emises'::regclass and not t.tgisinternal and (t.tgtype & 2) = 2 and t.tgname <> '_acces_avant_les_gardes')
-            in (select replace(x, 'figees_mentions,', 'figees_mentions,'
-                  || case when to_regprocedure('public.garder_montants_a_la_validation()') is not null then 'factures_emises_figees_montants,' else '' end)
+            in (select replace(replace(x, 'figees_mentions,', 'figees_mentions,'
+                  || case when to_regprocedure('public.garder_montants_a_la_validation()') is not null then 'factures_emises_figees_montants,' else '' end),
+                  'factures_emises_source_de_la_vente', case when to_regprocedure('public.garder_signe_et_chronologie_a_la_validation()') is not null then 'factures_emises_signe_et_chronologie,' else '' end || 'factures_emises_source_de_la_vente')
                   -- avec les citations entre dossiers (CATDOS2-Q1, préparée), la garde de la facture d'origine, la dernière.
                   || case when to_regprocedure('public.garder_citation_entre_dossiers()') is not null then ',factures_emises_tient_sa_citation_facture_origine' else '' end
                   from unnest(array['factures_emises_figees,factures_emises_figees_mentions,factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_source_de_la_vente',

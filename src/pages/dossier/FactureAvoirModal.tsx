@@ -19,6 +19,7 @@ import { ACOMPTES_PREVUS } from '../../lib/devis'
 import {
   refusDeLaDateDEmission, refusDeLaMentionTvaDeLAvoir, statutQueLAvoirFige, type FactureDeLaSerie, type ModeleDeLaSerie,
 } from '../../lib/validationDeLaFacture'
+import { chronologieDuDossierAvantLeClic } from '../../lib/signeEtChronologieALaValidation'
 import { avisDeLAvoir, refusDeLAvoir as refusDeLAvoirAvecAcompte, type AcompteDeLaFacture } from '../../lib/acomptesDesFactures'
 import { estUneFactureReprise } from '../../lib/facturesReprises'
 import {
@@ -264,7 +265,9 @@ export default function FactureAvoirModal(props: Props) {
     type: 'avoir', dateEmission, aujourdhui: aujourdHuiAParis(), factures: facturesDeLaSerie ?? [],
     // Le dossier du cabinet (LM2) numérote dans la série du dossier, même quand le cabinet valide (`serieDeQuiValide`).
     espace: serieDeQuiValide(espace, props.espace === 'cabinet' ? props.mandataire : null), modeles: modelesDeNumerotation,
-  })?.message ?? null
+  // LA CHRONOLOGIE DU DOSSIER (FACT2-Q4), après eux comme dans la base : au client, l'auteur ; muette sur une liste non lue
+  // et tant que sa migration n'est pas en base (lib/signeEtChronologieALaValidation.ts).
+  })?.message ?? chronologieDuDossierAvantLeClic({ espace, dateEmission, factures: facturesDeLaSerie })?.message ?? null
   // LA MENTION DE TVA (rang 16 de la garde, qui précède la date) : celle du statut que l'avoir figera — de sa facture figée, du
   // dossier lu sinon —, sur les mentions telles qu'elles partent. Le dossier pas encore lu, la base la juge (la retenue le dit).
   const refusDeLaMention = refusDeLaMentionTvaDeLAvoir(

@@ -57052,3 +57052,20 @@ recettes, BF, BJ, BK, BM, BN, CH, résultat et 512 au relevé du 31/12 (13 382,7
 stockables au PCG, BH à la notice) rangé en BA (EXPDEMO-Q2). Défaut corrigé : la piste imprimait comme SHA-256 une empreinte qui
 n'en a pas la forme (« demonstration-… ») et la désignait autrement que la PieceRef du FEC ; `empreinteCourte` sert les deux,
 `sha256DeLaPiece` la colonne. Questions : EXPDEMO-Q1 (les empreintes et le SIRET fictifs de la démonstration), EXPDEMO-Q2, EXPDEMO-Q3.
+
+### 02/12/2026 — FACT3 : LE TOTAL ET LA CHRONOLOGIE JUGÉS À LA VALIDATION (FACT2-Q3, FACT2-Q4), ET LA LIMITE DES SCANNERS (GARD-Q1)
+
+(Agent architecte ; rien en production.) **GARD-Q1 (A)** : la limite écrite en tête de `comptesEnDur`, `cabinetEnDur`, `clesSupabase` et
+`edgeFunctionsRegions` (une valeur composée de morceaux leur échappe). **FACT2-Q3 et Q4 (A)**, préparée, PAS appliquée :
+`signe_et_chronologie_a_la_validation` (md5 `4d204d22…`), une fonction et un déclencheur entre la numérotation et la source de la vente,
+indépendante de `montants_et_taux_a_la_validation` : une FACTURE au TTC négatif, pour tout auteur, sous les mots de `refusDuTotalNegatif` ;
+puis, pour un accès « Ventes » qui n'est pas du cabinet (`client_du_dossier` nommé, jamais « quiconque n'est pas le cabinet » : le
+propriétaire et la clé secrète passent), une facture ou un avoir daté d'avant la plus récente VALIDÉE du dossier, toutes séries (les
+reprises et les brouillons hors du compte). Le module `lib/signeEtChronologieALaValidation.ts` redit les refus, confronté au texte ;
+l'écran du client le dit avant le clic, après les deux refus de date, sous `SIGNE_ET_CHRONOLOGIE_PREVUE` baissé. Sur une copie de la
+réplique à 277 (port 54751, supprimée) : `signeEtChronologieALaValidation.sql` 20 verdicts justes, EN ATTENTE sans elle ; sept mutations
+de la fonction sur huit mordent (sans `f.id <> new.id` : équivalente, la ligne n'est pas encore validée) ; 49 essais de la facturation
+identiques sans et avec elle ; le banc, seule (n° 24) puis en chaîne après la 21, retours compris, juste, `rls.sql` 308 invariants, 0 en
+faute, 184/184, la signature rendue. Cinq essais qui comptent les déclencheurs de `factures_emises` l'attendent sous condition.
+Reprise au-dessus de CATDOS3 et EDGE : ces essais attendent ensemble sa garde et celle de la facture d'origine (CATDOS2), justes dans
+les états {rien}, {24}, {22+23}, {21+22+23+24} ; la chaîne entière (…23, 25, 24, 20) juste, `rls.sql` 361 · 1752 · 0 · 228/228.

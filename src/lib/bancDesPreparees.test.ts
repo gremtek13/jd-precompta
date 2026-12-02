@@ -52,11 +52,12 @@ describe('le tableau du banc des migrations préparées', () => {
     }
   })
 
-  it('range e7a parmi les refusées, sous des mots que sa garde dit, et les trois du 02/12/2026 parmi celles à répéter', () => {
+  it('range e7a parmi les refusées, sous des mots que sa garde dit, et les quatre du 02/12/2026 parmi celles à répéter', () => {
     const e7a = tableau.preparees.find((p) => p.fichier === '20261107120000_facture_internationale.sql')
     expect(e7a?.statut).toBe('refusee')
     expect(e7a?.refus_attendu && lire(`supabase/preparees/${e7a.fichier}`).replace(/''/g, "'")).toContain(e7a?.refus_attendu)
-    for (const nom of ['montants_et_taux_a_la_validation', 'citations_dans_leur_dossier', 'citations_entre_dossiers']) {
+    for (const nom of ['montants_et_taux_a_la_validation', 'citations_dans_leur_dossier', 'citations_entre_dossiers',
+      'signe_et_chronologie_a_la_validation']) {
       const p = tableau.preparees.find((x) => x.fichier.endsWith(`_${nom}.sql`))
       expect(p?.statut, nom).toBe('a_repeter')
     }

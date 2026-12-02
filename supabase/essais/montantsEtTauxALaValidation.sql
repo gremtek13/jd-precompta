@@ -142,7 +142,14 @@ begin
         $q$select string_agg(t.tgname::text, ',' order by t.tgname::text collate "C") from pg_trigger t
             where t.tgrelid = 'public.factures_emises'::regclass and not t.tgisinternal
               and (t.tgtype & 1) <> 0 and (t.tgtype & 2) <> 0 and (t.tgtype & 16) <> 0 and t.tgname <> '_acces_avant_les_gardes'$q$,
-        'OK', 'factures_emises_figees,factures_emises_figees_mentions,factures_emises_figees_montants,factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_numerotation,factures_emises_source_de_la_vente', null),
+        -- Avec la garde du total et de la chronologie (FACT2-Q3 et Q4, préparée), la sienne après la numérotation : attendue si sa
+        -- fonction est en base (signeEtChronologieALaValidation.sql la juge).
+        'OK', 'factures_emises_figees,factures_emises_figees_mentions,factures_emises_figees_montants,factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_numerotation,'
+          || case when to_regprocedure('public.garder_signe_et_chronologie_a_la_validation()') is not null then 'factures_emises_signe_et_chronologie,' else '' end
+          || 'factures_emises_source_de_la_vente'
+          -- Avec les citations entre dossiers (CATDOS2-Q1, préparée), la garde de la facture d'origine, la dernière
+          -- (citationsEntreDossiers.sql la juge).
+          || case when to_regprocedure('public.garder_citation_entre_dossiers()') is not null then ',factures_emises_tient_sa_citation_facture_origine' else '' end, null),
 
       -- ══ 1. La ligne taxée d'une franchise ou d'un exonéré (FACT2-Q2) ══════════
       ('10', 'controle', 'une ligne à 20 % d''un dossier en franchise : refusée, sous les mots de l''écran', 'chef',
