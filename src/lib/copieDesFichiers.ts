@@ -391,6 +391,17 @@ export type RappelDeLaCopie =
   | { genre: 'a_jour'; phrase: string }
   | { genre: 'rappel'; phrase: string }
   | { genre: 'illisible'; phrase: string; motif: string }
+  | { genre: 'sans_dossier'; phrase: string }
+
+/**
+ * Ce que l'appelant sait des dossiers du cabinet (NEUF3-Q2 (A), 02/12/2026). `aucun` ne se dit que d'une lecture faite EN
+ * ENTIER, archivés compris, par un compte qui les lit tous (le chef : la RLS ne montre à un membre de l'équipe que les
+ * dossiers qu'on lui assigne) et revenue vide ; une lecture partielle, refusée, pas encore revenue, ou faite par un autre
+ * compte, c'est `inconnus` — et le rappel reste (côté fermé).
+ */
+export type DossiersDuCabinet = 'aucun' | 'au_moins_un' | 'inconnus'
+
+export const PHRASE_SANS_DOSSIER = 'Le cabinet n’a encore aucun dossier : aucune copie des fichiers à faire pour l’instant.'
 
 /** Le même jour, un mois civil plus tard (le 31 janvier → le 28 ou 29 février). */
 export function unMoisApres(jour: string): string {
@@ -406,8 +417,16 @@ export function copieAAttester(lecture: LectureDesCopies | null): CopieEnregistr
   return lecture !== null && lecture.lue && lecture.derniere !== null && lecture.derniere.rangee_le === null ? lecture.derniere : null
 }
 
-/** Ce que le tableau de bord dit ; `aujourdhui` est le jour de Paris (AAAA-MM-JJ). Lecture absente : rien. */
-export function rappelDeLaCopie(lecture: LectureDesCopies | null, aujourdhui: string): RappelDeLaCopie {
+/**
+ * Ce que le tableau de bord dit ; `aujourdhui` est le jour de Paris (AAAA-MM-JJ). Lecture absente : rien. Un cabinet dont les
+ * dossiers sont lus `aucun` n'a rien à copier : le rappel se tait (NEUF3-Q2 (A)) ; sinon il reste.
+ */
+export function rappelDeLaCopie(lecture: LectureDesCopies | null, aujourdhui: string, dossiers: DossiersDuCabinet): RappelDeLaCopie {
+  const rappel = rappelSelonLesCopies(lecture, aujourdhui)
+  return rappel.genre === 'rappel' && dossiers === 'aucun' ? { genre: 'sans_dossier', phrase: PHRASE_SANS_DOSSIER } : rappel
+}
+
+function rappelSelonLesCopies(lecture: LectureDesCopies | null, aujourdhui: string): RappelDeLaCopie {
   if (lecture === null) return { genre: 'rien' }
   if (!lecture.lue) {
     return { genre: 'illisible', phrase: 'La date de la dernière copie des fichiers n’a pas pu être lue.', motif: lecture.motif }

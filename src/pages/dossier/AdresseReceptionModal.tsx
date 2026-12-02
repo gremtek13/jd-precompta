@@ -310,7 +310,7 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
                 <dt>Maille</dt>
                 <dd>{libelleMaille(resume.adresse.forme)}</dd>
                 <dt>Identifiant</dt>
-                <dd>{resume.adresse.identifiant}</dd>
+                <dd><IdentifiantSecable identifiant={resume.adresse.identifiant} /></dd>
                 <dt>Plateforme</dt>
                 <dd>{resume.adresse.plateforme}</dd>
                 <dt>Prise d’effet</dt>
@@ -365,7 +365,7 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
                       <td data-libelle="Version">{i === 0 ? 'Courante' : 'Remplacée'}</td>
                       <td data-libelle="Adresse">
                         <div>
-                          <div className="nom-fichier">{a.identifiant}</div>
+                          <div className="nom-fichier"><IdentifiantSecable identifiant={a.identifiant} /></div>
                           <div className="muted" style={{ fontSize: '0.78rem' }}>{libelleMaille(a.forme)}</div>
                         </div>
                       </td>
@@ -394,6 +394,13 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
 // couvrait le bas d'une carte de 92 % — les boutons de la dernière rangée passaient dessous, vus au banc à 390 pixels.
 // L'enveloppe de la fenêtre. Définie ICI, hors du rendu de la fenêtre : définie dedans, elle serait un composant NOUVEAU à chaque
 // rendu, et chaque frappe démonterait les champs du formulaire (le focus se perdrait à chaque lettre).
+// Un identifiant d'adressage (« SIREN_SIRET », « SIREN_SUFFIXE ») se coupe d'abord après son tiret bas, là où il change de
+// partie : à 390 px, « 987654324_98765432400019 » se coupait avant son dernier chiffre (banc, 02/12/2026).
+function IdentifiantSecable({ identifiant }: { identifiant: string }) {
+  const parties = identifiant.split('_')
+  return <>{parties.map((p, i) => (i < parties.length - 1 ? <span key={i}>{p}_<wbr /></span> : <span key={i}>{p}</span>))}</>
+}
+
 function Habillage({ titre, fermeture, children }: { titre: string; fermeture: FermetureDeLaFenetre; children: ReactNode }) {
   return (
     <div style={overlayStyle}>

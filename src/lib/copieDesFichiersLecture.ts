@@ -3,7 +3,7 @@ import { ORIGINAUX_DES_IMPORTS_PREVUS } from './bornesStockage'
 import {
   cheminDuDossier, compterLesLignes, confronterLeManifeste, inventaireDuDossier, manifesteDeLaCopie, MANIFESTE_AU_PLUS,
   MOTIF_HORS_DU_DOSSIER, NOM_DU_MANIFESTE, relireUnFichier, sha256Hex,
-  type CopieAAttester, type CopieEnregistree, type DocumentDeLaCopie, type DocumentDuCabinetDeLaCopie, type DossierDeLaCopie,
+  type CopieAAttester, type CopieEnregistree, type DocumentDeLaCopie, type DocumentDuCabinetDeLaCopie, type DossierDeLaCopie, type DossiersDuCabinet,
   type FichierACopier, type FichierLu, type LectureDesCopies, type LigneDuManifeste, type OriginalDeLaCopie, type PieceDeLaCopie,
 } from './copieDesFichiers'
 import { lireTout } from './lectureComplete'
@@ -298,6 +298,23 @@ export async function attesterLaCopie(cabinetId: string, copie: CopieAAttester, 
     return { ok: true }
   } catch (e) {
     return { ok: false, message: messageErreur(e, 'la copie n’a pas pu être attestée') }
+  }
+}
+
+/**
+ * Le cabinet a-t-il au moins un dossier (NEUF3-Q2 (A), 02/12/2026) ? Les dossiers du cabinet, archivés compris (aucun filtre
+ * sur `archive`), lus EN ENTIER comme l'inventaire de la copie les lit : `aucun` d'une lecture complète et vide seulement ;
+ * une lecture partielle ou refusée, `inconnus` — sauf si elle a déjà rendu une ligne. La RLS ne montre tous les dossiers du
+ * cabinet qu'à son chef : l'appelant ne la demande que pour lui. Ne lève jamais.
+ */
+export async function lireSiLeCabinetAUnDossier(cabinetId: string): Promise<DossiersDuCabinet> {
+  try {
+    const lecture = await lireTout<{ id: string }>((debut, fin) =>
+      supabase.from('dossiers').select('id', { count: 'exact' }).eq('cabinet_id', cabinetId).order('id').range(debut, fin))
+    if (lecture.lignes.length > 0) return 'au_moins_un'
+    return lecture.complete ? 'aucun' : 'inconnus'
+  } catch {
+    return 'inconnus'
   }
 }
 

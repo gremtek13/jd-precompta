@@ -83,6 +83,8 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
   dossiers (`lib/listeDossiers.ts`), tronquée ou refusée, le dit ; elle ne montre que les dossiers que le cabinet ouvre
   au compte (`lib/dossiersOuverts.ts`, `admin_du_dossier`), jamais un dossier lu par un seul accès client, dont
   l'adresse directe le dit → « LA LISTE D'UN MEMBRE DE L'ÉQUIPE NE MONTRE QUE LES DOSSIERS QUE LE CABINET LUI OUVRE ».
+  Côté cabinet, la barre nomme le cabinet dès que la lecture de sa charte revient, logo ou non ; avant, « JD Precompta » ; le
+  client garde le nom avec le logo seul (`lib/nomDeLaCoque.ts`, NEUF3-Q4 (A)) → « NEUF3-Q2, Q4 ET Q5 ».
 - **Le bouton « Retour »** (`lib/historiqueNavigation.ts`, 16/11/2026) : la coque note les emplacements VISITÉS depuis son
   montage, sous la clé du routeur ; « Retour » fait `navigate(-n)` vers l'entrée d'avant au chemin différent, jamais
   `history.length`, jamais vers `/retour-banque` ; absent quand rien ne précède. Barre du haut du téléphone, tête du

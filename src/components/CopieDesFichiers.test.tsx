@@ -10,6 +10,7 @@ import '../test/ecrans'
 const etat = vi.hoisted(() => ({ prevue: false, estChef: true }))
 const appels = vi.hoisted(() => ({
   copierLesFichiersDuCabinet: vi.fn(), lireLesCopiesDuCabinet: vi.fn(), preparerLaCopie: vi.fn(), attesterLaCopie: vi.fn(),
+  lireSiLeCabinetAUnDossier: vi.fn(),
 }))
 vi.mock('../lib/copieDesFichiers', async (original) => {
   const m = await original<typeof import('../lib/copieDesFichiers')>()
@@ -19,7 +20,8 @@ vi.mock('../lib/copieDesFichiersLecture', () => appels)
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ estChef: etat.estChef, monCabinetId: 'cab-1' }) }))
 
 import CopieDesFichiers, { LIBELLE_COPIER, LIBELLE_MANIFESTE, LIBELLE_MESURER } from './CopieDesFichiers'
-import { PLAFOND_EN_MEMOIRE } from '../lib/copieDesFichiers'
+import { PHRASE_SANS_DOSSIER, PLAFOND_EN_MEMOIRE } from '../lib/copieDesFichiers'
+import { signalerMajDossiers } from '../lib/signalDesDossiers'
 
 const EN_ATTENTE = {
   id: '0b0b0b0b-0000-4000-8000-0000000000aa', faite_le: '2026-11-10T10:00:00Z', nb_fichiers: 3, empreinte_du_manifeste: 'a'.repeat(64),
@@ -31,6 +33,7 @@ beforeEach(() => {
   etat.estChef = true
   for (const f of Object.values(appels)) f.mockReset()
   appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: null, derniereComplete: null })
+  appels.lireSiLeCabinetAUnDossier.mockResolvedValue('au_moins_un')
   appels.preparerLaCopie.mockResolvedValue({ ok: true, preparation: { dossiers: 2, fichiers: 3, octets: 1024 * 1024, tailleInconnue: 0 } })
 })
 
@@ -98,5 +101,63 @@ describe('la carte de la copie des fichiers', () => {
     await act(async () => { fireEvent.change(champ, { target: { files: [fichier] } }) })
     expect(appels.attesterLaCopie).toHaveBeenCalledWith('cab-1', EN_ATTENTE, fichier)
     expect((await screen.findByRole('alert')).textContent).toContain('d’une autre copie')
+  })
+})
+
+// NEUF3-Q2 (A), 02/12/2026 : le premier jour d'un cabinet neuf. Sans AUCUN dossier, archivés compris, lus en entier par le
+// chef, le rappel se tait et « Mesurer » aussi ; partielle, refusée ou pas encore revenue, la lecture ne prouve rien et le
+// rappel reste ; un membre de l'équipe ne voit pas tous les dossiers : rien ne se lit pour lui, le rappel reste.
+describe('la carte de la copie des fichiers d’un cabinet sans dossier (NEUF3-Q2)', () => {
+  const ALERTE = /Aucune copie complète des fichiers des dossiers/
+
+  it('aucun dossier, lus en entier : le rappel se tait, sans pastille ni « Mesurer »', async () => {
+    appels.lireSiLeCabinetAUnDossier.mockResolvedValue('aucun')
+    const { container } = render(<CopieDesFichiers />)
+    expect(await screen.findByText(PHRASE_SANS_DOSSIER)).toBeTruthy()
+    expect(screen.queryByText(ALERTE)).toBeNull()
+    expect(screen.queryByRole('button', { name: LIBELLE_MESURER })).toBeNull()
+    expect(container.querySelector('.check-dot')).toBeNull()
+    expect(container.querySelector('.avis-rib-attente')).toBeNull()
+    expect(appels.lireSiLeCabinetAUnDossier).toHaveBeenCalledWith('cab-1')
+  })
+
+  it('lecture partielle ou refusée (inconnus) : le rappel reste, avec ses gestes', async () => {
+    appels.lireSiLeCabinetAUnDossier.mockResolvedValue('inconnus')
+    render(<CopieDesFichiers />)
+    expect(await screen.findByText(ALERTE)).toBeTruthy()
+    await waitFor(() => expect(appels.lireSiLeCabinetAUnDossier).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText(PHRASE_SANS_DOSSIER)).toBeNull()
+    expect(screen.getByRole('button', { name: LIBELLE_MESURER })).toBeTruthy()
+  })
+
+  it('pas encore revenue : le rappel reste', async () => {
+    appels.lireSiLeCabinetAUnDossier.mockReturnValue(new Promise(() => {}))
+    render(<CopieDesFichiers />)
+    expect(await screen.findByText(ALERTE)).toBeTruthy()
+    expect(screen.queryByText(PHRASE_SANS_DOSSIER)).toBeNull()
+  })
+
+  it('un membre de l’équipe qui n’est pas chef : rien ne se lit des dossiers, le rappel reste', async () => {
+    etat.estChef = false
+    appels.lireSiLeCabinetAUnDossier.mockResolvedValue('aucun')
+    render(<CopieDesFichiers />)
+    expect(await screen.findByText(ALERTE)).toBeTruthy()
+    expect(appels.lireSiLeCabinetAUnDossier).not.toHaveBeenCalled()
+  })
+
+  it('un dossier créé depuis le tableau de bord : relue sur signal, le rappel revient', async () => {
+    appels.lireSiLeCabinetAUnDossier.mockResolvedValue('aucun')
+    render(<CopieDesFichiers />)
+    expect(await screen.findByText(PHRASE_SANS_DOSSIER)).toBeTruthy()
+    appels.lireSiLeCabinetAUnDossier.mockResolvedValue('au_moins_un')
+    await act(async () => { signalerMajDossiers() })
+    expect(await screen.findByText(ALERTE)).toBeTruthy()
+    expect(appels.lireSiLeCabinetAUnDossier).toHaveBeenCalledTimes(2)
+  })
+
+  it('le drapeau baissé : la lecture des dossiers ne part pas non plus', () => {
+    etat.prevue = false
+    render(<CopieDesFichiers />)
+    expect(appels.lireSiLeCabinetAUnDossier).not.toHaveBeenCalled()
   })
 })

@@ -57498,3 +57498,19 @@ payées) ; le générateur d'hier rétabli, toutes reviennent à l'octet. La sui
 une pièce sans paiement (exemplaires, Clôture, virement mixte lu en partie) : ils la paient. Vingt et une mutations mordent. Décrits
 sans élargir : « Régénérer », l'annulation d'un rapprochement et l'insertion directe écrivent encore la charge seule, et la base ne
 retient pas une pièce sans écriture. Questions GEN-Q1 à Q5.
+### 02/12/2026 — NEUF3-Q2, Q4 ET Q5 (A) : LE PREMIER JOUR D'UN CABINET NEUF, SANS ALERTE NI ANONYMAT
+
+(Agent dev ; l'écran seul, aucune migration.) **NEUF3-Q2** : la carte de la copie des fichiers tait « Aucune copie complète… » d'un
+cabinet qui n'a AUCUN dossier — `lireSiLeCabinetAUnDossier` (`lib/copieDesFichiersLecture.ts`, par `lireTout`, archivés compris, la
+lecture même de l'inventaire) rend `aucun` d'une lecture complète et vide seulement ; `rappelDeLaCopie` prend ce troisième paramètre,
+obligatoire (`sans_dossier`, une phrase neutre, ni pastille ni « Mesurer »). Le chef seul lit : la RLS ne montre à un membre que ses
+dossiers assignés, son rappel reste (côté fermé, NEUF5-Q1) ; partielle, refusée ou pas revenue, le rappel reste ; relue au signal de
+création (`lib/signalDesDossiers.ts`, sorti de `listeDossiers.ts` sans le client Supabase). **NEUF3-Q4** : la barre nomme le cabinet dès
+que la lecture de sa charte revient, logo ou non (`lib/nomDeLaCoque.ts`), « JD Precompta » avant ; le client garde la règle d'hier,
+aucune lecture neuve ; sur téléphone, `.sidebar .logo` prend `min-width: 0`. **NEUF3-Q5** : la carte des modules en tête d'« Apparence
+du cabinet ». Au banc, trois défauts d'avant, hors du sujet, sous le Chromium 1243 : le champ de fichier de « Balance d'un autre
+logiciel » (3 px hors de sa carte à 390 px, `input[type="file"] { max-width: 100% }`), « Remplacer la prévision publiée le … »
+(`btn-qui-passe-a-la-ligne`), l'identifiant d'adressage coupé avant son dernier chiffre (`<wbr>` après le tiret bas).
+Mesures (servi avec `BANC_DRAPEAUX=SAISIES_2035_EXPORTEES,DU_CONTRE_PAYE_PREVU`) : 0 débordement, passes cabinet et cabinet-neuf, à
+390, 720, 1 024, 1 280 et 1 440 px et aux volets extrêmes, sauf un, d'avant (rejoué sur le commit de départ) : à `barre=420 panneau=340`,
+« Jour du paiement en espèces » (`ReglementParLaCaisse.tsx`) déborde de 4 px de son libellé dans la fiche d'une pièce citée figée.

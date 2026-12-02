@@ -139,7 +139,7 @@ export default function PrevisionsPubliees({ dossierId, entree, moisAffiches, le
           )}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
             <button
-              type="button" className="btn btn-primary"
+              type="button" className="btn btn-primary btn-qui-passe-a-la-ligne"
               disabled={occupe || refus !== null || composition === null || !composition.ok}
               title={refus ?? undefined}
               onClick={() => {

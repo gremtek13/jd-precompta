@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useAuth } from '../context/AuthContext'
 import {
-  COPIE_DES_FICHIERS_PREVUE, copieAAttester, nomDuZipDeLaCopie, PLAFOND_EN_MEMOIRE, rappelDeLaCopie, type LectureDesCopies,
+  COPIE_DES_FICHIERS_PREVUE, copieAAttester, nomDuZipDeLaCopie, PLAFOND_EN_MEMOIRE, rappelDeLaCopie, type DossiersDuCabinet,
+  type LectureDesCopies,
 } from '../lib/copieDesFichiers'
 import {
-  attesterLaCopie, copierLesFichiersDuCabinet, lireLesCopiesDuCabinet, preparerLaCopie,
+  attesterLaCopie, copierLesFichiersDuCabinet, lireLesCopiesDuCabinet, lireSiLeCabinetAUnDossier, preparerLaCopie,
   type IssueDeLAttestation, type IssueDeLaCopie, type Preparation, type SortieDeLaCopie,
 } from '../lib/copieDesFichiersLecture'
 import { aujourdHuiAParis } from '../lib/format'
 import { PLAFOND_DU_ZIP } from '../lib/zipEnFlux'
 import { useDerniereLecture } from '../lib/derniereLecture'
+import { ecouterMajDossiers } from '../lib/signalDesDossiers'
 
 // LA COPIE DES FICHIERS SUR UN SUPPORT DU CABINET (INAL6, lignes 20.65 et 44), sur le tableau de bord, HORS de la grille
 // (comme les RIB à confirmer) : le rappel (« la dernière copie complète date de plus d'un mois ») pour toute l'équipe du
@@ -20,6 +22,11 @@ import { useDerniereLecture } from '../lib/derniereLecture'
 // UN ZIP, directement dans le fichier que le chef choisit quand le navigateur le permet (`showSaveFilePicker` : Chrome,
 // Edge), sinon en mémoire sous `PLAFOND_EN_MEMOIRE`, refusé au-delà ; « Recharger le manifeste » atteste la copie, qui
 // ne compte qu'alors. Chaque geste sous son verrou `useRef`, posé avant le `try`, relâché dans le `finally`.
+//
+// Le premier jour d'un cabinet neuf (NEUF3-Q2 (A), 02/12/2026) : sans AUCUN dossier, archivés compris, lus en entier, il n'y a
+// rien à copier — le rappel se tait, et « Mesurer » aussi. Le chef seul les lit tous (la RLS ne montre à un membre de l'équipe
+// que ses dossiers assignés) : pour un autre compte, ou sur une lecture partielle, refusée ou pas encore revenue, le rappel
+// reste (côté fermé).
 
 interface FluxDuDisque { write: (d: Uint8Array<ArrayBuffer>) => Promise<void>; close: () => Promise<void>; abort: () => Promise<void> }
 interface PoigneeDuDisque { createWritable: () => Promise<FluxDuDisque> }
@@ -76,6 +83,8 @@ export default function CopieDesFichiers({ className }: { className?: string }) 
   const commencerRelire = useDerniereLecture()
   const { estChef, monCabinetId } = useAuth()
   const [lecture, setLecture] = useState<{ cabinetId: string; lecture: LectureDesCopies } | null>(null)
+  const [dossiersLus, setDossiersLus] = useState<{ cabinetId: string; signal: number; dossiers: DossiersDuCabinet } | null>(null)
+  const [signalDossiers, setSignalDossiers] = useState(0)
   const [mesure, setMesure] = useState<{ cabinetId: string; issue: { ok: true; preparation: Preparation } | { ok: false; message: string } } | null>(null)
   const [avancement, setAvancement] = useState<string | null>(null)
   const [issue, setIssue] = useState<IssueDeLaCopie | null>(null)
@@ -99,9 +108,23 @@ export default function CopieDesFichiers({ className }: { className?: string }) 
     return () => { annule = true }
   }, [monCabinetId])
 
+  // Les dossiers du cabinet (NEUF3-Q2) : relus quand un dossier se crée depuis le tableau de bord, qui reste monté ; la
+  // lecture d'avant ne vaut plus (gardée AVEC son signal : le rappel revient tant que la nouvelle n'est pas revenue).
+  useEffect(() => ecouterMajDossiers(() => setSignalDossiers((n) => n + 1)), [])
+  useEffect(() => {
+    if (!COPIE_DES_FICHIERS_PREVUE || !monCabinetId || !estChef) return
+    let annule = false
+    const signal = signalDossiers
+    void lireSiLeCabinetAUnDossier(monCabinetId).then((d) => { if (!annule) setDossiersLus({ cabinetId: monCabinetId, signal, dossiers: d }) })
+    return () => { annule = true }
+  }, [monCabinetId, estChef, signalDossiers])
+
   if (!COPIE_DES_FICHIERS_PREVUE || !monCabinetId) return null
   const lue = lecture !== null && lecture.cabinetId === monCabinetId ? lecture.lecture : null
-  const rappel = rappelDeLaCopie(lue, aujourdHuiAParis())
+  const dossiers: DossiersDuCabinet = estChef && dossiersLus !== null && dossiersLus.cabinetId === monCabinetId
+    && dossiersLus.signal === signalDossiers ? dossiersLus.dossiers : 'inconnus'
+  const rappel = rappelDeLaCopie(lue, aujourdHuiAParis(), dossiers)
+  const sansDossier = rappel.genre === 'sans_dossier'
   const aAttester = copieAAttester(lue)
   const mesuree = mesure !== null && mesure.cabinetId === monCabinetId ? mesure.issue : null
   const surLeDisque = choisirLeFichier() !== null
@@ -189,26 +212,30 @@ export default function CopieDesFichiers({ className }: { className?: string }) 
             title={rappel.genre === 'illisible' ? rappel.motif : undefined}>{rappel.phrase}</p>}
         {estChef && (
           <>
-            <p className="avis-rib-texte">
-              Tous les fichiers des dossiers du cabinet — pièces de tout exercice, documents, originaux des factures reprises —,
-              chacun relu à son empreinte, en un seul ZIP avec son manifeste. À ranger sur un disque ou un espace du cabinet,
-              jamais sur Google Drive. La copie ne compte qu’une fois son manifeste rechargé ici.
-            </p>
-            <p className="avis-rib-texte muted">
-              {surLeDisque
-                ? `Ce navigateur écrit le ZIP directement dans le fichier que vous choisirez : la mémoire n’en garde qu’un fichier à la fois (au plus ${mio(PLAFOND_DU_ZIP)} et 65 535 fichiers).`
-                : `Ce navigateur garde le ZIP en mémoire jusqu’à la fin : ${mio(PLAFOND_EN_MEMOIRE)} au plus. Au-delà, ouvrir l’application dans Chrome ou Edge sur un ordinateur, qui l’écrivent directement sur le disque.`}
-            </p>
-            <div className="field-row">
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => void mesurer()} disabled={enCours}>
-                {LIBELLE_MESURER}
-              </button>
-              {mesuree !== null && mesuree.ok && (
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => void copier()} disabled={enCours || trop}>
-                  {enCours ? 'En cours…' : LIBELLE_COPIER}
-                </button>
-              )}
-            </div>
+            {!sansDossier && (
+              <>
+                <p className="avis-rib-texte">
+                  Tous les fichiers des dossiers du cabinet — pièces de tout exercice, documents, originaux des factures reprises —,
+                  chacun relu à son empreinte, en un seul ZIP avec son manifeste. À ranger sur un disque ou un espace du cabinet,
+                  jamais sur Google Drive. La copie ne compte qu’une fois son manifeste rechargé ici.
+                </p>
+                <p className="avis-rib-texte muted">
+                  {surLeDisque
+                    ? `Ce navigateur écrit le ZIP directement dans le fichier que vous choisirez : la mémoire n’en garde qu’un fichier à la fois (au plus ${mio(PLAFOND_DU_ZIP)} et 65 535 fichiers).`
+                    : `Ce navigateur garde le ZIP en mémoire jusqu’à la fin : ${mio(PLAFOND_EN_MEMOIRE)} au plus. Au-delà, ouvrir l’application dans Chrome ou Edge sur un ordinateur, qui l’écrivent directement sur le disque.`}
+                </p>
+                <div className="field-row">
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => void mesurer()} disabled={enCours}>
+                    {LIBELLE_MESURER}
+                  </button>
+                  {mesuree !== null && mesuree.ok && (
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => void copier()} disabled={enCours || trop}>
+                      {enCours ? 'En cours…' : LIBELLE_COPIER}
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
             {mesuree !== null && !mesuree.ok && <p className="avis-rib-texte" role="alert">{mesuree.message}</p>}
             {mesuree !== null && mesuree.ok && (
               <p className="avis-rib-texte" role={trop ? 'alert' : 'status'}>

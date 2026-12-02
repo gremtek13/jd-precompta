@@ -22,6 +22,7 @@ import { supabase } from './supabase'
 import { lireTout } from './lectureComplete'
 import { garderLesDossiersOuverts, lireLesAccesDuCompte } from './dossiersOuvertsLecture'
 import { lireLesDossiersDesCabinets } from './dossierDuCabinetLecture'
+import { ecouterMajDossiers } from './signalDesDossiers'
 
 export interface DossierDeBarre { id: string; nom: string }
 
@@ -40,11 +41,7 @@ export interface ListeDossiers {
 
 const AUCUN: ReadonlySet<string> = new Set<string>()
 
-const EVENEMENT_MAJ = 'jd-precompta:dossiers-modifies'
-
-export function signalerMajDossiers() {
-  window.dispatchEvent(new Event(EVENEMENT_MAJ))
-}
+export { signalerMajDossiers } from './signalDesDossiers'
 
 /**
  * `userId` : le compte connecté, côté cabinet ; nul, rien ne se lit (un client n'a pas de liste des dossiers). La liste se
@@ -55,9 +52,7 @@ export function useListeDossiers(userId: string | null, relecture: number): List
   const [signal, setSignal] = useState(0)
 
   useEffect(() => {
-    function surSignal() { setSignal((s) => s + 1) }
-    window.addEventListener(EVENEMENT_MAJ, surSignal)
-    return () => window.removeEventListener(EVENEMENT_MAJ, surSignal)
+    return ecouterMajDossiers(() => setSignal((s) => s + 1))
   }, [])
 
   useEffect(() => {

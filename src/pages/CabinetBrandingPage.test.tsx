@@ -234,6 +234,19 @@ describe('CabinetBrandingPage — les modules de votre cabinet (NEUF-Q2)', () =>
     expect(carte().textContent).toContain('Les 8 modules sont ouverts à votre cabinet.')
   })
 
+  // NEUF3-Q5 (A), 02/12/2026 : la carte en TÊTE de la page, avant la charte (sa couleur, sa police, son logo), dans les trois états.
+  it.each([
+    ['lus', { etat: 'lus' as const, ouverts: [] }],
+    ['en lecture', { etat: 'lecture' as const, ouverts: [] }],
+    ['illisibles', { etat: 'illisibles' as const, ouverts: [], motif: 'refusé' }],
+  ])('en tête de la page, avant la charte : %s', async (_nom, etat) => {
+    await page(etat)
+    const formulaire = screen.getByLabelText("Couleur d'accent").closest('form') as HTMLElement
+    expect(carte().compareDocumentPosition(formulaire) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const titre = screen.getByRole('heading', { level: 1, name: 'Apparence du cabinet' })
+    expect(titre.compareDocumentPosition(carte()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('illisible : la carte le dit, sans aucun module', async () => {
     await page({ etat: 'illisibles', ouverts: [], motif: 'refusé' })
     expect(carte().textContent).toContain(PHRASE_ILLISIBLE)

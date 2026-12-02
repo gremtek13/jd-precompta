@@ -637,6 +637,47 @@ describe('Barre latérale — installer l’application', () => {
   })
 })
 
+// NEUF3-Q4 (A), 02/12/2026 : la coque nomme le cabinet connecté dès que sa charte est lue, même sans logo, à côté de la
+// marque par défaut ; rien d'affirmé avant ni sur un échec (la charte reste nulle) ; le client garde la règle d'hier.
+describe('Barre latérale — le nom du cabinet', () => {
+  const nomDeLaBarre = () => (document.querySelector('.sidebar .logo .logo-nom') as HTMLElement).textContent
+  const SANS_LOGO = { nom: 'Cabinet Neuf et Associés', couleurPrimaire: null, policeGoogleFont: null, logoUrl: null }
+
+  it('charte pas encore lue, ou illisible : la marque de l’application, rien d’affirmé', async () => {
+    await afficher('/dossiers')
+    expect(nomDeLaBarre()).toBe('JD Precompta')
+  })
+
+  it('côté cabinet, sans charte posée : le nom lu, à côté de la marque par défaut, le titre le portant entier', async () => {
+    charte.valeur = SANS_LOGO
+    await afficher('/dossiers')
+    expect(nomDeLaBarre()).toBe('Cabinet Neuf et Associés')
+    expect(document.querySelector('.sidebar .logo .brand-mark')?.textContent).toBe('JD')
+    expect(document.querySelector('.sidebar .logo .logo-nom')?.getAttribute('title')).toBe('Cabinet Neuf et Associés')
+    expect(document.querySelectorAll('.sidebar nav')).toHaveLength(1)
+  })
+
+  it('côté client, sans logo : la marque de l’application, comme hier', async () => {
+    compte.role = 'client'
+    charte.valeur = SANS_LOGO
+    await afficher('/accueil')
+    expect(nomDeLaBarre()).toBe('JD Precompta')
+  })
+
+  it('côté client, avec logo : le nom, comme hier', async () => {
+    compte.role = 'client'
+    charte.valeur = { ...SANS_LOGO, logoUrl: 'https://stockage.exemple.test/logo.png' }
+    await afficher('/accueil')
+    expect(nomDeLaBarre()).toBe('Cabinet Neuf et Associés')
+  })
+
+  it('sur téléphone, le logo peut rétrécir : un nom long se coupe, jamais ne pousse le menu « … »', () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../index.css'), 'utf8')
+    expect(css).toMatch(/\.sidebar \.logo \{[^}]*white-space: nowrap;[^}]*min-width: 0;[^}]*\}/)
+    expect(css).toMatch(/\.logo-nom \{[^}]*text-overflow: ellipsis;[^}]*\}/)
+  })
+})
+
 // LA LARGEUR DES VOLETS, choisie en glissant leur bord (lib/largeurVolets.ts, PoigneeRedimensionnement). Ce que la
 // coque promet : la largeur choisie s'applique et se retrouve au prochain affichage, une valeur qu'elle ne reconnaît
 // pas laisse la largeur d'origine, la fenêtre d'aujourd'hui borne ce qu'on a choisi sans l'oublier — et le bord du

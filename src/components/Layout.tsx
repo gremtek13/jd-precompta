@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate, useNavigatio
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../lib/theme'
 import { useCabinetBranding } from '../lib/branding'
+import { nomDeLaCoque } from '../lib/nomDeLaCoque'
 import { useListeDossiers } from '../lib/listeDossiers'
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
 import { useModulesOuverts } from '../context/ModulesOuverts'
@@ -220,6 +221,7 @@ function Coque() {
   // comptables et clients à la fois, puisque les deux passent par ce même Layout. branding reste null
   // (repli sur le logo/couleur JD Precompta par défaut) pour un cabinet qui n'a rien configuré.
   const branding = useCabinetBranding()
+  const nomDeLaBarre = nomDeLaCoque(role, branding)
   // Sur l'accueil du client, les grosses tuiles (Prendre une photo, Mes pièces, Mes informations, Ma simulation)
   // font déjà office de navigation : sur téléphone, la barre du bas les doublerait et encombrerait l'écran, et
   // index.css la cache (`app-nav-accueil-client`, sous la requête qui fait de la barre latérale une barre du haut).
@@ -326,7 +328,9 @@ function Coque() {
           ) : (
             <span className="brand-mark">JD</span>
           )}
-          <span className="logo-nom">{branding?.logoUrl ? branding.nom : 'JD Precompta'}</span>
+          {/* Le nom du cabinet dès qu'il est lu, côté cabinet ; la marque de l'application avant, et pour le client sans logo
+              (NEUF3-Q4 (A), lib/nomDeLaCoque.ts). Long, il se coupe en points de suspension ; le titre le porte entier. */}
+          <span className="logo-nom" title={nomDeLaBarre}>{nomDeLaBarre}</span>
           <button
             type="button"
             className="barre-replier"
