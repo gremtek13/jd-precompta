@@ -57446,3 +57446,16 @@ le banc joue l'import (étape 2.3, 0 faute à 1 440, 1 024 et 390 px) et ne dép
 - Chaque geste a un délai GLOBAL (`GESTES_DELAI_S`, 180 s par défaut) sur le jeu, les relevés et les mesures : au-delà, une faute nommée,
   le contexte fermé sans l'attendre (15 s au plus), l'écho de l'arrêt non compté, et la passe continue — éprouvé à 5 s sur 27 gestes.
   `GESTES_SAUF` est retiré. Passes entières : 79 gestes à 1 440 px et à 390 px, 0 faute, 13 remarques chacune.
+
+### 02/12/2026 — DEMO7 : LE DÉROULÉ RELU D'UN BOUT À L'AUTRE, ET LA RÉPÉTITION SUIVIE D'UNE SUPPRESSION
+
+(Agent dev ; documentation seule, `src/` et `demonstration.sql` inchangés.) **DEMO5-Q2 (A)** écrite au § 0 de DEROULE.md et sous « Le
+retirer » du README : après une répétition, supprimer le dossier (zone dangereuse, taper `Démonstration`) et recoller le script.
+Vérifié dans le code : un même fichier de paiements est refusé (« rien de neuf », `refusAvantLEnvoi`), l'import dont un paiement est
+associé n'offre pas « Retirer » (`importsAssocies`), un lot au registre est refusé (`refusDuLotDejaImporte`) ; de plus le relevé de
+décembre réimporté n'ajoute rien et les six PDF sont des doublons. L'accès client de démonstration part avec le dossier : à recréer,
+son compte se rattache après confirmation. Relecture contre `src/`, les fichiers et `demonstration.mjs` (25 étapes) : chiffres justes
+(17 lignes, 3 paiements à 4 331,90 €, 8 + 5 factures, 415 lignes et 188 écritures). Corrigé : l'étape 1.7 promettait « (1) » alors
+que les six PDF validés en 1.5 portent le bouton à « (7) » et qu'il écrit TOUTES les pièces validées sans écriture — 1.5 fait
+désormais associer les six débits ; la phrase de l'alerte avant l'import citée en entier ; le libellé « Exporter FEC 2025 (validé) » ;
+la ligne de l'aperçu des pièces, DEMO-Q1 étant tranchée (A). Constat : la confirmation de suppression tutoie le cabinet (« Tape … »).
