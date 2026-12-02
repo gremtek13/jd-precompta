@@ -1678,10 +1678,12 @@ const PIECES_D12: Ligne[] = [
 ]
 const JOURNAL_D12: Ligne[] = [
   { id: 'jd1', dossier_id: 'd12', piece_id: 'pb2', geste: 'designation', facture_id: 'fb2', auteur_id: 'u1', fait_le: '2026-10-03T08:15:00Z' },
-  // La formation, déclarée par erreur dans le cabinet infirmier, sa déclaration retirée pour la déplacer, puis déclarée ici
-  // par un autre membre de l'équipe.
-  { id: 'jd2', dossier_id: 'd1', piece_id: 'pb3', geste: 'declaration', facture_id: null, auteur_id: 'u1', fait_le: '2026-09-28T14:00:00Z' },
-  { id: 'jd3', dossier_id: 'd1', piece_id: 'pb3', geste: 'retrait_declaration', facture_id: null, auteur_id: 'u1', fait_le: '2026-09-29T09:30:00Z' },
+  // La formation, déclarée, sa déclaration retirée, puis déclarée de nouveau par un autre membre de l'équipe. Jusqu'au 02/12/2026
+  // les deux premiers gestes étaient ceux du cabinet infirmier (d1), la pièce « déplacée » ensuite : une pièce ne change plus de
+  // dossier (SECU4-Q2), et ces deux lignes faisaient de la sauvegarde de d1 une sauvegarde aux liens perdus, que SAUVQ1-R1 n'atteste
+  // plus — la visite `sauvegarde/attestation-refusee` ne pouvait plus se jouer.
+  { id: 'jd2', dossier_id: 'd12', piece_id: 'pb3', geste: 'declaration', facture_id: null, auteur_id: 'u1', fait_le: '2026-09-28T14:00:00Z' },
+  { id: 'jd3', dossier_id: 'd12', piece_id: 'pb3', geste: 'retrait_declaration', facture_id: null, auteur_id: 'u1', fait_le: '2026-09-29T09:30:00Z' },
   { id: 'jd4', dossier_id: 'd12', piece_id: 'pb3', geste: 'declaration', facture_id: null, auteur_id: 'u-collegue', fait_le: '2026-10-03T08:20:00Z' },
 ]
 
@@ -3751,6 +3753,15 @@ function requete(table: string) {
       const reglages = table === 'reglages_d_export' ? levierDuBanc('banc-reglages-export') : null
       if (reglages === 'refusee') reponse = { data: null, error: { message: 'permission denied for table reglages_d_export', code: '42501' }, count: null }
       if (reglages === 'lente') return new Promise((r) => setTimeout(() => r(reponse), 3000)).then(suite, echec)
+      // UNE LECTURE REFUSÉE OU LENTE, POUR TOUTE TABLE (02/12/2026) : `banc-lecture-refusee` et `banc-lecture-lente` portent une liste
+      // de tables séparées par des virgules (`*` pour toutes, la lente seulement) ; la refusée rend l'erreur de la RLS, la lente rend
+      // sa réponse après quatre secondes. Ce qu'un écran dit d'une lecture qui manque, et les gestes qu'il retient pendant ce temps.
+      const tablesDuLevier = (nom: string) => (levierDuBanc(nom) ?? '').split(',').map((c) => c.trim()).filter(Boolean)
+      if (tablesDuLevier('banc-lecture-refusee').includes(table)) {
+        reponse = { data: null, error: { message: `permission denied for table ${table}`, code: '42501', details: null, hint: null }, count: null }
+      }
+      const lentes = tablesDuLevier('banc-lecture-lente')
+      if (lentes.includes(table) || lentes.includes('*')) return new Promise((r) => setTimeout(() => r(reponse), 4000)).then(suite, echec)
       return Promise.resolve(reponse).then(suite, echec)
     },
   })
