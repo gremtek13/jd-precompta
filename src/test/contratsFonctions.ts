@@ -4574,6 +4574,9 @@ const membreDe = (m: Monde, email: string) => lignes(m, 'cabinet_admins').find((
  * adresse — ni mot de passe posé, ni rien d'autre. Le monde journalise chaque demande, refusée ou en panne comprise : une
  * mise à jour seulement TENTÉE se voit aussi.
  */
+/** Le compte que l'appel a créé sous NOUVEL_EMAIL n'existe plus (EDGE-Q3). */
+const compteNeufRetire = (m: Monde) => (m.comptes.some((c) => c.email === NOUVEL_EMAIL) ? ['le compte créé est resté, rattaché à rien'] : [])
+
 const compteIntact = (_r: Resultat, m: Monde) => {
   const touches = m.journal.filter((e) => e.genre === 'comptes' && e.operation !== 'createUser' && e.operation !== 'listUsers')
   return touches.length > 0 ? [`un compte existant a été touché : ${touches.map(decrire).join(' ; ')}`] : []
@@ -5071,6 +5074,34 @@ const CREATE_TEAM_MEMBER: ContratFonction = {
         ],
       },
     },
+    // LE COMPTE CRÉÉ, RETIRÉ QUAND L'ÉQUIPE EST REFUSÉE (EDGE-Q3 (A), 02/12/2026, la règle de create-cabinet) : laissé, il
+    // restait confirmé, sous le mot de passe choisi, rattaché à rien, et la tentative suivante le refusait comme inconnu.
+    {
+      nom: 'l’équipe d’un compte neuf ne s’écrit pas : le compte créé se retire, et la réponse ne dit pas « appartient déjà »',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: 'duplicate key value violates unique constraint' } }) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: MEMBRE }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert cabinet_admins', 'comptes deleteUser'],
+        verifier: (r, m) => [
+          ...compteNeufRetire(m), ...(membreDe(m, NOUVEL_EMAIL) ? ['un membre a été ajouté'] : []),
+          ...(/appartient déjà/.test(String(messageDe(r))) ? [`refus « ${String(messageDe(r)).slice(0, 160)} »`] : []),
+        ],
+      },
+    },
+    {
+      nom: 'l’équipe d’un compte neuf ne s’écrit pas, et le compte ne se retire pas : la réponse dit ce qui reste',
+      preparer: (m) => {
+        motDePasseSecret(m)
+        m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ auth: 'deleteUser', erreur: { message: 'délai dépassé', status: 504 } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: MEMBRE }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert cabinet_admins', 'comptes deleteUser'],
+        verifier: (r) => /le compte créé pour cette adresse n'a pas pu être retiré/.test(String(messageDe(r)))
+          ? [] : [`refus « ${String(messageDe(r)).slice(0, 200)} »`],
+      },
+    },
     {
       nom: 'chef qui désigne un autre cabinet : le membre rejoint quand même le sien',
       preparer: motDePasseSecret,
@@ -5559,7 +5590,7 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
     })),
     // LE DOSSIER DU CABINET (ligne 47, LM2) : aucun accès client. Dit avant tout compte créé ou cherché, aux mots de la garde
     // de la base ; une lecture du cabinet en panne refuse sans rien écrire ; la garde de la base, si la désignation est venue
-    // entre les deux, se dit de même (le compte neuf, lui, reste créé).
+    // entre les deux, se dit de même, et le compte neuf se retire (EDGE-Q3 (A), 02/12/2026).
     {
       nom: 'le dossier du cabinet : 409 aux mots de la garde, avant tout compte créé ou cherché, rien d’écrit',
       preparer: (m) => { motDePasseSecret(m); designerLeDossierDuCabinet(m) },
@@ -5583,8 +5614,36 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
       attendu: {
-        statut: 409, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert memberships'],
-        verifier: (r) => refusExact(REFUS_ACCES_CLIENT)(r),
+        statut: 409, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert memberships', 'comptes deleteUser'],
+        verifier: (r, m) => [...refusExact(REFUS_ACCES_CLIENT)(r), ...compteNeufRetire(m)],
+      },
+    },
+    // LE COMPTE CRÉÉ, RETIRÉ QUAND L'ACCÈS EST REFUSÉ (EDGE-Q3 (A), 02/12/2026, la règle de create-cabinet) : laissé, il restait
+    // confirmé, sous le mot de passe choisi, rattaché à rien, et la tentative suivante le prenait pour un compte d'ailleurs.
+    {
+      nom: 'l’accès d’un compte neuf ne s’écrit pas : le compte créé se retire, et la réponse ne dit pas « existe déjà »',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { message: 'duplicate key value violates unique constraint' } }) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert memberships', 'comptes deleteUser'],
+        verifier: (r, m) => [
+          ...compteNeufRetire(m), ...aucunAccesPour(NOUVEL_EMAIL)(m),
+          ...(/existe déjà/.test(String(messageDe(r))) ? [`refus « ${String(messageDe(r)).slice(0, 160)} »`] : []),
+        ],
+      },
+    },
+    {
+      nom: 'l’accès d’un compte neuf ne s’écrit pas, et le compte ne se retire pas : la réponse dit ce qui reste',
+      preparer: (m) => {
+        motDePasseSecret(m)
+        m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ auth: 'deleteUser', erreur: { message: 'délai dépassé', status: 504 } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert memberships', 'comptes deleteUser'],
+        verifier: (r) => /le compte créé pour cette adresse n'a pas pu être retiré/.test(String(messageDe(r)))
+          ? [] : [`refus « ${String(messageDe(r)).slice(0, 200)} »`],
       },
     },
     ...premiersAppelsDesComptesDAilleurs(),

@@ -266,6 +266,26 @@ async function refusDesDeuxFacteurs(appelant: AppelantDesDeuxFacteurs): Promise<
 // répond comme avant, mot pour mot.
 const OUVERTURES_ATTESTEES_EN_BASE = true
 
+// LE COMPTE CRÉÉ PAR CET APPEL SE RETIRE quand l'accès qui suit est refusé (EDGE-Q3 (A), 02/12/2026, la règle de
+// create-cabinet). Laissé là, il restait confirmé, sous le mot de passe que le cabinet a choisi, rattaché à rien : la
+// nouvelle tentative sous la même adresse passait par le chemin du compte existant, qui ne le connaît pas et demande une
+// confirmation de rattachement pour un compte que ce cabinet vient de créer. Seul un compte CRÉÉ ici se retire — jamais un
+// compte repris, qui vit ailleurs. Rend la phrase à ajouter à la réponse : vide si le compte est retiré, l'avertissement
+// s'il reste. Ne lève jamais ; le journal ne dit que le message du service, jamais l'adresse.
+async function retirerLeCompteCree(admin: ReturnType<typeof createClient>, userId: string): Promise<string> {
+  let erreur: string | null
+  try {
+    const { error } = await admin.auth.admin.deleteUser(userId)
+    erreur = error ? error.message : null
+  } catch (e) {
+    const message = (e as { message?: unknown } | null)?.message
+    erreur = typeof message === "string" ? message : "erreur inconnue"
+  }
+  if (erreur === null) return ""
+  console.error(`[create-client-access] compte créé NON retiré après échec : ${erreur}`)
+  return " (Attention : le compte créé pour cette adresse n'a pas pu être retiré — il reste sans accès, à retirer depuis le tableau de bord de Supabase avant de recommencer.)"
+}
+
 interface AppelantDeLAttestation {
   rpc: (fonction: "attester_ouverture_d_acces", args: { p_dossier_id: string; p_acces_id: string }) => PromiseLike<{ error: unknown }>
 }
@@ -378,7 +398,7 @@ Deno.serve(async (req: Request) => {
   const cabinetId = dossierRow.cabinet_id as string
   // LE DOSSIER DU CABINET (ligne 47, LM1 et LM2 ; migration `dossier_du_cabinet`) ne reçoit aucun accès client : il porte les
   // honoraires de tous les clients du cabinet. La base le refuse (la garde de `memberships`, 23514) ; dit ICI, avant tout compte
-  // créé ou cherché — refusé seulement à l'insertion, un compte neuf resterait créé sans accès. La ligne se lit ENTIÈRE (`*`) :
+  // créé ou cherché — refusé seulement à l'insertion, un compte neuf serait créé pour rien (il se retire alors, EDGE-Q3). La ligne se lit ENTIÈRE (`*`) :
   // avant la migration, la colonne n'existe pas, et la nommer ferait échouer toute création d'accès ; absente, elle ne désigne
   // rien. Une lecture en panne refuse : rien n'est écrit.
   const { data: cabinetRow, error: cabinetError } = await supabaseAdmin
@@ -488,9 +508,15 @@ Deno.serve(async (req: Request) => {
     ? await insertion.select("id").single()
     : { ...(await insertion), data: null }
   if (membershipError) {
+    // Un compte créé par cet appel se retire avant toute réponse (voir retirerLeCompteCree) ; il n'avait aucun accès, et
+    // un refus d'unicité ne peut venir que d'une course sur ce compte neuf : il ne se dit pas « cet accès existe déjà ».
+    const compteReste = compte === "cree" ? await retirerLeCompteCree(supabaseAdmin, clientUserId) : ""
     // La garde de la base, si le dossier a été désigné entre la lecture ci-dessus et l'insertion : ses mots, en 409.
     if (membershipError.code === "23514" && membershipError.message === REFUS_ACCES_DOSSIER_DU_CABINET) {
-      return json({ error: REFUS_ACCES_DOSSIER_DU_CABINET }, 409)
+      return json({ error: REFUS_ACCES_DOSSIER_DU_CABINET + compteReste }, 409)
+    }
+    if (compte === "cree") {
+      return json({ error: `L'accès n'a pas pu être écrit (${membershipError.message}) : le compte créé par cette demande se retire.${compteReste}` }, 500)
     }
     if (/duplicate|unique/i.test(membershipError.message)) {
       return json({

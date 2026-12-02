@@ -143,6 +143,26 @@ async function ligneDEquipe(
   return !!ligne
 }
 
+// LE COMPTE CRÉÉ PAR CET APPEL SE RETIRE quand l'écriture qui suit est refusée (EDGE-Q3 (A), 02/12/2026, la règle de
+// create-cabinet). Laissé là, il restait confirmé, sous le mot de passe que le chef a choisi, rattaché à rien : toute
+// nouvelle tentative sous la même adresse passait par le chemin du compte existant, qui le refusait comme inconnu du
+// cabinet. Seul un compte CRÉÉ ici se retire — jamais un compte repris, qui vit ailleurs. Rend la phrase à ajouter à la
+// réponse : vide si le compte est retiré, l'avertissement s'il reste. Ne lève jamais ; le journal ne dit que le message
+// du service, jamais l'adresse.
+async function retirerLeCompteCree(admin: ReturnType<typeof createClient>, userId: string): Promise<string> {
+  let erreur: string | null
+  try {
+    const { error } = await admin.auth.admin.deleteUser(userId)
+    erreur = error ? error.message : null
+  } catch (e) {
+    const message = (e as { message?: unknown } | null)?.message
+    erreur = typeof message === "string" ? message : "erreur inconnue"
+  }
+  if (erreur === null) return ""
+  console.error(`[create-team-member] compte créé NON retiré après échec : ${erreur}`)
+  return " (Attention : le compte créé pour cette adresse n'a pas pu être retiré — il reste sans cabinet ni accès, à retirer depuis le tableau de bord de Supabase avant de recommencer.)"
+}
+
 // ── DÉBUT CLÉS SUPABASE ─────────────────────────────────────────────────────────────────────────
 // Les clés d'API de Supabase, lues dans les variables que la plateforme pose elle-même. Les clés
 // historiques (`anon`, `service_role`) étaient des jetons signés du projet, et Supabase les coupe à la
@@ -454,6 +474,12 @@ Deno.serve(async (req: Request) => {
     .from("cabinet_admins")
     .insert({ user_id: userId, cabinet_id: cabinetId, role, email })
   if (insertError) {
+    // Un compte créé par cet appel n'appartient à aucun cabinet : un refus d'unicité ne peut venir que d'une course sur
+    // ce compte neuf, et ne se dit pas « appartient déjà à un cabinet ». Le compte se retire (voir retirerLeCompteCree).
+    if (compte === "cree") {
+      const compteReste = await retirerLeCompteCree(admin, userId)
+      return json({ error: `La personne n'a pas pu être ajoutée à l'équipe (${insertError.message}) : le compte créé par cette demande se retire.${compteReste}` }, 500)
+    }
     if (/duplicate|unique/i.test(insertError.message)) {
       return json({ error: "Cette personne appartient déjà à un cabinet (le sien ou un autre) : rien n'a changé, son mot de passe non plus." }, 409)
     }
