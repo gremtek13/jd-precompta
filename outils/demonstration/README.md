@@ -1,5 +1,65 @@
 # Le dossier de démonstration
 
+Deux chemins, pour deux usages. **Le script à coller** (02/12/2026, pour la rencontre de janvier 2027 avec un autre cabinet) :
+un dossier « Démonstration » dont l'exercice 2025 est **validé** et 2026 tenu jusqu'au 30 novembre, écrit par les fonctions de
+l'application, et les fichiers d'une démonstration en direct ; son déroulé : `DEROULE.md`. **Le fichier de sauvegarde**
+(16/11/2026, plus bas) : un dossier non validé que le super-administrateur restaure d'un clic, pour se familiariser.
+
+## Le script à coller (`demonstration.sql`)
+
+Un praticien de santé **fictif** (un masseur-kinésithérapeute, code NAF 86.90E), BNC en trésorerie, exonéré de TVA, ventes par
+les factures. Tiré de la répétition (`src/test/repetitionTiree.ts`, graines 20251 et 20262), les fournisseurs inventés
+(`fichiers.mts`), aucun patient nommé. Récit : HISTORIQUE.md, « 02/12/2026 — LE DOSSIER DE DÉMONSTRATION EN PRODUCTION ».
+
+**Ce que le cabinet fait** (cinq minutes) :
+
+1. Ouvrir `demonstration.sql` (sur GitHub, « Raw ») et tout copier ; dans Supabase, projet jd-precompta, « SQL Editor »,
+   « New query », coller.
+2. À la ligne `-- PARAMÈTRE`, remplacer `ADRESSE DU CHEF DU CABINET` par l'adresse de connexion du chef du cabinet qui
+   recevra le dossier (entre les apostrophes). Rien d'autre ne se modifie.
+3. « Run ». Moins d'une minute. Le message final dit le nombre de pièces, de mouvements, de factures et d'écritures.
+   Un refus (adresse non remplacée ou inconnue, dossier déjà là, catégories communes absentes) n'écrit rien.
+4. Le jour de la démonstration : les fichiers de `fichiers/` sur l'ordinateur (relevé de décembre en CSV et en OFX, six
+   factures de fournisseurs en PDF, l'export des paiements de l'assurance maladie de décembre).
+
+**Le retirer** : onglet « Informations du dossier », carte « Zone dangereuse », « Supprimer ce dossier définitivement ».
+Aucune instruction SQL de suppression n'est fournie, ni nécessaire : la suppression d'un dossier est une des deux sorties
+qu'un exercice validé admet. Un nouveau collage le recrée tel quel.
+
+**Ce que le dossier porte** : 2025 validé (47 factures et leurs encaissements, 157 mouvements écrits un à un par leur
+fonction, la caisse, l'emprunt, les échéances Urssaf et CARPIMKO, l'assurance maladie importée et associée, un bien acheté et
+un bien repris amortis, le forfait kilométrique ; 2035 : recettes 58 850,05 €, résultat 26 570,27 €) ; 2026 jusqu'au
+30 novembre, avec, voulus pour la démonstration : trois mouvements à traiter en novembre (un crédit de l'assurance maladie à
+associer, le débit d'une pièce validée — le rapprochement proposé —, des frais bancaires), deux pièces à valider dont un
+doublon probable, une facture échue impayée (M2026-0040), un appel Urssaf de février 2027 saisi d'avance, des seuils d'alerte
+du chiffre d'affaires à 5 % (la hausse sur douze mois se dit au 3ᵉ trimestre), les dotations de 2026 non écrites.
+
+**Ce qu'il ne porte pas** : aucun fichier de pièce (le script n'écrit que la base ; « Aperçu indisponible. » — question
+DEMO-Q1), aucun accès client, aucune connexion de banque ni de plateforme.
+
+**Comment il est fait.** `script.mts` joue l'année sur une RÉPLIQUE par les fonctions de l'application, sous le chef d'un
+cabinet jetable, et enregistre chaque geste accepté (un refus arrête tout). Le script les rejoue dans le même ordre, dans une
+transaction, sous le chef du cabinet du paramètre (`set_config('role', 'authenticated')` et les revendications de son jeton,
+le temps de chaque geste seulement). Les identifiants que la base tire diffèrent d'une base à l'autre : le script les porte en
+**jetons** (`dddddddd-…`), remplacés au moment de jouer, et reconnaît les lignes nouvelles de six tables par une clé relevée
+sur la réplique (`pg_temp.demo_retrouver` : une ligne de trop ou de moins arrête tout). Les identifiants que l'outil pose sont
+fixes (`de300000-0000-4000-8…`). Le test `src/lib/scriptDeDemonstration.test.ts` garde l'empreinte du manifeste, l'absence de
+suppression, d'adresse électronique et de tout autre identifiant.
+
+```bash
+# une copie NEUVE de la réplique portée à la production (277 au 02/12/2026), démarrée sur un port à soi :
+node outils/demonstration/lancer.mjs script "postgresql://postgres@localhost/mere?host=<socket>&port=<port>"
+# puis une AUTRE copie neuve (la génération laisse son dossier) :
+node outils/demonstration/lancer.mjs preuve "postgresql://postgres@localhost/mere?host=<socket>&port=<port>"
+```
+
+`preuve.mts` colle le script d'un bloc (`psql -1`, sous `postgres`, comme l'éditeur SQL), le recolle (refusé), puis vérifie :
+`verifier_exercice_valide`, la 2035 de 2025 recalculée contre l'instantané validé et contre les écritures, le FEC relu des
+colonnes figées et son export ACD, l'écran de Clôture de 2026, l'alerte, les fichiers relus par les modules d'import, la
+sauvegarde du dossier, sa suppression et sa restauration par un super-administrateur.
+
+## Le fichier de sauvegarde (16/11/2026)
+
 Un dossier **fictif** complet — un infirmier libéral, BNC en trésorerie, exonéré de TVA, l'année 2025 entière et 2026
 jusqu'à la mi-novembre — livré comme un **fichier de sauvegarde** que le super-administrateur restaure d'un clic depuis
 l'application (« Comptes master », en bas : « Restaurer une sauvegarde »). Rien ne s'écrit en production par SQL : la

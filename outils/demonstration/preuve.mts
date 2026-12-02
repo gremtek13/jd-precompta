@@ -1,0 +1,183 @@
+// LA PREUVE DU SCRIPT DE DÉMONSTRATION, SUR UNE RÉPLIQUE — colle `demonstration.sql` d'un bloc (`psql -1`, sous `postgres`, comme
+// l'éditeur SQL de Supabase), puis le vérifie par les modules de l'application. Mode d'emploi : README.md.
+//
+//     node outils/demonstration/lancer.mjs preuve postgresql://postgres@localhost/<base>?host=<socket>&port=<port>
+//
+// Sur une réplique NEUVE (le dossier de démonstration absent) : l'outil pose ce que la production a déjà (les catégories communes,
+// un chef de cabinet fictif et son cabinet), écrit l'adresse de ce chef à la ligne du paramètre, colle le script, puis : (1) un
+// second collage se refuse ; (2) `verifier_exercice_valide` pour 2025 ; (3) la 2035 de 2025 recalculée par le moteur, égale à
+// l'instantané validé, et sa concordance avec les écritures ; (4) le FEC de 2025 relu des colonnes figées, et son export ACD ;
+// (5) l'écran de Clôture de 2026 ; (6) l'alerte du chiffre d'affaires, la facture en retard, le paiement de l'assurance maladie à
+// associer ; (7) les fichiers d'une démonstration en direct relus par les modules d'import ; (8) la sauvegarde du dossier, sa
+// suppression et sa restauration par un super-administrateur, l'empreinte et le FEC inchangés. L'outil REFUSE une base `postgres`.
+
+import { spawnSync } from 'node:child_process'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { ANNEE, MODELE, PLAN, ReleveEnBase } from '../../src/test/repetitionTiree'
+import { formaterFec, numerotationValidee } from '../../src/lib/fec'
+import { mettreEnFormePourAcd, REGLAGES_PROPOSES_ACD } from '../../src/lib/profilsDExport'
+import { chiffreDAffairesDesSources, jugerLaHausse } from '../../src/lib/hausseDuChiffreDAffaires'
+import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
+import { decoderLeFichier, decouperLeFichier, tableauDuFichier } from '../../src/lib/contactsImportFichier'
+import { importAEnvoyer, lireLesPaiements } from '../../src/lib/paiementsAssuranceMaladie'
+import { estLignePartagee, identiteLigne, planExportDossier, planReinsertion } from '../../src/lib/sauvegarde'
+import { DOSSIER, ecranDeValidation, lireLeDossier, type Lu } from './commun'
+import { PIECES_DE_DECEMBRE } from './fichiers'
+
+const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
+if (!adresse) throw new Error('Donnez l’adresse d’une réplique neuve.')
+const base = new URL(adresse).pathname.replace(/^\//, '')
+if (base === '' || base === 'postgres') throw new Error(`Base « ${base} » refusée : la preuve ne se joue que sur une réplique.`)
+const ICI = new URL('.', import.meta.url).pathname
+const ADRESSE_DU_CHEF = 'chef-preuve@demonstration.invalid'
+
+function psql(script: string, ...options: string[]) {
+  const r = spawnSync('psql', [adresse!, '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', ...options], { input: script, encoding: 'utf8', maxBuffer: 1 << 30 })
+  return { sortie: r.stdout, erreurs: r.stderr, code: r.status ?? -1 }
+}
+function requete(sql: string): string {
+  const r = psql(sql)
+  if (r.code !== 0) throw new Error(`Requête refusée : ${r.erreurs}\n${sql.slice(0, 300)}`)
+  return r.sortie.trim()
+}
+const sous = (compte: string, sql: string) => requete(`set role authenticated;\nselect set_config('request.jwt.claims', '${JSON.stringify({ sub: compte, role: 'authenticated', aal: 'aal2' })}', false) \\g /dev/null\n${sql}`)
+
+// ── 0. Ce que la production a déjà ──────────────────────────────────────────────────────────────────────────────────
+if (requete(`select count(*) from dossiers where id = '${DOSSIER}'`) !== '0') throw new Error('La réplique porte déjà le dossier : la preuve se joue sur une réplique neuve.')
+requete(`begin;\n${readFileSync(new URL('../../supabase/schema/reprise/categories_communes.sql', import.meta.url), 'utf8')}\ncommit;`)
+const CHEF = requete(`select gen_random_uuid()`)
+const CABINET = requete(`select gen_random_uuid()`)
+requete(`insert into auth.users (id, email) values ('${CHEF}', '${ADRESSE_DU_CHEF}');
+insert into cabinets (id, nom) values ('${CABINET}', 'Cabinet fictif de la preuve');
+insert into cabinet_admins (user_id, cabinet_id, role, email) values ('${CHEF}', '${CABINET}', 'comptable_en_chef', '${ADRESSE_DU_CHEF}');
+insert into options_des_cabinets (cabinet_id, module, ouverte) select '${CABINET}', m, true from unnest(array['tenue','facturation','assurance_maladie','assistant','facture_electronique','connexion_bancaire','honoraires','espace_client']) m on conflict (cabinet_id, module) do update set ouverte = true;`)
+
+// ── 1. Le collage, d'un bloc ─────────────────────────────────────────────────────────────────────────────────────────
+const texte = readFileSync(`${ICI}/demonstration.sql`, 'utf8')
+const PARAMETRE = "select set_config('demo.adresse_du_chef', 'ADRESSE DU CHEF DU CABINET', true);"
+if (texte.split(PARAMETRE).length !== 2) throw new Error('La ligne du paramètre n’est pas dans le script.')
+const fichier = `${tmpdir()}/demonstration-preuve.sql`
+writeFileSync(fichier, texte.replace(PARAMETRE, PARAMETRE.replace('ADRESSE DU CHEF DU CABINET', ADRESSE_DU_CHEF)))
+const refusSansParametre = (() => { writeFileSync(`${tmpdir()}/demonstration-sans-parametre.sql`, texte); const r = psql('', '-1', '-f', `${tmpdir()}/demonstration-sans-parametre.sql`); return r.code !== 0 ? /Démonstration : [^\n]*/.exec(r.erreurs)?.[0] ?? r.erreurs.slice(0, 200) : 'ACCEPTÉ' })()
+console.log(`0. sans le paramètre : ${refusSansParametre}`)
+const t0 = Date.now()
+const colle = psql('', '-1', '-f', fichier)
+const duree = Date.now() - t0
+if (colle.code !== 0) throw new Error(`Le collage a échoué (${duree} ms) : ${colle.erreurs.slice(-2000)}`)
+console.log(`1. le collage : accepté en ${(duree / 1000).toFixed(1)} s ; ${/NOTICE: {2}(Démonstration[^\n]*)/.exec(colle.erreurs)?.[1] ?? '(aucun compte rendu)'}`)
+const second = psql('', '-1', '-f', fichier)
+console.log(`  un second collage : ${second.code !== 0 ? /Démonstration : [^\n]*/.exec(second.erreurs)?.[0] : 'ACCEPTÉ (faute)'}`)
+
+// ── 2 à 4. 2025 : l'empreinte, la 2035, la concordance, le FEC et son export ACD ─────────────────────────────────────
+console.log(`2. verifier_exercice_valide(2025) sous le chef : ${sous(CHEF, `select verifier_exercice_valide('${DOSSIER}', ${ANNEE})`)}`)
+const lire = (): Lu => lireLeDossier((sql) => sous(CHEF, sql), (t) => t)
+const lu = lire()
+const ex = lu.exercices.find((e) => e.annee === ANNEE)!
+const e25 = ecranDeValidation(ANNEE, [ANNEE], lu, '2026-12-15')
+const instantane = ex.declaration as unknown as { totalRecettes: number; totalDepenses: number; resultat: number; cases: Record<string, number> }
+const casesEcarts = Object.entries(instantane.cases).filter(([k, v]) => Math.round((e25.valeurs.get(k) ?? 0) * 100) !== Math.round(v * 100))
+console.log(`3. la 2035 de 2025 recalculée : recettes ${e25.declaration.totalRecettes}, dépenses ${e25.declaration.totalDepenses}, résultat ${e25.declaration.resultat} ; `
+  + `l'instantané validé : ${instantane.totalRecettes} / ${instantane.totalDepenses} / ${instantane.resultat} ; cases qui diffèrent : ${casesEcarts.length} sur ${Object.keys(instantane.cases).length}`)
+console.log(`  concordance de la 2035 et des écritures : ${e25.concordance.concorde ? 'concorde' : `NE CONCORDE PAS (${JSON.stringify(e25.concordance.ecarts).slice(0, 300)})`}`)
+const fec = formaterFec(numerotationValidee(lu.brouillon.filter((e) => e.date <= `${ANNEE}-12-31`), lu.aNouveaux, ex.valide_le, null), new Map(), MODELE.mode)
+const lignesFec = fec.split('\n').filter((l) => l.trim() !== '').length - 1
+const ecritures = new Set(fec.split('\n').slice(1).map((l) => l.split('\t').slice(0, 3).join('|')).filter((k) => k !== '')).size
+const acd = mettreEnFormePourAcd(fec, REGLAGES_PROPOSES_ACD)
+console.log(`4. le FEC de 2025 relu des colonnes figées : ${lignesFec} lignes, ${ecritures} écritures ; l'export ACD : ${acd.ok ? `${acd.ecritures} écritures, ${acd.octets.length} octets en Windows-1252` : `REFUSÉ (${JSON.stringify(acd).slice(0, 300)})`}`)
+writeFileSync(`${tmpdir()}/demonstration-fec-2025.txt`, fec)
+
+// ── 5 et 6. 2026 : l'écran de Clôture, l'alerte, la facture en retard, l'assurance maladie ──────────────────────────
+const e26 = ecranDeValidation(2026, [ANNEE], lu, '2026-12-15')
+console.log(`5. l'écran de Clôture de 2026 (au 15/12/2026) : ${e26.etat.validable ? 'validable' : 'non validable'}`)
+for (const p of e26.etat.prealables) console.log(`   ${p.bloquant ? '[bloquant]' : '[attention]'} ${p.id} : ${p.message}`)
+const sources = {
+  dossierId: DOSSIER, piecesDeVente: lu.pieces.filter((p) => p.type_piece === 'vente'), lignes: lu.lignes, ventilations: [], reglements: [], categories: lu.categories,
+  ventesFacturees: e26.m.ventes, encaissees: [], caisse: { dossierId: DOSSIER, enBase: true, lignes: lu.caisse, complete: true, motif: null }, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+}
+const ca = chiffreDAffairesDesSources(sources, false, MODELE.mode)
+if (!ca.ok) throw new Error(`Le chiffre d'affaires ne se calcule pas : ${ca.motif}`)
+for (const jour of ['2026-12-15', '2027-01-15']) {
+  const h = jugerLaHausse({ seuils: { hausse: 5, baisse: 5 }, aujourdHui: jour, releve: lu.lignes, vues: [], chiffreDAffaires: ca.chiffreDAffaires })
+  const resume = h.etat === 'jugee'
+    ? `${h.hausse ? 'HAUSSE' : ''}${h.baisse ? 'BAISSE' : ''}${!h.hausse && !h.baisse ? 'aucun seuil atteint' : ''} (${[h.duTrimestre, h.duCumul, h.surDouzeMois].filter((c) => c?.etat === 'comparee').map((c) => `${(c as { comparaison: { variationDixiemes: number } }).comparaison.variationDixiemes / 10} %`).join(', ')})`
+    : `${h.etat}${'raison' in h ? ` (${String(h.raison)}${'mois' in h ? ` ${(h.mois as string[]).join(', ')}` : ''})` : ''}`
+  console.log(`6. l'alerte du chiffre d'affaires au ${jour} : ${resume}`)
+}
+console.log(`   seuils en base : ${sous(CHEF, `select seuil_de_hausse || ' % / ' || seuil_de_baisse || ' %' from seuils_du_chiffre_d_affaires where dossier_id = '${DOSSIER}'`)}`)
+console.log(`   factures en retard au 15/12/2026 : ${sous(CHEF, `select count(*) || ' (' || string_agg(numero || ', ' || montant_ttc || ' €, échue le ' || date_echeance, ' ; ') || ')' from factures_emises f where dossier_id = '${DOSSIER}' and date_echeance < '2026-12-15' and not exists (select 1 from encaissements_factures e where e.facture_id = f.id)`)}`)
+console.log(`   paiements de l'assurance maladie non associés : ${sous(CHEF, `select count(*) from paiements_assurance_maladie p where dossier_id = '${DOSSIER}' and not exists (select 1 from paiements_assurance_maladie_mouvements a where a.paiement_id = p.id)`)} ; `
+  + `mouvements à traiter : ${lu.lignes.filter((l) => l.statut === 'non_rapprochee').map((l) => `${l.date} ${l.libelle} ${l.montant}`).join(' | ')} ; pièces à valider : ${lu.pieces.filter((p) => p.statut === 'a_valider').length}`)
+
+// ── 7. Les fichiers d'une démonstration en direct, relus par les modules d'import ─────────────────────────────────────
+{
+  const fin = lu.controles.filter((k) => k.periode_fin === '2026-11-30')[0]
+  for (const f of ['releve-2026-12.csv', 'releve-2026-12.ofx']) {
+    const r = new ReleveEnBase()
+    r.lignes = lu.lignes.map((l) => ({ date: l.date, libelle: l.libelle, montant: l.montant, source_fichier: l.source_fichier ?? '', libelle_brut: l.libelle_brut ?? null }))
+    const c = r.importer(f, readFileSync(`${ICI}/fichiers/${f}`, 'utf8'))
+    console.log(`7. ${f} : ${c.inserees} mouvements nouveaux, ${c.doublons} doublons, ${c.ecartees} écartés ; contrôle ${c.controle ? `${c.controle.coherent ? 'cohérent' : 'INCOHÉRENT'} (solde initial ${c.controle.soldeInitial}, solde de novembre en base ${fin?.solde_final})` : 'aucun'}`)
+  }
+  const octets = readFileSync(`${ICI}/fichiers/paiements-assurance-maladie-2026-12.csv`)
+  const decode = decoderLeFichier(new Uint8Array(octets), 'cabinet')
+  if (!('texte' in decode)) throw new Error(`Le fichier des paiements ne se décode pas : ${JSON.stringify(decode)}`)
+  const decoupe = decouperLeFichier(decode.texte, ';', 'cabinet')
+  if ('refus' in decoupe) throw new Error(decoupe.refus)
+  const tableau = tableauDuFichier(decoupe.enregistrements, true)
+  const lecture = lireLesPaiements(tableau.lignes, { parts: [
+    { part: 'obligatoire', journee: 0, montant: 3, statut: 5, regime: 1, caisse: 2 },
+    { part: 'complementaire', journee: 0, montant: 4, statut: 5, regime: null, caisse: null },
+  ] })
+  const envoi = importAEnvoyer(lecture)
+  console.log(`   paiements-assurance-maladie-2026-12.csv : colonnes ${tableau.colonnes.join(' | ')} ; ${lecture.lignes} lignes lues, ${lecture.ecartees.length} parts écartées ; `
+    + `${envoi?.paiements.length ?? 0} agrégats (${envoi?.paiements.map((p) => `${p.date_journee_comptable} ${p.part} ${p.montant_centimes / 100} €`).join(', ')})`)
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  for (const p of PIECES_DE_DECEMBRE) {
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(readFileSync(`${ICI}/fichiers/${p.fichier}`)), verbosity: 0 }).promise
+    const contenu = await (await doc.getPage(1)).getTextContent()
+    const texteDuPdf = contenu.items.map((i) => ('str' in i ? i.str : '')).join(' ')
+    const ttc = `${p.ttc.toFixed(2).replace('.', ',')} €`
+    console.log(`   ${p.fichier} : ${texteDuPdf.includes(ttc) && texteDuPdf.includes(p.numero) ? 'texte lisible' : 'TEXTE ILLISIBLE'} (${p.fournisseur}, ${p.numero}, TTC ${ttc}) ; débit au relevé : ${readFileSync(`${ICI}/fichiers/releve-2026-12.csv`, 'utf8').includes(p.ttc.toFixed(2).replace('.', ',')) ? 'oui' : 'NON'}`)
+  }
+}
+
+// ── 8. La sauvegarde, la suppression, la restauration ────────────────────────────────────────────────────────────────
+{
+  const empreinteAvant = requete(`select empreinte from exercices_valides where dossier_id = '${DOSSIER}' and annee = ${ANNEE}`)
+  const contenu: Record<string, Record<string, unknown>[]> = {}
+  for (const { table, chemin } of planExportDossier()) {
+    const filtre = chemin.acces === 'le_dossier' ? `id = '${DOSSIER}'`
+      : chemin.acces === 'direct' ? `dossier_id = '${DOSSIER}'`
+        : chemin.acces === 'partage' ? `dossier_id = '${DOSSIER}' or dossier_id is null`
+          : chemin.acces === 'par_parent' ? (() => {
+            const ids = (contenu[chemin.parent] ?? []).map((l) => String(l.id))
+            return ids.length === 0 ? 'false' : `${chemin.colonne} in (${ids.map((i) => `'${i}'`).join(',')})`
+          })() : 'false'
+    contenu[table] = JSON.parse(sous(CHEF, `select coalesce(json_agg(x), '[]') from ${table} x where ${filtre}`)) as Record<string, unknown>[]
+  }
+  const lignes = Object.values(contenu).reduce((n, l) => n + l.length, 0)
+  const plan = planReinsertion(contenu)
+  console.log(`8. la sauvegarde sous le chef : ${lignes} lignes, ${Object.values(contenu).filter((l) => l.length > 0).length} tables ; tables hors de l'ordre : ${plan.tablesIgnorees.join(', ') || 'aucune'}`)
+  const SUPER = requete(`select gen_random_uuid()`)
+  requete(`delete from dossiers where id = '${DOSSIER}'; insert into auth.users (id, email) values ('${SUPER}', 'super-preuve@demonstration.invalid'); insert into super_admins (user_id) values ('${SUPER}');`)
+  const instructions: string[] = []
+  const lit = (s: string) => `'${s.replaceAll("'", "''")}'`
+  const chunk = <T,>(l: readonly T[], n: number): T[][] => Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, (i + 1) * n))
+  for (const etape of plan.etapes) {
+    const presentes = new Set((JSON.parse(requete(`select coalesce(json_agg(x), '[]') from ${etape.table} x where ${etape.lignes.some((l) => estLignePartagee(etape.table, l)) ? 'dossier_id is null' : 'false'}`)) as Record<string, unknown>[]).map((l) => identiteLigne(etape.table, l)))
+    const aEcrire = etape.lignes.filter((l) => !estLignePartagee(etape.table, l) || !presentes.has(identiteLigne(etape.table, l)))
+    const parForme = new Map<string, Record<string, unknown>[]>()
+    for (const l of aEcrire) { const k = JSON.stringify(Object.keys(l).sort()); parForme.set(k, [...(parForme.get(k) ?? []), l]) }
+    for (const lot of [...parForme.values()].flatMap((l) => chunk(l, 500))) {
+      const cols = [...new Set(lot.flatMap((l) => Object.keys(l)))].join(', ')
+      instructions.push(`insert into ${etape.table} (${cols}) select ${cols} from json_populate_recordset(null::${etape.table}, $J$${JSON.stringify(lot)}$J$::json);`)
+    }
+  }
+  for (const passe of plan.secondePasse) for (const v of passe.valeurs) instructions.push(`update ${passe.table} set ${passe.colonne} = ${lit(String(v.valeur))} where id = '${v.id}';`)
+  sous(SUPER, instructions.join('\n'))
+  console.log(`  restauré par un super-administrateur (${instructions.length} instructions) ; verifier_exercice_valide : ${sous(CHEF, `select verifier_exercice_valide('${DOSSIER}', ${ANNEE})`)} ; `
+    + `empreinte : ${requete(`select empreinte from exercices_valides where dossier_id = '${DOSSIER}' and annee = ${ANNEE}`) === empreinteAvant ? 'la même' : 'DIFFÉRENTE'}`)
+  const apres = lire()
+  const fecApres = formaterFec(numerotationValidee(apres.brouillon.filter((e) => e.date <= `${ANNEE}-12-31`), apres.aNouveaux, apres.exercices.find((e) => e.annee === ANNEE)!.valide_le, null), new Map(), MODELE.mode)
+  console.log(`  le FEC de 2025 relu du dossier restauré : ${fecApres === fec ? 'identique à l’octet' : 'DIFFÉRENT'} ; plan du dossier : ${PLAN.banque}`)
+}

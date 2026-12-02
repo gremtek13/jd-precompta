@@ -22,5 +22,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "outils/captures/fauxSupabase.ts", "outils/charge/annee.mts", "outils/fec/fecFictif.mts", "outils/repetition/enBase.mts", "outils/repetition/assujettiEnBase.mts", "outils/bordereau/outil.mts", "outils/bordereau/sortie.mts", "outils/bordereau/reception.mts", "outils/bordereau/jugementReception.mts", "outils/demonstration/demonstration.mts", "outils/demonstration/replique.mts"]
+  "include": ["src", "outils/captures/fauxSupabase.ts", "outils/charge/annee.mts", "outils/fec/fecFictif.mts", "outils/repetition/enBase.mts", "outils/repetition/assujettiEnBase.mts", "outils/bordereau/outil.mts", "outils/bordereau/sortie.mts", "outils/bordereau/reception.mts", "outils/bordereau/jugementReception.mts", "outils/demonstration/demonstration.mts", "outils/demonstration/replique.mts", "outils/demonstration/script.mts", "outils/demonstration/commun.mts", "outils/demonstration/fichiers.mts", "outils/demonstration/preuve.mts"]
 }

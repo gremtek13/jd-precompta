@@ -56765,3 +56765,22 @@ avec elle 9/9 et deux mutations, `rls.sql` et `accesAvantLesGardes.sql` inchang�
 Laissés : `documents_divers.attached_to_cotisation_id` cite la cotisation d'un autre dossier, client compris (mise à nul à la suppression,
 l'écran ne lit que son dossier) ; `immobilisations.nature_id` prend la nature propre d'un autre dossier, posée par le membre ;
 `references_annuelles.notes`, que le client lit et que rien n'écrit.
+### 02/12/2026 — LE DOSSIER DE DÉMONSTRATION EN PRODUCTION : UN SCRIPT À COLLER, 2025 VALIDÉ, 2026 EN COURS
+
+(Agent architecte ; une copie de `replique_277`, supprimée ; rien en production.) Pour la rencontre de janvier 2027 avec un autre
+cabinet : `outils/demonstration/script.mts` joue sur une réplique l'année tirée (graine 20251, puis 20262 décalée en 2026, des
+fournisseurs inventés, aucun patient) par les fonctions de l'application sous le chef d'un cabinet jetable, et écrit
+`demonstration.sql` (639 Ko, 685 gestes) : le cabinet le colle, l'adresse de son chef en paramètre, et tout se rejoue dans UNE
+transaction sous ce chef (`set_config('role', 'authenticated')` le temps de chaque geste). Les identifiants que la base tire y
+sont des JETONS, remplacés au moment de jouer ; six tables voient leurs lignes nouvelles reconnues par une clé relevée sur la
+réplique (la ligne en JSON sans identifiant, horodatages ni valeurs tirées, les identifiants cités ramenés à leurs jetons, le
+rang parmi les égales). Aucune instruction de suppression : le retour est la suppression du dossier par l'écran. Preuve
+(`preuve.mts`, sur une seconde copie neuve, `psql -1` sous `postgres`) : collé en 7,6 s, recollé refusé, sans paramètre refusé ;
+`verifier_exercice_valide` vrai ; la 2035 de 2025 recalculée = l'instantané (47 cases sur 47 ; recettes 58 850,05, résultat
+26 570,27) et concorde avec les écritures ; FEC relu 415 lignes, 188 écritures, export ACD 54 933 octets ; Clôture de 2026 :
+les seules retenues voulues (exercice en cours, trois mouvements, deux pièces, la pièce du rapprochement proposé sans écriture,
+les dotations) ; alerte du chiffre d'affaires au 15/12/2026 : hausse (+19,1 % sur douze mois), « en attente » en janvier tant que
+décembre manque ; une facture en retard, un paiement de l'assurance maladie à associer ; les fichiers de décembre relus par les
+modules d'import (relevé cohérent avec novembre, 3 agrégats, six PDF au texte lisible) ; sauvegarde (1 801 lignes),
+suppression, restauration : empreinte et FEC inchangés. Vu : « Générer » sur une pièce validée non payée écrit sa charge seule
+(déséquilibrée) ; le script ne la génère pas. Question au cabinet : DEMO-Q1 (les fichiers des pièces d'avant décembre).
