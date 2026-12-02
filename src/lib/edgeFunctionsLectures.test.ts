@@ -185,7 +185,21 @@ function lecturesAwait(code: string): LectureNue[] {
     if (i < 0 || code[i] !== '=') continue
     i--
     while (i >= 0 && /\s/.test(code[i])) i--
-    // Résultat gardé ENTIER : l'erreur reste accessible (voir `fichierDejaPresent`).
+    // Résultat gardé ENTIER : l'erreur reste accessible (voir `fichierDejaPresent`) — à condition qu'on la lise. Un nom
+    // dont on ne lit que `.data`, sans jamais `.error` ni le passer entier, est la faute de la destructuration sans `error`
+    // (contrôle des gardiens du 02/12/2026 : elle passait, comme dans lecturesVerifiees). La suite s'arrête à l'`await` suivant.
+    const declaration = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]*)?$/.exec(code.slice(Math.max(0, i - 120), i + 1))
+    if (i >= 0 && code[i] !== '}' && declaration) {
+      const nom = declaration[1]
+      const debutSuite = trouve.index + trouve[0].length
+      const prochaine = code.slice(debutSuite).search(/\bawait\s/)
+      const suiteDuNom = code.slice(debutSuite, prochaine === -1 ? code.length : debutSuite + prochaine)
+      const usages = [...suiteDuNom.matchAll(new RegExp(String.raw`(?<![\w$.])${nom.replace(/\$/g, '\\$')}\b(\s*\??\.\s*(\w+))?`, 'g'))]
+      if (usages.some((u) => u[2] === 'data') && !usages.some((u) => u[2] === 'error' || u[1] === undefined)) {
+        nues.push({ ligne: ligneDe(code, trouve.index), champs: `${nom}.data`, forme: 'await' })
+      }
+      continue
+    }
     if (i < 0 || code[i] !== '}') continue
 
     const fermante = i
@@ -366,6 +380,14 @@ describe('les lectures des Edge Functions lisent leur erreur', () => {
 
   it('n’exempte que la lecture de SESSION, jamais l’administration des comptes', () => {
     expect(lecturesSansErreur(SOURCE_AUTH_ADMIN)).toHaveLength(1)
+  })
+
+  it('attrape le résultat gardé sous un nom dont on ne lit que `data` ; se tait s’il lit `error` ou passe le tout', () => {
+    expect(lecturesSansErreur('const r = await admin.from("pieces").select("id").maybeSingle()\nreturn r.data'))
+      .toEqual([{ ligne: 1, champs: 'r.data', forme: 'await' }])
+    expect(lecturesSansErreur('const r = await admin.from("pieces").select("id").maybeSingle()\nif (r.error) throw new Error("x")\nreturn r.data'))
+      .toEqual([])
+    expect(lecturesSansErreur('const r = await admin.from("pieces").select("id").maybeSingle()\nreturn json(r)')).toEqual([])
   })
 
   it('n’est ancré sur AUCUN nom de client', () => {
