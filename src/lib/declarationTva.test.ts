@@ -178,6 +178,20 @@ describe('calculerCa3 — la date qui décide de la période', () => {
     expect(calculerCa3(d, T2, true, 0, 0).cases.taxe08).toBe(0)
   })
 
+  // Contrôle des gardiens du 02/12/2026 : `Math.floor` à la place de `Math.round` sur les centimes d'une vente sur les
+  // débits survivait (2,51 × 100 vaut 250,999… en flottant : 49 centimes de TVA deviendraient 50, l'euro au-dessus), comme le hors taxe déduit du TTC quand il n'est pas lu.
+  it('sur les débits, compte les centimes d’un montant que le flottant ne tombe pas juste', () => {
+    const d = donnees([piece({ date_piece: '2027-03-20', montant_ht: 2.51, montant_tva: 0.49, montant_ttc: 3 })])
+    const c = calculerCa3(d, T1, true, 0, 0).cases
+    expect([c.base08, c.taxe08]).toEqual([3, 0])
+  })
+
+  it('déduit le hors taxe du TTC et de la TVA quand il n’est pas lu', () => {
+    const d = donnees([piece({ date_piece: '2027-03-20', montant_ht: null, montant_tva: 200, montant_ttc: 1200 })], [mouvement({ date: '2027-03-25' })])
+    const c = calculerCa3(d, T1, false, 0, 0).cases
+    expect([c.base08, c.taxe08]).toEqual([1000, 200])
+  })
+
   it('déduit la TVA d\'un achat au PAIEMENT, même sur option pour les débits', () => {
     // L'option ne vise que les recettes : elle ne change pas la date d'une déduction.
     const achat = piece({ type_piece: 'achat', date_piece: '2027-03-20', montant_ht: 100, montant_tva: 20, montant_ttc: 120 })
