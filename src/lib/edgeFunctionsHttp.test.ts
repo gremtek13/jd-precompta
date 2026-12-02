@@ -488,6 +488,18 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     remplacements: [['    return new Response("Signature invalide", { status: 401 })', '    event = JSON.parse(rawBody)']],
     scenario: 'signé d’un autre secret : 401, rien de lu',
   },
+  // LE CORPS DU WEBHOOK SOUS SA BORNE (relecture adverse des seize Edge Functions, 02/12/2026) : l'expression d'avant la
+  // correction, et la borne qui ne regarde plus l'en-tête, puis plus le flux.
+  {
+    slug: 'receive-email', quoi: 'le corps du webhook lu en entier avant la signature',
+    remplacements: [['  const octetsDuCorps = await corpsDuWebhookSousSaBorne(req, BORNE_DU_WEBHOOK)\n', '  const octetsDuCorps = new Uint8Array(await req.arrayBuffer())\n']],
+    scenario: 'un webhook en flux de 64 Mo sans Content-Length : abandonné à la borne, 413, rien de vérifié',
+  },
+  {
+    slug: 'receive-email', quoi: 'l’en-tête Content-Length du webhook ignoré',
+    remplacements: [['  if (/^\\d+$/.test(annonce) && Number(annonce) > borne) return null\n  if (req.body === null) return new Uint8Array(0)\n  const lecteur = req.body.getReader()\n  const morceaux: Uint8Array[] = []\n  let total = 0\n  for (;;) {\n    const { done, value } = await lecteur.read()\n    if (done) break\n    total += value.byteLength\n    if (total > borne) {\n      // Le reste ne se lit pas : le flux s\'annule, et ce qui en est déjà lu se jette.\n      await lecteur.cancel().catch(() => {})\n      return null\n    }\n    morceaux.push(value)\n  }\n  const octets = new Uint8Array(total)\n  let position = 0\n  for (const morceau of morceaux) {\n    octets.set(morceau, position)\n    position += morceau.byteLength\n  }\n  return octets\n}\n\nDeno.serve', '  if (req.body === null) return new Uint8Array(0)\n  const lecteur = req.body.getReader()\n  const morceaux: Uint8Array[] = []\n  let total = 0\n  for (;;) {\n    const { done, value } = await lecteur.read()\n    if (done) break\n    total += value.byteLength\n    if (total > borne) {\n      await lecteur.cancel().catch(() => {})\n      return null\n    }\n    morceaux.push(value)\n  }\n  const octets = new Uint8Array(total)\n  let position = 0\n  for (const morceau of morceaux) {\n    octets.set(morceau, position)\n    position += morceau.byteLength\n  }\n  return octets\n}\n\nDeno.serve']],
+    scenario: 'un webhook dont le Content-Length annonce plus de 10 Mo : 413, corps non lu, rien de vérifié',
+  },
   // LE DOMAINE DE COLLECTE (relecture adverse de sécurité des Edge Functions, 27/11/2026) : le premier destinataire, de
   // n'importe quel domaine, rendu au dossier — l'expression d'avant la correction ; et le domaine oublié par le filtre.
   {
