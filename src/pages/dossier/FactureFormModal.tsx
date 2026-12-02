@@ -5,6 +5,7 @@ import { calculerLigne, calculerTotaux, enregistrerFacture, lignesSaisies, menti
 import { aujourdHuiAParis, formatDate, formatMoney, formaterPrixUnitaire } from '../../lib/format'
 import type { Article, ArticleExoneration, Contact, FactureEmise, FactureLigne, StatutTva } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
+import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { LIGNE_ECRITE_ET_SA_VERSION, versionRendue } from '../../lib/versionTenueParLaBase'
 import { LIBELLE_NOTES_FACTURE, LIBELLE_NOTES_FACTURE_CLIENT } from '../../lib/droitsAcces'
 import { pourLEspace, pourLEspaceSiTexte } from '../../lib/espaceVentes'
@@ -267,7 +268,7 @@ export default function FactureFormModal(props: Props) {
     supabase.from('facture_lignes').select('*').eq('facture_id', facture.id).order('ordre').then(({ data, error: lectureError }) => {
       if (annule) return
       if (lectureError) {
-        setLignesIllisibles(messageErreur(lectureError, "Les lignes de cette facture n'ont pas pu être lues."))
+        setLignesIllisibles(motifDeLaLecture("Les lignes de cette facture n'ont pas pu être lues", lectureError))
         setChargementLignes(false)
         return
       }
@@ -1083,8 +1084,9 @@ export default function FactureFormModal(props: Props) {
           <p className="muted">Chargement…</p>
         ) : lignesIllisibles ? (
           <>
-            <p className="error-text">
-              {lignesIllisibles} Le formulaire reste fermé : l'enregistrement remplace les lignes de
+            {/* La phrase d'abord, le message de la base entre parenthèses au cabinet, en infobulle au client (PRAT3-Q1, PRAT-Q1). */}
+            <p className="error-text" title={motifSelonLEspace(espace, lignesIllisibles).infobulle}>
+              {motifSelonLEspace(espace, lignesIllisibles).texte} Le formulaire reste fermé : l'enregistrement remplace les lignes de
               la facture, donc ouvrir ce brouillon sans les avoir lues reviendrait à les effacer.
               Réessaie — la facture, elle, n'est pas touchée.
             </p>

@@ -38,7 +38,17 @@ describe('FactureApercu — l’impression attend ce qu’elle imprime', () => {
   it('les lignes illisibles : l’écran le dit, et l’impression ne s’offre pas', async () => {
     poserLesTables(tablesDuDossier(), { facture_lignes: 'permission refusée' })
     monter(FACTURE)
-    expect(await screen.findByText('permission refusée')).toBeTruthy()
+    // La phrase d'abord, le message de la base entre parenthèses : il ne la remplace plus (PRAT3-Q1).
+    expect(await screen.findByText('Les lignes n\'ont pas pu être lues (permission refusée).')).toBeTruthy()
+    expect(imprimer().disabled).toBe(true)
+  })
+
+  it('au client, les lignes illisibles : la phrase seule, le message de la base en infobulle (PRAT-Q1, PRAT3-Q1)', async () => {
+    poserLesTables(tablesDuDossier(), { facture_lignes: 'permission refusée' })
+    render(<FactureApercu espace="client" facture={FACTURE} dossier={EXONERE} onClose={() => {}} />)
+    const phrase = await screen.findByText('Les lignes n\'ont pas pu être lues.')
+    expect(phrase.getAttribute('title')).toBe('permission refusée')
+    expect(document.body.textContent).not.toContain('permission refusée')
     expect(imprimer().disabled).toBe(true)
   })
 

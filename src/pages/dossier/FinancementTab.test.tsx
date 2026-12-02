@@ -607,7 +607,8 @@ describe('FinancementTab — le prévisionnel ne s’enregistre pas sur une lect
     await attendreChargement()
 
     const { entete } = carteDuPrevisionnel()
-    expect(screen.getByText(/JWT expired/)).toBeTruthy()
+    // La phrase d'abord, le message de la base entre parenthèses : il ne la remplace plus (PRAT3-Q1).
+    expect(screen.getByText(/^Le prévisionnel enregistré n'a pas pu être lu \(JWT expired\)\. Le formulaire reste fermé/)).toBeTruthy()
     expect(screen.getByText(/ce n'est pas « aucun prévisionnel »/i)).toBeTruthy()
     expect(within(entete).getByRole('button').hasAttribute('disabled')).toBe(true)
   })

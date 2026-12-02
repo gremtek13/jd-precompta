@@ -5,6 +5,7 @@ import { eclaircir, estCouleurHexValide } from '../lib/colors'
 import { signalerMajBranding } from '../lib/branding'
 import type { Cabinet } from '../lib/types'
 import { messageErreur } from '../lib/messageErreur'
+import { motifDeLaLecture } from '../lib/motifAuClient'
 import { retirerFichiers } from '../lib/stockage'
 import { POLICES_CABINET } from '../lib/polices'
 import { extensionDuLogo, poids, preparerLogo, refusDUnLogo, TAILLE_MAX } from '../lib/bornesStockage'
@@ -67,7 +68,8 @@ export default function CabinetBrandingPage() {
       .select('id, nom, couleur_primaire, couleur_primaire_claire, police_google_font, logo_storage_path, created_at')
       .eq('id', monCabinetId).maybeSingle()
     if (!courante()) return
-    setErreurChargement(chargeError ? messageErreur(chargeError, "La charte du cabinet n'a pas pu être lue.") : null)
+    // La phrase d'abord, le message de la base entre parenthèses (PRAT3-Q1) : il ne la remplace plus.
+    setErreurChargement(chargeError ? `${motifDeLaLecture("La charte du cabinet n'a pas pu être lue", chargeError)}.` : null)
     if (data) {
       setCabinet(data)
       setCouleur(data.couleur_primaire ?? COULEUR_DEFAUT)

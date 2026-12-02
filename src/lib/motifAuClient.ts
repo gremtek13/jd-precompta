@@ -24,3 +24,14 @@ export function scinderLeMotif(motif: string): MotifAuClient {
   if (forme === null || forme[1].trim() === '') return { phrase: motif, technique: null }
   return { phrase: forme[1], technique: forme[2] }
 }
+
+/**
+ * Ce qu'un écran des ventes, qui sert les deux espaces, dit d'un motif de `motifDeLaLecture` (PRAT3-Q1, 02/12/2026) : au cabinet,
+ * le motif entier, la phrase d'abord, le message de la base entre parenthèses ; au client, la phrase seule, le message en
+ * infobulle (PRAT-Q1). Le texte finit par un point : le motif se compose sans lui, sinon la parenthèse ne le finirait plus.
+ */
+export function motifSelonLEspace(espace: 'cabinet' | 'client', motif: string): { texte: string; infobulle: string | undefined } {
+  if (espace === 'cabinet') return { texte: `${motif}.`, infobulle: undefined }
+  const { phrase, technique } = scinderLeMotif(motif)
+  return { texte: `${phrase}.`, infobulle: technique ?? undefined }
+}

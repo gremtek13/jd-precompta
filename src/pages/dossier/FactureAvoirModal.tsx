@@ -5,6 +5,7 @@ import { avoirQuiPart, calculerLigne, calculerTotaux, creerAvoir, lignesSaisies,
 import { aujourdHuiAParis, formatMoney } from '../../lib/format'
 import type { Contact, FactureEmise, FactureLigne } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
+import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { LIBELLE_MOTIF_AVOIR, LIBELLE_MOTIF_AVOIR_CLIENT } from '../../lib/droitsAcces'
 import { pourLEspace, pourLEspaceSiTexte } from '../../lib/espaceVentes'
 import { jugementDeLaValidation, type ReglageDesVentes } from '../../lib/sourceDeLaVente'
@@ -131,7 +132,7 @@ export default function FactureAvoirModal(props: Props) {
     supabase.from('facture_lignes').select('*').eq('facture_id', factureOrigine.id).order('ordre').then(({ data, error: lectureError }) => {
       if (annule) return
       if (lectureError) {
-        setLignesIllisibles(messageErreur(lectureError, "Les lignes de la facture d'origine n'ont pas pu être lues."))
+        setLignesIllisibles(motifDeLaLecture("Les lignes de la facture d'origine n'ont pas pu être lues", lectureError))
         setChargement(false)
         return
       }
@@ -365,8 +366,9 @@ export default function FactureAvoirModal(props: Props) {
           <p className="muted">Chargement…</p>
         ) : lignesIllisibles ? (
           <>
-            <p className="error-text">
-              {lignesIllisibles} Un avoir ne peut pas être créé sans elles : ce n'est pas que cette
+            {/* La phrase d'abord, le message de la base entre parenthèses au cabinet, en infobulle au client (PRAT3-Q1, PRAT-Q1). */}
+            <p className="error-text" title={motifSelonLEspace(espace, lignesIllisibles).infobulle}>
+              {motifSelonLEspace(espace, lignesIllisibles).texte} Un avoir ne peut pas être créé sans elles : ce n'est pas que cette
               facture n'ait rien à créditer, c'est qu'on ne l'a pas lue. Réessaie.
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>

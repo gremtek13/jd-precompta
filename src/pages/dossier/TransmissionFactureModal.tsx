@@ -10,6 +10,7 @@ import { appelerPlateforme, lireConnexionPlateforme, type ConnexionPlateformeVue
 import { lireTout } from '../../lib/lectureComplete'
 import { extraireErreurFonction } from '../../lib/invokeErreur'
 import { messageErreur } from '../../lib/messageErreur'
+import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { badgeClasseStatutSuperpdp, libelleStatutSuperpdp } from '../../lib/superpdpStatuts'
 import {
   ETATS_TRANSMISSION, REGLE_AVOIR_INTERNE, STATUTS_ANNULATION_PLATEFORME, STATUTS_ANNULATION_SUPERPDP, abandonnable,
@@ -73,7 +74,9 @@ export default function TransmissionFactureModal(props: Props) {
   const [transmissions, setTransmissions] = useState<TransmissionFacture[] | null>(null)
   // L'instant de leur lecture : l'abandon se juge sur lui, la liste qu'on voit étant celle de cet instant.
   const [luesA, setLuesA] = useState(0)
-  const [lectureRatee, setLectureRatee] = useState<string | null>(null)
+  const [lignesOuOrigineIllisibles, setLectureRatee] = useState<string | null>(null)
+  const [transmissionsIllisibles, setTransmissionsIllisibles] = useState<string | null>(null)
+  const lectureRatee = lignesOuOrigineIllisibles ?? transmissionsIllisibles
   // `undefined` : pas encore lue ; `null` : aucune plateforme reliée au dossier.
   const [connexion, setConnexion] = useState<ConnexionPlateformeVue | null | undefined>(undefined)
   const [connexionErreur, setConnexionErreur] = useState<string | null>(null)
@@ -111,7 +114,9 @@ export default function TransmissionFactureModal(props: Props) {
     if (!courante()) return
     setTransmissions(lecture.complete ? lecture.lignes : null)
     setLuesA(Date.now())
-    setLectureRatee(lecture.complete ? null : lecture.motif)
+    // Un état à lui (PRAT3-Q1, 02/12/2026) : partagé avec les lignes et la facture corrigée, une lecture des transmissions
+    // revenue après effaçait leur refus, et la fenêtre se taisait. La phrase d'abord, le motif de `lireTout` entre parenthèses.
+    setTransmissionsIllisibles(lecture.complete ? null : `Les transmissions de la facture n’ont pas pu être lues en entier (${lecture.motif})`)
   }
 
   const commencerLectureDesEvenements = useDerniereLecture()
@@ -120,7 +125,7 @@ export default function TransmissionFactureModal(props: Props) {
     const { data, error } = await supabase.from('facture_superpdp_events').select('*')
       .eq('facture_id', facture.id).order('occurred_at', { ascending: true })
     if (!courante()) return
-    setEvenementsErreur(error ? messageErreur(error, "L'historique de Super PDP n'a pas pu être lu.") : null)
+    setEvenementsErreur(error ? motifDeLaLecture("L'historique de Super PDP n'a pas pu être lu", error) : null)
     setEvenements(error ? null : (data ?? []) as FactureSuperpdpEvent[])
   }
 
@@ -154,7 +159,7 @@ export default function TransmissionFactureModal(props: Props) {
     ])
     if (!courante()) return
     const erreur = rejets.error ?? refus.error ?? statutsLus.error
-    if (erreur) setLectureRatee(messageErreur(erreur, 'Les transmissions de la facture corrigée n’ont pas pu être lues.'))
+    if (erreur) setLectureRatee(motifDeLaLecture('Les transmissions de la facture corrigée n’ont pas pu être lues', erreur))
     else setAvoirInterne((rejets.count ?? 0) > 0 || (refus.count ?? 0) > 0 || (statutsLus.count ?? 0) > 0)
   }
 
@@ -186,7 +191,7 @@ export default function TransmissionFactureModal(props: Props) {
       .eq('facture_id', facture.id).order('ordre')
       .then(({ data, error }) => {
         if (annule) return
-        if (error) setLectureRatee(messageErreur(error, 'Les lignes de la facture n’ont pas pu être lues.'))
+        if (error) setLectureRatee(motifDeLaLecture('Les lignes de la facture n’ont pas pu être lues', error))
         else setLignes((data ?? []) as LigneCii[])
       })
     if (facture.type === 'avoir' && facture.facture_origine_id) {
@@ -194,7 +199,7 @@ export default function TransmissionFactureModal(props: Props) {
       supabase.from('factures_emises').select('numero, date_emission').eq('id', origineId).maybeSingle()
         .then(({ data, error }) => {
           if (annule) return
-          if (error) setLectureRatee(messageErreur(error, 'La facture que l’avoir corrige n’a pas pu être lue.'))
+          if (error) setLectureRatee(motifDeLaLecture('La facture que l’avoir corrige n’a pas pu être lue', error))
           else setOrigine(data ? { numero: data.numero, date_emission: data.date_emission } : null)
         })
       lireAnnulationDeLOrigine(origineId)
@@ -360,8 +365,9 @@ export default function TransmissionFactureModal(props: Props) {
         </p>
 
         {lectureRatee ? (
-          <p className="error-text">
-            {dire(lectureRatee)} On ne sait donc pas si elle est déjà partie : rien n’est proposé. Rouvre cette fenêtre.
+          // La phrase d'abord, le message de la base entre parenthèses au cabinet, en infobulle au client (PRAT3-Q1, PRAT-Q1).
+          <p className="error-text" title={motifSelonLEspace(espace, lectureRatee).infobulle}>
+            {dire(motifSelonLEspace(espace, lectureRatee).texte)} On ne sait donc pas si elle est déjà partie : rien n’est proposé. Rouvre cette fenêtre.
           </p>
         ) : statutsErreur ? (
           <p className="error-text">
@@ -465,8 +471,8 @@ export default function TransmissionFactureModal(props: Props) {
               <div className="field">
                 <label>Historique chez Super PDP</label>
                 {evenementsErreur ? (
-                  <p className="error-text">
-                    {evenementsErreur} On ne peut donc pas dire ce que Super PDP a renvoyé sur cette facture — ne pas en
+                  <p className="error-text" title={motifSelonLEspace(espace, evenementsErreur).infobulle}>
+                    {motifSelonLEspace(espace, evenementsErreur).texte} On ne peut donc pas dire ce que Super PDP a renvoyé sur cette facture — ne pas en
                     conclure qu’il ne s’est rien passé.
                   </p>
                 ) : evenements == null ? (

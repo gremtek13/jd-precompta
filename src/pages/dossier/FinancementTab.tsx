@@ -10,6 +10,7 @@ import { retenirLaVersionLue } from '../../lib/versionLue'
 import { colonnesRetenues } from '../../lib/versionTenueParLaBase'
 import { lireTout } from '../../lib/lectureComplete'
 import { messageErreur } from '../../lib/messageErreur'
+import { motifDeLaLecture } from '../../lib/motifAuClient'
 import { ajouterMois, anneeDe, aujourdHuiSql, formatDate, formatMoney } from '../../lib/format'
 import { capitalRestantDu, empruntActif, genererEcheancier, type Emprunt } from '../../lib/emprunts'
 import { calculerSituationIntermediaire, moisEcoulesDeLAnnee } from '../../lib/situationIntermediaire'
@@ -239,7 +240,8 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
     setVentilations(lectureVentilations.lignes)
     setReglements(lectureReglements.lignes)
     setOuverture(banque === null ? null : ouvertureBanque(lectureANouveaux.lignes, banque))
-    setPrevisionnelIllisible(previsionnelError ? messageErreur(previsionnelError, "Le prévisionnel enregistré n'a pas pu être lu.") : null)
+    // La phrase d'abord, le message de la base entre parenthèses (PRAT3-Q1) : il ne la remplace plus.
+    setPrevisionnelIllisible(previsionnelError ? `${motifDeLaLecture("Le prévisionnel enregistré n'a pas pu être lu", previsionnelError)}.` : null)
     setPrevisionnel((previsionnelData ?? null) as PrevisionnelBancaire | null)
     // Neuf lectures, un seul drapeau : l'écran n'a rien de plus utile à dire selon laquelle a
     // manqué, et chacune fausse les mêmes chiffres.

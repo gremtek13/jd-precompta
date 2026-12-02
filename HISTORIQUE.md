@@ -57315,3 +57315,13 @@ organisme et part dont somme et nombre retrouvent un total — le régime de cha
 d'attention dans l'aperçu (rôle `note`), le bouton intact, « la base tranchera » ; muet sur un critère qui diffère ; `non_juge`
 sur des totaux lus en partie. Tests du module et de l'écran dans les deux espaces (une mutation qui retire la phrase échoue) ;
 geste `gestes/bordereau-deja-importe` au banc, à 1440 et 390 px, sans faute.
+### 02/12/2026 — PRAT3-Q1 (A) : la phrase d'une lecture ratée d'abord, le message de la base entre parenthèses
+
+- (Agent dev, sur la recommandation, sans migration.) Le relevé refait par grep : aux neuf lectures nommées s'ajoute une dixième, les
+  informations du dossier (`chargerInformationsDossier`, l'onglet Informations). Chacune se compose par `motifDeLaLecture` ; au cabinet
+  « Les lignes n'ont pas pu être lues (permission denied …). », au client la phrase seule, le message en `title`
+  (`motifSelonLEspace`, `lib/motifAuClient.ts`, pour les quatre écrans des ventes : transmission, formulaire, avoir, aperçu).
+- Défaut trouvé en l'éprouvant : dans la fenêtre de transmission, la lecture des transmissions remettait à nul l'état partagé avec les
+  lignes et la facture corrigée ; leur refus n'était jamais dit (la fenêtre se taisait, sans geste). Un état à elle ; son motif de
+  `lireTout` dit désormais « Les transmissions de la facture n'ont pas pu être lues en entier (…) ». Quinze tests rouges avant.
+- Hors du périmètre, relevé : au client, « Tes articles / clients / règlements ne s'affichent pas : <message brut> » (PRAT4-Q1).

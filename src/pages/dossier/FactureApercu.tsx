@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { messageErreur } from '../../lib/messageErreur'
+import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { calculerLigne } from '../../lib/factures'
 import { mentionsImprimees, numeroTvaImprime, type DossierCii } from '../../lib/factureCii'
 import { formatDate, formatMoney, formaterPrixUnitaire } from '../../lib/format'
@@ -124,7 +124,7 @@ export default function FactureApercu({ facture, dossier, espace, onClose }: {
       .then(({ data, error }) => {
         if (annule) return
         if (error) {
-          setLignesIllisibles(messageErreur(error, "Les lignes n'ont pas pu être lues."))
+          setLignesIllisibles(motifDeLaLecture("Les lignes n'ont pas pu être lues", error))
           return
         }
         setLignesIllisibles(null)
@@ -221,7 +221,10 @@ export default function FactureApercu({ facture, dossier, espace, onClose }: {
             </thead>
             <tbody>
               {lignesIllisibles ? (
-                <tr><td colSpan={colonnes} className="error-text">{lignesIllisibles}</td></tr>
+                // La phrase d'abord, le message de la base entre parenthèses au cabinet, en infobulle au client (PRAT3-Q1, PRAT-Q1).
+                <tr><td colSpan={colonnes} className="error-text" title={motifSelonLEspace(espace, lignesIllisibles).infobulle}>
+                  {motifSelonLEspace(espace, lignesIllisibles).texte}
+                </td></tr>
               ) : lignes === null ? (
                 <tr><td colSpan={colonnes} className="muted">Chargement…</td></tr>
               ) : (

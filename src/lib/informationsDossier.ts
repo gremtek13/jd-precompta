@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { messageErreur } from './messageErreur'
+import { motifDeLaLecture } from './motifAuClient'
 import type { InformationsDossier, VehiculeType } from './types'
 import { retenirLaVersionLue } from './versionLue'
 import { colonnesRetenues } from './versionTenueParLaBase'
@@ -40,7 +41,9 @@ export async function chargerInformationsDossier(dossierId: string): Promise<Lec
   if (error) {
     return {
       informations: null,
-      erreur: messageErreur(error, "Les informations du dossier n'ont pas pu être lues."),
+      // La phrase d'abord, le message de la base entre parenthèses (PRAT3-Q1) : au cabinet, il ne la remplace plus ; au
+      // client, `ClientInformations` ne met ce motif que dans l'infobulle (PRAT-Q1).
+      erreur: `${motifDeLaLecture("Les informations du dossier n'ont pas pu être lues", error)}.`,
     }
   }
   return { informations: data ?? null, erreur: null }
