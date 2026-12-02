@@ -131,8 +131,10 @@ export function fautesDesRoutes(texteApp: string): string[] {
 export function colonnesDesDroits(fichiers: readonly { texte: string }[]): string[] {
   const vues: string[] = []
   for (const f of fichiers) {
-    const texte = f.texte.replace(/--[^\n]*/g, '')
-    for (const m of texte.matchAll(/\badd\s+column\s+(?:if\s+not\s+exists\s+)?(droit_[a-z_]+)/gi)) {
+    // Le contrôle des gardiens (02/12/2026) : le mot COLUMN est facultatif en PostgreSQL (`add droit_x boolean`), et un
+    // identifiant peut venir entre guillemets (`add column "droit_x"`) — deux formes que le relevé ne voyait pas.
+    const texte = f.texte.replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, ' ')
+    for (const m of texte.matchAll(/\badd\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?"?(droit_[a-z_]+)"?/gi)) {
       if (!vues.includes(m[1].toLowerCase())) vues.push(m[1].toLowerCase())
     }
   }
@@ -148,7 +150,11 @@ export function fautesDesCases(fichiers: readonly { texte: string }[]): string[]
 /** Les usages de `send-email` : les clés de son `QUI_PEUT_QUOI` ; et ses types admis, qui doivent en être. */
 export function usagesDeSendEmail(texte: string): { usages: string[] | null; admis: string[] } {
   const bloc = /const QUI_PEUT_QUOI[^=]*=\s*\{([\s\S]*?)\n\}/.exec(texte)?.[1]
-  const usages = bloc === undefined ? null : [...sansCommentairesTs(bloc).matchAll(/^\s*([a-z_]+):/gm)].map((m) => m[1])
+  // Le contrôle des gardiens (02/12/2026) : chaque entrée, séparée par une virgule, est `clé: "droit"`, la clé nue ou entre
+  // guillemets, une ou plusieurs par ligne ; toute autre forme (une clé calculée, un `...` étalé) rend la table illisible.
+  const entrees = bloc === undefined ? null : sansCommentairesTs(bloc).split(',').map((e) => e.trim()).filter(Boolean)
+  const lues = entrees?.map((e) => /^["']?([a-z_]+)["']?\s*:\s*"[a-z_]+"$/.exec(e)?.[1] ?? null) ?? null
+  const usages = lues === null || lues.includes(null) ? null : (lues as string[])
   const admisBloc = /const TYPES_ADMIS[^=]*=\s*\[([\s\S]*?)\n\]/.exec(texte)?.[1] ?? ''
   const admis = [...new Set([...admisBloc.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]))]
   return { usages, admis }
@@ -233,6 +239,33 @@ describe('le relevé, éprouvé par des défauts plantés', () => {
     expect(fautesDesRoutes(dehors)).toEqual(['la route « /dehors » hors des blocs des deux espaces'])
     // Une route citée en commentaire n'est pas une route.
     expect(fautesDesRoutes(APP.replace('<Route element={<Layout />}>', '<Route element={<Layout />}>\n        {/* <Route path="/cite" element={<X />} /> */}'))).toEqual([])
+  })
+
+  // Le contrôle des gardiens (02/12/2026) : chaque défaut sous trois formes — canonique (plus bas), replié, déguisé.
+  it('une route du client sans module, repliée sur plusieurs lignes ou au chemin entre apostrophes : une faute, ou une forme non reconnue', () => {
+    const ancre = '<Route path="/securite" element={<SecuriteDuCompte espace="client" />} />'
+    const replie = APP.replace(ancre, `<Route\n              path="/repliee"\n              element={<ClientHome />}\n            />\n            ${ancre}`)
+    expect(replie).not.toBe(APP)
+    expect(fautesDesRoutes(replie)).toEqual(['la route du client « /repliee » sans module'])
+    expect(fautesDesRoutes(APP.replace(ancre, `<Route path='/apostrophes' element={<ClientHome />} />\n            ${ancre}`))[0]).toMatch(/^une route sans chemin lisible/)
+  })
+  it('une colonne droit_* repliée, sans le mot COLUMN, ou entre guillemets : une faute chacune', () => {
+    const avec = (sql: string) => fautesDesCases([...MIGRATIONS, { texte: sql }])
+    expect(avec('alter table public.memberships\n  add\n  column\n  droit_replie boolean;')).toEqual(['la case « droit_replie » sans module'])
+    expect(avec('alter table public.memberships add droit_sans_mot boolean;')).toEqual(['la case « droit_sans_mot » sans module'])
+    expect(avec('alter table public.memberships add column if not exists "droit_guillemets" boolean;')).toEqual(['la case « droit_guillemets » sans module'])
+    expect(avec('/* add column droit_cite boolean */')).toEqual([])
+  })
+  it('un usage de send-email à la clé entre guillemets, deux sur une ligne, ou d’une forme non reconnue', () => {
+    const ancre = '  relance_demande: "cabinet",\n}'
+    const plante = (ajout: string) => SEND_EMAIL.replace(ancre, `  relance_demande: "cabinet",\n${ajout}\n}`)
+    expect(plante('  "usage_cite": "cabinet",')).not.toBe(SEND_EMAIL)
+    expect(fautesDesFonctions(FONCTIONS, plante('  "usage_cite": "cabinet",'))).toEqual(['l’usage de send-email « usage_cite » sans module'])
+    expect(fautesDesFonctions(FONCTIONS, plante('  un: "cabinet", deux: "ventes",'))).toEqual([
+      'l’usage de send-email « un » sans module', 'l’usage de send-email « deux » sans module',
+    ])
+    expect(fautesDesFonctions(FONCTIONS, plante('  ...AUTRES_USAGES,'))).toEqual(['le QUI_PEUT_QUOI de send-email ne se lit pas : une forme non reconnue'])
+    expect(fautesDesFonctions(FONCTIONS, plante('  [CALCULE]: "cabinet",'))).toEqual(['le QUI_PEUT_QUOI de send-email ne se lit pas : une forme non reconnue'])
   })
 
   it('une colonne droit_* ajoutée sans case : une faute', () => {
