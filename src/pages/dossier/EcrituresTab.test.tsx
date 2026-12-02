@@ -13,6 +13,8 @@ import { refusDeLaClasse, refusDeLaClasseCommune } from '../../lib/categoriesDuD
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 import { DRAPEAU_DES_REPRISES_ET_DU_MODELE, REFUS_ENGAGEMENT_DES_REPRISES } from '../../lib/reprisesRetiennentLaTresorerie'
 import { ECRITURES_LIBRES_PREVUES } from '../../lib/ecritureLibre'
+import { ModulesFournis } from '../../context/ModulesOuverts'
+import { phraseDuModuleFerme } from '../../lib/moduleFerme'
 
 // L'ONGLET QUI PRODUIT LES DEUX FICHIERS OFFICIELS du projet — le FEC et la piste d'audit. Un défaut
 // ici ne reste pas à l'écran : il part chez un vérificateur. Ce test vise donc les trois choses
@@ -3661,5 +3663,24 @@ describe('EcrituresTab — l’export vers un logiciel comptable, derrière son 
     expect(screen.getByText('60610000')).toBeDefined()
     expect(screen.getByText('44566000')).toBeDefined()
     expect(telecharge.fichiers).toHaveLength(0)
+  })
+})
+
+// NEUF-Q2 (A), 02/12/2026 : au socle seul, la section des écritures libres ne se monte pas ; à sa place, son module nommé et qui
+// l'ouvre — et la table n'est pas lue pour la section. Tout ouvert, la section, sans l'avis.
+describe('EcrituresTab — l’écriture libre sous son module (NEUF-Q2)', () => {
+  const phrase = phraseDuModuleFerme('L’écriture libre de l’expert-comptable', 'tenue', 'dossier')
+  it('au socle seul : l’avis, sans la section', async () => {
+    poser({})
+    render(<ModulesFournis etat={{ etat: 'lus', ouverts: [] }}><Onglet assujettiTva={false} modeleInitial={TRESORERIE} annee={2025} valides={[]} /></ModulesFournis>)
+    await waitFor(() => expect(faux.tablesDemandees.length).toBeGreaterThan(0))
+    expect(screen.queryByText(phrase) !== null).toBe(ECRITURES_LIBRES_PREVUES)
+    expect(screen.queryByText('Écritures de l’expert-comptable')).toBeNull()
+  })
+  it('tout ouvert : la section, sans l’avis', async () => {
+    poser({})
+    monter()
+    await waitFor(() => expect(faux.tablesDemandees.length).toBeGreaterThan(0))
+    expect(screen.queryByText(phrase)).toBeNull()
   })
 })

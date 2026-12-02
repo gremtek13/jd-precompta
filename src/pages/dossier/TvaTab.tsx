@@ -1,6 +1,7 @@
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
-import { estOuvert, LIBELLES_DES_MODULES, MOTS_DU_REFUS } from '../../lib/modulesDuCabinet'
+import { estOuvert } from '../../lib/modulesDuCabinet'
+import AvisDuModuleFerme from '../../components/AvisDuModuleFerme'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { retenirLaVersionLue } from '../../lib/versionLue'
@@ -413,7 +414,8 @@ export default function TvaTab({
   )
   // La carte de l'e-reporting vit dans les DEUX branches : un dossier exonéré ou en franchise y est tenu de ses achats à
   // l'étranger comme un redevable (étape e1).
-  const ereporting = ereportingOffert && (
+  // Fermée, la carte dit son module et qui l'ouvre (NEUF-Q2 (A), components/AvisDuModuleFerme.tsx).
+  const ereporting = ereportingOffert ? (
     <EreportingCard
       dossierId={dossierId} statutChange={statutChange} denomination={denomination}
       dossier={{
@@ -421,6 +423,11 @@ export default function TvaTab({
         tva_periodicite: periodicite, tva_sur_debits: surDebits,
       }}
     />
+  ) : (
+    <div className="card" style={{ marginBottom: 20 }}>
+      <h3 style={{ marginTop: 0 }}>E-reporting</h3>
+      <AvisDuModuleFerme quoi="La déclaration d’e-reporting" module="facture_electronique" cadre="dossier" />
+    </div>
   )
 
   if (!assujettiTva) {
@@ -439,16 +446,14 @@ export default function TvaTab({
     )
   }
 
-  // La CA3 hors des modules du cabinet du dossier : le statut, et ce qui le dit (MOTS_DU_REFUS.ecranDuDossier).
+  // La CA3 hors des modules du cabinet du dossier : le statut, et ce qui le dit — le module et qui l'ouvre (NEUF-Q2 (A)).
   if (!ca3Offerte) {
     return (
       <>
         {statut}
         <div className="card" style={{ marginBottom: 20 }}>
           <h3 style={{ marginTop: 0 }}>Déclaration de TVA</h3>
-          <p className="muted" style={{ marginBottom: 0 }}>
-            La préparation de la CA3 appartient au module « {LIBELLES_DES_MODULES.tenue} ». {MOTS_DU_REFUS.ecranDuDossier}
-          </p>
+          <AvisDuModuleFerme quoi="La préparation de la CA3" module="tenue" cadre="dossier" />
         </div>
         {facturationElectronique}
         {ereporting}

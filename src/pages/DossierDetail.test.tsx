@@ -1,3 +1,4 @@
+import { phraseDuModuleFerme, phraseDuModuleIllisible } from '../lib/moduleFerme'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1635,7 +1636,7 @@ describe('Page d’un dossier — les modules du cabinet du dossier (OPT3-Q1)', 
     await afficher('/dossiers/d1/bilan', RIEN_AU_COMPTE)
     expect(screen.getByText(/^Bilan — modèle/)).toBeTruthy()
     expect(boutonAssistant()).not.toBeNull()
-    expect(screen.queryByText(MOTS_DU_REFUS.ecranDuDossier)).toBeNull()
+    expect(screen.queryByText(/n’est pas ouvert au cabinet de ce dossier/)).toBeNull()
     // La barre latérale aussi : l'écran de la tenue y est (son groupe déplié, l'onglet affiché y vivant).
     expect(within(screen.getByRole('region', { name: 'Dossier ouvert' })).getByRole('link', { name: 'Bilan' })).toBeTruthy()
     // La coque et la page partagent la même lecture.
@@ -1648,7 +1649,8 @@ describe('Page d’un dossier — les modules du cabinet du dossier (OPT3-Q1)', 
     await afficher('/dossiers/d1/bilan', TOUT_AU_COMPTE)
     expect(screen.queryByText(/^Bilan — modèle/)).toBeNull()
     expect(screen.getByText('Vue d’ensemble du dossier')).toBeTruthy()
-    expect(screen.getByText(MOTS_DU_REFUS.ecranDuDossier)).toBeTruthy()
+    // NEUF-Q2 (A) : l'onglet et son module nommés, avec qui l'ouvre.
+    expect(screen.getByText(phraseDuModuleFerme('L’onglet « Bilan »', 'tenue', 'dossier'))).toBeTruthy()
     expect(boutonAssistant()).toBeNull()
     expect(within(screen.getByRole('region', { name: 'Dossier ouvert' })).queryByRole('link', { name: 'Bilan' })).toBeNull()
   })
@@ -1660,7 +1662,7 @@ describe('Page d’un dossier — les modules du cabinet du dossier (OPT3-Q1)', 
     await afficher('/dossiers/d1/bilan', TOUT_AU_COMPTE)
     expect(screen.queryByText(/^Bilan — modèle/)).toBeNull()
     expect(screen.queryByText('Vue d’ensemble du dossier')).toBeNull()
-    expect(screen.queryByText(MOTS_DU_REFUS.ecranDuDossier)).toBeNull()
+    expect(screen.queryByText(/n’est pas ouvert au cabinet de ce dossier/)).toBeNull()
     expect(screen.getByLabelText('Chargement des écrans du dossier')).toBeTruthy()
     await act(async () => { r.relacher() })
     expect(screen.getByText(/^Bilan — modèle/)).toBeTruthy()
@@ -1672,6 +1674,9 @@ describe('Page d’un dossier — les modules du cabinet du dossier (OPT3-Q1)', 
     faux.modules = { d1: { erreur: 'refusé' } }
     await afficher('/dossiers/d1/bilan', TOUT_AU_COMPTE)
     expect(screen.getByText(MOTS_DU_REFUS.optionsDuDossierIllisibles)).toBeTruthy()
+    // NEUF-Q2 (A) : l'onglet de l'adresse se nomme avec son module, jamais dit fermé d'une lecture ratée.
+    expect(screen.getByText(phraseDuModuleIllisible('L’onglet « Bilan »', 'tenue', 'dossier'))).toBeTruthy()
+    expect(screen.queryByText(/n’est pas ouvert/)).toBeNull()
     expect(screen.queryByText(/^Bilan — modèle/)).toBeNull()
     expect(screen.getByText('Vue d’ensemble du dossier')).toBeTruthy()
     expect(boutonAssistant()).toBeNull()

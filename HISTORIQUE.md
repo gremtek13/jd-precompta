@@ -57201,3 +57201,17 @@ personnel, sinon à son échéance), que l'onglet Cotisations lit aussi au lieu 
 rapprochement » (`data-avis="changement-d-exercice"`), rien sur un mouvement figé ; il ne refuse rien. Tests : cinq d'écran
 (BanqueTab.test.tsx, les deux gestes qui partent quand même, un exercice ouvert, une lecture partielle, un mouvement figé), deux de
 logique ; six mutations (l'affichage, chaque emplacement, la lecture partielle, le mouvement figé) mordent.
+### 02/12/2026 — NEUF-Q2 : CE QU'UN MODULE FERMÉ DIT AU CABINET, ET LA CARTE « MODULES DE VOTRE CABINET »
+
+(Agent dev ; sans migration, sur la recommandation (A).) Un cabinet neuf n'a que le socle ; le chef d'un autre cabinet verra
+l'application en janvier. Avant, l'adresse d'un onglet fermé disait « Ce module n'est pas ouvert au cabinet de ce dossier » sans le
+nommer, la CA3 nommait le sien sans dire qui l'ouvre, et les autres sections disparaissaient sans un mot. **Une phrase, un composant** :
+`lib/moduleFerme.ts` (pur) dit « <quoi> appartient au module « <libellé> », qui n'est pas ouvert au cabinet de ce dossier. Seul
+l'éditeur de l'application, son super-administrateur, ouvre un module à un cabinet. » ; illisibles, les options font dire « n'ont pas
+pu être lues », jamais « pas ouvert » ; en lecture, rien. `components/AvisDuModuleFerme.tsx`, seul à la dire, à la place de ce qui ne
+se monte pas : l'onglet de l'adresse (DossierDetail, son libellé et `MODULE_DE_L_ONGLET`), la CA3 et l'e-reporting (TVA), l'écriture
+libre (Écritures), la connexion bancaire et — sur un code NAF de santé seulement, une fois — l'assurance maladie (Banque). Restent
+muets, volontairement : un bouton (l'assistant, la proposition de catégorie, les trois de la facture électronique), une purge
+(Informations), l'espace client (le client ne règle rien). **La carte** `components/ModulesDeVotreCabinet.tsx`, dans « Apparence du
+cabinet » (le chef seul) : les huit modules ouverts ou fermés, ce que chacun ouvre, qui les ouvre ; aucun geste ni lecture de plus
+(l'état que la coque a lu) ; illisible, elle le dit et n'en affirme aucun. Le banc n'a pas de visite du cabinet neuf : rien ajouté.

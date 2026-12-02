@@ -777,6 +777,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   (P0001) la validation, la publication d'une situation et l'écriture libre, par des déclencheurs AFTER ROW (la RLS juge avant ; ni porte
   ni heurt avec INAL5) ; une section d'un module ne se monte que sous `estOuvert` (`MODULE_DE_LA_SECTION`, `sectionsDesModules.test.ts`)
   → « OPT6 : LA FRONTIÈRE DE LA TENUE, EN BASE », « OPT6 EN PRODUCTION (255) » (avec 256 et 257).
+  Un onglet ou une section fermés par leur module le disent par `components/AvisDuModuleFerme.tsx` seul — le module nommé, « seul
+  l'éditeur de l'application l'ouvre », jamais « fermé » d'une lecture ratée (`lib/moduleFerme.ts`) — ; le chef lit ses huit modules
+  dans « Apparence du cabinet », en lecture seule, sur l'état de la coque (`ModulesDeVotreCabinet`, NEUF-Q2 (A)) → « NEUF-Q2 ».
 - **Les exports vers les logiciels comptables** (17/11/2026), recherchés, rien d'écrit (`docs/conceptions/57-exports-vers-les-logiciels-comptables.md`) :
   le FEC avec ses pièces en ZIP est le pivot (ACD d'abord), puis l'ASCII Quadra et le TRA ; EXP-Q1 à Q8, EXP-E1 à E7 → « LES
   EXPORTS VERS LES LOGICIELS COMPTABLES : LA RECHERCHE ».

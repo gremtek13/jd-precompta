@@ -10,6 +10,8 @@ import { POLICES_CABINET } from '../lib/polices'
 import { extensionDuLogo, poids, preparerLogo, refusDUnLogo, TAILLE_MAX } from '../lib/bornesStockage'
 import { MODELE_DU_CABINET_PREVU } from '../lib/modeleDuCabinet'
 import ModeleDuCabinetCarte from './ModeleDuCabinetCarte'
+import ModulesDeVotreCabinet from '../components/ModulesDeVotreCabinet'
+import { OPTIONS_DES_CABINETS_PREVUES } from '../lib/modulesDuCabinet'
 import { useDerniereLecture } from '../lib/derniereLecture'
 
 // Polices proposées, pas de champ libre : chacune est servie par l'application elle-même
@@ -277,6 +279,10 @@ export default function CabinetBrandingPage() {
       {MODELE_DU_CABINET_PREVU && monCabinetId && (
         <div style={{ marginTop: 20 }}><ModeleDuCabinetCarte cabinetId={monCabinetId} /></div>
       )}
+
+      {/* Les modules de votre cabinet (NEUF-Q2 (A), 02/12/2026), en lecture seule, sous le drapeau des options : ce que la coque a
+          lu pour le cabinet du compte, sans lecture de plus ; seul le super-administrateur les ouvre (pages/OptionsDesCabinets.tsx). */}
+      {OPTIONS_DES_CABINETS_PREVUES && <div style={{ marginTop: 20 }}><ModulesDeVotreCabinet /></div>}
     </>
   )
 }
