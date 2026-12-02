@@ -56954,3 +56954,16 @@ puis supprime, la garde lit alors la date propre : 23514 après le clic (copie d
 de `test` de production) ; le calendrier fiscal de 1990 à 2100 sous Paris, UTC et Auckland, la fenêtre de 365 jours chaque jour de
 2027-2028, les trimestres de l'alerte, la réunion sur 5 000 paires tirées. Questions : COTISR-Q1 (le rapprochement d'une échéance
 datée d'un exercice validé), COTISR-Q2 (le mois en partie importé dans l'alerte), COTISR-Q3 (l'organisme d'un avis).
+
+### 02/12/2026 — L'ESPACE DU PRATICIEN RELU PAR L'EXÉCUTION, AVANT LA DÉMONSTRATION DE JANVIER
+
+(Agent dev, en autonomie ; aucune migration.) Relecture adverse au banc de la partie 4 de `outils/demonstration/DEROULE.md`, à 390 et
+1 440 px : douze écrans du client sous lecture normale, lente (`banc-lecture-lente=*`, relevé à 1,5 s), refusée (toutes les tables hors
+du compte) et partielle (levier neuf `banc-lecture-partielle` du faux : une ligne annoncée de plus que rendue, `lireTout` le voit). Lent :
+aucun écran n'affirme le vide ni n'offre de geste. Deux défauts, corrigés : l'accueil (`TuilesVentesClient`) et « Mes informations »
+écrivaient au praticien le message brut de la base (« permission denied for table factures_emises ») ; le motif passe à l'infobulle,
+comme `BandeauLecturePartielle` sous `technique={false}`, tests à l'appui, et deux visites `client/*-refusees` de la passe
+`client-caisse` le gardent (le levier posé, la page rechargée, puis retiré). L'étape `praticien/mes-pieces-voir-le-depot` de
+`parcours.mjs` expirait : le Chromium 1243 n'émet pas l'événement « page » pour l'aperçu `data:` du banc ; elle juge désormais l'appel
+à `window.open` et sa fenêtre rendue. Restent en questions le même motif brut dans les bandeaux de « Mes ventes » et la caisse de
+« Mes pièces », et « Ce qu'il reste à envoyer », qui dit « Aucun appel reçu » sous une lecture refusée. `gestes/statut-de-tva` (cabinet) échoue, non relu.

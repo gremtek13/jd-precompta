@@ -504,13 +504,24 @@ const ETAPES = [
     nom: 'praticien/mes-pieces-voir-le-depot', client: true, chemin: '#/mes-pieces', servis: true,
     jouer: async (page) => {
       // Le dépôt de l'étape d'avant, relu ; « Voir » ouvre son fichier dans un nouvel onglet (lib/apercu.ts).
+      // L'ONGLET OUVERT SE JUGE À `window.open`, PAS À L'ÉVÉNEMENT « page » (02/12/2026) : l'aperçu du banc est une adresse
+      // `data:`, que le Chromium du banc (révision 1243) refuse d'ouvrir au premier plan sans rien émettre — l'étape expirait
+      // alors que l'écran avait bien ouvert le fichier. On relève l'appel et ce qu'il a rendu : une fenêtre, jamais `null`.
       const ligne = page.locator('tr', { hasText: PIECE_DU_PRATICIEN.name }).first()
       await ligne.waitFor({ timeout: 10000 })
-      const [onglet] = await Promise.all([
-        page.context().waitForEvent('page', { timeout: 10000 }),
-        ligne.getByRole('button', { name: `Voir le fichier ${PIECE_DU_PRATICIEN.name}`, exact: true }).click(),
-      ])
-      await onglet.close()
+      await page.evaluate(() => {
+        const ouvrir = window.open
+        window.__ouverturesDuBanc = []
+        window.open = (...args) => {
+          const fenetre = ouvrir.apply(window, args)
+          window.__ouverturesDuBanc.push({ adresse: String(args[0]).slice(0, 30), fenetre: fenetre !== null })
+          return fenetre
+        }
+      })
+      await ligne.getByRole('button', { name: `Voir le fichier ${PIECE_DU_PRATICIEN.name}`, exact: true }).click()
+      await page.waitForFunction(() => window.__ouverturesDuBanc.length > 0, null, { timeout: 10000 })
+      const ouvertures = await page.evaluate(() => window.__ouverturesDuBanc)
+      if (ouvertures.length !== 1 || !ouvertures[0].fenetre) throw new Error(`« Voir » : ${JSON.stringify(ouvertures)}`)
     },
   },
   {

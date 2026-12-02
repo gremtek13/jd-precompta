@@ -34,8 +34,11 @@ export default function TuilesVentesClient({ dossierId, ventes }: { dossierId: s
 
   if (comptes.etat === 'muettes') {
     return (
-      <p className="muted span-12" style={{ margin: 0 }}>
-        Tes ventes n’ont pas pu être toutes lues ({comptes.motif}) : ce qu’il te reste à encaisser et à déclarer ne se compte
+      // LE MOTIF DANS L'INFOBULLE, JAMAIS DANS LA PHRASE (relecture adverse du 02/12/2026) : il porte le message de la base tel
+      // quel (« permission denied for table factures_emises »), en anglais et au nom d'une table, sur l'accueil du praticien —
+      // le premier écran qu'il voit. La règle de `BandeauLecturePartielle` sous `technique={false}`, celle des autres écrans du client.
+      <p className="muted span-12" style={{ margin: 0 }} title={comptes.motif}>
+        Tes ventes n’ont pas pu être toutes lues : ce qu’il te reste à encaisser et à déclarer ne se compte
         pas ici. <Link to="/mes-ventes">Mes ventes</Link> montre chaque facture.
       </p>
     )

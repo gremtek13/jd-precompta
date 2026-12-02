@@ -17,6 +17,7 @@ import ClientInformations from './ClientInformations'
 const faux = vi.hoisted(() => ({
   informations: {} as Record<string, Record<string, unknown> | null>,
   retenues: {} as Record<string, Promise<void>>,
+  refus: null as string | null,
   enregistrements: [] as Record<string, unknown>[],
 }))
 
@@ -34,7 +35,9 @@ vi.mock('../lib/supabase', () => ({
         eq: (colonne: string, valeur: string) => { if (colonne === 'dossier_id') dossierId = valeur; return chaine },
         maybeSingle: () => {
           const id = dossierId
-          return (faux.retenues[id] ?? Promise.resolve()).then(() => ({ data: faux.informations[id] ?? null, error: null }))
+          return (faux.retenues[id] ?? Promise.resolve()).then(() => (faux.refus
+            ? { data: null, error: { message: faux.refus, code: '42501' } }
+            : { data: faux.informations[id] ?? null, error: null }))
         },
         // Sans ligne lue, l'enregistrement insère (VERS-Q1, lib/informationsDossier.ts) ; une ligne lue se modifie.
         insert: (ligne: Record<string, unknown>) => {
@@ -100,7 +103,20 @@ beforeEach(() => {
   auth.dossierActifId = 'a'
   faux.informations = { a: reponses('Mutuelle de la société Alpha') }
   faux.retenues = {}
+  faux.refus = null
   faux.enregistrements = []
+})
+
+describe('Mes informations — une lecture refusée', () => {
+  it('dit au praticien ce qu’elle empêche, sans le message brut de la base, et retient « Enregistrer »', async () => {
+    faux.refus = 'permission denied for table informations_dossier'
+    await afficher()
+    const phrase = await screen.findByText(/^Tes réponses n'ont pas pu être chargées/)
+    // Relecture adverse du 02/12/2026 : le message de la base se lisait en tête de la phrase, en anglais et au nom d'une table.
+    expect(phrase.textContent).not.toContain('permission denied')
+    expect(phrase.getAttribute('title')).toContain('permission denied for table informations_dossier')
+    expect((screen.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(true)
+  })
 })
 
 describe('Mes informations — changer de société sans quitter l’écran', () => {

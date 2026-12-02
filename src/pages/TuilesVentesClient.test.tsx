@@ -244,7 +244,10 @@ describe('les tuiles des ventes, avant d’être lues et sans le droit', () => {
   it('des droits illisibles : aucun chiffre, et le motif', async () => {
     faux.refusDroits = 'panne fictive'
     monterTuiles()
-    await screen.findByText(/^Tes ventes n’ont pas pu être toutes lues \(tes droits n’ont pas pu être vérifiés \(panne fictive\)\)/)
+    const phrase = await screen.findByText(/^Tes ventes n’ont pas pu être toutes lues :/)
+    // Le motif dans l'infobulle, jamais dans la phrase lue par le praticien (relecture adverse du 02/12/2026).
+    expect(phrase.getAttribute('title')).toBe('tes droits n’ont pas pu être vérifiés (panne fictive)')
+    expect(phrase.textContent).not.toContain('panne fictive')
     expect(screen.queryByText('À encaisser')).toBeNull()
   })
 
@@ -267,7 +270,10 @@ describe('les tuiles des ventes, avant d’être lues et sans le droit', () => {
   it('la société illisible : aucun chiffre — le statut de TVA décide de ce qui se déclare', async () => {
     faux.refusees = new Set(['dossiers'])
     monterTuiles()
-    await screen.findByText(/^Tes ventes n’ont pas pu être toutes lues \(permission denied\)/)
+    const phrase = await screen.findByText(/^Tes ventes n’ont pas pu être toutes lues :/)
+    // Le message brut de la base reste hors de la phrase : « permission denied », en anglais, n'est pas un mot du client.
+    expect(phrase.textContent).not.toContain('permission denied')
+    expect(phrase.getAttribute('title')).toContain('permission denied')
     expect(screen.queryByText('À déclarer')).toBeNull()
   })
 })

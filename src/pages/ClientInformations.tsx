@@ -143,8 +143,10 @@ export default function ClientInformations() {
             </div>
 
             {erreurChargement && (
-              <p className="error-text">
-                {erreurChargement} Tes réponses n'ont pas pu être chargées : le formulaire est
+              // Le motif de la base dans l'infobulle, pas en tête de la phrase (relecture adverse du 02/12/2026) : il s'y lisait
+              // tel quel, « permission denied for table informations_dossier », en anglais et au nom d'une table.
+              <p className="error-text" title={erreurChargement}>
+                Tes réponses n'ont pas pu être chargées : le formulaire est
                 peut-être vide alors que tu avais déjà répondu, et enregistrer maintenant effacerait
                 ce que tu avais mis. Recharge la page avant de modifier quoi que ce soit.
               </p>

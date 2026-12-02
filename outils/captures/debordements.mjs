@@ -2589,6 +2589,31 @@ const VISITES_CAISSE_CLIENT = [
       if (attendu) await page.getByText(attendu).first().waitFor({ timeout: 10000 })
     },
   })),
+  // UNE LECTURE REFUSÉE, DITE AU PRATICIEN SANS LE MESSAGE DE LA BASE (relecture adverse du 02/12/2026) : sous le levier
+  // `banc-lecture-refusee`, l'accueil (ses ventes) et « Mes informations » disent ce que le refus empêche ; le motif brut
+  // (« permission denied for table … ») ne vit que dans l'infobulle. La visite le vérifie, et le levier se retire ensuite pour
+  // que les visites suivantes lisent comme avant (la page n'est rechargée qu'ici).
+  ...[
+    // L'accueil du téléphone cache la barre du bas, à dessein (ses tuiles la remplacent, `app-nav-accueil-client`) : pas de `nav`.
+    { nom: 'client/accueil-ventes-refusees', chemin: '#/accueil', nav: false, table: 'factures_emises', attendu: /^Tes ventes n’ont pas pu être toutes lues :/ },
+    { nom: 'client/mes-informations-refusees', chemin: '#/mes-informations', nav: true, table: 'informations_dossier', attendu: /^Tes réponses n'ont pas pu être chargées/ },
+  ].map(({ nom, chemin, nav, table, attendu }) => ({
+    chemin, nom, nav,
+    apres: async (page) => {
+      await page.evaluate((t) => localStorage.setItem('banc-lecture-refusee', t), table)
+      await page.reload()
+      try {
+        const phrase = page.getByText(attendu).first()
+        await phrase.waitFor({ timeout: 10000 })
+        await phrase.scrollIntoViewIfNeeded()
+        const texte = await page.locator('.main').innerText()
+        if (/permission denied|42501/.test(texte)) throw new Error('le message brut de la base se lit à l’écran du praticien')
+        if (!(await phrase.getAttribute('title'))) throw new Error('le motif du refus manque à l’infobulle')
+      } finally {
+        await page.evaluate(() => localStorage.removeItem('banc-lecture-refusee'))
+      }
+    },
+  })),
 ]
 
 const VISITES_BANQUE_CLIENT = [
