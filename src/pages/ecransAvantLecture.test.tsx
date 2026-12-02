@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { SANS_ACOMPTE } from '../lib/acomptesDesFactures'
 import { TOUS_LES_MODULES } from '../lib/modulesDuCabinet'
-import { readFileSync, readdirSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative } from 'node:path'
 import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -938,7 +939,7 @@ function modulesQuiLisent(racine: string): Set<string> {
   for (const fichier of readdirSync(dossierLib)) {
     if (!/\.tsx?$/.test(fichier) || /\.test\.tsx?$/.test(fichier)) continue
     const texte = readFileSync(join(dossierLib, fichier), 'utf8')
-    imports.set(fichier.replace(/\.tsx?$/, ''), [...texte.matchAll(/from '\.\/([A-Za-z0-9]+)'/g)].map((m) => m[1]))
+    imports.set(fichier.replace(/\.tsx?$/, ''), [...texte.matchAll(/(?:from\s+|import\s*\(\s*)['"]\.\/([A-Za-z0-9]+)(?:\.tsx?)?['"]/g)].map((m) => m[1]))
   }
   const lisent = new Set(['supabase'])
   for (let change = true; change;) {
@@ -950,16 +951,29 @@ function modulesQuiLisent(racine: string): Set<string> {
   return lisent
 }
 
-// Les fichiers d'écran et de composant qui importent l'un de ces modules.
+// Les fichiers d'écran et de composant qui importent l'un de ces modules. Le contrôle des gardiens (02/12/2026) : la liste
+// des dossiers d'écrans était tenue à la main (un sous-dossier neuf, `components/caisse/`, lui échappait), et l'import se
+// lisait entre apostrophes seulement (`from "../lib/x"` et `import('../lib/x')` lui échappaient). Le relevé part de chaque
+// sous-dossier de `src/` hors de `lib/` et `test/`, et lit les deux guillemets et l'import dynamique.
+function dossiersDEcrans(racine: string, dossier = ''): string[] {
+  const sortie: string[] = []
+  for (const nom of readdirSync(join(racine, dossier))) {
+    const chemin = dossier === '' ? nom : `${dossier}/${nom}`
+    if (dossier === '' && (nom === 'lib' || nom === 'test')) continue
+    if (statSync(join(racine, chemin)).isDirectory()) sortie.push(chemin, ...dossiersDEcrans(racine, chemin))
+  }
+  return sortie
+}
+
 function fichiersQuiLisent(racine: string): string[] {
   const lisent = modulesQuiLisent(racine)
   const resultat: string[] = []
-  for (const dossierEcrans of ['pages', 'pages/dossier', 'components', 'components/widgets', 'context']) {
+  for (const dossierEcrans of dossiersDEcrans(racine)) {
     for (const fichier of readdirSync(join(racine, dossierEcrans))) {
       if (!fichier.endsWith('.tsx') || fichier.endsWith('.test.tsx')) continue
       const chemin = join(racine, dossierEcrans, fichier)
       const texte = readFileSync(chemin, 'utf8')
-      const modules = [...texte.matchAll(/from '(?:\.\.\/)+lib\/([A-Za-z0-9]+)'/g)].map((m) => m[1])
+      const modules = [...texte.matchAll(/(?:from\s+|import\s*\(\s*)['"](?:\.\.\/)+lib\/([A-Za-z0-9]+)(?:\.tsx?)?['"]/g)].map((m) => m[1])
       if (modules.some((m) => lisent.has(m))) resultat.push(relative(racine, chemin))
     }
   }
@@ -1000,6 +1014,25 @@ describe('aucun écran n’affirme le vide avant d’avoir lu', () => {
     expect(lisent.filter((f) => !couverts.has(f))).toEqual([])
     // Et rien d'inventé : chaque entrée des deux listes désigne un fichier qui lit vraiment.
     expect([...couverts].filter((f) => !lisent.includes(f))).toEqual([])
+  })
+
+  // Le contrôle des gardiens (02/12/2026) : l'écran qui lit, planté sous trois formes dans une arborescence factice — l'import
+  // canonique, l'import entre guillemets doubles replié sur plusieurs lignes, l'import dynamique dans un sous-dossier neuf ;
+  // et un module qui ne lit pas, qui ne compte pas.
+  it('le relevé des écrans qui lisent voit chaque forme d’import, dans tout sous-dossier — défauts PLANTÉS', () => {
+    const racine = mkdtempSync(join(tmpdir(), 'ecrans-'))
+    const ecrire = (chemin: string, texte: string) => { mkdirSync(dirname(join(racine, chemin)), { recursive: true }); writeFileSync(join(racine, chemin), texte) }
+    try {
+      ecrire('lib/supabase.ts', 'export const supabase = {}')
+      ecrire('lib/lecture.ts', 'import { supabase } from "./supabase"\nexport const lire = () => supabase')
+      ecrire('lib/pur.ts', 'export const calculer = () => 1')
+      ecrire('pages/Canonique.tsx', "import { lire } from '../lib/lecture'")
+      ecrire('pages/Replie.tsx', 'import {\n  lire,\n} from\n  "../lib/lecture"')
+      ecrire('components/caisse/Dynamique.tsx', "const m = await import('../../lib/lecture.ts')")
+      ecrire('components/Pur.tsx', "import { calculer } from '../lib/pur'")
+      for (const vide of ['pages/dossier', 'components/widgets', 'context']) mkdirSync(join(racine, vide), { recursive: true })
+      expect(fichiersQuiLisent(racine)).toEqual(['components/caisse/Dynamique.tsx', 'pages/Canonique.tsx', 'pages/Replie.tsx'])
+    } finally { rmSync(racine, { recursive: true, force: true }) }
   })
 
   for (const ecran of ECRANS) {
