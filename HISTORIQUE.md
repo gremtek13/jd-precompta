@@ -57325,3 +57325,19 @@ geste `gestes/bordereau-deja-importe` au banc, à 1440 et 390 px, sans faute.
   lignes et la facture corrigée ; leur refus n'était jamais dit (la fenêtre se taisait, sans geste). Un état à elle ; son motif de
   `lireTout` dit désormais « Les transmissions de la facture n'ont pas pu être lues en entier (…) ». Quinze tests rouges avant.
 - Hors du périmètre, relevé : au client, « Tes articles / clients / règlements ne s'affichent pas : <message brut> » (PRAT4-Q1).
+### 02/12/2026 — SECU5 : LA RELECTURE DE SÉCURITÉ DE CE QUI EST ENTRÉ LE 01 ET LE 02/12/2026
+
+(Agent architecte, sans outil Supabase.) Relus : les Edge Functions touchées, les cinq préparées du 02/12, les migrations 274 à 277,
+`lib/cleDuFichier.ts`, `lib/motifAuClient.ts`, le faux Supabase du banc, `outils/demonstration/`.
+- Un défaut, corrigé : `receive-email` tenait les dépôts échoués d'EDGE-Q2 dans un ensemble DU MODULE, partagé par les requêtes que
+  l'isolat sert ensemble ; le rejeu de Resend servi pendant que la première réception lit encore (le cas même d'EDGE-Q2) en effaçait
+  les marques, et la première achevait la réservation d'une pièce jointe perdue, que le rejeu tardif ne reprenait plus (une perte,
+  aucune fuite ; inerte tant que `RECEPTIONS_RESERVEES_EN_BASE` est baissée). L'ensemble est à chaque réception ; deux requêtes
+  entrelacées, rouges avant, et le défaut replanté (`edgeLecturesDirectesEtReceptions.test.ts`).
+- Négatifs, à ne pas réenquêter : aucun levier `banc-*` lu hors d'`outils/captures/` ; l'infobulle de `scinderLeMotif` ne porte que le
+  `.message` de la requête du client lui-même (ni `details` ni `hint`), ses lectures ne rendent que des refus d'infrastructure ; le
+  message de `signe_et_chronologie_a_la_validation` cite une facture que le client « Ventes » lit déjà ; préparées et 274 à 277 (accès
+  d'abord, chemin fixé, exécution retirée, aucun message d'un autre dossier) ; la clé d'un fichier ; `fichier_designe`, borné au dossier
+  de l'appelant ; EDGE-Q3 ne retire que le compte créé dans l'appel ; les expressions neuves d'`extract-piece`, sur une citation déjà
+  trouvée ; `demonstration.sql` sans secret, adresse, IBAN ni SIRET, aucun droit posé, chaque geste sous `authenticated` au nom du chef.
+- Une question : SECU5-Q1, le filtre par tiers de `lister_pieces`, qui compte encore les pièces dont le tiers est tu au modèle.
