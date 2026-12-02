@@ -202,7 +202,14 @@ const ECRAN_SEUL: Readonly<Record<string, string>> = {
 // ── La lecture du texte exporté ─────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Les refus d'une définition : les `raise exception` à message écrit, et les messages qu'un `case` donne à un `raise '%'`. */
-function refusDe(definition: string): string[] {
+function refusDe(definitionLue: string): string[] {
+  // Le contrôle des gardiens (02/12/2026) : un refus s'écrit aussi en capitales, replié (`raise exception` puis le message à
+  // la ligne), sans son niveau (`raise '…'`, EXCEPTION par défaut), par `using message = '…'`, ou en argument d'un `'%'` —
+  // ramenés à la forme que `messagesSql` lit (src/test/raiseSql.ts, partagé, reste tel quel).
+  const definition = definitionLue
+    .replace(/\braise\s+(?:exception\s+|sqlstate\s+'\w+'\s+)?using\s+message\s*=\s*(?=')/gi, 'raise exception ')
+    .replace(/\braise\s+(?:exception\s+)?(?=')/gi, 'raise exception ')
+    .replace(/raise exception '%'\s*,\s*(?=')/g, 'raise exception ')
   const ecrits = messagesSql(definition).filter((m) => m !== '%')
   // Un message de `case` : une phrase (un espace, un point final) après `then` ou `else` — les clés des champs du FEC
   // (`then 'date_illisible'`) et les mots d'une valeur (`then 'virement'`) ne le sont pas.
@@ -292,6 +299,23 @@ describe('les refus de valider_exercice, confrontés aux préalables de l’écr
     const deCase = VALIDER.replace("then 'Un même compte auxiliaire porte deux libellés.'",
       "then 'Un même compte auxiliaire porte deux libellés.'\n      when false then 'Une écriture de trop.'")
     expect(nonClasses(refusDe(deCase), REFUS_DE_VALIDER_EXERCICE)).toEqual(['Une écriture de trop.'])
+  })
+
+  // Le contrôle des gardiens (02/12/2026) : le refus neuf, replié ou déguisé.
+  it('vire au rouge sur un refus neuf replié, en capitales, sans niveau, par `using message`, ou en argument de `%`', () => {
+    const ancre = '  if v_defaut is not null then'
+    const plante = (refus: string) => VALIDER.replace(ancre, `  if false then\n    ${refus}\n  end if;\n${ancre}`)
+    expect(plante('x')).not.toBe(VALIDER)
+    for (const refus of [
+      "raise exception\n      'Un refus de plus.'\n      using errcode = '23514';",
+      "RAISE EXCEPTION 'Un refus de plus.' USING ERRCODE = '23514';",
+      "raise 'Un refus de plus.';",
+      "raise exception using message = 'Un refus de plus.', errcode = '23514';",
+      "raise sqlstate '23514' using message = 'Un refus de plus.';",
+      "raise exception '%', 'Un refus de plus.' using errcode = '23514';",
+    ]) expect(nonClasses(refusDe(plante(refus)), REFUS_DE_VALIDER_EXERCICE), refus).toEqual(['Un refus de plus.'])
+    // Et leur contrôle : un avis n'est pas un refus.
+    expect(nonClasses(refusDe(plante("raise notice 'Un avis.';")), REFUS_DE_VALIDER_EXERCICE)).toEqual([])
   })
 
   it('le refus que l’écran dit hors des préalables : la carte le dit au caractère près', () => {
