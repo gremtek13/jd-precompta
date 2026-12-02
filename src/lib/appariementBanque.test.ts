@@ -531,6 +531,14 @@ describe('planRapprochementAutomatique', () => {
       expect(plan.retenus).toEqual([{ ligneId: 'l1', cotisationId: 'c1' }])
     })
 
+    // RAPP-Q1 (A) : la précédence pièce > cotisation rapprochait la pièce d'office, et l'échéance restait sans paiement.
+    it('laisse hors du lot un mouvement qu’une pièce et une échéance attendent toutes deux (RAPP-Q1)', () => {
+      const plan = planRapprochementAutomatique(
+        [ligne({ id: 'l1' })], [piece({ id: 'juin', statut: 'validee' })], [cot({})], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE)
+      expect(plan.retenus).toEqual([])
+      expect(plan.ecartesPourAmbiguite).toBe(1)
+    })
+
     it('compare au montant VERSÉ quand il est connu', () => {
       // Un appel n'est pas toujours prélevé pour son montant appelé exact (régularisation, paiement
       // partiel) : c'est le montant réellement versé qui doit retrouver le mouvement.
@@ -574,11 +582,11 @@ describe('planRapprochementAutomatique', () => {
       expect(sensCotisationCoherent({ montant_appele: 100, montant_verse: null }, { montant: 0 })).toBe(false)
     })
 
-    it('laisse la précédence à la pièce, comme avant', () => {
-      // Ce n'est PAS un arbitrage entre égaux mais une règle de l'écran, conservée telle quelle : la
-      // changer serait une décision produit, pas une correction.
+    it('rapproche encore la pièce seule quand l’échéance attend un autre mouvement (RAPP-Q1)', () => {
+      // La précédence d'hier tombe sur le seul cas où les deux attendent le même mouvement ; ailleurs, rien ne change.
       const plan = planRapprochementAutomatique(
-        [ligne({ id: 'l1' })], [piece({ id: 'p', statut: 'validee' })], [cot({})], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE)
+        [ligne({ id: 'l1' })], [piece({ id: 'p', statut: 'validee' })], [cot({ montant_appele: 99 })], vide, AUCUN_HORS_DES_LOTS,
+        AUCUNE_FACTURE_SOURCE)
       expect(plan.retenus).toEqual([{ ligneId: 'l1', pieceId: 'p' }])
     })
   })
