@@ -19,11 +19,21 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
   - chaque onglet qui a un exercice s'ouvre sur **2027**, vide : choisir **2026** en haut à droite (Banque, Justificatifs,
     Caisse, Écritures, Balance), puis **2025** pour la Clôture validée et le FEC ; « Ma banque › Mon année » du praticien aussi ;
   - l'alerte du chiffre d'affaires porte sur le 4ᵉ trimestre : avant l'import, « se jugera quand le relevé de décembre 2026 sera
-    importé » ; après, « … quand ses encaissements de novembre 2026 à décembre 2026 seront traités » — elle attend que TOUS les
+    importé et contrôlé en entier » ; après, « … quand ses encaissements de novembre 2026 à décembre 2026 seront traités » — elle attend que TOUS les
     crédits de novembre et de décembre soient classés, ce que la séance ne fait pas. La montrer « en attente », et dire
     pourquoi : elle ne compare jamais un trimestre dont un encaissement manque (voir 2.4).
 - Un accès client de démonstration pour la partie téléphone (onglet « Accès client », une adresse fictive que le cabinet
   contrôle, cases « Banque » et « Ventes ») : à créer la veille, pas pendant la séance.
+- **Après une RÉPÉTITION, supprimer le dossier et recoller le script** (DEMO5-Q2 (A)) : la partie en direct ne se rejoue pas
+  sur un dossier où elle a déjà été jouée. L'assurance maladie ne se réimporte pas deux fois : le même fichier de paiements est
+  refusé (« Ces paiements sont déjà tous importés : rien de neuf. »), et son import, dont les paiements sont associés aux
+  crédits, n'offre plus « Retirer » ; un bordereau déjà importé est refusé (« … a déjà été importé le … : un lot ne s'importe
+  pas deux fois. »). Le reste ne se rejoue pas non plus : le relevé de décembre réimporté n'ajoute rien (ses 17 lignes « déjà
+  présente(s) ignorée(s) »), les six PDF sont des doublons, le débit de Pharmadémo est déjà associé et son écriture générée.
+  Supprimer : « Informations du dossier », carte « Zone dangereuse », « Supprimer ce dossier définitivement », taper
+  `Démonstration` (chef du cabinet seulement) ; puis recoller `demonstration.sql` (README.md, « Le script à coller ») et
+  recréer l'accès client de démonstration, que la suppression emporte : son adresse, déjà un compte, se rattache après une
+  confirmation qui la nomme.
 
 ## 1. Précomptabilité (sept minutes)
 
@@ -45,16 +55,19 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
    = celui de novembre en base) ; « Importer 17 ligne(s) » : « 17 ligne(s) importée(s), 2 ligne(s) de solde écartée(s) ».
 5. **Justificatifs** → « + Ajouter des documents » → les six PDF `fichiers/facture-*.pdf` : la lecture (OCR) cite le
    fournisseur, la date et les montants ; les pièces arrivent « à valider ». Valider la sélection (la phrase dit ce qui part).
-   Revenir à Banque : les débits de décembre « CB MEDIFOURNI FICTIF »… proposent chacun sa pièce — **les associer** (au moins
-   ceux dont on générera l'écriture en 7).
+   Revenir à Banque : les six débits de décembre « CB MEDIFOURNI FICTIF »… proposent chacun sa pièce — **les associer tous** :
+   le bouton de l'étape 7 écrit d'un coup TOUTES les pièces validées sans écriture, et une pièce validée non associée s'y
+   écrirait déséquilibrée.
 6. **Justificatifs** : les deux pièces à valider de 2026 — dont le doublon probable, que le filtre « Doublons probables »
    montre — et la **Caisse** (exercice 2026 : le solde de fin d'année, les recettes en espèces, les versements en banque).
 7. **Écritures** (exercice 2026) : la section « Ventes facturées » vient d'abord, avec les seules sources dont l'écriture est
    de 2026 (DEMO2-Q7 (A)) : une phrase compte celles des autres exercices sans les montrer — en 2025, les sources validées se
    replient sous « Montrer les 46 sources validées » ; ce qui reste à écrire, à réécrire ou à retirer se montre toujours. Ses
    46 encaissements de 2026, « à jour », restent à l'écran : descendre jusqu'au brouillon (DEMO3-Q1). « Générer les écritures
-   manquantes (1) » écrit la pièce de Pharmadémo, associée en 3. **Ne générer que des pièces payées** (associées à leur débit) : sur une pièce validée qu'aucun
-   paiement ne règle, « Générer » écrit sa charge seule, déséquilibrée (DEMO2-Q4). Puis la Balance (exercice 2026).
+   manquantes (N) » écrit toutes les pièces validées sans écriture : la pièce de Pharmadémo, associée en 3 (« (1) » si les six
+   PDF ne sont pas validés), et les six de décembre validées en 5 (« (7) »). **Ne générer que des pièces payées** (associées à
+   leur débit) : le bouton ne choisit pas, et sur une pièce validée qu'aucun paiement ne règle, il écrit sa charge seule,
+   déséquilibrée (DEMO2-Q4). Puis la « Balance des comptes » (exercice 2026).
 
 ## 2. Facturation, plateforme agréée, assurance maladie (six minutes)
 
@@ -109,7 +122,7 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
    irréversible, mais « ↻ Rattraper la purge » (la purge du texte lu des pièces de vente validées depuis la clôture : il n'y
    en a aucune) — inutile de le cliquer. Dire : « valider fige les comptes ; clôturer met fin aux réclamations et purge ce qui
    n'a plus à être gardé ».
-2. **Écritures**, exercice 2025 : télécharger le **FEC** (415 lignes, 188 écritures), puis l'**export vers un logiciel
+2. **Écritures**, exercice 2025 : télécharger le **FEC** (« Exporter FEC 2025 (validé) » ; 415 lignes, 188 écritures), puis l'**export vers un logiciel
    comptable**, profil ACD (le FEC remis en forme, Windows-1252, et les justificatifs en ZIP sous leur référence). Dire :
    « l'expert-comptable importe ce fichier ; rien ne change au FEC ».
 3. **Clôture**, exercice **2026**, carte « Avant de valider » : les préalables, dits avant le clic — les mouvements à traiter
@@ -139,7 +152,7 @@ Se connecter sur le téléphone avec l'accès client de démonstration (créé l
 
 | Ce qui manque | Pourquoi | Ce qui le débloquerait |
 |---|---|---|
-| L'aperçu des pièces de 2025 et 2026 | Le script n'écrit que la base ; le stockage ne se remplit que par un dépôt | Déposer des PDF par l'écran (question DEMO-Q1) |
+| L'aperçu des pièces de 2025 et 2026 | Le script n'écrit que la base ; le stockage ne se remplit que par un dépôt | Rien de prévu : DEMO-Q1 (A), elles restent sans fichier, ce qui se dit en séance |
 | Un dépôt ou une réception réels sur une plateforme agréée | Aucune plateforme réelle n'a encore été appelée ; Super PDP en bac à sable, l'essai réel attend le cabinet | L'essai réel sur le bac à sable de Super PDP, puis la plateforme d'un client |
 | La connexion bancaire automatique | Enable Banking en bac à sable ; prestataire définitif sur devis | Le contrat du prestataire (ligne 24) |
 | La télédéclaration de la TVA | Partenaire EDI non branché (Teledec attend de voir l'application) | L'API du partenaire (ligne 28) |

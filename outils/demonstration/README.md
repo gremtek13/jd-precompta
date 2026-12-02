@@ -24,9 +24,13 @@ les factures. Tiré de la répétition (`src/test/repetitionTiree.ts`, graines 2
    télétransmission fictifs en un PDF, tirés des lignes de cet export par `bordereaux.mts` — DEMO5 —, que
    `node outils/demonstration/lancer.mjs bordereaux` réécrit seul, sans réplique).
 
-**Le retirer** : onglet « Informations du dossier », carte « Zone dangereuse », « Supprimer ce dossier définitivement ».
-Aucune instruction SQL de suppression n'est fournie, ni nécessaire : la suppression d'un dossier est une des deux sorties
-qu'un exercice validé admet. Un nouveau collage le recrée tel quel.
+**Le retirer** : onglet « Informations du dossier », carte « Zone dangereuse », « Supprimer ce dossier définitivement », puis
+taper `Démonstration` (le chef du cabinet seul). Aucune instruction SQL de suppression n'est fournie, ni nécessaire : la
+suppression d'un dossier est une des deux sorties qu'un exercice validé admet. Un nouveau collage le recrée tel quel (le script
+refuse tant qu'un dossier « Démonstration » existe). **Après une répétition, le retirer et le recoller** (DEMO5-Q2 (A)) : la
+partie en direct ne se rejoue pas deux fois — les paiements de l'assurance maladie déjà importés sont refusés (« rien de neuf »)
+et leur import, associé aux crédits, ne se retire plus ; un lot du facturé déjà importé est refusé ; le relevé de décembre et
+les six PDF sont des doublons (DEROULE.md, § 0).
 
 **Ce que le dossier porte** : 2025 validé **et clôturé** (47 factures et leurs encaissements, 157 mouvements écrits un à un par
 leur fonction, la caisse, l'emprunt, les échéances Urssaf et CARPIMKO, l'assurance maladie importée et associée, un bien acheté
