@@ -110,7 +110,8 @@ export function composerLeFecFictif(choix: ChoixChampsBnc): FecFictif {
     declaration_tva_id: null, cotisation_id: null, encaissement_id: null, facture_id: null, operation_caisse_id: null, ...x,
   })
   const generation = ecrituresAGenerer(D, piecesAComptabiliser(PIECES, CATEGORIES, acquisitions, ventes.sources), [], ASSUJETTI, paiements, MODELE, null, BANQUES)
-  if (generation.banquesInconnues.length > 0 || generation.dansUnExerciceValide.length > 0) throw new Error('La génération des pièces retient des pièces.')
+  // Chaque pièce de l'année fictive est payée : aucune n'attend son paiement (DEMO2-Q4), que « Générer » laisserait hors du FEC.
+  if (generation.banquesInconnues.length > 0 || generation.dansUnExerciceValide.length > 0 || generation.enAttenteDePaiement.length > 0) throw new Error('La génération des pièces retient des pièces.')
   const brouillon: EcritureBrouillon[] = generation.lignes.map((l) => ecriture(l))
   lignes.forEach((l, i) => {
     const x = MOUVEMENTS[i].classement

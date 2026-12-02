@@ -95,12 +95,12 @@ describe('les contrôles de l’application sur le dossier', () => {
     expect(controles.checklist.filter((p) => p.nb > 0).map(resumeDuPoint)).toEqual([
       // Le relevé de juillet 2026, volontairement absent : la suite des soldes rompt entre juin et août…
       'attention releves-en-rupture (1)',
-      // … et l'achat de fournitures de juillet, validé, n'a pas de paiement au relevé : son montant n'y paraît pas…
+      // … et l'achat de fournitures de juillet, validé, n'a pas de paiement au relevé : son montant n'y paraît pas. Il n'a pas
+      // d'écriture non plus : « Générer » ne l'écrit pas avant son paiement (DEMO2-Q4 (A)) — hier sa charge seule, déséquilibrée,
+      // que le point « sans-contrepartie » comptait.
       'erreur montant-suspect (1)',
       'attention doublons-probables (1)',
       'attention confiance-basse (1)',
-      // … ni d'écriture de paiement.
-      'attention sans-contrepartie (1)',
       'attention lignes-non-rapprochees (4)',
     ])
     expect(controles.checklist.find((p) => p.id === 'releves-en-rupture')?.detail).toContain('du 01/06/2026 au 30/06/2026, puis du 01/08/2026 au 31/08/2026')
@@ -111,8 +111,16 @@ describe('les contrôles de l’application sur le dossier', () => {
       ...dossier.lignes.flatMap((l) => (l.piece_id ? [l.piece_id] : [])), ...dossier.reglements.map((r) => r.piece_id),
       ...dossier.operations.flatMap((o) => (o.piece_id ? [o.piece_id] : [])),
     ])
-    expect(dossier.pieces.filter((p) => p.statut === 'validee' && !payees.has(p.id)).map((p) => p.nom_fichier)).toEqual(['2026-07-fournitures.pdf'])
+    const sansPaiement = dossier.pieces.filter((p) => p.statut === 'validee' && !payees.has(p.id))
+    expect(sansPaiement.map((p) => p.nom_fichier)).toEqual(['2026-07-fournitures.pdf'])
     expect(dossier.pieces.filter((p) => p.statut === 'a_valider')).toHaveLength(4)
+    // « Générer » ne l'a pas écrite (DEMO2-Q4 (A)) : aucune ligne du brouillon ne la cite, et chaque pièce écrite l'est équilibrée.
+    expect(dossier.brouillon.filter((e) => e.piece_id === sansPaiement[0].id)).toEqual([])
+    const soldes = new Map<string, number>()
+    for (const e of dossier.brouillon) {
+      if (e.piece_id) soldes.set(e.piece_id, (soldes.get(e.piece_id) ?? 0) + (e.sens === 'debit' ? 1 : -1) * Math.round(e.montant * 100))
+    }
+    expect([...soldes].filter(([, s]) => s !== 0)).toEqual([])
   })
 
   it('la 2035 de 2025 se calcule, et concorde avec les écritures', () => {

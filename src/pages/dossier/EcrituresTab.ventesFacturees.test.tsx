@@ -581,8 +581,21 @@ describe('le virement mixte dans l’onglet Écritures (étape VF5h)', () => {
     expect(within(ligne).queryByRole('button', { name: 'Écrire' })).toBeNull()
   })
 
+  // Une dépense payée par un prélèvement ordinaire : « Générer » l'écrirait sans la garde. L'exemplaire, lui, paraît sans
+  // paiement tant que la part du virement mixte n'est pas lue — et ne se compte pas (DEMO2-Q4 (A)).
+  const FOURNITURES = { id: 'c-four', dossier_id: null, code: 'achats_fournisseurs', libelle: 'Achats', ordre: 2, compte_comptable: '606100', poste_2035: 'Achats' }
+  const DEPENSE = {
+    id: 'pb', dossier_id: D, nom_fichier: 'fournitures.pdf', storage_path: `${D}/pb.pdf`, statut: 'validee', type_piece: 'achat',
+    date_piece: '2025-11-24', montant_ht: 25, montant_tva: 5, montant_ttc: 30, devise: 'EUR', tiers: 'FOURNISSEUR FICTIF',
+    categorie_id: 'c-four', facture_id: null, created_at: '2025-11-24T09:00:00Z',
+  }
+  const PRELEVEMENT = mouvement({ id: 'm2', date: '2025-11-25', montant: -30, libelle: 'PRLV FOURNISSEUR FICTIF', encaissements_de_factures: false, piece_id: 'pb' })
+
   it('les ventes facturées lues en partie : la génération des pièces est retenue, et le bouton dit pourquoi', async () => {
     poserLeVirementMixte()
+    faux.parTable.categories.push(FOURNITURES)
+    faux.parTable.pieces.push(DEPENSE)
+    faux.parTable.lignes_bancaires.push(PRELEVEMENT)
     faux.muet = { encaissements_factures: 0 }
     monter()
     await within(section()).findByText(/n’ont pas pu être lus en entier/)
@@ -591,6 +604,8 @@ describe('le virement mixte dans l’onglet Écritures (étape VF5h)', () => {
     // La garde des factures sources non lues (étape VF6a) est la seule : son titre dit aussi le virement mixte.
     expect(generer.getAttribute('title')).toMatch(
       /^Factures sources de leurs ventes non lues \(les encaissements : .*\) — générer maintenant pourrait écrire la vente d’un exemplaire à côté de celle de sa facture, ou mal dater une pièce qu’un virement mixte paie\.$/)
+    // L'exemplaire EST payé, par le virement mixte : sur cette lecture partielle, rien ne le dit en attente de son paiement.
+    expect(screen.queryByText(/attend(ent)? (son|leur) paiement/)).toBeNull()
     await act(async () => { generer.click() })
     expect(faux.inserts).toEqual([])
   })

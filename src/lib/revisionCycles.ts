@@ -267,6 +267,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'pieces-sans-empreinte': 'depenses',
   'doublons-inconnus': 'depenses',
   'ecritures-a-generer': 'depenses',
+  // La pièce validée qu'aucun paiement ne règle, que « Générer » n'écrit pas en trésorerie (DEMO2-Q4) : la validation.
+  'pieces-en-attente-de-paiement': 'depenses',
   desynchronisees: 'depenses',
   'ecritures-sans-objet': 'depenses',
   'pieces-payees-en-partie': 'depenses',

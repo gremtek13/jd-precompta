@@ -195,7 +195,7 @@ describe('la preuve : aucun contrôle d’hier ne signale les lignes d’une ven
       expect(analyserEcritures(LIGNES_DES_VENTES, [], true, paiements, modele, null, SANS_EXEMPLAIRE, banquesDuDossier({ etat: 'sans_objet' }, modele.plan))).toMatchObject({
         piecesSansContrepartie: [], groupesDesequilibres: [], piecesDesynchronisees: [],
       })
-      expect(ecrituresAGenerer(D, [], LIGNES_DES_VENTES, true, paiements, modele, null, banquesDuDossier({ etat: 'sans_objet' }, modele.plan))).toEqual({ pieces: [], lignes: [], dansUnExerciceValide: [], banquesInconnues: [] })
+      expect(ecrituresAGenerer(D, [], LIGNES_DES_VENTES, true, paiements, modele, null, banquesDuDossier({ etat: 'sans_objet' }, modele.plan))).toEqual({ pieces: [], lignes: [], dansUnExerciceValide: [], banquesInconnues: [], enAttenteDePaiement: [] })
       expect(mouvementsVentilesDesynchronises(LIGNES_DES_VENTES, MOUVEMENTS, [], [], modele, true, null, banquesDuDossier({ etat: 'sans_objet' }, modele.plan))).toEqual([])
     })
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SANS_FACTURE_SOURCE, SANS_EXEMPLAIRE } from '../test/ventesFacturees'
 import {
-  MOTS_DES_ECRITURES_DESEQUILIBREES, analyserEcritures, calculerBalance, ecrituresAGenerer, horsTaxeEtTvaHorsDuTtc, remedeDuDesequilibre, ecrituresSansObjet, ligneContrepartieBanque, ligneContrepartieDirigeant,
+  MOTS_DES_ECRITURES_DESEQUILIBREES, analyserEcritures, attendSonPaiement, bilanDeLaGeneration, calculerBalance, ecrituresAGenerer, phraseDesPiecesEnAttenteDePaiement, horsTaxeEtTvaHorsDuTtc, remedeDuDesequilibre, ecrituresSansObjet, ligneContrepartieBanque, ligneContrepartieDirigeant,
   lignesChargeProduitPourPiece, lignesOuvertes, lignesPourPiece, piecesAComptabiliser, soldeCompte,
 } from './ecritures'
 import type { CibleComptable, LigneAGenerer } from './ecritures'
@@ -1324,13 +1324,21 @@ describe('la frontière de validation — une part figée ne se compare plus et 
     const dejaEcrite = piece({ id: 'p-ecrite', date_piece: '2026-01-20', montant_ttc: 30 })
     const aComptabiliser = [coupee, ouverte, figee, dejaEcrite].map((p) => ({ piece: p, compte: ACHATS, immobilisation: false }))
     const existantes = [ecriture({ id: 'x', piece_id: 'p-ecrite', date: '2026-01-20', montant: 30 })]
-    const generation = ecrituresAGenerer('d1', aComptabiliser, existantes, true, paiements, TRESORERIE, FRONTIERE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    // La pièce ouverte payée après la frontière s'écrit entière, sa banque comprise ; sans paiement, elle attendrait le sien
+    // (DEMO2-Q4). La pièce figée sans paiement se dit, elle, dans l'exercice validé.
+    const reglees = paiementsDesPieces([
+      paiement({ id: 'l-dec', date: '2025-12-10', montant: -400 }),
+      paiement({ id: 'l-fev', date: '2026-02-10', montant: -600 }),
+      paiement({ id: 'l-ouverte', date: '2026-03-15', montant: -50, piece_id: 'p-ouverte' }),
+    ], [], [], [])
+    const generation = ecrituresAGenerer('d1', aComptabiliser, existantes, true, reglees, TRESORERIE, FRONTIERE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(generation.pieces.map((p) => p.id)).toEqual(['p1', 'p-ouverte'])
     expect(generation.lignes).toEqual([
       ...lignesOuvertes(attendues(ACHATS), FRONTIERE),
-      ...lignesPourPiece('d1', ouverte, cible(ACHATS), true, [], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan)),
+      ...lignesPourPiece('d1', ouverte, cible(ACHATS), true, reglees.get('p-ouverte')!, TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan)),
     ])
     expect(generation.dansUnExerciceValide.map((x) => [x.piece.id, x.suite])).toEqual([['p1', 'partielle'], ['p-figee', 'a_payer']])
+    expect(generation.enAttenteDePaiement).toEqual([])
     // Rien ne tombe dans l'exercice validé : la base refuserait le lot entier.
     expect(generation.lignes.every((l) => l.date > FRONTIERE)).toBe(true)
   })
@@ -1364,10 +1372,16 @@ describe('la frontière de validation — une part figée ne se compare plus et 
   it('sans exercice validé, génère tout et ne nomme rien', () => {
     const figee = piece({ id: 'p-figee', date_piece: '2025-06-10', montant_ttc: 80 })
     const aComptabiliser = [coupee, figee].map((p) => ({ piece: p, compte: ACHATS, immobilisation: false }))
-    const generation = ecrituresAGenerer('d1', aComptabiliser, [], true, paiements, TRESORERIE, null, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    const reglees = paiementsDesPieces([
+      paiement({ id: 'l-dec', date: '2025-12-10', montant: -400 }),
+      paiement({ id: 'l-fev', date: '2026-02-10', montant: -600 }),
+      paiement({ id: 'l-juin', date: '2025-06-20', montant: -80, piece_id: 'p-figee' }),
+    ], [], [], [])
+    const generation = ecrituresAGenerer('d1', aComptabiliser, [], true, reglees, TRESORERIE, null, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(generation.pieces.map((p) => p.id)).toEqual(['p1', 'p-figee'])
-    expect(generation.lignes).toEqual([...attendues(ACHATS), ...lignesPourPiece('d1', figee, cible(ACHATS), true, [], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))])
+    expect(generation.lignes).toEqual([...attendues(ACHATS), ...lignesPourPiece('d1', figee, cible(ACHATS), true, reglees.get('p-figee')!, TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))])
     expect(generation.dansUnExerciceValide).toEqual([])
+    expect(generation.enAttenteDePaiement).toEqual([])
   })
 })
 
@@ -1605,9 +1619,11 @@ describe('l’exemplaire d’une facture source ne s’écrit pas', () => {
   })
 
   it('« Générer » ne l’écrit pas, en trésorerie comme en engagement ; l’exemplaire d’une autre facture s’écrit', () => {
+    // L'exemplaire de l'autre facture encaissé : en trésorerie, sans paiement, il attendrait le sien (DEMO2-Q4).
+    const encaissees = paiementsDesPieces([encaissement, paiement({ id: 'l-v2', piece_id: 'v2', montant: 120, date: '2026-03-21' })], [], [], [])
     for (const modele of [TRESORERIE, ENGAGEMENT]) {
       const aComptabiliser = piecesAComptabiliser([vente(), vente({ id: 'v2', facture_id: 'f-autre' })], [HONORAIRES], new Map(), SOURCES)
-      const generation = ecrituresAGenerer('d1', aComptabiliser, [], true, paiements, modele, null, banquesDuDossier({ etat: 'sans_objet' }, modele.plan))
+      const generation = ecrituresAGenerer('d1', aComptabiliser, [], true, encaissees, modele, null, banquesDuDossier({ etat: 'sans_objet' }, modele.plan))
       expect(generation.pieces.map((p) => p.id), modele.mode).toEqual(['v2'])
       expect(generation.lignes.length, modele.mode).toBeGreaterThan(0)
       expect(generation.lignes.every((l) => l.piece_id === 'v2'), modele.mode).toBe(true)
@@ -1730,5 +1746,118 @@ describe('remedeDuDesequilibre', () => {
       expect(mots).toMatch(/au centime/)
       expect(mots).toMatch(/même d’un centime/)
     }
+  })
+})
+
+// DEMO2-Q4 (A), réponse du cabinet du 02/12/2026 : en trésorerie, « Générer les écritures manquantes » écrivait, pour une
+// pièce validée qu'aucun paiement ne règle — ni le relevé, ni la caisse, ni la poche de l'exploitant (la note de frais face
+// au compte de l'exploitant) —, sa charge SEULE : une écriture qui ne s'équilibre pas, qu'aucun geste de l'onglet ne pouvait
+// équilibrer avant son paiement. Elle s'écarte désormais : comptée, nommée, rien n'est écrit pour elle.
+describe('en trésorerie, une pièce validée qu’aucun paiement ne règle attend son paiement (DEMO2-Q4)', () => {
+  const FRAIS = '625100'
+  const SANS_OBJET = banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan)
+  const aPayer = piece({ id: 'p-a-payer', date_piece: '2026-03-10', montant_ttc: 120, tiers: 'Fournisseur' })
+  const payee = piece({ id: 'p-payee', date_piece: '2026-03-11', montant_ttc: 60, tiers: 'Payée' })
+  const parLaCaisse = piece({ id: 'p-caisse', date_piece: '2026-03-12', montant_ttc: 30, tiers: 'En espèces' })
+  const note = piece({ id: 'p-note', type_piece: 'note_frais', date_piece: '2026-03-13', montant_ttc: 40, tiers: 'Repas' })
+  const vente = piece({ id: 'p-vente', type_piece: 'vente', date_piece: '2026-03-14', montant_ttc: 200, tiers: null })
+  const aComptabiliser = [
+    { piece: aPayer, compte: ACHATS, immobilisation: false },
+    { piece: payee, compte: ACHATS, immobilisation: false },
+    { piece: parLaCaisse, compte: ACHATS, immobilisation: false },
+    { piece: note, compte: FRAIS, immobilisation: false },
+    { piece: vente, compte: VENTES, immobilisation: false },
+  ]
+  const paiements = paiementsDesPieces(
+    [paiement({ id: 'l-payee', date: '2026-03-15', montant: -60, piece_id: 'p-payee' })], [], [],
+    [{ operation_caisse_id: 'o-1', piece_id: 'p-caisse', date: '2026-03-12', montant: -30 }],
+  )
+  const soldeDe = (lignes: readonly LigneAGenerer[], pieceId: string) =>
+    lignes.filter((l) => l.piece_id === pieceId).reduce((s, l) => s + (l.sens === 'debit' ? 1 : -1) * Math.round(l.montant * 100), 0)
+
+  it('n’écrit pas la charge seule d’une pièce sans paiement, ni le produit seul d’une vente : elle les nomme', () => {
+    const generation = ecrituresAGenerer('d1', aComptabiliser, [], true, paiements, TRESORERIE, null, SANS_OBJET)
+    expect(generation.pieces.map((p) => p.id)).toEqual(['p-payee', 'p-caisse', 'p-note'])
+    expect(generation.enAttenteDePaiement.map((p) => p.id)).toEqual(['p-a-payer', 'p-vente'])
+    expect(generation.lignes.filter((l) => l.piece_id === 'p-a-payer' || l.piece_id === 'p-vente')).toEqual([])
+    // Ce qui s'écrit s'équilibre au centime, pièce par pièce : la banque, la caisse, le compte de l'exploitant.
+    for (const id of ['p-payee', 'p-caisse', 'p-note']) expect(soldeDe(generation.lignes, id)).toBe(0)
+    expect(generation.dansUnExerciceValide).toEqual([])
+    expect(generation.banquesInconnues).toEqual([])
+  })
+
+  it('le prédicat est celui de la génération : la trésorerie, aucun paiement, hors de la note face à l’exploitant', () => {
+    const attend = (i: number, modele: ModeleComptable = TRESORERIE) => {
+      const { piece: p, ...c } = aComptabiliser[i]
+      return attendSonPaiement(p, c, paiements.get(p.id) ?? [], modele)
+    }
+    expect([0, 1, 2, 3, 4].map((i) => attend(i))).toEqual([true, false, false, false, true])
+    // En engagement, la facture s'écrit à sa date, face au compte de tiers : rien n'attend.
+    expect([0, 1, 2, 3, 4].map((i) => attend(i, ENGAGEMENT))).toEqual([false, false, false, false, false])
+    // Une note rangée sous le compte de l'exploitant suit la règle de toute pièce (`estContrepartieDirigeant`) : sans
+    // contrepartie à part, elle attend son paiement.
+    expect(attendSonPaiement(note, cible(COMPTE_EXPLOITANT), [], TRESORERIE)).toBe(true)
+    // La pièce citée par une facture reprise ne s'écrit qu'à ses paiements, le registre de sa facture réglant le reste
+    // (A8c4) : elle n'attend rien de plus, et la génération n'en écrit rien, sans la nommer.
+    expect(attendSonPaiement(aPayer, { compte: ACHATS, immobilisation: false, paiementsSeuls: true }, [], TRESORERIE)).toBe(false)
+    const citee = ecrituresAGenerer('d1', [{ piece: aPayer, compte: ACHATS, immobilisation: false, paiementsSeuls: true }], [], true,
+      new Map(), TRESORERIE, null, SANS_OBJET)
+    expect([citee.pieces, citee.lignes, citee.enAttenteDePaiement]).toEqual([[], [], []])
+  })
+
+  it('en engagement, rien ne change : la facture s’écrit à sa date, équilibrée face au compte de tiers', () => {
+    const banques = banquesDuDossier({ etat: 'sans_objet' }, ENGAGEMENT.plan)
+    const generation = ecrituresAGenerer('d1', [aComptabiliser[0]], [], true, new Map(), ENGAGEMENT, null, banques)
+    expect(generation.pieces).toEqual([aPayer])
+    expect(generation.enAttenteDePaiement).toEqual([])
+    expect(generation.lignes).toEqual(lignesPourPiece('d1', aPayer, cible(ACHATS), true, [], ENGAGEMENT, banques))
+    expect(soldeDe(generation.lignes, 'p-a-payer')).toBe(0)
+  })
+
+  it('une pièce qui attend son paiement et qui tombe dans un exercice validé se dit là, comme hier (« a_payer »)', () => {
+    const ancienne = piece({ id: 'p-ancienne', date_piece: '2025-06-10', montant_ttc: 80 })
+    const generation = ecrituresAGenerer('d1', [{ piece: ancienne, compte: ACHATS, immobilisation: false }], [], true, new Map(),
+      TRESORERIE, '2025-12-31', SANS_OBJET)
+    expect(generation.dansUnExerciceValide).toEqual([{ piece: ancienne, suite: 'a_payer' }])
+    expect(generation.enAttenteDePaiement).toEqual([])
+    expect(generation.lignes).toEqual([])
+  })
+
+  // ÉTABLI, NON CHANGÉ : une pièce PAYÉE EN PARTIE, ou dont le paiement a été défait par son rejet, a des paiements — la
+  // génération l'écrit comme hier, sa banque comprise (chaque mouvement du relevé s'écrit), le reste à la date de sa facture.
+  // Son écriture ne s'équilibre pas, et le contrôle des écritures le dit (« déséquilibrée ») ; la validation la retient.
+  it('une pièce payée en partie, ou dont le paiement est défait par son rejet, s’écrit comme hier et se dit déséquilibrée', () => {
+    const enPartie = piece({ id: 'p-en-partie', date_piece: '2026-04-10', montant_ttc: 100, tiers: 'Acompte' })
+    const rejetee = piece({ id: 'p-rejetee', date_piece: '2026-04-11', montant_ttc: 50, tiers: 'Rejet' })
+    const reglees = paiementsDesPieces([
+      paiement({ id: 'l-acompte', date: '2026-04-20', montant: -30, piece_id: 'p-en-partie' }),
+      paiement({ id: 'l-prlv', date: '2026-04-12', montant: -50, piece_id: 'p-rejetee' }),
+      paiement({ id: 'l-rejet', date: '2026-04-15', montant: 50, piece_id: 'p-rejetee' }),
+    ], [], [], [])
+    const lesDeux = [enPartie, rejetee].map((p) => ({ piece: p, compte: ACHATS, immobilisation: false }))
+    const generation = ecrituresAGenerer('d1', lesDeux, [], true, reglees, TRESORERIE, null, SANS_OBJET)
+    expect(generation.pieces).toEqual([enPartie, rejetee])
+    expect(generation.enAttenteDePaiement).toEqual([])
+    expect([soldeDe(generation.lignes, 'p-en-partie'), soldeDe(generation.lignes, 'p-rejetee')]).toEqual([7000, 5000])
+    const analyse = analyserEcritures(enBase(generation.lignes), lesDeux, true, reglees, TRESORERIE, null, SANS_EXEMPLAIRE, SANS_OBJET)
+    expect(analyse.groupesDesequilibres).toEqual([{ pieceId: 'p-en-partie', solde: 70 }, { pieceId: 'p-rejetee', solde: 50 }])
+    expect(analyse.piecesDesynchronisees).toEqual([])
+  })
+
+  it('la phrase compte, accorde, et se tait sans pièce', () => {
+    expect(phraseDesPiecesEnAttenteDePaiement(0)).toBeNull()
+    expect(phraseDesPiecesEnAttenteDePaiement(1)).toMatch(/^1 pièce validée attend son paiement : rien ne s’écrit pour elle\./)
+    expect(phraseDesPiecesEnAttenteDePaiement(3)).toMatch(/^3 pièces validées attendent leur paiement : rien ne s’écrit pour elles\./)
+  })
+
+  it('le bilan du geste dit ce qui s’est écrit, puis ce qui attend son paiement', () => {
+    const p = (id: string) => ({ id }) as Piece
+    const ligne = { piece_id: 'p1' } as LigneAGenerer
+    expect(bilanDeLaGeneration({ pieces: [p('p1')], lignes: [ligne, ligne], enAttenteDePaiement: [] }))
+      .toBe('2 lignes d’écriture générées pour 1 pièce.')
+    expect(bilanDeLaGeneration({ pieces: [p('p1'), p('p2')], lignes: [ligne], enAttenteDePaiement: [p('p3'), p('p4')] }))
+      .toBe(`1 ligne d’écriture générée pour 2 pièces. ${phraseDesPiecesEnAttenteDePaiement(2)}`)
+    expect(bilanDeLaGeneration({ pieces: [], lignes: [], enAttenteDePaiement: [p('p3')] }))
+      .toBe(`Aucune écriture générée. ${phraseDesPiecesEnAttenteDePaiement(1)}`)
   })
 })

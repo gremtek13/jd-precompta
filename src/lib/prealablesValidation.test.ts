@@ -617,11 +617,15 @@ describe('prealablesDeValidation — la numérotation et la 2035', () => {
 
   // LA PIÈCE CITÉE PAR UNE FACTURE REPRISE (étape A8c4) : en trésorerie, jamais payée, elle ne s'écrit pas — le registre de sa
   // facture reprise règle son reste —, et n'attend donc aucune écriture ; citée, elle ne bloque plus.
-  it('n’attend aucune écriture d’une pièce citée par une facture reprise et jamais payée ; la même, non citée, en attend une', () => {
+  it('n’attend aucune écriture d’une pièce citée par une facture reprise et jamais payée ; la même, non citée, attend son paiement', () => {
     const citee = piece('p9', { date_piece: '2025-11-20', montant_ttc: 100 })
     const avec = (piecesCitees: ReadonlySet<string> | null) => donnees({ piecesValidees: [P1, citee], piecesCitees })
-    expect(prealable(avec(AUCUNE_PIECE_CITEE), 'ecritures-a-generer')?.nb).toBe(1)
+    // Non citée et jamais payée, elle attend son paiement (DEMO2-Q4) : « Générer » ne l'écrit pas, et la validation la retient
+    // sous ce nom-là — jamais « à générer », qui enverrait au bouton pour rien.
+    expect(prealable(avec(AUCUNE_PIECE_CITEE), 'pieces-en-attente-de-paiement')).toMatchObject({ nb: 1, cible: 'banque', bloquant: true })
+    expect(ids(avec(AUCUNE_PIECE_CITEE))).not.toContain('ecritures-a-generer')
     expect(ids(avec(new Set(['p9'])))).not.toContain('ecritures-a-generer')
+    expect(ids(avec(new Set(['p9'])))).not.toContain('pieces-en-attente-de-paiement')
     // Non lues : la validation se suspend, jamais une liste vide devinée.
     expect(ids(avec(null))).toContain('lecture-partielle')
   })
@@ -875,6 +879,10 @@ describe('prealablesDeValidation — chaque contrôle repris, ramené à l’exe
       piecesValidees: [P1, piece('p2', { date_piece: D(a, '05-02'), montant_ttc: 500 })],
       lignes: [L1, ligne('l2', { piece_id: 'p2', date: D(a, '05-04'), montant: -50 })],
     })],
+    // DEMO2-Q4 : une pièce validée qu'aucun paiement ne règle — « Générer » ne l'écrit pas en trésorerie.
+    ['pieces-en-attente-de-paiement', (a) => ({
+      piecesValidees: [P1, piece('p2', { date_piece: D(a, '05-02'), montant_ttc: 60 })],
+    })],
     ['immos-sans-justificatif', (a) => ({ immobilisations: [bien('i1', { piece_id: null, date_acquisition: D(a, '01-01') })], natures: [MATERIEL] })],
     ['dotations-a-ecrire', (a) => ({ immobilisations: [bien('i1', { date_acquisition: D(a, '01-01') })], natures: [MATERIEL] })],
     ['forfaits-a-ecrire', (a) => ({ vehicules: [vehicule('v1', a, 1000)] })],
@@ -1080,7 +1088,11 @@ describe('prealablesDeValidation — l’exemplaire d’une facture source (VF6a
   const ecritureDeLExemplaire = (o: Partial<EcritureBrouillon>) =>
     ecriture('ev', { piece_id: 'v1', date: '2025-05-04', compte: '706000', sens: 'credit', montant: 60, ...o })
   const cas: [string, Surcharges, { source: boolean; autre: boolean }][] = [
-    ['ecritures-a-generer', { piecesValidees: [P1, exemplaire()] }, { source: false, autre: true }],
+    // Encaissé : sans paiement, l'exemplaire d'une autre facture attendrait le sien (DEMO2-Q4), ci-dessous.
+    ['ecritures-a-generer', {
+      piecesValidees: [P1, exemplaire()], lignes: [L1, ligne('l2', { piece_id: 'v1', date: '2025-05-04', montant: 60 })],
+    }, { source: false, autre: true }],
+    ['pieces-en-attente-de-paiement', { piecesValidees: [P1, exemplaire()] }, { source: false, autre: true }],
     ['sans-categorie', { piecesValidees: [P1, exemplaire({ categorie_id: null })] }, { source: false, autre: true }],
     ['devise-non-convertie', { piecesValidees: [P1, exemplaire({ devise: 'USD', montant_devise: 70 })] }, { source: false, autre: true }],
     ['tva-impossible', { piecesValidees: [P1, exemplaire({ montant_ht: 50, montant_tva: 30 })] }, { source: false, autre: true }],
@@ -1121,7 +1133,7 @@ describe('prealablesDeValidation — l’exemplaire d’une facture source (VF6a
     const d = donnees({ piecesValidees: [P1, exemplaire({ categorie_id: null, montant_ht: 50, montant_tva: 30 })], categories: [ACHATS, RECETTES],
       anneesValidees: [2024], facturesSources: new Set(['f1']) })
     const presents = ids(d)
-    for (const id of ['ecritures-a-generer', 'sans-categorie', 'tva-impossible', 'ecritures-sans-objet', 'desynchronisees']) {
+    for (const id of ['ecritures-a-generer', 'pieces-en-attente-de-paiement', 'sans-categorie', 'tva-impossible', 'ecritures-sans-objet', 'desynchronisees']) {
       expect(presents, id).not.toContain(id)
     }
   })

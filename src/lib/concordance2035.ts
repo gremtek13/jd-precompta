@@ -80,6 +80,9 @@ export type MotifEcart =
   | 'ecriture_autre_exercice'
   // ... sa catégorie n'a pas de compte : rien ne peut l'écrire.
   | 'sans_compte'
+  // ... une pièce comptée à la date de sa facture faute d'AUCUN paiement — ni le relevé, ni la caisse (DEMO2-Q4) : en
+  // trésorerie, « Générer » n'en écrit rien avant son paiement, qui se rapproche dans Banque.
+  | 'piece_sans_paiement'
   // ... une échéance de cotisation comptée à son échéance, sans prélèvement rapproché ni paiement depuis le compte
   // personnel : rien à écrire.
   | 'echeance_sans_paiement'
@@ -361,6 +364,8 @@ export function concordance2035(
   const piecesSansDate = new Set(exclusions.sansDate.map((p) => p.id))
   const piecesSansPoste = new Set(exclusions.sansPoste.map((p) => p.id))
   const piecesSansMontant = new Set(exclusions.sansMontant.map((p) => p.id))
+  // Les pièces que la 2035 compte à leur facture faute d'AUCUN paiement (DEMO2-Q4) : « Générer » n'en écrit rien.
+  const piecesSansAucunPaiement = new Set(declaration.sansPaiementConnu.filter((s) => s.aucunPaiement).map((s) => s.piece.id))
   const mouvementsSansPoste = new Set(exclusions.mouvementsSansPoste.map((p) => p.ligne.id))
   const mouvementsHorsResultat = new Set(exclusions.mouvementsHorsResultat.map((p) => p.ligne.id))
   const fraisSansPoste = new Set(exclusions.fraisSansPoste.map((f) => f.frais.ligneBancaireId))
@@ -398,7 +403,7 @@ export function concordance2035(
     const motif = motifDeLEcart({
       g, cle, declare, ecrit, totalDeclare, totalEcrit, autresExercices,
       contexte, piecesSansDate, piecesSansPoste, piecesSansMontant, mouvementsSansPoste, mouvementsHorsResultat, fraisSansPoste,
-      recettesDeCaisseSansPoste,
+      recettesDeCaisseSansPoste, piecesSansAucunPaiement,
     })
     const identite = g.source ? libelleDeSource(g.source)
       : { libelle: g.premiereEcriture?.libelle ?? '', date: g.premiereEcriture?.date ?? null }
@@ -454,6 +459,7 @@ function motifDeLEcart(x: {
   mouvementsHorsResultat: ReadonlySet<string>
   fraisSansPoste: ReadonlySet<string>
   recettesDeCaisseSansPoste: ReadonlySet<string>
+  piecesSansAucunPaiement: ReadonlySet<string>
 }): MotifEcart {
   const { g, declare, ecrit } = x
   // UNE RECETTE DE CAISSE, avant les motifs d'une pièce : son écriture ne se régénère pas, elle s'écrit avec l'opération.
@@ -489,6 +495,12 @@ function motifDeLEcart(x: {
       return g.source.cotisation.paiement_personnel_le ? 'paiement_personnel_refuse' : 'rapprochement_refuse'
     }
     if (g.source?.type === 'bien' && !g.source.immobilisation.nature_id) return 'bien_sans_nature'
+    // Une pièce qu'aucun paiement ne règle et qu'aucune écriture ne porte, dans aucun exercice (DEMO2-Q4) : « Générer » n'en
+    // écrit rien avant son paiement — la dire « à écrire » enverrait au bouton pour rien. Écrite dans un autre exercice (sa
+    // charge seule, d'avant DEMO2-Q4), c'est cette écriture qui se dit : « rien ne s'écrit pour elle » serait faux.
+    if (g.source?.type === 'piece' && x.piecesSansAucunPaiement.has(g.source.id) && x.autresExercices.length === 0) {
+      return 'piece_sans_paiement'
+    }
     return x.autresExercices.length > 0 ? 'ecriture_autre_exercice' : 'sans_ecriture'
   }
   if (declare.size === 0) {
@@ -519,6 +531,7 @@ export const LIBELLES_MOTIFS: Readonly<Record<MotifEcart, string>> = {
   sans_ecriture: 'sans écriture',
   ecriture_autre_exercice: 'écrite dans un autre exercice',
   sans_compte: 'catégorie sans compte',
+  piece_sans_paiement: 'pièce qui attend son paiement',
   echeance_sans_paiement: 'échéance sans prélèvement rapproché',
   rapprochement_refuse: 'rapprochement qui ne s’écrit pas',
   paiement_personnel_refuse: 'paiement personnel qui ne s’écrit pas',
@@ -554,6 +567,8 @@ export function phraseDeLEcart(e: EcartDeSource): string {
       return e.comptesEcritures.length > 0
         ? `Sa catégorie n’a plus de compte comptable : son écriture est restée au ${comptes(e.comptesEcritures)}, et rien ne peut la réécrire tant qu’elle n’en a pas.`
         : 'Sa catégorie n’a pas de compte comptable : la 2035 la compte, rien ne peut l’écrire.'
+    case 'piece_sans_paiement':
+      return `La 2035 la compte à la date de sa facture (${formatMoney(Math.abs(e.declaration))}) faute de paiement connu : rien ne s’écrit pour elle avant son paiement, à rapprocher dans Banque ou à régler par la caisse.`
     case 'echeance_sans_paiement':
       return 'Comptée à son échéance faute de prélèvement rapproché : aucune écriture ne la porte tant que son paiement n’est pas rapproché.'
     case 'bien_sans_nature':
@@ -622,6 +637,8 @@ export function phraseDeLEcart(e: EcartDeSource): string {
 export function ouAgir(e: EcartDeSource): string {
   if (e.motif === 'sans_poste') return 'Clôture — Postes manquants'
   if (e.motif === 'sans_compte') return 'Écritures — Comptes manquants'
+  // Une pièce qui attend son paiement : il se rapproche dans Banque (ou se règle par la caisse), et l'écriture suit.
+  if (e.motif === 'piece_sans_paiement') return 'Banque'
   // Les écritures d'une vente facturée se passent, se réécrivent et se retirent dans leur section de l'onglet Écritures.
   if (e.motif === 'vente_facturee_non_ecrite' || e.motif === 'vente_facturee_a_reecrire' || e.motif === 'vente_facturee_a_retirer') {
     return 'Écritures — Ventes facturées'

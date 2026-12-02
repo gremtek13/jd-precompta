@@ -321,7 +321,7 @@ describe('le rangement des contrôles existants', () => {
       'justificatifs-de-notes-a-ranger',
       'pieces-a-valider', 'pieces-sans-date', 'date-impossible', 'sans-categorie', 'comptes-manquants', 'postes-manquants',
       'sans-tva', 'tva-impossible', 'devise-non-convertie', 'confiance-basse', 'mois-en-double', 'doublon-texte',
-      'doublons-inconnus', 'ecritures-a-generer', 'desynchronisees', 'ecritures-sans-objet', 'pieces-payees-en-partie',
+      'doublons-inconnus', 'ecritures-a-generer', 'pieces-en-attente-de-paiement', 'desynchronisees', 'ecritures-sans-objet', 'pieces-payees-en-partie',
       'pieces-payees-en-trop', 'frais-vehicule-en-double', 'forfaits-a-ecrire', 'postes-sans-case', 'cases-negatives',
       'cases-dont-incoherentes', 'carburant-sous-bareme',
       'tickets', 'vacances', 'factures',

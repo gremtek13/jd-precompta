@@ -1413,6 +1413,11 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   S'ÉCRIVENT », « L'ACQUISITION D'UN BIEN S'ÉCRIT », « LE FORFAIT KILOMÉTRIQUE S'ÉCRIT », « UNE NOTE DE FRAIS EN
   TRÉSORERIE » ; la 2035 se calcule depuis les sources et se compare aux écritures → « LA 2035 SE COMPARE AUX
   ÉCRITURES ».
+- **En trésorerie, « Générer » n'écrit pas une pièce validée qu'aucun paiement ne règle** (`attendSonPaiement`, DEMO2-Q4 (A)) :
+  dite sous le bouton et dans le bilan du geste, retenue à la validation (`pieces-en-attente-de-paiement`), dite par la
+  concordance (`piece_sans_paiement`), écrite entière à la génération qui suit son paiement ; ni la note de frais face à
+  l'exploitant, ni la pièce citée d'une reprise, ni une pièce payée en partie, ni l'engagement → « DEMO2-Q4 (A) : « GÉNÉRER »
+  N'ÉCRIT PLUS UNE PIÈCE QU'AUCUN PAIEMENT NE RÈGLE ».
 - **En trésorerie, la note de frais de l'exploitant ne justifie aucun mouvement** (`lib/noteDeFraisEnTresorerie.ts`) : ni
   proposée, ni au choix, ni dans un lot, refusée au rapprochement ; son remboursement se propose en virement personnel et
   retient le lot dans les 92 jours qui suivent la note, 7 avant (NDF-Q1 (A), → « NDF-Q1 : LE REMBOURSEMENT D'UNE NOTE »), et un

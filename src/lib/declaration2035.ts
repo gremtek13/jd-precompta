@@ -187,6 +187,10 @@ export interface ExclusionsDeclaration {
 export interface PieceSansPaiement {
   piece: Piece
   montant: number
+  // AUCUN paiement — ni le relevé, ni la caisse — : en trésorerie, « Générer » n'en écrit rien avant son paiement
+  // (`attendSonPaiement`, lib/ecritures.ts, DEMO2-Q4), et la concordance le dit (`piece_sans_paiement`). Faux pour une pièce
+  // payée en partie, ou dont le paiement est défait par son rejet : elle s'écrit, sa banque comprise.
+  aucunPaiement: boolean
 }
 
 // D'OÙ VIENT CHAQUE CENTIME DE LA DÉCLARATION. Une pièce, un mouvement du relevé (affecté, ventilé, une
@@ -570,7 +574,9 @@ export function calculerDeclaration2035(
     const partSansPaiement = rattachements
       .filter((r) => r.source === 'sans_paiement' && r.date !== null && anneeDe(r.date) === annee)
       .reduce((s, r) => s + r.part, 0)
-    if (partSansPaiement > 0) sansPaiementConnu.push({ piece, montant: arrondi(montant * partSansPaiement) })
+    if (partSansPaiement > 0) {
+      sansPaiementConnu.push({ piece, montant: arrondi(montant * partSansPaiement), aucunPaiement: paiementsPiece.length === 0 })
+    }
   }
 
   // LE RELEVÉ, APRÈS LES PIÈCES. Une part compte l'année de la date de son mouvement, dans son poste et
