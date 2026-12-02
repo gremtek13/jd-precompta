@@ -64,7 +64,19 @@ interface VentesNommees {
   classes: ReadonlySet<string>
 }
 
-interface Bloc {
+/**
+ * Le bloc tel que les cas le jouent : ses fonctions qui prennent le dossier de santé (PATIENT-Q3) LIÉES à une valeur — hors
+ * santé, celle de tous les cas d'avant, rejoués à l'octet près ; `enSante`, le même bloc lié à vrai.
+ */
+interface Bloc extends BlocLie {
+  enSante: BlocLie
+  nomDUnePieceAutre: (piece: { date_piece: unknown; montant_ttc: unknown }) => string
+  tiersQuiSeDit: (type: unknown, sante: boolean) => boolean
+  nomParLeMouvement: (ligne: Record<string, unknown>) => string | null
+  DEBIT_LIBRE: string
+}
+
+interface BlocLie {
   TYPES_DONT_LE_TIERS_SE_DIT: readonly string[]
   RATTACHEMENTS_D_UNE_LIGNE: readonly string[]
   nomDUnePieceDeVente: (piece: { date_piece: unknown; montant_ttc: unknown }) => string
@@ -89,6 +101,25 @@ interface Bloc {
   libelleDUneLigneLibre: (ligne: Record<string, unknown>) => string | null
 }
 
+/** Le bloc exécuté, ses fonctions telles qu'il les déclare : celles du dossier de santé prennent un argument de plus. */
+type BlocBrut = Omit<Bloc, 'enSante' | 'pieceVueParLeModele' | 'libelleDUneLigneDePiece' | 'libelleEtSource' | 'ecritureVueParLeModele'> & {
+  pieceVueParLeModele: (piece: Record<string, unknown>, sante: boolean) => Record<string, unknown>
+  libelleDUneLigneDePiece: (ligne: Record<string, unknown>, sante: boolean) => string | null
+  libelleEtSource: (ligne: Record<string, unknown>, ventes: VentesNommees | null, sante: boolean) => { libelle: string | null; source: string | null }
+  ecritureVueParLeModele: (ligne: Record<string, unknown>, ventes: VentesNommees | null, sante: boolean) => Record<string, unknown>
+}
+
+/** Le bloc brut, ses quatre fonctions du dossier de santé liées à `sante`. */
+function lier(brut: BlocBrut, sante: boolean): BlocLie {
+  return {
+    ...brut,
+    pieceVueParLeModele: (piece) => brut.pieceVueParLeModele(piece, sante),
+    libelleDUneLigneDePiece: (ligne) => brut.libelleDUneLigneDePiece(ligne, sante),
+    libelleEtSource: (ligne, ventes) => brut.libelleEtSource(ligne, ventes, sante),
+    ecritureVueParLeModele: (ligne, ventes) => brut.ecritureVueParLeModele(ligne, ventes, sante),
+  }
+}
+
 const NOMS = [
   'TYPES_DONT_LE_TIERS_SE_DIT', 'RATTACHEMENTS_D_UNE_LIGNE', 'nomDUnePieceDeVente', 'nomDUnCreditDuReleve', 'pieceVueParLeModele',
   'libelleDuBrouillon', 'libelleDUneLigneDePiece', 'libelleDUneLigneDuReleve', 'libelleEtSource', 'ecritureVueParLeModele',
@@ -96,6 +127,7 @@ const NOMS = [
   'MOTS_D_UNE_OPERATION_DE_CAISSE', 'nomDUneOperationDeCaisse', 'libelleDUneLigneDeCaisse',
   'RATTACHEMENT_DE_L_OUVERTURE', 'nomDeLOuvertureEclatee', 'libelleDUneLigneDOuverture',
   'referenceDUneLigneLibre', 'nomDUneLigneLibre', 'libelleDUneLigneLibre',
+  'nomDUnePieceAutre', 'tiersQuiSeDit', 'nomParLeMouvement', 'DEBIT_LIBRE',
 ] as const
 /** Les types que le bloc déclare : ce qu'il nomme d'une pièce, d'un mouvement, des factures, des encaissements et d'une opération de caisse ; ce qu'il lit d'une ligne d'un mouvement. */
 const TYPES_DU_BLOC = ['PieceNommee', 'MouvementNomme', 'LigneDuMouvementLue', 'OperationDeCaisseNommee', 'FactureNommeeRow', 'EncaissementNommeRow', 'VentesNommees', 'EcritureLibreNommee']
@@ -103,7 +135,8 @@ const TYPES_DU_BLOC = ['PieceNommee', 'MouvementNomme', 'LigneDuMouvementLue', '
 /** Le bloc transpilé puis exécuté SEUL, en mode strict : il ne voit rien du reste du fichier. */
 function executer(code: string): Bloc {
   const js = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
-  return new Function(`"use strict";\n${js}\nreturn { ${NOMS.join(', ')} }`)() as Bloc
+  const brut = new Function(`"use strict";\n${js}\nreturn { ${NOMS.join(', ')} }`)() as BlocBrut
+  return { ...brut, ...lier(brut, false), enSante: lier(brut, true) }
 }
 
 const deployee = executer(bloc(sourceDeployee()))
@@ -330,6 +363,59 @@ const CAS_DE_L_ECRITURE_LIBRE: readonly (readonly [nom: string, rendu: (b: Bloc)
   ['une ligne d’une autre source n’a pas la source de l’écriture libre', (b) => b.ecritureVueParLeModele(dotation(), null), vue(dotation(), 'Dotation 2026 — Bien fictif')],
 ]
 
+// PATIENT-Q3 (A), 02/12/2026 : dans un dossier de SANTÉ, une pièce « autre » se nomme par sa date et son montant, et la ligne
+// d'une pièce rattachée à un crédit (ou à un débit qui rend l'argent d'un client) par le mouvement, quelle que soit la pièce.
+const NOM_DE_LA_PIECE_AUTRE = 'Pièce du 15/01/2026, 120,00 €'
+const autre = (o: Record<string, unknown> = {}) =>
+  ligne({ libelle: 'Note d’honoraires du patient fictif', pieces: { type_piece: 'autre', date_piece: '2026-01-15', montant_ttc: 120 }, ...o })
+/** La ligne d'une pièce de ce type, rapprochée d'un mouvement de ce montant, lu avec ce classement et ces lignes. */
+const pieceSurMouvement = (type: string, montant: unknown, lu: Record<string, unknown> = DEBIT_D_UN_FOURNISSEUR) =>
+  ligne({ compte: '512000', sens: montant as number > 0 ? 'debit' : 'credit', libelle: 'Note d’honoraires du patient fictif',
+    ligne_bancaire_id: ID_MOUVEMENT, lignes_bancaires: { date: '2026-02-10', montant, ...lu },
+    pieces: { type_piece: type, date_piece: '2026-01-15', montant_ttc: 120 } })
+const CAS_DE_LA_SANTE: readonly (readonly [nom: string, rendu: (b: Bloc) => unknown, attendu: unknown])[] = [
+  ['santé : le nom d’une pièce « autre »', (b) => b.nomDUnePieceAutre({ date_piece: '2026-01-15', montant_ttc: 120 }), NOM_DE_LA_PIECE_AUTRE],
+  ['santé : une pièce « autre » sans date ni montant', (b) => b.nomDUnePieceAutre({ date_piece: null, montant_ttc: null }), 'Pièce sans date, sans montant'],
+  ['santé : le tiers d’une pièce « autre » ne se dit pas, celui d’un achat et d’une note de frais si',
+    (b) => ['autre', 'achat', 'note_frais', 'vente', null].map((t) => [b.tiersQuiSeDit(t, true), b.tiersQuiSeDit(t, false)]),
+    [[false, true], [true, true], [true, true], [false, false], [false, false]]],
+  ['santé : une pièce « autre » part sans tiers ni fichier, le reste à sa place',
+    (b) => JSON.stringify(b.enSante.pieceVueParLeModele(piece({ type_piece: 'autre' }))), JSON.stringify(piece({ type_piece: 'autre', tiers: null, nom_fichier: null }))],
+  ['santé : une pièce d’achat part telle quelle (un fournisseur)', (b) => {
+    const p = piece({ type_piece: 'achat' })
+    return b.enSante.pieceVueParLeModele(p) === p
+  }, true],
+  ['santé : une note de frais part telle quelle', (b) => JSON.stringify(b.enSante.pieceVueParLeModele(piece({ type_piece: 'note_frais' }))), JSON.stringify(piece({ type_piece: 'note_frais' }))],
+  ['santé : une pièce de vente, comme hors santé', (b) => JSON.stringify(b.enSante.pieceVueParLeModele(piece({}))), JSON.stringify(piece({ tiers: null, nom_fichier: null }))],
+  ['santé : la ligne d’une pièce « autre » sans mouvement : son nom', (b) => b.enSante.ecritureVueParLeModele(autre(), null), vue(autre(), NOM_DE_LA_PIECE_AUTRE)],
+  ['hors santé : la ligne d’une pièce « autre » garde son libellé', (b) => b.ecritureVueParLeModele(autre(), null), vue(autre(), 'Note d’honoraires du patient fictif')],
+  ['santé : la ligne d’une pièce d’achat sans mouvement garde son libellé', (b) => b.enSante.ecritureVueParLeModele(achat(), null), vue(achat(), 'Fournisseur fictif')],
+  ['santé : une note d’honoraires classée « achat » rapprochée d’un CRÉDIT : le nom du crédit',
+    (b) => b.enSante.ecritureVueParLeModele(pieceSurMouvement('achat', 300), null), vue(pieceSurMouvement('achat', 300), NOM_DU_CREDIT)],
+  ['hors santé : la même ligne garde le libellé du brouillon (le comportement d’hier)',
+    (b) => b.ecritureVueParLeModele(pieceSurMouvement('achat', 300), null), vue(pieceSurMouvement('achat', 300), 'Note d’honoraires du patient fictif')],
+  ['santé : une pièce « autre » sur un crédit : le nom du crédit', (b) => b.enSante.ecritureVueParLeModele(pieceSurMouvement('autre', 300), null), vue(pieceSurMouvement('autre', 300), NOM_DU_CREDIT)],
+  ['santé : une pièce de vente sur un crédit : le nom du crédit, plus celui de la pièce',
+    (b) => b.enSante.ecritureVueParLeModele(pieceSurMouvement('vente', 300), null), vue(pieceSurMouvement('vente', 300), NOM_DU_CREDIT)],
+  ['santé : la source reste la pièce, d’un dossier qui lit ses ventes',
+    (b) => b.enSante.libelleEtSource(pieceSurMouvement('achat', 300), { factures: new Map(), encaissements: new Map(), classes: new Set() }),
+    { libelle: NOM_DU_CREDIT, source: 'piece' }],
+  ['santé : une pièce d’achat sur le débit d’un fournisseur garde son libellé',
+    (b) => b.enSante.ecritureVueParLeModele(pieceSurMouvement('achat', -45), null), vue(pieceSurMouvement('achat', -45), 'Note d’honoraires du patient fictif')],
+  ['santé : une pièce « autre » sur le débit d’un fournisseur : le nom de la pièce',
+    (b) => b.enSante.ecritureVueParLeModele(pieceSurMouvement('autre', -45), null), vue(pieceSurMouvement('autre', -45), NOM_DE_LA_PIECE_AUTRE)],
+  ['santé : une pièce d’achat sur un débit qui rend l’argent d’un client : le nom du débit',
+    (b) => b.enSante.ecritureVueParLeModele(pieceSurMouvement('achat', -45, surLesLignes(...lignesDuMouvement('706000', '512000'))), null),
+    vue(pieceSurMouvement('achat', -45), NOM_DU_DEBIT)],
+  ['santé : un mouvement que la lecture n’a pas rendu : aucun libellé, quelle que soit la pièce',
+    (b) => b.enSante.ecritureVueParLeModele(ligne({ ...achat(), ligne_bancaire_id: ID_MOUVEMENT, lignes_bancaires: null }), null), vue(achat(), null)],
+  ['santé : un mouvement au montant nul : aucun libellé',
+    (b) => b.enSante.ecritureVueParLeModele(pieceSurMouvement('achat', 0), null), vue(pieceSurMouvement('achat', 0), null)],
+  ['santé : la ligne d’un crédit sans pièce, comme hors santé',
+    (b) => b.enSante.ecritureVueParLeModele(duMouvement(300), null), vue(duMouvement(300), NOM_DU_CREDIT)],
+  ['la marque d’un débit libre ne ressemble à aucun nom composé', (b) => /^_/.test(b.DEBIT_LIBRE), true],
+]
+
 const CAS: readonly (readonly [nom: string, rendu: (b: Bloc) => unknown, attendu: unknown])[] = [
   // Le nom d'une pièce de vente : sa date, son montant TTC.
   ['le nom : une date et un montant', (b) => b.nomDUnePieceDeVente({ date_piece: '2026-01-15', montant_ttc: 120 }), 'Pièce de vente du 15/01/2026, 120,00 €'],
@@ -535,6 +621,7 @@ const CAS: readonly (readonly [nom: string, rendu: (b: Bloc) => unknown, attendu
   ['la reconnaissance, seule : une ligne propre sur un produit suffit, quel que soit son rang', (b) => b.debitQuiRendLArgentDUnClient(surLesLignes(...lignesDuMouvement('512000', '627000', '708000'))), true],
   ...CAS_DE_L_OUVERTURE,
   ...CAS_DE_L_ECRITURE_LIBRE,
+  ...CAS_DE_LA_SANTE,
   // Ce qui est rendu tel quel l'est vraiment : ni copie ni clé ajoutée.
   ['une pièce d’achat : le même objet', (b) => {
     const p = piece({ type_piece: 'achat' })
@@ -673,7 +760,7 @@ describe('le bloc PIÈCES DE VENTE sait encore échouer', () => {
       'typeof piece.montant_ttc === "number" && Number.isFinite(piece.montant_ttc)', 'piece.montant_ttc != null'],
     ['pieceVueParLeModele : le fichier rendu', '    : { ...piece, tiers: null, nom_fichier: null }\n', '    : { ...piece, tiers: null }\n'],
     ['pieceVueParLeModele : un type non lu pris pour un type qui dit son tiers',
-      '  return typeof piece.type_piece === "string" && TYPES_DONT_LE_TIERS_SE_DIT.includes(piece.type_piece)\n',
+      '  return tiersQuiSeDit(piece.type_piece, sante)\n',
       '  return piece.type_piece !== "vente"\n'],
     // Les cinq dérives de VF9C-Q1 sur la ligne d'une pièce, réancrées à VF9CQ1 : la vue s'écrit, et la pièce se juge dans
     // `libelleDUneLigneDePiece`, la garde des rattachements dans `libelleEtSource`.
@@ -681,12 +768,12 @@ describe('le bloc PIÈCES DE VENTE sait encore échouer', () => {
       '  const vue = { date: ligne.date, compte: ligne.compte, libelle, sens: ligne.sens, montant: ligne.montant, piece_id: ligne.piece_id }\n',
       '  const vue = { ...ligne, libelle }\n'],
     ['ecritureVueParLeModele : la ligne d’une pièce de vente sous son libellé',
-      '  return lue.type_piece === "vente" ? nomDUnePieceDeVente(', '  return lue.type_piece === "vente" ? libelleDuBrouillon(ligne) ?? nomDUnePieceDeVente('],
+      '  if (lue.type_piece === "vente") return nomDUnePieceDeVente(nommee)\n', '  if (lue.type_piece === "vente") return libelleDuBrouillon(ligne) ?? nomDUnePieceDeVente(nommee)\n'],
     ['ecritureVueParLeModele : une pièce que la lecture n’a pas rendue prise pour une ligne sans pièce',
       '  if (piece === null || typeof piece !== "object") return null\n', '  if (piece === null || typeof piece !== "object") return libelleDuBrouillon(ligne)\n'],
     ['ecritureVueParLeModele : une ligne lue sans sa pièce prise pour une ligne sans pièce', ' || !("pieces" in ligne)', ''],
     ['ecritureVueParLeModele : un type inconnu qui garde son libellé',
-      'montant_ttc: lue.montant_ttc ?? null }) : null\n', 'montant_ttc: lue.montant_ttc ?? null }) : libelleDuBrouillon(ligne)\n'],
+      '? nomDUnePieceAutre(nommee) : null\n', '? nomDUnePieceAutre(nommee) : libelleDuBrouillon(ligne)\n'],
     // VF9CQ1.
     ['ecritureVueParLeModele : la source rendue à un dossier qui ne lit pas ses ventes', '  return ventes === null && source !== "ecriture_libre" ? vue : { ...vue, source }\n', '  return { ...vue, source }\n'],
     ['ecritureVueParLeModele : la source tue d’un dossier qui lit ses ventes', '  return ventes === null && source !== "ecriture_libre" ? vue : { ...vue, source }\n', '  return vue\n'],
@@ -716,12 +803,14 @@ describe('le bloc PIÈCES DE VENTE sait encore échouer', () => {
     ['nomDUnCreditDuReleve : le montant à l’anglaise', '${mouvement.montant.toFixed(2).replace(".", ",")} €', '${mouvement.montant.toFixed(2)} €'],
     ['libelleDuBrouillon : un libellé qui n’est pas un texte rendu tel quel', '  return typeof ligne.libelle === "string" ? ligne.libelle : null\n', '  return ligne.libelle as string\n'],
     ['libelleDUneLigneDePiece : une pièce d’achat sous le nom d’une vente',
-      'TYPES_DONT_LE_TIERS_SE_DIT.includes(lue.type_piece)) return libelleDuBrouillon(ligne)\n',
-      'TYPES_DONT_LE_TIERS_SE_DIT.includes(lue.type_piece)) return nomDUnePieceDeVente({ date_piece: lue.date_piece ?? null, montant_ttc: lue.montant_ttc ?? null })\n'],
+      '  if (tiersQuiSeDit(lue.type_piece, sante)) return libelleDuBrouillon(ligne)\n',
+      '  if (tiersQuiSeDit(lue.type_piece, sante)) return nomDUnePieceDeVente({ date_piece: lue.date_piece ?? null, montant_ttc: lue.montant_ttc ?? null })\n'],
     // Les trois dérives du sens, réancrées à VF9CQ1B : le débit a sa branche, et le crédit prend le mouvement nommé.
     ['libelleDUneLigneDuReleve : un crédit sous le libellé du brouillon', '  return nomDUnCreditDuReleve(nomme)\n', '  return libelleDuBrouillon(ligne) ?? nomDUnCreditDuReleve(nomme)\n'],
-    ['libelleDUneLigneDuReleve : un débit recomposé lui aussi',
-      '  if (lu.montant < 0) {\n    return debitQuiRendLArgentDUnClient(mouvement as Record<string, unknown>) ? nomDUnDebitDuReleve(nomme) : libelleDuBrouillon(ligne)\n  }\n', ''],
+    ['nomParLeMouvement : un débit recomposé lui aussi',
+      '  if (lu.montant < 0) {\n    return debitQuiRendLArgentDUnClient(mouvement as Record<string, unknown>) ? nomDUnDebitDuReleve(nomme) : DEBIT_LIBRE\n  }\n', ''],
+    ['libelleDUneLigneDuReleve : un débit libre sous la marque, pas sous son libellé',
+      '  return parLeMouvement === DEBIT_LIBRE ? libelleDuBrouillon(ligne) : parLeMouvement\n', '  return parLeMouvement\n'],
     ['libelleDUneLigneDuReleve : le sens de la ligne pris pour celui du mouvement', '  if (lu.montant < 0) {\n', '  if (ligne.sens === "credit") {\n'],
     ['libelleDUneLigneDuReleve : un mouvement non rendu pris pour un débit',
       '  if (mouvement === null || typeof mouvement !== "object") return null\n', '  if (mouvement === null || typeof mouvement !== "object") return libelleDuBrouillon(ligne)\n'],
@@ -737,11 +826,24 @@ describe('le bloc PIÈCES DE VENTE sait encore échouer', () => {
     ['libelleEtSource : une ligne lue sans son mouvement embarqué jugée quand même', ' || !("lignes_bancaires" in ligne)', ''],
     ['libelleEtSource : la source d’un crédit classé perdue', 'source: classe ? "mouvement_d_encaissements" : null', 'source: null'],
     // VF9CQ1B.
-    ['libelleDUneLigneDuReleve : tout débit sous son libellé, comme hier',
-      '? nomDUnDebitDuReleve(nomme) : libelleDuBrouillon(ligne)\n', '? libelleDuBrouillon(ligne) : libelleDuBrouillon(ligne)\n'],
-    ['libelleDUneLigneDuReleve : tout débit recomposé', '? nomDUnDebitDuReleve(nomme) : libelleDuBrouillon(ligne)\n', '? nomDUnDebitDuReleve(nomme) : nomDUnDebitDuReleve(nomme)\n'],
-    ['libelleDUneLigneDuReleve : un débit reconnu sous le libellé du brouillon, s’il en a un',
-      '? nomDUnDebitDuReleve(nomme) : libelleDuBrouillon(ligne)\n', '? libelleDuBrouillon(ligne) ?? nomDUnDebitDuReleve(nomme) : libelleDuBrouillon(ligne)\n'],
+    ['nomParLeMouvement : tout débit sous son libellé, comme hier',
+      '? nomDUnDebitDuReleve(nomme) : DEBIT_LIBRE\n', '? DEBIT_LIBRE : DEBIT_LIBRE\n'],
+    ['nomParLeMouvement : tout débit recomposé', '? nomDUnDebitDuReleve(nomme) : DEBIT_LIBRE\n', '? nomDUnDebitDuReleve(nomme) : nomDUnDebitDuReleve(nomme)\n'],
+    ['nomParLeMouvement : un débit reconnu sous le libellé du brouillon, s’il en a un',
+      '? nomDUnDebitDuReleve(nomme) : DEBIT_LIBRE\n', '? libelleDuBrouillon(ligne) ?? nomDUnDebitDuReleve(nomme) : DEBIT_LIBRE\n'],
+    // PATIENT-Q3 (A) : le dossier de santé.
+    ['nomDUnePieceAutre : le nom d’une vente', '.replace(/^Pièce de vente/, "Pièce")', ''],
+    ['tiersQuiSeDit : « autre » dit en santé', ' && !(sante && typePiece === "autre")', ''],
+    ['tiersQuiSeDit : l’achat tu en santé', '!(sante && typePiece === "autre")', '!(sante && typePiece !== "note_frais")'],
+    ['tiersQuiSeDit : « autre » tu hors santé', '!(sante && typePiece === "autre")', '!(typePiece === "autre")'],
+    ['DEBIT_LIBRE : une marque qu’un nom composé peut prendre', 'const DEBIT_LIBRE = "_debit_libre"', 'const DEBIT_LIBRE = "Crédit du relevé du 10/02/2026, 300,00 €"'],
+    ['libelleDUneLigneDePiece : en santé, la pièce l’emporte sur le crédit', '  if (sante && ligne.ligne_bancaire_id != null) {\n', '  if (false && ligne.ligne_bancaire_id != null) {\n'],
+    ['libelleDUneLigneDePiece : hors santé, le crédit l’emporte sur la pièce', '  if (sante && ligne.ligne_bancaire_id != null) {\n', '  if (ligne.ligne_bancaire_id != null) {\n'],
+    ['libelleDUneLigneDePiece : un mouvement non lu laisse la pièce le nommer',
+      '    if (parLeMouvement !== DEBIT_LIBRE) return parLeMouvement\n', '    if (parLeMouvement !== DEBIT_LIBRE && parLeMouvement !== null) return parLeMouvement\n'],
+    ['libelleDUneLigneDePiece : une pièce « autre » de santé sans libellé', '? nomDUnePieceAutre(nommee) : null\n', '? null : null\n'],
+    ['libelleEtSource : le dossier de santé perdu', 'libelleDUneLigneDePiece(ligne, sante)', 'libelleDUneLigneDePiece(ligne, false)'],
+    ['ecritureVueParLeModele : le dossier de santé perdu', 'libelleEtSource(ligne, ventes, sante)', 'libelleEtSource(ligne, ventes, false)'],
     ['RACINES_DES_COMPTES_D_UN_CLIENT : le client en sort', '["7", "41"]', '["7"]'],
     ['RACINES_DES_COMPTES_D_UN_CLIENT : le produit en sort', '["7", "41"]', '["41"]'],
     ['RACINES_DES_COMPTES_D_UN_CLIENT : le fournisseur y entre', '["7", "41"]', '["7", "4"]'],
@@ -894,8 +996,8 @@ const EMBARQUES = ['pieces(type_piece, date_piece, montant_ttc)', MOUVEMENT_EMBA
 const OUVERTURE_EMBARQUEE = ['ouverture_compte_bancaire_id', 'comptes_bancaires(compte)'] as const
 /** L'appel du passage, tel que l'outil le fait sur ses lignes lues : une fois, et lui seul. */
 const APPEL_DU_PASSAGE: Readonly<Record<Passage, string>> = {
-  pieceVueParLeModele: '((data ?? []) as Record<string, unknown>[]).map(pieceVueParLeModele)',
-  ecritureVueParLeModele: '((data ?? []) as Record<string, unknown>[]).map((ligne) => ecritureVueParLeModele(ligne, nommees))',
+  pieceVueParLeModele: '((data ?? []) as Record<string, unknown>[]).map((piece) => pieceVueParLeModele(piece, sante))',
+  ecritureVueParLeModele: '((data ?? []) as Record<string, unknown>[]).map((ligne) => ecritureVueParLeModele(ligne, nommees, sante))',
 }
 
 interface LectureDeclaree {
@@ -1179,7 +1281,7 @@ describe('agent-comptable : tout ce qui peut nommer le client d’une vente pass
       'admin.from("pieces").select("id", { count: "exact", head: true }).eq("dossier_id", dossierId).eq("statut", "a_valider"),',
       'admin.from("pieces").select("id, tiers", { count: "exact", head: true }).eq("dossier_id", dossierId).eq("statut", "a_valider"),']])],
     ['lister_pieces rend ses pièces sans le passage', () => chacune(source, [[
-      '    const lues = ((data ?? []) as Record<string, unknown>[]).map(pieceVueParLeModele)\n', '    const lues = ((data ?? []) as Record<string, unknown>[])\n']])],
+      '    const lues = ((data ?? []) as Record<string, unknown>[]).map((piece) => pieceVueParLeModele(piece, sante))\n', '    const lues = ((data ?? []) as Record<string, unknown>[])\n']])],
     // Réancré à VF9CQ1 : l'outil n'a plus qu'un retour, après le passage.
     ['lister_ecritures rend aussi les lignes lues, sans le passage', () => chacune(source, [[
       '    return resultatListe(lignes, count, "ecritures")\n', '    return resultatListe(nommees ? lignes : data, count, "ecritures")\n']])],
@@ -1242,7 +1344,7 @@ describe('agent-comptable : tout ce qui peut nommer le client d’une vente pass
     ['le compte auxiliaire que la validation fige, lu', () => chacune(source, [[
       'select("date, compte, libelle, sens, montant, piece_id, ligne_bancaire_id, statut,', 'select("date, compte, libelle, sens, montant, piece_id, comp_aux_lib, ligne_bancaire_id, statut,']])],
     ['lister_ecritures passe ses lignes sans ce que le dossier sait de ses ventes', () => chacune(source, [[
-      '.map((ligne) => ecritureVueParLeModele(ligne, nommees))', '.map((ligne) => ecritureVueParLeModele(ligne, null))']])],
+      '.map((ligne) => ecritureVueParLeModele(ligne, nommees, sante))', '.map((ligne) => ecritureVueParLeModele(ligne, null, sante))']])],
     // Étape C5 : l'opération de caisse de chaque ligne — son genre, sa date, son montant, rien d'autre, à gauche.
     ['l’opération de caisse de chaque ligne oubliée', () => chacune(source, [[`, ${OPERATION_EMBARQUEE}, pieces(`, ', pieces(']])],
     ['l’opération de caisse lue sans son genre', () => chacune(source, [[OPERATION_EMBARQUEE, 'operations_caisse(date, montant)']])],

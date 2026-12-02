@@ -28,6 +28,12 @@
 // d'articles médicaux et orthopédiques en magasin spécialisé), 47.78A (commerces de détail d'optique), 49.32Z (transports de
 // voyageurs par taxis) — des activités que l'assurance maladie paie en tiers payant ; une sous-classe voisine n'y entre pas.
 
+// ── DÉBUT COPIE sectionAssuranceMaladie ──────────────────────────────────────────────────────────────────────────────
+// LA RÈGLE DE LA SECTION, COPIÉE DANS L'ASSISTANT (PATIENT-Q3 (A), 02/12/2026). L'original vit ici ; il est copié À L'IDENTIQUE
+// dans agent-comptable, auto-portée, qui en tire le dossier de SANTÉ où une pièce « autre » et l'écriture d'un crédit qui cite
+// une pièce ne nomment plus personne au modèle (`dossierDeSanteAuModele`) ; sectionAssuranceMaladieCopie.test.ts compare la
+// copie au caractère près et l'exécute contre l'original.
+
 /** Pourquoi le CODE offre la section ou non : `sante` (la division 86) et `liste` (la liste fermée), les seules qui l'offrent ; `non-lu`, le dossier (ou sa colonne) pas encore lu ;
  *  `absent`, aucun code au dossier ; `illisible`, un code qui n'a pas la forme d'un code NAF ; `hors-sante`, un code NAF
  *  lisible hors de la division 86 et de la liste fermée. */
@@ -85,6 +91,21 @@ export function sectionAssuranceMaladie(codeNaf: string | null | undefined, impo
   if (imports === 'au-moins-un') return { offerte: true, raison: 'imports', raisonDuCode: raison, code }
   return { offerte: false, raison, raisonDuCode: raison, code }
 }
+
+/** Ce que deux comptes des imports du dossier (`count` lu avec `head`, les paiements et le facturé) disent de leur existence :
+ *  un compte positif en prouve un ; `aucun` seulement si chaque compte est lu, sans erreur, et nul ; tout le reste `inconnu`. */
+export function importsDesComptes(comptes: readonly { count: number | null; error: unknown }[]): ImportsDeLaSection {
+  if (comptes.some((c) => c.error == null && typeof c.count === 'number' && c.count > 0)) return 'au-moins-un'
+  return comptes.length > 0 && comptes.every((c) => c.error == null && c.count === 0) ? 'aucun' : 'inconnu'
+}
+
+/** Le dossier est-il de SANTÉ pour ce qui part au modèle de l'assistant (PATIENT-Q3 (A)) : la règle de la section, et le côté
+ *  fermé de la vie privée — des imports qu'on n'a pas pu compter le font tenir pour un dossier de santé. Un code absent,
+ *  illisible ou hors de la santé, sans import, ne l'est pas : la règle de la section, que l'onglet Informations dit au cabinet. */
+export function dossierDeSanteAuModele(codeNaf: string | null | undefined, imports: ImportsDeLaSection): boolean {
+  return sectionAssuranceMaladie(codeNaf, imports).offerte || imports === 'inconnu'
+}
+// ── FIN COPIE sectionAssuranceMaladie ────────────────────────────────────────────────────────────────────────────────
 
 /** Ce qu'une lecture des imports dit de leur existence, pour le dossier demandé seulement : une ligne lue (même d'une lecture
  *  partielle) en prouve une ; une liste vide ne dit « aucun » que lue en entier ; tout le reste est `inconnu`. */

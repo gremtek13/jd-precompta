@@ -326,7 +326,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
       // passage vers le modèle (bloc PIÈCES DE VENTE), et non plus dans sa propre branche de `lister_pieces`.
       {
         slug, quoi: 'l’exemplaire d’une facture source rendu avec son tiers',
-        remplacements: [['    const lues = ((data ?? []) as Record<string, unknown>[]).map(pieceVueParLeModele)\n', '    const lues = ((data ?? []) as Record<string, unknown>[])\n']],
+        remplacements: [['    const lues = ((data ?? []) as Record<string, unknown>[]).map((piece) => pieceVueParLeModele(piece, sante))\n', '    const lues = ((data ?? []) as Record<string, unknown>[])\n']],
         scenario: client,
       },
       // VF9C-Q1 : le client d'une pièce de vente — son tiers, son fichier, le libellé de ses écritures — au modèle, par l'un
@@ -340,12 +340,12 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
         // Réancrés à VF9CQ1 : une seule sélection pour tout dossier, la pièce et le mouvement de chaque ligne embarqués ; le
         // passage reçoit ce que le dossier sait de ses ventes, et l'outil n'a plus qu'un retour. Réancrés à VF9CQ1B : le
         // mouvement embarqué porte aussi son classement et ses lignes.
-        const lignes = '    const lignes = ((data ?? []) as Record<string, unknown>[]).map((ligne) => ecritureVueParLeModele(ligne, nommees))\n'
+        const lignes = '    const lignes = ((data ?? []) as Record<string, unknown>[]).map((ligne) => ecritureVueParLeModele(ligne, nommees, sante))\n'
         const mouvement = 'lignes_bancaires(date, montant, encaissements_de_factures, ecritures_brouillon(compte, facture_id, encaissement_id))'
         const embarquee = `, pieces(type_piece, date_piece, montant_ttc), ${mouvement}${FIN_DE_LA_SELECTION_DES_ECRITURES}`
         return [
-          { slug, quoi: 'lister_pieces sans le passage vers le modèle', remplacements: [['    const lues = ((data ?? []) as Record<string, unknown>[]).map(pieceVueParLeModele)\n', '    const lues = ((data ?? []) as Record<string, unknown>[])\n']], scenario: nonBascule },
-          { slug, quoi: 'lister_ecritures sans le passage vers le modèle', remplacements: [[lignes, lignes.replace('.map((ligne) => ecritureVueParLeModele(ligne, nommees))', '')]], scenario: nonBascule },
+          { slug, quoi: 'lister_pieces sans le passage vers le modèle', remplacements: [['    const lues = ((data ?? []) as Record<string, unknown>[]).map((piece) => pieceVueParLeModele(piece, sante))\n', '    const lues = ((data ?? []) as Record<string, unknown>[])\n']], scenario: nonBascule },
+          { slug, quoi: 'lister_ecritures sans le passage vers le modèle', remplacements: [[lignes, lignes.replace('.map((ligne) => ecritureVueParLeModele(ligne, nommees, sante))', '')]], scenario: nonBascule },
           {
             slug, quoi: 'lister_ecritures lue sans la pièce de chaque ligne, sur un dossier qui n’a pas basculé',
             remplacements: [[embarquee, `, ${mouvement}${FIN_DE_LA_SELECTION_DES_ECRITURES}`]], scenario: nonBascule,
@@ -362,7 +362,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
           { slug, quoi: 'l’achat pris pour une vente : la règle vise trop large', remplacements: [[types, types.replace('["achat", ', '[')]], scenario: nonBascule },
           {
             slug, quoi: 'la ligne d’une pièce de vente sous le libellé du brouillon',
-            remplacements: [['  return lue.type_piece === "vente" ? nomDUnePieceDeVente(', '  return lue.type_piece === "vente" ? libelleDuBrouillon(ligne) ?? nomDUnePieceDeVente(']], scenario: nonBascule,
+            remplacements: [['  if (lue.type_piece === "vente") return nomDUnePieceDeVente(nommee)\n', '  if (lue.type_piece === "vente") return libelleDuBrouillon(ligne) ?? nomDUnePieceDeVente(nommee)\n']], scenario: nonBascule,
           },
           {
             slug, quoi: 'la date d’une pièce de vente telle que la base l’écrit',
@@ -381,7 +381,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
         const basculeReleve = 'un dossier basculé : ni qui a payé un crédit — classé par ses encaissements, d’un virement mixte, ou de toute autre sorte — ni le libellé d’une ligne rattachée à rien n’atteignent le modèle, et chaque ligne garde sa source (VF9CQ1)'
         const illisibleReleve = 'une source des ventes illisible : ni qui a payé un crédit ni le libellé d’une ligne rattachée à rien n’atteignent le modèle (VF9CQ1)'
         // Réancrés à VF9CQ1B : le débit a sa branche, et le crédit prend le mouvement nommé.
-        const debit = '  if (lu.montant < 0) {\n    return debitQuiRendLArgentDUnClient(mouvement as Record<string, unknown>) ? nomDUnDebitDuReleve(nomme) : libelleDuBrouillon(ligne)\n  }\n'
+        const debit = '  if (lu.montant < 0) {\n    return debitQuiRendLArgentDUnClient(mouvement as Record<string, unknown>) ? nomDUnDebitDuReleve(nomme) : DEBIT_LIBRE\n  }\n'
         return [
           { slug, quoi: 'le libellé d’un crédit rendu tel que le brouillon le porte', remplacements: [['  return nomDUnCreditDuReleve(nomme)\n', '  return libelleDuBrouillon(ligne) ?? nomDUnCreditDuReleve(nomme)\n']], scenario: tresorerie },
           { slug, quoi: 'le crédit jugé sur le sens de la ligne, pas sur le mouvement', remplacements: [['  if (lu.montant < 0) {\n', '  if (ligne.sens === "credit") {\n']], scenario: engagement },
@@ -404,7 +404,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
           { slug, quoi: 'la source d’un crédit classé par ses encaissements perdue', remplacements: [['source: classe ? "mouvement_d_encaissements" : null', 'source: null']], scenario: basculeReleve },
           {
             slug, quoi: 'lister_ecritures passe ses lignes sans ce que le dossier sait de ses ventes',
-            remplacements: [['.map((ligne) => ecritureVueParLeModele(ligne, nommees))', '.map((ligne) => ecritureVueParLeModele(ligne, null))']], scenario: illisibleReleve,
+            remplacements: [['.map((ligne) => ecritureVueParLeModele(ligne, nommees, sante))', '.map((ligne) => ecritureVueParLeModele(ligne, null, sante))']], scenario: illisibleReleve,
           },
           { slug, quoi: 'la consigne sans la phrase du crédit du relevé', remplacements: [['\n- Un CRÉDIT du relevé (un mouvement qui entre en banque) se nomme', '\n- Un crédit du relevé se nomme']], scenario: tresorerie },
           { slug, quoi: 'la description de lister_ecritures sans le nom d’un crédit', remplacements: [[' (« Crédit du relevé du JJ/MM/AAAA, 0,00 € ») : qui a payé', ' : qui a payé']], scenario: tresorerie },
@@ -417,12 +417,12 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
         const tresorerie = 'un dossier qui n’a pas basculé, en trésorerie : ni qui a payé un crédit du relevé ni le libellé d’une ligne rattachée à rien n’atteignent le modèle — chaque ligne d’un crédit, de toute sorte, se nomme par la date et le montant du mouvement —, le libellé d’un débit et d’une écriture composée l’atteignent, et un sens illisible tombe du côté fermé (VF9CQ1)'
         const engagement = tresorerie.replace('en trésorerie', 'en engagement')
         const basculeReleve = 'un dossier basculé : ni qui a payé un crédit — classé par ses encaissements, d’un virement mixte, ou de toute autre sorte — ni le libellé d’une ligne rattachée à rien n’atteignent le modèle, et chaque ligne garde sa source (VF9CQ1)'
-        const reconnu = '? nomDUnDebitDuReleve(nomme) : libelleDuBrouillon(ligne)\n'
+        const reconnu = '? nomDUnDebitDuReleve(nomme) : DEBIT_LIBRE\n'
         const racines = 'const RACINES_DES_COMPTES_D_UN_CLIENT: readonly string[] = ["7", "41"]\n'
         const classement = '  if (mouvement.encaissements_de_factures !== false) return true\n'
         return [
-          { slug, quoi: 'tout débit sous son libellé, comme hier', remplacements: [[reconnu, '? libelleDuBrouillon(ligne) : libelleDuBrouillon(ligne)\n']], scenario: tresorerie },
-          { slug, quoi: 'tout débit sous son libellé, d’un dossier basculé', remplacements: [[reconnu, '? libelleDuBrouillon(ligne) : libelleDuBrouillon(ligne)\n']], scenario: basculeReleve },
+          { slug, quoi: 'tout débit sous son libellé, comme hier', remplacements: [[reconnu, '? DEBIT_LIBRE : DEBIT_LIBRE\n']], scenario: tresorerie },
+          { slug, quoi: 'tout débit sous son libellé, d’un dossier basculé', remplacements: [[reconnu, '? DEBIT_LIBRE : DEBIT_LIBRE\n']], scenario: basculeReleve },
           { slug, quoi: 'tout débit nommé : la règle vise trop large', remplacements: [[reconnu, '? nomDUnDebitDuReleve(nomme) : nomDUnDebitDuReleve(nomme)\n']], scenario: tresorerie },
           { slug, quoi: 'le produit oublié des comptes d’un client', remplacements: [[racines, racines.replace('["7", "41"]', '["41"]')]], scenario: tresorerie },
           { slug, quoi: 'le client oublié des comptes d’un client', remplacements: [[racines, racines.replace('["7", "41"]', '["7"]')]], scenario: engagement },

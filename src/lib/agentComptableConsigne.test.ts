@@ -108,7 +108,7 @@ describe('la consigne de l’assistant', () => {
   // par tiers se pose. La consigne ENVOYÉE se juge au contrat HTTP de l'assistant (« VF9C-Q1 »).
   it('dit, pour tout dossier, qu’une pièce de vente se nomme par sa date et son montant, sans son client — et les descriptions des outils aussi', () => {
     const source = readFileSync(new URL('../../supabase/functions/agent-comptable/index.ts', import.meta.url), 'utf8')
-    const phrase = '\n- Une PIÈCE DE VENTE (type_piece « vente ») se nomme par sa date et son montant : son client n\'est pas transmis (lister_pieces la rend sans son tiers ni le nom de son fichier, lister_ecritures recompose le libellé de ses écritures) ; ne le demande pas, ne le devine pas. Le fournisseur d\'une pièce d\'achat, lui, est transmis.\n'
+    const phrase = '\n- Une PIÈCE DE VENTE (type_piece « vente ») se nomme par sa date et son montant : son client n\'est pas transmis (lister_pieces la rend sans son tiers ni le nom de son fichier, lister_ecritures recompose le libellé de ses écritures) ; ne le demande pas, ne le devine pas. Le fournisseur d\'une pièce d\'achat, lui, est transmis.' + SANTE + '\n'
     expect(texte.split(phrase).length - 1).toBe(1)
     // Hors de tout repère conditionnel : la ligne vaut pour tout dossier. Depuis VF9CQ1, celle du crédit du relevé la suit.
     expect(texte.indexOf(phrase)).toBeLessThan(texte.indexOf('${repereVentes}'))
@@ -120,6 +120,10 @@ describe('la consigne de l’assistant', () => {
     // Les trois autres outils ne parlent ni de tiers ni de libellé de pièce : leur description ne change pas.
     for (const outil of ['resume_dossier', 'lister_comptes', 'points_a_traiter']) expect(description(outil), outil).not.toMatch(/pièce de vente/i)
   })
+
+  // PATIENT-Q3 (A) : la phrase du dossier de SANTÉ, ajoutée à celle des pièces de vente, sous la condition seule — hors santé, la
+  // consigne est celle d'hier, au caractère près.
+  const SANTE = '${sante ? " Dans ce dossier de SANTÉ, une pièce « autre » se nomme aussi par sa date et son montant, sans son tiers ni le nom de son fichier, et l\'écriture d\'un CRÉDIT du relevé par ce mouvement, quelle que soit la pièce qu\'elle cite : ne les demande pas, ne les devine pas." : ""}'
 
   // La phrase de la consigne, et celle de la description de `lister_ecritures`, sur le débit qui rend ou défait l'argent d'un
   // client (VF9CQ1B).
@@ -138,7 +142,7 @@ describe('la consigne de l’assistant', () => {
     const phrase = `\n- Un CRÉDIT du relevé (un mouvement qui entre en banque) se nomme par sa date et son montant : qui a payé n'est pas transmis (lister_ecritures recompose le libellé des écritures de ce mouvement) ; ne le demande pas, ne le devine pas. ${PHRASE_DU_DEBIT} Le libellé d'un autre débit, lui, est transmis.\n`
     expect(texte.split(phrase).length - 1).toBe(1)
     expect(texte.indexOf(phrase)).toBeLessThan(texte.indexOf('${repereVentes}'))
-    expect(texte).toContain('Le fournisseur d\'une pièce d\'achat, lui, est transmis.' + phrase + '- Si les données sont insuffisantes')
+    expect(texte).toContain('Le fournisseur d\'une pièce d\'achat, lui, est transmis.' + SANTE + phrase + '- Si les données sont insuffisantes')
     const description = (outil: string) => /description: "([^"]*)"/.exec(source.slice(source.indexOf(`    name: "${outil}",`)))?.[1] ?? ''
     // Adaptée à VF9CQ1B, de même.
     expect(description('lister_ecritures')).toContain(`Celui d'une ligne d'un crédit du relevé se recompose de la date et du montant du mouvement (« Crédit du relevé du JJ/MM/AAAA, 0,00 € ») : qui a payé n'est pas transmis ; ${DESCRIPTION_DU_DEBIT} Une ligne rattachée à rien (l'écriture restée d'une pièce supprimée) n'a pas de libellé.`)
