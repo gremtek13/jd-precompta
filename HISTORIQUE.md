@@ -57121,3 +57121,16 @@ cabinet → NEUF-Q1, l'étape EN ATTENTE. **À l'écran** (banc, levier `banc-ca
 débordement ; corrigés, chacun prouvé rouge avant — l'avis du RIB offrait « Aller aux factures » sans le module « Facturation », les
 trois boutons de la facture électronique de Justificatifs restaient sans leur module, le tableau de bord sans dossier disait « Tous les
 dossiers sont à jour — beau travail », et l'équipe et le point des saisies de caisse tutoyaient le cabinet. En questions : NEUF-Q1 à Q4.
+### 02/12/2026 — VENTE2 : LA RELECTURE ADVERSE DE LA FACTURATION, AU BANC, AVANT LA DÉMONSTRATION DE JANVIER
+
+(Agent dev ; le banc seul, rien en base ni en production.) Treize gestes neufs dans `outils/captures/gestes.mjs`, joués à 390 et 1 440 px :
+la relance (cabinet et client « Ventes »), l'avoir, l'encaissement et le devis du client, les clients créés, modifiés, retirés, repris,
+effacés et importés dans les deux espaces, « Sécurité du compte » dans les deux espaces, l'enchaînement de la démonstration (facture
+validée, imprimée en un VRAI PDF relu par pdftotext, envoyée, encaissée, créditée), les saisies limites et deux refus. Le faux Supabase
+imite de plus les cinq fonctions des clients, tient le registre des appareils et le journal des e-mails (« Relancée le … » se relit).
+Double clic, refus dits avant le clic (date à venir, IBAN dans un texte imprimé, encaissement à venir, au-delà du reste ou du centime,
+nom de 201 caractères, délai de 90 jours), lectures lentes de cinq tables, fenêtre fermée en cours de saisie : rien à redire. **Un défaut
+prouvé, laissé à une décision** (VENTE2-Q1) : une facture émise aujourd'hui avec une échéance passée se valide sans un mot, puis se dit
+« En retard — 321 j » et calcule des pénalités depuis une date où elle n'existait pas — le devis, lui, refuse d'expirer avant sa date.
+**Une question** (VENTE2-Q2) : le message libre d'un e-mail de facture, de devis ou de relance ne refuse pas un IBAN ni ne se borne. Banc
+entier : BANC_1440 ; BANC_390.

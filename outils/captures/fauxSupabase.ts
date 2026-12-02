@@ -3676,6 +3676,49 @@ function rpcDesVentes(nom: string, args?: Ligne): { data: unknown; error: null }
       data = facture.id
       break
     }
+    // LES FICHES DES CLIENTS (« Clients », 02/12/2026, VENTE2) : `enregistrer_contact` crée ou réécrit TOUS les champs reçus,
+    // `retirer_contact`, `reprendre_contact` et `effacer_contact` posent leur marque, `importer_contacts` crée chaque ligne d'un
+    // tenant ; chacune rend ce que la base rend (la ligne écrite, les identifiants créés). L'effet seul : ni refus, ni unicité.
+    case 'enregistrer_contact':
+    case 'importer_contacts': {
+      const contacts = () => TABLES.contacts ?? []
+      const creer = (c: Ligne): Ligne => {
+        const rang = contacts().filter((d) => d.dossier_id === args.p_dossier_id).length + 1
+        const neuf = ligneNeuve('contacts', {
+          ...c, dossier_id: args.p_dossier_id, genre: 'client', dossier_client_id: null, delie_le: null, delie_par: null,
+          retire_le: null, retire_par: null, efface_le: null, efface_par: null, cree_par: session.user.id, cree_le: maintenant,
+          modifie_par: null, modifie_le: null, code_client: `C${String(rang).padStart(5, '0')}`,
+        })
+        TABLES.contacts = [...contacts(), neuf]
+        return neuf
+      }
+      if (nom === 'importer_contacts') {
+        data = ((args.p_contacts ?? []) as Ligne[]).map((c) => creer(c).id)
+        break
+      }
+      const id = args.p_contact_id as string | null
+      if (id == null) data = creer((args.p_contact ?? {}) as Ligne)
+      else {
+        TABLES.contacts = contacts().map((c) => (c.id === id ? { ...c, ...(args.p_contact as Ligne), modifie_par: session.user.id, modifie_le: maintenant } : c))
+        data = contacts().find((c) => c.id === id) ?? null
+      }
+      break
+    }
+    case 'retirer_contact':
+    case 'reprendre_contact':
+    case 'effacer_contact': {
+      const id = args.p_contact_id
+      const marque: Ligne = nom === 'retirer_contact' ? { retire_le: maintenant, retire_par: session.user.id }
+        : nom === 'reprendre_contact' ? { retire_le: null, retire_par: null, modifie_le: maintenant, modifie_par: session.user.id }
+          : {
+            efface_le: maintenant, efface_par: session.user.id, retire_le: null, retire_par: null, type_client: null, adresse: null,
+            siren: null, siret: null, adresse_electronique: null, code_service: null, email: null, delai_paiement_jours: null, observations: null,
+            nom: `Contact effacé le ${maintenant.slice(8, 10)}/${maintenant.slice(5, 7)}/${maintenant.slice(0, 4)}`,
+          }
+      TABLES.contacts = (TABLES.contacts ?? []).map((c) => (c.id === id ? { ...c, ...marque } : c))
+      data = (TABLES.contacts ?? []).find((c) => c.id === id) ?? null
+      break
+    }
     default:
       return null
   }
@@ -4126,13 +4169,39 @@ export const supabase = {
         data: { all: FACTEURS_DU_BANC, totp: FACTEURS_DU_BANC.filter((f) => f.status === 'verified'), phone: [], webauthn: [] }, error: null,
       }),
       getAuthenticatorAssuranceLevel: () => Promise.resolve({ data: { currentLevel: 'aal2', nextLevel: 'aal2', currentAuthenticationMethods: [] }, error: null }),
-      enroll: (p: { friendlyName?: string }) => Promise.resolve({
-        data: { id: 'f-banc-neuf', type: 'totp', friendly_name: p.friendlyName, totp: { qr_code: QR_DU_BANC, secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', uri: '' } },
-        error: null,
-      }),
+      // Sous le levier `banc-ecritures` (« Sécurité du compte » jouée par gestes.mjs, 02/12/2026, VENTE2), le registre des appareils
+      // se TIENT : l'inscription ajoute un facteur inachevé, le code `123456` le confirme (tout autre est refusé, comme le service le
+      // refuse), le retrait l'ôte ; chaque appel se dit au journal. Sans le levier, les réponses d'hier, figées.
+      enroll: (p: { friendlyName?: string }) => {
+        const id = ecrituresTenues() ? `f-banc-${idDuBanc().slice(0, 8)}` : 'f-banc-neuf'
+        if (ecrituresTenues()) {
+          FACTEURS_DU_BANC.push({ id, friendly_name: p.friendlyName ?? '', factor_type: 'totp', status: 'unverified', created_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+          JOURNAL_DES_ECRITURES.push({ genre: 'mfa enroll', table: '', lignes: 1, filtresNonTenus: [] })
+        }
+        return Promise.resolve({
+          data: { id, type: 'totp', friendly_name: p.friendlyName, totp: { qr_code: QR_DU_BANC, secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', uri: '' } },
+          error: null,
+        })
+      },
       challenge: () => Promise.resolve({ data: { id: 'defi-banc', type: 'totp', expires_at: 0 }, error: null }),
-      verify: () => Promise.resolve({ data: null, error: { name: 'AuthApiError', code: 'mfa_verification_failed', status: 422, message: 'Invalid TOTP code entered' } }),
-      unenroll: () => Promise.resolve({ data: { id: 'f-banc-2' }, error: null }),
+      verify: (p: { factorId?: string; code?: string }) => {
+        const facteur = FACTEURS_DU_BANC.find((f) => f.id === p.factorId)
+        if (ecrituresTenues()) JOURNAL_DES_ECRITURES.push({ genre: 'mfa verify', table: '', lignes: 1, filtresNonTenus: [] })
+        if (ecrituresTenues() && facteur && p.code === '123456') {
+          facteur.status = 'verified'
+          return Promise.resolve({ data: { access_token: 'jeton-du-banc', token_type: 'bearer', expires_in: 3600, refresh_token: 'r', user: session.user }, error: null })
+        }
+        return Promise.resolve({ data: null, error: { name: 'AuthApiError', code: 'mfa_verification_failed', status: 422, message: 'Invalid TOTP code entered' } })
+      },
+      unenroll: (p: { factorId?: string }) => {
+        if (ecrituresTenues()) {
+          const i = FACTEURS_DU_BANC.findIndex((f) => f.id === p.factorId)
+          if (i >= 0) FACTEURS_DU_BANC.splice(i, 1)
+          JOURNAL_DES_ECRITURES.push({ genre: 'mfa unenroll', table: '', lignes: 1, filtresNonTenus: [] })
+          return Promise.resolve({ data: { id: p.factorId }, error: null })
+        }
+        return Promise.resolve({ data: { id: 'f-banc-2' }, error: null })
+      },
     },
     getSession: () => Promise.resolve({ data: { session }, error: null }),
     getUser: () => Promise.resolve({ data: { user: session.user }, error: null }),
@@ -4225,6 +4294,12 @@ export const supabase = {
       }
       if (nom === 'send-email' && ecrituresTenues()) {
         JOURNAL_DES_ECRITURES.push({ genre: `invoke ${nom}`, table: '', lignes: 1, filtresNonTenus: [] })
+        // Le journal des e-mails du dossier, que la fonction tient (VENTE2, 02/12/2026) : « Relancée le … » se relit après l'envoi.
+        const corps = options?.body ?? {}
+        TABLES.emails_envoyes = [...(TABLES.emails_envoyes ?? []), {
+          id: idDuBanc(), dossier_id: corps.dossierId ?? null, type: corps.type ?? null, facture_id: corps.factureId ?? null,
+          destinataire: corps.destinataire ?? null, created_at: new Date().toISOString(),
+        }]
         return Promise.resolve({ data: { ok: true }, error: null })
       }
       if (nom === 'proposer-categorie') {
