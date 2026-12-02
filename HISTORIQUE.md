@@ -56641,3 +56641,21 @@ la dérive à 277 `cfbac72a79501f17b45351f33590b717`, égale ; le socle (85 inst
 lignes de commentaire retirées : 13 contrôles sur 13, les contrôles 2 et 3 rendant « P0002 Transmission introuvable. »,
 « transmissions +0 » à la fin (rien n'est resté). `ventesClient.sql` (54 Ko) n'a PAS été rejoué en production ce jour : il
 l'est sur la réplique à 277 (90 verdicts, 0 en faute) ; `objetsDAilleurs.sql` ne se joue que sur réplique.
+
+### 02/12/2026 — RELECTURE ADVERSE DES SEIZE EDGE FUNCTIONS AVANT LE PREMIER DOSSIER RÉEL : LE CORPS DU WEBHOOK, LE COMPTE ORPHELIN
+
+(Agent architecte ; aucune migration, aucun outil de la base, rien déployé ; `receive-email` et `create-cabinet` à redéployer.)
+Chaque défaut prouvé par un scénario HTTP du harnais, rouge sur la source d'avant. **Établis et corrigés** : (1) `receive-email`
+lisait le corps entier (`req.text()`) avant la signature Svix, sa seule porte (`verify_jwt` faux) : un inconnu lui faisait tenir
+en mémoire autant que la passerelle laisse passer (64 Mo tirés du flux dans l'essai) — les en-têtes Svix se jugent d'abord, puis
+le corps se lit sous `BORNE_DU_WEBHOOK` (10 Mio ; un événement de Resend ne porte que les métadonnées), 413, la règle
+d'extract-piece ; trois scénarios, deux défauts plantés. (2) `create-cabinet`, le chef refusé par la base, retirait le cabinet et
+laissait le compte qu'elle venait de créer, confirmé, sous le mot de passe choisi, rattaché à rien — toute nouvelle tentative
+butait sur « Un compte existe déjà », et la réponse disait d'un compte neuf qu'il « appartient déjà à un cabinet » : le compte se
+retire (`auth.admin.deleteUser`, appris au faux service), puis le cabinet, un retrait raté se dit ; deux scénarios. **Laissés,
+au cabinet** : l'appel direct d'extract-piece par tout compte rattaché, client compris, sans plafond (EDGE-Q1) ; le rejeu d'un
+webhook pendant que le premier lit encore (EDGE-Q2) ; le compte créé laissé de même par `create-team-member` et
+`create-client-access`, que le chemin du compte existant rattrape (EDGE-Q3). **Écartés** (relus, sains) : l'appelant avant le
+corps et la dépense dans les quinze autres, `QUI_PEUT_QUOI`, les journaux (des comptes, jamais une valeur), les gardes de copie,
+les outils de l'assistant bornés au dossier de la requête, `superpdp-sync` (l'index unique tient la course). Mineurs, non
+corrigés : la BCE appelée sans délai ni contrôle du calendrier (`2026-02-31`), `delete-cabinet` « ok » d'un cabinet inconnu.
