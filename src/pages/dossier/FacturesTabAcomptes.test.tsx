@@ -378,7 +378,8 @@ describe.each(['cabinet', 'client'] as const)('Acompte et finale, drapeau levé 
   it('une lecture des acomptes refusée : le bandeau le dit, aucun avoir ni aucun formulaire ne s’offre', async () => {
     faux.refusee = 'devis'
     await monter(espace)
-    await screen.findByText(/Les acomptes des devis n'ont pas pu être lus en entier/)
+    // Au client, le bandeau dit « affichés » et garde le motif en infobulle (PRAT-Q1 (A), 02/12/2026).
+    await screen.findByText(/Les acomptes des devis n'ont pas pu être (lus|affichés) en entier/)
     const avoir = within(ligneDe('F2026-0010')).getByRole('button', { name: 'Avoir' }) as HTMLButtonElement
     expect(avoir.disabled).toBe(true)
     expect((within(ligneDe('F2026-0001')).getByRole('button', { name: 'Avoir' }) as HTMLButtonElement).disabled).toBe(true)

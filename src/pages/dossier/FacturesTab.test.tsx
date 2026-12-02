@@ -341,12 +341,14 @@ describe('FacturesTab — l’avoir connaît ce que la facture a déjà reçu', 
   })
 
   // Lue en partie, la liste ne dit pas ce qui a été crédité : la fenêtre le dit, et laisse la base juger.
-  it('ne prétend rien savoir quand la liste n’a pas été lue en entier', async () => {
+  // La liste lue en partie, l'avoir ne s'offre plus (relecture du 02/12/2026 : aucun geste sur une liste lue en partie) ; avant, il
+  // s'ouvrait sans rien prétendre de ce que la facture avait reçu. Ce chemin de la fenêtre reste éprouvé par ses propres tests.
+  it('ne prétend rien savoir quand la liste n’a pas été lue en entier : l’avoir ne s’offre pas', async () => {
     poser([facture(), avoir])
     faux.compteAnnonce = 3
     monter()
-    fireEvent.click(within(await ligne('CLINIQUE DU PARC')).getByRole('button', { name: 'Avoir' }))
-    expect(await screen.findByText(/n'a pas été lue en entier/)).toBeTruthy()
+    expect(within(await ligne('CLINIQUE DU PARC')).queryByRole('button', { name: 'Avoir' })).toBeNull()
+    expect(screen.getByText(/Les factures du dossier n'ont pas pu être lues en entier/)).toBeTruthy()
     expect(screen.queryByText(/D'autres avoirs ont déjà crédité/)).toBeNull()
   })
 })

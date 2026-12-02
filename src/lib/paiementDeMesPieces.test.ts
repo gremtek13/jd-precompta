@@ -274,10 +274,10 @@ describe('la caisse que « Mes pièces » lit', () => {
   })
 
   it('muette sur un échec, sans la case à la base, ou lue en partie', () => {
-    expect(entree({ lecture: { dossierId: 'd1', annee: 2025, etat: 'echec', motif: 'panne' } })).toMatchObject({ etat: 'muette', texte: expect.stringContaining('(panne)') })
+    expect(entree({ lecture: { dossierId: 'd1', annee: 2025, etat: 'echec', motif: 'panne' } })).toMatchObject({ etat: 'muette', motif: 'panne', texte: expect.not.stringContaining('panne') })
     expect(entree({ lecture: { dossierId: 'd1', annee: 2025, etat: 'sans_caisse' } })).toMatchObject({ etat: 'muette' })
     expect(entree({ lecture: lue({ operations: { lignes: [], complete: false, motif: 'coupée' } }) }))
-      .toMatchObject({ etat: 'muette', texte: expect.stringContaining('(coupée)') })
+      .toMatchObject({ etat: 'muette', motif: 'coupée', texte: expect.not.stringContaining('coupée') })
     expect(entree({ lecture: lue({ jours: { lignes: [], complete: false, motif: 'tronquée' } }) })).toMatchObject({ etat: 'muette' })
   })
 

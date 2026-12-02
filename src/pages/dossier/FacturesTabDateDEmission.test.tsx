@@ -106,11 +106,14 @@ describe('FacturesTab — la liste que les formulaires jugent la date contre', (
     }
   })
 
-  it('lue en partie, la facture et l’avoir reçoivent null : la base juge le rang 18 au clic', async () => {
+  // Lue en partie, ni la facture ni l'avoir ne s'ouvrent (relecture du 02/12/2026 : une liste lue en partie n'offre aucun geste) ;
+  // avant, ils s'ouvraient en recevant null, et la base jugeait le rang 18 au clic.
+  it('lue en partie, ni « + Nouvelle facture » ni « Avoir » ne s’offrent : aucun formulaire ne juge sur une liste tronquée', async () => {
     faux.annonce = 3
     monter()
-    await ouvrirFactureEtAvoir()
-    expect(faux.recus.findLast((r) => r.de === 'facture')?.liste).toBeNull()
-    expect(faux.recus.findLast((r) => r.de === 'avoir')?.liste).toBeNull()
+    await screen.findByText(/Les factures du dossier n'ont pas pu être lues en entier/)
+    expect(screen.queryByRole('button', { name: '+ Nouvelle facture' })).toBeNull()
+    expect(screen.queryAllByRole('button', { name: 'Avoir' })).toEqual([])
+    expect(faux.recus).toEqual([])
   })
 })

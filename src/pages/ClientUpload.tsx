@@ -639,7 +639,7 @@ export default function ClientUpload() {
 
       <h3>Mes dépôts</h3>
       {ouverture.refus && <p className="error-text" role="alert" style={{ marginBottom: 14 }}>{ouverture.refus}</p>}
-      {caisse.etat === 'muette' && <p className="error-text" style={{ marginBottom: 14 }}>{caisse.texte}</p>}
+      {caisse.etat === 'muette' && <p className="error-text" style={{ marginBottom: 14 }} title={caisse.motif ?? undefined}>{caisse.texte}</p>}
       {caisse.etat === 'lue' && caisse.raison !== null && <p className="muted" style={{ marginBottom: 14 }}>{caisse.raison}</p>}
       {caisse.etat === 'lue' && caisse.raison === null && gestesDeLaCaisse.raison !== null
         && <p className="error-text" style={{ marginBottom: 14 }}>{gestesDeLaCaisse.raison}</p>}

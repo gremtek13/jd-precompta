@@ -159,6 +159,9 @@ export interface JugementDesMentions {
   refusDeLEnregistrement: string | null
   // Ce qui RETIENT la validation : une lecture qui la nourrit n'est pas revenue entière. La validation n'est pas offerte.
   retenue: string | null
+  // Le motif de la base derrière une retenue d'une lecture illisible, pour l'INFOBULLE : au client, il ne s'écrit pas dans la phrase
+  // (PRAT-Q1 (A), 02/12/2026 : « permission denied for table … », « la colonne … n'a pas été rendue ») ; au cabinet, il y est aussi.
+  motifDeLaRetenue: string | null
   // Le premier refus neuf de la validation (lib/mentionsFigees.ts, `refusDeLaValidationFigee`).
   refusDeLaValidation: string | null
   // Ce que la validation figerait ; null tant qu'on ne le sait pas.
@@ -252,9 +255,10 @@ export const REFUS_SANS_PENALITES = 'Une facture à une entreprise dit le taux d
 export const RETENUE_EN_LECTURE = 'Ce que la validation figera (l’identité du dossier, ses paramètres de facturation) est en cours de '
   + 'lecture : la validation attend la réponse.'
 
-export function retenueIllisible(motif: string): string {
-  return `Ce que la validation figera n’a pas pu être lu entier (${motif}) : la validation n’est pas offerte, le brouillon s’enregistre. `
-    + 'Rouvre la facture pour relire.'
+// Le motif null : la phrase sans lui, celle du client, qui le lit en infobulle (PRAT-Q1 (A), 02/12/2026).
+export function retenueIllisible(motif: string | null): string {
+  return `Ce que la validation figera n’a pas pu être lu entier${motif === null ? '' : ` (${motif})`} : la validation n’est pas offerte, `
+    + 'le brouillon s’enregistre. Rouvre la facture pour relire.'
 }
 
 export const RETENUE_MANDATAIRE_EN_LECTURE = 'Le nom du cabinet, que la facture imprimera comme celui qui l’établit au nom et pour le compte '
@@ -285,7 +289,9 @@ const valeurNonNulle = (v: unknown) => v !== undefined && v !== null
  */
 export function jugementDesMentions(s: SaisieAJuger): JugementDesMentions {
   const avoir = s.origine !== null
-  const jugement: JugementDesMentions = { refusDeLEnregistrement: null, retenue: null, refusDeLaValidation: null, mentions: null, avis: [] }
+  const jugement: JugementDesMentions = {
+    refusDeLEnregistrement: null, retenue: null, motifDeLaRetenue: null, refusDeLaValidation: null, mentions: null, avis: [],
+  }
   const dire = (t: string) => pourLEspace(s.espace, t)
 
   // La provenance ne se juge que sur des listes ENTIÈRES ; une saisie qui ne nomme ni contact ni article n'en demande aucune.
@@ -308,7 +314,11 @@ export function jugementDesMentions(s: SaisieAJuger): JugementDesMentions {
 
   // La validation : ce qu'elle lit doit être revenu, entier.
   if (s.lecture === null) { jugement.retenue = dire(RETENUE_EN_LECTURE); return jugement }
-  if (s.lecture.etat === 'illisible') { jugement.retenue = dire(retenueIllisible(s.lecture.motif)); return jugement }
+  if (s.lecture.etat === 'illisible') {
+    jugement.retenue = dire(retenueIllisible(s.espace === 'cabinet' ? s.lecture.motif : null))
+    jugement.motifDeLaRetenue = s.lecture.motif
+    return jugement
+  }
   const { identite, versions } = s.lecture
   // Le mandataire : le nom du cabinet, que la base lit en validant ; jamais deviné ni remplacé par un mot générique. Le client
   // « Ventes » n'en a pas (la base le laisse nul).

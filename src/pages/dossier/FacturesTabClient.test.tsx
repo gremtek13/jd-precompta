@@ -48,6 +48,8 @@ vi.mock('../../lib/mentionsFigees', async (importOriginal) => ({
 const faux = vi.hoisted(() => ({
   tables: {} as Record<string, Record<string, unknown>[]>,
   muetApres: {} as Record<string, number>,
+  // Les tables dont la lecture est REFUSÉE, sous le message que rend la base (relecture du 02/12/2026).
+  refus: {} as Record<string, string>,
   // Les tables LUES (une entrée par requête partie), et les écritures directes — aucune n'est attendue du client.
   lectures: [] as string[],
   ecritures: [] as string[],
@@ -104,6 +106,7 @@ vi.mock('../../lib/supabase', async () => {
         let tete = false
         let ecriture: string | null = null
         const lire = () => {
+          if (faux.refus[table]) return { data: null, error: { message: faux.refus[table], code: '42501' }, count: null }
           const toutes = filtrer(faux.tables[table], predicats)
           if (tete) return { data: null, error: null, count: toutes.length }
           const rendu = toutes.slice(debut, Math.min(fin + 1, toutes.length, faux.muetApres[table] ?? Infinity))
@@ -236,7 +239,7 @@ interface Montage {
 
 const adresseEnregistree = vi.fn()
 
-async function monter(espace: Espace, m: Montage = {}) {
+async function monter(espace: Espace, m: Montage = {}, attendre: string | RegExp = 'F2027-0001') {
   const commun = {
     dossierId: 'd1', dossierNom: 'Atelier fictif', dossierSiret: SIRET_VENDEUR, dossierAdresse: m.adresse ?? null,
     statutTva: m.statutTva === undefined ? 'redevable' as const : m.statutTva, articleExoneration: null, numeroTvaAttribue: false,
@@ -245,7 +248,7 @@ async function monter(espace: Espace, m: Montage = {}) {
   render(espace === 'client'
     ? <FacturesTab reglageDesVentes={NON_BASCULE} espace="client" banque={m.banque ?? false} {...commun} />
     : <FacturesTab reglageDesVentes={NON_BASCULE} espace="cabinet" compteCaisse="530000" onAdresseUpdated={adresseEnregistree} {...commun} />)
-  await screen.findByText('F2027-0001')
+  await screen.findByText(attendre)
 }
 
 const ligneDe = (numero: string) => screen.getByText(numero).closest('tr') as HTMLElement
@@ -273,6 +276,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2027-11-02T10:00:00Z'))
   poser()
   faux.muetApres = {}
+  faux.refus = {}
   faux.lectures = []
   faux.ecritures = []
   faux.rpcs = []
@@ -624,13 +628,49 @@ describe('FacturesTab en mode client — une lecture partielle ne commande aucun
     expect(within(carte).queryByText(/Reste à encaisser/)).toBeNull()
   })
 
-  it('les factures lues en partie : l’avoir ne juge pas ce qui a été crédité, c’est la base qui juge', async () => {
+})
+
+// LES FACTURES LUES EN PARTIE OU REFUSÉES (relecture du 02/12/2026, CLAUDE.md « Les écrans de l'espace client — règles communes » :
+// lue en partie, refusée ou rompue, l'écran le dit et n'offre AUCUN geste). Avant, « + Nouvelle facture », « Supprimer », « Avoir »,
+// « Transmettre », « Encaissements » et « Envoyer par e-mail » restaient offerts ; un brouillon s'ouvrait en saisie. Les deux espaces.
+// Et au client, le motif de la base sort de la phrase pour l'infobulle (PRAT-Q1 (A)) ; le cabinet le lit toujours en clair.
+const GESTES_DE_LA_LISTE = ['+ Nouvelle facture', 'Supprimer', 'Avoir', 'Avoir interne', 'Transmettre', 'Encaissements', 'Envoyer par e-mail', 'Relancer']
+const REFUS_DE_LA_BASE = 'permission denied for table factures_emises'
+// Le texte que l'œil lit, sans les infobulles : les nœuds de texte seuls.
+const texteLu = () => document.body.textContent ?? ''
+
+describe.each(['client', 'cabinet'] as const)('FacturesTab (%s) — les factures lues en partie ou refusées n’offrent aucun geste', (espace) => {
+  it('lues en partie : la liste lue se montre, « Aperçu » seul ; un brouillon ne s’ouvre pas en saisie', async () => {
     poser({ factures: [facture(), brouillon(), facture({ id: 'f2', numero: 'F2027-0003' })] })
     faux.muetApres = { factures_emises: 2 }
-    await monter('client')
-    await screen.findByText(/Les factures du dossier/)
-    fireEvent.click(boutonDe('F2027-0001', 'Avoir'))
-    await screen.findByText(/La liste des factures n'a pas été lue en entier/)
+    await monter(espace)
+    const bandeau = await screen.findByText(/Les factures du dossier/)
+    for (const nom of GESTES_DE_LA_LISTE) expect(screen.queryAllByRole('button', { name: nom }), nom).toEqual([])
+    expect(boutonDe('F2027-0001', 'Aperçu')).toBeTruthy()
+    const titres = () => screen.queryAllByRole('heading').map((h) => h.textContent)
+    const avant = titres()
+    fireEvent.click(ligneDe('—'))
+    expect(titres()).toEqual(avant)
+    // Le motif : en clair au cabinet, en infobulle au client.
+    if (espace === 'client') {
+      expect(bandeau.getAttribute('title')).toBeTruthy()
+      expect(texteLu()).not.toContain(bandeau.getAttribute('title'))
+    } else {
+      expect(bandeau.getAttribute('title')).toBeNull()
+    }
+  })
+
+  it('refusées : l’écran le dit, sans geste ; le motif de la base en infobulle au client, en clair au cabinet', async () => {
+    faux.refus = { factures_emises: REFUS_DE_LA_BASE }
+    await monter(espace, {}, /Les factures du dossier/)
+    await screen.findByText('La liste des factures n’a pas pu être lue.')
+    for (const nom of GESTES_DE_LA_LISTE) expect(screen.queryAllByRole('button', { name: nom }), nom).toEqual([])
+    if (espace === 'client') {
+      expect(texteLu()).not.toContain('permission denied')
+      expect(screen.getByText(/Les factures du dossier/).getAttribute('title')).toContain(REFUS_DE_LA_BASE)
+    } else {
+      expect(texteLu()).toContain(REFUS_DE_LA_BASE)
+    }
   })
 })
 
