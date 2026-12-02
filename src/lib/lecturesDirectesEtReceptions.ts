@@ -1,6 +1,6 @@
 // LE PLAFOND DES LECTURES DIRECTES D'EXTRACT-PIECE (EDGE-Q1 (A)) ET LA RÉSERVATION D'UNE PIÈCE JOINTE REÇUE PAR RECEIVE-EMAIL
 // (EDGE-Q2 (A)), tranchées par le cabinet sur la recommandation, préparées le 02/12/2026. La migration préparée
-// `lectures_directes_et_receptions_reservees` (supabase/preparees/20261202160000_…) pose deux journaux que les deux fonctions
+// `lectures_directes_et_receptions_reservees` (supabase/preparees/20261202150000_…) pose deux journaux que les deux fonctions
 // écrivent SEULES, sous la clé du service, sans aucun droit aux rôles de l'API. L'application n'en lit rien : ce module ne redit
 // que leurs noms, le plafond et les deux drapeaux, pour que lecturesDirectesEtReceptions.test.ts confronte la migration, son
 // retour, son essai et les constantes des deux fonctions à une seule source. Le récit : HISTORIQUE.md, « 02/12/2026 — EDGE-Q1,

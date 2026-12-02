@@ -12,8 +12,8 @@ import { fichiersDuSchema } from '../test/schema'
 // contrôle 141 de validationExercice.sql) se jouent sur une base ; leur HTTP, dans edgeLecturesDirectesEtReceptions.test.ts.
 
 const lire = (chemin: string) => readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8')
-const MIGRATION = lire('supabase/preparees/20261202160000_lectures_directes_et_receptions_reservees.sql')
-const RETOUR = lire('supabase/preparees/retour/20261202160100_retour_lectures_directes_et_receptions_reservees.sql')
+const MIGRATION = lire('supabase/preparees/20261202150000_lectures_directes_et_receptions_reservees.sql')
+const RETOUR = lire('supabase/preparees/retour/20261202150100_retour_lectures_directes_et_receptions_reservees.sql')
 const ESSAI = lire('supabase/essais/lecturesDirectesEtReceptionsReservees.sql')
 const RLS = lire('supabase/essais/rls.sql')
 const VALIDATION = lire('supabase/essais/validationExercice.sql')
