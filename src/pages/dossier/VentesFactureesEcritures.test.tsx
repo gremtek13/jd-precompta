@@ -37,7 +37,7 @@ describe('la section des ventes facturées, seule', () => {
     expect(r.sources.map((s) => [s.cle, s.geste, s.refus])).toEqual([['facture|f1', 'ecrire', null]])
     const refusee = { ...r, sources: r.sources.map((s) => ({ ...s, refus: 'Refus fictif de la base.' })) }
     vi.spyOn(window, 'confirm').mockImplementation(() => true)
-    render(<VentesFactureesEcritures etats={refusee} motifIncomplet={null} relecture={false} relire={async () => {}} lettrageDesFactures={new Map()} />)
+    render(<VentesFactureesEcritures etats={refusee} annee="toutes" motifIncomplet={null} relecture={false} relire={async () => {}} lettrageDesFactures={new Map()} />)
     const ligne = screen.getByText(/^La facture F2025-0001/).closest('tr') as HTMLElement
     expect(within(ligne).getByText('Refus fictif de la base.')).toBeTruthy()
     const bouton = within(ligne).getByRole('button', { name: 'Écrire' })
@@ -66,19 +66,89 @@ describe('la section des ventes facturées, seule', () => {
       },
       brouillon: [], mode: 'tresorerie', plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null }, anneesValidees: [], ventesParLesFactures: true,
     })
-    const vue = render(<VentesFactureesEcritures etats={r} motifIncomplet={null} relecture relire={async () => {}} lettrageDesFactures={new Map()} />)
+    const vue = render(<VentesFactureesEcritures etats={r} annee="toutes" motifIncomplet={null} relecture relire={async () => {}} lettrageDesFactures={new Map()} />)
     const changer = screen.getByRole('button', { name: 'Changer le compte' })
     expect(changer.hasAttribute('disabled')).toBe(true)
     fireEvent.click(changer)
     expect(screen.queryByRole('textbox')).toBeNull()
-    vue.rerender(<VentesFactureesEcritures etats={r} motifIncomplet={null} relecture={false} relire={async () => {}} lettrageDesFactures={new Map()} />)
+    vue.rerender(<VentesFactureesEcritures etats={r} annee="toutes" motifIncomplet={null} relecture={false} relire={async () => {}} lettrageDesFactures={new Map()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Changer le compte' }))
     expect(screen.getByRole('textbox')).toBeTruthy()
     expect(faux.rpcs).toEqual([])
   })
 
   it('sans refus, le même état offre son geste', () => {
-    render(<VentesFactureesEcritures etats={etats()} motifIncomplet={null} relecture={false} relire={async () => {}} lettrageDesFactures={new Map()} />)
+    render(<VentesFactureesEcritures etats={etats()} annee="toutes" motifIncomplet={null} relecture={false} relire={async () => {}} lettrageDesFactures={new Map()} />)
     expect(screen.getByRole('button', { name: 'Écrire' }).hasAttribute('disabled')).toBe(false)
+  })
+})
+
+// DEMO2-Q7 (A) : l'exercice choisi, et ses sources validées repliées. En trésorerie, l'exercice 2025 validé : F2025-0001
+// encaissée en 2025 (validée), F2025-0002 encaissée en 2026 (son écriture est de 2026 : à écrire), F2026-0001 encaissée en
+// 2026 (à écrire). Rien ne se lit ni ne s'écrit ici : un affichage.
+describe('la section des ventes facturées suit l’exercice choisi (DEMO2-Q7)', () => {
+  const facture = (id: string, numero: string, date: string) => ({
+    id, dossier_id: 'd1', statut: 'validee' as const, type: 'facture' as const, numero, date_emission: date, tiers_nom: 'Client fictif',
+    tiers_siret: null, facture_origine_id: null, source_de_la_vente: true, nature_operation: 'services' as const, option_debits: false,
+    date_prestation: null, montant_ttc: 120,
+  })
+  const encaissement = (id: string, factureId: string, date: string) => ({
+    id, dossier_id: 'd1', facture_id: factureId, date_encaissement: date, montant: 120, moyen: 'compensation' as const,
+    ligne_bancaire_id: null, annule_id: null, cree_le: `${date}T10:00:00Z`, retire_le: null, compte_contrepartie: '467100', cree_par: null,
+  })
+  function lus(): Extract<EtatsDesVentes, { etat: 'lus' }> {
+    const factures = [facture('f1', 'F2025-0001', '2025-03-10'), facture('f2', 'F2025-0002', '2025-12-15'), facture('f3', 'F2026-0001', '2026-02-01')]
+    const encaissements = [encaissement('e1', 'f1', '2025-03-20'), encaissement('e2', 'f2', '2026-01-10'), encaissement('e3', 'f3', '2026-02-05')]
+    const r = etatsDesVentesFacturees({
+      sources: { piecesCitees: AUCUNE_PIECE_CITEE, dossierId: 'd1', factures,
+        lignes: factures.map((f) => ({ facture_id: f.id, ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 })),
+        encaissements, parts: encaissements.map((e) => ({ encaissement_id: e.id, dossier_id: 'd1', taux: 20, montant: 120 })),
+        mouvements: [], exemplaires: [], reprises: [],
+      },
+      brouillon: [], mode: 'tresorerie', plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null },
+      anneesValidees: [2025], ventesParLesFactures: true,
+    })
+    if (r.etat !== 'lus') throw new Error(r.motif)
+    return r
+  }
+  const lignes = () => screen.queryAllByRole('row').slice(1).map((tr) => (tr.textContent ?? '').match(/F20\d\d-\d{4}/)?.[0])
+  const section = (annee: number | 'toutes') => (
+    <VentesFactureesEcritures etats={lus()} annee={annee} motifIncomplet={null} relecture={false} relire={async () => {}} lettrageDesFactures={new Map()} />
+  )
+
+  it('les états : chaque source rangée par l’exercice de son ÉCRITURE', () => {
+    expect(lus().sources.map((s) => [s.cle, s.etat, s.annees])).toEqual([
+      ['encaissement|e1', 'validee', [2025]], ['encaissement|e2', 'a_ecrire', [2026]], ['encaissement|e3', 'a_ecrire', [2026]],
+    ])
+  })
+
+  it('2026 : ses sources seules, la validée de 2025 comptée sans être montrée ; les compteurs inchangés', () => {
+    render(section(2026))
+    expect(lignes()).toEqual(['F2025-0002', 'F2026-0001'])
+    screen.getByText(/1 source d’autres exercices, à jour ou validée, n’est pas montrée ici : son exercice, ou « Toutes », la montre\./)
+    expect(screen.queryByRole('button', { name: /source validée/ })).toBeNull()
+    screen.getByText('2 à écrire')
+  })
+
+  it('2025 : la validée repliée sous son bouton, ce qui reste à écrire de 2026 toujours montré ; déplier, replier', () => {
+    const vue = render(section(2025))
+    expect(lignes()).toEqual(['F2025-0002', 'F2026-0001'])
+    screen.getByText('1 source validée de 2025, repliée : rien ne s’y écrit plus.')
+    fireEvent.click(screen.getByRole('button', { name: 'Montrer la source validée' }))
+    expect(lignes()).toEqual(['F2025-0001', 'F2025-0002', 'F2026-0001'])
+    expect(screen.getByRole('button', { name: 'Replier la source validée' }).getAttribute('aria-expanded')).toBe('true')
+    // Un autre exercice choisi, puis 2025 de nouveau : repliée.
+    vue.rerender(section(2026))
+    vue.rerender(section(2025))
+    expect(lignes()).toEqual(['F2025-0002', 'F2026-0001'])
+    fireEvent.click(screen.getByRole('button', { name: 'Montrer la source validée' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Replier la source validée' }))
+    expect(lignes()).toEqual(['F2025-0002', 'F2026-0001'])
+  })
+
+  it('« Toutes » : aucun exercice filtré, la validée repliée de même', () => {
+    render(section('toutes'))
+    expect(lignes()).toEqual(['F2025-0002', 'F2026-0001'])
+    screen.getByText('1 source validée du dossier, repliée : rien ne s’y écrit plus.')
   })
 })

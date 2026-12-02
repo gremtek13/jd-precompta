@@ -1317,6 +1317,22 @@ export default function FicheMouvement({
     )
   }
 
+  // Les gestes d'un débit d'un dossier aux ventes facturées (étape VF5d), rendus à une seule place : en tête quand ils
+  // sont les seuls du mouvement (réservé, classé), après les propositions quand le débit est libre (DEMO2-Q6 (A)) — dans
+  // le bloc d'un mouvement libre, qui ne se monte que si `libre` : hors de lui, ils restent en tête.
+  const debitLibreAuxContrePassations = gestesDuDebit.etat === 'libre' && libre
+  const gestesDuDebitVue = (
+    <GestesDuDebitVue
+      key={`debit-${gestesDuDebit.etat}`}
+      gestes={gestesDuDebit}
+      occupe={occupe}
+      onClasser={onClasserParEncaissements}
+      onRetirer={onRetirerClassementParEncaissements}
+      onRattacher={onRattacherEncaissement}
+      onContrePasser={onContrePasserEncaissement}
+    />
+  )
+
   let principal: ReactNode = null
   if (fige) {
     // Rien à proposer : annuler, reclasser ou rapprocher, la base refuse tout (voir `figeePar`).
@@ -1608,15 +1624,10 @@ export default function FicheMouvement({
           onRattacher={onRattacherEncaissement}
           onEnregistrer={onEnregistrerEncaissement}
         />
-        <GestesDuDebitVue
-          key={`debit-${gestesDuDebit.etat}`}
-          gestes={gestesDuDebit}
-          occupe={occupe}
-          onClasser={onClasserParEncaissements}
-          onRetirer={onRetirerClassementParEncaissements}
-          onRattacher={onRattacherEncaissement}
-          onContrePasser={onContrePasserEncaissement}
-        />
+        {/* Un débit RÉSERVÉ ou CLASSÉ par ses contre-passations n'offre que ses gestes à lui : ici, en tête. Un débit LIBRE
+            (DEMO2-Q6 (A)) les offre plus bas, après ce que le rapprochement propose : la pièce proposée d'une dépense ne
+            descend plus sous la liste de tous les encaissements contre-passables. */}
+        {!debitLibreAuxContrePassations && gestesDuDebitVue}
 
         {libre && (<>
         {/* À côté de l'exemplaire que l'encaissement propose (étape C6) : les autres pièces qui conviennent au relevé, aucune
@@ -1857,6 +1868,9 @@ export default function FicheMouvement({
             ni ne se règle en groupe ; une échéance de cotisation, si. Recharge la page.
           </p>
         )}
+        {/* La contre-passation d'un encaissement, sur un débit libre (DEMO2-Q6 (A)) : après les propositions, avant les
+            choix à la main. */}
+        {debitLibreAuxContrePassations && gestesDuDebitVue}
         {aTraiter && (
           <section className="fiche-mouvement-section">
             <h3>{unePropositionExiste ? 'Choisir une autre pièce' : 'Choisir une pièce'}</h3>

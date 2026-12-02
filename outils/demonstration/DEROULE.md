@@ -34,11 +34,11 @@ les six pièces de décembre, elles, se déposent sous les yeux de l'interlocute
    rapprochées — et « Documents attendus » : le relevé de décembre manquant. La facture en retard ne s'y dit PAS : elle se
    montre en 2.1. Dire : « l'application ne valide rien seule ; elle dit ce qui manque ».
 3. **Banque** (exercice 2026 ; janvier à novembre importés, un relevé par mois contrôlé par son solde) : ouvrir le débit
-   « CB PHARMADEMO 15 » du 21/11. La fiche commence par « Contre-passer l'encaissement d'une facture » (le geste de tout débit
-   d'un dossier aux ventes facturées : le passer, DEMO2-Q6), puis **propose** la pièce de Pharmadémo sous « Pièce proposée »,
-   avec ses trois signaux (même montant, un jour d'écart, le fournisseur retrouvé dans le libellé) ; cliquer **« Associer
-   cette pièce »**, au pied du panneau (l'« Associer » de la fiche est celui du choix à la main). Dire : « la proposition se
-   justifie, le clic écrit ».
+   « CB PHARMADEMO 15 » du 21/11. La fiche **propose** d'emblée la pièce de Pharmadémo sous « Pièce proposée », avec ses trois
+   signaux (même montant, un jour d'écart, le fournisseur retrouvé dans le libellé) ; « Contre-passer l'encaissement d'une
+   facture » (le geste de tout débit d'un dossier aux ventes facturées) vient en dessous, avant le choix à la main
+   (DEMO2-Q6 (A)) : le passer. Cliquer **« Associer cette pièce »**, au pied du panneau, toujours visible (l'« Associer » de
+   la fiche est celui du choix à la main). Dire : « la proposition se justifie, le clic écrit ».
 4. **Importer le relevé de décembre en direct** : Banque → carte « Importer un relevé bancaire » → `fichiers/releve-2026-12.csv`
    (ou l'OFX) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et le contrôle du solde (le solde d'ouverture
    = celui de novembre en base) ; « Importer 17 ligne(s) » : « 17 ligne(s) importée(s), 2 ligne(s) de solde écartée(s) ».
@@ -48,9 +48,11 @@ les six pièces de décembre, elles, se déposent sous les yeux de l'interlocute
    ceux dont on générera l'écriture en 7).
 6. **Justificatifs** : les deux pièces à valider de 2026 — dont le doublon probable, que le filtre « Doublons probables »
    montre — et la **Caisse** (exercice 2026 : le solde de fin d'année, les recettes en espèces, les versements en banque).
-7. **Écritures** (exercice 2026) : la section « Ventes facturées » vient d'abord, longue (toutes les sources du dossier,
-   2025 comprise) : descendre jusqu'au brouillon (DEMO2-Q7). « Générer les écritures manquantes (1) » écrit la pièce de
-   Pharmadémo, associée en 3. **Ne générer que des pièces payées** (associées à leur débit) : sur une pièce validée qu'aucun
+7. **Écritures** (exercice 2026) : la section « Ventes facturées » vient d'abord, avec les seules sources dont l'écriture est
+   de 2026 (DEMO2-Q7 (A)) : une phrase compte celles des autres exercices sans les montrer — en 2025, les sources validées se
+   replient sous « Montrer les 46 sources validées » ; ce qui reste à écrire, à réécrire ou à retirer se montre toujours. Ses
+   46 encaissements de 2026, « à jour », restent à l'écran : descendre jusqu'au brouillon (DEMO3-Q1). « Générer les écritures
+   manquantes (1) » écrit la pièce de Pharmadémo, associée en 3. **Ne générer que des pièces payées** (associées à leur débit) : sur une pièce validée qu'aucun
    paiement ne règle, « Générer » écrit sa charge seule, déséquilibrée (DEMO2-Q4). Puis la Balance (exercice 2026).
 
 ## 2. Facturation, plateforme agréée, assurance maladie (six minutes)

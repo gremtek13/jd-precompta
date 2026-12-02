@@ -448,6 +448,48 @@ describe('contre-passer l’encaissement d’une facture : la fenêtre, ce débi
   })
 })
 
+// DEMO2-Q6 (A) : sur un débit LIBRE d'un dossier basculé, la pièce que le rapprochement propose vient AVANT la
+// contre-passation d'un encaissement — à la démonstration, la liste de tous les encaissements la poussait hors de l'écran.
+// Les règles ne changent pas : la contre-passation reste offerte, le bouton principal au pied du panneau, et le choix à la
+// main après elle.
+describe('un débit libre qu’une pièce justifie : la pièce proposée d’abord, la contre-passation ensuite', () => {
+  it('l’ordre de la fiche : « Pièce proposée », puis « Contre-passer l’encaissement d’une facture », puis le choix à la main', async () => {
+    faux.parTable.lignes_bancaires.push(mouvement({
+      id: 'm-pha', date: '2026-06-20', montant: -100, libelle: 'CB PHARMADEMO 15',
+    }) as unknown as Record<string, unknown>)
+    faux.parTable.pieces = [{
+      id: 'p-pha', dossier_id: D, uploaded_by: null, source: 'upload', storage_path: `${D}/pharmademo.pdf`, nom_fichier: 'pharmademo.pdf',
+      storage_hash: null, date_piece: '2026-06-19', tiers: 'Pharmadémo', montant_ht: null, montant_tva: null, montant_ttc: 100,
+      devise: 'EUR', montant_devise: null, taux_change: null, conversion_source: null, categorie_id: null, sous_dossier_id: null,
+      type_piece: 'achat', statut: 'validee', confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null,
+      identite_numero: null, identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null,
+      vente_hors_des_factures: false, created_at: '2026-06-19T09:00:00Z', updated_at: '2026-06-19T09:00:00Z',
+    }]
+    rendre()
+    await ouvrir('CB PHARMADEMO 15')
+    const proposee = await within(volet()).findByRole('heading', { name: 'Pièce proposée' })
+    // Le chèque de 100 € de F2026-0018, jamais déclaré, se contre-passe sur ce débit du même montant.
+    await waitFor(() => expect(section(TITRE_CONTRE_PASSER)).not.toBeNull())
+    expect(options('Encaissement à contre-passer')).toEqual(['', 'e6'])
+    const contrePasser = within(section(TITRE_CONTRE_PASSER) as HTMLElement).getByRole('heading', { name: TITRE_CONTRE_PASSER })
+    const choix = within(volet()).getByRole('heading', { name: 'Choisir une autre pièce' })
+    expect(proposee.compareDocumentPosition(contrePasser) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(contrePasser.compareDocumentPosition(choix) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Le geste principal reste au pied du panneau, un seul, et il associe la pièce proposée.
+    const associer = within(volet()).getAllByRole('button', { name: 'Associer cette pièce' })
+    expect(associer).toHaveLength(1)
+    expect(volet().querySelector('.fiche-mouvement-pied')?.contains(associer[0])).toBe(true)
+  })
+
+  it('le débit réservé par ses contre-passations : ses gestes en tête, aucune pièce proposée', async () => {
+    rendre()
+    await ouvrir('IMPAYES CHEQUES')
+    await waitFor(() => expect(section(TITRE_CLASSER_DEBIT)).not.toBeNull())
+    expect(within(volet()).queryByRole('heading', { name: 'Pièce proposée' })).toBeNull()
+    expect(within(volet()).queryByRole('heading', { name: /Choisir une/ })).toBeNull()
+  })
+})
+
 describe('le refus de la base après le clic : dit, puis relu', () => {
   it.each([
     ['classer', 'RETOUR CHEQUE RIVIERE', TITRE_CLASSER_DEBIT, TITRE_CLASSER_DEBIT, null, 'Le mouvement n’a pas été classé par ses encaissements : '],

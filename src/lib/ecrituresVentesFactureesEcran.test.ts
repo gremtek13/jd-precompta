@@ -7,7 +7,7 @@ import {
 } from './ecritureVenteFacturee'
 import { ecrituresDesVentesFacturees, lignesAuBrouillon, type EcritureVenteFacturee } from './ecrituresVentesFacturees'
 import {
-  LIBELLE_ETAT_SOURCE, MOTIF_NE_SE_COMPOSENT_PAS, argumentsDuChoix, argumentsDuGeste, choixInchange, compositionDesSources,
+  ETATS_TOUJOURS_MONTRES, LIBELLE_ETAT_SOURCE, MOTIF_NE_SE_COMPOSENT_PAS, affichageDesSources, argumentsDuChoix, argumentsDuGeste, choixInchange, compositionDesSources,
   compteSaisi, confirmationDuChoix, confirmationDuGeste, ecrituresDesVentesPourLa2035, ecrituresEnClair, etatsDesVentesFacturees, ligneDUneVenteFacturee, mouvementsClassesParEncaissements, refusDuChoix,
   type EncaissementDesEcritures, type EntreesEcrituresDeVente, type EtatsDesVentes, type FactureDesEcritures,
   type LigneDuBrouillonLue, type MouvementDesEcritures, type SourceDeVenteEtat, type SourcesDesEcrituresDeVente,
@@ -604,5 +604,43 @@ describe('ecrituresDesVentesPourLa2035', () => {
     const s = { ...sources(), encaissements: [e.encaissement], parts: [e.part], mouvements: [] }
     const r = compositionDesSources(s, 'tresorerie', PLAN_PAR_DEFAUT, { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null })
     expect(r.etat === 'composee' && r.composition.ecritures.some((x) => x.lignes.some((l) => l.compte === '467200'))).toBe(true)
+  })
+})
+
+// DEMO2-Q7 (A) : l'exercice d'une source est celui de ses ÉCRITURES ; l'affichage suit l'exercice choisi, sans rien changer
+// aux états ni à leurs compteurs.
+describe('l’exercice d’une source et ce que la section en montre', () => {
+  it('l’exercice de ses écritures : composées, puis aussi ses lignes au brouillon, d’une autre année', () => {
+    const e1 = parCle(etats(VIREMENT), enc1)!
+    expect(e1.annees).toEqual([2025])
+    const brouillon = auBrouillon(e1.aEcrire).map((l) => ({ ...l, date: '2026-01-05' }))
+    const deplacee = parCle(etats(VIREMENT, { brouillon }), enc1)!
+    expect(deplacee.etat).toBe('a_reecrire')
+    expect(deplacee.annees).toEqual([2025, 2026])
+  })
+
+  it('l’exercice choisi, les validées repliées, ce qui demande un regard montré de tout exercice', () => {
+    const base = parCle(etats(VIREMENT), enc1)!
+    const s = (cle: string, etat: SourceDeVenteEtat['etat'], annees: number[]): SourceDeVenteEtat => ({ ...base, cle, etat, annees })
+    const sources = [
+      s('v25', 'validee', [2025]), s('j25', 'a_jour', [2025]), s('n25', 'ne_s_ecrit_pas', [2025]), s('r25', 'a_retirer', [2025]),
+      s('e26', 'a_ecrire', [2026]), s('j26', 'a_jour', [2026]), s('v26', 'validee', [2026]), s('x', 'a_reecrire', [2025, 2026]),
+    ]
+    const cles = (a: ReturnType<typeof affichageDesSources>) => a.montrees.map((x) => x.cle)
+    const en2026 = affichageDesSources(sources, 2026, false)
+    expect(cles(en2026)).toEqual(['n25', 'r25', 'e26', 'j26', 'x'])
+    expect([en2026.valideesRepliees, en2026.valideesDeLExercice, en2026.autresExercices]).toEqual([1, 1, 2])
+    const deplie = affichageDesSources(sources, 2026, true)
+    expect(cles(deplie)).toEqual(['n25', 'r25', 'e26', 'j26', 'v26', 'x'])
+    expect(deplie.valideesRepliees).toBe(0)
+    expect(cles(affichageDesSources(sources, 2025, false))).toEqual(['j25', 'n25', 'r25', 'e26', 'x'])
+    for (const annee of ['toutes', 'sans_date'] as const) {
+      const toutes = affichageDesSources(sources, annee, false)
+      expect(cles(toutes)).toEqual(['j25', 'n25', 'r25', 'e26', 'j26', 'x'])
+      expect([toutes.valideesDeLExercice, toutes.autresExercices]).toEqual([2, 0])
+    }
+    expect([...ETATS_TOUJOURS_MONTRES].sort()).toEqual(['a_ecrire', 'a_reecrire', 'a_retirer', 'ne_s_ecrit_pas'])
+    // Un affichage : la liste reçue n'est pas touchée.
+    expect(sources).toHaveLength(8)
   })
 })

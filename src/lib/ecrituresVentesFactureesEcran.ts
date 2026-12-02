@@ -163,6 +163,12 @@ export interface SourceDeVenteEtat {
   nom: string
   /** La date de la source : l'émission d'une facture, l'encaissement, le mouvement. */
   date: string
+  /**
+   * Les exercices de ses ÉCRITURES (DEMO2-Q7 (A)), croissants : les années des écritures que la composition lui donne, figées
+   * comprises, et de ses lignes au brouillon, proposées ou validées. Sans aucune (« ne s'écrit pas »), l'année de sa date.
+   * Une facture de 2025 encaissée en 2026 : son encaissement est de 2026, la date de l'écriture qu'il compose.
+   */
+  annees: readonly number[]
   /** En euros : le TTC d'une facture (négatif pour un avoir), le montant d'un encaissement ou d'un mouvement. */
   montant: number
   /** Pourquoi rien ne s'écrit, pour « ne s'écrit pas » et « à retirer » ; nul sinon. */
@@ -526,14 +532,69 @@ export function etatsDesVentesFacturees(entrees: EntreesEcrituresDeVente): Etats
           && refusChoixCompteContrepartie(source.encaissementId, actuel, contexte) === null
           ? { encaissementId: source.encaissementId, geste: 'changer', actuel, apresLeChoix }
           : null
+    const nomme = nomDeLaSource(source, factures, encaissements, mouvements)
     etats.push({
-      cle, source, etat, ...nomDeLaSource(source, factures, encaissements, mouvements), motif: etat === 'a_retirer' || etat === 'ne_s_ecrit_pas' ? motif : null,
+      cle, source, etat, ...nomme, annees: exercicesDesEcritures([...toutes.map((e) => e.date), ...siennes.map((l) => l.date)], nomme.date),
+      motif: etat === 'a_retirer' || etat === 'ne_s_ecrit_pas' ? motif : null,
       detail, aEcrire, proposees, validees, geste, refus, choixDuCompte,
     })
   }
   etats.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)
     || ORDRE_DES_GENRES[a.source.genre] - ORDRE_DES_GENRES[b.source.genre] || (a.cle < b.cle ? -1 : a.cle > b.cle ? 1 : 0))
   return { etat: 'lus', dossierId, sources: etats, contexte }
+}
+
+// L'année d'une date civile « AAAA-MM-JJ » : ses quatre premiers chiffres, sans fuseau.
+const anneeDUneDate = (date: string) => Number(date.slice(0, 4))
+
+function exercicesDesEcritures(dates: readonly string[], dateDeLaSource: string): number[] {
+  const annees = new Set(dates.map(anneeDUneDate))
+  if (annees.size === 0) annees.add(anneeDUneDate(dateDeLaSource))
+  return [...annees].sort((a, b) => a - b)
+}
+
+// ── Ce que l'écran montre (DEMO2-Q7 (A)) ────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Les états qui se comptent en tête de la section et demandent un regard : un geste (écrire, réécrire, retirer), ou une
+ * source qui ne s'écrit pas. Ils restent à l'écran QUEL QUE SOIT l'exercice choisi : une ligne que le compteur annonce ne
+ * se cache jamais.
+ */
+export const ETATS_TOUJOURS_MONTRES: ReadonlySet<EtatSourceDeVente> = new Set(['a_ecrire', 'a_reecrire', 'a_retirer', 'ne_s_ecrit_pas'])
+
+export interface AffichageDesSources {
+  /** Les sources à l'écran, dans l'ordre du module. */
+  montrees: SourceDeVenteEtat[]
+  /** Les sources « validée » de l'exercice, repliées : leur nombre, que le bouton dit. 0 une fois dépliées. */
+  valideesRepliees: number
+  /** Les sources « validée » de l'exercice, dépliées ou non : ce que le bouton de repli compte. */
+  valideesDeLExercice: number
+  /** Les sources à jour ou validées d'AUTRES exercices, qui ne demandent rien : non montrées, comptées. */
+  autresExercices: number
+}
+
+/**
+ * Ce que la section montre de ses sources (DEMO2-Q7 (A)) : celles dont une écriture est de l'exercice choisi (`annees`),
+ * les validées repliées tant que le cabinet ne les déplie pas, et, de tout exercice, celles qui demandent un regard
+ * (`ETATS_TOUJOURS_MONTRES`). « Toutes » ne filtre aucun exercice ; « sans date » non plus (aucune source n'en manque).
+ * Un AFFICHAGE seulement : les états, leurs compteurs, les exports et les gestes se calculent sur toutes les sources.
+ */
+export function affichageDesSources(
+  sources: readonly SourceDeVenteEtat[], annee: number | 'toutes' | 'sans_date', valideesDepliees: boolean,
+): AffichageDesSources {
+  const deLExercice = (s: SourceDeVenteEtat) => typeof annee !== 'number' || s.annees.includes(annee)
+  const montrees: SourceDeVenteEtat[] = []
+  let valideesDeLExercice = 0
+  let autresExercices = 0
+  for (const s of sources) {
+    if (ETATS_TOUJOURS_MONTRES.has(s.etat)) montrees.push(s)
+    else if (!deLExercice(s)) autresExercices += 1
+    else if (s.etat === 'validee') {
+      valideesDeLExercice += 1
+      if (valideesDepliees) montrees.push(s)
+    } else montrees.push(s)
+  }
+  return { montrees, valideesRepliees: valideesDepliees ? 0 : valideesDeLExercice, valideesDeLExercice, autresExercices }
 }
 
 // ── Ce que l'écran envoie ─────────────────────────────────────────────────────────────────────────────────────────────
