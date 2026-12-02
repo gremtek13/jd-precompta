@@ -57170,3 +57170,10 @@ d'août 2027 à février 2028, égaux à un oracle écrit à part ; lecture part
 Deux défauts : **le statut d'une facture d'acompte (386) ou de l'avoir d'un acompte (503) se disait « incohérent »** (`rattacherStatutRecu`
 ne connaissait que 380 et 381 ; `plateforme-agreee` relit la marque par `acompteDeLaFacture`, à redéployer) ; **un nom fait des seuls
 caractères hors de XML 1.0 partait vide** (BR-25, BR-6, BR-7 ; `videAlEcriture`, copié dans `superpdp-emit` et `plateforme-agreee`).
+
+### 02/12/2026 — LA DOCUMENTATION REMISE AUX DÉPLOIEMENTS DU JOUR
+
+Au commit `480a5314`, `extract-piece` v55 et `agent-comptable` v71 (ASSIST2-Q1 et PATIENT-Q3 en ligne) ; au commit `6ea7d69f`,
+`receive-email` v33 ; tous par une ligne d'import, vérifiés au démarrage. `plateforme-agreee` et `superpdp-emit` restent à
+redéployer depuis FE2. La conception 60 range les cinq préparées du jour (21 à 25) dans l'ordre de la chaîne du tableau, non encore
+répétées en chaîne : la ligne « répétition générale » de CLAUDE.md garde donc ses seize.

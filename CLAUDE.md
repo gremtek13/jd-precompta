@@ -117,10 +117,10 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
   toute migration : y ajouter son fichier et rejouer les trois contrôles de `supabase/schema/README.md` (dérive, socle,
   inventaire).
 - **Edge Functions** (`supabase/functions/`, Deno, déployées par MCP `deploy_edge_function`) :
-  - `agent-comptable` — assistant IA (Bedrock), à redéployer (v69 depuis le 29/11/2026, au commit `4cff040d`), plafond de coût mensuel par cabinet, compté sur un
+  - `agent-comptable` — assistant IA (Bedrock), v71 depuis le 02/12/2026, au commit `480a5314`, plafond de coût mensuel par cabinet, compté sur un
     journal que la fonction écrit seule, après chaque appel au modèle (ASSIST-Q1 (A), `consommations_de_l_assistant` en production depuis le 29/11/2026,
     sans policy ni droit d'API ; `CONSOMMATION_TENUE_PAR_LA_FONCTION` levée, jumelle de `lib/consommationDeLAssistant.ts`), l'appel qui ne rend pas
-    son décompte à sa borne supérieure, une tentative par appel (ASSIST1-Q1 (A), confirmé par ASSIST1Q1-Q1 et Q2), aucun appel engagé après 120 s de question, 504 (ASSIST1Q1-Q3 (A), déployé le 29/11/2026, v69), le plafond relu avant chaque appel de plus, 402 ou 503 (ASSIST2-Q1 (A), à redéployer) → « ASSIST-Q1 : LE JOURNAL DE CONSOMMATION », « ASSIST-Q1 EN PRODUCTION » ; aucun
+    son décompte à sa borne supérieure, une tentative par appel (ASSIST1-Q1 (A), confirmé par ASSIST1Q1-Q1 et Q2), aucun appel engagé après 120 s de question, 504 (ASSIST1Q1-Q3 (A), déployé le 29/11/2026, v69), le plafond relu avant chaque appel de plus, 402 ou 503 (ASSIST2-Q1 (A), déployé le 02/12/2026, v71) → « ASSIST-Q1 : LE JOURNAL DE CONSOMMATION », « ASSIST-Q1 EN PRODUCTION » ; aucun
     nom de cabinet (`cabinetEnDur.test.ts`), la TVA selon `lib/statutTva.ts` (`agentComptableConsigne.test.ts`) ; devant
     un dossier basculé, une garde provisoire (VF9a), que VF9c a levée — elle ne ferme plus qu'une source des ventes
     illisible → « VF9A, LA GARDE PROVISOIRE DE L'ASSISTANT DEVANT UN DOSSIER BASCULÉ », « VF9C, LES POINTS ET LES OUTILS
@@ -131,7 +131,7 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
     client, nommé de même (VF9CQ1B) → « VF9CQ1, NI LE LIBELLÉ D'UN CRÉDIT NI CELUI D'UNE ÉCRITURE RATTACHÉE À RIEN AU
     MODÈLE », « VF9CQ1B, LE DÉBIT QUI REND OU DÉFAIT L'ARGENT D'UN CLIENT, SOUS SA DATE ET SON MONTANT » ; dans un dossier de
     santé (la règle de la section, copiée : `sectionAssuranceMaladieCopie.test.ts`), une pièce « autre » sans tiers ni fichier,
-    et la ligne d'une pièce sur un crédit sous le mouvement (PATIENT-Q3 (A), à redéployer) → « PATIENT-Q3 ET GARD-Q2 ».
+    et la ligne d'une pièce sur un crédit sous le mouvement (PATIENT-Q3 (A), déployé le 02/12/2026, v71) → « PATIENT-Q3 ET GARD-Q2 ».
   - `create-cabinet`, `delete-cabinet` (super-admin) ; `create-team-member`, `create-client-access` ; les trois retirent le compte
     qu'elles viennent de CRÉER, jamais un compte repris, quand l'écriture qui suit est refusée (EDGE-Q3 (A), déployées le 02/12/2026 au commit `bb4100e8`).
   - `extract-piece` — OCR (Textract) puis citation des champs ; réservée à un compte RATTACHÉ et à `receive-email` (clé
@@ -158,7 +158,7 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
     factures, dépose, relève les statuts) RENDENT, l'écran importe ; le secret d'une connexion ne revient jamais au
     navigateur, ni ne part vers une adresse changée sans être ressaisi. `recevoir_achat` ne retire ses fichiers que sur un
     refus rendu par la base, le retrait vérifié (bloc `retraitDuDepot`, copié de `lib/retraitDuDepot.ts`, DEPOT-EDGE-Q1,
-    déployée le 01/12/2026, v17) → « DEPOT-EDGE-Q1 : LES EDGE FUNCTIONS NE RETIRENT QUE SUR UN REFUS RENDU ».
+    déployée le 01/12/2026, v17) ; `plateforme-agreee` et `superpdp-emit` restent à redéployer depuis FE2 → « DEPOT-EDGE-Q1 : LES EDGE FUNCTIONS NE RETIRENT QUE SUR UN REFUS RENDU ».
 
 ## Stack technique
 
@@ -682,7 +682,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   avant tout dépôt, sans pdf.js (`lib/texteDUnPdf.ts`, copié), `BORDEREAUX_ECARTES_A_LA_RECEPTION` levée le 22/11/2026 après l'essai
   d'un vrai bordereau (BOR6R-Q1), la raison `bordereau` en production (249) et dite aux écrans ; `receive-email` déployée le 22/11/2026 (v26, au commit `54c3a62f`) ; reste un premier bordereau réel reçu par e-mail → « BOR6, SECONDE PARTIE », « BOR6R » ; troisième partie (27/11/2026) : une photo ou un PDF
   numérisé, reconnu par `extract-piece` sur sa lecture (bloc copié, 422 `bordereau`, rien au modèle ni rendu), le dépôt du navigateur et
-  `receive-email` lisant AVANT le stockage (`lib/lectureAuDepot.ts`) ; déployées le 02/12/2026 (v54, v32) → « BOR6, TROISIÈME PARTIE » (conception 59, § 17).
+  `receive-email` lisant AVANT le stockage (`lib/lectureAuDepot.ts`) ; déployées le 02/12/2026 (v55, v33) → « BOR6, TROISIÈME PARTIE » (conception 59, § 17).
   Le 27/11/2026 (BOR6T-Q1, Q2 (A)) : la fiche d'une pièce et Cotisations lisent aussi avant le stockage (`lireAvantLeStockage`) ; la consigne
   « ne se photographie pas » dite au client ; les bordereaux déjà déposés cherchés d'un clic dans la Vue d'ensemble (`lib/bordereauxDeposes.ts`, une attention, par la date de dépôt, la fiche ouverte par `lib/ficheDemandee.ts`) → « BOR6T-Q1 ET BOR6T-Q2 ».
   BOR6TQ1-Q1 (A) : « Mes pièces » porte la consigne en une ligne permanente sous la zone de dépôt, sur les seuls dossiers de santé de la société affichée (la règle de la section ; `lib/consigneDuBordereau.ts`), muette tant que rien ne la décide ; le renvoi à « Ma banque » sous le module et la case « Banque » relue (BOR6TQ1Q1-Q1) ; le refus d'un bordereau au dépôt suit la même règle (BOR6TQ1Q1-Q2, `refusDUnBordereauAuClient`) → « BOR6TQ1-Q1, FACT-Q4 ET MCBR2-Q1 ».
