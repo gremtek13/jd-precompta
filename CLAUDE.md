@@ -206,6 +206,9 @@ outils/gardefou/ lectureSeule.mjs : le garde-fou de MVP-D9 (un hook qui ne laiss
                   par execute_sql) ; préparé, PAS branché — le bloc à poser et ce qu'il retire dans son README.
 outils/repetition/ enBase.mts : l'année tirée de la répétition écrite dans une RÉPLIQUE par les fonctions de l'application,
                   validée, ouverte, sauvegardée et restaurée (refuse une base `postgres`) → « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
+outils/demonstration/  demonstration.sql : le dossier « Démonstration » (2025 validé, 2026 en cours) à coller par le cabinet,
+                  généré sur une réplique par script.mts (des jetons pour les identifiants tirés), prouvé par preuve.mts ;
+                  fichiers/ d'une démonstration en direct ; DEROULE.md → « LE DOSSIER DE DÉMONSTRATION EN PRODUCTION ».
 outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `donnees.ts` seule source ; nos
                   chiffres jamais commités, seule leur empreinte → « LES DOSSIERS DE RÉFÉRENCE ».
 ```

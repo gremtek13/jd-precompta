@@ -1,0 +1,22 @@
+{
+  "script": "demonstration.sql",
+  "sha256": "92713a85be818db2e6f50df55d91e0d874d9b1b97ffd44c83707831714482e4f",
+  "octets": 639116,
+  "gestes": 685,
+  "dossier": "de300000-0000-4000-8000-000000003025",
+  "graines": [
+    20251,
+    20262
+  ],
+  "fichiers": {
+    "releve-2026-12.csv": "674df594d3cb75c9c7f04527c78593a1dbefd1439eb57a71c83b51e84bcab78a",
+    "releve-2026-12.ofx": "b6f4c5fd201c5dbea2d57167da35c0ff231d25f7292e511aa8f01e604d2c8a78",
+    "paiements-assurance-maladie-2026-12.csv": "0c5c0541c7ea6963e122ae4009e8a8e12c73bd12d936538d21b1fc7617bddcc7",
+    "facture-medifourni-fictif.pdf": "eb64b2f68226e63b3b0fb427aa5762ff1e5c83bb33270c9a289074036df41575",
+    "facture-papeterie-tilleuls-fictive.pdf": "babe2241f3b3e58569af4080900d6737286f6fa4ec2ed248b3a7aac37ca2a2c8",
+    "facture-hygiene-plus-demo.pdf": "bd7b6491cb74272eb31582a20ffd46b1141e3b6bbebf0f21861fd9f225006c68",
+    "facture-orthomat-fictif.pdf": "c007ee3ad0743c8f4c558d5a1c1c99a2abc5a6c5fb639d5893a833660fa6807f",
+    "facture-informatique-fictive.pdf": "4a1b0a8e6bbc084d415b2c0b51c29b5d1a794efe374a05e0330b5fb59f80b25e",
+    "facture-energie-imaginaire.pdf": "bccb74a0f25098c9841ea903ef1e1e9c4dfbc821af46ee99f37d6f251e060809"
+  }
+}
