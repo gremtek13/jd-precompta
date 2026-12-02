@@ -37,6 +37,7 @@ import {
   ADRESSE_DU_CLIENT_EXIGEE, avisDuStatutDeTva, refusDeLAdresseDuClient, refusDeLaDateDEmission, refusDeLaLigneAZero,
   refusDuStatutDeTva, refusDuTotalNegatif, type FactureDeLaSerie, type ModeleDeLaSerie,
 } from '../../lib/validationDeLaFacture'
+import { chronologieDuDossierAvantLeClic } from '../../lib/signeEtChronologieALaValidation'
 import {
   PROVENANCE_VIDE, confirmationDesMentions, jugementDesMentions, provenanceDeLArticle, provenanceDeLaLigneLue,
   provenanceQuiPart, refusSansPenalites, sansPhraseDeRetard,
@@ -425,7 +426,10 @@ export default function FactureFormModal(props: Props) {
     type: 'facture', dateEmission, aujourdhui: aujourdHuiAParis(), factures: facturesDeLaSerie ?? [],
     // Le dossier du cabinet (LM2) numérote dans la série du dossier, même quand le cabinet valide (`serieDeQuiValide`).
     espace: serieDeQuiValide(espace, props.espace === 'cabinet' ? props.mandataire : null), modeles: modelesDeNumerotation,
-  })
+  // LA CHRONOLOGIE DU DOSSIER (FACT2-Q4, lib/signeEtChronologieALaValidation.ts), après eux comme dans la base : dans l'espace
+  // du client, une date d'avant la plus récente facture validée du dossier, toutes séries confondues — l'AUTEUR, jamais la
+  // série (le dossier du cabinet n'y entre pas). Muette sur une liste non lue, et tant que sa migration n'est pas en base.
+  }) ?? chronologieDuDossierAvantLeClic({ espace, dateEmission, factures: facturesDeLaSerie })
 
   function ajouterMention(mention: string) {
     // Sur ce que le champ montre : la saisie, ou la mention proposée.

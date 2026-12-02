@@ -1597,7 +1597,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   et une facture d'avant s'écrit à l'octet près comme hier → « LA FACTURE ÉLECTRONIQUE LIT CE QUE LA FACTURE A FIGÉ
   (A7C, LIGNE 28.55) ». **Une facture validée est
   figée en base** ; la numérotation par `enregistrer_facture` seule → « UNE FACTURE VALIDÉE SE FIGE EN BASE ». Une facture au TTC
-  négatif se retient avant le clic, à l'écran seul (`refusDuTotalNegatif`, FACT2-Q3 (A)). Depuis
+  négatif se retient avant le clic (`refusDuTotalNegatif`, FACT2-Q3 (A)) ; en base, avec la date d'avant la plus récente validée du
+  dossier, toutes séries, au client « Ventes » seul (FACT2-Q4 (A)) : `signe_et_chronologie_a_la_validation`, PRÉPARÉE, son écran sous
+  `SIGNE_ET_CHRONOLOGIE_PREVUE` baissé (`lib/signeEtChronologieALaValidation.ts`) → « FACT3 : LE TOTAL ET LA CHRONOLOGIE ». Depuis
   le 02/11/2026, la garde refuse une date à venir ou d'avant la plus récente de sa série (dites avant le clic depuis le
   06/11/2026, au jour de Paris, celui de la date proposée et de l'aperçu de transmission), des mentions sans la
   mention de TVA au caractère près, et, au seul accès « Ventes », un statut de TVA à préciser ou un exonéré sans

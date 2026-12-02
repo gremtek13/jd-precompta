@@ -366,7 +366,10 @@ begin
             -- attendue si sa fonction est en base, refusée sinon.
             = 'factures_emises_figees,factures_emises_figees_mentions,'
               || case when to_regprocedure('public.garder_montants_a_la_validation()') is not null then 'factures_emises_figees_montants,' else '' end
-              || 'factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_numerotation,factures_emises_source_de_la_vente'
+              || 'factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_numerotation,'
+              -- Avec le total et la chronologie (FACT3, préparée), sa garde, entre la numérotation et la source de la vente.
+              || case when to_regprocedure('public.garder_signe_et_chronologie_a_la_validation()') is not null then 'factures_emises_signe_et_chronologie,' else '' end
+              || 'factures_emises_source_de_la_vente'
               -- Avec les citations entre dossiers (CATDOS2-Q1, préparée), la garde de la facture d'origine, la dernière :
               -- attendue si sa fonction est en base, refusée sinon (citationsEntreDossiers.sql la juge).
               || case when to_regprocedure('public.garder_citation_entre_dossiers()') is not null then ',factures_emises_tient_sa_citation_facture_origine' else '' end
