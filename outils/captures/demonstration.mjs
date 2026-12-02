@@ -97,6 +97,19 @@ const ETAPES = [
       await exercice(page, 2026)
       const fiche = await ouvrirLeMouvement(page, 'CB PHARMADEMO 15')
       await fiche.getByText('Pharmadémo').first().waitFor({ timeout: 10000 })
+      // DEMO2-Q6 (A) : la pièce proposée vient AVANT la contre-passation d'un encaissement, et se voit sans faire défiler.
+      const proposee = fiche.getByRole('heading', { name: 'Pièce proposée', exact: true })
+      await proposee.waitFor({ timeout: 10000 })
+      const contrePasser = fiche.getByRole('heading', { name: 'Contre-passer l’encaissement d’une facture', exact: true })
+      if (await contrePasser.count() > 0) {
+        const [hautProposee, hautContre] = await Promise.all([proposee.boundingBox(), contrePasser.first().boundingBox()])
+        if (!hautProposee || !hautContre || hautProposee.y > hautContre.y) throw new Error('la contre-passation vient avant la pièce proposée')
+      }
+      if (!telephone) {
+        const corps = await fiche.locator('.fiche-mouvement-corps').first().boundingBox()
+        const titre = await proposee.boundingBox()
+        if (!corps || !titre || titre.y + titre.height > corps.y + corps.height) throw new Error('la pièce proposée est hors de l’écran, sous le pli')
+      }
       await page.screenshot({ path: `${SORTIE}1.3-fiche-proposee.png` })
       writeFileSync(`${SORTIE}1.3-fiche-proposee.txt`, await fiche.innerText())
       // « Associer cette pièce » vit au pied du panneau, hors de la fiche ; l'« Associer » de la fiche est celui du choix à la main.
@@ -152,6 +165,14 @@ const ETAPES = [
     jouer: async (page, etat) => {
       await exercice(page, 2026)
       await attendre(page, /écritures proposées/)
+      // DEMO2-Q7 (A) : la section « Ventes facturées » ne montre que 2026, ses sources validées repliées — aucune de 2025.
+      const ventes = page.locator('.card', { has: page.getByRole('heading', { name: /^Ventes facturées/ }) }).first()
+      const datesDesVentes = await ventes.locator('tbody tr td[data-libelle="Date"]').allInnerTexts()
+      const venteDe2025 = datesDesVentes.find((d) => d.endsWith('/2025'))
+      if (venteDe2025 !== undefined && !/à écrire|à réécrire|à retirer|ne s’écrit pas/.test(await ventes.innerText())) {
+        throw new Error(`la section « Ventes facturées » de 2026 montre une source datée du ${venteDe2025}`)
+      }
+      writeFileSync(`${SORTIE}1.7-ventes-facturees.txt`, await ventes.innerText())
       const generer = page.getByRole('button', { name: 'Générer les écritures manquantes (1)', exact: true })
       await generer.scrollIntoViewIfNeeded()
       await page.screenshot({ path: `${SORTIE}1.7-avant.png` })

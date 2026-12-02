@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
+import type { ValeurAnnee } from '../../components/AnneeTabs'
 import { supabase } from '../../lib/supabase'
 import { formatDate, formatMoney } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
 import {
-  LIBELLE_ETAT_SOURCE, LIBELLE_GESTE, argumentsDuChoix, argumentsDuGeste, choixInchange, compteSaisi, confirmationDuChoix,
+  LIBELLE_ETAT_SOURCE, LIBELLE_GESTE, affichageDesSources, argumentsDuChoix, argumentsDuGeste, choixInchange, compteSaisi, confirmationDuChoix,
   confirmationDuGeste, refusDuChoix, type EtatSourceDeVente, type EtatsDesVentes, type SourceDeVenteEtat,
 } from '../../lib/ecrituresVentesFactureesEcran'
 
@@ -35,6 +36,12 @@ import {
 // et un lot devrait soit taire ces lignes, soit les empiler dans une confirmation que personne ne lit ; une vente
 // facturée en porte au plus quelques-unes (sa facture, ses encaissements, leur mouvement). À reconsidérer si un dossier en
 // compte des centaines à la fois — la reprise d'un exercice, par exemple.
+//
+// L'EXERCICE CHOISI (DEMO2-Q7 (A), `affichageDesSources`) : la section ne montre que les sources dont une ÉCRITURE est de
+// l'exercice de l'onglet — une facture de 2025 encaissée en 2026 a son encaissement en 2026 —, ses sources validées
+// repliées sous un bouton qui les compte ; ce qui demande un regard (à écrire, à réécrire, à retirer, ne s'écrit pas) reste
+// à l'écran quel que soit l'exercice, comme son compteur en tête. Un affichage seulement : les états, leurs compteurs et
+// ce que l'onglet exporte se calculent sur toutes les sources ; une lecture partielle ne montre toujours rien.
 
 const BADGE: Readonly<Record<EtatSourceDeVente, string>> = {
   a_ecrire: 'badge-warning',
@@ -47,9 +54,11 @@ const BADGE: Readonly<Record<EtatSourceDeVente, string>> = {
 
 const ORDRE_DES_COMPTES: readonly EtatSourceDeVente[] = ['a_ecrire', 'a_reecrire', 'a_retirer', 'ne_s_ecrit_pas', 'a_jour', 'validee']
 
-export default function VentesFactureesEcritures({ etats, motifIncomplet, relecture, relire, lettrageDesFactures }: {
+export default function VentesFactureesEcritures({ etats, annee, motifIncomplet, relecture, relire, lettrageDesFactures }: {
   /** Les états des sources, tirés de lectures toutes revenues EN ENTIER ; `null` tant que l'une ne l'est pas. */
   etats: EtatsDesVentes | null
+  /** L'exercice de l'onglet (`useAnnee`), que l'affichage suit ; obligatoire : oublié, la section montrerait tout. */
+  annee: ValeurAnnee
   /** Pourquoi une lecture a manqué (les ventes facturées ou le brouillon) ; nul sinon. */
   motifIncomplet: string | null
   /** Une relecture de l'onglet est en cours : les états affichés sont ceux d'avant, et aucun geste ne part. */
@@ -67,6 +76,14 @@ export default function VentesFactureesEcritures({ etats, motifIncomplet, relect
   const gestesEnCours = useRef<Set<string>>(new Set())
   const [enCours, setEnCours] = useState<ReadonlySet<string>>(new Set())
   const [erreur, setErreur] = useState<string | null>(null)
+  // L'exercice dont le cabinet a déplié les sources validées : un autre exercice choisi les replie de nouveau, et y revenir
+  // les retrouve repliées (l'état se remet pendant le rendu, au changement d'exercice, sans effet).
+  const [valideesDepliees, setValideesDepliees] = useState<ValeurAnnee | null>(null)
+  const [exerciceVu, setExerciceVu] = useState<ValeurAnnee>(annee)
+  if (exerciceVu !== annee) {
+    setExerciceVu(annee)
+    setValideesDepliees(null)
+  }
   const [saisies, setSaisies] = useState<Readonly<Record<string, string>>>({})
   // Les sources dont le champ « Changer le compte » est ouvert.
   const [changements, setChangements] = useState<ReadonlySet<string>>(new Set())
@@ -130,6 +147,8 @@ export default function VentesFactureesEcritures({ etats, motifIncomplet, relect
   }
 
   const compte = (etat: EtatSourceDeVente) => lus?.sources.filter((s) => s.etat === etat).length ?? 0
+  const affichage = lus ? affichageDesSources(lus.sources, annee, valideesDepliees === annee) : null
+  const exercice = typeof annee === 'number' ? `de ${annee}` : 'du dossier'
 
   return (
     <div className="card" style={{ marginBottom: 20 }}>
@@ -161,12 +180,38 @@ export default function VentesFactureesEcritures({ etats, motifIncomplet, relect
         </p>
       ) : etats.sources.length === 0 ? (
         <p className="muted" style={{ marginBottom: 0 }}>Aucune vente facturée n’a d’écriture à passer, à reprendre ou à dire.</p>
-      ) : (
+      ) : (<>
+        {affichage && (affichage.valideesDeLExercice > 0 || affichage.autresExercices > 0) && (
+          <div className="field-row aligne-bas" style={{ marginBottom: 12 }}>
+            <p className="muted" style={{ margin: 0 }}>
+              {affichage.valideesDeLExercice > 0 && (affichage.valideesRepliees > 0
+                ? `${affichage.valideesDeLExercice} source${affichage.valideesDeLExercice > 1 ? 's' : ''} validée${affichage.valideesDeLExercice > 1 ? 's' : ''} ${exercice}, repliée${affichage.valideesDeLExercice > 1 ? 's' : ''} : rien ne s’y écrit plus.`
+                : `${affichage.valideesDeLExercice} source${affichage.valideesDeLExercice > 1 ? 's' : ''} validée${affichage.valideesDeLExercice > 1 ? 's' : ''} ${exercice}, montrée${affichage.valideesDeLExercice > 1 ? 's' : ''} ci-dessous.`)}
+              {affichage.valideesDeLExercice > 0 && affichage.autresExercices > 0 && ' '}
+              {affichage.autresExercices > 0 && `${affichage.autresExercices} source${affichage.autresExercices > 1 ? 's' : ''} d’autres exercices, à jour ou validée${affichage.autresExercices > 1 ? 's, ne sont pas montrées' : ', n’est pas montrée'} ici : ${affichage.autresExercices > 1 ? 'leur exercice, ou « Toutes », les' : 'son exercice, ou « Toutes », la'} montre.`}
+            </p>
+            {affichage.valideesDeLExercice > 0 && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                aria-expanded={affichage.valideesRepliees === 0}
+                onClick={() => setValideesDepliees(affichage.valideesRepliees > 0 ? annee : null)}
+              >
+                {affichage.valideesRepliees > 0
+                  ? affichage.valideesDeLExercice > 1 ? `Montrer les ${affichage.valideesDeLExercice} sources validées` : 'Montrer la source validée'
+                  : affichage.valideesDeLExercice > 1 ? 'Replier les sources validées' : 'Replier la source validée'}
+              </button>
+            )}
+          </div>
+        )}
+        {affichage && affichage.montrees.length === 0 ? (
+          <p className="muted" style={{ marginBottom: 0 }}>Aucune source {exercice} n’a d’écriture à passer ou à reprendre.</p>
+        ) : (
         <div className="table-scroll tableau-adaptable">
           <table className="table-empilable-etroite table-empilable-sans-jeu">
             <thead><tr><th>Source</th><th>Date</th><th>Montant</th><th>État</th><th></th></tr></thead>
             <tbody>
-              {etats.sources.map((s) => {
+              {(affichage?.montrees ?? []).map((s) => {
                 const occupee = enCours.has(s.cle)
                 const choix = s.choixDuCompte
                 const saisie = saisies[s.cle] ?? ''
@@ -275,7 +320,8 @@ export default function VentesFactureesEcritures({ etats, motifIncomplet, relect
             </tbody>
           </table>
         </div>
-      )}
+        )}
+      </>)}
 
       {erreur && <p className="error-text" style={{ marginBottom: 0 }}>{erreur}</p>}
     </div>

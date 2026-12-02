@@ -57412,3 +57412,14 @@ Suite entière : 26 078 cas, verts hors deux délais dépassés d'une machine ch
 - Garde de source `motifsDesLecturesAuClient.test.ts` : de tout écran à `espace`, toute interpolation rendue d'un `….echec`/`….motif`
   et tout `echec: messageErreur(` sont des fautes ; sept exceptions comptées (phrases de l'application, branches du cabinet seul,
   motif rendu par `motifSelonLEspace`), un plancher, un défaut planté. Vingt et un tests rouges avant, verts après.
+
+### 02/12/2026 — DEMO2-Q6 ET DEMO2-Q7 (A) : LA PIÈCE PROPOSÉE D'UN DÉBIT EN TÊTE, LES VENTES FACTURÉES DE L'EXERCICE CHOISI
+
+La fiche d'un débit LIBRE d'un dossier basculé rend « Contre-passer l'encaissement d'une facture » après les propositions (pièce,
+rejet, échéance, emprunt, TVA), avant le choix à la main ; réservé ou classé, ses gestes restent en tête (`FicheMouvement.tsx`,
+un seul rendu placé à deux endroits). « Associer cette pièce » reste au pied, toujours visible. La section « Ventes facturées »
+range chaque source par l'exercice de ses ÉCRITURES (`annees` : composées, figées comprises, et lignes du brouillon ; sinon l'année
+de sa date — un encaissement de 2026 d'une facture de 2025 est de 2026) ; `affichageDesSources` montre l'exercice choisi, replie
+ses validées sous un bouton qui les compte, compte sans les montrer les sources à jour ou validées des autres exercices, et montre
+toujours, de tout exercice, ce que les compteurs annoncent (à écrire, à réécrire, à retirer, ne s'écrit pas) : compteurs, exports
+et gestes inchangés. `demonstration.mjs` le vérifie (0 faute à 1 440, 1 024 et 390 px) ; restent 46 « à jour » en 2026 (DEMO3-Q1).

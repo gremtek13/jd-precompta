@@ -457,6 +457,10 @@ describe('le compte de contrepartie d’une compensation', () => {
     changeable()
     faux.parTable.ecritures_brouillon = (faux.parTable.ecritures_brouillon ?? []).map((l) => ({ ...l, statut: 'validee' }))
     monter({ valides: [2025] })
+    // Validée, la source est repliée (DEMO2-Q7 (A)) : le bouton qui la compte la déplie.
+    const deplier = await waitFor(() => within(section()).getByRole('button', { name: /^Montrer (la source validée|les \d+ sources validées)$/ }))
+    expect(within(section()).queryByText(/^L’encaissement du 20\/11\/2025 de la facture F2025-0001/)).toBeNull()
+    fireEvent.click(deplier)
     const ligne = await waitFor(() => ligneDe(NOM_E1))
     expect(within(ligne).getByText('validée')).toBeTruthy()
     expect(within(ligne).queryByRole('button', { name: 'Changer le compte' })).toBeNull()

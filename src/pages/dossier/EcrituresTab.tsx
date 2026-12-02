@@ -1386,6 +1386,7 @@ export default function EcrituresTab({
       {ventesParLesFactures && (
         <VentesFactureesEcritures
           etats={etatsVentes}
+          annee={anneeFilter}
           motifIncomplet={lectureVentesDuDossier === null ? null : motifVentesIncompletes}
           relecture={loading}
           relire={load}
