@@ -25,6 +25,8 @@
 //                                                           # seconde à côté (une autre copie de travail), que ce script suit aussi
 //   node outils/captures/gestes.mjs [largeur]               # 1440 par défaut ; 390 joue le téléphone (la fiche flottante)
 //   GESTES=gestes/caisse node outils/captures/gestes.mjs    # les seuls gestes dont le nom commence ainsi
+//   GESTES_DELAI_S=300 node outils/captures/gestes.mjs      # le délai global d'un geste (180 s par défaut) : au-delà, une faute
+//                                                           # nommée, et la passe continue
 //
 // Ce qui se relève à chaque geste, et se compte (le script échoue sur la moindre faute) :
 //   - le geste lui-même : l'état attendu à l'écran après le clic (« Rapproché », « Validée », la ligne importée…), sinon la faute
@@ -636,9 +638,12 @@ const GESTES = [
     jouer: async (page) => {
       const fiche = await ouvrirLeMouvement(page, 'CB PHARMA DISTRIB SUD')
       await fiche.getByRole('button', { name: 'Régler plusieurs pièces…', exact: true }).click()
-      await fiche.getByLabel('Pièce 1', { exact: true }).selectOption({ label: '10/09/2026 — Pharma Distrib Sud — 186,40 € — à valider' })
+      // Le libellé d'une option porte le montant de `formatMoney`, dont l'espace avant « € » est INSÉCABLE (U+00A0) : `selectOption`
+      // compare le libellé au caractère près, et une espace ordinaire n'y trouvait jamais l'option — il attendait alors jusqu'au
+      // délai, sans rien dire de plus que « waiting for getByLabel('Pièce 1') » (la faute connue depuis VENTE2, FEN3-Q2).
+      await fiche.getByLabel('Pièce 1', { exact: true }).selectOption({ label: '10/09/2026 — Pharma Distrib Sud — 186,40\u00a0€ — à valider' })
       await fiche.getByLabel('Part de la pièce 1').fill('159.05')
-      await fiche.getByLabel('Pièce 2', { exact: true }).selectOption({ label: '21/08/2026 — Papeterie Moderne — 27,35 €' })
+      await fiche.getByLabel('Pièce 2', { exact: true }).selectOption({ label: '21/08/2026 — Papeterie Moderne — 27,35\u00a0€' })
       await fiche.getByLabel('Part de la pièce 2').fill('27.35')
       await doubleClic(fiche.getByRole('button', { name: 'Régler ces pièces', exact: true }))
       await fiche.getByRole('heading', { name: 'Règle plusieurs pièces' }).waitFor({ timeout: 10000 })
@@ -1575,11 +1580,17 @@ const executable = process.env.CHROMIUM ?? (revision
 const navigateur = await chromium.launch({ executablePath: executable })
 
 const prefixe = process.env.GESTES ?? ''
-// `GESTES_SAUF=gestes/reglement-groupe` : écarter des gestes nommés (séparés par des virgules) — un geste connu en faute qui, sur un
-// banc engorgé, bloque la page au lieu d'expirer (02/12/2026, à 390 px) ; le total le dit.
-const sauf = (process.env.GESTES_SAUF ?? '').split(',').map((n) => n.trim()).filter(Boolean)
-const joues = GESTES.filter((g) => g.nom.startsWith(prefixe) && !sauf.includes(g.nom))
-if (sauf.length > 0) console.log(`Écartés à la demande : ${sauf.join(', ')}`)
+const joues = GESTES.filter((g) => g.nom.startsWith(prefixe))
+// LE DÉLAI GLOBAL D'UN GESTE (FEN3-Q2 (A), 02/12/2026) : le jeu, les relevés et les mesures de l'écran d'après, ensemble. Chaque attente
+// de Playwright a son délai, mais une page qui ne rend plus la main (un `evaluate` qui ne revient pas, une mesure sur un banc engorgé)
+// bloquait toute la passe ; au-delà, le geste est une FAUTE nommée, son contexte se ferme sans l'attendre, et la passe continue.
+// `GESTES_DELAI_S` le règle (180 s par défaut : le plus long des gestes en prend une soixantaine sur une machine chargée).
+const DELAI_DU_GESTE_MS = Number(process.env.GESTES_DELAI_S ?? 180) * 1000
+const DEPASSE = Symbol('délai dépassé')
+const auPlusTard = (promesse, ms) => {
+  let minuteur
+  return Promise.race([promesse, new Promise((r) => { minuteur = setTimeout(() => r(DEPASSE), ms) })]).finally(() => clearTimeout(minuteur))
+}
 // Les gestes des fiches d'un mouvement et d'une pièce, et de la caisse (GESTES-Q1 (A)) : un focus perdu y est une faute.
 // « gestes/echeance-de-cotisation » juge le sien dans la fiche, avant de passer à l'onglet Cotisations.
 const GESTES_AU_FOCUS_RENDU = new Set([
@@ -1602,70 +1613,86 @@ for (const geste of joues) {
     localStorage.setItem('banc-ecritures', '1')
     for (const [cle, valeur] of Object.entries(leviers)) localStorage.setItem(cle, valeur)
   }, geste.leviers ?? {})
-  const page = await contexte.newPage()
   const fautes = []
   const remarques = []
   const alertes = []
-  const surConsole = (m) => {
-    if (m.type() === 'error' || (m.type() === 'warning' && /React|Warning:/.test(m.text()))) fautes.push(`console (${m.type()}) : ${m.text().split('\n')[0].slice(0, 200)}`)
-    if (m.type() === 'warning' && m.text().startsWith('[banc]')) remarques.push(m.text().slice(0, 200))
+  // Le journal de ce qui est parti, relevé par le jeu : un geste qui dépasse son délai le dit sans lui.
+  let journalDuGeste = []
+  const jeu = (async () => {
+    const page = await contexte.newPage()
+    const surConsole = (m) => {
+      if (m.type() === 'error' || (m.type() === 'warning' && /React|Warning:/.test(m.text()))) fautes.push(`console (${m.type()}) : ${m.text().split('\n')[0].slice(0, 200)}`)
+      if (m.type() === 'warning' && m.text().startsWith('[banc]')) remarques.push(m.text().slice(0, 200))
+    }
+    const surErreur = (e) => fautes.push(`exception de la page : ${String(e?.message ?? e).split('\n')[0].slice(0, 200)}`)
+    // Un `window.alert` ou un `window.confirm` : retenu, accepté — sauf quand une aide d'ecrituresLibres.mjs l'accepte elle-même.
+    const surDialogue = (d) => {
+      alertes.push(d.message())
+      // Une invite (`window.prompt`) reçoit la valeur qu'elle propose : celle que l'écran juge juste.
+      if (page.listenerCount('dialog') === 1) d.accept(d.type() === 'prompt' ? d.defaultValue() : undefined).catch(() => {})
+    }
+    page.on('console', surConsole)
+    page.on('pageerror', surErreur)
+    page.on('dialog', surDialogue)
+    await page.goto(`${BASE_DU_BANC}${geste.chemin}`)
+    await page.waitForTimeout(1200)
+    try {
+      await geste.jouer(page, alertes)
+    } catch (e) {
+      // La première ligne de l'erreur, et celle qui nomme ce que Playwright attendait : la faute dit quelle attente a expiré.
+      const lignes = String(e?.message ?? e).split('\n')
+      const attente = lignes.find((l) => /waiting for|locator\(/.test(l) && l !== lignes[0])
+      fautes.push(`le geste n’a pas abouti : ${lignes[0].slice(0, 200)}${attente ? ` — ${attente.trim().slice(0, 200)}` : ''}`)
+    }
+    await page.waitForTimeout(1500)
+    for (const a of alertes) if (BRUT.test(a)) fautes.push(`message brut dans une alerte : « ${a.replace(/\s+/g, ' ').slice(0, 200)} »`)
+    const etat = await page.evaluate((brut) => {
+      const re = new RegExp(brut)
+      const texte = document.querySelector('.main')?.innerText ?? document.body.innerText
+      const bruts = texte.split('\n').filter((l) => re.test(l)).map((l) => l.trim().slice(0, 160))
+      const bloques = [...document.querySelectorAll('button:disabled')].map((b) => (b.innerText || '').trim()).filter((t) => /…$/.test(t))
+      // Une fenêtre superposée : déclarée (`aria-modal`), ou un voile fixe qui couvre la vue et porte une carte (les formulaires de la
+      // facture, de l'avoir, de l'e-mail, que rien ne déclare).
+      const voiles = [...document.querySelectorAll('body *')].filter((e) => {
+        if (getComputedStyle(e).position !== 'fixed' || !e.querySelector('.card')) return false
+        const r = e.getBoundingClientRect()
+        return r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9
+      })
+      const fenetres = new Set([...document.querySelectorAll('[aria-modal="true"]'), ...voiles.filter((v) => !v.querySelector('[aria-modal="true"]'))]).size
+      const journal = (window.__ecrituresDuBanc ?? []).map((e) => ({ ...e }))
+      const focus = document.activeElement === document.body
+      return { bruts, bloques, fenetres, journal, focus }
+    }, BRUT.source)
+    for (const b of etat.bruts) fautes.push(`message brut à l’écran : « ${b} »`)
+    for (const b of etat.bloques) fautes.push(`verrou qui ne se relâche pas : le bouton « ${b} » reste désactivé`)
+    // Un refus garde sa fenêtre ouverte, et la saisie avec elle (`fenetreGardee`) : ce n'est pas une faute.
+    if (etat.fenetres > 0 && !geste.fenetreGardee) fautes.push(`${etat.fenetres} fenêtre(s) superposée(s) restée(s) ouverte(s) après le geste`)
+    if (geste.ecrit && etat.journal.length === 0) fautes.push('aucune écriture n’est partie vers le faux Supabase')
+    for (const e of etat.journal) if (e.filtresNonTenus.length > 0) remarques.push(`${e.genre} sur ${e.table} : filtre(s) non tenu(s) — ${e.filtresNonTenus.join(', ')}`)
+    // GESTES-Q1 (A) : dans les fiches d'un mouvement et d'une pièce, et dans la caisse, le focus perdu se rend
+    // (src/lib/focusApresGeste.ts) — là, un focus rendu au document est une FAUTE ; ailleurs, encore une remarque.
+    if (etat.focus) {
+      const phrase = 'le focus est rendu au document après le geste (le bouton cliqué a quitté l’écran sans le passer à un autre)'
+      if (GESTES_AU_FOCUS_RENDU.has(geste.nom)) fautes.push(phrase)
+      else remarques.push(phrase)
+    }
+    journalDuGeste = etat.journal
+    fautes.push(...await mesurerLesDebordements(page, null, false))
+    fautes.push(...(await mesurerLesBoutons(page, null)).fautes)
+  })()
+  const issue = await auPlusTard(jeu.then(() => null, (e) => e), DELAI_DU_GESTE_MS)
+  if (issue === DEPASSE) {
+    fautes.push(`le geste a dépassé son délai global de ${DELAI_DU_GESTE_MS / 1000} s (la page ne rendait plus la main) : il est arrêté, la passe continue`)
+    jeu.catch(() => {})
+  } else if (issue) {
+    fautes.push(`le relevé d’après le geste a échoué : ${String(issue?.message ?? issue).split('\n')[0].slice(0, 200)}`)
   }
-  const surErreur = (e) => fautes.push(`exception de la page : ${String(e?.message ?? e).split('\n')[0].slice(0, 200)}`)
-  // Un `window.alert` ou un `window.confirm` : retenu, accepté — sauf quand une aide d'ecrituresLibres.mjs l'accepte elle-même.
-  const surDialogue = (d) => {
-    alertes.push(d.message())
-    // Une invite (`window.prompt`) reçoit la valeur qu'elle propose : celle que l'écran juge juste.
-    if (page.listenerCount('dialog') === 1) d.accept(d.type() === 'prompt' ? d.defaultValue() : undefined).catch(() => {})
-  }
-  page.on('console', surConsole)
-  page.on('pageerror', surErreur)
-  page.on('dialog', surDialogue)
-  await page.goto(`${BASE_DU_BANC}${geste.chemin}`)
-  await page.waitForTimeout(1200)
-  try {
-    await geste.jouer(page, alertes)
-  } catch (e) {
-    // La première ligne de l'erreur, et celle qui nomme ce que Playwright attendait : la faute dit quelle attente a expiré.
-    const lignes = String(e?.message ?? e).split('\n')
-    const attente = lignes.find((l) => /waiting for|locator\(/.test(l) && l !== lignes[0])
-    fautes.push(`le geste n’a pas abouti : ${lignes[0].slice(0, 200)}${attente ? ` — ${attente.trim().slice(0, 200)}` : ''}`)
-  }
-  await page.waitForTimeout(1500)
-  for (const a of alertes) if (BRUT.test(a)) fautes.push(`message brut dans une alerte : « ${a.replace(/\s+/g, ' ').slice(0, 200)} »`)
-  const etat = await page.evaluate((brut) => {
-    const re = new RegExp(brut)
-    const texte = document.querySelector('.main')?.innerText ?? document.body.innerText
-    const bruts = texte.split('\n').filter((l) => re.test(l)).map((l) => l.trim().slice(0, 160))
-    const bloques = [...document.querySelectorAll('button:disabled')].map((b) => (b.innerText || '').trim()).filter((t) => /…$/.test(t))
-    // Une fenêtre superposée : déclarée (`aria-modal`), ou un voile fixe qui couvre la vue et porte une carte (les formulaires de la
-    // facture, de l'avoir, de l'e-mail, que rien ne déclare).
-    const voiles = [...document.querySelectorAll('body *')].filter((e) => {
-      if (getComputedStyle(e).position !== 'fixed' || !e.querySelector('.card')) return false
-      const r = e.getBoundingClientRect()
-      return r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9
-    })
-    const fenetres = new Set([...document.querySelectorAll('[aria-modal="true"]'), ...voiles.filter((v) => !v.querySelector('[aria-modal="true"]'))]).size
-    const journal = (window.__ecrituresDuBanc ?? []).map((e) => ({ ...e }))
-    const focus = document.activeElement === document.body
-    return { bruts, bloques, fenetres, journal, focus }
-  }, BRUT.source)
-  for (const b of etat.bruts) fautes.push(`message brut à l’écran : « ${b} »`)
-  for (const b of etat.bloques) fautes.push(`verrou qui ne se relâche pas : le bouton « ${b} » reste désactivé`)
-  // Un refus garde sa fenêtre ouverte, et la saisie avec elle (`fenetreGardee`) : ce n'est pas une faute.
-  if (etat.fenetres > 0 && !geste.fenetreGardee) fautes.push(`${etat.fenetres} fenêtre(s) superposée(s) restée(s) ouverte(s) après le geste`)
-  if (geste.ecrit && etat.journal.length === 0) fautes.push('aucune écriture n’est partie vers le faux Supabase')
-  for (const e of etat.journal) if (e.filtresNonTenus.length > 0) remarques.push(`${e.genre} sur ${e.table} : filtre(s) non tenu(s) — ${e.filtresNonTenus.join(', ')}`)
-  // GESTES-Q1 (A) : dans les fiches d'un mouvement et d'une pièce, et dans la caisse, le focus perdu se rend
-  // (src/lib/focusApresGeste.ts) — là, un focus rendu au document est une FAUTE ; ailleurs, encore une remarque.
-  if (etat.focus) {
-    const phrase = 'le focus est rendu au document après le geste (le bouton cliqué a quitté l’écran sans le passer à un autre)'
-    if (GESTES_AU_FOCUS_RENDU.has(geste.nom)) fautes.push(phrase)
-    else remarques.push(phrase)
-  }
-  fautes.push(...await mesurerLesDebordements(page, null, false))
-  fautes.push(...(await mesurerLesBoutons(page, null)).fautes)
-  await contexte.close()
-  const ecritures = etat.journal.map((e) => `${e.genre}${e.table ? ` ${e.table}` : ''} (${e.lignes})`).join(', ')
+  // Fermer le contexte coupe ce qui attendait encore dans la page ; s'il ne rend pas la main non plus, on ne l'attend pas. Ce que le
+  // jeu arrêté consigne encore en tombant (« page closed ») n'est que l'écho de l'arrêt : il ne se compte pas.
+  const arretees = fautes.length
+  await auPlusTard(contexte.close().catch(() => {}), 15000)
+  if (issue === DEPASSE) fautes.length = arretees
+  const ecritures = journalDuGeste.map((e) => `${e.genre}${e.table ? ` ${e.table}` : ''} (${e.lignes})`).join(', ')
   console.log(`${geste.nom} : ${fautes.length === 0 ? 'joué, rien à redire' : `${fautes.length} faute(s)`}`
     + `${ecritures ? `\n   écritures : ${ecritures}` : ''}`
     + `${alertes.length ? `\n   alertes : ${alertes.map((a) => `« ${a.replace(/\s+/g, ' ').slice(0, 140)} »`).join(' ; ')}` : ''}`
