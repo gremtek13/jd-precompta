@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { banquesDuDossier } from './banqueDuMouvement'
 import {
   candidatesALaReunion, confirmationDeLaReunion, jugerLaModification, lireLaSaisie, raisonDeNePasReunir, refusDeLaReunion,
-  refusDesMontantsDeLEcheance, refusDuPaiementPersonnel, reunionInacheveeDite, saisieDe, valeursReunies, type ContexteDesGestes, type SaisieDeLEcheance,
+  refusDesMontantsDeLEcheance, refusDuPaiementPersonnel, refusDuRetrait, reunionInacheveeDite, saisieDe, valeursReunies,
+  type ContexteDesGestes, type SaisieDeLEcheance,
 } from './gestesDesEcheances'
 import { refusRapprochementCotisation } from './cotisationRapprochee'
 import { formatMoney } from './format'
@@ -287,5 +288,22 @@ describe('refusDesMontantsDeLEcheance', () => {
     expect(refusDesMontantsDeLEcheance(avecPart, 'engagement')).toBeNull()
     expect(refusDesMontantsDeLEcheance(v({ montant_autres_impots: 801 }), 'engagement'))
       .toBe(`La part « autres impôts » (${formatMoney(801)}) dépasse le montant de l’échéance (${formatMoney(800)}).`)
+  })
+})
+
+// RELECTURE ADVERSE DU 02/12/2026 : le retrait se juge comme `supprimer_echeance_cotisation` le fait — le rapprochement défait
+// d'abord, la garde lit alors la date propre de l'échéance (éprouvé sur une réplique : 23514 sur l'échéance du 31/12/2025 payée
+// le 5 janvier 2026, l'exercice 2025 validé).
+describe('refusDuRetrait', () => {
+  const dec = cotisation({ id: 'dec', echeance: '2025-12-31' })
+  it('payée l’année suivante, datée d’un exercice validé : refusé sous les mots de la base', () => {
+    const r = refusDuRetrait(dec, contexte({ mouvements: { dec: ligne({ date: '2026-01-05', montant: -300 }) } }))
+    expect(r?.startsWith('L\'exercice 2025 est validé : cette échéance ne se supprime plus.')).toBe(true)
+  })
+  it('sans mouvement, ni figée : rien ; figée : les mots du gel', () => {
+    const mars = cotisation({ id: 'mars', echeance: '2026-03-20' })
+    expect(refusDuRetrait(mars, contexte())).toBeNull()
+    expect(refusDuRetrait(mars, contexte({ mouvements: { mars: ligne({ date: '2026-03-20' }) } }))).toBeNull()
+    expect(refusDuRetrait(dec, contexte({ figee: () => 'L\'exercice 2025 est validé' }))).toBe('L\'exercice 2025 est validé : cette échéance ne se supprime plus.')
   })
 })

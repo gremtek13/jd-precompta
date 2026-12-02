@@ -367,6 +367,26 @@ export function ceQuiFigeLEcheance(c: CotisationDeclaree, ctx: ContexteDesGestes
   return null
 }
 
+/**
+ * POURQUOI « RETIRER » NE PASSERAIT PAS, sous les mots de la base ; nul sinon (relecture adverse du 02/12/2026).
+ * `supprimer_echeance_cotisation` défait d'abord le rapprochement, PUIS supprime : `garder_cotisation_valide` juge alors la
+ * suppression à la date propre de l'échéance (son paiement personnel, sinon son échéance), le mouvement n'étant plus là. Une
+ * échéance du 31/12 d'un exercice validé, payée par le prélèvement du 3 janvier suivant, n'est pas figée (`figee` lit la date
+ * du mouvement) — « Modifier » lui reste —, mais son retrait se refusait APRÈS le clic : retirée, elle serait revenue à sa date,
+ * dans l'exercice validé. Le refus se dit désormais avant.
+ */
+export function refusDuRetrait(c: CotisationDeclaree, ctx: Pick<ContexteDesGestes, 'figee' | 'dateFigee' | 'mouvementDe'>): string | null {
+  const figee = ctx.figee(c)
+  if (figee) return `${figee} : cette échéance ne se supprime plus.`
+  const mouvement = ctx.mouvementDe(c)
+  const propre = mouvement ? ctx.dateFigee(c.paiement_personnel_le ?? c.echeance) : null
+  if (mouvement && propre) {
+    return `${propre} : cette échéance ne se supprime plus. Datée du ${formatDate(c.echeance)}, elle compte dans l’exercice ouvert par `
+      + `${leMouvement(mouvement)}, qui la paie ; retirée, elle reviendrait à sa date, dans l’exercice validé.`
+  }
+  return null
+}
+
 // Une échéance figée ou payée depuis le compte personnel : sa description seule change, la saisie portant ses montants,
 // sa date et son marqueur tels qu'ils sont. Tout le reste garde le refus d'hier, sous les mots de la base.
 function jugerLaDescriptionSeule(
