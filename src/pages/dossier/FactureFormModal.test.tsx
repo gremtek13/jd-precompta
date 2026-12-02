@@ -188,6 +188,32 @@ describe('FactureFormModal — l’en-tête est le total des lignes qui partent'
     expect(args.p_facture).toMatchObject({ montant_ht: 100, montant_tva: 20, montant_ttc: 120 })
   })
 
+  // FACT2-Q3 (A) : une facture au TTC négatif (une remise saisie en prix négatif, plus forte que la prestation) est un avoir
+  // qui ne dit pas son nom ; elle se validait. Le formulaire la retient avant le clic ; le brouillon reste enregistrable.
+  it('une facture au total TTC négatif ne se valide pas, et le dit (FACT2-Q3)', async () => {
+    monter('redevable')
+    fireEvent.change(champs(0)[2], { target: { value: '100' } })
+    fireEvent.click(screen.getByRole('button', { name: '+ Ligne' }))
+    fireEvent.change(champs(1)[0], { target: { value: 'Remise' } })
+    fireEvent.change(champs(1)[1], { target: { value: '1' } })
+    fireEvent.change(champs(1)[2], { target: { value: '-150' } })
+    expect(screen.getByText(/Le total TTC de cette facture est négatif/)).toBeTruthy()
+    expect(valider()).toHaveProperty('disabled', true)
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer le brouillon' }).click() })
+    expect(faux.appels).toHaveLength(1)
+    expect(faux.appels[0].args.p_valider).toBe(false)
+  })
+  it('une remise qui laisse le total positif ne retient rien (FACT2-Q3)', () => {
+    monter('redevable')
+    fireEvent.change(champs(0)[2], { target: { value: '100' } })
+    fireEvent.click(screen.getByRole('button', { name: '+ Ligne' }))
+    fireEvent.change(champs(1)[0], { target: { value: 'Remise' } })
+    fireEvent.change(champs(1)[1], { target: { value: '1' } })
+    fireEvent.change(champs(1)[2], { target: { value: '-30' } })
+    expect(screen.queryByText(/Le total TTC de cette facture est négatif/)).toBeNull()
+    expect(valider()).toHaveProperty('disabled', false)
+  })
+
   // LE GARDE SYMÉTRIQUE : une ligne neuve laissée vide n'est pas une ligne écartée qu'il faudrait signaler.
   it('ne dit rien d’une ligne neuve laissée vide', () => {
     monter('redevable')

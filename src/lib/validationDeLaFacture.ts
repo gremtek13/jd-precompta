@@ -389,3 +389,19 @@ export function refusDeLaLigneAZero(v: LigneAZeroAJuger): RefusDeLaLigneAZero | 
   if (!v.tauxDesLignes.some((taux) => taux === 0)) return null
   return { cle: REFUS_LIGNE_A_ZERO.cle, code: REFUS_LIGNE_A_ZERO.code, message: REFUS_LIGNE_A_ZERO.modele }
 }
+
+// ── LA FACTURE AU TOTAL NÉGATIF (FACT2-Q3 (A), 02/12/2026, la partie de l'écran) ─────────────────────────────────────────
+// Une remise plus forte que les lignes qu'elle diminue, ou une ligne négative saisie pour « annuler » une vente, donnait une
+// FACTURE dont le TTC est négatif : c'est un avoir qui ne dit pas son nom — il ne cite aucune facture (CGI, ann. II,
+// art. 242 nonies A, I, 13°, la référence de la facture qu'il rectifie) et compterait en recette négative partout où la
+// facture compte. Le formulaire le refuse avant le clic ; la base ne le refuse pas encore (rien n'y est changé ici) : ce
+// refus n'est donc pas un rang de la garde, et il n'entre pas dans `REFUS_DE_LA_VALIDATION`, que son test confronte au texte
+// de la base. Un avoir, lui, a son propre formulaire, et un TTC nul reste permis (une facture gratuite se facture).
+export const REFUS_DU_TOTAL_NEGATIF = 'Le total TTC de cette facture est négatif : une facture ne peut pas valoir un montant '
+  + 'à rendre. Pour défaire tout ou partie d’une facture déjà validée, établis un avoir qui la cite ; sinon, corrige les lignes.'
+
+/** Le refus d'une FACTURE dont le TTC, tel qu'il part, est négatif ; null pour un avoir et pour un total nul ou positif. */
+export function refusDuTotalNegatif(v: { type: 'facture' | 'avoir'; montantTtc: number }): string | null {
+  if (v.type !== 'facture') return null
+  return v.montantTtc < 0 ? REFUS_DU_TOTAL_NEGATIF : null
+}
