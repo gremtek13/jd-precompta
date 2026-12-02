@@ -80,7 +80,7 @@ await contexte.addInitScript(() => {
   }).observe(document, { childList: true, subtree: true })
 })
 await contexte.route(/^https?:\/\//, (r) => (r.request().url().startsWith(BASE_DU_BANC) ? r.continue() : r.abort()))
-const page = await contexte.newPage()
+let page = await contexte.newPage()
 
 // La fenêtre du dessus : un dialogue visible qui n'en contient aucun autre visible, le dernier dans l'ordre du document. Elle reçoit
 // la marque `data-banc-haut` ; rendue : son nom, si la visite y a tapé, et si le focus y est.
@@ -128,6 +128,8 @@ for (const { dossier, onglet, chemin, nom, apres } of visites.filter((v) => v.no
     await apres(page)
   } catch (e) {
     nonJouees += 1
+    // Un onglet qui plante (un banc à court de mémoire) se remplace : sinon toutes les visites suivantes tomberaient avec lui.
+    if (/crashed/i.test(String(e?.message ?? e))) page = await contexte.newPage()
     console.log(`${nom} : la visite ne s’est pas jouée (${String(e?.message ?? e).split('\n')[0].slice(0, 120)})`)
     continue
   }

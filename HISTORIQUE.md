@@ -57148,3 +57148,11 @@ reproduit, un second compte arrêté fin octobre (puis clos), et 600 dossiers ti
 mutations (couverture partielle admise, un compte sur deux) mordent. `outils/demonstration/preuve.mts` passe son compte unique.
 **COTISR-Q1 (B)** : `avisDuChangementDExercice` (lib/gestesDesEcheances.ts), dit sur la ligne de l'onglet Cotisations, jamais refusé ;
 les gestes eux-mêmes restent dans l'onglet Banque, qui ne le dit pas encore.
+
+### 02/12/2026 — FEN-Q1 AU BANC : FENETRES.MJS
+
+`outils/captures/fenetres.mjs` rejoue les visites de `debordements.mjs` (exportées, avec `preparerLaPasse`), et juge au clavier chaque fenêtre ouverte : focus entré, 60 Tab et 30 Maj+Tab sans sortie, Échap sans saisie qui ferme sans question et rend le focus à l'ouvreur (relevé au dernier pointeur ou à la dernière touche). Premier passage à 1 440 px : 10 fautes, toutes corrigées, le test d'écran d'abord.
+- L'encaissement d'une facture (neuf visites, cabinet et client) posait la question sur le formulaire PROPOSÉ par la lecture : la saisie se compare désormais à ce qui a été proposé (`saisieDiffere`), et l'étape de déclaration à son ouverture.
+- L'e-reporting (« Confirmer le régime ») : même défaut, et le focus restait hors de la fenêtre (`autoFocus` sur « À partir du ») ; la plateforme du client (« Modifier ») aussi (`autoFocus` sur le nom).
+- L'équipe : « Annuler » sur la confirmation d'une entrée ne rendait pas le focus au bouton « Créer le compte ».
+Après correction : 0 faute (1 440 cabinet 60 fenêtres jugées, client 29, client-banque 31 ; 390 cabinet 53). Notés sans faute : les trois fenêtres de FEN1-Q1 qui questionnent sans saisie, et des ouvreurs partis de la page (le remplacement d'un client ou d'un article, la fenêtre de choix fermée ; les fenêtres Super PDP et adresse de réception du client).
