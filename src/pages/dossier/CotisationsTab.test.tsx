@@ -738,7 +738,11 @@ describe('CotisationsTab — ce qu’un exercice validé a figé', () => {
     monter('tresorerie', [2025])
 
     await screen.findByText('Prélevée le 05/01/2026')
-    expect(ligneDe('28/12/2025').querySelector('button.btn-danger')?.textContent).toBe('Retirer')
+    // Non figée (son prélèvement est de 2026), mais le retrait la défait de son prélèvement avant de la supprimer, à sa
+    // propre date, dans l'exercice validé : la base le refuse (23514, éprouvé sur une réplique le 02/12/2026, COTIS-R2).
+    expect(ligneDe('28/12/2025').textContent).not.toContain('Figée')
+    expect(ligneDe('28/12/2025').querySelector('button.btn-danger')).toBeNull()
+    expect(ligneDe('28/12/2025').textContent).toContain('cette échéance ne se supprime plus')
     expect(ligneDe('20/12/2025').querySelector('button')).toBeNull()
     expect(ligneDe('20/12/2025').textContent).toContain('Figée')
   })
