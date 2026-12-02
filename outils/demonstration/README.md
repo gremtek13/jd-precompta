@@ -32,7 +32,10 @@ un bien repris amortis, le forfait kilométrique ; 2035 : recettes 58 850,05 €
 30 novembre, avec, voulus pour la démonstration : trois mouvements à traiter en novembre (un crédit de l'assurance maladie à
 associer, le débit d'une pièce validée — le rapprochement proposé —, des frais bancaires), deux pièces à valider dont un
 doublon probable, une facture échue impayée (M2026-0040), un appel Urssaf de février 2027 saisi d'avance, des seuils d'alerte
-du chiffre d'affaires à 5 % (la hausse sur douze mois se dit au 3ᵉ trimestre), les dotations de 2026 non écrites.
+du chiffre d'affaires à 5 % (au 3ᵉ trimestre, la hausse du cumul depuis le 1ᵉʳ janvier ; les douze mois glissants ne se
+comparent pas, le relevé de la fin de 2024 manquant ; en janvier 2027, « en attente » tant que les crédits de novembre et de
+décembre ne sont pas tous classés), les dotations de 2026 non écrites. Joué à l'écran : `outils/captures/demonstration.mjs`
+(DEROULE.md, dernière section).
 
 **Ce qu'il ne porte pas** : aucun fichier de pièce (le script n'écrit que la base ; « Aperçu indisponible. », dit en séance —
 DEMO-Q1 (A)), aucun accès client, aucune connexion de banque ni de plateforme. **L'empreinte d'un fichier absent** : chaque pièce

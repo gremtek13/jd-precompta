@@ -211,7 +211,13 @@ const sansLeTri = (html: string) => html
 const sansLeDialogue = (html: string) => html
   .replace(/ role="dialog" aria-modal="true" aria-labelledby="fenetre-vente-[a-z]+"/g, '')
   .replace(/<h2 id="fenetre-vente-[a-z]+"( style="[^"]*")?( tabindex="-1")?>/g, '<h2$1>')
-const empreinte = (html: string) => createHash('sha256').update(sansLeDialogue(sansLeTri(html))).digest('hex')
+// LE CABINET SE VOUVOIE (02/12/2026, relevé en jouant la démonstration à l'écran) : les deux phrases de l'onglet qui le tutoyaient
+// (« corrige une erreur », « si tu préfères l'envoyer toi-même ») sont rendues à leurs mots d'hier avant l'empreinte — rien d'autre ;
+// le client, lui, les lit inchangées.
+const sansLeVouvoiement = (html: string) => html
+  .replace('corrigez une erreur par une facture', 'corrige une erreur par une facture')
+  .replace('si vous préférez l\'envoyer vous-même', 'si tu préfères l\'envoyer toi-même')
+const empreinte = (html: string) => createHash('sha256').update(sansLeVouvoiement(sansLeDialogue(sansLeTri(html)))).digest('hex')
 const texte = (el: Element) => (el.textContent ?? '').replace(/\s/g, ' ')
 const sansMotsDuCabinet = (espace: 'cabinet' | 'client', t: string) => {
   if (espace === 'client') expect(motsDuCabinet(t)).toEqual([])

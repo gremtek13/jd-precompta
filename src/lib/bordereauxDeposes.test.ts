@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cibleDesBordereaux, ciblesDesBordereaux, nomDuBordereau, nombreDeBordereauxDeposes, ordonnerLesBordereaux, phraseDeLaRecherche,
-  PREFILTRE_DES_BORDEREAUX,
+  BOUTON_CHERCHER_LES_BORDEREAUX, CE_QUE_LA_RECHERCHE_NE_VOIT_PAS, cibleDesBordereaux, ciblesDesBordereaux, DETAIL_DES_BORDEREAUX_DEPOSES,
+  LIBELLE_BORDEREAUX_DEPOSES, nomDuBordereau, nombreDeBordereauxDeposes, ordonnerLesBordereaux, phraseDeLaRecherche,
+  PREFILTRE_DES_BORDEREAUX, PRESENTATION_DE_LA_RECHERCHE, TITRE_DE_LA_CARTE_DES_BORDEREAUX,
 } from './bordereauxDeposes'
 
 // LES BORDEREAUX DÉJÀ DÉPOSÉS (BOR6T-Q2 (A)). Des textes FICTIFS, écrits pour ce test : aucun bordereau réel.
@@ -63,5 +64,21 @@ describe('les mots', () => {
     expect(phraseDeLaRecherche({ etat: 'incomplete', dossierId: 'd', motif: 'coupé' })).toMatch(/rien ne se conclut/)
     expect(phraseDeLaRecherche({ etat: 'trouves', dossierId: 'd', bordereaux: [] })).toMatch(/^Aucune pièce/)
     expect(phraseDeLaRecherche(trouves)).toMatch(/ouvre sa fiche/)
+  })
+})
+
+// LA CARTE EST DU CABINET SEUL (la Vue d'ensemble), qui se vouvoie : « rien n’est supprimé sans toi » s'y lisait, relevé en jouant
+// la démonstration à l'écran le 02/12/2026 (outils/captures/demonstration.mjs).
+describe('les mots du cabinet', () => {
+  it('ne tutoient pas', () => {
+    const textes = [
+      TITRE_DE_LA_CARTE_DES_BORDEREAUX, PRESENTATION_DE_LA_RECHERCHE, BOUTON_CHERCHER_LES_BORDEREAUX, CE_QUE_LA_RECHERCHE_NE_VOIT_PAS,
+      LIBELLE_BORDEREAUX_DEPOSES, DETAIL_DES_BORDEREAUX_DEPOSES,
+      phraseDeLaRecherche({ etat: 'incomplete', dossierId: 'd', motif: 'coupé' }),
+      phraseDeLaRecherche({ etat: 'trouves', dossierId: 'd', bordereaux: [] }),
+      phraseDeLaRecherche({ etat: 'trouves', dossierId: 'd', bordereaux: [{ type: 'piece', id: 'x', deposeLe: '2026-01-01' }] }),
+    ]
+    for (const t of textes) expect(t, t).not.toMatch(/(?<![\p{L}’'])(tu|toi|ton|ta|tes|te|t’)(?![\p{L}])/iu)
+    expect(PRESENTATION_DE_LA_RECHERCHE).toMatch(/rien n’est supprimé sans vous\.$/)
   })
 })

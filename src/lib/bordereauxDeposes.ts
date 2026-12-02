@@ -100,7 +100,7 @@ export const TITRE_DE_LA_CARTE_DES_BORDEREAUX = 'Bordereaux de télétransmissio
 
 export const PRESENTATION_DE_LA_RECHERCHE = 'Un bordereau de télétransmission porte des noms de patients : il ne se dépose plus, '
   + 'mais un bordereau déposé avant ce refus reste au dossier. La recherche lit le texte des pièces et des documents du dossier, '
-  + 'sur cet ordinateur, et ne garde que ceux qui ont la forme d’un bordereau ; rien n’est supprimé sans toi.'
+  + 'sur cet ordinateur, et ne garde que ceux qui ont la forme d’un bordereau ; rien n’est supprimé sans vous.'
 
 export const BOUTON_CHERCHER_LES_BORDEREAUX = 'Chercher les bordereaux déjà déposés'
 

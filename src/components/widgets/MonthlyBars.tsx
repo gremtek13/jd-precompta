@@ -9,6 +9,16 @@ function libelleMois(mois: string): string {
   return `${MOIS_COURT[parseInt(mm, 10) - 1]} ${annee.slice(2)}`
 }
 
+// L'INFOBULLE D'UNE COLONNE DU BORD se cale sur ce bord, au lieu de se centrer sur sa colonne : centrée, celle du dernier mois — la
+// seule affichée sans survol — débordait de sa carte sur téléphone dès que ses montants passaient quatre chiffres (+4 205,90 €),
+// relevé en jouant la démonstration à l'écran le 02/12/2026 (outils/captures/demonstration.mjs, à 390 px). La première, au survol,
+// déborderait de même par la gauche.
+function calageDeLInfo(i: number, dernier: number): string {
+  if (dernier > 0 && i === dernier) return ' colonnes-info-fin'
+  if (dernier > 0 && i === 0) return ' colonnes-info-debut'
+  return ''
+}
+
 // Encaissements / décaissements par mois — forme "emphase" (voir guide de visualisation) : la série
 // qui compte (les rentrées) en couleur d'accent, l'autre en gris de retrait, jamais le rouge de danger
 // détourné en couleur de série. Deux séries, donc une légende ; colonnes ≤ 24 px arrondies au sommet
@@ -38,7 +48,7 @@ export default function MonthlyBars({ mois }: { mois: MoisPilotage[] }) {
             tabIndex={0}
           >
             {(survol === i || (survol === null && i === dernier)) && (
-              <div className="colonnes-info" role="tooltip">
+              <div className={`colonnes-info${calageDeLInfo(i, dernier)}`} role="tooltip">
                 <strong>{libelleMois(m.mois)}</strong>
                 <span>+{formatMoney(m.encaissements)}</span>
                 <span>−{formatMoney(m.decaissements)}</span>

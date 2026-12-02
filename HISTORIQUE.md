@@ -57341,3 +57341,18 @@ geste `gestes/bordereau-deja-importe` au banc, à 1440 et 390 px, sans faute.
   de l'appelant ; EDGE-Q3 ne retire que le compte créé dans l'appel ; les expressions neuves d'`extract-piece`, sur une citation déjà
   trouvée ; `demonstration.sql` sans secret, adresse, IBAN ni SIRET, aucun droit posé, chaque geste sous `authenticated` au nom du chef.
 - Une question : SECU5-Q1, le filtre par tiers de `lister_pieces`, qui compte encore les pièces dont le tiers est tu au modèle.
+### 02/12/2026 — DEMO2 : LA DÉMONSTRATION DE JANVIER JOUÉE À L'ÉCRAN
+
+DEROULE.md, étape par étape, dans un vrai navigateur (`outils/captures/demonstration.mjs`, 24 étapes, la date figée au 14/01/2027),
+sur les lignes que `demonstration.sql` écrit : le script collé sur une copie de la réplique à 277, ses 21 tables du dossier lues en
+JSON hors du dépôt (`outils/demonstration/versLeBanc.mjs`, qui refuse une table qu'il n'emporte pas), servies par le levier
+`banc-demonstration` du faux (`demonstrationDuBanc.ts` : le chef et le cabinet tirés deviennent ceux du banc, les listes rangées dans
+l'ordre de leurs écrans, le faux ne triant pas ; le compte bancaire par défaut d'un dossier chargé n'était pas écarté, corrigé).
+Joué sans faute à 1 440, 1 280, 1 024 et 390 px, la Balance 2025 égale à la 2035 validée, le FEC 2025 à 415 lignes et 188 écritures.
+Corrigé à l'écran : quatre phrases du cabinet qui le tutoyaient (Factures, l'avoir ; la carte des bordereaux ; la fiche d'un débit) ;
+l'en-tête du dossier à 1 024 px (le nom hors de sa boîte, ses pastilles sur trois lignes : l'identité garde 360 px) ; l'infobulle du
+dernier mois des colonnes, hors de sa carte sur téléphone (calée sur son bord). Le déroulé ne tenait plus en sept points : l'encart
+« Facture électronique » vit dans la Vue d'ensemble, « ce que l'assurance maladie doit » est sous son drapeau baissé, la facture en
+retard ne se dit pas dans la Vue d'ensemble, l'alerte reste « en attente » en janvier tant qu'un crédit de novembre ou décembre est à
+classer, chaque onglet s'ouvre sur 2027, le crédit CPAM du 12/12 ne se propose pas (deux parts), « Associer cette pièce » est au pied
+du panneau. Réécrit. Questions DEMO2-Q1 à Q7.

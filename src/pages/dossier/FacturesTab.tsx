@@ -558,9 +558,10 @@ export default function FacturesTab(props: Props) {
           {espace === 'client' && statutTva == null && (
             <p className="alerte-tva">Ton cabinet doit d’abord préciser ton statut de TVA : tes factures ne peuvent pas partir.</p>
           )}
+          {/* Le cabinet se vouvoie, le client se tutoie (la règle de l'espace) : la phrase se dit dans les deux formes. */}
           <p className="muted" style={{ marginTop: -8, marginBottom: 4 }}>
-            Une facture validée reçoit un numéro définitif et n'est plus modifiable — corrige une erreur
-            par une facture d'avoir plutôt qu'en la rouvrant.
+            Une facture validée reçoit un numéro définitif et n'est plus modifiable —{' '}
+            {espace === 'client' ? 'corrige' : 'corrigez'} une erreur par une facture d'avoir plutôt qu'en la rouvrant.
           </p>
           <details className="muted" style={{ marginBottom: 20 }}>
             <summary style={{ cursor: 'pointer' }}>En savoir plus</summary>
@@ -570,7 +571,7 @@ export default function FacturesTab(props: Props) {
               une facture peut être transmise par une plateforme agréée —{' '}
               {espace === 'client' ? 'la tienne, que tu relies dans « Tes plateformes »,' : 'celle du client, reliée dans l\'onglet Justificatifs,'}
               {' '}ou Super PDP — ou envoyée par e-mail ; imprimer/enregistrer en PDF
-              reste possible si tu préfères l'envoyer toi-même.
+              reste possible si {espace === 'client' ? 'tu préfères l\'envoyer toi-même' : 'vous préférez l\'envoyer vous-même'}.
             </p>
           </details>
 

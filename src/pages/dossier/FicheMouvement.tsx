@@ -1995,7 +1995,7 @@ export default function FicheMouvement({
             </p>
             {justificatifAttendu && (
               <p className="fiche-mouvement-alerte">
-                {justificatifAttendu} Avant d’affecter, vérifie que ce n’est pas ce paiement : affecté, il
+                {justificatifAttendu} Avant d’affecter, vérifiez que ce n’est pas ce paiement : affecté, il
                 compterait dans la 2035 à côté de sa pièce.
               </p>
             )}

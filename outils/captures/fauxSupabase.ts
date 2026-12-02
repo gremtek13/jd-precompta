@@ -100,6 +100,9 @@ const MEMBRE_DU_BANC = typeof localStorage === 'undefined' ? false : localStorag
 // L'ANNÉE DE CHARGE (levier `banc-charge`, 28/11/2026) : un dossier `d-charge` à la taille d'une année réelle de praticien, et des
 // lectures rendues par pages de 1 000 lignes au plus, comme PostgREST — voir chargeDuBanc.ts et charge.mjs. Sans lui, rien ne change.
 const CHARGE_DU_BANC = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-charge') === '1'
+// LE DOSSIER DE DÉMONSTRATION (levier `banc-demonstration`, 02/12/2026) : le dossier « Démonstration » tel que `demonstration.sql`
+// l'écrit, lu sur une réplique — voir demonstrationDuBanc.ts et outils/demonstration/versLeBanc.mjs. Sans lui, rien ne change.
+const DEMONSTRATION_DU_BANC = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-demonstration') === '1'
 // LE CABINET NEUF (levier `banc-cabinet-neuf`, 02/12/2026, la relecture du premier jour d'un autre cabinet) : `socle`, un cabinet
 // qui n'a que le socle des modules (aucune ligne d'`options_des_cabinets`, comme `create-cabinet` le crée) et ses dossiers ;
 // `vide`, le même sans aucun dossier — le premier jour ; `dossier-neuf`, son seul dossier tout juste créé (`DOSSIER_NEUF`). Le nom
@@ -2491,7 +2494,9 @@ function lignesDuBanc(table: string): Ligne[] {
   const horsCharge = (l: Ligne) => l.dossier_id !== dossierDeCharge
   if (levier !== '1') {
     if (table === 'comptes_bancaires') {
-      return [...(TABLES.dossiers ?? []).filter(horsCharge).map((d) => ({ ...COMPTE_PRINCIPAL_DU_BANC, id: `cb-${String(d.id)}-1`, dossier_id: d.id })), ...comptesDeCharge]
+      // Un DOSSIER se juge par son identifiant (`horsCharge` lit le `dossier_id` d'une ligne : sur un dossier, il ne filtrait rien,
+      // et le dossier de charge — ou celui de la démonstration — recevait en plus le compte principal du banc, vide).
+      return [...(TABLES.dossiers ?? []).filter((d) => d.id !== dossierDeCharge).map((d) => ({ ...COMPTE_PRINCIPAL_DU_BANC, id: `cb-${String(d.id)}-1`, dossier_id: d.id })), ...comptesDeCharge]
     }
     if (table === 'lignes_bancaires' || table === 'controles_releves_bancaires') {
       return base.map((l) => ({ ...l, compte_bancaire_id: l.compte_bancaire_id ?? `cb-${String(l.dossier_id)}-1` }))
@@ -2969,6 +2974,14 @@ if (CHARGE_DU_BANC) {
   charge.ajouterLAnneeDeCharge(TABLES, CLIENT_DU_BANC)
   comptesDeCharge = charge.COMPTES_DE_CHARGE
   dossierDeCharge = charge.DOSSIER_DE_CHARGE
+}
+
+// Le dossier de démonstration, chargé sous son seul levier : il tient son compte bancaire à lui, comme le dossier de charge.
+if (DEMONSTRATION_DU_BANC && !CHARGE_DU_BANC) {
+  const demonstration = await import('./demonstrationDuBanc')
+  const chargee = await demonstration.ajouterLaDemonstration(TABLES, CLIENT_DU_BANC)
+  comptesDeCharge = chargee.comptes
+  dossierDeCharge = chargee.dossier
 }
 
 // La connexion bancaire (ligne 24) : une banque du BAC À SABLE connectée au cabinet infirmier, son compte
@@ -4059,6 +4072,19 @@ function rpcDuBanc(nom: string, dossierId: string | undefined): { data: unknown;
   // leurs pièces, le troisième est validé, sa 2035 enregistrée — la forme exacte que lib/etatDuDossier.ts lit.
   if (nom === 'phase_des_exercices') {
     const annee = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric' }).format(new Date()))
+    // Le dossier de démonstration dit ses exercices tels qu'ils sont : 2025 validé (sa 2035 dans l'instantané), le reste en cours.
+    if (DEMONSTRATION_DU_BANC && dossierId === dossierDeCharge) {
+      const valides = (TABLES.exercices_valides ?? []).filter((e) => e.dossier_id === dossierId)
+      return {
+        data: [annee, annee - 1, annee - 2].map((a) => {
+          const v = valides.find((e) => e.annee === a)
+          return v === undefined
+            ? { annee: a, phase: 'pieces_attendues', valide_le: null, declaration_2035: false }
+            : { annee: a, phase: 'validee', valide_le: String(v.valide_le).slice(0, 10), declaration_2035: true }
+        }),
+        error: null,
+      }
+    }
     return {
       data: [
         { annee, phase: 'pieces_attendues', valide_le: null, declaration_2035: false },
