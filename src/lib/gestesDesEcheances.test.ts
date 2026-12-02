@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { banquesDuDossier } from './banqueDuMouvement'
 import {
   candidatesALaReunion, confirmationDeLaReunion, jugerLaModification, lireLaSaisie, raisonDeNePasReunir, refusDeLaReunion,
-  refusDesMontantsDeLEcheance, refusDuPaiementPersonnel, refusDuRetrait, reunionInacheveeDite, saisieDe, valeursReunies,
+  avisDuChangementDExercice, refusDesMontantsDeLEcheance, refusDuPaiementPersonnel, refusDuRetrait, reunionInacheveeDite, saisieDe, valeursReunies,
   type ContexteDesGestes, type SaisieDeLEcheance,
 } from './gestesDesEcheances'
 import { refusRapprochementCotisation } from './cotisationRapprochee'
@@ -305,5 +305,30 @@ describe('refusDuRetrait', () => {
     expect(refusDuRetrait(mars, contexte())).toBeNull()
     expect(refusDuRetrait(mars, contexte({ mouvements: { mars: ligne({ date: '2026-03-20' }) } }))).toBeNull()
     expect(refusDuRetrait(dec, contexte({ figee: () => 'L\'exercice 2025 est validé' }))).toBe('L\'exercice 2025 est validé : cette échéance ne se supprime plus.')
+  })
+})
+
+// COTISR-Q1 (B), écrite sur la recommandation le 02/12/2026 : le changement d'exercice de compte se dit avant le clic, jamais refusé.
+describe('avisDuChangementDExercice', () => {
+  const dec = cotisation({ id: 'dec', echeance: '2025-12-31' })
+  const janvier = ligne({ date: '2026-01-05', montant: -300 })
+  it('payée par un mouvement d’un exercice ouvert, datée d’un exercice validé : défaite, elle y reviendrait', () => {
+    expect(avisDuChangementDExercice(dec, contexte({ mouvements: { dec: janvier } }))).toBe(
+      `L'exercice 2025 est validé : datée du 31/12/2025, cette échéance compte pourtant dans l’exercice ouvert du prélèvement du 05/01/2026 (${formatMoney(300)}), `
+      + 'qui la paie. Ce rapprochement défait dans l’onglet Banque, elle reviendra dans l’exercice validé et ne se supprimera plus.')
+  })
+  it('que rien ne paie, datée d’un exercice validé : rapprochée d’un mouvement d’un exercice ouvert, elle changerait d’exercice', () => {
+    expect(avisDuChangementDExercice(dec, contexte({ figee: () => 'L\'exercice 2025 est validé' }))).toBe(
+      'L\'exercice 2025 est validé : datée du 31/12/2025, cette échéance y compte. Rapprochée dans l’onglet Banque d’un mouvement '
+      + 'd’un exercice ouvert, elle changera d’exercice de compte et comptera à la date de ce mouvement ; ce rapprochement défait, '
+      + 'elle reviendra dans l’exercice validé et ne se supprimera plus.')
+  })
+  it('rien à dire : une date propre d’un exercice ouvert, un mouvement lui-même figé, un paiement personnel', () => {
+    const mars = cotisation({ id: 'mars', echeance: '2026-03-20' })
+    expect(avisDuChangementDExercice(mars, contexte())).toBeNull()
+    expect(avisDuChangementDExercice(mars, contexte({ mouvements: { mars: ligne({ date: '2026-03-20' }) } }))).toBeNull()
+    const payeeEn2025 = contexte({ mouvements: { dec: ligne({ date: '2025-12-31' }) }, figee: () => 'L\'exercice 2025 est validé' })
+    expect(avisDuChangementDExercice(dec, payeeEn2025)).toBeNull()
+    expect(avisDuChangementDExercice(cotisation({ echeance: '2025-12-31', paiement_personnel_le: '2025-12-31' }), contexte())).toBeNull()
   })
 })

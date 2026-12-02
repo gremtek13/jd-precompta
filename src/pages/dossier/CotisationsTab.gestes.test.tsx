@@ -340,3 +340,33 @@ describe('CotisationsTab — retirer une échéance d’un exercice validé pay�
     expect(faux.rpcs).toEqual([])
   })
 })
+
+// COTISR-Q1 (B), écrite sur la recommandation le 02/12/2026 : rapprocher ou défaire le rapprochement d'une échéance datée d'un
+// exercice validé, avec un mouvement d'un exercice ouvert, la fait changer d'exercice de compte — dit sur la ligne, avant le clic de
+// l'onglet Banque, sans rien refuser.
+describe('CotisationsTab — l’échéance qui changerait d’exercice de compte (COTISR-Q1)', () => {
+  it('payée en janvier, datée du 31/12 d’un exercice validé : défaite, elle reviendrait dans l’exercice validé', async () => {
+    faux.cotisations = [cotisation({ id: 'cot-dec', echeance: '2025-12-31', montant_appele: 300, montant_csg_crds: 0 })]
+    faux.lignes = [ligne({ id: 'l-jan', cotisation_id: 'cot-dec', statut: 'rapprochee', date: '2026-01-05', montant: -300 })]
+    monter([2025])
+    const rangee = await ligneDe('31/12/2025')
+    expect(rangee.textContent).toContain('cette échéance compte pourtant dans l’exercice ouvert du prélèvement du 05/01/2026')
+    expect(rangee.textContent).toContain('Ce rapprochement défait dans l’onglet Banque, elle reviendra dans l’exercice validé et ne se supprimera plus.')
+    expect(faux.rpcs).toEqual([])
+  })
+  it('que rien ne paie, datée d’un exercice validé : rapprochée d’un mouvement d’un exercice ouvert, elle changerait d’exercice', async () => {
+    faux.cotisations = [cotisation({ id: 'cot-dec', echeance: '2025-12-31', montant_appele: 300, montant_csg_crds: 0 })]
+    faux.lignes = []
+    monter([2025])
+    const rangee = await ligneDe('31/12/2025')
+    expect(rangee.textContent).toContain('elle changera d’exercice de compte et comptera à la date de ce mouvement')
+  })
+  it('un exercice ouvert : rien ne se dit', async () => {
+    faux.cotisations = [cotisation({ id: 'cot-dec', echeance: '2025-12-31', montant_appele: 300, montant_csg_crds: 0 })]
+    faux.lignes = [ligne({ id: 'l-jan', cotisation_id: 'cot-dec', statut: 'rapprochee', date: '2026-01-05', montant: -300 })]
+    monter([])
+    const rangee = await ligneDe('31/12/2025')
+    expect(rangee.textContent).not.toContain('changera d’exercice')
+    expect(rangee.textContent).not.toContain('reviendra dans l’exercice validé')
+  })
+})

@@ -4,10 +4,13 @@ import { ecrituresLibresPourLesMoteurs, motifDesEcrituresLibres } from './ecritu
 import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
 import { lireLaCaisse } from './caisseLecture'
+import { lireLesComptesDuDossier } from './comptesBancairesLecture'
+import type { ControleAnalyse } from './analyseDeMaBanque'
 import { lireLesVentesFacturees } from './ventesFactureesLecture'
 import { equipeNommable, type MembreLu } from './ouverturesAttestees'
 import {
   auteursDesMarques, auteursDesSeuils, COLONNES_DES_VUES, MARQUE_NON_ENREGISTREE, SEUIL_NON_ENREGISTRE, aUnSeuil, chiffreDAffairesDesSources,
+  comptesCouverts, type CompteCouvert,
   jugerLaHausse, seuilsDeLaLigne, type HausseVue, type LectureDeLaHausse, type SensDuSeuil, type SeuilDuDossier,
   type SeuilsDeLAlerte, type SourcesDuChiffreDAffaires, type Trimestre,
 } from './hausseDuChiffreDAffaires'
@@ -148,15 +151,40 @@ export async function lireLaHausseDuDossier(dossier: DossierDeLaHausse, aujourdH
   if (sources.etat === 'incomplete') return { dossierId: dossier.id, reglage, lecture: { etat: 'illisible', motif: sources.motif } }
   const chiffre = chiffreDAffairesDesSources(sources.sources, dossier.assujetti_tva, dossier.mode_comptable)
   if (!chiffre.ok) return { dossierId: dossier.id, reglage, lecture: { etat: 'illisible', motif: chiffre.motif } }
+  const couverture = await lireLaCouvertureDuReleve(dossier.id, sources.sources.lignes)
+  if (!couverture.ok) return { dossierId: dossier.id, reglage, lecture: { etat: 'illisible', motif: couverture.motif } }
   return {
     dossierId: dossier.id,
     reglage,
     lecture: {
       etat: 'lue',
       hausse: jugerLaHausse({
-        seuils, aujourdHui, releve: sources.sources.lignes, chiffreDAffaires: chiffre.chiffreDAffaires, vues: reglage.vues,
+        seuils, aujourdHui, releve: sources.sources.lignes, comptes: couverture.comptes, chiffreDAffaires: chiffre.chiffreDAffaires,
+        vues: reglage.vues,
       }),
     },
+  }
+}
+
+/**
+ * Les mois reçus du relevé (COTISR-Q2) : les comptes bancaires du dossier et les contrôles de ses relevés, lus en entier, partagés
+ * compte par compte avec les mouvements déjà lus. Une lecture refusée ou partielle, un relevé d'un compte non rendu : le motif, et
+ * l'alerte se tait. Ne rejette jamais.
+ */
+async function lireLaCouvertureDuReleve(dossierId: string, lignes: readonly LigneBancaire[]):
+  Promise<{ ok: true; comptes: CompteCouvert[] } | { ok: false; motif: string }> {
+  try {
+    const [comptes, controles] = await Promise.all([
+      lireLesComptesDuDossier(dossierId),
+      lireTout<ControleAnalyse>((debut, fin) =>
+        supabase.from('controles_releves_bancaires').select('id, coherent, periode_debut, periode_fin, compte_bancaire_id', { count: 'exact' })
+          .eq('dossier_id', dossierId).order('id').range(debut, fin),
+      ),
+    ])
+    if (!controles.complete) return { ok: false, motif: controles.motif ?? 'lecture incomplète des relevés contrôlés' }
+    return comptesCouverts(comptes, lignes, controles.lignes)
+  } catch (erreur) {
+    return { ok: false, motif: messageErreur(erreur, 'la lecture des relevés contrôlés a échoué') }
   }
 }
 

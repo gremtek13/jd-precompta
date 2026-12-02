@@ -613,6 +613,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   L'AUTEUR DE CHAQUE SEUIL », « CA2-Q1 ET RET2-Q2 EN PRODUCTION », « L'ALERTE
   DE HAUSSE DU CHIFFRE D'AFFAIRES (MVP) », « L'ALERTE DU CHIFFRE D'AFFAIRES REPRISE », « L'ALERTE DU CHIFFRE D'AFFAIRES EN
   PRODUCTION ».
+  Un mois n'y est reçu que couvert jusqu'à sa fin par un relevé contrôlé cohérent, sur chaque compte qui l'attend (la règle de
+  « Mon année », `moisRecusDuReleve`, COTISR-Q2 (A), 02/12/2026) → « COTISR-Q2 ET COTISR-Q1 ».
 - **La déclaration principale n° 2035-SD** (17/11/2026, cerfa 11176*28 ; `2035-sd-2026.pdf` n'est que la liasse des annexes) :
   l'identité, la ligne 1 (CP ou CR) et le tableau I tiré du registre, sa colonne 7 redisant CH ; le reste vide ou « à saisir »
   (`lib/gabarit2035SD.ts`, `FORMULAIRE_2035_SD_OFFERT` levé ; 2035SD-Q1 à Q3 tranchées (A), E1 à E4 ; « Nom et Prénom » la dénomination imprimée, sinon le nom du dossier, 2035SD-Q4 (A)) → « LA DÉCLARATION PRINCIPALE N° 2035-SD ».
@@ -1431,8 +1433,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   « inachevée », sa retirée hors de toute autre réunion ; « Écrire », « Modifier », « Retirer » et « Réunir » relisent d'abord le
   rapprochement de l'échéance et ne partent que s'il est celui qu'ils ont lu (`rapprocher_cotisation` le rétablirait). Un mouvement
   classé par une catégorie au poste « Cotisations sociales personnelles », que plus rien ne
-  propose, retient la validation (`cotisations-classees-par-categorie`, COT-Q2) → « LES COTISATIONS : RÉUNIR, MODIFIER,
-  ET LE PRÉLÈVEMENT CLASSÉ PAR UNE CATÉGORIE (COT-Q1 À Q3) ».
+  propose, retient la validation (`cotisations-classees-par-categorie`, COT-Q2) ; une échéance datée d'un exercice validé qu'un
+  rapprochement fait ou défait changerait d'exercice de compte le dit sur sa ligne, sans refus (`avisDuChangementDExercice`,
+  COTISR-Q1 (B)) → « LES COTISATIONS : RÉUNIR, MODIFIER, ET LE PRÉLÈVEMENT CLASSÉ PAR UNE CATÉGORIE (COT-Q1 À Q3) ».
 - **Un bien acquis avant l'ouverture s'inscrit sans pièce** (« Ajouter un bien repris », `bienReprisSansPiece`, IMMO-Q2,
   confirmée le 04/11/2026) : aucune acquisition écrite, ses dotations si, et `immobilisationSansJustificatif` prend
   l'ouverture ; les candidates ne sont que des achats, hors des postes qui ne rangent jamais un bien
