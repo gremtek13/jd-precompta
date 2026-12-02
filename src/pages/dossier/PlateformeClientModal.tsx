@@ -40,6 +40,7 @@ import BilanReleveStatuts from './BilanReleveStatuts'
 import { pourLEspace } from '../../lib/espaceVentes'
 import { auteurDeLaConnexionDit } from '../../lib/auteurDesConnexions'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 
 // LA RÉCEPTION DES FACTURES PAR LA PLATEFORME AGRÉÉE DU CLIENT (ligne 28.5 de la feuille de route, étape b). Le
 // cabinet relie ici le dossier à la plateforme que son client a choisie — l'accès « client credentials » que le client
@@ -77,6 +78,8 @@ type Props = QuiRegarde & {
 }
 
 export default function PlateformeClientModal(props: Props) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const commencerCharger = useDerniereLecture()
   const { dossierId, onClose, espace } = props
   const auCabinet = props.espace === 'cabinet'
@@ -330,8 +333,8 @@ export default function PlateformeClientModal(props: Props) {
 
   return (
     <div style={overlayStyle}>
-      <div className="card plateforme-client" style={{ width: 'min(680px, 94vw)', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2 style={{ marginTop: 0 }}>{auCabinet ? 'Plateforme du client' : 'Ta plateforme agréée'}</h2>
+      <div ref={fenetre} className="card plateforme-client" role="dialog" aria-modal="true" aria-labelledby="fenetre-plateforme-client" style={{ width: 'min(680px, 94vw)', maxHeight: '90vh', overflowY: 'auto' }}>
+        <h2 id="fenetre-plateforme-client" style={{ marginTop: 0 }}>{auCabinet ? 'Plateforme du client' : 'Ta plateforme agréée'}</h2>
         {auCabinet ? (
           <p className="muted" style={{ marginTop: -8 }}>
             Les factures que le client reçoit et émet par sa plateforme agréée arrivent ici, chacune en pièce « à valider » :

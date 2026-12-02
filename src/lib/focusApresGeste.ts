@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 // LE FOCUS RENDU APRÈS UN GESTE (GESTES-Q1 (A), réponse du cabinet du 29/11/2026). Après un geste qui écrit (associer, affecter,
 // valider, enregistrer une opération de caisse…), le bouton cliqué quitte souvent l'écran, et le focus clavier retombait sur la
@@ -57,13 +57,19 @@ export function useFocusApresGeste<T extends HTMLElement>(enCours: boolean) {
  * l'ouverture, le focus va au titre de la fenêtre (sauf si un champ l'a déjà pris, `autoFocus`) ; à la fermeture, il revient à
  * l'élément qui l'avait avant elle, s'il est encore dans la page et que le focus est perdu ou resté dans la fenêtre qui part.
  * Rien ne se ferme ici : Échap reste sans effet, comme dans toutes les fenêtres de l'application (une question au cabinet).
+ *
+ * L'élément d'avant se lit au PREMIER RENDU, pas dans l'effet (02/12/2026, vu sur la confirmation d'une suppression) : un champ
+ * `autoFocus` de la fenêtre prend le focus pendant la validation du rendu, avant tout effet, et l'effet le prenait pour l'élément
+ * d'avant — parti avec la fenêtre, le focus retombait au document. Lu dans l'effet seulement quand le rendu n'a rien vu.
  */
 export function useFocusDeLaFenetre<T extends HTMLElement>() {
   const fenetre = useRef<T | null>(null)
+  const [avantLeRendu] = useState(() => (typeof document === 'undefined' ? null : elementActif(document)))
   useEffect(() => {
     const doc = fenetre.current?.ownerDocument ?? document
-    const avant = doc.activeElement instanceof HTMLElement && doc.activeElement !== doc.body ? doc.activeElement : null
     const carte = fenetre.current
+    const vuDansLEffet = elementActif(doc)
+    const avant = avantLeRendu ?? (vuDansLEffet !== null && carte !== null && carte.contains(vuDansLEffet) ? null : vuDansLEffet)
     if (carte && !carte.contains(doc.activeElement)) {
       const cible = carte.querySelector<HTMLElement>('h1, h2, h3') ?? carte
       if (cible.tabIndex < 0 && !cible.hasAttribute('tabindex')) cible.setAttribute('tabindex', '-1')
@@ -73,8 +79,14 @@ export function useFocusDeLaFenetre<T extends HTMLElement>() {
       if (avant === null || !avant.isConnected) return
       if (focusPerdu(doc) || (carte !== null && carte.contains(doc.activeElement))) avant.focus({ preventScroll: true })
     }
-  }, [])
+    // `avantLeRendu` ne change jamais (l'état d'un premier rendu) : l'effet ne court qu'à l'ouverture.
+  }, [avantLeRendu])
   return fenetre
+}
+
+/** L'élément qui tient le focus, sinon nul (le document, ou rien). */
+function elementActif(doc: Document): HTMLElement | null {
+  return doc.activeElement instanceof HTMLElement && doc.activeElement !== doc.body ? doc.activeElement : null
 }
 
 /** Les conteneurs de fiche qui reçoivent d'abord le focus rendu par un onglet (le panneau de droite, rendu par portail). */

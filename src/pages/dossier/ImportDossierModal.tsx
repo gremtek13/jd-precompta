@@ -6,6 +6,7 @@ import { messageErreur } from '../../lib/messageErreur'
 import { bilanDesRefus, poids, refusDUnePiece, TAILLE_MAX_PIECE, type RefusDuDepot } from '../../lib/bornesStockage'
 import { pdfTropLourdPourEtreLu } from '../../lib/extraction'
 import { PDF_TROP_LOURD_AVANT_ENVOI } from '../../lib/lectureDesPieces'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 
 // `a_completer` : importé, mais la lecture n'a pas rendu sa date ou son montant (relecture du 04/11/2026, D5) — compté et
 // marqué à part des imports réussis, jamais confondu avec eux.
@@ -44,6 +45,8 @@ interface Props {
 // suivi de progression lisible plutôt qu'un mur d'attente). Chaque pièce arrive en statut "à valider" :
 // l'extraction automatique reste à vérifier avant validation, comme pour un ajout à l'unité.
 export default function ImportDossierModal({ dossierId, sousDossiers, onClose, onImported }: Props) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [fichiers, setFichiers] = useState<FichierImport[]>([])
   // Les fichiers écartés au choix du dossier, sans leur nom : leur raison (le format, ou le poids face à la borne).
   const [ignores, setIgnores] = useState<RefusDuDepot[]>([])
@@ -158,8 +161,8 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(640px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2 style={{ marginTop: 0 }}>Importer un dossier complet</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-import-dossier" style={{ width: 'min(640px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
+        <h2 id="fenetre-import-dossier" style={{ marginTop: 0 }}>Importer un dossier complet</h2>
         <p className="muted" style={{ marginTop: -8, marginBottom: 4 }}>
           Sélectionne le dossier de fichiers racine sur ton ordinateur — chaque sous-dossier devient
           un sous-dossier ici, chaque fichier est trié et extrait automatiquement.

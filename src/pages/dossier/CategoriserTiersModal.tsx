@@ -4,6 +4,7 @@ import { formatMoney } from '../../lib/format'
 import { grouperParTiers, piecesSansTiers, type GroupeTiers } from '../../lib/suggestionTiers'
 import type { Categorie, Piece, TiersCategorie, TiersCategorieCabinet } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 
 // Catégorisation en masse, un arbitrage par fournisseur plutôt qu'un par pièce. Sur un import réel,
 // 58 pièces à catégoriser ne portaient que 28 tiers distincts — c'est ce rapport que cet écran
@@ -38,6 +39,8 @@ const BADGE: Record<GroupeTiers['origine'], { texte: string; classe: string; aid
 export default function CategoriserTiersModal({
   dossierId, cabinetId, pieces, categories, reglesDossier, reglesCabinet, onClose, onApplied,
 }: Props) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const groupes = grouperParTiers(pieces, categories, reglesDossier, reglesCabinet)
   const sansTiers = piecesSansTiers(pieces)
 
@@ -111,8 +114,8 @@ export default function CategoriserTiersModal({
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(880px, 96vw)', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-        <h2 style={{ marginTop: 0, marginBottom: 4 }}>Catégoriser par fournisseur</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-categoriser-tiers" style={{ width: 'min(880px, 96vw)', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
+        <h2 id="fenetre-categoriser-tiers" style={{ marginTop: 0, marginBottom: 4 }}>Catégoriser par fournisseur</h2>
         <p className="muted" style={{ marginTop: 0 }}>
           Un choix par fournisseur au lieu d'un par pièce. Chaque ligne est pré-remplie ; ton choix
           catégorise toutes ses pièces d'un coup et devient une règle pour les prochains imports.

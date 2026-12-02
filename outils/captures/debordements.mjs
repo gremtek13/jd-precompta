@@ -101,9 +101,11 @@ const FENETRE_FACTURE = `${VOILE_FACTURE} > .card`
 // la carte du formulaire, que `FENETRE_FACTURE` prend en premier.
 // Depuis le 02/12/2026, les fenêtres de la vente (la facture, son aperçu, son avoir, ses encaissements, l'e-mail) portent aussi le
 // rôle `dialog`, sous un titre `fenetre-vente-…` (lib/focusApresGeste.ts) : elles s'écartent d'ici, la carte d'un article restant la
-// seule désignée.
-const FENETRE_ARTICLE = 'div[style*="position: fixed"] > .card:is([role="dialog"], [role="alertdialog"]):not([aria-labelledby^="fenetre-vente-"])'
-// La fenêtre du plan de trésorerie (Financement) : un voile `position: fixed` et sa carte, sans rôle de dialogue.
+// seule désignée. Le même jour, les fenêtres du cabinet (Super PDP, la plateforme du client, la transmission, la confirmation d'une
+// suppression, l'import, la catégorisation, l'ajout de documents, Financement et Suppléments) les ont suivies, sous un titre
+// `fenetre-…` : toutes s'écartent par ce préfixe — la situation intermédiaire sous ses confirmations, comme la facture.
+const FENETRE_ARTICLE = 'div[style*="position: fixed"] > .card:is([role="dialog"], [role="alertdialog"]):not([aria-labelledby^="fenetre-"])'
+// La fenêtre du plan de trésorerie (Financement) : un voile `position: fixed` et sa carte (un dialogue depuis le 02/12/2026).
 const FENETRE_ARTICLE_OU_PLAN = 'div[style*="position: fixed"] > .card'
 // LA SECTION « ÉCRITURES DE L'EXPERT-COMPTABLE » (EL5), sur le cabinet infirmier : vide, une saisie équilibrée (la pièce citée
 // choisie), un déséquilibre refusé avant le clic, l'écriture passée relue dans la liste, son retrait (voir ecrituresLibres.mjs).
@@ -569,7 +571,8 @@ const VISITES = [
     apres: async (page) => {
       await ouvrirLaSituation(page)
       await page.getByRole('button', { name: /^(Publier cette situation|Remplacer la situation)/ }).click()
-      await page.locator('[role="dialog"], [role="alertdialog"]').first().waitFor({ timeout: 10000 })
+      // La confirmation elle-même : la fenêtre de la situation, dessous, est un dialogue elle aussi depuis le 02/12/2026.
+      await page.locator(FENETRE_ARTICLE).first().waitFor({ timeout: 10000 })
     },
   },
   {
@@ -577,7 +580,8 @@ const VISITES = [
     apres: async (page) => {
       await ouvrirLaSituation(page)
       await page.getByRole('button', { name: 'Retirer', exact: true }).first().click()
-      await page.locator('[role="dialog"], [role="alertdialog"]').first().waitFor({ timeout: 10000 })
+      // La confirmation elle-même : la fenêtre de la situation, dessous, est un dialogue elle aussi depuis le 02/12/2026.
+      await page.locator(FENETRE_ARTICLE).first().waitFor({ timeout: 10000 })
     },
   },
   // Sa TVA LIQUIDÉE (lib/liquidationTva.ts) : la fiche du prélèvement rapproché de la déclaration du deuxième trimestre,

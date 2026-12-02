@@ -4,6 +4,7 @@ import { extraireErreurFonction } from '../../lib/invokeErreur'
 import { lireConnexionPlateforme } from '../../lib/receptionPlateforme'
 import { pourLEspace } from '../../lib/espaceVentes'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 
 interface Statut {
   configured: boolean
@@ -37,6 +38,8 @@ type Props = QuiRegarde & {
 // Super PDP est rattachée à une seule entreprise/SIRET : chaque dossier a ses propres identifiants,
 // jamais partagés — à créer sur https://www.superpdp.tech pour l'entreprise de ce dossier.
 export default function SuperPdpModal(props: Props) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const { dossierId, onClose, espace } = props
   const auCabinet = props.espace === 'cabinet'
   // Une erreur rendue par la fonction peut porter une phrase du cabinet : le client la lit réécrite.
@@ -187,8 +190,8 @@ export default function SuperPdpModal(props: Props) {
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(560px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2 style={{ marginTop: 0 }}>{auCabinet ? 'Facturation électronique — Super PDP' : 'Super PDP'}</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-super-pdp" style={{ width: 'min(560px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
+        <h2 id="fenetre-super-pdp" style={{ marginTop: 0 }}>{auCabinet ? 'Facturation électronique — Super PDP' : 'Super PDP'}</h2>
         {auCabinet ? (
           <p className="muted" style={{ marginTop: -8 }}>
             Récupère automatiquement les factures de ce dossier via Super PDP (plateforme agréée

@@ -2,6 +2,7 @@ import { formatMoney, formaterPrixUnitaire } from '../../lib/format'
 import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
 import { tauxImprime } from '../../lib/mentionsFigeesVue'
 import type { ApercuDuDevis } from '../../lib/devis'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 
 // L'APERÇU IMPRIMABLE D'UN DEVIS (espace client, étape P6b ; modèle : FactureApercu.tsx, qui fait foi pour la forme imprimée).
 // Ce qui s'imprime, et dans quel ordre, se décide dans lib/devis.ts (`ceQueLeDevisImprime`) ; l'écran ne fait que le poser.
@@ -22,11 +23,15 @@ type Props = {
 }
 
 export default function DevisApercu({ espace, apercu, avis, onClose }: Props) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts). Son nom
+  // reste « Aperçu du devis » (`aria-label`) : le titre imprimé (« DEVIS … ») ne dit pas qu'il s'agit d'un aperçu, et il manque à un
+  // devis illisible.
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const dire = (texte: string) => pourLEspace(espace, texte)
   if (apercu.etat === 'illisible') {
     return (
       <div className="facture-apercu-voile">
-        <div className="card facture-imprimable" role="dialog" aria-label="Aperçu du devis">
+        <div ref={fenetre} className="card facture-imprimable" role="dialog" aria-modal="true" aria-label="Aperçu du devis">
           <div className="facture-imprimable-actions">
             <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>Fermer</button>
           </div>
@@ -38,7 +43,7 @@ export default function DevisApercu({ espace, apercu, avis, onClose }: Props) {
   const i = apercu.impression
   return (
     <div className="facture-apercu-voile">
-      <div className="card facture-imprimable" role="dialog" aria-label="Aperçu du devis">
+      <div ref={fenetre} className="card facture-imprimable" role="dialog" aria-modal="true" aria-label="Aperçu du devis">
         <div className="facture-imprimable-actions">
           <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>Fermer</button>
           <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>Imprimer / Enregistrer en PDF</button>

@@ -1634,6 +1634,25 @@ describe('FinancementTab — le verrou de création d’un emprunt', () => {
     await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
     expect(faux.creations).toHaveLength(2)
   })
+
+  // LES FENÊTRES DE FINANCEMENT EN DIALOGUES (02/12/2026, lib/focusApresGeste.ts) : la fenêtre s'ouvrait sans rôle, le focus resté
+  // sur « + Nouvel emprunt » derrière le voile, et « Annuler » le rendait au document.
+  it('la fenêtre est un dialogue : son titre prend le focus, « Annuler » le rend au bouton', async () => {
+    faux.pieces = []
+    faux.categories = []
+    faux.immobilisations = []
+    faux.ecritures = []
+    render(<FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={false} dossierId="d" assujettiTva={false} modeComptable="tresorerie" />)
+    const ouvrir = await screen.findByRole('button', { name: '+ Nouvel emprunt' })
+    ouvrir.focus()
+    await act(async () => { ouvrir.click() })
+    const fenetre = screen.getByRole('dialog', { name: 'Nouvel emprunt' })
+    expect(fenetre.getAttribute('aria-modal')).toBe('true')
+    expect(document.activeElement).toBe(within(fenetre).getByRole('heading', { name: 'Nouvel emprunt' }))
+    await act(async () => { within(fenetre).getByRole('button', { name: 'Annuler' }).click() })
+    expect(screen.queryByRole('dialog', { name: 'Nouvel emprunt' })).toBeNull()
+    expect(document.activeElement).toBe(ouvrir)
+  })
 })
 
 const OPERATION_AOUT_2026 = { id: 'o', dossier_id: 'd', genre: 'recette' as const, date: '2026-08-14', montant: 600, categorie_id: 'cat-hono', taux_tva: null, encaissements_du_jour: [], piece_id: null, origine: 'cabinet' as const, remplace_id: null, cree_le: '2026-08-14T18:00:00Z', cree_par: 'u', retire_le: null, retire_par: null }

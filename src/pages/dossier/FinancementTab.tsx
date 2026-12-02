@@ -45,6 +45,7 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import FraisSansPosteNonComptes from '../../components/FraisSansPosteNonComptes'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 import { VERSION_DES_REPERES_PREVUE, enregistrerPrevisionnel } from '../../lib/versionDesReperes'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 
 // `ligne_bancaire_id` : le mouvement du relevé dont l'écriture est la contrepartie — de quoi reconnaître
 // celles d'un DÉBLOCAGE d'emprunt, que le solde compte et la moyenne des encaissements non.
@@ -694,6 +695,8 @@ function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paieme
   emprunts: Emprunt[]; lignesDuRythme: LigneBanque[]; deblocagesEcartes: number; mouvementsDeBilanEcartes: number; remboursementsTvaEcartes: number
   capitalRestantTotal: number; mensualiteTotale: number; onClose: () => void
 }) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const aujourdHui = aujourdHuiSql()
   const debutAnnee = `${new Date().getFullYear()}-01-01`
   // Les mois RÉELLEMENT écoulés, et non le numéro du mois courant : c'est le diviseur qui annualise
@@ -722,8 +725,8 @@ function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paieme
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(640px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2 style={{ marginTop: 0 }}>Dettes & ratios bancaires</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-dettes-ratios" style={{ width: 'min(640px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
+        <h2 id="fenetre-dettes-ratios" style={{ marginTop: 0 }}>Dettes & ratios bancaires</h2>
 
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 8 }}>
           <div className="card" style={{ flex: '1 1 170px' }}>
@@ -798,6 +801,8 @@ function PlanTresorerieModal({ dossierId, lectureDuPlan, lignesBanque, lignesDuR
   ouverture: OuvertureBanque | null; soldeActuel: number
   emprunts: Emprunt[]; cotisations: CotisationDeclaree[]; onClose: () => void
 }) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [nbMoisHistorique, setNbMoisHistorique] = useState(6)
   const [nbMoisProjection, setNbMoisProjection] = useState(6)
 
@@ -828,8 +833,8 @@ function PlanTresorerieModal({ dossierId, lectureDuPlan, lignesBanque, lignesDuR
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(680px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2 style={{ marginTop: 0 }}>Plan de trésorerie</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-plan-tresorerie" style={{ width: 'min(680px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
+        <h2 id="fenetre-plan-tresorerie" style={{ marginTop: 0 }}>Plan de trésorerie</h2>
         <div className="field-row">
           <div className="field">
             <label htmlFor="tr-historique">Moyenne calculée sur (mois)</label>
@@ -934,6 +939,8 @@ function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, p
   categories: Categorie[]; immobilisations: Immobilisation[]; cotisations: readonly CotisationComptee[]
   lignesBanque: LigneBanque[]; ouverture: OuvertureBanque | null; onClose: () => void
 }) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [dateFin, setDateFin] = useState(aujourdHuiSql())
   const periodeDebut = `${anneeDe(dateFin)}-01-01`
 
@@ -944,8 +951,8 @@ function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, p
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(600px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2 style={{ marginTop: 0 }}>Situation intermédiaire</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-situation-intermediaire" style={{ width: 'min(600px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
+        <h2 id="fenetre-situation-intermediaire" style={{ marginTop: 0 }}>Situation intermédiaire</h2>
         <div className="field" style={{ maxWidth: 220 }}>
           <label htmlFor="situ-date">À la date du</label>
           <input id="situ-date" type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} />
@@ -1070,6 +1077,8 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
   // RETVERS-Q1, le drapeau levé : le prévisionnel a changé depuis sa lecture — l'onglet ferme la fenêtre, le relit et le dit.
   onChangeDepuis: (avis: string) => void
 }) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const anneeParDefaut = new Date().getFullYear() - 1
   const [anneeReference, setAnneeReference] = useState(previsionnel?.annee_reference ?? anneeParDefaut)
   const [caReference, setCaReference] = useState(String(previsionnel?.ca_reference ?? 0))
@@ -1163,8 +1172,8 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(680px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2 style={{ marginTop: 0 }}>Prévisionnel à 3 ans</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-previsionnel" style={{ width: 'min(680px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
+        <h2 id="fenetre-previsionnel" style={{ marginTop: 0 }}>Prévisionnel à 3 ans</h2>
         <p className="muted" style={{ marginTop: -8 }}>
           Projection simple par taux de croissance annuel uniforme, à partir d'une année de référence —
           les hypothèses restent celles du cabinet, jamais devinées par l'application.
@@ -1267,6 +1276,8 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
 function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved }: {
   dossierId: string; emprunt: Emprunt | null; rapprochements: LigneBancaire[]; onClose: () => void; onSaved: () => void
 }) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [nom, setNom] = useState(emprunt?.nom ?? '')
   const [organisme, setOrganisme] = useState(emprunt?.organisme_preteur ?? '')
   const [capital, setCapital] = useState(emprunt ? String(emprunt.capital_initial) : '')
@@ -1338,8 +1349,8 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(480px, 92vw)' }}>
-        <h2 style={{ marginTop: 0 }}>{emprunt ? "Modifier l'emprunt" : 'Nouvel emprunt'}</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-emprunt" style={{ width: 'min(480px, 92vw)' }}>
+        <h2 id="fenetre-emprunt" style={{ marginTop: 0 }}>{emprunt ? "Modifier l'emprunt" : 'Nouvel emprunt'}</h2>
         <form onSubmit={enregistrer}>
           <div className="field">
             <label htmlFor="emp-nom">Nom</label>
@@ -1394,13 +1405,15 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
 // jour où elle a été payée ; c'est son découpage VALIDÉ, gardé sur le mouvement, que la 2035 compte — pas
 // celui de ce tableau, qui n'est qu'une proposition.
 function EcheancierModal({ emprunt, rapprochements, onClose }: { emprunt: Emprunt; rapprochements: LigneBancaire[]; onClose: () => void }) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const lignes = genererEcheancier(emprunt)
   const payees = echeancesOccupees(rapprochements, emprunt.id, null)
   const deblocage = rapprochements.find((l) => l.montant > 0) ?? null
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(640px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2 style={{ marginTop: 0 }}>Échéancier — {emprunt.nom}</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-echeancier" style={{ width: 'min(640px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
+        <h2 id="fenetre-echeancier" style={{ marginTop: 0 }}>Échéancier — {emprunt.nom}</h2>
         <p className="muted" style={{ marginTop: -8 }}>
           {formatMoney(emprunt.capital_initial)} sur {emprunt.duree_mois} mois à {String(emprunt.taux_annuel).replace('.', ',')} %,
           à partir du {formatDate(emprunt.date_debut)}.
