@@ -706,6 +706,27 @@ function requeteWebhook(corps: string, options: { secret?: string; corpsSigne?: 
   })
 }
 
+/** Un webhook aux en-têtes Svix présents (la signature d'un autre corps : on ne va jamais jusqu'à la vérifier), en flux. */
+function requeteDuWebhookAuFlux(slug: string, total: number, entetes: Record<string, string> = {}): Request {
+  fluxTire.octets = 0
+  let restant = total
+  const flux = new ReadableStream<Uint8Array>({
+    pull(controleur) {
+      if (restant <= 0) { controleur.close(); return }
+      const morceau = Math.min(MORCEAU_DU_FLUX, restant)
+      restant -= morceau
+      fluxTire.octets += morceau
+      controleur.enqueue(new Uint8Array(morceau))
+    },
+  }, { highWaterMark: 0 })
+  return new Request(`${URL_PROJET}/functions/v1/${slug}`, {
+    method: 'POST', headers: { ...signerWebhook('{}'), ...entetes }, body: flux, duplex: 'half',
+  } as RequestInit)
+}
+/** Jamais plus que `auPlus` octets tirés du flux du webhook. */
+const fluxDuWebhookTire = (auPlus: number): string[] =>
+  fluxTire.octets <= auPlus ? [] : [`${fluxTire.octets} octets tirés du flux, au plus ${auPlus} attendus`]
+
 /**
  * Resend rend la pièce jointe à une adresse, le projet sert la vraie extract-piece, Textract et le modèle répondent.
  * `octetsPar` : les octets d'une pièce jointe désignée par son identifiant (`pj-1`) ; les autres reçoivent `octets`.
@@ -925,6 +946,37 @@ const RECEIVE_EMAIL: ContratFonction = {
       nom: 'sans en-têtes de signature : 400, rien de lu ni de vérifié',
       requete: requeteWebhook(evenementRecu(), { entetes: false }),
       attendu: { statut: 400, refusEnFrancais: true, aucuneDepense: true, verifier: (_r, m) => [...jamais(m, 'lecture', 'une lecture'), ...jamais(m, 'resend', 'Resend sollicité')] },
+    },
+    // LE CORPS DU WEBHOOK LU SOUS SA BORNE (relecture adverse des seize Edge Functions, 02/12/2026). La seule porte de la
+    // fonction est une signature calculée sur le corps ENTIER : elle le lisait donc en entier (`req.text()`) avant de savoir
+    // qui l'envoie — n'importe qui, `verify_jwt` étant faux, pouvait lui faire tenir en mémoire autant que la passerelle laisse
+    // passer. Le corps se lit désormais sous `BORNE_DU_WEBHOOK` (10 Mio, bien au-dessus d'un événement de Resend, qui ne porte
+    // que les métadonnées de l'e-mail, et sous la mémoire d'une fonction) : un `Content-Length` plus gros refuse sans rien
+    // lire, un flux s'abandonne à la borne, 413, avant toute vérification et tout client.
+    {
+      nom: 'un webhook dont le Content-Length annonce plus de 10 Mo : 413, corps non lu, rien de vérifié',
+      requete: (s) => requeteDuWebhookAuFlux(s, 64 * MORCEAU_DU_FLUX, { 'Content-Length': String(BORNE_DE_LA_LECTURE + 1) }),
+      attendu: {
+        statut: 413, refusEnFrancais: true, aucuneDepense: true, corpsNonLu: true,
+        verifier: (_r, m) => [...jamais(m, 'lecture', 'une lecture'), ...jamais(m, 'client', 'un client Supabase'), ...fluxDuWebhookTire(0)],
+      },
+    },
+    {
+      nom: 'un webhook en flux de 64 Mo sans Content-Length : abandonné à la borne, 413, rien de vérifié',
+      requete: (s) => requeteDuWebhookAuFlux(s, 64 * MORCEAU_DU_FLUX),
+      attendu: {
+        statut: 413, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (_r, m) => [...jamais(m, 'lecture', 'une lecture'), ...jamais(m, 'client', 'un client Supabase'),
+          ...fluxDuWebhookTire(BORNE_DE_LA_LECTURE + 2 * MORCEAU_DU_FLUX)],
+      },
+    },
+    {
+      nom: 'un webhook dont le Content-Length ment (1 octet annoncé, 64 Mo envoyés) : abandonné à la borne, 413',
+      requete: (s) => requeteDuWebhookAuFlux(s, 64 * MORCEAU_DU_FLUX, { 'Content-Length': '1' }),
+      attendu: {
+        statut: 413, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (_r, m) => [...jamais(m, 'lecture', 'une lecture'), ...fluxDuWebhookTire(BORNE_DE_LA_LECTURE + 2 * MORCEAU_DU_FLUX)],
+      },
     },
     {
       nom: 'signé d’un autre secret : 401, rien de lu',

@@ -1608,6 +1608,44 @@ async function formeDUnBordereauDansLePdf(
   return { forme: lu.arrete ? "bordereau" : "absente" }
 }
 
+// LE CORPS DU WEBHOOK LU SOUS SA BORNE (relecture adverse des seize Edge Functions, 02/12/2026). La seule porte de la
+// fonction est la signature Svix, calculée sur le corps ENTIER : il se lisait donc en entier (`req.text()`) avant de savoir qui
+// l'envoie, et n'importe qui (`verify_jwt` faux) pouvait faire tenir en mémoire autant que la passerelle laisse passer — la
+// mémoire d'une fonction est de 256 Mo. Un événement `email.received` de Resend ne porte que les MÉTADONNÉES de l'e-mail
+// (destinataires, objet, liste des pièces jointes, dont le contenu se télécharge ensuite) : 10 Mio laissent une marge de
+// plusieurs centaines de fois. Comme dans extract-piece : un `Content-Length` qui annonce plus refuse sans rien lire (RFC 9110,
+// § 8.6), le flux s'abandonne dès que la somme dépasse la borne (un en-tête absent ou menteur), et le refus est un 413
+// (§ 15.5.14). Les en-têtes Svix se jugent avant : une requête qui ne les porte pas n'est pas lue du tout.
+const BORNE_DU_WEBHOOK = 10 * 1024 * 1024
+
+/** Le corps lu sans jamais en garder plus que `borne` octets ; `null` dès qu'il la dépasse (annoncé ou lu). */
+async function corpsDuWebhookSousSaBorne(req: Request, borne: number): Promise<Uint8Array | null> {
+  const annonce = req.headers.get("Content-Length")?.trim() ?? ""
+  if (/^\d+$/.test(annonce) && Number(annonce) > borne) return null
+  if (req.body === null) return new Uint8Array(0)
+  const lecteur = req.body.getReader()
+  const morceaux: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await lecteur.read()
+    if (done) break
+    total += value.byteLength
+    if (total > borne) {
+      // Le reste ne se lit pas : le flux s'annule, et ce qui en est déjà lu se jette.
+      await lecteur.cancel().catch(() => {})
+      return null
+    }
+    morceaux.push(value)
+  }
+  const octets = new Uint8Array(total)
+  let position = 0
+  for (const morceau of morceaux) {
+    octets.set(morceau, position)
+    position += morceau.byteLength
+  }
+  return octets
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 })
@@ -1620,14 +1658,19 @@ Deno.serve(async (req: Request) => {
     return new Response("Configuration serveur incomplète", { status: 500 })
   }
 
-  // Le corps brut (texte, pas encore parsé) est nécessaire à la vérification de signature.
-  const rawBody = await req.text()
   const svixId = req.headers.get("svix-id")
   const svixTimestamp = req.headers.get("svix-timestamp")
   const svixSignature = req.headers.get("svix-signature")
   if (!svixId || !svixTimestamp || !svixSignature) {
     return new Response("En-têtes de signature manquants", { status: 400 })
   }
+  // Le corps brut (texte, pas encore parsé) est nécessaire à la vérification de signature — lu SOUS SA BORNE, puisque rien ne
+  // dit encore qui l'envoie (`corpsDuWebhookSousSaBorne`).
+  const octetsDuCorps = await corpsDuWebhookSousSaBorne(req, BORNE_DU_WEBHOOK)
+  if (octetsDuCorps === null) {
+    return new Response("Corps du webhook trop volumineux.", { status: 413 })
+  }
+  const rawBody = new TextDecoder().decode(octetsDuCorps)
 
   const resend = new Resend(resendApiKey)
 
