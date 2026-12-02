@@ -12,6 +12,7 @@ import { lireTout } from '../../lib/lectureComplete'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 
 interface FactureOption { id: string; numero: string | null; tiers_nom: string }
 
@@ -238,6 +239,8 @@ export default function SupplementsTab({ dossierId }: { dossierId: string }) {
 function SupplementFormModal({ dossierId, supplement, onClose, onSaved }: {
   dossierId: string; supplement: Supplement | null; onClose: () => void; onSaved: () => void
 }) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [type, setType] = useState<TypeSupplement>(supplement?.type ?? 'creation_societe')
   const [libelle, setLibelle] = useState(supplement?.libelle ?? '')
   const [montantHt, setMontantHt] = useState(supplement?.montant_ht != null ? String(supplement.montant_ht) : '')
@@ -283,8 +286,8 @@ function SupplementFormModal({ dossierId, supplement, onClose, onSaved }: {
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(480px, 92vw)' }}>
-        <h2 style={{ marginTop: 0 }}>{supplement ? 'Modifier la prestation' : 'Nouvelle prestation ponctuelle'}</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-prestation" style={{ width: 'min(480px, 92vw)' }}>
+        <h2 id="fenetre-prestation" style={{ marginTop: 0 }}>{supplement ? 'Modifier la prestation' : 'Nouvelle prestation ponctuelle'}</h2>
         <form onSubmit={enregistrer}>
           <div className="field">
             <label htmlFor="sup-type">Type</label>
@@ -324,6 +327,8 @@ function SupplementFormModal({ dossierId, supplement, onClose, onSaved }: {
 function MarquerFactureeModal({ supplement, facturesDispo, onClose, onSaved }: {
   supplement: Supplement; facturesDispo: FactureOption[]; onClose: () => void; onSaved: () => void
 }) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [factureId, setFactureId] = useState('')
   const [saving, setSaving] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -343,8 +348,8 @@ function MarquerFactureeModal({ supplement, facturesDispo, onClose, onSaved }: {
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(440px, 92vw)' }}>
-        <h2 style={{ marginTop: 0 }}>Marquer « {supplement.libelle} » comme facturée</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-prestation-facturee" style={{ width: 'min(440px, 92vw)' }}>
+        <h2 id="fenetre-prestation-facturee" style={{ marginTop: 0 }}>Marquer « {supplement.libelle} » comme facturée</h2>
         <div className="field">
           <label htmlFor="sup-facture">Facture correspondante (facultatif)</label>
           <select id="sup-facture" value={factureId} onChange={(e) => setFactureId(e.target.value)}>
@@ -365,6 +370,8 @@ function MarquerFactureeModal({ supplement, facturesDispo, onClose, onSaved }: {
 function CompteFormModal({ dossierId, compte, onClose, onSaved }: {
   dossierId: string; compte: CompteCourantAssocie | null; onClose: () => void; onSaved: () => void
 }) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [nom, setNom] = useState(compte?.nom_associe ?? '')
   const [taux, setTaux] = useState(compte?.taux_interet_annuel != null ? String(compte.taux_interet_annuel) : '')
   const [saving, setSaving] = useState(false)
@@ -404,8 +411,8 @@ function CompteFormModal({ dossierId, compte, onClose, onSaved }: {
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(420px, 92vw)' }}>
-        <h2 style={{ marginTop: 0 }}>{compte ? 'Modifier le compte' : "Nouveau compte courant d'associé"}</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-compte-courant" style={{ width: 'min(420px, 92vw)' }}>
+        <h2 id="fenetre-compte-courant" style={{ marginTop: 0 }}>{compte ? 'Modifier le compte' : "Nouveau compte courant d'associé"}</h2>
         <form onSubmit={enregistrer}>
           <div className="field">
             <label htmlFor="cca-nom">Nom de l'associé</label>
@@ -434,6 +441,8 @@ function CompteFormModal({ dossierId, compte, onClose, onSaved }: {
 function MouvementsModal({ compte, mouvements, onClose, onChanged }: {
   compte: CompteCourantAssocie; mouvements: MouvementCca[]; onClose: () => void; onChanged: () => Promise<void>
 }) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [date, setDate] = useState(aujourdHuiSql())
   const [type, setType] = useState<TypeMouvementCca>('apport')
   const [montant, setMontant] = useState('')
@@ -503,8 +512,8 @@ function MouvementsModal({ compte, mouvements, onClose, onChanged }: {
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(600px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2 style={{ marginTop: 0 }}>Mouvements — {compte.nom_associe}</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-mouvements-compte-courant" style={{ width: 'min(600px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
+        <h2 id="fenetre-mouvements-compte-courant" style={{ marginTop: 0 }}>Mouvements — {compte.nom_associe}</h2>
         <p className="muted" style={{ marginTop: -8 }}>Solde actuel : <strong>{formatMoney(soldeCca(mouvements))}</strong></p>
 
         <form onSubmit={ajouter} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 16 }}>

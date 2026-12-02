@@ -319,3 +319,23 @@ describe('le verrou d’un mouvement de compte courant — la fenêtre reste ouv
     expect(creationsDe('mouvements_cca')).toHaveLength(2)
   })
 })
+
+// LES FENÊTRES DE SUPPLÉMENTS EN DIALOGUES (02/12/2026, lib/focusApresGeste.ts) : elles s'ouvraient sans rôle, le focus resté sur le
+// bouton derrière le voile, et « Annuler » le rendait au document.
+describe.each([
+  { bouton: '+ Nouvelle prestation', titre: 'Nouvelle prestation ponctuelle' },
+  { bouton: '+ Nouveau compte', titre: "Nouveau compte courant d'associé" },
+])('la fenêtre « $titre » est un dialogue qui prend le focus', ({ bouton, titre }) => {
+  it('le titre le prend à l’ouverture, « Annuler » le rend au bouton', async () => {
+    await monterLOnglet()
+    const ouvrir = screen.getByRole('button', { name: bouton })
+    ouvrir.focus()
+    await act(async () => { ouvrir.click() })
+    const fenetre = screen.getByRole('dialog', { name: titre })
+    expect(fenetre.getAttribute('aria-modal')).toBe('true')
+    expect(document.activeElement).toBe(within(fenetre).getByRole('heading', { name: titre }))
+    await act(async () => { within(fenetre).getByRole('button', { name: 'Annuler' }).click() })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(ouvrir)
+  })
+})

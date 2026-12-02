@@ -139,5 +139,17 @@ describe('le focus d’une fenêtre', () => {
     act(() => { dehors.click() })
     expect(document.activeElement).toBe(dehors)
   })
+
+  // Vu sur la confirmation d'une suppression (02/12/2026) : le champ `autoFocus` prenait le focus avant l'effet, qui le retenait
+  // comme l'élément d'avant ; parti avec la fenêtre, le focus retombait au document.
+  it('un champ qui a pris le focus à l’ouverture n’empêche pas de le rendre au bouton d’ouverture', () => {
+    const { getByRole } = render(<Ecran champ />)
+    const ouvrir = getByRole('button', { name: '+ Nouvelle facture' })
+    ouvrir.focus()
+    act(() => { ouvrir.click() })
+    expect(document.activeElement).toBe(getByRole('textbox', { name: 'Client' }))
+    act(() => { getByRole('button', { name: 'Fermer de dehors' }).click() })
+    expect(document.activeElement).toBe(ouvrir)
+  })
 })
 

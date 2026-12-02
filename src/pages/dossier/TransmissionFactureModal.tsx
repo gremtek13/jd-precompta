@@ -22,6 +22,7 @@ import {
   ACCES_SANS_OBJET, PAR_LE_CLIENT, TITRES_PAR_LE_CLIENT, estLeClient, type AccesDuDossier,
 } from '../../lib/auteursVentes'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 
 // Ce que la fenêtre lit d'un statut lu sur la plateforme du client : de quoi dire un refus, et où.
 type StatutAnnulant = Pick<StatutLu, 'id' | 'facture_id' | 'code' | 'hote' | 'emis_le' | 'lu_le'>
@@ -55,6 +56,8 @@ const COLONNES_TRANSMISSION = 'id, dossier_id, facture_id, canal, hote, flux_id,
 // assemblée par `donneesDeLaFacture`) ; elles le refont de leur côté, sur la facture relue en base. Et rien n'est
 // proposé tant qu'on ne SAIT pas si elle est déjà partie : ses transmissions lues en entier, sinon aucun bouton.
 export default function TransmissionFactureModal(props: Props) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const { dossierId, espace, facture, statutTva, articleExoneration, numeroTvaAttribue, onClose, onUpdated } = props
   const acces = props.espace === 'cabinet' ? props.acces : ACCES_SANS_OBJET
   const dire = (texte: string) => pourLEspace(espace, texte)
@@ -343,8 +346,8 @@ export default function TransmissionFactureModal(props: Props) {
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(640px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <h2 style={{ marginTop: 0 }}>Transmettre {nature} {facture.numero}</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-transmission" style={{ width: 'min(640px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+        <h2 id="fenetre-transmission" style={{ marginTop: 0 }}>Transmettre {nature} {facture.numero}</h2>
         <p className="muted" style={{ marginTop: -8 }}>
           {espace === 'client'
             ? `À ${facture.tiers_nom}, par une plateforme agréée : la tienne, ou Super PDP, que tu relies dans « Tes plateformes ».`

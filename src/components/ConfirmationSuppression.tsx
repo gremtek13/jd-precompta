@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react'
+import { useFocusDeLaFenetre } from '../lib/focusApresGeste'
 
 // Confirmation renforcée pour une suppression irréversible (dossier, cabinet) — un simple
 // window.confirm() se ferme en un clic distrait sans lire son contenu ; taper le nom exact force à
@@ -15,13 +16,15 @@ export default function ConfirmationSuppression({
   onConfirmer: () => void
   onAnnuler: () => void
 }) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [saisie, setSaisie] = useState('')
   const correspond = saisie === nomAttendu
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(460px, 92vw)' }}>
-        <h2 style={{ marginTop: 0 }}>{titre}</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-confirmation-suppression" style={{ width: 'min(460px, 92vw)' }}>
+        <h2 id="fenetre-confirmation-suppression" style={{ marginTop: 0 }}>{titre}</h2>
         <p className="muted" style={{ whiteSpace: 'pre-line' }}>{description}</p>
         <div className="field">
           <label htmlFor="confirmation-nom">Tape « {nomAttendu} » pour confirmer</label>
