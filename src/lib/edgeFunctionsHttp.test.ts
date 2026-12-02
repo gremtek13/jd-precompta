@@ -339,7 +339,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
         const types = 'const TYPES_DONT_LE_TIERS_SE_DIT: readonly string[] = ["achat", "note_frais", "autre"]\n'
         // Réancrés à VF9CQ1 : une seule sélection pour tout dossier, la pièce et le mouvement de chaque ligne embarqués ; le
         // passage reçoit ce que le dossier sait de ses ventes, et l'outil n'a plus qu'un retour. Réancrés à VF9CQ1B : le
-        // mouvement embarqué porte aussi son classement et ses lignes.
+        // mouvement embarqué porte aussi son classement et ses lignes. Le filtre par tiers réancré à SECU5-Q1 : le motif échappé.
         const lignes = '    const lignes = ((data ?? []) as Record<string, unknown>[]).map((ligne) => ecritureVueParLeModele(ligne, nommees, sante))\n'
         const mouvement = 'lignes_bancaires(date, montant, encaissements_de_factures, ecritures_brouillon(compte, facture_id, encaissement_id))'
         const embarquee = `, pieces(type_piece, date_piece, montant_ttc), ${mouvement}${FIN_DE_LA_SELECTION_DES_ECRITURES}`
@@ -369,7 +369,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
             remplacements: [['    ? `du ${piece.date_piece.slice(8, 10)}/${piece.date_piece.slice(5, 7)}/${piece.date_piece.slice(0, 4)}`\n', '    ? `du ${piece.date_piece}`\n']], scenario: nonBascule,
           },
           { slug, quoi: 'la consigne sans la phrase des pièces de vente', remplacements: [['\n- Une PIÈCE DE VENTE (type_piece « vente ») se nomme par sa date et son montant', '\n- Une pièce de vente se nomme comme on veut']], scenario: nonBascule },
-          { slug, quoi: 'le filtre par tiers oublié', remplacements: [['    if (typeof input.tiers === "string" && input.tiers) q = q.ilike("tiers", `%${input.tiers}%`)\n', '']], scenario: nonBascule },
+          { slug, quoi: 'le filtre par tiers oublié', remplacements: [['      q = q.ilike("tiers", motif)\n', '']], scenario: nonBascule },
         ]
       })(),
       // VF9CQ1 : qui a payé un crédit, ou le libellé d'une ligne rattachée à rien, au modèle — par la règle du crédit, du sens,

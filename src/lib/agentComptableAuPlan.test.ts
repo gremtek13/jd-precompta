@@ -98,9 +98,15 @@ const consigneDe = (x: Rendu) => {
 // 7463002b… avant). La liste neuve rejouée sur la source d'avant le journal, extraite hors du dépôt, rend ces deux empreintes à
 // l'identique : la constante baissée ne change rien de ce que l'assistant rend ni envoie. Levée, chaque scénario commun aux
 // deux états rend la même chose (agentComptableConsommation.test.ts) : l'empreinte ne change pas à la levée.
+// Les deux premières relevées de nouveau le 02/12/2026 (SECU5-Q1 (B), la recherche par tiers de `lister_pieces`) : la source
+// rejouée avec la seule description d'avant du paramètre `tiers` rendait les quatre empreintes d'avant (dc4f72c4…, cfb70aa9…,
+// 5fb275bc…, eb07415b…), à l'identique ; la seule différence, voulue, est donc cette description. Le motif échappé, le filtre
+// par type d'un dossier de santé et la phrase `recherche_par_tiers` ne changent aucun rendu d'un monde fictif qui n'est pas de
+// santé et dont aucun tiers cherché ne porte « % », « _ » ni une barre oblique inverse : agentComptableRechercheParTiers.test.ts
+// les juge.
 const EMPREINTES = {
-  bnc: 'dc4f72c4897350dc249974cfb0636b79803da3a0ddccf4811e123fab1a837ace',
-  societe: 'cfb70aa9c02f46741818922758e90e2f17049e94fd0e05bb29e26c502ee8fa9e',
+  bnc: '1f33f090f976f234a1106c1d7b51cae65aefe2b0c10ce30cbc44cc071ecc0b0c',
+  societe: 'd3201ccad478fdaf202a72a7dc1f741366bf678004cd93979bb2091ecc4b0f06',
   consigneBnc: '5fb275bc1979ab48726661e8cf177425894d8c8197a1500186e1e80dbe036819',
   consigneSociete: 'eb07415bede4b25958941f6db6d96f668e3fe37fc66e97800be8845e6bdcbfc6',
 }
