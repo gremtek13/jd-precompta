@@ -68,7 +68,10 @@ const ATTENDUES = {
   // liste de tous les points. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (393a216b…) : rien d'autre n'a changé.
   // Et le 28/11/2026 : chaque point qui mène à Pièces ou à Banque porte l'exercice de ses éléments (`exercice`). `exerciceDesDates`
   // rendant toujours rien, l'empreinte d'avant revient à l'octet (1539672b…) : ni un compte ni un libellé n'a changé.
-  checklist: 'a2b3110eff7fe7a2afb7aabaff1d5e4fa7d9640243cf07a8d7c519cd2edddc03',
+  // Et le 02/12/2026 (relecture à l'écran d'un dossier de santé) : le détail de quatre points de NOE6 nomme le filtre de Banque de
+  // ses crédits, et les contrôles rendent le statut des mouvements (`statutsDuReleve`). Les deux retirés du rendu, l'empreinte
+  // d'avant revient à l'octet (a2b3110e…).
+  checklist: '1086e041b8ddadad36827d937ef2fd9903795533aee8fa33c79c8578267f193b',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   prealables: '2182a3d83f94f272bf65c0a0a6046755a6502a9a3b209a0a75803fdefb584718',
