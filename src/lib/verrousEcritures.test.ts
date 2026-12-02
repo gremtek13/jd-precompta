@@ -614,6 +614,19 @@ function lireFichier(source: Source): Fichier {
 function lireLesCorps(fichier: Fichier, formes: string[], fetchs: Map<string, number>) {
   const clients = new Set<ts.Identifier>()
   for (const imp of fichier.imports.values()) if (imp.module === MODULE_CLIENT && imp.nom === 'supabase') clients.add(imp.decl)
+  // Un ALIAS du client (`const client = supabase`) est le client (contrôle des gardiens du 02/12/2026 : une écriture par
+  // un alias, dans un gestionnaire sans verrou, passait sans être vue). Les alias d'alias se suivent jusqu'au point fixe.
+  for (let ajoute = true; ajoute;) {
+    ajoute = false
+    ;(function alias(n: ts.Node) {
+      if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && !clients.has(n.name)) {
+        const init = deballer(n.initializer)
+        const decl = ts.isIdentifier(init) ? resoudre(init) : null
+        if (decl && clients.has(decl)) { clients.add(n.name); ajoute = true }
+      }
+      ts.forEachChild(n, alias)
+    })(fichier.sf)
+  }
   const parNoeud = new Map<ts.Node, Fonction>(fichier.fonctions.map((f) => [f.noeud, f]))
   const { sf } = fichier
   ;(function visiter(n: ts.Node, f: Fonction | null) {
@@ -1024,6 +1037,19 @@ describe('le garde des verrous d’écriture — défauts plantés', () => {
       }`)], 'creer')
     expect(u).toMatchObject({ etat: 'nue', natures: ['création'], entrees: ['geste onSubmit (Ecran)'] })
     expect(categorieDe(u)).toBeNull()
+  })
+
+  it('voit l’écriture faite par un alias du client, même à deux étages', () => {
+    const u = unite([ecran(`
+      export default function Ecran() {
+        async function creer() {
+          const client = supabase
+          const base = client
+          await base.from('dossiers').insert({ nom: 'x' })
+        }
+        return <button onClick={creer}>Créer</button>
+      }`)], 'creer')
+    expect(u).toMatchObject({ etat: 'nue', natures: ['création'] })
   })
 
   it('juge le second facteur : vérifier sans verrou est une faute, lire ne l’est pas, une méthode inconnue est une forme inconnue', () => {
