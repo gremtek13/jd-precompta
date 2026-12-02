@@ -515,12 +515,11 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 ## Fonctionnalités actuellement en cours
 
 - **Proposition de catégorie** : à éprouver par un premier clic réel du cabinet.
-- **La répétition générale des migrations préparées**, refaite à 261 le 28/11/2026 : les 21 s'appliquent seules, ensemble et en
-  chaîne, retours compris, e7a refuse (REPET-Q1) ; toute garde de suppression a sa ligne au contrôle 141 de `validationExercice.sql` ;
-  trois en production depuis (262 à 264, NOE4R-Q1, SECU4-Q2, MCBR2-Q2, par l'outil), puis ASSIST-Q1 (265) et NOE4R-Q2 (266, collée) ;
-  des 17 préparées du tableau qui restent, 16 s'appliquent encore seules sur 264, e7a refuse ;
-  tableau et ordre de collage : `docs/conceptions/60-…` → « LES TROIS PRÉPARÉES D'APRÈS LA RÉPÉTITION, RÉPÉTÉES SEULES ET EN CHAÎNE »,
-  « TROIS MIGRATIONS EN PRODUCTION (262 À 264) ».
+- **La répétition générale des migrations préparées**, refaite à 277 le 02/12/2026 : les seize du tableau s'appliquent seules et en
+  chaîne (293, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
+  d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression
+  a sa ligne au contrôle 141 de `validationExercice.sql` ; tableau et ordre de collage : `docs/conceptions/60-…` → « LA RÉPÉTITION
+  DES MIGRATIONS PRÉPARÉES REFAITE À 277 ».
 - **Préparées le 29/11/2026** : `version_tenue_par_la_base` (VERS-Q1 (A) : `updated_at` tenue par la base sur cinq tables,
   `lib/versionTenueParLaBase.ts`), en production depuis le 30/11/2026 (271, par l'outil), `VERSION_TENUE_PAR_LA_BASE_PREVUE` levé : retenue par
   la fiche d'une pièce, Financement, Banque et le formulaire des informations du dossier (une mise à jour, une insertion sans ligne lue,

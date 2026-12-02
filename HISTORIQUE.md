@@ -56695,3 +56695,19 @@ sa cellule ; la plus étroite (DC, 54 pt) tient « 99 999 999 » en Helvetica 9.
 (1 183) verts sous UTC, New York, Auckland, Kiritimati (UTC+14) et Pago Pago (UTC−11). **Le barème kilométrique** : les
 coefficients électriques redits un par un à 120 % arrondi au millième des thermiques. Non couverts : la cession d'un bien et
 le plafond de l'article 39-4 (déjà D4, D8 du 03/11/2026). Question : MADELIN-Q1 (le plafond de l'article 154 bis, II).
+### 02/12/2026 — LA RÉPÉTITION DES MIGRATIONS PRÉPARÉES REFAITE À 277
+
+(Agent architecte ; rien en production, aucun outil de la base ; une copie de `replique_277`, ses trois contrôles égaux aux
+fichiers — dérive `cfbac72a…`, socle 85, inventaire 3 642 —, chaque passe sur une base tirée d'elle, la copie supprimée.) Treize
+migrations en production depuis la répétition à 264 (265 à 277) : aucune ne touche un corps qu'une des seize préparées du tableau
+remplace ou épingle. **Seules**, après leurs dépendances déclarées : les seize s'appliquent, une seconde application se refuse, leurs
+essais sont justes (B1 16/16, B2 81/81 et sa suppression 17/17, B4 63/63, B7 84/84, LM6 25/25, B3b 20/20, INAL5 49/49, e6b 18/18,
+INV2 92/92, LIA2 31/31, AFF2 58/58, INV4 74/74, INV3 71/71, EXD2 63/63, PC6 26/26, C7 42 vérifications ; chaque mutation mord),
+`validationExercice` 250/250 et `rls.sql` sans faute avec chacune ; chaque retour rend la signature étendue d'avant (EXD2 garde
+`btree_gist`, voulu) et la laisse se réappliquer. **En chaîne**, l'ordre du tableau, C7 en dernier : 293 migrations ; dérive
+`468e3e81…`, socle 100 `726242d5…` (régénéré comme au collage), inventaire 4 391 `46644746…`, égaux aux fichiers simulés ; `rls.sql`
+359 · 1 735 · 0 · 226 sur 226, aucune EN ATTENTE ; les essais justes (INV3 77/77 et 26 sur 26) ; les retours à rebours, chacun sous
+sa ligne d'historique, rendent 277 (`rls.sql` 308 · 1 397 · 0 · 184 · 13 EN ATTENTE) — sans elle, le bloc DF de `rls.sql` croit la
+double authentification encore en base (une erreur du banc, pas de la préparée). e7a refuse toujours (REPET-Q1 (B)) ; son candidat
+hors du dépôt s'applique encore, le corps de LM1 (`a5e2f40e…`) inchangé. Aucune préparée n'a dérivé, rien n'est refait. Le tableau :
+la conception 60.
