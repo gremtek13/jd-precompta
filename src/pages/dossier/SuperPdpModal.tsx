@@ -38,8 +38,6 @@ type Props = QuiRegarde & {
 // Super PDP est rattachée à une seule entreprise/SIRET : chaque dossier a ses propres identifiants,
 // jamais partagés — à créer sur https://www.superpdp.tech pour l'entreprise de ce dossier.
 export default function SuperPdpModal(props: Props) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const { dossierId, onClose, espace } = props
   const auCabinet = props.espace === 'cabinet'
   // Une erreur rendue par la fonction peut porter une phrase du cabinet : le client la lit réécrite.
@@ -58,6 +56,12 @@ export default function SuperPdpModal(props: Props) {
   // `disabled={syncing}` laissait passer deux clics du même rendu — deux synchronisations, deux séries d'appels à Super PDP
   // pour les mêmes factures. Relâché à la réponse : la fenêtre montre ce que la fonction a RENDU, elle ne relit rien.
   const synchronisationEnCours = useRef(false)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: saving || syncing,
+    saisieModifiee: reconfigurer && (clientId !== '' || clientSecret !== '') ? 'les identifiants en cours de saisie' : null,
+  })
   const [error, setError] = useState<string | null>(null)
   const [resultat, setResultat] = useState<ResultatSync | null>(null)
   // LA PLATEFORME DU CLIENT (fenêtre « Plateforme du client », ligne 28.5) reçoit elle aussi les factures du dossier,

@@ -92,7 +92,7 @@ describe('le focus rendu après un geste', () => {
 // sur le bouton derrière le voile, et la fermer rendait le focus au document.
 describe('le focus d’une fenêtre', () => {
   function Fenetre({ champ = false }: { champ?: boolean }) {
-    const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
+    const fenetre = useFocusDeLaFenetre<HTMLDivElement>({ fermer: () => {}, enCours: false, saisieModifiee: null })
     return (
       <div ref={fenetre} role="dialog" aria-modal="true" aria-labelledby="titre-essai">
         <h2 id="titre-essai">Nouvelle facture</h2>

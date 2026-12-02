@@ -16,10 +16,14 @@ export default function ConfirmationSuppression({
   onConfirmer: () => void
   onAnnuler: () => void
 }) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [saisie, setSaisie] = useState('')
   const correspond = saisie === nomAttendu
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onAnnuler,
+    enCours: enCours,
+    saisieModifiee: null,
+  })
 
   return (
     <div style={overlayStyle}>

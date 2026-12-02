@@ -31,8 +31,6 @@ interface Props {
 // est trié automatiquement, comme pour l'import en masse (voir lib/importFichiers), qu'on l'ait déposé
 // depuis l'un ou l'autre écran.
 export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose, onImported }: Props) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [fichiers, setFichiers] = useState<FichierAjout[]>([])
   // Les fichiers écartés au choix, sans leur nom : leur raison (le format, ou le poids face à la borne du seau).
   const [ignores, setIgnores] = useState<RefusDuDepot[]>([])
@@ -41,6 +39,12 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
   const [done, setDone] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: running,
+    saisieModifiee: fichiers.length > 0 && !done ? 'les documents choisis, pas encore ajoutés' : null,
+  })
 
   // Ce que le seau des pièces refuserait — un format qu'il n'admet pas, un fichier plus lourd que sa borne — est écarté
   // DÈS LE CHOIX, avant tout envoi, et compté avec sa raison (lib/bornesStockage.ts, ligne 22.6).

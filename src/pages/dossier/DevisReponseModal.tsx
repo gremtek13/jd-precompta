@@ -1,3 +1,5 @@
+import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useState, type CSSProperties } from 'react'
 import { formatDate, formatMoney } from '../../lib/format'
 import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
@@ -30,10 +32,17 @@ export default function DevisReponseModal(props: Props) {
   const [saisie, setSaisie] = useState<SaisieReponseDevis>({ reponse: '', dateReponse: aujourdHui })
   const refus = refusDeLaReponse(dossierId, devis, saisie, aujourdHui)
   const avis = avisHorsValidite(devis, saisie)
+  const reponseAChange = useSaisieModifiee(saisie, true)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: props.onClose,
+    enCours: occupe,
+    saisieModifiee: reponseAChange ? 'la réponse en cours de saisie' : null,
+  })
 
   return (
     <div style={overlayStyle}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="devis-reponse-titre" style={{ width: 'min(560px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="devis-reponse-titre" style={{ width: 'min(560px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
         <h2 id="devis-reponse-titre" style={{ marginTop: 0 }}>Réponse au devis {devis.numero}</h2>
         <p className="muted" style={{ marginTop: 0 }}>
           <span className="nom-fichier">{devis.tiers_nom}</span> — {formatMoney(devis.montant_ttc)} TTC, daté du {formatDate(devis.date_emission)},

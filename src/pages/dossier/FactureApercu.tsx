@@ -45,8 +45,12 @@ import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 // la lecture de lib/acompteDeLaFactureLecture.ts gardée avec la facture lue. Drapeau baissé, ou sans acompte, rien ne
 // change ; pas encore lue ou illisible, l'écran le dit et l'impression ne s'offre pas.
 export default function FactureApercu({ facture, dossier, onClose }: { facture: FactureEmise; dossier: DossierCii; onClose: () => void }) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: false,
+    saisieModifiee: null,
+  })
   const [lignes, setLignes] = useState<FactureLigne[] | null>(null)
   // Numéro de la facture corrigée, affiché uniquement pour un avoir (voir facture_origine_id) — une
   // requête à part plutôt qu'une jointure : FacturesTab connaît déjà cette info pour ses propres

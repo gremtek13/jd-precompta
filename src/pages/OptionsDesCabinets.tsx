@@ -1,3 +1,4 @@
+import CarteDeFenetre from '../components/CarteDeFenetre'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import { CE_QU_OUVRE_LE_MODULE } from '../lib/modulesDuCabinet'
@@ -144,7 +145,7 @@ export default function OptionsDesCabinets({ relecture }: { relecture: number })
 
       {demande && mots && (
         <div style={styleFond}>
-          <div className="card" role="dialog" aria-modal="true" aria-labelledby="options-confirmation-titre" style={{ width: 'min(480px, 92vw)' }}>
+          <CarteDeFenetre fermeture={{ fermer: () => { setDemande(null); setErreur(null) }, enCours, saisieModifiee: null }} className="card" role="dialog" aria-modal="true" aria-labelledby="options-confirmation-titre" style={{ width: 'min(480px, 92vw)' }}>
             <h2 id="options-confirmation-titre" style={{ marginTop: 0 }}>{mots.titre}</h2>
             {mots.phrases.map((p) => <p key={p} className="muted">{p}</p>)}
             {erreur && <p className="error-text">{erreur}</p>}
@@ -161,7 +162,7 @@ export default function OptionsDesCabinets({ relecture }: { relecture: number })
                 {enCours ? 'Enregistrement…' : mots.bouton}
               </button>
             </div>
-          </div>
+          </CarteDeFenetre>
         </div>
       )}
     </>

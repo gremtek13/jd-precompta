@@ -1,3 +1,5 @@
+import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useState, type CSSProperties } from 'react'
 import {
   ceQuiFigeLEcheance, jugerLaModification, saisieDe, type ContexteDesGestes, type SaisieDeLEcheance,
@@ -31,11 +33,18 @@ export default function ModifierEcheanceModal({
   // sa date et son marqueur restent tels qu'ils sont, et la fenêtre ne les offre pas. Sans la description, rien ne change.
   const descriptionSeule = saisie.description !== undefined && ceQuiFigeLEcheance(cotisation, contexte) !== null
   const figes = enCours || descriptionSeule
+  const echeanceAChange = useSaisieModifiee(saisie, true)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onFermer,
+    enCours: enCours,
+    saisieModifiee: echeanceAChange ? "l'échéance en cours de modification" : null,
+  })
   const changer = (champ: keyof SaisieDeLEcheance) => (valeur: string | boolean) => setSaisie((s) => ({ ...s, [champ]: valeur }))
 
   return (
     <div style={overlayStyle}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="titre-modifier-echeance" style={{ width: 'min(560px, 92vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="titre-modifier-echeance" style={{ width: 'min(560px, 92vw)', maxHeight: '92vh', overflowY: 'auto' }}>
         <h2 id="titre-modifier-echeance" style={{ marginTop: 0 }}>
           {descriptionSeule ? 'Décrire' : 'Modifier'} l’échéance du {formatDate(cotisation.echeance)}
         </h2>

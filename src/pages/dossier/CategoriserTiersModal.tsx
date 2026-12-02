@@ -1,3 +1,4 @@
+import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 import { useState, type CSSProperties } from 'react'
 import { supabase } from '../../lib/supabase'
 import { formatMoney } from '../../lib/format'
@@ -39,8 +40,6 @@ const BADGE: Record<GroupeTiers['origine'], { texte: string; classe: string; aid
 export default function CategoriserTiersModal({
   dossierId, cabinetId, pieces, categories, reglesDossier, reglesCabinet, onClose, onApplied,
 }: Props) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const groupes = grouperParTiers(pieces, categories, reglesDossier, reglesCabinet)
   const sansTiers = piecesSansTiers(pieces)
 
@@ -50,6 +49,13 @@ export default function CategoriserTiersModal({
     Object.fromEntries(groupes.map((g) => [g.tiersNormalise, g.categorieProposee ?? ''])),
   )
   const [enCours, setEnCours] = useState(false)
+  const choixAChange = useSaisieModifiee(choix, true)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: enCours,
+    saisieModifiee: choixAChange ? 'les catégories choisies' : null,
+  })
   const [erreur, setErreur] = useState<string | null>(null)
 
   const retenus = groupes.filter((g) => choix[g.tiersNormalise])

@@ -57012,3 +57012,14 @@ réinsère `facture_origine_id` après les transmissions ; numérotations, codes
 répétition en base (`enBase.mts`) confronte désormais le dossier restauré à la sauvegarde ligne à ligne : 973 lignes, IDENTIQUE ;
 `restauration.sql` IDENTIQUE sur `test` et sur le dossier de la répétition (976 lignes). Question : SAUV2-Q1, l'identifiant de la ligne
 au manifeste de la copie des fichiers.
+### 02/12/2026 — FEN-Q1 : ÉCHAP ET TAB DANS TOUTES LES FENÊTRES
+
+(Agent dev, sur la réponse (A) du cabinet ; aucune migration.) `useFocusDeLaFenetre` prend trois paramètres sans défaut — `fermer`
+(la fonction du bouton « Annuler » ou « Fermer »), `enCours` (l'état qui désactive les boutons, ou le verrou lu à la touche),
+`saisieModifiee` (ce qu'on perd, nommé, nul sinon ; déclaré par la fenêtre, souvent par `useSaisieModifiee`, jamais lu dans le DOM).
+`lib/clavierDesFenetres.ts` : seule la fenêtre du dessus répond (une pile ; celle qui en contient une autre se tait) ; Tab et Maj+Tab
+tournent sur les focalisables actifs et visibles, un arrêt par groupe radio ; Échap ignoré sous une écriture, `window.confirm` avant
+de perdre une saisie. Cinquante cartes : les vingt-quatre d'hier, dix-huit composants sans crochet (articles, clients, devis,
+échéances, e-reporting, assurance maladie, paramètres, dossier neuf…), et huit écrites dans leur page sous `CarteDeFenetre` ; les
+cinq fenêtres de l'équipe, du super-administrateur et du dossier neuf n'avaient pas même de rôle. Le scanner part de tout `.tsx`
+(un voile plein écran sans dialogue est une faute) ; défauts plantés et deux mutations du crochet mordent.

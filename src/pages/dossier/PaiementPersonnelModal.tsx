@@ -1,3 +1,4 @@
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useState, type CSSProperties } from 'react'
 import {
   confirmationPaiementPersonnel, refusPaiementPersonnel, type ContextePaiementPersonnel,
@@ -37,10 +38,16 @@ export default function PaiementPersonnelModal({
   const [date, setDate] = useState('')
   const refus = refusPaiementPersonnel(cotisation, date || null, { ...contexte, aujourdHui: aujourdHuiAParis() })
   const montant = montantDeLEcheance(cotisation)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onFermer,
+    enCours: enCours,
+    saisieModifiee: date !== '' ? 'la date saisie' : null,
+  })
 
   return (
     <div style={overlayStyle}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="titre-paiement-personnel" style={{ width: 'min(520px, 92vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="titre-paiement-personnel" style={{ width: 'min(520px, 92vw)', maxHeight: '92vh', overflowY: 'auto' }}>
         <h2 id="titre-paiement-personnel" style={{ marginTop: 0 }}>Payée depuis le compte personnel</h2>
         <p style={{ marginTop: -8 }}>
           Échéance du {formatDate(cotisation.echeance)} : {formatMoney(montant)}

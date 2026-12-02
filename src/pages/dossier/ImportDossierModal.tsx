@@ -45,8 +45,6 @@ interface Props {
 // suivi de progression lisible plutôt qu'un mur d'attente). Chaque pièce arrive en statut "à valider" :
 // l'extraction automatique reste à vérifier avant validation, comme pour un ajout à l'unité.
 export default function ImportDossierModal({ dossierId, sousDossiers, onClose, onImported }: Props) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [fichiers, setFichiers] = useState<FichierImport[]>([])
   // Les fichiers écartés au choix du dossier, sans leur nom : leur raison (le format, ou le poids face à la borne).
   const [ignores, setIgnores] = useState<RefusDuDepot[]>([])
@@ -61,6 +59,12 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
   // fichiers, le dédoublonnage ne rattrapant que les paires où le minutage jouait en sa faveur.
   // Un ref s'écrit et se lit de façon synchrone : le second clic voit le verrou déjà posé.
   const enCours = useRef(false)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: running,
+    saisieModifiee: fichiers.length > 0 && !done ? 'les fichiers choisis, pas encore importés' : null,
+  })
 
   // Ce que le seau des pièces refuserait — un format qu'il n'admet pas, un fichier plus lourd que sa borne — est écarté
   // DÈS LE CHOIX du dossier, avant tout envoi, et compté avec sa raison (lib/bornesStockage.ts, ligne 22.6).

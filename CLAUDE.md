@@ -1344,7 +1344,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 - **Le focus perdu après un geste se rend** (GESTES-Q1, `lib/focusApresGeste.ts`) dans les fiches d'un mouvement et d'une pièce
   et la caisse — le message `data-focus-apres-geste`, sinon le titre ; le banc en fait une faute là (`GESTES_AU_FOCUS_RENDU`).
   Le bouton d'un point ouvre Banque sur le filtre que sa phrase nomme (VUE-Q3, `lib/filtreDeBanqueDemande.ts`).
-  Une fenêtre (`role="dialog"`, `aria-modal`, son titre `fenetre-…`) porte `useFocusDeLaFenetre` : la vente, et depuis le 02/12/2026 celles du cabinet (`focusDesFenetres.test.tsx`) ; rien sur Échap ni Tab (FEN-Q1) → « LES FENÊTRES DU CABINET EN DIALOGUES ».
+  Une fenêtre (`role="dialog"`, `aria-modal`, son titre `fenetre-…`) porte `useFocusDeLaFenetre` : toutes, avec trois paramètres sans défaut — `fermer` (la fonction de son « Annuler »), `enCours`, `saisieModifiee` (ce qu'on perd, déclaré, nul sinon) —, ou `CarteDeFenetre` pour une fenêtre écrite dans sa page : Tab tourne dedans, Échap ferme, jamais sous une écriture, après une question si une saisie a changé (FEN-Q1 (A), `lib/clavierDesFenetres.ts`, `focusDesFenetres.test.tsx`) → « LES FENÊTRES DU CABINET EN DIALOGUES », « FEN-Q1 : ÉCHAP ET TAB ».
 - **Un verrou d'exécution est un `useRef`**, posé AVANT le `try`, relâché dans un `finally` (après la relecture), sous
   un nom à lui ; deux clics dans le MÊME `act` (`verrousExecution.test.ts`) ; toute fonction d'écran qui écrit passe un
   verrou ou une enveloppe (`sousVerrou`, `agir`) (`verrousEcritures.test.ts`) → « Un verrou d'exécution est un

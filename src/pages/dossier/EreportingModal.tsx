@@ -1,3 +1,5 @@
+import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { supabase } from '../../lib/supabase'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
@@ -164,6 +166,13 @@ export default function EreportingModal({ dossierId, dossier, denomination = nul
   const [message, setMessage] = useState<string | null>(null)
   // UN SEUL verrou pour les trois gestes : relâché après la relecture (voir l'en-tête).
   const verrou = useRef(false)
+  const ereportingAChange = useSaisieModifiee({ formulaireRegime, declaration }, true)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: enCours != null,
+    saisieModifiee: ereportingAChange ? 'la saisie en cours (régime ou déclaration)' : null,
+  })
   // Le fichier (étape e6b, derrière son drapeau) : le matricule de la plateforme, que l'application ne sait pas (E6-Q1), et
   // le dernier fichier tiré.
   const [matricule, setMatricule] = useState('')
@@ -345,7 +354,7 @@ export default function EreportingModal({ dossierId, dossier, denomination = nul
 
   return (
     <div style={overlayStyle}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="titre-ereporting" style={{ width: 'min(900px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="titre-ereporting" style={{ width: 'min(900px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
         <h2 id="titre-ereporting" style={{ marginTop: 0 }}>E-reporting du dossier</h2>
         <p className="muted" style={{ marginTop: -8 }}>
           Les achats à un fournisseur établi hors de France, les ventes à des particuliers et leurs paiements se déclarent à

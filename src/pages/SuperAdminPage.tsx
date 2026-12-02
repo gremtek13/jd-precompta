@@ -1,3 +1,5 @@
+import { saisieDiffere } from '../lib/clavierDesFenetres'
+import CarteDeFenetre from '../components/CarteDeFenetre'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { estimerCoutUsd, formatUsd } from '../lib/coutsApi'
@@ -490,8 +492,8 @@ export default function SuperAdminPage() {
 
       {ajout && (
         <div style={overlayStyle}>
-          <div className="card" style={{ width: 'min(420px, 92vw)' }}>
-            <h2 style={{ marginTop: 0 }}>Nouveau cabinet</h2>
+          <CarteDeFenetre fermeture={{ fermer: () => setAjout(false), enCours: enregistrement, saisieModifiee: nom !== '' || email !== '' || password !== '' ? 'le cabinet en cours de saisie' : null }} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-nouveau-cabinet" style={{ width: 'min(420px, 92vw)' }}>
+            <h2 id="fenetre-nouveau-cabinet" style={{ marginTop: 0 }}>Nouveau cabinet</h2>
             <p className="muted" style={{ marginTop: -8 }}>
               Crée le cabinet et son premier comptable en chef — il pourra ensuite inviter le reste de
               son équipe lui-même depuis son propre écran Équipe.
@@ -523,14 +525,14 @@ export default function SuperAdminPage() {
                 </button>
               </div>
             </form>
-          </div>
+          </CarteDeFenetre>
         </div>
       )}
 
       {plafondEdit && (
         <div style={overlayStyle}>
-          <div className="card" style={{ width: 'min(420px, 92vw)' }}>
-            <h2 style={{ marginTop: 0 }}>Plafond IA — {plafondEdit.nom}</h2>
+          <CarteDeFenetre fermeture={{ fermer: () => setPlafondEdit(null), enCours: plafondEnregistrement, saisieModifiee: saisieDiffere([plafondAlerte, plafondBlocage], [plafondEdit.limite_ia_alerte_usd != null ? String(plafondEdit.limite_ia_alerte_usd) : '', plafondEdit.limite_ia_blocage_usd != null ? String(plafondEdit.limite_ia_blocage_usd) : '']) ? 'les plafonds en cours de saisie' : null }} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-plafond-ia" style={{ width: 'min(420px, 92vw)' }}>
+            <h2 id="fenetre-plafond-ia" style={{ marginTop: 0 }}>Plafond IA — {plafondEdit.nom}</h2>
             <p className="muted" style={{ marginTop: -8 }}>
               Calculé sur l'usage de l'agent comptable (Claude, tous les dossiers du cabinet confondus)
               depuis le début du mois calendaire en cours. L'alerte signale sans bloquer ; le blocage
@@ -554,7 +556,7 @@ export default function SuperAdminPage() {
                 </button>
               </div>
             </form>
-          </div>
+          </CarteDeFenetre>
         </div>
       )}
 

@@ -1,3 +1,4 @@
+import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { aujourdHuiSql, formatDate, formatMoney } from '../../lib/format'
@@ -239,8 +240,6 @@ export default function SupplementsTab({ dossierId }: { dossierId: string }) {
 function SupplementFormModal({ dossierId, supplement, onClose, onSaved }: {
   dossierId: string; supplement: Supplement | null; onClose: () => void; onSaved: () => void
 }) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [type, setType] = useState<TypeSupplement>(supplement?.type ?? 'creation_societe')
   const [libelle, setLibelle] = useState(supplement?.libelle ?? '')
   const [montantHt, setMontantHt] = useState(supplement?.montant_ht != null ? String(supplement.montant_ht) : '')
@@ -253,6 +252,13 @@ function SupplementFormModal({ dossierId, supplement, onClose, onSaved }: {
   // deux prestations à facturer pour une. Posé avant le `try` (dedans, le `return` du deuxième envoi relâcherait celui du
   // premier par le `finally`) ; relâché sans attendre la relecture : la fenêtre se referme sur un succès.
   const enregistrementSupplementEnCours = useRef(false)
+  const prestationAChange = useSaisieModifiee({ type, libelle, montantHt, dateDemande, texteLibre: notes }, true)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: saving,
+    saisieModifiee: prestationAChange ? 'la prestation en cours de saisie' : null,
+  })
 
   async function enregistrer(e: FormEvent) {
     e.preventDefault()
@@ -327,11 +333,15 @@ function SupplementFormModal({ dossierId, supplement, onClose, onSaved }: {
 function MarquerFactureeModal({ supplement, facturesDispo, onClose, onSaved }: {
   supplement: Supplement; facturesDispo: FactureOption[]; onClose: () => void; onSaved: () => void
 }) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [factureId, setFactureId] = useState('')
   const [saving, setSaving] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: saving,
+    saisieModifiee: factureId !== '' ? 'la facture choisie' : null,
+  })
 
   async function confirmer() {
     setSaving(true)
@@ -370,8 +380,6 @@ function MarquerFactureeModal({ supplement, facturesDispo, onClose, onSaved }: {
 function CompteFormModal({ dossierId, compte, onClose, onSaved }: {
   dossierId: string; compte: CompteCourantAssocie | null; onClose: () => void; onSaved: () => void
 }) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [nom, setNom] = useState(compte?.nom_associe ?? '')
   const [taux, setTaux] = useState(compte?.taux_interet_annuel != null ? String(compte.taux_interet_annuel) : '')
   const [saving, setSaving] = useState(false)
@@ -381,6 +389,13 @@ function CompteFormModal({ dossierId, compte, onClose, onSaved }: {
   // partageraient ensuite. Sous un nom à lui : `verrousExecution.test.ts` apparie pose et relâchement par NOM dans le
   // fichier, et deux homonymes s'y couvriraient l'un l'autre.
   const enregistrementCompteEnCours = useRef(false)
+  const compteAChange = useSaisieModifiee({ nom, taux }, true)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: saving,
+    saisieModifiee: compteAChange ? 'le compte courant en cours de saisie' : null,
+  })
 
   async function enregistrer(e: FormEvent) {
     e.preventDefault()
@@ -441,8 +456,6 @@ function CompteFormModal({ dossierId, compte, onClose, onSaved }: {
 function MouvementsModal({ compte, mouvements, onClose, onChanged }: {
   compte: CompteCourantAssocie; mouvements: MouvementCca[]; onClose: () => void; onChanged: () => Promise<void>
 }) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [date, setDate] = useState(aujourdHuiSql())
   const [type, setType] = useState<TypeMouvementCca>('apport')
   const [montant, setMontant] = useState('')
@@ -454,6 +467,13 @@ function MouvementsModal({ compte, mouvements, onClose, onChanged }: {
   // La fenêtre RESTE ouverte sur ce qu'elle écrit : le verrou ne se relâche qu'après la relecture du compte, sans quoi un
   // nouvel envoi partirait pendant qu'elle montre encore la liste et le solde d'avant.
   const ajoutEnCours = useRef(false)
+  const mouvementAChange = useSaisieModifiee({ date, type, montant, libelle }, true)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: saving,
+    saisieModifiee: mouvementAChange ? 'le mouvement en cours de saisie' : null,
+  })
 
   async function ajouter(e: FormEvent) {
     e.preventDefault()

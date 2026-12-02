@@ -1,3 +1,5 @@
+import { saisieDiffere } from '../../lib/clavierDesFenetres'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useState, type CSSProperties } from 'react'
 import { DELAI_MAX_JOURS, MOYENS_PROPOSABLES, type SaisieParametresFacturation } from '../../lib/parametresFacturation'
 import {
@@ -45,6 +47,12 @@ interface Props {
 
 export default function ParametresSaisieModal({ dossierId, espace, remplace, depart, versions, occupe, erreur, onEnregistrer, onClose }: Props) {
   const [saisie, setSaisie] = useState<SaisieParametresFacturation>(depart)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: occupe,
+    saisieModifiee: saisieDiffere(saisie, depart) ? 'les paramètres en cours de saisie' : null,
+  })
   const changer = <K extends keyof SaisieParametresFacturation>(k: K, v: SaisieParametresFacturation[K]) => setSaisie({ ...saisie, [k]: v })
   const client = espace === 'client'
 
@@ -58,7 +66,7 @@ export default function ParametresSaisieModal({ dossierId, espace, remplace, dep
 
   return (
     <div style={overlayStyle}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="parametres-titre" style={{ width: 'min(680px, 95vw)', maxHeight: '80vh', overflowY: 'auto' }}>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="parametres-titre" style={{ width: 'min(680px, 95vw)', maxHeight: '80vh', overflowY: 'auto' }}>
         <h2 id="parametres-titre" style={{ marginTop: 0 }}>{remplace ? 'Modifier les paramètres' : 'Renseigner les paramètres'}</h2>
         {remplace === null && <p className="note-info">{phraseDesPropositions(espace)}</p>}
 

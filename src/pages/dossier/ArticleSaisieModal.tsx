@@ -1,3 +1,4 @@
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useState, type CSSProperties } from 'react'
 import { NATURES_ARTICLE, UNITES_ARTICLE } from '../../lib/articles'
 import type { ArticlePourReference } from '../../lib/articles'
@@ -48,11 +49,17 @@ export default function ArticleSaisieModal({ dossierId, espace, article, saisieD
   // Un refus dit dès l'ouverture d'un article neuf, c'est « la désignation est à renseigner » avant d'avoir tapé un mot :
   // discret tant que rien n'a bougé, d'alerte ensuite.
   const touchee = saisieTouchee(depart, saisie)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: occupe,
+    saisieModifiee: touchee ? "l'article en cours de saisie" : null,
+  })
   const client = espace === 'client'
 
   return (
     <div style={overlayStyle}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="article-titre" style={{ width: 'min(620px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="article-titre" style={{ width: 'min(620px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
         <h2 id="article-titre" style={{ marginTop: 0 }}>{article ? 'Modifier l’article' : 'Nouvel article'}</h2>
 
         <div className="field">

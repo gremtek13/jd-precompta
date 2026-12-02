@@ -1,3 +1,4 @@
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useState, type CSSProperties } from 'react'
 import BarreRecherche from '../../components/BarreRecherche'
 import { nomDansUnRefus } from '../../lib/articles'
@@ -33,6 +34,12 @@ interface Props {
 
 export default function ContactChoixModal({ espace, articleExoneration, contacts, dateEmission, echeanceAffichee, onChoisir, fichesLiees, onClose }: Props) {
   const [recherche, setRecherche] = useState('')
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: false,
+    saisieModifiee: null,
+  })
   const { offerts: proposes, ecartesParLesSoins } = contactsAChoisir(contacts, articleExoneration, '')
   const { offerts: affiches } = contactsAChoisir(contacts, articleExoneration, recherche)
   // Sans date, `detailDUnContact` ne calcule aucune échéance : c'est ainsi que le devis ne l'affiche pas.
@@ -43,7 +50,7 @@ export default function ContactChoixModal({ espace, articleExoneration, contacts
 
   return (
     <div style={overlayStyle}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="contact-choix-titre" style={{ width: 'min(560px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="contact-choix-titre" style={{ width: 'min(560px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
         <h2 id="contact-choix-titre" style={{ marginTop: 0 }}>Choisir un client</h2>
         <p className="muted" style={{ marginTop: 0 }}>{introDuChoixDeClient(espace)}</p>
         {ecartesParLesSoins.length > 0 && (

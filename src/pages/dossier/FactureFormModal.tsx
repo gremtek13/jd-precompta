@@ -1,3 +1,4 @@
+import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { calculerLigne, calculerTotaux, enregistrerFacture, lignesSaisies, mentionsLegalesParDefaut } from '../../lib/factures'
@@ -164,8 +165,6 @@ type Props = QuiRedige & {
 // tout modifier librement. "Valider" attribue le numéro définitif (voir lib/factures.ts) et ferme la
 // possibilité de reéditer — geste volontairement séparé d'un simple enregistrement de brouillon.
 export default function FactureFormModal(props: Props) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const commencerRelireContacts = useDerniereLecture()
   const commencerRelireArticles = useDerniereLecture()
   const { dossierId, dossierNom, dossierSiret, dossierAdresse, statutTva, articleExoneration, numeroTvaAttribue, tvaSurDebits, reglageDesVentes, facture, facturesDeLaSerie, modelesDeNumerotation, onClose, onSaved } = props
@@ -239,6 +238,13 @@ export default function FactureFormModal(props: Props) {
   // Ce que le choix a retenu de l'échéance (le délai du contact, la date d'émission d'alors) : la date d'émission qui change ensuite
   // le DIT, elle ne recalcule rien d'elle-même.
   const [suiviEcheance, setSuiviEcheance] = useState<SuiviDeLEcheance | null>(null)
+  const factureAChange = useSaisieModifiee({ tiersNom, tiersAdresse, tiersSiret, dateEmission, dateEcheance, texteLibre: notes, mentionsLegalesSaisies, emetteurAdresse, enregistrerAdresseDossier, mentions, lignes, contactChoisi, international }, !chargementLignes && lignesIllisibles === null)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: saving !== null,
+    saisieModifiee: factureAChange ? 'la facture en cours de saisie' : null,
+  })
   const dossierAffiche = useRef(dossierId)
 
   // UNE LECTURE REFUSÉE NE DOIT PAS PASSER POUR « CETTE FACTURE N'A AUCUNE LIGNE ».
