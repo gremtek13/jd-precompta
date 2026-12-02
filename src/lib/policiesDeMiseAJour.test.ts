@@ -179,3 +179,45 @@ describe('la migration texte_ocr_coherent_a_la_mise_a_jour, son retour et ce qui
     expect(constante(bloc, 'cible')).toBe(constante(migration, 'v_cible'))
   })
 })
+
+// LE WITH CHECK D'UNE MISE À JOUR NE RELÂCHE PAS SON USING (contrôle des gardiens du 02/12/2026). La règle ci-dessus ne
+// regarde que les tables qu'une SOUS-REQUÊTE relit : une policy `for update using (admin_du_dossier(dossier_id)) with
+// check (true)` — ou `with check (auth.uid() is not null)` — laisse réécrire la ligne vers le dossier d'un autre cabinet,
+// et passait. Une policy permissive qui vaut pour la mise à jour et porte les deux clauses appelle, dans son WITH CHECK,
+// chaque fonction que son USING appelle (sans WITH CHECK, PostgreSQL rejuge la ligne proposée par l'USING lui-même).
+const MOTS_SQL = new Set(['select', 'exists', 'coalesce', 'array', 'any', 'all', 'in', 'not', 'and', 'or', 'lower', 'upper', 'nullif'])
+const fonctionsAppelees = (expression: string) =>
+  new Set([...expression.matchAll(/([a-z_][\w.]*)\s*\(/gi)].map((m) => m[1].toLowerCase().replace(/^public\./, '')).filter((n) => !MOTS_SQL.has(n)))
+
+export function withCheckRelaches(releve: ReleveDesPolicies): string[] {
+  const fautes: string[] = []
+  for (const p of releve.policies.values()) {
+    if (!p.permissive || !vautPour(p, 'update') || p.using === null || p.withCheck === null) continue
+    const relues = fonctionsAppelees(p.withCheck)
+    const oubliees = [...fonctionsAppelees(p.using)].filter((f) => !relues.has(f))
+    if (oubliees.length > 0) fautes.push(`${p.table}.${p.nom} : ${oubliees.join(', ')}`)
+  }
+  return fautes
+}
+
+describe('le WITH CHECK d’une mise à jour ne relâche pas son USING', () => {
+  it('dans l’export et avec les migrations préparées, aucun', () => {
+    expect(withCheckRelaches(EXPORT())).toEqual([])
+    expect(withCheckRelaches(DEMAIN())).toEqual([])
+  })
+
+  it('un défaut planté se voit, sous ses trois formes ; la forme correcte se tait', () => {
+    // Une seule relecture du schéma pour les quatre (chacune coûte la lecture entière de l'export).
+    const fautes = withCheckRelaches(planter([
+      'create policy "mut_a" on public.pieces for update to authenticated using (public.admin_du_dossier(dossier_id)) with check (true);',
+      'CREATE POLICY "mut_b"\n  ON public.pieces\n  FOR UPDATE\n  TO authenticated\n  USING (public.admin_du_dossier(dossier_id))\n  WITH CHECK (auth.uid() is not null);',
+      'create policy "mut_c" on pieces for all to authenticated using (admin_du_dossier(dossier_id)) with check (auth.uid() is not null);',
+      'create policy "mut_d" on public.pieces for update to authenticated using (public.admin_du_dossier(dossier_id)) with check (public.admin_du_dossier(dossier_id));',
+    ].join('\n'))).filter((f) => f.includes('mut_'))
+    expect(fautes).toEqual([
+      'public.pieces.mut_a : admin_du_dossier',
+      'public.pieces.mut_b : admin_du_dossier',
+      'public.pieces.mut_c : admin_du_dossier',
+    ])
+  })
+})
