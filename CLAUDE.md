@@ -669,7 +669,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   sans texte, le numéro d'un lot jamais gardé — son empreinte HMAC sous une clé du dossier qu'aucun rôle de l'API ne lit, hors de la
   sauvegarde ; NOE3 amendée avant collage (`organisme_complementaire`) ; BOR3-Q1 et Q2 (A), BOR3-RGPD (B) tranchées le 19/11/2026 → « BOR3 : LE FACTURÉ À
   L'ASSURANCE MALADIE, EN BASE ». BOR4 (20/11/2026), l'écran, `FACTURES_ASSURANCE_MALADIE_PREVUES` levé
-  (`components/FactureAssuranceMaladie.tsx`, à côté de NOE4, même règle et même module) → « BOR4 : L'ÉCRAN D'IMPORT DU FACTURÉ ».
+  (`components/FactureAssuranceMaladie.tsx`, à côté de NOE4, même règle et même module) ; un lot de l'envoi au même jour, organisme,
+  part et montant qu'un lot des totaux lus en entier se dit « probablement déjà importé », une attention, la base tranchant
+  (`lib/lotsProbablementDejaImportes.ts`, SANTE-Q1 (A)) → « BOR4 : L'ÉCRAN D'IMPORT DU FACTURÉ », « SANTE-Q1 ».
   BOR5 (20/11/2026), le dû contre le payé, estimé, en compte courant par organisme (`lib/duContrePaye.ts`, pur ; la section du cabinet sous
   `DU_CONTRE_PAYE_PREVU` baissé, et, pour le client « Banque », dans « Ma banque », DU-Q3 ; le payé des sept premiers jours du compte,
   qui peut régler des lots d'avant l'origine, ne s'impute à aucun lot et se dit à part sous le reste, DUCP-Q1 (A)) → « BOR5 : CE QUE

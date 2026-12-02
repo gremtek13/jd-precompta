@@ -20,6 +20,8 @@ import {
 } from '../lib/factureAssuranceMaladieVue'
 import { lireLeFactureAssuranceMaladie, type FactureLu } from '../lib/factureAssuranceMaladieLecture'
 import { importsDeLaLecture, sectionAssuranceMaladie } from '../lib/sectionAssuranceMaladie'
+import { lotsDejaImportesDits, lotsProbablementDejaImportes } from '../lib/lotsProbablementDejaImportes'
+import type { LectureComplete } from '../lib/lectureComplete'
 import BandeauLecturePartielle from './BandeauLecturePartielle'
 import type { FactureAssuranceMaladie as TotalEnBase, ImportFacturesAssuranceMaladie } from '../lib/types'
 
@@ -34,7 +36,9 @@ import type { FactureAssuranceMaladie as TotalEnBase, ImportFacturesAssuranceMal
 // l'a choisi), le rang de ses bordereaux dans l'envoi, les refus et leurs raisons (un doute est un refus), puis les agrégats ;
 // jamais une ligne, jamais un numéro de lot. Au clic, le corps de `importer_factures_assurance_maladie` se compose au moment de
 // l'appel (`corpsDeLImportDuFacture`) et ne se garde pas : les numéros des lots y passent pour l'empreinte que la base seule
-// calcule ; « lot déjà importé le … », la base seule le dit.
+// calcule ; « lot déjà importé le … », la base seule le dit. Avant le clic, l'aperçu ne peut qu'en dire une ATTENTION (SANTE-Q1
+// (A), lib/lotsProbablementDejaImportes.ts) : un lot de l'envoi au même jour, au même organisme, à la même part et au même
+// montant qu'un lot des totaux déjà lus est « probablement déjà importé » ; rien n'est refusé ni retiré, la base tranche.
 //
 // UN VERROU (`ecritureEnCours`) pour les deux gestes, importer et retirer, relâché après la relecture. Une liste lue en partie
 // n'offre aucun geste.
@@ -186,7 +190,7 @@ function Section({ espace, dossierId, lu, relire }: {
 
       {fenetre && entier && createPortal(
         <FenetreDImport
-          espace={espace} occupe={enCours} erreur={erreur}
+          espace={espace} occupe={enCours} erreur={erreur} totauxEnBase={entier.totaux}
           onImporter={(f) => { void importer(f) }} onClose={() => { setErreur(null); setFenetre(false) }}
         />,
         document.body,
@@ -284,10 +288,12 @@ function TableauDesTotaux({ totaux, libelle }: { totaux: readonly TotalDuFacture
 interface EnvoiLu { jeton: number; fichiers: FichierDeLEnvoi[] }
 interface ChoixRetenus { jeton: number; regimes: ReadonlyMap<string, number> }
 
-function FenetreDImport({ espace, occupe, erreur, onImporter, onClose }: {
+function FenetreDImport({ espace, occupe, erreur, totauxEnBase, onImporter, onClose }: {
   espace: EspaceVentes
   occupe: boolean
   erreur: string | null
+  /** Les totaux déjà en base, tels que la section les a lus : l'attention du lot probablement déjà importé (SANTE-Q1). */
+  totauxEnBase: LectureComplete<TotalEnBase>
   onImporter: (facture: Extract<FactureDesBordereaux, { etat: 'pret' }>) => void
   onClose: () => void
 }) {
@@ -349,8 +355,11 @@ function FenetreDImport({ espace, occupe, erreur, onImporter, onClose }: {
   const organismes = unRefuse ? [] : organismesAChoisir(bordereaux)
   const regimes = choix !== null && choix.jeton === envoi?.jeton ? choix.regimes : new Map<string, number>()
   const jour = aujourdHuiAParis()
-  const facture = !unRefuse && bordereaux.length > 0
-    ? factureDesBordereaux(bordereaux, { aujourdHui: jour, regimesChoisis: choixRetenus(organismes, regimes) })
+  const parametres = { aujourdHui: jour, regimesChoisis: choixRetenus(organismes, regimes) }
+  const facture = !unRefuse && bordereaux.length > 0 ? factureDesBordereaux(bordereaux, parametres) : null
+  // Une attention, jamais un refus : le bouton reste, la base tranche à la confirmation (SANTE-Q1 (A)).
+  const dejaImportes = facture?.etat === 'pret'
+    ? lotsDejaImportesDits(lotsProbablementDejaImportes(bordereaux, parametres, totauxEnBase), espace)
     : null
   const refusDeLaBase = facture?.etat === 'pret' ? refusAvantLEnvoiDuFacture(facture, jour) : null
   const pret = facture?.etat === 'pret' && refusDeLaBase === null ? facture : null
@@ -438,6 +447,11 @@ function FenetreDImport({ espace, occupe, erreur, onImporter, onClose }: {
                 ) : (
                   <>
                     <TableauDesTotaux totaux={totauxDeLApercu(facture.agregats)} libelle="Aperçu du facturé" />
+                    {dejaImportes && (
+                      <p role="note" aria-label="Lots probablement déjà importés">
+                        <span className="badge badge-warning">Attention</span> {dejaImportes}
+                      </p>
+                    )}
                     {refusDeLaBase && <p className="error-text" role="alert">{pourLEspace(espace, refusDeLaBase)}</p>}
                   </>
                 )}

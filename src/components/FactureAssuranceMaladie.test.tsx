@@ -262,3 +262,53 @@ describe('le facturé à l’assurance maladie, à l’écran', () => {
     expect(faux.appels).toEqual([{ nom: 'retirer_import_factures_assurance_maladie', args: { p_import_id: 'i1' } }])
   })
 })
+
+// SANTE-Q1 (A) : un lot de l'envoi au même jour, au même organisme, à la même part et au même montant qu'un lot déjà lu en base se
+// dit « probablement déjà importé » avant le clic — une attention, jamais un refus : le bouton reste, la base tranche.
+describe('le lot probablement déjà importé, dit avant le clic', () => {
+  const TOTAL_MUTUELLE: Total = { ...TOTAL, id: 't2', part: 'complementaire', regime: null, caisse: null, montant_centimes: 1960 }
+  const note = () => within(fenetre()).queryByRole('note', { name: 'Lots probablement déjà importés' })
+
+  it.each(['cabinet', 'client'] as const)('%s : la phrase d’attention, et le bouton toujours offert ; le confirmer appelle la base', async (espace) => {
+    faux.lecture = lus([IMPORT], [TOTAL, TOTAL_MUTUELLE])
+    faux.bordereaux = { 'lot.pdf': { etat: 'lu', bordereaux: [bordereau()] } }
+    render(<FactureAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+    await ouvrirEtChoisir('lot.pdf')
+    const texte = lisible(note()?.textContent ?? null)
+    expect(texte).toContain('Probablement déjà importé : le bordereau 1 de l’envoi (lot créé le 05/10/2026, CPAM (régime 01), caisse 999 : '
+      + 'part obligatoire (caisse) 45,80 €, part complémentaire (mutuelle) 19,60 €)')
+    expect(texte).toContain(espace === 'client' ? 'quand tu confirmeras' : 'tranchera à la confirmation')
+    expect(texte).not.toMatch(/99999900/)
+    const importer = screen.getByRole('button', { name: 'Importer 1 lot' }) as HTMLButtonElement
+    expect(importer.disabled).toBe(false)
+    fireEvent.click(importer)
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Confirmer l’import' })) })
+    expect(faux.appels.map((a) => a.nom)).toEqual(['importer_factures_assurance_maladie'])
+  })
+
+  it.each<[string, Partial<Total>]>([
+    ['un autre jour', { date_creation_lot: '2026-10-06' }],
+    ['une autre caisse', { caisse: 998 }],
+    ['un autre montant', { montant_centimes: 4581 }],
+  ])('un critère qui diffère (%s) : aucune phrase', async (_, o) => {
+    faux.lecture = lus([IMPORT], [{ ...TOTAL, ...o }, TOTAL_MUTUELLE])
+    faux.bordereaux = { 'lot.pdf': { etat: 'lu', bordereaux: [bordereau()] } }
+    render(<FactureAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    await ouvrirEtChoisir('lot.pdf')
+    expect(within(fenetre()).getByRole('table', { name: 'Aperçu du facturé' })).toBeTruthy()
+    expect(note()).toBeNull()
+    expect(document.body.textContent).not.toContain('Probablement déjà importé')
+  })
+
+  it('deux lots d’un même jour choisis de nouveau : le total de deux lots au même montant, dit sous leurs deux rangs', async () => {
+    const deux = (lot: number, caisse: number) => bordereau({
+      lot, totaux: { totalCentimes: caisse, caisseCentimes: caisse, mutuelleCentimes: 0, assureCentimes: 0 },
+    })
+    faux.lecture = lus([{ ...IMPORT, nombre_de_lots: 2 }], [{ ...TOTAL, montant_centimes: 350, nombre_de_lots: 2 }])
+    faux.bordereaux = { 'lots.pdf': { etat: 'lu', bordereaux: [deux(999999001, 100), deux(999999002, 250)] } }
+    render(<FactureAssuranceMaladie espace="client" dossierId="d1" codeNaf="86.90D" />)
+    await ouvrirEtChoisir('lots.pdf')
+    expect(lisible(note()?.textContent ?? null)).toContain('Probablement déjà importés : les bordereaux 1 et 2 de l’envoi (2 lots créés le 05/10/2026')
+    expect((screen.getByRole('button', { name: 'Importer 2 lots' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+})
