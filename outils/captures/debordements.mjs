@@ -24,6 +24,9 @@
 //   node outils/captures/debordements.mjs 390 client-caisse  # « Ma caisse » (ligne 26.6, étape C12a) : le compte rattaché au cabinet
 //                                                           # infirmier (d1) avec « Caisse » (et « Ventes » et « Banque » : la barre
 //                                                           # du bas à sept entrées), son accueil, sa caisse, sa correction, un refus
+//   node outils/captures/debordements.mjs 1440 cabinet-neuf  # le premier jour d'un autre cabinet (levier `banc-cabinet-neuf`) : le socle
+//                                                           # seul, le chef seul, aucun dossier, puis un dossier neuf vide, onglet par
+//                                                           # onglet, et l'adresse directe d'un onglet fermé (`VISITES_CABINET_NEUF`)
 //   BANC_PORT=5200 node outils/captures/debordements.mjs …  # le banc servi sur un autre port (vite.config.ts le lit aussi)
 //   Les mesures elles-mêmes vivent dans mesures.mjs, que gestes.mjs reprend après chaque geste qui écrit.
 //   Les visites `factures/*` ouvrent chacune une fenêtre superposée et la mesurent contre sa carte (`fenetre`), dont celles
@@ -2499,6 +2502,90 @@ export const VISITES_MEMBRE = [
   },
 ]
 
+// LA PASSE DU CABINET NEUF (`cabinet-neuf`, 02/12/2026) : le premier jour d'un autre cabinet d'expertise comptable, tel que
+// `create-cabinet` le crée — le socle seul des modules, le chef seul dans l'équipe, aucun dossier —, puis son premier dossier, tout
+// juste créé et vide, ouvert onglet par onglet. Le levier `banc-cabinet-neuf` du faux Supabase (`vide`, puis `dossier-neuf`) se lit au
+// chargement d'un module : chaque visite le pose et recharge la page s'il change (`cabinetNeuf`). Aucun module n'est ouvert, donc ni
+// le bouton « Assistant » ni son volet (`sansAssistant` partout). Chaque visite VÉRIFIE ce qu'elle mesure : une phrase attendue qui
+// manque fait tomber la visite au lieu d'être mesurée.
+const cabinetNeuf = async (page, valeur) => {
+  if ((await page.evaluate(() => localStorage.getItem('banc-cabinet-neuf'))) === valeur) return
+  await page.evaluate((v) => localStorage.setItem('banc-cabinet-neuf', v), valeur)
+  await page.reload()
+  await page.waitForTimeout(900)
+}
+const ongletNeuf = (onglet, verifier) => ({
+  nom: `cabinet-neuf/dossier-${onglet}`, chemin: `#/dossiers/dn/${onglet}`, sansAssistant: true,
+  apres: async (page) => {
+    await cabinetNeuf(page, 'dossier-neuf')
+    await page.getByRole('heading', { name: 'Anne Durand' }).first().waitFor({ timeout: 10000 })
+    if (verifier) await verifier(page)
+  },
+})
+const AVIS_DU_MODULE = (module) => `[data-module-ferme="${module}"]`
+export const VISITES_CABINET_NEUF = [
+  {
+    nom: 'cabinet-neuf/tableau-de-bord', chemin: '#/dossiers', sansAssistant: true,
+    apres: async (page) => {
+      await cabinetNeuf(page, 'vide')
+      await page.getByText('Aucun dossier client pour l’instant : « Nouveau dossier » crée le premier.').waitFor({ timeout: 10000 })
+    },
+  },
+  {
+    nom: 'cabinet-neuf/nouveau-dossier', chemin: '#/dossiers?nouveau=1', sansAssistant: true,
+    fenetre: '[aria-labelledby="fenetre-nouveau-dossier"]',
+    apres: async (page) => {
+      await cabinetNeuf(page, 'vide')
+      await page.getByRole('dialog', { name: 'Nouveau dossier' }).waitFor({ timeout: 10000 })
+      await page.getByText('Le cabinet n’a pas de modèle de plan').waitFor()
+    },
+  },
+  {
+    nom: 'cabinet-neuf/equipe', chemin: '#/equipe', sansAssistant: true,
+    apres: async (page) => {
+      await cabinetNeuf(page, 'vide')
+      await page.getByText('Seul chef du cabinet').waitFor({ timeout: 10000 })
+      if ((await page.getByRole('button', { name: 'Retirer', exact: true }).count()) > 0) throw new Error('équipe : le seul chef peut se retirer')
+    },
+  },
+  {
+    nom: 'cabinet-neuf/apparence', chemin: '#/apparence', sansAssistant: true,
+    apres: async (page) => {
+      await cabinetNeuf(page, 'vide')
+      await page.getByRole('heading', { name: 'Modules de votre cabinet' }).waitFor({ timeout: 10000 })
+      await page.getByText('Aucun des 8 modules n’est ouvert à votre cabinet.').waitFor()
+    },
+  },
+  ongletNeuf('checklist', async (page) => {
+    await page.getByText('Documents attendus').first().waitFor()
+    if ((await page.locator('.encart-fe').getByRole('button', { name: 'Justificatifs' }).count()) > 0) {
+      throw new Error('Vue d’ensemble : l’encart de la facture électronique mène à Justificatifs, sans son module')
+    }
+    await page.locator(AVIS_DU_MODULE('facture_electronique')).waitFor()
+  }),
+  ongletNeuf('pieces', async (page) => { await page.getByText('Aucune pièce.').waitFor() }),
+  ongletNeuf('banque', async (page) => { await page.locator(AVIS_DU_MODULE('connexion_bancaire')).waitFor() }),
+  ongletNeuf('ecritures', async (page) => { await page.locator(AVIS_DU_MODULE('tenue')).waitFor() }),
+  ongletNeuf('tva', async (page) => { await page.getByRole('heading', { name: 'Statut de TVA' }).waitFor() }),
+  ongletNeuf('informations', async (page) => {
+    await page.getByRole('heading', { name: 'Identité du dossier' }).waitFor()
+    for (const titre of ['Source des ventes', 'Numérotation des factures', 'Dossier du cabinet']) {
+      if ((await page.getByRole('heading', { name: titre, exact: true }).count()) > 0) throw new Error(`Informations : « ${titre} » sans son module`)
+    }
+  }),
+  // L'adresse directe d'un onglet fermé : l'avis de son module, à la place de l'onglet.
+  ongletNeuf('factures', async (page) => {
+    await page.locator(AVIS_DU_MODULE('facturation')).getByText(/L’onglet « Factures émises » appartient au module « Facturation »/).waitFor()
+  }),
+  {
+    nom: 'cabinet-neuf/tableau-de-bord-un-dossier', chemin: '#/dossiers', sansAssistant: true,
+    apres: async (page) => {
+      await cabinetNeuf(page, 'dossier-neuf')
+      await page.locator('.cellule-identite-nom', { hasText: 'Anne Durand' }).first().waitFor({ timeout: 10000 })
+    },
+  },
+]
+
 // « MA CAISSE » (ligne 26.6, étape C12a), pour la seule passe `client-caisse` : l'accueil et sa tuile ; la caisse du mois en cours
 // (sans mouvement : la phrase), puis celle de septembre 2026 — le report, les recettes du cabinet et celle du praticien, ses deux
 // gestes, le versement en banque ; la correction de sa recette, le formulaire repris ; un prélèvement qui viderait la caisse,
@@ -2864,7 +2951,9 @@ function exercice(annee) {
 // La passe d'un contexte : les largeurs des volets choisies, le compte du banc en membre de l'équipe ou en client (fenetres.mjs
 // la reprend, avec les visites ci-dessus, exportées pour lui).
 export async function preparerLaPasse(contexte, options) {
-  await contexte.addInitScript(({ barre, panneau, client, membre }) => {
+  await contexte.addInitScript(({ barre, panneau, client, membre, neuf }) => {
+  // Le cabinet neuf : sans dossier d'abord ; ses visites changent ensuite le levier elles-mêmes, qu'un rechargement ne remet pas.
+  if (neuf && localStorage.getItem('banc-cabinet-neuf') === null) localStorage.setItem('banc-cabinet-neuf', 'vide')
   if (barre) localStorage.setItem('jd-precompta-largeur-barre', barre)
   if (panneau) localStorage.setItem('jd-precompta-largeur-panneau', panneau)
   // Le compte du banc en « Comptable » du cabinet, assigné à d1 et d7, client de d3 (voir fauxSupabase.ts).
@@ -2892,6 +2981,8 @@ const largeur = Number(process.argv[2] ?? 1440)
 const passeClient = process.argv.slice(3).find((a) => a === 'client' || a === 'client-banque' || a === 'client-caisse') ?? null
 // La passe du membre de l'équipe qui est aussi client d'un dossier (23Q2Q2Q1-Q1) : `membre`.
 const passeMembre = passeClient === null && process.argv.slice(3).includes('membre')
+// La passe du cabinet neuf (le premier jour d'un autre cabinet) : `cabinet-neuf`.
+const passeNeuve = passeClient === null && !passeMembre && process.argv.slice(3).includes('cabinet-neuf')
 const avecPanneau = process.argv[3] !== 'sans' && passeClient === null
 // LE PANNEAU DE DROITE N'EST OUVERT QUE LÀ OÙ IL RÉTRÉCIT LE PANNEAU CENTRAL (08/10/2026). Sous 1 280 pixels
 // (`SEUIL_VOLET_EN_LIGNE`, lib/largeurVolets.ts) il se SUPERPOSE à la page (voir CLAUDE.md, « Le panneau de droite ») :
@@ -2914,7 +3005,7 @@ const executable = process.env.CHROMIUM ?? (revision
 
 const navigateur = await chromium.launch({ executablePath: executable })
 const contexte = await navigateur.newContext({ viewport: { width: largeur, height: 900 } })
-await preparerLaPasse(contexte, { barre: choisies.barre ?? null, panneau: choisies.panneau ?? null, client: passeClient, membre: passeMembre })
+await preparerLaPasse(contexte, { barre: choisies.barre ?? null, panneau: choisies.panneau ?? null, client: passeClient, membre: passeMembre, neuf: passeNeuve })
 // Aucune requête hors du serveur local (voir le piège du mandataire dans vitrine.mjs).
 await contexte.route(/^https?:\/\//, (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
 const page = await contexte.newPage()
@@ -2926,7 +3017,7 @@ const visitesDuClient = passeClient === 'client-caisse' ? VISITES_CAISSE_CLIENT
   : passeClient === 'client-banque' ? [...VISITES_CLIENT, ...VISITES_BANQUE_CLIENT] : VISITES_CLIENT
 // `VISITES=ecritures-libres` : ne jouer que les visites dont le nom commence ainsi (la mise au point d'un écran) ; le total le dit.
 const prefixe = process.env.VISITES ?? ''
-const jouees = (passeMembre ? VISITES_MEMBRE : passeClient ? visitesDuClient : VISITES).filter((v) => v.nom.startsWith(prefixe))
+const jouees = (passeNeuve ? VISITES_CABINET_NEUF : passeMembre ? VISITES_MEMBRE : passeClient ? visitesDuClient : VISITES).filter((v) => v.nom.startsWith(prefixe))
 if (prefixe !== '') console.log(`${jouees.length} visite(s) jouée(s) : celles qui commencent par « ${prefixe} »`)
 let nonJouees = 0
 for (const { dossier, onglet, chemin, nom, apres, fenetre, nav, sansAssistant, drapeau } of jouees) {
@@ -2979,6 +3070,6 @@ const etatDuPanneau = panneauOuvert ? 'ouvert'
   : avecPanneau ? `fermé (sous ${LARGEUR_DU_PANNEAU_A_COTE} px il se superpose au lieu de rétrécir le panneau central : l’ouvrir ne mesurerait rien de plus)`
   : 'fermé'
 console.log(`\n${boutonsRecouverts} bouton(s) de fenêtre superposée recouvert(s), sur ${boutonsSondes} sondés dans ${fenetresSondees} fenêtre(s).`)
-console.log(`\n${total} débordement(s) à ${largeur} px, panneau de droite ${etatDuPanneau}${volets ? ` (largeurs choisies : ${volets})` : ''}${passeClient ? `, passe du client (${passeClient})` : ''}${passeMembre ? ', passe du membre de l’équipe' : ''}${nonJouees ? ` ; ${nonJouees} visite(s) non jouée(s), drapeau baissé` : ''}.`)
+console.log(`\n${total} débordement(s) à ${largeur} px, panneau de droite ${etatDuPanneau}${volets ? ` (largeurs choisies : ${volets})` : ''}${passeClient ? `, passe du client (${passeClient})` : ''}${passeMembre ? ', passe du membre de l’équipe' : ''}${passeNeuve ? ', passe du cabinet neuf' : ''}${nonJouees ? ` ; ${nonJouees} visite(s) non jouée(s), drapeau baissé` : ''}.`)
 process.exitCode = total > 0 ? 1 : 0
 }

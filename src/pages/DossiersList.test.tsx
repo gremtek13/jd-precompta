@@ -436,4 +436,18 @@ describe('DossiersList — un cabinet sans aucun dossier', () => {
     await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
     expect(screen.queryByText(PRIORITES_SANS_DOSSIER)).toBeNull()
   })
+
+  // La date du jour, sous le titre : `text-transform: capitalize` mettait une majuscule à chaque mot (« Mercredi 2 Décembre »).
+  it('la date du jour : la majuscule au premier mot seul, le mois en minuscules, sans `text-transform`', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-02T10:00:00Z'))
+    try {
+      await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+      const date = document.querySelector('[data-aujourdhui]') as HTMLElement
+      expect(date.textContent).toBe('Mercredi 2 décembre')
+      expect(date.style.textTransform).toBe('')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

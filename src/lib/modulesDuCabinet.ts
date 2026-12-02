@@ -241,6 +241,13 @@ export const MODULE_DE_LA_SECTION: Readonly<Record<string, ModuleOptionnel>> = {
   // Les purges de minimisation (RGPD5-Q1 et Q2 (A), l'onglet Informations, pages/dossier/PurgesDeMinimisation.tsx).
   PurgeDesEmpreintesAssuranceMaladie: 'assurance_maladie',
   PurgeDesConversationsDeLAssistant: 'assistant',
+  // L'onglet Informations (la relecture du cabinet neuf, 02/12/2026) : la bascule des ventes et la numérotation des factures, puis
+  // le dossier du cabinet et ses lettres de mission.
+  SourceDesVentesCard: 'facturation',
+  NumerotationDesFacturesCard: 'facturation',
+  DossierDuCabinetCard: 'honoraires',
+  LettresDeMissionCard: 'honoraires',
+  MissionsEnVigueurCard: 'honoraires',
 }
 
 /** Les noms de fichier qui désignent un module : tout composant ainsi nommé, monté hors de son propre fichier, est une section

@@ -24,6 +24,9 @@ import { AUCUNE_LIGNE_RETIREE } from '../lib/versionLue'
 // (retrait, changement de rôle, assignation de dossiers) se fait directement, protégé par les règles
 // de sécurité (RLS) : un simple comptable qui tenterait ces actions serait de toute façon refusé côté
 // serveur, pas seulement caché côté écran.
+/** Ce que dit la ligne du chef connecté quand aucun autre chef n'est lu : ni « Retirer » ni changement de rôle. */
+export const SEUL_CHEF_DU_CABINET = 'Seul chef du cabinet : votre rôle et votre accès ne changent pas d’ici.'
+
 export default function EquipePage() {
   const { session, monCabinetId } = useAuth()
   const [membres, setMembres] = useState<CabinetAdmin[]>([])
@@ -255,13 +258,21 @@ export default function EquipePage() {
               </tr>
             </thead>
             <tbody>
-              {membres.map((m) => (
+              {membres.map((m) => {
+                // LE SEUL CHEF NE SE RETIRE PAS ET NE SE RÉTROGRADE PAS D'ICI (la relecture du cabinet neuf, 02/12/2026) : le premier
+                // jour, le chef est seul dans l'équipe, et « Retirer » ou « Comptable » sur sa propre ligne lui ôtaient l'équipe,
+                // l'apparence et tous les dossiers, sans retour possible depuis le cabinet. Sa propre ligne se fige donc tant
+                // qu'aucun AUTRE chef n'est lu, sur une liste lue en entier : partielle, on ne sait pas, et elle reste figée.
+                const soiSansAutreChef = m.user_id === session?.user.id
+                  && (lectureIncomplete !== null || !membres.some((x) => x.role === 'comptable_en_chef' && x.user_id !== m.user_id))
+                return (
                 <tr key={m.user_id}>
                   {/* Une `div` : repliée, la cellule est une rangée flex, et « (vous) » serait une pièce à part. */}
                   <td data-libelle="Email"><div>{m.email ?? '—'} {m.user_id === session?.user.id && <span className="muted">(vous)</span>}</div></td>
                   <td data-libelle="Rôle">
                     <select
                       value={m.role}
+                      disabled={soiSansAutreChef}
                       onChange={(e) => changerRole(m, e.target.value as RoleCabinetAdmin)}
                       aria-label={`Rôle actuel : ${LIBELLE_DU_ROLE[m.role]}`}
                       // maxWidth 100% : sans ça un <select> prend la largeur de sa plus longue option
@@ -284,10 +295,13 @@ export default function EquipePage() {
                     )}
                   </td>
                   <td className="td-actions">
-                    <button type="button" className="btn btn-danger btn-sm" onClick={() => retirer(m)}>Retirer</button>
+                    {soiSansAutreChef
+                      ? <span className="muted">{SEUL_CHEF_DU_CABINET}</span>
+                      : <button type="button" className="btn btn-danger btn-sm" onClick={() => retirer(m)}>Retirer</button>}
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         )}

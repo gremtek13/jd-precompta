@@ -57215,6 +57215,7 @@ muets, volontairement : un bouton (l'assistant, la proposition de catégorie, le
 (Informations), l'espace client (le client ne règle rien). **La carte** `components/ModulesDeVotreCabinet.tsx`, dans « Apparence du
 cabinet » (le chef seul) : les huit modules ouverts ou fermés, ce que chacun ouvre, qui les ouvre ; aucun geste ni lecture de plus
 (l'état que la coque a lu) ; illisible, elle le dit et n'en affirme aucun. Le banc n'a pas de visite du cabinet neuf : rien ajouté.
+
 ### 02/12/2026 — PRAT2 : l'espace client sous chaque fonction refusée ou lente, et FEN1-Q1
 
 - Le faux Supabase du banc ne jugeait que les lectures de TABLES : deux leviers neufs, `banc-fonction-refusee=<nom|*>` (42501,
@@ -57271,3 +57272,18 @@ au pluriel faux ; la catégorie habituelle déjà choisie se dit au lieu d'un bo
 gagne le retrait et le remplacement, la période d'un import sur ses seuls paiements insérés ; deux gestes neufs. Limites : le faux ne
 rend que des effets — le lot de bordereaux déjà importé (HMAC) n'est refusé qu'en base, sans mot avant le clic (SANTE-Q1), et
 l'association incohérente ne se produit pas par l'écran ; un vrai bordereau reste à éprouver.
+### 02/12/2026 — NEUF3 : LE PREMIER JOUR D'UN CABINET NEUF, AU BANC
+
+(Agent dev ; le banc et l'écran, aucune migration.) La passe `cabinet-neuf` de `debordements.mjs` et `fenetres.mjs` (`VISITES_CABINET_NEUF`,
+douze visites qui vérifient ce qu'elles mesurent) : le tableau de bord sans dossier, « Nouveau dossier », l'équipe, « Apparence du
+cabinet » et sa carte des modules, puis un dossier neuf vide (le levier `banc-cabinet-neuf` à `dossier-neuf`, `DOSSIER_NEUF`) onglet par
+onglet, et l'adresse directe de Factures. Quatre défauts d'écran, chacun prouvé rouge avant : **le seul chef pouvait se retirer ou se
+rétrograder** sur sa propre ligne et perdre l'équipe et tous ses dossiers (`SEUL_CHEF_DU_CABINET`, figée tant qu'aucun autre chef n'est lu
+en entier) ; **Informations offrait des gestes de modules fermés** — « Compter les ventes par les factures », la numérotation, « Désigner
+ce dossier comme celui du cabinet », ses missions (cinq cartes de plus dans `MODULE_DE_LA_SECTION` ; la désignation reste sur le dossier
+encore désigné, pour se défaire), et la phrase de l'assurance maladie ; **l'encart « Facture électronique » de la Vue d'ensemble menait à
+Justificatifs**, qui n'offre plus rien sans son module (l'état reste dit, les lignes ne mènent nulle part, l'avis du module) ; la date du
+tableau de bord capitalisait chaque mot (« Mercredi 2 Décembre »). Mesures : 0 débordement à 390, 720, 1 024, 1 280 et 1 440 px ;
+`fenetres.mjs` sans faute à 1 440 et 390 px. Le
+faux pose l'adresse du chef. En questions : NEUF3-Q2 à Q5 (la copie des fichiers sans dossier, 2025 réclamé d'un dossier ouvert en
+décembre 2026, le nom du cabinet absent de la coque, la place de la carte des modules) ; le registre du cabinet relève de NEUF4-Q1.
