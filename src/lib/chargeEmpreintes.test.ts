@@ -54,7 +54,7 @@ const empreinte = (x: unknown) => createHash('sha256').update(serialiser(x), 'ut
 
 // Les empreintes relevées sur le code d'avant (0236b386), l'année du banc au facteur 1.
 // Sept relevées de nouveau le 02/12/2026 (ecrituresSansObjet, analyserEcritures, etatsDesVentes, etatsDesVentesAReecrire,
-// pisteAudit, checklist, prealables) : DEMO2-Q4 (A), « Générer » n'écrit plus la charge seule des 100 pièces de l'année que rien
+// pisteAudit, checklist, prealables ; les deux des états des ventes portent aussi DEMO2-Q7, plus bas) : DEMO2-Q4 (A), « Générer » n'écrit plus la charge seule des 100 pièces de l'année que rien
 // ne paie encore (`attendSonPaiement`) — le brouillon perd ces 100 lignes (5 316 → 5 216), et les identifiants séquentiels des
 // lignes qui les suivaient se décalent. Le générateur d'hier rétabli (sa garde retirée), les sept empreintes d'avant reviennent à
 // l'octet (celles du commit 2e55f8fb : 98d30e2c…, 1086e041…, c74014eb…, 07fc3950…, 7b9840c1…, 88ff2989…, 2182a3d8…) : ni le
@@ -62,19 +62,19 @@ const empreinte = (x: unknown) => createHash('sha256').update(serialiser(x), 'ut
 const ATTENDUES = {
   dateAParis: '670813af5b36685258ad7e00464bf4fbc5970f6b8a7ae38be4d384413393e0c4',
   formatMoney: '808625741997319fb9c80107b597cc294edc3a03e33cf37804c7696dff8fd8a1',
-  ecrituresSansObjet: 'c74014ebff6543ae13a9b3aa5fe82da18325dc8b57a97fc6f6d7c7013697663e',
-  analyserEcritures: '98d30e2c7eac84a24d5c328e762d399958203915b692d63198cc4d1ba44f83fc',
-  // Relevées de nouveau le 02/12/2026 : DEMO2-Q7 (A) fait porter à chaque source les exercices de ses écritures (`annees`), que la
-  // section des ventes facturées range par l'exercice choisi. Ce champ retiré du rendu, les trois empreintes d'avant reviennent à
-  // l'octet (07fc3950…, a4a35fab…, 7b9840c1…) : ni un état ni un motif n'a changé.
-  etatsDesVentes: '08c6e7381c9779816d929a66dbb2a78924aed0518409bc91c4a676fb0afdd151',
-  etatsDesVentesAEcrire: '2cf0710fad14199e7744a49adbacad7cf758fa5cdcfcb5ca8707444ccdf4e4bc',
-  etatsDesVentesAReecrire: '8abbfc43d99934402661c7ad37fcebbd29efd71c78fb4f2238abf160ca7581f0',
   ecrituresSansObjet: 'aff4a3fbfe61e91e5bd4b229435abc172e45b6c22681aace4173aa9a1d1d497a',
   analyserEcritures: '3afb6d97634660206ea1ae7aa47c750d40123d238d294445b939fabea50f55d8',
-  etatsDesVentes: '149cf73906a8f96fb403e517e0dba09f59609b05fee2fdfb541981128ba3d304',
-  etatsDesVentesAEcrire: 'a4a35fab5ea391d739d7d48aeb9f7d25b82e3419f9fb19e97bb435f92f8766d2',
-  etatsDesVentesAReecrire: '44e0f9df08380bcf1d0633659b244691a153cd0fcf117ddeb4ab65c566a2ce61',
+  // Relevées de nouveau le 02/12/2026, sous DEUX causes, chacune prouvée seule (RACC, le raccord des deux lots) :
+  // - DEMO2-Q7 (A) fait porter à chaque source les exercices de ses écritures (`annees`), que la section des ventes facturées
+  //   range par l'exercice choisi ;
+  // - DEMO2-Q4 (A), ci-dessus, retire du brouillon les 100 lignes des pièces que rien ne paie (les identifiants se décalent).
+  // Le champ `annees` retiré du rendu, les trois reviennent à celles de DEMO2-Q4 seul (149cf739…, a4a35fab…, 44e0f9df…) ; le
+  // générateur d'hier rétabli, `annees` gardé, à celles de DEMO2-Q7 seul (08c6e738…, 2cf0710f…, 8abbfc43…) ; les deux retirés,
+  // à celles d'avant (07fc3950…, a4a35fab…, 7b9840c1…). `etatsDesVentesAEcrire`, jouée sans les écritures des ventes (chaque
+  // source « à écrire »), ne porte aucun identifiant du brouillon : DEMO2-Q4 ne la change pas. Ni un état ni un motif n'a changé.
+  etatsDesVentes: '55391fdd2579c6a4dde6cff8b5afa7b23d1c362674f60494e6dcaaafacc0c532',
+  etatsDesVentesAEcrire: '2cf0710fad14199e7744a49adbacad7cf758fa5cdcfcb5ca8707444ccdf4e4bc',
+  etatsDesVentesAReecrire: '68e6822e9ece2e1606166ac6749f3c788cbd29ccb1c1c9f6b9a95c5af9c9d602',
   // Relevée de nouveau le 02/12/2026 : EXPDEMO-Q3 (A) fait dire à une pièce sans empreinte SHA-256 (celles du banc n'en ont pas)
   // « sans empreinte, référence <PieceRef> ». Cette mention retirée du rendu, l'empreinte d'avant revient à l'octet (629321b5…).
   pisteAudit: '6161fc133daa3782e6fc5d94c5aed689a2587cd99827d76abda0a37a4fc63a91',

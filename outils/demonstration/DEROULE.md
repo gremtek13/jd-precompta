@@ -54,29 +54,24 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
    (ou l'OFX) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et le contrôle du solde (le solde d'ouverture
    = celui de novembre en base) ; « Importer 17 ligne(s) » : « 17 ligne(s) importée(s), 2 ligne(s) de solde écartée(s) ».
 5. **Justificatifs** → « + Ajouter des documents » → les six PDF `fichiers/facture-*.pdf` : la lecture (OCR) cite le
-   fournisseur, la date et les montants ; les pièces arrivent « à valider ». Valider la sélection (la phrase dit ce qui part).
-   Revenir à Banque : les six débits de décembre « CB MEDIFOURNI FICTIF »… proposent chacun sa pièce — **les associer tous** :
-   le bouton de l'étape 7 écrit d'un coup TOUTES les pièces validées sans écriture, et une pièce validée non associée s'y
-   écrirait déséquilibrée.
+   fournisseur, la date et les montants ; les pièces arrivent « à valider ». Valider la sélection (la phrase dit ce qui part,
+   et nomme une pièce sans catégorie : lui en donner une, sans quoi elle ne s'écrit pas). Revenir à Banque : les six débits de
+   décembre « CB MEDIFOURNI FICTIF »… proposent chacun sa pièce — **les associer tous** : une pièce validée ne s'écrit qu'une
+   fois payée ; non associée, elle attend son paiement, et l'étape 7 le dit (DEMO2-Q4 (A)).
 6. **Justificatifs** : les deux pièces à valider de 2026 — dont le doublon probable, que le filtre « Doublons probables »
    montre — et la **Caisse** (exercice 2026 : le solde de fin d'année, les recettes en espèces, les versements en banque).
 7. **Écritures** (exercice 2026) : la section « Ventes facturées » vient d'abord, avec les seules sources dont l'écriture est
    de 2026 (DEMO2-Q7 (A)) : une phrase compte celles des autres exercices sans les montrer — en 2025, les sources validées se
    replient sous « Montrer les 46 sources validées » ; ce qui reste à écrire, à réécrire ou à retirer se montre toujours. Ses
-   46 encaissements de 2026, « à jour », restent à l'écran : descendre jusqu'au brouillon (DEMO3-Q1). « Générer les écritures
-   manquantes (N) » écrit toutes les pièces validées sans écriture : la pièce de Pharmadémo, associée en 3 (« (1) » si les six
-   PDF ne sont pas validés), et les six de décembre validées en 5 (« (7) »). **Ne générer que des pièces payées** (associées à
-   leur débit) : le bouton ne choisit pas, et sur une pièce validée qu'aucun paiement ne règle, il écrit sa charge seule,
-   déséquilibrée (DEMO2-Q4). Puis la « Balance des comptes » (exercice 2026).
    46 encaissements de 2026, « à jour », se replient de même sous « Montrer les 46 sources à jour » (DEMO3-Q1 (A)) : le
-   brouillon suit de près, et un clic les montre au besoin. « Générer les écritures
-   manquantes (1) » écrit la pièce de Pharmadémo, associée en 3. **Ne générer que des pièces payées** (associées à leur débit) : sur une pièce validée qu'aucun
-   paiement ne règle, « Générer » écrit sa charge seule, déséquilibrée (DEMO2-Q4). Puis la Balance (exercice 2026).
-7. **Écritures** (exercice 2026) : la section « Ventes facturées » vient d'abord, longue (toutes les sources du dossier,
-   2025 comprise) : descendre jusqu'au brouillon (DEMO2-Q7). « Générer les écritures manquantes (1) » écrit la pièce de
-   Pharmadémo, associée en 3. Une pièce validée qu'aucun paiement ne règle encore ne s'écrit pas : l'onglet le dit sous le
-   bouton (« … attend son paiement : rien ne s’écrit pour elle »), et le bilan du geste aussi ; son écriture viendra, équilibrée,
-   à la génération qui suivra son association en Banque (DEMO2-Q4 (A)). Puis la Balance (exercice 2026).
+   brouillon suit de près, et un clic les montre au besoin. « Générer les écritures manquantes (N) » ne compte et n'écrit que
+   les pièces validées **payées** qui n'ont pas d'écriture : la pièce de Pharmadémo, associée en 3, seule (« (1) ») tant que
+   les six de décembre ne sont pas validées et associées ; avec elles, validées et associées en 5 (« (7) »). Une pièce validée
+   qu'aucun paiement ne règle ne s'écrit pas — sa charge seule ne s'équilibrerait pas — et le bouton ne la compte pas : l'onglet
+   le dit sous le bouton (« 6 pièces validées attendent leur paiement : rien ne s’écrit pour elles. Leur écriture viendra à la
+   génération qui suivra leur paiement, rapproché dans Banque ou réglé par la caisse. »), et le bilan du geste aussi, après ce
+   qui s'est écrit ; l'association faite en Banque, « Générer » les écrit, équilibrées (DEMO2-Q4 (A)). Puis la « Balance des
+   comptes » (exercice 2026).
 
 ## 2. Facturation, plateforme agréée, assurance maladie (six minutes)
 
@@ -135,7 +130,8 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
    comptable**, profil ACD (le FEC remis en forme, Windows-1252, et les justificatifs en ZIP sous leur référence). Dire :
    « l'expert-comptable importe ce fichier ; rien ne change au FEC ».
 3. **Clôture**, exercice **2026**, carte « Avant de valider » : les préalables, dits avant le clic — les mouvements à traiter
-   (ceux de décembre compris), les deux pièces à valider, les six PDF déposés s'ils sont encore sans date, les écarts entre la
+   (ceux de décembre compris), les deux pièces à valider, les six PDF déposés s'ils sont encore sans date, les pièces validées qui
+   attendent encore leur paiement (DEMO2-Q4), les écarts entre la
    2035 et les écritures, les dotations à écrire ; puis « À lire avant de valider » (le doublon, le 512 contre le relevé du
    31/12, l'échéance d'emprunt de décembre). Dire : « on sait toujours ce qui retient ». Plus bas, **l'estimation des
    cotisations de 2026** (DEMO2-Q3 (A) : le script a posé le début d'activité, le 01/03/2019, et le volet social, auxiliaire
