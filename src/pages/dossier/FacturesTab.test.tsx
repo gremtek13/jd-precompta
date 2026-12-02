@@ -496,6 +496,24 @@ describe('FacturesTab — la facture neuve reçoit le statut de TVA du dossier',
   })
 })
 
+// LA FENÊTRE DE LA FACTURE EST UN DIALOGUE QUI PREND LE FOCUS (02/12/2026, vu au banc dans un navigateur) : elle s'ouvrait sans rôle,
+// le focus resté sur « + Nouvelle facture » derrière le voile, et « Annuler » le rendait au document (lib/focusApresGeste.ts).
+describe('FacturesTab — la fenêtre de la facture et le focus', () => {
+  it('s’annonce comme dialogue sous son titre, le prend à l’ouverture et rend le focus au bouton à la fermeture', async () => {
+    poser([])
+    monter('exonere', 'cgi_261_4_1')
+    const ouvrir = await screen.findByRole('button', { name: '+ Nouvelle facture' })
+    ouvrir.focus()
+    fireEvent.click(ouvrir)
+    const fenetre = screen.getByRole('dialog', { name: 'Nouvelle facture' })
+    expect(fenetre.getAttribute('aria-modal')).toBe('true')
+    expect(document.activeElement).toBe(within(fenetre).getByRole('heading', { name: 'Nouvelle facture' }))
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Annuler' }))
+    expect(screen.queryByRole('dialog', { name: 'Nouvelle facture' })).toBeNull()
+    expect(document.activeElement).toBe(ouvrir)
+  })
+})
+
 // LA CASE DU NUMÉRO DE TVA (décision du cabinet du 08/10/2026) : l'onglet la passe au formulaire, à l'aperçu et à la
 // fenêtre de transmission — chacun en tire ce que la facture d'un dossier en franchise ou exonéré peut porter.
 describe('FacturesTab — la case du numéro de TVA du dossier', () => {

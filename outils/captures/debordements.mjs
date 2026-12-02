@@ -99,7 +99,10 @@ const FENETRE_FACTURE = `${VOILE_FACTURE} > .card`
 // Les fenêtres d'ARTICLE (espace client, étape A2b : le choix, la saisie, les deux confirmations) se posent PAR-DESSUS celle de la
 // facture, qu'elles ne remplacent pas : seules elles portent un rôle (`dialog`, `alertdialog`), ce qui les désigne sans désigner
 // la carte du formulaire, que `FENETRE_FACTURE` prend en premier.
-const FENETRE_ARTICLE = 'div[style*="position: fixed"] > .card:is([role="dialog"], [role="alertdialog"])'
+// Depuis le 02/12/2026, les fenêtres de la vente (la facture, son aperçu, son avoir, ses encaissements, l'e-mail) portent aussi le
+// rôle `dialog`, sous un titre `fenetre-vente-…` (lib/focusApresGeste.ts) : elles s'écartent d'ici, la carte d'un article restant la
+// seule désignée.
+const FENETRE_ARTICLE = 'div[style*="position: fixed"] > .card:is([role="dialog"], [role="alertdialog"]):not([aria-labelledby^="fenetre-vente-"])'
 // La fenêtre du plan de trésorerie (Financement) : un voile `position: fixed` et sa carte, sans rôle de dialogue.
 const FENETRE_ARTICLE_OU_PLAN = 'div[style*="position: fixed"] > .card'
 // LA SECTION « ÉCRITURES DE L'EXPERT-COMPTABLE » (EL5), sur le cabinet infirmier : vide, une saisie équilibrée (la pièce citée
@@ -402,7 +405,9 @@ const VISITES_DES_ECRANS_RECENTS = [
     dossier: 'd1', onglet: 'informations', nom: 'sauvegarde/attestee',
     apres: async (page) => {
       await page.getByRole('button', { name: 'Télécharger la sauvegarde', exact: true }).click()
-      await page.getByTestId('attestation-de-la-sauvegarde').waitFor({ timeout: 30000 })
+      // Le texte de l'attestation FAITE, jamais le seul repère : une sauvegarde aux liens perdus porte le même repère sous une autre
+      // phrase (SAUVQ1-R1), et la visite la prenait pour attestée (02/12/2026).
+      await page.getByTestId('attestation-de-la-sauvegarde').getByText(/^Sa date est gardée en base/).waitFor({ timeout: 30000 })
       await page.getByRole('heading', { name: 'Sauvegarde des données' }).scrollIntoViewIfNeeded()
     },
   },
@@ -2686,7 +2691,8 @@ async function fermerLesFenetres(page) {
   // clic sur le « Annuler » du formulaire. Chacune a le sien.
   const dialogues = page.locator('[role="dialog"], [role="alertdialog"]')
   for (let i = 0; i < 3 && (await dialogues.count()) > 0; i++) {
-    const annuler = dialogues.first().getByRole('button', { name: 'Annuler', exact: true })
+    // La DERNIÈRE est celle du dessus : la fenêtre de la facture, qui porte aussi le rôle depuis le 02/12/2026, vient avant la sienne.
+    const annuler = dialogues.last().getByRole('button', { name: 'Annuler', exact: true })
     if ((await annuler.count()) === 0) break
     await annuler.first().click()
     await page.waitForTimeout(200)

@@ -25,6 +25,7 @@ import {
 } from '../../lib/avoirDUneFactureReprise'
 import { lireCeQueLAvoirDUneRepriseDemande } from '../../lib/avoirDUneFactureRepriseLecture'
 import { serieDeLaValidation } from '../../lib/validationDeLaFacture'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 
 // L'unité, la référence et la nature de la ligne créditée (étape A7b) : l'avoir les reprend de la ligne qu'il crédite, et les
 // imprime comme elle ; elles ne partent que derrière `MENTIONS_FIGEES_EXPORTEES`.
@@ -88,6 +89,8 @@ type Props = QuiCree & {
 // creerAvoir) : sommer tous les montant_ttc d'un dossier/année annule alors automatiquement l'effet de
 // l'avoir sur le total, sans cas particulier à coder ailleurs (FactureApercu, un futur export...).
 export default function FactureAvoirModal(props: Props) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const { dossierId, espace, factureOrigine, credite, facturesDeLaSerie, modelesDeNumerotation, reglageDesVentes, acompte, onClose, onCreated } = props
   // Le jour de PARIS, celui que la base juge (rang 17) : le jour local d'un navigateur en avance sur Paris serait « à venir ».
   const [dateEmission, setDateEmission] = useState(aujourdHuiAParis())
@@ -321,8 +324,8 @@ export default function FactureAvoirModal(props: Props) {
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(680px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <h2 style={{ marginTop: 0 }}>Avoir pour la facture {factureOrigine.numero}</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-vente-avoir" style={{ width: 'min(680px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+        <h2 id="fenetre-vente-avoir" style={{ marginTop: 0 }}>Avoir pour la facture {factureOrigine.numero}</h2>
         <p className="muted" style={{ marginTop: -8 }}>
           Client : {factureOrigine.tiers_nom}. Les lignes ci-dessous sont pré-remplies pour un avoir
           total — réduis une quantité ou retire une ligne pour un avoir partiel. Un numéro définitif

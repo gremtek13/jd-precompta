@@ -2,6 +2,7 @@ import { useRef, useState, type CSSProperties, type FormEvent, type ReactNode } 
 import { supabase } from '../lib/supabase'
 import { extraireErreurFonction } from '../lib/invokeErreur'
 import { messageErreur } from '../lib/messageErreur'
+import { useFocusDeLaFenetre } from '../lib/focusApresGeste'
 
 interface Props {
   dossierId: string
@@ -24,6 +25,8 @@ interface Props {
 // modèles existants (facture, relance de pièces) plutôt que dupliquée : seuls le titre/la description
 // et les paramètres passés à la fonction changent d'un usage à l'autre.
 export default function EnvoyerEmailModal({ dossierId, type, destinataireInitial, factureId, titre, description, avant, onClose, onSent }: Props) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [destinataire, setDestinataire] = useState(destinataireInitial ?? '')
   const [message, setMessage] = useState('')
   const [envoi, setEnvoi] = useState(false)
@@ -73,8 +76,8 @@ export default function EnvoyerEmailModal({ dossierId, type, destinataireInitial
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(480px, 92vw)' }}>
-        <h2 style={{ marginTop: 0 }}>{titre}</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-vente-courriel" style={{ width: 'min(480px, 92vw)' }}>
+        <h2 id="fenetre-vente-courriel" style={{ marginTop: 0 }}>{titre}</h2>
         {envoye ? (
           <>
             <p><span className="badge badge-ok">Envoyé</span> à {destinataire}.</p>

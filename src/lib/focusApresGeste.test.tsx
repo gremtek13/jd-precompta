@@ -1,7 +1,7 @@
 import { act, render } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
-import { cibleDuFocus, rendreLeFocus, useFocusApresGeste, useFocusRenduDansLOnglet } from './focusApresGeste'
+import { cibleDuFocus, rendreLeFocus, useFocusApresGeste, useFocusDeLaFenetre, useFocusRenduDansLOnglet } from './focusApresGeste'
 
 // GESTES-Q1 (A) : après un geste, le focus PERDU se rend dans le conteneur — son message de résultat, sinon son titre, sinon
 // lui-même ; un focus encore tenu ne bouge jamais. Données FICTIVES.
@@ -87,3 +87,57 @@ describe('le focus rendu après un geste', () => {
     expect(cibleDuFocus(div).tagName).toBe('P')
   })
 })
+
+// LE FOCUS D'UNE FENÊTRE DE LA VENTE (02/12/2026) : vu dans un navigateur, « + Nouvelle facture » ouvrait sa fenêtre le focus resté
+// sur le bouton derrière le voile, et la fermer rendait le focus au document.
+describe('le focus d’une fenêtre', () => {
+  function Fenetre({ champ = false }: { champ?: boolean }) {
+    const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
+    return (
+      <div ref={fenetre} role="dialog" aria-modal="true" aria-labelledby="titre-essai">
+        <h2 id="titre-essai">Nouvelle facture</h2>
+        {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- le cas éprouvé : un champ qui prend le focus lui-même */}
+        {champ && <input aria-label="Client" autoFocus />}
+        <button type="button">Annuler</button>
+      </div>
+    )
+  }
+  function Ecran({ champ = false }: { champ?: boolean }) {
+    const [ouverte, setOuverte] = useState(false)
+    return (
+      <div>
+        <button type="button" onClick={() => setOuverte(true)}>+ Nouvelle facture</button>
+        <button type="button" onClick={() => setOuverte(false)}>Fermer de dehors</button>
+        {ouverte && <Fenetre champ={champ} />}
+      </div>
+    )
+  }
+
+  it('le titre prend le focus à l’ouverture, le bouton qui l’a ouverte le reprend à la fermeture', () => {
+    const { getByRole } = render(<Ecran />)
+    const ouvrir = getByRole('button', { name: '+ Nouvelle facture' })
+    ouvrir.focus()
+    act(() => { ouvrir.click() })
+    const titre = getByRole('heading', { name: 'Nouvelle facture' })
+    expect(document.activeElement).toBe(titre)
+    expect(titre.getAttribute('tabindex')).toBe('-1')
+    expect(getByRole('dialog', { name: 'Nouvelle facture' })).toBeTruthy()
+    // Fermée depuis la fenêtre (son bouton disparaît avec elle) : le focus revient au bouton d'ouverture.
+    getByRole('button', { name: 'Annuler' }).focus()
+    act(() => { getByRole('button', { name: 'Fermer de dehors' }).click() })
+    expect(document.activeElement).toBe(ouvrir)
+  })
+
+  it('un champ qui a pris le focus le garde ; un focus tenu ailleurs dans la page ne se déplace pas à la fermeture', () => {
+    const { getByRole } = render(<Ecran champ />)
+    const ouvrir = getByRole('button', { name: '+ Nouvelle facture' })
+    ouvrir.focus()
+    act(() => { ouvrir.click() })
+    expect(document.activeElement).toBe(getByRole('textbox', { name: 'Client' }))
+    const dehors = getByRole('button', { name: 'Fermer de dehors' })
+    dehors.focus()
+    act(() => { dehors.click() })
+    expect(document.activeElement).toBe(dehors)
+  })
+})
+
