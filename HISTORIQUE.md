@@ -56711,3 +56711,18 @@ sa ligne d'historique, rendent 277 (`rls.sql` 308 · 1 397 · 0 · 184 · 13 EN 
 double authentification encore en base (une erreur du banc, pas de la préparée). e7a refuse toujours (REPET-Q1 (B)) ; son candidat
 hors du dépôt s'applique encore, le corps de LM1 (`a5e2f40e…`) inchangé. Aucune préparée n'a dérivé, rien n'est refait. Le tableau :
 la conception 60.
+### 02/12/2026 — AUCUNE DONNÉE DE PATIENT LÀ OÙ ELLE N'A PAS À ÊTRE : LE CONTRÔLE
+
+Relecture adverse par l'exécution avant le premier dossier de santé : un marqueur fictif (« ZZPATIENT Marqueur ») et un faux
+numéro à treize chiffres posés à chaque entrée, cherchés dans chaque sortie. Le test neuf `src/lib/aucunPatientAuModele.test.ts`
+joue `agent-comptable` par le harnais HTTP sur un dossier de santé marqué (pièce de vente validée et à valider, crédit,
+remboursement classé en 706, chèque à traiter, facture à un particulier, six lignes du brouillon gardant le libellé de la
+banque, comme avant JJ1), le modèle appelant les douze formes des outils : rien ne part, ni au journal ; une pièce « achat »
+rend le marqueur (le contrôle n'est pas aveugle). Relus sans fuite : le FEC, la piste d'audit et les profils (JJ1, FEC22-Q7,
+l'auxiliaire du 411 par `nomDuClientEcrit`, le ZIP sous PieceRef), les tables de l'assurance maladie (aucune colonne de texte,
+les refus du facturé citent un rang, jamais un numéro de lot), les journaux des Edge Functions, l'URL, `localStorage`, le titre,
+la plateforme agréée (le particulier refusé). Aucune correction de code. Trois points au cabinet (RGPD.md § 8.7) : PATIENT-Q1,
+`proposer-categorie` envoie au modèle le texte lu d'une pièce de VENTE, que VF9C-Q1 tait à l'assistant ; PATIENT-Q2, la clé du
+fichier au stockage reprend son nom (journaux de requêtes de Supabase, historique du navigateur) ; PATIENT-Q3, une pièce
+« autre » ou une note d'honoraires mal classée en « achat » rend son tiers et son nom de fichier à l'assistant, et nomme
+l'écriture du crédit qui la cite. Non couverts : la RLS (un autre agent), les PDF rendus, l'export d'un cabinet.

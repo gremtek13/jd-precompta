@@ -1,0 +1,131 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import { CONSOMMATION_TENUE_SERVIE, contratDeLAgentComptable, jouerScenario, reponseModele, type Scenario } from '../test/contratsFonctions'
+import { ID, identifiantGenere, prechauffer, requeteDe, sourceDe, type Monde } from '../test/fonctionsEdge'
+
+// AUCUNE DONNÉE DE PATIENT AU MODÈLE DE L'ASSISTANT (contrôle du 02/12/2026, RGPD.md § 8.7). Le premier dossier réel est un
+// praticien de santé : un nom de patient, un numéro de sécurité sociale, un numéro de facture de soins peuvent entrer par le
+// libellé d'un mouvement (le patient qui paie par virement, celui qu'on rembourse), le tiers et le nom de fichier d'une pièce de
+// vente, le client d'une facture à un particulier, le libellé d'une écriture restée du brouillon d'avant JJ1. Ce fichier pose un
+// MARQUEUR à chacune de ces entrées, dans le dossier de l'appelant, fait appeler par le modèle TOUS les outils de l'assistant,
+// sous toutes les formes qui élargissent ce qu'ils rendent, et cherche le marqueur dans tout ce qui part au modèle et dans le
+// journal de la fonction. Les noms sont manifestement fictifs.
+
+const D = ID.dossier
+const MARQUEUR = 'ZZPATIENT Marqueur'
+const NIR = '1999999999999'
+const PORTE = `${MARQUEUR} ${NIR}`
+
+const OUTILS: { id: string; name: string; input: Record<string, unknown> }[] = [
+  { id: 'resume', name: 'resume_dossier', input: {} },
+  { id: 'comptes', name: 'lister_comptes', input: {} },
+  { id: 'comptes-2026', name: 'lister_comptes', input: { annee: 2026 } },
+  { id: 'ecritures', name: 'lister_ecritures', input: { limite: 200 } },
+  { id: 'ecritures-706', name: 'lister_ecritures', input: { compte: '706000', limite: 200 } },
+  { id: 'ecritures-512', name: 'lister_ecritures', input: { compte: '512000', limite: 200 } },
+  { id: 'ecritures-471', name: 'lister_ecritures', input: { compte: '471000', limite: 200 } },
+  { id: 'pieces', name: 'lister_pieces', input: { limite: 200 } },
+  { id: 'pieces-tiers', name: 'lister_pieces', input: { tiers: 'zzpat', limite: 200 } },
+  { id: 'pieces-a-valider', name: 'lister_pieces', input: { statut: 'a_valider' } },
+  { id: 'points', name: 'points_a_traiter', input: {} },
+  { id: 'libres', name: 'lister_ecritures_libres', input: {} },
+]
+
+const ligneEcriture = (o: Record<string, unknown>) => ({
+  id: identifiantGenere(), dossier_id: D, statut: 'brouillon', piece_id: null, ligne_bancaire_id: null, facture_id: null,
+  encaissement_id: null, immobilisation_id: null, vehicule_id: null, declaration_tva_id: null, cotisation_id: null,
+  operation_caisse_id: null, ecriture_libre_id: null, libelle: PORTE, ...o,
+})
+
+/** Le dossier d'un praticien de santé, en trésorerie, exonéré, marqué à chaque entrée que l'assistant lit. */
+function dossierDuPraticienMarque(m: Monde, typeDeLaPiece: string) {
+  const dossier = m.base.dossiers.find((d) => d.id === D)!
+  Object.assign(dossier, {
+    mode_comptable: 'tresorerie', compte_notes_de_frais: '108000', assujetti_tva: false, statut_tva: 'exonere',
+    article_exoneration: 'CGI, art. 261, 4, 1°', tva_periodicite: 'trimestrielle', code_naf: '86.23Z', ventes_par_les_factures: false,
+  })
+  const piece = identifiantGenere()
+  const pieceAValider = identifiantGenere()
+  const credit = identifiantGenere()
+  const debit = identifiantGenere()
+  m.base.pieces = [
+    { id: piece, dossier_id: D, tiers: PORTE, nom_fichier: `Note d'honoraires ${PORTE}.pdf`, statut: 'validee', type_piece: typeDeLaPiece,
+      montant_ht: 50, montant_tva: 0, montant_ttc: 50, date_piece: '2026-03-02', created_at: '2026-03-02T08:00:00Z', confiance: 'haute',
+      categorie_id: null, facture_id: null, devise: null },
+    { id: pieceAValider, dossier_id: D, tiers: PORTE, nom_fichier: `Scan ${PORTE}.jpg`, statut: 'a_valider', type_piece: typeDeLaPiece,
+      montant_ht: 30, montant_tva: 0, montant_ttc: 30, date_piece: '2026-03-03', created_at: '2026-03-03T08:00:00Z', confiance: 'basse',
+      categorie_id: null, facture_id: null, devise: null },
+  ]
+  m.base.lignes_bancaires = [
+    { id: credit, dossier_id: D, date: '2026-03-04', libelle: `VIR ${PORTE}`, montant: 50, statut: 'rapprochee', piece_id: piece },
+    { id: debit, dossier_id: D, date: '2026-03-05', libelle: `VIR REMBT ${PORTE}`, montant: -20, statut: 'rapprochee', piece_id: null },
+    { id: identifiantGenere(), dossier_id: D, date: '2026-03-06', libelle: `CHQ ${PORTE}`, montant: 70, statut: 'a_traiter', piece_id: null },
+  ]
+  // Des écritures restées au brouillon d'avant JJ1 et FEC22-Q7 (FEC22Q7-Q1 : ce qui est au brouillon garde son libellé) : le
+  // libellé de la banque ou de la pièce, mot pour mot.
+  m.base.ecritures_brouillon = [
+    ligneEcriture({ date: '2026-03-04', compte: '512000', sens: 'debit', montant: 50, ligne_bancaire_id: credit, piece_id: piece }),
+    ligneEcriture({ date: '2026-03-04', compte: '706000', sens: 'credit', montant: 50, ligne_bancaire_id: credit, piece_id: piece }),
+    ligneEcriture({ date: '2026-03-05', compte: '706000', sens: 'debit', montant: 20, ligne_bancaire_id: debit }),
+    ligneEcriture({ date: '2026-03-05', compte: '512000', sens: 'credit', montant: 20, ligne_bancaire_id: debit }),
+    ligneEcriture({ date: '2026-03-07', compte: '471000', sens: 'debit', montant: 5 }),
+    ligneEcriture({ date: '2026-03-07', compte: '706000', sens: 'credit', montant: 5 }),
+  ]
+  m.base.factures_emises = [
+    { id: identifiantGenere(), dossier_id: D, type: 'facture', numero: 'F2026-0001', statut: 'validee', tiers_nom: PORTE,
+      date_emission: '2026-03-02', total_ht: 50, total_tva: 0, total_ttc: 50, source_de_la_vente: false, created_at: '2026-03-02T08:00:00Z' },
+  ]
+  let tour = 0
+  m.modele = (demande) => {
+    ;(m.notes.demandesAuModele ??= []).push(demande)
+    tour += 1
+    if (tour > 1) return reponseModele('Voici ce que je sais.')
+    return { content: OUTILS.map((o) => ({ type: 'tool_use', id: o.id, name: o.name, input: o.input })), stop_reason: 'tool_use', usage: { input_tokens: 10, output_tokens: 10 } }
+  }
+}
+
+const contrat = contratDeLAgentComptable(CONSOMMATION_TENUE_SERVIE)
+
+// La transpilation de la source (6 000 lignes) se paie une fois, ici, jamais dans le délai d'un test.
+beforeAll(() => { prechauffer(sourceDe('agent-comptable')) })
+
+async function ceQuiPartAuModele(typeDeLaPiece: string) {
+  const scenario: Scenario = {
+    nom: `le dossier d'un praticien marqué (${typeDeLaPiece})`,
+    preparer: (m) => dossierDuPraticienMarque(m, typeDeLaPiece),
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D, message: 'Quelles sont les anomalies ?' } }),
+    attendu: { statut: 200 },
+  }
+  const { monde, r } = await jouerScenario(contrat, scenario, { entetesDuNavigateur: [] })
+  const demandes = (monde.notes.demandesAuModele ?? []) as { messages?: { content?: unknown }[] }[]
+  const retours = demandes[1]?.messages?.at(-1)?.content
+  const resultats: Record<string, string> = {}
+  if (Array.isArray(retours)) {
+    for (const b of retours as { tool_use_id?: unknown; content?: unknown }[]) {
+      if (typeof b.tool_use_id === 'string' && typeof b.content === 'string') resultats[b.tool_use_id] = b.content
+    }
+  }
+  return { r, monde, resultats, tout: JSON.stringify(demandes), journaux: monde.journaux.map((j) => j.texte).join('\n') }
+}
+
+/** Les outils dont le retour porte le marqueur ou le faux numéro. */
+const outilsQuiLePortent = (resultats: Record<string, string>) =>
+  Object.entries(resultats).filter(([, t]) => t.includes('ZZPATIENT') || t.includes(NIR)).map(([id]) => id).sort()
+
+describe('aucune donnée de patient au modèle de l’assistant (RGPD.md § 8.7)', () => {
+  it('une pièce de VENTE, un crédit, un remboursement, une facture à un particulier, des libellés d’avant JJ1 : rien du patient ne part', async () => {
+    const { r, resultats, tout, journaux } = await ceQuiPartAuModele('vente')
+    expect(r.statut).toBe(200)
+    expect(Object.keys(resultats).sort()).toEqual(OUTILS.map((o) => o.id).sort())
+    expect(outilsQuiLePortent(resultats)).toEqual([])
+    expect(tout).not.toContain('ZZPATIENT')
+    expect(tout).not.toContain(NIR)
+    expect(journaux).not.toContain('ZZPATIENT')
+  })
+
+  it('le marqueur est bien posé : la même lecture, sans le filtre des ventes, le rendrait (le contrôle n’est pas aveugle)', async () => {
+    // Une pièce « achat » garde son tiers (un fournisseur, que l'assistant nomme) : le marqueur doit alors paraître dans
+    // lister_pieces — preuve que le monde est lu, et que l'absence du cas précédent n'est pas celle d'une lecture vide.
+    const { resultats } = await ceQuiPartAuModele('achat')
+    expect(outilsQuiLePortent(resultats)).toContain('pieces')
+  })
+})

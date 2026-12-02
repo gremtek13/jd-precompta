@@ -895,6 +895,23 @@ l'assurance maladie » de « Ma banque » le disent au praticien. **Un bordereau
 d'ensemble du cabinet, d'un clic, liste les pièces et les documents dont le texte lu a la forme d'un bordereau, par leur seule
 date de dépôt ; le texte se juge dans le navigateur et n'en sort pas, et la suppression reste un geste confirmé du cabinet.
 
+**Le contrôle du 02/12/2026 : où un nom de patient peut aller** (relecture adverse par l'exécution, un marqueur fictif et un
+faux numéro à treize chiffres posés à chaque entrée). *Absent* : de tout ce que l'assistant transmet au modèle, ses douze formes
+d'outils jouées sur un dossier de santé marqué (pièce de vente, crédit, remboursement, facture à un particulier, libellés
+d'avant JJ1), et de son journal (`src/lib/aucunPatientAuModele.test.ts`) ; du FEC, de la piste d'audit et des profils d'export
+(JJ1, JJ1-Q1, JJ1Q1-Q1 et Q2, FEC22-Q7 ; les justificatifs du ZIP sous leur PieceRef) ; des tables de l'assurance maladie
+(aucune colonne de texte, relu dans l'export à 277 migrations) ; des journaux des Edge Functions (`receive-email` ne lit ni
+l'objet ni l'expéditeur) ; de l'URL, du titre de l'onglet et du stockage du navigateur (des réglages d'affichage et des
+identifiants seulement) ; de la plateforme agréée (une facture à un particulier s'y refuse). *Présent, et pourquoi* : dans la
+base et le stockage du dossier (la pièce, son texte lu, le libellé du relevé, le client d'une facture : la tenue elle-même), dans
+la sauvegarde, le pack et le paquet d'archive (qui les portent pour le cabinet), dans l'e-mail d'une facture (adressé au patient
+lui-même) ; chez AWS (Union européenne), le texte lu d'une pièce de vente, par Textract puis par le modèle de citation
+(`extract-piece`), et par la proposition de catégorie (`proposer-categorie`, sur clic), que la règle de l'assistant (VF9C-Q1)
+ne couvre pas — question PATIENT-Q1 ; dans la CLÉ du fichier au stockage, qui reprend le nom du fichier déposé
+(`<dossier>/<horodatage>-<nom>`), donc dans les journaux de requêtes de Supabase et l'historique du navigateur qui ouvre son
+lien — question PATIENT-Q2 ; dans le tiers et le nom de fichier qu'une pièce « autre » ou mal classée en « achat » rend à
+l'assistant, et dans le libellé d'une écriture de crédit qui cite une telle pièce — question PATIENT-Q3.
+
 **Pour mémoire, si un hébergement HDS devenait un jour nécessaire** (recherché le 24/09/2026) :
 411 hébergeurs certifiés en mai 2026, liste tenue par l'Agence du Numérique en Santé ; depuis le
 16/05/2026 seuls comptent les certificats au référentiel v2, qui impose l'Espace économique européen
