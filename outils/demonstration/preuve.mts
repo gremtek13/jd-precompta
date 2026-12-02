@@ -16,14 +16,15 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { ANNEE, MODELE, PLAN, ReleveEnBase } from '../../src/test/repetitionTiree'
 import { formaterFec, numerotationValidee } from '../../src/lib/fec'
+import { lireInstantane2035 } from '../../src/lib/validationExercice'
 import { mettreEnFormePourAcd, REGLAGES_PROPOSES_ACD } from '../../src/lib/profilsDExport'
 import { chiffreDAffairesDesSources, jugerLaHausse } from '../../src/lib/hausseDuChiffreDAffaires'
 import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
 import { decoderLeFichier, decouperLeFichier, tableauDuFichier } from '../../src/lib/contactsImportFichier'
 import { importAEnvoyer, lireLesPaiements } from '../../src/lib/paiementsAssuranceMaladie'
 import { estLignePartagee, identiteLigne, planExportDossier, planReinsertion } from '../../src/lib/sauvegarde'
-import { DOSSIER, ecranDeValidation, lireLeDossier, type Lu } from './commun'
-import { PIECES_DE_DECEMBRE } from './fichiers'
+import { DOSSIER, ecranDeValidation, lireLeDossier, type Lu } from './commun.mts'
+import { PIECES_DE_DECEMBRE } from './fichiers.mts'
 
 const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
 if (!adresse) throw new Error('Donnez l’adresse d’une réplique neuve.')
@@ -75,7 +76,10 @@ const lire = (): Lu => lireLeDossier((sql) => sous(CHEF, sql), (t) => t)
 const lu = lire()
 const ex = lu.exercices.find((e) => e.annee === ANNEE)!
 const e25 = ecranDeValidation(ANNEE, [ANNEE], lu, '2026-12-15')
-const instantane = ex.declaration as unknown as { totalRecettes: number; totalDepenses: number; resultat: number; cases: Record<string, number> }
+// Relu comme la Clôture le relit : un instantané que lireInstantane2035 refuse s'y dit illisible.
+const instantane = lireInstantane2035(ex.declaration)
+if (!instantane) throw new Error(`l'instantané validé de 2025 est illisible pour l'application : ${JSON.stringify(ex.declaration).slice(0, 300)}`)
+console.log(`  l'instantané relu par lireInstantane2035 : version ${instantane.version}, en-tête ${JSON.stringify((instantane as { entete?: unknown }).entete)}`)
 const casesEcarts = Object.entries(instantane.cases).filter(([k, v]) => Math.round((e25.valeurs.get(k) ?? 0) * 100) !== Math.round(v * 100))
 console.log(`3. la 2035 de 2025 recalculée : recettes ${e25.declaration.totalRecettes}, dépenses ${e25.declaration.totalDepenses}, résultat ${e25.declaration.resultat} ; `
   + `l'instantané validé : ${instantane.totalRecettes} / ${instantane.totalDepenses} / ${instantane.resultat} ; cases qui diffèrent : ${casesEcarts.length} sur ${Object.keys(instantane.cases).length}`)

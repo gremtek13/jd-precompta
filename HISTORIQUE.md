@@ -56775,12 +56775,13 @@ transaction sous ce chef (`set_config('role', 'authenticated')` le temps de chaq
 sont des JETONS, remplacés au moment de jouer ; six tables voient leurs lignes nouvelles reconnues par une clé relevée sur la
 réplique (la ligne en JSON sans identifiant, horodatages ni valeurs tirées, les identifiants cités ramenés à leurs jetons, le
 rang parmi les égales). Aucune instruction de suppression : le retour est la suppression du dossier par l'écran. Preuve
-(`preuve.mts`, sur une seconde copie neuve, `psql -1` sous `postgres`) : collé en 7,6 s, recollé refusé, sans paramètre refusé ;
-`verifier_exercice_valide` vrai ; la 2035 de 2025 recalculée = l'instantané (47 cases sur 47 ; recettes 58 850,05, résultat
+(`preuve.mts`, sur une seconde copie neuve, `psql -1` sous `postgres`) : collé en 6 à 8 s, recollé refusé, sans paramètre refusé ;
+`verifier_exercice_valide` vrai ; l'instantané relu par `lireInstantane2035` ; la 2035 de 2025 recalculée = l'instantané (47 cases sur 47 ; recettes 58 850,05, résultat
 26 570,27) et concorde avec les écritures ; FEC relu 415 lignes, 188 écritures, export ACD 54 933 octets ; Clôture de 2026 :
 les seules retenues voulues (exercice en cours, trois mouvements, deux pièces, la pièce du rapprochement proposé sans écriture,
 les dotations) ; alerte du chiffre d'affaires au 15/12/2026 : hausse (+19,1 % sur douze mois), « en attente » en janvier tant que
 décembre manque ; une facture en retard, un paiement de l'assurance maladie à associer ; les fichiers de décembre relus par les
 modules d'import (relevé cohérent avec novembre, 3 agrégats, six PDF au texte lisible) ; sauvegarde (1 801 lignes),
 suppression, restauration : empreinte et FEC inchangés. Vu : « Générer » sur une pièce validée non payée écrit sa charge seule
-(déséquilibrée) ; le script ne la génère pas. Question au cabinet : DEMO-Q1 (les fichiers des pièces d'avant décembre).
+(déséquilibrée) ; le script ne la génère pas. Et la barrière (`tsc -b`) a attrapé un instantané composé sans son
+en-tête (`entete: {}`), que la Clôture aurait dit illisible : corrigé (l'en-tête de l'écran), la preuve le relit désormais. Question au cabinet : DEMO-Q1 (les fichiers des pièces d'avant décembre).

@@ -44,8 +44,8 @@ import { arrondirPourFormulaire } from '../../src/lib/cases2035'
 import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
 import { CHAMPS_BNC_NON_EXPORTES, numeroterFec } from '../../src/lib/fec'
 import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
-import { pdfDUneFacture, FOURNISSEURS, PIECES_DE_DECEMBRE } from './fichiers'
-import { COMPTE_BANCAIRE, DOSSIER, NOM_DU_DOSSIER, PREFIXE, ecranDeValidation, lireLeDossier, moteurs, type Lu } from './commun'
+import { pdfDUneFacture, FOURNISSEURS, PIECES_DE_DECEMBRE } from './fichiers.mts'
+import { COMPTE_BANCAIRE, DOSSIER, NOM_DU_DOSSIER, PREFIXE, ecranDeValidation, lireLeDossier, moteurs, type Lu } from './commun.mts'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
@@ -240,14 +240,16 @@ function renommer(a: AnneeTiree): AnneeTiree {
 const a25 = renommer(tirerLAnnee(GRAINE_2025))
 
 /** L'année suivante : une autre graine, ses identifiants décalés (aucun ne rencontre ceux de 2025), ses dates d'un an. */
+/** Une facture tirée, et l'échéance que le script donne à la facture en retard (le tirage n'en pose aucune). */
+type FactureDemo = Omit<FactureTiree, 'facture'> & { facture: FactureTiree['facture'] & { date_echeance?: string | null } }
 interface Annee2026 {
-  pieces: Piece[]; aValider: Piece[]; cotisations: CotisationDeclaree[]; factures: FactureTiree[]; operationsDeCaisse: OperationCaisse[]
+  pieces: Piece[]; aValider: Piece[]; cotisations: CotisationDeclaree[]; factures: FactureDemo[]; operationsDeCaisse: OperationCaisse[]
   paiementsAm: PaiementAssuranceMaladie[]
   /** Le relevé de l'année jusqu'au 30 novembre, et celui de décembre (les fichiers d'une démonstration en direct). */
   mouvements: (MouvementTire & { paiementsAm: string[] })[]
   decembre: (MouvementTire & { paiementsAm: string[] })[]
   paiementsAmDeDecembre: PaiementAssuranceMaladie[]
-  enRetard: FactureTiree
+  enRetard: FactureDemo
 }
 function annee2026(): Annee2026 {
   const t = renommer(tirerLAnnee(GRAINE_2026))
@@ -272,7 +274,7 @@ function annee2026(): Annee2026 {
   const octobre = x.factures.filter((f) => f.facture.date_emission.startsWith('2026-10') && f.paiement?.moyen === 'virement')
   const retard = octobre.at(-1)!
   const echeance = new Date(`${retard.facture.date_emission}T12:00:00Z`); echeance.setUTCDate(echeance.getUTCDate() + 15)
-  const enRetard: FactureTiree = { ...retard, facture: { ...retard.facture, date_echeance: echeance.toISOString().slice(0, 10) }, paiement: null }
+  const enRetard: FactureDemo = { ...retard, facture: { ...retard.facture, date_echeance: echeance.toISOString().slice(0, 10) }, paiement: null }
   const factures = x.factures.filter((f) => f.facture.date_emission <= FIN_NOV).map((f) => (f.facture.id === retard.facture.id ? enRetard : f))
   const sansLeCreditDuRetard = (m: MouvementTire) => !(m.classement.type === 'encaissements' && m.classement.factureId === retard.facture.id)
   const tous = [...x.mouvements.filter((m) => !exclu(m) && sansLeCreditDuRetard(m)), ...echeances].sort((p, q) => p.date.localeCompare(q.date))
@@ -284,7 +286,7 @@ function annee2026(): Annee2026 {
   return {
     pieces: x.pieces.filter((p) => !exclues.has(p.id) && (p.date_piece ?? '') <= FIN_NOV),
     aValider: [{ ...x.aValider }, { ...x.doublon, statut: 'a_valider' as const, confiance: 'moyenne' as const }],
-    cotisations: [...x.cotisations.filter((k) => k.echeance <= FIN_NOV).map((k) => ({ ...k, annee_payee: k.annee_payee === null ? null : k.annee_payee + 1 })),
+    cotisations: [...x.cotisations.filter((k) => k.echeance <= FIN_NOV).map((k) => ({ ...k, annee_payee: k.annee_payee == null ? null : k.annee_payee + 1 })),
       // L'échéance à venir : l'appel provisionnel de février 2027, saisi d'avance.
       { ...x.cotisations[0], id: R('00000000-0000-4000-8003-000002000099'), echeance: '2027-02-05', annee_payee: 2027, previsionnel: true, montant_verse: 0, paiement_personnel_le: null }],
     factures: facturesDuScript,
@@ -318,7 +320,7 @@ const gestesDesPieces = (pieces: readonly Piece[]): Geste[] => chunk(pieces, 50)
   const lignes = lot.map(pieceInseree)
   return { tag: `pièces ${i}`, sql: `insert into pieces (${colonnes(lignes)}) select ${colonnes(lignes)} from json_populate_recordset(null::pieces, ${js(lignes)}::json)`, attendu: lot.length }
 })
-const gestesDesFactures = (factures: readonly FactureTiree[]): Geste[] => [...factures].sort((p, q) => p.facture.date_emission.localeCompare(q.facture.date_emission)).map((f) => ({
+const gestesDesFactures = (factures: readonly FactureDemo[]): Geste[] => [...factures].sort((p, q) => p.facture.date_emission.localeCompare(q.facture.date_emission)).map((f) => ({
   tag: `facture du ${f.facture.date_emission}`,
   sql: `select enregistrer_facture('${DOSSIER}', null, ${js({
     type: 'facture', type_client: 'non_assujetti', tiers_nom: f.facture.tiers_nom, date_emission: f.facture.date_emission, date_echeance: f.facture.date_echeance ?? null,
@@ -395,9 +397,14 @@ function gestesDesAssociations(associations: readonly { paiement: PaiementAssura
   }))
 }
 
+// L'activité du dossier, et l'en-tête de la 2035 que l'instantané validé garde : celui que la Clôture compose (le nom, le
+// libellé NAF et le SIRET du dossier, useClotureDuDossier.ts) — lireInstantane2035 refuse un en-tête sans eux.
+const LIBELLE_NAF = 'Activités des professionnels de la rééducation'
+const ENTETE_2035 = { nom: NOM_DU_DOSSIER, activite: LIBELLE_NAF, siret: null }
+
 // ── 1. Le dossier ─────────────────────────────────────────────────────────────────────────────────────────────────────
 jouer('1. le dossier, son modèle, son statut de TVA, la bascule, son compte, sa balance reprise', [
-  { tag: 'dossier', sql: `insert into dossiers (id, nom, code_naf, libelle_naf) values ('${DOSSIER}', ${lit(NOM_DU_DOSSIER)}, '86.90E', 'Activités des professionnels de la rééducation')`, attendu: 1 },
+  { tag: 'dossier', sql: `insert into dossiers (id, nom, code_naf, libelle_naf) values ('${DOSSIER}', ${lit(NOM_DU_DOSSIER)}, '86.90E', ${lit(LIBELLE_NAF)})`, attendu: 1 },
   { tag: 'modèle', sql: `update dossiers set compte_notes_de_frais = '${MODELE.compteNotesDeFrais}' where id = '${DOSSIER}'`, attendu: 1 },
   { tag: 'statut de TVA', sql: `update dossiers set statut_tva = 'exonere', article_exoneration = 'cgi_261_4_1' where id = '${DOSSIER}'`, attendu: 1 },
   { tag: 'bascule', sql: `update dossiers set ventes_par_les_factures = true where id = '${DOSSIER}'`, attendu: 1 },
@@ -442,7 +449,7 @@ jouer('2f. le relevé de 2025, mouvement par mouvement', compose.lignes.flatMap(
   return g ? [g] : []
 }))
 jouer('2g. le paiement personnel d’une échéance, l’import de l’assurance maladie', [
-  ...a25.cotisations.filter((k) => k.paiement_personnel_le).map((k) => ({ tag: `paiement personnel ${k.echeance}`, sql: `select enregistrer_paiement_personnel_cotisation('${DOSSIER}', '${R(k.id)}', '${k.paiement_personnel_le}', ${js(ecritureDuPaiementPersonnel({ ...k, id: R(k.id), dossier_id: DOSSIER }, MODELE))})` })),
+  ...a25.cotisations.filter((k) => k.paiement_personnel_le).map((k) => ({ tag: `paiement personnel ${k.echeance}`, sql: `select enregistrer_paiement_personnel_cotisation('${DOSSIER}', '${R(k.id)}', '${k.paiement_personnel_le}', ${js(ecritureDuPaiementPersonnel(k, MODELE))})` })),
   importDeLAssuranceMaladie(a25.paiementsAm),
 ])
 capturer('paiements_assurance_maladie')
@@ -471,7 +478,7 @@ capturer('ecritures_brouillon')
   const { m, declaration, valeurs, etat } = ecranDeValidation(ANNEE, [], lu, `${ANNEE + 1}-01-20`)
   if (!etat.validable) throw new Error(`2025 n'est pas validable à l'écran : ${etat.prealables.filter((p) => p.bloquant).map((p) => p.message).join(' | ')}`)
   const numerotation = numeroterFec(lu.brouillon.filter((e) => e.date <= `${ANNEE}-12-31`), m.validees, lu.categories, lu.aNouveaux, MODELE, lu.lignes, m.composition.ecritures, m.operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, ECRITURES_LIBRES_ABSENTES)
-  const demande = demandeDeValidation(numerotation, instantane2035(declaration, valeurs, arrondirPourFormulaire(valeurs, ANNEE), m.ventes, null))
+  const demande = demandeDeValidation(numerotation, instantane2035(declaration, valeurs, arrondirPourFormulaire(valeurs, ANNEE), ENTETE_2035))
   console.log(`3. la demande de validation : ${demande.p_lignes.length} lignes, ${demande.p_a_nouveaux.length} à-nouveaux ; 2035 : recettes ${declaration.totalRecettes}, résultat ${declaration.resultat}`)
   jouer('3. valider_exercice 2025', [{ tag: 'valider_exercice', sql: `select valider_exercice('${DOSSIER}', ${ANNEE}, ${js(demande.p_lignes)}, ${js(demande.p_a_nouveaux)}, ${js(demande.p_declaration)})` }])
 }
@@ -521,7 +528,7 @@ jouer('4f. le relevé de 2026, sauf trois mouvements laissés à traiter', ligne
   return g ? [g] : []
 }))
 jouer('4g. le paiement personnel d’une échéance, l’import de l’assurance maladie de 2026', [
-  ...a26.cotisations.filter((k) => k.paiement_personnel_le).map((k) => ({ tag: `paiement personnel ${k.echeance}`, sql: `select enregistrer_paiement_personnel_cotisation('${DOSSIER}', '${R(k.id)}', '${k.paiement_personnel_le}', ${js(ecritureDuPaiementPersonnel({ ...k, id: R(k.id), dossier_id: DOSSIER }, MODELE))})` })),
+  ...a26.cotisations.filter((k) => k.paiement_personnel_le).map((k) => ({ tag: `paiement personnel ${k.echeance}`, sql: `select enregistrer_paiement_personnel_cotisation('${DOSSIER}', '${R(k.id)}', '${k.paiement_personnel_le}', ${js(ecritureDuPaiementPersonnel(k, MODELE))})` })),
   importDeLAssuranceMaladie(a26.paiementsAm),
 ])
 capturer('paiements_assurance_maladie')
