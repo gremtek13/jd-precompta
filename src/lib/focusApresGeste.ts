@@ -98,7 +98,7 @@ export function useFocusDeLaFenetre<T extends HTMLElement>(fermeture: FermetureD
  * confirmation d'un remplacement ouverte depuis la fenêtre de choix, fermée avant elle ; le bouton d'un encart retiré le temps
  * de sa relecture —, le focus retombait au document. L'écran dit ici où il revient : `ouverte` porte la clé de la fenêtre ouverte
  * (nulle fermée), `cible` l'élément de repli pour cette clé. À la fermeture, tout de suite puis après le rendu qui suit, un focus
- * PERDU seulement se rend à la cible ; un focus tenu (l'ouvreur retrouvé par la fenêtre elle-même) ne bouge jamais.
+ * PERDU seulement se rend à la cible (un titre reçoit alors `tabindex="-1"`) ; un focus tenu (l'ouvreur retrouvé par la fenêtre elle-même) ne bouge jamais.
  */
 export function useFocusRenduALaFermeture<K>(ouverte: K | null, cible: (cle: K) => HTMLElement | null) {
   const avant = useRef<K | null>(ouverte)
@@ -110,7 +110,11 @@ export function useFocusRenduALaFermeture<K>(ouverte: K | null, cible: (cle: K) 
     if (quittee === null || ouverte !== null) return
     const rendre = () => {
       const element = derniere.current(quittee)
-      if (element && element.isConnected && focusPerdu(element.ownerDocument)) element.focus({ preventScroll: true })
+      if (!element || !element.isConnected || !focusPerdu(element.ownerDocument)) return
+      // Un titre n'est pas focalisable de lui-même : `tabindex="-1"` posé au moment de rendre le focus, jamais au rendu (le rendu
+      // d'hier reste au caractère près, `FacturesTabAcomptes.test.tsx`).
+      if (element.tabIndex < 0 && !element.hasAttribute('tabindex')) element.setAttribute('tabindex', '-1')
+      element.focus({ preventScroll: true })
     }
     rendre()
     const suite = setTimeout(rendre, 0)

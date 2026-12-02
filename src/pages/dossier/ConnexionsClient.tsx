@@ -72,7 +72,7 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
 
   return (
     <section className="connexions-client" aria-labelledby="connexions-client-titre">
-      <h3 id="connexions-client-titre" ref={titre} tabIndex={-1}>Tes plateformes</h3>
+      <h3 id="connexions-client-titre" ref={titre}>Tes plateformes</h3>
       <div className="plateforme-statuts">
         {connexionErreur ? (
           <p>

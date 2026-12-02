@@ -57393,9 +57393,11 @@ un client saisi) s'ouvre depuis la fenêtre de choix, fermée avant elle ; à sa
 revient au bouton qui a ouvert le choix — « Choisir un article » de la ligne, « Choisir un client » —, aucun bouton « Remplacer » n'existant
 dans la ligne. **FEN2-Q2 (A)** : les fenêtres Super PDP et adresse de réception du client (et la plateforme) rendent le focus au titre
 « Tes plateformes » quand leur bouton est parti le temps de la relecture. Un crochet commun, `useFocusRenduALaFermeture`
-(lib/focusApresGeste.ts) : un focus PERDU seulement se rend. Six cas d'écran, rouges sans le correctif. `fenetres.mjs` ne note plus un
+(lib/focusApresGeste.ts) : un focus PERDU seulement se rend, un titre reçoit `tabindex="-1"` à ce moment-là, jamais au rendu. Six cas d'écran, rouges sans le correctif. `fenetres.mjs` ne note plus un
 ouvreur parti : le focus rendu dans la page est juste et se compte, retombé au document c'est une faute. **Un défaut d'écran corrigé** :
 volet à 340 px, le jour et le montant d'un paiement par la caisse se serraient à 56 px sans passer à la ligne (`min-width: 0` de
 `.fiche-hdf`), le libellé sortait de 2 px ; une base de 140 px (`.caisse-saisie`). Passes : `debordements.mjs` 1 440 px et volets
 extrêmes, client, client-banque, client-caisse à 390 et 1 440 px ; `fenetres.mjs` cabinet 390 et 1 440, client 1 440, client-banque
-1 440 ; `gestes.mjs` et `parcours.mjs` — tout à 0 hors `noemie/du-contre-paye` (drapeau baissé) et `gestes/reglement-groupe` (connu, VENTE2).
+1 440, client 390 ; `gestes.mjs` et `parcours.mjs` à 390 et 1 440 — tout à 0 hors `noemie/du-contre-paye` (drapeau baissé) et
+`gestes/reglement-groupe` (connu, VENTE2), qui à 390 px, banc engorgé, BLOQUE la page sans expirer : `GESTES_SAUF` l'écarte, le total le dit.
+Suite entière : 26 078 cas, verts hors deux délais dépassés d'une machine chargée, rejoués seuls verts.
