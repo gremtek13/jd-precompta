@@ -42,6 +42,9 @@
 // dans les fiches d'un mouvement et d'une pièce et dans la caisse, où il est une faute (GESTES-Q1 (A), `GESTES_AU_FOCUS_RENDU`).
 import { chromium } from 'playwright-core'
 import { existsSync, readdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { BASE_DU_BANC, ecritureLibrePassee, ecritureLibreRetiree, SECTION_LIBRE } from './ecrituresLibres.mjs'
 import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
 import { bordereauFictifEnPdf } from '../../src/test/bordereauFictif.ts'
@@ -111,6 +114,99 @@ async function importerDesPaiements(page) {
   await page.locator('tr', { hasText: 'du 12/10/2026 au 13/10/2026' }).first().waitFor({ timeout: 10000 })
 }
 const ligneDeFacture = (page, texte) => page.locator('tr.clickable', { hasText: texte }).first()
+
+// LA RELANCE D'UNE FACTURE EN RETARD (C5) : le retard et les pénalités dits avant l'envoi, un seul e-mail pour un double clic, puis
+// « Relancée le … » relu du journal des e-mails.
+async function relancer(page, numero) {
+  await ligneDeFacture(page, numero).getByRole('button', { name: 'Relancer', exact: true }).click()
+  await page.getByText(/^En retard de \d+ jours?$/).first().waitFor({ timeout: 10000 })
+  await page.getByText('Jamais relancée.').first().waitFor({ timeout: 10000 })
+  await page.locator('#email-destinataire').fill('menuiserie.fictive@exemple.fr')
+  await doubleClic(page.getByRole('button', { name: 'Envoyer', exact: true }))
+  await page.getByText('Envoyé', { exact: true }).waitFor({ timeout: 10000 })
+  await uneSeuleFois(page, 0, 'invoke send-email')
+  await page.getByRole('button', { name: 'Fermer', exact: true }).first().click()
+  await ligneDeFacture(page, numero).getByRole('button', { name: 'Relancer', exact: true }).click()
+  await page.getByText(/^Relancée le \d{2}\/\d{2}\/\d{4}$/).first().waitFor({ timeout: 10000 })
+  await page.getByRole('button', { name: 'Annuler', exact: true }).last().click()
+}
+
+// UN REFUS DIT AVANT LE CLIC : le bouton grisé, et la phrase à l'écran.
+async function refusAvantLeClic(page, bouton, phrase) {
+  await page.locator('.alerte-tva, .error-text, .muted, [role=alert]').filter({ hasText: phrase }).first().waitFor({ timeout: 10000 })
+  if (await bouton.isEnabled()) throw new Error(`« ${await bouton.innerText()} » reste offert sous le refus ${phrase}`)
+}
+
+// LES CLIENTS (« Clients », A4b) : créer, modifier, effacer (la confirmation nomme ce qu'on perd), importer un fichier fictif.
+const CLIENTS_FICTIFS = 'Nom;Adresse\nClient Importé Un;1 rue Fictive 69001 Lyon\nClient Importé Deux;2 rue Fictive 69002 Lyon\n'
+async function gererLesClients(page) {
+  await page.getByRole('tab', { name: 'Clients', exact: true }).click()
+  await page.getByRole('button', { name: '+ Nouveau client', exact: true }).click()
+  const enregistrer = page.getByRole('button', { name: 'Enregistrer', exact: true })
+  // Un client sans nom ne part pas, et un délai hors bornes non plus : dit avant le clic.
+  if (await enregistrer.isEnabled()) throw new Error('un client sans nom peut s’enregistrer')
+  await page.locator('#contact-nom').fill('Client Fictif Créé SARL')
+  await page.locator('#contact-type').selectOption('non_assujetti')
+  await page.locator('#contact-adresse').fill('5 rue Fictive\n75011 Paris')
+  await page.locator('#contact-delai').fill('90')
+  if (await enregistrer.isEnabled()) throw new Error('un délai de 90 jours peut s’enregistrer')
+  // Un nom de plus de deux cents caractères ne part pas non plus.
+  await page.locator('#contact-delai').fill('30')
+  await page.locator('#contact-nom').fill('N'.repeat(201))
+  if (await enregistrer.isEnabled()) throw new Error('un nom de 201 caractères peut s’enregistrer')
+  await page.locator('#contact-nom').fill('Client Fictif Créé SARL')
+  await page.locator('#contact-delai').fill('30')
+  await doubleClic(enregistrer)
+  const ligne = () => page.locator('tr', { hasText: 'Client Fictif Créé SARL' }).first()
+  await ligne().waitFor({ timeout: 10000 })
+  await uneSeuleFois(page, 0, 'rpc enregistrer_contact')
+  // Modifier : la saisie part de la fiche lue.
+  await ligne().getByRole('button', { name: 'Modifier', exact: true }).click()
+  if ((await page.locator('#contact-delai').inputValue()) !== '30') throw new Error('la modification ne part pas de la fiche lue')
+  await page.locator('#contact-nom').fill('Client Fictif Modifié SARL')
+  let n = (await journal(page)).length
+  await doubleClic(page.getByRole('button', { name: 'Enregistrer', exact: true }))
+  await page.locator('tr', { hasText: 'Client Fictif Modifié SARL' }).first().waitFor({ timeout: 10000 })
+  await uneSeuleFois(page, n, 'rpc enregistrer_contact')
+  // Retirer puis reprendre : un seul appel chacun pour un double clic.
+  n = (await journal(page)).length
+  await doubleClic(page.locator('tr', { hasText: 'Client Fictif Modifié SARL' }).first().getByRole('button', { name: 'Retirer', exact: true }))
+  await page.waitForFunction(() => ![...document.querySelectorAll('tr')].some((t) => t.innerText.includes('Client Fictif Modifié SARL')), null, { timeout: 10000 })
+  await uneSeuleFois(page, n, 'rpc retirer_contact')
+  // Un client retiré ne se montre qu'avec « Retirés ».
+  await page.getByLabel('Retirés', { exact: true }).check()
+  n = (await journal(page)).length
+  await doubleClic(page.locator('tr', { hasText: 'Client Fictif Modifié SARL' }).first().getByRole('button', { name: 'Reprendre', exact: true }))
+  await page.locator('tr', { hasText: 'Client Fictif Modifié SARL' }).first().getByRole('button', { name: 'Retirer', exact: true }).waitFor({ timeout: 10000 })
+  await uneSeuleFois(page, n, 'rpc reprendre_contact')
+  // Effacer : la confirmation nomme le client.
+  await page.locator('tr', { hasText: 'Client Fictif Modifié SARL' }).first().getByRole('button', { name: 'Effacer', exact: true }).click()
+  await page.getByText(/Client Fictif Modifié SARL/).last().waitFor({ timeout: 10000 })
+  n = (await journal(page)).length
+  await doubleClic(page.getByRole('button', { name: 'Effacer le client', exact: true }))
+  await page.waitForFunction(() => ![...document.querySelectorAll('tr')].some((t) => t.innerText.includes('Client Fictif Modifié SARL')), null, { timeout: 10000 })
+  await uneSeuleFois(page, n, 'rpc effacer_contact')
+  // Importer : rien ne part avant le clic, puis tout d'un tenant.
+  await page.getByRole('button', { name: 'Importer des clients', exact: true }).click()
+  await page.locator('#contacts-import-fichier').setInputFiles({ name: 'clients-fictifs.csv', mimeType: 'text/csv', buffer: Buffer.from(CLIENTS_FICTIFS) })
+  await page.locator('#contacts-import-type-unique').selectOption('non_assujetti')
+  n = (await journal(page)).length
+  if (n !== (await journal(page)).length) throw new Error('l’aperçu de l’import a écrit')
+  await doubleClic(page.getByRole('button', { name: 'Importer 2 clients', exact: true }))
+  await page.locator('tr', { hasText: 'Client Importé Deux' }).first().waitFor({ timeout: 10000 })
+  await uneSeuleFois(page, n, 'rpc importer_contacts')
+}
+
+// LE TEXTE DU PDF QU'IMPRIME LE NAVIGATEUR (A4, sous le média d'impression), relu par pdftotext — l'impression mesurée sur un vrai
+// PDF (CLAUDE.md). Le PDF reste hors du dépôt.
+async function texteImprime(page) {
+  await page.evaluate(() => document.fonts.ready)
+  await page.emulateMedia({ media: 'print' })
+  const chemin = join(tmpdir(), `gestes-impression-${process.pid}.pdf`)
+  await page.pdf({ path: chemin, format: 'A4', printBackground: true })
+  await page.emulateMedia({ media: 'screen' })
+  return execFileSync('pdftotext', ['-layout', chemin, '-'], { encoding: 'utf8' })
+}
 
 const RELEVE = (cloture) => 'Date;Libellé;Débit;Crédit\n'
   + '01/10/2026;SOLDE AU 30/09/2026;;1 000,00\n'
@@ -861,6 +957,224 @@ const GESTES = [
       await ligneDeFacture(page, 'Cabinet Fictif Durand').getByText('F2026-0010').waitFor({ timeout: 10000 })
       await uneSeuleFois(page, n, 'rpc enregistrer_facture')
       if (alertes.length === 0) throw new Error('la validation du client part sans confirmation')
+    },
+  },
+  // LA TROISIÈME PASSE (02/12/2026, VENTE2 : la relecture adverse de la facturation avant la démonstration de janvier) : la relance,
+  // l'avoir, l'encaissement et le devis du client « Ventes » ; les clients (créer, modifier, effacer, importer) dans les deux espaces ;
+  // « Sécurité du compte » ; l'enchaînement facture → validation → aperçu → impression (un VRAI PDF relu par pdftotext) → e-mail →
+  // encaissement → avoir ; les refus dits avant le clic sur des saisies limites, et la fenêtre fermée en cours de saisie.
+  {
+    nom: 'gestes/relance', chemin: '#/dossiers/d7/factures', ecrit: true,
+    jouer: async (page) => relancer(page, 'F2026-0007'),
+  },
+  {
+    nom: 'gestes/client-relance', chemin: '#/mes-ventes', ecrit: true, leviers: LEVIERS_DES_VENTES,
+    jouer: async (page) => relancer(page, 'F2026-0007'),
+  },
+  {
+    nom: 'gestes/client-avoir', chemin: '#/mes-ventes', ecrit: true, leviers: LEVIERS_DES_VENTES,
+    jouer: async (page, alertes) => {
+      // Un avoir ne précède pas sa facture : celle du 08/10/2027 (le banc de l'e-reporting) ne se crédite pas aujourd'hui, dit avant le clic.
+      await ligneDeFacture(page, 'F2027-0001').getByRole('button', { name: 'Avoir', exact: true }).click()
+      await refusAvantLeClic(page, page.getByRole('button', { name: 'Valider l\'avoir', exact: true }), /Un avoir ne précède pas la facture/)
+      await page.getByRole('button', { name: 'Annuler', exact: true }).last().click()
+      await ligneDeFacture(page, 'F2026-0009').getByRole('button', { name: /^Avoir/ }).click()
+      await page.locator('#avoir-motif').fill('Facture refusée par le client, avoir fictif')
+      await doubleClic(page.getByRole('button', { name: 'Valider l\'avoir', exact: true }))
+      await page.locator('tr.clickable', { hasText: 'A2026-0001' }).first().waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, 0, 'rpc enregistrer_facture')
+      await page.locator('tr.clickable', { hasText: 'A2026-0001' }).getByText('-576,00 €').waitFor({ timeout: 10000 })
+      if (!alertes.some((a) => /figera/.test(a))) throw new Error(`la confirmation de l’avoir ne dit pas ce qui se fige (${alertes.join(' | ')})`)
+    },
+  },
+  {
+    nom: 'gestes/client-encaissement', chemin: '#/mes-ventes', ecrit: true, leviers: LEVIERS_DES_VENTES,
+    jouer: async (page) => {
+      await ligneDeFacture(page, 'F2026-0007').getByRole('button', { name: 'Encaissements', exact: true }).click()
+      // Un encaissement à venir et un montant au-delà du reste se disent avant le clic : le bouton ne part pas.
+      const enregistrer = page.getByRole('button', { name: 'Enregistrer l’encaissement', exact: true })
+      await page.locator('#encaissement-date').fill('2027-12-31')
+      await page.locator('#encaissement-montant').fill('1443,39')
+      await page.locator('#encaissement-moyen').selectOption('virement')
+      await refusAvantLeClic(page, enregistrer, /ne se date pas dans l'avenir/)
+      await page.locator('#encaissement-date').fill('2026-10-12')
+      await page.locator('#encaissement-montant').fill('5000')
+      await refusAvantLeClic(page, enregistrer, /L'encaissement dépasserait le total de la facture/)
+      // Un montant au-delà du centime ne part pas non plus.
+      await page.locator('#encaissement-montant').fill('100,005')
+      if (await enregistrer.isEnabled()) throw new Error('un encaissement de 100,005 € peut s’enregistrer')
+      await page.locator('#encaissement-montant').fill('1443,39')
+      await doubleClic(enregistrer)
+      await page.getByText('Encaissement enregistré : 1 443,39 € le 12/10/2026.').waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, 0, 'rpc enregistrer_encaissement')
+      await page.getByRole('button', { name: 'Fermer', exact: true }).first().click()
+      await ligneDeFacture(page, 'F2026-0007').getByText(/^Encaissée/).first().waitFor({ timeout: 10000 })
+    },
+  },
+  {
+    nom: 'gestes/client-devis', chemin: '#/mes-ventes', ecrit: true, leviers: LEVIERS_DES_VENTES,
+    jouer: async (page, alertes) => {
+      await devisSaisi(page, 'Résidence Fictive des Tilleuls')
+      await doubleClic(page.getByRole('button', { name: 'Émettre', exact: true }))
+      const ligne = () => page.locator('tr', { hasText: 'Résidence Fictive des Tilleuls' }).first()
+      await ligne().getByText(/^D2026-\d{4}/).waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, 0, 'rpc enregistrer_devis')
+      if (!alertes.some((a) => /prochain numéro de la série/.test(a))) throw new Error('l’émission part sans confirmation qui nomme sa série')
+      await ligne().getByRole('button', { name: 'Enregistrer la réponse', exact: true }).click()
+      await page.locator('input[name="devis-reponse"]').first().check()
+      let n = (await journal(page)).length
+      await doubleClic(page.getByRole('button', { name: 'Enregistrer la réponse', exact: true }).last())
+      await ligne().getByText(/^Accepté/).waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, n, 'rpc decider_devis')
+      n = (await journal(page)).length
+      await doubleClic(ligne().getByRole('button', { name: 'Facturer le solde', exact: true }))
+      await page.getByRole('heading', { name: 'Modifier le brouillon' }).waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, n, 'rpc facturer_devis')
+      await page.getByRole('button', { name: 'Annuler', exact: true }).last().click()
+    },
+  },
+  {
+    nom: 'gestes/clients', chemin: '#/dossiers/d7/factures', ecrit: true,
+    jouer: async (page) => gererLesClients(page),
+  },
+  {
+    nom: 'gestes/client-clients', chemin: '#/mes-ventes', ecrit: true, leviers: LEVIERS_DES_VENTES,
+    jouer: async (page) => gererLesClients(page),
+  },
+  {
+    nom: 'gestes/securite-du-compte', chemin: '#/securite', ecrit: true,
+    jouer: async (page) => {
+      await page.locator('#appareil-nom').fill('Téléphone fictif de démonstration')
+      await doubleClic(page.getByRole('button', { name: 'Ajouter l’appareil', exact: true }))
+      await page.getByRole('img', { name: /Code QR de l’appareil/ }).waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, 0, 'mfa enroll')
+      // Un code faux : refusé par le service, dit sous ses mots à lui, jamais le message anglais.
+      await page.locator('#appareil-code').fill('000000')
+      const confirmer = page.getByRole('button', { name: 'Confirmer « Téléphone fictif de démonstration »', exact: true })
+      await confirmer.click()
+      await page.locator('.error-text, [role=alert]').first().waitFor({ timeout: 10000 })
+      const dit = await page.locator('.error-text, [role=alert]').first().innerText()
+      if (/Invalid|TOTP|mfa_/.test(dit)) throw new Error(`le refus du code se dit sous les mots du service : « ${dit} »`)
+      await page.locator('#appareil-code').fill('123456')
+      const n = (await journal(page)).length
+      await doubleClic(confirmer)
+      await page.locator('li, tr', { hasText: 'Téléphone fictif de démonstration' }).getByRole('button', { name: 'Retirer', exact: true }).waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, n, 'mfa verify')
+      await page.locator('li, tr', { hasText: 'Téléphone fictif de démonstration' }).getByRole('button', { name: 'Retirer', exact: true }).click()
+      const m = (await journal(page)).length
+      await doubleClic(page.getByRole('button', { name: 'Retirer « Téléphone fictif de démonstration »', exact: true }))
+      await page.getByText(/^« Téléphone fictif de démonstration » est retiré/).waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, m, 'mfa unenroll')
+    },
+  },
+  // « Sécurité du compte » est montée dans les deux espaces : le client « Ventes » y ajoute et retire son appareil de même.
+  {
+    nom: 'gestes/client-securite-du-compte', chemin: '#/securite', ecrit: true, leviers: LEVIERS_DES_VENTES,
+    jouer: (page, alertes) => GESTES.find((g) => g.nom === 'gestes/securite-du-compte').jouer(page, alertes),
+  },
+  // L'ENCHAÎNEMENT DE LA DÉMONSTRATION (outils/demonstration/DEROULE.md, § 2.1) : une facture saisie, validée, imprimée (le PDF du
+  // navigateur relu : ni bouton, ni texte coupé), envoyée, encaissée, puis créditée par un avoir.
+  {
+    nom: 'gestes/enchainement-facture', chemin: '#/dossiers/d7/factures', ecrit: true,
+    jouer: async (page) => {
+      await factureSaisie(page, 'Cabinet Fictif Enchaîné SARL')
+      const longue = `Mission fictive d’accompagnement ${'en organisation et en gestion '.repeat(8)}— fin de la désignation`
+      await page.locator('td[data-libelle="Désignation"] input').first().fill(longue)
+      await page.locator('#date-echeance').fill('2026-12-31').catch(() => {})
+      await doubleClic(page.getByRole('button', { name: 'Valider la facture', exact: true }))
+      await ligneDeFacture(page, 'Cabinet Fictif Enchaîné').getByText('M2026-0001').waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, 0, 'rpc enregistrer_facture')
+      await ligneDeFacture(page, 'M2026-0001').getByRole('button', { name: 'Aperçu', exact: true }).click()
+      await page.getByText('FACTURE M2026-0001').waitFor({ timeout: 10000 })
+      const texte = await texteImprime(page)
+      for (const attendu of ['FACTURE M2026-0001', '360,00', '— fin de la désignation', 'Cabinet Fictif Enchaîné SARL']) {
+        if (!texte.replace(/\s+/g, ' ').includes(attendu)) throw new Error(`le PDF imprimé ne porte pas « ${attendu} » en entier`)
+      }
+      for (const bouton of ['Imprimer', 'Fermer', 'Télécharger', 'Enregistrer en PDF']) {
+        if (texte.includes(bouton)) throw new Error(`le PDF imprimé porte le bouton « ${bouton} »`)
+      }
+      await page.getByRole('button', { name: 'Fermer', exact: true }).first().click()
+      await ligneDeFacture(page, 'M2026-0001').getByRole('button', { name: 'Envoyer par e-mail', exact: true }).click()
+      await page.locator('#email-destinataire').fill('client.fictif@exemple.fr')
+      await page.getByRole('button', { name: 'Envoyer', exact: true }).click()
+      await page.getByText('Envoyé', { exact: true }).waitFor({ timeout: 10000 })
+      await page.getByRole('button', { name: 'Fermer', exact: true }).first().click()
+      await ligneDeFacture(page, 'M2026-0001').getByRole('button', { name: 'Encaissements', exact: true }).click()
+      await page.locator('#encaissement-date').fill(new Date().toISOString().slice(0, 10))
+      await page.locator('#encaissement-montant').fill('360')
+      await page.locator('#encaissement-moyen').selectOption('virement')
+      await page.getByRole('button', { name: 'Enregistrer l’encaissement', exact: true }).click()
+      await page.getByText(/^Encaissement enregistré : 360,00\s€/).waitFor({ timeout: 10000 })
+      await page.getByRole('button', { name: 'Fermer', exact: true }).first().click()
+      await ligneDeFacture(page, 'M2026-0001').getByText(/^Encaissée/).first().waitFor({ timeout: 10000 })
+      await ligneDeFacture(page, 'M2026-0001').getByRole('button', { name: 'Avoir', exact: true }).click()
+      await page.locator('#avoir-motif').fill('Erreur de client, avoir fictif')
+      await page.getByRole('button', { name: 'Valider l\'avoir', exact: true }).click()
+      await ligneDeFacture(page, 'MA2026-0001').getByText('-360,00 €').waitFor({ timeout: 10000 })
+    },
+  },
+  // LES SAISIES LIMITES : chaque refus se dit AVANT le clic, le bouton grisé, et rien ne part ; la fenêtre fermée en cours de
+  // saisie n'écrit rien et ne laisse rien derrière elle.
+  {
+    nom: 'gestes/facture-limites', chemin: '#/dossiers/d7/factures', ecrit: false,
+    jouer: async (page) => {
+      await factureSaisie(page, 'Cabinet Fictif Limites SARL')
+      const valider = page.getByRole('button', { name: 'Valider la facture', exact: true })
+      const brouillon = page.getByRole('button', { name: 'Enregistrer le brouillon', exact: true })
+      // Un prix à six décimales : il part tel quel, le total au centime.
+      await page.locator('td[data-libelle="PU HT"] input').first().fill('150.123456')
+      await page.getByText(/360,30\s€/).first().waitFor({ timeout: 10000 })
+      await page.locator('td[data-libelle="PU HT"] input').first().fill('150')
+      // Une quantité négative : la ligne ne part pas, et la phrase le dit.
+      await page.locator('td[data-libelle="Qté"] input').first().fill('-2')
+      await page.getByText(/Une ligne ne partira pas avec la facture/).waitFor({ timeout: 10000 })
+      await page.locator('td[data-libelle="Qté"] input').first().fill('2')
+      // Une date à venir.
+      await page.locator('#date-emission').fill('2027-01-15')
+      await refusAvantLeClic(page, valider, /est à venir/)
+      await page.locator('#date-emission').fill(new Date().toISOString().slice(0, 10))
+      // Un IBAN dans la mention légale : ni le brouillon ni la validation.
+      const mentions = page.locator('#mentions')
+      const avant = await mentions.inputValue()
+      await mentions.fill(`${avant}\nRèglement sur FR76 3000 6000 0112 3456 7890 189`)
+      await refusAvantLeClic(page, brouillon, /Un IBAN figure/)
+      await refusAvantLeClic(page, valider, /Un IBAN figure/)
+      await mentions.fill(avant)
+      // Une désignation très longue : rien ne déborde (les mesures du geste), le bouton reste offert.
+      await page.locator('td[data-libelle="Désignation"] input').first().fill('Désignation fictive '.repeat(250))
+      if (!(await valider.isEnabled())) throw new Error('une désignation longue grise la validation sans rien dire')
+      // La fenêtre fermée en cours de saisie : rien n'est parti, et la saisie suivante repart de zéro.
+      await page.getByRole('button', { name: 'Annuler', exact: true }).last().click()
+      await page.getByRole('button', { name: '+ Nouvelle facture', exact: true }).click()
+      if ((await page.locator('#tiers-nom').inputValue()) !== '') throw new Error('la fenêtre rouverte garde la saisie abandonnée')
+      await page.getByRole('button', { name: 'Annuler', exact: true }).last().click()
+      if ((await journal(page)).length > 0) throw new Error(`une saisie abandonnée a écrit : ${(await journal(page)).join(', ')}`)
+    },
+  },
+  {
+    nom: 'gestes/refus/clients', chemin: '#/dossiers/d7/factures', ecrit: true, fenetreGardee: true, leviers: { 'banc-ecritures-refus': 'enregistrer_contact' },
+    jouer: async (page, alertes) => {
+      await page.getByRole('tab', { name: 'Clients', exact: true }).click()
+      await page.getByRole('button', { name: '+ Nouveau client', exact: true }).click()
+      await page.locator('#contact-nom').fill('Client Fictif Refusé SARL')
+      await page.locator('#contact-type').selectOption('non_assujetti')
+      await page.locator('#contact-adresse').fill('5 rue Fictive\n75011 Paris')
+      const bouton = page.getByRole('button', { name: 'Enregistrer', exact: true })
+      await bouton.click()
+      await refusDit(page, alertes)
+      await reclicable(bouton)
+      if ((await page.locator('#contact-nom').inputValue()) !== 'Client Fictif Refusé SARL') throw new Error('le refus a perdu la saisie')
+    },
+  },
+  {
+    nom: 'gestes/refus/relance', chemin: '#/dossiers/d7/factures', ecrit: true, fenetreGardee: true, leviers: { 'banc-ecritures-refus': 'send-email' },
+    jouer: async (page, alertes) => {
+      await ligneDeFacture(page, 'F2026-0007').getByRole('button', { name: 'Relancer', exact: true }).click()
+      await page.locator('#email-destinataire').fill('menuiserie.fictive@exemple.fr')
+      const bouton = page.getByRole('button', { name: 'Envoyer', exact: true })
+      await bouton.click()
+      await refusDit(page, alertes)
+      await reclicable(bouton)
     },
   },
   // LE CHEMIN DE L'ÉCHEC (levier `banc-ecritures-refus`) : l'écriture du geste rendue en erreur, comme une fonction de la base qui
