@@ -56,8 +56,18 @@ export const TYPES_FACTURE_STATUT_RECU = [
 ] as const
 const TYPES_OBJET_STATUT_RECU: Record<string, ObjetStatutRecu> = { 303: 'flux', 304: 'autre', 305: 'statut', 306: 'autre' }
 
-// Les deux seuls types que l'application émet : une facture commerciale (380), un avoir (381).
-const TYPE_EMIS_STATUT_RECU = { facture: '380', avoir: '381' } as const
+// Les quatre types que l'application émet (factureCii.ts, G1.01) : une facture commerciale (380), une facture d'acompte
+// (386), un avoir (381), l'avoir d'une facture d'acompte (503). Le type se lit sur la facture : sa marque d'acompte, ou
+// celle de la facture que l'avoir corrige (relecture FE2, 02/12/2026 : le rattachement ne connaissait que 380 et 381, et
+// tout statut d'une facture d'acompte se disait incohérent — l'écho de son propre « Encaissée » compris).
+function typeEmisStatutRecu(f: Pick<FacturePourStatutRecu, 'type' | 'acompte' | 'origine_acompte'>): string | null {
+  const marque = f.type === 'avoir' ? f.origine_acompte : f.acompte
+  if (marque !== true && marque !== false) return null
+  return f.type === 'avoir' ? (marque ? '503' : '381') : marque ? '386' : '380'
+}
+const NOMS_DES_TYPES_EMIS_RECU: Readonly<Record<string, string>> = {
+  380: 'une facture (380)', 386: 'une facture d’acompte (386)', 381: 'un avoir (381)', 503: 'l’avoir d’une facture d’acompte (503)',
+}
 
 // Les espaces de noms du message (annexe 2 ; schéma CDAR D22B).
 const NS_RSM_RECU = 'urn:un:unece:uncefact:data:standard:CrossDomainAcknowledgementAndResponse:100'
@@ -599,6 +609,10 @@ export interface FacturePourStatutRecu {
   type: 'facture' | 'avoir'
   date_emission: string
   emetteur_siret: string | null
+  // La marque d'acompte de la facture (`factures_emises.acompte`), et, pour un avoir, celle de la facture qu'il corrige :
+  // elles font le type transmis (386, 503). Nulles : pas lues — un message qui dit un type ne se rattache alors pas.
+  acompte: boolean | null
+  origine_acompte: boolean | null
 }
 
 // Pourquoi un message ne se rattache pas : il ne se garde pas, il se dit.
@@ -652,8 +666,12 @@ export function rattacherStatutRecu(
   if (lu.dateObjet !== null && lu.dateObjet.slice(0, 4) !== facture.date_emission.slice(0, 4)) {
     return { ecart: 'incoherent', raison: `Le message désigne une facture ${lu.reference} de ${lu.dateObjet.slice(0, 4)} : celle du dossier est de ${facture.date_emission.slice(0, 4)}.` }
   }
-  if (lu.typeObjet !== null && lu.typeObjet !== TYPE_EMIS_STATUT_RECU[facture.type]) {
-    return { ecart: 'incoherent', raison: `Le message désigne un document de type ${lu.typeObjet} : ${facture.numero} est ${facture.type === 'facture' ? 'une facture (380)' : 'un avoir (381)'}.` }
+  const typeEmis = typeEmisStatutRecu(facture)
+  if (lu.typeObjet !== null && typeEmis === null) {
+    return { ecart: 'incoherent', raison: `Le message désigne un document de type ${lu.typeObjet} : la marque d’acompte de ${facture.numero}, qui fait son type, n’est pas lue.` }
+  }
+  if (lu.typeObjet !== null && lu.typeObjet !== typeEmis) {
+    return { ecart: 'incoherent', raison: `Le message désigne un document de type ${lu.typeObjet} : ${facture.numero} est ${NOMS_DES_TYPES_EMIS_RECU[typeEmis as string]}.` }
   }
   return { factureId: facture.id }
 }

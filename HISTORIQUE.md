@@ -57156,3 +57156,17 @@ les gestes eux-mêmes restent dans l'onglet Banque, qui ne le dit pas encore.
 - L'e-reporting (« Confirmer le régime ») : même défaut, et le focus restait hors de la fenêtre (`autoFocus` sur « À partir du ») ; la plateforme du client (« Modifier ») aussi (`autoFocus` sur le nom).
 - L'équipe : « Annuler » sur la confirmation d'une entrée ne rendait pas le focus au bouton « Créer le compte ».
 Après correction : 0 faute (1 440 cabinet 60 fenêtres jugées, client 29, client-banque 31 ; 390 cabinet 53). Notés sans faute : les trois fenêtres de FEN1-Q1 qui questionnent sans saisie, et des ouvreurs partis de la page (le remplacement d'un client ou d'un article, la fenêtre de choix fermée ; les fenêtres Super PDP et adresse de réception du client).
+
+### 02/12/2026 — FE2 : LA RELECTURE ADVERSE DU CALCUL DE LA FACTURE ÉLECTRONIQUE, PAR DES BATTERIES TIRÉES
+
+(Agent architecte ; rien en production, aucune migration.) Les instruments officiels (schémas et schematrons) sont hors de la machine :
+tout s'est jugé par propriétés, sur des cas FICTIFS d'une graine fixe (`tirage`, 20261202). `factureElectroniqueBatterie.test.ts` : 3 000
+factures (praticien exonéré par l'article 261-4-1° vers un organisme public, franchise, redevable multi-taux, remises, acompte et finale,
+avoirs, mentions figées, désignations piégées) ; bien formées pour jsdom, BR-CO-10/13/14/15, BR-S-08, en-tête égal à `calculerTotaux`, S et E
+avec leur motif, BR-S-09 dans sa tolérance, BR-27, 600 relues par `lireFactureXml` ; 1 500 échos « Encaissée » écrits (Paris et UTC) puis
+relus et rattachés. `cdarRecuFuzz.test.ts` : 6 000 statuts abîmés confrontés à l'analyseur strict de jsdom (aucun accepté qu'il refuse),
+préfixes renommés, données décisives doublées (ambigu). `ereportingBatterie.test.ts` : 2 500 ventes et leurs encaissements, mois par mois
+d'août 2027 à février 2028, égaux à un oracle écrit à part ; lecture partielle, août, régime changé le 16/11 : jamais de contenu.
+Deux défauts : **le statut d'une facture d'acompte (386) ou de l'avoir d'un acompte (503) se disait « incohérent »** (`rattacherStatutRecu`
+ne connaissait que 380 et 381 ; `plateforme-agreee` relit la marque par `acompteDeLaFacture`, à redéployer) ; **un nom fait des seuls
+caractères hors de XML 1.0 partait vide** (BR-25, BR-6, BR-7 ; `videAlEcriture`, copié dans `superpdp-emit` et `plateforme-agreee`).

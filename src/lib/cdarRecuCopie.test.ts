@@ -120,6 +120,10 @@ const FACTURES: (FacturePourStatutRecu | null)[] = [
   factureRecue({ emetteur_siret: '98765432400017' }),
   factureRecue({ emetteur_siret: '123456782' }),
   factureRecue({ emetteur_siret: 'pas un siret' }),
+  factureRecue({ acompte: true }),
+  factureRecue({ acompte: null }),
+  factureRecue({ type: 'avoir', origine_acompte: true }),
+  factureRecue({ type: 'avoir', origine_acompte: null }),
 ]
 const SIRENS = [null, SIREN_VENDEUR_RECU, SIREN_ACHETEUR_RECU, '111111118']
 

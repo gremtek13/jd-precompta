@@ -24,6 +24,8 @@ export function factureRecue(o: Partial<FacturePourStatutRecu> = {}): FacturePou
     type: 'facture',
     date_emission: '2027-10-01',
     emetteur_siret: SIRET_VENDEUR_RECU,
+    acompte: false,
+    origine_acompte: false,
     ...o,
   }
 }

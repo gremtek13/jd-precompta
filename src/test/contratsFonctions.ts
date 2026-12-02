@@ -7187,7 +7187,10 @@ function refusALire(m: Monde) {
   m.base.factures_emises = [{
     id: FACTURE, dossier_id: D, numero: 'F2027-0042', statut: 'validee', type: 'facture', date_emission: '2027-10-01',
     emetteur_siret: SIRET_VENDEUR_RECU, superpdp_invoice_id: null,
+    // Le type transmis (380, 386) tient à la marque d'acompte, relue avec les reprises de ses lignes (relecture FE2).
+    acompte: false, date_versement_acompte: null, facture_origine_id: null,
   }]
+  m.base.facture_lignes = [{ id: identifiantGenere(), facture_id: FACTURE, ...ligneDeFacture(), ordre: 1, reprise_facture_id: null }]
   const plateforme = m.hotes[HOTE_PLATEFORME]
   m.hotes[HOTE_PLATEFORME] = async (requete) => {
     const adresse = new URL(requete.url)

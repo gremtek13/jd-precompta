@@ -2228,13 +2228,13 @@ export function refusEmission(d: DonneesCii): string[] {
 
   // Le vendeur.
   const sirenVendeur = sirenDe(v.siret)
-  if (!v.nom?.trim()) refus.push('Le nom du dossier manque à la facture.')
+  if (videAlEcriture(v.nom)) refus.push('Le nom du dossier manque à la facture.')
   if (!sirenValide(sirenVendeur)) refus.push('Le SIRET du dossier, figé sur la facture, ne donne pas un SIREN valide (neuf chiffres et leur clé).')
   if (!v.adresse?.trim()) refus.push('L’adresse du dossier manque à la facture.')
 
   // Le client.
   if (versEntreprise) {
-    if (!f.tiers_nom.trim()) refus.push('Le nom du client manque.')
+    if (videAlEcriture(f.tiers_nom)) refus.push('Le nom du client manque.')
     if (!sirenValide(f.tiers_siren)) refus.push('Le SIREN du client manque ou ne passe pas sa clé de contrôle.')
     if (!f.tiers_adresse?.trim()) refus.push('L’adresse du client manque.')
     const siret = f.tiers_siret?.replace(/\s/g, '') ?? null
@@ -2263,7 +2263,7 @@ export function refusEmission(d: DonneesCii): string[] {
   const motifs = new Set<string>()
   triees.forEach((l, i) => {
     const n = i + 1
-    if (!l.designation.trim()) refus.push(`Ligne ${n} : sa désignation manque.`)
+    if (videAlEcriture(l.designation)) refus.push(`Ligne ${n} : sa désignation manque.`)
     if (decimal(l.quantite, 4) == null) refus.push(`Ligne ${n} : la quantité ne s’écrit pas avec quatre décimales au plus.`)
     if (decimal(Math.abs(l.prix_unitaire_ht), 6) == null) refus.push(`Ligne ${n} : le prix ne s’écrit pas avec six décimales au plus.`)
     if (!TAUX_ADMIS.includes(l.taux_tva)) {
@@ -2404,9 +2404,10 @@ interface Noeud {
 }
 
 // Les caractères que XML 1.0 n'admet pas sont retirés, les autres échappés.
+const HORS_DE_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu
 function echapper(t: string): string {
   return t
-    .replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '')
+    .replace(HORS_DE_XML, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -2414,6 +2415,9 @@ function echapper(t: string): string {
 }
 
 const uneLigne = (t: string) => t.replace(/\s+/g, ' ').trim()
+// Un texte que l'écriture viderait — des blancs et des caractères qu'`echapper` retire (un caractère de commande collé d'un
+// PDF, une moitié de paire de substitution) — : son élément partirait vide (BR-25, BR-6, BR-7). Relecture FE2.
+const videAlEcriture = (t: string | null | undefined) => uneLigne((t ?? '').replace(HORS_DE_XML, '')) === ''
 
 function el(nom: string, contenu: string | (Noeud | null)[], attributs?: Record<string, string>): Noeud {
   return typeof contenu === 'string' ? { nom, attributs, texte: contenu } : { nom, attributs, enfants: contenu }
@@ -2756,8 +2760,18 @@ export const TYPES_FACTURE_STATUT_RECU = [
 ] as const
 const TYPES_OBJET_STATUT_RECU: Record<string, ObjetStatutRecu> = { 303: 'flux', 304: 'autre', 305: 'statut', 306: 'autre' }
 
-// Les deux seuls types que l'application émet : une facture commerciale (380), un avoir (381).
-const TYPE_EMIS_STATUT_RECU = { facture: '380', avoir: '381' } as const
+// Les quatre types que l'application émet (factureCii.ts, G1.01) : une facture commerciale (380), une facture d'acompte
+// (386), un avoir (381), l'avoir d'une facture d'acompte (503). Le type se lit sur la facture : sa marque d'acompte, ou
+// celle de la facture que l'avoir corrige (relecture FE2, 02/12/2026 : le rattachement ne connaissait que 380 et 381, et
+// tout statut d'une facture d'acompte se disait incohérent — l'écho de son propre « Encaissée » compris).
+function typeEmisStatutRecu(f: Pick<FacturePourStatutRecu, 'type' | 'acompte' | 'origine_acompte'>): string | null {
+  const marque = f.type === 'avoir' ? f.origine_acompte : f.acompte
+  if (marque !== true && marque !== false) return null
+  return f.type === 'avoir' ? (marque ? '503' : '381') : marque ? '386' : '380'
+}
+const NOMS_DES_TYPES_EMIS_RECU: Readonly<Record<string, string>> = {
+  380: 'une facture (380)', 386: 'une facture d’acompte (386)', 381: 'un avoir (381)', 503: 'l’avoir d’une facture d’acompte (503)',
+}
 
 // Les espaces de noms du message (annexe 2 ; schéma CDAR D22B).
 const NS_RSM_RECU = 'urn:un:unece:uncefact:data:standard:CrossDomainAcknowledgementAndResponse:100'
@@ -3299,6 +3313,10 @@ export interface FacturePourStatutRecu {
   type: 'facture' | 'avoir'
   date_emission: string
   emetteur_siret: string | null
+  // La marque d'acompte de la facture (`factures_emises.acompte`), et, pour un avoir, celle de la facture qu'il corrige :
+  // elles font le type transmis (386, 503). Nulles : pas lues — un message qui dit un type ne se rattache alors pas.
+  acompte: boolean | null
+  origine_acompte: boolean | null
 }
 
 // Pourquoi un message ne se rattache pas : il ne se garde pas, il se dit.
@@ -3352,8 +3370,12 @@ export function rattacherStatutRecu(
   if (lu.dateObjet !== null && lu.dateObjet.slice(0, 4) !== facture.date_emission.slice(0, 4)) {
     return { ecart: 'incoherent', raison: `Le message désigne une facture ${lu.reference} de ${lu.dateObjet.slice(0, 4)} : celle du dossier est de ${facture.date_emission.slice(0, 4)}.` }
   }
-  if (lu.typeObjet !== null && lu.typeObjet !== TYPE_EMIS_STATUT_RECU[facture.type]) {
-    return { ecart: 'incoherent', raison: `Le message désigne un document de type ${lu.typeObjet} : ${facture.numero} est ${facture.type === 'facture' ? 'une facture (380)' : 'un avoir (381)'}.` }
+  const typeEmis = typeEmisStatutRecu(facture)
+  if (lu.typeObjet !== null && typeEmis === null) {
+    return { ecart: 'incoherent', raison: `Le message désigne un document de type ${lu.typeObjet} : la marque d’acompte de ${facture.numero}, qui fait son type, n’est pas lue.` }
+  }
+  if (lu.typeObjet !== null && lu.typeObjet !== typeEmis) {
+    return { ecart: 'incoherent', raison: `Le message désigne un document de type ${lu.typeObjet} : ${facture.numero} est ${NOMS_DES_TYPES_EMIS_RECU[typeEmis as string]}.` }
   }
   return { factureId: facture.id }
 }
@@ -4465,10 +4487,21 @@ Deno.serve(async (req: Request) => {
         },
         factureDuNumero: async (numero) => {
           const { data: trouvee, error } = await admin.from("factures_emises")
-            .select("id, numero, statut, type, date_emission, emetteur_siret")
+            .select("id, numero, statut, type, date_emission, emetteur_siret, facture_origine_id")
             .eq("dossier_id", dossierId).eq("numero", numero).maybeSingle()
           if (error) return { erreur: error.message }
-          return { facture: (trouvee ?? null) as FacturePourStatutRecu | null }
+          if (!trouvee) return { facture: null }
+          // Le type transmis (386, 503) tient à la marque d'acompte de la facture, ou à celle de la facture qu'un avoir
+          // corrige (`rattacherStatutRecu`, relecture FE2) : relues par la lecture gardée de l'acompte, celle du CII.
+          const acompte = await acompteDeLaFacture(admin, dossierId, trouvee.id, trouvee.facture_origine_id)
+          if ("erreur" in acompte) return { erreur: acompte.erreur }
+          return {
+            facture: {
+              id: trouvee.id, numero: trouvee.numero, statut: trouvee.statut, type: trouvee.type, date_emission: trouvee.date_emission,
+              emetteur_siret: trouvee.emetteur_siret, acompte: acompte.acompte,
+              origine_acompte: trouvee.type === "avoir" ? acompte.origineAcompte : false,
+            } as FacturePourStatutRecu,
+          }
         },
         ecrire: async (ligne) => {
           const { error } = await admin.from("statuts_factures_recus")
