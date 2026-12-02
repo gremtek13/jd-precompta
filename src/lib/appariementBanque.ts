@@ -554,8 +554,10 @@ export function candidatsCotisations<C extends CotisationRapprochable>(
  * LE SENS EST EXIGÉ (`candidatsPieces`) : une pièce d'achat n'est jamais la candidate d'un crédit, ni une pièce de vente
  * celle d'un débit — ni retenue, ni concurrente dans l'unicité.
  *
- * La précédence pièce > cotisation est CONSERVÉE telle quelle : ce n'est pas un arbitrage entre
- * égaux mais une règle de l'écran, et la changer serait une décision produit.
+ * UNE PIÈCE ET UNE ÉCHÉANCE NE SE DÉPARTAGENT PAS (RAPP-Q1 (A), 02/12/2026) : un mouvement qui a à la fois une pièce
+ * candidate et une échéance de cotisation candidate reste hors du lot, compté parmi les ambigus (« ouvre la ligne pour
+ * choisir »). La précédence pièce > cotisation d'hier rapprochait la pièce d'office — un prélèvement de l'Urssaf du même
+ * montant qu'une facture partait sur la facture, et l'échéance restait sans paiement.
  *
  * UN MOUVEMENT DES VENTES FACTURÉES N'EST JAMAIS RETENU (étape VF5a2, lib/mouvementsDesVentes.ts) : réservé à des
  * encaissements de factures, la garde G2 refuserait son rapprochement. Il reste pourtant dans le calcul de l'unicité, comme
@@ -604,7 +606,7 @@ export function planRapprochementAutomatique(
       continue
     }
 
-    if (pieces.length === 1 && (lignesParPiece.get(pieces[0].id) ?? 0) === 1) {
+    if (pieces.length === 1 && cotis.length === 0 && (lignesParPiece.get(pieces[0].id) ?? 0) === 1) {
       retenus.push({ ligneId: ligne.id, pieceId: pieces[0].id })
       continue
     }
