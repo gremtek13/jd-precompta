@@ -332,6 +332,8 @@ begin
               where t.tgrelid = 'public.factures_emises'::regclass and not t.tgisinternal and (t.tgtype & 2) = 2 and t.tgname <> '_acces_avant_les_gardes')
             in (select replace(x, 'figees_mentions,', 'figees_mentions,'
                   || case when to_regprocedure('public.garder_montants_a_la_validation()') is not null then 'factures_emises_figees_montants,' else '' end)
+                  -- avec les citations entre dossiers (CATDOS2-Q1, préparée), la garde de la facture d'origine, la dernière.
+                  || case when to_regprocedure('public.garder_citation_entre_dossiers()') is not null then ',factures_emises_tient_sa_citation_facture_origine' else '' end
                   from unnest(array['factures_emises_figees,factures_emises_figees_mentions,factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_source_de_la_vente',
                 'factures_emises_figees,factures_emises_figees_mentions,factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_numerotation,factures_emises_source_de_la_vente']) x)
         and (select count(*) from pg_trigger t where not t.tgisinternal and t.tgtype = 31

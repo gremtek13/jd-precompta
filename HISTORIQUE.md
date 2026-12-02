@@ -57023,3 +57023,17 @@ de perdre une saisie. Cinquante cartes : les vingt-quatre d'hier, dix-huit compo
 échéances, e-reporting, assurance maladie, paramètres, dossier neuf…), et huit écrites dans leur page sous `CarteDeFenetre` ; les
 cinq fenêtres de l'équipe, du super-administrateur et du dossier neuf n'avaient pas même de rôle. Le scanner part de tout `.tsx`
 (un voile plein écran sans dialogue est une faute) ; défauts plantés et deux mutations du crochet mordent.
+### 02/12/2026 — CATDOS3 : LES DEUX PRÉPARÉES DES CITATIONS PRÊTES À S'APPLIQUER, LES ESSAIS REPRIS
+
+(Agent architecte ; une copie de `replique_277`, ports 54721-54723, supprimée ; rien en production.) **La préparée 22** : ses huit
+citants, nommés `…_a_<objet>_de_leur_dossier`, tiraient les premiers après la porte, avant les gardes d'hier (exercice validé, compte
+bancaire, caisse) dont ils auraient volé le refus ; ils prennent la forme de 23, `<table>_tient_sa_citation_<objet>` (sur `pieces`,
+`pieces_verifie_sa_citation_categorie`, seul nom entre `pieces_vente_d_un_dossier_bascule` et la garde de SECU4-Q2), et sa garde de
+fin refuse un citant suivi d'une garde d'hier. **La 23** : `emails_envoyes_vers_un_autre_dossier` (la relance d'une demande, B2 et
+B3b, cite l'e-mail), posée sans condition pour qu'aucun ordre de collage n'ouvre de fenêtre ; garde du cité `f6693a82…`, vingt
+déclencheurs. **Les essais** : les listes de déclencheurs connaissent les gardes neuves sous condition de leur fonction
+(`numerotationContinue` 66, `facturesImportees` 48, `adresseDuClientExigee` 03, `ecrituresVentesFacturees` 151, `reglerLePlanDuDossier`
+142, `cumulReprisDesBiens` 1, `caisse` 230d) ; `envoiDesDevis` 14 attend 23503 ou les mots de la garde ; `affectationDuResultat` E33d
+cite une pièce de son dossier ; `citationsEntreDossiers` dit EN ATTENTE un couple couvert dont la migration manque. Les 189 essais sans
+puis avec 22+23 : mêmes verdicts hors des deux essais des citations (168 justes ; 21 injouables seuls, des deux côtés) ; banc : 21, 22
+et 23 seules JUSTES, la chaîne des dix-neuf JUSTE (inventaire 4 429) ; huit mutations mordent ; leurre : huit essais SÛRS, avec et sans.

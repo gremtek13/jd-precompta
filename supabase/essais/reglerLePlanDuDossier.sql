@@ -536,7 +536,7 @@ begin
     select string_agg(t.tgname, ',' order by t.tgname collate "C") into v_obs from pg_trigger t
      where not t.tgisinternal and (t.tgtype & 2) = 2 and t.tgrelid in ('public.ecritures_brouillon'::regclass, 'public.lettrages_manuels'::regclass)
        and t.tgname not in ('_acces_avant_les_gardes', 'ecritures_brouillon_intangibles_modification', 'ecritures_brouillon_vente_facturee_lignes_modification');
-    -- Les gardes du brouillon que posent six migrations préparées entrent dans la liste, chacune à sa place (l'ordre des
+    -- Les gardes du brouillon que posent huit migrations préparées (dont CATDOS-Q1 et CATDOS2-Q1) entrent dans la liste, chacune à sa place (l'ordre des
     -- noms) et présente avec sa fonction : AFF2 (`affectation_du_resultat`), INAL5 (`depart_du_client`), INV2
     -- (`operations_d_inventaire`), EL2 (`ecritures_libres`), MCB5g (`ouverture_eclatee_par_compte`), LIA2 (`stocks_de_cloture`).
     verdicts := verdicts || jsonb_build_object('rang', 142, 'etape', '142. l''ordre des déclencheurs BEFORE du brouillon et des lettrages',
@@ -553,6 +553,9 @@ begin
                  || 'ecritures_brouillon_piece_d_une_facture_reprise,'
                  || 'ecritures_brouillon_sans_exemplaire_d_une_source,'
                  || case when to_regprocedure('public.garder_ecriture_de_stock()') is not null then 'ecritures_brouillon_stock,' else '' end
+                 -- Les gardes des citations (CATDOS-Q1 et CATDOS2-Q1, préparées), après celles d'hier et avant G5.
+                 || case when to_regprocedure('public.garder_citation_dans_son_dossier()') is not null then 'ecritures_brouillon_tient_sa_citation_declaration,' else '' end
+                 || case when to_regprocedure('public.garder_citation_entre_dossiers()') is not null then 'ecritures_brouillon_tient_sa_citation_immobilisation,ecritures_brouillon_tient_sa_citation_ligne_bancaire,ecritures_brouillon_tient_sa_citation_piece,ecritures_brouillon_tient_sa_citation_vehicule,' else '' end
                  || 'ecritures_brouillon_vente_facturee,ecritures_brouillon_vente_facturee_lignes,'
                  || 'lettrages_manuels_sans_exemplaire_d_une_source,lettrages_manuels_un_compte_qui_se_lettre',
       'observe', v_obs);

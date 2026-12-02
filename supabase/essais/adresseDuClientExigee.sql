@@ -146,7 +146,9 @@ begin
         -- en base, refusée sinon (montantsEtTauxALaValidation.sql la juge).
         'OK', 'factures_emises_figees,factures_emises_figees_mentions,'
           || case when to_regprocedure('public.garder_montants_a_la_validation()') is not null then 'factures_emises_figees_montants,' else '' end
-          || 'factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_numerotation,factures_emises_source_de_la_vente', null),
+          || 'factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_numerotation,factures_emises_source_de_la_vente'
+          -- Avec les citations entre dossiers (CATDOS2-Q1, préparée), la garde de la facture d'origine, la dernière.
+          || case when to_regprocedure('public.garder_citation_entre_dossiers()') is not null then ',factures_emises_tient_sa_citation_facture_origine' else '' end, null),
 
       -- ══ 1. Le refus ══════════
       ('10', 'controle', 'une facture à une entreprise sans adresse : refusée', 'chef',

@@ -154,9 +154,14 @@ begin
       ('13', 'controle', 'ni, à la mise à jour, par la ligne « devis » devenue « facture » (le chef)', 'chef', null,
         $q$update emails_envoyes set type = 'facture' where id = '{E1}' returning type$q$,
         '23514', 'new row for relation "emails_envoyes" violates check constraint "emails_envoyes_un_devis_sur_un_envoi_de_devis"%', null),
-      ('14', 'controle', 'un devis inconnu : refusé par la clé', 'proprietaire', null,
+      -- Avec les citations entre dossiers (CATDOS2-Q1, préparée), sa garde tire avant la clé étrangère et refuse un devis
+      -- inconnu sous les mots d'un devis d'un autre dossier : l'un ou l'autre selon que sa fonction est en base.
+      ('14', 'controle', 'un devis inconnu : refusé par la clé, ou par la garde des citations qui la précède', 'proprietaire', null,
         $q$insert into emails_envoyes (dossier_id, type, destinataire, objet, devis_id) values ('{DA}', 'devis', 'essai-envoi@exemple.invalid', 'Devis ESSAI', '{INCONNU}')$q$,
-        '23503', 'insert or update on table "emails_envoyes" violates foreign key constraint "emails_envoyes_devis_id_fkey"%', null),
+        case when to_regprocedure('public.garder_citation_entre_dossiers()') is null then '23503' else '23514' end,
+        case when to_regprocedure('public.garder_citation_entre_dossiers()') is null
+          then 'insert or update on table "emails_envoyes" violates foreign key constraint "emails_envoyes_devis_id_fkey"%'
+          else 'Le devis d''un e-mail envoyé est un devis de son dossier.' end, null),
       ('15', 'controle', 'un type inconnu : refusé', 'proprietaire', null,
         $q$insert into emails_envoyes (dossier_id, type, destinataire, objet) values ('{DA}', 'devis_relance', 'essai-envoi@exemple.invalid', 'ESSAI')$q$,
         '23514', 'new row for relation "emails_envoyes" violates check constraint "emails_envoyes_type_check"%', null),

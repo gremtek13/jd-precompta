@@ -290,8 +290,11 @@ begin
     d, v2, '2026-05-15', '106800', 'x', 'credit', 'proposee'));
   insert into essai_affectation values ('E33c. ni une ligne de son écriture (la garde du brouillon)',
     '42501 Une écriture d’affectation ne change que par sa décision.', o, o = '42501 Une écriture d’affectation ne change que par sa décision.');
-  o := pg_temp.essayer(null, format('do $x$ begin perform set_config(%L, %L, true); insert into ecritures_brouillon (dossier_id, affectation_id, piece_id, date, compte, libelle, montant, sens, statut) values (%L, %L, (select p.id from pieces p order by p.id limit 1), %L, %L, %L, 1, %L, %L); end $x$',
-    'jd.affectation', d, d, v2, '2026-05-15', '106800', 'x', 'credit', 'proposee'));
+  -- La pièce citée est une pièce du dossier, posée pour l'essai : d'un autre dossier, la garde des citations (CATDOS2-Q1,
+  -- préparée) tirerait avant la contrainte (un déclencheur BEFORE précède les CHECK) et l'essai ne la verrait plus.
+  o := pg_temp.essayer(null, format('do $x$ begin perform set_config(%L, %L, true); insert into pieces (id, dossier_id, storage_path, nom_fichier) values (%L, %L, %L, %L); insert into ecritures_brouillon (dossier_id, affectation_id, piece_id, date, compte, libelle, montant, sens, statut) values (%L, %L, %L, %L, %L, %L, 1, %L, %L); end $x$',
+    'jd.affectation', d, 'af200000-0000-4000-8000-0000000000e3', d, d || '/essai-affectation-e33d.pdf', 'essai-affectation-e33d.pdf',
+    d, v2, 'af200000-0000-4000-8000-0000000000e3', '2026-05-15', '106800', 'x', 'credit', 'proposee'));
   insert into essai_affectation values ('E33d. une ligne d''affectation ne cite aucune autre source (la contrainte)',
     '23514 … ecritures_brouillon_affectation_sans_autre_source', o, o like '23514 %ecritures_brouillon_affectation_sans_autre_source%');
 

@@ -44,14 +44,19 @@
 --      de TVA ne changent pas de dossier. Le côté catégorie est déjà tenu par PC7 (`garder_categorie_du_dossier`).
 --   3. La porte d'accès sur `tiers_categories`, EN CLAIR (la règle de `porteDevantLesGardes.test.ts`) : la garde neuve y est la
 --      première garde `security definer` ; les cinq autres tables citantes portent déjà la porte (GARDES-Q1).
---   4. Onze déclencheurs BEFORE : huit citants (`pieces_a_categorie_de_leur_dossier`, `lignes_bancaires_a_categorie_de_leur_dossier`,
---      `lignes_bancaires_a_cotisation_de_leur_dossier`, `lignes_bancaires_a_declaration_de_leur_dossier`,
---      `tiers_categories_a_categorie_de_leur_dossier`, `immobilisations_a_nature_de_leur_dossier`,
---      `documents_divers_a_cotisation_de_leur_dossier`, `ecritures_brouillon_a_declaration_de_leur_dossier`) et trois cités
+--   4. Onze déclencheurs BEFORE : huit citants (`pieces_verifie_sa_citation_categorie`, `lignes_bancaires_tient_sa_citation_categorie`,
+--      `lignes_bancaires_tient_sa_citation_cotisation`, `lignes_bancaires_tient_sa_citation_declaration`,
+--      `tiers_categories_tient_sa_citation_categorie`, `immobilisations_tient_sa_citation_nature`,
+--      `documents_divers_tient_sa_citation_cotisation`, `ecritures_brouillon_tient_sa_citation_declaration`) et trois cités
 --      (`natures_immobilisation_vers_un_autre_dossier`, `cotisations_declarees_vers_un_autre_dossier`, `declarations_tva_vers_un_autre_dossier`).
 --      Sur `pieces` et `documents_divers`, la garde de SECU4-Q2 (`…_vers_un_autre_dossier`) reste la dernière des BEFORE ; sur
 --      les trois tables citées, la garde neuve se nomme de même et tire la dernière, après les gardes qui disent pourquoi une
 --      ligne ne change pas (l'exercice validé, le paiement depuis le compte personnel : leurs mots d'hier restent).
+--      Les citants se nomment `<table>_tient_sa_citation_<objet>`, la forme de CATDOS2-Q1, pour tirer APRÈS les gardes d'hier de
+--      leur table (l'exercice validé, le compte bancaire, la caisse, le bien figé…), dont les refus gardent ainsi leurs mots
+--      (REPET5-Q1, 02/12/2026 : nommés `…_a_<objet>_de_leur_dossier`, ils tiraient les premiers après la porte) ; sur `pieces`,
+--      `…_verifie_sa_citation_categorie`, seul nom qui se range après `pieces_vente_d_un_dossier_bascule` et avant la garde de
+--      SECU4-Q2. Sur `ecritures_brouillon`, la famille de G5 (`ecritures_brouillon_vente_facturee…`) reste la dernière.
 --
 -- LE RELEVÉ. La garde de tête refuse de s'appliquer tant qu'une ligne cite ce qui appartient à un autre dossier : un tel état se
 -- relève et se corrige d'abord (relevé de zéro ligne fautive, comme CFCS-Q1 et DOCF-Q1-B). Le refus dit les huit comptes, jamais
@@ -85,10 +90,10 @@ begin
      or to_regprocedure('public.garder_dossier_d_un_objet_cite()') is not null
      or to_regprocedure('public.garder_categorie_dans_son_dossier()') is not null
      or exists (select 1 from pg_catalog.pg_trigger t
-                 where t.tgname in ('pieces_a_categorie_de_leur_dossier', 'lignes_bancaires_a_categorie_de_leur_dossier',
-                                    'lignes_bancaires_a_cotisation_de_leur_dossier', 'lignes_bancaires_a_declaration_de_leur_dossier',
-                                    'tiers_categories_a_categorie_de_leur_dossier', 'immobilisations_a_nature_de_leur_dossier',
-                                    'documents_divers_a_cotisation_de_leur_dossier', 'ecritures_brouillon_a_declaration_de_leur_dossier',
+                 where t.tgname in ('pieces_verifie_sa_citation_categorie', 'lignes_bancaires_tient_sa_citation_categorie',
+                                    'lignes_bancaires_tient_sa_citation_cotisation', 'lignes_bancaires_tient_sa_citation_declaration',
+                                    'tiers_categories_tient_sa_citation_categorie', 'immobilisations_tient_sa_citation_nature',
+                                    'documents_divers_tient_sa_citation_cotisation', 'ecritures_brouillon_tient_sa_citation_declaration',
                                     'natures_immobilisation_vers_un_autre_dossier', 'cotisations_declarees_vers_un_autre_dossier',
                                     'declarations_tva_vers_un_autre_dossier')
                    and not t.tgisinternal) then
@@ -246,35 +251,35 @@ revoke all on function public.garder_dossier_d_un_objet_cite() from public, anon
 create trigger _acces_avant_les_gardes before insert or update on public.tiers_categories for each row execute function public.acces_avant_les_gardes();
 
 -- ══ 4. Les huit déclencheurs du citant ══════════
-create trigger pieces_a_categorie_de_leur_dossier
+create trigger pieces_verifie_sa_citation_categorie
   before insert or update of categorie_id, dossier_id on public.pieces
   for each row when (new.categorie_id is not null)
   execute function public.garder_citation_dans_son_dossier('categorie_id');
-create trigger lignes_bancaires_a_categorie_de_leur_dossier
+create trigger lignes_bancaires_tient_sa_citation_categorie
   before insert or update of categorie_id, dossier_id on public.lignes_bancaires
   for each row when (new.categorie_id is not null)
   execute function public.garder_citation_dans_son_dossier('categorie_id');
-create trigger lignes_bancaires_a_cotisation_de_leur_dossier
+create trigger lignes_bancaires_tient_sa_citation_cotisation
   before insert or update of cotisation_id, dossier_id on public.lignes_bancaires
   for each row when (new.cotisation_id is not null)
   execute function public.garder_citation_dans_son_dossier('cotisation_id');
-create trigger lignes_bancaires_a_declaration_de_leur_dossier
+create trigger lignes_bancaires_tient_sa_citation_declaration
   before insert or update of declaration_tva_id, dossier_id on public.lignes_bancaires
   for each row when (new.declaration_tva_id is not null)
   execute function public.garder_citation_dans_son_dossier('declaration_tva_id');
-create trigger tiers_categories_a_categorie_de_leur_dossier
+create trigger tiers_categories_tient_sa_citation_categorie
   before insert or update of categorie_id, dossier_id on public.tiers_categories
   for each row when (new.categorie_id is not null)
   execute function public.garder_citation_dans_son_dossier('categorie_id');
-create trigger immobilisations_a_nature_de_leur_dossier
+create trigger immobilisations_tient_sa_citation_nature
   before insert or update of nature_id, dossier_id on public.immobilisations
   for each row when (new.nature_id is not null)
   execute function public.garder_citation_dans_son_dossier('nature_id');
-create trigger documents_divers_a_cotisation_de_leur_dossier
+create trigger documents_divers_tient_sa_citation_cotisation
   before insert or update of attached_to_cotisation_id, dossier_id on public.documents_divers
   for each row when (new.attached_to_cotisation_id is not null)
   execute function public.garder_citation_dans_son_dossier('attached_to_cotisation_id');
-create trigger ecritures_brouillon_a_declaration_de_leur_dossier
+create trigger ecritures_brouillon_tient_sa_citation_declaration
   before insert or update of declaration_tva_id, dossier_id on public.ecritures_brouillon
   for each row when (new.declaration_tva_id is not null)
   execute function public.garder_citation_dans_son_dossier('declaration_tva_id');
@@ -332,6 +337,15 @@ begin
                 and t.tgname collate "C" > (case when t.tgrelid = 'public.pieces'::regclass then 'pieces_vers_un_autre_dossier'
                                                  else 'documents_divers_vers_un_autre_dossier' end) collate "C") then
     raise exception 'CATDOS-Q1 : un déclencheur de cette migration tirerait après la garde du dossier (SECU4-Q2) : rien n''est appliqué.';
+  end if;
+  -- Le citant tire après toute garde BEFORE d'hier de sa table : seules le suivent la garde du cité (`…_vers_un_autre_dossier`),
+  -- les autres citants (`…_tient_sa_citation_…`, `…_verifie_sa_citation_…`) et, sur le brouillon, la famille de G5.
+  if exists (select 1 from pg_catalog.pg_trigger t join pg_catalog.pg_trigger u on u.tgrelid = t.tgrelid
+              where not t.tgisinternal and t.tgfoid = to_regprocedure('public.garder_citation_dans_son_dossier()')
+                and not u.tgisinternal and (u.tgtype & 2) = 2 and u.tgname collate "C" > t.tgname collate "C"
+                and u.tgname not like '%vers_un_autre_dossier' and u.tgname not like '%tient_sa_citation_%'
+                and u.tgname not like '%verifie_sa_citation_%' and u.tgname not like 'ecritures_brouillon_vente_facturee%') then
+    raise exception 'CATDOS-Q1 : un déclencheur de cette migration tirerait avant une garde d''hier de sa table, dont il volerait le refus : rien n''est appliqué.';
   end if;
 end
 $fin$;

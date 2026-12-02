@@ -106,7 +106,12 @@ begin
            || ' | ' || (select string_agg(t.tgname || ' ' || t.tgtype::text || ' ' || coalesce(nullif(t.tgattr::text, ''), 'toute') || ' ' || t.tgenabled::text
                                           || ' ' || p.proname || ' ' || p.prosecdef::text, ' ; ' order by t.tgname)
                          from pg_trigger t join pg_proc p on p.oid = t.tgfoid
-                        where t.tgrelid = 'public.immobilisations'::regclass and not t.tgisinternal and t.tgname <> '_acces_avant_les_gardes')
+                        where t.tgrelid = 'public.immobilisations'::regclass and not t.tgisinternal and t.tgname <> '_acces_avant_les_gardes'
+                          -- les gardes des citations (CATDOS-Q1, CATDOS2-Q1, préparées), à part : leurs noms ci-dessous
+                          and p.proname not in ('garder_citation_dans_son_dossier', 'garder_citation_entre_dossiers', 'garder_dossier_d_un_objet_cite_entre_dossiers'))
+           || ' | ' || coalesce((select string_agg(t.tgname || ' ' || p.proname, ' ; ' order by t.tgname collate "C") from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+                         where t.tgrelid = 'public.immobilisations'::regclass and not t.tgisinternal
+                           and p.proname in ('garder_citation_dans_son_dossier', 'garder_citation_entre_dossiers', 'garder_dossier_d_un_objet_cite_entre_dossiers')), 'aucune')
            || ' | ' || (has_function_privilege('authenticated', 'public.garder_cumul_repris()', 'execute')
                         or has_function_privilege('anon', 'public.garder_cumul_repris()', 'execute'))::text
            || ' | ' || (select string_agg(p.proname || '=' || md5(replace(p.prosrc, chr(13), '')), ',' order by p.proname) from pg_proc p
@@ -119,6 +124,11 @@ begin
           || ' ; immobilisations_cumul_repris_date CHECK ((((cumul_repris IS NULL) = (cumul_repris_au IS NULL)) AND ((cumul_repris_au IS NULL) OR ((EXTRACT(month FROM cumul_repris_au) = (12)::numeric) AND (EXTRACT(day FROM cumul_repris_au) = (31)::numeric) AND (cumul_repris_au >= date_acquisition)))))'
           || ' ; immobilisations_cumul_repris_plan CHECK (((cumul_repris IS NULL) OR (cumul_repris_au IS NULL) OR (((cumul_repris = (0)::numeric) OR (cumul_repris_au >= COALESCE(date_mise_en_service, date_acquisition))) AND ((cumul_repris = valeur) OR ((((((EXTRACT(year FROM COALESCE(date_mise_en_service, date_acquisition)) * (360)::numeric) + ((EXTRACT(month FROM COALESCE(date_mise_en_service, date_acquisition)) - (1)::numeric) * (30)::numeric)) + LEAST(EXTRACT(day FROM COALESCE(date_mise_en_service, date_acquisition)), (30)::numeric)) - (1)::numeric) + ((360 * duree_annees))::numeric) >= ((EXTRACT(year FROM cumul_repris_au) * (360)::numeric) + (361)::numeric))))))'
           || ' | immobilisations_figees_par_la_validation 31 toute O garder_bien_valide true ; immobilisations_garde_du_cumul_repris 23 toute O garder_cumul_repris true'
+          -- les gardes des citations, attendues si leur fonction est en base, après celles d'hier (leur nom)
+          || ' | ' || coalesce(nullif(concat_ws(' ; ',
+               case when to_regprocedure('public.garder_citation_dans_son_dossier()') is not null then 'immobilisations_tient_sa_citation_nature garder_citation_dans_son_dossier' end,
+               case when to_regprocedure('public.garder_citation_entre_dossiers()') is not null then 'immobilisations_tient_sa_citation_piece garder_citation_entre_dossiers' end,
+               case when to_regprocedure('public.garder_dossier_d_un_objet_cite_entre_dossiers()') is not null then 'immobilisations_vers_un_autre_dossier garder_dossier_d_un_objet_cite_entre_dossiers' end), ''), 'aucune')
           || ' | false'
           || ' | amortissement_cumule_continue_centimes=e9a17d10854f9bd927c6277fc2ddf4dd,dotation_amortissement_continue=b01f45c02836f707b27bf0dd9d149ff2,ecrire_dotation_amortissement=003224434bcfa6fe945b16da31eecc0f,garder_bien_valide=2b46434ab930b9f8d5a504acc983e714,garder_cumul_repris=328132bb814c5fb7d0efaf606a114b50'),
       (2, '2. le calcul : sans cumul repris, celui d''hier au centime, de 2018 à 2034 sur six biens (aucun écart)',

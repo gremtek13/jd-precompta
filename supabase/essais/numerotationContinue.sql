@@ -367,6 +367,9 @@ begin
             = 'factures_emises_figees,factures_emises_figees_mentions,'
               || case when to_regprocedure('public.garder_montants_a_la_validation()') is not null then 'factures_emises_figees_montants,' else '' end
               || 'factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_numerotation,factures_emises_source_de_la_vente'
+              -- Avec les citations entre dossiers (CATDOS2-Q1, préparée), la garde de la facture d'origine, la dernière :
+              -- attendue si sa fonction est en base, refusée sinon (citationsEntreDossiers.sql la juge).
+              || case when to_regprocedure('public.garder_citation_entre_dossiers()') is not null then ',factures_emises_tient_sa_citation_facture_origine' else '' end
         and (select count(*) from pg_trigger t where not t.tgisinternal and t.tgtype = 31
                and t.tgname in ('modeles_numerotation_garde', 'continuite_des_series_garde', 'factures_emises_numerotation')) = 3
         and (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace
