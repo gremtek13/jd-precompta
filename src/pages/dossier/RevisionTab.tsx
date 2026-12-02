@@ -65,6 +65,11 @@ import FicheDossierPermanent from './FicheDossierPermanent'
 import { useEcrituresLibres } from '../../lib/useEcrituresLibres'
 import { ecrituresLibresPourLesMoteurs } from '../../lib/ecrituresLibresVue'
 import { referenceDeLEcritureLibre } from '../../lib/ecrituresLibresDesExports'
+import type { FicheDemandee } from '../../lib/ficheDemandee'
+import { filtreDeBanqueDuDetail, type FiltreDeBanque } from '../../lib/filtreDeBanqueDemande'
+
+/** Aller à un onglet ; vers Banque, sur le filtre que le contrôle désigne (VUE-Q3 (A), comme la Vue d'ensemble). */
+type AllerA = (tab: DossierTab, fiche?: FicheDemandee, filtre?: FiltreDeBanque) => void
 
 // LA RÉVISION DES SOLDES DE BILAN D'UN EXERCICE (ligne 41, étape R3 ; conception du 09/10/2026, HISTORIQUE.md, « LA
 // RÉVISION DES COMPTES : LA CONCEPTION », § 4.1 à 4.3). Chaque solde de bilan au 31 décembre se JUSTIFIE par une pièce,
@@ -331,7 +336,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
   // Le réglage du dossier (`ventes_par_les_factures`) : basculé, la 2035 de la revue compte les frais d'un mouvement
   // d'encaissements (VF4C3-Q1), et l'onglet lit les sources des écritures de ses ventes. Sans valeur par défaut.
   ventesParLesFactures: boolean
-  onNavigate: (tab: DossierTab) => void
+  onNavigate: AllerA
 }) {
   // Les banques du dossier (MCB5) : la composition des ventes facturées écrit la jambe de banque au 512 du mouvement.
   const { banques, relireLesComptes } = useBanquesDuDossier(dossierId, modele.plan)
@@ -1237,7 +1242,7 @@ function EnTete({ annee, revision, cycles, valideLe, precedentValide, verificati
   verification: boolean | null | undefined
   erreurVerification: string | null
   onVerifier: () => void
-  onNavigate: (tab: DossierTab) => void
+  onNavigate: AllerA
 }) {
   return (
     <div className="card">
@@ -1319,7 +1324,7 @@ function CarteDuCycle({
   exercice: ExercicePourLesCycles | null
   onOuvrir: (compte: string) => void
   onOuvrirCycle: (cycle: CycleRevision) => void
-  onNavigate: (tab: DossierTab) => void
+  onNavigate: AllerA
 }) {
   const description = DESCRIPTION_DES_CYCLES[cycle]
   const etat = ETAT_DU_CYCLE[revu.etat]
@@ -1437,7 +1442,7 @@ function TravailDuCycle({ revu, libelle, etat, courante, exercice, onOuvrirCycle
   )
 }
 
-function ListeDesControles({ controles, onNavigate }: { controles: ControleExistant[]; onNavigate: (tab: DossierTab) => void }) {
+function ListeDesControles({ controles, onNavigate }: { controles: ControleExistant[]; onNavigate: AllerA }) {
   return (
     <div>
       {controles.map((c) => (
@@ -1447,7 +1452,13 @@ function ListeDesControles({ controles, onNavigate }: { controles: ControleExist
             <div className="check-ligne-libelle">{c.libelle}</div>
             {c.detail && <div className="check-ligne-detail">{c.detail}</div>}
           </div>
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate(c.cible)}>{c.action}</button>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => {
+            // Le filtre de Banque que le détail nomme (relecture à l'écran du 02/12/2026 : la Révision ouvrait Banque sur
+            // « Non rapprochés », où un crédit classé ou ignoré qu'un contrôle cite ne se voit pas).
+            const filtre = c.cible === 'banque' ? filtreDeBanqueDuDetail(c.detail ?? undefined) : null
+            if (filtre) onNavigate(c.cible, undefined, filtre)
+            else onNavigate(c.cible)
+          }}>{c.action}</button>
         </div>
       ))}
     </div>

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { filtreDeBanqueDuDetail, filtreDemandePour } from './filtreDeBanqueDemande'
+import { filtreDeBanqueDuDetail, filtreDemandePour, nomDuFiltreDesStatuts } from './filtreDeBanqueDemande'
 
 // VUE-Q3 (A) : le bouton d'un point ouvre Banque sur le filtre que son détail désigne. Données FICTIVES.
 describe('filtreDeBanqueDuDetail', () => {
@@ -8,6 +8,7 @@ describe('filtreDeBanqueDuDetail', () => {
     expect(filtreDeBanqueDuDetail('Dans Banque, filtre « Rapprochés » : ils portent la pastille.')).toBe('rapprochee')
     expect(filtreDeBanqueDuDetail('Dans Banque, filtre « Non rapprochés » : réservés.')).toBe('non_rapprochee')
     expect(filtreDeBanqueDuDetail('Dans Banque, filtre « Ignorés » : 3 mouvements.')).toBe('ignoree')
+    expect(filtreDeBanqueDuDetail('Dans Banque, filtre « Tous ».')).toBe('toutes')
     expect(filtreDeBanqueDuDetail('Dans Banque, filtre « Tout ce qui brille »')).toBeNull()
     expect(filtreDeBanqueDuDetail('Importer le relevé manquant')).toBeNull()
     expect(filtreDeBanqueDuDetail(undefined)).toBeNull()
@@ -20,6 +21,20 @@ describe('filtreDeBanqueDuDetail', () => {
     const phrases = [...source.matchAll(/Dans Banque, filtre « [^»]+ »/g)].map((m) => m[0])
     expect(phrases.length).toBeGreaterThanOrEqual(6)
     for (const phrase of phrases) expect([phrase, filtreDeBanqueDuDetail(phrase)]).not.toEqual([phrase, null])
+  })
+})
+
+describe('nomDuFiltreDesStatuts', () => {
+  it('le statut commun, sinon « Tous » ; relu, il redonne le filtre (relecture du 02/12/2026)', () => {
+    expect(nomDuFiltreDesStatuts(['rapprochee', 'rapprochee'])).toBe('Rapprochés')
+    expect(nomDuFiltreDesStatuts(['ignoree'])).toBe('Ignorés')
+    expect(nomDuFiltreDesStatuts(['non_rapprochee'])).toBe('Non rapprochés')
+    expect(nomDuFiltreDesStatuts(['rapprochee', 'ignoree'])).toBe('Tous')
+    expect(nomDuFiltreDesStatuts(['rapprochee', undefined])).toBe('Tous')
+    expect(nomDuFiltreDesStatuts([])).toBe('Tous')
+    for (const s of ['rapprochee', 'ignoree', 'non_rapprochee'] as const) {
+      expect(filtreDeBanqueDuDetail(`Dans Banque, filtre « ${nomDuFiltreDesStatuts([s])} ».`)).toBe(s)
+    }
   })
 })
 

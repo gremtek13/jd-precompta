@@ -140,10 +140,12 @@ const montantDit = (centimes: number) => formatMoney(centimes / 100)
 export function presentationDuRemplacement(n: number, espace: EspaceVentes): string {
   const journees = n > 1 ? `${n} journées comptables déjà importées` : 'une journée comptable déjà importée'
   return espace === 'client'
-    ? `Ce fichier porte ${journees} avec d’autres chiffres. Tu peux les remplacer : pour chacune, ce qui diffère remplace ce `
-      + 'qui est en base, ce qui est neuf s’ajoute, et ce que ton fichier ne porte pas reste. Rien ne se remplace sans ta confirmation.'
-    : `Ce fichier porte ${journees} avec d’autres chiffres. Elles peuvent être remplacées : pour chacune, ce qui diffère remplace `
-      + 'ce qui est en base, ce qui est neuf s’ajoute, et ce que le fichier ne porte pas reste. Rien ne se remplace sans confirmation.'
+    ? `Ce fichier porte ${journees} avec d’autres chiffres. ${n > 1 ? 'Tu peux les remplacer : pour chacune' : 'Tu peux la remplacer : '
+      + 'pour elle'}, ce qui diffère remplace ce qui est en base, ce qui est neuf s’ajoute, et ce que ton fichier ne porte pas reste. `
+      + 'Rien ne se remplace sans ta confirmation.'
+    : `Ce fichier porte ${journees} avec d’autres chiffres. ${n > 1 ? 'Elles peuvent être remplacées : pour chacune' : 'Elle peut être '
+      + 'remplacée : pour elle'}, ce qui diffère remplace ce qui est en base, ce qui est neuf s’ajoute, et ce que le fichier ne porte pas `
+      + 'reste. Rien ne se remplace sans confirmation.'
 }
 
 /** Une journée, en mots : son total en base, son total après, et ce qui change. */
@@ -231,5 +233,6 @@ export function journeesRemplacees(traces: readonly TraceDUnRemplacement[]): Jou
 export function retraitDUnImportQuiARemplaceDit(remplaces: number, espace: EspaceVentes): string {
   return ` Il avait remplacé ${pluriel(remplaces, 'paiement')} d’un import antérieur : ${remplaces > 1 ? 'ils ne reviendront' : 'il ne reviendra'} `
     + `pas (${remplaces > 1 ? 'leurs' : 'ses'} anciens chiffres restent dans la trace des remplacements) ; `
-    + (espace === 'client' ? 'réimporte ton ancien fichier pour les retrouver.' : 'l’ancien fichier se réimporte pour les retrouver.')
+    + (espace === 'client' ? `réimporte ton ancien fichier pour ${remplaces > 1 ? 'les' : 'le'} retrouver.`
+      : `l’ancien fichier se réimporte pour ${remplaces > 1 ? 'les' : 'le'} retrouver.`)
 }

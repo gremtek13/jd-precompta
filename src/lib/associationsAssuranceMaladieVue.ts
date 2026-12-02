@@ -140,7 +140,7 @@ export function associationDite(r: RapprochementCalcule, paiementIds: readonly s
 export function confirmationDuRetraitDAssociation(r: RapprochementCalcule, mouvementId: string, paiementIds: readonly string[]): string {
   const m = r.mouvementsParId.get(mouvementId)
   const paiements = paiementsDe(paiementIds, r.paiementsParId)
-  const quoi = paiements === null ? `${paiementIds.length} paiement${paiementIds.length > 1 ? 's' : ''}` : `le paiement — ${groupeDit(paiements)}`
+  const quoi = paiements === null ? `${paiementIds.length} paiement${paiementIds.length > 1 ? 's' : ''}` : `le paiement — ${groupeDit(paiements)} —`
   return `Défaire l’association ${m ? `du ${mouvementDit(m).charAt(0).toLowerCase()}${mouvementDit(m).slice(1)}` : 'de ce mouvement'} : `
     + `${quoi} redevient libre et se proposera de nouveau. Le classement du crédit et son écriture ne changent pas.`
 }
@@ -158,7 +158,7 @@ export function confirmationDuLot(r: RapprochementCalcule): { resume: string; li
   return {
     resume: `Associer ${n} crédit${n > 1 ? 's' : ''} du relevé ${n > 1 ? 'chacun à son' : 'à son'} paiement de l’assurance maladie : `
       + 'même montant au centime, crédité dans les cinq jours de la journée comptable, la référence du virement la portant, et '
-      + `un seul candidat dans les deux sens. Aucun classement ne change. ${n > 1 ? 'Ils partent' : 'Il part'} ensemble, tout ou rien :`,
+      + `un seul candidat dans les deux sens. Aucun classement ne change. ${n > 1 ? 'Ils partent ensemble, tout ou rien' : 'Il part seul, au clic'} :`,
     lignes: r.concordances.map((c) => ligneDuLot(r, c)),
   }
 }

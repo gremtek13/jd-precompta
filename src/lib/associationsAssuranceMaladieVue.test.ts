@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  EN_LECTURE, assuranceMaladieDeLaFiche, associesPourLesVentes, confirmationDuLot, importsAssocies, rapprochementDeLOnglet,
+  EN_LECTURE, assuranceMaladieDeLaFiche, associesPourLesVentes, confirmationDuLot, confirmationDuRetraitDAssociation, importsAssocies,
+  rapprochementDeLOnglet,
   refusDuRetraitDImportDit, retenusParLesVentes, type LectureDesPaiements,
 } from './associationsAssuranceMaladieVue'
 import { MOTS_DU_CABINET } from './espaceVentes'
@@ -58,8 +59,19 @@ describe('le rapprochement de l’onglet', () => {
     const { resume, lignes } = confirmationDuLot(r)
     expect(resume).toMatch(/^Associer 1 crédit du relevé à son paiement/)
     expect(lignes.map((l) => l.replace(/[\u00a0\u202f]/g, ' '))).toEqual(
-      ['Crédit du 05/03/2026 (123,45 €) ← journée comptable du 03/03/2026, organisme régime 1, caisse 691, part obligatoire, 3 factures'])
+      ['Crédit du 05/03/2026 (123,45 €) ← journée comptable du 03/03/2026, organisme CPAM (régime 01), caisse 691, part obligatoire, 3 factures'])
     expect(lignes.join(' ')).not.toContain('VIR CPAM')
+    // Relecture à l'écran du 02/12/2026 : un seul crédit « part seul », jamais « ensemble, tout ou rien ».
+    expect(resume).toMatch(/Il part seul, au clic :$/)
+    expect(resume).not.toContain('ensemble')
+  })
+
+  it('la confirmation de « Défaire » isole le paiement entre deux tirets (relecture à l’écran du 02/12/2026)', () => {
+    const r = rapprochementDeLOnglet(true, lus([ASSOCIATION]), RELEVE, SANS_OBJET, [], '2026-11-17')
+    if (r?.etat !== 'calcule') throw new Error('muet')
+    const texte = confirmationDuRetraitDAssociation(r, 'm1', ['p1']).replace(/[\u00a0\u202f]/g, ' ')
+    expect(texte).toMatch(/: le paiement — journée comptable du 03\/03\/2026, [^—]* — redevient libre et se proposera de nouveau\./)
+    expect(texte).not.toContain('VIR CPAM')
   })
 })
 

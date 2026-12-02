@@ -7,6 +7,7 @@ import {
   detailDesExercicesEnEcart, detailDesPaiementsSansCredit, nombresDesControles, phraseDuSilence, retenusDeLaChecklist,
   type ControlesCalcules, type EntreeDesControles, type LectureDesControles, type MouvementControle,
 } from './controlesAssuranceMaladie'
+import { filtreDeBanqueDuDetail } from './filtreDeBanqueDemande'
 import { genererPisteAuditCsv, type LignePisteAudit } from './pisteAudit'
 import type { AssociationDuRapprochement, PaiementDuRapprochement } from './rapprochementAssuranceMaladie'
 
@@ -259,6 +260,37 @@ describe('les mots : des dates et des montants, jamais un libellé', () => {
     }))
     expect(detailDesCreditsSansPaiement(deux)).toMatch(/^Les crédits du 04\/03\/2026 .*, 05\/03\/2026 /)
     expect(detailDesPaiementsSansCredit(deux)).toMatch(/^Les journées comptables du .*, les plus anciennes d’abord\./)
+  })
+})
+
+describe('le bouton d’un point ouvre Banque sur le filtre qui montre ses crédits (relecture à l’écran du 02/12/2026)', () => {
+  // Au banc, un crédit classé en recette sans paiement (« Rapprochés ») et un crédit associé puis ignoré (« Ignorés ») ne se
+  // voyaient pas sous « Non rapprochés », le filtre où le bouton ouvrait Banque.
+  it('le statut commun des crédits cités, sinon « Tous »', () => {
+    const classe = calcules(entree({ releve: { lignes: [mouvement({}), mouvement({ id: 'm2', date: '2026-01-10', montant: 50, statut: 'non_rapprochee', categorie_id: null })], complete: true } }))
+    expect(filtreDeBanqueDuDetail(detailDesCreditsSansPaiement(classe))).toBe('rapprochee')
+    expect(filtreDeBanqueDuDetail(detailDesCreditsHorsDesImports(classe))).toBe('non_rapprochee')
+    const melanges = calcules(entree({ releve: { lignes: [mouvement({}), mouvement({ id: 'm2', date: '2026-03-05', montant: 60, statut: 'non_rapprochee', categorie_id: null })], complete: true } }))
+    expect(filtreDeBanqueDuDetail(detailDesCreditsSansPaiement(melanges))).toBe('toutes')
+    expect(detailDesCreditsSansPaiement(melanges)).toMatch(/Dans Banque, filtre « Tous »\.$/)
+  })
+
+  it('l’association contredite d’un crédit ignoré : « Ignorés » ; l’exercice en écart, le filtre de ses crédits cités', () => {
+    const ignore = calcules(entree({
+      lu: lu({ paiements: [paiement({})], associations: [{ paiement_id: 'p1', ligne_bancaire_id: 'm1' }] }),
+      releve: { lignes: [mouvement({ statut: 'ignoree', categorie_id: null })], complete: true },
+    }))
+    expect(ignore.associationsARevoir).toHaveLength(1)
+    expect(filtreDeBanqueDuDetail(detailDesAssociationsARevoir(ignore))).toBe('ignoree')
+    const ecart = calcules(entree({ lu: lu({ paiements: [paiement({})] }), releve: { lignes: [mouvement({})], complete: true } }))
+    expect(filtreDeBanqueDuDetail(detailDesExercicesEnEcart(ecart))).toBe('rapprochee')
+  })
+
+  it('le paiement sans crédit ne nomme aucun filtre : aucun crédit à montrer', () => {
+    const autre = mouvement({ id: 'autre', libelle: 'PRLV FICTIF', montant: -10, date: '2026-03-28' })
+    const r = calcules(entree({ lu: lu({ paiements: [paiement({})] }), releve: { lignes: [autre], complete: true } }))
+    expect(detailDesPaiementsSansCredit(r)).toBeDefined()
+    expect(filtreDeBanqueDuDetail(detailDesPaiementsSansCredit(r))).toBeNull()
   })
 })
 

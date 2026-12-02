@@ -49,7 +49,7 @@ describe('les candidats d’un mouvement : le montant au centime, la journée de
     const etat = un.parMouvement.get('m')
     expect(etat?.genre === 'propose' && etat.proposition.paiementIds).toEqual(['c', 'o'])
     expect(etat?.genre === 'propose' && justificationDuCandidat(etat.proposition, un.paiementsParId)).toBe(
-      'Paiement de l’assurance maladie — journée comptable du 03/03/2026, organisme régime 1, caisse 691, part complémentaire et part obligatoire, 13 factures : même montant au centime ; crédité 1 jour après la journée comptable ; la référence du virement porte la journée comptable.')
+      'Paiement de l’assurance maladie — journée comptable du 03/03/2026, organisme CPAM (régime 01), caisse 691, part complémentaire et part obligatoire, 13 factures : même montant au centime ; crédité 1 jour après la journée comptable ; la référence du virement porte la journée comptable.')
     const deux = calcule(entree([mouvement({ id: 'mo', date: '2026-03-04', montant: 100 }), mouvement({ id: 'mc', date: '2026-03-04', montant: 23.45 })], p))
     expect([deux.parMouvement.get('mo'), deux.parMouvement.get('mc')].map((e) => e?.genre === 'propose' && e.proposition.paiementIds))
       .toEqual([['o'], ['c']])
@@ -68,7 +68,7 @@ describe('les candidats d’un mouvement : le montant au centime, la journée de
     const etat = seul.parMouvement.get('m')
     expect(etat?.genre === 'propose' && etat.proposition.paiementIds).toEqual(['c1'])
     expect(etat?.genre === 'propose' && justificationDuCandidat(etat.proposition, seul.paiementsParId)).toContain(
-      'organisme régime 1, caisse 691, organisme complémentaire 1234567890, part complémentaire, 4 factures')
+      'organisme CPAM (régime 01), caisse 691, organisme complémentaire 1234567890, part complémentaire, 4 factures')
   })
 
   it('deux parts d’organismes différents ne se somment pas ; un forfait ne se somme jamais', () => {
@@ -177,10 +177,10 @@ describe('les associations et les contrôles', () => {
     expect(r.controles.map((c) => [c.genre, c.genre === 'paiement_sans_credit' ? c.paiementId : c.mouvementId])).toEqual([
       ['paiement_sans_credit', 'p3'], ['ecart', 'ecart'], ['credit_sans_paiement', 'sans'], ['paiement_sans_credit', 'p20']])
     expect(r.controles.map((c) => controleDit(c, r.paiementsParId))).toEqual([
-      `Paiement de l’assurance maladie (journée comptable du 03/03/2026, organisme régime 1, caisse 691, part obligatoire, 3 factures, ${montantDit(9000)}) : aucun mouvement du relevé ne fait son montant (journée comptable vieille de 90 jours).`,
+      `Paiement de l’assurance maladie (journée comptable du 03/03/2026, organisme CPAM (régime 01), caisse 691, part obligatoire, 3 factures, ${montantDit(9000)}) : aucun mouvement du relevé ne fait son montant (journée comptable vieille de 90 jours).`,
       `Crédit de l’assurance maladie du 06/03/2026 (${montantDit(9900)}) : la référence du virement désigne la journée comptable du 03/03/2026, dont les paiements importés font ${montantDit(9000)} — un écart de ${montantDit(900)}.`,
       `Crédit de l’assurance maladie du 10/04/2026 (${montantDit(8000)}) : aucun paiement importé ne le justifie — aucun paiement importé de ces jours-là. S’il rembourse le praticien comme assuré, c’est un virement personnel.`,
-      `Paiement de l’assurance maladie (journée comptable du 28/05/2026, organisme régime 1, caisse 691, part obligatoire, 3 factures, ${montantDit(1234)}) : le relevé importé ne va pas encore jusqu’à la date où il devrait être crédité.`,
+      `Paiement de l’assurance maladie (journée comptable du 28/05/2026, organisme CPAM (régime 01), caisse 691, part obligatoire, 3 factures, ${montantDit(1234)}) : le relevé importé ne va pas encore jusqu’à la date où il devrait être crédité.`,
     ])
   })
 })

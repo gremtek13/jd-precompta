@@ -428,6 +428,20 @@ describe('RevisionTab — les soldes, par cycle', () => {
     expect(onNavigate).toHaveBeenCalledWith('banque')
   })
 
+  // Relecture à l'écran du 02/12/2026 : la Révision ouvrait Banque sur « Non rapprochés » quel que soit le point ; elle prend,
+  // comme la Vue d'ensemble (VUE-Q3 (A)), le filtre que le détail nomme. Données FICTIVES.
+  it('un point qui nomme un filtre de Banque y mène, filtre compris', async () => {
+    dossier2025()
+    faux.tables.lignes_bancaires = [ligne({ id: 'l1', statut: 'ignoree' })]
+    const onNavigate = vi.fn()
+    rendre({ onNavigate })
+    await screen.findByRole('button', { name: 'Ouvrir le compte 512000' })
+    const point = within(cycle('Trésorerie')).getByText(/mouvement\(s\) ignoré\(s\)/).closest('.check-ligne') as HTMLElement
+    expect(texte(point)).toContain('Dans Banque, filtre « Ignorés »')
+    fireEvent.click(within(point).getByRole('button', { name: 'Voir les mouvements ignorés' }))
+    expect(onNavigate).toHaveBeenCalledWith('banque', undefined, 'ignoree')
+  })
+
   // L'OUVERTURE QUI NE REPREND PAS LA CLÔTURE DU PRÉCÉDENT (O33-Q3) : la Vue d'ensemble la dit, la révision la range dans le cycle
   // de l'ensemble — la lecture est la même, et les soldes reportés ne sont lus qu'une fois pour les deux. 2024 est validé : un
   // apport de 1 000 € (512000 face au 108000), dont la clôture est 512000 1 000 D et 101000 1 000 C.

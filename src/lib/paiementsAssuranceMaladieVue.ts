@@ -6,6 +6,7 @@ import {
   type PaiementAgrege, type PaiementEnBase, type PartDuPaiement, type ReglageDesColonnes,
 } from './paiementsAssuranceMaladie'
 import { retraitDUnImportQuiARemplaceDit } from './remplacementDesJourneesAssuranceMaladie'
+import { codeDuRegime, regimeChoisi } from './regimesAssuranceMaladie'
 import type { ImportAssuranceMaladie, PaiementAssuranceMaladie } from './types'
 
 // LES MOTS ET LES RÈGLES DE L'ÉCRAN D'IMPORT DES PAIEMENTS DE L'ASSURANCE MALADIE (conception 53, lot NOE4 ; la lecture du
@@ -35,10 +36,15 @@ export const LIBELLES_DES_PARTS: Readonly<Record<PartDuPaiement, string>> = {
   forfait: 'Forfait',
 }
 
-/** L'organisme d'un paiement : deux codes, ou rien de dit. Jamais une personne. */
+/** L'organisme d'un paiement : deux codes, ou rien de dit. Jamais une personne. Sous la forme du facturé
+ *  (`organismeDuFactureDit`, lib/factureAssuranceMaladieVue.ts) — l'intitulé du régime de la liste fermée et son code sur deux
+ *  chiffres, la caisse sur trois —, pour que le cabinet lise le payé et le facturé du même onglet sous les mêmes mots (relecture
+ *  du 02/12/2026 : « régime 1, caisse 751 » d'un côté, « CPAM (régime 01), caisse 751 » de l'autre). */
 export function organismeDit(regime: number | null, caisse: number | null): string {
   if (regime === null && caisse === null) return 'non dit'
-  return [regime === null ? null : `régime ${regime}`, caisse === null ? null : `caisse ${caisse}`].filter(Boolean).join(', ')
+  const connu = regime === null ? null : regimeChoisi(regime)
+  const deRegime = regime === null ? null : connu ? `${connu.intitule} (régime ${codeDuRegime(connu)})` : `régime ${regime}`
+  return [deRegime, caisse === null ? null : `caisse ${String(caisse).padStart(3, '0')}`].filter(Boolean).join(', ')
 }
 
 /** L'organisme d'un paiement, son organisme complémentaire compris quand il est dit (la part complémentaire, BOR-Q5 (B)) : des
@@ -249,7 +255,9 @@ export const PRESENTATION_AU_CABINET = 'L’export des paiements du logiciel de 
 export function confirmationDuRetrait(imp: ImportAssuranceMaladie, paiements: readonly PaiementAssuranceMaladie[], espace: EspaceVentes,
   remplacesParLui: number): string {
   const siens = paiements.filter((p) => p.import_id === imp.id)
-  return `Retirer l’import des journées du ${formatDate(imp.periode_du)} au ${formatDate(imp.periode_au)} : `
+  // Une seule journée se dit au singulier (relecture à l'écran du 02/12/2026 : « des journées du 12/10/2026 au 12/10/2026 »).
+  const periode = periodeDite({ du: imp.periode_du, au: imp.periode_au })
+  return `Retirer l’import ${periode.startsWith('journée ') ? 'de la' : 'des'} ${periode} : `
     + `${pluriel(siens.length, 'paiement')}, ${montantDit(totalDesPaiements(siens))} au total, `
     + `${siens.length > 1 ? 'partent' : 'part'} avec lui. `
     + (espace === 'client'

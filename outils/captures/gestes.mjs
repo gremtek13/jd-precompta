@@ -94,16 +94,21 @@ async function devisSaisi(page, tiers) {
 // UN FICHIER DE PAIEMENTS DE L'ASSURANCE MALADIE, FICTIF (l'export CSV d'un logiciel de facturation : une ligne par facture, ni nom
 // ni numéro de patient) : trois factures, deux journées comptables ; la part obligatoire réglée colonne par colonne, rien d'avance.
 const PAIEMENTS_FICTIFS = 'Facture;Journée AMO;Montant AMO;Régime;Caisse\n1;12/10/2026;23,50;1;131\n2;12/10/2026;31,20;1;131\n3;13/10/2026;18,00;1;131\n'
-async function importerDesPaiements(page) {
+// La fenêtre d'import, le fichier choisi et ses colonnes réglées à la main : rien ne part avant le clic.
+async function fenetreDesPaiementsReglee(page, contenu) {
   await page.getByRole('button', { name: 'Importer un fichier de paiements', exact: true }).click()
   const fenetre = page.getByRole('dialog', { name: 'Importer des paiements de l’assurance maladie' })
-  await fenetre.locator('#paiements-am-fichier').setInputFiles({ name: 'paiements-fictifs.csv', mimeType: 'text/csv', buffer: Buffer.from(PAIEMENTS_FICTIFS) })
+  await fenetre.locator('#paiements-am-fichier').setInputFiles({ name: 'paiements-fictifs.csv', mimeType: 'text/csv', buffer: Buffer.from(contenu) })
   const part = fenetre.locator('fieldset', { hasText: 'Part obligatoire' })
   await part.locator('legend input[type=checkbox]').check()
   await part.getByLabel('Journée comptable').selectOption({ label: 'Journée AMO' })
   await part.getByLabel('Montant payé').selectOption({ label: 'Montant AMO' })
   await part.getByLabel('Code du régime (au choix)').selectOption({ label: 'Régime' })
   await part.getByLabel('Numéro de la caisse (au choix)').selectOption({ label: 'Caisse' })
+  return fenetre
+}
+async function importerDesPaiements(page) {
+  const fenetre = await fenetreDesPaiementsReglee(page, PAIEMENTS_FICTIFS)
   // L'aperçu : les agrégats par journée, avant tout envoi.
   await fenetre.getByText(/^2 paiements, 72,70\s€ au total/).waitFor({ timeout: 10000 })
   if ((await journal(page)).length > 0) throw new Error('l’aperçu a écrit avant le clic')
@@ -766,6 +771,58 @@ const GESTES = [
   {
     nom: 'gestes/paiements-assurance-maladie', chemin: '#/dossiers/d1/banque', ecrit: true,
     jouer: async (page) => importerDesPaiements(page),
+  },
+  // LE MÊME FICHIER, PUIS UNE JOURNÉE REMPLACÉE (NOE4R-Q2), PUIS LE RETRAIT DE L'IMPORT QUI L'A REMPLACÉE (relecture à l'écran du
+  // 02/12/2026) : le fichier identique se dit « rien de neuf », sans geste ; la journée du 12/10 aux autres chiffres se nomme, son
+  // total en base et son total après, et part en un seul appel pour un double clic ; la trace la liste ; le retrait de l'import
+  // qui a remplacé dit, au singulier, que l'ancien paiement ne reviendra pas.
+  {
+    nom: 'gestes/remplacement-assurance-maladie', chemin: '#/dossiers/d1/banque', ecrit: true,
+    jouer: async (page) => {
+      await importerDesPaiements(page)
+      let fenetre = await fenetreDesPaiementsReglee(page, PAIEMENTS_FICTIFS)
+      await fenetre.getByText('Ces paiements sont déjà tous importés : rien de neuf.').waitFor({ timeout: 10000 })
+      if (await fenetre.getByRole('button', { name: /^Importer/ }).isEnabled()) throw new Error('un fichier déjà importé offre encore l’import')
+      await fenetre.getByRole('button', { name: 'Annuler', exact: true }).click()
+      const n = (await journal(page)).length
+      fenetre = await fenetreDesPaiementsReglee(page, PAIEMENTS_FICTIFS.replace('2;12/10/2026;31,20', '2;12/10/2026;41,20'))
+      await fenetre.getByText(/^Journée comptable du 12\/10\/2026 : 54,70\s€ en base, 64,70\s€ après le remplacement — 1 paiement remplacé\.$/).waitFor({ timeout: 10000 })
+      await fenetre.getByText(/Tu peux la remplacer|Elle peut être remplacée : pour elle,/).waitFor({ timeout: 10000 })
+      if ((await journal(page)).length > n) throw new Error('l’aperçu du remplacement a écrit avant le clic')
+      await fenetre.getByRole('button', { name: /^Remplacer/ }).click()
+      await doubleClic(fenetre.getByRole('button', { name: 'Confirmer le remplacement', exact: true }))
+      await fenetre.waitFor({ state: 'detached', timeout: 10000 })
+      await uneSeuleFois(page, n, 'rpc remplacer_journees_assurance_maladie')
+      const traces = page.locator('table[aria-label="Journées remplacées"]')
+      await traces.locator('tr', { hasText: '12/10/2026' }).filter({ hasText: '64,70' }).first().waitFor({ timeout: 10000 })
+      // L'import qui a remplacé : sa période est celle de ses seuls paiements insérés (NOE4R-Q1), le 12/10.
+      const imports = page.locator('table[aria-label="Imports des paiements de l’assurance maladie"]')
+      const ligne = imports.locator('tr', { hasText: 'le 12/10/2026' }).first()
+      await ligne.getByRole('button', { name: 'Retirer', exact: true }).click()
+      await page.getByText(/Il avait remplacé 1 paiement d’un import antérieur : il ne reviendra pas .* pour le retrouver\./).first().waitFor({ timeout: 10000 })
+      const m = (await journal(page)).length
+      await doubleClic(page.getByRole('button', { name: 'Retirer cet import', exact: true }))
+      await ligne.waitFor({ state: 'detached', timeout: 10000 })
+      await uneSeuleFois(page, m, 'rpc retirer_import_assurance_maladie')
+    },
+  },
+  // LES ATTENTIONS DE NOE6 MÈNENT AU CRÉDIT QU'ELLES CITENT (relecture à l'écran du 02/12/2026) : le crédit du 22/09, classé en
+  // recette sans paiement, n'est plus « Non rapprochés » ; le bouton du point ouvre Banque sur « Rapprochés », où il se voit.
+  {
+    nom: 'gestes/attention-assurance-maladie-vers-banque', chemin: '#/dossiers/d1/banque', ecrit: true,
+    jouer: async (page) => {
+      const fiche = await ouvrirLeMouvement(page, 'VIR CPAM TIERS PAYANT SEPT')
+      const choix = fiche.getByLabel('Catégorie').first()
+      if (await choix.inputValue() === '') await choix.selectOption('c9')
+      await doubleClic(fiche.getByRole('button', { name: 'Affecter', exact: true }))
+      await pastille(fiche, 'Affecté')
+      await page.goto(`${BASE_DU_BANC}#/dossiers/d1/checklist`)
+      const point = page.locator('.check-ligne', { hasText: 'qu’aucun paiement importé ne justifie' }).first()
+      await point.getByText('Dans Banque, filtre « Rapprochés »', { exact: false }).waitFor({ timeout: 15000 })
+      await point.getByRole('button', { name: 'Voir ces crédits', exact: true }).click()
+      await page.getByRole('button', { name: 'Rapprochés', exact: true, pressed: true }).waitFor({ timeout: 10000 })
+      await page.locator('tr.clickable', { hasText: 'VIR CPAM TIERS PAYANT SEPT' }).first().waitFor({ timeout: 10000 })
+    },
   },
   {
     nom: 'gestes/association-assurance-maladie', chemin: '#/dossiers/d1/banque', ecrit: true,

@@ -5,7 +5,7 @@ import { rechercherCodeNaf } from '../lib/sirene'
 import { EXPLICATIONS_MODE, modeleDuDossier } from '../lib/engagement'
 import { lireLePlanDuDossier, type LectureDuPlan } from '../lib/planComptable'
 import { STATUTS_TVA, libelleCourtStatutTva, resumeObligations } from '../lib/statutTva'
-import type { Dossier, ExerciceValide, StatutLigneBancaire } from '../lib/types'
+import type { Dossier, ExerciceValide } from '../lib/types'
 import PiecesTab from './dossier/PiecesTab'
 import FacturesTab from './dossier/FacturesTab'
 import PacksTab from './dossier/PacksTab'
@@ -51,7 +51,7 @@ import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../
 import { DOSSIER_FERME_PAR_LE_CABINET, POUR_OUVRIR_LE_DOSSIER, ouvertureIllisible, type OuvertureLue } from '../lib/dossiersOuverts'
 import { lireLOuverture } from '../lib/dossiersOuvertsLecture'
 import type { FicheDemandee } from '../lib/ficheDemandee'
-import { filtreDemandePour, type FiltreDeBanqueDemande } from '../lib/filtreDeBanqueDemande'
+import { filtreDemandePour, type FiltreDeBanque, type FiltreDeBanqueDemande } from '../lib/filtreDeBanqueDemande'
 
 // L'onglet actif fait partie de l'URL (voir la route /dossiers/:id/:tab dans App.tsx) plutôt qu'un
 // simple état React : sans ça, ouvrir une pièce dans un nouvel onglet puis faire "retour" ramenait
@@ -190,7 +190,7 @@ function PageDuDossier() {
     if (id && !tabParam) navigate(`/dossiers/${id}/checklist`, { replace: true })
   }, [id, tabParam, navigate])
 
-  function allerA(nouvelOnglet: DossierTab, fiche?: FicheDemandee, filtre?: StatutLigneBancaire) {
+  function allerA(nouvelOnglet: DossierTab, fiche?: FicheDemandee, filtre?: FiltreDeBanque) {
     if (!id) return
     setFicheDemandee(fiche ?? null)
     setFiltreDemande(filtre ? { dossierId: id, filtre } : null)

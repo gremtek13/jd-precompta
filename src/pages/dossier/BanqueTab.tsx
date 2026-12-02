@@ -2577,6 +2577,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           <button
             key={s}
             className={`btn btn-sm ${filter === s ? 'btn-primary' : 'btn-outline'}`}
+            aria-pressed={filter === s}
             onClick={() => setFilter(s)}
           >
             {s === 'toutes' ? 'Tous' : s === 'non_rapprochee' ? 'Non rapprochés' : s === 'rapprochee' ? 'Rapprochés' : 'Ignorés'}
