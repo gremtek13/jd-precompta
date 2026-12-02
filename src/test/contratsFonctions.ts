@@ -4365,6 +4365,39 @@ const CREATE_CABINET: ContratFonction = {
         },
       },
     },
+    // LE COMPTE CRÉÉ, RETIRÉ AVEC LE CABINET (relecture adverse des seize Edge Functions, 02/12/2026) : le chef refusé par la
+    // base, la fonction retirait le cabinet et laissait le compte qu'elle venait de créer — confirmé, sous le mot de passe que
+    // le super-administrateur a choisi, rattaché à rien. Toute nouvelle tentative sous la même adresse se heurtait ensuite à
+    // « Un compte existe déjà », et la réponse disait « Cette personne appartient déjà à un cabinet » d'un compte neuf.
+    {
+      nom: 'le chef refusé par la base : le cabinet ET le compte créé sont retirés, et la réponse ne prétend rien d’autre',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: 'délai dépassé' } }) },
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: NOUVEAU_CABINET }),
+      attendu: {
+        statut: 500, refusEnFrancais: true,
+        depenses: ['écriture insert cabinets', 'comptes createUser', 'écriture insert cabinet_admins', 'comptes deleteUser', 'écriture delete cabinets'],
+        verifier: (r, m) => [
+          ...(m.comptes.some((c) => c.email === NOUVEL_EMAIL) ? ['le compte créé est resté, rattaché à rien'] : []),
+          ...(lignes(m, 'cabinets').length === 2 ? [] : ['un cabinet fantôme est resté']),
+          ...(/appartient déjà/.test(String(messageDe(r))) ? [`refus « ${String(messageDe(r)).slice(0, 120)} »`] : []),
+        ],
+      },
+    },
+    {
+      nom: 'le chef refusé, et le compte créé qui ne se retire pas : la réponse dit ce qui reste',
+      preparer: (m) => {
+        motDePasseSecret(m)
+        m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ auth: 'deleteUser', erreur: { message: 'délai dépassé', status: 504 } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: NOUVEAU_CABINET }),
+      attendu: {
+        statut: 500, refusEnFrancais: true,
+        depenses: ['écriture insert cabinets', 'comptes createUser', 'écriture insert cabinet_admins', 'comptes deleteUser', 'écriture delete cabinets'],
+        verifier: (r) => /le compte créé pour cette adresse n'a pas pu être retiré/.test(String(messageDe(r)))
+          ? [] : [`refus « ${String(messageDe(r)).slice(0, 200)} »`],
+      },
+    },
     ...corpsMalFormes('superAdmin', ['nom', 'email', 'password']),
   ],
 }
