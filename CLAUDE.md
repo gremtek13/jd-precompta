@@ -133,7 +133,7 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
     santé (la règle de la section, copiée : `sectionAssuranceMaladieCopie.test.ts`), une pièce « autre » sans tiers ni fichier,
     et la ligne d'une pièce sur un crédit sous le mouvement (PATIENT-Q3 (A), à redéployer) → « PATIENT-Q3 ET GARD-Q2 ».
   - `create-cabinet`, `delete-cabinet` (super-admin) ; `create-team-member`, `create-client-access` ; les trois retirent le compte
-    qu'elles viennent de CRÉER, jamais un compte repris, quand l'écriture qui suit est refusée (EDGE-Q3 (A), les deux dernières à redéployer).
+    qu'elles viennent de CRÉER, jamais un compte repris, quand l'écriture qui suit est refusée (EDGE-Q3 (A), déployées le 02/12/2026 au commit `bb4100e8`).
   - `extract-piece` — OCR (Textract) puis citation des champs ; réservée à un compte RATTACHÉ et à `receive-email` (clé
     secrète en `apikey`) ; le corps lu sous la borne de la lecture (10 Mio, 413), jamais en entier avant elle ; préparé, un plafond
     par compte et par jour de Paris (500, 429 `plafond`, 503 sans compteur, avant Textract ; EDGE-Q1 (A),
@@ -151,7 +151,7 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
   - `superpdp-credentials`, `superpdp-sync`, `superpdp-emit` — Super PDP ; le client « Ventes » relie et transmet, la
     réception reste au cabinet ; un identifiant de la liste qui n'est pas un entier exact s'écarte et se compte.
   - `proposer-categorie` (sur un clic, rien d'écrit ; une pièce de vente refusée en 422 avant toute dépense, le bouton absent de sa
-    fiche, PATIENT-Q1 (A), à redéployer) ; `evaluer-extraction` (harnais de MESURE, facturé dans une fenêtre
+    fiche, PATIENT-Q1 (A), déployée le 02/12/2026, v6) ; `evaluer-extraction` (harnais de MESURE, facturé dans une fenêtre
     datée seulement) ; `taux-change-bce`, réservée à un compte RATTACHÉ comme `extract-piece` (son bloc APPELANT
     recopié, ligne 23.4) → « TAUX-CHANGE-BCE CONTRÔLE SON APPELANT (LIGNE 23.4) ».
   - `banque-connexion` (Enable Banking, bac à sable) et `plateforme-agreee` (la plateforme du CLIENT : rend les
@@ -592,8 +592,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   d'une facture reprise, la pièce entière à l'écart d'alignement près (`plancher_a_l_ecart_d_alignement`, A8Q5Q3Q2-Q3) ; le
   client ne paie plus en espèces l'original d'une facture reprise, « Mes pièces » le disant avant le clic
   (`especes_du_client_hors_des_reprises`, A8Q5Q3Q2Q2-Q1, la lecture au client « Caisse » comprise) ; qui a ouvert un accès
-  client, attesté sous la session du cabinet (`auteur_des_ouvertures_d_acces`, P1TQ2-Q1 ; `create-client-access` à
-  redéployer, sa constante `OUVERTURES_ATTESTEES_EN_BASE` levée). L'onglet Accès nomme aussi, sans migration, le compte qui
+  client, attesté sous la session du cabinet (`auteur_des_ouvertures_d_acces`, P1TQ2-Q1 ; `create-client-access`
+  déployée le 02/12/2026, v22, sa constante `OUVERTURES_ATTESTEES_EN_BASE` levée). L'onglet Accès nomme aussi, sans migration, le compte qui
   a coché, décoché ou retiré (P1TQ2Q1-Q1 (A)) : l'adresse lue de `cabinet_admins` sous la session de qui regarde, sinon « Le
   cabinet » → « QUATRE MIGRATIONS EN PRODUCTION (231 À 234) », « A8Q5-Q4, A8Q5Q3Q2-Q3 ET A8Q5Q3Q2Q2-Q1 : TROIS MIGRATIONS
   PRÉPARÉES », « P1TQ2-Q1 : QUI A OUVERT UN ACCÈS CLIENT, ATTESTÉ PAR LE CABINET ». `outils/membre-d-essai/` : le membre
@@ -679,7 +679,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   avant tout dépôt, sans pdf.js (`lib/texteDUnPdf.ts`, copié), `BORDEREAUX_ECARTES_A_LA_RECEPTION` levée le 22/11/2026 après l'essai
   d'un vrai bordereau (BOR6R-Q1), la raison `bordereau` en production (249) et dite aux écrans ; `receive-email` déployée le 22/11/2026 (v26, au commit `54c3a62f`) ; reste un premier bordereau réel reçu par e-mail → « BOR6, SECONDE PARTIE », « BOR6R » ; troisième partie (27/11/2026) : une photo ou un PDF
   numérisé, reconnu par `extract-piece` sur sa lecture (bloc copié, 422 `bordereau`, rien au modèle ni rendu), le dépôt du navigateur et
-  `receive-email` lisant AVANT le stockage (`lib/lectureAuDepot.ts`) ; à redéployer → « BOR6, TROISIÈME PARTIE » (conception 59, § 17).
+  `receive-email` lisant AVANT le stockage (`lib/lectureAuDepot.ts`) ; déployées le 02/12/2026 (v54, v32) → « BOR6, TROISIÈME PARTIE » (conception 59, § 17).
   Le 27/11/2026 (BOR6T-Q1, Q2 (A)) : la fiche d'une pièce et Cotisations lisent aussi avant le stockage (`lireAvantLeStockage`) ; la consigne
   « ne se photographie pas » dite au client ; les bordereaux déjà déposés cherchés d'un clic dans la Vue d'ensemble (`lib/bordereauxDeposes.ts`, une attention, par la date de dépôt, la fiche ouverte par `lib/ficheDemandee.ts`) → « BOR6T-Q1 ET BOR6T-Q2 ».
   BOR6TQ1-Q1 (A) : « Mes pièces » porte la consigne en une ligne permanente sous la zone de dépôt, sur les seuls dossiers de santé de la société affichée (la règle de la section ; `lib/consigneDuBordereau.ts`), muette tant que rien ne la décide ; le renvoi à « Ma banque » sous le module et la case « Banque » relue (BOR6TQ1Q1-Q1) ; le refus d'un bordereau au dépôt suit la même règle (BOR6TQ1Q1-Q2, `refusDUnBordereauAuClient`) → « BOR6TQ1-Q1, FACT-Q4 ET MCBR2-Q1 ».
@@ -922,7 +922,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   titulaire donne l'accord ; le serveur importe ; étapes P8 et P9) ; la récupération automatique ou au clic (RGPD.md
   §8.8).
 - **Clés historiques de Supabase** : reste leur désactivation dans le tableau de bord, un clic du cabinet ;
-  `taux-change-bce` n'en dépend plus depuis qu'elle contrôle son appelant (ligne 23.4, à déployer).
+  `taux-change-bce` n'en dépend plus depuis qu'elle contrôle son appelant (ligne 23.4, déployée le 12/11/2026, v6).
 - **Les pièces jointes écartées** (ligne 22.7) : reste, sur les comptes réels, la décision sur les éléments de l'e-mail
   qui ne sont pas des pièces jointes — au premier client réel, la session les relève à chaque reprise pendant un mois
   (le journal ne vit qu'un jour), une table des comptes sans nom seulement s'il faut plus de recul (S229-Q3) ; « autre

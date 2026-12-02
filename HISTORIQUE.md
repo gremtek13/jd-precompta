@@ -56985,3 +56985,17 @@ Sur une copie de la réplique à 277 : application, seconde refusée ; essai 8/8
 bloc LR et ses deux mutations ; `accesAvantLesGardes` 0 faute ; `validationExercice.sql` 0 faute (le contrôle 141 compte les deux
 gardes) ; les trois contrôles simulés égaux ; le retour (à coller) rend la signature. HTTP : les deux contrats entiers sous les
 constantes levées, sept mutations des fonctions qui mordent.
+
+### 02/12/2026 — VINGT-SIX RÉPONSES DU CABINET DU 02/12/2026
+
+Confirmées le matin : EXPACD2-Q3 (A) et REVUE1-Q1 (A). Puis, toutes à la recommandation : CATDOS-Q1 (B) et CATDOS2-Q1 (A) ;
+DEMO-Q1 (A : les pièces de la démonstration sans fichier, ce qui se dit en séance), DEMO-Q2 (A : le script collé dans la seconde
+quinzaine de décembre 2026), DEMO-Q3 (A : l'accès client créé la veille par l'onglet Accès) ; EDGE-Q1 à Q3 (A) ; FACT2-Q1 à Q4
+(A) ; FEN-Q1 (A) ; GARD-Q1 et Q2 (A) ; IMPREL-Q1 et Q2 (A) ; MADELIN-Q1 et Q2 (A) ; PATIENT-Q1 à Q3 (A) ; RAPP-Q1 (A) ;
+REPET5-Q1 (A). Les fiches « FACT2-migration », « CATDOS2-migration » et « EDGE-migration » restent sans réponse : aucune de ces
+migrations ne s'applique.
+
+Déployées le 02/12/2026 par une ligne d'import au commit `bb4100e8`, vérifiées au démarrage (`allerretour.py` non rejoué) :
+`receive-email` v32, `create-cabinet` v9, `create-team-member` v14, `create-client-access` v22 (EDGE-Q3, P1TQ2-Q1),
+`proposer-categorie` v6 (PATIENT-Q1), `extract-piece` v54 (BOR6, troisième partie). Restent à redéployer après la fusion du lot :
+`agent-comptable` (PATIENT-Q3, ASSIST2-Q1), `extract-piece` (GARD-Q2), `receive-email` (PATIENT-Q2).
