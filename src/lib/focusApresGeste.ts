@@ -92,6 +92,32 @@ export function useFocusDeLaFenetre<T extends HTMLElement>(fermeture: FermetureD
   return fenetre
 }
 
+/**
+ * LE FOCUS RENDU À LA FERMETURE D'UNE FENÊTRE DONT L'OUVREUR A QUITTÉ LA PAGE (FEN2-Q1 (A) et FEN2-Q2 (A), 02/12/2026, vu au banc
+ * des fenêtres). `useFocusDeLaFenetre` rend le focus à l'élément d'avant la fenêtre ; quand celui-ci a quitté la page — la
+ * confirmation d'un remplacement ouverte depuis la fenêtre de choix, fermée avant elle ; le bouton d'un encart retiré le temps
+ * de sa relecture —, le focus retombait au document. L'écran dit ici où il revient : `ouverte` porte la clé de la fenêtre ouverte
+ * (nulle fermée), `cible` l'élément de repli pour cette clé. À la fermeture, tout de suite puis après le rendu qui suit, un focus
+ * PERDU seulement se rend à la cible ; un focus tenu (l'ouvreur retrouvé par la fenêtre elle-même) ne bouge jamais.
+ */
+export function useFocusRenduALaFermeture<K>(ouverte: K | null, cible: (cle: K) => HTMLElement | null) {
+  const avant = useRef<K | null>(ouverte)
+  const derniere = useRef(cible)
+  useEffect(() => { derniere.current = cible })
+  useEffect(() => {
+    const quittee = avant.current
+    avant.current = ouverte
+    if (quittee === null || ouverte !== null) return
+    const rendre = () => {
+      const element = derniere.current(quittee)
+      if (element && element.isConnected && focusPerdu(element.ownerDocument)) element.focus({ preventScroll: true })
+    }
+    rendre()
+    const suite = setTimeout(rendre, 0)
+    return () => clearTimeout(suite)
+  }, [ouverte])
+}
+
 /** L'élément qui tient le focus, sinon nul (le document, ou rien). */
 function elementActif(doc: Document): HTMLElement | null {
   return doc.activeElement instanceof HTMLElement && doc.activeElement !== doc.body ? doc.activeElement : null

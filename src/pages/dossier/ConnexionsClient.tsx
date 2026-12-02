@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useFocusRenduALaFermeture } from '../../lib/focusApresGeste'
 import { lireSynchronisationSuperPdp, type ConnexionPlateformeVue } from '../../lib/receptionPlateforme'
 import { pourLEspace } from '../../lib/espaceVentes'
 import { aujourdHuiAParis } from '../../lib/format'
@@ -43,6 +44,10 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
   const [superPdp, setSuperPdp] = useState<EtatSuperPdp | null>(null)
   const [ouverte, setOuverte] = useState<'plateforme' | 'superpdp' | 'adresse' | null>(null)
   const { lu: adresses, relire: relireAdresses } = useAdressesReception(dossierId)
+  // FEN2-Q2 (A) : à la fermeture d'une fenêtre, l'encart se relit et son bouton (l'ouvreur) quitte la page le temps de la
+  // lecture ; le focus revient alors au titre de l'encart, jamais au document.
+  const titre = useRef<HTMLHeadingElement | null>(null)
+  useFocusRenduALaFermeture(ouverte, () => titre.current)
 
   useEffect(() => {
     let annule = false
@@ -67,7 +72,7 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
 
   return (
     <section className="connexions-client" aria-labelledby="connexions-client-titre">
-      <h3 id="connexions-client-titre">Tes plateformes</h3>
+      <h3 id="connexions-client-titre" ref={titre} tabIndex={-1}>Tes plateformes</h3>
       <div className="plateforme-statuts">
         {connexionErreur ? (
           <p>

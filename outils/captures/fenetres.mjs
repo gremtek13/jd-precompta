@@ -10,6 +10,9 @@
 //      quand la visite a tapé dans la fenêtre, la question est attendue et acceptée ;
 //   4. Échap ferme la fenêtre et rend le focus à son OUVREUR — l'élément cliqué quand la carte est entrée dans la page (relevé par
 //      un script d'initialisation : le dernier `pointerdown` ou la dernière touche, au moment où le dialogue apparaît).
+//      Quand l'ouvreur a quitté la page (la fenêtre de choix fermée avant la confirmation d'un remplacement, le bouton d'un encart
+//      retiré le temps de sa relecture), l'écran dit où le focus revient (FEN2-Q1, FEN2-Q2, `useFocusRenduALaFermeture`) : rendu
+//      dans la page, la fenêtre est juste et se compte ; retombé au document, c'est une faute.
 // Une visite qui ne se joue pas (sa fenêtre d'avant fermée par Échap, un drapeau baissé) se compte à part, comme dans
 // debordements.mjs : ce n'est pas une faute du clavier. Les noms des fenêtres atteintes se comptent (leur nom accessible).
 //
@@ -120,6 +123,7 @@ const atteintes = new Map()
 let nonJouees = 0
 let sansFenetre = 0
 let jugees = 0
+let rendusAilleurs = 0
 for (const { dossier, onglet, chemin, nom, apres } of visites.filter((v) => v.nom.startsWith(prefixe))) {
   if (!apres) continue
   try {
@@ -179,7 +183,9 @@ for (const { dossier, onglet, chemin, nom, apres } of visites.filter((v) => v.no
   }
   if (!apresEchap.fermee) ici.push('Échap ne ferme pas la fenêtre')
   else if (ouvreurAvant === null) notees.push(`${nom} [${haut.nom}] : ouvreur non relevé (fenêtre ouverte sans clic), focus sur ${apresEchap.ou}`)
-  else if (!apresEchap.ouvreurLa) notees.push(`${nom} [${haut.nom}] : l’ouvreur ${ouvreurAvant} a quitté la page, focus sur ${apresEchap.ou}`)
+  // L'ouvreur parti de la page (FEN2-Q1, FEN2-Q2) : l'écran dit où le focus revient ; au document, c'est une faute.
+  else if (!apresEchap.ouvreurLa && apresEchap.ou === 'le document') ici.push(`l’ouvreur ${ouvreurAvant} a quitté la page, et le focus retombe au document`)
+  else if (!apresEchap.ouvreurLa) rendusAilleurs += 1
   else if (!apresEchap.surOuvreur) ici.push(`le focus ne revient pas à l’ouvreur ${ouvreurAvant} mais à ${apresEchap.ou}`)
   if (ici.length > 0) fautes.push(`${nom} [${haut.nom}] :\n   ${ici.join('\n   ')}`)
   console.log(`${nom} [${haut.nom}] : ${ici.length === 0 ? 'juste' : `${ici.length} faute(s)`}`)
@@ -188,5 +194,5 @@ await navigateur.close()
 console.log(`\n— Notées (pas des fautes) —\n${notees.join('\n') || 'aucune'}`)
 console.log(`\n— Fautes —\n${fautes.join('\n') || 'aucune'}`)
 console.log(`\nFenêtres atteintes (noms distincts) : ${atteintes.size}\n${[...atteintes.keys()].sort().map((n) => `  · ${n}`).join('\n')}`)
-console.log(`\n${fautes.length} fenêtre(s) en faute sur ${jugees} jugée(s), à ${largeur} px, passe ${passe} ; ${sansFenetre} visite(s) sans fenêtre, ${nonJouees} non jouée(s).`)
+console.log(`\n${fautes.length} fenêtre(s) en faute sur ${jugees} jugée(s), à ${largeur} px, passe ${passe} ; ${rendusAilleurs} dont l’ouvreur a quitté la page, le focus rendu dans la page ; ${sansFenetre} visite(s) sans fenêtre, ${nonJouees} non jouée(s).`)
 process.exitCode = fautes.length > 0 ? 1 : 0

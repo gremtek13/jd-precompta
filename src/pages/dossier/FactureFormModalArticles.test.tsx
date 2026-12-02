@@ -1,5 +1,5 @@
 import { CABINET_DU_DOSSIER } from '../../test/mentionsFigees'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { SANS_ACOMPTE } from '../../lib/acomptesDesFactures'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FactureFormModal from './FactureFormModal'
@@ -445,6 +445,26 @@ describe.each(['cabinet', 'client'] as const)('Un article dans la facture — un
     expect(valeursDe(0)).toEqual({ designation: 'Consultation de conseil — Séance d’une heure', quantite: '1', prix: '60', taux: '20' })
     expect(provenanceDeLaLigne(0)).toBe('CONS-01 — Consultation de conseil')
     expect(faux.rpcs).toEqual([])
+  })
+
+  // FEN2-Q1 (A) : la fenêtre de choix s'est fermée avant la confirmation (l'article cliqué a quitté la page avec elle) ; à la
+  // fermeture de la confirmation, par « Annuler » comme par « Remplacer », le focus revient au bouton qui a ouvert le choix.
+  it.each(['Annuler', 'Remplacer'])('« %s » sur la confirmation : le focus revient à « Choisir un article » de la ligne (FEN2-Q1)', async (geste) => {
+    await monter(espace)
+    await chargerLesArticles()
+    saisir(0, 'designation', 'Prestation à la main')
+    const ouvreur = boutonDeLigne('Choisir un article', 0)
+    ouvreur.focus()
+    fireEvent.click(ouvreur)
+    const fenetre = await screen.findByRole('dialog', { name: 'Choisir un article' })
+    const article = within(fenetre).getByRole('button', { name: /^Consultation de conseil/ })
+    article.focus()
+    fireEvent.click(article)
+    const confirmation = await screen.findByRole('alertdialog', { name: 'Remplacer le contenu de la ligne ?' })
+    within(confirmation).getByRole('button', { name: geste }).focus()
+    fireEvent.click(within(confirmation).getByRole('button', { name: geste }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(boutonDeLigne('Choisir un article', 0)))
   })
 
   it('une ligne qui dit déjà ce que l’article apporte : rien à confirmer', async () => {

@@ -2382,6 +2382,10 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
 /* Un nom de pays long (« Géorgie du Sud-et-les Îles Sandwich du Sud ») donnait à la liste sa largeur propre, plus large que
    le volet à 1 024 pixels : un champ ne dépasse jamais sa case. */
 .fiche-hdf .field input, .fiche-hdf .field select { min-width: 0; max-width: 100%; }
+/* Le jour et le montant d'un paiement par la caisse (ReglementParLaCaisse) : sous `min-width: 0`, les deux champs se
+   serraient à 56 pixels plutôt que de passer à la ligne, et le libellé « Jour du paiement en espèces » sortait de sa case,
+   volet de droite à 340 pixels (banc, 02/12/2026). Une base de 140 pixels : la rangée passe à la ligne avant. */
+.fiche-hdf .caisse-saisie > .field { flex: 1 1 140px; }
 .fiche-hdf-signaux { margin: 6px 0 0; padding-left: 18px; overflow-wrap: break-word; }
 .fiche-hdf-detail { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 6px 0 0; }
 .fiche-hdf-detail dt { color: var(--color-text-light); font-weight: 600; }
