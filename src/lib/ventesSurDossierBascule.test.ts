@@ -341,11 +341,12 @@ describe('les essais qui cochent « Ventes »', () => {
     // dossier voisin, chacun basculé dans la transaction annulée avant que la case ne soit cochée.
     // citationsEntreDossiers.sql (02/12/2026, CATDOS2-Q1, réplique seulement) : le client porte toutes ses cases sur `test`,
     // basculé dans la transaction annulée avant qu'elles ne soient cochées.
+    // montantsEtTauxALaValidation.sql (02/12/2026, FACT2-Q1 et Q2) : le client porte « Ventes » sur V, un dossier jetable inséré basculé.
     expect(ecrivent).toEqual([
       'acomptesDesDevis.sql', 'adresseDuClientExigee.sql', 'apercuFactureElectronique.sql', 'articles.sql', 'auteurDesConnexions.sql', 'banqueClient.sql', 'batterieEncaissements.mjs', 'caisse.sql', 'citationsEntreDossiers.sql', 'codesDesClients.sql', 'contacts.sql', 'dernierChangementDeRib.sql', 'devis.sql',
       'devisCitentUnContact.sql', 'dossiersAuRibAConfirmer.sql', 'droitsAcces.sql', 'ecrituresVentesFacturees.sql', 'encaissementsDesReprises.sql', 'envoiDesDevis.sql', 'etatFactureElectronique.sql',
       'exemplairesDesFactures.sql', 'factureInternationale.sql', 'factures.sql', 'facturesImportees.sql', 'ibanHorsDesParametres.sql', 'importContacts.sql', 'logoDesFactures.sql', 'logoDesFacturesSuppression.sql',
-      'mentionsFigees.sql', 'numerotationContinue.sql', 'objetsDAilleurs.sql', 'originalDUnImport.sql', 'originauxDesImports.sql', 'parametresFacturation.sql', 'pieceDUneFactureReprise.sql', 'piecesJointesEcartees.sql', 'relanceDesDemandesParEmail.sql', 'relancesDesFactures.sql', 'reprisesAuClient.sql', 'rls.sql',
+      'mentionsFigees.sql', 'montantsEtTauxALaValidation.sql', 'numerotationContinue.sql', 'objetsDAilleurs.sql', 'originalDUnImport.sql', 'originauxDesImports.sql', 'parametresFacturation.sql', 'pieceDUneFactureReprise.sql', 'piecesJointesEcartees.sql', 'relanceDesDemandesParEmail.sql', 'relancesDesFactures.sql', 'reprisesAuClient.sql', 'rls.sql',
       'simulationDesVentesFacturees.sql', 'traceDesDroits.sql',
       'ventesClient.sql', 'ventesFacturees.sql',
     ])

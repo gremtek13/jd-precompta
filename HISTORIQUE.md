@@ -56898,3 +56898,17 @@ d'une pièce « achat » dans `lister_pieces` (un fournisseur ; un patient si la
 porte quatre cas de plus (« autre », note d'honoraires en « achat », santé par un import, hors santé non aveugle). **GARD-Q2 (A)** :
 `lib/classificationDuDocument.ts` (marqueurs, seuil `OCCURRENCES_D_UN_RELEVE`, `classifieDocument`), copié après le bloc du titre ;
 aucun cas ne jugeait le seuil : le test de copie le juge de zéro à cinq codes, et un seuil à 2 ou 4, dans la copie ou l'original, vire au rouge.
+### 02/12/2026 — FACT2 : LES ESSAIS REPRIS POUR QUE `montants_et_taux_a_la_validation` S'APPLIQUE LE JOUR DE L'ACCORD
+
+(Agent architecte ; rien en production.) Sur une copie de la réplique à 277 : huit essais, non six, bâtissaient ce que la préparée
+refuse — `adresseDuClientExigee` (03) et `statutsFacturesRecus` (franchise et ligne à 20 %) s'ajoutent aux six nommés. Les jeux
+deviennent cohérents : un dossier en franchise qui portait une ligne taxée passe REDEVABLE (avec l'article `cgi_261_4_1` là où une
+ligne est à 0 %, A7C-Q1), l'en-tête nul de `facturesImportees` reçoit ses montants, et les catalogues attendent
+`factures_emises_figees_montants` si sa fonction est en base (`factures.sql` 105 l'écarte, comme les gardes comptées ailleurs). La
+facture `fx` d'`encaissementsFactures` (13, TVA de 21 € pour 20) naît par le chemin qui reste, la restauration du
+super-administrateur dans un dossier jetable sans série : une sauvegarde d'avant la migration se restaure telle quelle. Sans puis
+avec la migration, chaque sortie est celle d'hier sans elle ; `rls.sql` 308 invariants, 0 en faute, 184/184 (l'ancien texte, avec
+elle : 8 lignes en faute, 155 mutations) ; 45 autres essais de la facturation identiques (`notesInternes` impossible des deux
+côtés, son jeu de départ) ; le retour rend la signature. Nouvel essai
+`montantsEtTauxALaValidation.sql` (33 verdicts, EN ATTENTE sans elle) ; dix mutations de la fonction mordent — ôter une seule des
+trois comparaisons ne mord pas : la contrainte du TTC rend chacune redondante, ôter deux mord. Banc du leurre : neuf essais SÛRS.

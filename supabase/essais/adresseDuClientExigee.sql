@@ -142,7 +142,11 @@ begin
         $q$select string_agg(t.tgname::text, ',' order by t.tgname::text collate "C") from pg_trigger t
             where t.tgrelid = 'public.factures_emises'::regclass and not t.tgisinternal
               and (t.tgtype & 1) <> 0 and (t.tgtype & 2) <> 0 and (t.tgtype & 16) <> 0 and t.tgname <> '_acces_avant_les_gardes'$q$,
-        'OK', 'factures_emises_figees,factures_emises_figees_mentions,factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_numerotation,factures_emises_source_de_la_vente', null),
+        -- Avec la garde des montants et des taux (FACT2-Q1 et Q2, préparée), la sienne après lui : attendue si sa fonction est
+        -- en base, refusée sinon (montantsEtTauxALaValidation.sql la juge).
+        'OK', 'factures_emises_figees,factures_emises_figees_mentions,'
+          || case when to_regprocedure('public.garder_montants_a_la_validation()') is not null then 'factures_emises_figees_montants,' else '' end
+          || 'factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_numerotation,factures_emises_source_de_la_vente', null),
 
       -- ══ 1. Le refus ══════════
       ('10', 'controle', 'une facture à une entreprise sans adresse : refusée', 'chef',

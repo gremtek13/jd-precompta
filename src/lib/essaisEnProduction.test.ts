@@ -604,7 +604,9 @@ describe('les essais de la base, rejoués en production', () => {
     // Vingt-quatre le 29/11/2026 : `remplacementDesJourneesAssuranceMaladie` sorti (NOE4R-Q2 en production, 266, collée ; il ne
     // cherche aucun semis ni le super-utilisateur, il se joue comme un essai de la production : 35 verdicts justes sur une copie
     // de la réplique portée à 266 par le bloc du collage).
-    expect(cas.length).toBe(24)
+    // Vingt-cinq le 02/12/2026 : `montantsEtTauxALaValidation` (FACT2-Q1 et Q2, `montants_et_taux_a_la_validation`) entré dans
+    // la famille « apres », après sa migration préparée ; 33 verdicts justes sur une copie de la réplique à 277, SÛR au banc.
+    expect(cas.length).toBe(25)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

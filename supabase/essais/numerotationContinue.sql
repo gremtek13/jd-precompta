@@ -362,7 +362,11 @@ begin
                  or (p.policyname like '%\_restauration' and p.cmd = 'INSERT' and p.with_check = 'is_super_admin()'))) = 4
         and (select string_agg(t.tgname, ',' order by t.tgname collate "C") from pg_trigger t
               where t.tgrelid = 'public.factures_emises'::regclass and not t.tgisinternal and (t.tgtype & 2) = 2 and t.tgname <> '_acces_avant_les_gardes')
-            = 'factures_emises_figees,factures_emises_figees_mentions,factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_numerotation,factures_emises_source_de_la_vente'
+            -- Avec la garde des montants et des taux (FACT2-Q1 et Q2, préparée), la sienne après celle des mentions :
+            -- attendue si sa fonction est en base, refusée sinon.
+            = 'factures_emises_figees,factures_emises_figees_mentions,'
+              || case when to_regprocedure('public.garder_montants_a_la_validation()') is not null then 'factures_emises_figees_montants,' else '' end
+              || 'factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_numerotation,factures_emises_source_de_la_vente'
         and (select count(*) from pg_trigger t where not t.tgisinternal and t.tgtype = 31
                and t.tgname in ('modeles_numerotation_garde', 'continuite_des_series_garde', 'factures_emises_numerotation')) = 3
         and (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace

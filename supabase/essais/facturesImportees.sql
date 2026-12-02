@@ -72,7 +72,7 @@ declare
   -- Une facture de l'application (enregistrer_facture), à une date donnée : validée par le client « Ventes », dont la
   -- série la continue — le cabinet valide dans celle de son mandataire depuis la numérotation qui continue (A9a,
   -- préparée) —, d'où l'identité, le statut et la mention de DV, ce que la validation d'un accès « Ventes » exige.
-  valider constant text := $q$enregistrer_facture('{DV}', null, '{"tiers_nom": "Client D", "type_client": "non_assujetti", "nature_operation": "services", "date_emission": "{DATE}", "mentions_legales": "TVA non applicable, art. 293 B du CGI.", "emetteur_nom": "ESSAI FACTURES REPRISES SOCIÉTÉ DV", "emetteur_siret": "12345678200010", "emetteur_adresse": "ESSAI FACTURES REPRISES ADRESSE DV"}'::jsonb, '[{"designation": "Séance", "quantite": 1, "prix_unitaire_ht": 80, "taux_tva": 0}]'::jsonb, true)$q$;
+  valider constant text := $q$enregistrer_facture('{DV}', null, '{"tiers_nom": "Client D", "type_client": "non_assujetti", "nature_operation": "services", "date_emission": "{DATE}", "mentions_legales": "TVA non applicable, art. 293 B du CGI.", "montant_ht": 80, "montant_tva": 0, "montant_ttc": 80, "emetteur_nom": "ESSAI FACTURES REPRISES SOCIÉTÉ DV", "emetteur_siret": "12345678200010", "emetteur_adresse": "ESSAI FACTURES REPRISES ADRESSE DV"}'::jsonb, '[{"designation": "Séance", "quantite": 1, "prix_unitaire_ht": 80, "taux_tva": 0}]'::jsonb, true)$q$;
   -- Datée d'avant la facture reprise de la série (dix jours avant la reprise), et d'après (cinq jours avant) : le même mois.
   valider_avant constant text := replace(valider, '{DATE}', (reprise - 20)::text);
   valider_apres constant text := replace(valider, '{DATE}', (reprise - 5)::text);
@@ -325,11 +325,15 @@ begin
         and (select p.roles = array['authenticated']::name[] from pg_policies p
               where p.schemaname = 'public' and p.tablename = 'factures_emises' and p.policyname = 'factures_emises_all')
         -- Celle des mentions à la validation (JJ-Q4, en production depuis le 08/11/2026) entre la garde d'hier et celle des
-        -- reprises ; avec la numérotation qui continue (A9a, préparée), son déclencheur après la marque d'acompte.
+        -- reprises ; avec la numérotation qui continue (A9a, préparée), son déclencheur après la marque d'acompte ; avec
+        -- celle des montants et des taux (FACT2-Q1 et Q2, préparée, `montants_et_taux_a_la_validation`), la sienne après
+        -- celle des mentions — attendue si sa fonction est en base, refusée sinon.
         and (select string_agg(t.tgname, ',' order by t.tgname collate "C") from pg_trigger t
               where t.tgrelid = 'public.factures_emises'::regclass and not t.tgisinternal and (t.tgtype & 2) = 2 and t.tgname <> '_acces_avant_les_gardes')
-            in ('factures_emises_figees,factures_emises_figees_mentions,factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_source_de_la_vente',
-                'factures_emises_figees,factures_emises_figees_mentions,factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_numerotation,factures_emises_source_de_la_vente')
+            in (select replace(x, 'figees_mentions,', 'figees_mentions,'
+                  || case when to_regprocedure('public.garder_montants_a_la_validation()') is not null then 'factures_emises_figees_montants,' else '' end)
+                  from unnest(array['factures_emises_figees,factures_emises_figees_mentions,factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_source_de_la_vente',
+                'factures_emises_figees,factures_emises_figees_mentions,factures_emises_figees_reprises,factures_emises_marque_d_acompte,factures_emises_numerotation,factures_emises_source_de_la_vente']) x)
         and (select count(*) from pg_trigger t where not t.tgisinternal and t.tgtype = 31
                and t.tgname in ('imports_factures_garde', 'factures_importees_garde', 'factures_emises_figees_reprises', 'facture_lignes_figees_reprises')) = 4
         and (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace
