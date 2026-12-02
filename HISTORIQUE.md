@@ -57144,7 +57144,7 @@ baisse du 4e trimestre de 11,1 % sur un demi-mois de recettes. Un mois n'est plu
 contrôlé cohérent, pour chaque compte qui l'attend (`moisRecusDuReleve` : `intervallesCouverts` et `finDeCouverture` de « Mon année »,
 `compteAttenduLeMois`) ; la lecture lit les comptes et `controles_releves_bancaires` (`comptesCouverts`, illisible sinon). La base ne
 redit pas la règle (la migration ne garde que les seuils et les marques). Mots : « importé et contrôlé en entier ». Tests : le cas
-reproduit, un second compte arrêté fin octobre (puis clos), et 1 500 dossiers tirés par `tirage` contre un oracle jour par jour ; deux
+reproduit, un second compte arrêté fin octobre (puis clos), et 600 dossiers tirés par `tirage` contre un oracle jour par jour ; deux
 mutations (couverture partielle admise, un compte sur deux) mordent. `outils/demonstration/preuve.mts` passe son compte unique.
 **COTISR-Q1 (B)** : `avisDuChangementDExercice` (lib/gestesDesEcheances.ts), dit sur la ligne de l'onglet Cotisations, jamais refusé ;
 les gestes eux-mêmes restent dans l'onglet Banque, qui ne le dit pas encore.
