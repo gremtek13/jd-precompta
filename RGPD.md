@@ -910,7 +910,11 @@ lui-même) ; chez AWS (Union européenne), le texte lu d'une pièce de vente, pa
 ne couvre pas — question PATIENT-Q1 ; dans la CLÉ du fichier au stockage, qui reprend le nom du fichier déposé
 (`<dossier>/<horodatage>-<nom>`), donc dans les journaux de requêtes de Supabase et l'historique du navigateur qui ouvre son
 lien — question PATIENT-Q2 ; dans le tiers et le nom de fichier qu'une pièce « autre » ou mal classée en « achat » rend à
-l'assistant, et dans le libellé d'une écriture de crédit qui cite une telle pièce — question PATIENT-Q3.
+l'assistant, et dans le libellé d'une écriture de crédit qui cite une telle pièce — question PATIENT-Q3, tranchée (A) et écrite le
+02/12/2026 : dans un dossier de santé (la règle de la section de l'assurance maladie, des imports illisibles comptant pour la
+santé), une pièce « autre » part sans tiers ni nom de fichier, et l'écriture d'un crédit se nomme par le mouvement, quelle que
+soit la pièce citée (`agent-comptable`, à redéployer) ; reste le tiers d'une pièce « achat » dans `lister_pieces`, un fournisseur
+par sa nature, et un patient seulement si la pièce est mal classée.
 
 **Pour mémoire, si un hébergement HDS devenait un jour nécessaire** (recherché le 24/09/2026) :
 411 hébergeurs certifiés en mai 2026, liste tenue par l'Agence du Numérique en Santé ; depuis le

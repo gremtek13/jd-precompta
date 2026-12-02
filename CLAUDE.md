@@ -129,7 +129,9 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
     même passage, la ligne d'un crédit du relevé sous la date et le montant du mouvement, jamais qui a payé, et une
     ligne rattachée à rien sans libellé ; un débit garde le sien (VF9CQ1), sauf celui qui rend ou défait l'argent d'un
     client, nommé de même (VF9CQ1B) → « VF9CQ1, NI LE LIBELLÉ D'UN CRÉDIT NI CELUI D'UNE ÉCRITURE RATTACHÉE À RIEN AU
-    MODÈLE », « VF9CQ1B, LE DÉBIT QUI REND OU DÉFAIT L'ARGENT D'UN CLIENT, SOUS SA DATE ET SON MONTANT ».
+    MODÈLE », « VF9CQ1B, LE DÉBIT QUI REND OU DÉFAIT L'ARGENT D'UN CLIENT, SOUS SA DATE ET SON MONTANT » ; dans un dossier de
+    santé (la règle de la section, copiée : `sectionAssuranceMaladieCopie.test.ts`), une pièce « autre » sans tiers ni fichier,
+    et la ligne d'une pièce sur un crédit sous le mouvement (PATIENT-Q3 (A), à redéployer) → « PATIENT-Q3 ET GARD-Q2 ».
   - `create-cabinet`, `delete-cabinet` (super-admin) ; `create-team-member`, `create-client-access` ; les trois retirent le compte
     qu'elles viennent de CRÉER, jamais un compte repris, quand l'écriture qui suit est refusée (EDGE-Q3 (A), les deux dernières à redéployer).
   - `extract-piece` — OCR (Textract) puis citation des champs ; réservée à un compte RATTACHÉ et à `receive-email` (clé
@@ -1549,6 +1551,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   d'ensemble (`sansCategorieQuiCompte`, VALSEL-Q1 (A)) (`lib/validationDeLaSelection.ts`) → « RELECTURE : UNE ANNÉE DE
   PIÈCES, DU DÉPÔT À LA 2035 (MVP-D6) », « LES PIÈCES : LE DOUBLON PROBABLE, LA DATE DÉDUITE, LA VALIDATION EN LOT QUI
   DIT TOUT (PIECES-Q1, PIECES-Q2, D7) ».
+- **La classification d'un document lu** vit dans `lib/classificationDuDocument.ts`, copiée dans `extract-piece` après le titre
+  (GARD-Q2 (A), `classificationDuDocumentCopie.test.ts` ; seuil `OCCURRENCES_D_UN_RELEVE`) → « PATIENT-Q3 ET GARD-Q2 ».
 - **Une facture se reconnaît à son titre** (`lib/titreDeFacture.ts`, copié dans `extract-piece`, PIECES-Q3) : une des
   dix premières lignes qui commence par « FACTURE » ou « NOTE D'HONORAIRES », avec un montant, l'emporte sur les mots
   croisés plus loin, après le bordereau et le nom d'un compte bancaire ; Documents dit « Facture probable » par la même
