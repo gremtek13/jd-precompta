@@ -1,6 +1,7 @@
 import { CE_QUE_ETABLIT, direLaPriseEffet, direLaVerification, libelleMaille } from './adressesReceptionVue'
 import { etatDeLaFactureElectronique } from './etatFactureElectronique'
 import type { LectureDeLEtat } from './etatFactureElectroniqueLecture'
+import { scinderLeMotif, type MotifAuClient } from './motifAuClient'
 import { annuleeSurSaPlateforme } from './transmissionsFactures'
 import { compterLesPastilles, type ListesDesVentes } from './tuilesVentes'
 import type { EtatFactureElectroniqueLu, FactureEmise, StatutTva } from './types'
@@ -155,11 +156,22 @@ export function phrasesDeLAttente(attente: AttenteDeLEncart, lecture: LectureDeL
 }
 
 // ── Quand l'état ne se lit pas ───────────────────────────────────────────────────────────────────────────────────────
-/** La phrase d'une lecture qui n'est pas une valeur lue : illisible, ou refusée avec son motif. Rien d'autre ne se dit. */
-export function phraseDeLaLectureRatee(espace: EspaceEncart, lecture: Exclude<LectureDeLEtat, { etat: 'en_cours' | 'lue' }>): string {
+/**
+ * La phrase d'une lecture qui n'est pas une valeur lue : illisible, ou refusée avec son motif. Rien d'autre ne se dit. Chez le
+ * client, le motif de la base n'entre pas dans la phrase : il est rendu à part (`technique`), pour l'infobulle de l'encart et de sa
+ * ligne d'état « Lecture impossible » (PRAT2-Q3 (A), `lib/motifAuClient.ts`) ; au cabinet, la phrase le garde, comme hier.
+ */
+export function phraseDeLaLectureRatee(espace: EspaceEncart, lecture: Exclude<LectureDeLEtat, { etat: 'en_cours' | 'lue' }>): MotifAuClient {
   const de = espace === 'client' ? 'ta facture électronique' : 'la facture électronique du client'
   const suite = 'Recharger la page permet de réessayer.'
-  return lecture.etat === 'illisible'
-    ? `L’état de ${de} n’a pas pu être lu : la base a répondu sous une forme que l’écran ne sait pas lire, et rien n’en est dit. ${suite}`
-    : `L’état de ${de} n’a pas pu être lu (${lecture.motif}). ${suite}`
+  if (lecture.etat === 'illisible') {
+    return {
+      phrase: `L’état de ${de} n’a pas pu être lu : la base a répondu sous une forme que l’écran ne sait pas lire, et rien n’en est dit. ${suite}`,
+      technique: null,
+    }
+  }
+  const motif = `L’état de ${de} n’a pas pu être lu (${lecture.motif})`
+  if (espace === 'cabinet') return { phrase: `${motif}. ${suite}`, technique: null }
+  const { phrase, technique } = scinderLeMotif(motif)
+  return { phrase: `${phrase}. ${suite}`, technique }
 }

@@ -159,12 +159,24 @@ describe('une valeur illisible, un refus, une requête qui lève', () => {
     sansEtat()
   })
 
-  it('le refus de la base : son motif, aux mots du client', async () => {
-    faux.erreur = { message: 'permission denied' }
+  // PRAT2-Q3 (A), 02/12/2026 : chez le client, le message de la base n'entre pas dans la phrase — « Lecture impossible » reste, et
+  // le motif vit dans l'infobulle de la ligne d'état (la tuile du téléphone ne montre qu'elle) et de la phrase.
+  it('le refus de la base : la phrase aux mots du client, le motif en infobulle seulement', async () => {
+    faux.erreur = { message: 'permission denied for function etat_facture_electronique' }
     monterClient()
     await lire()
     sansEtat()
-    expect(texte()).toContain('L’état de ta facture électronique n’a pas pu être lu (permission denied).')
+    expect(texte()).toContain('L’état de ta facture électronique n’a pas pu être lu. Recharger la page permet de réessayer.')
+    expect(texte()).not.toContain('permission denied')
+    expect(document.querySelector('.widget-sous-titre')?.getAttribute('title')).toBe('permission denied for function etat_facture_electronique')
+    expect(document.querySelector('.encart-fe-panne')?.getAttribute('title')).toBe('permission denied for function etat_facture_electronique')
+  })
+
+  it('une valeur illisible chez le client : aucune infobulle, aucun motif inventé', async () => {
+    faux.data = { ...ETAT_FICTIF, portee: 'x' }
+    monterClient()
+    await lire()
+    expect(document.querySelector('.widget-sous-titre')?.hasAttribute('title')).toBe(false)
   })
 
   it('une requête qui lève : dite, au cabinet avec « le client »', async () => {
@@ -173,6 +185,7 @@ describe('une valeur illisible, un refus, une requête qui lève', () => {
     await lire()
     sansEtat()
     expect(texte()).toContain('L’état de la facture électronique du client n’a pas pu être lu (réseau coupé).')
+    expect(document.querySelector('.widget-sous-titre')?.hasAttribute('title')).toBe(false)
   })
 })
 

@@ -250,17 +250,23 @@ describe('ce qui attend vient des listes des pastilles, lues en entier', () => {
 describe('une lecture qui n’est pas une valeur lue', () => {
   it('illisible : la phrase le dit, et ne dit ni « active » ni « à compléter »', () => {
     for (const espace of ['client', 'cabinet'] as const) {
-      const phrase = phraseDeLaLectureRatee(espace, { etat: 'illisible' })
+      const { phrase, technique } = phraseDeLaLectureRatee(espace, { etat: 'illisible' })
+      expect(technique).toBeNull()
       expect(phrase).toContain('n’a pas pu être lu')
       expect(phrase).toContain('forme que l’écran ne sait pas lire')
       expect(phrase).not.toMatch(/active|à compléter/i)
     }
   })
 
+  // PRAT2-Q3 (A) : chez le client, le motif hors de la phrase, rendu pour l'infobulle ; au cabinet, dans la phrase comme hier.
   it('refusée : le motif, aux mots de chaque espace', () => {
-    expect(phraseDeLaLectureRatee('client', { etat: 'refusee', motif: 'permission denied' }))
-      .toBe('L’état de ta facture électronique n’a pas pu être lu (permission denied). Recharger la page permet de réessayer.')
-    expect(phraseDeLaLectureRatee('cabinet', { etat: 'refusee', motif: 'permission denied' }))
-      .toBe('L’état de la facture électronique du client n’a pas pu être lu (permission denied). Recharger la page permet de réessayer.')
+    expect(phraseDeLaLectureRatee('client', { etat: 'refusee', motif: 'permission denied' })).toEqual({
+      phrase: 'L’état de ta facture électronique n’a pas pu être lu. Recharger la page permet de réessayer.',
+      technique: 'permission denied',
+    })
+    expect(phraseDeLaLectureRatee('cabinet', { etat: 'refusee', motif: 'permission denied' })).toEqual({
+      phrase: 'L’état de la facture électronique du client n’a pas pu être lu (permission denied). Recharger la page permet de réessayer.',
+      technique: null,
+    })
   })
 })

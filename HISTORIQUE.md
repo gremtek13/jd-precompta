@@ -57245,3 +57245,14 @@ compte » 13, commune aux deux espaces). Et l'impératif : « Recharge la page �
 Le registre du cabinet est donc d'abord le TUTOIEMENT ; NEUF (le même jour) en a vouvoyé deux textes. Deux faux positifs à écarter
 d'un futur scanner : les consignes au modèle (`categorisationIa`, `extractionChamps`). → NEUF4-Q1. Ne pas refaire le relevé : le
 rejouer par un scanner seulement après la réponse.
+
+### 02/12/2026 — PRAT2 fini : les visites `client/*-fonction-refusee`, PRAT2-Q3 et le relevé des écrans du cabinet
+
+- `debordements.mjs` joue les écrans du client sous `banc-fonction-refusee=droits_sur_le_dossier` (`visiteSousFonctionRefusee`, sur le
+  modèle des `client/*-refusees`) : Ma banque, Mes ventes, Mes comptes, Mon échéancier (passe « Banque », avant le dossier basculé) ;
+  Ma caisse et Mes pièces (passe « Caisse ») ; chaque visite exige la phrase, aucun « permission denied » dans `.main`, le motif en
+  infobulle. `vitrine.mjs` nomme les deux leviers en tête. Les visites `ereporting/*` restent en fin de `VISITES`.
+- PRAT2-Q3 (A), sur la recommandation : sous `etat_facture_electronique` refusée, l'encart de l'accueil client garde « Lecture
+  impossible », le motif en `title` de cette ligne (`Widget`, `infobulleDuSousTitre`) et de la phrase, jamais dedans
+  (`phraseDeLaLectureRatee` rend `{ phrase, technique }` par `scinderLeMotif`) ; au cabinet, la phrase d'hier ; visite au banc.
+- Relevé sans changement : neuf lectures de la base, côté cabinet, rendent le message brut à la place de la phrase (PRAT3-Q1).

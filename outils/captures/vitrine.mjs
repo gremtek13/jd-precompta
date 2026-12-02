@@ -12,7 +12,9 @@
 // gestes.mjs pose) : `insert`, `update`, `upsert` et `delete` s'appliquent alors aux lignes servies, le temps de la page, et
 // les fonctions d'écriture du parcours imitent leur effet (`rpcDesGestes`) ; `banc-ecritures-refus` en rend certaines en
 // erreur. Sous `banc-charge` (que charge.mjs pose), un dossier `d-charge` de plus, à la taille d'une année réelle de praticien
-// (chargeDuBanc.ts), et toute lecture rendue par pages de 1 000 lignes au plus, comme PostgREST. Le banc n'est pas la base : ni RLS,
+// (chargeDuBanc.ts), et toute lecture rendue par pages de 1 000 lignes au plus, comme PostgREST. Sous `banc-fonction-refusee=<nom|*>`
+// (des noms séparés par des virgules, `*` pour toutes), une fonction SQL rend le refus de la base (42501) ; sous `banc-fonction-lente`
+// (même forme), sa réponse arrive après quatre secondes ; `window.__fonctionsDuBanc` journalise les fonctions appelées (PRAT2). Le banc n'est pas la base : ni RLS,
 // ni contrainte, ni refus. `BANC_PORT=5200` sert et visite un second banc à côté
 // du premier (une autre copie de travail) ; vitrine.mjs reste sur 5199.
 //

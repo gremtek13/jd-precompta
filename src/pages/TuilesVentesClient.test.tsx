@@ -455,11 +455,14 @@ describe('l’accueil monte l’encart « Facture électronique » avec les tuil
     expect(valeurDe('À déclarer').valeur).toBe(2)
   })
 
-  it('un état refusé : son motif, et les tuiles se comptent', async () => {
+  // PRAT2-Q3 (A), 02/12/2026 : le motif en infobulle de « Lecture impossible », jamais dans la phrase du praticien.
+  it('un état refusé : son motif en infobulle, et les tuiles se comptent', async () => {
     faux.refusEtat = 'permission denied'
     monterAccueil()
-    await screen.findByText('Lecture impossible')
-    expect(encart()?.textContent).toContain('L’état de ta facture électronique n’a pas pu être lu (permission denied).')
+    const etat = await screen.findByText('Lecture impossible')
+    expect(etat.getAttribute('title')).toBe('permission denied')
+    expect(encart()?.textContent).toContain('L’état de ta facture électronique n’a pas pu être lu. Recharger la page permet de réessayer.')
+    expect(encart()?.textContent).not.toContain('permission denied')
     expect(valeurDe('À encaisser').valeur).toBe(2)
   })
 
