@@ -57232,3 +57232,16 @@ cabinet » (le chef seul) : les huit modules ouverts ou fermés, ce que chacun o
 - FEN1-Q1 (A), sur la recommandation, en autonomie : `useSaisieModifiee` oublie son départ quand la saisie cesse d'être prête ;
   Échap ne questionne plus dans la plateforme du client ni l'adresse de réception sans valeur changée depuis le formulaire prêt,
   pré-remplissage tardif compris ; le prévisionnel l'était déjà, son test le garde.
+### 02/12/2026 — NEUF-Q4 : LE VOUVOIEMENT DU CABINET, RELEVÉ, PAS IMPOSÉ
+
+(Agent dev ; aucun code changé.) Le scanner demandé (vouvoiement des écrans du cabinet) n'est pas écrit : le relevé le contredit.
+Relevé par le compilateur TypeScript sur tout `src/` hors tests (littéraux de chaîne, gabarits et texte JSX ; « tu, ta, ton, tes, te,
+toi, t' » en mots entiers) : 998 occurrences dans 161 fichiers — 216 dans les écrans client par nature (`Client*`, tuiles et accueil),
+104 dans les écrans des ventes partagés (branche client), 19 dans les deux sections de l'assurance maladie (partagées, SANS branche :
+le cabinet y est tutoyé), 8 dans la connexion commune (`Login`, `NouveauMotDePasse`, `App`), 39 dans les écrans du cabinet seul
+(Révision, Inventaire, Checklist, fiches d'un solde, d'un cycle, d'un mouvement, Balance, Sauvegarde…), 612 dans 95 modules de `lib`
+dont au moins 60 au cabinet (`droitsAcces` ≈ 35 pour l'onglet Accès, `creationDesComptes` 11, `dossiersOuverts` 4, « Sécurité du
+compte » 13, commune aux deux espaces). Et l'impératif : « Recharge la page » 117 fois dans les écrans du cabinet, « Rechargez » 8.
+Le registre du cabinet est donc d'abord le TUTOIEMENT ; NEUF (le même jour) en a vouvoyé deux textes. Deux faux positifs à écarter
+d'un futur scanner : les consignes au modèle (`categorisationIa`, `extractionChamps`). → NEUF4-Q1. Ne pas refaire le relevé : le
+rejouer par un scanner seulement après la réponse.
