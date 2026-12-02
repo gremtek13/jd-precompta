@@ -57435,3 +57435,14 @@ bordereaux de télétransmission FICTIFS (un lot par journée, créé trois jour
 `src/test/bordereauFictif.ts` (la page réelle du 18/11/2026, rien de deviné) ; BOR1 les lit, BOR2 en rend 4 331,90 € facturés, le
 dû égal au payé ; BOR6 les refuserait au dépôt. Écrits par script.mts à chaque génération, ou seuls par `lancer.mjs bordereaux` ;
 le banc joue l'import (étape 2.3, 0 faute à 1 440, 1 024 et 390 px) et ne dépose plus que les six `facture-*.pdf` en 1.5.
+### 02/12/2026 — FEN3-Q2 (A) : LE RÈGLEMENT GROUPÉ DU BANC, ET LE DÉLAI GLOBAL D'UN GESTE
+
+- (Agent dev, sur la recommandation, sans migration ni `src/`.) La faute de `gestes/reglement-groupe`, connue depuis VENTE2, était
+  celle du GESTE, pas de l'écran : la fiche du mouvement porte bien « Pièce 1 » et « Pièce 2 », mais le libellé de leurs options
+  vient de `formatMoney`, dont l'espace avant « € » est insécable (U+00A0) ; le geste l'écrivait d'une espace ordinaire, et
+  `selectOption({ label })`, qui compare au caractère près, attendait l'option jusqu'au délai en ne nommant que le sélecteur. Les deux
+  libellés portent désormais ` `. À 390 px, rejoué seul sur un banc moins chargé, l'ancien geste expirait en 36 s : le blocage
+  constaté plus tôt le même jour ne s'est pas reproduit, sa cause n'est pas établie.
+- Chaque geste a un délai GLOBAL (`GESTES_DELAI_S`, 180 s par défaut) sur le jeu, les relevés et les mesures : au-delà, une faute nommée,
+  le contexte fermé sans l'attendre (15 s au plus), l'écho de l'arrêt non compté, et la passe continue — éprouvé à 5 s sur 27 gestes.
+  `GESTES_SAUF` est retiré. Passes entières : 79 gestes à 1 440 px et à 390 px, 0 faute, 13 remarques chacune.
