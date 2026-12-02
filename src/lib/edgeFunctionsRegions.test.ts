@@ -1,6 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
+// LIMITE ADMISE (GARD-Q1 (A), décision du cabinet du 02/12/2026). Ce scanner lit le TEXTE de la source, jamais ce
+// qu'elle calcule : une région composée de morceaux (`'us-' + 'east-1'`, `` `${zone}-1` ``, un tableau joint)
+// lui échappe. Le contrôle des gardiens du 02/12/2026 a planté ces évasions et les a vues passer ; le cabinet admet la
+// limite plutôt qu'un évaluateur d'expressions. Ce qui la couvre : la relecture d'une demande de fusion. Un vert ici
+// ne prouve que l'absence de la forme écrite en clair.
+
 // Où partent les données quand elles quittent Supabase.
 //
 // Pourquoi ce test existe, et pourquoi il vit ici plutôt que dans une note : le contenu INTÉGRAL de

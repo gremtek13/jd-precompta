@@ -3,6 +3,12 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
 
+// LIMITE ADMISE (GARD-Q1 (A), décision du cabinet du 02/12/2026). Ce scanner lit le TEXTE de la source, jamais ce
+// qu'elle calcule : un nom de variable ou une clé composés de morceaux (`Deno.env.get('SUPABASE_' + 'ANON_KEY')`, un gabarit)
+// lui échappe. Le contrôle des gardiens du 02/12/2026 a planté ces évasions et les a vues passer ; le cabinet admet la
+// limite plutôt qu'un évaluateur d'expressions. Ce qui la couvre : la relecture d'une demande de fusion. Un vert ici
+// ne prouve que l'absence de la forme écrite en clair.
+
 // LES CLÉS D'API DE SUPABASE : les nouvelles partout, les historiques nulle part.
 //
 // Pourquoi ce test existe. Les clés historiques du projet — `anon` pour le navigateur, `service_role`
