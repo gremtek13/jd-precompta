@@ -5,6 +5,7 @@ import type { DossierTab } from './ongletsDossier'
 import { effetDesEcartsDeclares, type Concordance2035 } from './concordance2035'
 import { partCsgNonDeductible, type Declaration2035 } from './declaration2035'
 import { carburantSousLeBareme, casesNegatives, doublonFraisVehicules, incoherencesDesCases, valeursDesCases } from './cases2035'
+import { depassementDesFacultatives, messageDuDepassementDesFacultatives } from './plafondDesFacultatives'
 import type { DoublonDeTexte } from './doublonsTexte'
 import type { Emprunt } from './emprunts'
 import {
@@ -1007,6 +1008,16 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
       id: 'cases-dont-incoherentes', nb: incoherencesDesCases(valeursDesCases(d.declaration, saisies2035).valeurs).length, cible: 'cloture',
       message: "case(s) « dont » supérieure(s) à leur case porteuse — le plus souvent un remboursement de cotisations classé en charge : le saisir en échéance négative dans l'onglet Cotisations avant la validation (carte « Cases « dont » incohérentes » ci-dessus).",
     })
+    // LES COTISATIONS FACULTATIVES AU-DELÀ DES PLAFONDS DE L'ARTICLE 154 BIS, II DU CGI (MADELIN-Q2 (A), 02/12/2026 ;
+    // lib/plafondDesFacultatives.ts) : BZ + BU comparés à la somme des trois plafonds, sur le bénéfice d'avant elles. Une
+    // attention, jamais un refus — les revenus exonérés qui relèvent le plafond ne sont pas connus ici ; muette sans PASS connu.
+    const facultatives = depassementDesFacultatives(d.annee, valeursDesCases(d.declaration, saisies2035).valeurs)
+    if (facultatives !== null) {
+      prealables.push({
+        id: 'cotisations-facultatives-au-dela-du-plafond', nb: null, cible: 'cloture', bloquant: false,
+        message: messageDuDepassementDesFacultatives(facultatives),
+      })
+    }
     // Le barème kilométrique et les frais au réel du véhicule dans la même case BJ : la même dépense deux fois.
     bloque({
       id: 'frais-vehicule-en-double', nb: doublonFraisVehicules(d.declaration)?.postes.length ?? 0, cible: 'cloture',

@@ -1325,6 +1325,45 @@ describe('prealablesDeValidation — la 2035 que la validation figerait', () => 
     })
   })
 
+  // MADELIN-Q2 (A) : BZ + BU au-delà de la somme des trois plafonds de l'art. 154 bis, II se disent avant le clic, sans retenir la
+  // validation. L'exercice 2025 (PASS 47 100 €), un seul contrat Madelin et rien d'autre : le bénéfice d'avant lui est nul
+  // (CP − CR + BZ = 0), et la somme des trois planchers fait le plafond — 4 710 + 3 297 + 1 177,50 = 9 184,50 €.
+  describe('les cotisations facultatives au-delà des plafonds de l’article 154 bis, II', () => {
+    const MADELIN: Categorie = { ...ACHATS, id: 'c-madelin', code: 'madelin', libelle: 'Contrat Madelin', poste_2035: 'Cotisations facultatives Madelin' }
+    const ID = 'cotisations-facultatives-au-dela-du-plafond'
+    function avecUnContrat(montant: number): DonneesDeValidation {
+      const d = donnees({
+        piecesValidees: [piece('p-mad', { categorie_id: 'c-madelin', montant_ttc: montant })],
+        categories: [ACHATS, MADELIN], lignes: [ligne('l-mad', { piece_id: 'p-mad', montant: -montant })],
+      })
+      const declaration = calculerDeclaration2035(
+        d.annee, [...d.piecesValidees], [...d.categories], [], cotisationsComptees(d.cotisations, d.lignes, 'tresorerie'), [],
+        d.assujettiTva, paiementsDesPieces(d.lignes, d.reglements, [], []), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'),
+        { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES,
+      )
+      return { ...d, declaration }
+    }
+
+    it('à la somme des plafonds, rien ; au-delà, une attention qui nomme les montants, sans retenir la validation', () => {
+      expect(donnees().annee).toBe(2025)
+      expect(ids(avecUnContrat(9184.50))).not.toContain(ID)
+      const d = avecUnContrat(10_000)
+      const p = prealable(d, ID)
+      expect(p).toMatchObject({ nb: null, bloquant: false, cible: 'cloture' })
+      const message = p!.message.replace(/\s/g, ' ')
+      for (const montant of ['10 000,00 €', '9 184,50 €', '815,50 €', '47 100,00 €']) expect(message).toContain(montant)
+      expect(message).toContain('À vérifier')
+      // L'état de la validation est celui de la même donnée au plafond.
+      expect(prealablesDeValidation(d).prealables.filter((x) => x.bloquant).map((x) => x.id))
+        .toEqual(prealablesDeValidation(avecUnContrat(9184.50)).prealables.filter((x) => x.bloquant).map((x) => x.id))
+    })
+
+    it('se tait sans 2035 (engagement)', () => {
+      const engagement: ModeleComptable = { mode: 'engagement', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }
+      expect(ids({ ...avecUnContrat(10_000), modele: engagement, declaration: null, concordance: null })).not.toContain(ID)
+    })
+  })
+
   it('avertit d’une CSG-CRDS non saisie, sans refuser — et seulement sur l’exercice où l’échéance compte', () => {
     const p = prealable(donnees({ cotisations: [echeance('ck', '2025-03-05', 900)] }), 'csg-non-saisie')
     expect(p?.bloquant).toBe(false)
