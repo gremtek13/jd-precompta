@@ -8,7 +8,7 @@ import {
   rupturesPisteAudit,
   type RegistreAudit,
 } from './pisteAudit'
-import { CHAMPS_BNC_NON_EXPORTES, genererFec } from './fec'
+import { CHAMPS_BNC_NON_EXPORTES, genererFec, referenceDUnePiece } from './fec'
 import type { LettrageDeLigne } from './lettrage'
 import { COMPTE_BANQUE } from './comptes'
 import { analyserEcritures } from './ecritures'
@@ -170,14 +170,14 @@ describe('pisteAudit — la chaîne complète, dans les deux sens', () => {
   it("remonte de l'écriture au justificatif puis à l'opération réelle", () => {
     const lignes = pisteAudit(
       [ecriture({ compte: COMPTE_BANQUE, piece_id: 'p1', ligne_bancaire_id: 'l1', sens: 'credit' })],
-      [piece('p1', { tiers: 'Transmedical', storage_hash: 'abc123', montant_ttc: 100 })],
+      [piece('p1', { tiers: 'Transmedical', storage_hash: 'abc123'.padEnd(64, '0'), montant_ttc: 100 })],
       [ligneBancaire()],
       [], SANS_REGISTRE,
     )
     expect(lignes).toHaveLength(1)
     expect(lignes[0]).toMatchObject({
       compte: COMPTE_BANQUE, debit: 0, credit: 100,
-      pieceTiers: 'Transmedical', pieceMontantTtc: 100, pieceEmpreinte: 'abc123',
+      pieceTiers: 'Transmedical', pieceMontantTtc: 100, pieceEmpreinte: 'abc123'.padEnd(64, '0'),
       mouvementDate: '2026-03-12', mouvementLibelle: 'PRLV SEPA TRANSMEDICAL', mouvementMontant: -100,
       manque: [],
     })
@@ -282,6 +282,22 @@ describe('pisteAudit — la chaîne complète, dans les deux sens', () => {
     const lignes = pisteAudit([ecriture({ piece_id: 'p1' })], [piece('p1', { storage_hash: null })], [], [], SANS_REGISTRE)
     expect(lignes[0].pieceEmpreinte).toBeNull()
     expect(lignes[0].pieceFichier).toBe('Pièce déposée le 10/03/2026, sans empreinte')
+  })
+
+  it('ne donne pour empreinte que ce qui en a la forme : la colonne SHA-256 et les huit caractères du FEC (EXPDEMO, 02/12/2026)', () => {
+    // Relevé sur le dossier de démonstration : `storage_hash` y vaut « demonstration-000000000021 ». Le FEC ne la lit pas comme
+    // une empreinte (`referenceDUnePiece` : « AAAAMMJJ-<identifiant> ») ; la piste disait « empreinte demonstr » et l'imprimait
+    // dans la colonne « Empreinte SHA-256 » — la piste et le FEC ne désignaient plus la pièce par les mêmes huit caractères.
+    const fausse = piece('p1', { storage_hash: 'demonstration-000000000021' })
+    const lignes = pisteAudit([ecriture({ piece_id: 'p1' })], [fausse], [], [], SANS_REGISTRE)
+    expect(lignes[0].pieceEmpreinte).toBeNull()
+    expect(lignes[0].pieceFichier).toBe('Pièce déposée le 10/03/2026, sans empreinte')
+    expect(designationDUnePiece(fausse)).toBe('Pièce déposée le 10/03/2026, sans empreinte')
+    // Une empreinte entière reste la sienne ; ses huit premiers caractères sont ceux de la PieceRef.
+    const vraie = piece('p2', { storage_hash: 'ABCDEF01'.repeat(8) })
+    const l2 = pisteAudit([ecriture({ piece_id: 'p2' })], [vraie], [], [], SANS_REGISTRE)
+    expect(l2[0].pieceEmpreinte).toBe('ABCDEF01'.repeat(8))
+    expect(l2[0].pieceFichier).toBe(`Pièce déposée le 10/03/2026, empreinte ${referenceDUnePiece(vraie).slice(-8)}`)
   })
 })
 

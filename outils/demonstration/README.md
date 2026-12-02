@@ -58,6 +58,12 @@ node outils/demonstration/lancer.mjs preuve "postgresql://postgres@localhost/mer
 colonnes figées et son export ACD, l'écran de Clôture de 2026, l'alerte, les fichiers relus par les modules d'import, la
 sauvegarde du dossier, sa suppression et sa restauration par un super-administrateur.
 
+**Ce qu'un expert-comptable ouvrira** (02/12/2026) : sur la copie où la preuve a collé le script, `node outils/fec/lancer.mjs
+demonstration "<adresse>" <dossier hors du dépôt>` écrit, par les fonctions des écrans, le FEC 2025 (18 et 22 champs), le FEC 2026
+en cours, l'export ACD et son archive, la piste d'audit et le PDF de la 2035 ; `node outils/fec/controleur.mjs fec|acd|confronter …`
+les juge sans aucune fonction de l'application (article A47 A-1, Windows-1252, archive, 2035 et relevé du 31/12). Le FEC s'appelle
+`A_COMPLETERFEC20251231.txt` tant que le dossier n'a pas de SIRET (EXPDEMO-Q1).
+
 ## Le fichier de sauvegarde (16/11/2026)
 
 Un dossier **fictif** complet — un infirmier libéral, BNC en trésorerie, exonéré de TVA, l'année 2025 entière et 2026
