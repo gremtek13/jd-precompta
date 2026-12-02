@@ -282,8 +282,8 @@ seule sur 264 (sa garde exige le corps que 262 a posé, `a7ebd230…`) : son ess
    13, 16 et 17 ensemble (INV8) ; 18 et 19 hors de REPET-Q3. **20 en dernier**, après le MVP (SEC2-Q1).
 4. **e7a** rebasée à son collage (REPET-Q1 (B)), après le MVP.
 
-**Les cinq préparées du 02/12/2026** entrent au tableau (`outils/preparees/tableau.json`), sans « Après » sauf 23 (après 22), statut
-« à répéter » ; l'ordre de la chaîne devient 5 à 19, 21, 22, 23, 25, 24, puis 20 :
+**Les six préparées du 02/12/2026** entrent au tableau (`outils/preparees/tableau.json`), sans « Après » sauf 23 (après 22), statut
+« à répéter » ; l'ordre de la chaîne devient 5 à 19, 21, 22, 23, 25, 24, 26, puis 20 :
 
 | Ordre | Préparée | Fichier |
 | --- | --- | --- |
@@ -292,6 +292,7 @@ seule sur 264 (sa garde exige le corps que 262 a posé, `a7ebd230…`) : son ess
 | 23 | CATDOS2 | `20261202140000_citations_entre_dossiers` (après 22) |
 | 25 | EDGE | `20261202150000_lectures_directes_et_receptions_reservees` |
 | 24 | FACT3 | `20261202160000_signe_et_chronologie_a_la_validation` |
+| 26 | NEUF1 | `20261202170000_logos_des_cabinets_sans_listage` (à coller ; avant 20) |
 
 Ce qu'était l'ordre à 261 : 19 ter d'abord (262), puis les trois de 19 ter a à c (dont 263 et 264), puis 19 quater — les deux
 premiers pas sont faits ; 19 ter a avant 6 et 7 aussi (la réponse à une demande, le paiement déclaré et la pièce vue ne
