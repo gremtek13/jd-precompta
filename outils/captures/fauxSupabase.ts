@@ -22,6 +22,7 @@ import { calculerCa3, type DonneesTva } from '../../src/lib/declarationTva'
 import { lignesPourPiece, piecesAComptabiliser } from '../../src/lib/ecritures'
 import type { ModeleComptable } from '../../src/lib/engagement'
 import { CHAMPS_BNC_NON_EXPORTES, numeroterFec } from '../../src/lib/fec'
+import { COLONNE_DE_VERSION, TABLES_A_VERSION_TENUE } from '../../src/lib/versionTenueParLaBase'
 import { ecritureDuForfait } from '../../src/lib/forfaitKilometrique'
 import { aPayerDe, declarationDeLaCa3, ecritureDeLaLiquidation, ecritureDuPaiementTva } from '../../src/lib/liquidationTva'
 import { calculerTotaux } from '../../src/lib/montantsFacture'
@@ -145,6 +146,10 @@ const dossiers: Ligne[] = [
 ].map(([id, nom, siret, code_naf, libelle_naf]) => ({
   id, nom, siret, code_naf, libelle_naf, cabinet_id: 'cab1', contact_nom: null, contact_email: null,
   notes: null, archive: false, created_at: '2026-01-05T09:00:00Z', code_email: id,
+  // La version du dossier, tenue par la base depuis VERS-Q1 (en production le 30/11/2026) : les gestes d'un champ sur `dossiers`
+  // la retiennent (VERS-Q2) et lèvent sans elle (« la colonne updated_at n'est pas dans la lecture »). Le banc ne la servait pas,
+  // et `gestes/statut-de-tva` échouait sans rien écrire (relecture du 02/12/2026).
+  updated_at: '2026-01-05T09:00:00Z',
   // Le statut de TVA fait foi et le booléen en est déduit (ligne 28.5) : la migration a rendu redevable
   // tout dossier assujetti, et laissé les autres à préciser. Le cabinet infirmier a depuis reçu le sien —
   // exonéré, ses soins (art. 261, 4, 1°) —, Marc Petit est en franchise en base, les autres restent à préciser.
@@ -3134,8 +3139,11 @@ function appliquerEcriture(table: string, op: OperationDuBanc, filtres: readonly
       }
     }
   } else if (op.genre === 'update') {
+    // Sur une table dont la base tient la version (VERS-Q1), son déclencheur la renouvelle à chaque mise à jour : la ligne relue
+    // porte la nouvelle, que l'écran garde pour son geste suivant.
+    const tenue = (TABLES_A_VERSION_TENUE as readonly string[]).includes(table)
     for (const i of retenus) {
-      base[i] = { ...base[i], ...(op.valeurs as Ligne) }
+      base[i] = { ...base[i], ...(op.valeurs as Ligne), ...(tenue ? { [COLONNE_DE_VERSION]: new Date().toISOString() } : {}) }
       ecrites.push(base[i])
     }
   } else {

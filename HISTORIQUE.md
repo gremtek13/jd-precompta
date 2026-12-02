@@ -57069,3 +57069,17 @@ identiques sans et avec elle ; le banc, seule (n° 24) puis en chaîne après la
 faute, 184/184, la signature rendue. Cinq essais qui comptent les déclencheurs de `factures_emises` l'attendent sous condition.
 Reprise au-dessus de CATDOS3 et EDGE : ces essais attendent ensemble sa garde et celle de la facture d'origine (CATDOS2), justes dans
 les états {rien}, {24}, {22+23}, {21+22+23+24} ; la chaîne entière (…23, 25, 24, 20) juste, `rls.sql` 361 · 1752 · 0 · 228/228.
+### 02/12/2026 — PRAT-Q1 À Q3, LES GESTES DES FACTURES LUES EN PARTIE ET LE BANC DU STATUT DE TVA
+
+(Agent dev, sur la recommandation, en autonomie : PRAT-Q1 à Q3 sont posées au cabinet, recommandation (A) ; aucune migration.) PRAT-Q1 :
+au client, le motif de la base sort des phrases pour l'infobulle — les six bandeaux et la phrase des relances de « Mes ventes ›
+Factures » (`technique={espace === 'cabinet'}`, rien ne change au cabinet), la retenue d'une lecture illisible de la validation dans la
+fenêtre de la facture (`retenueIllisible(null)`, `motifDeLaRetenue`), la caisse de « Mes pièces » (`CaisseDeMesPieces` muette porte son
+motif à part) ; un test par écran lit le texte sans infobulle. En le testant, un défaut : sous une lecture partielle ou refusée de
+`factures_emises`, « + Nouvelle facture », « Supprimer », « Avoir », « Transmettre », « Encaissements », « Envoyer par e-mail » restaient
+offerts et un brouillon s'ouvrait en saisie ; corrigé dans les deux espaces (`gestesOfferts`, « Aperçu » seul), quatre cas rouges avant.
+PRAT-Q2 : les points de « Ce qu'il reste à envoyer » écrits une fois (`pointsAEnvoyer`, `comptesDesPoints`) ; une liste lue en partie
+dit « lecture incomplète, recharge la page », hors de l'anneau, sans « Envoyer ». PRAT-Q3 : `useAvantDeQuitter` (`beforeunload`) tant
+qu'une ligne du mois de « Ma caisse » est tapée, rien de stocké. `gestes/statut-de-tva` : le BANC avait dérivé — ses dossiers n'avaient
+pas `updated_at`, que VERS-Q2 retient (l'écriture levait avant de partir) ; le faux le sert et le renouvelle sur les cinq tables de
+VERS-Q1. Reste au client le motif dans la retenue de l'avoir d'une facture reprise et celui du logo de l'aperçu.
