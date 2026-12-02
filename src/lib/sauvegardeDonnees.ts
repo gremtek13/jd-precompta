@@ -432,6 +432,23 @@ async function ecrireParLots(table: string, lignes: Ligne[]): Promise<void> {
   }
 }
 
+/**
+ * Le dossier que le manifeste nomme est-il le seul que le contenu porte ? (SAUV2, relecture adverse du 02/12/2026.)
+ * L'empreinte du fichier ne couvre que le contenu : un manifeste qui nomme un autre dossier passerait la lecture, puis la
+ * restauration jugerait « déjà là » le dossier du manifeste, écrirait celui du contenu, et, sur un arrêt après sa création,
+ * ne reconnaîtrait pas le dossier à moitié écrit (`dossierCree`) — l'écran n'en proposerait pas le retrait (RESTAU-Q2), et
+ * la vérification relirait le dossier du manifeste. Vide quand tout concorde.
+ */
+export function refusDuDossierDuManifeste(dossierId: string, contenu: Record<string, Record<string, unknown>[]>): string[] {
+  const dossiers = Array.isArray(contenu.dossiers) ? contenu.dossiers : []
+  if (dossiers.length === 1 && String(dossiers[0].id) === dossierId) return []
+  const portes = dossiers.map((d) => `« ${String(d.id)} »`).join(', ') || 'aucun'
+  return [
+    `La sauvegarde ne porte pas le seul dossier que son manifeste nomme (« ${dossierId} ») : son contenu en porte ${portes}. `
+      + 'Le fichier a été modifié ou mal écrit ; il ne se restaure pas.',
+  ]
+}
+
 // Remet une sauvegarde en base.
 //
 // Tout ce qui peut être refusé l'est AVANT la première écriture, et c'est le cœur du dessin. Une
@@ -460,6 +477,8 @@ export async function restaurerSauvegarde(
         'Elle contient peut-être des tables que cette version ne saurait pas réinsérer.',
     )
   }
+
+  refus.push(...refusDuDossierDuManifeste(manifeste.dossierId, contenu))
 
   const plan = planReinsertion(contenu)
   for (const table of plan.tablesIgnorees) {
