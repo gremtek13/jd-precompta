@@ -169,6 +169,37 @@ describe('deposerFichier — les bornes du seau', () => {
   })
 })
 
+// LA RELECTURE ADVERSE DE L'ENTRÉE DES DONNÉES (02/12/2026). Un fichier de zéro octet (un téléchargement raté, une photo
+// que le téléphone n'a pas fini d'écrire) partait au stockage et devenait une pièce « déposée » sans justificatif, quand la
+// réception par e-mail l'écarte (`vide`, ligne 22.91). Et un fichier que le navigateur ne sait plus lire (un fichier d'un
+// service en ligne qui ne se télécharge pas, un fichier changé depuis le choix : `NotReadableError`) faisait LEVER le dépôt
+// au lieu de rendre son erreur : « Mes pièces » perdait alors le bilan de tout le lot (`Promise.all`), et la ligne « en cours »
+// du fichier restait affichée.
+describe('deposerFichier — un fichier vide, un fichier illisible', () => {
+  it('refuse un fichier de zéro octet, sans rien envoyer', async () => {
+    const lot = new Set<string>()
+    const issue = await deposerFichier('d1', new File([], 'facture.pdf', { type: 'application/pdf' }), lot)
+    expect(issue.statut).toBe('erreur')
+    expect(issue.statut === 'erreur' && issue.message).toMatch(/vide/)
+    expect(journal).toEqual([])
+    expect(lot.size).toBe(0)
+  })
+
+  it('rend une erreur, sans lever, quand le fichier ne se lit plus', async () => {
+    const illisible = new File(['contenu'], 'facture.pdf', { type: 'application/pdf' })
+    const refus = () => Promise.reject(new DOMException('The requested file could not be read', 'NotReadableError'))
+    Object.defineProperty(illisible, 'arrayBuffer', { value: refus })
+    Object.defineProperty(illisible, 'text', { value: refus })
+    Object.defineProperty(illisible, 'slice', { value: () => ({ arrayBuffer: refus }) })
+    const lot = new Set<string>()
+    const issue = await deposerFichier('d1', illisible, lot)
+    expect(issue.statut).toBe('erreur')
+    expect(issue.statut === 'erreur' && issue.message).toMatch(/lu/)
+    expect(journal).toEqual([])
+    expect(lot.size).toBe(0)
+  })
+})
+
 // UNE PHOTO D'UN BORDEREAU DE TÉLÉTRANSMISSION (BOR6, troisième partie, 27/11/2026) : seule la lecture d'extract-piece la
 // reconnaît (422, `bordereau`) ; lue AVANT l'envoi, elle ne part pas au stockage, et le refus est dit au client.
 describe('deposerFichier — un bordereau reconnu à la lecture', () => {

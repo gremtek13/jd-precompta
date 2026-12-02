@@ -156,7 +156,10 @@ export const TYPES_DES_LOGOS = TYPES_ADMIS['cabinet-logos']
 /** Ce qu'un seau refuse, et pourquoi. */
 export interface RefusDuDepot {
   /** `bordereau` : un PDF qui a la forme d'un bordereau de télétransmission (BOR6), refusé quels que soient son type et son poids. */
-  raison: 'format' | 'taille' | 'bordereau'
+  // `vide` : un fichier de zéro octet (relecture adverse de l'entrée des données, 02/12/2026), refusé comme la réception
+  // par e-mail l'écarte (ligne 22.91) — une pièce sans contenu ne justifie rien.
+  // `illisible` : un fichier que le navigateur n'a pas pu lire (même relecture).
+  raison: 'format' | 'taille' | 'bordereau' | 'vide' | 'illisible'
   /** La phrase, sans majuscule ni point final : l'écran la place après le nom du fichier, ou après un deux-points. */
   message: string
   /** Ce que pèse le fichier, en octets. */
@@ -275,10 +278,26 @@ async function premiersOctets(fichier: Blob): Promise<Uint8Array> {
  * receive-email). Son type est décidé par `typeDUnePiece`, sa taille bornée par `TAILLE_MAX_PIECE`.
  */
 export async function preparerPiece(fichier: File): Promise<IssueDuDepot> {
-  const type = typeDUnePiece(fichier.name, await premiersOctets(fichier))
+  // UN FICHIER QUE LE NAVIGATEUR NE SAIT PLUS LIRE (relecture adverse de l'entrée des données, 02/12/2026) : un fichier d'un
+  // service en ligne qui ne se télécharge pas, un fichier changé ou retiré depuis son choix (`NotReadableError`). Ses lectures
+  // (les premiers octets, puis le texte d'un PDF) LEVAIENT : le dépôt du client rejetait au lieu de rendre son erreur, et
+  // « Mes pièces », qui attend tout le lot par un `Promise.all`, perdait le bilan des autres fichiers et laissait celui-ci
+  // « en cours ». Un refus, dit, et rien n'est envoyé.
+  const illisible = (): IssueDuDepot => ({ refus: { raison: 'illisible', taille: fichier.size, message: MESSAGE_D_UN_FICHIER_ILLISIBLE } })
+  const debut = await premiersOctets(fichier).catch(() => null)
+  if (debut === null) return illisible()
+  const type = typeDUnePiece(fichier.name, debut)
   if (type === null) return { refus: refusDeFormat(genreDuSeau('pieces'), fichier.size) }
-  return sansBordereau(borner(genreDuSeau('pieces'), fichier, type), fichier)
+  // Zéro octet : un téléchargement raté, une photo que le téléphone n'a pas fini d'écrire. Déposé, il devenait une pièce
+  // « reçue » qu'aucun fichier ne justifie ; la réception par e-mail l'écarte déjà (`vide`, ligne 22.91). Refusé avant tout
+  // envoi, après le format (qui se juge le premier, comme avant la taille), avec la consigne de la réception : vérifier le
+  // fichier avant de le renvoyer.
+  if (fichier.size === 0) return { refus: { raison: 'vide', taille: 0, message: 'il est vide (0 octet) : vérifie le fichier avant de le renvoyer' } }
+  return sansBordereau(borner(genreDuSeau('pieces'), fichier, type), fichier).catch(illisible)
 }
+
+/** Le refus d'un fichier que le navigateur n'a pas pu lire : sans majuscule ni point final, comme les autres. */
+export const MESSAGE_D_UN_FICHIER_ILLISIBLE = 'il n’a pas pu être lu sur cet appareil : rouvre-le ou enregistre-le de nouveau, puis renvoie-le'
 
 const PROCES_VERBAL: Genre = {
   borne: TAILLE_MAX_PIECE,
@@ -441,8 +460,12 @@ export function bilanDesRefus(seau: Seau, refus: readonly RefusDuDepot[]): strin
   const formats = refus.filter((r) => r.raison === 'format').length
   const lourds = refus.filter((r) => r.raison === 'taille')
   const bordereaux = refus.filter((r) => r.raison === 'bordereau').length
+  const vides = refus.filter((r) => r.raison === 'vide').length
   const parts: string[] = []
   if (formats > 0) parts.push(`${formats} au format non pris en charge`)
+  if (vides > 0) parts.push(`${vides} vide(s), de zéro octet`)
+  const illisibles = refus.filter((r) => r.raison === 'illisible').length
+  if (illisibles > 0) parts.push(`${illisibles} que le navigateur n’a pas pu lire`)
   if (bordereaux > 0) parts.push(`${bordereaux} à la forme d’un bordereau de télétransmission (ses totaux s’importent dans la banque, section « Facturé à l’assurance maladie »)`)
   if (lourds.length > 0) {
     const dits = poidsFaceALaBorne(lourds.map((r) => r.taille), TAILLE_MAX[seau])
