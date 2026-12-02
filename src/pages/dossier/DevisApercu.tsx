@@ -26,7 +26,12 @@ export default function DevisApercu({ espace, apercu, avis, onClose }: Props) {
   // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts). Son nom
   // reste « Aperçu du devis » (`aria-label`) : le titre imprimé (« DEVIS … ») ne dit pas qu'il s'agit d'un aperçu, et il manque à un
   // devis illisible.
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: false,
+    saisieModifiee: null,
+  })
   const dire = (texte: string) => pourLEspace(espace, texte)
   if (apercu.etat === 'illisible') {
     return (

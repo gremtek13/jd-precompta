@@ -1,3 +1,4 @@
+import { useFocusDeLaFenetre } from '../lib/focusApresGeste'
 import { useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
@@ -392,6 +393,12 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
   // La case « en-tête » : nulle, elle suit la forme de la première ligne (`aLaFormeDUnEnTete`) ; cochée ou décochée, le choix.
   const [enTeteChoisi, setEnTeteChoisi] = useState<boolean | null>(null)
   const [reglage, setReglage] = useState<ReglageRetenu | null>(null)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: occupe,
+    saisieModifiee: fichier !== null ? 'le fichier lu, pas encore importé' : null,
+  })
   // La confirmation, retenue avec la signature de ce qu'elle a nommé : un aperçu qui change ensuite (une relecture après un
   // refus, NOE4R-Q2) la fait tomber, et rien ne part sur des chiffres que la confirmation n'a pas dits.
   const [aConfirmer, setAConfirmer] = useState<string | null>(null)
@@ -489,7 +496,7 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
 
   return (
     <div style={overlayStyle}>
-      <div
+      <div ref={fenetre}
         className="card" role="dialog" aria-modal="true" aria-labelledby="paiements-am-import-titre"
         style={{ width: 'min(860px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}
       >

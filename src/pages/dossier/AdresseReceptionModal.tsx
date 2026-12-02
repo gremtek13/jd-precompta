@@ -1,3 +1,5 @@
+import type { FermetureDeLaFenetre } from '../../lib/clavierDesFenetres'
+import CarteDeFenetre from '../../components/CarteDeFenetre'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { aujourdHuiAParis } from '../../lib/format'
@@ -58,6 +60,12 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
   const [erreur, setErreur] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const declarationEnCours = useRef(false)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1) : l'habillage les porte, la fenêtre dit sa fermeture.
+  const fermeture: FermetureDeLaFenetre = {
+    fermer: onClose,
+    enCours: occupe,
+    saisieModifiee: formulaire !== null ? "l'adresse en cours de déclaration" : null,
+  }
 
   useEffect(() => {
     if (espace !== 'cabinet') return
@@ -94,7 +102,7 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
   // Rien ne se dit avant le retour des lectures : ni adresse, ni vide, ni geste.
   if (lu === null) {
     return (
-      <Habillage titre={titre}>
+      <Habillage titre={titre} fermeture={fermeture}>
         <p className="muted">Chargement…</p>
         <div style={rangeeStyle}><button type="button" className="btn btn-outline" onClick={onClose}>Fermer</button></div>
       </Habillage>
@@ -149,7 +157,7 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
     }
 
     return (
-      <Habillage titre={titre}>
+      <Habillage titre={titre} fermeture={fermeture}>
         <h3 style={{ margin: '0 0 8px', fontSize: '1rem' }}>{remplace ? 'Déclarer une nouvelle adresse' : 'Déclarer l’adresse'}</h3>
         {remplace && (
           <p className="muted" style={{ marginTop: 0 }}>
@@ -255,7 +263,7 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
 
   // ── La fenêtre ───────────────────────────────────────────────────────────────────────────────────────────────────────
   return (
-    <Habillage titre={titre}>
+    <Habillage titre={titre} fermeture={fermeture}>
       <p className="muted" style={{ marginTop: -8 }}>
         {client
           ? 'L’adresse à laquelle ta société reçoit ses factures électroniques : son identifiant d’adressage dans l’annuaire, sa '
@@ -378,14 +386,14 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
 // couvrait le bas d'une carte de 92 % — les boutons de la dernière rangée passaient dessous, vus au banc à 390 pixels.
 // L'enveloppe de la fenêtre. Définie ICI, hors du rendu de la fenêtre : définie dedans, elle serait un composant NOUVEAU à chaque
 // rendu, et chaque frappe démonterait les champs du formulaire (le focus se perdrait à chaque lettre).
-function Habillage({ titre, children }: { titre: string; children: ReactNode }) {
+function Habillage({ titre, fermeture, children }: { titre: string; fermeture: FermetureDeLaFenetre; children: ReactNode }) {
   return (
     <div style={overlayStyle}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="adresse-reception-titre"
+      <CarteDeFenetre fermeture={fermeture} className="card" role="dialog" aria-modal="true" aria-labelledby="adresse-reception-titre"
         style={{ width: 'min(720px, 95vw)', maxHeight: '80vh', overflowY: 'auto' }}>
         <h2 id="adresse-reception-titre" style={{ marginTop: 0 }}>{titre}</h2>
         {children}
-      </div>
+      </CarteDeFenetre>
     </div>
   )
 }

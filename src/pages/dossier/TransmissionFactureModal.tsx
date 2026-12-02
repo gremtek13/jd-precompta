@@ -56,8 +56,6 @@ const COLONNES_TRANSMISSION = 'id, dossier_id, facture_id, canal, hote, flux_id,
 // assemblée par `donneesDeLaFacture`) ; elles le refont de leur côté, sur la facture relue en base. Et rien n'est
 // proposé tant qu'on ne SAIT pas si elle est déjà partie : ses transmissions lues en entier, sinon aucun bouton.
 export default function TransmissionFactureModal(props: Props) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const { dossierId, espace, facture, statutTva, articleExoneration, numeroTvaAttribue, onClose, onUpdated } = props
   const acces = props.espace === 'cabinet' ? props.acces : ACCES_SANS_OBJET
   const dire = (texte: string) => pourLEspace(espace, texte)
@@ -91,6 +89,12 @@ export default function TransmissionFactureModal(props: Props) {
   // CETTE facture (lib/acompteDeLaFactureLecture.ts) ; le drapeau baissé, sans lecture, `SANS_ACOMPTE_CII` comme hier.
   const [acompteLu, setAcompteLu] = useState<LectureAcompte | null>(null)
   const [enCours, setEnCours] = useState<string | null>(null)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: enCours != null,
+    saisieModifiee: null,
+  })
   const [erreur, setErreur] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 

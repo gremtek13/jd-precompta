@@ -1,3 +1,4 @@
+import { useFocusDeLaFenetre } from '../lib/focusApresGeste'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { estOuvert } from '../lib/modulesDuCabinet'
@@ -579,6 +580,12 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
   // Le verrou se relâche dans le `finally` sans attendre la relecture de la liste : le formulaire se referme sur un succès, et la
   // liste relue (`onCreated`) est celle du tableau de bord derrière lui, pas la sienne.
   const creationEnCours = useRef(false)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: saving,
+    saisieModifiee: nom !== '' || siret !== '' || contactNom !== '' || contactEmail !== '' ? 'le dossier en cours de saisie' : null,
+  })
   // Le modèle de plan du cabinet (ligne 43, PC5), sous le drapeau de sa migration : lu à l'ouverture, pour DIRE avant le
   // clic ce que « Créer » en fera — l'appliquer s'il règle au moins un rôle, sinon rien. Lu en partie ou refusé, le
   // dossier se crée sans lui, et la fenêtre l'a dit ; tant qu'il n'est pas revenu, « Créer » attend.
@@ -667,8 +674,8 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(420px, 92vw)' }}>
-        <h2 style={{ marginTop: 0 }}>Nouveau dossier</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-nouveau-dossier" style={{ width: 'min(420px, 92vw)' }}>
+        <h2 id="fenetre-nouveau-dossier" style={{ marginTop: 0 }}>Nouveau dossier</h2>
         <form onSubmit={handleSubmit}>
           <div className="field">
             <label htmlFor="nom">Nom du client</label>

@@ -1,3 +1,4 @@
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
 import { messageErreur } from '../../lib/messageErreur'
 import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
@@ -73,6 +74,12 @@ export default function ContactsImportModal({ dossierId, espace, articleExonerat
   const [correspondance, setCorrespondance] = useState<Correspondance | null>(null)
   // Le dernier choix de fichier : la lecture d'un fichier remplacé depuis ne s'inscrit pas.
   const dernierChoix = useRef(0)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: occupe,
+    saisieModifiee: fichier !== null ? 'le fichier lu, pas encore importé' : null,
+  })
 
   async function choisir(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]
@@ -153,7 +160,7 @@ export default function ContactsImportModal({ dossierId, espace, articleExonerat
 
   return (
     <div style={overlayStyle}>
-      <div
+      <div ref={fenetre}
         className="card" role="dialog" aria-modal="true" aria-labelledby="contacts-import-titre"
         style={{ width: 'min(860px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}
       >

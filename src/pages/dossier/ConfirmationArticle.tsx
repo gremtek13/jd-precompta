@@ -1,3 +1,4 @@
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import type { CSSProperties, ReactNode } from 'react'
 
 // UNE CONFIRMATION DANS LE FORMULAIRE D'UNE FACTURE (espace client, étape A2b) : remplacer une ligne déjà saisie par un article,
@@ -20,9 +21,15 @@ export default function ConfirmationArticle({ titre, children, boutonLabel, occu
   onConfirmer: () => void
   onAnnuler: () => void
 }) {
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onAnnuler,
+    enCours: occupe,
+    saisieModifiee: null,
+  })
   return (
     <div style={overlayStyle}>
-      <div className="card" role="alertdialog" aria-modal="true" aria-labelledby="article-confirmation-titre" style={{ width: 'min(480px, 92vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+      <div ref={fenetre} className="card" role="alertdialog" aria-modal="true" aria-labelledby="article-confirmation-titre" style={{ width: 'min(480px, 92vw)', maxHeight: '92vh', overflowY: 'auto' }}>
         <h2 id="article-confirmation-titre" style={{ marginTop: 0 }}>{titre}</h2>
         {children}
         {refus && <p className="error-text">{refus}</p>}

@@ -1,3 +1,5 @@
+import { saisieDiffere } from '../../lib/clavierDesFenetres'
+import CarteDeFenetre from '../../components/CarteDeFenetre'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { formatDate } from '../../lib/format'
 import { nomDansUnRefus } from '../../lib/articles'
@@ -208,7 +210,7 @@ export default function FichesLieesSection({ dossierId, contacts, complete, occu
         const confirmation = fenetre.fiche == null && nomChoisi != null ? confirmationDeLaLiaison(nomChoisi, fenetre.saisie) : null
         return (
           <div style={overlayStyle}>
-            <div className="card" role="dialog" aria-modal="true" aria-labelledby="fiche-liee-titre" style={{ width: 'min(560px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+            <CarteDeFenetre fermeture={{ fermer: () => basculerFenetre(null), enCours: occupe, saisieModifiee: saisieDiffere(fenetre.saisie, saisieInitialeDeFicheLiee(fenetre.fiche)) ? 'la fiche en cours de saisie' : null }} className="card" role="dialog" aria-modal="true" aria-labelledby="fiche-liee-titre" style={{ width: 'min(560px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
               <h2 id="fiche-liee-titre" style={{ marginTop: 0 }}>
                 {fenetre.fiche == null ? 'Relier un dossier client' : `Modifier la fiche de « ${nomDansUnRefus(identite?.nom ?? '')} »`}
               </h2>
@@ -270,7 +272,7 @@ export default function FichesLieesSection({ dossierId, contacts, complete, occu
                     </button>
                   )}
               </div>
-            </div>
+            </CarteDeFenetre>
           </div>
         )
       })()}

@@ -1,3 +1,4 @@
+import CarteDeFenetre from '../components/CarteDeFenetre'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import DeuxFacteursDesComptes from '../components/DeuxFacteursDesComptes'
 import { supabase } from '../lib/supabase'
@@ -283,8 +284,8 @@ export default function EquipePage() {
 
       {ajout && (
         <div style={overlayStyle}>
-          <div className="card" style={{ width: 'min(420px, 92vw)' }}>
-            <h2 style={{ marginTop: 0 }}>Ajouter un membre de l'équipe</h2>
+          <CarteDeFenetre fermeture={{ fermer: () => setAjout(false), enCours: enregistrement || aConfirmer !== null, saisieModifiee: email !== '' || password !== '' ? 'le membre en cours de saisie' : null }} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-membre-equipe" style={{ width: 'min(420px, 92vw)' }}>
+            <h2 id="fenetre-membre-equipe" style={{ marginTop: 0 }}>Ajouter un membre de l'équipe</h2>
             <form onSubmit={ajouterMembre}>
               <div className="field">
                 <label htmlFor="eq-email">Email</label>
@@ -316,7 +317,7 @@ export default function EquipePage() {
                 </button>
               </div>
             </form>
-          </div>
+          </CarteDeFenetre>
         </div>
       )}
 
@@ -341,8 +342,8 @@ export default function EquipePage() {
 
       {gestionDossiersDe && (
         <div style={overlayStyle}>
-          <div className="card" style={{ width: 'min(420px, 92vw)', maxHeight: '80vh', overflowY: 'auto' }}>
-            <h2 style={{ marginTop: 0 }}>Dossiers assignés à {gestionDossiersDe.email}</h2>
+          <CarteDeFenetre fermeture={{ fermer: () => setGestionDossiersDe(null), enCours: false, saisieModifiee: null }} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-dossiers-assignes" style={{ width: 'min(420px, 92vw)', maxHeight: '80vh', overflowY: 'auto' }}>
+            <h2 id="fenetre-dossiers-assignes" style={{ marginTop: 0 }}>Dossiers assignés à {gestionDossiersDe.email}</h2>
             {dossiers.length === 0 ? (
               <p className="muted">Aucun dossier dans ce cabinet.</p>
             ) : (
@@ -365,7 +366,7 @@ export default function EquipePage() {
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
               <button type="button" className="btn btn-primary" onClick={() => setGestionDossiersDe(null)}>Terminé</button>
             </div>
-          </div>
+          </CarteDeFenetre>
         </div>
       )}
     </>

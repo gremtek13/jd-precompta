@@ -1,3 +1,4 @@
+import { useFocusDeLaFenetre } from '../lib/focusApresGeste'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
@@ -295,6 +296,12 @@ function FenetreDImport({ espace, occupe, erreur, onImporter, onClose }: {
   const [choix, setChoix] = useState<ChoixRetenus | null>(null)
   const [aConfirmer, setAConfirmer] = useState(false)
   const dernierChoix = useRef(0)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: occupe,
+    saisieModifiee: envoi !== null ? 'les bordereaux lus, pas encore importés' : null,
+  })
 
   async function choisir(e: ChangeEvent<HTMLInputElement>) {
     const choisis = Array.from(e.target.files ?? [])
@@ -349,7 +356,7 @@ function FenetreDImport({ espace, occupe, erreur, onImporter, onClose }: {
 
   return (
     <div style={overlayStyle}>
-      <div
+      <div ref={fenetre}
         className="card" role="dialog" aria-modal="true" aria-labelledby="facture-am-import-titre"
         style={{ width: 'min(860px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}
       >

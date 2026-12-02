@@ -1,3 +1,5 @@
+import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { formatMoney } from '../../lib/format'
 import { LIBELLE_NOTES_DEVIS, LIBELLE_NOTES_DEVIS_CLIENT } from '../../lib/droitsAcces'
@@ -71,6 +73,13 @@ export default function DevisSaisieModal(props: Props) {
   const [lectureContacts, setLectureContacts] = useState<LectureContacts | null>(null)
   const [choixOuvert, setChoixOuvert] = useState(false)
   const [remplacement, setRemplacement] = useState<Remplacement | null>(null)
+  const devisAChange = useSaisieModifiee({ saisie, lignes }, true)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: props.onClose,
+    enCours: occupe,
+    saisieModifiee: devisAChange ? 'le devis en cours de saisie' : null,
+  })
 
   useEffect(() => {
     if (!DEVIS_CITENT_UN_CONTACT) return
@@ -134,7 +143,7 @@ export default function DevisSaisieModal(props: Props) {
 
   return (
     <div style={overlayStyle}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="devis-titre" style={{ width: 'min(860px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="devis-titre" style={{ width: 'min(860px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
         <h2 id="devis-titre" style={{ marginTop: 0 }}>{cible.nouveau ? 'Nouveau devis' : 'Modifier le brouillon de devis'}</h2>
 
         <div className="field">

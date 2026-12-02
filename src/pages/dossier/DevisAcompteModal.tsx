@@ -1,3 +1,5 @@
+import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useState, type CSSProperties } from 'react'
 import { formatDate, formatMoney } from '../../lib/format'
 import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
@@ -35,10 +37,17 @@ export default function DevisAcompteModal(props: Props) {
   const [saisie, setSaisie] = useState<SaisieAcompte>({ mode: 'pourcentage', montant: '', dateVersement: '' })
   const jugement = jugerLAcompte({ dossierId, devis, etat, mode, saisie, aujourdHui })
   const nAcomptes = etat.acomptesValides.length
+  const acompteAChange = useSaisieModifiee(saisie, true)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: props.onClose,
+    enCours: occupe,
+    saisieModifiee: acompteAChange ? "l'acompte en cours de saisie" : null,
+  })
 
   return (
     <div style={overlayStyle}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="devis-acompte-titre" style={{ width: 'min(600px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="devis-acompte-titre" style={{ width: 'min(600px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
         <h2 id="devis-acompte-titre" style={{ marginTop: 0 }}>Acompte sur le devis {devis.numero}</h2>
         <p className="muted" style={{ marginTop: 0 }}>
           <span className="nom-fichier">{devis.tiers_nom}</span> — {formatMoney(devis.montant_ttc)} TTC, accepté

@@ -1,3 +1,5 @@
+import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useState, type CSSProperties } from 'react'
 import { formatDate, formatMoney } from '../../lib/format'
 import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
@@ -29,12 +31,19 @@ export default function DevisEmailModal(props: Props) {
   const dire = (texte: string) => pourLEspace(espace, texte)
   const [destinataire, setDestinataire] = useState(devis.tiers_email ?? '')
   const [message, setMessage] = useState('')
+  const messageAChange = useSaisieModifiee({ destinataire, message }, true)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: props.onClose,
+    enCours: occupe,
+    saisieModifiee: messageAChange ? 'le message en cours de saisie' : null,
+  })
   const refus = refusDeLEnvoiDuDevis(dossierId, devis, destinataire)
   const avis = avisDeLEnvoiDuDevis(devis, etat)
 
   return (
     <div style={overlayStyle}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="devis-email-titre" style={{ width: 'min(520px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="devis-email-titre" style={{ width: 'min(520px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
         <h2 id="devis-email-titre" style={{ marginTop: 0 }}>Envoyer le devis {devis.numero} par e-mail</h2>
         <p className="muted" style={{ marginTop: 0 }}>
           <span className="nom-fichier">{devis.tiers_nom}</span> — {formatMoney(devis.montant_ttc)} TTC, daté du {formatDate(devis.date_emission)},

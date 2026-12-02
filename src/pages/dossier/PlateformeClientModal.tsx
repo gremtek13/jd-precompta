@@ -78,8 +78,6 @@ type Props = QuiRegarde & {
 }
 
 export default function PlateformeClientModal(props: Props) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const commencerCharger = useDerniereLecture()
   const { dossierId, onClose, espace } = props
   const auCabinet = props.espace === 'cabinet'
@@ -111,6 +109,12 @@ export default function PlateformeClientModal(props: Props) {
   const [erreur, setErreur] = useState<string | null>(null)
   const [occupe, setOccupe] = useState(false)
   const actionEnCours = useRef(false)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: occupe,
+    saisieModifiee: formulaire ? 'la connexion en cours de saisie' : null,
+  })
 
   async function charger(): Promise<void> {
     const courante = commencerCharger()

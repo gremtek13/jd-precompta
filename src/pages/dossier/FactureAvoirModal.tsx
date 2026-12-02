@@ -1,3 +1,4 @@
+import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { supabase } from '../../lib/supabase'
 import { avoirQuiPart, calculerLigne, calculerTotaux, creerAvoir, lignesSaisies, refusAvoir } from '../../lib/factures'
@@ -89,8 +90,6 @@ type Props = QuiCree & {
 // creerAvoir) : sommer tous les montant_ttc d'un dossier/année annule alors automatiquement l'effet de
 // l'avoir sur le total, sans cas particulier à coder ailleurs (FactureApercu, un futur export...).
 export default function FactureAvoirModal(props: Props) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const { dossierId, espace, factureOrigine, credite, facturesDeLaSerie, modelesDeNumerotation, reglageDesVentes, acompte, onClose, onCreated } = props
   // Le jour de PARIS, celui que la base juge (rang 17) : le jour local d'un navigateur en avance sur Paris serait « à venir ».
   const [dateEmission, setDateEmission] = useState(aujourdHuiAParis())
@@ -104,6 +103,13 @@ export default function FactureAvoirModal(props: Props) {
   // voudrait dire « il n'y a rien à créditer » — voir l'effet ci-dessous.
   const [lignesIllisibles, setLignesIllisibles] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const avoirAChange = useSaisieModifiee({ dateEmission, motif, mentionsLegales, lignes }, !chargement && lignesIllisibles === null)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: saving,
+    saisieModifiee: avoirAChange ? "l'avoir en cours de saisie" : null,
+  })
   const [error, setError] = useState<string | null>(null)
 
   // UNE LECTURE REFUSÉE NE DOIT PAS PASSER POUR « RIEN À CRÉDITER ».

@@ -1,3 +1,4 @@
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useState, type CSSProperties } from 'react'
 import BarreRecherche from '../../components/BarreRecherche'
 import { libelleUnite, nomDansUnRefus } from '../../lib/articles'
@@ -21,12 +22,18 @@ interface Props {
 
 export default function ArticleChoixModal({ espace, articles, onChoisir, onClose }: Props) {
   const [recherche, setRecherche] = useState('')
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: false,
+    saisieModifiee: null,
+  })
   const enCours = articlesAChoisir(articles, '')
   const affiches = articlesAChoisir(articles, recherche)
 
   return (
     <div style={overlayStyle}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="article-choix-titre" style={{ width: 'min(560px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="article-choix-titre" style={{ width: 'min(560px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
         <h2 id="article-choix-titre" style={{ marginTop: 0 }}>Choisir un article</h2>
         <p className="muted" style={{ marginTop: 0 }}>
           {espace === 'client'

@@ -1,3 +1,4 @@
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useState, type CSSProperties } from 'react'
 import { DELAI_CONTACT_MAX_JOURS, TYPES_CLIENT_CONTACT, type ContactPourSiret } from '../../lib/contacts'
 import {
@@ -59,6 +60,12 @@ export default function ContactSaisieModal({ dossierId, espace, articleExonerati
   // Un refus dit dès l'ouverture d'un contact neuf, c'est « le nom est à renseigner » avant d'avoir tapé un mot : discret tant
   // que rien n'a bougé, d'alerte ensuite.
   const touchee = saisieContactTouchee(depart, saisie)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: occupe,
+    saisieModifiee: touchee ? 'le client en cours de saisie' : null,
+  })
   const client = espace === 'client'
   // Sans type choisi, rien n'est encore fermé : SIREN et SIRET s'ouvrent (comme `saisieQuiPart`), le reste attend le type.
   const type = saisie.typeClient
@@ -68,7 +75,7 @@ export default function ContactSaisieModal({ dossierId, espace, articleExonerati
 
   return (
     <div style={overlayStyle}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby="contact-titre" style={{ width: 'min(620px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="contact-titre" style={{ width: 'min(620px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
         <h2 id="contact-titre" style={{ marginTop: 0 }}>{contact ? 'Modifier le client' : 'Nouveau client'}</h2>
 
         <div className="field">

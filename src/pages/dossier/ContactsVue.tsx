@@ -1,3 +1,4 @@
+import CarteDeFenetre from '../../components/CarteDeFenetre'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import BarreRecherche from '../../components/BarreRecherche'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
@@ -549,7 +550,7 @@ export default function ContactsVue(props: Props) {
 
       {aEffacer && confirmation && peutEcrire && (
         <div style={overlayStyle}>
-          <div className="card" role="alertdialog" aria-modal="true" aria-labelledby="contact-effacement-titre" style={{ width: 'min(520px, 92vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+          <CarteDeFenetre fermeture={{ fermer: () => setAEffacer(null), enCours: occupe, saisieModifiee: null }} className="card" role="alertdialog" aria-modal="true" aria-labelledby="contact-effacement-titre" style={{ width: 'min(520px, 92vw)', maxHeight: '92vh', overflowY: 'auto' }}>
             <h2 id="contact-effacement-titre" style={{ marginTop: 0 }}>{confirmation.titre}</h2>
             <p>{confirmation.chapeau}</p>
             <ul>
@@ -563,7 +564,7 @@ export default function ContactsVue(props: Props) {
                 {occupe ? 'Effacement…' : 'Effacer le client'}
               </button>
             </div>
-          </div>
+          </CarteDeFenetre>
         </div>
       )}
     </>

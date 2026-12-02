@@ -505,8 +505,6 @@ const messageDeclaration = (cle: (typeof REFUS_DECLARATION)[number]['cle']) =>
   (REFUS_DECLARATION.find((r) => r.cle === cle) as (typeof REFUS_DECLARATION)[number]).modele
 
 export default function EncaissementsFactureModal(props: Props) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const commencerLireConnexion = useDerniereLecture()
   const commencerLire = useDerniereLecture()
   const { dossierId, facture: factureOuverte, statutTva, onClose, onUpdated, espace, mouvementImpose, contrePassationImposee } = props
@@ -525,6 +523,12 @@ export default function EncaissementsFactureModal(props: Props) {
   const [formulaire, setFormulaire] = useState<Formulaire | null>(null)
   const [etape, setEtape] = useState<Etape | null>(null)
   const [enCours, setEnCours] = useState<string | null>(null)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: enCours != null,
+    saisieModifiee: formulaire !== null ? "l'encaissement en cours de saisie" : etape !== null ? 'la déclaration ou la contre-passation en cours de saisie' : null,
+  })
   const [erreur, setErreur] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   // La connexion à la plateforme du client, lue en base (aucun appel à la plateforme) : elle dit si les statuts ont été

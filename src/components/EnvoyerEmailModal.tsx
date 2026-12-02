@@ -1,3 +1,4 @@
+import { useSaisieModifiee } from '../lib/clavierDesFenetres'
 import { useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
 import { extraireErreurFonction } from '../lib/invokeErreur'
@@ -25,8 +26,6 @@ interface Props {
 // modèles existants (facture, relance de pièces) plutôt que dupliquée : seuls le titre/la description
 // et les paramètres passés à la fonction changent d'un usage à l'autre.
 export default function EnvoyerEmailModal({ dossierId, type, destinataireInitial, factureId, titre, description, avant, onClose, onSent }: Props) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [destinataire, setDestinataire] = useState(destinataireInitial ?? '')
   const [message, setMessage] = useState('')
   const [envoi, setEnvoi] = useState(false)
@@ -43,6 +42,13 @@ export default function EnvoyerEmailModal({ dossierId, type, destinataireInitial
   // `try` (voir CLAUDE.md : placé dans le `try`, le refus du deuxième clic relâcherait par son
   // `finally` le verrou du premier).
   const envoiEnCours = useRef(false)
+  const messageAChange = useSaisieModifiee({ destinataire, message }, true)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: envoi,
+    saisieModifiee: messageAChange && !envoye ? 'le message en cours de saisie' : null,
+  })
 
   async function envoyer(e: FormEvent) {
     e.preventDefault()

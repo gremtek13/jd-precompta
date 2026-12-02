@@ -1,3 +1,4 @@
+import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
 import { useEcrituresLibres } from '../../lib/useEcrituresLibres'
 import { ecrituresLibresPourLesMoteurs, motifDesEcrituresLibres } from '../../lib/ecrituresLibresVue'
@@ -695,8 +696,12 @@ function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paieme
   emprunts: Emprunt[]; lignesDuRythme: LigneBanque[]; deblocagesEcartes: number; mouvementsDeBilanEcartes: number; remboursementsTvaEcartes: number
   capitalRestantTotal: number; mensualiteTotale: number; onClose: () => void
 }) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: false,
+    saisieModifiee: null,
+  })
   const aujourdHui = aujourdHuiSql()
   const debutAnnee = `${new Date().getFullYear()}-01-01`
   // Les mois RÉELLEMENT écoulés, et non le numéro du mois courant : c'est le diviseur qui annualise
@@ -801,8 +806,12 @@ function PlanTresorerieModal({ dossierId, lectureDuPlan, lignesBanque, lignesDuR
   ouverture: OuvertureBanque | null; soldeActuel: number
   emprunts: Emprunt[]; cotisations: CotisationDeclaree[]; onClose: () => void
 }) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: false,
+    saisieModifiee: null,
+  })
   const [nbMoisHistorique, setNbMoisHistorique] = useState(6)
   const [nbMoisProjection, setNbMoisProjection] = useState(6)
 
@@ -939,8 +948,12 @@ function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, p
   categories: Categorie[]; immobilisations: Immobilisation[]; cotisations: readonly CotisationComptee[]
   lignesBanque: LigneBanque[]; ouverture: OuvertureBanque | null; onClose: () => void
 }) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: false,
+    saisieModifiee: null,
+  })
   const [dateFin, setDateFin] = useState(aujourdHuiSql())
   const periodeDebut = `${anneeDe(dateFin)}-01-01`
 
@@ -1077,8 +1090,6 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
   // RETVERS-Q1, le drapeau levé : le prévisionnel a changé depuis sa lecture — l'onglet ferme la fenêtre, le relit et le dit.
   onChangeDepuis: (avis: string) => void
 }) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const anneeParDefaut = new Date().getFullYear() - 1
   const [anneeReference, setAnneeReference] = useState(previsionnel?.annee_reference ?? anneeParDefaut)
   const [caReference, setCaReference] = useState(String(previsionnel?.ca_reference ?? 0))
@@ -1091,6 +1102,13 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
   // Le verrou d'exécution : le drapeau levé, sans prévisionnel lu, l'enregistrement INSÈRE (RETVERS-Q1), et deux envois du même
   // rendu se heurteraient ; le drapeau baissé, deux upserts du même rendu écrivaient deux fois la même ligne.
   const enregistrementDuPrevisionnel = useRef(false)
+  const previsionnelAChange = useSaisieModifiee({ anneeReference, caReference, chargesReference, tauxCa, tauxCharges, note }, true)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: saving,
+    saisieModifiee: previsionnelAChange ? 'le prévisionnel en cours de saisie' : null,
+  })
 
   // Simple point de départ, jamais enregistré tel quel — réutilise le même calcul que la situation
   // intermédiaire (voir plus haut) sur une année civile complète, pour préremplir CA et charges de
@@ -1276,8 +1294,6 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
 function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved }: {
   dossierId: string; emprunt: Emprunt | null; rapprochements: LigneBancaire[]; onClose: () => void; onSaved: () => void
 }) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [nom, setNom] = useState(emprunt?.nom ?? '')
   const [organisme, setOrganisme] = useState(emprunt?.organisme_preteur ?? '')
   const [capital, setCapital] = useState(emprunt ? String(emprunt.capital_initial) : '')
@@ -1292,6 +1308,13 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
   // (dedans, le `return` du deuxième envoi relâcherait celui du premier par le `finally`) ; relâché sans attendre la
   // relecture : la fenêtre se referme sur un succès.
   const enregistrementEnCours = useRef(false)
+  const empruntAChange = useSaisieModifiee({ nom, organisme, capital, taux, dateDebut, dureeMois }, true)
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: saving,
+    saisieModifiee: empruntAChange ? "l'emprunt en cours de saisie" : null,
+  })
 
   const derniereRapprochee = rapprochements.reduce((m, l) => Math.max(m, l.emprunt_echeance ?? 0), 0)
 
@@ -1405,8 +1428,12 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
 // jour où elle a été payée ; c'est son découpage VALIDÉ, gardé sur le mouvement, que la 2035 compte — pas
 // celui de ce tableau, qui n'est qu'une proposition.
 function EcheancierModal({ emprunt, rapprochements, onClose }: { emprunt: Emprunt; rapprochements: LigneBancaire[]; onClose: () => void }) {
-  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
-  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
+    fermer: onClose,
+    enCours: false,
+    saisieModifiee: null,
+  })
   const lignes = genererEcheancier(emprunt)
   const payees = echeancesOccupees(rapprochements, emprunt.id, null)
   const deblocage = rapprochements.find((l) => l.montant > 0) ?? null
