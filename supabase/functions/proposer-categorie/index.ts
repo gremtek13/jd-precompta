@@ -445,6 +445,14 @@ Deno.serve(async (req: Request) => {
     const refusModule = await refusDuModule(supabaseAsCaller, piece.dossier_id, "assistant")
     if (refusModule) return json({ error: refusModule.error }, refusModule.statut)
 
+    // UNE PIÈCE DE VENTE NE PART PAS AU MODÈLE (PATIENT-Q1 (A), 02/12/2026 ; RGPD.md § 8.7) : son texte lu nomme le client
+    // — chez un praticien de santé, un patient —, que l'assistant tait déjà (VF9C-Q1). Refusée sur son type ENREGISTRÉ comme
+    // sur celui que la fiche affiche, après l'appelant et avant toute lecture du texte : rien n'est lu, rien n'est facturé.
+    // Une pièce de vente mal typée « achat » n'est pas couverte (PATIENT-Q3) : c'est le type qui décide.
+    if (piece.type_piece === "vente" || payload.typePiece === "vente") {
+      return json({ error: "Une pièce de vente ne reçoit pas de proposition de catégorie : son texte nommerait le client au modèle. Choisissez sa catégorie à la main." }, 422)
+    }
+
     const [lecture, lues] = await Promise.all([
       supabaseAsCaller.from("piece_textes_ocr").select("texte").eq("piece_id", piece.id).maybeSingle(),
       // Celles du cabinet (dossier_id nul) et celles de CE dossier : l'appelant peut en administrer

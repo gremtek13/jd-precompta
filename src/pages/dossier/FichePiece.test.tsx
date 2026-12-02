@@ -640,8 +640,9 @@ describe('FichePiece — proposer une catégorie', () => {
     expect(faux.invocations[0].corps).toEqual({ pieceId: 'piece-1', typePiece: 'note_frais' })
     expect(screen.getByText(/FOUR MICRO-ONDES/)).toBeTruthy()
 
-    // Repassée en vente, la pièce ne se voit plus proposer une catégorie de dépense.
-    fireEvent.change(document.querySelector('#type')!, { target: { value: 'vente' } })
+    // Repassée en « autre », la pièce ne se voit plus proposer la catégorie trouvée pour une note de frais. (En vente, le
+    // bouton lui-même disparaît : PATIENT-Q1, plus bas.)
+    fireEvent.change(document.querySelector('#type')!, { target: { value: 'autre' } })
     expect(screen.queryByText(/FOUR MICRO-ONDES/)).toBeNull()
     expect(boutonProposer()).toBeTruthy()
   })
@@ -726,6 +727,23 @@ describe('FichePiece — proposer une catégorie', () => {
   it('ne s’offre pas sur une pièce en cours de création', () => {
     monter()
     expect(boutonProposer()).toBeNull()
+  })
+
+  // PATIENT-Q1 (A), 02/12/2026 : le texte d'une pièce de vente nomme le client — un patient chez un praticien de santé — et
+  // ne part pas au modèle ; la fonction la refuse en 422, la fiche n'offre pas le bouton.
+  it('ne s’offre pas sur une pièce de vente, ni sur une pièce que la fiche affiche en vente', async () => {
+    monterPourProposer({ piece: { type_piece: 'vente' } })
+    expect(boutonProposer()).toBeNull()
+    // Le type changé à l'écran sans être enregistré : la pièce reste une vente pour la fonction, le bouton reste absent.
+    fireEvent.change(document.querySelector('#type')!, { target: { value: 'achat' } })
+    expect(boutonProposer()).toBeNull()
+    cleanup()
+
+    monterPourProposer()
+    expect(boutonProposer()).toBeTruthy()
+    fireEvent.change(document.querySelector('#type')!, { target: { value: 'vente' } })
+    expect(boutonProposer()).toBeNull()
+    expect(faux.invocations).toEqual([])
   })
 })
 

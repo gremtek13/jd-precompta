@@ -30,6 +30,7 @@ import { fichierAMontrer, fichiersDeLaPiece } from '../../lib/fichiersPiece'
 import { ouvrirJustificatif } from '../../lib/depot'
 import { libelleIssue, type PropositionCategorie } from '../../lib/categorisationIa'
 import { proposerCategorie } from '../../lib/propositionCategorie'
+import { propositionDeCategorieOfferte } from '../../lib/propositionDeCategorieOfferte'
 import { AUCUNE_PIECE_SUPPRIMEE, messageBilanSuppressionPieces } from '../../lib/bilanSuppression'
 import { PASTILLE_DE_LA_MARQUE, type MarqueDeLaPiece } from '../../lib/ventesJumelles'
 import { enregistrerNoteInterne, lireNoteInterne, noteModifiee, type LectureNoteInterne } from '../../lib/notesInternes'
@@ -1202,7 +1203,8 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
                 Appliquer
               </button>
             </div>
-          ) : !regle && !sansTexteLu && estOuvert('assistant', modulesOuverts) && (
+          ) : !regle && !sansTexteLu && estOuvert('assistant', modulesOuverts)
+            && propositionDeCategorieOfferte(typePiece, piece?.type_piece ?? null) && (
             <div className="proposition-categorie">
               {categorieProposee && propositionAffichee ? (
                 <>

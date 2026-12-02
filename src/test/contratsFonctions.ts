@@ -7828,9 +7828,9 @@ const PLATEFORME_AGREEE: ContratFonction = {
 
 const PIECE = 'b9000000-0000-4000-8000-000000000009'
 const INDICE = 'abonnement logiciel'
-function pieceACategoriser(m: Monde, options: { texte?: string; categories?: number } = {}) {
+function pieceACategoriser(m: Monde, options: { texte?: string; categories?: number; type?: string } = {}) {
   m.sensibles.push(MARQUEUR_TEXTE_OCR)
-  m.base.pieces = [{ id: PIECE, dossier_id: D, type_piece: 'achat', statut: 'a_valider' }]
+  m.base.pieces = [{ id: PIECE, dossier_id: D, type_piece: options.type ?? 'achat', statut: 'a_valider' }]
   m.base.piece_textes_ocr = [{ id: identifiantGenere(), dossier_id: D, piece_id: PIECE, texte: options.texte ?? `FACTURE ${MARQUEUR_TEXTE_OCR} ${INDICE}` }]
   m.base.categories = Array.from({ length: options.categories ?? 2 }, (_, i) => ({
     id: identifiantGenere(), dossier_id: null, code: `logiciels-${i}`, libelle: `Logiciels ${i}`, compte_comptable: '651000', poste_2035: 'BH', ordre: i,
@@ -7852,6 +7852,38 @@ const PROPOSER_CATEGORIE: ContratFonction = {
       requete: (s) => requeteDe(s, { personne, corps: { pieceId: PIECE } }),
       attendu: { statut: 200, depenses: ['modèle'], verifier: (r) => (corpsDe(r).issue === 'retenue' ? [] : [r.texte]) },
     })),
+    // UNE PIÈCE DE VENTE NE PART PAS AU MODÈLE (PATIENT-Q1 (A), 02/12/2026) : son texte nomme le client, un patient chez un
+    // praticien de santé. Refusée sur son type enregistré comme sur celui que la fiche affiche, avant toute dépense.
+    {
+      nom: 'une pièce de vente : 422 en français, le modèle n’est pas appelé',
+      preparer: (m) => pieceACategoriser(m, { type: 'vente' }),
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { pieceId: PIECE } }),
+      attendu: {
+        statut: 422, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r, m) => [
+          ...jamais(m, 'client-aws', 'un client Bedrock'),
+          ...(/pièce de vente/.test(String(messageDe(r))) ? [] : [`refus « ${String(messageDe(r)).slice(0, 160)} »`]),
+        ],
+      },
+    },
+    {
+      nom: 'une pièce d’achat que la fiche affiche en vente : 422, le modèle n’est pas appelé',
+      preparer: (m) => pieceACategoriser(m),
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { pieceId: PIECE, typePiece: 'vente' } }),
+      attendu: { statut: 422, refusEnFrancais: true, aucuneDepense: true, verifier: (_r, m) => jamais(m, 'client-aws', 'un client Bedrock') },
+    },
+    {
+      nom: 'une pièce de vente que la fiche affiche en achat : 422 tant que son type n’est pas enregistré',
+      preparer: (m) => pieceACategoriser(m, { type: 'vente' }),
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { pieceId: PIECE, typePiece: 'achat' } }),
+      attendu: { statut: 422, refusEnFrancais: true, aucuneDepense: true, verifier: (_r, m) => jamais(m, 'client-aws', 'un client Bedrock') },
+    },
+    {
+      nom: 'une pièce de vente hors du dossier de l’appelant : 404, son type n’est pas dit',
+      preparer: (m) => pieceACategoriser(m, { type: 'vente' }),
+      requete: (s) => requeteDe(s, { personne: 'chefAutreCabinet', corps: { pieceId: PIECE } }),
+      attendu: { statut: 404, refusEnFrancais: true, aucuneDepense: true },
+    },
     {
       nom: 'une pièce sans texte lu : 422, le modèle n’est pas appelé',
       preparer: (m) => pieceACategoriser(m, { texte: '   ' }),
