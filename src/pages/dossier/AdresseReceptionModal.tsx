@@ -1,4 +1,4 @@
-import type { FermetureDeLaFenetre } from '../../lib/clavierDesFenetres'
+import { useSaisieModifiee, type FermetureDeLaFenetre } from '../../lib/clavierDesFenetres'
 import CarteDeFenetre from '../../components/CarteDeFenetre'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
@@ -60,11 +60,14 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
   const [erreur, setErreur] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const declarationEnCours = useRef(false)
+  // Échap ne demande confirmation que si une valeur a changé depuis l'ouverture du formulaire (FEN1-Q1 (A)) : retenue à chaque
+  // ouverture, oubliée à sa fermeture (lib/clavierDesFenetres.ts).
+  const adresseAChange = useSaisieModifiee(saisie, formulaire !== null)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1) : l'habillage les porte, la fenêtre dit sa fermeture.
   const fermeture: FermetureDeLaFenetre = {
     fermer: onClose,
     enCours: occupe,
-    saisieModifiee: formulaire !== null ? "l'adresse en cours de déclaration" : null,
+    saisieModifiee: adresseAChange ? "l'adresse en cours de déclaration" : null,
   }
 
   useEffect(() => {

@@ -791,3 +791,30 @@ describe('Fermer', () => {
     expect(faux.rpcs).toEqual([])
   })
 })
+
+// FEN1-Q1 (A), sur la recommandation, en autonomie : Échap ne demande confirmation que si une valeur a changé depuis l'ouverture
+// du formulaire ; ouvert puis Échap sans rien taper, la fenêtre se ferme sans question.
+describe('Échap dans le formulaire de l’adresse (FEN1-Q1)', () => {
+  const echap = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+  it('ouvert sans rien taper : fermée sans question', async () => {
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const { onClose } = await monter('cabinet')
+    fireEvent.click(bouton('Déclarer l’adresse'))
+    expect(champ('Identifiant d’adressage')).toBeTruthy()
+    echap()
+    expect(confirmer).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1)
+    confirmer.mockRestore()
+  })
+  it('une valeur changée : la question, et refusée, la fenêtre reste', async () => {
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const { onClose } = await monter('cabinet')
+    fireEvent.click(bouton('Déclarer l’adresse'))
+    saisir('Identifiant d’adressage', SIREN_FICTIF)
+    echap()
+    expect(confirmer).toHaveBeenCalledTimes(1)
+    expect(String(confirmer.mock.calls[0][0])).toContain('l\'adresse en cours de déclaration')
+    expect(onClose).not.toHaveBeenCalled()
+    confirmer.mockRestore()
+  })
+})
