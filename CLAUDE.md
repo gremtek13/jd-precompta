@@ -208,6 +208,8 @@ outils/fec/      lancer.mjs : le FEC FICTIF d'une année (la répétition de 202
                   champs, écrit hors du dépôt pour Test Compta Demat et l'import chez l'expert-comptable (FEC22f).
 outils/gardefou/ lectureSeule.mjs : le garde-fou de MVP-D9 (un hook qui ne laisse partir seule qu'une LECTURE SIMPLE
                   par execute_sql) ; préparé, PAS branché — le bloc à poser et ce qu'il retire dans son README.
+outils/preparees/ banc.py : les migrations préparées rejouées sur une COPIE de réplique — seules, puis en chaîne, retours à
+                  rebours —, son tableau dans tableau.json (bancDesPreparees.test.ts) → « LE BANC DES MIGRATIONS PRÉPARÉES ».
 outils/repetition/ enBase.mts : l'année tirée de la répétition écrite dans une RÉPLIQUE par les fonctions de l'application,
                   validée, ouverte, sauvegardée et restaurée (refuse une base `postgres`) → « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
 outils/demonstration/  demonstration.sql : le dossier « Démonstration » (2025 validé, 2026 en cours) à coller par le cabinet,

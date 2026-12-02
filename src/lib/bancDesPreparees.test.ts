@@ -1,0 +1,119 @@
+// Le banc des migrations préparées (outils/preparees/banc.py, REPET5-Q1 (A)) lit son tableau dans outils/preparees/tableau.json,
+// sa seule source : l'ordre de la chaîne, les dépendances, les essais et le statut de chaque préparée. Ce test garde le tableau
+// contre le dépôt — chaque fichier de supabase/preparees (hors de retour/) y est nommé une fois, avec son retour, et rien d'autre
+// —, et le banc contre toute donnée : ni adresse, ni identifiant (docs/conceptions/60-migrations-preparees-etat-au-27-11.md).
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+const RACINE = new URL('../../', import.meta.url)
+const lire = (chemin: string) => readFileSync(new URL(chemin, RACINE), 'utf8')
+
+interface Preparee {
+  no: string
+  nom: string
+  fichier: string
+  retour: string
+  apres: string[]
+  essais: string[]
+  statut: 'a_repeter' | 'refusee'
+  refus_attendu?: string
+  talon?: boolean
+  retour_en_deux_temps?: boolean
+  ecarts_voulus?: string[]
+}
+interface Tableau {
+  communs: string[]
+  en_une_transaction: string[]
+  ordre_de_la_chaine: string[]
+  preparees: Preparee[]
+}
+
+const tableau = JSON.parse(lire('outils/preparees/tableau.json')) as Tableau
+const dossierPreparees = new URL('supabase/preparees/', RACINE)
+const fichiersPrepares = readdirSync(dossierPreparees)
+  .filter((f) => f.endsWith('.sql') && statSync(new URL(f, dossierPreparees)).isFile())
+  .sort()
+const parNo = new Map(tableau.preparees.map((p) => [p.no, p]))
+
+describe('le tableau du banc des migrations préparées', () => {
+  it('nomme chaque fichier de supabase/preparees une fois, et rien d’autre', () => {
+    // un plancher : un dossier illisible ne passe pas pour un tableau complet
+    expect(fichiersPrepares.length).toBeGreaterThanOrEqual(20)
+    const nommes = tableau.preparees.map((p) => p.fichier).sort()
+    expect(nommes).toEqual(fichiersPrepares)
+    expect(new Set(tableau.preparees.map((p) => p.no)).size).toBe(tableau.preparees.length)
+  })
+
+  it('donne à chacune son retour, sous la version qui suit la sienne de cent', () => {
+    for (const p of tableau.preparees) {
+      const [version, ...reste] = p.fichier.split('_')
+      expect(p.retour, p.fichier).toBe(`${BigInt(version) + 100n}_retour_${reste.join('_')}`)
+      expect(existsSync(new URL(`supabase/preparees/retour/${p.retour}`, RACINE)), p.retour).toBe(true)
+    }
+  })
+
+  it('range e7a parmi les refusées, sous des mots que sa garde dit, et les trois du 02/12/2026 parmi celles à répéter', () => {
+    const e7a = tableau.preparees.find((p) => p.fichier === '20261107120000_facture_internationale.sql')
+    expect(e7a?.statut).toBe('refusee')
+    expect(e7a?.refus_attendu && lire(`supabase/preparees/${e7a.fichier}`).replace(/''/g, "'")).toContain(e7a?.refus_attendu)
+    for (const nom of ['montants_et_taux_a_la_validation', 'citations_dans_leur_dossier', 'citations_entre_dossiers']) {
+      const p = tableau.preparees.find((x) => x.fichier.endsWith(`_${nom}.sql`))
+      expect(p?.statut, nom).toBe('a_repeter')
+    }
+    for (const p of tableau.preparees) {
+      expect(['a_repeter', 'refusee']).toContain(p.statut)
+      if (p.statut === 'refusee') expect(p.refus_attendu, p.fichier).toBeTruthy()
+    }
+  })
+
+  it('ordonne la chaîne sur toutes celles à répéter, chacune après ses dépendances, C7 en dernier', () => {
+    const aRepeter = tableau.preparees.filter((p) => p.statut === 'a_repeter').map((p) => p.no)
+    expect([...tableau.ordre_de_la_chaine].sort()).toEqual([...aRepeter].sort())
+    tableau.ordre_de_la_chaine.forEach((no, i) => {
+      for (const d of parNo.get(no)!.apres) {
+        expect(parNo.has(d), `${no} après ${d}`).toBe(true)
+        expect(tableau.ordre_de_la_chaine.indexOf(d), `${no} après ${d}`).toBeLessThan(i)
+      }
+    })
+    expect(parNo.get(tableau.ordre_de_la_chaine.at(-1)!)?.fichier).toBe('20261107160000_deux_facteurs_exiges.sql')
+  })
+
+  it('ne nomme que des essais qui existent', () => {
+    const essais = [
+      ...tableau.communs,
+      ...tableau.en_une_transaction,
+      ...tableau.preparees.flatMap((p) => p.essais),
+    ]
+    for (const e of essais) expect(existsSync(new URL(`supabase/essais/${e}.sql`, RACINE)), e).toBe(true)
+  })
+
+  it('coupe un retour en deux temps là où il le dit, et pose le talon pour C7 seule', () => {
+    for (const p of tableau.preparees) {
+      if (p.retour_en_deux_temps) {
+        expect(lire(`supabase/preparees/retour/${p.retour}`)).toContain('-- ══ SECOND TEMPS')
+      }
+    }
+    expect(tableau.preparees.filter((p) => p.talon).map((p) => p.nom)).toEqual(['C7'])
+  })
+})
+
+describe('le banc des migrations préparées', () => {
+  const fichiers = readdirSync(new URL('outils/preparees/', RACINE)).filter((f) =>
+    statSync(new URL(`outils/preparees/${f}`, RACINE)).isFile(),
+  )
+
+  it('lit son tableau et porte son mode d’emploi', () => {
+    expect(fichiers).toEqual(
+      expect.arrayContaining(['README.md', 'banc.py', 'tableau.json', 'signature_etendue.sql', 'talon_auth_mfa.sql']),
+    )
+    expect(lire('outils/preparees/banc.py')).toContain("'tableau.json'")
+  })
+
+  it('ne porte ni adresse électronique ni identifiant', () => {
+    for (const f of fichiers) {
+      const texte = lire(`outils/preparees/${f}`)
+      expect(texte, f).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/)
+      expect(texte, f).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)
+    }
+  })
+})
