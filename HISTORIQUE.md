@@ -56726,3 +56726,21 @@ la plateforme agréée (le particulier refusé). Aucune correction de code. Troi
 fichier au stockage reprend son nom (journaux de requêtes de Supabase, historique du navigateur) ; PATIENT-Q3, une pièce
 « autre » ou une note d'honoraires mal classée en « achat » rend son tiers et son nom de fichier à l'assistant, et nomme
 l'écriture du crédit qui la cite. Non couverts : la RLS (un autre agent), les PDF rendus, l'export d'un cabinet.
+### 02/12/2026 — L'ENTRÉE DES DONNÉES D'UN PRATICIEN : RELECTURE ADVERSE PAR L'EXÉCUTION
+
+Relecture de l'import du relevé, du dépôt et de la lecture des pièces, et du rapprochement, chaque défaut prouvé par un test
+rouge avant sa correction ; aucune migration. **Le dépôt** : un fichier de zéro octet devenait une pièce « déposée » sans
+justificatif (la réception par e-mail l'écarte déjà, ligne 22.91), et un fichier que le navigateur ne relit plus
+(`NotReadableError`) faisait LEVER `deposerFichier` — « Mes pièces » perdait le bilan du lot (`Promise.all`) et laissait la
+ligne « en cours » : `preparerPiece` rend les refus `vide` et `illisible`, `bilanDesRefus` les compte. **L'extraction** : la
+vérification des citations cherchait une sous-chaîne, et « 34,56 » passait pour cité dans « 1 234,56 », « 1/06/2025 » dans
+« 11/06/2025 » ; un nombre cité doit être entier (`citationEntiere`, src/lib et ses deux copies). Et `parseAmount`
+d'extract-piece retirait les lettres partout, après le signe : « Total : -45,20 » entrait en positif, « 120,00 € TTC dont
+20,00 € » valait 12 000,20 € ; seules les lettres autour du nombre se retirent. extract-piece et evaluer-extraction sont à
+redéployer. **Le rapprochement** : le centime d'écart se jugeait en virgule flottante, et une paire à un centime sur neuf
+(100,00 contre 100,01) était écartée ; `aUnCentimePres` compte en centimes. **L'import** : une année à trois chiffres
+(« 15/01/202 ») rendait une date ISO invalide ; `importReleveTirage.test.ts` passe 3 000 relevés tirés de neuf formes par le
+chemin de l'écran, sans autre défaut ; 10 000 lignes s'interprètent en 0,14 s. Éprouvé sans défaut : les guillemets, le
+retour à la ligne dans un champ, les séparateurs de milliers, le signe en fin, les parenthèses, l'ordre inversé, les lignes de
+total, la multiplicité, l'unicité des lots dans les deux sens, les bornes du seuil min(2 %, 5 €). Restent une question (le
+fichier UTF-16, lu aujourd'hui en windows-1252 et tout écarté) et la précédence pièce > cotisation du lot, décision d'écran.
