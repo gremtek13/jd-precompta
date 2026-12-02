@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const monde = vi.hoisted(() => ({
   tables: {} as Record<string, unknown[]>,
   partielle: null as string | null,
+  refusee: null as string | null,
   fichiers: {} as Record<string, string>,
   telecharges: [] as string[],
   listes: [] as string[],
@@ -27,6 +28,7 @@ vi.mock('./supabase', () => {
       range: (debut: number, fin: number) => {
         const lignes = (monde.tables[table] ?? []).filter((l) => filtres.every(([c, v]) => (l as Record<string, unknown>)[c] === v))
         const tranche = lignes.slice(debut, fin + 1)
+        if (monde.refusee === table) return Promise.resolve({ data: null, error: { message: 'permission denied' }, count: null })
         // Une lecture partielle : la base annonce une ligne de plus qu'elle n'en rend.
         return Promise.resolve({ data: tranche, error: null, count: lignes.length + (monde.partielle === table ? 1 : 0) })
       },
@@ -64,7 +66,7 @@ vi.mock('./supabase', () => {
 
 import JSZip from 'jszip'
 import { MOTIF_HORS_DU_DOSSIER, NOM_DU_MANIFESTE, sha256Hex } from './copieDesFichiers'
-import { attesterLaCopie, copierLesFichiersDuCabinet, preparerLaCopie } from './copieDesFichiersLecture'
+import { attesterLaCopie, copierLesFichiersDuCabinet, lireSiLeCabinetAUnDossier, preparerLaCopie } from './copieDesFichiersLecture'
 
 const CAB = 'cab-1'
 const DA = 'aaaaaaaa-0000-4000-8000-00000000000a'
@@ -73,6 +75,7 @@ const COPIE = '0b0b0b0b-0000-4000-8000-0000000000aa'
 
 beforeEach(() => {
   monde.partielle = null
+  monde.refusee = null
   monde.rpc = []
   monde.rpcErreur = null
   monde.telecharges = []
@@ -204,6 +207,29 @@ describe('la copie des fichiers d’un cabinet', () => {
     const { morceaux, dep } = dependances()
     expect(await copierLesFichiersDuCabinet(CAB, dep)).toEqual({ ok: false, message: 'Aucune copie : le cabinet n’a aucun dossier.' })
     expect(morceaux).toEqual([])
+  })
+})
+
+// NEUF3-Q2 (A), 02/12/2026 : le tableau de bord tait le rappel de la copie d'un cabinet qui n'a AUCUN dossier, archivés compris,
+// lus en entier ; partielle ou refusée, la lecture ne prouve rien.
+describe('le cabinet a-t-il un dossier', () => {
+  it('un dossier archivé compte : la lecture ne filtre pas sur l’archive', async () => {
+    monde.tables.dossiers = [{ id: DA, nom: 'A', siret: null, cabinet_id: CAB, archive: true }]
+    expect(await lireSiLeCabinetAUnDossier(CAB)).toBe('au_moins_un')
+  })
+
+  it('aucun d’une lecture complète et vide seulement ; ceux d’un autre cabinet ne comptent pas', async () => {
+    monde.tables.dossiers = [{ id: DA, nom: 'A', siret: null, cabinet_id: 'cab-2' }]
+    expect(await lireSiLeCabinetAUnDossier(CAB)).toBe('aucun')
+  })
+
+  it('partielle et vide, ou refusée : inconnus, jamais aucun', async () => {
+    monde.tables.dossiers = []
+    monde.partielle = 'dossiers'
+    expect(await lireSiLeCabinetAUnDossier(CAB)).toBe('inconnus')
+    monde.partielle = null
+    monde.refusee = 'dossiers'
+    expect(await lireSiLeCabinetAUnDossier(CAB)).toBe('inconnus')
   })
 })
 

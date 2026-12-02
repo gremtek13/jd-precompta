@@ -204,6 +204,11 @@ export default function CabinetBrandingPage() {
       <div className="topbar">
         <h1>Apparence du cabinet</h1>
       </div>
+      {/* Les modules de votre cabinet (NEUF-Q2 (A), 02/12/2026), en lecture seule, sous le drapeau des options : ce que la coque a
+          lu pour le cabinet du compte, sans lecture de plus ; seul le super-administrateur les ouvre (pages/OptionsDesCabinets.tsx).
+          En TÊTE de la page (NEUF3-Q5 (A), 02/12/2026) : le premier jour d'un cabinet neuf, ce qui lui est ouvert se lit avant
+          sa charte. 32 px : le paragraphe de la charte, qui suit, remonte de 12 px vers le titre. */}
+      {OPTIONS_DES_CABINETS_PREVUES && <div style={{ marginBottom: 32 }}><ModulesDeVotreCabinet /></div>}
       <p className="muted" style={{ marginTop: -12, marginBottom: 20 }}>
         Couleur, police et logo remplacent les valeurs par défaut de JD Precompta pour tout le monde
         connecté sous ce cabinet — les comptables de l'équipe comme les clients.
@@ -282,9 +287,6 @@ export default function CabinetBrandingPage() {
         <div style={{ marginTop: 20 }}><ModeleDuCabinetCarte cabinetId={monCabinetId} /></div>
       )}
 
-      {/* Les modules de votre cabinet (NEUF-Q2 (A), 02/12/2026), en lecture seule, sous le drapeau des options : ce que la coque a
-          lu pour le cabinet du compte, sans lecture de plus ; seul le super-administrateur les ouvre (pages/OptionsDesCabinets.tsx). */}
-      {OPTIONS_DES_CABINETS_PREVUES && <div style={{ marginTop: 20 }}><ModulesDeVotreCabinet /></div>}
     </>
   )
 }

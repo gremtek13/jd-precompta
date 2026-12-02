@@ -89,6 +89,9 @@ body {
 a { color: var(--color-primary); text-decoration-thickness: 1px; text-underline-offset: 2px; }
 
 button, input, select, textarea { font: inherit; }
+/* Le champ de fichier a une largeur propre au navigateur (bouton et nom) : à 390 px, celui de « Balance d'un autre logiciel »
+   sortait de 3 px de sa carte (banc, 02/12/2026). Jamais plus large que sa boîte. */
+input[type="file"] { max-width: 100%; }
 
 ::selection { background: var(--tint-primary-strong); }
 
@@ -1881,7 +1884,9 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
        logo. Fond opaque, donc. */
     background: var(--color-surface);
   }
-  .sidebar .logo { margin: 0 14px 0 0; font-size: 0.95rem; white-space: nowrap; padding: 0; }
+  /* `min-width: 0` : le nom du cabinet (NEUF3-Q4) se coupe en points de suspension, jamais ne pousse le menu « … » hors de
+     l'écran. */
+  .sidebar .logo { margin: 0 14px 0 0; font-size: 0.95rem; white-space: nowrap; padding: 0; min-width: 0; }
 
   /* Nav principale en barre d'onglets fixée en bas — même traitement que .nav-groupes plus bas, mais
      un bloc séparé : les deux barres ne coexistent jamais (voir .app-nav-en-dossier). */
