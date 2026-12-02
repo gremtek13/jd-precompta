@@ -56763,4 +56763,5 @@ règles d'affectation la refusent ; préparée `categorie_dans_son_dossier` (CAT
 sur `tiers_categories`, le côté catégorie déjà tenu par PC7), son retour, son essai `categorieDansSonDossier.sql` (EN ATTENTE sans elle ;
 avec elle 9/9 et deux mutations, `rls.sql` et `accesAvantLesGardes.sql` inchangés, 34 tables à la porte ; le retour rend la signature).
 Laissés : `documents_divers.attached_to_cotisation_id` cite la cotisation d'un autre dossier, client compris (mise à nul à la suppression,
-l'écran ne lit que son dossier) ; `references_annuelles.notes`, que le client lit et que rien n'écrit.
+l'écran ne lit que son dossier) ; `immobilisations.nature_id` prend la nature propre d'un autre dossier, posée par le membre ;
+`references_annuelles.notes`, que le client lit et que rien n'écrit.
