@@ -57133,4 +57133,5 @@ nom de 201 caractères, délai de 90 jours), lectures lentes de cinq tables, fen
 prouvé, laissé à une décision** (VENTE2-Q1) : une facture émise aujourd'hui avec une échéance passée se valide sans un mot, puis se dit
 « En retard — 321 j » et calcule des pénalités depuis une date où elle n'existait pas — le devis, lui, refuse d'expirer avant sa date.
 **Une question** (VENTE2-Q2) : le message libre d'un e-mail de facture, de devis ou de relance ne refuse pas un IBAN ni ne se borne. Banc
-entier : BANC_1440 ; BANC_390.
+entier, 76 gestes : 4 fautes à 1 440 px comme à 390 (rejoué seul, le relevé qui ne boucle pas est vert), toutes hors de ce lot —
+`reglement-groupe`, qui échoue de même sur le faux d'avant ce lot, et `statut-de-tva`, d'un autre chantier ; les treize neufs sans faute.
