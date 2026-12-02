@@ -6,6 +6,7 @@ import {
 } from './cotisationRapprochee'
 import { formatDate, formatMoney } from './format'
 import type { PlanComptable } from './planComptable'
+import { dateFigee } from './validationExercice'
 import type { CotisationDeclaree, EcritureBrouillon, ModeComptable } from './types'
 import {
   NATURES_A_PART, REGULARISATION_DES_COTISATIONS_EXPORTEE, descriptionDite, lireLaDescription, partDite, saisieDeLaDescription,
@@ -393,7 +394,9 @@ export function refusDuRetrait(c: CotisationDeclaree, ctx: Pick<ContexteDesGeste
  * échéance payée depuis le compte personnel ne se rapproche d'aucun mouvement, elle n'est pas concernée). Datée d'un exercice
  * validé, elle y compte tant que rien ne la paie : la rapprocher, dans l'onglet Banque, d'un mouvement d'un exercice ouvert la fait
  * passer dans l'exercice de ce mouvement ; payée ainsi, défaire ce rapprochement la ramène dans l'exercice validé, où elle ne se
- * supprime plus (`refusDuRetrait`). La base accepte les deux gestes ; l'onglet Cotisations le dit sur la ligne. Nul quand la
+ * supprime plus (`refusDuRetrait`). La base accepte les deux gestes ; l'onglet Cotisations le dit sur la ligne, et la fiche d'un
+ * mouvement de l'onglet Banque à côté de l'échéance proposée ou choisie avant « Associer », et sous l'échéance rapprochée avant
+ * « Annuler le rapprochement » (suite du 02/12/2026, sur le contexte d'`exercicesDesEcheances`). Nul quand la
  * date propre est d'un exercice ouvert, ou que le mouvement qui la paie est lui-même d'un exercice validé (rien ne s'y défait).
  */
 export function avisDuChangementDExercice(
@@ -412,6 +415,23 @@ export function avisDuChangementDExercice(
   return `${propre} : datée du ${formatDate(c.echeance)}, cette échéance compte pourtant dans l’exercice ouvert du ${natureDu(mouvement)} `
     + `du ${formatDate(mouvement.date)} (${formatMoney(Math.abs(mouvement.montant))}), `
     + 'qui la paie. Ce rapprochement défait dans l’onglet Banque, elle reviendra dans l’exercice validé et ne se supprimera plus.'
+}
+
+/**
+ * LES EXERCICES D'UNE ÉCHÉANCE, tels que la base les lit (`garder_cotisation_valide`), écrits une fois pour les deux onglets
+ * qui les disent (COTISR-Q1, suite du 02/12/2026) : l'onglet Cotisations et la fiche d'un mouvement de l'onglet Banque. Une
+ * échéance est figée à la date du mouvement qui la paie, sinon de son paiement depuis le compte personnel, sinon à son
+ * échéance. `mouvementDe` : le mouvement qui la paie, lu dans un relevé lu en entier ; nul, aucun ne la paie.
+ */
+export function exercicesDesEcheances(
+  mouvementDe: (c: CotisationDeclaree) => MouvementBancaire | null, anneesValidees: readonly number[],
+): Pick<ContexteDesGestes, 'figee' | 'dateFigee' | 'mouvementDe'> {
+  const figeeLe = (date: string) => dateFigee(date, anneesValidees)
+  return {
+    mouvementDe,
+    dateFigee: figeeLe,
+    figee: (c) => figeeLe(mouvementDe(c)?.date ?? c.paiement_personnel_le ?? c.echeance),
+  }
 }
 
 // Une échéance figée ou payée depuis le compte personnel : sa description seule change, la saisie portant ses montants,

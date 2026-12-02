@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { banquesDuDossier } from './banqueDuMouvement'
 import {
   candidatesALaReunion, confirmationDeLaReunion, jugerLaModification, lireLaSaisie, raisonDeNePasReunir, refusDeLaReunion,
-  avisDuChangementDExercice, refusDesMontantsDeLEcheance, refusDuPaiementPersonnel, refusDuRetrait, reunionInacheveeDite, saisieDe, valeursReunies,
+  avisDuChangementDExercice, exercicesDesEcheances, refusDesMontantsDeLEcheance, refusDuPaiementPersonnel, refusDuRetrait, reunionInacheveeDite, saisieDe, valeursReunies,
   type ContexteDesGestes, type SaisieDeLEcheance,
 } from './gestesDesEcheances'
 import { refusRapprochementCotisation } from './cotisationRapprochee'
@@ -330,5 +330,26 @@ describe('avisDuChangementDExercice', () => {
     const payeeEn2025 = contexte({ mouvements: { dec: ligne({ date: '2025-12-31' }) }, figee: () => 'L\'exercice 2025 est validé' })
     expect(avisDuChangementDExercice(dec, payeeEn2025)).toBeNull()
     expect(avisDuChangementDExercice(cotisation({ echeance: '2025-12-31', paiement_personnel_le: '2025-12-31' }), contexte())).toBeNull()
+  })
+})
+
+// COTISR-Q1, suite du 02/12/2026 : la règle des exercices d'une échéance, écrite une fois pour l'onglet Cotisations et la fiche
+// d'un mouvement (BanqueTab.test.tsx, « l'échéance qui changerait d'exercice de compte »).
+describe('exercicesDesEcheances', () => {
+  const dec = cotisation({ id: 'dec', echeance: '2025-12-31' })
+  it('figée à la date du mouvement qui la paie, sinon de son paiement personnel, sinon à son échéance', () => {
+    const payees = exercicesDesEcheances((c) => (c.id === 'dec' ? ligne({ date: '2026-01-05' }) : null), [2025])
+    expect(payees.figee(dec)).toBeNull()
+    expect(payees.mouvementDe(dec)?.date).toBe('2026-01-05')
+    const libres = exercicesDesEcheances(() => null, [2025])
+    expect(libres.figee(dec)).toBe('L\'exercice 2025 est validé')
+    expect(libres.figee(cotisation({ echeance: '2025-12-31', paiement_personnel_le: '2026-01-02' }))).toBeNull()
+    expect(libres.dateFigee('2024-06-01')).toBe('L\'exercice 2024 est figé par la validation de l\'exercice 2025')
+    expect(exercicesDesEcheances(() => null, []).figee(dec)).toBeNull()
+  })
+  it('l’avis de l’onglet, dit sur ce contexte : avant le rapprochement, puis une fois rapprochée', () => {
+    expect(avisDuChangementDExercice(dec, exercicesDesEcheances(() => null, [2025]))).toMatch(/cette échéance y compte\./)
+    expect(avisDuChangementDExercice(dec, exercicesDesEcheances(() => ligne({ date: '2026-01-05', montant: -300 }), [2025])))
+      .toMatch(/compte pourtant dans l’exercice ouvert du prélèvement du 05\/01\/2026/)
   })
 })

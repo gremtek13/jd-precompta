@@ -57190,3 +57190,14 @@ puis les 129 essais de la production hors de la famille « apres », sur 277 : t
 277 que leur ligne « EN ATTENTE » (le premier la comptait en faute) : entrés dans la famille « apres » (`regles.json`, 27 cas
 particuliers), 20 et 9 verdicts justes. `rls.sql` : 309 lignes · 1 398 vérifications · 0 en faute, 184 mutations qui mordent à 277 (le
 bloc LR « EN ATTENTE ») ; 310 · 1 412 · 0, 186 après les cinq préparées (LR1, LR2, M-LR1, M-LR2).
+### 02/12/2026 — COTISR-Q1 DANS LA FICHE D'UN MOUVEMENT : L'ÉCHÉANCE QUI CHANGERAIT D'EXERCICE, DITE AVANT LE GESTE
+
+(Agent dev, suite de COTISR-Q1 (B) ; aucune migration, aucun droit du client.) L'avis de l'onglet Cotisations ne se disait pas là où
+vivent les gestes : la fiche d'un mouvement (onglet Banque). Il s'y dit désormais, par la même fonction, sur la même règle des exercices,
+sortie dans `exercicesDesEcheances` (lib/gestesDesEcheances.ts : figée à la date du mouvement qui la paie, sinon de son paiement
+personnel, sinon à son échéance), que l'onglet Cotisations lit aussi au lieu de sa copie. `BanqueTab` le calcule sur un relevé et des
+échéances lus en entier (`lignesIncompletes`, `referencesIncompletes`), nul sinon ; `FicheMouvement` le dit sous l'échéance proposée
+(une ou plusieurs), sous l'échéance choisie à la main avant « Associer », et sous l'échéance rapprochée avant « Annuler le
+rapprochement » (`data-avis="changement-d-exercice"`), rien sur un mouvement figé ; il ne refuse rien. Tests : cinq d'écran
+(BanqueTab.test.tsx, les deux gestes qui partent quand même, un exercice ouvert, une lecture partielle, un mouvement figé), deux de
+logique ; six mutations (l'affichage, chaque emplacement, la lecture partielle, le mouvement figé) mordent.

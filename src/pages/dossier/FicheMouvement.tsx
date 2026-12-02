@@ -229,6 +229,11 @@ interface FicheMouvementProps {
   // geste qui convient au remboursement d'une note de frais.
   piecesFigees: ReadonlySet<string>
   cotisationsRapprochees: ReadonlySet<string>
+  // L'ÉCHÉANCE QUI CHANGERAIT D'EXERCICE DE COMPTE (COTISR-Q1 (B), suite du 02/12/2026) : la phrase de l'onglet Cotisations
+  // (`avisDuChangementDExercice`, lib/gestesDesEcheances.ts), calculée par l'onglet sur les exercices validés et un relevé et des
+  // échéances lus EN ENTIER — nulle sinon, et rien ne s'affirme. Dite à côté de l'échéance proposée ou choisie avant « Associer »,
+  // et sous l'échéance rapprochée avant « Annuler le rapprochement » ; elle ne refuse rien, et se tait sur un mouvement figé.
+  changementDExercice: ((c: CotisationDeclaree) => string | null) | null
   recurrence: RecurrenceMouvement | null
   navigation: NavigationMouvement
   // Une écriture est en cours sur ce relevé — sur ce mouvement ou par un rapprochement en lot. Les
@@ -677,7 +682,7 @@ function FormulaireEmprunt({ ligne, emprunts, lignes, plausible, occupe, verbe, 
 export default function FicheMouvement({
   ligne, plan, figeePar, venteDuMouvement, gestesDeVente, onClasserParEncaissements, onRetirerClassementParEncaissements,
   onRattacherEncaissement, onEnregistrerEncaissement, gestesDuDebit, onContrePasserEncaissement, pieces, piecesValidees, cotisations, categories, regles, reglesIncompletes, lignes, horsDesLots, candidatsDeLaVente, exemplairesDesSources, assujettiTva, compteDirigeant, modeComptable,
-  piecesRapprochees, piecesFigees, cotisationsRapprochees, recurrence, navigation, occupe,
+  piecesRapprochees, piecesFigees, cotisationsRapprochees, changementDExercice, recurrence, navigation, occupe,
   onFermer, onRapprocher, onRapprocherCotisation, onVirementPersonnel, onIgnorer, onToujoursIgnorer, onRemettreATraiter,
   onAffecter, onRetirerAffectation, emprunts, empruntsIncomplets, onRapprocherEmprunt, onRetirerEmprunt,
   ventilations, ventilationsIncompletes, onVentiler, onRetirerVentilation,
@@ -1021,6 +1026,12 @@ export default function FicheMouvement({
     : []
   const echeanceChoisie = cotisationChoisie ? cotisationsAuChoix.find((c) => c.id === cotisationChoisie) ?? null : null
   const refusChoix = echeanceChoisie ? refusEcheance(echeanceChoisie) : null
+  // Ce que le geste changerait à l'exercice où l'échéance compte : dit, jamais refusé ; rien sur un mouvement figé (aucun geste).
+  const avisDExercice = (c: CotisationDeclaree) => (fige || changementDExercice === null ? null : changementDExercice(c))
+  const avisDExerciceDit = (c: CotisationDeclaree): ReactNode => {
+    const avis = avisDExercice(c)
+    return avis ? <p className="fiche-mouvement-note" data-avis="changement-d-exercice">{avis}</p> : null
+  }
   // Pourquoi rien n'est proposé, dit plutôt que deviné (voir audit ergonomie comparatif) : deux listes
   // vides ne disent pas si le dossier n'a rien à associer, ou si tout est déjà rapproché ailleurs.
   const aucuneReference = pieces.length === 0 && cotisations.length === 0
@@ -1722,14 +1733,15 @@ export default function FicheMouvement({
             <h3>Échéance proposée</h3>
             <CarteCotisation cotisation={echeancesCandidates[0]} signaux={signauxCotisation(echeancesCandidates[0], ligne)} />
             {refusEcheance(echeancesCandidates[0]) && <p className="fiche-mouvement-alerte">{refusEcheance(echeancesCandidates[0])}</p>}
+            {avisDExerciceDit(echeancesCandidates[0])}
           </section>
         )}
         {echeancesCandidates.length > 1 && (
           <section className="fiche-mouvement-section">
             <h3>{echeancesCandidates.length} échéances conviennent aussi bien</h3>
             {echeancesCandidates.map((c) => (
+              <Fragment key={c.id}>
               <CarteCotisation
-                key={c.id}
                 cotisation={c}
                 signaux={signauxCotisation(c, ligne)}
                 action={(
@@ -1744,6 +1756,8 @@ export default function FicheMouvement({
                   </button>
                 )}
               />
+              {avisDExerciceDit(c)}
+              </Fragment>
             ))}
           </section>
         )}
@@ -1915,6 +1929,7 @@ export default function FicheMouvement({
                   </button>
                 </div>
                 {refusChoix && <p className="fiche-mouvement-alerte">{refusChoix}</p>}
+                {echeanceChoisie && avisDExerciceDit(echeanceChoisie)}
               </div>
             )}
             {aucuneReference && (
@@ -2433,6 +2448,7 @@ export default function FicheMouvement({
             <h3>Rapproché avec</h3>
             {piecePayee && <CartePiece piece={piecePayee} />}
             {cotisationPayee && <CarteCotisation cotisation={cotisationPayee} />}
+            {cotisationPayee && avisDExerciceDit(cotisationPayee)}
             {ecritureEcheancePayee.length > 0 && (
               <p className="fiche-mouvement-note">
                 S’écrit face à la banque :{' '}
