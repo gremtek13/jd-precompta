@@ -183,6 +183,23 @@ function lecturesAwait(code: string): LectureNue[] {
     if (i < 0 || code[i] !== '=') continue
     i--
     while (i >= 0 && /\s/.test(code[i])) i--
+    // Le résultat gardé ENTIER sous un nom (`const r = await supabase…`) porte `r.error`, à condition qu'on le lise.
+    // Lire `r.data` sans jamais nommer `r.error` ni passer `r` entier est la faute de la destructuration sans `error`
+    // (contrôle des gardiens du 02/12/2026 : elle passait). La suite s'arrête au `await supabase` suivant.
+    const declaration = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]*)?$/.exec(code.slice(Math.max(0, i - 120), i + 1))
+    if (i >= 0 && code[i] !== '}' && declaration) {
+      const nom = declaration[1]
+      const debutSuite = trouve.index + trouve[0].length
+      const prochaine = code.indexOf('await supabase', debutSuite)
+      const suiteDuNom = code.slice(debutSuite, prochaine === -1 ? code.length : prochaine)
+      const usages = [...suiteDuNom.matchAll(new RegExp(String.raw`(?<![\w$.])${nom.replace(/\$/g, '\\$')}\b(\s*\??\.\s*(\w+))?`, 'g'))]
+      const litData = usages.some((u) => u[2] === 'data')
+      const litTout = usages.some((u) => u[2] === 'error' || u[1] === undefined)
+      if (litData && !litTout && !lectureDeSession(code.slice(debutSuite, debutSuite + 40))) {
+        nues.push({ ligne, champs: `${nom}.data`, forme: 'await' })
+      }
+      continue
+    }
     // Pas de destructuration : le résultat entier est gardé, donc l'erreur reste accessible.
     if (i < 0 || code[i] !== '}') continue
 
@@ -433,6 +450,15 @@ describe('une lecture Supabase lit son erreur', () => {
 
   it('ne crie pas au loup sur une session lue ni sur un résultat gardé entier', () => {
     expect(lecturesSansErreur('synthetique/saine.ts', SOURCE_SAINE)).toEqual([])
+  })
+
+  it('attrape le résultat gardé sous un nom dont on ne lit que `data` ; se tait s’il lit `error` ou passe le tout', () => {
+    const nu = "async function f() {\n  const r = await supabase.from('pieces').select('id').maybeSingle()\n  return r.data\n}"
+    expect(lecturesSansErreur('synthetique/nomme.ts', nu)).toMatchObject([{ champs: 'r.data', forme: 'await' }])
+    const lu = "async function f() {\n  const r = await supabase.from('pieces').select('id').maybeSingle()\n  if (r.error) throw r.error\n  return r.data\n}"
+    expect(lecturesSansErreur('synthetique/nomme.ts', lu)).toEqual([])
+    const passe = "async function f() {\n  const r = await supabase.from('pieces').select('id').maybeSingle()\n  return lireLaReponse(r)\n}"
+    expect(lecturesSansErreur('synthetique/nomme.ts', passe)).toEqual([])
   })
 
   it('attrape aussi une destructuration coupée sur PLUSIEURS lignes', () => {
