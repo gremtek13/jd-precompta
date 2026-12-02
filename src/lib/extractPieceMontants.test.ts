@@ -56,6 +56,20 @@ describe('extract-piece / parseAmount (copie déployée)', () => {
     expect(parseMontantBancaire('120,00 EUR')).toBeNull()
   })
 
+  // LES LETTRES AUTOUR, PAS AU MILIEU (relecture adverse de l'entrée des données, 02/12/2026). Les lettres se retiraient
+  // APRÈS la lecture du signe et partout dans la chaîne : un signe précédé de son libellé (« Total : -45,20 ») se perdait,
+  // l'avoir entrait en charge ; et deux nombres séparés par du texte se soudaient (« 120,00 € TTC dont 20,00 € de TVA » →
+  // 12 000,20 €, « 1 x 12,50 » → 112,50 €) — une citation retrouvée dans le texte, mais un montant que le document
+  // n'imprime pas.
+  it('lit le signe derrière un libellé, et ne soude jamais deux nombres', () => {
+    expect(parseAmount('Total : -45,20 €')).toBe(-45.2)
+    expect(parseAmount('EUR -1 234,56')).toBe(-1234.56)
+    expect(parseAmount('Net à payer 120,00 €')).toBe(120)
+    expect(parseAmount('120,00 € TTC dont 20,00 € de TVA')).toBeNull()
+    expect(parseAmount('1 x 12,50')).toBeNull()
+    expect(parseAmount('TVA 20 % 4,56')).toBeNull()
+  })
+
   it('refuse ce qui n’est pas un montant', () => {
     for (const rien of ['', 'abc', 'TOTAL', '-', '€', undefined]) {
       expect(parseAmount(rien)).toBeNull()

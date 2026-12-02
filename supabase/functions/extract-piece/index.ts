@@ -332,6 +332,12 @@ function parseAmount(raw?: string): number | null {
   // lit comme lui — la règle de `parseMontantBancaire` : retiré avec les lettres, il rendait un avoir en positif.
   let s = raw.replace(/\u2212/g, "-").replace(/[\s\u00a0\u202f]/g, "").replace(/\u20ac/g, "")
   if (!s) return null
+  // LES LETTRES AUTOUR DU NOMBRE, JAMAIS AU MILIEU (relecture du 02/12/2026) : \u00ab Total : -45,20 \u00bb garde son signe, et deux
+  // nombres s\u00e9par\u00e9s par du texte (\u00ab 120,00 \u20ac TTC dont 20,00 \u20ac \u00bb, \u00ab 1 x 12,50 \u00bb) ne se soudent plus \u2014 ils ne sont pas un
+  // montant. Le noyau : le signe, les chiffres et leurs s\u00e9parateurs, entre deux textes sans chiffre.
+  const noyau = s.match(/^[^0-9]*?([(+-]*\d[\d.,]*[-)]*)[^0-9]*$/)
+  if (!noyau) return null
+  s = noyau[1]
 
   let negatif = false
   if (/^\(.+\)$/.test(s)) {
