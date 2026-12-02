@@ -18,40 +18,19 @@ import { executerModule } from '../test/compilationSeparee'
 function extraireClassifieDocument() {
   const source = readFileSync(new URL('../../supabase/functions/extract-piece/index.ts', import.meta.url), 'utf8')
 
-  const morceaux: string[] = ['type ClassificationDocument = string']
-  // Les listes de marqueurs se recopient telles quelles : ce sont elles qui décident, la fonction ne
-  // fait que les essayer dans l'ordre.
-  for (const nom of ['const MARQUEURS_RELEVE_BANCAIRE', 'const MARQUEURS_SOLDE', 'const MARQUEURS_RELEVE_ACTIVITE',
-                     'const MARQUEURS_SITUATION_EPARGNE', 'const MARQUEURS_RECETTE']) {
-    const debut = source.indexOf(nom)
-    expect(debut, `\`${nom}\` introuvable dans l'Edge Function — le garde-fou doit être remis à jour`).toBeGreaterThan(-1)
-    const fin = source.indexOf('\n]\n', debut)
-    expect(fin, `fin de \`${nom}\` introuvable`).toBeGreaterThan(debut)
-    morceaux.push(source.slice(debut, fin + 2))
+  // Depuis GARD-Q2 (02/12/2026), la classification vit dans un bloc copié de src/lib/classificationDuDocument.ts
+  // (classificationDuDocumentCopie.test.ts garde qu'il est au caractère près celui de src/lib) ; elle se sert du bloc du titre
+  // d'une facture (titreDeFactureCopie.test.ts). Les deux blocs de la fonction DÉPLOYÉE, entre leurs bornes, exécutés
+  // ensemble : ce sont eux que ces cas jugent, comme avant, sans rien recopier à la main.
+  const bloc = (nom: string) => {
+    const debut = source.indexOf(`// ── DÉBUT COPIE ${nom} `)
+    const fin = source.indexOf(`// ── FIN COPIE ${nom} `)
+    expect(debut, `le bloc \`${nom}\` est introuvable dans l'Edge Function`).toBeGreaterThan(-1)
+    expect(fin).toBeGreaterThan(debut)
+    return source.slice(debut, fin)
   }
-  // Les marqueurs d'une ligne (l'appel de cotisation sociale, relecture du 04/11/2026), jusqu'à leur fin de ligne.
-  for (const nom of ['const ORGANISMES_SOCIAUX', 'const APPEL_OU_ECHEANCIER', 'const COTISATIONS_SOCIALES']) {
-    const debut = source.indexOf(nom)
-    expect(debut, `\`${nom}\` introuvable dans l'Edge Function — le garde-fou doit être remis à jour`).toBeGreaterThan(-1)
-    morceaux.push(source.slice(debut, source.indexOf('\n', debut) + 1))
-  }
-  // Le titre d'une facture : le bloc copié de src/lib/titreDeFacture.ts, entre ses bornes (titreDeFactureCopie.test.ts
-  // garde qu'il est au caractère près celui de src/lib).
-  const debutTitre = source.indexOf('// ── DÉBUT COPIE titreDeFacture ')
-  const finTitre = source.indexOf('// ── FIN COPIE titreDeFacture ')
-  expect(debutTitre, 'le bloc `titreDeFacture` est introuvable dans l\'Edge Function').toBeGreaterThan(-1)
-  expect(finTitre).toBeGreaterThan(debutTitre)
-  morceaux.push(source.slice(debutTitre, finTitre))
-
-  const entete = 'function classifieDocument(lignes: string[]): ClassificationDocument {'
-  const debut = source.indexOf(entete)
-  expect(debut, '`classifieDocument` introuvable dans l\'Edge Function').toBeGreaterThan(-1)
-  const fin = source.indexOf('\n}\n', debut)
-  expect(fin, 'fin de `classifieDocument` introuvable').toBeGreaterThan(debut)
-  morceaux.push(`export ${source.slice(debut, fin + 2)}`)
-
   // Transpilée, et non plus évaluée telle quelle : le bloc copié porte ses annotations de type.
-  return executerModule<{ classifieDocument: (lignes: string[]) => string }>(morceaux.join('\n')).classifieDocument
+  return executerModule<{ classifieDocument: (lignes: string[]) => string }>(`${bloc('titreDeFacture')}\n${bloc('classificationDuDocument')}`).classifieDocument
 }
 
 const classifieDocument = extraireClassifieDocument()
