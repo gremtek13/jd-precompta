@@ -92,6 +92,22 @@ function normaliser(texte: string): string {
  *      Elle n'est PAS étendue à `tiers` : y retirer les blancs laisserait deux mots voisins se
  *      souder, donc fabriquer une raison sociale que le document ne porte pas.
  */
+function echapper(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+// La citation (son motif, sur le texte normalisé) présente au moins une fois ENTIÈRE : quand elle commence par un chiffre,
+// ni chiffre juste avant, ni chiffre suivi d'un séparateur (« 1.234,56 » coupé en « 234,56 »), ni — pour un montant qui
+// commence par un groupe de trois chiffres — un chiffre et une espace (« 1 234,56 » coupé en « 234,56 ») ; quand elle finit
+// par un chiffre, ni chiffre juste après, ni séparateur suivi d'un chiffre (« 4,56 » coupé en « 4,5 »). Dans le doute (« Qté
+// 3 125,00 »), la citation se rejette : une pièce sans montant se voit et se corrige, un montant faux voyage.
+function citationEntiere(texte: string, motif: string, cible: string, montant: boolean): boolean {
+  const avant = !/^\d/.test(cible) ? ''
+    : montant && /^\d{3}(?!\d)/.test(cible) ? '(?<!\\d)(?<!\\d[.,])(?<!\\d )' : '(?<!\\d)(?<!\\d[.,])'
+  const apres = /\d$/.test(cible) ? '(?!\\d)(?![.,]\\d)' : ''
+  return new RegExp(avant + motif + apres).test(texte)
+}
+
 export function verifierCitations(citations: CitationsChamps, texte: string): VerificationCitations {
   const normalise = normaliser(texte)
   const sansBlancs = normalise.replace(/\s/g, '')
@@ -110,8 +126,14 @@ export function verifierCitations(citations: CitationsChamps, texte: string): Ve
     }
 
     const cible = normaliser(citation)
-    const trouvee = normalise.includes(cible)
-      || (CHAMPS_MONTANT.includes(champ) && sansBlancs.includes(cible.replace(/\s/g, '')))
+    const montant = CHAMPS_MONTANT.includes(champ)
+    // Un nombre cité doit être ENTIER dans le texte (relecture du 02/12/2026) : la recherche d'une sous-chaîne retrouvait
+    // « 34,56 » dans « 1 234,56 » et « 1/06/2025 » dans « 11/06/2025 ». Le montant et la date se bornent ; le tiers et la
+    // devise non (un nom n'a pas de chiffres à couper).
+    const borne = champ !== 'tiers' && champ !== 'devise'
+    const trouvee = (borne ? citationEntiere(normalise, echapper(cible), cible, montant) : normalise.includes(cible))
+      || (montant && sansBlancs.includes(cible.replace(/\s/g, ''))
+        && citationEntiere(normalise, [...cible.replace(/\s/g, '')].map(echapper).join('\\s?'), cible.replace(/\s/g, ''), true))
 
     if (trouvee) retenues[champ] = citation
     else rejetees.push({ champ, citation, motif: 'absente du texte' })

@@ -86,6 +86,18 @@ function normaliser(texte) {
   return texte.replace(/\s+/g, " ").trim().toLowerCase()
 }
 
+function echapper(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
+
+// Une citation présente ENTIÈRE : un nombre ne se coupe pas (relecture du 02/12/2026, la règle de src/lib).
+function citationEntiere(texte, motif, cible, montant) {
+  const avant = !/^\d/.test(cible) ? ""
+    : montant && /^\d{3}(?!\d)/.test(cible) ? "(?<!\\d)(?<!\\d[.,])(?<!\\d )" : "(?<!\\d)(?<!\\d[.,])"
+  const apres = /\d$/.test(cible) ? "(?!\\d)(?![.,]\\d)" : ""
+  return new RegExp(avant + motif + apres).test(texte)
+}
+
 function verifierCitations(citations, texte) {
   const normalise = normaliser(texte)
   const sansBlancs = normalise.replace(/\s/g, "")
@@ -100,8 +112,11 @@ function verifierCitations(citations, texte) {
       continue
     }
     const cible = normaliser(citation)
-    const trouvee = normalise.includes(cible)
-      || (CHAMPS_MONTANT.includes(champ) && sansBlancs.includes(cible.replace(/\s/g, "")))
+    const montant = CHAMPS_MONTANT.includes(champ)
+    const borne = champ !== "tiers" && champ !== "devise"
+    const trouvee = (borne ? citationEntiere(normalise, echapper(cible), cible, montant) : normalise.includes(cible))
+      || (montant && sansBlancs.includes(cible.replace(/\s/g, ""))
+        && citationEntiere(normalise, [...cible.replace(/\s/g, "")].map(echapper).join("\\s?"), cible.replace(/\s/g, ""), true))
     if (trouvee) retenues[champ] = citation
     else rejetees.push({ champ, citation, motif: "absente du texte" })
   }
