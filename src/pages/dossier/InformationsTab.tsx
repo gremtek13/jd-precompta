@@ -494,12 +494,15 @@ export default function InformationsTab({
 
     {/* La source des ventes (chantier EC-Q3, étape VF8b) : un réglage du dossier, comme son identité, et qui commande ce que
         comptent ses factures — juste après elle. La carte lit et écrit seule (SourceDesVentesCard.tsx). */}
-    <SourceDesVentesCard dossierId={dossierId} onReglageRendu={onReglageUpdated} />
+    {/* La bascule des ventes et la numérotation appartiennent au module « Facturation » (OPT3) : fermé, aucune des deux cartes
+        (la relecture du cabinet neuf, 02/12/2026 : elles offraient « Compter les ventes par les factures » à un cabinet sans
+        factures). Aucun dossier n'a alors basculé : la base refuse de fermer la facturation sur un dossier basculé. */}
+    {estOuvert('facturation', modulesOuverts) && <SourceDesVentesCard dossierId={dossierId} onReglageRendu={onReglageUpdated} />}
 
     {/* La numérotation des factures (ligne 51.5, A9b) : le modèle de chaque série, sa suite reprise, ses trous ; derrière
         `CARTE_DE_LA_NUMEROTATION_OFFERTE`, levé le 11/11/2026 sur la décision du cabinet (A9B-Q0 ; la migration d'A9a est en
         base depuis le 10/11/2026). La carte lit et écrit seule. */}
-    <NumerotationDesFacturesCard dossierId={dossierId} />
+    {estOuvert('facturation', modulesOuverts) && <NumerotationDesFacturesCard dossierId={dossierId} />}
 
     {/* L'alerte du chiffre d'affaires (la demande du cabinet du 15/11/2026 ; ses réponses du 16/11/2026) : les seuils de hausse
         et de baisse du dossier, que le cabinet décide dossier par dossier et règle chacun à part, et les trimestres vus avec le
@@ -514,7 +517,7 @@ export default function InformationsTab({
     {/* Les paiements de l'assurance maladie (NOE4-Q1 (C)) : la section de l'onglet Banque ne s'offre que sur un code NAF de
         santé (86…) ; ici, au cabinet seul, la phrase qui dit pourquoi elle s'offre ou non — jamais le silence. Sous le drapeau
         de la section : baissé, elle n'existe nulle part, et rien ne se dit. */}
-    {PAIEMENTS_ASSURANCE_MALADIE_PREVUS && (
+    {PAIEMENTS_ASSURANCE_MALADIE_PREVUS && estOuvert('assurance_maladie', modulesOuverts) && (
       <div className="card" style={{ maxWidth: 640, marginBottom: 20 }}>
         <h3 style={{ marginTop: 0 }}>Paiements de l’assurance maladie</h3>
         <p className="muted" style={{ marginBottom: 0 }}>
@@ -524,14 +527,18 @@ export default function InformationsTab({
     )}
 
     {/* Le dossier du cabinet (ligne 47, LM2) : le chef désigne le dossier où le cabinet facture ses propres honoraires. */}
-    <DossierDuCabinetCard
-      dossierId={dossierId} dossierNom={dossierNom} lecture={designation}
-      onDesignationEcrite={() => setRelectureDesignation((n) => n + 1)}
-    />
+    {/* Module « Honoraires du cabinet » fermé : ni la désignation ni les lettres (relecture du cabinet neuf, 02/12/2026) — sauf
+        sur le dossier qui EST encore désigné, dont la carte reste pour qu'on puisse défaire la désignation. */}
+    {(estOuvert('honoraires', modulesOuverts) || estLeDossierDuCabinet) && (
+      <DossierDuCabinetCard
+        dossierId={dossierId} dossierNom={dossierNom} lecture={designation}
+        onDesignationEcrite={() => setRelectureDesignation((n) => n + 1)}
+      />
+    )}
 
     {/* Les lettres de mission (ligne 47, LM5), derrière `LETTRES_DE_MISSION_PREVUES` : rédigées dans le dossier du cabinet
         seul ; dans le dossier d'un client, ses missions en vigueur, sans montant. Rien tant que la désignation n'est pas lue. */}
-    {designation?.etat === 'lue' && (
+    {estOuvert('honoraires', modulesOuverts) && designation?.etat === 'lue' && (
       <>
         <LettresDeMissionCard dossierId={dossierId} estLeDossierDuCabinet={designation.dossierActuel === dossierId} />
         <MissionsEnVigueurCard dossierId={dossierId} estLeDossierDuCabinet={designation.dossierActuel === dossierId} />

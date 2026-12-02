@@ -3,7 +3,7 @@ import { AuthWeakPasswordError, FunctionsHttpError } from '@supabase/supabase-js
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CE_QUE_PERD_LE_CLIENT, CE_QUI_RESTE_AU_CLIENT, corpsDuMembre } from '../lib/creationDesComptes'
 import { REGLE_DU_MOT_DE_PASSE, refusDuMotDePasse } from '../lib/recuperationMotDePasse'
-import EquipePage from './EquipePage'
+import EquipePage, { SEUL_CHEF_DU_CABINET } from './EquipePage'
 
 // « AJOUTER UN MEMBRE » NE SE PROTÉGEAIT QUE PAR UN ÉTAT (09/10/2026).
 //
@@ -492,5 +492,37 @@ describe('EquipePage — la ligne du compte connecté, aux mots du cabinet', () 
     const cellule = await screen.findByText(/chef@cabinet-fictif\.fr/)
     expect(cellule.textContent).toBe('chef@cabinet-fictif.fr (vous)')
     expect(document.body.textContent).not.toMatch(/\(toi\)/)
+  })
+})
+
+// LE SEUL CHEF NE SE RETIRE PAS (la relecture du cabinet neuf, 02/12/2026) : le premier jour, le chef est seul, et « Retirer » ou
+// « Comptable » sur sa propre ligne lui ôtaient l'équipe et tous les dossiers, sans retour depuis le cabinet.
+describe('EquipePage — la ligne du seul chef du cabinet', () => {
+  const membre = (user_id: string, role = 'comptable_en_chef') => ({ user_id, cabinet_id: 'cab1', role, email: `${user_id}@cabinet-fictif.fr` })
+
+  it('seul chef : ni « Retirer » ni changement de rôle sur sa propre ligne, et la phrase le dit', async () => {
+    faux.membres = [membre('u1')]
+    await act(async () => { render(<EquipePage />) })
+    await screen.findByText(/u1@cabinet-fictif\.fr/)
+    expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull()
+    expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(true)
+    expect(screen.getByText(SEUL_CHEF_DU_CABINET)).toBeTruthy()
+  })
+
+  it('un comptable à côté ne change rien : il n’est pas chef, sa ligne à lui se retire', async () => {
+    faux.membres = [membre('u1'), membre('u2', 'comptable')]
+    await act(async () => { render(<EquipePage />) })
+    const ligneDe = async (adresse: RegExp) => (await screen.findByText(adresse)).closest('tr')!
+    expect(within(await ligneDe(/u1@/)).queryByRole('button', { name: 'Retirer' })).toBeNull()
+    expect(within(await ligneDe(/u2@/)).getByRole('button', { name: 'Retirer' })).toBeTruthy()
+  })
+
+  it('un autre chef lu : sa propre ligne se retire et se rétrograde comme les autres', async () => {
+    faux.membres = [membre('u1'), membre('u2')]
+    await act(async () => { render(<EquipePage />) })
+    await screen.findByText(/u1@cabinet-fictif\.fr/)
+    expect(screen.getAllByRole('button', { name: 'Retirer' })).toHaveLength(2)
+    expect(screen.getAllByRole('combobox').every((s) => !(s as HTMLSelectElement).disabled)).toBe(true)
+    expect(screen.queryByText(SEUL_CHEF_DU_CABINET)).toBeNull()
   })
 })

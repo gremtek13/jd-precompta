@@ -287,14 +287,17 @@ export default function DossiersList() {
   const nomDossier = new Map([...duCabinet, ...dossiers].map((d) => [d.id, d.nom]))
   const activite = depotsRecents.slice(0, NB_ACTIVITES)
 
-  const aujourdhui = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  // La majuscule du seul premier mot : `text-transform: capitalize` en mettait une à chaque mot, et le mois s'écrivait
+  // « Décembre » (la relecture du cabinet neuf, 02/12/2026) — un nom de mois ne prend pas de majuscule en français.
+  const jourLong = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const aujourdhui = jourLong.charAt(0).toUpperCase() + jourLong.slice(1)
 
   return (
     <>
       <div className="page-entete">
         <div>
           <h1>Tableau de bord</h1>
-          <p className="page-sous-titre" style={{ textTransform: 'capitalize' }}>{aujourdhui}</p>
+          <p className="page-sous-titre" data-aujourdhui>{aujourdhui}</p>
         </div>
         <div className="page-entete-actions">
           <button className="btn btn-primary" onClick={() => setParametres({ nouveau: '1' })}>+ Nouveau dossier</button>

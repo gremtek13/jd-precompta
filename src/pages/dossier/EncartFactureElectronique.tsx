@@ -11,6 +11,9 @@ import {
 } from '../../lib/encartFactureElectronique'
 import { useEtatFactureElectronique } from '../../lib/etatFactureElectroniqueLecture'
 import { aujourdHuiAParis } from '../../lib/format'
+import { useModulesOuverts } from '../../context/ModulesOuverts'
+import { estOuvert } from '../../lib/modulesDuCabinet'
+import AvisDuModuleFerme from '../../components/AvisDuModuleFerme'
 
 // L'ENCART « FACTURE ÉLECTRONIQUE » (espace client, étape A6b2 ; conception : HISTORIQUE.md, « L'ESPACE CLIENT, LOGICIEL DE
 // GESTION DU CLIENT : LE PREMIER GROUPE, LA PARITÉ, ET AU-DELÀ », §A.6). UNE carte pour les deux espaces, `espace`
@@ -37,6 +40,12 @@ export default function EncartFactureElectronique(props: Props) {
   const lecture = useEtatFactureElectronique(dossierId)
   // Le jour à Paris, lu au rendu : « à venir » et « reçoit depuis » se jugent à ce jour.
   const aujourdhui = aujourdHuiAParis()
+  // Au cabinet, chaque ligne mène à Justificatifs, où la plateforme et l'adresse se règlent — sous le module « Facture
+  // électronique » (OPT3). Fermé, Justificatifs n'en offre rien (la relecture du cabinet neuf, 02/12/2026 : l'encart y menait
+  // quand même) : l'état reste dit — l'obligation est au socle, OPT3-Q2 (A) —, les lignes ne mènent nulle part, et l'avis du
+  // module dit pourquoi. En lecture des modules, rien ne mène non plus : on ne promet pas un écran avant de le savoir offert.
+  const modules = useModulesOuverts()
+  const reglable = espace === 'client' || estOuvert('facture_electronique', modules.ouverts)
 
   // Où mène une ligne : « Mes ventes » chez le client (« Tes plateformes » y est en tête, avec le bloc de l'adresse), l'onglet
   // Justificatifs au cabinet (la connexion de la plateforme et l'adresse y sont).
@@ -49,7 +58,9 @@ export default function EncartFactureElectronique(props: Props) {
     )
     return espace === 'client'
       ? <Link key={cle} to="/mes-ventes" className="encart-fe-ligne">{corps}</Link>
-      : <button key={cle} type="button" className="encart-fe-ligne" onClick={() => props.onNavigate('pieces')}>{corps}</button>
+      : reglable
+        ? <button key={cle} type="button" className="encart-fe-ligne" onClick={() => props.onNavigate('pieces')}>{corps}</button>
+        : <div key={cle} className="encart-fe-ligne">{corps}</div>
   }
   const texte = (phrases: string[]) => phrases.map((p) => <span key={p} className="encart-fe-texte">{p}</span>)
 
@@ -61,6 +72,12 @@ export default function EncartFactureElectronique(props: Props) {
     const { lu } = lecture
     const manque = phrasesDeCeQuiManque(lu, aujourdhui)
     corps = (
+      <>
+      {espace === 'cabinet' && (
+        <AvisDuModuleFerme
+          quoi="Relier la plateforme agréée du client et déclarer son adresse de réception" module="facture_electronique" cadre="dossier"
+        />
+      )}
       <div className="encart-fe-corps">
         {manque.length > 0 && ligne('manque', 'Ce qui manque', texte(manque))}
         {ligne(
@@ -83,6 +100,7 @@ export default function EncartFactureElectronique(props: Props) {
         })()}
         {props.espace === 'client' && ligne('attente', 'Ce qui t’attend', texte(phrasesDeLAttente(props.attente, lecture)))}
       </div>
+      </>
     )
   } else if (lecture.etat !== 'en_cours') {
     const ratee = phraseDeLaLectureRatee(espace, lecture)
@@ -98,7 +116,7 @@ export default function EncartFactureElectronique(props: Props) {
       infobulleDuSousTitre={infobulle}
       action={espace === 'client'
         ? <Link to="/mes-ventes" className="btn btn-outline btn-sm encart-fe-va">Mes ventes</Link>
-        : <button type="button" className="btn btn-outline btn-sm" onClick={() => props.onNavigate('pieces')}>Justificatifs</button>}
+        : reglable ? <button type="button" className="btn btn-outline btn-sm" onClick={() => props.onNavigate('pieces')}>Justificatifs</button> : undefined}
     >
       {corps}
     </Widget>

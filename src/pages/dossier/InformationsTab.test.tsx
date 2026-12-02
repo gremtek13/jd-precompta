@@ -603,6 +603,44 @@ describe('la carte « Numérotation des factures » (A9b, offerte depuis A9B-Q0)
   })
 })
 
+// LE CABINET NEUF (la relecture du 02/12/2026) : un cabinet qui n'a que le socle voyait dans cet onglet « Compter les ventes par
+// les factures », la numérotation des factures, « Désigner ce dossier comme celui du cabinet » et ses missions — des gestes de
+// modules qu'il n'a pas. Chaque carte suit son module ; la désignation reste sur le dossier encore désigné, pour se défaire.
+describe('les cartes de la facturation et des honoraires suivent leur module', () => {
+  const DESIGNATION = {
+    etat: 'lue', dossierId: 'd1', cabinetId: 'c1', dossierActuel: 'autre', nomDeLActuel: 'Cabinet Martin',
+    actuelPorteUneFactureValidee: false, porteUnAccesClient: false, porteUneFactureEnMandataire: false,
+  }
+
+  it('le socle seul : ni la source des ventes, ni la numérotation, ni le dossier du cabinet, ni ses missions', async () => {
+    faux.dossierDuCabinetLeve = true
+    faux.designation = DESIGNATION
+    monter(undefined, {}, [])
+    expect(await screen.findByText('Informations du client')).toBeTruthy()
+    expect(screen.queryByText('Source des ventes — d1')).toBeNull()
+    expect(screen.queryByText('Numérotation des factures — d1')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Dossier du cabinet' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Missions confiées au cabinet' })).toBeNull()
+  })
+
+  it('la facturation et les honoraires ouverts : les quatre cartes', async () => {
+    faux.dossierDuCabinetLeve = true
+    faux.designation = DESIGNATION
+    monter(undefined, {}, ['facturation', 'honoraires'])
+    expect(await screen.findByText('Source des ventes — d1')).toBeTruthy()
+    expect(screen.getByText('Numérotation des factures — d1')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Dossier du cabinet' })).toBeTruthy()
+  })
+
+  it('les honoraires fermés sur le dossier encore désigné : sa carte reste, pour défaire la désignation', async () => {
+    faux.dossierDuCabinetLeve = true
+    faux.designation = { ...DESIGNATION, dossierActuel: 'd1' }
+    monter(undefined, {}, ['facturation'])
+    expect(await screen.findByRole('heading', { name: 'Dossier du cabinet' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Missions confiées au cabinet' })).toBeNull()
+  })
+})
+
 describe('la phrase des paiements de l’assurance maladie (NOE4-Q1 (C)) : au cabinet, jamais le silence', () => {
   const titre = () => screen.queryByRole('heading', { name: 'Paiements de l’assurance maladie' })
   it('drapeau baissé : la section n’existe nulle part, et rien ne se dit', async () => {
@@ -721,7 +759,7 @@ describe('les purges de minimisation (RGPD5-Q1 et Q2) : chacune sous son module,
     faux.paiementsAssuranceMaladie = true
     try {
       const vue = monter(undefined, { dossierCodeNaf: '86.90D' }, [])
-      expect(await screen.findByText('Numérotation des factures — d1')).toBeTruthy()
+      expect(await screen.findByText('Informations du client')).toBeTruthy()
       expect(screen.queryByText(/Purge des/)).toBeNull()
       vue.unmount()
       monter(undefined, { dossierCodeNaf: '86.90D' }, ['assistant'])

@@ -1716,6 +1716,9 @@ a.btn { text-decoration: none; }
   padding: 12px 14px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius);
   transition: background var(--duree) var(--ease), border-color var(--duree) var(--ease);
 }
+/* Une ligne qui ne mène nulle part (au cabinet, le module « Facture électronique » fermé) : ni main ni survol. */
+div.encart-fe-ligne { cursor: default; }
+div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(--color-border); }
 .encart-fe-ligne:hover { background: var(--color-surface-2); border-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-border)); }
 .encart-fe-ligne:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring-primary); }
 .encart-fe-titre { font-size: 0.8rem; font-weight: 700; color: var(--color-text-light); }

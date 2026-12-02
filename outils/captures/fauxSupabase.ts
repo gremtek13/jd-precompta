@@ -102,7 +102,8 @@ const MEMBRE_DU_BANC = typeof localStorage === 'undefined' ? false : localStorag
 const CHARGE_DU_BANC = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-charge') === '1'
 // LE CABINET NEUF (levier `banc-cabinet-neuf`, 02/12/2026, la relecture du premier jour d'un autre cabinet) : `socle`, un cabinet
 // qui n'a que le socle des modules (aucune ligne d'`options_des_cabinets`, comme `create-cabinet` le crée) et ses dossiers ;
-// `vide`, le même sans aucun dossier — le premier jour. Le nom du cabinet devient neutre, sans logo ni couleur. Sans lui, rien
+// `vide`, le même sans aucun dossier — le premier jour ; `dossier-neuf`, son seul dossier tout juste créé (`DOSSIER_NEUF`). Le nom
+// du cabinet devient neutre, sans logo ni couleur. Sans lui, rien
 // ne change.
 const CABINET_NEUF_DU_BANC = typeof localStorage === 'undefined' ? null : localStorage.getItem('banc-cabinet-neuf')
 const LIGNES_PAR_PAGE_DE_POSTGREST = 1000
@@ -200,6 +201,14 @@ dossiers.push({
   // l'onglet Factures la lit, et se dirait illisible sans elle.
   reprise_des_factures_le: '2026-09-01',
 })
+
+// LE DOSSIER NEUF du cabinet neuf (levier `banc-cabinet-neuf` à `dossier-neuf`, 02/12/2026) : le seul dossier de ce cabinet, tel que
+// « Nouveau dossier » le crée — un nom, aucun SIRET ni code NAF, le statut de TVA à préciser — et rien d'autre : aucune ligne d'aucune
+// table ne le cite, chaque onglet s'ouvre donc sur son premier jour.
+const DOSSIER_NEUF: Ligne = {
+  ...(dossiers.find((d) => d.id === 'd2') as Ligne),
+  id: 'dn', nom: 'Anne Durand', code_email: 'anne-durand-0a1b2c', created_at: '2026-12-01T09:00:00Z', updated_at: '2026-12-01T09:00:00Z',
+}
 
 // Les postes sont ceux que le formulaire connaît (lib/cases2035.ts), comme un cabinet les saisit — sauf
 // l'électricité, laissée sur un poste qu'aucune case ne reçoit : c'est elle qui fait paraître « Postes sans
@@ -2577,7 +2586,8 @@ const TABLES: Record<string, Ligne[]> = {
     message(3, 'user', 'Il reste une pièce sans catégorie ?'),
     message(4, 'assistant', 'Oui, une seule : LogiSoins, 29,00 € le 18/08/2026. C’est un abonnement de logiciel : une catégorie « Logiciels et abonnements » conviendrait.', ['lister_pieces']),
   ],
-  cabinet_admins: CLIENT_DU_BANC ? [] : [{ user_id: 'u1', cabinet_id: 'cab1', role: MEMBRE_DU_BANC ? 'comptable' : 'comptable_en_chef' }],
+  // L'adresse du compte, que `create-cabinet` et `create-team-member` posent sur sa ligne : l'équipe l'affiche (sans elle, « — »).
+  cabinet_admins: CLIENT_DU_BANC ? [] : [{ user_id: 'u1', cabinet_id: 'cab1', role: MEMBRE_DU_BANC ? 'comptable' : 'comptable_en_chef', email: 'cabinet@exemple.fr' }],
   // Les assignations du membre de l'équipe (23Q2Q2Q1-Q1) ; aucune pour le chef, qui tient tous les dossiers du cabinet.
   dossier_assignations: MEMBRE_DU_BANC
     ? DOSSIERS_ASSIGNES_AU_MEMBRE.map((dossierId) => ({ id: `da-u1-${dossierId}`, dossier_id: dossierId, user_id: 'u1', created_at: '2026-01-05T09:00:00Z' }))
@@ -2627,7 +2637,7 @@ const TABLES: Record<string, Ligne[]> = {
   // existants le jour de la migration — sans elles, chaque visite tomberait au socle seul et perdrait ses onglets.
   options_des_cabinets: CABINET_NEUF_DU_BANC ? [] : MODULES_OPTIONNELS.map((module) => ({ cabinet_id: 'cab1', module, ouverte: true })),
   // Pour le membre de l'équipe, ce que `dossiers_select` lui rend : ses dossiers assignés, et celui dont il est client.
-  dossiers: CABINET_NEUF_DU_BANC === 'vide' ? [] : MEMBRE_DU_BANC
+  dossiers: CABINET_NEUF_DU_BANC === 'vide' ? [] : CABINET_NEUF_DU_BANC === 'dossier-neuf' ? [DOSSIER_NEUF] : MEMBRE_DU_BANC
     ? dossiers.filter((d) => [...DOSSIERS_ASSIGNES_AU_MEMBRE, DOSSIER_DONT_LE_MEMBRE_EST_CLIENT].includes(String(d.id)))
     : dossiers,
   categories,

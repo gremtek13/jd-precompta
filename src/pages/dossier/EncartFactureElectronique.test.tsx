@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import EncartFactureElectronique from './EncartFactureElectronique'
+import { ModulesFournis } from '../../context/ModulesOuverts'
 import { CE_QUE_ETABLIT } from '../../lib/adressesReceptionVue'
 import { motsDuCabinet } from '../../lib/espaceVentes'
 import type { AttenteDeLEncart } from '../../lib/encartFactureElectronique'
@@ -309,6 +310,32 @@ describe('chaque ligne mène à son écran, par la navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Justificatifs' }))
     expect(onglets).toEqual(['pieces', 'pieces', 'pieces'])
     expect(document.querySelectorAll('a')).toHaveLength(0)
+  })
+
+  // LE CABINET NEUF (la relecture du 02/12/2026) : sans le module « Facture électronique », Justificatifs n'offre ni la
+  // plateforme ni l'adresse ; l'encart y menait quand même. L'état reste dit (l'obligation est au socle, OPT3-Q2 (A)), rien ne
+  // mène nulle part, et l'avis du module dit pourquoi.
+  it('au cabinet, le module « Facture électronique » fermé : l’état dit, aucune ligne ni bouton qui mène, l’avis du module', async () => {
+    const onglets: string[] = []
+    faux.data = ETAT_NEUF
+    render(
+      <MemoryRouter>
+        <ModulesFournis etat={{ etat: 'lus', ouverts: ['facturation'] }}>
+          <div className="bento"><EncartFactureElectronique espace="cabinet" dossierId="d1" onNavigate={(o) => onglets.push(o)} /></div>
+        </ModulesFournis>
+      </MemoryRouter>,
+    )
+    await lire()
+    expect(sousTitre()).toBe('À compléter : 2 points')
+    expect(lignes().length).toBeGreaterThan(0)
+    for (const ligne of lignes()) {
+      expect(ligne.tagName).toBe('DIV')
+      fireEvent.click(ligne)
+    }
+    expect(screen.queryByRole('button', { name: 'Justificatifs' })).toBeNull()
+    expect(onglets).toEqual([])
+    expect(document.querySelector('[data-module-ferme="facture_electronique"]')?.textContent)
+      .toMatch(/^Relier la plateforme agréée du client et déclarer son adresse de réception appartient au module « Facture électronique »/)
   })
 
   it('aucune fenêtre ne s’ouvre d’ici : ni dialogue, ni fenêtre dans la source de la carte', async () => {
