@@ -1,7 +1,7 @@
 -- LE PLAFOND DES LECTURES DIRECTES D'EXTRACT-PIECE ET LA RÉSERVATION D'UNE PIÈCE JOINTE REÇUE (EDGE-Q1 (A) et EDGE-Q2 (A),
 -- réponses du cabinet sur la recommandation) — PRÉPARÉE le 02/12/2026, PAS APPLIQUÉE. Le constat : HISTORIQUE.md, « 02/12/2026 —
 -- RELECTURE ADVERSE DES SEIZE EDGE FUNCTIONS AVANT LE PREMIER DOSSIER RÉEL » ; le récit : « 02/12/2026 — EDGE-Q1, EDGE-Q2 ET
--- PATIENT-Q2 ». Son retour : supabase/preparees/retour/20261202160100_retour_lectures_directes_et_receptions_reservees.sql.
+-- PATIENT-Q2 ». Son retour : supabase/preparees/retour/20261202150100_retour_lectures_directes_et_receptions_reservees.sql.
 -- Son essai : supabase/essais/lecturesDirectesEtReceptionsReservees.sql (joué en production après le collage ; EN ATTENTE
 -- avant), et le bloc LR de supabase/essais/rls.sql. Le module qui la redit : src/lib/lecturesDirectesEtReceptions.ts, confronté
 -- à ce texte par src/lib/lecturesDirectesEtReceptions.test.ts. Les deux constantes des fonctions, BAISSÉES :
