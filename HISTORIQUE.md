@@ -56679,3 +56679,19 @@ essais inchangés, mais `rls` (4 jeux d'essai), `factures` (105), `numerotationC
 n'y part) ; le plafond d'e-mails se lit sans se réserver (choix déjà écrit). Ouvertes : une facture au total négatif, une
 facture d'une année passée ouvrant sa série en décembre de l'année suivante (FACT2-Q3, FACT2-Q4). Non joué : le validateur
 officiel EN 16931 (ses artefacts se tirent par git hors du dépôt, refusé dans ce worktree).
+### 02/12/2026 — RELECTURE ADVERSE DES CALCULS D'UN BNC EN TRÉSORERIE, PAR L'EXÉCUTION : AUCUN CHIFFRE FAUX ÉTABLI
+
+(Agent architecte, sans base ni migration.) Cherché AILLEURS que le 28/11/2026. **Les cotisations contre le moteur de l'Urssaf,
+sur une grille dense** jouée hors du dépôt (`modele-ti` 0.1.0, `publicodes` 1.10.3, installés dans un dossier à part) : 4 030
+cas du volet Urssaf (de −2 000 à 400 000 €, pas de 2 500 €, plus le revenu dont l'assiette tombe à 0,2 à 10 plafonds et les
+deux bornes de l'abattement, un euro dessous, pile, dessus ; les six professions, 2025 et 2026) — aucun écart, poste par poste,
+à l'euro ; 1 914 cas de la retraite (même méthode, pas de 5 000 €, les bornes de 0,115 à 5 plafonds) — aucun écart hors de
+l'exception déjà nommée du complémentaire de la CARPIMKO à son plancher et à son plafond (202 cas sur la grille dense, la
+même règle). On garde au dépôt les bornes de l'assiette (`oracle.mjs`, 108 cas de plus pour l'infirmière et la CIPAV, la
+référence régénérée, les cas d'hier identiques). **Le PDF du millésime 2026** relu par `pdfjs-dist` : chacune des 48 cases
+du tableau porte son code une seule fois sur les deux pages, s'ancre sur sa propre ligne, à droite de son code, sans partager
+sa cellule ; la plus étroite (DC, 54 pt) tient « 99 999 999 » en Helvetica 9. **Les fuseaux** : les tests de la 2035, de la
+2035-SD, du cadre 7, des amortissements, du barème, du forfait, des cotisations, de la régularisation et de la répétition
+(1 183) verts sous UTC, New York, Auckland, Kiritimati (UTC+14) et Pago Pago (UTC−11). **Le barème kilométrique** : les
+coefficients électriques redits un par un à 120 % arrondi au millième des thermiques. Non couverts : la cession d'un bien et
+le plafond de l'article 39-4 (déjà D4, D8 du 03/11/2026). Question : MADELIN-Q1 (le plafond de l'article 154 bis, II).
