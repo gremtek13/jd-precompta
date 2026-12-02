@@ -34,8 +34,13 @@ associer, le débit d'une pièce validée — le rapprochement proposé —, des
 doublon probable, une facture échue impayée (M2026-0040), un appel Urssaf de février 2027 saisi d'avance, des seuils d'alerte
 du chiffre d'affaires à 5 % (la hausse sur douze mois se dit au 3ᵉ trimestre), les dotations de 2026 non écrites.
 
-**Ce qu'il ne porte pas** : aucun fichier de pièce (le script n'écrit que la base ; « Aperçu indisponible. » — question
-DEMO-Q1), aucun accès client, aucune connexion de banque ni de plateforme.
+**Ce qu'il ne porte pas** : aucun fichier de pièce (le script n'écrit que la base ; « Aperçu indisponible. », dit en séance —
+DEMO-Q1 (A)), aucun accès client, aucune connexion de banque ni de plateforme. **L'empreinte d'un fichier absent** : chaque pièce
+porte pour `storage_hash` le SHA-256 du texte « jd-precompta, dossier de démonstration, fichier absent : pièce <identifiant> »,
+et la balance reprise celui de « … : balance reprise au 01/01/2025 » — la forme d'une empreinte, unique, la même à chaque
+génération, qu'aucun fichier ne porte. La PieceRef du FEC (« AAAAMMJJ » et ses huit premiers caractères) et la piste d'audit la
+lisent comme celle d'un dépôt réel ; aucune PieceRef n'est en double (l'outil le vérifie avant d'écrire). Jusqu'au 02/12/2026,
+« demonstration-0000000000NN » n'en avait pas la forme : toutes les PieceRef finissaient par `de300000` (EXPDEMO).
 
 **Comment il est fait.** `script.mts` joue l'année sur une RÉPLIQUE par les fonctions de l'application, sous le chef d'un
 cabinet jetable, et enregistre chaque geste accepté (un refus arrête tout). Le script les rejoue dans le même ordre, dans une

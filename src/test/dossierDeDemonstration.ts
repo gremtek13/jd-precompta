@@ -112,8 +112,10 @@ const nomDuReleve = (a: number, m: number) => `releve-demo-${a}-${deux(m)}.csv`
 
 // ── Les pièces ───────────────────────────────────────────────────────────────────────────────────────────────────────
 let rangPiece = 0
-/** Une empreinte de forme SHA-256 (64 chiffres hexadécimaux), fabriquée et unique : aucun fichier n'est derrière. */
-const empreinteFabriquee = (n: number) => `de305000${n.toString(16).padStart(8, '0')}`.repeat(4)
+/** Une empreinte de forme SHA-256 (64 chiffres hexadécimaux), fabriquée et unique : aucun fichier n'est derrière. Le rang en
+ *  TÊTE : la PieceRef du FEC lit les huit premiers caractères (`referenceDUnePiece`) ; sous le préfixe `de305000` en tête, toutes
+ *  les pièces portaient la même fin de référence et deux pièces d'un même jour se confondaient (EXPDEMO, 02/12/2026). */
+const empreinteFabriquee = (n: number) => `${n.toString(16).padStart(8, '0')}de305000`.repeat(4)
 function piece(o: {
   date: string; ttc: number; categorie: Categorie | null; tiers: string | null; fichier: string;
   type?: Piece['type_piece']; statut?: Piece['statut']; confiance?: Piece['confiance']
