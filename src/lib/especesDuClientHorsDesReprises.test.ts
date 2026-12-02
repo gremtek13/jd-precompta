@@ -159,13 +159,18 @@ describe('A8Q5Q3Q2Q2-Q1 — la lecture et ce que « Mes pièces » en fait', () 
     const ratee = piecesHorsDeLaCaisseSelon(true, { dossierId: 'd1', lecture: { etat: 'illisibles', motif: 'liste illisible' } }, 'd1')
     expect(ratee.etat).toBe('illisibles')
     if (ratee.etat === 'illisibles') for (const m of MOTS_DU_CABINET) expect(ratee.texte, m.nom).not.toMatch(m.motif)
+    // PRAT2 (02/12/2026) : le message de la base reste hors de la phrase du praticien, à part pour l'infobulle (PRAT-Q1).
+    if (ratee.etat === 'illisibles') {
+      expect(ratee.texte).not.toContain('liste illisible')
+      expect(ratee.motif).toBe('liste illisible')
+    }
   })
 
   it('les gestes : offerts sans objet ou la liste lue ; ni en attente ni illisible, et la phrase alors', () => {
-    expect(gestesDeLaCaisseOfferts({ etat: 'sans_objet' })).toEqual({ offerts: true, raison: null })
-    expect(gestesDeLaCaisseOfferts({ etat: 'lues', pieces: new Set() })).toEqual({ offerts: true, raison: null })
-    expect(gestesDeLaCaisseOfferts({ etat: 'attente' })).toEqual({ offerts: false, raison: null })
-    expect(gestesDeLaCaisseOfferts({ etat: 'illisibles', texte: 'phrase' })).toEqual({ offerts: false, raison: 'phrase' })
+    expect(gestesDeLaCaisseOfferts({ etat: 'sans_objet' })).toEqual({ offerts: true, raison: null, motif: null })
+    expect(gestesDeLaCaisseOfferts({ etat: 'lues', pieces: new Set() })).toEqual({ offerts: true, raison: null, motif: null })
+    expect(gestesDeLaCaisseOfferts({ etat: 'attente' })).toEqual({ offerts: false, raison: null, motif: null })
+    expect(gestesDeLaCaisseOfferts({ etat: 'illisibles', texte: 'phrase', motif: 'refus' })).toEqual({ offerts: false, raison: 'phrase', motif: 'refus' })
   })
 
   it('avant le clic : les mots de la base sur une pièce de la liste, rien sur une autre, rien sans le drapeau', () => {

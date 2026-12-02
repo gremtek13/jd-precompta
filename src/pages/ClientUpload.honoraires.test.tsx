@@ -72,7 +72,10 @@ describe('« Mes pièces » et les honoraires déposés', () => {
   it('drapeau levé, lecture refusée : rien n’est deviné, une ligne le dit', async () => {
     faux.honoraires = { data: [], error: { message: 'refus fictif' }, count: null }
     await monter()
-    await waitFor(() => expect(texte()).toContain('On n’a pas pu lire quelles pièces ton cabinet a déposées pour ses honoraires (refus fictif)'))
+    // PRAT2 (02/12/2026) : la phrase sans le message de la base, qui passe en infobulle (PRAT-Q1).
+    await waitFor(() => expect(texte()).toContain('On n’a pas pu lire quelles pièces ton cabinet a déposées pour ses honoraires.'))
+    expect(texte()).not.toContain('refus fictif')
+    expect(screen.getByText(/On n’a pas pu lire quelles pièces ton cabinet/).getAttribute('title')).toBe('refus fictif')
     expect(texte()).not.toContain('déposée par ton cabinet —')
     expect(texte()).toContain('Facture — en attente de traitement')
   })

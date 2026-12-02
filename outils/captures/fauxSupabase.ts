@@ -4161,6 +4161,73 @@ async function lectureFictiveDuBanc(corps: unknown): Promise<{ data: unknown; er
   }
 }
 
+function rpcServie(nom: string, args?: { p_dossier_id?: string } & Ligne): unknown {
+  return (refuseeParLeBanc(nom)
+    ? Promise.resolve((JOURNAL_DES_ECRITURES.push({ genre: `rpc ${nom} refusé`, table: '', lignes: 0, filtresNonTenus: [] }), { data: null, error: ERREUR_DU_BANC }))
+    : nom === 'caisse_du_client'
+    ? caisseDuClientDuBanc(args)
+    : nom === 'plafonds_de_l_assistant'
+      ? plafondsDuBanc()
+      // Le levier `banc-super` : le compte du banc est super-administrateur (la page des cabinets et de leurs modules, /comptes-master).
+      : nom === 'is_super_admin' && levierDuBanc('banc-super') === '1'
+        ? Promise.resolve({ data: true, error: null })
+      // `honoraires_deposes_au_dossier` (LM8, migration `depot_des_honoraires`, en production depuis le 12/11/2026), que « Mes pièces »
+      // lit pour nommer une facture d'honoraires du cabinet : le banc n'en dépose aucune, une liste vide lue en entier. Sans elle, la
+      // réponse par défaut (`false`) n'est pas une liste, et « Mes pièces » disait au client « On n'a pas pu lire quelles pièces ton
+      // cabinet a déposées pour ses honoraires » à chaque visite (vu au parcours du MVP, 28/11/2026).
+      : nom === 'honoraires_deposes_au_dossier'
+        ? Promise.resolve({ data: [], error: null, count: 0 })
+      // `ventes_facturees_de_la_simulation` (VF8e), que « Ma simulation » lit pour toute société : un dossier qui n'a pas basculé
+      // n'en a aucune, et la fonction le rend ainsi (« Un dossier qui n'a pas basculé : rien », migration
+      // `simulation_des_ventes_facturees`). Sans cette réponse, la simulation de l'atelier (d7) disait ses factures « pas affichées
+      // en entier » et ne se calculait pas. Le dossier basculé (d12) n'est pas servi : sa simulation le dit.
+      : nom === 'ventes_facturees_de_la_simulation' && (TABLES.dossiers ?? []).some((d) => d.id === args?.p_dossier_id && d.ventes_par_les_factures !== true)
+        ? Promise.resolve({ data: { par_mois: {}, sources: [] }, error: null })
+      : Promise.resolve(journaliserLaFonction(nom, rpcDesParametres(nom, args) ?? rpcDesEcrituresLibres(nom, args) ?? rpcDesReglagesDExport(nom, args) ?? rpcDesPurges(nom, args))
+        ?? rpcDesGestes(nom, args)
+        ?? rpcDesVentes(nom, args)
+        ?? rpcDuBanc(nom, args?.p_dossier_id)))
+}
+
+// UNE FONCTION SQL REFUSÉE OU LENTE (relecture adverse du 02/12/2026, suite de l'espace du praticien) : les leviers de lecture
+// (`banc-lecture-refusee`, `-partielle`, `-lente`) ne jugeaient que les TABLES ; beaucoup d'écrans du client lisent par une fonction
+// (« Ma banque », « Ma caisse », l'état du dossier, l'aperçu de l'e-reporting, le RIB, « Ma simulation »…). `banc-fonction-refusee`
+// (une liste de noms séparés par des virgules, `*` pour toutes) rend l'erreur d'un refus de la base, `42501`, comme PostgREST ;
+// `banc-fonction-lente` (même forme) rend la réponse servie après quatre secondes. La réponse d'une fonction se lit en promesse ou
+// en chaîne (`caisse_du_client`, que `lireTout` pagine) : la chaîne garde ses maillons, et seule son issue change.
+const fonctionsDuLevier = (cle: string): string[] => (levierDuBanc(cle) ?? '').split(',').map((c) => c.trim()).filter(Boolean)
+const visee = (liste: string[], nom: string): boolean => liste.includes(nom) || liste.includes('*')
+function issueDifferee(rendu: unknown, issue: (r: Promise<unknown>) => Promise<unknown>): unknown {
+  const maillons: Record<string, unknown> = {}
+  const cible = rendu as Record<string, unknown>
+  for (const cle of ['select', 'eq', 'in', 'order', 'range', 'limit', 'gte', 'lte', 'neq', 'is']) {
+    maillons[cle] = (...a: unknown[]) => {
+      const suite = typeof cible?.[cle] === 'function' ? (cible[cle] as (...x: unknown[]) => unknown)(...a) : cible
+      return issueDifferee(suite, issue)
+    }
+  }
+  for (const cle of ['maybeSingle', 'single']) {
+    maillons[cle] = () => issue(Promise.resolve(typeof cible?.[cle] === 'function' ? (cible[cle] as () => unknown)() : cible))
+  }
+  maillons.then = (suite: (r: unknown) => unknown, echec?: (e: unknown) => unknown) => issue(Promise.resolve(rendu as unknown)).then(suite, echec)
+  return maillons
+}
+// Le journal des fonctions appelées (`window.__fonctionsDuBanc`), dans l'ordre : ce qu'un écran lit par fonction, que la visite relit.
+const FONCTIONS_APPELEES: string[] = []
+if (typeof window !== 'undefined') (window as unknown as { __fonctionsDuBanc: string[] }).__fonctionsDuBanc = FONCTIONS_APPELEES
+function fonctionDuBanc(nom: string, servie: () => unknown): unknown {
+  FONCTIONS_APPELEES.push(nom)
+  if (visee(fonctionsDuLevier('banc-fonction-refusee'), nom)) {
+    const refus = { data: null, error: { message: `permission denied for function ${nom}`, code: '42501', details: null, hint: null }, count: null }
+    return issueDifferee(null, () => Promise.resolve(refus))
+  }
+  const rendu = servie()
+  if (visee(fonctionsDuLevier('banc-fonction-lente'), nom)) {
+    return issueDifferee(rendu, (r) => new Promise((ok) => setTimeout(() => ok(r), 4000)))
+  }
+  return rendu
+}
+
 export const supabase = {
   auth: {
     refreshSession: () => Promise.resolve({ data: { session, user: session.user }, error: null }),
@@ -4212,31 +4279,7 @@ export const supabase = {
   },
   // « Vérifier l'empreinte » d'un exercice validé répond « intacte » ; la couverture du relevé et les droits de
   // l'appelant (espace client, étape P7), comme leurs fonctions en base ; tout autre appel, faux.
-  rpc: (nom: string, args?: { p_dossier_id?: string } & Ligne) => (refuseeParLeBanc(nom)
-    ? Promise.resolve((JOURNAL_DES_ECRITURES.push({ genre: `rpc ${nom} refusé`, table: '', lignes: 0, filtresNonTenus: [] }), { data: null, error: ERREUR_DU_BANC }))
-    : nom === 'caisse_du_client'
-    ? caisseDuClientDuBanc(args)
-    : nom === 'plafonds_de_l_assistant'
-      ? plafondsDuBanc()
-      // Le levier `banc-super` : le compte du banc est super-administrateur (la page des cabinets et de leurs modules, /comptes-master).
-      : nom === 'is_super_admin' && levierDuBanc('banc-super') === '1'
-        ? Promise.resolve({ data: true, error: null })
-      // `honoraires_deposes_au_dossier` (LM8, migration `depot_des_honoraires`, en production depuis le 12/11/2026), que « Mes pièces »
-      // lit pour nommer une facture d'honoraires du cabinet : le banc n'en dépose aucune, une liste vide lue en entier. Sans elle, la
-      // réponse par défaut (`false`) n'est pas une liste, et « Mes pièces » disait au client « On n'a pas pu lire quelles pièces ton
-      // cabinet a déposées pour ses honoraires » à chaque visite (vu au parcours du MVP, 28/11/2026).
-      : nom === 'honoraires_deposes_au_dossier'
-        ? Promise.resolve({ data: [], error: null, count: 0 })
-      // `ventes_facturees_de_la_simulation` (VF8e), que « Ma simulation » lit pour toute société : un dossier qui n'a pas basculé
-      // n'en a aucune, et la fonction le rend ainsi (« Un dossier qui n'a pas basculé : rien », migration
-      // `simulation_des_ventes_facturees`). Sans cette réponse, la simulation de l'atelier (d7) disait ses factures « pas affichées
-      // en entier » et ne se calculait pas. Le dossier basculé (d12) n'est pas servi : sa simulation le dit.
-      : nom === 'ventes_facturees_de_la_simulation' && (TABLES.dossiers ?? []).some((d) => d.id === args?.p_dossier_id && d.ventes_par_les_factures !== true)
-        ? Promise.resolve({ data: { par_mois: {}, sources: [] }, error: null })
-      : Promise.resolve(journaliserLaFonction(nom, rpcDesParametres(nom, args) ?? rpcDesEcrituresLibres(nom, args) ?? rpcDesReglagesDExport(nom, args) ?? rpcDesPurges(nom, args))
-        ?? rpcDesGestes(nom, args)
-        ?? rpcDesVentes(nom, args)
-        ?? rpcDuBanc(nom, args?.p_dossier_id))),
+  rpc: (nom: string, args?: { p_dossier_id?: string } & Ligne) => fonctionDuBanc(nom, () => rpcServie(nom, args)),
   from: (table: string) => requete(table),
   storage: {
     // Le seau `ventes` (étape A5c2a) rend et range les logos ; les autres seaux restent une maquette.

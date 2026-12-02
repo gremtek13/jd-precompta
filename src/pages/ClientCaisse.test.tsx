@@ -169,10 +169,13 @@ describe('avant la lecture, et la case relue à la base', () => {
     sansBouton('Enregistrer')
   })
 
-  it('des droits illisibles ferment l’écran, avec leur motif', async () => {
+  // PRAT2 (02/12/2026) : le motif de la base n'entre pas dans la phrase du praticien — l'infobulle le porte (PRAT-Q1).
+  it('des droits illisibles ferment l’écran ; la phrase sans le motif, le motif en infobulle', async () => {
     faux.droits = []
     render(<MemoryRouter><ClientCaisse /></MemoryRouter>)
-    await screen.findByText(/Ta caisse ne s’affiche pas : ton accès à ta caisse n’a pas pu être vérifié \(droits illisibles\)/)
+    const phrase = await screen.findByText(/^Ta caisse ne s’affiche pas : ton accès à ta caisse n’a pas pu être vérifié\. Sans elle/)
+    expect(phrase.getAttribute('title')).toBe('droits illisibles')
+    expect(document.body.textContent).not.toContain('droits illisibles')
     sansBouton('Enregistrer')
   })
 })

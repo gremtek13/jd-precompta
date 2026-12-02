@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { REFUS_DU_DEPOT, type DepotLu } from './depotDesHonoraires'
 import {
-  clientDeLaFacture, confirmationDuDepot, honorairesDeposesIllisibles, lignesDuDepot, motDuClientPourLaPiece, motsDeLEtat,
+  clientDeLaFacture, confirmationDuDepot, HONORAIRES_DEPOSES_ILLISIBLES, lignesDuDepot, motDuClientPourLaPiece, motsDeLEtat,
   type FactureDuDepot, type LettreDuClient, type LienLu,
 } from './depotDesHonorairesVue'
 
@@ -86,6 +86,6 @@ describe('les mots', () => {
   it('« Mes pièces » tutoie, et dit une lecture ratée', () => {
     expect(motDuClientPourLaPiece('facture')).toBe('Facture d’honoraires déposée par ton cabinet')
     expect(motDuClientPourLaPiece('avoir')).toBe('Avoir d’honoraires déposé par ton cabinet')
-    expect(honorairesDeposesIllisibles('refus')).toContain('(refus)')
+    expect(HONORAIRES_DEPOSES_ILLISIBLES).not.toMatch(/\(/)
   })
 })

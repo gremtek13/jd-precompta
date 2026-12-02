@@ -2,6 +2,7 @@ import {
   COLONNES_DE_LA_NATURE, COLONNES_DES_OPERATIONS_DU_CLIENT, COLONNES_DU_DOSSIER_DU_CLIENT, jourLu, type CategorieDeLaNature, type DossierDuClient,
   type JourDeLaCaisseDuClient, type NatureDesRecettesLue, type OperationDuClient,
 } from './caisseClient'
+import { motifDeLaLecture } from './motifAuClient'
 import { lireTout, type LectureComplete, type TrancheLue } from './lectureComplete'
 import { messageErreur } from './messageErreur'
 import { supabase } from './supabase'
@@ -78,7 +79,7 @@ export async function lireLaCaisseDuClient(dossierId: string, annee: number, ann
     ])
     if (droit.motif !== null) return { dossierId, annee, etat: 'echec', motif: `ton accès à ta caisse n’a pas pu être vérifié (${droit.motif})` }
     if (!droit.caisse) return { dossierId, annee, etat: 'sans_caisse' }
-    if (dossierLu.error) return { dossierId, annee, etat: 'echec', motif: messageErreur(dossierLu.error, 'ta société n’a pas pu être lue') }
+    if (dossierLu.error) return { dossierId, annee, etat: 'echec', motif: motifDeLaLecture('ta société n’a pas pu être lue', dossierLu.error) }
     const dossier = dossierLu.data as DossierDuClient | null
     if (dossier == null || dossier.id !== dossierId) return { dossierId, annee, etat: 'echec', motif: 'ta société n’a pas pu être lue' }
     const etrangere = operations.lignes.some((o) => o.dossier_id !== dossierId)
@@ -95,7 +96,7 @@ export async function lireLaCaisseDuClient(dossierId: string, annee: number, ann
       : { lignes: parAnnee.flatMap((l) => l.lignes), complete: true, motif: null }
     return { dossierId, annee, etat: 'lue', dossier, nature, operations: operationsGardees, jours }
   } catch (erreur) {
-    return { dossierId, annee, etat: 'echec', motif: messageErreur(erreur, 'ta caisse n’a pas pu être lue') }
+    return { dossierId, annee, etat: 'echec', motif: motifDeLaLecture('ta caisse n’a pas pu être lue', erreur) }
   }
 }
 

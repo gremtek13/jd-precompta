@@ -77,8 +77,18 @@ describe('« Mes comptes »', () => {
     expect(await screen.findByText(/ne porte plus « Comptes »/)).toBeTruthy()
     second.unmount()
     faux.reponse = Promise.resolve({ dossierId: 'd1', etat: 'echec', motif: 'refus' })
-    render(<ClientComptes />)
+    const troisieme = render(<ClientComptes />)
     expect(await screen.findByText(/Tes comptes ne s’affichent pas : refus/)).toBeTruthy()
+    troisieme.unmount()
+    // PRAT2 (02/12/2026) : un motif qui finit par le message de la base le garde en infobulle, hors de la phrase (PRAT-Q1).
+    faux.reponse = Promise.resolve({
+      dossierId: 'd1', etat: 'echec',
+      motif: 'ton accès à tes comptes n’a pas pu être vérifié (permission denied for function droits_sur_le_dossier)',
+    })
+    render(<ClientComptes />)
+    const phrase = await screen.findByText(/Tes comptes ne s’affichent pas : ton accès à tes comptes n’a pas pu être vérifié\./)
+    expect(phrase.getAttribute('title')).toBe('permission denied for function droits_sur_le_dossier')
+    expect(document.body.textContent).not.toContain('permission denied')
   })
 
   it('un contenu illisible ne montre aucun chiffre ; une réponse d’une autre société ne s’affiche pas', async () => {

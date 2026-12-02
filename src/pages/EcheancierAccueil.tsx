@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { droitsSur } from '../lib/droitsAcces'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { droitsMasques } from '../lib/modulesDuCabinet'
-import { ECHEANCIER_ILLISIBLE, ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE, composerEcheancier } from '../lib/echeancierClient'
+import { ECHEANCIER_ILLISIBLE, ECHEANCIER_MONTANTS_INVERIFIABLES, ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE, composerEcheancier } from '../lib/echeancierClient'
 import { useEcheancierDuClient } from '../lib/echeancierClientLecture'
 import { SANS_IMPOT_SUR_LES_SOCIETES } from '../lib/echeancesFiscales'
 import { aujourdHuiAParis } from '../lib/format'
@@ -57,7 +57,9 @@ export default function EcheancierAccueil({ dossierId }: { dossierId: string }) 
           ) : lecture.etat === 'lu' ? (
             <p className="widget-vide">{ECHEANCIER_VIDE}</p>
           ) : null}
-          {!montantsLus && <p className="echeancier-note">{ECHEANCIER_SANS_MONTANTS}</p>}
+          {!montantsLus && (lecture.droitIllisible !== null
+            ? <p className="echeancier-note error-text" title={lecture.droitIllisible}>{ECHEANCIER_MONTANTS_INVERIFIABLES}</p>
+            : <p className="echeancier-note">{ECHEANCIER_SANS_MONTANTS}</p>)}
         </>
       )}
     </Widget>

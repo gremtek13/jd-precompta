@@ -33,7 +33,7 @@ import {
 import { useCopieDuTexte } from '../lib/copieDuTexte'
 import PiecesJointesEcarteesClient from './PiecesJointesEcarteesClient'
 import { useHonorairesDeposes } from '../lib/depotDesHonorairesLecture'
-import { honorairesDeposesIllisibles, motDuClientPourLaPiece } from '../lib/depotDesHonorairesVue'
+import { HONORAIRES_DEPOSES_ILLISIBLES, motDuClientPourLaPiece } from '../lib/depotDesHonorairesVue'
 import PaiementParMaCaisse from './PaiementParMaCaisse'
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
 import { CAISSE_DU_CLIENT_EXPORTEE, maCaisseOuverte } from '../lib/caisseClient'
@@ -459,7 +459,7 @@ export default function ClientUpload() {
 
   const caisse = caisseDeMesPieces({
     ouverte: caisseOuverte, lecture: caisseLue, dossierId, anneeEnCours, moi: moi ?? '', aujourdhui,
-    piecesLuesEnEntier: !chargement && piecesEntieres,
+    pieces: chargement ? 'en_cours' : piecesEntieres ? 'en_entier' : 'en_partie',
   })
   const horsDeLaCaisse = piecesHorsDeLaCaisseSelon(especesHorsDesReprises, horsDeLaCaisseLue, dossierId)
   const gestesDeLaCaisse = gestesDeLaCaisseOfferts(horsDeLaCaisse)
@@ -618,7 +618,7 @@ export default function ClientUpload() {
       {caisse.etat === 'muette' && <p className="error-text" style={{ marginBottom: 14 }} title={caisse.motif ?? undefined}>{caisse.texte}</p>}
       {caisse.etat === 'lue' && caisse.raison !== null && <p className="muted" style={{ marginBottom: 14 }}>{caisse.raison}</p>}
       {caisse.etat === 'lue' && caisse.raison === null && gestesDeLaCaisse.raison !== null
-        && <p className="error-text" style={{ marginBottom: 14 }}>{gestesDeLaCaisse.raison}</p>}
+        && <p className="error-text" style={{ marginBottom: 14 }} title={gestesDeLaCaisse.motif ?? undefined}>{gestesDeLaCaisse.raison}</p>}
       <div style={{ marginBottom: 14 }}>
         <BarreRecherche
           valeur={recherche}
@@ -629,7 +629,7 @@ export default function ClientUpload() {
         />
       </div>
       {honorairesDeposes?.etat === 'illisible' && honorairesDeposes.dossierId === dossierId && (
-        <p className="muted">{honorairesDeposesIllisibles(honorairesDeposes.motif)}</p>
+        <p className="muted" title={honorairesDeposes.motif}>{HONORAIRES_DEPOSES_ILLISIBLES}</p>
       )}
       {/* Repliée en fiches sous 860 pixels de carte (08/10/2026) : c'est l'écran du client, sur son téléphone — mais aussi sur un
           ordinateur de 1 024 pixels, où le bouton « Préciser » de chaque dépôt passait derrière un défilement latéral. Le statut

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { scinderLeMotif } from '../lib/motifAuClient'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { messageErreur } from '../lib/messageErreur'
@@ -291,7 +292,7 @@ export default function ClientCaisse() {
       {lue === null ? (
         <p className="muted">Chargement…</p>
       ) : lue.etat === 'echec' ? (
-        <p className="error-text">Ta caisse ne s’affiche pas : {lue.motif}. Sans elle, rien ne t’est montré ni proposé. Recharge la page.</p>
+        <p className="error-text" title={scinderLeMotif(lue.motif).technique ?? undefined}>Ta caisse ne s’affiche pas : {scinderLeMotif(lue.motif).phrase}. Sans elle, rien ne t’est montré ni proposé. Recharge la page.</p>
       ) : lue.etat === 'sans_caisse' ? (
         <p className="muted">
           Ton accès ne porte plus « Caisse » sur cette société : ta caisse ne s’affiche pas ici. Pour la retrouver, demande à ton

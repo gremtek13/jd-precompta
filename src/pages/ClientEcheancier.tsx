@@ -3,7 +3,7 @@ import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import ListeEcheances from '../components/ListeEcheances'
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
 import {
-  ECHEANCIER_CONDITIONS, ECHEANCIER_ILLISIBLE, ECHEANCIER_INTRODUCTION, ECHEANCIER_LECTURE_PARTIELLE, ECHEANCIER_SANS_MONTANTS,
+  ECHEANCIER_CONDITIONS, ECHEANCIER_ILLISIBLE, ECHEANCIER_INTRODUCTION, ECHEANCIER_LECTURE_PARTIELLE, ECHEANCIER_MONTANTS_INVERIFIABLES, ECHEANCIER_SANS_MONTANTS,
   ECHEANCIER_VIDE, composerEcheancier,
 } from '../lib/echeancierClient'
 import { useEcheancierDuClient } from '../lib/echeancierClientLecture'
@@ -32,6 +32,7 @@ export default function ClientEcheancier() {
   // Les montants que la lecture a DEMANDÉS — la case relue à la base (lib/echeancierClientLecture.ts) —, jamais la case du
   // contexte, lue à la connexion.
   const montantsLus = lecture !== null && lecture.etat !== 'illisible' && lecture.montants
+  const droitIllisible = lecture !== null && lecture.etat !== 'illisible' ? lecture.droitIllisible : null
   const echeancier = lecture && lecture.etat !== 'illisible'
     ? composerEcheancier({
       aujourdHui: aujourdHuiAParis(), dossier: lecture.dossier, cotisations: lecture.cotisations, avecMontants: montantsLus,
@@ -65,7 +66,9 @@ export default function ClientEcheancier() {
             {echeancier.avisTva && <p className="echeancier-note">{echeancier.avisTva}</p>}
             {echeancier.avisImpot && <p className="echeancier-note">{echeancier.avisImpot}</p>}
             <p className="echeancier-note">{ECHEANCIER_CONDITIONS}</p>
-            {!montantsLus && <p className="echeancier-note">{ECHEANCIER_SANS_MONTANTS}</p>}
+            {!montantsLus && (droitIllisible !== null
+              ? <p className="echeancier-note error-text" title={droitIllisible}>{ECHEANCIER_MONTANTS_INVERIFIABLES}</p>
+              : <p className="echeancier-note">{ECHEANCIER_SANS_MONTANTS}</p>)}
           </>
         )}
       </div>

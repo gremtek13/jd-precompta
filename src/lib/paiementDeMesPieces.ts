@@ -103,7 +103,9 @@ export function caisseDeMesPieces(e: {
   anneeEnCours: number
   moi: string
   aujourdhui: string
-  piecesLuesEnEntier: boolean
+  // Les pièces de « Mes pièces » : lues en entier, pas encore revenues, ou lues en partie. Pas encore revenues, aucun geste et aucune
+  // phrase : un échec ne s'affirme pas pendant le chargement (PRAT2, 02/12/2026).
+  pieces: 'en_entier' | 'en_cours' | 'en_partie'
 }): CaisseDeMesPieces {
   if (!e.ouverte) return { etat: 'fermee' }
   const l = e.lecture
@@ -125,7 +127,8 @@ export function caisseDeMesPieces(e: {
   }
   const fermee = paiementDuClientOuvert(l.dossier)
   if (fermee !== null) return { ...base, dossier: null, raison: fermee }
-  if (!e.piecesLuesEnEntier) {
+  if (e.pieces === 'en_cours') return { ...base, dossier: null, raison: null }
+  if (e.pieces === 'en_partie') {
     return { ...base, dossier: null, raison: 'Tes pièces n’ont pas pu être lues en entier : aucun paiement en espèces ne t’est proposé. Recharge la page.' }
   }
   const dossier = dossierDuClient({ dossier: l.dossier, moi: e.moi, aujourdhui: e.aujourdhui }, l.nature, rejouee.etat)

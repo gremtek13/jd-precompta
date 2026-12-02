@@ -174,15 +174,20 @@ describe('ClientVentes — la source des ventes de la société', () => {
 
 describe('ClientVentes — une lecture ratée n’offre aucun geste', () => {
   it.each([
-    ['la société refusée', () => { faux.refusSociete = 'permission denied for table dossiers' }, /ta société n’a pas pu être lue|permission denied/],
-    ['la société absente', () => { faux.societe = null }, /ta société n’a pas été trouvée/],
-    ['les droits refusés', () => { faux.refusDroits = 'fonction indisponible' }, /tes droits sur cette société n’ont pas pu être vérifiés \(fonction indisponible\)/],
-    ['les droits illisibles', () => { faux.droits = [true] }, /tes droits sur cette société n’ont pas pu être vérifiés \(droits illisibles\)/],
-  ])('%s : le motif dit, aucun onglet, aucun bouton', async (_cas, poser, motif) => {
+    ['la société refusée', () => { faux.refusSociete = 'permission denied for table dossiers' }, /ta société n’a pas pu être lue/, 'permission denied'],
+    ['la société absente', () => { faux.societe = null }, /ta société n’a pas été trouvée/, null],
+    ['les droits refusés', () => { faux.refusDroits = 'fonction indisponible' }, /tes droits sur cette société n’ont pas pu être vérifiés\. Sans elle/, 'fonction indisponible'],
+    ['les droits illisibles', () => { faux.droits = [true] }, /tes droits sur cette société n’ont pas pu être vérifiés\. Sans elle/, 'droits illisibles'],
+  ])('%s : le motif dit, aucun onglet, aucun bouton', async (_cas, poser, motif, technique) => {
     poser()
     monter()
     const message = await screen.findByText(/Tes factures ne s’affichent pas/)
     expect(message.textContent).toMatch(motif)
+    // PRAT2 (02/12/2026) : le message de la base n'entre pas dans la phrase du praticien — l'infobulle le porte (PRAT-Q1).
+    if (technique !== null) {
+      expect(message.textContent).not.toContain(technique)
+      expect(message.getAttribute('title')).toContain(technique)
+    }
     expect(message.textContent).toContain('rien ne t’est proposé')
     expect(screen.queryByText(/Onglet Factures/)).toBeNull()
     expect(screen.queryAllByRole('button')).toEqual([])

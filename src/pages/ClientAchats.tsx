@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { scinderLeMotif } from '../lib/motifAuClient'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { messageErreur } from '../lib/messageErreur'
@@ -219,7 +220,7 @@ export default function ClientAchats() {
       {lue === null ? (
         <p className="muted">Chargement…</p>
       ) : lue.etat === 'echec' ? (
-        <p className="error-text">Tes achats ne s’affichent pas : {lue.motif}. Recharge la page.</p>
+        <p className="error-text" title={scinderLeMotif(lue.motif).technique ?? undefined}>Tes achats ne s’affichent pas : {scinderLeMotif(lue.motif).phrase}. Recharge la page.</p>
       ) : lue.etat === 'sans_achats' ? (
         <p className="muted">{SANS_LA_CASE_ACHATS}</p>
       ) : entiere === null ? (

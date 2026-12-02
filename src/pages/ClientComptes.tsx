@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { scinderLeMotif } from '../lib/motifAuClient'
 import { useAuth } from '../context/AuthContext'
 import { formatDate } from '../lib/format'
 import {
@@ -67,7 +68,7 @@ export default function ClientComptes() {
       {lue === null ? (
         <p className="muted">Chargement…</p>
       ) : lue.etat === 'echec' ? (
-        <p className="error-text">Tes comptes ne s’affichent pas : {lue.motif}. Recharge la page.</p>
+        <p className="error-text" title={scinderLeMotif(lue.motif).technique ?? undefined}>Tes comptes ne s’affichent pas : {scinderLeMotif(lue.motif).phrase}. Recharge la page.</p>
       ) : lue.etat === 'sans_comptes' ? (
         <p className="muted">
           Ton accès ne porte plus « Comptes » sur cette société : tes comptes ne s’affichent pas ici. Pour les retrouver, demande

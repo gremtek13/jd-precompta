@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { motifDeLaLecture } from './motifAuClient'
 import { lireLesDroitsVentes } from './espaceVentes'
 import { messageErreur } from './messageErreur'
 import { supabase } from './supabase'
@@ -47,7 +48,7 @@ export function useVentesDuClient(dossierId: string): VentesDuClient {
       } else if (!cases.droits.ventes) {
         setLue({ dossierId, ventes: { etat: 'sans_ventes' } })
       } else if (societe.error) {
-        setLue({ dossierId, ventes: { etat: 'echec', motif: messageErreur(societe.error, 'ta société n’a pas pu être lue') } })
+        setLue({ dossierId, ventes: { etat: 'echec', motif: motifDeLaLecture('ta société n’a pas pu être lue', societe.error) } })
       } else if (!societe.data) {
         setLue({ dossierId, ventes: { etat: 'echec', motif: 'ta société n’a pas été trouvée' } })
       } else {
@@ -57,7 +58,7 @@ export function useVentesDuClient(dossierId: string): VentesDuClient {
         })
       }
     }, (erreur: unknown) => {
-      if (!annule) setLue({ dossierId, ventes: { etat: 'echec', motif: messageErreur(erreur, 'tes ventes n’ont pas pu être lues') } })
+      if (!annule) setLue({ dossierId, ventes: { etat: 'echec', motif: motifDeLaLecture('tes ventes n’ont pas pu être lues', erreur) } })
     })
     return () => { annule = true }
   }, [dossierId])

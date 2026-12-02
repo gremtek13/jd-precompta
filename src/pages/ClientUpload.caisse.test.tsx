@@ -31,6 +31,7 @@ const faux = vi.hoisted(() => ({
   jours: {} as Record<number, Record<string, unknown>[]>,
   muetApres: {} as Record<string, number>,
   retenirCaisse: false,
+  retenirPieces: false,
   caisseEnAttente: [] as (() => void)[],
   retenirRpc: false,
   rpcEnAttente: [] as (() => void)[],
@@ -53,8 +54,9 @@ vi.mock('../lib/supabase', async () => {
   const { filtrer, predicatEq, predicatIn } = await import('../test/filtresPostgrest')
   const { couvertureDe } = await import('../test/couvertureDuReleve')
   const LECTURES_DE_LA_CAISSE = new Set(['droits_sur_le_dossier', 'caisse_du_client', 'operations_caisse', 'dossiers-caisse'])
-  const attendre = (nom: string) => (faux.retenirCaisse && LECTURES_DE_LA_CAISSE.has(nom)
-    ? new Promise<void>((r) => { faux.caisseEnAttente.push(r) }) : Promise.resolve())
+  const attendre = (nom: string) => (faux.retenirPieces && nom === 'pieces' ? new Promise<void>(() => {})
+    : faux.retenirCaisse && LECTURES_DE_LA_CAISSE.has(nom)
+      ? new Promise<void>((r) => { faux.caisseEnAttente.push(r) }) : Promise.resolve())
   function chaine(nom: string, lignes: () => Record<string, unknown>[]) {
     const predicats: ((l: Record<string, unknown>) => boolean)[] = []
     let debut = 0
@@ -139,6 +141,7 @@ function poser() {
   faux.operations = []
   faux.jours = { 2025: [jour({ report: 100, solde: 100 })], 2026: [] }
   faux.muetApres = {}
+  faux.retenirPieces = false
   faux.retenirCaisse = false
   faux.caisseEnAttente = []
   faux.retenirRpc = false
@@ -218,6 +221,17 @@ describe('avec la case « Caisse »', () => {
     expect(document.body.textContent).not.toContain(motif)
     sansBouton(/espèces/)
     expect(screen.queryByText(/Payée en espèces le/)).toBeNull()
+  })
+
+  // PRAT2 (02/12/2026) : des pièces pas encore revenues ne sont pas des pièces lues en partie — aucun échec affirmé pendant le
+  // chargement, et aucun geste non plus (la caisse lue, elle).
+  it('des pièces pas encore revenues : ni la phrase d’échec, ni un geste', async () => {
+    faux.retenirPieces = true
+    render(<MemoryRouter><ClientUpload /></MemoryRouter>)
+    await waitFor(() => expect(faux.lectures).toContain('operations_caisse'))
+    await new Promise((r) => setTimeout(r, 30))
+    expect(screen.queryByText(/Tes pièces n’ont pas pu être lues en entier/)).toBeNull()
+    sansBouton(/espèces/)
   })
 
   it('des pièces lues en partie : la raison, aucun geste', async () => {
