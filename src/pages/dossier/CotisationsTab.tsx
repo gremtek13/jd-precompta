@@ -44,7 +44,8 @@ import {
 } from '../../lib/previsionnelles'
 import {
   candidatesALaReunion, jugerLaModification, raisonDeNePasReunir, refusDeLaReunion, refusDesMontantsDeLEcheance,
-  reunionInacheveeDite, valeursReunies, type ContexteDesGestes, type ReunionInachevee, type SaisieDeLEcheance, type ValeursDeLEcheance,
+  refusDuRetrait, reunionInacheveeDite, valeursReunies, type ContexteDesGestes, type ReunionInachevee, type SaisieDeLEcheance,
+  type ValeursDeLEcheance,
 } from '../../lib/gestesDesEcheances'
 import ModifierEcheanceModal from './ModifierEcheanceModal'
 import ChampsDeLaDescription from './ChampsDeLaDescription'
@@ -286,9 +287,10 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   async function supprimer(c: CotisationDeclaree) {
     if (ecritureEnCours.current) return
     // Seconde ceinture : le bouton d'une échéance figée n'est pas rendu.
-    const figee = figeeDe(c)
-    if (figee) {
-      setError(`${figee} : cette échéance ne se supprime plus.`)
+    // Figée, ou datée d'un exercice validé où le retrait la ramènerait (`refusDuRetrait`, relecture adverse du 02/12/2026).
+    const refusRetrait = refusDuRetrait(c, contexteDesGestes)
+    if (refusRetrait) {
+      setError(refusRetrait)
       return
     }
     // Payée depuis le compte personnel, elle emporte son paiement et son écriture (la clé est en cascade) : la
@@ -1420,7 +1422,9 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
                                   Réunir…
                                 </button>
                               )}
-                              <button className="btn btn-danger btn-sm" disabled={enCours} onClick={() => supprimer(c)}>Retirer</button>
+                              {refusDuRetrait(c, contexteDesGestes)
+                                ? <span className="muted" style={{ fontSize: 12 }}>{refusDuRetrait(c, contexteDesGestes)}</span>
+                                : <button className="btn btn-danger btn-sm" disabled={enCours} onClick={() => supprimer(c)}>Retirer</button>}
                             </span>
                           )}
                       </td>

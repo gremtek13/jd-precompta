@@ -324,3 +324,19 @@ describe('CotisationsTab — la réunion inachevée et l’ajout (relecture adve
     expect(faux.cotisations).toEqual([])
   })
 })
+
+// RELECTURE ADVERSE DU 02/12/2026 : l'échéance du 31/12 d'un exercice validé, payée par le prélèvement de janvier suivant. Elle
+// n'est pas figée (la date du mouvement fait foi) et « Retirer » s'offrait ; `supprimer_echeance_cotisation` défait le
+// rapprochement puis supprime, et la garde juge alors sa date à elle : 23514, après le clic (éprouvé sur une réplique). Le
+// refus se dit désormais avant, à la place du bouton, sous les mots de la base (`refusDuRetrait`).
+describe('CotisationsTab — retirer une échéance d’un exercice validé payée l’année suivante', () => {
+  it('le refus de la base se dit avant le clic, et rien ne part', async () => {
+    faux.cotisations = [cotisation({ id: 'cot-dec', echeance: '2025-12-31', montant_appele: 300, montant_csg_crds: 0 })]
+    faux.lignes = [ligne({ id: 'l-jan', cotisation_id: 'cot-dec', statut: 'rapprochee', date: '2026-01-05', montant: -300 })]
+    monter([2025])
+    const rangee = await ligneDe('31/12/2025')
+    expect(within(rangee).queryByRole('button', { name: 'Retirer' })).toBeNull()
+    expect(rangee.textContent).toContain('L\'exercice 2025 est validé : cette échéance ne se supprime plus.')
+    expect(faux.rpcs).toEqual([])
+  })
+})
