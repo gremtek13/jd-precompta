@@ -378,6 +378,10 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   (`stockageSansMiseAJour.test.ts`, `policiesDeMiseAJour.test.ts`, `deuxFacteursDesTablesNeuves.test.ts` : toute préparée
   qui crée une table pose la restrictive `deux_facteurs` sous condition) ; un essai qui compte des policies met cette
   restrictive à part (`essaisHorsLaRestrictive.test.ts`) → « SECU3-Q1 ET SECU3-Q2 », « DES ESSAIS DE LA BASE REMIS AU SCHÉMA ».
+- **Le seau public des logos ne se listera que par son cabinet** (NEUF-Q1 (A), `logos_des_cabinets_sans_listage`, PRÉPARÉE le
+  02/12/2026, à coller) : une lecture `to authenticated` au cabinet du logo, la forme du chemin jugée avant `admin_du_cabinet` ; l'image
+  reste servie par l'adresse publique, seule lecture de l'application (`logosDesCabinetsSansListage.test.ts`) ; son retour avant celui de
+  SECU3-Q1 → « 02/12/2026 — NEUF-Q1 (A) : LE SEAU DES LOGOS NE SE LISTE PLUS (PRÉPARÉE, PAS APPLIQUÉE) ».
 - RLS activée sur toutes les tables. **Les accès clients sont restreints** (dépôt de pièces, pas de montants,
   catégories, packs ni autres onglets) — ne jamais les élargir sans décision explicite. **Trois domaines font
   exception** (décision du cabinet du 09/10/2026, « remplacer MEG ») : les devis, les factures et leur facture

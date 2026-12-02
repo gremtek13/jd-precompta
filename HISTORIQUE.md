@@ -57287,3 +57287,20 @@ tableau de bord capitalisait chaque mot (« Mercredi 2 Décembre »). Mesures : 
 `fenetres.mjs` sans faute à 1 440 et 390 px. Le
 faux pose l'adresse du chef. En questions : NEUF3-Q2 à Q5 (la copie des fichiers sans dossier, 2025 réclamé d'un dossier ouvert en
 décembre 2026, le nom du cabinet absent de la coque, la place de la carte des modules) ; le registre du cabinet relève de NEUF4-Q1.
+### 02/12/2026 — NEUF-Q1 (A) : LE SEAU DES LOGOS NE SE LISTE PLUS (PRÉPARÉE, PAS APPLIQUÉE)
+
+(Agent architecte ; rien en production, aucun outil de la base ; une copie de `replique_277`, supprimée.) La liste du seau public
+`cabinet-logos` se ferme, l'image reste publique : `logos_des_cabinets_sans_listage` (préparée, à COLLER : elle retire une policy) pose
+`cabinet_logos_lecture_du_cabinet` — lecture, `to authenticated`, permissive (C7 refuse une restrictive d'avant la sienne), la forme du
+chemin jugée dans un `case` avant `admin_du_cabinet` : le chef, l'équipe, le super-administrateur, jamais le client — et retire
+`cabinet_logos_lecture_publique`. Sa garde de tête relit l'état d'hier et refuse un logo déjà déposé sous un chemin d'une autre forme (que
+le chef ne retirerait plus) ; son retour, un ÉLARGISSEMENT, se colle avant celui de SECU3-Q1, qui attend la lecture publique.
+L'application ne lit un logo que par `getPublicUrl` (`logosDesCabinetsSansListage.test.ts`, qui confronte aussi au même texte le retour,
+les essais et le banc ; l'export rangé simulé ne rougit que le tableau du banc). Les essais, dans les deux états : `cabinetNeuf.sql` 2b à
+2f (hier 0 en faute, 4 EN ATTENTE ; migrée, 0 et 0) ; `rls.sql` S1bis, SM et LG (cinq profils, trois chemins d'une autre forme, quatre
+mutations) : 310 · 1 399 · 0 · 184 sur 184 · 16 EN ATTENTE hier, 312 · 1 407 · 0 · 188 sur 188 · 14 migrée ; banc du leurre SÛR. Le banc
+des préparées (n° 26), seule et en chaîne (vingt-deux, `rls.sql` 364 · 1 761 · 0 · 232 sur 232, les retours rendant 277) : JUSTE, après
+deux essais repris — M-DF7 de `deuxFacteurs.sql` ne mordait que par le logo public que lisait le client (S, exigé, l'observe désormais),
+et l'étape 3 de `cabinetNeuf.sql` dit six fonctions de préparées (EXD2, C7, B2) à leur valeur exacte. Inventaire après elle seule 3 642
+`039d906f…`. Restent l'accord du cabinet (NEUF1-migration), le collage, les trois contrôles, la ligne 26 retirée du tableau ; NEUF1-Q1
+ouverte (les deux autres policies des logos, sans clause TO).

@@ -233,6 +233,11 @@
 --      `lectures_directes_et_receptions_reservees`, EDGE-Q1 (A) et EDGE-Q2 (A), PRÉPARÉE) : ni l'anonyme, ni le client, ni le
 --      chef du cabinet ne lisent ni n'écrivent l'un ou l'autre journal, ni n'exécutent leurs trois fonctions (42501) ; le
 --      catalogue (et HR5, qui les met à part). Deux mutations ; avant la migration, une ligne « EN ATTENTE ».
+--  26. Le seau des logos ne se liste plus que par son cabinet (bloc LG, en fin de fichier ; migration
+--      `logos_des_cabinets_sans_listage`, NEUF-Q1 (A), PRÉPARÉE) : ni l'anonyme, ni un compte rattaché à rien, ni le client,
+--      ni un compte d'un autre cabinet ne listent le logo d'un cabinet ; son équipe et le super-administrateur si ; un chemin
+--      d'une autre forme ne se lit par personne, et ne fait lever la liste pour personne ; le catalogue. Quatre mutations ;
+--      avant la migration, une ligne « EN ATTENTE » (S1bis et SM3 suivent l'un ou l'autre état).
 --
 -- Les écritures d'essai sont annulées par le mécanisme de sous-transaction de PL/pgSQL : un bloc
 -- `BEGIN ... EXCEPTION` est un point de reprise implicite, donc lever volontairement une exception à
@@ -1267,7 +1272,7 @@ declare
   client  uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
   autre_dossier uuid := '001c7ed7-c23b-4590-901e-693489f8af24';
   n bigint; hors bigint; sien bigint; total_sien bigint;
-  accepte boolean; motif text; mauvais bigint;
+  accepte boolean; motif text; mauvais bigint; logos_hier boolean; logos_migree boolean;
 begin
   -- S1. L'anonyme ne voit aucun fichier des buckets privés.
   set local role anon;
@@ -1276,15 +1281,33 @@ begin
   reset role;
   insert into rls_verdict values ('S1. anonyme ne voit aucun fichier privé', 'pieces + packs', n::text, n = 0);
 
-  -- S1bis. Les logos SONT publics, et c'est voulu : ils s'affichent sur l'écran de connexion,
-  -- avant toute session. Écrit ici pour que ce soit une décision constatée et non un oubli — et
-  -- le contrôle exige qu'ils soient VISIBLES, donc il tombe aussi si on les ferme par mégarde.
+  -- S1bis. Le seau des logos est PUBLIC : son adresse publique sert l'image à tout appelant, ce que la RLS ne voit pas
+  -- (supabase.com/docs/guides/storage/buckets/fundamentals). Ce qui se juge ici est la LISTE : sous la lecture d'hier
+  -- (`cabinet_logos_lecture_publique`, sans clause TO), l'anonyme liste le seau — les identifiants de tous les cabinets —,
+  -- et le contrôle le dit EN ATTENTE de NEUF-Q1 (A) ; sous la lecture du cabinet que la migration
+  -- `logos_des_cabinets_sans_listage` pose, il exige qu'il n'en liste plus rien (le bloc LG juge le reste). Un catalogue qui
+  -- ne dit ni l'un ni l'autre état est EN FAUTE. (L'écran de connexion ne montre aucun logo : la charte se lit sous session.)
+  logos_hier := exists (select 1 from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polname = 'cabinet_logos_lecture_publique'
+                          and p.polcmd = 'r' and p.polpermissive and p.polroles = array[0]::oid[]
+                          and pg_get_expr(p.polqual, p.polrelid) = '(bucket_id = ''cabinet-logos''::text)' and p.polwithcheck is null)
+                and not exists (select 1 from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polname = 'cabinet_logos_lecture_du_cabinet');
+  logos_migree := exists (select 1 from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polname = 'cabinet_logos_lecture_du_cabinet'
+                            and p.polcmd = 'r' and p.polpermissive and p.polroles = array['authenticated'::regrole]::oid[])
+                  and not exists (select 1 from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polname = 'cabinet_logos_lecture_publique');
   set local role anon;
   perform set_config('request.jwt.claims', json_build_object('role','anon')::text, true);
   select count(*) into n from storage.objects where bucket_id = 'cabinet-logos';
   reset role;
-  insert into rls_verdict values ('S1bis. les logos restent publics, volontairement', 'cabinet-logos',
-    n::text || ' visibles', n > 0);
+  if logos_migree then
+    insert into rls_verdict values ('S1bis. sans session, le seau des logos ne se liste plus (NEUF-Q1 (A)) ; l''adresse publique sert l''image', 'cabinet-logos',
+      n::text || ' listé(s)', n = 0);
+  elsif logos_hier then
+    insert into rls_verdict values ('S1bis. le seau des logos se liste encore sans session : EN ATTENTE de la migration logos_des_cabinets_sans_listage (NEUF-Q1 (A))',
+      'cabinet-logos', 'la lecture publique d''hier est là : la liste se juge dès que la migration y est', true);
+  else
+    insert into rls_verdict values ('S1bis. le seau des logos : le catalogue ne dit ni la lecture publique d''hier ni la lecture du cabinet de NEUF-Q1 (A)',
+      'cabinet-logos', n::text || ' listé(s) sans session', false);
+  end if;
 
   -- S2. Un authentifié rattaché à rien ne voit aucun fichier privé.
   set local role authenticated;
@@ -11470,15 +11493,17 @@ end $rt$;
 --    `stockage_sans_mise_a_jour`, collée le 15/11/2026) ═══════════════════════════════════════════════════════════════
 -- Un fichier déposé ne se réécrit, ne s'écrase ni ne se déplace : aucune policy permissive de storage.objects n'ouvre la
 -- mise à jour, ni « pour tout ». Les packs se lisent, se déposent et se retirent sous trois policies, à authenticated
--- seul, au prédicat d'hier ; les logos sous les leurs, comme avant.
---   SM1. Le catalogue, lu sous un chemin vide : aucune policy permissive de mise à jour ni « pour tout » ; les trois
---        policies des packs et les trois des logos, mot pour mot.
+-- seul, au prédicat d'hier ; les logos sous les leurs, comme avant — leur lecture, la publique d'hier ou, la migration de
+-- NEUF-Q1 (A) en base (`logos_des_cabinets_sans_listage`), la lecture du cabinet, que le bloc LG juge.
+--   SM1. Le catalogue, lu sous un chemin vide, les blancs réduits : aucune policy permissive de mise à jour ni « pour
+--        tout » ; les trois policies des packs et les trois des logos, mot pour mot, dans l'un ou l'autre état.
 --   SM2. La mise à jour d'un pack et d'un logo d'essai (leur contenu et leur nom) : l'anonyme, un compte rattaché à rien,
 --        le client, le membre de l'équipe affecté au dossier, le chef du cabinet (super-administrateur) — aucune ligne.
 --   SM3. Comme avant (contrôles POSITIFS) : le membre affecté et le chef lisent le pack, le client et un compte rattaché
 --        à rien non ; le membre affecté dépose un pack, le client non (42501) ; le chef dépose un logo, le membre non ;
 --        l'anonyme lit le logo ; le prédicat de suppression de chaque seau, jugé sans supprimer (S5) : le pack au membre
---        affecté et au chef, le logo au chef, rien au client ni à un compte rattaché à rien.
+--        affecté et au chef, le logo au chef, rien au client ni à un compte rattaché à rien. La lecture du logo par
+--        l'anonyme suit l'état : il le lit sous la lecture publique d'hier, plus sous celle du cabinet.
 -- Trois mutations, qui doivent mordre : M-SM1 (la policy « pour tout » des packs remise : le membre affecté touche le
 -- pack), M-SM2 (la policy de mise à jour des logos remise : le chef touche le logo), M-SM3 (SM1 rejoué avec une policy
 -- de mise à jour plantée : il la nomme). Le jeu : un dossier jetable du cabinet du chef, affecté au membre, un pack sous
@@ -11493,14 +11518,18 @@ declare
   chemin_avant text := current_setting('search_path');
   packs constant text := '((bucket_id = ''packs''::text) AND public.admin_du_dossier(((storage.foldername(name))[1])::uuid))';
   logos constant text := '((bucket_id = ''cabinet-logos''::text) AND public.est_chef_du_cabinet(((storage.foldername(name))[1])::uuid))';
+  -- La lecture du cabinet que pose `logos_des_cabinets_sans_listage` (NEUF-Q1 (A)), telle que le catalogue la rend, les
+  -- blancs réduits — le texte même de la garde de fin de la migration et du bloc LG.
+  lecture_du_cabinet constant text := '((bucket_id = ''cabinet-logos''::text) AND CASE WHEN (name ~ ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/''::text) THEN public.admin_du_cabinet(((storage.foldername(name))[1])::uuid) ELSE false END)';
   q_ouvertes constant text := $q$select string_agg(p.polname, ',' order by p.polname collate "C") from pg_policy p
      where p.polrelid = 'storage.objects'::regclass and p.polpermissive and p.polcmd in ('w', '*')$q$;
   q_familles constant text := $q$select string_agg(p.polname || ':' || p.polcmd::text || ':' || p.polroles::regrole[]::text || ':'
-       || coalesce(pg_get_expr(p.polqual, p.polrelid), '-') || ':' || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '-'),
+       || regexp_replace(coalesce(pg_get_expr(p.polqual, p.polrelid), '-'), '[[:space:]]+', ' ', 'g') || ':'
+       || regexp_replace(coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '-'), '[[:space:]]+', ' ', 'g'),
        ' ; ' order by p.polname collate "C")
      from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polpermissive
       and (left(p.polname, 6) = 'packs_' or left(p.polname, 14) = 'cabinet_logos_')$q$;
-  cabinet uuid; chemin_pack text; chemin_logo text; attendu text;
+  logos_migree boolean; cabinet uuid; chemin_pack text; chemin_logo text; attendu text;
   ouvertes text; familles text; profil text; sub uuid; touchees bigint; n bigint; obs text; accepte boolean; motif text;
   pred_pack text; pred_logo text; erreur text; construit boolean := false;
   verdicts jsonb := '[]'::jsonb; mutations jsonb := '[]'::jsonb;
@@ -11514,8 +11543,13 @@ begin
    order by ca.cabinet_id limit 1;
   chemin_pack := jetable::text || '/essai-rls-sm/Recap.xlsx';
   chemin_logo := cabinet::text || '/logo-essai-rls-sm.png';
+  -- L'état de la lecture des logos (NEUF-Q1 (A)), lu par le nom : la lecture du cabinet là et la publique partie, sinon
+  -- celle d'hier est attendue — un catalogue qui ne dit ni l'un ni l'autre met SM1 en faute.
+  logos_migree := exists (select 1 from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polname = 'cabinet_logos_lecture_du_cabinet')
+                  and not exists (select 1 from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polname = 'cabinet_logos_lecture_publique');
   attendu := 'cabinet_logos_ecriture_chef:a:{-}:-:' || logos
-    || ' ; cabinet_logos_lecture_publique:r:{-}:(bucket_id = ''cabinet-logos''::text):-'
+    || case when logos_migree then ' ; cabinet_logos_lecture_du_cabinet:r:{authenticated}:' || lecture_du_cabinet || ':-'
+            else ' ; cabinet_logos_lecture_publique:r:{-}:(bucket_id = ''cabinet-logos''::text):-' end
     || ' ; cabinet_logos_suppression_chef:d:{-}:' || logos || ':-'
     || ' ; packs_storage_depot:a:{authenticated}:-:' || packs
     || ' ; packs_storage_lecture:r:{authenticated}:' || packs || ':-'
@@ -11528,7 +11562,7 @@ begin
   perform set_config('search_path', chemin_avant, true);
   verdicts := verdicts || jsonb_build_object('controle', 'SM1. aucune policy permissive de mise à jour, ni « pour tout », sur storage.objects (lecture du catalogue)',
     'cible', 'storage.objects', 'observe', coalesce(ouvertes, 'aucune'), 'ok', ouvertes is null);
-  verdicts := verdicts || jsonb_build_object('controle', 'SM1. les packs : lecture, dépôt et suppression à authenticated seul, au prédicat d''hier ; les logos : lecture publique, dépôt et suppression du chef (lecture du catalogue, mot pour mot)',
+  verdicts := verdicts || jsonb_build_object('controle', 'SM1. les packs : lecture, dépôt et suppression à authenticated seul, au prédicat d''hier ; les logos : leur lecture (publique, ou du cabinet après NEUF-Q1), dépôt et suppression du chef (lecture du catalogue, mot pour mot)',
     'cible', 'storage.objects (packs, cabinet-logos)', 'observe', case when familles = attendu then 'mot pour mot' else 'DIFFÉRENTES' end,
     'ok', familles is not distinct from attendu);
   -- M-SM3 : SM1 rejoué avec une policy de mise à jour plantée.
@@ -11640,12 +11674,15 @@ begin
         'cible', profil, 'observe', case when accepte then 'accepté' else 'refusé par ' || coalesce(motif, '?') end,
         'ok', case when profil in ('pack : membre affecté au dossier', 'logo : chef (super-administrateur)') then accepte else not accepte and motif = '42501' end);
     end loop;
-    -- SM3 : l'anonyme lit le logo, public.
+    -- SM3 : l'anonyme lit le logo sous la lecture publique d'hier, plus sous la lecture du cabinet (NEUF-Q1 (A)).
     set local role anon;
     perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
     select count(*) into n from storage.objects where bucket_id = 'cabinet-logos' and name = chemin_logo;
     reset role;
-    verdicts := verdicts || jsonb_build_object('controle', 'SM3. le logo reste public : l''anonyme le lit', 'cible', 'cabinet-logos', 'observe', n || ' vu', 'ok', n = 1);
+    verdicts := verdicts || jsonb_build_object('controle', case when logos_migree
+        then 'SM3. le logo ne se liste plus sans session (la lecture du cabinet, NEUF-Q1 (A)) : l''anonyme ne le lit pas'
+        else 'SM3. le logo se lit comme hier, sous la lecture publique : l''anonyme le lit' end,
+      'cible', 'cabinet-logos', 'observe', n || ' vu', 'ok', n = case when logos_migree then 0 else 1 end);
     -- SM3 : le prédicat de suppression de chaque seau, lu au catalogue et jugé sous chaque session, sans supprimer.
     perform set_config('search_path', '', true);
     select pg_get_expr(p.polqual, p.polrelid) into pred_pack from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polname = 'packs_storage_suppression';
@@ -14088,6 +14125,196 @@ begin
   insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
     from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
 end $lr$;
+
+-- ══ LG. Le seau des logos ne se liste plus que par son cabinet (NEUF-Q1 (A) ; migration `logos_des_cabinets_sans_listage`,
+-- PRÉPARÉE) ══════
+-- Sous la lecture publique d'hier (`cabinet_logos_lecture_publique`, sans clause TO), tout rôle, sans session, LISTAIT le
+-- seau des logos — les identifiants de tous les cabinets. La migration la remplace par une lecture `to authenticated` au
+-- cabinet du logo (`admin_du_cabinet` : son chef, son équipe, le super-administrateur), la forme du chemin jugée d'abord dans
+-- un `case`. L'adresse publique sert toujours l'image (le seau reste public), ce que la RLS ne voit pas.
+-- supabase/essais/cabinetNeuf.sql (2b à 2f) la joue sur une réplique, avec un cabinet neuf, le dépôt et le retrait du chef.
+--   LG1. Un logo d'essai sous le cabinet du chef, un sous un cabinet jetable (sous-transaction annulée) : l'anonyme, un compte
+--        rattaché à rien et le client ne lisent ni l'un ni l'autre ; le membre de l'équipe lit celui de son cabinet, pas
+--        celui du cabinet jetable (un compte d'un autre cabinet) ; le chef (super-administrateur) les deux.
+--   LG2. Trois chemins d'une autre forme (sans dossier, un premier segment qui n'est pas un identifiant, un identifiant en
+--        majuscules) : ni l'anonyme, ni le client, ni le chef ne les lisent, et la liste du seau ne lève pour aucun d'eux.
+--   LG3. Le catalogue, lu sous un chemin vide : la lecture du cabinet, permissive, `to authenticated`, mot pour mot (les
+--        blancs réduits) ; plus de lecture publique ; aucune autre policy permissive de lecture n'atteint le seau (une
+--        policy dont le prédicat ne commence pas par un AUTRE seau l'atteint) ; le seau, public ; le jeu sans erreur, et
+--        rien de resté.
+-- Quatre mutations, qui doivent mordre : M-LG1 (une lecture publique du seau remise : l'anonyme lit le logo), M-LG2 (la
+-- forme du chemin ôtée du prédicat : la liste lève pour le client), M-LG3 (le seul prédicat du seau : le client lit le logo de
+-- son cabinet), M-LG4 (LG3 rejoué avec une lecture plantée : elle est nommée). Avant la migration, une ligne dit que le bloc
+-- attend.
+do $lg$
+declare
+  chef   uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
+  client uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  membre uuid := '3e3b0000-0000-4000-8000-000000000001';
+  inconnu uuid := gen_random_uuid();
+  jetable uuid := '5e130000-0000-4000-8113-00000000ca0c';
+  chemin_avant text := current_setting('search_path');
+  -- Le texte de la garde de fin de la migration (et de la constante du bloc SM), mot pour mot.
+  lecture_du_cabinet constant text := '((bucket_id = ''cabinet-logos''::text) AND CASE WHEN (name ~ ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/''::text) THEN public.admin_du_cabinet(((storage.foldername(name))[1])::uuid) ELSE false END)';
+  -- Les policies permissives de lecture qui atteignent le seau des logos — la règle de la garde de fin de la migration.
+  q_lecteurs constant text := $q$select string_agg(p.polname, ',' order by p.polname collate "C") from pg_policy p
+     where p.polrelid = 'storage.objects'::regclass and p.polpermissive and p.polcmd in ('r', '*')
+       and not (p.polname = 'deux_facteurs' and not p.polpermissive)
+       and coalesce(substring(regexp_replace(coalesce(pg_get_expr(p.polqual, p.polrelid), ''), '[[:space:]]+', ' ', 'g')
+                              from '^[(][(]bucket_id = ''([^'']+)''::text[)] AND '), 'cabinet-logos') = 'cabinet-logos'$q$;
+  cabinet uuid; logo_sien text; logo_jetable text; formes text[]; profil text; sub uuid; vus_sien bigint; vus_jetable bigint;
+  n bigint; obs text; lecteurs text; posee bigint; erreur text; construit boolean := false;
+  verdicts jsonb := '[]'::jsonb; mutations jsonb := '[]'::jsonb;
+begin
+  if not exists (select 1 from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polname = 'cabinet_logos_lecture_du_cabinet') then
+    insert into rls_verdict values ('LG. le seau des logos ne se liste plus que par son cabinet : EN ATTENTE de la migration logos_des_cabinets_sans_listage (NEUF-Q1 (A))',
+      'storage.objects (cabinet-logos)', 'la lecture du cabinet est absente : la règle se juge dès que la migration y est', true);
+    return;
+  end if;
+  select ca.cabinet_id into cabinet from cabinet_admins ca where ca.user_id = chef and ca.role = 'comptable_en_chef'
+   order by ca.cabinet_id limit 1;
+  logo_sien := cabinet::text || '/logo-essai-rls-lg.png';
+  logo_jetable := jetable::text || '/logo-essai-rls-lg.png';
+  formes := array['logo-essai-rls-lg.png', 'pas-un-cabinet/logo-essai-rls-lg.png', upper(cabinet::text) || '/logo-essai-rls-lg-maj.png'];
+
+  begin
+    -- ── Le jeu : un cabinet jetable ; un logo sous chaque cabinet, et trois chemins d'une autre forme ──
+    perform set_config('request.jwt.claims', '', true);
+    insert into cabinets (id, nom) values (jetable, 'ESSAI RLS LG');
+    insert into storage.objects (bucket_id, name, metadata)
+      select 'cabinet-logos', x, '{"size": 10, "mimetype": "image/png"}'::jsonb from unnest(array[logo_sien, logo_jetable] || formes) x;
+    construit := true;
+
+    -- LG1 : la lecture de chaque logo, profil par profil.
+    foreach profil in array array['anon', 'inconnu', 'client', 'membre de l''équipe', 'chef (super-administrateur)'] loop
+      if profil = 'anon' then
+        set local role anon;
+        perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+      else
+        sub := case profil when 'inconnu' then inconnu when 'client' then client when 'membre de l''équipe' then membre else chef end;
+        set local role authenticated;
+        perform set_config('request.jwt.claims', json_build_object('sub', sub, 'role', 'authenticated')::text, true);
+      end if;
+      select count(*) filter (where o.name = logo_sien), count(*) filter (where o.name = logo_jetable) into vus_sien, vus_jetable
+        from storage.objects o where o.bucket_id = 'cabinet-logos' and o.name in (logo_sien, logo_jetable);
+      reset role;
+      perform set_config('request.jwt.claims', '', true);
+      verdicts := verdicts || jsonb_build_object('controle', 'LG1. le logo d''un cabinet ne se lit que par son équipe et le super-administrateur : ni l''anonyme, ni un compte rattaché à rien, ni le client, ni un compte d''un autre cabinet',
+        'cible', profil, 'observe', vus_sien || ' du cabinet, ' || vus_jetable || ' du cabinet jetable',
+        'ok', vus_sien || '/' || vus_jetable = case profil when 'membre de l''équipe' then '1/0' when 'chef (super-administrateur)' then '1/1' else '0/0' end);
+    end loop;
+
+    -- LG2 : les chemins d'une autre forme, et la liste du seau entier, sans erreur.
+    foreach profil in array array['anon', 'client', 'chef (super-administrateur)'] loop
+      if profil = 'anon' then
+        set local role anon;
+        perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+      else
+        set local role authenticated;
+        perform set_config('request.jwt.claims', json_build_object('sub', case profil when 'client' then client else chef end, 'role', 'authenticated')::text, true);
+      end if;
+      begin
+        select count(*) into n from storage.objects o where o.bucket_id = 'cabinet-logos' and o.name = any (formes);
+        perform count(*) from storage.objects o where o.bucket_id = 'cabinet-logos';
+        obs := n || ' lu(s)';
+      exception when others then obs := sqlstate || ' ' || sqlerrm;
+      end;
+      reset role;
+      perform set_config('request.jwt.claims', '', true);
+      verdicts := verdicts || jsonb_build_object('controle', 'LG2. un chemin d''une autre forme ne se lit par personne, et la liste du seau ne lève pour personne',
+        'cible', profil, 'observe', obs, 'ok', obs = '0 lu(s)');
+    end loop;
+
+    -- M-LG1 : une lecture publique du seau remise — l'anonyme lit le logo.
+    obs := null;
+    begin
+      create policy rls_lg_publique on storage.objects for select using (bucket_id = 'cabinet-logos');
+      set local role anon;
+      perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+      select count(*) into n from storage.objects o where o.bucket_id = 'cabinet-logos' and o.name = logo_sien;
+      obs := n || ' lu(s)';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then obs := sqlstate || ' ' || sqlerrm; end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-LG1 — une lecture publique du seau des logos remise', 'attendu', 'l''anonyme lit le logo (1 lu)',
+      'observe', coalesce(obs, '?'), 'mord', obs is not distinct from '1 lu(s)');
+    -- M-LG2 : la forme du chemin ôtée du prédicat — le cast lève, la liste tombe pour le client.
+    obs := null;
+    begin
+      alter policy cabinet_logos_lecture_du_cabinet on storage.objects
+        using (bucket_id = 'cabinet-logos' and public.admin_du_cabinet(((storage.foldername(name))[1])::uuid));
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      select count(*) into n from storage.objects o where o.bucket_id = 'cabinet-logos' and o.name = any (formes);
+      obs := n || ' lu(s)';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then obs := sqlstate || ' ' || sqlerrm; end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-LG2 — la forme du chemin ôtée du prédicat de la lecture du cabinet', 'attendu', 'la liste lève pour le client (22P02)',
+      'observe', coalesce(obs, '?'), 'mord', coalesce(obs like '22P02 %', false));
+    -- M-LG3 : le seul prédicat du seau — le client lit le logo de son cabinet.
+    obs := null;
+    begin
+      alter policy cabinet_logos_lecture_du_cabinet on storage.objects using (bucket_id = 'cabinet-logos');
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      select count(*) into n from storage.objects o where o.bucket_id = 'cabinet-logos' and o.name = logo_sien;
+      obs := n || ' lu(s)';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then obs := sqlstate || ' ' || sqlerrm; end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-LG3 — la lecture du cabinet au seul prédicat du seau', 'attendu', 'le client lit le logo de son cabinet (1 lu)',
+      'observe', coalesce(obs, '?'), 'mord', obs is not distinct from '1 lu(s)');
+    -- M-LG4 : LG3 rejoué avec une lecture plantée, d'un prédicat qui ne nomme aucun seau — elle est nommée.
+    obs := null;
+    begin
+      create policy rls_lg_plantee on storage.objects as permissive for select to authenticated using (false);
+      perform set_config('search_path', '', true);
+      execute q_lecteurs into obs;
+      perform set_config('search_path', chemin_avant, true);
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then obs := sqlstate || ' ' || sqlerrm; end if;
+    end;
+    perform set_config('search_path', chemin_avant, true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-LG4 — LG3 rejoué avec une lecture plantée sur storage.objects', 'attendu', 'cabinet_logos_lecture_du_cabinet,rls_lg_plantee',
+      'observe', coalesce(obs, 'aucune'), 'mord', obs is not distinct from 'cabinet_logos_lecture_du_cabinet,rls_lg_plantee');
+
+    raise exception 'ANNULATION_ESSAI';
+  exception
+    when sqlstate 'P0001' then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlerrm); end if;
+    when others then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm);
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+
+  -- LG3 : le catalogue, sous un chemin vide (qui nomme le schéma de chaque fonction).
+  perform set_config('search_path', '', true);
+  execute q_lecteurs into lecteurs;
+  select count(*) into posee from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polname = 'cabinet_logos_lecture_du_cabinet'
+     and p.polcmd = 'r' and p.polpermissive and p.polroles = array['authenticated'::regrole]::oid[]
+     and regexp_replace(pg_get_expr(p.polqual, p.polrelid), '[[:space:]]+', ' ', 'g') = lecture_du_cabinet and p.polwithcheck is null;
+  select count(*) into n from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polname = 'cabinet_logos_lecture_publique';
+  perform set_config('search_path', chemin_avant, true);
+  verdicts := verdicts || jsonb_build_object('controle', 'LG3. le catalogue : la lecture du cabinet, permissive, à authenticated, mot pour mot ; plus de lecture publique ; aucune autre lecture permissive n''atteint le seau ; le seau public ; le jeu sans erreur, et rien de resté',
+    'cible', 'storage.objects (cabinet-logos)',
+    'observe', posee || ' lecture du cabinet, ' || n || ' lecture publique, lecteurs du seau : ' || coalesce(lecteurs, 'aucun') || ' | '
+      || case when construit and erreur is null then 'jeu sans erreur' else coalesce(erreur, 'non construit') end,
+    'ok', posee = 1 and n = 0 and lecteurs is not distinct from 'cabinet_logos_lecture_du_cabinet' and construit and erreur is null
+      and exists (select 1 from storage.buckets b where b.id = 'cabinet-logos' and b.public)
+      and not exists (select 1 from cabinets where id = jetable)
+      and not exists (select 1 from storage.objects o where o.bucket_id = 'cabinet-logos' and o.name like '%logo-essai-rls-lg%'));
+
+  insert into rls_verdict select v.controle, v.cible, v.observe, v.ok
+    from jsonb_to_recordset(verdicts) as v(controle text, cible text, observe text, ok boolean);
+  insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
+    from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
+end $lg$;
 
 -- Le verdict, les deux moitiés dans UN seul tableau. Ce n'est pas une coquetterie de présentation :
 -- `execute_sql` ne rend que le résultat de la DERNIÈRE requête, donc en deux `select` le verdict des

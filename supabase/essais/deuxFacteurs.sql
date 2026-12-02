@@ -13,7 +13,7 @@
 --        que ses policies lui ouvrent (contrôle positif : ses accès, ses pièces). Un compte non exigé, à aal1, lit comme hier.
 --   DF2. Il n'écrit rien à aal1 (une mise à jour ne touche aucune ligne, une insertion se refuse en 42501) ; à aal2, si —
 --        la restauration du super-administrateur exigé passe donc à aal2, et pas à aal1.
---   DF3. storage.objects : rien à aal1, ses fichiers à aal2.
+--   DF3. storage.objects : rien à aal1 (C et S, exigés), ses fichiers à aal2.
 --   DF4. La pré-requête de PostgREST : un compte exigé à aal1 refusé en 403 (sqlstate PGRST) sur une table comme sur une
 --        fonction, laissé passer sur les deux lectures de la porte ; à aal2, l'anonyme, le service, un compte non exigé :
 --        rien.
@@ -148,8 +148,12 @@ begin
   -- DF3 : le stockage.
   perform pg_temp.comme(c, 'aal1'); select count(*) into n from storage.objects; reset role;
   v := v || jsonb_build_array(jsonb_build_array('DF3. storage.objects : rien à aal1', 'C', n::text, n = 0));
+  -- S aussi : ses lectures du stockage passent par des fonctions `security definer` (admin_du_dossier, admin_du_cabinet),
+  -- que la policy restrictive de memberships ne voit pas ; seule celle de storage.objects l'arrête (M-DF7 l'ôte).
+  perform pg_temp.comme(s, 'aal1'); select count(*) into n from storage.objects; reset role;
+  v := v || jsonb_build_array(jsonb_build_array('DF3. storage.objects : rien à aal1', 'S (super-administrateur)', n::text, n = 0));
   perform pg_temp.comme(c, 'aal2'); select count(*) into n from storage.objects; reset role;
-  v := v || jsonb_build_array(jsonb_build_array('DF3. contrôle positif : à aal2, ses pièces (et le logo de son cabinet, public)', 'C', n::text, n >= 2));
+  v := v || jsonb_build_array(jsonb_build_array('DF3. contrôle positif : à aal2, ses pièces (et, avant NEUF-Q1 (A), le logo de son cabinet)', 'C', n::text, n >= 2));
 
   -- DF4 : la pré-requête, profil par profil et chemin par chemin.
   perform pg_temp.comme(s, 'aal1', 'dossiers');
@@ -427,9 +431,13 @@ begin
         obs := obs || ', sessions restées ' || n;
         mord := n > 0;
       elsif mut = 'M-DF7' then
-        att := 'DF1 en faute (storage.objects lu à aal1)';
+        -- Observé sous S, exigé ici : C, à aal1, ne lit aucune pièce du stockage même sans cette policy (leur policy passe
+        -- par memberships, que sa restrictive cache), et, depuis NEUF-Q1 (A), plus le logo de son cabinet, qui seul la
+        -- faisait mordre. S lit par des fonctions `security definer` : seule la restrictive du stockage l'arrête.
+        att := 'DF3 en faute (storage.objects lu à aal1 par S, exigé)';
+        insert into public.exigences_deux_facteurs (user_id, posee_par) values (s, s);
         alter policy deux_facteurs on storage.objects using (true) with check (true);
-        perform pg_temp.comme(c, 'aal1'); select count(*) into n from storage.objects; reset role;
+        perform pg_temp.comme(s, 'aal1'); select count(*) into n from storage.objects; reset role;
         obs := n::text || ' fichiers';
         mord := n > 0;
       elsif mut = 'M-DF8' then
