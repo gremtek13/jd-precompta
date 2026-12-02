@@ -54,7 +54,7 @@ const libre = (o: Partial<EcritureLibreDeLEtat>): EcritureLibreDeLEtat => ({
 // Une rétrocession payée par l'exploitant, comptée sous son poste, qui cite une pièce ; puis une charge hors de la 2035 au 31
 // décembre, face à un compte d'attente que l'application ne nomme pas, avec son extourne au 1er janvier.
 const PIECE_CITEE: Piece = {
-  id: 'p-citee', dossier_id: 'd1', tiers: PATIENTE, nom_fichier: `note-${PATIENTE}.pdf`, storage_hash: 'abcdef0123456789abcdef',
+  id: 'p-citee', dossier_id: 'd1', tiers: PATIENTE, nom_fichier: `note-${PATIENTE}.pdf`, storage_hash: 'abcdef0123456789abcdef000000000000000000000000000000000000000000',
   created_at: '2026-12-20T08:00:00Z', date_piece: '2026-12-18', type_piece: 'autre', montant_ttc: 300,
 } as Piece
 const EL3 = libre({
@@ -247,7 +247,7 @@ describe('la piste d’audit : l’état des écritures libres pour justificatif
     const b1 = lignes.find((l) => l.ecritureId === 'b1')!
     expect(b1.pieceFichier).toBe('État des écritures libres 2026 (EL2026-0003), version 2 du 05/01/2027 par expert@cabinet.test'
       + ' ; pièce citée : Pièce déposée le 20/12/2026, empreinte abcdef01')
-    expect(b1.pieceEmpreinte).toBe('abcdef0123456789abcdef')
+    expect(b1.pieceEmpreinte).toBe('abcdef0123456789abcdef000000000000000000000000000000000000000000')
     expect(b1.pieceDate).toBe('2026-12-31')
     expect(b1.pieceTiers).toBeNull()
     expect(b1.manque).toEqual([])
@@ -292,7 +292,7 @@ describe('l’état des écritures libres : la pièce de chaque écriture, le mo
     ])
     expect(lignes[0]).toMatchObject({
       motif: MOTIF, version: 2, auteur: 'expert@cabinet.test', instant: '05/01/2027 à 17:40',
-      pieceCitee: 'Pièce déposée le 20/12/2026, empreinte abcdef01', pieceEmpreinte: 'abcdef0123456789abcdef',
+      pieceCitee: 'Pièce déposée le 20/12/2026, empreinte abcdef01', pieceEmpreinte: 'abcdef0123456789abcdef000000000000000000000000000000000000000000',
     })
     expect(lignes[2]).toMatchObject({ extourne: true, pieceCitee: '', auteur: 'expert@cabinet.test', instant: '31/12/2026 à 11:15' })
     // Le nom du fichier et le tiers de la pièce citée ne sont jamais repris.
@@ -314,7 +314,7 @@ describe('l’état des écritures libres : la pièce de chaque écriture, le mo
     expect(rangs).toHaveLength(3)
     expect(rangs[1]).toBe('EL2026-0003;31/12/2026;Rétrocession de décembre;"Un motif ; sur deux lignes, avec des ""guillemets""";622600;;'
       + '300,00;;Honoraires rétrocédés;non;2;expert@cabinet.test;05/01/2027 à 17:40;Pièce déposée le 20/12/2026, empreinte abcdef01;'
-      + 'abcdef0123456789abcdef')
+      + 'abcdef0123456789abcdef000000000000000000000000000000000000000000')
     expect(rangs[2]).toContain(';108000;;;300,00;—;')
     expect(nomDuFichierDeLEtat(2026, 'csv')).toBe('etat-des-ecritures-libres-2026.csv')
   })
