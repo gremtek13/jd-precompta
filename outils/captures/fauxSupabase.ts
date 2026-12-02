@@ -100,6 +100,11 @@ const MEMBRE_DU_BANC = typeof localStorage === 'undefined' ? false : localStorag
 // L'ANNÉE DE CHARGE (levier `banc-charge`, 28/11/2026) : un dossier `d-charge` à la taille d'une année réelle de praticien, et des
 // lectures rendues par pages de 1 000 lignes au plus, comme PostgREST — voir chargeDuBanc.ts et charge.mjs. Sans lui, rien ne change.
 const CHARGE_DU_BANC = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-charge') === '1'
+// LE CABINET NEUF (levier `banc-cabinet-neuf`, 02/12/2026, la relecture du premier jour d'un autre cabinet) : `socle`, un cabinet
+// qui n'a que le socle des modules (aucune ligne d'`options_des_cabinets`, comme `create-cabinet` le crée) et ses dossiers ;
+// `vide`, le même sans aucun dossier — le premier jour. Le nom du cabinet devient neutre, sans logo ni couleur. Sans lui, rien
+// ne change.
+const CABINET_NEUF_DU_BANC = typeof localStorage === 'undefined' ? null : localStorage.getItem('banc-cabinet-neuf')
 const LIGNES_PAR_PAGE_DE_POSTGREST = 1000
 let comptesDeCharge: Ligne[] = []
 let dossierDeCharge: string | null = null
@@ -2613,12 +2618,14 @@ const TABLES: Record<string, Ligne[]> = {
   // une note annexe longue. Des centimes, des codes de la liste fermée de `lib/saisies2035.ts`.
   saisies_2035: SAISIES_2035_D1,
   // `dossier_du_cabinet` (LM1, en production depuis le 12/11/2026) : aucun dossier du banc n'est désigné.
-  cabinets: [{ id: 'cab1', nom: 'JD Consult', couleur_primaire: null, police_google_font: null, logo_storage_path: LOGO_DU_BANC ? 'cab1/logo.png' : null, dossier_du_cabinet: null }],
+  cabinets: [CABINET_NEUF_DU_BANC
+    ? { id: 'cab1', nom: 'Cabinet Neuf Expertise', couleur_primaire: null, police_google_font: null, logo_storage_path: null, dossier_du_cabinet: null }
+    : { id: 'cab1', nom: 'JD Consult', couleur_primaire: null, police_google_font: null, logo_storage_path: LOGO_DU_BANC ? 'cab1/logo.png' : null, dossier_du_cabinet: null }],
   // LES OPTIONS DU CABINET (OPT1, en production depuis le 19/11/2026) : le cabinet du banc a tout ouvert, comme les cabinets
   // existants le jour de la migration — sans elles, chaque visite tomberait au socle seul et perdrait ses onglets.
-  options_des_cabinets: MODULES_OPTIONNELS.map((module) => ({ cabinet_id: 'cab1', module, ouverte: true })),
+  options_des_cabinets: CABINET_NEUF_DU_BANC ? [] : MODULES_OPTIONNELS.map((module) => ({ cabinet_id: 'cab1', module, ouverte: true })),
   // Pour le membre de l'équipe, ce que `dossiers_select` lui rend : ses dossiers assignés, et celui dont il est client.
-  dossiers: MEMBRE_DU_BANC
+  dossiers: CABINET_NEUF_DU_BANC === 'vide' ? [] : MEMBRE_DU_BANC
     ? dossiers.filter((d) => [...DOSSIERS_ASSIGNES_AU_MEMBRE, DOSSIER_DONT_LE_MEMBRE_EST_CLIENT].includes(String(d.id)))
     : dossiers,
   categories,

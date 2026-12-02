@@ -99,7 +99,10 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
   const [loading, setLoading] = useState(true)
   // Le dernier changement du RIB des factures (étape A5b3b), lu À PART des points : sa panne ne tait que son avis, jamais la Vue
   // d'ensemble, qui ne l'attend pas — et la lecture survit aux relectures des points (elle ne repart qu'avec le dossier).
-  const changementDuRib = useDernierChangementDeRib(dossierId)
+  // Le RIB ne sert qu'aux factures : sans le module « Facturation » (un cabinet au socle seul), ni lecture ni avis — son bouton
+  // mènerait à un onglet qui ne se monte pas (NEUF, 02/12/2026), comme la liste des RIB à confirmer du tableau de bord.
+  const facturationOuverte = estOuvert('facturation', modulesOuverts)
+  const changementDuRib = useDernierChangementDeRib(facturationOuverte ? dossierId : null)
   // LES BORDEREAUX DE TÉLÉTRANSMISSION DÉJÀ DÉPOSÉS (BOR6T-Q2 (A) ; lib/bordereauxDeposes.ts) : cherchés d'un clic, jamais à
   // l'ouverture — la recherche lit des textes de patients et parcourt chaque texte du dossier. Nulle avant le clic ; gardée avec
   // le dossier lu, et ne vaut que pour lui. Un verrou contre deux clics : une seule recherche à la fois.
@@ -333,7 +336,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
         {/* L'avis d'un changement du RIB des factures (étape A5b3a/b), AU-DESSUS des tuiles : un RIB proposé par un accès client
             attend le cabinet tant qu'il n'est ni confirmé ni remplacé, le reste trente jours. Rien d'écrit, aucune fenêtre ; son
             bouton mène à l'onglet Factures. Muet tant que la lecture n'est pas revenue et sur « aucun changement ». */}
-        <AvisChangementDeRib espace="cabinet" lecture={changementDuRib} className="span-12" onNavigate={onNavigate} />
+        {facturationOuverte && <AvisChangementDeRib espace="cabinet" lecture={changementDuRib} className="span-12" onNavigate={onNavigate} />}
         {/* L'alerte du chiffre d'affaires, à la hausse et à la baisse (la demande du cabinet du 15/11/2026 ; ses réponses du
             16/11/2026) : un point d'attention au-dessus des tuiles, hors des anomalies — la tuile « Anomalies » ne la compte pas, la
             validation ne la lit pas. Sa lecture est la sienne ; son seul geste, la marquer vue avec le client. Derrière

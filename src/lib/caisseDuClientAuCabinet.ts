@@ -60,8 +60,8 @@ export function phraseDesSaisiesDuClient(nombre: number, vues: OperationsVues): 
   if (nombre === 0) return null
   const quoi = nombre === 1 ? '1 opération de caisse saisie par le client' : `${nombre} opérations de caisse saisies par le client`
   return vues.etat === 'retenues'
-    ? `${quoi} depuis ta dernière visite de l’onglet Caisse sur ce navigateur : elle${nombre === 1 ? '' : 's'} compte${nombre === 1 ? '' : 'nt'} déjà, marquée${nombre === 1 ? '' : 's'} « par le client ».`
-    : `${quoi}, que ce navigateur ne t’a pas encore montrée${nombre === 1 ? '' : 's'} dans l’onglet Caisse : elle${nombre === 1 ? '' : 's'} compte${nombre === 1 ? '' : 'nt'} déjà, marquée${nombre === 1 ? '' : 's'} « par le client ».`
+    ? `${quoi} depuis votre dernière visite de l’onglet Caisse sur ce navigateur : elle${nombre === 1 ? '' : 's'} compte${nombre === 1 ? '' : 'nt'} déjà, marquée${nombre === 1 ? '' : 's'} « par le client ».`
+    : `${quoi}, que ce navigateur ne vous a pas encore montrée${nombre === 1 ? '' : 's'} dans l’onglet Caisse : elle${nombre === 1 ? '' : 's'} compte${nombre === 1 ? '' : 'nt'} déjà, marquée${nombre === 1 ? '' : 's'} « par le client ».`
 }
 
 export const NOM_DU_POINT_DES_SAISIES = 'Saisies du client dans sa caisse'

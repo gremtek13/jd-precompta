@@ -75,6 +75,10 @@ function depotsParSemaine(depots: DepotRecent[], nbSemaines: number): number[] {
 // cotisation), volontairement réduits aux deux qui s'appliquent à tous les dossiers sans configuration
 // préalable (véhicule, tickets restaurant... restent spécifiques à la Checklist du dossier).
 // Présenté en tableau de bord (tuiles chiffrées, priorités, activité récente) puis la liste complète.
+// LE CABINET SANS DOSSIER (02/12/2026, la relecture du premier jour d'un cabinet neuf) : « Tous les dossiers sont à jour — beau
+// travail » se disait de zéro dossier, un état atteint affirmé sur rien. La liste n'arrive ici que lue (sinon la panne se dit).
+export const PRIORITES_SANS_DOSSIER = 'Aucun dossier client pour l’instant : « Nouveau dossier » crée le premier.'
+
 export default function DossiersList() {
   // Les RIB proposés qui attendent le cabinet (étape A5b3d) : une lecture à part, gardée avec le compte connecté — un autre compte
   // repart de « en cours » —, que le tableau de bord n'attend pas et que la panne de ses autres lectures ne tait pas (ni
@@ -393,11 +397,11 @@ export default function DossiersList() {
             <Widget
               className="span-8"
               titre="À traiter en priorité"
-              sousTitre={priorites.length > 0 ? `${nbAvecAlerte} dossier(s) avec un point ouvert — les plus chargés d'abord` : 'Tous les dossiers sont à jour'}
+              sousTitre={priorites.length > 0 ? `${nbAvecAlerte} dossier(s) avec un point ouvert — les plus chargés d'abord` : dossiers.length === 0 ? 'Aucun dossier suivi' : 'Tous les dossiers sont à jour'}
               plein
             >
               {priorites.length === 0 ? (
-                <p className="widget-vide" style={{ padding: '10px 20px 20px' }}>Rien à traiter — beau travail.</p>
+                <p className="widget-vide" style={{ padding: '10px 20px 20px' }}>{dossiers.length === 0 ? PRIORITES_SANS_DOSSIER : 'Rien à traiter — beau travail.'}</p>
               ) : (
                 <div className="liste-priorites">
                   {/* Toute la ligne est le lien, pas un bouton "Ouvrir" en bout de ligne : sur une

@@ -22,6 +22,7 @@ import { CONSEIL_VERIFICATION_RIB } from '../../lib/parametresFacturationVue'
 import { changementFictif, toutesLesCombinaisons, valeurRendue } from '../../test/changementDeRib'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 import { AnneeProvider, useAnnee } from '../../context/AnneeContext'
+import { ModulesFournis } from '../../context/ModulesOuverts'
 
 // L'ÉCRAN QUI PRÉTEND DIRE CE QUI MANQUE — donc celui dont le SILENCE est le plus dangereux, parce
 // qu'il est exactement ce qu'on attend de lui quand tout va bien. Un contrôle branché sur le mauvais
@@ -2737,6 +2738,26 @@ describe('ChecklistTab — l’avis du dernier changement du RIB', () => {
     expect(LIBELLE_ALLER_AUX_FACTURES).not.toMatch(/Paramètres/)
   })
 
+  // LE CABINET AU SOCLE SEUL (NEUF, 02/12/2026) : l'onglet Factures ne se monte pas sans le module « Facturation » ; l'avis
+  // offrait pourtant « Aller aux factures », vers un onglet fermé (la Vue d'ensemble qui dit « Ce module n'est pas ouvert… »).
+  // Le RIB ne sert qu'aux factures : sans leur module, ni avis ni lecture, comme la liste des RIB à confirmer du tableau de bord.
+  it('un cabinet sans le module « Facturation » : aucun avis, aucune lecture du dernier changement', async () => {
+    poser({})
+    faux.changementRib = valeurRendue(PROPOSE)
+    render(
+      <ModulesFournis etat={{ etat: 'lus', ouverts: [] }}>
+        <AvecExercicesValides annees={[]}>
+          <ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={() => {}} />
+        </AvecExercicesValides>
+      </ModulesFournis>,
+    )
+    expect(await screen.findByText('Travail à effectuer')).toBeTruthy()
+    await act(async () => {})
+    expect(avis()).toBeNull()
+    expect(screen.queryByRole('button', { name: LIBELLE_ALLER_AUX_FACTURES })).toBeNull()
+    expect(appels()).toEqual([])
+  })
+
   it('un RIB confirmé par le cabinet : la pastille neutre, la phrase du module, pas de conseil de vérification', async () => {
     poser({})
     faux.changementRib = valeurRendue(CONFIRME)
@@ -3237,7 +3258,7 @@ describe('ChecklistTab — les saisies du client dans sa caisse', () => {
     const point = (await screen.findByText(POINT)).closest('section') as HTMLElement
     expect(point.getAttribute('aria-label')).toBe('Saisies du client dans sa caisse')
     expect(within(point).getByText(POINT).textContent)
-      .toBe('2 opérations de caisse saisies par le client, que ce navigateur ne t’a pas encore montrées dans l’onglet Caisse : elles comptent déjà, marquées « par le client ».')
+      .toBe('2 opérations de caisse saisies par le client, que ce navigateur ne vous a pas encore montrées dans l’onglet Caisse : elles comptent déjà, marquées « par le client ».')
     await act(async () => { fireEvent.click(within(point).getByRole('button', { name: 'Ouvrir la caisse' })) })
     expect(allerA).toHaveBeenCalledWith('caisse')
   })
@@ -3249,7 +3270,7 @@ describe('ChecklistTab — les saisies du client dans sa caisse', () => {
       dossierId, enBase: true, complete: true, motif: null, lignes: [operation('oc1', 'client'), operation('oc2', 'client')],
     })
     monter()
-    expect((await screen.findByText(POINT)).textContent).toMatch(/^1 opération de caisse saisie par le client depuis ta dernière visite/)
+    expect((await screen.findByText(POINT)).textContent).toMatch(/^1 opération de caisse saisie par le client depuis votre dernière visite/)
   })
 
   it('toutes vues, ou aucune du client : rien ; lue en partie : rien non plus', async () => {

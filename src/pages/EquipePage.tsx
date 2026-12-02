@@ -246,8 +246,8 @@ export default function EquipePage() {
             <tbody>
               {membres.map((m) => (
                 <tr key={m.user_id}>
-                  {/* Une `div` : repliée, la cellule est une rangée flex, et « (toi) » serait une pièce à part. */}
-                  <td data-libelle="Email"><div>{m.email ?? '—'} {m.user_id === session?.user.id && <span className="muted">(toi)</span>}</div></td>
+                  {/* Une `div` : repliée, la cellule est une rangée flex, et « (vous) » serait une pièce à part. */}
+                  <td data-libelle="Email"><div>{m.email ?? '—'} {m.user_id === session?.user.id && <span className="muted">(vous)</span>}</div></td>
                   <td data-libelle="Rôle">
                     <select
                       value={m.role}
