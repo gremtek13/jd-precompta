@@ -33,20 +33,38 @@ const CONDITION = "to_regprocedure('public.acces_avant_les_gardes()') is not nul
 const POSE = 'create trigger _acces_avant_les_gardes before insert or update on public.%I for each row execute function public.acces_avant_les_gardes()'
 
 /** Les fonctions de déclencheur et leur `security definer`, la dernière définition l'emportant (l'ordre des fichiers). */
+// Le contrôle des gardiens (02/12/2026) : les identifiants entre guillemets (`"public"."neuve"`) se lisent comme nus ; les
+// options d'une fonction se lisent AVANT et APRÈS son corps (`… $$ language plpgsql security definer;`, que PostgreSQL
+// accepte) ; un `alter function … security definer|invoker` ultérieur l'emporte ; une fonction d'un autre schéma se lit aussi.
+const sansGuillemets = (t: string) => t.replace(/"(\w+)"/g, '$1')
+
 export function gardesSecurityDefiner(fichiers: Fichier[]): Map<string, boolean> {
   const sd = new Map<string, boolean>()
-  const motif = /create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?(\w+)\s*\(\s*\)\s*returns\s+trigger([\s\S]*?)\bas\s+\$\w*\$/gi
+  const motif = /create\s+(?:or\s+replace\s+)?function\s+(?:\w+\.)?(\w+)\s*\(\s*\)\s*returns\s+trigger([\s\S]*?)\bas\s+(\$\w*\$)/gi
+  const alter = /alter\s+function\s+(?:\w+\.)?(\w+)\s*\(\s*\)\s+([^;]*)/gi
   for (const f of fichiers) {
-    for (const m of sansCommentaires(f.texte).matchAll(motif)) sd.set(m[1].toLowerCase(), /security\s+definer/i.test(m[2]))
+    const texte = sansGuillemets(sansCommentaires(f.texte))
+    const vus: { position: number; nom: string; definer: boolean }[] = []
+    for (const m of texte.matchAll(motif)) {
+      const finDuCorps = texte.indexOf(m[3], m.index + m[0].length)
+      const debutApres = finDuCorps < 0 ? texte.length : finDuCorps + m[3].length
+      const finApres = texte.indexOf(';', debutApres)
+      const apres = texte.slice(debutApres, finApres < 0 ? texte.length : finApres)
+      vus.push({ position: m.index, nom: m[1].toLowerCase(), definer: /security\s+definer/i.test(m[2]) || /security\s+definer/i.test(apres) })
+    }
+    for (const m of texte.matchAll(alter)) {
+      if (/security\s+(definer|invoker)/i.test(m[2])) vus.push({ position: m.index, nom: m[1].toLowerCase(), definer: /security\s+definer/i.test(m[2]) })
+    }
+    for (const v of vus.sort((a, b) => a.position - b.position)) sd.set(v.nom, v.definer)
   }
   return sd
 }
 
 /** Les tables où un fichier pose une garde `security definer` BEFORE sur l'insertion ou la mise à jour. */
 export function tablesGardees(texte: string, sd: Map<string, boolean>): string[] {
-  const motif = /create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\s+(\w+)\s+(before|after|instead\s+of)\s+([^;]*?)\s+on\s+(?:public\.)?(\w+)\s[^;]*?execute\s+(?:function|procedure)\s+(?:public\.)?(\w+)\s*\(/gi
+  const motif = /create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\s+(\w+)\s+(before|after|instead\s+of)\s+([^;]*?)\s+on\s+(?:public\.)?(\w+)\s[^;]*?execute\s+(?:function|procedure)\s+(?:\w+\.)?(\w+)\s*\(/gi
   const tables = new Set<string>()
-  for (const m of sansCommentaires(texte).matchAll(motif)) {
+  for (const m of sansGuillemets(sansCommentaires(texte)).matchAll(motif)) {
     const [, nom, quand, evenements, table, fonction] = m
     if (nom === '_acces_avant_les_gardes' || quand.toLowerCase() !== 'before') continue
     if (!/\b(insert|update)\b/i.test(evenements)) continue
@@ -260,6 +278,18 @@ create trigger neuve_garde before update of montant on public.neuve for each row
       expect(juger(GARDE.replace('before insert or update or delete', 'before delete'))).toEqual([])
       expect(juger(GARDE.replace('on public.neuve', 'on public.pieces'))).toEqual([])
       expect(juger(GARDE.replace('on public.neuve', 'on public.dossiers'))).toEqual([])
+    })
+    // Le contrôle des gardiens (02/12/2026) : la garde sans la porte, sous des formes que le relevé lisait de travers.
+    it('une garde aux identifiants entre guillemets, aux options après le corps, rendue definer par un alter, ou d’un autre schéma : vue de même', () => {
+      const faute = ['supabase/preparees/x.sql : la garde security definer de neuve sans la porte posée sous condition']
+      expect(juger(GARDE.replace('on public.neuve', 'on "public"."neuve"'))).toEqual(faute)
+      expect(juger(`create function public.garder_neuve() returns trigger as $$ begin return new; end $$
+  language plpgsql security definer;
+create trigger neuve_garde before insert on public.neuve for each row execute function public.garder_neuve();`)).toEqual(faute)
+      expect(juger(GARDE.replace('security definer', 'security invoker') + '\nalter function public.garder_neuve() security definer;')).toEqual(faute)
+      expect(juger(GARDE.replace(/public\.garder_neuve/g, 'jd.garder_neuve'))).toEqual(faute)
+      // Et leur contrôle : la même garde rendue invoker par un alter ultérieur ne parle plus avant la RLS.
+      expect(juger(GARDE + '\nalter function public.garder_neuve() security invoker;')).toEqual([])
     })
     it('une garde dont la fonction n’est définie nulle part se refuse : le relevé ne la lirait pas', () => {
       expect(() => juger('create trigger x before insert on public.neuve for each row execute function public.inconnue();')).toThrow(/définie nulle part/)
