@@ -111,7 +111,10 @@ function gardeDe(sf: ts.SourceFile, fn: ts.FunctionLikeDeclaration, temoins: Set
     if (temoins.has(d[2])) return { garde: 'temoin', malPlacees: ecrituresMalPlacees(sf, fn, d[1]) }
   }
   if (GARDE_COMPTEUR.test(texte)) return { garde: 'compteur', malPlacees: [] }
-  if (GARDE_DRAPEAU.test(texte)) return { garde: 'drapeau', malPlacees: [] }
+  // Un drapeau ne garde que s'il est LU : déclaré (`let annule = false`) et posé au démontage, mais jamais consulté avant
+  // l'écriture, il ne retient rien (contrôle des gardiens du 02/12/2026 : retirer `!annule &&` d'un effet passait).
+  const sansDeclarationNiPose = texte.replace(/\blet\s+\w+\s*=\s*false\b/g, '').replace(/\b\w+\s*=\s*true\b/g, '')
+  if (GARDE_DRAPEAU.test(sansDeclarationNiPose)) return { garde: 'drapeau', malPlacees: [] }
   return { garde: null, malPlacees: [] }
 }
 
@@ -265,6 +268,12 @@ describe('le scanner des courses voit un défaut planté', () => {
   it('un effet qui écrit après une lecture, sans drapeau, est une faute', () => {
     expect(juger(`function E({ id }) { const [x, setX] = useState(0)
       useEffect(() => { lire(id).then((r) => setX(r)) }, [id]) }`)).toEqual(['src/pages/Plante.tsx › effet :2 — effet qui attend puis écrit, sans garde'])
+  })
+
+  it('un drapeau déclaré et posé au démontage, mais jamais lu, ne garde rien', () => {
+    expect(juger(`function E({ id }) { const [x, setX] = useState(0)
+      useEffect(() => { let annule = false; lire(id).then((r) => setX(r)); return () => { annule = true } }, [id]) }`))
+      .toEqual(['src/pages/Plante.tsx › effet :2 — effet qui attend puis écrit, sans garde'])
   })
 
   it('le témoin posé, mais une écriture après une seconde attente sans sa garde : la place est une faute', () => {
