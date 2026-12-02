@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { tirage } from '../test/encaissementsBatterie'
 import {
-  previsionnellesSansPaiement, remplaceLaPrevisionnelle, remplacementsDesPrevisionnelles, texteDeLAmbiguite, texteDuRemplacement,
+  previsionnellesSansPaiement, remplaceLaPrevisionnelle, remplacementsDesPrevisionnelles, sortDeLaProposee, texteDeLAmbiguite,
+  texteDuRemplacement, texteDuSort,
   type ContexteDesRemplacements, type EcheanceProposee,
 } from './previsionnelles'
 import type { CotisationDeclaree, LigneBancaire } from './types'
@@ -127,5 +129,31 @@ describe('previsionnellesSansPaiement — le point d’attention', () => {
     const lignes = [mouvement({ id: 'm0', date: '2025-11-05' }), ...releve]
     expect(previsionnellesSansPaiement([echeance({ echeance: '2025-12-20' })], lignes, 'tresorerie', null)).toHaveLength(1)
     expect(previsionnellesSansPaiement([echeance({ echeance: '2025-12-20' })], lignes, 'tresorerie', '2025-12-31')).toEqual([])
+  })
+})
+
+// RELECTURE ADVERSE DU 02/12/2026 : le sort d'une proposition à une date déjà prise partage exactement ce que la création
+// fait — insérer (rien ce jour-là), confirmer (la PREMIÈRE de ce jour est prévisionnelle, la proposition définitive), ignorer
+// sinon —, et dit les ignorées sous leur vrai nom : « déjà enregistrée » seulement si ce jour porte ce montant.
+describe('sortDeLaProposee — la proposition à une date déjà prise', () => {
+  it('sur une batterie tirée, le sort suit les prédicats de la création, et ne dit « déjà enregistrée » que du même montant', () => {
+    const suivant = tirage(20261202)
+    const parmi = <T,>(xs: readonly T[]) => xs[Math.floor(suivant() * xs.length)]
+    const dates = ['2027-01-05', '2027-01-20', '2027-02-05', '2027-02-20']
+    for (let n = 0; n < 2000; n += 1) {
+      const cotisations = Array.from({ length: Math.floor(suivant() * 4) }, (_, i) => echeance({
+        id: `c${i}`, echeance: parmi(dates), montant_appele: parmi([300, 320, 512]), previsionnel: suivant() < 0.5,
+      }))
+      const e = { date: parmi(dates), montant: parmi([300, 320, 512]), previsionnel: suivant() < 0.3 }
+      const s = sortDeLaProposee(e, cotisations)
+      const existante = cotisations.find((c) => c.echeance === e.date)
+      const inseree = !cotisations.some((c) => c.echeance === e.date)
+      const confirmee = !!existante?.previsionnel && !e.previsionnel
+      expect(s.sort === 'nouvelle').toBe(inseree)
+      expect(s.sort === 'confirme').toBe(confirmee)
+      if (s.sort === 'deja-enregistree') expect(cotisations.some((c) => c.echeance === e.date && c.montant_appele === e.montant)).toBe(true)
+      if (s.sort === 'montant-different') expect(cotisations.some((c) => c.echeance === e.date && c.montant_appele === e.montant)).toBe(false)
+      expect(texteDuSort(e, s) === null).toBe(inseree)
+    }
   })
 })

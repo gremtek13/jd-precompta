@@ -39,7 +39,9 @@ import { dateFigee } from '../../lib/validationExercice'
 import { preparerPiece } from '../../lib/bornesStockage'
 import { refusRenduParLaBase, retirerEtVerifier } from '../../lib/stockage'
 import { avecLeFichierLaisse, fichierLaisseAuCabinet } from '../../lib/orphelinDuDepot'
-import { remplacementsDesPrevisionnelles, texteDeLAmbiguite, texteDuRemplacement } from '../../lib/previsionnelles'
+import {
+  remplacementsDesPrevisionnelles, sortDeLaProposee, texteDeLAmbiguite, texteDuRemplacement, texteDuSort,
+} from '../../lib/previsionnelles'
 import {
   candidatesALaReunion, jugerLaModification, raisonDeNePasReunir, refusDeLaReunion, refusDesMontantsDeLEcheance,
   reunionInacheveeDite, valeursReunies, type ContexteDesGestes, type ReunionInachevee, type SaisieDeLEcheance, type ValeursDeLEcheance,
@@ -702,6 +704,11 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
 
       const figees = echeancesProposees.length - proposeesOuvertes.length + aConfirmer.length - aMettreAJour.length - payeesPersonnellement.length
       const ignorees = proposeesOuvertes.length - aInserer.length - aConfirmer.length - aRemplacer.length
+      // Les ignorées, sous leur vrai sort (relecture adverse du 02/12/2026) : celles dont ce jour porte déjà le montant, et celles
+      // dont ce jour porte un AUTRE montant, que rien n'a reporté — jamais « déjà à jour ».
+      const differentes = proposeesOuvertes.filter((e, i) => !planDesRemplacements.remplacements.has(i)
+        && sortDeLaProposee(e, cotisations).sort === 'montant-different').length
+      const dejaEnregistrees = ignorees - differentes
       setEcheancesProposees([])
       // Relue AVANT de relâcher le verrou : un second clic sur une liste d'avant réinsérerait ce qui vient d'être créé.
       await load()
@@ -711,7 +718,10 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           + (nonEcrites > 0
             ? `, ${nonEcrites} prévisionnelle(s) non mise(s) à jour : changée(s) depuis la lecture, ou refusée(s) par la base — vérifie-la(les) dans la liste, et corrige-la(les) avec « Modifier »`
             : '')
-          + (ignorees > 0 ? `, ${ignorees} déjà à jour (ignorée(s))` : '')
+          + (dejaEnregistrees > 0 ? `, ${dejaEnregistrees} déjà enregistrée(s) à cette date, pour ce montant (ignorée(s))` : '')
+          + (differentes > 0
+            ? `, ${differentes} à une date où une échéance d’un autre montant existe déjà : ni créée(s), ni reportée(s) — corrige-la(les) avec « Modifier », ou ajoute-la(les) à la main si elle(s) vient(nent) d’un autre organisme`
+            : '')
           + (figees > 0 ? `, ${figees} d’un exercice validé (ignorée(s)) : une échéance ne s’y ajoute plus` : '')
           + (payeesPersonnellement.length > 0
             ? `, ${payeesPersonnellement.length} payée(s) depuis le compte personnel (ignorée(s)) : ses montants ne changent plus tant que ce paiement tient`
@@ -1035,10 +1045,20 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
                             </span>
                           )
                           : e.previsionnel
-                          ? <span className="badge badge-warning">Prévisionnel</span>
+                          ? (
+                            <>
+                              <span className="badge badge-warning">Prévisionnel</span>
+                              {texteDuSort(e, sortDeLaProposee(e, cotisations)) && (
+                                <span className="muted" style={{ marginLeft: 8 }}>{texteDuSort(e, sortDeLaProposee(e, cotisations))}</span>
+                              )}
+                            </>
+                          )
                           : (
                             <>
                               <span className="badge badge-ok">Définitif</span>
+                              {texteDuSort(e, sortDeLaProposee(e, cotisations)) && (
+                                <span className="muted" style={{ marginLeft: 8 }}>{texteDuSort(e, sortDeLaProposee(e, cotisations))}</span>
+                              )}
                               {planDesRemplacements.remplacements.has(indiceOuvert(e)) && (
                                 <span className="muted" style={{ marginLeft: 8 }}>
                                   {texteDuRemplacement(planDesRemplacements.remplacements.get(indiceOuvert(e))!)}
