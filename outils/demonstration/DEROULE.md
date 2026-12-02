@@ -9,7 +9,8 @@ démonstration (une clé, ou téléchargés depuis le dépôt).
 À dire d'emblée : **tout est fictif** — les fournisseurs sont inventés, aucun patient n'est nommé ; les soins ne sont que des
 agrégats par journée. Les pièces de 2025 et 2026 n'ont pas de fichier (le script n'écrit que la base) : leur fiche dit
 « Aperçu indisponible. », sous un nom fictif qui dit ce qu'elles sont (« facture-hygiene-plus-2026-08-02.pdf », DEMO2-Q1) ;
-les six pièces de décembre, elles, se déposent sous les yeux de l'interlocuteur.
+les six pièces de décembre, elles, se déposent sous les yeux de l'interlocuteur. Les fichiers « santé » (l'export des paiements, les
+bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test.ts` les fait lire par les modules des écrans.
 
 ## 0. Avant la séance (cinq minutes, la veille)
 
@@ -77,8 +78,20 @@ les six pièces de décembre, elles, se déposent sous les yeux de l'interlocute
    2 246,47 €). La part complémentaire du 10/12 arrive à part, comme dans la réalité du tiers payant : le crédit **« VIR
    MUTUELLE FICTIVE TIERS PAYANT » du 14/12 (68,06 €)** se propose aussi (même montant, quatre jours après ; « organisme non
    dit », la référence ne porte pas la journée) — l'associer (DEMO2-Q5 (A)). Les trois paiements importés sont alors associés.
-   « Ce que l'assurance maladie doit » ne se montre PAS : son écran attend un premier import réel du facturé
-   (`DU_CONTRE_PAYE_PREVU` baissé, DU-Q1).
+   **Puis le facturé** (DEMO5) : toujours dans Banque, section « Facturé à l'assurance maladie » → « Importer des bordereaux de
+   télétransmission » → `fichiers/bordereaux-teletransmission-2026-12.pdf` (deux bordereaux **fictifs**, un par page : « PATIENT
+   FICTIF 01 »…, des numéros d'assuré faits de zéros, une caisse « CPAM - DEMONSTRATION FICTIVE »). Le PDF est lu dans le
+   navigateur ; l'aperçu dit « 2 lots créés du 01/12/2026 au 07/12/2026, environ 13 factures » : part obligatoire 4 263,84 €,
+   part complémentaire 68,06 €, **4 331,90 € facturés** — trois lignes (deux lots de la caisse 751, une part complémentaire
+   « organisme non dit »), aucune ligne de facture, aucun nom, aucun numéro de lot. Dire : « de chaque bordereau, l'application ne
+   garde que l'en-tête du lot et ses totaux ; elle compte les lignes et vérifie que leurs sommes tombent au centime, puis les
+   oublie — la colonne de l'assuré aussi, elle ne sert qu'à vérifier » ; puis : « ces deux lots sont ceux que les paiements de
+   décembre ont réglés : le facturé, 4 331,90 €, est ce qui a été versé ». « Importer 2 lots », puis « Confirmer l'import » (la
+   confirmation dit que les numéros de lot ne partent que pour une empreinte, aucun n'est écrit). Si l'interlocuteur le demande :
+   le même PDF déposé dans Justificatifs est **refusé** avant tout envoi — un bordereau porte des données de patients, il ne
+   s'archive pas comme une pièce (BOR6) ; ne pas le faire si le temps manque. « Ce que l'assurance maladie doit » (le facturé
+   contre le payé) ne se montre PAS : son écran attend un premier import réel du facturé (`DU_CONTRE_PAYE_PREVU` baissé,
+   DU-Q1).
 4. **L'alerte du chiffre d'affaires** (Vue d'ensemble, la ligne en tête) : en janvier, elle reste « en attente » (voir 0) ; la
    lire et dire qu'elle ne compare jamais un trimestre dont un encaissement manque. Une séance tenue AVANT le 31 décembre la
    voit dite sur le 3ᵉ trimestre : le trimestre seul se compare (−2,0 %, aucun seuil de 5 % atteint) ; le cumul depuis le
@@ -132,7 +145,8 @@ Se connecter sur le téléphone avec l'accès client de démonstration (créé l
 | La télédéclaration de la TVA | Partenaire EDI non branché (Teledec attend de voir l'application) | L'API du partenaire (ligne 28) |
 | Le profil Cegid Quadra et le TRA de l'export | Drapeaux `PROFIL_QUADRA_OFFERT` et `PROFIL_TRA_OFFERT` baissés | Un essai d'import réel chez l'expert-comptable |
 | Les saisies de la 2035 (CC, CL, DE…) à l'écran | `SAISIES_2035_EXPORTEES` baissé jusqu'à la 2035 déposée | La 2035 de 2025 déposée (2035S3-Q3) |
-| L'import du facturé (bordereaux) avec une vraie page | Le gabarit attend un premier bordereau réel | Un premier import réel (BOR6, BOR7) |
+| L'import du facturé sur un bordereau RÉEL (le fictif de `fichiers/` se montre, 2.3) | Le gabarit attend un premier bordereau réel | Un premier import réel (BOR6, BOR7) |
+| « Ce que l'assurance maladie doit » (le facturé contre le payé) | `DU_CONTRE_PAYE_PREVU` baissé | Un premier import réel du facturé (DU-Q1) |
 | L'export NOEMIE brut (576/580) | Arrêté : le cahier public n'en cède aucun droit (NOE2-Q1) | Une source dont les conditions permettent l'exploitation |
 | L'inventaire, la liasse 2033, l'impôt sur les sociétés | Hors BNC ; migrations préparées, drapeaux baissés | INV8 (mise en production), LIA… |
 | La facture à un client établi hors de France | `FACTURE_INTERNATIONALE_EXPORTEE` baissé, migration e7a préparée | Le collage d'e7a |
@@ -145,10 +159,11 @@ Se connecter sur le téléphone avec l'accès client de démonstration (créé l
 
 `outils/captures/demonstration.mjs` joue ce déroulé dans un vrai navigateur, sur le banc de capture, contre les lignes du dossier
 telles que `demonstration.sql` les écrit (le levier `banc-demonstration` du faux Supabase, servi par
-`outils/demonstration/versLeBanc.mjs` depuis une réplique où le script est collé), la date figée au 14/01/2027 : 24 étapes, des
+`outils/demonstration/versLeBanc.mjs` depuis une réplique où le script est collé), la date figée au 14/01/2027 : 25 étapes, des
 parties 1 à 4, chacune vérifiée (l'attente de l'étape, les écritures parties, les messages bruts, les débordements) à 1 440,
 1 280, 1 024 et 390 px ; la 2035 validée confrontée à la Balance, le FEC de 2025 compté (415 lignes, 188 écritures). Depuis
 le 02/12/2026 au soir (DEMO2-Q1, Q3, Q5, Q9) : les quatre crédits de l'assurance maladie associés un à un, mutuelle comprise ;
-2025 dit clôturé, sans « Clôturer l'exercice » ; l'estimation de 2026 attendue dans la Clôture. Le banc
+2025 dit clôturé, sans « Clôturer l'exercice » ; l'estimation de 2026 attendue dans la Clôture. Depuis DEMO5 : l'import des bordereaux
+fictifs, son aperçu à 4 331,90 € (0 faute à 1 440, 1 024 et 390 px). Le banc
 ne joue pas la lecture des six PDF (sa lecture fictive ne lit que ses propres pièces : déposés, ils arrivent sans date), ni
 l'effet, côté praticien, de ce que le cabinet a fait (deux espaces, deux pages).

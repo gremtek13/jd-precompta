@@ -137,7 +137,8 @@ const ETAPES = [
     jouer: async (page) => {
       await page.getByRole('button', { name: '+ Ajouter des documents', exact: true }).click()
       const fenetre = page.locator('.card', { has: page.getByRole('heading', { name: 'Ajouter des documents' }) }).first()
-      const pdf = readdirSync(FICHIERS).filter((f) => f.endsWith('.pdf')).map((f) => fichier(f, 'application/pdf'))
+      // Les six factures seules : le bordereau de télétransmission (DEMO5) s'importe en 2.3, un dépôt le refuserait (BOR6).
+      const pdf = readdirSync(FICHIERS).filter((f) => /^facture-.*\.pdf$/.test(f)).map((f) => fichier(f, 'application/pdf'))
       await fenetre.locator('input[type=file]').setInputFiles(pdf)
       await doubleClic(fenetre.getByRole('button', { name: `Importer ${pdf.length} fichier(s)`, exact: true }))
       await fenetre.getByText(new RegExp(`${pdf.length} importé\\(s\\)`)).waitFor({ timeout: 30000 })
@@ -268,6 +269,23 @@ const ETAPES = [
       }
       // Les trois paiements importés sont associés : aucun ne reste à associer (le contrôle d'hier sur le crédit mixte ne se dit plus).
       if (/font ensemble son montant/.test(await page.locator('.main').innerText())) throw new Error('un crédit se dit encore fait de deux parts')
+    },
+  },
+  {
+    // DEMO5 : le facturé de décembre, deux bordereaux fictifs tirés des lignes de l'export (outils/demonstration/bordereaux.mts) ;
+    // l'aperçu dit 4 331,90 €, ce que les paiements importés plus haut ont versé.
+    nom: '2.3-assurance-maladie-facture', chemin: dossier('banque'), ecrit: ['rpc importer_factures_assurance_maladie'],
+    jouer: async (page) => {
+      await page.getByRole('button', { name: 'Importer des bordereaux de télétransmission', exact: true }).click()
+      const fenetre = page.getByRole('dialog', { name: 'Importer des bordereaux de télétransmission' })
+      await fenetre.locator('#facture-am-fichiers').setInputFiles(fichier('bordereaux-teletransmission-2026-12.pdf', 'application/pdf'))
+      await fenetre.getByText(/2 lots créés du 01\/12\/2026 au 07\/12\/2026/).first().waitFor({ timeout: 15000 })
+      if (!/4\s331,90/.test(await fenetre.innerText())) throw new Error('l’aperçu du facturé ne dit pas 4 331,90 €')
+      await page.screenshot({ path: `${SORTIE}2.3-facture-apercu.png` })
+      writeFileSync(`${SORTIE}2.3-facture-apercu.txt`, await fenetre.innerText())
+      await fenetre.getByRole('button', { name: 'Importer 2 lots', exact: true }).click()
+      await doubleClic(fenetre.getByRole('button', { name: 'Confirmer l’import', exact: true }))
+      await page.getByText(/^Importé\. Seuls les chiffres ont été gardés — par date de création des lots/).first().waitFor({ timeout: 10000 })
     },
   },
   {
