@@ -57181,10 +57181,10 @@ répétées en chaîne : la ligne « répétition générale » de CLAUDE.md gar
 ### 02/12/2026 — LE BANC DU LEURRE SUR LES ESSAIS CHANGÉS OU NÉS LE 01 ET LE 02/12/2026
 
 (Agent architecte ; une copie de `replique_277`, port 54781, supprimée ; rien en production.) Vingt-cinq essais touchés depuis le
-01/12 : sept de réplique seulement par leur en-tête (`cabinetNeuf`, `citationsDansLeurDossier`, `citationsEntreDossiers`,
-`objetsDAilleurs`, `fonctionsDuDossierParDAutres`, `affectationDuResultat` ; `categorieDansSonDossier` renommé), dix-huit joués en
-production. Au banc (« CE QUE RENDENT LES ESSAIS DE LA BASE REJOUÉS EN PRODUCTION »), sur 277 : les dix-huit SÛRS ; puis sur 277 munie
-des cinq préparées du jour (21 à 25), ces dix-huit et sept que le tableau leur rattache : vingt-cinq SÛRS, aucun verdict en faute ;
+01/12 : six de réplique seulement par leur en-tête (`cabinetNeuf`, `citationsDansLeurDossier`, `citationsEntreDossiers`,
+`objetsDAilleurs`, `fonctionsDuDossierParDAutres`, `affectationDuResultat` ; `categorieDansSonDossier` renommé), dix-neuf joués en
+production. Au banc (« CE QUE RENDENT LES ESSAIS DE LA BASE REJOUÉS EN PRODUCTION »), sur 277 : les dix-huit qui s'y jouent SÛRS (`montantsEtTauxALaValidation` attend sa préparée) ; puis sur 277 munie
+des cinq préparées du jour (21 à 25), ces dix-neuf et six que le tableau leur rattache : vingt-cinq SÛRS, aucun verdict en faute ;
 puis les 129 essais de la production hors de la famille « apres », sur 277 : tous SÛRS, aucun en faute (389 s). Aucun écart, motif ni
 écriture du leurre ; aucun essai à corriger. `signeEtChronologieALaValidation` et `lecturesDirectesEtReceptionsReservees` ne disaient sur
 277 que leur ligne « EN ATTENTE » (le premier la comptait en faute) : entrés dans la famille « apres » (`regles.json`, 27 cas
