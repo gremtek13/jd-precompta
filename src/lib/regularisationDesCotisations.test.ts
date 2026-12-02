@@ -178,6 +178,10 @@ describe('la part qui régularise l’année d’avant (TNS-Q2-B), sous les deux
     expect(lire('150.555', 550)).toEqual({ refus: 'La part de régularisation n’est pas au centime.' })
     expect(lire('cent', 550)).toEqual({ refus: 'La part de régularisation n’est pas un montant.' })
     expect(lire('1e2', 550)).toEqual({ refus: 'La part de régularisation n’est pas un montant.' })
+    // Le contrôle des gardiens (02/12/2026) : 0,29 × 100 vaut 28,999999999999996 en virgule flottante — le centime se juge
+    // à l'entier LE PLUS PROCHE, jamais tronqué.
+    expect(lire('0,29', 550)).toMatchObject({ valeurs: { part_regularisation: 0.29 } })
+    expect(lire('-1.15', 550)).toMatchObject({ valeurs: { part_regularisation: -1.15 } })
   })
 })
 
@@ -302,6 +306,15 @@ describe('ce qu’elle ne sait pas, elle le dit, sans chiffre', () => {
     expect(avec({ echeance: '2027-01-05', annee_payee: 2026, nature: 'provisionnelle' })).toEqual([`L’échéance du 05/01/2027 (${formatMoney(812)}) ne dit pas qui l’appelle : décris-la dans l’onglet Cotisations.`])
     expect(avec({ echeance: '2026-10-05', organisme: 'urssaf' })).toEqual([`L’échéance du 05/10/2026 (${formatMoney(812)}) ne dit pas l’année qu’elle paie : décris-la dans l’onglet Cotisations.`])
     expect(avec({ echeance: '2026-10-05', organisme: 'urssaf', annee_payee: 2026 })).toEqual([`L’échéance du 05/10/2026 (${formatMoney(812)}) ne dit pas sa nature : décris-la dans l’onglet Cotisations.`])
+  })
+  // Le contrôle des gardiens (02/12/2026) : les échéances à décrire se nomment dans l'ordre des dates, quel que soit
+  // l'ordre de la lecture (`parOrdre`).
+  it('deux échéances à décrire, lues à rebours : nommées dans l’ordre de leurs dates', () => {
+    const octobre = echeance({ echeance: '2026-10-05', montant_appele: 812 })
+    const mars = echeance({ echeance: '2026-03-05', montant_appele: 812 })
+    const nomme = (jour: string) => `L’échéance du ${jour} (${formatMoney(812)}) ne dit pas qui l’appelle : décris-la dans l’onglet Cotisations.`
+    expect(manques({ echeances: [...douzeProvisionnelles(), octobre, mars] })).toEqual([nomme('05/03/2026'), nomme('05/10/2026')])
+    expect(manques({ echeances: [...douzeProvisionnelles(), mars, octobre] })).toEqual([nomme('05/03/2026'), nomme('05/10/2026')])
   })
   it('sans année dite, une échéance que la base laisserait payer 2026 se nomme, de 2025 à 2031 ; au-delà, elle ne se lit pas', () => {
     const avec = (e: Partial<CotisationDeclaree>) => estimerLaRegularisation(entree({ echeances: [...douzeProvisionnelles(), echeance({ montant_appele: 812, ...e })] }))
