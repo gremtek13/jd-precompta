@@ -136,12 +136,63 @@ export function lireTris(texte: string): string[] {
   return [...new Set(noms)]
 }
 
+// Le contrôle des gardiens (02/12/2026) : trois formes échappaient aux gabarits — l'ensemble RECOPIÉ sous un autre nom
+// (`const vues = affichees`, `[...affichees]`, `affichees.slice()`), et la chaîne d'appels qui passe par une autre méthode
+// avant le total ou le sous-compte (`affichees.map((l) => l.montant).reduce(…)`, `affichees.filter((l) => f(g(l))).length`,
+// des parenthèses imbriquées sur plusieurs niveaux). La chaîne se lit méthode par méthode, parenthèses appariées.
+function ensemblesRecopies(corps: string, depart: readonly string[]): string[] {
+  const noms = new Set(depart)
+  for (let tour = 0; tour < 5; tour++) {
+    for (const nom of [...noms]) {
+      const motif = new RegExp(`^\\s*const\\s+(\\w+)\\s*=\\s*(?:\\[\\s*\\.\\.\\.\\s*${nom}\\s*\\]|${nom}(?:\\s*\\.\\s*slice\\s*\\(\\s*\\))?)\\s*$`, 'gm')
+      for (const m of corps.matchAll(motif)) noms.add(m[1])
+    }
+  }
+  return [...noms]
+}
+
+/** Les méthodes appelées en chaîne sur chaque occurrence de `nom` (`length` compté comme une méthode), parenthèses appariées. */
+function chainesDAppels(corps: string, nom: string): string[][] {
+  const texte = sansLitteraux(corps)
+  const sortie: string[][] = []
+  for (const m of texte.matchAll(new RegExp(`(?<![\\w.])${nom}\\b`, 'g'))) {
+    let i = m.index + m[0].length
+    const chaine: string[] = []
+    for (;;) {
+      const suite = /^\s*\.\s*(\w+)/.exec(texte.slice(i))
+      if (!suite) break
+      chaine.push(suite[1])
+      i += suite[0].length
+      const ouvre = /^\s*\(/.exec(texte.slice(i))
+      if (!ouvre) continue
+      i += ouvre[0].length
+      let profondeur = 1
+      while (i < texte.length && profondeur > 0) {
+        if (texte[i] === '(') profondeur++
+        else if (texte[i] === ')') profondeur--
+        i++
+      }
+    }
+    if (chaine.length > 0) sortie.push(chaine)
+  }
+  return sortie
+}
+
 export function fautes(texte: string): string[] {
-  const ensembles = [...new Set([...lireRecherches(texte).ensembles, ...lireTris(texte)])]
   const corps = sansCommentaires(texte)
-  return ensembles.flatMap((nom) =>
-    interdits(nom).filter(({ gabarit }) => gabarit.test(corps)).map(({ motif }) => `${nom} : ${motif}`),
-  )
+  const ensembles = ensemblesRecopies(corps, [...new Set([...lireRecherches(texte).ensembles, ...lireTris(texte)])])
+  return ensembles.flatMap((nom) => {
+    const chaines = chainesDAppels(corps, nom)
+    const parLesChaines = [
+      chaines.some((c) => c.includes('reduce')) ? interdits(nom)[0].motif : null,
+      chaines.some((c) => { const f = c.indexOf('filter'); return f >= 0 && c.indexOf('length', f) > f }) ? interdits(nom)[1].motif : null,
+    ]
+    const motifs = new Set([
+      ...interdits(nom).filter(({ gabarit }) => gabarit.test(corps)).map(({ motif }) => motif),
+      ...parLesChaines.filter((x): x is string => x !== null),
+    ])
+    return [...motifs].map((motif) => `${nom} : ${motif}`)
+  })
 }
 
 describe('une recherche filtre l’affichage, jamais un total', () => {
@@ -174,6 +225,24 @@ describe('une recherche filtre l’affichage, jamais un total', () => {
       '  return <BarreRecherche affiches={affichees.length} total={affichees.length} />',
     ].join('\n')
     expect(fautes(synthetique)).toHaveLength(3)
+  })
+
+  // Le contrôle des gardiens (02/12/2026) : le même défaut, replié sur plusieurs lignes, passé par une autre méthode, ou
+  // sous un autre nom.
+  it('et il voit le total et le sous-compte repliés, en chaîne, ou sur une copie de l’ensemble — défauts PLANTÉS', () => {
+    const tete = ['  const affichees = lignes.filter((l) =>', '    correspondALaRecherche([l.libelle], recherche),', '  )']
+    const avec = (...l: string[]) => fautes([...tete, ...l].join('\n'))
+    const total = 'affichees : un total calculé sur les lignes retenues par la recherche'
+    const sousCompte = 'affichees : un sous-compte calculé sur les lignes retenues par la recherche'
+    expect(avec('  const total = affichees', '    .reduce((s, l) =>', '      s + l.montant, 0)')).toEqual([total])
+    expect(avec('  const total = affichees.map((l) => l.montant).reduce((s, x) => s + x, 0)')).toEqual([total])
+    expect(avec('  const nb = affichees.filter((l) => estEnAlerte(l, seuil(l))).length')).toEqual([sousCompte])
+    expect(avec('  const nb = affichees', '    .filter((l) =>', '      alerte(l))', '    .length')).toEqual([sousCompte])
+    expect(avec('  const vues = affichees', '  const total = vues.reduce((s, l) => s + l.montant, 0)')).toEqual(['vues : un total calculé sur les lignes retenues par la recherche'])
+    expect(avec('  const copie = [...affichees]', '  const nb = copie.filter(alerte).length')).toEqual(['copie : un sous-compte calculé sur les lignes retenues par la recherche'])
+    // Et leur contrôle : l'ensemble d'avant la recherche, en chaîne ou recopié, reste libre ; la copie triée de l'affichage aussi.
+    expect(avec('  const total = lignes.map((l) => l.montant).reduce((s, x) => s + x, 0)', '  const vues = lignes', '  const nb = vues.filter(alerte).length',
+      '  const trie = [...affichees].sort(parDate)', '  const premiere = affichees.filter(Boolean)[0]')).toEqual([])
   })
 
   it('et il laisse passer les usages légitimes du même ensemble', () => {
