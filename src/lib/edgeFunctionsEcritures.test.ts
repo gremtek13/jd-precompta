@@ -218,6 +218,16 @@ function ecrituresNues(code: string): number[] {
     const tete = teteDeChaine(code, trouve.index)
     if (!resultatPris(code, tete)) sites.push(tete)
   }
+  // Une requête NOMMÉE (`const t = admin.from("x")`, puis `await t.update(…)`) : la porte est prise par la liaison, et
+  // l'écriture se fait plus loin par le nom (contrôle des gardiens du 02/12/2026 : elle passait). Le nom lié à un
+  // `.from(` devient une porte d'écriture à son tour.
+  for (const liaison of code.matchAll(/\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*[A-Za-z_$][\w$]*\s*\.\s*(?:storage\s*\.\s*)?from\s*\(/g)) {
+    const parLeNom = new RegExp(String.raw`(?<![\w$.])${liaison[1].replace(/\$/g, '\\$')}\s*\.\s*(?:insert|update|upsert|delete|upload|remove|move|copy)\s*\(`, 'g')
+    for (const ecriture of code.matchAll(parLeNom)) {
+      const tete = teteDeChaine(code, ecriture.index)
+      if (!resultatPris(code, tete) && !sites.includes(tete)) sites.push(tete)
+    }
+  }
   return sites
 }
 
@@ -484,6 +494,17 @@ describe('le scanner lui-même — défauts PLANTÉS, pas espérés', () => {
 
   it('laisse passer un constructeur de requête awaité ailleurs', () => {
     expect(ecrituresNonVerifiees('synthetique', constructeur)).toEqual([])
+  })
+
+  it('attrape l’écriture jetée faite par une requête NOMMÉE, et laisse passer celle qui est lue', () => {
+    expect(ecrituresNonVerifiees('synthetique', `
+    const t = admin.from("pieces")
+    await t.update({ statut: "x" }).eq("id", id)
+  `)).toHaveLength(1)
+    expect(ecrituresNonVerifiees('synthetique', `
+    const t = admin.from("pieces")
+    const { error } = await t.update({ statut: "x" }).eq("id", id)
+  `)).toEqual([])
   })
 
   it('remonte à la TÊTE de la chaîne quand le client est atteint par une propriété', () => {
