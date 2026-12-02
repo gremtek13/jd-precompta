@@ -58,9 +58,12 @@ const ATTENDUES = {
   formatMoney: '808625741997319fb9c80107b597cc294edc3a03e33cf37804c7696dff8fd8a1',
   ecrituresSansObjet: 'c74014ebff6543ae13a9b3aa5fe82da18325dc8b57a97fc6f6d7c7013697663e',
   analyserEcritures: '98d30e2c7eac84a24d5c328e762d399958203915b692d63198cc4d1ba44f83fc',
-  etatsDesVentes: '07fc39503233f4f5dcb9603c3fb1f5b2adf7a409ae94cd35d5f82a615efaa937',
-  etatsDesVentesAEcrire: 'a4a35fab5ea391d739d7d48aeb9f7d25b82e3419f9fb19e97bb435f92f8766d2',
-  etatsDesVentesAReecrire: '7b9840c13e4e5ca4bfd04feb893a9438d5a7b6754cacf411e0d424aa3168fc5b',
+  // Relevées de nouveau le 02/12/2026 : DEMO2-Q7 (A) fait porter à chaque source les exercices de ses écritures (`annees`), que la
+  // section des ventes facturées range par l'exercice choisi. Ce champ retiré du rendu, les trois empreintes d'avant reviennent à
+  // l'octet (07fc3950…, a4a35fab…, 7b9840c1…) : ni un état ni un motif n'a changé.
+  etatsDesVentes: '08c6e7381c9779816d929a66dbb2a78924aed0518409bc91c4a676fb0afdd151',
+  etatsDesVentesAEcrire: '2cf0710fad14199e7744a49adbacad7cf758fa5cdcfcb5ca8707444ccdf4e4bc',
+  etatsDesVentesAReecrire: '8abbfc43d99934402661c7ad37fcebbd29efd71c78fb4f2238abf160ca7581f0',
   // Relevée de nouveau le 02/12/2026 : EXPDEMO-Q3 (A) fait dire à une pièce sans empreinte SHA-256 (celles du banc n'en ont pas)
   // « sans empreinte, référence <PieceRef> ». Cette mention retirée du rendu, l'empreinte d'avant revient à l'octet (629321b5…).
   pisteAudit: '88ff2989f61aa5c68289dcb9c4dd5f888c8dc8adc76b83df544af20303ea5bd8',
