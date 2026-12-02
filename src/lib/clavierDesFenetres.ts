@@ -40,14 +40,20 @@ export function saisieDiffere(actuelle: unknown, depart: unknown): boolean {
 
 /**
  * La saisie de départ, retenue au premier rendu où elle est `prete` (un brouillon dont les lignes se lisent ne l'est qu'une
- * fois lu), et si celle d'aujourd'hui en diffère. Pas encore prête : rien n'est modifié.
+ * fois lu), et si celle d'aujourd'hui en diffère. Pas encore prête : rien n'est modifié. Une saisie qui cesse d'être prête (le
+ * formulaire d'une fenêtre refermé sans la quitter, FEN1-Q1) oublie son départ : rouverte et pré-remplie autrement, elle retient
+ * le nouveau, au premier rendu où elle l'est de nouveau — jamais le départ d'une ouverture précédente.
  */
 export function useSaisieModifiee(saisie: unknown, prete: boolean): boolean {
   const texte = enTexte(saisie)
   const [depart, setDepart] = useState<string | null>(() => (prete ? texte : null))
+  if (!prete) {
+    if (depart !== null) setDepart(null)
+    return false
+  }
   if (depart === null) {
-    // L'état d'un rendu précédent, ajusté pendant le rendu (le motif que React documente) : retenu une fois, jamais après.
-    if (prete) setDepart(texte)
+    // L'état d'un rendu précédent, ajusté pendant le rendu (le motif que React documente) : retenu une fois par ouverture.
+    setDepart(texte)
     return false
   }
   return texte !== depart

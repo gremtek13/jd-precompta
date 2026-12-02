@@ -706,3 +706,37 @@ describe('l’auteur de la connexion (B4RS-Q1)', () => {
     expect(screen.queryByText('Écrite par')).toBeNull()
   })
 })
+
+// FEN1-Q1 (A), sur la recommandation, en autonomie : le formulaire se pré-remplit de la connexion lue ; Échap ne demande
+// confirmation que si une valeur a changé depuis son ouverture. Refermé puis rouvert, le départ est celui de la nouvelle ouverture.
+describe('Échap dans le formulaire de la connexion (FEN1-Q1)', () => {
+  const echap = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+  it('ouvert sur la connexion lue, sans rien taper : fermée sans question', async () => {
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    m.lireConnexionPlateforme.mockResolvedValue(ok({ connexion: connexion({ organisation_id: 'org-1' }) }))
+    ouvrir()
+    fireEvent.click(await screen.findByText('Modifier'))
+    expect((screen.getByLabelText('Nom de la plateforme') as HTMLInputElement).value).not.toBe('')
+    echap()
+    expect(confirmer).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1)
+    confirmer.mockRestore()
+  })
+  it('une valeur changée : la question ; refermé par « Annuler » puis rouvert, plus rien n’est modifié', async () => {
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    m.lireConnexionPlateforme.mockResolvedValue(ok({ connexion: connexion({ organisation_id: 'org-1' }) }))
+    ouvrir()
+    fireEvent.click(await screen.findByText('Modifier'))
+    fireEvent.change(screen.getByLabelText('Nom de la plateforme'), { target: { value: 'Plateforme renommée' } })
+    echap()
+    expect(confirmer).toHaveBeenCalledTimes(1)
+    expect(String(confirmer.mock.calls[0][0])).toContain('la connexion en cours de saisie')
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Annuler'))
+    fireEvent.click(await screen.findByText('Modifier'))
+    echap()
+    expect(confirmer).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    confirmer.mockRestore()
+  })
+})

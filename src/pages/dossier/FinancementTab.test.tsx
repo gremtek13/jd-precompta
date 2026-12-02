@@ -1817,4 +1817,22 @@ describe('FinancementTab — RETVERS-Q1 : le prévisionnel retient la ligne lue'
     })
     expect(prevDuTest.appels).toHaveLength(0)
   })
+  // FEN1-Q1 (A), sur la recommandation, en autonomie : la fenêtre se pré-remplit du prévisionnel lu ; Échap ne demande
+  // confirmation que si une valeur a changé depuis.
+  it('Échap sans rien taper ferme sans question ; une valeur changée la pose (FEN1-Q1)', async () => {
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await ouvrir()
+    expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('60000')
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    expect(confirmer).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog', { name: 'Prévisionnel à 3 ans' })).toBeNull()
+    const titre = screen.getByRole('heading', { name: 'Prévisionnel à 3 ans', level: 3 })
+    await act(async () => { within(titre.parentElement as HTMLElement).getByRole('button', { name: 'Modifier' }).click() })
+    fireEvent.change(screen.getByLabelText('CA de référence (€)'), { target: { value: '61000' } })
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    expect(confirmer).toHaveBeenCalledTimes(1)
+    expect(String(confirmer.mock.calls[0][0])).toContain('le prévisionnel en cours de saisie')
+    expect(screen.getByRole('dialog', { name: 'Prévisionnel à 3 ans' })).toBeTruthy()
+    confirmer.mockRestore()
+  })
 })

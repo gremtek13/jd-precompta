@@ -41,6 +41,7 @@ import { pourLEspace } from '../../lib/espaceVentes'
 import { auteurDeLaConnexionDit } from '../../lib/auteurDesConnexions'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
+import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 
 // LA RÉCEPTION DES FACTURES PAR LA PLATEFORME AGRÉÉE DU CLIENT (ligne 28.5 de la feuille de route, étape b). Le
 // cabinet relie ici le dossier à la plateforme que son client a choisie — l'accès « client credentials » que le client
@@ -109,11 +110,14 @@ export default function PlateformeClientModal(props: Props) {
   const [erreur, setErreur] = useState<string | null>(null)
   const [occupe, setOccupe] = useState(false)
   const actionEnCours = useRef(false)
+  // Échap ne demande confirmation que si une valeur a changé depuis l'ouverture du formulaire, pré-rempli de la connexion lue
+  // (FEN1-Q1 (A)) : retenue à chaque ouverture, oubliée à sa fermeture (lib/clavierDesFenetres.ts).
+  const connexionAChange = useSaisieModifiee(saisie, formulaire)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
     enCours: occupe,
-    saisieModifiee: formulaire ? 'la connexion en cours de saisie' : null,
+    saisieModifiee: connexionAChange ? 'la connexion en cours de saisie' : null,
   })
 
   async function charger(): Promise<void> {

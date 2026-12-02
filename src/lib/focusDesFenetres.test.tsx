@@ -204,6 +204,33 @@ it('aucun identifiant de titre de fenêtre ne sert deux fois dans l’applicatio
 })
 
 describe('la saisie modifiée', () => {
+  // FEN1-Q1 (A) : le départ se retient au premier rendu prêt, y compris quand le pré-remplissage arrive après le montage ; un
+  // formulaire refermé l'oublie, et rouvert pré-rempli autrement, il retient le nouveau.
+  it('retient le départ au premier rendu prêt, l’oublie quand la saisie cesse de l’être', () => {
+    let rendu = false
+    function Sonde({ saisie, prete }: { saisie: unknown; prete: boolean }) {
+      rendu = useSaisieModifiee(saisie, prete)
+      return null
+    }
+    const ecran = render(<Sonde saisie={{ nom: '' }} prete={false} />)
+    expect(rendu).toBe(false)
+    // Le pré-remplissage arrive après le montage : c'est lui, le départ.
+    ecran.rerender(<Sonde saisie={{ nom: 'Super PDP' }} prete />)
+    expect(rendu).toBe(false)
+    ecran.rerender(<Sonde saisie={{ nom: 'Super PDP' }} prete />)
+    expect(rendu).toBe(false)
+    ecran.rerender(<Sonde saisie={{ nom: 'Autre' }} prete />)
+    expect(rendu).toBe(true)
+    // Refermé, puis rouvert sur un autre pré-remplissage : rien n'est modifié.
+    ecran.rerender(<Sonde saisie={{ nom: '' }} prete={false} />)
+    expect(rendu).toBe(false)
+    ecran.rerender(<Sonde saisie={{ nom: 'Plateforme B' }} prete />)
+    expect(rendu).toBe(false)
+    ecran.rerender(<Sonde saisie={{ nom: 'Plateforme B' }} prete />)
+    expect(rendu).toBe(false)
+    ecran.rerender(<Sonde saisie={{ nom: 'Plateforme C' }} prete />)
+    expect(rendu).toBe(true)
+  })
   it('se compare par valeur, clés dans tout ordre', () => {
     expect(saisieDiffere({ a: 1, b: ['x'] }, { b: ['x'], a: 1 })).toBe(false)
     expect(saisieDiffere({ a: 1 }, { a: 2 })).toBe(true)
