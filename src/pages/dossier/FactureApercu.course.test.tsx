@@ -39,7 +39,7 @@ const EXONERE: DossierCii = { statut_tva: 'exonere', article_exoneration: 'cgi_2
 const passee = (o: Partial<FactureEmise>) => factureCii([ligne()], { dossier_id: 'd1', ...o })
 const FINALE = passee({ id: 'fin', numero: 'F2026-0007', date_emission: '2026-11-02' })
 const ACOMPTE = passee({ id: 'a2', numero: 'F2026-0005', date_emission: '2026-10-15' })
-const apercu = (f: FactureEmise) => <FactureApercu facture={f} dossier={EXONERE} onClose={() => {}} />
+const apercu = (f: FactureEmise) => <FactureApercu espace="cabinet" facture={f} dossier={EXONERE} onClose={() => {}} />
 
 beforeEach(() => { poserLesTables(tablesDuDossier()); portes.parFacture = {} })
 afterEach(cleanup)

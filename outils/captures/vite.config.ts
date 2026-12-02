@@ -60,6 +60,11 @@ const leverLesDrapeaux = {
     }
     return suite === code ? null : suite
   },
+  // Les drapeaux levés se DISENT à la page (une balise `banc-drapeaux`) : une visite derrière un drapeau baissé le lit et se dit
+  // « non jouée (drapeau baissé) » plutôt que d'attendre un écran qui n'existe pas (debordements.mjs, `drapeau`).
+  transformIndexHtml(html: string) {
+    return html.replace('</head>', `<meta name="banc-drapeaux" content="${drapeauxLeves.join(',')}"></head>`)
+  },
 }
 
 export default defineConfig({

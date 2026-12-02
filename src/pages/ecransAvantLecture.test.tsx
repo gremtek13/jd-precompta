@@ -489,7 +489,7 @@ const ECRANS: Ecran[] = [
   // frais d'un mouvement d'encaissements — retenues avec le reste, elles ne laissent rien affirmer ni écrire.
   { nom: 'EstimationTab (basculé)', fichier: 'pages/dossier/EstimationTab.tsx', rendre: () => <Dossier1><EstimationTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={true} dossierId="d1" assujettiTva={false} modeComptable="tresorerie" /></Dossier1> },
   { nom: 'FactureApercu', fichier: 'pages/dossier/FactureApercu.tsx', rendre: () => (
-    <Dossier1><FactureApercu facture={facture()} dossier={{ statut_tva: 'redevable', article_exoneration: null, numero_tva_attribue: false }} onClose={rien} /></Dossier1>
+    <Dossier1><FactureApercu espace="cabinet" facture={facture()} dossier={{ statut_tva: 'redevable', article_exoneration: null, numero_tva_attribue: false }} onClose={rien} /></Dossier1>
   ) },
   // Le nom du cabinet que la validation du cabinet fige (P4) n'est pas revenu non plus : `mandataire={null}`, comme toute lecture ici.
   { nom: 'FactureAvoirModal', fichier: 'pages/dossier/FactureAvoirModal.tsx', rendre: () => (

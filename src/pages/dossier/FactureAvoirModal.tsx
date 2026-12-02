@@ -23,7 +23,7 @@ import { chronologieDuDossierAvantLeClic } from '../../lib/signeEtChronologieALa
 import { avisDeLAvoir, refusDeLAvoir as refusDeLAvoirAvecAcompte, type AcompteDeLaFacture } from '../../lib/acomptesDesFactures'
 import { estUneFactureReprise } from '../../lib/facturesReprises'
 import {
-  CREDITE_D_UNE_REPRISE_INCONNU, avisDeLAvoirDUneReprise, crediteDeLOrigine, retenueDeLaReprise, type LectureDeLaRepriseDeLOrigine,
+  CREDITE_D_UNE_REPRISE_INCONNU, avisDeLAvoirDUneReprise, crediteDeLOrigine, retenueDeLaReprise, retenueDeLaRepriseDite, type LectureDeLaRepriseDeLOrigine,
 } from '../../lib/avoirDUneFactureReprise'
 import { lireCeQueLAvoirDUneRepriseDemande } from '../../lib/avoirDUneFactureRepriseLecture'
 import { serieDeLaValidation } from '../../lib/validationDeLaFacture'
@@ -275,6 +275,11 @@ export default function FactureAvoirModal(props: Props) {
   )?.message ?? null
   const retenue = refusDeLAvoir == null && jugementMentions?.refusDeLEnregistrement == null
     ? retenueReprise ?? jugementMentions?.retenue ?? null : null
+  // Ce que l'écran DIT de la retenue : au client, le motif de la base hors de la phrase, en infobulle (PRAT-Q1 (A)) ; au cabinet,
+  // la phrase entière, comme hier.
+  const repriseDite = retenue !== null && retenue === retenueReprise ? retenueDeLaRepriseDite(factureOrigine, lectureReprise, espace) : null
+  const retenueDite = repriseDite?.texte ?? retenue
+  const motifDeLaRetenue = repriseDite !== null ? repriseDite.motif : jugementMentions?.motifDeLaRetenue ?? null
   // Ce que la fenêtre dit d'une facture reprise avant le clic : un document de l'application, sa série, ce qu'il fige.
   const anneeDeLAvoir = /^\d{4}-/.test(dateEmission) ? Number(dateEmission.slice(0, 4)) : Number(aujourdHuiAParis().slice(0, 4))
   const avisReprise = avisDeLAvoirDUneReprise(
@@ -299,8 +304,8 @@ export default function FactureAvoirModal(props: Props) {
       setError(refus)
       return
     }
-    if (retenue) {
-      setError(retenue)
+    if (retenueDite) {
+      setError(retenueDite)
       return
     }
     if (creationEnCours.current) return
@@ -445,7 +450,7 @@ export default function FactureAvoirModal(props: Props) {
             {avisAcompte && <p className="note-info" role="note">{pourLEspace(espace, avisAcompte)}</p>}
             {jugementSource.avis && <p className="note-info" role="note">{jugementSource.avis}</p>}
             {jugementMentions?.avis.map((a) => <p key={a} className="note-info" role="note">{a}</p>)}
-            {retenue && !error && <p className="muted" role="status">{pourLEspace(espace, retenue)}</p>}
+            {retenueDite && !error && <p className="muted" role="status" title={motifDeLaRetenue ?? undefined}>{pourLEspace(espace, retenueDite)}</p>}
             {(error ?? refus) && <p className="error-text">{pourLEspaceSiTexte(espace, error ?? refus)}</p>}
 
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>

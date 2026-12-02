@@ -57083,3 +57083,12 @@ dit « lecture incomplète, recharge la page », hors de l'anneau, sans « Envoy
 qu'une ligne du mois de « Ma caisse » est tapée, rien de stocké. `gestes/statut-de-tva` : le BANC avait dérivé — ses dossiers n'avaient
 pas `updated_at`, que VERS-Q2 retient (l'écriture levait avant de partir) ; le faux le sert et le renouvelle sur les cinq tables de
 VERS-Q1. Reste au client le motif dans la retenue de l'avoir d'une facture reprise et celui du logo de l'aperçu.
+
+### 02/12/2026 — PRAT-Q1, SUITE : LA RETENUE DE L'AVOIR D'UNE REPRISE, LE LOGO DE L'APERÇU, ET LA VISITE DU DÛ CONTRE LE PAYÉ
+
+(Agent dev, sans migration.) Au client, le motif de la base sort des deux dernières phrases qui le portaient : la retenue de l'avoir
+d'une facture reprise illisible (`retenueDeLaRepriseDite`, `retenueRepriseIllisible(null)`, l'infobulle de la fenêtre portant aussi
+le motif de la retenue des mentions) et le logo que le stockage refuse dans l'aperçu (`logoNonImprime(lu, espace)`, `motifDuLogoNonImprime`,
+`FactureApercu` reçoit `espace`, obligatoire) ; au cabinet, rien ne change. Au banc, `vite.config.ts` dit à la page ses drapeaux levés
+(balise `banc-drapeaux`) : `client/ma-banque-du-contre-paye` se joue sous `BANC_DRAPEAUX=DU_CONTRE_PAYE_PREVU`, sinon se dit « non jouée
+(drapeau baissé) », hors du total ; `client-caisse` à 390 et 1 440 px : 0 faute dans les deux services, la visite jouée sous le drapeau.

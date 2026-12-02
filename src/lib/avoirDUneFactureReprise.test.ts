@@ -4,7 +4,7 @@ import { donnees, facture, ligne } from '../test/facturesCii'
 import { identiteDuDossier } from '../test/mentionsFigees'
 import {
   CREDITE_D_UNE_REPRISE_INCONNU, RETENUE_REPRISE_EN_LECTURE, avisDeLAvoirDUneReprise, crediteDeLOrigine, refusDeLaReprise,
-  retenueDeLaReprise, retenueRepriseIllisible, type LectureDeLaRepriseDeLOrigine,
+  retenueDeLaReprise, retenueDeLaRepriseDite, retenueRepriseIllisible, type LectureDeLaRepriseDeLOrigine,
 } from './avoirDUneFactureReprise'
 import { SANS_ACOMPTE, refusDeLAvoir } from './acomptesDesFactures'
 import { REFUS_AVOIR_D_UNE_REPRISE } from './encaissementsDesReprises'
@@ -48,6 +48,19 @@ describe('refusAvoir : l’avoir d’une facture reprise, aux refus et dans l’
     expect(refusAvoir(REPRISE, '2026-11-20', TOTAL, 0, { ...LUE, repriseLe: null })).toBe(AVANT.modele.replace('%', 'ANC-0042').replace('%', ''))
     // Les refus d'hier passent avant : la date de la facture, puis la reprise.
     expect(refusAvoir(REPRISE, '2026-06-14', TOTAL, 0, null)).toBe("Un avoir ne précède pas la facture qu'il corrige (émise le 15/06/2026).")
+  })
+
+  // PRAT-Q1 (A), suite : au client, le motif de la base sort de la phrase pour l'infobulle ; au cabinet, rien ne change.
+  it('la retenue d’une lecture illisible, dite au client sans le motif, rendu à part ; au cabinet, la phrase entière', () => {
+    const illisible: LectureDeLaRepriseDeLOrigine = { etat: 'illisible', factureId: 'r1', motif: 'motif de la base' }
+    expect(retenueDeLaRepriseDite(REPRISE, illisible, 'cabinet')).toEqual({ texte: retenueRepriseIllisible('motif de la base'), motif: null })
+    const auClient = retenueDeLaRepriseDite(REPRISE, illisible, 'client')
+    expect(auClient?.motif).toBe('motif de la base')
+    expect(auClient?.texte).not.toMatch(/motif de la base|\(/)
+    expect(auClient?.texte).toBe(retenueRepriseIllisible(null))
+    expect(retenueDeLaRepriseDite(REPRISE, null, 'client')).toEqual({ texte: RETENUE_REPRISE_EN_LECTURE, motif: null })
+    expect(retenueDeLaRepriseDite(REPRISE, LUE, 'client')).toBeNull()
+    expect(retenueDeLaRepriseDite(VALIDEE, illisible, 'client')).toBeNull()
   })
 
   it('le plafond se juge net des avoirs de l’application ET des avoirs repris ; inconnus, la base juge seule', () => {

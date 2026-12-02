@@ -6,7 +6,8 @@
 //   npx vite --config outils/captures/vite.config.ts        # sert l'application (voir vitrine.mjs) ; deux visites mesurent un
 //                                                           # écran derrière son drapeau baissé : servir avec
 //                                                           # BANC_DRAPEAUX=SAISIES_2035_EXPORTEES,DU_CONTRE_PAYE_PREVU, sinon
-//                                                           # elles se disent « pas jouées » (et se comptent)
+//                                                           # `cloture/saisies-du-cabinet` se dit « pas jouée » (et se compte),
+//                                                           # `client/ma-banque-du-contre-paye` « non jouée », hors du total
 //   node outils/captures/debordements.mjs [largeur] [sans]  # « sans » : panneau de droite fermé
 //                                                           # sans « sans », il ne s'ouvre qu'à partir de 1 280 px : dessous il
 //                                                           # se superpose et ne rétrécit rien (le total le dit), et sur
@@ -2579,9 +2580,11 @@ const VISITES_CAISSE_CLIENT = [
   ...[
     { nom: 'client/ma-banque-paiements-assurance-maladie', titre: 'Paiements de l’assurance maladie', attendu: 'Les paiements importés' },
     { nom: 'client/ma-banque-facture-assurance-maladie', titre: 'Facturé à l’assurance maladie', attendu: 'Le facturé importé' },
-    { nom: 'client/ma-banque-du-contre-paye', titre: /assurance maladie te doit|assurance maladie doit/, attendu: null },
-  ].map(({ nom, titre, attendu }) => ({
-    chemin: '#/ma-banque', nom, nav: true,
+    // Derrière `DU_CONTRE_PAYE_PREVU`, baissé jusqu'à un premier import réel : jouée sous `BANC_DRAPEAUX=DU_CONTRE_PAYE_PREVU`,
+    // sinon dite « non jouée (drapeau baissé) », hors du total (la section n'existe pas, ce n'est pas une faute de l'écran).
+    { nom: 'client/ma-banque-du-contre-paye', titre: /assurance maladie te doit|assurance maladie doit/, attendu: null, drapeau: 'DU_CONTRE_PAYE_PREVU' },
+  ].map(({ nom, titre, attendu, drapeau }) => ({
+    chemin: '#/ma-banque', nom, nav: true, drapeau,
     apres: async (page) => {
       const entete = page.getByRole('heading', { name: titre }).first()
       await entete.waitFor({ timeout: 10000 })
@@ -2875,9 +2878,20 @@ const visitesDuClient = passeClient === 'client-caisse' ? VISITES_CAISSE_CLIENT
 const prefixe = process.env.VISITES ?? ''
 const jouees = (passeMembre ? VISITES_MEMBRE : passeClient ? visitesDuClient : VISITES).filter((v) => v.nom.startsWith(prefixe))
 if (prefixe !== '') console.log(`${jouees.length} visite(s) jouée(s) : celles qui commencent par « ${prefixe} »`)
-for (const { dossier, onglet, chemin, nom, apres, fenetre, nav, sansAssistant } of jouees) {
+let nonJouees = 0
+for (const { dossier, onglet, chemin, nom, apres, fenetre, nav, sansAssistant, drapeau } of jouees) {
   await page.goto(`${BASE}${chemin ?? `#/dossiers/${dossier}/${onglet}`}`)
   await page.waitForTimeout(900)
+  // UNE VISITE DERRIÈRE UN DRAPEAU (`drapeau`) ne se joue que si le banc le sert levé — la balise `banc-drapeaux` que
+  // vite.config.ts pose dans la page le dit ; baissé, elle se dit « non jouée », hors du total, et le total la compte à part.
+  if (drapeau) {
+    const leves = (await page.locator('meta[name="banc-drapeaux"]').getAttribute('content', { timeout: 3000 }).catch(() => null)) ?? ''
+    if (!leves.split(',').includes(drapeau)) {
+      nonJouees += 1
+      console.log(`${nom} : non jouée (drapeau baissé : servir avec BANC_DRAPEAUX=${drapeau})`)
+      continue
+    }
+  }
   // Le bouton « Assistant » est celui d'un dossier : le tableau de bord n'en a pas (`sansAssistant`), son volet de droite reste fermé.
   if (panneauOuvert && !sansAssistant) {
     const bouton = page.getByRole('button', { name: 'Assistant', exact: true })
@@ -2915,5 +2929,5 @@ const etatDuPanneau = panneauOuvert ? 'ouvert'
   : avecPanneau ? `fermé (sous ${LARGEUR_DU_PANNEAU_A_COTE} px il se superpose au lieu de rétrécir le panneau central : l’ouvrir ne mesurerait rien de plus)`
   : 'fermé'
 console.log(`\n${boutonsRecouverts} bouton(s) de fenêtre superposée recouvert(s), sur ${boutonsSondes} sondés dans ${fenetresSondees} fenêtre(s).`)
-console.log(`\n${total} débordement(s) à ${largeur} px, panneau de droite ${etatDuPanneau}${volets ? ` (largeurs choisies : ${volets})` : ''}${passeClient ? `, passe du client (${passeClient})` : ''}${passeMembre ? ', passe du membre de l’équipe' : ''}.`)
+console.log(`\n${total} débordement(s) à ${largeur} px, panneau de droite ${etatDuPanneau}${volets ? ` (largeurs choisies : ${volets})` : ''}${passeClient ? `, passe du client (${passeClient})` : ''}${passeMembre ? ', passe du membre de l’équipe' : ''}${nonJouees ? ` ; ${nonJouees} visite(s) non jouée(s), drapeau baissé` : ''}.`)
 process.exitCode = total > 0 ? 1 : 0

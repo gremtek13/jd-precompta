@@ -557,18 +557,26 @@ export const FACTURE_D_AVANT = 'Cette facture a été validée avant que les fac
 // papier —, et l'écran (jamais le papier) dit pourquoi.
 export const LOGO_EN_LECTURE = 'Le logo que la facture a figé est en cours de lecture : il s’imprimera une fois son empreinte vérifiée.'
 
-/** Pourquoi le logo figé ne s'imprime pas ; null quand son fichier est vérifié. */
-export function logoNonImprime(lu: LogoLu): string | null {
+/**
+ * Pourquoi le logo figé ne s'imprime pas ; null quand son fichier est vérifié. Au client, le motif du stockage sort de la
+ * phrase (l'écran le met en infobulle, `motifDuLogoNonImprime`) ; au cabinet, rien ne change (PRAT-Q1 (A), 02/12/2026).
+ */
+export function logoNonImprime(lu: LogoLu, espace: 'cabinet' | 'client'): string | null {
   switch (lu.etat) {
     case 'verifie':
       return null
     case 'absent':
       return 'Le fichier du logo que la facture a figé n’est pas (ou plus) rendu par le stockage : il ne s’imprime pas.'
     case 'refuse':
-      return `Le stockage n’a pas rendu le fichier du logo que la facture a figé (${lu.motif}) : il ne s’imprime pas.`
+      return `Le stockage n’a pas rendu le fichier du logo que la facture a figé${espace === 'cabinet' ? ` (${lu.motif})` : ''} : il ne s’imprime pas.`
     case 'illisible':
       return 'Le fichier du logo a été rendu, mais il n’a pas pu être lu comme une image PNG ou JPEG : il ne s’imprime pas.'
     case 'autre_empreinte':
       return 'Le fichier rendu n’est pas le logo que la facture a figé (son empreinte diffère) : il ne s’imprime pas.'
   }
+}
+
+/** Le motif du stockage d'un logo refusé, pour l'infobulle ; null pour tout autre état. */
+export function motifDuLogoNonImprime(lu: LogoLu): string | null {
+  return lu.etat === 'refuse' ? lu.motif : null
 }

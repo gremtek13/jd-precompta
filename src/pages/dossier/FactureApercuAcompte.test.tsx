@@ -25,7 +25,7 @@ const ACOMPTE = passee({ id: 'a1', numero: 'F2026-0003', date_emission: '2026-10
 const FINALE = passee({ id: 'fin', numero: 'F2026-0007', date_emission: '2026-11-02' })
 const AVOIR = passee({ id: 'av1', numero: 'A2026-0001', date_emission: '2026-10-20', type: 'avoir', facture_origine_id: 'a1' })
 
-const monter = (f: FactureEmise) => render(<FactureApercu facture={f} dossier={REDEVABLE} onClose={() => {}} />)
+const monter = (f: FactureEmise) => render(<FactureApercu espace="cabinet" facture={f} dossier={REDEVABLE} onClose={() => {}} />)
 const titre = () => screen.getByRole('heading', { level: 2 }).textContent
 const imprimer = () => screen.getByRole('button', { name: 'Imprimer / Enregistrer en PDF' }) as HTMLButtonElement
 // L'acompte est lu quand l'impression ne l'attend plus.

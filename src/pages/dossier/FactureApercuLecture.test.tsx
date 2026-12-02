@@ -20,7 +20,7 @@ const passee = (o: Partial<FactureEmise>) => factureCii([ligne()], { dossier_id:
 const FACTURE = passee({ id: 'fin', numero: 'F2026-0007', date_emission: '2026-11-02' })
 const AVOIR = passee({ id: 'av1', numero: 'A2026-0001', date_emission: '2026-10-20', type: 'avoir', facture_origine_id: 'a1' })
 
-const monter = (f: FactureEmise) => render(<FactureApercu facture={f} dossier={EXONERE} onClose={() => {}} />)
+const monter = (f: FactureEmise) => render(<FactureApercu espace="cabinet" facture={f} dossier={EXONERE} onClose={() => {}} />)
 const imprimer = () => screen.getByRole('button', { name: 'Imprimer / Enregistrer en PDF' }) as HTMLButtonElement
 
 beforeEach(() => { poserLesTables(tablesDuDossier()) })

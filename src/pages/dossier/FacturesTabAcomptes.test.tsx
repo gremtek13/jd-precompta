@@ -526,7 +526,10 @@ describe.each(['cabinet', 'client'] as const)('L’avoir d’une facture reprise
       fireEvent.click(within(ligneDe('ANC-0042')).getByRole('button', { name: 'Avoir' }))
       await screen.findByRole('button', { name: 'Valider l\'avoir' })
       if (espace === 'client') {
-        const dit = await screen.findByText(/ce que son avoir demande n’a pas pu être lu \(Accès refusé à ce dossier\.\)/)
+        // PRAT-Q1 (A) : au client, le motif de la base sort de la phrase pour l'infobulle.
+        const dit = await screen.findByText(/ce que son avoir demande n’a pas pu être lu : l’avoir/)
+        expect(texte(dit)).not.toMatch(/Accès refusé/)
+        expect(dit.getAttribute('title')).toBe('Accès refusé à ce dossier.')
         sansMotsDuCabinet(espace, texte(dit))
         expect((screen.getByRole('button', { name: 'Valider l\'avoir' }) as HTMLButtonElement).disabled).toBe(true)
         fireEvent.click(screen.getByRole('button', { name: 'Valider l\'avoir' }))
