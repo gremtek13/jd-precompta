@@ -56999,3 +56999,16 @@ Déployées le 02/12/2026 par une ligne d'import au commit `bb4100e8`, vérifié
 `receive-email` v32, `create-cabinet` v9, `create-team-member` v14, `create-client-access` v22 (EDGE-Q3, P1TQ2-Q1),
 `proposer-categorie` v6 (PATIENT-Q1), `extract-piece` v54 (BOR6, troisième partie). Restent à redéployer après la fusion du lot :
 `agent-comptable` (PATIENT-Q3, ASSIST2-Q1), `extract-piece` (GARD-Q2), `receive-email` (PATIENT-Q2).
+### 02/12/2026 — SAUV2 : LA RELECTURE ADVERSE DE LA SAUVEGARDE, DE LA RESTAURATION ET DE LA COPIE DES FICHIERS
+
+(Agent architecte ; une copie de `replique_277`, port 54741, supprimée ; rien en production.) **Un défaut, corrigé** : l'empreinte d'une
+sauvegarde ne couvre que son contenu ; un manifeste qui nommait un autre dossier que la ligne `dossiers` du contenu faisait juger « déjà
+là » le premier, écrire le second, et, sur un arrêt après sa création, lever l'erreur nue — le dossier à moitié écrit restait sans retrait
+proposé (RESTAU-Q2). `refusDuDossierDuManifeste` (lib/sauvegardeDonnees.ts) refuse désormais avant toute écriture un contenu qui ne porte
+pas exactement ce dossier ; un test d'hier, qui figeait l'ancien comportement, le dit. **Écartés, prouvés** : le plan couvre toutes les
+tables de l'export (262 à 277 comprises) ; les 185 déclencheurs d'insertion lus au catalogue — ceux qui lisent une table restaurée après
+la leur ne refusent rien de vide ; l'avoir transmis avant le refus de sa facture se refuserait (prouvé en SQL), mais la seconde passe
+réinsère `facture_origine_id` après les transmissions ; numérotations, codes clients, bascule des ventes : repris par leurs gardes. La
+répétition en base (`enBase.mts`) confronte désormais le dossier restauré à la sauvegarde ligne à ligne : 973 lignes, IDENTIQUE ;
+`restauration.sql` IDENTIQUE sur `test` et sur le dossier de la répétition (976 lignes). Question : SAUV2-Q1, l'identifiant de la ligne
+au manifeste de la copie des fichiers.
