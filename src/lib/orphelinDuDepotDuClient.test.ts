@@ -72,14 +72,14 @@ describe('la migration en production (276, collée le 01/12/2026)', () => {
 describe('la forme que la policy du déposant ouvre au retrait', () => {
   const forme = formeDeLaPolicy()
 
-  it('est celle que le dépôt du client compose, pour tout nom de fichier', () => {
-    const noms = ['facture.pdf', 'Facture EDF (1).pdf', 'été 2026 — reçu n°12.jpg', 'relevé.csv', '', '...', '€€€.pdf',
-      '日本語.pdf', 'IMG_2001.HEIC.jpg', `${'a'.repeat(300)}.pdf`, 'a/b\\c.pdf', '../../x.pdf', 'nom-avec-tirets.pdf']
+  // Depuis PATIENT-Q2 (A), la clé ne porte plus le nom du fichier (lib/cleDuFichier.ts) : `<horodatage>-<aléatoire>.<extension>`,
+  // qui entre dans la forme de la policy sans la changer.
+  it('est celle que le dépôt du client compose, pour tout type que le seau admet, sans le nom du fichier', () => {
     for (const horodatage of [Date.now(), 1764600000000, 9999999999999]) {
-      for (const nom of noms) {
-        const chemin = cheminDuDepotDuClient(DOSSIER, horodatage, nom)
+      for (const type of ['application/pdf', 'image/jpeg', 'image/png', 'text/csv']) {
+        const chemin = cheminDuDepotDuClient(DOSSIER, horodatage, type)
         expect(forme.test(chemin), chemin).toBe(true)
-        expect(chemin).toBe(`${DOSSIER}/${horodatage}-${slugify(nom)}`)
+        expect(chemin).toMatch(new RegExp(`^${DOSSIER}/${horodatage}-[0-9a-f]{32}\\.(pdf|jpg|png|csv)$`))
       }
     }
   })

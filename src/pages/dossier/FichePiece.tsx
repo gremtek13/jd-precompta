@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { cleDuFichierDepose } from '../../lib/cleDuFichier'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import { estOuvert } from '../../lib/modulesDuCabinet'
 import { supabase } from '../../lib/supabase'
-import { cleFournisseur, normalizeTiers, slugify } from '../../lib/format'
+import { cleFournisseur, normalizeTiers } from '../../lib/format'
 import { extractPiece, fichierDejaPresent, hashFichier } from '../../lib/extraction'
 import { estUnBordereauLu, lireAvantLeStockage } from '../../lib/lectureAuDepot'
 import { BORDEREAU_DEJA_AU_DOSSIER, REFUS_D_UN_BORDEREAU_LU } from '../../lib/refusDesBordereaux'
@@ -626,7 +627,8 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       retenirLeBordereau(file)
       throw new Error(`Ce fichier n’est pas pris : ${REFUS_D_UN_BORDEREAU_LU}.`)
     }
-    const path = `${dossierId}/${Date.now()}-${slugify(file.name)}`
+    // La clé sans le nom du fichier (PATIENT-Q2 (A)) : le nom reste dans la ligne.
+    const path = cleDuFichierDepose(dossierId, Date.now(), pret.type)
     const { error } = await supabase.storage.from('pieces').upload(path, pret.corps)
     if (error) throw error
     return path

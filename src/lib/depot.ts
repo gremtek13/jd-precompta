@@ -121,7 +121,7 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
       extraction = lecture.etat === 'lue' ? lecture.extraction : null // best-effort : à compléter par le cabinet si ratée
     }
 
-    const path = cheminDuDepotDuClient(dossierId, Date.now(), file.name)
+    const path = cheminDuDepotDuClient(dossierId, Date.now(), pret.type)
     const { error: uploadError } = await supabase.storage.from('pieces').upload(path, pret.corps)
     if (uploadError) throw uploadError
 

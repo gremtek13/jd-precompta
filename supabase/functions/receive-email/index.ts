@@ -18,15 +18,6 @@
 import { Resend } from "npm:resend@6"
 import { createClient } from "npm:@supabase/supabase-js@2"
 
-function slugify(input: string): string {
-  return input
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-zA-Z0-9.]+/g, "_")
-    .replace(/_+/g, "_")
-    .replace(/^_|_$/g, "")
-}
-
 // Le "to" d'un e-mail reçu peut être un simple "code@domaine" ou "Nom <code@domaine>" selon le
 // client mail d'origine du transfert — on isole l'adresse dans les deux cas.
 function extractEmail(raw: string): string {
@@ -1543,6 +1534,44 @@ const OCTETS_DECOMPRESSES_MAX = 48 * 1024 * 1024
 // le reconnaît alors et le dit (`BORDEREAU_DEJA_AU_DOSSIER`) — RECEPQ1-Q1, au cabinet.
 export const PLAFOND_DES_LECTURES_PAR_JOUR = 100
 
+// LA CLÉ D'UN FICHIER SANS SON NOM (PATIENT-Q2 (A), 02/12/2026) : la règle de src/lib/cleDuFichier.ts, copiée à l'identique
+// (cleDuFichierCopie.test.ts). Le nom de la pièce jointe reste dans la ligne, jamais dans la clé du stockage.
+// ── DÉBUT COPIE cleDuFichier ─────────────────────────────────────────────────────────────────────────────────────────
+/** L'extension d'un fichier du seau des pièces, tirée du type décidé par l'application ; `null` pour un type qu'il n'admet pas. */
+function extensionDuTypeDeLaPiece(type: string): "pdf" | "jpg" | "png" | "csv" | "txt" | null {
+  const sansParametres = type.split(";")[0].trim().toLowerCase()
+  if (sansParametres === "application/pdf") return "pdf"
+  if (sansParametres === "image/jpeg") return "jpg"
+  if (sansParametres === "image/png") return "png"
+  if (sansParametres === "text/csv") return "csv"
+  if (sansParametres === "text/plain") return "txt"
+  return null
+}
+
+/** Trente-deux chiffres hexadécimaux tirés au hasard (128 bits), par le générateur cryptographique de la plateforme. */
+function identifiantAleatoireDuFichier(): string {
+  const octets = new Uint8Array(16)
+  crypto.getRandomValues(octets)
+  return Array.from(octets, (o) => o.toString(16).padStart(2, "0")).join("")
+}
+
+/**
+ * La clé d'un fichier déposé au seau des pièces : `<dossier>/<sous-dossier>/<horodatage>-<aléatoire>.<extension>`, sans le
+ * nom du fichier. `sousDossier` : `documents` pour un avis de cotisation, rien sinon. Un type que le seau n'admet pas LÈVE :
+ * la clé ne se compose qu'après les bornes du seau, qui l'ont déjà refusé.
+ */
+function cleDuFichierDepose(
+  dossierId: string, horodatage: number, type: string, sousDossier: "documents" | null = null,
+  aleatoire: string = identifiantAleatoireDuFichier(),
+): string {
+  const extension = extensionDuTypeDeLaPiece(type)
+  if (extension === null) throw new Error(`Type de fichier sans extension connue pour le seau des pièces : ${type}`)
+  if (!/^[0-9a-f]{32}$/.test(aleatoire)) throw new Error("L'identifiant aléatoire d'un fichier tient en trente-deux chiffres hexadécimaux.")
+  if (!Number.isSafeInteger(horodatage) || horodatage < 0) throw new Error("L'horodatage d'un fichier est un entier positif.")
+  return `${dossierId}/${sousDossier === null ? "" : `${sousDossier}/`}${horodatage}-${aleatoire}.${extension}`
+}
+// ── FIN COPIE cleDuFichier ───────────────────────────────────────────────────────────────────────────────────────────
+
 // ── DÉBUT JOUR DE PARIS ──────────────────────────────────────────────────────────────────────────────────────────────
 // Le jour de Paris qui contient l'instant `ms`, en instants : de son minuit à celui du lendemain (23 ou 25 heures aux
 // changements d'heure). La fonction tourne en UTC ; compté en UTC, le plafond repartirait à 1 h ou 2 h du matin.
@@ -1870,7 +1899,7 @@ Deno.serve(async (req: Request) => {
       }
       const extraction = lecture?.etat === "lue" ? lecture.extraction : null
 
-      const path = `${dossier.id}/${Date.now()}-${slugify(nomFichier)}`
+      const path = cleDuFichierDepose(dossier.id, Date.now(), type)
 
       // Un Blob du type décidé ci-dessus : c'est lui que le stockage juge (supabase-js envoie un Blob en multipart, la
       // partie portant son type).

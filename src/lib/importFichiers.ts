@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import { lireTout } from './lectureComplete'
-import { slugify } from './format'
+import { cleDuFichierDepose } from './cleDuFichier'
 import {
   ACHAT_PAR_DEFAUT, hashFichier, LABEL_CLASSIFICATION, orientationDe, pdfTropLourdPourEtreLu, textractPeutLire,
   type ExtractionResult,
@@ -124,7 +124,8 @@ export async function importerFichierDossier(params: {
   }
 
   onProgress?.('upload')
-  const path = `${dossierId}/${Date.now()}-${slugify(file.name)}`
+  // La clé sans le nom du fichier (PATIENT-Q2 (A)) : le nom reste dans la ligne.
+  const path = cleDuFichierDepose(dossierId, Date.now(), pret.type)
   const { error: uploadError } = await supabase.storage.from('pieces').upload(path, pret.corps)
   if (uploadError) throw uploadError
 
