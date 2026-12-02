@@ -56939,3 +56939,18 @@ rouge sur chaque défaut planté : `porteDevantLesGardes` (guillemets, options a
 `sectionsDesModules` (une section montée sous un autre nom), `modulesDeclares` (`add` sans COLUMN, une clé de QUI_PEUT_QUOI entre
 guillemets), `recherchesEtTotaux` (l'ensemble recopié, la chaîne d'appels), `refusDeLaValidation` (un refus replié, en capitales,
 sans niveau, par `using message`), `ecransAvantLecture` (un sous-dossier neuf, les guillemets doubles, l'import dynamique).
+
+
+### 02/12/2026 — RELECTURE ADVERSE PAR L'EXÉCUTION : LES COTISATIONS ET LES ÉCHÉANCES, DEUX DÉFAUTS ET TROIS QUESTIONS
+
+(Agent architecte, sans base de production ni migration.) Les calculs de l'estimation exclus (contrôlés le matin même contre
+l'oracle). **COTIS-R1** : un avis recalculé aux mêmes dates (l'Urssaf, le 5 de chaque mois) ou deux caisses le même jour ; la création
+reconnaît une échéance à sa date seule, n'écrivait rien, la ligne disait « Définitif » et l'alerte « N déjà à jour » quand le montant de
+l'avis n'était porté nulle part. `sortDeLaProposee` (lib/previsionnelles.ts : confirmée, déjà enregistrée, d'un autre montant) le dit
+sur la ligne et dans l'alerte ; la règle (un définitif ne se remplace pas seul) reste. **COTIS-R2** : l'échéance du 31/12 d'un exercice
+validé payée le 5 janvier suivant n'est pas figée, et « Retirer » s'offrait ; `supprimer_echeance_cotisation` défait le rapprochement
+puis supprime, la garde lit alors la date propre : 23514 après le clic (copie de la réplique 277). `refusDuRetrait` le dit avant.
+Éprouvé sans défaut : les essais du domaine rejoués sur la copie (sept sur huit, tout vert ; `cotisationRapprochee.sql` attend le jeu
+de `test` de production) ; le calendrier fiscal de 1990 à 2100 sous Paris, UTC et Auckland, la fenêtre de 365 jours chaque jour de
+2027-2028, les trimestres de l'alerte, la réunion sur 5 000 paires tirées. Questions : COTISR-Q1 (le rapprochement d'une échéance
+datée d'un exercice validé), COTISR-Q2 (le mois en partie importé dans l'alerte), COTISR-Q3 (l'organisme d'un avis).
