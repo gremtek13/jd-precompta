@@ -4,8 +4,9 @@ import { supabase } from '../../lib/supabase'
 import { formatDate, formatMoney } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
 import {
-  LIBELLE_ETAT_SOURCE, LIBELLE_GESTE, affichageDesSources, argumentsDuChoix, argumentsDuGeste, choixInchange, compteSaisi, confirmationDuChoix,
-  confirmationDuGeste, refusDuChoix, type EtatSourceDeVente, type EtatsDesVentes, type SourceDeVenteEtat,
+  ETATS_REPLIABLES, LIBELLE_ETAT_SOURCE, LIBELLE_GESTE, RIEN_DE_DEPLIE, affichageDesSources, argumentsDuChoix, argumentsDuGeste, boutonDuRepli,
+  choixInchange, compteSaisi, confirmationDuChoix, confirmationDuGeste, phraseDesAutresExercices, phraseDuRepli, refusDuChoix,
+  type Depliees, type EtatSourceDeVente, type EtatsDesVentes, type SourceDeVenteEtat,
 } from '../../lib/ecrituresVentesFactureesEcran'
 
 // LES VENTES FACTURÉES, DANS L'ONGLET ÉCRITURES (ligne 28.6, chantier EC-Q3, étape VF4c1 ; le module est
@@ -38,8 +39,8 @@ import {
 // compte des centaines à la fois — la reprise d'un exercice, par exemple.
 //
 // L'EXERCICE CHOISI (DEMO2-Q7 (A), `affichageDesSources`) : la section ne montre que les sources dont une ÉCRITURE est de
-// l'exercice de l'onglet — une facture de 2025 encaissée en 2026 a son encaissement en 2026 —, ses sources validées
-// repliées sous un bouton qui les compte ; ce qui demande un regard (à écrire, à réécrire, à retirer, ne s'écrit pas) reste
+// l'exercice de l'onglet — une facture de 2025 encaissée en 2026 a son encaissement en 2026 —, ses sources à jour
+// (DEMO3-Q1 (A)) et ses sources validées repliées chacune sous un bouton qui les compte ; ce qui demande un regard (à écrire, à réécrire, à retirer, ne s'écrit pas) reste
 // à l'écran quel que soit l'exercice, comme son compteur en tête. Un affichage seulement : les états, leurs compteurs et
 // ce que l'onglet exporte se calculent sur toutes les sources ; une lecture partielle ne montre toujours rien.
 
@@ -76,13 +77,13 @@ export default function VentesFactureesEcritures({ etats, annee, motifIncomplet,
   const gestesEnCours = useRef<Set<string>>(new Set())
   const [enCours, setEnCours] = useState<ReadonlySet<string>>(new Set())
   const [erreur, setErreur] = useState<string | null>(null)
-  // L'exercice dont le cabinet a déplié les sources validées : un autre exercice choisi les replie de nouveau, et y revenir
-  // les retrouve repliées (l'état se remet pendant le rendu, au changement d'exercice, sans effet).
-  const [valideesDepliees, setValideesDepliees] = useState<ValeurAnnee | null>(null)
+  // Ce que le cabinet a déplié dans l'exercice choisi (les à jour, les validées) : un autre exercice choisi replie tout de
+  // nouveau, et y revenir le retrouve replié (l'état se remet pendant le rendu, au changement d'exercice, sans effet).
+  const [depliees, setDepliees] = useState<Depliees>(RIEN_DE_DEPLIE)
   const [exerciceVu, setExerciceVu] = useState<ValeurAnnee>(annee)
   if (exerciceVu !== annee) {
     setExerciceVu(annee)
-    setValideesDepliees(null)
+    setDepliees(RIEN_DE_DEPLIE)
   }
   const [saisies, setSaisies] = useState<Readonly<Record<string, string>>>({})
   // Les sources dont le champ « Changer le compte » est ouvert.
@@ -147,7 +148,8 @@ export default function VentesFactureesEcritures({ etats, annee, motifIncomplet,
   }
 
   const compte = (etat: EtatSourceDeVente) => lus?.sources.filter((s) => s.etat === etat).length ?? 0
-  const affichage = lus ? affichageDesSources(lus.sources, annee, valideesDepliees === annee) : null
+  const affichage = lus ? affichageDesSources(lus.sources, annee, depliees) : null
+  const replisAMontrer = affichage ? ETATS_REPLIABLES.filter((e) => affichage.replis[e].deLExercice > 0) : []
   const exercice = typeof annee === 'number' ? `de ${annee}` : 'du dossier'
 
   return (
@@ -181,27 +183,25 @@ export default function VentesFactureesEcritures({ etats, annee, motifIncomplet,
       ) : etats.sources.length === 0 ? (
         <p className="muted" style={{ marginBottom: 0 }}>Aucune vente facturée n’a d’écriture à passer, à reprendre ou à dire.</p>
       ) : (<>
-        {affichage && (affichage.valideesDeLExercice > 0 || affichage.autresExercices > 0) && (
+        {affichage && (replisAMontrer.length > 0 || affichage.autresExercices > 0) && (
           <div className="field-row aligne-bas" style={{ marginBottom: 12 }}>
             <p className="muted" style={{ margin: 0 }}>
-              {affichage.valideesDeLExercice > 0 && (affichage.valideesRepliees > 0
-                ? `${affichage.valideesDeLExercice} source${affichage.valideesDeLExercice > 1 ? 's' : ''} validée${affichage.valideesDeLExercice > 1 ? 's' : ''} ${exercice}, repliée${affichage.valideesDeLExercice > 1 ? 's' : ''} : rien ne s’y écrit plus.`
-                : `${affichage.valideesDeLExercice} source${affichage.valideesDeLExercice > 1 ? 's' : ''} validée${affichage.valideesDeLExercice > 1 ? 's' : ''} ${exercice}, montrée${affichage.valideesDeLExercice > 1 ? 's' : ''} ci-dessous.`)}
-              {affichage.valideesDeLExercice > 0 && affichage.autresExercices > 0 && ' '}
-              {affichage.autresExercices > 0 && `${affichage.autresExercices} source${affichage.autresExercices > 1 ? 's' : ''} d’autres exercices, à jour ou validée${affichage.autresExercices > 1 ? 's, ne sont pas montrées' : ', n’est pas montrée'} ici : ${affichage.autresExercices > 1 ? 'leur exercice, ou « Toutes », les' : 'son exercice, ou « Toutes », la'} montre.`}
+              {[
+                ...replisAMontrer.map((e) => phraseDuRepli(e, affichage.replis[e], exercice)),
+                phraseDesAutresExercices(affichage.autresExercices),
+              ].filter((p) => p !== null).join(' ')}
             </p>
-            {affichage.valideesDeLExercice > 0 && (
+            {replisAMontrer.map((e) => (
               <button
+                key={e}
                 type="button"
                 className="btn btn-outline btn-sm"
-                aria-expanded={affichage.valideesRepliees === 0}
-                onClick={() => setValideesDepliees(affichage.valideesRepliees > 0 ? annee : null)}
+                aria-expanded={affichage.replis[e].repliees === 0}
+                onClick={() => setDepliees((avant) => ({ ...avant, [e]: !avant[e] }))}
               >
-                {affichage.valideesRepliees > 0
-                  ? affichage.valideesDeLExercice > 1 ? `Montrer les ${affichage.valideesDeLExercice} sources validées` : 'Montrer la source validée'
-                  : affichage.valideesDeLExercice > 1 ? 'Replier les sources validées' : 'Replier la source validée'}
+                {boutonDuRepli(e, affichage.replis[e])}
               </button>
-            )}
+            ))}
           </div>
         )}
         {affichage && affichage.montrees.length === 0 ? (

@@ -1,7 +1,8 @@
 import { AUCUNE_PIECE_CITEE } from '../../lib/facturesSources'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { etatsDesVentesFacturees, type EtatsDesVentes } from '../../lib/ecrituresVentesFactureesEcran'
+import { etatsDesVentesFacturees, type EtatsDesVentes, type LigneDuBrouillonLue } from '../../lib/ecrituresVentesFactureesEcran'
+import { lignesAuBrouillon } from '../../lib/ecrituresVentesFacturees'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import VentesFactureesEcritures from './VentesFactureesEcritures'
 
@@ -96,18 +97,27 @@ describe('la section des ventes facturées suit l’exercice choisi (DEMO2-Q7)',
     id, dossier_id: 'd1', facture_id: factureId, date_encaissement: date, montant: 120, moyen: 'compensation' as const,
     ligne_bancaire_id: null, annule_id: null, cree_le: `${date}T10:00:00Z`, retire_le: null, compte_contrepartie: '467100', cree_par: null,
   })
-  function lus(): Extract<EtatsDesVentes, { etat: 'lus' }> {
+  // `ecritesAuBrouillon` : les sources dont l'écriture composée est posée au brouillon, donc « à jour » (DEMO3-Q1 (A)).
+  function lus(ecritesAuBrouillon: readonly string[] = []): Extract<EtatsDesVentes, { etat: 'lus' }> {
     const factures = [facture('f1', 'F2025-0001', '2025-03-10'), facture('f2', 'F2025-0002', '2025-12-15'), facture('f3', 'F2026-0001', '2026-02-01')]
     const encaissements = [encaissement('e1', 'f1', '2025-03-20'), encaissement('e2', 'f2', '2026-01-10'), encaissement('e3', 'f3', '2026-02-05')]
-    const r = etatsDesVentesFacturees({
+    const entrees = (brouillon: LigneDuBrouillonLue[]) => etatsDesVentesFacturees({
       sources: { piecesCitees: AUCUNE_PIECE_CITEE, dossierId: 'd1', factures,
         lignes: factures.map((f) => ({ facture_id: f.id, ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 })),
         encaissements, parts: encaissements.map((e) => ({ encaissement_id: e.id, dossier_id: 'd1', taux: 20, montant: 120 })),
         mouvements: [], exemplaires: [], reprises: [],
       },
-      brouillon: [], mode: 'tresorerie', plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null },
+      brouillon, mode: 'tresorerie', plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null },
       anneesValidees: [2025], ventesParLesFactures: true,
     })
+    const avant = entrees([])
+    if (avant.etat !== 'lus') throw new Error(avant.motif)
+    let n = 0
+    const brouillon: LigneDuBrouillonLue[] = avant.sources.filter((s) => ecritesAuBrouillon.includes(s.cle)).flatMap((s) => s.aEcrire)
+      .flatMap((e) => lignesAuBrouillon('d1', e).map((l) => ({
+        ...l, id: `b${++n}`, immobilisation_id: null, vehicule_id: null, declaration_tva_id: null, cotisation_id: null,
+      })))
+    const r = entrees(brouillon)
     if (r.etat !== 'lus') throw new Error(r.motif)
     return r
   }
@@ -150,5 +160,49 @@ describe('la section des ventes facturées suit l’exercice choisi (DEMO2-Q7)',
     render(section('toutes'))
     expect(lignes()).toEqual(['F2025-0002', 'F2026-0001'])
     screen.getByText('1 source validée du dossier, repliée : rien ne s’y écrit plus.')
+  })
+
+  // DEMO3-Q1 (A) : F2026-0001 écrite au brouillon, « à jour » ; F2025-0002 encore à écrire.
+  const sectionAJour = (annee: number | 'toutes') => (
+    <VentesFactureesEcritures etats={lus(['encaissement|e3'])} annee={annee} motifIncomplet={null} relecture={false} relire={async () => {}} lettrageDesFactures={new Map()} />
+  )
+
+  it('les états : F2026-0001 à jour, son écriture posée', () => {
+    expect(lus(['encaissement|e3']).sources.map((s) => [s.cle, s.etat])).toEqual([
+      ['encaissement|e1', 'validee'], ['encaissement|e2', 'a_ecrire'], ['encaissement|e3', 'a_jour'],
+    ])
+  })
+
+  it('2026 : la source à jour repliée sous SON bouton, ce qui reste à écrire montré ; déplier, replier, le repli revient', () => {
+    const vue = render(sectionAJour(2026))
+    expect(lignes()).toEqual(['F2025-0002'])
+    screen.getByText(/^1 source à jour de 2026, repliée : son écriture est passée\. 1 source d’autres exercices/)
+    expect(screen.queryByRole('button', { name: /source validée/ })).toBeNull()
+    const montrer = screen.getByRole('button', { name: 'Montrer la source à jour' })
+    expect(montrer.getAttribute('aria-expanded')).toBe('false')
+    // Le compteur de tête ne compte pas les à jour, et celui des à écrire ne bouge pas.
+    screen.getByText('1 à écrire')
+    fireEvent.click(montrer)
+    expect(lignes()).toEqual(['F2025-0002', 'F2026-0001'])
+    expect(screen.getByRole('button', { name: 'Replier la source à jour' }).getAttribute('aria-expanded')).toBe('true')
+    screen.getByText(/^1 source à jour de 2026, montrée ci-dessous\./)
+    // Un autre exercice choisi, puis 2026 de nouveau : repliée.
+    vue.rerender(sectionAJour(2025))
+    vue.rerender(sectionAJour(2026))
+    expect(lignes()).toEqual(['F2025-0002'])
+    fireEvent.click(screen.getByRole('button', { name: 'Montrer la source à jour' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Replier la source à jour' }))
+    expect(lignes()).toEqual(['F2025-0002'])
+  })
+
+  it('« Toutes » : deux replis, deux boutons indépendants', () => {
+    render(sectionAJour('toutes'))
+    expect(lignes()).toEqual(['F2025-0002'])
+    screen.getByText('1 source à jour du dossier, repliée : son écriture est passée. 1 source validée du dossier, repliée : rien ne s’y écrit plus.')
+    fireEvent.click(screen.getByRole('button', { name: 'Montrer la source validée' }))
+    expect(lignes()).toEqual(['F2025-0001', 'F2025-0002'])
+    expect(screen.getByRole('button', { name: 'Montrer la source à jour' }).getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(screen.getByRole('button', { name: 'Montrer la source à jour' }))
+    expect(lignes()).toEqual(['F2025-0001', 'F2025-0002', 'F2026-0001'])
   })
 })

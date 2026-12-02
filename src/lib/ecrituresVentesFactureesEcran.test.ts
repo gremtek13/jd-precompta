@@ -7,7 +7,8 @@ import {
 } from './ecritureVenteFacturee'
 import { ecrituresDesVentesFacturees, lignesAuBrouillon, type EcritureVenteFacturee } from './ecrituresVentesFacturees'
 import {
-  ETATS_TOUJOURS_MONTRES, LIBELLE_ETAT_SOURCE, MOTIF_NE_SE_COMPOSENT_PAS, affichageDesSources, argumentsDuChoix, argumentsDuGeste, choixInchange, compositionDesSources,
+  ETATS_REPLIABLES, ETATS_TOUJOURS_MONTRES, LIBELLE_ETAT_SOURCE, MOTIF_NE_SE_COMPOSENT_PAS, RIEN_DE_DEPLIE, affichageDesSources,
+  boutonDuRepli, phraseDesAutresExercices, phraseDuRepli, argumentsDuChoix, argumentsDuGeste, choixInchange, compositionDesSources,
   compteSaisi, confirmationDuChoix, confirmationDuGeste, ecrituresDesVentesPourLa2035, ecrituresEnClair, etatsDesVentesFacturees, ligneDUneVenteFacturee, mouvementsClassesParEncaissements, refusDuChoix,
   type EncaissementDesEcritures, type EntreesEcrituresDeVente, type EtatsDesVentes, type FactureDesEcritures,
   type LigneDuBrouillonLue, type MouvementDesEcritures, type SourceDeVenteEtat, type SourcesDesEcrituresDeVente,
@@ -627,20 +628,51 @@ describe('l’exercice d’une source et ce que la section en montre', () => {
       s('e26', 'a_ecrire', [2026]), s('j26', 'a_jour', [2026]), s('v26', 'validee', [2026]), s('x', 'a_reecrire', [2025, 2026]),
     ]
     const cles = (a: ReturnType<typeof affichageDesSources>) => a.montrees.map((x) => x.cle)
-    const en2026 = affichageDesSources(sources, 2026, false)
-    expect(cles(en2026)).toEqual(['n25', 'r25', 'e26', 'j26', 'x'])
-    expect([en2026.valideesRepliees, en2026.valideesDeLExercice, en2026.autresExercices]).toEqual([1, 1, 2])
-    const deplie = affichageDesSources(sources, 2026, true)
-    expect(cles(deplie)).toEqual(['n25', 'r25', 'e26', 'j26', 'v26', 'x'])
-    expect(deplie.valideesRepliees).toBe(0)
-    expect(cles(affichageDesSources(sources, 2025, false))).toEqual(['j25', 'n25', 'r25', 'e26', 'x'])
+    const d = (a_jour: boolean, validee: boolean) => ({ a_jour, validee })
+    // DEMO3-Q1 (A) : les à jour de l'exercice se replient comme les validées, chacune sous son bouton.
+    const en2026 = affichageDesSources(sources, 2026, RIEN_DE_DEPLIE)
+    expect(cles(en2026)).toEqual(['n25', 'r25', 'e26', 'x'])
+    expect([en2026.replis, en2026.autresExercices]).toEqual([
+      { a_jour: { deLExercice: 1, repliees: 1 }, validee: { deLExercice: 1, repliees: 1 } }, 2,
+    ])
+    const valideesDepliees = affichageDesSources(sources, 2026, d(false, true))
+    expect(cles(valideesDepliees)).toEqual(['n25', 'r25', 'e26', 'v26', 'x'])
+    expect(valideesDepliees.replis).toEqual({ a_jour: { deLExercice: 1, repliees: 1 }, validee: { deLExercice: 1, repliees: 0 } })
+    const aJourDepliees = affichageDesSources(sources, 2026, d(true, false))
+    expect(cles(aJourDepliees)).toEqual(['n25', 'r25', 'e26', 'j26', 'x'])
+    expect(aJourDepliees.replis.a_jour.repliees).toBe(0)
+    expect(cles(affichageDesSources(sources, 2026, d(true, true)))).toEqual(['n25', 'r25', 'e26', 'j26', 'v26', 'x'])
+    expect(cles(affichageDesSources(sources, 2025, RIEN_DE_DEPLIE))).toEqual(['n25', 'r25', 'e26', 'x'])
+    expect(cles(affichageDesSources(sources, 2025, d(true, false)))).toEqual(['j25', 'n25', 'r25', 'e26', 'x'])
     for (const annee of ['toutes', 'sans_date'] as const) {
-      const toutes = affichageDesSources(sources, annee, false)
-      expect(cles(toutes)).toEqual(['j25', 'n25', 'r25', 'e26', 'j26', 'x'])
-      expect([toutes.valideesDeLExercice, toutes.autresExercices]).toEqual([2, 0])
+      const toutes = affichageDesSources(sources, annee, RIEN_DE_DEPLIE)
+      expect(cles(toutes)).toEqual(['n25', 'r25', 'e26', 'x'])
+      expect([toutes.replis.a_jour.deLExercice, toutes.replis.validee.deLExercice, toutes.autresExercices]).toEqual([2, 2, 0])
+      expect(cles(affichageDesSources(sources, annee, d(true, false)))).toEqual(['j25', 'n25', 'r25', 'e26', 'j26', 'x'])
     }
     expect([...ETATS_TOUJOURS_MONTRES].sort()).toEqual(['a_ecrire', 'a_reecrire', 'a_retirer', 'ne_s_ecrit_pas'])
+    expect([...ETATS_REPLIABLES]).toEqual(['a_jour', 'validee'])
     // Un affichage : la liste reçue n'est pas touchée.
     expect(sources).toHaveLength(8)
+  })
+
+  it('les mots du repli : la phrase et le bouton de chaque état, au singulier et au pluriel', () => {
+    const un = { deLExercice: 1, repliees: 1 }
+    const deux = { deLExercice: 46, repliees: 46 }
+    const deplie = { deLExercice: 46, repliees: 0 }
+    expect(phraseDuRepli('a_jour', un, 'de 2026')).toBe('1 source à jour de 2026, repliée : son écriture est passée.')
+    expect(phraseDuRepli('a_jour', deux, 'de 2026')).toBe('46 sources à jour de 2026, repliées : leurs écritures sont passées.')
+    expect(phraseDuRepli('a_jour', deplie, 'du dossier')).toBe('46 sources à jour du dossier, montrées ci-dessous.')
+    expect(phraseDuRepli('validee', un, 'de 2025')).toBe('1 source validée de 2025, repliée : rien ne s’y écrit plus.')
+    expect(phraseDuRepli('validee', { deLExercice: 0, repliees: 0 }, 'de 2025')).toBeNull()
+    expect(boutonDuRepli('a_jour', un)).toBe('Montrer la source à jour')
+    expect(boutonDuRepli('a_jour', deux)).toBe('Montrer les 46 sources à jour')
+    expect(boutonDuRepli('a_jour', deplie)).toBe('Replier les sources à jour')
+    expect(boutonDuRepli('a_jour', { deLExercice: 1, repliees: 0 })).toBe('Replier la source à jour')
+    expect(boutonDuRepli('validee', deux)).toBe('Montrer les 46 sources validées')
+    expect(boutonDuRepli('validee', deplie)).toBe('Replier les sources validées')
+    expect(phraseDesAutresExercices(0)).toBeNull()
+    expect(phraseDesAutresExercices(1)).toBe('1 source d’autres exercices, à jour ou validée, n’est pas montrée ici : son exercice, ou « Toutes », la montre.')
+    expect(phraseDesAutresExercices(3)).toBe('3 sources d’autres exercices, à jour ou validées, ne sont pas montrées ici : leur exercice, ou « Toutes », les montre.')
   })
 })

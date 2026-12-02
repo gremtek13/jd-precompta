@@ -57471,3 +57471,13 @@ la ligne de l'aperçu des pièces, DEMO-Q1 étant tranchée (A). Constat : la co
 - Le faux diverge sur un motif qui finit par `\` (PostgreSQL lève, le faux lit un `\` littéral) : inatteignable, le motif finit par `%`.
 - Hors santé, la sous-chaîne retrouve lettre à lettre le client d'une pièce de vente (les lignes rendues suffisent, sans le compte) :
   l'oracle que VF9C-Q1 a accepté, d'un dossier que seul le cabinet interroge ; posé en SECU7-Q1, rien changé.
+### 02/12/2026 — DEMO3-Q1 (A) : LES SOURCES « À JOUR » DE L'EXERCICE REPLIÉES COMME LES VALIDÉES
+
+La section « Ventes facturées » de l'onglet Écritures replie aussi les sources « à jour » de l'exercice choisi, sous leur
+compteur et leur bouton (« Montrer / Replier les N sources à jour », `aria-expanded`), indépendant de celui des validées ; les
+deux replis reviennent à chaque changement d'exercice. La règle et ses mots vivent dans le module pur (`ETATS_REPLIABLES`,
+`RIEN_DE_DEPLIE`, `affichageDesSources(sources, annee, depliees)` qui rend `replis` par état, `phraseDuRepli`, `boutonDuRepli`,
+`phraseDesAutresExercices`) ; l'écran ne fait que les afficher. Badges, gestes, totaux et exports inchangés (les tests du FEC et
+de la piste d'audit exportent les sources repliées) ; les états à geste restent montrés de tout exercice. Les tests de l'onglet
+déplient les à jour avant de lire leur ligne (une source écrite se replie à la relecture). `demonstration.mjs` vérifie en 1.7
+qu'aucune ligne « à jour » ne paraît et que le bouton est là : 24 étapes, 0 faute à 1 440 px (46 sources à jour de 2026 repliées).
