@@ -57459,3 +57459,15 @@ son compte se rattache après confirmation. Relecture contre `src/`, les fichier
 que les six PDF validés en 1.5 portent le bouton à « (7) » et qu'il écrit TOUTES les pièces validées sans écriture — 1.5 fait
 désormais associer les six débits ; la phrase de l'alerte avant l'import citée en entier ; le libellé « Exporter FEC 2025 (validé) » ;
 la ligne de l'aperçu des pièces, DEMO-Q1 étant tranchée (A). Constat : la confirmation de suppression tutoie le cabinet (« Tape … »).
+### 02/12/2026 — SECU7 : LA RELECTURE ADVERSE DE SECU5-Q1 (B), AVANT LE REDÉPLOIEMENT D'`agent-comptable`
+
+(Agent architecte ; aucun outil Supabase ; un PostgreSQL 17 jetable, ICU en-US, hors du dépôt.) Aucun défaut établi : redéployable.
+- Les paramètres du modèle, relevés un par un : `annee`, `limite`, `statut` (égalité), `compte` (égalité exacte), `tiers` — le seul qui
+  filtre sur un texte tu. `points_a_traiter` compte des lettrages jugés sur l'égalité des tiers, sans mot du modèle (VF9C-Q1).
+- L'échappement : postgrest-js pose `ilike.<motif>` tel quel ; PostgREST lit une valeur simple par `pSingleVal = many anyChar` (ni
+  guillemet ni barre oblique traités, virgules et parenthèses comprises), change `*` en `%` (`star`, SqlFragment.hs) et n'émet aucun
+  ESCAPE : le refus de `*` et l'échappement par `\` sont justes. Confronté à PostgreSQL sur 40 386 couples mot × tiers tirés (accents,
+  ß, émoji, `\` final, `%`, `_`, guillemets) : 0 écart entre le faux des tests et la base, 0 entre la base et « contient le mot ».
+- Le faux diverge sur un motif qui finit par `\` (PostgreSQL lève, le faux lit un `\` littéral) : inatteignable, le motif finit par `%`.
+- Hors santé, la sous-chaîne retrouve lettre à lettre le client d'une pièce de vente (les lignes rendues suffisent, sans le compte) :
+  l'oracle que VF9C-Q1 a accepté, d'un dossier que seul le cabinet interroge ; posé en SECU7-Q1, rien changé.
