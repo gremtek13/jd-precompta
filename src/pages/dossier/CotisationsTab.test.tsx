@@ -1305,3 +1305,55 @@ describe('CotisationsTab — le tri par un clic sur l’en-tête', () => {
     await waitFor(() => expect(appeles()).toHaveLength(n))
   }
 })
+
+// RELECTURE ADVERSE DU 02/12/2026 : UN AVIS QUI PROPOSE UNE ÉCHÉANCE À UNE DATE DÉJÀ PRISE. L'Urssaf renvoie un échéancier
+// recalculé aux mêmes dates (le 5 de chaque mois) ; deux caisses prélèvent le même jour. La ligne disait « Définitif » sans
+// rien de plus, le clic n'écrivait rien sur cette date, et l'alerte d'après la comptait « déjà à jour » — quand le montant de
+// l'avis n'était porté nulle part. La règle reste (un montant définitif ne se remplace jamais seul) ; elle se DIT avant le clic,
+// sur la ligne, et après, sous ses vrais mots (`sortDeLaProposee`, lib/previsionnelles.ts).
+describe('CotisationsTab — une échéance proposée à une date déjà prise', () => {
+  async function deposerLAvis(n: number) {
+    const champ = document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
+    return screen.findByRole('button', { name: `Créer ces ${n} échéance(s)` })
+  }
+
+  it('un autre montant à cette date se dit avant le clic, et l’alerte ne le dit pas « déjà à jour »', async () => {
+    faux.cotisations = [cotisation({ id: 'urssaf', echeance: '2027-02-05', montant_appele: 480, previsionnel: false })]
+    faux.echeancesLues = [
+      { date: '2027-02-05', montant: 512, previsionnel: false },
+      { date: '2027-03-05', montant: 512, previsionnel: false },
+    ]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    monter()
+    await screen.findAllByText('05/02/2027')
+    const bouton = await deposerLAvis(2)
+    expect(document.body.textContent?.replace(/\s/g, ' ')).toContain('Une échéance de 480,00 € existe déjà à cette date')
+    await act(async () => { bouton.click() })
+    const inserees = faux.insertions.filter((i) => i.table === 'cotisations_declarees').flatMap((i) => i.valeur as { echeance: string }[])
+    expect(inserees.map((i) => i.echeance)).toEqual(['2027-03-05'])
+    expect(alerte).not.toHaveBeenCalledWith(expect.stringContaining('déjà à jour'))
+    expect(alerte).toHaveBeenCalledWith(expect.stringContaining('1 à une date où une échéance d’un autre montant existe déjà'))
+  })
+
+  it('le même montant à cette date se dit déjà enregistré', async () => {
+    faux.cotisations = [cotisation({ id: 'urssaf', echeance: '2027-02-05', montant_appele: 512, previsionnel: false })]
+    faux.echeancesLues = [{ date: '2027-02-05', montant: 512, previsionnel: false }]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    monter()
+    await screen.findAllByText('05/02/2027')
+    const bouton = await deposerLAvis(1)
+    expect(document.body.textContent).toContain('Déjà enregistrée à cette date, pour ce montant')
+    await act(async () => { bouton.click() })
+    expect(alerte).toHaveBeenCalledWith(expect.stringContaining('1 déjà enregistrée(s) à cette date, pour ce montant (ignorée(s))'))
+  })
+
+  it('la prévisionnelle du même jour dit le montant qu’elle prend', async () => {
+    faux.cotisations = [cotisation({ id: 'prev', echeance: '2027-01-20', montant_appele: 300, previsionnel: true })]
+    faux.echeancesLues = [{ date: '2027-01-20', montant: 320, previsionnel: false }]
+    monter()
+    await screen.findByText('Prévisionnel')
+    await deposerLAvis(1)
+    expect(document.body.textContent?.replace(/\s/g, ' ')).toContain('Confirme la prévisionnelle de ce jour : 300,00 € → 320,00 €')
+  })
+})

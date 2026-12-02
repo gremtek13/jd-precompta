@@ -98,6 +98,52 @@ export function remplacementsDesPrevisionnelles(
   return { remplacements, ambigues, inconnues }
 }
 
+// CE QUE DEVIENT UNE ÉCHÉANCE PROPOSÉE À UNE DATE DÉJÀ PRISE (relecture adverse du 02/12/2026). L'Urssaf renvoie un échéancier
+// recalculé aux mêmes dates (le 5 ou le 20 de chaque mois), et deux caisses peuvent prélever le même jour : la création
+// reconnaît une échéance existante à sa DATE seule (sans unicité en base, rien d'autre ne l'en empêche), et n'insère rien. La
+// règle reste — un montant définitif n'est jamais remplacé sans que le cabinet l'ait vu —, mais la ligne ne disait que
+// « Définitif », et l'alerte d'après comptait « déjà à jour » une échéance dont le montant de l'avis n'était porté nulle part.
+// Le sort de chaque proposition se dit donc ici, avant le clic et après, sous les mêmes mots :
+//   - `confirme` : définitive, à la date d'une prévisionnelle — la première de ce jour, celle que la création met à jour —,
+//     qui prend son montant ;
+//   - `deja-enregistree` : une échéance de ce jour porte déjà ce montant appelé, au centime ;
+//   - `montant-different` : une échéance de ce jour existe, d'un autre montant — ni créée, ni reportée sur elle ;
+//   - `nouvelle` : rien ce jour-là (le remplacement d'une prévisionnelle d'une autre date se juge à part,
+//     `remplacementsDesPrevisionnelles`).
+export type SortDeLaProposee =
+  | { sort: 'nouvelle' }
+  | { sort: 'confirme'; prevue: CotisationDeclaree }
+  | { sort: 'deja-enregistree' }
+  | { sort: 'montant-different'; existantes: CotisationDeclaree[] }
+
+const enCentimes = (n: number) => Math.round(n * 100)
+
+export function sortDeLaProposee(e: EcheanceProposee, cotisations: readonly CotisationDeclaree[]): SortDeLaProposee {
+  const ceJour = cotisations.filter((c) => c.echeance === e.date)
+  if (ceJour.length === 0) return { sort: 'nouvelle' }
+  if (!e.previsionnel && ceJour[0].previsionnel) return { sort: 'confirme', prevue: ceJour[0] }
+  if (ceJour.some((c) => enCentimes(c.montant_appele) === enCentimes(e.montant))) return { sort: 'deja-enregistree' }
+  return { sort: 'montant-different', existantes: ceJour }
+}
+
+/** Ce que la ligne de la proposition dit de son sort, avant le clic ; nul pour une échéance nouvelle. */
+export function texteDuSort(e: EcheanceProposee, s: SortDeLaProposee): string | null {
+  switch (s.sort) {
+    case 'nouvelle':
+      return null
+    case 'confirme':
+      return enCentimes(s.prevue.montant_appele) === enCentimes(e.montant)
+        ? `Confirme la prévisionnelle de ce jour (${formatMoney(e.montant)})`
+        : `Confirme la prévisionnelle de ce jour : ${formatMoney(s.prevue.montant_appele)} → ${formatMoney(e.montant)}`
+    case 'deja-enregistree':
+      return 'Déjà enregistrée à cette date, pour ce montant : elle ne sera pas créée de nouveau'
+    case 'montant-different':
+      return `${s.existantes.length === 1 ? 'Une échéance' : 'Des échéances'} de ${s.existantes.map((c) => formatMoney(c.montant_appele)).join(', ')} `
+        + `existe${s.existantes.length === 1 ? '' : 'nt'} déjà à cette date : celle-ci ne sera ni créée, ni reportée sur elle — `
+        + 'si l’avis en change le montant, corrige-la avec « Modifier » ; si elle vient d’un autre organisme, ajoute-la à la main'
+  }
+}
+
 // Ce que la ligne de la proposition dit avant le clic.
 export function texteDuRemplacement(prevue: Pick<CotisationDeclaree, 'echeance' | 'montant_appele'>): string {
   return `Remplace la prévisionnelle du ${formatDate(prevue.echeance)} (${formatMoney(prevue.montant_appele)})`
