@@ -37,6 +37,8 @@ const faux = vi.hoisted(() => ({
   envoi: false,
   // Ce que `send-email` rendrait à un refus : le message de son corps JSON, sous un statut non-2xx.
   refusEnvoi: null as string | null,
+  // Une table dont la lecture lève l'objet nu de PostgREST (PRAT4-Q1).
+  leveSur: null as string | null,
 }))
 
 vi.mock('../../lib/devis', async (original) => ({
@@ -95,6 +97,7 @@ vi.mock('../../lib/supabase', async () => {
         let fin = Number.MAX_SAFE_INTEGER
         let colonnes: string[] | null = null
         const partir = () => {
+          if (faux.leveSur === table) throw { message: `permission denied for table ${table}`, code: '42501' }
           faux.lectures.push(table)
           const toutes = filtrer(faux.tables[table], predicats)
           const rendu = toutes.slice(debut, fin + 1).map((l) => (colonnes ? Object.fromEntries(colonnes.map((k) => [k, l[k]])) : l))
@@ -157,6 +160,7 @@ beforeEach(() => {
   faux.acomptes = true
   faux.envoi = false
   faux.refusEnvoi = null
+  faux.leveSur = null
   faux.lectures = []
   faux.manquantes = {}
   faux.appels = []
@@ -250,6 +254,19 @@ describe.each(['cabinet', 'client'] as const)('Devis dans l’onglet Factures �
     expect(within(facture).getAllByRole('button').map((b) => b.textContent)).toEqual(['Aperçu'])
     expect(screen.queryByText('Autre Dossier Fictif')).toBeNull()
     expect(faux.lectures).toEqual(expect.arrayContaining(['devis', 'devis_factures']))
+  })
+
+  it('une lecture qui lève : au cabinet le message de la base, au client en infobulle seule (PRAT4-Q1)', async () => {
+    faux.acomptes = false
+    await monter(espace)
+    faux.leveSur = 'devis'
+    vers('Devis')
+    const echec = await screen.findByText(espace === 'client'
+      ? /^Tes devis ne s’affichent pas\. Rouvre cette vue/
+      : /^Les devis ne s’affichent pas \(permission denied for table devis\)\. Rouvre cette vue/)
+    expect(echec.getAttribute('title')).toBe(espace === 'client' ? 'permission denied for table devis' : null)
+    if (espace === 'client') expect(document.body.textContent).not.toContain('permission denied')
+    expect(screen.queryByRole('button', { name: '+ Nouveau devis' })).toBeNull()
   })
 
   it('le vide ne se dit que d’une liste lue en entier', async () => {

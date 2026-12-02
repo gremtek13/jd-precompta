@@ -57401,3 +57401,14 @@ extrêmes, client, client-banque, client-caisse à 390 et 1 440 px ; `fenetres.m
 1 440, client 390 ; `gestes.mjs` et `parcours.mjs` à 390 et 1 440 — tout à 0 hors `noemie/du-contre-paye` (drapeau baissé) et
 `gestes/reglement-groupe` (connu, VENTE2), qui à 390 px, banc engorgé, BLOQUE la page sans expirer : `GESTES_SAUF` l'écarte, le total le dit.
 Suite entière : 26 078 cas, verts hors deux délais dépassés d'une machine chargée, rejoués seuls verts.
+
+### 02/12/2026 — PRAT4-Q1 (A) : au client, la phrase d'une lecture ratée sans le message de la base
+
+- (Agent dev, sur la recommandation, sans migration.) Relevé refait par grep sur les trente-quatre écrans à `espace` : articles, clients
+  (et leur activité), règlements, devis (vue et saisie), articles et clients de la facture, SIRET de l'adresse de réception, identité des
+  fiches liées. L'échec garde l'erreur elle-même (`echec: unknown`) ; l'écran la compose sous la phrase de son espace par
+  `motifDeLaLecture` puis `motifSelonLEspace` : au cabinet « Les articles ne s'affichent pas (permission denied …). », au client la
+  phrase seule, le message en `title`. `lireLesDevis` compose son motif d'échec de même ; `DevisVue` en reprend la parenthèse.
+- Garde de source `motifsDesLecturesAuClient.test.ts` : de tout écran à `espace`, toute interpolation rendue d'un `….echec`/`….motif`
+  et tout `echec: messageErreur(` sont des fautes ; sept exceptions comptées (phrases de l'application, branches du cabinet seul,
+  motif rendu par `motifSelonLEspace`), un plancher, un défaut planté. Vingt et un tests rouges avant, verts après.

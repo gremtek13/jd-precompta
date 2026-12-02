@@ -325,14 +325,19 @@ describe('Clients — avant et après la lecture', () => {
   it('au client, une lecture qui lève : le message est le sien', async () => {
     faux.leve = true
     render(arbre('client'))
-    expect(await screen.findByText(/^Tes clients ne s’affichent pas : réseau coupé\./)).toBeTruthy()
+    // PRAT4-Q1 : la phrase seule ; le message de la base en infobulle, jamais dans le texte.
+    const echec = await screen.findByText(/^Tes clients ne s’affichent pas\. Rouvre cette vue/)
+    expect(echec.getAttribute('title')).toBe('réseau coupé')
+    expect(document.body.textContent).not.toContain('réseau coupé')
     expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
   })
 
   it('une lecture qui lève : le message, rien d’autre — ni liste, ni geste, ni « aucun »', async () => {
     faux.leve = true
     render(arbre('cabinet'))
-    expect(await screen.findByText(/^Les clients ne s’affichent pas : réseau coupé\./)).toBeTruthy()
+    // Au cabinet, rien ne change : la phrase, puis le message de la base, visible (PRAT4-Q1).
+    const echec = await screen.findByText(/^Les clients ne s’affichent pas \(réseau coupé\)\. Rouvre cette vue/)
+    expect(echec.getAttribute('title')).toBeNull()
     expect(screen.queryByRole('table', { name: 'Clients' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Nouveau client/ })).toBeNull()
     expect(screen.queryByText(/^Aucun client/)).toBeNull()

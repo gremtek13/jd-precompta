@@ -249,10 +249,22 @@ describe('une lecture qui n’est pas entière n’offre aucun geste', () => {
     faux.adresses = nues([V1])
     faux.refus.dossiers = 'permission denied'
     await monter('cabinet')
-    expect(screen.getByRole('alert').textContent).toContain('Le SIRET du dossier n’a pas pu être lu (permission denied)')
+    expect(screen.getByRole('alert').textContent).toContain('Le SIRET du dossier n’a pas pu être lu (permission denied). L’adresse')
+    expect(screen.getByRole('alert').getAttribute('title')).toBeNull()
     expect(boutons().filter((b) => /Déclarer/.test(b))).toEqual([])
     // L'adresse lue se montre pourtant : c'est le geste, pas la lecture, que le SIRET suspend.
     expect(texte()).toContain(SIREN_FICTIF)
+  })
+
+  it('au client, le SIRET pas lu : la phrase seule, le message de la base en infobulle (PRAT4-Q1)', async () => {
+    faux.adresses = nues([V1])
+    faux.refus.dossiers = 'permission denied for table dossiers'
+    await monter('client')
+    const alerte = screen.getByRole('alert')
+    expect(alerte.textContent).toContain('Le SIRET de ta société n’a pas pu être lu. L’adresse ne se déclare pas')
+    expect(alerte.getAttribute('title')).toBe('permission denied for table dossiers')
+    expect(document.body.textContent).not.toContain('permission denied')
+    expect(boutons().filter((b) => /Déclarer/.test(b))).toEqual([])
   })
 })
 

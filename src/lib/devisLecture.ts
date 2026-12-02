@@ -1,5 +1,5 @@
 import { lireTout } from './lectureComplete'
-import { messageErreur } from './messageErreur'
+import { motifDeLaLecture } from './motifAuClient'
 import { supabase } from './supabase'
 import { COLONNES_DE_L_EMETTEUR, type EmetteurDuDossier } from './devis'
 import type { Devis, DevisFacture, FactureEmise } from './types'
@@ -61,6 +61,8 @@ export async function lireLesDevis(dossierId: string): Promise<LectureDesDevis> 
       dossierId, etat: 'lue', devis: devis.lignes, liens: liens.lignes, factures: factures.lignes, complete, motif, emetteur,
     }
   } catch (e) {
-    return { dossierId, etat: 'echec', motif: messageErreur(e, 'les devis n’ont pas pu être lus') }
+    // Le motif se compose par `motifDeLaLecture` : l'écran n'en dit au client que la phrase, le message de la base en infobulle
+    // (PRAT4-Q1).
+    return { dossierId, etat: 'echec', motif: motifDeLaLecture('les devis n’ont pas pu être lus', e) }
   }
 }
