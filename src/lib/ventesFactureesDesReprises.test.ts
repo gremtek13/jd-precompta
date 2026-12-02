@@ -129,6 +129,15 @@ describe('drapeau levé : la règle de `calcul_vente_facturee` après les trois 
     expect(ventesFacturees(sources({ reprises: r })).ecartees.map((e) => e.motif)).toEqual(['ttc_nul'])
   })
 
+  // Le contrôle des gardiens (02/12/2026) : un taux où rien n'était encaissé avant la reprise ne se répartit pas, même
+  // annulé par ses avoirs repris — `p === 0` passe, jamais un autre montant.
+  it('un taux annulé par ses avoirs repris, où rien n’était encaissé : rien à répartir, rien d’écarté', () => {
+    const r = [{ ...REPRISES[0], encaisse_par_taux: [{ taux: 5.5, encaisse: 0 }] }, REPRISES[1]]
+    const v = ventesFacturees(sources({ reprises: r }))
+    expect(v.ecartees).toEqual([])
+    expect(v.parts).toEqual(ventesFacturees(sources({ reprises: [{ ...REPRISES[0], encaisse_par_taux: [] }, REPRISES[1]] })).parts)
+  })
+
   it('une facture de l’application garde sa règle, drapeau levé : son document à sa date', () => {
     const f = facture({ id: 'f1', statut: 'validee', numero: 'F2027-0001', date_emission: '2027-01-10' })
     const lignes = [{ facture_id: 'f1', ordre: 1, designation: 'Séance', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 }]
