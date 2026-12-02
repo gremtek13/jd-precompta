@@ -90,7 +90,49 @@ export function formatOfxQif(texte: string): FormatOfxQif | null {
 // XML ; ce qu'il dit fait foi. À défaut (un CSV, un QIF, un en-tête muet), l'UTF-8 strict, sinon windows-1252
 // (`decoderUtf8OuWindows1252`). L'en-tête se lit sur les premiers octets en windows-1252, qui ne peut pas échouer : il est
 // en ASCII.
-export function decoderReleve(octets: Uint8Array): { texte: string; encodage: EncodageLu } {
+//
+// L'UTF-16 (IMPREL-Q1 (A), 02/12/2026) : un tableur qui enregistre en « Texte Unicode » écrit de l'UTF-16 précédé de sa
+// marque d'ordre ; lu en windows-1252, chaque caractère se doublait d'un octet nul et toutes les lignes s'écartaient. La
+// marque DÉCIDE, comme à l'import des clients (`lib/contactsImportFichier.ts`, `decoderLeFichier`) : le fichier se lit dans
+// l'encodage qu'elle annonce, en mode strict, et des octets qui la démentent font refuser le fichier (`refus`), jamais lire
+// de travers. Sans marque, un caractère nul se refuse aussi : c'est presque toujours de l'UTF-16 enregistré sans elle.
+export type EncodageDuReleve = EncodageLu | 'utf-16le' | 'utf-16be'
+
+const MARQUES_UTF16: readonly { encodage: 'utf-16le' | 'utf-16be'; nom: string; octets: readonly [number, number] }[] = [
+  { encodage: 'utf-16le', nom: 'UTF-16 (petit-boutiste)', octets: [0xff, 0xfe] },
+  { encodage: 'utf-16be', nom: 'UTF-16 (gros-boutiste)', octets: [0xfe, 0xff] },
+]
+
+const REENREGISTRER = 'Exporte de nouveau le relevé depuis la banque, ou enregistre-le en « CSV UTF-8 » ou en « CSV (séparateur : '
+  + 'point-virgule) ».'
+
+export function decoderReleve(octets: Uint8Array): { texte: string; encodage: EncodageDuReleve; refus?: string } {
+  const marque = MARQUES_UTF16.find((m) => octets[0] === m.octets[0] && octets[1] === m.octets[1])
+  if (marque) {
+    try {
+      const texte = new TextDecoder(marque.encodage, { fatal: true, ignoreBOM: true }).decode(octets.subarray(2))
+      if (texte.includes('\u0000')) throw new Error('caractère nul')
+      return { texte, encodage: marque.encodage }
+    } catch {
+      return {
+        texte: '', encodage: marque.encodage,
+        refus: `Ce fichier s’annonce en ${marque.nom} par sa marque d’ordre, mais ses octets n’en sont pas : il ne se lit pas sans `
+          + `erreur. ${REENREGISTRER}`,
+      }
+    }
+  }
+  const lu = decoderReleveSansMarque(octets)
+  if (lu.texte.includes('\u0000')) {
+    return {
+      ...lu, texte: '',
+      refus: 'Ce fichier porte un caractère nul : il a sans doute été enregistré en UTF-16 sans marque d’ordre, ou ce n’est pas un '
+        + `fichier texte. ${REENREGISTRER}`,
+    }
+  }
+  return lu
+}
+
+function decoderReleveSansMarque(octets: Uint8Array): { texte: string; encodage: EncodageLu } {
   const tete = decoderWindows1252(octets.subarray(0, 2048)).replace(/^ï»¿/, '').trimStart()
   if (/^OFXHEADER\s*:\s*100\b/i.test(tete)) {
     const enTete = tete.split('<')[0]

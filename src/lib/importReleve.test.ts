@@ -9,7 +9,7 @@ import {
 } from './csv'
 import { decoderUtf8OuWindows1252 } from './decodageTexte'
 import {
-  AUCUNE_DECISION, douteDuSens, interpreterReleve, operationsDuPdf, partagerParMultiplicite, phraseDesEcartees,
+  AUCUNE_DECISION, douteDeLaDerniereLigne, douteDuSens, interpreterReleve, operationsDuPdf, partagerParMultiplicite, phraseDesEcartees,
   phraseDesRecouvrements, recouvrements, refusDesLignesATrancher, refusDuReglage, signatureMouvement, type DecisionDeSolde,
   type ReglageDeLImport,
 } from './importReleve'
@@ -515,6 +515,33 @@ describe('recouvrements', () => {
   it('se tait sans rien à importer, ou sans recouvrement', () => {
     expect(recouvrements([], mars)).toEqual([])
     expect(phraseDesRecouvrements([])).toBeNull()
+  })
+})
+
+// IMPREL-Q2 (A) : la dernière ligne peut-être tronquée, dite sans refuser.
+describe('douteDeLaDerniereLigne', () => {
+  const lireTexte = (texte: string) => {
+    const rows = parseCsv(texte)
+    const detection = detectColumnMapping(rows)
+    const { donnees, retirees } = lignesDeDonnees(rows, detection.hasHeader, detection.ligneEnTete)
+    const releve = interpreterReleve(donnees, detection, AUCUNE_DECISION, retirees)
+    return douteDeLaDerniereLigne(donnees, detection, releve, !/[\r\n]$/.test(texte))
+  }
+  const COUPE = 'Date;Libellé;Montant\n02/01/2025;CB PHARMACIE;-45,20\n03/01/2025;VIR CPAM;120,00\n04/01/2025;CB BOULANGERIE;-12'
+  it('avertit d’un fichier sans fin de ligne ni soldes, la dernière ligne seule sans décimales', () => {
+    expect(lireTexte(COUPE)).toMatch(/« CB BOULANGERIE ».*seule dont le montant n’a pas de décimales/)
+  })
+  it('se tait sur une fin de ligne, un contrôle de solde, une autre ligne ronde ou trop peu de lignes', () => {
+    expect(lireTexte(`${COUPE}\n`)).toBeNull()
+    expect(lireTexte(`${COUPE.replace('Montant\n', 'Montant\n01/01/2025;SOLDE CREDITEUR AU 31/12/2024;1 000,00\n')}\n04/01/2025;SOLDE CREDITEUR AU 04/01/2025;1 062,80`))
+      .toBeNull()
+    expect(lireTexte(COUPE.replace('120,00', '120'))).toBeNull()
+    expect(lireTexte(COUPE.replace('-12', '-12,30'))).toBeNull()
+    expect(lireTexte('Date;Libellé;Montant\n02/01/2025;CB PHARMACIE;-45,20\n04/01/2025;CB BOULANGERIE;-12')).toBeNull()
+  })
+  it('lit la cellule remplie en Débit / Crédit, un millier « 1.234 » sans décimales', () => {
+    const texte = 'Date;Libellé;Débit;Crédit\n02/01/2025;CB PHARMACIE;45,20;\n03/01/2025;VIR CPAM;;120,00 €\n04/01/2025;LOYER;1.234;'
+    expect(lireTexte(texte)).toMatch(/« LOYER »/)
   })
 })
 

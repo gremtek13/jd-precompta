@@ -6363,6 +6363,54 @@ describe('Relecture — import d’un relevé CSV', () => {
     expect(insere().map((l) => [l.libelle, l.montant])).toEqual([['CB PHARMACIE', -45.2], ['VIR CPAM', 120]])
   })
 
+  // IMPREL-Q1 (A) : un tableur qui enregistre en « Texte Unicode » écrit de l'UTF-16 précédé de sa marque. Lu en windows-1252,
+  // chaque caractère se doublait d'un octet nul, et aucune ligne ne s'importait.
+  const utf16le = (texte: string) => {
+    const o = new Uint8Array(2 + texte.length * 2)
+    o[0] = 0xff
+    o[1] = 0xfe
+    for (let i = 0; i < texte.length; i++) { o[2 + 2 * i] = texte.charCodeAt(i) & 0xff; o[3 + 2 * i] = texte.charCodeAt(i) >> 8 }
+    return o
+  }
+  it('lit un relevé en UTF-16 annoncé par sa marque d’ordre, et le dit (IMPREL-Q1)', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    const bouton = await deposer(utf16le('Date;Libellé;Montant\r\n02/01/2025;CB PHARMACIE;-45,20\r\n07/01/2025;VIR CPAM;120,00\r\n'), 2)
+    expect(screen.getByText(/Fichier lu en UTF-16 \(petit-boutiste\)/)).toBeTruthy()
+    await act(async () => { bouton.click() })
+    expect(insere().map((l) => [l.libelle, l.montant])).toEqual([['CB PHARMACIE', -45.2], ['VIR CPAM', 120]])
+  })
+  it('refuse un fichier dont la marque UTF-16 est démentie par ses octets, sans aperçu (IMPREL-Q1)', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    // Une moitié de caractère seule : trois octets après la marque.
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    const octets = Uint8Array.from([0xff, 0xfe, 0x44, 0x00, 0x61])
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([octets], 'releve.csv', { type: 'text/csv' })] } }) })
+    expect(await screen.findByText(/s’annonce en UTF-16 \(petit-boutiste\) par sa marque d’ordre/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Importer \d+ ligne\(s\)/ })).toBeNull()
+  })
+
+  // IMPREL-Q2 (A) : un fichier coupé en route, sans fin de ligne ni soldes, dont la dernière ligne est la seule sans décimales.
+  const CSV_COUPE = 'Date;Libellé;Montant\n02/01/2025;CB PHARMACIE;-45,20\n03/01/2025;VIR CPAM;120,00\n04/01/2025;CB BOULANGERIE;-12'
+  it('avertit d’une dernière ligne sans décimales dans un fichier sans fin de ligne ni soldes, sans refuser (IMPREL-Q2)', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    const bouton = await deposer(CSV_COUPE, 3)
+    expect(screen.getByText(/est la seule dont le montant n’a pas de décimales/)).toBeTruthy()
+    expect((bouton as HTMLButtonElement).disabled).toBe(false)
+  })
+  it('se tait sur le même fichier fini par une fin de ligne (IMPREL-Q2)', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    await deposer(`${CSV_COUPE}\n`, 3)
+    expect(screen.queryByText(/est la seule dont le montant n’a pas de décimales/)).toBeNull()
+  })
+
   // Export CIC (fictif) : la colonne Solde, remplie sur toutes les lignes, n'est jamais un montant ; choisie à la main
   // comme tel, l'import se refuse.
   const CIC = [

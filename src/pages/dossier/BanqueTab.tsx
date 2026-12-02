@@ -10,9 +10,8 @@ import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from '../../lib/cheminD
 import { colonneDeLaDateDeValeur, detectColumnMapping, lignesDeDonnees, parseCsv, refusDeLaDevise, type FormatDesMontants } from '../../lib/csv'
 import { DATE_DE_VALEUR_PREVUE, ECART_MAXIMAL_DE_LA_DATE_DE_VALEUR, phraseDesDatesDeValeur } from '../../lib/dateDeValeur'
 import { argumentsDuMode, MODE_DE_REGLEMENT_PREVU, modeDeLaFiche, type ModeDUnMouvement } from '../../lib/modeDeReglement'
-import { type EncodageLu } from '../../lib/decodageTexte'
 import {
-  AUCUNE_DECISION, douteDuSens, interpreterReleve, operationsDuPdf, partagerParMultiplicite, phraseDeLOrigineDesSoldes,
+  AUCUNE_DECISION, douteDeLaDerniereLigne, douteDuSens, interpreterReleve, operationsDuPdf, partagerParMultiplicite, phraseDeLOrigineDesSoldes,
   phraseDesDatesUniverselles, phraseDesEcartees, phraseDuSoldeCourant, phraseDesRecouvrements, recouvrements, refusDesLignesATrancher, refusDesTableauxSuivants, refusDuReglage, type DecisionDeSolde, type Recouvrement,
   type ReglageDeLImport,
 } from '../../lib/importReleve'
@@ -42,7 +41,7 @@ import SuiteDuTableau from '../../components/SuiteDuTableau'
 import { controlerSolde, phraseDesSoldes, phraseDuReleveQuiNeBouclePas } from '../../lib/soldeReleve'
 import {
   colonneDeLaDateDeValeurDuReleve, decoderReleve, lireReleveOfxQif, NOM_DU_FORMAT, phraseDesSensDouteux, phraseDuSoldeAnnonce,
-  REGLAGE_OFX_QIF, type ReleveOfxQifLu,
+  REGLAGE_OFX_QIF, type EncodageDuReleve, type ReleveOfxQifLu,
 } from '../../lib/releveOfxQif'
 import { chargerControlesReleves, enregistrerControleReleve } from '../../lib/controlesReleves'
 import {
@@ -2929,6 +2928,12 @@ const AVERTISSEMENT = { color: 'var(--color-warning)', fontSize: '0.875rem' } as
 // Il NOMME aussi ce qui ne s'importera pas comme un mouvement : les lignes retirées avant les données (préambule, en-tête),
 // les soldes retenus — « SOLDE DU COMPTE » pris pour un solde serait une opération perdue —, et les lignes qui disent
 // « solde » sans en avoir la forme, que le cabinet tranche une à une (`onDecider`) avant que l'import parte.
+// L'UTF-16 lu par sa marque d'ordre se dit au-dessus de l'aperçu, comme le windows-1252 (IMPREL-Q1).
+const UTF16_ANNONCE: Partial<Record<EncodageDuReleve, string>> = {
+  'utf-16le': 'Fichier lu en UTF-16 (petit-boutiste), annoncé par sa marque d’ordre.',
+  'utf-16be': 'Fichier lu en UTF-16 (gros-boutiste), annoncé par sa marque d’ordre.',
+}
+
 function ApercuInterprete({ interpretation, phraseSoldes, doute, recouvrement, suite, retirees, enteteReconnu, onDecider }: {
   interpretation: ReturnType<typeof interpreterReleve>; phraseSoldes: string | null; doute: string | null; recouvrement: string | null
   // La suite des soldes avec les relevés déjà importés (RELEVE-Q1) : une rupture, ou ce qui ne se compare pas.
@@ -3053,7 +3058,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   const [colDateValeur, setColDateValeur] = useState<number | null>(null)
   // Ce que la détection n'a pas pu établir, et l'encodage lu : dits au-dessus de l'aperçu.
   const [doute, setDoute] = useState<string | null>(null)
-  const [encodage, setEncodage] = useState<EncodageLu | null>(null)
+  const [encodage, setEncodage] = useState<EncodageDuReleve | null>(null)
+  const [finSansRetour, setFinSansRetour] = useState(false)
   // Un relevé OFX ou QIF (`lib/releveOfxQif.ts`) : un format normalisé, lu sous un réglage FIXE — l'écran n'offre aucun
   // réglage de colonnes, et dit le format lu, le solde que la banque donne et les opérations au sens douteux. `null` : un CSV.
   const [ofxQif, setOfxQif] = useState<ReleveOfxQifLu | null>(null)
@@ -3136,7 +3142,16 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     // Les OCTETS, décodés en UTF-8 strict, sinon en windows-1252 (`lib/decodageTexte.ts`) : `blob.text()` lisait en UTF-8
     // indulgent, et le « € » d'un export windows-1252 (octet 0x80) devenait U+FFFD — montant illisible, ligne écartée,
     // libellés accentués abîmés. Un OFX 1.x dit son encodage dans son en-tête, qui fait foi (`decoderReleve`).
-    const { texte, encodage: lu } = decoderReleve(new Uint8Array(await blob.arrayBuffer()))
+    // Un UTF-16 annoncé par sa marque se lit ; démenti par ses octets, ou un caractère nul sans marque, il se refuse (IMPREL-Q1).
+    const { texte, encodage: lu, refus: refusDeLEncodage } = decoderReleve(new Uint8Array(await blob.arrayBuffer()))
+    if (refusDeLEncodage) {
+      setRows(null)
+      setOfxQif(null)
+      setError(refusDeLEncodage)
+      return
+    }
+    // Un fichier qui ne finit pas par une fin de ligne a peut-être été coupé en route (IMPREL-Q2) : sa dernière ligne se juge.
+    setFinSansRetour(texte.length > 0 && !/[\r\n]$/.test(texte))
     // Un OFX ou un QIF se reconnaît au CONTENU, jamais à l'extension : il saute la détection des colonnes, son réglage est
     // fixe, et tout l'aval (l'interprétation, l'aperçu signé, le dédoublonnage, le recouvrement, le contrôle de solde) reste
     // celui du CSV. Un fichier refusé (deux comptes, une carte, une autre devise, une date dont l'ordre se devinerait) ne
@@ -3620,6 +3635,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
             {`Fichier lu : ${NOM_DU_FORMAT[ofxQif.format]}. Un format normalisé : la date, le libellé et le montant signé de chaque `
               + 'opération se lisent sans réglage de colonnes.'}
             {encodage === 'windows-1252' && ' Fichier lu en windows-1252.'}
+            {encodage !== null && UTF16_ANNONCE[encodage] && ` ${UTF16_ANNONCE[encodage]}`}
           </p>
           {phraseDuSoldeAnnonce(ofxQif.soldeAnnonce) && <p className="muted">{phraseDuSoldeAnnonce(ofxQif.soldeAnnonce)}</p>}
           {ofxQif.doutes.map((d) => <p key={d} style={AVERTISSEMENT}>{d}</p>)}
@@ -3632,6 +3648,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
           <p className="muted" style={{ marginTop: -4 }}>
             Mapping détecté automatiquement à partir du fichier — vérifie l'aperçu ci-dessous et corrige si besoin.
             {encodage === 'windows-1252' && ' Fichier lu en windows-1252 (ses octets ne sont pas de l’UTF-8 : l’encodage des logiciels français sous Windows).'}
+            {encodage !== null && UTF16_ANNONCE[encodage] && ` ${UTF16_ANNONCE[encodage]}`}
           </p>
           {doute && <p style={AVERTISSEMENT}>{doute}</p>}
           <div className="field">
@@ -3726,7 +3743,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
               interpretation={interpretation}
               phraseSoldes={[phraseDesSoldes(interpretation.soldesDuControle.length), phraseDuSoldeCourant(interpretation.soldeCourant)]
                 .filter((p): p is string => p !== null).join(' ') || null}
-              doute={douteDuSens(reglage, interpretation.operations)}
+              doute={[douteDuSens(reglage, interpretation.operations), douteDeLaDerniereLigne(dataRows, reglage, interpretation, finSansRetour && !ofxQif)]
+                .filter((d): d is string => d !== null).join(' ') || null}
               recouvrement={phraseDesRecouvrements(recouvrementsCsv)}
               suite={suiteCsv}
               retirees={retirees}

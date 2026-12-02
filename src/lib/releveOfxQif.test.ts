@@ -292,3 +292,35 @@ describe('le QIF', () => {
     expect(lu(lireReleveOfxQif(texte)).lignes[0][1]).toBe('CB CAFÉ')
   })
 })
+
+// IMPREL-Q1 (A) : l'UTF-16 annoncé par sa marque se lit, comme à l'import des clients ; démenti, ou un nul sans marque, refusé.
+describe('decoderReleve — l’UTF-16 (IMPREL-Q1)', () => {
+  const utf16 = (texte: string, gros: boolean) => {
+    const o = new Uint8Array(2 + texte.length * 2)
+    o.set(gros ? [0xfe, 0xff] : [0xff, 0xfe])
+    for (let i = 0; i < texte.length; i++) {
+      const [fort, faible] = [texte.charCodeAt(i) >> 8, texte.charCodeAt(i) & 0xff]
+      o.set(gros ? [fort, faible] : [faible, fort], 2 + 2 * i)
+    }
+    return o
+  }
+  const csv = 'Date;Libellé;Montant\r\n02/01/2025;CB CAFÉ;-4,50 €\r\n'
+  it('lit le petit-boutiste et le gros-boutiste, la marque hors du texte', () => {
+    expect(decoderReleve(utf16(csv, false))).toEqual({ texte: csv, encodage: 'utf-16le' })
+    expect(decoderReleve(utf16(csv, true))).toEqual({ texte: csv, encodage: 'utf-16be' })
+  })
+  it('refuse une marque démentie par ses octets', () => {
+    const r = decoderReleve(Uint8Array.from([0xff, 0xfe, 0x44, 0x00, 0x61]))
+    expect(r.texte).toBe('')
+    expect(r.refus).toMatch(/s’annonce en UTF-16 \(petit-boutiste\) par sa marque d’ordre/)
+  })
+  it('refuse un caractère nul sans marque : de l’UTF-16 enregistré sans elle', () => {
+    const r = decoderReleve(utf16(csv, false).subarray(2))
+    expect(r.refus).toMatch(/caractère nul/)
+    expect(r.texte).toBe('')
+  })
+  it('laisse l’UTF-8 et le windows-1252 comme hier, sans refus', () => {
+    expect(decoderReleve(utf8(csv)).refus).toBeUndefined()
+    expect(decoderReleve(octetsWindows1252('Date;Libellé\r\n')).refus).toBeUndefined()
+  })
+})
