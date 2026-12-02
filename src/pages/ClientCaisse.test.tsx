@@ -466,6 +466,26 @@ describe('la saisie d’un mois (C12A-Q1)', () => {
     expect(screen.queryByLabelText('Quoi, ligne 4')).toBeNull()
   })
 
+  // PRAT-Q3 (A), 02/12/2026 : une ligne tapée et pas encore partie fait demander le navigateur avant de quitter la page ; rien
+  // n'est stocké. Vides, ou repliées vides, les lignes ne retiennent rien.
+  it('une ligne tapée : quitter la page se fait demander ; vidée, plus rien', async () => {
+    await monter()
+    const quitter = () => {
+      const e = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    expect(quitter()).toBe(false)
+    ouvrirLeMois()
+    expect(quitter()).toBe(false)
+    fireEvent.change(screen.getByLabelText('Montant, ligne 2'), { target: { value: '12' } })
+    expect(quitter()).toBe(true)
+    fireEvent.change(screen.getByLabelText('Montant, ligne 2'), { target: { value: '' } })
+    expect(quitter()).toBe(false)
+    expect(Object.keys(localStorage)).toEqual([])
+    expect(Object.keys(sessionStorage)).toEqual([])
+  })
+
   it('les refus de la base, avant le clic, nommés par leur rang et leur jour ; la caisse jugée à la fin', async () => {
     await monter()
     ouvrirLeMois()

@@ -17,6 +17,7 @@ import { paiementDansMaCaisse } from '../lib/paiementDeMesPieces'
 import { pourLEspace } from '../lib/espaceVentes'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import { useDerniereLecture } from '../lib/derniereLecture'
+import { useAvantDeQuitter } from '../lib/avantDeQuitter'
 
 // « MA CAISSE » (espace client, ligne 26.6, étape C12a ; conception : HISTORIQUE.md, « LA CAISSE : LA SAISIE DU PRATICIEN ET LA
 // PIÈCE RÉGLÉE PAR LA CAISSE — LA CONCEPTION REPRISE (CAISSE-Q1 ET Q4) », § 5 et 7). L'écran du praticien qui porte la case
@@ -99,6 +100,9 @@ export default function ClientCaisse() {
     return () => { annule = true }
   }, [dossierId, piecesCitees])
   const depotsLus = depots?.dossierId === dossierId && depots.etat === 'lus' ? depots.depots : null
+  // Une ligne du mois tapée et pas encore partie : quitter la page la perdrait, le navigateur demande d'abord (PRAT-Q3 (A)). Rien
+  // n'est stocké ; les lignes repartent vides après l'enregistrement, et la mise en garde tombe avec elles.
+  useAvantDeQuitter(lignesDuMois.some((l) => !ligneVideDuClient(l)))
 
   async function relire() {
     const courante = commencerRelire()
