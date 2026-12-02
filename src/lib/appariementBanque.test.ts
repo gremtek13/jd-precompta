@@ -654,3 +654,22 @@ describe('piecesDuMemeMontant', () => {
     expect(piecesDuMemeMontant(credit, [achat('2025-06-03')], new Set(['2025-06-03']), AUCUNE_FACTURE_SOURCE)).toEqual([])
   })
 })
+
+// UN CENTIME D'ÉCART, LE MÊME POUR TOUS LES MONTANTS (relecture adverse de l'entrée des données, 02/12/2026). Les montants
+// se comparaient en virgule flottante, `|(|a| − |b|)| ≤ 0,01` : selon les deux montants, un centime d'écart passait ou non
+// — 12,34 contre 12,35 oui, 0,09 contre 0,10 ou 100,00 contre 100,01 non (un écart de 0,010000000000005 > 0,01). Sur les
+// 200 000 premiers montants, une paire à un centime sur neuf était écartée, sans autre raison que sa représentation.
+describe('le centime d’écart toléré ne dépend pas du montant', () => {
+  const paires: [number, number][] = [[12.34, 12.35], [0.09, 0.1], [100, 100.01], [1234.56, 1234.57], [0.03, 0.04]]
+  it.each(paires)('une pièce de %s se propose au débit de %s, et la pièce se retrouve au relevé', (a, b) => {
+    const p = piece({ id: 'p', statut: 'validee', montant_ttc: a, date_piece: '2025-06-03' })
+    expect(candidatsPieces(ligne({ montant: -b }), [p], new Set(), AUCUNE_FACTURE_SOURCE)).toEqual([p])
+    expect(piecesMontantIntrouvableEnBanque([p], [ligne({ montant: -b })])).toEqual([])
+  })
+  it('deux centimes d’écart ne se proposent jamais', () => {
+    for (const [a, b] of [[0.08, 0.1], [100, 100.02], [12.33, 12.35]]) {
+      const p = piece({ id: 'p', statut: 'validee', montant_ttc: a, date_piece: '2025-06-03' })
+      expect(candidatsPieces(ligne({ montant: -b }), [p], new Set(), AUCUNE_FACTURE_SOURCE)).toEqual([])
+    }
+  })
+})

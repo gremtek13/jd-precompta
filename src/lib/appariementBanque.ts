@@ -153,6 +153,13 @@ export interface AnalyseAppariements {
   aArbitrer: AppariementDouteux[]
 }
 
+// Deux montants égaux en valeur absolue à un centime près, comptés en CENTIMES ENTIERS (relecture adverse du 02/12/2026) :
+// comparés en virgule flottante (`|(|a| − |b|)| ≤ 0,01`), un centime d'écart passait pour 12,34 contre 12,35 et pas pour
+// 100,00 contre 100,01 (0,010000000000005 > 0,01) — une paire sur neuf, sans autre raison que la représentation des nombres.
+function aUnCentimePres(a: number, b: number): boolean {
+  return Math.abs(Math.round(Math.abs(a) * 100) - Math.round(Math.abs(b) * 100)) <= 1
+}
+
 function jourDe(iso: string): number {
   // Comparaison de dates seules, en UTC : passer par l'heure locale ferait varier l'écart d'un jour
   // selon le fuseau de la machine qui ouvre l'écran.
@@ -189,7 +196,7 @@ function montantCompatible(piece: Piece, ligne: LigneBancaire): boolean {
   if (piece.devise && piece.devise !== DEVISE_PIVOT) {
     return montantPlausiblePourDevise(piece.montant_ttc!, ligne.montant)
   }
-  return Math.abs(Math.abs(piece.montant_ttc!) - Math.abs(ligne.montant)) <= 0.01
+  return aUnCentimePres(piece.montant_ttc!, ligne.montant)
 }
 
 // Le SENS d'une paire : un achat se paie par un débit, une vente s'encaisse par un crédit, un avoir à l'inverse. Exigé
@@ -227,7 +234,7 @@ export function piecesMontantIntrouvableEnBanque(pieces: Piece[], lignes: LigneB
   return pieces.filter((piece) => {
     if (piece.montant_ttc == null) return false
     if (piece.devise && piece.devise !== DEVISE_PIVOT) return false
-    return !lignes.some((ligne) => Math.abs(Math.abs(piece.montant_ttc!) - Math.abs(ligne.montant)) <= 0.01)
+    return !lignes.some((ligne) => aUnCentimePres(piece.montant_ttc!, ligne.montant))
   })
 }
 
@@ -354,7 +361,7 @@ export interface PlanRapprochement {
 }
 
 function montantEgal(a: number | null | undefined, b: number): boolean {
-  return a != null && Math.abs(Math.abs(a) - Math.abs(b)) <= 0.01
+  return a != null && aUnCentimePres(a, b)
 }
 
 // Les pièces libres du même montant qu'un mouvement, à `joursTolerance` près, DANS LES DEUX SENS : le socle commun des
