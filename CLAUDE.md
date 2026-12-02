@@ -299,6 +299,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   MCBR2-Q2 », « TROIS MIGRATIONS EN PRODUCTION (262 À 264) ».
 - **Ce qu'une ligne cite est de son dossier** (CATDOS-Q1 (B), `citations_dans_leur_dossier`, PRÉPARÉE le 02/12/2026, par l'outil) : la
   catégorie, la nature d'un bien, l'échéance de cotisation, la déclaration de TVA, commune ou du dossier ; le cité ne change pas de dossier.
+  Toute clé étrangère entre deux tables d'un dossier est balayée par `citationsEntreDossiers.sql` (réplique seule, depuis le catalogue) ;
+  onze couples de plus et cinq cités fermés par `citations_entre_dossiers` (CATDOS2-Q1, préparée, à appliquer APRÈS la première) → « CATDOS2-Q1 (A) ».
 - **Edge Functions auto-porteuses** : aucun import de `src/` ; une logique partagée est COPIÉE entre des bornes
   `── DÉBUT/FIN …`, gardée par un test qui l'extrait, la transpile et l'exécute contre `src/lib`, jamais l'une contre
   l'autre → « Une Edge Function auto-portée duplique du code ».
