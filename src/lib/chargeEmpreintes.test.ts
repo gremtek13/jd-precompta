@@ -72,7 +72,10 @@ const ATTENDUES = {
   prealables: '2182a3d83f94f272bf65c0a0a6046755a6502a9a3b209a0a75803fdefb584718',
   candidatsPieces: 'd17f190725fcb77be61dafac808fca9fc272f2b5194e1b20c1a401603b3de081',
   planAutomatique: '7848021bda2a831f466150029dd79a722cf5a34507448199ffbdf3de56bd0227',
-  planAutomatiqueAuxBornes: '3be50ab0b345db476dcaf0a25522607f4548c28050f2582f96d0be1b9a5a04d0',
+  // Relevée de nouveau le 02/12/2026 : le centime d'écart se compte en centimes entiers (`aUnCentimePres`), et non plus en
+  // virgule flottante. Seules les pièces fictives aux bornes, aux montants à trois décimales (+0,004, +0,0101, +0,015), en
+  // sont touchées ; l'empreinte de l'année (candidatsPieces, planAutomatique) n'a pas bougé.
+  planAutomatiqueAuxBornes: 'cfc3d30c5a7298dd258578e1bbc44e9893d5602004820e3371b41fcd4bf2a91c',
 }
 
 let a: AnneeDeCharge
