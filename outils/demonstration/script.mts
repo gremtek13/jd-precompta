@@ -45,6 +45,7 @@ import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExpor
 import { CHAMPS_BNC_NON_EXPORTES, numeroterFec, referenceDUnePiece } from '../../src/lib/fec'
 import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
 import { pdfDUneFacture, FOURNISSEURS, PIECES_DE_DECEMBRE } from './fichiers.mts'
+import { FICHIER_DES_BORDEREAUX, lotsDeLExport, pdfDesBordereaux } from './bordereaux.mts'
 import { COMPTE_BANCAIRE, DOSSIER, NOM_DU_DOSSIER, PREFIXE, ecranDeValidation, lireLeDossier, moteurs, type Lu } from './commun.mts'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -646,11 +647,14 @@ mkdirSync(`${ICI}/fichiers`, { recursive: true })
 writeFileSync(`${ICI}/fichiers/releve-2026-12.csv`, fichiersDuReleve.csv)
 writeFileSync(`${ICI}/fichiers/releve-2026-12.ofx`, fichiersDuReleve.ofx)
 for (const p of PIECES_DE_DECEMBRE) writeFileSync(`${ICI}/fichiers/${p.fichier}`, await pdfDUneFacture(p))
-writeFileSync(`${ICI}/fichiers/paiements-assurance-maladie-2026-12.csv`, csvDesPaiements(a26.paiementsAmDeDecembre))
+const exportDesPaiements = csvDesPaiements(a26.paiementsAmDeDecembre)
+writeFileSync(`${ICI}/fichiers/paiements-assurance-maladie-2026-12.csv`, exportDesPaiements)
+// Les bordereaux du facturé, tirés des lignes de l'export (DEMO5, bordereaux.mts) : le facturé de décembre est ce qu'il verse.
+writeFileSync(`${ICI}/fichiers/${FICHIER_DES_BORDEREAUX}`, await pdfDesBordereaux(lotsDeLExport(exportDesPaiements)))
 const manifeste = {
   script: 'demonstration.sql', sha256: empreinte, octets: Buffer.byteLength(texte), gestes: script.filter((l) => l.startsWith('select pg_temp.demo_geste')).length,
   dossier: DOSSIER, graines: [GRAINE_2025, GRAINE_2026],
-  fichiers: Object.fromEntries(['releve-2026-12.csv', 'releve-2026-12.ofx', 'paiements-assurance-maladie-2026-12.csv', ...PIECES_DE_DECEMBRE.map((p) => p.fichier)]
+  fichiers: Object.fromEntries(['releve-2026-12.csv', 'releve-2026-12.ofx', 'paiements-assurance-maladie-2026-12.csv', ...PIECES_DE_DECEMBRE.map((p) => p.fichier), FICHIER_DES_BORDEREAUX]
     .map((f) => [f, createHash('sha256').update(readFileSync(`${ICI}/fichiers/${f}`)).digest('hex')])),
 }
 writeFileSync(`${ICI}/manifeste.json`, `${JSON.stringify(manifeste, null, 2)}\n`)

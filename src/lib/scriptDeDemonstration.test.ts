@@ -52,7 +52,9 @@ describe('le script du dossier de démonstration', () => {
     for (const [nom, empreinte] of Object.entries(manifeste.fichiers)) {
       expect(sha(readFileSync(new URL(`fichiers/${nom}`, ICI))), nom).toBe(empreinte)
     }
-    expect(Object.keys(manifeste.fichiers).filter((f) => f.endsWith('.pdf'))).toHaveLength(6)
+    expect(Object.keys(manifeste.fichiers).filter((f) => /^facture-.*\.pdf$/.test(f))).toHaveLength(6)
+    // Le septième PDF : les bordereaux de télétransmission fictifs (DEMO5, src/lib/fichiersSanteDeLaDemonstration.test.ts).
+    expect(Object.keys(manifeste.fichiers).filter((f) => f.endsWith('.pdf'))).toHaveLength(7)
     const csv = readFileSync(new URL('fichiers/paiements-assurance-maladie-2026-12.csv', ICI), 'utf8').split('\r\n').filter((l) => l !== '')
     expect(csv[0]).toBe('Journée comptable;Régime;Caisse;Part obligatoire;Part complémentaire;Statut')
     for (const l of csv.slice(1)) expect(l).toMatch(/^\d{2}\/\d{2}\/\d{4};\d+;\d+;\d+,\d{2};(\d+,\d{2})?;Payée$/)

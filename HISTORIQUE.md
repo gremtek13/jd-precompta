@@ -57423,3 +57423,15 @@ de sa date — un encaissement de 2026 d'une facture de 2025 est de 2026) ; `aff
 ses validées sous un bouton qui les compte, compte sans les montrer les sources à jour ou validées des autres exercices, et montre
 toujours, de tout exercice, ce que les compteurs annoncent (à écrire, à réécrire, à retirer, ne s'écrit pas) : compteurs, exports
 et gestes inchangés. `demonstration.mjs` le vérifie (0 faute à 1 440, 1 024 et 390 px) ; restent 46 « à jour » en 2026 (DEMO3-Q1).
+
+### 02/12/2026 — DEMO5 : LES FICHIERS « SANTÉ » DE LA DÉMONSTRATION, ET LES BORDEREAUX FICTIFS
+
+(Agent dev ; sans base, sans migration ; `demonstration.sql` inchangé.) L'export des paiements de décembre existait déjà (script.mts,
+graine 20262) mais n'était gardé que par une expression régulière : `src/lib/fichiersSanteDeLaDemonstration.test.ts` le fait lire par
+les modules de la fenêtre de NOE4 (décodage, découpe, en-tête, le réglage de DEROULE.md, `lireLesPaiements`, `refusDeLImport`) — trois
+paiements, 4 331,90 €, rien d'écarté — puis rapproche ses paiements des crédits du relevé de décembre lu en OFX : chacun proposé à son
+crédit et à lui seul, les deux de la CPAM dans le lot, la mutuelle sans référence. Neuf : `bordereaux.mts` tire de cet export deux
+bordereaux de télétransmission FICTIFS (un lot par journée, créé trois jours avant, une ligne par facture), à la forme de
+`src/test/bordereauFictif.ts` (la page réelle du 18/11/2026, rien de deviné) ; BOR1 les lit, BOR2 en rend 4 331,90 € facturés, le
+dû égal au payé ; BOR6 les refuserait au dépôt. Écrits par script.mts à chaque génération, ou seuls par `lancer.mjs bordereaux` ;
+le banc joue l'import (étape 2.3, 0 faute à 1 440, 1 024 et 390 px) et ne dépose plus que les six `facture-*.pdf` en 1.5.

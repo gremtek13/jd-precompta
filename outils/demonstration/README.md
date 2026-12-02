@@ -20,7 +20,9 @@ les factures. Tiré de la répétition (`src/test/repetitionTiree.ts`, graines 2
 3. « Run ». Moins d'une minute. Le message final dit le nombre de pièces, de mouvements, de factures et d'écritures.
    Un refus (adresse non remplacée ou inconnue, dossier déjà là, catégories communes absentes) n'écrit rien.
 4. Le jour de la démonstration : les fichiers de `fichiers/` sur l'ordinateur (relevé de décembre en CSV et en OFX, six
-   factures de fournisseurs en PDF, l'export des paiements de l'assurance maladie de décembre).
+   factures de fournisseurs en PDF, l'export des paiements de l'assurance maladie de décembre, et deux bordereaux de
+   télétransmission fictifs en un PDF, tirés des lignes de cet export par `bordereaux.mts` — DEMO5 —, que
+   `node outils/demonstration/lancer.mjs bordereaux` réécrit seul, sans réplique).
 
 **Le retirer** : onglet « Informations du dossier », carte « Zone dangereuse », « Supprimer ce dossier définitivement ».
 Aucune instruction SQL de suppression n'est fournie, ni nécessaire : la suppression d'un dossier est une des deux sorties
