@@ -57304,3 +57304,14 @@ deux essais repris — M-DF7 de `deuxFacteurs.sql` ne mordait que par le logo pu
 et l'étape 3 de `cabinetNeuf.sql` dit six fonctions de préparées (EXD2, C7, B2) à leur valeur exacte. Inventaire après elle seule 3 642
 `039d906f…`. Restent l'accord du cabinet (NEUF1-migration), le collage, les trois contrôles, la ligne 26 retirée du tableau ; NEUF1-Q1
 ouverte (les deux autres policies des logos, sans clause TO).
+
+### 02/12/2026 — SANTE-Q1 (A) : LE LOT PROBABLEMENT DÉJÀ IMPORTÉ, DIT AVANT LE CLIC
+
+(Agent dev, sur la recommandation.) Choisir de nouveau un bordereau déjà importé offrait l'import comme neuf ; seule la base le
+refusait, à la confirmation (l'empreinte du numéro, que nul rôle de l'API ne lit). `lib/lotsProbablementDejaImportes.ts` (pur,
+gardé par `bordereauDeTeletransmissionSansSortie.test.ts`, aucun numéro lu) rapproche l'envoi des totaux déjà lus : un lot dont
+chaque part retrouve, dans un même import, un total d'UN lot au même jour, organisme et montant ; ou les lots d'un même jour,
+organisme et part dont somme et nombre retrouvent un total — le régime de chaque lot rendu par BOR2 sur le lot seul. Une phrase
+d'attention dans l'aperçu (rôle `note`), le bouton intact, « la base tranchera » ; muet sur un critère qui diffère ; `non_juge`
+sur des totaux lus en partie. Tests du module et de l'écran dans les deux espaces (une mutation qui retire la phrase échoue) ;
+geste `gestes/bordereau-deja-importe` au banc, à 1440 et 390 px, sans faute.

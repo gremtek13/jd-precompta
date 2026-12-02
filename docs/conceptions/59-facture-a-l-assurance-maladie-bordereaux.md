@@ -1031,3 +1031,14 @@ rejouer en production les essais `facturesAssuranceMaladie.sql` et le bloc FM de
 `log_min_duration_statement` et `log_parameter_max_length` en production (§ 14.3 : le numéro du lot arrive en paramètre) ;
 redéployer `extract-piece` puis `receive-email` (ce lot) ; un premier import réel des deux côtés, après lequel seulement
 `DU_CONTRE_PAYE_PREVU` se lève (DU-Q1 (A)).
+
+## 18. SANTE-Q1 (A), le 02/12/2026 : le lot probablement déjà importé, dit avant le clic
+
+Le numéro d'un lot n'est gardé qu'en empreinte, que seule la base lit : avant le clic, l'écran ne peut rien SAVOIR d'un lot déjà
+importé. Il rapproche donc l'envoi des totaux qu'il lit déjà, en centimes entiers et par égalité stricte
+(`lib/lotsProbablementDejaImportes.ts`, pur, sans sortie) : un lot dont chaque part non nulle retrouve, dans un même import, un
+total d'un seul lot au même jour de création, au même organisme (régime et caisse ; la mutuelle « non dite ») et au même montant ;
+ou plusieurs lots d'un même jour, organisme et part dont la somme et le nombre retrouvent un total. Il est dit « probablement déjà
+importé », sous le rang de son bordereau, jamais son numéro : une attention, jamais un refus ni un bouton retiré — la base tranche
+à la confirmation. Un total de plusieurs lots ne se compare pas lot à lot ; sur des totaux lus en partie, rien n'est affirmé
+(`non_juge`, et la fenêtre ne s'ouvre déjà pas).

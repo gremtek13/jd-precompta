@@ -177,6 +177,30 @@ describe('la vue de l’import du facturé n’a aucune sortie', () => {
   })
 })
 
+// LE LOT PROBABLEMENT DÉJÀ IMPORTÉ (SANTE-Q1 (A), lib/lotsProbablementDejaImportes.ts) : il rapproche l'envoi des totaux en base
+// que l'écran lit déjà et ne rend qu'une attention ; il n'a aucune sortie, n'importe que BOR2, la vue du facturé et le format en
+// valeur, et ne touche jamais aux numéros des lots (`pourLAppelDImport` et `.lot` absents du code).
+const DEJA_IMPORTES = 'src/lib/lotsProbablementDejaImportes.ts'
+
+describe('le lot probablement déjà importé n’a aucune sortie, et ne lit aucun numéro de lot', () => {
+  const texte = readFileSync(resolve(process.cwd(), DEJA_IMPORTES), 'utf8')
+  const juger = (t: string) => fautes(t, new Set(['./factureAssuranceMaladie', './factureAssuranceMaladieVue', './format']), new Set())
+
+  it('aucune sortie ; BOR2, la vue du facturé et le format seuls importés en valeur ; aucun numéro de lot', () => {
+    expect(juger(texte)).toEqual([])
+    expect(sansCommentaires(texte)).not.toMatch(/pourLAppelDImport|\.lot\b/)
+  })
+
+  it('trois défauts plantés se voient : un journal, le client de la base, l’horloge ; et la lecture d’un numéro', () => {
+    const debut = '  if (!enBase.complete) return { etat: \'non_juge\' }'
+    expect(texte).toContain(debut)
+    expect(juger(texte.replace(debut, `  console.log(bordereaux)\n${debut}`))).toEqual(['un journal'])
+    expect(juger(`import { supabase } from './supabase'\n${texte}`)).toEqual(['le client de la base', 'l’import de ./supabase'])
+    expect(juger(texte.replace(debut, `  void Date.now()\n${debut}`))).toEqual(['l’horloge'])
+    expect(sansCommentaires(texte.replace(debut, `  void bordereaux[0].lot\n${debut}`))).toMatch(/\.lot\b/)
+  })
+})
+
 // LE DÛ CONTRE LE PAYÉ (BOR5, lib/duContrePaye.ts) : il reçoit les deux côtés tels que l'écran les a lus et rend des agrégats ;
 // pur, il n'a aucune sortie et n'importe rien (les types des quatre tables seuls). Le jour est un paramètre : le calendrier se
 // compte en entiers, sans `Date`.

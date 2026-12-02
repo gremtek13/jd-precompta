@@ -860,6 +860,36 @@ const GESTES = [
       await page.locator('tr', { hasText: 'le 09/11/2026' }).filter({ hasText: '4 403,90 €' }).first().waitFor({ timeout: 10000 })
     },
   },
+  // SANTE-Q1 (A) : le même bordereau choisi une seconde fois. Le faux ne rend que des effets (il ne refuse pas le lot déjà importé,
+  // que la base seule connaît) ; l'écran, lui, dit avant le clic que le lot est « probablement déjà importé », sans rien retirer.
+  {
+    nom: 'gestes/bordereau-deja-importe', chemin: '#/dossiers/d1/banque', ecrit: true,
+    jouer: async (page) => {
+      const choisir = async () => {
+        await page.getByRole('button', { name: 'Importer des bordereaux de télétransmission', exact: true }).click()
+        const fenetre = page.getByRole('dialog', { name: 'Importer des bordereaux de télétransmission' })
+        await fenetre.locator('#facture-am-fichiers').setInputFiles({
+          name: 'bordereau-fictif.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await bordereauFictifEnPdf()),
+        })
+        await fenetre.getByText(/^1 lot créé le 09\/11\/2026/).waitFor({ timeout: 15000 })
+        return fenetre
+      }
+      const premiere = await choisir()
+      if ((await premiere.getByText(/Probablement déjà importé/).count()) > 0) throw new Error('un lot neuf se dit déjà importé')
+      await premiere.getByRole('button', { name: 'Importer 1 lot', exact: true }).click()
+      await doubleClic(premiere.getByRole('button', { name: 'Confirmer l’import', exact: true }))
+      await premiere.waitFor({ state: 'detached', timeout: 10000 })
+      await uneSeuleFois(page, 0, 'rpc importer_factures_assurance_maladie')
+      const seconde = await choisir()
+      await seconde.getByRole('note', { name: 'Lots probablement déjà importés' }).getByText(/Probablement déjà importé : le bordereau 1 de l’envoi/)
+        .waitFor({ timeout: 10000 })
+      // Une attention, jamais un refus : le bouton reste offert, la base tranchera à la confirmation.
+      if (await seconde.getByRole('button', { name: 'Importer 1 lot', exact: true }).isDisabled()) throw new Error('l’attention retire le bouton')
+      // « Annuler » ferme la fenêtre, rien ne part.
+      await seconde.getByRole('button', { name: 'Annuler', exact: true }).click()
+      await seconde.waitFor({ state: 'detached', timeout: 10000 })
+    },
+  },
   {
     nom: 'gestes/client-paiements-assurance-maladie', chemin: '#/ma-banque', ecrit: true, leviers: LEVIERS_DU_PRATICIEN,
     jouer: async (page) => importerDesPaiements(page),
