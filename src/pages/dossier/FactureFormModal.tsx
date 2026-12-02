@@ -61,6 +61,7 @@ import {
   sirenDuSiret, sirenOuvert, siretAEnregistrer, versEntreprise, type ApercuTransmission, type SaisieMentions,
 } from '../../lib/mentionsFacture'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 
 // L'unité, la référence et la nature de la ligne (étape A7b) : ce qu'un article lui apporte, modifiable ; une ligne saisie à
 // la main les choisit. Elles ne partent que derrière `MENTIONS_FIGEES_EXPORTEES`.
@@ -163,6 +164,8 @@ type Props = QuiRedige & {
 // tout modifier librement. "Valider" attribue le numéro définitif (voir lib/factures.ts) et ferme la
 // possibilité de reéditer — geste volontairement séparé d'un simple enregistrement de brouillon.
 export default function FactureFormModal(props: Props) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const commencerRelireContacts = useDerniereLecture()
   const commencerRelireArticles = useDerniereLecture()
   const { dossierId, dossierNom, dossierSiret, dossierAdresse, statutTva, articleExoneration, numeroTvaAttribue, tvaSurDebits, reglageDesVentes, facture, facturesDeLaSerie, modelesDeNumerotation, onClose, onSaved } = props
@@ -1057,8 +1060,8 @@ export default function FactureFormModal(props: Props) {
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(680px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <h2 style={{ marginTop: 0 }}>{facture ? 'Modifier le brouillon' : 'Nouvelle facture'}</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-vente-facture" style={{ width: 'min(680px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+        <h2 id="fenetre-vente-facture" style={{ marginTop: 0 }}>{facture ? 'Modifier le brouillon' : 'Nouvelle facture'}</h2>
         {chargementLignes ? (
           <p className="muted">Chargement…</p>
         ) : lignesIllisibles ? (

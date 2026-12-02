@@ -50,6 +50,33 @@ export function useFocusApresGeste<T extends HTMLElement>(enCours: boolean) {
   return conteneur
 }
 
+/**
+ * LE FOCUS D'UNE FENÊTRE DE LA VENTE (02/12/2026, vu au banc dans un navigateur) : la facture, son aperçu, son avoir, ses
+ * encaissements, l'envoi par e-mail s'ouvraient sans rôle de dialogue, le focus clavier resté sur le bouton DERRIÈRE le voile —
+ * Tab parcourait la page masquée, et un lecteur d'écran n'annonçait rien ; fermées, elles rendaient le focus au document. À
+ * l'ouverture, le focus va au titre de la fenêtre (sauf si un champ l'a déjà pris, `autoFocus`) ; à la fermeture, il revient à
+ * l'élément qui l'avait avant elle, s'il est encore dans la page et que le focus est perdu ou resté dans la fenêtre qui part.
+ * Rien ne se ferme ici : Échap reste sans effet, comme dans toutes les fenêtres de l'application (une question au cabinet).
+ */
+export function useFocusDeLaFenetre<T extends HTMLElement>() {
+  const fenetre = useRef<T | null>(null)
+  useEffect(() => {
+    const doc = fenetre.current?.ownerDocument ?? document
+    const avant = doc.activeElement instanceof HTMLElement && doc.activeElement !== doc.body ? doc.activeElement : null
+    const carte = fenetre.current
+    if (carte && !carte.contains(doc.activeElement)) {
+      const cible = carte.querySelector<HTMLElement>('h1, h2, h3') ?? carte
+      if (cible.tabIndex < 0 && !cible.hasAttribute('tabindex')) cible.setAttribute('tabindex', '-1')
+      cible.focus({ preventScroll: true })
+    }
+    return () => {
+      if (avant === null || !avant.isConnected) return
+      if (focusPerdu(doc) || (carte !== null && carte.contains(doc.activeElement))) avant.focus({ preventScroll: true })
+    }
+  }, [])
+  return fenetre
+}
+
 /** Les conteneurs de fiche qui reçoivent d'abord le focus rendu par un onglet (le panneau de droite, rendu par portail). */
 export const CONTENEUR_DE_FICHE = '[data-focus-apres-geste-conteneur]'
 

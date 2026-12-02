@@ -52,6 +52,7 @@ import {
   type JugementDeLaCaisse,
 } from '../../lib/caisseDesEncaissements'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 
 // QUI REGARDE (espace client, étape P4a) : le cabinet, qui porte les deux droits (`gere_la_banque` en base) ; ou le client
 // « Ventes », avec ou sans « Banque » sur la société affichée. Les mêmes gestes, par les mêmes fonctions (P2 les lui
@@ -504,6 +505,8 @@ const messageDeclaration = (cle: (typeof REFUS_DECLARATION)[number]['cle']) =>
   (REFUS_DECLARATION.find((r) => r.cle === cle) as (typeof REFUS_DECLARATION)[number]).modele
 
 export default function EncaissementsFactureModal(props: Props) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const commencerLireConnexion = useDerniereLecture()
   const commencerLire = useDerniereLecture()
   const { dossierId, facture: factureOuverte, statutTva, onClose, onUpdated, espace, mouvementImpose, contrePassationImposee } = props
@@ -769,8 +772,8 @@ export default function EncaissementsFactureModal(props: Props) {
 
   return (
     <div style={overlayStyle}>
-      <div className="card" style={{ width: 'min(820px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <h2 style={{ marginTop: 0 }}>Encaissements de la facture {facture.numero}</h2>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-vente-encaissements" style={{ width: 'min(820px, 95vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+        <h2 id="fenetre-vente-encaissements" style={{ marginTop: 0 }}>Encaissements de la facture {facture.numero}</h2>
         <p className="muted" style={{ marginTop: -8 }}>
           {facture.tiers_nom}, du {formatDate(facture.date_emission)}, {formatMoney(facture.montant_ttc)}{espace === 'client'
             ? ' TTC. Un encaissement s’enregistre ici, au registre de ta société ; rien ne part vers une plateforme ni vers l’administration.'

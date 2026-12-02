@@ -14,6 +14,7 @@ import { lireLeLogo } from '../../lib/logoDesFacturesLecture'
 import type { LogoLu } from '../../lib/logoDesFactures'
 import { acompteSansLecture, lireLAcompteDeLaFacture } from '../../lib/acompteDeLaFactureLecture'
 import { ceQueLAcompteImprime, type LectureAcompte } from '../../lib/acompteDeLaFactureVue'
+import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 
 // Aperçu imprimable d'une facture validée — pas de génération PDF côté serveur pour l'instant (voir
 // discussion sur la transmission via une plateforme agréée, pas encore branchée) : la boîte de
@@ -44,6 +45,8 @@ import { ceQueLAcompteImprime, type LectureAcompte } from '../../lib/acompteDeLa
 // la lecture de lib/acompteDeLaFactureLecture.ts gardée avec la facture lue. Drapeau baissé, ou sans acompte, rien ne
 // change ; pas encore lue ou illisible, l'écran le dit et l'impression ne s'offre pas.
 export default function FactureApercu({ facture, dossier, onClose }: { facture: FactureEmise; dossier: DossierCii; onClose: () => void }) {
+  // Le focus va à la fenêtre à l'ouverture, et revient au bouton qui l'a ouverte à la fermeture (lib/focusApresGeste.ts).
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>()
   const [lignes, setLignes] = useState<FactureLigne[] | null>(null)
   // Numéro de la facture corrigée, affiché uniquement pour un avoir (voir facture_origine_id) — une
   // requête à part plutôt qu'une jointure : FacturesTab connaît déjà cette info pour ses propres
@@ -143,7 +146,7 @@ export default function FactureApercu({ facture, dossier, onClose }: { facture: 
 
   return (
     <div className="facture-apercu-voile">
-      <div className="card facture-imprimable">
+      <div ref={fenetre} className="card facture-imprimable" role="dialog" aria-modal="true" aria-labelledby="fenetre-vente-apercu">
         <div className="facture-imprimable-actions">
           <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>Fermer</button>
           <button type="button" className="btn btn-primary btn-sm" disabled={impressionRetenue} onClick={() => window.print()}>Imprimer / Enregistrer en PDF</button>
@@ -169,7 +172,7 @@ export default function FactureApercu({ facture, dossier, onClose }: { facture: 
             {figee?.mandat && <div className="muted">{figee.mandat}</div>}
           </div>
           <div style={{ textAlign: 'right' }}>
-            <h2 style={{ margin: 0 }}>{acompteImprime.etat === 'imprime' ? acompteImprime.titre : facture.type === 'avoir' ? 'AVOIR' : 'FACTURE'} {facture.numero}</h2>
+            <h2 id="fenetre-vente-apercu" style={{ margin: 0 }}>{acompteImprime.etat === 'imprime' ? acompteImprime.titre : facture.type === 'avoir' ? 'AVOIR' : 'FACTURE'} {facture.numero}</h2>
             {referenceDOrigine && (
               <div className="muted">En référence à la facture {numeroOrigine ?? '…'}</div>
             )}

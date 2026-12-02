@@ -56800,3 +56800,20 @@ amortissements, estimation, caisse en partie) : deux trous réels de la CA3 ferm
 centimes d'une charge, le hors taxe déduit du TTC), les autres survivantes équivalentes aux bornes. Les gardes de copie
 virent au rouge dans les deux sens ; une mutation d'`extract-piece` hors de ses bornes copiées survit. Aucun test incapable
 d'échouer, aucun défaut de l'application. Restent à jouer : la caisse depuis #5, l'import du relevé, le montant retenu.
+### 02/12/2026 — LE CONTRÔLE DANS UN NAVIGATEUR : LA SAUVEGARDE DU BANC, LES FENÊTRES DE LA VENTE ET LE FOCUS
+
+**LA VISITE DE LA SAUVEGARDE REFUSÉE NE SE JOUAIT PLUS.** `debordements.mjs 1440` rendait 1 faute : `sauvegarde/attestation-refusee`
+expirait. La sauvegarde du cabinet infirmier (d1) du banc portait deux liens perdus (`designations_des_pieces.piece_id` → une pièce de
+d12) : deux lignes du journal des désignations « faites dans d1 avant que la pièce change de dossier », ce que SECU4-Q2 rend
+impossible ; depuis SAUVQ1-R1, une telle sauvegarde ne s'atteste plus, et la phrase attendue ne venait jamais. Les deux lignes passent
+à d12, et `sauvegarde/attestee` attend désormais le texte de l'attestation FAITE, plus le seul repère (qu'une sauvegarde non attestée
+porte aussi). Le faux Supabase reçoit deux leviers : `banc-lecture-refusee` et `banc-lecture-lente` (une liste de tables).
+
+**LES FENÊTRES DE LA VENTE S'OUVRAIENT DERRIÈRE LE FOCUS.** Au clavier, sur « Mes ventes » : « + Nouvelle facture », l'aperçu, l'avoir,
+les encaissements et l'envoi par e-mail s'ouvraient sans rôle de dialogue (vingt autres fenêtres le portent), le focus resté sur le
+bouton derrière le voile — 25 Tab sur 25 dans la page masquée — et leur « Annuler » le rendait au document. `useFocusDeLaFenetre`
+(lib/focusApresGeste.ts) : le focus au titre à l'ouverture (sauf un champ `autoFocus`), rendu au bouton d'ouverture à la fermeture ;
+les cinq cartes portent `role="dialog"`, `aria-modal` et leur titre. Échap ne ferme aucune fenêtre de l'application, et le focus n'y est
+enfermé nulle part : une question au cabinet (FEN-Q1). Éprouvés sans défaut : les écrans du praticien sous une lecture refusée ou
+lente (chacun le dit, sans geste), une recette de caisse à sept chiffres en double clic (une confirmation, une écriture), une facture
+au nom de client de 130 caractères et à 1 234 567,89 € HT à 390 px (rien ne déborde).
