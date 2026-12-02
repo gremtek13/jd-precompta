@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { motifDeLaLecture, scinderLeMotif } from './motifAuClient'
+import { motifDeLaLecture, motifSelonLEspace, scinderLeMotif } from './motifAuClient'
 
 describe('le motif d’un échec dit au praticien (PRAT-Q1, PRAT2)', () => {
   it('la parenthèse finale est le message de la base : hors de la phrase, pour l’infobulle', () => {
@@ -34,5 +34,16 @@ describe('le motif d’un échec dit au praticien (PRAT-Q1, PRAT2)', () => {
 
   it('une parenthèse seule ne laisse pas une phrase vide', () => {
     expect(scinderLeMotif(' (permission denied)')).toEqual({ phrase: ' (permission denied)', technique: null })
+  })
+
+  it('un écran des ventes dit le motif entier au cabinet, la phrase seule au client, le message en infobulle (PRAT3-Q1)', () => {
+    const motif = motifDeLaLecture('Les lignes n’ont pas pu être lues', { message: 'permission denied for table facture_lignes' })
+    expect(motifSelonLEspace('cabinet', motif)).toEqual({
+      texte: 'Les lignes n’ont pas pu être lues (permission denied for table facture_lignes).', infobulle: undefined,
+    })
+    expect(motifSelonLEspace('client', motif)).toEqual({
+      texte: 'Les lignes n’ont pas pu être lues.', infobulle: 'permission denied for table facture_lignes',
+    })
+    expect(motifSelonLEspace('client', 'Les lignes n’ont pas pu être lues')).toEqual({ texte: 'Les lignes n’ont pas pu être lues.', infobulle: undefined })
   })
 })

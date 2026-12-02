@@ -21,6 +21,8 @@ const faux = vi.hoisted(() => ({
   // envoi arrive.
   porteEnvoi: null as Promise<void> | null,
   erreurEnvoi: null as { message: string } | null,
+  // Le refus de la lecture de la charte (PRAT3-Q1), nul : la charte rendue.
+  refusLecture: null as string | null,
   misesAJour: [] as Record<string, unknown>[],
   retraits: [] as string[][],
 }))
@@ -39,7 +41,9 @@ vi.mock('../lib/supabase', () => ({
         select: () => chaine,
         update: (valeur: Record<string, unknown>) => { miseAJour = true; faux.misesAJour.push(valeur); return chaine },
         eq: () => (miseAJour ? Promise.resolve({ error: null }) : chaine),
-        maybeSingle: () => Promise.resolve({ data: faux.cabinet, error: null }),
+        maybeSingle: () => Promise.resolve(faux.refusLecture
+          ? { data: null, error: { message: faux.refusLecture } }
+          : { data: faux.cabinet, error: null }),
       })
       return chaine
     },
@@ -86,7 +90,20 @@ beforeEach(() => {
 })
 
 // Une porte laissée par un test qui échoue ne doit pas faire échouer les suivants.
-afterEach(() => { faux.porteEnvoi = null })
+afterEach(() => { faux.porteEnvoi = null; faux.refusLecture = null })
+
+// LA CHARTE ILLISIBLE (PRAT3-Q1, 02/12/2026) : le message de la base remplaçait la phrase qui dit ce qui n'a pas pu être lu
+// (« permission denied for table cabinets La charte affichée ci-dessus… »). La phrase d'abord, le message entre parenthèses.
+describe('CabinetBrandingPage — la charte illisible', () => {
+  it('dit ce qui n’a pas pu être lu, puis le message de la base entre parenthèses, et n’offre pas d’enregistrer', async () => {
+    faux.refusLecture = 'permission denied for table cabinets'
+    await act(async () => { render(<CabinetBrandingPage />) })
+    expect(await screen.findByText(
+      /^La charte du cabinet n'a pas pu être lue \(permission denied for table cabinets\)\. La charte affichée ci-dessus/,
+    )).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
 
 function retenirLEnvoi(): () => Promise<void> {
   let ouvrir = () => {}

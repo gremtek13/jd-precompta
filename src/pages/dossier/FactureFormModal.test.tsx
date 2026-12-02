@@ -39,6 +39,8 @@ vi.mock('../../lib/mentionsFigees', async (importOriginal) => ({
 const faux = vi.hoisted(() => ({
   // Les lignes d'un brouillon rouvert, rendues par la lecture de `facture_lignes`.
   lignes: [] as Record<string, unknown>[],
+  // Le refus de la lecture de `facture_lignes` (PRAT3-Q1), nul : les lignes rendues.
+  refusLignes: null as string | null,
   appels: [] as { nom: string; args: Record<string, unknown> }[],
   // La promesse du premier appel reste EN ATTENTE : c'est la fenêtre réelle pendant laquelle un
   // second envoi arrive. La résoudre tout de suite supprimerait la fenêtre que le verrou ferme.
@@ -63,7 +65,10 @@ vi.mock('../../lib/supabase', () => ({
         return articles
       }
       if (table !== 'facture_lignes') throw new Error(`Table non attendue dans ce test : ${table}`)
-      const requete = { select: () => requete, eq: () => requete, order: () => Promise.resolve({ data: faux.lignes, error: null }) }
+      const requete = {
+        select: () => requete, eq: () => requete,
+        order: () => Promise.resolve(faux.refusLignes ? { data: null, error: { message: faux.refusLignes } } : { data: faux.lignes, error: null }),
+      }
       return requete
     },
   },
@@ -638,5 +643,38 @@ describe('FactureFormModal — les notes se disent lues par le client qui porte 
     const champ = await screen.findByLabelText(LIBELLE_NOTES_FACTURE)
     expect((champ as HTMLTextAreaElement).value).toBe('Remise promise au téléphone')
     faux.lignes = []
+  })
+})
+
+// LES LIGNES D'UN BROUILLON ILLISIBLES (PRAT3-Q1, 02/12/2026) : le message de la base remplaçait la phrase qui dit ce qui n'a pas
+// pu être lu. Au cabinet, la phrase d'abord, le message entre parenthèses ; au client, la phrase seule, le message en infobulle.
+describe('FactureFormModal — les lignes d’un brouillon illisibles', () => {
+  const brouillon: FactureEmise = {
+    id: 'f1', dossier_id: 'd1', numero: null, statut: 'brouillon', type: 'facture', facture_origine_id: null,
+    date_emission: '2026-09-15', date_echeance: null, tiers_nom: 'Client Fictif', tiers_adresse: null, tiers_siret: null,
+    montant_ht: 100, montant_tva: 20, montant_ttc: 120, mentions_legales: null, notes: null,
+    emetteur_nom: null, emetteur_siret: null, emetteur_adresse: null, superpdp_invoice_id: null, superpdp_dernier_statut: null,
+    tiers_email: null, created_by: null, valide_par: null, created_at: '2026-09-15T08:00:00Z', validated_at: null, source_de_la_vente: false, acompte: false, date_versement_acompte: null, ...MENTIONS_VIDES,
+  }
+  afterEach(() => { faux.refusLignes = null })
+
+  it('au cabinet : la phrase, puis le message de la base entre parenthèses', async () => {
+    faux.refusLignes = 'permission denied for table facture_lignes'
+    monter('redevable', null, { facture: brouillon })
+    expect(await screen.findByText(
+      /^Les lignes de cette facture n'ont pas pu être lues \(permission denied for table facture_lignes\)\. Le formulaire reste fermé/,
+    )).toBeTruthy()
+  })
+
+  it('au client : la phrase seule, le message en infobulle (PRAT-Q1)', async () => {
+    faux.refusLignes = 'permission denied for table facture_lignes'
+    render(
+      <FactureFormModal acompte={SANS_ACOMPTE} modelesDeNumerotation={null} facturesDeLaSerie={[]} reglageDesVentes={NON_BASCULE} espace="client"
+        dossierId="d1" dossierNom="Cabinet de test" dossierSiret={null} dossierAdresse={null} statutTva="redevable" articleExoneration={null}
+        numeroTvaAttribue={false} tvaSurDebits={false} facture={brouillon} onClose={() => {}} onSaved={() => {}} />,
+    )
+    const phrase = await screen.findByText(/^Les lignes de cette facture n'ont pas pu être lues\. Le formulaire reste fermé/)
+    expect(phrase.getAttribute('title')).toBe('permission denied for table facture_lignes')
+    expect(document.body.textContent).not.toContain('permission denied')
   })
 })

@@ -292,10 +292,23 @@ describe('FactureAvoirModal — une lecture refusée ne passe pas pour « rien �
     render(
       <FactureAvoirModal acompte={SANS_ACOMPTE} modelesDeNumerotation={null} facturesDeLaSerie={[]} {...quiCree('cabinet')} dossierId="d1" factureOrigine={factureOrigine} credite={0} reglageDesVentes={NON_BASCULE} onClose={() => {}} onCreated={() => {}} />,
     )
-    expect(await screen.findByText(/JWT expired/)).toBeTruthy()
+    // La phrase d'abord, le message de la base entre parenthèses : il ne la remplace plus (PRAT3-Q1).
+    expect(await screen.findByText(/^Les lignes de la facture d'origine n'ont pas pu être lues \(JWT expired\)\. Un avoir ne peut pas/)).toBeTruthy()
     expect(screen.getByText(/on ne l'a pas lue/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: "Valider l'avoir" })).toBeNull()
     expect(faux.appelsRpc).toHaveLength(0)
+  })
+
+  it('au client, la phrase seule, le message de la base en infobulle (PRAT-Q1, PRAT3-Q1)', async () => {
+    faux.appelsRpc = []
+    faux.lectureLignesRefusee = true
+    render(
+      <FactureAvoirModal acompte={SANS_ACOMPTE} modelesDeNumerotation={null} facturesDeLaSerie={[]} {...quiCree('client')} dossierId="d1" factureOrigine={factureOrigine} credite={0} reglageDesVentes={NON_BASCULE} onClose={() => {}} onCreated={() => {}} />,
+    )
+    const phrase = await screen.findByText(/^Les lignes de la facture d'origine n'ont pas pu être lues\. Un avoir ne peut pas/)
+    expect(phrase.getAttribute('title')).toBe('JWT expired')
+    expect(document.body.textContent).not.toContain('JWT expired')
+    expect(screen.queryByRole('button', { name: "Valider l'avoir" })).toBeNull()
   })
 
   // LE GARDE SYMÉTRIQUE, sans lequel « l'écran refuse de valider » serait satisfait par un écran qui

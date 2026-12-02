@@ -504,11 +504,13 @@ describe('informations du client : on n’écrase jamais ce qu’on n’a pas su
   }
 
   it('REFUSE d’enregistrer et DIT pourquoi quand la lecture a échoué', async () => {
-    faux.lecture = { informations: null, erreur: 'JWT expired' }
+    // Le motif tel que la lecture le compose depuis PRAT3-Q1 : la phrase d'abord, le message de la base entre parenthèses
+    // (informationsDossier.test.ts le garde) ; l'écran le dit en tête, avant ce qu'il empêche.
+    faux.lecture = { informations: null, erreur: "Les informations du dossier n'ont pas pu être lues (JWT expired)." }
     monter()
     await act(async () => {})
 
-    expect(screen.getByText(/JWT expired/)).toBeTruthy()
+    expect(screen.getByText(/^Les informations du dossier n'ont pas pu être lues \(JWT expired\)\. Le formulaire ci-dessus/)).toBeTruthy()
     expect(screen.getByText(/enregistrer maintenant les écraserait/)).toBeTruthy()
 
     const bouton = formulaireInformations().getByRole('button', { name: /^Enregistrer$/ })

@@ -110,7 +110,8 @@ describe('chargerInformationsDossier — « rien à lire » et « pas pu lire »
     // que `messageErreur` existe pour fermer : un `instanceof Error` jetterait la raison.
     faux.lecture = { data: null, error: { message: 'permission denied for table informations_dossier' } }
     const { erreur } = await chargerInformationsDossier('d1')
-    expect(erreur).toContain('permission denied')
+    // La phrase d'abord, le message entre parenthèses : il ne la remplace plus (PRAT3-Q1).
+    expect(erreur).toBe("Les informations du dossier n'ont pas pu être lues (permission denied for table informations_dossier).")
   })
 
   it('retombe sur un repli parlant quand l’erreur ne porte pas de message', async () => {
