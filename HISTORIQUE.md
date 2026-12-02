@@ -57092,3 +57092,18 @@ le motif de la retenue des mentions) et le logo que le stockage refuse dans l'ap
 `FactureApercu` reçoit `espace`, obligatoire) ; au cabinet, rien ne change. Au banc, `vite.config.ts` dit à la page ses drapeaux levés
 (balise `banc-drapeaux`) : `client/ma-banque-du-contre-paye` se joue sous `BANC_DRAPEAUX=DU_CONTRE_PAYE_PREVU`, sinon se dit « non jouée
 (drapeau baissé) », hors du total ; `client-caisse` à 390 et 1 440 px : 0 faute dans les deux services, la visite jouée sous le drapeau.
+### 02/12/2026 — EXPDEMO, SUITE : LA PIECEREF DANS LA PISTE, L'EMPREINTE D'UN FICHIER ABSENT, UNE PIECEREF UNE PIECEDATE
+
+(Agent architecte, sur la recommandation, en autonomie ; DEMO-Q1 (A) tranchée : les pièces restent sans fichier, dit en séance ;
+une copie de `replique_277`, supprimée ; rien en production.) **EXPDEMO-Q3 (A)** : une pièce sans empreinte de la forme d'un SHA-256
+(`sha256DeLaPiece` nul) se dit « Pièce déposée le …, sans empreinte, référence <PieceRef> », tirée par `referenceDUnePiece`, la
+fonction même du FEC ; l'état des écritures libres n'imprime plus le `storage_hash` brut (la même règle) ; la lecture des exemplaires
+lit `date_piece`. **La démonstration** : « demonstration-0000000000NN » n'ayant pas la forme d'une empreinte, la PieceRef retombait
+sur le début de l'identifiant, `de300000` pour toutes — la pièce du 02/08/2026 et son doublon probable (à valider) se confondaient.
+Défaut du JEU, pas de l'application : un dossier réel a des identifiants tirés au hasard et des SHA-256 entiers, et l'export ACD
+écarte déjà deux pièces sous une même référence. `script.mts` pose le SHA-256 d'un texte fixe propre à chaque pièce et à la balance
+reprise, et refuse d'écrire une PieceRef en double ; le fichier de sauvegarde du 16/11 (`empreinteFabriquee`, même défaut) met le
+rang en tête. Script régénéré (640 848 octets, `e45b18f8…`), preuve juste, quatre lignes changées ; 43 empreintes distinctes, aucune
+PieceRef en double ; contrôleur : 0 faute sur les trois FEC et l'export ACD (23 justificatifs, un pour un) ; la 2035, l'écart connu
+d'EXPDEMO-Q2. **Le contrôleur** : dans un journal, une PieceRef ne porte qu'une PieceDate (A47 A-1, I) ; les montants ne se jugent
+pas (une pièce payée en plusieurs règlements) ; deux pièces confondues d'un même jour lui échappent. Défaut planté, mutation mordue.

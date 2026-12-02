@@ -1,7 +1,7 @@
 // Les types du contrôleur indépendant du FEC (controleur.mjs), pour src/lib/controleurDuFec.test.ts.
 export interface LigneControlee {
   numero: number; journal: string; journalLib: string; ecriture: string; date: string; compte: string; compteLib: string
-  pieceRef: string; libelle: string; debit: number; credit: number; champs: string[]
+  pieceRef: string; pieceDate: string; libelle: string; debit: number; credit: number; champs: string[]
 }
 export interface ControleDuFec {
   fautes: string[]; remarques: string[]; lignes: LigneControlee[]; entete: string[]; ecritures: number; vingtDeux: boolean
