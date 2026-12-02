@@ -329,6 +329,16 @@ function ecriture(o: Record<string, unknown> = {}) {
   }
 }
 
+// LE PAIEMENT D'UNE PIÈCE, au relevé, rapproché. En trésorerie, une pièce validée qu'aucun paiement ne règle attend son
+// paiement, et « Générer » n'en écrit rien (DEMO2-Q4, `attendSonPaiement`) : une pièce qu'un test veut voir écrite a le sien.
+function paiement(o: Record<string, unknown> = {}) {
+  return {
+    id: 'l-paiement', dossier_id: 'dossier-de-test', date: '2025-03-12', libelle: 'PRLV FOURNISSEUR', montant: -120,
+    statut: 'rapprochee', piece_id: 'p1', cotisation_id: null, prelevement_personnel: false, source_fichier: null,
+    libelle_brut: null, created_at: '2025-03-13T09:00:00Z', ...o,
+  }
+}
+
 function poser(tables: Partial<Record<string, unknown[]>>) {
   telecharge.fichiers = []
   faux.plafond = null
@@ -368,8 +378,10 @@ function ChoixDeLExercice({ annee }: { annee: ValeurAnnee }) {
   return <button type="button" onClick={() => setAnnee(annee)}>Choisir l’exercice {String(annee)} (test)</button>
 }
 
-function Onglet({ assujettiTva, modeleInitial, annee, valides, autreExercice }: {
+function Onglet({ assujettiTva, modeleInitial, annee, valides, autreExercice, dossierId = 'dossier-de-test' }: {
   assujettiTva: boolean; modeleInitial: ModeleComptable; annee: ValeurAnnee; valides: readonly number[]; autreExercice?: ValeurAnnee
+  // Un autre dossier sous le même onglet monté, comme la page du dossier le fait d'un dossier à l'autre.
+  dossierId?: string
 }) {
   const [modele, setModele] = useState(modeleInitial)
   // La version du dossier lu, comme la page la tient (VERS-Q2) : celle de la ligne en base au montage, puis celle que chaque
@@ -380,7 +392,7 @@ function Onglet({ assujettiTva, modeleInitial, annee, valides, autreExercice }: 
     <ContexteDossier annee={annee} valides={valides}>
       {autreExercice !== undefined && <ChoixDeLExercice annee={autreExercice} />}
       <EcrituresTab periodiciteTva="trimestrielle"
-        dossierId="dossier-de-test" dossierNom="Dossier de test" dossierSiret="12345678901234" assujettiTva={assujettiTva}
+        dossierId={dossierId} dossierNom="Dossier de test" dossierSiret="12345678901234" assujettiTva={assujettiTva}
         modele={modele}
         ventesParLesFactures={false}
         onModeleUpdated={(m) => {
@@ -538,20 +550,29 @@ describe('EcrituresTab — l’écriture d’acquisition d’un bien', () => {
   const facture = (o: Record<string, unknown> = {}) => piece({ montant_ht: 100, montant_tva: 20, montant_ttc: 120, ...o })
 
   it('génère l’acquisition sur le compte du bien et sa TVA en 445620, pas la charge de sa catégorie', async () => {
-    poser({ pieces: [facture()], immobilisations: [BIEN], natures_immobilisation: [NATURE] })
+    poser({ pieces: [facture()], immobilisations: [BIEN], natures_immobilisation: [NATURE], lignes_bancaires: [paiement()] })
     monter(true)
     const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
     await act(async () => { bouton.click() })
-    expect(faux.insertions[0].lignes.map((l) => [l.compte, l.montant])).toEqual([['218300', 100], ['445620', 20]])
+    expect(faux.insertions[0].lignes.map((l) => [l.compte, l.montant])).toEqual([['218300', 100], ['445620', 20], ['512000', 120]])
+  })
+
+  // Le bien qu'aucun paiement ne règle attend le sien, comme toute pièce (DEMO2-Q4) : son acquisition seule ne s'équilibrerait pas.
+  it('n’écrit pas l’acquisition d’un bien que rien ne paie encore, et le dit avant le clic', async () => {
+    poser({ pieces: [facture()], immobilisations: [BIEN], natures_immobilisation: [NATURE] })
+    monter(true)
+    await screen.findByText(/1 pièce validée attend son paiement : rien ne s’écrit pour elle/)
+    expect(screen.getByRole('button', { name: /Générer les écritures manquantes/ }).hasAttribute('disabled')).toBe(true)
+    expect(faux.insertions).toHaveLength(0)
   })
 
   it('génère l’acquisition d’un bien sans catégorie, et ne le compte pas parmi les pièces sans catégorie', async () => {
-    poser({ pieces: [facture({ categorie_id: null })], immobilisations: [BIEN], natures_immobilisation: [NATURE] })
+    poser({ pieces: [facture({ categorie_id: null })], immobilisations: [BIEN], natures_immobilisation: [NATURE], lignes_bancaires: [paiement()] })
     monter(true)
     const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
     expect(screen.queryByText('Pièces validées sans catégorie')).toBeNull()
     await act(async () => { bouton.click() })
-    expect(faux.insertions[0].lignes.map((l) => l.compte)).toEqual(['218300', '445620'])
+    expect(faux.insertions[0].lignes.map((l) => l.compte)).toEqual(['218300', '445620', '512000'])
   })
 
   // Sa catégorie ne décide de rien : la facture d'un bien s'écrit sur le compte de sa nature. Réclamer un compte
@@ -560,7 +581,7 @@ describe('EcrituresTab — l’écriture d’acquisition d’un bien', () => {
     const sansCompte = { ...CATEGORIE_ACHATS, id: 'cat-sans-compte', code: 'divers', libelle: 'À classer', compte_comptable: null }
     poser({
       pieces: [facture({ categorie_id: 'cat-sans-compte' })], categories: [CATEGORIE_ACHATS, sansCompte],
-      immobilisations: [BIEN], natures_immobilisation: [NATURE],
+      immobilisations: [BIEN], natures_immobilisation: [NATURE], lignes_bancaires: [paiement()],
     })
     monter(true)
     await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
@@ -657,11 +678,12 @@ describe('EcrituresTab — l’écriture d’acquisition d’un bien', () => {
     poser({
       pieces: [facture({ date_piece: '2026-01-01' })], immobilisations: [{ ...BIEN, date_acquisition: '2026-01-01' }],
       natures_immobilisation: [NATURE], a_nouveaux: OUVERTURE,
+      lignes_bancaires: [paiement({ date: '2026-01-05', created_at: '2026-01-06T09:00:00Z' })],
     })
     monter(true, TRESORERIE, 2026)
     const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
     await act(async () => { bouton.click() })
-    expect(faux.insertions[0].lignes.map((l) => [l.compte, l.montant])).toEqual([['218300', 100], ['445620', 20]])
+    expect(faux.insertions[0].lignes.map((l) => [l.compte, l.montant])).toEqual([['218300', 100], ['445620', 20], ['512000', 120]])
   })
 
   it('voit l’écriture d’un bien repris, et la retire en entier en disant que la balance reprise le porte', async () => {
@@ -703,7 +725,7 @@ describe('EcrituresTab — l’écriture d’acquisition d’un bien', () => {
   it('suspend la génération d’un bien quand l’ouverture est lue en partie, et dit pourquoi', async () => {
     poser({
       pieces: [facture()], immobilisations: [{ ...BIEN, date_acquisition: '2026-02-01' }], natures_immobilisation: [NATURE],
-      a_nouveaux: OUVERTURE,
+      a_nouveaux: OUVERTURE, lignes_bancaires: [paiement()],
     })
     faux.muetParTable = { a_nouveaux: 1 }
     monter(true)
@@ -1019,7 +1041,7 @@ describe('EcrituresTab — une lecture partielle ne commande pas la génération
     // par un bouton qui ne génère JAMAIS.
     poser({
       pieces: [piece({ id: 'p1' }), piece({ id: 'p2', tiers: 'SECOND FOURNISSEUR' })],
-      ecritures_brouillon: [ecriture({ id: 'e1', piece_id: 'p1' })],
+      ecritures_brouillon: [ecriture({ id: 'e1', piece_id: 'p1' })], lignes_bancaires: [paiement({ piece_id: 'p2' })],
     })
     monter()
 
@@ -1078,7 +1100,7 @@ describe('EcrituresTab — une lecture partielle ne commande pas la génération
   it("trois clics rapprochés ne génèrent qu'une fois", async () => {
     // Trois et non deux : un verrou posé DANS le `try` serait relâché par le `finally` du deuxième
     // clic, refusé, et laisserait passer le troisième.
-    poser({ pieces: [piece({ id: 'p1' })], ecritures_brouillon: [] })
+    poser({ pieces: [piece({ id: 'p1' })], ecritures_brouillon: [], lignes_bancaires: [paiement()] })
     monter()
 
     const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
@@ -1090,7 +1112,7 @@ describe('EcrituresTab — une lecture partielle ne commande pas la génération
   it('reste fermée pendant la relecture qui suit une génération', async () => {
     // Relâché avant la relecture, le bouton redevenait cliquable sur un `enAttente` qui portait
     // encore la pièce qu'on venait de comptabiliser : un clic à ce moment la générait une seconde fois.
-    poser({ pieces: [piece({ id: 'p1' })], ecritures_brouillon: [] })
+    poser({ pieces: [piece({ id: 'p1' })], ecritures_brouillon: [], lignes_bancaires: [paiement()] })
     faux.retenirApresInsertion = true
     monter()
 
@@ -1106,6 +1128,84 @@ describe('EcrituresTab — une lecture partielle ne commande pas la génération
     await act(async () => { faux.relacher?.() })
     faux.retenue = null
     expect(faux.insertions).toHaveLength(1)
+  })
+})
+
+// UNE PIÈCE QU'AUCUN PAIEMENT NE RÈGLE ATTEND SON PAIEMENT, EN TRÉSORERIE (DEMO2-Q4 (A)) : « Générer » écrivait sa charge
+// seule, déséquilibrée, que la validation refusait. Elle ne s'écrit plus avant son paiement ; l'écran la compte AVANT le clic,
+// le bouton ne la compte pas, et le bilan du geste la redit. Le calcul est gardé dans lib/ecritures.test.ts ; ici, le câblage.
+describe('EcrituresTab — une pièce sans paiement attend son paiement', () => {
+  it('la dit avant le clic, ne la compte pas au bouton, et le bilan du geste la redit', async () => {
+    poser({
+      pieces: [piece({ id: 'p1' }), piece({ id: 'p2', tiers: 'PAS ENCORE PAYÉE', montant_ttc: 75 })],
+      lignes_bancaires: [paiement()],
+    })
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    expect(screen.getByText('1 pièce validée attend son paiement : rien ne s’écrit pour elle. Son écriture viendra à la '
+      + 'génération qui suivra son paiement, rapproché dans Banque ou réglé par la caisse.')).toBeDefined()
+    expect(screen.queryByRole('status')).toBeNull()
+    await act(async () => { bouton.click() })
+    // Seule la pièce payée s'écrit, charge et banque : une écriture équilibrée.
+    expect(faux.insertions).toHaveLength(1)
+    expect(faux.insertions[0].lignes.map((l) => [l.piece_id, l.compte, l.sens, l.montant]))
+      .toEqual([['p1', '606100', 'debit', 120], ['p1', '512000', 'credit', 120]])
+    const bilan = await screen.findByRole('status')
+    expect(bilan.textContent).toBe('2 lignes d’écriture générées pour 1 pièce. 1 pièce validée attend son paiement : rien ne '
+      + 's’écrit pour elle. Son écriture viendra à la génération qui suivra son paiement, rapproché dans Banque ou réglé par la caisse.')
+    // Après la relecture, rien ne reste à générer, et la pièce attend toujours, dite avant le prochain clic.
+    expect(screen.getByRole('button', { name: /Générer les écritures manquantes/ }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getAllByText(/1 pièce validée attend son paiement/)).toHaveLength(2)
+  })
+
+  it('le bilan d’un geste qui écrit tout ne dit rien de plus', async () => {
+    poser({ pieces: [piece({ id: 'p1' })], lignes_bancaires: [paiement()] })
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    expect(screen.queryByText(/attend son paiement|attendent leur paiement/)).toBeNull()
+    await act(async () => { bouton.click() })
+    expect((await screen.findByRole('status')).textContent).toBe('2 lignes d’écriture générées pour 1 pièce.')
+  })
+
+  // L'onglet reste monté d'un dossier à l'autre : le bilan est celui du dossier du geste, et ne se dit pas sous un autre.
+  it('le bilan ne se dit que sous le dossier du geste', async () => {
+    poser({ pieces: [piece({ id: 'p1' })], lignes_bancaires: [paiement()] })
+    const vue = render(<Onglet assujettiTva={false} modeleInitial={TRESORERIE} annee={2025} valides={[]} />)
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    await act(async () => { bouton.click() })
+    await screen.findByRole('status')
+    vue.rerender(<Onglet assujettiTva={false} modeleInitial={TRESORERIE} annee={2025} valides={[]} dossierId="autre-dossier" />)
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+  })
+
+  // Sur un brouillon lu en partie, une pièce déjà écrite paraîtrait sans écriture : la phrase se tait, comme le compte.
+  it('se tait sur un brouillon lu en partie', async () => {
+    poser({
+      pieces: [piece({ id: 'p1' }), piece({ id: 'p2', tiers: 'SECOND FOURNISSEUR' })],
+      lignes_bancaires: [paiement()],
+      ecritures_brouillon: [
+        ecriture({ id: 'e1', piece_id: 'p1', date: '2025-03-12' }),
+        ecriture({ id: 'e1b', piece_id: 'p1', date: '2025-03-12', compte: '512000', sens: 'credit', ligne_bancaire_id: 'l-paiement' }),
+        // L'écriture d'hier de p2, sa charge seule : la relecture se tait sur elle.
+        ecriture({ id: 'e2', piece_id: 'p2', libelle: 'SECOND FOURNISSEUR' }),
+      ],
+    })
+    faux.muetParTable = { ecritures_brouillon: 2 }
+    monter()
+    await screen.findByText(/La génération est suspendue/)
+    expect(screen.queryByText(/attend son paiement|attendent leur paiement/)).toBeNull()
+  })
+
+  // En engagement, la facture s'écrit à sa date face au fournisseur, équilibrée sans paiement : rien n'attend.
+  it('en engagement, la pièce sans paiement s’écrit, et rien ne se dit', async () => {
+    poser({ pieces: [piece({ id: 'p1' })] })
+    monter(false, ENGAGEMENT)
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    expect(screen.queryByText(/attend son paiement|attendent leur paiement/)).toBeNull()
+    await act(async () => { bouton.click() })
+    const lignes = faux.insertions[0].lignes
+    expect(lignes.reduce((t, l) => t + (l.sens === 'debit' ? 1 : -1) * Math.round(Number(l.montant) * 100), 0)).toBe(0)
+    expect((await screen.findByRole('status')).textContent).toBe(`${lignes.length} lignes d’écriture générées pour 1 pièce.`)
   })
 })
 
@@ -1172,7 +1272,7 @@ describe('EcrituresTab — les à-nouveaux ouvrent les exports de leur exercice'
   it('refuse les deux exports quand l’ouverture n’a été lue qu’à moitié, sans suspendre la génération', async () => {
     // Une pièce validée attend son écriture : la génération n'a aucune raison de s'arrêter pour une
     // ouverture illisible, qu'elle ne lit pas.
-    poser({ pieces: [piece()], a_nouveaux: OUVERTURE })
+    poser({ pieces: [piece()], a_nouveaux: OUVERTURE, lignes_bancaires: [paiement()] })
     faux.muetParTable = { a_nouveaux: 1 }
     monter()
 
@@ -1291,7 +1391,10 @@ describe('EcrituresTab — les soldes reportés ouvrent l’exercice qui suit un
   })
 
   it('refuse les deux exports quand les soldes reportés n’ont été lus qu’à moitié, sans suspendre la génération', async () => {
-    poser({ pieces: [piece({ id: 'p2', date_piece: '2026-02-10' })], soldes_reportes: REPORT })
+    poser({
+      pieces: [piece({ id: 'p2', date_piece: '2026-02-10' })], soldes_reportes: REPORT,
+      lignes_bancaires: [paiement({ piece_id: 'p2', date: '2026-02-12', created_at: '2026-02-13T09:00:00Z' })],
+    })
     faux.muetParTable = { soldes_reportes: 1 }
     monter(false, TRESORERIE, 2026, [2025])
 
@@ -1312,19 +1415,19 @@ describe('EcrituresTab — le statut TVA du dossier décide de la ventilation', 
   const pieceAvecTva = () => piece({ id: 'p1', montant_ht: 100, montant_tva: 20, montant_ttc: 120 })
 
   it('un dossier exonéré génère la charge TTC sur une seule ligne, sans 445660', async () => {
-    poser({ pieces: [pieceAvecTva()], ecritures_brouillon: [] })
+    poser({ pieces: [pieceAvecTva()], ecritures_brouillon: [], lignes_bancaires: [paiement()] })
     monter(false)
     const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
     await act(async () => { bouton.click() })
-    expect(faux.insertions[0].lignes.map((l) => [l.compte, l.montant])).toEqual([['606100', 120]])
+    expect(faux.insertions[0].lignes.map((l) => [l.compte, l.montant])).toEqual([['606100', 120], ['512000', 120]])
   })
 
   it('un dossier assujetti ventile la TVA en 445660', async () => {
-    poser({ pieces: [pieceAvecTva()], ecritures_brouillon: [] })
+    poser({ pieces: [pieceAvecTva()], ecritures_brouillon: [], lignes_bancaires: [paiement()] })
     monter(true)
     const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
     await act(async () => { bouton.click() })
-    expect(faux.insertions[0].lignes.map((l) => [l.compte, l.montant])).toEqual([['606100', 100], ['445660', 20]])
+    expect(faux.insertions[0].lignes.map((l) => [l.compte, l.montant])).toEqual([['606100', 100], ['445660', 20], ['512000', 120]])
   })
 
   it('sur un dossier exonéré, une TVA encore ventilée est « à régénérer », et la régénération la retire', async () => {
@@ -1449,13 +1552,18 @@ describe('EcrituresTab — les gestes sur un exercice validé', () => {
 
   it('n’écrit rien d’une pièce entièrement figée, et le dit', async () => {
     const tardive = piece({ id: 'p-tard', date_piece: '2025-06-10', montant_ttc: 80, tiers: 'FACTURE EN RETARD' })
-    poser({ pieces: [tardive, piece({ id: 'p-ouv', date_piece: '2026-03-10', montant_ttc: 50, tiers: 'OUVERTE' })] })
+    poser({
+      pieces: [tardive, piece({ id: 'p-ouv', date_piece: '2026-03-10', montant_ttc: 50, tiers: 'OUVERTE' })],
+      lignes_bancaires: [mouvement({ id: 'l-ouv', date: '2026-03-12', montant: -50, piece_id: 'p-ouv', created_at: '2026-03-13T09:00:00Z' })],
+    })
     monter(false, TRESORERIE, 2026, [2025])
     const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
     expect(screen.getByText(/Rien pour l’instant : ce qui reste à payer s’écrira à la date de son paiement/)).toBeDefined()
     expect(screen.getByText('FACTURE EN RETARD')).toBeDefined()
+    // La pièce figée sans paiement se dit ici, une fois : elle n'est pas comptée parmi celles qui attendent leur paiement.
+    expect(screen.queryByText(/attendent? (son|leur) paiement/)).toBeNull()
     await act(async () => { bouton.click() })
-    expect(faux.insertions[0].lignes.map((l) => l.piece_id)).toEqual(['p-ouv'])
+    expect(new Set(faux.insertions[0].lignes.map((l) => l.piece_id))).toEqual(new Set(['p-ouv']))
   })
 
   // Une note de frais compte à sa date, et une pièce payée dans l'exercice validé y reste : ni l'une ni l'autre ne
@@ -1861,7 +1969,7 @@ describe('EcrituresTab — le modèle comptable', () => {
   it('le changement de modèle suspend la génération', async () => {
     // Générer pendant que le modèle change écrirait des écritures d'un modèle sous l'étiquette de
     // l'autre — celles que le déclencheur de la base refuse justement de laisser se mélanger.
-    poser({ pieces: [piece()], ecritures_brouillon: [] })
+    poser({ pieces: [piece()], ecritures_brouillon: [], lignes_bancaires: [paiement()] })
     monter()
     const engagement = await screen.findByRole('button', { name: 'Engagement (BIC, IS)' })
     const generer = screen.getByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
@@ -1871,7 +1979,7 @@ describe('EcrituresTab — le modèle comptable', () => {
   })
 
   it('la génération suspend le changement de modèle', async () => {
-    poser({ pieces: [piece()], ecritures_brouillon: [] })
+    poser({ pieces: [piece()], ecritures_brouillon: [], lignes_bancaires: [paiement()] })
     monter()
     const engagement = await screen.findByRole('button', { name: 'Engagement (BIC, IS)' })
     const generer = screen.getByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
@@ -3504,11 +3612,11 @@ describe('EcrituresTab — sous le plan du dossier', () => {
   const DECALE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: PLAN_DECALE.associe, plan: PLAN_DECALE, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_DECALES }
 
   it('génère l’acquisition d’un bien avec la TVA du plan', async () => {
-    poser({ pieces: [facture()], immobilisations: [BIEN], natures_immobilisation: [NATURE] })
+    poser({ pieces: [facture()], immobilisations: [BIEN], natures_immobilisation: [NATURE], lignes_bancaires: [paiement()] })
     monter(true, DECALE)
     const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
     await act(async () => { bouton.click() })
-    expect(faux.insertions[0].lignes.map((l) => [l.compte, l.montant])).toEqual([['218300', 100], ['445621', 20]])
+    expect(faux.insertions[0].lignes.map((l) => [l.compte, l.montant])).toEqual([['218300', 100], ['445621', 20], [PLAN_DECALE.banque, 120]])
   })
 
   it('lit le brouillon composé au plan comme à jour, et sa TVA dans les totaux', async () => {

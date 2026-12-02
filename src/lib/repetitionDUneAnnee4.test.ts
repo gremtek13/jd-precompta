@@ -46,6 +46,8 @@ import { arrondirPourFormulaire, valeursDesCases } from './cases2035'
 import { AUCUNE_SAISIE_2035 } from './saisies2035'
 import { mouvementsDeCloture, ouvertureDeLExercice, soldesAReporter } from './reportDesSoldes'
 import { calculerBalance, ecrituresAGenerer, piecesAComptabiliser } from './ecritures'
+import { concordance2035 } from './concordance2035'
+import { mouvementsClassesParEncaissements } from './ecrituresVentesFactureesEcran'
 import { CHAMPS_BNC_NON_EXPORTES, numeroterFec } from './fec'
 import { defautsDeNumerotation } from './validationExercice'
 import { OPERATIONS_DE_CAISSE_ABSENTES } from './controlesDeLaCaisse'
@@ -774,30 +776,45 @@ describe.each(GRAINES)('la frontière de l’exercice, sur l’année tirée (gr
   })
 
   // 2025 qu'on voudrait valider AVANT l'import du relevé de janvier : la carte et le chèque n'ont pas encore de paiement. La
-  // 2035 les compte à leur date de facture, et le DIT (« sans paiement connu ») ; leur écriture de 2025 n'a pas de contrepartie
-  // (elle attend son paiement), et la numérotation de la validation la refuse, déséquilibrée — la validation est retenue
-  // jusqu'à l'import (`POINTS_DE_LA_CHECKLIST_ECARTES['montant-suspect']`). Sans cette retenue, la pièce se figerait, ne se
-  // proposerait plus au débit de janvier (`piecesFigeesHorsRapprochement`), et une règle l'affecterait en 2026 : la dépense
-  // compterait deux fois. Le chemin est fermé, et ce test garde la porte.
-  it('validé avant l’import de janvier : la pièce se dit « sans paiement connu », et la validation est retenue', () => {
-    const { d2025SansJanvier, carte, cheque, composition: k } = f()
-    expect(d2025SansJanvier.sansPaiementConnu.map((x) => x.piece.id).sort()).toEqual([carte.id, cheque.id].sort())
+  // 2035 les compte à leur date de facture, et le DIT (« sans paiement connu », sans AUCUN paiement) ; « Générer » n'en écrit
+  // rien (DEMO2-Q4 (A), `attendSonPaiement`) — il écrivait hier leur charge seule, déséquilibrée — et la validation est retenue
+  // jusqu'à l'import : par le préalable `pieces-en-attente-de-paiement` (prealablesValidation.test.ts) et par la concordance,
+  // dont l'écart dit « pièce qui attend son paiement ». Sans cette retenue, la pièce se figerait, ne se proposerait plus au
+  // débit de janvier (`piecesFigeesHorsRapprochement`), et une règle l'affecterait en 2026 : la dépense compterait deux fois.
+  // Le chemin est fermé à l'écran — la base ne lit pas une pièce sans écriture (GEN-Q1) —, et ce test garde la porte.
+  it('validé avant l’import de janvier : la pièce se dit « sans paiement connu », rien ne s’écrit d’elle, et la validation est retenue', () => {
+    const { d2025SansJanvier, carte, cheque, rejete, lignes2025, pieces, annee: a, composition: k } = f()
+    expect(d2025SansJanvier.sansPaiementConnu.map((x) => `${x.piece.id} ${x.aucunPaiement}`).sort())
+      .toEqual([`${carte.id} true`, `${cheque.id} true`].sort())
     expect(centimesDe(d2025SansJanvier, carte.id)).toBe(c(carte.montant_ttc!))
-    const generation = ecrituresAGenerer(D, piecesAComptabiliser([carte, cheque], CATEGORIES, new Map(), AUCUNE_FACTURE_SOURCE), [],
-      false, new Map(), MODELE, null, banquesDuDossier({ etat: 'sans_objet' }, PLAN))
+    // « Générer » avant l'import : la carte et le chèque attendent leur paiement ; le prélèvement du 29/12, payé, s'écrit.
+    const releve2025 = [...k.lignes, ...lignes2025]
+    const generation = ecrituresAGenerer(D, piecesAComptabiliser([carte, cheque, rejete], CATEGORIES, new Map(), AUCUNE_FACTURE_SOURCE), [],
+      false, paiementsDesPieces(releve2025, [], [], k.entrees.paiementsDeLaCaisse), MODELE, null, banquesDuDossier({ etat: 'sans_objet' }, PLAN))
+    expect(generation.enAttenteDePaiement.map((p) => p.id).sort()).toEqual([carte.id, cheque.id].sort())
+    expect(new Set(generation.lignes.map((l) => l.piece_id))).toEqual(new Set([rejete.id]))
     let e = 0
     const brouillon: EcritureBrouillon[] = generation.lignes.map((l) => ({
-      ...k.brouillon[0], ...l, id: ID_AJOUTE(60 + e++), ligne_bancaire_id: null, cotisation_id: null, operation_caisse_id: null,
+      ...k.brouillon[0], ligne_bancaire_id: null, cotisation_id: null, operation_caisse_id: null, ...l, id: ID_AJOUTE(60 + e++),
     }))
-    const numerotation = numeroterFec(brouillon, [carte, cheque], CATEGORIES, [], MODELE, [], [], OPERATIONS_DE_CAISSE_ABSENTES,
+    const numerotation = numeroterFec(brouillon, [carte, cheque, rejete], CATEGORIES, [], MODELE, lignes2025, [], OPERATIONS_DE_CAISSE_ABSENTES,
       CHAMPS_BNC_NON_EXPORTES, ECRITURES_LIBRES_ABSENTES)
-    const desequilibres = defautsDeNumerotation(numerotation).filter((x) => x.type === 'desequilibre')
-    expect(desequilibres.length).toBe(2)
+    expect(defautsDeNumerotation(numerotation).filter((x) => x.type === 'desequilibre')).toEqual([])
+    // La concordance de 2025 : la 2035 les compte, aucune écriture ne les porte — deux écarts, qui disent pourquoi.
+    const concordance = concordance2035(d2025SansJanvier, [...k.brouillon, ...brouillon], {
+      piecesValidees: new Set(pieces.map((p) => p.id)), piecesImmobilisees: new Set(a.immobilisations.map((i) => i.piece_id ?? '')),
+      mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(releve2025),
+    }, null)
+    expect(concordance.concorde).toBe(false)
+    expect(concordance.ecarts.map((x) => `${x.source?.type} ${x.source && 'id' in x.source ? x.source.id : '—'} ${x.motif}`).sort())
+      .toEqual([`piece ${carte.id} piece_sans_paiement`, `piece ${cheque.id} piece_sans_paiement`].sort())
+    expect(k.concordance.concorde).toBe(true)
     // Le relevé de janvier importé et rapproché : les mêmes pièces s'écrivent en 2026, à leur paiement, équilibrées.
     const paiements = paiementsDesPieces(f().lignes2026, [], [], [])
     const apres = ecrituresAGenerer(D, piecesAComptabiliser([carte, cheque], CATEGORIES, new Map(), AUCUNE_FACTURE_SOURCE), [],
       false, paiements, MODELE, null, banquesDuDossier({ etat: 'sans_objet' }, PLAN))
     expect(new Set(apres.lignes.map((l) => l.date.slice(0, 4)))).toEqual(new Set([String(ANNEE + 1)]))
+    expect(apres.enAttenteDePaiement).toEqual([])
     const solde = apres.lignes.reduce((t, l) => t + (l.sens === 'debit' ? 1 : -1) * c(l.montant), 0)
     expect(solde).toBe(0)
   })

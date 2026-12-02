@@ -57481,3 +57481,20 @@ deux replis reviennent à chaque changement d'exercice. La règle et ses mots vi
 de la piste d'audit exportent les sources repliées) ; les états à geste restent montrés de tout exercice. Les tests de l'onglet
 déplient les à jour avant de lire leur ligne (une source écrite se replie à la relecture). `demonstration.mjs` vérifie en 1.7
 qu'aucune ligne « à jour » ne paraît et que le bouton est là : 24 étapes, 0 faute à 1 440 px (46 sources à jour de 2026 repliées).
+### 02/12/2026 — DEMO2-Q4 (A) : « GÉNÉRER » N'ÉCRIT PLUS UNE PIÈCE QU'AUCUN PAIEMENT NE RÈGLE
+
+(Agent architecte, sans outil Supabase ni migration.) En trésorerie, « Générer les écritures manquantes » écrivait, pour une pièce
+validée qu'aucun paiement ne règle (ni le relevé, ni un virement groupé ou mixte, ni la caisse), sa charge seule à la date de sa
+facture : déséquilibrée au brouillon et au FEC, que seule la numérotation de la validation refusait. `attendSonPaiement`
+(lib/ecritures.ts) l'écarte dans `enAttenteDePaiement`, comptée sous le bouton (tue sur une lecture partielle) et dans le bilan du
+geste (`role="status"`, gardé avec son dossier) ; payée, la génération suivante l'écrit entière. N'attendent pas : la note de frais
+face à l'exploitant, la pièce citée d'une reprise, l'engagement ; une pièce payée en partie s'écrit comme hier (GEN-Q2). La
+validation la retient (`pieces-en-attente-de-paiement`, bloquant, Banque), la concordance la dit (`piece_sans_paiement` ; écrite
+dans un autre exercice, c'est cette écriture qui se dit). Rejoués : la répétition (« validé avant l'import de janvier » : rien
+d'écrit, validation retenue), le FEC fictif (gardé : aucune pièce n'y attend), la sauvegarde de démonstration (la pièce de juillet
+sans écriture, « sans-contrepartie » éteint, 490 lignes) ; `demonstration.sql` inchangé (ses « Générer » n'écrivent que des pièces
+payées ou des notes de frais), DEROULE.md § 1.7 récrit. Banc de charge : douze empreintes relevées de nouveau (ses 100 pièces non
+payées) ; le générateur d'hier rétabli, toutes reviennent à l'octet. La suite entière a trouvé trois écrans d'essai qui généraient
+une pièce sans paiement (exemplaires, Clôture, virement mixte lu en partie) : ils la paient. Vingt et une mutations mordent. Décrits
+sans élargir : « Régénérer », l'annulation d'un rapprochement et l'insertion directe écrivent encore la charge seule, et la base ne
+retient pas une pièce sans écriture. Questions GEN-Q1 à Q5.

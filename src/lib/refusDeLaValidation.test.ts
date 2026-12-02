@@ -194,6 +194,9 @@ const ECRAN_SEUL: Readonly<Record<string, string>> = {
   'reglements-groupes-incoherents': 'La base ne recompose pas les écritures du relevé.',
   'pieces-payees-en-trop': 'Les paiements des pièces se calculent dans l’application.',
   'pieces-payees-en-partie': 'Les paiements des pièces se calculent dans l’application.',
+  // DEMO2-Q4 : hier la charge seule d'une pièce non payée, écrite, se refusait déséquilibrée ; elle ne s'écrit plus, et la base
+  // ne lit pas les pièces sans écriture (la question GEN-Q1).
+  'pieces-en-attente-de-paiement': 'Les paiements des pièces se calculent dans l’application, et la base ne lit pas les pièces sans écriture.',
   'immos-sans-justificatif': 'La base ne lit pas les justificatifs des biens.',
   'dotations-a-ecrire': 'La base ne recompose pas les dotations.',
   'forfaits-a-ecrire': 'La base ne recompose pas les forfaits kilométriques.',

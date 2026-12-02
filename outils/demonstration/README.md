@@ -125,13 +125,14 @@ cabinet, et la restauration refuse, avant toute écriture, un cabinet absent de 
 | Cotisations | 28 échéances (Urssaf mensuelle, CARPIMKO semestrielle, une régularisation) ; 26 rapprochées — juillet et novembre 2026 non |
 | Caisse | 24 opérations : 22 recettes en espèces, un achat payé en espèces, un prélèvement de l'exploitant ; 5 versements en banque |
 | Inventaire | un électrocardiographe amorti sur 5 ans (dotation 2025 écrite), un véhicule au barème en 2025 (forfait écrit) et en 2026 |
-| Écritures | 491 au brouillon (287 en 2025, 204 en 2026), aucune validée ; une balance reprise au 01/01/2025 (banque 6 000,00) |
+| Écritures | 490 au brouillon (287 en 2025, 203 en 2026), aucune validée ; une balance reprise au 01/01/2025 (banque 6 000,00) |
 | Cotisations (paramètres) | début d'activité au 01/03/2019, ACRE dite « non » pour 2025 et 2026 |
 
-Les points de la Vue d'ensemble au 16/11/2026 : la rupture de la suite des soldes (juillet absent) et ses deux suites —
-l'achat de juillet validé dont le montant n'est dans aucun mouvement (« erreur ») et dont le paiement manque —, le doublon
-probable, la pièce à faible confiance, les quatre mouvements à rapprocher. 2025 est muette, sa 2035 se calcule (recettes
-77 835,00, résultat 50 864,25) et concorde avec les écritures ; elle se validerait sans préalable.
+Les points de la Vue d'ensemble au 16/11/2026 : la rupture de la suite des soldes (juillet absent) et sa suite — l'achat de
+juillet validé dont le montant n'est dans aucun mouvement (« erreur ») ; sans paiement, il n'a pas d'écriture, « Générer »
+attendant son paiement (DEMO2-Q4 (A)) —, le doublon probable, la pièce à faible confiance, les quatre mouvements à
+rapprocher. 2025 est muette, sa 2035 se calcule (recettes 77 835,00, résultat 50 864,25) et concorde avec les écritures ;
+elle se validerait sans préalable.
 
 Ce qu'il ne porte pas : aucun exercice validé, aucune connexion (banque, plateforme), aucun accès client, aucun compte
 utilisateur, aucune facture émise (dans un dossier non basculé, une facture validée n'est pas la source de sa vente ; en

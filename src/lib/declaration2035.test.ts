@@ -153,6 +153,8 @@ describe("calculerDeclaration2035 — l'exercice est celui du paiement", () => {
     const d = calcul({ annee: 2025, pieces: [decembre] })
     expect(d.totalDepenses).toBe(100)
     expect(d.sansPaiementConnu.map((s) => [s.piece.id, s.montant])).toEqual([['dec', 100]])
+    // AUCUN paiement : en trésorerie, rien ne s'écrit d'elle avant le sien (DEMO2-Q4), et la concordance le dit.
+    expect(d.sansPaiementConnu.map((s) => s.aucunPaiement)).toEqual([true])
   })
 
   it('ne tient pas une pièce réglée pour une supposition', () => {
@@ -188,7 +190,18 @@ describe("calculerDeclaration2035 — l'exercice est celui du paiement", () => {
     expect(en2025.totalDepenses).toBe(60)
     expect(en2026.totalDepenses).toBe(40)
     expect(en2025.sansPaiementConnu.map((s) => [s.piece.id, s.montant])).toEqual([['dec', 60]])
+    // Payée en partie, elle a un paiement : elle s'écrit, sa banque comprise.
+    expect(en2025.sansPaiementConnu.map((s) => s.aucunPaiement)).toEqual([false])
     expect(en2026.sansPaiementConnu).toEqual([])
+  })
+
+  // Un paiement défait par son rejet laisse la pièce entière à la date de sa facture ; elle a des paiements, et s'écrit.
+  it('un paiement rejeté : la pièce retombe à la date de sa facture, mais elle a des paiements', () => {
+    const preleve = paiement({ id: 'l-prlv', piece_id: 'dec', date: '2025-12-20', montant: -100 })
+    const rejete = paiement({ id: 'l-rejet', piece_id: 'dec', date: '2025-12-24', montant: 100 })
+    const d = calcul({ annee: 2025, pieces: [decembre], paiements: [preleve, rejete] })
+    expect(d.totalDepenses).toBe(100)
+    expect(d.sansPaiementConnu.map((s) => [s.piece.id, s.montant, s.aucunPaiement])).toEqual([['dec', 100, false]])
   })
 
   it('ne se laisse pas dater par un mouvement qui n’est plus rapproché', () => {

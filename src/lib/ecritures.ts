@@ -755,6 +755,53 @@ export interface GenerationDesEcritures {
   // Les pièces RETENUES parce que la banque d'un de leurs paiements ne se sait pas (MCB5, quatrième partie), avec le refus
   // à dire : rien ne s'écrit d'elles. Toujours vide drapeau baissé.
   banquesInconnues: { piece: Piece; refus: string }[]
+  // Les pièces qui ATTENDENT LEUR PAIEMENT (`attendSonPaiement`, DEMO2-Q4) : rien ne s'écrit d'elles, et l'écran les compte
+  // avant le clic et dans le bilan du geste (`phraseDesPiecesEnAttenteDePaiement`). Toujours vide en engagement.
+  enAttenteDePaiement: Piece[]
+}
+
+// UNE PIÈCE VALIDÉE QU'AUCUN PAIEMENT NE RÈGLE ATTEND SON PAIEMENT, EN TRÉSORERIE (DEMO2-Q4 (A), réponse du cabinet du
+// 02/12/2026). La génération écrivait sa charge — ou le produit d'une vente — SEULE, à la date de sa facture : une écriture
+// qui ne s'équilibre pas, ni au brouillon, ni au FEC, que le contrôle disait « en attente de rapprochement » et que la
+// validation refusait (« écriture déséquilibrée »). En trésorerie, une dépense compte à son paiement (CGI, art. 93, 1 ; la
+// recette à son encaissement, art. 93, 1 aussi) : tant que rien ne la paie, rien ne s'écrit, et la pièce s'écrira entière,
+// charge et banque, à la génération qui suit son paiement — rapproché dans Banque, ou réglé par la caisse.
+//
+// Aucun paiement : ni le relevé (un mouvement rapproché, la part d'un virement groupé ou d'un virement mixte), ni la caisse.
+// Ni la poche de l'exploitant : la note de frais rangée hors de son compte s'équilibre face à lui (`estContrepartieDirigeant`)
+// et ne l'attend pas ; rangée sous lui, elle suit la règle de toute pièce. La pièce citée par une facture reprise
+// (`paiementsSeuls`, A8c4) ne s'écrit déjà qu'à ses paiements : elle n'attend rien de plus. EN ENGAGEMENT, RIEN : la facture
+// s'écrit à sa date face au compte de tiers, équilibrée sans paiement.
+//
+// ÉTABLI ET LAISSÉ TEL QUEL : une pièce PAYÉE EN PARTIE, ou dont le paiement est défait par son rejet, a des paiements ; elle
+// s'écrit comme hier, sa banque comprise (chaque mouvement du relevé s'écrit), le reste à la date de sa facture — une écriture
+// que le contrôle dit « déséquilibrée » et que la validation retient (la question GEN-Q2).
+export function attendSonPaiement(
+  piece: Piece, cible: CibleComptable, paiements: readonly PaiementDePiece[], modele: ModeleComptable,
+): boolean {
+  if (modele.mode !== 'tresorerie' || paiements.length > 0 || cible.paiementsSeuls === true) return false
+  return !estContrepartieDirigeant(piece, cible, { compte: modele.plan.exploitant }, modele.plan)
+}
+
+// Ce que l'écran dit des pièces qui attendent leur paiement, avant le clic et dans le bilan du geste ; rien sans elles.
+export function phraseDesPiecesEnAttenteDePaiement(nombre: number): string | null {
+  if (nombre <= 0) return null
+  return nombre === 1
+    ? '1 pièce validée attend son paiement : rien ne s’écrit pour elle. Son écriture viendra à la génération qui suivra '
+      + 'son paiement, rapproché dans Banque ou réglé par la caisse.'
+    : `${nombre} pièces validées attendent leur paiement : rien ne s’écrit pour elles. Leur écriture viendra à la génération `
+      + 'qui suivra leur paiement, rapproché dans Banque ou réglé par la caisse.'
+}
+
+// LE BILAN DU GESTE « Générer les écritures manquantes », d'après ce que la génération a composé au clic : ce qui s'est écrit,
+// puis ce qui attend son paiement — que le geste n'a pas écrit et qu'un second clic n'écrirait pas davantage.
+export function bilanDeLaGeneration(generation: Pick<GenerationDesEcritures, 'pieces' | 'lignes' | 'enAttenteDePaiement'>): string {
+  const n = generation.pieces.length
+  const ecrites = n === 0
+    ? 'Aucune écriture générée.'
+    : `${generation.lignes.length} ligne${generation.lignes.length > 1 ? 's' : ''} d’écriture générée${generation.lignes.length > 1 ? 's' : ''} pour ${n} pièce${n > 1 ? 's' : ''}.`
+  const attente = phraseDesPiecesEnAttenteDePaiement(generation.enAttenteDePaiement.length)
+  return attente === null ? ecrites : `${ecrites} ${attente}`
 }
 
 export function ecrituresAGenerer(
@@ -768,7 +815,7 @@ export function ecrituresAGenerer(
   banques: BanquesDuDossier,
 ): GenerationDesEcritures {
   const ecrites = new Set(ecritures.map((e) => e.piece_id).filter((id): id is string => !!id))
-  const generation: GenerationDesEcritures = { pieces: [], lignes: [], dansUnExerciceValide: [], banquesInconnues: [] }
+  const generation: GenerationDesEcritures = { pieces: [], lignes: [], dansUnExerciceValide: [], banquesInconnues: [], enAttenteDePaiement: [] }
   for (const { piece, ...cible } of aComptabiliser) {
     if (ecrites.has(piece.id)) continue
     const paiementsDeLaPiece = paiements.get(piece.id) ?? []
@@ -783,6 +830,11 @@ export function ecrituresAGenerer(
       generation.dansUnExerciceValide.push({ piece, suite: suiteDansUnExerciceValide(piece, paiementsDeLaPiece, modele, ouvertes.length > 0) })
     }
     if (ouvertes.length === 0) continue
+    // Après la frontière : une pièce sans paiement datée d'un exercice validé s'y dit déjà (« a_payer »), une seule fois.
+    if (attendSonPaiement(piece, cible, paiementsDeLaPiece, modele)) {
+      generation.enAttenteDePaiement.push(piece)
+      continue
+    }
     generation.pieces.push(piece)
     generation.lignes.push(...ouvertes)
   }

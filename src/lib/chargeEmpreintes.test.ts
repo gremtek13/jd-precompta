@@ -53,6 +53,12 @@ function serialiser(x: unknown): string {
 const empreinte = (x: unknown) => createHash('sha256').update(serialiser(x), 'utf8').digest('hex')
 
 // Les empreintes relevées sur le code d'avant (0236b386), l'année du banc au facteur 1.
+// Sept relevées de nouveau le 02/12/2026 (ecrituresSansObjet, analyserEcritures, etatsDesVentes, etatsDesVentesAReecrire,
+// pisteAudit, checklist, prealables) : DEMO2-Q4 (A), « Générer » n'écrit plus la charge seule des 100 pièces de l'année que rien
+// ne paie encore (`attendSonPaiement`) — le brouillon perd ces 100 lignes (5 316 → 5 216), et les identifiants séquentiels des
+// lignes qui les suivaient se décalent. Le générateur d'hier rétabli (sa garde retirée), les sept empreintes d'avant reviennent à
+// l'octet (celles du commit 2e55f8fb : 98d30e2c…, 1086e041…, c74014eb…, 07fc3950…, 7b9840c1…, 88ff2989…, 2182a3d8…) : ni le
+// préalable neuf, ni le motif neuf de la concordance n'ont rien changé d'autre.
 const ATTENDUES = {
   dateAParis: '670813af5b36685258ad7e00464bf4fbc5970f6b8a7ae38be4d384413393e0c4',
   formatMoney: '808625741997319fb9c80107b597cc294edc3a03e33cf37804c7696dff8fd8a1',
@@ -64,9 +70,14 @@ const ATTENDUES = {
   etatsDesVentes: '08c6e7381c9779816d929a66dbb2a78924aed0518409bc91c4a676fb0afdd151',
   etatsDesVentesAEcrire: '2cf0710fad14199e7744a49adbacad7cf758fa5cdcfcb5ca8707444ccdf4e4bc',
   etatsDesVentesAReecrire: '8abbfc43d99934402661c7ad37fcebbd29efd71c78fb4f2238abf160ca7581f0',
+  ecrituresSansObjet: 'aff4a3fbfe61e91e5bd4b229435abc172e45b6c22681aace4173aa9a1d1d497a',
+  analyserEcritures: '3afb6d97634660206ea1ae7aa47c750d40123d238d294445b939fabea50f55d8',
+  etatsDesVentes: '149cf73906a8f96fb403e517e0dba09f59609b05fee2fdfb541981128ba3d304',
+  etatsDesVentesAEcrire: 'a4a35fab5ea391d739d7d48aeb9f7d25b82e3419f9fb19e97bb435f92f8766d2',
+  etatsDesVentesAReecrire: '44e0f9df08380bcf1d0633659b244691a153cd0fcf117ddeb4ab65c566a2ce61',
   // Relevée de nouveau le 02/12/2026 : EXPDEMO-Q3 (A) fait dire à une pièce sans empreinte SHA-256 (celles du banc n'en ont pas)
   // « sans empreinte, référence <PieceRef> ». Cette mention retirée du rendu, l'empreinte d'avant revient à l'octet (629321b5…).
-  pisteAudit: '88ff2989f61aa5c68289dcb9c4dd5f888c8dc8adc76b83df544af20303ea5bd8',
+  pisteAudit: '6161fc133daa3782e6fc5d94c5aed689a2587cd99827d76abda0a37a4fc63a91',
   // Relevée de nouveau le 27/11/2026 : BOR6T-Q2 (309aae1f) a ajouté le point `bordereaux-deposes`, à zéro sans recherche, à la
   // liste de tous les points. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (393a216b…) : rien d'autre n'a changé.
   // Et le 28/11/2026 : chaque point qui mène à Pièces ou à Banque porte l'exercice de ses éléments (`exercice`). `exerciceDesDates`
@@ -74,10 +85,10 @@ const ATTENDUES = {
   // Et le 02/12/2026 (relecture à l'écran d'un dossier de santé) : le détail de quatre points de NOE6 nomme le filtre de Banque de
   // ses crédits, et les contrôles rendent le statut des mouvements (`statutsDuReleve`). Les deux retirés du rendu, l'empreinte
   // d'avant revient à l'octet (a2b3110e…).
-  checklist: '1086e041b8ddadad36827d937ef2fd9903795533aee8fa33c79c8578267f193b',
+  checklist: '839f77d39ea581d9ddab9ca15c4e54390e2c563f3d728334b81add31a80b03cd',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
-  prealables: '2182a3d83f94f272bf65c0a0a6046755a6502a9a3b209a0a75803fdefb584718',
+  prealables: 'b2c955c4903c846d2781f3f3423b2952bd0a1124ad6e536d76db3674905825ae',
   candidatsPieces: 'd17f190725fcb77be61dafac808fca9fc272f2b5194e1b20c1a401603b3de081',
   planAutomatique: '7848021bda2a831f466150029dd79a722cf5a34507448199ffbdf3de56bd0227',
   // Relevée de nouveau le 02/12/2026 : le centime d'écart se compte en centimes entiers (`aUnCentimePres`), et non plus en
@@ -236,12 +247,16 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
 // lignes de facture retirée (ce qui fait naître des ventes écartées), tous les mouvements du relevé lus avec les ventes —, et
 // comparé à l'empreinte relevée sur le code d'AVANT ce lot (4f0754d8) : une liste dont l'ordre changerait, ou un index qui
 // perdrait un élément, change l'empreinte.
+// Les cinq relevées de nouveau le 02/12/2026 : le brouillon de l'année a perdu les 100 lignes des pièces que rien ne paie encore
+// (DEMO2-Q4, ci-dessus) ; son mélange tire moins de nombres et décale tout le tirage — ventesDuReleve et ventesFacturees
+// comprises, qui ne lisent pas le brouillon. Le générateur d'hier rétabli, les cinq empreintes d'avant reviennent à l'octet
+// (7db7aa2c…, 03e3b38f…, 9fffdf71…, ebaa78d5…, cf1be733…).
 const ATTENDUES_DU_TIRAGE = {
-  balance: '7db7aa2c6d2752ae4de94357582a8e40fd1b41a721169ef9a35e13863c90102e',
-  bilan: '03e3b38fcab57a675d57b652e4ac5866a6079de32020a427926850451a8c55f5',
-  numerotation: '9fffdf7162d2631931bd9c75dd1f7b862ca23dd96720d910bfcae287ce1088e8',
-  ventesDuReleve: 'ebaa78d5fcd6bf5aba254e879a5cfaddeaaf3e21f2365bdf8cb2d583238a849d',
-  ventesFacturees: 'cf1be73341b41618ab9e4c2ab164128b9cd009e00b3084f172ce2179768aac47',
+  balance: '0326f5998ded6feb1b6420993b873ef1469f5a01974312f64af8f2ec08702347',
+  bilan: '2a035b0c8e79e0744adb3e7b97ed175c8154d80c4eb7bfdc5c7bb416098e017c',
+  numerotation: '16eb27ab99b49e2a89c41db11bae536e3e46ff50b432c9b42938702e9a5fffd6',
+  ventesDuReleve: '648a4a43faad280ce89ce663d57609d1985e7a2da7822df5b83f28253c57423f',
+  ventesFacturees: '59eb5efa66708578cccd8d536e4b412dc6625ed2c84b88b7ee1233efbd8fa11c',
 }
 
 function melange<T>(suivant: () => number, liste: readonly T[]): T[] {

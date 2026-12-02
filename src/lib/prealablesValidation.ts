@@ -20,7 +20,7 @@ import {
 import { MODELES_DE_LA_VALIDATION, prealablesDeLInventaire, type InventaireDeLaValidation } from './inventaireDeLaValidation'
 import { cibleDesPrealablesDeLInventaire } from './inventaireDesControles'
 import { INVENTAIRE_EXPORTE } from './inventaire'
-import { analyserEcritures, ecrituresSansObjet, piecesAComptabiliser } from './ecritures'
+import { analyserEcritures, attendSonPaiement, ecrituresSansObjet, piecesAComptabiliser, type PieceAComptabiliser } from './ecritures'
 import {
   immobilisationsSansJustificatif, moisEnDoubleSurAbonnement, montantsDesMouvementsIgnores, mouvementsIgnoresHorsFec,
   mouvementsRapprochesSansObjet, piecesADateImpossible, piecesDeviseNonConvertie, piecesPayeesEnPartie, piecesTvaImpossible,
@@ -1056,10 +1056,20 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     [...d.ecritures], aComptabiliser, d.assujettiTva, paiements, d.modele, frontiere, exemplairesDesSources(d.piecesValidees, sources),
     banques,
   )
+  // UNE PIÈCE QUI ATTEND SON PAIEMENT (DEMO2-Q4 (A) ; `attendSonPaiement`, lib/ecritures.ts) ne s'écrit pas : « Générer » ne
+  // l'écrit plus, et la dire « à générer » enverrait au bouton pour rien. Elle RETIENT la validation, comme sa charge seule la
+  // retenait hier, déséquilibrée : validée ainsi, elle se figerait, son paiement de janvier ne la trouverait plus
+  // (`piecesFigeesHorsRapprochement`) et une règle compterait la dépense une seconde fois l'année suivante. La base ne la
+  // retient pas d'elle-même (`valider_exercice` ne lit pas les pièces sans écriture : la question GEN-Q1).
+  const sansEcriture = aComptabiliser.filter(({ piece }) => !ecrituresParPiece.has(piece.id) && pieceDeLExercice(piece))
+  const attendLeur = ({ piece, ...cible }: PieceAComptabiliser) => attendSonPaiement(piece, cible, paiements.get(piece.id) ?? [], d.modele)
   bloque({
-    id: 'ecritures-a-generer', cible: 'ecritures',
-    nb: aComptabiliser.filter(({ piece }) => !ecrituresParPiece.has(piece.id) && pieceDeLExercice(piece)).length,
+    id: 'ecritures-a-generer', cible: 'ecritures', nb: sansEcriture.filter((x) => !attendLeur(x)).length,
     message: "pièce(s) validée(s) de l'exercice sans écriture : générer leurs écritures avant la validation.",
+  })
+  bloque({
+    id: 'pieces-en-attente-de-paiement', cible: 'banque', nb: sansEcriture.filter(attendLeur).length,
+    message: "pièce(s) validée(s) de l'exercice qu'aucun paiement ne règle — en trésorerie, rien ne s'écrit pour elles avant leur paiement : rapprocher leur paiement dans Banque (le relevé de janvier, pour une facture réglée après le 31 décembre) ou les régler par la caisse, puis générer leurs écritures.",
   })
   bloque({
     id: 'desynchronisees', nb: piecesDesynchronisees.filter(pieceDeLExercice).length, cible: 'ecritures',
@@ -1628,7 +1638,7 @@ function pourquoiAucunSolde(
 // lit la Checklist et refuse un point en erreur qui ne figure dans aucune des deux listes : un contrôle ajouté
 // demain à la Checklist doit se poser la question ici.
 export const POINTS_DE_LA_CHECKLIST_ECARTES: Readonly<Record<string, string>> = {
-  'montant-suspect': "en trésorerie l'écriture d'une pièce non payée est déséquilibrée, donc refusée par la numérotation ; en engagement une facture impayée à la clôture est une dette, pas une anomalie",
+  'montant-suspect': "en trésorerie une pièce non payée n'a pas d'écriture (DEMO2-Q4), refusée sous « pieces-en-attente-de-paiement » — ou, écrite avant, une écriture déséquilibrée, refusée par la numérotation ; en engagement une facture impayée à la clôture est une dette, pas une anomalie",
   'piste-rompue': "ce sont les écritures que rien ne rattache, refusées sous « ecritures-orphelines »",
   desequilibrees: "jugé écriture par écriture sur la numérotation de l'exercice, sous « ecritures-desequilibrees »",
   // Étape C9b : le mouvement précède l'ouverture du dossier, donc tout exercice que l'application valide ; ses espèces sont
@@ -1653,7 +1663,7 @@ export const CARTES_DE_CLOTURE: Readonly<Record<string, { prealable: string } | 
   'Recettes de caisse absentes du récapitulatif': { prealable: 'exclusions-2035' },
   'Échéances d’emprunt non rapprochées': { prealable: 'echeances-emprunt-non-rapprochees' },
   'Pièces comptées à leur date de facture': {
-    ecartee: "une pièce dont aucun paiement n'est rapproché a une écriture sans banque, déséquilibrée, refusée sous « ecritures-desequilibrees » (ou sans écriture, sous « ecritures-a-generer ») ; une note de frais compte à sa date, qui est celle de son paiement",
+    ecartee: "une pièce dont aucun paiement n'est rapproché n'a pas d'écriture (DEMO2-Q4), refusée sous « pieces-en-attente-de-paiement » — ou, écrite avant, une écriture sans banque, déséquilibrée, refusée sous « ecritures-desequilibrees » ; une pièce payée en partie a une écriture déséquilibrée, refusée de même ; une note de frais compte à sa date, qui est celle de son paiement",
   },
   'Cotisations comptées à leur échéance': {
     ecartee: "une échéance qu'aucun prélèvement ni paiement depuis le compte personnel ne date n'a pas d'écriture : la concordance la dit en écart, refusée sous « concordance »",

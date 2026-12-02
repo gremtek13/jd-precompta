@@ -21,7 +21,7 @@ import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../
 import { anneeDe, formatDate, formatMoney } from '../../lib/format'
 import {
   SUGGESTIONS_COMPTE_PAR_CODE, analyserEcritures, ecrituresAGenerer, ecrituresSansObjet, lignesOuvertes, lignesPourPiece, piecesAComptabiliser,
-  MOTS_DES_ECRITURES_DESEQUILIBREES, remedeDuDesequilibre, soldeCompte,
+  MOTS_DES_ECRITURES_DESEQUILIBREES, bilanDeLaGeneration, phraseDesPiecesEnAttenteDePaiement, remedeDuDesequilibre, soldeCompte,
 } from '../../lib/ecritures'
 import type { EcritureSansObjet, MotifSansObjet, SuiteDansUnExerciceValide } from '../../lib/ecritures'
 import { comptesDuDirigeant, EXPLICATIONS_MODE, LIBELLES_MODE, type ModeleComptable } from '../../lib/engagement'
@@ -241,6 +241,9 @@ export default function EcrituresTab({
   const [natures, setNatures] = useState<NatureImmobilisation[]>([])
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState(false)
+  // Le bilan du dernier « Générer les écritures manquantes » (DEMO2-Q4) : ce qui s'est écrit, et ce qui attend son paiement.
+  // Gardé AVEC le dossier du geste : l'onglet reste monté d'un dossier à l'autre, et ne le dit que du sien.
+  const [bilanGeneration, setBilanGeneration] = useState<{ dossierId: string; texte: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [comptesEdit, setComptesEdit] = useState<Record<string, string>>({})
   // Une catégorie commune à tous les cabinets ne se règle que par le super-administrateur (lib/categoriesCommunes.ts).
@@ -575,6 +578,12 @@ export default function EcrituresTab({
   // disparaître du compte sans un mot.
   const generation = ecrituresAGenerer(dossierId, aComptabiliser, ecritures, assujettiTva, paiements, modele, frontiere, banques)
   const enAttente = generation.pieces
+  // LES PIÈCES QUI ATTENDENT LEUR PAIEMENT (DEMO2-Q4), dites AVANT le clic : « Générer » ne les écrit pas. Tues sur une lecture
+  // partielle — du brouillon, des ventes facturées ou de la caisse —, où une pièce déjà écrite, ou payée par un virement mixte
+  // ou par la caisse, se dirait à tort sans paiement.
+  const phraseDesPiecesSansPaiement = brouillonIncomplet === null && sourcesNonLues === null && caisseNonLue === null
+    ? phraseDesPiecesEnAttenteDePaiement(generation.enAttenteDePaiement.length)
+    : null
   const nbValidees = ecritures.filter((e) => e.statut === 'validee').length
   const nbProposees = ecritures.length - nbValidees
   // UNE OUVERTURE LUE EN PARTIE NE DIT PAS QUELS BIENS SONT REPRIS : l'acquisition d'un bien acquis avant
@@ -593,18 +602,24 @@ export default function EcrituresTab({
     generationEnCours.current = true
     setGenerating(true)
     setError(null)
+    setBilanGeneration(null)
+    // Le bilan dit CE geste : `generation` est celle du rendu cliqué (la fermeture la garde après la relecture), et le
+    // dossier, celui du clic — un autre dossier ouvert entre-temps ne l'affiche pas.
+    const dossierDuGeste = dossierId
     try {
       // Selon le modèle du dossier : en trésorerie, la charge datée au paiement quand le rapprochement le
       // connaît, comme la 2035 compte la pièce, et une contrepartie banque par paiement ; en engagement,
       // la facture à sa date et un règlement par paiement (lib/engagement.ts). Dans les deux, une pièce
       // déjà rapprochée — ou réglée en partie par un virement groupé — reçoit sa banque tout de suite. Et
-      // seulement ce qui tombe après la frontière de validation (`ecrituresAGenerer`).
+      // seulement ce qui tombe après la frontière de validation (`ecrituresAGenerer`). Une pièce qui attend son
+      // paiement n'y est pas (DEMO2-Q4) : le bilan la compte.
       const { error: insertError } = await supabase.from('ecritures_brouillon').insert(generation.lignes)
       if (insertError) throw insertError
       // Relu AVANT de relâcher le verrou : relâché plus tôt, `enAttente` porterait encore les pièces
       // qu'on vient de comptabiliser le temps que la relecture revienne, et un clic à ce moment-là
       // les générerait une seconde fois.
       await load()
+      setBilanGeneration({ dossierId: dossierDuGeste, texte: bilanDeLaGeneration(generation) })
     } catch (err) {
       setError(messageErreur(err))
     } finally {
@@ -2074,6 +2089,15 @@ export default function EcrituresTab({
             : `Générer les écritures manquantes${enAttente.length > 0 && brouillonIncomplet === null ? ` (${enAttente.length})` : ''}`}
         </button>
       </div>
+
+      {/* LE BILAN DU GESTE, puis CE QUE LA GÉNÉRATION LAISSE AVANT LE CLIC (DEMO2-Q4) : une pièce validée qu'aucun paiement ne
+          règle ne s'écrit pas en trésorerie — sa charge seule ne s'équilibrerait pas —, et le bouton ne la compte pas. */}
+      {bilanGeneration && bilanGeneration.dossierId === dossierId && (
+        <p role="status">{bilanGeneration.texte}</p>
+      )}
+      {phraseDesPiecesSansPaiement && (
+        <p className="muted">{phraseDesPiecesSansPaiement}</p>
+      )}
 
       {/* LES PIÈCES QUE LA BANQUE D'UN PAIEMENT RETIENT (MCB5, quatrième partie) : leur contrepartie s'écrit au 512 du compte de
           son mouvement, qui ne se sait pas. Nommées plutôt que tues ; jamais drapeau baissé. */}

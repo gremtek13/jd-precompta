@@ -72,6 +72,11 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
    brouillon suit de près, et un clic les montre au besoin. « Générer les écritures
    manquantes (1) » écrit la pièce de Pharmadémo, associée en 3. **Ne générer que des pièces payées** (associées à leur débit) : sur une pièce validée qu'aucun
    paiement ne règle, « Générer » écrit sa charge seule, déséquilibrée (DEMO2-Q4). Puis la Balance (exercice 2026).
+7. **Écritures** (exercice 2026) : la section « Ventes facturées » vient d'abord, longue (toutes les sources du dossier,
+   2025 comprise) : descendre jusqu'au brouillon (DEMO2-Q7). « Générer les écritures manquantes (1) » écrit la pièce de
+   Pharmadémo, associée en 3. Une pièce validée qu'aucun paiement ne règle encore ne s'écrit pas : l'onglet le dit sous le
+   bouton (« … attend son paiement : rien ne s’écrit pour elle »), et le bilan du geste aussi ; son écriture viendra, équilibrée,
+   à la génération qui suivra son association en Banque (DEMO2-Q4 (A)). Puis la Balance (exercice 2026).
 
 ## 2. Facturation, plateforme agréée, assurance maladie (six minutes)
 

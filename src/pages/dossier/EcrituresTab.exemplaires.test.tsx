@@ -102,6 +102,16 @@ const piece = (o: Record<string, unknown> = {}) => ({
 })
 // Une vente ordinaire, sans facture de l'application : elle s'écrit, partout.
 const AUTRE = piece({ id: 'v2', nom_fichier: 'recu.pdf', tiers: 'Client comptoir', montant_ht: 50, montant_tva: 10, montant_ttc: 60, facture_id: null })
+// Le crédit qui encaisse une vente : en trésorerie, « Générer » n'écrit qu'une pièce qu'un paiement règle (DEMO2-Q4 (A)). La
+// vente ordinaire est payée d'emblée ; l'exemplaire, là où un test veut qu'il s'écrive.
+const credit = (id: string, pieceId: string, montant: number) => ({
+  id, dossier_id: D, date: '2025-11-20', montant, libelle: 'VIR CLIENT FICTIF', statut: 'rapprochee', piece_id: pieceId,
+  cotisation_id: null, categorie_id: null, taux_tva: null, prelevement_personnel: false, emprunt_id: null, ventilee: false,
+  reglement_groupe: false, compte_bilan: null, declaration_tva_id: null, encaissements_de_factures: false, source_fichier: 'releve.csv',
+  created_at: '2025-11-21T09:00:00Z',
+})
+const PAIEMENT_DE_AUTRE = credit('m2', 'v2', 60)
+const PAIEMENT_DE_L_EXEMPLAIRE = credit('m3', 'v1', 120)
 // L'écriture que la génération a passée sur l'exemplaire avant sa désignation, en trésorerie, sans paiement.
 const ecriture = (o: Record<string, unknown> = {}) => ({
   id: 'x1', dossier_id: D, piece_id: 'v1', ligne_bancaire_id: null, date: '2025-11-10', compte: '706200', libelle: 'Client fictif',
@@ -118,7 +128,7 @@ function poser(tables: Partial<Record<string, Record<string, unknown>[]>> = {}) 
     categories: [HONORAIRES], pieces: [piece(), AUTRE], ecritures_brouillon: [], immobilisations: [], natures_immobilisation: [],
     a_nouveaux: [], ventilations_bancaires: [], reglements_groupes: [], lettrages_manuels: [], declarations_tva: [], soldes_reportes: [],
     factures_emises: [facture()], facture_lignes: [ligneFacture], encaissements_factures: [], encaissements_factures_taux: [],
-    lignes_bancaires: [],
+    lignes_bancaires: [PAIEMENT_DE_AUTRE],
     ...tables,
   }
 }
@@ -160,8 +170,19 @@ describe('« Générer » n’écrit pas l’exemplaire d’une facture source',
     })
   }
 
+  // DEMO2-Q4 (A) : sans paiement, la vente ordinaire attend le sien, et la phrase la compte ; l'exemplaire d'une facture
+  // source, que rien n'écrit jamais, ne s'y compte pas.
+  it('en trésorerie, sans paiement : la vente ordinaire attend le sien, l’exemplaire ne se compte nulle part', async () => {
+    poser({ lignes_bancaires: [] })
+    monter()
+    await screen.findByText(/^1 pièce validée attend son paiement : rien ne s’écrit pour elle\./)
+    const bouton = await generer() as HTMLButtonElement
+    expect(bouton.textContent).toBe('Générer les écritures manquantes')
+    expect(bouton.disabled).toBe(true)
+  })
+
   it('l’exemplaire d’une facture qui n’est pas source s’écrit comme hier', async () => {
-    poser({ factures_emises: [facture({ source_de_la_vente: false })] })
+    poser({ factures_emises: [facture({ source_de_la_vente: false })], lignes_bancaires: [PAIEMENT_DE_L_EXEMPLAIRE, PAIEMENT_DE_AUTRE] })
     monter()
     const bouton = await generer()
     await waitFor(() => expect(bouton.textContent).toBe('Générer les écritures manquantes (2)'))
@@ -173,7 +194,7 @@ describe('« Générer » n’écrit pas l’exemplaire d’une facture source',
   // Un dossier qui n'a pas basculé n'a aucune facture source — la base l'impose — : il ne lit pas les ventes facturées, et
   // une pièce désignée y compte comme hier.
   it('un dossier qui n’a pas basculé : l’exemplaire d’une facture s’écrit comme hier', async () => {
-    poser({ factures_emises: [] })
+    poser({ factures_emises: [], lignes_bancaires: [PAIEMENT_DE_L_EXEMPLAIRE, PAIEMENT_DE_AUTRE] })
     monter({ bascule: false })
     const bouton = await generer()
     await waitFor(() => expect(bouton.textContent).toBe('Générer les écritures manquantes (2)'))

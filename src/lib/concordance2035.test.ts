@@ -264,6 +264,43 @@ describe('concordance2035 — ce que la 2035 compte et que le brouillon ne porte
     expect(c.concorde).toBe(false)
   })
 
+  // DEMO2-Q4 (A) : en trésorerie, « Générer » n'écrit rien d'une pièce qu'aucun paiement ne règle. La 2035 la compte à la date
+  // de sa facture ; l'écart dit pourquoi rien ne la porte, et renvoie à Banque, où son paiement se rapproche.
+  it('une pièce qu’aucun paiement ne règle, sans écriture : elle attend son paiement', () => {
+    const d = dossier()
+    d.ecritures = d.ecritures.filter((e) => e.piece_id !== 'recette')
+    const c = concordance(d)
+    expect(motifs(c.ecarts)).toEqual([['piece:recette', 'piece_sans_paiement']])
+    expect(c.ecarts[0]).toMatchObject({ declaration: 500, ecritures: 0, date: '2025-06-01' })
+    expect(phraseDeLEcart(c.ecarts[0])).toMatch(new RegExp('^La 2035 la compte à la date de sa facture \\(500,00\\s€\\) faute de '
+      + 'paiement connu : rien ne s’écrit pour elle avant son paiement, à rapprocher dans Banque ou à régler par la caisse\\.$'))
+    expect(ouAgir(c.ecarts[0])).toBe('Banque')
+    expect(c.concorde).toBe(false)
+  })
+
+  // Sans paiement, mais écrite dans un autre exercice — sa charge seule, d'avant DEMO2-Q4, puis la date de la pièce corrigée — :
+  // c'est cette écriture qui se dit, à régénérer ; « rien ne s'écrit pour elle » serait faux.
+  it('une pièce sans paiement écrite dans un autre exercice : son écriture se dit, pas son paiement', () => {
+    const d = dossier()
+    const janvier = piece({ id: 'jan', date_piece: '2026-01-10' })
+    d.pieces.push(janvier)
+    d.ecritures.push(...brouillon(lignesPourPiece('d1', { ...janvier, date_piece: '2025-12-20' }, { compte: '606100', immobilisation: false },
+      false, [], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan)), {}))
+    expect(motifs(concordance(d, { annee: 2026, immobilisations: [], vehicules: [] }).ecarts)).toEqual([['piece:jan', 'ecriture_autre_exercice']])
+  })
+
+  // Le garde symétrique : une pièce payée EN PARTIE a un paiement — elle s'écrit, sa banque comprise ; sans écriture, elle
+  // est « à écrire », jamais « en attente de son paiement ».
+  it('une pièce payée en partie, sans écriture : à écrire', () => {
+    const d = dossier()
+    d.lignes = d.lignes.map((l) => (l.id === 'l-facture' ? { ...l, montant: -50 } : l))
+    d.ecritures = d.ecritures.filter((e) => e.piece_id !== 'facture')
+    const c = concordance(d)
+    expect(motifs(c.ecarts)).toEqual([['piece:facture', 'sans_ecriture']])
+    expect(c.ecarts[0]).toMatchObject({ declaration: -120, ecritures: 0 })
+    expect(ouAgir(c.ecarts[0])).toBe('Écritures')
+  })
+
   it('une écriture datée d’un autre exercice : manquante ici, de trop là-bas', () => {
     // Payée en janvier 2026, écrite à sa date de facture avant le rapprochement, jamais régénérée.
     const d = dossier()
@@ -567,8 +604,8 @@ describe('phraseDeLEcart', () => {
 
   it('a une phrase pour chaque motif', () => {
     const tous = [
-      'sans_ecriture', 'ecriture_autre_exercice', 'sans_compte', 'echeance_sans_paiement', 'rapprochement_refuse', 'bien_sans_nature',
-      'montant_different', 'compte_different',
+      'sans_ecriture', 'ecriture_autre_exercice', 'sans_compte', 'piece_sans_paiement', 'echeance_sans_paiement', 'rapprochement_refuse',
+      'bien_sans_nature', 'montant_different', 'compte_different',
       'piece_non_validee', 'piece_immobilisee', 'piece_sans_date', 'sans_poste', 'sans_montant', 'hors_resultat',
       'compte_autre_exercice', 'non_comptee', 'sans_justificatif',
     ] as const

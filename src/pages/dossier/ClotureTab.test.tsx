@@ -2144,9 +2144,17 @@ describe('ClotureTab — la concordance de la 2035 avec les écritures', () => {
       .toEqual([null, 'Recettes', 'Dépenses', 'Résultat', null, 'Recettes', 'Dépenses', 'Résultat'])
   })
 
+  // Payée : « Générer » l'écrirait (DEMO2-Q4 n'écarte qu'une pièce qu'aucun paiement ne règle).
+  const PAYEE_EN_MARS = {
+    id: 'l-mars', dossier_id: 'dossier-de-test', date: '2025-03-12', libelle: 'PRLV FOURNISSEUR', montant: -120,
+    statut: 'rapprochee', piece_id: 'p1', cotisation_id: null, prelevement_personnel: false,
+    source_fichier: null, libelle_brut: null, created_at: '2025-03-13T09:00:00Z',
+  }
+
   it('nomme la source qui manque au brouillon, et l’onglet où l’écrire', async () => {
     poserSansCotisation()
     faux.parTable.ecritures_brouillon = []
+    faux.parTable.lignes_bancaires = [PAYEE_EN_MARS]
     monter()
     const c = await carte()
     c.getByText(/1 source de la 2035 ne se retrouve pas dans les écritures de l’exercice/)
@@ -2155,6 +2163,19 @@ describe('ClotureTab — la concordance de la 2035 avec les écritures', () => {
     c.getByText(/aucune écriture ne la porte : à écrire/)
     c.getByText('Écritures')
     expect(c.queryAllByText(CONCORDE)).toHaveLength(0)
+  })
+
+  // DEMO2-Q4 (A) : sans aucun paiement, rien ne s'écrit d'elle — la carte le dit, et renvoie à Banque, pas au bouton.
+  it('une pièce qu’aucun paiement ne règle : elle attend son paiement, à rapprocher dans Banque', async () => {
+    poserSansCotisation()
+    faux.parTable.ecritures_brouillon = []
+    monter()
+    const c = await carte()
+    c.getByText(/1 source de la 2035 ne se retrouve pas dans les écritures de l’exercice/)
+    c.getByText('1 pièce qui attend son paiement')
+    c.getByText(/faute de paiement connu : rien ne s’écrit pour elle avant son paiement, à rapprocher dans Banque/)
+    c.getByText('Banque')
+    expect(c.queryAllByText(/à écrire$/)).toHaveLength(0)
   })
 
   it('lit TOUT le brouillon : une écriture d’un autre exercice dit pourquoi elle manque à celui-ci', async () => {

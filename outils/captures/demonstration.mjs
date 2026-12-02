@@ -160,8 +160,8 @@ const ETAPES = [
     jouer: async (page) => { await exercice(page, 2026); await attendre(page, 'Solde de la caisse') },
   },
   {
-    // La pièce de Pharmadémo, validée, n'a pas d'écriture : associée en 1.3, elle se génère payée. (Générée AVANT son paiement, son
-    // écriture de trésorerie n'aurait pas de jambe de banque : le déroulé fait associer d'abord.)
+    // La pièce de Pharmadémo, validée, n'a pas d'écriture : associée en 1.3, elle se génère payée. (Avant son paiement, « Générer »
+    // ne l'écrirait pas : elle attendrait son paiement, DEMO2-Q4 (A).)
     nom: '1.7-ecritures-2026-generer', chemin: dossier('ecritures'), ecritQuelqueChose: true,
     jouer: async (page, etat) => {
       await exercice(page, 2026)
