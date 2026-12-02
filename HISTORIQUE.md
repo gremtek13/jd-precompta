@@ -56884,3 +56884,17 @@ plafond ne sont pas connus). Tests aux bornes (planchers, 4/3 PASS, 4,53 PASS, 8
 import d'un dossier, catégorisation, ajout de documents, six de Financement, quatre de Suppléments) portent `useFocusDeLaFenetre` et
 le rôle de dialogue. Le crochet lit désormais l'élément d'avant au PREMIER RENDU : un champ `autoFocus` prenait le focus avant l'effet,
 et la fermeture le rendait au document. Banc : `FENETRE_ARTICLE` écarte tout titre `fenetre-…` ; 1 440 et 390 px, les quatre fautes connues.
+### 02/12/2026 — PATIENT-Q3 ET GARD-Q2 : LA PIÈCE « AUTRE » D'UN DOSSIER DE SANTÉ HORS DU MODÈLE, LA CLASSIFICATION D'EXTRACT-PIECE COPIÉE
+
+(Agent architecte, en autonomie, sur la recommandation ; aucune migration ; deux fonctions à redéployer.) **PATIENT-Q3 (A)** : la règle
+de la section de l'assurance maladie (code NAF de la division 86 ou de la liste fermée, ou un import en base) est copiée dans
+`agent-comptable` (bloc COPIE sectionAssuranceMaladie, `importsDesComptes` et `dossierDeSanteAuModele` ajoutés au module) ; le code NAF
+est lu avec le dossier, les imports des paiements et du facturé comptés (`head`), un compte illisible tenant le dossier pour un dossier
+de santé (le côté fermé). En santé, `lister_pieces` rend une pièce « autre » sans tiers ni fichier, et `lister_ecritures` nomme sa ligne
+« Pièce du JJ/MM/AAAA, 0,00 € » ; la ligne d'une pièce rattachée à un crédit, ou à un débit qui rend l'argent d'un client, prend le nom
+du mouvement, quelle que soit la pièce (`nomParLeMouvement`, partagé avec la ligne du relevé) ; la consigne le dit, sous la condition
+seule. Hors santé, les cas d'avant du bloc rejoués avec `sante` faux, inchangés, et la consigne au caractère près. Reste : le tiers
+d'une pièce « achat » dans `lister_pieces` (un fournisseur ; un patient si la pièce est mal classée). `aucunPatientAuModele.test.ts`
+porte quatre cas de plus (« autre », note d'honoraires en « achat », santé par un import, hors santé non aveugle). **GARD-Q2 (A)** :
+`lib/classificationDuDocument.ts` (marqueurs, seuil `OCCURRENCES_D_UN_RELEVE`, `classifieDocument`), copié après le bloc du titre ;
+aucun cas ne jugeait le seuil : le test de copie le juge de zéro à cinq codes, et un seuil à 2 ou 4, dans la copie ou l'original, vire au rouge.
