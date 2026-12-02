@@ -54,6 +54,9 @@ export default function EncartFactureElectronique(props: Props) {
   const texte = (phrases: string[]) => phrases.map((p) => <span key={p} className="encart-fe-texte">{p}</span>)
 
   let corps: ReactNode = null
+  // Le motif d'un refus, chez le client : en infobulle de la phrase ET de la ligne d'état « Lecture impossible », que la tuile du
+  // téléphone montre seule (PRAT2-Q3 (A)) — jamais dans la phrase.
+  let infobulle: string | undefined
   if (lecture.etat === 'lue') {
     const { lu } = lecture
     const manque = phrasesDeCeQuiManque(lu, aujourdhui)
@@ -82,7 +85,9 @@ export default function EncartFactureElectronique(props: Props) {
       </div>
     )
   } else if (lecture.etat !== 'en_cours') {
-    corps = <p className="encart-fe-texte encart-fe-panne">{phraseDeLaLectureRatee(espace, lecture)}</p>
+    const ratee = phraseDeLaLectureRatee(espace, lecture)
+    infobulle = ratee.technique ?? undefined
+    corps = <p className="encart-fe-texte encart-fe-panne" title={infobulle}>{ratee.phrase}</p>
   }
 
   return (
@@ -90,6 +95,7 @@ export default function EncartFactureElectronique(props: Props) {
       className={`span-12 encart-fe${espace === 'client' ? ' encart-fe-client' : ''}`}
       titre="Facture électronique"
       sousTitre={ligneDEtat(lecture, aujourdhui)}
+      infobulleDuSousTitre={infobulle}
       action={espace === 'client'
         ? <Link to="/mes-ventes" className="btn btn-outline btn-sm encart-fe-va">Mes ventes</Link>
         : <button type="button" className="btn btn-outline btn-sm" onClick={() => props.onNavigate('pieces')}>Justificatifs</button>}

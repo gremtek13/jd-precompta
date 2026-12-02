@@ -2507,6 +2507,28 @@ const choisirSeptembre = async (page) => {
   await page.locator('#caisse-mois').selectOption('9')
   await page.getByRole('heading', { name: 'Septembre 2026' }).waitFor({ timeout: 10000 })
 }
+// UNE FONCTION REFUSÉE, DITE AU PRATICIEN SANS LE MESSAGE DE LA BASE (PRAT2, 02/12/2026) : sur le modèle des `client/*-refusees`,
+// sous le levier `banc-fonction-refusee` (fauxSupabase.ts : 42501, comme PostgREST), l'écran dit ce que le refus empêche ; le motif
+// brut (« permission denied for function … ») ne vit que dans l'infobulle de la phrase. Le levier se retire ensuite, pour que les
+// visites suivantes, qui rechargent la page, lisent comme avant.
+const visiteSousFonctionRefusee = ({ nom, chemin, nav, fonction, attendu }) => ({
+  chemin, nom, nav,
+  apres: async (page) => {
+    await page.evaluate((f) => localStorage.setItem('banc-fonction-refusee', f), fonction)
+    await page.reload()
+    try {
+      const phrase = page.getByText(attendu).first()
+      await phrase.waitFor({ timeout: 10000 })
+      await phrase.scrollIntoViewIfNeeded()
+      const texte = await page.locator('.main').innerText()
+      if (/permission denied|42501/.test(texte)) throw new Error('le message brut de la base se lit à l’écran du praticien')
+      if (!(await phrase.getAttribute('title'))) throw new Error('le motif du refus manque à l’infobulle')
+    } finally {
+      await page.evaluate(() => localStorage.removeItem('banc-fonction-refusee'))
+    }
+  },
+})
+
 export const VISITES_CAISSE_CLIENT = [
   { chemin: '#/accueil', nom: 'client/caisse-accueil', apres: async (page) => { await page.getByRole('link', { name: /Ma caisse/ }).first().waitFor({ timeout: 10000 }) } },
   // « Mon échéancier » (étape C1) sur le cabinet infirmier, avec « Banque » : ses cotisations et leurs montants, et la carte de
@@ -2618,6 +2640,11 @@ export const VISITES_CAISSE_CLIENT = [
       }
     },
   })),
+  // Sous `droits_sur_le_dossier` refusée : « Ma caisse » se ferme, « Mes pièces » tait la caisse (et n'offre aucun paiement).
+  ...[
+    { nom: 'client/ma-caisse-fonction-refusee', chemin: '#/ma-caisse', attendu: /^Ta caisse ne s’affiche pas : / },
+    { nom: 'client/mes-pieces-fonction-refusee', chemin: '#/mes-pieces', attendu: /^Ta caisse n’a pas pu être lue/ },
+  ].map((v) => visiteSousFonctionRefusee({ ...v, nav: true, fonction: 'droits_sur_le_dossier' })),
 ]
 
 export const VISITES_BANQUE_CLIENT = [
@@ -2661,6 +2688,20 @@ export const VISITES_BANQUE_CLIENT = [
       await sansLevier(page, 'banc-comptes')
     },
   },
+  // Sous `droits_sur_le_dossier` refusée (PRAT2) : chaque écran de la banque, des ventes, des comptes et de l'échéancier se ferme
+  // sur sa phrase, le motif en infobulle — AVANT les visites du dossier basculé, qui rechargent la page sur une autre société.
+  ...[
+    { nom: 'client/ma-banque-fonction-refusee', chemin: '#/ma-banque', attendu: /^Ta banque ne s’affiche pas : / },
+    { nom: 'client/mes-ventes-fonction-refusee', chemin: '#/mes-ventes', attendu: /^Tes factures ne s’affichent pas : / },
+    { nom: 'client/mes-comptes-fonction-refusee', chemin: '#/mes-comptes', attendu: /^Tes comptes ne s’affichent pas : / },
+    { nom: 'client/mon-echeancier-fonction-refusee', chemin: '#/mon-echeancier', attendu: /^Les montants de tes cotisations ne s’affichent pas : / },
+  ].map((v) => visiteSousFonctionRefusee({ ...v, nav: true, fonction: 'droits_sur_le_dossier' })),
+  // L'encart « Facture électronique » de l'accueil sous `etat_facture_electronique` refusée (PRAT2-Q3 (A)) : « Lecture impossible »,
+  // le motif en infobulle — la ligne d'état, que la tuile du téléphone montre seule. Sans `nav` : l'accueil cache la barre du bas.
+  visiteSousFonctionRefusee({
+    nom: 'client/accueil-facture-electronique-fonction-refusee', chemin: '#/accueil', nav: false,
+    fonction: 'etat_facture_electronique', attendu: /^Lecture impossible$/,
+  }),
   // LA FENÊTRE DES ENCAISSEMENTS D'UNE FACTURE SOURCE, CHEZ LE CLIENT (ligne 28.65, étape VF5b), sur le dossier basculé (d12),
   // que la clé `banc-client-basculee` donne au compte du banc avec « Ventes » et « Banque » — EN DERNIER : la page se recharge
   // pour la lire, et le compte n'a plus que cette société. Les exercices validés, qu'il ne lit pas, se disent jugés par la base ;
