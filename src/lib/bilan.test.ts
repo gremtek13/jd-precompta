@@ -133,6 +133,20 @@ describe('bilanDeLExercice — des bilans calculés à la main', () => {
     expect(codes(b)).toEqual(['premier-exercice'])
   })
 
+  // Le contrôle des gardiens (02/12/2026) : 0,29 × 100 vaut 28,999999999999996 en virgule flottante — une ligne se lit
+  // en centimes par l'entier le plus proche, jamais tronquée.
+  it('des montants que la virgule flottante loge sous leur centime : 0,29 € et 1,15 € comptent leurs centimes', () => {
+    const ecritures = [
+      ...ecrire('2026-01-02', [['411000', 'D', 0.29], ['706000', 'C', 0.29]], { piece_id: 'p1' }),
+      ...ecrire('2026-01-03', [['411000', 'D', 1.15], ['706000', 'C', 1.15]], { piece_id: 'p1' }),
+    ]
+    const b = etabli(bilanDeLExercice(entrees({ ecritures, pieces: [piece('p1', 'Alphamed')] })))
+    // Le détail par tiers retrouve le solde du compte : aucun « détail qui ne retrouve pas le solde ».
+    expect(actifDe(b, 'clients').contributions).toEqual([expect.objectContaining({
+      compte: '411000', centimes: 144, tiers: [{ auxiliaire: 'CALPHAMED', libelle: 'Alphamed', centimes: 144 }],
+    })])
+  })
+
   it('un emprunt, un véhicule amorti et une perte', () => {
     const ecritures = [
       ...ecrire('2026-01-05', [['512000', 'D', 5_000], ['101000', 'C', 5_000]]),
