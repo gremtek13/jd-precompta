@@ -3,7 +3,7 @@ import { estUneBanque, type BanquesDuDossier } from './banqueDuMouvement'
 import { resteRegleParSaReprise, type PiecesCitees } from './facturesSources'
 import { mouvementJustifieParLeReleve, referenceDuReleve } from './affectationBanque'
 import { nomDuVehicule } from './forfaitKilometrique'
-import { empreinteCourte, referenceDeLaLiquidation, referenceDeLOuvertureEclatee, referenceDuPaiementPersonnel } from './fec'
+import { empreinteCourte, referenceDUnePiece, referenceDeLaLiquidation, referenceDeLOuvertureEclatee, referenceDuPaiementPersonnel } from './fec'
 import { exerciceDeLaLigneDInventaire, referenceDeLInventaire } from './pieceDeLInventaire'
 import {
   ECRITURES_LIBRES_ABSENTES, auteurDeLaVersion, indexDesEcrituresLibres, instantDeLaVersion, referenceDeLEcritureLibre,
@@ -268,7 +268,7 @@ export interface LignePisteAudit {
 export interface JustificatifsDesVentes extends VentesFactureesDesExports {
   /** Les pièces désignées exemplaires d'une facture ou d'un avoir, quel que soit leur statut : leur dépôt et leur empreinte,
    *  jamais leur nom (`designationDUnePiece`, JJ1Q1-Q1). */
-  exemplaires: readonly Pick<Piece, 'id' | 'facture_id' | 'created_at' | 'storage_hash'>[]
+  exemplaires: readonly Pick<Piece, 'id' | 'facture_id' | 'date_piece' | 'created_at' | 'storage_hash'>[]
   /**
    * Les pièces citées par une facture reprise, lien actif (étape A8c4 ; lib/facturesSources.ts) : en trésorerie, elles ne
    * s'écrivent qu'à leurs paiements. Sans écriture, une telle pièce n'en « manque » pas : le registre de sa facture
@@ -323,7 +323,8 @@ export interface RegistreAudit {
 //   - « Tiers » d'une facture ou d'un encaissement : le client seulement quand c'est une entreprise (`nomDuClientEcrit`,
 //     lib/libellesDesVentes.ts, le prédicat d'IdClient, FEC22-Q7) ; sinon la colonne se tait ;
 //   - « Fichier justificatif » : jamais le nom du fichier déposé, mais sa date de dépôt à Paris et les huit premiers
-//     caractères de l'empreinte que la pièce porte déjà (`designationDUnePiece`) ; sans empreinte, la pièce le dit. Le
+//     caractères de l'empreinte que la pièce porte déjà (`designationDUnePiece`) ; sans empreinte, la pièce le dit, et sa
+//     PieceRef (EXPDEMO-Q3 (A)). Le
 //     libellé d'une pièce sans écriture, qui retombait sur lui, suit depuis JJ1Q1-Q2 la règle de ses écritures
 //     (`libelleDUnePiece` : « Pièce du JJ/MM/AAAA » sans fournisseur lu).
 // Rien ne change en base, ni dans le FEC, ni à l'écran : le relevé importé garde son texte.
@@ -331,11 +332,15 @@ export interface RegistreAudit {
 // La longueur de l'empreinte courte (`LONGUEUR_DE_L_EMPREINTE_COURTE`, lib/fec.ts) est celle de PieceRef (JJ1Q1-Q3) : le
 // FEC et la piste désignent la même pièce par les mêmes huit caractères ; son SHA-256 entier a sa colonne ici.
 
-/** Ce que la piste dit d'une pièce à la place du nom de son fichier : son dépôt, au jour de Paris, et son empreinte courte. */
-export function designationDUnePiece(piece: Pick<Piece, 'created_at' | 'storage_hash'>): string {
+/** Ce que la piste dit d'une pièce à la place du nom de son fichier : son dépôt, au jour de Paris, et son empreinte courte.
+ *  Sans empreinte de la forme d'un SHA-256 (`sha256DeLaPiece` nul : absente, ou d'une autre forme), la pièce le dit et se
+ *  désigne par sa PieceRef, tirée par la fonction même du FEC (`referenceDUnePiece`) : le lecteur la retrouve dans le FEC et
+ *  dans l'archive des justificatifs sous les mêmes caractères (EXPDEMO-Q3 (A), 02/12/2026). */
+export function designationDUnePiece(piece: Pick<Piece, 'id' | 'date_piece' | 'created_at' | 'storage_hash'>): string {
   const depot = formatDate(dateAParis(piece.created_at))
-  const court = empreinteCourte(piece.storage_hash)
-  return court === null ? `Pièce déposée le ${depot}, sans empreinte` : `Pièce déposée le ${depot}, empreinte ${court}`
+  return sha256DeLaPiece(piece.storage_hash) === null
+    ? `Pièce déposée le ${depot}, sans empreinte, référence ${referenceDUnePiece(piece)}`
+    : `Pièce déposée le ${depot}, empreinte ${empreinteCourte(piece.storage_hash)}`
 }
 
 /** L'empreinte que la colonne « Empreinte SHA-256 » imprime : soixante-quatre chiffres hexadécimaux, sinon rien — une valeur

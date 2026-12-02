@@ -486,7 +486,7 @@ describe('le FEC et la piste d’audit : le paiement par la caisse au journal de
     const registre = { immobilisations: [], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE }
     const [ligneCaisse] = pisteAudit(brouillon, [achat], [], [], { ouverture: null, ...registre, caisse: caisseLue(ops), plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } }).filter((l) => l.compte === '530000')
     expect(ligneCaisse).toMatchObject({
-      pieceId: 'p-achat', pieceFichier: 'Pièce déposée le 21/12/2025, sans empreinte', mouvementDate: '2026-01-05', mouvementMontant: -120, manque: [],
+      pieceId: 'p-achat', pieceFichier: 'Pièce déposée le 21/12/2025, sans empreinte, référence 20260102-p-achat', mouvementDate: '2026-01-05', mouvementMontant: -120, manque: [],
       mouvementLibelle: 'Paiement en espèces par la caisse, saisi par le cabinet — Brouillard de caisse du 05/01/2026, tenu hors de l’application',
     })
     const parLeClient = pisteAudit(brouillon, [achat], [], [], { ouverture: null, ...registre, caisse: caisseLue([{ ...ops[0], origine: 'client' }]), plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })

@@ -281,7 +281,7 @@ describe('pisteAudit — la chaîne complète, dans les deux sens', () => {
     // du fichier à la place laisserait croire à une preuve d'intégrité qui n'existe pas.
     const lignes = pisteAudit([ecriture({ piece_id: 'p1' })], [piece('p1', { storage_hash: null })], [], [], SANS_REGISTRE)
     expect(lignes[0].pieceEmpreinte).toBeNull()
-    expect(lignes[0].pieceFichier).toBe('Pièce déposée le 10/03/2026, sans empreinte')
+    expect(lignes[0].pieceFichier).toBe('Pièce déposée le 10/03/2026, sans empreinte, référence 20260310-p1')
   })
 
   it('ne donne pour empreinte que ce qui en a la forme : la colonne SHA-256 et les huit caractères du FEC (EXPDEMO, 02/12/2026)', () => {
@@ -291,13 +291,41 @@ describe('pisteAudit — la chaîne complète, dans les deux sens', () => {
     const fausse = piece('p1', { storage_hash: 'demonstration-000000000021' })
     const lignes = pisteAudit([ecriture({ piece_id: 'p1' })], [fausse], [], [], SANS_REGISTRE)
     expect(lignes[0].pieceEmpreinte).toBeNull()
-    expect(lignes[0].pieceFichier).toBe('Pièce déposée le 10/03/2026, sans empreinte')
-    expect(designationDUnePiece(fausse)).toBe('Pièce déposée le 10/03/2026, sans empreinte')
+    expect(lignes[0].pieceFichier).toBe(`Pièce déposée le 10/03/2026, sans empreinte, référence ${referenceDUnePiece(fausse)}`)
+    expect(designationDUnePiece(fausse)).toBe(`Pièce déposée le 10/03/2026, sans empreinte, référence ${referenceDUnePiece(fausse)}`)
     // Une empreinte entière reste la sienne ; ses huit premiers caractères sont ceux de la PieceRef.
     const vraie = piece('p2', { storage_hash: 'ABCDEF01'.repeat(8) })
     const l2 = pisteAudit([ecriture({ piece_id: 'p2' })], [vraie], [], [], SANS_REGISTRE)
     expect(l2[0].pieceEmpreinte).toBe('ABCDEF01'.repeat(8))
     expect(l2[0].pieceFichier).toBe(`Pièce déposée le 10/03/2026, empreinte ${referenceDUnePiece(vraie).slice(-8)}`)
+  })
+
+  it('une pièce sans empreinte de forme SHA-256 dit « sans empreinte, référence <PieceRef> », la PieceRef du FEC (EXPDEMO-Q3 (A))', () => {
+    // Le lecteur de la piste retrouve la pièce dans le FEC par la même référence, tirée par la même fonction
+    // (`referenceDUnePiece`) : sa date, puis le début de son empreinte quand elle en a la forme, sinon de son identifiant.
+    const cas = [
+      piece('a1b2c3d4-0000-4000-8000-000000000001', { storage_hash: null }),
+      piece('a1b2c3d4-0000-4000-8000-000000000002', { storage_hash: '   ' }),
+      piece('a1b2c3d4-0000-4000-8000-000000000003', { storage_hash: 'demonstration-000000000021' }),
+      // Huit chiffres hexadécimaux en tête, mais pas un SHA-256 entier : la PieceRef les lit, la colonne SHA-256 se tait.
+      piece('a1b2c3d4-0000-4000-8000-000000000004', { storage_hash: 'abcdef0123', date_piece: null, created_at: '2026-04-01T22:30:00Z' }),
+    ]
+    for (const p of cas) {
+      const ref = referenceDUnePiece(p)
+      expect(designationDUnePiece(p)).toMatch(/^Pièce déposée le \d{2}\/\d{2}\/\d{4}, sans empreinte, référence /)
+      expect(designationDUnePiece(p).endsWith(`, référence ${ref}`)).toBe(true)
+      const [ligne] = pisteAudit([ecriture({ piece_id: p.id })], [p], [], [], SANS_REGISTRE)
+      expect(ligne.pieceEmpreinte).toBeNull()
+      expect(ligne.pieceFichier).toBe(designationDUnePiece(p))
+      // La même que celle du FEC de ce brouillon.
+      const fec = genererFec([ecriture({ piece_id: p.id }), ecriture({ id: `${p.id}-b`, piece_id: p.id, compte: '512000', sens: 'credit' })],
+        [p], [], [], modeleDeTest('tresorerie'), [], SANS_LETTRAGE, SANS_ECRITURE_DE_VENTE, OPERATIONS_DE_CAISSE_ABSENTES, CHAMPS_BNC_NON_EXPORTES)
+      expect(fec).toContain(`\t${ref}\t`)
+    }
+    expect(designationDUnePiece(cas[3])).toBe('Pièce déposée le 02/04/2026, sans empreinte, référence 20260402-abcdef01')
+    // Une empreinte entière : rien ne change.
+    const entiere = piece('p5', { storage_hash: 'f'.repeat(64) })
+    expect(designationDUnePiece(entiere)).toBe('Pièce déposée le 10/03/2026, empreinte ffffffff')
   })
 })
 
@@ -333,10 +361,10 @@ describe('pisteAudit — ne nomme pas un patient (JJ1Q1-Q1)', () => {
     const nommee = piece('p1', { nom_fichier: 'patiente-fictive.pdf', created_at: '2026-03-09T23:30:00Z', storage_hash: '0123456789abcdef'.repeat(4) })
     const sansEmpreinte = piece('p2', { nom_fichier: 'patient-fictif.pdf', created_at: '2026-03-11T08:00:00Z', storage_hash: null })
     expect(designationDUnePiece(nommee)).toBe('Pièce déposée le 10/03/2026, empreinte 01234567')
-    expect(designationDUnePiece(sansEmpreinte)).toBe('Pièce déposée le 11/03/2026, sans empreinte')
+    expect(designationDUnePiece(sansEmpreinte)).toBe('Pièce déposée le 11/03/2026, sans empreinte, référence 20260310-p2')
     const lignes = pisteAudit([ecriture({ piece_id: 'p1' })], [nommee, sansEmpreinte], [], [], SANS_REGISTRE)
     expect(new Map(lignes.map((l) => [l.pieceId, l.pieceFichier]))).toEqual(new Map([
-      ['p1', 'Pièce déposée le 10/03/2026, empreinte 01234567'], ['p2', 'Pièce déposée le 11/03/2026, sans empreinte'],
+      ['p1', 'Pièce déposée le 10/03/2026, empreinte 01234567'], ['p2', 'Pièce déposée le 11/03/2026, sans empreinte, référence 20260310-p2'],
     ]))
     // L'empreinte entière garde sa colonne, inchangée.
     expect(lignes.find((l) => l.pieceId === 'p1')!.pieceEmpreinte).toBe('0123456789abcdef'.repeat(4))

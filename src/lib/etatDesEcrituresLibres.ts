@@ -3,7 +3,7 @@ import { contrePassationDe, origineDe } from './contrePassationDesEcrituresLibre
 import { classeDeResultat, type ModeComptableDeLEcriture } from './ecritureLibre'
 import { dateAParis, formatDate } from './format'
 import type { BlocDuPdf } from './lettresDeMissionVue'
-import { champCsv, designationDUnePiece } from './pisteAudit'
+import { champCsv, designationDUnePiece, sha256DeLaPiece } from './pisteAudit'
 import { pdfDesBlocs } from './pdfLettreDeMission'
 import type { Piece } from './types'
 
@@ -32,7 +32,7 @@ export interface ContexteDeLEtat {
   // L'adresse de chaque compte qui a écrit une version ; un compte absent se dit « le cabinet ».
   auteurs: ReadonlyMap<string, string>
   // Les pièces que les écritures citent, lues ; une pièce absente se dit « hors du jeu chargé », jamais tue.
-  pieces: ReadonlyMap<string, Pick<Piece, 'id' | 'created_at' | 'storage_hash'>>
+  pieces: ReadonlyMap<string, Pick<Piece, 'id' | 'date_piece' | 'created_at' | 'storage_hash'>>
   // La lecture porte le lien de la contre-passation (`contre_passe_id`, lu sous le drapeau d'EL7 levé) : l'état le nomme. Faux :
   // l'état d'hier, sans la colonne.
   contrePassation: boolean
@@ -104,7 +104,9 @@ export function lignesDeLEtat(
       const commun = {
         reference: referenceDeLEcritureLibre(e), date: e.date, libelle: e.libelle, motif: e.motif, extourne: e.avec_extourne,
         version: e.version, auteur: auteurDeLaVersion(e, contexte.auteurs), instant: instantAParis(instantDeLaVersion(e)),
-        pieceCitee, pieceEmpreinte: citee?.storage_hash?.trim() ?? '',
+        // L'empreinte, par la règle de la piste d'audit : une valeur qui n'a pas la forme d'un SHA-256 ne s'imprime pas comme
+        // telle (EXPDEMO-Q3 (A), 02/12/2026 ; la désignation dit alors « sans empreinte » et la PieceRef).
+        pieceCitee, pieceEmpreinte: sha256DeLaPiece(citee?.storage_hash) ?? '',
         contrePassation: contexte.contrePassation ? contrePassationDansLEtat(e, ecritures) : '',
       }
       return e.lignes.map((l): LigneDeLEtat => ({
