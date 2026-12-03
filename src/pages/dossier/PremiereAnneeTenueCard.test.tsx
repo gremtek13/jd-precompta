@@ -100,9 +100,8 @@ describe('PremiereAnneeTenueCard — dire la première année que le cabinet tie
   it('non dite : la carte le dit, dit ce que cela change et ce que cela laisse, et n’écrit rien', () => {
     monter(null)
     expect(screen.getByText('Non dite')).toBeTruthy()
-    expect(screen.getByText(/Tant qu’elle n’est pas dite, la Vue d’ensemble et le tableau de bord réclament l’exercice précédent comme avant/)).toBeTruthy()
-    // Honnête sur ce qu'elle ne couvre pas : les écrans du client réclament encore l'exercice précédent (NEUF3Q3-Q1).
-    expect(screen.getByText(/« Mes pièces » et l’accueil de votre client demandent encore l’exercice précédent comme avant/)).toBeTruthy()
+    // Les écrans du client suivent la même année (NEUF3Q3-Q1 (A)) : la phrase les nomme.
+    expect(screen.getByText(/Tant qu’elle n’est pas dite, la Vue d’ensemble, le tableau de bord, « Mes pièces » et l’accueil de votre client réclament l’exercice précédent comme avant/)).toBeTruthy()
     expect(bouton('Dire la première année tenue')).toBeTruthy()
     expect(faux.ecritures).toHaveLength(0)
   })
@@ -110,8 +109,7 @@ describe('PremiereAnneeTenueCard — dire la première année que le cabinet tie
   it('dite : l’année se lit, et la phrase dit qu’un exercice antérieur ne se réclame plus, l’exercice en cours toujours', () => {
     monter(2026)
     expect(screen.getByText('2026')).toBeTruthy()
-    expect(screen.getByText(/ne réclament plus un exercice antérieur à 2026\. L’exercice en cours se réclame toujours\./)).toBeTruthy()
-    expect(screen.getByText(/« Mes pièces » et l’accueil de votre client demandent encore l’exercice précédent comme avant/)).toBeTruthy()
+    expect(screen.getByText(/« Mes pièces » et l’accueil de votre client ne réclament plus un exercice antérieur à 2026\. L’exercice en cours se réclame toujours\./)).toBeTruthy()
     expect(bouton('Changer l’année')).toBeTruthy()
   })
 

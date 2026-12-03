@@ -18,8 +18,8 @@ import {
 // retient (VERS-Q2) : une année changée depuis, d'un autre onglet, n'est plus écrasée sans un mot, et la ligne rendue porte la
 // nouvelle version, que la page garde. Aucune ligne rendue : changée depuis, ou refusée ; le dossier se relit.
 //
-// CE QUE LA CARTE DIT, ET NE PRÉTEND PAS : les écrans du CLIENT (« Mes pièces », l'accueil) réclament encore l'exercice précédent
-// comme hier, tant que le cabinet n'a pas tranché NEUF3Q3-Q1 — la phrase le dit, jamais « le client n'est plus sollicité ».
+// CE QUE LA CARTE DIT : les écrans du CLIENT (« Mes pièces », l'accueil) suivent la même année (NEUF3Q3-Q1 (A)) — ils lisent la
+// colonne avec la ligne du dossier, et la phrase le dit.
 
 interface Props {
   dossierId: string
@@ -110,9 +110,8 @@ export default function PremiereAnneeTenueCard({
           </p>
           <p className="muted" style={{ margin: '4px 0 0' }}>
             {premiereAnnee === null
-              ? 'Tant qu’elle n’est pas dite, la Vue d’ensemble et le tableau de bord réclament l’exercice précédent comme avant : ses relevés, ses cotisations, ses pièces.'
-              : `La Vue d’ensemble et le tableau de bord ne réclament plus un exercice antérieur à ${premiereAnnee}. L’exercice en cours se réclame toujours.`}
-            {' '}« Mes pièces » et l’accueil de votre client demandent encore l’exercice précédent comme avant.
+              ? 'Tant qu’elle n’est pas dite, la Vue d’ensemble, le tableau de bord, « Mes pièces » et l’accueil de votre client réclament l’exercice précédent comme avant : ses relevés, ses cotisations, ses pièces.'
+              : `La Vue d’ensemble, le tableau de bord, « Mes pièces » et l’accueil de votre client ne réclament plus un exercice antérieur à ${premiereAnnee}. L’exercice en cours se réclame toujours.`}
           </p>
           <button type="button" className="btn btn-outline btn-sm" style={{ marginTop: 10 }} onClick={ouvrir}>
             {premiereAnnee === null ? 'Dire la première année tenue' : 'Changer l’année'}

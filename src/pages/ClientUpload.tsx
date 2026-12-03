@@ -9,7 +9,7 @@ import { creerReservoir } from '../lib/reservoir'
 import { anneeEtMoisEcoules, aujourdHuiAParis, formatDate } from '../lib/format'
 import { lireAnneesCloturees } from '../lib/clotureExercice'
 import { exercicesAReclamer, pointsAEnvoyer, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
-import { PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT } from '../lib/premiereAnneeTenue'
+import { lireLaPremiereAnneeTenue, PREMIERE_ANNEE_TENUE_PREVUE } from '../lib/premiereAnneeTenue'
 import type { CotisationDeclaree, DocumentDivers, LigneBancaire, Piece, PieceCommentaire } from '../lib/types'
 import BarreRecherche from '../components/BarreRecherche'
 import { correspondALaRecherche } from '../lib/recherche'
@@ -273,6 +273,18 @@ export default function ClientUpload() {
   const adresseCollecte = lectureAdresse?.adresse ?? null
   const { copie: adresseCopiee, refusee: copieRefusee, copier: copierAdresse } = useCopieDuTexte(adresseCollecte)
 
+  // La première année tenue du dossier (NEUF3Q3-Q1 (A)), lue À PART — cet écran ne lit pas la ligne du dossier en entier — et SOUS le
+  // drapeau : baissé, la colonne n'existe pas, aucune lecture ne la nomme. Gardée AVEC son dossier, comme l'adresse : l'année d'une
+  // société ne sert jamais sous une autre. Une lecture ratée la laisse nulle (`lireLaPremiereAnneeTenue`).
+  const [anneeTenueLue, setAnneeTenueLue] = useState<{ dossierId: string; annee: number | null } | null>(null)
+  useEffect(() => {
+    if (!dossierId || !PREMIERE_ANNEE_TENUE_PREVUE) return
+    let annule = false
+    lireLaPremiereAnneeTenue(supabase.from('dossiers').select('premiere_annee_tenue').eq('id', dossierId).maybeSingle())
+      .then((annee) => { if (!annule) setAnneeTenueLue({ dossierId, annee }) })
+    return () => { annule = true }
+  }, [dossierId])
+
   // Une lecture plus lente que le changement de société n'écrit pas : le drapeau d'annulation.
   useEffect(() => {
     if (!dossierId) return
@@ -495,9 +507,10 @@ export default function ClientUpload() {
   // Checklist du cabinet : elle était écrite trois fois ici et avait déjà divergé deux fois. Ce qui
   // reste propre à cet écran est le CRITÈRE — on compte les DÉPÔTS (« ai-je envoyé quelque
   // chose ? »), là où le cabinet compte les pièces DATÉES de l'exercice.
-  // La première année tenue (NEUF3-Q3 (A)) n'a PAS cours ici : « Mes pièces » réclame l'exercice précédent comme hier, jusqu'à la
-  // réponse du cabinet à NEUF3Q3-Q1 (lib/premiereAnneeTenue.ts, `PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT`).
-  const exercices = exercicesAReclamer(ANNEE_COURANTE, MOIS_ECOULES, anneesCloturees, PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT)
+  // La première année tenue (NEUF3-Q3 (A), NEUF3Q3-Q1 (A)) : celle du dossier AFFICHÉ, comme l'accueil et le cabinet — nulle tant qu'elle
+  // n'est pas revenue pour cette société, et si sa lecture a raté : l'exercice précédent se réclame comme hier.
+  const premiereAnneeTenue = anneeTenueLue !== null && anneeTenueLue.dossierId === dossierId ? anneeTenueLue.annee : null
+  const exercices = exercicesAReclamer(ANNEE_COURANTE, MOIS_ECOULES, anneesCloturees, premiereAnneeTenue)
   // Les points et leur lecture : `lib/resteAEnvoyer.ts`, partagé avec l'accueil (PRAT-Q2 (A)).
   const items = pointsAEnvoyer({ exercices, anneeEnCours: ANNEE_COURANTE, lignes, cotisations, depots, entieres: listesEntieres })
 
@@ -542,9 +555,9 @@ export default function ClientUpload() {
           </div>
         ))}
       </div>
-      {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue: PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT }) && (
+      {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue }) && (
         <p className="muted" style={{ fontSize: '0.82rem', marginTop: -12, marginBottom: 20 }}>
-          {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue: PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT })}
+          {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue })}
         </p>
       )}
 

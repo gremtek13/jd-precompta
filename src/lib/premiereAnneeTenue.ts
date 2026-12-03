@@ -18,22 +18,15 @@ import { anneeDe, aujourdHuiAParis } from './format'
 // année ne fait que retirer, jamais ajouter une demande.
 //
 // ÉCRIT PAR LE CABINET DU DOSSIER SEUL (`dossiers_update`, `admin_du_dossier`), lu aussi par ses accès clients : les écrans du
-// client (« Mes pièces », l'accueil) gardent la règle d'hier tant que le cabinet n'a pas tranché NEUF3Q3-Q1 — ils passent `null`
-// à `exercicesAReclamer`, explicitement.
+// client (« Mes pièces », l'accueil) la suivent aussi (NEUF3Q3-Q1 (A), décision du cabinet du 03/12/2026) — les trois écrans disent
+// la même chose au même moment. Même règle que le cabinet : sous `PREMIERE_ANNEE_TENUE_PREVUE`, la colonne du dossier AFFICHÉ ; une
+// colonne non lue ou une lecture ratée vaut nul, et le client se voit réclamer comme hier (le sens sûr).
 
 /** Le drapeau de la migration `premiere_annee_tenue` (NEUF3-Q3 (A), en production depuis le 03/12/2026, 284, par l'outil, sur
  *  l'accord du cabinet — NEUF3Q3-migration (A)) : LEVÉ. Baissé (le retour : il se baisse AVANT le `drop column`), aucune lecture
  *  ne nomme la colonne, « Nouveau dossier » n'écrit rien de plus, la carte de l'onglet Informations ne s'offre pas, et la Vue
  *  d'ensemble comme le tableau de bord réclament l'exercice précédent comme hier, à l'octet — l'état que les tests gardent éprouvé. */
 export const PREMIERE_ANNEE_TENUE_PREVUE: boolean = true
-
-/** Ce que les écrans du CLIENT (l'accueil et « Mes pièces ») passent à la règle : `null`, la règle d'hier — ils réclament encore
- *  l'exercice précédent, quelle que soit la première année tenue du dossier. Le périmètre de NEUF3-Q3 (A) est la Vue d'ensemble et le
- *  tableau de bord ; que les écrans du client suivent aussi est une question au cabinet (NEUF3Q3-Q1, recommandation : oui, dans un lot
- *  suivant — les trois écrans disent la même chose au même moment, et le client lit déjà la colonne avec sa ligne de dossier). Une
- *  constante NOMMÉE plutôt qu'un `null` en ligne : le choix est écrit à un seul endroit, que `premiereAnneeTenue.test.ts` garde, et
- *  qui se retrouve d'une recherche le jour où le cabinet tranche. */
-export const PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT: number | null = null
 
 /** Les bornes de la contrainte `dossiers_premiere_annee_tenue_bornee` (2000 à 2100), jugées ici avant le clic pour que la base
  *  n'ait rien à refuser. La basse est celle de `dossiers_reprise_des_factures_premier_du_mois` : aucun relevé d'avant 2000 ne
@@ -56,6 +49,20 @@ export function premiereAnneeTenueDe(ligne: { premiere_annee_tenue?: number | nu
   const annee = ligne?.premiere_annee_tenue
   if (typeof annee !== 'number' || !Number.isInteger(annee)) return null
   return annee >= PREMIERE_ANNEE_MINIMALE && annee <= PREMIERE_ANNEE_MAXIMALE ? annee : null
+}
+
+/** La première année tenue lue par une requête dédiée (« Mes pièces », qui ne lit pas la ligne du dossier en entier) : l'entier
+ *  que la base garde, sinon nul — une lecture ratée, refusée ou qui lève se lit « non dite », jamais un défaut deviné. La requête
+ *  ne se bâtit que sous `PREMIERE_ANNEE_TENUE_PREVUE` : baissé, la colonne n'existe pas et la nommer ferait refuser la lecture. */
+export async function lireLaPremiereAnneeTenue(
+  requete: PromiseLike<{ data: { premiere_annee_tenue?: number | null } | null; error: unknown }>,
+): Promise<number | null> {
+  try {
+    const { data, error } = await requete
+    return error ? null : premiereAnneeTenueDe(data)
+  } catch {
+    return null
+  }
 }
 
 /** L'année que « Nouveau dossier » pose : l'année en cours AU JOUR DE PARIS — la date civile du cabinet, jamais

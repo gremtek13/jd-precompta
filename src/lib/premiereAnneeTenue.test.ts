@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  PREMIERE_ANNEE_MAXIMALE, PREMIERE_ANNEE_MINIMALE, PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT, PREMIERE_ANNEE_TENUE_PREVUE,
-  exerciceReclame, lireLaSaisieDeLaPremiereAnnee, premiereAnneeALaCreation, premiereAnneeTenueDe,
+  PREMIERE_ANNEE_MAXIMALE, PREMIERE_ANNEE_MINIMALE, PREMIERE_ANNEE_TENUE_PREVUE,
+  exerciceReclame, lireLaPremiereAnneeTenue, lireLaSaisieDeLaPremiereAnnee, premiereAnneeALaCreation, premiereAnneeTenueDe,
 } from './premiereAnneeTenue'
 
 // NEUF3-Q3 (A) : LA PREMIÈRE ANNÉE TENUE D'UN DOSSIER. La règle (nulle, tout se réclame ; sinon, un exercice antérieur ne se
@@ -135,19 +135,35 @@ describe('premiereAnneeALaCreation', () => {
   })
 })
 
-describe('les écrans du client', () => {
-  it('gardent la règle d’hier tant que le cabinet n’a pas tranché NEUF3Q3-Q1 : la constante nommée est nulle', () => {
-    expect(PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT).toBeNull()
-  })
-
-  it('l’accueil et « Mes pièces » la passent par son nom, sans lire la colonne ni le drapeau', () => {
+describe('les écrans du client (NEUF3Q3-Q1 (A))', () => {
+  it('l’accueil et « Mes pièces » passent à la règle l’année du dossier affiché, sous le drapeau, jamais un nul en dur', () => {
     for (const fichier of ['../pages/ClientHome.tsx', '../pages/ClientUpload.tsx']) {
       const source = lireLaSource(fichier)
-      expect(source, fichier).toContain('PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT')
-      expect(source, fichier).not.toContain('premiereAnneeTenueDe')
-      expect(source, fichier).not.toContain('PREMIERE_ANNEE_TENUE_PREVUE')
-      expect(source, fichier).not.toContain('premiere_annee_tenue')
+      expect(source, fichier).toContain('PREMIERE_ANNEE_TENUE_PREVUE')
+      expect(source, fichier).not.toContain('PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT')
+      expect(source, fichier).toMatch(/exercicesAReclamer\([^)]*premiereAnneeTenue\)/)
     }
+  })
+
+  it('« Mes pièces » nomme la colonne seule, dans une lecture à part, jamais un select(\'*\') neuf', () => {
+    expect(lireLaSource('../pages/ClientUpload.tsx')).toContain(".select('premiere_annee_tenue')")
+  })
+})
+
+describe('lireLaPremiereAnneeTenue : la lecture dédiée d’« Mes pièces »', () => {
+  it('rend l’entier que la base garde', async () => {
+    expect(await lireLaPremiereAnneeTenue(Promise.resolve({ data: { premiere_annee_tenue: 2026 }, error: null }))).toBe(2026)
+  })
+
+  it('une année nulle, une ligne absente ou une colonne non lue se lisent « non dite »', async () => {
+    expect(await lireLaPremiereAnneeTenue(Promise.resolve({ data: { premiere_annee_tenue: null }, error: null }))).toBeNull()
+    expect(await lireLaPremiereAnneeTenue(Promise.resolve({ data: null, error: null }))).toBeNull()
+    expect(await lireLaPremiereAnneeTenue(Promise.resolve({ data: {}, error: null }))).toBeNull()
+  })
+
+  it('une lecture refusée, ou qui lève, se lit « non dite » — jamais l’année qu’elle porterait', async () => {
+    expect(await lireLaPremiereAnneeTenue(Promise.resolve({ data: { premiere_annee_tenue: 2026 }, error: { message: 'refusé' } }))).toBeNull()
+    expect(await lireLaPremiereAnneeTenue(Promise.reject(new Error('réseau')))).toBeNull()
   })
 })
 
