@@ -202,7 +202,12 @@ export type FichierLu =
 export type EtatDuFichier = 'vérifié' | 'ÉCART' | 'non vérifié' | 'MANQUANT'
 
 /** Une ligne du manifeste ; `nom` est le chemin DANS le ZIP (le dossier en tête). */
-export interface LigneDuManifeste { nom: string; taille: number | null; sha256: string | null; etat: EtatDuFichier; attendue: string | null; motif: string | null }
+export interface LigneDuManifeste {
+  nom: string; taille: number | null; sha256: string | null; etat: EtatDuFichier; attendue: string | null; motif: string | null
+  /** Ce que le fichier est, et l'identifiant de la ligne qui le cite (SAUV2-Q1 (A)) : un UUID, qui n'identifie personne, pour
+   *  reverser chaque fichier au bon chemin après une restauration, sans recalculer son nom. */
+  nature: NatureDuFichier; ligne: string
+}
 
 export interface ComptesDeLaCopie { fichiers: number; verifies: number; ecarts: number; nonVerifies: number; manquants: number; octets: number }
 
@@ -227,11 +232,11 @@ export async function relireUnFichier(dossier: DossierDeLaCopie, lu: FichierLu):
   const nom = `${dossierDansLeZip(dossier)}/${fichier.nom}`
   if (fichier.horsDuDossier || lu.octets === null) {
     const motif = fichier.horsDuDossier ? MOTIF_HORS_DU_DOSSIER : lu.octets === null ? lu.motif : null
-    return { ligne: { nom, taille: null, sha256: null, etat: 'MANQUANT', attendue: fichier.attendue, motif }, octets: null }
+    return { ligne: { nom, taille: null, sha256: null, etat: 'MANQUANT', attendue: fichier.attendue, motif, nature: fichier.nature, ligne: fichier.ligne }, octets: null }
   }
   const relue = await sha256Hex(lu.octets)
   const etat: EtatDuFichier = fichier.attendue === null ? 'non vérifié' : relue === fichier.attendue ? 'vérifié' : 'ÉCART'
-  return { ligne: { nom, taille: lu.octets.length, sha256: relue, etat, attendue: fichier.attendue, motif: null }, octets: lu.octets }
+  return { ligne: { nom, taille: lu.octets.length, sha256: relue, etat, attendue: fichier.attendue, motif: null, nature: fichier.nature, ligne: fichier.ligne }, octets: lu.octets }
 }
 
 export function compterLesLignes(lignes: readonly LigneDuManifeste[]): ComptesDeLaCopie {
@@ -247,7 +252,10 @@ export function compterLesLignes(lignes: readonly LigneDuManifeste[]): ComptesDe
   return c
 }
 
-export const ENTETE_DES_FICHIERS = 'FICHIERS (chemin dans le ZIP, taille en octets, SHA-256 relu, état)'
+// SAUV2-Q1 (A), 03/12/2026 : chaque ligne porte aussi ce que le fichier est et l'identifiant de la ligne qui le cite (six
+// colonnes). Un manifeste d'avant (quatre colonnes, `ENTETE_DES_FICHIERS_D_HIER`) reste attestable : le contrôle lit les deux.
+export const ENTETE_DES_FICHIERS = 'FICHIERS (chemin dans le ZIP, taille en octets, SHA-256 relu, état, nature, identifiant de la ligne qui le cite)'
+export const ENTETE_DES_FICHIERS_D_HIER = 'FICHIERS (chemin dans le ZIP, taille en octets, SHA-256 relu, état)'
 export const LIBELLE_IDENTIFIANT = 'Identifiant de la copie : '
 export const LIBELLE_FABRIQUEE = 'Fabriquée le : '
 export const DEBUT_DE_LA_FIN = 'FIN DU MANIFESTE — '
@@ -299,13 +307,14 @@ export function manifesteDeLaCopie(e: EntreesDuManifeste): string {
     'Chaque fichier a été relu à son SHA-256 au moment de la copie et comparé à l’empreinte que la base garde de son dépôt',
     '(« vérifié »). Un fichier sans empreinte en base est copié tel que le stockage le rendait (« non vérifié »). Pour',
     'vérifier la copie plus tard : recalculer le SHA-256 de chaque fichier (sha256sum, ou Get-FileHash sous Windows) et le',
-    'comparer à la colonne ci-dessous.',
+    'comparer à la colonne ci-dessous. Les deux dernières colonnes disent ce que le fichier est et l’identifiant de la ligne',
+    'qui le cite en base : après une restauration, c’est par lui que chaque fichier retrouve son chemin (plan de reprise).',
     'La copie ne compte qu’une fois ce fichier RECHARGÉ dans l’application (tableau de bord, « Recharger le manifeste »),',
     'tel quel, depuis le disque ou l’espace du cabinet où le ZIP est rangé. Retouché, il ne prouve plus rien.',
     ...sections,
     '',
     ENTETE_DES_FICHIERS,
-    ...copiees.map((l) => `${l.nom}\t${l.taille}\t${l.sha256}\t${l.etat}`),
+    ...copiees.map((l) => `${l.nom}\t${l.taille}\t${l.sha256}\t${l.etat}\t${l.nature}\t${l.ligne}`),
     '',
     `${DEBUT_DE_LA_FIN}${c.fichiers} fichier(s), dont ${copiees.length} dans le ZIP`,
     '',
@@ -362,8 +371,12 @@ export async function confronterLeManifeste(texte: string, copie: CopieAAttester
   }
   const fin = new RegExp(`^${DEBUT_DE_LA_FIN}(\\d+) fichier\\(s\\), dont (\\d+) dans le ZIP$`, 'm').exec(texte)
   const declares = /^Dossiers : \d+ ; fichiers : (\d+) ;/m.exec(texte)?.[1]
-  const lignes = texte.slice(texte.indexOf(ENTETE_DES_FICHIERS)).split('\n').filter((l) => l.split('\t').length === 4).length
-  if (fin === null || Number(fin[2]) !== lignes || texte.indexOf(ENTETE_DES_FICHIERS) < 0) {
+  // L'en-tête d'aujourd'hui (six colonnes par fichier) ou celui d'hier (quatre) : chacun avec ses lignes, jamais mêlées.
+  const debut = texte.indexOf(`\n${ENTETE_DES_FICHIERS}\n`)
+  const debutDHier = texte.indexOf(`\n${ENTETE_DES_FICHIERS_D_HIER}\n`)
+  const [depuis, colonnes] = debut >= 0 ? [debut, 6] : [debutDHier, 4]
+  const lignes = depuis < 0 ? 0 : texte.slice(depuis).split('\n').filter((l) => l.split('\t').length === colonnes).length
+  if (fin === null || Number(fin[2]) !== lignes || depuis < 0) {
     return { ok: false, raison: 'incomplet', phrase: `Ce manifeste est incomplet (sa fin ou des fichiers manquent) : recharger le MANIFESTE.txt entier de ${attendu}.` }
   }
   if (Number(declares) !== copie.nb_fichiers || Number(fin[1]) !== copie.nb_fichiers) {

@@ -415,7 +415,10 @@ incompréhensible trois étapes plus loin.
    manifeste a pour SHA-256 l'empreinte que sa ligne restaurée garde (`pieces.storage_hash`,
    `documents_divers.storage_hash`, `fichier_sha256` d'un original repris), et c'est elle qui donne le
    chemin où le reverser ; la version lisible d'une pièce, sans empreinte en base, porte le nom de sa
-   pièce suivi de `-lisible`. Une pièce déposée après la copie n'est dans aucun ZIP : elle se redemande
+   pièce suivi de `-lisible`. Depuis le 03/12/2026 (SAUV2-Q1), chaque ligne du manifeste porte aussi, en cinquième
+   et sixième colonnes, ce que le fichier est et l'identifiant de la ligne qui le cite en base : c'est par lui,
+   sans rapprocher d'empreinte ni recalculer de nom, que chaque fichier retrouve la ligne restaurée, donc son
+   chemin ; un manifeste d'avant, à quatre colonnes, se rapproche par l'empreinte comme ci-dessus. Une pièce déposée après la copie n'est dans aucun ZIP : elle se redemande
    au client. Depuis la migration `bornes_du_stockage` (ligne
    22.6), rejouée à l'étape 2, le seau n'admet qu'une liste de types et une taille : un fichier
    redéposé par le tableau de bord y part sous le type que lui donne le système qui le dépose, et
