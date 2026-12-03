@@ -57693,3 +57693,25 @@ nulle : **REPET6-Q1**, (A) recommandée, EXD2 hors de REPET-Q3, rien ne change p
 verdict qu'il ne lisait pas (« seau|EN FAUTE : taille … », « 4 … : f ») — une faute ainsi écrite serait passée pour juste, aucune ne
 l'était —, la dérive d'une chaîne qui dépendait de la passe d'avant, et ses « communs » qui reçoivent les quatre balayages du
 catalogue. → docs/conceptions/60-…, « La répétition refaite à 284 ».
+
+### 03/12/2026 — LIB ET DEMO9 : LES MOTS DES ÉCRANS RELUS, LA DÉMONSTRATION REJOUÉE
+
+Deux relectures en lecture seule (un confrère qui découvre un dossier tenu ; un praticien dans son espace), puis la démonstration
+rejouée au banc (25 étapes sur 25 à 1 440 px et à 390 px ; quatre dérives du déroulé et du banc, aucune de l'application).
+- Côté cabinet : le bloc de diagnostic « TVA introuvable » retiré de la fiche d'une pièce ; les identifiants de questions ôtés de
+  « Ce que la révision ne tranche pas » ; « le pont », « l'opérateur », « la base », « un rouge faux », « beau travail » sortis des
+  phrases ; les états vides disent quoi faire (le texte seul, jamais la condition) ; « À examiner », « Rapprochements certains »,
+  « Enregistrer sans valider », « Appliquer cette catégorie » ; l'empreinte « checklist » du banc de charge relevée de nouveau.
+- Quatorze impératifs tutoyés passés au vouvoiement ; restent ceux qui recopient un message de la base (ils suivront la migration
+  de chacun) et ceux d'un module que le client lit aussi (liste dans le rapport de la demande de fusion).
+- Côté client : les écrans d'avant connexion en tournures neutres (trois exceptions de `registreDuCabinet.test.ts` retirées) ;
+  « ton cabinet » partout ; ni « la base », ni « raison inconnue », ni « ton accès ne porte plus » ; rien qui promette que le
+  cabinet « voit aussitôt » ; `lib/salutationDuClient.ts` (une civilité n'est pas un prénom).
+- Démonstration : le numéro d'une facture ne se coupe plus ; « indemnités journalières » ; la réserve des bordereaux déposés dite
+  après la recherche, comptée (`compterSansTexteLu`) ; les imports de la banque en cellules courtes, l'explication une fois ;
+  l'estimation de la retraite à l'euro ; `lib/ordreDesFactures.ts` (date, puis numéro comparé comme un nombre) ; « Factures /
+  pièces » d'un exercice en cours sans pièce, en janvier et février, en attention (`piecesPasEncoreAttendues`).
+- Ouvertes au cabinet : LIB-Q1 à Q7 (« ta société », « Virement personnel », trésorerie et engagement, l'onglet Bilan d'un BNC,
+  « brouillard », « Ignorer », la consigne du bordereau sans « Ma banque »).
+- B1-Q1 était tranchée depuis le 17/11/2026 (« Oui, après C4a ») sans avoir été consignée : la collection des réponses se relit
+  EN ENTIER, par pages, jamais par un filtre de date seul.
