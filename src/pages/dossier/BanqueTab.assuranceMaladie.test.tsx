@@ -222,6 +222,8 @@ describe('l’association des paiements de l’assurance maladie, dans l’ongle
     const texte = sans(volet().textContent)
     expect(texte).toContain('journée comptable du 03/03/2026, organisme CPAM (régime 01), caisse 691, part obligatoire, 3 factures : même montant au centime ; crédité 2 jours après la journée comptable ; la référence du virement porte la journée comptable.')
     expect(texte).toContain(RESTE_CLASSABLE)
+    // Le texte de la proposition, discret comme les notes voisines de la fiche.
+    expect(within(volet()).getByText(/^Paiement de l’assurance maladie — journée comptable du 03\/03\/2026/).className).toBe('fiche-mouvement-note')
     act(() => { bouton.click(); bouton.click() })
     await waitFor(() => expect(appels('associer_paiements_assurance_maladie')).toHaveLength(1))
     expect(appels('associer_paiements_assurance_maladie')[0].args).toEqual({ p_dossier_id: D, p_paiements: ['p1'], p_lignes: ['m1'] })
@@ -272,6 +274,7 @@ describe('l’association des paiements de l’assurance maladie, dans l’ongle
     rendre()
     await ouvrir('VIR CPAM 0012345678260303')
     await waitFor(() => expect(sans(volet().textContent)).toContain('Associé au paiement de l’assurance maladie — journée comptable du 03/03/2026'))
+    expect(within(volet()).getByText(/^Associé au paiement de l’assurance maladie/).className).toBe('fiche-mouvement-note')
     expect(sans(volet().textContent)).toContain(RESTE_CLASSABLE)
     await act(async () => { within(volet()).getByRole('button', { name: 'Défaire l’association…' }).click() })
     expect(sans(volet().textContent)).toContain('Défaire l’association du crédit du 05/03/2026 (123,45 €) : le paiement — journée comptable du 03/03/2026')

@@ -10,7 +10,7 @@ import type { CotisationDeclaree, ProfessionLiberale, VoletSocialPamc } from '..
 import {
   REGULARISATION_DES_COTISATIONS_EXPORTEE, estimerLaRegularisation, type RegularisationEstimee,
 } from '../../lib/regularisationDesCotisations'
-import { aujourdHuiAParis, formatMoney } from '../../lib/format'
+import { aujourdHuiAParis } from '../../lib/format'
 import {
   CASES_DU_MEDECIN_PREVUES, EXONERATION_EN_ZONE_PRIORITAIRE_PREVUE, PARAMETRES_DES_COTISATIONS_EXPORTES, casesDuMedecinDeLExercice,
   parametresDeLEstimation, type LectureDesParametres,
@@ -600,7 +600,9 @@ function EstimationRetraite({ profession, resultat, annee, totalUrssaf, motifSan
   onCumul: (choix: CumulChoisi) => void
 }) {
   const droite = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const
-  const enEuros = (centimes: number) => formatMoney(centimes / 100)
+  // Une estimation se dit à l'euro dans toute la carte, comme l'Urssaf au-dessus : le banc de la démonstration du 03/12/2026
+  // lisait « 3 803 € » à côté de « 7 778,00 € ».
+  const enEuros = (centimes: number) => euros(centimes / 100)
   return (
     <section aria-label="Retraite" style={{ marginTop: 14 }}>
       <strong>{titreDeLaRetraite(profession, PROFESSIONS_CIPAV_PREVUES)}</strong>

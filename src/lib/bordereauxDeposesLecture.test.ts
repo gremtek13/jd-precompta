@@ -15,12 +15,14 @@ vi.mock('./supabase', () => ({
     from: (table: string) => {
       etat.demandes.push(`from ${table}`)
       const c: Record<string, unknown> = {}
+      let colonnes = ''
       const noter = (nom: string) => (...args: unknown[]) => { etat.demandes.push(`${nom} ${args.map((a) => (Array.isArray(a) ? a.join('|') : String(a))).join(' ')}`); return c }
       Object.assign(c, {
-        select: noter('select'), eq: noter('eq'), in: noter('in'), or: noter('or'), order: noter('order'),
+        select: (...args: unknown[]) => { colonnes = String(args[0]); return noter('select')(...args) }, eq: noter('eq'), in: noter('in'), or: noter('or'), order: noter('order'),
         range: (debut: number) => {
           if (etat.leve) throw new Error('réseau coupé')
-          const r = etat.reponses.get(table) ?? { data: [], error: null, count: 0 }
+          // La réponse d'une table selon ses colonnes (`table|colonnes`), sinon celle de la table.
+          const r = etat.reponses.get(`${table}|${colonnes}`) ?? etat.reponses.get(table) ?? { data: [], error: null, count: 0 }
           return Promise.resolve(debut === 0 ? r : { data: [], error: null, count: r.count })
         },
       })
@@ -51,6 +53,13 @@ describe('chercherLesBordereauxDeposes', () => {
     })
     etat.reponses.set('pieces', { data: [{ id: 'p1', created_at: '2026-02-01T09:00:00Z' }], error: null, count: 1 })
     etat.reponses.set('documents_divers', { data: [{ id: 'd1', created_at: '2026-01-05T09:00:00Z' }], error: null, count: 1 })
+    // Ce que la recherche n'examine pas : les pièces et les documents du dossier sans texte lu (ici p3 et d9).
+    etat.reponses.set('pieces|id', { data: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], error: null, count: 3 })
+    etat.reponses.set('documents_divers|id', { data: [{ id: 'd1' }, { id: 'd9' }], error: null, count: 2 })
+    etat.reponses.set('piece_textes_ocr|id, piece_id, document_id', {
+      data: [{ id: 't1', piece_id: 'p1', document_id: null }, { id: 't2', piece_id: 'p2', document_id: null }, { id: 't3', piece_id: null, document_id: 'd1' }],
+      error: null, count: 3,
+    })
     const r = await chercherLesBordereauxDeposes('dos')
     expect(r).toEqual({
       etat: 'trouves', dossierId: 'dos',
@@ -58,6 +67,7 @@ describe('chercherLesBordereauxDeposes', () => {
         { type: 'document', id: 'd1', deposeLe: '2026-01-05T09:00:00Z' },
         { type: 'piece', id: 'p1', deposeLe: '2026-02-01T09:00:00Z' },
       ],
+      sansTexte: { pieces: 1, documents: 1 },
     })
     expect(JSON.stringify(r)).not.toMatch(/PATIENT|Bordereau/)
     expect(etat.demandes).toContain('or texte.ilike.*bordereau*,texte.ilike.*naissance*')
@@ -79,10 +89,18 @@ describe('chercherLesBordereauxDeposes', () => {
     expect((await chercherLesBordereauxDeposes('dos')).etat).toBe('incomplete')
   })
 
-  it('aucun candidat : aucune seconde lecture, et « aucun » d’une lecture entière', async () => {
+  it('aucun candidat : aucune date lue, et « aucun » d’une lecture entière', async () => {
     etat.reponses.set('piece_textes_ocr', { data: [], error: null, count: 0 })
-    expect(await chercherLesBordereauxDeposes('dos')).toEqual({ etat: 'trouves', dossierId: 'dos', bordereaux: [] })
-    expect(etat.demandes.filter((d) => d.startsWith('from '))).toEqual(['from piece_textes_ocr'])
+    expect(await chercherLesBordereauxDeposes('dos')).toEqual({ etat: 'trouves', dossierId: 'dos', bordereaux: [], sansTexte: { pieces: 0, documents: 0 } })
+    expect(etat.demandes.filter((d) => d.startsWith('select id, created_at'))).toEqual([])
+  })
+
+  it('les pièces du dossier lues en partie : rien ne se conclut, pas même « aucun »', async () => {
+    etat.reponses.set('piece_textes_ocr', { data: [], error: null, count: 0 })
+    etat.reponses.set('pieces|id', { data: [{ id: 'p1' }], error: null, count: 2 })
+    const r = await chercherLesBordereauxDeposes('dos')
+    expect(r.etat).toBe('incomplete')
+    expect(r.etat === 'incomplete' && r.motif).toMatch(/^les pièces du dossier/)
   })
 
   it('ne rejette jamais', async () => {

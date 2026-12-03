@@ -18,6 +18,7 @@ import { correspondALaRecherche } from '../../lib/recherche'
 import { EnTeteTriable, SelecteurDeTri } from '../../components/EnTeteTriable'
 import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
 import { useTriDuTableau } from '../../lib/useTriDuTableau'
+import { ordreDOrigineDesFactures } from '../../lib/ordreDesFactures'
 import { useTranchesDuTableau } from '../../lib/useTranchesDuTableau'
 import SuiteDuTableau from '../../components/SuiteDuTableau'
 import FactureFormModal from './FactureFormModal'
@@ -338,7 +339,9 @@ export default function FacturesTab(props: Props) {
   // Le filtre « Émises par le client » ne touche que l'AFFICHAGE : les pastilles d'encaissement et de déclaration, la liste
   // des avoirs déjà crédités et les fenêtres lisent `factures` en entier. Il n'agit que si les accès sont lus en entier.
   const filtreActif = filtreClient && filtre.disponible
-  const avantRecherche = factures
+  // L'ordre d'origine, total (lib/ordreDesFactures.ts) : la date, puis le numéro, puis la clé primaire — que le tri par un
+  // clic sur l'en-tête rétablit au troisième clic.
+  const avantRecherche = ordreDOrigineDesFactures(factures)
     .filter((f) => anneeFilter === 'toutes' || anneeDe(f.date_emission) === anneeFilter)
     .filter((f) => !filtreActif || emiseParLeClient(acces, f))
   const filtered = avantRecherche.filter((f) =>

@@ -31,7 +31,7 @@ import {
 } from '../../lib/caisseDuClientAuCabinet'
 import { chercherLesBordereauxDeposes } from '../../lib/bordereauxDeposesLecture'
 import {
-  BOUTON_CHERCHER_LES_BORDEREAUX, CE_QUE_LA_RECHERCHE_NE_VOIT_PAS, nomDuBordereau, phraseDeLaRecherche, PRESENTATION_DE_LA_RECHERCHE,
+  BOUTON_CHERCHER_LES_BORDEREAUX, nomDuBordereau, phraseDeCeQuiNAPasEteExamine, phraseDeLaRecherche, PRESENTATION_DE_LA_RECHERCHE,
   TITRE_DE_LA_CARTE_DES_BORDEREAUX, type RechercheDesBordereaux,
 } from '../../lib/bordereauxDeposes'
 import type { FicheDemandee } from '../../lib/ficheDemandee'
@@ -423,11 +423,11 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
               <div key={item.id} className="check-ligne">
                 <button
                   type="button"
-                  className={`check-dot ${item.ok ? '' : 'check-manque'} ${item.onToggle ? 'check-cliquable' : ''}`}
+                  className={`check-dot ${item.ok ? '' : item.severite === 'attention' ? 'check-attention' : 'check-manque'} ${item.onToggle ? 'check-cliquable' : ''}`}
                   onClick={item.onToggle}
                   disabled={!item.onToggle}
                   title={item.onToggle ? 'Cliquer pour marquer comme reçu/non reçu' : undefined}
-                  aria-label={item.ok ? 'Reçu' : 'Manquant'}
+                  aria-label={item.ok ? 'Reçu' : item.severite === 'attention' ? 'Pas encore reçu' : 'Manquant'}
                 />
                 <div className="check-ligne-corps">
                   <div className="check-ligne-libelle">{item.label}</div>
@@ -462,7 +462,8 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
 
         {/* LES BORDEREAUX DE TÉLÉTRANSMISSION DÉJÀ DÉPOSÉS (BOR6T-Q2 (A)) : au clic, chaque pièce ou document reconnu, nommé par
             sa date de dépôt — jamais le nom du fichier —, et le bouton qui ouvre sa fiche ; rien ne se supprime d'ici. Muette sur
-            une recherche qui n'a pas tout lu. */}
+            une recherche qui n'a pas tout lu. Avant le clic : le titre, la phrase de ce que la recherche fait, le bouton ; ce qu'elle n'a
+            pas pu examiner (les pièces sans texte lu) ne se dit qu'après elle, avec son résultat. */}
         <Widget className="span-12" titre={TITRE_DE_LA_CARTE_DES_BORDEREAUX} sousTitre={PRESENTATION_DE_LA_RECHERCHE}>
           {rechercheDesBordereaux !== null && (
             <p className={rechercheDesBordereaux.etat === 'incomplete' ? 'error-text' : 'muted'} role="status">
@@ -483,7 +484,9 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
               </button>
             </div>
           ))}
-          <p className="muted">{CE_QUE_LA_RECHERCHE_NE_VOIT_PAS}</p>
+          {phraseDeCeQuiNAPasEteExamine(rechercheDesBordereaux) !== null && (
+            <p className="muted">{phraseDeCeQuiNAPasEteExamine(rechercheDesBordereaux)}</p>
+          )}
           <button type="button" className="btn btn-outline btn-sm" disabled={bordereaux === 'en_cours'} onClick={() => { void chercherLesBordereaux() }}>
             {bordereaux === 'en_cours' ? 'Recherche…' : rechercheDesBordereaux !== null ? 'Chercher de nouveau' : BOUTON_CHERCHER_LES_BORDEREAUX}
           </button>

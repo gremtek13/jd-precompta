@@ -167,6 +167,19 @@ export function rejetsDits(rejets: ImportAEnvoyer['rejets'] | { nombre: number |
   return `${pluriel(rejets.nombre, 'rejet')}, ${montantDit(rejets.montant_centimes)}`
 }
 
+/** La cellule « Rejets du fichier » du tableau des imports : courte. Un fichier qui ne dit pas ses rejets porte ces trois mots,
+ *  l'explication se disant UNE fois sous le tableau (`EXPLICATION_DES_REJETS_NON_DITS`) — le banc de la démonstration du
+ *  03/12/2026 lisait la phrase entière, répétée à chaque ligne. */
+export const REJETS_NON_DITS_COURT = 'non dit par le fichier'
+
+export const EXPLICATION_DES_REJETS_NON_DITS = 'Rejets « non dit par le fichier » : le fichier importé ne donnait ni le nombre '
+  + 'ni le montant de ses rejets.'
+
+/** Les rejets d'une ligne du tableau des imports, ou null quand le fichier ne les dit pas (la cellule courte s'affiche alors). */
+export function rejetsDuTableauDits(rejets: { nombre: number | null; montant_centimes: number | null }): string | null {
+  return rejets.nombre === null || rejets.montant_centimes === null ? null : rejetsDits(rejets)
+}
+
 /** Les rejets d'un import, dits comme la base les garde (NOE4R-Q1 (A)) : CEUX DU FICHIER, le nombre et le montant qu'il dit —
  *  jamais ceux des seuls paiements qui partent, qu'aucune clé ne relie à un rejet. */
 export function rejetsDuFichierDits(rejets: ImportAEnvoyer['rejets']): string {

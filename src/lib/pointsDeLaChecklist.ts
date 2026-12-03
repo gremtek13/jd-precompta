@@ -133,6 +133,16 @@ export interface DocumentAttendu {
   // Libellé du bouton d'action quand `cible` est renseigné — jamais le générique "Aller à l'onglet".
   action?: string
   coche?: 'justificatif_tickets_restaurant_recu' | 'justificatif_cheques_vacances_recu'
+  // Un document qui manque se dit en pastille rouge ; « attention » seulement là où le manque n'est pas encore une faute —
+  // aucune pièce datée d'un exercice EN COURS dont moins de deux mois sont écoulés (`piecesPasEncoreAttendues`).
+  severite?: 'attention'
+}
+
+/** Janvier ou février de l'exercice en cours (moins de deux mois écoulés) : l'absence de pièce datée n'y est pas encore un
+ *  manque à réclamer en rouge (banc de la démonstration du 03/12/2026, une Vue d'ensemble ouverte en janvier). Un exercice
+ *  passé garde son rouge ; les préalables de la validation n'en savent rien. */
+export function piecesPasEncoreAttendues(annee: number, anneeCourante: number, moisEcoules: number): boolean {
+  return annee === anneeCourante && moisEcoules < 2
 }
 
 /** Ce que la Vue d'ensemble a lu du dossier (lib/checklistLecture.ts), avec les drapeaux de ses lectures partielles. */
@@ -1264,6 +1274,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
           : 'Aucune pièce datée de cet exercice') + (ex.annee === anneeCourante ? mentionSansDate : ''),
         cible: 'pieces',
         action: 'Voir les pièces',
+        ...(piecesEx.length === 0 && piecesPasEncoreAttendues(ex.annee, anneeCourante, moisEcoules) ? { severite: 'attention' as const } : {}),
       },
     ]
   })

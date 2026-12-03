@@ -5,7 +5,7 @@ import { organismeDuFactureDit } from './factureAssuranceMaladieVue'
 import {
   PRESENTATION_AU_CLIENT, SANS_LA_CASE_BANQUE, VIDE_DIT, confirmationDeLImport, confirmationDuRetrait, ecartsDits, genreDit,
   organismeDit, organismeDuPaiementDit, phraseApresLImport, refusDeLaTailleDesPaiements, reglageChoisi, reglageVide, rejetsDits,
-  rejetsDuFichierDits,
+  rejetsDuFichierDits, rejetsDuTableauDits,
 } from './paiementsAssuranceMaladieVue'
 
 // Les mots et les règles de l'écran d'import (NOE4) : rien n'est deviné (le réglage part vide, ce qui manque se dit) ; une
@@ -69,6 +69,10 @@ describe('les mots de l’aperçu', () => {
     expect(rejetsDuFichierDits(null)).toBe('les rejets ne sont pas dits par le fichier')
     expect(rejetsDuFichierDits({ nombre: 0, montant_centimes: 0 })).toBe('aucun rejet dans le fichier')
     expect(rejetsDuFichierDits({ nombre: 2, montant_centimes: 1500 })).toMatch(/^rejets du fichier : 2 rejets, 15,00\s€$/)
+    // La cellule du tableau des imports : courte, null quand le fichier ne dit pas ses rejets (l'écran l'abrège).
+    expect(rejetsDuTableauDits({ nombre: null, montant_centimes: null })).toBeNull()
+    expect(rejetsDuTableauDits({ nombre: 2, montant_centimes: null })).toBeNull()
+    expect(rejetsDuTableauDits({ nombre: 0, montant_centimes: 0 })).toBe('aucun rejet')
   })
 
   it('les écarts se comptent par raison et par ligne, jamais avec une valeur', () => {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { MESSAGE_PIECES_SANS_EMPREINTE } from './empreinteDeDepot'
 import { SANS_FACTURE_SOURCE } from '../test/ventesFacturees'
-import { pointsDeLaChecklist, type ContexteDeLaChecklist, type DonneesDeLaChecklist } from './pointsDeLaChecklist'
+import { piecesPasEncoreAttendues, pointsDeLaChecklist, type ContexteDeLaChecklist, type DonneesDeLaChecklist } from './pointsDeLaChecklist'
 import type {
   ANouveau, Categorie, ControleReleveBancaire, DeclarationTva, EcritureBrouillon, Immobilisation, InformationsDossier, LigneBancaire, NatureImmobilisation, OperationCaisse,
   Piece, SoldeReporte,
@@ -1315,6 +1315,7 @@ describe('pointsDeLaChecklist — les bordereaux de télétransmission déjà d�
   const trouves = (types: ('piece' | 'document')[]) => ({
     etat: 'trouves' as const, dossierId: 'd',
     bordereaux: types.map((type, i) => ({ type, id: `b${i}`, deposeLe: '2026-01-05T10:00:00Z' })),
+    sansTexte: { pieces: 0, documents: 0 },
   })
 
   it('compte une recherche finie, en attention, vers la pièce ou le document', () => {
@@ -1326,5 +1327,34 @@ describe('pointsDeLaChecklist — les bordereaux de télétransmission déjà d�
   it('se tait sans recherche et sur une recherche qui n’a pas tout lu', () => {
     expect(point(donnees({}))?.nb).toBe(0)
     expect(point(donnees({ bordereauxDeposes: { etat: 'incomplete', dossierId: 'd', motif: 'coupée' } }))?.nb).toBe(0)
+  })
+})
+
+// Le banc de la démonstration du 03/12/2026 : une Vue d'ensemble ouverte en janvier allumait en rouge « Factures / pièces » de
+// l'exercice qui commence. Moins de deux mois écoulés de l'exercice EN COURS : une attention ; ensuite, et pour un exercice
+// passé, le rouge d'hier (aucune sévérité posée).
+describe('pointsDeLaChecklist — les pièces d’un exercice qui commence', () => {
+  const documentDe = (moisEcoules: number, annee: number) =>
+    pointsDeLaChecklist(donnees({}), {
+      ...CONTEXTE, anneeCourante: 2027, moisEcoules, aujourdHui: '2027-01-15', premierJourDuMois: '2027-01-01',
+    }).documentsAttendus.find((d) => d.id === `factures-${annee}`)
+
+  it('janvier et février de l’exercice en cours : en attention', () => {
+    expect(documentDe(0, 2027)).toMatchObject({ ok: false, severite: 'attention' })
+    expect(documentDe(1, 2027)).toMatchObject({ ok: false, severite: 'attention' })
+  })
+
+  it('à partir du troisième mois, et pour l’exercice révolu encore réclamé : le rouge d’hier', () => {
+    expect(documentDe(2, 2027)).toMatchObject({ ok: false })
+    expect(documentDe(2, 2027)?.severite).toBeUndefined()
+    expect(documentDe(0, 2026)).toMatchObject({ ok: false })
+    expect(documentDe(0, 2026)?.severite).toBeUndefined()
+  })
+
+  it('la règle seule', () => {
+    expect(piecesPasEncoreAttendues(2027, 2027, 0)).toBe(true)
+    expect(piecesPasEncoreAttendues(2027, 2027, 1)).toBe(true)
+    expect(piecesPasEncoreAttendues(2027, 2027, 2)).toBe(false)
+    expect(piecesPasEncoreAttendues(2026, 2027, 0)).toBe(false)
   })
 })

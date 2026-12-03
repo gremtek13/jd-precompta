@@ -237,16 +237,18 @@ async function ouvrirLeBrouillon(montant: string) {
 // formulaire ouvert sur le brouillon d'acompte, et la fenêtre d'avoir de l'acompte validé : ceux d'hier, au caractère près.
 // Le formulaire relevé de nouveau le 06/11/2026 (A7B-Q3) : la facture à une entreprise offre le numéro du bon de commande,
 // et les deux rendus d'avant et d'après ne diffèrent que de ce champ (son libellé et sa saisie), comparés balise par balise.
+// Relevées de nouveau le 03/12/2026 : l'ordre d'origine de la liste devenu total (lib/ordreDesFactures.ts, la date puis le
+// numéro décroissants) ne change que l'ordre des lignes — sans lui, les six empreintes d'avant se retrouvaient à l'identique.
 const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: string; avoir: string }> = {
   cabinet: {
-    liste: '51f14f58c02a81e62f620a95a36048fe84e82a5c1008e367a48d8b6cdb2afd51',
-    formulaire: 'b49ee2be29cee64ce2061ca14fcc6d9ad74df28090b0f2fa79372ef66242eaf8',
-    avoir: 'b6d23dda933cc830547c53eef991f437fa764aad65c10fe622a181e17bb46a34',
+    liste: 'a692b15bd9f2a4a89c234bf8e1e2bff7c618ea4a6a7839b955a8f6d843a4d992',
+    formulaire: '5d5aac5829096b158f64a92a326f17bb2f4bb7dd6033854dee132667e41ff453',
+    avoir: 'ee582e6215fffd574ae01a1e0042b285b20f2b7456b2ecf880541adfb495653d',
   },
   client: {
-    liste: '3cdf8d0d5eca1201974e36d28f8bc88c99420d729ac2468eb1a6167adcf51c9f',
-    formulaire: 'c44ab1757634b9c4ab1d3483c172ab26935bdc116e62f71f6eba9ee2c90460f2',
-    avoir: '5d35e361293cf020e22efbd286e91c027424be78aec578d13e9453fc712f9135',
+    liste: 'f2a2b635c60115003e49e65bcf26f74585c9034f53ca64ed09df5ee36f11d180',
+    formulaire: 'f478008dc5e5f3f5a99c63546537fed375221b2015f7a98e144ba0b50fc87049',
+    avoir: 'f7fa9d97e3e98fd695b79ad290fef04777fb9707f74fcf620005bc85318f44fa',
   },
 }
 
