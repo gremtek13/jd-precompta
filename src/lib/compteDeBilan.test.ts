@@ -262,7 +262,7 @@ describe('la caisse du relevé : les deux états de la migration `caisse_retrait
     expect(AVANT_LA_CAISSE.length).toBeGreaterThan(100)
   })
 
-  // L'état « avec la caisse » s'arrête avant la migration du 468, qui remplace la fonction après elle (son bloc, plus bas).
+  // L'état « avec la caisse » s'arrête avant la migration du 468, qui remplacez la fonction après elle (son bloc, plus bas).
   for (const [etat, fichiers, caisseEnBase] of [['sans la caisse', AVANT_LA_CAISSE, false], ['avec la caisse', AVANT_LE_468, true]] as const) {
     it(`${etat} : refusCompteDeBilanSelon rend, compte par compte, la phrase de la fonction SQL de cet état`, () => {
       const cas = casDuRefus(definitionDans(fichiers, 'refus_compte_de_bilan'))
@@ -503,12 +503,12 @@ describe('idsMouvementsSurUnCompteDeBilan — ce que la moyenne du plan de trés
 
 describe('les autres classements refusent un mouvement écrit sur un compte de bilan', () => {
   const ecrit = mouvement({ statut: 'rapprochee', compte_bilan: '274100' })
-  const attendu = 'Ce mouvement est écrit sur le compte 274100 (Prêts) : annule d’abord ce classement.'
+  const attendu = 'Ce mouvement est écrit sur le compte 274100 (Prêts) : annulez d’abord ce classement.'
 
   it('la phrase nomme le compte et son libellé', () => {
     expect(refusEcritSurUnCompteDeBilan(ecrit)).toBe(attendu)
     expect(refusEcritSurUnCompteDeBilan({ compte_bilan: COMPTE_VIREMENTS_INTERNES }))
-      .toBe('Ce mouvement est écrit sur le compte 580000 (Virements internes) : annule d’abord ce classement.')
+      .toBe('Ce mouvement est écrit sur le compte 580000 (Virements internes) : annulez d’abord ce classement.')
     expect(refusEcritSurUnCompteDeBilan({ compte_bilan: null })).toBeNull()
   })
 

@@ -44,7 +44,7 @@ export default function ModeDeReglementDuMouvement({ fiche, montant, occupe, err
             <div className="fiche-mouvement-choix">
               <p className="fiche-mouvement-note">
                 Proposé : {libelleDuMode(fiche.proposition.mode, montant)} — {raisonDeLaProposition(fiche.proposition)}. Rien ne
-                s’écrit sans ton clic.
+                s’écrit sans votre clic.
               </p>
               <button
                 type="button"

@@ -51,7 +51,7 @@ export default function PiecesJointesEcartees({ dossierId }: { dossierId: string
     return (
       <BandeauLecturePartielle
         quoi="Les pièces jointes écartées à la réception par e-mail" accord="lues" motif={lecture.motif ?? 'lecture incomplète'}
-        consequence="Une pièce jointe que la réception a écartée peut donc ne pas être signalée ici, et rien ne se marque vu. Recharge la page."
+        consequence="Une pièce jointe que la réception a écartée peut donc ne pas être signalée ici, et rien ne se marque vu. Rechargez la page."
       />
     )
   }

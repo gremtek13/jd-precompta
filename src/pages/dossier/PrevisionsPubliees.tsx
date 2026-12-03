@@ -128,7 +128,7 @@ export default function PrevisionsPubliees({ dossierId, entree, moisAffiches, le
         <>
           <BandeauLecturePartielle
             quoi="Les prévisions publiées" accord="lues" motif={lue.previsions.motif}
-            consequence="Rien ne se publie ni ne se retire : recharge la page."
+            consequence="Rien ne se publie ni ne se retire : rechargez la page."
           />
           {refus && <p className="error-text">{refus}</p>}
           {avertissement && (

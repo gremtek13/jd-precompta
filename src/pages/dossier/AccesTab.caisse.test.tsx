@@ -345,9 +345,9 @@ describe('cocher « Caisse » se confirme', () => {
     expect(f).not.toBeNull()
     expect(f.textContent).toContain('Cocher « Caisse » pour client@exemple.fr lui ouvre aussitôt, par la base, la caisse du dossier.')
     expect(within(f).getByText('client@exemple.fr').className).toBe('courriel')
-    expect(f.textContent).toContain('Tu déclares que toutes les opérations de ce dossier sont exonérées de TVA')
+    expect(f.textContent).toContain('Vous déclarez que toutes les opérations de ce dossier sont exonérées de TVA')
     expect(f.textContent).toContain(CE_QUE_LA_CASE_RETIENT)
-    expect(f.textContent).toContain('Tu n’as pas fixé la nature de ses recettes en espèces')
+    expect(f.textContent).toContain('Vous n’avez pas fixé la nature de ses recettes en espèces')
     // La case n'a pas bougé, et les autres attendent la réponse de la fenêtre.
     expect(caseDe('Caisse').checked).toBe(false)
     expect(caseDe('Banque').disabled).toBe(true)

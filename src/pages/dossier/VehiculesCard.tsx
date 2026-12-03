@@ -413,7 +413,7 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
            fait là où la question se pose. */
         <div style={{ padding: '4px 0 8px' }}>
           <p style={{ marginTop: 0 }}>
-            Choisis l'exercice à renseigner : un kilométrage se rattache à une année précise, et
+            Choisissez l'exercice à renseigner : un kilométrage se rattache à une année précise, et
             l'option pour le forfait vaut pour l'année entière.
           </p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

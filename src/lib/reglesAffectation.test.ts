@@ -103,8 +103,8 @@ describe('motDistinctif et refusMotif — un motif doit nommer un tiers', () => 
   })
 
   it('refuse un motif vide, fait de mots de relevé, ou de moins de cinq chiffres', () => {
-    expect(refusMotif('')).toMatch(/Indique un mot/)
-    expect(refusMotif('  / ')).toMatch(/Indique un mot/)
+    expect(refusMotif('')).toMatch(/Indiquez un mot/)
+    expect(refusMotif('  / ')).toMatch(/Indiquez un mot/)
     expect(refusMotif('PRLV SEPA')).toMatch(/type d’opération/)
     expect(refusMotif('2025')).toMatch(/type d’opération/)
     expect(refusMotif('12 34 5')).toMatch(/type d’opération/)

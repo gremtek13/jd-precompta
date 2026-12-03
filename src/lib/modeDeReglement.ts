@@ -155,7 +155,7 @@ export function raisonDeLaProposition(p: PropositionDuMode): string {
 export const MODE_NON_POSE_DIT = 'Aucun mode posé : le FEC écrit « Banque » pour ce mouvement.'
 
 /** Ce que la fiche dit quand le mode n'a pas été lu avec le mouvement : aucun geste ne part d'une valeur qu'on ne connaît pas. */
-export const MODE_ILLISIBLE_DIT = 'Le mode de règlement de ce mouvement n’a pas pu être lu : recharge la page avant de le poser.'
+export const MODE_ILLISIBLE_DIT = 'Le mode de règlement de ce mouvement n’a pas pu être lu : rechargez la page avant de le poser.'
 
 // ── L'état de la fiche ─────────────────────────────────────────────────────────────────────────────────────────────────
 

@@ -587,7 +587,7 @@ function FormulaireEmprunt({ ligne, emprunts, lignes, plausible, occupe, verbe, 
   const refus = !emprunt
     ? null
     : refusEcheanceEmprunt(ligne)
-      ?? (champVide ? 'Saisis les intérêts et l’assurance — 0 s’il n’y en a pas.' : null)
+      ?? (champVide ? 'Saisissez les intérêts et l’assurance — 0 s’il n’y en a pas.' : null)
       ?? refusDecoupage(ligne, emprunt, decoupage, occupees)
   const reference = !deblocage && decoupage.echeance != null ? echeancier.find((l) => l.numero === decoupage.echeance) ?? null : null
   const total = Math.round(Math.abs(ligne.montant) * 100)
@@ -651,9 +651,9 @@ function FormulaireEmprunt({ ligne, emprunts, lignes, plausible, occupe, verbe, 
               L’échéancier prévoit {formatMoney(montantAttendu(reference))} le {formatDate(reference.date)}, dont
               {' '}{formatMoney(reference.interets)} d’intérêts.
               {ecartReference > 0 && ` Le prélèvement porte ${formatMoney(ecartReference / 100)} de plus — le plus souvent l’assurance de l’emprunteur.`}
-              {ecartReference < 0 && ` Le prélèvement est inférieur de ${formatMoney(-ecartReference / 100)} : vérifie le numéro de l’échéance, ou le tableau de la banque.`}
+              {ecartReference < 0 && ` Le prélèvement est inférieur de ${formatMoney(-ecartReference / 100)} : vérifiez le numéro de l’échéance, ou le tableau de la banque.`}
               {joursReference > MARGE_PRELEVEMENT_JOURS && ` Cette échéance tombe à ${joursReference} jours du mouvement.`}
-              {' '}Le tableau d’amortissement de la banque fait foi : corrige les montants s’ils diffèrent.
+              {' '}Le tableau d’amortissement de la banque fait foi : corrigez les montants s’ils diffèrent.
             </p>
           )}
           {!refus && (
@@ -815,7 +815,7 @@ export default function FicheMouvement({
     const versLaCaisse = compte === plan.caisse
     if (!versLaCaisse && !surLaCaisse) return null
     if (caisse.etat === 'pas_lue') {
-      return `La caisse n’est pas lue en entier (${caisse.motif}) : ce mouvement ne s’y classe ni ne s’en retire avant. Recharge la page.`
+      return `La caisse n’est pas lue en entier (${caisse.motif}) : ce mouvement ne s’y classe ni ne s’en retire avant. Rechargez la page.`
     }
     if (caisse.etat !== 'lue') return null
     if (versLaCaisse) return surLaCaisse ? null : caisse.refusDuClassement
@@ -1113,7 +1113,7 @@ export default function FicheMouvement({
             </select>
             <p className="fiche-mouvement-note">
               {tauxManquant
-                ? 'Le dossier est assujetti à la TVA, et le relevé ne dit pas celle d’une recette : choisis son taux. Rien n’est deviné.'
+                ? 'Le dossier est assujetti à la TVA, et le relevé ne dit pas celle d’une recette : choisissez son taux. Rien n’est deviné.'
                 : ventilationTva
                   ? `Recette au hors taxe : ${formatMoney(ventilationTva.ht)} · TVA collectée (${plan.tva_collectee}) : ${formatMoney(ventilationTva.tva)}. Elle entre dans la CA3 à la date du mouvement.`
                   : 'Sans TVA : la recette entière, en E2 de la CA3 (opérations non imposables).'}
@@ -1125,13 +1125,13 @@ export default function FicheMouvement({
             Une règle range les {regleProposee.sens === 'encaissement' ? 'encaissements' : 'paiements'} contenant
             {' '}« {regleProposee.motif} » dans cette catégorie
             {tauxDemande && regleProposee.taux_tva != null ? `, ${regleProposee.taux_tva === 0 ? 'sans TVA' : `à ${libelleTaux(regleProposee.taux_tva)}`}` : ''}
-            {' '}: elle est présélectionnée, rien n’est écrit sans ton clic.
+            {' '}: elle est présélectionnée, rien n’est écrit sans votre clic.
           </p>
         )}
         {resultatRegle?.etat === 'conflit' && (
           <p className="fiche-mouvement-alerte">
             Plusieurs règles reconnaissent ce libellé sans s’accorder sur la catégorie
-            ({resultatRegle.regles.map((r) => `« ${r.motif} »`).join(', ')}) : choisis-la ici, et retire dans Banque
+            ({resultatRegle.regles.map((r) => `« ${r.motif} »`).join(', ')}) : choisissez-la ici, et retirez dans Banque
             la règle qui n’a pas lieu d’être.
           </p>
         )}
@@ -1139,8 +1139,8 @@ export default function FicheMouvement({
         {inhabituel && (
           <p className="fiche-mouvement-alerte">
             {ligne.montant > 0
-              ? 'C’est un encaissement, et cette catégorie est une dépense : il la diminuera, comme un remboursement. Si c’est une recette — des honoraires encaissés —, choisis une catégorie de recettes.'
-              : 'C’est un paiement, et cette catégorie est une recette : il la diminuera, comme un remboursement consenti. Si c’est une dépense, choisis une catégorie de dépenses.'}
+              ? 'C’est un encaissement, et cette catégorie est une dépense : il la diminuera, comme un remboursement. Si c’est une recette — des honoraires encaissés —, choisissez une catégorie de recettes.'
+              : 'C’est un paiement, et cette catégorie est une recette : il la diminuera, comme un remboursement consenti. Si c’est une dépense, choisissez une catégorie de dépenses.'}
           </p>
         )}
         {sens && (
@@ -1157,7 +1157,7 @@ export default function FicheMouvement({
             {reglesIncompletes && (
               <p className="fiche-mouvement-note">
                 Les règles d’affectation n’ont pas pu être lues en entier : on ne peut pas savoir laquelle une
-                nouvelle remplacerait. Recharge la page pour en retenir une.
+                nouvelle remplacerait. Rechargez la page pour en retenir une.
               </p>
             )}
             {retenirRegle && (
@@ -1175,7 +1175,7 @@ export default function FicheMouvement({
                   <p className="fiche-mouvement-note">
                     {autresCouverts === 0
                       ? 'Aucun autre mouvement à traiter ne le contient pour l’instant : la règle servira aux prochains relevés.'
-                      : `${autresCouverts} autre${autresCouverts > 1 ? 's' : ''} mouvement${autresCouverts > 1 ? 's' : ''} à traiter le contien${autresCouverts > 1 ? 'nent' : 't'} : ${autresCouverts > 1 ? 'ils seront proposés' : 'il sera proposé'} dans « Affectations proposées », et rien ne sera écrit sans ton clic.`}
+                      : `${autresCouverts} autre${autresCouverts > 1 ? 's' : ''} mouvement${autresCouverts > 1 ? 's' : ''} à traiter le contien${autresCouverts > 1 ? 'nent' : 't'} : ${autresCouverts > 1 ? 'ils seront proposés' : 'il sera proposé'} dans « Affectations proposées », et rien ne sera écrit sans votre clic.`}
                     {regleRemplacee && regleRemplacee.categorie_id !== categorieChoisie && (
                       ` Elle remplacera la règle qui les range en « ${categories.find((c) => c.id === regleRemplacee.categorie_id)?.libelle ?? 'catégorie non lue'} ».`
                     )}
@@ -1309,7 +1309,7 @@ export default function FicheMouvement({
         {releveIncomplet && (
           <p className="fiche-mouvement-note">
             Le relevé n’a pas pu être lu en entier : ce que chaque déclaration a déjà reçu n’est pas connu, et aucune n’est
-            proposée. Recharge la page.
+            proposée. Rechargez la page.
           </p>
         )}
         {declarationsTvaIncompletes && <NoteDeclarationsIncompletes />}
@@ -1569,7 +1569,7 @@ export default function FicheMouvement({
               virements internes ({plan.virements_internes}) face à la banque, qui revient à zéro — ni charge ni recette, la 2035
               ne le voit pas. Aucun lot ne le prend tant qu’il n’est pas confirmé.
               {compteBancaire.candidats.length > 1 && !compteBancaire.candidats.some((c) => c.propose)
-                && ' Plusieurs conviennent : aucun n’est proposé, choisis celui qui est l’autre moitié du virement.'}
+                && ' Plusieurs conviennent : aucun n’est proposé, choisissez celui qui est l’autre moitié du virement.'}
             </p>
             {compteBancaire.candidats.map((c) => (
               <div key={c.ligneId} className="fiche-mouvement-boutons">
@@ -1636,7 +1636,7 @@ export default function FicheMouvement({
           <section className="fiche-mouvement-section">
             <h3>{piecesCandidatesAffichees.length === 1 ? 'Une autre pièce convient au relevé' : `${piecesCandidatesAffichees.length} autres pièces conviennent au relevé`}</h3>
             <p className="fiche-mouvement-note">
-              Même montant, dates proches que ce mouvement, comme l’exemplaire proposé plus haut : ouvre les justificatifs
+              Même montant, dates proches que ce mouvement, comme l’exemplaire proposé plus haut : ouvrez les justificatifs
               avant de choisir.
             </p>
             {piecesCandidatesAffichees.map((p) => (
@@ -1663,7 +1663,7 @@ export default function FicheMouvement({
           <section className="fiche-mouvement-section">
             <h3>{piecesCandidates.length} pièces conviennent aussi bien</h3>
             <p className="fiche-mouvement-note">
-              Même montant, dates proches : ouvre les justificatifs avant de choisir. C’est pour cette
+              Même montant, dates proches : ouvrez les justificatifs avant de choisir. C’est pour cette
               raison que le rapprochement automatique laisse ce mouvement de côté.
             </p>
             {piecesCandidates.map((p) => (
@@ -1708,7 +1708,7 @@ export default function FicheMouvement({
               <p className="fiche-mouvement-note">
                 {rejetsSignales} pièces ont un paiement de ce montant dans les huit semaines avant ce mouvement : aucune n’est
                 proposée.
-                Ouvre les justificatifs avant de choisir.
+                Ouvrez les justificatifs avant de choisir.
               </p>
             )}
             {(!rejetEnTete || rejets.length > 1) && (
@@ -1788,7 +1788,7 @@ export default function FicheMouvement({
             <h3>{plausible.echeance ? 'Échéance d’emprunt proposée' : 'Déblocage d’emprunt proposé'}</h3>
             <p className="fiche-mouvement-note">
               {plausible.echeance
-                ? `Ce paiement ressemble à l’échéance n° ${plausible.echeance.numero} de « ${plausible.emprunt.nom} » : le capital va au compte ${plan.emprunt}, les intérêts au ${plan.interets_emprunt}, l’assurance au ${plan.assurance_emprunt}. Vérifie le découpage avant de rapprocher.`
+                ? `Ce paiement ressemble à l’échéance n° ${plausible.echeance.numero} de « ${plausible.emprunt.nom} » : le capital va au compte ${plan.emprunt}, les intérêts au ${plan.interets_emprunt}, l’assurance au ${plan.assurance_emprunt}. Vérifiez le découpage avant de rapprocher.`
                 : `Cet encaissement ressemble au déblocage de « ${plausible.emprunt.nom} ».`}
             </p>
             <FormulaireEmprunt
@@ -1818,7 +1818,7 @@ export default function FicheMouvement({
           <section className="fiche-mouvement-section">
             <h3>{declarationsExactes.length} déclarations de TVA conviennent aussi bien</h3>
             <p className="fiche-mouvement-note">
-              Ce mouvement règle exactement le reste de chacune : choisis celle qu’il paie, d’après son libellé ou l’avis
+              Ce mouvement règle exactement le reste de chacune : choisissez celle qu’il paie, d’après son libellé ou l’avis
               de prélèvement.
             </p>
             {declarationsExactes.map((d) => (
@@ -1865,7 +1865,7 @@ export default function FicheMouvement({
           <p className="fiche-mouvement-note" role="status">
             Les paiements de pièces par la caisse n’ont pas pu être lus en entier ({paiementsDeLaCaisseIncomplets}) : une pièce
             payée en espèces paraîtrait à payer, et l’associer la paierait une seconde fois. Aucune pièce ne s’associe d’ici,
-            ni ne se règle en groupe ; une échéance de cotisation, si. Recharge la page.
+            ni ne se règle en groupe ; une échéance de cotisation, si. Rechargez la page.
           </p>
         )}
         {/* La contre-passation d'un encaissement, sur un débit libre (DEMO2-Q6 (A)) : après les propositions, avant les
@@ -1948,8 +1948,8 @@ export default function FicheMouvement({
             )}
             {aucuneReference && (
               <p className="fiche-mouvement-note">
-                Aucune pièce ni échéance de cotisation enregistrée dans ce dossier pour l’instant — dépose
-                et valide d’abord le justificatif correspondant (Justificatifs), ou déclare l’échéance
+                Aucune pièce ni échéance de cotisation enregistrée dans ce dossier pour l’instant — déposez
+                et validez d’abord le justificatif correspondant (Justificatifs), ou déclarez l’échéance
                 (Cotisations).
               </p>
             )}
@@ -1957,9 +1957,9 @@ export default function FicheMouvement({
               <p className="fiche-mouvement-note">
                 {figeesSansPaiement
                   ? 'Les pièces et échéances de ce dossier sont déjà rapprochées d’un autre mouvement, ou figées par un ' +
-                    'exercice validé — si aucune ne correspond en réalité, vérifie un éventuel rapprochement fait par erreur ailleurs.'
+                    'exercice validé — si aucune ne correspond en réalité, vérifiez un éventuel rapprochement fait par erreur ailleurs.'
                   : 'Toutes les pièces et échéances de ce dossier sont déjà rapprochées d’un autre mouvement — si aucune ne ' +
-                    'correspond en réalité, vérifie un éventuel rapprochement fait par erreur ailleurs.'}
+                    'correspond en réalité, vérifiez un éventuel rapprochement fait par erreur ailleurs.'}
               </p>
             )}
           </section>
@@ -2023,7 +2023,7 @@ export default function FicheMouvement({
             {versementProbable && (
               <p className="fiche-mouvement-alerte">
                 Son libellé dit un versement d’espèces : rangé en recette, il compterait deux fois les espèces que la caisse a déjà
-                comptées. Si c’est un versement, classe-le « Versement d’espèces » (plus bas, sur un compte de bilan).
+                comptées. Si c’est un versement, classez-le « Versement d’espèces » (plus bas, sur un compte de bilan).
               </p>
             )}
             {declarationsExactes.length > 0 && (
@@ -2195,7 +2195,7 @@ export default function FicheMouvement({
             {reglementsIncomplets && (
               <p className="fiche-mouvement-note">
                 Les parts des règlements groupés n’ont pas pu être lues en entier : celles de ce mouvement peuvent
-                manquer ci-dessous, et le modifier comme l’annuler est suspendu. Recharge la page.
+                manquer ci-dessous, et le modifier comme l’annuler est suspendu. Rechargez la page.
               </p>
             )}
             {reglements.length > 0 ? (
@@ -2220,7 +2220,7 @@ export default function FicheMouvement({
               return [
                 ...(reste != null ? [(
                   <p key={`${r.id}-reste`} className="fiche-mouvement-alerte">
-                    {libellePieceReglee(r)} : reste {formatMoney(reste)} à payer — rapproche le paiement qui manque, ou vérifie le montant de la pièce.
+                    {libellePieceReglee(r)} : reste {formatMoney(reste)} à payer — rapprochez le paiement qui manque, ou vérifiez le montant de la pièce.
                   </p>
                 )] : []),
                 ...(enTrop != null ? [(
@@ -2234,8 +2234,8 @@ export default function FicheMouvement({
             {incoherencesGroupe.map((i) => (
               <p key={i.raison} className="fiche-mouvement-alerte">
                 {i.raison === 'part_sans_piece'
-                  ? `Une pièce que ce mouvement réglait a été supprimée : sa part (${formatMoney(Math.abs(i.montant))}) ne justifie plus rien. Modifie le règlement, ou annule-le.`
-                  : `Les parts ne font plus le montant du mouvement (écart de ${formatMoney(Math.abs(i.montant))}) : la 2035 compte ce qu’elles disent, l’écriture autre chose. Modifie le règlement, ou annule-le.`}
+                  ? `Une pièce que ce mouvement réglait a été supprimée : sa part (${formatMoney(Math.abs(i.montant))}) ne justifie plus rien. Modifiez le règlement, ou annulez-le.`
+                  : `Les parts ne font plus le montant du mouvement (écart de ${formatMoney(Math.abs(i.montant))}) : la 2035 compte ce qu’elles disent, l’écriture autre chose. Modifiez le règlement, ou annulez-le.`}
               </p>
             ))}
             <p className="fiche-mouvement-note">
@@ -2266,7 +2266,7 @@ export default function FicheMouvement({
             {ventilationsIncompletes && (
               <p className="fiche-mouvement-note">
                 Les parts des mouvements ventilés n’ont pas pu être lues en entier : celles de ce mouvement peuvent
-                manquer ci-dessous, et la modifier est suspendu. Recharge la page.
+                manquer ci-dessous, et la modifier est suspendu. Rechargez la page.
               </p>
             )}
             {ventilations.length > 0 ? (
@@ -2287,21 +2287,21 @@ export default function FicheMouvement({
             {ventilationIncoherente && (
               <p className="fiche-mouvement-alerte">
                 Les parts enregistrées ne font plus le montant du mouvement : la 2035 compte ce qu’elles disent,
-                l’écriture autre chose. Modifie la ventilation, ou annule-la.
+                l’écriture autre chose. Modifiez la ventilation, ou annulez-la.
               </p>
             )}
             {!fige && partsHorsResultat.length > 0 && (
               <p className="fiche-mouvement-alerte">
                 {partsHorsResultat.length > 1
-                  ? `Les comptes de ${partsHorsResultat.map((c) => `« ${c.libelle} »`).join(', ')} ne sont plus des comptes de charge ou de produit : leurs parts ne comptent dans aucun total, et l’écriture n’est plus juste. Modifie la ventilation.`
-                  : `Le compte de « ${partsHorsResultat[0].libelle} » n’est plus un compte de charge ou de produit : sa part ne compte dans aucun total, et l’écriture n’est plus juste. Modifie la ventilation.`}
+                  ? `Les comptes de ${partsHorsResultat.map((c) => `« ${c.libelle} »`).join(', ')} ne sont plus des comptes de charge ou de produit : leurs parts ne comptent dans aucun total, et l’écriture n’est plus juste. Modifiez la ventilation.`
+                  : `Le compte de « ${partsHorsResultat[0].libelle} » n’est plus un compte de charge ou de produit : sa part ne compte dans aucun total, et l’écriture n’est plus juste. Modifiez la ventilation.`}
               </p>
             )}
             {!fige && partsRecetteSansTaux.length > 0 && (
               <p className="fiche-mouvement-alerte">
                 {partsRecetteSansTaux.length > 1
-                  ? `Le dossier est assujetti à la TVA et ${partsRecetteSansTaux.length} parts de recette n’ont pas de taux : leur TVA n’est dans aucune déclaration, et la 2035 la compte en recette. Modifie la ventilation pour choisir leur taux.`
-                  : `Le dossier est assujetti à la TVA et la part « ${libellePart(partsRecetteSansTaux[0])} » n’a pas de taux : sa TVA n’est dans aucune déclaration, et la 2035 la compte en recette. Modifie la ventilation pour choisir son taux.`}
+                  ? `Le dossier est assujetti à la TVA et ${partsRecetteSansTaux.length} parts de recette n’ont pas de taux : leur TVA n’est dans aucune déclaration, et la 2035 la compte en recette. Modifiez la ventilation pour choisir leur taux.`
+                  : `Le dossier est assujetti à la TVA et la part « ${libellePart(partsRecetteSansTaux[0])} » n’a pas de taux : sa TVA n’est dans aucune déclaration, et la 2035 la compte en recette. Modifiez la ventilation pour choisir son taux.`}
               </p>
             )}
             {!fige && partsSansPoste.length > 0 && (
@@ -2412,7 +2412,7 @@ export default function FicheMouvement({
         {ligne.statut === 'ignoree' && !ligne.prelevement_personnel && !fige && (
           <p className="fiche-mouvement-note">
             Ignoré : ce mouvement n’est écrit nulle part, ni au brouillon ni au FEC. Cela convient à un doublon, ou à un
-            mouvement antérieur aux à-nouveaux d’un dossier repris ; sinon, remets-le à traiter pour le classer.
+            mouvement antérieur aux à-nouveaux d’un dossier repris ; sinon, remettez-le à traiter pour le classer.
           </p>
         )}
 
@@ -2441,7 +2441,7 @@ export default function FicheMouvement({
             {!fige && categorieAffectee && !natureAffectee && (
               <p className="fiche-mouvement-alerte">
                 Le compte de cette catégorie n’est plus un compte de charge ou de produit : ce mouvement
-                ne compte dans aucun total, et son écriture n’est plus juste. Réaffecte-le.
+                ne compte dans aucun total, et son écriture n’est plus juste. Réaffectez-le.
               </p>
             )}
             {/* Une recette affectée avant que le dossier devienne assujetti : sa TVA n'est dans aucune CA3 tant
@@ -2449,7 +2449,7 @@ export default function FicheMouvement({
             {!fige && tauxRequis(assujettiTva, natureAffectee) && ligne.taux_tva == null && (
               <p className="fiche-mouvement-alerte">
                 Le dossier est assujetti à la TVA et cette recette n’a pas de taux : sa TVA n’est dans aucune
-                déclaration, et la 2035 la compte en recette. Choisis son taux ci-dessous et réaffecte-la.
+                déclaration, et la 2035 la compte en recette. Choisissez son taux ci-dessous et réaffectez-la.
               </p>
             )}
             {!fige && categorieAffectee && natureAffectee && !categorieAffectee.poste_2035 && (
@@ -2490,7 +2490,7 @@ export default function FicheMouvement({
             {refusEcheancePayee && (
               <p className="fiche-mouvement-alerte">
                 Ce rapprochement ne peut pas s’écrire : {refusEcheancePayee} L’échéance reste comptée à sa date, et
-                le mouvement manque au FEC.{!fige && ' Annule-le pour le refaire.'}
+                le mouvement manque au FEC.{!fige && ' Annulez-le pour le refaire.'}
               </p>
             )}
           </section>
@@ -2498,7 +2498,7 @@ export default function FicheMouvement({
         {sansObjet && (
           <p className="fiche-mouvement-alerte">
             La pièce ou l’échéance que désignait ce rapprochement a été supprimée : ce mouvement n’est plus
-            rattaché à rien. Annule le rapprochement pour le refaire.
+            rattaché à rien. Annulez le rapprochement pour le refaire.
           </p>
         )}
         </>)}
@@ -2546,7 +2546,7 @@ export default function FicheMouvement({
 function NoteDeclarationsIncompletes() {
   return (
     <p className="fiche-mouvement-note">
-      Les déclarations de TVA n’ont pas pu être lues en entier : une déclaration peut manquer à ce choix. Recharge la page.
+      Les déclarations de TVA n’ont pas pu être lues en entier : une déclaration peut manquer à ce choix. Rechargez la page.
     </p>
   )
 }
@@ -2554,7 +2554,7 @@ function NoteDeclarationsIncompletes() {
 function NoteEmpruntsIncomplets() {
   return (
     <p className="fiche-mouvement-note">
-      La liste des emprunts n’a pas pu être lue en entier : un emprunt peut manquer à ce choix. Recharge la page.
+      La liste des emprunts n’a pas pu être lue en entier : un emprunt peut manquer à ce choix. Rechargez la page.
     </p>
   )
 }

@@ -35,7 +35,7 @@ describe('remplaceLaPrevisionnelle — 2035S-Q4, (A) : le même mois civil', () 
 })
 
 describe('remplacementsDesPrevisionnelles', () => {
-  it('l’appel d’une autre date du même mois remplace la prévisionnelle qu’aucun paiement ne date', () => {
+  it('l’appel d’une autre date du même mois remplacez la prévisionnelle qu’aucun paiement ne date', () => {
     const prev = echeance({ id: 'prev', echeance: '2026-02-20' })
     const r = remplacementsDesPrevisionnelles([appel('2026-02-05')], [prev], contexte(), null)
     expect([...r.remplacements]).toEqual([[0, prev]])
@@ -78,7 +78,7 @@ describe('remplacementsDesPrevisionnelles', () => {
     const r = remplacementsDesPrevisionnelles([appel('2026-01-05')], [a, b], contexte(), null)
     expect(r.remplacements.size).toBe(0)
     expect([...r.ambigues]).toEqual([[0, [a, b]]])
-    expect(texteDeLAmbiguite([a, b])).toBe('S’ajoute : 2 prévisionnelles de ce mois (10/01/2026, 25/01/2026), aucune n’est remplacée à ta place')
+    expect(texteDeLAmbiguite([a, b])).toBe('S’ajoute : 2 prévisionnelles de ce mois (10/01/2026, 25/01/2026), aucune n’est remplacée à votre place')
     // Une des deux prélevée : l'autre se remplace.
     expect([...remplacementsDesPrevisionnelles([appel('2026-01-05')], [a, b], contexte({ payeeParUnMouvement: (c) => c.id === 'a' }), null).remplacements])
       .toEqual([[0, b]])

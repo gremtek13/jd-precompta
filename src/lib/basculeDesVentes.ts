@@ -112,19 +112,19 @@ export function etatParSesFactures(depuis: unknown): string {
 
 /** L'état d'un réglage illisible : rien ne se juge, rien ne s'offre. */
 export function etatIllisible(motif: string): string {
-  return `La source des ventes de ce dossier ne se lit pas (${motif}) : elle ne se change pas d’ici. Recharge la page pour `
+  return `La source des ventes de ce dossier ne se lit pas (${motif}) : elle ne se change pas d’ici. Rechargez la page pour `
     + 'la relire.'
 }
 
 /** Pourquoi rien ne s'offre tant que le drapeau est baissé — dans les deux sens. */
 export const BASCULE_PAS_ENCORE_OFFERTE = 'La source des ventes ne se change pas encore d’ici : deux étapes de l’application '
   + 'doivent précéder la première bascule — la fermeture de l’enregistrement direct d’un encaissement sur un mouvement déjà '
-  + 'classé, et « Ma simulation » de tes clients, qui comptera les ventes facturées.'
+  + 'classé, et « Ma simulation » de vos clients, qui comptera les ventes facturées.'
 
 /** Pourquoi rien ne s'offre quand une liste n'a pas été lue en entier. */
 export function listesPartielles(motif: string): string {
   return `Les factures, les accès clients ou les pièces de vente du dossier n’ont pas été lus en entier (${motif}) : la `
-    + 'source des ventes ne se change pas d’ici, ses refus ne se diraient pas avant le clic. Recharge la page pour les relire.'
+    + 'source des ventes ne se change pas d’ici, ses refus ne se diraient pas avant le clic. Rechargez la page pour les relire.'
 }
 
 /** Les factures et avoirs VALIDÉS dont la date tombe dans l'exercice en cours : ils resteront comptés par leurs pièces. */
@@ -194,7 +194,7 @@ export const CONFIRMATION_DU_RETOUR = 'Les ventes de ce dossier se compteront de
 
 /** L'écriture n'a rendu aucune ligne : rien n'est écrit. */
 export const REGLAGE_NON_ENREGISTRE = 'La source des ventes n’a pas été enregistrée : la base n’a rendu aucune ligne du '
-  + 'dossier. Recharge la page pour relire son état.'
+  + 'dossier. Rechargez la page pour relire son état.'
 
 /** Le repli d'un refus sans message. */
 export const REPLI_DU_REGLAGE = 'La source des ventes n’a pas pu être enregistrée.'

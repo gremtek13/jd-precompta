@@ -65,7 +65,7 @@ export function silenceDesEnvois(envois: EnvoisDuClient): string | null {
   switch (envois.etat) {
     case 'lus': return null
     case 'en_cours': return 'Les pièces proposées par le client et le fil sont en cours de lecture.'
-    case 'incomplets': return `Rien n’est dit de ce que le client a envoyé : ${envois.motif}. Recharge la page.`
+    case 'incomplets': return `Rien n’est dit de ce que le client a envoyé : ${envois.motif}. Rechargez la page.`
   }
 }
 
@@ -225,7 +225,7 @@ export function confirmationDEcarter(
     : `Dans « Ma banque », le client verra ensuite ce mouvement « ${ensuite} » (il le voit aujourd’hui « ${aujourdhui} »).`
   return `Écarter la pièce « ${nomDeLaPiece} », proposée par le client, pour ce mouvement ?\n\n${vu}\n\n`
     + 'La pièce reste dans ses pièces ; la proposition reste au registre, retirée par le cabinet et datée. Le client n’en est '
-    + 'pas prévenu : pour lui dire pourquoi, écris-lui dans le fil, sous « Échanges avec le client ».'
+    + 'pas prévenu : pour lui dire pourquoi, écrivez-lui dans le fil, sous « Échanges avec le client ».'
 }
 
 const LONGUEUR_DES_PREMIERS_MOTS = 60
@@ -357,9 +357,9 @@ export function phraseDeLEtat(e: EtatDeLaProposition): string | null {
       return `${e.figeePar} : ce mouvement ne se rapproche plus, la pièce proposée ne s’y associe pas.`
     case 'piece_non_lue':
       return e.lecturePartielle
-        ? 'La pièce proposée ne figure pas parmi les pièces lues — elles ne l’ont pas été en entier : recharge la page.'
+        ? 'La pièce proposée ne figure pas parmi les pièces lues — elles ne l’ont pas été en entier : rechargez la page.'
         : 'La pièce proposée ne figure pas parmi les pièces du dossier : elle a peut-être été supprimée depuis la lecture. '
-          + 'Recharge la page.'
+          + 'Rechargez la page.'
     case 'exemplaire_d_une_source':
       return `${e.raison} ${NE_S_ASSOCIE_PAS}`
     case 'piece_figee':

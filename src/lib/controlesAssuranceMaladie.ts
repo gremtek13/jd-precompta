@@ -397,7 +397,7 @@ function filtreDesCreditsCites(c: ControlesCalcules, ecarts: readonly Confrontat
  *  et sans objet (la section non offerte, le module fermé), rien ne se dit. */
 export function phraseDuSilence(c: ControlesDeLAssuranceMaladie): string | null {
   if (c.etat !== 'muet') return null
-  return `${c.raison} Les points des paiements de l’assurance maladie se taisent donc : leur silence ne prouve rien. Recharge la page.`
+  return `${c.raison} Les points des paiements de l’assurance maladie se taisent donc : leur silence ne prouve rien. Rechargez la page.`
 }
 
 /** Les nombres des cinq points, zéro hors d'un calcul (sans objet ou muet : la lecture partielle se dit ailleurs). */

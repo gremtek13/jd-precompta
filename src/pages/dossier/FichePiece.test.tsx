@@ -389,7 +389,7 @@ describe('FichePiece — le verrou de l’extraction automatique', () => {
 // suppression qui ne se voit nulle part ensuite. `lignes_bancaires.piece_id` est en
 // `ON DELETE SET NULL` : le mouvement rapproché sur cette pièce garde `statut = 'rapprochee'` et ne
 // désigne plus rien. Le message d'avant disait même l'inverse — « cette pièce est liée à un
-// rapprochement bancaire […] retire d'abord ce lien » — alors que ce lien ne bloque RIEN : mesuré le
+// rapprochement bancaire […] retirez d'abord ce lien » — alors que ce lien ne bloque RIEN : mesuré le
 // 23/09/2026, aucune des cinq clés entrantes de `pieces` n'est en NO ACTION, donc 23503 ne peut pas
 // se lever ici.
 function pieceDeTest(o: Partial<Piece> = {}): Piece {
@@ -623,7 +623,7 @@ describe('FichePiece — proposer une catégorie', () => {
     expect(faux.inserts).toHaveLength(0)
   })
 
-  it('« Écarter » retire la proposition sans rien appliquer', async () => {
+  it('« Écarter » retirez la proposition sans rien appliquer', async () => {
     monterPourProposer()
     await act(async () => { boutonProposer()!.click() })
     await act(async () => { screen.getByRole('button', { name: 'Écarter' }).click() })
@@ -1295,7 +1295,7 @@ describe('FichePiece — la date déduite (D2) et le doublon probable (D1)', () 
     await extraire()
     expect(faux.extractions).toBe(1)
     expect(screen.getByText('Date déduite, à vérifier')).toBeTruthy()
-    expect(screen.getByText(/Confiance moyenne — vérifie les champs/)).toBeTruthy()
+    expect(screen.getByText(/Confiance moyenne — vérifiez les champs/)).toBeTruthy()
     // Une date saisie à la place : la marque se tait.
     fireEvent.change(document.querySelector('#date')!, { target: { value: '2025-01-01' } })
     expect(screen.queryByText('Date déduite, à vérifier')).toBeNull()
@@ -1308,7 +1308,7 @@ describe('FichePiece — la date déduite (D2) et le doublon probable (D1)', () 
     monterAvecProps()
     await extraire()
     expect(screen.queryByText('Date déduite, à vérifier')).toBeNull()
-    expect(screen.getByText(/Confiance haute — vérifie les champs/)).toBeTruthy()
+    expect(screen.getByText(/Confiance haute — vérifiez les champs/)).toBeTruthy()
   })
 
   it('nomme l’autre pièce d’un doublon probable, et rien sans lui', () => {

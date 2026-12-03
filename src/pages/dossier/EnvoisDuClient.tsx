@@ -152,7 +152,7 @@ export function FilDuMouvement({ dossierId, ligne, envois, acces, occupe, onDema
         <p className="fiche-mouvement-note">
           {envois.etat === 'en_cours'
             ? 'Le fil de ce mouvement est en cours de lecture : la question attend qu’il soit revenu.'
-            : 'Le fil de ce mouvement n’a pas été lu en entier : il ne s’affiche pas, et aucune question ne part d’ici. Recharge la page.'}
+            : 'Le fil de ce mouvement n’a pas été lu en entier : il ne s’affiche pas, et aucune question ne part d’ici. Rechargez la page.'}
         </p>
       ) : siens.fil.length === 0 ? (
         <p className="fiche-mouvement-note">Aucun échange sur ce mouvement.</p>

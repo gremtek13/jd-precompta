@@ -253,7 +253,7 @@ describe('le retrait, le remplacement et leurs mots', () => {
     expect(neuve).not.toContain('Remplace')
     const remplacee = confirmationDeLEnregistrement(2026, j, decisionLue({ version: 2 }))
     expect(remplacee).toContain('Remplacer la décision du 15/05/2027')
-    expect(remplacee).toContain('Remplace la version 2 (décision du 15/05/2027) et réécrit son écriture')
+    expect(remplacee).toContain('Remplacez la version 2 (décision du 15/05/2027) et réécrit son écriture')
     const non = confirmationDeLEnregistrement(2026, jugerLaSaisie(lue(), MODELE, saisie({ comptesApprouves: false, lignes: [], dateMiseEnPaiement: '' }), AUJOURD_HUI), null)
     expect(non).toContain('comptes non approuvés : aucune affectation, aucune écriture')
     expect(non).not.toContain('Écriture au journal')

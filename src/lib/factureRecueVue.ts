@@ -34,7 +34,7 @@ export function lectureDeLaFactureOfferte(drapeau: boolean, piece: PieceRecue | 
 
 export const EXPLICATION_DE_LA_LECTURE = 'Une facture reçue par la plateforme du client arrive sans montants : « Lire la facture '
   + 'électronique » relit l’original transmis et remplit la date, le fournisseur et les montants. Rien n’est enregistré : '
-  + 'vérifie, puis enregistre ou valide.'
+  + 'vérifiez, puis enregistrez ou validez.'
 
 export interface ChampsDeLaFacture {
   date: string | null
@@ -57,16 +57,16 @@ export function lireLaFactureRecue(octets: Uint8Array, sirenDossier: string | nu
   try {
     xml = new TextDecoder('utf-8', { fatal: true }).decode(octets)
   } catch {
-    return { refus: 'L’original n’est pas un texte UTF-8 : rien n’est rempli, saisis la facture à la main.' }
+    return { refus: 'L’original n’est pas un texte UTF-8 : rien n’est rempli, saisissez la facture à la main.' }
   }
   const lecture = lireFactureXml(xml)
-  if ('refus' in lecture) return { refus: `Facture illisible : ${lecture.refus} Rien n’est rempli, saisis-la à la main.` }
+  if ('refus' in lecture) return { refus: `Facture illisible : ${lecture.refus} Rien n’est rempli, saisissez-la à la main.` }
   const f = lecture.facture
   const concordance = concordanceAvecLeDossier(f, 'achat', sirenDossier)
   if (concordance.etat === 'autre') {
     return {
       refus: `La facture désigne une autre entreprise comme acheteur (SIREN ${concordance.siren}) : rien n’est rempli. `
-        + 'Vérifie la plateforme du client avant de garder cette pièce.',
+        + 'Vérifiez la plateforme du client avant de garder cette pièce.',
     }
   }
   const avertissements: string[] = []

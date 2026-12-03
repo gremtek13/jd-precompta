@@ -914,7 +914,7 @@ describe('StatistiquesTab — le lettrage fait à la main', () => {
     await screen.findByText('Lettrages proposés')
     await act(async () => { caseDe('p-fact.pdf').click() })
     expect(screen.getByText(/1 pièce cochée — reste 300,00/)).toBeTruthy()
-    expect(screen.getByText('Coche au moins une autre pièce du même tiers.')).toBeTruthy()
+    expect(screen.getByText('Cochez au moins une autre pièce du même tiers.')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Lettrer ensemble' }) as HTMLButtonElement).disabled).toBe(true)
 
     await act(async () => { caseDe('p-bureau.pdf').click() })

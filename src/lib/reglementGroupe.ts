@@ -144,7 +144,7 @@ export function rejetAccepte(
 }
 
 const PHRASE_DU_SENS_INVERSE = 'un mouvement de l’autre sens, rapproché d’elle, l’emporte sur ses paiements, et celui-ci en retournerait '
-  + 'le sens : retire d’abord ce mouvement de la pièce.'
+  + 'le sens : retirez d’abord ce mouvement de la pièce.'
 
 // Pourquoi ce mouvement ne peut pas régler ces pièces ainsi, dit AVANT d'écrire. La base refait les mêmes
 // refus (`regler_pieces_par_mouvement`), dans le même ordre, plus celui d'une écriture déjà validée, que

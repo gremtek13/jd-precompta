@@ -254,7 +254,7 @@ describe('les mots', () => {
   })
 
   it('parQui : « toi » à la casse près, sinon l’identifiant court', () => {
-    expect(parQui('ABCDEF01-0000-4000-8000-000000000001', 'abcdef01-0000-4000-8000-000000000001')).toBe('par toi')
+    expect(parQui('ABCDEF01-0000-4000-8000-000000000001', 'abcdef01-0000-4000-8000-000000000001')).toBe('par vous')
     expect(parQui('abcdef01-0000-4000-8000-000000000001', null)).toBe('par un autre compte du cabinet (abcdef01)')
     expect(parQui('abcdef01-0000-4000-8000-000000000001', 'autre')).toBe('par un autre compte du cabinet (abcdef01)')
   })

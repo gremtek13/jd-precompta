@@ -650,7 +650,7 @@ export async function retirerDossierPartiel(partiel: DossierPartiel): Promise<vo
   if (error) throw new Error(`Le dossier partiel n’a pas été retiré : ${finDePhrase(messageErreur(error, 'la base a refusé la suppression'))}`)
   if (!data) {
     throw new Error(
-      'Le dossier partiel n’a pas été retiré : la base n’a rendu aucune ligne supprimée (droit refusé, ou dossier déjà parti). Relis la base avant de relancer la restauration.',
+      'Le dossier partiel n’a pas été retiré : la base n’a rendu aucune ligne supprimée (droit refusé, ou dossier déjà parti). Relisez la base avant de relancer la restauration.',
     )
   }
 }

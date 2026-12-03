@@ -1460,7 +1460,7 @@ describe('Page d’un dossier — un dossier que le cabinet n’ouvre pas au com
   it('son ouverture illisible, la page le dit et ne monte aucun écran ; « Réessayer » la relit', async () => {
     faux.ouvertures = { d1: { erreur: 'canceling statement due to statement timeout' } }
     await afficher('/dossiers/d1/checklist')
-    expect(screen.getByText('L’ouverture de ce dossier à ton compte n’a pas pu être vérifiée (canceling statement due to statement '
+    expect(screen.getByText('L’ouverture de ce dossier à votre compte n’a pas pu être vérifiée (canceling statement due to statement '
       + 'timeout). Ses écrans ne s’affichent pas : ils pourraient n’en montrer que ce qu’un client lit.')).toBeTruthy()
     expect(screen.queryByText('Vue d’ensemble du dossier')).toBeNull()
     expect(ferme()).toBeNull()
@@ -1472,7 +1472,7 @@ describe('Page d’un dossier — un dossier que le cabinet n’ouvre pas au com
     expect(screen.getByText('Vue d’ensemble du dossier')).toBeTruthy()
   })
 
-  // Une liste lue AVANT que le chef retire l'assignation : la page ne la croit pas, elle relit l'ouverture. Et l'assistant
+  // Une liste lue AVANT que le chef retirez l'assignation : la page ne la croit pas, elle relit l'ouverture. Et l'assistant
   // ouvert sur le dossier précédent ne passe pas sur celui-ci.
   it('une assignation retirée après la lecture de la liste : la page le dit, et l’assistant se retire', async () => {
     faux.acces = [{ id: 'm2', user_id: 'u-equipe', dossier_id: 'd2' }]

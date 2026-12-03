@@ -596,7 +596,7 @@ export default function InformationsTab({
         {erreurChargement && (
           <p className="error-text">
             {erreurChargement} Le formulaire ci-dessus est donc peut-être vide alors que le dossier
-            porte des informations : enregistrer maintenant les écraserait. Recharge la page avant de
+            porte des informations : enregistrer maintenant les écraserait. Rechargez la page avant de
             modifier quoi que ce soit.
           </p>
         )}

@@ -347,7 +347,7 @@ describe('RevisionTab — rien avant d’avoir lu, rien sur une lecture partiell
   it('sans exercice choisi, demande d’en choisir un', async () => {
     dossier2025()
     rendre({ annee: 'toutes' })
-    expect(await screen.findByText(/choisis-en un en tête du dossier/)).toBeDefined()
+    expect(await screen.findByText(/choisissez-en un en tête du dossier/)).toBeDefined()
   })
 })
 
@@ -569,13 +569,13 @@ describe('RevisionTab — décider d’un solde', () => {
     }])
     const banque = within(cycle('Trésorerie')).getByText('512000').closest('tr') as HTMLElement
     expect(await within(banque).findByText('accepté sur motif')).toBeDefined()
-    expect(texte(volet())).toContain('par toi, pour un solde de 800,00 € au débit.')
+    expect(texte(volet())).toContain('par vous, pour un solde de 800,00 € au débit.')
     expect(texte(volet())).toContain('Motif : Écart d’un chèque remis en janvier')
     // La saisie repart vide : la décision écrite est la courante, et la suivante la remplacera.
     expect((within(volet()).getByLabelText('Motif') as HTMLTextAreaElement).value).toBe('')
     expect(texte(volet())).toContain('Celle-ci remplacera la décision courante.')
 
-    // La suivante remplace la courante, nommément : la base refuserait sinon (« relire avant de décider »).
+    // La suivante remplacez la courante, nommément : la base refuserait sinon (« relire avant de décider »).
     saisirMotif('Second motif')
     await act(async () => { bouton('Accepter sur motif').click() })
     expect(faux.appels).toHaveLength(2)
@@ -1103,7 +1103,7 @@ describe('RevisionTab — le journal, la revue du chef, la mémoire', () => {
     await ouvrirCycle('Recettes')
     expect(texte(volet())).toContain('Le programme : 1 fait sur 1 travail')
     expect(texte(volet())).toContain('Fait — Examiner les mois sans recette. — Août : congés.')
-    expect(texte(volet())).toContain('par toi, qui l’avait préparée')
+    expect(texte(volet())).toContain('par vous, qui l’avait préparée')
     expect(within(volet()).getByText('périmée')).toBeDefined()
     await ouvrirCycle('Social')
     expect(texte(volet())).toContain('Le programme de cette conclusion ne se relit pas sous la forme que la base exige')

@@ -502,7 +502,7 @@ export function mettreEnFormePourTra(
     const hors = horsDeLEncodage(valeur, encodage)
     if (hors) {
       horsEncodage.push(`${ou}, ${quoi} : le caractère « ${hors} » (${pointDeCode(hors)}) n’existe pas en ${nomDeLEncodage(encodage)} — `
-        + (saisiIci ? 'corrige ce que tu as saisi pour l’export.' : remedeDuCaractereHorsDeLEncodage(encodage === 'ascii' ? 'ascii' : 'windows-1252')))
+        + (saisiIci ? 'corrigez ce que vous avez saisi pour l’export.' : remedeDuCaractereHorsDeLEncodage(encodage === 'ascii' ? 'ascii' : 'windows-1252')))
       return false
     }
     return true

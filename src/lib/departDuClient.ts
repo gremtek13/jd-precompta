@@ -167,7 +167,7 @@ export function ceQueLaSuppressionPerd(p: {
     ? ` Le dossier est conservé jusqu’au ${dateDite(p.conservation.jusqu_au)} : seul le super-administrateur le supprime avant.`
     : ''
   if (p.manquants.length === 0) {
-    return ` Les paquets d’archive des exercices validés (${annees.join(', ')}) ont été téléchargés : vérifie qu’ils ont été remis au client.${conserve}`
+    return ` Les paquets d’archive des exercices validés (${annees.join(', ')}) ont été téléchargés : vérifiez qu’ils ont été remis au client.${conserve}`
   }
   return ` Le paquet d’archive des exercices ${p.manquants.join(', ')} n’a pas été téléchargé : leurs livres et leurs pièces seraient perdus pour le client.${conserve}`
 }

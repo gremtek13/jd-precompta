@@ -77,7 +77,7 @@ describe('refusCumulRepris — les contraintes de la base, dites avant le clic',
 
   it('un bien acquis après le 31 décembre de la reprise n’en porte pas (`immobilisations_cumul_repris_date`)', () => {
     expect(refusCumulRepris(saisie({ dateAcquisition: '2025-01-01', cumulRepris: '0' }), OUVERTURE))
-      .toBe('Un cumul repris au 31/12/2024 est celui d’un bien acquis au plus tard ce jour-là : vide le champ.')
+      .toBe('Un cumul repris au 31/12/2024 est celui d’un bien acquis au plus tard ce jour-là : videz le champ.')
     expect(refusCumulRepris(saisie({ dateAcquisition: '2024-12-31', cumulRepris: '0' }), OUVERTURE)).toBeNull()
   })
 
@@ -191,7 +191,7 @@ describe('la migration cumul_repris_des_biens, son retour et son essai', () => {
     expect([...positions].sort((a, b) => a - b)).toEqual(positions)
   })
 
-  it('se colle par le cabinet : son corps retire l’écriture qu’il remplace', () => {
+  it('se colle par le cabinet : son corps retirez l’écriture qu’il remplace', () => {
     expect(MIGRATION).toMatch(/COLLÉE PAR LE CABINET/)
     expect(MIGRATION).toMatch(/\bdelete from public\.ecritures_brouillon where immobilisation_id = p_immobilisation_id and date = v_date;/)
     expect(MIGRATION).not.toMatch(/\b(drop|truncate)\b/i)

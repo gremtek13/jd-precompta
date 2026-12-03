@@ -37,7 +37,7 @@ export default function ConcordanceCard({ concordance: c, comptesPartages, lectu
         <p className="error-text" style={{ margin: 0 }}>
           Les écritures du brouillon, ou une entrée de la déclaration, n'ont pas pu être lues en entier
           ({lectureIncomplete}). La concordance ne peut pas conclure : une source dont l'écriture n'a pas été
-          lue paraîtrait sans écriture. Recharge la page.
+          lue paraîtrait sans écriture. Rechargez la page.
         </p>
       ) : c.anterieurALOuverture ? (
         <p className="muted" style={{ margin: 0 }}>

@@ -283,7 +283,7 @@ describe('VehiculesCard', () => {
     // La carte retombait sur l'année civile en cours : des kilomètres partaient alors sur un
     // exercice que personne n'avait demandé. Elle propose désormais les exercices au lieu d'en
     // choisir un — et n'écrit rien tant que le choix n'est pas fait.
-    await screen.findByText(/Choisis l'exercice à renseigner/)
+    await screen.findByText(/Choisissez l'exercice à renseigner/)
     expect(screen.queryByRole('button', { name: /Ajouter un véhicule/ })).toBeNull()
     expect(faux.inserts).toHaveLength(0)
   })

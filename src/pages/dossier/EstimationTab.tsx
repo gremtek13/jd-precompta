@@ -317,14 +317,14 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
       if (cotisations != null) setCotisationsSaisies(String(cotisations))
       if (resultat != null) setResultatSaisi(String(resultat))
       if (recettes == null && cotisations == null) {
-        setLecture2035Error("Aucun montant reconnu automatiquement sur ce document — vérifie et complète les champs à la main ci-dessous.")
+        setLecture2035Error("Aucun montant reconnu automatiquement sur ce document — vérifiez et complétez les champs à la main ci-dessous.")
       }
       if (_diag_2035) setLecture2035Diag(_diag_2035)
       // Le bénéfice n'est jamais deviné pour l'instant (4 zones possibles sur le formulaire) — le
       // diagnostic ci-dessous sert justement à identifier la bonne avant d'écrire le motif définitif.
       if (_diag_resultat) setDiagResultat(_diag_resultat)
     } catch (err) {
-      setLecture2035Error(messageErreur(err, "L'extraction a échoué — saisis les montants à la main."))
+      setLecture2035Error(messageErreur(err, "L'extraction a échoué — saisissez les montants à la main."))
     } finally {
       lecture2035EnCours.current = false
       setLecture2035Loading(false)
@@ -449,7 +449,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
         piecesValidees, categories, immobilisationPieceIds, annee, assujettiTva, paiements, modeComptable, parts, plan, ecrituresDuDetail,
       )
       if (totaux.size === 0) {
-        setError("Aucune pièce ni aucun mouvement affecté avec un poste 2035 renseigné pour cette année — complète d'abord les postes manquants dans l'onglet Clôture.")
+        setError("Aucune pièce ni aucun mouvement affecté avec un poste 2035 renseigné pour cette année — complétez d'abord les postes manquants dans l'onglet Clôture.")
         return
       }
       if (VERSION_DES_REPERES_PREVUE) {
@@ -547,7 +547,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
         motif={ventesIncompletes}
         consequence={
           'La projection et le calcul du chiffre d’affaires d’un repère sont suspendus : sans elles, une assiette de ' +
-          'cotisations sous-évaluée aurait l’air d’une bonne nouvelle. Recharge la page.'
+          'cotisations sous-évaluée aurait l’air d’une bonne nouvelle. Rechargez la page.'
         }
       />
       <BandeauLecturePartielle
@@ -556,7 +556,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
         motif={caisseIncomplete}
         consequence={
           'La projection et le calcul du chiffre d’affaires d’un repère sont suspendus : sans elle, une recette en espèces ' +
-          'manquerait, et une assiette de cotisations sous-évaluée aurait l’air d’une bonne nouvelle. Recharge la page.'
+          'manquerait, et une assiette de cotisations sous-évaluée aurait l’air d’une bonne nouvelle. Rechargez la page.'
         }
       />
       {/* Les sources des écritures relisent les mêmes tables : quand les ventes facturées manquent déjà, leur bandeau suffit. */}
@@ -565,7 +565,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
         motif={ventesIncompletes === null ? ecrituresIncompletes : null}
         consequence={
           'Le calcul du détail par poste est suspendu : sans elles, il oublierait les frais que la banque retient sur les ' +
-          'encaissements des factures. Recharge la page.'
+          'encaissements des factures. Rechargez la page.'
         }
       />
 
@@ -640,8 +640,8 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
       <div className="card" style={{ marginBottom: 20 }}>
         <h3 style={{ marginTop: 0 }}>Repères annuels</h3>
         <p className="muted" style={{ marginTop: -8 }}>
-          Sert de comparaison pour la projection ci-dessus. Calcule-le depuis les données déjà dans ce
-          dossier si l'année y est en entier, ou saisis les chiffres de la 2035 réellement déposée si ce
+          Sert de comparaison pour la projection ci-dessus. Calculez-le depuis les données déjà dans ce
+          dossier si l'année y est en entier, ou saisissez les chiffres de la 2035 réellement déposée si ce
           dossier n'a pas (encore) cette année-là.
         </p>
 
@@ -663,35 +663,35 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
         {lectureIncomplete && (
           <p className="error-text" style={{ marginTop: -8 }}>
             Calcul suspendu : une lecture est incomplète ({lectureIncomplete}). Un repère calculé sur une
-            partie du dossier serait enregistré trop bas. Recharge la page — la saisie à la main reste
+            partie du dossier serait enregistré trop bas. Rechargez la page — la saisie à la main reste
             possible ci-dessous.
           </p>
         )}
         {lectureIncomplete === null && ventesIncompletes !== null && (
           <p className="error-text" style={{ marginTop: -8 }}>
             Calcul du chiffre d’affaires suspendu : les ventes facturées du dossier n’ont pas pu être lues en entier
-            ({ventesIncompletes}). Un repère calculé sans elles serait enregistré trop bas. Recharge la page — la saisie à la
+            ({ventesIncompletes}). Un repère calculé sans elles serait enregistré trop bas. Rechargez la page — la saisie à la
             main reste possible ci-dessous.
           </p>
         )}
         {lectureIncomplete === null && ventesIncompletes === null && caisseIncomplete !== null && (
           <p className="error-text" style={{ marginTop: -8 }}>
             Calcul du chiffre d’affaires suspendu : la caisse du dossier n’a pas pu être lue en entier ({caisseIncomplete}). Un
-            repère calculé sans ses recettes en espèces serait enregistré trop bas. Recharge la page — la saisie à la main
+            repère calculé sans ses recettes en espèces serait enregistré trop bas. Rechargez la page — la saisie à la main
             reste possible ci-dessous.
           </p>
         )}
         {lectureIncomplete === null && ventesIncompletes === null && caisseIncomplete === null && libresIncompletes !== null && (
           <p className="error-text" style={{ marginTop: -8 }}>
             Calcul du chiffre d’affaires suspendu : {libresIncompletes}. Un repère calculé sans les recettes que
-            l’expert-comptable compte serait faux. Recharge la page — la saisie à la main reste possible ci-dessous.
+            l’expert-comptable compte serait faux. Rechargez la page — la saisie à la main reste possible ci-dessous.
           </p>
         )}
         {lectureIncomplete === null && ecrituresIncompletes !== null && (
           <p className="error-text" style={{ marginTop: -8 }}>
             Calcul du détail par poste suspendu : les écritures des ventes facturées du dossier ne se lisent pas en entier
             ({ecrituresIncompletes}). Un détail calculé sans elles oublierait les frais que la banque retient sur leurs
-            encaissements. Recharge la page — la saisie à la main reste possible ci-dessous.
+            encaissements. Rechargez la page — la saisie à la main reste possible ci-dessous.
           </p>
         )}
         {lectureIncomplete === null && fraisSansPoste.length > 0 && (
@@ -705,7 +705,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
           <input id="lecture2035" type="file" accept=".pdf" disabled={lecture2035Loading} onChange={importerDepuis2035} />
           <span className="muted">
             Préremplit le CA et les cotisations ci-dessous — l'extraction sur ce type de formulaire est
-            moins fiable que sur une facture (grille administrative dense) : vérifie toujours contre le
+            moins fiable que sur une facture (grille administrative dense) : vérifiez toujours contre le
             document avant d'enregistrer.
           </span>
         </div>
@@ -713,7 +713,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
         {lecture2035Error && <p className="error-text" style={{ marginTop: -8 }}>{lecture2035Error}</p>}
         {lecture2035Diag && lecture2035Diag.length > 0 && (
           <details style={{ marginTop: -8, marginBottom: 16 }}>
-            <summary className="muted" style={{ cursor: 'pointer' }}>Diagnostic CA/cotisations (temporaire) — clique pour copier</summary>
+            <summary className="muted" style={{ cursor: 'pointer' }}>Diagnostic CA/cotisations (temporaire) — cliquez pour copier</summary>
             <pre style={{ fontSize: '0.75rem', background: 'var(--color-bg)', padding: 8, borderRadius: 8, overflowX: 'auto', userSelect: 'all' }}>
               {lecture2035Diag.join('\n')}
             </pre>
@@ -722,7 +722,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
         {diagResultat && diagResultat.length > 0 && (
           <details style={{ marginTop: -8, marginBottom: 16 }}>
             <summary className="muted" style={{ cursor: 'pointer' }}>
-              Diagnostic bénéfice (temporaire, pas encore préremplissable) — clique pour copier
+              Diagnostic bénéfice (temporaire, pas encore préremplissable) — cliquez pour copier
             </summary>
             <pre style={{ fontSize: '0.75rem', background: 'var(--color-bg)', padding: 8, borderRadius: 8, overflowX: 'auto', userSelect: 'all' }}>
               {diagResultat.join('\n')}
@@ -810,7 +810,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
         <p className="muted" style={{ marginTop: -8 }}>
           Achats, loyer, assurance... — le bouton "Calculer le détail par poste" ci-dessus reprend le
           regroupement par poste 2035 de l'onglet Clôture pour l'année choisie. Sans cette année dans le
-          dossier, ajoute les postes à la main depuis la 2035 réelle — pas de lecture automatique ligne
+          dossier, ajoutez les postes à la main depuis la 2035 réelle — pas de lecture automatique ligne
           par ligne pour l'instant, trop de postes à vérifier un par un.
         </p>
 

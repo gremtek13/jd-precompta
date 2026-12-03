@@ -123,7 +123,7 @@ export default function CategoriserTiersModal({
       <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-categoriser-tiers" style={{ width: 'min(880px, 96vw)', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
         <h2 id="fenetre-categoriser-tiers" style={{ marginTop: 0, marginBottom: 4 }}>Catégoriser par fournisseur</h2>
         <p className="muted" style={{ marginTop: 0 }}>
-          Un choix par fournisseur au lieu d'un par pièce. Chaque ligne est pré-remplie ; ton choix
+          Un choix par fournisseur au lieu d'un par pièce. Chaque ligne est pré-remplie ; votre choix
           catégorise toutes ses pièces d'un coup et devient une règle pour les prochains imports.
         </p>
 
@@ -169,7 +169,7 @@ export default function CategoriserTiersModal({
                             // fournisseur. Rien ne sera regroupé là-dessus, et une règle apprise sur
                             // un tel nom ne servirait jamais.
                             <div style={{ fontSize: '0.85em', marginTop: 2, color: 'var(--color-warning)' }}>
-                              ⚠ ce nom n'identifie aucun fournisseur — vérifie la pièce
+                              ⚠ ce nom n'identifie aucun fournisseur — vérifiez la pièce
                             </div>
                           )}
                         </div>

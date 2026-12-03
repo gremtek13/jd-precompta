@@ -108,24 +108,24 @@ export default function TraceDesDroitsDesAcces({ dossierId, acces, listeLue, acc
         <>
           <BandeauLecturePartielle
             quoi="La trace des droits" accord="lue" motif={lue.motif}
-            consequence="Ce qui est montré est vrai, mais ce n’est peut-être pas tout : un changement absent d’ici n’est pas prouvé inexistant. Recharge la page."
+            consequence="Ce qui est montré est vrai, mais ce n’est peut-être pas tout : un changement absent d’ici n’est pas prouvé inexistant. Rechargez la page."
           />
           {adressesLues !== null && (
             <BandeauLecturePartielle
               quoi="Les adresses des accès retirés" accord="lues" motif={adressesLues.motif}
-              consequence="Un accès retiré dont l’adresse n’a pas été lue se dit « Accès retiré depuis », sans nom. Recharge la page."
+              consequence="Un accès retiré dont l’adresse n’a pas été lue se dit « Accès retiré depuis », sans nom. Rechargez la page."
             />
           )}
           {ouverturesLues !== null && (
             <BandeauLecturePartielle
               quoi="Les auteurs des ouvertures d’accès" accord="lus" motif={ouverturesLues.motif}
-              consequence="Un accès ouvert dont l’attestation n’a pas été lue se dit « Sans session », et un compte dont l’adresse n’a pas été lue, « Le cabinet ». Recharge la page."
+              consequence="Un accès ouvert dont l’attestation n’a pas été lue se dit « Sans session », et un compte dont l’adresse n’a pas été lue, « Le cabinet ». Rechargez la page."
             />
           )}
           {comptesLus !== null && (
             <BandeauLecturePartielle
               quoi="Les adresses des comptes du cabinet" accord="lues" motif={comptesLus.motif}
-              consequence="Un geste du cabinet dont le compte n’a pas été lu se dit « Le cabinet », sans adresse. Recharge la page."
+              consequence="Un geste du cabinet dont le compte n’a pas été lu se dit « Le cabinet », sans adresse. Rechargez la page."
             />
           )}
           {groupes.length === 0 && lue.motif === null && (

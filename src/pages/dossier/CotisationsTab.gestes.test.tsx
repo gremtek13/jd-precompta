@@ -73,7 +73,7 @@ describe('CotisationsTab — « Modifier » une échéance', () => {
     fireEvent.change(within(fenetre()).getByLabelText('dont CSG-CRDS'), { target: { value: '0' } })
     await act(async () => { within(fenetre()).getByRole('button', { name: 'Enregistrer' }).click() })
     expect(await within(fenetre()).findByText(
-      'L’échéance n’a pas été modifiée : elle a changé depuis sa lecture, ou la base ne l’a pas laissée écrire ; relis la liste et recommence.',
+      'L’échéance n’a pas été modifiée : elle a changé depuis sa lecture, ou la base ne l’a pas laissée écrire ; relisez la liste et recommencez.',
     )).toBeTruthy()
     expect(faux.cotisations[0].montant_csg_crds).toBe(120)
   })
@@ -153,7 +153,7 @@ describe('CotisationsTab — « Réunir » deux échéances', () => {
     fireEvent.click(within(fenetre()).getByLabelText(new RegExp('^15/03/2026')))
   }
 
-  it('nomme le résultat avant le clic, porte la gardée à la somme PUIS retire l’autre, et la liste n’en porte plus qu’une', async () => {
+  it('nomme le résultat avant le clic, porte la gardée à la somme PUIS retirez l’autre, et la liste n’en porte plus qu’une', async () => {
     faux.cotisations = [mensualite, regularisation]
     faux.documents = [avis({ attached_to_cotisation_id: 'cot-2' })]
     await ouvrirEtChoisir()
@@ -193,7 +193,7 @@ describe('CotisationsTab — « Réunir » deux échéances', () => {
     expect((await screen.findByText(/^Réunion inachevée/)).textContent).toBe(
       `Réunion inachevée : l’échéance du 20/03/2026 porte déjà ${formatMoney(2000)} appelés, dont ${formatMoney(750)} de CSG-CRDS, `
       + `mais celle du 15/03/2026 (${formatMoney(1200)} appelés, dont ${formatMoney(450)} de CSG-CRDS) n’a pas pu être retirée : JWT expired. `
-      + `Tant qu’elle reste, ses ${formatMoney(1200)} comptent deux fois. Retire l’échéance du 15/03/2026 pour finir.`,
+      + `Tant qu’elle reste, ses ${formatMoney(1200)} comptent deux fois. Retirez l’échéance du 15/03/2026 pour finir.`,
     )
     expect(screen.queryByText(/réunies/)).toBeNull()
     // L'état est celui que la base porte, relu : les deux échéances, la gardée à la somme, l'autre marquée.

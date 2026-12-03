@@ -174,7 +174,7 @@ export function refusDeLaSelection(
   elements: readonly ElementPropose[], lettres: readonly LettreAFacturer[], liens: readonly LienDHonoraires[],
   factures: readonly FactureDuCabinet[], avoirsRepris: readonly AvoirRepris[], taux: number | null, aujourdhui: string,
 ): string | null {
-  if (elements.length === 0) return 'Coche au moins une période ou une tâche à facturer.'
+  if (elements.length === 0) return 'Cochez au moins une période ou une tâche à facturer.'
   const demande = refusDeLaDemande(elements, lettres, taux ?? Number.NaN)
   if (demande !== null) return motsDuRefusDeLaFacturation(demande)
   for (const e of elements) {

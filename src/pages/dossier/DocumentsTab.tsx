@@ -37,7 +37,7 @@ function conversionSuspendue(citations: LectureDesCitations | null): string {
   const seulLeDossierPermanent = citations !== null && citations.motifRevision === null && citations.motifDossierPermanent !== null
   return `${seulLeDossierPermanent ? 'Les entrées du dossier permanent n’ont' : 'Les décisions de la révision des soldes n’ont'} `
     + 'pas été lues en entier : rien ne dit que ce document n’y est pas cité, et la base refuserait alors de le retirer '
-    + 'après la création de la pièce. Recharge la page.'
+    + 'après la création de la pièce. Rechargez la page.'
 }
 
 const LABEL_CATEGORIE: Record<CategorieDocument, string> = {
@@ -596,7 +596,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
       if (erreurTexte) {
         setError(
           `La pièce a bien été créée dans Justificatifs, mais le texte lu n'a pas pu lui être rattaché (${erreurTexte}) : ` +
-          `le document reste ici pour ne pas perdre ce texte. Retire-le à la main une fois la pièce complétée.`,
+          `le document reste ici pour ne pas perdre ce texte. Retirez-le à la main une fois la pièce complétée.`,
         )
         load()
         return
@@ -613,12 +613,12 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
       if (deleteError) {
         setError(
           `La pièce a bien été créée dans Justificatifs, mais le document n'a pas pu être retiré d'ici ` +
-          `(${messageErreur(deleteError, 'refus de la base')}). Retire-le à la main, sinon le même fichier existe en double.`,
+          `(${messageErreur(deleteError, 'refus de la base')}). Retirez-le à la main, sinon le même fichier existe en double.`,
         )
       } else if (!retire) {
         setError(
           `La pièce a bien été créée dans Justificatifs, mais le document n'a pas été retiré d'ici ` +
-          `(${AUCUNE_LIGNE_SUPPRIMEE}). S'il est encore dans la liste, retire-le à la main, sinon le même fichier existe en double.`,
+          `(${AUCUNE_LIGNE_SUPPRIMEE}). S'il est encore dans la liste, retirez-le à la main, sinon le même fichier existe en double.`,
         )
       } else {
         setError(null)
@@ -641,7 +641,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
       <details className="muted" style={{ marginBottom: 20 }}>
         <summary style={{ cursor: 'pointer' }}>En savoir plus</summary>
         <p style={{ marginTop: 6, marginBottom: 0 }}>
-          Reclasse ou convertis en justificatif si le tri automatique s'est trompé ; un appel de
+          Reclassez ou convertis en justificatif si le tri automatique s'est trompé ; un appel de
           cotisation se rattache à une échéance depuis l'onglet Cotisations.
         </p>
       </details>
@@ -680,7 +680,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
               className="btn btn-outline btn-sm"
               disabled={relecture !== null}
               onClick={relireDocumentsSansTexte}
-              title="Relance la lecture automatique pour archiver le texte lu sur ces documents et pouvoir le relire ici. Rien d'autre n'est modifié."
+              title="Relancez la lecture automatique pour archiver le texte lu sur ces documents et pouvoir le relire ici. Rien d'autre n'est modifié."
             >
               {relecture
                 ? `Lecture… ${relecture.fait}/${relecture.total}${relecture.nomFichier ? ` — ${relecture.nomFichier}` : ''}`
@@ -700,7 +700,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
         quoi="Les documents du dossier"
         accord="lus"
         motif={lectureIncomplete}
-        consequence="La liste ci-dessous n’est donc pas complète — recharge la page avant de t’y fier."
+        consequence="La liste ci-dessous n’est donc pas complète — rechargez la page avant de vous y fier."
       />
 
       <BandeauLecturePartielle

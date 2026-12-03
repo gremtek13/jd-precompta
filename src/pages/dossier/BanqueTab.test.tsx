@@ -843,7 +843,7 @@ describe('BanqueTab — une pièce payée en partie, ou de trop', () => {
 
     await act(async () => { screen.getByText('VIREMENT GROUPE').click() })
     expect(within(volet()).getByText(/Reste .*500,00.*à payer sur une pièce/)).toBeTruthy()
-    const restes = within(volet()).getAllByText(/: reste .*à payer — rapproche le paiement qui manque/)
+    const restes = within(volet()).getAllByText(/: reste .*à payer — rapprochez le paiement qui manque/)
     expect(restes).toHaveLength(1)
     expect(restes[0].textContent).toMatch(/Grossiste/)
     const trops = within(volet()).getAllByText(/: payée .*30,00.*de trop — un paiement en double \?/)
@@ -1725,7 +1725,7 @@ describe('BanqueTab — l’import d’un relevé par compte bancaire (MCB2)', (
     avecComptes(PRINCIPAL, SECOND)
     rendre()
     const bouton = await deposer()
-    expect(screen.getByText(/Ce dossier tient 2 comptes bancaires : choisis celui/)).toBeTruthy()
+    expect(screen.getByText(/Ce dossier tient 2 comptes bancaires : choisissez celui/)).toBeTruthy()
     expect(bouton.hasAttribute('disabled')).toBe(true)
     await act(async () => { bouton.click() })
     expect(lot()).toHaveLength(0)
@@ -1753,7 +1753,7 @@ describe('BanqueTab — l’import d’un relevé par compte bancaire (MCB2)', (
     expect(lot()).toHaveLength(1)
     const suivant = await deposer(JUILLET, 'releve-juillet.csv')
     expect((screen.getByLabelText('Compte bancaire dont ce relevé est l’extrait') as HTMLSelectElement).value).toBe('')
-    expect(screen.getByText(/Ce dossier tient 2 comptes bancaires : choisis celui/)).toBeTruthy()
+    expect(screen.getByText(/Ce dossier tient 2 comptes bancaires : choisissez celui/)).toBeTruthy()
     expect(suivant.hasAttribute('disabled')).toBe(true)
     await act(async () => { suivant.click() })
     expect(lot()).toHaveLength(1)
@@ -1877,7 +1877,7 @@ describe('BanqueTab — un relevé OFX ou QIF', () => {
     reinitialiser()
     rendre()
     await deposer(ofx([stmtrs(operation('DEBIT', '20261103', '-1.00', 'A')), stmtrs(operation('DEBIT', '20261104', '-2.00', 'B'))]))
-    expect(await screen.findByText(/Fichier OFX 1\.x \(SGML, « Money »\) refusé : .*exporte un compte à la fois/)).toBeTruthy()
+    expect(await screen.findByText(/Fichier OFX 1\.x \(SGML, « Money »\) refusé : .*exportez un compte à la fois/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Importer \d+ ligne\(s\)/ })).toBeNull()
   })
 
@@ -1944,7 +1944,7 @@ describe('BanqueTab — les lots de rapprochement sur une lecture partielle', ()
 })
 
 // EN ENGAGEMENT (lib/engagement.ts), le rapprochement écrit le RÈGLEMENT de la facture et ne redate
-// rien ; l'annuler retire ce règlement-là. Le calcul est testé à part : ici, que l'écran passe le
+// rien ; l'annuler retirez ce règlement-là. Le calcul est testé à part : ici, que l'écran passe le
 // modèle du dossier aux deux fonctions.
 describe('BanqueTab — en engagement', () => {
   it('rapprocher écrit le règlement du mouvement, 401 contre 512, sans redater la facture', async () => {
@@ -1994,7 +1994,7 @@ describe('BanqueTab — en engagement', () => {
     ))
   })
 
-  it('annuler le rapprochement retire le règlement de ce mouvement, et ne redate rien', async () => {
+  it('annuler le rapprochement retirez le règlement de ce mouvement, et ne redate rien', async () => {
     reinitialiser()
     faux.majImmediate = true
     faux.lignes = [ligneDeTest({ statut: 'rapprochee', piece_id: 'piece-1' })]
@@ -2089,7 +2089,7 @@ describe('BanqueTab — affecter un mouvement sans justificatif à une catégori
     choisir('cat-recettes')
     // Le taux manque : le bouton attend, et la fiche pose la question — sans crier à l'erreur.
     expect((within(volet()).getByLabelText('Taux de TVA de cette recette') as HTMLSelectElement).value).toBe('')
-    expect(within(volet()).getByText(/le relevé ne dit pas celle d’une recette : choisis son taux/)).toBeTruthy()
+    expect(within(volet()).getByText(/le relevé ne dit pas celle d’une recette : choisissez son taux/)).toBeTruthy()
     expect(within(volet()).getByRole('button', { name: 'Affecter' }).hasAttribute('disabled')).toBe(true)
     expect(within(volet()).queryByText(/porte son taux/)).toBeNull()
     expect(faux.rpcs).toEqual([])
@@ -2451,7 +2451,7 @@ describe('BanqueTab — les règles d’affectation et le lot', () => {
     expect((within(volet()).getByLabelText('Catégorie') as HTMLSelectElement).value).toBe('cat-recettes')
     expect((within(volet()).getByLabelText('Taux de TVA de cette recette') as HTMLSelectElement).value).toBe('20')
     expect(within(volet()).getByText(/dans cette catégorie\s*, à 20 %/)).toBeTruthy()
-    // L'opérateur corrige le taux et retient la règle : elle garde celui qu'il a choisi.
+    // L'opérateur corrigez le taux et retient la règle : elle garde celui qu'il a choisi.
     fireEvent.change(within(volet()).getByLabelText('Taux de TVA de cette recette'), { target: { value: '10' } })
     await act(async () => { within(volet()).getByRole('checkbox').click() })
     await act(async () => { within(volet()).getByRole('button', { name: 'Affecter' }).click() })
@@ -2802,7 +2802,7 @@ describe('BanqueTab — les règles d’affectation et le lot', () => {
 })
 
 // UN VIREMENT PERSONNEL S'ÉCRIT (lib/virementPersonnel.ts) : sur le compte du dirigeant, face à la
-// banque, par la fonction de la base qui vérifie l'écriture et l'écrit AVEC le classement. Le bouton le
+// banque, par la fonction de la base qui vérifiez l'écriture et l'écrit AVEC le classement. Le bouton le
 // classait par une simple mise à jour, sans rien écrire — et « Remettre à traiter » doit maintenant
 // retirer l'écriture avec lui, par la base aussi.
 describe('BanqueTab — le virement personnel s’écrit', () => {
@@ -2903,7 +2903,7 @@ describe('BanqueTab — le virement personnel s’écrit', () => {
 // UNE ÉCHÉANCE DE COTISATION RAPPROCHÉE S'ÉCRIT (lib/cotisationRapprochee.ts). Ce qu'aucun test de `src/lib`
 // ne peut voir : que le rapprochement parte par la fonction de la base avec son écriture — jamais par une
 // mise à jour de la ligne —, depuis la fiche comme depuis « Tout rapprocher » ; que l'annulation passe par
-// la base, qui retire l'écriture ; que ce que la base refuserait soit dit avant le clic ; et qu'un
+// la base, qui retirez l'écriture ; que ce que la base refuserait soit dit avant le clic ; et qu'un
 // rapprochement qui ne peut pas s'écrire se voie dans la liste et la fiche.
 describe('BanqueTab — une échéance de cotisation rapprochée s’écrit', () => {
   function echeance(o: Partial<CotisationDeclaree> = {}): CotisationDeclaree {
@@ -3014,7 +3014,7 @@ describe('BanqueTab — une échéance de cotisation rapprochée s’écrit', ()
     expect(await screen.findByText('Ne s’écrit pas')).toBeTruthy()
     await ouvrir('PRLV URSSAF')
     expect(within(volet()).getByText(/Ce rapprochement ne peut pas s’écrire : Ce mouvement est un encaissement/)).toBeTruthy()
-    expect(within(volet()).getByText(/Annule-le pour le refaire\./)).toBeTruthy()
+    expect(within(volet()).getByText(/Annulez-le pour le refaire\./)).toBeTruthy()
     // Et la fiche ne prétend pas dire comment il s'écrit.
     expect(within(volet()).queryByText(/S’écrit face à la banque/)).toBeNull()
   })
@@ -3030,7 +3030,7 @@ describe('BanqueTab — une échéance de cotisation rapprochée s’écrit', ()
     expect(screen.queryByText('Ne s’écrit pas')).toBeNull()
     await ouvrir('PRLV URSSAF')
     expect(within(volet()).getByText(/Ce rapprochement ne peut pas s’écrire : Ce mouvement est un encaissement/)).toBeTruthy()
-    expect(within(volet()).queryByText(/Annule-le pour le refaire/)).toBeNull()
+    expect(within(volet()).queryByText(/Annulez-le pour le refaire/)).toBeNull()
   })
 
   it('la fiche dit comment l’échéance payée s’écrit — sans le 108000 en engagement', async () => {
@@ -3323,7 +3323,7 @@ describe('BanqueTab — une échéance d’emprunt se découpe et s’écrit', (
 
     saisir('Intérêts (661100)', '36')
     saisir('Assurance (616800)', '')
-    expect(within(volet()).getByText('Saisis les intérêts et l’assurance — 0 s’il n’y en a pas.')).toBeTruthy()
+    expect(within(volet()).getByText('Saisissez les intérêts et l’assurance — 0 s’il n’y en a pas.')).toBeTruthy()
     expect(bouton.hasAttribute('disabled')).toBe(true)
     await act(async () => { bouton.click() })
     expect(faux.rpcs).toEqual([])
@@ -3428,7 +3428,7 @@ describe('BanqueTab — une échéance d’emprunt se découpe et s’écrit', (
     expect(screen.queryByText('Rapproché sans justificatif')).toBeNull()
   })
 
-  it('la fiche montre le découpage, et annule le rapprochement par la base', async () => {
+  it('la fiche montre le découpage, et annulez le rapprochement par la base', async () => {
     preparer(RAPPROCHEE)
     rendre()
     await voirLesRapproches()
@@ -3455,7 +3455,7 @@ describe('BanqueTab — une échéance d’emprunt se découpe et s’écrit', (
     expect(within(volet()).getByText('Échéance n° 1 — Prêt matériel')).toBeTruthy()
   })
 
-  it('corrige le découpage d’une échéance déjà rapprochée, depuis celui que la base garde', async () => {
+  it('corrigez le découpage d’une échéance déjà rapprochée, depuis celui que la base garde', async () => {
     preparer(RAPPROCHEE)
     rendre()
     await voirLesRapproches()
@@ -3653,7 +3653,7 @@ describe('BanqueTab — ventiler un mouvement sur plusieurs comptes', () => {
     await deplier()
     const bouton = () => within(volet()).getByRole('button', { name: 'Ventiler' })
     // Deux lignes vides : une consigne, pas une faute.
-    expect(within(volet()).getByText('Choisis le compte et le montant de chaque part.')).toBeTruthy()
+    expect(within(volet()).getByText('Choisissez le compte et le montant de chaque part.')).toBeTruthy()
     expect(within(volet()).queryByText(/Chaque part/)).toBeNull()
     expect(bouton().hasAttribute('disabled')).toBe(true)
     saisir(1, 'cat-tel', '84')
@@ -3711,7 +3711,7 @@ describe('BanqueTab — ventiler un mouvement sur plusieurs comptes', () => {
     saisir(2, 'cat-frais', '-5')
     // Le taux de la recette manque : le bouton attend, et le formulaire pose la question. La commission, une
     // dépense, n'en demande pas.
-    expect(within(volet()).getByText('Choisis le taux de TVA de chaque part de recette : le relevé ne le dit pas.')).toBeTruthy()
+    expect(within(volet()).getByText('Choisissez le taux de TVA de chaque part de recette : le relevé ne le dit pas.')).toBeTruthy()
     expect(within(volet()).getByRole('button', { name: 'Ventiler' }).hasAttribute('disabled')).toBe(true)
     expect(within(volet()).queryByLabelText('Taux de TVA de la part 2')).toBeNull()
     expect(faux.rpcs).toEqual([])
@@ -3808,7 +3808,7 @@ describe('BanqueTab — ventiler un mouvement sur plusieurs comptes', () => {
     await voirLesRapproches()
     await ouvrir('REMISE CB')
     expect(within(volet()).getByText(
-      'Le dossier est assujetti à la TVA et la part « Ventes / prestations (706000) » n’a pas de taux : sa TVA n’est dans aucune déclaration, et la 2035 la compte en recette. Modifie la ventilation pour choisir son taux.',
+      'Le dossier est assujetti à la TVA et la part « Ventes / prestations (706000) » n’a pas de taux : sa TVA n’est dans aucune déclaration, et la 2035 la compte en recette. Modifiez la ventilation pour choisir son taux.',
     )).toBeTruthy()
     expect(within(volet()).queryByText(/· TVA/)).toBeNull()
     cleanup()
@@ -3938,7 +3938,7 @@ describe('BanqueTab — ventiler un mouvement sur plusieurs comptes', () => {
     expect(screen.queryByText('Rapproché sans justificatif')).toBeNull()
   })
 
-  it('la fiche montre les parts dans le sens du mouvement, et annule la ventilation par la base', async () => {
+  it('la fiche montre les parts dans le sens du mouvement, et annulez la ventilation par la base', async () => {
     preparer(VENTILEE, PARTS)
     rendre()
     await voirLesRapproches()
@@ -4211,7 +4211,7 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
     rendre()
     await ouvrir('VIR FOURNISSEURS')
     await deplier()
-    expect(within(volet()).getByText('Choisis la pièce et le montant de chaque part.')).toBeTruthy()
+    expect(within(volet()).getByText('Choisissez la pièce et le montant de chaque part.')).toBeTruthy()
     // Demander n'est pas refuser : aucune alerte tant que les parts ne sont pas saisies.
     const section = within(volet()).getByRole('heading', { name: 'Plusieurs pièces' }).closest('section')!
     expect(section.querySelectorAll('.fiche-mouvement-alerte')).toHaveLength(0)
@@ -4340,7 +4340,7 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
     expect(within(volet()).queryAllByText('Rapproché', { selector: '.badge' })).toHaveLength(0)
   })
 
-  it('annule le règlement par la base, et ses pièces retournent à la date de leur facture', async () => {
+  it('annulez le règlement par la base, et ses pièces retournent à la date de leur facture', async () => {
     preparer(REGLE, PARTS)
     rendre()
     await voirLesRapproches()
@@ -4653,7 +4653,7 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
 })
 
 // LA CARTE DE CONNEXION BANCAIRE DANS L'ONGLET. Ses propres tests la montent seule, avec ses props écrites à
-// la main : rien n'y vérifie que l'onglet lui passe SON relevé, SES règles et SA suspension — or c'est le
+// la main : rien n'y vérifiez que l'onglet lui passe SON relevé, SES règles et SA suspension — or c'est le
 // relevé qui écarte un mouvement déjà importé d'un fichier, les règles qui décident du statut écrit, et la
 // suspension qui empêche d'importer sur une lecture partielle. Une carte branchée sur une liste vide
 // importerait en double, en silence.
@@ -4936,7 +4936,7 @@ describe('BanqueTab — un mouvement vers un compte de bilan s’écrit', () => 
     expect(screen.queryByText('Rapproché sans justificatif')).toBeNull()
   })
 
-  it('remettre à traiter passe par la base, qui retire l’écriture avec le compte', async () => {
+  it('remettre à traiter passe par la base, qui retirez l’écriture avec le compte', async () => {
     preparer(ECRIT)
     rendre()
     await voirLesRapproches()
@@ -4959,7 +4959,7 @@ describe('BanqueTab — un mouvement vers un compte de bilan s’écrit', () => 
     expect(within(volet()).getByText('Écrit au 580000')).toBeTruthy()
   })
 
-  it('changer de compte réécrit par la même fonction, qui remplace le compte et l’écriture', async () => {
+  it('changer de compte réécrit par la même fonction, qui remplacez le compte et l’écriture', async () => {
     preparer(ECRIT)
     rendre()
     await voirLesRapproches()
@@ -5211,7 +5211,7 @@ describe('BanqueTab — le paiement et le remboursement de la TVA', () => {
     expect(screen.queryByText('Rapproché sans justificatif')).toBeNull()
   })
 
-  it('annuler le rapprochement passe par la base, qui retire l’écriture avec le lien', async () => {
+  it('annuler le rapprochement passe par la base, qui retirez l’écriture avec le lien', async () => {
     preparer(PAYE)
     rendre(TRESORERIE, true)
     await voirLesRapproches()
@@ -5234,7 +5234,7 @@ describe('BanqueTab — le paiement et le remboursement de la TVA', () => {
     expect(within(volet()).getByText('Paiement de TVA — 1er trimestre 2025')).toBeTruthy()
   })
 
-  it('changer de déclaration réécrit par la même fonction, qui remplace le lien et l’écriture', async () => {
+  it('changer de déclaration réécrit par la même fonction, qui remplacez le lien et l’écriture', async () => {
     preparer({ ...PAYE, date: '2025-07-28' }, [declarationDeTest(), T2])
     rendre(TRESORERIE, true)
     await voirLesRapproches()
@@ -5387,7 +5387,7 @@ describe('BanqueTab — le paiement et le remboursement de la TVA', () => {
     await act(async () => { bouton.click() })
     expect(faux.rpcs.filter((r) => r.nom === 'affecter_mouvements_bancaires')).toEqual([])
     await ouvrir('PRLV SEPA DGFIP TVA')
-    expect(within(volet()).getByText('Les déclarations de TVA n’ont pas pu être lues en entier : une déclaration peut manquer à ce choix. Recharge la page.')).toBeTruthy()
+    expect(within(volet()).getByText('Les déclarations de TVA n’ont pas pu être lues en entier : une déclaration peut manquer à ce choix. Rechargez la page.')).toBeTruthy()
   })
 })
 
@@ -5989,7 +5989,7 @@ describe('BanqueTab — une pièce lettrée à la main n’attend pas de mouveme
 
   const ecarts = () => screen.getByText(/pièce\(s\) validée\(s\) sans mouvement bancaire correspondant/).textContent ?? ''
 
-  it('un lettrage qui tient retire la facture et son avoir des montants introuvables et des pièces sans mouvement', async () => {
+  it('un lettrage qui tient retirez la facture et son avoir des montants introuvables et des pièces sans mouvement', async () => {
     preparer()
     rendre(ENGAGEMENT)
     await screen.findByText('Écarts à vérifier')
@@ -6569,7 +6569,7 @@ describe('Relecture — import d’un relevé CSV', () => {
   })
 
   // Un virement qui « solde » une note d'honoraires est une recette ; seuls les deux vrais soldes sont écartés.
-  it('retient le virement dont le libellé dit « solde » jusqu’à ce qu’il soit tranché, puis l’importe et vérifie le relevé', async () => {
+  it('retient le virement dont le libellé dit « solde » jusqu’à ce qu’il soit tranché, puis l’importe et vérifiez le relevé', async () => {
     reinitialiser()
     faux.lignes = []
     rendre()
@@ -7039,7 +7039,7 @@ describe('BanqueTab — « Toujours ignorer ce type… »', () => {
     const prompt = vi.spyOn(window, 'prompt').mockReturnValue('cpam')
     rendre()
     await toujoursIgnorer('CPAM REGUL')
-    expect(alertes).toEqual(['La règle n’a pas été enregistrée. Un mouvement de zéro euro n’a pas de sens, et une règle « toujours ignorer » retient le sens du mouvement qui la crée : crée-la depuis un paiement ou un encaissement de ce tiers.'])
+    expect(alertes).toEqual(['La règle n’a pas été enregistrée. Un mouvement de zéro euro n’a pas de sens, et une règle « toujours ignorer » retient le sens du mouvement qui la crée : créez-la depuis un paiement ou un encaissement de ce tiers.'])
     expect(prompt).not.toHaveBeenCalled()
     expect(regleInseree()).toEqual([])
     expect(faux.updatesLignes).toEqual([])

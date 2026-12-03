@@ -85,7 +85,7 @@ describe('les demandes au client (cabinet)', () => {
     expect(screen.getByText(REFUS.echeance)).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Ouvrir la demande' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(screen.getByLabelText(/^Échéance/), { target: { value: '2026-11-30' } })
-    fireEvent.change(screen.getByLabelText('Ce que tu attends'), { target: { value: 'les_deux' } })
+    fireEvent.change(screen.getByLabelText('Ce que vous attendez'), { target: { value: 'les_deux' } })
     const bouton = screen.getByRole('button', { name: 'Ouvrir la demande' })
     act(() => { fireEvent.click(bouton); fireEvent.click(bouton) })
     expect(faux.appels).toEqual([{ nom: 'ouvrir_demande', args: {

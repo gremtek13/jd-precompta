@@ -206,7 +206,7 @@ describe('l’OFX 2.x (XML)', () => {
 
 describe('les refus de l’OFX', () => {
   it('refuse plusieurs comptes dans un fichier', () => {
-    expect(refus(lireReleveOfxQif(ofxSgml([stmtrsSgml(OPERATIONS), stmtrsSgml(OPERATIONS)])))).toMatch(/2 comptes : exporte un compte à la fois/)
+    expect(refus(lireReleveOfxQif(ofxSgml([stmtrsSgml(OPERATIONS), stmtrsSgml(OPERATIONS)])))).toMatch(/2 comptes : exportez un compte à la fois/)
   })
   it('refuse un relevé de carte, de placement, et dit lequel', () => {
     const carte = ofxSgml([]).replace('<BANKMSGSRSV1>', '<CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS><CURDEF>EUR</CCSTMTRS></CCSTMTTRNRS>')
@@ -280,7 +280,7 @@ describe('le QIF', () => {
   it('refuse plusieurs comptes', () => {
     const deux = '!Option:AutoSwitch\n!Account\nNCompte A\nTBank\n^\n!Type:Bank\nD13/11/2026\nT-1,00\n^\n'
       + '!Account\nNCompte B\nTBank\n^\n!Type:Bank\nD14/11/2026\nT-2,00\n^\n'
-    expect(refus(lireReleveOfxQif(deux))).toMatch(/plusieurs comptes ou plusieurs listes : exporte un compte à la fois/)
+    expect(refus(lireReleveOfxQif(deux))).toMatch(/plusieurs comptes ou plusieurs listes : exportez un compte à la fois/)
     // Un seul compte déclaré se lit, son nom jamais repris.
     const un = '!Account\nNCompte A\nTBank\n^\n!Type:Bank\nD13/11/2026\nT-1,00\nPX\n^\n'
     expect(lu(lireReleveOfxQif(un)).lignes).toEqual([['2026-11-13', 'X', '-1,00']])

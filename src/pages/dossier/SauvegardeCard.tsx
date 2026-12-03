@@ -80,7 +80,7 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
     <div className="card" style={{ maxWidth: 640, marginTop: 20 }}>
       <h3 style={{ marginTop: 0 }}>Sauvegarde des données</h3>
       <p className="muted" style={{ marginTop: -8 }}>
-        Télécharge sur ton ordinateur toutes les LIGNES de "{dossierNom}" — catégories, pièces,
+        Téléchargez sur votre ordinateur toutes les LIGNES de "{dossierNom}" — catégories, pièces,
         mouvements bancaires, écritures, factures, cotisations, rapprochements — et, s'il en a un, le
         logo de ses factures, dans un seul fichier JSON lisible tel quel. C'est ce qui permettrait de
         reconstruire le dossier si ce compte Supabase devenait inaccessible.

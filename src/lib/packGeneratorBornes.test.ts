@@ -58,7 +58,7 @@ describe('generatePack — les bornes du seau des packs', () => {
   it('un pack plus lourd que la borne : rien ne part, et le refus dit son poids et la borne', async () => {
     archiveDe(50 * 1024 * 1024 + 1)
     await expect(generatePack('d1', 'Dossier fictif', '2026-01-01', '2026-12-31')).rejects.toThrow(
-      'Le pack n’est pas enregistré : il pèse 52 428 801 octets, au-delà des 52 428 800 octets qu’un pack peut peser — choisis une période plus courte.',
+      'Le pack n’est pas enregistré : il pèse 52 428 801 octets, au-delà des 52 428 800 octets qu’un pack peut peser — choisissez une période plus courte.',
     )
     expect(faux.depots).toEqual([])
   })

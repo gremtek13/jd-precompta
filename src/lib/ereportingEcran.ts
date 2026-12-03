@@ -78,7 +78,7 @@ export const LECTURES_DE_LA_FENETRE: readonly {
 
 /** Ce que la fenêtre dit quand une lecture manque : l'écran n'affirme rien et n'offre aucun geste. */
 export const CONSEQUENCE_D_UNE_LECTURE_PARTIELLE = 'Rien n’est affirmé ni offert : un état, un contenu ou un régime bâtis sur une '
-  + 'liste incomplète seraient faux, et une déclaration que l’on ne verrait pas se déclarerait deux fois. Rouvre cette fenêtre.'
+  + 'liste incomplète seraient faux, et une déclaration que l’on ne verrait pas se déclarerait deux fois. Rouvrez cette fenêtre.'
 
 /** Les lectures qui ne sont pas revenues entières, dans l'ordre de la fenêtre. */
 export function lecturesManquantes(s: SourcesEreporting): { quoi: string; accord: 'lues' | 'lus' | 'lue' | 'lu'; motif: string }[] {

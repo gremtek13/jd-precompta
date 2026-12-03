@@ -80,7 +80,7 @@ export function nomDeLaRegleSelon(parSens: boolean, regle: RegleDeSens): string 
 /** Une règle ne naît pas d'un mouvement sans sens : elle retient celui du mouvement qui la crée (le drapeau levé). */
 export const REFUS_REGLE_SANS_SENS =
   'Un mouvement de zéro euro n’a pas de sens, et une règle « toujours ignorer » retient le sens du mouvement qui la crée : '
-  + 'crée-la depuis un paiement ou un encaissement de ce tiers.'
+  + 'créez-la depuis un paiement ou un encaissement de ce tiers.'
 
 /**
  * Pourquoi la règle née de ce mouvement, sous ce motif (normalisé), ne s'enregistrerait pas, dit AVANT d'écrire — le

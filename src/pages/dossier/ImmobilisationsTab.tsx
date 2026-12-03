@@ -710,7 +710,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan }: { 
           {natureOuverte === 'candidates' && formulaireNature}
           <p className="muted">
             Achats validés de {formatMoney(SEUIL_IMMOBILISATION)} ou plus — ni ventes, ni notes de frais, ni pièces rangées sous un
-            loyer, une assurance, des honoraires, des impôts, des cotisations ou des frais financiers. À toi de décider si c'est un
+            loyer, une assurance, des honoraires, des impôts, des cotisations ou des frais financiers. À vous de décider si c'est un
             investissement (matériel, véhicule…) ou une simple charge importante. La nature suggère une
             durée usuelle, toujours modifiable, et donne le compte du bien. {assujettiTva
               ? 'Montants hors taxes : le dossier est redevable et récupère la TVA.'
@@ -799,13 +799,13 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan }: { 
             Un bien acquis avant l’ouverture du dossier, le {formatDate(ouverture)}, est déjà dans la balance reprise : sa valeur
             et son amortissement antérieur y sont. Il s’inscrit ici sans pièce — sa facture a pu être perdue, ou l’ancien logiciel
             l’a immobilisé sous {formatMoney(SEUIL_IMMOBILISATION)} — et son acquisition ne s’écrit pas : seules ses dotations à
-            partir de l’ouverture s’écrivent, et comptent en case CH. Saisis la valeur, les dates et la durée de l’ancien tableau
+            partir de l’ouverture s’écrivent, et comptent en case CH. Saisissez la valeur, les dates et la durée de l’ancien tableau
             d’amortissement{CUMUL_REPRIS_PREVU
               ? `, et le cumul de ses amortissements au ${formatDate(dateDuCumulRepris(ouverture))} : le plan continue depuis lui`
               : ''}. Un bien acquis depuis l’ouverture s’inscrit depuis sa facture, parmi les candidates.
           </p>
           {gesteBienReprisSuspendu && (
-            <p className="error-text">Inscription suspendue : une lecture est partielle (voir plus haut). Recharge la page.</p>
+            <p className="error-text">Inscription suspendue : une lecture est partielle (voir plus haut). Rechargez la page.</p>
           )}
           {bienRepris !== null && (
             <form onSubmit={inscrireBienRepris} aria-label="Ajouter un bien repris">
@@ -1106,7 +1106,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan }: { 
                                   <p className="muted">
                                     Ce cumul est daté du {formatDate(i.cumul_repris_au)} : l’ouverture du dossier en demande un
                                     au {formatDate(dateDuCumulRepris(ouverture))}, et aucune dotation ne s’écrit sur lui. Enregistré,
-                                    il le sera à cette date — vérifie son montant sur l’ancien tableau.
+                                    il le sera à cette date — vérifiez son montant sur l’ancien tableau.
                                   </p>
                                 )}
                                 {refusDuCumulDeLaFiche(i.id, edition.bien) && <p className="muted">{refusDuCumulDeLaFiche(i.id, edition.bien)}</p>}

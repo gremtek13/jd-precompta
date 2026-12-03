@@ -65,7 +65,7 @@ describe('les envois du client, lus ensemble', () => {
     expect(p).toEqual({ etat: 'incomplets', motif: 'les pièces proposées n’ont pas été lues en entier (1 sur 2)' })
     const q = envoisDeLaLecture(lues([]), { lignes: [], complete: false, motif: null })
     expect(q).toEqual({ etat: 'incomplets', motif: 'le fil des mouvements n’a pas été lu en entier (lecture incomplète)' })
-    expect(silenceDesEnvois(q)).toBe('Rien n’est dit de ce que le client a envoyé : le fil des mouvements n’a pas été lu en entier (lecture incomplète). Recharge la page.')
+    expect(silenceDesEnvois(q)).toBe('Rien n’est dit de ce que le client a envoyé : le fil des mouvements n’a pas été lu en entier (lecture incomplète). Rechargez la page.')
     expect(silenceDesEnvois({ etat: 'en_cours' })).toBe('Les pièces proposées par le client et le fil sont en cours de lecture.')
   })
 })

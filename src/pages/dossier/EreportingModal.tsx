@@ -368,7 +368,7 @@ export default function EreportingModal({ dossierId, dossier, denomination = nul
         </p>
 
         {erreurDeLecture ? (
-          <p className="error-text">{erreurDeLecture} Rien n’est affirmé ni offert. Rouvre cette fenêtre.</p>
+          <p className="error-text">{erreurDeLecture} Rien n’est affirmé ni offert. Rouvrez cette fenêtre.</p>
         ) : lu === null ? (
           <p className="muted">Chargement…</p>
         ) : manques.length > 0 ? (

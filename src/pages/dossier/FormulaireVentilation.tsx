@@ -168,16 +168,16 @@ export default function FormulaireVentilation({
       {incomplete && (
         <p className="fiche-mouvement-note">
           {compteOuMontantManquant
-            ? 'Choisis le compte et le montant de chaque part.'
-            : 'Choisis le taux de TVA de chaque part de recette : le relevé ne le dit pas.'}
+            ? 'Choisissez le compte et le montant de chaque part.'
+            : 'Choisissez le taux de TVA de chaque part de recette : le relevé ne le dit pas.'}
         </p>
       )}
       {refus && <p className="fiche-mouvement-alerte">{refus}</p>}
       {!refus && aRebours.length > 0 && (
         <p className="fiche-mouvement-alerte">
           {aRebours.length > 1
-            ? `Les parts ${aRebours.join(', ')} diminuent leur catégorie au lieu de l’augmenter — un encaissement sur une dépense, ou un paiement sur une recette —, comme des remboursements. Si ce n’en sont pas, choisis des catégories de l’autre nature.`
-            : `La part ${aRebours[0]} diminue sa catégorie au lieu de l’augmenter — un encaissement sur une dépense, ou un paiement sur une recette —, comme un remboursement. Si ce n’en est pas un, choisis une catégorie de l’autre nature.`}
+            ? `Les parts ${aRebours.join(', ')} diminuent leur catégorie au lieu de l’augmenter — un encaissement sur une dépense, ou un paiement sur une recette —, comme des remboursements. Si ce n’en sont pas, choisissez des catégories de l’autre nature.`
+            : `La part ${aRebours[0]} diminue sa catégorie au lieu de l’augmenter — un encaissement sur une dépense, ou un paiement sur une recette —, comme un remboursement. Si ce n’en est pas un, choisissez une catégorie de l’autre nature.`}
         </p>
       )}
       <div className="fiche-mouvement-boutons">

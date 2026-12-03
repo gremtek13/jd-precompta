@@ -151,18 +151,18 @@ export function texteDuSort(e: EcheanceProposee, s: SortDeLaProposee): string | 
       return null
     case 'confirme':
       return enCentimes(s.prevue.montant_appele) === enCentimes(e.montant)
-        ? `Confirme la prévisionnelle de ce jour (${formatMoney(e.montant)})`
-        : `Confirme la prévisionnelle de ce jour : ${formatMoney(s.prevue.montant_appele)} → ${formatMoney(e.montant)}`
+        ? `Confirmez la prévisionnelle de ce jour (${formatMoney(e.montant)})`
+        : `Confirmez la prévisionnelle de ce jour : ${formatMoney(s.prevue.montant_appele)} → ${formatMoney(e.montant)}`
     case 'deja-enregistree':
       return 'Déjà enregistrée à cette date, pour ce montant : elle ne sera pas créée de nouveau'
     case 'montant-different':
       return `${s.existantes.length === 1 ? 'Une échéance' : 'Des échéances'} de ${s.existantes.map((c) => formatMoney(c.montant_appele)).join(', ')} `
         + `existe${s.existantes.length === 1 ? '' : 'nt'} déjà à cette date : celle-ci ne sera ni créée, ni reportée sur elle — `
-        + 'si l’avis en change le montant, corrige-la avec « Modifier » ; si elle vient d’un autre organisme, ajoute-la à la main'
+        + 'si l’avis en change le montant, corrigez-la avec « Modifier » ; si elle vient d’un autre organisme, ajoutez-la à la main'
     case 'sans-organisme':
       return `${s.existantes.length === 1 ? 'Une échéance' : 'Des échéances'} de ${s.existantes.map((c) => formatMoney(c.montant_appele)).join(', ')} `
         + `existe${s.existantes.length === 1 ? '' : 'nt'} déjà à cette date, sans organisme : celle-ci ne sera ni créée, ni reportée sur elle — `
-        + 'dis son organisme avec « Modifier », puis dépose l’avis de nouveau'
+        + 'dites son organisme avec « Modifier », puis déposez l’avis de nouveau'
   }
 }
 
@@ -171,7 +171,7 @@ export function texteDuRemplacement(prevue: Pick<CotisationDeclaree, 'echeance' 
   return `Remplace la prévisionnelle du ${formatDate(prevue.echeance)} (${formatMoney(prevue.montant_appele)})`
 }
 export function texteDeLAmbiguite(prevues: readonly Pick<CotisationDeclaree, 'echeance'>[]): string {
-  return `S’ajoute : ${prevues.length} prévisionnelles de ce mois (${prevues.map((p) => formatDate(p.echeance)).join(', ')}), aucune n’est remplacée à ta place`
+  return `S’ajoute : ${prevues.length} prévisionnelles de ce mois (${prevues.map((p) => formatDate(p.echeance)).join(', ')}), aucune n’est remplacée à votre place`
 }
 
 // LES PRÉVISIONNELLES QU'AUCUN PAIEMENT NE DATE, DANS LA FENÊTRE QUE LE RELEVÉ COUVRE — le point d'attention. Comptées à

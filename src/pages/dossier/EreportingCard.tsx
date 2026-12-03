@@ -88,7 +88,7 @@ export default function EreportingCard({ dossierId, dossier, denomination = null
       ) : !regimes.complete ? (
         <BandeauLecturePartielle
           quoi="Les régimes d’e-reporting confirmés" accord="lus" motif={regimes.motif ?? 'lecture incomplète'}
-          consequence="Le régime du dossier ne se dit pas, et aucun ne se confirme ni ne se retire d’ici. Rouvre l’onglet."
+          consequence="Le régime du dossier ne se dit pas, et aucun ne se confirme ni ne se retire d’ici. Rouvrez l’onglet."
         />
       ) : etat === null ? null : etat.etat === 'aucun' ? (
         <p>

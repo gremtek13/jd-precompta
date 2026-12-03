@@ -29,10 +29,10 @@ export function refusDuReglage(r: ReglageDeLImport): string | null {
   const montants = r.format === 'signe' ? [r.colMontant] : [r.colDebit, r.colCredit]
   if (r.colSolde !== null && montants.includes(r.colSolde)) {
     return `La colonne ${r.colSolde + 1} est celle du solde courant du compte : prise pour un montant, chaque mouvement entrerait `
-      + 'au solde du compte. Choisis la colonne des montants, ou retire la colonne du solde si la détection s’est trompée.'
+      + 'au solde du compte. Choisissez la colonne des montants, ou retirez la colonne du solde si la détection s’est trompée.'
   }
   if (r.format === 'debit_credit' && r.colDebit === r.colCredit) {
-    return 'La colonne Débit et la colonne Crédit sont la même : choisis deux colonnes distinctes.'
+    return 'La colonne Débit et la colonne Crédit sont la même : choisissez deux colonnes distinctes.'
   }
   // La date de valeur lue dans une colonne déjà lue pour autre chose garderait une fausse date (celle de l'opération) ou
   // n'en lirait aucune.
@@ -40,7 +40,7 @@ export function refusDuReglage(r: ReglageDeLImport): string | null {
     const lue = r.colDateValeur === r.colDate ? 'la date d’opération' : r.colDateValeur === r.colLibelle ? 'le libellé'
       : montants.includes(r.colDateValeur) ? 'un montant' : r.colDateValeur === r.colSolde ? 'le solde courant' : null
     if (lue) {
-      return `La colonne ${r.colDateValeur + 1} est déjà lue comme ${lue} : choisis la colonne de la date de valeur, ou « Aucune ».`
+      return `La colonne ${r.colDateValeur + 1} est déjà lue comme ${lue} : choisissez la colonne de la date de valeur, ou « Aucune ».`
     }
   }
   return null
@@ -202,7 +202,7 @@ export function phraseDuSoldeCourant(sc: SoldeCourant | undefined): string | nul
   const suite = ' : elle ne contrôle pas ce relevé, qui s’importe sans contrôle tiré d’elle.'
   if (sc.etat === 'rompu') {
     return `La colonne du solde courant ne suit pas les montants à partir de ${sc.genre === 'operation' ? 'l’opération' : 'la ligne de solde'} `
-      + `du ${formatDate(sc.date)} (${formatMoney(sc.montant)})${suite} Vérifie que le fichier est complet et que la colonne choisie `
+      + `du ${formatDate(sc.date)} (${formatMoney(sc.montant)})${suite} Vérifiez que le fichier est complet et que la colonne choisie `
       + 'est bien celle du solde après chaque opération.'
   }
   switch (sc.raison) {
@@ -421,7 +421,7 @@ export function refusDesTableauxSuivants(donnees: readonly (readonly string[])[]
   if (suivants.length === 0) return null
   const ligne = donnees[suivants[0]].map((c) => c.trim()).filter(Boolean).join(' ; ')
   return `Le fichier porte un second tableau, sous son propre en-tête (« ${ligne.length > 60 ? `${ligne.slice(0, 60)}…` : ligne} ») : `
-    + 'les opérations d’un autre compte ou d’une carte entreraient au relevé de ce compte. Exporte un compte à la fois.'
+    + 'les opérations d’un autre compte ou d’une carte entreraient au relevé de ce compte. Exportez un compte à la fois.'
 }
 
 // Le refus de l'import tant qu'une ligne à trancher ne l'est pas, dit avant le clic.
@@ -429,7 +429,7 @@ export function refusDesLignesATrancher(aTrancher: ReleveInterprete['aTrancher']
   const restent = aTrancher.filter((l) => l.decision === null).length
   if (restent === 0) return null
   return `${restent === 1 ? 'Une ligne dit' : `${restent} lignes disent`} « solde » sans en avoir la forme : `
-    + 'dis pour chacune si c’est un solde ou une opération avant d’importer. Prise pour un solde, une recette disparaîtrait ; '
+    + 'dites pour chacune si c’est un solde ou une opération avant d’importer. Prise pour un solde, une recette disparaîtrait ; '
     + 'prise pour une opération, le solde du compte entrerait comme un mouvement.'
 }
 
@@ -445,7 +445,7 @@ export function phraseDesEcartees(ecartees: ReleveInterprete['ecartees']): strin
 export function douteDuSens(r: Pick<ReglageDeLImport, 'format'>, operations: readonly { montant: number }[]): string | null {
   if (r.format !== 'signe' || operations.length < 3 || operations.some((o) => o.montant < 0)) return null
   return `Aucun débit parmi les ${operations.length} opérations lues : si la banque écrit ses débits en positif dans une colonne à `
-    + 'part, choisis « Deux colonnes (Débit / Crédit séparées) » — sinon chaque débit entrerait comme un encaissement.'
+    + 'part, choisissez « Deux colonnes (Débit / Crédit séparées) » — sinon chaque débit entrerait comme un encaissement.'
 }
 
 // ── Le dédoublonnage ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -588,5 +588,5 @@ export function douteDeLaDerniereLigne(
   if (!cellules.slice(0, -1).every(aDesDecimales)) return null
   return `La dernière ligne (« ${derniere.libelle} », ${formatMoney(derniere.montant)}) est la seule dont le montant n’a pas de `
     + 'décimales, et le fichier ne finit pas par une fin de ligne : il a peut-être été coupé en route, et aucun solde du fichier '
-    + 'ne permet de le contrôler. Vérifie ce montant sur le relevé de la banque avant d’importer.'
+    + 'ne permet de le contrôler. Vérifiez ce montant sur le relevé de la banque avant d’importer.'
 }

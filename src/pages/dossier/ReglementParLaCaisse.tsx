@@ -97,7 +97,7 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
         <h3>{TITRE_DE_LA_CAISSE}</h3>
         <p className="error-text">
           La caisse du dossier n’a pas pu être lue en entier ({etat.motif}) : ses paiements en espèces ne se disent pas, et cette
-          pièce ne se règle ni ne se retire de la caisse d’ici. Recharge la page.
+          pièce ne se règle ni ne se retire de la caisse d’ici. Rechargez la page.
         </p>
       </section>
     )
@@ -287,7 +287,7 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
       {reglable && ('illisible' in laPiece
         ? (
           <p className="error-text">
-            Cette pièce ne se règle pas par la caisse d’ici : {laPiece.illisible}. Recharge la page.
+            Cette pièce ne se règle pas par la caisse d’ici : {laPiece.illisible}. Rechargez la page.
           </p>
         )
         : (

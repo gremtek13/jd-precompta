@@ -293,11 +293,11 @@ export function changementApplique(rendu: unknown, domaine: Domaine, valeur: boo
 // Depuis l'étape P9, la case « Banque » ouvre aussi « Ma banque », derrière le même drapeau que la simulation.
 export function ceQueDonneUnAcces(simulationSousBanque: boolean): string {
   return simulationSousBanque
-    ? 'Avec son accès, le client dépose ses pièces et ses documents, répond à tes précisions et tient à jour ses '
-      + 'informations ; avec la case « Banque », il voit aussi sa banque — les mouvements du relevé que tu as importé, '
+    ? 'Avec son accès, le client dépose ses pièces et ses documents, répond à vos précisions et tient à jour ses '
+      + 'informations ; avec la case « Banque », il voit aussi sa banque — les mouvements du relevé que vous avez importé, '
       + 'le solde de ses relevés contrôlés — et sa simulation (chiffre d’affaires et cotisations estimés), qui se calcule '
       + 'sur sa banque. Les écritures, les catégories et les packs ne lui sont pas montrés.'
-    : 'Avec son accès, le client dépose ses pièces et ses documents, répond à tes précisions, tient à jour ses '
+    : 'Avec son accès, le client dépose ses pièces et ses documents, répond à vos précisions, tient à jour ses '
       + 'informations et voit sa simulation (chiffre d’affaires et cotisations estimés). Les écritures, les catégories '
       + 'et les packs ne lui sont pas montrés.'
 }
@@ -436,7 +436,7 @@ export function ceQueDisentLesCases(
     : ''
   const avecLesArticles = ventesOuvertes && articlesOuverts
   const articles = avecLesArticles
-    ? ' Il tient aussi avec toi, dans « Mes ventes › Articles » et par les fonctions de la base, le catalogue des articles du dossier : il le lit en entier — '
+    ? ' Il tient aussi avec vous, dans « Mes ventes › Articles » et par les fonctions de la base, le catalogue des articles du dossier : il le lit en entier — '
       + 'référence, désignation, description, unité, prix, taux de TVA, nature, et qui a créé, changé ou retiré chaque '
       + 'article — et peut créer, modifier, retirer ou reprendre un article.'
     : ''
@@ -444,7 +444,7 @@ export function ceQueDisentLesCases(
   const adresses = avecLesAdresses
     ? ' Il lit aussi, avec son histoire, l’adresse de réception de ses factures électroniques déclarée pour le dossier — '
       + 'sa maille, son identifiant, sa plateforme, sa date de prise d’effet, où et quand elle a été vérifiée, et qui l’a '
-      + 'déclarée — et peut la déclarer ou la remplacer avec toi ; elle se lit et se déclare dans « Tes plateformes », au-dessus '
+      + 'déclarée — et peut la déclarer ou la remplacer avec vous ; elle se lit et se déclare dans « Tes plateformes », au-dessus '
       + 'de ses factures. Par la base, l’état de sa facture électronique lui dit si sa plateforme agréée et Super PDP sont '
       + 'reliés, leur nom et leurs dates, jamais leurs secrets. L’encart « Facture électronique » de son accueil le dit, avec '
       + 'l’adresse et ce qui attend — les encaissements à déclarer et les factures refusées sur sa plateforme —, et mène à '
@@ -456,7 +456,7 @@ export function ceQueDisentLesCases(
   // lit aussi.
   const avecLesContacts = ventesOuvertes && contactsOuverts
   const contacts = avecLesContacts
-    ? ' Il tient aussi avec toi, dans « Mes ventes › Clients » et par les fonctions de la base, le fichier de ses clients : il le lit en entier — nom, '
+    ? ' Il tient aussi avec vous, dans « Mes ventes › Clients » et par les fonctions de la base, le fichier de ses clients : il le lit en entier — nom, '
       + 'type, adresse, SIREN et SIRET, adresse de facturation électronique et code service, e-mail, délai de paiement, '
       + `observations, ${CODES_DES_CLIENTS_PREVUS ? `${CODE_DANS_LA_PHRASE_DES_CASES}, ` : ''}et qui a créé, changé, retiré ou effacé chaque contact — et peut créer, modifier, retirer, reprendre `
       + 'ou effacer un contact ; effacer en vide les données, et une facture garde la copie qu’elle en a prise.'
@@ -475,8 +475,8 @@ export function ceQueDisentLesCases(
     ? ' Dans « Mes ventes › Paramètres » comme par la base, il lit aussi les paramètres de facturation du dossier, version '
       + 'après version — délai de paiement, moyen de paiement proposé, conditions d’escompte, pénalités de retard, mentions '
       + 'complémentaires, pied de page, et le RIB imprimé (IBAN, BIC, titulaire) avec son état, qui a enregistré chaque '
-      + 'version et qui a confirmé chaque RIB — et peut en enregistrer une avec toi : un RIB qu’il pose ou change n’est que '
-      + 'proposé, jusqu’à ce que tu le confirmes.'
+      + 'version et qui a confirmé chaque RIB — et peut en enregistrer une avec vous : un RIB qu’il pose ou change n’est que '
+      + 'proposé, jusqu’à ce que vous le confirmiez.'
     : ''
   // Le logo des factures (étape A5c1) : la base ouvre au client « Ventes » la lecture du stockage des ventes de son dossier
   // et le dépôt d'un logo sous sa forme ; il le désigne dans une version des paramètres. Aucune mise à jour d'un fichier,
@@ -497,7 +497,7 @@ export function ceQueDisentLesCases(
         : ' et y écrire des précisions sur un mouvement.')
       + (simulationVentesOuverte ? PHRASE_DES_VENTES_DE_LA_SIMULATION : ' La case lui ouvre aussi sa simulation.')
       + (ventesOuvertes && parametresOuverts && changementDeRibOuvert
-        ? ' Par la base, elle lui dit aussi le jour, l’auteur — toi, ou un accès client, jamais la personne — et l’état du '
+        ? ' Par la base, elle lui dit aussi le jour, l’auteur — vous, ou un accès client, jamais la personne — et l’état du '
           + 'dernier changement du RIB de ses factures, sans jamais lui montrer ce RIB ; son accueil le lui dit '
           + 'pendant trente jours.'
         : '')
@@ -601,7 +601,7 @@ export function raisonDuReglageIllisible(motif: string): string {
 /** Ce que comptent les factures d'un dossier basculé, et qui écrit leurs écritures (EC3-Q5 : sans visa). */
 export const CE_QUE_COMPTENT_SES_FACTURES = 'Les factures de ce dossier sont la source de leurs ventes : celles que le '
   + 'client valide comptent dans la 2035, la CA3 et les états du dossier dès leur encaissement (à leur date, dans un dossier '
-  + 'tenu en engagement), sans que tu les vises, et leurs écritures s’écrivent sur ton clic, dans l’onglet Écritures.'
+  + 'tenu en engagement), sans que vous les visiez, et leurs écritures s’écrivent sur votre clic, dans l’onglet Écritures.'
 
 /** Ce que la phrase de l'onglet dit de la case « Ventes » sur CE dossier, selon son réglage. */
 export function phraseDuReglage(reglage: ReglageDuDossier): string {
@@ -799,7 +799,7 @@ export function raisonDuDossierNonExclu(statut: 'redevable' | null): string {
   const lequel = statut === null ? 'dont le statut de TVA est à préciser' : NOM_DU_STATUT[statut]
   return 'La case « Caisse » ne s’ouvre qu’à un dossier exonéré de TVA ou en franchise en base (son statut, dans l’onglet '
     + `TVA) : sur ce dossier ${lequel}, la saisie des espèces par le praticien devrait passer par un logiciel de caisse `
-    + 'certifié ou attesté (CGI, art. 286, I, 3° bis), et sa caisse reste tenue par toi. D’ici là, elle ne se coche pas, '
+    + 'certifié ou attesté (CGI, art. 286, I, 3° bis), et sa caisse reste tenue par vous. D’ici là, elle ne se coche pas, '
     + 'et un accès qui la porte se décoche.'
 }
 
@@ -836,13 +836,13 @@ export const CE_QUE_LA_CASE_RETIENT = 'Tant qu’un accès la porte, le statut d
 // commentaire veut voir dit ici : les versements et retraits du relevé sans « Banque », les espèces de ses factures sans
 // « Ventes ») et les cinq fonctions d'écriture que `qui_ecrit_la_caisse` lui ouvre (une opération, un mois, le retrait, le
 // remplacement, le paiement d'une pièce). droitsAcces.test.ts confronte chacun de ces termes à l'export.
-export const CE_QUE_LA_CASE_CAISSE_OUVRE = 'il y lit toute la caisse de son dossier — chaque opération, celles que tu '
+export const CE_QUE_LA_CASE_CAISSE_OUVRE = 'il y lit toute la caisse de son dossier — chaque opération, celles que vous '
   + 'saisis et les retirées comprises, avec son genre, son jour, son montant, sa nature, son origine, ses auteurs (sans '
   + 'adresse) et ses heures —, et sa caisse jour par jour : le report des années d’avant, l’ouverture, ce que le relevé a '
   + 'versé depuis la caisse ou retiré pour elle et les espèces de ses factures, en totaux du jour et sans libellé (même sans '
-  + '« Banque » ni « Ventes »), et le solde. Il y saisit ses recettes en espèces, sous la nature que tu fixes, ses apports, '
+  + '« Banque » ni « Ventes »), et le solde. Il y saisit ses recettes en espèces, sous la nature que vous fixez, ses apports, '
   + 'ses prélèvements et le paiement en espèces d’une pièce, et ne retire ou ne remplace que ce qu’il a saisi ; ce qu’il '
-  + 'saisit compte aussitôt, marqué « saisie par le client » dans l’onglet Caisse, où tu le retires ou le remplaces au besoin.'
+  + 'saisit compte aussitôt, marqué « saisie par le client » dans l’onglet Caisse, où vous le retirez ou le remplacez au besoin.'
 
 /**
  * Ce que l'espace du client en montre (« Ma caisse », étape C12a) : sa caisse, et ce qu'il y saisit, corrige et retire ; et,
@@ -868,7 +868,7 @@ export function ceQueMontreMaCaisseSelon(enBase: boolean): string {
 /** Ce que la phrase de l'onglet dit de la case « Caisse » sur CE dossier, selon son statut de TVA. */
 export function phraseDuStatutDeLaCaisse(caisse: EtatCaisseDuDossier): string {
   if (caisse.etat === 'exclu') {
-    return `Ce dossier est ${NOM_DU_STATUT[caisse.statut]} : la case se coche, sur ta déclaration que `
+    return `Ce dossier est ${NOM_DU_STATUT[caisse.statut]} : la case se coche, sur votre déclaration que `
       + (caisse.statut === 'exonere' ? 'toutes ses opérations le sont. ' : 'il relève bien de la franchise en base. ')
       + CE_QUE_LA_CASE_RETIENT
   }
@@ -897,19 +897,19 @@ export function ceQueDitLaCaseCaisse(caisse: EtatCaisseDuDossier): string {
 // `publier_situation` et `retirer_situation` sont au cabinet seul. Le contenu ne porte que des centimes et les noms des postes
 // de la 2035, que tout accès du dossier lit déjà dans ses catégories (`categories_select`) : aucun texte libre neuf, aucun
 // libellé à écrire. droitsAcces.test.ts confronte ces termes à la migration.
-export const CE_QUE_LA_CASE_COMPTES_OUVRE = 'il y lit les situations que tu lui publies, celles en cours seulement — chacune '
+export const CE_QUE_LA_CASE_COMPTES_OUVRE = 'il y lit les situations que vous lui publiez, celles en cours seulement — chacune '
   + 'arrêtée à sa date, « provisoire » ou « validée », avec ses recettes, ses dépenses par poste de la 2035, son résultat, sa '
-  + 'TVA due et, si tu la publies avec, la même période de l’exercice précédent —, jamais une situation retirée ni celle '
+  + 'TVA due et, si vous la publiez avec, la même période de l’exercice précédent —, jamais une situation retirée ni celle '
   + 'qu’une autre a remplacée.'
 
 /** Ce que l'espace du client en montre (« Mes comptes », étape C4b), et d'où le cabinet publie. */
-export const CE_QUE_MONTRE_MES_COMPTES = 'Son espace la lui montre dans « Mes comptes », où il ne fait aucun geste ; tu publies, '
+export const CE_QUE_MONTRE_MES_COMPTES = 'Son espace la lui montre dans « Mes comptes », où il ne fait aucun geste ; vous publiez, '
   + 'remplaces ou retires une situation depuis la situation intermédiaire de l’onglet Financement.'
 
 /** Ce que dit la case « Comptes », sous celle de « Caisse » : ce que la base ouvre au client qui la porte. */
 export function ceQueDitLaCaseComptes(): string {
   const { libelle, ouvrira } = definitionDe('comptes')
-  return `« ${libelle} » (${ouvrira}) : une case cochée ouvre au client, par la base, les chiffres de son dossier que tu `
+  return `« ${libelle} » (${ouvrira}) : une case cochée ouvre au client, par la base, les chiffres de son dossier que vous `
     + `publies — ${CE_QUE_LA_CASE_COMPTES_OUVRE} ${CE_QUE_MONTRE_MES_COMPTES}`
 }
 
@@ -923,21 +923,21 @@ export const TABLES_LUES_AVEC_COMPTES = ['situations_publiees'] as const
 // centimes, des dates, des mois et un booléen —, aucun texte. L'onglet la dit sous la phrase des cases, derrière le drapeau
 // de sa migration (`PREVISIONS_PUBLIEES_PREVUES`, lib/previsionsPubliees.ts) ; droitsAcces.test.ts confronte ces termes à
 // la migration.
-export const CE_QUE_LA_BANQUE_OUVRE_DE_LA_PREVISION = 'il y lit la prévision de trésorerie que tu lui publies, la dernière '
+export const CE_QUE_LA_BANQUE_OUVRE_DE_LA_PREVISION = 'il y lit la prévision de trésorerie que vous lui publiez, la dernière '
   + 'seulement — figée au jour de sa publication : le solde de départ et sa date, le rythme moyen des mois observés, le '
   + 'raccord jusqu’à la fin du mois de la publication, chaque mois projeté, et si ses recettes en espèces y entrent —, jamais '
   + 'une prévision retirée ni celle qu’une autre a remplacée.'
 
 /** Ce que l'espace du client en montre (« Ma trésorerie »), et d'où le cabinet publie. */
 export const CE_QUE_MONTRE_MA_TRESORERIE_DE_LA_PREVISION = 'Son espace la lui montre dans « Ma trésorerie », sous le mot '
-  + '« prévision », à part de ce qui est connu ; tu la publies, la remplaces ou la retires depuis le plan de trésorerie de '
+  + '« prévision », à part de ce qui est connu ; vous la publiez, la remplacez ou la retirez depuis le plan de trésorerie de '
   + 'l’onglet Financement.'
 
 /** Ce que dit la case « Banque » de la prévision publiée, sous la phrase des cases : ce que la base ouvre de plus. */
 export function ceQueDitLaBanqueDeLaPrevision(): string {
   const { libelle } = definitionDe('banque')
   return `« ${libelle} », avec la prévision de trésorerie : une case cochée ouvre aussi au client, par la base, la prévision `
-    + `que tu publies — ${CE_QUE_LA_BANQUE_OUVRE_DE_LA_PREVISION} ${CE_QUE_MONTRE_MA_TRESORERIE_DE_LA_PREVISION}`
+    + `que vous publiez — ${CE_QUE_LA_BANQUE_OUVRE_DE_LA_PREVISION} ${CE_QUE_MONTRE_MA_TRESORERIE_DE_LA_PREVISION}`
 }
 
 export const TABLES_LUES_AVEC_BANQUE_DE_LA_PREVISION = ['previsions_publiees'] as const
@@ -949,7 +949,7 @@ export const TABLES_LUES_AVEC_BANQUE_DE_LA_PREVISION = ['previsions_publiees'] a
 const ETAPE_QUI_S_EN_SERVIRA: Readonly<Record<CaseSansEffet, string>> = {
   achats: 'à ses achats (étape B4)',
   frais: 'à ses notes de frais (étape B7)',
-  documents: 'aux documents que tu mets à sa disposition (étape B2)',
+  documents: 'aux documents que vous mettez à sa disposition (étape B2)',
 }
 
 // « Documents », avec sa migration (B2) : CE QU'ELLE OUVRE À LA SESSION DU CLIENT, PAR LA BASE — les documents publiés et
@@ -957,12 +957,12 @@ const ETAPE_QUI_S_EN_SERVIRA: Readonly<Record<CaseSansEffet, string>> = {
 // (`lectures_documents_lecture_du_lecteur`), et le fichier d'un document publié dans le seau privé ; l'ouverture date sa
 // première lecture (`marquer_document_lu`, à l'accès « Documents » seul). Les demandes, elles, tout accès du dossier les lit,
 // case ou non. droitsAcces.test.ts confronte ces termes à la migration.
-export const CE_QUE_LA_CASE_DOCUMENTS_OUVRE = 'il y lit les documents que tu publies sur ce dossier, tant que tu ne les retires '
-  + 'pas, et les ouvre ; sa première ouverture de chacun se date, et tu la vois. Un document retiré, il ne le lit plus.'
+export const CE_QUE_LA_CASE_DOCUMENTS_OUVRE = 'il y lit les documents que vous publiez sur ce dossier, tant que vous ne les retirez '
+  + 'pas, et les ouvre ; sa première ouverture de chacun se date, et vous la voyez. Un document retiré, il ne le lit plus.'
 
 /** Ce que l'espace du client en montre (« Mes documents », étape B3a), et d'où le cabinet publie. */
-export const CE_QUE_MONTRE_MES_DOCUMENTS = 'Son espace les lui montre dans « Mes documents » ; tu publies et retires un document '
-  + 'depuis l’onglet Documents administratifs. Tes demandes, tous les accès du dossier les lisent, avec ou sans la case.'
+export const CE_QUE_MONTRE_MES_DOCUMENTS = 'Son espace les lui montre dans « Mes documents » ; vous publiez et retirez un document '
+  + 'depuis l’onglet Documents administratifs. Vos demandes, tous les accès du dossier les lisent, avec ou sans la case.'
 
 export const TABLES_LUES_AVEC_DOCUMENTS = ['documents_cabinet', 'lectures_documents'] as const
 
@@ -971,14 +971,14 @@ export const TABLES_LUES_AVEC_DOCUMENTS = ['documents_cabinet', 'lectures_docume
 // PROPOSÉES, figées, honoraires compris ; l'acceptation en ligne reste fermée (LM-Q10). Le drapeau des lettres ne se lève
 // qu'après celui des documents (B2) : la phrase s'ajoute à la leur (droitsAcces.test.ts tient cet ordre et confronte ces
 // termes à la migration).
-export const CE_QUE_MONTRE_MES_LETTRES = 'Elle lui ouvre aussi, par la base, les lettres de mission que tu lui as proposées, '
+export const CE_QUE_MONTRE_MES_LETTRES = 'Elle lui ouvre aussi, par la base, les lettres de mission que vous lui avez proposées, '
   + 'telles qu’elles se sont figées — missions, honoraires, durée — : son espace les lui montre dans « Mes lettres de '
   + 'mission », avec leur PDF ; il ne les accepte pas en ligne.'
 
 /** Ce que dit la case « Documents » une fois sa migration en base, les lettres de mission selon la leur. */
 export function ceQueDitLaCaseDocumentsSelon(lettresEnBase: boolean): string {
   const { libelle, ouvrira } = definitionDe('documents')
-  return `« ${libelle} » (${ouvrira}) : une case cochée ouvre au client, par la base, les documents que tu mets à sa `
+  return `« ${libelle} » (${ouvrira}) : une case cochée ouvre au client, par la base, les documents que vous mettez à sa `
     + `disposition — ${CE_QUE_LA_CASE_DOCUMENTS_OUVRE} ${CE_QUE_MONTRE_MES_DOCUMENTS}`
     + (lettresEnBase ? ` ${CE_QUE_MONTRE_MES_LETTRES}` : '')
 }
@@ -994,8 +994,8 @@ export function ceQueDitLaCaseDocuments(): string {
 // la facture électronique ne donne pas, marquer vues. Les factures d'achat elles-mêmes, tout accès les lit encore (le
 // resserrement est l'étape B6). droitsAcces.test.ts confronte ces termes à la migration.
 export const CE_QUE_LA_CASE_ACHATS_OUVRE = 'il y déclare qu’il a payé une facture d’achat — une proposition, qui n’écrit rien '
-  + 'en comptabilité, que tu vois dans la fiche de la pièce et peux retirer —, et y fixe l’échéance qu’une facture ne donne '
-  + 'pas ; une échéance lue sur la facture électronique, toi seul la corriges.'
+  + 'en comptabilité, que vous voyez dans la fiche de la pièce et pouvez retirer —, et y fixe l’échéance qu’une facture ne donne '
+  + 'pas ; une échéance lue sur la facture électronique, vous seul la corrigez.'
 
 /** Ce que l'espace du client en montre (« Mes achats », étape B5). */
 export const CE_QUE_MONTRE_MES_ACHATS = 'Son espace les lui montre dans « Mes achats », avec leur échéance et ce qu’il n’a pas '
@@ -1041,19 +1041,19 @@ export function confirmationDeLaCaseCaisse(
   personne: string, statut: 'exonere' | 'franchise', nature: NatureDesRecettesDite,
 ): ConfirmationDeLaCaseCaisse {
   const condition = statut === 'exonere'
-    ? 'Tu déclares que toutes les opérations de ce dossier sont exonérées de TVA : sinon, sa saisie des espèces devrait '
+    ? 'Vous déclarez que toutes les opérations de ce dossier sont exonérées de TVA : sinon, sa saisie des espèces devrait '
       + 'passer par un logiciel de caisse certifié ou attesté (CGI, art. 286, I, 3° bis), ce que l’application n’est pas.'
-    : 'Tu déclares que ce dossier relève de la franchise en base de TVA (CGI, art. 293 B) : le jour où il la perd, décoche la '
+    : 'Vous déclarez que ce dossier relève de la franchise en base de TVA (CGI, art. 293 B) : le jour où il la perd, décochez la '
       + 'case avant de changer son statut — au-delà, sa saisie des espèces devrait passer par un logiciel de caisse certifié '
       + 'ou attesté (CGI, art. 286, I, 3° bis), ce que l’application n’est pas.'
   const laNature = nature.etat === 'fixee'
-    ? `Ses recettes en espèces se rangeront sous « ${nature.libelle} », la nature que tu as fixée pour ce dossier.`
+    ? `Ses recettes en espèces se rangeront sous « ${nature.libelle} », la nature que vous avez fixée pour ce dossier.`
     : nature.etat === 'absente'
-      ? 'Tu n’as pas fixé la nature de ses recettes en espèces : tant qu’elle manque, la base refuse ses recettes (ses '
-        + 'apports, ses prélèvements et ses paiements passent). Tu la fixes sous la liste des accès.'
+      ? 'Vous n’avez pas fixé la nature de ses recettes en espèces : tant qu’elle manque, la base refuse ses recettes (ses '
+        + 'apports, ses prélèvements et ses paiements passent). Vous la fixez sous la liste des accès.'
       : nature.etat === 'hors_produit'
         ? 'La nature fixée pour ses recettes en espèces n’est plus une catégorie de produit du dossier : la base refuse ses '
-          + 'recettes tant que tu ne l’as pas corrigée, sous la liste des accès.'
+          + 'recettes tant que vous ne l’avez pas corrigée, sous la liste des accès.'
         : 'La nature de ses recettes en espèces ne se lit pas : vérifie-la sous la liste des accès, une fois la page rechargée.'
   return {
     titre: 'Ouvrir sa caisse à ce client ?',

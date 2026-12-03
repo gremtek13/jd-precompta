@@ -298,5 +298,5 @@ export function messageNettoyage(bilan: NettoyageStockage): string {
   const suite = pluriel
     ? "Ces fichiers ne sont plus rattachés à aucun dossier et aucun écran ne peut les montrer"
     : "Ce fichier n'est plus rattaché à aucun dossier et aucun écran ne peut le montrer"
-  return `${debut}${detail}. ${suite} — préviens l'administrateur pour qu'il ${pluriel ? 'les retire' : 'le retire'} à la main.`
+  return `${debut}${detail}. ${suite} — prévenez l'administrateur pour qu'il ${pluriel ? 'les retire' : 'le retire'} à la main.`
 }

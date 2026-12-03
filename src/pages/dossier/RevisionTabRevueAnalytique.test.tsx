@@ -550,7 +550,7 @@ describe('RevisionTab, revue analytique — le seuil', () => {
     expect(faux.lectures.revision_seuils).toBe(2)
     expect(await seuilAffiche('50,00 €')).toBeDefined()
     expect(texte(section())).toContain(MOTIF)
-    expect(texte(section())).toMatch(/Fixé le \d{2}\/\d{2}\/2026, par toi\./)
+    expect(texte(section())).toMatch(/Fixé le \d{2}\/\d{2}\/2026, par vous\./)
     // La saisie repart vide, et le geste devient un remplacement.
     expect(champDuSeuil().value).toBe('')
     expect(motifDuSeuil().value).toBe('')
@@ -580,7 +580,7 @@ describe('RevisionTab, revue analytique — le seuil', () => {
     expect(await within(ligneDuTableau('Loyers (dépense)')).findByText('À expliquer')).toBeDefined()
   })
 
-  it('« Remplacer le seuil » remplace le courant nommément, et l’historique reste', async () => {
+  it('« Remplacer le seuil » remplacez le courant nommément, et l’historique reste', async () => {
     dossier2025()
     rendre()
     await attendreLaSection()
@@ -739,7 +739,7 @@ describe('RevisionTab, revue analytique — le panneau « Expliquer »', () => {
     expect(await within(ligneDuTableau('Total des recettes')).findByText('Expliquée')).toBeDefined()
     const v = texte(volet())
     expect(v).toContain('Une année de moins : le cabinet a cessé une activité')
-    expect(v).toMatch(/Le \d{2}\/\d{2}\/2026, par toi\./)
+    expect(v).toMatch(/Le \d{2}\/\d{2}\/2026, par vous\./)
     expect(v).toContain('Elle commentait 0,00 € (précédent 5 000,00 €, source : repère annuel).')
     expect(v).toContain('courante')
     // La saisie repart vide, et le geste devient un remplacement ; le panneau reste ouvert.
@@ -777,7 +777,7 @@ describe('RevisionTab, revue analytique — le panneau « Expliquer »', () => {
     })
   })
 
-  it('« Remplacer l’explication » remplace la courante nommément, et l’historique reste', async () => {
+  it('« Remplacer l’explication » remplacez la courante nommément, et l’historique reste', async () => {
     dossier2025()
     rendre()
     await attendreLaSection()

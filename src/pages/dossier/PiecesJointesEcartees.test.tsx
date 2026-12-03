@@ -140,7 +140,7 @@ describe('ce qui se dit : combien, quand, pourquoi, quoi faire — sans nom', ()
       'le 12/10/2026 à 14 h 03 — format non pris en charge (4\u00a0Ko)',
       'le 11/10/2026 à 10 h 00 — au-delà des 20\u00a0Mo qu’une pièce peut peser (25,7\u00a0Mo)',
     ])
-    expect(texte(vue)).toContain('Le client croit les avoir envoyées : demande-lui de les renvoyer en PDF, JPEG, PNG ou CSV')
+    expect(texte(vue)).toContain('Le client croit les avoir envoyées : demandez-lui de les renvoyer en PDF, JPEG, PNG ou CSV')
     expect((screen.getByRole('button', { name: 'Marquer comme vues' }) as HTMLButtonElement).disabled).toBe(false)
     const historique = section.querySelector('details')
     expect(historique?.querySelector('summary')?.textContent).toBe('1 pièce jointe écartée déjà vue')
@@ -175,7 +175,7 @@ describe('le dépôt qui a échoué (ligne 22.8) : dit, compté, son poids quand
       'le 10/10/2026 à 10 h 00 — le dépôt a échoué, alors que son format et son poids allaient (4\u00a0Ko)',
     ])
     // `texte` ramène les blancs, insécables compris, à une espace.
-    expect(texte(vue)).toContain('demande-lui de renvoyer celles refusées à leur format ou à leur poids en PDF, JPEG, PNG ou CSV, et sous 20 Mo chacune, '
+    expect(texte(vue)).toContain('demandez-lui de renvoyer celles refusées à leur format ou à leur poids en PDF, JPEG, PNG ou CSV, et sous 20 Mo chacune, '
       + 'et telles quelles celles dont le dépôt a échoué (ce n’est pas de son fait) — à l’adresse de collecte du dossier ou dans « Mes pièces ».')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Marquer comme vues' })) })
     await laisser()
@@ -190,7 +190,7 @@ describe('le dépôt qui a échoué (ligne 22.8) : dit, compté, son poids quand
     const ligne = vue.container.querySelector('.pieces-jointes-ecartees-liste li')?.textContent ?? ''
     expect(ligne).toBe('le 12/10/2026 à 17 h 30 — le dépôt a échoué avant toute lecture de la pièce jointe (poids inconnu)')
     expect(ligne.split(' — ')[1]).not.toMatch(/\d|octet|Ko|Mo|format/)
-    expect(texte(vue)).toContain('Le client croit l’avoir envoyée, et ce n’est pas de son fait si elle n’est pas arrivée : demande-lui de la renvoyer telle quelle')
+    expect(texte(vue)).toContain('Le client croit l’avoir envoyée, et ce n’est pas de son fait si elle n’est pas arrivée : demandez-lui de la renvoyer telle quelle')
     expect(texte(vue)).not.toContain('PDF, JPEG, PNG ou CSV')
     expect(screen.getByRole('button', { name: 'Marquer comme vue' })).toBeTruthy()
   })
@@ -213,7 +213,7 @@ describe('la pièce jointe arrivée vide (ligne 22.91) : dite, comptée, et la c
       'le 11/10/2026 à 10 h 00 — au-delà des 20 Mo qu’une pièce peut peser (25,7 Mo)',
     ])
     // `texte` ramène les blancs, insécables compris, à une espace.
-    expect(texte(vue)).toContain('demande-lui de renvoyer celles refusées à leur format ou à leur poids en PDF, JPEG, PNG ou CSV, et sous 20 Mo chacune, '
+    expect(texte(vue)).toContain('demandez-lui de renvoyer celles refusées à leur format ou à leur poids en PDF, JPEG, PNG ou CSV, et sous 20 Mo chacune, '
       + 'et telle quelle celle dont le dépôt a échoué (ce n’est pas de son fait), '
       + 'et de vérifier le fichier de celle arrivée vide (qu’il s’ouvre et ne soit pas vide) avant de la renvoyer — à l’adresse de collecte du dossier ou dans « Mes pièces ».')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Marquer comme vues' })) })
@@ -228,7 +228,7 @@ describe('la pièce jointe arrivée vide (ligne 22.91) : dite, comptée, et la c
     const vue = await monter()
     expect(screen.getByRole('heading').textContent).toBe('1 pièce jointe reçue par e-mail n’a pas été déposée')
     expect(vue.container.querySelector('.pieces-jointes-ecartees-liste li')?.textContent).toBe('le 12/10/2026 à 18 h 45 — arrivée vide (0 octet)')
-    expect(texte(vue)).toContain('Le client croit l’avoir envoyée, mais elle est arrivée vide : demande-lui de vérifier son fichier (qu’il s’ouvre et ne soit pas vide), puis de la renvoyer')
+    expect(texte(vue)).toContain('Le client croit l’avoir envoyée, mais elle est arrivée vide : demandez-lui de vérifier son fichier (qu’il s’ouvre et ne soit pas vide), puis de la renvoyer')
     expect(texte(vue)).not.toMatch(/telle quelle|PDF, JPEG, PNG ou CSV|de son fait/)
     expect(screen.getByRole('button', { name: 'Marquer comme vue' })).toBeTruthy()
   })
@@ -259,7 +259,7 @@ describe('lue en partie, refusée ou levée : le bandeau, sans compte ni geste',
     const vue = await monter()
     expect(texte(vue)).toBe(
       "Les pièces jointes écartées à la réception par e-mail n'ont pas pu être lues en entier (1 ligne(s) lue(s) sur 3 annoncée(s)). "
-      + 'Une pièce jointe que la réception a écartée peut donc ne pas être signalée ici, et rien ne se marque vu. Recharge la page.',
+      + 'Une pièce jointe que la réception a écartée peut donc ne pas être signalée ici, et rien ne se marque vu. Rechargez la page.',
     )
     expect(screen.queryByRole('button')).toBeNull()
   })

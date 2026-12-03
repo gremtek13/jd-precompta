@@ -48,14 +48,14 @@ export function phraseDeLaNature(nature: NatureDesRecettesDite): string {
       return 'La nature fixée n’est plus une catégorie de produit du dossier : la base refuse les recettes en espèces du client '
         + 'tant qu’elle n’est pas corrigée.'
     case 'illisible':
-      return 'La nature des recettes du client ne se lit pas : rien ne se change d’ici. Recharge la page.'
+      return 'La nature des recettes du client ne se lit pas : rien ne se change d’ici. Rechargez la page.'
   }
 }
 
 /** Ce que la carte dit de ce qu'un changement fait — et ne fait pas. */
 export const CE_QUE_FAIT_LA_NATURE = 'Le client ne la choisit pas : chacune de ses recettes en espèces la prend, et décide de '
-  + 'sa ligne de la 2035. Changée, elle vaut pour ses recettes suivantes ; celles déjà saisies gardent la leur, et tu les '
-  + 'remplaces au besoin dans l’onglet Caisse.'
+  + 'sa ligne de la 2035. Changée, elle vaut pour ses recettes suivantes ; celles déjà saisies gardent la leur, et vous les '
+  + 'remplacez au besoin dans l’onglet Caisse.'
 
 /** Ce que l'écran dit quand la base n'a rendu aucune ligne : elle n'a rien écrit, sans lever d'erreur. */
 export const NATURE_NON_ENREGISTREE = 'Rien n’a été enregistré : la base n’a modifié aucun dossier. La liste relue fait foi.'

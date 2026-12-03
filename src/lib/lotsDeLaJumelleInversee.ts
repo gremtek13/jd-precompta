@@ -83,7 +83,7 @@ export function raisonNonLue(motif: string | null): string {
   return motif === null
     ? 'Les factures émises du dossier ne sont pas encore lues : la validation d’une pièce de vente attend leur lecture.'
     : `Les factures émises du dossier ne sont pas lues en entier (${motif}) : la validation d’une pièce de vente ne se juge `
-      + 'pas — recharge la page.'
+      + 'pas — rechargez la page.'
 }
 
 /**

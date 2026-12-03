@@ -200,7 +200,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
       }
       const relue = reglageFait.lecture
       if (relue.plan === null) {
-        setErreurReglage(`Le plan a été réglé, mais il n’a pas pu être relu (${relue.motif}) : recharge la page avant d’ouvrir le dossier.`)
+        setErreurReglage(`Le plan a été réglé, mais il n’a pas pu être relu (${relue.motif}) : rechargez la page avant d’ouvrir le dossier.`)
         return
       }
       setPlanRelu({ dossierId, lu: { plan: relue.plan, libelles: relue.libelles, prefixes: relue.prefixes } })
@@ -293,10 +293,10 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
     <div className="card" style={{ maxWidth: 640, marginTop: 20 }}>
       <h3 style={{ marginTop: 0 }}>Balance d’un autre logiciel</h3>
       <p className="muted" style={{ marginTop: -8 }}>
-        Dépose la balance générale exportée du logiciel précédent (CSV) : elle est d’abord lue et
+        Déposez la balance générale exportée du logiciel précédent (CSV) : elle est d’abord lue et
         contrôlée — les colonnes sont reconnues à leur contenu, la colonne des comptes étant celle qui
         porte des numéros du plan comptable. Équilibrée, ses soldes de bilan peuvent devenir les
-        à-nouveaux du dossier, sur ton clic et après t’avoir montré ce qui sera écrit.
+        à-nouveaux du dossier, sur votre clic et après vous avoir montré ce qui sera écrit.
       </p>
 
       <BandeauLecturePartielle
@@ -305,7 +305,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
         motif={ouvertureIllisible}
         consequence={
           'L’enregistrement d’une nouvelle ouverture est suspendu : il remplacerait des à-nouveaux qu’on ' +
-          'n’a pas pu lire. Recharge la page.'
+          'n’a pas pu lire. Rechargez la page.'
         }
       />
       {ouvertureChargee && ouvertureIllisible === null && (ouverture.length > 0 ? (
@@ -439,7 +439,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
                   motif={categories.motif}
                   consequence={
                     'Le plan ne se propose pas, et les à-nouveaux ne s’enregistrent pas : un compte de la balance pourrait '
-                    + 'être celui d’une catégorie, que le plan ne prend pas. Recharge la page.'
+                    + 'être celui d’une catégorie, que le plan ne prend pas. Rechargez la page.'
                   }
                 />
               )}
@@ -516,7 +516,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
                   {etatDuPlan.etat === 'a_choisir' && (
                     <p className="muted" style={{ margin: '0 0 8px' }}>
                       {`La balance porte plusieurs comptes pour ${etatDuPlan.roles.length > 1 ? 'ces rôles' : 'ce rôle'} : `
-                        + `${etatDuPlan.roles.map(nomDuRole).join(', ')}. Choisis-en un, ou garde le compte du plan.`}
+                        + `${etatDuPlan.roles.map(nomDuRole).join(', ')}. Choisissez-en un, ou gardez le compte du plan.`}
                     </p>
                   )}
                   {etatDuPlan.etat === 'refus' && <p className="error-text" style={{ margin: '0 0 8px' }}>{etatDuPlan.refus}</p>}
@@ -527,7 +527,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
                         {etatDuPlan.changements.map((c) => <li key={c.role}>{texteDUnChangement(c)}</li>)}
                       </ul>
                       <p className="muted" style={{ marginTop: 0, fontSize: '0.85rem' }}>
-                        Pour garder un compte du plan, décoche sa proposition. Les à-nouveaux se préparent une fois le
+                        Pour garder un compte du plan, décochez sa proposition. Les à-nouveaux se préparent une fois le
                         plan réglé et relu.
                       </p>
                       <button type="button" className="btn btn-primary btn-sm" onClick={reglerLePlan} disabled={reglage}>
@@ -537,7 +537,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
                   )}
                   {etatDuPlan.etat === 'a_jour' && (
                     <p style={{ margin: '0 0 8px' }}>
-                      Le plan du dossier tient ce que tu retiens de la balance : les à-nouveaux se rangent sur lui.
+                      Le plan du dossier tient ce que vous retenez de la balance : les à-nouveaux se rangent sur lui.
                     </p>
                   )}
                 </>

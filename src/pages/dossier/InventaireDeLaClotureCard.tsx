@@ -25,7 +25,7 @@ export default function InventaireDeLaClotureCard({ exercice, etat, onNavigate }
       {etat.etat === 'partielle' && (
         <p className="error-text" style={{ margin: 0 }}>
           {`Lecture incomplète — ${etat.motif}. La carte ne dit rien de l’inventaire tant qu’elle ne l’a pas lu en entier ; la `
-            + 'validation se suspend pour la même raison. Recharge la page.'}
+            + 'validation se suspend pour la même raison. Rechargez la page.'}
         </p>
       )}
       {etat.etat === 'prete' && (

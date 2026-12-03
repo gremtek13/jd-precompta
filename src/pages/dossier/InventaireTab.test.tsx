@@ -283,7 +283,7 @@ describe('rien avant le retour de la lecture', () => {
 
   it('un exercice « toutes » n’est choisi par personne à la place du cabinet : aucun geste', async () => {
     rendre({ annee: 'toutes' })
-    await screen.findByText(/choisis un exercice dans le sélecteur de l’en-tête/)
+    await screen.findByText(/choisissez un exercice dans le sélecteur de l’en-tête/)
     expect(screen.queryAllByRole('button')).toHaveLength(0)
     expect(screen.queryByRole('form')).toBeNull()
   })
@@ -740,7 +740,7 @@ describe('la pièce citée, choisie dans l’onglet', () => {
     await attendreLaLecture()
     expect(sans(formulaire().textContent)).toContain('Les pièces du dossier n\'ont pas pu être lues en entier (les pièces : lecture interrompue')
     expect(within(formulaire()).queryByRole('button', { name: /Choisir|Changer|Ne rien citer/ })).toBeNull()
-    expect(texte()).toContain('Cite une pièce du dossier.')
+    expect(texte()).toContain('Citez une pièce du dossier.')
     act(() => { within(ligne(/Assurance du local/)).getByRole('button', { name: 'Remplacer' }).click() })
     remplir({ montant: '700,00' })
     await act(async () => { boutonDuFormulaire('Remplacer').click() })
@@ -810,7 +810,7 @@ describe('la pièce citée, choisie dans l’onglet', () => {
     expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Facture citée : Facture F2025-007'))
     expect(faux.rpcs[0].args.p_provision).toMatchObject({ genre: 'depreciation_creance', facture_id: 'f1', piece_citee_id: null })
     await screen.findByText('Provision ouverte : Créance douteuse.')
-    expect(sans(ligne(/Créance douteuse/).textContent)).toContain('Cite la facture F2025-007')
+    expect(sans(ligne(/Créance douteuse/).textContent)).toContain('Citez la facture F2025-007')
   })
 
   it('une facture citée puis le genre ramené au risque : le refus de la base se dit avant le clic, rien ne part', async () => {

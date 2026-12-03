@@ -17,7 +17,7 @@ import { TRESORERIE_A_90_JOURS_OFFERTE } from './tresorerieClient'
 import { extraireErreurFonction } from './invokeErreur'
 
 // CE QUE L'ÉCRAN DIT APRÈS UNE CRÉATION, selon ce que la fonction a fait du compte (décision du cabinet du 10/10/2026 :
-// un compte qui existe déjà garde son mot de passe). Le pire sens est connu : dire « communique-lui le mot de passe »
+// un compte qui existe déjà garde son mot de passe). Le pire sens est connu : dire « communiquez-lui le mot de passe »
 // d'un compte repris, sur lequel ce mot de passe n'a jamais été posé — le client cherche alors une erreur de saisie de son
 // côté, et rien chez le cabinet ne dit le contraire.
 
@@ -61,7 +61,7 @@ describe('le compte, lu dans la réponse de la fonction', () => {
 describe('l’onglet Accès, après la création d’un accès', () => {
   it('un compte créé : le mot de passe saisi est le sien, le cabinet le communique', () => {
     expect(avisDeLAccesCree(ADRESSE, 'cree'))
-      .toBe(`L'accès de ${ADRESSE} est créé : communique-lui le mot de passe initial que tu as saisi.`)
+      .toBe(`L'accès de ${ADRESSE} est créé : communiquez-lui le mot de passe initial que vous avez saisi.`)
   })
 
   it('un compte existant : il garde son mot de passe, celui saisi ne se communique pas, le lien est nommé', () => {
@@ -85,7 +85,7 @@ describe('l’onglet Accès, après la création d’un accès', () => {
 
 describe('l’écran de l’équipe, après l’ajout d’un membre', () => {
   it('un compte créé : le mot de passe saisi est le sien, le chef le communique', () => {
-    expect(avisDuMembreAjoute(ADRESSE, 'cree')).toBe(`${ADRESSE} a rejoint l'équipe : communique-lui le mot de passe que tu as saisi.`)
+    expect(avisDuMembreAjoute(ADRESSE, 'cree')).toBe(`${ADRESSE} a rejoint l'équipe : communiquez-lui le mot de passe que vous avez saisi.`)
   })
 
   it('un compte existant : la personne garde son mot de passe, et « Mot de passe oublié » est son recours', () => {
@@ -168,7 +168,7 @@ describe('le rattachement d’un compte que ce cabinet ne connaît pas, ou plus 
     expect(c.adresse.avant).toBe("L'adresse ")
     const phrase = `${c.adresse.avant}${c.adresse.adresse}${c.adresse.apres}`
     expect(phrase).toContain(`L'adresse ${adresse} a déjà un compte, que ce cabinet ne connaît pas, ou plus`)
-    expect(phrase).toContain('Vérifie que c\'est bien celle de ton client')
+    expect(phrase).toContain('Vérifiez que c\'est bien celle de votre client')
     expect(phrase).toContain('le dossier « Cabinet Martin »')
     expect(phrase).toContain('avec son propre mot de passe')
     // Ce que l'accès ouvre : la phrase de l'onglet, à l'état de son drapeau — jamais une règle recopiée.
@@ -176,8 +176,8 @@ describe('le rattachement d’un compte que ce cabinet ne connaît pas, ou plus 
     // Les quatre cases (« Caisse » depuis l'étape C11, « Comptes » depuis C4a, en production le 07/11/2026), nommées
     // chacune, dans l'ordre des colonnes.
     expect(DOMAINES.map((d) => d.libelle)).toEqual(['Ventes', 'Banque', 'Caisse', 'Comptes'])
-    expect(c.paragraphes.join(' ')).toContain('sans les cases « Ventes », « Banque », « Caisse » et « Comptes » : tu les coches ensuite')
-    expect(c.paragraphes.join(' ')).toContain('Le mot de passe initial que tu as saisi ne sert pas : ce compte garde le sien')
+    expect(c.paragraphes.join(' ')).toContain('sans les cases « Ventes », « Banque », « Caisse » et « Comptes » : vous les cochez ensuite')
+    expect(c.paragraphes.join(' ')).toContain('Le mot de passe initial que vous avez saisi ne sert pas : ce compte garde le sien')
     expect(c.paragraphes.join(' ')).toContain('« Envoyer un lien de réinitialisation »')
     expect(`${phrase} ${c.paragraphes.join(' ')}`).not.toContain('communique-lui')
     expect(c.titre).toBe('Rattacher ce compte au dossier ?')
@@ -193,7 +193,7 @@ describe('le rattachement d’un compte que ce cabinet ne connaît pas, ou plus 
   it('le lien manqué après un rattachement se dit sans le défaire, avec le geste qui reste (ACCES-Q1)', () => {
     const t = echecDuLienApresRattachement('aucun lien n’est parti.')
     expect(t).toBe("Le compte est bien rattaché au dossier, mais le lien n'est pas parti : aucun lien n’est parti. "
-      + "Tu peux l'envoyer depuis la liste des accès (« Envoyer un lien de réinitialisation »).")
+      + "Vous pouvez l'envoyer depuis la liste des accès (« Envoyer un lien de réinitialisation »).")
     expect(echecDuLienApresRattachement(LIEN_DEJA_EN_COURS)).toContain('un autre lien part en ce moment depuis la liste des accès.')
   })
 
@@ -248,7 +248,7 @@ describe('l’entrée dans l’équipe d’un client de ce cabinet (23Q2Q2-Q1)',
   })
 
   it.each([
-    ['comptable', 'Comptable', 'elle ne verra que les dossiers que tu lui assignes, même parmi ceux dont elle est cliente'],
+    ['comptable', 'Comptable', 'elle ne verra que les dossiers que vous lui assignez, même parmi ceux dont elle est cliente'],
     ['comptable_en_chef', 'Comptable en chef', 'elle verra et tiendra tous les dossiers du cabinet, et gérera son équipe'],
   ] as const)('la fenêtre nomme l’adresse telle qu’elle partira, le rôle (%s) et ce qu’il ouvre', (role, libelle, ouvre) => {
     const adresse = 'Client.Du+Cabinet@example.test'
@@ -257,8 +257,8 @@ describe('l’entrée dans l’équipe d’un client de ce cabinet (23Q2Q2-Q1)',
     expect(c.adresse.adresse).toBe(adresse)
     expect(c.adresse.avant).toBe("L'adresse ")
     expect(`${c.adresse.avant}${c.adresse.adresse}${c.adresse.apres}`).toBe(
-      `L'adresse ${adresse} est celle d'un client d'un dossier de ce cabinet. Vérifie que c'est bien celle de la personne que `
-      + `tu veux faire entrer dans l'équipe : elle y entrera comme « ${libelle} », et ${ouvre}.`,
+      `L'adresse ${adresse} est celle d'un client d'un dossier de ce cabinet. Vérifiez que c'est bien celle de la personne que `
+      + `vous voulez faire entrer dans l'équipe : elle y entrera comme « ${libelle} », et ${ouvre}.`,
     )
     expect(LIBELLE_DU_ROLE[role]).toBe(libelle)
     expect(c.titre).toBe("Faire entrer ce client dans l'équipe ?")
@@ -270,13 +270,13 @@ describe('l’entrée dans l’équipe d’un client de ce cabinet (23Q2Q2-Q1)',
     expect(c.paragraphes).toEqual([
       CE_QUE_PERD_LE_CLIENT,
       CE_QUI_RESTE_AU_CLIENT,
-      "Le mot de passe que tu as saisi ne sert pas : ce compte garde le sien, et rien n'y est changé. Si elle ne s'en "
+      "Le mot de passe que vous avez saisi ne sert pas : ce compte garde le sien, et rien n'y est changé. Si elle ne s'en "
         + "souvient plus, « Mot de passe oublié », sur l'écran de connexion, lui envoie un lien pour en choisir un autre.",
     ])
     // Le drapeau baissé (l'état d'avant C4a), mot pour mot ; levé, « Mes comptes » s'y ajoute (le cas qui suit le vérifie).
     expect(ceQuePerdLeClientSelon(false, false, false, false, false, false)).toBe("Dès qu'elle rouvrira l'application, ce compte n'ouvrira plus que l'espace du cabinet : "
       + "la personne perd son espace client — l'accueil, « Mes pièces » (le dépôt de ses pièces et de ses documents, ses "
-      + "réponses à tes précisions), « Mes informations », « Ma simulation », « Mon échéancier » et, selon les cases de ses "
+      + "réponses à vos précisions), « Mes informations », « Ma simulation », « Mon échéancier » et, selon les cases de ses "
       + 'accès, « Mes ventes », « Ma banque », « Mon analyse » et « Ma caisse » —, pour chacune de ses sociétés.')
     expect(CE_QUI_RESTE_AU_CLIENT).toBe("Ses accès restent dans l'onglet Accès de ses dossiers : la retirer de l'équipe "
       + "(« Retirer ») lui rend son espace client, dès qu'elle rouvre l'application.")

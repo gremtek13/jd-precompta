@@ -77,7 +77,7 @@ export async function facturerLesHonoraires(
       p_facture: null,
     })
     if (error) return { ok: false, message: messageErreur(error, 'la base a refusé la facture d’honoraires') }
-    if (typeof data !== 'string') return { ok: false, message: 'La base n’a pas rendu le brouillon créé : relis la liste des factures avant de facturer de nouveau.' }
+    if (typeof data !== 'string') return { ok: false, message: 'La base n’a pas rendu le brouillon créé : relisez la liste des factures avant de facturer de nouveau.' }
     return { ok: true, factureId: data }
   } catch (e) {
     return { ok: false, message: messageErreur(e, 'la facture d’honoraires n’a pas pu être créée') }

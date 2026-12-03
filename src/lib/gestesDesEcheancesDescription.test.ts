@@ -85,7 +85,7 @@ describe('« Modifier » sur une échéance figée ou payée depuis le compte pe
     expect(jugerLaModification(avecPart, decrire(avecPart, { part: '150.00' }), figee)).toEqual({ refus: { message: 'Rien n’a changé.', discret: true } })
     // Une part sur une régularisation se refuse, aux mots de la contrainte de nature.
     expect(jugerLaModification(decrite, decrire(decrite, { nature: 'regularisation', annee: '2025', part: '10' }), figee))
-      .toEqual({ refus: { message: 'La part de régularisation ne se dit que d’une provisionnelle ou d’un acompte : choisis sa nature.' } })
+      .toEqual({ refus: { message: 'La part de régularisation ne se dit que d’une provisionnelle ou d’un acompte : choisissez sa nature.' } })
   })
   it('payée depuis le compte personnel : la description change, ses montants non', () => {
     const payee = { ...decrite, paiement_personnel_le: '2026-04-10' }
@@ -94,7 +94,7 @@ describe('« Modifier » sur une échéance figée ou payée depuis le compte pe
     expect(j.valeurs).toMatchObject({ montant_appele: 800, montant_csg_crds: 300, organisme: 'carpimko' })
     expect(j.effets[0]).toBe('Elle est payée depuis le compte personnel, le 10/04/2026 : ses montants et sa date restent ceux de ce paiement ; sa description seule change, que son écriture ne lit pas.')
     expect(jugerLaModification(payee, { ...decrire(payee, { organisme: 'carpimko' }), csg: '0' }, contexte))
-      .toEqual({ refus: { message: `${refusDuPaiementPersonnel('2026-04-10')} Retire d’abord ce paiement.` } })
+      .toEqual({ refus: { message: `${refusDuPaiementPersonnel('2026-04-10')} Retirez d’abord ce paiement.` } })
   })
 })
 

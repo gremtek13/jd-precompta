@@ -214,7 +214,7 @@ describe('les missions en vigueur, dans le dossier d’un client', () => {
     etat.missions = { etat: 'fermee', dossierClientId: C }
     render(<MissionsEnVigueurCard dossierId={C} estLeDossierDuCabinet={false} />)
     expect(screen.queryByText(/Aucune lettre/)).toBeNull()
-    expect(screen.getByText(/ne t’est pas ouvert/)).toBeTruthy()
+    expect(screen.getByText(/ne vous est pas ouvert/)).toBeTruthy()
   })
 
   it('la lecture refusée par la base (LM5-Q2) : dite refusée, à ses mots, jamais « aucune lettre »', () => {

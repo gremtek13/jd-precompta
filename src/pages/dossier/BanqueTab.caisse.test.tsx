@@ -275,7 +275,7 @@ describe('un crédit dont le libellé dit un versement d’espèces', () => {
     rendre()
     await sansFiche()
     expect(sans(volet().textContent)).toContain(PHRASE)
-    expect(sans(volet().textContent)).toContain('classe-le « Versement d’espèces »')
+    expect(sans(volet().textContent)).toContain('classez-le « Versement d’espèces »')
   })
 
   it('un libellé qui n’en dit rien, ou un débit : rien de plus', async () => {

@@ -192,7 +192,7 @@ export default function FicheSolde(p: PropsFicheSolde) {
           )}
           {c.preuve.sourcesProposees.length > 0 && p.peutDecider && (
             <div className="fiche-mouvement-section">
-              <p className="fiche-mouvement-note">À citer, si elles prouvent le solde — rien n’est cité sans toi :</p>
+              <p className="fiche-mouvement-note">À citer, si elles prouvent le solde — rien n’est cité sans vous :</p>
               {c.preuve.sourcesProposees.map((s) => (
                 <div key={`${s.pieceId ?? ''}-${s.documentId ?? ''}`} className="fiche-mouvement-choix">
                   <span className="fiche-mouvement-note" style={{ flex: 1, minWidth: 0 }}>
@@ -219,14 +219,14 @@ export default function FicheSolde(p: PropsFicheSolde) {
             {c.reprise.soldeChange && (
               <p className="fiche-mouvement-alerte">
                 {`Le solde a changé : ${soldeEnMots(c.reprise.soldePrecedentCentimes)} au 31/12/${p.annee - 1}, `
-                  + `${soldeEnMots(c.soldeCentimes)} au 31/12/${p.annee}. Dis dans le motif, ou dans la précision d’une source, `
+                  + `${soldeEnMots(c.soldeCentimes)} au 31/12/${p.annee}. Dites dans le motif, ou dans la précision d’une source, `
                   + 'ce qui justifie le nouveau solde — la ligne du tableau, par exemple.'}
               </p>
             )}
             {c.reprise.empreintesQuiNeTiennentPlus > 0 && (
               <p className="fiche-mouvement-alerte">
                 {`${c.reprise.empreintesQuiNeTiennentPlus} des sources citées ne porte${c.reprise.empreintesQuiNeTiennentPlus > 1 ? 'nt' : ''} `
-                  + 'plus l’empreinte de leur citation : relis-les avant de les citer de nouveau.'}
+                  + 'plus l’empreinte de leur citation : relisez-les avant de les citer de nouveau.'}
               </p>
             )}
             {p.peutDecider && (
@@ -237,7 +237,7 @@ export default function FicheSolde(p: PropsFicheSolde) {
               </div>
             )}
             {p.peutDecider && (
-              <p className="fiche-mouvement-note">Elle remplit la décision ci-dessous, sans rien écrire : tu la relis, puis tu décides.</p>
+              <p className="fiche-mouvement-note">Elle remplit la décision ci-dessous, sans rien écrire : vous la relisez, puis vous décidez.</p>
             )}
           </section>
         )}
@@ -427,7 +427,7 @@ function DecisionDeLHistorique({ decision: d, courante, preuves, pieces, documen
         {apresLaValidation(d, valideLe) && <span className="badge badge-neutral">après la validation</span>}
       </div>
       <div>
-        {`Le ${formatDate(d.cree_le)}, ${utilisateur !== null && d.auteur === utilisateur ? 'par toi' : `par un autre compte du cabinet (${d.auteur.slice(0, 8)})`}, `
+        {`Le ${formatDate(d.cree_le)}, ${utilisateur !== null && d.auteur === utilisateur ? 'par vous' : `par un autre compte du cabinet (${d.auteur.slice(0, 8)})`}, `
           + `pour ${unSolde(Math.round(d.solde * 100))}.`}
       </div>
       {d.motif && <div>{`Motif : ${d.motif}`}</div>}

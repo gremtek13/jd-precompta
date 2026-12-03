@@ -46,7 +46,7 @@ export function refusVirementPersonnel(ligne: MouvementBancaire): string | null 
   const paieUneDeclaration = refusPaieUneDeclarationTva(ligne)
   if (paieUneDeclaration) return paieUneDeclaration
   if (ligne.piece_id || ligne.cotisation_id || ligne.categorie_id || ligne.emprunt_id || ligne.ventilee) {
-    return 'Ce mouvement est rapproché d’une pièce, d’une cotisation ou d’un emprunt, affecté à une catégorie ou ventilé sur plusieurs comptes : annule d’abord ce classement.'
+    return 'Ce mouvement est rapproché d’une pièce, d’une cotisation ou d’un emprunt, affecté à une catégorie ou ventilé sur plusieurs comptes : annulez d’abord ce classement.'
   }
   if (ligne.montant === 0) return 'Un mouvement de zéro euro n’a rien à écrire.'
   return null

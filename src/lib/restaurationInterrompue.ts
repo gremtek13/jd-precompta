@@ -55,7 +55,7 @@ export function nomDuDossierPartiel(partiel: DossierPartiel): string {
 /** Ce que l'écran dit sous l'erreur, avant d'offrir le retrait. */
 export function avisDuDossierPartiel(partiel: DossierPartiel): string {
   return `La restauration s'est arrêtée après avoir créé le dossier « ${nomDuDossierPartiel(partiel)} » : il est en base, ` +
-    'à moitié restauré, et un nouvel essai serait refusé tant qu\'il y reste. Rien ne le retire sans ton accord.'
+    'à moitié restauré, et un nouvel essai serait refusé tant qu\'il y reste. Rien ne le retire sans votre accord.'
 }
 
 /** La confirmation du retrait : elle NOMME le dossier et dit ce qui part, et ce qui reste. */

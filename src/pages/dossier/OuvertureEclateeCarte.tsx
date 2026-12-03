@@ -90,7 +90,7 @@ export default function OuvertureEclateeCarte({ dossierId, annee, carte, relectu
         <p className="error-text" style={{ marginBottom: 0 }}>
           Les comptes bancaires, le relevé ou le brouillon n’ont pas pu être lus en entier ({carte.motif}). L’écriture de
           l’ouverture ne s’écrit ni ne se retire d’ici : un état calculé sur une lecture partielle ferait écrire ce qui est
-          faux. Recharge la page.
+          faux. Rechargez la page.
         </p>
       ) : (
         <>

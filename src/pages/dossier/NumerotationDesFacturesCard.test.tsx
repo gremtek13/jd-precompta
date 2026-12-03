@@ -128,7 +128,7 @@ describe('ce que la carte dit', () => {
 
   it('« toutes » les années : rien à lire, rien à écrire', async () => {
     monter('toutes')
-    expect(await screen.findByText(/Choisis un exercice/)).toBeTruthy()
+    expect(await screen.findByText(/Choisissez un exercice/)).toBeTruthy()
     expect(appels.lire).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'Poser le modèle' })).toBeNull()
   })

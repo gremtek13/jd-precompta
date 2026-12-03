@@ -140,7 +140,7 @@ export function phraseDuDoublon(autres: readonly PiecePourDoublon[], assujettiTv
   const noms = autres.map((a) => nommerLaPiece(a, montantRetenu(a, assujettiTva) ?? 0))
   const tete = autres.length === 1 ? 'Doublon probable de ' : 'Doublon probable de ces pièces : '
   return `${tete}${noms.join(', ')} — même montant, même fournisseur (ou un fournisseur non lu), à sept jours au plus. `
-    + 'Si c’est le même achat, supprime la pièce en trop : comptée deux fois, la charge l’est aussi dans la 2035. Deux achats '
+    + 'Si c’est le même achat, supprimez la pièce en trop : comptée deux fois, la charge l’est aussi dans la 2035. Deux achats '
     + 'identiques restent tous deux ; rapprocher chacun de son débit fait taire le signal.'
 }
 

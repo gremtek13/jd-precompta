@@ -534,8 +534,8 @@ describe('confirmationPaiementPersonnel — nomme ce qui s’écrit', () => {
 
   it('la raison d’une écriture à reprendre ne conseille pas un retrait que la base n’offre pas encore', () => {
     expect(RAISON_ECRITURE_A_REPRENDRE).toBe(RETRAIT_EXPORTE
-      ? "Son écriture manque ou ne suit plus l'échéance : retire le paiement, puis déclare-le de nouveau."
-      : "Son écriture manque ou ne suit plus l'échéance : retire l'échéance, qui emporte son paiement, puis saisis-la et déclare son paiement de nouveau.")
+      ? "Son écriture manque ou ne suit plus l'échéance : retirez le paiement, puis déclarez-le de nouveau."
+      : "Son écriture manque ou ne suit plus l'échéance : retirez l'échéance, qui emporte son paiement, puis saisissez-la et déclarez son paiement de nouveau.")
   })
 
   it('un remboursement se dit remboursement, au crédit du 646000', () => {
@@ -686,7 +686,7 @@ describe('le retrait d’un paiement depuis le compte personnel', () => {
 
 // LES DEUX COLONNES SONT OBLIGATOIRES DANS types.ts, nullables — un type décrit la table (CLAUDE.md). Facultatives, une
 // fabrique les oubliait sans que rien le dise, et un appel de `refusRapprochementCotisation` sans la date du paiement
-// personnel sautait son refus en silence. Ce garde vit au COMPILATEUR (`tsc -b` type-vérifie les tests) : redevenues
+// personnel sautait son refus en silence. Ce garde vit au COMPILATEUR (`tsc -b` type-vérifiez les tests) : redevenues
 // facultatives, les deux directives ci-dessous n'auraient plus d'erreur à attendre, et le build tomberait (TS2578).
 describe('les colonnes du paiement personnel sont obligatoires dans types.ts', () => {
   it('une échéance ou une écriture construite sans elles ne compile pas', () => {

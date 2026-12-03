@@ -268,7 +268,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
         motif={lectureIncomplete}
         consequence={
           'Les points ci-dessous portent donc sur une partie du dossier : leur SILENCE ne prouve ' +
-          'plus rien. Recharge la page avant de t’y fier.'
+          'plus rien. Rechargez la page avant de vous y fier.'
         }
       />
       <BandeauLecturePartielle
@@ -280,7 +280,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
           'plutôt qu’un solde faux — et un rouge faux. Et les points qui en dépendent se taisent : les ' +
           'dotations aux amortissements, les forfaits kilométriques, et l’écriture de la facture d’un bien — ' +
           'c’est l’ouverture qui dit ce qui est déjà dans la balance reprise. Et l’ouverture de l’exercice, confrontée à la ' +
-          'clôture du précédent, ne se juge pas sur une reprise lue à moitié. Recharge la page.'
+          'clôture du précédent, ne se juge pas sur une reprise lue à moitié. Rechargez la page.'
         }
       />
       <BandeauLecturePartielle
@@ -289,7 +289,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
         motif={soldesReportesIncomplets}
         consequence={
           'Le point « l’ouverture de l’exercice ne reprend pas la clôture du précédent » se tait donc — son silence ne prouve ' +
-          'rien : l’ouverture d’un exercice se lit dans ces soldes. Recharge la page avant de t’y fier.'
+          'rien : l’ouverture d’un exercice se lit dans ces soldes. Rechargez la page avant de vous y fier.'
         }
       />
       <BandeauLecturePartielle
@@ -298,7 +298,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
         consequence={
           'Les points « mouvements réservés à des encaissements de factures » et « encaissements sans mouvement du relevé » ' +
           'se taisent donc — leur silence ne prouve rien —, et les lignes non rapprochées comptent peut-être des mouvements ' +
-          'réservés. Recharge la page avant de t’y fier.'
+          'réservés. Rechargez la page avant de vous y fier.'
         }
       />
       {/* LA CAISSE (ligne 26.6, étape C3b) : ses opérations, ou une lecture dont ses points dépendent, lues en partie — ses
@@ -316,7 +316,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
               'pièce par ses paiements — en attente de rapprochement, payée en partie, montant introuvable, à régénérer pour une ' +
               'pièce payée en espèces — se taisent aussi. '
             : '') +
-          'Recharge la page avant de t’y fier.'
+          'Rechargez la page avant de vous y fier.'
         }
       />
       {/* LES PAIEMENTS DE L'ASSURANCE MALADIE (NOE6) lus en partie ou refusés : leurs cinq points se taisent, et cela se dit ICI,

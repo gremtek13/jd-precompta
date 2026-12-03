@@ -128,7 +128,7 @@ export default function ComptesDeTiersCard({
         <p style={{ marginBottom: 0 }}>
           Le lettrage se déduit du rapprochement bancaire : la facture et ses règlements portent le même code dans le
           FEC (EcritureLet). Ce qui se solde entre pièces sans mouvement — une facture et son avoir — se lettre à la
-          main : coche les pièces d’un même tiers qui se soldent ensemble, puis « Lettrer ensemble ». Aucune écriture
+          main : cochez les pièces d’un même tiers qui se soldent ensemble, puis « Lettrer ensemble ». Aucune écriture
           n’est modifiée, et un lettrage fait à la main se défait. La vue lit tout le brouillon d’écritures, exercices précédents et
           à-nouveaux compris : une pièce dont l’écriture n’est pas encore générée n’y est pas. La balance d’un
           exercice, au-dessus, compte ses propres écritures et son ouverture — la balance reprise, ou les soldes
@@ -144,7 +144,7 @@ export default function ComptesDeTiersCard({
         <p className="error-text" style={{ margin: 0 }}>
           Les écritures du brouillon, les à-nouveaux, les factures des ventes facturées ou les lettrages faits à la main n’ont pas pu être lus en entier
           ({lectureIncomplete}). Les comptes de tiers ne peuvent pas être dits : une facture réglée ou lettrée paraîtrait
-          ouverte, ou un tiers soldé alors qu’il doit encore. Recharge la page.
+          ouverte, ou un tiers soldé alors qu’il doit encore. Rechargez la page.
         </p>
       ) : (
         <>
@@ -152,7 +152,7 @@ export default function ComptesDeTiersCard({
             <p className="error-text" style={{ fontSize: '0.85rem', marginTop: 0 }}>
               {`${anterieuresALOuverture} écriture${anterieuresALOuverture > 1 ? 's' : ''} sur un compte de tiers `
                 + `précède${anterieuresALOuverture > 1 ? 'nt' : ''} l’ouverture du ${formatDate(ouverture)} : leur effet `
-                + 'est déjà dans les soldes repris, et cette vue le compte une seconde fois. Retire-les ou redate-les '
+                + 'est déjà dans les soldes repris, et cette vue le compte une seconde fois. Retirez-les ou redatez-les '
                 + 'depuis l’onglet Écritures.'}
             </p>
           )}
@@ -162,7 +162,7 @@ export default function ComptesDeTiersCard({
               <h4 style={{ margin: '0 0 6px' }}>Lettrages proposés</h4>
               <p className="muted" style={{ marginTop: 0, fontSize: '0.82rem' }}>
                 Des pièces d’un même tiers qui se soldent entre elles, sans mouvement bancaire. Rien n’est lettré sans
-                ton clic.
+                votre clic.
               </p>
               <ul style={{ margin: 0, paddingLeft: 18 }}>
                 {lettrage.propositions.map((p) => (
@@ -319,7 +319,7 @@ function BarreDeLettrage({ compte, pieces, cochees, lettrage, onLettrer }: {
         Lettrer ensemble
       </button>
       {cochees.length < 2
-        ? <span className="muted" style={{ fontSize: '0.82rem' }}>Coche au moins une autre pièce du même tiers.</span>
+        ? <span className="muted" style={{ fontSize: '0.82rem' }}>Cochez au moins une autre pièce du même tiers.</span>
         : refus && <span className="error-text" style={{ fontSize: '0.82rem' }}>{refus}</span>}
     </div>
   )
@@ -354,7 +354,7 @@ function LettragesFaitsALaMain({ etats, nomDe, occupe, onDefaire }: {
                 <span className="error-text" style={{ display: 'block', fontSize: '0.85rem' }}>
                   {MOTIFS_LETTRAGE_MANUEL[e.motif]}
                   {e.motif === 'ne_se_solde_plus' && ` Il reste ${formatMoney(e.reste)} sur le compte.`}
-                  {' Ce lettrage n’est pas porté au FEC : défais-le, ou rends-lui ses pièces.'}
+                  {' Ce lettrage n’est pas porté au FEC : défaites-le, ou rendez-lui ses pièces.'}
                 </span>
               )}
             <button type="button" className="btn btn-outline btn-sm" style={{ marginTop: 4 }} disabled={occupe} onClick={() => onDefaire(e)}>

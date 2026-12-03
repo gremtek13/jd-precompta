@@ -168,7 +168,7 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
       <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-import-dossier" style={{ width: 'min(640px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
         <h2 id="fenetre-import-dossier" style={{ marginTop: 0 }}>Importer un dossier complet</h2>
         <p className="muted" style={{ marginTop: -8, marginBottom: 4 }}>
-          Sélectionne le dossier de fichiers racine sur ton ordinateur — chaque sous-dossier devient
+          Sélectionnez le dossier de fichiers racine sur votre ordinateur — chaque sous-dossier devient
           un sous-dossier ici, chaque fichier est trié et extrait automatiquement.
         </p>
         <details className="muted" style={{ marginBottom: 14 }}>

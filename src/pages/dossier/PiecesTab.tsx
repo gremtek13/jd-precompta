@@ -1106,7 +1106,7 @@ export default function PiecesTab({
         motif={ventesEmises?.motif ?? null}
         consequence={
           'Les ventes revenues de la plateforme ne sont donc pas reconnues : aucune pièce n’est marquée comme la facture ' +
-          'émise qu’elle porte, ni comme une vente comptée deux fois. La Checklist se tait aussi. Recharge la page.'
+          'émise qu’elle porte, ni comme une vente comptée deux fois. La Checklist se tait aussi. Rechargez la page.'
         }
       />
       <BandeauLecturePartielle
@@ -1114,7 +1114,7 @@ export default function PiecesTab({
         motif={commentairesIncomplets}
         consequence={
           'Une pièce peut donc porter une précision sans qu’elle apparaisse sur sa ligne — et c’est ' +
-          'l’appel au client que ces précisions existent pour éviter. Vérifie dans la fiche avant ' +
+          'l’appel au client que ces précisions existent pour éviter. Vérifiez dans la fiche avant ' +
           'de catégoriser.'
         }
       />
@@ -1158,7 +1158,7 @@ export default function PiecesTab({
         motif={referencesIncompletes}
         consequence={
           'Une pièce peut donc paraître sans catégorie, sans sous-dossier ou non rapprochée alors ' +
-          'qu’elle l’est, et une règle déjà arbitrée cesse de proposer sa catégorie. Recharge la ' +
+          'qu’elle l’est, et une règle déjà arbitrée cesse de proposer sa catégorie. Rechargez la ' +
           'page avant d’arbitrer.'
         }
       />
@@ -1242,7 +1242,7 @@ export default function PiecesTab({
               className="btn btn-outline btn-sm"
               disabled={reextraction !== null}
               onClick={relirePiecesIncompletes}
-              title="Relance la lecture automatique : retrouve la date quand elle manque, et archive le texte lu sur le document pour l'afficher ici. Montants, tiers et statut ne sont jamais modifiés, et une date déjà saisie n'est jamais remplacée."
+              title="Relancez la lecture automatique : retrouvez la date quand elle manque, et archive le texte lu sur le document pour l'afficher ici. Montants, tiers et statut ne sont jamais modifiés, et une date déjà saisie n'est jamais remplacée."
             >
               {reextraction
                 ? `Lecture… ${reextraction.fait}/${reextraction.total}${reextraction.nomFichier ? ` — ${reextraction.nomFichier}` : ''}`
@@ -1282,7 +1282,7 @@ export default function PiecesTab({
             Adresse de réception
           </button>
           </>)}
-          <button className="btn btn-outline btn-sm" onClick={() => setImportDossierOuvert(true)} title="Pour importer une arborescence de dossiers depuis ton ordinateur, avec sous-dossiers automatiques">
+          <button className="btn btn-outline btn-sm" onClick={() => setImportDossierOuvert(true)} title="Pour importer une arborescence de dossiers depuis votre ordinateur, avec sous-dossiers automatiques">
             📁 Importer un dossier complet
           </button>
           <button className="btn btn-primary btn-sm" onClick={() => setAjoutOuvert(true)}>+ Ajouter des documents</button>

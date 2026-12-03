@@ -82,8 +82,8 @@ export default function RevueAnalytiqueSection(p: PropsRevueAnalytique) {
     <section className="card" style={{ marginTop: 20 }} aria-label="Revue analytique">
       <h3 style={{ marginTop: 0 }}>{`Revue analytique de ${p.annee}`}</h3>
       <p className="muted">
-        L’application calcule la variation de chaque ligne face à l’exercice précédent ; c’est à toi de l’expliquer. Elle ne dit
-        d’aucune variation qu’elle est normale. Le seuil de signification est ton jugement : elle n’en propose aucun.
+        L’application calcule la variation de chaque ligne face à l’exercice précédent ; c’est à vous de l’expliquer. Elle ne dit
+        d’aucune variation qu’elle est normale. Le seuil de signification est votre jugement : elle n’en propose aucun.
       </p>
 
       {p.motifs.map((m) => (
@@ -92,7 +92,7 @@ export default function RevueAnalytiqueSection(p: PropsRevueAnalytique) {
           quoi={m.quoi}
           accord={m.accord}
           motif={m.motif}
-          consequence="La revue analytique ne dit rien d’une lecture incomplète — ni tableau, ni état, ni seuil —, et n’offre ni seuil ni explication. Recharge la page."
+          consequence="La revue analytique ne dit rien d’une lecture incomplète — ni tableau, ni état, ni seuil —, et n’offre ni seuil ni explication. Rechargez la page."
         />
       ))}
       {p.motifs.length === 0 && revue.lectureIncomplete !== null && (

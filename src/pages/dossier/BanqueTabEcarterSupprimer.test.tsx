@@ -260,7 +260,7 @@ describe('« Écarter cette proposition » : offert sur la pièce proposée par 
     expect(texte).toContain('Écarter la pièce « Atelier fictif », proposée par le client, pour ce mouvement ?')
     expect(texte).toContain('le client verra ensuite ce mouvement « Sans justificatif » (il le voit aujourd’hui « Justificatif envoyé »)')
     expect(texte).toContain('La pièce reste dans ses pièces')
-    expect(texte).toContain('écris-lui dans le fil')
+    expect(texte).toContain('écrivez-lui dans le fil')
   })
 
   it('une confirmation refusée n’écrit rien', async () => {

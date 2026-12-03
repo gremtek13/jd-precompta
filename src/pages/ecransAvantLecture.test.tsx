@@ -810,7 +810,7 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
     + 'n’écrit que sur « Enregistrer les paramètres »',
   'pages/Login.tsx': 'se connecte, ou demande un lien « Mot de passe oublié », à la soumission du formulaire ; ne lit rien avant',
   'pages/NouveauMotDePasse.tsx': 'ne lit rien ; change le mot de passe à la soumission du formulaire',
-  'pages/CodeDeConnexion.tsx': 'reçoit les appareils que porte la session ; ne vérifie le code qu’à la soumission du formulaire',
+  'pages/CodeDeConnexion.tsx': 'reçoit les appareils que porte la session ; ne vérifiez le code qu’à la soumission du formulaire',
   'pages/RestaurationCard.tsx': 'lit le fichier choisi et écrit sur un clic',
   'pages/dossier/SauvegardeCard.tsx': 'lit le dossier entier sur le clic « Télécharger la sauvegarde »',
   'pages/dossier/PaquetDArchiveBouton.tsx': 'lit l’exercice validé et ses pièces sur le clic « Paquet d’archive » '
@@ -893,7 +893,7 @@ const PHRASES_FIXES: { ecran: string; texte: string; fois: number; raison: strin
   },
   {
     ecran: 'StatistiquesTab (engagement)', fois: 1, raison: 'le mode d’emploi des comptes de tiers',
-    texte: 'Le lettrage se déduit du rapprochement bancaire : la facture et ses règlements portent le même code dans le FEC (EcritureLet). Ce qui se solde entre pièces sans mouvement — une facture et son avoir — se lettre à la main : coche les pièces d’un même tiers qui se soldent ensemble, puis « Lettrer ensemble ». Aucune écriture n’est modifiée, et un lettrage fait à la main se défait. La vue lit tout le brouillon d’écritures, exercices précédents et à-nouveaux compris : une pièce dont l’écriture n’est pas encore générée n’y est pas. La balance d’un exercice, au-dessus, compte ses propres écritures et son ouverture — la balance reprise, ou les soldes reportés de l’exercice précédent, écrits à sa validation — : tant que l’exercice précédent n’est pas validé, un compte de tiers peut donc y porter un autre solde. Un montant se lit du côté du compte : ce qui reste à payer à un fournisseur, à encaisser d’un client, ce qui est dû au dirigeant ; un montant négatif dit l’inverse, un avoir à recevoir ou un trop-payé à rendre.',
+    texte: 'Le lettrage se déduit du rapprochement bancaire : la facture et ses règlements portent le même code dans le FEC (EcritureLet). Ce qui se solde entre pièces sans mouvement — une facture et son avoir — se lettre à la main : cochez les pièces d’un même tiers qui se soldent ensemble, puis « Lettrer ensemble ». Aucune écriture n’est modifiée, et un lettrage fait à la main se défait. La vue lit tout le brouillon d’écritures, exercices précédents et à-nouveaux compris : une pièce dont l’écriture n’est pas encore générée n’y est pas. La balance d’un exercice, au-dessus, compte ses propres écritures et son ouverture — la balance reprise, ou les soldes reportés de l’exercice précédent, écrits à sa validation — : tant que l’exercice précédent n’est pas validé, un compte de tiers peut donc y porter un autre solde. Un montant se lit du côté du compte : ce qui reste à payer à un fournisseur, à encaisser d’un client, ce qui est dû au dirigeant ; un montant négatif dit l’inverse, un avoir à recevoir ou un trop-payé à rendre.',
   },
 ]
 
@@ -1118,7 +1118,7 @@ describe('le dossier permanent n’offre aucun geste avant que sa lecture soit r
     expect(etat.demandes.has('dossier_permanent'), 'la lecture du dossier permanent est demandée au montage').toBe(true)
     expect(boutons().filter((b) => GESTES_DU_DOSSIER_PERMANENT.test(b))).toEqual([])
     expect(document.querySelector('section[aria-label="Dossier permanent"]')).toBeNull()
-    expect(document.body.textContent).not.toMatch(/Aucun exercice n’est encore à réviser|choisis-en un en tête du dossier/)
+    expect(document.body.textContent).not.toMatch(/Aucun exercice n’est encore à réviser|choisissez-en un en tête du dossier/)
 
     await act(async () => { libererTout('vide') })
     await laisserPasser()
@@ -1531,7 +1531,7 @@ describe('l’ouverture du dossier au compte : aucun onglet, donc aucun geste, a
     await monterSansLOuverture()
     await act(async () => { libererTout('refus'); libererRetenues() })
     await laisserPasser()
-    expect(document.body.textContent).toMatch(/L’ouverture de ce dossier à ton compte n’a pas pu être vérifiée \(lecture refusée par le faux client\)/)
+    expect(document.body.textContent).toMatch(/L’ouverture de ce dossier à votre compte n’a pas pu être vérifiée \(lecture refusée par le faux client\)/)
     expect(etat.demandes.has(ONGLET_MONTE)).toBe(false)
     expect(attendEncore(), 'le refus lève l’attente').toBe(false)
     journal.mockRestore()

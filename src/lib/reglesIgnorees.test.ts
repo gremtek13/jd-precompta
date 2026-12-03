@@ -130,7 +130,7 @@ describe('phraseDesIgnores — ce que l’alerte d’import dit des règles', ()
       mvt('d', 'PRLV CPAM PARTICIPATION', -2), mvt('e', 'PRLV EDF', -60),
     ]
     const attendu = '\n\n4 mouvements ignorés par une règle « toujours ignorer » : « cpam » 2 (dont 1 encaissement), « macsf » 2.'
-      + ' Une règle ne retient pas encore le sens du mouvement : vérifie qu’aucun encaissement ignoré n’est une recette — ignoré, il sort des recettes.'
+      + ' Une règle ne retient pas encore le sens du mouvement : vérifiez qu’aucun encaissement ignoré n’est une recette — ignoré, il sort des recettes.'
     expect(phraseDesIgnoresSelon(false, mouvements, [{ motif: 'cpam' }, { motif: 'macsf' }])).toBe(attendu)
     // Le sens lu ne change rien, baissé.
     expect(phraseDesIgnoresSelon(false, mouvements, [{ motif: 'cpam', sens: 'decaissement' }, { motif: 'macsf', sens: 'decaissement' }])).toBe(attendu)
@@ -144,7 +144,7 @@ describe('phraseDesIgnores — ce que l’alerte d’import dit des règles', ()
   it('baissé : dit la règle inopérante et ce qu’elle laisse à traiter', () => {
     expect(phraseDesIgnoresSelon(false, [mvt('a', 'PRLV SEPA URSSAF', -100), mvt('b', 'PRLV EDF', -60), mvt('c', 'VIR CPAM', 20)], [{ motif: 'prlv' }]))
       .toBe('\n\nLa règle « prlv » ne fait plus rien ignorer : son motif désigne un type d’opération, pas un tiers. '
-        + '2 mouvements qu’elle reconnaît restent à traiter ; retire-la, ou remplace-la par un mot qui nomme le tiers.')
+        + '2 mouvements qu’elle reconnaît restent à traiter ; retirez-la, ou remplacez-la par un mot qui nomme le tiers.')
     // Un mouvement qu'une règle opérante ignore n'est pas « laissé à traiter » par l'inopérante.
     expect(phraseDesIgnoresSelon(false, [mvt('a', 'PRLV SEPA URSSAF', -100)], [{ motif: 'prlv' }, { motif: 'urssaf' }]))
       .toBe('\n\n1 mouvement ignoré par une règle « toujours ignorer » : « urssaf » 1.')
@@ -162,8 +162,8 @@ describe('phraseDesIgnores — ce que l’alerte d’import dit des règles', ()
     expect(phraseDesIgnoresSelon(true, mouvements, regles)).toBe(
       '\n\n4 mouvements ignorés par une règle « toujours ignorer » : « cpam » (paiements) 1, « dupont » (les deux sens) 2 (dont 1 encaissement), '
       + '« macsf » (paiements) 1.'
-      + ' Une règle des deux sens fait ignorer aussi les encaissements : vérifie qu’aucun encaissement ignoré n’est une recette — ignoré, il sort des recettes. '
-      + 'Pour qu’elle ne vise que les paiements, recrée-la depuis un paiement, puis retire-la.')
+      + ' Une règle des deux sens fait ignorer aussi les encaissements : vérifiez qu’aucun encaissement ignoré n’est une recette — ignoré, il sort des recettes. '
+      + 'Pour qu’elle ne vise que les paiements, recrée-la depuis un paiement, puis retirez-la.')
   })
 
   it('levé : une règle des encaissements en compte sans avertir — elle est née d’un crédit', () => {
@@ -174,7 +174,7 @@ describe('phraseDesIgnores — ce que l’alerte d’import dit des règles', ()
   it('levé : la règle inopérante se nomme avec son sens, et ne compte que les mouvements de son sens', () => {
     expect(phraseDesIgnoresSelon(true, [mvt('a', 'PRLV SEPA URSSAF', -100), mvt('c', 'PRLV REMBOURSEMENT', 20)], [{ motif: 'prlv', sens: 'decaissement' }]))
       .toBe('\n\nLa règle « prlv » (paiements) ne fait plus rien ignorer : son motif désigne un type d’opération, pas un tiers. '
-        + '1 mouvement qu’elle reconnaît reste à traiter ; retire-la, ou remplace-la par un mot qui nomme le tiers.')
+        + '1 mouvement qu’elle reconnaît reste à traiter ; retirez-la, ou remplacez-la par un mot qui nomme le tiers.')
   })
 })
 

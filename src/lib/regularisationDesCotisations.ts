@@ -170,12 +170,12 @@ function lireLaPart(
   if (!MONTANT_SIGNE.test(t) || !Number.isFinite(Number(t))) return { refus: 'La part de régularisation n’est pas un montant.' }
   const part = Number(t)
   if (Math.abs(part * 100 - Math.round(part * 100)) >= 1e-6) return { refus: 'La part de régularisation n’est pas au centime.' }
-  if (centimes(part) === 0) return { refus: 'Une part de régularisation de zéro ne se dit pas : laisse le champ vide.' }
+  if (centimes(part) === 0) return { refus: 'Une part de régularisation de zéro ne se dit pas : laissez le champ vide.' }
   if (nature === null || !NATURES_A_PART.includes(nature)) {
-    return { refus: 'La part de régularisation ne se dit que d’une provisionnelle ou d’un acompte : choisis sa nature.' }
+    return { refus: 'La part de régularisation ne se dit que d’une provisionnelle ou d’un acompte : choisissez sa nature.' }
   }
   if (anneePayee === null) {
-    return { refus: 'La part de régularisation régularise l’année d’avant l’année payée : dis l’année payée.' }
+    return { refus: 'La part de régularisation régularise l’année d’avant l’année payée : dites l’année payée.' }
   }
   if (montantAppele !== null && Math.abs(centimes(part)) > Math.abs(centimes(montantAppele))) {
     return {
@@ -277,7 +277,7 @@ export function estimerLaRegularisation(e: EntreeRegularisation): Regularisation
     manques.push(
       `L’échéance du ${formatDate(c.echeance)} (${formatMoney(c.montant_appele)}) ne dit pas `
       + (c.organisme == null ? 'qui l’appelle' : c.annee_payee == null ? 'l’année qu’elle paie' : 'sa nature')
-      + ' : décris-la dans l’onglet Cotisations.',
+      + ' : décrivez-la dans l’onglet Cotisations.',
     )
   }
   const comptees = candidates.filter((c) => decrite(c) && c.nature !== 'regularisation')

@@ -269,7 +269,7 @@ export function jugerLaModification(
     if (refus) {
       return {
         refus: {
-          message: `${refus} ${majuscule(leMouvement(mouvement))}, qui la paie, ne pourrait plus s’écrire : garde des montants qu’il accepte, ou annule d’abord ce rapprochement dans l’onglet Banque.`,
+          message: `${refus} ${majuscule(leMouvement(mouvement))}, qui la paie, ne pourrait plus s’écrire : gardez des montants qu’il accepte, ou annulez d’abord ce rapprochement dans l’onglet Banque.`,
         },
       }
     }
@@ -284,7 +284,7 @@ export function jugerLaModification(
     }
     effets.push(`${majuscule(leMouvement(mouvement))}, qui la paie, reste rapproché : la 2035 la compte toujours à cette date, pour ce montant.`)
     if (centimes(Math.abs(montant)) !== centimes(Math.abs(mouvement.montant))) {
-      effets.push(`Son montant (${formatMoney(Math.abs(montant))}) ne correspond pas à ce ${natureDu(mouvement)} : vérifie qu’il la paie bien, sinon annule ce rapprochement dans l’onglet Banque.`)
+      effets.push(`Son montant (${formatMoney(Math.abs(montant))}) ne correspond pas à ce ${natureDu(mouvement)} : vérifiez qu’il la paie bien, sinon annulez ce rapprochement dans l’onglet Banque.`)
     }
     if (change) {
       const csg = csgDeLEcriture(v, ctx.mode)
@@ -361,7 +361,7 @@ export function ceQuiFigeLEcheance(c: CotisationDeclaree, ctx: ContexteDesGestes
   // son libellé : changée, elle serait « à reprendre ». Le paiement se retire d'abord, dans les deux cas.
   if (c.paiement_personnel_le) {
     return {
-      refus: `${refusDuPaiementPersonnel(c.paiement_personnel_le)} Retire d’abord ce paiement.`,
+      refus: `${refusDuPaiementPersonnel(c.paiement_personnel_le)} Retirez d’abord ce paiement.`,
       effet: `Elle est payée depuis le compte personnel, le ${formatDate(c.paiement_personnel_le)} : ses montants et sa date restent ceux de ce paiement ; sa description seule change, que son écriture ne lit pas.`,
     }
   }
@@ -466,7 +466,7 @@ export function raisonDeNePasReunir(c: CotisationDeclaree, ctx: ContexteDesGeste
   if (c.paiement_personnel_le) return refusDuPaiementPersonnel(c.paiement_personnel_le)
   const mouvement = ctx.mouvementDe(c)
   if (mouvement) {
-    return `Elle est rapprochée du ${natureDu(mouvement)} du ${formatDate(mouvement.date)} : une échéance rapprochée ne se réunit pas — porte-la à la somme avec « Modifier », puis retire l’autre.`
+    return `Elle est rapprochée du ${natureDu(mouvement)} du ${formatDate(mouvement.date)} : une échéance rapprochée ne se réunit pas — porte-la à la somme avec « Modifier », puis retirez l’autre.`
   }
   if (c.previsionnel) return 'Une échéance prévisionnelle ne se réunit pas : l’appel définitif la remplace d’abord.'
   if (montantDeLEcheance(c) === 0) return 'Une échéance de zéro euro n’a rien à réunir.'
@@ -493,7 +493,7 @@ export function refusDeLaReunion(gardee: CotisationDeclaree, retiree: Cotisation
   if (sens(gardee) !== sens(retiree)) return 'Un appel et un remboursement ne se réunissent pas.'
   for (const c of [gardee, retiree]) {
     if (![c.montant_appele, c.montant_verse, c.montant_csg_crds, c.montant_autres_impots].every((m) => m == null || auCentime(m))) {
-      return `Les montants de l’échéance du ${formatDate(c.echeance)} ne sont pas au centime : corrige-les avec « Modifier ».`
+      return `Les montants de l’échéance du ${formatDate(c.echeance)} ne sont pas au centime : corrigez-les avec « Modifier ».`
     }
   }
   if (gardee.organisme != null && retiree.organisme != null && gardee.organisme !== retiree.organisme) {
@@ -501,13 +501,13 @@ export function refusDeLaReunion(gardee: CotisationDeclaree, retiree: Cotisation
   }
   if ((gardee.montant_csg_crds == null) !== (retiree.montant_csg_crds == null)) {
     const sans = gardee.montant_csg_crds == null ? gardee : retiree
-    return `La CSG-CRDS de l’échéance du ${formatDate(sans.echeance)} n’est pas saisie : saisis-la avec « Modifier » (0 si l’organisme n’en prélève pas), puis réunis.`
+    return `La CSG-CRDS de l’échéance du ${formatDate(sans.echeance)} n’est pas saisie : saisissez-la avec « Modifier » (0 si l’organisme n’en prélève pas), puis réunis.`
   }
   // La part réunie sous la borne de la base (`cotisations_declarees_part_regularisation_bornee`) : la somme de deux parts
   // de même signe que leurs appels y reste ; un appel et un versé de signes contraires pourraient l'en faire sortir.
   const reunies = valeursReunies(gardee, retiree)
   if (reunies.part_regularisation != null && Math.abs(centimes(reunies.part_regularisation)) > Math.abs(centimes(reunies.montant_appele))) {
-    return `La part de régularisation réunie (${formatMoney(Math.abs(reunies.part_regularisation))}) dépasserait le montant appelé réuni (${formatMoney(Math.abs(reunies.montant_appele))}) : corrige les parts avec « Modifier », puis réunis.`
+    return `La part de régularisation réunie (${formatMoney(Math.abs(reunies.part_regularisation))}) dépasserait le montant appelé réuni (${formatMoney(Math.abs(reunies.montant_appele))}) : corrigez les parts avec « Modifier », puis réunis.`
   }
   return null
 }
@@ -605,5 +605,5 @@ export function reunionInacheveeDite(r: ReunionInachevee): string {
   const poids = formatMoney(Math.abs(montantDeLEcheance(r.retiree)))
   return `Réunion inachevée : l’échéance du ${formatDate(r.gardee.echeance)} porte déjà ${montantsDits(v)}, mais celle du `
     + `${formatDate(r.retiree.echeance)} (${montantsDits(r.retiree)}) n’a pas pu être retirée : ${r.raison}. `
-    + `Tant qu’elle reste, ses ${poids} comptent deux fois. Retire l’échéance du ${formatDate(r.retiree.echeance)} pour finir.`
+    + `Tant qu’elle reste, ses ${poids} comptent deux fois. Retirez l’échéance du ${formatDate(r.retiree.echeance)} pour finir.`
 }

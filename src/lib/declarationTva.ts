@@ -350,7 +350,7 @@ export interface RecetteDuReleveEcartee {
 }
 
 export const LIBELLE_MOTIF_RELEVE: Record<MotifReleveEcarte, string> = {
-  sans_taux: "recette du relevé sans taux de TVA, affectée avant que le dossier devienne assujetti : réaffecte-la en choisissant son taux",
+  sans_taux: "recette du relevé sans taux de TVA, affectée avant que le dossier devienne assujetti : réaffectez-la en choisissant son taux",
   sur_debits: "sur option pour les débits, la TVA est due à la date de la facture, que le relevé ne donne pas",
 }
 
@@ -370,7 +370,7 @@ export interface RecetteDeCaisseEcartee {
 // Les motifs d'une recette du relevé, dits pour la caisse : son taux manque (saisie avant que le dossier devienne
 // assujetti — la base ne lui en a pas demandé), ou l'option pour les débits, que la CA3 du relevé écarte de même.
 export const LIBELLE_MOTIF_CAISSE: Record<MotifReleveEcarte, string> = {
-  sans_taux: 'recette de caisse sans taux de TVA, saisie avant que le dossier devienne assujetti : retire-la et saisis-la de nouveau avec son taux',
+  sans_taux: 'recette de caisse sans taux de TVA, saisie avant que le dossier devienne assujetti : retirez-la et saisissez-la de nouveau avec son taux',
   sur_debits: 'sur option pour les débits, la CA3 de l’application n’exige pas une recette sans facture à sa date d’encaissement : à reporter à la main',
 }
 

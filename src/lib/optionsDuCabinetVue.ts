@@ -68,7 +68,7 @@ export function optionsDesCabinets(
 
 /** Ce que l'écran dit d'un cabinet neuf (aucune ligne). */
 export const CABINET_NEUF =
-  'Aucune option n’est enregistrée pour ce cabinet : seul le socle (la précomptabilité) lui est ouvert. Coche les modules de son offre.'
+  'Aucune option n’est enregistrée pour ce cabinet : seul le socle (la précomptabilité) lui est ouvert. Cochez les modules de son offre.'
 
 // ── Les dossiers qui retiennent une extinction ─────────────────────────────────────────────────────────────────────────
 
@@ -183,7 +183,7 @@ export const RIEN_N_EST_SUPPRIME =
  * lignes, encaissements, déclarations, transmissions et statuts —, et la base ne refuse pas sur eux.
  */
 export const ENCAISSEMENTS_A_DECLARER =
-  'Avant de fermer, vérifie qu’aucun encaissement des dossiers de ce cabinet ne reste à déclarer sur une plateforme : '
+  'Avant de fermer, vérifiez qu’aucun encaissement des dossiers de ce cabinet ne reste à déclarer sur une plateforme : '
   + 'cet écran ne les compte pas, et la fermeture ne les retient pas.'
 
 /** Ce que la base juge seule, avant de fermer les paiements de l'assurance maladie, quand l'écran n'a pas lu les associations. */

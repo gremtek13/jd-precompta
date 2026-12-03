@@ -260,7 +260,7 @@ export function confirmationDeLaPublication(contenu: ContenuDeLaSituation, rempl
         : 'Sans la comparaison à l’exercice précédent.',
       remplace
         ? 'Elle remplace celle publiée à cette date, que le client ne lira plus ; l’historique reste.'
-        : 'Elle se fige : pour la changer, tu la remplaces ou la retires ; l’historique reste.',
+        : 'Elle se fige : pour la changer, vous la remplacez ou la retirez ; l’historique reste.',
     ],
     bouton: remplace ? 'Remplacer' : 'Publier',
   }

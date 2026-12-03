@@ -23,8 +23,8 @@ function mouvement(o: Partial<MouvementBancaire> = {}): MouvementBancaire {
   }
 }
 
-const PAIEMENT = 'Ce mouvement paie une déclaration de TVA : annule d’abord ce rapprochement.'
-const REMBOURSEMENT = 'Ce mouvement est le remboursement d’un crédit de TVA : annule d’abord ce rapprochement.'
+const PAIEMENT = 'Ce mouvement paie une déclaration de TVA : annulez d’abord ce rapprochement.'
+const REMBOURSEMENT = 'Ce mouvement est le remboursement d’un crédit de TVA : annulez d’abord ce rapprochement.'
 
 describe('refusPaieUneDeclarationTva — un mouvement rapproché d’une déclaration de TVA ne se classe pas autrement', () => {
   it('nomme le paiement d’un prélèvement et le remboursement d’un encaissement, et se tait sans déclaration', () => {

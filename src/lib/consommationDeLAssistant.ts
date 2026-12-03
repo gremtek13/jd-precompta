@@ -34,7 +34,7 @@ export const BORNE_DES_TOKENS_DE_SORTIE = 1_000_000
 /** Ce que l'assistant dit quand la fonction n'a pas pu noter la consommation de la réponse qu'elle rend (`consommation_non_notee`). */
 export const AVERTISSEMENT_CONSOMMATION_NON_NOTEE =
   'La consommation de cette réponse n’a pas pu être notée par le serveur : le plafond d’usage du cabinet ne la compte pas. '
-  + 'Si cela se répète, préviens l’administrateur de la plateforme (Comptes master).'
+  + 'Si cela se répète, prévenez l’administrateur de la plateforme (Comptes master).'
 
 /** Une ligne rendue par `consommation_de_l_assistant(p_depuis)`. PostgREST rend un `bigint` en nombre JSON ; une chaîne se relit. */
 export interface LigneConsommation {

@@ -103,7 +103,7 @@ const MARQUES_UTF16: readonly { encodage: 'utf-16le' | 'utf-16be'; nom: string; 
   { encodage: 'utf-16be', nom: 'UTF-16 (gros-boutiste)', octets: [0xfe, 0xff] },
 ]
 
-const REENREGISTRER = 'Exporte de nouveau le relevé depuis la banque, ou enregistre-le en « CSV UTF-8 » ou en « CSV (séparateur : '
+const REENREGISTRER = 'Exportez de nouveau le relevé depuis la banque, ou enregistrez-le en « CSV UTF-8 » ou en « CSV (séparateur : '
   + 'point-virgule) ».'
 
 export function decoderReleve(octets: Uint8Array): { texte: string; encodage: EncodageDuReleve; refus?: string } {
@@ -196,7 +196,7 @@ function phraseLigne(date: string, libelle: string): string {
 function refusDUnLibelleDeSolde(date: string, libelle: string): string | null {
   if (natureDuLibelle(libelle) !== 'solde') return null
   return `L’opération du ${phraseLigne(date, libelle)} a le libellé d’une ligne de solde : l’import la prendrait pour un solde `
-    + 'et ne l’importerait pas. Importe ce relevé en CSV, où chaque ligne de ce genre se tranche avant l’import.'
+    + 'et ne l’importerait pas. Importez ce relevé en CSV, où chaque ligne de ce genre se tranche avant l’import.'
 }
 
 // ── L'OFX ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -282,7 +282,7 @@ function lireOfx(texte: string, format: FormatOfxQif): LectureOfxQif {
 
   if (comptes.length === 0) return { format, refus: 'Le fichier ne porte le relevé d’aucun compte bancaire (aucun STMTRS).' }
   if (comptes.length > 1) {
-    return { format, refus: `Le fichier porte les relevés de ${comptes.length} comptes : exporte un compte à la fois, pour que chaque `
+    return { format, refus: `Le fichier porte les relevés de ${comptes.length} comptes : exportez un compte à la fois, pour que chaque `
       + 'relevé entre dans son dossier et que ses soldes se confrontent.' }
   }
   const [seul] = comptes
@@ -385,7 +385,7 @@ function lireQif(texte: string): LectureOfxQif {
 
   if (types.length === 0) return { format, refus: 'Le fichier ne dit pas son type (!Type:Bank) : il ne se lit pas.' }
   if (types.length > 1 || comptesDeclares > 1) {
-    return { format, refus: 'Le fichier porte plusieurs comptes ou plusieurs listes : exporte un compte à la fois.' }
+    return { format, refus: 'Le fichier porte plusieurs comptes ou plusieurs listes : exportez un compte à la fois.' }
   }
   const type = types[0]
   if (type.toLowerCase() !== 'bank') {
@@ -400,16 +400,16 @@ function lireQif(texte: string): LectureOfxQif {
   const incertaine = dates.find((d): d is { incertaine: string } => 'incertaine' in d)
   if (incertaine) {
     return { format, refus: `La date « ${incertaine.incertaine} » ne dit pas son année sur quatre chiffres : l’ordre du jour et du `
-      + 'mois, et le siècle, se devineraient. Exporte le relevé avec des dates JJ/MM/AAAA, ou en OFX.' }
+      + 'mois, et le siècle, se devineraient. Exportez le relevé avec des dates JJ/MM/AAAA, ou en OFX.' }
   }
   const deuxNombres = dates.filter((d): d is { a: number; b: number; annee: string } => 'a' in d)
   if (deuxNombres.some((d) => d.b > 12)) {
     return { format, refus: 'Les dates du fichier sont écrites mois/jour (à l’américaine) : l’import ne les retourne pas. '
-      + 'Exporte le relevé avec des dates JJ/MM/AAAA, ou en OFX.' }
+      + 'Exportez le relevé avec des dates JJ/MM/AAAA, ou en OFX.' }
   }
   if (deuxNombres.length > 0 && !deuxNombres.some((d) => d.a > 12)) {
     return { format, refus: 'Aucune date du fichier ne prouve l’ordre du jour et du mois (tous deux de 1 à 12) : il se devinerait. '
-      + 'Importe ce relevé en OFX ou en CSV.' }
+      + 'Importez ce relevé en OFX ou en CSV.' }
   }
 
   const lignes: string[][] = []
@@ -457,5 +457,5 @@ export function phraseDesSensDouteux(liste: readonly SensDouteux[]): string | nu
   const noms = liste.map((s) => `${formatDate(s.date)} « ${s.libelle} » (${s.type}, ${formatMoney(s.montant)})`)
   return `${liste.length === 1 ? 'Une opération a' : `${liste.length} opérations ont`} un montant dont le signe contredit le type `
     + `donné par la banque : ${noms.join(' ; ')}. Elle${liste.length === 1 ? ' entre' : 's entrent'} avec le signe du montant, `
-    + 'jamais retourné : vérifie-les sur le relevé de la banque avant d’importer.'
+    + 'jamais retourné : vérifiez-les sur le relevé de la banque avant d’importer.'
 }

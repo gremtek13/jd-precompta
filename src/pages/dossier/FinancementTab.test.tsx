@@ -1076,7 +1076,7 @@ describe('FinancementTab — les emprunts et le relevé', () => {
     const confirmation = vi.spyOn(window, 'confirm').mockImplementation(() => true)
     const ligne = await ligneDeLEmprunt()
     await act(async () => { within(ligne).getByRole('button', { name: 'Supprimer' }).click() })
-    expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/« Prêt matériel » a 2 mouvements du relevé rapprochés.*annule d’abord ces rapprochements dans Banque/))
+    expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/« Prêt matériel » a 2 mouvements du relevé rapprochés.*annulez d’abord ces rapprochements dans Banque/))
     expect(confirmation).not.toHaveBeenCalled()
     expect(faux.suppressions).toEqual([])
   })

@@ -269,9 +269,9 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
   )
   const nomDesPieces = useMemo(() => new Map(pieces.map((p) => [p.id, p.nom_fichier])), [pieces])
   const lettrageSuspendu = dateArrete !== aujourdHui
-    ? 'Le lettrage à la main se fait sur la vue arrêtée à aujourd’hui : choisis l’exercice en cours, ou toutes les années, en tête du dossier.'
+    ? 'Le lettrage à la main se fait sur la vue arrêtée à aujourd’hui : choisissez l’exercice en cours, ou toutes les années, en tête du dossier.'
     : lecturePiecesIncomplete
-      ? `Les pièces n’ont pas pu être lues en entier (${lecturePiecesIncomplete}) : le tiers d’une pièce non lue n’est pas connu, et le lettrage à la main attend une lecture complète. Recharge la page.`
+      ? `Les pièces n’ont pas pu être lues en entier (${lecturePiecesIncomplete}) : le tiers d’une pièce non lue n’est pas connu, et le lettrage à la main attend une lecture complète. Rechargez la page.`
       : null
 
   async function lettrer(compte: string, pieceIds: string[]): Promise<boolean> {
@@ -456,7 +456,7 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
           {`${anterieuresALOuverture} écriture${anterieuresALOuverture > 1 ? 's' : ''} du brouillon `
             + `précède${anterieuresALOuverture > 1 ? 'nt' : ''} l’ouverture du ${formatDate(ouverture)} : `
             + 'leur effet est déjà dans les soldes repris, et cette vue toutes années confondues le compte '
-            + 'une seconde fois sur les comptes de bilan. Choisis un exercice pour lire une balance juste.'}
+            + 'une seconde fois sur les comptes de bilan. Choisissez un exercice pour lire une balance juste.'}
         </p>
       )}
 

@@ -166,7 +166,7 @@ describe('BalanceCard — la reprise propose le plan (drapeau levé)', () => {
     await act(async () => { relacher() })
     expect(await screen.findByText('2. Ouvrir le dossier avec ces soldes, sur ce plan')).toBeTruthy()
     expect(screen.getByText(/Plan réglé et relu : un compte change\./)).toBeTruthy()
-    expect(screen.getByText(/Le plan du dossier tient ce que tu retiens de la balance/)).toBeTruthy()
+    expect(screen.getByText(/Le plan du dossier tient ce que vous retenez de la balance/)).toBeTruthy()
     // La page reçoit le plan relu, pour ce dossier.
     expect(plansRelus).toHaveLength(1)
     expect(plansRelus[0][0]).toBe('dossier-de-test')

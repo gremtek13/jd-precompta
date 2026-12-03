@@ -151,7 +151,7 @@ describe('une pièce citée par une écriture libre (ELQ8Q1-Q1)', () => {
     const lues = await lireCitationsDeLaRevision('d1')
     expect(refusDeSuppressionDUnePiece('p-1', lues, libres)).toBe(`${refusDeSuppression({ pieceId: 'p-1' }, lues)} `
       + 'Cette pièce est citée par l’écriture libre EL2026-0003 : elle ne se supprime plus, sauf avec son dossier. '
-      + 'Pour la supprimer, retire d’abord la citation de l’écriture, dans l’onglet Écritures.')
+      + 'Pour la supprimer, retirez d’abord la citation de l’écriture, dans l’onglet Écritures.')
     expect(quiCiteLaPiece('p-1', lues, libres)).toBe('dossier-permanent')
     expect(quiCitentLaPiece('p-1', lues, libres)).toEqual(['dossier-permanent', 'ecriture-libre'])
     expect(quiCitentLaPiece('p-9', lues, libres)).toEqual([])

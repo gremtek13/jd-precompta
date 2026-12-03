@@ -127,7 +127,7 @@ export default function CabinetBrandingPage() {
     // Seconde ceinture : le bouton est déjà grisé (voir `erreurChargement`).
     if (erreurChargement) return
     if (!estCouleurHexValide(couleur)) {
-      setError('Couleur invalide — choisis-en une avec le sélecteur ci-dessus.')
+      setError('Couleur invalide — choisissez-en une avec le sélecteur ci-dessus.')
       return
     }
     // Posé avant le `try` : dedans, le `return` du deuxième envoi sortirait par le `finally` et relâcherait le verrou du
@@ -270,7 +270,7 @@ export default function CabinetBrandingPage() {
             <p className="error-text">
               {erreurChargement} La charte affichée ci-dessus est donc celle par défaut et non celle
               du cabinet : enregistrer maintenant remplacerait ses couleurs et ferait perdre son
-              logo. Recharge la page avant de modifier quoi que ce soit.
+              logo. Rechargez la page avant de modifier quoi que ce soit.
             </p>
           )}
           {error && <p className="error-text">{error}</p>}

@@ -155,7 +155,7 @@ describe('EquipePage — ce que l’écran dit d’un membre ajouté', () => {
     faux.reponse = { ok: true, compte: 'cree' }
     const { bouton } = await ouvrirLeFormulaire()
     await act(async () => { bouton.click() })
-    expect(avis()).toEqual(["nouvelle@cabinet-fictif.fr a rejoint l'équipe : communique-lui le mot de passe que tu as saisi."])
+    expect(avis()).toEqual(["nouvelle@cabinet-fictif.fr a rejoint l'équipe : communiquez-lui le mot de passe que vous avez saisi."])
   })
 
   it('un compte existant : la personne garde son mot de passe, celui saisi ne se communique pas', async () => {
@@ -177,7 +177,7 @@ describe('EquipePage — ce que l’écran dit d’un membre ajouté', () => {
     faux.reponse = { ok: true }
     const { bouton } = await ouvrirLeFormulaire()
     await act(async () => { bouton.click() })
-    expect(avis()).toEqual(["nouvelle@cabinet-fictif.fr a rejoint l'équipe : communique-lui le mot de passe que tu as saisi."])
+    expect(avis()).toEqual(["nouvelle@cabinet-fictif.fr a rejoint l'équipe : communiquez-lui le mot de passe que vous avez saisi."])
   })
 
   it('une réponse qui ne dit rien de sûr : aucune promesse sur le mot de passe', async () => {
@@ -214,7 +214,7 @@ describe('EquipePage — ce que l’écran dit d’un membre ajouté', () => {
     expect(creations()).toHaveLength(2)
     expect(avis()).toEqual([])
     await liberer()
-    expect(avis()).toEqual(["second@cabinet-fictif.fr a rejoint l'équipe : communique-lui le mot de passe que tu as saisi."])
+    expect(avis()).toEqual(["second@cabinet-fictif.fr a rejoint l'équipe : communiquez-lui le mot de passe que vous avez saisi."])
   })
 })
 
@@ -323,7 +323,7 @@ describe('EquipePage — l’entrée dans l’équipe d’un client de ce cabine
     expect(f!.textContent).toContain(`elle y entrera comme « Comptable en chef », et elle verra et tiendra tous les dossiers du cabinet`)
     expect(f!.textContent).toContain(CE_QUE_PERD_LE_CLIENT)
     expect(f!.textContent).toContain(CE_QUI_RESTE_AU_CLIENT)
-    expect(f!.textContent).toContain('Le mot de passe que tu as saisi ne sert pas')
+    expect(f!.textContent).toContain('Le mot de passe que vous avez saisi ne sert pas')
     expect(confirmer).not.toHaveBeenCalled()
     // Le refus n'est pas dit comme une erreur : la fenêtre le remplace. Le formulaire reste rempli, et attend.
     expect(screen.queryByText(PHRASE)).toBeNull()
@@ -336,7 +336,7 @@ describe('EquipePage — l’entrée dans l’équipe d’un client de ce cabine
   it('le rôle « Comptable » se nomme avec ce qu’il ouvre', async () => {
     faux.suite = [marqueur]
     await soumettre('comptable')
-    expect(fenetre()!.textContent).toContain('elle y entrera comme « Comptable », et elle ne verra que les dossiers que tu lui assignes, même parmi ceux dont elle est cliente.')
+    expect(fenetre()!.textContent).toContain('elle y entrera comme « Comptable », et elle ne verra que les dossiers que vous lui assignez, même parmi ceux dont elle est cliente.')
   })
 
   // Le voile est fixe et ne défile pas : une carte plus haute que l'écran laissait « Faire entrer dans l'équipe » hors
@@ -479,7 +479,7 @@ describe('EquipePage — l’entrée dans l’équipe d’un client de ce cabine
       corpsDuMembre(ADRESSE, MOT_DE_PASSE, 'comptable_en_chef', false),
       corpsDuMembre('nouvelle@example.test', MOT_DE_PASSE, 'comptable_en_chef', false),
     ])
-    expect(avis()).toEqual(["nouvelle@example.test a rejoint l'équipe : communique-lui le mot de passe que tu as saisi."])
+    expect(avis()).toEqual(["nouvelle@example.test a rejoint l'équipe : communiquez-lui le mot de passe que vous avez saisi."])
   })
 })
 

@@ -135,7 +135,7 @@ describe('le mode de règlement d’un mouvement, dans sa fiche', () => {
     await ouvrir('PRLV SEPA FOURNISSEUR IMAGINAIRE')
     const texte = sans(section().textContent)
     expect(texte).toContain(MODE_NON_POSE_DIT)
-    expect(texte).toContain('Proposé : Prélèvement — le libellé de la banque commence par « PRLV ». Rien ne s’écrit sans ton clic.')
+    expect(texte).toContain('Proposé : Prélèvement — le libellé de la banque commence par « PRLV ». Rien ne s’écrit sans votre clic.')
     expect(appels()).toEqual([])
     const bouton = within(section()).getByRole('button', { name: 'Poser « Prélèvement »' })
     act(() => { bouton.click(); bouton.click() })

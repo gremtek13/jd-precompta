@@ -157,10 +157,10 @@ export default function FormulaireReglementGroupe({
       {suspension && (
         <p className="fiche-mouvement-note">
           Les parts des règlements groupés n’ont pas pu être lues en entier : une pièce déjà payée peut paraître à
-          régler. Régler plusieurs pièces est suspendu ; recharge la page.
+          régler. Régler plusieurs pièces est suspendu ; rechargez la page.
         </p>
       )}
-      {!suspension && incomplete && <p className="fiche-mouvement-note">Choisis la pièce et le montant de chaque part.</p>}
+      {!suspension && incomplete && <p className="fiche-mouvement-note">Choisissez la pièce et le montant de chaque part.</p>}
       {!suspension && refus && <p className="fiche-mouvement-alerte">{refus}</p>}
       <div className="fiche-mouvement-boutons">
         <button type="button" className="btn btn-outline" disabled={incomplete || !!refus || occupe || !!suspension} onClick={() => onRegler(signees)}>

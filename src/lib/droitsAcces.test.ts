@@ -592,7 +592,7 @@ const LU_AVEC_ADRESSES: Record<string, readonly string[]> = {
   'l’adresse de réception de ses factures électroniques déclarée pour le dossier': ['adresses_reception'],
 }
 const GESTES_AVEC_ADRESSES: Record<string, readonly string[]> = {
-  'peut la déclarer ou la remplacer avec toi': ['declarer_adresse_reception'],
+  'peut la déclarer ou la remplacer avec vous': ['declarer_adresse_reception'],
   'l’état de sa facture électronique lui dit si': ['etat_facture_electronique'],
 }
 
@@ -695,7 +695,7 @@ describe('ce que disent les cases, les contacts ouverts (étape A4a)', () => {
       const debutBanque = (texte: string) => texte.indexOf(banque ? ' « Banque » ouvre au client' : ' « Banque » ne change encore')
       const ajout = phrase.slice(debutBanque(avant), debutBanque(phrase))
       expect(phrase).toBe(avant.slice(0, debutBanque(avant)) + ajout + avant.slice(debutBanque(avant), -finAvant.length) + finPhrase)
-      expect(ajout.startsWith(' Il tient aussi avec toi, dans « Mes ventes › Clients » et par les fonctions de la base, le fichier de ses clients : ')).toBe(true)
+      expect(ajout.startsWith(' Il tient aussi avec vous, dans « Mes ventes › Clients » et par les fonctions de la base, le fichier de ses clients : ')).toBe(true)
       for (const lu of Object.keys(LU_AVEC_CONTACTS)) expect(ajout).toContain(lu)
       for (const geste of Object.keys(GESTES_AVEC_CONTACTS)) expect(ajout).toContain(geste)
       // Tout ce que la base lui ouvre, colonne par colonne, et les auteurs — effacés et retirés compris.
@@ -829,7 +829,7 @@ const LU_AVEC_PARAMETRES: Record<string, readonly string[]> = {
   'les paramètres de facturation du dossier, version après version': ['parametres_facturation'],
 }
 const GESTES_AVEC_PARAMETRES: Record<string, readonly string[]> = {
-  'peut en enregistrer une avec toi': ['enregistrer_parametres_facturation'],
+  'peut en enregistrer une avec vous': ['enregistrer_parametres_facturation'],
 }
 // Chaque colonne d'une version, et les mots qui la disent lue ; la clé, le dossier, la version remplacée et les instants
 // sont nommés à part, et toutes ensemble font la ligne.
@@ -863,9 +863,9 @@ describe('ce que disent les cases, les paramètres de facturation ouverts (étap
       const lues = ajout.slice(ajout.indexOf('version après version — '), ajout.indexOf(' — et peut'))
       for (const [colonne, mots] of Object.entries(COLONNES_DES_PARAMETRES_DITES)) expect(lues, colonne).toContain(mots)
       // La règle du RIB (MEG1-Q12, hypothèse) : proposé par lui, confirmé par le cabinet.
-      expect(ajout).toContain('un RIB qu’il pose ou change n’est que proposé, jusqu’à ce que tu le confirmes.')
+      expect(ajout).toContain('un RIB qu’il pose ou change n’est que proposé, jusqu’à ce que vous le confirmiez.')
       // Son écran, « Mes ventes › Paramètres », existe depuis l'étape A5b1 : la phrase le nomme, et ne le dit plus à venir.
-      expect(ajout.endsWith('jusqu’à ce que tu le confirmes.')).toBe(true)
+      expect(ajout.endsWith('jusqu’à ce que vous le confirmiez.')).toBe(true)
       expect(ajout).not.toContain('ensuite')
       // Aucun mot que le garde des écrans tient pour une affirmation avant lecture (ecransAvantLecture.test.tsx).
       expect(ajout).not.toMatch(/\b(aucun|aucune|rien)\b/i)
@@ -942,7 +942,7 @@ describe('ce que disent les cases, les articles ouverts (étape A1)', () => {
       + 'et qui a créé, changé ou retiré chaque article —')
     // Depuis l'étape A2a, l'écran des articles existe : « Mes ventes › Articles » est nommé, et la phrase ne le dit plus à
     // venir — seuls la banque du client (P8) et l'écran « Banque » restent à venir, comme sans les articles.
-    expect(phrase).toContain('Il tient aussi avec toi, dans « Mes ventes › Articles » et par les fonctions de la base,')
+    expect(phrase).toContain('Il tient aussi avec vous, dans « Mes ventes › Articles » et par les fonctions de la base,')
     expect(phrase).not.toMatch(/écran de ses articles|celui de ses articles/)
     expect(phrase.endsWith(banque
       ? ' La connexion de sa banque depuis son espace viendra ensuite.'
@@ -1313,7 +1313,7 @@ describe('les textes libres de l’identité du dossier : chaque libellé dit qu
 // factures, jamais le RIB lui-même (A5-Q2). La phrase le dit dans ce que « Banque » ouvre ; elle exige les paramètres (A5a),
 // donc les ventes, et la banque du client (P7) : sans l'une d'elles, le drapeau ne change rien à la phrase. Ce qu'elle nomme
 // est confronté à l'export dès qu'il porte la migration.
-const PHRASE_DU_CHANGEMENT_DE_RIB = ' Par la base, elle lui dit aussi le jour, l’auteur — toi, ou un accès client, jamais la personne — et '
+const PHRASE_DU_CHANGEMENT_DE_RIB = ' Par la base, elle lui dit aussi le jour, l’auteur — vous, ou un accès client, jamais la personne — et '
   + 'l’état du dernier changement du RIB de ses factures, sans jamais lui montrer ce RIB ; son accueil le lui dit pendant '
   + 'trente jours.'
 
@@ -1388,7 +1388,7 @@ describe('ce que disent les cases, le logo des factures ouvert (étape A5c1)', (
     ({ banque, articles, contacts, rib }) => {
       const avant = ceQueDisentLesCases(banque, true, articles, articles, contacts, contacts, true, rib, false, BASCULE, false, false)
       const phrase = ceQueDisentLesCases(banque, true, articles, articles, contacts, contacts, true, rib, true, BASCULE, false, false)
-      const finDesParametres = (texte: string) => texte.indexOf('jusqu’à ce que tu le confirmes.') + 'jusqu’à ce que tu le confirmes.'.length
+      const finDesParametres = (texte: string) => texte.indexOf('jusqu’à ce que vous le confirmiez.') + 'jusqu’à ce que vous le confirmiez.'.length
       // Rien de ce que la phrase disait ne se perd : le logo s'insère juste après les paramètres, avant la banque.
       expect(phrase).toBe(avant.slice(0, finDesParametres(avant)) + PHRASE_DU_LOGO + avant.slice(finDesParametres(avant)))
       // Ce qu'il ouvre : la lecture, le dépôt, la désignation ; ce qu'il ferme : remplacer, effacer.
@@ -1560,8 +1560,8 @@ describe('la case « Ventes » et la source des ventes du dossier (étape VF8d)'
     // EC3-Q5 : sans visa ; les écritures sur le clic du cabinet ; ce qu'elles comptent, et quand.
     expect(CE_QUE_COMPTENT_SES_FACTURES).toContain('celles que le client valide comptent dans la 2035, la CA3 et les états du '
       + 'dossier dès leur encaissement')
-    expect(CE_QUE_COMPTENT_SES_FACTURES).toContain('sans que tu les vises')
-    expect(CE_QUE_COMPTENT_SES_FACTURES).toContain('leurs écritures s’écrivent sur ton clic, dans l’onglet Écritures.')
+    expect(CE_QUE_COMPTENT_SES_FACTURES).toContain('sans que vous les visiez')
+    expect(CE_QUE_COMPTENT_SES_FACTURES).toContain('leurs écritures s’écrivent sur votre clic, dans l’onglet Écritures.')
   })
 
   it('la phrase de l’onglet dit le réglage AVANT ce qui vient ensuite, et ne change rien d’autre ; sans les ventes, rien', () => {
@@ -1793,7 +1793,7 @@ describe('la case « Caisse » et le statut de TVA du dossier (étape C11)', () 
       // Jamais une affirmation que la case ne change rien : la base l'ouvre dès qu'elle est cochée.
       expect(phrase).not.toMatch(/ne change (rien|pas)/)
     }
-    expect(phrases[0]).toContain('Ce dossier est exonéré de TVA : la case se coche, sur ta déclaration que toutes ses opérations le sont.')
+    expect(phrases[0]).toContain('Ce dossier est exonéré de TVA : la case se coche, sur votre déclaration que toutes ses opérations le sont.')
     expect(phrases[0]).toContain(CE_QUE_LA_CASE_RETIENT)
     expect(phrases[1]).toContain('Ce dossier est en franchise en base de TVA : la case se coche')
     expect(phrases[2]).toContain('sur ce dossier redevable de la TVA')
@@ -1926,14 +1926,14 @@ describe('la case « Caisse » et le statut de TVA du dossier (étape C11)', () 
     expect(`${fixee.personne.avant}${fixee.personne.personne}${fixee.personne.apres}`)
       .toBe('Cocher « Caisse » pour client@exemple.fr lui ouvre aussitôt, par la base, la caisse du dossier.')
     expect(fixee.paragraphes[0]).toBe(`Avec la case, ${CE_QUE_LA_CASE_CAISSE_OUVRE}`)
-    expect(fixee.paragraphes[1]).toContain('Tu déclares que toutes les opérations de ce dossier sont exonérées de TVA')
+    expect(fixee.paragraphes[1]).toContain('Vous déclarez que toutes les opérations de ce dossier sont exonérées de TVA')
     expect(fixee.paragraphes[1]).toContain('CGI, art. 286, I, 3° bis')
     expect(fixee.paragraphes).toContain(CE_QUE_LA_CASE_RETIENT)
-    expect(fixee.paragraphes).toContain('Ses recettes en espèces se rangeront sous « Honoraires », la nature que tu as fixée pour ce dossier.')
+    expect(fixee.paragraphes).toContain('Ses recettes en espèces se rangeront sous « Honoraires », la nature que vous avez fixée pour ce dossier.')
     const franchise = confirmationDeLaCaseCaisse('client@exemple.fr', 'franchise', { etat: 'absente' })
     expect(franchise.paragraphes[1]).toContain('relève de la franchise en base de TVA (CGI, art. 293 B)')
-    expect(franchise.paragraphes[1]).toContain('le jour où il la perd, décoche la case avant de changer son statut')
-    expect(franchise.paragraphes.join(' ')).toContain('Tu n’as pas fixé la nature de ses recettes en espèces : tant qu’elle manque, la base refuse ses recettes')
+    expect(franchise.paragraphes[1]).toContain('le jour où il la perd, décochez la case avant de changer son statut')
+    expect(franchise.paragraphes.join(' ')).toContain('Vous n’avez pas fixé la nature de ses recettes en espèces : tant qu’elle manque, la base refuse ses recettes')
     expect(confirmationDeLaCaseCaisse('x', 'exonere', { etat: 'hors_produit' }).paragraphes.join(' '))
       .toContain('n’est plus une catégorie de produit du dossier')
     expect(confirmationDeLaCaseCaisse('x', 'exonere', { etat: 'illisible' }).paragraphes.join(' ')).toContain('ne se lit pas')

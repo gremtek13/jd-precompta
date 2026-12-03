@@ -359,7 +359,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
     if (rapproches.length > 0) {
       window.alert(
         `L’emprunt « ${e.nom} » a ${rapproches.length} mouvement${rapproches.length > 1 ? 's' : ''} du relevé rapproché${rapproches.length > 1 ? 's' : ''} ` +
-        '(échéances ou déblocage) : annule d’abord ces rapprochements dans Banque — ils portent ses écritures et sa part de la 2035.',
+        '(échéances ou déblocage) : annulez d’abord ces rapprochements dans Banque — ils portent ses écritures et sa part de la 2035.',
       )
       return
     }
@@ -368,7 +368,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
     const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
     if (error) {
       window.alert('code' in error && error.code === '23503'
-        ? `L’emprunt « ${e.nom} » n’a pas été supprimé : des mouvements du relevé y sont rapprochés. Annule d’abord ces rapprochements dans Banque.`
+        ? `L’emprunt « ${e.nom} » n’a pas été supprimé : des mouvements du relevé y sont rapprochés. Annulez d’abord ces rapprochements dans Banque.`
         : `L’emprunt n’a pas pu être supprimé : ${messageErreur(error, 'raison inconnue')}`)
     }
     load()
@@ -385,7 +385,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
         motif={lectureIncomplete}
         consequence={
           'Trésorerie, échéancier des dettes, ratios et prévisionnel ci-dessous portent donc sur une ' +
-          'partie du dossier. C’est le document qu’on présente à une banque — recharge la page ' +
+          'partie du dossier. C’est le document qu’on présente à une banque — rechargez la page ' +
           'avant de l’éditer.'
         }
       />
@@ -395,7 +395,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
         motif={ouvertureIncomplete}
         consequence={
           'La trésorerie ci-dessous — solde actuel, situation intermédiaire, plan — part donc d’une ' +
-          'ouverture incomplète. C’est le document qu’on présente à une banque — recharge la page avant ' +
+          'ouverture incomplète. C’est le document qu’on présente à une banque — rechargez la page avant ' +
           'de l’éditer.'
         }
       />
@@ -411,7 +411,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
         consequence={
           'La situation intermédiaire, le plan de trésorerie et les ratios bancaires ne se calculent pas sans elle — une ' +
           'recette en espèces qui manquerait aurait l’air d’une baisse d’activité —, et le préremplissage du prévisionnel est ' +
-          'suspendu. Recharge la page.'
+          'suspendu. Rechargez la page.'
         }
       />
       <BandeauLecturePartielle
@@ -419,7 +419,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
         motif={ventesIncompletes}
         consequence={
           'La situation intermédiaire et les ratios bancaires ne se calculent pas sans elles — une vente facturée qui ' +
-          'manquerait aurait l’air d’une baisse d’activité —, et le préremplissage du prévisionnel est suspendu. Recharge la page.'
+          'manquerait aurait l’air d’une baisse d’activité —, et le préremplissage du prévisionnel est suspendu. Rechargez la page.'
         }
       />
       <p className="muted" style={{ marginTop: -8, marginBottom: 20 }}>
@@ -1213,7 +1213,7 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
         {lectureIncomplete && (
           <p className="error-text" style={{ marginTop: -6 }}>
             Préremplissage suspendu : une lecture est incomplète ({lectureIncomplete}). Le CA et les
-            charges seraient calculés sur une partie de l'année — saisis-les à la main, ou recharge la
+            charges seraient calculés sur une partie de l'année — saisissez-les à la main, ou rechargez la
             page.
           </p>
         )}
@@ -1411,7 +1411,7 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
           {rapprochements.length > 0 && (
             <p className="muted" style={{ fontSize: '0.82rem' }}>
               {rapprochements.length} mouvement{rapprochements.length > 1 ? 's' : ''} du relevé {rapprochements.length > 1 ? 'sont rapprochés' : 'est rapproché'} de
-              cet emprunt : {rapprochements.length > 1 ? 'leur découpage validé ne change' : 'son découpage validé ne change'} pas si tu le modifies, seul
+              cet emprunt : {rapprochements.length > 1 ? 'leur découpage validé ne change' : 'son découpage validé ne change'} pas si vous le modifiez, seul
               l’échéancier proposé pour les échéances suivantes suit.
             </p>
           )}

@@ -222,7 +222,7 @@ describe('le profil Quadra, à l’écran', () => {
     regler()
     fireEvent.click(screen.getByRole('radio', { name: /ASCII strict/ }))
     expect(screen.queryByRole('note', { name: 'Caractères remplacés' })).toBeNull()
-    expect(screen.getByRole('alert').textContent).toMatch(/n’existe pas en ASCII strict — choisis l’encodage Windows-1252/)
+    expect(screen.getByRole('alert').textContent).toMatch(/n’existe pas en ASCII strict — choisissez l’encodage Windows-1252/)
     expect(screen.getByRole('alert').textContent).not.toMatch(/corrige-le dans l’application/)
   })
 })

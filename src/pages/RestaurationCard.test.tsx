@@ -157,7 +157,7 @@ describe('la carte de la restauration et les logos des factures', () => {
 describe('la restauration interrompue après la création du dossier (RESTAU-Q2)', () => {
   const partiel: DossierPartiel = { id: D, nom: 'Atelier fictif', lignesEcrites: { dossiers: 1, pieces: 3 }, partageesEcrites: 0 }
   const interrompue = () => new RestaurationInterrompue('Restauration interrompue sur « lignes_bancaires » : délai dépassé', partiel)
-  const champDuNom = () => screen.getByLabelText('Tape « Atelier fictif » pour confirmer')
+  const champDuNom = () => screen.getByLabelText('Tapez « Atelier fictif » pour confirmer')
   const boutonRetirer = () => screen.getByRole('button', { name: 'Retirer définitivement' })
 
   async function ouvrirLaConfirmation() {

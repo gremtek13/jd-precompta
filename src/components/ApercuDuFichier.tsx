@@ -71,7 +71,7 @@ export default function ApercuDuFichier({ dossierId, chemin, fichierLocal = null
           {genre === 'image' && <img src={url!} alt={libelle} />}
           {genre === 'pdf' && <iframe src={url!} title={libelle} />}
           {genre === 'autre' && (
-            <p className="muted" style={{ margin: 0 }}>Ce type de fichier ne s’affiche pas ici : ouvre-le dans un onglet.</p>
+            <p className="muted" style={{ margin: 0 }}>Ce type de fichier ne s’affiche pas ici : ouvrez-le dans un onglet.</p>
           )}
           {ouvrir ? (
             <button type="button" className="lien-texte-lu" onClick={ouvrir}>Ouvrir dans un onglet ↗</button>

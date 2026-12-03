@@ -149,7 +149,7 @@ describe('la règle : la colonne, sa contrainte, la clé remplacée', () => {
     expect(MIGRATION.texte).toContain(`c.conname = '${CLE_D_HIER}' and c.contype = 'u'\n                  and pg_get_constraintdef(c.oid) = 'UNIQUE (dossier_id, motif)'`)
     // La nouvelle avant le retrait de l'ancienne.
     expect(MIGRATION.texte.indexOf(`add constraint ${CLE_DES_REGLES}`)).toBeLessThan(indiceSql(MIGRATION.texte, `drop constraint ${CLE_D_HIER}`))
-    // Le retour arrière la rend, sous son nom, et retire ce que la migration a posé.
+    // Le retour arrière la rend, sous son nom, et retirez ce que la migration a posé.
     for (const morceau of [
       `add constraint ${CLE_D_HIER} unique (dossier_id, motif);`, `drop constraint ${CLE_DES_REGLES};`,
       `drop constraint ${CONTRAINTE_DU_SENS};`, 'drop column sens;',

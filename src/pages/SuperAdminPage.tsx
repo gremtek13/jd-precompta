@@ -466,7 +466,7 @@ export default function SuperAdminPage() {
                         className="btn btn-danger btn-sm"
                         disabled={c.nb_dossiers > 0 || c.nb_admins > 0}
                         title={c.nb_dossiers > 0 || c.nb_admins > 0
-                          ? `Retire d'abord ses ${c.nb_dossiers} dossier(s) et ${c.nb_admins} membre(s) d'équipe.`
+                          ? `Retirez d'abord ses ${c.nb_dossiers} dossier(s) et ${c.nb_admins} membre(s) d'équipe.`
                           : undefined}
                         onClick={() => setASupprimer(c)}
                       >
@@ -495,7 +495,7 @@ export default function SuperAdminPage() {
           <CarteDeFenetre fermeture={{ fermer: () => setAjout(false), enCours: enregistrement, saisieModifiee: nom !== '' || email !== '' || password !== '' ? 'le cabinet en cours de saisie' : null }} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-nouveau-cabinet" style={{ width: 'min(420px, 92vw)' }}>
             <h2 id="fenetre-nouveau-cabinet" style={{ marginTop: 0 }}>Nouveau cabinet</h2>
             <p className="muted" style={{ marginTop: -8 }}>
-              Crée le cabinet et son premier comptable en chef — il pourra ensuite inviter le reste de
+              Créez le cabinet et son premier comptable en chef — il pourra ensuite inviter le reste de
               son équipe lui-même depuis son propre écran Équipe.
             </p>
             <form onSubmit={creerCabinet}>
@@ -536,7 +536,7 @@ export default function SuperAdminPage() {
             <p className="muted" style={{ marginTop: -8 }}>
               Calculé sur l'usage de l'agent comptable (Claude, tous les dossiers du cabinet confondus)
               depuis le début du mois calendaire en cours. L'alerte signale sans bloquer ; le blocage
-              refuse toute nouvelle question de l'agent jusqu'au mois prochain. Laisse un champ vide
+              refuse toute nouvelle question de l'agent jusqu'au mois prochain. Laissez un champ vide
               pour ne fixer aucun plafond sur ce seuil.
             </p>
             <form onSubmit={enregistrerPlafond}>
@@ -563,7 +563,7 @@ export default function SuperAdminPage() {
       {aSupprimer && (
         <ConfirmationSuppression
           titre="Supprimer ce cabinet"
-          description={`Cette action supprime définitivement le cabinet "${aSupprimer.nom}". Impossible tant qu'il a encore des dossiers ou des membres d'équipe (retire-les d'abord).`}
+          description={`Cette action supprime définitivement le cabinet "${aSupprimer.nom}". Impossible tant qu'il a encore des dossiers ou des membres d'équipe (retirez-les d'abord).`}
           nomAttendu={aSupprimer.nom}
           boutonLabel="Supprimer définitivement"
           enCours={suppressionEnCours}

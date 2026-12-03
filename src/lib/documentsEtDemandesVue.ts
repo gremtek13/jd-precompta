@@ -153,7 +153,7 @@ export function confirmationDeLaPublication(
     paragraphes: [
       `Le fichier « ${nomFichier} » se dépose dans l’espace privé des documents du dossier, sous son empreinte : son nom n’y va pas, il reste dans la liste.`,
       lecteurs.length === 0
-        ? 'Aucun accès de ce dossier ne porte la case « Documents » : personne ne le lira tant que tu ne la coches pas sur un accès (onglet Accès client).'
+        ? 'Aucun accès de ce dossier ne porte la case « Documents » : personne ne le lira tant que vous ne la cochez pas sur un accès (onglet Accès client).'
         : `Le liront, dans leur espace : ${lecteurs.join(', ')} — les accès qui portent la case « Documents ». Leur première ouverture se date.`,
       'Un document publié ne se modifie pas : pour le corriger, retire-le et publie le bon.',
     ],

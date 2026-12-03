@@ -71,15 +71,15 @@ export function dossiersOuverts<T extends { id: string }>(
 }
 
 /** La page d'un dossier que la base rend au compte, sans le lui ouvrir : il ne la lit que par un accès client. */
-export const DOSSIER_FERME_PAR_LE_CABINET = 'Ce dossier ne t’est pas ouvert dans l’espace du cabinet : tu ne le vois que par '
-  + 'l’accès client de ton compte, que cet espace n’ouvre pas. Ses écrans ne s’affichent pas ici — ils n’en montreraient que ce '
+export const DOSSIER_FERME_PAR_LE_CABINET = 'Ce dossier ne vous est pas ouvert dans l’espace du cabinet : vous ne le voyez que par '
+  + 'l’accès client de votre compte, que cet espace n’ouvre pas. Ses écrans ne s’affichent pas ici — ils n’en montreraient que ce '
   + 'qu’un client lit, et le reste paraîtrait vide.'
 
 /** Ce qui l'ouvrirait, sans rien affirmer du cabinet du dossier, que la page ne compare pas. */
-export const POUR_OUVRIR_LE_DOSSIER = 'S’il appartient à ton cabinet, le chef du cabinet peut te l’assigner depuis la page Équipe.'
+export const POUR_OUVRIR_LE_DOSSIER = 'S’il appartient à votre cabinet, le chef du cabinet peut vous l’assigner depuis la page Équipe.'
 
 /** L'ouverture du dossier illisible : la page ne monte aucun écran, et le dit. */
 export function ouvertureIllisible(motif: string): string {
-  return `L’ouverture de ce dossier à ton compte n’a pas pu être vérifiée (${motif}). Ses écrans ne s’affichent pas : ils `
+  return `L’ouverture de ce dossier à votre compte n’a pas pu être vérifiée (${motif}). Ses écrans ne s’affichent pas : ils `
     + 'pourraient n’en montrer que ce qu’un client lit.'
 }
