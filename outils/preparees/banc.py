@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """LE BANC DES MIGRATIONS PRÉPARÉES : la répétition de supabase/preparees sur une COPIE de réplique, jamais en production
-(docs/conceptions/60-migrations-preparees-etat-au-27-11.md, « La répétition refaite à 277 » ; REPET5-Q1 (A)).
+(docs/conceptions/60-migrations-preparees-etat-au-27-11.md, « La répétition refaite à 284 » ; REPET5-Q1 (A)).
 
 Le tableau (ordre, dépendances, essais, statut de chaque préparée) vit dans tableau.json, sa seule source. Deux passes :
   seules [no…]  chaque préparée sur une base neuve, après ses seules dépendances (« apres ») : elle s'applique sous une ligne
@@ -42,6 +42,10 @@ PAR_NO = {p['no']: p for p in TABLEAU['preparees']}
 PREFIXE = 'banc_prep_'
 COUPURE_DU_RETOUR = '-- ══ SECOND TEMPS'
 BALISE = '$historique_du_banc$'
+# Les lignes d'historique du banc suivent toute version réelle. Une chaîne repart de cette version, quelle que soit la passe
+# qui l'a précédée : sous « tout », les seules avançaient le compteur, et la dérive d'une même chaîne changeait d'une passe à
+# l'autre (« 300 fc02ec5b… » contre « 300 bbb0aef1… » à 284), là où l'export simulé range chaque préparée sous 2999010100000N.
+VERSION_DU_BANC = 29990101000000
 
 
 class Arret(Exception):
@@ -61,7 +65,7 @@ class Banc:
             shutil.chown(self.tmp, 'postgres', 'postgres')
             shutil.chown(self.sock, 'postgres', 'postgres')
         self.demarree_ici = False
-        self.version = 29990101000000  # les lignes d'historique du banc suivent toute version réelle
+        self.version = VERSION_DU_BANC
         os.makedirs(a.sorties, exist_ok=True)
         self.journal = open(os.path.join(a.sorties, 'journal.jsonl'), 'a', encoding='utf-8')
         self.fautes = 0
@@ -205,7 +209,8 @@ class Banc:
              'en_faute': len(fautives),
              'en_attente': sum(1 for l in lignes if 'EN ATTENTE' in l),
              'ne_mord_pas': sum(1 for l in lignes if 'NE MORD PAS' in l),
-             'fautives': [l[:240] for l in fautives][:4],
+             'bilan': bilan(lignes),
+             'fautives': [l[:240] for l in fautives + [x for x, v in zip(lignes, verdicts) if v == 'f']][:4],
              'erreurs': [l[:200] for l in e.splitlines() if 'ERROR' in l][:3]}
         r['juste'] = rc == 0 and not r['erreurs'] and r['faux'] == 0 and r['en_faute'] == 0 and r['ne_mord_pas'] == 0
         return r
@@ -298,6 +303,7 @@ class Banc:
     def chaine(self, ordre):
         base = PREFIXE + 'chaine'
         res = {'etiquette': 'chaine', 'ordre': ordre}
+        self.version = VERSION_DU_BANC
         self.creer_base(base)
         try:
             self.pre_requete_a_zero()
@@ -344,21 +350,71 @@ def lire(chemin):
 
 def verdict(ligne):
     """Le verdict d'une ligne d'essai : le premier champ « t » ou « f » parmi les trois qui suivent le premier (le numéro ou
-    le libellé du contrôle ; « 1001|M1. …|mord|t|… » pour une mutation). Un « f » plus loin est une valeur, pas un verdict."""
-    for champ in ligne.split('|')[1:4]:
+    le libellé du contrôle ; « 1001|M1. …|mord|t|… » pour une mutation). Un « f » plus loin est une valeur, pas un verdict.
+    Un champ de verdict qui COMMENCE par « EN FAUTE » (« seau|EN FAUTE : taille … », bornesStockage ; « f|qui|EN FAUTE|… »,
+    fonctionsDuDossierParDAutres) est un « f », sauf sur la ligne d'une mutation, où « EN FAUTE » est l'attendu ou l'observé
+    (« M1. …|EN FAUTE (membre)|EN FAUTE|la mutation mord ») : qu'elle morde ou non, ne_mord_pas le juge. Un champ qui le
+    contient plus loin (« …|le contrôle mord|attendu EN FAUTE, observé … ») reste une valeur. Une ligne sans « | » de la forme
+    « 4 la fonction d'hier retirée : t » (identifiantDuFichierEreporting) porte son verdict en fin de ligne (répétition à
+    284 : ces deux formes passaient pour justes, quoi qu'elles disent)."""
+    if '|' not in ligne:
+        m = re.match(r'^\d+[a-z]? .* : ([tf])$', ligne)
+        return m.group(1) if m else None
+    champs = ligne.split('|')
+    mutation = any('mord' in c.lower() for c in champs[1:])
+    for champ in champs[1:4]:
         if champ in ('t', 'f'):
             return champ
+        if champ.startswith('EN FAUTE') and not mutation:
+            return 'f'
         if champ == 'ok' or 'EN FAUTE' in champ:  # « controle|libellé|ok|observé… » : la suite est une valeur
             return None
     return None
 
 
+def bilan(lignes):
+    """Pour le résumé seulement, quand l'essai ne rend pas ses verdicts en « t » ou « f » (le jugement reste celui de
+    verdict et de ligne_en_faute) : le bilan qu'il écrit lui-même, le dernier lu (« 0 en faute / 25 étapes », « BILAN|…|0 / 31 ;
+    5 / 5| », ou la ligne en capitales des balayages du catalogue, « FONCTIONS DU DOSSIER PAR D'AUTRES : … · 0 en faute · …
+    fonctions », « DEUX SOCIÉTÉS : 934 sondes · 0 en faute »), sinon la somme de ses lignes INVARIANTS (« N en faute / M
+    vérifications ») et de ses mutations qui mordent, sinon ses verdicts « ok »."""
+    trouve = None
+    for l in lignes:
+        m = re.search(r'^BILAN\|[^|]*\|(\d+) / (\d+) ; (\d+) / (\d+)', l)
+        if m:
+            trouve = f'{m.group(1)} en faute / {m.group(2)} ; {m.group(3)} mutations sur {m.group(4)} qui mordent'
+            continue
+        if l.startswith(('MUTATIONS|', 'INVARIANTS|', 'mutation|')):
+            continue
+        if re.search(r"^[A-ZÀ-Ý' ]{8,} : .*\b\d+ en faute\b", l):
+            trouve = l.strip()
+            continue
+        m = re.search(r'(\d+) en faute / (\d+)( [^|]*)?', l)
+        if m:
+            trouve = m.group(0).strip(' |')
+    if trouve:
+        return trouve
+    inv = [re.search(r'\|(\d+) en faute / (\d+) vérifications', l) for l in lignes if l.startswith('INVARIANTS|')]
+    inv = [m for m in inv if m]
+    mutations = [l for l in lignes if l.startswith(('MUTATIONS|', 'mutation|'))]
+    if inv:
+        return (f'{sum(int(m.group(1)) for m in inv)} en faute / {sum(int(m.group(2)) for m in inv)} vérifications'
+                + (f' ; {sum(1 for l in mutations if re.search(r"(^|[|])(le contrôle )?mord([|]|$)", l))} mutations sur '
+                   f'{len(mutations)} qui mordent' if mutations else ''))
+    ok = sum(1 for l in lignes if '|' in l and 'ok' in l.split('|')[1:4])
+    if ok:
+        return f'{ok} ok' + (f' ; {sum(1 for l in mutations if "|mord|" in l)} mutations sur {len(mutations)} qui mordent'
+                             if mutations else '')
+    return None
+
+
 def ligne_en_faute(ligne):
     """Les formes de faute des essais : « *** EN FAUTE *** », « N en faute » (N > 0), un BILAN « N / cas ; a / b » qui en
-    compte (N > 0, ou a < b mutations qui mordent). Une mutation qui mord dit « EN FAUTE » de ce qu'elle plante : pas une faute."""
+    compte (N > 0, ou a < b mutations qui mordent). Une mutation qui mord dit « EN FAUTE » de ce qu'elle plante : pas une faute
+    (« M1. …|le rang 12|1 en faute (12)|la mutation mord », situationsPublieesMutations, répétition à 284)."""
     if 'NE MORD PAS' in ligne:
         return True
-    if re.search(r'(^|\|)(le contrôle )?mord(\||$)', ligne):
+    if re.search(r'(^|\|)((le contrôle|la mutation) )?mord(\||$)', ligne):
         return False
     m = re.search(r'^BILAN\|[^|]*\|(\d+) / \d+ ; (\d+) / (\d+)', ligne)
     if m:
@@ -388,7 +444,9 @@ def resume(res):
     if 'refus' in res:
         morceaux.append('refusée : ' + res['refus'][:160])
     for e, r in (res.get('essais') or {}).items():
-        morceaux.append(f"{e} {r['vrais']}/{r['vrais'] + r['faux']}" + (f" ({r['en_attente']} EN ATTENTE)" if r['en_attente'] else '')
+        compte = (f"{r['vrais']}/{r['vrais'] + r['faux']}" if r['vrais'] + r['faux'] or not r.get('bilan')
+                  else f"[{r['bilan']}]")
+        morceaux.append(f"{e} {compte}" + (f" ({r['en_attente']} EN ATTENTE)" if r['en_attente'] else '')
                         + ('' if r['juste'] else ' FAUX'))
     for cle in ('rls', 'rls_apres_retours'):
         r = res.get(cle)

@@ -57676,3 +57676,20 @@ les domaines (fichiers à la main, Edge Functions à redéployer, DNS de GitHub 
 d'authentification, retour d'Enable Banking). Deux points pour ce jour-là : `receive-email` ne reconnaît qu'UN domaine de collecte —
 les adresses déjà données aux clients cesseraient de recevoir sans une liste de domaines, un changement à décider alors ; les clés
 `localStorage` `jd-precompta-*` et le producteur du PDF des lettres de mission sont des identifiants, laissés tels quels.
+
+### 03/12/2026 — LA RÉPÉTITION DES MIGRATIONS PRÉPARÉES REFAITE À 284
+
+(Agent architecte ; rien en production, des lectures du catalogue seulement ; aucune préparée reprise.) Une copie de `replique_282`
+portée à 284 par l'export (ses trois contrôles égaux aux fichiers, `signature.sql` égal à la production), les seize du tableau
+rejouées par `outils/preparees/banc.py`. Les sept migrations 278 à 284 ne créent que des fonctions neuves : chaque corps qu'une
+préparée remplace porte encore en production l'empreinte que sa garde attend (B1, INV3, PC6) ; e7a refuse toujours (REPET-Q1 (B)).
+Seules, chacune s'applique, se refuse une seconde fois, ses essais justes, `rls.sql` sans faute, son retour rend la signature d'avant
+(EXD2 garde `btree_gist`) ; en chaîne (300 migrations), dérive, socle 100 `726242d5…` et inventaire 4 458 `e40c898c…` égaux à
+l'export simulé, `rls.sql` 364 · 1 761 · 0 · 232 sur 232, les retours à rebours rendent 284. Les 197 jeux d'essais joués sur 284 et
+au bout de la chaîne (les treize du jeu de la production avec le semis de leur famille) : un seul écart réel, que les essais d'EXD2
+taisaient — `fonctionsDuDossierParDAutres` met en faute `bornes_de_l_exercice` et `exercice_de_la_date`, qui rendent le vide à qui
+ne suit pas le dossier au lieu de refuser en 42501, et qu'EXD3 ne pourrait pas lire sous une session du client sans une frontière
+nulle : **REPET6-Q1**, (A) recommandée, EXD2 hors de REPET-Q3, rien ne change pour la séance de collage. Le banc : deux formes de
+verdict qu'il ne lisait pas (« seau|EN FAUTE : taille … », « 4 … : f ») — une faute ainsi écrite serait passée pour juste, aucune ne
+l'était —, la dérive d'une chaîne qui dépendait de la passe d'avant, et ses « communs » qui reçoivent les quatre balayages du
+catalogue. → docs/conceptions/60-…, « La répétition refaite à 284 ».
