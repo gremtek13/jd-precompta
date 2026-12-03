@@ -39,8 +39,8 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   },
   {
     de: 'Une ligne à 0 % d’un dossier redevable demande l’article de son exonération : choisis-le dans l’onglet TVA du dossier, ou corrige le taux.',
-    vers: 'Une ligne à 0 % d’une société redevable demande l’article de son exonération : ton cabinet doit le préciser, ou '
-      + 'corrige le taux.',
+    vers: 'Une ligne à 0 % d’une société redevable demande l’article de son exonération : ton cabinet doit le préciser ; '
+      + 'sinon, corrige le taux.',
   },
   // lib/statutTva.ts, `refusTauxPositif` : le statut de TVA se change au cabinet.
   {

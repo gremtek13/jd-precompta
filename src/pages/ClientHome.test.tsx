@@ -163,7 +163,7 @@ describe('ClientHome — au 1er janvier, l’exercice révolu reste réclamé', 
 
     expect(await screen.findByText('Relevés bancaires 2026')).toBeTruthy()
     // Registre CLIENT : on ne lui sert ni le mot « exercice » ni un motif technique.
-    expect(screen.getByText(/déjà bouclée/)).toBeTruthy()
+    expect(screen.getByText(/déjà clôturée par ton cabinet/)).toBeTruthy()
   })
 
   it('SE TAIT sur les clôtures quand la lecture a réussi', async () => {
@@ -172,7 +172,7 @@ describe('ClientHome — au 1er janvier, l’exercice révolu reste réclamé', 
     monter()
 
     await screen.findByText('Relevés bancaires 2026')
-    expect(screen.queryAllByText(/déjà bouclée/)).toHaveLength(0)
+    expect(screen.queryAllByText(/déjà clôturée par ton cabinet/)).toHaveLength(0)
   })
 })
 
@@ -295,7 +295,7 @@ describe('ClientHome — « Mes derniers envois »', () => {
       categorie: 'releve_bancaire', created_at: '2026-09-02T09:00:00Z',
     }]
     monter()
-    expect(await screen.findByRole('button', { name: 'Voir le fichier facture.pdf (Facture traitée)' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Voir le fichier facture.pdf (Pièce traitée)' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Voir le fichier releve.pdf (Relevé bancaire)' })).toBeTruthy()
   })
 })
@@ -316,8 +316,8 @@ describe('ClientHome — une liste lue en partie ne fait dire « 0 » à aucune 
     monter()
     await screen.findByText('En cours de vérification')
     expect(screen.queryByText('tout est traité')).toBeNull()
-    expect(screen.queryByText(/Rien d'envoyé pour l'instant/)).toBeNull()
-    expect(screen.getByText(/Tes envois n'ont pas pu être lus en entier/)).toBeTruthy()
+    expect(screen.queryByText(/Rien d’envoyé pour l’instant/)).toBeNull()
+    expect(screen.getByText(/Tes envois n’ont pas pu être lus en entier/)).toBeTruthy()
     expect(tuile('En cours de vérification')).toContain('—')
     expect(tuile('Envoyés en 2026')).toContain('—')
     expect(screen.queryByText('comme le mois dernier')).toBeNull()
@@ -345,7 +345,7 @@ describe('ClientHome — une liste lue en partie ne fait dire « 0 » à aucune 
     poser()
     monter()
     await screen.findByText('tout est traité')
-    expect(screen.getByText(/Rien d'envoyé pour l'instant/)).toBeTruthy()
+    expect(screen.getByText(/Rien d’envoyé pour l’instant/)).toBeTruthy()
     expect(screen.getByText('aucun appel reçu')).toBeTruthy()
   })
 })

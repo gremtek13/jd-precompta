@@ -157,7 +157,7 @@ describe('les mots des deux espaces', () => {
     expect(messageDuService('inscription', { status: 429 }, 'vous')).toMatch(/^Trop de tentatives/)
     expect(messageDuService('inscription', { name: 'AuthSessionMissingError', status: 400 }, 'tu')).toBe('La session a pris fin : reconnecte-toi.')
     expect(messageDuService('retrait', { message: 'Boom' }, 'vous')).toBe('L’appareil n’a pas pu être retiré : Boom')
-    expect(messageDuService('lecture', null, 'vous')).toBe('La sécurité du compte n’a pas pu être lue : raison inconnue')
+    expect(messageDuService('lecture', null, 'vous')).toBe('La sécurité du compte n’a pas pu être lue : erreur inattendue. Réessayez dans quelques minutes.')
     expect(messageDuService('lecture', 'texte levé', 'tu')).toBe('La sécurité du compte n’a pas pu être lue : texte levé')
   })
 })

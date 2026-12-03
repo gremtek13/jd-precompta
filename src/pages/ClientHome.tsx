@@ -35,6 +35,7 @@ import { useDernierChangementDeRib } from '../lib/changementDeRibLecture'
 import { fichierDeLaPiece, fichierDuDocument } from '../lib/ouvertureDeMesPieces'
 import DerniersEnvoisAccueil, { type EnvoiDeLAccueil } from './DerniersEnvoisAccueil'
 import { useDerniereLecture } from '../lib/derniereLecture'
+import { salutationDuClient } from '../lib/salutationDuClient'
 
 const CLE_ONBOARDING_VU = 'jd-precompta-client-onboarding-vu'
 const NB_MOIS_TENDANCE = 12
@@ -218,12 +219,13 @@ export default function ClientHome() {
   }
 
   if (!dossierId) {
-    return <p className="muted">Aucun dossier ne t'est encore rattaché — contacte ton cabinet comptable.</p>
+    return <p className="muted">Aucun dossier ne t’est encore rattaché — contacte ton cabinet comptable.</p>
   }
 
   // Juste le prénom si on a un nom complet ("Marie Dupont" → "Marie") — plus chaleureux qu'un nom
-  // entier ou qu'un générique "Bonjour" sans rien, mais on ne connaît que ce que le cabinet a saisi.
-  const prenom = dossier?.contact_nom?.trim().split(/\s+/)[0]
+  // entier ou qu'un générique "Bonjour" sans rien, mais on ne connaît que ce que le cabinet a saisi ; une civilité ou un
+  // titre en tête (« Dr Martin ») laisse « Bonjour » seul (lib/salutationDuClient.ts).
+  const salutation = salutationDuClient(dossier?.contact_nom)
   const aujourdhui = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 
   const depots: Depot[] = [
@@ -231,7 +233,7 @@ export default function ClientHome() {
       id: `piece-${p.id}`,
       nomFichier: p.nom_fichier,
       createdAt: p.created_at,
-      label: p.statut === 'validee' ? 'Facture traitée' : 'Facture en cours de vérification',
+      label: p.statut === 'validee' ? 'Pièce traitée' : 'Pièce en cours de vérification',
       fichier: fichierDeLaPiece(p),
     })),
     ...documents.map((d): Depot => ({
@@ -301,8 +303,8 @@ export default function ClientHome() {
 
       <section className="client-hero">
         <span className="client-hero-date">{aujourdhui}</span>
-        <h1>{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h1>
-        <p className="client-hero-sous">{dossier ? `Ton espace pour ${dossier.nom}` : 'Ton espace'} — dépose, on s'occupe du reste.</p>
+        <h1>{salutation}</h1>
+        <p className="client-hero-sous">{dossier ? `Ton espace pour ${dossier.nom}` : 'Ton espace'} — dépose, on s’occupe du reste.</p>
       </section>
 
       {/* Le solde du compte et sa courbe, juste sous la salutation (demandes du cabinet du 16/11/2026) : sous la même garde que
@@ -342,7 +344,7 @@ export default function ClientHome() {
         <Link to="/mes-pieces" className="tuile">
           <span className="tuile-icone"><IconDocuments width={24} height={24} /></span>
           <span className="tuile-libelle">Mes pièces</span>
-          <span className="tuile-desc">Dépose des fichiers et vois ce qu'il manque encore à ton dossier.</span>
+          <span className="tuile-desc">Dépose des fichiers et vois ce qu’il manque encore à ton dossier.</span>
         </Link>
         {banqueOuverte && (
           <Link to="/ma-banque" className="tuile">
@@ -362,13 +364,13 @@ export default function ClientHome() {
           <Link to="/ma-caisse" className="tuile">
             <span className="tuile-icone"><IconCaisse width={24} height={24} /></span>
             <span className="tuile-libelle">Ma caisse</span>
-            <span className="tuile-desc">Tes recettes en espèces, jour par jour, et ce qu'il reste dans ta caisse.</span>
+            <span className="tuile-desc">Tes recettes en espèces, jour par jour, et ce qu’il reste dans ta caisse.</span>
           </Link>
         )}
         <Link to="/mon-echeancier" className="tuile">
           <span className="tuile-icone"><IconEcheancier width={24} height={24} /></span>
           <span className="tuile-libelle">Mon échéancier</span>
-          <span className="tuile-desc">Ce que tu vas devoir déclarer ou payer dans l'année qui vient, et quand.</span>
+          <span className="tuile-desc">Ce que tu vas devoir déclarer ou payer dans l’année qui vient, et quand.</span>
         </Link>
         <Link to="/mes-informations" className="tuile">
           <span className="tuile-icone"><IconInformations width={24} height={24} /></span>
@@ -418,7 +420,7 @@ export default function ClientHome() {
               libelle="En cours de vérification"
               valeur={listesEntieres.pieces ? enVerification : '—'}
               statut="neutral"
-              detail={!listesEntieres.pieces ? LU_EN_PARTIE : enVerification > 0 ? 'ton comptable s\'en occupe' : 'tout est traité'}
+              detail={!listesEntieres.pieces ? LU_EN_PARTIE : enVerification > 0 ? 'ton cabinet s’en occupe' : 'tout est traité'}
               onClick={() => navigate('/mes-pieces')}
             />
           </div>
@@ -447,7 +449,7 @@ export default function ClientHome() {
 
           <Widget
             className="span-7"
-            titre="Ce qu'il reste à envoyer"
+            titre="Ce qu’il reste à envoyer"
             sousTitre={sousTitreDuReste}
             action={nbLus === 0 ? undefined : (
               <ProgressRing
@@ -493,11 +495,11 @@ export default function ClientHome() {
           >
             {depots.length === 0 && !depotsEntiers ? (
               <p className="widget-vide" style={{ padding: '10px 20px 20px' }}>
-                Tes envois n'ont pas pu être lus en entier : recharge la page pour les voir.
+                Tes envois n’ont pas pu être lus en entier : recharge la page pour les voir.
               </p>
             ) : depots.length === 0 ? (
               <p className="widget-vide" style={{ padding: '10px 20px 20px' }}>
-                Rien d'envoyé pour l'instant — commence par une photo d'une facture.
+                Rien d’envoyé pour l’instant — commence par une photo d’une facture.
               </p>
             ) : (
               <DerniersEnvoisAccueil envois={depots.slice(0, NB_DERNIERS_DEPOTS)} />
@@ -534,15 +536,15 @@ export default function ClientHome() {
               <div className="etape">
                 <span className="etape-num">2</span>
                 <div>
-                  <div className="etape-titre">C'est reconnu automatiquement</div>
-                  <div className="etape-desc">Chaque fichier est analysé et classé dès l'envoi.</div>
+                  <div className="etape-titre">C’est reconnu automatiquement</div>
+                  <div className="etape-desc">Chaque fichier est analysé et classé dès l’envoi.</div>
                 </div>
               </div>
               <div className="etape">
                 <span className="etape-num">3</span>
                 <div>
-                  <div className="etape-titre">Suis ce qu'il reste</div>
-                  <div className="etape-desc">Le bloc « Ce qu'il reste à envoyer » te dit ce qui manque.</div>
+                  <div className="etape-titre">Suis ce qu’il reste</div>
+                  <div className="etape-desc">Le bloc « Ce qu’il reste à envoyer » te dit ce qui manque.</div>
                 </div>
               </div>
             </div>

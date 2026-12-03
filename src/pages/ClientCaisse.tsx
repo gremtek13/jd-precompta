@@ -262,7 +262,7 @@ export default function ClientCaisse() {
     <>
       <div className="topbar"><h1>Ma caisse</h1></div>
       <p className="muted" style={{ marginTop: 0 }}>
-        Tes espèces, jour par jour : ce que tu saisis ici, ton cabinet le voit aussitôt et le passe dans tes comptes.
+        Tes espèces, jour par jour : ce que tu saisis ici, ton cabinet le retrouve dans ta caisse.
         {' '}{RAPPEL_DU_BROUILLARD}
       </p>
 
@@ -295,8 +295,7 @@ export default function ClientCaisse() {
         <p className="error-text" title={scinderLeMotif(lue.motif).technique ?? undefined}>Ta caisse ne s’affiche pas : {scinderLeMotif(lue.motif).phrase}. Sans elle, rien ne t’est montré ni proposé. Recharge la page.</p>
       ) : lue.etat === 'sans_caisse' ? (
         <p className="muted">
-          Ton accès ne porte plus « Caisse » sur cette société : ta caisse ne s’affiche pas ici. Pour la retrouver, demande à ton
-          cabinet d’ajouter « Caisse » à ton accès.
+          Ton cabinet n’a pas ouvert « Ma caisse » dans ton espace pour cette société : demande-lui de l’ouvrir.
         </p>
       ) : (
         <>
@@ -545,7 +544,7 @@ function Caisse(p: ProprietesCaisse) {
         ) : (
           <div className="tableau-adaptable">
             <table className="table-empilable table-empilable-en-carte">
-              <thead><tr><th>Jour</th><th>Quoi</th><th>Montant</th><th>Caisse le soir</th><th>Gestes</th></tr></thead>
+              <thead><tr><th>Jour</th><th>Quoi</th><th>Montant</th><th>Caisse le soir</th><th>Actions</th></tr></thead>
               <tbody>
                 {duMois.flatMap((j) => j.lignes.map((l, i) => {
                   const derniere = i === j.lignes.length - 1

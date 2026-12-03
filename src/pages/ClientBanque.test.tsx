@@ -229,7 +229,7 @@ describe('avant la lecture, et la case « Banque » vue par la base', () => {
   it('sans la case, selon la base : rien n’est montré, et l’écran dit pourquoi', async () => {
     faux.droits = { cabinet: false, membre: true, ventes: true, banque: false }
     await monter()
-    expect(screen.getByText(/Ton accès ne porte plus « Banque » sur cette société/)).toBeTruthy()
+    expect(screen.getByText(/Ton cabinet n’a pas ouvert « Ma banque » dans ton espace/)).toBeTruthy()
     expect(document.querySelectorAll('table, button, select')).toHaveLength(0)
     expect(texte()).not.toContain('PRLV FICTIF')
     expect(motsDuCabinet(texte())).toEqual([])

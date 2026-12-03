@@ -147,8 +147,8 @@ function Indicateurs({ ventes, banque }: { ventes: VentesDeLAnalyse; banque: Ban
         </section>
       )}
       {solde !== null && (
-        <section aria-label="Ta trésorerie">
-          <h3>Ta trésorerie</h3>
+        <section aria-label="Solde de ton compte">
+          <h3>Solde de ton compte</h3>
           {solde.etat === 'lu' && (
             <p style={{ margin: '0 0 4px' }}>
               Solde au relevé du {formatDate(solde.au)} : <strong style={{ whiteSpace: 'nowrap' }}>{formatMoney(solde.solde)}</strong>
@@ -277,18 +277,18 @@ function EtatEnTableau({ titre, colonne, etat, note, exporter }: {
       ) : (
         <div className="table-scroll tableau-adaptable">
           <table className="table-empilable-etroite" aria-label={`Chiffre d’affaires ${titre.toLowerCase()}`}>
-            <thead><tr><th>{colonne}</th><th>Documents</th><th>Hors taxes</th></tr></thead>
+            <thead><tr><th>{colonne}</th><th>Factures et avoirs</th><th>Hors taxes</th></tr></thead>
             <tbody>
               {etat.lignes.map((l) => (
                 <tr key={l.cle}>
                   <td data-libelle={colonne}>{l.libelle}{l.detail && <span className="muted"> ({l.detail})</span>}</td>
-                  <td data-libelle="Documents">{l.documents}</td>
+                  <td data-libelle="Factures et avoirs">{l.documents}</td>
                   <td data-libelle="Hors taxes">{formatMoney(l.centimes / 100)}</td>
                 </tr>
               ))}
               <tr>
                 <td data-libelle={colonne}><strong>Total</strong></td>
-                <td data-libelle="Documents"></td>
+                <td data-libelle="Factures et avoirs"></td>
                 <td data-libelle="Hors taxes"><strong>{formatMoney(etat.centimes / 100)}</strong></td>
               </tr>
             </tbody>

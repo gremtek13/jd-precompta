@@ -44,7 +44,7 @@ export default function Login({ avis = null }: { avis?: string | null }) {
     if (verrouLien.current) return
     const adresse = email.trim()
     if (adresse === '') {
-      setErreurLien("Indique l'adresse e-mail du compte.")
+      setErreurLien("Saisir l'adresse e-mail du compte.")
       return
     }
     verrouLien.current = true
@@ -79,10 +79,10 @@ export default function Login({ avis = null }: { avis?: string | null }) {
         <h1>{NOM_DU_PRODUIT}</h1>
         {mode === 'connexion' ? (
           <>
-            <p className="muted" style={{ marginBottom: 20 }}>Connexion à ton espace</p>
+            <p className="muted" style={{ marginBottom: 20 }}>Connexion</p>
             <form onSubmit={handleSubmit}>
               <div className="field">
-                <label htmlFor="email">Email</label>
+                <label htmlFor="email">Adresse e-mail</label>
                 <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
               </div>
               <div className="field">
@@ -102,14 +102,14 @@ export default function Login({ avis = null }: { avis?: string | null }) {
           <>
             <p className="muted" style={{ marginBottom: 20 }}>Mot de passe oublié</p>
             {avis && !lienDemande && (
-              <p className="error-text" role="alert" style={{ marginBottom: 12 }}>{avis} Demande un nouveau lien ci-dessous.</p>
+              <p className="error-text" role="alert" style={{ marginBottom: 12 }}>{avis} Demander un nouveau lien ci-dessous.</p>
             )}
             <form onSubmit={demanderLien}>
               <div className="field">
-                <label htmlFor="email">Email</label>
+                <label htmlFor="email">Adresse e-mail</label>
                 <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
               </div>
-              <p className="muted">Tu recevras à cette adresse un lien pour choisir un nouveau mot de passe.</p>
+              <p className="muted">Un lien pour choisir un nouveau mot de passe sera envoyé à cette adresse.</p>
               {erreurLien && <p className="error-text" role="alert">{erreurLien}</p>}
               {lienDemande && <p role="status">{MESSAGE_LIEN_DEMANDE}</p>}
               <button className="btn btn-primary" type="submit" disabled={envoi} style={{ width: '100%', marginTop: 6 }}>

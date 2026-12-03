@@ -261,7 +261,7 @@ function echeancesTva(aujourdHui: string, periodicite: PeriodiciteTva): Echeance
 // ── Les cotisations ────────────────────────────────────────────────────────────────────────────────────────────────────
 // Les échéances À VENIR de l'échéancier de ses caisses. Une échéance déjà payée depuis son compte personnel ne s'annonce plus.
 const PRECISION_PREVISIONNELLE =
-  'Prévisionnelle : une estimation de ta caisse, pas encore un appel. Le montant définitif viendra avec l’appel.'
+  'Prévisionnelle : une estimation de ton organisme de cotisations (Urssaf, caisse de retraite), pas encore un appel. Le montant définitif viendra avec l’appel.'
 
 function echeancesCotisations(
   aujourdHui: string, cotisations: readonly CotisationDeLEcheancier[], avecMontants: boolean,

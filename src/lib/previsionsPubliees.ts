@@ -443,7 +443,7 @@ export const PREVISION_PAS_UN_ENGAGEMENT = 'Une prévision, pas un engagement de
 export const PREVISION_AUCUNE = 'Ton cabinet ne t’a pas publié de prévision.'
 export const PREVISION_ILLISIBLE = 'La prévision de ton cabinet n’a pas pu être lue : recharge la page.'
 export const PREVISION_CONTENU_ILLISIBLE = 'La prévision de ton cabinet ne se lit pas : demande-lui de la publier de nouveau.'
-export const PREVISION_SANS_BANQUE = 'Ton accès n’ouvre pas ta banque : la prévision de ton cabinet ne s’affiche pas.'
+export const PREVISION_SANS_BANQUE = 'Ton cabinet n’a pas ouvert « Ma banque » dans ton espace : sa prévision ne s’affiche pas. Demande-lui de l’ouvrir.'
 export const PREVISION_ESPECES = 'Tes recettes en espèces entrent dans ce rythme.'
 export const NON_COMPTE_PREVISION_A_PART = 'La prévision de ton cabinet : elle n’entre jamais dans ce calcul ; s’il t’en a '
   + 'publié une, elle se lit à part, plus bas.'
@@ -453,7 +453,7 @@ export function phraseDeLaPublication(etablieLe: string): string {
 }
 export function phraseDuDepart(depart: ContenuDeLaPrevision['depart']): string {
   return `Elle part du solde de ton compte tel que ton cabinet l’a comptabilisé au ${dateEnLettres({ date: depart.au, auMois: false })}, `
-    + `date de sa dernière écriture de banque : ${montantDit(depart.solde)}. Ce solde peut différer de celui de ton relevé.`
+    + `date du dernier mouvement compté de ton relevé : ${montantDit(depart.solde)}. Ce solde peut différer de celui de ton relevé.`
 }
 export function phraseDuRythme(r: ContenuDeLaPrevision['rythme']): string {
   return `Au rythme moyen de ${moisEnLettres(r.debut)} à ${moisEnLettres(r.fin)} (${r.mois} mois complets) : `

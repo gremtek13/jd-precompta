@@ -278,7 +278,7 @@ export default function ClientBanque() {
     try {
       const { error } = await supabase.rpc('proposer_justificatif', argumentsDeProposer(dossierId, mouvement.id, pieceId))
       setRetour(error
-        ? { mouvementId: mouvement.id, erreur: true, texte: `Ta pièce n’a pas été envoyée : ${messageErreur(error, 'raison inconnue')}` }
+        ? { mouvementId: mouvement.id, erreur: true, texte: `Ta pièce n’a pas été envoyée : ${messageErreur(error, 'la demande n’a pas abouti. Réessaie ; si cela dure, préviens ton cabinet.')}` }
         : { mouvementId: mouvement.id, erreur: false, texte: 'Ta pièce est envoyée : ton cabinet la voit à côté de ce mouvement.' })
       await relire(dossierId)
     } finally {
@@ -318,7 +318,7 @@ export default function ClientBanque() {
         ? {
           mouvementId: mouvement.id, erreur: true,
           texte: `Ta pièce est déposée dans ton dossier, mais elle n’a pas été envoyée pour ce mouvement : `
-            + `${messageErreur(error, 'raison inconnue')}`,
+            + `${messageErreur(error, 'la demande n’a pas abouti. Réessaie ; si cela dure, préviens ton cabinet.')}`,
         }
         : { mouvementId: mouvement.id, erreur: false, texte: 'Ta pièce est déposée et envoyée : ton cabinet la voit à côté de ce mouvement.' })
       await relire(dossierId)
@@ -335,7 +335,7 @@ export default function ClientBanque() {
     try {
       const { error } = await supabase.rpc('retirer_proposition', argumentsDeRetirer(dossierId, proposition.id))
       setRetour(error
-        ? { mouvementId, erreur: true, texte: `Ta proposition n’a pas été retirée : ${messageErreur(error, 'raison inconnue')}` }
+        ? { mouvementId, erreur: true, texte: `Ta proposition n’a pas été retirée : ${messageErreur(error, 'la demande n’a pas abouti. Réessaie ; si cela dure, préviens ton cabinet.')}` }
         : { mouvementId, erreur: false, texte: 'Ta proposition est retirée. Elle reste datée dans l’historique de ton cabinet.' })
       await relire(dossierId)
     } finally {
@@ -352,7 +352,7 @@ export default function ClientBanque() {
     try {
       const { error } = await supabase.rpc('ecrire_precision_mouvement', argumentsDeLaPrecision(dossierId, mouvement.id, texte))
       setRetour(error
-        ? { mouvementId: mouvement.id, erreur: true, texte: `Ta précision n’a pas été envoyée : ${messageErreur(error, 'raison inconnue')}` }
+        ? { mouvementId: mouvement.id, erreur: true, texte: `Ta précision n’a pas été envoyée : ${messageErreur(error, 'la demande n’a pas abouti. Réessaie ; si cela dure, préviens ton cabinet.')}` }
         : { mouvementId: mouvement.id, erreur: false, texte: 'Ta précision est envoyée à ton cabinet.' })
       await relire(dossierId)
       return !error
@@ -377,8 +377,7 @@ export default function ClientBanque() {
         </p>
       ) : lecture.etat === 'sans_banque' ? (
         <p className="muted">
-          Ton accès ne porte plus « Banque » sur cette société : ta banque ne s’affiche pas ici. Pour la retrouver, demande à
-          ton cabinet d’ajouter « Banque » à ton accès.
+          Ton cabinet n’a pas ouvert « Ma banque » dans ton espace pour cette société : demande-lui de l’ouvrir.
         </p>
       ) : (
         <Releve

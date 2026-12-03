@@ -134,7 +134,7 @@ describe('le client installé, devant un refus du nouveau mot de passe (l’écr
     expect(messageErreurDuMotDePasse(error)).toBe(
       "Le service d'authentification refuse ce mot de passe : il ne suit pas la règle des mots de passe du projet, réglée au "
       + "tableau de bord de Supabase — il est trop court ; il lui manque une sorte de caractères qu'elle exige (minuscule, "
-      + 'majuscule, chiffre ou symbole, selon le réglage). Choisis-en un autre.',
+      + 'majuscule, chiffre ou symbole, selon le réglage). En choisir un autre.',
     )
   })
 })

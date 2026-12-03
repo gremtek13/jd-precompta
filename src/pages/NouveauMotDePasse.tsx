@@ -55,7 +55,7 @@ export default function NouveauMotDePasse({ email, onTermine, onDeconnexion }: P
         <div className="brand-mark brand-mark-lg" style={{ margin: '0 auto' }}>JD</div>
         <h1>Choisir un nouveau mot de passe</h1>
         <p className="muted" style={{ marginBottom: 20 }}>
-          Le lien de l'e-mail a ouvert ta session. Choisis le mot de passe qui servira désormais à te connecter.
+          Le lien de l'e-mail a ouvert une session. Choisir le mot de passe qui servira désormais à se connecter.
         </p>
         <form onSubmit={enregistrer}>
           <div className="field">

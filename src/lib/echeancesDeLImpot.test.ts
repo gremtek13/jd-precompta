@@ -291,6 +291,7 @@ describe('la proposition de rapprocher un débit d’une échéance d’IS', () 
   })
 })
 
-// Calculées sur le code d'avant LIA8 (voir le test qui les lit).
-const EMPREINTE_DES_ECHEANCIERS_AVANT_LIA8 = '13960e28c434cfbbfaa72f64a843b5c10cc57cf580a8d773624c4a89e47d07b5'
+// Calculées sur le code d'avant LIA8 (voir le test qui les lit), puis recalculées le 03/12/2026 sur le seul changement du texte de la
+// précision d'une échéance prévisionnelle (« une estimation de ton organisme de cotisations », relecture des écrans du client).
+const EMPREINTE_DES_ECHEANCIERS_AVANT_LIA8 = '1e0d787c62f9c1f6cf4a72cb969ec4b8fd3a05e0f26197e22ea75985c8973cc3'
 const EMPREINTE_DU_CALENDRIER_AVANT_LIA8 = '79af4c241362d962899a22fb0db0af7183f81318f93779e4ef8b0bff6d47175b'

@@ -166,9 +166,9 @@ describe('App — le lien « Mot de passe oublié »', () => {
   it('un lien expiré se dit sur la connexion, qui offre d’en redemander un ; l’erreur quitte l’adresse', async () => {
     await charger(ADRESSE_REFUS)
     expect((await screen.findByRole('alert')).textContent)
-      .toBe('Ce lien ne peut plus servir : il a expiré, ou il a déjà été utilisé. Demande un nouveau lien ci-dessous.')
+      .toBe('Ce lien ne peut plus servir : il a expiré, ou il a déjà été utilisé. Demander un nouveau lien ci-dessous.')
     expect(window.location.hash).toBe('#/')
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: CLIENT.email } })
+    fireEvent.change(screen.getByLabelText('Adresse e-mail'), { target: { value: CLIENT.email } })
     await act(async () => { fireEvent.submit(screen.getByRole('button', { name: 'Recevoir un lien' }).closest('form')!) })
     expect(faux.demandes).toEqual([[CLIENT.email, { redirectTo: 'https://compta.jdarnis.fr/' }]])
     expect(faux.ecrans).toEqual([])
@@ -178,7 +178,7 @@ describe('App — le lien « Mot de passe oublié »', () => {
     faux.sessionInitiale = { access_token: 'jeton-de-la-session-en-place', user: CHEF }
     await charger(ADRESSE_REFUS)
     expect((await screen.findByRole('alert')).textContent).toBe('Ce lien ne peut plus servir : il a expiré, ou il a déjà été utilisé.')
-    expect(screen.getByText(/Tu es connecté avec le compte chef@cabinet-fictif\.fr\./)).toBeTruthy()
+    expect(screen.getByText(/Session ouverte avec le compte chef@cabinet-fictif\.fr\./)).toBeTruthy()
     expect(faux.ecrans).toEqual([])
     expect(window.location.hash).toBe('#/')
     fireEvent.click(screen.getByRole('button', { name: 'Continuer' }))

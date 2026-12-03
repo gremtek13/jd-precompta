@@ -127,13 +127,13 @@ export default function ClientInformations() {
             <div className="field">
               <label>
                 <input type="checkbox" checked={ticketsRestaurant} onChange={(e) => setTicketsRestaurant(e.target.checked)} style={{ marginRight: 6 }} />
-                J'ai des tickets restaurant
+                J'ai des titres-restaurant
               </label>
             </div>
             <div className="field">
               <label>
                 <input type="checkbox" checked={chequesVacances} onChange={(e) => setChequesVacances(e.target.checked)} style={{ marginRight: 6 }} />
-                J'ai des chèques vacances
+                J'ai des chèques-vacances
               </label>
             </div>
 

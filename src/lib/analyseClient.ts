@@ -64,7 +64,7 @@ export const MUET_VENTES = 'Ce chiffre ne s’affiche pas : tes factures ou leur
 export const MUET_ETAT = 'Cet état ne s’affiche pas : tes factures n’ont pas pu être lues en entier. Recharge la page.'
 export const MUET_SOLDE = 'Le solde ne s’affiche pas : tes relevés contrôlés n’ont pas pu être lus en entier. Recharge la page.'
 export const DROITS_ILLISIBLES = 'Ton analyse ne s’affiche pas : ton accès n’a pas pu être vérifié. Recharge la page.'
-export const RIEN_D_OUVERT = 'Ton accès n’ouvre ni tes ventes ni ta banque : il n’y a rien à analyser ici.'
+export const RIEN_D_OUVERT = 'Ton cabinet n’a ouvert ni « Mes ventes » ni « Ma banque » dans ton espace : il n’y a rien à analyser ici. Demande-lui de les ouvrir.'
 
 /** Les mots d'un solde lu (`soldeAuReleve`), sauf le solde lui-même, que la page met en forme. */
 export function motsDuSolde(solde: SoldeLu): string {
@@ -300,8 +300,8 @@ const enCsv = (lignes: readonly (readonly string[])[]) => '﻿' + lignes.map((c)
 /** Un état par client ou par article, en CSV. */
 export function csvDeLEtat(nature: 'client' | 'article', annee: number, etat: Extract<EtatDeSynthese, { etat: 'lu' }>): string {
   const entete = nature === 'client'
-    ? ['Client', 'Documents', `Chiffre d'affaires HT ${annee}`]
-    : ['Article', 'Référence', 'Documents', `Chiffre d'affaires HT ${annee}`]
+    ? ['Client', 'Factures et avoirs', `Chiffre d'affaires HT ${annee}`]
+    : ['Article', 'Référence', 'Factures et avoirs', `Chiffre d'affaires HT ${annee}`]
   const corps = etat.lignes.map((l) => (nature === 'client'
     ? [l.libelle, String(l.documents), montantCsv(l.centimes)]
     : [l.libelle, l.detail ?? '', String(l.documents), montantCsv(l.centimes)]))

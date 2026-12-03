@@ -204,7 +204,7 @@ describe('SuperAdminPage — la règle des mots de passe du projet', () => {
     await ouvrir('Motdepasse12')
     await act(async () => { screen.getByRole('button', { name: 'Créer le cabinet' }).click() })
     expect(creations()).toEqual([])
-    expect(screen.getByText('Ce mot de passe ne suit pas la règle du projet : il doit contenir un symbole.')).toBeTruthy()
+    expect(screen.getByText('Ce mot de passe ne suit pas la règle du mot de passe : il doit contenir un symbole.')).toBeTruthy()
     await act(async () => { fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: MOT_DE_PASSE } }) })
     await act(async () => { screen.getByRole('button', { name: 'Créer le cabinet' }).click() })
     expect(creations()).toHaveLength(1)
@@ -214,11 +214,11 @@ describe('SuperAdminPage — la règle des mots de passe du projet', () => {
   // Trente-neuf caractères pour soixante-quatorze octets : l'écran dit la limite sous le champ, puis refuse avant tout appel.
   it('un mot de passe de plus de 72 octets ne part pas, même court en caractères : la limite est dite avant le clic, puis le refus', async () => {
     await ouvrir(`${'é'.repeat(35)}Aa1!`)
-    expect(screen.getByText(REGLE_DU_MOT_DE_PASSE).textContent).toContain('Au plus 72 octets')
+    expect(screen.getByText(REGLE_DU_MOT_DE_PASSE).textContent).toContain('72 caractères au plus')
     await act(async () => { screen.getByRole('button', { name: 'Créer le cabinet' }).click() })
     expect(creations()).toEqual([])
     expect(screen.getByText(
-      'Ce mot de passe ne suit pas la règle du projet : il doit faire au plus 72 octets (une lettre accentuée ou un symbole comme « € » compte pour plusieurs octets, et celui-ci en fait 74).',
+      'Ce mot de passe ne suit pas la règle du mot de passe : il doit faire 72 caractères au plus (une lettre accentuée ou un symbole comme « € » en compte plusieurs, et celui-ci en compte 74).',
     )).toBeTruthy()
     // Soixante-douze octets tout juste : il part.
     await act(async () => { fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: `${'é'.repeat(34)}Aa1!` } }) })

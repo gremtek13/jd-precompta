@@ -817,7 +817,7 @@ describe('AccesTab — envoyer un lien de réinitialisation au client', () => {
     await act(async () => { boutonLienDe().click() })
     expect(screen.getByRole('alert').textContent).toBe(
       "Trop de demandes rapprochées : le service d'authentification n'a pas envoyé de nouveau lien vers client@exemple.fr. "
-      + "Un lien vient peut-être d'y partir ; sinon, attends quelques minutes, puis réessaie.",
+      + "Un lien vient peut-être d'y partir ; sinon, patientez quelques minutes, puis réessayez.",
     )
     expect(screen.queryAllByRole('status')).toHaveLength(0)
 
@@ -1088,7 +1088,7 @@ describe('AccesTab — la règle des mots de passe du projet', () => {
     await saisir('1234567890')
     await act(async () => { screen.getByRole('button', { name: /Créer l'accès/ }).click() })
     expect(faux.appels).toEqual([])
-    expect(screen.getByText('Ce mot de passe ne suit pas la règle du projet : il doit contenir une minuscule, une majuscule et un symbole.')).toBeTruthy()
+    expect(screen.getByText('Ce mot de passe ne suit pas la règle du mot de passe : il doit contenir une minuscule, une majuscule et un symbole.')).toBeTruthy()
     // Le refus ne prend pas le verrou : le mot de passe corrigé part aussitôt.
     await act(async () => { fireEvent.change(screen.getByLabelText('Mot de passe initial'), { target: { value: MOT_DE_PASSE } }) })
     await act(async () => { screen.getByRole('button', { name: /Créer l'accès/ }).click() })
@@ -1100,11 +1100,11 @@ describe('AccesTab — la règle des mots de passe du projet', () => {
   // rendait en 500 et en anglais ; l'écran le dit avant l'appel, en français, et dit déjà la limite sous le champ.
   it('un mot de passe de plus de 72 octets ne part pas, même court en caractères : la limite est dite avant le clic, puis le refus', async () => {
     await saisir(`${'é'.repeat(35)}Aa1!`)
-    expect(screen.getByText(REGLE_DU_MOT_DE_PASSE).textContent).toContain('Au plus 72 octets')
+    expect(screen.getByText(REGLE_DU_MOT_DE_PASSE).textContent).toContain('72 caractères au plus')
     await act(async () => { screen.getByRole('button', { name: /Créer l'accès/ }).click() })
     expect(faux.appels).toEqual([])
     expect(screen.getByText(
-      'Ce mot de passe ne suit pas la règle du projet : il doit faire au plus 72 octets (une lettre accentuée ou un symbole comme « € » compte pour plusieurs octets, et celui-ci en fait 74).',
+      'Ce mot de passe ne suit pas la règle du mot de passe : il doit faire 72 caractères au plus (une lettre accentuée ou un symbole comme « € » en compte plusieurs, et celui-ci en compte 74).',
     )).toBeTruthy()
     // Soixante-douze octets tout juste : il part.
     await act(async () => { fireEvent.change(screen.getByLabelText('Mot de passe initial'), { target: { value: `${'é'.repeat(34)}Aa1!` } }) })
@@ -1126,7 +1126,7 @@ describe('AccesTab — la règle des mots de passe du projet', () => {
     })
     await act(async () => { screen.getByRole('button', { name: /Créer l'accès/ }).click() })
     expect(faux.appels).toHaveLength(1)
-    expect(screen.getByText('Ce mot de passe ne suit pas la règle du projet : il doit contenir une majuscule, un chiffre et un symbole.')).toBeTruthy()
+    expect(screen.getByText('Ce mot de passe ne suit pas la règle du mot de passe : il doit contenir une majuscule, un chiffre et un symbole.')).toBeTruthy()
     expect(screen.queryAllByRole('status').map((e) => e.textContent ?? '').filter((t) => t.includes('est créé'))).toEqual([])
   })
 

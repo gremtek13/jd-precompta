@@ -79,7 +79,7 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
             Ta plateforme agréée : {dire(connexionErreur)} Elle ne se relie ni ne se relève d’ici tant qu’elle n’est pas lue.
           </p>
         ) : connexion === undefined ? (
-          <p className="muted">Ta plateforme agréée : lecture…</p>
+          <p className="muted">Ta plateforme agréée : chargement…</p>
         ) : connexion === null ? (
           <p>
             Ta plateforme agréée : aucune n’est reliée à ta société. Relie celle par laquelle ta société émet ses factures
@@ -98,7 +98,7 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
       </div>
       <div className="plateforme-statuts">
         {superPdp === null ? (
-          <p className="muted">Super PDP : lecture…</p>
+          <p className="muted">Super PDP : chargement…</p>
         ) : superPdp.erreur !== null ? (
           <p>Super PDP : {dire(superPdp.erreur)}</p>
         ) : superPdp.configuree ? (
@@ -117,7 +117,7 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
 
       <div className="plateforme-statuts">
         {resumeAdresse === null ? (
-          <p className="muted">Ton adresse de réception : lecture…</p>
+          <p className="muted">Ton adresse de réception : chargement…</p>
         ) : resumeAdresse.etat === 'incomplete' ? (
           <p>
             Ton adresse de réception : elle n’a pas pu être lue en entier ({resumeAdresse.motif}). Elle ne se déclare pas d’ici

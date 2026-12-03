@@ -149,7 +149,7 @@ describe('« Mon analyse »', () => {
     const du = region('Ce que tes clients te doivent').textContent ?? ''
     expect(du).toContain(`En retard : ${formatMoney(1200)}`)
     expect(du).toContain(`Total : ${formatMoney(1200)} (1 facture)`)
-    expect(region('Ta trésorerie').textContent).toContain(`Solde au relevé du 31/10/2026 : ${formatMoney(4321.5)}`)
+    expect(region('Solde de ton compte').textContent).toContain(`Solde au relevé du 31/10/2026 : ${formatMoney(4321.5)}`)
 
     const parClient = within(region('Par client'))
     expect(parClient.getByText('Atelier Fictif')).toBeTruthy()
@@ -169,7 +169,7 @@ describe('« Mon analyse »', () => {
     expect(within(region('Par client')).getByText(MUET_ETAT)).toBeTruthy()
     expect(within(region('Par mois')).getByText(MUET_ETAT)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Exporter (CSV)' })).toBeNull()
-    expect(region('Ta trésorerie').textContent).toContain(formatMoney(4321.5))
+    expect(region('Solde de ton compte').textContent).toContain(formatMoney(4321.5))
   })
 
   it('le registre lu en partie fait taire « ce que tes clients te doivent », pas le chiffre d’affaires', async () => {
@@ -188,7 +188,7 @@ describe('« Mon analyse »', () => {
     expect(screen.queryByRole('region', { name: 'Ce que tes clients te doivent' })).toBeNull()
     expect(screen.queryByText('Tes ventes en détail')).toBeNull()
     expect(faux.demandes).not.toContain('factures_emises')
-    expect(region('Ta trésorerie').textContent).toContain(formatMoney(4321.5))
+    expect(region('Solde de ton compte').textContent).toContain(formatMoney(4321.5))
   })
 
   it('la case « Ventes » retirée en base depuis la connexion : rien des ventes ne se lit ni ne se dit', async () => {
@@ -205,7 +205,7 @@ describe('« Mon analyse »', () => {
     faux.droitsContexte = { d1: { ventes: true, banque: false, caisse: false } }
     page()
     await screen.findByText('Tes indicateurs')
-    expect(screen.queryByRole('region', { name: 'Ta trésorerie' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Solde de ton compte' })).toBeNull()
     expect(faux.demandes).not.toContain('controles_releves_bancaires')
   })
 
@@ -273,7 +273,7 @@ describe('« Mon analyse »', () => {
     const [{ nom, contenu }] = faux.telecharges
     expect(nom).toBe('ventes-par-client-2026.csv')
     expect(contenu.startsWith('﻿')).toBe(true)
-    expect(contenu.slice(1).split('\r\n')).toEqual(['Client;Documents;Chiffre d\'affaires HT 2026', 'Atelier Fictif;1;1000,00'])
+    expect(contenu.slice(1).split('\r\n')).toEqual(['Client;Factures et avoirs;Chiffre d\'affaires HT 2026', 'Atelier Fictif;1;1000,00'])
     // L'année d'avant se choisit, et l'état la suit.
     fireEvent.change(screen.getByLabelText('Année'), { target: { value: '2025' } })
     expect(within(region('Par client')).getByText('Boutique Essai')).toBeTruthy()

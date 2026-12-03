@@ -128,8 +128,8 @@ export function reserveCloturesInconnues(
   // dit « il reste donc réclamé » serait fausse. Le même paramètre que `exercicesAReclamer`, pour que les deux ne divergent pas.
   if (!exerciceReclame(annee - 1, options.premiereAnneeTenue)) return null
   if (!options.technique) {
-    return `Certains documents demandés ci-dessus peuvent concerner une année que ton comptable a `
-      + `déjà bouclée — dans ce cas il te le dira, tu n'as rien à faire.`
+    return 'Certains documents demandés ci-dessus peuvent concerner une année déjà clôturée par ton cabinet ; dans ce cas, '
+      + 'rien à faire de ton côté.'
   }
   return `Impossible de vérifier si l'exercice ${annee - 1} est clôturé (${motif}) : il reste donc `
     + `réclamé ci-dessous. Si sa clôture est déjà cochée dans l'onglet Clôture, ces points-là sont à ignorer.`

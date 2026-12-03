@@ -81,10 +81,11 @@ const SYMBOLES = SORTES_DE_CARACTERES.find((s) => s.sorte === 'un symbole')?.car
  * La règle en une phrase : ce que les écrans disent sous le champ, avant le clic. Les symboles se listent depuis le jeu
  * même que `refusDeLaRegle` consulte : la phrase ne peut pas promettre un symbole que l'écran refuserait.
  */
-export const REGLE_DU_MOT_DE_PASSE = `Règle du projet : au moins ${LONGUEUR_MINIMALE_MOT_DE_PASSE} caractères, dont `
+export const REGLE_DU_MOT_DE_PASSE = `Règle du mot de passe : au moins ${LONGUEUR_MINIMALE_MOT_DE_PASSE} caractères, dont `
   + `${enumeration(SORTES_DE_CARACTERES.map((s) => s.sorte))} — l'un de ${[...SYMBOLES].join(' ')} `
   + "(une lettre accentuée, « € » ou l'espace ne comptent pas). "
-  + `Au plus ${LONGUEUR_MAXIMALE_MOT_DE_PASSE_EN_OCTETS} octets : une lettre accentuée ou « € » en compte plusieurs.`
+  // Le maximum est de 72 OCTETS (bcrypt) : dit en caractères pour qui le lit, une lettre accentuée ou « € » en comptant plusieurs.
+  + `${LONGUEUR_MAXIMALE_MOT_DE_PASSE_EN_OCTETS} caractères au plus (une lettre accentuée ou « € » en compte plusieurs).`
 
 /**
  * Ce que la règle refuse d'un mot de passe, dit en français, ou null s'il la suit : jugé avant tout appel, il dit tout
@@ -104,11 +105,11 @@ export function refusDeLaRegle(motDePasse: string): string | null {
   const exigences = [
     ...(court ? [`faire au moins ${LONGUEUR_MINIMALE_MOT_DE_PASSE} caractères`] : []),
     ...(long
-      ? [`faire au plus ${LONGUEUR_MAXIMALE_MOT_DE_PASSE_EN_OCTETS} octets (une lettre accentuée ou un symbole comme « € » compte pour plusieurs octets, et celui-ci en fait ${octets})`]
+      ? [`faire ${LONGUEUR_MAXIMALE_MOT_DE_PASSE_EN_OCTETS} caractères au plus (une lettre accentuée ou un symbole comme « € » en compte plusieurs, et celui-ci en compte ${octets})`]
       : []),
     ...(manquantes.length > 0 ? [`contenir ${enumeration(manquantes)}`] : []),
   ]
-  return `Ce mot de passe ne suit pas la règle du projet : il doit ${exigences.join(', et ')}.`
+  return `Ce mot de passe ne suit pas la règle du mot de passe : il doit ${exigences.join(', et ')}.`
 }
 
 // ── DÉBUT COPIE refusDuService ───────────────────────────────────────────────────────────────────────────────────────
@@ -238,7 +239,7 @@ export function refusDuNouveauMotDePasse(motDePasse: string, confirmation: strin
  */
 export const MESSAGE_LIEN_DEMANDE =
   "Si un compte existe pour cette adresse, un e-mail vient d'y partir avec un lien pour choisir un nouveau mot de passe. " +
-  "Le lien ne sert qu'une fois. Pense à regarder dans les courriers indésirables."
+  "Le lien ne sert qu'une fois. Penser à regarder aussi dans les courriers indésirables."
 
 // Ce que porte une erreur du client d'authentification (`AuthError` : `code`, `status`, `name`), lu sur la valeur et
 // non sur sa classe (erreursSupabase.test.ts interdit `instanceof Error` hors d'invokeErreur.ts).
@@ -262,7 +263,10 @@ function sansReponse(t: ReturnType<typeof traits>): boolean {
   return t.nom === 'AuthRetryableFetchError' && t.statut === 0
 }
 
-const SANS_REPONSE = "Le service de connexion n'a pas répondu : vérifie la connexion à Internet, puis réessaie."
+const SANS_REPONSE = "Le service de connexion n'a pas répondu : vérifier la connexion à Internet, puis réessayer."
+
+/** Une erreur sans message lisible, dite sans tutoyer ni vouvoyer : l'écran d'avant la connexion sert le cabinet et le client. */
+const RAISON_INCONNUE = 'erreur inattendue. Réessayer ; si cela dure, prévenir le cabinet.'
 
 /**
  * L'erreur d'une demande de lien. Aucune ne nomme le compte. Le débit propre à UN compte (une demande par minute)
@@ -271,10 +275,10 @@ const SANS_REPONSE = "Le service de connexion n'a pas répondu : vérifie la con
  */
 export function messageErreurDuLien(erreur: unknown): string {
   const t = traits(erreur)
-  if (tropDeDemandes(t)) return 'Trop de demandes en peu de temps : attends quelques minutes avant de redemander un lien.'
+  if (tropDeDemandes(t)) return 'Trop de demandes en peu de temps : patienter quelques minutes avant de redemander un lien.'
   if (t.code === 'email_address_invalid') return "Cette adresse e-mail n'est pas valide."
   if (sansReponse(t)) return SANS_REPONSE
-  return `Le lien n'a pas pu être demandé : ${messageErreur(erreur, 'raison inconnue')}`
+  return `Le lien n'a pas pu être demandé : ${messageErreur(erreur, RAISON_INCONNUE)}`
 }
 
 /**
@@ -285,32 +289,32 @@ export function messageErreurDuLien(erreur: unknown): string {
  */
 export function messageErreurDeConnexion(erreur: unknown): string {
   const t = traits(erreur)
-  if (t.code === 'invalid_credentials' || (t.code === null && t.statut === 400)) return 'Email ou mot de passe incorrect.'
-  if (tropDeDemandes(t)) return 'Trop de tentatives en peu de temps : attends quelques minutes, puis réessaie.'
+  if (t.code === 'invalid_credentials' || (t.code === null && t.statut === 400)) return 'Adresse e-mail ou mot de passe incorrect.'
+  if (tropDeDemandes(t)) return 'Trop de tentatives en peu de temps : patienter quelques minutes, puis réessayer.'
   if (sansReponse(t)) return SANS_REPONSE
-  return `La connexion n'a pas pu se faire : ${messageErreur(erreur, 'raison inconnue')}`
+  return `La connexion n'a pas pu se faire : ${messageErreur(erreur, RAISON_INCONNUE)}`
 }
 
 /** L'erreur du changement de mot de passe. */
 export function messageErreurDuMotDePasse(erreur: unknown): string {
   const t = traits(erreur)
-  if (t.code === 'same_password') return "C'est déjà le mot de passe de ce compte : choisis-en un autre."
+  if (t.code === 'same_password') return "C'est déjà le mot de passe de ce compte : en choisir un autre."
   // La même phrase que les trois fonctions qui créent des comptes, ce qui manque compris.
   const refus = refusDuMotDePasse(erreur)
-  if (refus !== null) return `${refus} Choisis-en un autre.`
+  if (refus !== null) return `${refus} En choisir un autre.`
   // Un compte qui a un second facteur ne change son mot de passe que d'une session qui a donné son code (ligne 51.5, étape
   // C7) : la porte de l'application (App.tsx) le demande avant cet écran ; s'il manque quand même, le refus le dit, avant le
   // 401 qui dirait à tort la session expirée.
   if (t.code === 'insufficient_aal') {
-    return "Ce compte a un second facteur : son code doit être donné avant de changer le mot de passe. Déconnecte-toi, puis redemande un lien depuis l'écran de connexion."
+    return "Ce compte a un second facteur : son code doit être donné avant de changer le mot de passe. Se déconnecter, puis redemander un lien depuis l'écran de connexion."
   }
   // `session_not_found` devient une `AuthSessionMissingError` dans auth-js (lib/fetch.js, handleError).
   if (t.nom === 'AuthSessionMissingError' || t.code === 'session_expired' || t.statut === 401 || t.statut === 403) {
-    return "La session ouverte par le lien a expiré : déconnecte-toi, puis redemande un lien depuis l'écran de connexion."
+    return "La session ouverte par le lien a expiré : se déconnecter, puis redemander un lien depuis l'écran de connexion."
   }
-  if (tropDeDemandes(t)) return 'Trop de demandes en peu de temps : attends quelques minutes, puis réessaie.'
+  if (tropDeDemandes(t)) return 'Trop de demandes en peu de temps : patienter quelques minutes, puis réessayer.'
   if (sansReponse(t)) return SANS_REPONSE
-  return `Le mot de passe n'a pas pu être changé : ${messageErreur(erreur, 'raison inconnue')}`
+  return `Le mot de passe n'a pas pu être changé : ${messageErreur(erreur, RAISON_INCONNUE)}`
 }
 
 // ── LE LIEN ENVOYÉ PAR LE CABINET (onglet Accès, décision du cabinet du 10/10/2026) ──────────────────────────────────
@@ -342,7 +346,7 @@ export function messageErreurDuLienEnvoye(adresse: string, erreur: unknown): str
     // Le débit du service, par compte (un lien vient peut-être d'y partir, demandé d'ici ou par le client lui-même depuis
     // l'écran de connexion) ou pour tout le projet. Le refus n'envoie rien.
     return `Trop de demandes rapprochées : le service d'authentification n'a pas envoyé de nouveau lien vers ${adresse}. `
-      + "Un lien vient peut-être d'y partir ; sinon, attends quelques minutes, puis réessaie."
+      + "Un lien vient peut-être d'y partir ; sinon, patientez quelques minutes, puis réessayez."
   }
   if (t.code === 'email_address_invalid') {
     return `Le service d'authentification refuse l'adresse ${adresse} comme invalide : aucun lien n'est parti.`
@@ -350,7 +354,7 @@ export function messageErreurDuLienEnvoye(adresse: string, erreur: unknown): str
   // Sans réponse, la demande a pu atteindre le service ou non : on ne le sait pas, et l'écran le dit.
   if (sansReponse(t)) {
     return `Le service de connexion n'a pas répondu : on ne sait pas si le lien est parti vers ${adresse}. `
-      + 'Vérifie la connexion à Internet, puis réessaie.'
+      + 'Vérifiez la connexion à Internet, puis réessayez.'
   }
-  return `Le lien n'a pas pu partir vers ${adresse} : ${messageErreur(erreur, 'raison inconnue')}`
+  return `Le lien n'a pas pu partir vers ${adresse} : ${messageErreur(erreur, 'erreur inattendue. Réessayez dans quelques minutes.')}`
 }

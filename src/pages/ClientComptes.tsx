@@ -71,8 +71,7 @@ export default function ClientComptes() {
         <p className="error-text" title={scinderLeMotif(lue.motif).technique ?? undefined}>Tes comptes ne s’affichent pas : {scinderLeMotif(lue.motif).phrase}. Recharge la page.</p>
       ) : lue.etat === 'sans_comptes' ? (
         <p className="muted">
-          Ton accès ne porte plus « Comptes » sur cette société : tes comptes ne s’affichent pas ici. Pour les retrouver, demande
-          à ton cabinet d’ajouter « Comptes » à ton accès.
+          Ton cabinet n’a pas ouvert « Mes comptes » dans ton espace pour cette société : demande-lui de l’ouvrir.
         </p>
       ) : !lue.situations.complete ? (
         <BandeauLecturePartielle

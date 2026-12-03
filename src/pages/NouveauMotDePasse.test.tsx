@@ -74,7 +74,7 @@ describe('NouveauMotDePasse', () => {
     const { onTermine } = monter()
     saisir('Ab1!'.repeat(2), 'Ab1!'.repeat(2))
     fireEvent.submit(formulaire())
-    expect(screen.getByRole('alert').textContent).toBe('Ce mot de passe ne suit pas la règle du projet : il doit faire au moins 10 caractères.')
+    expect(screen.getByRole('alert').textContent).toBe('Ce mot de passe ne suit pas la règle du mot de passe : il doit faire au moins 10 caractères.')
     expect(faux.appels).toEqual([])
     expect(onTermine).not.toHaveBeenCalled()
   })
@@ -93,7 +93,7 @@ describe('NouveauMotDePasse', () => {
     saisir('motdepassesimple', 'motdepassesimple')
     fireEvent.submit(formulaire())
     expect(screen.getByRole('alert').textContent)
-      .toBe('Ce mot de passe ne suit pas la règle du projet : il doit contenir une majuscule, un chiffre et un symbole.')
+      .toBe('Ce mot de passe ne suit pas la règle du mot de passe : il doit contenir une majuscule, un chiffre et un symbole.')
     expect(faux.appels).toEqual([])
     expect(onTermine).not.toHaveBeenCalled()
   })
@@ -102,12 +102,12 @@ describe('NouveauMotDePasse', () => {
   // le champ, le refus se lit avant tout appel, et soixante-douze octets tout juste partent.
   it('un mot de passe de plus de 72 octets ne part pas, même court en caractères : la limite est dite avant le clic, puis le refus', async () => {
     const { onTermine } = monter()
-    expect(screen.getByText(REGLE_DU_MOT_DE_PASSE).textContent).toContain('Au plus 72 octets')
+    expect(screen.getByText(REGLE_DU_MOT_DE_PASSE).textContent).toContain('72 caractères au plus')
     const trop = `${'é'.repeat(35)}Aa1!`
     saisir(trop, trop)
     fireEvent.submit(formulaire())
     expect(screen.getByRole('alert').textContent).toBe(
-      'Ce mot de passe ne suit pas la règle du projet : il doit faire au plus 72 octets (une lettre accentuée ou un symbole comme « € » compte pour plusieurs octets, et celui-ci en fait 74).',
+      'Ce mot de passe ne suit pas la règle du mot de passe : il doit faire 72 caractères au plus (une lettre accentuée ou un symbole comme « € » en compte plusieurs, et celui-ci en compte 74).',
     )
     expect(faux.appels).toEqual([])
     expect(onTermine).not.toHaveBeenCalled()
@@ -126,7 +126,7 @@ describe('NouveauMotDePasse', () => {
     expect(faux.appels).toEqual([{ password: MOT_DE_PASSE }])
     expect(screen.getByRole('alert').textContent).toBe(
       "Le service d'authentification refuse ce mot de passe : il ne suit pas la règle des mots de passe du projet, réglée au "
-      + 'tableau de bord de Supabase — il est trop court. Choisis-en un autre.',
+      + 'tableau de bord de Supabase — il est trop court. En choisir un autre.',
     )
     expect(onTermine).not.toHaveBeenCalled()
   })
@@ -182,7 +182,7 @@ describe('NouveauMotDePasse', () => {
     const { onTermine } = monter()
     saisir(MOT_DE_PASSE, MOT_DE_PASSE)
     await act(async () => { fireEvent.submit(formulaire()) })
-    expect(screen.getByRole('alert').textContent).toBe("C'est déjà le mot de passe de ce compte : choisis-en un autre.")
+    expect(screen.getByRole('alert').textContent).toBe("C'est déjà le mot de passe de ce compte : en choisir un autre.")
     expect(onTermine).not.toHaveBeenCalled()
     faux.resultat = { data: { user: { id: 'u-client' } }, error: null }
     await act(async () => { fireEvent.submit(formulaire()) })
@@ -196,7 +196,7 @@ describe('NouveauMotDePasse', () => {
     saisir(MOT_DE_PASSE, MOT_DE_PASSE)
     await act(async () => { fireEvent.submit(formulaire()) })
     expect(screen.getByRole('alert').textContent)
-      .toBe("La session ouverte par le lien a expiré : déconnecte-toi, puis redemande un lien depuis l'écran de connexion.")
+      .toBe("La session ouverte par le lien a expiré : se déconnecter, puis redemander un lien depuis l'écran de connexion.")
     expect(onTermine).not.toHaveBeenCalled()
   })
 

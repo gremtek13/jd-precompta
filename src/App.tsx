@@ -67,8 +67,8 @@ function LienSansEffet({ avis, email, onContinuer, onDeconnexion }: {
         <h1>Lien de réinitialisation</h1>
         <p className="error-text" role="alert">{avis}</p>
         <p className="muted" style={{ margin: '12px 0 20px' }}>
-          {email ? `Tu es connecté avec le compte ${email}.` : 'Tu es déjà connecté.'} Pour recevoir un nouveau lien,
-          déconnecte-toi, puis choisis « Mot de passe oublié ? ».
+          {email ? `Session ouverte avec le compte ${email}.` : 'Une session est déjà ouverte.'} Pour recevoir un nouveau lien :
+          se déconnecter, puis choisir « Mot de passe oublié ? ».
         </p>
         <button className="btn btn-primary" type="button" onClick={onContinuer} style={{ width: '100%' }}>
           Continuer

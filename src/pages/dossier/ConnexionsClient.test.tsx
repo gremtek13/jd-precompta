@@ -170,8 +170,8 @@ describe('« Tes plateformes », selon l’état', () => {
     monterSection(undefined)
     expect(texteRendu()).not.toMatch(/aucune|pas relié/)
     expect(screen.queryAllByRole('button')).toEqual([])
-    screen.getByText('Ta plateforme agréée : lecture…')
-    screen.getByText('Super PDP : lecture…')
+    screen.getByText('Ta plateforme agréée : chargement…')
+    screen.getByText('Super PDP : chargement…')
   })
 
   it('rien de relié : chacune le dit, et s’offre à relier', async () => {
@@ -496,7 +496,7 @@ describe('« Ton adresse de réception »', () => {
 
   it('avant la lecture : « lecture… », ni vide ni geste', () => {
     monterSection()
-    expect(phrasesAdresse()).toEqual(['Ton adresse de réception : lecture…'])
+    expect(phrasesAdresse()).toEqual(['Ton adresse de réception : chargement…'])
     expect(screen.queryByRole('button', { name: /adresse/ })).toBeNull()
     expect(texteRendu()).not.toMatch(/tu n’en as pas/)
   })
