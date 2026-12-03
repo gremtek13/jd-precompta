@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cheminDuDossier, compterLesLignes, confronterLeManifeste, COPIE_DES_FICHIERS_PREVUE, copieAAttester, inventaireDuDossier,
+  cheminDuDossier, compterLesLignes, confronterLeManifeste, COPIE_DES_FICHIERS_PREVUE, ENTETE_DES_FICHIERS, ENTETE_DES_FICHIERS_D_HIER, copieAAttester, inventaireDuDossier,
   manifesteDeLaCopie, MOTIF_HORS_DU_DOSSIER, nomDuZipDeLaCopie, PHRASE_SANS_DOSSIER, rappelDeLaCopie, relireUnFichier, sha256Hex, unMoisApres,
   type FichierLu, type SourcesDuDossier,
 } from './copieDesFichiers'
@@ -150,6 +150,26 @@ describe('le manifeste rechargé (CFC-Q2 (B))', () => {
     expect(await confronterLeManifeste(texte, { ...copie, faite_le: '2026-11-12T23:10:00Z' })).toEqual({ ok: true })
   })
 
+  it('chaque fichier porte sa nature et l’identifiant de la ligne qui le cite ; un manifeste d’hier, à quatre colonnes, reste reconnu (SAUV2-Q1 (A))', async () => {
+    const { texte } = await copieEtManifeste()
+    const lignes = await lignesDEssai()
+    const fichiers = texte.slice(texte.indexOf(ENTETE_DES_FICHIERS)).split('\n').filter((l) => l.split('\t').length === 6)
+    expect(fichiers).toHaveLength(lignes.filter((l) => l.etat !== 'MANQUANT').length)
+    for (const l of lignes.filter((x) => x.etat !== 'MANQUANT')) {
+      expect(fichiers).toContain(`${l.nom}\t${l.taille}\t${l.sha256}\t${l.etat}\t${l.nature}\t${l.ligne}`)
+      expect(l.ligne).toMatch(/^[0-9a-f-]{36}$/)
+    }
+    // Le manifeste d'hier : le même, sous l'en-tête d'hier, sans les deux dernières colonnes.
+    const dHier = texte.replace(ENTETE_DES_FICHIERS, ENTETE_DES_FICHIERS_D_HIER)
+      .split('\n').map((l) => (l.split('\t').length === 6 ? l.split('\t').slice(0, 4).join('\t') : l)).join('\n')
+    const copieDHier = { id: COPIE, faite_le: '2026-11-12T10:05:00Z', nb_fichiers: 4, empreinte_du_manifeste: await sha256Hex(octets(dHier)) }
+    expect(await confronterLeManifeste(dHier, copieDHier)).toEqual({ ok: true })
+    // Les deux formes ne se mêlent pas : des lignes d'hier sous l'en-tête d'aujourd'hui ne se comptent pas.
+    const mele = dHier.replace(ENTETE_DES_FICHIERS_D_HIER, ENTETE_DES_FICHIERS)
+    const c = await confronterLeManifeste(mele, { ...copieDHier, empreinte_du_manifeste: await sha256Hex(octets(mele)) })
+    expect(c).toMatchObject({ ok: false, raison: 'incomplet' })
+  })
+
   it('d’une autre copie, retouché, tronqué, à une autre date, ou qui n’est pas un manifeste : refusé, et la raison dite', async () => {
     const { texte, copie } = await copieEtManifeste()
     const raison = async (t: string) => { const c = await confronterLeManifeste(t, copie); return c.ok ? 'ok' : c.raison }
@@ -158,7 +178,7 @@ describe('le manifeste rechargé (CFC-Q2 (B))', () => {
     expect(await raison(texte.replace('fichiers : 4 ;', 'fichiers : 5 ;'))).toBe('retouche')
     expect(await raison(texte.replace('\r', '').replace(/\n/g, '\r\n'))).not.toBe('ok')
     expect(await raison(texte.slice(0, texte.indexOf('FIN DU MANIFESTE')))).toBe('incomplet')
-    const sansDerniereLigne = texte.split('\n').filter((l) => !l.endsWith('\tnon vérifié')).join('\n')
+    const sansDerniereLigne = texte.split('\n').filter((l) => !l.includes('\tnon vérifié\t')).join('\n')
     expect(await raison(sansDerniereLigne)).toBe('incomplet')
     expect(await raison(texte.replace('Fabriquée le : 2026-11-12', 'Fabriquée le : 2026-11-02'))).toBe('date')
     expect(await raison('bonjour')).toBe('illisible')
