@@ -8,7 +8,7 @@ import DossiersList, { PRIORITES_SANS_DOSSIER } from './DossiersList'
 // sens le plus dangereux du dépôt : elle ne fabriquait pas une alerte, elle en EFFAÇAIT une.
 //
 // `nbAvecAlerte` était calculé sur les dossiers retenus par la recherche, puis servi à trois chiffres
-// qui décrivent le CABINET et sont rendus AU-DESSUS de la liste : la tuile « À régler », la tuile
+// qui décrivent le CABINET et sont rendus AU-DESSUS de la liste : la tuile « À examiner », la tuile
 // « À jour » (valant `dossiers.length - nbAvecAlerte`, donc un MÉLANGE des deux ensembles) et le
 // sous-titre des priorités. Taper un nom faisait monter « À jour » jusqu'au total des dossiers.
 //
@@ -148,7 +148,7 @@ describe('DossiersList — la recherche filtre la liste, jamais le tableau de bo
 
     expect(nomsDeLaListe()).toEqual(['Alpha Santé', 'Bravo Cabinet', 'Charlie Soins'])
     expect(valeurTuile('Dossiers suivis')).toBe('3')
-    expect(valeurTuile('À régler')).toBe('1')
+    expect(valeurTuile('À examiner')).toBe('1')
     expect(valeurTuile('À jour')).toBe('2')
     expect(screen.getByText(/1 dossier\(s\) avec un point ouvert/)).toBeTruthy()
 
@@ -159,11 +159,11 @@ describe('DossiersList — la recherche filtre la liste, jamais le tableau de bo
     // La liste se réduit : c'est tout ce qu'une recherche doit faire.
     expect(nomsDeLaListe()).toEqual(['Bravo Cabinet'])
 
-    // Et rien d'autre ne bouge. Avant correction : « À régler » tombait à 0 avec la mention « aucun
+    // Et rien d'autre ne bouge. Avant correction : « À examiner » tombait à 0 avec la mention « aucun
     // point ouvert », « À jour » montait à 3, et le widget des priorités continuait d'afficher Alpha
     // sous un sous-titre annonçant « 0 dossier(s) avec un point ouvert ».
     expect(valeurTuile('Dossiers suivis')).toBe('3')
-    expect(valeurTuile('À régler')).toBe('1')
+    expect(valeurTuile('À examiner')).toBe('1')
     expect(valeurTuile('À jour')).toBe('2')
     expect(screen.getByText(/1 dossier\(s\) avec un point ouvert/)).toBeTruthy()
   })
@@ -180,7 +180,7 @@ describe('DossiersList — la recherche filtre la liste, jamais le tableau de bo
 
     expect(nomsDeLaListe()).toEqual([])
     expect(screen.getByText('Aucun dossier ne correspond.')).toBeTruthy()
-    expect(valeurTuile('À régler')).toBe('1')
+    expect(valeurTuile('À examiner')).toBe('1')
     expect(valeurTuile('À jour')).toBe('2')
   })
 })
@@ -413,7 +413,7 @@ describe('DossiersList — le verrou de création d’un dossier', () => {
 // part ; validé sans être marqué clos, il ne se réclame plus (VUE-Q1 (A)). Le faux client ne filtre pas l'année : les jeux le
 // font. Données FICTIVES.
 describe('DossiersList — l’exercice précédent encore réclamé', () => {
-  it('ni clos ni validé : le dossier passe « À régler », sous le badge de son année ; validé : à jour', async () => {
+  it('ni clos ni validé : le dossier passe « À examiner », sous le badge de son année ; validé : à jour', async () => {
     await afficher()
     cleanup()
     faux.parTable.exercices_clotures = [{ dossier_id: 'alpha', annee: ANNEE - 1 }]
@@ -424,7 +424,7 @@ describe('DossiersList — l’exercice précédent encore réclamé', () => {
     ]
     await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
     // Alpha (sa pièce) et Bravo (onze mois de l'an dernier) : Charlie, validé sans marque, est à jour.
-    expect(valeurTuile('À régler')).toBe('2')
+    expect(valeurTuile('À examiner')).toBe('2')
     expect(valeurTuile('À jour')).toBe('1')
     expect(screen.getAllByText(`11 relevé(s) ${ANNEE - 1} manquant(s)`).length).toBeGreaterThan(0)
   })
@@ -453,10 +453,10 @@ describe('DossiersList — la première année tenue : l’exercice d’avant ne
   }
   const badgeDeBravo = () => screen.queryAllByText(`11 relevé(s) ${ANNEE - 1} manquant(s)`).length
 
-  it('levé, tenu depuis l’année en cours : Bravo n’a plus de relevé de l’an dernier à fournir — seule Alpha reste « À régler »', async () => {
+  it('levé, tenu depuis l’année en cours : Bravo n’a plus de relevé de l’an dernier à fournir — seule Alpha reste « À examiner »', async () => {
     faux.premiereAnneeTenuePrevue = true
     await monterLeScenario({ premiere_annee_tenue: ANNEE })
-    expect(valeurTuile('À régler')).toBe('1')
+    expect(valeurTuile('À examiner')).toBe('1')
     expect(valeurTuile('À jour')).toBe('2')
     expect(badgeDeBravo()).toBe(0)
   })
@@ -464,7 +464,7 @@ describe('DossiersList — la première année tenue : l’exercice d’avant ne
   it('levé, tenu depuis l’an dernier : l’exercice précédent se réclame comme hier', async () => {
     faux.premiereAnneeTenuePrevue = true
     await monterLeScenario({ premiere_annee_tenue: ANNEE - 1 })
-    expect(valeurTuile('À régler')).toBe('2')
+    expect(valeurTuile('À examiner')).toBe('2')
     expect(valeurTuile('À jour')).toBe('1')
     expect(badgeDeBravo()).toBeGreaterThan(0)
   })
@@ -472,20 +472,20 @@ describe('DossiersList — la première année tenue : l’exercice d’avant ne
   it('levé, année non dite (nulle) : tout se réclame comme hier — jamais « tenu depuis toujours » ni « depuis cette année »', async () => {
     faux.premiereAnneeTenuePrevue = true
     await monterLeScenario({ premiere_annee_tenue: null })
-    expect(valeurTuile('À régler')).toBe('2')
+    expect(valeurTuile('À examiner')).toBe('2')
     expect(badgeDeBravo()).toBeGreaterThan(0)
   })
 
   it('levé, colonne absente de la lecture : comme une année non dite', async () => {
     faux.premiereAnneeTenuePrevue = true
     await monterLeScenario(null)
-    expect(valeurTuile('À régler')).toBe('2')
+    expect(valeurTuile('À examiner')).toBe('2')
     expect(badgeDeBravo()).toBeGreaterThan(0)
   })
 
   it('baissé : une année portée par la lecture ne change rien — la colonne n’existe pas encore en base, la règle est celle d’hier', async () => {
     await monterLeScenario({ premiere_annee_tenue: ANNEE })
-    expect(valeurTuile('À régler')).toBe('2')
+    expect(valeurTuile('À examiner')).toBe('2')
     expect(valeurTuile('À jour')).toBe('1')
     expect(badgeDeBravo()).toBeGreaterThan(0)
   })

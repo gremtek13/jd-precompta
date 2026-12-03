@@ -149,7 +149,7 @@ const CLASSE = mouvement({
   id: 'm-cls', date: '2026-06-04', montant: 478.5, libelle: 'VIR CABINET DURAND', statut: 'rapprochee', encaissements_de_factures: true,
 })
 const LIBRE = mouvement({ id: 'm-libre', libelle: 'PRLV ATELIER FICTIF' })
-// Le lot « Sans doute possible » : une pièce à valider que la banque confirme par ses trois signaux.
+// Le lot « Rapprochements certains » : une pièce à valider que la banque confirme par ses trois signaux.
 const CERTAIN = mouvement({ id: 'm-certain', date: '2026-06-05', montant: -250, libelle: 'CB IMPRIMERIE FICTIVE' })
 // Le lot des règles d'affectation : des frais de tenue de compte, qu'une règle range en frais bancaires.
 const FRAIS = mouvement({ id: 'm-frais', date: '2026-06-30', montant: -8.5, libelle: 'FRAIS TENUE DE COMPTE' })

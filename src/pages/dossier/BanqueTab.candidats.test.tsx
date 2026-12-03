@@ -360,9 +360,9 @@ describe('les lots, sur un dossier basculé : aucun ne prend un crédit qu’une
     expect(piecesValidees()).toEqual(['p-cert'])
   })
 
-  it('« À trancher par l’opérateur » dit, de la paire d’un crédit candidat, ce que sa vente en dit', async () => {
+  it('« À trancher par vous » dit, de la paire d’un crédit candidat, ce que sa vente en dit', async () => {
     rendre()
-    const carte = (await screen.findByRole('heading', { name: /^À trancher par l'opérateur/ })).closest('.card') as HTMLElement
+    const carte = (await screen.findByRole('heading', { name: /^À trancher par vous/ })).closest('.card') as HTMLElement
     const ligne = within(carte).getAllByRole('row').find((r) => texteDe(r).includes('VIR SEPA RECU 7781')) as HTMLElement
     expect(texteDe(within(ligne).getAllByRole('cell')[3])).toBe(`fournisseur non confirmé par le libellé bancaire — ${JUSTIFICATIF_FACTURE}`)
   })

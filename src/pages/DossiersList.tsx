@@ -270,7 +270,7 @@ export default function DossiersList() {
   const alerte = (d: DossierRow) => d.nbAValider > 0 || d.moisPresents < d.moisEcoules || !d.cotisationsOk || d.relevesPrecedents !== null
   const trie = [...filtered].sort((a, b) => Number(alerte(b)) - Number(alerte(a)) || a.nom.localeCompare(b.nom))
   // Sur `dossiers` et NON sur `filtered` : ce compte alimente trois chiffres qui décrivent le
-  // CABINET — les tuiles « À régler » et « À jour », et le sous-titre des priorités — tous rendus
+  // CABINET — les tuiles « À examiner » et « À jour », et le sous-titre des priorités — tous rendus
   // au-dessus de la liste, donc au-dessus de sa recherche. Branché sur l'ensemble cherché, il
   // mentait dans le sens le plus dangereux : « À jour » valant `dossiers.length - nbAvecAlerte`,
   // une recherche sans résultat affichait TOUS les dossiers à jour, et le widget des priorités en
@@ -355,7 +355,7 @@ export default function DossiersList() {
             </div>
             <div className="span-3">
               <KpiTile
-                libelle="À régler"
+                libelle="À examiner"
                 valeur={nbAvecAlerte}
                 statut={nbAvecAlerte > 0 ? 'warning' : 'ok'}
                 detail={nbAvecAlerte > 0 ? 'dossiers avec un point ouvert' : 'aucun point ouvert'}
@@ -409,7 +409,7 @@ export default function DossiersList() {
               plein
             >
               {priorites.length === 0 ? (
-                <p className="widget-vide" style={{ padding: '10px 20px 20px' }}>{dossiers.length === 0 ? PRIORITES_SANS_DOSSIER : 'Rien à traiter — beau travail.'}</p>
+                <p className="widget-vide" style={{ padding: '10px 20px 20px' }}>{dossiers.length === 0 ? PRIORITES_SANS_DOSSIER : 'Aucun dossier ne demande d’intervention.'}</p>
               ) : (
                 <div className="liste-priorites">
                   {/* Toute la ligne est le lien, pas un bouton "Ouvrir" en bout de ligne : sur une
@@ -483,7 +483,7 @@ export default function DossiersList() {
           >
             <div className="table-scroll">
               {filtered.length === 0 ? (
-                <div className="empty-state">{search ? 'Aucun dossier ne correspond.' : "Aucun dossier pour l'instant."}</div>
+                <div className="empty-state">{search ? 'Aucun dossier ne correspond.' : 'Aucun dossier pour l’instant : « Nouveau dossier » crée le premier.'}</div>
               ) : (
                 <table>
                   <thead>
@@ -533,7 +533,7 @@ export default function DossiersList() {
                         </td>
                         <td className="hide-mobile">
                           {d.cotisationsOk ? (
-                            <span className="badge badge-ok">reçues</span>
+                            <span className="badge badge-ok">enregistrées</span>
                           ) : (
                             <span className="badge badge-warning">aucune</span>
                           )}
@@ -716,7 +716,7 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
               <input id="contactNom" value={contactNom} onChange={(e) => setContactNom(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="contactEmail">Email contact</label>
+              <label htmlFor="contactEmail">E-mail du contact</label>
               <input id="contactEmail" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
             </div>
           </div>

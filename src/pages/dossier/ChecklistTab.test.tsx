@@ -3102,7 +3102,7 @@ describe('ChecklistTab — l’ouverture de l’exercice qui suit le dernier val
     fireEvent.click(within(ligne).getByRole('button', { name: 'Voir l’ouverture dans le bilan' }))
     expect(onNavigate).toHaveBeenCalledWith('bilan')
     // Une erreur bloquante de plus : la tuile des anomalies la compte.
-    expect(screen.getByText(/type\(s\) d'erreur bloquante/)).toBeTruthy()
+    expect(screen.getByText(/point\(s\) qui bloquent la validation/)).toBeTruthy()
   })
 
   it('se tait quand l’ouverture reprend la clôture', async () => {
@@ -3177,7 +3177,7 @@ describe('ChecklistTab — l’ouverture de l’exercice qui suit le dernier val
 // ne voit pas : que l'écran lise la source et le montant des factures, la bascule du dossier, et se taise sur une lecture
 // partielle. Données FICTIVES.
 describe('ChecklistTab — la jumelle inversée (VF6e)', () => {
-  const A_DESIGNER = /pièce\(s\) de vente que le pont rattache à une facture émise, à désigner exemplaire de cette facture/
+  const A_DESIGNER = /pièce\(s\) de vente qui correspondent à une facture émise : à désigner comme l’exemplaire de cette facture/
   const HORS_FACTURES = /pièce\(s\) déclarée\(s\) vente hors des factures dont le montant est celui d’une facture source/
   const EN_DOUBLE = /portée\(s\) par plusieurs pièces/
   const source = factureEmise({ id: 'fs', numero: 'F2026-0021', superpdp_invoice_id: 21, date_emission: '2026-04-02' })

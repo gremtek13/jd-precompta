@@ -115,7 +115,7 @@ const choisirLeType = (valeur: string) => act(async () => {
   fireEvent.change(document.querySelector('#type')!, { target: { value: valeur } })
 })
 const valider = () => screen.getByRole('button', { name: 'Valider' }) as HTMLButtonElement
-const brouillon = () => screen.getByRole('button', { name: 'Enregistrer brouillon' }) as HTMLButtonElement
+const brouillon = () => screen.getByRole('button', { name: 'Enregistrer sans valider' }) as HTMLButtonElement
 const basculer = (oui: boolean) => { faux.tables.dossiers = [{ id: D, nom: 'Dossier fictif', ventes_par_les_factures: oui }] }
 const refusG3 = (cle: string, ...valeurs: string[]) =>
   remplirModele(REFUS_VALIDATION_D_UNE_VENTE.find((r) => r.cle === cle)?.modele ?? `(${cle})`, valeurs)

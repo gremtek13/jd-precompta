@@ -745,7 +745,7 @@ describe('PiecesTab — la fiche d’une pièce dans le panneau de droite', () =
     await act(async () => { fireEvent.change(ttc(), { target: { value: '99.99' } }) })
     const confirmation = vi.spyOn(window, 'confirm')
     try {
-      await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: 'Enregistrer brouillon' })) })
+      await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: 'Enregistrer sans valider' })) })
       expect(faux.majPieces).toHaveLength(1)
       expect(confirmation).not.toHaveBeenCalled()
       expect(volet().childElementCount).toBe(0)

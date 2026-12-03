@@ -203,7 +203,7 @@ afterEach(() => { confirmation.mockRestore() })
 describe('la section ne paraît que pour un dossier qui a basculé', () => {
   it('un dossier qui n’a pas basculé : ni section, ni lecture des ventes facturées', async () => {
     monter({ bascule: false })
-    await screen.findByText(/Aucune écriture proposée pour l'instant/)
+    await screen.findByText(/^Aucune écriture à afficher/)
     expect(screen.queryByRole('heading', { name: /^Ventes facturées/ })).toBeNull()
     // Le drapeau des quatre champs levé (FEC22c2), le FEC d'un BNC lit les factures du dossier — leur numéro et le SIRET figé,
     // pour IdClient (lib/champsBncLecture.ts) —, jamais les ventes facturées : ni leurs lignes, ni leurs encaissements.

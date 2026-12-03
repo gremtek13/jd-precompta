@@ -323,11 +323,11 @@ describe('FichePiece — le verrou d’enregistrement d’une pièce', () => {
   })
 
   // Le second chemin d'enregistrement de la même fiche, et il porte le MÊME verrou — un test qui
-  // n'exercerait que « Valider » laisserait « Enregistrer brouillon » à découvert, alors que c'est le
+  // n'exercerait que « Valider » laisserait « Enregistrer sans valider » à découvert, alors que c'est le
   // geste le plus courant sur une pièce qu'on vient de déposer.
   it('couvre aussi l’enregistrement en brouillon', async () => {
     monter()
-    const brouillon = screen.getByRole('button', { name: 'Enregistrer brouillon' })
+    const brouillon = screen.getByRole('button', { name: 'Enregistrer sans valider' })
     await act(async () => { brouillon.click(); brouillon.click(); brouillon.click() })
     expect(faux.inserts).toHaveLength(1)
   })
@@ -614,11 +614,11 @@ describe('FichePiece — proposer une catégorie', () => {
   it('« Appliquer » remplit le champ — et n’enregistre toujours rien', async () => {
     monterPourProposer()
     await act(async () => { boutonProposer()!.click() })
-    await act(async () => { screen.getByRole('button', { name: 'Appliquer' }).click() })
+    await act(async () => { screen.getByRole('button', { name: 'Appliquer cette catégorie' }).click() })
 
     expect(champCategorie().value).toBe('cat-fournitures')
     // Le bloc s'efface : une catégorie est choisie, il n'y a plus rien à proposer.
-    expect(screen.queryByRole('button', { name: 'Appliquer' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Appliquer cette catégorie' })).toBeNull()
     expect(faux.updates).toHaveLength(0)
     expect(faux.inserts).toHaveLength(0)
   })
@@ -653,7 +653,7 @@ describe('FichePiece — proposer une catégorie', () => {
     await act(async () => { boutonProposer()!.click() })
 
     expect(screen.getByText(/l’extrait cité pour la justifier ne figure pas dans le document/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Appliquer' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Appliquer cette catégorie' })).toBeNull()
   })
 
   it('dit l’erreur que la fonction a rendue, pas un repli', async () => {
@@ -671,7 +671,7 @@ describe('FichePiece — proposer une catégorie', () => {
     monterPourProposer()
     await act(async () => { boutonProposer()!.click() })
     expect(screen.getByText(/n’est pas dans la liste de ce dossier/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Appliquer' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Appliquer cette catégorie' })).toBeNull()
   })
 
   // LE VERROU : chaque clic est un appel au modèle FACTURÉ. Les clics partent dans le MÊME `act`, et
@@ -707,7 +707,7 @@ describe('FichePiece — proposer une catégorie', () => {
     expect(boutonProposer()).toBeNull()
     expect(screen.getByText(/Une règle apprise range ce fournisseur en/)).toBeTruthy()
 
-    await act(async () => { screen.getByRole('button', { name: 'Appliquer' }).click() })
+    await act(async () => { screen.getByRole('button', { name: 'Appliquer cette catégorie' }).click() })
     expect(champCategorie().value).toBe('cat-fournitures')
     expect(faux.invocations).toHaveLength(0)
   })
@@ -788,7 +788,7 @@ describe('FichePiece — une pièce figée par un exercice validé', () => {
     for (const id of ['file', 'date', 'type', 'tiers', 'categorie', 'ht', 'tva', 'ttc']) expect(champ(id).disabled, id).toBe(true)
     for (const id of ['notes', 'sousDossier']) expect(champ(id).disabled, id).toBe(false)
     expect(screen.queryByRole('button', { name: /Supprimer/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Enregistrer brouillon' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Enregistrer sans valider' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull()
     expect((screen.getByRole('button', { name: /Extraire automatiquement/ }) as HTMLButtonElement).disabled).toBe(true)
     // Ni la proposition d'une catégorie : elle ne pourrait pas se poser.
@@ -844,7 +844,7 @@ describe('FichePiece — une pièce figée par un exercice validé', () => {
     for (const id of ['date', 'type', 'tiers', 'categorie', 'ttc']) expect(champ(id).disabled, id).toBe(false)
     expect(screen.getByRole('button', { name: /Supprimer/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Valider' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Enregistrer brouillon' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Enregistrer sans valider' })).toBeTruthy()
   })
 })
 
@@ -880,7 +880,7 @@ describe('FichePiece — la note interne, hors de portée du client', () => {
     return { modifiee, fermee, enregistree }
   }
   const champNote = () => document.querySelector<HTMLTextAreaElement>('#notes')
-  const enregistrer = () => screen.getByRole('button', { name: 'Enregistrer brouillon' })
+  const enregistrer = () => screen.getByRole('button', { name: 'Enregistrer sans valider' })
 
   it('lit la note de CETTE pièce dans sa table, et l’offre une fois lue', async () => {
     faux.noteLue = null

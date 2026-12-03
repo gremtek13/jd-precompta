@@ -277,7 +277,7 @@ describe('un dossier basculé, ses ventes facturées lues en entier : aucun lot 
     rendre()
     const ecart = await waitFor(() => ecartDe('Validation en lot'))
     const carte = ecart.closest('.card') as HTMLElement
-    expect(texteDe(within(carte).getByRole('heading', { level: 3 }))).toBe('Sans doute possible (0)')
+    expect(texteDe(within(carte).getByRole('heading', { level: 3 }))).toBe('Rapprochements certains (0)')
     expect(within(carte).queryByRole('button')).toBeNull()
     expect(within(carte).queryByRole('table')).toBeNull()
   })

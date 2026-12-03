@@ -474,7 +474,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
         {loading ? (
           <div className="card"><p className="muted" style={{ margin: 0 }}>Chargement…</p></div>
         ) : exercicesACloturer.length === 0 ? (
-          <div className="card"><div className="empty-state">Aucun exercice à clôturer pour l'instant.</div></div>
+          <div className="card"><div className="empty-state">Aucun exercice à clôturer pour l’instant : il apparaît ici dès qu’une pièce validée ou un mouvement du relevé porte sur lui.</div></div>
         ) : (
           exercicesACloturer.map((annee) => (
             <Fragment key={annee}>
@@ -1299,7 +1299,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
           <div className="card"><p className="muted" style={{ margin: 0 }}>Chargement…</p></div>
         )
       ) : formulaires.length === 0 ? (
-        <div className="card"><div className="empty-state">Rien à regrouper pour l'instant.</div></div>
+        <div className="card"><div className="empty-state">Aucune 2035 à préparer pour l’instant : celle d’un exercice apparaît ici dès qu’une pièce validée ou un mouvement du relevé porte sur lui.</div></div>
       ) : (
         formulaires.map((f) => {
           const annee = f.declaration.annee

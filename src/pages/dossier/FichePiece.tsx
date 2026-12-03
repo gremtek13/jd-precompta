@@ -225,7 +225,6 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   // ne la garde au-delà de la fiche : la confiance plafonnée à « moyenne » est la trace qui reste à l'enregistrement.
   const [dateDeduiteParLExtraction, setDateDeduiteParLExtraction] = useState<string | null>(null)
   const [suggestionAutre, setSuggestionAutre] = useState<string | null>(null)
-  const [lignesBrutes, setLignesBrutes] = useState<string[] | undefined>(undefined)
   // La catégorie proposée par le modèle, avec le TYPE pour lequel elle a été demandée : le sens de la
   // pièce décide des catégories proposables, donc une proposition faite pour un achat ne vaut plus
   // rien quand l'opérateur repasse la pièce en vente.
@@ -323,7 +322,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   // G3 (étape VF6b) : dans un dossier dont les factures sont la source de leurs ventes, une pièce de vente qui DEVIENT
   // validée est désignée exemplaire de la facture que le pont prouve, ou déclarée vente hors des factures — et ne naît jamais
   // validée. « Valider » le dit avant le clic, sous les mots de la base ; tant que la fiche ne sait pas si le dossier a
-  // basculé, la validation d'une vente attend (« Enregistrer brouillon » reste offert : G3 ne juge pas une pièce à valider).
+  // basculé, la validation d'une vente attend (« Enregistrer sans valider » reste offert : G3 ne juge pas une pièce à valider).
   // Sans `exemplaire`, la fiche ne lit rien, et la base juge seule.
   const pieceValidee: PieceMarquable = {
     id: pieceMarquee?.id ?? '', dossier_id: dossierId, type_piece: typePiece, statut: 'validee',
@@ -447,7 +446,6 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
     setExtractionError(null)
     setConfiance(null)
     setDateDeduiteParLExtraction(null)
-    setLignesBrutes(undefined)
     setSuggestionAutre(null)
     try {
       // Fichier fraîchement choisi, ou téléchargement du fichier déjà attaché en édition.
@@ -499,7 +497,6 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       if (montants.montant_ttc != null) setMontantTtc(montants.montant_ttc.toString())
       // Une date déduite plafonne la confiance à « moyenne », comme aux deux dépôts (lib/dateDeduite.ts).
       setConfiance(confianceDeLExtraction(result))
-      if (result._lignes_brutes) setLignesBrutes(result._lignes_brutes)
       // Un bordereau de télétransmission est une pièce, mais dans l'autre sens : ce que le praticien a
       // facturé. Le sens connu est APPLIQUÉ plutôt que suggéré (voir CLAUDE.md, « une valeur par
       // défaut connue s'applique ») — laissé sur « Achat », le montant part en charge et la recette
@@ -1130,15 +1127,6 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
           {extractionError && <p className="error-text" style={{ marginTop: -8 }}>{extractionError}</p>}
           {suggestionAutre && <p className="muted" style={{ marginTop: -8 }}>💡 {suggestionAutre}</p>}
 
-          {lignesBrutes && (
-            <details className="field" style={{ marginTop: -8 }}>
-              <summary className="muted" style={{ cursor: 'pointer' }}>TVA introuvable — diagnostic (temporaire), cliquez pour copier</summary>
-              <pre style={{ fontSize: '0.75rem', background: 'var(--color-bg)', padding: 8, borderRadius: 8, overflowX: 'auto', userSelect: 'all' }}>
-                {lignesBrutes.join('\n')}
-              </pre>
-            </details>
-          )}
-
           <div className="field-row">
             <div className="field">
               <label htmlFor="date">Date de la pièce</label>
@@ -1202,7 +1190,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
             <div className="proposition-categorie">
               <p>Une règle apprise range ce fournisseur en <strong>{categorieRegle.libelle}</strong>.</p>
               <button type="button" className="btn btn-outline btn-sm" onClick={() => setCategorieId(categorieRegle.id)}>
-                Appliquer
+                Appliquer cette catégorie
               </button>
             </div>
           ) : !regle && !sansTexteLu && estOuvert('assistant', modulesOuverts)
@@ -1217,7 +1205,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
                   </p>
                   <div className="proposition-categorie-actions">
                     <button type="button" className="btn btn-primary btn-sm" onClick={() => setCategorieId(categorieProposee.id)}>
-                      Appliquer
+                      Appliquer cette catégorie
                     </button>
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => setProposition(null)}>
                       Écarter
@@ -1383,7 +1371,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
           <div className="fiche-piece-actions">
             {!fige && (
               <button type="button" className="btn btn-outline btn-sm" disabled={occupee || refusDeLaNature !== null} onClick={() => save('a_valider')}>
-                Enregistrer brouillon
+                Enregistrer sans valider
               </button>
             )}
             <button

@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest'
 // recherche restreignait, plus ce chiffre montait. Une recherche sans résultat affichait « tous les
 // dossiers à jour ».
 //
-// Ce qui l'avait rendu invisible : « À régler » et « À jour » totalisaient toujours « Dossiers
+// Ce qui l'avait rendu invisible : « À examiner » et « À jour » totalisaient toujours « Dossiers
 // suivis ». Les deux tuiles restaient cohérentes ENTRE ELLES tout en étant fausses toutes les deux —
 // et personne ne va vérifier une bonne nouvelle.
 //
