@@ -57624,3 +57624,20 @@ les écrans sans espace (connexion, mot de passe, double authentification) et `c
 six verbes à la troisième personne convertis à tort ont été rendus (« Remplace la prévisionnelle », « Confirme la
 prévisionnelle », « Remplace la version », « Relance la lecture automatique »…). Reste : les impératifs au « tu » des modules
 partagés entre les deux espaces, et les messages de la base, à reprendre avec une prochaine migration de chacun.
+
+### 03/12/2026 — NEUF3-Q3 (A) : LA PREMIÈRE ANNÉE TENUE D'UN DOSSIER (PRÉPARÉE, PAS APPLIQUÉE)
+
+(Agent architecte ; derrière `PREMIERE_ANNEE_TENUE_PREVUE`, baissé, aucune migration appliquée.) NEUF3-Q3 (A), réponse du cabinet du 03/12/2026 : « une première année
+tenue par dossier, en base, aucun exercice antérieur réclamé » — un dossier ouvert en décembre 2026 et tenu depuis 2026 se voyait réclamer, à la Vue d'ensemble et au
+tableau de bord, les douze relevés de 2025. **La base** : `dossiers.premiere_annee_tenue`, un entier, nul = « non dit » (tout se réclame comme hier), `between 2000 and
+2100`, AUCUN défaut (une restauration d'avant y aurait posé l'année du jour et tairait des exercices ; l'application pose l'année de Paris à la création d'un dossier,
+jamais pour un dossier existant) ; retour : un `drop column` que le cabinet colle, refusé dès qu'un dossier porte une année (23514, rien de retiré, rejoué sur une base à
+part). Aucune policy ni droit neufs : le client lit la ligne entière, ne l'écrit pas. Essai `premiereAnneeTenue.sql` (EN ATTENTE sans la migration), ligne 21 du banc, cas
+du leurre, sur une copie de la réplique à 282 (production à 283, sans effet sur `dossiers`) : seule 26/26, `validationExercice` 250/250, `rls.sql` sans faute, seconde
+application refusée, retour et chaîne justes, banc du leurre SÛR. **Le code** : le paramètre de `exercicesAReclamer`, `reserveCloturesInconnues` et
+`relevesPrecedentsManquants` est OBLIGATOIRE (nul : tout se réclame ; l'exercice en cours, toujours) ; « Nouveau dossier » pose l'année ; la carte d'Informations (cabinet
+seul) l'écrit à la version lue (VERS-Q2) ; l'accueil du client et « Mes pièces » gardent la règle d'hier (`PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT`, NEUF3Q3-Q1).
+**Simulé** (fichier à l'export, drapeau levé, suite ENTIÈRE) : six fichiers rouges sur 1 093 — trois gardes de source corrigées (`ecrituresVerifiees` et
+`motifsSqlSensiblesALaCasse`, que `--changed` ne choisit pas si on ne les touche pas, et `ecransAvantLecture`), deux artefacts (le fichier SORT de `preparees/` et du
+tableau le jour de l'application), un rouge d'avant (`copieDesFichiers`, au socle `87d5a5cb`) ; 24 mutations rouges. **Drapeau baissé**, suite entière : 26 362 tests
+verts sur 26 363, le même rouge d'avant. Reste : l'accord du cabinet (NEUF3Q3-migration), l'outil, les trois contrôles de l'export, `rls.sql` rejoué en production.
