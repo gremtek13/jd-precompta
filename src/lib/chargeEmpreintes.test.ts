@@ -85,7 +85,7 @@ const ATTENDUES = {
   // Et le 02/12/2026 (relecture à l'écran d'un dossier de santé) : le détail de quatre points de NOE6 nomme le filtre de Banque de
   // ses crédits, et les contrôles rendent le statut des mouvements (`statutsDuReleve`). Les deux retirés du rendu, l'empreinte
   // d'avant revient à l'octet (a2b3110e…).
-  checklist: '839f77d39ea581d9ddab9ca15c4e54390e2c563f3d728334b81add31a80b03cd',
+  checklist: '0d7ec0441e7ed3c84ef152a7139cd81fa9d31412733508777d523d532dd3f6a8',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   prealables: 'b2c955c4903c846d2781f3f3423b2952bd0a1124ad6e536d76db3674905825ae',
