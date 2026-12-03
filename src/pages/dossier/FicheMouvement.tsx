@@ -2466,6 +2466,14 @@ export default function FicheMouvement({
           <section className="fiche-mouvement-section">
             <h3>Rapproché avec</h3>
             {piecePayee && <CartePiece piece={piecePayee} />}
+            {/* GEN-Q3 (A) : dit avant le clic — en trésorerie, une pièce que plus aucun paiement ne règle ne s'écrit pas. */}
+            {piecePayee && !fige && modeComptable === 'tresorerie' && (
+              <p className="fiche-mouvement-note">
+                « Annuler le rapprochement » retire aussi l’écriture de cette pièce si aucun autre paiement ne la
+                règle (une note de frais écrite face à l’exploitant garde la sienne) : elle reviendra à la
+                génération qui suivra son paiement.
+              </p>
+            )}
             {cotisationPayee && <CarteCotisation cotisation={cotisationPayee} />}
             {cotisationPayee && avisDExerciceDit(cotisationPayee)}
             {ecritureEcheancePayee.length > 0 && (

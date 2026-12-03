@@ -1421,7 +1421,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   dite sous le bouton et dans le bilan du geste, retenue à la validation (`pieces-en-attente-de-paiement`), dite par la
   concordance (`piece_sans_paiement`), écrite entière à la génération qui suit son paiement ; ni la note de frais face à
   l'exploitant, ni la pièce citée d'une reprise, ni une pièce payée en partie, ni l'engagement → « DEMO2-Q4 (A) : « GÉNÉRER »
-  N'ÉCRIT PLUS UNE PIÈCE QU'AUCUN PAIEMENT NE RÈGLE ».
+  N'ÉCRIT PLUS UNE PIÈCE QU'AUCUN PAIEMENT NE RÈGLE ». Un rapprochement annulé et « Régénérer » retirent l'écriture d'une pièce que plus
+  aucun paiement ne règle, dit avant le clic, et la Vue d'ensemble les compte en attention (GEN-Q3, GEN-Q4 (A)) → « GEN-Q3 (A) ET GEN-Q4 (A) ».
 - **En trésorerie, la note de frais de l'exploitant ne justifie aucun mouvement** (`lib/noteDeFraisEnTresorerie.ts`) : ni
   proposée, ni au choix, ni dans un lot, refusée au rapprochement ; son remboursement se propose en virement personnel et
   retient le lot dans les 92 jours qui suivent la note, 7 avant (NDF-Q1 (A), → « NDF-Q1 : LE REMBOURSEMENT D'UNE NOTE »), et un
