@@ -7,7 +7,7 @@ import { anneeDe, anneeLocaleDe, anneeEtMoisEcoules, comptesParMois } from '../l
 import { lireAnneesCloturees } from '../lib/clotureExercice'
 import { comptesDesPoints, exercicesAReclamer, moisManquantsDe, pointsAEnvoyer, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
 import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
-import { IconBanque, IconCaisse, IconCamera, IconDocuments, IconEcheancier, IconEstimation, IconTresorerie, IconInformations } from '../components/icons'
+import { IconBanque, IconCaisse, IconCamera, IconChecklist, IconDocuments, IconEcheancier, IconEcritures, IconEstimation, IconTresorerie, IconInformations, IconVirements } from '../components/icons'
 import EcheancierAccueil from './EcheancierAccueil'
 import KpiTile from '../components/widgets/KpiTile'
 import Widget from '../components/widgets/Widget'
@@ -27,6 +27,13 @@ import SoldeAccueil from './SoldeAccueil'
 import { maBanqueOuverte } from '../lib/banqueClient'
 import { CAISSE_DU_CLIENT_EXPORTEE, maCaisseOuverte } from '../lib/caisseClient'
 import { maTresorerieOuverte, TRESORERIE_A_90_JOURS_OFFERTE } from '../lib/tresorerieClient'
+import { DOCUMENTS_ET_DEMANDES_PREVUS } from '../lib/documentsEtDemandes'
+import { mesDemandesOuvertes, mesDocumentsOuverts } from '../lib/documentsEtDemandesVue'
+import { lettresDuClientOuvertes, lettresDuClientPrevues } from '../lib/lettresDuClient'
+import { ACHATS_DU_CLIENT_PREVUS } from '../lib/achatsClient'
+import { mesAchatsOuverts } from '../lib/achatsClientVue'
+import { NOTES_DE_FRAIS_PREVUES } from '../lib/notesDeFrais'
+import { mesNotesDeFraisOuvertes } from '../lib/notesDeFraisVue'
 import { useEcarteesDuClient } from '../lib/piecesJointesEcarteesClientLecture'
 import PiecesJointesEcarteesAccueil from './PiecesJointesEcarteesAccueil'
 import AvisChangementDeRib from '../components/AvisChangementDeRib'
@@ -80,6 +87,14 @@ export default function ClientHome() {
   // « Ma trésorerie » (étape C8) : sa tuile, sous la même garde que son entrée et sa route. Sur téléphone, son entrée n'est pas
   // dans la barre du bas, qui ne tient pas dix entrées à 390 px (index.css, `nav-hors-barre-du-bas`) : la tuile y mène.
   const tresorerieOuverte = routeDuClientOuverte('/ma-tresorerie', ouverts) && maTresorerieOuverte(TRESORERIE_A_90_JOURS_OFFERTE, banqueOuverte)
+  // Les cinq entrées de gestion (B3a, B5, B8, LM6) : leurs tuiles, sous la même garde que leur entrée de la coque (Layout.tsx) et que leur
+  // route (App.tsx). Sur téléphone, la barre du bas ne porte aucune de ces entrées (index.css, `nav-hors-barre-du-bas`) : elle ne tient
+  // pas quinze entrées à 390 px, et ces tuiles y mènent.
+  const documentsOuverts = routeDuClientOuverte('/mes-documents', ouverts) && mesDocumentsOuverts(DOCUMENTS_ET_DEMANDES_PREVUS, droits.documents)
+  const lettresOuvertes = routeDuClientOuverte('/mes-lettres-de-mission', ouverts) && lettresDuClientOuvertes(lettresDuClientPrevues(), droits.documents)
+  const demandesOuvertes = routeDuClientOuverte('/mes-demandes', ouverts) && mesDemandesOuvertes(DOCUMENTS_ET_DEMANDES_PREVUS)
+  const achatsOuverts = routeDuClientOuverte('/mes-achats', ouverts) && mesAchatsOuverts(ACHATS_DU_CLIENT_PREVUS, droits.achats)
+  const notesDeFraisOuvertes = routeDuClientOuverte('/mes-notes-de-frais', ouverts) && mesNotesDeFraisOuvertes(NOTES_DE_FRAIS_PREVUES, droits)
   const navigate = useNavigate()
   // Les pièces jointes que la réception par e-mail n'a pas déposées (ligne 22.94) : la lecture de « Mes pièces », écrite une
   // fois (lib/piecesJointesEcarteesClientLecture.ts), À PART de `load` — sa panne n'en fausse aucune autre, et la panne des
@@ -368,6 +383,41 @@ export default function ClientHome() {
             <span className="tuile-icone"><IconCaisse width={24} height={24} /></span>
             <span className="tuile-libelle">Ma caisse</span>
             <span className="tuile-desc">Tes recettes en espèces, jour par jour, et ce qu’il reste dans ta caisse.</span>
+          </Link>
+        )}
+        {documentsOuverts && (
+          <Link to="/mes-documents" className="tuile">
+            <span className="tuile-icone"><IconDocuments width={24} height={24} /></span>
+            <span className="tuile-libelle">Mes documents</span>
+            <span className="tuile-desc">Les documents que ton cabinet met à ta disposition : liasse, comptes, attestations.</span>
+          </Link>
+        )}
+        {lettresOuvertes && (
+          <Link to="/mes-lettres-de-mission" className="tuile">
+            <span className="tuile-icone"><IconDocuments width={24} height={24} /></span>
+            <span className="tuile-libelle">Mes lettres de mission</span>
+            <span className="tuile-desc">Ce que ton cabinet fait pour toi, et à quelles conditions.</span>
+          </Link>
+        )}
+        {demandesOuvertes && (
+          <Link to="/mes-demandes" className="tuile">
+            <span className="tuile-icone"><IconChecklist width={24} height={24} /></span>
+            <span className="tuile-libelle">Mes demandes</span>
+            <span className="tuile-desc">Ce que ton cabinet attend de toi, et tes réponses.</span>
+          </Link>
+        )}
+        {achatsOuverts && (
+          <Link to="/mes-achats" className="tuile">
+            <span className="tuile-icone"><IconVirements width={24} height={24} /></span>
+            <span className="tuile-libelle">Mes achats</span>
+            <span className="tuile-desc">Tes factures d’achat, leur échéance, et les paiements que tu déclares.</span>
+          </Link>
+        )}
+        {notesDeFraisOuvertes && (
+          <Link to="/mes-notes-de-frais" className="tuile">
+            <span className="tuile-icone"><IconEcritures width={24} height={24} /></span>
+            <span className="tuile-libelle">Mes notes de frais</span>
+            <span className="tuile-desc">Les dépenses que tu as avancées pour ta société, à faire rembourser.</span>
           </Link>
         )}
         <Link to="/mon-echeancier" className="tuile">

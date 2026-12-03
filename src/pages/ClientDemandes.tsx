@@ -149,13 +149,13 @@ export default function ClientDemandes() {
                     <p className="muted" style={{ margin: '4px 0' }}>Cette demande est close : ton cabinet n’attend plus de réponse.</p>
                   ) : (
                     <div style={{ marginTop: 6 }}>
-                      <label style={{ display: 'block' }}>
+                      <label className="field">
                         {LIBELLE_TEXTE_DE_LA_REPONSE}
                         <textarea rows={3} maxLength={4000} value={s.texte} disabled={occupe}
                           onChange={(e) => setSaisies((tout) => ({ ...tout, [demande.id]: { ...s, texte: e.target.value } }))} />
                       </label>
                       <div className="field-row aligne-bas" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
-                        <label style={{ flex: '1 1 240px' }}>
+                        <label className="field" style={{ flex: '1 1 240px' }}>
                           Fichier à joindre (déposé dans « Mes pièces » depuis cette demande)
                           <select value={s.depot} disabled={occupe || !depotsLus}
                             onChange={(e) => setSaisies((tout) => ({ ...tout, [demande.id]: { ...s, depot: e.target.value } }))}>

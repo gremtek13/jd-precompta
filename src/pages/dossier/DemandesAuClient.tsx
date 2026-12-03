@@ -228,22 +228,22 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
             </>
           )}
           <div className="field-row aligne-bas" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <label style={{ flex: '2 1 240px' }}>
+            <label className="field" style={{ flex: '2 1 240px' }}>
               {LIBELLE_OBJET_DE_LA_DEMANDE}
               <input type="text" value={objet} maxLength={200} disabled={occupe} onChange={(e) => setObjet(e.target.value)} />
             </label>
-            <label style={{ flex: '1 1 160px' }}>
+            <label className="field" style={{ flex: '1 1 160px' }}>
               Ce que vous attendez
               <select value={attendu} disabled={occupe} onChange={(e) => setAttendu(e.target.value)}>
                 {Object.entries(CE_QU_ATTEND_UNE_DEMANDE).map(([valeur, mots]) => <option key={valeur} value={valeur}>{mots}</option>)}
               </select>
             </label>
-            <label style={{ flex: '0 1 160px' }}>
+            <label className="field" style={{ flex: '0 1 160px' }}>
               Échéance (facultative)
               <input type="date" value={echeance} min={aujourdhui} disabled={occupe} onChange={(e) => setEcheance(e.target.value)} />
             </label>
           </div>
-          <label style={{ display: 'block', marginTop: 8 }}>
+          <label className="field" style={{ marginTop: 8 }}>
             {LIBELLE_DETAIL_DE_LA_DEMANDE}
             <textarea value={detail} maxLength={4000} rows={3} disabled={occupe} onChange={(e) => setDetail(e.target.value)} />
           </label>
@@ -309,7 +309,7 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
                             Relancer par e-mail
                           </button>
                         )}
-                        <label>
+                        <label className="field">
                           Motif de clôture
                           <select value={motif} disabled={occupe}
                             onChange={(e) => setMotifs((m) => ({ ...m, [demande.id]: e.target.value }))}>
@@ -346,7 +346,7 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
           onAnnuler={() => setARelancer(null)}
         >
           {proposables.proposables.length > 1 && (
-            <label style={{ display: 'block', marginBottom: 8 }}>
+            <label className="field" style={{ marginBottom: 8 }}>
               Accès à relancer
               <select value={aRelancer.accesId ?? ''} disabled={occupe}
                 onChange={(e) => setARelancer({ ...aRelancer, accesId: e.target.value === '' ? null : e.target.value })}>

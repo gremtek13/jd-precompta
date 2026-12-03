@@ -57,51 +57,54 @@ export default function ClientLettresDeMission() {
   }
 
   const aujourdhui = aujourdHuiAParis()
+  // Les mots d'une classe qui existe : `topbar`, `muted`, `error-text`, `card` (une première version écrivait `page`, `carte`, `encart`,
+  // `texte-discret` et `message-erreur`, qu'aucune règle de `index.css` ne connaît : titre géant, aucune carte, empreinte collée au titre
+  // suivant — relevé au banc `client-documents` le 03/12/2026).
   return (
-    <div className="page">
-      <h1>Mes lettres de mission</h1>
-      <p className="texte-discret">
+    <>
+      <div className="topbar"><h1>Mes lettres de mission</h1></div>
+      <p className="muted" style={{ marginTop: 0 }}>
         Les lettres de mission que ton cabinet t’a proposées : ce qu’il fait pour toi, ce qui reste de ton côté, ses honoraires
         et leur durée, telles qu’elles ont été figées à la proposition.
       </p>
-      {message && <p className="message-erreur" role="alert">{message}</p>}
+      {message && <p className="error-text" role="alert">{message}</p>}
       {!dossierId ? null : lue === null ? (
-        <p>Chargement…</p>
+        <p className="muted">Chargement…</p>
       ) : lue.etat === 'refusee' ? (
-        <p className="message-erreur">Tes lettres de mission ne te sont pas ouvertes : {lue.motif}</p>
+        <p className="error-text">Tes lettres de mission ne te sont pas ouvertes : {lue.motif}</p>
       ) : lue.etat === 'illisible' ? (
-        <p className="message-erreur">Tes lettres de mission n’ont pas pu être lues : {lue.motif}. Rien n’est dit d’ici.</p>
+        <p className="error-text">Tes lettres de mission n’ont pas pu être lues : {lue.motif}. Rien n’est dit d’ici.</p>
       ) : lue.lettres.length === 0 ? (
-        <p>Ton cabinet ne t’a proposé aucune lettre de mission.</p>
+        <p className="muted">Ton cabinet ne t’a proposé aucune lettre de mission.</p>
       ) : (
         [...lue.lettres].reverse().map((l) => {
           const etat = etatPourLeClient(l, lue.lettres, aujourdhui)
           return (
-            <section key={l.id} className="carte" aria-label={`Lettre proposée le ${formatDate(l.proposee_le)}`}>
-              <h2>Lettre proposée le {formatDate(l.proposee_le)}</h2>
+            <section key={l.id} className="card" style={{ marginBottom: 12 }} aria-label={`Lettre proposée le ${formatDate(l.proposee_le)}`}>
+              <h2 style={{ fontSize: '1.05rem', marginTop: 0 }}>Lettre proposée le {formatDate(l.proposee_le)}</h2>
               <p><strong>{etatEnMots(l, etat)}</strong></p>
               <p>Missions : {l.missions.map((m) => LIBELLE_MISSION[m]).join(', ')}</p>
-              <ul>{l.honoraires.map((h, i) => <li key={i}>{libelleDesHonoraires(h)}</li>)}</ul>
+              <ul style={{ paddingLeft: 18 }}>{l.honoraires.map((h, i) => <li key={i}>{libelleDesHonoraires(h)}</li>)}</ul>
               <p>
                 Effet au {formatDate(l.date_effet)}, première période jusqu’au {formatDate(l.fin_initiale)}
                 {l.reconduction_tacite ? ', reconduite tacitement' : ', sans reconduction tacite'} ; préavis de {l.preavis_mois} mois.
               </p>
               {etat === 'proposee' && (
-                <div className="encart">
+                <>
                   <p>{COMMENT_ACCEPTER}</p>
-                  <p>{quiSigne(l)}</p>
-                </div>
+                  <p className="muted">{quiSigne(l)}</p>
+                </>
               )}
-              <div className="field-row">
-                <button type="button" className="btn btn-secondary" disabled={occupe} onClick={() => void telecharger(l)}>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button type="button" className="btn btn-outline" disabled={occupe} onClick={() => void telecharger(l)}>
                   Télécharger la lettre (PDF)
                 </button>
-                <span className="texte-discret">Empreinte {l.empreinte.slice(0, 12)}…</span>
+                <span className="muted">Empreinte {l.empreinte.slice(0, 12)}…</span>
               </div>
             </section>
           )
         })
       )}
-    </div>
+    </>
   )
 }

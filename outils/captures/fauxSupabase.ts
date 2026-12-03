@@ -85,6 +85,12 @@ const CLIENT_DU_DOSSIER_BASCULE = typeof localStorage === 'undefined' ? false : 
 // barre du bas du téléphone porte ses SEPT entrées, le cas le plus large (en base, « Ventes » suppose un dossier basculé : le banc
 // mesure la coque, il ne rejoue pas la garde) — et fixe la nature de ses recettes en espèces (c9, un produit).
 const CAISSE_DU_CLIENT_DU_BANC = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-client-caisse') === '1'
+// « MES DOCUMENTS », « MES DEMANDES », « MES ACHATS », « MES NOTES DE FRAIS » ET « MES LETTRES DE MISSION » (lignes 47 et 51.5, étapes B3a, B5,
+// B8 et LM6) : une clé, posée par la passe `client-documents` de debordements.mjs, donne à l'accès du compte du banc au cabinet infirmier
+// (d1) les cases « Documents », « Achats » et « Notes de frais », sans « Ventes » ni « Banque » : dix entrées dans la navigation, le
+// cas où cinq d'entre elles quittent la barre du bas du téléphone. Les tables que ces écrans lisent sont servies à tout le monde (le
+// cabinet y lit les mêmes sections) ; seuls deux dépôts changent de main ici — l'achat et le ticket du praticien, de l'accès du compte.
+const CLIENT_DOCUMENTS_DU_BANC = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-client-documents') === '1'
 /** L'original d'une facture reprise du cabinet infirmier (d1), pour la passe `client-caisse` seule (voir `pieces`). */
 const PIECE_ORIGINALE_D_UNE_REPRISE = 'a8d50000-0000-4000-8000-000000000412'
 /** Les liens d'une facture reprise vers sa pièce que `pieces_hors_de_la_caisse_du_client` lit (voir `rpcDuBanc`). */
@@ -2513,6 +2519,63 @@ function lignesDuBanc(table: string): Ligne[] {
   return base
 }
 
+// LES DOCUMENTS ET LES DEMANDES DU CABINET, LES ACHATS ET LES NOTES DE FRAIS DU CLIENT, ET SES LETTRES DE MISSION (cabinet infirmier,
+// d1) : ce que servent les tables des migrations de B2, B4, B7 et de LM6 (en production depuis le 03/12/2026), des données fictives.
+// Le compte du banc (`u1`) dépose et répond ; `u-claire` est un autre accès du dossier.
+// - Trois documents : la liasse (ouverte par le client), une attestation au titre et au nom de fichier longs (jamais ouverte), des comptes retirés.
+// - Quatre demandes : une ouverte et relancée par e-mail, une en retard, une répondue, une close ; une réponse porte un fichier.
+// - Les achats : une déclaration de paiement, une retirée, une échéance dépassée, une échéance de la plateforme.
+// - Les notes de frais : un brouillon, une soumise, une approuvée (son justificatif cité), une refusée (son motif, long).
+const DOCUMENTS_DU_CABINET_D1: Ligne[] = [
+  { id: 'dc1', dossier_id: 'd1', titre: 'Liasse fiscale 2025', nature: 'liasse', exercice: 2025, chemin: 'd1/documents/20260512-5f1c0a9e4b7d4c3a8e2f6b1d9a0c7e35.pdf', nom_fichier: 'liasse-fiscale-2025.pdf', sha256: '5f1c0a9e4b7d4c3a8e2f6b1d9a0c7e355f1c0a9e4b7d4c3a8e2f6b1d9a0c7e35', taille: 184320, type_mime: 'application/pdf', publie_par: 'u-cabinet', publie_le: '2026-05-12T09:00:00Z', retire_par: null, retire_le: null },
+  { id: 'dc2', dossier_id: 'd1', titre: 'Attestation de vigilance de l’Urssaf pour le troisième trimestre 2026, à présenter à tout donneur d’ordre', nature: 'attestation', exercice: null, chemin: 'd1/documents/20261110-9b2d7a1c3e5f4a6b8c0d2e4f6a8b0c1d.pdf', nom_fichier: 'attestation-de-vigilance-urssaf-troisieme-trimestre-2026-version-signee.pdf', sha256: '9b2d7a1c3e5f4a6b8c0d2e4f6a8b0c1d9b2d7a1c3e5f4a6b8c0d2e4f6a8b0c1d', taille: 52480, type_mime: 'application/pdf', publie_par: 'u-cabinet', publie_le: '2026-11-10T14:30:00Z', retire_par: null, retire_le: null },
+  { id: 'dc3', dossier_id: 'd1', titre: 'Comptes annuels 2024', nature: 'comptes_annuels', exercice: 2024, chemin: 'd1/documents/20250610-1a3c5e7092b4d6f8a0c2e4f6b8d0a2c4.pdf', nom_fichier: 'comptes-annuels-2024.pdf', sha256: '1a3c5e7092b4d6f8a0c2e4f6b8d0a2c41a3c5e7092b4d6f8a0c2e4f6b8d0a2c4', taille: 98304, type_mime: 'application/pdf', publie_par: 'u-cabinet', publie_le: '2025-06-10T10:00:00Z', retire_par: 'u-cabinet', retire_le: '2026-05-12T09:05:00Z' },
+]
+const LECTURES_DES_DOCUMENTS_D1: Ligne[] = [
+  { id: 'ld1', dossier_id: 'd1', document_id: 'dc1', lecteur: 'u1', lu_le: '2026-05-13T07:45:00Z' },
+  { id: 'ld2', dossier_id: 'd1', document_id: 'dc1', lecteur: 'u-claire', lu_le: '2026-05-14T16:20:00Z' },
+  { id: 'ld3', dossier_id: 'd1', document_id: 'dc3', lecteur: 'u-claire', lu_le: '2025-06-11T08:00:00Z' },
+]
+const DEMANDES_DU_CABINET_D1: Ligne[] = [
+  { id: 'dm1', dossier_id: 'd1', objet: 'Relevé de la carte professionnelle d’octobre et de novembre 2026', detail: 'Le relevé mensuel de la carte, en PDF : le prélèvement du garage du 18 septembre n’a aucune facture au dossier, et deux autres frais de déplacement attendent le leur.', echeance: '2026-12-20', attendu: 'fichier', auteur: 'u-cabinet', ouverte_le: '2026-11-20T09:00:00Z', close_par: null, close_le: null, motif_de_cloture: null },
+  { id: 'dm2', dossier_id: 'd1', objet: 'Confirmer le taux de la taxe sur les salaires de la secrétaire', detail: null, echeance: '2026-11-30', attendu: 'reponse', auteur: 'u-cabinet', ouverte_le: '2026-11-12T09:00:00Z', close_par: null, close_le: null, motif_de_cloture: null },
+  { id: 'dm3', dossier_id: 'd1', objet: 'Contrat d’assurance responsabilité civile professionnelle', detail: 'Sa dernière page signée, avec le montant de la prime.', echeance: null, attendu: 'les_deux', auteur: 'u-cabinet', ouverte_le: '2026-10-05T09:00:00Z', close_par: null, close_le: null, motif_de_cloture: null },
+  { id: 'dm4', dossier_id: 'd1', objet: 'Attestation de l’assurance maladie du premier semestre', detail: null, echeance: '2026-10-31', attendu: 'fichier', auteur: 'u-cabinet', ouverte_le: '2026-10-01T09:00:00Z', close_par: 'u-cabinet', close_le: '2026-11-05T11:00:00Z', motif_de_cloture: 'satisfaite' },
+]
+const REPONSES_AUX_DEMANDES_D1: Ligne[] = [
+  { id: 'rp1', dossier_id: 'd1', demande_id: 'dm3', auteur: 'u1', texte: 'Voici la dernière page : la prime annuelle est de 312 €, payée en une fois en septembre.', fichier: 'piece', piece_id: 'p7', document_id: null, fichier_sha256: 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90', ecrite_le: '2026-10-07T10:30:00Z' },
+  { id: 'rp2', dossier_id: 'd1', demande_id: 'dm4', auteur: 'u1', texte: null, fichier: 'piece', piece_id: 'p8', document_id: null, fichier_sha256: 'b1c2d3e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b6c7d8e9fa0', ecrite_le: '2026-10-20T15:00:00Z' },
+]
+const RELANCES_DES_DEMANDES_D1: Ligne[] = [
+  { id: 'rl1', dossier_id: 'd1', demande_id: 'dm1', canal: 'email', email_id: 'em1', relancee_par: 'u-cabinet', relancee_le: '2026-11-27T08:30:00Z' },
+]
+const PAIEMENTS_DECLARES_D1: Ligne[] = [
+  { id: 'pd1', dossier_id: 'd1', piece_id: 'p3', date_paiement: '2026-09-30', moyen: 'virement', montant: 84.2, declare_par: 'u1', declare_le: '2026-10-01T08:00:00Z', retire_par: null, retire_le: null },
+  { id: 'pd2', dossier_id: 'd1', piece_id: 'p4', date_paiement: '2026-09-05', moyen: 'cheque', montant: 312, declare_par: 'u1', declare_le: '2026-09-06T08:00:00Z', retire_par: 'u1', retire_le: '2026-09-07T09:00:00Z' },
+]
+const PIECES_VUES_D1: Ligne[] = [
+  { id: 'pv1', dossier_id: 'd1', piece_id: 'p3', utilisateur: 'u1', vue_le: '2026-10-01T07:50:00Z' },
+  { id: 'pv2', dossier_id: 'd1', piece_id: 'p4', utilisateur: 'u1', vue_le: '2026-09-06T07:50:00Z' },
+]
+// L'échéance d'une facture d'achat (B4) : nulle en base pour les pièces d'avant ; trois achats du cabinet infirmier en portent une.
+const ECHEANCES_DES_ACHATS_D1: Record<string, Ligne> = {
+  p1: { date_echeance: '2026-12-28', echeance_fixee_par: 'u1', echeance_fixee_le: '2026-11-30T09:00:00Z' },
+  p2: { date_echeance: '2026-11-20', echeance_fixee_par: 'u-claire', echeance_fixee_le: '2026-10-12T09:00:00Z' },
+  p17: { date_echeance: '2026-12-15', echeance_fixee_par: null, echeance_fixee_le: null },
+}
+const NOTES_DE_FRAIS_D1: Ligne[] = [
+  { id: 'nf1', dossier_id: 'd1', auteur: 'u1', beneficiaire_salarie: null, date_depense: '2026-11-24', nature: 'repas', motif: 'Déjeuner avec le confrère qui reprend la patientèle de Tarascon', montant_ttc: 24.5, montant_tva: 2.23, distance_km: null, vehicule_type: null, puissance_fiscale: null, electrique: null, piece_id: null, etat: 'brouillon', version: 1, cree_le: '2026-11-24T18:00:00Z', soumise_le: null, approuvee_le: null, refusee_le: null, motif_refus: null, remboursee_le: null, date_remboursement: null, moyen_remboursement: null },
+  { id: 'nf2', dossier_id: 'd1', auteur: 'u1', beneficiaire_salarie: null, date_depense: '2026-11-18', nature: 'hebergement', motif: 'Deux nuits à Lyon pour le congrès de formation continue', montant_ttc: 248, montant_tva: 22.55, distance_km: null, vehicule_type: null, puissance_fiscale: null, electrique: null, piece_id: 'p8', etat: 'soumise', version: 2, cree_le: '2026-11-19T09:00:00Z', soumise_le: '2026-11-19T09:10:00Z', approuvee_le: null, refusee_le: null, motif_refus: null, remboursee_le: null, date_remboursement: null, moyen_remboursement: null },
+  { id: 'nf3', dossier_id: 'd1', auteur: 'u1', beneficiaire_salarie: null, date_depense: '2026-08-21', nature: 'fournitures', motif: 'Papier à en-tête et enveloppes', montant_ttc: 27.35, montant_tva: 4.56, distance_km: null, vehicule_type: null, puissance_fiscale: null, electrique: null, piece_id: 'p7', etat: 'approuvee', version: 3, cree_le: '2026-08-22T09:00:00Z', soumise_le: '2026-08-22T09:05:00Z', approuvee_le: '2026-08-25T10:00:00Z', refusee_le: null, motif_refus: null, remboursee_le: null, date_remboursement: null, moyen_remboursement: null },
+  { id: 'nf4', dossier_id: 'd1', auteur: 'u1', beneficiaire_salarie: null, date_depense: '2026-07-14', nature: 'transport', motif: 'Taxi pour rejoindre le cabinet un jour de grève', montant_ttc: 42, montant_tva: 3.82, distance_km: null, vehicule_type: null, puissance_fiscale: null, electrique: null, piece_id: null, etat: 'refusee', version: 3, cree_le: '2026-07-15T09:00:00Z', soumise_le: '2026-07-15T09:05:00Z', approuvee_le: null, refusee_le: '2026-07-20T10:00:00Z', motif_refus: 'Aucun justificatif joint : le reçu du taxi est nécessaire pour que la dépense soit déductible.', remboursee_le: null, date_remboursement: null, moyen_remboursement: null },
+]
+// Les deux lettres du cabinet infirmier (LM6) : la valeur de `lettres_de_mission_du_client`, dans l'ordre de leur proposition.
+const MODELE_DES_LETTRES_D1 = { id: 'mod1', titre: 'Lettre de mission d’un praticien en trésorerie', conditions_generales: 'Les conditions générales du cabinet s’appliquent à la présente lettre.', missions: { tenue_comptable: 'Le cabinet tient la comptabilité en trésorerie à partir des pièces et du relevé que le client transmet.', declaration_2035: 'Le cabinet établit la déclaration de résultat n° 2035 et ses annexes.' }, clauses: { sous_traitance: 'Le cabinet peut confier une partie de sa mission à un sous-traitant, sous sa responsabilité et dans le respect du secret professionnel.' } }
+const LETTRES_DU_CLIENT_D1: Ligne[] = [
+  { id: 'lt1', remplace_id: null, missions: ['tenue_comptable', 'declaration_2035'], repartition: [{ tache: 'Transmettre chaque mois le relevé et les pièces', par: 'client' }, { tache: 'Tenir la comptabilité', par: 'cabinet' }], honoraires: [{ forme: 'forfait', libelle: 'Tenue de la comptabilité et révision mensuelle des comptes', montant_ht: 150, periodicite: 'mois' }, { forme: 'tache', libelle: 'Déclaration de résultat 2035 et annexes', montant_ht: 420, livrable: 'declaration_2035' }], date_effet: '2025-01-01', premier_exercice: 2025, fin_initiale: '2025-12-31', reconduction_tacite: true, preavis_mois: 3, signataire_nom: 'Claire Moreau', signataire_qualite: 'Infirmière libérale', signataire_designe: true, identite_client: { denomination: 'Cabinet infirmier Moreau', siret: '12345678900012', adresse: '12 rue des Lilas, 13200 Arles' }, identite_cabinet: { denomination: 'JD Consult', siret: '98765432100017', adresse: '4 rue des Tanneurs, 69002 Lyon' }, clauses: ['sous_traitance'], modele: MODELE_DES_LETTRES_D1, proposee_le: '2024-12-10T09:00:00Z', empreinte: 'c'.repeat(64), empreinte_verifiee: true, acceptee_le: '2024-12-15T09:00:00Z', mode_acceptation: 'papier', signee_le: '2024-12-14', refusee_le: null, retiree_le: null, fin_au: '2026-06-30' },
+  { id: 'lt2', remplace_id: 'lt1', missions: ['tenue_comptable', 'declaration_2035'], repartition: [{ tache: 'Transmettre chaque mois le relevé et les pièces', par: 'client' }, { tache: 'Tenir la comptabilité', par: 'cabinet' }], honoraires: [{ forme: 'forfait', libelle: 'Tenue de la comptabilité et révision mensuelle des comptes', montant_ht: 165, periodicite: 'mois' }], date_effet: '2026-07-01', premier_exercice: 2026, fin_initiale: '2026-12-31', reconduction_tacite: true, preavis_mois: 3, signataire_nom: 'Claire Moreau', signataire_qualite: 'Infirmière libérale', signataire_designe: true, identite_client: { denomination: 'Cabinet infirmier Moreau', siret: '12345678900012', adresse: '12 rue des Lilas, 13200 Arles' }, identite_cabinet: { denomination: 'JD Consult', siret: '98765432100017', adresse: '4 rue des Tanneurs, 69002 Lyon' }, clauses: ['sous_traitance'], modele: MODELE_DES_LETTRES_D1, proposee_le: '2026-06-10T09:00:00Z', empreinte: 'd'.repeat(64), empreinte_verifiee: true, acceptee_le: null, mode_acceptation: null, signee_le: null, refusee_le: null, retiree_le: null, fin_au: null },
+]
+
 const TABLES: Record<string, Ligne[]> = {
   // LES PAIEMENTS DE L'ASSURANCE MALADIE DU CABINET INFIRMIER (conception 53, NOE4 à NOE6) : un import fictif d'août et de
   // septembre 2026, des agrégats seuls (une journée, un régime, une caisse, une part, des centimes, un nombre de factures) —
@@ -2604,10 +2667,10 @@ const TABLES: Record<string, Ligne[]> = {
   // l'une cochée, et une adresse longue, qui éprouve la fiche repliée sur téléphone. En client, le compte du banc y a le
   // sien, sans droit ; AuthContext le trouve par son identifiant, l'onglet par le dossier.
   memberships: [
-    { id: 'm1', user_id: 'u-claire', dossier_id: 'd1', role: 'client', email: 'claire.moreau@exemple.fr', droit_ventes: true, droit_banque: false, droit_caisse: false, droit_comptes: false, created_at: '2026-01-05T09:30:00Z' },
+    { id: 'm1', user_id: 'u-claire', dossier_id: 'd1', role: 'client', email: 'claire.moreau@exemple.fr', droit_ventes: true, droit_banque: false, droit_caisse: false, droit_comptes: false, droit_achats: true, droit_frais: false, droit_documents: true, created_at: '2026-01-05T09:30:00Z' },
     { id: 'm2', user_id: 'u-secretariat', dossier_id: 'd1', role: 'client', email: 'secretariat.cabinet-moreau@exemple.fr', droit_ventes: false, droit_banque: false, droit_caisse: false, droit_comptes: false, created_at: '2026-02-10T09:30:00Z' },
     ...(CLIENT_DU_BANC && !CLIENT_DU_DOSSIER_BASCULE
-      ? [{ id: 'm-u1', user_id: 'u1', dossier_id: 'd1', role: 'client', email: 'client@exemple.fr', droit_ventes: CAISSE_DU_CLIENT_DU_BANC, droit_banque: CAISSE_DU_CLIENT_DU_BANC, droit_caisse: CAISSE_DU_CLIENT_DU_BANC, droit_comptes: false, created_at: '2026-01-05T09:00:00Z' }]
+      ? [{ id: 'm-u1', user_id: 'u1', dossier_id: 'd1', role: 'client', email: 'client@exemple.fr', droit_ventes: CAISSE_DU_CLIENT_DU_BANC, droit_banque: CAISSE_DU_CLIENT_DU_BANC, droit_caisse: CAISSE_DU_CLIENT_DU_BANC, droit_comptes: false, droit_achats: CLIENT_DOCUMENTS_DU_BANC, droit_frais: CLIENT_DOCUMENTS_DU_BANC, droit_documents: CLIENT_DOCUMENTS_DU_BANC, created_at: '2026-01-05T09:00:00Z' }]
       : []),
     ...(CLIENT_DU_BANC && CLIENT_DU_DOSSIER_BASCULE
       ? [{ id: 'm-u1-d12', user_id: 'u1', dossier_id: 'd12', role: 'client', email: 'client@exemple.fr', droit_ventes: true, droit_banque: true, droit_caisse: false, droit_comptes: false, created_at: '2026-01-05T09:00:00Z' }]
@@ -2627,8 +2690,20 @@ const TABLES: Record<string, Ligne[]> = {
     ...(MEMBRE_DU_BANC
       ? [{ id: 'm-u1-d3', user_id: 'u1', dossier_id: DOSSIER_DONT_LE_MEMBRE_EST_CLIENT, role: 'client', email: 'membre.client@example.test', droit_ventes: false, droit_banque: false, droit_caisse: false, droit_comptes: false, created_at: '2026-01-05T09:00:00Z' }]
       : []),
-  ],
+  // Les trois cases neuves (B1, `droit_achats`, `droit_frais`, `droit_documents`) : fausses par défaut, comme en base.
+  ].map((m) => ({ droit_achats: false, droit_frais: false, droit_documents: false, ...m })),
   notes_internes: NOTES_INTERNES,
+  // Les documents et les demandes du cabinet (B2), les achats du client (B4) et ses notes de frais (B7), du cabinet infirmier.
+  documents_cabinet: DOCUMENTS_DU_CABINET_D1,
+  lectures_documents: LECTURES_DES_DOCUMENTS_D1,
+  demandes_cabinet: DEMANDES_DU_CABINET_D1,
+  demandes_reponses: REPONSES_AUX_DEMANDES_D1,
+  relances_demandes: RELANCES_DES_DEMANDES_D1,
+  // L'e-mail de la relance (`relances_demandes.email_id` → `emails_envoyes`) : sans sa ligne, la sauvegarde du dossier dit un lien perdu.
+  emails_envoyes: [{ id: 'em1', dossier_id: 'd1', type: 'relance_pieces', destinataire: 'claire.moreau@exemple.fr', objet: 'Relevé de la carte professionnelle d’octobre et de novembre 2026', facture_id: null, devis_id: null, resend_id: null, envoye_par: 'u-cabinet', created_at: '2026-11-27T08:30:00Z' }],
+  paiements_declares: PAIEMENTS_DECLARES_D1,
+  pieces_vues: PIECES_VUES_D1,
+  notes_de_frais: NOTES_DE_FRAIS_D1,
   // « Mes comptes » (étape C4b) et la publication du cabinet (C4a) : les situations que le cabinet a publiées à l'atelier (d7), DERRIÈRE
   // `SITUATIONS_PUBLIEES_EXPORTEES` (le banc le lève : `BANC_DRAPEAUX`, voir vite.config.ts) — baissé, aucune lecture. Le contenu
   // est celui que `publier_situation` fige : des centimes entiers, la recette positive et la dépense négative, un poste au nom
@@ -2649,7 +2724,16 @@ const TABLES: Record<string, Ligne[]> = {
     ? dossiers.filter((d) => [...DOSSIERS_ASSIGNES_AU_MEMBRE, DOSSIER_DONT_LE_MEMBRE_EST_CLIENT].includes(String(d.id)))
     : dossiers,
   categories,
-  pieces: [...pieces, ...TVA_D7.pieces, ...ENGAGEMENT_D8.pieces, ...SOURCES_D9.pieces, ...SOURCES_D10.pieces, ...PIECES_EREPORTING, ...PIECES_D12],
+  // Les trois colonnes d'échéance de B4 (nulles, sauf trois achats du cabinet infirmier) et, pour la passe `client-documents`, les deux
+  // dépôts du praticien (un reçu validé, un ticket à valider) que sa réponse et ses notes de frais citent.
+  pieces: [...pieces, ...TVA_D7.pieces, ...ENGAGEMENT_D8.pieces, ...SOURCES_D9.pieces, ...SOURCES_D10.pieces, ...PIECES_EREPORTING, ...PIECES_D12]
+    .map((p) => ({
+      date_echeance: null, echeance_fixee_par: null, echeance_fixee_le: null,
+      ...(ECHEANCES_DES_ACHATS_D1[String(p.id)] ?? {}),
+      ...(CLIENT_DOCUMENTS_DU_BANC && (p.id === 'p7' || p.id === 'p8') ? { uploaded_by: 'u1' } : {}),
+      ...p,
+      ...(CLIENT_DOCUMENTS_DU_BANC && (p.id === 'p7' || p.id === 'p8') ? { uploaded_by: 'u1' } : {}),
+    })),
   // Le journal des désignations (étape VF6c) : la base le rend sous `admin_du_dossier` de chaque ligne, ici le cabinet du banc
   // voit les deux dossiers.
   designations_des_pieces: JOURNAL_D12,
@@ -3941,8 +4025,20 @@ function rpcDuBanc(nom: string, dossierId: string | undefined): { data: unknown;
       caisse: !CLIENT_DU_BANC || acces?.droit_caisse === true,
       // La case « Comptes » (étape C4a, en production depuis le 07/11/2026) : la clé que la fonction rend depuis.
       comptes: !CLIENT_DU_BANC || acces?.droit_comptes === true,
+      // Les trois cases de B1 (`achats`, `frais`, `documents`), que les écrans de B3a, B5, B8 et de LM6 relisent à la base.
+      achats: !CLIENT_DU_BANC || acces?.droit_achats === true,
+      frais: !CLIENT_DU_BANC || acces?.droit_frais === true,
+      documents: !CLIENT_DU_BANC || acces?.droit_documents === true,
     }
     return { data: droits, error: null }
+  }
+  // « Mes lettres de mission » (LM6) : la valeur que `lettres_de_mission_du_client` rend (vingt-six clés par lettre, rien d'une
+  // autre), sous la case « Documents » — sans elle, le refus de la base (42501). Le cabinet infirmier a deux lettres : l'ancienne,
+  // acceptée sur papier puis remplacée ; la dernière, proposée, pas encore acceptée.
+  if (nom === 'lettres_de_mission_du_client') {
+    const acces = (TABLES.memberships ?? []).find((m) => m.dossier_id === dossierId && m.user_id === session.user.id)
+    if (CLIENT_DU_BANC && acces?.droit_documents !== true) return { data: null, error: { message: 'Accès refusé à ce dossier.', code: '42501' } as { message: string } }
+    return { data: { dossier_du_cabinet_designe: true, lettres: dossierId === 'd1' ? LETTRES_DU_CLIENT_D1 : [] }, error: null }
   }
   // `etat_facture_electronique` (espace client, étape A6b2) : la plateforme du client et Super PDP, reliés ou non, et l'adresse de
   // réception COURANTE (la version qu'aucune autre ne remplace), comme la fonction en base — jamais un secret, un identifiant de

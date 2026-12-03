@@ -24,6 +24,10 @@
 //   node outils/captures/debordements.mjs 390 client-caisse  # « Ma caisse » (ligne 26.6, étape C12a) : le compte rattaché au cabinet
 //                                                           # infirmier (d1) avec « Caisse » (et « Ventes » et « Banque » : la barre
 //                                                           # du bas à sept entrées), son accueil, sa caisse, sa correction, un refus
+//   node outils/captures/debordements.mjs 390 client-documents  # « Mes documents », « Mes demandes », « Mes achats », « Mes notes de frais » et
+//                                                           # « Mes lettres de mission » (étapes B3a, B5, B8, LM6) : le compte rattaché au cabinet infirmier
+//                                                           # avec les cases « Documents », « Achats » et « Notes de frais » (levier `banc-client-documents`),
+//                                                           # dix entrées de navigation, dont cinq que la barre du bas du téléphone ne porte pas (index.css)
 //   node outils/captures/debordements.mjs 1440 cabinet-neuf  # le premier jour d'un autre cabinet (levier `banc-cabinet-neuf`) : le socle
 //                                                           # seul, le chef seul, aucun dossier, puis un dossier neuf vide, onglet par
 //                                                           # onglet, et l'adresse directe d'un onglet fermé (`VISITES_CABINET_NEUF`)
@@ -280,6 +284,62 @@ const sansPanneau = async (page) => {
   const fermer = page.getByRole('button', { name: 'Fermer le panneau', exact: true })
   if (await fermer.count()) await fermer.first().click()
 }
+// LES TROIS CASES DE L'ACCÈS ET CE QU'ELLES OUVRENT, CÔTÉ CABINET (étapes B1, B3a, B5, B8, juin à décembre 2026, en production le
+// 03/12/2026) : les deux sections de l'onglet Documents administratifs — « Documents mis à disposition » (une liasse lue par deux
+// accès, une attestation au titre et au nom de fichier longs, des comptes retirés) et « Demandes au client » (une ouverte et
+// relancée, une en retard, une répondue, une close) —, la section « Ce que le client en dit » de la fiche d'un achat (son échéance,
+// les déclarations de paiement), « Notes de frais du client » (un brouillon, une soumise, une approuvée, une refusée), et l'onglet
+// Accès aux HUIT cases. Mesurées contre le panneau central ; placées avant les visites de l'e-reporting, qui posent l'horloge.
+const VISITES_DES_TROIS_CASES = [
+  {
+    dossier: 'd1', onglet: 'documents', nom: 'documents/mis-a-disposition',
+    apres: async (page) => {
+      const titre = page.getByRole('heading', { name: 'Documents mis à disposition' })
+      await titre.waitFor({ timeout: 10000 })
+      await page.getByText('Liasse fiscale 2025').first().waitFor({ timeout: 10000 })
+      await titre.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'documents', nom: 'documents/demandes-au-client',
+    apres: async (page) => {
+      const titre = page.getByRole('heading', { name: 'Demandes au client' })
+      await titre.waitFor({ timeout: 10000 })
+      await page.getByText(/Relevé de la carte professionnelle/).first().waitFor({ timeout: 10000 })
+      await titre.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'pieces', nom: 'achats/fiche-d-un-achat',
+    apres: async (page) => {
+      const fermer = page.getByRole('button', { name: 'Fermer le panneau', exact: true })
+      if (await fermer.count()) await fermer.first().click()
+      await page.getByRole('cell', { name: 'Énergie Services' }).first().click()
+      const section = page.getByText('Ce que le client en dit', { exact: true })
+      await section.waitFor({ timeout: 10000 })
+      await section.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'pieces', nom: 'frais/notes-de-frais-du-client',
+    apres: async (page) => {
+      const fermer = page.getByRole('button', { name: 'Fermer le panneau', exact: true })
+      if (await fermer.count()) await fermer.first().click()
+      const titre = page.getByRole('heading', { name: 'Notes de frais du client' })
+      await titre.waitFor({ timeout: 10000 })
+      await titre.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'acces', nom: 'acces/huit-cases',
+    apres: async (page) => {
+      const phrase = page.locator('#ce-que-dit-la-case-achats')
+      await phrase.waitFor({ timeout: 10000 })
+      await phrase.scrollIntoViewIfNeeded()
+    },
+  },
+]
+
 const VISITES_DES_ECRANS_RECENTS = [
   {
     dossier: 'd1', onglet: 'informations', nom: 'comptes/informations',
@@ -2010,6 +2070,7 @@ export const VISITES = [
   ...VISITES_DES_ECRITURES_LIBRES,
   ...VISITES_DE_L_EXPORT,
   ...VISITES_DES_ECRANS_RECENTS,
+  ...VISITES_DES_TROIS_CASES,
   // L'E-REPORTING (ligne 28.5, étape e5c), sur l'atelier (d7, redevable) : la fenêtre « Régime, périodes et déclarations » de
   // la carte de l'onglet TVA — le régime et son histoire, les trois objets, leurs périodes —, puis le détail d'un achat
   // DÉCLARÉ dont la fiche a changé (« À rectifier » et ses causes, la rectificative à déclarer), celui d'une vente déclarée à
@@ -2502,6 +2563,22 @@ export const VISITES_CLIENT = [
 // Chaque visite VÉRIFIE ce qu'elle mesure : une liste qui montrerait Marc Petit, ou une page qui monterait ses onglets, fait
 // tomber le banc au lieu d'être mesurée.
 const NOMS_DU_MEMBRE = ['Atelier Bernard Conseil', 'Cabinet infirmier Moreau']
+// LA PASSE `client-documents` (étapes B1 à B8 et LM6, en production le 03/12/2026) : le compte du banc porte « Achats » et
+// « Documents » sans « Ventes », « Banque » ni « Caisse » — la barre du bas n'a donc que ses entrées de base, et les cinq entrées
+// neuves (`nav-hors-barre-du-bas`) se joignent par les tuiles de l'accueil. Les écrans : « Mes documents » (une liasse lue, une
+// attestation au nom de fichier long), « Mes demandes » (une ouverte et en retard, une répondue, une close), « Mes achats » (un
+// paiement déclaré, un retiré, une échéance dépassée), « Mes notes de frais » (un brouillon, une soumise, une approuvée, une
+// refusée) et « Mes lettres de mission » (la dernière proposée, l'ancienne acceptée sur papier). `nav: 'sans-ventes'` : la
+// mesure de la barre du bas n'exige pas l'entrée « Mes ventes ».
+export const VISITES_DOCUMENTS_CLIENT = [
+  { chemin: '#/accueil', nom: 'client/accueil-documents', nav: false, apres: (page) => page.locator('.main').getByText('Mes demandes', { exact: true }).first().waitFor({ timeout: 10000 }) },
+  { chemin: '#/mes-documents', nom: 'client/mes-documents', nav: 'sans-ventes', apres: (page) => page.getByText('Liasse fiscale 2025').first().waitFor({ timeout: 10000 }) },
+  { chemin: '#/mes-demandes', nom: 'client/mes-demandes', nav: 'sans-ventes', apres: (page) => page.getByText(/Relevé de la carte professionnelle/).first().waitFor({ timeout: 10000 }) },
+  { chemin: '#/mes-achats', nom: 'client/mes-achats', nav: 'sans-ventes', apres: (page) => page.locator('li.card').first().waitFor({ timeout: 10000 }) },
+  { chemin: '#/mes-notes-de-frais', nom: 'client/mes-notes-de-frais', nav: 'sans-ventes', apres: (page) => page.getByText(/Taxi pour rejoindre le cabinet/).first().waitFor({ timeout: 10000 }) },
+  { chemin: '#/mes-lettres-de-mission', nom: 'client/mes-lettres-de-mission', nav: 'sans-ventes', apres: (page) => page.getByRole('heading', { name: /^Lettre proposée le/ }).first().waitFor({ timeout: 10000 }) },
+]
+
 export const VISITES_MEMBRE = [
   {
     nom: 'membre/tableau-de-bord', chemin: '#/dossiers', sansAssistant: true,
@@ -2994,6 +3071,11 @@ export async function preparerLaPasse(contexte, options) {
     localStorage.setItem('banc-client', '1')
     localStorage.setItem('banc-client-caisse', '1')
     localStorage.setItem('jd-precompta-dossier-actif', 'd1')
+  } else if (client === 'client-documents') {
+    // Les cases « Documents », « Achats » et « Notes de frais » du cabinet infirmier, sans « Ventes » ni « Banque » (voir fauxSupabase.ts).
+    localStorage.setItem('banc-client', '1')
+    localStorage.setItem('banc-client-documents', '1')
+    localStorage.setItem('jd-precompta-dossier-actif', 'd1')
   } else if (client) {
     localStorage.setItem('banc-client', '1')
     localStorage.setItem('banc-client-ventes', client === 'client-banque' ? 'banque' : 'sans-banque')
@@ -3006,9 +3088,9 @@ const BASE = BASE_DU_BANC
 // Lancé seul, le banc mesure ; importé (fenetres.mjs), il ne prête que ses visites.
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
 const largeur = Number(process.argv[2] ?? 1440)
-// La passe du client : `client` (la case « Ventes » seule), `client-banque` (et « Banque »), ou `client-caisse` (« Ma caisse »,
-// sur le cabinet infirmier).
-const passeClient = process.argv.slice(3).find((a) => a === 'client' || a === 'client-banque' || a === 'client-caisse') ?? null
+// La passe du client : `client` (la case « Ventes » seule), `client-banque` (et « Banque »), `client-caisse` (« Ma caisse »,
+// sur le cabinet infirmier) ou `client-documents` (« Documents », « Achats » et « Notes de frais », sur le même).
+const passeClient = process.argv.slice(3).find((a) => a === 'client' || a === 'client-banque' || a === 'client-caisse' || a === 'client-documents') ?? null
 // La passe du membre de l'équipe qui est aussi client d'un dossier (23Q2Q2Q1-Q1) : `membre`.
 const passeMembre = passeClient === null && process.argv.slice(3).includes('membre')
 // La passe du cabinet neuf (le premier jour d'un autre cabinet) : `cabinet-neuf`.
@@ -3044,6 +3126,7 @@ let fenetresSondees = 0
 let boutonsSondes = 0
 let boutonsRecouverts = 0
 const visitesDuClient = passeClient === 'client-caisse' ? VISITES_CAISSE_CLIENT
+  : passeClient === 'client-documents' ? VISITES_DOCUMENTS_CLIENT
   : passeClient === 'client-banque' ? [...VISITES_CLIENT, ...VISITES_BANQUE_CLIENT] : VISITES_CLIENT
 // `VISITES=ecritures-libres` : ne jouer que les visites dont le nom commence ainsi (la mise au point d'un écran) ; le total le dit.
 const prefixe = process.env.VISITES ?? ''
