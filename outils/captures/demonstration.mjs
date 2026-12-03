@@ -71,6 +71,24 @@ async function soldeDeLaBalance(page, compte) {
   const cellules = await ligne.locator('td').allInnerTexts()
   return nombre(cellules[cellules.length - 1].replace(/ (débiteur|créditeur)$/, ''))
 }
+// LES CHIFFRES DU DÉROULÉ (DEMO8, 02/12/2026) : ce que src/lib/derouleDeLaDemonstration.test.ts ne recalcule pas sans la base (la
+// tuile des anomalies, l'estimation des cotisations de 2026, l'alerte du chiffre d'affaires, l'encart de la facture électronique…)
+// se lit ICI dans le texte de outils/demonstration/DEROULE.md, jamais recopié, et se confronte à l'écran : un déroulé qui
+// annoncerait un chiffre que l'application ne montre plus fait une faute du banc.
+const DEROULE = readFileSync(new URL('../demonstration/DEROULE.md', import.meta.url), 'utf8').replaceAll('’', "'")
+const NOMBRES = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10 }
+/** Ce que le déroulé dit, par une expression dont chaque espace vaut tout blanc ; ses groupes, leurs blancs ramenés à une espace. */
+function ditLeDeroule(re) {
+  const m = new RegExp(re.source.replaceAll('’', "'").replaceAll(' ', String.raw`\s+`), re.flags).exec(DEROULE)
+  if (!m) throw new Error(`DEROULE.md ne dit plus ce que le banc cherche : ${re}`)
+  return m.map((g) => g?.replace(/\s+/g, ' '))
+}
+const enChiffre = (t) => (/^\d+$/.test(t) ? Number(t) : NOMBRES[t.toLowerCase()])
+/** Le texte d'un écran, ses espaces insécables et ses apostrophes ramenées à la forme du déroulé. */
+const aplatir = (t) => t.replace(/[\s  ]+/g, ' ').replaceAll('’', "'")
+/** Un montant du déroulé (« 3 803 ») en expression tolérante aux blancs de l'écran. */
+const montantLu = (t) => t.trim().split(' ').join(String.raw`\s?`)
+
 function egal(nom, a, b) {
   if (Math.abs(a - b) > 0.005) throw new Error(`${nom} : ${a} à un écran, ${b} à l'autre`)
 }
@@ -88,6 +106,17 @@ const ETAPES = [
       const texte = await page.locator('.main').innerText()
       etat.memo.vue = texte
       if (!/ligne\(s\) bancaire\(s\) non rapprochée\(s\)/.test(texte)) throw new Error('la Vue d’ensemble ne dit pas les mouvements à rapprocher')
+      // Les tuiles et le travail à effectuer, contre les chiffres que le déroulé annonce (1.2).
+      const tuile = async (libelle) => aplatir(await page.locator('.kpi', { has: page.locator('.kpi-libelle', { hasText: libelle }) }).first().locator('.kpi-valeur').innerText()).trim()
+      const [, aValider] = ditLeDeroule(/les tuiles \((\S+) pièces à valider/)
+      const [, anomalies] = ditLeDeroule(/la trésorerie du brouillon, (\S+) anomalies\)/)
+      const [, nonRapprochees] = ditLeDeroule(/les (\S+) lignes bancaires non rapprochées/)
+      for (const [libelle, annonce] of [['Pièces à valider', aValider], ['Anomalies', anomalies]]) {
+        const vue = await tuile(libelle)
+        if (Number(vue) !== enChiffre(annonce)) throw new Error(`la tuile « ${libelle} » dit ${vue}, le déroulé « ${annonce} »`)
+      }
+      const vu = aplatir(texte).match(/(\d+) ligne\(s\) bancaire\(s\) non rapprochée\(s\)/)?.[1]
+      if (Number(vu) !== enChiffre(nonRapprochees)) throw new Error(`la Vue d’ensemble dit ${vu} ligne(s) non rapprochée(s), le déroulé « ${nonRapprochees} »`)
       if (!/même achat entré deux fois/.test(texte)) throw new Error('la Vue d’ensemble ne dit pas le doublon probable')
     },
   },
@@ -180,7 +209,9 @@ const ETAPES = [
       }
       await ventes.getByRole('button', { name: /^Montrer (la source à jour|les \d+ sources à jour)$/ }).waitFor({ timeout: 10000 })
       writeFileSync(`${SORTIE}1.7-ventes-facturees.txt`, await ventes.innerText())
-      const generer = page.getByRole('button', { name: 'Générer les écritures manquantes (1)', exact: true })
+      // Le déroulé annonce « (1) » tant que les six PDF de 1.5 ne sont pas validés : le banc ne les valide pas.
+      const [, aGenerer] = ditLeDeroule(/« \((\d+)\) » si les six PDF ne sont pas validés/)
+      const generer = page.getByRole('button', { name: `Générer les écritures manquantes (${aGenerer})`, exact: true })
       await generer.scrollIntoViewIfNeeded()
       await page.screenshot({ path: `${SORTIE}1.7-avant.png` })
       await doubleClic(generer)
@@ -220,6 +251,8 @@ const ETAPES = [
       await carte.waitFor({ timeout: 15000 })
       await carte.scrollIntoViewIfNeeded()
       await attendre(page, 'Aucune adresse de réception déclarée.')
+      const [, annonce] = ditLeDeroule(/« (À compléter : \d+ points?) »/)
+      await attendre(page, annonce)
     },
   },
   {
@@ -296,7 +329,19 @@ const ETAPES = [
   },
   {
     nom: '2.4-alerte-du-chiffre-d-affaires', chemin: dossier('checklist'),
-    jouer: async (page) => { await attendre(page, /chiffre d’affaires/) },
+    jouer: async (page) => {
+      await attendre(page, 'Pièces à valider')
+      const texte = aplatir(await page.locator('.main').innerText())
+      if (DATE_DEMO >= '2027-01-01') {
+        // En janvier, « en attente » de novembre et de décembre (le déroulé, partie 0).
+        const [, attente] = ditLeDeroule(/« … (quand ses encaissements de novembre 2026 à décembre 2026 seront traités) »/)
+        if (!texte.includes(attente)) throw new Error(`l’alerte du chiffre d’affaires ne dit pas « ${attente} »`)
+      } else {
+        // Avant le 31 décembre, le 3ᵉ trimestre jugé sans seuil atteint : le déroulé (2.4) annonce que rien ne s'en dit.
+        ditLeDeroule(/la Vue d'ensemble n'en dit rien, ni phrase ni « Vue avec le client »/)
+        if (/Vue avec le client/.test(texte)) throw new Error('la Vue d’ensemble montre « Vue avec le client », que le déroulé dit absent')
+      }
+    },
   },
   // ── 3. L'envoi vers le logiciel de l'expert-comptable ─────────────────────────────────────────────────────────────────
   {
@@ -360,6 +405,19 @@ const ETAPES = [
       await estimation.waitFor({ timeout: 15000 })
       await estimation.scrollIntoViewIfNeeded()
       await page.screenshot({ path: `${SORTIE}3.3-estimation.png` })
+      // Les chiffres de l'estimation, contre le déroulé (3.3) : ils ne se recalculent que sur la 2035 de 2026, donc en base.
+      const texte = aplatir(await page.locator('.main').innerText())
+      const [, assiette, rbs, total, retraite] = ditLeDeroule(/assiette ([\d ]+) € \(revenu brut social ([\d ]+) € moins l'abattement de 26 %\), \*\*([\d ]+) €\*\* à la charge du praticien, puis la retraite de la \*\*CARPIMKO\*\*, \*\*([\d ]+) €\*\*/)
+      const [, contribution] = ditLeDeroule(/« Contribution de 3,25 % » \(([\d ]+) €\)/)
+      for (const [nom, re] of [
+        ['le revenu brut social', new RegExp(`Assiette : revenu brut social ${montantLu(rbs)} €`)],
+        ['l’assiette', new RegExp(`${montantLu(assiette)} €`)],
+        ['le total à la charge du praticien', new RegExp(`Total à la charge du praticien ${montantLu(total)} €`)],
+        ['la contribution de 3,25 %', new RegExp(`Contribution de 3,25 % [^€]*?${montantLu(contribution)} €`)],
+        ['la retraite de la CARPIMKO', new RegExp(`CARPIMKO[\\s\\S]*?${montantLu(retraite)} €`)],
+      ]) {
+        if (!re.test(texte)) throw new Error(`l’estimation de 2026 ne montre pas ${nom} que le déroulé annonce (${re})`)
+      }
     },
   },
   // ── 4. L'espace du praticien ───────────────────────────────────────────────────────────────────────────────────────

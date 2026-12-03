@@ -1,0 +1,280 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { PLAN, composer, type Composition } from '../test/repetitionTiree'
+import { anneeDe2025, annee2026, libelleDeBanque, type Annee2026 } from '../../outils/demonstration/annees.mts'
+import { PIECES_DE_DECEMBRE } from '../../outils/demonstration/fichiers.mts'
+import { FICHIER_DES_BORDEREAUX } from '../../outils/demonstration/bordereaux.mts'
+import { banquesDuDossier } from './banqueDuMouvement'
+import { affichageDesSources, etatsDesVentesFacturees } from './ecrituresVentesFactureesEcran'
+import { dotationDeLExercice } from './amortissements'
+import { doublonsProbables } from './doublonsProbables'
+import { signauxDeLaProposition } from './banqueCabinet'
+import { decoderReleve } from './releveOfxQif'
+import { detectColumnMapping, lignesDeDonnees, parseCsv } from './csv'
+import { AUCUNE_DECISION, interpreterReleve, partagerParMultiplicite } from './importReleve'
+import { decoderLeFichier, decouperLeFichier, separateurPropose, tableauDuFichier } from './contactsImportFichier'
+import { importAEnvoyer, lireLesPaiements, type ReglageDesColonnes } from './paiementsAssuranceMaladie'
+import { lireLeBordereauDeTeletransmission, type OuvrirLeBordereau, type TacheDeTextePdfJs } from './bordereauDeTeletransmissionLecture'
+import { factureDesBordereaux } from './factureAssuranceMaladie'
+import { boutonDImportDit, resumeDit, totauxDeLApercu } from './factureAssuranceMaladieVue'
+import { ceQueDitLaVue, type HausseDuChiffreDAffaires } from './hausseDuChiffreDAffaires'
+import type { LigneBancaire } from './types'
+import { MODELE } from '../test/repetitionTiree'
+
+// LES CHIFFRES QUE LE DÉROULÉ DE LA DÉMONSTRATION ANNONCE (DEMO8, 02/12/2026) : outils/demonstration/DEROULE.md est le texte que
+// le cabinet suit en séance, en janvier 2027, devant un autre cabinet. Chaque chiffre qu'il annonce et qui se recalcule sans base
+// est LU DANS LE TEXTE (jamais recopié ici) puis recalculé par les vrais modules de src/lib, sur les deux années que le script
+// joue (outils/demonstration/annees.mts, les mêmes tirages que demonstration.sql : 2025 composée par `composer`, comme le script
+// la compose avant de l'écrire ; 2026 telle qu'annee2026 la tire) et sur les fichiers de la partie « en direct ». Une évolution
+// d'un moteur qui changerait un chiffre fait tomber ce test avant la séance.
+//
+// Ce qui ne se recalcule pas sans la base (la 2035 de 2026 et l'estimation des cotisations qui en découle, la tuile des
+// anomalies, l'alerte du chiffre d'affaires de 2026, les états « à jour » des ventes de 2026) : le banc de la démonstration
+// (outils/captures/demonstration.mjs) les lit dans le même texte et les confronte à l'écran.
+
+// Le déroulé écrit l'apostrophe droite ou typographique selon les passages : les deux se lisent comme une.
+const apostrophes = (t: string) => t.replaceAll('’', "'")
+const DEROULE = apostrophes(readFileSync(new URL('../../outils/demonstration/DEROULE.md', import.meta.url), 'utf8'))
+const FICHIERS = new URL('../../outils/demonstration/fichiers/', import.meta.url)
+const lire = (nom: string) => new Uint8Array(readFileSync(new URL(nom, FICHIERS)))
+
+/** Ce que le déroulé dit, par une expression : un déroulé qui ne le dit plus fait tomber le test (le chiffre a changé de forme). */
+function dit(re: RegExp): RegExpExecArray {
+  // Une espace de l'expression vaut tout blanc : le déroulé passe à la ligne où sa largeur le veut.
+  const m = new RegExp(apostrophes(re.source).replaceAll(' ', String.raw`\s+`), re.flags).exec(DEROULE)
+  if (!m) throw new Error(`DEROULE.md ne dit plus ce que le test cherche : ${re}`)
+  // Les groupes lus, leurs blancs ramenés à une espace (un passage à la ligne n'est pas un caractère du chiffre).
+  return Object.assign(m.map((g) => g?.replace(/\s+/g, ' ')), { index: m.index, input: m.input }) as RegExpExecArray
+}
+/** « 4 331,90 » → 433190 ; « 3 803 » → 380300. */
+const centimes = (t: string) => Math.round(Number(t.replace(/[\s  ]/g, '').replace(',', '.')) * 100)
+const NOMBRES: Readonly<Record<string, number>> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10 }
+const nombre = (t: string) => {
+  const n = /^\d+$/.test(t) ? Number(t) : NOMBRES[t.toLowerCase()]
+  if (n === undefined) throw new Error(`« ${t} » n'est pas un nombre que le test lit`)
+  return n
+}
+/** « 21/11 » ou « 21/11/2026 » → « 2026-11-21 ». */
+const iso = (jj: string, mm: string, aaaa = '2026') => `${aaaa}-${mm}-${jj}`
+const jours = (a: string, b: string) => (Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000
+
+let compose2025: Composition
+let a26: Annee2026
+beforeAll(() => {
+  const a25 = anneeDe2025()
+  compose2025 = composer(a25)
+  a26 = annee2026(a25)
+})
+
+describe('l’exercice 2025 du déroulé (3.1, 3.2, 1.7), recalculé sur l’année que le script compose et valide', () => {
+  it('la 2035 validée : les recettes AA et le résultat CP que le déroulé annonce', () => {
+    const m = dit(/recettes AA ([\d ]+,\d\d) €, résultat CP ([\d ]+,\d\d) €/)
+    expect(Math.round((compose2025.cases.get('AA') ?? NaN) * 100)).toBe(centimes(m[1]))
+    expect(Math.round((compose2025.cases.get('CP') ?? NaN) * 100)).toBe(centimes(m[2]))
+  })
+
+  it('le FEC de 2025 : ses lignes et ses écritures, deux fois annoncées', () => {
+    const lignes = compose2025.fec.split('\n').filter((l) => l.trim() !== '')
+    const ecritures = new Set(lignes.slice(1).map((l) => { const c = l.split('\t'); return `${c[0]}|${c[2]}` })).size
+    for (const m of DEROULE.matchAll(/(\d+) lignes, (\d+) écritures/g)) {
+      expect([lignes.length - 1, ecritures], m[0]).toEqual([Number(m[1]), Number(m[2])])
+    }
+    expect([...DEROULE.matchAll(/(\d+) lignes, (\d+) écritures/g)]).toHaveLength(2)
+  })
+
+  it('« Montrer les N sources validées » de 2025 : les sources dont l’écriture est de 2025, toutes validées', () => {
+    const n = Number(dit(/« Montrer les (\d+) sources validées »/)[1])
+    const etats = etatsDesVentesFacturees({
+      // `valider_exercice` passe en base chaque ligne proposée de l'exercice à « validée » : la même bascule, ici en mémoire.
+      sources: compose2025.entrees.sourcesEcritures, mode: MODELE.mode, plan: PLAN,
+      brouillon: compose2025.brouillon.map((e) => (e.date.startsWith('2025-') && e.statut === 'proposee' ? { ...e, statut: 'validee' as const } : e)),
+      banques: banquesDuDossier({ etat: 'sans_objet' }, PLAN), anneesValidees: [2025], ventesParLesFactures: true,
+    })
+    if (etats.etat !== 'lus') throw new Error(`les états des ventes de 2025 ne se calculent pas : ${JSON.stringify(etats).slice(0, 200)}`)
+    const affichage = affichageDesSources(etats.sources, 2025, false)
+    expect(affichage.valideesDeLExercice).toBe(n)
+    expect(affichage.montrees).toEqual([])
+  })
+})
+
+describe('l’exercice 2026 du déroulé, sur l’année que le script tire (sans base)', () => {
+  it('les deux pièces à valider, dont le doublon probable de Hygiène Plus Démo (1.2, 1.6)', () => {
+    expect(a26.aValider).toHaveLength(nombre(dit(/les tuiles \((\S+) pièces à valider/)[1]))
+    expect(a26.aValider).toHaveLength(nombre(dit(/les (\S+) pièces à valider de 2026/)[1]))
+    const m = dit(/le doublon probable \((\S+) pièces de ([^(]+?) du (\d\d)\/(\d\d)\/(\d{4}), ([\d ]+,\d\d) €\)/)
+    const toutes = [...a26.pieces, ...a26.aValider]
+    // Le module de l'écran (Justificatifs, Vue d'ensemble), sur toutes les pièces de 2026 : une seule paire, celle du déroulé.
+    const { paires } = doublonsProbables(toutes, false, null)
+    expect(paires).toHaveLength(1)
+    const [p] = paires
+    expect([p.a, p.b]).toHaveLength(nombre(m[1]))
+    for (const x of [p.a, p.b]) {
+      expect([x.tiers, x.date_piece, Math.round((x.montant_ttc ?? NaN) * 100)]).toEqual([m[2], iso(m[3], m[4], m[5]), centimes(m[6])])
+    }
+    // L'une des deux est à valider (la photo du ticket), l'autre validée, sous le nom de fichier que l'introduction cite.
+    expect([p.a.statut, p.b.statut].sort()).toEqual(['a_valider', 'validee'])
+    const nomCite = dit(/sous un nom fictif qui dit ce qu’elles sont \(« ([^»]+) »/)[1]
+    expect([p.a, p.b].find((x) => x.statut === 'validee')?.nom_fichier).toBe(nomCite)
+  })
+
+  it('les deux dotations aux amortissements de 2026 à écrire (1.2)', () => {
+    const n = nombre(dit(/les (\S+) dotations aux amortissements de 2026/)[1])
+    const biens = anneeDe2025().immobilisations
+    expect(biens.filter((b) => dotationDeLExercice(b, 2026) > 0)).toHaveLength(n)
+    expect(biens).toHaveLength(n)
+  })
+
+  it('le débit de Pharmadémo du 21/11 et sa pièce proposée, avec ses trois signaux (1.3)', () => {
+    const m = dit(/ouvrir le débit\s+« (CB PHARMADEMO \d+) » du (\d\d)\/(\d\d)\. La fiche \*\*propose\*\* d’emblée la pièce de (\S+) sous « Pièce proposée », avec ses (\S+)\s+signaux \(même montant, (\S+) jour d’écart/)
+    // Le débit que le script laisse à rapprocher : le dernier débit d'une pièce de novembre (script.mts, « achatLaisse »).
+    const debit = a26.mouvements.filter((x) => x.date.startsWith('2026-11') && x.classement.type === 'piece').at(-1)!
+    expect([debit.libelle, debit.date]).toEqual([m[1], iso(m[2], m[3])])
+    if (debit.classement.type !== 'piece') throw new Error('impossible')
+    const pieceId = debit.classement.pieceId
+    const piece = a26.pieces.find((p) => p.id === pieceId)!
+    expect(piece.tiers).toBe(m[4])
+    expect(piece.statut).toBe('validee')
+    // Les signaux de la fiche (lib/banqueCabinet.ts) : même montant, rien contre ; le jour d'écart et le fournisseur dans le
+    // libellé, que le déroulé ajoute.
+    const ligne = { date: debit.date, montant: debit.montant, libelle: debit.libelle } as LigneBancaire
+    const signaux = signauxDeLaProposition(piece, ligne)
+    expect(signaux).toEqual([{ ok: true, texte: 'Même montant, au centime près' }])
+    expect(jours(piece.date_piece!, debit.date)).toBe(nombre(m[6]))
+    expect(debit.libelle).toContain(libelleDeBanque(piece.tiers!))
+    expect(nombre(m[5])).toBe(3)
+  })
+
+  it('la facture en retard : son numéro et son échéance (2.1)', () => {
+    const m = dit(/la facture \*\*en retard\*\* \(M2026-(\d{4}), échue le\s+(\d\d)\/(\d\d)\/(\d{4})\)/)
+    expect(a26.enRetard.facture.date_echeance).toBe(iso(m[2], m[3], m[4]))
+    expect(a26.enRetard.paiement).toBeNull()
+    // La série du mandataire numérote dans l'ordre où le script valide les factures de 2026 : leur date d'émission.
+    const ordre = [...a26.factures].sort((p, q) => p.facture.date_emission.localeCompare(q.facture.date_emission))
+    expect(ordre.findIndex((f) => f.facture.id === a26.enRetard.facture.id) + 1).toBe(Number(m[1]))
+  })
+
+  it('les 46 encaissements de 2026 du script (1.7) et l’appel Urssaf de février 2027 saisi d’avance (4.4)', () => {
+    const n = Number(dit(/Ses\s+(\d+) encaissements de 2026/)[1])
+    expect(a26.factures.filter((f) => f.paiement !== null)).toHaveLength(n)
+    dit(/l’appel Urssaf de février 2027/)
+    expect(a26.cotisations.filter((k) => k.echeance.startsWith('2027-02') && k.organisme === 'urssaf' && k.previsionnel)).toHaveLength(1)
+  })
+
+  it('le crédit de la CPAM laissé à associer en novembre : son libellé, sa date, deux jours après sa journée (2.3)', () => {
+    const m = dit(/Ouvrir le crédit « (VIR CPAM 751 \d+) » du (\d\d)\/(\d\d) : la fiche propose le paiement de sa journée \(même montant au centime, (\S+) jours après/)
+    // Le crédit que le script laisse : le dernier crédit de novembre qui porte des paiements (script.mts, « creditAmLaisse »).
+    const credit = a26.mouvements.filter((x) => x.date.startsWith('2026-11') && x.paiementsAm.length > 0).at(-1)!
+    expect([credit.libelle, credit.date]).toEqual([m[1], iso(m[2], m[3])])
+    const paiements = a26.paiementsAm.filter((p) => credit.paiementsAm.includes(p.id))
+    expect(paiements.reduce((s, p) => s + p.montant_centimes, 0)).toBe(Math.round(credit.montant * 100))
+    for (const p of paiements) expect(jours(p.date_journee_comptable, credit.date)).toBe(nombre(m[4]))
+  })
+})
+
+describe('les fichiers de la partie « en direct », lus par les modules de l’écran', () => {
+  it('le relevé de décembre : « Importer 17 ligne(s) », deux soldes écartés, et réimporté, ses 17 lignes « déjà présentes » (1.4, 0)', () => {
+    const bouton = Number(dit(/« Importer (\d+) ligne\(s\) »/)[1])
+    const m = dit(/« (\d+) ligne\(s\) importée\(s\), (\d+) ligne\(s\) de solde écartée\(s\) »/)
+    const deja = Number(dit(/ses (\d+) lignes « déjà\s+présente\(s\) ignorée\(s\) »/)[1])
+    // Le chemin d'un CSV dans l'onglet Banque (BanqueTab.tsx, `ImportCsv`) : décodé, découpé, ses colonnes reconnues, interprété.
+    const { texte } = decoderReleve(lire('releve-2026-12.csv'))
+    const rows = parseCsv(texte)
+    const d = detectColumnMapping(rows)
+    const { donnees, retirees } = lignesDeDonnees(rows, d.hasHeader, d.ligneEnTete)
+    const lu = interpreterReleve(donnees, { colDate: d.colDate, colLibelle: d.colLibelle, hasHeader: d.hasHeader, format: d.format, colMontant: d.colMontant, colDebit: d.colDebit, colCredit: d.colCredit, colSolde: d.colSolde }, AUCUNE_DECISION, retirees)
+    expect(lu.ecartees).toEqual([])
+    expect(lu.operations).toHaveLength(bouton)
+    expect(lu.operations).toHaveLength(Number(m[1]))
+    expect(lu.soldes).toHaveLength(Number(m[2]))
+    const lignes = lu.operations.map((o) => ({ date: o.date, libelle: o.libelle, montant: o.montant }))
+    expect(partagerParMultiplicite(lignes, lignes).dejaPresentes).toBe(deja)
+    // Ce sont les mouvements de décembre que le script tire, dans l'ordre du relevé.
+    expect(lu.operations.map((o) => [o.date, o.libelle, Math.round(o.montant * 100)])).toEqual(a26.decembre.map((x) => [x.date, x.libelle, Math.round(x.montant * 100)]))
+  })
+
+  it('les six PDF de décembre et leurs six débits « CB … » au relevé (1.5)', () => {
+    const n = nombre(dit(/les (\S+) PDF `fichiers\/facture-\*\.pdf`/)[1])
+    expect(PIECES_DE_DECEMBRE).toHaveLength(n)
+    const pdf = Object.keys(JSON.parse(readFileSync(new URL('../../outils/demonstration/manifeste.json', import.meta.url), 'utf8')).fichiers as Record<string, string>)
+      .filter((f) => /^facture-.*\.pdf$/.test(f))
+    expect(pdf.sort()).toEqual(PIECES_DE_DECEMBRE.map((p) => p.fichier).sort())
+    const debits = a26.decembre.filter((x) => PIECES_DE_DECEMBRE.some((p) => x.libelle === libelleDeBanque(`CB ${p.fournisseur}`) && Math.round(x.montant * 100) === -Math.round(p.ttc * 100)))
+    expect(debits).toHaveLength(nombre(dit(/les (\S+) débits de décembre « CB MEDIFOURNI FICTIF »/)[1]))
+    // « Générer les écritures manquantes » : la pièce de Pharmadémo seule, puis elle et les six pièces de décembre.
+    const [un, sept] = [Number(dit(/« \((\d+)\) » si les six PDF ne sont pas validés/)[1]), Number(dit(/les six de décembre validées en 5 \(« \((\d+)\) »\)/)[1])]
+    expect(un).toBe(1)
+    expect(sept).toBe(un + PIECES_DE_DECEMBRE.length)
+  })
+
+  it('l’export des paiements de l’assurance maladie : trois agrégats, leurs journées, leurs montants, et le bouton (2.3)', () => {
+    const decode = decoderLeFichier(lire('paiements-assurance-maladie-2026-12.csv'), 'cabinet')
+    if ('refus' in decode) throw new Error(decode.refus)
+    const decoupe = decouperLeFichier(decode.texte, separateurPropose(decode.texte), 'cabinet')
+    if ('refus' in decoupe) throw new Error(decoupe.refus)
+    const tableau = tableauDuFichier(decoupe.enregistrements, true)
+    const col = (nom: string) => tableau.colonnes.indexOf(nom)
+    const reglage: ReglageDesColonnes = { parts: [
+      { part: 'obligatoire', journee: col('Journée comptable'), montant: col('Part obligatoire'), statut: col('Statut'), regime: col('Régime'), caisse: col('Caisse') },
+      { part: 'complementaire', journee: col('Journée comptable'), montant: col('Part complémentaire'), statut: col('Statut'), regime: null, caisse: null },
+    ] }
+    const imp = importAEnvoyer(lireLesPaiements(tableau.lignes, reglage))
+    if (imp === null) throw new Error('l’export ne donne rien à importer')
+    const m = dit(/\((\S+) : (\S+) journées de la part obligatoire, (\S+) de la complémentaire, ([\d ]+,\d\d) € au total\)/)
+    const obligatoires = imp.paiements.filter((p) => p.part === 'obligatoire')
+    expect(imp.paiements).toHaveLength(nombre(m[1]))
+    expect(new Set(obligatoires.map((p) => p.date_journee_comptable)).size).toBe(nombre(m[2]))
+    expect(imp.paiements.filter((p) => p.part === 'complementaire')).toHaveLength(nombre(m[3]))
+    expect(imp.paiements.reduce((s, p) => s + p.montant_centimes, 0)).toBe(centimes(m[4]))
+    // Le bouton de la fenêtre (components/PaiementsAssuranceMaladie.tsx), aucun paiement n'étant déjà importé.
+    expect(imp.paiements).toHaveLength(Number(dit(/« Importer (\d+) paiements »/)[1]))
+    // Les deux crédits de la CPAM de décembre et celui de la mutuelle : date, factures, montant, comme le relevé les porte.
+    for (const [re, part] of [
+      [/« VIR CPAM 751 (\d{2})(\d{2})(\d{2}) »\*\* du (\d\d)\/(\d\d) \((\S+) factures, ([\d ]+,\d\d) €\)/, 'obligatoire'],
+      [/« VIR CPAM 751 (\d{2})(\d{2})(\d{2}) »\*\* du (\d\d)\/(\d\d) \(la part obligatoire du \d\d\/\d\d, (\S+) factures,\s+([\d ]+,\d\d) €\)/, 'obligatoire'],
+    ] as const) {
+      const c = dit(re)
+      const journee = `20${c[1]}-${c[2]}-${c[3]}`
+      const p = imp.paiements.find((x) => x.part === part && x.date_journee_comptable === journee)
+      expect([p?.nombre_de_factures, p?.montant_centimes], c[0]).toEqual([nombre(c[6]), centimes(c[7])])
+      const credit = a26.decembre.find((x) => x.libelle === `VIR CPAM 751 ${c[1]}${c[2]}${c[3]}`)
+      expect([credit?.date, Math.round((credit?.montant ?? NaN) * 100)], c[0]).toEqual([iso(c[4], c[5]), centimes(c[7])])
+    }
+    const mut = dit(/« VIR\s+MUTUELLE FICTIVE TIERS PAYANT » du (\d\d)\/(\d\d) \(([\d ]+,\d\d) €\)\*\* se propose aussi \(même montant, (\S+) jours après/)
+    const complementaire = imp.paiements.find((p) => p.part === 'complementaire')!
+    const credit = a26.decembre.find((x) => x.libelle === 'VIR MUTUELLE FICTIVE TIERS PAYANT')!
+    expect([credit.date, Math.round(credit.montant * 100), complementaire.montant_centimes]).toEqual([iso(mut[1], mut[2]), centimes(mut[3]), centimes(mut[3])])
+    expect(jours(complementaire.date_journee_comptable, credit.date)).toBe(nombre(mut[4]))
+  })
+
+  it('les bordereaux du facturé : l’aperçu, ses parts, ses trois lignes et le bouton (2.3)', async () => {
+    const ouvrir: OuvrirLeBordereau = (octets) => pdfjs.getDocument({ data: octets }) as unknown as TacheDeTextePdfJs
+    const lu = await lireLeBordereauDeTeletransmission(new Blob([lire(FICHIER_DES_BORDEREAUX)]), ouvrir)
+    if (lu.etat !== 'lu') throw new Error('les bordereaux ne se lisent pas')
+    const facture = factureDesBordereaux(lu.bordereaux, { aujourdHui: '2027-01-14', regimesChoisis: [] })
+    if (facture.etat !== 'pret') throw new Error('le facturé n’est pas prêt')
+    // La phrase de l'aperçu (lib/factureAssuranceMaladieVue.ts) commence par ce que le déroulé cite.
+    const apercu = dit(/l’aperçu dit « ([^»]+) »/)[1]
+    expect(resumeDit(facture.resume).startsWith(apercu)).toBe(true)
+    const m = dit(/part obligatoire ([\d ]+,\d\d) €,\s+part complémentaire ([\d ]+,\d\d) €, \*\*([\d ]+,\d\d) € facturés\*\* — (\S+) lignes/)
+    expect([facture.resume.obligatoireCentimes, facture.resume.complementaireCentimes, facture.resume.duCentimes])
+      .toEqual([centimes(m[1]), centimes(m[2]), centimes(m[3])])
+    expect(totauxDeLApercu(facture.agregats)).toHaveLength(nombre(m[4]))
+    // « le facturé, 4 331,90 €, est ce qui a été versé » : le même montant que l'export des paiements.
+    expect(facture.resume.duCentimes).toBe(centimes(dit(/le facturé, ([\d ]+,\d\d) €, est ce qui a été versé/)[1]))
+    expect(boutonDImportDit(facture.resume.nombreDeLots)).toBe(dit(/« (Importer \d+ lots) »/)[1])
+  })
+})
+
+describe('l’alerte du chiffre d’affaires avant le 31 décembre (2.4)', () => {
+  it('jugée sans seuil atteint, la Vue d’ensemble n’en dit rien : le déroulé ne l’annonce pas « dite »', () => {
+    // Le −2,0 % du trimestre vient de la preuve (outils/demonstration/preuve.mts, étape 6, au 15/12/2026) : il se recalcule sur la
+    // base seule. Ce qui se lit sans elle : une alerte jugée dont aucun seuil n'est atteint ne se montre pas (`alerteAVoir`), ni
+    // phrase, ni « Vue avec le client » — et le déroulé doit le dire tel.
+    const jugee = { etat: 'jugee', hausse: false, baisse: false, vue: null } as unknown as HausseDuChiffreDAffaires
+    expect(ceQueDitLaVue({ etat: 'lue', hausse: jugee })).toEqual({ genre: 'rien' })
+    const paragraphe = dit(/4\. \*\*L’alerte du chiffre d’affaires\*\*[\s\S]+?(?=\n## )/)[0]
+    expect(paragraphe).toMatch(/aucun seuil de 5 % atteint/)
+    expect(paragraphe).toMatch(/la Vue d'ensemble n'en dit rien, ni phrase ni « Vue avec le client »/)
+  })
+})

@@ -57514,3 +57514,19 @@ logiciel » (3 px hors de sa carte à 390 px, `input[type="file"] { max-width: 1
 Mesures (servi avec `BANC_DRAPEAUX=SAISIES_2035_EXPORTEES,DU_CONTRE_PAYE_PREVU`) : 0 débordement, passes cabinet et cabinet-neuf, à
 390, 720, 1 024, 1 280 et 1 440 px et aux volets extrêmes, sauf un, d'avant (rejoué sur le commit de départ) : à `barre=420 panneau=340`,
 « Jour du paiement en espèces » (`ReglementParLaCaisse.tsx`) déborde de 4 px de son libellé dans la fiche d'une pièce citée figée.
+
+
+### 02/12/2026 — DEMO8 : LES CHIFFRES DU DÉROULÉ GARDÉS, ET L'ALERTE SANS SEUIL QUI NE SE DIT PAS
+
+Relevé de tous les chiffres que `outils/demonstration/DEROULE.md` annonce. Ceux qui se recalculent sans base le sont désormais par
+`src/lib/derouleDeLaDemonstration.test.ts` (projet « logique ») : chaque chiffre LU dans le déroulé (une espace de l'expression vaut
+tout blanc, les apostrophes ramenées à une), recalculé par les vrais modules sur les deux années que le script joue, sorties de
+`script.mts` à l'identique dans `outils/demonstration/annees.mts` (2025 par `composer`, sa validation simulée en passant ses lignes à
+« validée » ; 2026 par `annee2026`) et sur les fichiers de la partie en direct (AA, CP, FEC 415/188, « 46 sources validées »,
+46 encaissements, le doublon de Hygiène Plus Démo, les deux dotations, Pharmadémo et ses signaux, M2026-0040, le relevé de
+décembre 17/2/17, « (1) » et « (7) », l'export et les bordereaux à 4 331,90 €). Cinq mutations du texte mordent. Ce qui demande la
+2035 de 2026 ou la base (3 803, 7 778, 33 595, 45 399, 109, « six anomalies », « deux pièces à valider », « trois lignes non
+rapprochées », « À compléter : 2 points », la phrase d'attente de l'alerte) : le banc `demonstration.mjs` le lit dans le même texte
+et le confronte à l'écran (non rejoué ici : ni réplique ni navigateur). Contradiction trouvée : 2.4 annonçait l'alerte « dite » au
+3ᵉ trimestre à −2,0 % avec « Vue avec le client » ; jugée sans seuil atteint, `ceQueDitLaVue` ne rend rien (`alerteAVoir`) —
+déroulé et README corrigés, le test le garde ; le −2,0 % reste un chiffre de la preuve seule (DEMO8-Q1, DEMO8-Q2).
