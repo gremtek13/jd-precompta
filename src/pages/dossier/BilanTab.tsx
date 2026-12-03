@@ -522,7 +522,7 @@ export default function BilanTab({ dossierId, modele, onNavigate }: {
             quoi={m.quoi}
             accord={m.accord}
             motif={m.motif}
-            consequence="Le bilan ne s’établit pas sur une lecture incomplète : ses totaux seraient faux. Recharge la page."
+            consequence="Le bilan ne s’établit pas sur une lecture incomplète : ses totaux seraient faux. Rechargez la page."
           />
         ))}
       </div>
@@ -531,7 +531,7 @@ export default function BilanTab({ dossierId, modele, onNavigate }: {
   if (bilan === null) {
     return (
       <div className="card">
-        <p style={{ margin: 0 }}>Un bilan s’arrête à la clôture d’un exercice : choisis-en un en tête du dossier.</p>
+        <p style={{ margin: 0 }}>Un bilan s’arrête à la clôture d’un exercice : choisissez-en un en tête du dossier.</p>
       </div>
     )
   }

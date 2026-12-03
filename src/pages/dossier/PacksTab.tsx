@@ -236,7 +236,7 @@ export default function PacksTab({ dossierId, dossierNom }: { dossierId: string;
         motif={motifPacks}
         consequence={
           'Un pack peut donc manquer à l’historique ci-dessous sans avoir disparu : avant d’en ' +
-          'régénérer un pour une période, vérifie qu’il n’a pas déjà été envoyé.'
+          'régénérer un pour une période, vérifiez qu’il n’a pas déjà été envoyé.'
         }
       />
       {/* Repliée en fiches sous 520 pixels de carte (08/10/2026) : sur téléphone, les boutons « ZIP » et « Excel » de chaque pack

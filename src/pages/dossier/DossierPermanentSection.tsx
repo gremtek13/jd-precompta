@@ -129,14 +129,14 @@ export default function DossierPermanentSection(p: PropsDossierPermanent) {
           motif={m.motif}
           // Le motif technique est déjà dit, en clair, au-dessus (la partie annuelle se tait pour la même lecture) : ici, en infobulle.
           technique={false}
-          consequence="Le dossier permanent ne dit rien tant que cette lecture est incomplète — ni entrée, ni état de citation, ni élément absent — et n’offre ni consignation, ni nouvelle version, ni retrait : il ne saurait pas nommer ce qu’une entrée cite. Recharge la page."
+          consequence="Le dossier permanent ne dit rien tant que cette lecture est incomplète — ni entrée, ni état de citation, ni élément absent — et n’offre ni consignation, ni nouvelle version, ni retrait : il ne saurait pas nommer ce qu’une entrée cite. Rechargez la page."
         />
       ))}
       <BandeauLecturePartielle
         quoi="Les entrées du dossier permanent"
         accord="lues"
         motif={p.lecture.complete ? null : p.lecture.motif ?? 'lecture incomplète'}
-        consequence="Le dossier permanent ne dit rien d’une lecture incomplète — ni entrée, ni état de citation, ni élément absent — et n’offre ni consignation, ni nouvelle version, ni retrait. Recharge la page."
+        consequence="Le dossier permanent ne dit rien d’une lecture incomplète — ni entrée, ni état de citation, ni élément absent — et n’offre ni consignation, ni nouvelle version, ni retrait. Rechargez la page."
       />
       {sourcesLues && lues !== null && !lues.lisible && (
         <p className="error-text">

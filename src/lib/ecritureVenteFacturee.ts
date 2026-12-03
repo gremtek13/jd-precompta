@@ -232,7 +232,7 @@ export const REFUS_REPRISE_NON_LUE_ECRITURE = {
 // base lit le compte bancaire du mouvement elle-même et ne dit jamais ce refus : il ne se confronte à aucun texte SQL.
 export const REFUS_BANQUE_INCONNUE = {
   cle: 'banque_inconnue',
-  modele: 'Les comptes bancaires du dossier ne sont pas lus en entier, ou ne rendent pas le compte de ce mouvement : l’écriture ne sait pas sur quel compte de banque elle s’écrit. Recharge la page.',
+  modele: 'Les comptes bancaires du dossier ne sont pas lus en entier, ou ne rendent pas le compte de ce mouvement : l’écriture ne sait pas sur quel compte de banque elle s’écrit. Rechargez la page.',
 } as const
 
 /** Un refus d'`ecrire_vente_facturee`, ou celui de l'écran qui ne lit pas la reprise d'une facture reprise, ou qui ne sait

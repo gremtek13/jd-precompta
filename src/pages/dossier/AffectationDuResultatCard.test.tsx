@@ -252,7 +252,7 @@ describe('la carte de l’affectation du résultat', () => {
     fireEvent.change(libelle('Date de la décision'), { target: { value: '2027-05-20' } })
     await act(async () => { fireEvent.click(bouton('Remplacer la décision')) })
     await waitFor(() => expect(lire).toHaveBeenCalledTimes(2))
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/Remplacer la décision du 20\/05\/2027 sur l’exercice 2026 \?[\s\S]*Remplace la version 3 \(décision du 15\/05\/2027\)/))
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/Remplacer la décision du 20\/05\/2027 sur l’exercice 2026 \?[\s\S]*Remplacez la version 3 \(décision du 15\/05\/2027\)/))
     expect(rpc).toHaveBeenCalledWith('enregistrer_affectation', expect.objectContaining({ p_version_lue: 3 }))
   })
 

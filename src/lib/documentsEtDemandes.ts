@@ -62,8 +62,8 @@ export type MotifDeCloture = keyof typeof MOTIFS_DE_CLOTURE
 // ── Les libellés des textes libres que le client lit (CLAUDE.md : un texte libre du cabinet, dans une table qu'un droit du
 // client ouvre, le dit dans son libellé) ───────────────────────────────────────────────────────────────────────────────
 export const LIBELLE_TITRE_DU_DOCUMENT = 'Titre (le client « Documents » le lit)'
-export const LIBELLE_OBJET_DE_LA_DEMANDE = 'Objet (tous les accès de ton client le lisent)'
-export const LIBELLE_DETAIL_DE_LA_DEMANDE = 'Détail (facultatif ; tous les accès de ton client le lisent)'
+export const LIBELLE_OBJET_DE_LA_DEMANDE = 'Objet (tous les accès de votre client le lisent)'
+export const LIBELLE_DETAIL_DE_LA_DEMANDE = 'Détail (facultatif ; tous les accès de votre client le lisent)'
 export const LIBELLE_TEXTE_DE_LA_REPONSE = 'Ta réponse (ton cabinet et tous les accès de ton dossier la lisent)'
 
 // ── Les refus des fonctions, aux mots de la base, à la lettre (apostrophes droites comprises) ──────────────────────────────────────────────────────────────────────

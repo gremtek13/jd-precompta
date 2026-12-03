@@ -82,13 +82,13 @@ describe('dossiersOuverts — la règle', () => {
 
 describe('dossiersOuverts — les phrases de la page d’un dossier', () => {
   it('la fermeture dit pourquoi les écrans manquent, sans rien affirmer du cabinet du dossier', () => {
-    expect(DOSSIER_FERME_PAR_LE_CABINET).toMatch(/ne t’est pas ouvert dans l’espace du cabinet/)
-    expect(DOSSIER_FERME_PAR_LE_CABINET).toMatch(/l’accès client de ton compte/)
-    expect(POUR_OUVRIR_LE_DOSSIER).toMatch(/^S’il appartient à ton cabinet, /)
+    expect(DOSSIER_FERME_PAR_LE_CABINET).toMatch(/ne vous est pas ouvert dans l’espace du cabinet/)
+    expect(DOSSIER_FERME_PAR_LE_CABINET).toMatch(/l’accès client de votre compte/)
+    expect(POUR_OUVRIR_LE_DOSSIER).toMatch(/^S’il appartient à votre cabinet, /)
   })
 
   it('une ouverture illisible dit sa raison', () => {
-    expect(ouvertureIllisible('refus')).toBe('L’ouverture de ce dossier à ton compte n’a pas pu être vérifiée (refus). Ses écrans ne '
+    expect(ouvertureIllisible('refus')).toBe('L’ouverture de ce dossier à votre compte n’a pas pu être vérifiée (refus). Ses écrans ne '
       + 's’affichent pas : ils pourraient n’en montrer que ce qu’un client lit.')
   })
 })

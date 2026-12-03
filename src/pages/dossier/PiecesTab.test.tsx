@@ -267,7 +267,7 @@ vi.mock('./AdresseReceptionModal', () => ({
 }))
 // La forme exacte de `PresenceTexteOcr` compte — `{ avecTexte: Set, erreur: string | null }` : le
 // premier est lu en `.has()` à chaque ligne, le second décide de l'affichage du bouton de
-// relecture (une lecture refusée retire le bouton, parce que sa présence coûte des appels Textract
+// relecture (une lecture refusée retirez le bouton, parce que sa présence coûte des appels Textract
 // facturés). Une doublure qui invente ses champs fait planter l'écran avant le premier test.
 vi.mock('../../lib/texteOcr', () => ({
   piecesAvecTexteOcr: async () => ({ avecTexte: faux.avecTexte, erreur: faux.erreurPresence }),
@@ -1721,7 +1721,7 @@ describe('PiecesTab — une pièce citée par le dossier permanent', () => {
 // « Supprimer » ; la sélection l'écarte et la NOMME ; rien ne part. Jamais le libellé ni le motif de l'écriture.
 describe('PiecesTab — une pièce citée par une écriture libre', () => {
   const PHRASE = 'Cette pièce est citée par l’écriture libre EL2026-0003 : elle ne se supprime plus, sauf avec son dossier. '
-    + 'Pour la supprimer, retire d’abord la citation de l’écriture, dans l’onglet Écritures.'
+    + 'Pour la supprimer, retirez d’abord la citation de l’écriture, dans l’onglet Écritures.'
   const volet = () => screen.getByRole('complementary', { name: 'Panneau contextuel' })
   // La phrase de la fiche, lue entière : ses références d'écriture vivent dans des `span` (components/NumerosEntiers.tsx).
   const phraseDuVolet = () => [...volet().querySelectorAll('.fiche-piece-figee')].map((e) => e.textContent ?? '')
@@ -1773,7 +1773,7 @@ describe('PiecesTab — une pièce citée par une écriture libre', () => {
     expect(phraseDuRemplacement()).toBe('Son fichier ne se remplace plus : l’écriture libre EL2026-0003 cite ce fichier-là. '
       + 'L’écriture EL2026-0003 est d’un exercice validé : sa citation ne se retire plus, et le fichier reste celui-ci.')
     expect(remplacement()?.disabled).toBe(true)
-    expect(within(volet()).queryByText(/retire d’abord/)).toBeNull()
+    expect(within(volet()).queryByText(/retirez d’abord/)).toBeNull()
     expect(within(volet()).queryByRole('button', { name: 'Supprimer' })).toBeNull()
   })
 
@@ -1870,7 +1870,7 @@ describe('PiecesTab — une pièce citée par une écriture libre', () => {
     monter('toutes')
     await ouvrir('ALPHA')
     expect(phraseDuRemplacement()).toBe('Son fichier ne se remplace plus : l’écriture libre EL2026-0003 cite ce fichier-là. '
-      + 'Pour le remplacer, retire d’abord la citation de l’écriture, dans l’onglet Écritures.')
+      + 'Pour le remplacer, retirez d’abord la citation de l’écriture, dans l’onglet Écritures.')
     expect(remplacement()?.disabled).toBe(true)
 
     await ouvrir('BETA')
@@ -2223,7 +2223,7 @@ describe('PiecesTab — l’exemplaire d’une facture émise', () => {
 
     // ÉTAPE VF6e : l'onglet recopie aussi la DÉCLARATION dans la fiche ouverte. Sa propre relecture refusée, la fiche ne
     // dirait plus la pièce déclarée que par l'onglet : sans la recopie, elle offrirait encore « Retirer la déclaration ».
-    it('retire la déclaration : l’onglet recopie la déclaration relue dans la fiche, même quand la relecture de la fiche échoue', async () => {
+    it('retirez la déclaration : l’onglet recopie la déclaration relue dans la fiche, même quand la relecture de la fiche échoue', async () => {
       poserVentes([vente({ id: 'p-formation', vente_hors_des_factures: true })])
       vi.spyOn(window, 'confirm').mockReturnValue(true)
       monter('toutes')
@@ -2499,7 +2499,7 @@ describe('PiecesTab — une pièce payée en espèces', () => {
 // l'opération, puis saisis-la de nouveau. », relevé sur une réplique — la mise à nul de `piece_id` par la clé du brouillon passe
 // avant la clé de la caisse), et le bilan du lot disait cette phrase, qui ne nommait ni la caisse ni le remède. CORRIGÉ le
 // 01/11/2026 (le défaut 3) : la caisse lue en entier, la sélection l'écarte et la nomme, sous la phrase de sa fiche ; seule, elle
-// ne part pas ; et la garde de la base dit, sous 23503, « payée par la caisse : retire d'abord son paiement » (caisseSuppression.sql,
+// ne part pas ; et la garde de la base dit, sous 23503, « payée par la caisse : retirez d'abord son paiement » (caisseSuppression.sql,
 // 11h à 11j).
 describe('relecture C9b — supprimer une sélection qui porte une pièce payée par la caisse', () => {
   const TRESORERIE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }

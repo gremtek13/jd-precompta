@@ -22,7 +22,7 @@ export function cheminDuDepotDuClient(dossierId: string, horodatage: number, typ
 export type FichierLaisse = 'reste' | 'incertain'
 
 /** Ajouté à l'erreur quand la base a refusé la ligne et que le fichier déposé n'a pas pu être retiré. */
-export const FICHIER_RESTE_AU_DEPOT = 'le fichier envoyé n’a pas pu être retiré : il reste dans ton dossier, sans pièce qui le désigne'
+export const FICHIER_RESTE_AU_DEPOT = 'le fichier envoyé n’a pas pu être retiré : il reste dans votre dossier, sans pièce qui le désigne'
 
 /** Ajouté à l'erreur quand la base n'a pas répondu à l'enregistrement : la pièce l'a peut-être été, le fichier n'est pas retiré. */
 export const ENREGISTREMENT_INCERTAIN_AU_DEPOT = 'faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré'

@@ -135,9 +135,9 @@ export default function SituationsPubliees({ dossierId, arreteeAu, assujettiTva,
     <section style={{ marginTop: 16 }} aria-labelledby="situations-publiees-titre">
       <h3 id="situations-publiees-titre" style={{ marginBottom: 4 }}>Publier au client</h3>
       <p className="muted" style={{ marginTop: 0 }}>
-        Le client qui porte la case « Comptes » lit, dans « Mes comptes », la situation que tu publies : figée à la date
-        choisie, « provisoire » tant que l’exercice n’est pas validé, avec la même période de l’exercice précédent si tu la
-        joins.
+        Le client qui porte la case « Comptes » lit, dans « Mes comptes », la situation que vous publiez : figée à la date
+        choisie, « provisoire » tant que l’exercice n’est pas validé, avec la même période de l’exercice précédent si vous la
+        joignez.
       </p>
       {lue === null ? (
         <p className="muted">Chargement…</p>
@@ -145,11 +145,11 @@ export default function SituationsPubliees({ dossierId, arreteeAu, assujettiTva,
         <>
           <BandeauLecturePartielle
             quoi="Les situations publiées" accord="lues" motif={lue.situations.motif}
-            consequence="Rien ne se publie ni ne se retire : recharge la page."
+            consequence="Rien ne se publie ni ne se retire : rechargez la page."
           />
           <BandeauLecturePartielle
             quoi="Les exercices validés" accord="lus" motif={lue.anneesValidees.motif}
-            consequence="Le statut de la situation ne se lit pas, et rien ne se publie : recharge la page."
+            consequence="Le statut de la situation ne se lit pas, et rien ne se publie : rechargez la page."
           />
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
             <input type="checkbox" checked={avecNMoins1} disabled={occupe} onChange={(e) => setAvecNMoins1(e.target.checked)} />

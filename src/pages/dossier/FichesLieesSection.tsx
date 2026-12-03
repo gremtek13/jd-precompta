@@ -72,7 +72,7 @@ export default function FichesLieesSection({ dossierId, contacts, complete, occu
       <section aria-labelledby="fiches-liees-titre" style={{ marginTop: 18 }}>
         {titre}
         <p className="error-text" role="alert">
-          Les fiches reliées ne s’affichent pas : {courante.motif}. Aucun geste n’est offert ; rouvre cette vue pour les relire.
+          Les fiches reliées ne s’affichent pas : {courante.motif}. Aucun geste n’est offert ; rouvrez cette vue pour les relire.
         </p>
       </section>
     )

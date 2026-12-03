@@ -216,9 +216,9 @@ describe('les réglages, sans défaut', () => {
     expect(a.ok).toBe(false)
     if (!a.ok) {
       expect(a.refus).toEqual([
-        'Le journal AC, son libellé : le caractère « é » (U+00E9) n’existe pas en ASCII strict — corrige ce que tu as saisi pour l’export.',
-        'Ligne 1 des écritures (écriture AC00001), son libellé : le caractère « — » (U+2014) n’existe pas en ASCII strict — choisis l’encodage Windows-1252, ou corrige ce texte dans l’application s’il vient d’une saisie ; une fois l’exercice validé, il se remplacera, nommé avant le clic.',
-        'Ligne 2 des écritures (écriture AC00001), son libellé : le caractère « — » (U+2014) n’existe pas en ASCII strict — choisis l’encodage Windows-1252, ou corrige ce texte dans l’application s’il vient d’une saisie ; une fois l’exercice validé, il se remplacera, nommé avant le clic.',
+        'Le journal AC, son libellé : le caractère « é » (U+00E9) n’existe pas en ASCII strict — corrigez ce que vous avez saisi pour l’export.',
+        'Ligne 1 des écritures (écriture AC00001), son libellé : le caractère « — » (U+2014) n’existe pas en ASCII strict — choisissez l’encodage Windows-1252, ou corrigez ce texte dans l’application s’il vient d’une saisie ; une fois l’exercice validé, il se remplacera, nommé avant le clic.',
+        'Ligne 2 des écritures (écriture AC00001), son libellé : le caractère « — » (U+2014) n’existe pas en ASCII strict — choisissez l’encodage Windows-1252, ou corrigez ce texte dans l’application s’il vient d’une saisie ; une fois l’exercice validé, il se remplacera, nommé avant le clic.',
       ])
     }
     const ascii = mettreEnFormePourTra(DEUX.replaceAll('Fournitures — été', 'Fournitures'), reglages({ encodage: 'ascii' }), SANS)

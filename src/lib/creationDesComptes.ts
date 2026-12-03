@@ -38,20 +38,20 @@ const BOUTON_DU_LIEN = '« Envoyer un lien de réinitialisation »'
 
 /** Ce que l'onglet Accès dit d'un accès créé, avec l'adresse envoyée à la fonction. */
 export function avisDeLAccesCree(adresse: string, compte: CompteDeLaCreation): string {
-  if (compte === 'cree') return `L'accès de ${adresse} est créé : communique-lui le mot de passe initial que tu as saisi.`
+  if (compte === 'cree') return `L'accès de ${adresse} est créé : communiquez-lui le mot de passe initial que vous avez saisi.`
   if (compte === 'existant') {
     return `L'accès de ${adresse} est créé. Cette adresse avait déjà un compte : le client garde son mot de passe actuel, `
-      + "et celui saisi ici n'a pas été posé — ne le lui communique pas. S'il ne s'en souvient plus, envoie-lui un lien "
+      + "et celui saisi ici n'a pas été posé — ne le lui communique pas. S'il ne s'en souvient plus, envoyez-lui un lien "
       + `depuis la liste des accès (${BOUTON_DU_LIEN}).`
   }
   return `L'accès de ${adresse} est créé, mais la réponse ne dit pas si cette adresse avait déjà un compte : le mot de `
-    + "passe saisi n'est peut-être pas le sien. S'il ne lui ouvre pas de session, envoie-lui un lien depuis la liste des "
+    + "passe saisi n'est peut-être pas le sien. S'il ne lui ouvre pas de session, envoyez-lui un lien depuis la liste des "
     + `accès (${BOUTON_DU_LIEN}).`
 }
 
 /** Ce que l'écran de l'équipe dit d'un membre ajouté. Un membre n'a pas d'onglet Accès : son lien, il le demande lui-même. */
 export function avisDuMembreAjoute(adresse: string, compte: CompteDeLaCreation): string {
-  if (compte === 'cree') return `${adresse} a rejoint l'équipe : communique-lui le mot de passe que tu as saisi.`
+  if (compte === 'cree') return `${adresse} a rejoint l'équipe : communiquez-lui le mot de passe que vous avez saisi.`
   const recours = "« Mot de passe oublié », sur l'écran de connexion, lui envoie un lien pour en choisir un autre."
   if (compte === 'existant') {
     return `${adresse} a rejoint l'équipe. Cette adresse avait déjà un compte : la personne garde son mot de passe `
@@ -149,20 +149,20 @@ export function confirmationDuRattachement(adresse: string, dossierNom: string):
       avant: "L'adresse ",
       adresse,
       apres: " a déjà un compte, que ce cabinet ne connaît pas, ou plus : il n'est rattaché à aucun de ses dossiers ni à "
-        + `son équipe. Vérifie que c'est bien celle de ton client : rattaché, ce compte ouvre aussitôt le dossier « ${dossierNom} » `
+        + `son équipe. Vérifiez que c'est bien celle de votre client : rattaché, ce compte ouvre aussitôt le dossier « ${dossierNom} » `
         + 'à la personne qui le tient, avec son propre mot de passe.',
     },
     paragraphes: [
       CE_QUE_DONNE_UN_ACCES,
-      `L'accès arrive sans les cases ${cases} : tu les coches ensuite dans la liste des accès, si besoin.`,
-      "Le mot de passe initial que tu as saisi ne sert pas : ce compte garde le sien, et rien n'y est changé.",
+      `L'accès arrive sans les cases ${cases} : vous les cochez ensuite dans la liste des accès, si besoin.`,
+      "Le mot de passe initial que vous avez saisi ne sert pas : ce compte garde le sien, et rien n'y est changé.",
       // ACCES-Q1 (A), réponse du cabinet du 27/11/2026 (relecture adverse de sécurité des Edge Functions) : ce mot de passe,
       // ce cabinet ne l'a jamais vu ; un autre cabinet qui a ouvert ce compte au même client, ou quiconque l'a créé, peut le
       // connaître, et ouvrirait ce dossier.
       "Ce mot de passe a pu être choisi ailleurs, par un autre cabinet ou par celui qui a ouvert ce compte : quiconque le "
         + "connaît ouvrira ce dossier. Le lien « Mot de passe oublié » laisse au titulaire de l'adresse le choix d'un nouveau "
-        + "mot de passe ; l'ancien reste valable tant qu'il n'en a pas choisi un autre par ce lien. Sans la case ci-dessous, tu "
-        + `peux l'envoyer plus tard depuis la liste des accès (${BOUTON_DU_LIEN}).`,
+        + "mot de passe ; l'ancien reste valable tant qu'il n'en a pas choisi un autre par ce lien. Sans la case ci-dessous, vous "
+        + `pouvez l'envoyer plus tard depuis la liste des accès (${BOUTON_DU_LIEN}).`,
     ],
     // L'adresse est nommée plus haut, sous `.courriel` : la case n'en répète aucune, qui se couperait au milieu d'un mot.
     caseDuLien: 'Envoyer aussi à cette adresse le lien « Mot de passe oublié »',
@@ -177,7 +177,7 @@ export function confirmationDuRattachement(adresse: string, dossierNom: string):
  */
 export function echecDuLienApresRattachement(erreurDuLien: string): string {
   return `Le compte est bien rattaché au dossier, mais le lien n'est pas parti : ${erreurDuLien} `
-    + `Tu peux l'envoyer depuis la liste des accès (${BOUTON_DU_LIEN}).`
+    + `Vous pouvez l'envoyer depuis la liste des accès (${BOUTON_DU_LIEN}).`
 }
 
 /** Un lien demandé depuis la liste des accès est encore en vol : celui du rattachement ne part pas à côté de lui. */
@@ -226,7 +226,7 @@ export const LIBELLE_DU_ROLE: Readonly<Record<RoleCabinetAdmin, string>> = {
 // n'y paraissent donc que si tu les lui assignes, et leur adresse directe dit qu'ils ne lui sont pas ouverts.
 const CE_QUE_DONNE_LE_ROLE: Readonly<Record<RoleCabinetAdmin, string>> = {
   comptable_en_chef: 'elle verra et tiendra tous les dossiers du cabinet, et gérera son équipe',
-  comptable: 'elle ne verra que les dossiers que tu lui assignes, même parmi ceux dont elle est cliente',
+  comptable: 'elle ne verra que les dossiers que vous lui assignez, même parmi ceux dont elle est cliente',
 }
 
 /**
@@ -252,7 +252,7 @@ export function ceQuePerdLeClientSelon(
     ...(achatsEnBase ? ['« Mes achats »'] : []), ...(fraisEnBase ? ['« Mes notes de frais »'] : [])]
   return "Dès qu'elle rouvrira l'application, ce compte n'ouvrira plus que l'espace du cabinet : "
     + "la personne perd son espace client — l'accueil, « Mes pièces » (le dépôt de ses pièces et de ses documents, ses "
-    + "réponses à tes précisions), « Mes informations », « Ma simulation », « Mon échéancier »"
+    + "réponses à vos précisions), « Mes informations », « Ma simulation », « Mon échéancier »"
     + (documentsEnBase ? ', « Mes demandes »' : '')
     + ' et, selon les cases de ses accès, '
     + `${selonLesCases.slice(0, -1).join(', ')} et ${selonLesCases[selonLesCases.length - 1]} —, pour chacune de ses sociétés.`
@@ -284,13 +284,13 @@ export function confirmationDeLEntree(adresse: string, role: RoleCabinetAdmin): 
     adresse: {
       avant: "L'adresse ",
       adresse,
-      apres: " est celle d'un client d'un dossier de ce cabinet. Vérifie que c'est bien celle de la personne que tu veux "
+      apres: " est celle d'un client d'un dossier de ce cabinet. Vérifiez que c'est bien celle de la personne que vous voulez "
         + `faire entrer dans l'équipe : elle y entrera comme « ${LIBELLE_DU_ROLE[role]} », et ${CE_QUE_DONNE_LE_ROLE[role]}.`,
     },
     paragraphes: [
       CE_QUE_PERD_LE_CLIENT,
       CE_QUI_RESTE_AU_CLIENT,
-      "Le mot de passe que tu as saisi ne sert pas : ce compte garde le sien, et rien n'y est changé. Si elle ne s'en "
+      "Le mot de passe que vous avez saisi ne sert pas : ce compte garde le sien, et rien n'y est changé. Si elle ne s'en "
         + "souvient plus, « Mot de passe oublié », sur l'écran de connexion, lui envoie un lien pour en choisir un autre.",
     ],
     bouton: "Faire entrer dans l'équipe",

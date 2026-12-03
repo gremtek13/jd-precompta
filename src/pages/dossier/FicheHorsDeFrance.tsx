@@ -492,7 +492,7 @@ export default function FicheHorsDeFrance({ dossierId, piece, pieceModifiee, don
             <dt>{courante.type_document === '381' ? 'Avoir' : 'Facture'}</dt>
             <dd>
               n° {courante.numero} du {formatDate(courante.date_facture)}
-              {courante.facture_origine_numero && ` — corrige la facture n° ${courante.facture_origine_numero} du ${formatDate(courante.facture_origine_date)}`}
+              {courante.facture_origine_numero && ` — corrigez la facture n° ${courante.facture_origine_numero} du ${formatDate(courante.facture_origine_date)}`}
             </dd>
             <dt>Fournisseur</dt>
             <dd>

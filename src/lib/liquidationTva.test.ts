@@ -588,7 +588,7 @@ describe('refusPaiementTva — les refus de la base, dans son ordre', () => {
       expect(refusPaiementTva(mouvement(o), Q1_ENREGISTREE), JSON.stringify(o)).toBe(REFUS_PAIEMENT_TVA_CLASSE)
     }
     expect(refusPaiementTva(mouvement({ compte_bilan: '580000', statut: 'rapprochee' }), Q1_ENREGISTREE))
-      .toBe('Ce mouvement est écrit sur le compte 580000 (Virements internes) : annule d’abord ce classement.')
+      .toBe('Ce mouvement est écrit sur le compte 580000 (Virements internes) : annulez d’abord ce classement.')
     expect(refusPaiementTva(mouvement({ montant: 0 }), Q1_ENREGISTREE)).toBe('Un mouvement de zéro euro n’a rien à écrire.')
   })
 
@@ -619,8 +619,8 @@ describe('refusPaiementTva — les refus de la base, dans son ordre', () => {
 describe('les autres classements refusent un mouvement qui paie une déclaration de TVA', () => {
   const paie: MouvementBancaire = mouvement({ statut: 'rapprochee', declaration_tva_id: 'q1' })
   const rembourse: MouvementBancaire = mouvement({ statut: 'rapprochee', declaration_tva_id: 'q2', montant: 300 })
-  const phrasePaie = 'Ce mouvement paie une déclaration de TVA : annule d’abord ce rapprochement.'
-  const phraseRembourse = 'Ce mouvement est le remboursement d’un crédit de TVA : annule d’abord ce rapprochement.'
+  const phrasePaie = 'Ce mouvement paie une déclaration de TVA : annulez d’abord ce rapprochement.'
+  const phraseRembourse = 'Ce mouvement est le remboursement d’un crédit de TVA : annulez d’abord ce rapprochement.'
 
   it('la phrase dit un paiement ou un remboursement', () => {
     expect(refusPaieUneDeclarationTva(paie)).toBe(phrasePaie)
@@ -1093,7 +1093,7 @@ describe('refusEnregistrement — une période qui compte une vente facturée s�
     const c = ca3De(s)
     expect(refusEnregistrement(demande({ ca3: c }), contexte({ ventesFacturees: { etat: 'en_attente' } }))).toBe(REFUS_VENTES_FACTUREES_EN_ATTENTE)
     expect(refusEnregistrement(demande({ ca3: c }), contexte({ ventesFacturees: { etat: 'incomplete', motif: 'le brouillon : lecture incomplète' } })))
-      .toBe('Les écritures des ventes facturées n’ont pas pu être lues en entier (le brouillon : lecture incomplète) : la liquidation ne se décide pas sur une lecture partielle. Recharge la page.')
+      .toBe('Les écritures des ventes facturées n’ont pas pu être lues en entier (le brouillon : lecture incomplète) : la liquidation ne se décide pas sur une lecture partielle. Rechargez la page.')
     expect(refusEnregistrement(demande({ ca3: c }), contexte({ ventesFacturees: { etat: 'lue', etats: { etat: 'incoherent', motif: 'une ligne' } } })))
       .toMatch(/^Les écritures des ventes facturées ne se tiennent pas avec leurs sources \(une ligne\)/)
     const sansVente = ca3De(sourcesDe(1200, { date: '2026-04-10' }))

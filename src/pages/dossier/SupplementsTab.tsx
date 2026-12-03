@@ -108,7 +108,7 @@ export default function SupplementsTab({ dossierId }: { dossierId: string }) {
         motif={lectureIncomplete}
         consequence={
           'Un solde de compte courant est TOUJOURS recalculé depuis son historique complet : ' +
-          'tronqué, il n’est pas plus court, il est FAUX. Recharge la page avant de t’y fier.'
+          'tronqué, il n’est pas plus court, il est FAUX. Rechargez la page avant de vous y fier.'
         }
       />
       <p className="muted" style={{ marginTop: -8, marginBottom: 20 }}>

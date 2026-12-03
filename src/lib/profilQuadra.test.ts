@@ -12,7 +12,7 @@ import {
 // publique de Cegid (KB0014530), contiguës, sans chevauchement ; le FEC fictif (src/test/fecFictif.ts) relu zone par zone —
 // le compte complété, le journal en 10 et en 111, le folio, la date JJMMAA, le sens et le montant en centimes signés égaux au
 // débit ou au crédit du FEC, l'euro, le libellé et la pièce coupés à leur largeur, rien d'autre — ; l'encodage et la fin
-// d'enregistrement choisis, jamais préchoisis ; chaque refus avant tout fichier ; le justificatif nommé 8+3.
+// d'enregistrement choisissez, jamais préchoisissez ; chaque refus avant tout fichier ; le justificatif nommé 8+3.
 
 const decoder = new TextDecoder('windows-1252')
 const zone = (ligne: string, nom: keyof typeof ZONES_DE_L_ENREGISTREMENT_M) => {
@@ -149,7 +149,7 @@ describe('les réglages, sans défaut', () => {
     expect(w.octets.length).toBe(2 * (251 + 2))
     const a = mettreEnFormePourQuadra(DEUX, reglages({ encodage: 'ascii' }))
     expect(a.ok).toBe(false)
-    if (!a.ok) expect(a.refus[0]).toBe('Ligne 1 du fichier (écriture AC00001), son libellé : le caractère « — » (U+2014) n’existe pas en ASCII strict — choisis l’encodage Windows-1252, ou corrige ce texte dans l’application s’il vient d’une saisie ; une fois l’exercice validé, il se remplacera, nommé avant le clic.')
+    if (!a.ok) expect(a.refus[0]).toBe('Ligne 1 du fichier (écriture AC00001), son libellé : le caractère « — » (U+2014) n’existe pas en ASCII strict — choisissez l’encodage Windows-1252, ou corrigez ce texte dans l’application s’il vient d’une saisie ; une fois l’exercice validé, il se remplacera, nommé avant le clic.')
     const ascii = mettreEnFormePourQuadra(DEUX.replaceAll('Fournitures — été', 'Fournitures'), reglages({ encodage: 'ascii' }))
     expect(ascii.ok && ascii.octets.every((o) => o < 0x80)).toBe(true)
   })

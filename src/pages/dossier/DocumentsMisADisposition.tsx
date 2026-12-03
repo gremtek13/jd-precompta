@@ -64,7 +64,7 @@ export default function DocumentsMisADisposition({ dossierId }: { dossierId: str
   const saisie = { titre, nature, exercice: exerciceSaisi(exercice) }
   const refus = lue === null ? null
     : !entiere ? 'Les documents ou les accès du dossier ne sont pas lus en entier : rien ne se publie ni ne se retire.'
-      : fichier === null ? 'Choisis le fichier du document.'
+      : fichier === null ? 'Choisissez le fichier du document.'
         : refusDuFichier ?? refusDeLaPublication({ ...saisie, nomFichier: fichier.name })
 
   // Le fichier se juge dès qu'il est choisi (sa signature, son poids) : le refus se dit avant le clic. Seul le dernier choix
@@ -136,7 +136,7 @@ export default function DocumentsMisADisposition({ dossierId }: { dossierId: str
     <section style={{ marginTop: 24 }} aria-labelledby="documents-mis-a-disposition-titre">
       <h3 id="documents-mis-a-disposition-titre" style={{ marginBottom: 4 }}>Documents mis à disposition</h3>
       <p className="muted" style={{ marginTop: 0 }}>
-        Ce que tu publies ici, les accès qui portent la case « Documents » le lisent dans leur espace ; leur première ouverture
+        Ce que vous publiez ici, les accès qui portent la case « Documents » le lisent dans leur espace ; leur première ouverture
         se date. Un document retiré ne se lit plus, mais reste au dossier avec la preuve de ses lectures.
       </p>
       {lue === null ? (
@@ -144,11 +144,11 @@ export default function DocumentsMisADisposition({ dossierId }: { dossierId: str
       ) : (
         <>
           <BandeauLecturePartielle quoi="Les documents mis à disposition" accord="lus" motif={lue.documents.motif}
-            consequence="Rien ne se publie ni ne se retire : recharge la page." />
+            consequence="Rien ne se publie ni ne se retire : rechargez la page." />
           <BandeauLecturePartielle quoi="Les accès du dossier" accord="lus" motif={lue.acces.motif}
-            consequence="Qui lira un document ne se dit pas, et rien ne se publie : recharge la page." />
+            consequence="Qui lira un document ne se dit pas, et rien ne se publie : rechargez la page." />
           <BandeauLecturePartielle quoi="Les ouvertures des documents" accord="lues" motif={lue.lectures.motif}
-            consequence="Qui a ouvert un document ne se dit pas : recharge la page." />
+            consequence="Qui a ouvert un document ne se dit pas : rechargez la page." />
           <div className="field-row aligne-bas" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <label style={{ flex: '2 1 220px' }}>
               {LIBELLE_TITRE_DU_DOCUMENT}

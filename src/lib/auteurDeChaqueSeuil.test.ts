@@ -131,7 +131,7 @@ describe('CA2-Q1 — la carte dit l’auteur de chaque seuil', () => {
 
   it('qui a réglé : « toi », l’adresse que la session lit dans l’équipe, sinon « le cabinet » — jamais un identifiant', () => {
     const equipe = new Map([[MEMBRE, 'membre@cabinet.example']])
-    expect(quiARegle(CHEF, CHEF, equipe)).toBe('toi')
+    expect(quiARegle(CHEF, CHEF, equipe)).toBe('vous')
     expect(quiARegle(MEMBRE, CHEF, equipe)).toBe('membre@cabinet.example')
     expect(quiARegle(PARTI, CHEF, equipe)).toBe('le cabinet')
     expect(quiARegle(MEMBRE, null, new Map())).toBe('le cabinet')
@@ -145,7 +145,7 @@ describe('CA2-Q1 — la carte dit l’auteur de chaque seuil', () => {
     const l = ligne({ seuil_de_baisse_regle_par: CHEF, seuil_de_baisse_regle_le: '2026-11-16T10:00:00Z' })
     expect(phrasesDesSeuilsEtDeLeurReglage(l, CHEF, equipe)).toEqual([
       `Hausse : 20${NB}%, réglé le 15/11/2026 par membre@cabinet.example.`,
-      'Baisse : aucun seuil, retiré le 16/11/2026 par toi.',
+      'Baisse : aucun seuil, retiré le 16/11/2026 par vous.',
     ])
     expect(phrasesDesSeuilsEtDeLeurReglage(l, PARTI, new Map())).toEqual([
       `Hausse : 20${NB}%, réglé le 15/11/2026 par le cabinet.`, 'Baisse : aucun seuil, retiré le 16/11/2026 par le cabinet.',

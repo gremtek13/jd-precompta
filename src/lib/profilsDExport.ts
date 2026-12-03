@@ -111,8 +111,8 @@ export function remplacantDans(c: string, cible: CibleDesRemplacements): string 
  *  ASCII strict, la lettre accentuée de nos propres libellés se refuserait toujours, d'où Windows-1252 d'abord ; et l'exercice
  *  validé, le caractère se remplace, nommé avant le clic. */
 export function remedeDuCaractereHorsDeLEncodage(cible: CibleDesRemplacements): string {
-  return (cible === 'ascii' ? 'choisis l’encodage Windows-1252, ou corrige ce texte dans l’application s’il vient d’une saisie'
-    : 'corrige ce texte dans l’application s’il vient d’une saisie')
+  return (cible === 'ascii' ? 'choisissez l’encodage Windows-1252, ou corrigez ce texte dans l’application s’il vient d’une saisie'
+    : 'corrigez ce texte dans l’application s’il vient d’une saisie')
     + ' ; une fois l’exercice validé, il se remplacera, nommé avant le clic.'
 }
 
@@ -279,7 +279,7 @@ export function comptesConfondus(comptes: ReadonlyMap<string, string>): string[]
       const noms = `${tries.slice(0, -1).join(', ')} et ${tries.at(-1)}`
       return `Les comptes ${noms} du FEC deviendraient ${tries.length === 2 ? 'tous deux' : 'tous'} ${eux} dans le fichier : `
         + 'deux comptes distincts s’y confondraient (un seul solde, un seul poste de la 2035 chez le logiciel) — renumérote l’un '
-        + 'd’eux dans l’application, ou, s’il n’est que dans les à-nouveaux, exporte sans eux.'
+        + 'd’eux dans l’application, ou, s’il n’est que dans les à-nouveaux, exportez sans eux.'
     })
 }
 

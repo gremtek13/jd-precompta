@@ -533,10 +533,10 @@ export default function AccesTab({
             <button type="button" className="btn btn-outline btn-sm" onClick={copierAdresse}>
               {copie ? 'Copié ✓' : 'Copier'}
             </button>
-            {copieRefusee && <span className="muted" role="status">Le navigateur a refusé la copie : sélectionne l'adresse pour la copier.</span>}
+            {copieRefusee && <span className="muted" role="status">Le navigateur a refusé la copie : sélectionnez l'adresse pour la copier.</span>}
           </div>
         ) : (
-          <p className="muted">Adresse en cours de génération — recharge la page si elle n'apparaît pas.</p>
+          <p className="muted">Adresse en cours de génération — rechargez la page si elle n'apparaît pas.</p>
         )}
       </div>
 
@@ -566,7 +566,7 @@ export default function AccesTab({
                   aria-describedby="password-regle" value={password} onChange={(e) => setPassword(e.target.value)}
                 />
                 <span className="muted" id="password-regle">{REGLE_DU_MOT_DE_PASSE}</span>
-                <span className="muted">C'est toi qui le choisis et le communiques au client, pas lui. Il ne sert qu'à un compte neuf : un client qui a déjà un compte garde le sien.</span>
+                <span className="muted">C'est vous qui le choisissez et le communiquez au client, pas lui. Il ne sert qu'à un compte neuf : un client qui a déjà un compte garde le sien.</span>
               </div>
             </div>
             {error && <p className="error-text">{error}</p>}
@@ -613,7 +613,7 @@ export default function AccesTab({
       {rows.length > 0 && (
         <BandeauLecturePartielle
           quoi="La liste des accès" accord="lue" motif={lecturePartielle}
-          consequence="Les droits ne se changent pas depuis une liste incomplète, et un accès qu'on ne voit pas ne se retire pas : recharge la page."
+          consequence="Les droits ne se changent pas depuis une liste incomplète, et un accès qu'on ne voit pas ne se retire pas : rechargez la page."
         />
       )}
       {relecture && !chargement && <p className="muted" role="status">Relecture de la liste des accès : les cases attendent son retour.</p>}
@@ -692,7 +692,7 @@ export default function AccesTab({
         ) : erreurLecture ? (
           <div className="empty-state error-text">
             {erreurLecture} On ne peut donc pas dire qui a accès à ce dossier — surtout ne pas en
-            conclure que personne ne l'a. Recharge la page.
+            conclure que personne ne l'a. Rechargez la page.
           </div>
         ) : (
           <div className="empty-state">Aucun accès client pour ce dossier.</div>
@@ -724,7 +724,7 @@ export default function AccesTab({
         ) : motifDeLaNature !== null || natureLue === null || categories === null ? (
           <BandeauLecturePartielle
             quoi="La nature des recettes du client" accord="lue" motif={motifDeLaNature ?? 'lecture incomplète'}
-            consequence="Elle ne se change pas d’ici : recharge la page."
+            consequence="Elle ne se change pas d’ici : rechargez la page."
           />
         ) : (
           <>

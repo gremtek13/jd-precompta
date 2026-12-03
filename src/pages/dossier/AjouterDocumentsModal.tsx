@@ -162,7 +162,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
       <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-ajouter-documents" style={{ width: 'min(560px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
         <h2 id="fenetre-ajouter-documents" style={{ marginTop: 0 }}>Ajouter des documents</h2>
         <p className="muted" style={{ marginTop: -8, marginBottom: 4 }}>
-          Dépose une ou plusieurs pièces, photos, relevés ou attestations — chaque fichier est trié
+          Déposez une ou plusieurs pièces, photos, relevés ou attestations — chaque fichier est trié
           et extrait automatiquement.
         </p>
         <details className="muted" style={{ marginBottom: 14 }}>
@@ -193,7 +193,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
             onDragLeave={() => setDragOver(false)}
             onDrop={handleDrop}
           >
-            📎 Dépose des fichiers ici, ou clique pour choisir (PDF, JPG, PNG, CSV — {poids(TAILLE_MAX_PIECE)} au plus par fichier)
+            📎 Déposez des fichiers ici, ou cliquez pour choisir (PDF, JPG, PNG, CSV — {poids(TAILLE_MAX_PIECE)} au plus par fichier)
             <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.csv" style={{ display: 'none' }} onChange={handleFileInput} />
           </label>
         )}
@@ -256,7 +256,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
         {erreur && (
           <p className="error-text" style={{ marginTop: 12 }}>
             {erreur} Aucun fichier n'a été importé et rien n'a été créé : seule la lecture des
-            empreintes déjà connues a échoué, avant le premier dépôt. Réessaie.
+            empreintes déjà connues a échoué, avant le premier dépôt. Réessayez.
           </p>
         )}
 

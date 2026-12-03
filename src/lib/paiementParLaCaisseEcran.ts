@@ -398,7 +398,7 @@ export function refusDeLaDesignationParLaCaisse(
 // paiement qui la cite est retiré.
 export const SUPPRESSION_PAYEE_PAR_LA_CAISSE = MOTS_DU_PAIEMENT.piece_payee_supprimee.gabarit.replace(/'/g, '’')
 export const SUPPRESSION_CITEE_PAR_UN_PAIEMENT_RETIRE = 'Un paiement de la caisse, retiré, cite cette pièce : elle ne se supprime pas — l’opération garde sa pièce pour la piste d’audit. Si elle n’est pas une pièce de ce dossier, change son type en « autre ».'
-export const SUPPRESSION_CITEE_PAR_LA_CAISSE = 'Un paiement de la caisse cite cette pièce : elle ne se supprime pas — l’opération garde sa pièce pour la piste d’audit. Si elle n’est pas une pièce de ce dossier, retire d’abord ce paiement s’il ne l’est pas, puis change son type en « autre ».'
+export const SUPPRESSION_CITEE_PAR_LA_CAISSE = 'Un paiement de la caisse cite cette pièce : elle ne se supprime pas — l’opération garde sa pièce pour la piste d’audit. Si elle n’est pas une pièce de ce dossier, retirez d’abord ce paiement s’il ne l’est pas, puis change son type en « autre ».'
 
 /**
  * Une pièce qu'un paiement de la caisse cite — retiré ou non — ne se supprime plus : la clé de l'opération est `on delete

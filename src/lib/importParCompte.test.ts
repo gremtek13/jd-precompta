@@ -40,7 +40,7 @@ describe('le compte de l’import', () => {
   it('deux comptes : aucun par défaut, l’import se refuse tant qu’aucun n’est choisi', () => {
     const c = compteDeLImport(lus(PRINCIPAL, SECOND), null)
     expect(c.cas).toBe('a_choisir')
-    expect(refusDuCompte(c)).toMatch(/^Ce dossier tient 2 comptes bancaires : choisis celui/)
+    expect(refusDuCompte(c)).toMatch(/^Ce dossier tient 2 comptes bancaires : choisissez celui/)
     expect(compteAEcrire(c)).toBeNull()
     // Un choix qui n'est plus un compte du dossier ne vaut rien.
     expect(compteDeLImport(lus(PRINCIPAL, SECOND), 'disparu').cas).toBe('a_choisir')
@@ -89,8 +89,8 @@ describe('le nom d’un fichier de relevé, unique dans le dossier (MCB-Q6)', ()
   it('se refuse sous un compte quand il est celui d’un relevé de l’autre, par ses mouvements ou par son contrôle', () => {
     expect(refusDuNomDuFichier('releve-mars.csv', sousS, lignes, [], lus(PRINCIPAL, SECOND)))
       .toBe('Le relevé « releve-mars.csv » est déjà importé sous le compte « Compte principal » : le nom d’un fichier de relevé '
-        + 'est unique dans le dossier. S’il est bien l’extrait de « Compte épargne pro », renomme le fichier avant de l’importer ; '
-        + 'sinon, choisis le compte dont il est l’extrait.')
+        + 'est unique dans le dossier. S’il est bien l’extrait de « Compte épargne pro », renommez le fichier avant de l’importer ; '
+        + 'sinon, choisissez le compte dont il est l’extrait.')
     expect(refusDuNomDuFichier('releve-avril.csv', sousS, [], controles, lus(PRINCIPAL, SECOND))).toMatch(/^Le relevé « releve-avril\.csv »/)
   })
   it('passe sous le même compte (un relevé redéposé), sous un autre nom, et drapeau baissé', () => {
@@ -130,8 +130,8 @@ describe('l’OFX confronté au compte choisi', () => {
     const lecture = lus(p, SECOND)
     expect(refusDeLIdentifiant('4567', compteDeLImport(lecture, 's'), lecture))
       .toBe('Ce relevé OFX est celui du compte « Compte principal » : l’identifiant de compte qu’il porte finit comme celui des '
-        + 'relevés OFX déjà importés sous lui. Choisis ce compte, plutôt que « Compte épargne pro ».')
-    expect(refusDeLIdentifiant('8888', compteDeLImport(lecture, 'p'), lecture)).toMatch(/n’est pas celui du compte « Compte principal ».*Choisis le compte/)
+        + 'relevés OFX déjà importés sous lui. Choisissez ce compte, plutôt que « Compte épargne pro ».')
+    expect(refusDeLIdentifiant('8888', compteDeLImport(lecture, 'p'), lecture)).toMatch(/n’est pas celui du compte « Compte principal ».*Choisissez le compte/)
     // Un seul compte : l'OFX d'un autre compte se refuse, et dit qu'il se crée d'abord.
     expect(refusDeLIdentifiant('8888', compteDeLImport(lus(p), null), lus(p))).toMatch(/ce compte se crée d’abord/)
   })

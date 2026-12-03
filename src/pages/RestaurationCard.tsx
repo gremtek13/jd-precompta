@@ -127,7 +127,7 @@ export default function RestaurationCard() {
     <div className="card" style={{ marginTop: 20 }}>
       <h3 style={{ marginTop: 0 }}>Restaurer une sauvegarde</h3>
       <p className="muted" style={{ marginTop: -8 }}>
-        Réinsère les lignes d'un dossier depuis un fichier de sauvegarde. La restauration refuse
+        Réinsérez les lignes d'un dossier depuis un fichier de sauvegarde. La restauration refuse
         d'écrire par-dessus un dossier existant, refuse un fichier abîmé, et refuse d'effacer un lien
         pour aboutir — un rapprochement bancaire perdu en silence coûte plus cher qu'un refus.
       </p>
@@ -211,7 +211,7 @@ export default function RestaurationCard() {
           </button>
           {dossierPartiel && (
             <p className="muted" style={{ marginTop: 6 }}>
-              Retire d'abord le dossier partiel : la restauration n'écrit jamais par-dessus un dossier existant.
+              Retirez d'abord le dossier partiel : la restauration n'écrit jamais par-dessus un dossier existant.
             </p>
           )}
         </div>

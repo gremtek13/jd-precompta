@@ -157,7 +157,7 @@ describe('drapeau levé', () => {
     expect(texte()).toContain('Le taux de TVA des honoraires est de 20 %')
     choisirLeTaux('20')
     fireEvent.click(screen.getByRole('checkbox', { name: /octobre 2026/ }))
-    expect(texte()).toContain('Coche au moins une période ou une tâche à facturer.')
+    expect(texte()).toContain('Cochez au moins une période ou une tâche à facturer.')
     expect((bouton() as HTMLButtonElement).disabled).toBe(true)
   })
 

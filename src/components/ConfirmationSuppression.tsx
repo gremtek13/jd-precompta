@@ -31,7 +31,7 @@ export default function ConfirmationSuppression({
         <h2 id="fenetre-confirmation-suppression" style={{ marginTop: 0 }}>{titre}</h2>
         <p className="muted" style={{ whiteSpace: 'pre-line' }}>{description}</p>
         <div className="field">
-          <label htmlFor="confirmation-nom">Tape « {nomAttendu} » pour confirmer</label>
+          <label htmlFor="confirmation-nom">Tapez « {nomAttendu} » pour confirmer</label>
           <input
             id="confirmation-nom"
             value={saisie}

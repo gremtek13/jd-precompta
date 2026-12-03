@@ -163,16 +163,16 @@ describe('la part qui régularise l’année d’avant (TNS-Q2-B), sous les deux
     expect(lire('-300', 250)).toEqual({
       refus: `Le trop-versé imputé (${formatMoney(300)}) dépasse le montant appelé (${formatMoney(250)}) : un crédit plus fort que l’appel se dit par le versé — l’appelé de la provisionnelle, et le versé de ce que le prélèvement a payé.`,
     })
-    expect(lire('0', 550)).toEqual({ refus: 'Une part de régularisation de zéro ne se dit pas : laisse le champ vide.' })
-    expect(lire('-0.00', 550)).toEqual({ refus: 'Une part de régularisation de zéro ne se dit pas : laisse le champ vide.' })
+    expect(lire('0', 550)).toEqual({ refus: 'Une part de régularisation de zéro ne se dit pas : laissez le champ vide.' })
+    expect(lire('-0.00', 550)).toEqual({ refus: 'Une part de régularisation de zéro ne se dit pas : laissez le champ vide.' })
     // Sans montant appelé lisible, la borne attend : la saisie se refuse d'elle-même.
     expect(lire('900', null)).toMatchObject({ valeurs: { part_regularisation: 900 } })
   })
   it('dite d’une provisionnelle ou d’un acompte et de son année seulement (`…_part_regularisation_nature`)', () => {
-    const nature = 'La part de régularisation ne se dit que d’une provisionnelle ou d’un acompte : choisis sa nature.'
+    const nature = 'La part de régularisation ne se dit que d’une provisionnelle ou d’un acompte : choisissez sa nature.'
     expect(lire('10', 250, 'regularisation', '2025')).toEqual({ refus: nature })
     expect(lire('10', 250, '')).toEqual({ refus: nature })
-    expect(lire('10', 250, 'provisionnelle', '')).toEqual({ refus: 'La part de régularisation régularise l’année d’avant l’année payée : dis l’année payée.' })
+    expect(lire('10', 250, 'provisionnelle', '')).toEqual({ refus: 'La part de régularisation régularise l’année d’avant l’année payée : dites l’année payée.' })
   })
   it('un montant, au centime', () => {
     expect(lire('150.555', 550)).toEqual({ refus: 'La part de régularisation n’est pas au centime.' })
@@ -282,7 +282,7 @@ describe('le prélèvement qui paie la provisionnelle de N et la régularisation
   it('une échéance non décrite fait toujours taire l’estimation, en disant pourquoi', () => {
     const avecUneNonDecrite = [...mixteDeJanvier(), echeance({ echeance: '2026-02-20', montant_appele: 812 })]
     expect(manques({ echeances: avecUneNonDecrite })).toEqual([
-      `L’échéance du 20/02/2026 (${formatMoney(812)}) ne dit pas qui l’appelle : décris-la dans l’onglet Cotisations.`,
+      `L’échéance du 20/02/2026 (${formatMoney(812)}) ne dit pas qui l’appelle : décrivez-la dans l’onglet Cotisations.`,
     ])
     // Pour 2025 aussi : une échéance de 2026 sans année dite pourrait payer 2025.
     expect(estimerLaRegularisation(entree({ annee: 2025, echeances: avecUneNonDecrite }))).toMatchObject({
@@ -302,17 +302,17 @@ describe('ce qu’elle ne sait pas, elle le dit, sans chiffre', () => {
   })
   it('une échéance qui pourrait payer 2026 à l’Urssaf sans les trois champs : nommée, et pas de chiffre', () => {
     const avec = (e: Partial<CotisationDeclaree>) => manques({ echeances: [...douzeProvisionnelles(), echeance({ montant_appele: 812, ...e })] })
-    expect(avec({ echeance: '2026-10-05' })).toEqual([`L’échéance du 05/10/2026 (${formatMoney(812)}) ne dit pas qui l’appelle : décris-la dans l’onglet Cotisations.`])
-    expect(avec({ echeance: '2027-01-05', annee_payee: 2026, nature: 'provisionnelle' })).toEqual([`L’échéance du 05/01/2027 (${formatMoney(812)}) ne dit pas qui l’appelle : décris-la dans l’onglet Cotisations.`])
-    expect(avec({ echeance: '2026-10-05', organisme: 'urssaf' })).toEqual([`L’échéance du 05/10/2026 (${formatMoney(812)}) ne dit pas l’année qu’elle paie : décris-la dans l’onglet Cotisations.`])
-    expect(avec({ echeance: '2026-10-05', organisme: 'urssaf', annee_payee: 2026 })).toEqual([`L’échéance du 05/10/2026 (${formatMoney(812)}) ne dit pas sa nature : décris-la dans l’onglet Cotisations.`])
+    expect(avec({ echeance: '2026-10-05' })).toEqual([`L’échéance du 05/10/2026 (${formatMoney(812)}) ne dit pas qui l’appelle : décrivez-la dans l’onglet Cotisations.`])
+    expect(avec({ echeance: '2027-01-05', annee_payee: 2026, nature: 'provisionnelle' })).toEqual([`L’échéance du 05/01/2027 (${formatMoney(812)}) ne dit pas qui l’appelle : décrivez-la dans l’onglet Cotisations.`])
+    expect(avec({ echeance: '2026-10-05', organisme: 'urssaf' })).toEqual([`L’échéance du 05/10/2026 (${formatMoney(812)}) ne dit pas l’année qu’elle paie : décrivez-la dans l’onglet Cotisations.`])
+    expect(avec({ echeance: '2026-10-05', organisme: 'urssaf', annee_payee: 2026 })).toEqual([`L’échéance du 05/10/2026 (${formatMoney(812)}) ne dit pas sa nature : décrivez-la dans l’onglet Cotisations.`])
   })
   // Le contrôle des gardiens (02/12/2026) : les échéances à décrire se nomment dans l'ordre des dates, quel que soit
   // l'ordre de la lecture (`parOrdre`).
   it('deux échéances à décrire, lues à rebours : nommées dans l’ordre de leurs dates', () => {
     const octobre = echeance({ echeance: '2026-10-05', montant_appele: 812 })
     const mars = echeance({ echeance: '2026-03-05', montant_appele: 812 })
-    const nomme = (jour: string) => `L’échéance du ${jour} (${formatMoney(812)}) ne dit pas qui l’appelle : décris-la dans l’onglet Cotisations.`
+    const nomme = (jour: string) => `L’échéance du ${jour} (${formatMoney(812)}) ne dit pas qui l’appelle : décrivez-la dans l’onglet Cotisations.`
     expect(manques({ echeances: [...douzeProvisionnelles(), octobre, mars] })).toEqual([nomme('05/03/2026'), nomme('05/10/2026')])
     expect(manques({ echeances: [...douzeProvisionnelles(), mars, octobre] })).toEqual([nomme('05/03/2026'), nomme('05/10/2026')])
   })
@@ -322,10 +322,10 @@ describe('ce qu’elle ne sait pas, elle le dit, sans chiffre', () => {
     // ouvre 2026, et tout ce que les bornes de la base admettent : de cinq ans avant l'année payée à un an après.
     for (const date of ['2027-01-05', '2025-12-05', '2025-03-05', '2031-06-05']) {
       const r = avec({ echeance: date })
-      expect(r.etat === 'inconnue' && r.manques).toEqual([expect.stringContaining('ne dit pas qui l’appelle : décris-la dans l’onglet Cotisations.')])
+      expect(r.etat === 'inconnue' && r.manques).toEqual([expect.stringContaining('ne dit pas qui l’appelle : décrivez-la dans l’onglet Cotisations.')])
     }
     expect(avec({ echeance: '2027-10-05', organisme: 'urssaf', nature: 'regularisation' })).toMatchObject({
-      etat: 'inconnue', manques: [`L’échéance du 05/10/2027 (${formatMoney(812)}) ne dit pas l’année qu’elle paie : décris-la dans l’onglet Cotisations.`],
+      etat: 'inconnue', manques: [`L’échéance du 05/10/2027 (${formatMoney(812)}) ne dit pas l’année qu’elle paie : décrivez-la dans l’onglet Cotisations.`],
     })
     // Ce que les bornes écartent de 2026 ne se lit pas : deux ans avant, six ans après, une régularisation de l'année d'avant.
     for (const e of [{ echeance: '2024-12-05' }, { echeance: '2032-01-05' }, { echeance: '2025-10-05', organisme: 'urssaf' as const, nature: 'regularisation' as const }]) {

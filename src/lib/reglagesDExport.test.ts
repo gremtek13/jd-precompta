@@ -147,7 +147,7 @@ describe('les listes fermées, les bornes et les colonnes sont celles de la base
 })
 
 describe('le retour', () => {
-  it('exige les trois corps de la migration, à l’empreinte, et retire la table et ses trois fonctions', () => {
+  it('exige les trois corps de la migration, à l’empreinte, et retirez la table et ses trois fonctions', () => {
     for (const nom of ['enregistrer_reglages_d_export', 'garder_reglages_d_export', 'logiciels_d_export']) {
       const empreinte = createHash('md5').update(corpsDe(nom)).digest('hex')
       expect(retour, nom).toMatch(new RegExp(`'public\\.${nom}\\([^)]*\\)'\\)\\)\\s+is distinct from '${empreinte}'`))

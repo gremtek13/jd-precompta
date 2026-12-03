@@ -214,7 +214,7 @@ const COLONNES_DES_MOUVEMENTS: ColonneTriable<LigneBancaire>[] = [
 
 /** Un mouvement qu'une remise « à traiter » n'a pas rendu : changé depuis la lecture du relevé, ou écarté par la base. */
 export const MOUVEMENT_CHANGE_DEPUIS =
-  'Le mouvement n’a pas été remis à traiter : il a changé depuis la lecture du relevé (rapproché, classé ou remis ailleurs), ou la base ne l’a pas laissé écrire. Relis le relevé, puis recommence.'
+  'Le mouvement n’a pas été remis à traiter : il a changé depuis la lecture du relevé (rapproché, classé ou remis ailleurs), ou la base ne l’a pas laissé écrire. Relisez le relevé, puis recommencez.'
 
 export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLesFactures, statutTva, codeNaf, filtreDemande, onFiltreDemandePris }: {
   dossierId: string; modele: ModeleComptable; assujettiTva: boolean; ventesParLesFactures: boolean; statutTva: StatutTva | null
@@ -1411,7 +1411,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // et le refus d'un second paiement ne la verrait pas.
   async function reglerEnGroupe(ligne: LigneBancaire, parts: PartReglement[]): Promise<boolean> {
     if (reglementsIncomplets) {
-      window.alert(`Les parts des règlements groupés n'ont pas pu être lues en entier (${reglementsIncomplets}) : recharge la page avant de régler plusieurs pièces.`)
+      window.alert(`Les parts des règlements groupés n'ont pas pu être lues en entier (${reglementsIncomplets}) : rechargez la page avant de régler plusieurs pièces.`)
       return false
     }
     const refus = refusReglementGroupe(ligne, parts, pieces, paiements)
@@ -1462,7 +1462,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // retourneraient pas.
   async function retirerReglementGroupe(ligneId: string): Promise<boolean> {
     if (reglementsIncomplets) {
-      window.alert(`Les parts des règlements groupés n'ont pas pu être lues en entier (${reglementsIncomplets}) : recharge la page avant d'annuler ce règlement.`)
+      window.alert(`Les parts des règlements groupés n'ont pas pu être lues en entier (${reglementsIncomplets}) : rechargez la page avant d'annuler ce règlement.`)
       return false
     }
     const reglees = reglements.flatMap((r) => (r.ligne_bancaire_id === ligneId && r.piece_id ? [r.piece_id] : []))
@@ -1528,7 +1528,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // la seconde ceinture.
   async function toujoursIgnorer(ligne: LigneBancaire): Promise<boolean> {
     if (ventesRetenues) {
-      window.alert(`La règle n’a pas été enregistrée : ${ventesRetenues}. Recharge la page.`)
+      window.alert(`La règle n’a pas été enregistrée : ${ventesRetenues}. Rechargez la page.`)
       return false
     }
     // LE SENS (REGLES-Q1, lib/sensDesReglesIgnorees.ts) : le drapeau levé, la règle retient celui du mouvement qui la crée,
@@ -2008,8 +2008,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         motif={lignesIncompletes}
         consequence={
           'Les totaux, le contrôle de solde et le rapprochement ci-dessous portent donc sur une ' +
-          'partie du relevé, et l’import comme les rapprochements en lot sont suspendus. Recharge ' +
-          'la page avant de t’appuyer dessus.'
+          'partie du relevé, et l’import comme les rapprochements en lot sont suspendus. Rechargez ' +
+          'la page avant de vous appuyer dessus.'
         }
       />
 
@@ -2021,7 +2021,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         consequence={
           'Des justificatifs manquent donc dans les candidats au rapprochement : un mouvement peut ' +
           'ressortir « sans pièce » alors que la pièce existe, et les rapprochements en lot sont ' +
-          'suspendus. Recharge la page avant d’arbitrer.'
+          'suspendus. Rechargez la page avant d’arbitrer.'
         }
       />
 
@@ -2031,7 +2031,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         consequence={
           'Un mouvement peut donc rester « à traiter » alors qu’une cotisation ou une règle le ' +
           'couvre. L’import d’un relevé, dont le statut écrit en base suivrait cette liste tronquée, ' +
-          'et le rapprochement automatique sont suspendus. Recharge la page.'
+          'et le rapprochement automatique sont suspendus. Rechargez la page.'
         }
       />
 
@@ -2040,7 +2040,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         motif={categoriesIncompletes}
         consequence={
           'Un mouvement affecté peut donc s’afficher sans le nom de sa catégorie, et la liste de choix ' +
-          'de la fiche d’un mouvement peut en manquer. Recharge la page avant d’affecter.'
+          'de la fiche d’un mouvement peut en manquer. Rechargez la page avant d’affecter.'
         }
       />
 
@@ -2050,7 +2050,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         motif={empruntsIncomplets}
         consequence={
           'Un emprunt peut donc manquer au choix de la fiche d’un mouvement, et un paiement qui ressemble à ' +
-          'l’une de ses échéances n’être pas reconnu : l’affectation en lot est suspendue. Recharge la page.'
+          'l’une de ses échéances n’être pas reconnu : l’affectation en lot est suspendue. Rechargez la page.'
         }
       />
 
@@ -2059,7 +2059,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         motif={ventilationsIncompletes}
         consequence={
           'Un mouvement ventilé peut donc s’afficher sans toutes ses parts, et modifier une ventilation est ' +
-          'suspendu. Recharge la page.'
+          'suspendu. Rechargez la page.'
         }
       />
 
@@ -2068,7 +2068,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         motif={reglementsIncomplets}
         consequence={
           'Une pièce déjà payée peut donc paraître sans paiement, et un virement groupé s’afficher sans toutes ses ' +
-          'pièces. Régler plusieurs pièces et les rapprochements en lot sont suspendus. Recharge la page.'
+          'pièces. Régler plusieurs pièces et les rapprochements en lot sont suspendus. Rechargez la page.'
         }
       />
 
@@ -2077,9 +2077,9 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         motif={piecesFigees.motif}
         consequence={modele.mode === 'tresorerie'
           ? 'Une pièce qu’un exercice validé a figée peut donc être proposée au rapprochement : la base refuserait d’en ' +
-            'redater les écritures validées. Le rapprochement automatique est suspendu. Recharge la page.'
+            'redater les écritures validées. Le rapprochement automatique est suspendu. Rechargez la page.'
           : 'Une pièce qu’un exercice validé a figée peut donc paraître encore alignable sur le montant de la banque : la ' +
-            'base refusera d’en changer le montant, et son règlement s’écrira au montant du mouvement. Recharge la page.'}
+            'base refusera d’en changer le montant, et son règlement s’écrira au montant du mouvement. Rechargez la page.'}
       />
 
       <BandeauLecturePartielle
@@ -2087,7 +2087,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         motif={declarationsTvaIncompletes}
         consequence={
           'Une déclaration peut donc manquer au choix de la fiche d’un mouvement, et un prélèvement qui la paie n’être pas ' +
-          'reconnu : l’affectation en lot est suspendue. Recharge la page.'
+          'reconnu : l’affectation en lot est suspendue. Rechargez la page.'
         }
       />
       <BandeauLecturePartielle
@@ -2096,7 +2096,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         motif={modele.mode === 'engagement' ? lettragesManuels.motif : null}
         consequence={
           'Une facture qu’un lettrage solde avec son avoir peut donc paraître sans mouvement bancaire, et son montant ' +
-          'introuvable dans le relevé. Recharge la page.'
+          'introuvable dans le relevé. Rechargez la page.'
         }
       />
       <BandeauLecturePartielle
@@ -2104,7 +2104,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         motif={ventes.etat === 'incomplete' ? ventes.motif : null}
         consequence={
           'Un mouvement réservé à l’encaissement d’une facture, ou classé par ses encaissements, ne se reconnaît donc pas : la ' +
-          'fiche d’un mouvement n’offre aucun geste, et les rapprochements et l’affectation en lot sont suspendus. Recharge la page.'
+          'fiche d’un mouvement n’offre aucun geste, et les rapprochements et l’affectation en lot sont suspendus. Rechargez la page.'
         }
       />
       <BandeauLecturePartielle
@@ -2112,7 +2112,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         motif={reglesAffectationIncompletes}
         consequence={
           'Une règle plus précise peut donc manquer, et la catégorie proposée à un mouvement être fausse. ' +
-          'L’affectation en lot et l’enregistrement d’une nouvelle règle sont suspendus. Recharge la page.'
+          'L’affectation en lot et l’enregistrement d’une nouvelle règle sont suspendus. Rechargez la page.'
         }
       />
 
@@ -2247,7 +2247,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           <p className="error-text" style={{ marginTop: 8, marginBottom: 0 }}>
             Rapprochement automatique suspendu : une lecture est incomplète ({lotAutomatiqueSuspendu}).
             Un mouvement qui paraît n'avoir qu'une pièce possible peut en avoir une seconde qu'on n'a
-            pas lue. Recharge la page.
+            pas lue. Rechargez la page.
           </p>
         )}
         {/* Un bouton qui annonce N en en traitant moins ne dit pas où sont passées les autres — même
@@ -2257,7 +2257,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         {planAuto.ecartesPourAmbiguite > 0 && (
           <p className="muted" style={{ marginTop: 8, marginBottom: 0 }}>
             {planAuto.ecartesPourAmbiguite} mouvement(s) ont plusieurs pièces ou échéances possibles et
-            ne sont pas rapprochés automatiquement — ouvre la ligne pour choisir.
+            ne sont pas rapprochés automatiquement — ouvrez la ligne pour choisir.
           </p>
         )}
         {ecartDuLotAutomatique && <EcartDesVentes lot="Rapprochement automatique" ecart={ecartDuLotAutomatique} />}
@@ -2338,7 +2338,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           {lotCertainSuspendu && (
             <p className="error-text" style={{ marginTop: 8, marginBottom: 0 }}>
               Validation en lot suspendue : une lecture est incomplète ({lotCertainSuspendu}). « Un seul
-              rapprochement possible » ne se juge que sur tout le relevé et toutes les pièces. Recharge
+              rapprochement possible » ne se juge que sur tout le relevé et toutes les pièces. Rechargez
               la page.
             </p>
           )}
@@ -2462,7 +2462,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             <p className="error-text" style={{ marginTop: 8, marginBottom: 0 }}>
               Affectation en lot suspendue : une lecture est incomplète ({lotReglesSuspendu}). Un mouvement
               peut avoir un justificatif qu'on n'a pas lu, ou une règle plus précise qu'on n'a pas lue.
-              Recharge la page.
+              Rechargez la page.
             </p>
           )}
           {planRegles.propositions.length > 0 && (
@@ -2524,7 +2524,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               </summary>
               <p className="muted" style={{ margin: '6px 0' }}>
                 Une règle les reconnaît, mais leur justificatif est peut-être au dossier : affectés, ils
-                compteraient dans la 2035 à côté de leur pièce. Ouvre-les pour les rapprocher.
+                compteraient dans la 2035 à côté de leur pièce. Ouvrez-les pour les rapprocher.
               </p>
               <ul style={{ margin: 0, paddingLeft: 20 }}>
                 {planRegles.aRapprocher.map((r) => (
@@ -2556,8 +2556,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               </summary>
               <p className="muted" style={{ margin: '6px 0' }}>
                 Plusieurs règles reconnaissent leur libellé sans s'accorder sur la catégorie, et aucune ne
-                contient les autres : rien n'est proposé. Retire la règle qui n'a pas lieu d'être, ou
-                affecte-les à la main.
+                contient les autres : rien n'est proposé. Retirez la règle qui n'a pas lieu d'être, ou
+                affectez-les à la main.
               </p>
               <ul style={{ margin: 0, paddingLeft: 20 }}>
                 {planRegles.conflits.map((c) => (
@@ -2979,14 +2979,14 @@ function ApercuInterprete({ interpretation, phraseSoldes, doute, recouvrement, s
         <p className="muted">
           {enteteReconnu
             ? `Non lue(s) avant les données : ${retirees.length} ligne(s), préambule et en-tête (« ${retirees[retirees.length - 1].join(' ; ')} »).`
-            : `La ligne 1 est retirée comme en-tête sans être reconnue comme tel (« ${retirees[0].join(' ; ')} ») : décoche la case si c’est une opération.`}
+            : `La ligne 1 est retirée comme en-tête sans être reconnue comme tel (« ${retirees[0].join(' ; ')} ») : décochez la case si c’est une opération.`}
         </p>
       )}
       {doute && <p style={AVERTISSEMENT}>{doute}</p>}
       {aTrancher.length > 0 && (
         <div style={{ ...AVERTISSEMENT, marginBottom: 8 }}>
           <p style={{ margin: '0 0 4px' }}>
-            Ces lignes disent « solde » sans en avoir la forme : dis pour chacune si c’est un solde (non importé) ou une opération.
+            Ces lignes disent « solde » sans en avoir la forme : dites pour chacune si c’est un solde (non importé) ou une opération.
           </p>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {aTrancher.map((l) => (
@@ -3319,7 +3319,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       const lignes = await extractPdfLignes(blob)
       const extraites = parseLignesFromPdf(lignes, pdfFormat, 'tous')
       if (extraites.length === 0) {
-        throw new Error("Aucune opération détectée dans ce PDF — la mise en page n'est peut-être pas reconnue. Essaie l'export CSV si la banque le propose.")
+        throw new Error("Aucune opération détectée dans ce PDF — la mise en page n'est peut-être pas reconnue. Essayez l'export CSV si la banque le propose.")
       }
       setPdfLignes(lignes)
       setPdfRows(extraites)
@@ -3501,7 +3501,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       if (aInserer.length === 0) {
         throw new Error(figees > 0 && frontiere
           ? phraseLignesFigees(figees, frontiere, true, doublons)
-          : doublons > 0 ? "Ce relevé semble déjà importé (mêmes date, libellé et montant)." : "Aucune ligne exploitable — vérifie le mapping des colonnes.")
+          : doublons > 0 ? "Ce relevé semble déjà importé (mêmes date, libellé et montant)." : "Aucune ligne exploitable — vérifiez le mapping des colonnes.")
       }
       if (!confirmerRecouvrement(recouvrements(aInserer.map((l) => l.date), lignesDuCompte))) return
 
@@ -3584,7 +3584,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
         <p className="error-text">
           Import suspendu : une lecture est incomplète ({lectureIncomplete}). Le dédoublonnage ne
           verrait qu'une partie des mouvements déjà en base, et un mouvement importé une seconde fois
-          ne pourrait plus être retiré. Recharge la page.
+          ne pourrait plus être retiré. Rechargez la page.
         </p>
       )}
 
@@ -3597,7 +3597,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
         quoi="Les relevés déjà classés dans Documents"
         accord="lus"
         motif={motifReleves}
-        consequence="Un relevé peut donc manquer à la liste ci-dessous sans être absent de Documents : s’il n’y apparaît pas, dépose le fichier directement."
+        consequence="Un relevé peut donc manquer à la liste ci-dessous sans être absent de Documents : s’il n’y apparaît pas, déposez le fichier directement."
       />
 
       {/* Le compte du relevé (MCB2) : offert dès deux comptes, sans aucun choix par défaut ; un seul, il est pris sans rien
@@ -3634,7 +3634,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                   </li>
                 ))}
               </ul>
-              <p className="muted" style={{ marginTop: 6 }}>— ou dépose un nouveau fichier :</p>
+              <p className="muted" style={{ marginTop: 6 }}>— ou déposez un nouveau fichier :</p>
             </div>
           )}
           <div className="field">
@@ -3664,7 +3664,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       {source === 'csv' && rows && !ofxQif && (
         <>
           <p className="muted" style={{ marginTop: -4 }}>
-            Mapping détecté automatiquement à partir du fichier — vérifie l'aperçu ci-dessous et corrige si besoin.
+            Mapping détecté automatiquement à partir du fichier — vérifiez l'aperçu ci-dessous et corrigez si besoin.
             {encodage === 'windows-1252' && ' Fichier lu en windows-1252 (ses octets ne sont pas de l’UTF-8 : l’encodage des logiciels français sous Windows).'}
             {encodage !== null && UTF16_ANNONCE[encodage] && ` ${UTF16_ANNONCE[encodage]}`}
           </p>
@@ -3793,14 +3793,14 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                   </li>
                 ))}
               </ul>
-              <p className="muted" style={{ marginTop: 6 }}>— ou dépose un nouveau fichier :</p>
+              <p className="muted" style={{ marginTop: 6 }}>— ou déposez un nouveau fichier :</p>
             </div>
           )}
           <div className="field">
             <input type="file" accept=".pdf,application/pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) handlePdfBlob(f, f.name) }} />
           </div>
           <p className="muted" style={{ marginTop: -8 }}>
-            Une ligne par opération détectée automatiquement (date + montant) — vérifie et corrige le tableau avant d'importer, l'extraction PDF est moins fiable qu'un CSV.
+            Une ligne par opération détectée automatiquement (date + montant) — vérifiez et corrigez le tableau avant d'importer, l'extraction PDF est moins fiable qu'un CSV.
           </p>
 
           {pdfExtracting && <p className="muted">Lecture du PDF…</p>}
@@ -3817,12 +3817,12 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
               {pdfFormat === 'debit_credit' && (
                 <p className="muted" style={{ marginTop: -8 }}>
                   {pdfRows.every((r) => r.montant <= 0)
-                    ? "Une seule colonne de montants trouvée sur ce relevé : impossible de dire laquelle, tout est passé en débit. Corrige les crédits ci-dessous."
-                    : "Le débit et le crédit sont reconnus à la position du montant sur la ligne. Vérifie quand même quelques lignes."}
+                    ? "Une seule colonne de montants trouvée sur ce relevé : impossible de dire laquelle, tout est passé en débit. Corrigez les crédits ci-dessous."
+                    : "Le débit et le crédit sont reconnus à la position du montant sur la ligne. Vérifiez quand même quelques lignes."}
                 </p>
               )}
               <p className="muted" style={{ marginTop: pdfFormat === 'debit_credit' ? 0 : -8 }}>
-                Coche « Solde » sur les deux lignes qui portent le solde d'ouverture et le solde de
+                Cochez « Solde » sur les deux lignes qui portent le solde d'ouverture et le solde de
                 clôture : elles ne seront pas importées comme des mouvements, et serviront à vérifier
                 que le relevé boucle. Les lignes qui ont la forme d'un solde (« SOLDE AU 31/03/2025 »,
                 « Nouveau solde ») sont déjà cochées, comme celles qui disent « solde » sans en avoir la forme,
@@ -3836,7 +3836,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
               </p>
               {pdfRows.some((r) => r.soldeATrancher) && (
                 <p style={AVERTISSEMENT}>
-                  {'Cochées « solde » d’office parce que leur libellé dit « solde » sans en avoir la forme — décoche celles qui sont '
+                  {'Cochées « solde » d’office parce que leur libellé dit « solde » sans en avoir la forme — décochez celles qui sont '
                     + 'des opérations : ' + pdfRows.filter((r) => r.soldeATrancher)
                     .map((r) => `${formatDate(r.date)} — « ${r.libelle} » — ${formatMoney(r.montant)}${r.estSolde ? '' : ' (décochée : importée)'}`)
                     .join(' ; ') + '.'}

@@ -46,7 +46,7 @@ export function refusCumulRepris(saisie: SaisieDuCumulRepris, ouverture: string 
   const cumul = cumulReprisSaisi(saisie.cumulRepris)
   if (cumul === null) return null
   if (ouverture === null) {
-    return 'Un cumul repris se saisit dans un dossier ouvert par une balance reprise (onglet Informations) : ce dossier n’en a pas. Vide le champ.'
+    return 'Un cumul repris se saisit dans un dossier ouvert par une balance reprise (onglet Informations) : ce dossier n’en a pas. Videz le champ.'
   }
   if (!Number.isFinite(cumul) || cumul < 0) return 'Le cumul repris est un montant positif ou nul.'
   if (Math.abs(cumul * 100 - Math.round(cumul * 100)) > 1e-6) return 'Le cumul repris se saisit au centime.'
@@ -54,7 +54,7 @@ export function refusCumulRepris(saisie: SaisieDuCumulRepris, ouverture: string 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(saisie.dateAcquisition)) return null
   // `immobilisations_cumul_repris_date` : au plus tôt la date d'acquisition.
   if (saisie.dateAcquisition > au) {
-    return `Un cumul repris au ${formatDate(au)} est celui d’un bien acquis au plus tard ce jour-là : vide le champ.`
+    return `Un cumul repris au ${formatDate(au)} est celui d’un bien acquis au plus tard ce jour-là : videz le champ.`
   }
   const valeur = valeurSaisie(saisie.valeur)
   if (!Number.isFinite(valeur)) return null

@@ -517,7 +517,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
 
       {anneeFilter === 'toutes' && anneesDisponibles.length > 1 && (
         <p className="muted" style={{ marginTop: -4, marginBottom: 20, color: 'var(--color-warning)' }}>
-          ⚠ Plusieurs exercices ({anneesDisponibles.join(', ')}) sont mélangés dans ce total — choisis
+          ⚠ Plusieurs exercices ({anneesDisponibles.join(', ')}) sont mélangés dans ce total — choisissez
           un exercice dans le sélecteur en en-tête du dossier pour un vrai total de clôture.
         </p>
       )}
@@ -676,7 +676,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
         motif={empruntsIncomplets}
         consequence={
           'Des échéances d’emprunt que rien ne paie peuvent donc manquer à la liste de cet écran : leurs ' +
-          'intérêts manqueraient à la 2035 sans que rien le dise. Recharge la page.'
+          'intérêts manqueraient à la 2035 sans que rien le dise. Rechargez la page.'
         }
       />
 
@@ -686,7 +686,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
           <p className="muted" style={{ marginTop: -8 }}>
             L’échéancier prévoit ces échéances et aucun mouvement du relevé ne les paie : leurs intérêts —
             {' '}{formatMoney(interetsManquants)} selon l’échéancier — et leur assurance ne comptent pas dans la
-            2035. Rapproche chaque prélèvement de son échéance dans l’onglet Banque ; si le relevé de ces
+            2035. Rapprochez chaque prélèvement de son échéance dans l’onglet Banque ; si le relevé de ces
             mois n’est pas encore importé, c’est par là qu’il faut commencer.
           </p>
           <details>
@@ -728,7 +728,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
               <span className="badge badge-warning">Doublon probable</span>{' '}
               {nbSansPaiementEnDoublon === 1 ? 'Une de ces pièces a' : `${nbSansPaiementEnDoublon} de ces pièces ont`} le
               montant, le fournisseur et presque la date d’une autre pièce : le même achat entré deux fois ? Si c’est le cas,
-              supprime la pièce en trop dans l’onglet Justificatifs — sa charge est comptée deux fois.
+              supprimez la pièce en trop dans l’onglet Justificatifs — sa charge est comptée deux fois.
             </p>
           )}
           <details>
@@ -765,8 +765,8 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
           <h3 style={{ marginTop: 0 }}>Prévisionnelles qu’aucun prélèvement ne paie ({previsionnellesImpayees.length})</h3>
           <p className="muted" style={{ marginTop: -8 }}>
             Le relevé couvre leur date et ne porte pas leur prélèvement : l’appel définitif, à une autre date, les a
-            peut-être remplacées — comptées à leur échéance, elles s’ajoutent alors à lui en BK. Retire-les dans l’onglet
-            Cotisations, ou rapproche-les de leur prélèvement dans l’onglet Banque.
+            peut-être remplacées — comptées à leur échéance, elles s’ajoutent alors à lui en BK. Retirez-les dans l’onglet
+            Cotisations, ou rapprochez-les de leur prélèvement dans l’onglet Banque.
           </p>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {previsionnellesImpayees.map((c) => (
@@ -969,7 +969,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
           </h3>
           <p className="muted" style={{ marginTop: -8 }}>
             La pièce qui justifiait ce bien a été supprimée : le lien est défait en silence et la dotation
-            part quand même en case CH. Retrouve le justificatif, ou retire l’immobilisation depuis
+            part quand même en case CH. Retrouvez le justificatif, ou retirez l’immobilisation depuis
             l’onglet Immobilisations avant de déposer cette déclaration.
           </p>
           <div className="table-scroll tableau-adaptable">
@@ -1194,7 +1194,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
             La ligne 25 du formulaire détaille BK en charges obligatoires (BT), cotisations facultatives Madelin (BZ) et plans
             d’épargne retraite (BU). BT ne compte que les échéances de l’onglet Cotisations : une catégorie au poste
             « Charges sociales personnelles » ne dit pas si sa charge est obligatoire ou facultative, et l’application ne le
-            devine pas. Range-la sous « Cotisations facultatives Madelin » ou « Plan d’épargne retraite » quand c’en est ;
+            devine pas. Rangez-la sous « Cotisations facultatives Madelin » ou « Plan d’épargne retraite » quand c’en est ;
             sinon, la part de BK reste à dire sur le formulaire.
           </p>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
@@ -1280,7 +1280,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
           motif={caisseIncomplete}
           consequence={
             'La 2035 ne se calcule pas sans elle : ni ses montants, ni son formulaire, ni la validation de l’exercice ne '
-            + 's’affichent. Recharge la page.'
+            + 's’affichent. Rechargez la page.'
           }
         />
       ) : ventesFacturees === null || recettesDeCaisse === null ? (
@@ -1292,7 +1292,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
             motif={ventesIncompletes}
             consequence={
               'La 2035 ne se calcule pas sans elles : ni ses montants, ni son formulaire, ni la validation de l’exercice ne '
-              + 's’affichent. Recharge la page.'
+              + 's’affichent. Rechargez la page.'
             }
           />
         ) : (

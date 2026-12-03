@@ -63,7 +63,7 @@ describe('les mots', () => {
     expect(cibleDesBordereaux(null)).toBe('pieces')
     expect(phraseDeLaRecherche({ etat: 'incomplete', dossierId: 'd', motif: 'coupé' })).toMatch(/rien ne se conclut/)
     expect(phraseDeLaRecherche({ etat: 'trouves', dossierId: 'd', bordereaux: [] })).toMatch(/^Aucune pièce/)
-    expect(phraseDeLaRecherche(trouves)).toMatch(/ouvre sa fiche/)
+    expect(phraseDeLaRecherche(trouves)).toMatch(/ouvrez sa fiche/)
   })
 })
 

@@ -279,16 +279,16 @@ export function refusDesVentesFacturees(ca3: DeclarationCa3, ecritures: Ecriture
     case 'sans_bascule':
       return exigibles.length === 0 ? null
         : 'Cette période compte la TVA d’une facture source de sa vente, alors que le dossier ne se dit pas basculé : '
-          + 'les lectures ne se tiennent pas. Recharge la page.'
+          + 'les lectures ne se tiennent pas. Rechargez la page.'
     case 'en_attente':
       return REFUS_VENTES_FACTUREES_EN_ATTENTE
     case 'incomplete':
       return `Les écritures des ventes facturées n’ont pas pu être lues en entier (${ecritures.motif}) : la liquidation ne `
-        + 'se décide pas sur une lecture partielle. Recharge la page.'
+        + 'se décide pas sur une lecture partielle. Rechargez la page.'
   }
   if (ecritures.etats.etat === 'incoherent') {
     return `Les écritures des ventes facturées ne se tiennent pas avec leurs sources (${ecritures.etats.motif}) : la `
-      + 'liquidation ne se décide pas sur elles. Recharge la page.'
+      + 'liquidation ne se décide pas sur elles. Rechargez la page.'
   }
   const sources = ecritures.etats.sources
   const enRetard: string[] = []

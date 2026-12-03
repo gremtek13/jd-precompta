@@ -52,7 +52,7 @@ describe('refusVirementPersonnel — dit avant d’écrire ce que la base refuse
       { ventilee: true },
     ]) {
       expect(refusVirementPersonnel(mouvement({ statut: 'rapprochee', prelevement_personnel: false, ...o })))
-        .toBe('Ce mouvement est rapproché d’une pièce, d’une cotisation ou d’un emprunt, affecté à une catégorie ou ventilé sur plusieurs comptes : annule d’abord ce classement.')
+        .toBe('Ce mouvement est rapproché d’une pièce, d’une cotisation ou d’un emprunt, affecté à une catégorie ou ventilé sur plusieurs comptes : annulez d’abord ce classement.')
     }
   })
 

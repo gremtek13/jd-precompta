@@ -48,7 +48,7 @@ function ecriture(o: Partial<EcritureBrouillon>): EcritureBrouillon {
 const aucune = new Map<number, string>()
 
 describe('les comptes et les postes de l’échéance', () => {
-  // La base vérifie ces comptes EXACTEMENT : un compte renommé d'un seul côté ferait refuser chaque
+  // La base vérifiez ces comptes EXACTEMENT : un compte renommé d'un seul côté ferait refuser chaque
   // rapprochement, avec « L'écriture proposée ne correspond pas », sans que rien dise pourquoi. Depuis l'étape PC2
   // (ligne 43), elle les lit dans le plan du dossier par la CLÉ de leur rôle, dont le défaut est la constante d'ici ; la
   // DERNIÈRE définition de la fonction, celle que la base exécute, seule — une voisine du même fichier ne compte pas.

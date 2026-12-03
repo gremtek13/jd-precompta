@@ -73,7 +73,7 @@ function faitsSur(travaux: readonly Pick<TravailDuProgramme, 'fait'>[]): string 
 // Qui a écrit : « toi », ou l'identifiant court d'un autre compte du cabinet — aucune table ne donne son nom au
 // navigateur (la même limite qu'en R3).
 function parQui(auteur: string, utilisateur: string | null): string {
-  return utilisateur !== null && minuscules(auteur) === minuscules(utilisateur) ? 'par toi' : `par un autre compte du cabinet (${auteur.slice(0, 8)})`
+  return utilisateur !== null && minuscules(auteur) === minuscules(utilisateur) ? 'par vous' : `par un autre compte du cabinet (${auteur.slice(0, 8)})`
 }
 
 // Un refus dit une fois, avec les boutons qu'il retient.
@@ -366,7 +366,7 @@ export default function FicheCycle(p: PropsFicheCycle) {
             <p className="fiche-mouvement-note">
               {depuis.repris
                 ? 'Le programme reprend celui de la conclusion courante, tel qu’il a été exécuté, suivi des travaux proposés depuis.'
-                : 'Le programme est celui que l’application propose : coche ce qui est fait, annote, retire, ajoute — rien ne se coche sans toi.'}
+                : 'Le programme est celui que l’application propose : cochez ce qui est fait, annotez, retirez, ajoutez — rien ne se coche sans vous.'}
             </p>
 
             <div className="field">

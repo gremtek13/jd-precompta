@@ -212,7 +212,7 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
           {ecritureSuspendue && (
             <p className="muted" style={{ margin: '8px 0 0' }}>
               Suspendu : la lecture est partielle ({ecritureSuspendue}), et ce compte peut être faux.
-              Recharge la page.
+              Rechargez la page.
             </p>
           )}
         </div>
@@ -230,7 +230,7 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
             <p className="muted" style={{ marginTop: 8, marginBottom: 0, color: 'var(--color-danger)' }}>
               {apports.length} mouvement(s) ENTRANT(s), pour {formatMoney(totalApports)}, ne sont pas
               comptés ci-dessus : un virement <em>vers</em> le compte pro est un apport, pas un
-              prélèvement — il crédite le compte {compte}. Vérifie ce marquage dans l'onglet Banque : un
+              prélèvement — il crédite le compte {compte}. Vérifiez ce marquage dans l'onglet Banque : un
               encaissement classé ici par erreur manquerait aux recettes.
             </p>
           )}

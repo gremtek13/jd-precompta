@@ -92,8 +92,8 @@ const paires = (a: Rapprochement[]) => a.map((r) => `${r.ligne.id}→${r.cotisat
 // l'ORDRE des refus vérifiable, et non seulement leur existence.
 const PHRASE_DU_CODE: Record<string, string | RegExp> = {
   regle_en_groupe: REFUS_REGLE_EN_GROUPE,
-  ecrit_sur_un_compte_de_bilan: /^Ce mouvement est écrit sur le compte \d{6,10}( \(.+\))? : annule d’abord ce classement\.$/,
-  paie_une_declaration_de_tva: /^Ce mouvement (paie une déclaration de TVA|est le remboursement d’un crédit de TVA) : annule d’abord ce rapprochement\.$/,
+  ecrit_sur_un_compte_de_bilan: /^Ce mouvement est écrit sur le compte \d{6,10}( \(.+\))? : annulez d’abord ce classement\.$/,
+  paie_une_declaration_de_tva: /^Ce mouvement (paie une déclaration de TVA|est le remboursement d’un crédit de TVA) : annulez d’abord ce rapprochement\.$/,
   deja_classe: REFUS_COTISATION_CLASSEE,
   mouvement_a_zero: 'Un mouvement de zéro euro n’a rien à écrire.',
   echeance_a_zero: 'Une échéance de zéro euro ne se rapproche pas.',

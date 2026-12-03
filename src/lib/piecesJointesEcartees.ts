@@ -120,18 +120,18 @@ function consigneDesAutres(lignes: readonly Pick<PieceJointeEcartee, 'raison'>[]
   const ou = 'à l’adresse de collecte du dossier ou dans « Mes pièces »'
   if (echouees === 0 && vides === 0) {
     return refusees === 1
-      ? `Le client croit l’avoir envoyée : demande-lui de la renvoyer en PDF, JPEG, PNG ou CSV, et sous ${borne} — ${ou}.`
-      : `Le client croit les avoir envoyées : demande-lui de les renvoyer en PDF, JPEG, PNG ou CSV, et sous ${borne} chacune — ${ou}.`
+      ? `Le client croit l’avoir envoyée : demandez-lui de la renvoyer en PDF, JPEG, PNG ou CSV, et sous ${borne} — ${ou}.`
+      : `Le client croit les avoir envoyées : demandez-lui de les renvoyer en PDF, JPEG, PNG ou CSV, et sous ${borne} chacune — ${ou}.`
   }
   if (refusees === 0 && vides === 0) {
     return echouees === 1
-      ? `Le client croit l’avoir envoyée, et ce n’est pas de son fait si elle n’est pas arrivée : demande-lui de la renvoyer telle quelle — ${ou}.`
-      : `Le client croit les avoir envoyées, et ce n’est pas de son fait si elles ne sont pas arrivées : demande-lui de les renvoyer telles quelles — ${ou}.`
+      ? `Le client croit l’avoir envoyée, et ce n’est pas de son fait si elle n’est pas arrivée : demandez-lui de la renvoyer telle quelle — ${ou}.`
+      : `Le client croit les avoir envoyées, et ce n’est pas de son fait si elles ne sont pas arrivées : demandez-lui de les renvoyer telles quelles — ${ou}.`
   }
   if (refusees === 0 && echouees === 0) {
     return vides === 1
-      ? `Le client croit l’avoir envoyée, mais elle est arrivée vide : demande-lui de vérifier son fichier (qu’il s’ouvre et ne soit pas vide), puis de la renvoyer — ${ou}.`
-      : `Le client croit les avoir envoyées, mais elles sont arrivées vides : demande-lui de vérifier ses fichiers (qu’ils s’ouvrent et ne soient pas vides), puis de les renvoyer — ${ou}.`
+      ? `Le client croit l’avoir envoyée, mais elle est arrivée vide : demandez-lui de vérifier son fichier (qu’il s’ouvre et ne soit pas vide), puis de la renvoyer — ${ou}.`
+      : `Le client croit les avoir envoyées, mais elles sont arrivées vides : demandez-lui de vérifier ses fichiers (qu’ils s’ouvrent et ne soient pas vides), puis de les renvoyer — ${ou}.`
   }
   // Mêlées : chacune sa consigne, dans une seule phrase — celles à renvoyer d'abord, puis celles à vérifier.
   const autrement = refusees === 0 ? null : refusees === 1
@@ -144,7 +144,7 @@ function consigneDesAutres(lignes: readonly Pick<PieceJointeEcartee, 'raison'>[]
     ? 'de vérifier le fichier de celle arrivée vide (qu’il s’ouvre et ne soit pas vide) avant de la renvoyer'
     : 'de vérifier les fichiers de celles arrivées vides (qu’ils s’ouvrent et ne soient pas vides) avant de les renvoyer'
   const aRenvoyer = [autrement, telleQuelle].filter((c) => c !== null).join(', et ')
-  return `Le client croit les avoir envoyées : demande-lui ${[`de renvoyer ${aRenvoyer}`, aVerifier].filter((c) => c !== null).join(', et ')} — ${ou}.`
+  return `Le client croit les avoir envoyées : demandez-lui ${[`de renvoyer ${aRenvoyer}`, aVerifier].filter((c) => c !== null).join(', et ')} — ${ou}.`
 }
 
 /** Ce que « Marquer comme vue » change, dit à côté du bouton. */

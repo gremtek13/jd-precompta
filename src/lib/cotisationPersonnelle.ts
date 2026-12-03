@@ -231,8 +231,8 @@ export interface PaiementPersonnelAReprendre {
 }
 
 export const RAISON_ECRITURE_A_REPRENDRE = RETRAIT_EXPORTE
-  ? "Son écriture manque ou ne suit plus l'échéance : retire le paiement, puis déclare-le de nouveau."
-  : "Son écriture manque ou ne suit plus l'échéance : retire l'échéance, qui emporte son paiement, puis saisis-la et déclare son paiement de nouveau."
+  ? "Son écriture manque ou ne suit plus l'échéance : retirez le paiement, puis déclarez-le de nouveau."
+  : "Son écriture manque ou ne suit plus l'échéance : retirez l'échéance, qui emporte son paiement, puis saisissez-la et déclarez son paiement de nouveau."
 
 export function paiementsPersonnelsAReprendre(
   ecritures: readonly EcritureBrouillon[],

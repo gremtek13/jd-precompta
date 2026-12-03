@@ -294,7 +294,7 @@ describe('CotisationsTab — l’échéance payée depuis le compte personnel', 
     expect(screen.getByText('Payée depuis le compte personnel le 10/03/2026').closest('tr')!.textContent).toContain('Écrite')
     const badge = screen.getByText('À reprendre')
     expect(badge.getAttribute('title')).toBe(
-      "Son écriture manque ou ne suit plus l'échéance : retire le paiement, puis déclare-le de nouveau.",
+      "Son écriture manque ou ne suit plus l'échéance : retirez le paiement, puis déclarez-le de nouveau.",
     )
     expect(badge.closest('tr')!.textContent).toContain('05/04/2026')
     expect(screen.queryByRole('button', { name: GESTE })).toBeNull()

@@ -91,7 +91,7 @@ export default function OptionsDesCabinets({ relecture }: { relecture: number })
             quoi="Les cabinets, leurs options et ce qui retient une fermeture"
             accord="lus"
             motif={lu.motif}
-            consequence="Aucun module ne s’ouvre ni ne se ferme d’ici tant que tout n’est pas lu : recharge la page."
+            consequence="Aucun module ne s’ouvre ni ne se ferme d’ici tant que tout n’est pas lu : rechargez la page."
           />
         ) : lu.cabinets.length === 0 ? (
           <div className="empty-state">Aucun cabinet.</div>

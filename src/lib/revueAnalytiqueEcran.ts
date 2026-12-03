@@ -156,7 +156,7 @@ export function centimesDeLaSaisie(texte: string): number {
 /** Qui a écrit : « par toi », ou l'identifiant court d'un autre compte — aucune table ne donne son nom au navigateur. */
 export function parQui(auteur: string, utilisateur: string | null): string {
   return utilisateur !== null && auteur.toLowerCase() === utilisateur.toLowerCase()
-    ? 'par toi'
+    ? 'par vous'
     : `par un autre compte du cabinet (${auteur.slice(0, 8)})`
 }
 

@@ -559,7 +559,7 @@ export function detectColumnMapping(rows: string[][]): DetectionDesColonnes {
   } else {
     if (entete && (entete.debit !== null || entete.credit !== null)) {
       doute = `L’en-tête nomme une colonne ${entete.debit !== null ? 'Débit sans colonne Crédit' : 'Crédit sans colonne Débit'} : `
-        + 'vérifie le format du montant et le sens des montants interprétés.'
+        + 'vérifiez le format du montant et le sens des montants interprétés.'
     }
     const paire = paireDebitCredit(donnees, candidates.map((s) => s.col))
     if (paire) {
@@ -635,7 +635,7 @@ function paireDebitCredit(donnees: string[][], colonnes: number[]): { debit: num
         return {
           debit: a, credit: b,
           doute: `Deux colonnes de montants, sans en-tête qui les nomme : la colonne ${a + 1} est prise pour le débit, la colonne `
-            + `${b + 1} pour le crédit. Vérifie le sens des montants interprétés ci-dessous avant d’importer.`,
+            + `${b + 1} pour le crédit. Vérifiez le sens des montants interprétés ci-dessous avant d’importer.`,
         }
       }
     }

@@ -68,7 +68,7 @@ export default function RegularisationsReprises(p: Props) {
         {entete}
         <BandeauLecturePartielle
           quoi="La balance reprise" accord="lue" motif={balance.motif}
-          consequence="Aucune régularisation reprise ne se saisit ni ne se retire d’ici, et ce que la validation retiendra ne se dit pas : recharge la page."
+          consequence="Aucune régularisation reprise ne se saisit ni ne se retire d’ici, et ce que la validation retiendra ne se dit pas : rechargez la page."
         />
       </div>
     )

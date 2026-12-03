@@ -1082,7 +1082,7 @@ export default function EcrituresTab({
     if (!refus && 'refus' in duMouvement) { setError(duMouvement.refus); return }
     const ecriture = refus || 'refus' in duMouvement ? null : ecritureDeLaVentilation(ligne, parts, categories, duMouvement.modele, assujettiTva)
     if (!ecriture) {
-      setError(refus ?? 'Une part n’a plus de compte de charge ou de produit : modifie la ventilation depuis la fiche du mouvement, dans Banque.')
+      setError(refus ?? 'Une part n’a plus de compte de charge ou de produit : modifiez la ventilation depuis la fiche du mouvement, dans Banque.')
       return
     }
     reaffectationsEnCours.current.add(ligne.id)
@@ -1283,7 +1283,7 @@ export default function EcrituresTab({
       + (partFigee && frontiere ? `Sa part datée d’un exercice validé, au plus tard le ${formatDate(frontiere)}, reste : elle ne se retire plus. ` : '')
       + (rapprochee
         ? 'La pièce et sa désignation ne bougent pas, son rapprochement bancaire non plus : le mouvement n’aura plus '
-          + 'd’écriture. Annule ce rapprochement dans Banque, puis classe le mouvement par les encaissements de la facture.'
+          + 'd’écriture. Annulez ce rapprochement dans Banque, puis classez le mouvement par les encaissements de la facture.'
         : 'La pièce et sa désignation ne bougent pas : la vente reste comptée par sa facture.')
   }
 
@@ -1571,7 +1571,7 @@ export default function EcrituresTab({
             Pièces sans TVA renseignée <span className="badge badge-warning">à vérifier</span>
           </h3>
           <p className="muted" style={{ marginTop: -8 }}>
-            Ce dossier est marqué assujetti à la TVA, mais {piecesSansTva.length} pièce{piecesSansTva.length > 1 ? 's' : ''} validée{piecesSansTva.length > 1 ? 's' : ''} n'a{piecesSansTva.length > 1 ? 'ont' : ''} pas de montant de TVA — vérifie si c'est normal (achat auprès d'un non-assujetti…) ou un oubli de saisie.
+            Ce dossier est marqué assujetti à la TVA, mais {piecesSansTva.length} pièce{piecesSansTva.length > 1 ? 's' : ''} validée{piecesSansTva.length > 1 ? 's' : ''} n'a{piecesSansTva.length > 1 ? 'ont' : ''} pas de montant de TVA — vérifiez si c'est normal (achat auprès d'un non-assujetti…) ou un oubli de saisie.
           </p>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {piecesSansTva.map((p) => (
@@ -1696,7 +1696,7 @@ export default function EcrituresTab({
                           className="btn btn-outline btn-sm"
                           disabled={reaffectation === m.ligne.id || !m.nature || refus !== null}
                           title={!m.nature
-                            ? 'Le compte de cette catégorie n’est pas un compte de charge ou de produit : choisis une autre catégorie dans Banque.'
+                            ? 'Le compte de cette catégorie n’est pas un compte de charge ou de produit : choisissez une autre catégorie dans Banque.'
                             : refus ? `${refus} Depuis la fiche du mouvement, dans Banque.` : undefined}
                           onClick={() => reaffecter(m)}
                         >
@@ -1718,7 +1718,7 @@ export default function EcrituresTab({
         motif={lectureDesComptes.etat === 'illisible' ? lectureDesComptes.motif : null}
         consequence={
           'Un mouvement du relevé dont l’écriture ne suit plus sa catégorie, ses parts, son compte ou sa déclaration peut donc ne pas '
-          + 'être signalé : sa banque ne se sait pas, et « Réaffecter » comme « Réécrire » se refusent. Recharge la page.'
+          + 'être signalé : sa banque ne se sait pas, et « Réaffecter » comme « Réécrire » se refusent. Rechargez la page.'
         }
       />
 
@@ -1727,7 +1727,7 @@ export default function EcrituresTab({
         motif={ventilationsIncompletes}
         consequence={
           'Un mouvement ventilé dont l’écriture ne suit plus ses parts peut donc ne pas être signalé, et ' +
-          '« Réécrire » est suspendu. Le FEC et la piste d’audit n’en dépendent pas. Recharge la page.'
+          '« Réécrire » est suspendu. Le FEC et la piste d’audit n’en dépendent pas. Rechargez la page.'
         }
       />
 
@@ -1741,7 +1741,7 @@ export default function EcrituresTab({
             catégorie a changé depuis, ou le dossier a cessé d’être assujetti à la TVA. Aucun total ne bouge, et
             c’est ce qui rend l’écart invisible ailleurs. « Réécrire » la reprend sur les comptes actuels, au taux
             qui s’applique aujourd’hui ; si une catégorie n’a plus de compte de charge ou de produit, ou si une
-            part de recette attend son taux, modifie la ventilation depuis la fiche du mouvement, dans Banque.
+            part de recette attend son taux, modifiez la ventilation depuis la fiche du mouvement, dans Banque.
           </p>
           <div className="table-scroll tableau-adaptable">
             <table className="table-empilable-etroite table-empilable-sans-jeu">
@@ -1762,8 +1762,8 @@ export default function EcrituresTab({
                           disabled={reaffectation === l.id || !reecrivable}
                           title={!reecrivable
                             ? refus
-                              ? `${refus} Modifie la ventilation depuis la fiche du mouvement, dans Banque.`
-                              : 'Une catégorie de cette ventilation n’a plus de compte de charge ou de produit : modifie la ventilation dans Banque.'
+                              ? `${refus} Modifiez la ventilation depuis la fiche du mouvement, dans Banque.`
+                              : 'Une catégorie de cette ventilation n’a plus de compte de charge ou de produit : modifiez la ventilation dans Banque.'
                             : undefined}
                           onClick={() => reecrireVentilation(l)}
                         >
@@ -1826,7 +1826,7 @@ export default function EcrituresTab({
         consequence={
           'Une liquidation ou un paiement de TVA dont l’écriture ne suit plus sa déclaration peut donc ne pas être ' +
           'signalé, et le paiement d’une déclaration non lue ne se réécrit pas. Le FEC et la piste d’audit n’en ' +
-          'dépendent pas. Recharge la page.'
+          'dépendent pas. Rechargez la page.'
         }
       />
 
@@ -1849,7 +1849,7 @@ export default function EcrituresTab({
                   // Une déclaration saisie à la main n'écrit pas de liquidation : se retirer puis s'enregistrer de
                   // nouveau dans l'onglet TVA est le seul geste. Un arrondi qui n'en est plus un, la base le refuserait.
                   const raison = !d.cases
-                    ? 'Cette déclaration a été saisie à la main : sa TVA est dans les à-nouveaux, et elle n’écrit pas de liquidation. Retire-la puis enregistre-la de nouveau, dans l’onglet TVA.'
+                    ? 'Cette déclaration a été saisie à la main : sa TVA est dans les à-nouveaux, et elle n’écrit pas de liquidation. Retirez-la puis enregistrez-la de nouveau, dans l’onglet TVA.'
                     : Math.abs(arrondiDeLaLiquidation(d)) > ARRONDI_MAXIMAL
                       ? 'L’écart entre la TVA des comptes et la TVA déclarée n’est pas un arrondi : la base refuserait cette liquidation.'
                       : null
@@ -1895,7 +1895,7 @@ export default function EcrituresTab({
                   const declaration = declarationById(l.declaration_tva_id)
                   const raison = !declaration
                     ? declarationsIncompletes
-                      ? 'Les déclarations de TVA n’ont pas pu être lues en entier : recharge la page.'
+                      ? 'Les déclarations de TVA n’ont pas pu être lues en entier : rechargez la page.'
                       : 'La déclaration que ce mouvement paie ne figure pas parmi les déclarations lues.'
                     : refusPaiementTva(l, declaration)
                   return (
@@ -1992,7 +1992,7 @@ export default function EcrituresTab({
           <p className="muted" style={{ marginTop: -8 }}>
             Ces catégories sont utilisées par des pièces validées ou des mouvements affectés ou ventilés mais n'ont pas encore de
             compte comptable associé — les écritures correspondantes ne peuvent pas être générées tant que ce n'est pas fait. Un compte déjà
-            renseigné est une suggestion à vérifier, pas une valeur figée — modifie-le avant d'enregistrer si besoin.
+            renseigné est une suggestion à vérifier, pas une valeur figée — modifiez-le avant d'enregistrer si besoin.
           </p>
           <div className="table-scroll">
             <table>
@@ -2162,7 +2162,7 @@ export default function EcrituresTab({
           portent donc sur une partie des écritures. La génération est suspendue — elle pourrait
           doubler des écritures déjà passées, ou comptabiliser un bien immobilisé — et les exports
           FEC et piste d'audit sont bloqués : un fichier fiscal amputé ne peut pas dire qu'il l'est.
-          Recharge la page.
+          Rechargez la page.
         </p>
       )}
 
@@ -2177,7 +2177,7 @@ export default function EcrituresTab({
           'l’ouverture est amputée ne peut pas le dire. La génération des écritures n’en dépend que pour la ' +
           'facture d’un bien : c’est l’ouverture qui dit s’il est acquis avant elle, donc déjà dans la balance ' +
           'reprise — elle attend donc une lecture complète tant qu’un bien est en attente, comme « Régénérer » ' +
-          'sur la facture d’un bien. Recharge la page.'
+          'sur la facture d’un bien. Rechargez la page.'
         }
       />
 
@@ -2188,7 +2188,7 @@ export default function EcrituresTab({
         consequence={
           'Les exports FEC et piste d’audit sont bloqués : l’exercice qui suit un exercice validé s’ouvre par eux, et un ' +
           'fichier fiscal dont l’ouverture est amputée ne peut pas le dire. La génération des écritures n’en dépend pas. ' +
-          'Recharge la page.'
+          'Rechargez la page.'
         }
       />
 
@@ -2199,7 +2199,7 @@ export default function EcrituresTab({
         consequence={
           'L’export du FEC est bloqué : une facture et l’avoir que le cabinet a lettrés ensemble y paraîtraient ' +
           'ouverts, et le fichier ne peut pas le dire. La génération des écritures et la piste d’audit n’en dépendent ' +
-          'pas. Recharge la page.'
+          'pas. Rechargez la page.'
         }
       />
 
@@ -2245,7 +2245,7 @@ export default function EcrituresTab({
               ? `Caisse non lue en entier (${caisseIndisponible}) — ses opérations sortiraient du FEC sans qu’il puisse le dire.`
               : champsBncIndisponibles && !fecValide
               ? `Les champs d’un BNC en trésorerie ne peuvent pas se calculer (${champsBncIndisponibles}) — une valeur manquerait au FEC sans qu’il puisse le dire.`
-              : typeof anneeFilter !== 'number' ? "Sélectionne une année ci-dessus — le FEC est un fichier par exercice."
+              : typeof anneeFilter !== 'number' ? "Sélectionnez une année ci-dessus — le FEC est un fichier par exercice."
               : fecValide ? 'Exercice validé : son FEC se relit tel que la validation l’a figé — journal, numéros et libellés ne changent plus.'
               : undefined
           }
@@ -2312,7 +2312,7 @@ export default function EcrituresTab({
               : ventesIndisponibles
               ? `Ventes facturées non lues en entier (${ventesIndisponibles}) — une piste d'audit partielle est pire qu'absente.`
               : typeof anneeFilter !== 'number'
-              ? "Sélectionne une année ci-dessus — une piste d'audit se produit par exercice."
+              ? "Sélectionnez une année ci-dessus — une piste d'audit se produit par exercice."
               : "Chaque écriture avec son justificatif (tiers, date, montant, fichier, empreinte SHA-256) et l'opération bancaire réelle, plus les justificatifs validés que rien ne comptabilise."
           }
           onClick={exporterPisteAudit}

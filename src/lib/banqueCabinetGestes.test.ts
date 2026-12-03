@@ -79,7 +79,7 @@ describe('ce que retirer_proposition refuserait au cabinet, avant le clic', () =
     expect(message).toContain('depuis le 02/04/2026')
   })
 
-  it('l’auteur n’est pas jugé : le cabinet retire la proposition d’un autre (refus 3 de la fonction, jamais pour lui)', () => {
+  it('l’auteur n’est pas jugé : le cabinet retirez la proposition d’un autre (refus 3 de la fonction, jamais pour lui)', () => {
     expect(refusDEcarter('d1', proposition({ auteur_id: 'cabinet-2' }))).toBeNull()
   })
 })
@@ -116,7 +116,7 @@ describe('la confirmation de l’écart dit ce que le client verra ensuite, tir�
     const texte = confirmationDEcarter(ligne(), siens([proposition()], []), proposition(), 'f.pdf')
     expect(texte).toContain('La pièce reste dans ses pièces')
     expect(texte).toContain('la proposition reste au registre, retirée par le cabinet et datée')
-    expect(texte).toContain('écris-lui dans le fil')
+    expect(texte).toContain('écrivez-lui dans le fil')
   })
 
   it('ne dépend que de la proposition écartée : les autres se comptent sur leur identifiant', () => {

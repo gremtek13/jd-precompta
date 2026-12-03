@@ -65,7 +65,7 @@ export const REFUS_DE_LA_BASE = {
 } as const
 
 /** Ce que dit l'écran quand la fonction répond sans erreur mais sans une version lisible. */
-export const REGLAGES_NON_ENREGISTRES = 'Les réglages n’ont pas pu être enregistrés : relis-les, puis recommence.'
+export const REGLAGES_NON_ENREGISTRES = 'Les réglages n’ont pas pu être enregistrés : relisez-les, puis recommencez.'
 
 /** Ce que dit l'écran quand la saisie est déjà ce que la base garde. */
 export const RIEN_A_ENREGISTRER = 'Ces réglages sont ceux que le dossier garde : rien à enregistrer.'

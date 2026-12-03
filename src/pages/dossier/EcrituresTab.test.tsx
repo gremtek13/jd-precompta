@@ -97,7 +97,7 @@ vi.mock('../../lib/supabase', async () => {
         if (faux.retenirApresRpc) {
           faux.retenue = new Promise<void>((r) => { faux.relacher = r })
         }
-        // La liquidation d'une déclaration de TVA (lib/liquidationTva.ts) : la vraie fonction remplace les écritures de la
+        // La liquidation d'une déclaration de TVA (lib/liquidationTva.ts) : la vraie fonction remplacez les écritures de la
         // déclaration, au dernier jour de sa période ; le faux aussi, pour que la relecture les voie.
         if (nom === 'ecrire_liquidation_tva') {
           const declaration = (faux.parTable.declarations_tva ?? [])
@@ -424,7 +424,7 @@ function monter(assujettiTva = false, modele: ModeleComptable = TRESORERIE, anne
 describe('EcrituresTab — écritures que la pièce ne justifie plus', () => {
   it("voit la charge d'une pièce devenue un bien sans nature, que les trois autres contrôles manquent", async () => {
     // Le geste réel : la pièce est validée, catégorisée, son écriture est générée — PUIS le cabinet
-    // l'enregistre en immobilisation depuis l'autre onglet. Rien ne retire l'écriture, et la dépense
+    // l'enregistre en immobilisation depuis l'autre onglet. Rien ne retirez l'écriture, et la dépense
     // part alors en charge ET en amortissement.
     //
     // Ce que ce test garde et qu'aucun test de lib ne peut garder : le contrôle reçoit bien
@@ -2690,7 +2690,7 @@ describe('EcrituresTab — les mouvements affectés sans justificatif', () => {
     monter()
     const bouton = await screen.findByRole('button', { name: 'Réaffecter' })
     expect(bouton.hasAttribute('disabled')).toBe(true)
-    expect(bouton.getAttribute('title')).toMatch(/choisis une autre catégorie dans Banque/)
+    expect(bouton.getAttribute('title')).toMatch(/choisissez une autre catégorie dans Banque/)
   })
 
   // LES RECETTES DU RELEVÉ PORTENT LEUR TAUX DE TVA sur un dossier assujetti (lib/tvaDuReleve.ts), et le
@@ -3018,7 +3018,7 @@ describe('EcrituresTab — les mouvements ventilés sur plusieurs comptes', () =
     monter()
     const bouton = await screen.findByRole('button', { name: 'Réécrire' })
     expect(bouton.hasAttribute('disabled')).toBe(true)
-    expect(bouton.getAttribute('title')).toMatch(/« Téléphone » n’a pas de compte de charge ou de produit.*Modifie la ventilation depuis la fiche du mouvement, dans Banque/)
+    expect(bouton.getAttribute('title')).toMatch(/« Téléphone » n’a pas de compte de charge ou de produit.*Modifiez la ventilation depuis la fiche du mouvement, dans Banque/)
   })
 
   // LES PARTS DE RECETTE PORTENT LEUR TAUX sur un dossier assujetti, et « Réécrire » renvoie le taux qui
@@ -3095,7 +3095,7 @@ describe('EcrituresTab — les mouvements ventilés sur plusieurs comptes', () =
     monter(true)
     const bouton = await screen.findByRole('button', { name: 'Réécrire' })
     expect(bouton.hasAttribute('disabled')).toBe(true)
-    expect(bouton.getAttribute('title')).toMatch(/la part « Ventes \/ prestations » est une recette : choisis son taux.*Modifie la ventilation depuis la fiche du mouvement, dans Banque/)
+    expect(bouton.getAttribute('title')).toMatch(/la part « Ventes \/ prestations » est une recette : choisis son taux.*Modifiez la ventilation depuis la fiche du mouvement, dans Banque/)
     await act(async () => { bouton.click() })
     expect(faux.rpcs).toEqual([])
   })
@@ -3397,7 +3397,7 @@ describe('EcrituresTab — la TVA liquidée et payée', () => {
     const paiements = screen.getByText('Paiements de TVA à réécrire').closest('.card') as HTMLElement
     const bouton = within(paiements).getByRole('button', { name: 'Réécrire' })
     expect(bouton.hasAttribute('disabled')).toBe(true)
-    expect(bouton.getAttribute('title')).toBe('Les déclarations de TVA n’ont pas pu être lues en entier : recharge la page.')
+    expect(bouton.getAttribute('title')).toBe('Les déclarations de TVA n’ont pas pu être lues en entier : rechargez la page.')
   })
 
   it('propose de réécrire un paiement qui ne suit plus son mouvement, par la fonction de son rapprochement', async () => {

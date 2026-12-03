@@ -419,8 +419,8 @@ export default function ConnexionBancaireCard({
             <>
               <p style={{ marginBottom: 6 }}>
                 {compteChoisi
-                  ? "Choisis l'autre compte à importer. Les mouvements déjà importés restent ; ceux du nouveau compte s'ajouteront au même relevé."
-                  : "Choisis le compte dont importer les mouvements :"}
+                  ? "Choisissez l'autre compte à importer. Les mouvements déjà importés restent ; ceux du nouveau compte s'ajouteront au même relevé."
+                  : "Choisissez le compte dont importer les mouvements :"}
               </p>
               {connexion.comptes.length === 0 && (
                 <p className="error-text">L'accord n'ouvre aucun compte que l'application sache suivre.</p>
@@ -542,7 +542,7 @@ export default function ConnexionBancaireCard({
               {suspension !== null && (
                 <p className="error-text">
                   Import suspendu : une lecture de l'onglet est incomplète ({suspension}). Un mouvement déjà dans le relevé ne se
-                  reconnaîtrait plus. Recharge la page.
+                  reconnaîtrait plus. Rechargez la page.
                 </p>
               )}
               {plan.aImporter.length > 0 && (

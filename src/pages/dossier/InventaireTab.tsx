@@ -386,7 +386,7 @@ function InventaireDuDossier({ dossierId, dossierNom, modele, assujettiTva }: {
         quoi="L’inventaire du dossier"
         accord="lu"
         motif={lecture.etat === 'incomplete' ? lecture.motif : 'lecture incomplète'}
-        consequence="Aucune régularisation ni provision ne s’affiche, et rien ne s’écrit d’ici : recharge la page."
+        consequence="Aucune régularisation ni provision ne s’affiche, et rien ne s’écrit d’ici : rechargez la page."
       />
     )
   }
@@ -394,7 +394,7 @@ function InventaireDuDossier({ dossierId, dossierNom, modele, assujettiTva }: {
   if (ctx === null || exercice === null) {
     return (
       <p className="muted">
-        L’inventaire se passe exercice par exercice : choisis un exercice dans le sélecteur de l’en-tête. L’écran n’en choisit pas à ta place.
+        L’inventaire se passe exercice par exercice : choisissez un exercice dans le sélecteur de l’en-tête. L’écran n’en choisit pas à votre place.
       </p>
     )
   }
@@ -417,7 +417,7 @@ function InventaireDuDossier({ dossierId, dossierNom, modele, assujettiTva }: {
     <>
       <p className="muted" style={{ marginTop: -8, marginBottom: 20 }}>
         L’inventaire de l’exercice {exercice} : les régularisations que la clôture impose (constatées d’avance, factures non parvenues
-        ou à établir, charges à payer, produits à recevoir) et les provisions. Rien n’est deviné : chaque ligne est ta décision, avec
+        ou à établir, charges à payer, produits à recevoir) et les provisions. Rien n’est deviné : chaque ligne est votre décision, avec
         ses montants et son objet — qui part au FEC. Chaque régularisation s’écrit au 31 décembre, au journal des opérations diverses,
         avec son extourne au 1er janvier suivant ; une provision s’écrit par différence et ne s’extourne pas. L’exercice se choisit
         dans le sélecteur de l’en-tête.
@@ -433,7 +433,7 @@ function InventaireDuDossier({ dossierId, dossierNom, modele, assujettiTva }: {
         <strong>Inventaire de l’exercice {exercice}</strong>
         {declaration === null ? (
           <p className="muted" style={{ margin: '6px 0 8px' }}>
-            Non déclaré. La validation de l’exercice l’attend, même sans aucune régularisation : le déclarer dit que tu as regardé.
+            Non déclaré. La validation de l’exercice l’attend, même sans aucune régularisation : le déclarer dit que vous avez regardé.
           </p>
         ) : (
           <p className="muted" style={{ margin: '6px 0 8px' }}>
@@ -521,7 +521,7 @@ function InventaireDuDossier({ dossierId, dossierNom, modele, assujettiTva }: {
               <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={() => champ('montant', texteDesCentimes(prorata.centimes))}>
                 Reprendre ce montant
               </button>
-              {' '}Le montant écrit reste celui que tu confirmes.
+              {' '}Le montant écrit reste celui que vous confirmez.
             </p>
           ) : (
             <p className="error-text" role="alert">{prorata.message}</p>
@@ -776,8 +776,8 @@ function CiteeDansLaListe({ citation, justificatifs }: { citation: Citation | nu
   return (
     <div className="muted" style={{ fontSize: '0.85rem' }}>
       {o === null
-        ? (citation.genre === 'facture' ? 'Cite une facture du dossier.' : 'Cite une pièce du dossier.')
-        : <>{citation.genre === 'facture' ? 'Cite la ' : 'Cite '}{o.fichier ? <span className="nom-fichier">{o.titre}</span> : o.titre.replace(/^Facture/, 'facture')}</>}
+        ? (citation.genre === 'facture' ? 'Citez une facture du dossier.' : 'Citez une pièce du dossier.')
+        : <>{citation.genre === 'facture' ? 'Citez la ' : 'Cite '}{o.fichier ? <span className="nom-fichier">{o.titre}</span> : o.titre.replace(/^Facture/, 'facture')}</>}
     </div>
   )
 }

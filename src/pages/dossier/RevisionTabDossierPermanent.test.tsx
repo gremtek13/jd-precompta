@@ -402,7 +402,7 @@ describe('RevisionTab, dossier permanent — ce que la section montre', () => {
     const retirees = within(section()).getByText('Entrées retirées (1)').closest('details') as HTMLDetailsElement
     expect(retirees.open).toBe(false)
     expect(texte(retirees)).toContain('Bail retiré — bail')
-    expect(texte(retirees)).toContain('Retirée le 01/03/2026, par toi')
+    expect(texte(retirees)).toContain('Retirée le 01/03/2026, par vous')
     expect(within(retirees).queryByRole('button', { name: /Retirer|Nouvelle version/ })).toBeNull()
   })
 
@@ -521,7 +521,7 @@ describe('RevisionTab, dossier permanent — consigner une entrée', () => {
     }])
     expect(faux.lectures.dossier_permanent).toBe((lecturesAvant ?? 0) + 1)
     expect(screen.queryByRole('complementary', { name: 'Panneau contextuel' })?.textContent ?? '').not.toContain('Consigner l’entrée')
-    expect(texte(ligneDe('Lettre de mission 2026'))).toContain('consignée le 15/03/2026, par toi')
+    expect(texte(ligneDe('Lettre de mission 2026'))).toContain('consignée le 15/03/2026, par vous')
     // Elle vaut 2026 : l'information sur 2025 la dit hors de l'exercice regardé.
     expect(texte(ligneDe('Lettre de mission 2026'))).toContain('ne couvre pas 2025')
   })
@@ -545,7 +545,7 @@ describe('RevisionTab, dossier permanent — consigner une entrée', () => {
     expect(texte(ligneDe('Statuts de la société'))).toContain('Document cité : statuts-fictifs.pdf empreinte intacte')
   })
 
-  it('cite une pièce du dossier, et retire la citation avant d’enregistrer', async () => {
+  it('cite une pièce du dossier, et retirez la citation avant d’enregistrer', async () => {
     dossier2025([])
     rendre()
     await attendreLaSection()
@@ -780,7 +780,7 @@ describe('RevisionTab, dossier permanent — retirer', () => {
     expect(within(section()).getByRole('button', { name: 'Retirer Description' })).toBeDefined()
   })
 
-  it('retire la version COURANTE d’une entrée de plusieurs versions, pas sa première', async () => {
+  it('retirez la version COURANTE d’une entrée de plusieurs versions, pas sa première', async () => {
     dossier2025([
       entree({ id: idDEntree(1), nature: 'bail', titre: 'Bail v1', cree_le: '2026-01-05T10:00:00+00:00' }),
       entree({ id: idDEntree(2), nature: 'bail', titre: 'Bail v2', remplace_id: idDEntree(1), cree_le: '2026-02-05T10:00:00+00:00' }),
@@ -936,7 +936,7 @@ describe('RevisionTab, dossier permanent — sans exercice choisi', () => {
     async (_nom, annee) => {
       dossier2025([entree({ id: idDEntree(1), nature: 'bail', titre: 'Bail commercial', piece_id: PIECE_BAIL, empreinte: HASH_DE_LA_CITATION })])
       rendre({ annee })
-      expect(await screen.findByText(/choisis-en un en tête du dossier/)).toBeDefined()
+      expect(await screen.findByText(/choisissez-en un en tête du dossier/)).toBeDefined()
       expect(screen.getByText(/Le dossier permanent, lui, ne dépend pas de l’exercice/)).toBeDefined()
       // Rien de la partie annuelle.
       expect(screen.queryByRole('region', { name: 'Cycle Ensemble' })).toBeNull()
@@ -988,7 +988,7 @@ describe('RevisionTab, dossier permanent — sans exercice choisi', () => {
     expect(await screen.findByText(/Aucun exercice n’est encore à réviser/)).toBeDefined()
     expect(screen.getByText(/la révision des soldes attendra la première pièce datée ou le premier mouvement\s+daté du dossier/)).toBeDefined()
     expect(screen.getByText(/Le dossier permanent, lui, se consigne dès maintenant, ci-dessous/)).toBeDefined()
-    expect(screen.queryByText(/choisis-en un en tête du dossier/)).toBeNull()
+    expect(screen.queryByText(/choisissez-en un en tête du dossier/)).toBeNull()
     await attendreLaSection()
     expect(within(section()).getByText('Aucune entrée n’est consignée au dossier permanent.')).toBeDefined()
     await ouvrirLaConsignation()
@@ -1001,7 +1001,7 @@ describe('RevisionTab, dossier permanent — sans exercice choisi', () => {
   it('un exercice déjà validé est une année à choisir, même sur un dossier sans pièce : l’ancien message demeure', async () => {
     dossierNeuf()
     rendre({ annee: 'toutes', exercices: [exerciceValide(2024)] })
-    expect(await screen.findByText(/choisis-en un en tête du dossier/)).toBeDefined()
+    expect(await screen.findByText(/choisissez-en un en tête du dossier/)).toBeDefined()
     expect(screen.queryByText(/Aucun exercice n’est encore à réviser/)).toBeNull()
   })
 
@@ -1009,7 +1009,7 @@ describe('RevisionTab, dossier permanent — sans exercice choisi', () => {
     dossierNeuf()
     faux.tables.lignes_bancaires = [{ id: 'l1', dossier_id: DOSSIER, date: '2025-02-03', libelle: 'MOUVEMENT FICTIF', montant: -10 }]
     rendre({ annee: 'toutes', exercices: [] })
-    expect(await screen.findByText(/choisis-en un en tête du dossier/)).toBeDefined()
+    expect(await screen.findByText(/choisissez-en un en tête du dossier/)).toBeDefined()
   })
 
   it('rien n’est dit ni offert avant le retour des lectures, exercice choisi ou non', async () => {
@@ -1019,7 +1019,7 @@ describe('RevisionTab, dossier permanent — sans exercice choisi', () => {
     rendre({ annee: 'toutes', exercices: [] })
     expect(screen.getByText('Chargement…')).toBeDefined()
     expect(screen.queryByRole('region', { name: 'Dossier permanent' })).toBeNull()
-    expect(screen.queryByText(/Aucun exercice n’est encore à réviser|choisis-en un/)).toBeNull()
+    expect(screen.queryByText(/Aucun exercice n’est encore à réviser|choisissez-en un/)).toBeNull()
     expect(screen.queryByRole('button', { name: /Consigner une entrée/ })).toBeNull()
     await act(async () => { liberer() })
     await attendreLaSection()
@@ -1090,7 +1090,7 @@ describe('RevisionTab, dossier permanent — sans exercice choisi', () => {
       await attendreLaSection()
       expect(within(section()).getByText(/Les entrées du dossier permanent n'ont pas pu être lues en entier/)).toBeDefined()
       expect(within(section()).queryByRole('button')).toBeNull()
-      expect(screen.getByText(/choisis-en un en tête du dossier/)).toBeDefined()
+      expect(screen.getByText(/choisissez-en un en tête du dossier/)).toBeDefined()
     })
   })
 

@@ -74,7 +74,7 @@ describe('le drapeau et les fichiers de la migration', () => {
     expect(texte).not.toMatch(/\bdelete\s+from\b|\bdrop\b|\btruncate\b/i)
   })
 
-  it('le retour exige les quatre corps de la migration, à l’empreinte, et retire la fonction sous sa signature à quatre paramètres', () => {
+  it('le retour exige les quatre corps de la migration, à l’empreinte, et retirez la fonction sous sa signature à quatre paramètres', () => {
     const corps = [...texte.matchAll(/create\s+function\s+public\.(\w+)\([^)]*\)[\s\S]*?\bas\s+\$\$([\s\S]*?)\$\$;/gi)]
     expect(corps.map((m) => m[1]).sort()).toEqual([
       'garder_hausse_vue_avec_le_client', 'garder_seuil_du_chiffre_d_affaires', 'marquer_hausse_vue_avec_le_client',
@@ -617,7 +617,7 @@ describe('les mots, neutres : le constat, les chiffres comparés, les seuils', (
     expect(confirmationDeLaMarque({ annee: 2026, trimestre: 3 })).toContain('l’alerte du 3e trimestre 2026 (juillet à septembre)')
     expect(confirmationDeLaMarque({ annee: 2026, trimestre: 3 })).toContain('ne se retire pas')
     const v: HausseVue = { dossier_id: 'd1', annee: 2026, trimestre: 3, vue_par: 'abcdef12-0000-4000-8000-000000000001', vue_le: '2026-11-16T09:00:00Z' }
-    expect(phraseDeLaMarque(v, 'abcdef12-0000-4000-8000-000000000001', new Map())).toBe('3e trimestre 2026 (juillet à septembre) : vue avec le client le 16/11/2026, par toi.')
+    expect(phraseDeLaMarque(v, 'abcdef12-0000-4000-8000-000000000001', new Map())).toBe('3e trimestre 2026 (juillet à septembre) : vue avec le client le 16/11/2026, par vous.')
     // CA2Q1-Q1 (A) : la règle des seuils — l'adresse que la session lit dans l'équipe, sinon « le cabinet », jamais un identifiant.
     expect(phraseDeLaMarque(v, null, new Map([[v.vue_par, 'membre@cabinet.example']])))
       .toBe('3e trimestre 2026 (juillet à septembre) : vue avec le client le 16/11/2026, par membre@cabinet.example.')
@@ -640,9 +640,9 @@ describe('les mots, neutres : le constat, les chiffres comparés, les seuils', (
     const ligneLue: SeuilDuDossier = { dossier_id: 'd1', seuil_de_hausse: 20, seuil_de_baisse: null, regle_par: 'u-chef', regle_le: '2026-11-16T09:00:00Z' }
     expect(phraseDesSeuilsDuDossier(null, 'u-chef')).toBe(SEUILS_VIDES)
     expect(phraseDesSeuilsDuDossier(ligneLue, 'u-chef'))
-      .toBe(`Seuil de hausse : 20${NB}% ; seuil de baisse : aucun. Dernier réglage le 16/11/2026, par toi.`)
+      .toBe(`Seuil de hausse : 20${NB}% ; seuil de baisse : aucun. Dernier réglage le 16/11/2026, par vous.`)
     expect(phraseDesSeuilsDuDossier({ ...ligneLue, seuil_de_hausse: null }, 'u-chef'))
-      .toBe(`${SEUILS_VIDES} Dernier réglage le 16/11/2026, par toi.`)
+      .toBe(`${SEUILS_VIDES} Dernier réglage le 16/11/2026, par vous.`)
     expect(phraseDuReglage('baisse', 15)).toBe(`Seuil de baisse enregistré : 15${NB}% ✓`)
     expect(phraseDuReglage('hausse', null)).toBe('Seuil de hausse retiré : l’alerte de hausse ne se calcule plus ✓')
   })

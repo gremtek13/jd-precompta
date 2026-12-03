@@ -157,10 +157,10 @@ export async function importerLeLot(dossierId: string, pret: LotPret, fichiers: 
     const lot = lotId ? { id: lotId, format: pret.format } : { format: pret.format }
     const { data, error } = await supabase.rpc('importer_factures', { p_dossier_id: dossierId, p_lot: lot, p_factures: factures })
     if (error) return echec(messageErreur(error, 'L’import a été refusé : rien n’a été importé.'))
-    if (typeof data !== 'string') return echec('La base n’a pas rendu l’import : relis la liste avant de recommencer.')
+    if (typeof data !== 'string') return echec('La base n’a pas rendu l’import : relisez la liste avant de recommencer.')
     return { ok: true, message: `${factures.length} document${factures.length > 1 ? 's' : ''} repris de l’ancien logiciel.` }
   } catch (e) {
-    return echec(messageErreur(e, 'L’import a été interrompu : relis la liste avant de recommencer.'))
+    return echec(messageErreur(e, 'L’import a été interrompu : relisez la liste avant de recommencer.'))
   }
 }
 
@@ -174,13 +174,13 @@ export async function retirerLImport(dossierId: string, lot: LotLu, originauxPre
   try {
     const { data, error } = await supabase.rpc('retirer_import', { p_dossier_id: dossierId, p_import_id: lot.id })
     if (error) return { ok: false, erreur: messageErreur(error, 'Le retrait de l’import a été refusé.') }
-    if (typeof data !== 'number') return { ok: false, erreur: 'La base n’a pas rendu le retrait : relis la liste.' }
+    if (typeof data !== 'number') return { ok: false, erreur: 'La base n’a pas rendu le retrait : relisez la liste.' }
     const originaux = sortDesOriginaux(lot, originauxPrevus, chefDuCabinet)
     await retirerFichiers('ventes', originaux.retirer, 'retrait d’un import de factures', dossierId)
     const fait = `Import retiré : ${data} document${data > 1 ? 's' : ''} quitte${data > 1 ? 'nt' : ''} le dossier.`
     return { ok: true, message: originaux.phrase ? `${fait} ${originaux.phrase}` : fait }
   } catch (e) {
-    return { ok: false, erreur: messageErreur(e, 'Le retrait de l’import a été interrompu : relis la liste.') }
+    return { ok: false, erreur: messageErreur(e, 'Le retrait de l’import a été interrompu : relisez la liste.') }
   }
 }
 
@@ -188,7 +188,7 @@ export async function fixerLaDateDeReprise(dossierId: string, jour: string): Pro
   try {
     const { data, error } = await supabase.rpc('fixer_reprise_des_factures', { p_dossier_id: dossierId, p_reprise_le: jour })
     if (error) return { ok: false, erreur: messageErreur(error, 'La date de reprise a été refusée.') }
-    if (data !== jour) return { ok: false, erreur: 'La base n’a pas rendu la date de reprise : relis l’état du dossier.' }
+    if (data !== jour) return { ok: false, erreur: 'La base n’a pas rendu la date de reprise : relisez l’état du dossier.' }
     return { ok: true, message: 'Date de reprise posée.' }
   } catch (e) {
     return { ok: false, erreur: messageErreur(e, 'La date de reprise n’a pas pu être posée.') }

@@ -141,7 +141,7 @@ describe('ce que les écrans disent', () => {
   it('la phrase nomme l’autre pièce, son fournisseur, sa date et son montant, et le geste', () => {
     const phrase = phraseDuDoublon([piece({ id: 'b', nom_fichier: 'IMG_3001.jpg' })], false).replace(/\s/g, ' ')
     expect(phrase).toMatch(/^Doublon probable de « IMG_3001\.jpg » \(MEDICAL PLUS, 14\/03\/2025, 86,40 €\)/)
-    expect(phrase).toContain('supprime la pièce en trop')
+    expect(phrase).toContain('supprimez la pièce en trop')
     expect(phraseDuDoublon([piece({ id: 'b', tiers: null })], false)).toContain('fournisseur non lu')
   })
 

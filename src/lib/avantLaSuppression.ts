@@ -19,7 +19,7 @@ import { phraseDeLaDerniereSauvegarde, type DerniereSauvegarde } from './sauvega
 // dernière sauvegarde de son appelant.
 
 /** Le renvoi, avant le clic. */
-export const RENVOI_AVANT_LA_SUPPRESSION = 'Avant de supprimer ce dossier, mets-le à l’abri par deux gestes, dont aucun ne suffit '
+export const RENVOI_AVANT_LA_SUPPRESSION = 'Avant de supprimer ce dossier, mettez-le à l’abri par deux gestes, dont aucun ne suffit '
   + 'seul : la sauvegarde des données (la carte « Sauvegarde des données » ci-dessus : ses lignes et le logo de ses factures) et la '
   + 'copie des fichiers attestée (sur le tableau de bord : chaque pièce, chaque document, relus à leur empreinte, son manifeste '
   + 'rechargé). Un pack ne porte que les pièces validées et datées : il ne remplace ni l’une ni l’autre — celui d’une période se '

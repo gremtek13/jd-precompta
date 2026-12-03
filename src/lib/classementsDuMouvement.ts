@@ -15,7 +15,7 @@ import type { LigneBancaire } from './types'
 export function refusEcritSurUnCompteDeBilan(ligne: Pick<LigneBancaire, 'compte_bilan'>): string | null {
   if (!ligne.compte_bilan) return null
   const libelle = libelleCompteTenu(ligne.compte_bilan) ?? libelleDuPlanComptable(ligne.compte_bilan)
-  return `Ce mouvement est écrit sur le compte ${ligne.compte_bilan}${libelle ? ` (${libelle})` : ''} : annule d’abord ce classement.`
+  return `Ce mouvement est écrit sur le compte ${ligne.compte_bilan}${libelle ? ` (${libelle})` : ''} : annulez d’abord ce classement.`
 }
 
 // Un mouvement rapproché d'une déclaration de TVA : un prélèvement qui la paie, ou le virement du Trésor qui rembourse
@@ -24,6 +24,6 @@ export function refusEcritSurUnCompteDeBilan(ligne: Pick<LigneBancaire, 'compte_
 export function refusPaieUneDeclarationTva(ligne: Pick<LigneBancaire, 'declaration_tva_id' | 'montant'>): string | null {
   if (!ligne.declaration_tva_id) return null
   return ligne.montant > 0
-    ? 'Ce mouvement est le remboursement d’un crédit de TVA : annule d’abord ce rapprochement.'
-    : 'Ce mouvement paie une déclaration de TVA : annule d’abord ce rapprochement.'
+    ? 'Ce mouvement est le remboursement d’un crédit de TVA : annulez d’abord ce rapprochement.'
+    : 'Ce mouvement paie une déclaration de TVA : annulez d’abord ce rapprochement.'
 }

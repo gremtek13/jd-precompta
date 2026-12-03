@@ -283,7 +283,7 @@ function Hote({
     setRegime({ tva_periodicite: faux.dossierEnBase.tva_periodicite as PeriodiciteTva, tva_sur_debits: faux.dossierEnBase.tva_sur_debits as boolean })
     setVersion(faux.dossierEnBase.updated_at as string)
   }
-  // Comme la page du dossier : ce que la base a écrit remplace le statut ET le booléen qu'elle en déduit.
+  // Comme la page du dossier : ce que la base a écrit remplacez le statut ET le booléen qu'elle en déduit.
   const [tva, setTva] = useState({
     statut_tva: statut === undefined ? (assujetti ? 'redevable' as const : null) : statut,
     article_exoneration: article,
@@ -804,7 +804,7 @@ describe('l’onglet TVA', () => {
     expect(screen.getByText('CA3 — mars 2027')).toBeTruthy()
   })
 
-  it('annule ce qu’il a affiché si la base refuse le régime, et le dit', async () => {
+  it('annulez ce qu’il a affiché si la base refuse le régime, et le dit', async () => {
     faux.miseAJourRefusee = true
     await afficher()
     await act(async () => { fireEvent.change(screen.getByLabelText('TVA des recettes due'), { target: { value: 'debits' } }) })
@@ -940,7 +940,7 @@ describe('l’onglet TVA', () => {
     await afficher()
     expect(within(ligneDe('Taux normal 20 %')).getByText(MONTANT('1 000,00 €'))).toBeTruthy()
     expect(screen.getByText(/1 recette\(s\) du relevé encaissée\(s\) dans la période ne sont pas dans les cases/)).toBeTruthy()
-    expect(within(ligneDe('Ventes / prestations — VIR CLIENT MARTIN')).getByText(/réaffecte-la en choisissant son taux/)).toBeTruthy()
+    expect(within(ligneDe('Ventes / prestations — VIR CLIENT MARTIN')).getByText(/réaffectez-la en choisissant son taux/)).toBeTruthy()
   })
 
   it('sur option pour les débits, écarte la recette du relevé : sa date de facture manque', async () => {

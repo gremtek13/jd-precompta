@@ -228,7 +228,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
       const maintenant = fecDesProfils()
       if (maintenant === null || maintenant.contenu !== instantane.contenu) {
         if (maintenant !== null) setInstantane(maintenant)
-        setErreur('Les écritures ont changé depuis l’aperçu : relis-le, puis relance l’export.')
+        setErreur('Les écritures ont changé depuis l’aperçu : relisez-le, puis relancez l’export.')
         return
       }
       if (!avecJustificatifs) {
@@ -330,7 +330,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
               <p className="muted">La longueur des comptes est celle du dossier chez l’expert-comptable : le nombre de chiffres des comptes de son FEC.</p>
             </>
           ) : (
-            <p className="muted">Huit caractères sont proposés, comme le FEC qu’ACD produit pour un BNC : règle-les sur ceux du dossier chez l’expert-comptable.</p>
+            <p className="muted">Huit caractères sont proposés, comme le FEC qu’ACD produit pour un BNC : réglez-les sur ceux du dossier chez l’expert-comptable.</p>
           )}
 
           <fieldset>
@@ -402,7 +402,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
           </label>
 
           <p role="note">Un fichier importé deux fois double les écritures dans le logiciel : il ne détecte pas les doublons.</p>
-          <p role="note">Les à-nouveaux du fichier peuvent doubler ceux que le logiciel tient déjà : coche « Sans le journal des à-nouveaux » s’il les a.</p>
+          <p role="note">Les à-nouveaux du fichier peuvent doubler ceux que le logiciel tient déjà : cochez « Sans le journal des à-nouveaux » s’il les a.</p>
 
           {!misEnForme.ok ? (
             <div role="alert">
@@ -516,7 +516,7 @@ function ExportVersQuadra({ dossierId, nomDuFec, instantane, fec, pieces, choixD
       // Les écritures ont-elles bougé depuis l'aperçu ? Le fichier ne part que tel que l'écran l'a montré.
       const maintenant = fec()
       if (maintenant === null || maintenant.contenu !== instantane.contenu) {
-        setErreur('Les écritures ont changé depuis l’aperçu : referme puis rouvre l’export, et relance-le.')
+        setErreur('Les écritures ont changé depuis l’aperçu : refermez puis rouvrez l’export, et relancez-le.')
         return
       }
       if (!avecJustificatifs) {
@@ -733,7 +733,7 @@ function ExportVersTra({ dossierId, nomDuFec, instantane, fec, pieces, choixDuLo
       // Les écritures ont-elles bougé depuis l'aperçu ? Le fichier ne part que tel que l'écran l'a montré.
       const maintenant = fec()
       if (maintenant === null || maintenant.contenu !== instantane.contenu) {
-        setErreur('Les écritures ont changé depuis l’aperçu : referme puis rouvre l’export, et relance-le.')
+        setErreur('Les écritures ont changé depuis l’aperçu : refermez puis rouvrez l’export, et relancez-le.')
         return
       }
       if (!avecJustificatifs) {

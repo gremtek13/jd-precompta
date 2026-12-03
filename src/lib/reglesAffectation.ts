@@ -95,9 +95,9 @@ export function motDistinctif(mot: string): boolean {
  */
 export function refusMotif(motif: string): string | null {
   const normalise = normaliserPourRegle(motif)
-  if (!normalise) return 'Indique un mot du libellé qui désigne ce tiers.'
+  if (!normalise) return 'Indiquez un mot du libellé qui désigne ce tiers.'
   if (!normalise.split(' ').some(motDistinctif)) {
-    return 'Ce motif ne contient que des mots communs aux relevés (« prlv », « sepa », « vir »…), trop courts, ou moins de cinq chiffres : il désignerait un type d’opération, pas un tiers. Garde un mot qui nomme le tiers, ou le début d’une référence.'
+    return 'Ce motif ne contient que des mots communs aux relevés (« prlv », « sepa », « vir »…), trop courts, ou moins de cinq chiffres : il désignerait un type d’opération, pas un tiers. Gardez un mot qui nomme le tiers, ou le début d’une référence.'
   }
   return null
 }
@@ -369,7 +369,7 @@ export function planAffectationParRegles(
 // Le refus qu'on dirait de l'affectation à l'unité (« choisis-le ») ne se suit pas depuis la carte du lot :
 // on n'y choisit rien. Il dit donc où le taux se choisit.
 export const REFUS_REGLE_SANS_TAUX =
-  'Sur un dossier assujetti à la TVA, une recette porte son taux, et cette règle n’en dit pas : affecte ce mouvement depuis sa fiche en choisissant le taux, et retiens la règle de nouveau.'
+  'Sur un dossier assujetti à la TVA, une recette porte son taux, et cette règle n’en dit pas : affectez ce mouvement depuis sa fiche en choisissant le taux, et retenez la règle de nouveau.'
 
 export interface TotalCategorie {
   categorie: Categorie

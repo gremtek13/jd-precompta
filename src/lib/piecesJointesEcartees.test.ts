@@ -72,9 +72,9 @@ describe('pourquoi, quand, combien — sans nom', () => {
   it('combien, et ce que le cabinet peut faire : les formats, la borne, l’adresse de collecte ou « Mes pièces »', () => {
     expect(titreDuSignalement(1)).toBe('1 pièce jointe reçue par e-mail n’a pas été déposée')
     expect(titreDuSignalement(3)).toBe('3 pièces jointes reçues par e-mail n’ont pas été déposées')
-    expect(ceQueLeCabinetPeutFaire([ecart()])).toBe('Le client croit l’avoir envoyée : demande-lui de la renvoyer en PDF, JPEG, PNG ou CSV, et sous 20\u00a0Mo — à l’adresse de collecte du dossier ou dans « Mes pièces ».')
+    expect(ceQueLeCabinetPeutFaire([ecart()])).toBe('Le client croit l’avoir envoyée : demandez-lui de la renvoyer en PDF, JPEG, PNG ou CSV, et sous 20\u00a0Mo — à l’adresse de collecte du dossier ou dans « Mes pièces ».')
     expect(ceQueLeCabinetPeutFaire([ecart(), ecart({ raison: 'taille', octets: TAILLE_MAX_PIECE + 1 })]))
-      .toMatch(/^Le client croit les avoir envoyées : demande-lui de les renvoyer en PDF, JPEG, PNG ou CSV, et sous 20\u00a0Mo chacune/)
+      .toMatch(/^Le client croit les avoir envoyées : demandez-lui de les renvoyer en PDF, JPEG, PNG ou CSV, et sous 20\u00a0Mo chacune/)
     expect(libelleDuGeste(1)).toBe('Marquer comme vue')
     expect(libelleDuGeste(2)).toBe('Marquer comme vues')
     expect(CE_QUE_FAIT_LA_MARQUE).toMatch(/pour personne du cabinet/)
@@ -124,14 +124,14 @@ describe('le dépôt qui a échoué (ligne 22.8) : pas du fait du client, son po
     const ou = 'à l’adresse de collecte du dossier ou dans « Mes pièces »'
     const depot = (o: Partial<PieceJointeEcartee> = {}) => ecart({ raison: 'depot', octets: null, ...o })
     expect(ceQueLeCabinetPeutFaire([depot()])).toBe(
-      `Le client croit l’avoir envoyée, et ce n’est pas de son fait si elle n’est pas arrivée : demande-lui de la renvoyer telle quelle — ${ou}.`)
+      `Le client croit l’avoir envoyée, et ce n’est pas de son fait si elle n’est pas arrivée : demandez-lui de la renvoyer telle quelle — ${ou}.`)
     expect(ceQueLeCabinetPeutFaire([depot(), depot({ octets: 4120 })])).toBe(
-      `Le client croit les avoir envoyées, et ce n’est pas de son fait si elles ne sont pas arrivées : demande-lui de les renvoyer telles quelles — ${ou}.`)
+      `Le client croit les avoir envoyées, et ce n’est pas de son fait si elles ne sont pas arrivées : demandez-lui de les renvoyer telles quelles — ${ou}.`)
     expect(ceQueLeCabinetPeutFaire([ecart(), depot()])).toBe(
-      `Le client croit les avoir envoyées : demande-lui de renvoyer celle refusée à son format ou à son poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo, `
+      `Le client croit les avoir envoyées : demandez-lui de renvoyer celle refusée à son format ou à son poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo, `
       + `et telle quelle celle dont le dépôt a échoué (ce n’est pas de son fait) — ${ou}.`)
     expect(ceQueLeCabinetPeutFaire([ecart(), ecart({ raison: 'taille', octets: TAILLE_MAX_PIECE + 1 }), depot(), depot({ octets: 12 })])).toBe(
-      `Le client croit les avoir envoyées : demande-lui de renvoyer celles refusées à leur format ou à leur poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo chacune, `
+      `Le client croit les avoir envoyées : demandez-lui de renvoyer celles refusées à leur format ou à leur poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo chacune, `
       + `et telles quelles celles dont le dépôt a échoué (ce n’est pas de son fait) — ${ou}.`)
   })
 
@@ -161,26 +161,26 @@ describe('la pièce jointe arrivée vide (ligne 22.91) : son poids de zéro, et 
 
   it('seule : vérifier son fichier, puis la renvoyer — jamais « telle quelle », ni les formats ni la borne', () => {
     const une = ceQueLeCabinetPeutFaire([vide()])
-    expect(une).toBe(`Le client croit l’avoir envoyée, mais elle est arrivée vide : demande-lui de vérifier son fichier (qu’il s’ouvre et ne soit pas vide), puis de la renvoyer — ${ou}.`)
+    expect(une).toBe(`Le client croit l’avoir envoyée, mais elle est arrivée vide : demandez-lui de vérifier son fichier (qu’il s’ouvre et ne soit pas vide), puis de la renvoyer — ${ou}.`)
     const deux = ceQueLeCabinetPeutFaire([vide(), vide({ id: 'x2' })])
-    expect(deux).toBe(`Le client croit les avoir envoyées, mais elles sont arrivées vides : demande-lui de vérifier ses fichiers (qu’ils s’ouvrent et ne soient pas vides), puis de les renvoyer — ${ou}.`)
+    expect(deux).toBe(`Le client croit les avoir envoyées, mais elles sont arrivées vides : demandez-lui de vérifier ses fichiers (qu’ils s’ouvrent et ne soient pas vides), puis de les renvoyer — ${ou}.`)
     for (const c of [une, deux]) expect(c).not.toMatch(/telles? quelles?|PDF|Mo|de son fait/)
   })
 
   it('mêlée aux autres raisons : chacune sa consigne, celles à renvoyer d’abord, puis celles à vérifier', () => {
     expect(ceQueLeCabinetPeutFaire([ecart(), vide()])).toBe(
-      `Le client croit les avoir envoyées : demande-lui de renvoyer celle refusée à son format ou à son poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo, `
+      `Le client croit les avoir envoyées : demandez-lui de renvoyer celle refusée à son format ou à son poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo, `
       + `et de vérifier le fichier de celle arrivée vide (qu’il s’ouvre et ne soit pas vide) avant de la renvoyer — ${ou}.`)
     expect(ceQueLeCabinetPeutFaire([depot(), vide(), vide({ id: 'x2' })])).toBe(
-      'Le client croit les avoir envoyées : demande-lui de renvoyer telle quelle celle dont le dépôt a échoué (ce n’est pas de son fait), '
+      'Le client croit les avoir envoyées : demandez-lui de renvoyer telle quelle celle dont le dépôt a échoué (ce n’est pas de son fait), '
       + `et de vérifier les fichiers de celles arrivées vides (qu’ils s’ouvrent et ne soient pas vides) avant de les renvoyer — ${ou}.`)
     expect(ceQueLeCabinetPeutFaire([ecart(), ecart({ raison: 'taille', octets: TAILLE_MAX_PIECE + 1 }), depot(), vide()])).toBe(
-      `Le client croit les avoir envoyées : demande-lui de renvoyer celles refusées à leur format ou à leur poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo chacune, `
+      `Le client croit les avoir envoyées : demandez-lui de renvoyer celles refusées à leur format ou à leur poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo chacune, `
       + 'et telle quelle celle dont le dépôt a échoué (ce n’est pas de son fait), '
       + `et de vérifier le fichier de celle arrivée vide (qu’il s’ouvre et ne soit pas vide) avant de la renvoyer — ${ou}.`)
     // Sans pièce jointe vide, la phrase d'avant, au caractère près.
     expect(ceQueLeCabinetPeutFaire([ecart(), depot()])).toBe(
-      `Le client croit les avoir envoyées : demande-lui de renvoyer celle refusée à son format ou à son poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo, `
+      `Le client croit les avoir envoyées : demandez-lui de renvoyer celle refusée à son format ou à son poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo, `
       + `et telle quelle celle dont le dépôt a échoué (ce n’est pas de son fait) — ${ou}.`)
   })
 

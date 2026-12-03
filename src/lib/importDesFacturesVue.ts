@@ -585,6 +585,6 @@ export function confirmationDuRetrait(lot: LotLu, originauxPrevus: boolean, chef
 }
 
 export const ORIGINAUX_PAS_ENCORE_GARDES = 'Les fichiers importés ne se gardent pas encore dans l’application (la policy du seau attend '
-  + 'sa migration) : seules leurs factures entrent. Garde les originaux de ton côté.'
+  + 'sa migration) : seules leurs factures entrent. Gardez les originaux de votre côté.'
 export const CSV_A_VENIR = 'Le CSV de l’ancien logiciel viendra ensuite (la forme de ses colonnes est à décider).'
 export const ENCAISSE_AU_PRORATA = 'L’encaissé avant la reprise se répartit entre les taux au prorata de leurs TTC.'

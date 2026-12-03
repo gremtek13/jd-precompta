@@ -223,7 +223,7 @@ describe('le paiement ajouté se juge sur la somme SIGNÉE de ses paiements, rap
 
   it('refuse le débit qui retournerait le sens de la somme — l’écran disait « reste 1 000 € », le moteur 400 € de plus', () => {
     const attendu = 'Ce mouvement ne peut pas régler la pièce « Assureur » : un mouvement de l’autre sens, rapproché d’elle, '
-      + 'l’emporte sur ses paiements, et celui-ci en retournerait le sens : retire d’abord ce mouvement de la pièce.'
+      + 'l’emporte sur ses paiements, et celui-ci en retournerait le sens : retirez d’abord ce mouvement de la pièce.'
     expect(refusSecondPaiement(mouvement({ montant: -1000 }), ACHAT, credit)).toBe(attendu)
     expect(refusSecondPaiement(mouvement({ montant: -1400 }), ACHAT, credit)).toBe(attendu)
     // Un débit qui ne fait que ramener la somme à zéro ne la retourne pas.
@@ -231,7 +231,7 @@ describe('le paiement ajouté se juge sur la somme SIGNÉE de ses paiements, rap
     expect(refusReglementGroupe(mouvement({ montant: -1100 }), [{ piece_id: 'ach', montant: -1000 }, { piece_id: 'p3', montant: -100 }],
       [ACHAT, piece({ id: 'p3', montant_ttc: 250 })], paiementsDesPieces([mouvement({ id: 'cr', montant: 200, statut: 'rapprochee', piece_id: 'ach' })], [], [], [])))
       .toBe('La part de la pièce « Assureur » ne peut pas la régler : un mouvement de l’autre sens, rapproché d’elle, '
-        + 'l’emporte sur ses paiements, et celui-ci en retournerait le sens : retire d’abord ce mouvement de la pièce.')
+        + 'l’emporte sur ses paiements, et celui-ci en retournerait le sens : retirez d’abord ce mouvement de la pièce.')
   })
 
   it('accepte la reprise d’un prélèvement rejeté : une somme nulle n’a pas de sens à retourner', () => {

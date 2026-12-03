@@ -268,7 +268,7 @@ describe('BilanTab', () => {
     societeFictive()
     rendre({ annee: 'toutes' })
     await act(async () => {})
-    expect(screen.getByText('Un bilan s’arrête à la clôture d’un exercice : choisis-en un en tête du dossier.')).toBeTruthy()
+    expect(screen.getByText('Un bilan s’arrête à la clôture d’un exercice : choisissez-en un en tête du dossier.')).toBeTruthy()
     expect(screen.queryByRole('table')).toBeNull()
   })
 

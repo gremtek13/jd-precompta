@@ -356,7 +356,7 @@ export async function generatePack(
   // plan gratuit) ne passait déjà pas : il est dit ici, en français, avant l'envoi.
   const zipPret = preparerContenu('packs', zipBlob, 'application/zip')
   const excelPret = preparerContenu('packs', excelBlob, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-  if ('refus' in zipPret) throw new Error(`Le pack n’est pas enregistré : ${zipPret.refus.message} — choisis une période plus courte.`)
+  if ('refus' in zipPret) throw new Error(`Le pack n’est pas enregistré : ${zipPret.refus.message} — choisissez une période plus courte.`)
   if ('refus' in excelPret) throw new Error(`Le pack n’est pas enregistré : son récapitulatif ne passe pas (${excelPret.refus.message}).`)
 
   const basePath = `${dossierId}/${periodeDebut}_${periodeFin}-${Date.now()}`

@@ -67,7 +67,7 @@ function definitionDAvantLesAutresImpots(): string {
 const sansApostrophes = (s: string) => s.replace(/''/g, "'").replace(/’/g, "'")
 
 describe('les comptes de l’écriture', () => {
-  // La base vérifie ces comptes EXACTEMENT : un compte renommé d'un seul côté ferait refuser chaque
+  // La base vérifiez ces comptes EXACTEMENT : un compte renommé d'un seul côté ferait refuser chaque
   // rapprochement, avec « L'écriture proposée ne correspond pas », sans que rien dise pourquoi. Depuis l'étape PC2
   // (ligne 43), elle les lit dans le plan du dossier par la CLÉ de leur rôle, dont le défaut est la constante d'ici.
   it('sont ceux que la fonction SQL exportée attend, dans le sens du mouvement', () => {
@@ -128,7 +128,7 @@ describe('refusRapprochementCotisation — dit avant d’écrire ce que la base 
     }
   })
 
-  it('un mouvement déjà rapproché d’une échéance n’est pas refusé : le nouveau rapprochement remplace l’ancien', () => {
+  it('un mouvement déjà rapproché d’une échéance n’est pas refusé : le nouveau rapprochement remplacez l’ancien', () => {
     expect(refusRapprochementCotisation(rapproche({ cotisation_id: 'autre' }), cotisation(), 'tresorerie')).toBeNull()
   })
 

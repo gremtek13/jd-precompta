@@ -81,7 +81,7 @@ export default function PaquetDArchiveBouton({ dossierId, dossierSiret, annee, f
       })
       if (!enregistre.ok) {
         setErreur(`Le paquet est téléchargé, mais la base ne l’a pas enregistré (${enregistre.message}) : la suppression du dossier `
-          + 'l’attendra. Relance le paquet.')
+          + 'l’attendra. Relancez le paquet.')
       }
     } catch (e) {
       // Une fabrication qui lève (le FEC, JSZip, le navigateur) se dit : sans ce `catch`, le clic n'aurait rien montré.

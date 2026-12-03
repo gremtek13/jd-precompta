@@ -493,8 +493,8 @@ export const SEUILS_VIDES = 'Aucun seuil : l’alerte ne se calcule pas pour ce 
 export const SEUIL_NON_ENREGISTRE = 'Le seuil n’a pas été enregistré.'
 export const MARQUE_NON_ENREGISTREE = 'La marque n’a pas été enregistrée.'
 export const ILLISIBLE_DANS_LA_VUE = 'L’alerte du chiffre d’affaires ne se calcule pas : les données du dossier n’ont pas pu être '
-  + 'lues en entier. Recharge la page.'
-export const REGLAGE_ILLISIBLE = 'Les seuils et les marques de l’alerte n’ont pas pu être lus. Recharge la page.'
+  + 'lues en entier. Rechargez la page.'
+export const REGLAGE_ILLISIBLE = 'Les seuils et les marques de l’alerte n’ont pas pu être lus. Rechargez la page.'
 
 /** Les refus des deux fonctions et des gardes de la migration, sous leurs mots (hausseDuChiffreDAffaires.test.ts les confronte
  *  au texte SQL). */
@@ -644,7 +644,7 @@ export function ceQueDitLaVue(l: LectureDeLaHausse): CeQueDitLaVue {
 
 /** La confirmation de la marque : elle NOMME le trimestre et ce qui s'écrit. */
 export function confirmationDeLaMarque(t: Trimestre): string {
-  return `Marquer l’alerte du ${libelleDuTrimestre(t)} comme vue avec le client ? La marque garde ton compte et la date `
+  return `Marquer l’alerte du ${libelleDuTrimestre(t)} comme vue avec le client ? La marque garde votre compte et la date `
     + 'd’aujourd’hui ; elle ne se retire pas. L’alerte de ce trimestre ne se dira plus.'
 }
 
@@ -700,7 +700,7 @@ export function auteursDesSeuils(ligne: SeuilDuDossier | null): string[] {
  * Accès, lib/ouverturesAttestees.ts) ; sinon « le cabinet » — un membre parti aussi. Aucun identifiant ne se montre.
  */
 export function quiARegle(auteur: string, utilisateur: string | null, equipe: ReadonlyMap<string, string>): string {
-  if (utilisateur !== null && auteur.toLowerCase() === utilisateur.toLowerCase()) return 'toi'
+  if (utilisateur !== null && auteur.toLowerCase() === utilisateur.toLowerCase()) return 'vous'
   return equipe.get(auteur) ?? 'le cabinet'
 }
 
@@ -815,4 +815,4 @@ export function phraseDesIllisibles(n: number): string {
 }
 
 export const SEUILS_ILLISIBLES = 'Les alertes du chiffre d’affaires ne se disent pas : les seuils des dossiers n’ont pas pu '
-  + 'être lus. Recharge la page.'
+  + 'être lus. Rechargez la page.'

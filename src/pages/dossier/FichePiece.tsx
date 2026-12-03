@@ -464,7 +464,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         source = data
         name = piece.nom_fichier
       } else {
-        throw new Error('Dépose un fichier avant de lancer l\'extraction.')
+        throw new Error('Déposez un fichier avant de lancer l\'extraction.')
       }
 
       const result = await extractPiece(source, name)
@@ -528,7 +528,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         else setExtractionError(BORDEREAU_DEJA_AU_DOSSIER)
         return
       }
-      setExtractionError(messageErreur(err, "L'extraction automatique a échoué — remplis le formulaire à la main."))
+      setExtractionError(messageErreur(err, "L'extraction automatique a échoué — remplissez le formulaire à la main."))
     } finally {
       extractionEnCours.current = false
       setExtracting(false)
@@ -582,7 +582,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       setConfiance(lue.confiance)
       setLectureDeLaFactureDite({
         genre: 'ok',
-        textes: ['La fiche est remplie depuis la facture électronique : vérifie-la, puis enregistre ou valide.', ...avertissements],
+        textes: ['La fiche est remplie depuis la facture électronique : vérifiez-la, puis enregistrez ou validez.', ...avertissements],
       })
     } catch (e) {
       setLectureDeLaFactureDite({ genre: 'erreur', textes: [messageErreur(e, 'La facture électronique n’a pas pu être lue.')] })
@@ -640,7 +640,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   async function reconvertir() {
     if (devise === DEVISE_PIVOT || montantDevise == null) return
     if (!datePiece) {
-      setConversionErreur('Renseigne la date de la pièce : le taux dépend du jour.')
+      setConversionErreur('Renseignez la date de la pièce : le taux dépend du jour.')
       return
     }
     setConversionEnCours(true)
@@ -1083,7 +1083,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
                 </button>
                 {confiance && (
                   <span className={`badge ${confiance === 'haute' ? 'badge-ok' : confiance === 'moyenne' ? 'badge-warning' : 'badge-neutral'}`}>
-                    Confiance {confiance} — vérifie les champs
+                    Confiance {confiance} — vérifiez les champs
                   </span>
                 )}
               </div>
@@ -1121,7 +1121,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
                 </button>
                 {confiance && (
                   <span className={`badge ${confiance === 'haute' ? 'badge-ok' : confiance === 'moyenne' ? 'badge-warning' : 'badge-neutral'}`}>
-                    Confiance {confiance} — vérifie les champs
+                    Confiance {confiance} — vérifiez les champs
                   </span>
                 )}
               </div>
@@ -1132,7 +1132,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
 
           {lignesBrutes && (
             <details className="field" style={{ marginTop: -8 }}>
-              <summary className="muted" style={{ cursor: 'pointer' }}>TVA introuvable — diagnostic (temporaire), clique pour copier</summary>
+              <summary className="muted" style={{ cursor: 'pointer' }}>TVA introuvable — diagnostic (temporaire), cliquez pour copier</summary>
               <pre style={{ fontSize: '0.75rem', background: 'var(--color-bg)', padding: 8, borderRadius: 8, overflowX: 'auto', userSelect: 'all' }}>
                 {lignesBrutes.join('\n')}
               </pre>
@@ -1147,7 +1147,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
                 <span
                   className="badge badge-warning"
                   style={{ alignSelf: 'flex-start' }}
-                  title="La première date du document, retenue faute d’un libellé qui la désigne : sur un avis d’échéance ou un contrat, c’est souvent une autre date. Compare-la au document."
+                  title="La première date du document, retenue faute d’un libellé qui la désigne : sur un avis d’échéance ou un contrat, c’est souvent une autre date. Comparez-la au document."
                 >
                   Date déduite, à vérifier
                 </span>

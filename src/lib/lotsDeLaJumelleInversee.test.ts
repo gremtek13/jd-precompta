@@ -159,7 +159,7 @@ describe('refusDeValiderEnLot et validationEnLot : ce que G3 refuserait, sous se
     expect(lot.aValider.map((p) => p.id)).toEqual(['achat', 'deja-validee'])
     expect(new Set(lot.ecartees.map((e) => e.raison))).toEqual(new Set([raisonNonLue('1 sur 3')]))
     expect(raisonNonLue('1 sur 3')).toBe('Les factures émises du dossier ne sont pas lues en entier (1 sur 3) : la validation '
-      + 'd’une pièce de vente ne se juge pas — recharge la page.')
+      + 'd’une pièce de vente ne se juge pas — rechargez la page.')
     expect(refusDeValiderEnLot(NON_MARQUEE, { etat: 'non_lue', motif: null }))
       .toBe('Les factures émises du dossier ne sont pas encore lues : la validation d’une pièce de vente attend leur lecture.')
   })

@@ -214,7 +214,7 @@ export const PHRASE_DESIGNATION_PAS_LUE =
 /** La phrase d'une désignation illisible, qui nomme son motif. */
 export function phraseDesignationIllisible(motif: string): string {
   return `La désignation du dossier du cabinet n’a pas pu être lue (${motif}) : on ne sait pas si ce dossier peut recevoir un `
-    + 'accès client, aucun ne se crée d’ici. Recharge la page.'
+    + 'accès client, aucun ne se crée d’ici. Rechargez la page.'
 }
 
 /**

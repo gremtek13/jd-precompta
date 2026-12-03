@@ -762,7 +762,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
               quoi={m.quoi}
               accord={m.accord}
               motif={m.motif}
-              consequence="La révision ne dit rien d’une lecture incomplète — ni l’état d’un solde ou d’un cycle, ni sa preuve —, et n’offre aucune décision, conclusion, note ni revue. Recharge la page."
+              consequence="La révision ne dit rien d’une lecture incomplète — ni l’état d’un solde ou d’un cycle, ni sa preuve —, et n’offre aucune décision, conclusion, note ni revue. Rechargez la page."
             />
           ))}
         </div>
@@ -783,7 +783,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
             quoi="Les écritures de l’expert-comptable"
             accord="lues"
             motif={lectureDesLibres.motif}
-            consequence="La révision ne dit rien d’une lecture incomplète — ni l’état d’un solde ou d’un cycle, ni sa preuve —, et n’offre aucune décision, conclusion, note ni revue. Recharge la page."
+            consequence="La révision ne dit rien d’une lecture incomplète — ni l’état d’un solde ou d’un cycle, ni sa preuve —, et n’offre aucune décision, conclusion, note ni revue. Rechargez la page."
           />
         </div>
         {sectionDuPermanent}
@@ -814,7 +814,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
             </>
           ) : (
             <>
-              <p style={{ margin: 0 }}>La révision porte sur les soldes d’un exercice au 31 décembre : choisis-en un en tête du dossier.</p>
+              <p style={{ margin: 0 }}>La révision porte sur les soldes d’un exercice au 31 décembre : choisissez-en un en tête du dossier.</p>
               <p className="muted" style={{ margin: '8px 0 0' }}>
                 Le dossier permanent, lui, ne dépend pas de l’exercice : il se consigne ci-dessous.
               </p>
@@ -981,7 +981,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
         motif={lecture.ventesIncompletes}
         consequence={
           'Les cycles Trésorerie et Recettes ne disent donc ni les mouvements réservés à des encaissements de factures, ni les '
-          + 'encaissements sans mouvement du relevé : leur silence ne prouve rien. Recharge la page.'
+          + 'encaissements sans mouvement du relevé : leur silence ne prouve rien. Rechargez la page.'
         }
       />
 
@@ -997,7 +997,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
         motif={lecture.checklist.entreesDeLaCaisseIncompletes}
         consequence={
           'Les cycles Trésorerie et Recettes ne disent donc ni une opération de caisse à reprendre, ni une caisse négative, ni une '
-          + 'recette en espèces à revoir, ni un versement d’espèces rangé en recette : leur silence ne prouve rien. Recharge la page.'
+          + 'recette en espèces à revoir, ni un versement d’espèces rangé en recette : leur silence ne prouve rien. Rechargez la page.'
         }
       />
 
@@ -1203,7 +1203,7 @@ function AvantDeValider({ annee, prealables, onNavigate, onChoisirExercice }: {
           quoi="Les entrées de la validation"
           accord="lues"
           motif={prealables.motif}
-          consequence="Ses préalables ne se disent pas sur une lecture incomplète : ni ce qui la retient, ni ce qui se lit avant. Recharge la page."
+          consequence="Ses préalables ne se disent pas sur une lecture incomplète : ni ce qui la retient, ni ce qui se lit avant. Rechargez la page."
         />
       ) : prealables.etat === 'valide' ? (
         <p style={{ marginBottom: 0 }}>{`L’exercice ${annee} est validé : plus rien ne le retient.`}</p>
@@ -1257,8 +1257,8 @@ function EnTete({ annee, revision, cycles, valideLe, precedentValide, verificati
       )}
       <p className="muted">
         Chaque solde de bilan se justifie par une pièce ou un document, s’accepte sur motif, ou se signale en anomalie.
-        L’application propose une preuve et dit ce qu’elle établit et ce qu’elle n’établit pas ; seul ton clic en fait une
-        décision — datée, à ton nom, qui ne s’efface pas : elle se remplace par une autre, et l’historique reste.
+        L’application propose une preuve et dit ce qu’elle établit et ce qu’elle n’établit pas ; seul votre clic en fait une
+        décision — datée, à votre nom, qui ne s’efface pas : elle se remplace par une autre, et l’historique reste.
       </p>
       <p className="muted">
         Chaque cycle se travaille sur son programme, se conclut — révisé, ou en anomalie —, garde son journal, et se revoit
@@ -1295,10 +1295,10 @@ function EnTete({ annee, revision, cycles, valideLe, precedentValide, verificati
       <details>
         <summary>Ce que la révision ne tranche pas</summary>
         <ul style={{ margin: '8px 0 0', paddingLeft: 20, display: 'grid', gap: 6 }}>
-          <li>La suffisance d’une preuve, le seuil de signification, l’explication d’un écart : ton jugement. L’application ne marque jamais un solde « justifié » d’elle-même, même quand sa preuve tombe juste au centime.</li>
+          <li>La suffisance d’une preuve, le seuil de signification, l’explication d’un écart : votre jugement. L’application ne marque jamais un solde « justifié » d’elle-même, même quand sa preuve tombe juste au centime.</li>
           <li>La révision n’empêche pas encore de valider l’exercice (question Q1 au cabinet).</li>
           <li>Tout membre du cabinet affecté au dossier décide d’un solde et prépare un cycle ; seul le chef du cabinet revoit un cycle, et il peut revoir ce qu’il a préparé — la trace le dit (Q2, hypothèse en base).</li>
-          <li>Le programme de chaque cycle est une proposition de l’application : le cocher, l’annoter, le compléter, et juger s’il suffit, c’est ton travail. Un travail non fait n’empêche pas de conclure.</li>
+          <li>Le programme de chaque cycle est une proposition de l’application : le cocher, l’annoter, le compléter, et juger s’il suffit, c’est votre travail. Un travail non fait n’empêche pas de conclure.</li>
           <li>La mission (Q5) n’est pas tranchée : la conclusion envisagée d’une attestation s’écrit dans la conclusion du cycle « Ensemble ». Le dossier de travail ne se fige pas encore (Q6, étape R9).</li>
           <li>Un solde s’accepte sans pièce, sur un motif obligatoire (Q3, hypothèse en base).</li>
           <li>Une pièce ou un document cité ne se supprime plus, sauf avec son dossier (Q8, hypothèse en base).</li>

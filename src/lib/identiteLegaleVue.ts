@@ -273,10 +273,10 @@ export function phraseIdentiteLegale(figees: boolean = MENTIONS_FIGEES_EXPORTEES
 }
 
 export const PHRASE_IDENTITE_LEGALE_NON_LUE =
-  'La dénomination imprimée, la ville du greffe, la forme juridique et le capital n’ont pas été lus avec ce dossier : ils ne sont pas offerts, car les écrire sans les connaître pourrait effacer ce que le dossier porte. Le SIRET et l’adresse s’enregistrent comme d’habitude ; recharge la page pour les retrouver.'
+  'La dénomination imprimée, la ville du greffe, la forme juridique et le capital n’ont pas été lus avec ce dossier : ils ne sont pas offerts, car les écrire sans les connaître pourrait effacer ce que le dossier porte. Le SIRET et l’adresse s’enregistrent comme d’habitude ; rechargez la page pour les retrouver.'
 
 export const IDENTITE_NON_ENREGISTREE =
-  'Rien n’a été enregistré : la base n’a modifié aucune ligne du dossier (ton accès ne le permet peut-être pas). Recharge la page, puis réessaie.'
+  'Rien n’a été enregistré : la base n’a modifié aucune ligne du dossier (votre accès ne le permet peut-être pas). Rechargez la page, puis réessayez.'
 
 /**
  * Le refus de la base dit sous les mots du module : une violation de contrainte (23514) qui nomme l'une des cinq de

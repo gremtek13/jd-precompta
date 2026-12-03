@@ -67,7 +67,7 @@ export default function ModeleDuCabinetDossierCarte({ dossierId, cabinetId, plan
         return
       }
       if (issue.lecture.plan === null) {
-        setErreur(`Le modèle a été appliqué, mais le plan n’a pas pu être relu (${issue.lecture.motif}) : recharge la page avant d’ouvrir le dossier.`)
+        setErreur(`Le modèle a été appliqué, mais le plan n’a pas pu être relu (${issue.lecture.motif}) : rechargez la page avant d’ouvrir le dossier.`)
         return
       }
       onPlanRelu(dossierId, issue.lecture)

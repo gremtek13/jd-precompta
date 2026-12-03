@@ -112,9 +112,9 @@ describe('FichePiece — « Lire la facture électronique » (B4R-Q1)', () => {
     act(() => { fireEvent.click(bouton); fireEvent.click(bouton) })
     expect(faux.lectures).toEqual(['d1 d1/1700000000000-facture-42.xml'])
     await act(async () => { ouvrir() })
-    expect(await screen.findByText('La fiche est remplie depuis la facture électronique : vérifie-la, puis enregistre ou valide.')).toBeTruthy()
+    expect(await screen.findByText('La fiche est remplie depuis la facture électronique : vérifiez-la, puis enregistrez ou validez.')).toBeTruthy()
     expect([champ('date'), champ('tiers'), champ('ht'), champ('tva'), champ('ttc')]).toEqual(['2026-09-15', 'Fournitures Martin', '100', '20', '120'])
-    expect(screen.getByText('Confiance haute — vérifie les champs')).toBeTruthy()
+    expect(screen.getByText('Confiance haute — vérifiez les champs')).toBeTruthy()
     expect(faux.ecritures).toEqual([])
   })
 

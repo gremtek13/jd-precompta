@@ -17,7 +17,7 @@ describe('refusDeSuppressionParLesEcrituresLibres', () => {
   it('nomme l’écriture qui cite par sa référence, sur quatre chiffres', () => {
     expect(refusDeSuppressionParLesEcrituresLibres('p-1', lues([{ exercice: 2026, numero: 3, piece_citee_id: 'p-1' }]))).toBe(
       'Cette pièce est citée par l’écriture libre EL2026-0003 : elle ne se supprime plus, sauf avec son dossier. '
-      + 'Pour la supprimer, retire d’abord la citation de l’écriture, dans l’onglet Écritures.',
+      + 'Pour la supprimer, retirez d’abord la citation de l’écriture, dans l’onglet Écritures.',
     )
   })
 
@@ -56,7 +56,7 @@ describe('refusDeSuppressionParLesEcrituresLibres', () => {
     expect(refusDeSuppressionParLesEcrituresLibres('p-1', deuxFigees)).toMatch(
       / Les écritures EL2024-0003 et EL2025-0001 sont d’exercices validés : leur citation ne se retire plus, et la pièce reste au dossier\.$/,
     )
-    expect(refusDeSuppressionParLesEcrituresLibres('p-1', deuxFigees)).not.toContain('retire d’abord')
+    expect(refusDeSuppressionParLesEcrituresLibres('p-1', deuxFigees)).not.toContain('retirez d’abord')
   })
 
   it('ne dit rien d’une pièce que rien ne cite, ni sur une lecture absente, partielle ou pas encore revenue', () => {
@@ -90,7 +90,7 @@ describe('refusDeSuppressionParUneEcritureLibre', () => {
   it('après le clic, sans savoir quelle écriture cite, le remède dit sa condition : un exercice qui n’est pas validé', () => {
     expect(SUPPRESSION_CITEE_PAR_UNE_ECRITURE_LIBRE).toBe(
       'Cette pièce est citée par une écriture libre du dossier : elle ne se supprime plus, sauf avec son dossier. '
-      + 'Pour la supprimer, retire d’abord la citation de l’écriture, dans l’onglet Écritures, si son exercice n’est pas validé ; '
+      + 'Pour la supprimer, retirez d’abord la citation de l’écriture, dans l’onglet Écritures, si son exercice n’est pas validé ; '
       + 'validé, la citation ne se retire plus.',
     )
   })

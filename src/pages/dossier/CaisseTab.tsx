@@ -269,7 +269,7 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
         quoi="La caisse du dossier"
         accord="lue"
         motif={lecture.etat === 'incomplete' ? lecture.motif : 'lecture incomplète'}
-        consequence="Aucun solde, aucune opération ni aucun total ne s’affichent, et rien ne s’écrit d’ici : recharge la page."
+        consequence="Aucun solde, aucune opération ni aucun total ne s’affichent, et rien ne s’écrit d’ici : rechargez la page."
       />
     )
   }
@@ -325,7 +325,7 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
     <div ref={conteneurDuFocus}>
       <p className="muted" style={{ marginTop: -8, marginBottom: 20 }}>
         La caisse du dossier : les recettes en espèces du praticien qui n’ont pas de facture dans l’application, ses apports
-        et ses prélèvements — saisis depuis son brouillard de caisse, le détail restant chez lui. Aucun nom ici : un total par
+        et ses prélèvements — saisissez depuis son brouillard de caisse, le détail restant chez lui. Aucun nom ici : un total par
         jour et par nature. Un versement d’espèces en banque se classe depuis la fiche du crédit, dans l’onglet Banque.{' '}
         <button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate('banque')}>Ouvrir Banque</button>
       </p>
@@ -564,7 +564,7 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
                           <div>
                             {libelleDeLaLigne(l, donnees.categories)}
                             {origine && <> <span className="badge badge-neutral">{origine}</span></>}
-                            {o !== null && o.remplace_id != null && <> <span className="badge badge-neutral">Remplace une version retirée</span></>}
+                            {o !== null && o.remplace_id != null && <> <span className="badge badge-neutral">Remplacez une version retirée</span></>}
                             {l.nature === 'encaissement' && <> <span className="badge badge-neutral">Comptée par la facture</span></>}
                             {o !== null && o.genre === 'paiement' && <> <span className="badge badge-neutral">{motsDuRemedeSelon(CORRECTION_DU_PAIEMENT_EXPORTEE).pastille}</span></>}
                           </div>

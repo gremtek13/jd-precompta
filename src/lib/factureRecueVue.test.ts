@@ -59,7 +59,7 @@ describe('ce que la lecture remplit', () => {
       .toEqual([null, null, 'basse'])
     expect('champs' in sansTotal && sansTotal.avertissements).toContain('La facture ne dit pas de total lisible : ses montants sont à saisir.')
     const illisible = lireLaFactureRecue(octetsDe('<pas-une-facture/>'), SIREN_DU_DOSSIER)
-    expect('refus' in illisible && illisible.refus).toMatch(/^Facture illisible : .* Rien n’est rempli, saisis-la à la main\.$/)
+    expect('refus' in illisible && illisible.refus).toMatch(/^Facture illisible : .* Rien n’est rempli, saisissez-la à la main\.$/)
     const pasUtf8 = lireLaFactureRecue(new Uint8Array([0xff, 0xfe, 0x3c]), SIREN_DU_DOSSIER)
     expect('refus' in pasUtf8 && pasUtf8.refus).toContain('UTF-8')
   })

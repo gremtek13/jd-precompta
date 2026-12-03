@@ -60,7 +60,7 @@ describe('« Modifier » — ce que la base refuse, sous ses mots', () => {
     const c = cotisation({ paiement_personnel_le: '2026-11-25' })
     expect(refusDe(jugerLaModification(c, saisie(c, { csg: '0' }), contexte()))?.message).toBe(
       'Cette échéance est payée depuis le compte personnel, le 25/11/2026 : ni ses montants ni son dossier ne changent tant que ce '
-      + 'paiement n’est pas retiré. Retire d’abord ce paiement.',
+      + 'paiement n’est pas retiré. Retirez d’abord ce paiement.',
     )
     // Au caractère près, l'apostrophe typographique mise à part.
     expect(derniereDefinitionSql('garder_paiement_personnel').replaceAll("''", '’'))
@@ -169,7 +169,7 @@ describe('« Modifier » — une échéance rapprochée : la règle la plus sûr
   it('un montant qui ne correspond plus au prélèvement se dit, sans refus : le relevé fait foi', () => {
     const c = cotisation()
     const effets = effetsDe(jugerLaModification(c, saisie(c, { appele: '900' }), contexte({ mouvements })))
-    expect(effets).toContain(`Son montant (${formatMoney(900)}) ne correspond pas à ce prélèvement : vérifie qu’il la paie bien, sinon annule ce rapprochement dans l’onglet Banque.`)
+    expect(effets).toContain(`Son montant (${formatMoney(900)}) ne correspond pas à ce prélèvement : vérifiez qu’il la paie bien, sinon annulez ce rapprochement dans l’onglet Banque.`)
     // L'écriture ne dépend que du mouvement et de la CSG-CRDS : rien à réécrire.
     expect(effets.some((e) => e.startsWith('Son écriture'))).toBe(false)
   })
@@ -177,7 +177,7 @@ describe('« Modifier » — une échéance rapprochée : la règle la plus sûr
   it('refuse ce qui rendrait le rapprochement inécrivable, sous les mots de `rapprocher_cotisation`', () => {
     const c = cotisation()
     const message = (o: Partial<SaisieDeLEcheance>) => refusDe(jugerLaModification(c, saisie(c, o), contexte({ mouvements })))?.message
-    const suite = ' Le prélèvement du 21/11/2026 (' + formatMoney(2000) + '), qui la paie, ne pourrait plus s’écrire : garde des montants qu’il accepte, ou annule d’abord ce rapprochement dans l’onglet Banque.'
+    const suite = ' Le prélèvement du 21/11/2026 (' + formatMoney(2000) + '), qui la paie, ne pourrait plus s’écrire : gardez des montants qu’il accepte, ou annulez d’abord ce rapprochement dans l’onglet Banque.'
     // Une CSG-CRDS plus forte que le mouvement (au-dessus de l'échéance aussi : portée à 3 000 €).
     expect(message({ appele: '3000', csg: '2500' })).toBe(`La CSG-CRDS de cette échéance (${formatMoney(2500)}) dépasse le mouvement (${formatMoney(2000)}).${suite}`)
     // Un remboursement : un prélèvement ne le paie pas.
@@ -213,7 +213,7 @@ describe('« Réunir »', () => {
     const c = contexte({ mouvements: { k3: ligne({ cotisation_id: 'k3' }) }, figee: (x) => (x.id === 'k4' ? 'L\'exercice 2026 est validé' : null) })
     expect(raisonDeNePasReunir(mensualite, c)).toBeNull()
     expect(raisonDeNePasReunir(cotisation({ id: 'k3' }), c)).toBe(
-      'Elle est rapprochée du prélèvement du 21/11/2026 : une échéance rapprochée ne se réunit pas — porte-la à la somme avec « Modifier », puis retire l’autre.',
+      'Elle est rapprochée du prélèvement du 21/11/2026 : une échéance rapprochée ne se réunit pas — porte-la à la somme avec « Modifier », puis retirez l’autre.',
     )
     expect(raisonDeNePasReunir(cotisation({ id: 'k4' }), c)).toBe('L\'exercice 2026 est validé : cette échéance ne change plus.')
     expect(raisonDeNePasReunir(cotisation({ paiement_personnel_le: '2026-11-25' }), c)).toBe(refusDuPaiementPersonnel('2026-11-25'))
@@ -238,7 +238,7 @@ describe('« Réunir »', () => {
 
   it('refuse une CSG-CRDS saisie d’un côté seulement, et le dit avec le geste', () => {
     expect(refusDeLaReunion(mensualite, { ...regularisation, montant_csg_crds: null }, contexte())).toBe(
-      'La CSG-CRDS de l’échéance du 15/11/2026 n’est pas saisie : saisis-la avec « Modifier » (0 si l’organisme n’en prélève pas), puis réunis.',
+      'La CSG-CRDS de l’échéance du 15/11/2026 n’est pas saisie : saisissez-la avec « Modifier » (0 si l’organisme n’en prélève pas), puis réunis.',
     )
     // Toutes deux non saisies : la somme reste inconnue, sans rien perdre.
     expect(refusDeLaReunion({ ...mensualite, montant_csg_crds: null }, { ...regularisation, montant_csg_crds: null }, contexte())).toBeNull()
@@ -261,7 +261,7 @@ describe('« Réunir »', () => {
     expect(reunionInacheveeDite({ gardee: mensualite, retiree: regularisation, raison: 'JWT expired' })).toBe(
       `Réunion inachevée : l’échéance du 20/11/2026 porte déjà ${formatMoney(2000)} appelés, dont ${formatMoney(750)} de CSG-CRDS, `
       + `mais celle du 15/11/2026 (${formatMoney(1200)} appelés, dont ${formatMoney(450)} de CSG-CRDS) n’a pas pu être retirée : JWT expired. `
-      + `Tant qu’elle reste, ses ${formatMoney(1200)} comptent deux fois. Retire l’échéance du 15/11/2026 pour finir.`,
+      + `Tant qu’elle reste, ses ${formatMoney(1200)} comptent deux fois. Retirez l’échéance du 15/11/2026 pour finir.`,
     )
   })
 })

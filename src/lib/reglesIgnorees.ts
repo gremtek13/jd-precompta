@@ -99,13 +99,13 @@ export function phraseDesIgnoresSelon(parSens: boolean, mouvements: readonly Mou
     phrases.push(`${pluriel(ignores, 'mouvement')} ignoré${ignores > 1 ? 's' : ''} par une règle « toujours ignorer » : ${detail.join(', ')}.`
       + (!encaissements ? ''
         : parSens
-          ? ' Une règle des deux sens fait ignorer aussi les encaissements : vérifie qu’aucun encaissement ignoré n’est une recette — ignoré, il sort des recettes. '
-            + 'Pour qu’elle ne vise que les paiements, recrée-la depuis un paiement, puis retire-la.'
-          : ' Une règle ne retient pas encore le sens du mouvement : vérifie qu’aucun encaissement ignoré n’est une recette — ignoré, il sort des recettes.'))
+          ? ' Une règle des deux sens fait ignorer aussi les encaissements : vérifiez qu’aucun encaissement ignoré n’est une recette — ignoré, il sort des recettes. '
+            + 'Pour qu’elle ne vise que les paiements, recrée-la depuis un paiement, puis retirez-la.'
+          : ' Une règle ne retient pas encore le sens du mouvement : vérifiez qu’aucun encaissement ignoré n’est une recette — ignoré, il sort des recettes.'))
   }
   for (const [r, n] of laisses) {
     phrases.push(`La règle ${nomDeLaRegleSelon(parSens, r)} ne fait plus rien ignorer : son motif désigne un type d’opération, pas un tiers. `
-      + `${pluriel(n, 'mouvement')} qu’elle reconnaît ${n > 1 ? 'restent' : 'reste'} à traiter ; retire-la, ou remplace-la par un mot qui nomme le tiers.`)
+      + `${pluriel(n, 'mouvement')} qu’elle reconnaît ${n > 1 ? 'restent' : 'reste'} à traiter ; retirez-la, ou remplacez-la par un mot qui nomme le tiers.`)
   }
   return phrases.length === 0 ? '' : `\n\n${phrases.join('\n')}`
 }

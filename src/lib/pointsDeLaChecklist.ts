@@ -877,7 +877,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       action: 'Les passer par l’onglet Cotisations', nb: cotisationsClassees.length, cible: 'banque', severite: 'erreur',
       exercice: datesDesMouvements(cotisationsClassees.map((c) => c.ligne)),
       detail: cotisationsClassees.length > 0
-        ? `${detailDesCotisationsClassees(cotisationsClassees)} Dans Banque, annule leur classement, puis rapproche chacun d’une échéance de l’onglet Cotisations, où sa CSG-CRDS se saisit.`
+        ? `${detailDesCotisationsClassees(cotisationsClassees)} Dans Banque, annulez leur classement, puis rapprochez chacun d’une échéance de l’onglet Cotisations, où sa CSG-CRDS se saisit.`
         : undefined,
     },
     { id: 'cotisations-rapprochement-refuse', label: 'rapprochement(s) d’une échéance de cotisation qui ne peuvent pas s’écrire', action: 'Annuler ces rapprochements', nb: cotisationsRefusees.length, cible: 'banque', severite: 'erreur', detail: 'Dans Banque, filtre « Rapprochés » : ils portent la pastille « Ne s’écrit pas ».', exercice: datesDesMouvements(cotisationsRefusees.map((r) => r.ligne)) },

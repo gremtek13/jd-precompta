@@ -171,14 +171,14 @@ export default function VentesFactureesEcritures({ etats, annee, motifIncomplet,
         <p className="error-text" style={{ marginBottom: 0 }}>
           Les ventes facturées ou le brouillon n’ont pas pu être lus en entier ({motifIncomplet}). Aucune écriture d’une vente
           facturée ne s’écrit ni ne se retire d’ici : un état calculé sur une lecture partielle ferait écrire ce qui l’est
-          déjà. Recharge la page.
+          déjà. Rechargez la page.
         </p>
       ) : etats === null ? (
         <p className="muted" style={{ marginBottom: 0 }}>Chargement…</p>
       ) : etats.etat === 'incoherent' ? (
         <p className="error-text" style={{ marginBottom: 0 }}>
           Les lectures ne se tiennent pas entre elles ({etats.motif}). Aucune écriture d’une vente facturée ne s’écrit ni ne
-          se retire d’ici. Recharge la page.
+          se retire d’ici. Rechargez la page.
         </p>
       ) : etats.sources.length === 0 ? (
         <p className="muted" style={{ marginBottom: 0 }}>Aucune vente facturée n’a d’écriture à passer, à reprendre ou à dire.</p>

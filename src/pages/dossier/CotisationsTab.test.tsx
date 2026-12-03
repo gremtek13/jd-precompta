@@ -778,7 +778,7 @@ describe('CotisationsTab — ce qu’un exercice validé a figé', () => {
     const refus = screen.getByText('Ne s’écrit pas')
     expect(refus.className).not.toContain('badge')
     expect(refus.getAttribute('title')).toMatch(/encaissement/)
-    expect(screen.queryByText(/Annule ce rapprochement/)).toBeNull()
+    expect(screen.queryByText(/Annulez ce rapprochement/)).toBeNull()
     expect(screen.queryByText('Écrite')).toBeNull()
   })
 
@@ -1209,7 +1209,7 @@ describe('CotisationsTab — l’appel définitif à une autre date que sa prév
     expect(alerte).toHaveBeenCalledWith(expect.stringContaining('1 prévisionnelle(s) non mise(s) à jour : changée(s) depuis la lecture'))
   })
 
-  it('à une AUTRE date du même mois, l’appel remplace la prévisionnelle, dit avant le clic, et rien ne s’ajoute', async () => {
+  it('à une AUTRE date du même mois, l’appel remplacez la prévisionnelle, dit avant le clic, et rien ne s’ajoute', async () => {
     faux.cotisations = [cotisation({ id: 'prev', echeance: '2026-02-20', montant_appele: 300, previsionnel: true })]
     faux.echeancesLues = [{ date: '2026-02-05', montant: 320, previsionnel: false }]
     monter()
@@ -1411,6 +1411,6 @@ describe('CotisationsTab — une échéance proposée à une date déjà prise',
     monter()
     await screen.findByText('Prévisionnel')
     await deposerLAvis(1)
-    expect(document.body.textContent?.replace(/\s/g, ' ')).toContain('Confirme la prévisionnelle de ce jour : 300,00 € → 320,00 €')
+    expect(document.body.textContent?.replace(/\s/g, ' ')).toContain('Confirmez la prévisionnelle de ce jour : 300,00 € → 320,00 €')
   })
 })

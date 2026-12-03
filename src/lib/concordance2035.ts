@@ -596,12 +596,12 @@ export function phraseDeLEcart(e: EcartDeSource): string {
       return `Les frais que la banque a retenus sur ce mouvement d’encaissements (${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}) : l’écriture les porte, la 2035 les compte sous le poste de la catégorie « Frais bancaires », qui n’en a pas — ou que le dossier n’a pas. Ils n’entrent dans aucune ligne tant que ce poste manque.`
     case 'caisse_a_reprendre':
       if (e.ecritures === 0) {
-        return `La 2035 compte cette recette de caisse (${formatMoney(Math.abs(e.declaration))}), aucune écriture de l’exercice ne la porte : son écriture s’écrit avec l’opération — retire l’opération et saisis-la de nouveau.`
+        return `La 2035 compte cette recette de caisse (${formatMoney(Math.abs(e.declaration))}), aucune écriture de l’exercice ne la porte : son écriture s’écrit avec l’opération — retirez l’opération et saisissez-la de nouveau.`
       }
       if (e.declaration === 0) {
-        return `Son écriture porte ${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}, que la 2035 ne compte pas : sa catégorie n’est plus une catégorie de produit. Retire l’opération et saisis-la de nouveau sous une catégorie de produit.`
+        return `Son écriture porte ${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}, que la 2035 ne compte pas : sa catégorie n’est plus une catégorie de produit. Retirez l’opération et saisissez-la de nouveau sous une catégorie de produit.`
       }
-      return `Son écriture porte ${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}, la 2035 ${formatMoney(Math.abs(e.declaration))} au ${comptes(e.comptesDeclaration)} : elle n’est plus celle de l’opération (une catégorie ou un statut de TVA changé depuis la saisie) — retire l’opération et saisis-la de nouveau.`
+      return `Son écriture porte ${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}, la 2035 ${formatMoney(Math.abs(e.declaration))} au ${comptes(e.comptesDeclaration)} : elle n’est plus celle de l’opération (une catégorie ou un statut de TVA changé depuis la saisie) — retirez l’opération et saisissez-la de nouveau.`
     case 'ecriture_libre_hors_2035':
       return `L’expert-comptable a mis cette écriture hors de la 2035 : elle porte ${formatMoney(Math.abs(e.ecritures - e.declaration))} au ${e.comptesEcritures.join(', ')} que la 2035 ne compte pas. Un écart déclaré, qui ne retient pas la validation.`
     case 'montant_different':

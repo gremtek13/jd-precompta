@@ -233,12 +233,12 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         .eq('dossier_id', dossierId).eq('statut', 'rapprochee').eq('cotisation_id', c.id)
         .order('id').range(debut, fin),
     )
-    if (!relu.complete) return `le mouvement qui la paie n’a pas pu être relu (${relu.motif}) ; recharge la page`
+    if (!relu.complete) return `le mouvement qui la paie n’a pas pu être relu (${relu.motif}) ; rechargez la page`
     const ids = relu.lignes.map((l) => l.id)
     if (ids.length === (lu ? 1 : 0) && (lu === null || ids[0] === lu.id)) return null
     return lu
-      ? `son rapprochement du ${lu.montant > 0 ? 'remboursement' : 'prélèvement'} du ${formatDate(lu.date)} a changé depuis la lecture de la liste, relue depuis ; vérifie-le, puis recommence`
-      : 'un mouvement la paie depuis la lecture de la liste, relue depuis ; vérifie-le, puis recommence'
+      ? `son rapprochement du ${lu.montant > 0 ? 'remboursement' : 'prélèvement'} du ${formatDate(lu.date)} a changé depuis la lecture de la liste, relue depuis ; vérifiez-le, puis recommencez`
+      : 'un mouvement la paie depuis la lecture de la liste, relue depuis ; vérifiez-le, puis recommencez'
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -439,7 +439,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     }
     const { data, error: erreurMaj } = await requete.select('id').maybeSingle()
     if (erreurMaj) return messageErreur(erreurMaj, 'raison inconnue')
-    if (!data) return 'elle a changé depuis sa lecture, ou la base ne l’a pas laissée écrire ; relis la liste et recommence'
+    if (!data) return 'elle a changé depuis sa lecture, ou la base ne l’a pas laissée écrire ; relisez la liste et recommencez'
     return null
   }
 
@@ -727,11 +727,11 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         window.alert(
           `${aInserer.length + aMettreAJour.length + aRemplacer.length - nonEcrites} échéance(s) prise(s) en compte`
           + (nonEcrites > 0
-            ? `, ${nonEcrites} prévisionnelle(s) non mise(s) à jour : changée(s) depuis la lecture, ou refusée(s) par la base — vérifie-la(les) dans la liste, et corrige-la(les) avec « Modifier »`
+            ? `, ${nonEcrites} prévisionnelle(s) non mise(s) à jour : changée(s) depuis la lecture, ou refusée(s) par la base — vérifiez-la(les) dans la liste, et corrigez-la(les) avec « Modifier »`
             : '')
           + (dejaEnregistrees > 0 ? `, ${dejaEnregistrees} déjà enregistrée(s) à cette date, pour ce montant (ignorée(s))` : '')
           + (differentes > 0
-            ? `, ${differentes} à une date où une échéance d’un autre montant existe déjà : ni créée(s), ni reportée(s) — corrige-la(les) avec « Modifier », ou ajoute-la(les) à la main si elle(s) vient(nent) d’un autre organisme`
+            ? `, ${differentes} à une date où une échéance d’un autre montant existe déjà : ni créée(s), ni reportée(s) — corrigez-la(les) avec « Modifier », ou ajoutez-la(les) à la main si elle(s) vient(nent) d’un autre organisme`
             : '')
           + (sansOrganisme > 0
             ? `, ${sansOrganisme} à une date où une échéance sans organisme existe déjà : ni créée(s), ni reportée(s) — dis son organisme avec « Modifier », puis dépose l’avis de nouveau`
@@ -872,7 +872,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   const attenteDesGestes = loading
     ? 'Les échéances du dossier sont en cours de lecture : le geste attend leur retour.'
     : gestesSuspendus
-      ? `Suspendu : la lecture est partielle (${gestesSuspendus}). Recharge la page.`
+      ? `Suspendu : la lecture est partielle (${gestesSuspendus}). Rechargez la page.`
       : null
 
   // Le versé d'une échéance : le montant saisi, sinon celui du mouvement rapproché qui la paie, quand ce
@@ -1021,14 +1021,14 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           </div>
         </form>
         <p className="muted" style={{ marginTop: 10, marginBottom: 0 }}>
-          Utile pour les papiers des années précédentes : dépose-le ici directement, l'appli essaie d'y
+          Utile pour les papiers des années précédentes : déposez-le ici directement, l'appli essaie d'y
           reconnaître l'échéancier automatiquement — sinon il apparaît dans le sélecteur "Pièce jointe"
           ci-dessous pour l'attacher à une échéance saisie à la main.
         </p>
         {diagCotisation && diagCotisation.length > 0 && (
           <details style={{ marginTop: 10 }}>
             <summary className="muted" style={{ cursor: 'pointer' }}>
-              Texte brut lu sur le document (diagnostic, temporaire) — utile si une échéance manque, clique pour copier
+              Texte brut lu sur le document (diagnostic, temporaire) — utile si une échéance manque, cliquez pour copier
             </summary>
             <pre style={{ fontSize: '0.75rem', background: 'var(--color-bg)', padding: 8, borderRadius: 8, overflowX: 'auto', userSelect: 'all' }}>
               {diagCotisation.join('\n')}
@@ -1041,9 +1041,9 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         <div className="card" style={{ marginBottom: 20 }}>
           <h3 style={{ marginTop: 0 }}>Échéances trouvées sur ce document ({echeancesProposees.length})</h3>
           <p className="muted" style={{ marginTop: -8 }}>
-            Vérifie avant de créer — rien n'est encore enregistré. Une échéance "Prévisionnel" vient
-            d'une section estimée du document (pas encore un appel définitif) — l'appel définitif que tu
-            déposeras plus tard la remplace, à la même date ou dans le même mois, tant qu'aucun paiement
+            Vérifiez avant de créer — rien n'est encore enregistré. Une échéance "Prévisionnel" vient
+            d'une section estimée du document (pas encore un appel définitif) — l'appel définitif que vous
+            déposerez plus tard la remplace, à la même date ou dans le même mois, tant qu'aucun paiement
             ne la date : sa ligne le dit avant le clic.
           </p>
           {REGULARISATION_DES_COTISATIONS_EXPORTEE && (
@@ -1143,14 +1143,14 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
             <p className="error-text" style={{ marginTop: 8, marginBottom: 0 }}>
               Création suspendue : les paiements des échéances n'ont pas pu être lus en entier ({paiementsIncomplets}).
               Une prévisionnelle du même mois qu'un appel définitif paraîtrait impayée et serait remplacée, ou
-              resterait comptée à côté de lui sur la 2035. Recharge la page.
+              resterait comptée à côté de lui sur la 2035. Rechargez la page.
             </p>
           )}
           {cotisationsIncompletes && (
             <p className="error-text" style={{ marginTop: 8, marginBottom: 0 }}>
               Création suspendue : les échéances déjà enregistrées n'ont pas pu être lues en entier
               ({cotisationsIncompletes}). Une échéance déjà créée le serait une seconde fois, et la
-              cotisation compterait double sur la 2035. Recharge la page.
+              cotisation compterait double sur la 2035. Rechargez la page.
             </p>
           )}
         </div>
@@ -1160,7 +1160,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         <div className="card" style={{ marginBottom: 20 }}>
           <h3 style={{ marginTop: 0 }}>Appels de cotisation non rattachés ({documentsNonRattaches.length})</h3>
           <p className="muted" style={{ marginTop: -8 }}>
-            Déposés mais pas encore attachés à une échéance — crée ou choisis l'échéance correspondante
+            Déposés mais pas encore attachés à une échéance — créez ou choisissez l'échéance correspondante
             dans le tableau ci-dessous, la colonne "Pièce jointe" les propose.
           </p>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
@@ -1199,7 +1199,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           </button>
           {echeancesSuspendues && (
             <p className="muted" style={{ margin: '8px 0 0' }}>
-              Suspendu : la lecture est partielle ({echeancesSuspendues}), et ce compte peut être faux. Recharge la page.
+              Suspendu : la lecture est partielle ({echeancesSuspendues}), et ce compte peut être faux. Rechargez la page.
             </p>
           )}
         </div>
@@ -1402,7 +1402,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
                                     : idsSansEcritureJuste.has(c.id)
                                       ? <span className="badge badge-warning">{lignesEcrites.has(paiement.id) ? 'À réécrire' : 'Sans écriture'}</span>
                                       : <span className="badge badge-ok">Écrite</span>}
-                              {refus && !figee && <span className="muted" style={{ flexBasis: '100%', fontSize: '0.85rem' }}>{refus} Annule ce rapprochement dans l’onglet Banque.</span>}
+                              {refus && !figee && <span className="muted" style={{ flexBasis: '100%', fontSize: '0.85rem' }}>{refus} Annulez ce rapprochement dans l’onglet Banque.</span>}
                             </span>
                           )}
                         {changementDExercice && (
@@ -1495,9 +1495,9 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
             loading
               ? 'Les échéances du dossier sont en cours de lecture : la déclaration attend leur retour.'
               : ecritureSuspendue
-                ? `Suspendu : la lecture est partielle (${ecritureSuspendue}). Recharge la page.`
+                ? `Suspendu : la lecture est partielle (${ecritureSuspendue}). Rechargez la page.`
                 : ouverture === undefined
-                  ? 'Suspendu : l’ouverture du dossier n’a pas pu être lue en entier. Recharge la page.'
+                  ? 'Suspendu : l’ouverture du dossier n’a pas pu être lue en entier. Rechargez la page.'
                   : null
           }
           erreur={erreurPaiementPersonnel}

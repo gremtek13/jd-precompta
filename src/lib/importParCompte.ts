@@ -63,7 +63,7 @@ export function compteDeLImport(lecture: LectureDesComptes, choisi: string | nul
   }
   if (lecture.etat === 'illisible') {
     return { cas: 'retenu', raison: `Les comptes bancaires du dossier n’ont pas été lus en entier (${lecture.motif}) : l’import ne sait pas `
-      + 'sous quel compte le relevé entre, ni contre quels mouvements le dédoublonner. Recharge la page.' }
+      + 'sous quel compte le relevé entre, ni contre quels mouvements le dédoublonner. Rechargez la page.' }
   }
   const { comptes } = lecture
   if (comptes.length === 0) return { cas: 'premier' }
@@ -76,7 +76,7 @@ export function compteDeLImport(lecture: LectureDesComptes, choisi: string | nul
 export function refusDuCompte(c: CompteDeLImport): string | null {
   if (c.cas === 'retenu') return c.raison
   if (c.cas === 'a_choisir') {
-    return `Ce dossier tient ${c.comptes.length} comptes bancaires : choisis celui dont ce relevé est l’extrait avant d’importer — `
+    return `Ce dossier tient ${c.comptes.length} comptes bancaires : choisissez celui dont ce relevé est l’extrait avant d’importer — `
       + 'aucun n’est pris par défaut, et un mouvement importé sous le mauvais compte ne se retire pas.'
   }
   return null
@@ -113,8 +113,8 @@ export function refusDuNomDuFichier(
   if (!autre) return null
   const libelle = lecture.etat === 'lus' ? lecture.comptes.find((k) => k.id === autre.compte_bancaire_id)?.libelle : undefined
   return `Le relevé « ${nom} » est déjà importé sous ${libelle === undefined ? 'un autre compte bancaire du dossier' : `le compte « ${libelle} »`} : `
-    + `le nom d’un fichier de relevé est unique dans le dossier. S’il est bien l’extrait de « ${c.compte.libelle} », renomme le `
-    + 'fichier avant de l’importer ; sinon, choisis le compte dont il est l’extrait.'
+    + `le nom d’un fichier de relevé est unique dans le dossier. S’il est bien l’extrait de « ${c.compte.libelle} », renommez le `
+    + 'fichier avant de l’importer ; sinon, choisissez le compte dont il est l’extrait.'
 }
 
 /** Le refus d'un OFX dont l'identifiant de compte (ses quatre derniers caractères) contredit le compte choisi : un autre
@@ -126,13 +126,13 @@ export function refusDeLIdentifiant(fin: string | null, c: CompteDeLImport, lect
   const autre = comptes.find((k) => k.id !== c.compte.id && k.fin_d_identifiant === fin)
   if (autre) {
     return `Ce relevé OFX est celui du compte « ${autre.libelle} » : l’identifiant de compte qu’il porte finit comme celui des `
-      + `relevés OFX déjà importés sous lui. Choisis ce compte, plutôt que « ${c.compte.libelle} ».`
+      + `relevés OFX déjà importés sous lui. Choisissez ce compte, plutôt que « ${c.compte.libelle} ».`
   }
   if (c.compte.fin_d_identifiant !== null && c.compte.fin_d_identifiant !== fin) {
     return `Ce relevé OFX n’est pas celui du compte « ${c.compte.libelle} » : l’identifiant de compte qu’il porte ne finit pas `
       + 'comme celui des relevés OFX déjà importés sous lui. '
       + (c.seul ? 'S’il est l’extrait d’un autre compte du dossier, ce compte se crée d’abord, puis le relevé s’importe sous lui.'
-        : 'Choisis le compte dont il est l’extrait.')
+        : 'Choisissez le compte dont il est l’extrait.')
   }
   return null
 }
@@ -162,10 +162,10 @@ export function importDeLaConnexion(lecture: LectureDesComptes): ImportDeLaConne
   }
   if (lecture.etat === 'illisible') {
     return { cas: 'refuse', raison: `Les comptes bancaires du dossier n’ont pas été lus en entier (${lecture.motif}) : l’import par la `
-      + 'connexion ne sait pas si le dossier en tient plusieurs. Recharge la page.' }
+      + 'connexion ne sait pas si le dossier en tient plusieurs. Rechargez la page.' }
   }
   if (lecture.comptes.length < 2) return { cas: 'offert' }
   return { cas: 'refuse', raison: `Le dossier tient ${lecture.comptes.length} comptes bancaires : la connexion bancaire ne dit pas sous `
-    + 'lequel ses mouvements entrent, et la base refuse un mouvement sans compte. Importe le relevé de chaque compte par fichier, '
+    + 'lequel ses mouvements entrent, et la base refuse un mouvement sans compte. Importez le relevé de chaque compte par fichier, '
     + 'en choisissant son compte.' }
 }

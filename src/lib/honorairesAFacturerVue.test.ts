@@ -92,7 +92,7 @@ describe('avant le clic', () => {
   const aout = client.lettres[0].elements[0]
   it('dit le taux à choisir, une sélection vide, deux clients, une période déjà facturée — aux mots du module', () => {
     expect(refusDeLaSelection([aout], lettres, [], [], [], null, AUJOURDHUI)).toContain('Le taux de TVA des honoraires est de 20 %')
-    expect(refusDeLaSelection([], lettres, [], [], [], 20, AUJOURDHUI)).toBe('Coche au moins une période ou une tâche à facturer.')
+    expect(refusDeLaSelection([], lettres, [], [], [], 20, AUJOURDHUI)).toBe('Cochez au moins une période ou une tâche à facturer.')
     expect(refusDeLaSelection([aout, autre.lettres[0].elements[0]], lettres, [], [], [], 20, AUJOURDHUI))
       .toBe('Une facture d’honoraires s’adresse à un seul client.')
     expect(refusDeLaSelection([aout], lettres, [lien('F1', 'L', 1, '2026-08-01', '2026-08-31')], [facture('F1', 180)], [], 20, AUJOURDHUI))

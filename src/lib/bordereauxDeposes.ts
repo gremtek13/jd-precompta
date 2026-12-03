@@ -112,11 +112,11 @@ export const CE_QUE_LA_RECHERCHE_NE_VOIT_PAS = 'Une pièce ou un document dont a
 export function phraseDeLaRecherche(recherche: RechercheDesBordereaux): string {
   if (recherche.etat === 'incomplete') {
     return `La recherche n’a pas pu tout lire (${recherche.motif}) : rien ne se conclut, ni qu’il y a des bordereaux au `
-      + 'dossier, ni qu’il n’y en a pas. Cherche de nouveau.'
+      + 'dossier, ni qu’il n’y en a pas. Cherchez de nouveau.'
   }
   const n = recherche.bordereaux.length
   if (n === 0) return 'Aucune pièce ni aucun document lu du dossier n’a la forme d’un bordereau de télétransmission.'
   return n === 1
-    ? 'Celui-ci a la forme d’un bordereau de télétransmission : ouvre sa fiche pour le supprimer, après confirmation.'
-    : `Ces ${n} ont la forme d’un bordereau de télétransmission : ouvre la fiche de chacun pour le supprimer, après confirmation.`
+    ? 'Celui-ci a la forme d’un bordereau de télétransmission : ouvrez sa fiche pour le supprimer, après confirmation.'
+    : `Ces ${n} ont la forme d’un bordereau de télétransmission : ouvrez la fiche de chacun pour le supprimer, après confirmation.`
 }

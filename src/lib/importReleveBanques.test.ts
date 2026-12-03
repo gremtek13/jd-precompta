@@ -126,7 +126,7 @@ describe('Crédit Agricole [GESTAN « nouveau format 2020 », OF « Crédit Agri
     // entraient au relevé du compte courant.
     const r = commeLEcran(octets('credit-agricole-deux-comptes.csv', 'windows-1252'))
     expect(r.refus).toMatch(/^Le fichier porte un second tableau, sous son propre en-tête \(« Date ; Libellé ; Débit euros ; Crédit euros »\)/)
-    expect(r.refus).toMatch(/Exporte un compte à la fois\.$/)
+    expect(r.refus).toMatch(/Exportez un compte à la fois\.$/)
   })
 
   it('un symbole euro d’ISO-8859-15 DANS une cellule de montant se lit « ¤ » et la ligne s’écarte, comptée', () => {
@@ -419,7 +419,7 @@ describe('IMPORT-Q1 (A) — la colonne du solde courant, prouvée, tire le contr
     expect(r.releve.soldeCourant).toEqual({ etat: 'rompu', genre: 'operation', date: '2026-11-06', montant: 23 })
     expect(r.controle).toBeNull()
     expect(espaces(phraseDuSoldeCourant(r.releve.soldeCourant))).toBe('La colonne du solde courant ne suit pas les montants à partir de '
-      + 'l’opération du 06/11/2026 (23,00 €) : elle ne contrôle pas ce relevé, qui s’importe sans contrôle tiré d’elle. Vérifie que '
+      + 'l’opération du 06/11/2026 (23,00 €) : elle ne contrôle pas ce relevé, qui s’importe sans contrôle tiré d’elle. Vérifiez que '
       + 'le fichier est complet et que la colonne choisie est bien celle du solde après chaque opération.')
     expect(r.nouvelles).toHaveLength(3)
   })

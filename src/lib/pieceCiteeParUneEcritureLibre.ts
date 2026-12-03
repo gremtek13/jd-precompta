@@ -61,7 +61,7 @@ function enumeration(elements: readonly string[]): string {
 }
 
 /** Le remède, quand toutes les écritures qui citent sont d'un exercice ouvert. */
-export const REMEDE_D_UNE_CITATION_OUVERTE = 'Pour la supprimer, retire d’abord la citation de l’écriture, dans l’onglet Écritures.'
+export const REMEDE_D_UNE_CITATION_OUVERTE = 'Pour la supprimer, retirez d’abord la citation de l’écriture, dans l’onglet Écritures.'
 
 /**
  * Le refus de la SUPPRESSION de cette pièce par les écritures libres qui la citent, sous leur référence ; nul quand rien de ce qui
@@ -84,7 +84,7 @@ export function refusDeSuppressionParLesEcrituresLibres(pieceId: string, lecture
  *  quelle écriture cite : le remède dit sa condition. */
 export const SUPPRESSION_CITEE_PAR_UNE_ECRITURE_LIBRE =
   'Cette pièce est citée par une écriture libre du dossier : elle ne se supprime plus, sauf avec son dossier. '
-  + 'Pour la supprimer, retire d’abord la citation de l’écriture, dans l’onglet Écritures, si son exercice n’est pas validé ; '
+  + 'Pour la supprimer, retirez d’abord la citation de l’écriture, dans l’onglet Écritures, si son exercice n’est pas validé ; '
   + 'validé, la citation ne se retire plus.'
 
 // LE FICHIER D'UNE PIÈCE CITÉE NE SE REMPLACE PAS À L'ÉCRAN (RA253-Q3 (A), réponse du cabinet du 27/11/2026). Depuis la 254e
@@ -96,7 +96,7 @@ export const SUPPRESSION_CITEE_PAR_UNE_ECRITURE_LIBRE =
 // geste reste. Le remède, comme pour la suppression, n'est dit que si aucune écriture qui cite n'est figée.
 
 /** Le remède, quand toutes les écritures qui citent sont d'un exercice ouvert. */
-export const REMEDE_DU_REMPLACEMENT = 'Pour le remplacer, retire d’abord la citation de l’écriture, dans l’onglet Écritures.'
+export const REMEDE_DU_REMPLACEMENT = 'Pour le remplacer, retirez d’abord la citation de l’écriture, dans l’onglet Écritures.'
 
 /** Les citations ne sont pas encore revenues : le fichier ne se remplace pas d'ici, faute de savoir. */
 export const REMPLACEMENT_AVANT_LA_LECTURE = 'Les écritures libres du dossier ne sont pas encore lues : son fichier ne se remplace '

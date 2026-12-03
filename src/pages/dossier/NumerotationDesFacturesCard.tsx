@@ -143,7 +143,7 @@ function CarteDeLaNumerotation({ dossierId }: { dossierId: string }) {
         valide en son nom, avec une racine propre : DGFiP, annexe 7, G1.45). Les factures et les avoirs d’un même émetteur
         partagent leur compteur sous un même modèle.
       </p>
-      {annee === null && <p className="muted">Choisis un exercice dans l’en-tête : la numérotation se lit pour une année.</p>}
+      {annee === null && <p className="muted">Choisissez un exercice dans l’en-tête : la numérotation se lit pour une année.</p>}
       {annee !== null && lecture === null && <p className="muted">Chargement…</p>}
       {lecture?.etat === 'illisible' && (
         <p className="error-text" role="alert">
@@ -157,7 +157,7 @@ function CarteDeLaNumerotation({ dossierId }: { dossierId: string }) {
           {erreur && <p className="error-text">{erreur}</p>}
           {fait && <p className="muted">{fait}</p>}
           {!estChef && (
-            <p className="muted">Seul le chef du cabinet pose le modèle de numéro, confirme la fin d’une suite reprise ou lève des trous.</p>
+            <p className="muted">Seul le chef du cabinet pose le modèle de numéro, confirmez la fin d’une suite reprise ou lève des trous.</p>
           )}
           {estChef && serieLue && annee !== null && pose && fin && trous && (
             <>

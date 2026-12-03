@@ -194,7 +194,7 @@ describe('ce qui retient tout geste, dans l’ordre', () => {
         })
     }
     expect(etatIllisible('lecture refusée')).toBe('La source des ventes de ce dossier ne se lit pas (lecture refusée) : elle '
-      + 'ne se change pas d’ici. Recharge la page pour la relire.')
+      + 'ne se change pas d’ici. Rechargez la page pour la relire.')
   })
 
   it('le drapeau baissé : l’état et pourquoi, sans geste, dans les deux sens — avant même une lecture partielle', () => {
@@ -219,7 +219,7 @@ describe('ce qui retient tout geste, dans l’ordre', () => {
       })
     }
     expect(listesPartielles('x')).toBe('Les factures, les accès clients ou les pièces de vente du dossier n’ont pas été lus '
-      + 'en entier (x) : la source des ventes ne se change pas d’ici, ses refus ne se diraient pas avant le clic. Recharge la '
+      + 'en entier (x) : la source des ventes ne se change pas d’ici, ses refus ne se diraient pas avant le clic. Rechargez la '
       + 'page pour les relire.')
   })
 })

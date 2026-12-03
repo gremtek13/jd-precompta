@@ -542,7 +542,7 @@ describe('AccesTab — les droits « Ventes » et « Banque » de chaque accès'
     expect(screen.queryAllByRole('alert')).toHaveLength(0)
   })
 
-  it('décocher retire le droit, et seulement lui', async () => {
+  it('décocher retirez le droit, et seulement lui', async () => {
     monter()
     await screen.findByText('client@exemple.fr')
     await act(async () => { caseDe('Ventes').click() })
@@ -903,7 +903,7 @@ describe('AccesTab — ce que l’écran dit d’un accès créé', () => {
 
   it('un compte créé : l’avis nomme l’adresse, et le mot de passe saisi se communique', async () => {
     await creer('nouveau@exemple.fr', { data: { ok: true, compte: 'cree' }, error: null })
-    expect(avis()).toEqual(["L'accès de nouveau@exemple.fr est créé : communique-lui le mot de passe initial que tu as saisi."])
+    expect(avis()).toEqual(["L'accès de nouveau@exemple.fr est créé : communiquez-lui le mot de passe initial que vous avez saisi."])
   })
 
   it('un compte existant : il garde son mot de passe, celui saisi ne se communique pas, et le bouton du lien est là', async () => {
@@ -923,7 +923,7 @@ describe('AccesTab — ce que l’écran dit d’un accès créé', () => {
 
   it('une fonction d’avant le 10/10/2026, sans le champ : l’avis d’un compte créé — elle avait posé le mot de passe', async () => {
     await creer('nouveau@exemple.fr', { data: { ok: true }, error: null })
-    expect(avis()).toEqual(["L'accès de nouveau@exemple.fr est créé : communique-lui le mot de passe initial que tu as saisi."])
+    expect(avis()).toEqual(["L'accès de nouveau@exemple.fr est créé : communiquez-lui le mot de passe initial que vous avez saisi."])
   })
 
   it('une réponse qui ne dit rien de sûr : aucune promesse sur le mot de passe', async () => {
@@ -959,7 +959,7 @@ describe('AccesTab — ce que l’écran dit d’un accès créé', () => {
     expect(avis()).toEqual([])
     await act(async () => { faux.resoudre?.({ data: { ok: true, compte: 'cree' }, error: null }) })
     await laisserPasserUnTour()
-    expect(avis()).toEqual(["L'accès de nouveau@exemple.fr est créé : communique-lui le mot de passe initial que tu as saisi."])
+    expect(avis()).toEqual(["L'accès de nouveau@exemple.fr est créé : communiquez-lui le mot de passe initial que vous avez saisi."])
   })
 
   it('le formulaire le dit avant le clic : le mot de passe saisi ne sert qu’à un compte neuf', async () => {
@@ -1213,7 +1213,7 @@ describe('AccesTab — rattacher un compte que ce cabinet ne connaît pas, ou pl
     expect(texte).toContain('le dossier « Cabinet Martin »')
     expect(texte).toContain(CE_QUE_DONNE_UN_ACCES)
     expect(texte).toContain('sans les cases « Ventes », « Banque » et « Caisse »')
-    expect(texte).toContain('Le mot de passe initial que tu as saisi ne sert pas : ce compte garde le sien')
+    expect(texte).toContain('Le mot de passe initial que vous avez saisi ne sert pas : ce compte garde le sien')
     // L'adresse porte `.courriel` : elle ne se coupe pas au milieu d'un mot.
     expect(within(dialogue).getByText('Ancien.Client@exemple.fr').className).toBe('courriel')
     // Rien d'autre n'est parti, rien ne se dit « créé », et le refus ne s'affiche pas en erreur : la fenêtre le dit.
@@ -1412,7 +1412,7 @@ describe('AccesTab — rattacher un compte que ce cabinet ne connaît pas, ou pl
     await act(async () => { dansLaFenetre('Rattacher ce compte').click() })
     await act(async () => { faux.resoudre?.({ data: { ok: true, compte: 'cree' }, error: null }) })
     await laisserPasserUnTour()
-    expect(avisDeCreation()).toEqual(["L'accès de ancien@exemple.fr est créé : communique-lui le mot de passe initial que tu as saisi."])
+    expect(avisDeCreation()).toEqual(["L'accès de ancien@exemple.fr est créé : communiquez-lui le mot de passe initial que vous avez saisi."])
   })
 })
 
