@@ -105,6 +105,13 @@ export interface Dossier {
   // La date de reprise des factures de l'ancien logiciel (A8a, en base depuis le 10/11/2026) : écrite par
   // `fixer_reprise_des_factures` seule ; nulle tant que rien n'est repris.
   reprise_des_factures_le: string | null
+  // LA PREMIÈRE ANNÉE QUE LE CABINET TIENT POUR CE DOSSIER (NEUF3-Q3 (A), migration `premiere_annee_tenue`, PRÉPARÉE le 03/12/2026,
+  // PAS APPLIQUÉE ; lib/premiereAnneeTenue.ts) : nulle quand il ne l'a pas dite — tout exercice précédent se réclame alors comme
+  // hier. Écrite par le cabinet du dossier seul (`dossiers_update`), posée par « Nouveau dossier » à la création, lue aussi par
+  // l'accès client (la ligne entière lui est ouverte). FACULTATIVE tant que la migration n'est pas appliquée : une lecture qui ne la
+  // porte pas (colonne absente) la laisse `undefined`, que `premiereAnneeTenueDe` lit « non dite » ; elle ne se NOMME dans aucune
+  // liste de colonnes d'un `select` avant `PREMIERE_ANNEE_TENUE_PREVUE` levé (les lectures de `dossiers` sont des `select('*')`).
+  premiere_annee_tenue?: number | null
 }
 
 export interface Categorie {

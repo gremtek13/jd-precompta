@@ -617,7 +617,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
     assuranceMaladie: { lu: luAm, releveComplet: true }, bordereauxDeposes: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
   }, {
     assujettiTva: ASSUJETTI, periodiciteTva: 'mensuelle', statutTva: 'exonere', modele: MODELE, frontiere: null, anneesValidees: [],
-    aujourdHui: FIN, anneeCourante: ANNEE, moisEcoules: 12, premierJourDuMois: `${ANNEE}-12-01`, offreAssuranceMaladie: offre,
+    aujourdHui: FIN, anneeCourante: ANNEE, moisEcoules: 12, premierJourDuMois: `${ANNEE}-12-01`, premiereAnneeTenue: null, offreAssuranceMaladie: offre,
   }).tousLesPointsATraiter
 
   const validation = prealablesDeValidation({

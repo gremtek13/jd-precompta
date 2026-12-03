@@ -17,12 +17,17 @@ export interface RelevesPrecedents { annee: number; manquants: number }
 /**
  * L'exercice précédent est-il encore réclamé, et combien de ses mois n'ont aucun mouvement ? `annee` : l'année en cours ;
  * `moisPresents` : les mois (1 à 12) de l'année précédente où un mouvement du dossier est daté. Nul quand l'exercice n'est plus
- * réclamé (clos ou validé) ou que ses douze mois sont couverts.
+ * réclamé (clos, validé, ou antérieur à la première année tenue, NEUF3-Q3 (A)) ou que ses douze mois sont couverts.
+ * `premiereAnneeTenue` : celle du dossier, nulle quand le cabinet ne l'a pas dite (tout se réclame comme hier) — SANS valeur par
+ * défaut, la règle de la Vue d'ensemble (`exercicesAReclamer`) que ce badge doit suivre.
  */
 export function relevesPrecedentsManquants(
   annee: number, moisPresents: ReadonlySet<number>, anneesCloturees: readonly number[], anneesValidees: readonly number[],
+  premiereAnneeTenue: number | null,
 ): RelevesPrecedents | null {
-  const precedent = exercicesAReclamer(annee, 0, anneesQuiNeSeReclamentPlus(anneesCloturees, anneesValidees)).find((e) => !e.enCours)
+  const precedent = exercicesAReclamer(
+    annee, 0, anneesQuiNeSeReclamentPlus(anneesCloturees, anneesValidees), premiereAnneeTenue,
+  ).find((e) => !e.enCours)
   if (!precedent) return null
   const manquants = precedent.moisAttendus.filter((m) => !moisPresents.has(m)).length
   return manquants > 0 ? { annee: precedent.annee, manquants } : null

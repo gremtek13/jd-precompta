@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   POINT_LU_EN_PARTIE, anneesQuiNeSeReclamentPlus, comptesDesPoints, exercicesAReclamer, moisManquantsDe, pointsAEnvoyer, pointsUtiles,
+  reserveCloturesInconnues,
 } from './resteAEnvoyer'
 
 // Ce module existe parce que le calcul était écrit TROIS FOIS et avait déjà divergé deux fois. Les
@@ -10,7 +11,7 @@ import {
 
 describe('exercicesAReclamer', () => {
   it("réclame l'exercice en cours pour ses seuls mois RÉVOLUS", () => {
-    const ex = exercicesAReclamer(2026, 8, [2025])
+    const ex = exercicesAReclamer(2026, 8, [2025], null)
     expect(ex).toHaveLength(1)
     expect(ex[0].annee).toBe(2026)
     expect(ex[0].enCours).toBe(true)
@@ -23,7 +24,7 @@ describe('exercicesAReclamer', () => {
     // plus rien à réclamer — ni pour la nouvelle année (aucun mois révolu), ni pour l'ancienne
     // (qu'ils ne regardaient pas). « Rien à envoyer », au moment précis où le cabinet court après
     // les pièces de l'exercice qu'il clôture.
-    const ex = exercicesAReclamer(2027, 0, [])
+    const ex = exercicesAReclamer(2027, 0, [], null)
     expect(ex.map((e) => e.annee)).toEqual([2026, 2027])
     expect(ex[0].moisAttendus).toHaveLength(12)
     expect(ex[0].enCours).toBe(false)
@@ -31,29 +32,98 @@ describe('exercicesAReclamer', () => {
   })
 
   it("cesse de réclamer l'exercice précédent une fois clôturé", () => {
-    expect(exercicesAReclamer(2026, 8, [2025]).map((e) => e.annee)).toEqual([2026])
-    expect(exercicesAReclamer(2026, 8, [2024]).map((e) => e.annee)).toEqual([2025, 2026])
+    expect(exercicesAReclamer(2026, 8, [2025], null).map((e) => e.annee)).toEqual([2026])
+    expect(exercicesAReclamer(2026, 8, [2024], null).map((e) => e.annee)).toEqual([2025, 2026])
   })
 
   it("ne réclame JAMAIS au-delà de l'exercice précédent, même jamais clôturé", () => {
     // Arbitrage écrit dans le module : un dossier ouvert depuis cinq ans dont personne n'a coché la
     // clôture afficherait cinq exercices en permanence, et une mise en garde permanente cesse d'être
     // lue. La borne est donc N-1, pas « tout ce qui n'est pas clos ».
-    const ex = exercicesAReclamer(2026, 8, [])
+    const ex = exercicesAReclamer(2026, 8, [], null)
     expect(ex.map((e) => e.annee)).toEqual([2025, 2026])
   })
 
   it("une liste de clôtures INCONNUE réclame, elle ne se tait pas", () => {
     // Une lecture refusée se passe en liste vide (voir lireAnneesCloturees) : l'échec tombe du côté
     // qui demande un document de trop, jamais du côté qui fabrique une bonne nouvelle.
-    expect(exercicesAReclamer(2026, 8, []).map((e) => e.annee)).toEqual([2025, 2026])
+    expect(exercicesAReclamer(2026, 8, [], null).map((e) => e.annee)).toEqual([2025, 2026])
   })
 
   it("l'exercice en cours est toujours rendu, même clôturé par erreur", () => {
     // Clôturer l'année EN COURS est possible (rien ne l'interdit en base) et ne doit pas faire
     // disparaître l'écran de dépôt du client : il lui reste des mois à envoyer.
-    const ex = exercicesAReclamer(2026, 8, [2026, 2025])
+    const ex = exercicesAReclamer(2026, 8, [2026, 2025], null)
     expect(ex.map((e) => e.annee)).toEqual([2026])
+  })
+})
+
+// NEUF3-Q3 (A), 03/12/2026 : la première année tenue du dossier. Un exercice antérieur ne se réclame pas ; l'exercice en cours,
+// toujours ; nulle (« non dite »), la règle d'hier à l'identique. Données FICTIVES.
+describe('exercicesAReclamer — la première année tenue (NEUF3-Q3)', () => {
+  it('un dossier tenu depuis l’année en cours ne se voit pas réclamer l’exercice précédent', () => {
+    // Le cas d'un dossier ouvert en décembre 2026 : 2025 n'a jamais été tenu, les douze relevés de 2025 sont du bruit.
+    const ex = exercicesAReclamer(2026, 11, [], 2026)
+    expect(ex.map((e) => e.annee)).toEqual([2026])
+    expect(ex[0].enCours).toBe(true)
+    expect(ex[0].moisAttendus).toHaveLength(11)
+  })
+
+  it('l’année suivante, l’exercice tenu se réclame de nouveau tant qu’il n’est pas clos', () => {
+    // Au 1er janvier 2027, 2026 est le premier exercice tenu : il se réclame en entier, comme n'importe quel exercice précédent.
+    expect(exercicesAReclamer(2027, 0, [], 2026).map((e) => e.annee)).toEqual([2026, 2027])
+    // … et cesse de l'être une fois clos, la première année ne fait que retirer.
+    expect(exercicesAReclamer(2027, 0, [2026], 2026).map((e) => e.annee)).toEqual([2027])
+  })
+
+  it('une première année plus ancienne que l’exercice précédent ne change rien', () => {
+    expect(exercicesAReclamer(2026, 8, [], 2020).map((e) => e.annee)).toEqual([2025, 2026])
+    expect(exercicesAReclamer(2026, 8, [], 2025).map((e) => e.annee)).toEqual([2025, 2026])
+  })
+
+  it('NON DITE (nulle), la règle d’hier à l’identique, à l’octet près', () => {
+    const hier = (annee: number, mois: number, closes: number[]) => {
+      const ex = []
+      if (!closes.includes(annee - 1)) ex.push({ annee: annee - 1, moisAttendus: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], enCours: false })
+      ex.push({ annee, moisAttendus: Array.from({ length: mois }, (_, i) => i + 1), enCours: true })
+      return ex
+    }
+    for (const [annee, mois, closes] of [[2026, 8, [2025]], [2027, 0, []], [2026, 8, [2024]], [2026, 3, []]] as [number, number, number[]][]) {
+      expect(exercicesAReclamer(annee, mois, closes, null)).toEqual(hier(annee, mois, closes))
+    }
+  })
+
+  it('l’exercice en cours se réclame toujours, même devant une première année dite dans l’avenir', () => {
+    // Une année tenue « dans l'avenir » ne fait pas taire l'année où l'on est : seul l'exercice PRÉCÉDENT se retire.
+    const ex = exercicesAReclamer(2026, 8, [], 2027)
+    expect(ex.map((e) => e.annee)).toEqual([2026])
+    expect(ex[0].moisAttendus).toHaveLength(8)
+  })
+
+  it('une valeur qui n’est pas une année entière se lit « non dite » : le côté qui demande un document de trop', () => {
+    expect(exercicesAReclamer(2026, 8, [], Number.NaN).map((e) => e.annee)).toEqual([2025, 2026])
+    expect(exercicesAReclamer(2026, 8, [], 2025.5).map((e) => e.annee)).toEqual([2025, 2026])
+  })
+})
+
+describe('reserveCloturesInconnues — la première année tenue (NEUF3-Q3)', () => {
+  it('dit la clôture qu’on n’a pas pu lire quand l’exercice précédent se réclame, dans les deux registres', () => {
+    const technique = reserveCloturesInconnues('lecture refusée', 2026, { technique: true, premiereAnneeTenue: null })
+    expect(technique).toContain("l'exercice 2025 est clôturé")
+    expect(technique).toContain('il reste donc réclamé ci-dessous')
+    expect(reserveCloturesInconnues('lecture refusée', 2026, { technique: false, premiereAnneeTenue: null })).toContain('ton comptable')
+    // Tenu depuis avant l'exercice précédent : la phrase d'hier.
+    expect(reserveCloturesInconnues('lecture refusée', 2026, { technique: true, premiereAnneeTenue: 2024 })).toBe(technique)
+  })
+
+  it('se TAIT quand l’exercice précédent n’est pas réclamé : « il reste donc réclamé » serait faux', () => {
+    expect(reserveCloturesInconnues('lecture refusée', 2026, { technique: true, premiereAnneeTenue: 2026 })).toBeNull()
+    expect(reserveCloturesInconnues('lecture refusée', 2026, { technique: false, premiereAnneeTenue: 2026 })).toBeNull()
+  })
+
+  it('se tait toujours quand la lecture a réussi, première année dite ou non', () => {
+    expect(reserveCloturesInconnues(null, 2026, { technique: true, premiereAnneeTenue: null })).toBeNull()
+    expect(reserveCloturesInconnues(null, 2026, { technique: true, premiereAnneeTenue: 2024 })).toBeNull()
   })
 })
 
@@ -64,7 +134,7 @@ describe('moisManquantsDe', () => {
   ]
 
   it("ne retient que les mois de SON exercice", () => {
-    const [precedent, courant] = exercicesAReclamer(2026, 3, [])
+    const [precedent, courant] = exercicesAReclamer(2026, 3, [], null)
     // 2025 : douze mois attendus, juillet et décembre présents.
     expect(moisManquantsDe(precedent, lignes)).toEqual([1, 2, 3, 4, 5, 6, 8, 9, 10, 11])
     // 2026 : trois mois attendus, janvier et février présents.
@@ -74,13 +144,13 @@ describe('moisManquantsDe', () => {
   it("UNE LIGNE DE L'AUTRE ANNÉE NE COMBLE PAS UN MOIS", () => {
     // C'est l'appariement exact qui a déjà été fait de travers : un relevé de juillet 2025 ne vaut
     // pas relevé de juillet 2026. Le filtre d'année vit DANS le module, pas chez l'appelant.
-    const [courant] = exercicesAReclamer(2026, 8, [2025])
+    const [courant] = exercicesAReclamer(2026, 8, [2025], null)
     expect(courant.annee).toBe(2026)
     expect(moisManquantsDe(courant, [{ date: '2025-07-15' }])).toContain(7)
   })
 
   it('ne réclame rien quand aucun mois n’est encore révolu', () => {
-    const [courant] = exercicesAReclamer(2027, 0, [2026])
+    const [courant] = exercicesAReclamer(2027, 0, [2026], null)
     expect(courant.annee).toBe(2027)
     expect(moisManquantsDe(courant, [])).toEqual([])
   })
@@ -121,14 +191,14 @@ describe('anneesQuiNeSeReclamentPlus', () => {
   })
 
   it('l’exercice précédent validé mais pas clos ne se réclame plus ; non validé, si', () => {
-    expect(exercicesAReclamer(2026, 0, anneesQuiNeSeReclamentPlus([], [2025])).map((e) => e.annee)).toEqual([2026])
-    expect(exercicesAReclamer(2026, 0, anneesQuiNeSeReclamentPlus([], [2024])).map((e) => e.annee)).toEqual([2025, 2026])
+    expect(exercicesAReclamer(2026, 0, anneesQuiNeSeReclamentPlus([], [2025]), null).map((e) => e.annee)).toEqual([2026])
+    expect(exercicesAReclamer(2026, 0, anneesQuiNeSeReclamentPlus([], [2024]), null).map((e) => e.annee)).toEqual([2025, 2026])
   })
 })
 
 // PRAT-Q2 (A), 02/12/2026 : un point dont la liste n'est pas lue en entier ne dit ni « reçu » ni « en attente », et ne compte pas.
 describe('pointsAEnvoyer — une liste lue en partie ne dit rien de son point', () => {
-  const exercices = exercicesAReclamer(2026, 8, [2025])
+  const exercices = exercicesAReclamer(2026, 8, [2025], null)
   const entieres = { releves: true, cotisations: true, depots: true }
   const base = { exercices, anneeEnCours: 2026, lignes: [], cotisations: [], depots: [] }
 

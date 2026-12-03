@@ -104,7 +104,7 @@ function arbre(statutTva: 'exonere' | null = 'exonere') {
   return (
     <ExercicesValidesProvider exercices={AUCUN_EXERCICE_VALIDE} relire={relire}>
       <ChecklistTab
-        dossierId={D} assujettiTva={false} periodiciteTva="trimestrielle" statutTva={statutTva} modele={TRESORERIE}
+        premiereAnneeTenue={null} dossierId={D} assujettiTva={false} periodiciteTva="trimestrielle" statutTva={statutTva} modele={TRESORERIE}
         ventesParLesFactures={false} codeNaf="86.90D" onNavigate={() => {}}
       />
     </ExercicesValidesProvider>

@@ -17,6 +17,9 @@ import DossiersList, { PRIORITES_SANS_DOSSIER } from './DossiersList'
 // d'un `valeur={filtered.length - nbAvecAlerte}`, où `filtered.length` est par ailleurs parfaitement
 // légitime. Seul le rendu le montre : on tape, et le tableau de bord ne bouge pas.
 const faux = vi.hoisted(() => ({
+  // Le drapeau de la première année tenue (NEUF3-Q3 (A)), joué dans ses deux états par un accesseur : baissé partout dans ce fichier
+  // sauf sous « la première année tenue », qui le lève.
+  premiereAnneeTenuePrevue: false,
   parTable: {} as Record<string, unknown[]>,
   signaux: 0,
   // Les lignes envoyées à `insert`, dans l'ordre : UNE entrée = UN dossier créé en base, que rien ne dédoublonne.
@@ -38,6 +41,14 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ session: { user: { 
 // LE MODÈLE DE PLAN DU CABINET (ligne 43, PC5 ; drapeau levé le 12/11/2026, la migration en production) : ce fichier
 // garde l'état d'avant, le drapeau baissé — la levée a ses propres tests (DossiersListModele.test.tsx).
 vi.mock('../lib/modeleDuCabinet', async (original) => ({ ...(await original<typeof import('../lib/modeleDuCabinet')>()), MODELE_DU_CABINET_PREVU: false }))
+
+// LA PREMIÈRE ANNÉE TENUE (NEUF3-Q3 (A)) : le drapeau de la migration, par un accesseur que `faux` commande. La création par le
+// modèle du cabinet (l'autre chemin d'insertion) est jouée dans DossiersListModele.test.tsx.
+vi.mock('../lib/premiereAnneeTenue', async (original) => ({
+  ...(await original<typeof import('../lib/premiereAnneeTenue')>()),
+  get PREMIERE_ANNEE_TENUE_PREVUE() { return faux.premiereAnneeTenuePrevue },
+}))
+beforeEach(() => { faux.premiereAnneeTenuePrevue = false })
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
@@ -416,6 +427,119 @@ describe('DossiersList — l’exercice précédent encore réclamé', () => {
     expect(valeurTuile('À régler')).toBe('2')
     expect(valeurTuile('À jour')).toBe('1')
     expect(screen.getAllByText(`11 relevé(s) ${ANNEE - 1} manquant(s)`).length).toBeGreaterThan(0)
+  })
+})
+
+// LA PREMIÈRE ANNÉE TENUE (NEUF3-Q3 (A), lib/premiereAnneeTenue.ts) : un dossier que le cabinet tient depuis cette année ne se voit pas
+// réclamer l'exercice d'avant, au tableau de bord comme à sa Vue d'ensemble — sous le drapeau de sa migration, joué dans ses deux états.
+// Le scénario est celui de « l'exercice précédent encore réclamé » : Bravo n'a qu'un relevé de l'an dernier, onze mois manquants.
+describe('DossiersList — la première année tenue : l’exercice d’avant ne se réclame pas', () => {
+  async function monterLeScenario(colonneDeBravo: { premiere_annee_tenue: number | null } | null) {
+    await afficher()
+    cleanup()
+    faux.parTable.exercices_clotures = [{ dossier_id: 'alpha', annee: ANNEE - 1 }]
+    faux.parTable.exercices_valides = [{ dossier_id: 'charlie', annee: ANNEE - 1 }]
+    faux.parTable.lignes_bancaires = [
+      ...relevesComplets('bravo'), ...relevesComplets('charlie'),
+      { dossier_id: 'bravo', date: `${ANNEE - 1}-03-05` },
+    ]
+    // « null » côté test : la lecture ne porte PAS la colonne (la base d'avant la migration) — ce n'est pas une année nulle.
+    faux.parTable.dossiers = [
+      dossier('alpha', 'Alpha Santé'),
+      { ...dossier('bravo', 'Bravo Cabinet'), ...(colonneDeBravo ?? {}) },
+      dossier('charlie', 'Charlie Soins'),
+    ]
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+  }
+  const badgeDeBravo = () => screen.queryAllByText(`11 relevé(s) ${ANNEE - 1} manquant(s)`).length
+
+  it('levé, tenu depuis l’année en cours : Bravo n’a plus de relevé de l’an dernier à fournir — seule Alpha reste « À régler »', async () => {
+    faux.premiereAnneeTenuePrevue = true
+    await monterLeScenario({ premiere_annee_tenue: ANNEE })
+    expect(valeurTuile('À régler')).toBe('1')
+    expect(valeurTuile('À jour')).toBe('2')
+    expect(badgeDeBravo()).toBe(0)
+  })
+
+  it('levé, tenu depuis l’an dernier : l’exercice précédent se réclame comme hier', async () => {
+    faux.premiereAnneeTenuePrevue = true
+    await monterLeScenario({ premiere_annee_tenue: ANNEE - 1 })
+    expect(valeurTuile('À régler')).toBe('2')
+    expect(valeurTuile('À jour')).toBe('1')
+    expect(badgeDeBravo()).toBeGreaterThan(0)
+  })
+
+  it('levé, année non dite (nulle) : tout se réclame comme hier — jamais « tenu depuis toujours » ni « depuis cette année »', async () => {
+    faux.premiereAnneeTenuePrevue = true
+    await monterLeScenario({ premiere_annee_tenue: null })
+    expect(valeurTuile('À régler')).toBe('2')
+    expect(badgeDeBravo()).toBeGreaterThan(0)
+  })
+
+  it('levé, colonne absente de la lecture : comme une année non dite', async () => {
+    faux.premiereAnneeTenuePrevue = true
+    await monterLeScenario(null)
+    expect(valeurTuile('À régler')).toBe('2')
+    expect(badgeDeBravo()).toBeGreaterThan(0)
+  })
+
+  it('baissé : une année portée par la lecture ne change rien — la colonne n’existe pas encore en base, la règle est celle d’hier', async () => {
+    await monterLeScenario({ premiere_annee_tenue: ANNEE })
+    expect(valeurTuile('À régler')).toBe('2')
+    expect(valeurTuile('À jour')).toBe('1')
+    expect(badgeDeBravo()).toBeGreaterThan(0)
+  })
+})
+
+// « NOUVEAU DOSSIER » POSE L'ANNÉE EN COURS (NEUF3-Q3 (A)) : le dossier que le cabinet crée est tenu depuis l'année du jour, AU JOUR DE
+// PARIS lu au clic ; baissé, l'insertion part exactement comme hier — la colonne n'existe pas, et la base refuserait une clé inconnue.
+describe('DossiersList — « Nouveau dossier » pose la première année tenue', () => {
+  beforeEach(() => {
+    faux.parTable = { dossiers: [dossier('alpha', 'Alpha Santé')] }
+    faux.signaux = 0
+    faux.creations = []
+    faux.porteCreation = null
+    faux.erreurCreation = null
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  async function creerUnDossier() {
+    await act(async () => { render(<MemoryRouter initialEntries={['/dossiers?nouveau=1']}><DossiersList /></MemoryRouter>) })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Nom du client'), { target: { value: 'Cabinet Martin' } }) })
+    await act(async () => { screen.getByRole('button', { name: 'Créer' }).click() })
+  }
+  // La ligne d'hier, clé pour clé : un `toEqual` sur elle voit la colonne de trop comme la colonne manquante.
+  const LIGNE_D_HIER = { nom: 'Cabinet Martin', siret: null, contact_nom: null, contact_email: null, code_naf: null, libelle_naf: null }
+
+  it('baissé : l’insertion est celle d’hier, sans la colonne', async () => {
+    await creerUnDossier()
+    expect(faux.creations).toEqual([LIGNE_D_HIER])
+  })
+
+  it('levé : l’année en cours du jour de Paris, et rien d’autre de changé', async () => {
+    faux.premiereAnneeTenuePrevue = true
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-03T10:00:00Z'))
+    await creerUnDossier()
+    expect(faux.creations).toEqual([{ ...LIGNE_D_HIER, premiere_annee_tenue: 2026 }])
+  })
+
+  it('levé, le soir du 31 décembre : minuit passé à Paris, l’année suivante — jamais l’année UTC', async () => {
+    faux.premiereAnneeTenuePrevue = true
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 23 h 30 UTC le 31 décembre : 0 h 30 le 1er janvier 2027 à Paris.
+    vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
+    await creerUnDossier()
+    expect(faux.creations).toEqual([{ ...LIGNE_D_HIER, premiere_annee_tenue: 2027 }])
+  })
+
+  it('levé, le 31 décembre à 23 h 59 à Paris : encore l’année qui finit — la frontière est celle de Paris, des deux côtés', async () => {
+    faux.premiereAnneeTenuePrevue = true
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 22 h 59 UTC le 31 décembre : 23 h 59 le 31 décembre à Paris (heure d'hiver, UTC+1) — encore 2026.
+    vi.setSystemTime(new Date('2026-12-31T22:59:00Z'))
+    await creerUnDossier()
+    expect(faux.creations).toEqual([{ ...LIGNE_D_HIER, premiere_annee_tenue: 2026 }])
   })
 })
 

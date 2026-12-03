@@ -52,7 +52,7 @@ function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
 const CONTEXTE: ContexteDeLaChecklist = {
   assujettiTva: false, periodiciteTva: 'trimestrielle', statutTva: 'exonere', modele: { mode: 'tresorerie', compteNotesDeFrais: '108000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT },
   frontiere: null, anneesValidees: [], aujourdHui: '2026-11-20', anneeCourante: 2026, moisEcoules: 10, premierJourDuMois: '2026-11-01',
-  offreAssuranceMaladie: { codeNaf: '86.90E', moduleOuvert: true },
+  premiereAnneeTenue: null, offreAssuranceMaladie: { codeNaf: '86.90E', moduleOuvert: true },
 }
 
 // Un crédit de la CPAM dans la période d'un import, sans paiement qui fasse son montant.

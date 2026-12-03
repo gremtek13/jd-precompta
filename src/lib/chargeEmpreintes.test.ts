@@ -216,7 +216,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
     }, {
       assujettiTva: false, periodiciteTva: 'mensuelle', statutTva: null, modele: MODELE, frontiere: null, anneesValidees: [],
       aujourdHui: `${ANNEE}-12-31`, anneeCourante: ANNEE, moisEcoules: 11, premierJourDuMois: `${ANNEE}-12-01`,
-      offreAssuranceMaladie: { codeNaf: '86.22C', moduleOuvert: true },
+      premiereAnneeTenue: null, offreAssuranceMaladie: { codeNaf: '86.22C', moduleOuvert: true },
     })),
     candidatsPieces: empreinte(libres.map((l) => candidatsPieces(l, a.pieces, piecesPayees(paiements), ventes.sources).map((p) => p.id))),
     planAutomatique: empreinte(planRapprochementAutomatique(libres, a.pieces, a.cotisations, {

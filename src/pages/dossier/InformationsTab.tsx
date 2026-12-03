@@ -15,6 +15,7 @@ import SourceDesVentesCard, { type ReglageRendu } from './SourceDesVentesCard'
 import NumerotationDesFacturesCard from './NumerotationDesFacturesCard'
 import HausseDuChiffreDAffairesCard from './HausseDuChiffreDAffairesCard'
 import ComptesBancairesCard from './ComptesBancairesCard'
+import PremiereAnneeTenueCard from './PremiereAnneeTenueCard'
 import DossierDuCabinetCard from './DossierDuCabinetCard'
 import LettresDeMissionCard from './LettresDeMissionCard'
 import MissionsEnVigueurCard from './MissionsEnVigueurCard'
@@ -24,6 +25,7 @@ import DepartDuClientCard from './DepartDuClientCard'
 import { useDepartDuDossier } from '../../lib/departDuClientLecture'
 import { DEPART_DU_CLIENT_PREVU, ceQueLaSuppressionPerd, exercicesSansPaquet, refusDeLaSuppressionAuDepart } from '../../lib/departDuClient'
 import { aujourdHuiAParis } from '../../lib/format'
+import { PREMIERE_ANNEE_TENUE_PREVUE } from '../../lib/premiereAnneeTenue'
 import { messageErreur } from '../../lib/messageErreur'
 import { PAIEMENTS_ASSURANCE_MALADIE_PREVUS } from '../../lib/paiementsAssuranceMaladie'
 import { importsDeLaLecture, phraseDeLaSectionAuCabinet, sectionAssuranceMaladie } from '../../lib/sectionAssuranceMaladie'
@@ -88,12 +90,18 @@ interface Props {
   // Le code NAF, tel que `DossierDetail` l'a lu (`undefined` : pas lu) : la phrase de la section des paiements de l'assurance
   // maladie, offerte sur un code de santé seulement (NOE4-Q1 (C)).
   dossierCodeNaf: string | null | undefined
+  // La première année que le cabinet tient pour ce dossier (NEUF3-Q3 (A), lib/premiereAnneeTenue.ts), telle que `DossierDetail` l'a
+  // lue : nulle quand il ne l'a pas dite, `undefined` quand la lecture ne portait pas la colonne (le dossier pas encore lu, ou la
+  // colonne absente) — la carte ne s'offre pas : nulle, elle écraserait d'une valeur qu'elle ignore. Sans valeur par défaut.
+  dossierPremiereAnneeTenue: number | null | undefined
   // Le modèle comptable du dossier : le forfait kilométrique s'écrit face au compte du dirigeant qu'il désigne
   // (voir VehiculesCard).
   modele: ModeleComptable
   // Les colonnes écrites, TELLES QUE LA BASE LES A RENDUES (les six, ou le SIRET et l'adresse seuls).
   // Et la version du dossier que la base a posée en les écrivant (VERS-Q2) : la page la garde, le geste suivant part d'elle.
   onIdentiteUpdated: (identite: Partial<IdentiteRendue> & { updated_at?: string }) => void
+  // La première année tenue TELLE QUE LA BASE L'A RENDUE, et la version du dossier qu'elle a posée en l'écrivant (VERS-Q2).
+  onPremiereAnneeTenueUpdated: (modification: { premiere_annee_tenue: number | null; updated_at?: string }) => void
   // La version du dossier lu (`updated_at`, tenue par la base, VERS-Q1), que l'enregistrement de l'identité retient (VERS-Q2).
   // Nulle, le dossier n'est pas lu : la base refuse, rien n'est écrasé. Sans valeur par défaut.
   versionDuDossier: string | null
@@ -109,7 +117,8 @@ interface Props {
 
 export default function InformationsTab({
   dossierId, dossierNom, dossierSiret, dossierAdresse, dossierCabinetId, dossierDenomination, dossierRcsVille, dossierFormeJuridique, dossierCapital,
-  dossierCodeNaf, modele, onIdentiteUpdated, versionDuDossier, onDossierARelire, onReglageUpdated, onPlanRelu,
+  dossierCodeNaf, dossierPremiereAnneeTenue, modele, onIdentiteUpdated, onPremiereAnneeTenueUpdated, versionDuDossier, onDossierARelire,
+  onReglageUpdated, onPlanRelu,
 }: Props) {
   const { estChef, isSuperAdmin } = useAuth()
   const navigate = useNavigate()
@@ -491,6 +500,17 @@ export default function InformationsTab({
         </div>
       </form>
     </div>
+
+    {/* La première année tenue (NEUF3-Q3 (A)) : un réglage du dossier, qui dit à partir de quel exercice la Vue d'ensemble et le
+        tableau de bord réclament ses relevés. Sous `PREMIERE_ANNEE_TENUE_PREVUE`, baissé : la carte ne s'offre pas — la colonne
+        n'existe pas. Elle ne s'offre pas non plus quand la lecture du dossier ne l'a pas portée (`undefined`) ni tant que sa version
+        n'est pas lue. Clé par dossier : la page ne se remonte pas d'un dossier à l'autre. */}
+    {PREMIERE_ANNEE_TENUE_PREVUE && dossierPremiereAnneeTenue !== undefined && versionDuDossier !== null && (
+      <PremiereAnneeTenueCard
+        key={dossierId} dossierId={dossierId} premiereAnnee={dossierPremiereAnneeTenue} versionDuDossier={versionDuDossier}
+        onPremiereAnneeUpdated={onPremiereAnneeTenueUpdated} onDossierARelire={onDossierARelire}
+      />
+    )}
 
     {/* La source des ventes (chantier EC-Q3, étape VF8b) : un réglage du dossier, comme son identité, et qui commande ce que
         comptent ses factures — juste après elle. La carte lit et écrit seule (SourceDesVentesCard.tsx). */}

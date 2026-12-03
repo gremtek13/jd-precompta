@@ -28,6 +28,7 @@
 // se serait trompée sur tous les dossiers en retard — c'est-à-dire ceux qui ont justement besoin
 // qu'on réclame.
 import { anneeDe, anneeLocaleDe, moisDe } from './format'
+import { exerciceReclame } from './premiereAnneeTenue'
 
 export interface ExerciceAReclamer {
   annee: number
@@ -52,11 +53,17 @@ export interface ExerciceAReclamer {
 // `anneesCloturees` INCONNU (lecture refusée) se passe en liste vide, donc on continue de réclamer :
 // l'échec tombe du côté qui demande un document de trop, jamais du côté qui se tait. L'inverse
 // fabriquerait la bonne nouvelle que ce module existe pour empêcher.
+//
+// LA PREMIÈRE ANNÉE TENUE (NEUF3-Q3 (A), 03/12/2026) : un exercice antérieur à l'année que le cabinet dit tenir depuis ne se réclame
+// pas — un dossier ouvert en décembre 2026, tenu depuis 2026, n'a jamais eu de 2025 à clôturer, et le lui réclamer serait du bruit.
+// Elle ne retire QUE l'exercice précédent, jamais l'exercice en cours, et nulle (« non dite ») tout se réclame comme hier
+// (lib/premiereAnneeTenue.ts). PARAMÈTRE OBLIGATOIRE, sans valeur par défaut : un appelant qui l'oublierait réclamerait encore ce que le
+// cabinet a dit ne pas tenir ; il choisit, par écrit, et `null` est le choix d'hier.
 export function exercicesAReclamer(
-  annee: number, moisEcoules: number, anneesCloturees: number[],
+  annee: number, moisEcoules: number, anneesCloturees: number[], premiereAnneeTenue: number | null,
 ): ExerciceAReclamer[] {
   const exercices: ExerciceAReclamer[] = []
-  if (!anneesCloturees.includes(annee - 1)) {
+  if (!anneesCloturees.includes(annee - 1) && exerciceReclame(annee - 1, premiereAnneeTenue)) {
     exercices.push({ annee: annee - 1, moisAttendus: MOIS_DE_L_ANNEE, enCours: false })
   }
   exercices.push({
@@ -114,9 +121,12 @@ export function pointsUtiles<T extends { annee: number; ok: boolean }>(
 //
 // Rendue `null` quand la lecture a réussi — une mise en garde permanente cesse d'être lue.
 export function reserveCloturesInconnues(
-  motif: string | null, annee: number, options: { technique: boolean },
+  motif: string | null, annee: number, options: { technique: boolean; premiereAnneeTenue: number | null },
 ): string | null {
   if (!motif) return null
+  // L'exercice précédent n'est pas réclamé (NEUF3-Q3) : la clôture qu'on n'a pas pu lire ne change rien à la liste, et la phrase qui
+  // dit « il reste donc réclamé » serait fausse. Le même paramètre que `exercicesAReclamer`, pour que les deux ne divergent pas.
+  if (!exerciceReclame(annee - 1, options.premiereAnneeTenue)) return null
   if (!options.technique) {
     return `Certains documents demandés ci-dessus peuvent concerner une année que ton comptable a `
       + `déjà bouclée — dans ce cas il te le dira, tu n'as rien à faire.`

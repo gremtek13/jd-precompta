@@ -246,6 +246,10 @@ export interface ContexteDeLaChecklist {
   // L'année et les mois écoulés, d'un même instant (`anneeEtMoisEcoules`).
   anneeCourante: number
   moisEcoules: number
+  // La première année que le cabinet tient pour ce dossier (NEUF3-Q3 (A), lib/premiereAnneeTenue.ts) : l'exercice précédent qui lui est
+  // antérieur ne se réclame pas. Nulle quand le cabinet ne l'a pas dite — ou le drapeau baissé — : tout se réclame comme hier.
+  // Sans valeur par défaut : le tableau de bord suit la même règle, et un appelant qui l'oublierait ferait diverger les deux.
+  premiereAnneeTenue: number | null
   // `premierJourDuMoisCourant()`, lu au rendu : il dit quelles périodes de TVA sont échues.
   premierJourDuMois: string
   // Ce que l'écran sait de l'offre des paiements de l'assurance maladie (NOE6) : le code NAF du dossier, lu au rendu
@@ -314,7 +318,11 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // elle était écrite trois fois et avait déjà divergé deux fois. Ce qui reste ici est ce qui diffère
   // légitimement — le critère de comptage des pièces (voir plus bas) et le registre des libellés.
   // Un exercice validé ne se réclame plus, sans marque posée ni purge (VUE-Q1 (A), `anneesQuiNeSeReclamentPlus`).
-  const exercices = exercicesAReclamer(anneeCourante, moisEcoules, anneesQuiNeSeReclamentPlus(anneesCloturees, anneesValidees))
+  // L'exercice précédent antérieur à la première année tenue ne se réclame pas non plus (NEUF3-Q3 (A)) : le même paramètre que le
+  // tableau de bord (`relevesPrecedentsManquants`), la même règle.
+  const exercices = exercicesAReclamer(
+    anneeCourante, moisEcoules, anneesQuiNeSeReclamentPlus(anneesCloturees, anneesValidees), c.premiereAnneeTenue,
+  )
   // L'exercice en cours est toujours le dernier rendu (le révolu vient avant, dans l'ordre
   // chronologique) — et il est toujours rendu, même marqué clos.
   const exerciceCourant = exercices[exercices.length - 1]

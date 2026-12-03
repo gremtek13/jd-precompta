@@ -33,9 +33,13 @@ interface LigneDossier {
   code_naf?: string | null; libelle_naf?: string | null
   // La nature des recettes que l'onglet Accès fixe (VERS2-Q1).
   categorie_recettes_client?: string | null
+  // La première année tenue (NEUF3-Q3 (A)) : FACULTATIVE — une ligne lue d'avant la migration ne la porte pas.
+  premiere_annee_tenue?: number | null
 }
 
 const faux = vi.hoisted(() => ({
+  // Le drapeau `PREMIERE_ANNEE_TENUE_PREVUE`, joué par un accesseur : baissé, sauf mention contraire.
+  premiereAnneePrevue: false,
   dossiers: {} as Record<string, LigneDossier>,
   // Lecture retenue jusqu'à ce que le test la relâche : c'est ce qui décide quelle réponse arrive
   // la première.
@@ -97,6 +101,11 @@ vi.mock('../lib/modulesDuCabinet', async (original) => {
   const vrai = await original<typeof import('../lib/modulesDuCabinet')>()
   return { ...vrai, get OPTIONS_DES_CABINETS_PREVUES() { return faux.optionsPrevues } }
 })
+// LA PREMIÈRE ANNÉE TENUE (NEUF3-Q3 (A)) : le drapeau de sa migration, joué dans ses deux états.
+vi.mock('../lib/premiereAnneeTenue', async (original) => ({
+  ...(await original<typeof import('../lib/premiereAnneeTenue')>()),
+  get PREMIERE_ANNEE_TENUE_PREVUE() { return faux.premiereAnneePrevue },
+}))
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
@@ -244,8 +253,8 @@ vi.mock('../lib/supabase', () => ({
 vi.mock('./dossier/ChecklistTab', async () => {
   const { useExercicesValides } = await import('../context/ExercicesValidesContext')
   return {
-    default: function DoubleVueDEnsemble({ assujettiTva, statutTva, modele }: {
-      assujettiTva: boolean; statutTva: string | null; modele: { plan: { banque: string } }
+    default: function DoubleVueDEnsemble({ assujettiTva, statutTva, modele, premiereAnneeTenue }: {
+      assujettiTva: boolean; statutTva: string | null; modele: { plan: { banque: string } }; premiereAnneeTenue: number | null
     }) {
       const { frontiere } = useExercicesValides()
       return (
@@ -255,11 +264,20 @@ vi.mock('./dossier/ChecklistTab', async () => {
           <p>Vue d’ensemble — statut {statutTva ?? 'à préciser'}</p>
           <p>Vue d’ensemble — frontière {frontiere ?? 'aucune'}</p>
           <p>Vue d’ensemble — banque {modele.plan.banque}</p>
+          {/* NEUF3-Q3 (A) : la première année tenue que la page PASSE à la règle de l'exercice précédent — nulle quand le cabinet ne l'a pas dite. */}
+          <p>Vue d’ensemble — première année {premiereAnneeTenue ?? 'non dite'}</p>
         </>
       )
     },
   }
 })
+// La révision reçoit, comme la Vue d'ensemble, la première année tenue du dossier (NEUF3-Q3 (A)) : elle réclame l'exercice précédent
+// par la même règle. Doublée : aucun test de cette page n'ouvre son onglet, et l'écran réel lit trop de tables pour s'y monter.
+vi.mock('./dossier/RevisionTab', () => ({
+  default: ({ premiereAnneeTenue }: { premiereAnneeTenue: number | null }) => (
+    <p>Révision — première année {premiereAnneeTenue ?? 'non dite'}</p>
+  ),
+}))
 // Les justificatifs reçoivent le SIRET du dossier : la fenêtre « Plateforme du client » en tire le SIREN sans lequel
 // elle ne sait pas à quel dossier une facture reçue est adressée (lib/receptionPlateforme.ts). Le double le montre.
 vi.mock('./dossier/PiecesTab', () => ({
@@ -288,7 +306,7 @@ vi.mock('./dossier/InformationsTab', async () => {
   return {
     default: function InformationsDouble({
       dossierSiret, dossierAdresse, dossierDenomination, dossierRcsVille, dossierFormeJuridique, dossierCapital, modele, onIdentiteUpdated,
-      onReglageUpdated,
+      onReglageUpdated, dossierPremiereAnneeTenue, onPremiereAnneeTenueUpdated, versionDuDossier,
     }: {
       dossierSiret: string | null
       dossierAdresse: string | null
@@ -299,6 +317,9 @@ vi.mock('./dossier/InformationsTab', async () => {
       modele: { mode: string; compteNotesDeFrais: string }
       onIdentiteUpdated: (identite: Record<string, unknown>) => void
       onReglageUpdated: (dossierId: string, reglage: { ventes_par_les_factures: boolean; ventes_par_les_factures_depuis: string | null }) => void
+      dossierPremiereAnneeTenue: number | null | undefined
+      onPremiereAnneeTenueUpdated: (modification: { premiere_annee_tenue: number | null; updated_at?: string }) => void
+      versionDuDossier: string | null
     }) {
       const [siret] = useState(dossierSiret ?? '')
       // Ce que la page PASSE : une colonne que la lecture n'a pas portée arrive `undefined` (dite « non lue »), jamais nulle.
@@ -307,6 +328,12 @@ vi.mock('./dossier/InformationsTab', async () => {
         <>
           <p>Formulaire d’identité — SIRET {siret || '(vide)'}</p>
           <p>Informations — {modele.mode} — {modele.compteNotesDeFrais}</p>
+          {/* NEUF3-Q3 (A) : la colonne telle que la lecture l'a portée, la version du dossier lu, et le geste de la carte — la
+              colonne et la version que la base a RENDUES, que la page fusionne dans CE dossier. */}
+          <p>Première année tenue — {dit(dossierPremiereAnneeTenue)} — version {versionDuDossier ?? '(aucune)'}</p>
+          <button onClick={() => onPremiereAnneeTenueUpdated({ premiere_annee_tenue: 2027, updated_at: '2026-12-03T09:00:00Z' })}>
+            Dire 2027 (double)
+          </button>
           <p>
             Identité légale — {dit(dossierDenomination)} — {dit(dossierRcsVille)} — {dit(dossierFormeJuridique)} — {dit(dossierCapital)}
             {' '}— adresse {dit(dossierAdresse)} — SIRET passé {dit(dossierSiret)}
@@ -665,6 +692,7 @@ beforeEach(() => {
   faux.retenuesModules = {}
   faux.lecturesModules = []
   faux.optionsPrevues = false
+  faux.premiereAnneePrevue = false
 })
 
 describe('Page d’un dossier — l’assistant dans le panneau de droite', () => {
@@ -1699,5 +1727,95 @@ describe('Page d’un dossier — les modules du cabinet du dossier (OPT3-Q1)', 
     expect(screen.getByText('Vue d’ensemble du dossier')).toBeTruthy()
     expect(screen.queryByLabelText('Chargement des écrans du dossier')).toBeNull()
     expect(faux.lecturesModules).toEqual(['d1', 'd2'])
+  })
+})
+
+// LA PREMIÈRE ANNÉE TENUE (NEUF3-Q3 (A), lib/premiereAnneeTenue.ts) : la page la lit du dossier AFFICHÉ et la passe à la règle de « l'exercice
+// précédent réclamé » de la Vue d'ensemble et de la révision — SOUS le drapeau de sa migration, joué dans ses deux états : baissé, nulle,
+// et la règle d'hier tourne à l'identique, même sur une ligne qui porterait déjà l'année. L'onglet Informations reçoit la colonne
+// TELLE QUE LA LECTURE L'A PORTÉE (`undefined` quand elle ne l'a pas portée : la carte ne s'offre pas), et la page fusionne dans CE
+// dossier l'année et la version que la base a rendues.
+describe('Page d’un dossier — la première année tenue (NEUF3-Q3 (A))', () => {
+  describe('le drapeau baissé : la règle d’hier', () => {
+    it('la Vue d’ensemble et la révision reçoivent « non dite », même sur un dossier qui porte une année', async () => {
+      faux.dossiers.d1.premiere_annee_tenue = 2026
+      await afficher('/dossiers/d1/checklist')
+      expect(screen.getByText('Vue d’ensemble — première année non dite')).toBeTruthy()
+      cleanup()
+      await afficher('/dossiers/d1/revision')
+      expect(screen.getByText('Révision — première année non dite')).toBeTruthy()
+    })
+  })
+
+  describe('le drapeau levé', () => {
+    beforeEach(() => { faux.premiereAnneePrevue = true })
+
+    it('la Vue d’ensemble et la révision reçoivent l’année du dossier affiché', async () => {
+      faux.dossiers.d1.premiere_annee_tenue = 2026
+      await afficher('/dossiers/d1/checklist')
+      expect(screen.getByText('Vue d’ensemble — première année 2026')).toBeTruthy()
+      cleanup()
+      await afficher('/dossiers/d1/revision')
+      expect(screen.getByText('Révision — première année 2026')).toBeTruthy()
+    })
+
+    it('une année nulle, ou une colonne que la lecture n’a pas portée : « non dite » — tout se réclame comme hier', async () => {
+      faux.dossiers.d1.premiere_annee_tenue = null
+      await afficher('/dossiers/d1/checklist')
+      expect(screen.getByText('Vue d’ensemble — première année non dite')).toBeTruthy()
+      cleanup()
+      // d2 ne porte pas la colonne : la lecture d'avant la migration.
+      await afficher('/dossiers/d2/checklist')
+      expect(screen.getByText('Vue d’ensemble — première année non dite')).toBeTruthy()
+      cleanup()
+      await afficher('/dossiers/d2/revision')
+      expect(screen.getByText('Révision — première année non dite')).toBeTruthy()
+    })
+
+    it('l’année d’un dossier ne passe pas à l’autre : d2, sans année, reste « non dite » quand d1 porte 2026', async () => {
+      faux.dossiers.d1.premiere_annee_tenue = 2026
+      await afficher('/dossiers/d1/checklist')
+      expect(screen.getByText('Vue d’ensemble — première année 2026')).toBeTruthy()
+      await allerAuDossier('Bravo Santé')
+      expect(titre()).toBe('Bravo Santé')
+      expect(screen.getByText('Vue d’ensemble — première année non dite')).toBeTruthy()
+      expect(screen.queryByText('Vue d’ensemble — première année 2026')).toBeNull()
+    })
+  })
+
+  describe('l’onglet Informations', () => {
+    it('reçoit la colonne telle que la lecture l’a portée — « non lue » quand elle ne l’était pas, jamais nulle —, la version du dossier lu', async () => {
+      faux.premiereAnneePrevue = true
+      faux.dossiers.d2.premiere_annee_tenue = 2026
+      faux.dossiers.d2.updated_at = '2026-11-29T08:00:00Z'
+      await afficher('/dossiers/d2/informations')
+      expect(screen.getByText('Première année tenue — 2026 — version 2026-11-29T08:00:00Z')).toBeTruthy()
+      cleanup()
+      await afficher('/dossiers/d1/informations')
+      expect(screen.getByText('Première année tenue — non lue — version (aucune)')).toBeTruthy()
+      cleanup()
+      faux.dossiers.d1.premiere_annee_tenue = null
+      await afficher('/dossiers/d1/informations')
+      expect(screen.getByText('Première année tenue — (vide) — version (aucune)')).toBeTruthy()
+    })
+
+    it('fusionne dans le dossier l’année ET la version que la base a rendues : le geste suivant les trouve', async () => {
+      faux.premiereAnneePrevue = true
+      faux.dossiers.d2.premiere_annee_tenue = null
+      faux.dossiers.d2.updated_at = '2026-11-29T08:00:00Z'
+      await afficher('/dossiers/d2/informations')
+      expect(screen.getByText('Première année tenue — (vide) — version 2026-11-29T08:00:00Z')).toBeTruthy()
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Dire 2027 (double)' })) })
+      expect(screen.getByText('Première année tenue — 2027 — version 2026-12-03T09:00:00Z')).toBeTruthy()
+    })
+
+    it('ne fusionne pas dans l’autre dossier : l’année dite sur d2 ne touche pas d1', async () => {
+      faux.premiereAnneePrevue = true
+      await afficher('/dossiers/d2/informations')
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Dire 2027 (double)' })) })
+      cleanup()
+      await afficher('/dossiers/d1/informations')
+      expect(screen.getByText('Première année tenue — non lue — version (aucune)')).toBeTruthy()
+    })
   })
 })
