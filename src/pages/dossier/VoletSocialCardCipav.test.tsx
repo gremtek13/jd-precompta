@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import VoletSocialCard from './VoletSocialCard'
-import { formatMoney } from '../../lib/format'
 import { estimerRetraite } from '../../lib/retraiteDesLiberaux'
 import { estimerCotisationsUrssaf, type EntreeEstimation } from '../../lib/voletSocialPamc'
 import { PHRASE_DE_L_URSSAF_POUR_LA_CIPAV } from '../../lib/retraiteAffichee'
@@ -55,7 +54,8 @@ async function afficher() {
 const choisir = (valeur: string) => fireEvent.change(screen.getByLabelText(/Profession/), { target: { value: valeur } })
 const retraite = () => within(screen.getByRole('region', { name: 'Retraite' }))
 const ligneDe = (libelle: RegExp) => retraite().getByText(libelle).nextElementSibling?.textContent
-const enEuros = (centimes: number) => formatMoney(centimes / 100)
+// À l'euro, comme toute l'estimation de la carte : la forme de l'écran, écrite ici.
+const enEuros = (centimes: number) => `${Math.round(centimes / 100).toLocaleString('fr-FR').replace(/\s/g, '\u202f')}\u00a0€`
 
 // Ce que les modules rendent pour l'entrée que l'écran leur donne.
 const ENTREE: EntreeEstimation = {

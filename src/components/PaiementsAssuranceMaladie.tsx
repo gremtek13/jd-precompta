@@ -15,7 +15,7 @@ import {
   refusAvantLEnvoi, refusDeLImport, refusDuReglage, type ImportAEnvoyer,
 } from '../lib/paiementsAssuranceMaladie'
 import {
-  LIBELLES_DES_PARTS, PRESENTATION_AU_CABINET, PRESENTATION_AU_CLIENT, RAPPEL_AU_CABINET, SANS_LA_CASE_BANQUE, USAGES, VIDE_DIT,
+  EXPLICATION_DES_REJETS_NON_DITS, LIBELLES_DES_PARTS, PRESENTATION_AU_CABINET, REJETS_NON_DITS_COURT, rejetsDuTableauDits, PRESENTATION_AU_CLIENT, RAPPEL_AU_CABINET, SANS_LA_CASE_BANQUE, USAGES, VIDE_DIT,
   confirmationDeLImport, confirmationDuRetrait, ecartsDits, genreDit, montantDit, organismeDuPaiementDit, phraseApresLImport,
   refusDeLaTailleDesPaiements, reglageChoisi, reglageVide, rejetsDits, totalDesPaiements, type ReglageDUnePartALEcran,
   type UsageDUneColonne, PREMIERE_LIGNE_SANS_EN_TETE,
@@ -222,7 +222,7 @@ function Section({ espace, dossierId, lecture, children }: {
                 : 'Aucun geste n’est offert : le retrait d’un import ne dirait pas ce qu’il a remplacé.'}
             />
           )}
-          {apres && <p role="status">{apres}</p>}
+          {apres && <p className="muted" role="status">{apres}</p>}
           {erreur && !fenetre && <p className="error-text" role="alert">{erreur}</p>}
           {entier && (
             <>
@@ -270,6 +270,9 @@ function ListeDesImports({ espace, imports, paiements, enCours, associes, rempla
   const recents = [...imports].reverse()
   const enConfirmation = recents.find((i) => i.id === aRetirer && !associes.has(i.id)) ?? null
   const remplaceesParJournee = journeesRemplacees(remplacements)
+  // Les cellules restent courtes ; ce qu'elles abrègent se dit une fois, sous le tableau (le banc de la démonstration).
+  const rejetsNonDits = recents.some((i) => rejetsDuTableauDits({ nombre: i.nombre_de_rejets, montant_centimes: i.montant_rejete_centimes }) === null)
+  const unAssocie = recents.some((i) => associes.has(i.id))
   return (
     <>
       <h4 style={{ marginBottom: 6 }}>Les imports</h4>
@@ -285,10 +288,13 @@ function ListeDesImports({ espace, imports, paiements, enCours, associes, rempla
                   <td data-libelle="Journées">{i.periode_du === i.periode_au ? `le ${formatDate(i.periode_du)}` : `du ${formatDate(i.periode_du)} au ${formatDate(i.periode_au)}`}</td>
                   <td data-libelle="Paiements">{siens.length}</td>
                   <td data-libelle="Total">{montantDit(totalDesPaiements(siens))}</td>
-                  <td data-libelle="Rejets du fichier">{rejetsDits({ nombre: i.nombre_de_rejets, montant_centimes: i.montant_rejete_centimes })}</td>
+                  <td data-libelle="Rejets du fichier">
+                    {rejetsDuTableauDits({ nombre: i.nombre_de_rejets, montant_centimes: i.montant_rejete_centimes })
+                      ?? <span className="muted" title={EXPLICATION_DES_REJETS_NON_DITS}>{REJETS_NON_DITS_COURT}</span>}
+                  </td>
                   <td data-libelle="">
                     {associes.has(i.id) ? (
-                      <span className="muted" style={{ fontSize: '0.85rem' }}>{refusDuRetraitDImportDit(espace)}</span>
+                      <span className="muted" title={refusDuRetraitDImportDit(espace)}>Associé au relevé</span>
                     ) : (
                       <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={() => onDemanderRetrait(i.id)}>
                         Retirer
@@ -301,6 +307,8 @@ function ListeDesImports({ espace, imports, paiements, enCours, associes, rempla
           </tbody>
         </table>
       </div>
+      {rejetsNonDits && <p className="muted" style={{ margin: '6px 0 0', fontSize: '0.85rem' }}>{EXPLICATION_DES_REJETS_NON_DITS}</p>}
+      {unAssocie && <p className="muted" style={{ margin: '6px 0 0', fontSize: '0.85rem' }}>{`Associé au relevé : ${refusDuRetraitDImportDit(espace)}`}</p>}
       {enConfirmation && (
         <div role="alert" style={{ marginTop: 10 }}>
           <p style={{ marginTop: 0 }}>

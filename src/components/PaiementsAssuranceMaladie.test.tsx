@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import PaiementsAssuranceMaladie from './PaiementsAssuranceMaladie'
 import { REFUS_DE_LA_FONCTION, refusDuConflit } from '../lib/paiementsAssuranceMaladie'
-import { PREMIERE_LIGNE_SANS_EN_TETE, phraseApresLImport } from '../lib/paiementsAssuranceMaladieVue'
+import {
+  EXPLICATION_DES_REJETS_NON_DITS, PREMIERE_LIGNE_SANS_EN_TETE, REJETS_NON_DITS_COURT, phraseApresLImport,
+} from '../lib/paiementsAssuranceMaladieVue'
 import { refusDuRetraitDImportDit } from '../lib/associationsAssuranceMaladieVue'
 import { REFUS_DU_REMPLACEMENT, refusDeLaJourneeAssocieeDit } from '../lib/remplacementDesJourneesAssuranceMaladie'
 import type { PaiementsLus } from '../lib/paiementsAssuranceMaladieLecture'
@@ -244,7 +246,8 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     }])
     const avant = faux.lectures
     await act(async () => { faux.retenir.forEach((r) => r()) })
-    expect(await screen.findByText(phraseApresLImport('client'))).toBeTruthy()
+    // Texte discret, comme ses voisins (le banc de la démonstration le lisait en corps normal).
+    expect((await screen.findByText(phraseApresLImport('client'))).className).toBe('muted')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(faux.lectures).toBe(avant + 1)
   })
@@ -263,13 +266,35 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     for (const espace of ['cabinet', 'client'] as const) {
       faux.lecture = avecAssociations([ASSOCIEE])
       const vue = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
-      expect(await screen.findByText(refusDuRetraitDImportDit(espace))).toBeTruthy()
+      // La cellule courte, la raison dite une fois sous le tableau.
+      expect(await screen.findByText(`Associé au relevé : ${refusDuRetraitDImportDit(espace)}`)).toBeTruthy()
+      expect(screen.getByText('Associé au relevé').getAttribute('title')).toBe(refusDuRetraitDImportDit(espace))
       expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull()
       vue.unmount()
     }
     faux.lecture = avecAssociations([])
     render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     expect(await screen.findByRole('button', { name: 'Retirer' })).toBeTruthy()
+    expect(screen.queryByText(/^Associé au relevé/)).toBeNull()
+  })
+
+  // Le banc de la démonstration du 03/12/2026 : la cellule « Rejets du fichier » portait une phrase à chaque ligne. Elle est
+  // courte, et l'explication se dit une fois sous le tableau, seulement si une ligne l'abrège.
+  it('des rejets que le fichier ne dit pas : une cellule courte par ligne, l’explication une seule fois', async () => {
+    const SANS_REJETS = { ...IMPORT, nombre_de_rejets: null, montant_rejete_centimes: null }
+    faux.lecture = { dossierId: 'd1', etat: 'lus', imports: lue([SANS_REJETS, { ...SANS_REJETS, id: 'i2' }]), paiements: lue([PAYE]),
+      associations: lue([]), remplacements: null }
+    const vue = render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    const cellules = await screen.findAllByText(REJETS_NON_DITS_COURT)
+    expect(cellules).toHaveLength(2)
+    expect(cellules[0].getAttribute('title')).toBe(EXPLICATION_DES_REJETS_NON_DITS)
+    expect(screen.getAllByText(EXPLICATION_DES_REJETS_NON_DITS)).toHaveLength(1)
+    expect(screen.queryByText(/pas dits par le fichier/)).toBeNull()
+    vue.unmount()
+    faux.lecture = avecAssociations([])
+    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    expect(await screen.findByText('aucun rejet')).toBeTruthy()
+    expect(screen.queryByText(EXPLICATION_DES_REJETS_NON_DITS)).toBeNull()
   })
 
   it('des associations lues en partie : le bandeau, et aucun geste', async () => {

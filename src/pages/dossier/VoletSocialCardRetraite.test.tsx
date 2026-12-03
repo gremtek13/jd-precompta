@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import VoletSocialCard from './VoletSocialCard'
-import { formatMoney } from '../../lib/format'
 import { estimerRetraite, type EstimationRetraite } from '../../lib/retraiteDesLiberaux'
 import { PHRASE_DE_LA_CAISSE } from '../../lib/retraiteAffichee'
 
@@ -59,7 +58,8 @@ async function afficher(annee = 2025) {
 const saisir = (libelle: RegExp, valeur: string) => fireEvent.change(screen.getByLabelText(libelle), { target: { value: valeur } })
 const retraite = () => within(screen.getByRole('region', { name: 'Retraite' }))
 const ligneDe = (libelle: RegExp) => retraite().getByText(libelle).nextElementSibling?.textContent
-const enEuros = (centimes: number) => formatMoney(centimes / 100)
+// À l'euro, comme toute l'estimation de la carte (jamais « 7 778,00 € » à côté de « 3 803 € ») : la forme de l'écran, écrite ici.
+const enEuros = (centimes: number) => `${Math.round(centimes / 100).toLocaleString('fr-FR').replace(/\s/g, '\u202f')}\u00a0€`
 
 // La retraite que le module rend pour l'entrée que l'écran lui donne : 80 000 € de recettes, 60 000 € de revenu brut social,
 // 80 000 € d'honoraires conventionnés sans dépassement, une activité ouverte en 2010.
@@ -112,6 +112,9 @@ describe('la retraite dans le volet social', () => {
     expect(retraite().getByText(/prise en charge par l’Assurance maladie \(\d/)).toBeTruthy()
     expect(ligneDe(/^Prise en charge par l’Assurance maladie, déjà déduite/)).toBe(enEuros(e.priseEnChargePcv))
     expect(ligneDe(/^Total de la retraite à la charge du praticien$/)).toBe(enEuros(e.total))
+    expect(ligneDe(/^Invalidité-décès$/)).toBe('1\u202f022\u00a0€')
+    // Aucun montant aux centimes dans l'estimation : toute la carte se dit à l'euro.
+    expect(screen.getByRole('region', { name: 'Retraite' }).textContent).not.toMatch(/\d,\d\d\s€/)
     expect(retraite().getByText(PHRASE_DE_LA_CAISSE)).toBeTruthy()
     expect(retraite().getByText(/^Hors exonération pour incapacité d’exercice, .*affiliées à la CIPAV\.$/)).toBeTruthy()
     expect(retraite().queryByText(/Hors CIPAV/)).toBeNull()

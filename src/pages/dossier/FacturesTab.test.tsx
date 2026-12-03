@@ -1056,5 +1056,21 @@ describe('FacturesTab — le tri par un clic sur l’en-tête', () => {
     fireEvent.click(enTete('Numéro'))
     expect(clients()).toEqual(origine)
     expect(enTete('Numéro').closest('th')!.getAttribute('aria-sort')).toBe('none')
+    // L'ordre d'origine est total : la date décroissante, le brouillon en tête de la sienne.
+    expect(origine).toEqual(['ALPHA', 'BROUILLON', 'BETA', 'GAMMA'])
+  })
+
+  // Le banc de la démonstration du 03/12/2026 : deux factures de même date dans l'ordre de leur clé primaire, M2026-0040 avant
+  // M2026-0039 ici, l'inverse ailleurs. L'ordre d'origine est la date, puis le numéro décroissant, puis la clé primaire.
+  it('deux factures de même date : le numéro le plus grand en tête, quel que soit l’ordre de la lecture', async () => {
+    const numeros = () => [...document.querySelectorAll('tbody td[data-libelle="Numéro"]')].map((td) => td.textContent)
+    poser([
+      facture({ id: 'zz', numero: 'M2026-0039', tiers_nom: 'TRENTE-NEUF', date_emission: '2026-12-01' }),
+      facture({ id: 'aa', numero: 'M2026-0040', tiers_nom: 'QUARANTE', date_emission: '2026-12-01' }),
+    ])
+    monter()
+    await screen.findByText('QUARANTE')
+    expect(clients()).toEqual(['QUARANTE', 'TRENTE-NEUF'])
+    expect(numeros().map((n) => n?.match(/M2026-\d+/)?.[0])).toEqual(['M2026-0040', 'M2026-0039'])
   })
 })

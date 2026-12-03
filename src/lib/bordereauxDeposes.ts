@@ -61,10 +61,39 @@ export interface BordereauDepose {
   readonly deposeLe: string
 }
 
+/** Ce que la recherche n'a pas pu examiner : les pièces et les documents du dossier dont aucun texte n'a été lu. */
+export interface SansTexteLu {
+  readonly pieces: number
+  readonly documents: number
+}
+
 /** Ce que rend la recherche. `incomplete` : un texte ou une ligne n'a pas pu être lu en entier — rien ne se conclut. */
 export type RechercheDesBordereaux =
-  | { readonly etat: 'trouves'; readonly dossierId: string; readonly bordereaux: readonly BordereauDepose[] }
+  | {
+    readonly etat: 'trouves'; readonly dossierId: string; readonly bordereaux: readonly BordereauDepose[]
+    readonly sansTexte: SansTexteLu
+  }
   | { readonly etat: 'incomplete'; readonly dossierId: string; readonly motif: string }
+
+/**
+ * Combien de pièces et de documents du dossier n'ont aucun texte lu : la recherche ne les a pas examinés. Sur des listes
+ * lues EN ENTIER (les identifiants du dossier, et les liens de chaque texte lu) — sinon l'appelant ne conclut rien.
+ */
+export function compterSansTexteLu(
+  pieces: readonly string[], documents: readonly string[],
+  textes: readonly Pick<TexteLuDUnDepot, 'piece_id' | 'document_id'>[],
+): SansTexteLu {
+  const piecesLues = new Set<string>()
+  const documentsLus = new Set<string>()
+  for (const t of textes) {
+    if (t.piece_id) piecesLues.add(t.piece_id)
+    else if (t.document_id) documentsLus.add(t.document_id)
+  }
+  return {
+    pieces: new Set(pieces.filter((id) => !piecesLues.has(id))).size,
+    documents: new Set(documents.filter((id) => !documentsLus.has(id))).size,
+  }
+}
 
 /** Les bordereaux dans l'ordre de leur dépôt, le plus ancien d'abord ; à égalité, par identifiant. */
 export function ordonnerLesBordereaux(bordereaux: readonly BordereauDepose[]): BordereauDepose[] {
@@ -98,15 +127,25 @@ export function cibleDesBordereaux(recherche: RechercheDesBordereaux | null): 'p
 
 export const TITRE_DE_LA_CARTE_DES_BORDEREAUX = 'Bordereaux de télétransmission déjà déposés'
 
-export const PRESENTATION_DE_LA_RECHERCHE = 'Un bordereau de télétransmission porte des noms de patients : il ne se dépose plus, '
-  + 'mais un bordereau déposé avant ce refus reste au dossier. La recherche lit le texte des pièces et des documents du dossier, '
-  + 'sur cet ordinateur, et ne garde que ceux qui ont la forme d’un bordereau ; rien n’est supprimé sans vous.'
+export const PRESENTATION_DE_LA_RECHERCHE = 'La recherche lit, sur cet ordinateur, le texte des pièces et des documents du '
+  + 'dossier et nomme ceux qui ont la forme d’un bordereau de télétransmission, qui porte des noms de patients ; rien n’est '
+  + 'supprimé sans vous.'
 
 export const BOUTON_CHERCHER_LES_BORDEREAUX = 'Chercher les bordereaux déjà déposés'
 
-/** Ce que la recherche ne voit pas, dit à chaque issue : elle ne juge que des textes lus. */
-export const CE_QUE_LA_RECHERCHE_NE_VOIT_PAS = 'Une pièce ou un document dont aucun texte n’a été lu (déposé avant que le texte '
-  + 'ne soit gardé, ou illisible) ne se juge pas.'
+/**
+ * Ce que la recherche n'a pas vu, dit APRÈS elle, avec son résultat, et seulement s'il y en a : elle ne juge que des textes
+ * lus. Rien avant le clic (la réserve d'une recherche qui n'a pas eu lieu n'apprend rien), rien sur une recherche incomplète
+ * (sa phrase dit déjà que rien ne se conclut).
+ */
+export function phraseDeCeQuiNAPasEteExamine(recherche: RechercheDesBordereaux | null): string | null {
+  if (recherche?.etat !== 'trouves') return null
+  const { pieces, documents } = recherche.sansTexte
+  const phrases: string[] = []
+  if (pieces > 0) phrases.push(`${pieces} pièce(s) sans texte lu n’ont pas pu être examinées.`)
+  if (documents > 0) phrases.push(`${documents} document(s) sans texte lu n’ont pas pu être examinés.`)
+  return phrases.length > 0 ? phrases.join(' ') : null
+}
 
 /** La phrase d'une recherche finie. */
 export function phraseDeLaRecherche(recherche: RechercheDesBordereaux): string {

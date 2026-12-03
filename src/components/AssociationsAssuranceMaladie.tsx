@@ -26,7 +26,8 @@ function CarteDuCandidat({ r, c, bouton, occupe, onAssocier }: {
   const refus = refusDeLAssociation(r, [groupe])
   return (
     <div className="carte-rapprochement">
-      <p style={{ margin: 0 }}>{justificationDuCandidat(c, r.paiementsParId)}</p>
+      {/* Texte discret, comme les notes voisines de la fiche (`fiche-mouvement-note`) : le bouton porte le geste. */}
+      <p className="fiche-mouvement-note">{justificationDuCandidat(c, r.paiementsParId)}</p>
       {refus ? (
         <p className="error-text" style={{ marginBottom: 0 }}>{refus}</p>
       ) : (
@@ -76,7 +77,7 @@ export function AssociationDansLaFiche({ fiche, occupe, erreur, onAssocier, onDe
     return (
       <section className="fiche-mouvement-section" aria-label="Paiement de l’assurance maladie">
         {titre}
-        <div className="carte-rapprochement"><p style={{ margin: 0 }}>{associationDite(r, etat.paiementIds)}</p></div>
+        <div className="carte-rapprochement"><p className="fiche-mouvement-note">{associationDite(r, etat.paiementIds)}</p></div>
         {alertes.map((c) => <p key={c.genre} style={{ color: 'var(--color-warning)' }}>{controleDit(c, r.paiementsParId)}</p>)}
         <p className="fiche-mouvement-note">{RESTE_CLASSABLE}</p>
         {erreurDite}

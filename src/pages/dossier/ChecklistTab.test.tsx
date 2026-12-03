@@ -492,6 +492,22 @@ describe('ChecklistTab — le 1er janvier, l’exercice révolu reste réclamé 
     expect(screen.getByText(/Mois manquants : janvier, février, mars/)).toBeTruthy()
   })
 
+  // Le banc de la démonstration du 03/12/2026 : en janvier, « Factures / pièces 2027 — Aucune pièce datée de cet exercice »
+  // s'allumait en rouge. Un exercice en cours depuis moins de deux mois n'a pas encore à en avoir : une attention ; l'exercice
+  // révolu, toujours réclamé, garde son rouge.
+  it('UN EXERCICE QUI COMMENCE : l’absence de pièce datée en attention, l’exercice révolu en rouge', async () => {
+    poser({ validees: [] })
+    monter()
+    const pastille = (libelle: string) =>
+      screen.getByText(libelle).closest('.check-ligne')!.querySelector('.check-dot')!
+    expect(await screen.findByText('Factures / pièces 2027')).toBeTruthy()
+    expect(pastille('Factures / pièces 2027').className).toMatch(/check-attention/)
+    expect(pastille('Factures / pièces 2027').className).not.toMatch(/check-manque/)
+    expect(pastille('Factures / pièces 2027').getAttribute('aria-label')).toBe('Pas encore reçu')
+    expect(pastille('Factures / pièces 2026').className).toMatch(/check-manque/)
+    expect(pastille('Factures / pièces 2026').getAttribute('aria-label')).toBe('Manquant')
+  })
+
   it('CESSE de le réclamer une fois la clôture cochée', async () => {
     poser({
       validees: [piece({ id: 'v1', statut: 'validee', date_piece: '2026-03-10' })],
@@ -3406,18 +3422,25 @@ describe('ChecklistTab — les bordereaux de télétransmission déjà déposés
     monter(false, TRESORERIE, [], 'trimestrielle', 'exonere', onNavigate)
     const bouton = await screen.findByRole('button', { name: BOUTON })
     expect(bordereauxDuTest.appels).toBe(0)
+    // Avant le clic : le titre, ce que la recherche fait, le bouton — jamais la réserve d'une recherche qui n'a pas eu lieu.
+    expect(screen.getByText(/^La recherche lit, sur cet ordinateur/)).toBeDefined()
+    expect(screen.queryByText(/sans texte lu/)).toBeNull()
+    expect(screen.queryByText(/ne se juge pas/)).toBeNull()
     bordereauxDuTest.reponse = {
       etat: 'trouves',
       bordereaux: [
         { type: 'document', id: 'd1', deposeLe: '2026-01-05' },
         { type: 'piece', id: 'p1', deposeLe: '2026-02-01' },
       ],
+      sansTexte: { pieces: 4, documents: 0 },
     }
     act(() => { fireEvent.click(bouton); fireEvent.click(bouton) })
     expect(bordereauxDuTest.appels).toBe(1)
     await act(async () => { bordereauxDuTest.liberer?.() })
     expect(await screen.findByText('Pièce déposée le 01/02/2026')).toBeDefined()
     expect(screen.getByText('Document déposé le 05/01/2026')).toBeDefined()
+    // Après elle, avec son résultat : ce qu'elle n'a pas pu examiner, en mots simples.
+    expect(screen.getByText('4 pièce(s) sans texte lu n’ont pas pu être examinées.')).toBeDefined()
     // Le point de la liste, en attention.
     expect(screen.getByText(/^2 pièce\(s\) ou document\(s\) déjà au dossier/)).toBeDefined()
     const ouvrir = screen.getAllByRole('button', { name: 'Ouvrir sa fiche' })
@@ -3437,6 +3460,17 @@ describe('ChecklistTab — les bordereaux de télétransmission déjà déposés
     expect(screen.queryByText(/^Aucune pièce ni aucun document/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ouvrir sa fiche' })).toBeNull()
     expect(screen.queryByText(/déjà au dossier dont le texte lu/)).toBeNull()
+    expect(screen.queryByText(/sans texte lu/)).toBeNull()
+  })
+
+  it('une recherche finie qui a tout examiné ne dit aucune réserve', async () => {
+    poser({})
+    monter()
+    bordereauxDuTest.reponse = { etat: 'trouves', bordereaux: [], sansTexte: { pieces: 0, documents: 0 } }
+    fireEvent.click(await screen.findByRole('button', { name: BOUTON }))
+    await act(async () => { bordereauxDuTest.liberer?.() })
+    expect(await screen.findByText(/^Aucune pièce ni aucun document/)).toBeDefined()
+    expect(screen.queryByText(/sans texte lu/)).toBeNull()
   })
 })
 
