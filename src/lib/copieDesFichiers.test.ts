@@ -166,7 +166,7 @@ describe('le manifeste rechargé (CFC-Q2 (B))', () => {
     expect(await confronterLeManifeste(dHier, copieDHier)).toEqual({ ok: true })
     // Les deux formes ne se mêlent pas : des lignes d'hier sous l'en-tête d'aujourd'hui ne se comptent pas.
     const mele = dHier.replace(ENTETE_DES_FICHIERS_D_HIER, ENTETE_DES_FICHIERS)
-    const c = await confronterLeManifeste(mele, { ...copieDHier, empreinte_du_manifeste: await sha256Hex(octets(mele)) })
+    const c = await confronterLeManifeste(mele, copieDHier)
     expect(c).toMatchObject({ ok: false, raison: 'incomplet' })
   })
 
