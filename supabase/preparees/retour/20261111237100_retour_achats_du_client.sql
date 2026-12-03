@@ -1,4 +1,4 @@
--- RETOUR DE LA MIGRATION achats_du_client (étape B4, ligne 51.5 ; supabase/preparees/20261111237000_achats_du_client.sql).
+-- RETOUR DE LA MIGRATION achats_du_client (étape B4, ligne 51.5 ; supabase/schema/20261203160231_achats_du_client.sql).
 -- DESTRUCTIF : retire les deux tables (les paiements déclarés par les clients et les pièces vues, avec leurs lignes), les
 -- trois colonnes de `pieces` (les échéances lues ou fixées, et qui les a fixées), leurs gardes et leurs quatre fonctions.
 -- Rien d'autre : les tables, les policies et les gardes d'hier restent tels quels. À accorder par le cabinet, puis à COLLER

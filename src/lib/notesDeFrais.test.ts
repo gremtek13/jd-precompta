@@ -9,14 +9,15 @@ import {
 } from './notesDeFrais'
 import { ROLES_COMPTABLES } from './planComptable'
 
-// LES NOTES DE FRAIS (ligne 51.5, B7) : le module confronté au texte de la migration PRÉPARÉE, à son essai et à celui du plan
-// comptable — les mots et l'ordre des refus, les listes fermées, le rôle du personnel et l'empreinte du catalogue qui le
-// porte, le barème appelé en base et jamais recopié.
+// LES NOTES DE FRAIS (ligne 51.5, B7) : le module confronté au texte de la migration (en production depuis le 03/12/2026), à
+// son essai et à celui du plan comptable — les mots et l'ordre des refus, les listes fermées, le rôle du personnel et
+// l'empreinte du catalogue qui le porte, le barème appelé en base et jamais recopié.
 
 const RACINE = new URL('../../', import.meta.url)
 const PREPAREES = new URL('supabase/preparees/', RACINE)
-const NOM = readdirSync(PREPAREES).find((n) => /^\d{14}_notes_de_frais\.sql$/.test(n))!
-const MIGRATION = readFileSync(new URL(NOM, PREPAREES), 'utf8')
+const SCHEMA = new URL('supabase/schema/', RACINE)
+const NOM = readdirSync(SCHEMA).find((n) => /^\d{14}_notes_de_frais\.sql$/.test(n))!
+const MIGRATION = readFileSync(new URL(NOM, SCHEMA), 'utf8')
 const RETOUR = readFileSync(new URL('retour/20261111238100_retour_notes_de_frais.sql', PREPAREES), 'utf8')
 const ESSAI = readFileSync(new URL('supabase/essais/notesDeFrais.sql', RACINE), 'utf8')
 const ESSAI_DU_PLAN = readFileSync(new URL('supabase/essais/planComptable.sql', RACINE), 'utf8')
@@ -46,11 +47,11 @@ const KM: SaisieDeNote = {
 }
 const CONTEXTE = { aujourdHui: '2026-11-11', achats: false, justificatif: null }
 
-describe('le drapeau et la migration préparée', () => {
-  it('le drapeau est baissé tant que la migration n’est pas dans l’export', () => {
-    const exportee = readdirSync(new URL('supabase/schema/', RACINE)).some((n) => /^\d{14}_notes_de_frais\.sql$/.test(n))
+describe('le drapeau et la migration', () => {
+  it('le drapeau suit l’export', () => {
+    const exportee = readdirSync(SCHEMA).some((n) => /^\d{14}_notes_de_frais\.sql$/.test(n))
     expect(NOTES_DE_FRAIS_PREVUES).toBe(exportee)
-    expect(NOTES_DE_FRAIS_PREVUES).toBe(false)
+    expect(NOTES_DE_FRAIS_PREVUES).toBe(true)
   })
 
   it('la migration crée la table du module, ni drop ni truncate ni suppression de ligne, sans barre oblique inverse ni retour chariot', () => {

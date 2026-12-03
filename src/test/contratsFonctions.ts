@@ -7221,9 +7221,10 @@ const luPar = (personne: Personne) => (_r: Resultat, m: Monde) => {
 }
 
 // LA RÉCEPTION PAR LE CLIENT « ACHATS » (étape B4r ; B4-Q1 à B4-Q3) : deux actions hors de la table, qui exigent la case
-// « Achats » de la migration B1. Sur la base d'aujourd'hui (`droits_sur_le_dossier` sans la clé), personne n'y passe ; sur
-// celle de demain (`troisCasesEnBase`), l'accès « Achats » liste les achats seuls, sans toucher au point de reprise du cabinet,
-// et la fonction écrit elle-même la pièce d'une facture qui désigne le dossier comme acheteur.
+// « Achats » de la migration B1 (en production depuis le 03/12/2026, 285). Sur la base d'avant B1 (`droits_sur_le_dossier`
+// sans la clé, `troisCasesEnBase` à faux : l'état d'avant, éprouvé tant que le code de la fonction le lit), personne n'y passe ;
+// sur celle de B1, l'accès « Achats » liste les achats seuls, sans toucher au point de reprise du cabinet, et la fonction écrit
+// elle-même la pièce d'une facture qui désigne le dossier comme acheteur.
 const SIRET_DES_ACHATS = '12345678900012'
 const xmlDUnAchat = (siren: string) => `<?xml version="1.0" encoding="UTF-8"?>
 <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">
@@ -7269,14 +7270,14 @@ function plateformeDesAchats(options: { siren?: string; recherches?: unknown[] }
   }
 }
 
-/** L'accès du client, sa case « Achats » cochée ou non, sur la base d'aujourd'hui ou sur celle de demain (B1). */
-function accesAchats(demain: boolean, achats = true, ventes = false): (m: Monde) => void {
+/** L'accès du client, sa case « Achats » cochée ou non, sur la base d'avant B1 ou sur celle de B1. */
+function accesAchats(avecB1: boolean, achats = true, ventes = false): (m: Monde) => void {
   return (m) => {
     accesDuClient({ ventes })(m)
     const acces = lignes(m, 'memberships').find((a) => a.user_id === PERSONNES.client.id)
     if (!acces) throw new Error('le monde de référence a perdu l’accès du client')
     acces.droit_achats = achats
-    m.troisCasesEnBase = demain
+    m.troisCasesEnBase = avecB1
   }
 }
 
@@ -7290,25 +7291,25 @@ const TELECHARGEMENTS_D_UN_ACHAT = [
 const SCENARIOS_RECEPTION_PAR_LE_CLIENT: Scenario[] = [
   ...[LISTE_DES_ACHATS, RECEPTION_D_UN_ACHAT].flatMap((corps): Scenario[] => [
     {
-      nom: `${corps.action} — client « Achats » sur la base d’aujourd’hui (sans la case) : refusé (404) avant toute lecture, tout secret et toute dépense`,
+      nom: `${corps.action} — client « Achats » sur la base d’avant B1 (sans la case) : refusé (404) avant toute lecture, tout secret et toute dépense`,
       preparer: (m) => { plateformeDesAchats()(m); accesAchats(false)(m) },
       requete: (s) => requeteDe(s, { personne: 'client', corps }),
       attendu: { statut: 404, refusEnFrancais: true, aucuneDepense: true, verifier: refusDeLAcces },
     },
     {
-      nom: `${corps.action} — le chef sur la base d’aujourd’hui : refusé (404), sa réception reste « lister »`,
-      preparer: plateformeDesAchats(),
+      nom: `${corps.action} — le chef sur la base d’avant B1 : refusé (404), sa réception reste « lister »`,
+      preparer: (m) => { plateformeDesAchats()(m); m.troisCasesEnBase = false },
       requete: (s) => requeteDe(s, { personne: 'chef', corps }),
       attendu: { statut: 404, refusEnFrancais: true, aucuneDepense: true, verifier: refusDeLAcces },
     },
     {
-      nom: `${corps.action} — client sans la case « Achats », sur la base de demain : refusé (404) avant toute lecture, tout secret et toute dépense`,
+      nom: `${corps.action} — client sans la case « Achats », sur la base de B1 : refusé (404) avant toute lecture, tout secret et toute dépense`,
       preparer: (m) => { plateformeDesAchats()(m); accesAchats(true, false)(m) },
       requete: (s) => requeteDe(s, { personne: 'client', corps }),
       attendu: { statut: 404, refusEnFrancais: true, aucuneDepense: true, verifier: refusDeLAcces },
     },
     {
-      nom: `${corps.action} — client « Ventes » sans « Achats », sur la base de demain : refusé (404) avant toute lecture, tout secret et toute dépense`,
+      nom: `${corps.action} — client « Ventes » sans « Achats », sur la base de B1 : refusé (404) avant toute lecture, tout secret et toute dépense`,
       preparer: (m) => { plateformeDesAchats()(m); accesAchats(true, false, true)(m) },
       requete: (s) => requeteDe(s, { personne: 'client', corps }),
       attendu: { statut: 404, refusEnFrancais: true, aucuneDepense: true, verifier: refusDeLAcces },
@@ -7332,19 +7333,19 @@ const SCENARIOS_RECEPTION_PAR_LE_CLIENT: Scenario[] = [
 // dépense. Le cabinet n'est pas un accès client : sa réception ne change pas. Éprouvé tant que son code existe.
 export const SCENARIOS_AUTEUR_NON_LU: readonly Scenario[] = [
   ...[LISTE_DES_ACHATS, RECEPTION_D_UN_ACHAT].map((corps): Scenario => ({
-    nom: `${corps.action} — client « Achats » sur la base de demain, l’auteur de la connexion non lu : refusé (409) avant toute lecture, tout secret et toute dépense`,
+    nom: `${corps.action} — client « Achats » sur la base de B1, l’auteur de la connexion non lu : refusé (409) avant toute lecture, tout secret et toute dépense`,
     preparer: (m) => { plateformeDesAchats()(m); accesAchats(true)(m) },
     requete: (s) => requeteDe(s, { personne: 'client', corps }),
     attendu: { statut: 409, refusEnFrancais: true, aucuneDepense: true, verifier: refusDeLAuteurNonLu },
   })),
   {
-    nom: 'lister_achats — le chef sur la base de demain : sa relève part, l’auteur de la connexion non lu',
+    nom: 'lister_achats — le chef sur la base de B1 : sa relève part, l’auteur de la connexion non lu',
     preparer: (m) => { plateformeDesAchats()(m); accesAchats(true)(m) },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: LISTE_DES_ACHATS }),
     attendu: { statut: 200, depenses: [`réseau POST ${HOTE_PLATEFORME}/oauth/token`, `réseau POST ${HOTE_PLATEFORME}/afnor/v1/flows/search`] },
   },
   {
-    nom: 'recevoir_achat — le chef sur la base de demain : la pièce s’écrit à son compte, l’auteur de la connexion non lu',
+    nom: 'recevoir_achat — le chef sur la base de B1 : la pièce s’écrit à son compte, l’auteur de la connexion non lu',
     preparer: (m) => { plateformeDesAchats()(m); accesAchats(true)(m) },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: RECEPTION_D_UN_ACHAT }),
     attendu: {
@@ -7373,8 +7374,8 @@ function refusDeLAuteurNonLu(r: Resultat, monde: Monde): string[] {
 
 // LA RÉCEPTION PAR L'ACCÈS « ACHATS » QUI ABOUTIT (étape B4r ; B4RS-Q1) : elle ne passe que par une connexion dont le
 // cabinet a écrit la configuration en vigueur, donc sous la source servie, dont `AUTEUR_DES_CONNEXIONS_EN_BASE` est levée
-// depuis le 15/11/2026 (auteurDesConnexionsHttp.test.ts), sur le schéma des migrations préparées (la case « Achats » de B1),
-// l'auteur de la connexion posé au chef.
+// depuis le 15/11/2026 (auteurDesConnexionsHttp.test.ts), sur le schéma de B1 (la case « Achats », en production depuis le
+// 03/12/2026), l'auteur de la connexion posé au chef.
 // Les scénarios de DEPOT-EDGE-Q1, que les défauts plantés désignent (edgeFunctionsHttp.test.ts).
 export const RECEPTION_REFUSEE_PAR_LA_BASE = 'recevoir_achat — la pièce refusée par la base (un code) : ses deux fichiers se retirent, le retrait vérifié, rien ne reste'
 export const RECEPTION_SANS_REPONSE_DE_LA_BASE = 'recevoir_achat — la pièce sans réponse de la base (une coupure, un code vide) : rien de retiré, les deux fichiers comptés, la réponse le dit'
@@ -7389,7 +7390,7 @@ export const SCENARIOS_RECEPTION_SOUS_L_AUTEUR: readonly Scenario[] = ([
   (() => {
     const recherches: unknown[] = []
     return {
-      nom: 'lister_achats — client « Achats » sur la base de demain : les achats seuls, le point de reprise du cabinet ni lu ni écrit',
+      nom: 'lister_achats — client « Achats » sur la base de B1 : les achats seuls, le point de reprise du cabinet ni lu ni écrit',
       preparer: (m: Monde) => { recherches.length = 0; plateformeDesAchats({ recherches })(m); accesAchats(true)(m) },
       requete: (s: string) => requeteDe(s, { personne: 'client', corps: LISTE_DES_ACHATS }),
       attendu: {
@@ -7410,7 +7411,7 @@ export const SCENARIOS_RECEPTION_SOUS_L_AUTEUR: readonly Scenario[] = ([
     }
   })(),
   {
-    nom: 'recevoir_achat — client « Achats » sur la base de demain : la fonction écrit la pièce, à valider, sans montants, à son compte',
+    nom: 'recevoir_achat — client « Achats » sur la base de B1 : la fonction écrit la pièce, à valider, sans montants, à son compte',
     preparer: (m) => { plateformeDesAchats()(m); accesAchats(true)(m) },
     requete: (s) => requeteDe(s, { personne: 'client', corps: RECEPTION_D_UN_ACHAT }),
     attendu: {

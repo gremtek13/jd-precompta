@@ -418,11 +418,11 @@ describe('A8d2a : l’original d’une facture reprise, dans le seau des ventes'
 })
 
 // ── Le cinquième seau, `documents-cabinet` : les documents que le cabinet met à disposition (B2) ────────────────────────
-// Sa migration, `documents_et_demandes`, est PRÉPARÉE : la borne se confronte à son texte (supabase/preparees/) et à
-// l'essai (qui l'attend « EN ATTENTE ») ; le jour où l'export la porte, `DOCUMENTS_ET_DEMANDES_PREVUS` se lève.
+// Sa migration, `documents_et_demandes`, est en production depuis le 03/12/2026 : la borne se confronte à son texte
+// (supabase/schema/) et à l'essai ; l'export la porte, `DOCUMENTS_ET_DEMANDES_PREVUS` est levé.
 describe('B2 : le seau des documents du cabinet', () => {
-  const preparees = new URL('../../supabase/preparees/', import.meta.url).pathname
-  const migration = readFileSync(preparees + readdirSync(preparees).find((n) => /^\d{14}_documents_et_demandes\.sql$/.test(n))!, 'utf8')
+  const schema = new URL('../../supabase/schema/', import.meta.url).pathname
+  const migration = readFileSync(schema + readdirSync(schema).find((n) => /^\d{14}_documents_et_demandes\.sql$/.test(n))!, 'utf8')
   const essai = bornesDeLEssai(texteDeLEssai())
 
   it('même seau, même taille, mêmes types, dans le module, la migration et l’essai : privé', () => {
@@ -430,7 +430,7 @@ describe('B2 : le seau des documents du cabinet', () => {
     expect(seauDeLaMigrationDuLogo(migration)).toEqual(attendu)
     expect(essai.find((b) => b.seau === SEAU_DES_DOCUMENTS_DU_CABINET)).toEqual(attendu)
     expect(TAILLE_MAX_DOCUMENT_DU_CABINET).toBe(20 * 1024 * 1024)
-    expect(DOCUMENTS_ET_DEMANDES_PREVUS).toBe(false)
+    expect(DOCUMENTS_ET_DEMANDES_PREVUS).toBe(true)
   })
 
   it('la forme du chemin est celle de la policy de dépôt et de la fonction de publication', () => {

@@ -1,5 +1,5 @@
--- LES NOTES DE FRAIS (espace client, ligne 51.5, étape B7 ; la migration `notes_de_frais`, PRÉPARÉE :
--- supabase/preparees/20261111238000_notes_de_frais.sql). Le récit : HISTORIQUE.md, « 11/11/2026 — B7 : LES NOTES DE FRAIS,
+-- LES NOTES DE FRAIS (espace client, ligne 51.5, étape B7 ; la migration `notes_de_frais`, en production depuis le 03/12/2026 :
+-- supabase/schema/20261203160830_notes_de_frais.sql). Le récit : HISTORIQUE.md, « 11/11/2026 — B7 : LES NOTES DE FRAIS,
 -- EN BASE (LIGNE 51.5) (PRÉPARÉE, PAS APPLIQUÉE) ». À rejouer après toute migration qui touche sa table, ses fonctions,
 -- `client_du_dossier`, `memberships`, `pieces` (ses gardes, ses policies), le barème kilométrique
 -- (`indemnite_kilometrique_centimes`) ou le catalogue des rôles comptables. Ce qu'une SUPPRESSION rencontre — la pièce citée

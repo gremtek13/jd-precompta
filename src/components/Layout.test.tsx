@@ -437,10 +437,13 @@ describe('Barre latérale — la navigation du client', () => {
   beforeEach(() => { compte.role = 'client' })
 
   const CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../index.css'), 'utf8')
-  // Les mêmes cinq entrées que sur ses autres écrans (« Mon échéancier », ouvert à tout accès, depuis l'étape C1) : cette
-  // correction n'ouvre rien de plus au client.
+  // Les mêmes six entrées que sur ses autres écrans (« Mon échéancier », ouvert à tout accès, depuis l'étape C1 ; « Mes
+  // demandes », à tout accès aussi, depuis que `DOCUMENTS_ET_DEMANDES_PREVUS` est levé, B2 en production le 03/12/2026 — son
+  // état baissé, sans l'entrée, éprouvé par `mesDemandesOuvertes`, documentsEtDemandesVue.test.ts) : cette correction n'ouvre
+  // rien de plus au client.
   const ENTREES = [
-    ['Accueil', '/accueil'], ['Mes pièces', '/mes-pieces'], ['Mon échéancier', '/mon-echeancier'], ['Mes informations', '/mes-informations'], ['Ma simulation', '/ma-simulation'],
+    ['Accueil', '/accueil'], ['Mes pièces', '/mes-pieces'], ['Mes demandes', '/mes-demandes'], ['Mon échéancier', '/mon-echeancier'],
+    ['Mes informations', '/mes-informations'], ['Ma simulation', '/ma-simulation'],
   ]
   const barre = () => document.querySelector('.sidebar') as HTMLElement
   const entreesDe = () => within(within(barre()).getByRole('navigation')).getAllByRole('link')
@@ -470,7 +473,7 @@ describe('Barre latérale — la navigation du client', () => {
     return { corps, reste: reste + css.slice(curseur) }
   }
 
-  it('garde à l’accueil ses cinq entrées dans la barre latérale, comme sur ses autres écrans', async () => {
+  it('garde à l’accueil ses six entrées dans la barre latérale, comme sur ses autres écrans', async () => {
     await afficher('/accueil')
     expect(entreesDe()).toEqual(ENTREES)
     cleanup()

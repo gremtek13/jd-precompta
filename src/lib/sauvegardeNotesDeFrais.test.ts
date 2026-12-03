@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NOTES_DE_FRAIS_PREVUES, TABLES_DES_NOTES_DE_FRAIS } from './notesDeFrais'
 import {
   auPlanAujourdHui, auPlanDesNotesDeFrais, CHEMINS_DOSSIER, CHEMINS_DOSSIER_PREVUS, CLES_PRIMAIRES, CLES_PRIMAIRES_PREVUES,
@@ -7,14 +7,14 @@ import {
   TABLES_AUTO_REFERENCEES_PAR_VAGUES, TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES, tablesSansChemin, violationsOrdre,
 } from './sauvegarde'
 
-// LES NOTES DE FRAIS AU PLAN DE SAUVEGARDE (ligne 51.5, B7). Leur migration, `notes_de_frais`, est préparée, pas
-// appliquée : tant que l'export ne la porte pas, le plan effectif ne doit RIEN dire de sa table — une sauvegarde lirait une
-// table absente et échouerait —, et le plan PRÉVU doit déjà être juste, confronté aux clés de la migration, pour que lever
-// `NOTES_DE_FRAIS_PREVUES` suffise le jour venu. Le rôle `personnel` du catalogue n'y entre pas : le catalogue est hors
-// sauvegarde (`PARENTS_HORS_PLAN_VOULUS`).
+// LES NOTES DE FRAIS AU PLAN DE SAUVEGARDE (ligne 51.5, B7). Leur migration, `notes_de_frais`, est en production depuis le
+// 03/12/2026 et `NOTES_DE_FRAIS_PREVUES` levé : le plan effectif porte sa table. Baissé, il n'en disait RIEN — une
+// sauvegarde aurait lu une table absente et échoué — ; les deux états restent joués, et le plan PRÉVU reste confronté aux
+// clés de la migration. Le rôle `personnel` du catalogue n'y entre pas : le catalogue est hors sauvegarde
+// (`PARENTS_HORS_PLAN_VOULUS`).
 
 const TABLES: readonly string[] = TABLES_DES_NOTES_DE_FRAIS
-const dossier = new URL('../../supabase/preparees/', import.meta.url).pathname
+const dossier = new URL('../../supabase/schema/', import.meta.url).pathname
 const MIGRATION = readFileSync(dossier + readdirSync(dossier).find((n) => /^\d{14}_notes_de_frais\.sql$/.test(n))!, 'utf8')
 
 /** Les clés étrangères d'une table de la migration, à leur action : `colonne → parent (action)`. */
@@ -75,5 +75,31 @@ describe('le plan prévu, notes de frais comprises', () => {
     const sans = ORDRE_RESTAURATION_PREVU.filter((t) => t !== 'notes_de_frais')
     const avant = ['notes_de_frais', ...sans]
     expect(violationsOrdre(avant, [...RELATIONS_PREVUES, ...LIENS_GARDES]).length).toBeGreaterThan(0)
+  })
+})
+
+describe('les notes de frais dans les deux états du drapeau', () => {
+  afterEach(() => {
+    vi.doUnmock('./notesDeFrais')
+    vi.resetModules()
+  })
+
+  // Le plan du jour est calculé au chargement du module : on le recharge sous l'état voulu.
+  async function sauvegardeSous(drapeau: boolean) {
+    vi.resetModules()
+    vi.doMock('./notesDeFrais', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('./notesDeFrais')>()),
+      NOTES_DE_FRAIS_PREVUES: drapeau,
+    }))
+    return import('./sauvegarde')
+  }
+
+  it('levé, la table entre au plan du jour, après les pièces ; baissé, elle en sort', async () => {
+    const leve = await sauvegardeSous(true)
+    for (const table of TABLES) expect(leve.ORDRE_RESTAURATION.indexOf(table), table).toBeGreaterThan(leve.ORDRE_RESTAURATION.indexOf('pieces'))
+    expect(leve.RELATIONS.some((r) => r.enfant === 'notes_de_frais' && r.parent === 'pieces' && r.aLaSuppression === 'bloque')).toBe(true)
+    const baisse = await sauvegardeSous(false)
+    for (const table of TABLES) expect(baisse.ORDRE_RESTAURATION, table).not.toContain(table)
+    expect(baisse.RELATIONS.some((r) => TABLES.includes(r.enfant))).toBe(false)
   })
 })

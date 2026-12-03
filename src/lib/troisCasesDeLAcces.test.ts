@@ -4,17 +4,39 @@ import { describe, expect, it } from 'vitest'
 import { TROIS_CASES_EXPORTEES } from './troisCasesDeLAcces'
 import { SITUATIONS_PUBLIEES_EXPORTEES } from './situationsPubliees'
 import {
-  CASES_SANS_EFFET, DOMAINES, ceQueDitLaCaseSansEffet, definitionDe, demandeDeChangement, demandeDeChangementSelon,
+  CASES_DE_B1, CASES_SANS_EFFET, DOMAINES, casesSansEffetSelon, ceQueDitLaCaseSansEffet, definitionDe, demandeDeChangement, demandeDeChangementSelon,
   demandeDeChangementSelonLaForme, domainesSelon, domainesSelonLesMigrations, droitsDeLaLigne, droitsParDossier,
   formeDeChangerDroitsAcces, gesteDeLaCase,
 } from './droitsAcces'
 
 // LES TROIS CASES DE B1 (espace client, ligne 51.5, étape B1) : le drapeau, ses deux états, et les mots de l'écran
-// confrontés au texte de la migration préparée (supabase/preparees/20261107140000_trois_cases_de_l_acces.sql) et de son
-// retour. L'essai en base : supabase/essais/troisCasesDeLAcces.sql.
+// confrontés au texte de la migration (supabase/schema/20261203154947_trois_cases_de_l_acces.sql, en production depuis le
+// 03/12/2026) et de son retour. L'essai en base : supabase/essais/troisCasesDeLAcces.sql.
 const RACINE = process.cwd()
-const MIGRATION = readFileSync(resolve(RACINE, 'supabase/preparees/20261107140000_trois_cases_de_l_acces.sql'), 'utf8')
+const MIGRATION = readFileSync(resolve(RACINE, 'supabase/schema/20261203154947_trois_cases_de_l_acces.sql'), 'utf8')
 const RETOUR = readFileSync(resolve(RACINE, 'supabase/preparees/retour/20261107140100_retour_trois_cases_de_l_acces.sql'), 'utf8')
+
+// LA LECTURE DES DROITS DU CLIENT (AuthContext), DRAPEAU LEVÉ : la constante des colonnes se choisit au chargement du module,
+// et AuthContext.test.tsx joue l'état d'avant (les deux drapeaux baissés). Levée, une colonne mal nommée ferait échouer la
+// lecture, et l'échec, tombant du côté fermé, retirerait au client tous ses droits : la liste se confronte ici aux cases que
+// l'export pose sur `memberships`, migration après migration, dans leur ordre.
+describe('les trois cases de B1 : la lecture des droits du client, drapeau levé', () => {
+  it('nomme chaque case `droit_*` de `memberships` dans l’export, dans l’ordre des migrations, et rien d’autre', () => {
+    const source = readFileSync(resolve(RACINE, 'src/context/AuthContext.tsx'), 'utf8')
+    const levee = /TROIS_CASES_EXPORTEES\s*\?\s*'([^']+)'/.exec(source)?.[1]
+    expect(levee, 'la branche levée de COLONNES_DES_DROITS').toBeDefined()
+    const schema = resolve(RACINE, 'supabase/schema')
+    const cases: string[] = []
+    for (const nom of readdirSync(schema).filter((n) => n.endsWith('.sql')).sort()) {
+      const texte = readFileSync(resolve(schema, nom), 'utf8')
+      for (const bloc of texte.matchAll(/alter\s+table\s+(?:public\.)?memberships\b([^;]*);/gi)) {
+        for (const m of bloc[1].matchAll(/add\s+column\s+(?:if\s+not\s+exists\s+)?(droit_\w+)/gi)) cases.push(m[1].toLowerCase())
+      }
+    }
+    expect(cases).toEqual(['droit_ventes', 'droit_banque', 'droit_caisse', 'droit_comptes', 'droit_achats', 'droit_frais', 'droit_documents'])
+    expect(levee!.split(',').map((c) => c.trim())).toEqual(['dossier_id', ...cases])
+  })
+})
 
 describe('les trois cases de B1 : le drapeau', () => {
   it('suit l’export, et ne se lève qu’après C4a', () => {
@@ -30,7 +52,13 @@ describe('les trois cases de B1 : le drapeau', () => {
     expect(noms(true, true)).toEqual(['ventes', 'banque', 'caisse', 'comptes', 'achats', 'frais', 'documents'])
     expect(domainesSelon(true).map((d) => d.domaine)).toEqual(noms(true, false))
     expect(DOMAINES).toEqual(domainesSelonLesMigrations(SITUATIONS_PUBLIEES_EXPORTEES, TROIS_CASES_EXPORTEES))
-    for (const d of CASES_SANS_EFFET) expect(definitionDe(d).colonne).toBe(`droit_${d}`)
+    for (const d of CASES_DE_B1) expect(definitionDe(d).colonne).toBe(`droit_${d}`)
+    // Depuis le 03/12/2026 (B2, B4 et B7 en production), aucune n'est plus sans effet ; avant, les trois, puis une à une.
+    expect(CASES_SANS_EFFET).toEqual([])
+    expect(casesSansEffetSelon(false, false, false)).toEqual(['achats', 'frais', 'documents'])
+    expect(casesSansEffetSelon(true, true, false)).toEqual(['frais'])
+    expect(casesSansEffetSelon(true, false, true)).toEqual(['achats'])
+    expect(casesSansEffetSelon(false, true, true)).toEqual(['documents'])
   })
 
   it('la forme de changer_droits_acces : à huit sous B1, et le seul droit cliqué non nul', () => {
@@ -58,8 +86,9 @@ describe('les trois cases de B1 : le drapeau', () => {
   })
 
   it('aucune garde : les deux gestes ; chaque phrase dit qu’elle ne change encore rien, et l’étape qui s’en servira', () => {
+    // Les phrases d'avant leurs migrations (toutes en production depuis le 03/12/2026), éprouvées tant que leur code existe.
     const etapes = { achats: 'B4', frais: 'B7', documents: 'B2' } as const
-    for (const d of CASES_SANS_EFFET) {
+    for (const d of CASES_DE_B1) {
       expect(gesteDeLaCase(d, { etat: 'non_bascule' }, { etat: 'en_engagement', statut: 'exonere' })).toMatchObject({ cocher: true, decocher: true })
       const phrase = ceQueDitLaCaseSansEffet(d)
       expect(phrase).toContain(`« ${definitionDe(d).libelle} »`)
@@ -79,7 +108,7 @@ describe('les trois cases de B1 : les mots de l’écran confrontés à la migra
   })
 
   it('chaque case : sa colonne fausse par défaut, son mot dans client_du_dossier et droits_sur_le_dossier, ce qu’elle ouvrira dans son commentaire', () => {
-    for (const d of CASES_SANS_EFFET) {
+    for (const d of CASES_DE_B1) {
       expect(MIGRATION).toContain(`add column droit_${d} boolean not null default false`)
       expect(MIGRATION).toContain(`when '${d}' then m.droit_${d}`)
       expect(MIGRATION).toContain(`'${d}', public.admin_du_dossier(p_dossier_id) or public.client_du_dossier(p_dossier_id, '${d}')`)

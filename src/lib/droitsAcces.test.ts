@@ -17,11 +17,14 @@ import {
   raisonDuReglageIllisible, refusDeLaCase, reglageDuDossier, REFUS_VENTES_DOSSIER_NON_BASCULE, ceQueMontreMaCaisseSelon,
   CE_QUE_LA_CASE_COMPTES_OUVRE, TABLES_LUES_AVEC_COMPTES, ceQueDitLaCaseComptes, CE_QUE_LA_CASE_DOCUMENTS_OUVRE,
   CE_QUE_LA_BANQUE_OUVRE_DE_LA_PREVISION, TABLES_LUES_AVEC_BANQUE_DE_LA_PREVISION, ceQueDitLaBanqueDeLaPrevision,
-  TABLES_LUES_AVEC_DOCUMENTS, ceQueDitLaCaseDocuments, ceQueDitLaCaseDocumentsSelon, CE_QUE_MONTRE_MES_LETTRES, CE_QUE_LA_CASE_ACHATS_OUVRE, TABLES_LUES_AVEC_ACHATS, ceQueDitLaCaseAchats, demandeDeChangementSelon, domainesSelon, phraseDesRelancesSelon, type Domaine,
+  TABLES_LUES_AVEC_DOCUMENTS, ceQueDitLaCaseDocuments, ceQueDitLaCaseDocumentsSelon, CE_QUE_MONTRE_MES_LETTRES, CE_QUE_LA_CASE_ACHATS_OUVRE, TABLES_LUES_AVEC_ACHATS, ceQueDitLaCaseAchats, demandeDeChangementSelon,
+  CE_QUE_LA_CASE_ACHATS_OUVRE_DES_NOTES, CE_QUE_LA_CASE_FRAIS_OUVRE, CE_QUE_MONTRE_MES_NOTES_DE_FRAIS, TABLES_LUES_AVEC_FRAIS,
+  ceQueDitLaCaseAchatsSelon, ceQueDitLaCaseFrais, domainesSelon, phraseDesRelancesSelon, type Domaine,
 } from './droitsAcces'
 import { SITUATIONS_PUBLIEES_EXPORTEES } from './situationsPubliees'
 import { DRAPEAU_DES_LETTRES_DU_CLIENT, lettresDuClientPrevues } from './lettresDuClient'
 import { DOCUMENTS_ET_DEMANDES_PREVUS } from './documentsEtDemandes'
+import { NOTES_DE_FRAIS_PREVUES } from './notesDeFrais'
 import { CORRECTION_DU_PAIEMENT_EXPORTEE } from './correctionDuPaiement'
 import { BASCULE_OFFERTE } from './basculeDesVentes'
 import { ADRESSES_RECEPTION_EXPORTEES } from './adressesReception'
@@ -149,7 +152,8 @@ describe('les droits par dossier', () => {
 describe('une case cliquée n’envoie que son droit', () => {
   it('les autres droits partent nuls, donc inchangés en base ; le droit cliqué part seul — jamais trois nuls', () => {
     // La forme à quatre, celle d'avant la case « Comptes » (son état d'avant, éprouvé tant que son code existe) ; la forme à
-    // cinq, celle du jour depuis le 07/11/2026 (C4a), porte en plus `p_comptes` nul.
+    // cinq, celle du 07/11/2026 (C4a), porte en plus `p_comptes` nul ; la forme à huit, celle du jour depuis le 03/12/2026
+    // (B1), porte en plus `p_achats`, `p_frais` et `p_documents` nuls (troisCasesDeLAcces.test.ts joue les trois formes).
     const quatre = (m: string, d: Domaine, v: boolean) => demandeDeChangementSelon(false, m, d, v)
     expect(quatre('m1', 'ventes', true)).toEqual({ p_membership_id: 'm1', p_ventes: true, p_banque: null, p_caisse: null })
     expect(quatre('m1', 'ventes', false)).toEqual({ p_membership_id: 'm1', p_ventes: false, p_banque: null, p_caisse: null })
@@ -157,7 +161,10 @@ describe('une case cliquée n’envoie que son droit', () => {
     expect(quatre('m2', 'banque', false)).toEqual({ p_membership_id: 'm2', p_ventes: null, p_banque: false, p_caisse: null })
     expect(quatre('m3', 'caisse', true)).toEqual({ p_membership_id: 'm3', p_ventes: null, p_banque: null, p_caisse: true })
     expect(quatre('m3', 'caisse', false)).toEqual({ p_membership_id: 'm3', p_ventes: null, p_banque: null, p_caisse: false })
-    expect(demandeDeChangement('m3', 'caisse', true)).toEqual({ p_membership_id: 'm3', p_ventes: null, p_banque: null, p_caisse: true, p_comptes: null })
+    expect(demandeDeChangementSelon(true, 'm3', 'caisse', true)).toEqual({ p_membership_id: 'm3', p_ventes: null, p_banque: null, p_caisse: true, p_comptes: null })
+    expect(demandeDeChangement('m3', 'caisse', true)).toEqual({
+      p_membership_id: 'm3', p_ventes: null, p_banque: null, p_caisse: true, p_comptes: null, p_achats: null, p_frais: null, p_documents: null,
+    })
     for (const { domaine } of DOMAINES) {
       for (const valeur of [true, false]) {
         const { p_membership_id: _id, ...droits } = demandeDeChangement('m', domaine, valeur)
@@ -204,17 +211,20 @@ describe('le module, la migration et les écrans disent la même chose', () => {
   it('chaque domaine a sa colonne en base : booléenne, non nulle, fausse par défaut', () => {
     const export_ = fichiersDuSchema().map((f) => f.texte).join('\n')
     for (const { colonne } of DOMAINES) {
-      // Les deux premières dans le même `alter table` (droits_des_acces_clients), la troisième seule (caisse_du_client).
-      expect(export_, colonne).toMatch(new RegExp(`alter table public\\.memberships\\s+(add column \\w+ boolean not null default false,\\s+)?add column ${colonne} boolean not null default false[,;]`, 'i'))
+      // Les deux premières dans le même `alter table` (droits_des_acces_clients), la troisième seule (caisse_du_client), les
+      // trois de B1 dans le même (trois_cases_de_l_acces).
+      expect(export_, colonne).toMatch(new RegExp(`alter table public\\.memberships\\s+(add column \\w+ boolean not null default false,\\s+)*add column ${colonne} boolean not null default false[,;]`, 'i'))
     }
-    expect(DOMAINES.map((d) => d.domaine)).toEqual(['ventes', 'banque', 'caisse', 'comptes'])
+    // Depuis le 03/12/2026 (B1 en production), les sept cases ; l'état d'avant, à quatre, joué par sa fonction.
+    expect(DOMAINES.map((d) => d.domaine)).toEqual(['ventes', 'banque', 'caisse', 'comptes', 'achats', 'frais', 'documents'])
+    expect(domainesSelon(true).map((d) => d.domaine)).toEqual(['ventes', 'banque', 'caisse', 'comptes'])
     expect(() => definitionDe('inconnu' as never)).toThrow('Domaine inconnu')
   })
 
   it('ce que l’écran dit d’un droit est ce que dit le commentaire de sa colonne en base — le dernier que l’export pose', () => {
     // « Comptes » (C4a) se dit autrement en base, « : » et non une parenthèse : le bloc C4b, plus bas, juge sa phrase aux mots
-    // de son commentaire.
-    for (const { colonne, libelle, ouvrira } of DOMAINES.filter((d) => d.domaine !== 'comptes')) {
+    // de son commentaire ; de même les trois cases de B1, que troisCasesDeLAcces.test.ts juge aux mots des leurs.
+    for (const { colonne, libelle, ouvrira } of DOMAINES.filter((d) => ['ventes', 'banque', 'caisse'].includes(d.domaine))) {
       // Le dernier commentaire, fichiers dans l'ordre de leur nom puis texte dans l'ordre : celui de la colonne en base. Une
       // apostrophe s'y double (`''`) ; l'étape VF8f réécrit celui de `droit_ventes`.
       const motif = new RegExp(`comment on column public\\.memberships\\.${colonne} is\\s+'((?:[^']|'')*)'`, 'g')
@@ -1912,7 +1922,9 @@ describe('la case « Caisse » et le statut de TVA du dossier (étape C11)', () 
     expect(enumeration(['a'])).toBe('a')
     expect(enumeration(['a', 'b'])).toBe('a et b')
     expect(enumeration(['a', 'b', 'c'])).toBe('a, b et c')
-    expect(libellesDesCases()).toBe('« Ventes », « Banque », « Caisse » et « Comptes »')
+    // Depuis le 03/12/2026 (B1 en production), les sept ; avant, quatre, puis trois.
+    expect(libellesDesCases()).toBe('« Ventes », « Banque », « Caisse », « Comptes », « Achats », « Notes de frais » et « Documents »')
+    expect(libellesDesCases(domainesSelon(true))).toBe('« Ventes », « Banque », « Caisse » et « Comptes »')
     expect(libellesDesCases(domainesSelon(false))).toBe('« Ventes », « Banque » et « Caisse »')
     expect(libelleDeLaCase('caisse', 'client@exemple.fr')).toBe('Droit « Caisse » de client@exemple.fr')
     expect(messageDuRefus('caisse', 'client@exemple.fr', REFUS_CAISSE_DOSSIER_NON_EXCLU.message))
@@ -1950,11 +1962,13 @@ describe('la case « Comptes » (étape C4b), derrière sa migration', () => {
 
   it('drapeau baissé, l’onglet garde ses trois cases et la forme à quatre ; levé (depuis le 07/11/2026), la quatrième et la forme à cinq', () => {
     expect(SITUATIONS_PUBLIEES_EXPORTEES).toBe(true)
-    expect(DOMAINES.map((d) => d.domaine)).toEqual(['ventes', 'banque', 'caisse', 'comptes'])
+    // Depuis le 03/12/2026, B1 ajoute ses trois cases après « Comptes » et la forme à huit (troisCasesDeLAcces.test.ts).
+    expect(DOMAINES.map((d) => d.domaine).slice(0, 4)).toEqual(['ventes', 'banque', 'caisse', 'comptes'])
     expect(domainesSelon(false).map((d) => d.domaine)).toEqual(['ventes', 'banque', 'caisse'])
     expect(domainesSelon(true).map((d) => d.domaine)).toEqual(['ventes', 'banque', 'caisse', 'comptes'])
     expect(Object.keys(demandeDeChangementSelon(false, 'm', 'ventes', true))).toEqual(['p_membership_id', 'p_ventes', 'p_banque', 'p_caisse'])
-    expect(Object.keys(demandeDeChangement('m', 'ventes', true))).toEqual(['p_membership_id', 'p_ventes', 'p_banque', 'p_caisse', 'p_comptes'])
+    expect(Object.keys(demandeDeChangementSelon(true, 'm', 'ventes', true))).toEqual(['p_membership_id', 'p_ventes', 'p_banque', 'p_caisse', 'p_comptes'])
+    expect(Object.keys(demandeDeChangement('m', 'ventes', true)).slice(0, 5)).toEqual(['p_membership_id', 'p_ventes', 'p_banque', 'p_caisse', 'p_comptes'])
     expect(demandeDeChangementSelon(true, 'm', 'comptes', true))
       .toEqual({ p_membership_id: 'm', p_ventes: null, p_banque: null, p_caisse: null, p_comptes: true })
     expect(demandeDeChangementSelon(true, 'm', 'ventes', false))
@@ -2017,11 +2031,11 @@ describe('ce que dit « Banque » de la prévision de trésorerie publiée (C8-Q
 })
 
 // LA CASE « ACHATS », AVEC SA MIGRATION (étape B5) : la phrase de l'onglet Accès dit ce que la migration `achats_du_client`
-// (préparée) ouvre au client qui la porte — les déclarations, ses vues, ses trois fonctions —, et que les factures d'achat
-// elles-mêmes restent lues de tout accès jusqu'au resserrement (B6).
+// (en production depuis le 03/12/2026) ouvre au client qui la porte — les déclarations, ses vues, ses trois fonctions —, et
+// que les factures d'achat elles-mêmes restent lues de tout accès jusqu'au resserrement (B6).
 describe('ce que dit la case « Achats », avec sa migration (B5)', () => {
-  const preparees = resolve(process.cwd(), 'supabase/preparees')
-  const MIGRATION_AC = readFileSync(resolve(preparees, readdirSync(preparees).find((n) => /^\d{14}_achats_du_client\.sql$/.test(n))!), 'utf8')
+  const schema = resolve(process.cwd(), 'supabase/schema')
+  const MIGRATION_AC = readFileSync(resolve(schema, readdirSync(schema).find((n) => /^\d{14}_achats_du_client\.sql$/.test(n))!), 'utf8')
 
   it('la phrase dit les lectures et les gestes que la base ouvre, et rien de « sans effet »', () => {
     const phrase = ceQueDitLaCaseAchats()
@@ -2038,16 +2052,71 @@ describe('ce que dit la case « Achats », avec sa migration (B5)', () => {
   })
 })
 
+// LA CASE « NOTES DE FRAIS », AVEC SA MIGRATION (étape B8) : la phrase de l'onglet Accès dit ce que la migration
+// `notes_de_frais` (en production depuis le 03/12/2026) ouvre au client qui la porte — ses propres notes et leurs trois
+// gestes —, et ce qu'elle ajoute à « Achats » — les notes du dossier hors brouillons et notes retirées, leurs trois gestes, la
+// note d'un salarié avec les deux cases. Oubliée par B8 : jusqu'au 03/12/2026, levé, l'onglet aurait dit la case « sans effet ».
+describe('ce que dit la case « Notes de frais », avec sa migration (B8)', () => {
+  const schema = resolve(process.cwd(), 'supabase/schema')
+  const MIGRATION_NF = readFileSync(resolve(schema, readdirSync(schema).find((n) => /^\d{14}_notes_de_frais\.sql$/.test(n))!), 'utf8')
+
+  it('la phrase dit les lectures et les gestes que la base ouvre à l’auteur, et rien de « sans effet »', () => {
+    expect(NOTES_DE_FRAIS_PREVUES).toBe(true)
+    const phrase = ceQueDitLaCaseFrais()
+    expect(phrase).toContain('« Notes de frais » (saisie et suivi de ses notes de frais)')
+    expect(phrase).toContain(CE_QUE_LA_CASE_FRAIS_OUVRE)
+    expect(phrase).toContain(CE_QUE_MONTRE_MES_NOTES_DE_FRAIS)
+    expect(phrase).toContain('« Mes notes de frais »')
+    expect(phrase).not.toContain('ne change encore rien')
+    // Ses propres notes, par la base ; ses trois gestes à l'auteur « Notes de frais » ; un justificatif encore à valider.
+    expect(MIGRATION_NF).toContain("for select to authenticated using (auteur = (select auth.uid()) and client_du_dossier(dossier_id, 'frais'));")
+    for (const t of TABLES_LUES_AVEC_FRAIS) expect(MIGRATION_NF).toMatch(new RegExp(`create policy \\w+ on public\\.${t}\\s+for select to authenticated using \\([^;]*'frais'`, 'i'))
+    expect(MIGRATION_NF).toContain("if p_dossier_id is null or not public.client_du_dossier(p_dossier_id, 'frais') then")
+    for (const geste of ['soumettre_note_de_frais', 'retirer_note_de_frais']) {
+      const debut = indiceSql(MIGRATION_NF, `create function public.${geste}(`)
+      expect(debut, geste).toBeGreaterThanOrEqual(0)
+      const corps = MIGRATION_NF.slice(debut)
+      expect(corps.slice(0, corps.indexOf('\n$$;')), geste)
+        .toContain("v_note.auteur <> auth.uid() or not public.client_du_dossier(v_note.dossier_id, 'frais')")
+    }
+    // Le remboursement est déclaré : rien ne s'écrit en comptabilité, et la phrase le dit.
+    expect(MIGRATION_NF).toContain('Le remboursement est DÉCLARÉ : rien ne s\'\'écrit dans le relevé, la caisse, les écritures ni les pièces.')
+    expect(CE_QUE_LA_CASE_FRAIS_OUVRE).toContain('rien ne s’écrit en comptabilité')
+  })
+
+  it('« Achats » dit aussi les notes du dossier, sous les deux états de la migration', () => {
+    expect(ceQueDitLaCaseAchatsSelon(false)).not.toContain('notes de frais')
+    expect(ceQueDitLaCaseAchatsSelon(true)).toBe(`${ceQueDitLaCaseAchatsSelon(false)} ${CE_QUE_LA_CASE_ACHATS_OUVRE_DES_NOTES}`)
+    expect(ceQueDitLaCaseAchats()).toBe(ceQueDitLaCaseAchatsSelon(NOTES_DE_FRAIS_PREVUES))
+    // Les notes hors brouillons et notes retirées, de tout auteur ; approuver ou refuser une soumise, rembourser une approuvée ;
+    // la note d'un salarié, avec les deux cases.
+    expect(MIGRATION_NF).toContain("for select to authenticated using (etat not in ('brouillon', 'retiree') and client_du_dossier(dossier_id, 'achats'));")
+    expect(MIGRATION_NF).toContain("Seule une note soumise s''approuve ou se refuse.")
+    expect(MIGRATION_NF).toContain("Seule une note approuvée se rembourse.")
+    expect(MIGRATION_NF).toContain("Seul un accès « Achats » saisit la note d''un salarié sans accès.")
+    for (const geste of ['approuver_note_de_frais', 'refuser_note_de_frais', 'rembourser_note_de_frais']) {
+      const debut = indiceSql(MIGRATION_NF, `create function public.${geste}(`)
+      expect(debut, geste).toBeGreaterThanOrEqual(0)
+      const corps = MIGRATION_NF.slice(debut)
+      expect(corps.slice(0, corps.indexOf('\n$$;')), geste).toContain("public.client_du_dossier(v_note.dossier_id, 'achats')")
+    }
+    for (const mot of ['de tout auteur', 'hors brouillons et notes retirées', 'approuve ou refuse une note soumise',
+      'motif que son auteur lit', 'remboursement d’une note approuvée', 'avec « Notes de frais », il saisit aussi celle d’un salarié sans accès']) {
+      expect(CE_QUE_LA_CASE_ACHATS_OUVRE_DES_NOTES, mot).toContain(mot)
+    }
+  })
+})
+
 // LA CASE « DOCUMENTS », AVEC SA MIGRATION (étape B3a) : la phrase de l'onglet Accès dit ce que la migration
-// `documents_et_demandes` (préparée) ouvre au client qui la porte — les documents publiés et non retirés, ses ouvertures —, et
-// que les demandes ne lui demandent aucune case.
-// LA CASE « DOCUMENTS », AVEC LES LETTRES DE MISSION (étape LM6) : la migration `lettres_du_client` (préparée) ouvre au
-// client qui porte la case, par `lettres_de_mission_du_client`, les lettres que son cabinet lui a proposées, figées, sans
+// `documents_et_demandes` (en production depuis le 03/12/2026) ouvre au client qui la porte — les documents publiés et non
+// retirés, ses ouvertures —, et que les demandes ne lui demandent aucune case.
+// LA CASE « DOCUMENTS », AVEC LES LETTRES DE MISSION (étape LM6) : la migration `lettres_du_client` (en production depuis le
+// 03/12/2026) ouvre au client qui porte la case, par `lettres_de_mission_du_client`, les lettres que son cabinet lui a proposées, figées, sans
 // rien lui faire écrire ; la phrase de l'onglet le dit, sous les deux états du drapeau. Le drapeau des lettres ne se lève
 // qu'après celui des documents (B2) : la phrase des lettres s'ajoute à la leur, et la case n'est jamais « sans effet » quand
 // la base ouvre les lettres.
 describe('ce que dit la case « Documents », avec les lettres de mission (LM6)', () => {
-  const MIGRATION_LC = readFileSync(resolve(process.cwd(), 'supabase/preparees/20261112100000_lettres_du_client.sql'), 'utf8')
+  const MIGRATION_LC = readFileSync(resolve(process.cwd(), 'supabase/schema/20261203161241_lettres_du_client.sql'), 'utf8')
 
   it('la phrase nomme « Mes lettres de mission » avec leur migration, et seulement avec elle', () => {
     expect(ceQueDitLaCaseDocumentsSelon(false)).not.toContain('« Mes lettres de mission »')
@@ -2077,8 +2146,8 @@ describe('ce que dit la case « Documents », avec les lettres de mission (LM6)'
 })
 
 describe('ce que dit la case « Documents », avec sa migration (B3a)', () => {
-  const preparees = resolve(process.cwd(), 'supabase/preparees')
-  const MIGRATION_DM = readFileSync(resolve(preparees, readdirSync(preparees).find((n) => /^\d{14}_documents_et_demandes\.sql$/.test(n))!), 'utf8')
+  const schema = resolve(process.cwd(), 'supabase/schema')
+  const MIGRATION_DM = readFileSync(resolve(schema, readdirSync(schema).find((n) => /^\d{14}_documents_et_demandes\.sql$/.test(n))!), 'utf8')
 
   it('la phrase dit les lectures que la base ouvre, et rien de « sans effet »', () => {
     const phrase = ceQueDitLaCaseDocuments()

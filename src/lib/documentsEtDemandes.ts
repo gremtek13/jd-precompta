@@ -1,7 +1,7 @@
 // LES DOCUMENTS ET LES DEMANDES DU CABINET (espace client, ligne 51.5, étape B2 ; MEG2-Q9). La migration
-// `documents_et_demandes` (supabase/preparees/20261111234000_documents_et_demandes.sql) est PRÉPARÉE, pas appliquée ; elle
-// vient après `trois_cases_de_l_acces` (B1), dont elle lit la case « Documents ». Le drapeau se lève le jour où son fichier
-// entre dans `supabase/schema/` : ses cinq tables entrent alors au plan de sauvegarde (`auPlanAujourdHui`,
+// `documents_et_demandes` (supabase/schema/20261203155725_documents_et_demandes.sql) est en production depuis le 03/12/2026 ;
+// elle vient après `trois_cases_de_l_acces` (B1), dont elle lit la case « Documents ». Le drapeau suit l'export : ses cinq
+// tables sont au plan de sauvegarde (`auPlanAujourdHui`,
 // src/lib/sauvegarde.ts), la suppression d'un dossier vide aussi son seau (src/lib/suppressionDossier.ts), et l'onglet Accès
 // dit ce que la case « Documents » ouvre (src/lib/droitsAcces.ts). Les écrans (« Documents » du client, les sections du
 // cabinet) et la relance par e-mail sont l'étape B3.
@@ -11,8 +11,8 @@
 // chaque texte libre que le cabinet saisit et que le client lit. documentsEtDemandes.test.ts confronte chaque mot et chaque
 // liste au texte de la migration. Il n'importe pas le client Supabase.
 
-/** La migration `documents_et_demandes` est-elle en base ? Non : préparée le 11/11/2026 (B2), pas appliquée. */
-export const DOCUMENTS_ET_DEMANDES_PREVUS: boolean = false
+/** La migration `documents_et_demandes` est-elle en base ? Oui : préparée le 11/11/2026 (B2), appliquée le 03/12/2026. */
+export const DOCUMENTS_ET_DEMANDES_PREVUS: boolean = true
 
 /**
  * La relance d'une demande PAR E-MAIL (étape B3b) est-elle offerte ? Non : sa migration `relance_des_demandes_par_email`

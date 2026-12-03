@@ -32,6 +32,12 @@ const faux = vi.hoisted(() => ({
 vi.mock('../lib/comptesBancaires', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/comptesBancaires')>()), COMPTES_BANCAIRES_PREVUS: false,
 }))
+// De même l'état d'avant les achats du client : `ACHATS_DU_CLIENT_PREVUS` est LEVÉ depuis le 03/12/2026 (B4 en production,
+// 287) ; ici forcé baissé, la case « Achats » n'est pas relue et les lectures que ces cas comptent restent celles de la
+// prévision. Les achats dans « Ma trésorerie » se jouent dans ClientTresorerie.test.tsx, sous les deux états.
+vi.mock('../lib/achatsClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/achatsClient')>()), ACHATS_DU_CLIENT_PREVUS: false,
+}))
 vi.mock('../lib/previsionsPubliees', async (original) => ({
   ...await original<typeof import('../lib/previsionsPubliees')>(),
   get PREVISIONS_PUBLIEES_PREVUES() { return faux.prevues },

@@ -1,5 +1,5 @@
--- RETOUR ARRIÈRE de `documents_et_demandes` (B2, ligne 51.5 ; préparée, version provisoire 20261111234000 :
--- supabase/preparees/20261111234000_documents_et_demandes.sql) — À COLLER dans l'éditeur SQL, dans une transaction, avec la
+-- RETOUR ARRIÈRE de `documents_et_demandes` (B2, ligne 51.5 ; en production depuis le 03/12/2026, version 20261203155725 :
+-- supabase/schema/20261203155725_documents_et_demandes.sql) — À COLLER dans l'éditeur SQL, dans une transaction, avec la
 -- ligne d'historique `retour_documents_et_demandes`, sur l'accord EXPLICITE du cabinet : il est DESTRUCTIF.
 --
 -- CE QU'IL DÉTRUIT : les cinq tables et TOUTES leurs lignes — les documents mis à disposition et la preuve de leur lecture,

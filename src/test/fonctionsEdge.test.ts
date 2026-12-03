@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
   CAISSE_DU_CLIENT_EXPORTEE, CASES_DES_DROITS, CLE_PUBLIABLE, CLE_SECRETE, DROITS_DU_DOSSIER, ID, PERSONNES, SECRET_WEBHOOK,
-  SITUATIONS_PUBLIEES_EXPORTEE,
+  SITUATIONS_PUBLIEES_EXPORTEE, TROIS_CASES_EXPORTEE,
   casesDesDroitsSelon, chargerFonction, decrire, droitsDuDossierSelon,
   depensesDe, fuitesDans, muter, mondeDeReference, nouveauMonde, preflightDe, prechauffer, requeteDe, signerWebhook,
   slugsDesFonctions, sourceDe, verifierWebhookSvix, verifyJwtDe, type Monde,
@@ -291,7 +291,13 @@ describe('la base applique ce qu’on lui demande', () => {
     // un accès qui porte la case — qu'aucun accès du monde de référence ne porte.
     // De même la clé `comptes` depuis que `situations_publiees` (étape C4a) est dans l'export : le cabinet du dossier, ou un
     // accès qui porte la case — qu'aucun accès du monde de référence ne porte ; elle suit donc la clé `caisse`.
-    const avecComptes = (o: Record<string, boolean>, comptes: boolean) => (SITUATIONS_PUBLIEES_EXPORTEE ? { ...o, comptes } : o)
+    // Puis les clés `achats`, `frais` et `documents` depuis que `trois_cases_de_l_acces` (étape B1) est dans l'export (en
+    // production depuis le 03/12/2026, 285) : de même le cabinet du dossier, ou un accès qui porte la case ; elles suivent donc
+    // la clé `comptes`.
+    const avecTroisCases = (o: Record<string, boolean>, valeur: boolean) =>
+      (TROIS_CASES_EXPORTEE ? { ...o, achats: valeur, frais: valeur, documents: valeur } : o)
+    const avecComptes = (o: Record<string, boolean>, comptes: boolean) =>
+      avecTroisCases(SITUATIONS_PUBLIEES_EXPORTEE ? { ...o, comptes } : o, comptes)
     const avecCaisse = (o: Record<string, boolean>, caisse: boolean) =>
       avecComptes(CAISSE_DU_CLIENT_EXPORTEE ? { ...o, caisse } : o, caisse)
     const tout = avecCaisse({ cabinet: true, membre: false, ventes: true, banque: true }, true)

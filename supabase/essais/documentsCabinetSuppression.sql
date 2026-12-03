@@ -1,5 +1,5 @@
 -- LA SUPPRESSION, POUR LES DOCUMENTS ET LES DEMANDES DU CABINET (espace client, ligne 51.5, étape B2 ; la migration
--- `documents_et_demandes`, PRÉPARÉE) — SUR UNE RÉPLIQUE SEULEMENT, par psql, en UNE transaction (`psql -1`) : ce fichier
+-- `documents_et_demandes`, en production depuis le 03/12/2026) — SUR UNE RÉPLIQUE SEULEMENT, par psql, en UNE transaction (`psql -1`) : ce fichier
 -- porte des SUPPRESSIONS, que l'outil d'exécution de la production soumet à une confirmation qui n'arrive pas ; il ne laisse
 -- rien. Le reste — publier, retirer, lire, accuser, demander, répondre, relancer, clore, le catalogue — se rejoue par
 -- `documentsCabinet.sql`, dont ce fichier reprend le moteur et le jeu (deux dossiers jetables, préfixe `b2000000`).

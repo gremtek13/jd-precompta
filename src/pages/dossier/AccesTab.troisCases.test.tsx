@@ -1,30 +1,39 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AccesTab from './AccesTab'
-import { CASES_SANS_EFFET, ceQueDitLaCaseAchats, ceQueDitLaCaseDocuments, ceQueDitLaCaseSansEffet } from '../../lib/droitsAcces'
+import {
+  CASES_SANS_EFFET, ceQueDitLaCaseAchats, ceQueDitLaCaseAchatsSelon, ceQueDitLaCaseDocuments, ceQueDitLaCaseFrais, ceQueDitLaCaseSansEffet,
+} from '../../lib/droitsAcces'
 
 // LES TROIS CASES DE B1 DANS L'ONGLET ACCÈS (« Achats », « Notes de frais », « Documents »), LE DRAPEAU LEVÉ — avec celui
 // de C4a, qu'il suppose : leurs colonnes lues, leurs cases, leurs phrases (« ne change encore rien »), et l'écriture par la
 // forme à HUIT de `changer_droits_acces`, le seul droit cliqué non nul. Les colonnes et les cases se calculent au chargement
-// des modules : l'état baissé (l'état réel) est celui des autres tests de l'onglet, qui gardent l'onglet d'hier, et de
-// troisCasesDeLAcces.test.ts (`domainesSelonLesMigrations`, `demandeDeChangementSelonLaForme`).
+// des modules : le drapeau est levé depuis le 03/12/2026 (l'état réel), et l'état baissé est celui des autres tests de
+// l'onglet, qui gardent l'onglet d'hier, et de troisCasesDeLAcces.test.ts (`domainesSelonLesMigrations`,
+// `demandeDeChangementSelonLaForme`).
 
 vi.mock('../../lib/situationsPubliees', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/situationsPubliees')>(),
   SITUATIONS_PUBLIEES_EXPORTEES: true,
 }))
 vi.mock('../../lib/troisCasesDeLAcces', () => ({ TROIS_CASES_EXPORTEES: true }))
-// La migration des documents (B2) : ses deux états joués par un accesseur — baissé, l'état réel ; levé, la case « Documents »
-// dit ce qu'elle ouvre (étape B3a).
-const drapeau = vi.hoisted(() => ({ documents: false, achats: false }))
+// La migration des documents (B2) : ses deux états joués par un accesseur — baissé, l'état d'avant le 03/12/2026 ; levé,
+// l'état réel depuis, la case « Documents » dit ce qu'elle ouvre (étape B3a).
+const drapeau = vi.hoisted(() => ({ documents: false, achats: false, frais: false }))
 vi.mock('../../lib/documentsEtDemandes', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../lib/documentsEtDemandes')>()
   return { ...original, get DOCUMENTS_ET_DEMANDES_PREVUS() { return drapeau.documents } }
 })
-// La migration des achats (B4) : de même ; levé, la case « Achats » dit ce qu'elle ouvre (étape B5).
+// La migration des achats (B4) : de même (levé depuis le 03/12/2026) ; levé, la case « Achats » dit ce qu'elle ouvre (étape B5).
 vi.mock('../../lib/achatsClient', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../lib/achatsClient')>()
   return { ...original, get ACHATS_DU_CLIENT_PREVUS() { return drapeau.achats } }
+})
+// La migration des notes de frais (B7) : de même (levée depuis le 03/12/2026) ; levée, la case « Notes de frais » dit ce
+// qu'elle ouvre (étape B8), et « Achats » les notes du dossier.
+vi.mock('../../lib/notesDeFrais', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../lib/notesDeFrais')>()
+  return { ...original, get NOTES_DE_FRAIS_PREVUES() { return drapeau.frais } }
 })
 vi.mock('../../lib/reglageDuDossierLecture', () => ({
   lireLeReglageDuDossier: async (dossierId: string) => ({
@@ -93,7 +102,10 @@ vi.mock('../../lib/supabase', async () => {
   }
 })
 
-afterEach(() => { faux.lignes = []; faux.colonnes = []; faux.appels = []; faux.liberer = []; drapeau.documents = false; drapeau.achats = false })
+afterEach(() => {
+  faux.lignes = []; faux.colonnes = []; faux.appels = []; faux.liberer = []; drapeau.documents = false; drapeau.achats = false
+  drapeau.frais = false
+})
 
 const acces = (id: string, email: string): LigneAcces => ({
   id, dossier_id: 'd1', user_id: `u-${id}`, email, created_at: '2026-10-01T08:00:00Z',
@@ -163,5 +175,24 @@ describe('AccesTab — les trois cases de B1', () => {
     expect(screen.getByText(ceQueDitLaCaseAchats())).toBeTruthy()
     expect(screen.queryByText(ceQueDitLaCaseSansEffet('achats'))).toBeNull()
     expect(screen.getByText(ceQueDitLaCaseSansEffet('frais'))).toBeTruthy()
+  })
+
+  it('la case « Notes de frais » sous les deux états de sa migration : « ne change encore rien », puis ce qu’elle ouvre ; « Achats » dit alors les notes', async () => {
+    faux.lignes = [acces('m1', 'client@exemple.fr')]
+    drapeau.achats = true
+    const baisse = render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
+    await screen.findByText('client@exemple.fr')
+    expect(screen.getByText(ceQueDitLaCaseSansEffet('frais'))).toBeTruthy()
+    expect(screen.queryByText(ceQueDitLaCaseFrais())).toBeNull()
+    expect(screen.getByText(ceQueDitLaCaseAchatsSelon(false))).toBeTruthy()
+    baisse.unmount()
+    drapeau.frais = true
+    render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
+    await screen.findByText('client@exemple.fr')
+    expect(screen.getByText(ceQueDitLaCaseFrais())).toBeTruthy()
+    expect(screen.queryByText(ceQueDitLaCaseSansEffet('frais'))).toBeNull()
+    expect(screen.getByText(ceQueDitLaCaseAchatsSelon(true))).toBeTruthy()
+    expect(screen.queryByText(ceQueDitLaCaseAchatsSelon(false))).toBeNull()
+    expect(screen.getByText(ceQueDitLaCaseSansEffet('documents'))).toBeTruthy()
   })
 })

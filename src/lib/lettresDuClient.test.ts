@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   CLES_D_UNE_LETTRE, COMMENT_ACCEPTER, DRAPEAU_DES_LETTRES_DU_CLIENT, FONCTION_DES_LETTRES_DU_CLIENT, REFUS_DES_LETTRES_DU_CLIENT,
@@ -11,7 +11,7 @@ import {
 } from './dossierPermanentEcran'
 import type { LettreSansMontant } from './lettresDeMissionVue'
 
-const MIGRATION = readFileSync(new URL('../../supabase/preparees/20261112100000_lettres_du_client.sql', import.meta.url), 'utf8')
+const MIGRATION = readFileSync(new URL('../../supabase/schema/20261203161241_lettres_du_client.sql', import.meta.url), 'utf8')
 const RETOUR = readFileSync(new URL('../../supabase/preparees/retour/20261112100100_retour_lettres_du_client.sql', import.meta.url), 'utf8')
 const ESSAI = readFileSync(new URL('../../supabase/essais/lettresDuClient.sql', import.meta.url), 'utf8')
 
@@ -29,14 +29,16 @@ const valeur = (lettres: Record<string, unknown>[], designe = true) => ({ dossie
 const lue = (p: Record<string, unknown> = {}): LettreDuClient => lettresDuClientRendues(valeur([brute(p)]))!.lettres[0]
 
 describe('le drapeau et la route', () => {
-  it('baissé par défaut : rien ne s’offre ; levé, la case « Documents » décide', () => {
-    expect(lettresDuClientPrevues()).toBe(false)
-    expect(lettresDuClientOuvertes(lettresDuClientPrevues(), true)).toBe(false)
-    DRAPEAU_DES_LETTRES_DU_CLIENT.prevues = true
+  it('levé, il suit l’export : la case « Documents » décide ; baissé (l’état d’avant), rien ne s’offre', () => {
+    const exportee = readdirSync(new URL('../../supabase/schema/', import.meta.url)).some((n) => /^\d{14}_lettres_du_client\.sql$/.test(n))
+    expect(lettresDuClientPrevues()).toBe(exportee)
+    expect(lettresDuClientPrevues()).toBe(true)
+    expect(lettresDuClientOuvertes(lettresDuClientPrevues(), true)).toBe(true)
+    expect(lettresDuClientOuvertes(lettresDuClientPrevues(), false)).toBe(false)
+    DRAPEAU_DES_LETTRES_DU_CLIENT.prevues = false
     try {
-      expect(lettresDuClientOuvertes(lettresDuClientPrevues(), true)).toBe(true)
-      expect(lettresDuClientOuvertes(lettresDuClientPrevues(), false)).toBe(false)
-    } finally { DRAPEAU_DES_LETTRES_DU_CLIENT.prevues = false }
+      expect(lettresDuClientOuvertes(lettresDuClientPrevues(), true)).toBe(false)
+    } finally { DRAPEAU_DES_LETTRES_DU_CLIENT.prevues = true }
   })
 })
 

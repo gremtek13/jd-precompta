@@ -54,6 +54,7 @@ import { TROIS_CASES_EXPORTEES } from './troisCasesDeLAcces'
 import { DOCUMENTS_ET_DEMANDES_PREVUS } from './documentsEtDemandes'
 import { lettresDuClientPrevues } from './lettresDuClient'
 import { ACHATS_DU_CLIENT_PREVUS } from './achatsClient'
+import { NOTES_DE_FRAIS_PREVUES } from './notesDeFrais'
 import type { StatutTva } from './types'
 
 export type Domaine = 'ventes' | 'banque' | 'caisse' | 'comptes' | 'achats' | 'frais' | 'documents'
@@ -114,14 +115,18 @@ const estSansEffet = (d: Domaine): d is CaseSansEffet => (CASES_DE_B1 as readonl
 /**
  * Celles des cases de B1 qui n'ouvrent encore rien : « Documents » en sort le jour où sa migration (B2,
  * `documents_et_demandes`) est en base — elle ouvre alors les documents publiés (étape B3a) ; « Achats », le jour où la
- * sienne (B4, `achats_du_client`) l'est — elle ouvre alors les déclarations de paiement et « Mes achats » (étape B5).
+ * sienne (B4, `achats_du_client`) l'est — elle ouvre alors les déclarations de paiement et « Mes achats » (étape B5) ;
+ * « Notes de frais », le jour où la sienne (B7, `notes_de_frais`) l'est — elle ouvre alors « Mes notes de frais » (étape B8 ;
+ * oubliée jusqu'au 03/12/2026, où les trois migrations sont entrées en production le même jour).
  */
-export function casesSansEffetSelon(documentsEnBase: boolean, achatsEnBase: boolean): readonly CaseSansEffet[] {
-  return CASES_DE_B1.filter((d) => (d !== 'documents' || !documentsEnBase) && (d !== 'achats' || !achatsEnBase))
+export function casesSansEffetSelon(documentsEnBase: boolean, achatsEnBase: boolean, fraisEnBase: boolean): readonly CaseSansEffet[] {
+  return CASES_DE_B1.filter((d) => (d !== 'documents' || !documentsEnBase) && (d !== 'achats' || !achatsEnBase)
+    && (d !== 'frais' || !fraisEnBase))
 }
 
 /** Les cases de B1 qui n'ouvrent encore rien, aujourd'hui. */
-export const CASES_SANS_EFFET: readonly CaseSansEffet[] = casesSansEffetSelon(DOCUMENTS_ET_DEMANDES_PREVUS, ACHATS_DU_CLIENT_PREVUS)
+export const CASES_SANS_EFFET: readonly CaseSansEffet[] =
+  casesSansEffetSelon(DOCUMENTS_ET_DEMANDES_PREVUS, ACHATS_DU_CLIENT_PREVUS, NOTES_DE_FRAIS_PREVUES)
 
 /** Les cases de l'onglet, selon que les migrations des situations publiées (C4a) et des trois cases (B1) sont en base. */
 export function domainesSelonLesMigrations(comptesEnBase: boolean, troisCasesEnBase: boolean): readonly DefinitionDomaine[] {
@@ -1003,11 +1008,46 @@ export const CE_QUE_MONTRE_MES_ACHATS = 'Son espace les lui montre dans « Mes a
 
 export const TABLES_LUES_AVEC_ACHATS = ['paiements_declares', 'pieces_vues'] as const
 
-/** Ce que dit la case « Achats » une fois sa migration en base : ce que la base ouvre au client qui la porte. */
-export function ceQueDitLaCaseAchats(): string {
+// « Achats », avec la migration des notes de frais (B7) : CE QU'ELLE OUVRE EN PLUS — les notes du dossier hors brouillons
+// et notes retirées, de tout auteur (`notes_de_frais_lecture_achats`), approuver ou refuser une note soumise, déclarer le
+// remboursement d'une note approuvée ; et, avec « Notes de frais », saisir celle d'un salarié sans accès
+// (`enregistrer_note_de_frais`, B7-Q1). droitsAcces.test.ts confronte ces termes à la migration.
+export const CE_QUE_LA_CASE_ACHATS_OUVRE_DES_NOTES = 'Elle lui ouvre aussi les notes de frais du dossier, de tout auteur, hors '
+  + 'brouillons et notes retirées : il les lit, approuve ou refuse une note soumise — sous un motif que son auteur lit — et '
+  + 'déclare le remboursement d’une note approuvée ; avec « Notes de frais », il saisit aussi celle d’un salarié sans accès.'
+
+/** Ce que dit la case « Achats » une fois sa migration en base, les notes de frais selon la leur. */
+export function ceQueDitLaCaseAchatsSelon(fraisEnBase: boolean): string {
   const { libelle, ouvrira } = definitionDe('achats')
   return `« ${libelle} » (${ouvrira}) : une case cochée ouvre au client, par la base, le suivi de ses factures d’achat — `
     + `${CE_QUE_LA_CASE_ACHATS_OUVRE} ${CE_QUE_MONTRE_MES_ACHATS}`
+    + (fraisEnBase ? ` ${CE_QUE_LA_CASE_ACHATS_OUVRE_DES_NOTES}` : '')
+}
+
+/** Ce que dit la case « Achats » une fois sa migration en base : ce que la base ouvre au client qui la porte. */
+export function ceQueDitLaCaseAchats(): string {
+  return ceQueDitLaCaseAchatsSelon(NOTES_DE_FRAIS_PREVUES)
+}
+
+// « Notes de frais », avec sa migration (B7) : CE QU'ELLE OUVRE À LA SESSION DU CLIENT, PAR LA BASE — ses propres notes
+// (`notes_de_frais_lecture_auteur`) et trois fonctions à leur auteur : enregistrer un brouillon (son justificatif, une pièce
+// qu'il a déposée, encore à valider ; ou des kilomètres au barème), le soumettre, le retirer. Le remboursement est DÉCLARÉ :
+// rien ne s'écrit en comptabilité. droitsAcces.test.ts confronte ces termes à la migration.
+export const CE_QUE_LA_CASE_FRAIS_OUVRE = 'il y saisit les siennes — une dépense et son justificatif, une pièce qu’il a '
+  + 'déposée et que vous n’avez pas encore validée, ou des kilomètres au barème de leur année —, soumet ou retire un brouillon, '
+  + 'et suit ce qu’elles deviennent : approuvées, refusées sous un motif qu’il lit, remboursées. Une note soumise ne se '
+  + 'réécrit plus, et rien ne s’écrit en comptabilité.'
+
+/** Ce que l'espace du client en montre (« Mes notes de frais », étape B8). */
+export const CE_QUE_MONTRE_MES_NOTES_DE_FRAIS = 'Son espace les lui montre dans « Mes notes de frais ».'
+
+export const TABLES_LUES_AVEC_FRAIS = ['notes_de_frais'] as const
+
+/** Ce que dit la case « Notes de frais » une fois sa migration en base : ce que la base ouvre au client qui la porte. */
+export function ceQueDitLaCaseFrais(): string {
+  const { libelle, ouvrira } = definitionDe('frais')
+  return `« ${libelle} » (${ouvrira}) : une case cochée ouvre au client, par la base, ses propres notes de frais — `
+    + `${CE_QUE_LA_CASE_FRAIS_OUVRE} ${CE_QUE_MONTRE_MES_NOTES_DE_FRAIS}`
 }
 
 /** Ce que dit une des trois cases de B1, sous celles d'hier : elle ne change encore rien. */

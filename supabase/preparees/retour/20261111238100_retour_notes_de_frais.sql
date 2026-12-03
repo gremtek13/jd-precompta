@@ -1,4 +1,4 @@
--- RETOUR DE LA MIGRATION notes_de_frais (étape B7, ligne 51.5 ; supabase/preparees/20261111238000_notes_de_frais.sql).
+-- RETOUR DE LA MIGRATION notes_de_frais (étape B7, ligne 51.5 ; supabase/schema/20261203160830_notes_de_frais.sql).
 -- DESTRUCTIF : retire la table des notes de frais (avec leurs lignes : les notes saisies par les clients, leurs passages,
 -- les noms des salariés), ses deux gardes — dont celle qui retient la suppression d'une pièce justificative — et ses six
 -- fonctions, puis le rôle `personnel` du catalogue des rôles comptables. Rien d'autre : les pièces citées restent, avec leurs

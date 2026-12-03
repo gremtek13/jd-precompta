@@ -617,7 +617,11 @@ describe('les essais de la base, rejoués en production', () => {
     // Vingt-huit le 03/12/2026 : `premiereAnneeTenue` (NEUF3-Q3 (A), `premiere_annee_tenue`) entré dans la famille « apres », après sa
     // migration préparée ; 26 verdicts justes (27 lignes au banc, l'en-tête de colonne comprise) sur une copie de la réplique à 282,
     // SÛR au banc.
-    expect(cas.length).toBe(28)
+    // Vingt-quatre le même jour : `troisCasesDeLAcces`, `documentsCabinet`, `achatsClient` et `notesDeFrais` sortis (B1, B2, B4
+    // et B7 en production, 20261203154947, 155725, 160231 et 160830, par l'outil ; aucun ne cherche un semis ni le
+    // super-utilisateur, ils se jouent comme des essais de la production : 16, 81, 63 et 84 verdicts justes en production) ;
+    // `relanceDesDemandesParEmail` reste « apres », sa migration (B3b) préparée, à coller.
+    expect(cas.length).toBe(24)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)
@@ -739,15 +743,18 @@ describe('le complément du leurre', () => {
   const preparees = new Set([...tablesCreees(fichiersPrepares())].filter((t) => !exportees.has(t)))
 
   it('garnit une table qu’une migration préparée créera sous la seule condition qu’elle existe', () => {
-    // Le plancher : l'export crée plus de cent tables, les préparées une quinzaine de plus.
+    // Le plancher : l'export crée plus de cent tables, les préparées une dizaine de plus (onze le 03/12/2026 : les tables de
+    // B2, B4 et B7 rangées dans l'export, 286 à 288, par l'outil).
     expect(exportees.size).toBeGreaterThanOrEqual(100)
-    expect(preparees.size).toBeGreaterThanOrEqual(15)
+    expect(preparees.size).toBeGreaterThanOrEqual(11)
     const r = insertionsSansCondition(lire('outils/leurre/leurre_complement.sql'), exportees, preparees)
     expect(r.fautes).toEqual([])
     // Dix le 14/11/2026 : le document du cabinet et sa lecture (B2), le paquet d'archive et la conservation (INAL5), les
     // régularisations, les provisions, les stocks, la décision d'affectation et sa ligne, la déclaration d'inventaire (INV2,
     // INV4, LIA2, AFF2, INV3) — la répétition générale du 14/11/2026 a trouvé les six dernières absentes, et le banc arrêté.
-    expect(r.conditionnees).toBeGreaterThanOrEqual(10)
+    // Huit le 03/12/2026 : le document du cabinet et sa lecture (B2, 286, par l'outil) rangés dans l'export, garnis sans
+    // condition désormais.
+    expect(r.conditionnees).toBeGreaterThanOrEqual(8)
   })
 
   it('le relevé voit un défaut planté', () => {

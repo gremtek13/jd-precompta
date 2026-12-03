@@ -173,10 +173,10 @@ describe('le rattachement d’un compte que ce cabinet ne connaît pas, ou plus 
     expect(phrase).toContain('avec son propre mot de passe')
     // Ce que l'accès ouvre : la phrase de l'onglet, à l'état de son drapeau — jamais une règle recopiée.
     expect(c.paragraphes).toContain(CE_QUE_DONNE_UN_ACCES)
-    // Les quatre cases (« Caisse » depuis l'étape C11, « Comptes » depuis C4a, en production le 07/11/2026), nommées
-    // chacune, dans l'ordre des colonnes.
-    expect(DOMAINES.map((d) => d.libelle)).toEqual(['Ventes', 'Banque', 'Caisse', 'Comptes'])
-    expect(c.paragraphes.join(' ')).toContain('sans les cases « Ventes », « Banque », « Caisse » et « Comptes » : vous les cochez ensuite')
+    // Les sept cases (« Caisse » depuis l'étape C11, « Comptes » depuis C4a, en production le 07/11/2026, les trois de B1
+    // depuis le 03/12/2026), nommées chacune, dans l'ordre des colonnes.
+    expect(DOMAINES.map((d) => d.libelle)).toEqual(['Ventes', 'Banque', 'Caisse', 'Comptes', 'Achats', 'Notes de frais', 'Documents'])
+    expect(c.paragraphes.join(' ')).toContain('sans les cases « Ventes », « Banque », « Caisse », « Comptes », « Achats », « Notes de frais » et « Documents » : vous les cochez ensuite')
     expect(c.paragraphes.join(' ')).toContain('Le mot de passe initial que vous avez saisi ne sert pas : ce compte garde le sien')
     expect(c.paragraphes.join(' ')).toContain('« Envoyer un lien de réinitialisation »')
     expect(`${phrase} ${c.paragraphes.join(' ')}`).not.toContain('communique-lui')

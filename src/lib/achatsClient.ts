@@ -1,5 +1,5 @@
-// LES ACHATS DU CLIENT, EN BASE (ligne 51.5, partie B, étape B4 ; migration `achats_du_client`, PRÉPARÉE le 11/11/2026 :
-// supabase/preparees/20261111237000_achats_du_client.sql ; l'essai : supabase/essais/achatsClient.sql). MEG2-Q4 : l'échéance
+// LES ACHATS DU CLIENT, EN BASE (ligne 51.5, partie B, étape B4 ; migration `achats_du_client`, en production depuis le
+// 03/12/2026 : supabase/schema/20261203160231_achats_du_client.sql ; l'essai : supabase/essais/achatsClient.sql). MEG2-Q4 : l'échéance
 // d'une facture d'achat, lue sur la facture électronique reçue (BT-9), saisie sinon, jamais devinée ; MEG2-Q5 : « je l'ai
 // payée », déclaré par l'accès « Achats », une PROPOSITION qui n'écrit rien dans le relevé, les écritures, la caisse ni les
 // rapprochements. Ce module redit, sous les mêmes mots et dans le même ordre, ce que les fonctions de la base refusent —
@@ -7,9 +7,10 @@
 // Il ne lit ni n'écrit rien : les écrans passeront par `fixer_echeance_piece`, `declarer_paiement_piece`,
 // `retirer_paiement_declare` et `marquer_vues` seules. achatsClient.test.ts le confronte au texte de la migration.
 
-/** La migration est-elle en base ? Baissé tant qu'elle n'est que préparée : aucun écran ne lit ses tables ni n'appelle ses
- *  fonctions, et ses deux tables restent hors du plan de sauvegarde (sauvegarde.ts, `auPlanDesAchatsDuClient`). */
-export const ACHATS_DU_CLIENT_PREVUS: boolean = false
+/** La migration est-elle en base ? Oui, depuis le 03/12/2026 : le drapeau suit l'export. Baissé, aucun écran ne lisait ses
+ *  tables ni n'appelait ses fonctions, et ses deux tables restaient hors du plan de sauvegarde (sauvegarde.ts,
+ *  `auPlanDesAchatsDuClient`). */
+export const ACHATS_DU_CLIENT_PREVUS: boolean = true
 
 /** Les deux tables de la migration, dans l'ordre de leur restauration. */
 export const TABLES_DES_ACHATS_DU_CLIENT = ['paiements_declares', 'pieces_vues'] as const

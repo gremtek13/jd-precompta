@@ -5,20 +5,19 @@ import {
 import { formatDate } from './format'
 
 // LES LETTRES DE MISSION DANS L'ESPACE CLIENT (LM6, ligne 47). Le module PUR de « Mes lettres de mission » : la valeur que
-// rend `lettres_de_mission_du_client` (supabase/preparees/20261112100000_lettres_du_client.sql), reconnue ENTIÈRE — une clé
+// rend `lettres_de_mission_du_client` (supabase/schema/20261203161241_lettres_du_client.sql), reconnue ENTIÈRE — une clé
 // de plus ou de moins la rend illisible, rien n'en est deviné —, l'état de chaque lettre dit au client, la façon de
 // l'accepter hors ligne (LM-Q10 : l'acceptation en ligne reste fermée, aucun geste n'écrit), et le PDF tiré des seules
 // valeurs figées par la même mise en page que le cabinet (`contenuDuPdf`) : mêmes octets pour une même lettre, et rien ne
 // se tire d'une lettre dont la base n'a pas retrouvé l'empreinte. Les mots tutoient (espace client), sans nom d'onglet.
 
 /**
- * La migration `lettres_du_client` (LM6) : préparée, PAS appliquée ; elle suit LM1, B1 (la case « Documents ») et LM4.
- * Baissé, aucun écran ne s'offre ni ne lit. Le lever suit l'application de la migration (et de B1, dont la case l'ouvre).
- * Il se lève après celui des documents (B2, `DOCUMENTS_ET_DEMANDES_PREVUS`) : la case « Documents » dit les lettres à la
- * suite des documents, jamais seule (droitsAcces.test.ts tient cet ordre).
+ * La migration `lettres_du_client` (LM6) : en production depuis le 03/12/2026, après LM1, B1 (la case « Documents ») et
+ * LM4. Baissé, aucun écran ne s'offrait ni ne lisait. Levé après celui des documents (B2, `DOCUMENTS_ET_DEMANDES_PREVUS`) :
+ * la case « Documents » dit les lettres à la suite des documents, jamais seule (droitsAcces.test.ts tient cet ordre).
  * Un objet, pour que les tests jouent ses deux états sans recharger le module.
  */
-export const DRAPEAU_DES_LETTRES_DU_CLIENT = { prevues: false }
+export const DRAPEAU_DES_LETTRES_DU_CLIENT = { prevues: true }
 
 export function lettresDuClientPrevues(): boolean {
   return DRAPEAU_DES_LETTRES_DU_CLIENT.prevues

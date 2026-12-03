@@ -107,7 +107,7 @@ import VirementsTab from './dossier/VirementsTab'
 import VoletSocialCard from './dossier/VoletSocialCard'
 import PiecesJointesEcartees from './dossier/PiecesJointesEcartees'
 import { ACCES_EN_COURS } from '../lib/auteursVentes'
-import { ceQueDitLaCaseComptes } from '../lib/droitsAcces'
+import { ceQueDitLaCaseAchatsSelon, ceQueDitLaCaseComptes, ceQueDitLaCaseFrais } from '../lib/droitsAcces'
 import { ECARTS_ET_DECLARATIONS_VIDES } from '../test/ereportingDeLaPiece'
 import { PLAN_PAR_DEFAUT } from '../lib/planComptable'
 import { ROLES_DE_LA_BASE } from '../test/rolesDeLaBase'
@@ -397,7 +397,13 @@ const ECRANS: Ecran[] = [
   { nom: 'RetourBanque', fichier: 'pages/RetourBanque.tsx', rendre: () => (
     <MemoryRouter initialEntries={['/retour-banque?code=code-fictif&state=etat-fictif']}><RetourBanque /></MemoryRouter>
   ) },
-  { nom: 'AccesTab', fichier: 'pages/dossier/AccesTab.tsx', rendre: () => <Dossier1><AccesTab dossierId="d1" dossierNom="Dossier fictif" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} /></Dossier1> },
+  // L'onglet Accès dans son état réel depuis le 03/12/2026 (B1, B2, B4 et B7 en production) : les drapeaux des achats et des
+  // notes de frais levés le temps du montage, ce que leurs cases ouvrent dit par des phrases fixes (plus bas).
+  { nom: 'AccesTab', fichier: 'pages/dossier/AccesTab.tsx', rendre: () => {
+    achatsGarde.leve = true
+    notesDeFraisGarde.leve = true
+    return <Dossier1><AccesTab dossierId="d1" dossierNom="Dossier fictif" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} /></Dossier1>
+  } },
   { nom: 'AssistantTab', fichier: 'pages/dossier/AssistantTab.tsx', rendre: () => <Dossier1><AssistantTab dossierId="d1" dossierNom="Dossier fictif" onFermer={rien} /></Dossier1> },
   { nom: 'BalanceCard', fichier: 'pages/dossier/BalanceCard.tsx', rendre: () => <Dossier1><BalanceCard dossierId="d1" planLu={TRESORERIE} onPlanRelu={rien} /></Dossier1> },
   // La reprise qui propose le plan (PC6) : les catégories du dossier lues en entier avant toute proposition, donc tout geste.
@@ -857,6 +863,14 @@ const PHRASES_FIXES: { ecran: string; texte: string; fois: number; raison: strin
   {
     ecran: 'AccesTab', texte: ceQueDitLaCaseComptes(), fois: 1,
     raison: 'ce que la case « Comptes » ouvre (sous SITUATIONS_PUBLIEES_EXPORTEES, levé le 07/11/2026), pas ce qui a été lu',
+  },
+  {
+    ecran: 'AccesTab', texte: ceQueDitLaCaseAchatsSelon(true), fois: 1,
+    raison: 'ce que la case « Achats » ouvre, notes de frais comprises (sous ACHATS_DU_CLIENT_PREVUS et NOTES_DE_FRAIS_PREVUES, levés le 03/12/2026), pas ce qui a été lu',
+  },
+  {
+    ecran: 'AccesTab', texte: ceQueDitLaCaseFrais(), fois: 1,
+    raison: 'ce que la case « Notes de frais » ouvre (sous NOTES_DE_FRAIS_PREVUES, levé le 03/12/2026), pas ce qui a été lu',
   },
   { ecran: 'ClientHome', texte: 'Trois étapes, rien à trier de ton côté.', fois: 1, raison: 'le mode d’emploi de l’accueil' },
   {

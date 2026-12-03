@@ -340,9 +340,11 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // collée le même jour) rangées : 17 préparées, l'export à 275 ; puis `orphelin_du_depot_du_client` (DEPOT-CLIENT-Q1) et
     // `transmission_d_ailleurs_introuvable` (ODA-Q1), préparées le 01/12/2026 : 19 ; puis `orphelin_du_depot_du_client` (276,
     // collée le 01/12/2026) rangée : 18 préparées, l'export à 276 ; puis `transmission_d_ailleurs_introuvable` (277, par
-    // l'outil, le même jour) rangée : 17 préparées, l'export à 277.
-    expect(PREPAREES.length).toBeGreaterThanOrEqual(17)
-    expect(SCHEMA.length).toBeGreaterThanOrEqual(277)
+    // l'outil, le même jour) rangée : 17 préparées, l'export à 277 ; puis `trois_cases_de_l_acces`, `documents_et_demandes`,
+    // `achats_du_client`, `notes_de_frais` et `lettres_du_client` (B1, B2, B4, B7, LM6 ; 285 à 289, par l'outil, le
+    // 03/12/2026) rangées : 12 préparées, l'export à 289.
+    expect(PREPAREES.length).toBeGreaterThanOrEqual(12)
+    expect(SCHEMA.length).toBeGreaterThanOrEqual(289)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
     // contraintes de paire (MCB5g, INV2, LIA2, AFF2, EL2 : quatre chacune), la boucle de la double authentification, le bloc
@@ -395,8 +397,9 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // création dedans).
     // Les deux préparées du 01/12/2026 réunies : 36. Puis 34 : les deux d'`orphelin_du_depot_du_client` (276, collée le
     // 01/12/2026) rangés dans l'export. Puis 32 : les deux de `transmission_d_ailleurs_introuvable` (277, par l'outil, le même
-    // jour) rangés à leur tour.
-    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(32)
+    // jour) rangés à leur tour. Puis 24 le 03/12/2026 : les huit blocs de B1, B2, B4, B7 et LM6 (285 à 289, par l'outil) rangés
+    // dans l'export.
+    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(24)
   })
 
   it('aucune préparée ne crée dans un bloc un objet hors des cas nommés', () => {
