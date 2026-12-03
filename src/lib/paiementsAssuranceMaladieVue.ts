@@ -284,5 +284,5 @@ export const VIDE_DIT: Readonly<Record<EspaceVentes, string>> = {
   cabinet: 'Aucun paiement de l’assurance maladie n’a encore été importé pour ce dossier.',
 }
 
-export const SANS_LA_CASE_BANQUE = 'Ton accès ne porte plus « Banque » sur cette société : l’import de tes paiements de '
-  + 'l’assurance maladie ne s’affiche pas ici. Demande à ton cabinet d’ajouter « Banque » à ton accès.'
+export const SANS_LA_CASE_BANQUE = 'Ton cabinet n’a pas ouvert « Banque » dans ton espace pour cette société : l’import de tes paiements de '
+  + 'l’assurance maladie ne s’affiche pas ici. Demande-lui de l’ouvrir.'

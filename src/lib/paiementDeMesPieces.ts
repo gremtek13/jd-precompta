@@ -114,7 +114,7 @@ export function caisseDeMesPieces(e: {
     return { etat: 'muette', texte: 'Ta caisse n’a pas pu être lue : tes paiements en espèces ne s’affichent pas ici, et aucun ne t’est proposé. Recharge la page.', motif: l.motif }
   }
   if (l.etat === 'sans_caisse') {
-    return { etat: 'muette', texte: 'Ton accès ne porte plus « Caisse » sur cette société : tes paiements en espèces ne s’affichent pas ici.', motif: null }
+    return { etat: 'muette', texte: 'Ton cabinet n’a pas ouvert « Caisse » dans ton espace pour cette société : tes paiements en espèces ne s’affichent pas ici. Demande-lui de l’ouvrir.', motif: null }
   }
   if (!l.operations.complete || !l.jours.complete) {
     const motif = l.operations.motif ?? l.jours.motif ?? 'lecture incomplète'
@@ -242,7 +242,7 @@ export function confirmationDuPaiement(saisie: SaisieDuReglement, deposeeLe: str
   const quoi = montant > 0
     ? `Encaisser en espèces dans ta caisse ${pieceNommee(deposeeLe)} : ${centimes} reçus le ${jour} ?`
     : `Payer en espèces de ta caisse ${pieceNommee(deposeeLe)} : ${centimes} sortis le ${jour} ?`
-  return `${quoi} Ta caisse du ${jour} passera à ${euros(soldeApres)}. Ton cabinet le voit aussitôt.`
+  return `${quoi} Ta caisse du ${jour} passera à ${euros(soldeApres)}. Ton cabinet le retrouve dans ta caisse.`
 }
 
 /** Ce que l'écran dit une fois le paiement écrit. */
@@ -379,7 +379,7 @@ export function confirmationDeLaCorrectionDuClient(ancien: Pick<OperationDuClien
     + `${v.soldeDuJourAncien === null ? '' : `, celle du ${jourDit(ancien.date)} à ${euros(v.soldeDuJourAncien)}`}.`
   return `Corriger ${quoi} du ${jourDit(ancien.date)}, ${euros(Math.abs(Math.round(ancien.montant * 100)))}, de `
     + `${pieceNommee(deposeeLe)} : ${especesDites(v.saisie.montant, v.saisie.date)} à sa place ? L’ancien reste dans l’historique `
-    + `de ta caisse, retiré. ${caisses} Ton cabinet le voit aussitôt.`
+    + `de ta caisse, retiré. ${caisses} Ton cabinet le retrouve dans ta caisse.`
 }
 
 /** Ce que l'écran dit une fois la correction écrite. */

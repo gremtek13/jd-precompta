@@ -252,7 +252,7 @@ describe('« Mon analyse »', () => {
     expect(faux.demandes).not.toContain('justificatifs_proposes')
     expect(faux.demandes).not.toContain('precisions_mouvements')
     expect(faux.demandes).not.toContain('operations_caisse')
-    expect(within(section).getByText('Ton accès n’ouvre ni ta banque ni ta caisse : ce qui s’y fait n’y paraît pas.')).toBeTruthy()
+    expect(within(section).getByText('Ton cabinet n’a ouvert ni ta banque ni ta caisse dans ton espace : ce qui s’y fait n’y paraît pas.')).toBeTruthy()
   })
 
   it('sans aucune case, « Ce qui a bougé » montre encore les pièces de la société', async () => {

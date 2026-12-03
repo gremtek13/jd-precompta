@@ -269,7 +269,7 @@ describe('le relevé lu en entier', () => {
     expect(etat('PRLV FICTIF ENERGIE')).toBe('Justifié par une pièce')
     expect(etat('VIR FICTIF COMPTE PERSO')).toBe('Justifié par le relevé')
     expect(etat('FRAIS FICTIFS')).toBe('Demandé par ton cabinet')
-    expect(texte()).toContain('Sur 2026, 2 mouvement(s) sans justificatif, dont 1 demandé(s) par ton cabinet. 1 justificatif(s) envoyé(s) attendent ton cabinet.')
+    expect(texte()).toContain('Sur 2026, 2 mouvements sans justificatif, dont 1 demandé par ton cabinet. 1 justificatif envoyé en attente de ton cabinet.')
     // Le solde du dernier relevé COHÉRENT, jamais celui d'un relevé incohérent plus récent, jamais une somme.
     expect(texte()).toContain('Solde au relevé du 31/08/2026 : 5 432,10 €')
     expect(texte()).not.toContain('9 999')
@@ -285,7 +285,7 @@ describe('le relevé lu en entier', () => {
     await monter()
     fireEvent.change(screen.getByLabelText('Période'), { target: { value: 'toutes' } })
     expect(libelles()).toContain('PRLV FICTIF ANCIEN')
-    expect(texte()).toContain('Sur tout ton relevé, 2 mouvement(s)')
+    expect(texte()).toContain('Sur tout ton relevé, 2 mouvements')
     fireEvent.change(screen.getByLabelText('Période'), { target: { value: '2025' } })
     expect(libelles()).toEqual(['PRLV FICTIF ANCIEN'])
     expect(texte()).toContain('Sur 2025, aucun mouvement n’attend de pièce de ta part.')
@@ -296,7 +296,7 @@ describe('le relevé lu en entier', () => {
     expect(libelles()).toEqual(['PRLV FICTIF TELECOM'])
     expect(screen.getByText('1 sur 2')).toBeTruthy()
     // La recherche ne change pas le résumé : il compte la période.
-    expect(texte()).toContain('Sur 2026, 2 mouvement(s) sans justificatif')
+    expect(texte()).toContain('Sur 2026, 2 mouvements sans justificatif')
     fireEvent.change(screen.getByLabelText('Rechercher un mouvement…'), { target: { value: 'introuvable' } })
     expect(texte()).toContain('Aucun mouvement ne correspond à « introuvable ».')
   })
@@ -304,7 +304,7 @@ describe('le relevé lu en entier', () => {
   it('le détail d’un mouvement : ses pièces, ses envois, son fil — et pas de bouton pour retirer l’envoi d’un autre', async () => {
     await monter()
     await ouvrir('VIR FICTIF GROUPE')
-    expect(texte()).toContain('Pièce(s) : facture-papeterie.pdf, facture-materiel.pdf.')
+    expect(texte()).toContain('Pièces : facture-papeterie.pdf, facture-materiel.pdf.')
     await ouvrir('CB FICTIVE PAPETERIE')
     expect(texte()).toContain('facture-papeterie.pdf — Toi, le 11/09/2026')
     expect(texte()).toContain('facture-materiel.pdf — Ton cabinet, le 12/09/2026')
@@ -387,8 +387,8 @@ describe('les encaissements de tes factures (étape VF5g)', () => {
     expect(etat('VIR FICTIF DURAND F2026-0021')).toBe('Encaissement de tes factures')
     // Les autres mouvements ne changent pas, ni le compte de ce qui attend une pièce.
     expect(etat('PRLV FICTIF TELECOM')).toBe('Sans justificatif')
-    expect(texte()).toContain('Sur 2026, 2 mouvement(s) sans justificatif, dont 1 demandé(s) par ton cabinet. 1 justificatif(s) '
-      + 'envoyé(s) attendent ton cabinet. 1 encaissement(s) de tes factures attendent que ton cabinet les classe.')
+    expect(texte()).toContain('Sur 2026, 2 mouvements sans justificatif, dont 1 demandé par ton cabinet. 1 justificatif '
+      + 'envoyé en attente de ton cabinet. 1 encaissement de tes factures attend que ton cabinet le classe.')
     await ouvrir('VIR FICTIF HORIZON F2026-0022')
     expect(texte()).toContain('Encaissement enregistré — ton cabinet le classe. L’encaissement d’une de tes factures est '
       + 'enregistré sur ce mouvement : ton cabinet le classera par cet encaissement. Il n’attend pas de pièce de toi — une pièce '

@@ -258,7 +258,7 @@ describe('ClientUpload — tant que les lectures ne sont pas revenues', () => {
 
     // Les listes sont vides faute de lecture, pas faute d'envois : ni la demande d'un relevé, ni « aucun dépôt ».
     expect(screen.queryAllByText('Relevés bancaires 2026')).toHaveLength(0)
-    expect(screen.queryAllByText("Aucun dépôt pour l'instant.")).toHaveLength(0)
+    expect(screen.queryAllByText("Aucun dépôt pour l’instant.")).toHaveLength(0)
     // Les deux blocs le disent, au lieu de rester vides sans explication.
     expect(screen.getAllByText('Chargement…')).toHaveLength(2)
 
@@ -266,7 +266,7 @@ describe('ClientUpload — tant que les lectures ne sont pas revenues', () => {
 
     // Garde symétrique : l'état lu paraît juste après. Sans elle, l'absence ci-dessus se satisferait d'un écran qui ne
     // montrerait jamais rien.
-    await screen.findByText("Aucun dépôt pour l'instant.")
+    await screen.findByText("Aucun dépôt pour l’instant.")
     expect(detailDe('Relevés bancaires 2026')).toMatch(/^Mois manquants : janvier, février, mars/)
     expect(screen.queryAllByText('Chargement…')).toHaveLength(0)
   })
@@ -284,14 +284,14 @@ describe('ClientUpload — tant que les lectures ne sont pas revenues', () => {
     await laisserPasserUnTour()
 
     expect(screen.queryAllByText('Relevés bancaires 2026')).toHaveLength(0)
-    expect(screen.queryAllByText("Aucun dépôt pour l'instant.")).toHaveLength(0)
+    expect(screen.queryAllByText("Aucun dépôt pour l’instant.")).toHaveLength(0)
     expect(screen.getAllByText('Chargement…')).toHaveLength(2)
 
     await act(async () => { liberer() })
 
     await screen.findByText('Relevés bancaires 2027')
     expect(screen.queryAllByText('Relevés bancaires 2026')).toHaveLength(0)
-    screen.getByText("Aucun dépôt pour l'instant.")
+    screen.getByText("Aucun dépôt pour l’instant.")
     expect(screen.queryAllByText('Chargement…')).toHaveLength(0)
   })
 })
@@ -303,8 +303,8 @@ describe('ClientUpload — une lecture qui échoue', () => {
     await monter()
 
     screen.getByText(/Tes envois n'ont pas pu être affichés en entier/)
-    screen.getByText("Tes envois n'ont pas pu être affichés — recharge la page.")
-    expect(screen.queryAllByText("Aucun dépôt pour l'instant.")).toHaveLength(0)
+    screen.getByText("Tes envois n’ont pas pu être affichés — recharge la page.")
+    expect(screen.queryAllByText("Aucun dépôt pour l’instant.")).toHaveLength(0)
   })
 
   it('le dit en revanche quand seuls les relevés manquent : la liste des dépôts, elle, est lue', async () => {
@@ -316,7 +316,7 @@ describe('ClientUpload — une lecture qui échoue', () => {
     await monter()
 
     screen.getByText(/Tes envois n'ont pas pu être affichés en entier/)
-    screen.getByText("Aucun dépôt pour l'instant.")
+    screen.getByText("Aucun dépôt pour l’instant.")
   })
 
   // PRAT-Q2 (A), 02/12/2026 : sous une lecture des cotisations refusée, le point disait « Aucun appel reçu pour l'instant » sous une

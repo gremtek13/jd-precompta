@@ -206,7 +206,8 @@ describe('« Tes plateformes », selon l’état', () => {
     screen.getByText(/^Ta plateforme agréée : La connexion à ta plateforme n’a pas pu être lue\./)
     expect(screen.queryByRole('button', { name: /Relier|Gérer/ })).toBeNull()
     expect(motsDuCabinet(texteRendu())).toEqual([])
-    const [plateforme, superpdp] = screen.getAllByRole('button', { name: 'Réessayer' })
+    const plateforme = screen.getByRole('button', { name: 'Réessayer la lecture de ta plateforme' })
+    const superpdp = screen.getByRole('button', { name: 'Réessayer la lecture de Super PDP' })
     fireEvent.click(plateforme)
     expect(relireConnexion).toHaveBeenCalledTimes(1)
     delete faux.refus['superpdp-credentials status']
@@ -538,7 +539,7 @@ describe('« Ton adresse de réception »', () => {
     const avant = faux.lecturesAdresses
     faux.refusAdresses = null
     // Les autres « Réessayer » sont ceux de la plateforme et de Super PDP : seul le dernier est celui de l'adresse.
-    const reessayer = screen.getAllByRole('button', { name: 'Réessayer' }).at(-1) as HTMLElement
+    const reessayer = screen.getByRole('button', { name: 'Réessayer la lecture de ton adresse de réception' })
     await act(async () => { fireEvent.click(reessayer) })
     await screen.findByRole('button', { name: 'Déclarer ton adresse' })
     expect(faux.lecturesAdresses).toBeGreaterThan(avant)
@@ -592,7 +593,7 @@ describe('« Ton adresse de réception »', () => {
   ])('%s : rien du cabinet dans ce que lit le client', async (_nom, poser) => {
     poser()
     monterSection()
-    await screen.findByRole('button', { name: /Déclarer ton adresse|Gérer ton adresse|Réessayer/ })
+    await screen.findByRole('button', { name: /Déclarer ton adresse|Gérer ton adresse|Réessayer la lecture de ton adresse/ })
     await act(async () => { await Promise.resolve() })
     const texte = texteRendu()
     expect(texte).toContain('Ton adresse de réception')

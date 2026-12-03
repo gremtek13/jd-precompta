@@ -95,7 +95,7 @@ describe('les mots de ce que l’assurance maladie doit', () => {
   })
 
   it('sans lecture : la case « Banque » retirée se dit au client, le motif d’un échec se dit, jamais un vide', () => {
-    expect(phraseSansLecture('client', [{ etat: 'lus' }, { etat: 'sans_banque' }])).toContain('Ton accès ne porte plus « Banque »')
+    expect(phraseSansLecture('client', [{ etat: 'lus' }, { etat: 'sans_banque' }])).toContain('Ton cabinet n’a pas ouvert « Banque »')
     expect(phraseSansLecture('cabinet', [{ etat: 'echec', motif: 'm1' }, { etat: 'echec', motif: 'm2' }])).toBe('Rien n’est confronté : m1 ; m2.')
     expect(phraseSansLecture('cabinet', [{ etat: 'lus' }, { etat: 'lus' }])).toBe('Rien n’est confronté : la lecture n’a pas abouti.')
   })

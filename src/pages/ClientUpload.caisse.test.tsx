@@ -184,7 +184,7 @@ describe('sans la case « Caisse »', () => {
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Fichier', 'Déposé le', 'Statut', 'Gestes'])
     expect(screen.queryByText(/espèces/i)).toBeNull()
     expect(faux.lectures.filter((l) => ['droits_sur_le_dossier', 'caisse_du_client', 'operations_caisse'].includes(l))).toEqual([])
-    expect(screen.getAllByRole('button', { name: '+ Préciser' })).toHaveLength(3)
+    expect(screen.getAllByRole('button', { name: '+ Préciser pour mon cabinet' })).toHaveLength(3)
   })
 })
 
@@ -205,7 +205,7 @@ describe('avec la case « Caisse »', () => {
   it('la case relue à la base sans « Caisse » : la phrase, aucun geste', async () => {
     faux.droits = { cabinet: false, membre: true, ventes: false, banque: false, caisse: false }
     await monter()
-    await screen.findByText(/Ton accès ne porte plus « Caisse » sur cette société/)
+    await screen.findByText(/Ton cabinet n’a pas ouvert « Caisse » dans ton espace pour cette société/)
     sansBouton(/espèces/)
   })
 

@@ -253,7 +253,7 @@ describe('le drapeau levé : « Corriger » son paiement d’un seul geste', () 
     expect(String(confirmer.mock.calls[0][0]).replace(/\u202f|\u00a0/g, ' ')).toBe(
       'Corriger ton paiement en espèces du 12/03/2026, 80,00 €, de la pièce déposée le 05/03/2026 : 75,50 € sortis le '
       + '10/03/2026 à sa place ? L’ancien reste dans l’historique de ta caisse, retiré. Ta caisse du 10/03/2026 passera à '
-      + '14,50 €, celle du 12/03/2026 à 14,50 €. Ton cabinet le voit aussitôt.')
+      + '14,50 €, celle du 12/03/2026 à 14,50 €. Ton cabinet le retrouve dans ta caisse.')
     expect(faux.ecritures).toEqual([{
       nom: 'remplacer_paiement_par_la_caisse', args: { p_dossier_id: 'd1', p_operation_id: 'o1', p_date: '2026-03-10', p_montant: -75.5 },
     }])

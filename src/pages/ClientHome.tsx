@@ -37,6 +37,9 @@ import DerniersEnvoisAccueil, { type EnvoiDeLAccueil } from './DerniersEnvoisAcc
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { salutationDuClient } from '../lib/salutationDuClient'
 
+/** Le mot au singulier pour un seul, au pluriel sinon (0 compris : « 0 point »). */
+const accordeAuNombre = (n: number, un: string, plusieurs: string) => (n > 1 ? plusieurs : un)
+
 const CLE_ONBOARDING_VU = 'jd-precompta-client-onboarding-vu'
 const NB_MOIS_TENDANCE = 12
 const NB_DERNIERS_DEPOTS = 5
@@ -284,9 +287,9 @@ export default function ClientHome() {
   const { lus: nbLus, recus: nbEnvoye, manquants: nbManquant, illisibles: nbIllisibles } = comptesDesPoints(aEnvoyer)
   const sousTitreDuReste = nbIllisibles > 0
     ? nbManquant > 0
-      ? `${nbManquant} point(s) en attente de ta part ; d’autres n’ont pas pu être lus, recharge la page`
+      ? `${nbManquant} ${accordeAuNombre(nbManquant, 'point', 'points')} en attente de ta part ; d’autres n’ont pas pu être lus, recharge la page`
       : 'Certains points n’ont pas pu être lus : recharge la page.'
-    : nbManquant === 0 ? 'Ton dossier est à jour, rien à faire.' : `${nbManquant} point(s) en attente de ta part`
+    : nbManquant === 0 ? 'Ton dossier est à jour, rien à faire.' : `${nbManquant} ${accordeAuNombre(nbManquant, 'point', 'points')} en attente de ta part`
   // Ce que chaque tuile compte, lu en entier ou non (voir `listesEntieres`) : sinon « — » et « lecture incomplète ».
   const depotsEntiers = listesEntieres.pieces && listesEntieres.documents
   const LU_EN_PARTIE = 'lecture incomplète, recharge la page'

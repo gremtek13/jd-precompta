@@ -305,8 +305,8 @@ export function ceQueTesCasesNeMontrentPas(cases: CasesDuJournal): string | null
     ...(cases.caisse ? [] : ['ta caisse']),
   ]
   if (fermes.length === 0) return null
-  const ouvre = fermes.length === 1 ? `n’ouvre pas ${fermes[0]}` : `n’ouvre ni ${fermes.join(' ni ')}`
-  return `Ton accès ${ouvre} : ce qui s’y fait n’y paraît pas.`
+  const ouvre = fermes.length === 1 ? `n’a pas ouvert ${fermes[0]}` : `n’a ouvert ni ${fermes.join(' ni ')}`
+  return `Ton cabinet ${ouvre} dans ton espace : ce qui s’y fait n’y paraît pas.`
 }
 
 /** Ce que dit la section quand une lecture n'est pas revenue en entier : rien d'autre, le motif en infobulle. */
