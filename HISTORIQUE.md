@@ -57530,3 +57530,12 @@ rapprochées », « À compléter : 2 points », la phrase d'attente de l'alerte
 et le confronte à l'écran (non rejoué ici : ni réplique ni navigateur). Contradiction trouvée : 2.4 annonçait l'alerte « dite » au
 3ᵉ trimestre à −2,0 % avec « Vue avec le client » ; jugée sans seuil atteint, `ceQueDitLaVue` ne rend rien (`alerteAVoir`) —
 déroulé et README corrigés, le test le garde ; le −2,0 % reste un chiffre de la preuve seule (DEMO8-Q1, DEMO8-Q2).
+
+### 03/12/2026 — L'ASSISTANT REDÉPLOYÉ (V72) : SECU5-Q1 (B) EN PRODUCTION
+
+La demande de fusion 471 fusionnée en « Rebase and merge » (`main` à `eeed5263`, linéaire), `agent-comptable` se
+redéploie par sa ligne d'import au commit `eeed5263da37efb680374e6e64fb1eff00af681b`, `verify_jwt` à `false` comme
+`supabase/config.toml` : version 72. La copie déployée relue porte la ligne au caractère près, et le fichier servi à ce
+commit est celui du dépôt, à l'octet. La recherche par tiers de `lister_pieces` (SECU5-Q1 (B), relue par SECU7 sans
+défaut établi) est donc en production : en santé, parmi les achats et les notes de frais seuls, partout littérale.
+Reste à redéployer, avec la levée d'EDGE-Q1 et Q2 seulement : `extract-piece` et `receive-email`.
