@@ -672,6 +672,11 @@ export function analyserEcritures(
     const groupe = piecesParGroupe.get(piece.id) ?? []
     const paiementsPiece = paiements.get(piece.id) ?? []
     if (refusDesBanquesDesPaiements(paiementsPiece, banques) !== null) return false
+    // GEN-Q3 (A) : une pièce qui attend son paiement et porte encore une écriture ouverte — écrite avant DEMO2-Q4, ou laissée
+    // par un paiement défait — est à régénérer : « Régénérer » la retire.
+    if (attendSonPaiement(piece, cible, paiementsPiece, modele)) {
+      return groupe.some((l) => frontiere === null || !estFigee(l.date, frontiere))
+    }
     if (frontiere !== null) {
       const attendues = lignesPourPiece(piece.dossier_id, piece, cible, assujettiTva, paiementsPiece, modele, banques)
       if ([...groupe, ...attendues].some((l) => estFigee(l.date, frontiere))) {

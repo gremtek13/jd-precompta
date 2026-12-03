@@ -237,6 +237,19 @@ export async function rendreAuxDatesDeFacture(
       if (caisseError) throw caisseError
       if (parLaCaisse == null || parLaCaisse > 0) continue
     }
+    // GEN-Q3 (A), 03/12/2026 : une pièce que plus aucun paiement ne règle ATTEND SON PAIEMENT (`attendSonPaiement`,
+    // lib/ecritures.ts, DEMO2-Q4) — rien ne s'écrit pour elle, donc son écriture se RETIRE au lieu de retourner à la date de
+    // sa facture, où elle compterait une charge que la 2035 ne compte pas. SAUF la note de frais écrite face à l'exploitant
+    // (une ligne à son compte) : elle n'attend aucun paiement et garde son écriture, rendue à sa date comme hier. Un compte
+    // que la base n'a pas rendu ne dit pas « aucune ligne à l'exploitant » : côté prudent, on redate.
+    const { count: faceALExploitant, error: exploitantError } = await supabase.from('ecritures_brouillon')
+      .select('id', { count: 'exact', head: true }).eq('piece_id', piece.id).eq('compte', modele.plan.exploitant)
+    if (exploitantError) throw exploitantError
+    if (faceALExploitant === 0) {
+      const { error: retraitError } = await supabase.from('ecritures_brouillon').delete().eq('piece_id', piece.id)
+      if (retraitError) throw retraitError
+      continue
+    }
     const redate = supabase.from('ecritures_brouillon')
       .update({ date: piece.date_piece ?? dateLocaleDe(piece.created_at) }).eq('piece_id', piece.id)
     const { error: dateError } = await (PAIEMENT_PAR_LA_CAISSE_EXPORTE ? redate.is('operation_caisse_id', null) : redate)

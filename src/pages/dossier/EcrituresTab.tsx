@@ -20,7 +20,7 @@ import { retenirLaVersionLue } from '../../lib/versionLue'
 import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
 import { anneeDe, formatDate, formatMoney } from '../../lib/format'
 import {
-  SUGGESTIONS_COMPTE_PAR_CODE, analyserEcritures, ecrituresAGenerer, ecrituresSansObjet, lignesOuvertes, lignesPourPiece, piecesAComptabiliser,
+  SUGGESTIONS_COMPTE_PAR_CODE, analyserEcritures, attendSonPaiement, ecrituresAGenerer, ecrituresSansObjet, lignesOuvertes, lignesPourPiece, piecesAComptabiliser,
   MOTS_DES_ECRITURES_DESEQUILIBREES, bilanDeLaGeneration, phraseDesPiecesEnAttenteDePaiement, remedeDuDesequilibre, soldeCompte,
 } from '../../lib/ecritures'
 import type { EcritureSansObjet, MotifSansObjet, SuiteDansUnExerciceValide } from '../../lib/ecritures'
@@ -661,6 +661,10 @@ export default function EcrituresTab({
   // consulter par exercice. Une écriture sans contrepartie banque ou déséquilibrée d'un ancien exercice
   // ne doit pas disparaître de la vue juste parce que l'onglet Année est positionné ailleurs.
   const { piecesSansContrepartie, groupesDesequilibres, piecesDesynchronisees } = analyserEcritures(ecritures, aComptabiliser, assujettiTva, paiements, modele, frontiere, exemplairesDesSources(piecesValidees, sourcesDesControles), banques)
+  // GEN-Q3 (A) : parmi les pièces à régénérer, celles que plus aucun paiement ne règle — « Régénérer » retire leur écriture.
+  const attendentLeurPaiement = new Set(aComptabiliser
+    .filter(({ piece, ...cible }) => attendSonPaiement(piece, cible, paiements.get(piece.id) ?? [], modele))
+    .map(({ piece }) => piece.id))
   // En engagement, une facture qu'un lettrage fait à la main solde avec son avoir n'attend plus de règlement : la compter
   // « sans règlement rapproché » enverrait chercher un paiement qui n'existera jamais (lib/lettrage.ts).
   const lettreesALaMain = piecesLettreesALaMain(etatsDesLettragesManuels(ecritures, piecesValidees, lettragesManuels, modele))
@@ -1008,7 +1012,9 @@ export default function EcrituresTab({
         ? await supabase.from('ecritures_brouillon').delete().eq('piece_id', piece.id)
         : await supabase.from('ecritures_brouillon').delete().eq('piece_id', piece.id).gt('date', frontiere)
       if (deleteError) throw deleteError
-      const lignes = lignesOuvertes(lignesPourPiece(
+      // GEN-Q3 (A) : une pièce qui ATTEND SON PAIEMENT (`attendSonPaiement`, DEMO2-Q4) ne s'écrit pas — « Régénérer » retire
+      // l'écriture qu'un paiement défait lui a laissée, sans rien réécrire : la génération qui suivra son paiement l'écrira.
+      const lignes = attendSonPaiement(piece, cible, paiements.get(piece.id) ?? [], modele) ? [] : lignesOuvertes(lignesPourPiece(
         dossierId, piece, { compte: cible.compte, immobilisation: cible.immobilisation }, assujettiTva, paiements.get(piece.id) ?? [], modele,
         banques,
       ), frontiere)
@@ -1607,7 +1613,16 @@ export default function EcrituresTab({
               <tbody>
                 {piecesDesynchronisees.map((p) => (
                   <tr key={p.id}>
-                    <td data-libelle="Pièce">{p.tiers ?? p.nom_fichier}</td>
+                    <td data-libelle="Pièce">
+                      {p.tiers ?? p.nom_fichier}
+                      {/* GEN-Q3 (A) : dit avant le clic — plus aucun paiement ne règle cette pièce, son écriture part. */}
+                      {attendentLeurPaiement.has(p.id) && (
+                        <div className="muted">
+                          Plus aucun paiement ne la règle : « Régénérer » retire son écriture, sans rien réécrire. Elle
+                          reviendra à la génération qui suivra son paiement.
+                        </div>
+                      )}
+                    </td>
                     <td data-libelle="Montant actuel">{formatMoney(p.montant_ttc)}</td>
                     <td data-libelle="Date actuelle">{p.date_piece ? formatDate(p.date_piece) : <span className="muted">sans date</span>}</td>
                     <td className="td-boutons">
