@@ -1,5 +1,5 @@
 -- LA PREMIÈRE ANNÉE TENUE D'UN DOSSIER (NEUF3-Q3 (A) ; la migration préparée `premiere_annee_tenue`,
--- supabase/preparees/20261203120000_premiere_annee_tenue.sql). Le récit : HISTORIQUE.md, « 03/12/2026 — NEUF3-Q3 (A) : LA
+-- supabase/schema/20261203134249_premiere_annee_tenue.sql). Le récit : HISTORIQUE.md, « 03/12/2026 — NEUF3-Q3 (A) : LA
 -- PREMIÈRE ANNÉE TENUE D'UN DOSSIER (PRÉPARÉE, PAS APPLIQUÉE) ». À rejouer après toute migration qui touche `dossiers` : ses
 -- policies d'écriture, ses déclencheurs ou ses contraintes. SANS LA MIGRATION (la colonne absente du catalogue), il se dit EN
 -- ATTENTE.

@@ -5,7 +5,7 @@ import { anneeDe, aujourdHuiAParis } from './format'
 // d'ensemble et au tableau de bord les douze relevés de 2025 : la règle réclame l'exercice précédent tant qu'il n'est ni clôturé ni
 // validé (`exercicesAReclamer`, lib/resteAEnvoyer.ts), et un exercice jamais tenu n'est ni l'un ni l'autre. C'est du bruit, et une
 // mise en garde permanente cesse d'être lue. Ce que l'application ne peut pas deviner, le cabinet le dit : la première année qu'il
-// tient, par dossier (`dossiers.premiere_annee_tenue`, supabase/preparees/20261203120000_premiere_annee_tenue.sql).
+// tient, par dossier (`dossiers.premiere_annee_tenue`, supabase/schema/20261203134249_premiere_annee_tenue.sql).
 //
 // NUL VEUT DIRE « NON DIT », ET TOUT SE RÉCLAME COMME HIER : un dossier d'avant, une sauvegarde d'avant restaurée, une colonne
 // absente d'une lecture. La base ne pose aucun défaut (une restauration d'avant y aurait mis l'année du jour et tairait des exercices) :
@@ -21,11 +21,11 @@ import { anneeDe, aujourdHuiAParis } from './format'
 // client (« Mes pièces », l'accueil) gardent la règle d'hier tant que le cabinet n'a pas tranché NEUF3Q3-Q1 — ils passent `null`
 // à `exercicesAReclamer`, explicitement.
 
-/** Le drapeau de la migration `premiere_annee_tenue` (NEUF3-Q3 (A), préparée le 03/12/2026, PAS APPLIQUÉE) : baissé, la colonne
- *  n'existe pas encore — aucune lecture ne la nomme, « Nouveau dossier » n'écrit rien de plus, la carte de l'onglet Informations
- *  ne s'offre pas, et la Vue d'ensemble comme le tableau de bord réclament l'exercice précédent comme hier, à l'octet. Il se lève
- *  le jour de la migration, dans le même commit que l'entrée du fichier dans supabase/schema/. */
-export const PREMIERE_ANNEE_TENUE_PREVUE: boolean = false
+/** Le drapeau de la migration `premiere_annee_tenue` (NEUF3-Q3 (A), en production depuis le 03/12/2026, 284, par l'outil, sur
+ *  l'accord du cabinet — NEUF3Q3-migration (A)) : LEVÉ. Baissé (le retour : il se baisse AVANT le `drop column`), aucune lecture
+ *  ne nomme la colonne, « Nouveau dossier » n'écrit rien de plus, la carte de l'onglet Informations ne s'offre pas, et la Vue
+ *  d'ensemble comme le tableau de bord réclament l'exercice précédent comme hier, à l'octet — l'état que les tests gardent éprouvé. */
+export const PREMIERE_ANNEE_TENUE_PREVUE: boolean = true
 
 /** Ce que les écrans du CLIENT (l'accueil et « Mes pièces ») passent à la règle : `null`, la règle d'hier — ils réclament encore
  *  l'exercice précédent, quelle que soit la première année tenue du dossier. Le périmètre de NEUF3-Q3 (A) est la Vue d'ensemble et le
