@@ -6,7 +6,7 @@ import { deposerFichier } from '../lib/depot'
 import { anneeDe, anneeLocaleDe, anneeEtMoisEcoules, comptesParMois } from '../lib/format'
 import { lireAnneesCloturees } from '../lib/clotureExercice'
 import { comptesDesPoints, exercicesAReclamer, moisManquantsDe, pointsAEnvoyer, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
-import { PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT } from '../lib/premiereAnneeTenue'
+import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
 import { IconBanque, IconCaisse, IconCamera, IconDocuments, IconEcheancier, IconEstimation, IconTresorerie, IconInformations } from '../components/icons'
 import EcheancierAccueil from './EcheancierAccueil'
 import KpiTile from '../components/widgets/KpiTile'
@@ -262,9 +262,11 @@ export default function ClientHome() {
   // L'ARITHMÉTIQUE D'EXERCICE VIT DANS `lib/resteAEnvoyer.ts`, partagée avec « Mes pièces » et la
   // Checklist du cabinet. Elle était écrite trois fois, et c'est ICI qu'elle a coûté le plus cher :
   // au passage d'une année, cet écran annonçait « Relevés bancaires 2026 » avec RIEN à envoyer.
-  // La première année tenue (NEUF3-Q3 (A)) n'a PAS cours ici : l'accueil réclame l'exercice précédent comme hier, jusqu'à la réponse du
-  // cabinet à NEUF3Q3-Q1 (lib/premiereAnneeTenue.ts, `PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT`).
-  const exercices = exercicesAReclamer(ANNEE_COURANTE, moisEcoules, anneesCloturees, PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT)
+  // La première année tenue (NEUF3-Q3 (A), NEUF3Q3-Q1 (A)) : celle du dossier AFFICHÉ, lue sous le drapeau comme au cabinet. La ligne
+  // gardée n'est reprise que si elle est celle de la société affichée (un client à plusieurs sociétés ne reçoit jamais l'année d'une
+  // autre), sinon — ou colonne absente, lecture ratée — nulle : l'exercice précédent se réclame comme hier.
+  const premiereAnneeTenue = PREMIERE_ANNEE_TENUE_PREVUE && dossier?.id === dossierId ? premiereAnneeTenueDe(dossier) : null
+  const exercices = exercicesAReclamer(ANNEE_COURANTE, moisEcoules, anneesCloturees, premiereAnneeTenue)
   const exerciceCourant = exercices[exercices.length - 1]
   const moisManquants = moisManquantsDe(exerciceCourant, lignes)
   // Reçus PARMI les mois révolus : « mois présents » laissait un relevé daté d'un mois à venir
@@ -474,9 +476,9 @@ export default function ClientHome() {
                   )}
                 </div>
               ))}
-              {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue: PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT }) && (
+              {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue }) && (
                 <p className="muted" style={{ fontSize: '0.82rem', marginTop: 10 }}>
-                  {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue: PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT })}
+                  {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue })}
                 </p>
               )}
             </div>
