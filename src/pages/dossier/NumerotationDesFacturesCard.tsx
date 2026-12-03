@@ -157,7 +157,7 @@ function CarteDeLaNumerotation({ dossierId }: { dossierId: string }) {
           {erreur && <p className="error-text">{erreur}</p>}
           {fait && <p className="muted">{fait}</p>}
           {!estChef && (
-            <p className="muted">Seul le chef du cabinet pose le modèle de numéro, confirmez la fin d’une suite reprise ou lève des trous.</p>
+            <p className="muted">Seul le chef du cabinet pose le modèle de numéro, confirme la fin d’une suite reprise ou lève des trous.</p>
           )}
           {estChef && serieLue && annee !== null && pose && fin && trous && (
             <>

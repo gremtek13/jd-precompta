@@ -213,7 +213,7 @@ describe('« Réunir »', () => {
     const c = contexte({ mouvements: { k3: ligne({ cotisation_id: 'k3' }) }, figee: (x) => (x.id === 'k4' ? 'L\'exercice 2026 est validé' : null) })
     expect(raisonDeNePasReunir(mensualite, c)).toBeNull()
     expect(raisonDeNePasReunir(cotisation({ id: 'k3' }), c)).toBe(
-      'Elle est rapprochée du prélèvement du 21/11/2026 : une échéance rapprochée ne se réunit pas — porte-la à la somme avec « Modifier », puis retirez l’autre.',
+      'Elle est rapprochée du prélèvement du 21/11/2026 : une échéance rapprochée ne se réunit pas — portez-la à la somme avec « Modifier », puis retirez l’autre.',
     )
     expect(raisonDeNePasReunir(cotisation({ id: 'k4' }), c)).toBe('L\'exercice 2026 est validé : cette échéance ne change plus.')
     expect(raisonDeNePasReunir(cotisation({ paiement_personnel_le: '2026-11-25' }), c)).toBe(refusDuPaiementPersonnel('2026-11-25'))

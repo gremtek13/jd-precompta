@@ -1411,6 +1411,6 @@ describe('CotisationsTab — une échéance proposée à une date déjà prise',
     monter()
     await screen.findByText('Prévisionnel')
     await deposerLAvis(1)
-    expect(document.body.textContent?.replace(/\s/g, ' ')).toContain('Confirmez la prévisionnelle de ce jour : 300,00 € → 320,00 €')
+    expect(document.body.textContent?.replace(/\s/g, ' ')).toContain('Confirme la prévisionnelle de ce jour : 300,00 € → 320,00 €')
   })
 })

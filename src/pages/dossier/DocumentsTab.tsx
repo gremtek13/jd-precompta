@@ -680,7 +680,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
               className="btn btn-outline btn-sm"
               disabled={relecture !== null}
               onClick={relireDocumentsSansTexte}
-              title="Relancez la lecture automatique pour archiver le texte lu sur ces documents et pouvoir le relire ici. Rien d'autre n'est modifié."
+              title="Relance la lecture automatique pour archiver le texte lu sur ces documents et pouvoir le relire ici. Rien d'autre n'est modifié."
             >
               {relecture
                 ? `Lecture… ${relecture.fait}/${relecture.total}${relecture.nomFichier ? ` — ${relecture.nomFichier}` : ''}`
