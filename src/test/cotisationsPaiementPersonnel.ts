@@ -185,7 +185,7 @@ export function cotisation(o: Partial<CotisationDeclaree> = {}): CotisationDecla
   return {
     id: 'cot-1', dossier_id: 'dossier-de-test', echeance: '2026-03-05',
     montant_appele: 1000, montant_verse: null, montant_csg_crds: 300,
-    previsionnel: false, created_at: '2026-01-05T09:00:00Z', paiement_personnel_le: null, ...o,
+    previsionnel: false, created_at: '2026-01-05T09:00:00Z', paiement_personnel_le: null, organisme: 'urssaf', ...o,
   }
 }
 

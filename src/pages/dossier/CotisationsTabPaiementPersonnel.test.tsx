@@ -433,6 +433,7 @@ describe('CotisationsTab — l’échéance payée depuis le compte personnel', 
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
 
     const bouton = await screen.findByRole('button', { name: 'Créer ces 1 échéance(s)' })
+    fireEvent.change(screen.getByLabelText('Organisme de cet avis'), { target: { value: 'urssaf' } }) // COTISR-Q3 (A)
     // Dit avant le clic, dans le tableau des échéances lues.
     expect(screen.getByTitle('Ses montants ne changent plus tant que ce paiement tient : elle ne sera pas mise à jour.').textContent)
       .toBe('Payée depuis le compte personnel')
@@ -460,6 +461,7 @@ describe('CotisationsTab — l’échéance payée depuis le compte personnel', 
     const champ = document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
     const bouton = await screen.findByRole('button', { name: 'Créer ces 2 échéance(s)' })
+    fireEvent.change(screen.getByLabelText('Organisme de cet avis'), { target: { value: 'urssaf' } }) // COTISR-Q3 (A)
     vi.spyOn(window, 'alert').mockImplementation(() => {})
 
     await act(async () => { bouton.click() })

@@ -37,7 +37,7 @@ describe('remplaceLaPrevisionnelle — 2035S-Q4, (A) : le même mois civil', () 
 describe('remplacementsDesPrevisionnelles', () => {
   it('l’appel d’une autre date du même mois remplace la prévisionnelle qu’aucun paiement ne date', () => {
     const prev = echeance({ id: 'prev', echeance: '2026-02-20' })
-    const r = remplacementsDesPrevisionnelles([appel('2026-02-05')], [prev], contexte())
+    const r = remplacementsDesPrevisionnelles([appel('2026-02-05')], [prev], contexte(), null)
     expect([...r.remplacements]).toEqual([[0, prev]])
     expect(r.ambigues.size + r.inconnues.size).toBe(0)
     expect(texteDuRemplacement(prev).replace(/\s/g, ' ')).toBe('Remplace la prévisionnelle du 20/02/2026 (300,00 €)')
@@ -45,12 +45,12 @@ describe('remplacementsDesPrevisionnelles', () => {
 
   it('ne remplace rien d’un autre mois, ni à la même date (la confirmation d’hier la reconnaît), ni par une prévisionnelle', () => {
     const prev = echeance({ id: 'prev', echeance: '2026-01-20' })
-    expect(remplacementsDesPrevisionnelles([appel('2026-02-05')], [prev], contexte()).remplacements.size).toBe(0)
-    expect(remplacementsDesPrevisionnelles([appel('2026-01-20')], [prev], contexte()).remplacements.size).toBe(0)
-    expect(remplacementsDesPrevisionnelles([{ ...appel('2026-01-05'), previsionnel: true }], [prev], contexte()).remplacements.size).toBe(0)
+    expect(remplacementsDesPrevisionnelles([appel('2026-02-05')], [prev], contexte(), null).remplacements.size).toBe(0)
+    expect(remplacementsDesPrevisionnelles([appel('2026-01-20')], [prev], contexte(), null).remplacements.size).toBe(0)
+    expect(remplacementsDesPrevisionnelles([{ ...appel('2026-01-05'), previsionnel: true }], [prev], contexte(), null).remplacements.size).toBe(0)
     // Une échéance existe déjà à la date de l'appel : il ne s'insère pas, et ne remplace rien.
     const existante = echeance({ id: 'def', echeance: '2026-01-05', previsionnel: false })
-    expect(remplacementsDesPrevisionnelles([appel('2026-01-05')], [prev, existante], contexte()).remplacements.size).toBe(0)
+    expect(remplacementsDesPrevisionnelles([appel('2026-01-05')], [prev, existante], contexte(), null).remplacements.size).toBe(0)
   })
 
   it('ne remplace pas une prévisionnelle payée, versée, figée, ni une échéance définitive', () => {
@@ -62,43 +62,43 @@ describe('remplacementsDesPrevisionnelles', () => {
       ['définitive', echeance({ id: 'p', previsionnel: false }), {}],
     ]
     for (const [nom, prev, ctx] of cas) {
-      expect(remplacementsDesPrevisionnelles([appel('2026-01-05')], [prev], contexte(ctx)).remplacements.size, nom).toBe(0)
+      expect(remplacementsDesPrevisionnelles([appel('2026-01-05')], [prev], contexte(ctx), null).remplacements.size, nom).toBe(0)
     }
   })
 
   it('ne prend pas la prévisionnelle qu’une autre proposition confirme à sa date', () => {
     const prev = echeance({ id: 'prev', echeance: '2026-01-20' })
-    const r = remplacementsDesPrevisionnelles([appel('2026-01-05'), appel('2026-01-20', 330)], [prev], contexte())
+    const r = remplacementsDesPrevisionnelles([appel('2026-01-05'), appel('2026-01-20', 330)], [prev], contexte(), null)
     expect(r.remplacements.size).toBe(0)
   })
 
   it('deux prévisionnelles remplaçables du même mois : aucune n’est choisie, l’ambiguïté se dit', () => {
     const a = echeance({ id: 'a', echeance: '2026-01-10' })
     const b = echeance({ id: 'b', echeance: '2026-01-25' })
-    const r = remplacementsDesPrevisionnelles([appel('2026-01-05')], [a, b], contexte())
+    const r = remplacementsDesPrevisionnelles([appel('2026-01-05')], [a, b], contexte(), null)
     expect(r.remplacements.size).toBe(0)
     expect([...r.ambigues]).toEqual([[0, [a, b]]])
     expect(texteDeLAmbiguite([a, b])).toBe('S’ajoute : 2 prévisionnelles de ce mois (10/01/2026, 25/01/2026), aucune n’est remplacée à ta place')
     // Une des deux prélevée : l'autre se remplace.
-    expect([...remplacementsDesPrevisionnelles([appel('2026-01-05')], [a, b], contexte({ payeeParUnMouvement: (c) => c.id === 'a' })).remplacements])
+    expect([...remplacementsDesPrevisionnelles([appel('2026-01-05')], [a, b], contexte({ payeeParUnMouvement: (c) => c.id === 'a' }), null).remplacements])
       .toEqual([[0, b]])
   })
 
   it('une prévisionnelle ne se remplace qu’une fois : le premier appel du mois la prend, le suivant s’ajoute', () => {
     const prev = echeance({ id: 'prev', echeance: '2026-01-20' })
     // Données reçues dans le désordre : l'ordre des dates décide, et les indices restent ceux reçus.
-    const r = remplacementsDesPrevisionnelles([appel('2026-01-28'), appel('2026-01-05')], [prev], contexte())
+    const r = remplacementsDesPrevisionnelles([appel('2026-01-28'), appel('2026-01-05')], [prev], contexte(), null)
     expect([...r.remplacements]).toEqual([[1, prev]])
     expect(r.ambigues.size).toBe(0)
   })
 
   it('sur des paiements lus en partie, une prévisionnelle remplaçable rend la proposition inconnue — rien n’est remplacé', () => {
     const prev = echeance({ id: 'prev', echeance: '2026-01-20' })
-    const r = remplacementsDesPrevisionnelles([appel('2026-01-05'), appel('2026-03-05')], [prev], contexte({ paiementsLus: false }))
+    const r = remplacementsDesPrevisionnelles([appel('2026-01-05'), appel('2026-03-05')], [prev], contexte({ paiementsLus: false }), null)
     expect(r.remplacements.size).toBe(0)
     expect([...r.inconnues]).toEqual([0])
     // Sans prévisionnelle du mois, rien d'inconnu : la création n'a pas à attendre.
-    expect(remplacementsDesPrevisionnelles([appel('2026-03-05')], [prev], contexte({ paiementsLus: false })).inconnues.size).toBe(0)
+    expect(remplacementsDesPrevisionnelles([appel('2026-03-05')], [prev], contexte({ paiementsLus: false }), null).inconnues.size).toBe(0)
   })
 })
 
@@ -135,6 +135,44 @@ describe('previsionnellesSansPaiement — le point d’attention', () => {
 // RELECTURE ADVERSE DU 02/12/2026 : le sort d'une proposition à une date déjà prise partage exactement ce que la création
 // fait — insérer (rien ce jour-là), confirmer (la PREMIÈRE de ce jour est prévisionnelle, la proposition définitive), ignorer
 // sinon —, et dit les ignorées sous leur vrai nom : « déjà enregistrée » seulement si ce jour porte ce montant.
+// COTISR-Q3 (A) : L'ORGANISME DE L'AVIS, DIT AVANT DE CRÉER. Un avis de la CARMF ne confirme ni ne remplace une prévisionnelle
+// de l'Urssaf du même jour ou du même mois, et une échéance d'un autre organisme à sa date ne le retient plus.
+describe('l’organisme de l’avis (COTISR-Q3 (A))', () => {
+  const urssaf = echeance({ id: 'u', echeance: '2027-01-05', montant_appele: 300, previsionnel: true, organisme: 'urssaf' })
+  const sans = echeance({ id: 's', echeance: '2027-01-05', montant_appele: 300, previsionnel: true, organisme: null })
+  const avis = { date: '2027-01-05', montant: 512, previsionnel: false }
+
+  it('une échéance d’un autre organisme à cette date ne compte pas : la proposition est nouvelle', () => {
+    expect(sortDeLaProposee(avis, [urssaf], 'carmf')).toEqual({ sort: 'nouvelle' })
+    expect(sortDeLaProposee(avis, [urssaf], 'urssaf')).toEqual({ sort: 'confirme', prevue: urssaf })
+    // Sans organisme dit (l'état d'avant) : la date seule.
+    expect(sortDeLaProposee(avis, [urssaf], null)).toEqual({ sort: 'confirme', prevue: urssaf })
+  })
+
+  it('une échéance sans organisme à cette date retient la proposition, ni créée ni confirmée, et la ligne dit le remède', () => {
+    const s = sortDeLaProposee(avis, [sans], 'carmf')
+    expect(s).toEqual({ sort: 'sans-organisme', existantes: [sans] })
+    expect(texteDuSort(avis, s)).toContain('sans organisme')
+    expect(texteDuSort(avis, s)).toContain('« Modifier »')
+    // Celle du même organisme passe devant celle qui n'en dit pas.
+    const carmf = { ...urssaf, id: 'c', organisme: 'carmf' as const }
+    expect(sortDeLaProposee(avis, [sans, carmf], 'carmf')).toEqual({ sort: 'confirme', prevue: carmf })
+  })
+
+  it('seule une prévisionnelle du même organisme se remplace dans le mois ; une sans organisme à la date retient l’appel', () => {
+    const duMois = { ...urssaf, echeance: '2027-01-20' }
+    const appelDu5 = [{ date: '2027-01-05', montant: 512, previsionnel: false }]
+    expect(remplacementsDesPrevisionnelles(appelDu5, [duMois], contexte(), 'carmf').remplacements.size).toBe(0)
+    expect([...remplacementsDesPrevisionnelles(appelDu5, [duMois], contexte(), 'urssaf').remplacements.values()]).toEqual([duMois])
+    // Une prévisionnelle sans organisme du même mois ne se remplace pas à la place du cabinet.
+    expect(remplacementsDesPrevisionnelles(appelDu5, [{ ...duMois, organisme: null }], contexte(), 'urssaf').remplacements.size).toBe(0)
+    // À la date même : une échéance d'un autre organisme ne retient plus le remplacement, une sans organisme si.
+    const carmfDu5 = { ...urssaf, id: 'c', organisme: 'carmf' as const, previsionnel: false }
+    expect(remplacementsDesPrevisionnelles(appelDu5, [duMois, carmfDu5], contexte(), 'urssaf').remplacements.size).toBe(1)
+    expect(remplacementsDesPrevisionnelles(appelDu5, [duMois, { ...sans, id: 's2', previsionnel: false }], contexte(), 'urssaf').remplacements.size).toBe(0)
+  })
+})
+
 describe('sortDeLaProposee — la proposition à une date déjà prise', () => {
   it('sur une batterie tirée, le sort suit les prédicats de la création, et ne dit « déjà enregistrée » que du même montant', () => {
     const suivant = tirage(20261202)
@@ -145,7 +183,7 @@ describe('sortDeLaProposee — la proposition à une date déjà prise', () => {
         id: `c${i}`, echeance: parmi(dates), montant_appele: parmi([300, 320, 512]), previsionnel: suivant() < 0.5,
       }))
       const e = { date: parmi(dates), montant: parmi([300, 320, 512]), previsionnel: suivant() < 0.3 }
-      const s = sortDeLaProposee(e, cotisations)
+      const s = sortDeLaProposee(e, cotisations, null)
       const existante = cotisations.find((c) => c.echeance === e.date)
       const inseree = !cotisations.some((c) => c.echeance === e.date)
       const confirmee = !!existante?.previsionnel && !e.previsionnel
