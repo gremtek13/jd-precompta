@@ -262,7 +262,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Exercice partagé entre onglets** (`useAnnee()`) : toute vue dont un total dépend de l'exercice le rejoint, jamais un
   `useState` local (exceptions légitimes : « sans date » de `PiecesTab`, `AnneeTabs`, `ChecklistTab`) → « BALAYÉ LE
   21/09/2026, RÉSULTAT NÉGATIF ».
-- **Français partout** ; un commentaire dit le POURQUOI. **Mutations optimistes** quand c'est simple et sûr ; annuler et
+- **Français partout** ; un commentaire dit le POURQUOI. **Le cabinet se vouvoie, le client se tutoie** (NEUF-Q4 (A), `registreDuCabinet.test.ts` :
+  aucun pronom « tu » hors des fichiers exceptés et comptés ; il ne voit pas les impératifs) → « LES ÉCRANS DU CABINET VOUVOIENT ». **Mutations optimistes** quand c'est simple et sûr ; annuler et
   dire l'erreur si l'appel échoue.
 - **Aucun appel réseau externe silencieux** : toute API tierce part d'un clic, jamais au chargement ; les polices sont
   servies par l'application (`polices.test.ts`). **Rien n'est jamais validé ni importé automatiquement** : tout document
