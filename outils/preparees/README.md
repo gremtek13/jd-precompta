@@ -1,7 +1,7 @@
 # Le banc des migrations préparées
 
 La répétition de `supabase/preparees/` sur une **copie** de réplique, jamais en production (REPET5-Q1 (A) ; la méthode :
-`docs/conceptions/60-migrations-preparees-etat-au-27-11.md`, « La répétition refaite à 277 »). Aucune donnée, aucun
+`docs/conceptions/60-migrations-preparees-etat-au-27-11.md`, « La répétition refaite à 284 »). Aucune donnée, aucun
 identifiant : la réplique les porte, le banc ne les lit qu'à travers les essais.
 
 - `tableau.json` — la seule source : l'ordre de la chaîne, les dépendances (« apres »), les essais et le statut de chaque
@@ -9,10 +9,17 @@ identifiant : la réplique les porte, le banc ne les lit qu'à travers les essai
   nomme chaque fichier de `supabase/preparees/` (hors de `retour/`) et son retour. Une préparée neuve y entre avec son essai.
 - `banc.py` — deux passes. **seules** : chacune sur une base neuve (`create database … template mere owner proprietaire`),
   après ses seules dépendances ; appliquée sous une ligne d'historique ; une seconde application refusée ; ses essais et
-  `validationExercice` justes (`factures`, `validationExercice` et `liquidationTva` en une transaction, `psql -1`) ; `rls.sql`
+  les « communs » justes (`factures`, `validationExercice` et `liquidationTva` en une transaction, `psql -1`) ; `rls.sql`
   entier juste ; son retour (sous sa ligne d'historique ; celui de C7 en deux temps, coupé à `-- ══ SECOND TEMPS`) rend la
   signature étendue d'avant elle ; elle se réapplique. **chaine** : toutes, dans l'ordre du tableau, puis `rls.sql`, leurs
-  essais, les trois contrôles de la base, et les retours à rebours jusqu'à la signature de départ.
+  essais et les communs, les trois contrôles de la base, et les retours à rebours jusqu'à la signature de départ.
+- Les « communs » (depuis la répétition à 284) : `validationExercice` et les quatre balayages du catalogue —
+  `fonctionsDuDossierParDAutres`, `citationsEntreDossiers`, `droitsHorsRls`, `objetsDAilleurs` — qui jugent d'eux-mêmes
+  tout objet qu'une préparée crée, là où ses propres essais ne regardent que ce qu'ils nomment.
+- Le verdict d'une ligne (`verdict`, `ligne_en_faute`) : un champ qui commence par « EN FAUTE » est une faute, sauf sur la
+  ligne d'une mutation (« …|EN FAUTE (membre)|EN FAUTE|la mutation mord »), où c'est l'attendu ; une ligne sans « | »
+  qui finit par « : t » ou « : f » porte son verdict ; « le contrôle mord », « la mutation mord » ne sont pas des fautes.
+  Jusqu'à 284, « seau|EN FAUTE : taille … » et « 4 … : f » passaient pour justes.
 - `signature_etendue.sql` — au-delà des neuf familles de `signature.sql` : le stockage, auth, les réglages des rôles, les
   extensions, les commentaires, les données de public et de storage.
 - `talon_auth_mfa.sql` — ce que C7 suppose de GoTrue et de PostgREST, que la réplique n'a pas (posé avant C7, seule ou en
