@@ -504,10 +504,10 @@ export default function InformationsTab({
     {/* La première année tenue (NEUF3-Q3 (A)) : un réglage du dossier, qui dit à partir de quel exercice la Vue d'ensemble et le
         tableau de bord réclament ses relevés. Sous `PREMIERE_ANNEE_TENUE_PREVUE`, baissé : la carte ne s'offre pas — la colonne
         n'existe pas. Elle ne s'offre pas non plus quand la lecture du dossier ne l'a pas portée (`undefined`) ni tant que sa version
-        n'est pas lue. Clé par dossier : la page ne se remonte pas d'un dossier à l'autre. */}
+        n'est pas lue. Clé par dossier ET par carte : la page ne se remonte pas d’un dossier à l’autre, et deux cartes de la même liste sous le seul `dossierId` se doublaient au changement de dossier. */}
     {PREMIERE_ANNEE_TENUE_PREVUE && dossierPremiereAnneeTenue !== undefined && versionDuDossier !== null && (
       <PremiereAnneeTenueCard
-        key={dossierId} dossierId={dossierId} premiereAnnee={dossierPremiereAnneeTenue} versionDuDossier={versionDuDossier}
+        key={`premiere-annee-${dossierId}`} dossierId={dossierId} premiereAnnee={dossierPremiereAnneeTenue} versionDuDossier={versionDuDossier}
         onPremiereAnneeUpdated={onPremiereAnneeTenueUpdated} onDossierARelire={onDossierARelire}
       />
     )}
