@@ -477,7 +477,7 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
           <div className="empty-state">
             {recherche.trim()
               ? `Aucun compte ne correspond à « ${recherche.trim()} ».`
-              : "Aucun compte pour l'instant — génère des écritures depuis l'onglet Écritures."}
+              : "Aucun compte pour l'instant — générez des écritures depuis l'onglet Écritures."}
           </div>
         ) : (
           // Replié en fiches sur téléphone seulement (`table-empilable-etroite`, voir index.css) : six colonnes dans

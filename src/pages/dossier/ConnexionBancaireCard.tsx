@@ -395,11 +395,11 @@ export default function ConnexionBancaireCard({
           </p>
 
           {expire && (
-            <p className="error-text">L'accord de la banque a expiré : renouvelle-le pour récupérer les mouvements.</p>
+            <p className="error-text">L'accord de la banque a expiré : renouvelez-le pour récupérer les mouvements.</p>
           )}
           {!expire && jours !== null && jours <= JOURS_ALERTE_ACCORD && (
             <p className="muted">
-              L'accord expire dans {jours <= 0 ? 'moins d’un jour' : `${jours} jour${jours > 1 ? 's' : ''}`} : renouvelle-le
+              L'accord expire dans {jours <= 0 ? 'moins d’un jour' : `${jours} jour${jours > 1 ? 's' : ''}`} : renouvelez-le
               pour ne pas interrompre la récupération.
             </p>
           )}

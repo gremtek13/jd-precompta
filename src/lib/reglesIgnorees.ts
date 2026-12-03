@@ -100,7 +100,7 @@ export function phraseDesIgnoresSelon(parSens: boolean, mouvements: readonly Mou
       + (!encaissements ? ''
         : parSens
           ? ' Une règle des deux sens fait ignorer aussi les encaissements : vérifiez qu’aucun encaissement ignoré n’est une recette — ignoré, il sort des recettes. '
-            + 'Pour qu’elle ne vise que les paiements, recrée-la depuis un paiement, puis retirez-la.'
+            + 'Pour qu’elle ne vise que les paiements, recréez-la depuis un paiement, puis retirez-la.'
           : ' Une règle ne retient pas encore le sens du mouvement : vérifiez qu’aucun encaissement ignoré n’est une recette — ignoré, il sort des recettes.'))
   }
   for (const [r, n] of laisses) {
