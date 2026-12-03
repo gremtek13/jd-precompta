@@ -89,7 +89,7 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
           <p>Ta plateforme agréée : {connexion.nom} <span className="muted">({connexion.hote})</span>, reliée à ta société.</p>
         )}
         {connexionErreur ? (
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => void relireConnexion()}>Réessayer</button>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => void relireConnexion()} aria-label="Réessayer la lecture de ta plateforme">Réessayer</button>
         ) : connexion !== undefined && (
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setOuverte('plateforme')}>
             {connexion ? 'Gérer ta plateforme' : 'Relier ta plateforme'}
@@ -107,7 +107,7 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
           <p>Super PDP : pas relié à ta société. Relie-le si ta société y émet ses factures.</p>
         )}
         {superPdp?.erreur != null ? (
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => void relireSuperPdp()}>Réessayer</button>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => void relireSuperPdp()} aria-label="Réessayer la lecture de Super PDP">Réessayer</button>
         ) : superPdp !== null && (
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setOuverte('superpdp')}>
             {superPdp.configuree ? 'Gérer Super PDP' : 'Relier Super PDP'}
@@ -141,7 +141,7 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
           </p>
         )}
         {resumeAdresse?.etat === 'incomplete' || resumeAdresse?.etat === 'rompue' ? (
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => void relireAdresses(true)}>Réessayer</button>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => void relireAdresses(true)} aria-label="Réessayer la lecture de ton adresse de réception">Réessayer</button>
         ) : resumeAdresse !== null && (
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setOuverte('adresse')}>
             {resumeAdresse.etat === 'courante' ? 'Gérer ton adresse' : 'Déclarer ton adresse'}

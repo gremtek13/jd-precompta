@@ -50,7 +50,7 @@ export function phraseSansLecture(
 ): string {
   if (lus.some((l) => l.etat === 'sans_banque')) {
     return espace === 'client'
-      ? 'Ton accès ne porte plus « Banque » sur cette société : ce que l’assurance maladie te doit ne s’affiche pas ici.'
+      ? 'Ton cabinet n’a pas ouvert « Banque » dans ton espace pour cette société : ce que l’assurance maladie te doit ne s’affiche pas ici. Demande-lui de l’ouvrir.'
       : 'Rien n’est confronté : l’accès ne porte pas « Banque ».'
   }
   const motif = lus.map((l) => (l.etat === 'echec' ? l.motif : null)).filter((m) => m !== null).join(' ; ')

@@ -354,7 +354,7 @@ describe('les paiements d’une pièce, et qui les a saisis', () => {
     )
     expect(confirmationDuPaiement({ piece_id: 'p1', date: '2026-03-12', montant: -80 }, '2026-03-05T09:00:00Z', 2000)).toBe(
       'Payer en espèces de ta caisse la pièce déposée le 05/03/2026 : 80,00 € sortis le 12/03/2026 ? Ta caisse du '
-      + '12/03/2026 passera à 20,00 €. Ton cabinet le voit aussitôt.',
+      + '12/03/2026 passera à 20,00 €. Ton cabinet le retrouve dans ta caisse.',
     )
     expect(confirmationDuPaiement({ piece_id: 'p2', date: '2026-03-12', montant: 45 }, '2026-03-05T09:00:00Z', 14500))
       .toMatch(/^Encaisser en espèces dans ta caisse la pièce déposée le 05\/03\/2026 : 45,00\s€ reçus le 12\/03\/2026 \?/)
@@ -458,7 +458,7 @@ describe('la correction d’un paiement depuis « Mes pièces » (C12B-Q1)', () 
     const confirmation = confirmationDeLaCorrectionDuClient(sien, v, '2026-03-05T09:00:00Z').replace(/\u202f|\u00a0/g, ' ')
     expect(confirmation).toBe('Corriger ton paiement en espèces du 12/03/2026, 80,00 €, de la pièce déposée le 05/03/2026 : 75,50 € '
       + 'sortis le 10/03/2026 à sa place ? L’ancien reste dans l’historique de ta caisse, retiré. Ta caisse du 10/03/2026 passera à '
-      + '14,50 €, celle du 12/03/2026 à 14,50 €. Ton cabinet le voit aussitôt.')
+      + '14,50 €, celle du 12/03/2026 à 14,50 €. Ton cabinet le retrouve dans ta caisse.')
     const fait = paiementCorrige(sien, v, '2026-03-05T09:00:00Z').replace(/\u202f|\u00a0/g, ' ')
     expect(fait).toBe('Corrigé : la pièce déposée le 05/03/2026, 75,50 € sortis le 10/03/2026, à la place de 80,00 € sortis le 12/03/2026.')
     for (const t of [confirmation, fait, motsDuRemedeSelon(true).aideDuClient, motsDuRemedeSelon(true).finDuRetraitDuClient,

@@ -505,7 +505,7 @@ export default function FacturesTab(props: Props) {
               espace === 'client'
                 ? 'Une facture peut manquer dans la liste et faire croire à un trou dans tes numéros. Recharge la page avant d’en '
                   + 'conclure quoi que ce soit.'
-                : 'La suite des numéros est légale : une liste incomplète fait croire à un trou là où il n’y en a pas. Recharge '
+                : 'La suite des numéros est légale : une liste incomplète fait croire à un trou là où il n’y en a pas. Rechargez '
                   + 'la page avant d’en conclure quoi que ce soit.'
             }
           />
@@ -520,7 +520,7 @@ export default function FacturesTab(props: Props) {
                   ? 'Aucune facture ne dit donc si elle est une facture d’acompte ou une facture finale, et ni un brouillon ni un '
                     + 'avoir ne t’est proposé : il pourrait être refusé sans que tu saches pourquoi. Recharge la page.'
                   : 'Aucune facture ne dit donc si elle est une facture d’acompte ou une facture finale, et ni un brouillon ni un '
-                    + 'avoir ne s’offre : la base refuserait ce que l’écran ne saurait pas dire avant. Recharge la page.'
+                    + 'avoir ne s’offre : la base refuserait ce que l’écran ne saurait pas dire avant. Rechargez la page.'
               }
             />
           )}

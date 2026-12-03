@@ -348,8 +348,8 @@ export const PRESENTATION_DE_MES_DEMANDES = 'Ce que ton cabinet te demande. Pour
   + 'que la demande n’est pas close.'
 
 /** Ce que dit « Mes documents » à un accès qui ne porte plus « Documents » sur la société affichée. */
-export const SANS_LA_CASE_DOCUMENTS = 'Ton accès ne porte plus « Documents » sur cette société : ses documents ne s’affichent '
-  + 'pas ici. Pour les retrouver, demande à ton cabinet d’ajouter « Documents » à ton accès.'
+export const SANS_LA_CASE_DOCUMENTS = 'Ton cabinet n’a pas ouvert « Documents » dans ton espace pour cette société : ses documents ne s’affichent '
+  + 'pas ici. Demande-lui de l’ouvrir.'
 
 // ── Les entrées de l'espace client ────────────────────────────────────────────────────────────────────────────────────
 /**

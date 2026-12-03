@@ -239,6 +239,7 @@ async function ouvrirLeBrouillon(montant: string) {
 // et les deux rendus d'avant et d'après ne diffèrent que de ce champ (son libellé et sa saisie), comparés balise par balise.
 // Relevées de nouveau le 03/12/2026 : l'ordre d'origine de la liste devenu total (lib/ordreDesFactures.ts, la date puis le
 // numéro décroissants) ne change que l'ordre des lignes — sans lui, les six empreintes d'avant se retrouvaient à l'identique.
+// Les trois du client relevées de nouveau le 03/12/2026 : les boutons « Réessayer » de ses connexions portent chacun leur aria-label.
 const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: string; avoir: string }> = {
   cabinet: {
     liste: 'a692b15bd9f2a4a89c234bf8e1e2bff7c618ea4a6a7839b955a8f6d843a4d992',
@@ -246,9 +247,9 @@ const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: st
     avoir: 'ee582e6215fffd574ae01a1e0042b285b20f2b7456b2ecf880541adfb495653d',
   },
   client: {
-    liste: 'f2a2b635c60115003e49e65bcf26f74585c9034f53ca64ed09df5ee36f11d180',
-    formulaire: 'f478008dc5e5f3f5a99c63546537fed375221b2015f7a98e144ba0b50fc87049',
-    avoir: 'f7fa9d97e3e98fd695b79ad290fef04777fb9707f74fcf620005bc85318f44fa',
+    liste: 'fcbcafa744ca5c45b5eba071f4c741aab6e82d557b1bf82c84b03737c88b0e64',
+    formulaire: '3808be5914aa7b3bda81f26b887a40902b2913077da58e19592febb6fdc4514d',
+    avoir: '32d94736eca171969e0576f67304a5cbb8392fbdd5df0c9f29f0c907ced54455',
   },
 }
 

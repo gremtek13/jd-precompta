@@ -374,7 +374,7 @@ describe('ClientHome — « Ce qu’il reste à envoyer » ne compte ni ne récl
     const lus = screen.getAllByRole('link', { name: 'Envoyer' }).length
     expect(lus).toBeGreaterThan(0)
     expect(screen.getByRole('img', { name: `0 sur ${lus} points à jour` })).toBeTruthy()
-    expect(screen.getByText(new RegExp(`^${lus} point\\(s\\) en attente de ta part ; d’autres n’ont pas pu être lus`))).toBeTruthy()
+    expect(screen.getByText(new RegExp(`^${lus} ${lus > 1 ? "points" : "point"} en attente de ta part ; d’autres n’ont pas pu être lus`))).toBeTruthy()
     expect(within(ligneDu('Relevés bancaires 2026')).getByRole('link', { name: 'Envoyer' })).toBeTruthy()
   })
 

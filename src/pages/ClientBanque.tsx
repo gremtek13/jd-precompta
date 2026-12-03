@@ -142,6 +142,9 @@ async function lireLesVentesDuClient(dossierId: string): Promise<VentesDuClient>
   }
 }
 
+/** Le mot au singulier pour un seul, au pluriel sinon (0 compris : « 0 point »). */
+const accordeAuNombre = (n: number, un: string, plusieurs: string) => (n > 1 ? plusieurs : un)
+
 // Les gestes se retiennent quand les comptes ne se partagent pas (MCB7) : seconde ligne, l'écran ne les offre pas.
 function gestesRetenusParLesComptes(etat: Etat): boolean {
   return etat.etat === 'lu' && banqueParCompte(etat.lecture.comptes, etat.lecture.mouvements, etat.lecture.controles).etat === 'retenue'
@@ -577,10 +580,12 @@ function Releve(p: ProprietesReleve) {
             <p style={{ marginTop: 0 }}>
               {attendent.length === 0
                 ? `Sur ${libellePeriode}, aucun mouvement n’attend de pièce de ta part.`
-                : `Sur ${libellePeriode}, ${attendent.length} mouvement(s) sans justificatif`
-                  + (demandes.length > 0 ? `, dont ${demandes.length} demandé(s) par ton cabinet.` : '.')}
-              {envoyes.length > 0 && ` ${envoyes.length} justificatif(s) envoyé(s) attendent ton cabinet.`}
-              {enregistres.length > 0 && ` ${enregistres.length} encaissement(s) de tes factures attendent que ton cabinet les classe.`}
+                : `Sur ${libellePeriode}, ${attendent.length} ${accordeAuNombre(attendent.length, 'mouvement', 'mouvements')} sans justificatif`
+                  + (demandes.length > 0 ? `, dont ${demandes.length} ${accordeAuNombre(demandes.length, 'demandé', 'demandés')} par ton cabinet.` : '.')}
+              {envoyes.length > 0 && ` ${envoyes.length} ${accordeAuNombre(envoyes.length, 'justificatif envoyé', 'justificatifs envoyés')} en attente de ton cabinet.`}
+              {enregistres.length > 0 && (enregistres.length === 1
+                ? ' 1 encaissement de tes factures attend que ton cabinet le classe.'
+                : ` ${enregistres.length} encaissements de tes factures attendent que ton cabinet les classe.`)}
             </p>
           )}
           <div className="field-row" style={{ marginBottom: 6 }}>
@@ -1191,7 +1196,7 @@ function DetailDuMouvement(p: ProprietesReleve & {
           {s.etat === 'justifie_piece' && (
             s.piecesQuiJustifient === null
               ? ' Les pièces de ce virement ne s’affichent pas.'
-              : s.piecesQuiJustifient.length > 0 && <> Pièce(s) : <span className="nom-fichier">{s.piecesQuiJustifient.map(nom).join(', ')}</span>.</>
+              : s.piecesQuiJustifient.length > 0 && <> {s.piecesQuiJustifient.length > 1 ? 'Pièces' : 'Pièce'} : <span className="nom-fichier">{s.piecesQuiJustifient.map(nom).join(', ')}</span>.</>
           )}
         </p>
       )}

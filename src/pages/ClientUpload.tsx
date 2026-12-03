@@ -426,7 +426,7 @@ export default function ClientUpload() {
   const etatDesTranches = useEtatDesTranches(dossierId)
 
   if (!dossierId) {
-    return <p className="muted">Aucun dossier ne t'est encore rattaché — contacte ton cabinet comptable.</p>
+    return <p className="muted">Aucun dossier ne t’est encore rattaché — contacte ton cabinet comptable.</p>
   }
 
   const natureDesHonoraires = (pieceId: string): string | null =>
@@ -534,7 +534,7 @@ export default function ClientUpload() {
 
       {ECARTEES_DU_CLIENT_EXPORTEES && <PiecesJointesEcarteesClient lecture={ecartees} adresse={adresseCollecte} />}
 
-      <h3>Ce qu'il reste à envoyer</h3>
+      <h3>Ce qu’il reste à envoyer</h3>
       <div className="card" style={{ padding: 0, marginBottom: 20 }}>
         {chargement ? (
           <p className="muted" style={{ padding: 20 }}>Chargement…</p>
@@ -660,8 +660,8 @@ export default function ClientUpload() {
             {recherche.trim()
               ? `Aucun dépôt ne correspond à « ${recherche.trim()} ».`
               : depotsIncomplets
-                ? "Tes envois n'ont pas pu être affichés — recharge la page."
-                : "Aucun dépôt pour l'instant."}
+                ? "Tes envois n’ont pas pu être affichés — recharge la page."
+                : "Aucun dépôt pour l’instant."}
           </div>
         ) : (
           <div className="tableau-adaptable">
@@ -723,7 +723,7 @@ export default function ClientUpload() {
                               className="btn btn-outline btn-sm"
                               onClick={() => setFilOuvert(ouvert ? null : cle)}
                             >
-                              {fil.length > 0 ? `💬 ${fil.length}` : '+ Préciser'}
+                              {fil.length > 0 ? `💬 ${fil.length}` : '+ Préciser pour mon cabinet'}
                             </button>
                           )}
                           {especes !== null && (

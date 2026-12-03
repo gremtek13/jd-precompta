@@ -125,7 +125,7 @@ describe('le facturé à l’assurance maladie, à l’écran', () => {
     deuxieme.unmount()
     faux.lecture = { dossierId: 'd1', etat: 'sans_banque' }
     render(<FactureAssuranceMaladie espace="client" dossierId="d1" codeNaf="86.90D" />)
-    expect(await screen.findByText(/Ton accès ne porte plus « Banque »/)).toBeTruthy()
+    expect(await screen.findByText(/Ton cabinet n’a pas ouvert « Banque »/)).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
 

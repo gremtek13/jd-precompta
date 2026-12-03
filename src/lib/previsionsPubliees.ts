@@ -380,7 +380,7 @@ export function confirmationDeLaPublication(contenu: ContenuDeLaPrevision, rempl
         + `sur ${contenu.mois.length} mois, de ${moisEnLettres(contenu.mois[0].mois)} à ${moisEnLettres(dernier.mois)} : `
         + `solde à la fin, ${montantDit(dernier.solde_fin)}.`,
       ...(raccord
-        ? [`Le raccord, du ${formatDate(raccord.du)} au ${formatDate(raccord.au)} — de la dernière écriture de banque à la fin du `
+        ? [`Le raccord, du ${formatDate(raccord.du)} au ${formatDate(raccord.au)} — du dernier mouvement compté de ton relevé à la fin du `
           + `mois —, compte ce rythme au prorata des jours : ${montantDit(raccord.encaissements)} encaissés et `
           + `${montantDit(raccord.decaissements)} payés, solde au ${formatDate(raccord.au)}, ${montantDit(raccord.solde_fin)} ; `
           + `${moisEnLettres(contenu.mois[0].mois)} part de ce solde.`]

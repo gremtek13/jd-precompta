@@ -272,9 +272,9 @@ describe('les mots du client', () => {
   it('disent ce que les cases ne montrent pas', () => {
     expect(ceQueTesCasesNeMontrentPas(TOUTES_OUVERTES)).toBeNull()
     expect(ceQueTesCasesNeMontrentPas({ ...TOUTES_OUVERTES, banque: false }))
-      .toBe('Ton accès n’ouvre pas ta banque : ce qui s’y fait n’y paraît pas.')
+      .toBe('Ton cabinet n’a pas ouvert ta banque dans ton espace : ce qui s’y fait n’y paraît pas.')
     expect(ceQueTesCasesNeMontrentPas(AUCUNE))
-      .toBe('Ton accès n’ouvre ni tes ventes ni ta banque ni ta caisse : ce qui s’y fait n’y paraît pas.')
+      .toBe('Ton cabinet n’a ouvert ni tes ventes ni ta banque ni ta caisse dans ton espace : ce qui s’y fait n’y paraît pas.')
   })
 
   it('tutoient et ne nomment aucun onglet', () => {

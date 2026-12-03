@@ -234,8 +234,8 @@ export const VIDE_DU_FACTURE_DIT: Readonly<Record<EspaceVentes, string>> = {
   cabinet: 'Aucun bordereau de télétransmission n’a encore été importé pour ce dossier.',
 }
 
-export const SANS_LA_CASE_BANQUE_DU_FACTURE = 'Ton accès ne porte plus « Banque » sur cette société : l’import de tes '
-  + 'bordereaux de télétransmission ne s’affiche pas ici. Demande à ton cabinet d’ajouter « Banque » à ton accès.'
+export const SANS_LA_CASE_BANQUE_DU_FACTURE = 'Ton cabinet n’a pas ouvert « Banque » dans ton espace pour cette société : l’import de tes '
+  + 'bordereaux de télétransmission ne s’affiche pas ici. Demande-lui de l’ouvrir.'
 
 /** Les deux parts d'un import, en centimes, de ses seuls totaux. */
 export function partsDeLImport(importId: string, totaux: readonly Pick<FactureAssuranceMaladie, 'import_id' | 'part' | 'montant_centimes'>[]):
