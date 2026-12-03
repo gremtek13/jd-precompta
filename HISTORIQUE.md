@@ -57610,3 +57610,17 @@ ligne et l'alerte disent « dis son organisme avec « Modifier », puis dépose 
 organisme du même mois ne se remplace pas : le point d'attention la dira. Les échéances créées portent l'organisme.
 **SECU7-Q1** : le risque résiduel de la recherche par tiers hors santé est écrit au tableau des sous-traitants de RGPD.md
 (Bedrock). Rien à changer pour GEN-Q5, PATIENT-Q4 et Q5, NEUF5-Q1, NEUF2-Q1, FACT3-Q1 et Q2, DEMO4, DEMO5, DEMO8.
+
+### 03/12/2026 — NEUF-Q4 ET NEUF4-Q1 (A) : LES ÉCRANS DU CABINET VOUVOIENT
+
+(Agent retouches, Sonnet ; textes seuls, ni logique ni base.) Les textes affichés au cabinet passent au « vous » : 203 fichiers,
+environ 440 morceaux de texte, 85 fichiers de tests alignés. Le scanner `registreDuCabinet.test.ts` part de tout `src` (788
+fichiers lus, plancher à 700) et refuse un pronom de la deuxième personne du singulier hors de 125 fichiers exceptés, chacun
+avec sa raison et son nombre : écrans et modules à la voix du client (qui garde le tutoiement), branches client des écrans des
+deux espaces, consignes au modèle, gabarits recopiés de la base. LIMITES, dites en tête du scanner : il voit les pronoms, pas
+les impératifs (« Recharge », « choisis-le ») ; les textes recopiés d'un `raise exception` d'une migration gardent leur « tu »
+(leurs tests les comparent au SQL, intouché), ainsi que « Recharge la page » de `banqueDuMouvement.ts`, copié dans l'assistant ;
+les écrans sans espace (connexion, mot de passe, double authentification) et `commentaires.ts` ne changent pas. À la relecture,
+six verbes à la troisième personne convertis à tort ont été rendus (« Remplace la prévisionnelle », « Confirme la
+prévisionnelle », « Remplace la version », « Relance la lecture automatique »…). Reste : les impératifs au « tu » des modules
+partagés entre les deux espaces, et les messages de la base, à reprendre avec une prochaine migration de chacun.
