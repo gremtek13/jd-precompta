@@ -163,7 +163,7 @@ describe('phraseDesIgnores — ce que l’alerte d’import dit des règles', ()
       '\n\n4 mouvements ignorés par une règle « toujours ignorer » : « cpam » (paiements) 1, « dupont » (les deux sens) 2 (dont 1 encaissement), '
       + '« macsf » (paiements) 1.'
       + ' Une règle des deux sens fait ignorer aussi les encaissements : vérifiez qu’aucun encaissement ignoré n’est une recette — ignoré, il sort des recettes. '
-      + 'Pour qu’elle ne vise que les paiements, recrée-la depuis un paiement, puis retirez-la.')
+      + 'Pour qu’elle ne vise que les paiements, recréez-la depuis un paiement, puis retirez-la.')
   })
 
   it('levé : une règle des encaissements en compte sans avertir — elle est née d’un crédit', () => {

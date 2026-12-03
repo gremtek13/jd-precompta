@@ -117,7 +117,7 @@ describe('l’OFX 1.x (SGML)', () => {
     // Un seul solde : l'arithmétique ne se vérifie pas, et l'écran le dit, comme pour un CSV.
     expect(controlerSolde(releve.soldes, releve.operations)).toBeNull()
     expect(phraseDesSoldes(releve.soldes.length)).toMatch(/1 ligne de solde reconnue/)
-    expect(phraseDuSoldeAnnonce(l.soldeAnnonce)).toMatch(/^Solde comptable donné par la banque au 30\/11\/2026 : 1\s234,56\s€\. Confronte-le/)
+    expect(phraseDuSoldeAnnonce(l.soldeAnnonce)).toMatch(/^Solde comptable donné par la banque au 30\/11\/2026 : 1\s234,56\s€\. Confrontez-le/)
   })
 
   it('dit un solde comptable illisible, sans l’inventer', () => {

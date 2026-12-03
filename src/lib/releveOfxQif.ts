@@ -447,7 +447,7 @@ export function lireReleveOfxQif(texte: string): LectureOfxQif | null {
 export function phraseDuSoldeAnnonce(solde: ReleveOfxQifLu['soldeAnnonce']): string | null {
   if (!solde) return null
   const quoi = solde.nature === 'comptable' ? 'Solde comptable donné par la banque' : 'Solde d’ouverture donné par le fichier'
-  return `${quoi} au ${formatDate(solde.date)} : ${formatMoney(solde.montant)}. Confronte-le au relevé de la banque : seul, il ne `
+  return `${quoi} au ${formatDate(solde.date)} : ${formatMoney(solde.montant)}. Confrontez-le au relevé de la banque : seul, il ne `
     + 'vérifie pas l’arithmétique du fichier, qui demande un solde d’ouverture et un solde de clôture.'
 }
 

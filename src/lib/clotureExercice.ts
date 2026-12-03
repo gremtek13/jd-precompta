@@ -63,7 +63,7 @@ export async function cloturerExercice(dossierId: string, annee: number): Promis
   if (!lecture.complete) {
     throw new Error(
       `Exercice clôturé, mais la liste des pièces sensibles à purger est incomplète (${lecture.motif}) — `
-      + 'la purge est refusée plutôt que d\'en oublier une partie. Relance la clôture pour réessayer.',
+      + 'la purge est refusée plutôt que d\'en oublier une partie. Relancez la clôture pour réessayer.',
     )
   }
 

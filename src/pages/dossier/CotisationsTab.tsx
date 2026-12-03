@@ -734,7 +734,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
             ? `, ${differentes} à une date où une échéance d’un autre montant existe déjà : ni créée(s), ni reportée(s) — corrigez-la(les) avec « Modifier », ou ajoutez-la(les) à la main si elle(s) vient(nent) d’un autre organisme`
             : '')
           + (sansOrganisme > 0
-            ? `, ${sansOrganisme} à une date où une échéance sans organisme existe déjà : ni créée(s), ni reportée(s) — dis son organisme avec « Modifier », puis dépose l’avis de nouveau`
+            ? `, ${sansOrganisme} à une date où une échéance sans organisme existe déjà : ni créée(s), ni reportée(s) — dites son organisme avec « Modifier », puis déposez l’avis de nouveau`
             : '')
           + (figees > 0 ? `, ${figees} d’un exercice validé (ignorée(s)) : une échéance ne s’y ajoute plus` : '')
           + (payeesPersonnellement.length > 0

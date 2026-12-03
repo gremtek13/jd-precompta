@@ -202,14 +202,14 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
       ) : (
         <>
           <BandeauLecturePartielle quoi="Les demandes" accord="lues" motif={lue.demandes.motif}
-            consequence="Aucune ne s’affiche, et rien ne s’ouvre ni ne se clôt : recharge la page." />
+            consequence="Aucune ne s’affiche, et rien ne s’ouvre ni ne se clôt : rechargez la page." />
           <BandeauLecturePartielle quoi="Les réponses" accord="lues" motif={lue.reponses.motif}
-            consequence="L’état des demandes ne se déduit pas, et rien ne s’ouvre ni ne se clôt : recharge la page." />
+            consequence="L’état des demandes ne se déduit pas, et rien ne s’ouvre ni ne se clôt : rechargez la page." />
           <BandeauLecturePartielle quoi="Les relances" accord="lues" motif={lue.relances.motif}
-            consequence="Aucune demande ne s’affiche : recharge la page." />
+            consequence="Aucune demande ne s’affiche : rechargez la page." />
           {accesDuDossier !== null && (
             <BandeauLecturePartielle quoi="Les accès du dossier" accord="lus" motif={accesDuDossier.acces.motif}
-              consequence="Aucune relance par e-mail ne s’offre : recharge la page." />
+              consequence="Aucune relance par e-mail ne s’offre : rechargez la page." />
           )}
           {proposables !== null && (proposables.proposables.length === 0
             ? <p className="muted">Aucun accès de ce dossier ne porte d’adresse électronique lisible : la relance par e-mail ne s’offre pas.</p>
@@ -222,9 +222,9 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
           {lue.reponses.complete && (
             <>
               <BandeauLecturePartielle quoi="Les pièces jointes aux réponses" accord="lues" motif={lue.pieces.motif}
-                consequence="Elles ne s’ouvrent pas d’ici : recharge la page." />
+                consequence="Elles ne s’ouvrent pas d’ici : rechargez la page." />
               <BandeauLecturePartielle quoi="Les documents joints aux réponses" accord="lus" motif={lue.documentsDivers.motif}
-                consequence="Ils ne s’ouvrent pas d’ici : recharge la page." />
+                consequence="Ils ne s’ouvrent pas d’ici : rechargez la page." />
             </>
           )}
           <div className="field-row aligne-bas" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -350,7 +350,7 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
               Accès à relancer
               <select value={aRelancer.accesId ?? ''} disabled={occupe}
                 onChange={(e) => setARelancer({ ...aRelancer, accesId: e.target.value === '' ? null : e.target.value })}>
-                <option value="">— choisis un accès —</option>
+                <option value="">— choisissez un accès —</option>
                 {proposables.proposables.map((a) => <option key={a.user_id} value={a.user_id}>{a.email}</option>)}
               </select>
             </label>
