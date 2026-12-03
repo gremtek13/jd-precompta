@@ -101,6 +101,8 @@ describe('les contrôles de l’application sur le dossier', () => {
       'erreur montant-suspect (1)',
       'attention doublons-probables (1)',
       'attention confiance-basse (1)',
+      // GEN-Q4 (A) : la pièce validée qu'aucun paiement ne règle encore, pour qui rien ne s'écrit.
+      'attention pieces-en-attente-de-paiement (1)',
       'attention lignes-non-rapprochees (4)',
     ])
     expect(controles.checklist.find((p) => p.id === 'releves-en-rupture')?.detail).toContain('du 01/06/2026 au 30/06/2026, puis du 01/08/2026 au 31/08/2026')
