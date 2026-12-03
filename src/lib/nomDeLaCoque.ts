@@ -1,9 +1,11 @@
+import { NOM_DU_PRODUIT } from './identiteDuProduit'
+
 // LE NOM QUE PORTE LA COQUE (NEUF3-Q4 (A), 02/12/2026). Hier, la barre ne nommait le cabinet que s'il avait posé un logo :
 // un cabinet neuf, sans charte, ne lisait nulle part son propre nom. Désormais, côté cabinet, le nom LU de son cabinet (la
 // lecture de la charte, lib/branding.ts, qui le demandait déjà) s'affiche dès qu'il est revenu, à côté de la marque par
 // défaut ; tant qu'il n'est pas lu, ou si la lecture échoue, la marque de l'application — rien d'affirmé. Le client garde la
 // règle d'hier (le nom avec le logo seulement) : il ne voit aucun nom qu'il ne voyait déjà, et rien de plus ne se lit pour lui.
-export const NOM_DE_L_APPLICATION = 'JD Precompta'
+export const NOM_DE_L_APPLICATION = NOM_DU_PRODUIT
 
 export interface ChartePourLaCoque { nom: string; logoUrl: string | null }
 

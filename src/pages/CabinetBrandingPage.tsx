@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { eclaircir, estCouleurHexValide } from '../lib/colors'
 import { signalerMajBranding } from '../lib/branding'
+import { NOM_DU_PRODUIT } from '../lib/identiteDuProduit'
 import type { Cabinet } from '../lib/types'
 import { messageErreur } from '../lib/messageErreur'
 import { motifDeLaLecture } from '../lib/motifAuClient'
@@ -210,7 +211,7 @@ export default function CabinetBrandingPage() {
           sa charte. 32 px : le paragraphe de la charte, qui suit, remonte de 12 px vers le titre. */}
       {OPTIONS_DES_CABINETS_PREVUES && <div style={{ marginBottom: 32 }}><ModulesDeVotreCabinet /></div>}
       <p className="muted" style={{ marginTop: -12, marginBottom: 20 }}>
-        Couleur, police et logo remplacent les valeurs par défaut de JD Precompta pour tout le monde
+        Couleur, police et logo remplacent les valeurs par défaut de {NOM_DU_PRODUIT} pour tout le monde
         connecté sous ce cabinet — les comptables de l'équipe comme les clients.
       </p>
 

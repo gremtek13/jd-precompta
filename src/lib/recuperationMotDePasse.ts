@@ -1,3 +1,4 @@
+import { ADRESSE_DE_L_APPLICATION } from './identiteDuProduit'
 import { messageErreur } from './messageErreur'
 
 // « MOT DE PASSE OUBLIÉ » (demande du cabinet du 09/10/2026) : ce que l'écran de connexion demande, ce que le lien de
@@ -32,7 +33,7 @@ import { messageErreur } from './messageErreur'
  * `https://compta.jdarnis.fr/**`. Jamais de fragment : le service y ajoute le sien après un « # », et un second « # »
  * rendrait les jetons illisibles au client. Le domaine est celui de `public/CNAME` (le test les confronte).
  */
-export const ADRESSE_DE_RETOUR = 'https://compta.jdarnis.fr/'
+export const ADRESSE_DE_RETOUR = ADRESSE_DE_L_APPLICATION
 
 // ── LA RÈGLE DES MOTS DE PASSE DU PROJET, TELLE QUE LES ÉCRANS LA DISENT ─────────────────────────────────────────────
 // Un REFLET. La règle qui fait foi est celle du service d'authentification, réglée au tableau de bord de Supabase
