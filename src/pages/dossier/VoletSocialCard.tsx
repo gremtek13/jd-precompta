@@ -549,7 +549,7 @@ function EstimationCotisations({ annee, revenuBrutSocial, resultat, avecStructur
             ci-dessus. {cipav
               ? 'Hors retraite, que l’Urssaf recouvre aussi pour la CIPAV et que la section suivante estime ; hors indemnités'
               : "Hors retraite (appelée par la caisse, pas par l'Urssaf), hors indemnités"}
-            journalières perçues, {parametresTenus ? 'exonérations d’invalidité' : 'ACRE, exonérations'} et outre-mer
+            {' '}journalières perçues, {parametresTenus ? 'exonérations d’invalidité' : 'ACRE, exonérations'} et outre-mer
             {parametresTenus ? '' : `, activité supposée commencée avant ${annee}`}.
             {parametresTenus && resultat.estimation.plafondProratise < resultat.estimation.plafond && (
               ` Activité commencée en ${annee} : le plafond est proratisé à ${euros(resultat.estimation.plafondProratise)} pour la maladie et les allocations familiales${cipav ? '.' : ', et la CURPS n’est pas due.'}`

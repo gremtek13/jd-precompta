@@ -40,8 +40,9 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
 1. **Tableau de bord du cabinet** (accueil) : le dossier « Démonstration » parmi les dossiers ; dire « chaque dossier montre ce
    qui l'attend ». S'il y a la ligne de l'alerte du chiffre d'affaires, la montrer d'un mot (on y revient en 2.4).
 2. **Vue d'ensemble** du dossier : la ligne de l'alerte (en attente du relevé de décembre), les tuiles (deux pièces à valider,
-   la trésorerie du brouillon, six anomalies), puis « Travail à effectuer » — le doublon probable (deux pièces de Hygiène Plus
-   Démo du 02/08/2026, 217,86 €), les deux dotations aux amortissements de 2026 à écrire, les trois lignes bancaires non
+   la trésorerie du brouillon, sept anomalies), puis « Travail à effectuer » — le doublon probable (deux pièces de Hygiène Plus
+   Démo du 02/08/2026, 217,86 €), les deux dotations aux amortissements de 2026 à écrire, la pièce de Pharmadémo validée qu'aucun
+   paiement ne règle encore (« Rapprocher leur paiement » : c'est le débit de l'étape 3), les trois lignes bancaires non
    rapprochées — et « Documents attendus » : le relevé de décembre manquant. La facture en retard ne s'y dit PAS : elle se
    montre en 2.1. Dire : « l'application ne valide rien seule ; elle dit ce qui manque ».
 3. **Banque** (exercice 2026 ; janvier à novembre importés, un relevé par mois contrôlé par son solde) : ouvrir le débit
@@ -128,7 +129,10 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
    en a aucune) — inutile de le cliquer. Dire : « valider fige les comptes ; clôturer met fin aux réclamations et purge ce qui
    n'a plus à être gardé ».
 2. **Écritures**, exercice 2025 : télécharger le **FEC** (« Exporter FEC 2025 (validé) » ; 415 lignes, 188 écritures), puis l'**export vers un logiciel
-   comptable**, profil ACD (le FEC remis en forme, Windows-1252, et les justificatifs en ZIP sous leur référence). Dire :
+   comptable**, profil ACD (le FEC remis en forme, Windows-1252, et les justificatifs en ZIP sous leur référence). Les réglages
+   du dossier pour ce logiciel sont **à saisir** — aucun n'est préchoisi : la longueur des comptes, le code de chacun des cinq
+   journaux, la forme des tiers — puis « Enregistrer ces réglages » ; les saisir avant la séance (ce que l'expert-comptable
+   attend, ne pas deviner) ou les demander à l'interlocuteur, c'est un bon moment de la démonstration. Dire :
    « l'expert-comptable importe ce fichier ; rien ne change au FEC ».
 3. **Clôture**, exercice **2026**, carte « Avant de valider » : les préalables, dits avant le clic — les mouvements à traiter
    (ceux de décembre compris), les deux pièces à valider, les six PDF déposés s'ils sont encore sans date, les pièces validées qui
@@ -150,7 +154,8 @@ Se connecter sur le téléphone avec l'accès client de démonstration (créé l
    a CONTRÔLÉ : le relevé de décembre importé en 1.4 s'y voit donc aussi (même base).
 2. **Mes pièces** : déposer une photo de ticket (une pièce arrive « à valider » chez le cabinet).
 3. **Ma banque** → « Mon année » : en janvier, elle s'ouvre sur 2027, qu'aucun relevé ne couvre ; choisir **2026** dans
-   « Année », puis « Comparer les années » (2025 contre 2026).
+   « Année », puis « Comparer les années » : 2027 et 2026 sont cochées d'emblée (l'année en cours et la précédente) ;
+   décocher 2027 et cocher 2025 pour mettre 2025 contre 2026.
 4. **Mes ventes › Factures** : la facture en retard, vue par le praticien ; **Mon échéancier** : l'appel Urssaf de février 2027
    saisi d'avance, la 2035 de mai.
 

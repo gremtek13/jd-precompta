@@ -699,7 +699,8 @@ export default function FacturesTab(props: Props) {
                               corrigée écartés au bout de la rangée. */}
                           <td data-libelle="Numéro">
                             <div>
-                              {f.numero ?? '—'}
+                              {/* Un numéro (« M2026-0040 ») ne se coupe pas au tiret : la colonne des boutons l'étroitait à deux lignes. */}
+                              <span style={{ whiteSpace: 'nowrap' }}>{f.numero ?? '—'}</span>
                               {marque && <>{' '}<span className="badge badge-neutral">{marque}</span></>}
                               {f.type === 'avoir' && (
                                 <>

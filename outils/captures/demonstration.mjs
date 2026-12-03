@@ -210,7 +210,7 @@ const ETAPES = [
       await ventes.getByRole('button', { name: /^Montrer (la source à jour|les \d+ sources à jour)$/ }).waitFor({ timeout: 10000 })
       writeFileSync(`${SORTIE}1.7-ventes-facturees.txt`, await ventes.innerText())
       // Le déroulé annonce « (1) » tant que les six PDF de 1.5 ne sont pas validés : le banc ne les valide pas.
-      const [, aGenerer] = ditLeDeroule(/« \((\d+)\) » si les six PDF ne sont pas validés/)
+      const [, aGenerer] = ditLeDeroule(/seule \(« \((\d+)\) »\) tant que les six de décembre ne sont pas validées/)
       const generer = page.getByRole('button', { name: `Générer les écritures manquantes (${aGenerer})`, exact: true })
       await generer.scrollIntoViewIfNeeded()
       await page.screenshot({ path: `${SORTIE}1.7-avant.png` })
@@ -414,7 +414,7 @@ const ETAPES = [
         ['l’assiette', new RegExp(`${montantLu(assiette)} €`)],
         ['le total à la charge du praticien', new RegExp(`Total à la charge du praticien ${montantLu(total)} €`)],
         ['la contribution de 3,25 %', new RegExp(`Contribution de 3,25 % [^€]*?${montantLu(contribution)} €`)],
-        ['la retraite de la CARPIMKO', new RegExp(`CARPIMKO[\\s\\S]*?${montantLu(retraite)} €`)],
+        ['la retraite de la CARPIMKO', new RegExp(`CARPIMKO[\\s\\S]*?${montantLu(retraite)}(?:,00)? €`)],
       ]) {
         if (!re.test(texte)) throw new Error(`l’estimation de 2026 ne montre pas ${nom} que le déroulé annonce (${re})`)
       }
