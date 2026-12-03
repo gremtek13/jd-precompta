@@ -227,7 +227,7 @@ describe('pointsDeLaChecklist : un prélèvement de cotisations classé par une 
   it('dit en erreur chaque mouvement, date, montant et catégorie, et mène à Banque', () => {
     expect(point({ lignes: [prelevement(), prelevement({ id: 'u2', date: '2026-04-05', montant: -1200 })] })).toEqual({
       id: 'cotisations-classees-par-categorie',
-      label: 'mouvement(s) de cotisations classé(s) par une catégorie au poste « Cotisations sociales personnelles » — leur CSG-CRDS reste dans BK',
+      label: 'mouvement(s) de cotisations classé(s) par une catégorie au poste « Cotisations sociales personnelles » — leur CSG-CRDS reste dans la ligne 25 (BK) de la 2035',
       action: 'Les passer par l’onglet Cotisations', nb: 2, cible: 'banque', severite: 'erreur', exercice: 2026,
       detail: `Le prélèvement du 05/03/2026 (${formatMoney(800)}, catégorie « Urssaf ») ; le prélèvement du 05/04/2026 (${formatMoney(1200)}, `
         + 'catégorie « Urssaf »). Dans Banque, annulez leur classement, puis rapprochez chacun d’une échéance de l’onglet Cotisations, où sa CSG-CRDS se saisit.',
@@ -391,7 +391,7 @@ describe('pointsDeLaChecklist : le pont par régime (VF6e)', () => {
     }
     expect(point({ ...BASCULE, ...d }, 'exemplaires-a-designer')).toEqual({
       id: 'exemplaires-a-designer',
-      label: 'pièce(s) de vente que le pont rattache à une facture émise, à désigner exemplaire de cette facture',
+      label: 'pièce(s) de vente qui correspondent à une facture émise : à désigner comme l’exemplaire de cette facture',
       action: 'Désigner ces pièces', nb: 2, cible: 'pieces', severite: 'attention',
       detail: '« facture-0003.pdf » : F2026-0003. « original-0021.xml » : F2026-0021. Dans ce dossier, une pièce de vente ne se '
         + 'valide que désignée exemplaire de la facture que le pont prouve : sa fiche, dans Justificatifs, la désigne.',

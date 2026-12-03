@@ -601,7 +601,7 @@ describe('EcrituresTab — l’écriture d’acquisition d’un bien', () => {
     poser({ pieces: [facture()], immobilisations: [{ ...BIEN, nature_id: null }], natures_immobilisation: [NATURE] })
     monter(true)
     // Attendre la FIN du chargement : tant qu'elle n'est pas là, l'écran ne dit que « Chargement… ».
-    await screen.findByText("Aucune écriture proposée pour l'instant.")
+    await screen.findByText('Aucune écriture à afficher : « Générer les écritures manquantes » écrit celles des pièces validées.')
     expect(screen.queryByRole('button', { name: /Générer les écritures manquantes \(1\)/ })).toBeNull()
     expect(screen.queryByText(/en attente de génération/)).toBeNull()
   })
@@ -669,7 +669,7 @@ describe('EcrituresTab — l’écriture d’acquisition d’un bien', () => {
   it('n’écrit pas l’acquisition d’un bien acquis avant l’ouverture du dossier', async () => {
     poser({ pieces: [facture()], immobilisations: [BIEN_REPRIS], natures_immobilisation: [NATURE], a_nouveaux: OUVERTURE })
     monter(true)
-    await screen.findByText("Aucune écriture proposée pour l'instant.")
+    await screen.findByText('Aucune écriture à afficher : « Générer les écritures manquantes » écrit celles des pièces validées.')
     expect(screen.queryByRole('button', { name: /Générer les écritures manquantes \(1\)/ })).toBeNull()
     expect(screen.queryByText(/en attente de génération/)).toBeNull()
   })

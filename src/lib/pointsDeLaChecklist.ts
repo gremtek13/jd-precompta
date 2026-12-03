@@ -881,7 +881,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // « Erreur » (COT-Q2) : la 2035 déduirait la part non déductible de leur CSG-CRDS, et la validation les refuse. Le geste
     // commence dans Banque (annuler le classement) et finit dans Cotisations (rapprocher d'une échéance, CSG-CRDS saisie).
     {
-      id: 'cotisations-classees-par-categorie', label: 'mouvement(s) de cotisations classé(s) par une catégorie au poste « Cotisations sociales personnelles » — leur CSG-CRDS reste dans BK',
+      id: 'cotisations-classees-par-categorie', label: 'mouvement(s) de cotisations classé(s) par une catégorie au poste « Cotisations sociales personnelles » — leur CSG-CRDS reste dans la ligne 25 (BK) de la 2035',
       action: 'Les passer par l’onglet Cotisations', nb: cotisationsClassees.length, cible: 'banque', severite: 'erreur',
       exercice: datesDesMouvements(cotisationsClassees.map((c) => c.ligne)),
       detail: cotisationsClassees.length > 0
@@ -1030,7 +1030,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // LA JUMELLE INVERSÉE (ligne 28.65, étape VF6e ; lib/ventesJumelles.ts). « Attention » : rien n'est faux tant que la pièce
     // n'est pas validée — la base refuse de la valider sans sa marque (G3) —, et une pièce validée avant la bascule compte
     // comme hier ; dans Justificatifs, elle porte la pastille « À désigner : c’est la facture … », et sa fiche la désigne.
-    { id: 'exemplaires-a-designer', label: 'pièce(s) de vente que le pont rattache à une facture émise, à désigner exemplaire de cette facture', action: 'Désigner ces pièces', nb: aDesigner.length, cible: 'pieces', severite: 'attention', detail: detailPiecesADesigner(aDesigner, facturesEmises, toutesPieces) },
+    { id: 'exemplaires-a-designer', label: 'pièce(s) de vente qui correspondent à une facture émise : à désigner comme l’exemplaire de cette facture', action: 'Désigner ces pièces', nb: aDesigner.length, cible: 'pieces', severite: 'attention', detail: detailPiecesADesigner(aDesigner, facturesEmises, toutesPieces) },
     // Le symptôme d'une déclaration à tort (VF6-Q4) : un montant égal ne prouve rien — deux prestations du même prix sont
     // possibles —, d'où l'« attention ». Le détail nomme chaque pièce, que la recherche de Justificatifs retrouve.
     { id: 'ventes-hors-factures-a-verifier', label: 'pièce(s) déclarée(s) vente hors des factures dont le montant est celui d’une facture source sans exemplaire validé', action: 'Vérifier ces pièces', nb: horsFacturesAVerifier.length, cible: 'pieces', severite: 'attention', detail: detailVentesHorsFacturesAVerifier(horsFacturesAVerifier, facturesEmises, toutesPieces) },

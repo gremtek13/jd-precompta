@@ -142,7 +142,7 @@ describe('la fiche d’une pièce devant la caisse', () => {
     fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'note_frais' } })
     expect(screen.getByText(MOTS_DU_PAIEMENT.piece_change_de_type.gabarit)).toBeTruthy()
     const valider = screen.getByRole('button', { name: 'Valider' }) as HTMLButtonElement
-    const brouillon = screen.getByRole('button', { name: 'Enregistrer brouillon' }) as HTMLButtonElement
+    const brouillon = screen.getByRole('button', { name: 'Enregistrer sans valider' }) as HTMLButtonElement
     expect([valider.disabled, brouillon.disabled]).toEqual([true, true])
     await act(async () => { fireEvent.click(brouillon) })
     expect(faux.updates).toEqual([])

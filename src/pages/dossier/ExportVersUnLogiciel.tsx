@@ -554,7 +554,7 @@ function ExportVersQuadra({ dossierId, nomDuFec, instantane, fec, pieces, choixD
             placeholder="à saisir" onChange={(e) => setLongueur(e.target.value)} />
         </label>
       </div>
-      <p className="muted">Ces réglages ne se gardent pas : la base ne garde de réglages que pour ACD. Rien n’est préchoisi — la fiche de Cegid ne fixe ni l’encodage, ni la fin d’enregistrement.</p>
+      <p className="muted">Ces réglages ne sont pas mémorisés pour ce logiciel (seul ACD les mémorise). Aucun choix n’est rempli d’avance — la fiche de Cegid ne fixe ni l’encodage, ni la fin d’enregistrement.</p>
 
       <fieldset>
         <legend>L’encodage{encodage === null ? ' — à saisir' : ''}</legend>
@@ -795,7 +795,7 @@ function ExportVersTra({ dossierId, nomDuFec, instantane, fec, pieces, choixDuLo
           </select>
         </label>
       </div>
-      <p className="muted">Ces réglages ne se gardent pas : la base ne garde de réglages que pour ACD. Rien n’est préchoisi — la description du fichier TRA de Cegid ne fixe ni l’encodage, ni la fin d’enregistrement, ni ce que l’application est pour le logiciel.</p>
+      <p className="muted">Ces réglages ne sont pas mémorisés pour ce logiciel (seul ACD les mémorise). Aucun choix n’est rempli d’avance — la description du fichier TRA de Cegid ne fixe ni l’encodage, ni la fin d’enregistrement, ni ce que l’application est pour le logiciel.</p>
 
       <fieldset>
         <legend>L’encodage{encodage === null ? ' — à saisir' : ''}</legend>

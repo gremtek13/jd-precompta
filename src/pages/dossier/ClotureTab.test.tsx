@@ -3873,7 +3873,7 @@ describe('ClotureTab — les ventes facturées', () => {
       expect(screen.queryByRole('button', { name: /Remplir le formulaire officiel/ })).toBeNull()
       expect(screen.queryByRole('heading', { name: 'Valider l’exercice 2025' })).toBeNull()
       expect(screen.queryByText(/Report sur la déclaration des revenus/)).toBeNull()
-      expect(screen.queryByText(/Rien à regrouper/)).toBeNull()
+      expect(screen.queryByText(/Aucune 2035 à préparer/)).toBeNull()
       for (const ligne of LIGNES_DISCRETES) expect(screen.queryByText(ligne)).toBeNull()
     },
   )
@@ -3887,7 +3887,7 @@ describe('ClotureTab — les ventes facturées', () => {
     expect(screen.getAllByText('Chargement…').length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: /Remplir le formulaire officiel/ })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Valider l’exercice 2025' })).toBeNull()
-    expect(screen.queryByText(/Rien à regrouper/)).toBeNull()
+    expect(screen.queryByText(/Aucune 2035 à préparer/)).toBeNull()
     await act(async () => { liberer() })
     await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
   })

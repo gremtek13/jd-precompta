@@ -2375,7 +2375,7 @@ function TableauDesEcritures({ dossierId, ecrituresFiltrees, lettrage, loading }
             <p className="muted" style={{ padding: 20 }}>Chargement…</p>
           ) : ecrituresAffichees.length === 0 ? (
             <div className="empty-state">
-              {recherche.trim() ? `Aucune écriture ne correspond à « ${recherche.trim()} ».` : "Aucune écriture proposée pour l'instant."}
+              {recherche.trim() ? `Aucune écriture ne correspond à « ${recherche.trim()} ».` : 'Aucune écriture à afficher : « Générer les écritures manquantes » écrit celles des pièces validées.'}
             </div>
           ) : (
             <div className="tableau-adaptable">

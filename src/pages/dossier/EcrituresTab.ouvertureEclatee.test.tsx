@@ -151,7 +151,7 @@ describe('la carte de l’ouverture éclatée, sous les deux états du drapeau',
   it('drapeau baissé : ni carte, ni lecture des comptes bancaires ni des contrôles', async () => {
     drapeau.leve = false
     monter()
-    await screen.findByText(/Aucune écriture proposée pour l'instant/)
+    await screen.findByText(/^Aucune écriture à afficher/)
     expect(screen.queryByRole('heading', { name: TITRE })).toBeNull()
     expect(faux.tables).not.toContain('comptes_bancaires')
     expect(faux.tables).not.toContain('controles_releves_bancaires')
@@ -167,7 +167,7 @@ describe('la carte de l’ouverture éclatée, sous les deux états du drapeau',
 
   it('« toutes les années », ou un exercice sans rien à éclater : pas de carte', async () => {
     monter({ annee: 'toutes' })
-    await screen.findByText(/Aucune écriture proposée pour l'instant/)
+    await screen.findByText(/^Aucune écriture à afficher/)
     expect(screen.queryByRole('heading', { name: TITRE })).toBeNull()
   })
 })

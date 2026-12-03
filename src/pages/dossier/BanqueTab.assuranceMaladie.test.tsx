@@ -189,7 +189,8 @@ describe('l’association des paiements de l’assurance maladie, dans l’ongle
       expect(screen.queryAllByRole('heading').map((h) => `${String(codeNaf)} : ${h.textContent}`).filter((t) => /assurance maladie/.test(t))).toEqual([])
       expect(screen.queryByRole('heading', { name: 'Le rapprochement avec le relevé' })).toBeNull()
       expect(within(volet()).queryByRole('button', { name: /^Associer/ })).toBeNull()
-      expect(sans(volet().textContent)).not.toContain('assurance maladie')
+      // Le bloc « Sans justificatif » cite « un encaissement de l’assurance maladie » en exemple : il se retire avant de chercher.
+      expect(sans(volet().textContent).replace('un encaissement de l’assurance maladie', '')).not.toContain('assurance maladie')
       vue.unmount()
       poser({ imports: [] })
     }

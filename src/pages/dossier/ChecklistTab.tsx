@@ -270,7 +270,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
         quoi="Les données du dossier"
         motif={lectureIncomplete}
         consequence={
-          'Les points ci-dessous portent donc sur une partie du dossier : leur SILENCE ne prouve ' +
+          'Les points ci-dessous portent donc sur une partie du dossier : l’absence d’alerte ne prouve ' +
           'plus rien. Rechargez la page avant de vous y fier.'
         }
       />
@@ -279,8 +279,8 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
         accord="lus"
         motif={ouvertureIncomplete}
         consequence={
-          'La tuile Trésorerie ne peut donc pas partir du solde repris : elle n’affiche aucun montant, ' +
-          'plutôt qu’un solde faux — et un rouge faux. Et les points qui en dépendent se taisent : les ' +
+          'La tuile Trésorerie ne peut donc pas partir du solde repris : elle n’affiche aucun montant ' +
+          'plutôt qu’un solde faux. Et les points qui en dépendent se taisent : les ' +
           'dotations aux amortissements, les forfaits kilométriques, et l’écriture de la facture d’un bien — ' +
           'c’est l’ouverture qui dit ce qui est déjà dans la balance reprise. Et l’ouverture de l’exercice, confrontée à la ' +
           'clôture du précédent, ne se juge pas sur une reprise lue à moitié. Rechargez la page.'
@@ -362,7 +362,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
             libelle="Pièces à valider"
             valeur={piecesAValider.length}
             statut={piecesAValider.length > 0 ? 'warning' : 'ok'}
-            detail={piecesConfianceBasse.length > 0 ? `dont ${piecesConfianceBasse.length} à faible confiance` : 'extraction vérifiée'}
+            detail={piecesAValider.length === 0 ? 'aucune pièce en attente' : piecesConfianceBasse.length > 0 ? `dont ${piecesConfianceBasse.length} à faible confiance` : 'aucune à faible confiance'}
             onClick={() => onNavigate('pieces')}
           />
         </div>
@@ -398,7 +398,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
             libelle="Anomalies"
             valeur={pointsTravail.reduce((s, p) => s + p.nb, 0)}
             statut={nbErreurs > 0 ? 'danger' : pointsTravail.length > 0 ? 'warning' : 'ok'}
-            detail={nbErreurs > 0 ? `${nbErreurs} type(s) d'erreur bloquante` : pointsTravail.length > 0 ? 'à traiter au fil de l\'eau' : 'rien à signaler'}
+            detail={nbErreurs > 0 ? `${nbErreurs} point(s) qui bloquent la validation` : pointsTravail.length > 0 ? 'à traiter' : 'rien à signaler'}
           />
         </div>
 
@@ -503,7 +503,9 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
         <Widget
           className="span-12"
           titre="Échéances fiscales"
-          sousTitre="CFE, CVAE et liasse, les douze prochains mois — chacune dit à qui elle s’adresse"
+          sousTitre={modele.mode === 'engagement'
+            ? 'CFE, CVAE et liasse, les douze prochains mois — chacune dit à qui elle s’adresse'
+            : 'Déclaration 2035, CFE et CVAE, les douze prochains mois — chacune dit à qui elle s’adresse'}
         >
           <div>
             {calendrierFiscal.map((e) => (

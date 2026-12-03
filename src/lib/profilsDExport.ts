@@ -214,7 +214,7 @@ export type ProfilDExport = (typeof PROFILS_D_EXPORT)[number]['id']
 export type QuatreChampsDansLExport = 'nos_valeurs' | 'sans_natop_ni_idclient' | 'vides'
 
 export const QUATRE_CHAMPS_DANS_L_EXPORT: readonly { id: QuatreChampsDansLExport; libelle: string }[] = [
-  { id: 'nos_valeurs', libelle: 'Nos valeurs, comme le FEC' },
+  { id: 'nos_valeurs', libelle: 'Les valeurs du FEC de l’application' },
   { id: 'sans_natop_ni_idclient', libelle: 'NatOp et IdClient vides, comme ACD les écrit' },
   { id: 'vides', libelle: 'Les quatre champs vides' },
 ]

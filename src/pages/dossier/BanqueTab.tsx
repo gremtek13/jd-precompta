@@ -2309,7 +2309,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         <div className="card" style={{ marginBottom: 14, borderLeft: '3px solid var(--color-primary)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
             <div>
-              <h3 style={{ margin: 0 }}>Sans doute possible ({certainsAValider.length})</h3>
+              <h3 style={{ margin: 0 }}>Rapprochements certains ({certainsAValider.length})</h3>
               <p className="muted" style={{ margin: '4px 0 0' }}>
                 {/* La fenêtre de `analyserAppariements`, qui forme ce lot : l'écran annonçait celle, plus étroite, de
                     « Tout rapprocher ». */}
@@ -2388,10 +2388,9 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
 
       {appariementsDouteux.length > 0 && (
         <div className="card" style={{ marginBottom: 14, borderLeft: '3px solid var(--color-warning)' }}>
-          <h3 style={{ marginTop: 0 }}>À trancher par l'opérateur ({appariementsDouteux.length})</h3>
+          <h3 style={{ marginTop: 0 }}>À trancher par vous ({appariementsDouteux.length})</h3>
           <p className="muted" style={{ marginTop: -8 }}>
-            Le montant et la date collent, mais quelque chose empêche de conclure. Ce sont les cas où
-            un humain décide — et les seuls qui méritent son temps.
+            Le montant et la date collent, mais quelque chose empêche de conclure.
           </p>
           {/* Repliée en fiches, comme les pièces certaines plus haut : « Pourquoi » — ce qui empêche de conclure — est la colonne que
               l'opérateur vient lire, et elle passait derrière un défilement latéral. */}
@@ -2636,7 +2635,9 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           <div className="empty-state">
             {recherche.trim()
               ? `Aucun mouvement ne correspond à « ${recherche.trim()} ».`
-              : `Aucun mouvement bancaire${filter !== 'toutes' || moisFilter !== 'tous' || (filtreProposes && filtreDesProposes.disponible) ? ' dans ce filtre' : ''}.`}
+              : filter !== 'toutes' || moisFilter !== 'tous' || (filtreProposes && filtreDesProposes.disponible)
+                ? 'Aucun mouvement bancaire dans ce filtre.'
+                : `Aucun mouvement bancaire${anneeFilter !== 'toutes' ? ' pour cet exercice' : ''} : importez un relevé dans « Importer un relevé bancaire », plus haut.`}
           </div>
         ) : (
           <div className="tableau-adaptable">

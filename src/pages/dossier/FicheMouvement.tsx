@@ -2004,7 +2004,7 @@ export default function FicheMouvement({
             <h3>Sans justificatif</h3>
             <p className="fiche-mouvement-note">
               Un mouvement qui n’aura pas de facture — des frais bancaires, un encaissement de
-              l’Assurance maladie — s’affecte à une catégorie : il est écrit au brouillon sur son compte,
+              l’assurance maladie — s’affecte à une catégorie : il est écrit au brouillon sur son compte,
               et compté dans la 2035 à la date du mouvement.
             </p>
             {justificatifAttendu && (

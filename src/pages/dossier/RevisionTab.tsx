@@ -1300,13 +1300,13 @@ function EnTete({ annee, revision, cycles, valideLe, precedentValide, verificati
         <summary>Ce que la révision ne tranche pas</summary>
         <ul style={{ margin: '8px 0 0', paddingLeft: 20, display: 'grid', gap: 6 }}>
           <li>La suffisance d’une preuve, le seuil de signification, l’explication d’un écart : votre jugement. L’application ne marque jamais un solde « justifié » d’elle-même, même quand sa preuve tombe juste au centime.</li>
-          <li>La révision n’empêche pas encore de valider l’exercice (question Q1 au cabinet).</li>
-          <li>Tout membre du cabinet affecté au dossier décide d’un solde et prépare un cycle ; seul le chef du cabinet revoit un cycle, et il peut revoir ce qu’il a préparé — la trace le dit (Q2, hypothèse en base).</li>
+          <li>La révision n’empêche pas encore de valider l’exercice : un cycle non conclu ne retient pas la validation.</li>
+          <li>Tout membre du cabinet affecté au dossier décide d’un solde et prépare un cycle ; seul le chef du cabinet revoit un cycle, et il peut revoir ce qu’il a préparé — la trace le dit.</li>
           <li>Le programme de chaque cycle est une proposition de l’application : le cocher, l’annoter, le compléter, et juger s’il suffit, c’est votre travail. Un travail non fait n’empêche pas de conclure.</li>
-          <li>La mission (Q5) n’est pas tranchée : la conclusion envisagée d’une attestation s’écrit dans la conclusion du cycle « Ensemble ». Le dossier de travail ne se fige pas encore (Q6, étape R9).</li>
-          <li>Un solde s’accepte sans pièce, sur un motif obligatoire (Q3, hypothèse en base).</li>
-          <li>Une pièce ou un document cité ne se supprime plus, sauf avec son dossier (Q8, hypothèse en base).</li>
-          <li>Seul un exercice terminé se révise (Q11, hypothèse en base).</li>
+          <li>La nature de la mission ne s’enregistre pas : la conclusion envisagée d’une attestation s’écrit dans la conclusion du cycle « Ensemble ». Le dossier de travail ne se fige pas encore.</li>
+          <li>Un solde s’accepte sans pièce, sur un motif obligatoire.</li>
+          <li>Une pièce ou un document cité ne se supprime plus, sauf avec son dossier.</li>
+          <li>Seul un exercice terminé se révise.</li>
           <li>Les points de la Vue d’ensemble rangés sous chaque cycle portent sur tout le dossier ; les préalables de la validation n’y sont pas encore — ils se lisent dans Clôture.</li>
         </ul>
       </details>

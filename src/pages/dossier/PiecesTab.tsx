@@ -1321,7 +1321,11 @@ export default function PiecesTab({
           <p className="muted" style={{ padding: 20 }}>Chargement…</p>
         ) : filtered.length === 0 ? (
           <div className="empty-state">
-            {recherche.trim() ? `Aucune pièce ne correspond à « ${recherche.trim()} ».` : 'Aucune pièce.'}
+            {recherche.trim()
+              ? `Aucune pièce ne correspond à « ${recherche.trim()} ».`
+              : doublonsSeulement || statutFilter !== 'toutes' || sousDossierFilter !== 'tous' || sansDateOnly
+                ? 'Aucune pièce dans ce filtre.'
+                : `Aucune pièce${anneeFilter !== 'toutes' ? ' pour cet exercice' : ''} : déposez des justificatifs avec « + Ajouter des documents ».`}
           </div>
         ) : (
           <div className="tableau-adaptable">

@@ -589,7 +589,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   if (d.annee < 2000 || d.annee > 2100) {
     bloque({
       id: 'exercice-hors-bornes', nb: null, cible: 'pieces', message: 'Exercice invalide.',
-      detail: `La base ne valide que les exercices de 2000 à 2100. Une pièce, un mouvement ou une écriture daté de ${d.annee} porte `
+      detail: `Un exercice ne se valide qu’entre 2000 et 2100. Une pièce, un mouvement ou une écriture daté de ${d.annee} porte `
         + 'sans doute une date mal lue : la corriger, et cet exercice ne se proposera plus.',
     })
   }
@@ -795,7 +795,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   }
   bloque({
     id: 'numerotation', nb: defauts.length - desequilibres.length - lignesEnDeux.length - inventaireMalNumerote.length, cible: 'ecritures',
-    message: "défaut(s) de numérotation que la base refuserait : un compte qui porte deux libellés, des numéros qui ne se suivent pas, ou une écriture à deux pièces ou à deux dates. Signaler ce cas : il ne devrait pas se produire.",
+    message: "défaut(s) de numérotation : un compte qui porte deux libellés, des numéros qui ne se suivent pas, ou une écriture à deux pièces ou à deux dates.",
   })
   // LES QUATRE CHAMPS, JUGÉS COMME LA BASE LES JUGE (lot FEC22c2 ; `refusDesChampsBnc`, lib/champsBncFiges.ts) : sur la demande
   // telle qu'elle part, le premier refus de `valider_exercice` — ses mots, dans son ordre, après ceux d'hier —, les factures
@@ -1418,7 +1418,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   if (echeancesManquantes.length > 0) {
     prealables.push({
       id: 'echeances-emprunt-non-rapprochees', nb: echeancesManquantes.length, cible: 'banque', bloquant: false,
-      message: "échéance(s) d'emprunt de l'exercice qu'aucun mouvement ne paie — leurs intérêts ne sont pas comptés. Une fois l'exercice validé, ils ne le seront plus.",
+      message: "échéance(s) d'emprunt de l'exercice qu'aucun mouvement ne paie — leurs intérêts ne sont pas comptés. Ils ne pourront plus l'être une fois l'exercice validé.",
     })
   }
   // UN CHÈQUE, UNE CARTE OU UN EFFET SANS MOUVEMENT AU 31 DÉCEMBRE (étape VF7c ; EC3-Q7) : un en-cours, écrit au 511, que la
@@ -1440,7 +1440,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     const montants = montantsDesMouvementsIgnores(ignores)
     prealables.push({
       id: 'mouvements-ignores', nb: ignores.length, cible: 'banque', bloquant: false,
-      message: "mouvement(s) ignoré(s) de l'exercice, absent(s) du FEC : un doublon le reste, un mouvement réel se remet à traiter et se classe. Une fois l'exercice validé, il ne le pourra plus.",
+      message: "mouvement(s) ignoré(s) de l'exercice, absent(s) du FEC : un doublon le reste, un mouvement réel se remet à traiter et se classe. Il ne pourra plus l'être une fois l'exercice validé.",
       detail: `${montants ? `${montants}. ` : ''}Dans Banque, filtre « Ignorés ».`,
     })
   }
@@ -1453,7 +1453,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     if (nonDeclarees.length > 0) {
       prealables.push({
         id: 'periodes-tva-non-declarees', nb: nonDeclarees.length, cible: 'tva', bloquant: false,
-        message: "période(s) de TVA de l'exercice sans déclaration enregistrée : leur TVA reste aux comptes 4457 et 4456, que rien ne soldera. Une fois l'exercice validé, une déclaration ne s'y enregistrera plus.",
+        message: "période(s) de TVA de l'exercice sans déclaration enregistrée : leur TVA reste aux comptes 4457 et 4456, que rien ne soldera. Une déclaration ne pourra plus s'y enregistrer une fois l'exercice validé.",
         detail: nonDeclarees.map((p) => p.libelle).join(', '),
       })
     }
@@ -1466,7 +1466,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     if (csg && csg.nbSansVentilation > 0) {
       prealables.push({
         id: 'csg-non-saisie', nb: csg.nbSansVentilation, cible: 'cotisations', bloquant: false,
-        message: "cotisation(s) de l'exercice dont la CSG-CRDS n'est pas saisie : leur part non déductible part en déduction, en ligne 25. Une fois l'exercice validé, elle ne se saisira plus.",
+        message: "cotisation(s) de l'exercice dont la CSG-CRDS n'est pas saisie : leur part non déductible part en déduction, en ligne 25. Elle ne pourra plus l'être une fois l'exercice validé.",
       })
     }
     // UN VÉHICULE DU REGISTRE AMORTI L'ANNÉE OÙ LE BARÈME EST RETENU : le barème couvre déjà son amortissement, et la

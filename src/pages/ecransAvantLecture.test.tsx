@@ -1572,7 +1572,7 @@ describe('les ventes facturées : ni 2035 ni geste avant leur retour', () => {
       for (const table of TABLES_DES_VENTES) expect(etat.demandes.has(table), `${table} se demande au montage`).toBe(true)
       expect(attendEncore(), 'l’écran attend les ventes facturées').toBe(true)
       const textes = document.body.textContent ?? ''
-      expect(textes).not.toMatch(/Remplir le formulaire officiel|Valider l’exercice|Report sur la déclaration|Rien à regrouper|Revue analytique/)
+      expect(textes).not.toMatch(/Remplir le formulaire officiel|Valider l’exercice|Report sur la déclaration|Aucune 2035 à préparer|Revue analytique/)
       expect(textes).not.toMatch(/CA3 — |Déclaration « néant »|Enregistrer comme déposée|Recalculée aujourd’hui|Aucune déclaration enregistrée/)
       expect(textes).not.toMatch(/Résultat intermédiaire|CAF annuelle estimée|Précharger depuis cette année|CA encaissé à date|CA projeté|Calculer CA \+ cotisations/)
       for (const el of gestesOfferts()) {

@@ -1125,8 +1125,8 @@ describe('BanqueTab — les relevés déjà classés dans Documents', () => {
 // l'opérateur), trois coches sous une pièce que la banque ne confirme pas, un choix dans la liste
 // déroulante qui rapproche dès qu'on y touche, une action qui part deux fois, et un panneau qui
 // retombe sur l'état d'avant l'action.
-// Par la ligne du RELEVÉ : le même libellé apparaît aussi dans les tableaux « Sans doute possible »
-// et « À trancher par l'opérateur », qui ne s'ouvrent pas. Cherchée HORS de l'`act` : dedans, React
+// Par la ligne du RELEVÉ : le même libellé apparaît aussi dans les tableaux « Rapprochements certains »
+// et « À trancher par vous », qui ne s'ouvrent pas. Cherchée HORS de l'`act` : dedans, React
 // retient les mises à jour du chargement jusqu'à la sortie, et la ligne n'apparaîtrait jamais.
 async function ouvrir(libelle = 'PRLV SEPA FOURNISSEUR') {
   const cellules = await screen.findAllByText(libelle)
@@ -4465,14 +4465,14 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
     monter(true)
     await ouvrir('PRLV ALPHA')
     expect(within(volet()).queryByRole('option', { name: /Alpha/ })).toBeNull()
-    expect(screen.queryByText(/Sans doute possible/)).toBeNull()
+    expect(screen.queryByText(/Rapprochements certains/)).toBeNull()
     // Le garde symétrique : la même pièce, que rien ne paie, est bien candidate — sans quoi ce test serait
     // satisfait par un écran qui ne propose jamais rien.
     cleanup()
     monter(false)
     await ouvrir('PRLV ALPHA')
     expect(within(volet()).getByRole('option', { name: /Alpha/ })).toBeTruthy()
-    expect(screen.getByText(/Sans doute possible \(1\)/)).toBeTruthy()
+    expect(screen.getByText(/Rapprochements certains \(1\)/)).toBeTruthy()
   })
 
   it('une lecture partielle des parts suspend les lots de rapprochement', async () => {
@@ -5706,7 +5706,7 @@ describe('BanqueTab — une pièce figée par un exercice validé', () => {
     expect(texte()).not.toMatch(/attend un rapprochement/)
     // Ni la liste, ni les lots : pas de suggestion sur la ligne, rien « à trancher », pas de « Tout rapprocher ».
     expect(ligneDuReleve('VIR REMBOURSEMENT FRAIS').textContent).not.toMatch(/suggestion/)
-    expect(screen.queryByText(/À trancher par l'opérateur/)).toBeNull()
+    expect(screen.queryByText(/À trancher par vous/)).toBeNull()
     expect(screen.queryByRole('button', { name: /Tout rapprocher automatiquement/ })).toBeNull()
   })
 
@@ -5721,7 +5721,7 @@ describe('BanqueTab — une pièce figée par un exercice validé', () => {
     expect(texte()).not.toMatch(/exercice validé/)
     expect(texte()).toMatch(/Une pièce du même montant attend un rapprochement/)
     expect(ligneDuReleve('VIR REMBOURSEMENT FRAIS').textContent).toMatch(/suggestion/)
-    expect(screen.getByText(/À trancher par l'opérateur/)).toBeTruthy()
+    expect(screen.getByText(/À trancher par vous/)).toBeTruthy()
     expect(screen.getByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ })).toBeTruthy()
   })
 

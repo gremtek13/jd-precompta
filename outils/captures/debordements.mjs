@@ -1939,7 +1939,7 @@ export const VISITES = [
       await fermerLesFenetres(page)
       const fermer = page.getByRole('button', { name: 'Fermer le panneau', exact: true })
       if (await fermer.count()) await fermer.first().click()
-      const aDesigner = page.getByText(/^\d+ pièce\(s\) de vente que le pont rattache à une facture émise, à désigner exemplaire de cette facture$/)
+      const aDesigner = page.getByText(/^\d+ pièce\(s\) de vente qui correspondent à une facture émise : à désigner comme l’exemplaire de cette facture$/)
       await aDesigner.waitFor({ timeout: 10000 })
       await page.getByText(/^1 pièce\(s\) déclarée\(s\) vente hors des factures dont le montant est celui d’une facture source/)
         .waitFor({ timeout: 10000 })
@@ -2563,7 +2563,7 @@ export const VISITES_CABINET_NEUF = [
     }
     await page.locator(AVIS_DU_MODULE('facture_electronique')).waitFor()
   }),
-  ongletNeuf('pieces', async (page) => { await page.getByText('Aucune pièce.').waitFor() }),
+  ongletNeuf('pieces', async (page) => { await page.getByText(/^Aucune pièce( pour cet exercice)? : déposez des justificatifs/).waitFor() }),
   ongletNeuf('banque', async (page) => { await page.locator(AVIS_DU_MODULE('connexion_bancaire')).waitFor() }),
   ongletNeuf('ecritures', async (page) => { await page.locator(AVIS_DU_MODULE('tenue')).waitFor() }),
   ongletNeuf('tva', async (page) => { await page.getByRole('heading', { name: 'Statut de TVA' }).waitFor() }),
