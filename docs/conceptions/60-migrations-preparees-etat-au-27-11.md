@@ -292,7 +292,7 @@ seule sur 264 (sa garde exige le corps que 262 a posé, `a7ebd230…`) : son ess
 | 23 | CATDOS2 | `20261202140000_citations_entre_dossiers` (après 22) |
 | 25 | EDGE | `20261202150000_lectures_directes_et_receptions_reservees` |
 | 24 | FACT3 | `20261202160000_signe_et_chronologie_a_la_validation` |
-| 26 | NEUF1 | `20261202170000_logos_des_cabinets_sans_listage` (à coller ; avant 20) |
+| 26 | NEUF1 | `logos_des_cabinets_sans_listage` — EN PRODUCTION depuis le 03/12/2026 (283, collée) |
 
 **Le 03/12/2026**, sur l'accord du cabinet, 21, 24, 22, 23 et 25 sont en production par l'outil (278 à 282 : `20261203072427`,
 `20261203072507`, `20261203072733`, `20261203072917`, `20261203073025`), rangées dans `supabase/schema/` et sorties du tableau ; l'ordre de la

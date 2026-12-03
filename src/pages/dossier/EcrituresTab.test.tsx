@@ -610,13 +610,15 @@ describe('EcrituresTab — l’écriture d’acquisition d’un bien', () => {
     poser({
       pieces: [facture()], immobilisations: [BIEN], natures_immobilisation: [NATURE],
       ecritures_brouillon: [ecriture({ id: 'e1', montant: 100 }), ecriture({ id: 'e2', compte: '445660', montant: 20 })],
+      // Payée (GEN-Q3 : sans paiement, « Régénérer » retirerait l'écriture sans rien réécrire).
+      lignes_bancaires: [paiement()],
     })
     monter(true)
     await screen.findByText('Écritures à régénérer')
     // Le bien a une nature : l'écriture n'est pas « sans objet », elle est à réécrire.
     expect(screen.queryByText('Écritures que la pièce ne justifie plus')).toBeNull()
     await act(async () => { screen.getByRole('button', { name: 'Régénérer' }).click() })
-    expect(faux.insertions.at(-1)!.lignes.map((l) => [l.compte, l.montant])).toEqual([['218300', 100], ['445620', 20]])
+    expect(faux.insertions.at(-1)!.lignes.filter((l) => l.compte !== '512000').map((l) => [l.compte, l.montant])).toEqual([['218300', 100], ['445620', 20]])
   })
 
   it('se tait sur une acquisition déjà écrite comme la génération l’écrit', async () => {
@@ -1437,11 +1439,13 @@ describe('EcrituresTab — le statut TVA du dossier décide de la ventilation', 
         ecriture({ id: 'e1', montant: 100 }),
         ecriture({ id: 'e2', compte: '445660', montant: 20 }),
       ],
+      // Payée (GEN-Q3 : sans paiement, « Régénérer » retirerait l'écriture sans rien réécrire).
+      lignes_bancaires: [paiement()],
     })
     monter(false)
     await screen.findByText('Écritures à régénérer')
     await act(async () => { screen.getByRole('button', { name: 'Régénérer' }).click() })
-    expect(faux.insertions.at(-1)!.lignes.map((l) => [l.compte, l.montant])).toEqual([['606100', 120]])
+    expect(faux.insertions.at(-1)!.lignes.filter((l) => l.compte !== '512000').map((l) => [l.compte, l.montant])).toEqual([['606100', 120]])
   })
 
   it('sur un dossier exonéré, la charge TTC sur une seule ligne n’est pas « à régénérer »', async () => {
@@ -2292,8 +2296,18 @@ describe('EcrituresTab — la régénération', () => {
     expect(faux.insertions).toEqual([])
   })
 
-  it('régénère sur une lecture complète — le garde symétrique', async () => {
+  it('GEN-Q3 : « Régénérer » retire l’écriture d’une pièce que plus aucun paiement ne règle, sans rien réécrire, et sa ligne l’a dit', async () => {
     poser({ pieces: [piece({ montant_ttc: 150 })], ecritures_brouillon: [ecriture()] })
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Régénérer/ })
+    expect(screen.getByText(/Plus aucun paiement ne la règle : « Régénérer » retire son écriture/)).toBeTruthy()
+    await act(async () => { bouton.click() })
+    expect(faux.suppressions).toHaveLength(1)
+    expect(faux.insertions).toEqual([])
+  })
+
+  it('régénère sur une lecture complète — le garde symétrique', async () => {
+    poser({ pieces: [piece({ montant_ttc: 150 })], ecritures_brouillon: [ecriture()], lignes_bancaires: [paiement({ montant: -150 })] })
     monter()
 
     const bouton7 = await screen.findByRole('button', { name: /Régénérer/ })
@@ -2303,7 +2317,7 @@ describe('EcrituresTab — la régénération', () => {
   })
 
   it("deux clics rapprochés ne régénèrent qu'une fois", async () => {
-    poser({ pieces: [piece({ montant_ttc: 150 })], ecritures_brouillon: [ecriture()] })
+    poser({ pieces: [piece({ montant_ttc: 150 })], ecritures_brouillon: [ecriture()], lignes_bancaires: [paiement({ montant: -150 })] })
     monter()
 
     const bouton = await screen.findByRole('button', { name: /Régénérer/ })

@@ -52,14 +52,13 @@ describe('le tableau du banc des migrations préparées', () => {
     }
   })
 
-  it('range e7a parmi les refusées, sous des mots que sa garde dit, et celle du 02/12/2026 qui reste parmi celles à répéter', () => {
+  it('range e7a parmi les refusées, sous des mots que sa garde dit, et plus aucune du 02/12/2026, toutes en production', () => {
     const e7a = tableau.preparees.find((p) => p.fichier === '20261107120000_facture_internationale.sql')
     expect(e7a?.statut).toBe('refusee')
     expect(e7a?.refus_attendu && lire(`supabase/preparees/${e7a.fichier}`).replace(/''/g, "'")).toContain(e7a?.refus_attendu)
-    // Les cinq autres du 02/12/2026 sont en production depuis le 03/12/2026 (278 à 282) et ont quitté le tableau.
-    for (const nom of ['logos_des_cabinets_sans_listage']) {
-      const p = tableau.preparees.find((x) => x.fichier.endsWith(`_${nom}.sql`))
-      expect(p?.statut, nom).toBe('a_repeter')
+    // Les six du 02/12/2026 sont en production depuis le 03/12/2026 (278 à 283) et ont quitté le tableau.
+    for (const nom of ['montants_et_taux_a_la_validation', 'logos_des_cabinets_sans_listage']) {
+      expect(tableau.preparees.some((x) => x.fichier.endsWith(`_${nom}.sql`)), nom).toBe(false)
     }
     for (const p of tableau.preparees) {
       expect(['a_repeter', 'refusee']).toContain(p.statut)

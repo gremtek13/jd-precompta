@@ -59,6 +59,7 @@ const faux = vi.hoisted(() => ({
   // Les suppressions d'écritures, avec leurs filtres : c'est ce qui dit QUELLES lignes l'annulation
   // d'un rapprochement retire.
   suppressionsEcritures: [] as string[][],
+  faceALExploitant: 1 as number | null,
   // L'insertion d'une écriture refusée par la base : c'est ce qui fait dire à l'écran que l'écriture
   // de la banque n'a pas pu être créée.
   erreurInsertionEcritures: null as string | null,
@@ -170,6 +171,7 @@ vi.mock('../../lib/depot', () => ({
 
 vi.mock('../../lib/supabase', async () => {
   const { filtrer, predicatEq, predicatIn, predicatIs, predicatNot, predicatOr } = await import('../../test/filtresPostgrest')
+  const compteDeLExploitant = (await import('../../lib/planComptable')).PLAN_PAR_DEFAUT.exploitant
   function chaine(table: string) {
     let operation = 'select'
     let idFiltre: unknown = null
@@ -339,6 +341,11 @@ vi.mock('../../lib/supabase', async () => {
         if (table === 'ecritures_brouillon' && operation === 'select' && surDesComptes) {
           const lues = filtrer(faux.brouillon, predicats)
           return Promise.resolve({ data: lues, error: null, count: lues.length }).then(suite)
+        }
+        // GEN-Q3 : le compte des lignes d'une pièce FACE À L'EXPLOITANT, que `rendreAuxDatesDeFacture` lit avant de redater ou de
+        // retirer — `faux.faceALExploitant` (1 par défaut : la note de frais, qui garde son écriture, rendue à sa date).
+        if (table === 'ecritures_brouillon' && operation === 'select' && filtres.includes(`compte=${compteDeLExploitant}`)) {
+          return Promise.resolve({ data: null, error: null, count: faux.faceALExploitant }).then(suite)
         }
         if (table === 'ecritures_brouillon') {
           if (operation === 'delete') faux.suppressionsEcritures.push([...filtres])
@@ -567,6 +574,7 @@ function reinitialiser() {
   faux.ecritures = []
   faux.updatesEcritures = []
   faux.suppressionsEcritures = []
+  faux.faceALExploitant = 1
   faux.erreurInsertionEcritures = null
   faux.categories = []
   faux.rpcs = []
@@ -1416,6 +1424,22 @@ describe('BanqueTab — l’écriture suit le paiement', () => {
     await waitFor(() => expect(within(volet()).getByText('Non rapproché')).toBeTruthy())
 
     expect(faux.updatesEcritures).toEqual([{ valeur: { date: '2025-06-01' }, filtres: ['piece_id=piece-1'] }])
+  })
+
+  // GEN-Q3 (A) : la pièce que plus aucun paiement ne règle, sans ligne face à l'exploitant, perd son écriture — rien n'est redaté.
+  it('GEN-Q3 : annuler le rapprochement retire l’écriture d’une pièce que plus aucun paiement ne règle, et la fiche l’a dit avant le clic', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.faceALExploitant = 0
+    faux.lignes = [ligneDeTest({ statut: 'rapprochee', piece_id: 'piece-1' })]
+    rendre()
+    await act(async () => { (await screen.findByRole('button', { name: 'Rapprochés' })).click() })
+    await ouvrir()
+    expect(within(volet()).getByText(/retire aussi l’écriture de cette pièce si aucun autre paiement ne la\s+règle/)).toBeTruthy()
+    await act(async () => { within(volet()).getByRole('button', { name: 'Annuler le rapprochement' }).click() })
+    await waitFor(() => expect(within(volet()).getByText('Non rapproché')).toBeTruthy())
+    expect(faux.updatesEcritures).toEqual([])
+    expect(faux.suppressionsEcritures).toContainEqual(['piece_id=piece-1'])
   })
 
   // AUDIT DU 28/11/2026 : la remise « à traiter » retient le mouvement tel que lu — son statut et sa pièce. Rapproché d'une
