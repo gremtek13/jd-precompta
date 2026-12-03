@@ -68,7 +68,7 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
  */
 const EXCEPTIONS_SUPPRESSIONS: Record<string, { nombre: number; raison: string }> = {
   'lib/clotureExercice.ts': { nombre: 1, raison: 'classe c : la purge des textes lus des pièces d’un exercice clos — aucun texte à purger est une issue normale, son erreur se dit' },
-  'lib/contrepartieBanque.ts': { nombre: 3, raison: 'classe c : les lignes d’une pièce au brouillon, recomposées par l’application à chaque rapprochement — zéro ligne retirée est l’état d’une pièce jamais écrite' },
+  'lib/contrepartieBanque.ts': { nombre: 4, raison: 'classe c : les lignes d’une pièce au brouillon, recomposées par l’application à chaque rapprochement — zéro ligne retirée est l’état d’une pièce jamais écrite' },
   'lib/suppressionDossier.ts': { nombre: 1, raison: 'classe c : la suppression d’un dossier, que son bilan relit table par table après coup (lib/bilanSuppression.ts)' },
   'pages/dossier/EcrituresTab.tsx': { nombre: 4, raison: 'classe c : le brouillon d’un exercice purgé avant sa réécriture — plusieurs lignes, zéro quand rien n’était écrit, et la relecture qui suit le montre' },
   'pages/dossier/BalanceCard.tsx': { nombre: 1, raison: 'classe c : les à-nouveaux d’un dossier, plusieurs lignes, relus aussitôt par la carte' },

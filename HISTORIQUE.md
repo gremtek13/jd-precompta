@@ -57579,3 +57579,14 @@ mouvement le dit avant « Annuler le rapprochement ». Essayé puis retiré : di
 encore une écriture d'avant DEMO2-Q4 — une trentaine de jeux d'essai bâtis sur l'ancien monde tombaient ; ces pièces restent
 « en attente de rapprochement », et la validation les retient déjà (`pieces-en-attente-de-paiement`).
 
+## 03/12/2026 — NEUF-Q1 EN PRODUCTION (283)
+
+`logos_des_cabinets_sans_listage`, collée par le cabinet dans l'éditeur SQL avec sa ligne d'historique (version
+`20261203090000`) : le texte enregistré est le fichier, à son saut de ligne final près, que le contrôle de dérive ramène
+(empreinte `3a8d88c0…`). Dérive : 283 fichiers, 283 migrations, empreinte globale `a6906c25fc61a619b50eac86f380414c` des deux
+côtés. Inventaire : 3 705 objets, `725b347dfd4aa6757acb1cae31805ff8` des deux côtés (une policy part, une vient). Socle
+inchangé (85 instructions, `5e5d02c4…`). En production, sans session, le seau ne rend plus aucune ligne ; les trois policies du
+seau sont `cabinet_logos_ecriture_chef`, `cabinet_logos_lecture_du_cabinet`, `cabinet_logos_suppression_chef`. Le bloc LG et
+S1bis de `rls.sql`, joués sans faute sur la copie de réplique à 283 avant le collage, n'ont pas été rejoués en production.
+Le fichier quitte `supabase/preparees` et le tableau du banc (seize lignes) ; son retour reste dans `preparees/retour`.
+
