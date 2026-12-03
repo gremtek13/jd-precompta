@@ -1,4 +1,4 @@
--- RETOUR DE `premiere_annee_tenue` (NEUF3-Q3 (A), supabase/preparees/20261203120000_premiere_annee_tenue.sql).
+-- RETOUR DE `premiere_annee_tenue` (NEUF3-Q3 (A), supabase/schema/20261203134249_premiere_annee_tenue.sql).
 -- À COLLER par le cabinet dans l'éditeur SQL de Supabase, dans une transaction : il retire une colonne et sa contrainte, ce que
 -- l'outil d'application retient. CE QU'IL DÉTRUIT : la colonne `dossiers.premiere_annee_tenue`, et avec elle l'année que le cabinet a dite
 -- pour chaque dossier — une décision de sa part qu'aucune relecture ne rendrait (rien ne la déduit des pièces ni du relevé). C'est

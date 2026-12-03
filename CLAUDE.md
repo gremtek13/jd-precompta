@@ -556,8 +556,10 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   `lectures_directes_et_receptions_reservees` (EDGE-Q1 et Q2 : deux journaux que `extract-piece` et `receive-email` écrivent seules sous la clé du
   service, sans policy ni droit d'API, hors sauvegarde ; les deux constantes et leurs jumeaux levés, `lib/lecturesDirectesEtReceptions.ts`)
   → « CINQ MIGRATIONS EN PRODUCTION (278 À 282) », « 02/12/2026 — EDGE-Q1, EDGE-Q2 ET PATIENT-Q2 ».
-- **La première année tenue d'un dossier** (NEUF3-Q3 (A), 03/12/2026) : `premiere_annee_tenue` préparée, PAS appliquée (ligne 21 du banc ; retour : un `drop column` que le cabinet colle) ;
-  `PREMIERE_ANNEE_TENUE_PREVUE` baissé ; levé, la Vue d'ensemble et le tableau de bord ne réclament plus l'exercice d'avant l'année dite, le client garde la règle d'hier (NEUF3Q3-Q1) → « NEUF3-Q3 (A) : LA PREMIÈRE ANNÉE TENUE D'UN DOSSIER (PRÉPARÉE, PAS APPLIQUÉE) ».
+- **La première année tenue d'un dossier** (NEUF3-Q3 (A)) : `dossiers.premiere_annee_tenue`, en production depuis le 03/12/2026 (284, par l'outil,
+  NEUF3Q3-migration (A)), `PREMIERE_ANNEE_TENUE_PREVUE` levé : nulle, tout se réclame comme hier ; dite (carte de l'onglet Informations, posée à la création),
+  l'exercice d'avant elle ne se réclame plus à la Vue d'ensemble, au tableau de bord, ni à l'accueil du client et « Mes pièces » (NEUF3Q3-Q1 (A)) ; retour : baisser
+  le drapeau, puis un `drop column` que le cabinet colle → « NEUF3-Q3 (A) : LA PREMIÈRE ANNÉE TENUE D'UN DOSSIER (PRÉPARÉE, PAS APPLIQUÉE) », « NEUF3-Q3 EN PRODUCTION (284) ».
 - **Préparées le 29/11/2026** : `version_tenue_par_la_base` (VERS-Q1 (A) : `updated_at` tenue par la base sur cinq tables,
   `lib/versionTenueParLaBase.ts`), en production depuis le 30/11/2026 (271, par l'outil), `VERSION_TENUE_PAR_LA_BASE_PREVUE` levé : retenue par
   la fiche d'une pièce, Financement, Banque et le formulaire des informations du dossier (une mise à jour, une insertion sans ligne lue,
