@@ -115,7 +115,7 @@ describe('ClientHome — le solde du compte', () => {
   it('sans « Banque » sur la société affichée : aucune carte, et rien n’est lu pour elle', async () => {
     poser({ droitBanque: false })
     monter()
-    await screen.findByText("Ce qu'il reste à envoyer")
+    await screen.findByText('Ce qu’il reste à envoyer')
     expect(carte()).toBeNull()
     expect(faux.rpcs).not.toContain('droits_sur_le_dossier')
     expect(faux.demandees).not.toContain('controles_releves_bancaires')

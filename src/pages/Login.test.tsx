@@ -46,12 +46,12 @@ function retenue() {
 // Recopié de la consigne, pas du module : un message qui change doit faire échouer ce test.
 const NEUTRE =
   "Si un compte existe pour cette adresse, un e-mail vient d'y partir avec un lien pour choisir un nouveau mot de passe. " +
-  "Le lien ne sert qu'une fois. Pense à regarder dans les courriers indésirables."
+  "Le lien ne sert qu'une fois. Penser à regarder aussi dans les courriers indésirables."
 const ADRESSE = 'client@exemple-fictif.fr'
 
 function ouvrirLaDemande(adresse = ADRESSE) {
   render(<Login />)
-  fireEvent.change(screen.getByLabelText('Email'), { target: { value: adresse } })
+  fireEvent.change(screen.getByLabelText('Adresse e-mail'), { target: { value: adresse } })
   fireEvent.click(screen.getByRole('button', { name: 'Mot de passe oublié ?' }))
 }
 
@@ -71,7 +71,7 @@ beforeEach(() => {
 describe('Login — « Mot de passe oublié ? »', () => {
   it('garde l’adresse saisie, demande le lien avec l’adresse de retour explicite, et répond le message neutre', async () => {
     ouvrirLaDemande()
-    expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe(ADRESSE)
+    expect(screen.getByLabelText<HTMLInputElement>('Adresse e-mail').value).toBe(ADRESSE)
     await act(async () => { fireEvent.submit(formulaire()) })
     expect(faux.demandes).toEqual([[ADRESSE, { redirectTo: 'https://compta.jdarnis.fr/' }]])
     expect(screen.getByRole('status').textContent).toBe(NEUTRE)
@@ -114,7 +114,7 @@ describe('Login — « Mot de passe oublié ? »', () => {
     faux.resultat = { data: null, error: new AuthApiError('For security purposes, you can only request this after 42 seconds.', 429, 'over_email_send_rate_limit') }
     ouvrirLaDemande()
     await act(async () => { fireEvent.submit(formulaire()) })
-    expect(screen.getByRole('alert').textContent).toBe('Trop de demandes en peu de temps : attends quelques minutes avant de redemander un lien.')
+    expect(screen.getByRole('alert').textContent).toBe('Trop de demandes en peu de temps : patienter quelques minutes avant de redemander un lien.')
     expect(screen.queryByRole('status')).toBeNull()
   })
 
@@ -137,7 +137,7 @@ describe('Login — « Mot de passe oublié ? »', () => {
   it('une adresse vide ne part pas', () => {
     ouvrirLaDemande('   ')
     fireEvent.submit(formulaire())
-    expect(screen.getByRole('alert').textContent).toBe("Indique l'adresse e-mail du compte.")
+    expect(screen.getByRole('alert').textContent).toBe("Saisir l'adresse e-mail du compte.")
     expect(faux.demandes).toEqual([])
   })
 
@@ -155,9 +155,9 @@ describe('Login — un lien refusé', () => {
   it('se dit en tête, ouvre la demande d’un nouveau lien, et s’efface une fois le lien redemandé', async () => {
     render(<Login avis="Ce lien ne peut plus servir : il a expiré, ou il a déjà été utilisé." />)
     expect(screen.getByRole('alert').textContent)
-      .toBe('Ce lien ne peut plus servir : il a expiré, ou il a déjà été utilisé. Demande un nouveau lien ci-dessous.')
+      .toBe('Ce lien ne peut plus servir : il a expiré, ou il a déjà été utilisé. Demander un nouveau lien ci-dessous.')
     expect(screen.getByRole('button', { name: 'Recevoir un lien' })).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: ADRESSE } })
+    fireEvent.change(screen.getByLabelText('Adresse e-mail'), { target: { value: ADRESSE } })
     await act(async () => { fireEvent.submit(formulaire()) })
     expect(faux.demandes).toHaveLength(1)
     expect(screen.queryByRole('alert')).toBeNull()
@@ -178,7 +178,7 @@ describe('Login — la connexion', () => {
   const seConnecter = () => screen.getByRole('button', { name: /Se connecter|Connexion…/ }).closest('form')!
   function remplir() {
     render(<Login />)
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: ADRESSE } })
+    fireEvent.change(screen.getByLabelText('Adresse e-mail'), { target: { value: ADRESSE } })
     fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'mot-de-passe-fictif' } })
   }
 
@@ -186,14 +186,14 @@ describe('Login — la connexion', () => {
     faux.connexion = { data: { user: null, session: null }, error: new AuthApiError('Invalid login credentials', 400, 'invalid_credentials') }
     remplir()
     await act(async () => { fireEvent.submit(seConnecter()) })
-    expect(screen.getByText('Email ou mot de passe incorrect.')).toBeTruthy()
+    expect(screen.getByText('Adresse e-mail ou mot de passe incorrect.')).toBeTruthy()
   })
 
   it('le service sans réponse : dit, jamais « incorrect »', async () => {
     faux.connexion = { data: { user: null, session: null }, error: new AuthRetryableFetchError('Failed to fetch', 0) }
     remplir()
     await act(async () => { fireEvent.submit(seConnecter()) })
-    expect(screen.queryByText('Email ou mot de passe incorrect.')).toBeNull()
+    expect(screen.queryByText('Adresse e-mail ou mot de passe incorrect.')).toBeNull()
     expect(screen.getByText(/n'a pas répondu/)).toBeTruthy()
   })
 
@@ -201,7 +201,7 @@ describe('Login — la connexion', () => {
     faux.connexion = { data: { user: null, session: null }, error: new AuthApiError('Request rate limit reached', 429, 'over_request_rate_limit') }
     remplir()
     await act(async () => { fireEvent.submit(seConnecter()) })
-    expect(screen.queryByText('Email ou mot de passe incorrect.')).toBeNull()
+    expect(screen.queryByText('Adresse e-mail ou mot de passe incorrect.')).toBeNull()
     expect(screen.getByText(/Trop de tentatives/)).toBeTruthy()
   })
 

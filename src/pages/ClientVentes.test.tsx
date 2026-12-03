@@ -197,7 +197,7 @@ describe('ClientVentes — une lecture ratée n’offre aucun geste', () => {
   it('la case « Ventes » retirée depuis la connexion : la base a raison, l’écran le dit et n’offre rien', async () => {
     faux.droits = { cabinet: false, membre: true, ventes: false, banque: true }
     monter()
-    await screen.findByText(/Ton accès ne porte plus « Ventes » sur cette société/)
+    await screen.findByText(/Ton cabinet n’a pas ouvert « Mes ventes » dans ton espace/)
     expect(screen.queryByText(/Onglet Factures/)).toBeNull()
     expect(screen.queryAllByRole('button')).toEqual([])
   })

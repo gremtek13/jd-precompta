@@ -89,7 +89,7 @@ afterEach(() => { vi.useRealTimers() })
 async function monter() {
   const rendu = render(<MemoryRouter><ClientHome /></MemoryRouter>)
   // L'accueil lu : les chiffres ont remplacé les squelettes.
-  await screen.findByText('Ce qu\'il reste à envoyer')
+  await screen.findByText('Ce qu’il reste à envoyer')
   return rendu
 }
 

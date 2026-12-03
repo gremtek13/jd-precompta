@@ -278,9 +278,9 @@ export default function ClientSimulation() {
 
       <div className="brouillon-banner">
         <strong>Estimation indicative</strong> — une projection pour anticiper, pas un calcul officiel de
-        régularisation URSSAF ni un substitut à l'avis de l'expert-comptable. Limitée aux charges
+        régularisation URSSAF ni un substitut à l'avis de ton cabinet. Limitée aux charges
         sociales : pour l'impôt sur le revenu, le simulateur des impôts reste plus fiable (il connaît le
-        foyer fiscal entier, que ce dossier ne voit jamais).
+        foyer fiscal entier, que ton cabinet ne voit pas ici).
       </div>
 
       <div className="card" style={{ marginBottom: 20 }}>

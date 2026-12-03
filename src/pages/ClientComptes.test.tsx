@@ -74,7 +74,7 @@ describe('« Mes comptes »', () => {
     unmount()
     faux.reponse = Promise.resolve({ dossierId: 'd1', etat: 'sans_comptes' })
     const second = render(<ClientComptes />)
-    expect(await screen.findByText(/ne porte plus « Comptes »/)).toBeTruthy()
+    expect(await screen.findByText(/n’a pas ouvert « Mes comptes »/)).toBeTruthy()
     second.unmount()
     faux.reponse = Promise.resolve({ dossierId: 'd1', etat: 'echec', motif: 'refus' })
     const troisieme = render(<ClientComptes />)

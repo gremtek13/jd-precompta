@@ -62,7 +62,7 @@ describe('les appels du second facteur', () => {
     })
     // Une réponse sans sa liste n'est pas une liste vide : c'est une lecture ratée, dite.
     faux.reponses.listFactors = { data: { totp: [] }, error: null }
-    expect(await lireLaSecurite('tu')).toEqual({ ok: false, message: 'La sécurité du compte n’a pas pu être lue : raison inconnue' })
+    expect(await lireLaSecurite('tu')).toEqual({ ok: false, message: 'La sécurité du compte n’a pas pu être lue : erreur inattendue. Réessaie ; si cela dure, préviens ton cabinet.' })
     faux.levees.getAuthenticatorAssuranceLevel = { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' }
     faux.reponses.listFactors = { data: { all: [] }, error: null }
     expect(await lireLaSecurite('tu')).toMatchObject({ ok: false, message: expect.stringMatching(/^Le service de connexion n’a pas répondu/) })

@@ -164,7 +164,7 @@ describe('avant la lecture, et la case relue à la base', () => {
   it('sans la case « Caisse » à la base, ne montre ni n’offre rien', async () => {
     faux.droits = { cabinet: false, membre: true, ventes: false, banque: false, caisse: false }
     render(<MemoryRouter><ClientCaisse /></MemoryRouter>)
-    await screen.findByText(/Ton accès ne porte plus « Caisse »/)
+    await screen.findByText(/Ton cabinet n’a pas ouvert « Ma caisse »/)
     expect(screen.queryByRole('table')).toBeNull()
     sansBouton('Enregistrer')
   })
@@ -440,7 +440,7 @@ describe('la saisie d’un mois (C12A-Q1)', () => {
     await act(async () => { fireEvent.click(enregistrerLeMois()); fireEvent.click(enregistrerLeMois()) })
     expect(confirmer).toHaveBeenCalledTimes(1)
     expect(confirmer.mock.calls[0][0]).toMatch(new RegExp('^Enregistrer 3 opérations d’un coup \\? Elles font entrer 142,50\\s€ dans ta caisse '
-      + 'et en sortir 60,00\\s€ ; ta caisse du 22/10/2026 passera à 132,50\\s€\\. Tout part ensemble, ou rien\\. Ton cabinet les voit aussitôt\\.$'))
+      + 'et en sortir 60,00\\s€ ; ta caisse du 22/10/2026 passera à 132,50\\s€\\. Tout part ensemble, ou rien\\. Ton cabinet les retrouve dans ta caisse\\.$'))
     expect(faux.ecritures).toEqual([{
       nom: 'enregistrer_operations_de_caisse',
       args: {

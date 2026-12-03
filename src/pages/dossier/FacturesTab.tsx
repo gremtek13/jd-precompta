@@ -499,8 +499,11 @@ export default function FacturesTab(props: Props) {
             motif={lectureIncomplete}
             technique={espace === 'cabinet'}
             consequence={
-              'La suite des numéros est LÉGALE : une liste tronquée fait croire à un trou là où il n’y en ' +
-              'a pas. Recharge la page avant d’en conclure quoi que ce soit.'
+              espace === 'client'
+                ? 'Une facture peut manquer dans la liste et faire croire à un trou dans tes numéros. Recharge la page avant d’en '
+                  + 'conclure quoi que ce soit.'
+                : 'La suite des numéros est légale : une liste incomplète fait croire à un trou là où il n’y en a pas. Recharge '
+                  + 'la page avant d’en conclure quoi que ce soit.'
             }
           />
           {ACOMPTES_PREVUS && (
@@ -510,8 +513,11 @@ export default function FacturesTab(props: Props) {
               motif={acomptesCourants?.etat === 'illisible' ? acomptesCourants.motif : null}
               technique={espace === 'cabinet'}
               consequence={
-                'Aucune facture ne dit donc si elle est une facture d’acompte ou une facture finale, et ni un brouillon ni un avoir '
-                + 'ne s’offre : la base refuserait ce que l’écran ne saurait pas dire avant. Recharge la page.'
+                espace === 'client'
+                  ? 'Aucune facture ne dit donc si elle est une facture d’acompte ou une facture finale, et ni un brouillon ni un '
+                    + 'avoir ne t’est proposé : il pourrait être refusé sans que tu saches pourquoi. Recharge la page.'
+                  : 'Aucune facture ne dit donc si elle est une facture d’acompte ou une facture finale, et ni un brouillon ni un '
+                    + 'avoir ne s’offre : la base refuserait ce que l’écran ne saurait pas dire avant. Recharge la page.'
               }
             />
           )}
@@ -966,7 +972,9 @@ export default function FacturesTab(props: Props) {
             factureId={relanceDe.id}
             destinataireInitial={relanceDe.tiers_email}
             titre={`Relancer la facture ${relanceDe.numero ?? ''}`}
-            description="L’e-mail rappelle la facture — son numéro, son montant TTC et son échéance — et part sur ce clic ; il compte dans le journal des e-mails du dossier."
+            description={espace === 'client'
+              ? 'L’e-mail rappelle la facture — son numéro, son montant TTC et son échéance. L’e-mail part dès que tu confirmes.'
+              : 'L’e-mail rappelle la facture — son numéro, son montant TTC et son échéance — et part sur ce clic ; il compte dans le journal des e-mails du dossier.'}
             avant={<PenalitesDeRetard jours={retard.jours} relanceeLe={relanceeLe(relanceDe.id)} penalites={penalites} texteFige={relanceDe.penalites ?? null} />}
             onClose={() => setRelanceDe(null)}
             onSent={load}

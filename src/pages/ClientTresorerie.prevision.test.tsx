@@ -132,7 +132,7 @@ describe('« Ma trésorerie » et la prévision de ton cabinet', () => {
     expect(within(carte()).getByRole('heading', { level: 2 }).textContent).toContain('prévision')
     expect(texte).toContain(PREVISION_PAS_UN_ENGAGEMENT)
     expect(texte).toContain('Publiée par ton cabinet le 10 novembre 2026.')
-    expect(texte).toContain('au 20 octobre 2026, date de sa dernière écriture de banque')
+    expect(texte).toContain('au 20 octobre 2026, date du dernier mouvement compté de ton relevé')
     expect(texte).toContain('Tes recettes en espèces entrent dans ce rythme.')
     // Le raccord (C8Q2-Q3) : du lendemain de la dernière écriture à la fin du mois, au prorata des jours — plus rien
     // n'est « pas compté » dans la prévision.

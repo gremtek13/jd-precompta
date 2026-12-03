@@ -404,7 +404,7 @@ export function confirmationDuMois(r: ResumeDuMois): string {
   const operations = `${r.nombre} opération${r.nombre > 1 ? 's' : ''}`
   return `Enregistrer ${operations} d’un coup ? Elle${r.nombre > 1 ? 's font' : ' fait'} entrer ${euros(r.entree)} dans ta caisse `
     + `et en sortir ${euros(r.sortie)} ; ta caisse du ${jourDit(r.dernierJour)} passera à ${euros(r.soldeApres)}. Tout part `
-    + `ensemble, ou rien. Ton cabinet ${r.nombre > 1 ? 'les' : 'la'} voit aussitôt.`
+    + `ensemble, ou rien. Ton cabinet ${r.nombre > 1 ? 'les' : 'la'} retrouve dans ta caisse.`
 }
 
 /** Le refus de la base pour le retrait de cette opération, aux mots du client ; ou rien. */
@@ -424,7 +424,7 @@ export function nomPourLeClient(o: Pick<OperationCaisse, 'genre' | 'date' | 'mon
 export function confirmationDeLaSaisie(saisie: SaisieDeCaisse, soldeApres: number): string {
   const op = { genre: saisie.genre as OperationCaisse['genre'], date: saisie.date ?? '', montant: saisie.montant ?? 0 }
   return `Enregistrer ${nomPourLeClient(op, 'un')} ? Ta caisse du ${jourDit(op.date)} passera à ${euros(soldeApres)}. `
-    + 'Ton cabinet la voit aussitôt.'
+    + 'Ton cabinet la retrouve dans ta caisse.'
 }
 
 /** La confirmation d'une correction : l'ancienne saisie, retirée, et la nouvelle, à sa place. */
@@ -520,7 +520,7 @@ export function devenirDeLaRetiree(o: OperationDuClient, operations: readonly Op
 // le tableau des jours — sans aucun geste —, et dit, sous le solde, ce qu'il ne peut plus affirmer : les lignes affichées peuvent
 // ne pas l'expliquer.
 export const SOLDE_NON_EXPLIQUE =
-  'Ce solde est celui que la base a compté : les lignes du mois affichées ci-dessous peuvent ne pas l’expliquer.'
+  'Ce solde est le solde calculé par l’application : les lignes du mois affichées ci-dessous peuvent ne pas l’expliquer.'
 
 // LE RAPPEL FIXE de la conception (§ 7) : le brouillard reste chez le praticien, et aucun nom n'entre ici.
 export const RAPPEL_DU_BROUILLARD = 'Garde ton brouillard : le détail, recette par recette, reste chez toi. Aucun nom ici.'

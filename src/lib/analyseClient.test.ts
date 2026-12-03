@@ -191,7 +191,7 @@ describe('les états de synthèse', () => {
     const csv = A.csvDeLEtat('client', 2026, { ...clients, lignes: [...clients.lignes, { cle: 'x', libelle: 'Dupont; "fils"', detail: null, documents: 1, centimes: -1234 }] })
     expect(csv.startsWith('﻿')).toBe(true)
     expect(csv.slice(1).split('\r\n')).toEqual([
-      'Client;Documents;Chiffre d\'affaires HT 2026',
+      'Client;Factures et avoirs;Chiffre d\'affaires HT 2026',
       'Boutique Essai;2;1300,00',
       'Atelier Fictif;3;450,00',
       '"Dupont; ""fils""";1;-12,34',

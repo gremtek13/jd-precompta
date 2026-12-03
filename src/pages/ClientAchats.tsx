@@ -83,7 +83,7 @@ export default function ClientAchats() {
         for (const lot of lots) {
           const { error } = await supabase.rpc('marquer_vues', { p_dossier_id: l.dossierId, p_pieces: lot })
           if (error) {
-            setVuesNonMarquees(pourLEspace('client', `Tes factures n’ont pas pu se marquer vues : ${messageErreur(error, 'refus de la base.')} Elles se diront encore nouvelles à ta prochaine visite.`))
+            setVuesNonMarquees(pourLEspace('client', `Tes factures n’ont pas pu se marquer vues : ${messageErreur(error, 'la demande n’a pas abouti.')} Elles se diront encore nouvelles à ta prochaine visite.`))
             return
           }
         }
@@ -110,7 +110,7 @@ export default function ClientAchats() {
   /** Ce que le geste a donné, dit sur sa facture : le refus de la base réécrit pour le client, ou la réussite. */
   function conclure(pieceId: string, error: unknown, reussi: string, rate: string) {
     if (error) {
-      setMessage({ pieceId, genre: 'erreur', texte: pourLEspace('client', `${rate} : ${messageErreur(error, 'refus de la base.')}`) })
+      setMessage({ pieceId, genre: 'erreur', texte: pourLEspace('client', `${rate} : ${messageErreur(error, 'la demande n’a pas abouti. Réessaie ; si cela dure, préviens ton cabinet.')}`) })
     } else {
       setMessage({ pieceId, genre: 'ok', texte: reussi })
       setFormulaire(null)

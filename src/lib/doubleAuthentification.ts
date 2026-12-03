@@ -256,5 +256,6 @@ export function messageDuService(etape: Etape, erreur: unknown, registre: Regist
     return vous ? 'Le service de connexion n’a pas répondu : vérifiez la connexion à Internet, puis réessayez.'
       : 'Le service de connexion n’a pas répondu : vérifie la connexion à Internet, puis réessaie.'
   }
-  return `${ECHEC[etape]} : ${messageErreur(erreur, 'raison inconnue')}`
+  return `${ECHEC[etape]} : ${messageErreur(erreur, vous ? 'erreur inattendue. Réessayez dans quelques minutes.'
+    : 'erreur inattendue. Réessaie ; si cela dure, préviens ton cabinet.')}`
 }

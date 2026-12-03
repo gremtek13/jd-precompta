@@ -111,7 +111,7 @@ describe('reserveCloturesInconnues — la première année tenue (NEUF3-Q3)', ()
     const technique = reserveCloturesInconnues('lecture refusée', 2026, { technique: true, premiereAnneeTenue: null })
     expect(technique).toContain("l'exercice 2025 est clôturé")
     expect(technique).toContain('il reste donc réclamé ci-dessous')
-    expect(reserveCloturesInconnues('lecture refusée', 2026, { technique: false, premiereAnneeTenue: null })).toContain('ton comptable')
+    expect(reserveCloturesInconnues('lecture refusée', 2026, { technique: false, premiereAnneeTenue: null })).toContain('déjà clôturée par ton cabinet')
     // Tenu depuis avant l'exercice précédent : la phrase d'hier.
     expect(reserveCloturesInconnues('lecture refusée', 2026, { technique: true, premiereAnneeTenue: 2024 })).toBe(technique)
   })

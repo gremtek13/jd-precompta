@@ -185,7 +185,7 @@ describe('les cotisations', () => {
     expect(prevue).toMatchObject({
       prevision: true, libelle: 'Cotisations sociales : échéance prévisionnelle', montant: { valeur: 950, estimation: true },
     })
-    expect(prevue?.precision).toMatch(/une estimation de ta caisse/)
+    expect(prevue?.precision).toMatch(/une estimation de ton organisme de cotisations/)
   })
 
   it('aucun montant sans « Banque », même passé par l’appelant ; avec elle, le montant appelé', () => {

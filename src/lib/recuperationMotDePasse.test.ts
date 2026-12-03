@@ -88,7 +88,7 @@ describe('ce qu’un lien refusé se dit', () => {
 describe('le nouveau mot de passe, jugé avant tout appel', () => {
   it('la règle du projet : dix caractères au moins, et les quatre sortes', () => {
     expect(refusDuNouveauMotDePasse('a'.repeat(9), 'a'.repeat(9))).toBe(
-      'Ce mot de passe ne suit pas la règle du projet : il doit faire au moins 10 caractères, et contenir une majuscule, un chiffre et un symbole.',
+      'Ce mot de passe ne suit pas la règle du mot de passe : il doit faire au moins 10 caractères, et contenir une majuscule, un chiffre et un symbole.',
     )
     expect(refusDuNouveauMotDePasse('Abcdefgh1!', 'Abcdefgh1!')).toBeNull()
   })
@@ -97,7 +97,7 @@ describe('le nouveau mot de passe, jugé avant tout appel', () => {
     expect(refusDuNouveauMotDePasse('Mot-de-passe-1', 'Mot-de-passe-2')).toBe('Les deux saisies ne sont pas identiques.')
     // La règle se dit d'abord : c'est elle qu'on corrige en premier.
     expect(refusDuNouveauMotDePasse('court', 'autre')).toBe(
-      'Ce mot de passe ne suit pas la règle du projet : il doit faire au moins 10 caractères, et contenir une majuscule, un chiffre et un symbole.',
+      'Ce mot de passe ne suit pas la règle du mot de passe : il doit faire au moins 10 caractères, et contenir une majuscule, un chiffre et un symbole.',
     )
   })
 
@@ -137,15 +137,15 @@ describe('la règle des mots de passe du projet, reflet du tableau de bord', () 
 
   it('la phrase des écrans dit la longueur, les quatre sortes, chaque symbole, et ce qui ne compte pas', () => {
     expect(REGLE_DU_MOT_DE_PASSE).toBe(
-      'Règle du projet : au moins 10 caractères, dont une minuscule, une majuscule, un chiffre et un symbole — l\'un de '
+      'Règle du mot de passe : au moins 10 caractères, dont une minuscule, une majuscule, un chiffre et un symbole — l\'un de '
       + '! @ # $ % ^ & * ( ) _ + - = [ ] { } ; \' \\ : " | < > ? , . / ` ~ (une lettre accentuée, « € » ou l\'espace ne '
-      + 'comptent pas). Au plus 72 octets : une lettre accentuée ou « € » en compte plusieurs.',
+      + 'comptent pas). 72 caractères au plus (une lettre accentuée ou « € » en compte plusieurs).',
     )
     for (const c of PONCTUATION) expect(REGLE_DU_MOT_DE_PASSE, c).toContain(` ${c} `)
   })
 
   it('ce qui manque se dit d’un coup, dans l’ordre de la phrase', () => {
-    const tete = 'Ce mot de passe ne suit pas la règle du projet : il doit '
+    const tete = 'Ce mot de passe ne suit pas la règle du mot de passe : il doit '
     expect(refusDeLaRegle('')).toBe(`${tete}faire au moins 10 caractères, et contenir une minuscule, une majuscule, un chiffre et un symbole.`)
     expect(refusDeLaRegle('1234567890')).toBe(`${tete}contenir une minuscule, une majuscule et un symbole.`)
     expect(refusDeLaRegle('motdepassesimple')).toBe(`${tete}contenir une majuscule, un chiffre et un symbole.`)
@@ -160,7 +160,7 @@ describe('la règle des mots de passe du projet, reflet du tableau de bord', () 
   })
 
   it('une lettre accentuée, « € », « § » et l’espace ne font aucune sorte — comme chez le service', () => {
-    const tete = 'Ce mot de passe ne suit pas la règle du projet : il doit '
+    const tete = 'Ce mot de passe ne suit pas la règle du mot de passe : il doit '
     expect(refusDeLaRegle('Motdepasse1€')).toBe(`${tete}contenir un symbole.`)
     expect(refusDeLaRegle('Mot de passe 1')).toBe(`${tete}contenir un symbole.`)
     expect(refusDeLaRegle('Mötdepässe1§')).toBe(`${tete}contenir un symbole.`)
@@ -174,15 +174,15 @@ describe('la règle des mots de passe du projet, reflet du tableau de bord', () 
   it('hors de l’ASCII, l’écran compte des caractères et le service des octets : l’écran peut être plus strict, jamais moins', () => {
     // Neuf caractères, quatorze octets : l'écran le refuse, le service l'admettrait.
     expect('éééééAa1!'.length).toBe(9)
-    expect(refusDeLaRegle('éééééAa1!')).toBe('Ce mot de passe ne suit pas la règle du projet : il doit faire au moins 10 caractères.')
+    expect(refusDeLaRegle('éééééAa1!')).toBe('Ce mot de passe ne suit pas la règle du mot de passe : il doit faire au moins 10 caractères.')
     expect(jugementDuService('éééééAa1!', REGLE_DU_PROJET_RELEVEE)).toEqual({ admis: true })
   })
 
   // LE MAXIMUM DE BCRYPT, EN OCTETS (23-Q5) : le service refuse en 400 anglais au-delà de 72 OCTETS, et les trois fonctions
   // le rendaient en 500. L'écran le refuse avant l'appel, en français, en comptant comme lui.
   describe('au plus 72 octets', () => {
-    const tete = 'Ce mot de passe ne suit pas la règle du projet : il doit '
-    const dit = (octets: number) => `faire au plus 72 octets (une lettre accentuée ou un symbole comme « € » compte pour plusieurs octets, et celui-ci en fait ${octets})`
+    const tete = 'Ce mot de passe ne suit pas la règle du mot de passe : il doit '
+    const dit = (octets: number) => `faire 72 caractères au plus (une lettre accentuée ou un symbole comme « € » en compte plusieurs, et celui-ci en compte ${octets})`
     const base = 'Mot-de-passe-1'
     const octets = (s: string) => new TextEncoder().encode(s).length
 
@@ -341,7 +341,7 @@ describe('l’adresse de retour', () => {
 
 describe('les erreurs du service, dites en français', () => {
   it('la demande de lien : le débit, sous son statut comme sous ses codes', () => {
-    const trop = 'Trop de demandes en peu de temps : attends quelques minutes avant de redemander un lien.'
+    const trop = 'Trop de demandes en peu de temps : patienter quelques minutes avant de redemander un lien.'
     expect(messageErreurDuLien(new AuthApiError('email rate limit exceeded', 429, 'over_email_send_rate_limit'))).toBe(trop)
     expect(messageErreurDuLien(new AuthApiError('For security purposes, you can only request this after 42 seconds.', 429, undefined))).toBe(trop)
     expect(messageErreurDuLien({ message: 'x', code: 'over_request_rate_limit' })).toBe(trop)
@@ -351,30 +351,30 @@ describe('les erreurs du service, dites en français', () => {
     expect(messageErreurDuLien(new AuthApiError('Unable to validate email address: invalid format', 400, 'email_address_invalid')))
       .toBe("Cette adresse e-mail n'est pas valide.")
     expect(messageErreurDuLien(new AuthRetryableFetchError('Failed to fetch', 0)))
-      .toBe("Le service de connexion n'a pas répondu : vérifie la connexion à Internet, puis réessaie.")
+      .toBe("Le service de connexion n'a pas répondu : vérifier la connexion à Internet, puis réessayer.")
     // Un SMTP mal réglé répond 500 : auth-js en fait une erreur « à réessayer » de statut 500, et son message se dit.
     expect(messageErreurDuLien(new AuthRetryableFetchError('Error sending recovery email', 500)))
       .toBe("Le lien n'a pas pu être demandé : Error sending recovery email")
-    expect(messageErreurDuLien(undefined)).toBe("Le lien n'a pas pu être demandé : raison inconnue")
+    expect(messageErreurDuLien(undefined)).toBe("Le lien n'a pas pu être demandé : erreur inattendue. Réessayer ; si cela dure, prévenir le cabinet.")
   })
 
   it('le nouveau mot de passe : chaque refus connu, puis le message du service', () => {
     expect(messageErreurDuMotDePasse(new AuthApiError('New password should be different from the old password.', 422, 'same_password')))
-      .toBe("C'est déjà le mot de passe de ce compte : choisis-en un autre.")
+      .toBe("C'est déjà le mot de passe de ce compte : en choisir un autre.")
     // Le refus du mot de passe : la phrase même des trois fonctions qui créent des comptes, ce qui manque compris.
     expect(messageErreurDuMotDePasse(new AuthWeakPasswordError('Password is too weak', 422, ['characters']))).toBe(
       "Le service d'authentification refuse ce mot de passe : il ne suit pas la règle des mots de passe du projet, réglée au "
       + "tableau de bord de Supabase — il lui manque une sorte de caractères qu'elle exige (minuscule, majuscule, chiffre ou "
-      + 'symbole, selon le réglage). Choisis-en un autre.',
+      + 'symbole, selon le réglage). En choisir un autre.',
     )
-    const expiree = "La session ouverte par le lien a expiré : déconnecte-toi, puis redemande un lien depuis l'écran de connexion."
+    const expiree = "La session ouverte par le lien a expiré : se déconnecter, puis redemander un lien depuis l'écran de connexion."
     expect(messageErreurDuMotDePasse(new AuthSessionMissingError())).toBe(expiree)
     expect(messageErreurDuMotDePasse(new AuthApiError('invalid JWT', 403, 'bad_jwt'))).toBe(expiree)
     expect(messageErreurDuMotDePasse(new AuthApiError('Session expired', 401, 'session_expired'))).toBe(expiree)
     expect(messageErreurDuMotDePasse(new AuthApiError('Too many requests', 429, 'over_request_rate_limit')))
-      .toBe('Trop de demandes en peu de temps : attends quelques minutes, puis réessaie.')
+      .toBe('Trop de demandes en peu de temps : patienter quelques minutes, puis réessayer.')
     expect(messageErreurDuMotDePasse(new AuthRetryableFetchError('Load failed', 0)))
-      .toBe("Le service de connexion n'a pas répondu : vérifie la connexion à Internet, puis réessaie.")
+      .toBe("Le service de connexion n'a pas répondu : vérifier la connexion à Internet, puis réessayer.")
     expect(messageErreurDuMotDePasse(new AuthApiError('Password cannot be longer than 72 characters', 422, 'validation_failed')))
       .toBe("Le mot de passe n'a pas pu être changé : Password cannot be longer than 72 characters")
   })
@@ -399,7 +399,7 @@ describe('le lien envoyé par le cabinet : ce qui se dit', () => {
 
   it('le débit du service se dit en français, sous son statut comme sous ses deux codes, et dit que rien n’est parti', () => {
     const trop = 'Trop de demandes rapprochées : le service d\'authentification n\'a pas envoyé de nouveau lien vers client@exemple.fr. '
-      + "Un lien vient peut-être d'y partir ; sinon, attends quelques minutes, puis réessaie."
+      + "Un lien vient peut-être d'y partir ; sinon, patientez quelques minutes, puis réessayez."
     expect(messageErreurDuLienEnvoye(adresse, new AuthApiError('For security purposes, you can only request this after 42 seconds.', 429, undefined))).toBe(trop)
     expect(messageErreurDuLienEnvoye(adresse, new AuthApiError('email rate limit exceeded', 429, 'over_email_send_rate_limit'))).toBe(trop)
     expect(messageErreurDuLienEnvoye(adresse, { message: 'x', code: 'over_email_send_rate_limit' })).toBe(trop)
@@ -411,7 +411,7 @@ describe('le lien envoyé par le cabinet : ce qui se dit', () => {
       .toBe("Le service d'authentification refuse l'adresse client@exemple.fr comme invalide : aucun lien n'est parti.")
     expect(messageErreurDuLienEnvoye(adresse, new AuthRetryableFetchError('Failed to fetch', 0))).toBe(
       "Le service de connexion n'a pas répondu : on ne sait pas si le lien est parti vers client@exemple.fr. "
-      + 'Vérifie la connexion à Internet, puis réessaie.',
+      + 'Vérifiez la connexion à Internet, puis réessayez.',
     )
     // Un SMTP mal réglé : statut 500, « à réessayer » mais avec une réponse — son message se dit.
     expect(messageErreurDuLienEnvoye(adresse, new AuthRetryableFetchError('Error sending recovery email', 500)))
@@ -419,7 +419,7 @@ describe('le lien envoyé par le cabinet : ce qui se dit', () => {
     // Une erreur qui n'est pas une `Error` (objet nu) passe par `messageErreur`, comme toutes.
     expect(messageErreurDuLienEnvoye(adresse, { message: 'refus du service' }))
       .toBe("Le lien n'a pas pu partir vers client@exemple.fr : refus du service")
-    expect(messageErreurDuLienEnvoye(adresse, undefined)).toBe("Le lien n'a pas pu partir vers client@exemple.fr : raison inconnue")
+    expect(messageErreurDuLienEnvoye(adresse, undefined)).toBe("Le lien n'a pas pu partir vers client@exemple.fr : erreur inattendue. Réessayez dans quelques minutes.")
   })
 })
 
@@ -526,7 +526,7 @@ describe('chaque demande de lien de la source revient à l’adresse de retour d
 describe('le changement de mot de passe d’un compte à second facteur', () => {
   it('se dit par son code, avant le 401 qui dirait la session expirée', () => {
     expect(messageErreurDuMotDePasse(new AuthApiError('AAL2 session is required', 401, 'insufficient_aal'))).toBe(
-      "Ce compte a un second facteur : son code doit être donné avant de changer le mot de passe. Déconnecte-toi, puis redemande un lien depuis l'écran de connexion.")
+      "Ce compte a un second facteur : son code doit être donné avant de changer le mot de passe. Se déconnecter, puis redemander un lien depuis l'écran de connexion.")
     expect(messageErreurDuMotDePasse(new AuthApiError('expiré', 401, undefined))).toMatch(/^La session ouverte par le lien a expiré/)
   })
 })

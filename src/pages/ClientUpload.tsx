@@ -374,7 +374,7 @@ export default function ClientUpload() {
     // Au-delà de la borne du seau (20 Mo), le dépôt le refuse de lui-même, et le dit : rien à demander.
     const tropLourds = files.filter((f) => pdfTropLourdPourEtreLu(f) && f.size <= TAILLE_MAX_PIECE)
     if (tropLourds.length > 0 && !window.confirm(
-      `${tropLourds.map(conseilPdfTropLourd).join('\n\n')}\n\nLe déposer quand même ? (Annuler le garde de côté, pour le scinder.)`,
+      `${tropLourds.map(conseilPdfTropLourd).join('\n\n')}\n\nLe déposer quand même ? OK : le déposer tel quel. Annuler : le garder pour le scinder avant de le déposer.`,
     )) {
       files = files.filter((f) => !tropLourds.includes(f))
       if (files.length === 0) return

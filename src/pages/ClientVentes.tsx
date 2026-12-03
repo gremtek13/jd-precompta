@@ -93,8 +93,7 @@ export default function ClientVentes() {
         </p>
       ) : lecture.etat === 'sans_ventes' ? (
         <p className="muted">
-          Ton accès ne porte plus « Ventes » sur cette société : tes factures ne s’affichent pas ici. Pour les retrouver,
-          demande à ton cabinet d’ajouter « Ventes » à ton accès.
+          Ton cabinet n’a pas ouvert « Mes ventes » dans ton espace pour cette société : demande-lui de l’ouvrir.
         </p>
       ) : (
         // « Factures », « Règlements » (étape A3), « Articles » (étape A2a) et « Clients » (étape A4b1) : les vues de l'onglet, que son

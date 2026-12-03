@@ -489,9 +489,9 @@ describe('la saisie d’un mois (C12A-Q1)', () => {
       nombre: 5, entree: 20000 + 8500 + 4050, sortie: 30000 + 500, dernierJour: '2026-04-05', soldeApres: soldeAuJour(juge.caisse, '2026-04-05'),
     })
     expect(confirmationDuMois(v.resume)).toMatch(new RegExp('^Enregistrer 5 opérations d’un coup \\? Elles font entrer 325,50\\s€ dans ta caisse '
-      + 'et en sortir 305,00\\s€ ; ta caisse du 05/04/2026 passera à [0-9 \\s]+,[0-9]{2}\\s€\\. Tout part ensemble, ou rien\\. Ton cabinet les voit aussitôt\\.$'))
+      + 'et en sortir 305,00\\s€ ; ta caisse du 05/04/2026 passera à [0-9 \\s]+,[0-9]{2}\\s€\\. Tout part ensemble, ou rien\\. Ton cabinet les retrouve dans ta caisse\\.$'))
     expect(confirmationDuMois({ nombre: 1, entree: 1000, sortie: 0, dernierJour: '2026-04-02', soldeApres: 1000 }))
-      .toMatch(/^Enregistrer 1 opération d’un coup \? Elle fait entrer 10,00\s€ .* Ton cabinet la voit aussitôt\.$/)
+      .toMatch(/^Enregistrer 1 opération d’un coup \? Elle fait entrer 10,00\s€ .* Ton cabinet la retrouve dans ta caisse\.$/)
   })
 
   it('refusé : le rang et le jour, sous les mots de la base ; la caisse jugée à la fin ; rien de tapé, rien jugé', () => {
