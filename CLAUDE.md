@@ -172,6 +172,8 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
 - `exceljs` (packs Excel), `jszip` (packs ZIP), `pdfjs-dist` (lecture de PDF), `pdf-lib` (2035 remplie).
 - Lint : `oxlint` (`npm run lint`), pas d'ESLint. Tests : Vitest (`npm test`).
 - Aucun framework CSS — styles maison (`src/index.css`, `lib/theme.ts`, `lib/colors.ts`).
+- Le nom du produit et les domaines ne s'écrivent que dans `lib/identiteDuProduit.ts` (NEUFQ3-Q1 (A)) ; les copies hors de `src/` et toute
+  autre occurrence sont comptées par `identiteDuProduit.test.ts` ; le jour du changement : `docs/changement-de-nom.md` → « NEUFQ3-Q1 (A) ».
 
 ## Structure importante du projet
 
