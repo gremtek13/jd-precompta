@@ -151,8 +151,8 @@ export function texteDuSort(e: EcheanceProposee, s: SortDeLaProposee): string | 
       return null
     case 'confirme':
       return enCentimes(s.prevue.montant_appele) === enCentimes(e.montant)
-        ? `Confirmez la prévisionnelle de ce jour (${formatMoney(e.montant)})`
-        : `Confirmez la prévisionnelle de ce jour : ${formatMoney(s.prevue.montant_appele)} → ${formatMoney(e.montant)}`
+        ? `Confirme la prévisionnelle de ce jour (${formatMoney(e.montant)})`
+        : `Confirme la prévisionnelle de ce jour : ${formatMoney(s.prevue.montant_appele)} → ${formatMoney(e.montant)}`
     case 'deja-enregistree':
       return 'Déjà enregistrée à cette date, pour ce montant : elle ne sera pas créée de nouveau'
     case 'montant-different':

@@ -466,7 +466,7 @@ export function raisonDeNePasReunir(c: CotisationDeclaree, ctx: ContexteDesGeste
   if (c.paiement_personnel_le) return refusDuPaiementPersonnel(c.paiement_personnel_le)
   const mouvement = ctx.mouvementDe(c)
   if (mouvement) {
-    return `Elle est rapprochée du ${natureDu(mouvement)} du ${formatDate(mouvement.date)} : une échéance rapprochée ne se réunit pas — porte-la à la somme avec « Modifier », puis retirez l’autre.`
+    return `Elle est rapprochée du ${natureDu(mouvement)} du ${formatDate(mouvement.date)} : une échéance rapprochée ne se réunit pas — portez-la à la somme avec « Modifier », puis retirez l’autre.`
   }
   if (c.previsionnel) return 'Une échéance prévisionnelle ne se réunit pas : l’appel définitif la remplace d’abord.'
   if (montantDeLEcheance(c) === 0) return 'Une échéance de zéro euro n’a rien à réunir.'

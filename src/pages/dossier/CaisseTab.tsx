@@ -564,7 +564,7 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
                           <div>
                             {libelleDeLaLigne(l, donnees.categories)}
                             {origine && <> <span className="badge badge-neutral">{origine}</span></>}
-                            {o !== null && o.remplace_id != null && <> <span className="badge badge-neutral">Remplacez une version retirée</span></>}
+                            {o !== null && o.remplace_id != null && <> <span className="badge badge-neutral">Remplace une version retirée</span></>}
                             {l.nature === 'encaissement' && <> <span className="badge badge-neutral">Comptée par la facture</span></>}
                             {o !== null && o.genre === 'paiement' && <> <span className="badge badge-neutral">{motsDuRemedeSelon(CORRECTION_DU_PAIEMENT_EXPORTEE).pastille}</span></>}
                           </div>

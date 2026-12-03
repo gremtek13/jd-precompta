@@ -367,7 +367,7 @@ export function confirmationDeLEnregistrement(annee: number, j: JugementDeLaCart
     ...e.lignes.map((l) => `${l.sens === 'debit' ? 'Débit' : 'Crédit'} ${l.compte} : ${formatMoney(l.centimes / 100)}`),
   ]
   const remplace = remplacee
-    ? [`Remplacez la version ${remplacee.version} (décision du ${formatDate(remplacee.dateDecision)}) et réécrit son écriture ; elle reste lisible, remplacée.`]
+    ? [`Remplace la version ${remplacee.version} (décision du ${formatDate(remplacee.dateDecision)}) et réécrit son écriture ; elle reste lisible, remplacée.`]
     : []
   return [tete, organe, ...lignes, ...ecriture, ...remplace].join('\n')
 }
