@@ -9,7 +9,7 @@ import { anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/fo
 import { fichierDejaPresent, hashFichier } from '../../lib/extraction'
 import { lireAvantLeStockage } from '../../lib/lectureAuDepot'
 import { REFUS_D_UN_BORDEREAU_LU } from '../../lib/refusDesBordereaux'
-import type { ANouveau, CotisationDeclaree, DocumentDivers, EcritureBrouillon, LigneBancaire } from '../../lib/types'
+import type { ANouveau, CotisationDeclaree, DocumentDivers, EcritureBrouillon, LigneBancaire, OrganismeCotisation } from '../../lib/types'
 import BrouillonBanner from '../../components/BrouillonBanner'
 import AnneeTabs, { type ValeurAnnee } from '../../components/AnneeTabs'
 import BarreRecherche from '../../components/BarreRecherche'
@@ -51,7 +51,7 @@ import {
 import ModifierEcheanceModal from './ModifierEcheanceModal'
 import ChampsDeLaDescription from './ChampsDeLaDescription'
 import {
-  REGULARISATION_DES_COTISATIONS_EXPORTEE, lireLaDescription, saisieDeLaDescription,
+  LIBELLES_ORGANISME, ORGANISMES, REGULARISATION_DES_COTISATIONS_EXPORTEE, lireLaDescription, saisieDeLaDescription,
 } from '../../lib/regularisationDesCotisations'
 import { lueAvecSaDescription, lueAvecSaPart } from '../../lib/gestesDesEcheances'
 import { AIDE_DE_LA_PART, AUTRES_IMPOTS_DES_COTISATIONS_PREVUS, lireLaPartAutresImpots } from '../../lib/autresImpotsDesCotisations'
@@ -131,6 +131,8 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   // juste un indicateur pendant que Textract analyse le document en arrière-plan.
   const [analyseEnCours, setAnalyseEnCours] = useState(false)
   const [echeancesProposees, setEcheancesProposees] = useState<{ date: string; montant: number; previsionnel: boolean }[]>([])
+  // COTISR-Q3 (A) : l'organisme de l'avis, demandé avant de créer — jamais préchoisi, remis à vide avec chaque avis lu.
+  const [organismeDeLAvis, setOrganismeDeLAvis] = useState<OrganismeCotisation | ''>('')
   const [diagCotisation, setDiagCotisation] = useState<string[] | undefined>(undefined)
   const [creantEcheances, setCreantEcheances] = useState(false)
   const creationEnCours = useRef(false)
@@ -562,6 +564,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     setUploading(true)
     setError(null)
     setEcheancesProposees([])
+    setOrganismeDeLAvis('')
     setDiagCotisation(undefined)
     try {
       // Les bornes du seau des pièces (ligne 22.6) avant toute lecture et tout envoi : le refus se dit avec le poids et
@@ -611,6 +614,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       load()
       const extraction = lecture.etat === 'lue' ? lecture.extraction : null
       setEcheancesProposees(extraction?.lecture_cotisation.echeances ?? [])
+      setOrganismeDeLAvis('')
       // Toujours affiché (pas seulement à zéro résultat) : un document peut manquer une partie de
       // ses échéances (ex. l'année suivante) alors que le reste a bien été trouvé — invisible
       // autrement.
@@ -646,7 +650,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   // clic ; le clic porte sur elle la date, le montant et le marqueur définitif. Sur des paiements lus en partie, une
   // prévisionnelle prélevée paraîtrait impayée : la création se suspend quand l'une pourrait se remplacer.
   async function creerEcheancesProposees() {
-    if (proposeesOuvertes.length === 0 || cotisationsIncompletes !== null || remplacementsInconnus || loading || creationEnCours.current) return
+    if (proposeesOuvertes.length === 0 || cotisationsIncompletes !== null || remplacementsInconnus || loading || organismeAttendu || creationEnCours.current) return
     creationEnCours.current = true
     setCreantEcheances(true)
     setError(null)
@@ -658,8 +662,11 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       // Seules les échéances d'un exercice ouvert : une seule date figée ferait refuser toute l'insertion, qui est d'un
       // seul tenant — et une prévisionnelle figée ne se corrige plus.
       const aInserer = proposeesOuvertes
-        .filter((e, i) => !cotisations.some((c) => c.echeance === e.date) && !planDesRemplacements.remplacements.has(i))
-        .map((e) => ({ dossier_id: dossierId, echeance: e.date, montant_appele: e.montant, previsionnel: e.previsionnel }))
+        .filter((e, i) => sortDeLAvis(e).sort === 'nouvelle' && !planDesRemplacements.remplacements.has(i))
+        .map((e) => ({
+          dossier_id: dossierId, echeance: e.date, montant_appele: e.montant, previsionnel: e.previsionnel,
+          ...(organismeRetenu ? { organisme: organismeRetenu } : {}),
+        }))
       // Les prévisionnelles que l'appel définitif d'une autre date du même mois remplace, dites sur leur ligne.
       const aRemplacer = [...planDesRemplacements.remplacements].map(([i, prevue]) => ({ e: proposeesOuvertes[i], prevue }))
 
@@ -667,10 +674,8 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       // juge à la date de son paiement, et la base refuserait. Comptée alors avec les figées, pas « déjà à jour » : son
       // montant reste celui de la prévision.
       const aConfirmer = proposeesOuvertes
-        .map((e) => ({ e, existante: cotisations.find((c) => c.echeance === e.date) }))
-        .filter((x): x is { e: { date: string; montant: number; previsionnel: boolean }; existante: CotisationDeclaree } =>
-          !!x.existante?.previsionnel && !x.e.previsionnel,
-        )
+        .map((e) => { const s = sortDeLAvis(e); return { e, existante: s.sort === 'confirme' ? s.prevue : undefined } })
+        .filter((x): x is { e: { date: string; montant: number; previsionnel: boolean }; existante: CotisationDeclaree } => !!x.existante)
       // Payée depuis le compte personnel, ses montants ne changent plus tant que le paiement tient (la base le refuse) :
       // écartée, et dite à part.
       const payeesPersonnellement = aConfirmer.filter((x) => !figeeDe(x.existante) && x.existante.paiement_personnel_le)
@@ -711,9 +716,11 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       // Les ignorées, sous leur vrai sort (relecture adverse du 02/12/2026) : celles dont ce jour porte déjà le montant, et celles
       // dont ce jour porte un AUTRE montant, que rien n'a reporté — jamais « déjà à jour ».
       const differentes = proposeesOuvertes.filter((e, i) => !planDesRemplacements.remplacements.has(i)
-        && sortDeLaProposee(e, cotisations).sort === 'montant-different').length
-      const dejaEnregistrees = ignorees - differentes
+        && sortDeLAvis(e).sort === 'montant-different').length
+      const sansOrganisme = proposeesOuvertes.filter((e) => sortDeLAvis(e).sort === 'sans-organisme').length
+      const dejaEnregistrees = ignorees - differentes - sansOrganisme
       setEcheancesProposees([])
+      setOrganismeDeLAvis('')
       // Relue AVANT de relâcher le verrou : un second clic sur une liste d'avant réinsérerait ce qui vient d'être créé.
       await load()
       if (ignorees > 0 || figees > 0 || payeesPersonnellement.length > 0 || nonEcrites > 0) {
@@ -725,6 +732,9 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           + (dejaEnregistrees > 0 ? `, ${dejaEnregistrees} déjà enregistrée(s) à cette date, pour ce montant (ignorée(s))` : '')
           + (differentes > 0
             ? `, ${differentes} à une date où une échéance d’un autre montant existe déjà : ni créée(s), ni reportée(s) — corrige-la(les) avec « Modifier », ou ajoute-la(les) à la main si elle(s) vient(nent) d’un autre organisme`
+            : '')
+          + (sansOrganisme > 0
+            ? `, ${sansOrganisme} à une date où une échéance sans organisme existe déjà : ni créée(s), ni reportée(s) — dis son organisme avec « Modifier », puis dépose l’avis de nouveau`
             : '')
           + (figees > 0 ? `, ${figees} d’un exercice validé (ignorée(s)) : une échéance ne s’y ajoute plus` : '')
           + (payeesPersonnellement.length > 0
@@ -805,12 +815,19 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     ? `${dateFigee(echeance, anneesValidees)} : une échéance ne s’y ajoute plus.`
     : null
   const proposeesOuvertes = echeancesProposees.filter((e) => !dateFigee(e.date, anneesValidees))
+  // COTISR-Q3 (A) : l'organisme de l'avis se dit avant de créer (sous la migration des organismes ; avant elle, la date seule).
+  const organismeRetenu: OrganismeCotisation | null = REGULARISATION_DES_COTISATIONS_EXPORTEE && organismeDeLAvis !== '' ? organismeDeLAvis : null
+  const organismeAttendu = REGULARISATION_DES_COTISATIONS_EXPORTEE && organismeDeLAvis === ''
+  const sortDeLAvis = (e: (typeof echeancesProposees)[number]) => sortDeLaProposee(e, cotisations, organismeRetenu)
+  // Tant que l'organisme n'est pas dit, aucune ligne ne dit son sort : il se jugerait à la date seule.
+  const sortDit = (e: (typeof echeancesProposees)[number]) => (organismeAttendu ? null : texteDuSort(e, sortDeLAvis(e)))
   const prevuePayeePersonnellement = (date: string) =>
-    cotisations.some((c) => c.echeance === date && c.previsionnel && !!c.paiement_personnel_le)
+    cotisations.some((c) => c.echeance === date && c.previsionnel && !!c.paiement_personnel_le
+      && (organismeRetenu === null || c.organisme === organismeRetenu))
   // Les prévisionnelles que les appels définitifs proposés remplacent (étape 2035S2), par indice dans `proposeesOuvertes`.
   const planDesRemplacements = remplacementsDesPrevisionnelles(proposeesOuvertes, cotisations, {
     payeeParUnMouvement: (c) => paiementDe.has(c.id), paiementsLus: paiementsIncomplets === null, figee: (c) => figeeDe(c) !== null,
-  })
+  }, organismeRetenu)
   const remplacementsInconnus = planDesRemplacements.inconnues.size > 0
   const indiceOuvert = (e: (typeof echeancesProposees)[number]) => proposeesOuvertes.indexOf(e)
   // UNE LECTURE PARTIELLE NE COMMANDE PAS D'ÉCRITURE (voir CLAUDE.md) : une échéance dont le paiement ou
@@ -1029,6 +1046,24 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
             déposeras plus tard la remplace, à la même date ou dans le même mois, tant qu'aucun paiement
             ne la date : sa ligne le dit avant le clic.
           </p>
+          {REGULARISATION_DES_COTISATIONS_EXPORTEE && (
+            <div className="field" style={{ maxWidth: 420 }}>
+              <label htmlFor="organisme-de-l-avis">Organisme de cet avis</label>
+              <select
+                id="organisme-de-l-avis"
+                value={organismeDeLAvis}
+                onChange={(ev) => setOrganismeDeLAvis(ev.target.value as OrganismeCotisation | '')}
+              >
+                <option value="">— à choisir —</option>
+                {ORGANISMES.map((o) => <option key={o} value={o}>{LIBELLES_ORGANISME[o]}</option>)}
+              </select>
+              <p className="muted" style={{ margin: '4px 0 0' }}>
+                {organismeAttendu
+                  ? 'À dire avant de créer : un avis ne confirme ni ne remplace que les échéances de son organisme. Le sort de chaque ligne ci-dessous se juge une fois l’organisme choisi.'
+                  : 'Seules les échéances de cet organisme sont confirmées ou remplacées ; celles d’un autre organisme aux mêmes dates ne changent pas.'}
+              </p>
+            </div>
+          )}
           <div className="table-scroll">
             <table>
               <thead><tr><th>Échéance</th><th>Montant appelé</th><th>Statut</th></tr></thead>
@@ -1052,23 +1087,23 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
                           ? (
                             <>
                               <span className="badge badge-warning">Prévisionnel</span>
-                              {texteDuSort(e, sortDeLaProposee(e, cotisations)) && (
-                                <span className="muted" style={{ marginLeft: 8 }}>{texteDuSort(e, sortDeLaProposee(e, cotisations))}</span>
+                              {sortDit(e) && (
+                                <span className="muted" style={{ marginLeft: 8 }}>{sortDit(e)}</span>
                               )}
                             </>
                           )
                           : (
                             <>
                               <span className="badge badge-ok">Définitif</span>
-                              {texteDuSort(e, sortDeLaProposee(e, cotisations)) && (
-                                <span className="muted" style={{ marginLeft: 8 }}>{texteDuSort(e, sortDeLaProposee(e, cotisations))}</span>
+                              {sortDit(e) && (
+                                <span className="muted" style={{ marginLeft: 8 }}>{sortDit(e)}</span>
                               )}
-                              {planDesRemplacements.remplacements.has(indiceOuvert(e)) && (
+                              {!organismeAttendu && planDesRemplacements.remplacements.has(indiceOuvert(e)) && (
                                 <span className="muted" style={{ marginLeft: 8 }}>
                                   {texteDuRemplacement(planDesRemplacements.remplacements.get(indiceOuvert(e))!)}
                                 </span>
                               )}
-                              {planDesRemplacements.ambigues.has(indiceOuvert(e)) && (
+                              {!organismeAttendu && planDesRemplacements.ambigues.has(indiceOuvert(e)) && (
                                 <span className="muted" style={{ marginLeft: 8 }}>
                                   {texteDeLAmbiguite(planDesRemplacements.ambigues.get(indiceOuvert(e))!)}
                                 </span>
@@ -1084,12 +1119,12 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
             <button
               className="btn btn-primary btn-sm"
-              disabled={creantEcheances || cotisationsIncompletes !== null || remplacementsInconnus || loading || proposeesOuvertes.length === 0}
+              disabled={creantEcheances || cotisationsIncompletes !== null || remplacementsInconnus || loading || organismeAttendu || proposeesOuvertes.length === 0}
               onClick={creerEcheancesProposees}
             >
               {creantEcheances ? 'Création…' : `Créer ces ${proposeesOuvertes.length} échéance(s)`}
             </button>
-            <button className="btn btn-outline btn-sm" onClick={() => setEcheancesProposees([])}>Ignorer</button>
+            <button className="btn btn-outline btn-sm" onClick={() => { setEcheancesProposees([]); setOrganismeDeLAvis('') }}>Ignorer</button>
           </div>
           {proposeesOuvertes.length < echeancesProposees.length && (
             <p className="muted" style={{ marginTop: 8, marginBottom: 0 }}>

@@ -194,7 +194,7 @@ describe('point 2 — une échéance prévisionnelle et l’appel définitif d�
     const prevueDeFevrier = { ...prevue, echeance: '2026-02-20' }
     const { remplacements } = remplacementsDesPrevisionnelles(
       [{ date: '2026-02-05', montant: 320, previsionnel: false }], [prevueDeFevrier],
-      { payeeParUnMouvement: () => false, paiementsLus: true, figee: () => false },
+      { payeeParUnMouvement: () => false, paiementsLus: true, figee: () => false }, null,
     )
     expect([...remplacements.values()].map((c) => c.id)).toEqual(['prev'])
     // La mise à jour que le clic envoie : la prévisionnelle EST l'appel, et le prélèvement la paie.
@@ -211,7 +211,7 @@ describe('point 2 — une échéance prévisionnelle et l’appel définitif d�
   it('d’un autre mois, rien ne se remplace : la prévisionnelle se dit au point d’attention, et BK la compte encore', () => {
     const { remplacements } = remplacementsDesPrevisionnelles(
       [{ date: '2026-02-05', montant: 320, previsionnel: false }], [prevue],
-      { payeeParUnMouvement: () => false, paiementsLus: true, figee: () => false },
+      { payeeParUnMouvement: () => false, paiementsLus: true, figee: () => false }, null,
     )
     expect(remplacements.size).toBe(0)
     const releve = [mouvement({ id: 'm-ouvre', date: '2026-01-02', montant: -10, statut: 'non_rapprochee' }), prelevement,

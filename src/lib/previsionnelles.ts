@@ -2,7 +2,7 @@ import { compteeASonEcheance, cotisationsComptees } from './cotisationRapprochee
 import { couvertureDuReleve } from './echeanceEmprunt'
 import type { MouvementBancaire } from './affectationBanque'
 import { formatDate, formatMoney } from './format'
-import type { CotisationDeclaree, ModeComptable } from './types'
+import type { CotisationDeclaree, ModeComptable, OrganismeCotisation } from './types'
 
 // L'ÉCHÉANCE PRÉVISIONNELLE ET L'APPEL DÉFINITIF (étape 2035S2, relecture de la 2035 du 01/11/2026, point 2 ; 2035S-Q4,
 // réponse (A), recommandée, écrite sans réponse du cabinet, qui a demandé de continuer et d'arbitrer plus tard).
@@ -65,11 +65,17 @@ export interface RemplacementsDesPrevisionnelles {
 // paie, ni le compte personnel, sans versement saisi (le versement ferait foi sur l'appel remplacé), pas figée. Une
 // prévisionnelle ne se remplace qu'une fois : les propositions se jugent dans l'ordre de leur date, la première prend la
 // prévisionnelle, la suivante s'ajoute.
+// COTISR-Q3 (A) : `organisme` est celui de l'avis, dit par le cabinet avant de créer. Seule une prévisionnelle de CET organisme
+// se remplace ; une échéance sans organisme à la date de la proposition la retient comme une du même (`sortDeLaProposee`).
+// Nul — l'état d'avant la migration des organismes — : la date seule, comme hier.
 export function remplacementsDesPrevisionnelles(
   proposees: readonly EcheanceProposee[],
   cotisations: readonly CotisationDeclaree[],
   contexte: ContexteDesRemplacements,
+  organisme: OrganismeCotisation | null,
 ): RemplacementsDesPrevisionnelles {
+  const concerne = (c: CotisationDeclaree) => organisme === null || c.organisme == null || c.organisme === organisme
+  const duMeme = (c: CotisationDeclaree) => organisme === null || c.organisme === organisme
   const remplacements = new Map<number, CotisationDeclaree>()
   const ambigues = new Map<number, CotisationDeclaree[]>()
   const inconnues = new Set<number>()
@@ -77,9 +83,9 @@ export function remplacementsDesPrevisionnelles(
   const datesProposees = new Set(proposees.map((e) => e.date))
   const ordre = proposees.map((e, i) => ({ e, i })).sort((a, b) => a.e.date.localeCompare(b.e.date) || a.i - b.i)
   for (const { e, i } of ordre) {
-    if (e.previsionnel || cotisations.some((c) => c.echeance === e.date)) continue
+    if (e.previsionnel || cotisations.some((c) => c.echeance === e.date && concerne(c))) continue
     const candidates = cotisations.filter((c) =>
-      c.previsionnel && !prises.has(c.id) && c.echeance !== e.date && !datesProposees.has(c.echeance)
+      duMeme(c) && c.previsionnel && !prises.has(c.id) && c.echeance !== e.date && !datesProposees.has(c.echeance)
       && remplaceLaPrevisionnelle(c.echeance, e.date)
       && !c.paiement_personnel_le && c.montant_verse == null && !contexte.figee(c))
     if (candidates.length === 0) continue
@@ -108,6 +114,9 @@ export function remplacementsDesPrevisionnelles(
 //     qui prend son montant ;
 //   - `deja-enregistree` : une échéance de ce jour porte déjà ce montant appelé, au centime ;
 //   - `montant-different` : une échéance de ce jour existe, d'un autre montant — ni créée, ni reportée sur elle ;
+//   - `sans-organisme` (COTISR-Q3 (A)) : l'organisme de l'avis est dit, aucune échéance de CET organisme ce jour-là, mais une
+//     échéance dont l'organisme n'est pas dit : elle est peut-être la même — ni créée (elle compterait deux fois), ni
+//     confirmée (on ne confirme que le même organisme) ; le cabinet dit son organisme avec « Modifier » ;
 //   - `nouvelle` : rien ce jour-là (le remplacement d'une prévisionnelle d'une autre date se juge à part,
 //     `remplacementsDesPrevisionnelles`).
 export type SortDeLaProposee =
@@ -115,12 +124,21 @@ export type SortDeLaProposee =
   | { sort: 'confirme'; prevue: CotisationDeclaree }
   | { sort: 'deja-enregistree' }
   | { sort: 'montant-different'; existantes: CotisationDeclaree[] }
+  | { sort: 'sans-organisme'; existantes: CotisationDeclaree[] }
 
 const enCentimes = (n: number) => Math.round(n * 100)
 
-export function sortDeLaProposee(e: EcheanceProposee, cotisations: readonly CotisationDeclaree[]): SortDeLaProposee {
-  const ceJour = cotisations.filter((c) => c.echeance === e.date)
-  if (ceJour.length === 0) return { sort: 'nouvelle' }
+/** `organisme` : celui de l'avis (COTISR-Q3 (A)) — une échéance d'un AUTRE organisme à cette date n'y change rien ; nul : la
+ *  date seule, l'état d'avant. */
+export function sortDeLaProposee(
+  e: EcheanceProposee, cotisations: readonly CotisationDeclaree[], organisme: OrganismeCotisation | null,
+): SortDeLaProposee {
+  const aCetteDate = cotisations.filter((c) => c.echeance === e.date)
+  const ceJour = organisme === null ? aCetteDate : aCetteDate.filter((c) => c.organisme === organisme)
+  if (ceJour.length === 0) {
+    const sansOrganisme = organisme === null ? [] : aCetteDate.filter((c) => c.organisme == null)
+    return sansOrganisme.length === 0 ? { sort: 'nouvelle' } : { sort: 'sans-organisme', existantes: sansOrganisme }
+  }
   if (!e.previsionnel && ceJour[0].previsionnel) return { sort: 'confirme', prevue: ceJour[0] }
   if (ceJour.some((c) => enCentimes(c.montant_appele) === enCentimes(e.montant))) return { sort: 'deja-enregistree' }
   return { sort: 'montant-different', existantes: ceJour }
@@ -141,6 +159,10 @@ export function texteDuSort(e: EcheanceProposee, s: SortDeLaProposee): string | 
       return `${s.existantes.length === 1 ? 'Une échéance' : 'Des échéances'} de ${s.existantes.map((c) => formatMoney(c.montant_appele)).join(', ')} `
         + `existe${s.existantes.length === 1 ? '' : 'nt'} déjà à cette date : celle-ci ne sera ni créée, ni reportée sur elle — `
         + 'si l’avis en change le montant, corrige-la avec « Modifier » ; si elle vient d’un autre organisme, ajoute-la à la main'
+    case 'sans-organisme':
+      return `${s.existantes.length === 1 ? 'Une échéance' : 'Des échéances'} de ${s.existantes.map((c) => formatMoney(c.montant_appele)).join(', ')} `
+        + `existe${s.existantes.length === 1 ? '' : 'nt'} déjà à cette date, sans organisme : celle-ci ne sera ni créée, ni reportée sur elle — `
+        + 'dis son organisme avec « Modifier », puis dépose l’avis de nouveau'
   }
 }
 
