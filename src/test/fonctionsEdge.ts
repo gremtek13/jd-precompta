@@ -161,24 +161,25 @@ export function consommationTenueBaissee(source: string): string {
   return muter(source, [[CONSOMMATION_TENUE_LEVEE, CONSOMMATION_TENUE_BAISSEE]])
 }
 
-/** La constante d'extract-piece qui compte les lectures directes (EDGE-Q1), telle qu'elle est servie : baissée. */
+/** La constante d'extract-piece qui compte les lectures directes (EDGE-Q1), baissée : la source d'avant sa migration. */
 export const LECTURES_DIRECTES_BAISSEES = 'const PLAFOND_DES_LECTURES_DIRECTES_EN_BASE = false'
-/** La même, levée : la source du jour où la migration `lectures_directes_et_receptions_reservees` sera en base. */
+/** La même, levée, telle qu'elle est servie depuis la migration `lectures_directes_et_receptions_reservees` (en production le 03/12/2026). */
 export const LECTURES_DIRECTES_LEVEES = 'const PLAFOND_DES_LECTURES_DIRECTES_EN_BASE = true'
 
-/** La source d'extract-piece telle qu'elle se servira APRÈS la migration : la constante levée, rien d'autre de changé. */
-export function lecturesDirectesLevees(source: string): string {
-  return muter(source, [[LECTURES_DIRECTES_BAISSEES, LECTURES_DIRECTES_LEVEES]])
+/** La source d'extract-piece telle qu'elle se servait AVANT la migration : la constante baissée, rien d'autre de changé — son
+ *  état d'avant reste éprouvé tant que son code existe. Une occurrence exactement de la constante levée, sinon `muter` lève. */
+export function lecturesDirectesBaissees(source: string): string {
+  return muter(source, [[LECTURES_DIRECTES_LEVEES, LECTURES_DIRECTES_BAISSEES]])
 }
 
-/** La constante de receive-email qui réserve chaque pièce jointe reçue (EDGE-Q2), telle qu'elle est servie : baissée. */
+/** La constante de receive-email qui réserve chaque pièce jointe reçue (EDGE-Q2), baissée : la source d'avant sa migration. */
 export const RECEPTIONS_RESERVEES_BAISSEES = 'const RECEPTIONS_RESERVEES_EN_BASE = false'
-/** La même, levée : la source du jour où la migration `lectures_directes_et_receptions_reservees` sera en base. */
+/** La même, levée, telle qu'elle est servie depuis la migration `lectures_directes_et_receptions_reservees` (en production le 03/12/2026). */
 export const RECEPTIONS_RESERVEES_LEVEES = 'const RECEPTIONS_RESERVEES_EN_BASE = true'
 
-/** La source de receive-email telle qu'elle se servira APRÈS la migration : la constante levée, rien d'autre de changé. */
-export function receptionsReserveesLevees(source: string): string {
-  return muter(source, [[RECEPTIONS_RESERVEES_BAISSEES, RECEPTIONS_RESERVEES_LEVEES]])
+/** La source de receive-email telle qu'elle se servait AVANT la migration : la constante baissée, rien d'autre de changé. */
+export function receptionsReserveesBaissees(source: string): string {
+  return muter(source, [[RECEPTIONS_RESERVEES_LEVEES, RECEPTIONS_RESERVEES_BAISSEES]])
 }
 
 /**

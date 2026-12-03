@@ -1,6 +1,6 @@
 // LE PLAFOND DES LECTURES DIRECTES D'EXTRACT-PIECE (EDGE-Q1 (A)) ET LA RÉSERVATION D'UNE PIÈCE JOINTE REÇUE PAR RECEIVE-EMAIL
 // (EDGE-Q2 (A)), tranchées par le cabinet sur la recommandation, préparées le 02/12/2026. La migration préparée
-// `lectures_directes_et_receptions_reservees` (supabase/preparees/20261202150000_…) pose deux journaux que les deux fonctions
+// `lectures_directes_et_receptions_reservees` (supabase/schema/20261203073025_…) pose deux journaux que les deux fonctions
 // écrivent SEULES, sous la clé du service, sans aucun droit aux rôles de l'API. L'application n'en lit rien : ce module ne redit
 // que leurs noms, le plafond et les deux drapeaux, pour que lecturesDirectesEtReceptions.test.ts confronte la migration, son
 // retour, son essai et les constantes des deux fonctions à une seule source. Le récit : HISTORIQUE.md, « 02/12/2026 — EDGE-Q1,
@@ -16,10 +16,10 @@
 // plus tardif (celui que le cabinet demande à Resend pour une pièce jointe perdue) la reprend après quatre minutes.
 
 /** Vrai quand la migration est en base : le jumeau de la constante d'extract-piece. */
-export const PLAFOND_DES_LECTURES_DIRECTES_EN_BASE: boolean = false
+export const PLAFOND_DES_LECTURES_DIRECTES_EN_BASE: boolean = true
 
 /** Vrai quand la migration est en base : le jumeau de la constante de receive-email. */
-export const RECEPTIONS_RESERVEES_EN_BASE: boolean = false
+export const RECEPTIONS_RESERVEES_EN_BASE: boolean = true
 
 /** Les lectures directes d'un compte par jour de Paris (la constante d'extract-piece ; la migration la borne à 1..100000).
  *  Cinq cents : vingt fois ce qu'un dépôt d'une journée chargée demande à un praticien, assez bas pour qu'une boucle hors de

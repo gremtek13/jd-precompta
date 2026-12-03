@@ -6,7 +6,7 @@ import {
   SCENARIOS_RECEPTION_SOUS_L_AUTEUR, jugerScenario, LECTURES_AU_BORD, LECTURES_AU_PLAFOND, LECTURES_DES_TROIS_SOURCES, LECTURES_HORS_DU_COMPTE,
   LECTURES_ILLISIBLES, type ContratFonction, type Contexte,
 } from '../test/contratsFonctions'
-import { CLE_PUBLIABLE, URL_PROJET, muter, prechauffer, slugsDesFonctions, sourceDe } from '../test/fonctionsEdge'
+import { CLE_PUBLIABLE, URL_PROJET, muter, prechauffer, receptionsReserveesBaissees, slugsDesFonctions, sourceDe } from '../test/fonctionsEdge'
 
 // LES EDGE FUNCTIONS APPELÉES EN HTTP, DANS LA SUITE (ligne 23 de la feuille de route).
 //
@@ -170,11 +170,21 @@ describe('le harnais part de TOUTES les fonctions', () => {
   })
 })
 
+// EDGE-Q2 (A), en production depuis le 03/12/2026 : la réservation levée, un rejeu de receive-email ne refait plus rien (éprouvé
+// dans edgeLecturesDirectesEtReceptions.test.ts). Les scénarios de rejeu de son contrat (`dejaRecue`) gardent ce que la fonction
+// d'hier tenait seule — la clé d'idempotence des pièces jointes écartées, filet de la réservation — et se jouent donc sur la
+// source dont la constante est baissée en mémoire, tant que ce code existe.
+const sourceDuScenario = (slug: string, scenario: { dejaRecue?: unknown }): string =>
+  slug === 'receive-email' && scenario.dejaRecue ? receptionsReserveesBaissees(sourceDe(slug)) : sourceDe(slug)
+
 describe.each(CONTRATS.map((c) => [c.slug, c] as const))('%s — contrats HTTP', (slug, contrat: ContratFonction) => {
   // Le compilateur se paie ici, une fois par fonction, pas dans le premier scénario.
-  beforeAll(() => { for (const s of [slug, ...(contrat.voisines ?? [])]) prechauffer(sourceDe(s)) })
+  beforeAll(() => {
+    for (const s of [slug, ...(contrat.voisines ?? [])]) prechauffer(sourceDe(s))
+    if (contrat.scenarios.some((s) => sourceDuScenario(slug, s) !== sourceDe(slug))) prechauffer(receptionsReserveesBaissees(sourceDe(slug)))
+  })
   it.each(contrat.scenarios.map((s) => [s.nom, s] as const))('%s', async (_nom, scenario) => {
-    expect(await jugerScenario(contrat, scenario, contexte)).toEqual([])
+    expect(await jugerScenario(contrat, scenario, contexte, sourceDuScenario(slug, scenario))).toEqual([])
   })
 })
 
@@ -1402,17 +1412,21 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
 describe.each(DEFAUTS_PLANTES.map((d) => [`${d.slug} : ${d.quoi}`, d] as const))('défaut planté — %s', (_nom, defaut) => {
   const contrat = CONTRATS.find((c) => c.slug === defaut.slug)!
   let mutee = ''
+  let vraie = ''
   beforeAll(() => {
     // L'ancre se pose une fois, ou la mutation est à réécrire : `muter` lève.
-    mutee = muter(sourceDe(defaut.slug), defaut.remplacements)
+    const scenario = contrat.scenarios.find((s) => s.nom === defaut.scenario)
+    vraie = scenario ? sourceDuScenario(defaut.slug, scenario) : sourceDe(defaut.slug)
+    mutee = muter(vraie, defaut.remplacements)
     for (const s of [defaut.slug, ...(contrat.voisines ?? [])]) prechauffer(sourceDe(s))
+    prechauffer(vraie)
     prechauffer(mutee)
   })
 
   it('les juges le voient — et ne voient rien sur la vraie source', async () => {
     const scenario = contrat.scenarios.find((s) => s.nom === defaut.scenario)
     expect(scenario, `scénario « ${defaut.scenario} » introuvable`).toBeDefined()
-    expect(await jugerScenario(contrat, scenario!, contexte)).toEqual([])
+    expect(await jugerScenario(contrat, scenario!, contexte, vraie)).toEqual([])
     const fautes = await jugerScenario(contrat, scenario!, contexte, mutee)
     expect(fautes.length, 'le défaut planté est passé inaperçu').toBeGreaterThan(0)
   })

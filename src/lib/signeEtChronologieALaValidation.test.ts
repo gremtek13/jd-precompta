@@ -12,7 +12,7 @@ import { REFUS_DU_TOTAL_NEGATIF, type FactureDeLaSerie } from './validationDeLaF
 
 const RACINE = new URL('../../', import.meta.url)
 const MIGRATION = readFileSync(
-  new URL('supabase/preparees/20261202160000_signe_et_chronologie_a_la_validation.sql', RACINE), 'utf8')
+  new URL('supabase/schema/20261203072507_signe_et_chronologie_a_la_validation.sql', RACINE), 'utf8')
 const CORPS = MIGRATION.slice(MIGRATION.search(/create\s+function\s+public\.garder_signe_et_chronologie_a_la_validation/i))
 const MESSAGES = [...CORPS.slice(0, CORPS.indexOf('\n$$;')).matchAll(/raise exception '((?:[^']|'')*)'/g)]
   .map((m) => m[1].replace(/''/g, "'"))
@@ -74,7 +74,7 @@ describe('refusDeLaChronologieDuDossier', () => {
 
   it('le drapeau : baissé, l’écran se tait ; levé, il dit le refus', () => {
     const d = { espace: 'client' as const, dateEmission: '2026-03-03', factures }
-    expect(chronologieDuDossierAvantLeClic(d)).toBe(SIGNE_ET_CHRONOLOGIE_PREVUE ? refusDeLaChronologieDuDossier(d) : null)
+    expect(chronologieDuDossierAvantLeClic(d)).toEqual(SIGNE_ET_CHRONOLOGIE_PREVUE ? refusDeLaChronologieDuDossier(d) : null)
     expect(chronologieDuDossierAvantLeClic(d, false)).toBeNull()
     expect(chronologieDuDossierAvantLeClic(d, true)?.cle).toBe('date_avant_la_derniere_du_dossier')
   })

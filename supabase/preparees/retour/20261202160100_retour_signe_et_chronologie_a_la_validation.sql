@@ -1,4 +1,4 @@
--- LE RETOUR DE `signe_et_chronologie_a_la_validation` (supabase/preparees/20261202160000_signe_et_chronologie_a_la_validation.sql ;
+-- LE RETOUR DE `signe_et_chronologie_a_la_validation` (supabase/schema/20261203072507_signe_et_chronologie_a_la_validation.sql ;
 -- FACT2-Q3 et FACT2-Q4) : il retire le déclencheur et sa fonction, rien d'autre — aucune donnée : une facture validée sous
 -- ces règles garde ses montants et sa date, et une facture au TTC négatif, ou une facture du client « Ventes » datée d'avant
 -- la plus récente du dossier dans une autre série, se valide de nouveau, comme avant. Il se COLLE (ses deux instructions de

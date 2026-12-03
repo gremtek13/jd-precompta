@@ -57539,3 +57539,23 @@ redéploie par sa ligne d'import au commit `eeed5263da37efb680374e6e64fb1eff00af
 commit est celui du dépôt, à l'octet. La recherche par tiers de `lister_pieces` (SECU5-Q1 (B), relue par SECU7 sans
 défaut établi) est donc en production : en santé, parmi les achats et les notes de frais seuls, partout littérale.
 Reste à redéployer, avec la levée d'EDGE-Q1 et Q2 seulement : `extract-piece` et `receive-email`.
+
+### 03/12/2026 — CINQ MIGRATIONS EN PRODUCTION (278 À 282)
+
+Le cabinet a répondu aux fiches du 02/12 (soixante-six réponses, toutes à l'option recommandée) et accordé les migrations. Cinq
+sont parties par l'outil, le texte du fichier à l'identique, chacune relue à l'empreinte de sa ligne d'historique :
+`20261203072427_montants_et_taux_a_la_validation` (278, FACT2-Q1 et Q2, `51521250…`), `20261203072507_signe_et_chronologie_a_la_validation`
+(279, FACT2-Q3 et Q4, `4d204d22…`), `20261203072733_citations_dans_leur_dossier` (280, CATDOS-Q1 (B), `912de360…`),
+`20261203072917_citations_entre_dossiers` (281, CATDOS2-Q1 (A), `3c45a103…`), `20261203073025_lectures_directes_et_receptions_reservees`
+(282, EDGE-Q1 et Q2 (A), `a40156a7…` ; l'outil n'a attendu aucune confirmation). Les contrôles de l'export : la dérive, 282 fichiers et
+282 migrations, `64eb6dd8f6994f139e5050fcf6234bf7` des deux côtés ; l'inventaire, 3 705 objets, `5c93f4f508e80d908a664f2d929ebe07` des
+deux côtés ; le socle inchangé (85 instructions, `5e5d02c4…`, aucune des cinq n'y touche). Une copie de `replique_277` portée à 282 par
+les cinq fichiers, sous le propriétaire (gardée, `replique_282`, même empreinte d'historique que la production) : les cinq essais
+justes (`montantsEtTauxALaValidation`, `signeEtChronologieALaValidation`, `citationsDansLeurDossier` 0 en faute sur 21 étapes,
+`citationsEntreDossiers` 0 en faute sur 140 lignes, ses quatre mutations qui mordent, `lecturesDirectesEtReceptionsReservees`),
+`factures` et `validationExercice` sans faute, `rls.sql` 0 en faute, 186 mutations qui mordent, le bloc LR joué, LG en attente de NEUF1.
+Les drapeaux levés dans le même commit : `SIGNE_ET_CHRONOLOGIE_PREVUE` ; `PLAFOND_DES_LECTURES_DIRECTES_EN_BASE` (`extract-piece`) et
+`RECEPTIONS_RESERVEES_EN_BASE` (`receive-email`) avec leurs jumeaux, les deux fonctions à redéployer depuis ce commit. Le tableau des
+préparées perd ses lignes 21 à 25 (reste NEUF1, à coller par le cabinet : le bloc éprouvé sur une copie de `replique_282`, l'empreinte
+de l'historique `3a8d88c0…` égale au fichier, les blocs LG et S1bis de `rls.sql` sans faute, leurs quatre mutations qui mordent).
+

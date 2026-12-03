@@ -286,7 +286,11 @@ describe('pointsDeLaChecklist : l’exemplaire d’une facture source (VF6a)', (
     ['desynchronisees', { piecesValidees: [piece({ montant_ttc: 150, montant_ht: 125, montant_tva: 25 })], categories: [HONORAIRES], lignes: [ENCAISSEMENT], ecritures: ECRITURE }, { source: 0, autre: 1 }],
     // Le témoin : la pièce telle que son écriture l'a écrite est à jour — l'écriture est bien celle de la génération.
     ['desynchronisees', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT], ecritures: ECRITURE }, { source: 0, autre: 0 }],
-    ['desequilibrees', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT], ecritures: ECRITURE }, { source: 0, autre: 0 }],
+    ['desequilibrees', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT], ecritures: ECRITURE }, { source: 0, autre: 0 }],    // GEN-Q4 : sans écriture et sans paiement, la pièce attend son paiement ; rapprochée, ou déjà écrite, elle n'attend plus.
+    ['pieces-en-attente-de-paiement', { piecesValidees: [piece({})], categories: [HONORAIRES] }, { source: 0, autre: 1 }],
+    ['pieces-en-attente-de-paiement', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT] }, { source: 0, autre: 0 }],
+    ['pieces-en-attente-de-paiement', { piecesValidees: [piece({})], categories: [HONORAIRES], ecritures: ECRITURE.slice(0, 2) }, { source: 0, autre: 0 }],
+    ['pieces-en-attente-de-paiement', { piecesValidees: [piece({})], categories: [HONORAIRES], paiementsPartiels: true }, { source: 0, autre: 0 }],
   ]
   const nb = (d: Partial<DonneesDeLaChecklist>, id: string, sources: ReadonlySet<string>) =>
     pointsDeLaChecklist(donnees({ ...d, facturesSources: sources }), CONTEXTE).tousLesPointsATraiter.find((p) => p.id === id)?.nb

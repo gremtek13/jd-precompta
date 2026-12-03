@@ -117,7 +117,7 @@ const REFUS_TROP_VOLUMINEUX = "Fichier trop volumineux pour l'extraction automat
 // dépose sans texte. Le journal ne dit que le fait, jamais le compte. La constante, BAISSÉE jusqu'à ce que la migration soit en
 // base, et son jumeau `PLAFOND_DES_LECTURES_DIRECTES_EN_BASE` de src/lib/lecturesDirectesEtReceptions.ts
 // (edgeLecturesDirectesEtReceptions.test.ts les veut égaux, et joue les deux états). Baissée : la fonction d'hier.
-const PLAFOND_DES_LECTURES_DIRECTES_EN_BASE = false
+const PLAFOND_DES_LECTURES_DIRECTES_EN_BASE = true
 const PLAFOND_DES_LECTURES_DIRECTES_PAR_JOUR = 500
 const CODE_DU_PLAFOND_DES_LECTURES = "plafond"
 const REFUS_DU_PLAFOND_DES_LECTURES =

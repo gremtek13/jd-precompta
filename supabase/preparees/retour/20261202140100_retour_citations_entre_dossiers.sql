@@ -1,4 +1,4 @@
--- LE RETOUR DE CATDOS2-Q1 (`citations_entre_dossiers`, supabase/preparees/20261202140000_citations_entre_dossiers.sql) : retire
+-- LE RETOUR DE CATDOS2-Q1 (`citations_entre_dossiers`, supabase/schema/20261203072917_citations_entre_dossiers.sql) : retire
 -- ce que la migration a posé, et rien d'autre — les onze déclencheurs du citant, les six du cité, la porte d'accès des trois
 -- tables qui ne la portaient pas (`emails_envoyes`, `facture_superpdp_events`, `supplements`), puis les deux fonctions. Aucune
 -- donnée ne change : les clés étrangères simples d'hier restent, et une ligne qui cite ce qui appartient à un autre dossier

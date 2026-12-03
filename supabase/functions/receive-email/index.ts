@@ -1552,7 +1552,7 @@ export const PLAFOND_DES_LECTURES_PAR_JOUR = 100
 // fermé, comme toute autre perte. La constante, BAISSÉE jusqu'à ce que la migration soit en base, et son jumeau
 // `RECEPTIONS_RESERVEES_EN_BASE` de src/lib/lecturesDirectesEtReceptions.ts (edgeLecturesDirectesEtReceptions.test.ts les veut
 // égaux, et joue les deux états). Baissée : la fonction d'hier, rien n'est réservé ni achevé.
-const RECEPTIONS_RESERVEES_EN_BASE = false
+const RECEPTIONS_RESERVEES_EN_BASE = true
 
 /** Réserve une pièce jointe : son empreinte quand elle est à cette réception, « prise » si une autre l'a, « illisible » sinon. */
 async function reserverLaPieceJointe(

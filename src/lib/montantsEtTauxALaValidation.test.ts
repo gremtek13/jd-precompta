@@ -9,7 +9,7 @@ import { calculerLigne, calculerTotaux } from './montantsFacture'
 // au centime. Éprouvée sur une réplique à 277 (HISTORIQUE.md, 02/12/2026) ; ici, ses mots confrontés à ceux de l'écran.
 
 const MIGRATION = readFileSync(
-  new URL('../../supabase/preparees/20261202100000_montants_et_taux_a_la_validation.sql', import.meta.url), 'utf8')
+  new URL('../../supabase/schema/20261203072427_montants_et_taux_a_la_validation.sql', import.meta.url), 'utf8')
 
 /** Le texte du `raise exception` qui suit `if new.statut_tva = '<statut>'`, ou celui du refus de l'exonéré qui suit. */
 function gabarit(statut: 'franchise' | 'exonere'): string {

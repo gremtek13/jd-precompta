@@ -1,4 +1,4 @@
--- LE RETOUR DE `montants_et_taux_a_la_validation` (supabase/preparees/20261202100000_montants_et_taux_a_la_validation.sql ;
+-- LE RETOUR DE `montants_et_taux_a_la_validation` (supabase/schema/20261203072427_montants_et_taux_a_la_validation.sql ;
 -- FACT2-Q1 et FACT2-Q2) : il retire le déclencheur et sa fonction, rien d'autre — aucune donnée : une facture validée sous
 -- ces règles garde ses montants et ses lignes, et une facture dont l'en-tête n'est pas la somme de ses lignes, ou une ligne
 -- taxée d'une franchise ou d'un exonéré, se valide de nouveau, comme avant. Il se COLLE (ses deux instructions de retrait
