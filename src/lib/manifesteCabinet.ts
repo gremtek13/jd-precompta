@@ -1,4 +1,5 @@
 import { estCouleurHexValide } from './colors'
+import { NOM_DU_PRODUIT } from './identiteDuProduit'
 
 // Le manifeste d'application d'un cabinet qui a son propre logo. C'est lui que lit le navigateur pour
 // INSTALLER l'application (nom, icône, adresse de départ), à la place de public/manifest.webmanifest :
@@ -53,7 +54,7 @@ export function manifesteDuCabinet(p: {
   couleurPrimaire: string | null
 }): ManifesteApplication {
   const racine = new URL('/', p.origine).href
-  const nom = p.nom?.trim() || 'JD Precompta'
+  const nom = p.nom?.trim() || NOM_DU_PRODUIT
   return {
     id: ID_APPLICATION,
     name: nom,

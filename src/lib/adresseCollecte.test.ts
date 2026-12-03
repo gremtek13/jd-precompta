@@ -52,7 +52,8 @@ describe('la composition : <code du dossier>@<domaine>, une seule fois', () => {
     parcourir(racine, '')
     // Un plancher : sans lui, « un seul endroit » passerait aussi pour un balayage qui ne lit rien.
     expect(lus).toBeGreaterThan(200)
-    expect(ecrivent).toEqual(['lib/adresseCollecte.ts'])
+    // Depuis NEUFQ3-Q1 (A) l'endroit unique est `identiteDuProduit.ts` ; `adresseCollecte.ts` le lit.
+    expect(ecrivent).toEqual(['lib/identiteDuProduit.ts'])
   })
 
   // receive-email ne lit le dossier que dans une adresse de CE domaine (relecture adverse de sécurité des Edge Functions,

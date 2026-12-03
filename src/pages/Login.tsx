@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
+import { NOM_DU_PRODUIT } from '../lib/identiteDuProduit'
 import { ADRESSE_DE_RETOUR, MESSAGE_LIEN_DEMANDE, messageErreurDeConnexion, messageErreurDuLien } from '../lib/recuperationMotDePasse'
 
 // `avis` : ce que le lien de l'adresse n'a pas pu faire (expiré, déjà servi…), voir AuthContext. Il ouvre d'emblée la
@@ -75,7 +76,7 @@ export default function Login({ avis = null }: { avis?: string | null }) {
     <div className="login-shell">
       <div className="card login-card">
         <div className="brand-mark brand-mark-lg" style={{ margin: '0 auto' }}>JD</div>
-        <h1>JD Precompta</h1>
+        <h1>{NOM_DU_PRODUIT}</h1>
         {mode === 'connexion' ? (
           <>
             <p className="muted" style={{ marginBottom: 20 }}>Connexion à ton espace</p>

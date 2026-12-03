@@ -37,6 +37,7 @@ import BoutonInstallation from './BoutonInstallation'
 import { EmplacementPanneauDroit, FournisseurPanneauDroit } from './PanneauDroit'
 import PoigneeRedimensionnement from './PoigneeRedimensionnement'
 import { usePanneauDroitContexte } from '../lib/panneauDroit'
+import { NOM_DU_PRODUIT } from '../lib/identiteDuProduit'
 import {
   CLE_LARGEUR_BARRE, CLE_LARGEUR_PANNEAU, LARGEUR_BARRE, LARGEUR_BARRE_REDUITE, LARGEUR_PANNEAU, bornesBarre, bornesPanneau,
   largeurBarre, largeurPanneau, lireLargeur, retenirLargeur,
@@ -205,7 +206,7 @@ function Coque() {
           <IconCadenas width={16} height={16} />
           Sécurité du compte
         </NavLink>
-        <BoutonInstallation nomApplication={branding?.logoUrl ? branding.nom : 'JD Precompta'} fermerMenu={fermer} />
+        <BoutonInstallation nomApplication={branding?.logoUrl ? branding.nom : NOM_DU_PRODUIT} fermerMenu={fermer} />
         <button type="button" className="nav-menu-item" onClick={() => { toggleTheme(); fermer() }}>
           {theme === 'dark' ? <IconSun width={16} height={16} /> : <IconMoon width={16} height={16} />}
           {theme === 'dark' ? 'Mode clair' : 'Mode sombre'}

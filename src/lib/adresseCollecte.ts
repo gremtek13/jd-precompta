@@ -1,5 +1,6 @@
 import { poids, TAILLE_MAX_PIECE, TYPES_DES_FICHIERS_DE_PIECE } from './bornesStockage'
 import type { ReponseDeLaBase } from './couvertureReleve'
+import { DOMAINE_DES_EMAILS } from './identiteDuProduit'
 import { messageErreur } from './messageErreur'
 
 // L'ADRESSE DE COLLECTE PAR E-MAIL D'UN DOSSIER, EN UN SEUL ENDROIT (ligne 22.93 ; décision du cabinet du 13/10/2026,
@@ -18,7 +19,8 @@ import { messageErreur } from './messageErreur'
 // `lireLAdresseDeCollecte`, qui l'attend par `await` (un constructeur de requête n'est pas une promesse : voir
 // src/lib/couvertureReleve.ts).
 
-export const DOMAINE_COLLECTE_EMAIL = 'precompta.jdarnis.fr'
+// Lu de `identiteDuProduit.ts` (NEUFQ3-Q1 (A)) : la valeur est la même qu'hier, écrite à un seul endroit.
+export const DOMAINE_COLLECTE_EMAIL = DOMAINE_DES_EMAILS
 
 /**
  * L'adresse de collecte d'un dossier, ou null quand son code n'est pas (encore) là : la composition du côté cabinet, telle
