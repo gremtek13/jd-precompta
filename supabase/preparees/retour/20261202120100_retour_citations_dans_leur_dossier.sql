@@ -1,4 +1,4 @@
--- LE RETOUR DE CATDOS-Q1 (`citations_dans_leur_dossier`, supabase/preparees/20261202120000_citations_dans_leur_dossier.sql) :
+-- LE RETOUR DE CATDOS-Q1 (`citations_dans_leur_dossier`, supabase/schema/20261203072733_citations_dans_leur_dossier.sql) :
 -- retire ce que la migration a posé, et rien d'autre — les huit déclencheurs du citant, les trois du cité, la porte d'accès de
 -- `tiers_categories` (que la migration y a posée), puis les deux fonctions. Aucune donnée ne change : les clés étrangères
 -- simples d'hier restent, et une ligne qui cite ce qui appartient à un autre dossier redevient possible, comme avant ; une

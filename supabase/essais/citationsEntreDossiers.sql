@@ -3,7 +3,7 @@
 -- propre transaction ; le semis passe `session_replication_role` et retire les contraintes CHECK le temps de l'essai). La garde
 -- de tête refuse la base `postgres` (la production), une base sans le rôle `proprietaire` et un appelant qui n'est pas
 -- superutilisateur. Le récit : HISTORIQUE.md, « 02/12/2026 — CATDOS2-Q1 (A) » ; la règle déjà préparée pour huit couples :
--- supabase/preparees/20261202120000_citations_dans_leur_dossier.sql ; le reste : supabase/preparees/20261202140000_citations_entre_dossiers.sql.
+-- supabase/schema/20261203072733_citations_dans_leur_dossier.sql ; le reste : supabase/schema/20261203072917_citations_entre_dossiers.sql.
 --
 -- LA BOUCLE PART DU CATALOGUE : toute clé étrangère simple (une colonne) entre deux tables de public qui portent chacune une
 -- colonne `dossier_id` directe — l'auto-référence comprise (`remplace_id`…) — est un COUPLE (table citante, colonne, table citée).

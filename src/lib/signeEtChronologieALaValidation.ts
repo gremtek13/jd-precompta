@@ -2,7 +2,7 @@ import { remplirModele } from './encaissementsFactures'
 import { REFUS_DU_TOTAL_NEGATIF, type FactureDeLaSerie } from './validationDeLaFacture'
 
 // LE TOTAL D'UNE FACTURE ET LA CHRONOLOGIE DU DOSSIER, JUGÉS À LA VALIDATION (FACT2-Q3 et FACT2-Q4, tranchées (A) par le
-// cabinet le 02/12/2026 ; migration PRÉPARÉE, pas appliquée : supabase/preparees/20261202160000_signe_et_chronologie_a_la_validation.sql,
+// cabinet le 02/12/2026 ; migration PRÉPARÉE, pas appliquée : supabase/schema/20261203072507_signe_et_chronologie_a_la_validation.sql,
 // éprouvée par supabase/essais/signeEtChronologieALaValidation.sql ; HISTORIQUE.md, « 02/12/2026 — FACT3 »).
 // Un module PUR — il ne lit rien en base, ne lit pas l'horloge — qui redit les deux refus de la garde
 // `garder_signe_et_chronologie_a_la_validation`, dans son ordre, sous ses mots et son code ; son test les confronte au texte
@@ -18,7 +18,7 @@ import { REFUS_DU_TOTAL_NEGATIF, type FactureDeLaSerie } from './validationDeLaF
 // pas ce qu'elle accepte.
 
 /** La migration `signe_et_chronologie_a_la_validation` est-elle en base ? Baissé : préparée, pas appliquée. */
-export const SIGNE_ET_CHRONOLOGIE_PREVUE: boolean = false
+export const SIGNE_ET_CHRONOLOGIE_PREVUE: boolean = true
 
 /** Les refus de la garde, dans son ordre. « % » : ce que la base y écrit (une date JJ/MM/AAAA, un numéro). */
 export const REFUS_SIGNE_ET_CHRONOLOGIE = [

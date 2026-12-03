@@ -1,4 +1,4 @@
-import { analyserEcritures, ecrituresSansObjet, piecesAComptabiliser } from './ecritures'
+import { analyserEcritures, attendSonPaiement, ecrituresSansObjet, piecesAComptabiliser } from './ecritures'
 import { estOuvert, MODULE_DE_L_ONGLET, type Module, type ModuleOptionnel } from './modulesDuCabinet'
 import { banquesDuDossier } from './banqueDuMouvement'
 import { detailDesNotesRapprochees, horsDesNotesDeLExploitant, LIBELLE_NOTES_RAPPROCHEES, notesDeFraisRapprochees } from './noteDeFraisEnTresorerie'
@@ -410,6 +410,16 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   const etatsLettrages = etatsDesLettragesManuels(ecritures, toutesPieces, lettragesManuels, modele)
   const lettreesALaMain = piecesLettreesALaMain(etatsLettrages)
   const nbSansContrepartie = piecesSansContrepartie.filter((id) => !lettreesALaMain.has(id)).length
+  // LES PIÈCES QUI ATTENDENT LEUR PAIEMENT (GEN-Q4 (A), réponse du cabinet du 03/12/2026) : en trésorerie, « Générer » n'écrit
+  // plus une pièce validée qu'aucun paiement ne règle (DEMO2-Q4, `attendSonPaiement`), et la Vue d'ensemble, qui la disait hier
+  // « en attente de rapprochement bancaire » par son écriture, ne la disait plus. Le même calcul que la génération et que le
+  // préalable de la validation (`pieces-en-attente-de-paiement`), en attention : la validation seule retient. Muet quand les
+  // paiements ne sont pas lus en entier (le relevé, les parts, la caisse) : une pièce payée y paraîtrait sans paiement.
+  const piecesEcrites = new Set(ecritures.flatMap((e) => (e.piece_id ? [e.piece_id] : [])))
+  const enAttenteDePaiement = paiementsPartiels || reglementsPartiels || paiementsDeLaCaisseInconnus
+    ? []
+    : aComptabiliser.filter(({ piece, ...cible }) =>
+      !piecesEcrites.has(piece.id) && attendSonPaiement(piece, cible, paiements.get(piece.id) ?? [], modele)).map((x) => x.piece)
   const ecrituresSansObjetDuDossier = ecrituresSansObjet(ecritures, piecesJugees, categories, acquisitions, frontiere, modele.plan, facturesSources)
   // Les mouvements du relevé affectés à une catégorie sans justificatif (ligne 26.6) : leur écriture n'a
   // pas de pièce, par construction, et n'est pas une rupture de la piste d'audit.
@@ -1036,6 +1046,12 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       // point dit ce qui manque — un paiement rapproché —, pas une écriture incomplète.
       label: modele.mode === 'engagement' ? 'facture(s) sans règlement rapproché' : 'écriture(s) en attente de rapprochement bancaire',
       action: 'Voir les écritures à rapprocher', nb: nbSansContrepartie, cible: 'banque', severite: 'attention',
+    },
+    {
+      id: 'pieces-en-attente-de-paiement',
+      label: 'pièce(s) validée(s) qu’aucun paiement ne règle — rien ne s’écrit pour elles avant leur paiement',
+      action: 'Rapprocher leur paiement', nb: enAttenteDePaiement.length, cible: 'banque', severite: 'attention',
+      detail: detailPiecesSansDate(enAttenteDePaiement), exercice: datesDesPieces(enAttenteDePaiement),
     },
     { id: 'lignes-non-rapprochees', label: 'ligne(s) bancaire(s) non rapprochée(s)', action: 'Voir les opérations à rapprocher', nb: lignesNonRapprochees.length, cible: 'banque', severite: 'attention', exercice: datesDesMouvements(lignesNonRapprochees) },
     // En trésorerie, la note de frais de l'exploitant rapprochée de son remboursement (conception 58, § 2.1 ;

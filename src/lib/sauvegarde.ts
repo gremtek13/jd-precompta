@@ -1079,6 +1079,8 @@ export const RELATIONS_PREVUES: readonly Relation[] = [
   { enfant: 'saisies_2035e', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   // Les sauvegardes téléchargées (SAUVQ1-Q1) : une table du cabinet, hors de l'export d'un dossier.
   { enfant: 'sauvegardes_telechargees', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
+  // Les réservations des pièces jointes reçues (EDGE-Q2, en production depuis le 03/12/2026, 282) : elles partent avec leur dossier.
+  { enfant: 'receptions_reservees', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'exercices', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'imports_factures', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'factures_importees', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
@@ -1476,6 +1478,11 @@ export const ORDRE_RESTAURATION_PREVU: readonly string[] = [
   'categories',
   'comptes_bancaires',
   'comptes_courants_associes',
+  // Les deux journaux des fonctions de lecture et de réception (EDGE-Q1 et EDGE-Q2, `lectures_directes_et_receptions_reservees`,
+  // en production depuis le 03/12/2026) : un compteur du jour par compte et des réservations de moins d'un jour, écrits sous la
+  // clé du service seule, sans policy ni droit d'API — hors de l'export d'un dossier, que la restauration saute.
+  'lectures_directes_d_extract_piece',
+  'receptions_reservees',
   'connexions_bancaires',
   'connexions_plateformes',
   // Le journal de consommation de l'assistant (ASSIST-Q1) : une table du cabinet, après ses deux parents (le cabinet et le
@@ -1902,6 +1909,8 @@ export const CLES_PRIMAIRES_PREVUES: Readonly<Record<string, readonly string[]>>
   facture_numerotation: ['dossier_id', 'annee', 'type'],
   factures_importees: ['facture_id'],
   originaux_liberes: ['chemin'],
+  lectures_directes_d_extract_piece: ['compte', 'jour'],
+  receptions_reservees: ['empreinte'],
   options_des_cabinets: ['cabinet_id', 'module'],
   plan_comptable_cabinet: ['cabinet_id', 'role'],
   pieces_hors_de_france_taux: ['fiche_id', 'code_tva', 'taux'],
@@ -2082,6 +2091,9 @@ export const CHEMINS_DOSSIER_PREVUS: Readonly<Record<string, CheminDossier>> = {
   consommations_de_l_assistant: { acces: 'cabinet' },
   // Les sauvegardes téléchargées (SAUVQ1-Q1) : une sauvegarde ne porte pas sa propre trace.
   sauvegardes_telechargees: { acces: 'cabinet' },
+  // Les journaux d'extract-piece et de receive-email (EDGE-Q1, EDGE-Q2) : aucune session ne les lit, rien ne s'en restaure.
+  lectures_directes_d_extract_piece: { acces: 'cabinet' },
+  receptions_reservees: { acces: 'cabinet' },
 
   categories: { acces: 'partage' },
   natures_immobilisation: { acces: 'partage' },

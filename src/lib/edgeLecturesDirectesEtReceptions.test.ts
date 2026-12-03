@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { CONTRATS, jouerScenario, jugerScenario, type Contexte, type ContratFonction, type Scenario } from '../test/contratsFonctions'
 import {
   LECTURES_DIRECTES_BAISSEES, LECTURES_DIRECTES_LEVEES, PERSONNES, RECEPTIONS_RESERVEES_BAISSEES, RECEPTIONS_RESERVEES_LEVEES,
-  chargerFonction, decrire, depensesDe, lecturesDirectesLevees, mondeDeReference, muter, prechauffer, receptionsReserveesLevees,
+  chargerFonction, decrire, depensesDe, lecturesDirectesBaissees, mondeDeReference, muter, prechauffer, receptionsReserveesBaissees,
   sourceDe, type Monde,
 } from '../test/fonctionsEdge'
 import {
@@ -12,9 +12,9 @@ import {
 } from './lecturesDirectesEtReceptions'
 
 // LE PLAFOND DES LECTURES DIRECTES D'EXTRACT-PIECE (EDGE-Q1 (A)) ET LA RÉSERVATION D'UNE PIÈCE JOINTE PAR RECEIVE-EMAIL (EDGE-Q2
-// (A)), en HTTP, sur la vraie source des deux fonctions, servie (les constantes BAISSÉES : la fonction d'hier) et levée en mémoire
-// (le jour où la migration préparée `lectures_directes_et_receptions_reservees` sera en base). Ce que ce fichier établit :
-//   - servies, les deux constantes sont baissées, une fois, et les drapeaux jumeaux de l'application les redisent ;
+// (A)), en HTTP, sur la vraie source des deux fonctions, servie (les constantes LEVÉES depuis le 03/12/2026, 282) et baissée en mémoire
+// (la fonction d'hier, éprouvée tant que son code existe). Ce que ce fichier établit :
+//   - servies, les deux constantes sont levées, une fois, et les drapeaux jumeaux de l'application les redisent ;
 //   - baissées, ni compteur ni réservation : aucun appel des trois fonctions SQL ;
 //   - levées, TOUT le contrat de chaque fonction passe encore (les rejeux de receive-email à part : levée, un rejeu ne refait
 //     rien, et c'est ce qui est voulu) ;
@@ -42,18 +42,20 @@ const FONCTIONS_SQL = ['compter_une_lecture_directe', 'reserver_une_reception', 
 const EXTRACT = contrat('extract-piece')
 const RECEPTION = contrat('receive-email')
 const extractServie = () => sourceDe('extract-piece')
-const extractLevee = () => lecturesDirectesLevees(extractServie())
+const extractLevee = extractServie
+const extractBaissee = () => lecturesDirectesBaissees(extractServie())
 const receptionServie = () => sourceDe('receive-email')
-const receptionLevee = () => receptionsReserveesLevees(receptionServie())
+const receptionLevee = receptionServie
+const receptionBaissee = () => receptionsReserveesBaissees(receptionServie())
 
-beforeAll(() => { for (const s of [extractServie(), extractLevee(), receptionServie(), receptionLevee()]) prechauffer(s) })
+beforeAll(() => { for (const s of [extractServie(), extractBaissee(), receptionServie(), receptionBaissee()]) prechauffer(s) })
 
 describe('les constantes des deux fonctions et leurs jumeaux de l’application', () => {
-  it('servies, baissées, une fois exactement ; levées en mémoire, rien d’autre ne change', () => {
-    expect(extractServie().split(LECTURES_DIRECTES_BAISSEES)).toHaveLength(2)
-    expect(extractLevee().replace(LECTURES_DIRECTES_LEVEES, LECTURES_DIRECTES_BAISSEES)).toBe(extractServie())
-    expect(receptionServie().split(RECEPTIONS_RESERVEES_BAISSEES)).toHaveLength(2)
-    expect(receptionLevee().replace(RECEPTIONS_RESERVEES_LEVEES, RECEPTIONS_RESERVEES_BAISSEES)).toBe(receptionServie())
+  it('servies, levées, une fois exactement ; baissées en mémoire, rien d’autre ne change', () => {
+    expect(extractServie().split(LECTURES_DIRECTES_LEVEES)).toHaveLength(2)
+    expect(extractBaissee().replace(LECTURES_DIRECTES_BAISSEES, LECTURES_DIRECTES_LEVEES)).toBe(extractServie())
+    expect(receptionServie().split(RECEPTIONS_RESERVEES_LEVEES)).toHaveLength(2)
+    expect(receptionBaissee().replace(RECEPTIONS_RESERVEES_BAISSEES, RECEPTIONS_RESERVEES_LEVEES)).toBe(receptionServie())
   })
 
   it('les drapeaux de l’application redisent les constantes servies, et le plafond est le même', () => {
@@ -82,7 +84,7 @@ describe('extract-piece', () => {
   const cle = () => client
 
   it('baissée (servie) : la lecture d’hier, aucun compteur', async () => {
-    const { monde, r } = await jouerScenario(EXTRACT, image, contexte, { source: extractServie() })
+    const { monde, r } = await jouerScenario(EXTRACT, image, contexte, { source: extractBaissee() })
     expect(r.statut).toBe(200)
     expect(monde.journal.filter((e) => e.genre === 'rpc' && FONCTIONS_SQL.includes(e.nom))).toEqual([])
   })
@@ -180,7 +182,7 @@ describe('receive-email', () => {
   }
 
   it('baissée (servie) : la réception d’hier, aucune réservation', async () => {
-    const { monde, r } = await jouerScenario(RECEPTION, deposee, contexte, { source: receptionServie() })
+    const { monde, r } = await jouerScenario(RECEPTION, deposee, contexte, { source: receptionBaissee() })
     expect(r.statut).toBe(200)
     expect(monde.journal.filter((e) => e.genre === 'rpc' && FONCTIONS_SQL.includes(e.nom))).toEqual([])
     expect(monde.receptionsReservees).toEqual({})

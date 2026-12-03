@@ -294,6 +294,10 @@ seule sur 264 (sa garde exige le corps que 262 a posé, `a7ebd230…`) : son ess
 | 24 | FACT3 | `20261202160000_signe_et_chronologie_a_la_validation` |
 | 26 | NEUF1 | `20261202170000_logos_des_cabinets_sans_listage` (à coller ; avant 20) |
 
+**Le 03/12/2026**, sur l'accord du cabinet, 21, 24, 22, 23 et 25 sont en production par l'outil (278 à 282 : `20261203072427`,
+`20261203072507`, `20261203072733`, `20261203072917`, `20261203073025`), rangées dans `supabase/schema/` et sorties du tableau ; l'ordre de la
+chaîne redevient 5 à 19, 26, puis 20. NEUF1 (26) reste à coller.
+
 Ce qu'était l'ordre à 261 : 19 ter d'abord (262), puis les trois de 19 ter a à c (dont 263 et 264), puis 19 quater — les deux
 premiers pas sont faits ; 19 ter a avant 6 et 7 aussi (la réponse à une demande, le paiement déclaré et la pièce vue ne
 vérifient le dossier de leur pièce qu'à leur insertion : sans la règle, la pièce changerait encore de dossier — sondé au bout de

@@ -1,7 +1,7 @@
 -- LES MONTANTS ET LES TAUX D'UNE FACTURE JUGÉS À SA VALIDATION (FACT2-Q1 ET FACT2-Q2), ÉPROUVÉS EN BASE (02/12/2026) — à
 -- rejouer par `execute_sql` après toute migration qui touche `factures_emises`, `facture_lignes`, leurs déclencheurs,
 -- `enregistrer_facture`, `centimes_ligne_facture` ou la garde des factures. La migration, PRÉPARÉE, pas appliquée :
--- supabase/preparees/20261202100000_montants_et_taux_a_la_validation.sql (son retour : supabase/preparees/retour/) ; le
+-- supabase/schema/20261203072427_montants_et_taux_a_la_validation.sql (son retour : supabase/preparees/retour/) ; le
 -- module dont elle dit les mots : src/lib/statutTva.ts (`refusTauxPositif`), confronté par
 -- src/lib/montantsEtTauxALaValidation.test.ts ; le récit : HISTORIQUE.md, « 02/12/2026 — LA FACTURATION D'UN PRATICIEN,
 -- RELUE PAR L'EXÉCUTION » et « 02/12/2026 — FACT2 : LES ESSAIS REPRIS ».

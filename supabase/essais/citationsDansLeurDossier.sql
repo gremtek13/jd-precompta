@@ -1,7 +1,7 @@
 -- Essai de CATDOS-Q1 — ce qu'une ligne d'un dossier cite est de son dossier : la catégorie d'une pièce, d'un mouvement ou d'un
 -- tiers, la nature d'un bien, l'échéance de cotisation d'un document ou d'un mouvement, la déclaration de TVA d'un mouvement ou
 -- d'une écriture ; et ce qui est cité ne change pas de dossier (la migration préparée
--- supabase/preparees/20261202120000_citations_dans_leur_dossier.sql). SUR UNE RÉPLIQUE SEULEMENT, par psql (`-f`, pas `-1` :
+-- supabase/schema/20261203072733_citations_dans_leur_dossier.sql). SUR UNE RÉPLIQUE SEULEMENT, par psql (`-f`, pas `-1` :
 -- le fichier ouvre et ANNULE sa propre transaction). Sans la migration, une ligne dit qu'il attend, et rien d'autre. Le récit :
 -- HISTORIQUE.md, « 02/12/2026 — LE CONTRÔLE DE LA SÉCURITÉ DE LA BASE À 277 » et « 02/12/2026 — CATDOS-Q1 (B) ».
 --   1 à 3.  Le membre d'équipe d'essai, affecté à `test` seul, ne pose la catégorie propre d'un AUTRE dossier ni sur une pièce,

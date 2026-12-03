@@ -16,6 +16,18 @@ vi.mock('../../lib/mentionsFigees', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/mentionsFigees')>()), MENTIONS_FIGEES_EXPORTEES: false,
 }))
 
+// LA CHRONOLOGIE DU DOSSIER (FACT2-Q4, `signe_et_chronologie_a_la_validation`, en production depuis le 03/12/2026) : ces tests
+// gardent l'état d'avant la migration (le client se tait, la base juge), et un test joue le drapeau levé.
+const chronologie = vi.hoisted(() => ({ enBase: false }))
+vi.mock('../../lib/signeEtChronologieALaValidation', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('../../lib/signeEtChronologieALaValidation')>()
+  return {
+    ...reel,
+    chronologieDuDossierAvantLeClic: (d: Parameters<typeof reel.chronologieDuDossierAvantLeClic>[0]) =>
+      reel.chronologieDuDossierAvantLeClic(d, chronologie.enBase),
+  }
+})
+
 const faux = vi.hoisted(() => ({ appels: [] as { nom: string; args: Record<string, unknown> }[] }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -195,6 +207,17 @@ describe('FactureFormModal — le client ne lit pas sa série : le rang 18 se ta
     await act(async () => { fireEvent.click(valider()) })
     expect(faux.appels).toHaveLength(1)
     expect(faux.appels[0].args.p_valider).toBe(true)
+  })
+
+  it('la migration en base (FACT2-Q4) : devant une facture validée plus récente, le client lit le refus et la validation est retenue', () => {
+    chronologie.enBase = true
+    try {
+      monter('client', serie('client'), '2026-10-05', null)
+      expect(document.body.textContent).toContain('toutes séries confondues')
+      expect(valider().disabled).toBe(true)
+    } finally {
+      chronologie.enBase = false
+    }
   })
 
   it('« Mes ventes » dit le refus de la date à venir sans un mot du cabinet', () => {

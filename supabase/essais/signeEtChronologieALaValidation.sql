@@ -1,7 +1,7 @@
 -- LE TOTAL D'UNE FACTURE ET LA CHRONOLOGIE DU DOSSIER JUGÉS À LA VALIDATION (FACT2-Q3 ET FACT2-Q4), ÉPROUVÉS EN BASE
 -- (02/12/2026) — à rejouer par `execute_sql` après toute migration qui touche `factures_emises`, ses déclencheurs,
 -- `enregistrer_facture`, `admin_du_dossier`, `client_du_dossier` ou la garde des factures. La migration, PRÉPARÉE, pas
--- appliquée : supabase/preparees/20261202160000_signe_et_chronologie_a_la_validation.sql (son retour : supabase/preparees/
+-- appliquée : supabase/schema/20261203072507_signe_et_chronologie_a_la_validation.sql (son retour : supabase/preparees/
 -- retour/) ; le module dont elle dit les mots : src/lib/signeEtChronologieALaValidation.ts, confronté par son test ; le
 -- récit : HISTORIQUE.md, « 02/12/2026 — FACT3 ».
 --

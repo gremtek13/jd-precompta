@@ -1376,6 +1376,27 @@ begin
   end if;
 end $$;
 
+-- ══ Les deux journaux des fonctions de lecture et de réception (EDGE-Q1, EDGE-Q2) ══ Au plan du code depuis que leur migration
+-- (`lectures_directes_et_receptions_reservees`, en production depuis le 03/12/2026, 282) est en base : le script met leurs deux
+-- tables juste après `comptes_courants_associes` (ORDRE_RESTAURATION_PREVU : une place qu'aucun voisin ne fixe), les tables qui
+-- suivent reculant de deux rangs ; leur chemin (`cabinet`, que la restauration saute : des journaux écrits sous la clé du
+-- service seule) ; aucune vague. Joué après le bloc des sauvegardes téléchargées et avant celui des options des cabinets, qui
+-- reste le dernier. Absentes de la base, rien n'entre : le plan est celui d'hier. restaurationEssai.test.ts confronte ce bloc
+-- au plan prévu du code.
+do $$
+declare v_rang int;
+begin
+  if to_regclass('public.receptions_reservees') is not null then
+    select o.rang into v_rang from essai_restauration._ordre o where o.table_nom = 'comptes_courants_associes';
+    update essai_restauration._ordre set rang = -(rang + 2) where rang > v_rang;
+    update essai_restauration._ordre set rang = -rang where rang < 0;
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang + 1, 'lectures_directes_d_extract_piece');
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang + 2, 'receptions_reservees');
+    insert into essai_restauration._chemins (table_nom, acces, parent, colonne) values
+     ('lectures_directes_d_extract_piece','cabinet',null,null),('receptions_reservees','cabinet',null,null);
+  end if;
+end $$;
+
 -- ══ Les options des cabinets (conception 56, OPT1) ══ Au plan du code quand `OPTIONS_DES_CABINETS_PREVUES` est levé —
 -- c'est-à-dire quand leur migration est en base : le script met leur table juste après `copies_des_fichiers`
 -- (ORDRE_RESTAURATION_PREVU : une table du cabinet, hors de l'export d'un dossier), les tables qui suivent reculant d'un

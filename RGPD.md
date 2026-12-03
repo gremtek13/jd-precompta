@@ -303,6 +303,12 @@ l'application devrait choisir seule.
   - la date, l'auteur (un identifiant de compte) et le nombre de lignes de chaque sauvegarde téléchargée d'un dossier se gardent
     avec lui (`sauvegardes_telechargees`, SAUVQ1-Q1 (A), en production depuis le 29/11/2026), lus par son cabinet seul : aucun
     contenu ; hors de la sauvegarde d'un dossier, ils partent avec lui.
+  - deux journaux que les fonctions de lecture et de réception écrivent seules, sous la clé du service, sans policy ni droit d'API
+    (EDGE-Q1 et EDGE-Q2 (A), en production depuis le 03/12/2026) : `lectures_directes_d_extract_piece`, un compteur par compte (un
+    identifiant) et par jour de Paris, qui borne les lectures directes d'un compte ; `receptions_reservees`, l'empreinte des
+    identifiants d'une pièce jointe reçue par e-mail, son dossier et ses instants, pour qu'un rejeu ne dépose rien deux fois. Ni nom,
+    ni expéditeur, ni objet, ni contenu ; lus par personne hors de la fonction ; hors de la sauvegarde d'un dossier ; une
+    réservation part avec son dossier.
 
 ---
 

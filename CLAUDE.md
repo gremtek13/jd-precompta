@@ -141,13 +141,13 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
   - `extract-piece` — OCR (Textract) puis citation des champs ; réservée à un compte RATTACHÉ et à `receive-email` (clé
     secrète en `apikey`) ; le corps lu sous la borne de la lecture (10 Mio, 413), jamais en entier avant elle ; préparé, un plafond
     par compte et par jour de Paris (500, 429 `plafond`, 503 sans compteur, avant Textract ; EDGE-Q1 (A),
-    `PLAFOND_DES_LECTURES_DIRECTES_EN_BASE` baissé) → « 02/12/2026 — EDGE-Q1, EDGE-Q2 ET PATIENT-Q2 ».
+    `PLAFOND_DES_LECTURES_DIRECTES_EN_BASE` levé avec la migration, en production depuis le 03/12/2026, 282) → « 02/12/2026 — EDGE-Q1, EDGE-Q2 ET PATIENT-Q2 ».
   - `receive-email` (webhook Resend, par dossier ; au-delà de `PLAFOND_DES_LECTURES_PAR_JOUR` (100) pièces jointes lues par
     dossier et par jour de Paris, ou sur un compte illisible, la pièce jointe se dépose sans lecture, RECEP-Q1 ; le fichier
     déposé ne se retire que sur un refus rendu par la base, le retrait vérifié, ce qui reste compté, DEPOT-EDGE-Q1,
     déployée le 01/12/2026, v31, avec `plateforme-agreee`, v17, au commit `19a73d70` ; préparée, chaque pièce jointe réservée en base
     avant son téléchargement, un rejeu rendant 200 sans rien refaire, un dépôt échoué repris après quatre minutes, EDGE-Q2 (A),
-    `RECEPTIONS_RESERVEES_EN_BASE` baissé) ; `send-email` (facture : le cabinet et le client « Ventes », trente
+    `RECEPTIONS_RESERVEES_EN_BASE` levé avec la même migration, 282) ; `send-email` (facture : le cabinet et le client « Ventes », trente
     e-mails par dossier et par jour de Paris pour un client ; relance de pièces : le cabinet seul ; relance d'une
     facture en retard : le cabinet et le client « Ventes » (MEG3-Q3), dans le même plafond) ; une facture figée et sa
     relance nomment la dénomination figée (`lib/nomDeLEmetteur.ts`, copié, FACT-Q2), l'e-mail d'un avoir cite sa facture,
@@ -313,10 +313,10 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Ni une pièce ni un document ne change de dossier, pour tout auteur** (SECU4-Q2 (B), en production depuis le 28/11/2026, 263, par
   l'outil) : une garde qui ne lit rien, la DERNIÈRE des BEFORE de sa table, après celles qui disent ce qui cite la pièce → « SECU4-Q2 ET
   MCBR2-Q2 », « TROIS MIGRATIONS EN PRODUCTION (262 À 264) ».
-- **Ce qu'une ligne cite est de son dossier** (CATDOS-Q1 (B), `citations_dans_leur_dossier`, PRÉPARÉE le 02/12/2026, par l'outil) : la
+- **Ce qu'une ligne cite est de son dossier** (CATDOS-Q1 (B), `citations_dans_leur_dossier`, en production depuis le 03/12/2026, 280, par l'outil) : la
   catégorie, la nature d'un bien, l'échéance de cotisation, la déclaration de TVA, commune ou du dossier ; le cité ne change pas de dossier.
   Toute clé étrangère entre deux tables d'un dossier est balayée par `citationsEntreDossiers.sql` (réplique seule, depuis le catalogue) ;
-  onze couples de plus et cinq cités fermés par `citations_entre_dossiers` (CATDOS2-Q1, préparée, à appliquer APRÈS la première) → « CATDOS2-Q1 (A) ».
+  onze couples de plus et cinq cités fermés par `citations_entre_dossiers` (CATDOS2-Q1, en production depuis le 03/12/2026, 281) → « CATDOS2-Q1 (A) », « CINQ MIGRATIONS EN PRODUCTION (278 À 282) ».
 - **Edge Functions auto-porteuses** : aucun import de `src/` ; une logique partagée est COPIÉE entre des bornes
   `── DÉBUT/FIN …`, gardée par un test qui l'extrait, la transpile et l'exécute contre `src/lib`, jamais l'une contre
   l'autre → « Une Edge Function auto-portée duplique du code ».
@@ -544,15 +544,17 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 ## Fonctionnalités actuellement en cours
 
 - **Proposition de catégorie** : à éprouver par un premier clic réel du cabinet.
-- **La répétition générale des migrations préparées**, refaite à 277 le 02/12/2026 : les seize du tableau s'appliquent seules et en
+- **La répétition générale des migrations préparées**, refaite à 277 le 02/12/2026 (cinq des six préparées du 02/12 en production le 03/12, 278 à 282 ; restent au tableau les seize d'avant et NEUF1) : les seize du tableau s'appliquent seules et en
   chaîne (293, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
   d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression
   a sa ligne au contrôle 141 de `validationExercice.sql` ; tableau et ordre de collage : `docs/conceptions/60-…` → « LA RÉPÉTITION
   DES MIGRATIONS PRÉPARÉES REFAITE À 277 ».
-- **Préparée le 02/12/2026** : `lectures_directes_et_receptions_reservees` (EDGE-Q1 et EDGE-Q2 (A), à appliquer par l'outil, son
-  retour à coller) : deux journaux que `extract-piece` et `receive-email` écrivent seules sous la clé du service, sans policy ni droit
-  d'API, hors sauvegarde ; les deux constantes et leurs jumeaux (`lib/lecturesDirectesEtReceptions.ts`) se lèvent dans le commit qui
-  la range, puis les deux fonctions se redéploient → « 02/12/2026 — EDGE-Q1, EDGE-Q2 ET PATIENT-Q2 ».
+- **En production le 03/12/2026 (278 à 282, par l'outil, sur l'accord du cabinet)** : `montants_et_taux_a_la_validation` (FACT2-Q1 et Q2 :
+  l'en-tête d'une facture ou d'un avoir égal à ses lignes au centime, aucune ligne taxée en franchise ou exonéré), `signe_et_chronologie_a_la_validation`
+  (FACT2-Q3 et Q4, `SIGNE_ET_CHRONOLOGIE_PREVUE` levé), `citations_dans_leur_dossier` et `citations_entre_dossiers` (CATDOS-Q1, CATDOS2-Q1),
+  `lectures_directes_et_receptions_reservees` (EDGE-Q1 et Q2 : deux journaux que `extract-piece` et `receive-email` écrivent seules sous la clé du
+  service, sans policy ni droit d'API, hors sauvegarde ; les deux constantes et leurs jumeaux levés, `lib/lecturesDirectesEtReceptions.ts`)
+  → « CINQ MIGRATIONS EN PRODUCTION (278 À 282) », « 02/12/2026 — EDGE-Q1, EDGE-Q2 ET PATIENT-Q2 ».
 - **Préparées le 29/11/2026** : `version_tenue_par_la_base` (VERS-Q1 (A) : `updated_at` tenue par la base sur cinq tables,
   `lib/versionTenueParLaBase.ts`), en production depuis le 30/11/2026 (271, par l'outil), `VERSION_TENUE_PAR_LA_BASE_PREVUE` levé : retenue par
   la fiche d'une pièce, Financement, Banque et le formulaire des informations du dossier (une mise à jour, une insertion sans ligne lue,
@@ -1623,8 +1625,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   (A7C, LIGNE 28.55) ». **Une facture validée est
   figée en base** ; la numérotation par `enregistrer_facture` seule → « UNE FACTURE VALIDÉE SE FIGE EN BASE ». Une facture au TTC
   négatif se retient avant le clic (`refusDuTotalNegatif`, FACT2-Q3 (A)) ; en base, avec la date d'avant la plus récente validée du
-  dossier, toutes séries, au client « Ventes » seul (FACT2-Q4 (A)) : `signe_et_chronologie_a_la_validation`, PRÉPARÉE, son écran sous
-  `SIGNE_ET_CHRONOLOGIE_PREVUE` baissé (`lib/signeEtChronologieALaValidation.ts`) → « FACT3 : LE TOTAL ET LA CHRONOLOGIE ». Depuis
+  dossier, toutes séries, au client « Ventes » seul (FACT2-Q4 (A)) : `signe_et_chronologie_a_la_validation`, en production depuis le 03/12/2026 (279), son écran sous
+  `SIGNE_ET_CHRONOLOGIE_PREVUE` levé (`lib/signeEtChronologieALaValidation.ts`) → « FACT3 : LE TOTAL ET LA CHRONOLOGIE ». Depuis
   le 02/11/2026, la garde refuse une date à venir ou d'avant la plus récente de sa série (dites avant le clic depuis le
   06/11/2026, au jour de Paris, celui de la date proposée et de l'aperçu de transmission), des mentions sans la
   mention de TVA au caractère près, et, au seul accès « Ventes », un statut de TVA à préciser ou un exonéré sans

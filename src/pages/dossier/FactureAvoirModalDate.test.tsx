@@ -16,6 +16,18 @@ vi.mock('../../lib/mentionsFigees', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/mentionsFigees')>()), MENTIONS_FIGEES_EXPORTEES: false,
 }))
 
+// LA CHRONOLOGIE DU DOSSIER (FACT2-Q4, `signe_et_chronologie_a_la_validation`, en production depuis le 03/12/2026) : ces tests
+// gardent l'état d'avant la migration (le client se tait, la base juge), et un test joue le drapeau levé.
+const chronologie = vi.hoisted(() => ({ enBase: false }))
+vi.mock('../../lib/signeEtChronologieALaValidation', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('../../lib/signeEtChronologieALaValidation')>()
+  return {
+    ...reel,
+    chronologieDuDossierAvantLeClic: (d: Parameters<typeof reel.chronologieDuDossierAvantLeClic>[0]) =>
+      reel.chronologieDuDossierAvantLeClic(d, chronologie.enBase),
+  }
+})
+
 const faux = vi.hoisted(() => ({ appelsRpc: [] as { nom: string; params: Record<string, unknown> }[] }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -110,6 +122,18 @@ describe.each(['cabinet', 'client'] as const)('FactureAvoirModal — la date d�
     expect(dits).toHaveLength(1)
     expect(dits[0]).toContain(AVANT_LE_DERNIER)
     expect(valider().disabled).toBe(true)
+  })
+
+  it('la migration en base (FACT2-Q4) : le client lit le refus d’une date d’avant le plus récent validé, la création est retenue', async () => {
+    if (espace !== 'client') return
+    chronologie.enBase = true
+    try {
+      await monter(espace, SERIE, '2026-10-05')
+      expect(document.body.textContent).toContain('toutes séries confondues')
+      expect(valider().disabled).toBe(true)
+    } finally {
+      chronologie.enBase = false
+    }
   })
 
   it('la date de cet avoir, ou d’après, ou celle d’aujourd’hui : rien ne retient la création', async () => {
