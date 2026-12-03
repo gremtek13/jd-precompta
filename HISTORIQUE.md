@@ -57730,3 +57730,21 @@ levant B7 : l'onglet Accès aurait dit « Notes de frais » sans effet — la ca
 (`ceQueDitLaCaseFrais`, `casesSansEffetSelon` à trois paramètres). RGPD.md range les huit tables (§2, §4 bis). Aucune Edge Function à
 redéployer : la réception de B4r vit dans `plateforme-agreee` (v18), ouverte par la case ; `RELANCES_DE_DEMANDES_EN_BASE` reste
 baissée (B3b, à coller) ; les contrats « base d'avant B1 » de `plateforme-agreee` gardés (`troisCasesEnBase` à faux).
+
+### 03/12/2026 — LES ÉCRANS OUVERTS PAR 285 À 289 AU BANC, ET `rls.sql` REJOUÉ EN PRODUCTION
+
+Le banc, après la levée des cinq drapeaux : onze visites de plus (`VISITES_DES_TROIS_CASES` côté cabinet, `VISITES_DOCUMENTS_CLIENT`
+et la passe `client-documents` côté client), le faux Supabase servant les tables neuves. À 390 px, la barre du bas du client débordait
+(22, 63 et 42 fautes selon la passe) : les cinq entrées neuves portent `nav-hors-barre-du-bas` et ont chacune leur tuile sur l'accueil
+(NAVTEL-Q1 posée). Corrigés aussi : un vide de 240 px dans « Mes demandes » (un `flex-basis` devenu hauteur en colonne), trente
+libellés de champ sans la classe `field`, `ClientLettresDeMission.tsx` écrit avec des classes absentes de la charte (un test scanne
+ses classes), trois textes du cabinet tutoyés dans `documentsEtDemandesVue.ts`, et le repli de focus de l'onglet Justificatifs, qui
+prenait le focus à une fenêtre ouverte (`useFocusRenduDansLOnglet` : une fenêtre modale ouverte garde le focus perdu). Après : 0 aux
+huit passes, 0 fenêtre en faute (60 cabinet, 29 client). Relevé, pas changé : un accès « Achats » approuve sa propre note de frais —
+c'est la règle de la migration 288, pas un défaut de l'écran (NDFAUTO-Q1 posée).
+`registreDuCabinet.test.ts` compte au nombre près : toute reprise d'un libellé du client y déplace un nombre, et la demande 481 a
+viré au rouge en ligne pour neuf nombres non suivis — rejouer ce test après toute retouche de libellés.
+`rls.sql` en production, par morceaux : 01 à 06 puis 08 à 20 joués (07 et 18 portent une suppression que l'outil retient, non
+joués) ; 08 à 20 : 721 vérifications, 96 mutations sur 96, rien laissé en base, une faute au morceau 11 (« RC4 : autre /
+pieces_citees_de_la_simulation (accepté) »), de même cause que les cinq de 01 à 06 : l'accès « Banque » du client d'essai à `test`,
+reproduite sur une copie munie de cette prémisse (RLSPREM-Q1).
