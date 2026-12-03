@@ -57590,3 +57590,23 @@ seau sont `cabinet_logos_ecriture_chef`, `cabinet_logos_lecture_du_cabinet`, `ca
 S1bis de `rls.sql`, joués sans faute sur la copie de réplique à 283 avant le collage, n'ont pas été rejoués en production.
 Le fichier quitte `supabase/preparees` et le tableau du banc (seize lignes) ; son retour reste dans `preparees/retour`.
 
+
+### 03/12/2026 — SAUV2-Q1, COTISR-Q3 ET SECU7-Q1 (A), ET LES RÉPONSES DU CABINET DU 03/12/2026
+
+(Session ; l'écran et deux modules, aucune migration.) Le cabinet a répondu le 03/12/2026 aux questions ouvertes de la page des
+arbitrages, toutes à la recommandation ; celles qui demandaient du code et n'étaient pas déjà écrites : GEN-Q3 et GEN-Q4 (entrée
+plus haut), NEUF-Q4 et NEUF4-Q1 (le vouvoiement des écrans du cabinet, lot à part), NEUF3-Q3 (la première année tenue, une
+migration à préparer), NEUF-Q3 (un nom et des domaines neutres : le nom reste à choisir par le cabinet), et les trois d'ici.
+**SAUV2-Q1** : chaque ligne du manifeste de la copie des fichiers porte, en cinquième et sixième colonnes, la nature du fichier
+et l'identifiant de la ligne qui le cite (`LigneDuManifeste.nature`, `.ligne`), sous un en-tête neuf ; `confronterLeManifeste`
+reconnaît l'en-tête d'hier (quatre colonnes) et celui d'aujourd'hui (six), jamais mêlés — un manifeste déjà téléchargé reste
+attestable. PLAN_DE_REPRISE.md, étape 6 : le fichier retrouve sa ligne restaurée par cet identifiant. **COTISR-Q3** :
+l'onglet Cotisations demande l'organisme de l'avis avant de créer (liste fermée de la base, jamais préchoisie) ; tant qu'il
+n'est pas dit, aucune ligne ne dit son sort et « Créer » est retenu. `sortDeLaProposee` et `remplacementsDesPrevisionnelles`
+reçoivent l'organisme en paramètre obligatoire (nul : la date seule, l'état d'avant la migration des organismes) : seule une
+échéance du même organisme se confirme ou se remplace, celle d'un autre organisme à la même date ne compte plus, et une échéance
+SANS organisme à la date retient la proposition (`sans-organisme` : ni créée — elle compterait deux fois —, ni confirmée ; la
+ligne et l'alerte disent « dis son organisme avec « Modifier », puis dépose l'avis de nouveau »). Une prévisionnelle sans
+organisme du même mois ne se remplace pas : le point d'attention la dira. Les échéances créées portent l'organisme.
+**SECU7-Q1** : le risque résiduel de la recherche par tiers hors santé est écrit au tableau des sous-traitants de RGPD.md
+(Bedrock). Rien à changer pour GEN-Q5, PATIENT-Q4 et Q5, NEUF5-Q1, NEUF2-Q1, FACT3-Q1 et Q2, DEMO4, DEMO5, DEMO8.

@@ -818,7 +818,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   baissé ; le paquet d'archive porte aussi la piste d'audit et le PDF de la 2035 (INAL3c, 12/11/2026) ; INAL6 (ligne 20.65), la
   copie des fichiers des dossiers sur un support du cabinet, en production depuis le 12/11/2026 (`copies_des_fichiers`,
   `COPIE_DES_FICHIERS_PREVUE` levé : la carte du tableau de bord) : un seul ZIP écrit en flux (`lib/zipEnFlux.ts`, CFC-Q1),
-  faite au seul manifeste rechargé (`attester_copie_des_fichiers`, CFC-Q2) → « LA COPIE DES FICHIERS EN PRODUCTION (INAL6) »,
+  faite au seul manifeste rechargé (`attester_copie_des_fichiers`, CFC-Q2), chaque fichier y portant sa nature et l'identifiant de sa ligne (SAUV2-Q1 (A), l'ancien manifeste toujours attestable) → « LA COPIE DES FICHIERS EN PRODUCTION (INAL6) »,
   « LA COPIE DES FICHIERS REPRISE : UN SEUL ZIP EN FLUX », « INAL5 : LE DÉPART D'UN CLIENT, LES PAQUETS TÉLÉCHARGÉS ET LA CONSERVATION DIX ANS », « INAL3C : LA PISTE
   D'AUDIT ET LE PDF DE LA 2035 DANS LE PAQUET D'ARCHIVE », « LA COPIE DES FICHIERS SUR UN SUPPORT DU CABINET ».
 - **Contre-calcul par l'expert-comptable** (ligne 23.3) : quatre dossiers de référence remis (2035, CA3, amortissements,
@@ -830,7 +830,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   régimes obligatoires, l'écran le dit), DB des indemnités journalières ; une case « dont » plus forte que sa porteuse
   retient la validation (`cases-dont-incoherentes`, 03/11/2026), BZ + BU au-delà des plafonds de l'art. 154 bis, II s'y disent en attention (MADELIN-Q2 (A), `lib/plafondDesFacultatives.ts`) ; l'appel définitif du même mois remplace, au clic, la
   prévisionnelle qu'aucun paiement ne
-  date, et une autre se dit en attention (`lib/previsionnelles.ts`) ; un modèle par millésime, le dernier livré sans le sien
+  date, et une autre se dit en attention (`lib/previsionnelles.ts`) ; l'organisme de l'avis se dit avant de créer, seule une échéance
+  du même organisme se confirme ou se remplace, une sans organisme à la date retient la proposition (COTISR-Q3 (A)) ; un modèle par millésime, le dernier livré sans le sien
   (`lib/modeles2035.ts`) — 2035S-Q5, contre la recommandation : imprimé sur le dernier millésime, l'avertissement dit à l'écran et sur le PDF ; les quatre postes neufs sont entrés le 01/11/2026 dans les listes fermées du FEC (ci-dessous).
   CC, CL et ses « dont », DE et le reste de DB (2035S3 à S5) : la table `saisies_2035` en production depuis le
   07/11/2026, au plan de sauvegarde (`SAISIES_2035_EN_BASE`), l'écran derrière `SAISIES_2035_EXPORTEES` baissé
