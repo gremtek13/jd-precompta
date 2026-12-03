@@ -16,6 +16,14 @@ vi.mock('../lib/modeleDuCabinet', async (original) => {
   return { ...vrai, get MODELE_DU_CABINET_PREVU() { return drapeau.leve } }
 })
 
+// LA PREMIÈRE ANNÉE TENUE (NEUF3-Q3 (A)) : le drapeau de sa migration, par un accesseur — la création par le modèle est l'un des deux
+// chemins d'insertion de « Nouveau dossier » (l'autre, sans modèle, est joué dans DossiersList.test.tsx).
+const premiereAnnee = vi.hoisted(() => ({ prevue: false }))
+vi.mock('../lib/premiereAnneeTenue', async (original) => ({
+  ...(await original<typeof import('../lib/premiereAnneeTenue')>()),
+  get PREMIERE_ANNEE_TENUE_PREVUE() { return premiereAnnee.prevue },
+}))
+
 const faux = vi.hoisted(() => ({
   modele: null as unknown as LectureDuModele,
   retenueModele: null as Promise<void> | null,
@@ -83,6 +91,7 @@ const creer = () => screen.queryByRole('button', { name: /^(Créer|Création…)
 describe('« Nouveau dossier » et le modèle de plan du cabinet', () => {
   beforeEach(() => {
     drapeau.leve = true
+    premiereAnnee.prevue = false
     faux.modele = lecture({ banque: '512100' })
     faux.retenueModele = null
     faux.lectures = 0
@@ -152,5 +161,29 @@ describe('« Nouveau dossier » et le modèle de plan du cabinet', () => {
     expect(faux.lectures).toBe(0)
     expect(faux.creations).toHaveLength(1)
     expect(faux.applications).toEqual([])
+  })
+
+  // LA PREMIÈRE ANNÉE TENUE, sur le chemin du modèle : l'insertion qui rend l'identifiant du dossier pose la même année que l'autre.
+  describe('la première année tenue', () => {
+    afterEach(() => { vi.useRealTimers() })
+    const LIGNE_D_HIER = { nom: 'Cabinet Martin', siret: null, contact_nom: null, contact_email: null, code_naf: null, libelle_naf: null }
+
+    it('baissé : l’insertion est celle d’hier, sans la colonne, le modèle appliqué comme avant', async () => {
+      await monterFormulaireRempli()
+      await act(async () => { creer()!.click() })
+      expect(faux.creations).toEqual([LIGNE_D_HIER])
+      expect(faux.applications).toEqual(['nouveau'])
+    })
+
+    it('levé : l’année en cours du jour de Paris, et le modèle s’applique toujours', async () => {
+      premiereAnnee.prevue = true
+      vi.useFakeTimers({ toFake: ['Date'] })
+      // 23 h 30 UTC le 31 décembre : déjà 2027 à Paris.
+      vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
+      await monterFormulaireRempli()
+      await act(async () => { creer()!.click() })
+      expect(faux.creations).toEqual([{ ...LIGNE_D_HIER, premiere_annee_tenue: 2027 }])
+      expect(faux.applications).toEqual(['nouveau'])
+    })
   })
 })

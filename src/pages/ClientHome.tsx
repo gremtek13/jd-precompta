@@ -6,6 +6,7 @@ import { deposerFichier } from '../lib/depot'
 import { anneeDe, anneeLocaleDe, anneeEtMoisEcoules, comptesParMois } from '../lib/format'
 import { lireAnneesCloturees } from '../lib/clotureExercice'
 import { comptesDesPoints, exercicesAReclamer, moisManquantsDe, pointsAEnvoyer, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
+import { PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT } from '../lib/premiereAnneeTenue'
 import { IconBanque, IconCaisse, IconCamera, IconDocuments, IconEcheancier, IconEstimation, IconTresorerie, IconInformations } from '../components/icons'
 import EcheancierAccueil from './EcheancierAccueil'
 import KpiTile from '../components/widgets/KpiTile'
@@ -261,7 +262,9 @@ export default function ClientHome() {
   // L'ARITHMÉTIQUE D'EXERCICE VIT DANS `lib/resteAEnvoyer.ts`, partagée avec « Mes pièces » et la
   // Checklist du cabinet. Elle était écrite trois fois, et c'est ICI qu'elle a coûté le plus cher :
   // au passage d'une année, cet écran annonçait « Relevés bancaires 2026 » avec RIEN à envoyer.
-  const exercices = exercicesAReclamer(ANNEE_COURANTE, moisEcoules, anneesCloturees)
+  // La première année tenue (NEUF3-Q3 (A)) n'a PAS cours ici : l'accueil réclame l'exercice précédent comme hier, jusqu'à la réponse du
+  // cabinet à NEUF3Q3-Q1 (lib/premiereAnneeTenue.ts, `PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT`).
+  const exercices = exercicesAReclamer(ANNEE_COURANTE, moisEcoules, anneesCloturees, PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT)
   const exerciceCourant = exercices[exercices.length - 1]
   const moisManquants = moisManquantsDe(exerciceCourant, lignes)
   // Reçus PARMI les mois révolus : « mois présents » laissait un relevé daté d'un mois à venir
@@ -471,9 +474,9 @@ export default function ClientHome() {
                   )}
                 </div>
               ))}
-              {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false }) && (
+              {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue: PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT }) && (
                 <p className="muted" style={{ fontSize: '0.82rem', marginTop: 10 }}>
-                  {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false })}
+                  {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue: PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT })}
                 </p>
               )}
             </div>

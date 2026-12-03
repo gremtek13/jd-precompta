@@ -321,7 +321,7 @@ function monter(
 ) {
   return render(
     <AvecExercicesValides annees={valides}>
-      <ChecklistTab codeNaf={null} ventesParLesFactures={ventesParLesFactures} dossierId="dossier-de-test" assujettiTva={assujettiTva} periodiciteTva={periodiciteTva} statutTva={statutTva} modele={modele} onNavigate={onNavigate} />
+      <ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={ventesParLesFactures} dossierId="dossier-de-test" assujettiTva={assujettiTva} periodiciteTva={periodiciteTva} statutTva={statutTva} modele={modele} onNavigate={onNavigate} />
     </AvecExercicesValides>,
   )
 }
@@ -546,6 +546,55 @@ describe('ChecklistTab — le 1er janvier, l’exercice révolu reste réclamé 
 
     await screen.findByText('Relevés bancaires 2026')
     expect(screen.queryAllByText(/Impossible de vérifier si l'exercice/)).toHaveLength(0)
+  })
+
+  // NEUF3-Q3 (A) : LA PREMIÈRE ANNÉE TENUE (lib/premiereAnneeTenue.ts). Un dossier ouvert en 2027 que le cabinet tient depuis 2027 n'a
+  // jamais eu de 2026 à clôturer : l'exercice révolu ne se réclame plus — ni ses points, ni la phrase sur sa clôture —, et l'exercice
+  // en cours se réclame toujours. Le câblage seul se joue ici : la règle a ses tests dans src/lib. Le paramètre est obligatoire.
+  function monterTenuDepuis(premiereAnneeTenue: number | null) {
+    return render(
+      <AvecExercicesValides>
+        <ChecklistTab premiereAnneeTenue={premiereAnneeTenue} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={() => {}} />
+      </AvecExercicesValides>,
+    )
+  }
+
+  it('TENU DEPUIS L’ANNÉE EN COURS : l’exercice révolu n’est plus réclamé, l’exercice en cours l’est toujours', async () => {
+    poser({ validees: [piece({ id: 'v1', statut: 'validee', date_piece: '2026-03-10' })] })
+    monterTenuDepuis(2027)
+
+    // Garde SYMÉTRIQUE : sans cette attente, « 2026 a disparu » serait satisfait par un écran qui n'affiche plus rien.
+    expect(await screen.findByText('Relevés bancaires 2027')).toBeTruthy()
+    expect(screen.queryAllByText('Relevés bancaires 2026')).toHaveLength(0)
+    expect(screen.queryAllByText('Appels de cotisation 2026')).toHaveLength(0)
+    expect(screen.queryAllByText('Factures / pièces 2026')).toHaveLength(0)
+  })
+
+  it('NON DITE, OU TENU DEPUIS L’EXERCICE RÉVOLU : il se réclame comme hier', async () => {
+    poser({ validees: [piece({ id: 'v1', statut: 'validee', date_piece: '2026-03-10' })] })
+    monterTenuDepuis(null)
+    expect(await screen.findByText('Relevés bancaires 2026')).toBeTruthy()
+    cleanup()
+
+    monterTenuDepuis(2026)
+    expect(await screen.findByText('Relevés bancaires 2026')).toBeTruthy()
+    expect(screen.getByText('Relevés bancaires 2027')).toBeTruthy()
+  })
+
+  it('UNE LISTE DE CLÔTURES ILLISIBLE ne se plaint pas d’un exercice qu’on ne réclame pas, et se plaint de celui qu’on réclame', async () => {
+    poser({
+      validees: [piece({ id: 'v1', statut: 'validee', date_piece: '2026-03-10' })],
+      clotureRefusee: true,
+    })
+    monterTenuDepuis(2027)
+    expect(await screen.findByText('Relevés bancaires 2027')).toBeTruthy()
+    expect(screen.queryAllByText(/Impossible de vérifier si l'exercice/)).toHaveLength(0)
+    cleanup()
+
+    // Tenu depuis 2026, l'exercice 2026 se réclame : l'échec tombe du côté qui demande un document de trop, et le dit.
+    monterTenuDepuis(2026)
+    expect(await screen.findByText('Relevés bancaires 2026')).toBeTruthy()
+    expect(screen.getByText(/Impossible de vérifier si l'exercice 2026 est clôturé/)).toBeTruthy()
   })
 
   it('UNE LECTURE TRONQUÉE DES CATÉGORIES ALLUME LE BANDEAU', async () => {
@@ -783,7 +832,7 @@ describe('ChecklistTab — les forfaits kilométriques', () => {
   it('mène à l’onglet Informations, où vit la carte qui écrit les forfaits', async () => {
     const onNavigate = vi.fn()
     poser({ vehicules: [vehicule()] })
-    render(<AvecExercicesValides><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
+    render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
     await screen.findByText(POINT)
     screen.getByRole('button', { name: 'Écrire les forfaits' }).click()
     expect(onNavigate).toHaveBeenCalledWith('informations')
@@ -1346,7 +1395,7 @@ describe('ChecklistTab — en engagement', () => {
       validees: [{ ...facture, tiers: 'Garage Martin' }, avoir], categories: [categorie],
       ecritures: [...ecrituresDeFacture, ...ecrituresAvoir], lettrages: lettrage,
     })
-    render(<AvecExercicesValides><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={ENGAGEMENT} onNavigate={onNavigate} /></AvecExercicesValides>)
+    render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={ENGAGEMENT} onNavigate={onNavigate} /></AvecExercicesValides>)
 
     const point = await screen.findByText(/lettrage\(s\) fait\(s\) à la main qui ne se solde\(nt\) plus/)
     expect(point.textContent).toMatch(/^1 /)
@@ -1558,7 +1607,7 @@ describe('ChecklistTab — les virements personnels', () => {
   it('compte le virement classé sans son écriture, et mène à l’onglet Virements', async () => {
     const onNavigate = vi.fn()
     poser({ lignes: [perso()] })
-    render(<AvecExercicesValides><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
+    render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
 
     const point = await screen.findByText(/virement\(s\) personnel\(s\) sans écriture/)
     expect(point.textContent).toMatch(/^1 /)
@@ -1628,7 +1677,7 @@ describe('ChecklistTab — les échéances de cotisation payées', () => {
   it('compte l’échéance rapprochée sans son écriture, et mène à l’onglet Cotisations', async () => {
     const onNavigate = vi.fn()
     poser({ lignes: [prelevement()], cotisations: [echeance()] })
-    render(<AvecExercicesValides><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
+    render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
 
     const point = await screen.findByText(/échéance\(s\) de cotisation payée\(s\) dont l’écriture manque/)
     expect(point.textContent).toMatch(/^1 /)
@@ -1677,7 +1726,7 @@ describe('ChecklistTab — les échéances de cotisation payées', () => {
   it('compte le rapprochement qui ne peut pas s’écrire, et mène à Banque', async () => {
     const onNavigate = vi.fn()
     poser({ lignes: [prelevement({ montant: 100 })], cotisations: [echeance()] })
-    render(<AvecExercicesValides><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
+    render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
 
     const point = await screen.findByText(/rapprochement\(s\) d’une échéance de cotisation qui ne peuvent pas s’écrire/)
     expect(point.textContent).toMatch(/^1 /)
@@ -1771,7 +1820,7 @@ describe('ChecklistTab — les échéances d’emprunt', () => {
     const onNavigate = vi.fn()
     // Échéances 1 (5 février), 2 (5 mars, payée) et 3 (5 avril) dans la fenêtre : deux manquent.
     poser({ lignes: [...bornes(), echeance2()], emprunts: [EMPRUNT], ecritures: ecritureDeLEcheance2 })
-    render(<AvecExercicesValides><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
+    render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
     const point = await screen.findByText(/échéance\(s\) d’emprunt couverte\(s\) par le relevé sans mouvement rapproché/)
     expect(point.textContent).toMatch(/^2 /)
     screen.getByRole('button', { name: 'Rapprocher ces prélèvements' }).click()
@@ -1891,7 +1940,7 @@ describe('ChecklistTab — les mouvements ventilés sur plusieurs comptes', () =
   it('compte le mouvement dont l’écriture ne suit plus les parts, et mène à Écritures', async () => {
     const onNavigate = vi.fn()
     poser({ lignes: [ventile()], categories: [{ ...TELEPHONE, compte_comptable: '626100' }], ecritures: ECRITURE, ventilations: PARTS })
-    render(<AvecExercicesValides><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
+    render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
     const point = await screen.findByText(/ventilé\(s\) dont l’écriture ne suit plus les parts/)
     expect(point.textContent).toMatch(/^1 /)
     screen.getByRole('button', { name: 'Réécrire ces ventilations' }).click()
@@ -1901,7 +1950,7 @@ describe('ChecklistTab — les mouvements ventilés sur plusieurs comptes', () =
   it('compte le mouvement dont les parts ne font plus le mouvement, et mène à Banque', async () => {
     const onNavigate = vi.fn()
     poser({ lignes: [ventile()], categories: [TELEPHONE], ecritures: ECRITURE, ventilations: [part('v1', 'cat-tel', -84), part('v2', null, -30)] })
-    render(<AvecExercicesValides><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
+    render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
     const point = await screen.findByText(/ventilé\(s\) dont les parts ne font plus le mouvement/)
     expect(point.textContent).toMatch(/^1 /)
     screen.getByRole('button', { name: 'Modifier ou annuler ces ventilations' }).click()
@@ -2018,7 +2067,7 @@ describe('ChecklistTab — les virements qui règlent plusieurs pièces', () => 
   it('compte le virement dont une part ne justifie plus rien, et mène à Banque', async () => {
     const onNavigate = vi.fn()
     poser({ validees: [A], lignes: [groupe()], categories: [ACHATS], reglements: [part('g1', 'pa', -300), part('g2', null, -200)] })
-    render(<AvecExercicesValides><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
+    render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
     const point = await screen.findByText(/virement\(s\) groupé\(s\) dont une part ne justifie plus rien/)
     expect(point.textContent).toMatch(/^1 /)
     screen.getByRole('button', { name: 'Régler de nouveau ou annuler ces virements' }).click()
@@ -2083,7 +2132,7 @@ describe('ChecklistTab — les mouvements ignorés et les comptes de bilan', () 
   it('compte les mouvements ignorés, dit ce qu’ils emportent, et mène à Banque', async () => {
     const onNavigate = vi.fn()
     poser({ lignes: [ignore(), ignore({ id: 'ig2', montant: 300 })] })
-    render(<AvecExercicesValides><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
+    render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
 
     const point = await screen.findByText(POINT)
     expect(point.textContent).toMatch(/^2 /)
@@ -2127,7 +2176,7 @@ describe('ChecklistTab — les mouvements ignorés et les comptes de bilan', () 
   it('un mouvement écrit sur un compte de bilan sans son écriture est une erreur, qui mène à Écritures', async () => {
     const onNavigate = vi.fn()
     poser({ lignes: [surBilan()] })
-    render(<AvecExercicesValides><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
+    render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
 
     const point = await screen.findByText(/écrit\(s\) sur un compte de bilan dont l’écriture ne suit plus le compte/)
     expect(point.textContent).toMatch(/^1 /)
@@ -2225,7 +2274,7 @@ describe('ChecklistTab — la TVA liquidée et payée', () => {
   it('une liquidation qui ne suit plus sa déclaration est une erreur, qui mène à Écritures', async () => {
     const onNavigate = vi.fn()
     poser({ lignes: [ANCRE], declarations: [declaration(), ...SUIVANTES], ecritures: LIQUIDATION.slice(0, 3) })
-    render(<AvecExercicesValides><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
+    render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
     const point = await screen.findByText(/déclaration\(s\) de TVA dont l’écriture de liquidation manque ou ne suit plus la déclaration/)
     expect(point.textContent).toMatch(/^1 /)
     expect(point.closest('.check-ligne')!.querySelector('.check-dot')!.className).toContain('check-manque')
@@ -2236,7 +2285,7 @@ describe('ChecklistTab — la TVA liquidée et payée', () => {
   it('un paiement dont l’écriture ne suit plus le mouvement est une erreur, qui mène à Écritures', async () => {
     const onNavigate = vi.fn()
     poser({ lignes: [ANCRE, prelevement()], declarations: [declaration(), ...SUIVANTES], ecritures: [...LIQUIDATION, ...PAIEMENT.map((e) => ({ ...e, montant: 70 }))] })
-    render(<AvecExercicesValides><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
+    render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
     const point = await screen.findByText(/paiement\(s\) ou remboursement\(s\) de TVA dont l’écriture ne suit plus le mouvement/)
     expect(point.textContent).toMatch(/^1 /)
     screen.getByRole('button', { name: 'Réécrire ces paiements' }).click()
@@ -2262,7 +2311,7 @@ describe('ChecklistTab — la TVA liquidée et payée', () => {
     const onNavigate = vi.fn()
     // Ni le troisième trimestre, fini le 30 septembre : sa CA3 se dépose en octobre.
     poser({ lignes: [ANCRE], declarations: [declaration()] })
-    render(<AvecExercicesValides><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
+    render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
     const point = await screen.findByText(RETARD)
     expect(point.textContent).toMatch(/^1 /)
     expect(point.closest('.check-ligne')!.querySelector('.check-dot')!.className).toContain('check-attention')
@@ -2747,7 +2796,7 @@ describe('ChecklistTab — l’avis du dernier changement du RIB', () => {
     render(
       <ModulesFournis etat={{ etat: 'lus', ouverts: [] }}>
         <AvecExercicesValides annees={[]}>
-          <ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={() => {}} />
+          <ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={() => {}} />
         </AvecExercicesValides>
       </ModulesFournis>,
     )
@@ -2971,7 +3020,7 @@ describe('ChecklistTab — les ventes facturées d’un dossier qui a basculé (
     expect((await screen.findByText(NON_RAPPROCHEES)).textContent).toMatch(/^2 /)
     vue.rerender(
       <AvecExercicesValides annees={[]}>
-        <ChecklistTab codeNaf={null} ventesParLesFactures dossierId={D} assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={() => {}} />
+        <ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures dossierId={D} assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={() => {}} />
       </AvecExercicesValides>,
     )
     expect((await screen.findByText(RESERVES)).textContent).toMatch(/^1 /)
@@ -3303,7 +3352,7 @@ describe('les contrôles des paiements de l’assurance maladie (NOE6)', () => {
     assuranceMaladieDuTest.lecture = lecture
     return render(
       <AvecExercicesValides annees={[]}>
-        <ChecklistTab codeNaf={codeNaf} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={() => {}} />
+        <ChecklistTab premiereAnneeTenue={null} codeNaf={codeNaf} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={() => {}} />
       </AvecExercicesValides>,
     )
   }
@@ -3404,7 +3453,7 @@ describe('ChecklistTab — le bouton d’un point règle l’exercice de l’en-
       <AvecExercicesValides annees={[]}>
         <AnneeProvider defaut={defaut}>
           <Exercice />
-          <ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva={statutTva} modele={TRESORERIE} onNavigate={onNavigate} />
+          <ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva={statutTva} modele={TRESORERIE} onNavigate={onNavigate} />
         </AnneeProvider>
       </AvecExercicesValides>,
     )

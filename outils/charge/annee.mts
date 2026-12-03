@@ -254,7 +254,7 @@ function mesurer(k: number): Map<string, number | string> {
       assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
     }, {
       assujettiTva: assujetti, periodiciteTva: 'mensuelle', statutTva: null, modele: MODELE, frontiere: null, anneesValidees: [],
-      aujourdHui: `${ANNEE}-12-31`, anneeCourante: ANNEE, moisEcoules: 11, premierJourDuMois: `${ANNEE}-12-01`, offreAssuranceMaladie: offre,
+      aujourdHui: `${ANNEE}-12-31`, anneeCourante: ANNEE, moisEcoules: 11, premierJourDuMois: `${ANNEE}-12-01`, premiereAnneeTenue: null, offreAssuranceMaladie: offre,
     }), (r) => `${r.tousLesPointsATraiter.filter((x) => (x.nb ?? 0) > 0).map((x) => x.id).join(', ')}`)
     t('préalables de la validation', () => prealablesDeValidation({
       notesDeFrais: { etat: 'sans_objet' as const },

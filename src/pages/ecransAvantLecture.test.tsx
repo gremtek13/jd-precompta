@@ -433,11 +433,11 @@ const ECRANS: Ecran[] = [
     <Dossier1><BilanTab dossierId="d1" modele={{ mode: 'engagement', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }} onNavigate={rien} /></Dossier1>
   ) },
   { nom: 'ChecklistTab', fichier: 'pages/dossier/ChecklistTab.tsx', rendre: () => (
-    <Dossier1><ChecklistTab codeNaf={null} ventesParLesFactures={false} dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" statutTva={null} modele={TRESORERIE} onNavigate={rien} /></Dossier1>
+    <Dossier1><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" statutTva={null} modele={TRESORERIE} onNavigate={rien} /></Dossier1>
   ) },
   // Étape VF5f : basculée, la Vue d'ensemble lit aussi les ventes facturées — rien ne s'affirme avant leur retour non plus.
   { nom: 'ChecklistTab (basculé)', fichier: 'pages/dossier/ChecklistTab.tsx', rendre: () => (
-    <Dossier1><ChecklistTab codeNaf={null} ventesParLesFactures dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" statutTva={null} modele={TRESORERIE} onNavigate={rien} /></Dossier1>
+    <Dossier1><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" statutTva={null} modele={TRESORERIE} onNavigate={rien} /></Dossier1>
   ) },
   { nom: 'ClotureTab', fichier: 'pages/dossier/ClotureTab.tsx', rendre: () => (
     <Dossier1><ClotureTab dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} onNavigate={rien} /></Dossier1>
@@ -574,7 +574,7 @@ const ECRANS: Ecran[] = [
   { nom: 'FinancementTab (basculé)', fichier: 'pages/dossier/FinancementTab.tsx', rendre: () => <Dossier1><FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={true} dossierId="d1" assujettiTva={false} modeComptable="tresorerie" /></Dossier1> },
   { nom: 'ImmobilisationsTab', fichier: 'pages/dossier/ImmobilisationsTab.tsx', rendre: () => <Dossier1><ImmobilisationsTab dossierId="d1" assujettiTva={false} plan={PLAN_PAR_DEFAUT} /></Dossier1> },
   { nom: 'InformationsTab', fichier: 'pages/dossier/InformationsTab.tsx', rendre: () => (
-    <Dossier1><InformationsTab dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} dossierAdresse={null} dossierCabinetId={null} dossierDenomination={null} dossierRcsVille={null} dossierFormeJuridique={null} dossierCapital={null} dossierCodeNaf={null} modele={TRESORERIE} onIdentiteUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} onReglageUpdated={rien} onPlanRelu={rien} /></Dossier1>
+    <Dossier1><InformationsTab dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} dossierAdresse={null} dossierCabinetId={null} dossierDenomination={null} dossierRcsVille={null} dossierFormeJuridique={null} dossierCapital={null} dossierCodeNaf={null} modele={TRESORERIE} onIdentiteUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} onReglageUpdated={rien} onPlanRelu={rien} dossierPremiereAnneeTenue={undefined} onPremiereAnneeTenueUpdated={rien} /></Dossier1>
   ) },
   // Les purges de minimisation (RGPD5-Q1 et Q2) : chaque section lit son compte au montage ; avant le retour, ni « rien à
   // purger » ni bouton.
@@ -588,7 +588,7 @@ const ECRANS: Ecran[] = [
   ) },
   { nom: 'RevisionTab', fichier: 'pages/dossier/RevisionTab.tsx', rendre: () => (
     <Dossier1>
-      <RevisionTab codeNaf={null} dossierId="d1" modele={TRESORERIE} assujettiTva={false} periodiciteTva="trimestrielle" statutTva={null} ventesParLesFactures={false} onNavigate={rien} />
+      <RevisionTab premiereAnneeTenue={null} codeNaf={null} dossierId="d1" modele={TRESORERIE} assujettiTva={false} periodiciteTva="trimestrielle" statutTva={null} ventesParLesFactures={false} onNavigate={rien} />
     </Dossier1>
   ) },
   { nom: 'StatistiquesTab (trésorerie)', fichier: 'pages/dossier/StatistiquesTab.tsx', rendre: () => (
@@ -757,6 +757,10 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
     + 'son propre test (DeuxFacteursDesComptes.test.tsx) éprouve « Chargement… » avant la lecture et aucun geste illisible',
   'components/BarreDossiers.tsx': 'reçoit la liste des dossiers de la coque (Layout, montée ici) et son état de chargement',
   'pages/dossier/StatutTvaCard.tsx': 'reçoit le statut de TVA du dossier ; n’écrit que sur « Enregistrer »',
+  'pages/dossier/PremiereAnneeTenueCard.tsx': 'drapeau `PREMIERE_ANNEE_TENUE_PREVUE` baissé : InformationsTab ne la monte pas ; levé, elle '
+    + 'ne lit rien — elle reçoit la première année et la version du dossier lus par la page (DossierDetail), et ne se monte pas quand '
+    + 'cette lecture ne portait pas la colonne ; son test (PremiereAnneeTenueCard.test.tsx) éprouve le refus avant le clic, un seul '
+    + 'envoi pour deux clics, la version retenue et le dossier relu quand aucune ligne n’est rendue ; n’écrit que sur « Enregistrer »',
   'pages/dossier/ValidationExerciceCard.tsx': 'reçoit les préalables de la Clôture (montée ici) ; ne valide que sur un clic',
   'pages/dossier/SaisiesDuCabinet2035Card.tsx': 'reçoit la lecture des saisies de la Clôture (drapeau `SAISIES_2035_EXPORTEES` '
     + 'baissé : non montée) ; son test (SaisiesDuCabinet2035Card.test.tsx) éprouve « chargement… » et aucun geste sur une lecture '
@@ -1107,7 +1111,7 @@ describe('le dossier permanent n’offre aucun geste avant que sa lecture soit r
           <FournisseurPanneauDroit>
             <ExercicesValidesProvider exercices={[]} relire={async () => {}}>
               <AnneeProvider defaut="toutes">
-                <RevisionTab codeNaf={null} dossierId="d1" modele={TRESORERIE} assujettiTva={false} periodiciteTva="trimestrielle" statutTva={null} ventesParLesFactures={false} onNavigate={rien} />
+                <RevisionTab premiereAnneeTenue={null} codeNaf={null} dossierId="d1" modele={TRESORERIE} assujettiTva={false} periodiciteTva="trimestrielle" statutTva={null} ventesParLesFactures={false} onNavigate={rien} />
               </AnneeProvider>
             </ExercicesValidesProvider>
             <EmplacementPanneauDroit />

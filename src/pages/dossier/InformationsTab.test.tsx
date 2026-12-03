@@ -26,6 +26,8 @@ import type { ModuleOptionnel } from '../../lib/modulesDuCabinet'
 // même famille que le bilan d'un pack : un livrable incomplet le DIT, il ne se contente pas d'être
 // incomplet.
 const faux = vi.hoisted(() => ({
+  // Le drapeau de la première année tenue (NEUF3-Q3 (A)), joué dans ses deux états.
+  premiereAnneeTenuePrevue: false,
   // Le drapeau de la section des paiements de l'assurance maladie (NOE3/NOE4), joué dans ses deux états.
   paiementsAssuranceMaladie: false,
   // Ce que la lecture des imports rend (NOE4Q1-Q2 (A)) : `null`, pas revenue.
@@ -92,6 +94,18 @@ vi.mock('../../lib/dossierDuCabinetLecture', async (original) => {
     useFacturesQuiPartent: (_id: string, actif: boolean) => (faux.dossierDuCabinetLeve && actif ? faux.facturesQuiPartent : null),
   }
 })
+
+// LA PREMIÈRE ANNÉE TENUE (NEUF3-Q3 (A)) : le drapeau de la migration, joué par un accesseur ; la carte a son propre test
+// (PremiereAnneeTenueCard.test.tsx) — ici, seulement où et sous quoi l'onglet la monte, et ce qu'elle reçoit.
+vi.mock('../../lib/premiereAnneeTenue', async (original) => ({
+  ...await original<typeof import('../../lib/premiereAnneeTenue')>(),
+  get PREMIERE_ANNEE_TENUE_PREVUE() { return faux.premiereAnneeTenuePrevue },
+}))
+vi.mock('./PremiereAnneeTenueCard', () => ({
+  default: ({ dossierId, premiereAnnee, versionDuDossier }: { dossierId: string; premiereAnnee: number | null; versionDuDossier: string }) => (
+    <p>Carte de la première année — {dossierId} — {premiereAnnee === null ? 'non dite' : premiereAnnee} — {versionDuDossier}</p>
+  ),
+}))
 
 vi.mock('../../lib/paiementsAssuranceMaladie', async (original) => ({
   ...await original<typeof import('../../lib/paiementsAssuranceMaladie')>(),
@@ -280,6 +294,8 @@ function monter(
       onDossierARelire={() => { faux.relecturesDuDossier += 1 }}
       onReglageUpdated={(id, reglage) => { faux.reglagesRendus.push([id, reglage]) }}
       onPlanRelu={() => {}}
+      dossierPremiereAnneeTenue={undefined}
+      onPremiereAnneeTenueUpdated={() => {}}
       {...identite}
     />
   )
@@ -287,6 +303,7 @@ function monter(
 }
 
 beforeEach(() => {
+  faux.premiereAnneeTenuePrevue = false
   faux.bilan = { demandes: 0, retires: 0, echecs: [], inventaireIncomplet: false }
   faux.message = ''
   faux.navigations = []
@@ -1156,5 +1173,37 @@ describe('l’identité du dossier : six colonnes, une écriture', () => {
       choisirForme(SAS)
       expect(champ(/^Capital social/).value).toBe('abc')
     })
+  })
+})
+
+describe('la première année tenue (NEUF3-Q3 (A)) : la carte ne se monte que sous le drapeau, sur une colonne que la lecture a portée', () => {
+  const carte = () => screen.queryByText(/Carte de la première année/)
+  const attendreLOnglet = () => screen.findByRole('button', { name: /Supprimer ce dossier définitivement/ })
+
+  it('le drapeau baissé : aucune carte, même sur un dossier qui porte une année — la colonne n’existe pas encore en base', async () => {
+    monter(undefined, { dossierPremiereAnneeTenue: 2026 })
+    await attendreLOnglet()
+    expect(carte()).toBeNull()
+  })
+
+  it('levé, sur une colonne que la lecture n’a pas portée : aucune carte — jamais une année « non dite » inventée', async () => {
+    faux.premiereAnneeTenuePrevue = true
+    monter(undefined, { dossierPremiereAnneeTenue: undefined })
+    await attendreLOnglet()
+    expect(carte()).toBeNull()
+  })
+
+  it('levé, année nulle : la carte se monte, dite « non dite », sur la version du dossier lu', async () => {
+    faux.premiereAnneeTenuePrevue = true
+    monter(undefined, { dossierPremiereAnneeTenue: null })
+    await attendreLOnglet()
+    expect(carte()?.textContent).toBe('Carte de la première année — d1 — non dite — 2026-11-29T08:00:00Z')
+  })
+
+  it('levé, année dite : la carte la reçoit', async () => {
+    faux.premiereAnneeTenuePrevue = true
+    monter(undefined, { dossierPremiereAnneeTenue: 2026 })
+    await attendreLOnglet()
+    expect(carte()?.textContent).toBe('Carte de la première année — d1 — 2026 — 2026-11-29T08:00:00Z')
   })
 })

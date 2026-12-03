@@ -75,8 +75,9 @@ const CONSOMMATEURS: Record<string, { nombre: number; raison: string }> = {
     // 13 depuis VERS-Q2 (30/11/2026) : le statut de TVA, l'identité du dossier et la profession détectée retiennent la version
     // du dossier ; 14 depuis VERS2-Q1 (30/11/2026) : la nature des recettes de l'onglet Accès aussi. 17 depuis RETVERS-Q1
     // (30/11/2026, lib/versionDesReperes.ts, `VERSION_DES_REPERES_PREVUE` levé à la mise en production, 273) : le repère annuel, le poste d'un repère et
-    // le prévisionnel lus retiennent leur version.
-    nombre: 17,
+    // le prévisionnel lus retiennent leur version ; 18 depuis NEUF3-Q3 (A) (03/12/2026, `PremiereAnneeTenueCard`, derrière
+    // `PREMIERE_ANNEE_TENUE_PREVUE`) : la première année tenue retient la version du dossier.
+    nombre: 18,
     raison:
       '`lib/versionLue.ts` ne fait qu’ajouter à la mise à jour les filtres de la version lue (`.eq`, `.is`) et rend la MÊME ' +
       'requête : chaque appelant la poursuit par `.select(…).maybeSingle()` et lit `{ data, error }` — gardé par ' +

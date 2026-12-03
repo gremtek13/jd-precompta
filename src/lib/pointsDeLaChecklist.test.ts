@@ -47,7 +47,7 @@ function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
 
 const CONTEXTE: ContexteDeLaChecklist = {
   assujettiTva: true, periodiciteTva: 'trimestrielle', statutTva: 'redevable', modele: { mode: 'tresorerie', compteNotesDeFrais: '108000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT },
-  frontiere: null, anneesValidees: [], aujourdHui: '2026-10-24', anneeCourante: 2026, moisEcoules: 9, premierJourDuMois: '2026-10-01', offreAssuranceMaladie: { codeNaf: null, moduleOuvert: false },
+  frontiere: null, anneesValidees: [], aujourdHui: '2026-10-24', anneeCourante: 2026, moisEcoules: 9, premierJourDuMois: '2026-10-01', premiereAnneeTenue: null, offreAssuranceMaladie: { codeNaf: null, moduleOuvert: false },
 }
 
 function informations(o: Partial<InformationsDossier>): InformationsDossier {
@@ -160,6 +160,22 @@ describe('pointsDeLaChecklist', () => {
     expect(ids(CONTEXTE)).toContain('banque-2025')
     expect(ids({ ...CONTEXTE, anneesValidees: [2025], frontiere: '2025-12-31' })).not.toContain('banque-2025')
     expect(ids({ ...CONTEXTE, anneesValidees: [2025], frontiere: '2025-12-31' })).toContain('banque-2026')
+  })
+
+  // NEUF3-Q3 (A) : la première année tenue du dossier (lib/premiereAnneeTenue.ts). Un exercice antérieur ne se réclame plus ; celui
+  // de l'année en cours, toujours, quelle que soit l'année dite. Le paramètre est OBLIGATOIRE : « non dite » s'écrit `null`.
+  it('ne réclame plus l’exercice précédent antérieur à la première année tenue, jamais l’exercice en cours', () => {
+    const ids = (c: ContexteDeLaChecklist) => pointsDeLaChecklist(donnees({}), c).documentsAttendus.map((d) => d.id)
+    // « Non dite » : comme hier, l'exercice précédent se réclame.
+    expect(ids(CONTEXTE)).toContain('banque-2025')
+    // Tenu depuis 2026 : 2025 n'a jamais été tenu, il ne se réclame plus ; 2026 si.
+    expect(ids({ ...CONTEXTE, premiereAnneeTenue: 2026 })).not.toContain('banque-2025')
+    expect(ids({ ...CONTEXTE, premiereAnneeTenue: 2026 })).toContain('banque-2026')
+    // Tenu depuis 2025 (ou avant) : l'exercice précédent se réclame comme hier.
+    expect(ids({ ...CONTEXTE, premiereAnneeTenue: 2025 })).toContain('banque-2025')
+    expect(ids({ ...CONTEXTE, premiereAnneeTenue: 2020 })).toContain('banque-2025')
+    // Une année dite dans l'avenir ne tait pas l'année où l'on est : l'exercice en cours se réclame toujours.
+    expect(ids({ ...CONTEXTE, premiereAnneeTenue: 2030 })).toContain('banque-2026')
   })
 
   it('les périodes de TVA échues se lisent au premier jour du mois que donne l’appelant, pas à l’horloge', () => {

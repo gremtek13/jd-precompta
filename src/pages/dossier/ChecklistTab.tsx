@@ -59,6 +59,8 @@ type ItemChecklist = DocumentAttendu & { onToggle?: () => void }
 // facturées et dit les mouvements réservés à leurs encaissements et les encaissements qui attendent leur mouvement.
 // `codeNaf` : le code NAF du dossier tel que lu (`undefined` tant qu'il ne l'est pas) — les contrôles des paiements de
 // l'assurance maladie (NOE6) ne se disent que là où leur section s'offre (lib/sectionAssuranceMaladie.ts).
+// `premiereAnneeTenue` : la première année que le cabinet tient pour ce dossier (NEUF3-Q3 (A), lib/premiereAnneeTenue.ts), nulle quand
+// il ne l'a pas dite — ou le drapeau baissé — : l'exercice précédent qui lui est antérieur ne se réclame pas. Sans valeur par défaut.
 //
 // SES POINTS SE CALCULENT DANS lib/pointsDeLaChecklist.ts, ET SE LISENT PAR lib/checklistLecture.ts : l'onglet de la
 // révision (ligne 41, étape R3) range les mêmes points dans ses cycles, et deux copies auraient divergé.
@@ -66,9 +68,10 @@ type ItemChecklist = DocumentAttendu & { onToggle?: () => void }
 export const COCHE_CHANGEE_DEPUIS =
   'Ce justificatif n’a pas été marqué : il a changé depuis la lecture de la Vue d’ensemble, ou la base ne l’a pas laissé écrire. La Vue d’ensemble est relue.'
 
-export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, statutTva, modele, ventesParLesFactures, codeNaf, onNavigate }: {
+export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, statutTva, modele, ventesParLesFactures, codeNaf, premiereAnneeTenue, onNavigate }: {
   dossierId: string
   codeNaf: string | null | undefined
+  premiereAnneeTenue: number | null
   assujettiTva: boolean
   periodiciteTva: PeriodiciteTva
   statutTva: StatutTva | null
@@ -165,12 +168,12 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
     },
     {
       assujettiTva, periodiciteTva, statutTva, modele, frontiere, anneesValidees, aujourdHui: aujourdHuiFiscal, anneeCourante, moisEcoules,
-      premierJourDuMois,
+      premierJourDuMois, premiereAnneeTenue,
       offreAssuranceMaladie: { codeNaf, moduleOuvert: moduleAssuranceMaladieOuvert },
     },
   )), [
     lecture, rechercheDesBordereaux, assujettiTva, periodiciteTva, statutTva, modele, frontiere, anneesValidees, aujourdHuiFiscal,
-    anneeCourante, moisEcoules, premierJourDuMois, codeNaf, moduleAssuranceMaladieOuvert,
+    anneeCourante, moisEcoules, premierJourDuMois, premiereAnneeTenue, codeNaf, moduleAssuranceMaladieOuvert,
   ])
 
   if (loading || !lecture || !points) {
@@ -322,8 +325,8 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
       {/* LES PAIEMENTS DE L'ASSURANCE MALADIE (NOE6) lus en partie ou refusés : leurs cinq points se taisent, et cela se dit ICI,
           pour eux seuls — jamais dans « les données du dossier ». Muet hors de la section, le module fermé ou tout lu. */}
       {phraseDuSilence(assuranceMaladie) && <p className="error-text">{phraseDuSilence(assuranceMaladie)}</p>}
-      {reserveCloturesInconnues(clotureInconnue, anneeCourante, { technique: true }) && (
-        <p className="error-text">{reserveCloturesInconnues(clotureInconnue, anneeCourante, { technique: true })}</p>
+      {reserveCloturesInconnues(clotureInconnue, anneeCourante, { technique: true, premiereAnneeTenue }) && (
+        <p className="error-text">{reserveCloturesInconnues(clotureInconnue, anneeCourante, { technique: true, premiereAnneeTenue })}</p>
       )}
       {infoInconnue && (
         <p className="error-text">

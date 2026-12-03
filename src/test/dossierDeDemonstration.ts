@@ -510,7 +510,7 @@ export function controlesDuDossier(contenu: Record<string, Ligne[]>, categories:
     entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' }, assuranceMaladie: null, bordereauxDeposes: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
   }, {
     assujettiTva: ASSUJETTI, periodiciteTva: 'trimestrielle', statutTva: 'exonere', modele: MODELE, frontiere: null, anneesValidees: [],
-    aujourdHui: AUJOURD_HUI, anneeCourante: 2026, moisEcoules: 10, premierJourDuMois: '2026-11-01', offreAssuranceMaladie: { codeNaf: null, moduleOuvert: false },
+    aujourdHui: AUJOURD_HUI, anneeCourante: 2026, moisEcoules: 10, premierJourDuMois: '2026-11-01', premiereAnneeTenue: null, offreAssuranceMaladie: { codeNaf: null, moduleOuvert: false },
   }).tousLesPointsATraiter
 
   const relevesEnEcart = controles.filter((k) => {

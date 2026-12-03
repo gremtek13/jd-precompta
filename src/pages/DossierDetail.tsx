@@ -52,6 +52,7 @@ import { DOSSIER_FERME_PAR_LE_CABINET, POUR_OUVRIR_LE_DOSSIER, ouvertureIllisibl
 import { lireLOuverture } from '../lib/dossiersOuvertsLecture'
 import type { FicheDemandee } from '../lib/ficheDemandee'
 import { filtreDemandePour, type FiltreDeBanque, type FiltreDeBanqueDemande } from '../lib/filtreDeBanqueDemande'
+import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
 
 // L'onglet actif fait partie de l'URL (voir la route /dossiers/:id/:tab dans App.tsx) plutôt qu'un
 // simple état React : sans ça, ouvrir une pièce dans un nouvel onglet puis faire "retour" ramenait
@@ -177,6 +178,12 @@ function PageDuDossier() {
   // écriture le reçoit, entier.
   const pret = !erreurDossier && !erreurValides && !erreurPlan && !erreurModele && dossier !== null
     && anneesDisponibles !== null && modele !== null && ouvert && !modulesEnLecture
+
+  // LA PREMIÈRE ANNÉE QUE LE CABINET TIENT POUR CE DOSSIER (NEUF3-Q3 (A), lib/premiereAnneeTenue.ts), que la Vue d'ensemble et la
+  // révision passent à la règle de « l'exercice précédent réclamé ». Lue SOUS le drapeau (`PREMIERE_ANNEE_TENUE_PREVUE`, baissé
+  // jusqu'à la migration) : baissé, nulle, et la règle d'hier tourne à l'identique. Levé, une colonne absente de la lecture ou
+  // nulle se lit « non dite » — tout se réclame, le côté qui demande un document de trop.
+  const premiereAnneeTenue = PREMIERE_ANNEE_TENUE_PREVUE ? premiereAnneeTenueDe(dossier) : null
 
   // Change ce dossier-là et lui seul : une réponse qui revient après qu'on a changé de dossier ne
   // doit pas écrire l'ancien sur le nouveau.
@@ -495,7 +502,7 @@ function PageDuDossier() {
             {moduleDeLOngletFerme !== 'socle' && (
               <AvisDuModuleFerme quoi={`L’onglet « ${libelleDeLOnglet(tabParam as DossierTab)} »`} module={moduleDeLOngletFerme} cadre="dossier" />
             )}
-            {tab === 'checklist' && modele && <ChecklistTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} periodiciteTva={dossier?.tva_periodicite ?? 'trimestrielle'} statutTva={dossier?.statut_tva ?? null} modele={modele} ventesParLesFactures={dossier?.ventes_par_les_factures === true} codeNaf={dossier ? dossier.code_naf : undefined} onNavigate={allerA} />}
+            {tab === 'checklist' && modele && <ChecklistTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} periodiciteTva={dossier?.tva_periodicite ?? 'trimestrielle'} statutTva={dossier?.statut_tva ?? null} modele={modele} ventesParLesFactures={dossier?.ventes_par_les_factures === true} codeNaf={dossier ? dossier.code_naf : undefined} premiereAnneeTenue={premiereAnneeTenue} onNavigate={allerA} />}
             {tab === 'pieces' && (
               <PiecesTab
                 dossierId={id} dossierSiret={dossier?.siret ?? null} ventesParLesFactures={dossier?.ventes_par_les_factures === true}
@@ -572,6 +579,7 @@ function PageDuDossier() {
                 statutTva={dossier.statut_tva}
                 ventesParLesFactures={dossier.ventes_par_les_factures === true}
                 codeNaf={dossier.code_naf}
+                premiereAnneeTenue={premiereAnneeTenue}
                 onNavigate={allerA}
               />
             )}
@@ -657,9 +665,13 @@ function PageDuDossier() {
                 dossierFormeJuridique={dossier?.forme_juridique}
                 dossierCapital={dossier?.capital}
                 dossierCodeNaf={dossier ? dossier.code_naf : undefined}
+                // Sans `?? null`, comme l'identité légale : une colonne que la lecture du dossier n'a pas portée reste ABSENTE
+                // (`undefined`) et la carte ne s'offre pas — nulle, elle écraserait d'une valeur qu'elle ignore (NEUF3-Q3).
+                dossierPremiereAnneeTenue={dossier ? dossier.premiere_annee_tenue : undefined}
                 modele={modele}
                 // Les valeurs que la base a RENDUES après l'écriture : le dossier lu les prend telles quelles.
                 onIdentiteUpdated={(identite) => modifierDossier(id, identite)}
+                onPremiereAnneeTenueUpdated={(modification) => modifierDossier(id, modification)}
                 versionDuDossier={dossier?.updated_at ?? null}
                 onDossierARelire={relireLeDossier}
                 // La source des ventes RENDUE par la base après la bascule, pour le dossier écrit (`modifierDossier` ne

@@ -322,8 +322,12 @@ function resumeDeLAvancement(avancement: Record<EtatDuSolde, number>): string {
   return `${total} solde${total > 1 ? 's' : ''} de bilan : ${parts.join(', ')}.`
 }
 
-export default function RevisionTab({ dossierId, modele, assujettiTva, periodiciteTva, statutTva, ventesParLesFactures, codeNaf, onNavigate }: {
+export default function RevisionTab({ dossierId, modele, assujettiTva, periodiciteTva, statutTva, ventesParLesFactures, codeNaf, premiereAnneeTenue, onNavigate }: {
   dossierId: string
+  // La première année que le cabinet tient pour ce dossier (NEUF3-Q3 (A), lib/premiereAnneeTenue.ts), nulle quand il ne l'a pas dite —
+  // ou le drapeau baissé : les points de la Vue d'ensemble que la révision range dans ses cycles suivent la même règle qu'elle.
+  // Sans valeur par défaut.
+  premiereAnneeTenue: number | null
   // Le code NAF du dossier tel que lu (`undefined` tant qu'il ne l'est pas) : les contrôles des paiements de l'assurance maladie
   // (NOE6) ne se rangent que là où leur section s'offre, sous le module du cabinet.
   codeNaf: string | null | undefined
@@ -834,7 +838,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
   const { annee: anneeDesPoints, moisEcoules } = anneeEtMoisEcoules()
   const points = pointsDeLaChecklist(lecture.checklist, {
     assujettiTva, periodiciteTva, statutTva, modele, frontiere, anneesValidees: exercices.map((e) => e.annee),
-    aujourdHui, anneeCourante: anneeDesPoints, moisEcoules, premierJourDuMois: premierJourDuMoisCourant(),
+    aujourdHui, anneeCourante: anneeDesPoints, moisEcoules, premierJourDuMois: premierJourDuMoisCourant(), premiereAnneeTenue,
     offreAssuranceMaladie: { codeNaf, moduleOuvert: estOuvert('assurance_maladie', modulesOuverts) },
   })
   const donnees: DonneesDeLaRevision = {

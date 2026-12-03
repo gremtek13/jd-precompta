@@ -27,7 +27,7 @@ describe('les mois de la couverture : un tableau de dates au premier du mois, et
   })
 
   it('les mois couverts décident des mois manquants, comme les mouvements le faisaient', () => {
-    const exercice = exercicesAReclamer(2026, 8, [2025])[0]
+    const exercice = exercicesAReclamer(2026, 8, [2025], null)[0]
     expect(moisManquantsDe(exercice, moisDeLaCouverture(['2026-01-01', '2026-02-01', '2026-04-01', '2025-05-01'])!))
       .toEqual([3, 5, 6, 7, 8])
   })

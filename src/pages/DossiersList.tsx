@@ -27,6 +27,7 @@ import { appliquerLeModeleAuDossier, lireLeModeleDuCabinet } from '../lib/modele
 import { messageErreur } from '../lib/messageErreur'
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { badgeDesRelevesPrecedents, relevesPrecedentsManquants, type RelevesPrecedents } from '../lib/exercicePrecedentDuTableauDeBord'
+import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeALaCreation, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
 
 interface DossierRow extends Dossier {
   nbAValider: number
@@ -235,8 +236,12 @@ export default function DossiersList() {
       moisPresents: moisParDossier.get(d.id)?.size ?? 0,
       moisEcoules,
       cotisationsOk: cotisationsOk.has(d.id),
+      // NEUF3-Q3 (A) : la première année que le cabinet tient pour CE dossier — l'exercice précédent qui lui est antérieur ne se réclame
+      // pas, comme à sa Vue d'ensemble. Sous le drapeau (baissé jusqu'à la migration : nulle, la règle d'hier) ; une colonne absente
+      // de la lecture ou nulle se lit « non dite ».
       relevesPrecedents: relevesPrecedentsManquants(
         annee, moisPrecedentsParDossier.get(d.id) ?? new Set(), cloturees.get(d.id) ?? [], validees.get(d.id) ?? [],
+        PREMIERE_ANNEE_TENUE_PREVUE ? premiereAnneeTenueDe(d) : null,
       ),
     }))
     const lus = designation.etat === 'lue' ? designation.designes : new Set<string>()
@@ -632,6 +637,11 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
     setSaving(true)
     setError(null)
     try {
+      // LA PREMIÈRE ANNÉE TENUE (NEUF3-Q3 (A), lib/premiereAnneeTenue.ts) : un dossier que le cabinet crée est tenu depuis l'année en cours,
+      // AU JOUR DE PARIS, lue au clic — jamais au chargement du module, jamais par la base (aucun défaut : une restauration d'avant
+      // y aurait posé l'année du jour). Sous le drapeau, baissé jusqu'à la migration : la colonne n'existe pas, et l'insertion
+      // part exactement comme hier.
+      const premiereAnnee = PREMIERE_ANNEE_TENUE_PREVUE ? { premiere_annee_tenue: premiereAnneeALaCreation() } : {}
       if (aLaCreation !== null) {
         // Le dossier, puis le modèle : la base rend l'identifiant du dossier créé, et un refus du modèle laisse le
         // dossier tel qu'il est (le plan de l'application), dit dans la fenêtre restée ouverte.
@@ -642,6 +652,7 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
           contact_email: contactEmail || null,
           code_naf: codeNaf,
           libelle_naf: libelleNaf,
+          ...premiereAnnee,
         }).select('id').single()
         if (error || !data) {
           setError(error ? messageErreur(error, 'Le dossier n’a pas pu être créé.') : 'Le dossier n’a pas pu être créé.')
@@ -666,6 +677,7 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
         contact_email: contactEmail || null,
         code_naf: codeNaf,
         libelle_naf: libelleNaf,
+        ...premiereAnnee,
       })
       if (error) {
         setError(error.message)

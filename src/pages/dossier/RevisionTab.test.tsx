@@ -212,7 +212,7 @@ function rendre(o: { annee?: ValeurAnnee; valides?: number[]; onNavigate?: (t: D
     <FournisseurPanneauDroit>
       <ContexteDossier annee={o.annee ?? 2025} valides={o.valides ?? []}>
         <RevisionTab
-          codeNaf={o.codeNaf ?? null} dossierId={DOSSIER} modele={TRESORERIE} assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" ventesParLesFactures={false}
+          premiereAnneeTenue={null} codeNaf={o.codeNaf ?? null} dossierId={DOSSIER} modele={TRESORERIE} assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" ventesParLesFactures={false}
           onNavigate={o.onNavigate ?? (() => {})}
         />
       </ContexteDossier>
@@ -661,7 +661,7 @@ describe('RevisionTab — décider d’un solde', () => {
     render(
       <FournisseurPanneauDroit>
         <ContexteDossier annee={2025} valides={[]}>
-          <RevisionTab codeNaf={null} dossierId={DOSSIER} modele={TRESORERIE} assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" ventesParLesFactures={false} onNavigate={() => {}} />
+          <RevisionTab premiereAnneeTenue={null} codeNaf={null} dossierId={DOSSIER} modele={TRESORERIE} assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" ventesParLesFactures={false} onNavigate={() => {}} />
           <AutreContenu />
         </ContexteDossier>
         <EmplacementPanneauDroit />
@@ -744,7 +744,7 @@ describe('RevisionTab — la mémoire d’un exercice à l’autre', () => {
     render(
       <FournisseurPanneauDroit>
         <ContexteDossier annee={2025} valides={[2024, 2025]}>
-          <RevisionTab codeNaf={null} dossierId={DOSSIER} modele={TRESORERIE} assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" ventesParLesFactures={false} onNavigate={() => {}} />
+          <RevisionTab premiereAnneeTenue={null} codeNaf={null} dossierId={DOSSIER} modele={TRESORERIE} assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" ventesParLesFactures={false} onNavigate={() => {}} />
           <ChoisirExercice annee={2026} />
         </ContexteDossier>
         <EmplacementPanneauDroit />
@@ -1204,7 +1204,7 @@ describe('RevisionTab — avant de valider l’exercice', () => {
     render(
       <FournisseurPanneauDroit>
         <ContexteDossier annee={2025} valides={[]}>
-          <RevisionTab codeNaf={null} dossierId={DOSSIER} modele={TRESORERIE} assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" ventesParLesFactures={false} onNavigate={() => {}} />
+          <RevisionTab premiereAnneeTenue={null} codeNaf={null} dossierId={DOSSIER} modele={TRESORERIE} assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" ventesParLesFactures={false} onNavigate={() => {}} />
           <ChoisirExercice annee={2024} />
         </ContexteDossier>
         <EmplacementPanneauDroit />

@@ -335,7 +335,7 @@ function parcours(enBase: readonly LigneEnBase[], controles: ControleReleveBanca
     entreesDeLaCaisseIncompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' }, assuranceMaladie: null, bordereauxDeposes: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
   }, {
     assujettiTva: ASSUJETTI, periodiciteTva: 'mensuelle', statutTva: 'exonere', modele: MODELE, frontiere, anneesValidees: v.anneesValidees,
-    aujourdHui: h.aujourdHui, anneeCourante: h.anneeCourante, moisEcoules: h.moisEcoules, premierJourDuMois: h.premierJourDuMois, offreAssuranceMaladie: { codeNaf: null, moduleOuvert: false },
+    aujourdHui: h.aujourdHui, anneeCourante: h.anneeCourante, moisEcoules: h.moisEcoules, premierJourDuMois: h.premierJourDuMois, premiereAnneeTenue: null, offreAssuranceMaladie: { codeNaf: null, moduleOuvert: false },
   })
 
   const validation = prealablesDeValidation({

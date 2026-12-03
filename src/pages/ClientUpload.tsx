@@ -9,6 +9,7 @@ import { creerReservoir } from '../lib/reservoir'
 import { anneeEtMoisEcoules, aujourdHuiAParis, formatDate } from '../lib/format'
 import { lireAnneesCloturees } from '../lib/clotureExercice'
 import { exercicesAReclamer, pointsAEnvoyer, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
+import { PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT } from '../lib/premiereAnneeTenue'
 import type { CotisationDeclaree, DocumentDivers, LigneBancaire, Piece, PieceCommentaire } from '../lib/types'
 import BarreRecherche from '../components/BarreRecherche'
 import { correspondALaRecherche } from '../lib/recherche'
@@ -494,7 +495,9 @@ export default function ClientUpload() {
   // Checklist du cabinet : elle était écrite trois fois ici et avait déjà divergé deux fois. Ce qui
   // reste propre à cet écran est le CRITÈRE — on compte les DÉPÔTS (« ai-je envoyé quelque
   // chose ? »), là où le cabinet compte les pièces DATÉES de l'exercice.
-  const exercices = exercicesAReclamer(ANNEE_COURANTE, MOIS_ECOULES, anneesCloturees)
+  // La première année tenue (NEUF3-Q3 (A)) n'a PAS cours ici : « Mes pièces » réclame l'exercice précédent comme hier, jusqu'à la
+  // réponse du cabinet à NEUF3Q3-Q1 (lib/premiereAnneeTenue.ts, `PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT`).
+  const exercices = exercicesAReclamer(ANNEE_COURANTE, MOIS_ECOULES, anneesCloturees, PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT)
   // Les points et leur lecture : `lib/resteAEnvoyer.ts`, partagé avec l'accueil (PRAT-Q2 (A)).
   const items = pointsAEnvoyer({ exercices, anneeEnCours: ANNEE_COURANTE, lignes, cotisations, depots, entieres: listesEntieres })
 
@@ -539,9 +542,9 @@ export default function ClientUpload() {
           </div>
         ))}
       </div>
-      {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false }) && (
+      {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue: PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT }) && (
         <p className="muted" style={{ fontSize: '0.82rem', marginTop: -12, marginBottom: 20 }}>
-          {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false })}
+          {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue: PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT })}
         </p>
       )}
 
