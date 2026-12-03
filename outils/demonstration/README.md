@@ -39,7 +39,7 @@ le geste de l'écran, DEMO2-Q9 (A), sans texte lu à purger : la Clôture de 202
 2026 jusqu'au 30 novembre, avec, voulus pour la démonstration : trois mouvements à traiter en novembre (un crédit de
 l'assurance maladie à associer, le débit d'une pièce validée — le rapprochement proposé —, des frais bancaires), deux pièces à
 valider dont un doublon probable, une facture échue impayée (M2026-0040), un appel Urssaf de février 2027 saisi d'avance, des
-seuils d'alerte du chiffre d'affaires à 5 % (au 3ᵉ trimestre, le trimestre seul se compare, −2,0 %, sans seuil atteint ; le
+seuils d'alerte du chiffre d'affaires à 5 % (au 3ᵉ trimestre, le trimestre seul se compare, −2,0 %, sans seuil atteint, donc rien n'est dit à l'écran ; le
 cumul et les douze mois glissants ne se comparent pas, le relevé contrôlé de juin 2025 manquant — l'année tirée importe mars
 deux fois et pas juin — et celui de la fin de 2024 aussi ; en janvier 2027, « en attente » tant que les crédits de novembre et
 de décembre ne sont pas tous classés), les dotations de 2026 non écrites ; et, pour que l'estimation des cotisations de 2026

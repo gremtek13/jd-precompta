@@ -27,8 +27,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import type { Categorie, CotisationDeclaree, LigneBancaire, OperationCaisse, Piece, PaiementAssuranceMaladie } from '../../src/lib/types'
-import { genererEcheancier } from '../../src/lib/emprunts'
-import { ANNEE, CATEGORIES, D, MODELE, NATURE_MATERIEL, OUVERTURE, PLAN, composer, tirerLAnnee, ReleveEnBase, LOYER, FRAIS_BANCAIRES, type AnneeTiree, type Composition, type MouvementTire, type FactureTiree } from '../../src/test/repetitionTiree'
+import { ANNEE, CATEGORIES, MODELE, NATURE_MATERIEL, OUVERTURE, PLAN, composer, ReleveEnBase, FRAIS_BANCAIRES, type Composition, type MouvementTire, type FactureTiree } from '../../src/test/repetitionTiree'
 import { ecritureDuMouvement } from '../../src/lib/affectationBanque'
 import { ecritureDuVirementPersonnel } from '../../src/lib/virementPersonnel'
 import { ecritureDuCompteDeBilan } from '../../src/lib/compteDeBilan'
@@ -44,9 +43,10 @@ import { arrondirPourFormulaire } from '../../src/lib/cases2035'
 import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
 import { CHAMPS_BNC_NON_EXPORTES, numeroterFec, referenceDUnePiece } from '../../src/lib/fec'
 import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
-import { pdfDUneFacture, FOURNISSEURS, PIECES_DE_DECEMBRE } from './fichiers.mts'
+import { pdfDUneFacture, PIECES_DE_DECEMBRE } from './fichiers.mts'
 import { FICHIER_DES_BORDEREAUX, lotsDeLExport, pdfDesBordereaux } from './bordereaux.mts'
 import { COMPTE_BANCAIRE, DOSSIER, NOM_DU_DOSSIER, PREFIXE, ecranDeValidation, lireLeDossier, moteurs, type Lu } from './commun.mts'
+import { GRAINE_2025, GRAINE_2026, R, anneeDe2025, annee2026, type FactureDemo } from './annees.mts'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
@@ -54,11 +54,8 @@ if (!adresse) throw new Error('Donnez l’adresse d’une réplique : postgresql
 const nomDeLaBase = new URL(adresse).pathname.replace(/^\//, '')
 if (nomDeLaBase === '' || nomDeLaBase === 'postgres') throw new Error(`Base « ${nomDeLaBase} » refusée : l’outil écrit, il ne joue que sur une réplique.`)
 const ICI = new URL('.', import.meta.url).pathname
-const GRAINE_2025 = 20251
-const GRAINE_2026 = 20262
 
 // ── Les identifiants : fixes sous le préfixe de la démonstration, ou des jetons ──────────────────────────────────────────
-const R = (s: string) => s.replaceAll('00000000-0000-4000-8', PREFIXE).replaceAll('cb-essai', COMPTE_BANCAIRE)
 const JETON = (n: number) => `dddddddd-dddd-4ddd-addd-${String(n).padStart(12, '0')}`
 const J_CHEF = JETON(1)
 const J_NATURE = JETON(2)
@@ -226,112 +223,8 @@ insert into demo_gen.demo_ids values ('${J_CHEF}', '${CHEF}'), ('${J_NATURE}', (
 const NATURE_REELLE = requete(`select reel from demo_gen.demo_ids where jeton = '${J_NATURE}'`)
 if (!NATURE_REELLE) throw new Error('Aucune nature commune au 215400 dans la réplique.')
 
-// ── Les deux années : la répétition tirée, des fournisseurs inventés, 2026 décalée d'un an ───────────────────────────────
-/** Une banque écrit ses libellés en capitales, sans accents. */
-const libelleDeBanque = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
-/** Les noms de la répétition (« Fournisseur n », « CB FOURNISSEUR i ») deviennent des noms inventés, manifestement fictifs. */
-function renommer(a: AnneeTiree): AnneeTiree {
-  const nom = (t: string | null) => (t && /^Fournisseur \d+$/.test(t) ? FOURNISSEURS[(Number(t.split(' ')[1]) - 1) % FOURNISSEURS.length] : t)
-  // LE NOM DU FICHIER (DEMO2-Q1 (A)) : un nom fictif PARLANT, comme un cabinet en reçoit — la nature, le fournisseur, la date —,
-  // jamais « piece-0.pdf ». Le doublon probable est la photo du même ticket ; deux noms égaux d'une même année se suffixent.
-  const vus = new Map<string, number>()
-  const nommer = (p: Piece, nature: string): Piece => {
-    const base = `${nature}-${slugDuFournisseur(nom(p.tiers) ?? 'fournisseur')}-${p.date_piece}`
-    const n = (vus.get(base) ?? 0) + 1
-    vus.set(base, n)
-    return { ...p, tiers: nom(p.tiers), nom_fichier: `${base}${n > 1 ? `-${n}` : ''}.pdf` }
-  }
-  const natureDe = (p: Piece) => (p.type_piece === 'note_frais' ? 'note-de-frais' : 'facture')
-  const pieces = a.pieces.map((p) => nommer(p, natureDe(p)))
-  const tiersDe = new Map(pieces.map((p) => [p.id, p.tiers]))
-  const mouvements = a.mouvements.map((x) => (x.classement.type === 'piece' && x.libelle.startsWith('CB FOURNISSEUR')
-    ? { ...x, libelle: libelleDeBanque(`CB ${tiersDe.get(x.classement.pieceId) ?? 'FOURNISSEUR'} ${x.libelle.split(' ').at(-1)}`) } : x))
-  return { ...a, pieces, mouvements, doublon: nommer(a.doublon, 'photo-ticket'), aValider: nommer(a.aValider, natureDe(a.aValider)), noteDeFrais: pieces.find((p) => p.id === a.noteDeFrais.id)! }
-}
-/** Le fournisseur dans un nom de fichier : sans accents ni capitales, sans les mots qui le disent fictif (« Hygiène Plus Démo »
- *  → « hygiene-plus ») — la ligne de la pièce garde son nom entier, celui que l'écran montre. */
-function slugDuFournisseur(t: string): string {
-  return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/)
-    .filter((m) => m !== '' && !/^(fictif|fictive|fictifs|fictives|demo|imaginaire|imaginaires)$/.test(m)).join('-') || 'fournisseur'
-}
-const a25 = renommer(tirerLAnnee(GRAINE_2025))
-
-/** L'année suivante : une autre graine, ses identifiants décalés (aucun ne rencontre ceux de 2025), ses dates d'un an. */
-/** Une facture tirée, et l'échéance que le script donne à la facture en retard (le tirage n'en pose aucune). */
-type FactureDemo = Omit<FactureTiree, 'facture'> & { facture: FactureTiree['facture'] & { date_echeance?: string | null } }
-interface Annee2026 {
-  pieces: Piece[]; aValider: Piece[]; cotisations: CotisationDeclaree[]; factures: FactureDemo[]; operationsDeCaisse: OperationCaisse[]
-  paiementsAm: PaiementAssuranceMaladie[]
-  /** Le relevé de l'année jusqu'au 30 novembre, et celui de décembre (les fichiers d'une démonstration en direct). */
-  mouvements: (MouvementTire & { paiementsAm: string[] })[]
-  decembre: (MouvementTire & { paiementsAm: string[] })[]
-  paiementsAmDeDecembre: PaiementAssuranceMaladie[]
-  enRetard: FactureDemo
-}
-function annee2026(): Annee2026 {
-  const t = renommer(tirerLAnnee(GRAINE_2026))
-  const credits = new Map([...t.paiementsDuCredit].map(([rang, ids]) => [t.mouvements[rang], ids]))
-  const avecAm = t.mouvements.map((x) => ({ ...x, paiementsAm: credits.get(x) ?? [] }))
-  const RE = /00000000-0000-4000-8(\d{3})-(\d{12})/g
-  const decaler = <T,>(v: T): T => JSON.parse(JSON.stringify(v)
-    .replace(RE, (u, genre: string, n: string) => (u === D || u === NATURE_MATERIEL.id ? u : `00000000-0000-4000-8${genre}-${String(Number(n) + 1_000_000).padStart(12, '0')}`))
-    .replace(/\b(202[2-5])-(\d\d)-(\d\d)/g, (_, an: string, m: string, j: string) => `${Number(an) + 1}-${m}-${j}`)
-    .replace(/CPAM 751 25/g, 'CPAM 751 26')) as T
-  const x = decaler({ ...t, paiementsDuCredit: [] as unknown[], mouvements: avecAm })
-  const exclues = new Set([x.immobilisations[0].piece_id, ...x.pieces.filter((p) => (p.date_piece ?? '') < '2026-01-01').map((p) => p.id)])
-  const FIN_NOV = '2026-11-30'
-  const exclu = (m: MouvementTire) => m.classement.type === 'emprunt' || (m.classement.type === 'piece' && exclues.has(m.classement.pieceId))
-    || (m.date > FIN_NOV && m.classement.type === 'piece')
-  // L'emprunt de 2025 continue : ses échéances de 2026, avec la même assurance.
-  const empruntDe2025 = a25.emprunts[0]
-  const assurance = a25.mouvements.find((m) => m.classement.type === 'emprunt')!.classement as Extract<MouvementTire['classement'], { type: 'emprunt' }>
-  const echeances = genererEcheancier(empruntDe2025).filter((e) => e.date.startsWith('2026-'))
-    .map((e) => ({ date: e.date, libelle: 'PRLV ECHEANCE PRET', montant: -(Math.round(e.mensualite * 100) + Math.round(assurance.assurance * 100)) / 100, classement: { type: 'emprunt' as const, echeance: e, assurance: assurance.assurance }, paiementsAm: [] }))
-  // La facture en retard : la dernière d'octobre payée par virement reste impayée, échue au bout de quinze jours.
-  const octobre = x.factures.filter((f) => f.facture.date_emission.startsWith('2026-10') && f.paiement?.moyen === 'virement')
-  const retard = octobre.at(-1)!
-  const echeance = new Date(`${retard.facture.date_emission}T12:00:00Z`); echeance.setUTCDate(echeance.getUTCDate() + 15)
-  const enRetard: FactureDemo = { ...retard, facture: { ...retard.facture, date_echeance: echeance.toISOString().slice(0, 10) }, paiement: null }
-  const factures = x.factures.filter((f) => f.facture.date_emission <= FIN_NOV).map((f) => (f.facture.id === retard.facture.id ? enRetard : f))
-  const sansLeCreditDuRetard = (m: MouvementTire) => !(m.classement.type === 'encaissements' && m.classement.factureId === retard.facture.id)
-  const tous = [...x.mouvements.filter((m) => !exclu(m) && sansLeCreditDuRetard(m)), ...echeances].sort((p, q) => p.date.localeCompare(q.date))
-  // Les factures dont le virement arrive en décembre ne s'encaissent pas dans le script : leur crédit est au relevé de décembre.
-  const facturesDuScript = factures.map((f) => (f.paiement && f.paiement.date > FIN_NOV ? { ...f, paiement: null } : f))
-  // Six pièces de décembre, des PDF lisibles, et leurs débits au relevé de décembre.
-  // DEMO2-Q5 (A) : en décembre, le crédit de l'assurance maladie ne porte que la part obligatoire de sa journée ; la part
-  // complémentaire arrive par un crédit de la mutuelle, à part, quatre jours après la journée (dans les cinq jours où la fiche
-  // propose un paiement) — comme ameli scinde le remboursement d'une journée. La somme du mois, donc le solde final, ne change pas.
-  const scinder = (m: (typeof tous)[number]): (typeof tous)[number][] => {
-    if (m.date <= FIN_NOV || m.paiementsAm.length < 2) return [m]
-    const parts = m.paiementsAm.map((id) => x.paiementsAm.find((p) => p.id === id)!)
-    const obligatoire = parts.filter((p) => p.part === 'obligatoire')
-    const complementaire = parts.filter((p) => p.part === 'complementaire')
-    if (obligatoire.length !== 1 || complementaire.length !== 1) throw new Error(`Décembre : le crédit du ${m.date} ne porte pas une part de chaque.`)
-    const journee = new Date(`${complementaire[0].date_journee_comptable}T12:00:00Z`); journee.setUTCDate(journee.getUTCDate() + 4)
-    const dateMutuelle = journee.toISOString().slice(0, 10)
-    if (dateMutuelle > '2026-12-31') throw new Error('Décembre : le crédit de la mutuelle tomberait en 2027.')
-    return [
-      { ...m, montant: obligatoire[0].montant_centimes / 100, paiementsAm: [obligatoire[0].id] },
-      { ...m, date: dateMutuelle, libelle: 'VIR MUTUELLE FICTIVE TIERS PAYANT', montant: complementaire[0].montant_centimes / 100, paiementsAm: [complementaire[0].id] },
-    ]
-  }
-  const decembre = [...tous.filter((m) => m.date > FIN_NOV).flatMap(scinder), ...PIECES_DE_DECEMBRE.map((p) => ({ date: p.paiement, libelle: libelleDeBanque(`CB ${p.fournisseur}`), montant: -p.ttc, classement: { type: 'categorie' as const, categorie: LOYER }, paiementsAm: [] }))]
-    .sort((p, q) => p.date.localeCompare(q.date))
-  return {
-    pieces: x.pieces.filter((p) => !exclues.has(p.id) && (p.date_piece ?? '') <= FIN_NOV),
-    aValider: [{ ...x.aValider }, { ...x.doublon, statut: 'a_valider' as const, confiance: 'moyenne' as const }],
-    cotisations: [...x.cotisations.filter((k) => k.echeance <= FIN_NOV).map((k) => ({ ...k, annee_payee: k.annee_payee == null ? null : k.annee_payee + 1 })),
-      // L'échéance à venir : l'appel provisionnel de février 2027, saisi d'avance.
-      { ...x.cotisations[0], id: R('00000000-0000-4000-8003-000002000099'), echeance: '2027-02-05', annee_payee: 2027, previsionnel: true, montant_verse: 0, paiement_personnel_le: null }],
-    factures: facturesDuScript,
-    operationsDeCaisse: x.operationsDeCaisse.filter((o) => o.date <= FIN_NOV),
-    paiementsAm: x.paiementsAm.filter((p) => p.date_journee_comptable <= FIN_NOV),
-    paiementsAmDeDecembre: x.paiementsAm.filter((p) => p.date_journee_comptable > FIN_NOV),
-    mouvements: tous.filter((m) => m.date <= FIN_NOV),
-    decembre, enRetard,
-  }
-}
-const a26 = annee2026()
+const a25 = anneeDe2025()
+const a26 = annee2026(a25)
 
 /** Les identifiants tirés par la réplique, ramenés à leurs jetons (la table `demo_gen.demo_ids`). */
 function inv(texte: string): string {

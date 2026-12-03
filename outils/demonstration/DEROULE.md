@@ -110,12 +110,13 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
    contre le payé) ne se montre PAS : son écran attend un premier import réel du facturé (`DU_CONTRE_PAYE_PREVU` baissé,
    DU-Q1).
 4. **L'alerte du chiffre d'affaires** (Vue d'ensemble, la ligne en tête) : en janvier, elle reste « en attente » (voir 0) ; la
-   lire et dire qu'elle ne compare jamais un trimestre dont un encaissement manque. Une séance tenue AVANT le 31 décembre la
-   voit dite sur le 3ᵉ trimestre : le trimestre seul se compare (−2,0 %, aucun seuil de 5 % atteint) ; le cumul depuis le
-   1ᵉʳ janvier et les douze mois glissants « ne se comparent pas » — les mois reçus sont ceux des relevés CONTRÔLÉS (COTISR-Q2),
-   et l'année 2025 tirée a importé mars deux fois et pas juin (le relevé d'octobre à décembre 2024 manque aussi aux douze
-   mois) ; des mots neutres, jamais un conseil, et « Vue avec le client » (DEMO2-Q2). Le « +19,1 % » d'hier ne se voit plus
-   (question DEMO4-Q2).
+   lire et dire qu'elle ne compare jamais un trimestre dont un encaissement manque. Une séance tenue AVANT le 31 décembre juge
+   le 3ᵉ trimestre : le trimestre seul se compare (−2,0 %, aucun seuil de 5 % atteint) ; le cumul depuis le 1ᵉʳ janvier et
+   les douze mois glissants ne se comparent pas — les mois reçus sont ceux des relevés CONTRÔLÉS (COTISR-Q2), et l'année 2025
+   tirée a importé mars deux fois et pas juin (le relevé d'octobre à décembre 2024 manque aussi aux douze mois). Aucun seuil
+   n'étant atteint, la Vue d'ensemble n'en dit rien, ni phrase ni « Vue avec le client », et le tableau de bord non plus
+   (`ceQueDitLaVue`, DEMO8 : l'alerte ne se montre qu'un seuil atteint) ; montrer alors la carte des seuils (Informations) et
+   dire que les mots seraient neutres, jamais un conseil (DEMO2-Q2). Le « +19,1 % » d'hier ne se voit plus (question DEMO4-Q2).
 
 ## 3. L'envoi vers le logiciel de l'expert-comptable (quatre minutes)
 
