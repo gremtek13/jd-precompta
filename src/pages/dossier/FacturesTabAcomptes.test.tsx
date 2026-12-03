@@ -217,7 +217,11 @@ const sansLeDialogue = (html: string) => html
 const sansLeVouvoiement = (html: string) => html
   .replace('corrigez une erreur par une facture', 'corrige une erreur par une facture')
   .replace('si vous préférez l\'envoyer vous-même', 'si tu préfères l\'envoyer toi-même')
-const empreinte = (html: string) => createHash('sha256').update(sansLeVouvoiement(sansLeDialogue(sansLeTri(html)))).digest('hex')
+// LE NUMÉRO QUI NE SE COUPE PAS AU TIRET (03/12/2026, relevé en jouant la démonstration à l'écran : « M2026- » puis « 0040 » sur deux lignes) :
+// son texte est enveloppé d'un `span` en `white-space: nowrap` ; il est ôté avant l'empreinte — rien d'autre.
+const sansLeNumeroInsecable = (html: string) => html
+  .replace(/(<td data-libelle="Numéro"><div>)<span style="white-space: nowrap;">([^<]*)<\/span>/g, '$1$2')
+const empreinte = (html: string) => createHash('sha256').update(sansLeVouvoiement(sansLeDialogue(sansLeNumeroInsecable(sansLeTri(html))))).digest('hex')
 const texte = (el: Element) => (el.textContent ?? '').replace(/\s/g, ' ')
 const sansMotsDuCabinet = (espace: 'cabinet' | 'client', t: string) => {
   if (espace === 'client') expect(motsDuCabinet(t)).toEqual([])

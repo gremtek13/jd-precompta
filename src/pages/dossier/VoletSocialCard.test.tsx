@@ -140,6 +140,17 @@ describe('le volet social d’un praticien conventionné', () => {
     expect(screen.getByText('4 646 €')).toBeTruthy()
   })
 
+  // « hors indemnitésjournalières perçues » (03/12/2026, relevé en jouant la démonstration à l'écran) : la phrase du bas de l'estimation
+  // perdait l'espace entre « indemnités » et « journalières », que le JSX retire à chaque saut de ligne entre une expression et du texte.
+  it('dit « indemnités journalières » avec son espace, sous l’estimation', async () => {
+    await afficher()
+    saisir(/Profession/, 'auxiliaire_medical')
+    saisir(/Honoraires conventionnés/, '80000')
+    const note = screen.getByText(/Cotisations définitives estimées comme le fait le simulateur de l'Urssaf/)
+    expect(note.textContent).toContain('hors indemnités journalières perçues')
+    expect(note.textContent).not.toContain('indemnitésjournalières')
+  })
+
   // UN MONTANT NE SE COUPE PAS EN FIN DE LIGNE. `formaterMontant`, fait pour le PDF de la 2035 (pdf-lib n'écrit que du WinAnsi),
   // sépare les milliers par des espaces ORDINAIRES : « 60 000 » restait au bout d'une ligne et « € » passait à la suivante. L'écran
   // écrit comme `formatMoney` — espace fine insécable entre les milliers, insécable avant l'euro —, mais à l'euro, comme le
