@@ -1307,7 +1307,7 @@ function EnTete({ annee, revision, cycles, valideLe, precedentValide, verificati
           <li>Un solde s’accepte sans pièce, sur un motif obligatoire.</li>
           <li>Une pièce ou un document cité ne se supprime plus, sauf avec son dossier.</li>
           <li>Seul un exercice terminé se révise.</li>
-          <li>Les points de la Vue d’ensemble rangés sous chaque cycle portent sur tout le dossier ; les préalables de la validation n’y sont pas encore — ils se lisent dans Clôture.</li>
+          <li>Les points de la Vue d’ensemble rangés sous chaque cycle portent sur tout le dossier ; les préalables de la validation se lisent dans cet onglet, sous « Avant de valider l’exercice ».</li>
         </ul>
       </details>
     </div>
