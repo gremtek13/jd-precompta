@@ -179,6 +179,9 @@ const dossiers: Ligne[] = [
   // La nature des recettes en espèces du client (ligne 26.6, étape C10), nulle tant que le cabinet ne l'a pas fixée ; l'onglet
   // Accès la lit (étape C11) et dit illisible une colonne absente.
   categorie_recettes_client: CAISSE_DU_CLIENT_DU_BANC && id === 'd1' ? 'c9' : null,
+  // La première année tenue (NEUF3-Q3 (A), en production le 03/12/2026) : nulle (« Non dite ») partout, sauf Marc Petit (d3), tenu
+  // depuis 2026 — la carte de l'onglet Informations lit la colonne et ne se monte pas quand la lecture ne la porte pas.
+  premiere_annee_tenue: id === 'd3' ? 2026 : null,
 }))
 
 // Le code e-mail d'un vrai dossier est son nom en tirets suivi de six caractères de son identifiant (`generate_code_email`) :

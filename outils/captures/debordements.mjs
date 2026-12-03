@@ -437,6 +437,36 @@ const VISITES_DES_ECRANS_RECENTS = [
       await sansLevier(page, 'banc-honoraires')
     },
   },
+  // LA CARTE « PREMIÈRE ANNÉE TENUE » (NEUF3-Q3 (A), `PremiereAnneeTenueCard`, 03/12/2026), sous l'identité du dossier : « non dite » sur
+  // le cabinet infirmier (d1), dite sur Marc Petit (d3) ; puis la saisie ouverte, avec le refus de la borne dit avant le clic.
+  {
+    dossier: 'd1', onglet: 'informations', nom: 'premiere-annee/non-dite',
+    apres: async (page) => {
+      const titre = page.getByRole('heading', { name: 'Première année tenue' })
+      await titre.waitFor({ timeout: 10000 })
+      await page.getByText('Non dite', { exact: true }).waitFor({ timeout: 10000 })
+      await titre.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd3', onglet: 'informations', nom: 'premiere-annee/dite',
+    apres: async (page) => {
+      const titre = page.getByRole('heading', { name: 'Première année tenue' })
+      await titre.waitFor({ timeout: 10000 })
+      await page.getByText('2026', { exact: true }).first().waitFor({ timeout: 10000 })
+      await titre.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'informations', nom: 'premiere-annee/saisie-refusee',
+    apres: async (page) => {
+      await page.getByRole('button', { name: 'Dire la première année tenue' }).click()
+      const champ = page.getByLabel('Première année tenue', { exact: true })
+      await champ.fill('1999')
+      await page.locator('.error-text').filter({ hasText: /\S/ }).first().waitFor({ timeout: 10000 })
+      await champ.scrollIntoViewIfNeeded()
+    },
+  },
 ]
 
 export const VISITES = [

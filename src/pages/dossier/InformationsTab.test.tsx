@@ -276,7 +276,7 @@ function monter(
   identite: Partial<ComponentProps<typeof InformationsTab>> = {},
   ouverts?: ModuleOptionnel[],
 ) {
-  const onglet = (
+  const onglet = (surcharge: Partial<ComponentProps<typeof InformationsTab>> = {}) => (
     <InformationsTab
       dossierId="d1"
       dossierNom="Cabinet Martin"
@@ -297,9 +297,14 @@ function monter(
       dossierPremiereAnneeTenue={undefined}
       onPremiereAnneeTenueUpdated={() => {}}
       {...identite}
+      {...surcharge}
     />
   )
-  return render(ouverts === undefined ? onglet : <ModulesFournis etat={{ etat: 'lus', ouverts }}>{onglet}</ModulesFournis>)
+  const enveloppe = (surcharge: Partial<ComponentProps<typeof InformationsTab>>) =>
+    ouverts === undefined ? onglet(surcharge) : <ModulesFournis etat={{ etat: 'lus', ouverts }}>{onglet(surcharge)}</ModulesFournis>
+  const rendu = render(enveloppe({}))
+  // Le même onglet repris sous un autre dossier, comme `DossierDetail`, qui ne se remonte pas d'un dossier à l'autre.
+  return { ...rendu, versUnAutreDossier: (surcharge: Partial<ComponentProps<typeof InformationsTab>>) => rendu.rerender(enveloppe(surcharge)) }
 }
 
 beforeEach(() => {
@@ -1205,5 +1210,23 @@ describe('la première année tenue (NEUF3-Q3 (A)) : la carte ne se monte que so
     monter(undefined, { dossierPremiereAnneeTenue: 2026 })
     await attendreLOnglet()
     expect(carte()?.textContent).toBe('Carte de la première année — d1 — 2026 — 2026-11-29T08:00:00Z')
+  })
+  it('d’un dossier à l’autre, une seule carte, et aucune clé en double : deux cartes de l’onglet ne portent pas la même clé', async () => {
+    faux.premiereAnneeTenuePrevue = true
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { versUnAutreDossier } = monter(undefined, { dossierPremiereAnneeTenue: null })
+      await attendreLOnglet()
+      versUnAutreDossier({ dossierId: 'd2', dossierPremiereAnneeTenue: 2026 })
+      await attendreLOnglet()
+      expect(carte()?.textContent).toBe('Carte de la première année — d2 — 2026 — 2026-11-29T08:00:00Z')
+      versUnAutreDossier({ dossierId: 'd1', dossierPremiereAnneeTenue: null })
+      await attendreLOnglet()
+      expect(screen.getAllByText(/Carte de la première année/)).toHaveLength(1)
+      expect(carte()?.textContent).toBe('Carte de la première année — d1 — non dite — 2026-11-29T08:00:00Z')
+      expect(erreurs.mock.calls.filter(([message]) => String(message).includes('same key'))).toEqual([])
+    } finally {
+      erreurs.mockRestore()
+    }
   })
 })
