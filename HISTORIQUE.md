@@ -57641,3 +57641,24 @@ seul) l'écrit à la version lue (VERS-Q2) ; l'accueil du client et « Mes pièc
 `motifsSqlSensiblesALaCasse`, que `--changed` ne choisit pas si on ne les touche pas, et `ecransAvantLecture`), deux artefacts (le fichier SORT de `preparees/` et du
 tableau le jour de l'application), un rouge d'avant (`copieDesFichiers`, au socle `87d5a5cb`) ; 24 mutations rouges. **Drapeau baissé**, suite entière : 26 362 tests
 verts sur 26 363, le même rouge d'avant. Reste : l'accord du cabinet (NEUF3Q3-migration), l'outil, les trois contrôles de l'export, `rls.sql` rejoué en production.
+
+### 03/12/2026 — NEUF3-Q3 EN PRODUCTION (284), NEUF3Q3-Q1 (A) ET NEUFQ3-Q1 (A)
+
+Trois réponses du cabinet lues le 03/12/2026 (13 h 40 UTC), toutes à la recommandation : NEUF3Q3-migration (A) « appliquer par
+l'outil après la fusion, et lever le drapeau » ; NEUF3Q3-Q1 (A) « les écrans du client suivent la première année tenue » ;
+NEUFQ3-Q1 (A) « préparer le code maintenant (nom et domaines à un seul endroit), je donnerai le nom et les domaines plus tard ».
+
+- **La migration** `premiere_annee_tenue` appliquée par l'outil, texte à l'identique du fichier : version `20261203134249`, 284e de
+  l'historique, empreinte du texte enregistré `582fe5cd…` égale à celle du fichier sans son saut de ligne final. Le fichier rangé
+  dans `supabase/schema/` sous cette version, sa ligne 21 retirée du tableau des préparées et de la chaîne (restent les seize
+  d'avant). Les trois contrôles de l'export, égaux des deux côtés : dérive 284 / `df80db6a…`, inventaire 3 707 objets /
+  `5a2f4735…` (deux de plus : la colonne et sa contrainte), socle 85 instructions / `5e5d02c4…` (inchangé). L'essai
+  `premiereAnneeTenue.sql` rejoué en production : 26 verdicts justes sur 26, rien n'est resté. `rls.sql` non rejoué : la migration
+  ne touche aucune policy (ses gardes de tête et de fin relisent les deux policies d'écriture de `dossiers`).
+- **Le drapeau** `PREMIERE_ANNEE_TENUE_PREVUE` levé dans le même commit ; la suite entière verte (26 369 tests), l'état baissé
+  restant éprouvé par les accesseurs des tests d'écran. Le retour : baisser le drapeau, puis le `drop column` que le cabinet colle.
+- **NEUF3Q3-Q1 (A)** (agent dev, Sonnet) : l'accueil du client lit l'année dans la ligne du dossier déjà lue, « Mes pièces » par
+  une lecture de la seule colonne (`lireLaPremiereAnneeTenue`, nul sur toute lecture ratée), gardée avec l'identifiant du dossier
+  affiché — jamais l'année d'une autre société ; la constante `PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT` retirée ; la phrase de la
+  carte de l'onglet Informations nomme les écrans du client. Tests : `ClientHome.premiereAnnee.test.tsx`,
+  `ClientUpload.premiereAnnee.test.tsx`.
