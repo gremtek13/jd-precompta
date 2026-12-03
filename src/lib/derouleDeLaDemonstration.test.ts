@@ -6,7 +6,7 @@ import { anneeDe2025, annee2026, libelleDeBanque, type Annee2026 } from '../../o
 import { PIECES_DE_DECEMBRE } from '../../outils/demonstration/fichiers.mts'
 import { FICHIER_DES_BORDEREAUX } from '../../outils/demonstration/bordereaux.mts'
 import { banquesDuDossier } from './banqueDuMouvement'
-import { affichageDesSources, etatsDesVentesFacturees } from './ecrituresVentesFactureesEcran'
+import { affichageDesSources, etatsDesVentesFacturees, RIEN_DE_DEPLIE } from './ecrituresVentesFactureesEcran'
 import { dotationDeLExercice } from './amortissements'
 import { doublonsProbables } from './doublonsProbables'
 import { signauxDeLaProposition } from './banqueCabinet'
@@ -92,8 +92,8 @@ describe('l’exercice 2025 du déroulé (3.1, 3.2, 1.7), recalculé sur l’ann
       banques: banquesDuDossier({ etat: 'sans_objet' }, PLAN), anneesValidees: [2025], ventesParLesFactures: true,
     })
     if (etats.etat !== 'lus') throw new Error(`les états des ventes de 2025 ne se calculent pas : ${JSON.stringify(etats).slice(0, 200)}`)
-    const affichage = affichageDesSources(etats.sources, 2025, false)
-    expect(affichage.valideesDeLExercice).toBe(n)
+    const affichage = affichageDesSources(etats.sources, 2025, RIEN_DE_DEPLIE)
+    expect(affichage.replis.validee).toEqual({ deLExercice: n, repliees: n })
     expect(affichage.montrees).toEqual([])
   })
 })
@@ -201,8 +201,8 @@ describe('les fichiers de la partie « en direct », lus par les modules de l’
     expect(pdf.sort()).toEqual(PIECES_DE_DECEMBRE.map((p) => p.fichier).sort())
     const debits = a26.decembre.filter((x) => PIECES_DE_DECEMBRE.some((p) => x.libelle === libelleDeBanque(`CB ${p.fournisseur}`) && Math.round(x.montant * 100) === -Math.round(p.ttc * 100)))
     expect(debits).toHaveLength(nombre(dit(/les (\S+) débits de décembre « CB MEDIFOURNI FICTIF »/)[1]))
-    // « Générer les écritures manquantes » : la pièce de Pharmadémo seule, puis elle et les six pièces de décembre.
-    const [un, sept] = [Number(dit(/« \((\d+)\) » si les six PDF ne sont pas validés/)[1]), Number(dit(/les six de décembre validées en 5 \(« \((\d+)\) »\)/)[1])]
+    // « Générer les écritures manquantes » ne compte que les pièces validées PAYÉES (DEMO2-Q4) : Pharmadémo seule, puis elle et les six de décembre associées.
+    const [un, sept] = [Number(dit(/seule \(« \((\d+)\) »\) tant que les six de décembre ne sont pas validées et associées/)[1]), Number(dit(/avec elles, validées et associées en 5 \(« \((\d+)\) »\)/)[1])]
     expect(un).toBe(1)
     expect(sept).toBe(un + PIECES_DE_DECEMBRE.length)
   })
