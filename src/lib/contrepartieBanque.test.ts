@@ -18,12 +18,16 @@ const reponses = {
   // Le COMPTE des contreparties qui restent à une pièce (`select('id', { count, head })`), que lit
   // `rendreAuxDatesDeFacture` avant de redater.
   compte: { count: 0 as number | null, error: null as { message: string } | null },
+  // Le compte des lignes de la pièce face à l'exploitant (GEN-Q3) : 1 par défaut — la note de frais, qui garde son écriture et
+  // retourne à sa date, le comportement d'hier que les cas ci-dessous éprouvent ; 0, la pièce qui attend son paiement.
+  exploitant: { count: 1 as number | null, error: null as { message: string } | null },
   insert: { error: null as { message: string } | null },
   delete: { error: null as { message: string } | null },
   update: { error: null as { message: string } | null },
 }
 // Les filtres de chaque lecture de compte : c'est ce qui dit de QUELLE pièce on compte les contreparties.
 let filtresComptes: string[][] = []
+let filtresExploitant: string[][] = []
 // Des comptes rendus l'un après l'autre, quand un test en lit plusieurs ; `reponses.compte` sinon.
 let comptesSuccessifs: number[] = []
 // Un objet en trésorerie (la contrepartie seule), un tableau en engagement (les deux lignes du règlement).
@@ -70,6 +74,13 @@ vi.mock('./supabase', async () => {
           const parties = new Set(filtrer(brouillon, predicats))
           brouillon = brouillon.filter((ligne) => !parties.has(ligne))
         }
+        // GEN-Q3 : le compte des lignes de la pièce FACE À L'EXPLOITANT, lu à part des contreparties de banque et de caisse —
+        // sa réponse à lui (`reponses.exploitant`), hors de `filtresComptes` et de `comptesSuccessifs`.
+        if (op === 'compte' && filtres.includes(`compte=${PLAN_PAR_DEFAUT.exploitant}`)) {
+          filtresComptes = filtresComptes.filter((f) => f !== filtres)
+          filtresExploitant.push(filtres)
+          return Promise.resolve(resoudre(reponses.exploitant))
+        }
         return Promise.resolve(resoudre(
           op === 'compte' && comptesSuccessifs.length > 0 ? { count: comptesSuccessifs.shift(), error: null } : reponses[op],
         ))
@@ -113,6 +124,8 @@ beforeEach(() => {
   reponses.select = { data: [{ id: 'e1', compte: '606100' }], error: null }
   reponses.compte = { count: 0, error: null }
   filtresComptes = []
+  filtresExploitant = []
+  reponses.exploitant = { count: 1, error: null }
   comptesSuccessifs = []
   reponses.insert = { error: null }
   reponses.delete = { error: null }
@@ -346,6 +359,32 @@ describe('retirerContrepartieBanque', () => {
   it('à la date de dépôt pour une pièce sans date, comme la génération', async () => {
     await retirerContrepartieBanque('l1', 'p1', piece({ date_piece: null, created_at: '2026-03-01T10:00:00Z' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(misesAJour[0].valeurs).toEqual({ date: '2026-03-01' })
+  })
+
+  it('GEN-Q3 : une pièce que plus aucun paiement ne règle, sans ligne face à l’exploitant, perd son écriture au lieu d’être redatée', async () => {
+    reponses.exploitant = { count: 0, error: null }
+    await retirerContrepartieBanque('l1', 'p1', piece({ date_piece: '2026-03-10' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(filtresExploitant).toEqual([['piece_id=p1', `compte=${PLAN_PAR_DEFAUT.exploitant}`]])
+    expect(ordre.filter((o) => o === 'delete')).toHaveLength(2)
+    expect(filtresSuppression).toEqual(['piece_id=p1'])
+    expect(misesAJour).toEqual([])
+  })
+
+  it('GEN-Q3 : un compte face à l’exploitant que la base ne rend pas ne retire rien — la pièce est redatée, comme hier ; refusé, il lève', async () => {
+    reponses.exploitant = { count: null, error: null }
+    await retirerContrepartieBanque('l1', 'p1', piece({ date_piece: '2026-03-10' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(filtresSuppression).toEqual(['piece_id=p1', 'ligne_bancaire_id=l1'])
+    expect(misesAJour).toHaveLength(1)
+    reponses.exploitant = { count: null, error: { message: 'permission denied' } }
+    await expect(retirerContrepartieBanque('l1', 'p1', piece(), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))).rejects.toMatchObject({ message: 'permission denied' })
+  })
+
+  it('GEN-Q3 : une pièce qu’un autre paiement date encore garde son écriture — l’exploitant n’est pas même lu', async () => {
+    reponses.compte = { count: 1, error: null }
+    reponses.exploitant = { count: 0, error: null }
+    await retirerContrepartieBanque('l1', 'p1', piece(), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(filtresExploitant).toEqual([])
+    expect(filtresSuppression).toEqual(['piece_id=p1', 'ligne_bancaire_id=l1'])
   })
 
   it("ne date rien quand l'écran n'a pas la pièce", async () => {

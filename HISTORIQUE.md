@@ -57565,3 +57565,17 @@ dépôt (md5 `3101f442…` et `5b9b45f2…`), `extract-piece` rend 401 sans sess
 connaissent les deux journaux (chemin `cabinet`, après `comptes_courants_associes`), RGPD.md §5 les nomme ; les rejeux du contrat
 HTTP de `receive-email` se jouent sur la source d'hier, baissée en mémoire. GEN-Q4 (A) : le point `pieces-en-attente-de-paiement`
 de la Vue d'ensemble (une attention, vers Banque), muet sur des paiements lus en partie.
+
+## 03/12/2026 — GEN-Q3 (A) ET GEN-Q4 (A) : LA PIÈCE QUE PLUS AUCUN PAIEMENT NE RÈGLE
+
+Tranchées (A) par le cabinet le 03/12/2026, dans la suite de DEMO2-Q4 (`attendSonPaiement`). GEN-Q4 : la Vue d'ensemble dit
+en attention les pièces validées qu'aucun paiement ne règle (`pieces-en-attente-de-paiement`, vers Banque), muette sur des
+paiements lus en partie. GEN-Q3 : en trésorerie, l'annulation d'un rapprochement, un règlement groupé retiré ou réglé sans
+elle (`rendreAuxDatesDeFacture`, lib/contrepartieBanque.ts) RETIRE l'écriture d'une pièce que ni la banque ni la caisse ne
+date plus, au lieu de la rendre à la date de sa facture — sauf la pièce qui porte une ligne face à l'exploitant (la note de
+frais), redatée comme hier ; un compte que la base ne rend pas ne retire rien. « Régénérer » (onglet Écritures) retire de même
+l'écriture d'une pièce qui attend son paiement, sans rien réécrire, et le dit sur sa ligne avant le clic ; la fiche d'un
+mouvement le dit avant « Annuler le rapprochement ». Essayé puis retiré : dire « à régénérer » toute pièce en attente qui porte
+encore une écriture d'avant DEMO2-Q4 — une trentaine de jeux d'essai bâtis sur l'ancien monde tombaient ; ces pièces restent
+« en attente de rapprochement », et la validation les retient déjà (`pieces-en-attente-de-paiement`).
+
