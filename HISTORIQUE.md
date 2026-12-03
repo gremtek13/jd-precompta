@@ -57662,3 +57662,17 @@ NEUFQ3-Q1 (A) « préparer le code maintenant (nom et domaines à un seul endroi
   affiché — jamais l'année d'une autre société ; la constante `PREMIERE_ANNEE_TENUE_DES_ECRANS_DU_CLIENT` retirée ; la phrase de la
   carte de l'onglet Informations nomme les écrans du client. Tests : `ClientHome.premiereAnnee.test.tsx`,
   `ClientUpload.premiereAnnee.test.tsx`.
+
+### 03/12/2026 — NEUFQ3-Q1 (A) : LE NOM DU PRODUIT ET LES DOMAINES À UN SEUL ENDROIT
+
+(Agent dev, Sonnet ; aucun changement de comportement, mêmes valeurs.) `src/lib/identiteDuProduit.ts`, pur : `NOM_DU_PRODUIT`,
+`DOMAINE_DE_L_APPLICATION`, `ADRESSE_DE_L_APPLICATION`, `DOMAINE_DES_EMAILS`, que lisent `nomDeLaCoque`, `adresseCollecte`,
+`recuperationMotDePasse`, `manifesteCabinet`, `Layout`, `Login`, `CabinetBrandingPage`. Ce qui ne peut pas l'importer (index.html,
+le manifeste, `public/CNAME`, `DOMAINE_ENVOI` de `send-email`, `DOMAINE_COLLECTE` de `receive-email`, `URL_RETOUR` de
+`banque-connexion`) est confronté au module par le scanner `identiteDuProduit.test.ts`, qui part de tout le dépôt servi : toute
+occurrence hors du module est une exception nommée et comptée (19 fichiers, 49 occurrences, surtout des tests qui figent la valeur
+d'hier), éprouvé par des défauts plantés. `docs/changement-de-nom.md` : la marche à suivre le jour où le cabinet donne le nom et
+les domaines (fichiers à la main, Edge Functions à redéployer, DNS de GitHub Pages et de Resend, adresses du service
+d'authentification, retour d'Enable Banking). Deux points pour ce jour-là : `receive-email` ne reconnaît qu'UN domaine de collecte —
+les adresses déjà données aux clients cesseraient de recevoir sans une liste de domaines, un changement à décider alors ; les clés
+`localStorage` `jd-precompta-*` et le producteur du PDF des lettres de mission sont des identifiants, laissés tels quels.
