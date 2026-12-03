@@ -57559,3 +57559,9 @@ Les drapeaux levés dans le même commit : `SIGNE_ET_CHRONOLOGIE_PREVUE` ; `PLAF
 préparées perd ses lignes 21 à 25 (reste NEUF1, à coller par le cabinet : le bloc éprouvé sur une copie de `replique_282`, l'empreinte
 de l'historique `3a8d88c0…` égale au fichier, les blocs LG et S1bis de `rls.sql` sans faute, leurs quatre mutations qui mordent).
 
+Le même jour, après la fusion de la demande 473 (`main` à `d38022de`) : `extract-piece` (v56) et `receive-email` (v34) redéployées par
+une ligne qui importe leur fichier à ce commit, `verify_jwt` à `false` comme `config.toml` ; le fichier du commit a l'empreinte du
+dépôt (md5 `3101f442…` et `5b9b45f2…`), `extract-piece` rend 401 sans session. Le plan de sauvegarde et l'essai de restauration
+connaissent les deux journaux (chemin `cabinet`, après `comptes_courants_associes`), RGPD.md §5 les nomme ; les rejeux du contrat
+HTTP de `receive-email` se jouent sur la source d'hier, baissée en mémoire. GEN-Q4 (A) : le point `pieces-en-attente-de-paiement`
+de la Vue d'ensemble (une attention, vers Banque), muet sur des paiements lus en partie.
