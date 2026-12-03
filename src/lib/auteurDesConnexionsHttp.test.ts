@@ -39,11 +39,11 @@ const CLIENT = /^enregistrer — le client « Ventes »/
 const STATUT = /^statut — la vue dit que le cabinet a écrit/
 const PART_LISTE = /^lister_achats — une connexion que le cabinet a écrite/
 const PART_RECEPTION = /^recevoir_achat — une connexion que le cabinet a écrite/
-const NON_LU_LISTE = /^lister_achats — client « Achats » sur la base de demain, l’auteur de la connexion non lu/
-const NON_LU_RECEPTION = /^recevoir_achat — client « Achats » sur la base de demain, l’auteur de la connexion non lu/
-const CHEF_LISTE = /^lister_achats — le chef sur la base de demain/
-const CHEF_RECEPTION = /^recevoir_achat — le chef sur la base de demain/
-const B4R_LISTE = /^lister_achats — client « Achats » sur la base de demain : les achats seuls/
+const NON_LU_LISTE = /^lister_achats — client « Achats » sur la base de B1, l’auteur de la connexion non lu/
+const NON_LU_RECEPTION = /^recevoir_achat — client « Achats » sur la base de B1, l’auteur de la connexion non lu/
+const CHEF_LISTE = /^lister_achats — le chef sur la base de B1/
+const CHEF_RECEPTION = /^recevoir_achat — le chef sur la base de B1/
+const B4R_LISTE = /^lister_achats — client « Achats » sur la base de B1 : les achats seuls/
 const B4R_AUTRE = /^recevoir_achat — une facture adressée à une autre entreprise/
 // Le refus de l'auteur non lu, tel que la source le porte (il ne mord que la constante baissée).
 const REFUS_NON_LU = 'if (!AUTEUR_DES_CONNEXIONS_EN_BASE && !c.cabinet) {'

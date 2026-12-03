@@ -5,14 +5,16 @@ import { ceQueDitLaCaseComptes } from '../../lib/droitsAcces'
 
 // LA CASE « COMPTES » DANS L'ONGLET ACCÈS (étape C4b), LE DRAPEAU LEVÉ : sa colonne lue, sa quatrième case, sa phrase, et
 // l'écriture par la forme à CINQ de `changer_droits_acces`, le seul droit cliqué non nul. Les colonnes et les cases se
-// calculent au chargement des modules : le drapeau est levé depuis le 07/11/2026 (l'état réel), et l'état baissé est
-// celui des autres tests de l'onglet, qui le baissent par `vi.mock` et gardent l'onglet d'hier, et des tests de leurs
-// fonctions (droitsAcces.test.ts, `domainesSelon`, `demandeDeChangementSelon`).
+// calculent au chargement des modules : le drapeau est levé depuis le 07/11/2026, et l'état baissé est celui des autres
+// tests de l'onglet, qui le baissent par `vi.mock` et gardent l'onglet d'hier, et des tests de leurs fonctions
+// (droitsAcces.test.ts, `domainesSelon`, `demandeDeChangementSelon`). Ce fichier joue l'onglet d'avant les trois cases de
+// B1 (en production depuis le 03/12/2026, l'état réel joué dans AccesTab.troisCases.test.tsx), éprouvé tant que son code existe.
 
 vi.mock('../../lib/situationsPubliees', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/situationsPubliees')>(),
   SITUATIONS_PUBLIEES_EXPORTEES: true,
 }))
+vi.mock('../../lib/troisCasesDeLAcces', () => ({ TROIS_CASES_EXPORTEES: false }))
 vi.mock('../../lib/reglageDuDossierLecture', () => ({
   lireLeReglageDuDossier: async (dossierId: string) => ({
     dossierId, reglage: { etat: 'bascule' }, caisse: { etat: 'exclu', statut: 'exonere' }, nature: { etat: 'lue', categorieId: null },

@@ -12,11 +12,12 @@ import {
   type PieceDeLAuteur,
 } from './notesDeFraisVue'
 
-// LES NOTES DE FRAIS À L'ÉCRAN (ligne 51.5, étape B8) : la règle et les mots, confrontés à la migration préparée (B7) — les
-// paramètres de `enregistrer_note_de_frais`, ce qu'une note cite, ce qu'un profil peut en faire —, et les mots du client.
+// LES NOTES DE FRAIS À L'ÉCRAN (ligne 51.5, étape B8) : la règle et les mots, confrontés à la migration (B7, en production
+// depuis le 03/12/2026) — les paramètres de `enregistrer_note_de_frais`, ce qu'une note cite, ce qu'un profil peut en
+// faire —, et les mots du client.
 
-const PREPAREES = new URL('../../supabase/preparees/', import.meta.url)
-const MIGRATION = readFileSync(new URL(readdirSync(PREPAREES).find((n) => /^\d{14}_notes_de_frais\.sql$/.test(n))!, PREPAREES), 'utf8')
+const SCHEMA = new URL('../../supabase/schema/', import.meta.url)
+const MIGRATION = readFileSync(new URL(readdirSync(SCHEMA).find((n) => /^\d{14}_notes_de_frais\.sql$/.test(n))!, SCHEMA), 'utf8')
 
 const note = (n: Partial<NoteDeFrais>): NoteDeFrais => ({
   id: 'n1', dossier_id: 'd1', auteur: 'u1', beneficiaire_salarie: null, date_depense: '2026-11-02', nature: 'repas',

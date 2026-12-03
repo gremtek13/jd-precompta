@@ -547,11 +547,11 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 ## Fonctionnalités actuellement en cours
 
 - **Proposition de catégorie** : à éprouver par un premier clic réel du cabinet.
-- **La répétition générale des migrations préparées**, refaite à 277 le 02/12/2026 (les six préparées du 02/12 en production le 03/12, 278 à 283 ; restent au tableau les seize d'avant) : les seize du tableau s'appliquent seules et en
-  chaîne (293, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
+- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6 ; restent au tableau les onze) : les seize d'alors s'appliquaient seules et en
+  chaîne (300, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
   d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression
   a sa ligne au contrôle 141 de `validationExercice.sql` ; tableau et ordre de collage : `docs/conceptions/60-…` → « LA RÉPÉTITION
-  DES MIGRATIONS PRÉPARÉES REFAITE À 277 ».
+  DES MIGRATIONS PRÉPARÉES REFAITE À 284 », « CINQ MIGRATIONS EN PRODUCTION (285 À 289) ».
 - **En production le 03/12/2026 (278 à 282, par l'outil, sur l'accord du cabinet)** : `montants_et_taux_a_la_validation` (FACT2-Q1 et Q2 :
   l'en-tête d'une facture ou d'un avoir égal à ses lignes au centime, aucune ligne taxée en franchise ou exonéré), `signe_et_chronologie_a_la_validation`
   (FACT2-Q3 et Q4, `SIGNE_ET_CHRONOLOGIE_PREVUE` levé), `citations_dans_leur_dossier` et `citations_entre_dossiers` (CATDOS-Q1, CATDOS2-Q1),
@@ -808,7 +808,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   base jusqu'à LM-Q10) ; LM7, « À facturer » (`honoraires_factures`, `HONORAIRES_FACTURES_PREVUS`) ; LM8, le dépôt de la
   facture validée chez le client (`depot_des_honoraires`, `DEPOT_DES_HONORAIRES_PREVU`) ; LM3, la fiche d'un client liée à
   son dossier, sans identité à elle (`fiche_liee_au_dossier_du_client`, `FICHES_LIEES_PREVUES`) ; LM5-Q2, les missions d'un client lues sans ses honoraires par qui suit son dossier
-  (`missions_du_client`, `MISSIONS_DU_CLIENT_PREVUES`) → « LA SÉANCE DE COLLAGE DU 12/11/2026 » ; LM6, les lettres au client et R7 déduite, préparée le 12/11/2026 APRÈS B1 et LM4 (`lettres_du_client`, son drapeau baissé) → « LM6 : LES LETTRES DE MISSION DANS L'ESPACE CLIENT (LIGNE 47) », « LM1 : LE DOSSIER DU CABINET, EN BASE », « LM4 : LES LETTRES
+  (`missions_du_client`, `MISSIONS_DU_CLIENT_PREVUES`) → « LA SÉANCE DE COLLAGE DU 12/11/2026 » ; LM6, les lettres au client et R7 déduite, en production depuis le 03/12/2026 (289, `lettres_du_client`, son drapeau levé) → « LM6 : LES LETTRES DE MISSION DANS L'ESPACE CLIENT (LIGNE 47) », « LM1 : LE DOSSIER DU CABINET, EN BASE », « LM4 : LES LETTRES
   DE MISSION ET LEURS VERSIONS FIGÉES, EN BASE », « LM8 : LA FACTURE D'HONORAIRES DÉPOSÉE CHEZ LE CLIENT, EN BASE », « LM3 : LA
   FICHE DE FACTURATION D'UN CLIENT DU CABINET, LIÉE À SON DOSSIER ». Le dossier du cabinet se restaure avec ses honoraires
   avant d'être désigné de nouveau : les deux gardes ouvertes au seul super-administrateur, en production depuis le 29/11/2026
@@ -1086,17 +1086,17 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
     le rapprochement proposé par l'encaissement, sans migration (la carte d'un mouvement réservé dit « proposé par le
     client le … » ; l'encaissement d'une facture d'avant la bascule enregistré avec son crédit propose en tête
     l'exemplaire de la facture, `rapprochementProposeParLEncaissement`, associé au clic du cabinet, et ce crédit sort
-    des lots ; C6R-Q1 et Q2) ; B1 préparée (`trois_cases_de_l_acces`, après P1-trace et C4a : `droit_achats`,
-    `droit_frais`, `droit_documents`, qui n'ouvrent encore rien, `changer_droits_acces` à huit paramètres ;
-    `TROIS_CASES_EXPORTEES` baissé ; B1-Q1 et Q2) ; B2 préparée le 11/11/2026 (`documents_et_demandes` : cinq tables, le seau
-    `documents-cabinet`, `DOCUMENTS_ET_DEMANDES_PREVUS` baissé ; B2-Q1 à Q4), ses écrans le même jour derrière le même
+    des lots ; C6R-Q1 et Q2) ; B1 en production depuis le 03/12/2026 (285, `trois_cases_de_l_acces` : `droit_achats`,
+    `droit_frais`, `droit_documents`, `changer_droits_acces` à huit paramètres ;
+    `TROIS_CASES_EXPORTEES` levé ; B1-Q1 et Q2) ; B2 en production depuis le 03/12/2026 (286, `documents_et_demandes` : cinq tables, le seau
+    `documents-cabinet`, `DOCUMENTS_ET_DEMANDES_PREVUS` levé ; B2-Q1 à Q4), ses écrans sous le même
     drapeau (B3a : deux sections de l'onglet Documents administratifs, « Mes documents » et « Mes demandes » ; B3b, la
-    relance par e-mail, préparée derrière ses drapeaux (sa migration à coller après B1 et B2)) → « B2 : LES DOCUMENTS ET LES DEMANDES DU CABINET, EN BASE », « B3A : LES DOCUMENTS ET LES
-    DEMANDES, À L'ÉCRAN » ; B4 préparée le 11/11/2026 (`achats_du_client`, `ACHATS_DU_CLIENT_PREVUS` baissé ; la réception par « Achats » faite le 12/11/2026 dans `plateforme-agreee`, la pièce écrite par le serveur,
-    à déployer après B1 → « B4R : LA RÉCEPTION PAR L'ACCÈS « ACHATS » »), ses écrans le même jour derrière le même drapeau (B5 : « Mes achats », la section de
-    la fiche d'une pièce d'achat) → « B5 : LES ACHATS DU CLIENT, À L'ÉCRAN » ; B7 préparée le 11/11/2026 (`notes_de_frais`,
-    le rôle `personnel` au 421000, `NOTES_DE_FRAIS_PREVUES` baissé ; B7-Q1 à Q4), ses écrans (B8) derrière le même drapeau
-    → « B7 : LES NOTES DE FRAIS, EN BASE » ;
+    relance par e-mail, préparée derrière ses drapeaux (sa migration à coller par le cabinet)) → « B2 : LES DOCUMENTS ET LES DEMANDES DU CABINET, EN BASE », « B3A : LES DOCUMENTS ET LES
+    DEMANDES, À L'ÉCRAN » ; B4 en production depuis le 03/12/2026 (287, `achats_du_client`, `ACHATS_DU_CLIENT_PREVUS` levé ; la réception par « Achats » faite le 12/11/2026 dans `plateforme-agreee`, la pièce écrite par le serveur,
+    déjà déployée, ouverte par la case → « B4R : LA RÉCEPTION PAR L'ACCÈS « ACHATS » »), ses écrans sous le même drapeau (B5 : « Mes achats », la section de
+    la fiche d'une pièce d'achat) → « B5 : LES ACHATS DU CLIENT, À L'ÉCRAN » ; B7 en production depuis le 03/12/2026 (288, `notes_de_frais`,
+    le rôle `personnel` au 421000, `NOTES_DE_FRAIS_PREVUES` levé ; B7-Q1 à Q4), ses écrans (B8) sous le même drapeau, la case
+    dite par l'onglet Accès → « B7 : LES NOTES DE FRAIS, EN BASE », « CINQ MIGRATIONS EN PRODUCTION (285 À 289) » ;
     « LE RAPPROCHEMENT PROPOSÉ PAR L'ENCAISSEMENT (C6, LIGNE 51.5) »,
     « TROIS CASES DE PLUS : « ACHATS », « NOTES DE FRAIS », « DOCUMENTS » (B1, LIGNE 51.5) ».
   - Du premier groupe, faits : A1 à A6 (sauf ce qui suit). Restent, dans l'ordre recommandé : A4B3-Q6 (la ligne

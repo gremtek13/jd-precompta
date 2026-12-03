@@ -5,13 +5,14 @@ import {
   REFUS_DES_ACHATS, refusDeLaDeclaration, refusDeLEcheance, TABLES_DES_ACHATS_DU_CLIENT,
 } from './achatsClient'
 
-// LES ACHATS DU CLIENT (étape B4) : le module redit ce que la migration préparée refuse, sous les mêmes mots, et l'essai le
-// joue. Les mots se cherchent dans le texte SQL (l'apostrophe doublée), jamais l'inverse : une phrase du module qui ne
-// serait plus celle de la base se verrait ici.
+// LES ACHATS DU CLIENT (étape B4) : le module redit ce que la migration refuse (en production depuis le 03/12/2026), sous les
+// mêmes mots, et l'essai le joue. Les mots se cherchent dans le texte SQL (l'apostrophe doublée), jamais l'inverse : une
+// phrase du module qui ne serait plus celle de la base se verrait ici.
 
-const dossier = new URL('../../supabase/preparees/', import.meta.url).pathname
-const MIGRATION = readFileSync(dossier + readdirSync(dossier).find((n) => /^\d{14}_achats_du_client\.sql$/.test(n))!, 'utf8')
-const RETOUR = readFileSync(dossier + 'retour/' + readdirSync(dossier + 'retour').find((n) => /^\d{14}_retour_achats_du_client\.sql$/.test(n))!, 'utf8')
+const schema = new URL('../../supabase/schema/', import.meta.url).pathname
+const preparees = new URL('../../supabase/preparees/', import.meta.url).pathname
+const MIGRATION = readFileSync(schema + readdirSync(schema).find((n) => /^\d{14}_achats_du_client\.sql$/.test(n))!, 'utf8')
+const RETOUR = readFileSync(preparees + 'retour/' + readdirSync(preparees + 'retour').find((n) => /^\d{14}_retour_achats_du_client\.sql$/.test(n))!, 'utf8')
 const ESSAI = readFileSync(new URL('../../supabase/essais/achatsClient.sql', import.meta.url), 'utf8')
 const enSql = (texte: string) => texte.replace(/'/g, "''")
 
@@ -34,8 +35,8 @@ describe('le module et la migration', () => {
     for (const table of TABLES_DES_ACHATS_DU_CLIENT) expect(RETOUR).toContain(`drop table public.${table};`)
   })
 
-  it('le drapeau est baissé tant que la migration n’est que préparée', () => {
-    expect(ACHATS_DU_CLIENT_PREVUS).toBe(false)
+  it('le drapeau suit l’export', () => {
+    expect(ACHATS_DU_CLIENT_PREVUS).toBe(readdirSync(schema).some((n) => /^\d{14}_achats_du_client\.sql$/.test(n)))
     expect(MIGRATION).not.toMatch(/\b(drop|truncate)\b/i)
     expect(MIGRATION).not.toMatch(/\r|\\/)
   })

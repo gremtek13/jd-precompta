@@ -6,14 +6,16 @@ import {
 } from './documentsEtDemandes'
 import { CASES_SANS_EFFET, casesSansEffetSelon, ceQueDitLaCaseDocuments } from './droitsAcces'
 import { ACHATS_DU_CLIENT_PREVUS } from './achatsClient'
+import { NOTES_DE_FRAIS_PREVUES } from './notesDeFrais'
 
-// LES DOCUMENTS ET LES DEMANDES DU CABINET (ligne 51.5, étape B2) : le module redit la migration PRÉPARÉE
-// `documents_et_demandes` — chaque refus à la lettre et dans son ordre, chaque liste fermée — et son essai la rejoue.
+// LES DOCUMENTS ET LES DEMANDES DU CABINET (ligne 51.5, étape B2) : le module redit la migration
+// `documents_et_demandes`, en production depuis le 03/12/2026 — chaque refus à la lettre et dans son ordre, chaque liste
+// fermée — et son essai la rejoue.
 
 const PREPAREES = new URL('../../supabase/preparees/', import.meta.url).pathname
 const SCHEMA = new URL('../../supabase/schema/', import.meta.url).pathname
 const NOM = /^\d{14}_documents_et_demandes\.sql$/
-const MIGRATION = readFileSync(PREPAREES + readdirSync(PREPAREES).find((n) => NOM.test(n))!, 'utf8')
+const MIGRATION = readFileSync(SCHEMA + readdirSync(SCHEMA).find((n) => NOM.test(n))!, 'utf8')
 const RETOUR = readFileSync(PREPAREES + 'retour/' + readdirSync(PREPAREES + 'retour').find((n) => /^\d{14}_retour_documents_et_demandes\.sql$/.test(n))!, 'utf8')
 const ESSAI = readFileSync(new URL('../../supabase/essais/documentsCabinet.sql', import.meta.url), 'utf8')
 const ESSAI_SUPPRESSION = readFileSync(new URL('../../supabase/essais/documentsCabinetSuppression.sql', import.meta.url), 'utf8')
@@ -40,11 +42,11 @@ function valeurs(contrainte: string): string[] {
   return m[1].split(',').map((v) => v.trim().replace(/^'|'$/g, ''))
 }
 
-describe('la migration, préparée et pas appliquée', () => {
-  it('le drapeau est baissé : la migration est préparée, une seule fois, et l’export ne la porte pas', () => {
-    expect(DOCUMENTS_ET_DEMANDES_PREVUS).toBe(false)
-    expect(readdirSync(PREPAREES).filter((n) => NOM.test(n))).toHaveLength(1)
-    expect(readdirSync(SCHEMA).filter((n) => NOM.test(n))).toHaveLength(0)
+describe('la migration, en production', () => {
+  it('le drapeau suit l’export : la migration y est, une seule fois, et plus parmi les préparées', () => {
+    expect(DOCUMENTS_ET_DEMANDES_PREVUS).toBe(true)
+    expect(readdirSync(SCHEMA).filter((n) => NOM.test(n))).toHaveLength(1)
+    expect(readdirSync(PREPAREES).filter((n) => NOM.test(n))).toHaveLength(0)
   })
 
   it('elle crée les cinq tables du module, et le retour les retire toutes', () => {
@@ -169,10 +171,10 @@ describe('le jour où le drapeau se lève', () => {
   // base ; avec elle, ce qu'elle ouvre (étape B3a). Les deux états se jouent par la fonction ; la constante suit le drapeau.
   it('« Documents » ne se dit sans effet que tant que la migration n’est pas en base — sous les deux états', () => {
     for (const enBase of [false, true]) {
-      expect(casesSansEffetSelon(enBase, false).includes('documents')).toBe(!enBase)
-      expect(casesSansEffetSelon(enBase, false)).toEqual(expect.arrayContaining(['achats', 'frais']))
+      expect(casesSansEffetSelon(enBase, false, false).includes('documents')).toBe(!enBase)
+      expect(casesSansEffetSelon(enBase, false, false)).toEqual(expect.arrayContaining(['achats', 'frais']))
     }
-    expect(CASES_SANS_EFFET).toEqual(casesSansEffetSelon(DOCUMENTS_ET_DEMANDES_PREVUS, ACHATS_DU_CLIENT_PREVUS))
+    expect(CASES_SANS_EFFET).toEqual(casesSansEffetSelon(DOCUMENTS_ET_DEMANDES_PREVUS, ACHATS_DU_CLIENT_PREVUS, NOTES_DE_FRAIS_PREVUES))
     expect(ceQueDitLaCaseDocuments()).not.toContain('ne change encore rien')
   })
 })

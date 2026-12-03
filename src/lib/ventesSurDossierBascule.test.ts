@@ -274,7 +274,10 @@ describe('les chemins qui posent ou changent droit_ventes', () => {
     // De même `situations_publiees` (étape C4a, en production depuis le 07/11/2026) : sa forme à cinq, celle à quatre
     // l'appelant.
     const comptes = fichiersDuSchema().filter((f) => /\/\d{14}_situations_publiees\.sql$/.test(f.chemin)).map((f) => f.chemin)
-    expect(ecrivent).toEqual(['supabase/schema/20261009224031_droits_des_acces_clients.sql', ...caisse, ...comptes])
+    // Puis `trois_cases_de_l_acces` (étape B1, en production depuis le 03/12/2026, 285, par l'outil) : sa forme à huit,
+    // celles à cinq, quatre et trois l'appelant.
+    const troisCases = fichiersDuSchema().filter((f) => /\/\d{14}_trois_cases_de_l_acces\.sql$/.test(f.chemin)).map((f) => f.chemin)
+    expect(ecrivent).toEqual(['supabase/schema/20261009224031_droits_des_acces_clients.sql', ...caisse, ...comptes, ...troisCases])
     // La dernière migration qui écrit l'accès est celle de la forme la plus longue ; les formes plus courtes, redéfinies
     // après elle dans le même fichier (C4a), l'appellent.
     const derniere = fichiersDuSchema().find((f) => f.chemin === ecrivent[ecrivent.length - 1])!

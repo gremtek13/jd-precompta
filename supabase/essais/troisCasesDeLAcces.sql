@@ -1,5 +1,6 @@
 -- TROIS CASES DE PLUS SUR UN ACCÈS CLIENT : « ACHATS », « NOTES DE FRAIS », « DOCUMENTS » (espace client, ligne 51.5, étape
--- B1 ; la migration `trois_cases_de_l_acces`, PRÉPARÉE le 07/11/2026, supabase/preparees/, après `trace_des_droits` et
+-- B1 ; la migration `trois_cases_de_l_acces`, préparée le 07/11/2026, en production depuis le 03/12/2026 :
+-- supabase/schema/20261203154947_trois_cases_de_l_acces.sql, après `trace_des_droits` et
 -- `situations_publiees`). Le récit : HISTORIQUE.md, « 07/11/2026 — TROIS CASES DE PLUS : « ACHATS », « NOTES DE FRAIS »,
 -- « DOCUMENTS » (B1, LIGNE 51.5) (PRÉPARÉE, PAS APPLIQUÉE) ». À rejouer par `execute_sql` après toute migration qui touche
 -- `memberships`, `changer_droits_acces`, `client_du_dossier`, `droits_sur_le_dossier` ou la trace des droits — et d'abord

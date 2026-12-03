@@ -28,6 +28,13 @@ const faux = vi.hoisted(() => ({
   retenues: [] as (() => void)[],
 }))
 
+// L'état d'avant les achats du client : `ACHATS_DU_CLIENT_PREVUS` est LEVÉ depuis le 03/12/2026 (B4 en production, 287) ;
+// ici forcé baissé — un drapeau levé garde son état d'avant éprouvé. La fiche sous le drapeau levé (la section « Achats du
+// client », la lecture de la facture électronique reçue) se joue dans AchatDeLaPiece.test.tsx et FichePiece.factureRecue.test.tsx.
+vi.mock('../../lib/achatsClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/achatsClient')>()), ACHATS_DU_CLIENT_PREVUS: false,
+}))
+
 vi.mock('../../lib/supabase', async () => {
   const { filtrer, predicatEq, predicatIn } = await import('../../test/filtresPostgrest')
   const repondre = <T,>(valeur: T): Promise<T> => (faux.retenir

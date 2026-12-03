@@ -1,5 +1,5 @@
-// LES NOTES DE FRAIS, EN BASE (ligne 51.5, partie B, étape B7 ; migration `notes_de_frais`, PRÉPARÉE le 11/11/2026 :
-// supabase/preparees/20261111238000_notes_de_frais.sql ; l'essai : supabase/essais/notesDeFrais.sql). MEG2-Q6 : chaque accès
+// LES NOTES DE FRAIS, EN BASE (ligne 51.5, partie B, étape B7 ; migration `notes_de_frais`, en production depuis le
+// 03/12/2026 : supabase/schema/20261203160830_notes_de_frais.sql ; l'essai : supabase/essais/notesDeFrais.sql). MEG2-Q6 : chaque accès
 // « Notes de frais » saisit les siennes, l'accès « Achats » — le dirigeant — les approuve et les rembourse, un salarié sans
 // accès est saisi par le dirigeant ; MEG2-Q7 : la note d'un salarié au compte du personnel, 421000 par défaut, un rôle du
 // plan comptable réglable par dossier ; MEG2-Q8 : ses kilomètres au barème fiscal, un dépassement signalé, rien de calculé en
@@ -12,9 +12,9 @@
 import { baremeDeLAnnee, indemniteKilometriqueCentimes, type TypeVehicule } from './baremeKilometrique'
 import type { DefinitionRoleComptable } from './planComptable'
 
-/** La migration est-elle en base ? Baissé tant qu'elle n'est que préparée : aucun écran ne lit sa table ni n'appelle ses
- *  fonctions, et sa table reste hors du plan de sauvegarde (sauvegarde.ts, `auPlanDesNotesDeFrais`). */
-export const NOTES_DE_FRAIS_PREVUES: boolean = false
+/** La migration est-elle en base ? Oui, depuis le 03/12/2026 : le drapeau suit l'export. Baissé, aucun écran ne lisait sa
+ *  table ni n'appelait ses fonctions, et sa table restait hors du plan de sauvegarde (sauvegarde.ts, `auPlanDesNotesDeFrais`). */
+export const NOTES_DE_FRAIS_PREVUES: boolean = true
 
 /** La table de la migration. */
 export const TABLES_DES_NOTES_DE_FRAIS = ['notes_de_frais'] as const

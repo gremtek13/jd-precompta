@@ -78,6 +78,12 @@ vi.mock('../../lib/supabase', async () => {
   }
 })
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ monCabinetId: 'cabinet-de-test' }) }))
+// `ACHATS_DU_CLIENT_PREVUS`, LEVÉ depuis le 03/12/2026 (B4 en production, 287), forcé baissé : sous lui, la fiche d'une pièce
+// d'achat monte la section « Ce que le client en dit », qui lit à son montage ses propres colonnes de `pieces` (l'échéance),
+// `paiements_declares` et `memberships` — hors de la relecture que D8 juge ici, et éprouvée dans AchatDeLaPiece.test.tsx.
+vi.mock('../../lib/achatsClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/achatsClient')>()), ACHATS_DU_CLIENT_PREVUS: false,
+}))
 vi.mock('../../lib/doublonsTexte', () => ({ chargerDoublonsDeTexte: async () => [] }))
 vi.mock('../../lib/texteOcr', () => ({
   piecesAvecTexteOcr: async () => ({ avecTexte: new Set<string>(), erreur: null }),

@@ -286,7 +286,11 @@ export interface Monde {
   sessions: Record<string, string>
   /** Le réseau, hôte par hôte. Un hôte absent lève : le réseau du harnais est FERMÉ. */
   hotes: Record<string, Traitant>
-  /** La base de demain (migration B1, `trois_cases_de_l_acces`) : `droits_sur_le_dossier` rend la clé « achats » (étape B4r). */
+  /**
+   * Les trois cases de B1 (migration `trois_cases_de_l_acces`, en production depuis le 03/12/2026, 285) : `droits_sur_le_dossier`
+   * rend la clé « achats » (étape B4r). Absent, le monde suit l'export ; à faux, la base d'avant B1 — l'état d'avant, éprouvé
+   * tant que le code d'une fonction le lit ; à vrai, la base de B1, quel que soit l'export.
+   */
   troisCasesEnBase?: boolean
   /** Le stockage rend une liste VIDE, sans erreur, à tout retrait : il ne retire rien (DEPOT-EDGE-Q1). */
   retraitsSansEffet?: boolean
@@ -483,9 +487,10 @@ export const CAISSE_DU_CLIENT_EXPORTEE = fichiersDuSchema().some((f) => /\/\d{14
 // Functions ne lisent que leurs quatre clés (bloc droitsDeLAppelant) : une clé de plus ne les change pas.
 export const SITUATIONS_PUBLIEES_EXPORTEE = fichiersDuSchema().some((f) => /\/\d{14}_situations_publiees\.sql$/.test(f.chemin))
 
-// LES TROIS MOTS DE B1 (ligne 51.5, étape B1 ; la migration `trois_cases_de_l_acces`, préparée) : de même, le jour où elle
-// entre dans l'export, `client_du_dossier` lit `droit_achats`, `droit_frais` et `droit_documents`, et `droits_sur_le_dossier`
-// rend leurs trois clés (le cabinet, ou l'accès qui porte la case) ; les Edge Functions ne lisent que leurs quatre clés.
+// LES TROIS MOTS DE B1 (ligne 51.5, étape B1 ; la migration `trois_cases_de_l_acces`, en production depuis le 03/12/2026,
+// 285) : depuis qu'elle est dans l'export, `client_du_dossier` lit `droit_achats`, `droit_frais` et `droit_documents`, et
+// `droits_sur_le_dossier` rend leurs trois clés (le cabinet, ou l'accès qui porte la case) ; les Edge Functions ne lisent que
+// leurs quatre clés, sauf `plateforme-agreee`, qui lit « achats » (B4r).
 export const TROIS_CASES_EXPORTEE = fichiersDuSchema().some((f) => /\/\d{14}_trois_cases_de_l_acces\.sql$/.test(f.chemin))
 
 /**
@@ -510,7 +515,7 @@ export const CASES_DES_DROITS: Readonly<Record<string, string | true>> =
 
 /** `client_du_dossier(dossier, droit)` : un accès de l'appelant à CE dossier, qui porte ce droit. */
 export function clientDuDossier(monde: Monde, utilisateur: string | null, dossierId: unknown, droit: unknown): boolean {
-  const cases = monde.troisCasesEnBase ? casesDesDroitsSelon(CAISSE_DU_CLIENT_EXPORTEE, SITUATIONS_PUBLIEES_EXPORTEE, true) : CASES_DES_DROITS
+  const cases = casesDesDroitsSelon(CAISSE_DU_CLIENT_EXPORTEE, SITUATIONS_PUBLIEES_EXPORTEE, monde.troisCasesEnBase ?? TROIS_CASES_EXPORTEE)
   if (!utilisateur || typeof droit !== 'string' || !Object.hasOwn(cases, droit)) return false
   const caseLue = cases[droit]
   return (monde.base.memberships ?? []).some((m) =>
@@ -543,8 +548,8 @@ export const DROITS_DU_DOSSIER: TermesDesDroits = droitsDuDossierSelon(
 
 /** `droits_sur_le_dossier(dossier)` : l'objet que la fonction SQL rend, une case par clé. */
 export function droitsSurLeDossier(monde: Monde, utilisateur: string | null, dossierId: unknown): Record<string, boolean> {
-  const termesDesDroits = monde.troisCasesEnBase
-    ? droitsDuDossierSelon(CAISSE_DU_CLIENT_EXPORTEE, SITUATIONS_PUBLIEES_EXPORTEE, true) : DROITS_DU_DOSSIER
+  const termesDesDroits = droitsDuDossierSelon(CAISSE_DU_CLIENT_EXPORTEE, SITUATIONS_PUBLIEES_EXPORTEE,
+    monde.troisCasesEnBase ?? TROIS_CASES_EXPORTEE)
   return Object.fromEntries(Object.entries(termesDesDroits).map(([cle, termes]) => [cle, termes.some((terme) =>
     terme === 'admin_du_dossier'
       ? adminDuDossier(monde, utilisateur, dossierId)

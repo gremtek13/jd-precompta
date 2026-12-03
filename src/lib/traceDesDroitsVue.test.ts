@@ -105,20 +105,23 @@ describe('qui a fait le geste', () => {
     expect(derniere.get('memberships_write')!.texte).toContain('admin_du_dossier(dossier_id)')
     expect(derniere.get('memberships_delete')).toMatchObject({ evenement: 'delete' })
     expect(derniere.get('memberships_delete')!.texte).toContain('admin_du_dossier(dossier_id)')
-    // La seule fonction qui écrit les droits est celle à cinq paramètres (les formes à quatre et à trois n'en sont que des
-    // enveloppes qui la rappellent) : elle juge l'appelant AVANT d'écrire.
+    // La seule fonction qui écrit les droits est la plus longue — à huit paramètres depuis le 03/12/2026 (B1), à cinq avant
+    // (C4a) — : les formes plus courtes n'en sont que des enveloppes qui la rappellent ; elle juge l'appelant AVANT d'écrire.
     // Une signature par nombre de paramètres, la DERNIÈRE définition l'emportant (les migrations se rejouent dans l'ordre).
     const parSignature = new Map<number, RegExpMatchArray>()
     for (const m of sansCommentaires.matchAll(/create (?:or replace )?function public\.changer_droits_acces\(([^)]*)\)[\s\S]*?\n\$\$;/gi)) {
       parSignature.set(m[1].split(',').length, m)
     }
-    const definitions = [...parSignature.values()]
-    const aCinq = definitions.filter((d) => d[1].includes('p_comptes'))
-    expect(aCinq).toHaveLength(1)
-    const corps = aCinq[0][0]
+    const plusLongue = Math.max(...parSignature.keys())
+    expect(plusLongue).toBe(8)
+    const ecrivantes = [...parSignature.values()].filter((d) => d[0].includes('update public.memberships'))
+    expect(ecrivantes).toHaveLength(1)
+    const corps = parSignature.get(plusLongue)![0]
+    expect(ecrivantes[0][0]).toBe(corps)
     expect(corps).toContain('not public.admin_du_dossier(v_dossier)')
     expect(corps.indexOf('admin_du_dossier')).toBeLessThan(corps.indexOf('update public.memberships'))
-    for (const d of definitions.filter((d) => !d[1].includes('p_comptes'))) {
+    for (const [n, d] of parSignature) {
+      if (n === plusLongue) continue
       expect(d[0]).toContain('return public.changer_droits_acces(')
       expect(d[0]).not.toContain('update public.memberships')
     }

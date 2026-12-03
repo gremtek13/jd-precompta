@@ -1,5 +1,6 @@
--- LES LETTRES DE MISSION DANS L'ESPACE CLIENT (ligne 47, LM6 ; la migration `lettres_du_client`, PRÉPARÉE le 12/11/2026,
--- supabase/preparees/20261112100000_lettres_du_client.sql, après LM1, B1 et LM4). Le récit : HISTORIQUE.md, « 12/11/2026 —
+-- LES LETTRES DE MISSION DANS L'ESPACE CLIENT (ligne 47, LM6 ; la migration `lettres_du_client`, préparée le 12/11/2026, en
+-- production depuis le 03/12/2026 : supabase/schema/20261203161241_lettres_du_client.sql, après LM1, B1 et LM4). Le récit :
+-- HISTORIQUE.md, « 12/11/2026 —
 -- LM6 : LES LETTRES DE MISSION DANS L'ESPACE CLIENT (LIGNE 47) ».
 -- SUR UNE RÉPLIQUE SEULEMENT : il désigne le dossier du cabinet de la réplique et suspend la garde des lettres le temps d'un
 -- contrôle. À rejouer, par psql (`-f`, pas `-1` : le fichier ouvre et ANNULE sa propre transaction), après toute migration

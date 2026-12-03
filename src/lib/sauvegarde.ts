@@ -561,10 +561,10 @@ export function auPlanDuDepart(table: string, prevu: boolean): boolean {
   return prevu || !TABLES_DU_DEPART.includes(table)
 }
 
-// LES DOCUMENTS ET LES DEMANDES DU CABINET (ligne 51.5, étape B2 ; migration `documents_et_demandes`, PRÉPARÉE le
-// 11/11/2026) : les documents que le cabinet met à disposition, la preuve de leur lecture, ses demandes, leurs réponses et
-// leurs relances. Sous le drapeau de la migration (`DOCUMENTS_ET_DEMANDES_PREVUS`, src/lib/documentsEtDemandes.ts), baissé :
-// la production n'a pas les tables, et les lire ferait échouer toute sauvegarde. Leurs relations : le dossier en cascade
+// LES DOCUMENTS ET LES DEMANDES DU CABINET (ligne 51.5, étape B2 ; migration `documents_et_demandes`, en production depuis
+// le 03/12/2026) : les documents que le cabinet met à disposition, la preuve de leur lecture, ses demandes, leurs réponses et
+// leurs relances. Sous le drapeau de la migration (`DOCUMENTS_ET_DEMANDES_PREVUS`, src/lib/documentsEtDemandes.ts), levé le
+// 03/12/2026 ; baissé, l'état d'avant : la production n'avait pas les tables. Leurs relations : le dossier en cascade
 // partout ; le document d'une lecture et la demande d'une réponse ou d'une relance en cascade (ils ne partent qu'avec leur
 // dossier) ; le dépôt qu'une réponse cite, MIS À NUL (la réponse reste, `fichier` et `fichier_sha256` disent ce qu'elle a
 // joint, B2-Q3) ; l'e-mail d'une relance, sans action. Leur rang : après le dossier permanent, bien après les pièces, les
@@ -578,9 +578,9 @@ export function auPlanDesDocumentsEtDemandes(table: string, prevus: boolean): bo
   return prevus || !(TABLES_DES_DOCUMENTS_ET_DEMANDES as readonly string[]).includes(table)
 }
 
-// LES ACHATS DU CLIENT (ligne 51.5, étape B4 ; migration `achats_du_client`, PRÉPARÉE le 11/11/2026) : les paiements qu'un
-// accès « Achats » déclare et les pièces qu'il a vues. Sous le drapeau de la migration (`ACHATS_DU_CLIENT_PREVUS`,
-// src/lib/achatsClient.ts), baissé : la production n'a pas les tables, et les lire ferait échouer toute sauvegarde. Leurs
+// LES ACHATS DU CLIENT (ligne 51.5, étape B4 ; migration `achats_du_client`, en production depuis le 03/12/2026) : les
+// paiements qu'un accès « Achats » déclare et les pièces qu'il a vues. Sous le drapeau de la migration
+// (`ACHATS_DU_CLIENT_PREVUS`, src/lib/achatsClient.ts), levé le 03/12/2026 ; baissé, la production n'avait pas les tables. Leurs
 // relations : la pièce et le dossier en cascade (une déclaration ne survit pas à ce qu'elle cite). Leur rang : après les
 // documents et les demandes, bien après les pièces. Leurs chemins, directs ; leur clé, la commune ; aucune vague. La
 // restauration les réinsère par la porte que leurs policies ouvrent au super-administrateur, et leurs gardes acceptent
@@ -593,9 +593,9 @@ export function auPlanDesAchatsDuClient(table: string, prevus: boolean): boolean
   return prevus || !(TABLES_DES_ACHATS_DU_CLIENT as readonly string[]).includes(table)
 }
 
-// LES NOTES DE FRAIS (ligne 51.5, étape B7 ; migration `notes_de_frais`, PRÉPARÉE le 11/11/2026) : les notes que les accès
-// « Notes de frais » saisissent, et leurs passages. Sous le drapeau de la migration (`NOTES_DE_FRAIS_PREVUES`,
-// src/lib/notesDeFrais.ts), baissé : la production n'a pas la table, et la lire ferait échouer toute sauvegarde. Ses
+// LES NOTES DE FRAIS (ligne 51.5, étape B7 ; migration `notes_de_frais`, en production depuis le 03/12/2026) : les notes que
+// les accès « Notes de frais » saisissent, et leurs passages. Sous le drapeau de la migration (`NOTES_DE_FRAIS_PREVUES`,
+// src/lib/notesDeFrais.ts), levé le 03/12/2026 ; baissé, la production n'avait pas la table. Ses
 // relations : le dossier en cascade ; le justificatif sans action (la pièce citée ne part pas seule : une garde le dit). Son
 // rang : après les achats du client, bien après les pièces. Son chemin, direct ; sa clé, la commune ; aucune vague. La
 // restauration la réinsère par la porte que sa policy ouvre au super-administrateur, et sa garde accepte l'histoire telle

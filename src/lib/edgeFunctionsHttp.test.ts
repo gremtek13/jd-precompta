@@ -984,7 +984,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'plateforme-agreee', quoi: 'la case « Achats » non exigée',
     remplacements: [['  if (!achats.achats) return json({ error: "Dossier introuvable." }, 404)\n', '']],
-    scenario: 'lister_achats — client « Achats » sur la base d’aujourd’hui (sans la case) : refusé (404) avant toute lecture, tout secret et toute dépense',
+    scenario: 'lister_achats — client « Achats » sur la base d’avant B1 (sans la case) : refusé (404) avant toute lecture, tout secret et toute dépense',
   },
   {
     slug: 'superpdp-credentials', quoi: 'une base en panne prise pour un accord',

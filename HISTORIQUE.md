@@ -57715,3 +57715,18 @@ rejouée au banc (25 étapes sur 25 à 1 440 px et à 390 px ; quatre dérives d
   « brouillard », « Ignorer », la consigne du bordereau sans « Ma banque »).
 - B1-Q1 était tranchée depuis le 17/11/2026 (« Oui, après C4a ») sans avoir été consignée : la collection des réponses se relit
   EN ENTIER, par pages, jamais par un filtre de date seul.
+
+### 03/12/2026 — CINQ MIGRATIONS EN PRODUCTION (285 À 289) : B1, B2, B4, B7, LM6
+
+(Agent architecte, sur l'accord du cabinet relayé : B1-Q1 « Oui, après C4a » ; B2, B4 et B7 après B1, avec leurs écrans ; LM6 après
+LM1, B1 et LM4.) Une à la fois, par l'outil, le texte des préparées à l'identique : `trois_cases_de_l_acces` 285 (`20261203154947`,
+`d5edd62c…`), `documents_et_demandes` 286 (`89e1cdb7…`), `achats_du_client` 287 (`bfd305ba…`), `notes_de_frais` 288 (`f43786e1…`),
+`lettres_du_client` 289 (`da3e84de…`), chaque ligne d'historique égale à son fichier. Après chacune, ses essais justes — en
+production ceux qui s'y jouent, tous sur une copie de `replique_284` portée pas à pas (16/16 ; 81/81, 17/17, 7/7 ; 63/63 ; 84/84 ;
+25/25 ; `validationExercice` 250/250, `objetsDAilleurs` 992 sondes, 0 en faute). Au bout, les trois contrôles égaux à l'export —
+dérive 289 `4be00aee…`, socle 85 `5e5d02c4…`, inventaire 3 965 `3997557b…` —, `rls.sql` entier sur la copie 334 · 1 506 · 0 · 205
+sur 205, ses cinq blocs en production 26 · 0 · 15 sur 15. Les cinq drapeaux levés, leur état d'avant éprouvé. Un défaut trouvé en
+levant B7 : l'onglet Accès aurait dit « Notes de frais » sans effet — la case se dit, et « Achats » dit aussi les notes du dossier
+(`ceQueDitLaCaseFrais`, `casesSansEffetSelon` à trois paramètres). RGPD.md range les huit tables (§2, §4 bis). Aucune Edge Function à
+redéployer : la réception de B4r vit dans `plateforme-agreee` (v18), ouverte par la case ; `RELANCES_DE_DEMANDES_EN_BASE` reste
+baissée (B3b, à coller) ; les contrats « base d'avant B1 » de `plateforme-agreee` gardés (`troisCasesEnBase` à faux).

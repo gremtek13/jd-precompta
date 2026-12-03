@@ -1,5 +1,5 @@
--- LES ACHATS DU CLIENT (espace client, ligne 51.5, étape B4 ; la migration `achats_du_client`, PRÉPARÉE :
--- supabase/preparees/20261111237000_achats_du_client.sql). Le récit : HISTORIQUE.md, « 11/11/2026 — B4 : LES ACHATS DU
+-- LES ACHATS DU CLIENT (espace client, ligne 51.5, étape B4 ; la migration `achats_du_client`, en production depuis le 03/12/2026 :
+-- supabase/schema/20261203160231_achats_du_client.sql). Le récit : HISTORIQUE.md, « 11/11/2026 — B4 : LES ACHATS DU
 -- CLIENT, EN BASE (LIGNE 51.5) (PRÉPARÉE, PAS APPLIQUÉE) ». À rejouer après toute migration qui touche ses tables, ses
 -- fonctions, `client_du_dossier`, `memberships` ou `pieces` (ses colonnes, ses gardes, ses policies). Ce qu'une SUPPRESSION
 -- rencontre — une pièce que le cabinet supprime emporte ses déclarations et ses vues — ne se joue pas ici (l'outil

@@ -23,6 +23,9 @@ const CLASSEMENT: Readonly<Record<string, Classement>> = {
   'documents_divers.storage_path': { par: 'copie' },
   'imports_factures.fichier_chemin': { par: 'copie' },
   'factures_importees.fichier_chemin': { par: 'copie' },
+  // Le document que le cabinet met à disposition (B2, `documents_et_demandes`, en production depuis le 03/12/2026, 286) : la
+  // copie le lit sous `DOCUMENTS_ET_DEMANDES_PREVUS`, levé.
+  'documents_cabinet.chemin': { par: 'copie' },
   'parametres_facturation.logo_chemin': { par: 'sauvegarde', raison: 'le logo des factures : la sauvegarde (format 2) porte son fichier, vérifié à son empreinte' },
   'factures_emises.logo_chemin': { par: 'sauvegarde', raison: 'le logo figé d’une facture validée, celui d’une version des paramètres : la sauvegarde le porte' },
   'packs.storage_path_zip': { par: 'ecartee', raison: 'un pack se REFAIT des pièces, que la copie porte' },

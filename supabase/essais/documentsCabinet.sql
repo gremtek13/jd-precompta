@@ -1,5 +1,5 @@
 -- LES DOCUMENTS ET LES DEMANDES DU CABINET (espace client, ligne 51.5, étape B2 ; la migration `documents_et_demandes`,
--- PRÉPARÉE : supabase/preparees/20261111234000_documents_et_demandes.sql). Le récit : HISTORIQUE.md, « 11/11/2026 — B2 :
+-- en production depuis le 03/12/2026 : supabase/schema/20261203155725_documents_et_demandes.sql). Le récit : HISTORIQUE.md, « 11/11/2026 — B2 :
 -- LES DOCUMENTS ET LES DEMANDES DU CABINET, EN BASE (LIGNE 51.5) (PRÉPARÉE, PAS APPLIQUÉE) ». À rejouer après toute
 -- migration qui touche ses tables, ses fonctions, `client_du_dossier`, `memberships`, `pieces`, `documents_divers` ou les
 -- policies du stockage. Ce qu'une SUPPRESSION rencontre — le lien d'une réponse vers un dépôt que le cabinet supprime, la

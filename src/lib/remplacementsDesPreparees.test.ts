@@ -82,8 +82,10 @@ describe('une migration préparée qui remplace une fonction en vérifie le corp
     // des paiements de l'assurance maladie, à leurs corps de 262 et de 266) entrés ; le plancher à dix. Dix le 01/12/2026, le plancher
     // atteint : les deux de `continuation_des_forfaits` (274) et les deux de `paiements_identiques_dans_un_exercice_valide`
     // (275) rangés dans l'export ; restent deux d'e7a, quatre de B1, un de PC6 et trois d'INV3 (relevé le jour même). Onze le
-    // même jour : celui d'ODA-Q1 (ci-dessous) ; puis dix, celui-ci rangé dans l'export (277, par l'outil, le même jour).
-    expect(liste.length).toBeGreaterThanOrEqual(10)
+    // même jour : celui d'ODA-Q1 (ci-dessous) ; puis dix, celui-ci rangé dans l'export (277, par l'outil, le même jour). Six le
+    // 03/12/2026 : les quatre de B1 (`trois_cases_de_l_acces`, 285, par l'outil) rangés dans l'export ; restent deux d'e7a, un
+    // de PC6 et trois d'INV3.
+    expect(liste.length).toBeGreaterThanOrEqual(6)
     const inv3 = liste.filter((r) => r.migration === 'validation_de_l_inventaire').map((r) => `${r.fonction}:${r.verifiee}`).sort()
     expect(inv3).toEqual(['empreinte_exercice_forme_2:true', 'fichier_fige:true', 'valider_exercice:true'])
     // Le corps de production depuis le 25/11/2026 : celui de `codes_des_clients` (EXP58-Q2, 253), sur lequel INV3 a été reprise
@@ -111,7 +113,10 @@ describe('une migration préparée qui remplace une fonction en vérifie le corp
     // préparée ne remplace plus `abandonner_transmission`, dont le corps de production est désormais le sien (490a58e2…).
     expect(liste.filter((r) => r.migration === 'transmission_d_ailleurs_introuvable')).toEqual([])
     expect(liste.filter((r) => r.fonction === 'abandonner_transmission')).toEqual([])
-    expect(liste.length).toBeGreaterThanOrEqual(10)
+    // `trois_cases_de_l_acces` (B1, en production depuis le 03/12/2026, 285, par l'outil) : rangée de même, ses quatre
+    // remplacements sortent de la liste ; le plancher redescend à six.
+    expect(liste.filter((r) => r.migration === 'trois_cases_de_l_acces')).toEqual([])
+    expect(liste.length).toBeGreaterThanOrEqual(6)
   })
 
   it('le scanner voit un défaut planté : sans l’empreinte, en commentaire seulement, ou celle d’un corps d’hier', () => {

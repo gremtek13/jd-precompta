@@ -305,7 +305,11 @@ describe('ordre de restauration', () => {
     // Leur seul parent est le dossier ; aucune garde ne les lit à l'insertion, aucune validation ne les fige. Après le
     // dossier permanent et avant la série des devis : elles ne déplacent le rang d'aucune autre table d'hier.
     const rang = (t: string) => ORDRE_RESTAURATION.indexOf(t)
-    expect(ORDRE_RESTAURATION[rang('pieces_jointes_ecartees') - 1]).toBe('dossier_permanent')
+    // Depuis le 03/12/2026 (B2, B4 et B7 en production), les tables des documents et des demandes, des achats du client et
+    // des notes de frais s'intercalent entre les deux (leurs tests sauvegarde<Table>) : hors d'elles, le dossier permanent précède.
+    const intercalees: readonly string[] = [...TABLES_DES_DOCUMENTS_ET_DEMANDES, ...TABLES_DES_ACHATS_DU_CLIENT, ...TABLES_DES_NOTES_DE_FRAIS]
+    expect(ORDRE_RESTAURATION.slice(0, rang('pieces_jointes_ecartees')).filter((t) => !intercalees.includes(t)).at(-1))
+      .toBe('dossier_permanent')
     expect(rang('pieces_jointes_ecartees')).toBeLessThan(rang('exercices_valides'))
     // Depuis l'étape A6a, les adresses de réception les suivent (sauvegardeAdressesReception.test.ts). Les devis les
     // suivaient aussi jusqu'à l'étape P6c1, qui les met avant le journal des e-mails (sauvegardeEnvoiDesDevis.test.ts).

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ACHATS_DU_CLIENT_PREVUS, TABLES_DES_ACHATS_DU_CLIENT } from './achatsClient'
 import {
   auPlanAujourdHui, auPlanDesAchatsDuClient, CHEMINS_DOSSIER, CHEMINS_DOSSIER_PREVUS, CLES_PRIMAIRES, CLES_PRIMAIRES_PREVUES,
@@ -7,14 +7,14 @@ import {
   TABLES_AUTO_REFERENCEES_PAR_VAGUES, TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES, tablesSansChemin, violationsOrdre,
 } from './sauvegarde'
 
-// LES ACHATS DU CLIENT AU PLAN DE SAUVEGARDE (ligne 51.5, B4). Leur migration, `achats_du_client`, est préparée, pas
-// appliquée : tant que l'export ne la porte pas, le plan effectif ne doit RIEN dire de ses deux tables — une sauvegarde
-// lirait une table absente et échouerait —, et le plan PRÉVU doit déjà être juste, confronté aux clés de la migration, pour
-// que lever `ACHATS_DU_CLIENT_PREVUS` suffise le jour venu. Les trois colonnes neuves de `pieces` n'y changent rien : la
-// sauvegarde recopie des lignes entières, et la garde de l'échéance laisse la restauration les réinsérer.
+// LES ACHATS DU CLIENT AU PLAN DE SAUVEGARDE (ligne 51.5, B4). Leur migration, `achats_du_client`, est en production depuis
+// le 03/12/2026 et `ACHATS_DU_CLIENT_PREVUS` levé : le plan effectif porte ses deux tables. Baissé, il n'en disait RIEN —
+// une sauvegarde aurait lu une table absente et échoué — ; les deux états restent joués, et le plan PRÉVU reste confronté
+// aux clés de la migration. Les trois colonnes neuves de `pieces` n'y changent rien : la sauvegarde recopie des lignes
+// entières, et la garde de l'échéance laisse la restauration les réinsérer.
 
 const TABLES: readonly string[] = TABLES_DES_ACHATS_DU_CLIENT
-const dossier = new URL('../../supabase/preparees/', import.meta.url).pathname
+const dossier = new URL('../../supabase/schema/', import.meta.url).pathname
 const MIGRATION = readFileSync(dossier + readdirSync(dossier).find((n) => /^\d{14}_achats_du_client\.sql$/.test(n))!, 'utf8')
 
 /** Les clés étrangères d'une table de la migration, à leur action : `colonne → parent (action)`. */
@@ -75,5 +75,31 @@ describe('le plan prévu, achats du client compris', () => {
     const sans = ORDRE_RESTAURATION_PREVU.filter((t) => t !== 'paiements_declares')
     const avant = ['paiements_declares', ...sans]
     expect(violationsOrdre(avant, [...RELATIONS_PREVUES, ...LIENS_GARDES]).length).toBeGreaterThan(0)
+  })
+})
+
+describe('les achats du client dans les deux états du drapeau', () => {
+  afterEach(() => {
+    vi.doUnmock('./achatsClient')
+    vi.resetModules()
+  })
+
+  // Le plan du jour est calculé au chargement du module : on le recharge sous l'état voulu.
+  async function sauvegardeSous(drapeau: boolean) {
+    vi.resetModules()
+    vi.doMock('./achatsClient', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('./achatsClient')>()),
+      ACHATS_DU_CLIENT_PREVUS: drapeau,
+    }))
+    return import('./sauvegarde')
+  }
+
+  it('levé, les deux tables entrent au plan du jour, après les pièces ; baissé, elles en sortent', async () => {
+    const leve = await sauvegardeSous(true)
+    for (const table of TABLES) expect(leve.ORDRE_RESTAURATION.indexOf(table), table).toBeGreaterThan(leve.ORDRE_RESTAURATION.indexOf('pieces'))
+    expect(leve.RELATIONS.some((r) => r.enfant === 'paiements_declares' && r.parent === 'pieces' && r.aLaSuppression === 'cascade')).toBe(true)
+    const baisse = await sauvegardeSous(false)
+    for (const table of TABLES) expect(baisse.ORDRE_RESTAURATION, table).not.toContain(table)
+    expect(baisse.RELATIONS.some((r) => TABLES.includes(r.enfant))).toBe(false)
   })
 })

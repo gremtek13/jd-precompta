@@ -8,12 +8,12 @@ import {
 } from './sauvegarde'
 
 // LES DOCUMENTS ET LES DEMANDES DU CABINET AU PLAN DE SAUVEGARDE (ligne 51.5, B2). Leur migration, `documents_et_demandes`,
-// est préparée, pas appliquée : tant que l'export ne la porte pas, le plan effectif ne doit RIEN dire de ses cinq tables —
-// une sauvegarde lirait une table absente et échouerait —, et le plan PRÉVU doit déjà être juste, confronté aux clés de la
-// migration, pour que lever `DOCUMENTS_ET_DEMANDES_PREVUS` suffise le jour venu.
+// est en production depuis le 03/12/2026 et `DOCUMENTS_ET_DEMANDES_PREVUS` levé : le plan effectif porte ses cinq tables.
+// Baissé, il n'en disait RIEN — une sauvegarde aurait lu une table absente et échoué — ; les deux états restent joués, et le
+// plan PRÉVU reste confronté aux clés de la migration.
 
 const TABLES: readonly string[] = TABLES_DES_DOCUMENTS_ET_DEMANDES
-const dossier = new URL('../../supabase/preparees/', import.meta.url).pathname
+const dossier = new URL('../../supabase/schema/', import.meta.url).pathname
 const MIGRATION = readFileSync(dossier + readdirSync(dossier).find((n) => /^\d{14}_documents_et_demandes\.sql$/.test(n))!, 'utf8')
 
 /** Les clés étrangères d'une table de la migration, à leur action : `colonne → parent (action)`. */
