@@ -614,7 +614,10 @@ describe('les essais de la base, rejoués en production', () => {
     // `lecturesDirectesEtReceptionsReservees` (EDGE-Q1 et Q2, `lectures_directes_et_receptions_reservees`) entrés dans la
     // famille « apres », après leurs migrations préparées — rejoués sur 277, ils ne disaient que leur ligne « EN ATTENTE » ;
     // 20 et 9 verdicts justes sur une copie de la réplique à 277 munie des cinq préparées du jour, SÛRS au banc.
-    expect(cas.length).toBe(27)
+    // Vingt-huit le 03/12/2026 : `premiereAnneeTenue` (NEUF3-Q3 (A), `premiere_annee_tenue`) entré dans la famille « apres », après sa
+    // migration préparée ; 26 verdicts justes (27 lignes au banc, l'en-tête de colonne comprise) sur une copie de la réplique à 282,
+    // SÛR au banc.
+    expect(cas.length).toBe(28)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)
