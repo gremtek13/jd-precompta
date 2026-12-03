@@ -150,21 +150,21 @@ export default function DocumentsMisADisposition({ dossierId }: { dossierId: str
           <BandeauLecturePartielle quoi="Les ouvertures des documents" accord="lues" motif={lue.lectures.motif}
             consequence="Qui a ouvert un document ne se dit pas : rechargez la page." />
           <div className="field-row aligne-bas" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <label style={{ flex: '2 1 220px' }}>
+            <label className="field" style={{ flex: '2 1 220px' }}>
               {LIBELLE_TITRE_DU_DOCUMENT}
               <input type="text" value={titre} maxLength={200} disabled={occupe} onChange={(e) => setTitre(e.target.value)} />
             </label>
-            <label style={{ flex: '1 1 160px' }}>
+            <label className="field" style={{ flex: '1 1 160px' }}>
               Nature
               <select value={nature} disabled={occupe} onChange={(e) => setNature(e.target.value)}>
                 {Object.entries(NATURES_DES_DOCUMENTS).map(([valeur, mots]) => <option key={valeur} value={valeur}>{mots}</option>)}
               </select>
             </label>
-            <label style={{ flex: '0 1 120px' }}>
+            <label className="field" style={{ flex: '0 1 120px' }}>
               Exercice (facultatif)
               <input type="text" inputMode="numeric" value={exercice} disabled={occupe} onChange={(e) => setExercice(e.target.value)} />
             </label>
-            <label style={{ flex: '2 1 220px' }}>
+            <label className="field" style={{ flex: '2 1 220px' }}>
               Fichier (PDF, JPEG ou PNG, 20 Mo au plus)
               <input ref={champFichier} type="file" accept="application/pdf,image/jpeg,image/png" disabled={occupe}
                 onChange={(e) => { void choisirLeFichier(e.target.files?.[0] ?? null) }} />

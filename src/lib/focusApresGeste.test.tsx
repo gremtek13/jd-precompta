@@ -78,6 +78,30 @@ describe('le focus rendu après un geste', () => {
     expect(document.activeElement).toBe(titre)
   })
 
+  // Vu au banc des fenêtres (03/12/2026) : un titre de l'onglet AVANT la fenêtre, le bouton du geste désactivé dans la fenêtre,
+  // et le repli de l'onglet sortait le focus de la fenêtre modale.
+  it('l’onglet : une fenêtre modale ouverte garde le focus perdu, même derrière un titre de l’onglet', async () => {
+    function Onglet() {
+      const [occupe, setOccupe] = useState(false)
+      const onglet = useFocusRenduDansLOnglet<HTMLDivElement>()
+      return (
+        <div ref={onglet.ref} onFocusCapture={onglet.onFocusCapture}>
+          <h2>Notes de frais du client</h2>
+          <div role="dialog" aria-modal="true" aria-labelledby="titre-fenetre-essai">
+            <h2 id="titre-fenetre-essai">Adresse de réception</h2>
+            <button type="button" disabled={occupe} onClick={(e) => { setOccupe(true); e.currentTarget.blur() /* le navigateur rend le focus au document, jsdom non */; setTimeout(() => { setOccupe(false) }, 0) }}>Déclarer</button>
+          </div>
+        </div>
+      )
+    }
+    const { getByRole } = render(<Onglet />)
+    const declarer = getByRole('button', { name: 'Déclarer' })
+    declarer.focus()
+    await act(async () => { declarer.click(); await new Promise((r) => setTimeout(r, 10)) })
+    expect(document.activeElement).toBe(getByRole('heading', { name: 'Adresse de réception' }))
+    expect(getByRole('heading', { name: 'Notes de frais du client' }).hasAttribute('tabindex')).toBe(false)
+  })
+
   it('la cible : le message, sinon le titre, sinon le conteneur', () => {
     const div = document.createElement('div')
     expect(cibleDuFocus(div)).toBe(div)

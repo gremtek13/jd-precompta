@@ -318,18 +318,18 @@ function FormulaireDuPaiement({ f, aujourdhui, occupe, changer, annuler, envoyer
   return (
     <div style={{ marginTop: 6 }}>
       <div className="field-row aligne-bas" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <label>
+        <label className="field">
           Payée le
           <input type="date" value={f.date} max={aujourdhui} disabled={occupe} onChange={(e) => changer({ ...f, date: e.target.value })} />
         </label>
-        <label>
+        <label className="field">
           Moyen
           <select value={f.moyen} disabled={occupe} onChange={(e) => changer({ ...f, moyen: e.target.value })}>
             <option value="">Choisis…</option>
             {MOYENS_DECLARES.map((m) => <option key={m} value={m}>{LIBELLES_DES_MOYENS[m]}</option>)}
           </select>
         </label>
-        <label>
+        <label className="field">
           Montant payé (€)
           <input type="text" inputMode="decimal" value={f.montant} disabled={occupe} onChange={(e) => changer({ ...f, montant: e.target.value })} />
         </label>
@@ -358,7 +358,7 @@ function FormulaireDeLEcheance({ f, piece, occupe, changer, annuler, envoyer }: 
   return (
     <div style={{ marginTop: 6 }}>
       <div className="field-row aligne-bas" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <label>
+        <label className="field">
           Échéance
           <input type="date" value={f.echeance} disabled={occupe} onChange={(e) => changer({ ...f, echeance: e.target.value })} />
         </label>

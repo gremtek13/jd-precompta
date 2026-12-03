@@ -439,36 +439,40 @@ function Coque() {
                   <span className="nav-label-court">Comptes</span>
                 </NavLink>
               )}
+              {/* « Mes documents », « Mes lettres de mission », « Mes demandes », « Mes achats » et « Mes notes de frais » ne sont pas
+                  dans la barre du bas du téléphone (`nav-hors-barre-du-bas`, index.css) : avec elles, jusqu'à quinze entrées, elle ne
+                  tient plus à 390 px (banc des débordements, passes `client` à `client-documents`) ; l'accueil porte leurs tuiles
+                  (ClientHome). Sur ordinateur, elles restent dans la barre latérale. */}
               {mesDocuments && (
-                <NavLink to="/mes-documents" title="Mes documents" className={({ isActive }) => (isActive ? 'active' : '')}>
+                <NavLink to="/mes-documents" title="Mes documents" className={({ isActive }) => `nav-hors-barre-du-bas${isActive ? ' active' : ''}`}>
                   <IconDocuments width={18} height={18} />
                   <span className="nav-label-full">Mes documents</span>
                   <span className="nav-label-court">Docs</span>
                 </NavLink>
               )}
               {mesLettres && (
-                <NavLink to="/mes-lettres-de-mission" title="Mes lettres de mission" className={({ isActive }) => (isActive ? 'active' : '')}>
+                <NavLink to="/mes-lettres-de-mission" title="Mes lettres de mission" className={({ isActive }) => `nav-hors-barre-du-bas${isActive ? ' active' : ''}`}>
                   <IconDocuments width={18} height={18} />
                   <span className="nav-label-full">Mes lettres de mission</span>
                   <span className="nav-label-court">Lettres</span>
                 </NavLink>
               )}
               {mesAchats && (
-                <NavLink to="/mes-achats" title="Mes achats" className={({ isActive }) => (isActive ? 'active' : '')}>
+                <NavLink to="/mes-achats" title="Mes achats" className={({ isActive }) => `nav-hors-barre-du-bas${isActive ? ' active' : ''}`}>
                   <IconVirements width={18} height={18} />
                   <span className="nav-label-full">Mes achats</span>
                   <span className="nav-label-court">Achats</span>
                 </NavLink>
               )}
               {mesNotesDeFrais && (
-                <NavLink to="/mes-notes-de-frais" title="Mes notes de frais" className={({ isActive }) => (isActive ? 'active' : '')}>
+                <NavLink to="/mes-notes-de-frais" title="Mes notes de frais" className={({ isActive }) => `nav-hors-barre-du-bas${isActive ? ' active' : ''}`}>
                   <IconEcritures width={18} height={18} />
                   <span className="nav-label-full">Mes notes de frais</span>
                   <span className="nav-label-court">Frais</span>
                 </NavLink>
               )}
               {mesDemandes && (
-                <NavLink to="/mes-demandes" title="Mes demandes" className={({ isActive }) => (isActive ? 'active' : '')}>
+                <NavLink to="/mes-demandes" title="Mes demandes" className={({ isActive }) => `nav-hors-barre-du-bas${isActive ? ' active' : ''}`}>
                   <IconChecklist width={18} height={18} />
                   <span className="nav-label-full">Mes demandes</span>
                   <span className="nav-label-court">Demandes</span>

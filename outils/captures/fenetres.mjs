@@ -17,7 +17,7 @@
 // debordements.mjs : ce n'est pas une faute du clavier. Les noms des fenêtres atteintes se comptent (leur nom accessible).
 //
 //   npx vite --config outils/captures/vite.config.ts      # le banc (voir vitrine.mjs) ; BANC_PORT pour un autre port
-//   node outils/captures/fenetres.mjs [largeur] [passe]    # passe : client, client-banque, client-caisse, membre ou cabinet-neuf (cabinet sinon)
+//   node outils/captures/fenetres.mjs [largeur] [passe]    # passe : client, client-banque, client-caisse, client-documents, membre ou cabinet-neuf (cabinet sinon)
 //   VISITES=factures node outils/captures/fenetres.mjs     # les visites dont le nom commence ainsi
 //
 // Ne JAMAIS donner au navigateur le mandataire de l'environnement (en-tête de vitrine.mjs) : toute requête hors du banc est coupée.
@@ -25,7 +25,7 @@ import { chromium } from 'playwright-core'
 import { existsSync, readdirSync } from 'node:fs'
 import { BASE_DU_BANC } from './ecrituresLibres.mjs'
 import {
-  VISITES, VISITES_BANQUE_CLIENT, VISITES_CABINET_NEUF, VISITES_CAISSE_CLIENT, VISITES_CLIENT, VISITES_MEMBRE, preparerLaPasse,
+  VISITES, VISITES_BANQUE_CLIENT, VISITES_CABINET_NEUF, VISITES_CAISSE_CLIENT, VISITES_CLIENT, VISITES_DOCUMENTS_CLIENT, VISITES_MEMBRE, preparerLaPasse,
 } from './debordements.mjs'
 
 // Les trois fenêtres de FEN1-Q1, qui demandent confirmation sans saisie : notées, laissées telles quelles jusqu'à la réponse.
@@ -33,11 +33,12 @@ const FEN1_Q1 = /plateforme|adresse de réception|prévisionnel/i
 
 const largeur = Number(process.argv[2] ?? 1440)
 const passe = process.argv[3] ?? 'cabinet'
-const client = ['client', 'client-banque', 'client-caisse'].includes(passe) ? passe : null
+const client = ['client', 'client-banque', 'client-caisse', 'client-documents'].includes(passe) ? passe : null
 const membre = passe === 'membre'
 const neuf = passe === 'cabinet-neuf'
 const visites = neuf ? VISITES_CABINET_NEUF : membre ? VISITES_MEMBRE
   : client === 'client-caisse' ? VISITES_CAISSE_CLIENT
+  : client === 'client-documents' ? VISITES_DOCUMENTS_CLIENT
   : client === 'client-banque' ? [...VISITES_CLIENT, ...VISITES_BANQUE_CLIENT]
   : client ? VISITES_CLIENT : VISITES
 const prefixe = process.env.VISITES ?? ''

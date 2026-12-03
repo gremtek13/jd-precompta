@@ -206,7 +206,7 @@ export function accesProposeDOffice(proposables: readonly { user_id: string }[])
 }
 
 /** Pourquoi la relance ne part pas encore : aucun accès choisi. */
-export const CHOISIS_L_ACCES = 'Choisis l’accès à qui l’e-mail part.'
+export const CHOISIS_L_ACCES = 'Choisissez l’accès à qui l’e-mail part.'
 
 /**
  * Relancer par e-mail : l'adresse où l'e-mail part, ce qu'il dit (l'objet et l'échéance, jamais le détail — B3B-Q2), la
@@ -220,7 +220,7 @@ export function confirmationDeLaRelanceParEmail(
     paragraphes: [
       adresse === null ? CHOISIS_L_ACCES : `L’e-mail part à ${adresse}, l’adresse de cet accès.`,
       `Il dit l’objet de la demande, « ${demande.objet} »${demande.echeance === null ? ', sans échéance' : `, et son échéance, le ${formatDate(demande.echeance)}`}, et invite à y répondre depuis « Mes demandes ». Le détail de la demande ne part pas, ni aucun message libre.`,
-      'Il est signé du nom de ton cabinet, tel que la base le porte.',
+      'Il est signé du nom de votre cabinet, tel que la base le porte.',
       'Un e-mail parti ne se rattrape pas. La relance s’inscrit ensuite, datée, dans l’espace du client.',
     ],
     bouton: 'Envoyer la relance',
@@ -256,7 +256,7 @@ export function confirmationDeLaCloture(demande: Pick<DemandeDuCabinet, 'objet'>
     paragraphes: [
       `Motif : ${motifDit(motif)}.`,
       'Une demande close ne se rouvre pas : le client n’y répond plus, et elle ne se relance plus. Les réponses déjà écrites restent.',
-      ...(motif === 'remplacee' ? ['Ouvre ensuite la demande qui la remplace : une demande ne se modifie pas.'] : []),
+      ...(motif === 'remplacee' ? ['Ouvrez ensuite la demande qui la remplace : une demande ne se modifie pas.'] : []),
     ],
     bouton: 'Clore la demande',
   }

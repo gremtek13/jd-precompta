@@ -166,6 +166,11 @@ h3 { font-size: 1.02rem; }
 /* ---------- Champs ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
 .field label { font-size: 0.8rem; font-weight: 600; color: var(--color-text-light); letter-spacing: 0.005em; }
+/* Un champ dont le libellé ENVELOPPE le contrôle (`<label class="field">Texte <input></label>`) : le texte prend la mise en forme du
+   libellé d'un `.field`, le contrôle la garde de la sienne — les formulaires de B2, B5 et B8 écrivaient des libellés nus, dont les
+   champs paraissaient bruts, côte à côte avec leur texte (banc `client-documents`, 03/12/2026). */
+label.field { font-size: 0.8rem; font-weight: 600; color: var(--color-text-light); letter-spacing: 0.005em; }
+label.field input, label.field select, label.field textarea { font-weight: 400; letter-spacing: normal; }
 .field input, .field select, .field textarea {
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
@@ -1914,7 +1919,9 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
      sur ordinateur, la même navigation reste dans la barre latérale (voir Layout). */
   .sidebar nav.app-nav-accueil-client { display: none; }
   /* Une entrée que la barre du bas ne porte pas : au-delà de neuf entrées elle ne tient plus à 390 px (« Ma trésorerie », étape
-     C8, banc des débordements, passe `client-banque`). La tuile de l'accueil y mène. */
+     C8, banc des débordements, passe `client-banque` ; puis « Mes documents », « Mes lettres de mission », « Mes demandes », « Mes
+     achats » et « Mes notes de frais », qui la portaient à dix entrées pour tout accès et à quinze pour le plus large, passe
+     `client-documents`). La tuile de l'accueil y mène. */
   .sidebar nav a.nav-hors-barre-du-bas { display: none; }
 
   .sidebar-actions-mobile { display: block; position: relative; flex-shrink: 0; margin-left: 10px; }
@@ -1946,6 +1953,10 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
      (mesuré le 30/09/2026 : 35 px pour le régime de TVA, 32 px pour le véhicule d'Informations). */
   .field-row { flex-direction: column; flex-wrap: nowrap; gap: 0; }
   .field-row.aligne-bas { align-items: stretch; }
+  /* Une rangée écrite en ligne (`display: flex; flex-wrap: wrap` posés sur l'élément) reste en colonne ici, mais le `flex: 1 1 240px`
+     de ses champs devient alors une HAUTEUR de base : un grand vide sous « Fichier à joindre » (mesuré le 03/12/2026 sur « Mes demandes »
+     à 390 px, 240 px de vide par réponse). En colonne, un champ prend la hauteur de son contenu ; l'`!important` l'emporte sur le style en ligne. */
+  .field-row.aligne-bas > label { flex-basis: auto !important; }
 
   /* Empêche le zoom automatique de Safari iOS à la mise au point d'un champ en dessous de 16px. */
   .field input, .field select, .field textarea { font-size: 16px; }

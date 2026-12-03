@@ -33,17 +33,17 @@ export default function DecisionDeLaNoteDeFrais({ note, genre, espace, libelleDu
     <div style={{ marginTop: 6 }}>
       <div className="field-row aligne-bas" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {genre === 'refus' ? (
-          <label style={{ flex: '1 1 260px' }}>
+          <label className="field" style={{ flex: '1 1 260px' }}>
             {libelleDuMotif}
             <input type="text" value={motif} maxLength={200} disabled={occupe} onChange={(e) => setMotif(e.target.value)} />
           </label>
         ) : (
           <>
-            <label>
+            <label className="field">
               Remboursée le
               <input type="date" value={date} min={note.date_depense} max={aujourdhui} disabled={occupe} onChange={(e) => setDate(e.target.value)} />
             </label>
-            <label>
+            <label className="field">
               Moyen du remboursement
               <select value={moyen} disabled={occupe} onChange={(e) => setMoyen(e.target.value)}>
                 <option value="">{espace === 'client' ? 'Choisis…' : 'Choisir…'}</option>

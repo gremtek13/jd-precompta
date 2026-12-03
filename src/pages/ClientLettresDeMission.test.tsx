@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ClientLettresDeMission from './ClientLettresDeMission'
@@ -97,5 +100,22 @@ describe('« Mes lettres de mission »', () => {
     expect(faux.tirages).toBe(1)
     await act(async () => { faux.retenir.forEach((r) => r()) })
     await waitFor(() => expect(faux.telechargements).toEqual(['lettre-de-mission-2025-12-01-bbbbbbbb.pdf']))
+  })
+
+  it('chaque classe que l’écran écrit existe dans index.css (le banc client-documents a vu l’écran sans mise en forme)', () => {
+    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ClientLettresDeMission.tsx'), 'utf8')
+    const feuille = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../index.css'), 'utf8')
+    const classes = [...source.matchAll(/className="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/))
+    expect(classes.length).toBeGreaterThan(5)
+    const inconnues = [...new Set(classes)].filter((c) => !new RegExp(`\\.${c}(?![\\w-])`).test(feuille))
+    expect(inconnues).toEqual([])
+  })
+
+  it('l’écran porte son titre dans la barre du haut et chaque lettre dans une carte', async () => {
+    faux.lecture = lue([lettre()])
+    const { container } = render(<ClientLettresDeMission />)
+    await screen.findByText(COMMENT_ACCEPTER)
+    expect(container.querySelector('.topbar h1')?.textContent).toBe('Mes lettres de mission')
+    expect(container.querySelectorAll('section.card')).toHaveLength(1)
   })
 })

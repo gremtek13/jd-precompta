@@ -302,45 +302,45 @@ function FormulaireDeLaNote({ f, lesNotes, pieces, moi, dossierId, achats, aujou
           </label>
         )}
         {f.pourUnSalarie && (
-          <label>
+          <label className="field">
             Nom du salarié
             <input type="text" value={f.salarie} maxLength={120} disabled={occupe} onChange={(e) => changer({ ...f, salarie: e.target.value })} />
           </label>
         )}
-        <label>
+        <label className="field">
           Date de la dépense
           <input type="date" value={f.date} max={aujourdhui} disabled={occupe} onChange={(e) => changer({ ...f, date: e.target.value })} />
         </label>
-        <label>
+        <label className="field">
           Nature
           <select value={f.nature} disabled={occupe} onChange={(e) => changer({ ...f, nature: e.target.value })}>
             <option value="">Choisis…</option>
             {NATURES_PROPOSEES.map((n) => <option key={n.valeur} value={n.valeur}>{n.libelle}</option>)}
           </select>
         </label>
-        <label style={{ flex: '1 1 220px' }}>
+        <label className="field" style={{ flex: '1 1 220px' }}>
           Motif
           <input type="text" value={f.motif} maxLength={200} disabled={occupe} onChange={(e) => changer({ ...f, motif: e.target.value })} />
         </label>
       </div>
       {kilometres ? (
         <div className="field-row aligne-bas" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
-          <label>
+          <label className="field">
             Distance (km)
             <input type="text" inputMode="numeric" value={f.distance} disabled={occupe} onChange={(e) => changer({ ...f, distance: e.target.value })} />
           </label>
-          <label>
+          <label className="field">
             Véhicule
             <select value={f.vehicule} disabled={occupe} onChange={(e) => changer({ ...f, vehicule: e.target.value })}>
               <option value="">Choisis…</option>
               {TYPES_DE_VEHICULE.map((t) => <option key={t} value={t}>{LIBELLES_DES_VEHICULES[t]}</option>)}
             </select>
           </label>
-          <label>
+          <label className="field">
             Puissance fiscale (CV)
             <input type="text" inputMode="numeric" value={f.puissance} disabled={occupe} onChange={(e) => changer({ ...f, puissance: e.target.value })} />
           </label>
-          <label>
+          <label className="field">
             Électrique
             <select value={f.electrique} disabled={occupe} onChange={(e) => changer({ ...f, electrique: e.target.value as FormulaireDeNote['electrique'] })}>
               <option value="">Choisis…</option>
@@ -356,15 +356,15 @@ function FormulaireDeLaNote({ f, lesNotes, pieces, moi, dossierId, achats, aujou
         </div>
       ) : (
         <div className="field-row aligne-bas" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
-          <label>
+          <label className="field">
             Montant TTC (€)
             <input type="text" inputMode="decimal" value={f.ttc} disabled={occupe} onChange={(e) => changer({ ...f, ttc: e.target.value })} />
           </label>
-          <label>
+          <label className="field">
             Dont TVA (€, facultatif)
             <input type="text" inputMode="decimal" value={f.tva} disabled={occupe} onChange={(e) => changer({ ...f, tva: e.target.value })} />
           </label>
-          <label style={{ flex: '1 1 220px' }}>
+          <label className="field" style={{ flex: '1 1 220px' }}>
             Justificatif
             <select value={f.pieceId} disabled={occupe} onChange={(e) => changer({ ...f, pieceId: e.target.value })}>
               <option value="">Aucun pour l’instant</option>

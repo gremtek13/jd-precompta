@@ -180,7 +180,7 @@ describe('la relance d’une demande par e-mail (B3b)', () => {
     expect(fenetre.textContent).toContain('Relancer par e-mail la demande « Relevé de décembre »')
     expect(fenetre.textContent).toContain('L’e-mail part à client@exemple.invalid')
     expect(fenetre.textContent).toContain('et son échéance, le 20/11/2026')
-    expect(fenetre.textContent).toContain('signé du nom de ton cabinet')
+    expect(fenetre.textContent).toContain('signé du nom de votre cabinet')
     expect(within(fenetre).queryByRole('combobox')).toBeNull()
     const envoyer = screen.getByRole('button', { name: 'Envoyer la relance' })
     act(() => { fireEvent.click(envoyer); fireEvent.click(envoyer) })

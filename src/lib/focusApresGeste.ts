@@ -170,6 +170,11 @@ export function useFocusRenduDansLOnglet<T extends HTMLElement>() {
       const parLeFocalise = quitte !== null && (!quitte.element.isConnected || quitte.desactive)
       if (!parLeFocalise && Date.now() - gesteVu > 10_000) return
       if (quitte?.element.isConnected && quitte.element.matches(':disabled')) return
+      // Une fenêtre modale ouverte garde le focus perdu (le bouton d'un geste, désactivé dans la fenêtre, le rend au document) :
+      // le repli de l'onglet l'en sortirait, derrière le voile, sur le premier titre de la page (vu au banc des fenêtres le
+      // 03/12/2026, une fois la section « Notes de frais du client » avant lui dans Justificatifs).
+      const fenetres = doc.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')
+      if (fenetres.length > 0) { rendreLeFocus(fenetres[fenetres.length - 1]); return }
       const fiche = doc.querySelector<HTMLElement>(CONTENEUR_DE_FICHE)
       rendreLeFocus(fiche ?? racine.current)
     })

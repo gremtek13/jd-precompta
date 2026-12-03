@@ -134,7 +134,8 @@ export function mesurerLesDebordements(page, fenetre, nav) {
         }
         if (!visible) entrees.push('la navigation du client est cachée sur cet écran')
         // La passe du client ne mesure rien si le compte n'est pas celui qui porte « Ventes » : l'entrée doit être là.
-        if (!barreNav.querySelector('a[title="Mes ventes"]')) entrees.push('l’entrée « Mes ventes » manque à la navigation')
+        // `nav: 'sans-ventes'` : la passe `client-documents`, dont le compte n'a pas « Ventes ».
+        if (nav !== 'sans-ventes' && !barreNav.querySelector('a[title="Mes ventes"]')) entrees.push('l’entrée « Mes ventes » manque à la navigation')
       }
     }
     return [...trouvees.map((t) => t.texte), ...textes, ...coupes, ...entrees]

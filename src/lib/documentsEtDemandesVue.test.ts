@@ -85,7 +85,7 @@ describe('ce que nomment les confirmations', () => {
     const c = confirmationDeLaCloture({ objet: 'Relevé' }, 'remplacee')
     expect(c.titre).toBe('Clore la demande « Relevé »')
     expect(c.paragraphes).toContain('Motif : Remplacée par une autre demande.')
-    expect(c.paragraphes.join(' ')).toContain('Ouvre ensuite la demande qui la remplace')
+    expect(c.paragraphes.join(' ')).toContain('Ouvrez ensuite la demande qui la remplace')
     expect(confirmationDeLaCloture({ objet: 'Relevé' }, 'satisfaite').paragraphes.join(' ')).not.toContain('remplace')
   })
 })
@@ -115,7 +115,7 @@ describe('la relance d’une demande par e-mail (B3b)', () => {
     const texte = c.paragraphes.join(' ')
     expect(texte).toContain('L’e-mail part à anne@exemple.invalid')
     expect(texte).toContain('« Relevé », et son échéance, le 20/11/2026')
-    expect(texte).toContain('signé du nom de ton cabinet')
+    expect(texte).toContain('signé du nom de votre cabinet')
     expect(texte).toContain('Le détail de la demande ne part pas')
     const sansEcheance = confirmationDeLaRelanceParEmail({ objet: 'Relevé', echeance: null }, null).paragraphes
     expect(sansEcheance[0]).toBe(CHOISIS_L_ACCES)
@@ -204,5 +204,22 @@ describe('les entrées de l’espace client, sous le drapeau', () => {
 
   it('levé, le drapeau suppose les trois cases de B1 : la case « Documents » se lit alors à la connexion', () => {
     expect(!DOCUMENTS_ET_DEMANDES_PREVUS || TROIS_CASES_EXPORTEES).toBe(true)
+  })
+})
+
+// Les confirmations du CABINET se vouvoient (NEUF-Q4 (A)) : `registreDuCabinet.test.ts` ne voit pas les impératifs, et « Choisis l'accès »,
+// « Ouvre ensuite la demande » et « le nom de ton cabinet » se lisaient sur l'écran du cabinet (banc `client-documents`, 03/12/2026).
+describe('les confirmations du cabinet, au vouvoiement', () => {
+  const TUTOIEMENT = /\b(ton|ta|tes|toi|tu|te)\b|\b(Choisis|Ouvre|Dépose|Indique|Saisis|Vérifie|Réessaie|Recharge)\b/
+  it('la relance, la clôture et le choix de l’accès ne tutoient pas', () => {
+    const textes = [
+      CHOISIS_L_ACCES,
+      ...confirmationDeLaRelanceParEmail({ objet: 'Relevé', echeance: '2026-12-20' }, 'client@exemple.fr').paragraphes,
+      ...confirmationDeLaRelanceParEmail({ objet: 'Relevé', echeance: null }, null).paragraphes,
+      ...confirmationDeLaCloture({ objet: 'Relevé' }, 'remplacee').paragraphes,
+      ...confirmationDeLaCloture({ objet: 'Relevé' }, 'satisfaite').paragraphes,
+    ]
+    expect(textes.length).toBeGreaterThan(8)
+    for (const t of textes) expect(t, t).not.toMatch(TUTOIEMENT)
   })
 })

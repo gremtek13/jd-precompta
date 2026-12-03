@@ -481,6 +481,27 @@ describe('Barre latérale — la navigation du client', () => {
     expect(entreesDe()).toEqual(ENTREES)
   })
 
+  // Les cinq entrées de gestion (B3a, B5, B8, LM6) sont dans la `<nav>` (la barre latérale d'ordinateur les montre) mais PAS dans la
+  // barre du bas du téléphone, qui à quinze entrées sortait de l'écran à 390 px (banc `client` : 22 fautes ; `client-banque` : 63) : leurs
+  // tuiles de l'accueil y mènent (ClientHome.entreesDeGestion.test.tsx). Comme « Ma trésorerie » avant elles.
+  it('« Mes demandes » est cachée de la barre du bas du téléphone, et la règle n’y vaut que sous la requête du téléphone', async () => {
+    await afficher('/accueil')
+    const lien = within(barre()).getAllByRole('link').find((l) => l.getAttribute('title') === 'Mes demandes')!
+    expect(lien.className).toContain('nav-hors-barre-du-bas')
+    const { corps, reste } = blocsTelephone(CSS)
+    expect(corps.some((c) => c.includes('.sidebar nav a.nav-hors-barre-du-bas { display: none; }'))).toBe(true)
+    expect(reste).not.toContain('nav-hors-barre-du-bas { display: none; }')
+  })
+
+  it('chacune des cinq entrées de gestion porte la classe qui la retire de la barre du bas', () => {
+    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'Layout.tsx'), 'utf8')
+    for (const route of ['/mes-documents', '/mes-lettres-de-mission', '/mes-achats', '/mes-notes-de-frais', '/mes-demandes', '/ma-tresorerie']) {
+      const ligne = source.split('\n').find((l) => l.includes(`<NavLink to="${route}"`))
+      expect(ligne, route).toBeDefined()
+      expect(ligne, route).toContain('nav-hors-barre-du-bas')
+    }
+  })
+
   it('désigne l’accueil comme l’écran affiché', async () => {
     await afficher('/accueil')
     const accueil = within(barre()).getAllByRole('link').find((lien) => lien.getAttribute('title') === 'Accueil')!
