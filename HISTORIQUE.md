@@ -59218,3 +59218,19 @@ l'aide n'est pas estimée. **CFE-056** : service-public F23547 (vérifié le 02/
 et au 30 juin en deçà — le référentiel ne disait que le 30 juin ; quatre dates au calendrier du cabinet seul (`echeancesDesOptionsDeLaCfe`,
 hors de « Mon échéancier », comme la taxe sur les salaires), un jour non ouvré dit, jamais reporté. Aucun point de la Checklist :
 l'empreinte `checklist` inchangée. Neuf mutations, toutes tuées. Comparaison n° 6 : dite 7, à la main 5, à vérifier 1 ; n° 5 : couverte 14, à la main 11.
+
+### 04/12/2026 — TVA-186, EN PARTIE : LES SOINS REMBOURSÉS PAR L'ASSURANCE MALADIE HORS DU CUMUL DE LA FRANCHISE (SANS MIGRATION)
+
+La liste « À produire d'abord » de la comparaison n° 3 relue : le rang 01 n'avance plus sans la date d'exécution des prestations ;
+le rang 02 (TVA-186) attend TVA3-Q1 pour la nature exonérée d'une recette, mais une part se prouve sans elle ; le rang 03 et le
+rang 05 demandent une migration ; le rang 04 (TVA-184) une décision (TVA4-Q1 : le code NAF ne distingue ni l'avocat du notaire en
+69.10Z, ni l'activité réglementée des « autres activités » que l'art. 293 B, I bis juge à part). Fait : un crédit du relevé
+ASSOCIÉ à des paiements de l'assurance maladie (NOE5, l'association exige leur somme au centime) est un soin remboursé, exonéré
+(CGI, art. 261, 4, 1°), que le chiffre d'affaires de l'art. 293 D, I exclut (BOI-TVA-DECLA-40-10-10-20260701, § 230, relu le
+04/12/2026). `lib/soinsRemboursesDeLaFranchise.ts` (pur) retire du cumul ces mouvements ET les pièces de vente qu'ils paient,
+entières (sinon la part non payée d'une pièce comptait à sa date) ; la contribution se tire du même moteur
+(`chiffreDAffairesDesSources`, les sources entières moins les sources privées d'eux), jamais d'un montant de l'association ; la
+phrase du constat dit le montant retiré sur la période même du cumul et que les autres soins restent comptés. Des associations lues
+en partie : le point se tait. La lecture rejoint la liste de `paiementsAssuranceMaladieSansSortie.test.ts` (elle lit des
+identifiants pour retirer, jamais un montant compté). Sept mutations, toutes tuées ; aucun chiffre d'une CA3 ne bouge ; empreinte
+`checklist` inchangée (le point est nul dans le banc de charge).

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { formatMoney } from './format'
 import {
   debutLu, detailDeLaFranchise, exerciceDeLaFranchise, jugerLaFranchise, nombreDeConstats, premierJourAuDela, prorataDuSeuil,
   RESERVE_DU_PRORATA, RESERVE_SANS_DEBUT, SEUILS_DE_LA_FRANCHISE, type DebutDeLaFranchise, type EntreesDeLaFranchise,
@@ -12,7 +13,7 @@ const SANS_DEBUT: DebutDeLaFranchise = { etat: 'lu', date: null }
 
 function sources(recettes: readonly [string, number][], debutActivite: DebutDeLaFranchise = SANS_DEBUT): SourcesDeLaFranchise {
   return {
-    etat: 'lues', dossierId: 'd1', debutActivite,
+    etat: 'lues', dossierId: 'd1', debutActivite, soinsRembourses: () => 0,
     chiffreDAffaires: (debut, fin) => Math.round(recettes.filter(([d]) => d >= debut && d <= fin).reduce((s, [, m]) => s + m, 0) * 100),
   }
 }
@@ -213,5 +214,44 @@ describe('premierJourAuDela', () => {
     expect(premierJourAuDela(ca.chiffreDAffaires, 2026, '2026-12-31', 9_000)).toEqual({ date: '2026-04-30', centimes: 10_000 })
     expect(premierJourAuDela(ca.chiffreDAffaires, 2026, '2026-04-29', 9_000)).toBeNull()
     expect(premierJourAuDela(ca.chiffreDAffaires, 2026, '2026-12-31', 10_000)).toBeNull()
+  })
+})
+
+describe('les soins remboursés retirés du cumul (TVA-186, en partie)', () => {
+  // Le cumul `chiffreDAffaires` est déjà hors des soins (lib/soinsRemboursesDeLaFranchise.ts) ; `soinsRembourses` dit ce qui en
+  // est retiré, sur la période même que le constat compte.
+  function avecSoins(recettes: readonly [string, number][], soins: readonly [string, number][]): SourcesDeLaFranchise {
+    const base = sources(recettes)
+    if (base.etat !== 'lues') throw new Error('essai')
+    const somme = (l: readonly [string, number][], debut: string, fin: string) =>
+      Math.round(l.filter(([d]) => d >= debut && d <= fin).reduce((s, [, m]) => s + m, 0) * 100)
+    return { ...base, soinsRembourses: (debut, fin) => somme(soins, debut, fin) }
+  }
+
+  it('le constat de l’année en cours dit les soins retirés jusqu’au jour du dépassement, pas au-delà', () => {
+    const j = jugerLaFranchise(entrees({
+      sources: avecSoins([['2026-03-01', 41_250.01]], [['2026-02-01', 12_000], ['2026-03-01', 3_000.5], ['2026-10-01', 999]]),
+    }))
+    expect(j.etat === 'jugee' && j.constats).toEqual([{
+      nature: 'en_cours_d_annee', annee: 2026, date: '2026-03-01', centimes: 4_125_001, seuil: 41_250, jusquAu: '2026-12-04',
+      depuis: 4_125_001, soinsRetires: 1_500_050,
+    }])
+    const detail = detailDeLaFranchise(j) ?? ''
+    expect(detail).toContain(`hors des crédits du relevé associés à des paiements de l’assurance maladie (${formatMoney(15_000.5)})`)
+    expect(detail).toMatch(/art\. 261, 4, 1° du CGI/)
+    expect(detail).toMatch(/§ 230/)
+    expect(detail).toMatch(/les autres soins y restent comptés/)
+  })
+
+  it('le constat de l’année précédente dit les soins retirés de l’année entière', () => {
+    const j = jugerLaFranchise(entrees({ sources: avecSoins([['2025-06-01', 37_500.01]], [['2025-12-31', 1]]) }))
+    expect(j.etat === 'jugee' && j.constats[0]).toEqual(
+      { nature: 'annee_precedente', annee: 2026, centimes: 3_750_001, seuil: 37_500, soinsRetires: 100 })
+  })
+
+  it('rien de retiré : aucun mot, et le constat d’hier à l’identique', () => {
+    const j = jugerLaFranchise(entrees({ sources: avecSoins([['2026-03-01', 41_250.01]], [['2026-10-01', 50]]) }))
+    expect(j.etat === 'jugee' && j.constats[0]).not.toHaveProperty('soinsRetires')
+    expect(detailDeLaFranchise(j)).not.toMatch(/assurance maladie/)
   })
 })

@@ -124,6 +124,8 @@ const LECTEURS_PERMIS: Readonly<Record<string, string>> = {
     + 'deux comptes `head` des imports ; aucune ligne lue, aucun montant',
   'src/lib/aucunPatientAuModele.test.ts': 'le relevé de ce qui part au modèle, dont le faux client pose un import pour faire du '
     + 'dossier un dossier de santé ; aucun montant compté',
+  'src/lib/seuilsDeLaFranchiseLecture.ts': 'la lecture du point de la franchise en base (TVA-186, en partie), qui lit les seuls '
+    + 'identifiants des mouvements associés pour les RETIRER du cumul — des soins exonérés —, jamais un montant de paiement compté',
 }
 
 function fichiers(dossier: string): string[] {
