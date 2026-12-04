@@ -26,7 +26,7 @@ export default function CaseNegativeDeLaContrePassation({ dossierId, reglages, e
    *  01/12/2026). La lecture reste montée : corriger la date ne la relance pas. Sans défaut. */
   dateRefusee: boolean
 }) {
-  const { la2035DeLaContrePassation } = useClotureDuDossier({ dossierId, ...reglages })
+  const { la2035DeLaContrePassation } = useClotureDuDossier({ dossierId, ...reglages, lectures: 'propres' })
   if (dateRefusee) return null
   const avertissement = avertissementDeLaContrePassation({
     dossierId, mode: reglages.modele.mode, ecriture, saisie, la2035: la2035DeLaContrePassation })

@@ -59382,3 +59382,16 @@ revenu », « prélèvement à la source », « taxe d'habitation » (tiret lu c
 CFE, la TVA et la foncière se déduisent), ni ce qui nomme les salaires ou est classé sous leurs postes (le prélèvement de l'employeur suit
 les salaires) ; muette en engagement, dans un exercice validé, sur des ventilations lues en partie. Cycle dépenses ; l'empreinte `checklist`
 relevée (37a3164b… sans ce point). Questions : IMPPERS-Q1, CMP8-Q1 à Q3.
+
+### 04/12/2026 — REV2 : L'ONGLET RÉVISION LIT UNE FOIS CE QUE LA VUE D'ENSEMBLE ET CLÔTURE COMPTENT TOUTES DEUX (SANS MIGRATION)
+
+**Mesuré** (`RevisionTab.lectures.test.tsx`, un faux client qui compte les lectures au montage) : vingt-huit tables lues plus d'une fois,
+dont les pièces (deux fois par statut), le relevé, le brouillon, les factures émises (sept), les contrôles des relevés, les comptes et
+les écritures libres (trois). **Unifié** (`lib/lecturesPartageesDuDossier.ts`) : l'onglet prend une fois les lectures dont les deux
+requêtes sont les mêmes — pièces, relevé, brouillon (dans l'ordre de Clôture, retrié par identifiant pour la Vue d'ensemble), cotisations,
+registre, natures, emprunts, ventilations, règlements groupés, TVA, transmissions, soldes reportés, clôtures, caisse, ventes facturées,
+contrôles, doublons, notes de frais, écritures libres — et les passe à `lireLaChecklist` (quatrième paramètre, nul ailleurs) et au crochet
+de Clôture (`lectures: 'de_l_appelant'`, `chargerAvec`) ; chacun reçoit sa copie et juge la forme (`complete`, motif) comme la sienne.
+**Restent en double**, et pourquoi : catégories, reprise et véhicules (triés autrement, petites tables) ; factures émises (colonnes
+différentes) ; comptes bancaires (relus APRÈS le relevé, et par `useBanquesDuDossier`) ; contrôles des relevés, cotisations et écritures
+libres, chacune par un troisième lecteur d'une autre forme. Les chiffres affichés et les tests d'écran existants sont inchangés.

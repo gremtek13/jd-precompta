@@ -96,18 +96,23 @@ import { useDerniereLecture } from '../../lib/derniereLecture'
 import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
 import { lireLesVehiculesAuReelAvecLesSorties, type LectureDesVehiculesAuReel } from '../../lib/vehiculesAuReelLecture'
 import { motifDesVehiculesAuReel, vehiculesAuReelPourLesMoteurs } from '../../lib/vehiculesAuReelDesMoteurs'
+import { copieDe, partageesDu, type LecturesPartagees } from '../../lib/lecturesPartageesDuDossier'
 
 // LA LECTURE ET LES CALCULS DE CLÔTURE, ÉCRITS UNE FOIS (ligne 41) : la 2035 de chaque exercice, ses contrôles et les
 // préalables de sa validation (lib/prealablesValidation.ts), tirés des mêmes lectures. Clôture les montre et y agit ; la
 // Révision montre les préalables de l'exercice, en lecture seule (`prealablesDeLExercice`). Une lecture que deux écrans
 // comptent s'écrit une fois : sortie de ClotureTab telle quelle, pour que la Révision ne dise jamais d'autres préalables
 // que ceux que la carte « Valider l'exercice » juge.
-export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures }: {
+// `lectures`, sans valeur par défaut : « propres », le crochet lit le dossier au montage et à chaque changement de dossier, comme
+// Clôture l'a toujours fait ; « de_l_appelant », il ne lit rien de lui-même, et l'appelant — l'onglet Révision — lui passe, par
+// `chargerAvec`, les lectures qu'il prend une fois pour la Vue d'ensemble et pour lui (lib/lecturesPartageesDuDossier.ts).
+export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures }: {
   dossierId: string
   assujettiTva: boolean
   periodiciteTva: PeriodiciteTva
   modele: ModeleComptable
   ventesParLesFactures: boolean
+  lectures: 'propres' | 'de_l_appelant'
 }) {
   const commencerRelireLesSaisies = useDerniereLecture()
   const modeComptable = modele.mode
@@ -311,7 +316,14 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   const derniereLecture = useRef(0)
 
   async function load() {
+    await charger(null)
+  }
+
+  // `partageesDemandees` : les lectures que l'onglet Révision prend une fois pour la Vue d'ensemble et pour Clôture ; nulles, ou
+  // d'un autre dossier, celles d'ici. Chacune revient avec sa forme (`complete`, son motif) et se juge ici comme la sienne.
+  async function charger(partageesDemandees: LecturesPartagees | null) {
     const demande = ++derniereLecture.current
+    const partagees = partageesDu(partageesDemandees, dossierId)
     setLoading(true)
     // LES QUATRE ENTRÉES DE LA DÉCLARATION SONT LUES PAR TRANCHES, PAS SEULEMENT LES PIÈCES.
     // PostgREST plafonne le nombre de lignes rendues sans le signaler (voir lib/lectureComplete.ts),
@@ -331,15 +343,16 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
         supabase.from('categories').select('*', { count: 'exact' })
           .or(`dossier_id.eq.${dossierId},dossier_id.is.null`).order('ordre').order('id').range(debut, fin),
       ),
-      lireTout<Piece>((debut, fin) =>
+      // Partagée dans l'onglet Révision (sa copie), comme les lectures marquées de même ci-dessous.
+      partagees !== null ? copieDe(partagees.piecesValidees) : lireTout<Piece>((debut, fin) =>
         supabase.from('pieces').select('*', { count: 'exact' })
           .eq('dossier_id', dossierId).eq('statut', 'validee').order('id').range(debut, fin),
       ),
-      lireTout<Immobilisation>((debut, fin) =>
+      partagees !== null ? copieDe(partagees.immobilisations) : lireTout<Immobilisation>((debut, fin) =>
         supabase.from('immobilisations').select('*', { count: 'exact' })
           .eq('dossier_id', dossierId).order('id').range(debut, fin),
       ),
-      lireTout<CotisationDeclaree>((debut, fin) =>
+      partagees !== null ? copieDe(partagees.cotisations) : lireTout<CotisationDeclaree>((debut, fin) =>
         supabase.from('cotisations_declarees').select('*', { count: 'exact' })
           .eq('dossier_id', dossierId).order('id').range(debut, fin),
       ),
@@ -356,7 +369,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       // drapeau. TOUT le relevé : la 2035 n'en garde que les rapprochées (une ligne rapprochée d'une
       // échéance de cotisation la DATE, lib/cotisationRapprochee.ts), la validation lit aussi ce qui reste
       // à traiter et les mouvements personnels.
-      lireTout<LigneBancaire>((debut, fin) =>
+      partagees !== null ? copieDe(partagees.lignes) : lireTout<LigneBancaire>((debut, fin) =>
         supabase.from('lignes_bancaires').select('*', { count: 'exact' })
           .eq('dossier_id', dossierId)
           .order('id').range(debut, fin),
@@ -364,33 +377,33 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       supabase.from('dossiers').select('nom, libelle_naf, siret, adresse, denomination_imprimee').eq('id', dossierId).maybeSingle(),
       // Par `lireAnneesCloturees`, qui REND son erreur — plutôt qu'une lecture nue de plus. Les
       // trois écrans qui lisent cette table doivent en tirer la même chose au même moment.
-      lireAnneesCloturees(dossierId),
-      lireTout<Emprunt>((debut, fin) =>
+      partagees !== null ? copieDe(partagees.clotures) : lireAnneesCloturees(dossierId),
+      partagees !== null ? copieDe(partagees.emprunts) : lireTout<Emprunt>((debut, fin) =>
         supabase.from('emprunts').select('*', { count: 'exact' })
           .eq('dossier_id', dossierId).order('date_debut').order('id').range(debut, fin),
       ),
       // Les parts des mouvements ventilés : une part tronquée retire de la 2035 ce qu'elle y met, donc
       // cette lecture rejoint le drapeau de la déclaration comme les mouvements eux-mêmes.
-      lireTout<VentilationBancaire>((debut, fin) =>
+      partagees !== null ? copieDe(partagees.ventilations) : lireTout<VentilationBancaire>((debut, fin) =>
         supabase.from('ventilations_bancaires').select('*', { count: 'exact' })
           .eq('dossier_id', dossierId).order('id').range(debut, fin),
       ),
       // Les parts des virements groupés : tronquées, elles font retomber sur leur date de facture des
       // pièces réglées une autre année — le même drapeau que les mouvements.
-      lireTout<ReglementGroupe>((debut, fin) =>
+      partagees !== null ? copieDe(partagees.reglements) : lireTout<ReglementGroupe>((debut, fin) =>
         supabase.from('reglements_groupes').select('*', { count: 'exact' })
           .eq('dossier_id', dossierId).order('id').range(debut, fin),
       ),
       // Celles du dossier ET celles du cabinet (`dossier_id` nul) : ce sont presque toutes des natures partagées,
       // et un filtre sur le seul dossier les écarterait toutes.
-      lireTout<NatureImmobilisation>((debut, fin) =>
+      partagees !== null ? copieDe(partagees.natures) : lireTout<NatureImmobilisation>((debut, fin) =>
         supabase.from('natures_immobilisation').select('*', { count: 'exact' })
           .or(`dossier_id.eq.${dossierId},dossier_id.is.null`).order('id').range(debut, fin),
       ),
       // TOUT le brouillon, toutes années : la concordance cherche dans un autre exercice l'écriture qui manque à
       // celui-ci (lib/concordance2035.ts). Tronquée, cette lecture ferait dire « sans écriture » à une source bien
       // écrite — d'où son drapeau à elle.
-      lireTout<EcritureBrouillon>((debut, fin) =>
+      partagees !== null ? copieDe(partagees.brouillon) : lireTout<EcritureBrouillon>((debut, fin) =>
         supabase.from('ecritures_brouillon').select('*', { count: 'exact' })
           .eq('dossier_id', dossierId).order('date').order('id').range(debut, fin),
       ),
@@ -400,7 +413,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
         supabase.from('a_nouveaux').select('*', { count: 'exact' })
           .eq('dossier_id', dossierId).order('date').order('id').range(debut, fin),
       ),
-      lireTout<Piece>((debut, fin) =>
+      partagees !== null ? copieDe(partagees.piecesAValider) : lireTout<Piece>((debut, fin) =>
         supabase.from('pieces').select('*', { count: 'exact' })
           .eq('dossier_id', dossierId).eq('statut', 'a_valider').order('id').range(debut, fin),
       ),
@@ -410,34 +423,34 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       ),
       // Les déclarations de TVA : l'arrondi de chaque liquidation entre dans la 2035. Tronquée, cette lecture en
       // retirerait un — le drapeau de la déclaration.
-      lireTout<DeclarationTva>((debut, fin) =>
+      partagees !== null ? copieDe(partagees.declarationsTva) : lireTout<DeclarationTva>((debut, fin) =>
         supabase.from('declarations_tva').select('*', { count: 'exact' })
           .eq('dossier_id', dossierId).order('periode_debut').order('id').range(debut, fin),
       ),
       // Les soldes reportés : la validation numérote ceux de l'exercice qu'ils ouvrent. Tronquée, cette lecture ferait
       // refuser la validation par la base (« Les libellés proposés ne couvrent pas exactement… ») — le drapeau de la
       // validation, pas celui de la déclaration, qui ne les lit pas.
-      lireLesSoldesReportes(dossierId),
+      partagees !== null ? copieDe(partagees.soldesReportes) : lireLesSoldesReportes(dossierId),
       // Les factures émises validées et leurs transmissions : la vente qui revient de la plateforme du client ou de Super
       // PDP se reconnaît par elles (ligne 28.6). Le drapeau de la validation.
       lireTout<FacturePourJumelle>((debut, fin) =>
         supabase.from('factures_emises').select('id, dossier_id, statut, type, numero, date_emission, emetteur_siret, superpdp_invoice_id', { count: 'exact' })
           .eq('dossier_id', dossierId).eq('statut', 'validee').order('id').range(debut, fin),
       ),
-      lireTout<TransmissionPourJumelle & { id: string }>((debut, fin) =>
+      partagees !== null ? copieDe(partagees.transmissions) : lireTout<TransmissionPourJumelle & { id: string }>((debut, fin) =>
         supabase.from('transmissions_factures').select('id, facture_id, canal, hote, flux_id', { count: 'exact' })
           .eq('dossier_id', dossierId).order('id').range(debut, fin),
       ),
       // Ne rejette jamais : une lecture refusée ou partielle revient « incomplète », avec son motif.
-      lireLesVentesFacturees(dossierId),
+      partagees !== null ? copieDe(partagees.ventesFacturees) : lireLesVentesFacturees(dossierId),
       // Ne rejette jamais non plus ; jamais lue pour un dossier qui n'a pas basculé.
       ventesParLesFactures ? lireLesSourcesDesEcrituresDeVente(dossierId) : Promise.resolve(null),
       // Ne rejette jamais ; le drapeau baissé, ne touche pas au réseau.
-      lireLaCaisse(dossierId),
+      partagees !== null ? copieDe(partagees.caisse) : lireLaCaisse(dossierId),
       // Ne rejette jamais ; le drapeau `CHAMPS_BNC_EXPORTES` baissé, ne touche pas au réseau.
       lireLesChampsBnc(dossierId),
       // Ne rejette jamais ; le drapeau `ECRITURES_LIBRES_PREVUES` baissé, ne touche pas au réseau.
-      lireLesEcrituresLibres(dossierId),
+      partagees !== null ? copieDe(partagees.ecrituresLibres) : lireLesEcrituresLibres(dossierId),
     ])
     // Les contrôles des relevés — tous : ceux qui ne bouclent pas, et ceux qui disent la banque au 31 décembre et d'où elle part
     // (MVPD7-Q2) — et les doublons de contenu, comme la Checklist les lit ; mais une lecture ratée n'y vaut jamais « rien à
@@ -451,10 +464,10 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     // jugent sur un seul état des sorties.
     const lectureDesSortiesEnCours = lireLesSortiesDImmobilisations(dossierId)
     const [releves, doublons, comptes, notesLues, sortiesLues, vehiculesAuReelLus] = await Promise.all([
-      chargerControlesReleves(dossierId).catch((err) => { console.error(err); return null }),
-      chargerDoublonsDeTexte(dossierId).catch((err) => { console.error(err); return null }),
+      (partagees !== null ? copieDe(partagees.controlesReleves) : chargerControlesReleves(dossierId)).catch((err) => { console.error(err); return null }),
+      (partagees !== null ? copieDe(partagees.doublonsTexte) : chargerDoublonsDeTexte(dossierId)).catch((err) => { console.error(err); return null }),
       lireLesComptesDuDossier(dossierId),
-      lireLesNotesDeFraisDesControles(dossierId),
+      partagees !== null ? copieDe(partagees.notesDeFrais) : lireLesNotesDeFraisDesControles(dossierId),
       lectureDesSortiesEnCours,
       lireLesVehiculesAuReelAvecLesSorties(dossierId, lectureDesSortiesEnCours),
     ])
@@ -517,8 +530,8 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     setLoading(false)
   }
 
-  // Un dossier qui bascule relit ses ventes facturées.
-  useEffect(() => { load() }, [dossierId, ventesParLesFactures])
+  // Un dossier qui bascule relit ses ventes facturées. Les lectures de l'appelant : c'est lui qui les passe (`chargerAvec`).
+  useEffect(() => { if (lectures === 'propres') load() }, [dossierId, ventesParLesFactures, lectures])
 
 
   // « Aujourd'hui », lu à chaque rendu : une valeur simple, dont les calculs qui suivent dépendent comme du reste.
@@ -963,7 +976,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     immobilisations, cotisations, vehicules, toutesLesLignes, empruntsIncomplets, natures, naturesIncompletes, ecritures,
     ouverture, piecesAValider, lectureDesComptes, ecrituresIncompletes, loading, error, setError, postesEdit,
     setPostesEdit, dossier, genere, setGenere, cloturesConnues, setCloturesConnues, cloturesInconnues, clotureMessage,
-    setClotureMessage, anneeFilter, setAnnee, apresValidation, load, piecesSansCategorie, categoriesSansPosteDesSources,
+    setClotureMessage, anneeFilter, setAnnee, apresValidation, load, chargerAvec: charger, piecesSansCategorie, categoriesSansPosteDesSources,
     ventesFacturees, ventesIncompletes, recettesDeCaisse, caisseIncomplete, paiements, comptees, anneeCourante,
     anneesValidees, anneesDisponibles, exercices, formulaires, ouvert, declarationsOuvertes, postesSansCase,
     categoriesSansCase, piecesAContresens, incoherences, bkSansNature, doublonsVehicules, carburantsSousBareme,

@@ -26,6 +26,7 @@ import { ecrituresLibresPourLesMoteurs } from './ecrituresLibresVue'
 import { lireLesVehiculesAuReelAvecLesSorties } from './vehiculesAuReelLecture'
 import { vehiculesAuReelDesControles } from './vehiculesAuReelDesMoteurs'
 import { lireLesSortiesDImmobilisations, motifDesSorties, sortiesPourLesMoteurs } from './sortiesDImmobilisationsLecture'
+import { copieDe, dansLOrdreDesId, partageesDu, type LecturesPartagees } from './lecturesPartageesDuDossier'
 import type {
   ANouveau, ControleReleveBancaire, Categorie, CotisationDeclaree, DeclarationTva, EcritureBrouillon, FactureEmise, Immobilisation,
   LigneBancaire, LettrageManuel, NatureImmobilisation, Piece, ReglementGroupe, VehiculeDossier, VentilationBancaire,
@@ -70,12 +71,16 @@ export interface LectureDeLaChecklist extends Omit<DonneesDeLaChecklist, 'releve
 
 // `ventesParLesFactures` : le réglage du dossier, sans valeur par défaut — un dossier qui a basculé lit aussi ses ventes
 // facturées (étape VF5f) ; un autre, rien de plus. `plan` : le plan du dossier (ligne 43, conception § 2.4), obligatoire —
-// l'ouverture de la banque se cherche au compte de SA banque.
+// l'ouverture de la banque se cherche au compte de SA banque. `partagees` : les lectures que l'onglet Révision prend une fois pour la
+// Vue d'ensemble et Clôture (lib/lecturesPartageesDuDossier.ts), sans valeur par défaut — nulles, la liste lit tout elle-même,
+// comme dans la Vue d'ensemble ; d'un autre dossier, jamais prises.
 export async function lireLaChecklist(
   dossierId: string,
   ventesParLesFactures: boolean,
   plan: PlanComptable,
+  partageesDemandees: LecturesPartagees | null,
 ): Promise<LectureDeLaChecklist> {
+  const partagees = partageesDu(partageesDemandees, dossierId)
   const [
     lectureValidees,
     lectureAValider,
@@ -107,27 +112,28 @@ export async function lireLaChecklist(
     // précisément celui qui prétend dire ce qui MANQUE. Un contrôle qui ne voit qu'une partie du
     // dossier se tait sur le reste — et se taire est exactement ce qu'on attend de lui quand tout
     // va bien : la panne est indiscernable du succès.
-    lireTout<Piece>((debut, fin) =>
+    // Partagées dans l'onglet Révision : la lecture même, prise une fois pour Clôture et pour cette liste (sa copie).
+    partagees !== null ? copieDe(partagees.piecesValidees) : lireTout<Piece>((debut, fin) =>
       supabase.from('pieces').select('*', { count: 'exact' })
         .eq('dossier_id', dossierId).eq('statut', 'validee').order('id').range(debut, fin),
     ),
-    lireTout<Piece>((debut, fin) =>
+    partagees !== null ? copieDe(partagees.piecesAValider) : lireTout<Piece>((debut, fin) =>
       supabase.from('pieces').select('*', { count: 'exact' })
         .eq('dossier_id', dossierId).eq('statut', 'a_valider').order('id').range(debut, fin),
     ),
-    lireTout<CotisationDeclaree>((debut, fin) =>
+    partagees !== null ? copieDe(partagees.cotisations) : lireTout<CotisationDeclaree>((debut, fin) =>
       supabase.from('cotisations_declarees').select('*', { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin),
     ),
-    lireTout<LigneBancaire>((debut, fin) =>
+    partagees !== null ? copieDe(partagees.lignes) : lireTout<LigneBancaire>((debut, fin) =>
       supabase.from('lignes_bancaires').select('*', { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin),
     ),
-    lireTout<Immobilisation>((debut, fin) =>
+    partagees !== null ? copieDe(partagees.immobilisations) : lireTout<Immobilisation>((debut, fin) =>
       supabase.from('immobilisations').select('*', { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin),
     ),
-    lireTout<NatureImmobilisation>((debut, fin) =>
+    partagees !== null ? copieDe(partagees.natures) : lireTout<NatureImmobilisation>((debut, fin) =>
       supabase.from('natures_immobilisation').select('*', { count: 'exact' })
         .or(`dossier_id.eq.${dossierId},dossier_id.is.null`).order('id').range(debut, fin),
     ),
@@ -135,7 +141,8 @@ export async function lireLaChecklist(
       supabase.from('categories').select('*', { count: 'exact' })
         .or(`dossier_id.eq.${dossierId},dossier_id.is.null`).order('id').range(debut, fin),
     ),
-    lireTout<EcritureBrouillon>((debut, fin) =>
+    // Partagé, il part dans l'ordre de Clôture : retrié ici dans celui de cette liste.
+    partagees !== null ? copieDe(partagees.brouillon).then(dansLOrdreDesId) : lireTout<EcritureBrouillon>((debut, fin) =>
       supabase.from('ecritures_brouillon').select('*', { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin),
     ),
@@ -144,20 +151,20 @@ export async function lireLaChecklist(
     // encore — parce qu'une entrée de `Promise.all` s'écrit sans `await`, donc hors de portée du
     // scanner qui a corrigé les deux premières.
     chargerInformationsDossier(dossierId),
-    lireAnneesCloturees(dossierId),
+    partagees !== null ? copieDe(partagees.clotures) : lireAnneesCloturees(dossierId),
     lireTout<ANouveau>((debut, fin) =>
       supabase.from('a_nouveaux').select('*', { count: 'exact' })
         .eq('dossier_id', dossierId).order('compte').order('id').range(debut, fin),
     ),
-    lireTout<Emprunt>((debut, fin) =>
+    partagees !== null ? copieDe(partagees.emprunts) : lireTout<Emprunt>((debut, fin) =>
       supabase.from('emprunts').select('*', { count: 'exact' })
         .eq('dossier_id', dossierId).order('date_debut').order('id').range(debut, fin),
     ),
-    lireTout<VentilationBancaire>((debut, fin) =>
+    partagees !== null ? copieDe(partagees.ventilations) : lireTout<VentilationBancaire>((debut, fin) =>
       supabase.from('ventilations_bancaires').select('*', { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin),
     ),
-    lireTout<ReglementGroupe>((debut, fin) =>
+    partagees !== null ? copieDe(partagees.reglements) : lireTout<ReglementGroupe>((debut, fin) =>
       supabase.from('reglements_groupes').select('*', { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin),
     ),
@@ -169,7 +176,7 @@ export async function lireLaChecklist(
       supabase.from('lettrages_manuels').select('*', { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin),
     ),
-    lireTout<DeclarationTva>((debut, fin) =>
+    partagees !== null ? copieDe(partagees.declarationsTva) : lireTout<DeclarationTva>((debut, fin) =>
       supabase.from('declarations_tva').select('*', { count: 'exact' })
         .eq('dossier_id', dossierId).order('periode_debut').order('id').range(debut, fin),
     ),
@@ -180,17 +187,17 @@ export async function lireLaChecklist(
       supabase.from('factures_emises').select('id, dossier_id, statut, type, numero, date_emission, emetteur_siret, superpdp_invoice_id, source_de_la_vente, montant_ttc', { count: 'exact' })
         .eq('dossier_id', dossierId).eq('statut', 'validee').order('id').range(debut, fin),
     ),
-    lireTout<TransmissionPourJumelle & { id: string }>((debut, fin) =>
+    partagees !== null ? copieDe(partagees.transmissions) : lireTout<TransmissionPourJumelle & { id: string }>((debut, fin) =>
       supabase.from('transmissions_factures').select('id, facture_id, canal, hote, flux_id', { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin),
     ),
     // Les soldes reportés de chaque exercice validé : l'ouverture de l'exercice qui suit le dernier validé s'y lit, et se
     // confronte à la clôture du précédent (O33-Q3). La lecture de l'onglet Bilan, écrite une fois.
-    lireLesSoldesReportes(dossierId),
+    partagees !== null ? copieDe(partagees.soldesReportes) : lireLesSoldesReportes(dossierId),
     // Ne rejette jamais : refusée, partielle ou d'un autre dossier, elle revient « incomplète », avec son motif.
     ventesParLesFactures ? lireLesSourcesDesEcrituresDeVente(dossierId) : Promise.resolve(null),
     // Ne rejette jamais non plus ; le drapeau baissé, ne touche pas au réseau (la caisse absente).
-    lireLaCaisse(dossierId),
+    partagees !== null ? copieDe(partagees.caisse) : lireLaCaisse(dossierId),
     // L'inventaire (ligne 35, INV6) : ne rejette jamais ; le drapeau `INVENTAIRE_EXPORTE` baissé, sans objet, sans un appel.
     lireLInventaireDesControles(dossierId),
     // Les paiements de l'assurance maladie et leurs associations (NOE6) : ne rejette jamais ; les drapeaux baissés, sans un appel.
@@ -199,7 +206,7 @@ export async function lireLaChecklist(
   // Best-effort, comme dans BanqueTab : l'échec est journalisé, et rendu NUL — jamais lu ici comme « aucun écart ».
   // TOUS les contrôles, lus une fois (RELEVE-Q1) : ceux qui ne bouclent pas s'en tirent, et la suite des soldes d'un relevé à
   // l'autre aussi.
-  const controlesReleves = await chargerControlesReleves(dossierId).catch((err) => {
+  const controlesReleves = await (partagees !== null ? copieDe(partagees.controlesReleves) : chargerControlesReleves(dossierId)).catch((err) => {
     console.error(err)
     return null
   })
@@ -209,15 +216,15 @@ export async function lireLaChecklist(
   // Les comptes de la banque du dossier (MCB5, quatrième partie) : le rôle, et le 512 propre de chaque compte bancaire.
   const banque = banqueDesLecteurs(plan, banquesDuDossier(comptesBancaires, plan))
   // Même posture : journalisé, rendu nul.
-  const doublonsTexte = await chargerDoublonsDeTexte(dossierId).catch((err) => {
+  const doublonsTexte = await (partagees !== null ? copieDe(partagees.doublonsTexte) : chargerDoublonsDeTexte(dossierId)).catch((err) => {
     console.error(err)
     return null
   })
   // Les notes de frais du client (L3-Q3 (A)) : ne rejette jamais ; le drapeau baissé, sans un appel (sans objet).
-  const notesDeFrais = await lireLesNotesDeFraisDesControles(dossierId)
+  const notesDeFrais = await (partagees !== null ? copieDe(partagees.notesDeFrais) : lireLesNotesDeFraisDesControles(dossierId))
   // Les écritures libres de l'expert-comptable (REL2035-Q3 (A)), pour le point d'un compte sur plusieurs postes : ne rejette
   // jamais ; le drapeau baissé, absentes sans un appel ; illisibles, nulles, et ce point se tait.
-  const ecrituresLibres = ecrituresLibresPourLesMoteurs(await lireLesEcrituresLibres(dossierId), dossierId)
+  const ecrituresLibres = ecrituresLibresPourLesMoteurs(await (partagees !== null ? copieDe(partagees.ecrituresLibres) : lireLesEcrituresLibres(dossierId)), dossierId)
   // Les sorties du registre (SORTIE6), pour le point des dotations et la 2035 de la revue analytique : ne rejette jamais ; le
   // drapeau baissé, absentes sans un appel ; illisibles, nulles, et `lectureIncomplete` le dit.
   const sortiesLues = lireLesSortiesDImmobilisations(dossierId)

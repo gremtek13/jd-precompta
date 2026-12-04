@@ -122,7 +122,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
     csgSansVentilation, amortissementsSansJustificatif, echeancesManquantes, interetsManquants,
     amortissementsVehicules, vehiculesNonCalcules, concordances,
     negatives,
-    entete, validationDe } = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures })
+    entete, validationDe } = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures: 'propres' })
   const { ouverts: modulesOuverts } = useModulesOuverts()
 
   // Valeur affichée tant que le cabinet n'a rien tapé : la suggestion connue pour ce code de

@@ -56,19 +56,19 @@ afterEach(() => {
 describe('la Vue d’ensemble lit les sorties une seule fois (SORTIE7)', () => {
   it('les deux drapeaux levés : une lecture des sorties, que les véhicules reçoivent', async () => {
     etat.sortiesPrevues = true; etat.vehiculesPrevus = true
-    const lue = await lireLaChecklist('d1', false, PLAN_PAR_DEFAUT)
+    const lue = await lireLaChecklist('d1', false, PLAN_PAR_DEFAUT, null)
     expect(etat.appels.sorties_d_immobilisations).toBe(1)
     expect(etat.appels.vehicules_au_reel).toBe(1)
     expect(lue.sorties).toEqual({ etat: 'lues', sorties: [] })
     // Une seconde relecture : une lecture de plus, pas deux.
-    await lireLaChecklist('d1', false, PLAN_PAR_DEFAUT)
+    await lireLaChecklist('d1', false, PLAN_PAR_DEFAUT, null)
     expect(etat.appels.sorties_d_immobilisations).toBe(2)
   })
 
   it('les sorties lues en partie : illisibles pour la liste ET pour les véhicules, d’une seule lecture', async () => {
     etat.sortiesPrevues = true; etat.vehiculesPrevus = true
     etat.sorties = { lignes: [], count: 3 }
-    const lue = await lireLaChecklist('d1', false, PLAN_PAR_DEFAUT)
+    const lue = await lireLaChecklist('d1', false, PLAN_PAR_DEFAUT, null)
     expect(etat.appels.sorties_d_immobilisations).toBe(1)
     expect(lue.sorties).toBeNull()
     expect(lue.vehiculesAuReel).toMatchObject({ etat: 'illisibles', motif: expect.stringContaining('les sorties du registre') })
@@ -76,13 +76,13 @@ describe('la Vue d’ensemble lit les sorties une seule fois (SORTIE7)', () => {
 
   it('les véhicules baissés : la lecture des sorties de la liste seule', async () => {
     etat.sortiesPrevues = true
-    await lireLaChecklist('d1', false, PLAN_PAR_DEFAUT)
+    await lireLaChecklist('d1', false, PLAN_PAR_DEFAUT, null)
     expect(etat.appels.sorties_d_immobilisations).toBe(1)
     expect(etat.appels.vehicules_au_reel).toBeUndefined()
   })
 
   it('les deux drapeaux baissés : aucune lecture des sorties ni des véhicules', async () => {
-    const lue = await lireLaChecklist('d1', false, PLAN_PAR_DEFAUT)
+    const lue = await lireLaChecklist('d1', false, PLAN_PAR_DEFAUT, null)
     expect(etat.appels.sorties_d_immobilisations).toBeUndefined()
     expect(etat.appels.vehicules_au_reel).toBeUndefined()
     expect(lue.sorties).toEqual({ etat: 'absentes' })

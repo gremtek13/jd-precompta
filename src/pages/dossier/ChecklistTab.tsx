@@ -162,7 +162,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
     // (`assujetti_tva` est déduit du statut en base) : ses recettes se comptent sans TVA. Seul le passage en franchise ou hors d'elle
     // relit — un autre changement de statut recalcule les points sans relecture.
     const [lue, franchise] = await Promise.all([
-      lireLaChecklist(dossierId, ventesParLesFactures, modele.plan),
+      lireLaChecklist(dossierId, ventesParLesFactures, modele.plan, null),
       enFranchise ? lireLesSourcesDeLaFranchise(dossierId, false, modele.mode) : Promise.resolve(null),
     ])
     if (!courante()) return

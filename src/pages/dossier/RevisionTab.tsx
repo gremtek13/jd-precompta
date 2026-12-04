@@ -28,7 +28,7 @@ import {
 } from '../../lib/revueAnalytique'
 import { donneesDeLaRevueAnalytique, identifiantDeLaLigne, memeCleDeLigne } from '../../lib/revueAnalytiqueEcran'
 import { vehiculesAuReelDeLaRevue } from '../../lib/vehiculesAuReelDesMoteurs'
-import { lectureDuDossier, lireLesVentesFacturees, type LectureVentesFacturees } from '../../lib/ventesFactureesLecture'
+import { lectureDuDossier, type LectureVentesFacturees } from '../../lib/ventesFactureesLecture'
 import type { LectureDeLaCaisse } from '../../lib/caisseLecture'
 import { paiementsParLaCaisseDuDossier } from '../../lib/paiementParLaCaisse'
 import { recettesDeCaisseDuDossier, recettesPourLesMoteurs } from '../../lib/recettesDeCaisse'
@@ -53,6 +53,7 @@ import { useGardePanneau, usePanneauDroit } from '../../lib/panneauDroit'
 import PanneauDroit from '../../components/PanneauDroit'
 import BandeauLecturePartielle, { type AccordLecture } from '../../components/BandeauLecturePartielle'
 import { useClotureDuDossier } from './useClotureDuDossier'
+import { lireLesLecturesPartagees, type LecturesPartagees } from '../../lib/lecturesPartageesDuDossier'
 import { ListePrealables } from './ValidationExerciceCard'
 import type { PrealablesDeLaRevision } from '../../lib/prealablesDeLaRevision'
 import KpiTile from '../../components/widgets/KpiTile'
@@ -184,8 +185,10 @@ async function lireLePermanent(dossierId: string): Promise<LectureDuDossierPerma
 // la révision et leurs preuves. Le dossier ENTIER, tous exercices : l'ouverture lit ceux d'avant, la reprise le précédent,
 // une citation sa source quel que soit son exercice.
 // `bascule` : le réglage du dossier — un dossier qui n'a pas basculé ne lit pas les sources de ses écritures de vente.
-// `plan` : le plan du dossier (ligne 43), que la Vue d'ensemble lit avec lui.
-async function lireLaRevision(dossierId: string, bascule: boolean, plan: PlanComptable): Promise<LectureDeLaRevision> {
+// `plan` : le plan du dossier (ligne 43), que la Vue d'ensemble lit avec lui. `partagees` : les lectures prises une fois pour la Vue
+// d'ensemble et pour Clôture (lib/lecturesPartageesDuDossier.ts) — au montage, Clôture reçoit les mêmes ; après un geste, la
+// révision seule relit, et les prend pour elle.
+async function lireLaRevision(dossierId: string, bascule: boolean, plan: PlanComptable, partagees: LecturesPartagees): Promise<LectureDeLaRevision> {
   const [
     checklist, lectureControles, lectureDocuments, lectureDecisions, lecturePreuves, lectureConclusions,
     lectureJournal, lectureRevues, lectureSeuils, lectureExplications, lectureReperes, lectureReperesDesPostes, permanent,
@@ -193,7 +196,7 @@ async function lireLaRevision(dossierId: string, bascule: boolean, plan: PlanCom
   ] = await Promise.all([
     // Un dossier qui a basculé y lit aussi les sources de ses écritures de vente : elles servent à la revue, plus bas. Elle lit
     // aussi les soldes reportés (O33-Q3), que la révision reprend tels quels : une lecture que deux écrans comptent s'écrit une fois.
-    lireLaChecklist(dossierId, bascule, plan),
+    lireLaChecklist(dossierId, bascule, plan, partagees),
     lireTout<ControleReleveBancaire>((debut, fin) =>
       supabase.from('controles_releves_bancaires').select('*', { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin),
@@ -244,8 +247,8 @@ async function lireLaRevision(dossierId: string, bascule: boolean, plan: PlanCom
         .eq('dossier_id', dossierId).order('annee').order('poste').order('id').range(debut, fin),
     ),
     lireLePermanent(dossierId),
-    // Ne rejette jamais : refusée ou partielle, elle revient « incomplète », avec son motif.
-    lireLesVentesFacturees(dossierId),
+    // Ne rejette jamais : refusée ou partielle, elle revient « incomplète », avec son motif. La lecture même de Clôture.
+    partagees.ventesFacturees,
   ])
   const caisse = checklist.caisse
   // Chaque lecture a son bandeau : dire laquelle manque, c'est dire où chercher.
@@ -351,7 +354,8 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
   const { annee, setAnnee } = useAnnee()
   // LES PRÉALABLES DE LA VALIDATION (ligne 41) : la lecture et les calculs mêmes de Clôture (useClotureDuDossier), jamais une
   // seconde lecture ni une règle recopiée — la section « Avant de valider l'exercice » dit ce que la carte de Clôture juge.
-  const cloture = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures })
+  // Ses lectures, c'est l'onglet qui les lui passe au montage : celles qu'il prend une fois pour la Vue d'ensemble et pour elle.
+  const cloture = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures: 'de_l_appelant' })
   // Les écritures libres de l'expert-comptable (EL5), que la 2035 de la revue compte : le drapeau baissé, l'absence sans requête.
   const { lu: lectureDesLibres } = useEcrituresLibres(dossierId)
   const { exercices, frontiere } = useExercicesValides()
@@ -438,7 +442,12 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
 
   useEffect(() => {
     let annule = false
-    void lireLaRevision(dossierId, ventesParLesFactures, modele.plan).then((lue) => { if (!annule) setLecture(lue) })
+    // Une lecture que deux écrans comptent s'écrit une fois : les pièces, le relevé, le brouillon… prises ici une fois, pour la Vue
+    // d'ensemble et pour Clôture, qui ne lit plus rien d'elle-même dans cet onglet (sa propre relecture, numérotée, écarte une
+    // lecture d'avant).
+    const lectures = lireLesLecturesPartagees(dossierId)
+    void cloture.chargerAvec(lectures)
+    void lireLaRevision(dossierId, ventesParLesFactures, modele.plan, lectures).then((lue) => { if (!annule) setLecture(lue) })
     return () => { annule = true }
     // Un dossier qui bascule relit les sources de ses ventes facturées.
   }, [dossierId, ventesParLesFactures, modele.plan])
@@ -461,7 +470,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
       }
       // Relue dans les deux cas, AVANT de relâcher le verrou : écrite, la décision paraît dans l'historique et l'état du
       // solde change ; refusée, la base a peut-être vu ce que l'écran n'avait pas lu (une autre décision, une écriture).
-      setLecture(await lireLaRevision(dossierId, ventesParLesFactures, modele.plan))
+      setLecture(await lireLaRevision(dossierId, ventesParLesFactures, modele.plan, lireLesLecturesPartagees(dossierId)))
     } finally {
       decisionEnCours.current = false
       setEnCours(false)
@@ -484,7 +493,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
       }
       // Relue dans les deux cas, AVANT de relâcher le verrou : écrite, elle devient la courante et l'état du cycle change ;
       // refusée, la base a peut-être vu ce que l'écran n'avait pas lu (une autre conclusion prise depuis).
-      setLecture(await lireLaRevision(dossierId, ventesParLesFactures, modele.plan))
+      setLecture(await lireLaRevision(dossierId, ventesParLesFactures, modele.plan, lireLesLecturesPartagees(dossierId)))
     } finally {
       cycleEnCours.current = false
       setCycleOccupe(false)
@@ -505,7 +514,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
       } else {
         ecrite = true
       }
-      setLecture(await lireLaRevision(dossierId, ventesParLesFactures, modele.plan))
+      setLecture(await lireLaRevision(dossierId, ventesParLesFactures, modele.plan, lireLesLecturesPartagees(dossierId)))
     } finally {
       cycleEnCours.current = false
       setCycleOccupe(false)
@@ -526,7 +535,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
       } else {
         ecrite = true
       }
-      setLecture(await lireLaRevision(dossierId, ventesParLesFactures, modele.plan))
+      setLecture(await lireLaRevision(dossierId, ventesParLesFactures, modele.plan, lireLesLecturesPartagees(dossierId)))
     } finally {
       cycleEnCours.current = false
       setCycleOccupe(false)
@@ -550,7 +559,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
       }
       // Relue dans les deux cas, AVANT de relâcher le verrou : écrit, le seuil devient le courant et l'état des lignes change ;
       // refusé, la base a peut-être vu ce que l'écran n'avait pas lu (un autre seuil fixé depuis).
-      setLecture(await lireLaRevision(dossierId, ventesParLesFactures, modele.plan))
+      setLecture(await lireLaRevision(dossierId, ventesParLesFactures, modele.plan, lireLesLecturesPartagees(dossierId)))
     } finally {
       revueEnCours.current = false
       setRevueOccupee(false)
@@ -576,7 +585,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
       }
       // Relue dans les deux cas : écrite, elle devient la courante ; refusée, la base a vu des montants ou une explication
       // que l'écran n'avait pas lus.
-      setLecture(await lireLaRevision(dossierId, ventesParLesFactures, modele.plan))
+      setLecture(await lireLaRevision(dossierId, ventesParLesFactures, modele.plan, lireLesLecturesPartagees(dossierId)))
     } finally {
       revueEnCours.current = false
       setRevueOccupee(false)
