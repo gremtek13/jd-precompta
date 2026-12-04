@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SortieDUnBien from './SortieDUnBien'
 import type { SortieEnBase } from '../../lib/sortieDImmobilisationEnBase'
 import type { Immobilisation } from '../../lib/types'
+import type { EtatDeLaSortieEcrite } from '../../lib/etatDeLaSortieEcrite'
 
 // LA SORTIE D'UN BIEN, À L'ÉCRAN (conception 63, SORTIE2) — l'état LEVÉ du drapeau : l'onglet ne monte ce composant que sous
 // `SORTIE_D_IMMOBILISATION_PREVUE` (l'état baissé : ImmobilisationsTabSortie.test.tsx). Ce que garde ce test : le calcul et les
@@ -13,10 +14,16 @@ const faux = vi.hoisted(() => ({
   rendu: { data: { id: 's-1' } as unknown, error: null as unknown },
   retenue: null as Promise<void> | null,
   relacher: null as (() => void) | null,
+  rpcs: [] as { nom: string; args: unknown }[],
+  rpcRendu: { data: 5 as unknown, error: null as unknown },
 }))
 
 vi.mock('../../lib/supabase', () => ({
   supabase: {
+    rpc: (nom: string, args: unknown) => {
+      faux.rpcs.push({ nom, args })
+      return (faux.retenue ?? Promise.resolve()).then(() => faux.rpcRendu)
+    },
     from: (table: string) => {
       const op = { table, op: '', valeur: undefined as unknown, filtres: [] as [string, unknown][] }
       const c = {
@@ -48,10 +55,10 @@ const GARDEE: SortieEnBase = {
 
 let relire: ReturnType<typeof vi.fn<() => Promise<void>>>
 let fermer: ReturnType<typeof vi.fn<() => void>>
-const monter = (o: { sortie?: SortieEnBase | null; anneesValidees?: number[]; gestesRetenus?: string | null } = {}) => render(
+const monter = (o: { sortie?: SortieEnBase | null; anneesValidees?: number[]; gestesRetenus?: string | null; ecriture?: EtatDeLaSortieEcrite | null } = {}) => render(
   <SortieDUnBien dossierId="d1" bien={VEHICULE} sortie={o.sortie ?? null} sorties={o.sortie ? [o.sortie] : []} immobilisations={[VEHICULE]}
     conditions={{ debutActivite: null, recettes: new Map(), motif: null }} anneesValidees={o.anneesValidees ?? []}
-    gestesRetenus={o.gestesRetenus ?? null} relire={relire} fermer={fermer} />,
+    gestesRetenus={o.gestesRetenus ?? null} relire={relire} fermer={fermer} ecriture={o.ecriture ?? null} ecritureIllisible={null} />,
 )
 const saisir = (libelle: RegExp, valeur: string) => fireEvent.change(screen.getByLabelText(libelle), { target: { value: valeur } })
 const saisirLeBofip = () => {
@@ -61,6 +68,8 @@ const saisirLeBofip = () => {
 }
 
 beforeEach(() => {
+  faux.rpcs = []
+  faux.rpcRendu = { data: 5, error: null }
   faux.ecrites = []
   faux.rendu = { data: { id: 's-1' }, error: null }
   faux.retenue = null
@@ -157,5 +166,68 @@ describe('SortieDUnBien — aucun geste', () => {
     expect(screen.queryByRole('button', { name: 'Corriger la sortie' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Retirer la sortie' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Fermer' })).toBeTruthy()
+  })
+})
+
+// L'ÉCRITURE DE LA SORTIE (SORTIE3, le branchement) : l'onglet passe son état le drapeau `ECRITURES_DES_SORTIES_PREVUES` levé, nul
+// sinon. Ce que garde ce test : rien n'en est dit ni offert sans état (le drapeau baissé), le geste n'appelle que
+// `ecrire_sortie_d_immobilisation`, avec les lignes de l'état, sous son verrou, et un refus se dit sans bouton.
+describe('L’écriture de la sortie', () => {
+  const LIGNES = [
+    { compte: '681100', sens: 'debit' as const, montant: 2500, libelle: 'Dotation 2023 jusqu’à la sortie — Véhicule' },
+    { compte: '281820', sens: 'credit' as const, montant: 2500, libelle: 'Dotation 2023 jusqu’à la sortie — Véhicule' },
+  ]
+
+  it('sans état (le drapeau baissé), ni phrase ni bouton', () => {
+    monter({ sortie: GARDEE, ecriture: null })
+    expect(document.querySelector('[data-ecriture-de-la-sortie]')).toBeNull()
+    expect(screen.queryByRole('button', { name: /écriture|Écrire la sortie|Réécrire/ })).toBeNull()
+  })
+
+  it('« Écrire la sortie » n’appelle que la fonction de la base, une fois sous deux clics, puis relit', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    let relacher!: () => void
+    faux.retenue = new Promise<void>((r) => { relacher = r })
+    monter({ sortie: GARDEE, ecriture: { etat: 'a_ecrire', lignes: LIGNES } })
+    const bouton = screen.getByRole('button', { name: 'Écrire la sortie' })
+    act(() => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    relacher()
+    await waitFor(() => expect(relire).toHaveBeenCalledTimes(1))
+    expect(faux.rpcs).toEqual([{ nom: 'ecrire_sortie_d_immobilisation', args: { p_sortie_id: 's-1', p_ecritures: LIGNES } }])
+    expect(faux.ecrites).toEqual([])
+  })
+
+  it('l’erreur de la base se dit, et rien n’est relu', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.rpcRendu = { data: null, error: { message: 'L’écriture proposée ne correspond pas à la sortie de ce bien.' } }
+    monter({ sortie: GARDEE, ecriture: { etat: 'a_reecrire', lignes: LIGNES } })
+    fireEvent.click(screen.getByRole('button', { name: 'Réécrire la sortie' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('ne correspond pas à la sortie de ce bien')
+    expect(relire).not.toHaveBeenCalled()
+  })
+
+  it('« Retirer l’écriture de la sortie » envoie une liste vide', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter({ sortie: GARDEE, ecriture: { etat: 'a_retirer' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer l’écriture de la sortie' }))
+    await waitFor(() => expect(relire).toHaveBeenCalledTimes(1))
+    expect(faux.rpcs).toEqual([{ nom: 'ecrire_sortie_d_immobilisation', args: { p_sortie_id: 's-1', p_ecritures: [] } }])
+  })
+
+  it('un refus se dit avant le clic, sans bouton ; à jour ou validée, aucun geste', () => {
+    const { unmount } = monter({ sortie: GARDEE, ecriture: { etat: 'refusee', refus: 'La sortie du 01/06/2023 ne s’écrit pas avant son jour.' } })
+    expect(document.querySelector('[data-ecriture-de-la-sortie]')?.textContent).toContain('ne s’écrit pas avant son jour')
+    expect(screen.queryByRole('button', { name: /Écrire la sortie|Réécrire la sortie|Retirer l’écriture/ })).toBeNull()
+    unmount()
+    for (const ecriture of [{ etat: 'a_jour' }, { etat: 'validee' }] as const) {
+      const r = monter({ sortie: GARDEE, ecriture })
+      expect(screen.queryByRole('button', { name: /Écrire la sortie|Réécrire|Retirer l’écriture/ })).toBeNull()
+      r.unmount()
+    }
+  })
+
+  it('une lecture partielle n’offre pas le geste', () => {
+    monter({ sortie: GARDEE, ecriture: { etat: 'a_ecrire', lignes: LIGNES }, gestesRetenus: 'Une lecture est partielle.' })
+    expect(screen.queryByRole('button', { name: 'Écrire la sortie' })).toBeNull()
   })
 })

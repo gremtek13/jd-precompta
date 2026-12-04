@@ -210,7 +210,7 @@ function poser(immos: Immobilisation[], o: { pieces?: Piece[]; ecritures?: Ecrit
 
 // Les exercices validés que la page du dossier fournit (DossierDetail) : aucun par défaut.
 const monter = (assujettiTva = false, valides: readonly number[] = []) => render(
-  <AvecExercicesValides annees={valides}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={assujettiTva} plan={PLAN_PAR_DEFAUT} /></AvecExercicesValides>,
+  <AvecExercicesValides annees={valides}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={assujettiTva} plan={PLAN_PAR_DEFAUT} mode="tresorerie" /></AvecExercicesValides>,
 )
 
 // L'HORLOGE EST FIXÉE au 1er octobre 2026 : l'exercice en cours décide de ce qui s'écrit, et de ce que la
@@ -1067,7 +1067,7 @@ describe('ImmobilisationsTab — les natures attendent leur lecture', () => {
 describe('ImmobilisationsTab — sous le plan du dossier', () => {
   it('compose chaque dotation au compte du plan, et la carte le nomme', async () => {
     poser([immobilisation()])
-    render(<AvecExercicesValides annees={[]}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_DECALE} /></AvecExercicesValides>)
+    render(<AvecExercicesValides annees={[]}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_DECALE} mode="tresorerie" /></AvecExercicesValides>)
 
     await screen.findByText('Dotations aux amortissements à écrire (2)')
     expect(screen.getByText(/le compte 681110 au débit/)).toBeTruthy()

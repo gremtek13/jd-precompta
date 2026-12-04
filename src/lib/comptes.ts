@@ -1,5 +1,6 @@
 import { ECARTS_DE_REGLEMENT_PREVUS, ROLES_DU_CHANGE } from './rolesDuChange'
 import { AUTRES_IMPOTS_DES_COTISATIONS_PREVUS, ROLE_AUTRES_IMPOTS } from './autresImpotsDesCotisations'
+import { ECRITURES_DES_SORTIES_PREVUES, ROLES_DE_LA_SORTIE } from './rolesDeLaSortie'
 
 // Comptes PCG standard, fixes — partagés entre Écritures (génération de la ligne charge/produit +
 // TVA), Banque (génération de la contrepartie), la balance et l'export FEC, pour n'avoir qu'un seul
@@ -233,8 +234,13 @@ const LIBELLES_DES_AUTRES_IMPOTS: Readonly<Record<string, string>> = {
   '635800': 'Autres droits',
 }
 
+// LES COMPTES DES TROIS RÔLES DE LA SORTIE D'UNE IMMOBILISATION (SORTIE3, lib/rolesDeLaSortie.ts) : leurs défauts, sous les
+// intitulés du PCG (règlement ANC n° 2022-06), tenus le drapeau de la migration n° 30 levé SEULEMENT, comme ceux du change.
+const LIBELLES_DE_LA_SORTIE: Readonly<Record<string, string>> = Object.fromEntries(ROLES_DE_LA_SORTIE.map((r) => [r.compteDefaut, r.libelleDefaut]))
+
 export function libelleCompteTenu(compte: string): string | null {
   if (LIBELLES_COMPTES[compte]) return LIBELLES_COMPTES[compte]
+  if (ECRITURES_DES_SORTIES_PREVUES && LIBELLES_DE_LA_SORTIE[compte]) return LIBELLES_DE_LA_SORTIE[compte]
   if (ECARTS_DE_REGLEMENT_PREVUS && LIBELLES_DU_CHANGE[compte]) return LIBELLES_DU_CHANGE[compte]
   if (AUTRES_IMPOTS_DES_COTISATIONS_PREVUS && LIBELLES_DES_AUTRES_IMPOTS[compte]) return LIBELLES_DES_AUTRES_IMPOTS[compte]
   if (COMPTE_AMORTISSEMENT_ECRIT.test(compte)) {

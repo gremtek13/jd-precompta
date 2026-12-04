@@ -7,6 +7,8 @@ import {
 import type { SortiesDuRegistre } from './sortieDImmobilisation'
 import type { ConditionsLues } from './sortieDImmobilisationVue'
 import { supabase } from './supabase'
+import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
+import type { EcritureBrouillon } from './types'
 import { lireInstantane2035 } from './validationExercice'
 
 export type { ConditionsLues }
@@ -90,4 +92,35 @@ export function sortiesPourLesMoteurs(lecture: LectureDesSorties | null, dossier
 /** Le motif d'une lecture qui retient la 2035, sinon nul. */
 export function motifDesSorties(lecture: LectureDesSorties | null): string | null {
   return lecture?.etat === 'illisibles' ? `les sorties du registre : ${lecture.motif}` : null
+}
+
+// LES ÉCRITURES DES SORTIES AU BROUILLON (SORTIE3, le branchement ; migration préparée n° 30). Le drapeau
+// `ECRITURES_DES_SORTIES_PREVUES` baissé, aucun appel (`absentes`) : la colonne `sortie_id` n'est pas en base, et la filtrer ferait
+// échouer la lecture. Lues en entier, sinon illisibles — l'écran n'offre alors aucun geste d'écriture (lib/etatDeLaSortieEcrite.ts).
+
+export type LigneDUneSortieEcrite = Pick<EcritureBrouillon, 'id' | 'sortie_id' | 'date' | 'compte' | 'sens' | 'montant' | 'libelle' | 'statut'>
+
+export type LectureDesEcrituresDesSorties =
+  | { dossierId: string; etat: 'absentes' }
+  | { dossierId: string; etat: 'lues'; lignes: LigneDUneSortieEcrite[] }
+  | { dossierId: string; etat: 'illisibles'; motif: string }
+
+/** Les lignes du brouillon qui citent une sortie du dossier ; ne rejette jamais. */
+export function lireLesEcrituresDesSorties(dossierId: string): Promise<LectureDesEcrituresDesSorties> {
+  return lireLesEcrituresDesSortiesSelon(dossierId, ECRITURES_DES_SORTIES_PREVUES)
+}
+
+/** La même lecture, selon que la colonne est en base : les deux états du drapeau, que les tests jouent. */
+export async function lireLesEcrituresDesSortiesSelon(dossierId: string, prevues: boolean): Promise<LectureDesEcrituresDesSorties> {
+  if (!prevues) return { dossierId, etat: 'absentes' }
+  try {
+    const lecture = await lireTout<LigneDUneSortieEcrite>((debut, fin) =>
+      supabase.from('ecritures_brouillon').select('id, sortie_id, date, compte, sens, montant, libelle, statut', { count: 'exact' })
+        .eq('dossier_id', dossierId).not('sortie_id', 'is', null).order('date').order('id').range(debut, fin),
+    )
+    if (!lecture.complete) return { dossierId, etat: 'illisibles', motif: lecture.motif ?? 'lecture incomplète' }
+    return { dossierId, etat: 'lues', lignes: lecture.lignes }
+  } catch (e) {
+    return { dossierId, etat: 'illisibles', motif: messageErreur(e, 'la lecture a échoué') }
+  }
 }

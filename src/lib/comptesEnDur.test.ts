@@ -149,12 +149,13 @@ function laSource(): Source[] {
 
 const EXCEPTIONS: Readonly<Record<string, { nombre: number; raison: string }>> = {
   'src/lib/comptes.ts': {
-    nombre: 73,
+    nombre: 74,
     raison: 'LE CATALOGUE D’AUJOURD’HUI : les trente-deux constantes que `PLAN_PAR_DEFAUT` épingle (planComptable.test.ts), '
       + 'leurs libellés et ce qu’on en tire — le défaut de chaque rôle, et lui seul ; les six de la vente facturée (étape '
       + 'VF4a) et leurs libellés, tous les six dans `LIBELLES_COMPTES` — le 706000 et le 627000 depuis l’étape VF4c2 '
       + '(VF4A-Q1), les quatre autres depuis l’étape VF4c3 (VF4C2-Q1) : une clé chacun, et sa lecture dans '
-      + '`LIBELLES_DE_LA_VENTE_FACTUREE`.',
+      + '`LIBELLES_DE_LA_VENTE_FACTUREE` ; le défaut des trois rôles de la sortie d’une immobilisation, clé de leur libellé '
+      + '(`LIBELLES_DE_LA_SORTIE`, SORTIE3, lu le drapeau de la migration n° 30 levé seulement).',
   },
   'src/lib/planComptable.ts': {
     nombre: 33,

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { lireTout } from '../../lib/lectureComplete'
-import { anneeDe, aujourdHuiSql, dateLocaleDe, formatDate, formatMoney } from '../../lib/format'
+import { anneeDe, aujourdHuiAParis, aujourdHuiSql, dateLocaleDe, formatDate, formatMoney } from '../../lib/format'
 import {
   bienReprisSansPiece, compteAmortissement, dateDeLaDotation, dateDuCumulRepris, dotationDeLExercice, dotationsDuRegistre,
   dotationsEnDefaut, montantDeFactureDifferent, planAmortissement, refusBien, refusBienRepris, refusNature, valeurSaisie,
@@ -11,7 +11,7 @@ import { CUMUL_REPRIS_PREVU, champsDuCumulRepris, phraseDuCumulRepris, refusCumu
 import { achatsAImmobiliser, SEUIL_IMMOBILISATION } from '../../lib/candidatesImmobilisation'
 import { immobilisationSansJustificatif } from '../../lib/controles'
 import type { PlanComptable } from '../../lib/planComptable'
-import type { ANouveau, Categorie, EcritureBrouillon, Immobilisation, NatureImmobilisation, Piece } from '../../lib/types'
+import type { ANouveau, Categorie, EcritureBrouillon, Immobilisation, ModeComptable, NatureImmobilisation, Piece } from '../../lib/types'
 import BrouillonBanner from '../../components/BrouillonBanner'
 import AnneeTabs, { type ValeurAnnee } from '../../components/AnneeTabs'
 import BarreRecherche from '../../components/BarreRecherche'
@@ -24,7 +24,10 @@ import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { biensFiges, dateFigee } from '../../lib/validationExercice'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { SORTIE_D_IMMOBILISATION_PREVUE } from '../../lib/sortieDImmobilisationEnBase'
-import { lireLesSortiesDImmobilisations, type LectureDesSorties } from '../../lib/sortiesDImmobilisationsLecture'
+import {
+  lireLesEcrituresDesSorties, lireLesSortiesDImmobilisations, type LectureDesEcrituresDesSorties, type LectureDesSorties,
+} from '../../lib/sortiesDImmobilisationsLecture'
+import { etatDeLaSortieEcrite, type EtatDeLaSortieEcrite } from '../../lib/etatDeLaSortieEcrite'
 import { dotationDeLExerciceAvecSortie } from '../../lib/sortieDImmobilisation'
 import SortieDUnBien from './SortieDUnBien'
 
@@ -84,7 +87,8 @@ const BIEN_REPRIS_VIDE: BienEnEdition = {
 // mise en service, le reliquat après la durée —, et la colonne « Dotation » le montre : elle affichait
 // jusqu'au 01/10/2026 l'annuité pleine dès l'acquisition, sous une réserve qui disait de la reprendre.
 // `plan` : le plan comptable du dossier (lib/planComptable.ts) — chaque dotation se compose sur son compte des dotations.
-export default function ImmobilisationsTab({ dossierId, assujettiTva, plan }: { dossierId: string; assujettiTva: boolean; plan: PlanComptable }) {
+// `mode` : le modèle comptable du dossier — l'écriture d'une sortie porte le prix au 462 en engagement, rien en trésorerie (SORTIE3).
+export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode }: { dossierId: string; assujettiTva: boolean; plan: PlanComptable; mode: ModeComptable }) {
   const [piecesValidees, setPiecesValidees] = useState<Piece[]>([])
   // Les catégories du dossier et les communes : le poste d'une pièce dit si elle peut être un bien (lib/candidatesImmobilisation.ts).
   const [categories, setCategories] = useState<Categorie[]>([])
@@ -134,6 +138,8 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan }: { 
   // LES SORTIES DU REGISTRE (conception 63, SORTIE2), sous `SORTIE_D_IMMOBILISATION_PREVUE` : baissé, la lecture rend l'absence sans
   // requête, et l'écran ne montre rien de plus.
   const [lectureSorties, setLectureSorties] = useState<LectureDesSorties | null>(null)
+  // Les écritures des sorties au brouillon (SORTIE3) : le drapeau `ECRITURES_DES_SORTIES_PREVUES` baissé, `absentes`, sans appel.
+  const [lectureEcrituresSorties, setLectureEcrituresSorties] = useState<LectureDesEcrituresDesSorties | null>(null)
   const [sortieOuverte, setSortieOuverte] = useState<string | null>(null)
   const { frontiere, anneesValidees } = useExercicesValides()
 
@@ -187,7 +193,10 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan }: { 
     // Ne rejette jamais ; le drapeau baissé, sans un appel.
     const sortiesLues = await lireLesSortiesDImmobilisations(dossierId)
     if (!courante()) return
+    const ecrituresSortiesLues = await lireLesEcrituresDesSorties(dossierId)
+    if (!courante()) return
     setLectureSorties(sortiesLues)
+    setLectureEcrituresSorties(ecrituresSortiesLues)
     setPiecesValidees(lecturePieces.lignes)
     setCategories(lectureCategories.lignes)
     setImmobilisations(lectureImmobilisations.lignes)
@@ -277,6 +286,22 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan }: { 
     ? `Les sorties du registre n’ont pas été lues en entier (${lectureSorties.motif}) : aucun geste. Rechargez la page.`
     : lectureIncomplete ?? dotationsIncompletes ?? figesIncomplets
       ? 'Une lecture est partielle (voir plus haut) : aucun geste de sortie. Rechargez la page.' : null
+  // L'écriture de la sortie d'un bien (SORTIE3) : son état, le drapeau de la migration n° 30 levé et tout ce qui la juge lu en
+  // entier — sinon nul, et l'écran ne dit ni n'offre rien de l'écriture (une lecture partielle retient déjà tout geste de sortie).
+  const ecrituresSortiesLues = lectureEcrituresSorties?.etat === 'lues' && lectureEcrituresSorties.dossierId === dossierId
+    ? lectureEcrituresSorties.lignes : null
+  const ecritureDeLaSortieDuBien = (bien: Immobilisation): EtatDeLaSortieEcrite | null => {
+    const sortie = sortieDuBien(bien.id)
+    if (!sortie || ecrituresSortiesLues === null || gestesDeSortieRetenus) return null
+    return etatDeLaSortieEcrite({
+      sortie, bien, compteImmobilisation: bien.nature_id ? natureParId.get(bien.nature_id)?.compte_immobilisation ?? null : null,
+      mode, ouverture, aujourdhui: aujourdHuiAParis(), plan, lignesDesSorties: ecrituresSortiesLues,
+      dotationsDuBien: ecrituresDotations.filter((e) => e.immobilisation_id === bien.id),
+    })
+  }
+  const ecrituresDesSortiesIllisibles = lectureEcrituresSorties?.etat === 'illisibles'
+    ? `Les écritures des sorties n’ont pas été lues en entier (${lectureEcrituresSorties.motif}) : aucun geste d’écriture. Rechargez la page.`
+    : null
   const aTraiter = dotations.filter((d) => !d.figee && d.etat !== 'ecrite')
   const aEcrire = aTraiter.filter((d) => d.etat !== 'validee' && !d.refus)
   // Ce que la Checklist réclame : un exercice révolu sans sa dotation, ou une dotation qui ne suit plus le
@@ -1162,6 +1187,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan }: { 
                             dossierId={dossierId} bien={i} sortie={sortieDuBien(i.id)} sorties={sortiesLues.sorties}
                             immobilisations={immobilisations} conditions={sortiesLues.conditions} anneesValidees={anneesValidees}
                             gestesRetenus={gestesDeSortieRetenus} relire={load} fermer={() => setSortieOuverte(null)}
+                            ecriture={ecritureDeLaSortieDuBien(i)} ecritureIllisible={ecrituresDesSortiesIllisibles}
                           />
                         </td>
                       </tr>

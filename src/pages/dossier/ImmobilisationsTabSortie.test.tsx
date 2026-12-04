@@ -48,7 +48,7 @@ const BIEN: Immobilisation = {
 }
 
 const monter = () => render(
-  <AvecExercicesValides annees={[]}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_PAR_DEFAUT} /></AvecExercicesValides>,
+  <AvecExercicesValides annees={[]}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_PAR_DEFAUT} mode="tresorerie" /></AvecExercicesValides>,
 )
 
 beforeEach(() => {

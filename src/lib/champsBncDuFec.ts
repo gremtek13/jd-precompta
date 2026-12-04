@@ -286,6 +286,7 @@ export const REGLES_DES_SORTES = {
   'ouverture-eclatee': 'champsDeLOuvertureEclatee',
   inventaire: 'champsDUneRegularisation',
   libre: 'champsDUneEcritureLibre',
+  sortie: 'champsDUneSortie',
 } as const
 
 // ── Une pièce ──
@@ -596,6 +597,17 @@ export function champsDUneRegularisation(dateDeLEcriture: string, lignes: readon
  * charge ou de produit qui compte (`poste_2035`), la nature seule sur une ligne hors de la 2035. Jamais le libellé ni le motif.
  */
 export function champsDUneEcritureLibre(dateDeLEcriture: string, lignes: readonly LigneACaracteriser[], choix: ChoixChampsBnc): ChampsBnc {
+  return sansReglementDe(natureDesLignes(lignes), dateDeLEcriture, lignes, choix)
+}
+
+/**
+ * L'écriture de la sortie d'une immobilisation (clé `sortie|sortie|date`, au jour de la sortie ; SORTIE3, conception 63, § 8 ;
+ * lib/sortiesDesExports.ts) : rien n'est payé ce jour-là — en trésorerie le prix entre par le crédit du relevé, en engagement il
+ * reste au 462, un retrait face à l'exploitant —, sans règlement comme les autres opérations diverses (FEC22-Q1) ; aucun client ;
+ * la nature de ses lignes de résultat (`natureDesLignes` : le 6811 et le 657, « Dépense », « Recette et
+ * dépense » quand le 757 d'un retrait ou d'une cession en engagement s'y ajoute), et NatOp le poste des amortissements sur la ligne du complément de dotation, que la 2035 compte en CH.
+ */
+export function champsDUneSortie(dateDeLEcriture: string, lignes: readonly LigneACaracteriser[], choix: ChoixChampsBnc): ChampsBnc {
   return sansReglementDe(natureDesLignes(lignes), dateDeLEcriture, lignes, choix)
 }
 

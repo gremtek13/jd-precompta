@@ -1,0 +1,135 @@
+import { ecritureDeLaSortie, REFUS_DE_L_ECRITURE_DE_LA_SORTIE, type ComptesDeLaSortie, type LigneDeLaSortie } from './ecrituresDeLaSortie'
+import { anneeDe } from './format'
+import type { PlanComptable } from './planComptable'
+import { sortieAJugerDeLaLigne } from './sortieDImmobilisation'
+import type { SortieEnBase } from './sortieDImmobilisationEnBase'
+import type { EcritureBrouillon, Immobilisation, ModeComptable } from './types'
+
+// L'ÉTAT DE L'ÉCRITURE D'UNE SORTIE (conception 63, § 8 ; SORTIE3, le branchement). Pur : il confronte l'écriture que la composition
+// rend AUJOURD'HUI (`ecritureDeLaSortie`, la règle que `ecrire_sortie_d_immobilisation` recompose) aux lignes du brouillon qui citent
+// la sortie, et dit si elle est à écrire, à jour, à réécrire (le bien ou la sortie ont changé depuis : sa valeur, sa durée, sa date,
+// son prix, son libellé, ou le plan), à retirer (rien n'est plus attendu : une sortie passée avant l'ouverture), validée, ou
+// pourquoi elle ne s'écrit pas — les refus de la base, dits avant le clic, dans son ordre.
+//
+// Rien n'appelle ce module le drapeau baissé (`ECRITURES_DES_SORTIES_PREVUES`) : la colonne `sortie_id` n'est pas en base, et
+// l'écran ne monte ni la lecture ni le bouton (pages/dossier/SortieDUnBien.tsx).
+
+export type EtatDeLaSortieEcrite =
+  | { etat: 'a_ecrire'; lignes: readonly LigneDeLaSortie[] }
+  | { etat: 'a_reecrire'; lignes: readonly LigneDeLaSortie[] }
+  | { etat: 'a_retirer' }
+  | { etat: 'a_jour' }
+  | { etat: 'rien_a_ecrire' }
+  | { etat: 'validee' }
+  | { etat: 'refusee'; refus: string }
+
+/** Ce que l'état demande, sans valeur par défaut : un plan, un mode, une ouverture ou un « aujourd'hui » oubliés diraient un état
+ *  faux sans rien dire. Les lignes du brouillon sont celles du dossier LUES EN ENTIER (une lecture partielle ne l'appelle pas). */
+export interface DemandeDeLEtatDeLaSortie {
+  sortie: SortieEnBase
+  bien: Immobilisation
+  /** Le compte d'immobilisation de la nature du bien ; nul sans nature, ou une nature que la lecture ne rend pas. */
+  compteImmobilisation: string | null
+  mode: ModeComptable
+  ouverture: string | null
+  aujourdhui: string
+  plan: PlanComptable
+  /** Les lignes du brouillon qui citent une sortie du dossier (`sortie_id` non nul), lues en entier. */
+  lignesDesSorties: readonly Pick<EcritureBrouillon, 'sortie_id' | 'date' | 'compte' | 'sens' | 'montant' | 'libelle' | 'statut'>[]
+  /** Les dotations écrites du bien (`immobilisation_id` du bien, sans pièce ni mouvement), lues en entier. */
+  dotationsDuBien: readonly Pick<EcritureBrouillon, 'date'>[]
+}
+
+/** Le refus d'un plan qui ne porte pas encore les trois rôles de la sortie : la lecture du plan les exige le drapeau levé ; ici,
+ *  défensif, jamais un compte par défaut supposé. */
+export const PLAN_SANS_LES_ROLES_DE_LA_SORTIE =
+  'Le plan du dossier ne porte pas encore les comptes de la sortie d’une immobilisation (657, 757, 462) : relisez la page.'
+
+function comptesDuPlan(plan: PlanComptable): ComptesDeLaSortie | null {
+  const { valeur_des_immobilisations_cedees: cedees, produits_des_cessions: produits, creances_sur_cessions: creances } = plan
+  if (cedees === undefined || produits === undefined || creances === undefined) return null
+  return {
+    dotations_amortissements: plan.dotations_amortissements, exploitant: plan.exploitant,
+    valeur_des_immobilisations_cedees: cedees, produits_des_cessions: produits, creances_sur_cessions: creances,
+  }
+}
+
+const cle = (l: { compte: string; sens: string; montant: number; libelle: string }) =>
+  `${l.compte}|${l.sens}|${Math.round(l.montant * 100)}|${l.libelle}`
+
+/** Deux écritures égales en multiensemble : mêmes comptes, sens, centimes et libellés, autant de fois. */
+function memesLignes(a: readonly { compte: string; sens: string; montant: number; libelle: string }[],
+  b: readonly { compte: string; sens: string; montant: number; libelle: string }[]): boolean {
+  if (a.length !== b.length) return false
+  const restes = new Map<string, number>()
+  for (const l of a) restes.set(cle(l), (restes.get(cle(l)) ?? 0) + 1)
+  for (const l of b) {
+    const n = restes.get(cle(l)) ?? 0
+    if (n === 0) return false
+    restes.set(cle(l), n - 1)
+  }
+  return true
+}
+
+/** L'état de l'écriture d'une sortie. */
+export function etatDeLaSortieEcrite(d: DemandeDeLEtatDeLaSortie): EtatDeLaSortieEcrite {
+  const { sortie } = d
+  const ecrites = d.lignesDesSorties.filter((l) => l.sortie_id === sortie.id)
+  if (ecrites.some((l) => l.statut !== 'proposee')) return { etat: 'validee' }
+  // Les refus de `ecrire_sortie_d_immobilisation`, dans son ordre : une sortie à venir, puis la dotation de son année encore écrite.
+  if (sortie.date_sortie > d.aujourdhui) return { etat: 'refusee', refus: REFUS_DE_L_ECRITURE_DE_LA_SORTIE.avantSonJour(sortie.date_sortie) }
+  const annee = anneeDe(sortie.date_sortie)
+  const restantes = d.dotationsDuBien.filter((l) => l.date >= `${annee}-12-31`).map((l) => anneeDe(l.date))
+  if (restantes.length > 0) return { etat: 'refusee', refus: REFUS_DE_L_ECRITURE_DE_LA_SORTIE.dotationEncoreEcrite(Math.min(...restantes)) }
+  const comptes = comptesDuPlan(d.plan)
+  if (comptes === null) return { etat: 'refusee', refus: PLAN_SANS_LES_ROLES_DE_LA_SORTIE }
+  const composee = ecritureDeLaSortie({
+    sortie: sortieAJugerDeLaLigne(d.bien, sortie), libelleDuBien: d.bien.libelle, compteImmobilisation: d.compteImmobilisation,
+    mode: d.mode, ouverture: d.ouverture, aujourdhui: d.aujourdhui, comptes,
+  })
+  if (composee.refus !== null) return { etat: 'refusee', refus: composee.refus }
+  const attendues = composee.lignes
+  if (attendues.length === 0) return ecrites.length === 0 ? { etat: 'rien_a_ecrire' } : { etat: 'a_retirer' }
+  if (ecrites.length === 0) return { etat: 'a_ecrire', lignes: attendues }
+  const aSaDate = ecrites.every((l) => l.date === sortie.date_sortie)
+  return aSaDate && memesLignes(attendues, ecrites) ? { etat: 'a_jour' } : { etat: 'a_reecrire', lignes: attendues }
+}
+
+/** Ce que le geste envoie à `ecrire_sortie_d_immobilisation` (`p_ecritures`) ; nul quand l'état n'offre aucun geste. Une liste vide
+ *  retire l'écriture qui n'est plus attendue. */
+export function ecrituresAEnvoyer(e: EtatDeLaSortieEcrite): readonly LigneDeLaSortie[] | null {
+  if (e.etat === 'a_ecrire' || e.etat === 'a_reecrire') return e.lignes
+  return e.etat === 'a_retirer' ? [] : null
+}
+
+/** Le bouton du geste, ou nul. */
+export function libelleDuGesteDeLaSortie(e: EtatDeLaSortieEcrite): string | null {
+  switch (e.etat) {
+    case 'a_ecrire': return 'Écrire la sortie'
+    case 'a_reecrire': return 'Réécrire la sortie'
+    case 'a_retirer': return 'Retirer l’écriture de la sortie'
+    default: return null
+  }
+}
+
+/** La phrase de l'état, sous le calcul de la sortie. */
+export function phraseDeLaSortieEcrite(e: EtatDeLaSortieEcrite): string {
+  switch (e.etat) {
+    case 'a_ecrire': return `L’écriture de la sortie n’est pas encore au brouillon : ${e.lignes.length} ligne(s) au journal des opérations diverses, datée(s) du jour de la sortie.`
+    case 'a_reecrire': return 'L’écriture de la sortie au brouillon ne correspond plus au bien ou à la sortie, qui ont changé depuis : réécrivez-la.'
+    case 'a_retirer': return 'La sortie précède l’ouverture du dossier, ou son bien n’attend plus d’écriture : celle du brouillon est à retirer.'
+    case 'a_jour': return 'L’écriture de la sortie est au brouillon, à jour.'
+    case 'rien_a_ecrire': return 'La sortie précède l’ouverture du dossier : elle est dans les à-nouveaux, rien ne s’écrit.'
+    case 'validee': return 'L’écriture de la sortie est validée avec son exercice : elle ne se remplace plus.'
+    case 'refusee': return e.refus
+  }
+}
+
+/** La confirmation du geste, qui nomme ce qui part. */
+export function confirmationDeLaSortieEcrite(libelleDuBien: string, e: EtatDeLaSortieEcrite): string {
+  const lignes = ecrituresAEnvoyer(e)
+  if (lignes === null) return ''
+  if (lignes.length === 0) return `Retirer du brouillon l’écriture de la sortie de « ${libelleDuBien} » ?`
+  const detail = lignes.map((l) => `${l.compte} ${l.sens === 'debit' ? 'débit' : 'crédit'} ${l.montant.toFixed(2).replace('.', ',')} €`).join(' ; ')
+  return `${e.etat === 'a_reecrire' ? 'Remplacer au brouillon l’écriture' : 'Écrire au brouillon l’écriture'} de la sortie de « ${libelleDuBien} » ? ${detail}.`
+}

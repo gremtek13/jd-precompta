@@ -616,6 +616,11 @@ export interface EcritureBrouillon {
   // c'est la vérité des deux côtés de la migration : avant elle, `select('*')` ne rend pas la colonne ; après, nulle sur toute
   // autre écriture.
   ecriture_libre_id?: string | null
+  // LA SORTIE D'UNE IMMOBILISATION dont cette ligne est l'écriture (complément de dotation jusqu'à la veille, sortie de l'actif,
+  // prix ; conception 63, § 8 ; migration `ecritures_des_sorties`, préparée n° 30, `ECRITURES_DES_SORTIES_PREVUES` baissé) : écrite
+  // par `ecrire_sortie_d_immobilisation` seule, sans autre source. FACULTATIVE, comme `ecriture_libre_id` : avant la migration,
+  // `select('*')` ne rend pas la colonne ; après, nulle sur toute autre écriture.
+  sortie_id?: string | null
   // LES QUATRE CHAMPS DU FEC D'UN BNC EN TRÉSORERIE, FIGÉS À LA VALIDATION (ligne 26.6, étape e ; lot FEC22b ; migration
   // `champs_bnc_du_fec`, en base et dans l'export depuis le 02/11/2026 — voir lib/champsBncFiges.ts) : la date et le mode
   // du règlement, la nature de l'opération (une par écriture), le poste de la 2035 d'une ligne de charge ou de produit
