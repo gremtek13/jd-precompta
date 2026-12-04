@@ -14,6 +14,7 @@ import { exemplaireDUneFactureSource, recettesFactureesParMois, type VentesFactu
 import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import { depensesCompteesSous, recettesComptees } from './ecrituresLibresDeLa2035'
 import { estUnPosteGeneriqueDeBK } from './cases2035'
+import { partageDansLesMoteurs, type PartsPersonnelles } from './partsPersonnellesDesMoteurs'
 
 // Calculs partagés entre l'Estimation cabinet (EstimationTab, un dossier à la fois) et la Simulation
 // côté client (ClientSimulation, lecture seule) — mêmes chiffres, un seul endroit à faire évoluer si
@@ -330,6 +331,10 @@ export function chargesParPostePourAnnee(
   // (`sans_bascule`).
   plan: Pick<PlanComptable, 'services_bancaires'>,
   ecrituresDesVentes: EcrituresDesVentesDeLa2035,
+  // La part personnelle des pièces (conception 64, § 8, point 2) : la charge déductible seule, comme la 2035. Sans valeur par
+  // défaut : une absence se DIT (`PARTS_PERSONNELLES_ABSENTES`). Une pièce dont la part ne se partage pas ne compte pas : la
+  // 2035 de Clôture la dit (`partsNonPartagees`), le repère d'un poste n'a pas de liste à lui.
+  partsPersonnelles: PartsPersonnelles,
 ): Map<string, number> {
   const totaux = new Map<string, number>()
   for (const p of piecesValidees) {
@@ -339,7 +344,10 @@ export function chargesParPostePourAnnee(
     if (part === 0) continue
     const poste = categories.find((c) => c.id === p.categorie_id)?.poste_2035
     if (!poste) continue
-    totaux.set(poste, (totaux.get(poste) ?? 0) + (montantRetenu(p, assujettiTva) ?? 0) * part)
+    const partage = partageDansLesMoteurs(p, partsPersonnelles, assujettiTva)
+    if (partage.etat === 'refusee') continue
+    const montant = partage.etat === 'partagee' ? partage.chargeCentimes / 100 : montantRetenu(p, assujettiTva) ?? 0
+    totaux.set(poste, (totaux.get(poste) ?? 0) + montant * part)
   }
   for (const part of partsDuReleve) {
     if (part.nature !== 'depense' || anneeDe(part.ligne.date) !== annee || !part.poste) continue

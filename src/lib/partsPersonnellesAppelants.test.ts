@@ -1,0 +1,95 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import ts from 'typescript'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { PART_NON_DEDUCTIBLE_PREVUE } from './partNonDeductible'
+
+// AUCUN APPELANT DE L'APPLICATION NE TAIT LA PART PERSONNELLE DES PIÈCES (conception 64, § 8, point 2). La 2035, la situation
+// intermédiaire, les repères de l'estimation et la CA3 la reçoivent sans défaut : `PARTS_PERSONNELLES_ABSENTES` le drapeau baissé,
+// sinon `partsPersonnellesPourLesMoteurs`. La 2035 garde une seconde forme, sans les parts (la 2035 d'hier), pour les tests d'un
+// autre lot : ce scanner exige que l'APPLICATION n'appelle que la première. Il part de TOUTES les sources de l'application (hors des
+// tests et de leurs fabriques) ; une forme sans les parts, ou les parts absentes en dur, calculerait le drapeau levé une 2035 qui
+// déduit une dépense personnelle. Une exception porte sa raison et son nombre, et le drapeau ne se lève pas tant qu'il en reste une.
+const RACINE = join(__dirname, '..')
+
+// La revue analytique (lib/revueAnalytiqueEcran.ts) compare des 2035 d'exercices entiers ; ses pièces lui viennent d'une lecture
+// que ce lot n'a pas reprise. À brancher avant la levée du drapeau (le dernier test).
+const EXCEPTIONS: Record<string, number> = { 'lib/revueAnalytiqueEcran.ts': 1 }
+// La position de la part dans chaque moteur, et le nombre d'arguments de la forme qui la porte.
+const MOTEURS: Record<string, { position: number; arguments: number }> = {
+  calculerDeclaration2035: { position: 15, arguments: 17 },
+  calculerSituationIntermediaire: { position: 15, arguments: 16 },
+  chargesParPostePourAnnee: { position: 10, arguments: 11 },
+}
+const ABSENTES = /^(PARTS_PERSONNELLES_ABSENTES|\{\s*etat:\s*'absentes'\s*\})$/
+
+function sources(dossier: string): string[] {
+  return readdirSync(dossier).flatMap((nom) => {
+    const chemin = join(dossier, nom)
+    if (statSync(chemin).isDirectory()) return nom === 'test' ? [] : sources(chemin)
+    return /\.tsx?$/.test(nom) && !/\.test\.tsx?$/.test(nom) ? [chemin] : []
+  })
+}
+
+interface Appel { fichier: string; ligne: number; moteur: string; parts: string | null }
+
+function appels(): Appel[] {
+  const trouves: Appel[] = []
+  for (const chemin of sources(RACINE)) {
+    const texte = readFileSync(chemin, 'utf8')
+    if (!/calculerDeclaration2035|calculerSituationIntermediaire|chargesParPostePourAnnee|pieceIdsImmobilisees/.test(texte)) continue
+    const f = ts.createSourceFile(chemin, texte, ts.ScriptTarget.Latest, true, chemin.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+    const ajouter = (noeud: ts.Node, moteur: string, parts: string | null) => trouves.push({
+      fichier: relative(RACINE, chemin), ligne: f.getLineAndCharacterOfPosition(noeud.getStart()).line + 1, moteur, parts,
+    })
+    const visiter = (noeud: ts.Node) => {
+      if (ts.isCallExpression(noeud) && ts.isIdentifier(noeud.expression) && Object.hasOwn(MOTEURS, noeud.expression.text)) {
+        const m = MOTEURS[noeud.expression.text]
+        // Une autre forme (la 2035 d'hier, un appel tronqué) est une faute : `parts` nul.
+        ajouter(noeud, noeud.expression.text, noeud.arguments.length === m.arguments ? noeud.arguments[m.position].getText(f) : null)
+      }
+      // Les données de la CA3 (`DonneesTva`) : un littéral qui porte les pièces immobilisées, le relevé et la caisse.
+      if (ts.isObjectLiteralExpression(noeud)) {
+        const proprietes = new Map(noeud.properties.flatMap((p) => (p.name && ts.isIdentifier(p.name) ? [[p.name.text, p] as const] : [])))
+        if (['pieceIdsImmobilisees', 'releve', 'caisse'].every((k) => proprietes.has(k))) {
+          const parts = proprietes.get('partsPersonnelles')
+          ajouter(noeud, 'DonneesTva', parts === undefined ? null
+            : ts.isShorthandPropertyAssignment(parts) ? parts.name.text
+              : ts.isPropertyAssignment(parts) ? parts.initializer.getText(f) : null)
+        }
+      }
+      ts.forEachChild(noeud, visiter)
+    }
+    visiter(f)
+  }
+  return trouves
+}
+
+describe('la part personnelle passée par chaque appelant des moteurs (conception 64, § 8, point 2)', () => {
+  let tous: Appel[]
+  beforeAll(() => { tous = appels() }, 120_000)
+
+  it('le scanner voit les appels de Clôture, de la revue, de Financement, de l’Estimation et de l’onglet TVA', () => {
+    // Le plancher : sans lui, « zéro faute » serait « aveugle ».
+    expect(tous.length).toBeGreaterThanOrEqual(9)
+    expect(tous.filter((a) => a.fichier === 'pages/dossier/useClotureDuDossier.ts').map((a) => [a.moteur, a.parts]))
+      .toEqual([['calculerDeclaration2035', 'partsPersonnelles'], ['calculerDeclaration2035', 'partsPersonnelles']])
+    for (const fichier of ['pages/dossier/FinancementTab.tsx', 'pages/dossier/EstimationTab.tsx', 'pages/dossier/TvaTab.tsx']) {
+      expect([fichier, tous.some((a) => a.fichier === fichier)]).toEqual([fichier, true])
+    }
+  })
+
+  it('chaque appel prend la forme qui porte la part : jamais la 2035 d’hier dans l’application', () => {
+    expect(tous.filter((a) => a.parts === null).map((a) => `${a.fichier}:${a.ligne} ${a.moteur}`)).toEqual([])
+  })
+
+  it('aucun appel ne passe les parts absentes en dur, hors des exceptions comptées', () => {
+    const enDur = new Map<string, number>()
+    for (const a of tous.filter((x) => x.parts !== null && ABSENTES.test(x.parts))) enDur.set(a.fichier, (enDur.get(a.fichier) ?? 0) + 1)
+    expect(Object.fromEntries(enDur)).toEqual(EXCEPTIONS)
+  })
+
+  it('le drapeau ne se lève pas tant qu’une exception demeure', () => {
+    expect(PART_NON_DEDUCTIBLE_PREVUE && Object.keys(EXCEPTIONS).length > 0).toBe(false)
+  })
+})

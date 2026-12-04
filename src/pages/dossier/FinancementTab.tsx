@@ -48,6 +48,7 @@ import FraisSansPosteNonComptes from '../../components/FraisSansPosteNonComptes'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 import { VERSION_DES_REPERES_PREVUE, enregistrerPrevisionnel } from '../../lib/versionDesReperes'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
+import { partsPersonnellesPourLesMoteurs, type PartsPersonnelles } from '../../lib/partsPersonnellesDesMoteurs'
 
 // `ligne_bancaire_id` : le mouvement du relevé dont l'écriture est la contrepartie — de quoi reconnaître
 // celles d'un DÉBLOCAGE d'emprunt, que le solde compte et la moyenne des encaissements non.
@@ -286,6 +287,8 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
   // baissé, l'absence, sans requête ; levées et pas encore revenues ou illisibles, aucun des trois états ne se calcule.
   const { lu: lectureDesLibres } = useEcrituresLibres(dossierId)
   const ecrituresLibres = ecrituresLibresPourLesMoteurs(lectureDesLibres, dossierId)
+  // La part personnelle des pièces (conception 64) : nulle tant que la colonne n'est pas lue, le drapeau levé — rien ne se calcule.
+  const partsPersonnelles = partsPersonnellesPourLesMoteurs(piecesValidees)
   const libresIncompletes = motifDesEcrituresLibres(lectureDesLibres)
   // Pas encore revenues : la situation, les ratios et le prévisionnel attendent, et le disent (`aria-busy`).
   const ventesEnAttente = loading || lectureVentesDuDossier === null || pourLaSituation?.etat === 'en_attente'
@@ -591,9 +594,10 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
         <EcheancierModal emprunt={echeancierDe} rapprochements={rapprochementsDe(echeancierDe)} onClose={() => setEcheancierDe(null)} />
       )}
 
-      {situationOuverte && ventesFacturees && ecrituresDesVentes && recettesDeCaisse && ecrituresLibres && (
+      {situationOuverte && ventesFacturees && ecrituresDesVentes && recettesDeCaisse && ecrituresLibres && partsPersonnelles && (
         <SituationIntermediaireModal
           ecrituresLibres={ecrituresLibres}
+          partsPersonnelles={partsPersonnelles}
           dossierId={dossierId}
           ventesFacturees={ventesFacturees}
           recettesDeCaisse={recettesDeCaisse}
@@ -633,9 +637,10 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
         />
       )}
 
-      {dettesOuvertes && ventesFacturees && ecrituresDesVentes && recettesDeCaisse && ecrituresLibres && (
+      {dettesOuvertes && ventesFacturees && ecrituresDesVentes && recettesDeCaisse && ecrituresLibres && partsPersonnelles && (
         <DettesRatiosModal
           ecrituresLibres={ecrituresLibres}
+          partsPersonnelles={partsPersonnelles}
           ventesFacturees={ventesFacturees}
           recettesDeCaisse={recettesDeCaisse}
           plan={plan}
@@ -680,6 +685,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
           // collection qui a manqué. La caisse lue en partie aussi (étape C3a).
           lectureIncomplete={lectureIncomplete ?? ventesIncompletes ?? caisseIncomplete ?? libresIncompletes}
           ecrituresLibres={ecrituresLibres}
+          partsPersonnelles={partsPersonnelles}
           onClose={() => setPrevisionnelOuvert(false)}
           onSaved={load}
           onChangeDepuis={(avis) => { setAvisDuPrevisionnel(avis); setPrevisionnelOuvert(false); load() }}
@@ -689,8 +695,9 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
   )
 }
 
-function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paiements, partsReleve, categories, immobilisations, cotisationsDatees, cotisationsAPayer, emprunts, lignesDuRythme, deblocagesEcartes, mouvementsDeBilanEcartes, remboursementsTvaEcartes, capitalRestantTotal, mensualiteTotale, ventesFacturees, recettesDeCaisse, plan, ecrituresDesVentes, ecrituresLibres, onClose }: {
+function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paiements, partsReleve, categories, immobilisations, cotisationsDatees, cotisationsAPayer, emprunts, lignesDuRythme, deblocagesEcartes, mouvementsDeBilanEcartes, remboursementsTvaEcartes, capitalRestantTotal, mensualiteTotale, ventesFacturees, recettesDeCaisse, plan, ecrituresDesVentes, ecrituresLibres, partsPersonnelles, onClose }: {
   ecrituresLibres: EcrituresLibresDesExports
+  partsPersonnelles: PartsPersonnelles
   assujettiTva: boolean; modeComptable: ModeComptable; piecesValidees: Piece[]; paiements: PaiementsDesPieces; partsReleve: PartDuReleve[]
   ventesFacturees: VentesFacturees; recettesDeCaisse: RecettesDeCaisse; plan: PlanComptable; ecrituresDesVentes: EcrituresDesVentesDeLa2035
   // Les échéances datées au paiement pour la CAF ; celles que rien ne paie encore pour l'échéancier.
@@ -710,7 +717,7 @@ function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paieme
   // la CAF, et l'étiquette qui l'annonce juste en dessous (voir moisEcoulesDeLAnnee).
   const moisEcoules = moisEcoulesDeLAnnee(aujourdHui)
 
-  const situationAnnee = calculerSituationIntermediaire(piecesValidees, categories, immobilisations, cotisationsDatees, debutAnnee, aujourdHui, assujettiTva, paiements, modeComptable, partsReleve, ventesFacturees, plan, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres)
+  const situationAnnee = calculerSituationIntermediaire(piecesValidees, categories, immobilisations, cotisationsDatees, debutAnnee, aujourdHui, assujettiTva, paiements, modeComptable, partsReleve, ventesFacturees, plan, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles)
   // Moyenne sur 6 mois glissants, juste pour disposer d'un rythme d'encaissements de référence — les
   // réglages fins (nombre de mois, projection détaillée) restent dans la modale Plan de trésorerie. Sans raccord : seule
   // la moyenne sert ici.
@@ -943,8 +950,9 @@ function PlanTresorerieModal({ dossierId, lectureDuPlan, lignesBanque, lignesDuR
   )
 }
 
-function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, piecesValidees, paiements, partsReleve, categories, immobilisations, cotisations, lignesBanque, ouverture, ventesFacturees, recettesDeCaisse, plan, ecrituresDesVentes, ecrituresLibres, onClose }: {
+function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, piecesValidees, paiements, partsReleve, categories, immobilisations, cotisations, lignesBanque, ouverture, ventesFacturees, recettesDeCaisse, plan, ecrituresDesVentes, ecrituresLibres, partsPersonnelles, onClose }: {
   ecrituresLibres: EcrituresLibresDesExports
+  partsPersonnelles: PartsPersonnelles
   dossierId: string; assujettiTva: boolean; modeComptable: ModeComptable; piecesValidees: Piece[]; paiements: PaiementsDesPieces; partsReleve: PartDuReleve[]
   ventesFacturees: VentesFacturees; recettesDeCaisse: RecettesDeCaisse; plan: PlanComptable; ecrituresDesVentes: EcrituresDesVentesDeLa2035
   categories: Categorie[]; immobilisations: Immobilisation[]; cotisations: readonly CotisationComptee[]
@@ -959,7 +967,7 @@ function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, p
   const [dateFin, setDateFin] = useState(aujourdHuiSql())
   const periodeDebut = `${anneeDe(dateFin)}-01-01`
 
-  const situation = calculerSituationIntermediaire(piecesValidees, categories, immobilisations, cotisations, periodeDebut, dateFin, assujettiTva, paiements, modeComptable, partsReleve, ventesFacturees, plan, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres)
+  const situation = calculerSituationIntermediaire(piecesValidees, categories, immobilisations, cotisations, periodeDebut, dateFin, assujettiTva, paiements, modeComptable, partsReleve, ventesFacturees, plan, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles)
   const tresorerieADate = soldeBanqueADate(lignesBanque, ouverture, dateFin)
   // « 0,00 € » est juste quand rien n'est comptabilisé, et c'est ce qui le rend dangereux.
   const reserveSolde = reserveSurSolde(lignesBanque, ouverture, dateFin)
@@ -1024,7 +1032,7 @@ function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, p
         {SITUATIONS_PUBLIEES_EXPORTEES && (
           <SituationsPubliees
             dossierId={dossierId} arreteeAu={dateFin} assujettiTva={assujettiTva}
-            calculer={(debut, fin) => calculerSituationIntermediaire(piecesValidees, categories, immobilisations, cotisations, debut, fin, assujettiTva, paiements, modeComptable, partsReleve, ventesFacturees, plan, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres)}
+            calculer={(debut, fin) => calculerSituationIntermediaire(piecesValidees, categories, immobilisations, cotisations, debut, fin, assujettiTva, paiements, modeComptable, partsReleve, ventesFacturees, plan, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles)}
           />
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
@@ -1074,9 +1082,10 @@ function VentesFactureesDeLaSituation({ situation }: { situation: SituationInter
   )
 }
 
-function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionnel, piecesValidees, paiements, partsReleve, categories, immobilisations, cotisations, ventesFacturees, recettesDeCaisse, plan, ecrituresDesVentes, lectureIncomplete, ecrituresLibres, onClose, onSaved, onChangeDepuis }: {
+function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionnel, piecesValidees, paiements, partsReleve, categories, immobilisations, cotisations, ventesFacturees, recettesDeCaisse, plan, ecrituresDesVentes, lectureIncomplete, ecrituresLibres, partsPersonnelles, onClose, onSaved, onChangeDepuis }: {
   // Nulles quand elles ne sont pas lues en entier (EL5) : le préremplissage est suspendu, comme sans la caisse.
   ecrituresLibres: EcrituresLibresDesExports | null
+  partsPersonnelles: PartsPersonnelles | null
   dossierId: string; assujettiTva: boolean; modeComptable: ModeComptable; previsionnel: PrevisionnelBancaire | null
   piecesValidees: Piece[]; paiements: PaiementsDesPieces; partsReleve: PartDuReleve[]
   categories: Categorie[]; immobilisations: Immobilisation[]; cotisations: readonly CotisationComptee[]
@@ -1123,8 +1132,8 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
   // Calculée à chaque rendu, sur l'année de référence affichée : ce que le préremplissage laisserait de côté (les frais d'un
   // mouvement d'encaissements sans poste) se dit AVANT le clic, comme les ventes écartées. Le calcul est celui du clic.
   const situationDeReference = lectureIncomplete || ventesFacturees === null || ecrituresDesVentes === null || recettesDeCaisse === null
-    || ecrituresLibres === null ? null
-    : calculerSituationIntermediaire(piecesValidees, categories, immobilisations, cotisations, `${anneeReference}-01-01`, `${anneeReference}-12-31`, assujettiTva, paiements, modeComptable, partsReleve, ventesFacturees, plan, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres)
+    || ecrituresLibres === null || partsPersonnelles === null ? null
+    : calculerSituationIntermediaire(piecesValidees, categories, immobilisations, cotisations, `${anneeReference}-01-01`, `${anneeReference}-12-31`, assujettiTva, paiements, modeComptable, partsReleve, ventesFacturees, plan, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles)
   function precharger() {
     if (situationDeReference === null) return
     const situation = situationDeReference

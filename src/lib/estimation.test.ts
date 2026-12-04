@@ -16,6 +16,7 @@ import type { MouvementDesEcritures, SourcesDesEcrituresDeVente } from './ecritu
 import { D_BASCULE, composition, sourcesDuDossierBascule } from '../test/dossierBascule'
 import { CAISSE_ABSENTE } from './recettesDeCaisse'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // Un dossier qui n'a pas basculé : aucun frais d'un mouvement d'encaissements (étape VF8g).
 const SANS_BASCULE: EcrituresDesVentesDeLa2035 = { etat: 'sans_bascule' }
@@ -75,8 +76,8 @@ describe('les repères comptent une pièce à la date de son paiement', () => {
     const cat = [categorie({ id: 'c-loyer', poste_2035: 'Loyer' })]
     const loyer = [piece({ id: 'a', type_piece: 'achat', categorie_id: 'c-loyer', date_piece: '2025-12-30', montant_ttc: 800 })]
     const payee = [paiement('a', '2026-01-02', -800)]
-    expect(chargesParPostePourAnnee(loyer, cat, new Set(), 2025, true, paiementsDesPieces(payee, [], [], []), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE).get('Loyer')).toBeUndefined()
-    expect(chargesParPostePourAnnee(loyer, cat, new Set(), 2026, true, paiementsDesPieces(payee, [], [], []), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE).get('Loyer')).toBe(800)
+    expect(chargesParPostePourAnnee(loyer, cat, new Set(), 2025, true, paiementsDesPieces(payee, [], [], []), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES).get('Loyer')).toBeUndefined()
+    expect(chargesParPostePourAnnee(loyer, cat, new Set(), 2026, true, paiementsDesPieces(payee, [], [], []), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES).get('Loyer')).toBe(800)
   })
 })
 
@@ -132,7 +133,7 @@ describe('les repères comptent les mouvements du relevé affectés sans justifi
       mouvement('orphelin', 'c-sans-poste', '2026-03-12', -30),
       mouvement('an-dernier', 'c-frais', '2025-12-31', -8.5),
     )
-    const postes = chargesParPostePourAnnee([], categories, new Set(), 2026, false, new Map(), 'tresorerie', mouvements, PLAN_PAR_DEFAUT, SANS_BASCULE)
+    const postes = chargesParPostePourAnnee([], categories, new Set(), 2026, false, new Map(), 'tresorerie', mouvements, PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES)
     expect([...postes]).toEqual([['Frais financiers', 17]])
   })
 
@@ -148,7 +149,7 @@ describe('les repères comptent les mouvements du relevé affectés sans justifi
       emprunt_id: 'emp1', emprunt_echeance: null, emprunt_interets: 0, emprunt_assurance: 0,
     }
     const parts = releve(echeance, deblocage, mouvement('frais', 'c-frais', '2026-03-12', -8.5))
-    expect([...chargesParPostePourAnnee([], categories, new Set(), 2026, false, new Map(), 'tresorerie', parts, PLAN_PAR_DEFAUT, SANS_BASCULE)])
+    expect([...chargesParPostePourAnnee([], categories, new Set(), 2026, false, new Map(), 'tresorerie', parts, PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES)])
       .toEqual([['Frais financiers', 44.5], ["Primes d'assurance", 21.03]])
     expect(totauxPourAnnee([], [], 2026, false, new Map(), 'tresorerie', parts, recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).ca).toBe(0)
   })
@@ -172,8 +173,8 @@ describe('en engagement, les repères comptent une pièce à la date de sa FACTU
     const cat = [categorie({ id: 'c-loyer', poste_2035: 'Loyer' })]
     const loyer = [piece({ id: 'a', type_piece: 'achat', categorie_id: 'c-loyer', date_piece: '2025-12-30', montant_ttc: 800 })]
     const payee = [paiement('a', '2026-01-02', -800)]
-    expect(chargesParPostePourAnnee(loyer, cat, new Set(), 2025, true, paiementsDesPieces(payee, [], [], []), 'engagement', [], PLAN_PAR_DEFAUT, SANS_BASCULE).get('Loyer')).toBe(800)
-    expect(chargesParPostePourAnnee(loyer, cat, new Set(), 2026, true, paiementsDesPieces(payee, [], [], []), 'engagement', [], PLAN_PAR_DEFAUT, SANS_BASCULE).get('Loyer')).toBeUndefined()
+    expect(chargesParPostePourAnnee(loyer, cat, new Set(), 2025, true, paiementsDesPieces(payee, [], [], []), 'engagement', [], PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES).get('Loyer')).toBe(800)
+    expect(chargesParPostePourAnnee(loyer, cat, new Set(), 2026, true, paiementsDesPieces(payee, [], [], []), 'engagement', [], PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES).get('Loyer')).toBeUndefined()
   })
 })
 
@@ -348,12 +349,12 @@ describe('chargesParPostePourAnnee', () => {
 
   it('retient la TVA comprise pour un dossier exonéré, le hors taxes pour un assujetti', () => {
     const pieces = [achat({ montant_tva: 20 })]
-    expect(chargesParPostePourAnnee(pieces, CATEGORIES, new Set(), 2025, false, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE).get('Loyer')).toBe(120)
-    expect(chargesParPostePourAnnee(pieces, CATEGORIES, new Set(), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE).get('Loyer')).toBe(100)
+    expect(chargesParPostePourAnnee(pieces, CATEGORIES, new Set(), 2025, false, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES).get('Loyer')).toBe(120)
+    expect(chargesParPostePourAnnee(pieces, CATEGORIES, new Set(), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES).get('Loyer')).toBe(100)
   })
 
   it('rend des montants POSITIFS, comme la saisie manuelle', () => {
-    const totaux = chargesParPostePourAnnee([achat({})], CATEGORIES, new Set(), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE)
+    const totaux = chargesParPostePourAnnee([achat({})], CATEGORIES, new Set(), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES)
     expect(totaux.get('Loyer')).toBe(100)
   })
 
@@ -361,7 +362,7 @@ describe('chargesParPostePourAnnee', () => {
     // Même règle que `declaration2035` : on additionne le montant tel quel. Une valeur absolue
     // ferait d'un remboursement une charge de plus.
     const totaux = chargesParPostePourAnnee(
-      [achat({ id: 'a' }), achat({ id: 'b', montant_ht: -30 })], CATEGORIES, new Set(), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE)
+      [achat({ id: 'a' }), achat({ id: 'b', montant_ht: -30 })], CATEGORIES, new Set(), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES)
     expect(totaux.get('Loyer')).toBe(70)
   })
 
@@ -372,7 +373,7 @@ describe('chargesParPostePourAnnee', () => {
     // `references_annuelles`.
     const totaux = chargesParPostePourAnnee(
       [achat({ id: 'v', type_piece: 'vente', categorie_id: 'c-hono', montant_ht: 4500 })],
-      CATEGORIES, new Set(), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE)
+      CATEGORIES, new Set(), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES)
     expect(totaux.has('Honoraires')).toBe(false)
     expect(totaux.size).toBe(0)
   })
@@ -380,20 +381,20 @@ describe('chargesParPostePourAnnee', () => {
   it('écarte une pièce immobilisée', () => {
     // Sinon une dépense capitalisée serait comptée une fois en charge courante ET une fois en
     // amortissement.
-    const totaux = chargesParPostePourAnnee([achat({ id: 'i' })], CATEGORIES, new Set(['i']), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE)
+    const totaux = chargesParPostePourAnnee([achat({ id: 'i' })], CATEGORIES, new Set(['i']), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES)
     expect(totaux.size).toBe(0)
   })
 
   it('écarte une pièce d’un autre exercice, et une sans poste', () => {
     const totaux = chargesParPostePourAnnee(
       [achat({ id: 'a', date_piece: '2024-12-31' }), achat({ id: 'b', categorie_id: 'c-sans' })],
-      CATEGORIES, new Set(), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE)
+      CATEGORIES, new Set(), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES)
     expect(totaux.size).toBe(0)
   })
 
   it('retombe sur le TTC quand le HT n’est pas lu, comme le moteur de la 2035', () => {
     const totaux = chargesParPostePourAnnee(
-      [achat({ montant_ht: null, montant_ttc: 120 })], CATEGORIES, new Set(), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE)
+      [achat({ montant_ht: null, montant_ttc: 120 })], CATEGORIES, new Set(), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES)
     expect(totaux.get('Loyer')).toBe(120)
   })
 
@@ -407,7 +408,7 @@ describe('chargesParPostePourAnnee', () => {
         achat({ id: 'b', montant_ht: 250, date_piece: '2025-07-04' }),
         achat({ id: 'c', categorie_id: 'c-hono', montant_ht: 80 }),
       ],
-      CATEGORIES, new Set(), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE)
+      CATEGORIES, new Set(), 2025, true, new Map(), 'tresorerie', [], PLAN_PAR_DEFAUT, SANS_BASCULE, PARTS_PERSONNELLES_ABSENTES)
     expect([...totaux].sort()).toEqual([['Honoraires', 80], ['Loyer', 350]])
   })
 })
@@ -541,7 +542,7 @@ describe('chargesParPostePourAnnee — les frais d’un mouvement d’encaisseme
     categories?: Categorie[]; pieces?: Piece[]; plan?: PlanComptable; ecritures?: EcrituresDesVentesDeLa2035
   } = {}) => [...chargesParPostePourAnnee(
     o.pieces ?? [], o.categories ?? [COMMUNE], new Set(), annee, true, new Map(), 'tresorerie', [], o.plan ?? PLAN_PAR_DEFAUT,
-    o.ecritures ?? ecritures(),
+    o.ecritures ?? ecritures(), PARTS_PERSONNELLES_ABSENTES,
   )]
   const achat = (o: Partial<Piece>) => piece({ dossier_id: D_BASCULE, type_piece: 'achat', ...o })
 

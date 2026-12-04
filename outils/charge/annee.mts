@@ -62,6 +62,7 @@ import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { virementsInternes, virementsInternesHorsDesLots } from '../../src/lib/virementsInternes'
 import { ANNEE, BANQUES, CATEGORIES, D, genererAnnee, LECTURE_DES_COMPTES, MODELE, PLAN } from '../../src/test/anneeDeCharge'
 import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
+import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
 
 // ── La mesure ────────────────────────────────────────────────────────────────────────────────────────────────────────
 function mediane<R>(passes: number, f: () => R): { ms: number; rendu: R } {
@@ -120,7 +121,7 @@ function mesurer(k: number): Map<string, number | string> {
     if (assujetti) {
       t('CA3 (année, assujetti)', () => calculerCa3({
         pieces: a.pieces, paiements, pieceIdsImmobilisees: new Set(a.immobilisations.map((i) => i.piece_id ?? '')), releve: parts,
-        ventesFacturees: ventes, caisse: recettesDeCaisse,
+        ventesFacturees: ventes, caisse: recettesDeCaisse, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES,
       }, { debut: `${ANNEE}-01-01`, fin: `${ANNEE}-12-31` }, false, 0, 0), (r) => `${r.retenues.length} pièces retenues, ${r.ecartees.length} écartées`)
       continue
     }
@@ -198,7 +199,7 @@ function mesurer(k: number): Map<string, number | string> {
     }
     t('concordance 2035 ↔ écritures', () => concordance2035(declaration, brouillon, contexteConcordance, null))
     const concordance = concordance2035(declaration, brouillon, contexteConcordance, null)
-    t('situation intermédiaire', () => calculerSituationIntermediaire(a.pieces, CATEGORIES, a.immobilisations, comptees, `${ANNEE}-01-01`, `${ANNEE}-10-31`, assujetti, paiements, MODELE.mode, parts, ventes, PLAN, pourLa2035.ecritures, recettesDeCaisse, a.libres))
+    t('situation intermédiaire', () => calculerSituationIntermediaire(a.pieces, CATEGORIES, a.immobilisations, comptees, `${ANNEE}-01-01`, `${ANNEE}-10-31`, assujetti, paiements, MODELE.mode, parts, ventes, PLAN, pourLa2035.ecritures, recettesDeCaisse, a.libres, PARTS_PERSONNELLES_ABSENTES))
     t('ventes facturées', () => ventesFacturees(sourcesVentes), (r) => `${r.parts.length} parts, ${r.ecartees.length} écartées`)
     const etatsDesVentes = () => etatsDesVentesFacturees({ sources: sourcesEcritures, brouillon, mode: MODELE.mode, plan: PLAN, banques: BANQUES, anneesValidees: [], ventesParLesFactures: true })
     t('états des ventes facturées (onglet Écritures)', etatsDesVentes)

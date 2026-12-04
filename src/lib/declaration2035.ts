@@ -25,6 +25,7 @@ import type { Categorie, CotisationDeclaree, DeclarationTva, Immobilisation, Pie
 import {
   exemplaireDUneFactureSource, type ExcedentVenteFacturee, type PartVenteFacturee, type VenteEcartee, type VentesFacturees,
 } from './ventesFacturees'
+import { PARTS_PERSONNELLES_ABSENTES, partageDansLesMoteurs, type PartNonPartagee, type PartPersonnelleHorsDeLa2035, type PartsPersonnelles } from './partsPersonnellesDesMoteurs'
 
 // Moteur de la déclaration 2035 (bénéfices non commerciaux, régime de la déclaration contrôlée).
 //
@@ -183,6 +184,13 @@ export interface ExclusionsDeclaration {
   // PRÉSENT SEULEMENT QUAND LA 2035 A LU LES ÉCRITURES LIBRES (`lues`), vide compris ; ABSENT quand elles le sont (le drapeau
   // baissé) : les exclusions sont alors, au caractère près, celles d'hier.
   ecrituresLibresHorsDeLa2035?: LigneDeResultatLibre[]
+  // LA PART PERSONNELLE DES PIÈCES (conception 64, § 8, point 2 ; lib/partsPersonnellesDesMoteurs.ts) : ce que l'écriture d'une
+  // pièce partagée, composée comme hier, porte en plus de ce que la 2035 compte dans l'exercice (`partsPersonnellesHorsDeLa2035`,
+  // que la concordance déclare tant que les écritures ne portent pas la part au compte de l'exploitant), et les pièces dont la
+  // part ne se partage pas (`partsNonPartagees` : ni comptées ni devinées — un trou, dit, comme une pièce sans montant).
+  // PRÉSENTES SEULEMENT QUAND LES PARTS ONT ÉTÉ LUES, vides comprises ; ABSENTES le drapeau baissé : les exclusions d'hier.
+  partsPersonnellesHorsDeLa2035?: PartPersonnelleHorsDeLa2035[]
+  partsNonPartagees?: PartNonPartagee[]
 }
 
 // Une pièce comptée à sa DATE DE FACTURE faute de paiement rapproché — une supposition, que l'écran
@@ -402,6 +410,49 @@ export function partCsgNonDeductible(cotisations: readonly CotisationComptee[], 
   }
 }
 
+// LES DEUX FORMES DE L'APPEL (conception 64, § 8, point 2). La première passe la part personnelle des pièces : c'est celle de
+// l'application, et partsPersonnellesAppelants.test.ts exige que chaque appelant de l'application la prenne, sans les parts
+// absentes en dur hors des exceptions comptées. La seconde est la 2035 aux parts ABSENTES, celle d'hier au centime : elle ne
+// reste que pour les tests et les outils qui l'appelaient avant ce lot — dont deux fichiers qu'un autre lot tient
+// (cases2035.test.ts, sortieDImmobilisationVue.test.ts) — et s'éteindra quand leurs appels passeront `PARTS_PERSONNELLES_ABSENTES`.
+// Elle est la DERNIÈRE : `Parameters<typeof calculerDeclaration2035>` lit celle-là, comme hier.
+export function calculerDeclaration2035(
+  annee: number,
+  pieces: Piece[],
+  categories: Categorie[],
+  immobilisations: Immobilisation[],
+  cotisations: readonly CotisationComptee[],
+  vehicules: VehiculeDossier[],
+  assujettiTva: boolean,
+  paiements: PaiementsDesPieces,
+  partsDuReleve: readonly PartDuReleve[],
+  declarationsTva: readonly DeclarationTva[],
+  plan: PlanComptable,
+  ventesFacturees: VentesFacturees,
+  ecrituresDesVentes: EcrituresDesVentesDeLa2035,
+  recettesDeCaisse: RecettesDeCaisse,
+  ecrituresLibres: EcrituresLibresDesExports,
+  partsPersonnelles: PartsPersonnelles,
+  sorties: SortiesDuRegistre,
+): Declaration2035
+export function calculerDeclaration2035(
+  annee: number,
+  pieces: Piece[],
+  categories: Categorie[],
+  immobilisations: Immobilisation[],
+  cotisations: readonly CotisationComptee[],
+  vehicules: VehiculeDossier[],
+  assujettiTva: boolean,
+  paiements: PaiementsDesPieces,
+  partsDuReleve: readonly PartDuReleve[],
+  declarationsTva: readonly DeclarationTva[],
+  plan: PlanComptable,
+  ventesFacturees: VentesFacturees,
+  ecrituresDesVentes: EcrituresDesVentesDeLa2035,
+  recettesDeCaisse: RecettesDeCaisse,
+  ecrituresLibres: EcrituresLibresDesExports,
+  sorties: SortiesDuRegistre,
+): Declaration2035
 export function calculerDeclaration2035(
   annee: number,
   pieces: Piece[],
@@ -462,12 +513,22 @@ export function calculerDeclaration2035(
   // absence se DIT (`ECRITURES_LIBRES_ABSENTES`, l'état du drapeau baissé). Une lecture partielle ne se passe pas : l'appelant
   // n'appelle pas.
   ecrituresLibres: EcrituresLibresDesExports,
+  // La part personnelle des pièces (conception 64, § 8, point 2 ; lib/partsPersonnellesDesMoteurs.ts), LUE EN ENTIER, ou
+  // absente : la part déductible seule au poste de la pièce, répartie par date de paiement ; la part personnelle dans aucune
+  // case. Sans valeur par défaut : un appelant qui l'oublierait déduirait une dépense personnelle, plausible et signée ; une
+  // absence se DIT (`PARTS_PERSONNELLES_ABSENTES`, l'état du drapeau baissé, la 2035 d'hier). Avant `sorties`, que son
+  // scanner lit en dernier.
+  partsOuSorties: PartsPersonnelles | SortiesDuRegistre,
   // Les sorties du registre (conception 63, SORTIE3 ; lib/sortiesDImmobilisationsLecture.ts), LUES EN ENTIER, ou absentes : la
   // dotation de l'année de sortie s'arrête à la veille (SORTIE-Q1 (A)), aucune ne court après, et la plus ou moins-value de
   // l'exercice se compte (CB ou CK). Sans valeur par défaut : un appelant qui les oublierait amortirait encore un bien vendu, et
   // déclarerait sans sa plus-value ; une absence se DIT (`SORTIES_ABSENTES`, l'état du drapeau baissé, la 2035 d'hier).
-  sorties: SortiesDuRegistre,
+  sortiesApresLesParts?: SortiesDuRegistre,
 ): Declaration2035 {
+  // La forme se lit au nombre d'arguments, jamais au contenu : les parts absentes et les sorties absentes ont la même forme.
+  const partsPersonnelles: PartsPersonnelles = sortiesApresLesParts === undefined ? PARTS_PERSONNELLES_ABSENTES
+    : partsOuSorties as PartsPersonnelles
+  const sorties: SortiesDuRegistre = sortiesApresLesParts === undefined ? partsOuSorties as SortiesDuRegistre : sortiesApresLesParts
   const categorieById = (id: string | null) => categories.find((c) => c.id === id) ?? null
 
   // Une pièce déjà enregistrée comme immobilisation est représentée par sa dotation annuelle, pas
@@ -522,6 +583,11 @@ export function calculerDeclaration2035(
   }
   const enCentimes = (montant: number) => Math.round(montant * 100)
 
+  if (partsPersonnelles.etat === 'lues') {
+    exclusions.partsPersonnellesHorsDeLa2035 = []
+    exclusions.partsNonPartagees = []
+  }
+
   for (const piece of pieces) {
     if (piece.statut !== 'validee') continue
     if (pieceIdsImmobilisees.has(piece.id)) continue
@@ -568,9 +634,30 @@ export function calculerDeclaration2035(
     // (`centimesParDate`), la part sans date en moins — l'écriture la porte au dépôt, la 2035 nulle part.
     // Additionner `montant × part` laissait un centime d'écart avec le FEC sur une pièce payée sur deux
     // exercices.
-    const centimes = centimesParDateSelon(piece, montant, paiementsPiece, paiementsSeuls)
-      .filter((m) => anneeDe(m.date) === annee)
-      .reduce((s, m) => s + m.centimes - m.centimesSansDate, 0)
+    //
+    // LA PART PERSONNELLE (conception 64, § 8, point 2) : la charge déductible seule, partagée une fois sur la pièce entière puis
+    // répartie par date comme le montant d'hier — le cumul des exercices d'une pièce fait sa charge déductible au centime. Ce que
+    // l'écriture d'hier porte en plus se dit (`partsPersonnellesHorsDeLa2035`) ; une part qui ne se partage pas : la pièce ne
+    // compte pas, et se dit (`partsNonPartagees`). Les parts absentes, `montantCompte` EST `montant` : la 2035 d'hier.
+    const partage = partageDansLesMoteurs(piece, partsPersonnelles, assujettiTva)
+    if (partage.etat === 'refusee') {
+      exclusions.partsNonPartagees?.push({ piece, refus: partage.refus })
+      continue
+    }
+    const montantCompte = partage.etat === 'partagee' ? partage.chargeCentimes / 100 : montant
+    const centimesDeLExercice = (m: number) => centimesParDateSelon(piece, m, paiementsPiece, paiementsSeuls)
+      .filter((x) => anneeDe(x.date) === annee)
+      .reduce((s, x) => s + x.centimes - x.centimesSansDate, 0)
+    const centimes = centimesDeLExercice(montantCompte)
+    if (partage.etat === 'partagee') {
+      const hors = centimesDeLExercice(montant) - centimes
+      if (hors !== 0) {
+        exclusions.partsPersonnellesHorsDeLa2035?.push({
+          piece, poste: categorie.poste_2035, nature: piece.type_piece === 'vente' ? 'recette' : 'depense',
+          compte: categorie.compte_comptable, centimes: hors,
+        })
+      }
+    }
 
     // Un montant négatif (avoir, remboursement) ne change pas le poste, il le diminue. Le signe est
     // porté par `nature` au niveau du poste, donc on additionne le montant tel quel ici.
@@ -588,7 +675,7 @@ export function calculerDeclaration2035(
       .filter((r) => r.source === 'sans_paiement' && r.date !== null && anneeDe(r.date) === annee)
       .reduce((s, r) => s + r.part, 0)
     if (partSansPaiement > 0) {
-      sansPaiementConnu.push({ piece, montant: arrondi(montant * partSansPaiement), aucunPaiement: paiementsPiece.length === 0 })
+      sansPaiementConnu.push({ piece, montant: arrondi(montantCompte * partSansPaiement), aucunPaiement: paiementsPiece.length === 0 })
     }
   }
 

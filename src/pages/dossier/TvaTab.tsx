@@ -64,6 +64,7 @@ import BrouillonBanner from '../../components/BrouillonBanner'
 import StatutTvaCard, { FacturationElectroniqueCard, type ModificationStatutTva } from './StatutTvaCard'
 import EreportingCard from './EreportingCard'
 import { accorderLeGroupe, forme } from '../../lib/pluriel'
+import { partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
 
 // LA DÉCLARATION DE TVA (CA3), PRÉPARÉE CASE PAR CASE — ligne 28 de la feuille de route, étape 1.
 //
@@ -514,7 +515,9 @@ export default function TvaTab({
   // Sans les ventes facturées du dossier lues en entier, AUCUNE CA3 : une déclaration sans elles serait plausible, fausse et
   // déposée, et le moteur n'a pas de valeur par défaut à leur donner.
   // Ni sans sa caisse, lue en entier ou absente.
-  const donnees: DonneesTva | null = ventesFacturees === null || caisse === null ? null : {
+  // Ni sans la part personnelle des pièces (conception 64) : sans la colonne, le drapeau levé, une TVA personnelle se déduirait.
+  const partsPersonnelles = partsPersonnellesPourLesMoteurs(pieces)
+  const donnees: DonneesTva | null = ventesFacturees === null || caisse === null || partsPersonnelles === null ? null : {
     pieces,
     // Les paiements de pièces par la caisse (étape C9a) rendent la TVA d'une pièce exigible ou déductible à leur date, selon
     // le régime : aucun tant que la migration n'est pas en base ; nuls, la caisse ne l'est pas non plus, et aucune CA3.
@@ -523,7 +526,7 @@ export default function TvaTab({
     pieceIdsImmobilisees: luDuDossier?.pieceIdsImmobilisees ?? new Set(),
     releve: partsDuReleve(lignesBancaires, luDuDossier?.categories ?? [], luDuDossier?.ventilations ?? [], assujettiTva),
     ventesFacturees,
-    caisse,
+    caisse, partsPersonnelles,
   }
   // Une période antérieure à l'ouverture d'un dossier repris se saisit à la main : sa TVA est dans les à-nouveaux,
   // et le calcul n'a rien à en dire.

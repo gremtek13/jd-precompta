@@ -61,6 +61,7 @@ import { comptesDesRolesDuPlan, jugerLaCreation, saisieNeuve, type ExercicesVali
 import { ecritureDuVirementInterne, virementsInternes } from '../../src/lib/virementsInternes'
 import type { CompteDuReleve } from '../../src/lib/importParCompte'
 import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
+import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
 
 // ── Les arguments, la base ───────────────────────────────────────────────────────────────────────────────────────────
 const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
@@ -340,7 +341,7 @@ for (const periode of periodesDeLAnnee(ANNEE, 'trimestrielle')) {
   const m = moteurs(lu)
   const precedente = declarationPrecedente(lu.declarations, periode.debut)
   const credit = precedente ? creditReporte(precedente) : 0
-  const ca3 = calculerCa3({ pieces: lu.pieces, paiements: m.paiements, pieceIdsImmobilisees: new Set(), releve: m.parts, ventesFacturees: m.ventes, caisse: m.recettesDeCaisse }, periode, false, credit, 0)
+  const ca3 = calculerCa3({ pieces: lu.pieces, paiements: m.paiements, pieceIdsImmobilisees: new Set(), releve: m.parts, ventesFacturees: m.ventes, caisse: m.recettesDeCaisse, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES }, periode, false, credit, 0)
   const demande = { periode, ca3, remboursement: 0, tvaDeclaree: null, credit: null }
   const dit = refusEnregistrement(demande, { assujettiTva: true, aujourdhui: AUJOURDHUI, declarations: lu.declarations, ouverture: OUVERTURE, anneesValidees: [], ventesFacturees: { etat: 'sans_bascule' } })
   const p = parametresEnregistrement(DOSSIER, demande, `${periode.fin.slice(0, 8)}${periode.fin.slice(8)}`, PLAN)
@@ -371,7 +372,7 @@ for (const periode of periodesDeLAnnee(ANNEE, 'trimestrielle')) {
   const m = moteurs(lu)
   const essai = (sql: string) => jouer([{ tag: 't', corps: `begin ${sql}; raise exception using errcode = 'P0003', message = 'ACCEPTÉ'; exception when sqlstate 'P0003' then null; end` }]).get('t')!
   const enregistrement = (periode: { debut: string; fin: string }) => {
-    const ca3 = calculerCa3({ pieces: lu.pieces, paiements: m.paiements, pieceIdsImmobilisees: new Set(), releve: m.parts, ventesFacturees: m.ventes, caisse: m.recettesDeCaisse }, periode, false, 0, 0)
+    const ca3 = calculerCa3({ pieces: lu.pieces, paiements: m.paiements, pieceIdsImmobilisees: new Set(), releve: m.parts, ventesFacturees: m.ventes, caisse: m.recettesDeCaisse, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES }, periode, false, 0, 0)
     const demande = { periode, ca3, remboursement: 0, tvaDeclaree: null, credit: null }
     const dit = refusEnregistrement(demande, { assujettiTva: true, aujourdhui: AUJOURDHUI, declarations: lu.declarations, ouverture: OUVERTURE, anneesValidees: [], ventesFacturees: { etat: 'sans_bascule' } })
     const p = parametresEnregistrement(DOSSIER, demande, null, PLAN)

@@ -17,6 +17,7 @@ import { lignesDeResultatLibresDeLaPeriode, type LigneDeResultatLibre } from './
 import {
   exemplaireDUneFactureSource, recettesFactureesDeLaPeriode, type ExcedentVenteFacturee, type VenteEcartee, type VentesFacturees,
 } from './ventesFacturees'
+import { partageDansLesMoteurs, type PartNonPartagee, type PartsPersonnelles } from './partsPersonnellesDesMoteurs'
 
 // Exporté parce que `ratiosBancaires.ts` doit retrouver ce poste dans `totauxParPoste` pour calculer
 // la CAF. Il le cherchait par une chaîne littérale écrite de son côté : renommer le poste ici aurait
@@ -53,6 +54,9 @@ export interface SituationIntermediaire {
   // 2035 les dit, l'état « à ce jour » aussi. PRÉSENT SEULEMENT QUAND LES ÉCRITURES LIBRES ONT ÉTÉ LUES ; ABSENT sinon (le
   // drapeau baissé) : la situation d'hier, au caractère près.
   ecrituresLibresHorsDeLa2035?: LigneDeResultatLibre[]
+  // LES PIÈCES DONT LA PART PERSONNELLE NE SE PARTAGE PAS (conception 64, § 8, point 2) : ni comptées ni devinées, dites comme la
+  // 2035 les dit. PRÉSENTES SEULEMENT QUAND LES PARTS ONT ÉTÉ LUES ; ABSENTES le drapeau baissé : la situation d'hier.
+  partsNonPartagees?: PartNonPartagee[]
 }
 
 // Situation intermédiaire — première brique du "dossier bancaire automatisé" (voir CLAUDE.md) :
@@ -143,12 +147,16 @@ export function calculerSituationIntermediaire(
   // la situation de septembre et la 2035 de mai ne se contredisent pas). Sans valeur par défaut depuis EL8 (22/11/2026), comme
   // dans la 2035 : les oublier montrerait à une banque un résultat sans les écritures de l'expert ; une absence se DIT.
   ecrituresLibres: EcrituresLibresDesExports,
+  // La part personnelle des pièces (conception 64, § 8, point 2), lue en entier, ou absente : la charge déductible seule, comme
+  // dans la 2035. Sans valeur par défaut, comme le reste : une absence se DIT (`PARTS_PERSONNELLES_ABSENTES`).
+  partsPersonnelles: PartsPersonnelles,
 ): SituationIntermediaire {
   const categorieById = new Map(categories.map((c) => [c.id, c]))
   const immobilisationPieceIds = new Set(immobilisations.map((i) => i.piece_id).filter((id): id is string => !!id))
 
   const totauxParPoste = new Map<string, number>()
   const exemplairesDeFacturesSources: Piece[] = []
+  const partsNonPartagees: PartNonPartagee[] = []
   for (const p of pieces) {
     if (p.statut !== 'validee') continue
     if (immobilisationPieceIds.has(p.id)) continue
@@ -170,7 +178,14 @@ export function calculerSituationIntermediaire(
     if (part === 0) continue
     const cat = p.categorie_id ? categorieById.get(p.categorie_id) : null
     if (!cat?.poste_2035) continue
-    const montant = (montantRetenu(p, assujettiTva) ?? 0) * part
+    // La part personnelle (conception 64) : la charge déductible seule, comme la 2035 ; une part qui ne se partage pas, la pièce
+    // ne compte pas et se dit.
+    const partage = partageDansLesMoteurs(p, partsPersonnelles, assujettiTva)
+    if (partage.etat === 'refusee') {
+      partsNonPartagees.push({ piece: p, refus: partage.refus })
+      continue
+    }
+    const montant = (partage.etat === 'partagee' ? partage.chargeCentimes / 100 : montantRetenu(p, assujettiTva) ?? 0) * part
     const signe = p.type_piece === 'vente' ? 1 : -1
     totauxParPoste.set(cat.poste_2035, (totauxParPoste.get(cat.poste_2035) ?? 0) + signe * montant)
   }
@@ -305,5 +320,6 @@ export function calculerSituationIntermediaire(
     fraisSansPoste,
     recettesDeCaisseSansPoste,
     ...(ecrituresLibres.etat === 'lues' ? { ecrituresLibresHorsDeLa2035 } : {}),
+    ...(partsPersonnelles.etat === 'lues' ? { partsNonPartagees } : {}),
   }
 }

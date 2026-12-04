@@ -30,6 +30,7 @@ import { definitionsSql, derniereDefinitionSql, fichiersDuSchema } from '../test
 import { ventesFactureesVides } from '../test/ventesFacturees'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // LA PART « AUTRES IMPÔTS » D'UNE ÉCHÉANCE (EXP58-Q6, EXP58-Q7 ; la migration `autres_impots_des_cotisations`, en production depuis
 // le 19/11/2026, 243, et dans l'export : supabase/schema/20261119120000_autres_impots_des_cotisations.sql).
@@ -334,7 +335,7 @@ describe('drapeau levé : la 2035, la concordance, le FEC, la situation', () => 
 
   it('la situation intermédiaire : la part sort des cotisations et rejoint « Autres impôts », le résultat ne change pas', () => {
     const situation = () => calculerSituationIntermediaire([], [], [], cotisationsComptees([cotisation()], [mouvement()], 'tresorerie'),
-      '2026-01-01', '2026-12-31', false, new Map(), 'tresorerie', [], ventesFactureesVides('d1'), AVEC_LE_ROLE, { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES)
+      '2026-01-01', '2026-12-31', false, new Map(), 'tresorerie', [], ventesFactureesVides('d1'), AVEC_LE_ROLE, { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES)
     baisser()
     const hier = situation()
     lever()

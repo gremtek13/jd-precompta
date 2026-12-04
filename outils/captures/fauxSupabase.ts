@@ -53,6 +53,7 @@ import { OPERATIONS_DE_CAISSE_ABSENTES } from '../../src/lib/controlesDeLaCaisse
 import { banquesDuDossier } from '../../src/lib/banqueDuMouvement'
 import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
+import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
 
 type Ligne = Record<string, unknown>
 
@@ -535,7 +536,7 @@ function declarationD7(id: string, debut: string, fin: string, depot: string) {
     releve: partsDuReleve(lignes, categories as unknown as Categorie[], RELEVE_D7.ventilations as unknown as VentilationBancaire[], true),
     // Aucune facture du banc n'est SOURCE de sa vente : les ventes facturées que l'onglet TVA lirait sont vides, et la
     // valeur vide le dit (étape VF3b2).
-    ventesFacturees: ventesFactureesVides('d7'), caisse: CAISSE_ABSENTE,
+    ventesFacturees: ventesFactureesVides('d7'), caisse: CAISSE_ABSENTE, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES,
   }
   const ca3 = calculerCa3(donnees, { debut, fin }, false, 0, 0)
   const liquidee = declarationDeLaCa3(ca3, { debut, fin })

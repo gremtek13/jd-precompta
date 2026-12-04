@@ -26,6 +26,7 @@ import { planLuDe } from '../test/modeles'
 import { INVENTAIRE_SANS_OBJET } from './inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from './departDuClient'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // UN DOSSIER QUI A BASCULÉ, DE BOUT EN BOUT (chantier EC-Q3, étape VF4c3) : les lignes de la base (src/test/dossierBascule.ts
 // — trois factures de services, un avoir, un virement du même jour, un chèque remis la veille de son crédit), la composition
@@ -42,7 +43,7 @@ function leDossier(mode: ModeComptable, plan: PlanComptable) {
     acomptes: SANS_ACOMPTE, dossierId: sources.dossierId, factures: sources.factures, lignes: sources.lignes, encaissements: sources.encaissements, parts: sources.parts,
   })
   const etats = etatsDesVentesFacturees({ sources, brouillon, mode, plan, banques: { cas: 'role', compte: plan.banque, connus: null }, anneesValidees: [], ventesParLesFactures: true })
-  const ca3 = calculerCa3({ pieces: [], paiements: paiementsDesPieces([], [], [], []), pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventes, caisse: CAISSE_ABSENTE }, Q4, false, 0, 0)
+  const ca3 = calculerCa3({ pieces: [], paiements: paiementsDesPieces([], [], [], []), pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventes, caisse: CAISSE_ABSENTE, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES }, Q4, false, 0, 0)
   return { sources, brouillon, ventes, etats, ca3 }
 }
 
@@ -105,7 +106,7 @@ describe.each(PLANS)('un dossier basculé, de bout en bout — %s', (_, plan) =>
       piecesValidees: new Set(), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(sources.mouvements),
     }, null)
     expect(c.ecarts.map((e) => [e.cle, e.motif])).toEqual([['encaissement:e2', 'vente_facturee_non_ecrite']])
-    const ca3 = calculerCa3({ pieces: [], paiements: paiementsDesPieces([], [], [], []), pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventes, caisse: CAISSE_ABSENTE }, Q4, false, 0, 0)
+    const ca3 = calculerCa3({ pieces: [], paiements: paiementsDesPieces([], [], [], []), pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventes, caisse: CAISSE_ABSENTE, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES }, Q4, false, 0, 0)
     expect(enregistrement(ca3, etats)).toMatch(/l’encaissement du 21\/11\/2025 de la facture F2025-0002 .*\(à écrire\)/)
   })
 })
@@ -174,7 +175,7 @@ describe.each(PLANS)('la situation de l’année et la 2035 comptent les mêmes 
     const ventes = ventesFacturees({ piecesCitees: AUCUNE_PIECE_CITEE, acomptes: SANS_ACOMPTE, dossierId: s.dossierId, factures: s.factures, lignes: s.lignes, encaissements: s.encaissements, parts: s.parts })
     const ecritures: EcrituresDesVentesDeLa2035 = { etat: 'composees', composition: composition(s, mode, plan) }
     return {
-      situation: calculerSituationIntermediaire([], categories, [], [], '2025-01-01', '2025-12-31', true, new Map(), mode, [], ventes, plan, ecritures, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES),
+      situation: calculerSituationIntermediaire([], categories, [], [], '2025-01-01', '2025-12-31', true, new Map(), mode, [], ventes, plan, ecritures, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES),
       declaration: calculerDeclaration2035(2025, [], categories, [], [], [], true, paiementsDesPieces([], [], [], []), [], [], plan, ventes, ecritures, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES),
     }
   }

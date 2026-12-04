@@ -91,6 +91,7 @@ import {
 // base —, pas un calcul d'aujourd'hui, et dit les cases où un nouveau calcul ne la retrouverait plus.
 import { prealablesPourLaRevision, type PrealablesDeLaRevision } from '../../lib/prealablesDeLaRevision'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
 
 // LA LECTURE ET LES CALCULS DE CLÔTURE, ÉCRITS UNE FOIS (ligne 41) : la 2035 de chaque exercice, ses contrôles et les
 // préalables de sa validation (lib/prealablesValidation.ts), tirés des mêmes lectures. Clôture les montre et y agit ; la
@@ -636,19 +637,22 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     const ecrituresLibres = ecrituresLibresPourLesMoteurs(lectureLibres, dossierId)
     // Ni sans les sorties du registre (conception 63) : lues en partie, un bien vendu s'amortirait encore, sans sa plus-value.
     const sorties = sortiesPourLesMoteurs(lectureSorties, dossierId)
+    // Ni sans la part personnelle des pièces (conception 64), lue avec elles : sans la colonne, le drapeau levé, une dépense
+    // personnelle serait déduite.
+    const partsPersonnelles = partsPersonnellesPourLesMoteurs(piecesValidees)
     const declarations = ventesFacturees === null || ecrituresDesVentes === null || recettesDeCaisse === null || ecrituresLibres === null
-      || sorties === null
+      || sorties === null || partsPersonnelles === null
       ? [] : exercices.map((a) =>
-        calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, sorties),
+        calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, sorties),
       )
     // LA 2035 D'UN EXERCICE AVEC DES ÉCRITURES LIBRES EN PLUS (REPBASE2-Q1 (A), lib/caseNegativeDeLaContrePassation.ts) : le même
     // moteur, sur les mêmes lectures, pour dire avant le clic la case qu'une contre-passation rendrait négative ; nulle quand la 2035
     // ne se calcule pas (les mêmes conditions que `declarations`).
     const declarationAvecDesEcrituresLibres = ventesFacturees === null || ecrituresDesVentes === null || recettesDeCaisse === null
-      || ecrituresLibres === null || sorties === null ? null
+      || ecrituresLibres === null || sorties === null || partsPersonnelles === null ? null
       : (annee: number, enPlus: readonly EcritureLibreDesExports[]) => calculerDeclaration2035(annee, piecesValidees, categories,
         immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees,
-        ecrituresDesVentes, recettesDeCaisse, avecDesEcrituresLibresEnPlus(ecrituresLibres, enPlus), sorties)
+        ecrituresDesVentes, recettesDeCaisse, avecDesEcrituresLibresEnPlus(ecrituresLibres, enPlus), partsPersonnelles, sorties)
 
     // Chaque exercice est rendu dans la forme du formulaire officiel — une case par encadré, dans
     // l'ordre imprimé. Une 2035 est annuelle : plutôt que de cumuler des cases de plusieurs exercices
@@ -832,6 +836,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       ?? (caisseIncomplete !== null ? `la caisse : ${caisseIncomplete}` : null)
       ?? motifDesEcrituresLibres(lectureLibres)
       ?? motifDesSorties(lectureSorties)
+      ?? (partsPersonnellesPourLesMoteurs(piecesValidees) === null ? MOTIF_DES_PARTS_PERSONNELLES : null)
       ?? champsBncIncomplets
       ?? inventaireIncomplet
       ?? conservationIncomplete
@@ -915,6 +920,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   // partie, le motif ; sinon le moteur, exercice par exercice, avec les écritures libres en plus.
   const motifDeLa2035 = lectureIncomplete ?? caisseIncomplete ?? ventesIncompletes ?? motifDesEcrituresLibres(lectureLibres)
     ?? motifDesSorties(lectureSorties)
+    ?? (partsPersonnellesPourLesMoteurs(piecesValidees) === null ? MOTIF_DES_PARTS_PERSONNELLES : null)
   const la2035DeLaContrePassation: La2035DeLaContrePassation = loading ? { etat: 'en_cours' }
     : motifDeLa2035 !== null ? { etat: 'illisible', motif: motifDeLa2035 }
       : declarationAvecDesEcrituresLibres === null ? { etat: 'en_cours' } : { etat: 'lue', declarationDe: declarationAvecDesEcrituresLibres }

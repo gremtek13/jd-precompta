@@ -120,7 +120,7 @@ describe('declarationPourLaRevue — la 2035 de Clôture, et nulle part ailleurs
       // Et les écritures libres de l'expert-comptable (EL5), lues avec le reste.
       // Les sorties du registre (conception 63, SORTIE3) : Clôture les lit, la revue passe leur absence — l'exception que compte
       // sortiesDImmobilisationsAppelants.test.ts, qui retient la levée de `SORTIE_D_IMMOBILISATION_PREVUE` tant qu'elle demeure.
-      'calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, sorties)',
+      'calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, sorties)',
     ]) expect(source, expression).toContain(expression)
   })
 })
