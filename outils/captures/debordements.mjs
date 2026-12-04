@@ -6,9 +6,9 @@
 //   npx vite --config outils/captures/vite.config.ts        # sert l'application (voir vitrine.mjs) ; deux visites mesurent un
 //                                                           # écran derrière son drapeau baissé : servir avec
 //                                                           # BANC_DRAPEAUX=SAISIES_2035_EXPORTEES,DU_CONTRE_PAYE_PREVU, sinon
-//                                                           # `cloture/saisies-du-cabinet` se dit « pas jouée » (et se compte),
-//                                                           # `noemie/du-contre-paye` et `client/ma-banque-du-contre-paye`
-//                                                           # « non jouée », hors du total
+//                                                           # les trois `cloture/saisies-*`, `noemie/du-contre-paye` et
+//                                                           # `client/ma-banque-du-contre-paye` se disent « non jouée »,
+//                                                           # hors du total
 //   node outils/captures/debordements.mjs [largeur] [sans]  # « sans » : panneau de droite fermé
 //                                                           # sans « sans », il ne s'ouvre qu'à partir de 1 280 px : dessous il
 //                                                           # se superpose et ne rétrécit rien (le total le dit), et sur
@@ -730,15 +730,16 @@ export const VISITES = [
     apres: (page) => page.locator('section.encart-fe .encart-fe-titre', { hasText: /^E-reporting$/ }).waitFor({ state: 'attached', timeout: 10000 }),
   },
   // La carte « Saisies du cabinet » de Clôture (2035S4 et S5), derrière `SAISIES_2035_EXPORTEES` — le banc la lève par
-  // `BANC_DRAPEAUX=SAISIES_2035_EXPORTEES` (vite.config.ts) ; baissée, la carte n'existe pas et la visite le dit. Un champ par case
+  // `BANC_DRAPEAUX=SAISIES_2035_EXPORTEES` (vite.config.ts) ; baissée, la carte n'existe pas et les trois visites se disent « non jouées
+  // (drapeau baissé) », hors du total (elles se comptaient jusqu'au 04/12/2026 comme fautes, sans rien qui déborde). Un champ par case
   // (seize, chacun sous sa phrase de la notice, les notes annexes de CC et CL) ; puis un montant illisible, dont le refus se dit
   // sous le bouton ; puis l'exercice validé de d9, qui ne montre que ce qu'il porte.
   {
-    dossier: 'd1', onglet: 'cloture', nom: 'cloture/saisies-du-cabinet',
+    dossier: 'd1', onglet: 'cloture', nom: 'cloture/saisies-du-cabinet', drapeau: 'SAISIES_2035_EXPORTEES',
     apres: (page) => page.getByText(/^Saisies du cabinet — \d{4}$/).first().waitFor({ timeout: 10000 }),
   },
   {
-    dossier: 'd1', onglet: 'cloture', nom: 'cloture/saisies-refus',
+    dossier: 'd1', onglet: 'cloture', nom: 'cloture/saisies-refus', drapeau: 'SAISIES_2035_EXPORTEES',
     apres: async (page) => {
       await page.getByText(/^Saisies du cabinet — \d{4}$/).first().waitFor({ timeout: 10000 })
       await page.locator('input[id^="saisie-"][id$="-CC"]').first().fill('douze euros cinquante')
@@ -746,7 +747,7 @@ export const VISITES = [
     },
   },
   {
-    dossier: 'd9', onglet: 'cloture', nom: 'cloture/saisies-figees',
+    dossier: 'd9', onglet: 'cloture', nom: 'cloture/saisies-figees', drapeau: 'SAISIES_2035_EXPORTEES',
     apres: async (page) => {
       await exercice('2025')(page)
       await page.getByText('Saisies du cabinet — 2025', { exact: true }).waitFor({ timeout: 10000 })
