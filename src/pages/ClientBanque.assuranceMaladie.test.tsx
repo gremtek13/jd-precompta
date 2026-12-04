@@ -6,6 +6,7 @@ import ClientBanque from './ClientBanque'
 import { ModulesFournis } from '../context/ModulesOuverts'
 import {
   ARRIVEE_SUR_L_ASSURANCE_MALADIE, LIEN_DU_CREDIT, LIEN_VERS_L_ASSURANCE_MALADIE, PHRASE_DU_CREDIT_DE_L_ASSURANCE_MALADIE,
+  SENS_SANS_JUSTIFICATIF_DU_CREDIT,
 } from '../lib/assuranceMaladieDansMaBanque'
 import { motsDuCabinet } from '../lib/espaceVentes'
 import type { MouvementDuClient } from '../lib/banqueClient'
@@ -151,6 +152,14 @@ describe('« Ma banque » : l’assurance maladie atteinte d’un geste', () => 
     expect(etatVu).toBeNull()
   })
 
+  it('l’arrivée tient à la présence des sections, non au code NAF : sections montées sans le lien, le focus arrive', async () => {
+    faux.codeNaf = '62.01Z'
+    await monter({ pathname: '/ma-banque', state: ARRIVEE_SUR_L_ASSURANCE_MALADIE })
+    expect(screen.queryByRole('button', { name: LIEN_VERS_L_ASSURANCE_MALADIE })).toBeNull()
+    expect(document.activeElement).toBe(titre())
+    expect(etatVu).toBeNull()
+  })
+
   it('sans demande d’arrivée, le focus ne bouge pas', async () => {
     await monter()
     expect(document.activeElement).not.toBe(titre())
@@ -162,10 +171,16 @@ describe('« Ma banque » : l’assurance maladie atteinte d’un geste', () => 
     const note = screen.getByRole('note')
     expect(note.textContent).toContain(PHRASE_DU_CREDIT_DE_L_ASSURANCE_MALADIE)
     expect(motsDuCabinet(note.textContent ?? '')).toEqual([])
+    // Le crédit reconnu ne reçoit plus l'invitation à envoyer une facture ou un reçu, que la phrase contredirait.
+    expect(screen.queryByText(/envoie-le ici/)).toBeNull()
+    expect(screen.queryByText(/Si tu as sa facture ou son reçu/)).toBeNull()
+    expect(screen.getByText(SENS_SANS_JUSTIFICATIF_DU_CREDIT, { exact: false })).toBeTruthy()
     act(() => { fireEvent.click(within(note).getByRole('button', { name: LIEN_DU_CREDIT })) })
     expect(document.activeElement).toBe(titre())
 
     await ouvrir('VIR M. FICTIF HONORAIRES')
     expect(screen.queryByRole('button', { name: LIEN_DU_CREDIT })).toBeNull()
+    // Un autre crédit garde l'invitation d'ordinaire.
+    expect(screen.getByText(/Si tu as sa facture ou son reçu, envoie-le ici/)).toBeTruthy()
   })
 })

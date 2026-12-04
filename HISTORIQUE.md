@@ -58157,3 +58157,8 @@ Levier `banc-lectures-demonstration=1` du faux : les six factures de `outils/dem
 - L'avis d'un onglet fermé par son module (DossierDetail) : le mode y est déjà lu (`modeLu`, celui que la page publie), sans lecture nouvelle : « L'onglet « Situation de clôture » » en trésorerie, « Bilan » en engagement (DossierDetail.test.tsx, les deux états).
 - Le refus `MOTS_DES_REFUS.tresorerie` de lib/inventaire.ts garde « (BNC, 2035) » : la phrase vit aussi dans INV3 et INV4 (cinq `raise exception` de plus), trois essais, et les empreintes de `tableau.json` et de la conception 60 ; les corps d'INV2 qui la portent sont cités par leur md5 dans les gardes d'INV3 et d'INV4. Neuf fichiers : au-delà du périmètre fixé (six), rien n'y a été touché.
 - À reprendre en un lot à part : les trois préparées et leurs essais alignés, chaque md5 relevé sur une copie de réplique, la chaîne INV2 → INV4 → INV3 et ses retours rejoués au banc.
+
+Trois restes finis le même jour : au banc à 390 px, le titre des paiements arrivait à 17 px du haut, SOUS la barre du haut collée (57 px) ;
+`#assurance-maladie { scroll-margin-top: 72px }` dans le bloc du téléphone le met à 89 px (`debordements.mjs 390 client-banque` : 0). L'arrivée
+depuis « Mes pièces » ne tient plus à la règle du NAF mais à la présence du titre (observé jusqu'à huit secondes, l'état effacé ensuite) ; la fiche
+d'un crédit reconnu perd « Si tu as sa facture ou son reçu, envoie-le ici » (`sensDuSansJustificatif`), la pastille restant.
