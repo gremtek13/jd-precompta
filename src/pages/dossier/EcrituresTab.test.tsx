@@ -322,6 +322,11 @@ function piece(o: Record<string, unknown> = {}) {
   }
 }
 
+// Les cinq colonnes des quatre champs d'un BNC (FEC22b), nulles : une ligne validée sans eux, telle que la base la rend.
+const SANS_CHAMPS_FIGES = {
+  date_reglement: null, mode_reglement: null, nature_operation: null, poste_rattache: null, identification_client: null,
+}
+
 function ecriture(o: Record<string, unknown> = {}) {
   return {
     id: 'e1', dossier_id: 'dossier-de-test', piece_id: 'p1', ligne_bancaire_id: null,
@@ -1662,11 +1667,12 @@ describe('EcrituresTab — les gestes sur un exercice validé', () => {
   })
 
   // Le FEC d'un exercice validé se relit depuis ce que la validation a figé : son journal et ses numéros, ses libellés —
-  // pas ceux que la numérotation d'aujourd'hui donnerait.
+  // pas ceux que la numérotation d'aujourd'hui donnerait. Validé sans les quatre champs d'un BNC (les cinq colonnes nulles,
+  // comme la base les rend d'un exercice validé avant la levée du drapeau, le 04/12/2026) : à dix-huit colonnes, drapeau levé.
   it('exporte le FEC d’un exercice validé tel que la validation l’a figé', async () => {
     const fige = {
       statut: 'validee', valide_le: '2026-03-01T10:00:00Z', journal_code: 'AC', numero_ecriture: 7, piece_ref: 'FACT-007',
-      piece_date: '2025-03-10', compte_lib: 'Achats figés', comp_aux_num: null, comp_aux_lib: null,
+      piece_date: '2025-03-10', compte_lib: 'Achats figés', comp_aux_num: null, comp_aux_lib: null, ...SANS_CHAMPS_FIGES,
     }
     poser({
       pieces: [piece()],
@@ -1684,6 +1690,7 @@ describe('EcrituresTab — les gestes sur un exercice validé', () => {
     expect(contenu).toContain('Achats figés')
     expect(contenu).toContain('FACT-007')
     expect(contenu).not.toContain('AC00001')
+    expect(contenu.split('\r\n')[0].split('\t')).toHaveLength(18)
   })
 
   // LE LETTRAGE NE SE FIGE PAS (lib/lettrage.ts) : la facture d'un exercice validé que l'exercice suivant règle se
@@ -1691,7 +1698,7 @@ describe('EcrituresTab — les gestes sur un exercice validé', () => {
   it('porte dans le FEC d’un exercice validé le lettrage d’une facture réglée l’exercice suivant', async () => {
     const fige = {
       statut: 'validee', valide_le: '2026-03-01T10:00:00Z', journal_code: 'AC', numero_ecriture: 1, piece_ref: 'FACT-001',
-      piece_date: '2025-12-20', compte_lib: 'Achats', comp_aux_num: null, comp_aux_lib: null, date: '2025-12-20',
+      piece_date: '2025-12-20', compte_lib: 'Achats', comp_aux_num: null, comp_aux_lib: null, date: '2025-12-20', ...SANS_CHAMPS_FIGES,
     }
     poser({
       pieces: [piece({ date_piece: '2025-12-20' })],

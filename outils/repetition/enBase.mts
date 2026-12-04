@@ -69,7 +69,8 @@ import { calculerDeclaration2035 } from '../../src/lib/declaration2035'
 import { valeursDesCases, arrondirPourFormulaire } from '../../src/lib/cases2035'
 import { AUCUNE_SAISIE_2035 } from '../../src/lib/saisies2035'
 import { concordance2035 } from '../../src/lib/concordance2035'
-import { prealablesDeValidation } from '../../src/lib/prealablesValidation'
+import { prealablesDeValidation, type ChampsBncDeLaValidation } from '../../src/lib/prealablesValidation'
+import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
 import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from '../../src/lib/departDuClient'
@@ -81,7 +82,7 @@ import { colonnesDesEcrituresLibres, ecritureLibreDeLaLigne, ecrituresLibresPour
 import {
   composerLaContrePassation, contrePassationPourLaBase, refusDeLaContrePassation, saisieProposeeDeLaContrePassation,
 } from '../../src/lib/contrePassationDesEcrituresLibres'
-import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec, numerotationValidee } from '../../src/lib/fec'
+import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec, numerotationValidee, type ChampsBncDuFec } from '../../src/lib/fec'
 import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
 import { aujourdHuiAParis } from '../../src/lib/format'
 import { estLignePartagee, identiteLigne, planExportDossier, planReinsertion } from '../../src/lib/sauvegarde'
@@ -490,6 +491,25 @@ function moteurs(lu: Lu) {
 }
 
 // ── 10. Ce que l'écran de Clôture dit, puis `valider_exercice` avec la demande qu'il compose ──────────────────────────
+/** Les quatre champs d'un BNC que la validation porte, selon le drapeau, comme useClotureDuDossier.ts les bâtit (FEC22c2) :
+ *  baissé, la demande d'hier ; levé (depuis le 04/12/2026), les entrées lues en entier — aucune fiche client dans l'année
+ *  tirée, donc aucun code (EXP58-Q2). */
+function champsDeLaValidation(lu: Lu): ChampsBncDeLaValidation {
+  if (CHAMPS_BNC_EXPORTES === null) return { etat: 'non_exportes' }
+  return {
+    etat: 'exportes',
+    entrees: {
+      choix: CHAMPS_BNC_EXPORTES, registre: lu.encaissements,
+      factures: lu.factures.map((f) => ({ id: f.id, numero: f.numero, statut: f.statut, tiers_siret: f.tiers_siret, source_de_la_vente: f.source_de_la_vente, codeDuClient: null })),
+      cotisations: lu.cotisations, ventilations: [], acquisitions: acquisitionsDesBiens(lu.immobilisations, lu.natures, OUVERTURE), plan: PLAN,
+    },
+  }
+}
+/** Les mêmes, pour la numérotation de l'onglet Écritures, avec les paiements des pièces. */
+function champsDuFec(lu: Lu, m: ReturnType<typeof moteurs>): ChampsBncDuFec {
+  const c = champsDeLaValidation(lu)
+  return c.etat === 'non_exportes' ? CHAMPS_BNC_NON_EXPORTES : { etat: 'exportes', entrees: { ...c.entrees, paiements: m.paiements } }
+}
 /** Ce que la carte de validation de Clôture calcule pour un exercice, sur le dossier lu en entier (useClotureDuDossier.ts). */
 function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
   const m = moteurs(lu)
@@ -509,7 +529,7 @@ function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
     comptesBancaires: { etat: 'lus', comptes: lu.comptes }, controlesReleves: lu.controles, doublonsTexte: [], facturesEmises, transmissions: [], facturesSources: m.ventes.sources,
     piecesCitees: m.ventes.piecesCitees,
     etatsDesVentes: etatsDesVentesFacturees({ sources: m.sourcesEcritures, brouillon: lu.brouillon, mode: MODELE.mode, plan: PLAN, banques: m.banques, anneesValidees, ventesParLesFactures: true }),
-    ventesDeLaChecklist: ventesDeLaChecklist(lectureDesSources, null), operationsDeCaisse: m.operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
+    ventesDeLaChecklist: ventesDeLaChecklist(lectureDesSources, null), operationsDeCaisse: m.operationsDeCaisse, champsBnc: champsDeLaValidation(lu),
     declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, concordance,
   })
   return { m, declaration, valeurs, etat }
@@ -584,7 +604,7 @@ console.log(`10. les préalables de l'écran : ${etat.validable ? 'validable' : 
   + `${etat.prealables.length ? ` — ${etat.prealables.map((p) => `${p.bloquant ? "[bloquant] " : ""}${p.id} : ${p.message}`).join(' | ')}` : ''}`)
 // Les écritures DE L'EXERCICE, comme les préalables et l'onglet Écritures les numérotent : l'extourne d'une écriture libre du
 // 31 décembre, datée du 1er janvier suivant, n'est pas du FEC de l'exercice.
-const numerotationAvant = numeroterFec(lu10.brouillon.filter((e) => e.date >= OUVERTURE && e.date <= FIN), ma.validees, lu10.categories, lu10.aNouveaux, MODELE, lu10.lignes, ma.composition.ecritures, ma.operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, lu10.ecrituresLibres)
+const numerotationAvant = numeroterFec(lu10.brouillon.filter((e) => e.date >= OUVERTURE && e.date <= FIN), ma.validees, lu10.categories, lu10.aNouveaux, MODELE, lu10.lignes, ma.composition.ecritures, ma.operationsDeCaisse, champsDuFec(lu10, ma), lu10.ecrituresLibres)
 const fecAvant = formaterFec(numerotationAvant, new Map(), MODELE.mode)
 if (AVEC_LIBRES) {
   const lignesLibres = fecAvant.split('\n').filter((l) => /\tEL\d{4}-\d{4}\t/.test(l) || /^OD\t/.test(l))
@@ -609,7 +629,7 @@ function fecValideRelu(): string {
   const lu = lire()
   const ex = lu.exercices.find((e) => e.annee === ANNEE)
   if (!ex) return '(aucun exercice validé)'
-  return formaterFec(numerotationValidee(lu.brouillon.filter((e) => e.date <= FIN), lu.aNouveaux, ex.valide_le, null), new Map(), MODELE.mode)
+  return formaterFec(numerotationValidee(lu.brouillon.filter((e) => e.date <= FIN), lu.aNouveaux, ex.valide_le, CHAMPS_BNC_EXPORTES), new Map(), MODELE.mode)
 }
 
 // ── 11. Après la validation : l'empreinte, le FEC relu, les tables figées ────────────────────────────────────────────
@@ -618,6 +638,14 @@ if (valide.ok) {
   const apres = lire()
   const fecRelu = fecValideRelu()
   console.log(`  FEC relu des colonnes figées contre le FEC composé avant : ${comparerFec(fecRelu, fecAvant, true)}`)
+  // Les quatre champs figés (FEC22b) : le drapeau levé, chaque ligne validée de l'exercice porte sa nature d'opération, et le
+  // FEC relu a vingt-deux colonnes ; baissé, aucune, et dix-huit.
+  const figees = apres.brouillon.filter((e) => e.statut === 'validee' && e.date >= OUVERTURE && e.date <= FIN)
+  const avecChamps = figees.filter((e) => e.nature_operation !== null).length
+  const colonnesRelues = fecRelu.split('\r\n')[0].split('\t').length
+  console.log(`  les quatre champs figés : ${avecChamps} ligne(s) validée(s) sur ${figees.length} portent leur nature d'opération ; FEC relu à ${colonnesRelues} colonnes ; modes : ${[...new Set(figees.map((e) => e.mode_reglement ?? '(vide)'))].join(', ')}`)
+  if (CHAMPS_BNC_EXPORTES !== null && (avecChamps !== figees.length || colonnesRelues !== 22)) constat('le drapeau levé, l’exercice ne s’est pas figé avec ses quatre champs')
+  if (CHAMPS_BNC_EXPORTES === null && (avecChamps !== 0 || colonnesRelues !== 18)) constat('le drapeau baissé, l’exercice porte des champs d’un BNC')
   // Les tables figées : 2025 refusée, 2026 acceptée (chaque essai annulé : une exception volontaire défait ce qui a passé).
   const essai = (tag: string, sql: string, attendu: 'refus' | 'accepte'): Geste => ({
     tag: `${attendu} ${tag}`,

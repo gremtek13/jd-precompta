@@ -3209,10 +3209,11 @@ describe('ClotureTab — valider l’exercice', () => {
     expect(onNavigate).toHaveBeenCalledWith('informations')
   })
 
-  // MVPD7-Q3 : un BNC en trésorerie, le drapeau des quatre champs baissé — la carte et la confirmation disent le FEC à dix-huit
-  // colonnes.
+  // MVPD7-Q3 : un BNC en trésorerie, le drapeau des quatre champs baissé (son état d'avant le 04/12/2026, forcé) — la carte et
+  // la confirmation disent le FEC à dix-huit colonnes.
   it('dit, avant le clic et dans la confirmation, que l’exercice se fige sans les quatre champs d’un BNC', async () => {
     poserTenu()
+    drapeauDesChamps.choix = null
     faux.parTable.controles_releves_bancaires = [controle({})]
     const messages = confirmer(false)
     monterAvec()
@@ -3222,6 +3223,22 @@ describe('ClotureTab — valider l’exercice', () => {
     expect(messages[0]).toContain("L'exercice 2025 se fige sans les quatre champs du FEC d'un BNC en trésorerie")
     expect(messages[0]).toContain('son FEC restera à dix-huit colonnes.')
     expect(faux.appels).not.toContain('valider_exercice')
+  })
+
+  // Le drapeau levé (son état depuis le 04/12/2026, tel qu'il est) : la demande porte les quatre champs, ni la carte ni la
+  // confirmation ne disent plus le FEC à dix-huit colonnes.
+  it('le drapeau levé, ni la carte ni la confirmation ne disent l’exercice figé sans les quatre champs', async () => {
+    poserTenu()
+    faux.parTable.controles_releves_bancaires = [controle({})]
+    faux.parTable.cotisations_declarees = []
+    const messages = confirmer(false)
+    monterAvec()
+    const c = await carte()
+    expect(c.queryByText(/se fige sans les quatre champs/)).toBeNull()
+    await act(async () => { fireEvent.click(c.getByRole('button', { name: 'Valider l’exercice 2025' })) })
+    expect(messages).toHaveLength(1)
+    expect(messages[0]).not.toContain('quatre champs')
+    expect(messages[0]).not.toContain('dix-huit colonnes')
   })
 
   // L'exercice de l'ouverture d'un dossier repris se valide avec ses à-nouveaux : la base fige leurs libellés.

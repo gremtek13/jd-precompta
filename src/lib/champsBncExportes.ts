@@ -31,4 +31,10 @@ export interface ChoixChampsBnc {
  * (FEC22-Q6). Levé, il fait aussi écrire à la génération une ligne de charge et une de TVA par règlement d'une même date
  * (lib/ecritureParReglement.ts). Les tests le jouent dans ses deux états par un accesseur (`get CHAMPS_BNC_EXPORTES()`).
  */
-export const CHAMPS_BNC_EXPORTES: ChoixChampsBnc | null = null
+//
+// LEVÉ le 04/12/2026, `vides` : FEC22-Q1 (C), le 31/10/2026, « selon ce qu'exige le logiciel de l'expert-comptable » — (B)
+// seulement si son import refuse des vides ; l'expert-comptable a répondu à FEC22-E2 le 17/11/2026 que les vides lui
+// conviennent (docs/conceptions/58-…, § 1.1) ; FEC22b en production depuis le 02/11/2026, le mode de règlement d'un mouvement
+// (EXP58-Q1) depuis le 18/11/2026 (240). Un exercice validé AVANT la levée garde son FEC à dix-huit colonnes
+// (`numerotationValidee`, lib/fec.ts) : rien ne lui redonne les champs (FEC22-Q6).
+export const CHAMPS_BNC_EXPORTES: ChoixChampsBnc | null = { sansReglement: 'vides' }
