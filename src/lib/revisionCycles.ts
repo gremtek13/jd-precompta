@@ -205,6 +205,9 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'assurances-vie-en-charge': 'depenses',
   // Un achat rangé en petit outillage au-delà de 500 € HT (BNC-064) : un bien à inscrire au registre, au cycle des immobilisations.
   'petit-outillage-au-dela-du-seuil': 'immobilisations',
+  // Un bien mis en service avant son acquisition, un bien inscrit pour 500 € ou moins (comparaison n° 4) : le registre relu.
+  'mise-en-service-avant-l-acquisition': 'immobilisations',
+  'bien-inscrit-sous-le-seuil': 'immobilisations',
   // La taxe sur les salaires d'un dossier exonéré de TVA qui verse des salaires (TS-001 à TS-003) : les salaires, au cycle social.
   'taxe-sur-les-salaires-a-examiner': 'social',
   // Un exercice écrit et non validé au-delà du délai de clôture (comparaison n° 7, PCG-104) : la tenue de l'ensemble.

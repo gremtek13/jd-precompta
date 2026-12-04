@@ -93,6 +93,8 @@ import {
 import { amendesEnCharge, cibleDesAmendes, detailDesAmendesEnCharge, LIBELLE_AMENDES_EN_CHARGE } from './amendesEnCharge'
 import { assurancesVieEnCharge, cibleDesAssurancesVie, detailDesAssurancesVieEnCharge, LIBELLE_ASSURANCES_VIE_EN_CHARGE } from './assurancesVieEnCharge'
 import { detailDuPetitOutillageAuDelaDuSeuil, LIBELLE_PETIT_OUTILLAGE_AU_DELA_DU_SEUIL, petitOutillageAuDelaDuSeuil } from './petitOutillageAuDelaDuSeuil'
+import { detailDeLaMiseEnServiceAvantLAcquisition, LIBELLE_MISE_EN_SERVICE_AVANT_L_ACQUISITION, miseEnServiceAvantLAcquisition } from './miseEnServiceAvantLAcquisition'
+import { biensInscritsSousLeSeuil, detailDesBiensInscritsSousLeSeuil, LIBELLE_BIEN_INSCRIT_SOUS_LE_SEUIL } from './bienInscritSousLeSeuil'
 import {
   anneeDesSalairesAExaminer, detailDeLaTaxeSurLesSalaires, LIBELLE_TAXE_SUR_LES_SALAIRES, nombreDeTaxeSurLesSalaires, taxeSurLesSalaires,
 } from './taxeSurLesSalaires'
@@ -1409,6 +1411,31 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'exercices-a-clore', label: LIBELLE_EXERCICES_A_CLORE, action: 'Valider dans Clôture',
         nb: aClore.length, cible: 'cloture' as const, severite: 'attention' as const,
         detail: detailDesExercicesAClore(aClore),
+      }]
+    })(),
+    // ── LE REGISTRE DES BIENS RELU (comparaison n° 4, 04/12/2026, sans migration) : deux attentions, jamais des préalables, vers
+    // l'onglet Immobilisations, que l'exercice de l'en-tête ne filtre pas (pas d'`exercice`) ; muettes quand le registre ou ses
+    // natures ne sont pas lus en entier (`entreesDeLaRepriseDesBiensIncompletes`), et la seconde aussi sur une ouverture lue en partie.
+    // Rien d'un bien acquis dans un exercice validé.
+    // Un bien mis en service avant son acquisition (lib/miseEnServiceAvantLAcquisition.ts ; BOI-BIC-AMT-20-10, § 120 et § 140).
+    ...(() => {
+      const biens = entreesDeLaRepriseDesBiensIncompletes !== null ? []
+        : miseEnServiceAvantLAcquisition({ biens: immobilisations, frontiere })
+      return [{
+        id: 'mise-en-service-avant-l-acquisition', label: LIBELLE_MISE_EN_SERVICE_AVANT_L_ACQUISITION, action: 'Corriger la date dans le registre',
+        nb: biens.length, cible: 'immobilisations' as const, severite: 'attention' as const,
+        detail: detailDeLaMiseEnServiceAvantLAcquisition(biens),
+      }]
+    })(),
+    // Un bien inscrit au registre pour 500 € ou moins, que la tolérance couvrait (lib/bienInscritSousLeSeuil.ts ;
+    // BOI-BNC-BASE-40-60-30, § 150, § 160, § 190, § 210) : un choix, dit en mots neutres.
+    ...(() => {
+      const biens = entreesDeLaRepriseDesBiensIncompletes !== null || ouvertureIncomplete !== null ? []
+        : biensInscritsSousLeSeuil({ biens: immobilisations, natures, ouverture: ouverture?.date ?? null, frontiere })
+      return [{
+        id: 'bien-inscrit-sous-le-seuil', label: LIBELLE_BIEN_INSCRIT_SOUS_LE_SEUIL, action: 'Voir le registre',
+        nb: biens.length, cible: 'immobilisations' as const, severite: 'attention' as const,
+        detail: detailDesBiensInscritsSousLeSeuil(biens),
       }]
     })(),
   ]

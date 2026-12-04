@@ -125,7 +125,10 @@ const ATTENDUES = {
   // Et le même jour (comparaison n° 7, PCG-104) : le point `exercices-a-clore` (lib/delaiDeCloture.ts) entre en fin de liste. Ce
   // point retiré du rendu, l'empreinte d'avant revient à l'octet (8993b78f…) : rien d'autre n'a changé.
   // Les lots réunis (véhicules à reprendre, puis exercices à clore) : l'empreinte relevée sur l'ensemble.
-  checklist: '09db2f6f9aca4e2e8ad25fb5b8163c00ee0fe2597126ef19b524aaa1a8bd2206',
+  // Et le même jour (comparaison n° 4, le registre relu) : les points `mise-en-service-avant-l-acquisition`
+  // (lib/miseEnServiceAvantLAcquisition.ts) et `bien-inscrit-sous-le-seuil` (lib/bienInscritSousLeSeuil.ts) entrent en fin de
+  // liste. Les deux retirés du rendu, l'empreinte d'avant revient à l'octet (09db2f6f…) ; le second seul retiré, beafad56….
+  checklist: '1052b2717d67f35a8ca77d988225a9d4f483b4e7c409d7f2054603cf9044b671',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
