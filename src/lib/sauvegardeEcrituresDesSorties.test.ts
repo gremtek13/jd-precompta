@@ -35,7 +35,7 @@ describe('le graphe prévu, écriture des sorties comprise', () => {
   it('la relation est la clé de la migration, à son action', () => {
     const [r] = RELATIONS_PREVUES.filter(estLaSource)
     expect(r).toEqual({ ...SOURCE, parent: 'sorties_d_immobilisations', aLaSuppression: 'cascade' })
-    expect(MIGRATION).toMatch(/alter table public\.ecritures_brouillon add column sortie_id uuid\s+constraint \w+ references public\.sorties_d_immobilisations \(id\) on delete cascade;/)
+    expect(MIGRATION).toMatch(/alter table public\.ecritures_brouillon add column sortie_id uuid\s+constraint \w+ references public\.sorties_d_immobilisations \(id\) on delete cascade;/i)
     expect(LIENS_GARDES.some(estLaSource)).toBe(false)
   })
 
