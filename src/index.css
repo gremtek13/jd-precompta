@@ -153,6 +153,13 @@ h3 { font-size: 1.02rem; }
 /* Un bouton au libellé long ou saisi (le nom d'un compte bancaire, « Importer des bordereaux de télétransmission ») : `.btn` ne coupe jamais
    ses lignes, et son libellé sortirait de la zone de sa carte (de 16 px sur téléphone, sans que rien ne le dise). */
 .btn-qui-passe-a-la-ligne { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+/* Sous le doigt (un téléphone, une tablette), une cible de 40 px au moins : relevé à 390 px dans l'espace client (04/12/2026),
+   un `.btn-sm` mesurait 29 px de haut et un `.btn` 37 — « Envoyer », « J'ai payé », « Retirer » sous le pouce d'un praticien.
+   La souris garde la mise en page dense du cabinet : seule la hauteur minimale change, jamais le corps du texte. */
+@media (pointer: coarse) {
+  .btn { min-height: 40px; }
+  .tabs button { min-height: 40px; }
+}
 
 /* ---------- Cartes ---------- */
 .card {
@@ -710,6 +717,10 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
   transition: border-color var(--duree) var(--ease), color var(--duree) var(--ease), background-color var(--duree) var(--ease);
 }
 .theme-toggle:hover { border-color: var(--color-primary); color: var(--color-primary); background: var(--tint-primary); }
+/* Sous le doigt, 40 px comme les boutons (voir `.btn` sous `pointer: coarse`) : écrit APRÈS la règle de base, qu'il doit remplacer. */
+@media (pointer: coarse) {
+  .theme-toggle { width: 40px; height: 40px; }
+}
 
 /* ---------- Panneau contextuel (droite) ---------- */
 /* Le troisième volet de la coque (voir components/PanneauDroit.tsx) : même facture que le panneau

@@ -437,7 +437,7 @@ export function previsionAMontrer(lignes: readonly PrevisionPubliee[], aujourdHu
 // Les mots du client, écrits ici pour que le test les passe tous à `motsDuCabinet`.
 export const PREVISION_TITRE = 'La prévision de ton cabinet'
 export const PREVISION_MOT = 'prévision'
-export const PREVISION_PAS_UN_ENGAGEMENT = 'Une prévision, pas un engagement de ton cabinet : elle dit ce que deviendrait ton '
+export const PREVISION_PAS_UN_ENGAGEMENT = 'Une prévision, pas un engagement de ton cabinet : elle dit ce que deviendrait ton '
   + 'compte si le rythme des derniers mois se maintenait. Elle n’entre pas dans le calcul au-dessus, qui ne compte que des '
   + 'montants connus, ni dans son point le plus bas.'
 export const PREVISION_AUCUNE = 'Ton cabinet ne t’a pas publié de prévision.'
