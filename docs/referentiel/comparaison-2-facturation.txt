@@ -1,0 +1,355 @@
+# COMPARAISON N° 2 DE L'APPLICATION AU RÉFÉRENTIEL — PARTIE 5, domaines FAC (facturation), FE (facture électronique et e-reporting) et ERP (logiciels, caisse, archivage) ; OEC, LAB et PAIE ne sont pas comparés ici
+# Établie le 04/12/2026 sur docs/referentiel/regles-comptables-france-5-facturation-ordre.txt, au commit 2562cad6 du dépôt.
+# Format : IDENTIFIANT | état | où dans l'application | ce qui manque — états : couverte, dite, à la main, hors périmètre, préparée, à vérifier ; sous « couverte », un dernier champ non vide dit une LIMITE connue, pas un manque de la règle ; une sanction ou une obligation d'une plateforme agréée est « hors périmètre ».
+# Décompte (330 règles) : 105 couverte, 24 dite, 61 à la main, 108 hors périmètre, 9 préparée, 23 à vérifier — FAC (174) : 70 couverte, 3 dite, 36 à la main, 50 hors périmètre, 5 préparée, 10 à vérifier ; FE (131) : 32 couverte, 17 dite, 23 à la main, 45 hors périmètre, 4 préparée, 10 à vérifier ; ERP (25) : 3 couverte, 4 dite, 2 à la main, 13 hors périmètre, 3 à vérifier.
+# Comparaison par lecture du code, pas par exécution : chaque « où » cite un fichier lu, ou une ligne de CLAUDE.md dont l'objet a été retrouvé par grep dans src/ ou supabase/schema/ ; « — » quand rien n'a été trouvé ; les normes AFNOR n'ont pas été ouvertes.
+# ── FAC — facturation ──
+FAC-001 | couverte | src/lib/factures.ts et `enregistrer_facture` (supabase/schema) : facture et avoir émis par le dossier, ou par le cabinet mandataire (src/lib/mentionsFigeesVue.ts, P4) |
+FAC-002 | préparée | src/lib/factureInternationale.ts (régime `livraison_intracommunautaire`), drapeau `FACTURE_INTERNATIONALE_EXPORTEE` baissé, migration `facture_internationale` non appliquée | Les ventes à distance de l'article 258 A n'ont aucun régime ; e7c (CII et e-reporting) reste à écrire.
+FAC-003 | couverte | src/lib/acompteDevis.ts, src/lib/acomptesDuDevis.ts, migration `acomptes_des_devis` (CLAUDE.md, P5b) : la facture d'acompte tirée d'un devis | Limite : l'acompte d'un devis de biens ou mixte se refuse (P5B3-Q1), et aucun acompte ne se facture sans devis.
+FAC-004 | hors périmètre | — | Ventes aux enchères : aucun dossier de ce genre.
+FAC-005 | couverte | src/lib/statutTva.ts (statut exonéré et son article 261) ; src/lib/factureCii.ts (refus « toutes les opérations exonérées par les articles 261 à 261 E ») : la facture reste possible, hors plateforme |
+FAC-006 | dite | src/lib/pointsDeLaChecklist.ts (`lignes-non-rapprochees`, `sans-contrepartie`) et la relance de pièces de `send-email` (CLAUDE.md) : un débit sans justificatif se dit | Rien ne réclame la facture elle-même au fournisseur ; l'obligation de facturer reste celle des parties.
+FAC-007 | à la main | src/lib/mentionsFacture.ts : la date de la prestation se saisit à côté de la date d'émission | Aucun contrôle ne rapproche les deux dates ni ne dit qu'une facture tarde.
+FAC-008 | couverte | Facture validée figée en base (CLAUDE.md « Une facture validée est figée ») ; copie PDF des valeurs figées (src/lib/pdfFactureFigee.ts) ; pièces reçues gardées au stockage |
+FAC-009 | couverte | Table `factures_emises` figée par ses gardes, seul un brouillon se supprime (src/lib/factures.ts, `SUPPRESSION_BROUILLON_EXPORTEE`) ; sauvegarde du dossier |
+FAC-010 | à vérifier | src/lib/titreDeFacture.ts : une pièce reçue se classe « facture » à son titre « FACTURE » ou « NOTE D'HONORAIRES » | Une quittance, un relevé ou un compte rendu qui vaut facture reste au jugement du cabinet.
+FAC-011 | préparée | src/lib/factureInternationale.ts (régimes `taxable_en_france`, `hors_champ`, `prestation_hors_ue`), drapeau `FACTURE_INTERNATIONALE_EXPORTEE` baissé | La territorialité ne se juge pas avant la migration `facture_internationale` ; aujourd'hui toute facture est française.
+FAC-012 | hors périmètre | src/lib/mentionsFacture.ts : une facture à un particulier (`non_assujetti`) se fait à la demande | Commerce de détail : ni ticket ni note de caisse.
+FAC-013 | hors périmètre | src/lib/caisse.ts et src/lib/recettesDeCaisse.ts tiennent la caisse d'un BNC, pas le livre de recettes d'un commerçant | Règle écrite pour BIC et IS ; les recettes sans facture d'un vendeur (e8) sont après le MVP.
+FAC-014 | à la main | — | Rien ne dit qu'une prestation réalisée n'est pas encore facturée.
+FAC-015 | à la main | — | Le délai du 15 du mois suivant n'est connu d'aucun module, même dans la facture internationale préparée.
+FAC-016 | à la main | src/lib/mentionsFacture.ts : une période de prestation (début, fin) se saisit sur une facture | Pas de facture récapitulative de plusieurs opérations, ni de délai de fin de mois jugé.
+FAC-017 | à la main | — | La date d'une opération ne se porte pas sur une ligne : une date ou une période pour toute la facture.
+FAC-018 | couverte | src/lib/validationDeLaFacture.ts (`refusDeLaDateDEmission` : ni à venir, ni avant la plus récente de sa série), garde en base depuis le 02/11/2026 |
+FAC-019 | à vérifier | src/lib/transmissionsFactures.ts : une facture validée part sur un clic, une seule transmission active | Non trouvé : un point qui dise qu'une facture validée attend encore son dépôt.
+FAC-020 | couverte | src/lib/mentionsFigees.ts (identité, SIRET et adresse de l'émetteur figés) ; src/lib/validationDeLaFacture.ts (`refusDeLAdresseDuClient`, JJ-Q4) ; src/lib/mentionsFacture.ts (`tiers_siren`) | Limite : le SIREN du client n'est exigé qu'à la transmission (src/lib/factureCii.ts), pas à la validation.
+FAC-021 | à la main | — | Rien ne confronte le nom du client à celui de son unité légale (pas d'appel à l'annuaire ni à SIRENE pour le client).
+FAC-022 | couverte | src/lib/mentionsFigees.ts (`numeroTvaImprime`, refait en base par `numero_tva_du_vendeur`) ; case `numero_tva_attribue` d'un franchisé ou d'un exonéré (CLAUDE.md, G1.47) |
+FAC-023 | préparée | src/lib/factureInternationale.ts (numéro de TVA du client figé, régime `livraison_intracommunautaire`), drapeau baissé | Rien avant la migration `facture_internationale`.
+FAC-024 | préparée | src/lib/factureInternationale.ts (régime `autoliquidation_ue`, numéro de TVA du preneur), drapeau baissé | Rien avant la migration `facture_internationale`.
+FAC-025 | hors périmètre | — | Représentant fiscal : aucun dossier de ce genre.
+FAC-026 | hors périmètre | — | Assujetti unique : non modélisé (src/lib/statutTva.ts ne distingue pas ce cas).
+FAC-027 | couverte | `factures_emises.date_emission`, jugée à la validation (src/lib/validationDeLaFacture.ts) |
+FAC-028 | couverte | `enregistrer_facture` attribue seule le numéro ; src/lib/numerotationContinue.ts (A9a, en production depuis le 10/11/2026) |
+FAC-029 | couverte | src/lib/mentionsFacture.ts (`livraison_adresse`, code postal, ville, pays, ouverts pour des biens) ; imprimée et portée au CII |
+FAC-030 | couverte | Lignes de facture (désignation, quantité, prix unitaire hors taxe, taux) ; src/lib/factureCii.ts (`refusEmission`) ; mention de TVA du statut (src/lib/statutTva.ts) |
+FAC-031 | couverte | src/lib/articles.ts (`UNITES_ARTICLE`) et src/lib/mentionsFigees.ts (`UNITES_DE_LIGNE`) : l'unité figée par ligne |
+FAC-032 | à la main | src/lib/factureCii.ts ne refuse qu'une désignation vide | Rien ne juge qu'une désignation est trop générique.
+FAC-033 | hors périmètre | — | Services électroniques de l'article 259 D : aucun dossier de ce genre.
+FAC-034 | couverte | Le prix unitaire hors taxe de la ligne est la base de son calcul (src/lib/montantsFacture.ts, `calculerLigne`) | Limite : une remise n'est qu'une ligne à prix négatif (voir FAC-037).
+FAC-035 | couverte | Taux par ligne, imprimé (src/lib/mentionsFigeesVue.ts, `tauxImprime`) ; mention d'exonération exigée au caractère près (src/lib/validationDeLaFacture.ts) |
+FAC-036 | couverte | `nature_operation` (biens, services, mixte) dans src/lib/mentionsFacture.ts ; cadre B1, S1, M1 du CII (src/lib/factureCii.ts) | Limite : exigée à la transmission seulement ; la base l'accepte nulle à la validation (src/lib/mentionsFacture.ts).
+FAC-037 | à la main | src/lib/factureCii.ts : une remise se saisit en ligne à prix négatif | Pas de remise portée sur la ligne qu'elle diminue, ni de pied de facture pour les remises.
+FAC-038 | couverte | src/lib/mentionsFacture.ts (date de la prestation ou période) ; date du versement d'un acompte (src/lib/factureCii.ts, `dateVersement`) |
+FAC-039 | couverte | src/lib/montantsFacture.ts et la ventilation par taux du CII ; garde `montants_et_taux_a_la_validation` (CLAUDE.md, 278) |
+FAC-040 | couverte | `option_debits` figée à la validation ; mention « Option pour le paiement de la taxe d'après les débits » (src/lib/factureCii.ts) |
+FAC-041 | couverte | src/lib/statutTva.ts (`motifExoneration`) ; src/lib/validationDeLaFacture.ts (mention de TVA exigée, ligne à 0 % d'un redevable sans article refusée) |
+FAC-042 | préparée | src/lib/factureInternationale.ts (régime `autoliquidation_ue`), drapeau `FACTURE_INTERNATIONALE_EXPORTEE` baissé | L'autoliquidation interne (sous-traitance du bâtiment) n'a aucun régime.
+FAC-043 | hors périmètre | — | L'autofacturation n'existe pas dans l'application (aucune occurrence dans src/).
+FAC-044 | hors périmètre | — | Agences de voyages.
+FAC-045 | hors périmètre | — | Régime de la marge.
+FAC-046 | hors périmètre | — | Moyens de transport neufs.
+FAC-047 | hors périmètre | — | Enchères sous le régime de la marge.
+FAC-048 | couverte | src/lib/statutTva.ts (`MENTION_FRANCHISE`, `refusTauxPositif`) ; garde `montants_et_taux_a_la_validation` : aucune ligne taxée en franchise (CLAUDE.md, FACT2-Q2) |
+FAC-049 | couverte | Même garde : un franchisé ou un exonéré ne valide aucune ligne taxée (CLAUDE.md, FACT2-Q2) |
+FAC-050 | hors périmètre | — | TVA étrangère facturée : non modélisée.
+FAC-051 | hors périmètre | — | Exploitants agricoles.
+FAC-052 | à la main | src/lib/factureCii.ts (`TAUX_ADMIS`, une liste sans dates) | Aucun taux n'est borné dans le temps.
+FAC-053 | couverte | Mention du mandat imprimée et nommée à la confirmation (src/lib/mentionsFigeesVue.ts, pages/dossier/FactureApercu.tsx ; CLAUDE.md, P4) |
+FAC-054 | couverte | L'application imprime toujours le numéro de TVA attribué et la mention d'exonération : la dispense n'est pas employée |
+FAC-055 | hors périmètre | — | Ventes à distance et livraisons intracommunautaires.
+FAC-056 | couverte | src/lib/mentionsFacture.ts (migration `mentions_de_la_facture`) : SIREN du client, catégorie de l'opération, option pour les débits, adresse de livraison |
+FAC-057 | couverte | Les quatre mentions se saisissent et s'impriment dès aujourd'hui (src/lib/mentionsFacture.ts) | Limite : aucune n'est exigée selon la date ; le SIREN et la catégorie ne sont exigés qu'à la transmission.
+FAC-058 | couverte | src/lib/validationDeLaFacture.ts (`ADRESSE_DU_CLIENT_EXIGEE`) ; émetteur figé (src/lib/mentionsFigees.ts) | Limite : pas d'adresse de facturation distincte de l'adresse du client.
+FAC-059 | couverte | Lignes de facture et date de prestation (src/lib/mentionsFacture.ts, src/lib/factureCii.ts) |
+FAC-060 | à la main | src/lib/factureCii.ts : ligne à prix négatif | Voir FAC-037 : aucune réduction de prix nommée comme telle.
+FAC-061 | dite | src/lib/factureCii.ts (« La date d'échéance est à indiquer », dit avant la validation par `apercuDeTransmission`) ; proposée depuis le délai des paramètres | Une facture se valide sans échéance tant qu'elle ne part pas par une plateforme.
+FAC-062 | couverte | src/lib/parametresFacturation.ts (`escompte`, proposé « Pas d'escompte pour paiement anticipé. »), figé et imprimé (src/lib/mentionsFigees.ts) | Limite : non exigé à la validation.
+FAC-063 | couverte | src/lib/mentionsFigeesVue.ts (`REFUS_SANS_PENALITES` : une facture à une entreprise dit son taux) ; src/lib/parametresFacturation.ts (`penalites`) |
+FAC-064 | couverte | src/lib/mentionsFacture.ts (`PHRASE_DE_RETARD`) et src/lib/factureCii.ts (`INDEMNITE_DE_RECOUVREMENT`, 40 €) |
+FAC-065 | couverte | src/lib/mentionsFacture.ts (`numero_engagement`, `bonDeCommandeOuvert` ; A7B-Q3) ; BT-13 du CII |
+FAC-066 | couverte | src/lib/mentionsFigees.ts (dénomination, forme juridique, capital, `rcs_ville` figés) ; src/lib/mentionsFigeesVue.ts (`formeEtCapital`) | Limite : capital et RCS ne sont pas exigés ; « en liquidation » n'est qu'un texte libre (`mentions_identite`).
+FAC-067 | couverte | src/lib/mentionsFigees.ts (`porteLaMentionEI`, refus de la validation, C. com. art. R526-27) |
+FAC-068 | à la main | src/lib/parametresFacturation.ts : `mentions_complementaires`, texte libre | Aucun champ pour l'assurance, l'assureur ni la couverture ; rien ne le rappelle à un artisan.
+FAC-069 | à la main | Texte libre des mentions complémentaires | Rien ne propose la mention de l'adhérent d'un organisme agréé.
+FAC-070 | hors périmètre | — | Éco-participation : aucun champ, aucun dossier de ce genre.
+FAC-071 | à la main | Texte libre des mentions complémentaires | Le médiateur de la consommation n'est nommé nulle part (aucune occurrence dans src/).
+FAC-072 | couverte | src/lib/numerotationContinue.ts : séries des factures et des avoirs, du client et du mandataire |
+FAC-073 | couverte | src/lib/numerotationContinue.ts (`jugement_de_la_serie`, `modeles_se_recouvrent`) ; src/lib/validationDeLaFacture.ts (chronologie de la série) |
+FAC-074 | couverte | Série propre au mandataire, M<année>- et MA<année>- (CLAUDE.md « La racine du mandataire », A9a) | Limite : pas de série par site ni par catégorie de clients.
+FAC-075 | hors périmètre | — | Séries par État : sans objet.
+FAC-076 | couverte | Série du mandataire tenue par dossier, donc par mandant (src/lib/numerotationContinue.ts, MEG1-Q5) |
+FAC-077 | couverte | Deux séries par dossier, choisie selon qui valide ; préfixe M (src/lib/validationDeLaFacture.ts, `serieDeLaValidation`) |
+FAC-078 | couverte | Le numéro ne s'attribue qu'à la validation, la facture figée ensuite ; trous d'une suite reprise levés par un geste du chef (src/lib/numerotationContinue.ts, `continuite_des_series`) |
+FAC-079 | couverte | Unicité tenue en base par la numérotation ; `numeroAdmis` (src/lib/factureCii.ts) |
+FAC-080 | couverte | src/lib/factures.ts (`refusAvoir`, l'avoir cite sa facture et reprend ses mentions) ; src/lib/mentionsFigeesVue.ts (`mentionDeLAvoirProposee`) |
+FAC-081 | couverte | Garde en base d'une facture validée ; avoir puis nouvelle facture (CLAUDE.md « Une facture validée est figée ») |
+FAC-082 | couverte | src/lib/factureCii.ts : numéro et date de la facture corrigée exigés dans l'avoir transmis |
+FAC-083 | couverte | L'avoir porte la TVA de ses lignes, en négatif (src/lib/factures.ts) | Limite : le rabais « net de taxe » et sa mention n'existent pas.
+FAC-084 | couverte | Date du versement d'une facture d'acompte (src/lib/factureCii.ts, `refusDeLAcompte` ; src/lib/acompteDevis.ts) |
+FAC-085 | couverte | La finale reprend ses acomptes en lignes négatives qui citent leur facture (src/lib/factureCii.ts, BG-3 ; src/lib/acomptesDesFactures.ts) |
+FAC-086 | couverte | Date du versement portée au CII d'une facture d'acompte (code 386, src/lib/factureCii.ts) |
+FAC-087 | à la main | — | Arrhes et dépôts de garantie : aucun traitement.
+FAC-088 | couverte | Le cabinet valide au nom et pour le compte du dossier : mandataire figé, série M, mention imprimée (src/lib/mentionsFigees.ts, src/lib/validationDeLaFacture.ts) |
+FAC-089 | hors périmètre | — | Autofacturation.
+FAC-090 | hors périmètre | — | Mandataire établi hors de l'Union.
+FAC-091 | couverte | Mission « Mandat de facturation » d'une lettre de mission (src/lib/lettresDeMissionVue.ts ; LM4 en production) | Limite : la validation par le cabinet ne vérifie pas qu'une lettre porte ce mandat.
+FAC-092 | couverte | Les gardes de la validation valent pour tout auteur, cabinet mandataire compris (src/lib/mentionsFigees.ts) |
+FAC-093 | couverte | Une seule forme de facture, avec toutes ses mentions |
+FAC-094 | hors périmètre | — | Transport routier.
+FAC-095 | à la main | Un ticket ou une note se dépose comme une pièce (dépôt, `receive-email`) | Rien ne distingue une facture au nom de l'entreprise d'un ticket ; côté vendeur, les recettes sans facture (e8) sont après le MVP.
+FAC-096 | à la main | — | Le seuil de 25 € et la note due à un consommateur ne sont dits nulle part.
+FAC-097 | à la main | — | Idem FAC-096.
+FAC-098 | à la main | — | Idem FAC-096.
+FAC-099 | à vérifier | Une facture à un particulier porte la date, l'émetteur, le client, les lignes, le hors taxe et le TTC (src/lib/mentionsFacture.ts, type `non_assujetti`) | Le lieu d'exécution n'a pas de champ ; aucun document « note ».
+FAC-100 | à la main | Une facture à un particulier se garde comme toute facture | Aucune note en double, aucun classement par date propre aux notes.
+FAC-101 | hors périmètre | — | Affichage au lieu de paiement.
+FAC-102 | couverte | Une note d'honoraires se fait comme une facture, mêmes mentions et même série (src/lib/factures.ts) | Limite : le document s'intitule « FACTURE » (src/lib/pdfFactureFigee.ts).
+FAC-103 | hors périmètre | — | Sanction.
+FAC-104 | hors périmètre | src/lib/devis.ts l'écarte en tête (« l'information écrite préalable d'un professionnel de santé ») ; CLAUDE.md : les devis de soins hors de l'application | Décision du cabinet.
+FAC-105 | à la main | src/lib/devis.ts : un devis se fait, s'envoie et s'accepte | Rien n'impose ni ne rappelle l'information précontractuelle d'un consommateur.
+FAC-106 | hors périmètre | src/lib/devis.ts écarte les devis réglementés d'une profession | Bâtiment.
+FAC-107 | hors périmètre | src/lib/devis.ts écarte les devis réglementés d'une profession | Déménagement, optique, funéraire, etc.
+FAC-108 | couverte | src/lib/devis.ts (validité imprimée et jugée au jour de Paris, réponse du client, facture tirée du devis ; acceptation après la validité sur confirmation) |
+FAC-109 | couverte | RGPD.md § 5 (dix ans retenus, LPF art. L102 B au 01/01/2027) ; rien ne se purge seul ; facture figée |
+FAC-110 | couverte | Idem FAC-109 pour les pièces d'achat ; fichier d'une pièce figée gardé par le stockage (CLAUDE.md, `fichier_fige`) |
+FAC-111 | couverte | RGPD.md § 5 : dix ans commandent pour tout dossier |
+FAC-112 | couverte | Dépôt d'une pièce numérisée (src/lib/bornesStockage.ts : PDF, JPEG, PNG), gardée au stockage |
+FAC-113 | à la main | — | La fidélité de la numérisation (image, couleurs) dépend de celui qui photographie ; rien ne la juge.
+FAC-114 | à vérifier | Empreinte SHA-256 calculée au dépôt (`storage_hash`, src/lib/paquetDArchive.ts) et scellée à la validation de l'exercice (INAL2) | JPEG et PNG admis, pas de PDF/A-3 ni de cachet serveur ; l'empreinte vit en base, pas avec le fichier.
+FAC-115 | à vérifier | Instant du dépôt de la pièce en base et horodatage dans la clé du fichier (src/lib/cleDuFichier.ts) | C'est l'heure du dépôt, pas celle de la numérisation ; à juger.
+FAC-116 | hors périmètre | — | Conséquence fiscale, pas un traitement.
+FAC-117 | à vérifier | La facture émise vit en base, figée ; son PDF se produit de ses valeurs figées (src/lib/pdfFactureFigee.ts) | Aucun PDF signé ou scellé n'est gardé comme original de l'envoi papier.
+FAC-118 | à vérifier | Reçue : l'original XML ou Factur-X se dépose tel quel (src/lib/receptionPlateforme.ts) ; émise : seule l'empreinte SHA-256 du CII est gardée (`transmissions_factures.sha256`) | Le XML émis n'est pas conservé par l'application : il se régénère des valeurs figées, l'original restant chez la plateforme.
+FAC-119 | à vérifier | Idem FAC-118 : l'original reçu est gardé entier | Pour une facture émise, le message transmis n'est pas gardé.
+FAC-120 | couverte | Lecture en clair d'une facture reçue (src/lib/factureElectronique.ts, src/lib/factureRecueVue.ts, version lisible téléchargée) ; aperçu d'une facture émise |
+FAC-121 | hors périmètre | — | Conséquence fiscale.
+FAC-122 | hors périmètre | — | Factures sur papier.
+FAC-123 | couverte | Base et stockage du projet en eu-west-1, Union européenne (CLAUDE.md, « Backend Supabase ») |
+FAC-124 | à la main | Pack, paquet d'archive et FEC se remettent par le cabinet | Aucun accès en ligne pour l'administration.
+FAC-125 | à la main | — | Le stockage est hors de France (Irlande) : la déclaration du lieu au service des impôts n'est dite nulle part (« lieu de stockage » et « L102 C » : aucune occurrence dans src/, RGPD.md ni PLAN_DE_REPRISE.md).
+FAC-126 | couverte | src/lib/parametresFacturation.ts (`PROPOSITIONS_PAR_DEFAUT`, trente jours) |
+FAC-127 | à vérifier | Délai des paramètres et d'un contact borné à soixante jours (src/lib/parametresFacturation.ts `DELAI_MAX_JOURS`, src/lib/contacts.ts) | Non trouvé : un contrôle de la date d'échéance saisie sur la facture elle-même.
+FAC-128 | à la main | — | Le délai de quarante-cinq jours fin de mois n'est pas connu.
+FAC-129 | à la main | — | Pas de facture périodique.
+FAC-130 | à la main | — | Procédure d'acceptation : aucun traitement.
+FAC-131 | hors périmètre | — | Transport.
+FAC-132 | hors périmètre | — | Denrées périssables.
+FAC-133 | hors périmètre | — | Boissons, alimentaire.
+FAC-134 | hors périmètre | — | Délais dérogatoires de secteur.
+FAC-135 | hors périmètre | — | Accords de secteur.
+FAC-136 | hors périmètre | — | Achats en franchise pour l'exportation.
+FAC-137 | hors périmètre | — | Outre-mer, marchandises importées.
+FAC-138 | hors périmètre | — | Sociétés aux comptes certifiés.
+FAC-139 | hors périmètre | — | Rescrit de secteur.
+FAC-140 | couverte | src/lib/parametresFacturation.ts (`penalites`, proposées), figées et imprimées (src/lib/mentionsFigees.ts) |
+FAC-141 | couverte | src/lib/mentionsFacture.ts (`PHRASE_DE_RETARD`, trois fois le taux légal) ; src/lib/relances.ts cite le plancher | Limite : le texte des pénalités est libre, un taux inférieur n'est pas refusé.
+FAC-142 | couverte | src/lib/relances.ts (taux de la BCE majoré de dix points) ; src/lib/parametresFacturation.ts (proposition par défaut) |
+FAC-143 | couverte | src/lib/relances.ts : le taux de la BCE semestre par semestre, un semestre absent demandé (`taux_manquant`) |
+FAC-144 | dite | src/lib/relances.ts : pénalités calculées et montrées dès le lendemain de l'échéance, « jamais facturées » (CLAUDE.md, C5) | Aucune facture ni écriture de pénalités.
+FAC-145 | couverte | Indemnité de 40 € imprimée (src/lib/factureCii.ts) et comptée dans la relance (src/lib/relances.ts) |
+FAC-146 | à la main | — | Indemnisation complémentaire : aucun traitement.
+FAC-147 | à la main | — | Procédure collective du client : inconnue de l'application.
+FAC-148 | couverte | src/lib/relances.ts (un particulier ne doit ni pénalités ni indemnité) ; mention sans la phrase de retard pour un particulier (src/lib/mentionsFigeesVue.ts, FACT-Q1) |
+FAC-149 | à la main | — | Des pénalités reçues ou versées se classent à la main ; rien ne dit qu'elles sont hors du champ de la TVA.
+FAC-150 | hors périmètre | — | Sanction.
+FAC-151 | hors périmètre | — | Sanction.
+FAC-152 | hors périmètre | — | Sanction.
+FAC-153 | hors périmètre | — | Sanction.
+FAC-154 | hors périmètre | — | Sanction.
+FAC-155 | hors périmètre | — | Sanction.
+FAC-156 | hors périmètre | — | Sanction.
+FAC-157 | hors périmètre | — | Sanction.
+FAC-158 | hors périmètre | — | Sanction.
+FAC-159 | hors périmètre | — | Sanction.
+FAC-160 | hors périmètre | — | Sanction.
+FAC-161 | hors périmètre | — | Sanction.
+FAC-162 | hors périmètre | — | Sanction.
+FAC-163 | à la main | src/lib/factureCii.ts : une facture émise est en euros (`InvoiceCurrencyCode` EUR) | Aucune facture émise en devise.
+FAC-164 | à vérifier | Pièces reçues en devise : taux de la BCE figé sur la pièce (src/lib/devises.ts, Edge Function `taux-change-bce`) | Non vérifié : que le jour du taux soit celui de l'exigibilité de la taxe.
+FAC-165 | à la main | — | Pas de facture émise en devise.
+FAC-166 | à la main | — | Factures émises en français seulement ; une pièce reçue en langue étrangère entre telle quelle.
+FAC-167 | couverte | L'application n'imprime qu'en français |
+FAC-168 | couverte | Devise du CII (src/lib/factureCii.ts) ; montants encaissés en euros (src/lib/cdarEncaissee.ts, src/lib/ereporting.ts) |
+FAC-169 | à la main | — | Aucun document de conditions générales de vente (aucune occurrence dans src/).
+FAC-170 | à la main | — | Idem FAC-169.
+FAC-171 | à la main | Les conditions figées d'une facture portent le taux des pénalités et l'indemnité (src/lib/mentionsFigeesVue.ts) | Rien pour des conditions générales à part de la facture.
+FAC-172 | hors périmètre | — | Sanction.
+FAC-173 | à la main | — | Rétractation, garanties, médiateur : rien.
+FAC-174 | couverte | Facture figée par ses gardes ; empreinte du CII transmis (`transmissions_factures.sha256`) ; empreinte et fichier figé des pièces (INAL1, INAL2) ; aperçu lisible |
+# ── FE — facture électronique et e-reporting ──
+FE-001 | couverte | Edge Function `plateforme-agreee` (rend les factures reçues), src/lib/receptionPlateforme.ts, src/lib/factureElectronique.ts (CII, UBL), src/lib/factureX.ts ; obligation dite par src/lib/statutTva.ts (`DEBUT_RECEPTION`) | Limite : aucune plateforme réelle n'a encore été appelée (CLAUDE.md) ; la réception reste à éprouver chez un client.
+FE-002 | hors périmètre | src/lib/statutTva.ts : l'application ne distingue ni une ETI ni une grande entreprise |
+FE-003 | couverte | src/lib/statutTva.ts (`DEBUT_EMISSION_PME`) ; émission en CII (src/lib/factureCii.ts) déposée par `plateforme-agreee` ou `superpdp-emit` | Limite : l'essai réel de l'émission reste à faire, sur le bac à sable de Super PDP (CLAUDE.md).
+FE-004 | couverte | src/lib/periodesEreporting.ts (`DEBUT_EREPORTING_PME`, `dansLObligation`) |
+FE-005 | dite | src/lib/statutTva.ts (phrase du calendrier : « 1er septembre 2026 pour une ETI ou une grande entreprise ») | La taille d'un dossier n'est ni saisie ni calculée.
+FE-006 | couverte | La transmission part d'un clic, facture par facture (src/lib/transmissionsFactures.ts) |
+FE-007 | dite | src/lib/statutTva.ts (« Recevoir ses factures d'achat électroniques », due depuis le 01/09/2026, même exonéré ou en franchise) |
+FE-008 | couverte | Les deux dates légales sont celles du code (src/lib/statutTva.ts, src/lib/periodesEreporting.ts) |
+FE-009 | à la main | — | Rien ne garde la preuve des démarches de mise en conformité d'un dossier.
+FE-010 | à la main | Une facture reçue par e-mail ou en PDF entre comme pièce et se compte (`receive-email`, dépôt) | Rien ne dit qu'une facture d'un fournisseur français reçue hors plateforme depuis le 01/09/2026 est à régulariser.
+FE-011 | couverte | src/lib/factureCii.ts (`refusEmission` : seule une facture à un assujetti ou à un organisme public part par la plateforme) |
+FE-012 | couverte | src/lib/factureCii.ts (refus d'une facture toute exonérée par les articles 261 à 261 E) ; src/lib/periodesEreporting.ts (les opérations exonérées sortent de l'e-reporting) |
+FE-013 | dite | src/lib/statutTva.ts (réception due pour un dossier exonéré) ; src/lib/etatFactureElectronique.ts et src/lib/encartFactureElectronique.ts (« active » ou « à compléter », ce qui manque nommé) | Le choix de la plateforme reste au client ; l'application ne le fait pas.
+FE-014 | à vérifier | src/lib/factureInternationale.ts (régime `hors_champ`), drapeau baissé | Hors de ce régime préparé, rien ne marque une opération hors du champ de la TVA.
+FE-015 | couverte | src/lib/factureCii.ts (particulier et client étranger renvoyés à l'e-reporting) ; src/lib/ereporting.ts (`declarationDesVentes`) | Limite : la vente à un client établi hors de France attend e7c.
+FE-016 | couverte | src/lib/statutTva.ts et src/lib/periodesEreporting.ts : un franchisé reçoit, émet et déclare par bimestre |
+FE-017 | hors périmètre | — | Opérations classifiées ; les livraisons intracommunautaires attendent e7.
+FE-018 | couverte | Seules les factures et les avoirs validés se transmettent ; src/lib/devis.ts : un devis n'entre pas dans la facture électronique |
+FE-019 | hors périmètre | — | Assujetti non établi en France.
+FE-020 | à vérifier | src/lib/mentionsFacture.ts (`organisme_public`, code service, numéro d'engagement) ; src/lib/factureCii.ts (SIRET du service) | Le passage par Chorus Pro dépend de la plateforme du client ; jamais éprouvé.
+FE-021 | couverte | L'original reçu est la pièce (src/lib/receptionPlateforme.ts) ; l'émise part en CII |
+FE-022 | à la main | Edge Function `send-email` : une facture part en e-mail sur un clic | Rien ne recueille l'accord du destinataire hors de l'obligation.
+FE-023 | à vérifier | La facture électronique part en CII par une plateforme, l'e-mail à part (src/lib/transmissionsFactures.ts, `send-email`) | Non trouvé : une phrase qui dise que le PDF envoyé par e-mail n'est pas la facture électronique.
+FE-024 | à la main | src/lib/factureCii.ts : les données partent structurées, la désignation de chaque ligne telle quelle | Rien ne retient la dénomination d'une opération couverte par le secret professionnel (aucune occurrence dans le générateur).
+FE-025 | couverte | Une connexion par dossier à la plateforme du client (`connexions_plateformes`, `plateforme-agreee`) ; Super PDP (`superpdp-*`) | Limite : aucune plateforme réelle encore appelée.
+FE-026 | couverte | Plateforme du client et Super PDP coexistent, une seule transmission active par facture tous canaux confondus (src/lib/transmissionsFactures.ts) |
+FE-027 | couverte | L'application produit le CII et le dépose par une plateforme agréée ; elle n'en est pas une (CLAUDE.md, « Services externes ») | Limite : aucune plateforme réelle encore appelée.
+FE-028 | hors périmètre | — | Liberté de choix : pas un traitement.
+FE-029 | hors périmètre | — | Immatriculation des plateformes.
+FE-030 | hors périmètre | — | Liste des plateformes.
+FE-031 | hors périmètre | — | Dossier d'immatriculation d'une plateforme.
+FE-032 | hors périmètre | — | Audit d'une plateforme.
+FE-033 | hors périmètre | — | Renouvellement d'une plateforme.
+FE-034 | hors périmètre | — | Obligation de la plateforme ; l'application contrôle avant le dépôt (voir FE-053).
+FE-035 | hors périmètre | — | Obligation de la plateforme.
+FE-036 | hors périmètre | — | Obligation de la plateforme.
+FE-037 | hors périmètre | — | Obligation de la plateforme.
+FE-038 | hors périmètre | — | Interopérabilité des plateformes.
+FE-039 | hors périmètre | — | Concentrateur de l'administration.
+FE-040 | hors périmètre | — | Protocole de l'administration.
+FE-041 | hors périmètre | — | Annuaire tenu par l'État et les plateformes.
+FE-042 | hors périmètre | — | Contenu de l'annuaire.
+FE-043 | à la main | src/lib/adressesReception.ts : l'adresse de réception est déclarée et datée, « rien ici n'appelle l'annuaire » ; lien vers le portail | La consultation de l'annuaire se fait à la main, sur le portail.
+FE-044 | couverte | src/lib/adressesReception.ts (`MAILLES_ADRESSE`) ; src/lib/mentionsFacture.ts (`FORME_ADRESSE_ELECTRONIQUE` : SIREN, SIREN_SIRET, routage, suffixe) |
+FE-045 | à la main | — | L'accord formel donné à une plateforme se fait hors de l'application ; rien ne le garde.
+FE-046 | hors périmètre | — | Conservation par la plateforme.
+FE-047 | hors périmètre | — | Procédure entre plateformes.
+FE-048 | hors périmètre | — | Litige entre plateformes.
+FE-049 | hors périmètre | — | Obligation de l'ancienne plateforme.
+FE-050 | couverte | Émission en CII (src/lib/factureCii.ts) ; lecture du CII, de l'UBL et du Factur-X (src/lib/factureElectronique.ts, src/lib/factureX.ts) | Limite : ni UBL ni Factur-X à l'émission.
+FE-051 | couverte | src/lib/factureCii.ts (`PROFIL_EN16931`), jugé par le validateur officiel (outils/facturation/valider.mjs) | Limite : le profil étendu français n'est pas produit.
+FE-052 | préparée | src/lib/fichierEreporting.ts et src/lib/fluxEreporting.ts, drapeau `IDENTIFIANT_DU_FICHIER_EXPORTE` baissé (migration de l'identifiant à coller, E6Q8-Q1) | Le fichier ne se télécharge pas encore.
+FE-053 | couverte | src/lib/factureCii.ts (`refusEmission` : données obligatoires, clés du SIREN et du SIRET, TVA par taux, numéro admis), dit avant le clic |
+FE-054 | couverte | src/lib/superpdpStatuts.ts (`fr:200`) ; état `depose` (src/lib/transmissionsFactures.ts) |
+FE-055 | couverte | src/lib/transmissionsFactures.ts (`STATUTS_ANNULATION_*`, 213) ; src/lib/cdarRecu.ts |
+FE-056 | couverte | Le refus (210) d'une facture émise se lit et l'annule (src/lib/transmissionsFactures.ts) | Limite : l'application n'émet aucun refus pour une facture reçue.
+FE-057 | dite | Registre des encaissements et déclaration « hors application » (src/lib/encaissementsFactures.ts) ; message en module (src/lib/cdarEncaissee.ts) | L'étape d6 reste : aucune Edge Function n'envoie le statut, il se porte à la main sur la plateforme.
+FE-058 | à la main | Les statuts facultatifs se lisent (src/lib/superpdpStatuts.ts) | Aucun statut de litige ne s'émet.
+FE-059 | hors périmètre | Les statuts reçus se relèvent sur un clic (src/lib/cdarRecu.ts) | Obligation de la plateforme.
+FE-060 | couverte | `garder_transmission_facture` et l'avoir interne (src/lib/transmissionsFactures.ts) |
+FE-061 | hors périmètre | — | Obligation de la plateforme.
+FE-062 | couverte | src/lib/factureCii.ts : identifiants, cadre, date, numéro, facture corrigée, option pour les débits, bases et taxe par taux, totaux, motif d'exonération, devise, date de prestation, date d'acompte | Limite : pays et numéro de TVA d'un client étranger attendent e7.
+FE-063 | à vérifier | src/lib/factureCii.ts : lignes (désignation, quantité, prix), adresse de livraison, date de la facture corrigée, escompte (`conditionsFigees`) | Minorations et majorations ne partent qu'en lignes négatives ; éco-participation absente.
+FE-064 | hors périmètre | — | Décompte informatif.
+FE-065 | préparée | src/lib/factureInternationale.ts (`exportation`, `livraison_intracommunautaire`), drapeau `FACTURE_INTERNATIONALE_EXPORTEE` baissé | e7c (le CII et l'e-reporting de ces ventes) n'est pas écrit.
+FE-066 | préparée | src/lib/factureInternationale.ts (`autoliquidation_ue`, `prestation_hors_ue`), même drapeau | e7c n'est pas écrit.
+FE-067 | dite | src/lib/ereporting.ts (`declarationDesVentes` : les factures à un particulier, agrégées) ; déclaration hors application (src/lib/declarationsEreporting.ts) | Rien ne se transmet ; les recettes sans facture (e8) sont après le MVP.
+FE-068 | dite | src/lib/ereporting.ts (`declarationDesAchats`, depuis les fiches « hors de France », src/lib/piecesHorsDeFrance.ts) | Rien ne se transmet : la déclaration se fait sur la plateforme et se note dans l'application.
+FE-069 | à vérifier | La fiche d'un achat hors de France exclut Monaco et l'outre-mer (CLAUDE.md, « L'e-reporting ») | Les flux avec Monaco ne se déclarent donc pas ; à rapprocher de la règle.
+FE-070 | hors périmètre | — | Guichet unique, opérations classifiées.
+FE-071 | dite | src/lib/ereporting.ts : ventes à un particulier par jour, achats facture par facture |
+FE-072 | dite | src/lib/ereporting.ts (bloc 10.3 : catégorie, option pour les débits, base et taxe par taux, date) |
+FE-073 | dite | src/lib/ereporting.ts (`CategorieTransactions` : TLB1 et TPS1) | Les opérations non situées en France et le régime de la marge n'ont pas de catégorie.
+FE-074 | préparée | src/lib/factureInternationale.ts, drapeau baissé | e7c n'est pas écrit.
+FE-075 | couverte | src/lib/periodesEreporting.ts (`transmissionAttendue`) ; src/lib/ereporting.ts : rien ne se déclare à blanc | Limite : pour les paiements, l'absence de transmission est dite « à confirmer ».
+FE-076 | dite | src/lib/periodesEreporting.ts (décade pour le réel normal mensuel, échéance la plus proche retenue) |
+FE-077 | dite | src/lib/periodesEreporting.ts (chaque mois pour le réel normal trimestriel) |
+FE-078 | à vérifier | src/lib/periodesEreporting.ts écarte le régime simplifié (« supprimé au 01/01/2027 », actualité d'impots.gouv.fr du 22/09/2026) | Le référentiel garde ce régime : les deux sources sont à rapprocher.
+FE-079 | dite | src/lib/periodesEreporting.ts (bimestre civil en franchise, échéance retenue le 25) | Le remboursement forfaitaire agricole n'est pas modélisé.
+FE-080 | dite | src/lib/periodesEreporting.ts (`obligationsEreporting`, paiements) ; src/lib/ereporting.ts (`declarationDesPaiements`) |
+FE-081 | couverte | src/lib/periodesEreporting.ts (`surDebits` : paiements non attendus) ; src/lib/statutTva.ts |
+FE-082 | couverte | Le registre des encaissements est celui de l'émetteur (src/lib/encaissementsFactures.ts) |
+FE-083 | dite | src/lib/cdarEncaissee.ts et src/lib/ereporting.ts : date de l'encaissement, montant par taux en euros, numéro de la facture | Rien ne se transmet.
+FE-084 | dite | src/lib/cdarEncaissee.ts (statut 212) ; src/lib/fluxEreporting.ts (flux agrégé) | Le statut ne s'envoie pas (d6) ; le fichier attend son drapeau.
+FE-085 | dite | src/lib/periodesEreporting.ts (`frequenceDesPaiements`, `periodeDe`) |
+FE-086 | à vérifier | — | Non trouvé : un traitement des paiements d'une facture à un organisme public.
+FE-087 | hors périmètre | — | Sanction.
+FE-088 | hors périmètre | — | Sanction d'une plateforme.
+FE-089 | hors périmètre | — | Sanction.
+FE-090 | hors périmètre | — | Sanction.
+FE-091 | hors périmètre | — | Sanction d'une plateforme.
+FE-092 | hors périmètre | — | Sanction.
+FE-093 | à vérifier | src/lib/pisteAudit.ts relie l'écriture, la pièce, la facture, l'encaissement et le relevé | C'est le chemin de révision des écritures ; rien ne la présente comme la piste d'audit fiable des factures.
+FE-094 | à la main | — | Le dimensionnement des contrôles est l'affaire de l'assujetti.
+FE-095 | couverte | Rapprochement d'une pièce ou d'un encaissement avec son mouvement (pages/dossier/FicheMouvement.tsx, src/lib/encaissementsFactures.ts) ; devis lié à sa facture (src/lib/devis.ts) | Limite : ni bon de commande ni bon de livraison, seulement le numéro du bon de commande.
+FE-096 | couverte | src/lib/doublonsProbables.ts, empreinte du fichier avant tout dépôt, vente entrée deux fois (CLAUDE.md, « La pièce jumelle ») ; `concordanceAvecLeDossier` à la réception (src/lib/factureElectronique.ts) |
+FE-097 | couverte | src/lib/pisteAudit.ts cite la facture, son exemplaire ou le CII transmis, le registre et le relevé ; le devis cite sa facture | Limite : la commande et la livraison n'ont pas de document.
+FE-098 | à vérifier | La documentation des traitements entre dans le paquet d'archive (src/lib/paquetDArchive.ts, INAL4) | Non vérifié : qu'elle décrive les contrôles de la piste d'audit des factures.
+FE-099 | couverte | RGPD.md § 5 (dix ans) ; paquet d'archive d'un exercice validé (src/lib/paquetDArchive.ts) |
+FE-100 | hors périmètre | — | Conséquence fiscale.
+FE-101 | à la main | src/lib/pisteAudit.ts est le chemin de révision | Rien, à l'écran, ne distingue les deux notions.
+FE-102 | hors périmètre | — | Signature qualifiée : non employée.
+FE-103 | hors périmètre | — | Cachet qualifié : non employé.
+FE-104 | hors périmètre | — | EDI.
+FE-105 | hors périmètre | — | EDI.
+FE-106 | à la main | Un seul numéro de bon de commande par facture (src/lib/mentionsFacture.ts) | Plusieurs commandes ou livraisons ne se citent pas.
+FE-107 | à la main | src/lib/factureCii.ts : « les cadres « déjà payée », de sous-traitance ou de cotraitance ne sont pas modélisés » | Une facture réglée à son émission part sous le cadre ordinaire.
+FE-108 | à la main | — | Tiers payeur : aucun traitement.
+FE-109 | à la main | Notes de frais (CLAUDE.md, B7) et dépôt de pièces | Rien ne distingue la facture au nom de l'entreprise, attendue par la plateforme, du ticket au nom du collaborateur.
+FE-110 | hors périmètre | — | Carte d'achat.
+FE-111 | hors périmètre | — | Affacturage.
+FE-112 | à la main | — | Facture adressée à un autre que l'acheteur : aucun traitement.
+FE-113 | hors périmètre | src/lib/factureCii.ts dit ces cadres non modélisés | Sous-traitance et co-traitance.
+FE-114 | à la main | — | Aucun traitement.
+FE-115 | à la main | — | Débours : aucune ligne ni mention propre (aucune occurrence dans le générateur).
+FE-116 | hors périmètre | — | Places de marché.
+FE-117 | à la main | — | Note de débit : aucun type de document.
+FE-118 | à vérifier | Mandat de facturation : série M et mention imprimée (src/lib/validationDeLaFacture.ts, src/lib/mentionsFigeesVue.ts) | Non trouvé : le mandataire dans le CII ; l'autofacturation n'existe pas.
+FE-119 | couverte | src/lib/factureCii.ts : acompte en 386, finale en 380 sous le cadre 4 avec sa référence BG-3, avoir d'acompte en 503 (CLAUDE.md, P5b) | Limite : l'avoir d'une finale qui défait ses reprises ne se transmet pas.
+FE-120 | à la main | Conditions d'escompte imprimées (src/lib/parametresFacturation.ts) | Un escompte pris au paiement n'a pas de traitement à l'encaissement.
+FE-121 | hors périmètre | — | Autofacturation avec un particulier.
+FE-122 | hors périmètre | — | Arrhes, bons cadeaux.
+FE-123 | à la main | Un ticket de péage ou une note de restaurant se dépose comme une pièce | Rien de propre à ce cas ; côté vendeur, e8 est après le MVP.
+FE-124 | hors périmètre | — | Assujetti unique.
+FE-125 | à la main | — | Vente à un particulier facturée après coup : aucun traitement.
+FE-126 | couverte | Nature « mixte », cadre M1 (src/lib/factureCii.ts) |
+FE-127 | à la main | Plusieurs encaissements partiels d'une facture se tiennent au registre | Ni abonnement ni échéancier.
+FE-128 | hors périmètre | — | Régime de la marge.
+FE-129 | dite | Registre des encaissements net des retraits et des contre-passations, par taux (src/lib/encaissementsFactures.ts ; CLAUDE.md, « Les encaissements ») | Rien ne se transmet ; la période « à rectifier » (e5b2) attend `IDENTIFIANT_DU_FICHIER_EXPORTE`.
+FE-130 | à la main | — | Notes d'auteur : aucun traitement.
+FE-131 | à la main | — | Voir FE-024 : la désignation part telle quelle.
+# ── ERP — logiciels, caisse, archivage ──
+ERP-001 | dite | src/lib/droitsAcces.ts : la saisie des espèces par le praticien « devrait passer par un logiciel de caisse certifié ou attesté […], ce que l'application n'est pas » ; la case « Caisse » refusée à un dossier redevable |
+ERP-002 | couverte | src/lib/caisse.ts : la caisse d'un BNC tenue comme un livre, par le cabinet |
+ERP-003 | couverte | src/lib/caisse.ts (`STATUTS_DE_LA_SAISIE_DU_CLIENT` : exonéré, franchise) ; gardes `garder_droit_caisse` et `garder_statut_tva_de_la_caisse` | Le remboursement forfaitaire agricole n'est pas modélisé.
+ERP-004 | hors périmètre | — | Entreprises non établies en France.
+ERP-005 | dite | src/lib/droitsAcces.ts cite la définition (BOI-TVA-DECLA-30-10-30, § 30) pour refuser la case |
+ERP-006 | à la main | — | La dispense de celui dont tous les paiements passent par une banque n'est pas connue.
+ERP-007 | à vérifier | src/lib/droitsAcces.ts : la saisie des espèces au fil des jours est une fonctionnalité de caisse, ouverte aux seuls dossiers dispensés | Le registre des encaissements admet le moyen « espèces » pour une facture, sans regarder le statut de TVA du dossier (src/lib/encaissementsFactures.ts) : à juger au regard du § 30.
+ERP-008 | dite | src/lib/droitsAcces.ts : l'application n'est ni certifiée ni attestée, et le dit |
+ERP-009 | hors périmètre | src/lib/caisse.ts : la saisie de caisse du praticien n'est ouverte qu'aux dossiers dispensés, corrigeable jusqu'à la validation | Condition d'un logiciel de caisse, que l'application n'est pas.
+ERP-010 | hors périmètre | — | Idem ERP-009.
+ERP-011 | hors périmètre | — | Idem ERP-009 : ni clôture journalière ni grand total.
+ERP-012 | hors périmètre | src/lib/caisse.ts garde chaque opération, une recette portant l'ensemble de son jour | Idem ERP-009.
+ERP-013 | hors périmètre | — | Idem ERP-009.
+ERP-014 | dite | src/lib/droitsAcces.ts : « ce que l'application n'est pas » | Aucun certificat ni attestation.
+ERP-015 | à la main | — | Aucune attestation individuelle de l'éditeur n'existe.
+ERP-016 | hors périmètre | — | Sans justificatif, sans objet.
+ERP-017 | hors périmètre | — | Sans justificatif, sans objet.
+ERP-018 | hors périmètre | — | Sanction.
+ERP-019 | hors périmètre | — | Sanction.
+ERP-020 | hors périmètre | — | Contrôle de l'administration.
+ERP-021 | hors périmètre | — | Renvoi à la partie 1 (FEC), comparée à part.
+ERP-022 | à vérifier | Le dépôt du code est public (CLAUDE.md, « Secrets ») ; documentation des traitements au paquet d'archive (src/lib/paquetDArchive.ts) | Non vérifié : que cette documentation réponde à ce qu'un éditeur doit tenir à disposition.
+ERP-023 | couverte | Les fichiers reçus et déposés se gardent sous leur forme d'origine, rien ne se purge seul (RGPD.md § 5) ; fichier d'une pièce figée gardé par le stockage |
+ERP-024 | à vérifier | Paquet d'archive d'un exercice validé (src/lib/paquetDArchive.ts : FEC, CSV, PDF, originaux relus à leur empreinte) ; sauvegarde versionnée | Non vérifié : la relecture d'une archive ancienne après une évolution du logiciel (un format 1 de sauvegarde se restaure toujours).
+ERP-025 | hors périmètre | — | Opérateurs de plateforme en ligne.
+#
+# À PRODUIRE D'ABORD — les règles « à la main » ou « dite » de fréquence « courant » qui pèseraient le plus devant un cabinet d'expertise comptable en janvier 2027 (réception obligatoire depuis le 1er septembre 2026, émission des PME au 1er septembre 2027), dans l'ordre de leur poids
+# 01. FE-013 (dite) — Montrer au cabinet, dossier par dossier, que la réception est en place (plateforme choisie, adresse de réception en vigueur), et l'éprouver sur une plateforme réelle : aucune n'a encore été appelée.
+# 02. FE-007 (dite) — Signaler une facture d'un fournisseur assujetti français encore reçue par e-mail ou en PDF depuis le 1er septembre 2026 : le signe que la réception par plateforme n'est pas en place, et un canal à régulariser (règle sœur FE-010, occasionnelle).
+# 03. ERP-014 (dite) — Trancher la fonction de caisse : une attestation individuelle de l'éditeur (voie rétablie le 21/02/2026), ou la fermeture écrite de toute saisie d'espèces hors des dossiers dispensés.
+# 04. ERP-001 (dite) — Dire au cabinet, pour un dossier redevable qui encaisse des particuliers, que sa caisse relève d'un logiciel certifié ou attesté, et où l'application s'arrête.
+# 05. FAC-061 (dite) — Exiger la date de règlement à la validation d'une facture à une entreprise, pas seulement à sa transmission.
+# 06. FE-057 (dite) — Envoyer le statut « Encaissée » à la plateforme (étape d6) au lieu de la déclaration hors application.
+# 07. FE-067 (dite) — Transmettre l'e-reporting des ventes à des particuliers, et y faire entrer les recettes sans facture (e8).
+# 08. FE-084 (dite) — Transmettre les données de paiement des opérations sans facture électronique (le fichier attend son drapeau).
+# 09. FE-107 (à la main) — Le cadre de facturation d'une facture déjà payée à son émission.
+# 10. FE-109 (à la main) — Distinguer, dans les frais d'un collaborateur, la facture au nom de l'entreprise (attendue par la plateforme) du ticket ou de la note à son nom.
+# 11. FAC-037 (à la main) — Une remise portée sur la ligne ou en pied de facture, nommée comme telle (et FAC-060).
+# 12. FAC-096 (à la main) — La note due à un particulier pour une prestation de 25 € TTC ou plus (et FAC-097, FAC-098, FAC-100).
+# 13. FE-024 (à la main) — Retenir la dénomination précise d'une opération couverte par le secret professionnel dans la facture transmise (et FE-131).
+# 14. FAC-014 (à la main) — Dire qu'une prestation réalisée attend encore sa facture (et FAC-007).
+# 15. FE-045 (à la main) — Garder la trace de l'accord formel donné à la plateforme pour l'annuaire (son numéro, sa date d'effet).
