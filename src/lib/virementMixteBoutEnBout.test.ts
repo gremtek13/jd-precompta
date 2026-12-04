@@ -21,6 +21,7 @@ import { banquesDuDossier } from './banqueDuMouvement'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
+import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
 // LE VIREMENT MIXTE, DE BOUT EN BOUT (chantier EC-Q3, ligne 28.65, étape VF5h ; VF2-Q2, selon VF5-Q2 : la manière A, « le
 // registre DATE la pièce »). Un dossier basculé, en trésorerie, assujetti, des services à 20 % :
@@ -89,7 +90,7 @@ function leDossier(plan: PlanComptable, exemplaires: readonly ExemplaireLu[] = [
   ]
   const ecritures: EcrituresDesVentesDeLa2035 = { etat: 'composees', composition: c }
   const declaration = (annee: number, p = paiements) => calculerDeclaration2035(
-    annee, [EXEMPLAIRE], [RECETTES, FRAIS_BANCAIRES], [], [], [], true, p, [], [], plan, ventes, ecritures, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES)
+    annee, [EXEMPLAIRE], [RECETTES, FRAIS_BANCAIRES], [], [], [], true, p, [], [], plan, ventes, ecritures, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
   return { s, c, ventes, encaissees, paiements, brouillon, declaration, ecritures }
 }
 

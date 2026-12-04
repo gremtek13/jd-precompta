@@ -65,6 +65,7 @@ import { AUCUNE_CONSERVATION } from '../lib/departDuClient'
 import { ouvertureBanque } from '../lib/aNouveaux'
 import type { LectureDesControles } from '../lib/controlesAssuranceMaladie'
 import { SORTIES_ABSENTES } from '../lib/sortieDImmobilisation'
+import { VEHICULES_AU_REEL_ABSENTS } from '../lib/vehiculesAuReelDeLa2035'
 
 export const D = '00000000-0000-4000-8000-000000003025'
 export const ANNEE = 2025
@@ -581,7 +582,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   for (const v of a.vehicules) for (const k of ecritureDuForfait(v, MODELE, null) ?? []) brouillon.push(ecriture({ date: FIN, ...k, vehicule_id: v.id }))
   const brouillonMelange = mel(brouillon)
 
-  const declaration = calculerDeclaration2035(ANNEE, piecesValidees, CATEGORIES, immobilisations, comptees, a.vehicules, ASSUJETTI, paiements, partsReleve, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES)
+  const declaration = calculerDeclaration2035(ANNEE, piecesValidees, CATEGORIES, immobilisations, comptees, a.vehicules, ASSUJETTI, paiements, partsReleve, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
   const contexteConcordance = {
     piecesValidees: new Set(piecesValidees.map((x) => x.id)), piecesImmobilisees: new Set(a.immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lignesMelangees),

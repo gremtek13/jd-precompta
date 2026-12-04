@@ -32,7 +32,9 @@ function appels(): { fichier: string; ligne: number; dernier: string }[] {
     const f = ts.createSourceFile(chemin, texte, ts.ScriptTarget.Latest, true, chemin.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
     const visiter = (noeud: ts.Node) => {
       if (ts.isCallExpression(noeud) && ts.isIdentifier(noeud.expression) && noeud.expression.text === 'calculerDeclaration2035') {
-        const dernier = noeud.arguments[noeud.arguments.length - 1]
+        // L'avant-dernier : les véhicules aux frais réels ferment les deux formes de l'appel (conception 65,
+        // vehiculesAuReelAppelants.test.ts).
+        const dernier = noeud.arguments[noeud.arguments.length - 2]
         trouves.push({
           fichier: relative(RACINE, chemin), ligne: f.getLineAndCharacterOfPosition(noeud.getStart()).line + 1,
           dernier: dernier ? dernier.getText(f) : '',

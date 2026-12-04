@@ -13,6 +13,7 @@ import { CAISSE_ABSENTE } from '../../lib/recettesDeCaisse'
 import { modeleDeTest } from '../../test/modeles'
 import { ventesFactureesVides } from '../../test/ventesFacturees'
 import { SORTIES_ABSENTES } from '../../lib/sortieDImmobilisation'
+import { VEHICULES_AU_REEL_ABSENTS } from '../../lib/vehiculesAuReelDeLa2035'
 
 // LA SECTION « ÉCRITURES DE L'EXPERT-COMPTABLE » (EL5) : ce qu'aucun calcul pur ne voit — une lecture partielle n'offre AUCUN
 // geste ; le refus du module se dit avant le clic et retient le bouton ; deux clics dans le même `act` ne font qu'UN appel ; la
@@ -537,7 +538,7 @@ describe('EcrituresLibresSection — la case négative de la contre-passation (R
     etat: 'lue',
     declarationDe: (annee, enPlus) => calculerDeclaration2035(
       annee, [], [], [], [], [], false, paiementsDesPieces([], [], [], []), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'),
-      { etat: 'sans_bascule' }, CAISSE_ABSENTE, avecDesEcrituresLibresEnPlus({ etat: 'lues', ecritures: [ACHAT], auteurs: new Map() }, enPlus), SORTIES_ABSENTES),
+      { etat: 'sans_bascule' }, CAISSE_ABSENTE, avecDesEcrituresLibresEnPlus({ etat: 'lues', ecritures: [ACHAT], auteurs: new Map() }, enPlus), SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS),
   }
   function ouvrirLaContrePassation() {
     render(
@@ -597,7 +598,7 @@ describe('EcrituresLibresSection — la case négative ne se dit pas d’une dat
       etat: 'lue',
       declarationDe: (annee, enPlus) => calculerDeclaration2035(
         annee, [], [], [], [], [], false, paiementsDesPieces([], [], [], []), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'),
-        { etat: 'sans_bascule' }, CAISSE_ABSENTE, avecDesEcrituresLibresEnPlus({ etat: 'lues', ecritures: [], auteurs: new Map() }, enPlus), SORTIES_ABSENTES),
+        { etat: 'sans_bascule' }, CAISSE_ABSENTE, avecDesEcrituresLibresEnPlus({ etat: 'lues', ecritures: [], auteurs: new Map() }, enPlus), SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS),
     }
     render(
       <EcrituresLibresSection dossierId="d1" annee={2025} mode="tresorerie" lecture={{ ...LUES, ecritures: [ACHAT] }} frontiere="2025-12-31"

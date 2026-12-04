@@ -22,6 +22,7 @@ import { banquesDuDossier } from './banqueDuMouvement'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
+import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
 // RELECTURE DU 31/10/2026 — la 2035 d'un soignant EXONÉRÉ en trésorerie. Trois défauts, prouvés d'abord par des
 // `it.fails`, puis corrigés : les tests ci-dessous disent ce que la déclaration doit dire, et ce qu'elle refuse.
@@ -42,7 +43,7 @@ const exonere = (o: {
   o.annee ?? 2025, o.pieces ?? [], o.categories, [],
   cotisationsComptees(o.cotisations ?? [], o.lignes ?? [], 'tresorerie'), [], false,
   paiementsDesPieces(o.lignes ?? [], [], [], []), partsDuReleve(o.lignes ?? [], o.categories, [], false), [], PLAN_PAR_DEFAUT,
-  ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES,
+  ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
 )
 
 // Une ligne d'écriture du brouillon, telle que la base la rend.

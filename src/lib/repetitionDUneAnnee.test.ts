@@ -61,6 +61,7 @@ import { banquesDuDossier } from './banqueDuMouvement'
 import { INVENTAIRE_SANS_OBJET } from './inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from './departDuClient'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
 const MODELE = modeleDeTest('tresorerie')
 const PLAN = MODELE.plan
@@ -210,7 +211,7 @@ beforeAll(() => {
   }
   for (const v of VEHICULES) for (const k of ecritureDuForfait(v, MODELE, null) ?? []) brouillon.push(ecriture({ date: FIN, ...k, vehicule_id: v.id }))
 
-  const declaration = calculerDeclaration2035(ANNEE, PIECES, CATEGORIES, IMMOBILISATIONS, comptees, VEHICULES, ASSUJETTI, paiements, partsReleve, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES)
+  const declaration = calculerDeclaration2035(ANNEE, PIECES, CATEGORIES, IMMOBILISATIONS, comptees, VEHICULES, ASSUJETTI, paiements, partsReleve, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
   const contexteConcordance = {
     piecesValidees: new Set(PIECES.map((x) => x.id)), piecesImmobilisees: new Set(IMMOBILISATIONS.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lignes),

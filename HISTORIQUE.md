@@ -58861,3 +58861,21 @@ avis, jamais un refus : la base valide une facture tardive. Phrases sans pronom,
 - Non fait, et dit dans le détail du point ou dans `docs/referentiel/comparaison-3-tva.txt` (partielle, TVA-178 à TVA-187) : le
   prorata des seuils l'année de début (293 D, III), les seuils des avocats, auteurs et artistes (293 B, I bis), le chiffre
   d'affaires de l'art. 293 D (hors exonérées et cessions), le millésime 2027 (FRANCHISE-Q1).
+
+## 04/12/2026 — VEH2035 : LE VÉHICULE AUX FRAIS RÉELS BRANCHÉ DANS LA 2035, DERRIÈRE SON DRAPEAU (SANS MIGRATION)
+
+(Agent architecte ; rien en production, aucune migration, aucun écran.) Conception 65, § 8, point 2. `lib/vehiculesAuReelDeLa2035.ts`,
+pur, sur la forme d'une ligne de VEH2 (`VehiculeAuReelEnBase`) : CC reçoit, pour un bien du registre, la fraction de la dotation au-delà
+du plafond de l'art. 39, 4 et la part personnelle de la fraction admise (`partsDeLaDotation`, H2, H3), CH gardant la dotation ENTIÈRE,
+que le partage doit retrouver au centime (`dotationDeLExerciceAvecSortie`, la sortie comprise), sinon il se tait ; pour une location,
+la part annuelle non déductible communiquée au prorata des mois commencés (§ 300 retrouvé : 1 365 €). Une année que le cadre 7 tient au
+barème refuse tout véhicule au réel, aux mots de la garde (le refus inverse n'est pas en base). `vehiculesAuReel` ferme les DEUX formes
+de PARTND (dix-huit arguments avec la part, dix-sept sans ; la position du dernier les départage, la forme d'hier restant la dernière
+surcharge) ; une forme d'avant forcée lève. `VEHICULES_AU_REEL_ABSENTS` partout (70 appels de `src/`, six des outils) : aucune clé de
+plus, la 2035 et ses cases égales à l'octet à « lus, aucun » (le test). `valeursDesCases` AJOUTE à la saisie de CC, et se tait entière
+dès qu'un véhicule est refusé ou « à saisir » (la règle des plus-values). La part personnelle des loyers (la table n'en tient pas les
+montants) se dit « à saisir » ; celle des frais réels reste aux pièces (VEHPLAF-Q3 (A)). `vehiculesAuReelAppelants.test.ts` compte les
+trois appels qui passent l'absence en dur et retient le drapeau ; les scanners des sorties (l'avant-dernier argument) et de la part
+(dix-huit arguments) suivent. Sept mutations ; une survivante d'abord (la garde « à saisir » de CC), tuée par un cas de plus.
+VEH2035-Q1 à Q3 au cabinet.
+

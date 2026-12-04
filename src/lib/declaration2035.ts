@@ -3,6 +3,9 @@ import {
   dateDeSortieDuBien, dotationDeLExerciceAvecSortie, plusEtMoinsValuesPourLa2035, type PlusEtMoinsValuesDeLa2035,
   type SortiesDuRegistre,
 } from './sortieDImmobilisation'
+import {
+  reintegrationsDesVehiculesPourLa2035, type ReintegrationsDesVehicules, type VehiculesAuReel,
+} from './vehiculesAuReelDeLa2035'
 import { rattachementsQuiComptent, resteRegleParSaReprise } from './facturesSources'
 import { anneeDe } from './format'
 import { indemniteKilometriqueCentimes, totalIndemnitesKilometriques, vehiculeDuDossier } from './baremeKilometrique'
@@ -291,6 +294,10 @@ export interface Declaration2035 {
   // (`valeursDesCases`), le cadre II de la 2035-SD. ABSENT quand les sorties le sont (`SORTIES_ABSENTES`, le drapeau baissé) :
   // la déclaration d'hier, à la clé près.
   plusEtMoinsValues?: PlusEtMoinsValuesDeLa2035
+  // Ce que les véhicules aux frais réels de l'exercice réintègrent (conception 65, § 5) : CC (`valeursDesCases`, rien tant qu'un
+  // véhicule est refusé ou à saisir). ABSENT quand les véhicules le sont (`VEHICULES_AU_REEL_ABSENTS`, le drapeau baissé) : la
+  // déclaration d'hier, à la clé près.
+  reintegrationsDesVehicules?: ReintegrationsDesVehicules
 }
 
 /**
@@ -416,6 +423,8 @@ export function partCsgNonDeductible(cotisations: readonly CotisationComptee[], 
 // reste que pour les tests et les outils qui l'appelaient avant ce lot — dont deux fichiers qu'un autre lot tient
 // (cases2035.test.ts, sortieDImmobilisationVue.test.ts) — et s'éteindra quand leurs appels passeront `PARTS_PERSONNELLES_ABSENTES`.
 // Elle est la DERNIÈRE : `Parameters<typeof calculerDeclaration2035>` lit celle-là, comme hier.
+// Les véhicules aux frais réels (conception 65) ferment l'une et l'autre : dix-huit arguments pour la première, dix-sept pour la
+// seconde ; c'est leur position qui départage les deux formes (`vehiculesApresLesSorties`).
 export function calculerDeclaration2035(
   annee: number,
   pieces: Piece[],
@@ -434,6 +443,7 @@ export function calculerDeclaration2035(
   ecrituresLibres: EcrituresLibresDesExports,
   partsPersonnelles: PartsPersonnelles,
   sorties: SortiesDuRegistre,
+  vehiculesAuReel: VehiculesAuReel,
 ): Declaration2035
 export function calculerDeclaration2035(
   annee: number,
@@ -452,6 +462,7 @@ export function calculerDeclaration2035(
   recettesDeCaisse: RecettesDeCaisse,
   ecrituresLibres: EcrituresLibresDesExports,
   sorties: SortiesDuRegistre,
+  vehiculesAuReel: VehiculesAuReel,
 ): Declaration2035
 export function calculerDeclaration2035(
   annee: number,
@@ -517,18 +528,32 @@ export function calculerDeclaration2035(
   // absente : la part déductible seule au poste de la pièce, répartie par date de paiement ; la part personnelle dans aucune
   // case. Sans valeur par défaut : un appelant qui l'oublierait déduirait une dépense personnelle, plausible et signée ; une
   // absence se DIT (`PARTS_PERSONNELLES_ABSENTES`, l'état du drapeau baissé, la 2035 d'hier). Avant `sorties`, que son
-  // scanner lit en dernier.
+  // scanner lit en avant-dernier (les véhicules aux frais réels les suivent).
   partsOuSorties: PartsPersonnelles | SortiesDuRegistre,
   // Les sorties du registre (conception 63, SORTIE3 ; lib/sortiesDImmobilisationsLecture.ts), LUES EN ENTIER, ou absentes : la
   // dotation de l'année de sortie s'arrête à la veille (SORTIE-Q1 (A)), aucune ne court après, et la plus ou moins-value de
   // l'exercice se compte (CB ou CK). Sans valeur par défaut : un appelant qui les oublierait amortirait encore un bien vendu, et
   // déclarerait sans sa plus-value ; une absence se DIT (`SORTIES_ABSENTES`, l'état du drapeau baissé, la 2035 d'hier).
-  sortiesApresLesParts?: SortiesDuRegistre,
+  sortiesOuVehicules: SortiesDuRegistre | VehiculesAuReel,
+  // Les véhicules aux frais réels de la préparée 28 (conception 65, § 5 ; lib/vehiculesAuReelDeLa2035.ts), LUS EN ENTIER, ou
+  // absents : la fraction de la dotation au-delà du plafond de l'art. 39, 4 du CGI, la part personnelle de la fraction admise et la
+  // part non déductible d'un loyer, réintégrées en CC (`valeursDesCases`), CH gardant la dotation entière. Le DERNIER paramètre
+  // des deux formes, sans valeur par défaut : un appelant qui les oublierait déduirait l'amortissement d'une berline au-delà du
+  // plafond ; une absence se DIT (`VEHICULES_AU_REEL_ABSENTS`, l'état du drapeau baissé `VEHICULES_AU_REEL_PREVUS` : la 2035
+  // d'hier, à la clé près).
+  vehiculesApresLesSorties?: VehiculesAuReel,
 ): Declaration2035 {
-  // La forme se lit au nombre d'arguments, jamais au contenu : les parts absentes et les sorties absentes ont la même forme.
-  const partsPersonnelles: PartsPersonnelles = sortiesApresLesParts === undefined ? PARTS_PERSONNELLES_ABSENTES
-    : partsOuSorties as PartsPersonnelles
-  const sorties: SortiesDuRegistre = sortiesApresLesParts === undefined ? partsOuSorties as SortiesDuRegistre : sortiesApresLesParts
+  // La forme se lit au nombre d'arguments, jamais au contenu : les parts absentes et les sorties absentes ont la même forme. Les
+  // véhicules sont toujours le dernier : dix-huit arguments, la forme qui porte la part ; dix-sept, celle d'hier.
+  const formeDHier = vehiculesApresLesSorties === undefined
+  const partsPersonnelles: PartsPersonnelles = formeDHier ? PARTS_PERSONNELLES_ABSENTES : partsOuSorties as PartsPersonnelles
+  const sorties: SortiesDuRegistre = formeDHier ? partsOuSorties as SortiesDuRegistre : sortiesOuVehicules as SortiesDuRegistre
+  const vehiculesAuReel = (formeDHier ? sortiesOuVehicules : vehiculesApresLesSorties) as VehiculesAuReel
+  // Un appel forcé d'une forme d'avant (les sorties en dernier, `etat: 'absentes'` ou `'lues'`) ne se lit pas comme des véhicules
+  // absents : il lève, plutôt que de rendre une 2035 qui tairait ce qu'on ne lui a pas dit.
+  if (vehiculesAuReel?.etat !== 'absents' && vehiculesAuReel?.etat !== 'lus') {
+    throw new Error('calculerDeclaration2035 : les véhicules aux frais réels manquent (le dernier paramètre).')
+  }
   const categorieById = (id: string | null) => categories.find((c) => c.id === id) ?? null
 
   // Une pièce déjà enregistrée comme immobilisation est représentée par sa dotation annuelle, pas
@@ -936,5 +961,8 @@ export function calculerDeclaration2035(
     contributions,
     ventesFactureesEnExcedent: [...ventesFacturees.excedents],
     ...(sorties.etat === 'lues' ? { plusEtMoinsValues: plusEtMoinsValuesPourLa2035(annee, immobilisations, sorties.sorties) } : {}),
+    ...(vehiculesAuReel.etat === 'lus'
+      ? { reintegrationsDesVehicules: reintegrationsDesVehiculesPourLa2035(annee, vehiculesAuReel.vehicules, immobilisations, vehicules, sorties) }
+      : {}),
   }
 }

@@ -22,6 +22,7 @@ import { CAISSE_ABSENTE } from './recettesDeCaisse'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
 // CE QUE L'ÉCRAN DE LA REVUE ANALYTIQUE DONNE AU MODULE ET CE QU'IL EN MONTRE (ligne 41, étape R5, phase C). Le calcul, les états
 // et les refus sont éprouvés à part (revueAnalytique.test.ts, confrontés au texte des fonctions et rejoués sur l'essai) : ici,
@@ -61,7 +62,7 @@ describe('declarationPourLaRevue — la 2035 de Clôture, et nulle part ailleurs
     const attendu = calculerDeclaration2035(
       2025, pieces, categories, [], cotisationsComptees([], rapprochees, 'tresorerie'), [], false,
       paiementsDesPieces(rapprochees, [], [], []), partsDuReleve(rapprochees, categories, [], false), [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'),
-      { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES,
+      { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
     )
     const lue = declarationPourLaRevue(2025, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES)
     expect(lue).toEqual(attendu)
@@ -120,7 +121,9 @@ describe('declarationPourLaRevue — la 2035 de Clôture, et nulle part ailleurs
       // Et les écritures libres de l'expert-comptable (EL5), lues avec le reste.
       // Les sorties du registre (conception 63, SORTIE3) : Clôture les lit, la revue passe leur absence — l'exception que compte
       // sortiesDImmobilisationsAppelants.test.ts, qui retient la levée de `SORTIE_D_IMMOBILISATION_PREVUE` tant qu'elle demeure.
-      'calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, sorties)',
+      // Les véhicules aux frais réels (conception 65) : leur absence, des deux côtés, tant que `VEHICULES_AU_REEL_PREVUS` est baissé
+      // (vehiculesAuReelAppelants.test.ts).
+      'calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, sorties, VEHICULES_AU_REEL_ABSENTS)',
     ]) expect(source, expression).toContain(expression)
   })
 })

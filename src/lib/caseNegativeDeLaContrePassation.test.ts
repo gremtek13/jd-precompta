@@ -11,6 +11,7 @@ import { paiementsDesPieces } from './rattachement'
 import { CAISSE_ABSENTE } from './recettesDeCaisse'
 import { ventesFactureesVides } from '../test/ventesFacturees'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
 // REPBASE2-Q1 (A) : la case que la contre-passation « sous les postes d'origine » rendrait négative se dit avant le clic, par le
 // moteur même de la 2035 et par `casesNegatives`, la fonction de la carte de Clôture. Données FICTIVES.
@@ -30,7 +31,7 @@ const la2035 = (libres: EcrituresLibresDesExports): La2035DeLaContrePassation =>
   etat: 'lue',
   declarationDe: (annee, enPlus) => calculerDeclaration2035(
     annee, [], [], [], [], [], false, paiementsDesPieces([], [], [], []), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'),
-    { etat: 'sans_bascule' }, CAISSE_ABSENTE, avecDesEcrituresLibresEnPlus(libres, enPlus), SORTIES_ABSENTES),
+    { etat: 'sans_bascule' }, CAISSE_ABSENTE, avecDesEcrituresLibresEnPlus(libres, enPlus), SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS),
 })
 const SAISIE = { date: '2026-01-01', libelle: ' Contre-passation de EL2025-0001 ', horsDeLa2035: false }
 const juger = (o: { libres?: EcrituresLibresDesExports; hors?: boolean; date?: string; mode?: 'tresorerie' | 'engagement'; l?: La2035DeLaContrePassation }) =>

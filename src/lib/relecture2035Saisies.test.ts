@@ -15,6 +15,7 @@ import { ventesFactureesVides } from '../test/ventesFacturees'
 import type { Categorie, CotisationDeclaree, LigneBancaire } from './types'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
 // RELECTURE DU 01/11/2026 — LES TROIS POINTS « PLAUSIBLES » DE LA RELECTURE DU 31/10/2026, ÉTABLIS AVANT LES DONNÉES RÉELLES
 // (MVP-D6 : la 2035 de 2025 d'un praticien exonéré, rejouée vers le 20 novembre et comparée à celle qu'il a déposée).
@@ -45,7 +46,7 @@ const exonere = (o: { categories: Categorie[]; lignes?: LigneBancaire[]; cotisat
     o.annee ?? 2025, [], o.categories, [],
     cotisationsComptees(o.cotisations ?? [], o.lignes ?? [], 'tresorerie'), [], false,
     paiementsDesPieces(o.lignes ?? [], [], [], []), partsDuReleve(o.lignes ?? [], o.categories, [], false), [], PLAN_PAR_DEFAUT,
-    ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES,
+    ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
   )
 
 // Le dossier type d'une infirmière exonérée : 60 000 € de l'Assurance maladie, 9 000 € de cotisations OBLIGATOIRES (Urssaf

@@ -13,6 +13,7 @@ import { modeleDeTest } from '../test/modeles'
 import { NON_VALIDEE } from '../test/ecritures'
 import { SANS_ECRITURE_DE_VENTE, ventesFactureesVides } from '../test/ventesFacturees'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
 // EL7 : LA 2035, LE FEC ET L'ÉTAT LISENT UNE CONTRE-PASSATION COMME UNE ÉCRITURE LIBRE ORDINAIRE. Aucun moteur ne lit
 // `contre_passe_id` : la même écriture, avec ou sans son lien, rend la même 2035, le même FEC et le même état, à la mention près
@@ -37,7 +38,7 @@ const contrePassation = (horsDeLa2035: boolean, avecLeLien = true): EcritureLibr
 const lues = (ecritures: readonly EcritureLibreDeLEtat[]): EcrituresLibresDesExports => ({ etat: 'lues', ecritures, auteurs: new Map() })
 const declarer = (annee: number, libres: EcrituresLibresDesExports): Declaration2035 => calculerDeclaration2035(
   annee, [], [], [], [], [], false, paiementsDesPieces([], [], [], []), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'),
-  { etat: 'sans_bascule' }, CAISSE_ABSENTE, libres, SORTIES_ABSENTES,
+  { etat: 'sans_bascule' }, CAISSE_ABSENTE, libres, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
 )
 const poste = (d: Declaration2035, nom: string) => [...d.recettes, ...d.depenses].find((l) => l.poste === nom)
 

@@ -17,7 +17,7 @@ import { CONTRAINTES_DES_VEHICULES_AU_REEL, LONGUEUR_MAXIMALE_DU_LIBELLE, REFUS_
 //   3. ce que `lib/plafondDuVehicule.ts` calcule pour une ligne et son année (`calculDeLaLigne`) : le plafond, la dotation partagée
 //      (hors du plafond, part personnelle, déductible), ou, pour une location, la part du loyer à réintégrer ; les cas « hors des
 //      tableaux » dits sous les mots du module, jamais un défaut.
-// Rien d'ici n'entre dans la 2035 : le branchement en CC est un lot à part (conception 65, § 8, point 2).
+// Rien d'ici n'entre dans la 2035 : CC se calcule dans lib/vehiculesAuReelDeLa2035.ts, sur les mêmes fonctions du module.
 
 /** Une ligne de `vehicules_au_reel`, telle que la base l'écrit et que l'écran la lit. */
 export type VehiculeAuReelEnBase = {
