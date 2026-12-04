@@ -907,8 +907,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   numéro de la facture, Q5 et Q6 à la recommandation —, et quatorze pour l'expert-comptable (FEC22-E1 à E14), à son
   rendez-vous ; FEC22a en module le 31/10/2026 (`lib/champsBncDuFec.ts`) ; FEC22c1, le fichier à vingt-deux colonnes, et
   FEC22c2 (01/11/2026 : la demande de validation porte les cinq clés, une ligne de charge et une de TVA par règlement
-  d'une même date, le FEC d'un exercice validé relu des colonnes figées), derrière `CHAMPS_BNC_EXPORTES` baissé, qui ne
-  se lève qu'avec FEC22-E2, avec `ECRITURE_PAR_REGLEMENT` de la copie de l'assistant (FEC22c3) ; FEC22b, la migration
+  d'une même date, le FEC d'un exercice validé relu des colonnes figées), `CHAMPS_BNC_EXPORTES` LEVÉ le 04/12/2026
+  (`vides` : FEC22-Q1 (C), FEC22-E2 « oui » du 17/11/2026), avec `ECRITURE_PAR_REGLEMENT` de l'assistant (FEC22c3, à redéployer) → « FEC22 : LE DRAPEAU DES QUATRE CHAMPS LEVÉ » ; FEC22b, la migration
   (`champs_bnc_du_fec`), en production depuis le 02/11/2026, `types.ts` basculé ; le 01/11/2026, les quatre postes neufs de la 2035 (2035S1) entrent dans ses listes fermées et
   dans la copie du filet, leurs empreintes et leurs retours suivant en chaîne, éprouvés sur la réplique de FEC22b, et leur
   NatOp porte la nature et le poste ; FEC22C2-Q1 (figer ce choix avec l'exercice validé), tranchée le 02/11/2026 : non ;
@@ -1495,8 +1495,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   l'ancien tableau au 31/12 de la reprise, le plan continué depuis lui → « EXP58-Q5 : LE CUMUL REPRIS D'UN BIEN », « EXP58-Q5 EN PRODUCTION ».
 - **La validation confronte la banque au relevé** (MVPD7-Q2 à Q5, confirmées le 04/11/2026) : sans balance reprise, un
   premier relevé parti d'un solde la bloque (`ouverture-sans-reprise`) ; un 512 qui diffère du relevé du 31/12 avertit
-  (`banque-au-releve`, `lib/releveAuTrenteEtUn.ts`, la règle de la preuve de la Révision) ; drapeau des quatre champs
-  baissé, la carte et la confirmation disent l'exercice figé sans eux ; Clôture rappelle le relevé de janvier suivant ;
+  (`banque-au-releve`, `lib/releveAuTrenteEtUn.ts`, la règle de la preuve de la Révision) ; la carte et la confirmation
+  disaient l'exercice figé sans les quatre champs, le drapeau baissé (levé le 04/12/2026 : plus rien à dire, 2025 de la démonstration reste à 18) ; Clôture rappelle le relevé de janvier suivant ;
   le mois en double avertit → « LA VALIDATION : LA BANQUE CONFRONTÉE AU RELEVÉ, LE FEC DIT AVANT LE CLIC, LE RELEVÉ
   SUIVANT, LE MOIS EN DOUBLE EN AVERTISSEMENT (MVPD7-Q2 À Q5) ». Sauf MCBR-Q2 (A) : un compte au 512 propre dès le 1er janvier suivant,
   ce que son éclatement refuserait retient (`ouverture-suivante-retenue`, `refusDeLOuvertureSuivante` ; le filet différé en base,

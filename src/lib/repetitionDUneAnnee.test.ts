@@ -8,7 +8,7 @@
 
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { AUCUNE_PIECE_CITEE } from './facturesSources'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { lignesDeDonnees, parseCsv, detectColumnMapping } from './csv'
 import { AUCUNE_DECISION, interpreterReleve, type ReleveInterprete } from './importReleve'
 import { lireReleveOfxQif, REGLAGE_OFX_QIF } from './releveOfxQif'
@@ -28,6 +28,15 @@ import {
   ecrituresDesVentesPourLa2035, etatsDesVentesFacturees, mouvementsClassesParEncaissements, type SourcesDesEcrituresDeVente,
 } from './ecrituresVentesFactureesEcran'
 import { CHAMPS_BNC_EXPORTES } from './champsBncExportes'
+
+// LE DRAPEAU DES QUATRE CHAMPS, FORCÉ BAISSÉ. Levé le 04/12/2026 (`vides`, FEC22-E2) ; cette répétition garde l'état d'avant
+// éprouvé — la génération d'une ligne par date et par compte, la demande sans les cinq clés, le FEC à dix-huit colonnes, la
+// carte qui le dit (MVPD7-Q3) — tant que son code existe. L'année levée se joue dans fecFictif.test.ts (les deux choix) et
+// fecChampsDeLaValidation.test.ts (la demande qui porte les clés).
+vi.mock('./champsBncExportes', async (original) => {
+  const vrai = await original<typeof import('./champsBncExportes')>()
+  return { ...vrai, CHAMPS_BNC_EXPORTES: null }
+})
 import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec } from './fec'
 import { partsDuReleve } from './partsDuReleve'
 import { pisteAudit, type LignePisteAudit } from './pisteAudit'
@@ -104,9 +113,9 @@ interface Parcours {
 let p: Parcours
 
 beforeAll(() => {
-  // Le drapeau des quatre champs d'un BNC, tel qu'il est : baissé (FEC22c1). Levé, la demande de validation et le FEC portent
-  // les champs du choix de l'expert-comptable (FEC22-E2) — ce test se reprend alors, avec ce choix.
-  if (CHAMPS_BNC_EXPORTES !== null) throw new Error('CHAMPS_BNC_EXPORTES est levé : la répétition se reprend avec le choix de FEC22-E2.')
+  // Le drapeau des quatre champs d'un BNC, forcé baissé (ci-dessus) : un mock perdu ne laisse pas la répétition se jouer levée
+  // sous des attendus écrits pour dix-huit colonnes.
+  if (CHAMPS_BNC_EXPORTES !== null) throw new Error('CHAMPS_BNC_EXPORTES n’est pas forcé baissé : la répétition attend l’état d’avant la levée.')
   // L'import du relevé par le chemin de l'onglet Banque : le texte, la détection des colonnes, l'interprétation, le contrôle.
   const rows = parseCsv(texteDuReleveCsv())
   const detecte = detectColumnMapping(rows)

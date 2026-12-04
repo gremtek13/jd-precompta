@@ -1240,12 +1240,11 @@ function centimesParDate(
 // compare ligne pour ligne), et ne dirait pas le brouillon d'avant, que la validation refuse (`decoupageDiffere`).
 //
 // LE DRAPEAU. L'assistant n'importe rien de src/lib : `ECRITURE_PAR_REGLEMENT` redit ici `CHAMPS_BNC_EXPORTES !== null`
-// (src/lib/champsBncExportes.ts, lu par `ecritureParReglement`). BAISSÉ tant que le drapeau de l'application l'est : la
-// génération n'écrit qu'une ligne par date et par compte, et la sortie de l'assistant est celle d'hier au caractère près. Il
-// se lève LE MÊME JOUR que le drapeau de l'application (après la migration FEC22b et la réponse de l'expert-comptable à
-// FEC22-E2), suivi du redéploiement de l'assistant ; src/lib/agentComptableAnalyse.test.ts égale les deux états et rougit
-// quand l'un se lève sans l'autre.
-const ECRITURE_PAR_REGLEMENT = false
+// (src/lib/champsBncExportes.ts, lu par `ecritureParReglement`). Baissée, la génération n'écrivait qu'une ligne par date et par
+// compte. LEVÉE le 04/12/2026 avec le drapeau de l'application (FEC22b en production, FEC22-E2 répondue : `vides`), suivie du
+// redéploiement de l'assistant ; src/lib/agentComptableAnalyse.test.ts égale les deux états et rougit quand l'un change sans
+// l'autre.
+const ECRITURE_PAR_REGLEMENT = true
 
 function ecritureParReglement(): boolean {
   return ECRITURE_PAR_REGLEMENT

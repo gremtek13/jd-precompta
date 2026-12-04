@@ -58418,3 +58418,17 @@ Baissé : aucun écran ne change, aucun appel de plus (la case n'est pas relue) 
 Levé : la case relue par `droits_sur_le_dossier` (`lib/lecturesDuClientLecture.ts`), illisible du côté fermé ; « Mes informations », « Mes demandes », « Mon échéancier » fermées par `SousLaLectureDuDossier`, l'écran jamais monté ; l'accueil et « Mes pièces » ne lisent que « Tes dépôts » (`uploaded_by`, `deposant`), sous une phrase qui le dit, sans « ce qu'il reste à envoyer », couverture, cotisations, pièces jointes écartées, honoraires déposés ni adresse de collecte (B6B2-Q1) ; ni tuile ni entrée de navigation vers les trois routes ; dans « Mon analyse », les sources des pièces passent sous la case `dossier` du journal (tues et dites, jamais 0).
 Pas fait, sur instruction : la relance d'une demande par e-mail (B6C-Q3), « Un salarié » offert (B6B-Q1), la double authentification (B6B-Q2). Questions : B6B2-Q1 (l'adresse de collecte), B6B2-Q2 (la navigation sur la case lue à la connexion).
 Scanners ajustés au nombre près : `registreDuCabinet` (ClientHome 41, ClientUpload 11, `lecturesDuClient.ts` 12), `lecturesVerifiees` (ClientHome 2), `droitsAcces` et `piecesJointesEcarteesClient` (la route et l'appel enveloppés) ; `analyseClientLecture` passe par la lecture de la portée, dont l'erreur est dite.
+
+### 04/12/2026 — FEC22 : LE DRAPEAU DES QUATRE CHAMPS LEVÉ
+
+(Agent architecte ; rien en production, rien de déployé.) La décision : FEC22-Q1 (C), le 31/10/2026 — « selon ce qu'exige le logiciel de
+l'expert-comptable », (B) seulement si son import refuse des vides ; FEC22-E2, répondue « oui » le 17/11/2026 (les vides sur une OD, une
+dotation, des à-nouveaux) ; donc `vides` (conception 58, § 1.1). Ses deux conditions tenues : FEC22b en production (02/11/2026), le mode de
+règlement d'un mouvement (EXP58-Q1, 240, 18/11/2026). `CHAMPS_BNC_EXPORTES = { sansReglement: 'vides' }` et `ECRITURE_PAR_REGLEMENT = true`
+dans le même commit. L'état d'avant reste éprouvé : `repetitionDUneAnnee.test.ts` le force par `vi.mock` (sa garde levait dès la levée),
+la phrase de MVPD7-Q3 jouée drapeau forcé baissé, un cas neuf drapeau levé (ni la carte ni la confirmation ne la disent) ; deux fixtures
+d'`EcrituresTab.test.tsx` portent les cinq colonnes nulles qu'une ligne validée sans eux a en base (un exercice validé avant la levée reste
+à dix-huit colonnes, vérifié). `outils/repetition/enBase.mts` suit le drapeau (la demande et le FEC relu) : sur une copie de `copie_a_293`,
+`valider_exercice` accepte 416 lignes, toutes figées avec leur nature d'opération, le FEC relu à vingt-deux colonnes identique à l'octet au
+FEC composé avant ; ses étapes 13a-13b (suppression puis restauration) se heurtent au départ du client (INAL5, 291), sans rapport. Le FEC
+fictif rejoué (`vides`) : 0 faute au contrôleur, à 18 comme à 22. Restent : redéployer `agent-comptable` au commit de `main` qui porte ce lot.
