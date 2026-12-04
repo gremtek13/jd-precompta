@@ -58294,3 +58294,8 @@ Les vingt-cinq exceptions « À CORRIGER » de `registreDesEdgeFunctions.test.ts
 Jumeaux de `src/lib` changés avec leurs copies : `statutTva.ts`, `factureCii.ts`, `banqueDuMouvement.ts` ; `REECRITURES_CLIENT` (`espaceVentes.ts`) suit les quatre phrases du statut de TVA (la clé `de`, le texte vu par le client inchangé) ; les tests qui citent une phrase suivent.
 À redéployer : `agent-comptable`, `banque-connexion`, `create-cabinet`, `create-client-access`, `delete-cabinet`, `extract-piece`, `plateforme-agreee`, `superpdp-emit`, `send-email`.
 Restent en exception les consignes au modèle (`agent-comptable`, `evaluer-extraction`, `extract-piece`, `proposer-categorie`) et le « ton cabinet » de `send-email` qui ne parle qu'au client « Ventes » (plafond).
+
+### 04/12/2026 — LE BANC VISUEL REMIS AUX LIBELLÉS DU CABINET
+
+- Sélecteurs corrigés sans toucher `src/` : « Ne pas comptabiliser », « Ne jamais comptabiliser ce libellé… », « Mouvement personnel » (`gestes.mjs`) ; le bouton « Importer N ligne(s) » devenu `/^Importer \d+ lignes?$/` et l'alerte « N lignes importées » (`gestes.mjs`, `demonstration.mjs`, `parcours.mjs`) ; les points de la Vue d'ensemble basculée (`debordements.mjs`, `checklist-basculee/*`) en pluriels tolérants et `\s:` (l'insécable avant « : » ne se retrouvait plus par un espace simple).
+- Résultats : gestes à 1280 px 0 faute (84 joués) ; débordements 390 px et 1280 px 4 écarts attendus (drapeaux baissés), passes client, client-banque et client-caisse 0 ; `fenetres.mjs` 0 faute sur 64 jugées. Aucun défaut de `src/` relevé.

@@ -2088,8 +2088,8 @@ export const VISITES = [
       await fermerLesFenetres(page)
       const fermer = page.getByRole('button', { name: 'Fermer le panneau', exact: true })
       if (await fermer.count()) await fermer.first().click()
-      await page.getByText(/^3 mouvement\(s\) réservé\(s\) à des encaissements de factures, à classer$/).waitFor({ timeout: 10000 })
-      await page.getByText(/^5 encaissement\(s\) de factures par virement, prélèvement, chèque, carte ou effet sans mouvement du relevé$/)
+      await page.getByText(/^3 mouvements? réservés? à des encaissements de factures, à classer$/).waitFor({ timeout: 10000 })
+      await page.getByText(/^5 encaissements? de factures par virement, prélèvement, chèque, carte ou effet sans mouvement du relevé$/)
         .scrollIntoViewIfNeeded()
     },
   },
@@ -2132,9 +2132,9 @@ export const VISITES = [
       await fermerLesFenetres(page)
       const fermer = page.getByRole('button', { name: 'Fermer le panneau', exact: true })
       if (await fermer.count()) await fermer.first().click()
-      const aDesigner = page.getByText(/^\d+ pièce\(s\) de vente qui correspondent à une facture émise : à désigner comme l’exemplaire de cette facture$/)
+      const aDesigner = page.getByText(/^\d+ pièces? de vente qui correspond(?:ent)? à une facture émise\s: à désigner comme l’exemplaire de cette facture$/)
       await aDesigner.waitFor({ timeout: 10000 })
-      await page.getByText(/^1 pièce\(s\) déclarée\(s\) vente hors des factures dont le montant est celui d’une facture source/)
+      await page.getByText(/^1 pièces? déclarées? vente hors des factures dont le montant est celui d’une facture source/)
         .waitFor({ timeout: 10000 })
       await aDesigner.scrollIntoViewIfNeeded()
     },

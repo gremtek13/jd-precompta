@@ -158,7 +158,7 @@ const ETAPES = [
       await carte.getByText('CB MEDIFOURNI FICTIF').first().waitFor({ timeout: 10000 })
       await page.screenshot({ path: `${SORTIE}1.4-apercu.png` })
       writeFileSync(`${SORTIE}1.4-apercu.txt`, await carte.innerText())
-      await doubleClic(carte.getByRole('button', { name: /^Importer \d+ ligne\(s\)$/ }))
+      await doubleClic(carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }))
       await page.waitForTimeout(2500)
       if (etat.alertes.some((a) => /ne boucle pas/.test(a))) throw new Error(`le relevé de décembre ne boucle pas : ${etat.alertes.join(' | ')}`)
     },

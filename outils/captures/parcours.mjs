@@ -175,11 +175,11 @@ const ETAPES = [
       // L'aperçu : les cinq mouvements signés, les deux soldes reconnus, rien d'écrit avant le clic.
       await carte.getByText('CB FOURNITURES FICTIVES SOINS').first().waitFor({ timeout: 10000 })
       if ((await journal(page)).some((e) => e.startsWith('insert lignes_bancaires'))) throw new Error('l’aperçu a écrit avant le clic')
-      await doubleClic(carte.getByRole('button', { name: /^Importer \d+ ligne\(s\)$/ }))
+      await doubleClic(carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }))
       await page.locator('tr.clickable', { hasText: 'VIR CPAM REMBOURSEMENTS NOVEMBRE' }).first().waitFor({ timeout: 10000 })
       const n = (await journal(page)).filter((e) => e === 'insert lignes_bancaires').length
       if (n !== 1) throw new Error(`l’insertion du relevé est partie ${n} fois pour un double clic`)
-      if (!etat.alertes.some((a) => /5 ligne\(s\) importée\(s\)/.test(a))) throw new Error(`l’import n’a pas dit « 5 ligne(s) importée(s) » (${etat.alertes.join(' | ') || 'aucune alerte'})`)
+      if (!etat.alertes.some((a) => /5 lignes importées/.test(a))) throw new Error(`l’import n’a pas dit « 5 lignes importées » (${etat.alertes.join(' | ') || 'aucune alerte'})`)
       if (etat.alertes.some((a) => /ne boucle pas/.test(a))) throw new Error('un relevé qui boucle est dit « ne boucle pas »')
     },
   },
