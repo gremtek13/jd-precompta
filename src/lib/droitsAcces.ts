@@ -1297,7 +1297,7 @@ export const LIBELLE_OBSERVATIONS_CONTACT_CLIENT = `Observations (facultatives ;
 const LE_CLIENT_BANQUE = `le client qui porte la case « ${definitionDe('banque').libelle} »`
 
 export const LIBELLE_QUESTION_MOUVEMENT =
-  `Ta question sur ce mouvement (${LE_CLIENT_BANQUE} la lit et y répond ; envoyée, elle reste telle quelle)`
+  `Votre question sur ce mouvement (${LE_CLIENT_BANQUE} la lit et y répond ; envoyée, elle reste telle quelle)`
 
 // Le libellé d'un compte bancaire (ligne 26.6, MCB6 ; migration `comptes_bancaires`) : un texte libre que le cabinet saisit
 // dans la table que `comptes_bancaires_lecture_banque` ouvre au client « Banque » (MCB-Q8) — la même condition, le même mot.

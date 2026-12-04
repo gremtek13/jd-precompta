@@ -298,7 +298,7 @@ describe('ce qu’elle ne sait pas, elle le dit, sans chiffre', () => {
   })
   it('les définitives indisponibles : le motif du moteur', () => {
     expect(manques({ definitives: { disponible: false, motif: 'Choisissez la profession pour estimer les cotisations.' } }))
-      .toEqual(['Les cotisations définitives ne s’estiment pas : Choisissez la profession pour estimer les cotisations.'])
+      .toEqual(['Les cotisations définitives ne s’estiment pas : choisissez la profession pour estimer les cotisations.'])
   })
   it('une échéance qui pourrait payer 2026 à l’Urssaf sans les trois champs : nommée, et pas de chiffre', () => {
     const avec = (e: Partial<CotisationDeclaree>) => manques({ echeances: [...douzeProvisionnelles(), echeance({ montant_appele: 812, ...e })] })

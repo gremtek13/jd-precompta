@@ -107,7 +107,7 @@ const ETAPES = [
       await attendre(page, 'Pièces à valider')
       const texte = await page.locator('.main').innerText()
       etat.memo.vue = texte
-      if (!/ligne\(s\) bancaire\(s\) non rapprochée\(s\)/.test(texte)) throw new Error('la Vue d’ensemble ne dit pas les mouvements à rapprocher')
+      if (!/lignes? bancaires? non rapprochées?/.test(texte)) throw new Error('la Vue d’ensemble ne dit pas les mouvements à rapprocher')
       // Les tuiles et le travail à effectuer, contre les chiffres que le déroulé annonce (1.2).
       const tuile = async (libelle) => aplatir(await page.locator('.kpi', { has: page.locator('.kpi-libelle', { hasText: libelle }) }).first().locator('.kpi-valeur').innerText()).trim()
       const [, aValider] = ditLeDeroule(/les tuiles \((\S+) pièces à valider/)
@@ -117,8 +117,8 @@ const ETAPES = [
         const vue = await tuile(libelle)
         if (Number(vue) !== enChiffre(annonce)) throw new Error(`la tuile « ${libelle} » dit ${vue}, le déroulé « ${annonce} »`)
       }
-      const vu = aplatir(texte).match(/(\d+) ligne\(s\) bancaire\(s\) non rapprochée\(s\)/)?.[1]
-      if (Number(vu) !== enChiffre(nonRapprochees)) throw new Error(`la Vue d’ensemble dit ${vu} ligne(s) non rapprochée(s), le déroulé « ${nonRapprochees} »`)
+      const vu = aplatir(texte).match(/(\d+) lignes? bancaires? non rapprochées?/)?.[1]
+      if (Number(vu) !== enChiffre(nonRapprochees)) throw new Error(`la Vue d’ensemble dit ${vu} lignes non rapprochées, le déroulé « ${nonRapprochees} »`)
       if (!/même achat entré deux fois/.test(texte)) throw new Error('la Vue d’ensemble ne dit pas le doublon probable')
     },
   },
@@ -172,7 +172,7 @@ const ETAPES = [
       const pdf = readdirSync(FICHIERS).filter((f) => /^facture-.*\.pdf$/.test(f)).map((f) => fichier(f, 'application/pdf'))
       await fenetre.locator('input[type=file]').setInputFiles(pdf)
       await doubleClic(fenetre.getByRole('button', { name: `Importer ${pdf.length} fichier${pdf.length > 1 ? "s" : ""}`, exact: true }))
-      await fenetre.getByText(new RegExp(`${pdf.length} importé\\(s\\)`)).waitFor({ timeout: 30000 })
+      await fenetre.getByText(new RegExp(`${pdf.length} importés?\\b`)).waitFor({ timeout: 30000 })
       await page.screenshot({ path: `${SORTIE}1.5-depot.png` })
       writeFileSync(`${SORTIE}1.5-depot.txt`, await fenetre.innerText())
       await fenetre.getByRole('button', { name: 'Fermer', exact: true }).click()
@@ -196,7 +196,7 @@ const ETAPES = [
     nom: '1.7-ecritures-2026-generer', chemin: dossier('ecritures'), ecritQuelqueChose: true,
     jouer: async (page, etat) => {
       await exercice(page, 2026)
-      await attendre(page, /écritures proposées/)
+      await attendre(page, /lignes? proposées?/)
       // DEMO2-Q7 (A) : la section « Ventes facturées » ne montre que 2026, ses sources validées repliées — aucune de 2025.
       const ventes = page.locator('.card', { has: page.getByRole('heading', { name: /^Ventes facturées/ }) }).first()
       const datesDesVentes = await ventes.locator('tbody tr td[data-libelle="Date"]').allInnerTexts()
@@ -220,7 +220,7 @@ const ETAPES = [
       // Écrite, la pièce quitte le compte « en attente de génération », et le bouton s'en va.
       await page.waitForFunction(() => !/en attente de génération/.test(document.querySelector('.main')?.innerText ?? ''), null, { timeout: 15000 })
         .catch(async () => {
-          throw new Error(`après « Générer » : ${(await page.locator('.main').innerText()).match(/\d+ écritures proposées[^\n]*/)?.[0] ?? '?'}`)
+          throw new Error(`après « Générer » : ${(await page.locator('.main').innerText()).match(/\d+ lignes? proposées?[^\n]*/)?.[0] ?? '?'}`)
         })
       if (/déséquilibr/i.test(await page.locator('.main').innerText())) throw new Error('après « Générer », une écriture se dit déséquilibrée')
       etat.memo.ecritures2026 = await page.locator('.main').innerText()

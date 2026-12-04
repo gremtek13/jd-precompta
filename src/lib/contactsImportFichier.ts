@@ -60,7 +60,7 @@ export const LIBELLES_ENCODAGE: Readonly<Record<EncodageDuFichier, string>> = {
   'utf-8-marque': 'UTF-8, annoncé par sa marque d’ordre',
   'utf-16le': 'UTF-16 (petit-boutiste), annoncé par sa marque d’ordre',
   'utf-16be': 'UTF-16 (gros-boutiste), annoncé par sa marque d’ordre',
-  'utf-8': 'UTF-8 (sans marque d’ordre : ses octets en sont)',
+  'utf-8': 'UTF-8 (reconnu à ses octets, sans marque d’ordre)',
   'windows-1252': 'windows-1252 (sans marque d’ordre, et ses octets ne sont pas de l’UTF-8 : l’encodage des logiciels français '
     + 'sous Windows)',
 }

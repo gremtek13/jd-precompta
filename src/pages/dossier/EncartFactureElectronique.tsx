@@ -117,7 +117,7 @@ export default function EncartFactureElectronique(props: Props) {
       infobulleDuSousTitre={infobulle}
       action={espace === 'client'
         ? <Link to="/mes-ventes" className="btn btn-outline btn-sm encart-fe-va">Mes ventes</Link>
-        : reglable ? <button type="button" className="btn btn-outline btn-sm" onClick={() => props.onNavigate('pieces')}>Justificatifs</button> : undefined}
+        : reglable ? <button type="button" className="btn btn-outline btn-sm" onClick={() => props.onNavigate('pieces')}>Régler dans Justificatifs</button> : undefined}
     >
       {corps}
     </Widget>

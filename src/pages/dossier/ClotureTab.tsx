@@ -1544,8 +1544,10 @@ function FormulaireAnnuel({
         <p role="note" style={{ margin: 0, padding: '0 16px 12px', color: 'var(--color-warning)' }}>{typo(avertissement)}</p>
       )}
       {/* CE QUE LA DÉCLARATION 2035-SD PORTERA « À SAISIR » OU NE REDIRA PAS, dit avant le clic, sur des lectures entières. */}
+      {/* Un avis qui nomme déjà la 2035-SD (le millésime) ne la renomme pas en tête : « 2035-SD : Le formulaire de la déclaration
+          2035-SD… » se lisait deux fois (04/12/2026). */}
       {declaration2035SD && declaration2035SD.blocage === null && declaration2035SD.avis.map((avis) => (
-        <p key={avis} role="note" style={{ margin: 0, padding: '0 16px 12px', color: 'var(--color-warning)' }}>2035-SD : {avis}</p>
+        <p key={avis} role="note" style={{ margin: 0, padding: '0 16px 12px', color: 'var(--color-warning)' }}>{/2035-SD/.test(avis) ? avis : `2035-SD : ${avis}`}</p>
       ))}
       {/* CE QUE LE PDF PORTERA « À SAISIR », dit avant le clic (ligne 48) : sur une annexe due, jugée sur une lecture entière. */}
       {lectureAnnexe === null && annexe2035E.obligatoire && annexeSaisie !== null
@@ -1581,7 +1583,7 @@ function FormulaireAnnuel({
           {visibles.map((c) => (
             <tr key={c.code} style={c.calculee ? { fontWeight: 600 } : undefined}>
               <td style={{ fontFamily: 'monospace' }}>{c.code}</td>
-              <td className="muted">{c.ligne}</td>
+              <td className="muted ligne-du-formulaire">{c.ligne}</td>
               <td>
                 {c.libelle}
                 <span className="muted" style={{ marginLeft: 8, fontSize: '0.85em' }}>

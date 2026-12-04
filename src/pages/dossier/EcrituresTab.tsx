@@ -1193,7 +1193,7 @@ export default function EcrituresTab({
     ? 'Lecture du brouillon…'
     : brouillonIncomplet !== null
       ? 'Il ne se change pas sur une lecture partielle du brouillon.'
-      : `Il ne se change plus : le brouillon porte ${ecritures.length} écriture${ecritures.length > 1 ? 's' : ''}, qui resteraient dans l’ancien modèle.`
+      : `Il ne se change plus : le brouillon porte ${ecritures.length} ligne${ecritures.length > 1 ? 's' : ''} d’écriture, qui resteraient dans l’ancien modèle.`
 
   // Ce qui retient le passage en engagement, avant le clic (A8B-Q3) : un dossier qui porte des factures reprises reste en
   // trésorerie — la base le refuse à ces mots —, et une lecture qui n'est pas revenue entière ne le commande pas. Le
@@ -2062,9 +2062,12 @@ export default function EcrituresTab({
               la règle de la table plus bas : `loading` repasse à vrai à chaque relecture. */}
           {loading ? 'Chargement…' : (
             <>
-              {/* Une écriture validée n'est plus « proposée » : la validation l'a figée (lib/validationExercice.ts). */}
-              {nbProposees} écriture{nbProposees > 1 ? 's' : ''} proposée{nbProposees > 1 ? 's' : ''}
+              {/* Une écriture validée n'est plus « proposée » : la validation l'a figée (lib/validationExercice.ts). Ce compte est
+                  celui des LIGNES du brouillon de TOUS les exercices (le FEC compte, lui, ses écritures) : il le dit, sous un
+                  exercice choisi, plutôt que de passer pour le compte du tableau en dessous (04/12/2026). */}
+              {nbProposees} ligne{nbProposees > 1 ? 's' : ''} proposée{nbProposees > 1 ? 's' : ''}
               {nbValidees > 0 && ` — ${nbValidees} validée${nbValidees > 1 ? 's' : ''}`}
+              {anneeFilter !== 'toutes' && ' (tous exercices)'}
               {/* Sur une lecture partielle, ce compte n'est plus celui des pièces en attente : il y met
                   aussi celles dont on n'a pas pu lire l'écriture. Il se tait plutôt que de l'affirmer. */}
               {enAttente.length > 0 && brouillonIncomplet === null && ` — ${enAttente.length} pièce${enAttente.length > 1 ? 's' : ''} en attente de génération`}

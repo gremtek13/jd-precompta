@@ -264,13 +264,17 @@ function pourraitPayerNALUrssaf(c: CotisationDeclaree, annee: number): boolean {
   return annee >= de && annee <= a
 }
 
+const apresLesDeuxPoints = (phrase: string) => (/^\p{Lu}\p{Ll}/u.test(phrase) ? phrase[0].toLocaleLowerCase('fr') + phrase.slice(1) : phrase)
+
 export function estimerLaRegularisation(e: EntreeRegularisation): RegularisationEstimee {
   const { annee } = e
   const manques: string[] = []
   if (e.aujourdhui <= `${annee}-12-31`) {
     manques.push(`L’année ${annee} n’est pas finie : ni son revenu ni les appels de l’Urssaf pour ${annee} ne sont arrêtés.`)
   }
-  if (!e.definitives.disponible) manques.push(`Les cotisations définitives ne s’estiment pas : ${e.definitives.motif}`)
+  // Le motif du moteur est une phrase entière (« Choisissez la profession… ») : après le deux-points, sa majuscule tombe, sauf
+  // celle d'un sigle (« CARMF… »), que la seconde lettre en capitale désigne (04/12/2026).
+  if (!e.definitives.disponible) manques.push(`Les cotisations définitives ne s’estiment pas : ${apresLesDeuxPoints(e.definitives.motif)}`)
 
   const candidates = e.echeances.filter((c) => pourraitPayerNALUrssaf(c, annee)).sort(parOrdre)
   for (const c of candidates.filter((x) => !decrite(x))) {

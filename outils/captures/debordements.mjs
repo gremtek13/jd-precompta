@@ -425,7 +425,7 @@ const VISITES_DU_DEPART_ET_DE_LA_RELANCE = [
     apres: async (page) => {
       await avecLevier(page, 'banc-depart', 'conserve')
       await carteDuDepart(page, /Le dossier est conservé jusqu’au 31\/12\/2035/)
-      await page.getByText(/Ce dossier est conservé jusqu’au 31\/12\/2035 : il ne se supprime pas avant/).waitFor({ timeout: 10000 })
+      await page.getByText(/Ce dossier est conservé jusqu’au 31\/12\/2035\s:\sil ne se supprime pas avant/).waitFor({ timeout: 10000 })
       await sansLevier(page, 'banc-depart')
     },
   },
@@ -2783,7 +2783,7 @@ export const VISITES_CABINET_NEUF = [
   },
   ongletNeuf('checklist', async (page) => {
     await page.getByText('Documents attendus').first().waitFor()
-    if ((await page.locator('.encart-fe').getByRole('button', { name: 'Justificatifs' }).count()) > 0) {
+    if ((await page.locator('.encart-fe').getByRole('button', { name: 'Régler dans Justificatifs' }).count()) > 0) {
       throw new Error('Vue d’ensemble : l’encart de la facture électronique mène à Justificatifs, sans son module')
     }
     await page.locator(AVIS_DU_MODULE('facture_electronique')).waitFor()

@@ -226,7 +226,7 @@ describe('l’écriture déjà passée sur l’exemplaire est sans objet, et se 
   it('se dit sous son motif, se retire sur un clic confirmé qui nomme la pièce et la facture, et la carte se tait', async () => {
     poser({ ecritures_brouillon: ECRITURE_DE_L_EXEMPLAIRE })
     monter()
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     const carte = await waitFor(() => { const c = carteSansObjet(); expect(c).not.toBeNull(); return c! })
     within(carte).getByText(/Désignée exemplaire d’une facture source de sa vente : la facture compte la vente/)
     within(carte).getByText(/« Régénérer » n'y réécrirait rien/)
@@ -276,7 +276,7 @@ describe('l’écriture déjà passée sur l’exemplaire est sans objet, et se 
   it('l’écriture de l’exemplaire d’une facture qui n’est pas source n’est pas sans objet', async () => {
     poser({ ecritures_brouillon: ECRITURE_DE_L_EXEMPLAIRE, factures_emises: [facture({ source_de_la_vente: false })] })
     monter()
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     expect(carteSansObjet()).toBeNull()
   })
 })

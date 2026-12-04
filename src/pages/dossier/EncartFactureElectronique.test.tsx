@@ -309,7 +309,7 @@ describe('chaque ligne mène à son écran, par la navigation', () => {
     monterCabinet((o) => onglets.push(o))
     await lire()
     for (const ligne of lignes()) fireEvent.click(ligne)
-    fireEvent.click(screen.getByRole('button', { name: 'Justificatifs' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Régler dans Justificatifs' }))
     expect(onglets).toEqual(['pieces', 'pieces', 'pieces'])
     expect(document.querySelectorAll('a')).toHaveLength(0)
   })
@@ -334,7 +334,7 @@ describe('chaque ligne mène à son écran, par la navigation', () => {
       expect(ligne.tagName).toBe('DIV')
       fireEvent.click(ligne)
     }
-    expect(screen.queryByRole('button', { name: 'Justificatifs' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Régler dans Justificatifs' })).toBeNull()
     expect(onglets).toEqual([])
     expect(document.querySelector('[data-module-ferme="facture_electronique"]')?.textContent)
       .toMatch(new RegExp('^' + typo('Relier la plateforme agréée du client et déclarer son adresse de réception appartient au module « Facture électronique »')))
