@@ -10,7 +10,7 @@
 //
 // L'ORDRE D'ORIGINE EST CELUI DE L'ÉCRAN, pas un tri neutre : une liste qui met des lignes en tête pour une raison
 // métier (la pièce non lue en tête de « À valider ») le garde comme origine. Un tri choisi le remplace tant qu'il est
-// actif ; le troisième clic, ou « Ordre d'origine » du sélecteur, le rétablit.
+// actif ; le troisième clic, ou « Ordre habituel » du sélecteur, le rétablit.
 
 export type SensDuTri = 'croissant' | 'decroissant'
 
@@ -102,6 +102,13 @@ export function trierLignes<T>(lignes: readonly T[], colonnes: readonly ColonneT
   return cles.map((c) => c.ligne)
 }
 
+/**
+ * Le choix qui rend l'ordre d'origine de l'écran, dit en mots d'usage (relecture de « Mes pièces » à 390 px, 04/12/2026) :
+ * « Ordre d'origine » était un mot de développeur. Commun aux deux espaces, sans pronom : le sélecteur sert le cabinet et le
+ * client.
+ */
+export const LIBELLE_ORDRE_HABITUEL = 'Ordre habituel'
+
 /** Les choix du sélecteur « Trier par » d'un tableau replié en fiches : l'origine, puis chaque colonne dans les deux sens. */
 export function choixDuSelecteur<T>(colonnes: readonly ColonneTriable<T>[]): { valeur: string; libelle: string }[] {
   const sens = (type: ColonneTriable<T>['type']): [string, string] =>
@@ -110,7 +117,7 @@ export function choixDuSelecteur<T>(colonnes: readonly ColonneTriable<T>[]): { v
         : type === 'texte' ? ['A → Z', 'Z → A']
           : ['dans l’ordre', 'ordre inverse']
   return [
-    { valeur: '', libelle: 'Ordre d’origine' },
+    { valeur: '', libelle: LIBELLE_ORDRE_HABITUEL },
     ...colonnes.flatMap((c) => {
       const [monte, descend] = sens(c.type)
       return [

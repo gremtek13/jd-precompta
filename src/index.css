@@ -2569,6 +2569,13 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
    passe à la ligne n'importe où (`overflow-wrap: anywhere`, comme `.nom-fichier`) plutôt que d'élargir la carte — c'est juste
    pour une adresse, d'au moins 25 caractères, que le banc admet coupée ; un mot plus court, lui, ne se coupe jamais. Le bouton
    passe à la ligne sous elle plutôt que de déborder. */
+/* La zone de dépôt de « Mes pièces » parle au geste de l'appareil (lib/retourDuDepot.ts) : à la souris on y glisse, au doigt
+   on choisit ou on photographie. Jugé par la feuille de style, jamais d'après l'agent du navigateur. */
+.zone-depot-doigt { display: none; }
+@media (hover: none), (pointer: coarse) {
+  .zone-depot-souris { display: none; }
+  .zone-depot-doigt { display: inline; }
+}
 .adresse-collecte-client { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--color-border); }
 .adresse-collecte-client p { margin: 0 0 8px; font-size: 0.86rem; line-height: 1.45; overflow-wrap: anywhere; }
 .adresse-collecte-ligne { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; margin-bottom: 10px; }

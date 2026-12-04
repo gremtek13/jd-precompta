@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import ClientDemandes from './ClientDemandes'
 import { motsDuCabinet } from '../lib/espaceVentes'
 import { REFUS } from '../lib/documentsEtDemandes'
@@ -54,22 +55,22 @@ const lecture = (demandes: DemandeDuCabinet[], reponses: ReponseALaDemande[] = [
 
 describe('« Mes demandes »', () => {
   it('rien avant le retour ; une lecture partielle ne montre aucune demande ; une liste entière vide le dit', async () => {
-    const premier = render(<ClientDemandes />)
+    const premier = render(<ClientDemandes />, { wrapper: MemoryRouter })
     expect(screen.getByText('Chargement…')).toBeTruthy()
     premier.unmount()
     faux.lecture = lecture([demande({})], [], { reponses: lue([], false) })
-    const second = render(<ClientDemandes />)
+    const second = render(<ClientDemandes />, { wrapper: MemoryRouter })
     expect(await screen.findByText(/Les demandes de ton cabinet n'ont pas pu être/)).toBeTruthy()
     expect(screen.queryByText('Ton relevé de décembre')).toBeNull()
     second.unmount()
     faux.lecture = lecture([])
-    render(<ClientDemandes />)
+    render(<ClientDemandes />, { wrapper: MemoryRouter })
     expect(await screen.findByText('Ton cabinet ne t’a fait aucune demande pour l’instant.')).toBeTruthy()
   })
 
   it('répondre : un texte et un dépôt fait depuis la demande ; un envoi pour deux clics, tel qu’il part ; puis la relecture', async () => {
     faux.lecture = lecture([demande({})])
-    render(<ClientDemandes />)
+    render(<ClientDemandes />, { wrapper: MemoryRouter })
     const carte = await screen.findByRole('listitem', { name: 'Demande « Ton relevé de décembre »' })
     expect(within(carte).getByText(/ton cabinet t’a relancé le 09\/11\/2026/)).toBeTruthy()
     const options = within(carte).getAllByRole('option').map((o) => o.textContent)
@@ -92,7 +93,7 @@ describe('« Mes demandes »', () => {
 
   it('le refus se dit avant le clic ; celui de la base, après, au tutoiement', async () => {
     faux.lecture = lecture([demande({})])
-    render(<ClientDemandes />)
+    render(<ClientDemandes />, { wrapper: MemoryRouter })
     const carte = await screen.findByRole('listitem', { name: 'Demande « Ton relevé de décembre »' })
     fireEvent.change(within(carte).getByLabelText(/^Ta réponse/), { target: { value: 'x'.repeat(4001) } })
     expect(within(carte).getByText(REFUS.texteDeLaReponse)).toBeTruthy()
@@ -108,7 +109,7 @@ describe('« Mes demandes »', () => {
       [{ id: 'r1', dossier_id: 'd1', demande_id: 'dm1', auteur: 'u2', texte: 'Fait.', fichier: null, piece_id: null, document_id: null,
         fichier_sha256: null, ecrite_le: '2026-11-07T09:00:00Z' }],
       { pieces: lue([], false) })
-    render(<ClientDemandes />)
+    render(<ClientDemandes />, { wrapper: MemoryRouter })
     const close = await screen.findByRole('listitem', { name: 'Demande « Ton relevé de décembre »' })
     expect(within(close).getByText('Cette demande est close : ton cabinet n’attend plus de réponse.')).toBeTruthy()
     expect(within(close).getByText(/Un autre accès de ton dossier, le 07\/11\/2026/)).toBeTruthy()
@@ -124,16 +125,33 @@ describe('« Mes demandes »', () => {
   it('une réponse sans texte : le fichier joint suit la date d’un tiret', async () => {
     faux.lecture = lecture([demande({})], [{ id: 'r1', dossier_id: 'd1', demande_id: 'dm1', auteur: 'u1', texte: null, fichier: 'piece',
       piece_id: 'p1', document_id: null, fichier_sha256: 'b'.repeat(64), ecrite_le: '2026-11-07T09:00:00Z' }])
-    render(<ClientDemandes />)
+    render(<ClientDemandes />, { wrapper: MemoryRouter })
     const carte = await screen.findByRole('listitem', { name: 'Demande « Ton relevé de décembre »' })
     expect(within(carte).getByText('Fichier joint : une pièce.').parentElement?.textContent).toBe('Toi, le 07/11/2026 — Fichier joint : une pièce.')
+  })
+
+  // Relecture de « Mes pièces » (04/12/2026) : on ne pouvait pas déposer depuis une demande sans chercher « Mes pièces ».
+  it('une demande ouverte qui attend un fichier mène à « Mes pièces » ; ni une close, ni celle qui n’attend qu’une réponse', async () => {
+    faux.lecture = lecture([
+      demande({ id: 'dm1', objet: 'Ton relevé', attendu: 'fichier' }),
+      demande({ id: 'dm2', objet: 'Ton bail', attendu: 'les_deux' }),
+      demande({ id: 'dm3', objet: 'Ta question', attendu: 'reponse' }),
+      demande({ id: 'dm4', objet: 'Ton ancien relevé', attendu: 'fichier', close_le: '2026-11-08T09:00:00Z', motif_de_cloture: 'satisfaite' }),
+    ])
+    render(<ClientDemandes />, { wrapper: MemoryRouter })
+    const releve = await screen.findByRole('listitem', { name: 'Demande « Ton relevé »' })
+    const lien = within(releve).getByRole('link', { name: 'Déposer dans « Mes pièces »' })
+    expect(lien.getAttribute('href')).toBe('/mes-pieces')
+    expect(within(screen.getByRole('listitem', { name: 'Demande « Ton bail »' })).queryByRole('link')).not.toBeNull()
+    expect(within(screen.getByRole('listitem', { name: 'Demande « Ta question »' })).queryByRole('link')).toBeNull()
+    expect(within(screen.getByRole('listitem', { name: 'Demande « Ton ancien relevé »' })).queryByRole('link')).toBeNull()
   })
 
   it('une relance partie par e-mail se dit « par e-mail » (B3b)', async () => {
     faux.lecture = lecture([demande({})], [], {
       relances: lue([{ id: 'x2', dossier_id: 'd1', demande_id: 'dm1', canal: 'email', email_id: 'e1', relancee_par: 'u0', relancee_le: '2026-11-10T09:00:00Z' }]),
     })
-    render(<ClientDemandes />)
+    render(<ClientDemandes />, { wrapper: MemoryRouter })
     const carte = await screen.findByRole('listitem', { name: 'Demande « Ton relevé de décembre »' })
     expect(within(carte).getByText(/ton cabinet t’a relancé par e-mail le 10\/11\/2026/)).toBeTruthy()
   })

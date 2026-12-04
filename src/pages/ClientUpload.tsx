@@ -57,6 +57,7 @@ import { useOuvertureDeMesPieces } from '../lib/ouvertureDeMesPiecesGeste'
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { useConsigneDuBordereau } from '../lib/consigneDuBordereauLecture'
 import { refusDUnBordereauAuClient } from '../lib/refusDesBordereaux'
+import { succesDuDepot, ZONE_A_LA_SOURIS, ZONE_AU_DOIGT } from '../lib/retourDuDepot'
 
 const LABEL_CATEGORIE: Record<DocumentDivers['categorie'], string> = {
   releve_bancaire: 'Relevé bancaire',
@@ -149,13 +150,16 @@ export default function ClientUpload() {
   // React peut interrompre. Elle ne filtre toujours que l'AFFICHAGE.
   const rechercheDifferee = useDeferredValue(recherche)
   const [error, setError] = useState<string | null>(null)
+  // Le succès d'un lot, dit au même endroit que son refus (lib/retourDuDepot.ts) : seuls les fichiers dont la ligne est revenue
+  // de la base s'y comptent ; un lot mêlé dit les deux lignes.
+  const [succes, setSucces] = useState<string | null>(null)
   // Relecture du parcours du praticien à 390 px (04/12/2026) : après « Prendre une photo », le refus ou l'avis de lecture
   // s'écrivait sous la zone de dépôt, hors de l'écran du téléphone, et le praticien ne voyait rien venir. Le message qui
   // paraît se ramène à la vue ; `?.` : jsdom ne connaît pas `scrollIntoView`.
   const retourDuDepot = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (error !== null || avisDeLecture !== null) retourDuDepot.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [error, avisDeLecture])
+    if (error !== null || avisDeLecture !== null || succes !== null) retourDuDepot.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [error, avisDeLecture, succes])
   // Les précisions du dossier, chargées en une fois. Une requête par ligne de la liste en produirait
   // autant que de dépôts, pour un écran que le client ouvre sur son téléphone.
   const [commentaires, setCommentaires] = useState<PieceCommentaire[]>([])
@@ -389,7 +393,9 @@ export default function ClientUpload() {
     }
     setError(null)
     setAvisDeLecture(null)
+    setSucces(null)
     const erreurs: string[] = []
+    let envoyes = 0
     const nonAboutis: string[] = []
     // Les branches d'un lot partent ensemble — trois lues à la fois —, et les lots entre eux aussi : le MÊME ensemble
     // d'empreintes en vol sert à tous (voir `empreintesEnVol`), sans quoi deux fichiers de contenu identique passeraient
@@ -410,6 +416,8 @@ export default function ClientUpload() {
         erreurs.push(`${file.name} : ${resultat.bordereau ? refusDUnBordereauAuClient(resultat.bordereau, renvoiDuBordereau) : resultat.message}.`)
       }
       else {
+        // `ok` ne revient qu'après l'insertion qui a rendu sa ligne (lib/depot.ts) : ce fichier est envoyé.
+        envoyes += 1
         if (resultat.lectureNonAboutie) nonAboutis.push(file.name)
         // Un seul fichier déposé : on ouvre sa zone de précision, tant que le client se souvient de ce
         // qu'il vient d'envoyer. Sur un lot, on ne devine pas lequel mériterait un mot — en ouvrir un
@@ -421,6 +429,7 @@ export default function ClientUpload() {
 
     await load()
     if (erreurs.length > 0) setError(erreurs.join(' '))
+    setSucces(succesDuDepot(envoyes))
     setAvisDeLecture(avisDeLectureClient(nonAboutis))
   }
 
@@ -552,7 +561,12 @@ export default function ClientUpload() {
         onDragLeave={() => setDragOver(false)}
         onDrop={handleDrop}
       >
-        <p style={{ margin: '8px 0', fontWeight: 600 }}>Glisse tes fichiers ici</p>
+        {/* Les deux phrases rendues, l'une montrée selon que l'appareil survole ou non (index.css, `.zone-depot-*`) : « glisser »
+            n'a pas de sens au doigt (lib/retourDuDepot.ts). */}
+        <p style={{ margin: '8px 0', fontWeight: 600 }}>
+          <span className="zone-depot-souris">{ZONE_A_LA_SOURIS}</span>
+          <span className="zone-depot-doigt">{ZONE_AU_DOIGT}</span>
+        </p>
         <p className="muted" style={{ margin: '0 0 14px' }}>
           Factures, reçus, notes de frais, relevés bancaires (CSV), appels de cotisation — plusieurs fichiers à la fois,
           {' '}{poids(TAILLE_MAX_PIECE)} au plus chacun.
@@ -618,6 +632,7 @@ export default function ClientUpload() {
       )}
 
       <div ref={retourDuDepot}>
+        {succes && <p role="status" data-testid="depot-reussi" style={{ marginBottom: 14 }}>{succes}</p>}
         {error && <p className="error-text" style={{ marginBottom: 14 }}>{error}</p>}
         {avisDeLecture && <p className="muted" role="status" style={{ marginBottom: 14 }}>{avisDeLecture}</p>}
       </div>

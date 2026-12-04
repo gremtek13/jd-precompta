@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useModulesOuverts } from '../context/ModulesOuverts'
+import { routeDuClientOuverte } from '../lib/modulesDuCabinet'
 import { supabase } from '../lib/supabase'
 import { messageErreur } from '../lib/messageErreur'
 import { aujourdHuiAParis, formatDate } from '../lib/format'
@@ -7,7 +10,7 @@ import { pourLEspace } from '../lib/espaceVentes'
 import { LIBELLE_TEXTE_DE_LA_REPONSE, MOTS_DE_L_ETAT, refusDeLaReponse, type EtatDUneDemande } from '../lib/documentsEtDemandes'
 import {
   attenduDit, auteurDitAuClient, demandesDites, depotsCitables, derniereRelanceDiteAuClient, fichierDeLaReponseDit,
-  PRESENTATION_DE_MES_DEMANDES,
+  LIEN_DEPOSER_DANS_MES_PIECES, lienDeDepotOffert, PRESENTATION_DE_MES_DEMANDES,
 } from '../lib/documentsEtDemandesVue'
 import { lireMesDemandes, type MesDemandesLues } from '../lib/documentsEtDemandesLecture'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
@@ -40,6 +43,10 @@ export default function ClientDemandes() {
   const envoiEnCours = useRef(false)
   const [occupe, setOccupe] = useState(false)
   const derniereLecture = useRef(0)
+  // « Mes pièces » existe-t-elle pour cet accès ? La règle qui monte sa route (App.tsx, `routeDuClientOuverte`) : un lien vers
+  // une adresse absente renverrait à l'accueil.
+  const { ouverts } = useModulesOuverts()
+  const mesPiecesOuverte = routeDuClientOuverte('/mes-pieces', ouverts)
 
   useEffect(() => {
     if (!dossierId || !moi) return
@@ -174,6 +181,12 @@ export default function ClientDemandes() {
                           Envoyer ma réponse
                         </button>
                       </div>
+                      {/* Le dépôt se fait dans « Mes pièces », jamais ici : le lien y mène, sur une demande qui attend un fichier. */}
+                      {lienDeDepotOffert(demande, mesPiecesOuverte) && (
+                        <p style={{ margin: '6px 0 0' }}>
+                          <Link to="/mes-pieces" data-testid="lien-depot-mes-pieces">{LIEN_DEPOSER_DANS_MES_PIECES}</Link>
+                        </p>
+                      )}
                       {(s.texte !== '' || s.depot !== '') && refus !== null && (
                         <p className="error-text">{pourLEspace('client', refus)}</p>
                       )}
