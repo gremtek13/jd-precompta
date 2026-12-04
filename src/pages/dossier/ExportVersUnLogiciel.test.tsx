@@ -208,8 +208,15 @@ describe('l’export vers un logiciel comptable, à l’écran', () => {
     expect(faux.telechargements).toBe(0)
   })
 
+  it('LPF-014 : un compte hors du plan général se nomme avant le clic, sans rien retenir ; un FEC au plan n’en dit rien', () => {
+    monter(FEC.replace('\t626000\t', '\t659000\t'))
+    expect(screen.getByText(/^Comptes hors du plan général : 659000\./)).toBeDefined()
+    expect((screen.getByRole('button', { name: 'Télécharger le fichier' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
   it('l’aperçu dit les comptes et les journaux tels qu’ils partiront, et les deux avertissements', () => {
     monter()
+    expect(screen.queryByText(/Comptes hors du plan général/)).toBeNull()
     expect(screen.getByText('60610000')).toBeDefined()
     expect(screen.getByText(/2 écritures, 4 lignes, dix-huit colonnes, en Windows-1252/)).toBeDefined()
     expect(screen.getByText(/importé deux fois double les écritures/)).toBeDefined()

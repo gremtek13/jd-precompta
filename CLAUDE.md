@@ -1587,6 +1587,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   catalogue hors sauvegarde (`PARENTS_HORS_PLAN_VOULUS`) ; la base et l'application le lisent — plan absent ou
   incomplet, aucun onglet ne se monte —, jamais un compte de rôle en dur (`comptesEnDur.test.ts`,
   `compositionsAuPlan.test.ts`) → « L'APPLICATION LIT LE PLAN ».
+  Un compte saisi dont les trois premiers chiffres ne sont pas au PCG (261 racines de l'art. 1121-1, XY0 admis) s'avertit, jamais ne se refuse (`lib/compteAuPlanGeneral.ts`) → « LPF-014 ».
 - **Montant retenu** : HT pour un assujetti, TTC pour un exonéré (`lib/montantRetenu.ts`) → « HT OU TTC ». **La 2035
   compte une pièce à la date de son PAIEMENT** (`paiementsDesPieces`, entrées obligatoires : le relevé, les parts des
   virements groupés, et celles des virements mixtes, lues avec les ventes facturées), le total payé étant la somme

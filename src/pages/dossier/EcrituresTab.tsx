@@ -53,6 +53,7 @@ import { etatDeLOuverture, ouvertureDeLExercice, type EtatDeLOuverture } from '.
 import { acquisitionsDesBiens } from '../../lib/amortissements'
 import { ecritureDeLaVentilation, mouvementsVentilesDesynchronises, partsAReecrire, refusVentilation } from '../../lib/ventilationBanque'
 import { ecritureDuCompteDeBilan, mouvementsSurUnCompteDeBilanDesynchronises, refusCompteDeBilanDuMouvement } from '../../lib/compteDeBilan'
+import { avisDuCompteHorsDuPlan } from '../../lib/compteAuPlanGeneral'
 import {
   ARRONDI_MAXIMAL, arrondiDeLaLiquidation, ecritureDeLaLiquidation, ecritureDuPaiementTva, liquidationsDesynchronisees,
   paiementsTvaDesynchronises, refusPaiementTva,
@@ -2036,7 +2037,7 @@ export default function EcrituresTab({
                     <td>{c.libelle}</td>
                     {categorieReglableIci(c, isSuperAdmin) ? (
                       <>
-                        <td style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <td style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                           <input
                             style={{ border: '1px solid var(--color-border)', borderRadius: 8, padding: '5px 8px', width: 120 }}
                             placeholder="ex. 606100"
@@ -2046,6 +2047,7 @@ export default function EcrituresTab({
                           {!comptesEdit[c.id] && SUGGESTIONS_COMPTE_PAR_CODE[c.code] && (
                             <span className="badge badge-neutral">suggestion</span>
                           )}
+                          {avisDuCompteHorsDuPlan(compteAffiche(c)) && <span className="muted">{avisDuCompteHorsDuPlan(compteAffiche(c))}</span>}
                         </td>
                         <td>
                           <button className="btn btn-outline btn-sm" onClick={() => saveCompte(c.id)}>Enregistrer</button>

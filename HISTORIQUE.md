@@ -59189,3 +59189,16 @@ l'autre, lib/ecrituresDeLaSortie.ts), ni sa facture ; ses lignes (`sortie_id`, s
 `ecritureDeLaSortie`) : 28 au 31/12/2026, attendu 0 (hier −800 €, écart, la dotation 2026 réclamée et deux lignes hors registre pour
 +400 €) ; 2025 inchangé (−400 €) ; 218300 attendu 0 (hier 1 200 €). **La revue analytique** : `LecturesDuDossierPourLaRevue.sorties`
 passé à sa 2035, nulle sur des sorties illisibles. Les trois exceptions des deux scanners retirées ; restent la copie de l'assistant.
+
+### 04/12/2026 — LPF-014 : LES TROIS PREMIERS CHIFFRES D'UN COMPTE SAISI CONFRONTÉS AU PLAN COMPTABLE GÉNÉRAL (SANS MIGRATION)
+
+LPF, art. A47 A-1, VII, 1°, champ CompteNum (Légifrance, lu ce jour) : « dont les trois premiers caractères doivent correspondre à des
+chiffres respectant les normes du plan comptable français » ; BOI-CF-IOR-60-40-20-20170607, § 130 (obligatoire même pour un plan de BNC),
+§ 140 (les subdivisions de l'entreprise figurent au fichier), § 350 (« la nomenclature du plan de comptes français »). La liste : les 261
+comptes à trois chiffres de l'art. 1121-1 du règlement ANC n° 2014-03 consolidé au 1er janvier 2026 (PDF de l'ANC, SHA-256 002bbc6a…),
+relevés ligne à ligne et identiques au « Plan de comptes » séparé de l'ANC (e5d85249…) ; les 60 comptes à deux chiffres du cadre (art.
+1111-1, avec 36 et 38 que l'art. 1121-1 ouvre). Le 108 y est toujours. Un XY0 est un compte global (art. 1131-2) : le 530000 et le 580000 de
+l'application n'y sont que par là ; une racine absente peut être une subdivision de l'entité (art. 1131-1) : d'où un avertissement, jamais
+un refus. `lib/compteAuPlanGeneral.ts`, dit sous la ligne d'une écriture libre, sous le compte d'une catégorie (Écritures), sous le compte
+tapé dans la fiche d'un mouvement et avant le clic de l'export vers un logiciel ; `fec.ts` intact. Le contrôleur externe garde 79 et la
+classe 8 dans `CHAPITRES_PCG`, d'avant 2022-06 : non touché. PCG3-Q2 à Q4 ouvertes (le XY0, le compte d'un rôle, le refus en base).
