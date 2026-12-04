@@ -1591,7 +1591,7 @@ describe('les ventes facturées : ni 2035 ni geste avant leur retour', () => {
       const textes = document.body.textContent ?? ''
       expect(textes).not.toMatch(/Remplir le formulaire officiel|Valider l’exercice|Report sur la déclaration|Aucune 2035 à préparer|Revue analytique/)
       expect(textes).not.toMatch(/CA3 — |Déclaration « néant »|Enregistrer comme déposée|Recalculée aujourd’hui|Aucune déclaration enregistrée/)
-      expect(textes).not.toMatch(/Résultat intermédiaire|CAF annuelle estimée|Précharger depuis cette année|CA encaissé à date|CA projeté|Calculer CA \+ cotisations/)
+      expect(textes).not.toMatch(/Résultat intermédiaire|CAF annuelle estimée|Précharger depuis cette année|CA encaissé à date|CA projeté|Recettes encaissées à ce jour|Recettes projetées|Calculer CA \+ cotisations/)
       for (const el of gestesOfferts()) {
         remplirLesChamps()
         await tenter(el)

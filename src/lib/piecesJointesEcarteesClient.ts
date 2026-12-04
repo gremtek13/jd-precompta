@@ -123,13 +123,14 @@ export const SI_LA_LECTURE_MANQUE =
   'Recharge la page : une pièce jointe reçue par e-mail et qui n’a pas pu être déposée peut ne pas être dite ici.'
 
 /**
- * Où renvoyer : « Déposer des fichiers », ci-dessous, ou l'adresse e-mail du dossier — NOMMÉE quand « Mes pièces » l'a lue
+ * Où renvoyer : « Déposer des fichiers », ci-dessus (la carte suit la zone de dépôt depuis qu'elle a pris la tête de « Mes
+ * pièces », relecture à 390 px du 04/12/2026), ou l'adresse e-mail du dossier — NOMMÉE quand « Mes pièces » l'a lue
  * (ligne 22.93), sinon « la même adresse » : celle que le titre de la carte appelle l'adresse de collecte. Jamais une
  * adresse devinée : `adresse` est nulle tant que la lecture n'est pas revenue, quand elle a échoué ou que le dossier n'a
  * pas de code.
  */
 export function ouRenvoyer(adresse: string | null): string {
-  return `dans « Déposer des fichiers », ci-dessous, ou par e-mail, à ${adresse ?? 'la même adresse'}`
+  return `dans « Déposer des fichiers », ci-dessus, ou par e-mail, à ${adresse ?? 'la même adresse'}`
 }
 
 /**

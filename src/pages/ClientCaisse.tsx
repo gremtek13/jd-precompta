@@ -519,6 +519,8 @@ function Caisse(p: ProprietesCaisse) {
   const retirees = retireesDuMois(operations, p.prefixeDuMois)
   const jourDuSolde = p.annee === p.anneeEnCours ? p.aujourdhui : `${p.annee}-12-31`
   const nomDuMois = `${MOIS_DE_L_ANNEE[p.moisAffiche - 1]} ${p.annee}`
+  // « d’août », « d’avril », « d’octobre » : la préposition élidée devant une voyelle (« à la fin de août » se lisait à 390 px).
+  const deMois = /^[aeiou]/.test(nomDuMois) ? `d’${nomDuMois}` : `de ${nomDuMois}`
 
   return (
     <>
@@ -526,7 +528,7 @@ function Caisse(p: ProprietesCaisse) {
         <h3 style={{ marginTop: 0 }}>Ta caisse</h3>
         <p style={{ margin: 0 }}>
           Au {jourDit(jourDuSolde)} : <strong>{euros(soldeLuAu(jours, jourDuSolde))}</strong>
-          {' '}· à la fin de {nomDuMois} : {euros(soldeLuAu(jours, p.finDuMois))}
+          {' '}· à la fin {deMois} : {euros(soldeLuAu(jours, p.finDuMois))}
         </p>
         {p.nonRecomposee && <p className="muted" data-testid="solde-non-explique" style={{ marginBottom: 0 }}>{SOLDE_NON_EXPLIQUE}</p>}
         {p.raisonFermee && <p className="muted" style={{ marginBottom: 0 }}>{p.raisonFermee}</p>}
@@ -540,7 +542,7 @@ function Caisse(p: ProprietesCaisse) {
       <h3>{nomDuMois.charAt(0).toUpperCase() + nomDuMois.slice(1)}</h3>
       <div className="card table-scroll" style={{ padding: 0 }}>
         {duMois.length === 0 ? (
-          <div className="empty-state">Ta caisse n’a bougé aucun jour de {nomDuMois}.</div>
+          <div className="empty-state">Ta caisse n’a bougé aucun jour {deMois}.</div>
         ) : (
           <div className="tableau-adaptable">
             <table className="table-empilable table-empilable-en-carte">

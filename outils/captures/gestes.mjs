@@ -584,7 +584,7 @@ const GESTES = [
   {
     nom: 'gestes/client-paiement-d-une-piece', chemin: '#/mes-pieces', ecrit: true, leviers: LEVIERS_DU_PRATICIEN,
     jouer: async (page) => {
-      await page.locator('tr', { hasText: 'p1.pdf' }).getByRole('button', { name: 'Payée en espèces de ta caisse', exact: true }).click()
+      await page.locator('tr', { hasText: 'p1.pdf' }).getByRole('button', { name: 'Je l’ai payée en espèces', exact: true }).click()
       await page.getByLabel('Jour où tu as payé').fill('2026-09-21')
       await page.getByLabel('Montant de tes espèces (€)').fill('39,99')
       await doubleClic(page.getByRole('button', { name: 'Enregistrer', exact: true }).first())

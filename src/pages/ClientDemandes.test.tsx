@@ -120,6 +120,15 @@ describe('« Mes demandes »', () => {
     expect((within(ouverte).getByRole('button', { name: 'Envoyer ma réponse' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
+  // Relecture du parcours du praticien à 390 px (04/12/2026) : « Toi, le 20/10/2026 Fichier joint : une pièce. » se lisait d'une traite.
+  it('une réponse sans texte : le fichier joint suit la date d’un tiret', async () => {
+    faux.lecture = lecture([demande({})], [{ id: 'r1', dossier_id: 'd1', demande_id: 'dm1', auteur: 'u1', texte: null, fichier: 'piece',
+      piece_id: 'p1', document_id: null, fichier_sha256: 'b'.repeat(64), ecrite_le: '2026-11-07T09:00:00Z' }])
+    render(<ClientDemandes />)
+    const carte = await screen.findByRole('listitem', { name: 'Demande « Ton relevé de décembre »' })
+    expect(within(carte).getByText('Fichier joint : une pièce.').parentElement?.textContent).toBe('Toi, le 07/11/2026 — Fichier joint : une pièce.')
+  })
+
   it('une relance partie par e-mail se dit « par e-mail » (B3b)', async () => {
     faux.lecture = lecture([demande({})], [], {
       relances: lue([{ id: 'x2', dossier_id: 'd1', demande_id: 'dm1', canal: 'email', email_id: 'e1', relancee_par: 'u0', relancee_le: '2026-11-10T09:00:00Z' }]),

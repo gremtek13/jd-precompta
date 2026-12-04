@@ -102,15 +102,16 @@ describe('la confirmation et la phrase d’après l’import', () => {
     expect(tous).toMatch(/pour 40,50\s€ au total ; rejets du fichier : 2 rejets, 15,00\s€\./)
     expect(tous).toContain('restent dans le fichier, sur cet ordinateur')
     const texte = confirmationDeLImport(imp, [imp.paiements[1]], 'client')
-    expect(texte).toContain('1 paiement de l’assurance maladie part en base')
-    expect(texte).toContain('restent dans ton fichier')
+    expect(texte).toContain('1 paiement de l’assurance maladie part dans ton espace')
+    expect(texte).not.toMatch(/en base|l’appel|ordinateur/)
+    expect(texte).toContain('restent dans ton fichier, sur ton appareil. Tout ou rien : si un seul paiement est refusé, rien ne s’importe.')
   })
 
   it('relecture du 27/11/2026 : la confirmation compte le total et les journées de ce qui PART, jamais des paiements passés', () => {
     // Le paiement du 03/11 est déjà en base aux mêmes chiffres : la base le passe, il ne part pas. Avant, le total nommé
     // était celui du fichier entier (40,50 €), sous « 1 paiement part en base ».
     const texte = confirmationDeLImport(imp, [imp.paiements[1]], 'client')
-    expect(texte).toContain('1 paiement de l’assurance maladie part en base, journée comptable du 02/11/2026, ')
+    expect(texte).toContain('1 paiement de l’assurance maladie part dans ton espace, journée comptable du 02/11/2026, ')
     expect(texte).toMatch(/pour 45,50\s€ au total ; rejets du fichier : 2 rejets, 15,00\s€\./)
     expect(texte).toContain('1 paiement déjà importé aux mêmes chiffres est passé : journée comptable du 03/11/2026, -5,00')
     // NOE4R-Q1 (A) : les rejets restent ceux du fichier entier, journées passées comprises, et la phrase le dit.

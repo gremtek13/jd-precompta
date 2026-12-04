@@ -106,9 +106,13 @@ describe('les agrégats et les totaux, dits', () => {
     for (const espace of ['client', 'cabinet'] as const) {
       const dit = confirmationDeLImportDuFacture(r.resume, r.agregats.length, espace)
       expect(dit).not.toMatch(/99999900/)
-      expect(lisible(dit)).toMatch(/^4 totaux du facturé partent en base — 2 lots créés du 05\/10\/2026/)
-      expect(dit).toContain('aucun numéro n’est écrit en base')
+      expect(lisible(dit)).toMatch(new RegExp(`^4 totaux du facturé partent ${espace === 'client' ? 'dans ton espace' : 'en base'} — 2 lots créés du 05/10/2026`))
     }
+    expect(confirmationDeLImportDuFacture(r.resume, r.agregats.length, 'cabinet')).toContain('aucun numéro n’est écrit en base')
+    // Au praticien, sans « en base » ni « l’appel » (relecture à 390 px, 04/12/2026) : seule une empreinte, jamais le numéro.
+    const auClient = confirmationDeLImportDuFacture(r.resume, r.agregats.length, 'client')
+    expect(auClient).toContain('seule une empreinte en est gardée, jamais le numéro')
+    expect(auClient).not.toMatch(/en base|l’appel/)
     expect(confirmationDeLImportDuFacture(r.resume, 1, 'cabinet')).toMatch(/^1 total du facturé part en base/)
   })
 

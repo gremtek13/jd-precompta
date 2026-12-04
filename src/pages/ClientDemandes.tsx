@@ -139,7 +139,8 @@ export default function ClientDemandes() {
                           <li key={r.id}>
                             {moi !== null ? auteurDitAuClient(r.auteur, moi) : 'Un accès de ton dossier'}, le {formatDate(r.ecrite_le)}
                             {r.texte !== null && <> : <span style={{ whiteSpace: 'pre-wrap' }}>{r.texte}</span></>}
-                            {joint !== null && <> <span className="muted">{joint}</span></>}
+                            {/* Sans texte, le fichier joint suit la date d'un tiret : « Toi, le 20/10/2026 Fichier joint » se lisait d'une traite. */}
+                            {joint !== null && <>{r.texte === null ? ' — ' : ' '}<span className="muted">{joint}</span></>}
                           </li>
                         )
                       })}

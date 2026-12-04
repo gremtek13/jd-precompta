@@ -2849,7 +2849,7 @@ export const VISITES_CAISSE_CLIENT = [
     apres: (page) => page.locator('section.encart-fe .encart-fe-titre', { hasText: /^E-reporting$/ }).waitFor({ state: 'attached', timeout: 10000 }),
   },
   { chemin: '#/mon-echeancier', nom: 'client/mon-echeancier-caisse', nav: true, apres: (page) => page.locator('.echeance').first().waitFor({ timeout: 10000 }) },
-  { chemin: '#/ma-caisse', nom: 'client/ma-caisse', nav: true, apres: async (page) => { await page.getByText(/^Ta caisse n’a bougé aucun jour de|^Au \d/).first().waitFor({ timeout: 10000 }) } },
+  { chemin: '#/ma-caisse', nom: 'client/ma-caisse', nav: true, apres: async (page) => { await page.getByText(/^Ta caisse n’a bougé aucun jour d|^Au \d/).first().waitFor({ timeout: 10000 }) } },
   { chemin: '#/ma-caisse', nom: 'client/ma-caisse-septembre', nav: true, apres: choisirSeptembre },
   {
     chemin: '#/ma-caisse', nom: 'client/ma-caisse-correction', nav: true,
@@ -2882,7 +2882,7 @@ export const VISITES_CAISSE_CLIENT = [
   {
     chemin: '#/mes-pieces', nom: 'client/mes-pieces-caisse-refus', nav: true,
     apres: async (page) => {
-      await page.locator('tr', { hasText: 'p1.pdf' }).getByRole('button', { name: 'Payée en espèces de ta caisse', exact: true }).click()
+      await page.locator('tr', { hasText: 'p1.pdf' }).getByRole('button', { name: 'Je l’ai payée en espèces', exact: true }).click()
       await page.getByLabel('Jour où tu as payé').fill('2026-09-21')
       await page.getByLabel('Montant de tes espèces (€)').fill('5000')
       await page.getByText(/^Ce paiement de 5000,00 € rendrait la caisse négative/).waitFor({ timeout: 10000 })
@@ -2894,7 +2894,7 @@ export const VISITES_CAISSE_CLIENT = [
     chemin: '#/mes-pieces', nom: 'client/mes-pieces-caisse-reprise', nav: true,
     apres: async (page) => {
       await page.locator('tr', { hasText: 'F2025-0412-RESIDENCE-LES-TILLEULS.pdf' })
-        .getByRole('button', { name: 'Encaissée en espèces dans ta caisse', exact: true }).click()
+        .getByRole('button', { name: 'Je l’ai encaissée en espèces', exact: true }).click()
       await page.getByText('Le paiement en espèces de cette pièce ne se saisit pas depuis ton espace : ton cabinet l\'enregistre.', { exact: true })
         .waitFor({ timeout: 10000 })
     },

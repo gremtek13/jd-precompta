@@ -159,9 +159,11 @@ export function paiementDit(o: Pick<OperationDuClient, 'date' | 'montant' | 'ori
   return `${o.montant > 0 ? 'Encaissée' : 'Payée'} en espèces le ${jourDit(o.date)}, ${euros(Math.abs(Math.round(o.montant * 100)))} (${auteurDuPaiement(o, moi)})`
 }
 
-/** Le geste qui ouvre le formulaire, selon le sens des espèces de la pièce. */
+/** Le geste qui ouvre le formulaire, selon le sens des espèces de la pièce. À la première personne, comme « + Préciser pour
+ *  mon cabinet » : « Payée en espèces de ta caisse », un participe sur un bouton, se lisait comme un état de la pièce, jamais
+ *  saisi (relecture du parcours du praticien à 390 px, 04/12/2026). */
 export function libelleDuGeste(piece: PieceDuPaiementDuClient): string {
-  return piece.especesEntrent ? 'Encaissée en espèces dans ta caisse' : 'Payée en espèces de ta caisse'
+  return piece.especesEntrent ? 'Je l’ai encaissée en espèces' : 'Je l’ai payée en espèces'
 }
 
 /** La pièce nommée pour le client : par le jour de son dépôt, jamais par un fournisseur, un client ou un fichier. */

@@ -106,7 +106,7 @@ afterEach(() => { vi.useRealTimers() })
 
 async function caEncaisse(): Promise<string> {
   render(<ClientSimulation />)
-  const libelle = await screen.findByText('CA encaissé à date')
+  const libelle = await screen.findByText('Recettes encaissées à ce jour')
   await act(async () => {})
   return (libelle.parentElement?.querySelector('strong')?.textContent ?? '').replace(BLANCS_INSECABLES, ' ')
 }

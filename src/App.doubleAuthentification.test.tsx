@@ -130,7 +130,7 @@ describe('la porte du second facteur', () => {
   it('deux clics du même geste ne vérifient qu’une fois ; le client est tutoyé', async () => {
     faux.chefs = new Set()
     monter({ access_token: jeton('aal1'), user: { ...CLIENT, factors: [FACTEUR] } })
-    expect(await screen.findByText(/^Ton compte est protégé par un second facteur : saisis/)).toBeTruthy()
+    expect(await screen.findByText(/^Ton compte est protégé par la double vérification : saisis/)).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Code à six chiffres'), { target: { value: '654321' } })
     const r = retenue()
     faux.retenue = r.promesse

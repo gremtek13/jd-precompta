@@ -119,7 +119,7 @@ describe('ClientSimulation — drapeau levé : sous la case « Banque »', () =>
     await laisserPasser()
     expect(faux.demandees).toEqual([])
     expect(faux.rpcs).toEqual([])
-    expect(screen.queryByText('CA encaissé à date')).toBeNull()
+    expect(screen.queryByText('Recettes encaissées à ce jour')).toBeNull()
   })
 
   it('la case « Ventes » seule n’ouvre pas la simulation', async () => {
@@ -133,7 +133,7 @@ describe('ClientSimulation — drapeau levé : sous la case « Banque »', () =>
   it('avec la case « Banque », confirmée par la base : la simulation, et la case demandée sur le dossier affiché', async () => {
     poser({ droits: { ventes: false, banque: true }, base: { data: { cabinet: false, membre: true, ventes: false, banque: true } } })
     render(<ClientSimulation />)
-    expect(await screen.findByText('CA encaissé à date')).toBeTruthy()
+    expect(await screen.findByText('Recettes encaissées à ce jour')).toBeTruthy()
     expect(faux.rpcs.filter((r) => r.nom !== 'ventes_facturees_de_la_simulation' && r.nom !== 'pieces_citees_de_la_simulation'))
       .toEqual([{ nom: 'droits_sur_le_dossier', args: { p_dossier_id: 'dossier-de-test' } }])
     expect(faux.demandees).toContain('lignes_bancaires')
@@ -144,7 +144,7 @@ describe('ClientSimulation — drapeau levé : sous la case « Banque »', () =>
     poser({ droits: { ventes: false, banque: true }, base: { data: { cabinet: false, membre: true, ventes: false, banque: false } } })
     render(<ClientSimulation />)
     expect(await screen.findByText(SIMULATION_SANS_BANQUE)).toBeTruthy()
-    expect(screen.queryByText('CA encaissé à date')).toBeNull()
+    expect(screen.queryByText('Recettes encaissées à ce jour')).toBeNull()
     expect(screen.queryByText(/Projection/)).toBeNull()
   })
 
@@ -152,7 +152,7 @@ describe('ClientSimulation — drapeau levé : sous la case « Banque »', () =>
     poser({ droits: { ventes: false, banque: true }, base: { error: { message: 'JWT expired' } } })
     render(<ClientSimulation />)
     expect(await screen.findByText(SIMULATION_BANQUE_INVERIFIABLE)).toBeTruthy()
-    expect(screen.queryByText('CA encaissé à date')).toBeNull()
+    expect(screen.queryByText('Recettes encaissées à ce jour')).toBeNull()
   })
 
   it('une réponse d’une autre forme aussi', async () => {
@@ -170,6 +170,6 @@ describe('ClientSimulation — drapeau levé : sous la case « Banque »', () =>
     expect(screen.getByText('Chargement…')).toBeTruthy()
     expect(screen.queryByText(SIMULATION_SANS_BANQUE)).toBeNull()
     await act(async () => { ouvrir() })
-    expect(await screen.findByText('CA encaissé à date')).toBeTruthy()
+    expect(await screen.findByText('Recettes encaissées à ce jour')).toBeTruthy()
   })
 })

@@ -405,6 +405,29 @@ describe('ClientUpload — déposer', () => {
 
     await screen.findByText('photo.jpg : déjà déposé, pas réenvoyé.')
   })
+
+  // Relecture du parcours du praticien à 390 px (04/12/2026) : après une photo, rien ne bougeait près de la zone, et le refus
+  // s'écrivait sous elle, hors de l'écran du téléphone.
+  it('dit l’envoi en cours dans la zone de dépôt, puis ramène son message à la vue', async () => {
+    poser()
+    let rendre: (r: unknown) => void = () => {}
+    faux.deposer.mockImplementation(() => new Promise((r) => { rendre = r }))
+    const defiler = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = defiler
+    try {
+      const { container } = await monter()
+      await deposer(container, ['photo.jpg'])
+      expect(screen.getByTestId('envoi-en-cours').textContent).toBe('Envoi en cours d’un fichier…')
+      expect(defiler).not.toHaveBeenCalled()
+      await act(async () => { rendre({ statut: 'doublon' }) })
+      await screen.findByText('photo.jpg : déjà déposé, pas réenvoyé.')
+      expect(screen.queryByTestId('envoi-en-cours')).toBeNull()
+      await waitFor(() => expect(defiler).toHaveBeenCalledWith({ block: 'nearest' }))
+    } finally {
+      Element.prototype.scrollIntoView = avant
+    }
+  })
 })
 
 describe('ClientUpload — la recherche', () => {

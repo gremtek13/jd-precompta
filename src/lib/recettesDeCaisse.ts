@@ -193,10 +193,9 @@ export function recettesDeCaisseDuClient(caisseEnBase: boolean): RecettesDeCaiss
 
 /**
  * Ce que « Ma simulation » dit qu'elle ne compte pas, le drapeau levé. Au tutoiement de l'espace client, sans nommer d'onglet
- * (`MOTS_DU_CABINET`) : sa caisse est tenue par son cabinet.
+ * (`MOTS_DU_CABINET`), ni « ta session » qu'il ne connaît pas (relecture à 390 px, 04/12/2026).
  */
-export const SIMULATION_SANS_CAISSE = 'Cette simulation ne compte pas tes recettes en espèces : ta caisse est tenue par ton '
-  + 'cabinet, et ta session ne la lit pas.'
+export const SIMULATION_SANS_CAISSE = 'Cette simulation ne compte pas tes recettes en espèces : ta caisse n’y entre pas.'
 
 /**
  * La simulation le dit-elle ? Quand elle ne compte pas la caisse et que le dossier pourrait en tenir une : en trésorerie

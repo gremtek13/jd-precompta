@@ -132,7 +132,8 @@ describe('les demandes au client (cabinet)', () => {
     const carte = await screen.findByRole('listitem', { name: 'Demande « Relevé de décembre »' })
     expect(within(carte).getByText('Close')).toBeTruthy()
     expect(within(carte).getByText(/close le 04\/11\/2026 \(Sans objet\)/)).toBeTruthy()
-    expect(within(carte).getByText('Un fichier était joint (une pièce) ; il n’est plus au dossier.')).toBeTruthy()
+    expect(within(carte).getByText('Un fichier était joint (une pièce) ; il n’est plus au dossier.').parentElement?.textContent)
+      .toBe('Réponse du 03/11/2026 — Un fichier était joint (une pièce) ; il n’est plus au dossier.')
     expect(within(carte).queryByRole('button')).toBeNull()
   })
 
