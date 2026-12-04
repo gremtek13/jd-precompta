@@ -101,8 +101,9 @@ export default function ClientDocuments() {
                     <div style={{ flex: '1 1 220px' }}>
                       <strong>{d.titre}</strong>
                       <div className="muted">
-                        {natureDite(d.nature)}{d.exercice !== null && `, exercice ${d.exercice}`} · publié le {formatDate(d.publie_le)}
-                        {le !== null && ` · ouvert le ${formatDate(le)}`}
+                        {/* Sans accord à faire : « Une attestation · publié le » se lisait faux (parcours à 390 px, 04/12/2026). */}
+                        {natureDite(d.nature)}{d.exercice !== null && `, exercice ${d.exercice}`} · mis en ligne : {formatDate(d.publie_le)}
+                        {le !== null && ` · première ouverture : ${formatDate(le)}`}
                       </div>
                     </div>
                     <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={() => { void ouvrir(d) }}>

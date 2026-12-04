@@ -83,7 +83,9 @@ export default function Login({ avis = null }: { avis?: string | null }) {
             <form onSubmit={handleSubmit}>
               <div className="field">
                 <label htmlFor="email">Adresse e-mail</label>
-                <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                {/* `username` : l'identifiant de la paire que le trousseau d'iOS propose avec le mot de passe (comme NouveauMotDePasse) ;
+                    `type="email"` garde le clavier de l'adresse. */}
+                <input id="email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
               </div>
               <div className="field">
                 <label htmlFor="password">Mot de passe</label>

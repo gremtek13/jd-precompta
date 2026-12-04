@@ -317,8 +317,8 @@ describe('les mots', () => {
     expect(phraseDuRythme({ ...c.rythme, mois_observes: 6 })).not.toContain('de ces')
     expect(phraseDuMoisLePlusBas({ ...c.mois[0], solde_fin: -100 })).toContain('sous zéro')
     expect(periodeDuRaccordEnLettres(c.raccord!)).toBe('Du 11 novembre 2026 au 30 novembre 2026')
-    expect(phraseDuRaccord(c.raccord!).replace(/ | /g, ' ')).toBe('Du 11 novembre 2026 au 30 novembre 2026, après cette dernière '
-      + 'écriture, elle compte ce rythme au prorata des jours : 2 222,26 € encaissés et 892,36 € payés.')
+    expect(phraseDuRaccord(c.raccord!).replace(/ | /g, ' ')).toBe('Du 11 novembre 2026 au 30 novembre 2026, après ce dernier '
+      + 'mouvement, elle compte ce rythme au prorata des jours : 2 222,26 € encaissés et 892,36 € payés.')
   })
 })
 

@@ -153,24 +153,33 @@ h3 { font-size: 1.02rem; }
 /* Un bouton au libellé long ou saisi (le nom d'un compte bancaire, « Importer des bordereaux de télétransmission ») : `.btn` ne coupe jamais
    ses lignes, et son libellé sortirait de la zone de sa carte (de 16 px sur téléphone, sans que rien ne le dise). */
 .btn-qui-passe-a-la-ligne { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
-/* Sous le doigt (un téléphone, une tablette), une cible de 40 px au moins : relevé à 390 px dans l'espace client (04/12/2026),
-   un `.btn-sm` mesurait 29 px de haut et un `.btn` 37 — « Envoyer », « J'ai payé », « Retirer » sous le pouce d'un praticien.
+/* Sous le doigt (un téléphone, une tablette), une cible de 44 px au moins, la mesure d'Apple pour l'iPhone : relevé à 390 px dans
+   l'espace client (04/12/2026), un `.btn-sm` mesurait 29 px de haut et un `.btn` 37 — « Envoyer », « J'ai payé », « Retirer » sous
+   le pouce d'un praticien ; posée d'abord à 40 px, relevée à 44 par le parcours complet du même jour (`--cible-du-doigt`).
    La souris garde la mise en page dense du cabinet : seule la hauteur minimale change, jamais le corps du texte. */
 @media (pointer: coarse) {
-  .btn { min-height: 40px; }
-  .tabs button { min-height: 40px; }
+  :root { --cible-du-doigt: 44px; }
+  .btn { min-height: var(--cible-du-doigt); }
+  .tabs button { min-height: var(--cible-du-doigt); }
   /* La relecture de l'espace client à 390 px (04/12/2026) : les vues d'un sélecteur (« Factures », « Devis »… à 32 px), un
      résumé dépliable (« En savoir plus » à 19 px), le champ de recherche (39 px), le sélecteur de société (34 px) et une case à
-     cocher sous son libellé passent sous le doigt à 40 px, comme les boutons. Le libellé d'une case est sa cible : c'est lui
+     cocher sous son libellé passent sous le doigt à la même hauteur, comme les boutons. Le libellé d'une case est sa cible : c'est lui
      qui grandit, la case aussi, un peu. */
-  .segmented button { min-height: 40px; }
-  summary { min-height: 40px; padding-block: 10px; box-sizing: border-box; }
-  .recherche { min-height: 40px; }
-  .selecteur-societe select { min-height: 40px; }
+  .segmented button { min-height: var(--cible-du-doigt); }
+  summary { min-height: var(--cible-du-doigt); padding-block: 10px; box-sizing: border-box; }
+  .recherche { min-height: var(--cible-du-doigt); }
+  .selecteur-societe select, .tri-replie select { min-height: var(--cible-du-doigt); }
   input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }
   .field > label:has(> input[type="checkbox"]), .field > label:has(> input[type="radio"]) {
-    display: inline-flex; align-items: center; gap: 6px; min-height: 40px;
+    display: inline-flex; align-items: center; gap: 6px; min-height: var(--cible-du-doigt);
   }
+  /* Une case hors d'un `.field`, son libellé autour d'elle (« Retirés » des clients et des articles, les années de « Comparer les années »,
+     26 px de haut) : un libellé déjà en ligne flexible grandit seul ; la hauteur n'agit pas sur un libellé laissé en ligne. */
+  label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-height: var(--cible-du-doigt); }
+  /* Les entrées du menu « … » (« Sécurité du compte », « Mode sombre », « Déconnexion », 37 px de haut). */
+  .nav-menu-item { min-height: var(--cible-du-doigt); }
+  /* Un lien seul dans sa phrase (« Ouvrir l'assurance maladie dans « Ma banque » », 18 px de haut) : la ligne entière devient la cible. */
+  .lien-au-doigt { display: inline-flex; align-items: center; min-height: var(--cible-du-doigt); }
 }
 
 /* ---------- Cartes ---------- */
@@ -760,9 +769,9 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
   transition: border-color var(--duree) var(--ease), color var(--duree) var(--ease), background-color var(--duree) var(--ease);
 }
 .theme-toggle:hover { border-color: var(--color-primary); color: var(--color-primary); background: var(--tint-primary); }
-/* Sous le doigt, 40 px comme les boutons (voir `.btn` sous `pointer: coarse`) : écrit APRÈS la règle de base, qu'il doit remplacer. */
+/* Sous le doigt, 44 px comme les boutons (voir `.btn` sous `pointer: coarse`) : écrit APRÈS la règle de base, qu'il doit remplacer. */
 @media (pointer: coarse) {
-  .theme-toggle { width: 40px; height: 40px; }
+  .theme-toggle { width: var(--cible-du-doigt); height: var(--cible-du-doigt); }
 }
 
 /* ---------- Panneau contextuel (droite) ---------- */
@@ -1991,10 +2000,10 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
   /* « Retour » en tête de la barre du haut, le logo à sa suite : le menu « … » reste poussé à droite, et un nom de cabinet
      long se coupe en points de suspension plutôt que de pousser la barre hors de l'écran. */
   .bouton-retour-panneau { display: none; }
-  /* 40 px de haut, comme le menu « … » à sa droite : à 34, « Retour » passait sous la cible du doigt (relecture du parcours du
-     praticien à 390 px, 04/12/2026). */
+  /* La hauteur du menu « … » à sa droite (44 px sous le doigt, 40 à la souris) : à 34, « Retour » passait sous la cible du doigt
+     (relecture du parcours du praticien à 390 px, 04/12/2026). */
   .bouton-retour-barre-haut {
-    display: inline-flex; height: 40px; padding: 0 10px 0 6px; margin-right: 10px;
+    display: inline-flex; height: var(--cible-du-doigt, 40px); padding: 0 10px 0 6px; margin-right: 10px;
     border: 1px solid var(--color-border); background: var(--color-surface);
   }
   .bouton-retour-barre-haut ~ .logo { min-width: 0; }
@@ -2026,8 +2035,12 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
      à 390 px, 240 px de vide par réponse). En colonne, un champ prend la hauteur de son contenu ; l'`!important` l'emporte sur le style en ligne. */
   .field-row.aligne-bas > label { flex-basis: auto !important; }
 
-  /* Empêche le zoom automatique de Safari iOS à la mise au point d'un champ en dessous de 16px. */
+  /* Empêche le zoom automatique de Safari iOS à la mise au point d'un champ en dessous de 16px. Hors d'un `.field` aussi : le champ de
+     recherche (`.recherche`, 14,4 px) et la précision d'une pièce (`.fil-commentaires-saisie`) zoomaient encore (parcours de l'espace
+     client à 390 px, 04/12/2026) ; une case, un bouton radio ou un choix de fichier n'ont pas de texte à saisir. `:is()` prend le poids
+     de son argument le plus lourd : la liste et la zone de texte l'emportent ainsi, comme le champ, sur la règle d'une classe. */
   .field input, .field select, .field textarea { font-size: 16px; }
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea) { font-size: 16px; }
 
   /* UN MOT NE SE COUPE PLUS AU MILIEU (08/10/2026). Ce bloc donnait à tout tableau `table-layout: fixed` et à toute cellule
      `word-break: break-word` : des colonnes à parts égales, quel que soit leur contenu, qu'un `.table-scroll` ne faisait jamais
@@ -2561,6 +2574,10 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
 .pieces-jointes-ecartees-liste { margin: 0 0 10px; padding-left: 18px; font-size: 0.86rem; line-height: 1.5; overflow-wrap: anywhere; }
 .pieces-jointes-ecartees-quand { font-variant-numeric: tabular-nums; }
 .pieces-jointes-ecartees-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+/* « Déposer une nouvelle pièce » et sa phrase, sous un mouvement de « Ma banque » : la phrase coulait à la suite du bouton, coupée en
+   deux sur un téléphone (« Elle arrive dans « » à droite, la suite dessous ; parcours de l'espace client à 390 px, 04/12/2026). */
+.depot-depuis-le-mouvement { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
+.depot-depuis-le-mouvement > .muted { font-size: 0.85rem; }
 .pieces-jointes-ecartees-actions .muted { flex: 1 1 260px; font-size: 0.8rem; line-height: 1.4; }
 .pieces-jointes-ecartees-vues { margin-top: 10px; font-size: 0.82rem; }
 .pieces-jointes-ecartees-vues summary { cursor: pointer; color: var(--color-text-light); }

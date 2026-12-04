@@ -467,7 +467,8 @@ export function periodeDuRaccordEnLettres(raccord: Pick<RaccordDeLaPrevision, 'd
   return `Du ${dateEnLettres({ date: raccord.du, auMois: false })} au ${dateEnLettres({ date: raccord.au, auMois: false })}`
 }
 export function phraseDuRaccord(raccord: RaccordDeLaPrevision): string {
-  return `${periodeDuRaccordEnLettres(raccord)}, après cette dernière écriture, elle compte ce rythme au prorata des jours : `
+  // « Après ce dernier mouvement », celui que la phrase du départ vient de nommer : « écriture » est un mot de comptable (04/12/2026).
+  return `${periodeDuRaccordEnLettres(raccord)}, après ce dernier mouvement, elle compte ce rythme au prorata des jours : `
     + `${montantDit(raccord.encaissements)} encaissés et ${montantDit(raccord.decaissements)} payés.`
 }
 export function phraseDuMoisLePlusBas(m: MoisDeLaPrevision): string {

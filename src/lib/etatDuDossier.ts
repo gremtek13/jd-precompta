@@ -98,7 +98,8 @@ export const SI_LA_LECTURE_MANQUE = 'L’état de ton dossier n’a pas pu être
 export function phraseDeLExercice(e: EtatDUnExercice): string {
   switch (e.phase) {
     case 'pieces_attendues':
-      return 'Ton cabinet attend encore tes pièces de cette année.'
+      // L'année nommée : « de cette année », lu en décembre 2026 sous « Exercice 2025 », désignait 2026 (parcours du 04/12/2026).
+      return `Ton cabinet attend encore tes pièces de ${e.annee}.`
     case 'en_revision':
       return 'Ton cabinet révise tes comptes.'
     case 'en_cours':

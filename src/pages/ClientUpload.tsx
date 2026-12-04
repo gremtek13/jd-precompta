@@ -581,7 +581,7 @@ export default function ClientUpload() {
             d'URL), seulement à qui les voit (`renvoiAMaBanque`), sous la ligne qui le dit. */}
         {ligneDuBordereau !== null && renvoiDuBordereau && (
           <p style={{ margin: '0 0 14px', fontSize: '0.85rem' }}>
-            <Link to="/ma-banque" state={ARRIVEE_SUR_L_ASSURANCE_MALADIE} data-testid="lien-assurance-maladie">{LIEN_DEPUIS_MES_PIECES}</Link>
+            <Link to="/ma-banque" state={ARRIVEE_SUR_L_ASSURANCE_MALADIE} data-testid="lien-assurance-maladie" className="lien-au-doigt">{LIEN_DEPUIS_MES_PIECES}</Link>
           </p>
         )}
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>

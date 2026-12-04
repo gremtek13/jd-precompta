@@ -142,7 +142,7 @@ describe('« Ma trésorerie » et la prévision de ton cabinet', () => {
     expect(texte).toContain('Tes recettes en espèces entrent dans ce rythme.')
     // Le raccord (C8Q2-Q3) : du lendemain de la dernière écriture à la fin du mois, au prorata des jours — plus rien
     // n'est « pas compté » dans la prévision.
-    expect(texte).toContain('Du 21 octobre 2026 au 30 novembre 2026, après cette dernière écriture, elle compte ce rythme au prorata des jours')
+    expect(texte).toContain('Du 21 octobre 2026 au 30 novembre 2026, après ce dernier mouvement, elle compte ce rythme au prorata des jours')
     expect(texte).not.toContain('pas compté')
     const lignes = within(carte()).getAllByRole('row').slice(1).map((r) => r.querySelector('td')?.textContent)
     expect(lignes).toEqual(['Du 21 octobre 2026 au 30 novembre 2026', 'décembre 2026', 'janvier 2027', 'février 2027'])

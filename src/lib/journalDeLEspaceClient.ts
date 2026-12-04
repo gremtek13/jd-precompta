@@ -313,9 +313,10 @@ export function ceQueTesCasesNeMontrentPas(cases: CasesDuJournal): string | null
 /** Ce que dit la section quand une lecture n'est pas revenue en entier : rien d'autre, le motif en infobulle. */
 export const JOURNAL_MUET_DU_CLIENT = 'Ce qui a bougé ne s’affiche pas : une partie n’a pas pu être lue. Recharge la page.'
 
-/** La limite du journal, dite au client sous la section. */
+/** La limite du journal, dite au client sous la section ; « l'application », jamais « la base », un mot de développeur pour lui
+ * (parcours de l'espace client à 390 px, 04/12/2026). */
 export const LIMITE_DU_JOURNAL_DU_CLIENT =
-  'Reconstitué des traces que la base garde de chaque geste : ce qui se supprime sans trace (un brouillon de facture ou de '
+  'Reconstitué des traces que l’application garde de chaque geste : ce qui se supprime sans trace (un brouillon de facture ou de '
   + 'devis, par exemple) n’y paraît pas, une modification d’article ou de client n’y paraît que pour la dernière, et seuls '
   + 'les e-mails de tes factures et de tes devis y figurent. Personne n’y est nommé : un geste est dit « par toi », « par ton '
-  + 'cabinet » ou « par un autre accès de ton activité » quand la base le sait, et sans auteur sinon.'
+  + 'cabinet » ou « par un autre accès de ton activité » quand l’application le sait, et sans auteur sinon.'
