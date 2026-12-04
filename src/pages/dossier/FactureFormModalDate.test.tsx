@@ -81,7 +81,7 @@ function monter(espace: Espace, facturesDeLaSerie: readonly FactureDeLaSerie[] |
   }
   render(espace === 'client'
     ? <FactureFormModal espace="client" {...commun} />
-    : <FactureFormModal espace="cabinet" onAdresseUpdated={() => {}} mandataire={CABINET_DU_DOSSIER} {...commun} />)
+    : <FactureFormModal espace="cabinet" onAdresseUpdated={() => {}} mandataire={CABINET_DU_DOSSIER} missionsDuDossier={null} {...commun} />)
   fireEvent.change(document.querySelector('#tiers-nom')!, { target: { value: 'Client SARL' } })
   fireEvent.change(document.querySelectorAll('tbody input')[0]!, { target: { value: 'Prestation' } })
   fireEvent.change(document.querySelector('#date-emission')!, { target: { value: dateEmission } })

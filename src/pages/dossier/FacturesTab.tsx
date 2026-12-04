@@ -76,6 +76,8 @@ import {
 import { lireLesAccesDuDossier } from '../../lib/auteursVentesLecture'
 import type { ReglageDesVentes } from '../../lib/sourceDeLaVente'
 import { lireLeMandataire } from '../../lib/mandataireLecture'
+import { lireLesMissionsDuClient } from '../../lib/lettresDeMissionLecture'
+import type { LectureDesMissions } from '../../lib/lettresDeMissionVue'
 import { lireLesModelesDeNumerotation } from '../../lib/numerotationContinueLecture'
 import type { ModeleDeLaSerie } from '../../lib/validationDeLaFacture'
 import type { LectureDuMandataire } from '../../lib/mentionsFigeesVue'
@@ -200,6 +202,19 @@ export default function FacturesTab(props: Props) {
     lireLeMandataire(dossierId).then((lu) => { if (!annule) setMandataireLu({ dossierId, lu }) })
     return () => { annule = true }
   }, [dossierId, espace])
+  // LES LETTRES DE MISSION DU DOSSIER, sans montant (lib/mandatDeFacturation.ts, OEC-033 et FAC-091), au cabinet seul : le
+  // formulaire dit avant le clic qu'aucune lettre en vigueur ne porte le mandat de facturation. Gardées AVEC le dossier lu ;
+  // `null` tant qu'elles ne sont pas revenues, et l'avis se tait. Un constat, jamais une garde : la validation n'en dépend pas.
+  // Lues à chaque ouverture du formulaire, et seulement là : l'onglet n'appelle rien de plus tant qu'aucune facture ne se rédige.
+  const [missionsLues, setMissionsLues] = useState<LectureDesMissions | null>(null)
+  const missionsDuDossier = missionsLues?.dossierClientId === dossierId ? missionsLues : null
+  const formulaireOuvert = editing !== null
+  useEffect(() => {
+    if (espace !== 'cabinet' || !formulaireOuvert) return
+    let annule = false
+    void lireLesMissionsDuClient(dossierId).then((l) => { if (!annule) setMissionsLues(l) })
+    return () => { annule = true }
+  }, [dossierId, espace, formulaireOuvert])
   // LES MODÈLES DE NUMÉROTATION (A9a), au cabinet seul — la table ne s'ouvre qu'à lui : la série où il valide, que la date
   // d'émission juge avant le clic. Lus en entier et gardés AVEC le dossier lu ; sinon null, et la base juge la série au clic.
   const [modelesLus, setModelesLus] = useState<{ dossierId: string; modeles: readonly ModeleDeLaSerie[] | null } | null>(null)
@@ -924,7 +939,7 @@ export default function FacturesTab(props: Props) {
       {editing && (
         <FactureFormModal
           {...(props.espace === 'cabinet'
-            ? { espace: 'cabinet' as const, onAdresseUpdated: props.onAdresseUpdated, mandataire }
+            ? { espace: 'cabinet' as const, onAdresseUpdated: props.onAdresseUpdated, mandataire, missionsDuDossier }
             : { espace: 'client' as const })}
           dossierId={dossierId}
           dossierNom={dossierNom}

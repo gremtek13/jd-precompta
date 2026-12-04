@@ -67,6 +67,8 @@ import {
   sirenDuSiret, sirenOuvert, siretAEnregistrer, versEntreprise, type ApercuTransmission, type SaisieMentions,
 } from '../../lib/mentionsFacture'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { avisDuMandatDeFacturation } from '../../lib/mandatDeFacturation'
+import type { LectureDesMissions } from '../../lib/lettresDeMissionVue'
 import { useFocusDeLaFenetre, useFocusRenduALaFermeture } from '../../lib/focusApresGeste'
 
 // L'unité, la référence et la nature de la ligne (étape A7b) : ce qu'un article lui apporte, modifiable ; une ligne saisie à
@@ -131,8 +133,14 @@ function ligneVide(statut: StatutTva | null, cle: string): LigneEdit {
 // Le reste est le même formulaire, par la même fonction (`enregistrer_facture`, ouverte au client par P2).
 // Le cabinet passe aussi le nom du cabinet du dossier (étape P4 ; lib/mandataireLecture.ts), que sa validation fige comme mandataire et
 // que la facture imprime : `null` tant que la lecture n'est pas revenue, et la validation attend. Le client n'en a pas.
+// Et les lettres de mission du dossier, sans montant (lib/mandatDeFacturation.ts, OEC-033 et FAC-091) : `null` tant que la
+// lecture n'est pas revenue. Sans valeur par défaut : le formulaire dit avant le clic qu'aucune lettre en vigueur ne porte le
+// mandat de facturation, un constat qui ne retient rien.
 type QuiRedige =
-  | { espace: 'cabinet'; onAdresseUpdated: (adresse: string, version: string | null) => void; mandataire: LectureDuMandataire | null }
+  | {
+    espace: 'cabinet'; onAdresseUpdated: (adresse: string, version: string | null) => void; mandataire: LectureDuMandataire | null
+    missionsDuDossier: LectureDesMissions | null
+  }
   | { espace: 'client' }
 
 type Props = QuiRedige & {
@@ -422,6 +430,12 @@ export default function FactureFormModal(props: Props) {
     ?? refusSansPenalites(lectureDesParametres, dossierId, mentions.typeClient, mentionsLegales)
     ?? refusSansEcheance(echeanceAJuger)
   const avisDuDelai = avisDuDelaiDePaiement(echeanceAJuger)
+  // LE MANDAT DE FACTURATION (lib/mandatDeFacturation.ts, OEC-033 et FAC-091), au cabinet seul : aucune lettre de mission en
+  // vigueur à la date d'émission ne porte la mission qui facture au nom du client. Un avis sous la date et un paragraphe de la
+  // confirmation ; jamais un refus.
+  const avisDuMandat = props.espace === 'cabinet'
+    ? avisDuMandatDeFacturation({ mandataire: props.mandataire, missions: props.missionsDuDossier, dossierId, dateEmission })
+    : null
   // La facture s'émet dès la réalisation de l'opération (CGI, art. 289, I-3 ; C. com., art. L441-9 ; lib/delaiDeFacturation.ts,
   // FAC-007) : un avis sous la date de l'opération, jamais un refus. Muet sur une facture d'acompte, ou tant qu'on ne sait pas
   // si le brouillon en est une.
@@ -1046,7 +1060,9 @@ export default function FactureFormModal(props: Props) {
     const figerMentions = statutCible === 'validee' && jugementMentions?.mentions
       ? pourLEspace(espace, confirmationDesMentions(jugementMentions.mentions, entete.emetteur_nom, false))
       : null
-    const figerTexte = [figerMentions, figerInter == null ? null : pourLEspace(espace, figerInter)].filter((t) => t != null).join('\n\n')
+    const mandatTexte = statutCible === 'validee' ? avisDuMandat : null
+    const figerTexte = [figerMentions, figerInter == null ? null : pourLEspace(espace, figerInter), mandatTexte]
+      .filter((t) => t != null).join('\n\n')
     const figer = figerTexte ? `\n\n${figerTexte}` : ''
     const tete = deLAcompte ? `${pourLEspace(espace, deLAcompte)}\n\n` : ''
     if (statutCible === 'validee' && nonTransmissible) {
@@ -1321,6 +1337,9 @@ export default function FactureFormModal(props: Props) {
             </div>
             {avisDuDelai && (
               <p className="alerte-tva" role="status" style={{ marginTop: 0, marginBottom: 12 }}>{pourLEspace(espace, avisDuDelai)}</p>
+            )}
+            {avisDuMandat && (
+              <p className="alerte-tva" role="status" data-avis="mandat-de-facturation" style={{ marginTop: 0, marginBottom: 12 }}>{avisDuMandat}</p>
             )}
             {echeanceDuContact && (
               <p className="alerte-tva" role="status" style={{ marginTop: 0, marginBottom: 12 }}>

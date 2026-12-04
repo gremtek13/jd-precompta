@@ -17,6 +17,13 @@ import { gesteDeLigne, gesteDeLigneOuNull } from '../../test/menuDeLigne'
 // l'onglet, celui d'avant : la section ne rend rien ici, éprouvée seule par ImportDesFactures.test.tsx, et son câblage par
 // FacturesTab.test.tsx.
 vi.mock('./ImportDesFactures', () => ({ default: () => null }))
+// Les lettres de mission que l'onglet lit à l'ouverture du formulaire (lib/mandatDeFacturation.ts, OEC-033) : hors de ce
+// test, un cabinet sans dossier du cabinet désigné, l'avis se tait. Leurs cas : mandatDeFacturation.test.ts et
+// FactureFormModal.test.tsx.
+vi.mock('../../lib/lettresDeMissionLecture', async (original) => ({
+  ...(await original<typeof import('../../lib/lettresDeMissionLecture')>()),
+  lireLesMissionsDuClient: (dossierClientId: string) => Promise.resolve({ etat: 'sansDossierDuCabinet', dossierClientId }),
+}))
 // Les cartes des honoraires du dossier du cabinet (ligne 47, LM7 et LM8, en production depuis le 12/11/2026) lisent sa
 // désignation : ce dossier n'est pas celui du cabinet, et elles ne rendent rien. Leur lecture et leurs cartes ont leurs tests
 // (dossierDuCabinetLecture.test.ts, HonorairesAFacturerCard.test.tsx, DepotDesHonorairesCard.test.tsx).
