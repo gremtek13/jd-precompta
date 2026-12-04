@@ -79,6 +79,9 @@ import {
   LIBELLE_DU_POINT_DAS2, beneficiairesADeclarerAvantLaDateLimite, calculerEtatDas2, detailDuPointDas2,
 } from './etatDas2'
 import {
+  chequesDuPassageDAnnee, detailDesChequesDuPassage, LIBELLE_CHEQUES_DU_PASSAGE, mouvementsCitesParLeRegistre,
+} from './chequesDuPassageDAnnee'
+import {
   caisseNegative, caisseNegativeDite, detailDesOperationsAReprendre, detailDesPaiementsARetirer, detailDesPaiementsDePiecesAValider,
   detailDesRecettesARevoir, detailDesVersementsEnRecette, dossierTientUneCaisse, etatDeLaCaisseLue, mouvementsDAvantLOuverture,
   operationsDeCaisseAReprendre, operationsDeCaisseDuDossier, paiementsDePiecesAValider, paiementsParLaCaisseARetirer, piecesDeVenteDe,
@@ -1241,6 +1244,19 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'das2-a-deposer', label: LIBELLE_DU_POINT_DAS2, action: 'Voir l’état préparatoire',
         nb: beneficiairesADeclarerAvantLaDateLimite(etatDas2, aujourdHui), cible: 'cloture' as const, severite: 'attention' as const,
         detail: detailDuPointDas2(etatDas2),
+      }]
+    })(),
+    // ── LES CHÈQUES DU PASSAGE D'ANNÉE (BNC-027, BNC-136 ; lib/chequesDuPassageDAnnee.ts) : les chèques du relevé passés entre
+    // le 1er et le 15 janvier, qui comptent dans l'exercice précédent s'ils datent de décembre. Une attention, jamais un
+    // préalable : le relevé ne dit pas la date de remise. Rien en engagement, rien sous un exercice précédent validé.
+    ...(() => {
+      const cheques = chequesDuPassageDAnnee({
+        lignes, mode: modele.mode, anneesValidees, citesParLeRegistre: mouvementsCitesParLeRegistre(ventesFacturees),
+      })
+      return [{
+        id: 'cheques-du-passage-d-annee', label: LIBELLE_CHEQUES_DU_PASSAGE, action: 'Voir ces mouvements',
+        nb: cheques.length, cible: 'banque' as const, severite: 'attention' as const,
+        detail: detailDesChequesDuPassage(cheques), exercice: exerciceDesDates(cheques.map((c) => c.date)),
       }]
     })(),
   ]

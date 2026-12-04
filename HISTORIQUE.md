@@ -58684,3 +58684,16 @@ autre largeur, rien et « case non placée »), un sixième paramètre de `rempl
 validé), `statutTva` passé à Clôture. `CASES_DEDUITES_PREVUES` LEVÉ : sans cadre ou sans case, le PDF est celui d'avant à l'octet
 (haché `86156891…` relevé sur le code d'avant ; celui de l'annexe, `56913207…`, inchangé), et chaque case est relue par pdf.js à ses
 cotes sur le vrai formulaire. Neuf mutations tuées puis restaurées. Pas vérifié : la notice elle-même (renvoi (2)), la suite entière.
+
+## 04/12/2026 — LES CHÈQUES DU PASSAGE D'ANNÉE (BNC-027, BNC-136, SANS MIGRATION)
+
+**Le manque** (comparaison du référentiel, rang 06 de « À produire d'abord ») : l'application compte chaque mouvement à la date du
+relevé ; un chèque reçu le 28 décembre et crédité le 4 janvier changeait d'exercice sans que rien ne le dise, alors qu'un chèque
+compte à sa date de remise (BOI-BNC-BASE-20-10-10, § 20 à 40, cité par BNC-027) et que tout doit être inscrit au 31 décembre, même
+sous la tolérance du relevé (CGI, art. 99, BNC-136) — textes non relus mot à mot, la règle est celle du référentiel. **Le module**
+(`lib/chequesDuPassageDAnnee.ts`, pur) nomme les chèques du relevé datés du 1er au 15 janvier : le mode posé par le cabinet fait foi
+(« Chèque » ou rien d'autre), sinon la proposition du libellé (`proposerModeDeReglement`) ; ni ignoré, ni virement personnel, ni
+compte de bilan, ni classé ou cité par un encaissement de facture (le registre date déjà la remise) ; rien en engagement ni sous un
+exercice précédent validé. **La Vue d'ensemble** : `cheques-du-passage-d-annee`, une attention vers Banque et l'exercice des
+mouvements, jamais un préalable, au cycle trésorerie ; le détail nomme cinq chèques par date, sens et montant, jamais le libellé.
+Aucun calcul ne change ; l'empreinte `checklist` prouvée par retrait. Dix mutations tuées. MANQUE1-Q1 (la fenêtre) et Q2 (le remède).

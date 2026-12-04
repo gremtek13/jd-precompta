@@ -197,6 +197,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   // Un mouvement du relevé que des encaissements de factures réservent, à classer (étape VF5f) : ce que le relevé porte.
   'mouvements-reserves': 'tresorerie',
   'mouvements-ignores': 'tresorerie',
+  // Les chèques du relevé passés dans les premiers jours de janvier (BNC-027, BNC-136) : ce que le relevé date, face au 31 décembre.
+  'cheques-du-passage-d-annee': 'tresorerie',
   'rapproches-sans-objet': 'tresorerie',
   'ventilations-incoherentes': 'tresorerie',
   'reglements-groupes-incoherents': 'tresorerie',
