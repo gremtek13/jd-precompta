@@ -2682,7 +2682,8 @@ describe('ChecklistTab — la carte « Facture électronique »', () => {
     faux.etatFE = ETAT_NEUF
     monter()
     await screen.findByText('À compléter : 2 points')
-    expect(carte()?.textContent).toContain('Aucune adresse de réception déclarée pour le client.')
+    expect(carte()?.textContent).toContain('Aucune adresse de réception déclarée.')
+    expect((carte()?.textContent ?? '').split('adresse de réception').length - 1).toBe(1)
   })
 
   it('une adresse à venir : « À venir », et la carte est à compléter', async () => {

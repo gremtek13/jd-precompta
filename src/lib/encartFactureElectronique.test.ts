@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CE_QUE_ETABLIT, LIBELLE_VERIFICATION } from './adressesReceptionVue'
 import {
-  attenteDeLEncart, ligneDEtat, phraseDeLAdresse, phraseDeLaLectureRatee, phraseSansAdresse, phrasesDeCeQuiManque,
+  attenteDeLEncart, ligneDEtat, phraseDeLAdresse, phraseDeLaLectureRatee, phrasesDeCeQuiManque,
   phrasesDeLAttente, phrasesDesPlateformes, refuseesSurLeurPlateforme, type AttenteDeLEncart,
 } from './encartFactureElectronique'
 import { etatDeLaFactureElectronique } from './etatFactureElectronique'
@@ -103,11 +103,6 @@ describe('ce que dit la carte de ce qui manque, de l’adresse et des plateforme
       expect(phraseDeLAdresse(a, AUJOURDHUI).etablit).toBe(CE_QUE_ETABLIT[verification])
     }
     expect(CE_QUE_ETABLIT.declaration).toContain('n’établit rien')
-  })
-
-  it('sans adresse : une phrase aux mots de chaque espace', () => {
-    expect(phraseSansAdresse('client')).toBe('Tu n’as pas encore déclaré d’adresse de réception.')
-    expect(phraseSansAdresse('cabinet')).toBe('Aucune adresse de réception déclarée pour le client.')
   })
 
   it('les plateformes : le nom de celle qui est reliée, Super PDP relié ou non — ni identifiant ni adresse', () => {

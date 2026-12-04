@@ -6,7 +6,7 @@ import {
   APERCU_EREPORTING_EXPORTE, phraseDesStatutsAnciens, phrasesDeLEreporting, prochainesPeriodes,
 } from '../../lib/apercuEreporting'
 import {
-  ligneDEtat, phraseDeLAdresse, phraseDeLaLectureRatee, phraseSansAdresse, phrasesDeCeQuiManque, phrasesDeLAttente,
+  ligneDEtat, phraseDeLAdresse, phraseDeLaLectureRatee, phrasesDeCeQuiManque, phrasesDeLAttente,
   phrasesDesPlateformes, type AttenteDeLEncart,
 } from '../../lib/encartFactureElectronique'
 import { useEtatFactureElectronique } from '../../lib/etatFactureElectroniqueLecture'
@@ -80,15 +80,16 @@ export default function EncartFactureElectronique(props: Props) {
       )}
       <div className="encart-fe-corps">
         {manque.length > 0 && ligne('manque', 'Ce qui manque', texte(manque))}
-        {ligne(
-          'adresse', 'Adresse de réception',
-          lu.adresse === null
-            ? texte([phraseSansAdresse(espace)])
-            : (() => {
-              const a = phraseDeLAdresse(lu.adresse, aujourdhui)
-              return <><span className="encart-fe-texte">{a.texte}</span><span className="encart-fe-texte encart-fe-etablit">{a.etablit}</span></>
-            })(),
-        )}
+        {/* SANS ADRESSE, AUCUNE LIGNE « Adresse de réception » (démonstration rejouée, 04/12/2026) : « Ce qui manque » la nomme
+            déjà, et la carte disait deux fois « Aucune adresse de réception déclarée ». La ligne mène au même écran que celle
+            de ce qui manque : rien ne se perd. */}
+        {lu.adresse !== null && (() => {
+          const a = phraseDeLAdresse(lu.adresse, aujourdhui)
+          return ligne(
+            'adresse', 'Adresse de réception',
+            <><span className="encart-fe-texte">{a.texte}</span><span className="encart-fe-texte encart-fe-etablit">{a.etablit}</span></>,
+          )
+        })()}
         {ligne('plateformes', 'Plateformes', texte(phrasesDesPlateformes(lu)))}
         {/* Étape C3, derrière son drapeau : la prochaine période d'e-reporting et les statuts non relus. Drapeau baissé, ou la
             fonction d'hier (sans la clé `ereporting`), la carte est celle d'hier au caractère près. */}
