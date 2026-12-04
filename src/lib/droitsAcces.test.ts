@@ -438,7 +438,7 @@ describe('le module, la migration et les écrans disent la même chose', () => {
     // « Mon analyse » (étape B9a) : aucune case à elle — la route et l'entrée sous la garde de « Mes ventes » OU de « Ma
     // banque », et rien d'autre ; l'écran demande ce que ces deux gardes ouvrent, et sa lecture relit les cases à la base.
     expect(app).toContain(`{ouverte('/mon-analyse') && monAnalyseOuverte(${gardeVentes}, ${gardeBanque}) && <Route path="/mon-analyse" element={<ClientAnalyse />} />}`)
-    expect(layout).toContain("{ouverte('/mon-analyse') && monAnalyseOuverte(mesVentes, maBanque) && (")
+    expect(layout).toContain("ouverte: ouverte('/mon-analyse') && monAnalyseOuverte(mesVentes, maBanque) },")
     const analyse = readFileSync(resolve(process.cwd(), 'src/pages/ClientAnalyse.tsx'), 'utf8')
     expect(analyse).toContain('mesVentesOuvertes(VENTES_DU_CLIENT_EXPORTEES, cases.ventes)')
     expect(analyse).toContain('maBanqueOuverte(COUVERTURE_EXPORTEE, cases.banque)')

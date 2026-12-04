@@ -308,7 +308,7 @@ describe('l’entrée dans l’équipe d’un client de ce cabinet (23Q2Q2-Q1)',
     // « Ma trésorerie » (étape C8) : nommée avec son drapeau, tue sans lui.
     const avecSonDrapeau = new Set(['/ma-tresorerie'])
     for (const chemin of chemins) {
-      const nom = layout.match(new RegExp(`<NavLink to="${chemin}" title="([^"]+)"`))?.[1]
+      const nom = layout.match(new RegExp(`\\{ to: '${chemin}', titre: '([^']+)'`))?.[1]
       expect(nom, chemin).toBeDefined()
       const dit = nom === 'Accueil' ? "l'accueil" : `« ${nom} »`
       expect(ceQuePerdLeClientSelon(true, true, true, true, true, true), chemin).toContain(dit)
