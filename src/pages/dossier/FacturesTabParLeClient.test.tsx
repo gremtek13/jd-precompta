@@ -4,6 +4,7 @@ import FacturesTab from './FacturesTab'
 import { facture as factureCii } from '../../test/facturesCii'
 import type { FactureEmise, FactureLigne } from '../../lib/types'
 import { NON_BASCULE } from '../../test/factures'
+import { gesteDeLigne } from '../../test/menuDeLigne'
 
 // La section « Factures de l'ancien logiciel » (A8d2b) se monte dans l'onglet du cabinet depuis que
 // `IMPORT_DES_FACTURES_OFFERT` est levé (11/11/2026) ; elle lit l'import et demande la session. Ces cas jugent le reste de
@@ -357,7 +358,7 @@ describe('FacturesTab — les accès lus passent aux fenêtres, une seule fois ;
     await waitFor(() => expect(filtre().disabled).toBe(false))
     fireEvent.click(within(ligneDe('Client A')).getByRole('button', { name: 'Transmettre' }))
     await screen.findByText(`Transmettre — cabinet — lus ${CLIENT}`)
-    fireEvent.click(within(ligneDe('Client A')).getByRole('button', { name: 'Encaissements' }))
+    fireEvent.click(gesteDeLigne(ligneDe('Client A'), 'Encaissements'))
     await screen.findByText(`Encaissements — cabinet — lus ${CLIENT}`)
     expect(faux.lectures.filter((t) => t === 'memberships')).toHaveLength(1)
   })
@@ -372,7 +373,7 @@ describe('FacturesTab — les accès lus passent aux fenêtres, une seule fois ;
     expect(screen.queryByText(/par le client/i)).toBeNull()
     fireEvent.click(within(ligneDe('Client A')).getByRole('button', { name: 'Transmettre' }))
     await screen.findByText('Transmettre — client — sans accès')
-    fireEvent.click(within(ligneDe('Client A')).getByRole('button', { name: 'Encaissements' }))
+    fireEvent.click(gesteDeLigne(ligneDe('Client A'), 'Encaissements'))
     await screen.findByText('Encaissements — client — sans accès')
   })
 })

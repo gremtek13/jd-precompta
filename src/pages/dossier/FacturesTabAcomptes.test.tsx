@@ -10,6 +10,7 @@ import { DOSSIER_DU_CABINET_PREVU } from '../../lib/dossierDuCabinet'
 import {
   REFUS_FINALE_ACOMPTE_EN_BROUILLON, refusAcompteRepris, refusCumulDesAcomptes,
 } from '../../lib/acomptesDesFactures'
+import { gesteDeLigne, gesteDeLigneOuNull } from '../../test/menuDeLigne'
 
 // La section « Factures de l'ancien logiciel » (A8d2b) se monte dans l'onglet du cabinet depuis que
 // `IMPORT_DES_FACTURES_OFFERT` est levé (11/11/2026) ; elle lit l'import et demande la session. Ces cas jugent le reste de
@@ -248,16 +249,17 @@ async function ouvrirLeBrouillon(montant: string) {
 // Relevées de nouveau le 03/12/2026 : l'ordre d'origine de la liste devenu total (lib/ordreDesFactures.ts, la date puis le
 // numéro décroissants) ne change que l'ordre des lignes — sans lui, les six empreintes d'avant se retrouvaient à l'identique.
 // Les trois du client relevées de nouveau le 03/12/2026 : les boutons « Réessayer » de ses connexions portent chacun leur aria-label.
+// Les six relevées de nouveau le 04/12/2026 : les gestes secondaires d'une ligne rangés sous son menu « … » (`MenuDeLigne`), la liste change, et avec elle les deux autres rendus.
 const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: string; avoir: string }> = {
   cabinet: {
-    liste: 'a692b15bd9f2a4a89c234bf8e1e2bff7c618ea4a6a7839b955a8f6d843a4d992',
-    formulaire: '5d5aac5829096b158f64a92a326f17bb2f4bb7dd6033854dee132667e41ff453',
-    avoir: 'ee582e6215fffd574ae01a1e0042b285b20f2b7456b2ecf880541adfb495653d',
+    liste: '955aa45d27e357b947a83ab416a2c90e0ea3796a2efa78a42809facffa581cea',
+    formulaire: '49a8c1ec716abefad46d57c3d374329d7e1b844dca689bacee6201704f9f3161',
+    avoir: '660c90fce1ecac80de0abad47a0f7a95e24451af69db4535602e1e0ef183ecd5',
   },
   client: {
-    liste: 'fcbcafa744ca5c45b5eba071f4c741aab6e82d557b1bf82c84b03737c88b0e64',
-    formulaire: '3808be5914aa7b3bda81f26b887a40902b2913077da58e19592febb6fdc4514d',
-    avoir: '32d94736eca171969e0576f67304a5cbb8392fbdd5df0c9f29f0c907ced54455',
+    liste: 'f0192ad871a2f09e37a3fe8802cfbc02e868cc1c00b40559315ebf923a2f86a5',
+    formulaire: '3753d59141159dfbf5712fd7f0e4b8e47cf1f93ed2821012575a21101a03e634',
+    avoir: '0b29912f879b2918a73b378566ef95695cdfa93ca6916719d2966b90204394aa',
   },
 }
 
@@ -268,7 +270,7 @@ describe.each(['cabinet', 'client'] as const)('Acompte et finale dans l’onglet
     await ouvrirLeBrouillon('240,00')
     const formulaire = empreinte(document.body.innerHTML)
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
-    fireEvent.click(within(ligneDe('F2026-0010')).getByRole('button', { name: 'Avoir' }))
+    fireEvent.click(gesteDeLigne(ligneDe('F2026-0010'), 'Avoir'))
     await screen.findByRole('button', { name: 'Valider l\'avoir' })
     await vi.waitFor(() => expect(screen.queryByText(/Chargement…/)).toBeNull())
     const avoir = empreinte(document.body.innerHTML)
@@ -366,7 +368,7 @@ describe.each(['cabinet', 'client'] as const)('Acompte et finale, drapeau levé 
       ? FINALE({ numero: 'F2026-0020', statut: 'validee', validated_at: '2026-10-20T09:00:00Z' }) : f))
     await monter(espace)
     await vi.waitFor(() => expect(within(ligneDe('F2026-0010')).queryByText('Acompte')).not.toBeNull())
-    fireEvent.click(within(ligneDe('F2026-0010')).getByRole('button', { name: 'Avoir' }))
+    fireEvent.click(gesteDeLigne(ligneDe('F2026-0010'), 'Avoir'))
     const valider = await screen.findByRole('button', { name: 'Valider l\'avoir' }) as HTMLButtonElement
     await vi.waitFor(() => expect(screen.getByText(refusAcompteRepris('F2026-0010', 'F2026-0020'))).toBeTruthy())
     expect(valider.disabled).toBe(true)
@@ -382,7 +384,7 @@ describe.each(['cabinet', 'client'] as const)('Acompte et finale, drapeau levé 
     }))
     await monter(espace)
     await vi.waitFor(() => expect(within(ligneDe('F2026-0010')).queryByText('Acompte')).not.toBeNull())
-    fireEvent.click(within(ligneDe('F2026-0010')).getByRole('button', { name: 'Avoir' }))
+    fireEvent.click(gesteDeLigne(ligneDe('F2026-0010'), 'Avoir'))
     const valider = await screen.findByRole('button', { name: 'Valider l\'avoir' }) as HTMLButtonElement
     await vi.waitFor(() => expect(valider.disabled).toBe(false))
     sansMotsDuCabinet(espace, texte(screen.getByText(/L’avoir d’une facture d’acompte la crédite en entier/)))
@@ -401,9 +403,9 @@ describe.each(['cabinet', 'client'] as const)('Acompte et finale, drapeau levé 
     await monter(espace)
     // Au client, le bandeau dit « affichés » et garde le motif en infobulle (PRAT-Q1 (A), 02/12/2026).
     await screen.findByText(/Les acomptes des devis n'ont pas pu être (lus|affichés) en entier/)
-    const avoir = within(ligneDe('F2026-0010')).getByRole('button', { name: 'Avoir' }) as HTMLButtonElement
+    const avoir = gesteDeLigne(ligneDe('F2026-0010'), 'Avoir') as HTMLButtonElement
     expect(avoir.disabled).toBe(true)
-    expect((within(ligneDe('F2026-0001')).getByRole('button', { name: 'Avoir' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((gesteDeLigne(ligneDe('F2026-0001'), 'Avoir') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(lignesBrouillon()[0])
     expect(await screen.findByText(/Les acomptes des devis n’ont pas pu être lus/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Valider la facture' })).toBeNull()
@@ -473,7 +475,7 @@ describe.each(['cabinet', 'client'] as const)('L’avoir d’une facture reprise
 
   it('« Avoir » sur la reprise ; la fenêtre dit sa série et ce qu’il fige ; une date d’avant la reprise se refuse', async () => {
     await monter(espace)
-    const bouton = within(ligneDe('ANC-0042')).getByRole('button', { name: 'Avoir' })
+    const bouton = gesteDeLigne(ligneDe('ANC-0042'), 'Avoir')
     expect(bouton.getAttribute('title')).toMatch(/reprise de l’ancien logiciel/)
     fireEvent.click(bouton)
     await screen.findByRole('button', { name: 'Valider l\'avoir' })
@@ -512,7 +514,7 @@ describe.each(['cabinet', 'client'] as const)('L’avoir d’une facture reprise
       faux.appels = []
       try {
         const { unmount } = await monter(espace)
-        fireEvent.click(within(ligneDe('ANC-0042')).getByRole('button', { name: 'Avoir' }))
+        fireEvent.click(gesteDeLigne(ligneDe('ANC-0042'), 'Avoir'))
         await screen.findByRole('button', { name: 'Valider l\'avoir' })
         fireEvent.change(screen.getByLabelText('Date d\'émission'), { target: { value: '2026-11-02' } })
         const appelee = faux.appels.some((a) => a.nom === 'reprise_de_la_facture')
@@ -544,7 +546,7 @@ describe.each(['cabinet', 'client'] as const)('L’avoir d’une facture reprise
     DRAPEAU_DES_REPRISES_AU_CLIENT.REPRISES_AU_CLIENT_PREVUES = true
     try {
       await monter(espace)
-      fireEvent.click(within(ligneDe('ANC-0042')).getByRole('button', { name: 'Avoir' }))
+      fireEvent.click(gesteDeLigne(ligneDe('ANC-0042'), 'Avoir'))
       await screen.findByRole('button', { name: 'Valider l\'avoir' })
       if (espace === 'client') {
         // PRAT-Q1 (A) : au client, le motif de la base sort de la phrase pour l'infobulle.
@@ -569,12 +571,12 @@ describe.each(['cabinet', 'client'] as const)('L’avoir d’une facture reprise
   it('« Encaissements » sur la reprise : absent le drapeau baissé, offert levé', async () => {
     DRAPEAU_DES_REPRISES_AU_CLIENT.REPRISES_AU_CLIENT_PREVUES = false
     const { unmount } = await monter(espace)
-    expect(within(ligneDe('ANC-0042')).queryByRole('button', { name: 'Encaissements' })).toBeNull()
+    expect(gesteDeLigneOuNull(ligneDe('ANC-0042'), 'Encaissements')).toBeNull()
     unmount()
     DRAPEAU_DES_REPRISES_AU_CLIENT.REPRISES_AU_CLIENT_PREVUES = true
     try {
       await monter(espace)
-      expect(within(ligneDe('ANC-0042')).getByRole('button', { name: 'Encaissements' })).toBeTruthy()
+      expect(gesteDeLigne(ligneDe('ANC-0042'), 'Encaissements')).toBeTruthy()
     } finally {
       DRAPEAU_DES_REPRISES_AU_CLIENT.REPRISES_AU_CLIENT_PREVUES = false
     }

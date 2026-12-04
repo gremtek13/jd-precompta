@@ -26,6 +26,7 @@ import FactureAvoirModal from './FactureAvoirModal'
 import { estUneFactureReprise } from '../../lib/facturesReprises'
 import { reprisesAuClientPrevues } from '../../lib/reprisesAuClient'
 import { TITRE_AVOIR_D_UNE_REPRISE } from '../../lib/avoirDUneFactureReprise'
+import MenuDeLigne, { type EntreeDeMenuDeLigne } from '../../components/MenuDeLigne'
 import FactureApercu from './FactureApercu'
 import TransmissionFactureModal from './TransmissionFactureModal'
 import EncaissementsFactureModal from './EncaissementsFactureModal'
@@ -416,6 +417,48 @@ export default function FacturesTab(props: Props) {
     const tiree = relues.find((f) => f.id === factureId)
     if (tiree) ouvrir(tiree)
     else setErreur(absente)
+  }
+
+  // Les gestes secondaires d'une ligne, rangés sous « … » : les MÊMES conditions, titres et refus que lorsqu'ils étaient des
+  // boutons de la ligne ; un geste refusé reste là, désactivé, sa raison en titre. Aperçu et Transmettre restent sur la ligne.
+  function entreesDuMenu(f: FactureEmise): EntreeDeMenuDeLigne[] {
+    const acompte = acompteDe(f.id)
+    const entrees: EntreeDeMenuDeLigne[] = []
+    if (gestesOfferts && f.statut === 'validee' && f.type === 'facture') {
+      // Refusée ou rejetée sur sa plateforme, elle s'annule par un avoir INTERNE : le geste le dit, et
+      // l'avoir ne se transmettra pas (la fenêtre de transmission et la base le refusent).
+      if (statutsIncomplets == null && annuleeSurSaPlateforme(statutsLus, f.id)) {
+        entrees.push({
+          cle: 'avoir', libelle: 'Avoir interne', onClick: () => setAvoirDe(f),
+          title: `Refusée ou rejetée sur sa plateforme : ${CONSEQUENCE_ANNULATION}.`,
+          disabled: acompte.etat === 'retenu',
+        })
+      } else if (acompte.etat === 'retenu') {
+        // L'acompte de la facture n'est pas lu : l'avoir d'un acompte ou d'une finale a ses refus, qu'on ne
+        // saurait pas dire avant le clic (P5B2-Q3).
+        entrees.push({ cle: 'avoir', libelle: 'Avoir', onClick: () => setAvoirDe(f), disabled: true, title: acompte.avis })
+      } else {
+        entrees.push({ cle: 'avoir', libelle: 'Avoir', onClick: () => setAvoirDe(f) })
+      }
+    }
+    if (gestesOfferts && estUneFactureReprise(f) && f.type === 'facture') {
+      // Une facture reprise de l'ancien logiciel (étape A8c6) se corrige par un avoir de l'application ; la
+      // fenêtre dit sa série, ce qu'il fige, et les refus de la base pour une reprise.
+      entrees.push({ cle: 'avoir-reprise', libelle: 'Avoir', onClick: () => setAvoirDe(f), title: TITRE_AVOIR_D_UNE_REPRISE })
+    }
+    if (gestesOfferts && (f.statut === 'validee' || (reprisesAuClientPrevues() && estUneFactureReprise(f))) && f.type === 'facture') {
+      // Une facture reprise de l'ancien logiciel reçoit ses encaissements d'après la reprise (A8b) : la fenêtre
+      // lit ce que sa reprise porte par `reprise_de_la_facture`, au cabinet comme au client « Ventes »
+      // (A8C-Q1), le drapeau de la migration `reprises_au_client` levé.
+      entrees.push({ cle: 'encaissements', libelle: 'Encaissements', onClick: () => setEncaissementsDe(f.id) })
+    }
+    if (gestesOfferts && f.statut === 'validee') {
+      entrees.push({ cle: 'email', libelle: 'Envoyer par e-mail', onClick: () => setEmailDe(f) })
+    }
+    if (gestesOfferts && retardDe(f)?.etat === 'en_retard' && relancesCourantes?.complete) {
+      entrees.push({ cle: 'relance', libelle: 'Relancer', onClick: () => setRelanceDe(f) })
+    }
+    return entrees
   }
 
   return (
@@ -811,47 +854,13 @@ export default function FacturesTab(props: Props) {
                             {f.statut === 'validee' && (
                               <button className="btn btn-outline btn-sm" onClick={() => setApercu(f)}>Aperçu</button>
                             )}
-                            {gestesOfferts && f.statut === 'validee' && f.type === 'facture' && (
-                              // Refusée ou rejetée sur sa plateforme, elle s'annule par un avoir INTERNE : le bouton le dit, et
-                              // l'avoir ne se transmettra pas (la fenêtre de transmission et la base le refusent).
-                              statutsIncomplets == null && annuleeSurSaPlateforme(statutsLus, f.id) ? (
-                                <button
-                                  className="btn btn-outline btn-sm" onClick={() => setAvoirDe(f)}
-                                  title={`Refusée ou rejetée sur sa plateforme : ${CONSEQUENCE_ANNULATION}.`}
-                                  {...(acompte.etat === 'retenu' ? { disabled: true } : {})}
-                                >
-                                  Avoir interne
-                                </button>
-                              ) : acompte.etat === 'retenu' ? (
-                                // L'acompte de la facture n'est pas lu : l'avoir d'un acompte ou d'une finale a ses refus, qu'on ne
-                                // saurait pas dire avant le clic (P5B2-Q3).
-                                <button className="btn btn-outline btn-sm" disabled title={acompte.avis}>Avoir</button>
-                              ) : (
-                                <button className="btn btn-outline btn-sm" onClick={() => setAvoirDe(f)}>Avoir</button>
-                              )
-                            )}
-                            {gestesOfferts && estUneFactureReprise(f) && f.type === 'facture' && (
-                              // Une facture reprise de l'ancien logiciel (étape A8c6) se corrige par un avoir de l'application ; la
-                              // fenêtre dit sa série, ce qu'il fige, et les refus de la base pour une reprise.
-                              <button className="btn btn-outline btn-sm" onClick={() => setAvoirDe(f)} title={TITRE_AVOIR_D_UNE_REPRISE}>
-                                Avoir
-                              </button>
-                            )}
                             {gestesOfferts && f.statut === 'validee' && (
                               <button className="btn btn-outline btn-sm" onClick={() => setTransmissionDe(f.id)}>Transmettre</button>
                             )}
-                            {gestesOfferts && (f.statut === 'validee' || (reprisesAuClientPrevues() && estUneFactureReprise(f))) && f.type === 'facture' && (
-                              // Une facture reprise de l'ancien logiciel reçoit ses encaissements d'après la reprise (A8b) : la fenêtre
-                              // lit ce que sa reprise porte par `reprise_de_la_facture`, au cabinet comme au client « Ventes »
-                              // (A8C-Q1), le drapeau de la migration `reprises_au_client` levé.
-                              <button className="btn btn-outline btn-sm" onClick={() => setEncaissementsDe(f.id)}>Encaissements</button>
-                            )}
-                            {gestesOfferts && f.statut === 'validee' && (
-                              <button className="btn btn-outline btn-sm" onClick={() => setEmailDe(f)}>Envoyer par e-mail</button>
-                            )}
-                            {gestesOfferts && retardDe(f)?.etat === 'en_retard' && relancesCourantes?.complete && (
-                              <button className="btn btn-outline btn-sm" onClick={() => setRelanceDe(f)}>Relancer</button>
-                            )}
+                            <MenuDeLigne
+                              libelle={`Autres gestes de la facture ${f.numero ?? ''}`.trim()}
+                              entrees={entreesDuMenu(f)}
+                            />
                           </td>
                         </tr>
                       )
