@@ -391,7 +391,7 @@ Deno.serve(async (req: Request) => {
         .range(debut, fin))
     if (!lectureDeja.complete) {
       return json({
-        error: `Les factures déjà importées n'ont pas pu être lues en entier (${lectureDeja.motif}). La synchronisation est interrompue : sans cette liste, elle réimporterait celles qui sont déjà là. Réessaie dans un instant.`,
+        error: `Les factures déjà importées n'ont pas pu être lues en entier (${lectureDeja.motif}). La synchronisation est interrompue : sans cette liste, elle réimporterait celles qui sont déjà là. Réessayez dans un instant.`,
       }, 503)
     }
     const idsConnus = new Set(lectureDeja.lignes.map((p) => p.superpdp_invoice_id))

@@ -3917,8 +3917,8 @@ function refusDuPlafondCabinet(plafond: PlafondResultat, enCours: boolean): Resp
   if (plafond.indetermine) {
     return json({
       error: enCours
-        ? `Le plafond d'usage du cabinet n'a pas pu être vérifié en cours de question (${plafond.indetermine}). ${arret} Réessaie dans un instant.`
-        : `Le plafond d'usage du cabinet n'a pas pu être vérifié (${plafond.indetermine}). La question n'a pas été envoyée : tant qu'on ne sait pas ce qui a déjà été consommé ce mois-ci, la poser reviendrait à dépenser sans garde-fou. Réessaie dans un instant.`,
+        ? `Le plafond d'usage du cabinet n'a pas pu être vérifié en cours de question (${plafond.indetermine}). ${arret} Réessayez dans un instant.`
+        : `Le plafond d'usage du cabinet n'a pas pu être vérifié (${plafond.indetermine}). La question n'a pas été envoyée : tant qu'on ne sait pas ce qui a déjà été consommé ce mois-ci, la poser reviendrait à dépenser sans garde-fou. Réessayez dans un instant.`,
     }, 503)
   }
   if (plafond.bloque) {
@@ -6336,7 +6336,7 @@ Règles impératives :
       // Coupé avant la fin (rare avec 8192 tokens) — le texte, s'il y en a, peut être incomplet ;
       // mieux vaut le signaler que de renvoyer une réponse tronquée sans prévenir.
       if (response.stop_reason === "max_tokens") {
-        return json({ error: "La réponse a été coupée avant la fin — reformule une question plus précise." }, 502)
+        return json({ error: "La réponse a été coupée avant la fin — reformulez une question plus précise." }, 502)
       }
 
       const toolUseBlocks = response.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use")
@@ -6370,7 +6370,7 @@ Règles impératives :
       messages.push({ role: "user", content: toolResults })
     }
 
-    return json({ error: "L'agent n'a pas pu conclure en un nombre raisonnable d'étapes — reformule ou précise ta question." }, 500)
+    return json({ error: "L'agent n'a pas pu conclure en un nombre raisonnable d'étapes — reformulez ou précisez votre question." }, 500)
   } catch (err) {
     // Un appel au modèle en vol qui ne rend rien — interrompu, coupé, une erreur après l'envoi — se note à sa borne supérieure,
     // un refus d'avant le modèle jamais (bloc CONSOMMATION, ASSIST1-Q1) ; l'erreur suit ensuite son chemin d'hier.

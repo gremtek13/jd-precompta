@@ -413,7 +413,7 @@ describe('la période, après une première lecture sous l’accord en cours', (
 
   it('un autre refus n’offre pas le renouvellement', async () => {
     etat.connexion = connexion()
-    faux.reponses.mouvements = refus({ error: "Le prestataire bancaire n'a pas répondu à temps. Réessaie dans un instant." }, 504)
+    faux.reponses.mouvements = refus({ error: "Le prestataire bancaire n'a pas répondu à temps. Réessayez dans un instant." }, 504)
     monter()
     const recuperer = await screen.findByRole('button', { name: 'Récupérer les mouvements' })
     await act(async () => { recuperer.click() })

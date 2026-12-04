@@ -1168,8 +1168,8 @@ describe('AccesTab — la phrase de la collecte par e-mail', () => {
 // jamais `window.confirm` — qui nomme l'adresse TELLE QU'ELLE PARTIRA ; « Annuler » n'envoie rien ; confirmé, le second
 // appel porte la confirmation, sous le verrou de la création, relâché après la relecture.
 describe('AccesTab — rattacher un compte que ce cabinet ne connaît pas, ou plus (23-Q2)', () => {
-  const REFUS = "Un compte existe déjà avec cet e-mail, mais il n'est rattaché à aucun dossier ou membre de ce cabinet : rien n'y a été changé, et il ne reçoit d'accès d'ici qu'après ta confirmation."
-  const PARTICULIER = "Ce compte ne peut pas recevoir d'accès client : il sert déjà à l'équipe d'un cabinet ou à l'administration de l'application, et rien n'y a été changé. Demande à cette personne d'utiliser une autre adresse e-mail."
+  const REFUS = "Un compte existe déjà avec cet e-mail, mais il n'est rattaché à aucun dossier ou membre de ce cabinet : rien n'y a été changé, et il ne reçoit d'accès d'ici qu'après votre confirmation."
+  const PARTICULIER = "Ce compte ne peut pas recevoir d'accès client : il sert déjà à l'équipe d'un cabinet ou à l'administration de l'application, et rien n'y a été changé. Demandez à cette personne d'utiliser une autre adresse e-mail."
 
   // La réponse réelle d'un statut non-2xx : supabase-js ne remplit pas `data`, le corps se lit sur le contexte.
   const refusHttp = (corps: unknown, statut = 409) => ({
