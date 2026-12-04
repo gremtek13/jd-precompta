@@ -57758,3 +57758,13 @@ joué en mémoire (`relancesDeDemandesBaissees`), et celui d'avant C5 baisse dé
 ne nommait pas `relance_demande`). `send-email` à redéployer AVANT que le front parte : sinon le bouton s'offre sur une fonction qui
 refuse. Contrôles à 290 égaux sur une copie de `replique_284` portée à 290 : dérive `b5b3f130…`, inventaire 3 966 `58750dcd…`, socle
 85 `5e5d02c4…` ; l'essai 20/20, 4 mutations sur 4, sorti de la famille « apres » du leurre.
+
+### 04/12/2026 — INAL5 EN PRODUCTION (291)
+
+`depart_du_client` collée par le cabinet, sous `20261203180500` (`e6d4b7d9…` sans le saut final) : rangée dans `supabase/schema/`,
+texte inchangé, son retour dans `preparees/retour/`. `DEPART_DU_CLIENT_PREVU` levé : les deux tables au plan de sauvegarde (après
+`exercices_valides`, la conservation en dernier) et au registre (RGPD.md §4 bis) ; l'onglet Informations attend la lecture du
+départ avant d'offrir la suppression, son état d'avant joué par un accesseur. Sur une copie de `replique_284` portée à 291, la
+migration appliquée sous `proprietaire` : dérive `31365c91…` (celle de la production), inventaire 4 014 `309f7171…`, socle 85
+inchangé ; `departDuClient.sql` 49/49, 4 mutations sur 4 — les quatre fautes relevées quand le bloc était joué sous `postgres`
+tombent ; `rls.sql` entier, 342 invariants sans faute, 207 mutations sur 207, le bloc DP joué.

@@ -1,5 +1,6 @@
--- LE DÉPART D'UN CLIENT (ligne 44, lot INAL5 ; la migration `depart_du_client`, PRÉPARÉE le 11/11/2026,
--- supabase/preparees/20261111191000_depart_du_client.sql). Le récit : HISTORIQUE.md, « 11/11/2026 — INAL5 ».
+-- LE DÉPART D'UN CLIENT (ligne 44, lot INAL5 ; la migration `depart_du_client`, préparée le 11/11/2026, en production depuis
+-- le 04/12/2026, collée : supabase/schema/20261203180500_depart_du_client.sql). Le récit : HISTORIQUE.md, « 11/11/2026 —
+-- INAL5 », « 04/12/2026 — INAL5 EN PRODUCTION (291) ».
 -- SUR UNE RÉPLIQUE SEULEMENT : il supprime des dossiers jetables, ce que l'outil d'exécution de la production retient. À
 -- rejouer par psql (`-f`, pas `-1` : le fichier ouvre et ANNULE sa propre transaction), après toute migration qui touche
 -- la suppression d'un dossier, `exercices_valides`, `pieces`, `ecritures_brouillon`, `memberships` ou les fonctions de la

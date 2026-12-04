@@ -544,10 +544,10 @@ export function auPlanDesHonorairesDeposes(table: string, prevu: boolean): boole
   return prevu || !TABLES_DES_HONORAIRES_DEPOSES.includes(table)
 }
 
-// LE DÉPART D'UN CLIENT (ligne 44, lot INAL5 ; migration `depart_du_client`, PRÉPARÉE le 11/11/2026) : les paquets
+// LE DÉPART D'UN CLIENT (ligne 44, lot INAL5 ; migration `depart_du_client`, en production depuis le 04/12/2026) : les paquets
 // d'archive téléchargés et les conservations d'un dossier, deux historiques que rien ne réécrit. Sous le drapeau de la
-// migration (`DEPART_DU_CLIENT_PREVU`, src/lib/departDuClient.ts), baissé : la production n'a pas les tables, et les lire
-// ferait échouer toute sauvegarde. Leurs relations (le dossier, en cascade) ; leurs chemins ; leur clé, la commune, `id`.
+// migration (`DEPART_DU_CLIENT_PREVU`, src/lib/departDuClient.ts), levé depuis qu'elle est en production — baissé, la base
+// n'avait pas les tables, et les lire aurait fait échouer toute sauvegarde. Leurs relations (le dossier, en cascade) ; leurs chemins ; leur clé, la commune, `id`.
 // LEUR RANG EST LE DERNIER, et ce n'est pas un choix de présentation : une conservation EN COURS interdit, à tout auteur, une
 // nouvelle pièce, une nouvelle écriture, un accès client et un exercice validé (`garder_dossier_conserve`) — réinsérée avant
 // eux, elle refuserait leur restauration. Après `exercices_valides`, la dernière table, elle n'en garde plus aucune. Les

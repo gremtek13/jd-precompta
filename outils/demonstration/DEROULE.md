@@ -175,7 +175,6 @@ Se connecter sur le téléphone avec l'accès client de démonstration (créé l
 | L'inventaire, la liasse 2033, l'impôt sur les sociétés | Hors BNC ; migrations préparées, drapeaux baissés | INV8 (mise en production), LIA… |
 | La facture à un client établi hors de France | `FACTURE_INTERNATIONALE_EXPORTEE` baissé, migration e7a préparée | Le collage d'e7a |
 | Les exercices décalés | EXD2 préparée, à coller avec EXD3 | Le collage d'EXD2 et EXD3 |
-| Le départ d'un client (conservation dix ans) | `depart_du_client` préparée, drapeau baissé | Le collage d'INAL5 |
 | La double authentification EXIGÉE | Second temps préparé, pas appliqué | Le collage de `deux_facteurs_exiges` |
 | L'assistant IA | Montrable, mais chaque question se paie et part vers Bedrock | Le montrer seulement si le cabinet le veut (une question au plus) |
 

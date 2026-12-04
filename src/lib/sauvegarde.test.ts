@@ -34,6 +34,7 @@ import {
   type Relation,
 } from './sauvegarde'
 import { TABLES_DES_DOCUMENTS_ET_DEMANDES } from './documentsEtDemandes'
+import { DEPART_DU_CLIENT_PREVU } from './departDuClient'
 import { TABLES_DES_ACHATS_DU_CLIENT } from './achatsClient'
 import { TABLES_DES_NOTES_DE_FRAIS } from './notesDeFrais'
 import { ADRESSES_RECEPTION_EXPORTEES } from './adressesReception'
@@ -85,8 +86,12 @@ describe('ordre de restauration', () => {
   it('restaure les exercices validés en dernier', () => {
     // Réinsérée, une validation fige son exercice : la base refuse ensuite d'y poser une source ou une
     // écriture, et le super-administrateur n'y réinsère plus d'écriture validée. Le tri ne la mettrait pas
-    // là, son seul parent étant le dossier : c'est ce test qui l'y garde.
-    expect(ORDRE_RESTAURATION[ORDRE_RESTAURATION.length - 1]).toBe('exercices_valides')
+    // là, son seul parent étant le dossier : c'est ce test qui l'y garde. Seules la suivent, depuis le départ d'un client en
+    // production (INAL5, 04/12/2026), ses deux tables, la conservation en dernier : en cours, elle refuserait les exercices
+    // validés eux-mêmes (sauvegardeDepartDuClient.test.ts).
+    const apres = ORDRE_RESTAURATION.slice(ORDRE_RESTAURATION.indexOf('exercices_valides') + 1)
+    expect(apres).toEqual(DEPART_DU_CLIENT_PREVU ? ['paquets_d_archive_telecharges', 'conservations_des_dossiers'] : [])
+    expect(ORDRE_RESTAURATION).toContain('exercices_valides')
   })
 
   it('signale un parent placé après son enfant', () => {

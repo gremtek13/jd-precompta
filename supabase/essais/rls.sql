@@ -9046,7 +9046,7 @@ end $or$;
 
 -- ═══ Le départ d'un client : les paquets téléchargés et la conservation (INAL5, ligne 44) ═══════════════════════════
 --
--- Depuis la migration `depart_du_client` (préparée le 11/11/2026), deux tables du cabinet : `paquets_d_archive_telecharges`
+-- Depuis la migration `depart_du_client` (préparée le 11/11/2026, en production depuis le 04/12/2026), deux tables du cabinet : `paquets_d_archive_telecharges`
 -- (une ligne par paquet d'archive téléchargé) et `conservations_des_dossiers` (la conservation d'un dossier, posée et levée).
 -- Elles ne s'écrivent que par trois fonctions `security definer` ; la restauration y insère au super-administrateur.
 -- Quatre profils : l'anonyme n'exécute pas les fonctions (DP1) ; un compte rattaché à rien se les voit refuser en 42501, à

@@ -198,7 +198,7 @@ Conséquence pratique : l'effort de protection porte d'abord sur le **stockage**
 
 ---
 
-## 4 bis. L'inventaire des tables et des seaux *(dressé le 28/11/2026 depuis l'export, 261 migrations ; les trois appliquées le même jour, 262 à 264, ne créent aucune table ; les huit tables de B2, B4 et B7, en production le 03/12/2026 (286 à 288), rangées le même jour)*
+## 4 bis. L'inventaire des tables et des seaux *(dressé le 28/11/2026 depuis l'export, 261 migrations ; les trois appliquées le même jour, 262 à 264, ne créent aucune table ; les huit tables de B2, B4 et B7, en production le 03/12/2026 (286 à 288), rangées le même jour ; les deux d'INAL5 (291), le 04/12/2026)*
 
 Chaque table que l'export crée (`supabase/schema/`, migrations et socle, moins celles qu'il supprime) est nommée ici, une
 fois au moins : `src/lib/registreDesTraitements.test.ts` fait échouer la suite quand une table de l'export n'y paraît pas.
@@ -224,6 +224,7 @@ préparées et non appliquées (`supabase/preparees/`) n'y sont pas : elles entr
 | **Les documents et les demandes du cabinet** : `documents_cabinet`, `lectures_documents`, `demandes_cabinet`, `demandes_reponses`, `relances_demandes` | Le client et ses accès (la première ouverture d'un document, une réponse et son dépôt) ; les tiers que nomme un document ou une réponse ; membres du cabinet (auteurs) — le fichier sous son empreinte, jamais sous son nom | Le cabinet ; l'accès « Documents » (les documents publiés, ses propres ouvertures) ; tout accès du dossier (demandes, réponses, relances) | Non (la relance par e-mail, B3b, n'est pas appliquée) |
 | **Les achats et les notes de frais du client** : `paiements_declares`, `pieces_vues`, `notes_de_frais` | Le client et ses accès ; un salarié sans accès (son nom, ses frais, leurs motifs, ses distances) ; les fournisseurs des pièces citées | Le cabinet ; l'accès « Achats » (les paiements déclarés, ses vues, les notes hors brouillons et notes retirées) ; l'accès « Notes de frais » (les siennes) | Non |
 | **Les honoraires du cabinet** : `lettres_de_mission`, `modeles_lettre_de_mission`, `honoraires_factures`, `honoraires_deposes` | Les clients du cabinet : le signataire, les identités figées, les honoraires | Le cabinet, dans son propre dossier ; aucun accès client | Non |
+| **Le départ d'un client** *(INAL5, en production depuis le 04/12/2026, 291)* : `paquets_d_archive_telecharges`, `conservations_des_dossiers` | Membres du cabinet (l'auteur d'un téléchargement, d'une pose, d'une levée) ; rien d'un client : l'année et l'empreinte d'un exercice, celle du manifeste, des comptes de fichiers, le terme d'une conservation | Le cabinet seul (`admin_du_dossier`), écrites par trois fonctions ; le client n'en lit rien | Non |
 | **L'assistant et les copies** : `agent_conversations`, `copies_des_fichiers` | Questions et réponses en texte libre (toute personne qu'une question nomme) ; des comptes de fichiers | Le cabinet | AWS Bedrock (`eu-west-1`) reçoit la question et ce que les outils lisent ; la copie des fichiers s'écrit sur le support du cabinet |
 
 **Les seaux du stockage** (Supabase Storage) : `pieces` (privé : les justificatifs, les documents, la version lisible
@@ -281,7 +282,7 @@ l'application devrait choisir seule.
   possible n'aura pas lieu avant 2033.
 - Il n'existe **aucun mécanisme de purge** dans l'application. Ce n'est pas urgent au sens des
   durées, et ça l'est au sens de la minimisation (le texte OCR, ci-dessus).
-- **Dossier « conservé »** (INAL5, préparée le 11/11/2026) : gardé jusqu'au 31/12 de la 10ᵉ année après son dernier exercice
+- **Dossier « conservé »** (INAL5, en production depuis le 04/12/2026, `conservations_des_dossiers`) : gardé jusqu'au 31/12 de la 10ᵉ année après son dernier exercice
   validé (L102 B), sans ajout ni suppression avant (sauf super-administrateur) ; au terme, rien ne se purge seul (§8).
 - **Journal de consommation de l'assistant** (ASSIST-Q1, §2 ; ASSIST1-Q2 (A), décision du cabinet du 28/11/2026) : aucun texte,
   gardé avec le cabinet — il part avec lui —, sans purge ; sa durée se revoit avec celle de l'historique de l'assistant

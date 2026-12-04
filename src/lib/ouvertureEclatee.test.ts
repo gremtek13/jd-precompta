@@ -151,7 +151,7 @@ describe('le filet de la validation, au texte de sa migration', () => {
   const RETOUR_FILET = readFileSync('supabase/preparees/retour/20261111235600_retour_ouverture_eclatee_a_la_validation.sql', 'utf8')
   const RETOUR_OUVERTURE = readFileSync('supabase/preparees/retour/20261111235100_retour_ouverture_eclatee_par_compte.sql', 'utf8')
   const ESSAI = readFileSync('supabase/essais/ouvertureEclatee.sql', 'utf8')
-  const DEPART = readFileSync('supabase/preparees/20261111191000_depart_du_client.sql', 'utf8')
+  const DEPART = readFileSync('supabase/schema/20261203180500_depart_du_client.sql', 'utf8')
   const attendu = ouvertureEclateeAttendue(entrees())
   const ecrite = (l: (typeof BONNE)[number]) => ({ date: '2026-01-01', compte: l.compte, sens: l.sens as 'debit' | 'credit',
     montant: l.montant, libelle: l.libelle, ouverture_compte_bancaire_id: l.compte_bancaire_id })

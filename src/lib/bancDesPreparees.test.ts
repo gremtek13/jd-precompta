@@ -39,8 +39,9 @@ describe('le tableau du banc des migrations préparées', () => {
   it('nomme chaque fichier de supabase/preparees une fois, et rien d’autre', () => {
     // un plancher : un dossier illisible ne passe pas pour un tableau complet. Douze le 03/12/2026 : B1, B2, B4, B7 et LM6
     // rangées dans l'export (285 à 289, par l'outil) ; restent les onze de la chaîne et e7a. Onze le 04/12/2026 : B3b rangée
-    // dans l'export (290, collée) ; restent les dix de la chaîne et e7a.
-    expect(fichiersPrepares.length).toBeGreaterThanOrEqual(11)
+    // dans l'export (290, collée) ; restent les dix de la chaîne et e7a. Dix le même jour : INAL5 rangée (291, collée) ;
+    // restent les neuf de la chaîne et e7a.
+    expect(fichiersPrepares.length).toBeGreaterThanOrEqual(10)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)
     expect(new Set(tableau.preparees.map((p) => p.no)).size).toBe(tableau.preparees.length)
