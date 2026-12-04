@@ -1,7 +1,8 @@
 // Les gestes secondaires d'une ligne de facture émise vivent sous son menu « … » (src/components/MenuDeLigne.tsx) : le bouton
 // d'ouverture porte aria-haspopup="menu", le panneau est posé en `fixed` HORS de la ligne, ses entrées sont des `menuitem`.
 // Cette aide est commune au banc : un geste passé sous le menu s'obtient par `gesteDeLigne(ligne, nom)`, dont `click()` ouvre
-// d'abord le « … » de la ligne, puis clique l'entrée. Aperçu et Transmettre restent des boutons de la ligne.
+// d'abord le « … » de la ligne, puis clique l'entrée. Aperçu et Transmettre restent des boutons de la ligne — sauf « Transmettre »
+// refusé à un particulier ou à un client hors de France, une entrée refusée du menu (04/12/2026), qu'aucune visite ne clique.
 export const GESTES_SOUS_LE_MENU = ['Avoir', 'Avoir interne', 'Encaissements', 'Envoyer par e-mail', 'Relancer']
 
 // Ouvre le « … » d'une ligne. Le menu se ferme à tout défilement : on amène d'abord le bouton à l'écran et on laisse passer

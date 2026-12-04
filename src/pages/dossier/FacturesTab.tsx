@@ -421,10 +421,17 @@ export default function FacturesTab(props: Props) {
   }
 
   // Les gestes secondaires d'une ligne, rangés sous « … » : les MÊMES conditions, titres et refus que lorsqu'ils étaient des
-  // boutons de la ligne ; un geste refusé reste là, désactivé, sa raison en titre. Aperçu et Transmettre restent sur la ligne.
+  // boutons de la ligne ; un geste refusé reste là, désactivé, sa raison écrite sous son libellé. Aperçu et Transmettre restent
+  // sur la ligne — sauf « Transmettre » refusé à un particulier ou à un client hors de France, qui passe ici en tête : sur la
+  // ligne, désactivé, sa raison n'était qu'en infobulle, qu'un iPhone n'affiche pas et qu'un bouton `disabled` ne laisse pas
+  // atteindre au clavier (relecture du 04/12/2026) ; le menu l'écrit et la lie par `aria-describedby`.
   function entreesDuMenu(f: FactureEmise): EntreeDeMenuDeLigne[] {
     const acompte = acompteDe(f.id)
     const entrees: EntreeDeMenuDeLigne[] = []
+    const horsPlateforme = gestesOfferts && f.statut === 'validee' ? refusDuDestinataire(f) : null
+    if (horsPlateforme != null) {
+      entrees.push({ cle: 'transmettre', libelle: 'Transmettre', onClick: () => setTransmissionDe(f.id), disabled: true, title: horsPlateforme })
+    }
     if (gestesOfferts && f.statut === 'validee' && f.type === 'facture') {
       // Refusée ou rejetée sur sa plateforme, elle s'annule par un avoir INTERNE : le geste le dit, et
       // l'avoir ne se transmettra pas (la fenêtre de transmission et la base le refusent).
@@ -856,17 +863,12 @@ export default function FacturesTab(props: Props) {
                               {f.statut === 'validee' && (
                                 <button className="btn btn-outline btn-sm" onClick={() => setApercu(f)}>Aperçu</button>
                               )}
-                              {/* Un particulier, un client hors de France : « Transmettre » refusé avant le clic, désactivé, la
-                                  raison de `refusEmission` en titre (démonstration rejouée, 04/12/2026). */}
-                              {gestesOfferts && f.statut === 'validee' && (() => {
-                                const horsPlateforme = refusDuDestinataire(f)
-                                return (
-                                  <button
-                                    className="btn btn-outline btn-sm" onClick={() => setTransmissionDe(f.id)}
-                                    disabled={horsPlateforme != null} title={horsPlateforme ?? undefined}
-                                  >Transmettre</button>
-                                )
-                              })()}
+                              {/* Un particulier, un client hors de France : « Transmettre » refusé avant le clic (la raison de
+                                  `refusEmission`, démonstration rejouée, 04/12/2026) ne s'offre pas ici, il passe au menu « … »
+                                  comme entrée refusée, sa raison écrite (`entreesDuMenu`). */}
+                              {gestesOfferts && f.statut === 'validee' && refusDuDestinataire(f) == null && (
+                                <button className="btn btn-outline btn-sm" onClick={() => setTransmissionDe(f.id)}>Transmettre</button>
+                              )}
                               <MenuDeLigne
                                 libelle={`Autres gestes de la facture ${f.numero ?? ''}`.trim()}
                                 entrees={entreesDuMenu(f)}

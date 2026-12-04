@@ -74,8 +74,10 @@ export default function MenuDeLigne({ libelle, entrees }: { libelle: string; ent
     const clicDehors = (e: MouseEvent) => {
       if (racine.current && !racine.current.contains(e.target as Node)) setOuvert(false)
     }
+    // `stopImmediatePropagation` : un autre écouteur d'Échap posé lui aussi sur `document` (une fenêtre, un panneau) le
+    // recevrait malgré `stopPropagation`, qui n'arrête que la remontée : Échap fermerait le menu ET ce qui le porte.
     const echap = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') { e.stopPropagation(); setOuvert(false); bouton.current?.focus() }
+      if (e.key === 'Escape') { e.stopImmediatePropagation(); setOuvert(false); bouton.current?.focus() }
     }
     // Le recalage d'iOS à la fermeture du clavier fait défiler la page sans rien déplacer : il ne ferme rien. Seul un
     // défilement (ou un changement de taille) qui déplace le bouton laisse le panneau `fixed` loin de sa ligne, et le ferme.
