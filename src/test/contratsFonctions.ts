@@ -6798,6 +6798,9 @@ function demandeOuverte(m: Monde, valeurs: Record<string, unknown> = {}) {
   const acces = lignes(m, 'memberships').find((a) => a.user_id === PERSONNES.client.id && a.dossier_id === D)
   if (!acces) throw new Error('le monde de référence a perdu l’accès du client au dossier')
   acces.email = ADRESSE_DE_L_ACCES
+  // La case « Dossier » (B6a) : vraie, comme sur chaque accès d'aujourd'hui une fois la colonne posée (B6-Q8) ; send-email ne
+  // la lit que sous `CASE_DOSSIER_EN_BASE` (B6C-Q3), et ces scénarios se jouent dans les deux états.
+  acces.droit_dossier = true
 }
 
 // La signature (B3B-Q3) : le nom du cabinet du dossier dans le monde de référence, et celle d'hier quand il ne se lit pas.
@@ -6843,6 +6846,37 @@ const relanceDeDemandeRefusee = (nom: string, statut: number, preparer: (m: Mond
     ],
   },
 })
+
+// LA CASE « DOSSIER » DE L'ACCÈS RELANCÉ (B6C-Q3 (A)) : sous `CASE_DOSSIER_EN_BASE` levée (la source du jour où B6a sera en
+// base, `caseDossierLevee`), la relance ne part que vers un accès qui porte la case ; décochée, 400 ; absente de la ligne
+// (illisible), 500 ; rien d'envoyé ni d'inscrit. La constante baissée — la source servie — ne la lit pas : la même relance part.
+export const REFUS_SANS_LA_CASE_DOSSIER_A_LA_RELANCE =
+  'Cet accès ne porte pas la case « Dossier » : il ne lit pas « Mes demandes », la relance n\'est pas partie.'
+const caseDeLAcces = (m: Monde, valeur: unknown) => {
+  const acces = lignes(m, 'memberships').find((a) => a.user_id === PERSONNES.client.id && a.dossier_id === D)
+  if (!acces) throw new Error('le monde de référence a perdu l’accès du client au dossier')
+  if (valeur === undefined) delete acces.droit_dossier
+  else acces.droit_dossier = valeur
+}
+/** Le scénario d'un accès sans « Dossier », que la constante levée refuse et la baissée laisse partir. */
+export const SCENARIO_RELANCE_VERS_UN_ACCES_SANS_DOSSIER: Scenario = relanceDeDemandeRefusee(
+  'relance de demande — un accès sans la case « Dossier » : 400, rien d’envoyé ni d’inscrit', 400,
+  (m) => { demandeOuverte(m); caseDeLAcces(m, false) }, RELANCE_DEMANDE, REFUS_SANS_LA_CASE_DOSSIER_A_LA_RELANCE)
+export const SCENARIOS_DE_LA_CASE_DOSSIER_A_LA_RELANCE: readonly Scenario[] = [
+  {
+    nom: 'relance de demande — un accès « Dossier » : 200, partie et inscrite',
+    preparer: (m) => demandeOuverte(m),
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: RELANCE_DEMANDE }),
+    attendu: { statut: 200, depenses: ENVOI_RELANCE_DEMANDE_INSCRITE, verifier: relanceDeDemandeInscrite },
+  },
+  SCENARIO_RELANCE_VERS_UN_ACCES_SANS_DOSSIER,
+  relanceDeDemandeRefusee('relance de demande — la case « Dossier » absente de la ligne : 500, rien d’envoyé', 500,
+    (m) => { demandeOuverte(m); caseDeLAcces(m, undefined) }, RELANCE_DEMANDE,
+    'La case « Dossier » de cet accès ne se lit pas : la relance n\'est pas partie.'),
+  relanceDeDemandeRefusee('relance de demande — la case « Dossier » nulle : 500, rien d’envoyé', 500,
+    (m) => { demandeOuverte(m); caseDeLAcces(m, null) }, RELANCE_DEMANDE,
+    'La case « Dossier » de cet accès ne se lit pas : la relance n\'est pas partie.'),
+]
 
 export const SCENARIOS_RELANCES_DE_DEMANDES: readonly Scenario[] = [
   ...matriceDesDroits({ relance_demande: QUI_PEUT_QUOI_ATTENDU['send-email'].relance_demande }, {

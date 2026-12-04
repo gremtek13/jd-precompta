@@ -81,16 +81,36 @@ export function refusDuGesteAvantLeClic(geste: GesteDesDeuxFacteurs, niveau: Niv
 export const CASES_QUI_RECOMMANDENT: readonly string[] = ['ventes', 'banque', 'achats', 'documents']
 
 /**
- * SEC-Q1 et SEC-Q2 : le chef, l'équipe et le super-administrateur, toujours ; un accès client qui porte « Ventes »,
- * « Banque », « Achats » ou « Documents ». Une recommandation : rien n'est posé sans le geste du cabinet (SEC-Q3).
+ * Les mêmes, les lectures du client resserrées (B6B-Q2 (A), 04/12/2026 : « au lever de B6c ») : « Dossier » s'y ajoute, puisque
+ * c'est alors elle seule qui ouvre les pièces des autres, leurs fichiers et leur texte lu. Avant B6c, tout accès les lit, case
+ * ou non : la recommander ne distinguerait rien. `lecturesResserrees` est `LECTURES_DU_CLIENT_RESSERREES` (lib/caseDossier.ts),
+ * passé par l'appelant au rendu, jamais lu au chargement de ce module.
  */
-export function exigenceRecommandee(c: Pick<CompteDeuxFacteurs, 'genre'>, cases: Readonly<Record<string, boolean>> | null): boolean {
-  if (c.genre !== 'client') return true
-  return cases !== null && CASES_QUI_RECOMMANDENT.some((k) => cases[k] === true)
+export function casesQuiRecommandent(lecturesResserrees: boolean): readonly string[] {
+  return lecturesResserrees ? [...CASES_QUI_RECOMMANDENT, 'dossier'] : CASES_QUI_RECOMMANDENT
 }
 
-/** Les cases d'un accès client, telles que l'onglet Accès les lit (`droit_<case>`). */
-const CASES_DES_ACCES = ['ventes', 'banque', 'caisse', 'comptes', 'achats', 'frais', 'documents'] as const
+/** La phrase de la liste des comptes : les cases qui recommandent, dans les mots de l'onglet Accès. */
+export function phraseDeLaRecommandation(lecturesResserrees: boolean): string {
+  return 'Un compte exigé donne le code de son application d’authentification à chaque connexion ; recommandée pour le cabinet, '
+    + 'l’équipe et tout accès client qui porte '
+    + (lecturesResserrees ? '« Ventes », « Banque », « Achats », « Documents » ou « Dossier ».' : '« Ventes », « Banque », « Achats » ou « Documents ».')
+}
+
+/**
+ * SEC-Q1 et SEC-Q2 : le chef, l'équipe et le super-administrateur, toujours ; un accès client qui porte « Ventes »,
+ * « Banque », « Achats » ou « Documents », et « Dossier » une fois les lectures resserrées (B6B-Q2 (A)). Une recommandation :
+ * rien n'est posé sans le geste du cabinet (SEC-Q3).
+ */
+export function exigenceRecommandee(
+  c: Pick<CompteDeuxFacteurs, 'genre'>, cases: Readonly<Record<string, boolean>> | null, lecturesResserrees: boolean,
+): boolean {
+  if (c.genre !== 'client') return true
+  return cases !== null && casesQuiRecommandent(lecturesResserrees).some((k) => cases[k] === true)
+}
+
+/** Les cases d'un accès client, telles que l'onglet Accès les lit (`droit_<case>`) ; « Dossier » depuis B6b (absente : faux). */
+const CASES_DES_ACCES = ['ventes', 'banque', 'caisse', 'comptes', 'achats', 'frais', 'documents', 'dossier'] as const
 type CaseDUnAcces = (typeof CASES_DES_ACCES)[number]
 export type AccesAuxCases = { user_id: string } & { [K in CaseDUnAcces as `droit_${K}`]?: boolean | null }
 

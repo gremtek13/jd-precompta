@@ -12,8 +12,9 @@ import {
 import {
   accesProposables, accesProposeDOffice, attenduDit, CHOISIS_L_ACCES, confirmationDeLaCloture,
   confirmationDeLaRelanceParEmail, demandesDites, fichierDeLaReponseDit, issueDeLaRelanceParEmail, motifDit,
-  relancesDitesAuCabinet, type DemandeDuCabinet,
+  phrasesDesAccesNonProposes, relancesDitesAuCabinet, type DemandeDuCabinet,
 } from '../../lib/documentsEtDemandesVue'
+import { CASE_DOSSIER_PREVUE } from '../../lib/caseDossier'
 import {
   lireLesAccesARelancer, lireLesDemandesDuCabinet, type AccesARelancerLus, type DemandesDuCabinetLues,
 } from '../../lib/documentsEtDemandesLecture'
@@ -34,7 +35,8 @@ import ConfirmationArticle from './ConfirmationArticle'
 // seul, vers l'adresse d'UN accès choisi à chaque relance (B3B-Q1), proposé d'office s'il est seul, parmi les accès lus EN
 // ENTIER : une lecture partielle ou refusée n'offre aucun bouton, et le dit ; un accès sans adresse lisible ne se propose
 // pas, et se compte. La confirmation nomme l'adresse et ce qui part — l'objet et l'échéance, jamais le détail (B3B-Q2) —, et
-// la signature du cabinet (B3B-Q3). L'adresse n'est jamais dans la requête : la fonction la relit sur l'accès.
+// la signature du cabinet (B3B-Q3). L'adresse n'est jamais dans la requête : la fonction la relit sur l'accès. La case
+// « Dossier » lue (`CASE_DOSSIER_PREVUE`), un accès qui ne la porte pas ne se propose pas, et se compte (B6C-Q3 (A)).
 
 const BADGE: Readonly<Record<EtatDUneDemande, string>> = {
   ouverte: 'badge-ok', repondue: 'badge-neutral', en_retard: 'badge-warning', close: 'badge-neutral',
@@ -89,7 +91,7 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
       : refusDeLaDemande(saisie, aujourdhui)
   const dites = entiere ? demandesDites(lue.demandes.lignes, lue.reponses.lignes, lue.relances.lignes, aujourdhui) : []
   const accesDuDossier = relanceParEmailOfferte && accesLus !== null && accesLus.dossierId === dossierId ? accesLus : null
-  const proposables = accesDuDossier !== null && accesDuDossier.acces.complete ? accesProposables(accesDuDossier.acces.lignes) : null
+  const proposables = accesDuDossier !== null && accesDuDossier.acces.complete ? accesProposables(accesDuDossier.acces.lignes, CASE_DOSSIER_PREVUE) : null
   const nomDuDepot = (genre: 'piece' | 'document', id: string | null) => {
     if (id === null || lue === null) return null
     const lus = genre === 'piece' ? lue.pieces : lue.documentsDivers
@@ -211,14 +213,7 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
             <BandeauLecturePartielle quoi="Les accès du dossier" accord="lus" motif={accesDuDossier.acces.motif}
               consequence="Aucune relance par e-mail ne s’offre : rechargez la page." />
           )}
-          {proposables !== null && (proposables.proposables.length === 0
-            ? <p className="muted">Aucun accès de ce dossier ne porte d’adresse électronique lisible : la relance par e-mail ne s’offre pas.</p>
-            : proposables.sansAdresse > 0 && (
-              <p className="muted">
-                {proposables.sansAdresse === 1 ? 'Un accès' : `${proposables.sansAdresse} accès`} sans adresse électronique
-                lisible ne {proposables.sansAdresse === 1 ? 'se propose' : 'se proposent'} pas à la relance par e-mail.
-              </p>
-            ))}
+          {proposables !== null && phrasesDesAccesNonProposes(proposables).map((phrase) => <p key={phrase} className="muted">{phrase}</p>)}
           {lue.reponses.complete && (
             <>
               <BandeauLecturePartielle quoi="Les pièces jointes aux réponses" accord="lues" motif={lue.pieces.motif}

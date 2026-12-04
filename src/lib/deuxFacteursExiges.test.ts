@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CODE_AVANT_D_AFFAIBLIR, DEUX_FACTEURS_EXIGES_EXPORTE, casesDesAcces, compteLu, confirmationDuGeste, exigenceRecommandee,
+  CODE_AVANT_D_AFFAIBLIR, DEUX_FACTEURS_EXIGES_EXPORTE, casesDesAcces, casesQuiRecommandent, phraseDeLaRecommandation, compteLu, confirmationDuGeste, exigenceRecommandee,
   gestesDuCompte, monExigenceLue, porteDeLExigence, refusDuGesteAvantLeClic, type CompteDeuxFacteurs,
 } from './deuxFacteursExiges'
 import { definitionsSql, fichiersDuSchema, fichiersPrepares } from '../test/schema'
@@ -45,12 +45,24 @@ describe('la double authentification exigée — la règle (C7, second temps)', 
   })
 
   it('SEC-Q1 et SEC-Q2 : le cabinet toujours ; un client pour « Ventes », « Banque », « Achats » ou « Documents », pas « Caisse » seule', () => {
-    expect(exigenceRecommandee({ genre: 'chef' }, null)).toBe(true)
-    expect(exigenceRecommandee({ genre: 'membre' }, null)).toBe(true)
-    expect(exigenceRecommandee({ genre: 'client' }, { caisse: true })).toBe(false)
-    expect(exigenceRecommandee({ genre: 'client' }, { ventes: true })).toBe(true)
-    expect(exigenceRecommandee({ genre: 'client' }, { documents: true, caisse: false })).toBe(true)
-    expect(exigenceRecommandee({ genre: 'client' }, null)).toBe(false)
+    for (const resserrees of [false, true]) {
+      expect(exigenceRecommandee({ genre: 'chef' }, null, resserrees)).toBe(true)
+      expect(exigenceRecommandee({ genre: 'membre' }, null, resserrees)).toBe(true)
+      expect(exigenceRecommandee({ genre: 'client' }, { caisse: true }, resserrees)).toBe(false)
+      expect(exigenceRecommandee({ genre: 'client' }, { ventes: true }, resserrees)).toBe(true)
+      expect(exigenceRecommandee({ genre: 'client' }, { documents: true, caisse: false }, resserrees)).toBe(true)
+      expect(exigenceRecommandee({ genre: 'client' }, null, resserrees)).toBe(false)
+    }
+  })
+
+  it('B6B-Q2 (A) : « Dossier » recommande l’exigence au lever de B6c seulement, et la phrase le dit', () => {
+    expect(exigenceRecommandee({ genre: 'client' }, { dossier: true }, false)).toBe(false)
+    expect(exigenceRecommandee({ genre: 'client' }, { dossier: true }, true)).toBe(true)
+    expect(exigenceRecommandee({ genre: 'client' }, { dossier: false, caisse: true }, true)).toBe(false)
+    expect(casesQuiRecommandent(false)).toEqual(['ventes', 'banque', 'achats', 'documents'])
+    expect(casesQuiRecommandent(true)).toEqual(['ventes', 'banque', 'achats', 'documents', 'dossier'])
+    expect(phraseDeLaRecommandation(false)).toMatch(/« Achats » ou « Documents »\.$/)
+    expect(phraseDeLaRecommandation(true)).toMatch(/« Documents » ou « Dossier »\.$/)
   })
 
   it('chaque confirmation nomme le compte et dit ce qui change pour lui', () => {
@@ -68,10 +80,14 @@ describe('la double authentification exigée — la règle (C7, second temps)', 
       { user_id: 'u1', droit_banque: true, droit_ventes: false },
       { user_id: 'u2', droit_caisse: true },
       { user_id: 'u1', droit_documents: true, droit_banque: null },
+      { user_id: 'u3', droit_dossier: true },
     ])
-    expect(cases.u1).toEqual({ ventes: false, banque: true, caisse: false, comptes: false, achats: false, frais: false, documents: true })
-    expect(exigenceRecommandee({ genre: 'client' }, cases.u1)).toBe(true)
-    expect(exigenceRecommandee({ genre: 'client' }, cases.u2)).toBe(false)
+    expect(cases.u1).toEqual({ ventes: false, banque: true, caisse: false, comptes: false, achats: false, frais: false, documents: true, dossier: false })
+    expect(exigenceRecommandee({ genre: 'client' }, cases.u1, false)).toBe(true)
+    expect(exigenceRecommandee({ genre: 'client' }, cases.u2, false)).toBe(false)
+    expect(cases.u3.dossier).toBe(true)
+    expect(exigenceRecommandee({ genre: 'client' }, cases.u3, false)).toBe(false)
+    expect(exigenceRecommandee({ genre: 'client' }, cases.u3, true)).toBe(true)
     expect(casesDesAcces([])).toEqual({})
   })
 

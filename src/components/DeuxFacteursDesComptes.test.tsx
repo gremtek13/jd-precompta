@@ -5,13 +5,18 @@ import '../test/ecrans'
 // L'écran du cabinet de la double authentification exigée (C7, second temps) : le drapeau baissé, rien ne se rend ni ne se
 // lit (l'état d'avant) ; levé, la liste lue en entier, un geste confirmé qui nomme le compte, sous un verrou, relu après.
 
-const etat = vi.hoisted(() => ({ exporte: false, aal: 'aal2' as string | null }))
+const etat = vi.hoisted(() => ({ exporte: false, aal: 'aal2' as string | null, resserrees: false }))
 const appels = vi.hoisted(() => ({ lireLesComptes: vi.fn(), agirSurLeCompte: vi.fn() }))
 vi.mock('../lib/deuxFacteursExiges', async (original) => {
   const m = await original<typeof import('../lib/deuxFacteursExiges')>()
   return { ...m, get DEUX_FACTEURS_EXIGES_EXPORTE() { return etat.exporte } }
 })
 vi.mock('../lib/deuxFacteursExigesAppels', () => appels)
+// Les lectures du client resserrées (B6c) : les deux états joués par un accesseur, pour « Dossier » qui recommande (B6B-Q2 (A)).
+vi.mock('../lib/caseDossier', async (original) => {
+  const m = await original<typeof import('../lib/caseDossier')>()
+  return { ...m, get LECTURES_DU_CLIENT_RESSERREES() { return etat.resserrees } }
+})
 // La session du chef : un jeton dont la charge porte le niveau (SEC2-Q2), lu comme la porte de l'application le lit.
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({
@@ -31,7 +36,7 @@ beforeEach(() => {
   appels.lireLesComptes.mockReset()
   appels.agirSurLeCompte.mockReset()
 })
-afterEach(() => { etat.exporte = false; etat.aal = 'aal2' })
+afterEach(() => { etat.exporte = false; etat.aal = 'aal2'; etat.resserrees = false })
 
 describe('DeuxFacteursDesComptes', () => {
   it('drapeau baissé : il ne rend rien et ne lit rien (l’état d’avant)', () => {
@@ -53,6 +58,18 @@ describe('DeuxFacteursDesComptes', () => {
     expect(screen.getByRole('button', { name: 'Exiger' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Retirer le second facteur (appareil perdu)' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Ne plus exiger' })).toBeNull()
+  })
+
+  // B6B-Q2 (A) : « Dossier » recommande l'exigence au lever de B6c, et la phrase le nomme alors ; avant, ni l'une ni l'autre.
+  it.each([[false, null], [true, ' (recommandée)']] as const)('lectures resserrées %s : un accès « Dossier » seul, recommandé ou non', async (resserrees, attendu) => {
+    etat.exporte = true
+    etat.resserrees = resserrees
+    appels.lireLesComptes.mockResolvedValue({ ok: true, valeur: [{ ...LIGNE, userId: 'u-client', email: 'client@essai.invalid', genre: 'client' }] })
+    render(<DeuxFacteursDesComptes perimetre={{ genre: 'acces', dossierId: 'd1' }}
+      cases={{ 'u-client': { ventes: false, banque: false, caisse: false, comptes: false, achats: false, frais: false, documents: false, dossier: true } }} />)
+    await screen.findByText('client@essai.invalid')
+    expect(screen.queryByText('(recommandée)') === null ? null : ' (recommandée)').toBe(attendu)
+    expect(screen.getByTestId('deux-facteurs-des-comptes').textContent?.includes('« Documents » ou « Dossier »')).toBe(resserrees)
   })
 
   it('illisible : il le dit et n’offre aucun geste', async () => {

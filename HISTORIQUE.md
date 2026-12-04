@@ -59428,3 +59428,12 @@ confronte l'ordre des refus au corps de 295.
 cases, radios et curseurs en `accent-color: var(--color-primary)`, cabinet compris. **DEMO9-Q2 (A)** : Clôture, « Rattraper la purge » devient
 « Effacer les textes lus devenus inutiles » (titre et confirmation récrits), l'étiquette d'un exercice validé dit « exercice validé ». **DEMO9-Q3
 (A)** : les 29 phrases d'écran qui disaient « la base refuse(ra/rait) » disent « l'application » ; commentaires et noms de tests inchangés.
+
+### 04/12/2026 — B6C-Q3, B6B-Q2 ET B6B-Q1 : CE QUI MANQUAIT AVANT B6C (DERRIÈRE LEURS DRAPEAUX, SANS MIGRATION)
+
+(Agent architecte, ligne 51.5 ; les trois réponses (A) du cabinet du 04/12/2026 ; rien d'appliqué ni de déployé.)
+**B6C-Q3** : `send-email` relit la case « Dossier » avec l'adresse de l'accès relancé, sous sa constante `CASE_DOSSIER_EN_BASE` (baissée : la colonne n'existe qu'avec B6a) ; décochée, 400 (« il ne lit pas « Mes demandes » »), absente ou nulle, 500 — rien d'envoyé ni d'inscrit. Refusée dès la colonne en base, et non au seul lever de B6c : un seul redéploiement, entre B6a et B6c. L'écran ne propose plus un tel accès et le compte (`accesProposables(…, CASE_DOSSIER_PREVUE)`, `phrasesDesAccesNonProposes`), la lecture des accès ne demandant `droit_dossier` que sous le drapeau.
+Éprouvé en HTTP (`caseDossierRelanceHttp.test.ts`) : la constante levée en mémoire (`caseDossierLevee`), quatre scénarios et les quarante de la relance rejoués, deux défauts plantés qui tombent ; l'ordre gardé — `LECTURES_DU_CLIENT_RESSERREES` levé exige la constante levée, la constante levée exige `CASE_DOSSIER_PREVUE`. L'accès de référence des scénarios porte `droit_dossier` vrai (B6-Q8) ; une ancre de `relancesDeDemandesHttp.test.ts` raccourcie (la lecture de l'accès a changé de forme).
+**B6B-Q2** : « Dossier » recommande la double authentification les lectures resserrées seulement (`casesQuiRecommandent`, `exigenceRecommandee` à trois paramètres, `phraseDeLaRecommandation`) ; `casesDesAcces` lit aussi `droit_dossier`.
+**B6B-Q1** : déjà écrit (« Un salarié » grisé sous sa raison tant que `LECTURES_DU_CLIENT_RESSERREES` est baissé) ; l'état levé est maintenant éprouvé : il s'offre, et son accès naît sans la case, la création seule partant.
+Restent, dans l'ordre : B6a collée et `CASE_DOSSIER_PREVUE` levé ; `CASE_DOSSIER_EN_BASE` levée et `send-email` redéployée ; B6c par l'outil ; `LECTURES_DU_CLIENT_RESSERREES` levé avec la phrase de l'onglet Accès.

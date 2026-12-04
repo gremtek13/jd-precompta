@@ -10,12 +10,18 @@ const faux = vi.hoisted(() => ({
   droits: { data: { documents: true } as unknown, error: null as unknown },
   refusees: new Set<string>(),
   lues: [] as string[],
+  colonnes: [] as string[],
+  caseDossier: false,
+}))
+vi.mock('./caseDossier', async (original) => ({
+  ...await original<typeof import('./caseDossier')>(),
+  get CASE_DOSSIER_PREVUE() { return faux.caseDossier },
 }))
 
 vi.mock('./supabase', () => {
   const requete = (table: string) => {
     const r = {
-      select: () => r, eq: () => r, in: () => r, order: () => r,
+      select: (colonnes: string) => { faux.colonnes.push(colonnes); return r }, eq: () => r, in: () => r, order: () => r,
       range: () => {
         faux.lues.push(table)
         if (faux.refusees.has(table)) return Promise.resolve({ data: null, error: { message: 'refus' }, count: null })
@@ -78,5 +84,15 @@ describe('les accès que la relance par e-mail peut viser (B3b)', () => {
     const refusee = await lireLesAccesARelancer('d1')
     expect(refusee.acces.complete).toBe(false)
     expect(refusee.acces.lignes).toEqual([])
+  })
+
+  it('la case « Dossier » ne se lit qu’une fois sa colonne en base (B6C-Q3 (A))', async () => {
+    faux.tables.memberships = [{ id: 'm1', dossier_id: 'd1', user_id: 'u1', email: 'client@exemple.invalid', droit_dossier: false }]
+    faux.colonnes = []
+    await lireLesAccesARelancer('d1')
+    faux.caseDossier = true
+    await lireLesAccesARelancer('d1')
+    faux.caseDossier = false
+    expect(faux.colonnes).toEqual(['id, dossier_id, user_id, email', 'id, dossier_id, user_id, email, droit_dossier'])
   })
 })

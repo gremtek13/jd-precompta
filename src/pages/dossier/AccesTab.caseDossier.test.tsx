@@ -12,6 +12,8 @@ import { QUESTION_DU_PROFIL, REFUS_SANS_LA_CASE_DOSSIER, REFUS_SANS_PROFIL } fro
 vi.mock('../../lib/caseDossier', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/caseDossier')>(),
   CASE_DOSSIER_PREVUE: true,
+  // Les lectures du client resserrées (B6c) : baissées, sauf dans le test qui offre « Un salarié » (B6B-Q1 (A)).
+  get LECTURES_DU_CLIENT_RESSERREES() { return faux.resserrees },
 }))
 vi.mock('../../lib/situationsPubliees', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/situationsPubliees')>(),
@@ -42,6 +44,7 @@ const faux = vi.hoisted(() => ({
   liberer: [] as (() => void)[],
   // Un refus de `changer_droits_acces`, rendu sans attente (l'échec de la case du dirigeant).
   refus: null as string | null,
+  resserrees: false,
 }))
 
 // La trace des droits (étape P1-trace) a sa lecture et son écran testés à part (traceDesDroitsLecture.test.ts, AccesTab.trace.test.tsx) :
@@ -100,7 +103,7 @@ vi.mock('../../lib/supabase', async () => {
   }
 })
 
-afterEach(() => { faux.lignes = []; faux.colonnes = []; faux.appels = []; faux.liberer = []; faux.refus = null })
+afterEach(() => { faux.lignes = []; faux.colonnes = []; faux.appels = []; faux.liberer = []; faux.refus = null; faux.resserrees = false })
 
 const accesNeuf = (id: string, email: string): LigneAcces => ({
   id, dossier_id: 'd1', user_id: `u-${id}`, email, created_at: '2026-10-01T08:00:00Z',
@@ -155,6 +158,26 @@ describe('AccesTab — la case « Dossier » (B6b)', () => {
     await soumettre()
     expect(screen.getByText(REFUS_SANS_PROFIL)).toBeTruthy()
     expect(faux.appels).toEqual([])
+  })
+
+  // B6B-Q1 (A) : « Un salarié » grisé avec sa raison jusqu'à B6c ; les lectures resserrées, il s'offre, sans raison, et l'accès
+  // naît sans « Dossier » : la création seule part, aucune case n'est cochée ensuite.
+  it('les lectures resserrées : « Un salarié » s’offre, et son accès naît sans la case « Dossier »', async () => {
+    faux.resserrees = true
+    ouvrir()
+    await screen.findByText(QUESTION_DU_PROFIL)
+    const salarie = screen.getByRole('radio', { name: /Un salarié/ }) as HTMLInputElement
+    expect(salarie.disabled).toBe(false)
+    expect(screen.queryByText(/Pas encore pour un salarié/)).toBeNull()
+    fireEvent.click(salarie)
+    fireEvent.change(screen.getByLabelText('Email du client'), { target: { value: 'salarie@exemple.fr' } })
+    fireEvent.change(screen.getByLabelText('Mot de passe initial'), { target: { value: 'Abcdefgh1!' } })
+    await soumettre()
+    await waitFor(() => expect(faux.appels.map((a) => a.nom)).toEqual(['create-client-access']))
+    await waitFor(() => expect(laCase('Dossier', 'salarie@exemple.fr').checked).toBe(false))
+    expect(faux.appels.map((a) => a.nom)).toEqual(['create-client-access'])
+    // « Banque » se dit refusée sans « Dossier », comme pour tout accès qui ne la porte pas.
+    expect(laCase('Banque', 'salarie@exemple.fr').disabled).toBe(true)
   })
 
   it('le dirigeant : l’accès créé, relu, puis sa case « Dossier » cochée par la forme à neuf', async () => {
