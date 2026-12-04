@@ -382,12 +382,12 @@ describe('la situation, l’estimation, le plan de trésorerie, la revue', () =>
       piecesValidees: [], categories: CATEGORIES, immobilisations: [], cotisations: [], vehicules: [], lignes: [], ventilations: [],
       reglements: [], declarationsTva: [], ecritures: [],
     }
-    const avec = declarationPourLaRevue(2025, MODELE, false, lectures, ventesFactureesVides(DOSSIER), { etat: 'sans_bascule' }, [], caisse, [], ECRITURES_LIBRES_ABSENTES)
+    const avec = declarationPourLaRevue(2025, MODELE, false, lectures, ventesFactureesVides(DOSSIER), { etat: 'sans_bascule' }, [], caisse, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
     expect(avec?.totalRecettes).toBe(70)
     const sources = {
       dossier: lectures, reprise: [], reportes: [], exercicesValides: [], reperes: { annuels: [], postes: [] }, seuils: [], explications: [],
       ventesFacturees: ventesFactureesVides(DOSSIER), encaissees: [], ecrituresDesVentes: { etat: 'sans_bascule' as const }, paiementsParLaCaisse: [],
-      ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+      ecrituresLibres: ECRITURES_LIBRES_ABSENTES, vehiculesAuReel: VEHICULES_AU_REEL_ABSENTS,
     }
     expect(donneesDeLaRevueAnalytique(2025, 2026, MODELE, false, { ...sources, recettesDeCaisse: caisse }).declaration).toEqual(avec)
     expect(donneesDeLaRevueAnalytique(2025, 2026, MODELE, false, { ...sources, recettesDeCaisse: null }).declaration).toBeNull()

@@ -6,6 +6,7 @@ import VehiculesAuReel from './VehiculesAuReel'
 import { REFUS_DE_LA_GARDE_DES_VEHICULES_AU_REEL } from '../../lib/vehiculesAuReelEnBase'
 import type { LectureDesVehiculesAuReel } from '../../lib/vehiculesAuReelLecture'
 import type { VehiculeAuReelEnBase } from '../../lib/vehiculesAuReelVue'
+import { SORTIES_ABSENTES } from '../../lib/sortieDImmobilisation'
 
 // LE VÉHICULE AUX FRAIS RÉELS DANS LA CARTE VÉHICULES (conception 65, § 8, point 3) : drapeau baissé, rien ne s'affiche ni ne se lit ;
 // levé, « Chargement… » avant le retour, aucun geste sur une lecture ratée ni sur une année au barème ou figée, le refus dit avant le
@@ -62,7 +63,7 @@ const ligne: VehiculeAuReelEnBase = {
   loyer_non_deductible: null, location_debut: null, location_fin: null, modifiee_le: '2026-02-01T10:00:00+00:00',
 }
 const lus = (lignes: VehiculeAuReelEnBase[] = []): LectureDesVehiculesAuReel =>
-  ({ dossierId: 'd1', etat: 'lus', lignes, biens: [bien], sorties: new Map() })
+  ({ dossierId: 'd1', etat: 'lus', lignes, biens: [bien], sorties: new Map(), sortiesDuRegistre: SORTIES_ABSENTES })
 const monter = (prevus = true, auBareme: boolean | null = false) =>
   render(<VehiculesAuReel dossierId="d1" prevus={prevus} auBareme={auBareme} />)
 const champ = (nom: string) => screen.getByLabelText(nom, { exact: false }) as HTMLInputElement

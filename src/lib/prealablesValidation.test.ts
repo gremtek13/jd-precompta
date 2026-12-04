@@ -9,7 +9,7 @@ import {
   CARTES_DE_CLOTURE, messageDesEcrituresLibresHorsDeLa2035, motsDeLaBase, NOM_DU_MOYEN_SANS_MOUVEMENT, phraseDuFecSansChampsBnc, POINTS_DE_LA_CHECKLIST_ECARTES,
   prealablesDeValidation, prochainExerciceAValider, REFUS_VENTES_FACTUREES_DE_LA_VALIDATION, type DonneesDeValidation,
 } from './prealablesValidation'
-import { calculerDeclaration2035 } from './declaration2035'
+import { calculerDeclaration2035, type Declaration2035 } from './declaration2035'
 import { incoherencesDesCases, valeursDesCases } from './cases2035'
 import { concordance2035 } from './concordance2035'
 import { ecritureDuPaiementPersonnel } from './cotisationPersonnelle'
@@ -1282,6 +1282,23 @@ describe('prealablesDeValidation — la 2035 que la validation figerait', () => 
     const d = donnees({ piecesValidees: [piece('p1', { montant_ttc: -120 })], lignes: [ligne('l1', { piece_id: 'p1', montant: 120 })] })
     expect(prealable(d, 'cases-negatives')?.bloquant).toBe(true)
     expect(ids(donnees())).not.toContain('cases-negatives')
+  })
+
+  // LES VÉHICULES AUX FRAIS RÉELS (conception 65, § 8) : un véhicule refusé ou à saisir tait la réintégration entière de CC ; la
+  // validation le retient, par la réintégration que le moteur pose sur la 2035. Les véhicules absents (le drapeau baissé) : rien.
+  it('retient un véhicule aux frais réels refusé ou à saisir, nommé ; absents, rien', () => {
+    expect(ids(donnees())).not.toContain('vehicules-au-reel-a-reprendre')
+    const d = donnees()
+    const avec = (r: NonNullable<Declaration2035['reintegrationsDesVehicules']>) => ({ ...d, declaration: { ...d.declaration!, reintegrationsDesVehicules: r } })
+    const p = prealable(avec({
+      annee: 2025, vehicules: [], centimes: 0, refus: [{ vehiculeId: 'v1', libelle: 'Berline', refus: 'Hors des tableaux.' }],
+      aSaisir: [{ vehiculeId: 'l1', libelle: 'LLD', quoi: 'loyer_non_deductible' }],
+    }), 'vehicules-au-reel-a-reprendre')
+    expect(p).toMatchObject({ bloquant: true, nb: 2, cible: 'informations' })
+    expect(p?.detail).toContain('Berline (2025) : Hors des tableaux.')
+    expect(p?.detail).toContain('LLD (2025) : la part annuelle non déductible du loyer')
+    // Calculés, sans refus ni part à saisir : la validation passe.
+    expect(ids(avec({ annee: 2025, vehicules: [], centimes: 12_00, refus: [], aSaisir: [] }))).not.toContain('vehicules-au-reel-a-reprendre')
   })
 
   it('refuse des frais de véhicule au réel à côté du barème kilométrique', () => {

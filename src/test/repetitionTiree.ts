@@ -1,3 +1,4 @@
+import { VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS } from '../lib/vehiculesAuReelDesMoteurs'
 // LA RÉPÉTITION TIRÉE D'UNE ANNÉE (MVP-D6, troisième passe) — l'année 2025 FICTIVE d'un praticien de santé BNC en trésorerie,
 // exonéré de TVA, dossier basculé « ventes par les factures », TIRÉE d'une graine fixe (`tirage`) au lieu d'être écrite à la
 // main : les montants et les dates changent avec la graine, la forme de l'année non. Le test (src/lib/repetitionDUneAnnee3.test.ts)
@@ -619,7 +620,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
     facturesSources: ventes.sources, info: null, infoInconnue: null, anneesCloturees: [], ouverture: ouvertureBanque(a.aNouveaux, new Set([PLAN.banque])), ouvertureIncomplete: null,
     aNouveaux: a.aNouveaux, soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: lectureDesSources, caisse: caisseLue,
     entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
-    assuranceMaladie: { lu: luAm, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+    assuranceMaladie: { lu: luAm, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
   }, {
     assujettiTva: ASSUJETTI, periodiciteTva: 'mensuelle', statutTva: 'exonere', modele: MODELE, frontiere: null, anneesValidees: [],
     aujourdHui: FIN, anneeCourante: ANNEE, moisEcoules: 12, premierJourDuMois: `${ANNEE}-12-01`, premiereAnneeTenue: null, offreAssuranceMaladie: offre,

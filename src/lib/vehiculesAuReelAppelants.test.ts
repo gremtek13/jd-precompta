@@ -12,9 +12,9 @@ import { VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
 // tant qu'il en reste une : le calcul levé, une 2035 déduirait l'amortissement d'une berline au-delà du plafond.
 const RACINE = join(__dirname, '..')
 
-// Les deux appels de Clôture (la 2035 de chaque exercice, et celle d'une contre-passation à venir) et celui de la revue
-// analytique : la lecture des véhicules est à écrire avec l'écran, le jour du collage de la préparée 28.
-const EXCEPTIONS: Record<string, number> = { 'lib/revueAnalytiqueEcran.ts': 1, 'pages/dossier/useClotureDuDossier.ts': 2 }
+// Aucune depuis le 04/12/2026 : Clôture (ses deux appels) passe la lecture des véhicules (`vehiculesAuReelPourLesMoteurs`), la revue
+// analytique celle de la Vue d'ensemble (`vehiculesAuReelDeLaRevue`), reçue en paramètre obligatoire de `declarationPourLaRevue`.
+const EXCEPTIONS: Record<string, number> = {}
 
 function sources(dossier: string): string[] {
   return readdirSync(dossier).flatMap((nom) => {
@@ -53,7 +53,8 @@ describe('les véhicules aux frais réels passés par chaque appelant de la 2035
     // Le plancher : sans lui, « zéro faute » serait « aveugle ».
     expect(tous.length).toBeGreaterThanOrEqual(3)
     expect(tous.filter((a) => a.fichier === 'pages/dossier/useClotureDuDossier.ts').map((a) => a.dernier))
-      .toEqual(['VEHICULES_AU_REEL_ABSENTS', 'VEHICULES_AU_REEL_ABSENTS'])
+      .toEqual(['vehiculesAuReel', 'vehiculesAuReel'])
+    expect(tous.filter((a) => a.fichier === 'lib/revueAnalytiqueEcran.ts').map((a) => a.dernier)).toEqual(['vehiculesAuReel'])
   })
 
   it('aucun appel ne passe les véhicules absents en dur, hors des exceptions comptées', () => {
@@ -62,7 +63,8 @@ describe('les véhicules aux frais réels passés par chaque appelant de la 2035
     expect(Object.fromEntries(enDur)).toEqual(EXCEPTIONS)
   })
 
-  it('le drapeau ne se lève pas tant qu’une exception demeure', () => {
+  it('le drapeau ne se lève pas tant qu’une exception demeure (aucune depuis le 04/12/2026)', () => {
+    expect(EXCEPTIONS).toEqual({})
     expect(VEHICULES_AU_REEL_PREVUS && Object.keys(EXCEPTIONS).length > 0).toBe(false)
   })
 })

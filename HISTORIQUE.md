@@ -58896,6 +58896,22 @@ trois appels qui passent l'absence en dur et retient le drapeau ; les scanners d
 VEH2035-Q1 à Q3 au cabinet.
 
 
+## 04/12/2026 — VEHCLO : LES VÉHICULES AUX FRAIS RÉELS PASSÉS À CLÔTURE ET À LA REVUE, LE PRÉALABLE, LA PHRASE SOUS CC (DERRIÈRE SON DRAPEAU)
+
+(Agent architecte ; sans migration, `VEHICULES_AU_REEL_PREVUS` baissé.) Conception 65, § 8, point 2. `lib/vehiculesAuReelDesMoteurs.ts`, pur :
+le drapeau baissé, l'absence (la même constante) AVANT le retour de la lecture et quoi qu'elle rende — le patron des écritures libres, la
+2035 d'hier au même instant ; levé, les lignes lues en entier pour CE dossier, sinon nul, et le motif (`MOTIF_DES_VEHICULES_AU_REEL`, celui
+des parts personnelles). Clôture lit les véhicules avec les sorties et retient la 2035, la contre-passation et la validation sur leur motif ;
+la revue les reçoit de la lecture de la Vue d'ensemble (`vehiculesAuReel` de `DonneesDeLaChecklist`, onzième paramètre obligatoire de
+`declarationPourLaRevue`), illisibles dits parmi ses lectures. Le scanner n'a plus d'exception. `vehicules-au-reel-a-reprendre` : un
+préalable BLOQUANT tiré de `reintegrationsDesVehicules` que le moteur pose (aucun sans véhicules lus), et un point en erreur de la Vue
+d'ensemble par le même calcul (`reintegrationsDesVehiculesPourLa2035`, les sorties gardées par la lecture, `sortiesDuRegistre`), cycle
+Immobilisations, sans exercice porté (il mène à Informations, que l'exercice de l'en-tête ne filtre pas : `exerciceDesPoints.test.ts`).
+Sous la 2035 de l'exercice (la carte des saisies n'étant pas offerte ; sous CC quand elle le sera) : le montant ajouté et
+son détail, « ne pas le ressaisir » (VEH2035-Q3 (A), dont `valeursDesCases` dépend). VEHCLO-Q1 : une location à usage mixte reste « à
+saisir » sans champ où la saisir. Le banc de charge (empreinte `checklist`) suit le point de plus, compté zéro.
+
+
 ## 04/12/2026 — LE BRANCHEMENT DES ÉCRITURES DE LA SORTIE D'UNE IMMOBILISATION (SORTIE3, DERRIÈRE SON DRAPEAU)
 
 Tout derrière `ECRITURES_DES_SORTIES_PREVUES` baissé, sans migration. Le drapeau et les trois rôles passent dans `lib/rolesDeLaSortie.ts`

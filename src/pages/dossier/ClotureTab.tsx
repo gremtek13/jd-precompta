@@ -60,6 +60,7 @@ import { useModulesOuverts } from '../../context/ModulesOuverts'
 import SaisiesDuCabinet2035Card from './SaisiesDuCabinet2035Card'
 import DeductionsDuMedecin from './DeductionsDuMedecin'
 import { DEDUCTIONS_DU_MEDECIN_PREVUES } from '../../lib/deductionsDuMedecinEnBase'
+import VehiculesDeLaCaseCC from './VehiculesDeLaCaseCC'
 import AffectationDuResultatCard from './AffectationDuResultatCard'
 import { AFFECTATION_EXPORTEE } from '../../lib/affectationDuResultat'
 import {
@@ -1414,11 +1415,16 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                   onCloturer={() => handleCloturer(annee)}
                 />
               )}
-              {SAISIES_2035_EXPORTEES && (
+              {SAISIES_2035_EXPORTEES ? (
                 <SaisiesDuCabinet2035Card
                   key={`${annee}:${JSON.stringify(saisiesDeLExercice(lectureDesSaisies, annee))}`}
                   dossierId={dossierId} annee={annee} lecture={lectureDesSaisies}
-                  fige={exerciceQuiFige(annee, anneesValidees) !== null} onRelire={relireLesSaisies} />
+                  fige={exerciceQuiFige(annee, anneesValidees) !== null} onRelire={relireLesSaisies}
+                  vehiculesDeCC={validation.valide ? undefined : f.declaration.reintegrationsDesVehicules} />
+              ) : !validation.valide && (
+                // La carte des saisies pas offerte : ce que les véhicules aux frais réels ajoutent à CC se dit sous la 2035 de
+                // l'exercice (VEH2035-Q3 (A)) ; rien le drapeau `VEHICULES_AU_REEL_PREVUS` baissé. Un exercice validé : l'instantané.
+                <VehiculesDeLaCaseCC reintegrations={f.declaration.reintegrationsDesVehicules} enCarte />
               )}
               {/* Les déductions du médecin conventionné (conception 67), sous leur drapeau : baissé, la section ne lit ni ne rend rien. */}
               <DeductionsDuMedecin dossierId={dossierId} annee={annee} prevues={DEDUCTIONS_DU_MEDECIN_PREVUES} />

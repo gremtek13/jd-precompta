@@ -5,6 +5,9 @@ import { detailDesNotesRapprochees, horsDesNotesDeLExploitant, LIBELLE_NOTES_RAP
 import {
   detailDesJustificatifsARanger, justificatifsARanger, LIBELLE_JUSTIFICATIFS_A_RANGER, type NotesDeFraisDesControles,
 } from './notesDeFraisEnComptabilite'
+import {
+  detailDesVehiculesAReprendre, MESSAGE_DES_VEHICULES_A_REPRENDRE, vehiculesAReprendreDuDossier, type VehiculesAuReelDesControles,
+} from './vehiculesAuReelDesMoteurs'
 import { comptesSurPlusieursPostes, detailDesComptesSurPlusieursPostes, LIBELLE_COMPTES_SUR_PLUSIEURS_POSTES } from './unCompteUnPoste'
 import type { ModeleComptable } from './engagement'
 import { categoriesSansCompte, categoriesSansPoste, detailPiecesSansDate, immobilisationsSansJustificatif, moisEnDoubleSurAbonnement, montantsDesMouvementsIgnores, mouvementsIgnoresHorsFec, mouvementsRapprochesSansObjet, piecesADateImpossible, piecesDeviseNonConvertie, piecesPayeesEnPartie, piecesSansTva, piecesTvaImpossible, piecesValideesSansCategorie } from './controles'
@@ -276,6 +279,11 @@ export interface DonneesDeLaChecklist {
   // `comptes-sur-plusieurs-postes` : absentes (le drapeau baissé), lues en entier, ou NULLES — une lecture qui n'est pas entière,
   // et le point se tait. Sans valeur par défaut.
   ecrituresLibres: EcrituresLibresDesExports | null
+  // LES VÉHICULES AUX FRAIS RÉELS (conception 65, § 8 ; lib/vehiculesAuReelDesMoteurs.ts), pour le point
+  // `vehicules-au-reel-a-reprendre` et la 2035 de la revue analytique : absents (le drapeau `VEHICULES_AU_REEL_PREVUS` baissé —
+  // aucun point de plus à l'écran), lus en entier avec les sorties que la 2035 lit, ou illisibles — le point le dit, en attention,
+  // et la revue ne calcule pas. Sans valeur par défaut.
+  vehiculesAuReel: VehiculesAuReelDesControles
 }
 
 /** Ce que l'écran sait du dossier et du moment, lu au rendu. */
@@ -566,6 +574,9 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     ecritures, categories, pieces: toutesPieces, mouvements: lignes, ventilations,
     operationsDeCaisse: caisseLue === null ? [] : caisseLue.operations, ecrituresLibres: d.ecrituresLibres, plan: modele.plan,
   }).filter((c) => !anneesValidees.includes(c.annee))
+  // Les véhicules aux frais réels que la 2035 d'un exercice non validé ne sait pas calculer, ou dont une part reste à saisir :
+  // par le calcul même de la 2035, sur le registre et le cadre 7 lus ici ; nuls sur des véhicules illisibles.
+  const vehiculesARevoir = vehiculesAReprendreDuDossier(d.vehiculesAuReel, immobilisations, vehicules, anneesValidees)
   const sansTva = piecesSansTva(validesQuiComptent, assujettiTva)
   const sansCategorie = piecesValideesSansCategorie(piecesValidees, pieceIdsImmobilisees, facturesSources)
   // Une pièce datée après son dépôt n'est pas « en attente » : elle est dans un autre exercice, donc
@@ -1101,6 +1112,16 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       id: 'comptes-sur-plusieurs-postes', label: LIBELLE_COMPTES_SUR_PLUSIEURS_POSTES, action: 'Revoir le poste de ces catégories',
       nb: comptesMultiPostes.length, cible: 'cloture', severite: 'attention', detail: detailDesComptesSurPlusieursPostes(comptesMultiPostes),
     },
+    // Un véhicule refusé ou à saisir tait la réintégration entière de CC (VEH2035-Q2) : le même calcul que le préalable
+    // `vehicules-au-reel-a-reprendre` de la validation. Illisibles, les véhicules se disent ici, sans compte.
+    d.vehiculesAuReel.etat === 'illisibles'
+      ? { id: 'vehicules-au-reel-a-reprendre', label: d.vehiculesAuReel.motif, action: 'Voir les véhicules', nb: 1, sansNombre: true, cible: 'informations', severite: 'attention' }
+      : {
+        id: 'vehicules-au-reel-a-reprendre', label: MESSAGE_DES_VEHICULES_A_REPRENDRE, action: 'Reprendre ces véhicules',
+        // Aucun exercice : l'onglet Informations ne se filtre pas par celui de l'en-tête (exerciceDesPoints.test.ts) ; l'année de
+        // chaque véhicule est dans le détail.
+        nb: vehiculesARevoir?.length ?? 0, cible: 'informations', severite: 'erreur', detail: detailDesVehiculesAReprendre(vehiculesARevoir ?? []),
+      },
     { id: 'sans-tva', label: 'pièce[s] validée[s] sans TVA renseignée', action: 'Compléter la TVA', nb: sansTva.length, cible: 'ecritures', severite: 'attention' },
     {
       id: 'sans-contrepartie',

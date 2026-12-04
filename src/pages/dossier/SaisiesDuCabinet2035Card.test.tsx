@@ -24,20 +24,20 @@ describe('la carte des saisies du cabinet', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('un champ par case du formulaire de l’exercice, chacun sous sa phrase de la notice ; DE et DB à partir de 2025', () => {
-    const { unmount } = render(<SaisiesDuCabinet2035Card dossierId="d1" annee={2025} lecture={LUES} fige={false} onRelire={async () => {}} />)
+    const { unmount } = render(<SaisiesDuCabinet2035Card dossierId="d1" annee={2025} lecture={LUES} fige={false} onRelire={async () => {}} vehiculesDeCC={undefined} />)
     expect(screen.getByLabelText(/^CC — Divers à réintégrer/)).toHaveProperty('value', '1200,00')
     expect(screen.getByLabelText(/^DE — Sommes à réintégrer/)).toBeTruthy()
     expect(screen.getByLabelText(/^DH — dont déductions/)).toBeTruthy()
     expect(screen.getByText(/La quote-part personnelle des dépenses déduites/)).toBeTruthy()
     unmount()
-    render(<SaisiesDuCabinet2035Card dossierId="d1" annee={2024} lecture={LUES} fige={false} onRelire={async () => {}} />)
+    render(<SaisiesDuCabinet2035Card dossierId="d1" annee={2024} lecture={LUES} fige={false} onRelire={async () => {}} vehiculesDeCC={undefined} />)
     expect(screen.queryByLabelText(/^DE — /)).toBeNull()
   })
 
   it('enregistre les seules cases changées, contre leur valeur lue, une fois sous deux clics, après une confirmation qui les nomme', async () => {
     rpc.mockResolvedValue({ data: 1, error: null })
     const relue = vi.fn(async () => {})
-    render(<SaisiesDuCabinet2035Card dossierId="d1" annee={2025} lecture={LUES} fige={false} onRelire={relue} />)
+    render(<SaisiesDuCabinet2035Card vehiculesDeCC={undefined} dossierId="d1" annee={2025} lecture={LUES} fige={false} onRelire={relue} />)
     fireEvent.change(screen.getByLabelText(/^DE — /), { target: { value: '300' } })
     const bouton = screen.getByRole('button', { name: 'Enregistrer les saisies' })
     await act(async () => {
@@ -56,7 +56,7 @@ describe('la carte des saisies du cabinet', () => {
   it('dit le refus de la base sous ses mots, et relit quand même', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'La case CC de l’exercice 2025 a changé depuis sa lecture : relis les saisies avant de les enregistrer.' } })
     const relue = vi.fn(async () => {})
-    render(<SaisiesDuCabinet2035Card dossierId="d1" annee={2025} lecture={LUES} fige={false} onRelire={relue} />)
+    render(<SaisiesDuCabinet2035Card vehiculesDeCC={undefined} dossierId="d1" annee={2025} lecture={LUES} fige={false} onRelire={relue} />)
     fireEvent.change(screen.getByLabelText(/^CC — /), { target: { value: '1300' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les saisies' })) })
     expect(await screen.findByText(/a changé depuis sa lecture/)).toBeTruthy()
@@ -64,7 +64,7 @@ describe('la carte des saisies du cabinet', () => {
   })
 
   it('un montant illisible, ou une note sur une case vidée, se disent avant le clic, et le bouton reste retenu', () => {
-    render(<SaisiesDuCabinet2035Card dossierId="d1" annee={2025} lecture={LUES} fige={false} onRelire={async () => {}} />)
+    render(<SaisiesDuCabinet2035Card dossierId="d1" annee={2025} lecture={LUES} fige={false} onRelire={async () => {}} vehiculesDeCC={undefined} />)
     fireEvent.change(screen.getByLabelText(/^CL — /), { target: { value: '12,345' } })
     expect(screen.getByText(/Le montant de CL ne se lit pas/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Enregistrer les saisies' })).toHaveProperty('disabled', true)
@@ -75,15 +75,15 @@ describe('la carte des saisies du cabinet', () => {
   })
 
   it('lecture incomplète, pas encore revenue, ou exercice figé : aucun geste', () => {
-    const { unmount } = render(<SaisiesDuCabinet2035Card dossierId="d1" annee={2025} fige={false} onRelire={async () => {}}
+    const { unmount } = render(<SaisiesDuCabinet2035Card vehiculesDeCC={undefined} dossierId="d1" annee={2025} fige={false} onRelire={async () => {}}
       lecture={{ dossierId: 'd1', etat: 'incompletes', motif: 'lecture partielle' }} />)
     expect(screen.getByText(/Lecture incomplète : lecture partielle/)).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
     unmount()
-    const { unmount: u2 } = render(<SaisiesDuCabinet2035Card dossierId="d1" annee={2025} fige={false} onRelire={async () => {}} lecture={null} />)
+    const { unmount: u2 } = render(<SaisiesDuCabinet2035Card vehiculesDeCC={undefined} dossierId="d1" annee={2025} fige={false} onRelire={async () => {}} lecture={null} />)
     expect(screen.queryByRole('button')).toBeNull()
     u2()
-    render(<SaisiesDuCabinet2035Card dossierId="d1" annee={2025} lecture={LUES} fige={true} onRelire={async () => {}} />)
+    render(<SaisiesDuCabinet2035Card vehiculesDeCC={undefined} dossierId="d1" annee={2025} lecture={LUES} fige={true} onRelire={async () => {}} />)
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.getByText(/est figé/)).toBeTruthy()

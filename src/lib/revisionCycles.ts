@@ -302,6 +302,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   // La sortie d'un bien dont l'écriture n'est pas à jour (conception 63, SORTIE4) : le registre, et ce qu'il écrit à sa sortie.
   'sorties-a-ecrire': 'immobilisations',
   'vehicule-amorti-sous-bareme': 'immobilisations',
+  // Un véhicule aux frais réels refusé ou à saisir (conception 65) : le plafond de l'art. 39, 4 de la dotation d'un bien du registre.
+  'vehicules-au-reel-a-reprendre': 'immobilisations',
   // La balance reprise confrontée au registre (IMMO-Q1).
   'amortissements-repris-en-ecart': 'immobilisations',
   'amortissements-repris-sous-un-autre-numero': 'immobilisations',

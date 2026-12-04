@@ -1,4 +1,5 @@
 import { refusDuDossierConserve, type ConservationDeLaValidation } from './departDuClient'
+import { detailDesVehiculesAReprendre, MESSAGE_DES_VEHICULES_A_REPRENDRE, vehiculesAReprendre } from './vehiculesAuReelDesMoteurs'
 import type { Saisie2035 } from './saisies2035'
 import { banquesDuDossier } from './banqueDuMouvement'
 import type { ModeleComptable } from './engagement'
@@ -1052,6 +1053,15 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     bloque({
       id: 'frais-vehicule-en-double', nb: doublonFraisVehicules(d.declaration)?.postes.length ?? 0, cible: 'cloture',
       message: "poste[s] de frais de véhicule au réel à côté du barème kilométrique : la même dépense compterait deux fois en case BJ. Retirer l'un ou l'autre avant la validation (carte « Frais de véhicule comptés deux fois » ci-dessus).",
+    })
+    // LES VÉHICULES AUX FRAIS RÉELS (conception 65, § 8) : un véhicule de l'exercice que le calcul refuse, ou dont une part reste à
+    // saisir, tait la réintégration ENTIÈRE de CC (`reintegrationDeCC`, VEH2035-Q2) — la 2035 validée déduirait la dotation d'une
+    // berline au-delà du plafond. Le même calcul que la 2035 (`reintegrationsDesVehicules`, posé par le moteur sur des véhicules
+    // lus) ; les véhicules absents (le drapeau `VEHICULES_AU_REEL_PREVUS` baissé) n'en portent aucun : rien, la liste d'hier.
+    const vehiculesARevoir = vehiculesAReprendre(d.declaration.reintegrationsDesVehicules)
+    bloque({
+      id: 'vehicules-au-reel-a-reprendre', nb: vehiculesARevoir.length, cible: 'informations',
+      message: MESSAGE_DES_VEHICULES_A_REPRENDRE, detail: detailDesVehiculesAReprendre(vehiculesARevoir),
     })
   }
 

@@ -64,7 +64,7 @@ describe('declarationPourLaRevue — la 2035 de Clôture, et nulle part ailleurs
       paiementsDesPieces(rapprochees, [], [], []), partsDuReleve(rapprochees, categories, [], false), [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'),
       { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
     )
-    const lue = declarationPourLaRevue(2025, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES)
+    const lue = declarationPourLaRevue(2025, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
     expect(lue).toEqual(attendu)
     // 120 € de loyer (exonéré : TTC) et 40 € de frais de banque : les 900 € non rapprochés n'y sont pas.
     expect(lue?.totalDepenses).toBe(160)
@@ -72,19 +72,19 @@ describe('declarationPourLaRevue — la 2035 de Clôture, et nulle part ailleurs
 
   it('compte le TTC pour un dossier exonéré et le hors taxes pour un assujetti (le paramètre est celui du dossier)', () => {
     const d = dossier({ piecesValidees: [piece({})] })
-    expect(declarationPourLaRevue(2025, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES)?.totalDepenses).toBe(120)
-    expect(declarationPourLaRevue(2025, TRESORERIE, true, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES)?.totalDepenses).toBe(100)
+    expect(declarationPourLaRevue(2025, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)?.totalDepenses).toBe(120)
+    expect(declarationPourLaRevue(2025, TRESORERIE, true, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)?.totalDepenses).toBe(100)
   })
 
   it('est nulle pour un dossier en engagement : la 2035 n’y est pas produite', () => {
-    expect(declarationPourLaRevue(2025, ENGAGEMENT, false, dossier({ piecesValidees: [piece({})] }), ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES)).toBeNull()
+    expect(declarationPourLaRevue(2025, ENGAGEMENT, false, dossier({ piecesValidees: [piece({})] }), ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)).toBeNull()
   })
 
   it('se lit sur l’exercice demandé, et rien d’un autre', () => {
     const d = dossier({ piecesValidees: [piece({ id: 'a', date_piece: '2024-12-31' }), piece({ id: 'b' })] })
-    expect(declarationPourLaRevue(2025, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES)?.totalDepenses).toBe(120)
-    expect(declarationPourLaRevue(2024, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES)?.totalDepenses).toBe(120)
-    expect(declarationPourLaRevue(2023, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES)?.totalDepenses).toBe(0)
+    expect(declarationPourLaRevue(2025, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)?.totalDepenses).toBe(120)
+    expect(declarationPourLaRevue(2024, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)?.totalDepenses).toBe(120)
+    expect(declarationPourLaRevue(2023, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)?.totalDepenses).toBe(0)
   })
 
   // LE VIREMENT MIXTE (étape VF5h) : l'exemplaire d'une facture d'avant la bascule, qu'un crédit classé par ses encaissements
@@ -97,7 +97,7 @@ describe('declarationPourLaRevue — la 2035 de Clôture, et nulle part ailleurs
     const virement = ligne({ id: 'mx', date: '2025-01-08', montant: 179.5, statut: 'rapprochee', encaissements_de_factures: true })
     const d = dossier({ piecesValidees: [exemplaire], categories: [...categories, recettes], lignes: [virement] })
     const recettesDe = (annee: number, encaissees: readonly PartEncaissee[]) =>
-      declarationPourLaRevue(annee, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, encaissees, CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES)?.totalRecettes
+      declarationPourLaRevue(annee, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, encaissees, CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)?.totalRecettes
     const parts = [{ ligne_bancaire_id: 'mx', piece_id: 'pv', montant: 60 }]
     expect([recettesDe(2025, parts), recettesDe(2024, parts)]).toEqual([60, 0])
     expect([recettesDe(2025, []), recettesDe(2024, [])]).toEqual([0, 60])
@@ -121,9 +121,10 @@ describe('declarationPourLaRevue — la 2035 de Clôture, et nulle part ailleurs
       // Et les écritures libres de l'expert-comptable (EL5), lues avec le reste.
       // Les sorties du registre (conception 63, SORTIE3) : Clôture les lit, la revue passe leur absence — l'exception que compte
       // sortiesDImmobilisationsAppelants.test.ts, qui retient la levée de `SORTIE_D_IMMOBILISATION_PREVUE` tant qu'elle demeure.
-      // Les véhicules aux frais réels (conception 65) : leur absence, des deux côtés, tant que `VEHICULES_AU_REEL_PREVUS` est baissé
-      // (vehiculesAuReelAppelants.test.ts).
-      'calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, sorties, VEHICULES_AU_REEL_ABSENTS)',
+      // Les véhicules aux frais réels (conception 65) : Clôture passe sa lecture, la revue celle de la Vue d'ensemble, par la même
+      // règle (lib/vehiculesAuReelDesMoteurs.ts ; vehiculesAuReelAppelants.test.ts).
+      'calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, sorties, vehiculesAuReel)',
+      'const vehiculesAuReel = vehiculesAuReelPourLesMoteurs(lectureVehiculesAuReel, dossierId)',
     ]) expect(source, expression).toContain(expression)
   })
 })
@@ -135,12 +136,14 @@ describe('donneesDeLaRevueAnalytique', () => {
     const sources = {
       dossier: dossier({ piecesValidees: [piece({ id: 'p1', date_piece: '2024-12-20' })] }), reprise: [], reportes: [], exercicesValides: [],
       reperes: { annuels: [], postes: [] }, seuils: [], explications: [], ventesFacturees: ventesFactureesVides('d1'), encaissees: [],
-      ecrituresDesVentes: { etat: 'sans_bascule' } as const, recettesDeCaisse: CAISSE_ABSENTE, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+      ecrituresDesVentes: { etat: 'sans_bascule' } as const, recettesDeCaisse: CAISSE_ABSENTE, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, vehiculesAuReel: VEHICULES_AU_REEL_ABSENTS,
     }
     const especes = [{ operation_caisse_id: 'oc-1', piece_id: 'p1', date: '2025-01-05', montant: -120 }]
     expect(donneesDeLaRevueAnalytique(2025, 2026, TRESORERIE, false, { ...sources, paiementsParLaCaisse: [] }).declaration?.totalDepenses).toBe(0)
     expect(donneesDeLaRevueAnalytique(2025, 2026, TRESORERIE, false, { ...sources, paiementsParLaCaisse: especes }).declaration?.totalDepenses).toBe(120)
     expect(donneesDeLaRevueAnalytique(2025, 2026, TRESORERIE, false, { ...sources, paiementsParLaCaisse: null }).declaration).toBeNull()
+    // Les véhicules aux frais réels illisibles (conception 65) : aucune 2035 non plus, plutôt qu'une dotation au-delà du plafond déduite.
+    expect(donneesDeLaRevueAnalytique(2025, 2026, TRESORERIE, false, { ...sources, paiementsParLaCaisse: [], vehiculesAuReel: null }).declaration).toBeNull()
   })
 
   it('donne au module le dossier en entier, la 2035 du jour et les parts du relevé rapproché', () => {
@@ -152,7 +155,7 @@ describe('donneesDeLaRevueAnalytique', () => {
       dossier: dossier({ lignes, piecesValidees: [piece({})] }), reprise: [], reportes: [], exercicesValides: [],
       reperes: { annuels: [], postes: [] }, seuils: [], explications: [], ventesFacturees: ventesFactureesVides('d1'), encaissees: [],
       ecrituresDesVentes: { etat: 'sans_bascule' }, recettesDeCaisse: CAISSE_ABSENTE, paiementsParLaCaisse: [],
-      ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+      ecrituresLibres: ECRITURES_LIBRES_ABSENTES, vehiculesAuReel: VEHICULES_AU_REEL_ABSENTS,
     })
     expect(d.annee).toBe(2025)
     expect(d.anneeCourante).toBe(2026)
@@ -171,11 +174,11 @@ describe('donneesDeLaRevueAnalytique', () => {
     const sources = {
       dossier: dossier({ piecesValidees: [piece({})] }), reprise: [], reportes: [], exercicesValides: [],
       reperes: { annuels: [], postes: [] }, seuils: [], explications: [], encaissees: [], ecrituresDesVentes: { etat: 'sans_bascule' } as const, recettesDeCaisse: CAISSE_ABSENTE, paiementsParLaCaisse: [],
-      ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+      ecrituresLibres: ECRITURES_LIBRES_ABSENTES, vehiculesAuReel: VEHICULES_AU_REEL_ABSENTS,
     }
     const avec = donneesDeLaRevueAnalytique(2025, 2026, TRESORERIE, false, { ...sources, ventesFacturees: ventes })
     expect(avec.declaration?.totalRecettes).toBe(1000)
-    expect(avec.declaration).toEqual(declarationPourLaRevue(2025, TRESORERIE, false, sources.dossier, ventes, { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES))
+    expect(avec.declaration).toEqual(declarationPourLaRevue(2025, TRESORERIE, false, sources.dossier, ventes, { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS))
     expect(donneesDeLaRevueAnalytique(2025, 2026, TRESORERIE, false, { ...sources, ventesFacturees: null }).declaration).toBeNull()
   })
 
@@ -191,11 +194,11 @@ describe('donneesDeLaRevueAnalytique', () => {
     const sources = {
       dossier: dossier({ categories: [...categories, fraisBancaires] }), reprise: [], reportes: [], exercicesValides: [],
       reperes: { annuels: [], postes: [] }, seuils: [], explications: [], ventesFacturees: ventes, encaissees: [], recettesDeCaisse: CAISSE_ABSENTE, paiementsParLaCaisse: [],
-      ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+      ecrituresLibres: ECRITURES_LIBRES_ABSENTES, vehiculesAuReel: VEHICULES_AU_REEL_ABSENTS,
     }
     const avec = donneesDeLaRevueAnalytique(2025, 2026, TRESORERIE, false, { ...sources, ecrituresDesVentes })
     expect(avec.declaration?.depenses).toEqual([{ poste: 'Frais financiers', nature: 'depense', montant: 2, nbPieces: 0, nbMouvements: 1, nbEncaissements: 0 }])
-    expect(avec.declaration).toEqual(declarationPourLaRevue(2025, TRESORERIE, false, sources.dossier, ventes, ecrituresDesVentes, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES))
+    expect(avec.declaration).toEqual(declarationPourLaRevue(2025, TRESORERIE, false, sources.dossier, ventes, ecrituresDesVentes, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS))
     expect(donneesDeLaRevueAnalytique(2025, 2026, TRESORERIE, false, { ...sources, ecrituresDesVentes: null }).declaration).toBeNull()
   })
 
@@ -203,7 +206,7 @@ describe('donneesDeLaRevueAnalytique', () => {
     const d = donneesDeLaRevueAnalytique(2025, 2026, ENGAGEMENT, false, {
       dossier: dossier(), reprise: [], reportes: [], exercicesValides: [], reperes: { annuels: [], postes: [] }, seuils: [], explications: [], ventesFacturees: ventesFactureesVides('d1'),
       encaissees: [], ecrituresDesVentes: { etat: 'sans_bascule' }, recettesDeCaisse: CAISSE_ABSENTE, paiementsParLaCaisse: [],
-      ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+      ecrituresLibres: ECRITURES_LIBRES_ABSENTES, vehiculesAuReel: VEHICULES_AU_REEL_ABSENTS,
     })
     expect(d.declaration).toBeNull()
   })

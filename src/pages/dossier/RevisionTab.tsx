@@ -27,6 +27,7 @@ import {
   type LigneDeLaRevue, type ReperesAnnuels,
 } from '../../lib/revueAnalytique'
 import { donneesDeLaRevueAnalytique, identifiantDeLaLigne, memeCleDeLigne } from '../../lib/revueAnalytiqueEcran'
+import { vehiculesAuReelDeLaRevue } from '../../lib/vehiculesAuReelDesMoteurs'
 import { lectureDuDossier, lireLesVentesFacturees, type LectureVentesFacturees } from '../../lib/ventesFactureesLecture'
 import type { LectureDeLaCaisse } from '../../lib/caisseLecture'
 import { paiementsParLaCaisseDuDossier } from '../../lib/paiementParLaCaisse'
@@ -909,6 +910,9 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     ...(etatDeLaCaisse.etat === 'en_attente'
       ? [{ quoi: 'La caisse du dossier', accord: 'lue' as const, motif: 'la lecture rendue est celle d’un autre dossier' }] : []),
     // Les écritures de l'expert-comptable illisibles (EL5) : depuis EL6, la révision entière s'arrête plus haut sur elles.
+    // Les véhicules aux frais réels illisibles (conception 65) : la revue n'a pas de 2035, et le dit ; le reste de la révision demeure.
+    ...(lecture.checklist.vehiculesAuReel.etat === 'illisibles'
+      ? [{ quoi: 'Les véhicules aux frais réels du dossier', accord: 'lus' as const, motif: lecture.checklist.vehiculesAuReel.motif }] : []),
   ]
   const donneesDeLaRevue = donneesDeLaRevueAnalytique(annee, anneeCourante, modele, assujettiTva, {
     dossier: lecture.checklist, reprise: lecture.reprise, reportes: lecture.reportes, exercicesValides: exercices,
@@ -920,6 +924,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     // Les paiements de pièces par la caisse (étape C9a), de la même lecture : aucun tant que la migration n'est pas en base.
     paiementsParLaCaisse: paiementsParLaCaisseDuDossier(lecture.caisse, dossierId),
     ecrituresLibres: libresDeLaRevision,
+    vehiculesAuReel: vehiculesAuReelDeLaRevue(lecture.checklist.vehiculesAuReel),
   })
   const lectureDeLaRevueIncomplete = motifsDeLaRevue.length > 0
     ? motifsDeLaRevue.map((m) => `${m.quoi} : ${m.motif}`).join(' ; ')

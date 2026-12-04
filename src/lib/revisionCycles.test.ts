@@ -345,6 +345,8 @@ describe('le rangement des contrôles existants', () => {
       'amortissements-repris-sous-un-autre-numero', 'vehicule', 'petit-outillage-au-dela-du-seuil',
       // SORTIE4 : la sortie d'un bien dont l'écriture n'est pas à jour.
       'sorties-a-ecrire',
+      // Conception 65 (04/12/2026) : un véhicule aux frais réels refusé ou à saisir.
+      'vehicules-au-reel-a-reprendre',
     ],
     emprunts: ['echeances-emprunt-perimees', 'echeances-emprunt-non-rapprochees'],
     social: [
