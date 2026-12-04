@@ -496,6 +496,13 @@ export interface ImpressionFigee {
   mentions: MentionImprimee[]
 }
 
+/** La mention légale dit-elle l'indemnité forfaitaire de 40 € (C. com., art. D441-5) ? Les mots « indemnité forfaitaire » et
+ *  le montant de 40 €, en chiffres, dans le même texte. */
+export function indemniteDejaDite(mentionsLegales: string | null | undefined): boolean {
+  if (typeof mentionsLegales !== 'string') return false
+  return /indemnit[ée]s?\s+forfaitaires?/i.test(mentionsLegales) && /(^|[^\d,.])40(?:[,.]00)?\s*(€|euros?\b)/i.test(mentionsLegales)
+}
+
 const SIREN_LISIBLE = (siren: string) => siren.replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3')
 
 /**
@@ -512,7 +519,12 @@ export function ceQueLaFactureImprime(f: FactureEmise): ImpressionFigee | null {
   // Les conditions de paiement, composées par la fonction que le CII emploie (A7c) : le papier et le fichier disent le même
   // texte, dans l'ordre du papier.
   const c = conditionsFigees(f)
-  const conditions = [c.moyen, c.escompte, c.penalites, c.indemnite].filter((x): x is string => x !== null)
+  // L'indemnité de 40 €, une fois sur le papier (DEMO10, 04/12/2026) : quand la mention légale figée la dit déjà — la phrase
+  // que le formulaire PROPOSE à une entreprise sans le texte des pénalités des paramètres (`PHRASE_DE_RETARD`, FACT-Q1), ou un
+  // texte écrit à la main —, la ligne des conditions la répétait juste au-dessus de la mention. Le CII garde ses conditions
+  // telles quelles (`conditionsFigees`) : seul le papier, qui imprime la mention à la suite, s'en passe.
+  const indemnite = indemniteDejaDite(f.mentions_legales) ? null : c.indemnite
+  const conditions = [c.moyen, c.escompte, c.penalites, indemnite].filter((x): x is string => x !== null)
   const mentions = mentionsImprimees(f)
   // Le numéro d'engagement (BT-13 ; C. com., art. L441-9, I : le bon de commande de l'acheteur) s'imprime pour tout acheteur
   // depuis A7a ; `mentionsImprimees` ne le dit que d'un organisme public, avec le code service, qui lui reste réservé. Pour

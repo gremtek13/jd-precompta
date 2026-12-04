@@ -107,7 +107,10 @@ en cours, l'export ACD et son archive, la piste d'audit et le PDF de la 2035 ; `
 les juge sans aucune fonction de l'application (article A47 A-1, Windows-1252, archive, 2035 et relevé du 31/12). Le FEC s'appelle
 `123456782FEC20251231.txt` : le dossier porte le SIRET fictif des jeux d'essai (`12345678200010`, valide à la clé de Luhn),
 posé à sa création, avant toute facture — il entre dans l'émetteur figé des factures et l'en-tête de l'instantané de la 2035
-(EXPDEMO-Q1 ; avant, `A_COMPLETERFEC20251231.txt`).
+(EXPDEMO-Q1 ; avant, `A_COMPLETERFEC20251231.txt`). Depuis le 04/12/2026 (DEMO10), son identité est entière, fictive, posée à
+sa création comme la carte « Identité du dossier » la pose : l'adresse « 12 rue des Exemples, 99999 Ville-Fictive », la forme d'un
+entrepreneur individuel (1000) et la dénomination « Camille Démonstration EI » — chaque facture validée les fige (avant, aucune
+n'imprimait l'adresse de l'émetteur), et la 2035-SD porte l'« Adresse du déclarant » ; `preuve.mts` le vérifie.
 
 ## Le fichier de sauvegarde (16/11/2026)
 

@@ -81,6 +81,11 @@ describe('EtatDas2Card', () => {
     expect(lignes[1].textContent).toContain('SIREN lu : 123456789')
     expect(lignes[1].textContent).toContain('vérifiez qu’il s’agit d’un seul bénéficiaire')
     expect(document.body.textContent).toContain('1 bénéficiaire à déclarer')
+    // DEMO10 : la somme des bénéficiaires à déclarer suit leur nombre ; le total de l'année (pour mémoire et sans bénéficiaire lu
+    // compris) se dit dans sa propre phrase, jamais collé au nombre.
+    const entete = screen.getByText('1 bénéficiaire à déclarer').parentElement!.textContent
+    expect(entete).toBe('1 bénéficiaire à déclarer, pour 2 700,00 €. Total versé en 2025 sous ces deux catégories, tous '
+      + 'bénéficiaires confondus (pour mémoire et sans bénéficiaire lu compris) : 5 000,00 €.')
     expect(document.body.textContent).toContain('Payées sans bénéficiaire lu — à compléter, comptées à part (1)')
     // Aucune paire signalée : aucune attention.
     expect(document.body.textContent).not.toContain('peut-être d’un même bénéficiaire')

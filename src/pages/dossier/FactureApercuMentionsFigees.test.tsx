@@ -9,6 +9,7 @@ import { empreinteDe, logoDe } from '../../test/logoFictif'
 import { SIRET_VENDEUR, TVA_VENDEUR } from '../../test/facturesCii'
 import { FACTURE_D_AVANT, INDEMNITE_DE_RECOUVREMENT } from '../../lib/mentionsFigeesVue'
 import { formatMoney } from '../../lib/format'
+import { PHRASE_DE_RETARD } from '../../lib/mentionsFacture'
 import { MENTIONS_DES_REGIMES } from '../../lib/factureInternationale'
 import type { DossierCii } from '../../lib/factureCii'
 
@@ -134,6 +135,16 @@ describe('l’aperçu d’une facture figée n’imprime que ses colonnes figée
       'Membre d’une association agréée.', 'Camille Essai EI — merci de votre confiance',
     ]) expect(p, attendu).toContain(attendu)
     expect(p).toContain('Camille Essai EI')
+  })
+
+  it('l’indemnité de 40 € s’imprime une fois quand la mention légale figée la dit déjà (DEMO10 : la facture M2026-0048)', async () => {
+    // Une entreprise, sans le texte des pénalités des paramètres : la mention proposée porte la phrase de retard, qui dit l'indemnité.
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ penalites: null, mentions_legales: `TVA non applicable, art. 261-4-1° du CGI.\n${PHRASE_DE_RETARD}` })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    await screen.findByText('Séance d’essai')
+    const p = papier()
+    expect(p).toContain(lisible(PHRASE_DE_RETARD))
+    expect(p).not.toContain(lisible(INDEMNITE_DE_RECOUVREMENT))
+    expect(p.match(/40 €/g)).toHaveLength(1)
   })
 
   it('à un particulier : ni escompte, ni pénalités, ni indemnité ; le RIB et le moyen préféré, si', async () => {

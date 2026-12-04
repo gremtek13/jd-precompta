@@ -293,6 +293,23 @@ export function phraseDuMillesime(m: MillesimeDas2): string {
     + `déclaration de résultats, retenu ici au ${jourCivil(m.dateLimite)}.`
 }
 
+/**
+ * L'EN-TÊTE DE L'ÉTAT CALCULÉ (DEMO10, 04/12/2026). Avant : « 1 bénéficiaire à déclarer — total versé sous ces catégories :
+ * 3 450,00 € », le total de TOUS les bénéficiaires (pour mémoire et sans bénéficiaire lu compris) collé au nombre de ceux à
+ * déclarer, qu'on lisait comme leur somme (3 000,00 € dans la démonstration). Désormais deux phrases : le nombre à déclarer et
+ * leur somme, puis le total de l'année, dit pour ce qu'il est. Les mots du nombre restent seuls en tête (en gras à l'écran).
+ */
+export function phrasesDuTotalDas2(etat: Extract<EtatDas2, { etat: 'calcule' }>): { nombre: string; suite: string } {
+  const n = etat.aDeclarer.length
+  const sommeADeclarer = etat.aDeclarer.reduce((s, b) => s + b.totalCentimes, 0)
+  const nombre = n === 0 ? 'Aucun bénéficiaire à déclarer' : n === 1 ? '1 bénéficiaire à déclarer' : `${n} bénéficiaires à déclarer`
+  const premiere = n === 0 ? '.' : `, pour ${formatMoney(sommeADeclarer / 100)}.`
+  // Tout le versé est à déclarer : le total redirait la même somme.
+  if (etat.pourMemoire.length === 0 && etat.sansBeneficiaire.length === 0) return { nombre, suite: premiere }
+  return { nombre, suite: `${premiere} Total versé en ${etat.annee} sous ces deux catégories, tous bénéficiaires confondus `
+    + `(pour mémoire et sans bénéficiaire lu compris) : ${formatMoney(etat.totalCentimes / 100)}.` }
+}
+
 export function phraseSansSeuil(annee: number): string {
   return `Aucun seuil n’est connu de l’application pour les versements de ${annee} : l’état ne classe rien. Le seuil se lit dans `
     + 'le BOFiP (BOI-BIC-DECLA-30-70-20, § 140) et s’ajoute à la table de lib/etatDas2.ts.'

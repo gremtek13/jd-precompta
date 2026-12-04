@@ -289,11 +289,21 @@ const gestesDesPieces = (pieces: readonly Piece[]): Geste[] => chunk(pieces, 50)
 // son en-tête (celui que la Clôture compose) — tout est figé à la validation du script, rien n'est changé après. Exonéré sans
 // numéro de TVA attribué (`numero_tva_attribue` faux), aucun numéro de TVA ne s'en déduit (`numero_tva_du_vendeur`).
 const SIRET_DU_DOSSIER = '12345678200010'
+// L'IDENTITÉ DE L'ÉMETTEUR (DEMO10, 04/12/2026) : FICTIVE, posée à la création du dossier comme le cabinet la pose dans la carte
+// « Identité du dossier » (lib/identiteLegaleVue.ts), AVANT toute facture. Jusque-là, aucune adresse : la facture M2026-0048 et
+// toutes les autres s'imprimaient sans l'adresse de l'émetteur (`emetteur_adresse` nul, que le formulaire reprend de
+// `dossiers.adresse`), et la 2035-SD sans « Adresse du déclarant » (ClotureTab, l'adresse d'aujourd'hui du dossier). Un
+// entrepreneur individuel (la forme 1000 de l'INSEE) facture sous une dénomination qui porte « EI » (C. com., art. R526-27 ; la
+// base le refuse sinon, `porte_la_mention_ei`) ; sans capital ni RCS (un praticien libéral n'est pas immatriculé au RCS). La
+// ville et le code postal sont inventés (99999 n'est le code d'aucune commune).
+const ADRESSE_DU_DOSSIER = '12 rue des Exemples\n99999 Ville-Fictive'
+const DENOMINATION_DU_DOSSIER = 'Camille Démonstration EI'
+const FORME_JURIDIQUE_EI = '1000'
 const gestesDesFactures = (factures: readonly FactureDemo[]): Geste[] => [...factures].sort((p, q) => p.facture.date_emission.localeCompare(q.facture.date_emission)).map((f) => ({
   tag: `facture du ${f.facture.date_emission}`,
   sql: `select enregistrer_facture('${DOSSIER}', null, ${js({
     type: 'facture', type_client: 'non_assujetti', tiers_nom: f.facture.tiers_nom, date_emission: f.facture.date_emission, date_echeance: f.facture.date_echeance ?? null,
-    mentions_legales: mention, emetteur_nom: NOM_DU_DOSSIER, emetteur_siret: SIRET_DU_DOSSIER, emetteur_adresse: null,
+    mentions_legales: mention, emetteur_nom: NOM_DU_DOSSIER, emetteur_siret: SIRET_DU_DOSSIER, emetteur_adresse: ADRESSE_DU_DOSSIER,
     montant_ht: f.facture.montant_ttc, montant_tva: 0, montant_ttc: f.facture.montant_ttc, contact_id: null, nature_operation: 'services',
   })}, ${js([{ designation: f.ligne.designation, quantite: f.ligne.quantite, prix_unitaire_ht: f.ligne.prix_unitaire_ht, taux_tva: 0 }])}, true)`,
 }))
@@ -368,7 +378,7 @@ function gestesDesVentes(anneesValidees: number[]): Geste[] {
 function importDeLAssuranceMaladie(paiements: readonly PaiementAssuranceMaladie[]): Geste {
   const imp = { version: 1, rejets: null, paiements: paiements.map((p) => ({ date_journee_comptable: p.date_journee_comptable, regime: p.regime, caisse: p.caisse,
     organisme_complementaire: p.organisme_complementaire, part: p.part, montant_centimes: p.montant_centimes, regularisations_centimes: p.regularisations_centimes, nombre_de_factures: p.nombre_de_factures })) }
-  return { tag: `l'import des paiements de l'assurance maladie (${paiements.length})`, sql: `select importer_paiements_assurance_maladie('${DOSSIER}', ${js(imp)})` }
+  return { tag: `l’import des paiements de l’assurance maladie (${paiements.length})`, sql: `select importer_paiements_assurance_maladie('${DOSSIER}', ${js(imp)})` }
 }
 const cleAm = (p: Pick<PaiementAssuranceMaladie, 'date_journee_comptable' | 'regime' | 'caisse' | 'part' | 'montant_centimes'>) => `${p.date_journee_comptable}|${p.regime}|${p.caisse}|${p.part}|${p.montant_centimes}`
 function gestesDesAssociations(associations: readonly { paiement: PaiementAssuranceMaladie; ligne: string }[]): Geste[] {
@@ -387,6 +397,7 @@ const ENTETE_2035 = { nom: NOM_DU_DOSSIER, activite: LIBELLE_NAF, siret: SIRET_D
 // ── 1. Le dossier ─────────────────────────────────────────────────────────────────────────────────────────────────────
 jouer('1. le dossier, son modèle, son statut de TVA, la bascule, son compte, sa balance reprise', [
   { tag: 'dossier', sql: `insert into dossiers (id, nom, siret, code_naf, libelle_naf) values ('${DOSSIER}', ${lit(NOM_DU_DOSSIER)}, '${SIRET_DU_DOSSIER}', '86.90E', ${lit(LIBELLE_NAF)})`, attendu: 1 },
+  { tag: 'identité du dossier', sql: `update dossiers set adresse = ${lit(ADRESSE_DU_DOSSIER)}, forme_juridique = '${FORME_JURIDIQUE_EI}', denomination_imprimee = ${lit(DENOMINATION_DU_DOSSIER)}, capital = null, rcs_ville = null where id = '${DOSSIER}'`, attendu: 1 },
   { tag: 'modèle', sql: `update dossiers set compte_notes_de_frais = '${MODELE.compteNotesDeFrais}' where id = '${DOSSIER}'`, attendu: 1 },
   { tag: 'statut de TVA', sql: `update dossiers set statut_tva = 'exonere', article_exoneration = 'cgi_261_4_1' where id = '${DOSSIER}'`, attendu: 1 },
   { tag: 'bascule', sql: `update dossiers set ventes_par_les_factures = true where id = '${DOSSIER}'`, attendu: 1 },
@@ -591,7 +602,7 @@ const DEBUT_D_ACTIVITE = '2019-03-01'
     devis(a),
     { tag: 'réponse au devis', sql: `select decider_devis('${DOSSIER}', ${devisDu(a.date)}, 'acceptee', '${a.reponse}', false)` },
     { tag: 'facture tirée du devis', sql: `select facturer_devis('${DOSSIER}', ${devisDu(a.date)})` },
-    { tag: 'facture tirée, validée', sql: `select enregistrer_facture('${DOSSIER}', ${facture}, ${js({ type: 'facture', ...client, ...montants(a.ligne), date_emission: a.facture.date, date_echeance: a.facture.echeance, mentions_legales: mentions, emetteur_nom: NOM_DU_DOSSIER, emetteur_siret: SIRET_DU_DOSSIER, emetteur_adresse: null })} || jsonb_build_object('contact_id', ${contact}), ${js([a.ligne])}, true)` },
+    { tag: 'facture tirée, validée', sql: `select enregistrer_facture('${DOSSIER}', ${facture}, ${js({ type: 'facture', ...client, ...montants(a.ligne), date_emission: a.facture.date, date_echeance: a.facture.echeance, mentions_legales: mentions, emetteur_nom: NOM_DU_DOSSIER, emetteur_siret: SIRET_DU_DOSSIER, emetteur_adresse: ADRESSE_DU_DOSSIER })} || jsonb_build_object('contact_id', ${contact}), ${js([a.ligne])}, true)` },
     devis(DEVIS_DE_2026.enAttente),
   ])
 }
