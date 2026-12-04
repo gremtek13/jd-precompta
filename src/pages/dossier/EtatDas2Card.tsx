@@ -91,9 +91,9 @@ function EtatCalcule({ etat, tri, trierPar, choisirTri }: {
                   <tr>
                     <EnTeteTriable colonne="statut" etat={tri} onTrier={trierPar}>Statut</EnTeteTriable>
                     <EnTeteTriable colonne="beneficiaire" etat={tri} onTrier={trierPar}>Bénéficiaire</EnTeteTriable>
-                    <EnTeteTriable colonne="retrocessions" etat={tri} onTrier={trierPar}>Rétrocessions</EnTeteTriable>
-                    <EnTeteTriable colonne="honoraires" etat={tri} onTrier={trierPar}>Honoraires</EnTeteTriable>
-                    <EnTeteTriable colonne="total" etat={tri} onTrier={trierPar}>Total TTC versé</EnTeteTriable>
+                    <EnTeteTriable colonne="retrocessions" etat={tri} onTrier={trierPar} className="colonne-montant">Rétrocessions</EnTeteTriable>
+                    <EnTeteTriable colonne="honoraires" etat={tri} onTrier={trierPar} className="colonne-montant">Honoraires</EnTeteTriable>
+                    <EnTeteTriable colonne="total" etat={tri} onTrier={trierPar} className="colonne-montant">Total TTC versé</EnTeteTriable>
                     <th>À saisir sur l’état</th>
                   </tr>
                 </thead>
@@ -131,7 +131,7 @@ function EtatCalcule({ etat, tri, trierPar, choisirTri }: {
       <ListeAPart titre="Une part que rien ne paie : pas une somme versée, non comptée" pieces={etat.sansPaiementConnu} />
       <ListeAPart titre="Payées sans montant TTC : rien n’en est compté" pieces={etat.sansMontant} />
       {!rien && (
-        <div className="field-row">
+        <div className="field-row" style={{ marginTop: 12 }}>
           <button type="button" className="btn btn-outline"
             onClick={() => telechargerTexte(`etat-das2-${etat.annee}.csv`, etatDas2EnCsv(etat))}>
             Exporter l’état (CSV)

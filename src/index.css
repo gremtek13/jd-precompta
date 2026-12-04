@@ -333,6 +333,11 @@ td { padding: 12px 14px; border-bottom: 1px solid var(--color-border); font-vari
   transition: color var(--duree) var(--ease);
 }
 .tri-en-tete:hover { color: var(--color-text); }
+/* L'en-tête d'une colonne de montants s'aligne sur ses chiffres, à droite (l'état de la DAS2). */
+th.colonne-montant { text-align: right; }
+/* Les articles d'une évaluation (le blanchissage à domicile) : séparés d'un filet, pour qu'empilés sur le téléphone le « Retirer »
+   de l'un ne se lise pas comme le début du suivant. */
+.article-evalue + .article-evalue { border-top: 1px solid var(--color-border); padding-top: 8px; }
 .tri-en-tete:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 th[aria-sort="ascending"] .tri-en-tete, th[aria-sort="descending"] .tri-en-tete { color: var(--color-text); }
 .tri-en-tete::after {
@@ -1742,6 +1747,9 @@ a.btn { text-decoration: none; }
 .ligne-priorite-corps { flex: 1; min-width: 0; }
 .ligne-priorite-nom { font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ligne-priorite-raisons { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+/* Un état écrit en toutes lettres sous le nom (la réception des factures électroniques, ReceptionDesDossiers) : à la taille des
+   pastilles voisines, jamais plus grand que le nom qu'il qualifie. */
+.ligne-priorite-etat { font-size: 0.85rem; }
 
 .feed { display: flex; flex-direction: column; gap: 0; }
 .feed-item {

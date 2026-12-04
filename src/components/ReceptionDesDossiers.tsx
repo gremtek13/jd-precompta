@@ -123,9 +123,9 @@ export default function ReceptionDesDossiers({ dossiers, dossiersDuCabinet, cle,
               <div className="ligne-priorite-corps">
                 <div className="ligne-priorite-nom">{l.dossier.nom}</div>
                 <div className="ligne-priorite-raisons">
-                  <span title={l.motif ?? undefined}>{LIBELLES_DES_ETATS[l.etat]}</span>
+                  <span className="ligne-priorite-etat" title={l.motif ?? undefined}>{LIBELLES_DES_ETATS[l.etat]}</span>
                   {dossiersDuCabinet.has(l.dossier.id) && <span className="badge badge-neutral">{TITRE_MON_CABINET}</span>}
-                  {l.precision && <span className="muted">{l.precision}</span>}
+                  {l.precision && <span className="muted ligne-priorite-etat">{l.precision}</span>}
                 </div>
               </div>
             </Link>
