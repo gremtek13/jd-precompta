@@ -73,7 +73,7 @@ begin
         $q$insert into memberships (id, user_id, dossier_id, role, email) values ('{ACCES}', '{CLIENT}', '{DA}', 'client', 'essai-relance@exemple.invalid')$q$, 'OK', null, null),
 
       -- ══ 1 et 2. Le catalogue ══════════
-      -- La liste reste FERMÉE : B3b (`relance_des_demandes_par_email`, préparée) y ajoute « relance_demande », présent avec
+      -- La liste reste FERMÉE : B3b (`relance_des_demandes_par_email`, en production depuis le 04/12/2026) y ajoute « relance_demande », présent avec
       -- sa fonction (`journaliser_relance_de_demande`).
       ('1', 'valeur', 'la contrainte du type admet aussi « relance_facture », sous son nom d''hier', 'proprietaire', null,
         $q$select coalesce(string_agg(conname || ' ' || pg_get_constraintdef(oid), ' | ' order by conname), 'aucune') from pg_constraint

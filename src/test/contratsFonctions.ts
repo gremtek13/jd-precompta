@@ -6684,9 +6684,10 @@ export const SCENARIOS_RELANCES: readonly Scenario[] = [
 ]
 
 // LA RELANCE D'UNE DEMANDE DU CABINET PAR E-MAIL (étape B3b). `send-email` ne l'admet que sous
-// `RELANCES_DE_DEMANDES_EN_BASE`, baissée tant que la migration préparée `relance_des_demandes_par_email` n'est pas en
-// base : ces scénarios se jouent sur la source servie, la constante LEVÉE en mémoire (`relancesDeDemandesLevees`), dans un
-// monde qui porte les tables de B2 (`schemaPrepare`). Une demande ouverte du dossier, l'accès du client et son adresse ; le
+// `RELANCES_DE_DEMANDES_EN_BASE`, levée depuis que la migration `relance_des_demandes_par_email` est en production
+// (04/12/2026) : ces scénarios se jouent sur la source servie, dans un monde qui porte les tables de B2 (`schemaPrepare`) ;
+// l'état d'avant, la constante baissée en mémoire (`relancesDeDemandesBaissees`), est
+// `SCENARIO_RELANCE_DE_DEMANDE_AVANT_SA_MIGRATION`. Une demande ouverte du dossier, l'accès du client et son adresse ; le
 // détail de la demande porte un marqueur qu'on cherche ensuite dans le corps envoyé, l'adresse du corps de la requête une
 // autre, qu'on cherche dans l'envoi.
 const DEMANDE = 'de000000-0000-4000-8000-0000000000de'
@@ -6814,7 +6815,7 @@ export const SCENARIOS_RELANCES_DE_DEMANDES: readonly Scenario[] = [
   },
 ]
 
-/** Servie (constante baissée) : la relance d'une demande se refuse comme un type inconnu, mot pour mot, rien de lu. */
+/** L'état d'avant sa migration (constante baissée) : la relance d'une demande se refuse comme un type inconnu, mot pour mot, rien de lu. */
 export const SCENARIO_RELANCE_DE_DEMANDE_AVANT_SA_MIGRATION: Scenario = {
   nom: 'la relance d’une demande, constante baissée (avant sa migration) : le refus d’un type inconnu, mot pour mot, rien de lu ni d’envoyé',
   preparer: (m) => demandeOuverte(m),

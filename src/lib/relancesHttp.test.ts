@@ -2,7 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import {
   CONTRATS, SCENARIOS_RELANCES, SCENARIO_RELANCE_AVANT_SA_MIGRATION, jugerScenario, type ContratFonction, type Contexte,
 } from '../test/contratsFonctions'
-import { RELANCES_BAISSEES, RELANCES_LEVEES, muter, prechauffer, relancesBaissees, sourceDe } from '../test/fonctionsEdge'
+import {
+  RELANCES_BAISSEES, RELANCES_DE_DEMANDES_BAISSEES, RELANCES_DE_DEMANDES_LEVEES, RELANCES_LEVEES, muter, prechauffer,
+  relancesBaissees, relancesDeDemandesBaissees, sourceDe,
+} from '../test/fonctionsEdge'
 import { RELANCES_EXPORTEES } from './relances'
 
 // LA RELANCE D'UNE FACTURE EN RETARD, LES APPELS HTTP (étape C5, ligne 51.5). `send-email` n'admet le modèle
@@ -11,7 +14,8 @@ import { RELANCES_EXPORTEES } from './relances'
 // compté dans le plafond d'un accès client. Ces scénarios jouent la source servie : le client « Ventes » relance ses
 // factures, un client sans « Ventes » reçoit 404, des droits illisibles 503, le plafond de trente par jour de Paris, et les
 // refus d'une facture qui n'est pas en retard au jour de Paris ; l'état d'avant, la constante baissée en mémoire
-// (`relancesBaissees`), refuse la relance comme un type inconnu — éprouvé tant que son code existe. Les contrôles qui
+// (`relancesBaissees`), refuse la relance comme un type inconnu — éprouvé tant que son code existe ; cet état précède
+// aussi la relance d'une demande (B3b, 04/12/2026), dont la constante se baisse avec elle. Les contrôles qui
 // valent partout (ni secret ni valeur de pièce au journal, aucun hôte non déclaré) s'appliquent à chaque scénario.
 
 const contexte: Contexte = { entetesDuNavigateur: [] }
@@ -21,7 +25,7 @@ const contrat: ContratFonction = (() => {
   return c
 })()
 const levee = () => sourceDe('send-email')
-const baissee = () => relancesBaissees(sourceDe('send-email'))
+const baissee = () => relancesDeDemandesBaissees(relancesBaissees(sourceDe('send-email')))
 
 beforeAll(() => { prechauffer(levee()); prechauffer(baissee()) })
 
@@ -31,7 +35,7 @@ describe('la constante de la relance et le drapeau de l’écran', () => {
     expect(source.split(RELANCES_LEVEES)).toHaveLength(2)
     expect(source.includes(RELANCES_BAISSEES)).toBe(false)
     expect(baissee()).not.toBe(source)
-    expect(baissee().replace(RELANCES_BAISSEES, RELANCES_LEVEES)).toBe(source)
+    expect(baissee().replace(RELANCES_BAISSEES, RELANCES_LEVEES).replace(RELANCES_DE_DEMANDES_BAISSEES, RELANCES_DE_DEMANDES_LEVEES)).toBe(source)
   })
 
   it('l’ordre de mise en production : le bouton ne s’offre jamais sur une fonction qui refuserait la relance', () => {

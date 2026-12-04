@@ -1,8 +1,9 @@
 -- LA RELANCE D'UNE DEMANDE DU CABINET PAR E-MAIL, ÉPROUVÉE EN BASE (espace client, ligne 51.5, étape B3b) — à rejouer
 -- après toute migration qui touche `emails_envoyes`, `relances_demandes`, `demandes_cabinet`, leurs gardes,
--- `memberships`, `client_du_dossier` ou `admin_du_dossier`. La migration : supabase/preparees/
--- 20261111239000_relance_des_demandes_par_email.sql (PRÉPARÉE, après B1 et B2) ; le récit : HISTORIQUE.md, « 11/11/2026 —
--- B3B : LA RELANCE D'UNE DEMANDE PAR E-MAIL (LIGNE 51.5) (PRÉPARÉE) ».
+-- `memberships`, `client_du_dossier` ou `admin_du_dossier`. La migration : supabase/schema/
+-- 20261203180000_relance_des_demandes_par_email.sql (préparée le 11/11/2026 sous 20261111239000, après B1 et B2 ; en
+-- production depuis le 04/12/2026, collée) ; le récit : HISTORIQUE.md, « 11/11/2026 — B3B : LA RELANCE D'UNE DEMANDE PAR
+-- E-MAIL (LIGNE 51.5) (PRÉPARÉE) », « 04/12/2026 — B3B EN PRODUCTION (290) ».
 --
 -- Ce qui se prouve ici :
 --   - LE CATALOGUE : la contrainte du type admet aussi « relance_demande », sous son nom d'hier ; la fonction

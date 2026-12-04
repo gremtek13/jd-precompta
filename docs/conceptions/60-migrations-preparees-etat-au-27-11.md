@@ -4,6 +4,10 @@
 LM6 (9), une à la fois, chacune rangée dans l'export sous sa version, ses drapeaux levés ; restent au tableau les onze
 autres (10 à 20) et e7a. → HISTORIQUE.md, « 03/12/2026 — CINQ MIGRATIONS EN PRODUCTION (285 À 289) : B1, B2, B4, B7, LM6 ».
 
+**B3b en production le 04/12/2026, collée par le cabinet (290)**, sous `20261203180000` (`95eb3083` sans le saut final, 8 904
+octets) : rangée dans l'export, ses deux drapeaux levés, `send-email` à redéployer par la session ; restent au tableau les dix
+autres (11 à 20) et e7a. → HISTORIQUE.md, « 04/12/2026 — B3B EN PRODUCTION (290) ».
+
 ## La répétition refaite à 284 (03/12/2026)
 
 Rien en production : des lectures du catalogue de la production seulement, pour les empreintes. Une copie de `replique_282` portée
@@ -107,7 +111,7 @@ simulé. Le résumé dit le bilan des balayages. Ses « communs » reçoivent le
 | 7 | B4, `achats_du_client` | par l'outil | 5 | `ACHATS_DU_CLIENT_PREVUS` | **en production le 03/12/2026 (287)** |
 | 8 | B7, `notes_de_frais` | par l'outil | 5 | `NOTES_DE_FRAIS_PREVUES` | **en production le 03/12/2026 (288)** |
 | 9 | LM6, `lettres_du_client` | par l'outil | 5 | `DRAPEAU_DES_LETTRES_DU_CLIENT` (`prevues`) | **en production le 03/12/2026 (289)** |
-| 10 | B3b, `relance_des_demandes_par_email` | à coller | 5 et 6 | `RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE` ; `RELANCES_DE_DEMANDES_EN_BASE` (`send-email`, redéployée) | B1-Q1 (par 6), puis l'accord |
+| 10 | B3b, `relance_des_demandes_par_email` | à coller | 5 et 6 | `RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE` ; `RELANCES_DE_DEMANDES_EN_BASE` (`send-email`, redéployée) | **en production le 04/12/2026 (290)** |
 | 11 | INAL5, `depart_du_client` | à coller | — | `DEPART_DU_CLIENT_PREVU` | l'accord (INAL-Q6 tranchée) |
 | 12 | e6b, `identifiant_du_fichier_ereporting` | à coller | — | `IDENTIFIANT_DU_FICHIER_EXPORTE` | E6Q8-Q1 (avec le bouton de téléchargement), puis l'accord |
 | 13 | INV2, `operations_d_inventaire` (hors BNC) | à coller | — | `INVENTAIRE_PREVU`, `INVENTAIRE_EXPORTE` (l'application et `agent-comptable`) | INV8 : 13, 16 et 17 ensemble |
@@ -120,7 +124,7 @@ simulé. Le résumé dit le bilan des balayages. Ses « communs » reçoivent le
 | 20 | C7, `deux_facteurs_exiges` | à coller ; retour en deux temps | en dernier | `DEUX_FACTEURS_EXIGES_EXPORTE` ; `DEUX_FACTEURS_EXIGES_EN_BASE` (quatorze Edge Functions) | SEC2-Q1 : après le MVP |
 | — | e7a, `facture_internationale` | à coller | — | `FACTURE_INTERNATIONALE_EXPORTEE` | REPET-Q1 (B) : rebasée à son collage, après le MVP |
 
-1. **La séance de collage** (REPET-Q3 (B)) : 5 à 17 (5 à 9 faites le 03/12/2026, 285 à 289), dans l'ordre du tableau, chacune quand ce qui la retient est levé — B1 (5)
+1. **La séance de collage** (REPET-Q3 (B)) : 5 à 17 (5 à 9 faites le 03/12/2026, 285 à 289 ; 10 le 04/12/2026, 290), dans l'ordre du tableau, chacune quand ce qui la retient est levé — B1 (5)
    d'abord, qui retient 6 à 10 ; 10 après 6, `send-email` déployée avec sa constante levée ; 13, 16 et 17 ensemble (INV8) ; 11, 14
    et 15 sur l'accord ; 12 avec E6Q8-Q1. Après chacune : son fichier rangé dans `supabase/schema/` sous sa version, ses drapeaux
    levés dans le même commit, sa ligne retirée du tableau, les trois contrôles de l'export, ses essais et `rls.sql` rejoués.
@@ -280,7 +284,7 @@ vit dans la grappe, se pose ou se remet à zéro selon la base que l'on juge.
 | 7 | `20261111237000_achats_du_client` (B4) — **en production le 03/12/2026 (287)**, sous `20261203160231` | `bfd305ba` · 30 160 | pose `paiements_declares`, `pieces_vues` | par l'outil | 5 | `ACHATS_DU_CLIENT_PREVUS` | B1-Q1 (par 5), puis l'accord | 63/63 | 63/63 |
 | 8 | `20261111238000_notes_de_frais` (B7) — **en production le 03/12/2026 (288)**, sous `20261203160830` | `f43786e1` · 47 187 | pose `notes_de_frais`, le rôle `personnel` au 421000 | par l'outil | 5 | `NOTES_DE_FRAIS_PREVUES` | B1-Q1 (par 5) | 84/84 | 84/84 |
 | 9 | `20261112100000_lettres_du_client` (LM6 ; amendée le 30/11/2026 : ses honoraires sans la clé `continue`, LM7RR-Q1) — **en production le 03/12/2026 (289)**, sous `20261203161241` | `da3e84de` · 11 142 (`74d40992` · 10 621 avant) | les lettres de mission au client (l'acceptation en ligne reste fermée, LM-Q10) | par l'outil | 5 (LM1, LM4 en production) | `DRAPEAU_DES_LETTRES_DU_CLIENT` | B1-Q1 (par 5) | 24/24 | 24/24 |
-| 10 | `20261111239000_relance_des_demandes_par_email` (B3b) | `95eb3083` · 8 732 | remplace la contrainte `emails_envoyes_type_check` | à coller | 5 et 6 | `RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE` ; `RELANCES_DE_DEMANDES_EN_BASE` (`send-email`) | B1-Q1 (par 6) ; puis `send-email` déployée | 20/20, 4 mutations sur 4 | idem |
+| 10 | `20261111239000_relance_des_demandes_par_email` (B3b) — **en production le 04/12/2026 (290)**, collée, sous `20261203180000` | `95eb3083` · 8 732 | remplace la contrainte `emails_envoyes_type_check` | à coller | 5 et 6 | `RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE` ; `RELANCES_DE_DEMANDES_EN_BASE` (`send-email`) | B1-Q1 (par 6) ; puis `send-email` déployée | 20/20, 4 mutations sur 4 | idem |
 | 11 | `20261111191000_depart_du_client` (INAL5) | `e6d4b7d9` · 25 213 | pose `conservations_des_dossiers`, `paquets_d_archive_telecharges` | à coller (son en-tête) | — | `DEPART_DU_CLIENT_PREVU` | l'accord (INAL-Q6 tranchée) | 49/49, 4 sur 4 | idem |
 | 12 | `20261106130000_identifiant_du_fichier_ereporting` (e6b) | `461a0458` · 22 714 | retire et recrée `declarer_ereporting_hors_application` | à coller | — | `IDENTIFIANT_DU_FICHIER_EXPORTE` | E6Q8-Q1 : avec le bouton de téléchargement | 18/18 | 18/18 |
 | 13 | `20261112190000_operations_d_inventaire` (INV2, hors BNC) | `175bfd47` · 57 153 | pose `operations_inventaire`, une colonne du brouillon et ses paires | à coller | — | `INVENTAIRE_PREVU`, `INVENTAIRE_EXPORTE` | INV8 : 13, 16 et 17 avec les drapeaux, puis l'assistant | 92/92, 14 sur 14 | idem |
@@ -449,7 +453,7 @@ touchent. L'inventaire ne nomme que des objets : la version des lignes d'histori
 ## Ce qui reste retenu par une question
 
 - **B1-Q1**, « Oui, après C4a » (l'accord relayé le 03/12/2026) : B1, B2, B4, B7 et LM6 en production le même jour (285 à 289) ;
-  B3b (10) reste à coller par le cabinet.
+  B3b (10) collée par le cabinet le 04/12/2026 (290).
 - **REPET6-Q1** (03/12/2026, en tête) : les deux lectures d'EXD2 rendent le vide à qui ne suit pas le dossier ; retient 18 avec EXD3.
 - **REPET-Q1 (B)** : e7a se rebase à son collage, après le MVP.
 - **NOE4RQ2-Q1 à Q4** (19 quater) ; **SEC2-Q1** (20, après le MVP) ; **INV8** (13, 16, 17) ; **E6Q8-Q1** (12) ; **EXD-Q1 à Q8** et

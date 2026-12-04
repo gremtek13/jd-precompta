@@ -76,7 +76,7 @@ qu'on cesse alors de le croire. Vérifié en s'y faisant prendre.
 
 **Une seule forme sert dans tout ce fichier, celle-ci** : l'agrégat de la requête ci-dessus (`string_agg(… order by version)`,
 sans saut de ligne final) et la boucle shell qui en retire le saut de ligne final par `head -c -1`, sur les fichiers triés par nom. C'est celle des valeurs relevées en
-production et sur les répliques (170 à 277 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
+production et sur les répliques (170 à 290 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
 `md5sum`, ou `md5(string_agg(…) || E'\n')` côté base — est tout aussi cohérente d'un côté à l'autre, et rend une AUTRE valeur
 (`e0bc3dfdf2af339129674a79a776c38e` à 269 fichiers, `98e4daae449cf2bb8deb557d3eeebd1d` à 272) : aucun paragraphe ne l'emploie, et
 une valeur de cette forme ne se compare jamais à celles d'ici.
@@ -1193,6 +1193,17 @@ relevée sur la ligne d'historique. Les trois contrôles attendus dans le dépô
 `fde6e373b93a73af412b6da86a021be4`, et le socle, 85 instructions, `5e5d02c45d2f75b299dbe723fdc85ce9` (tous deux inchangés : un corps
 remplacé). Égaux, base et fichiers, sur une copie de `replique_276` portée à 277 (gardée, `replique_277`). Son retour reste dans
 `supabase/preparees/retour/` (HISTORIQUE.md, « ODA-Q1 EN PRODUCTION (277) »).
+
+**En production le 04/12/2026, `20261203180000_relance_des_demandes_par_email` (290), collée par le cabinet (B3b, B3B-migration)** :
+elle remplace la contrainte `emails_envoyes_type_check` (qui admet aussi `relance_demande`, sous son nom d'hier) et pose
+`journaliser_relance_de_demande` (le rôle du service seul) ; aucune table, aucune table du socle. Le fichier entre ici sous sa
+version, texte inchangé : `95eb308378e1c392caab81598e6f4fe7` sans le saut de ligne final (8 904 octets), l'empreinte que la session a
+relevée sur la ligne d'historique. Les trois contrôles attendus dans le dépôt : la dérive, 290 fichiers,
+`b5b3f13025934cdbb2b29ec6e335c52a` (celle que la session a relevée en production) ; l'inventaire, 3 966 objets,
+`58750dcd7791d9522dbd73521c6d526f` (un de plus que 289 : la fonction) ; le socle, 85 instructions, `5e5d02c45d2f75b299dbe723fdc85ce9`
+(inchangé). Égaux, base et fichiers, sur une copie de `replique_284` portée à 290 dans l'ordre de la production
+(`copie_b3b_inal5`) ; `relanceDesDemandesParEmail.sql` 20/20, 4 mutations sur 4 ; `relancesDesFactures.sql` 14/14, 4 sur 4. Son
+retour reste dans `supabase/preparees/retour/` (HISTORIQUE.md, « 04/12/2026 — B3B EN PRODUCTION (290) »).
 
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 

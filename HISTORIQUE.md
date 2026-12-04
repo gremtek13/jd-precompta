@@ -57748,3 +57748,13 @@ viré au rouge en ligne pour neuf nombres non suivis — rejouer ce test après 
 joués) ; 08 à 20 : 721 vérifications, 96 mutations sur 96, rien laissé en base, une faute au morceau 11 (« RC4 : autre /
 pieces_citees_de_la_simulation (accepté) »), de même cause que les cinq de 01 à 06 : l'accès « Banque » du client d'essai à `test`,
 reproduite sur une copie munie de cette prémisse (RLSPREM-Q1).
+
+### 04/12/2026 — B3B EN PRODUCTION (290)
+
+`relance_des_demandes_par_email` collée par le cabinet (B3B-migration : « après B1 et B2, avec le bouton »), sous `20261203180000`
+(`95eb3083…` sans le saut final, 8 904 octets) : rangée dans `supabase/schema/`, texte inchangé, son retour dans `preparees/retour/`.
+`RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE` et `RELANCES_DE_DEMANDES_EN_BASE` (`send-email`) levés dans le même commit ; l'état d'avant
+joué en mémoire (`relancesDeDemandesBaissees`), et celui d'avant C5 baisse désormais les deux constantes (son refus d'un type inconnu
+ne nommait pas `relance_demande`). `send-email` à redéployer AVANT que le front parte : sinon le bouton s'offre sur une fonction qui
+refuse. Contrôles à 290 égaux sur une copie de `replique_284` portée à 290 : dérive `b5b3f130…`, inventaire 3 966 `58750dcd…`, socle
+85 `5e5d02c4…` ; l'essai 20/20, 4 mutations sur 4, sorti de la famille « apres » du leurre.
