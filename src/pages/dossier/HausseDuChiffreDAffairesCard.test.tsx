@@ -210,8 +210,8 @@ describe('l’auteur de chaque seuil (CA2-Q1)', () => {
       }
       const { container } = render(<HausseDuChiffreDAffairesCard dossierId="d1" />)
       await screen.findByText(/Trimestres vus avec le client/)
-      expect(container.textContent).toContain('3e trimestre 2026 (juillet à septembre) : vue avec le client le 16/11/2026, par membre@cabinet.example.')
-      expect(container.textContent).toContain('2e trimestre 2026 (avril à juin) : vue avec le client le 10/08/2026, par le cabinet.')
+      expect(container.textContent).toContain('3ᵉ trimestre 2026 (juillet à septembre) : vue avec le client le 16/11/2026, par membre@cabinet.example.')
+      expect(container.textContent).toContain('2ᵉ trimestre 2026 (avril à juin) : vue avec le client le 10/08/2026, par le cabinet.')
       expect(container.textContent).toContain('1er trimestre 2026 (janvier à mars) : vue avec le client le 04/05/2026, par vous.')
       expect(container.textContent).not.toMatch(/u-parti|u-membre|autre compte/)
     })

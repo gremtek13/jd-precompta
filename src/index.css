@@ -229,6 +229,14 @@ label.field input, label.field select, label.field textarea { font-weight: 400; 
 /* Une rangée de boutons qui suit un repli (« Déjà facturé (2) » de « À facturer ») ne le touche plus : sans cette marge, le bouton
    collait au triangle du résumé (banc, 30/11/2026). */
 details + .field-row.aligne-bas { margin-top: 12px; }
+/* Le titre d'un repli prend le corps du texte discret qui l'entoure (0,875rem, celui de `.muted`) : au corps du navigateur
+   (16 px), « Ce que la révision ne tranche pas » ou « Ce que compte la 2035 validée » paraissaient plus gros que les phrases
+   qu'ils replient (relecture de la démonstration, 04/12/2026). Une règle de classe qui fixe la sienne l'emporte toujours. */
+summary { font-size: 0.875rem; cursor: pointer; }
+/* « En savoir plus » : une présentation repliée avant un geste (les sections de l'assurance maladie, onglet Banque). */
+.en-savoir-plus { margin: 0 0 12px; }
+.en-savoir-plus > summary { color: var(--color-text-light); }
+.en-savoir-plus > p { margin: 8px 0 0; }
 
 /* L'export vers un logiciel comptable (onglet Écritures), dans la rangée des exports, calée à DROITE : sur téléphone sa carte
    prenait la largeur du nom du logiciel dans sa liste et sortait de l'écran par la GAUCHE (vu au banc, 25/11/2026). `min-width: 0`

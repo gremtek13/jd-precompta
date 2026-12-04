@@ -219,9 +219,9 @@ function moisSuivant(mois: string): string {
   return m === 12 ? `${a + 1}-01` : `${a}-${deuxChiffres(m + 1)}`
 }
 
-/** « 3e trimestre 2026 (juillet à septembre) » ; « 1er trimestre 2026 (janvier à mars) ». */
+/** « 3ᵉ trimestre 2026 (juillet à septembre) » ; « 1er trimestre 2026 (janvier à mars) ». */
 export function libelleDuTrimestre(t: Trimestre): string {
-  const rang = t.trimestre === 1 ? '1er' : `${t.trimestre}e`
+  const rang = t.trimestre === 1 ? '1er' : `${t.trimestre}ᵉ`
   const premier = NOMS_DES_MOIS[(t.trimestre - 1) * 3]
   const dernier = NOMS_DES_MOIS[(t.trimestre - 1) * 3 + 2]
   return `${rang} trimestre ${t.annee} (${premier} à ${dernier})`

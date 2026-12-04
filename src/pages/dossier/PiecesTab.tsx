@@ -1174,7 +1174,7 @@ export default function PiecesTab({
         <BarreRecherche
           valeur={recherche}
           onChange={setRecherche}
-          placeholder="Rechercher un fichier, un tiers, une catégorie, un montant…"
+          placeholder="Fichier, tiers, catégorie, montant…"
           affiches={filtered.length}
           total={trie.length}
         />

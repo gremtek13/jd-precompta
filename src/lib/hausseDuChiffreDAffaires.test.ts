@@ -104,7 +104,7 @@ describe('les trimestres et les douze mois', () => {
     expect(bornesDuTrimestre({ annee: 2026, trimestre: 4 })).toEqual({ debut: '2026-10-01', fin: '2026-12-31' })
     expect(moisDeLaPeriode('2025-11-01', '2026-02-28')).toEqual(['2025-11', '2025-12', '2026-01', '2026-02'])
     expect(libelleDuTrimestre({ annee: 2026, trimestre: 1 })).toBe('1er trimestre 2026 (janvier à mars)')
-    expect(libelleDuTrimestre({ annee: 2026, trimestre: 3 })).toBe('3e trimestre 2026 (juillet à septembre)')
+    expect(libelleDuTrimestre({ annee: 2026, trimestre: 3 })).toBe('3ᵉ trimestre 2026 (juillet à septembre)')
   })
 
   it('les douze mois clos qui finissent avec le trimestre ; au 4e, l’année civile', () => {
@@ -555,7 +555,7 @@ describe('les mots, neutres : le constat, les chiffres comparés, les seuils', (
     if (dit.genre !== 'alerte') throw new Error(dit.genre)
     expect(dit.titre).toBe(TITRE_DE_L_ALERTE)
     expect(dit.phrases).toEqual([
-      `Le chiffre d’affaires du 3e trimestre 2026 (juillet à septembre) est de ${formatMoney(37_500)}, contre ${formatMoney(30_000)} au même trimestre de 2025 : +25,0${NB}%.`,
+      `Le chiffre d’affaires du 3ᵉ trimestre 2026 (juillet à septembre) est de ${formatMoney(37_500)}, contre ${formatMoney(30_000)} au même trimestre de 2025 : +25,0${NB}%.`,
       `Depuis le 1er janvier 2026 : ${formatMoney(97_500)}, contre ${formatMoney(90_000)} du 1er janvier au 30/09/2025 : +8,3${NB}%.`,
       'Les douze mois glissants ne se comparent pas : le relevé d’octobre 2024 à décembre 2024 n’est pas importé et contrôlé en entier.',
       `Le seuil de hausse de ce dossier est de 20${NB}%.`,
@@ -597,41 +597,41 @@ describe('les mots, neutres : le constat, les chiffres comparés, les seuils', (
     expect(ceQueDitLaVue({ etat: 'lue', hausse: jugerLaHausse(entrees()) })).toEqual({ genre: 'rien' })
     expect(ceQueDitLaVue({ etat: 'illisible', motif: 'x' }).genre).toBe('discret')
     const enAttente = ceQueDitLaVue({ etat: 'lue', hausse: jugerLaHausse(entrees({ releve: releveDe('2025-01', '2026-08') })) })
-    expect(enAttente).toEqual({ genre: 'discret', phrase: 'Alerte du chiffre d’affaires : le 3e trimestre 2026 (juillet à septembre) se jugera quand le relevé de septembre 2026 sera importé et contrôlé en entier.' })
+    expect(enAttente).toEqual({ genre: 'discret', phrase: 'Alerte du chiffre d’affaires : le 3ᵉ trimestre 2026 (juillet à septembre) se jugera quand le relevé de septembre 2026 sera importé et contrôlé en entier.' })
     const sansAout = releveDe('2025-01', '2026-10').filter((l) => !l.date.startsWith('2026-08'))
     expect(ceQueDitLaVue({ etat: 'lue', hausse: jugerLaHausse(entrees({ releve: sansAout })) })).toEqual({
-      genre: 'discret', phrase: 'Alerte du chiffre d’affaires : le 3e trimestre 2026 (juillet à septembre) se jugera quand le relevé d’août 2026 sera importé et contrôlé en entier.',
+      genre: 'discret', phrase: 'Alerte du chiffre d’affaires : le 3ᵉ trimestre 2026 (juillet à septembre) se jugera quand le relevé d’août 2026 sera importé et contrôlé en entier.',
     })
     const credit: MouvementDuReleve = { date: '2026-08-20', montant: 450, statut: 'non_rapprochee' }
     expect(ceQueDitLaVue({ etat: 'lue', hausse: jugerLaHausse(entrees({ releve: [...releveDe('2025-01', '2026-10'), credit] })) })).toEqual({
-      genre: 'discret', phrase: 'Alerte du chiffre d’affaires : le 3e trimestre 2026 (juillet à septembre) se jugera quand ses encaissements d’août 2026 seront traités.',
+      genre: 'discret', phrase: 'Alerte du chiffre d’affaires : le 3ᵉ trimestre 2026 (juillet à septembre) se jugera quand ses encaissements d’août 2026 seront traités.',
     })
     expect(ceQueDitLaVue({ etat: 'lue', hausse: jugerLaHausse(entrees({ releve: releveDe('2026-01', '2026-10') })) })).toEqual({
       genre: 'discret',
-      phrase: 'Alerte du chiffre d’affaires : le 3e trimestre 2026 (juillet à septembre) ne se compare pas à l’année d’avant — le relevé '
+      phrase: 'Alerte du chiffre d’affaires : le 3ᵉ trimestre 2026 (juillet à septembre) ne se compare pas à l’année d’avant — le relevé '
         + 'de juillet 2025 à septembre 2025 n’est pas importé et contrôlé en entier.',
     })
   })
 
   it('la confirmation nomme le trimestre et ce qui s’écrit ; la marque dit qui et quand ; le tableau de bord, les variations et les seuils', () => {
-    expect(confirmationDeLaMarque({ annee: 2026, trimestre: 3 })).toContain('l’alerte du 3e trimestre 2026 (juillet à septembre)')
+    expect(confirmationDeLaMarque({ annee: 2026, trimestre: 3 })).toContain('l’alerte du 3ᵉ trimestre 2026 (juillet à septembre)')
     expect(confirmationDeLaMarque({ annee: 2026, trimestre: 3 })).toContain('ne se retire pas')
     const v: HausseVue = { dossier_id: 'd1', annee: 2026, trimestre: 3, vue_par: 'abcdef12-0000-4000-8000-000000000001', vue_le: '2026-11-16T09:00:00Z' }
-    expect(phraseDeLaMarque(v, 'abcdef12-0000-4000-8000-000000000001', new Map())).toBe('3e trimestre 2026 (juillet à septembre) : vue avec le client le 16/11/2026, par vous.')
+    expect(phraseDeLaMarque(v, 'abcdef12-0000-4000-8000-000000000001', new Map())).toBe('3ᵉ trimestre 2026 (juillet à septembre) : vue avec le client le 16/11/2026, par vous.')
     // CA2Q1-Q1 (A) : la règle des seuils — l'adresse que la session lit dans l'équipe, sinon « le cabinet », jamais un identifiant.
     expect(phraseDeLaMarque(v, null, new Map([[v.vue_par, 'membre@cabinet.example']])))
-      .toBe('3e trimestre 2026 (juillet à septembre) : vue avec le client le 16/11/2026, par membre@cabinet.example.')
-    expect(phraseDeLaMarque(v, 'u-autre', new Map())).toBe('3e trimestre 2026 (juillet à septembre) : vue avec le client le 16/11/2026, par le cabinet.')
+      .toBe('3ᵉ trimestre 2026 (juillet à septembre) : vue avec le client le 16/11/2026, par membre@cabinet.example.')
+    expect(phraseDeLaMarque(v, 'u-autre', new Map())).toBe('3ᵉ trimestre 2026 (juillet à septembre) : vue avec le client le 16/11/2026, par le cabinet.')
     expect(phraseDeLaMarque(v, null, new Map())).not.toContain('abcdef12')
     expect(auteursDesMarques([v, { ...v, trimestre: 2 }, { ...v, vue_par: '0000aaaa-0000-4000-8000-000000000002' }]))
       .toEqual(['0000aaaa-0000-4000-8000-000000000002', 'abcdef12-0000-4000-8000-000000000001'])
     expect(auteursDesMarques([])).toEqual([])
-    expect(phraseDuTableauDeBord(hausse)).toBe(`3e trimestre 2026 (juillet à septembre) : trimestre +25,0${NB}%, cumul +8,3${NB}% (seuil de hausse 20${NB}%).`)
+    expect(phraseDuTableauDeBord(hausse)).toBe(`3ᵉ trimestre 2026 (juillet à septembre) : trimestre +25,0${NB}%, cumul +8,3${NB}% (seuil de hausse 20${NB}%).`)
     const douze = jugee(jugerLaHausse(entrees({
       seuils: { hausse: 20, baisse: 10 }, releve: releveDe('2024-10', '2026-10'),
       chiffreDAffaires: chiffreParMois({ ...MOIS_2024, ...MOIS_2025, ...MOIS_2026_PLAT, '2026-07': 1_750_000 }),
     })))
-    expect(phraseDuTableauDeBord(douze)).toBe(`3e trimestre 2026 (juillet à septembre) : trimestre +25,0${NB}%, cumul +8,3${NB}%, `
+    expect(phraseDuTableauDeBord(douze)).toBe(`3ᵉ trimestre 2026 (juillet à septembre) : trimestre +25,0${NB}%, cumul +8,3${NB}%, `
       + `douze mois +6,3${NB}% (seuils : hausse 20${NB}%, baisse 10${NB}%).`)
     expect(marquesDansLOrdre([{ ...v, trimestre: 1 }, v, { ...v, annee: 2025, trimestre: 4 }]).map((m) => `${m.annee}-${m.trimestre}`)).toEqual(['2026-3', '2026-1', '2025-4'])
   })

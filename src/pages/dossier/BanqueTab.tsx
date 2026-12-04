@@ -2616,7 +2616,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         <BarreRecherche
           valeur={recherche}
           onChange={setRecherche}
-          placeholder="Rechercher un libellé, un montant, une date…"
+          placeholder="Libellé, montant, date…"
           affiches={filtered.length}
           total={avantRecherche.length}
         />

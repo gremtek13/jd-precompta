@@ -177,8 +177,17 @@ function Section({ espace, dossierId, lecture, children }: {
   return (
     <section className="card" aria-labelledby="paiements-am-titre" style={{ marginBottom: 20 }}>
       <h3 id="paiements-am-titre" style={{ marginTop: 0 }}>Paiements de l’assurance maladie</h3>
-      <p className="muted" style={{ marginTop: 0 }}>{client ? PRESENTATION_AU_CLIENT : PRESENTATION_AU_CABINET}</p>
-      {!client && <p className="muted" style={{ marginTop: 0 }}>{RAPPEL_AU_CABINET}</p>}
+      {/* Côté cabinet, la présentation et le rappel de NOE3-Q1 (phrase arrêtée, mot pour mot) se replient sous « En savoir plus » :
+          dix lignes avant le bouton cachaient le geste. Repliés, ils restent dans la page avant tout import, à un clic. */}
+      {client ? (
+        <p className="muted" style={{ marginTop: 0 }}>{PRESENTATION_AU_CLIENT}</p>
+      ) : (
+        <details className="en-savoir-plus">
+          <summary>En savoir plus</summary>
+          <p className="muted">{PRESENTATION_AU_CABINET}</p>
+          <p className="muted">{RAPPEL_AU_CABINET}</p>
+        </details>
+      )}
 
       {lu === null ? (
         <p className="muted">Chargement…</p>

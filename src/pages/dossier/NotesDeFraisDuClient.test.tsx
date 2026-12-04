@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import NotesDeFraisDuClient from './NotesDeFraisDuClient'
 import { REFUS_DES_NOTES } from '../../lib/notesDeFrais'
@@ -80,6 +80,18 @@ describe('les notes de frais du client, côté cabinet', () => {
     expect(await screen.findByText(/Un brouillon est en cours/)).toBeTruthy()
     expect(screen.getByText('Le client n’a soumis aucune note de frais.')).toBeTruthy()
     expect(screen.queryByText(/Déjeuner fictif/)).toBeNull()
+  })
+
+  it('aucune note, lue en entier : la carte se tait ; lue en partie, elle le dit', async () => {
+    faux.leve = true
+    faux.lecture = lecture([])
+    const vide = render(<NotesDeFraisDuClient dossierId="d1" mode="tresorerie" />)
+    expect(screen.getByText('Chargement…')).toBeTruthy()
+    await waitFor(() => expect(vide.container.textContent).toBe(''))
+    vide.unmount()
+    faux.lecture = lecture([], { justificatifs: lue([], false) })
+    render(<NotesDeFraisDuClient dossierId="d1" mode="tresorerie" />)
+    expect(await screen.findByText(/Les notes de frais du client n'ont pas pu être lues/)).toBeTruthy()
   })
 
   it('approuver : une confirmation qui nomme la note, un envoi pour deux clics, à la version lue', async () => {

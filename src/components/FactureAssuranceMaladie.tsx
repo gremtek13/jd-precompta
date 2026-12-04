@@ -142,8 +142,17 @@ function Section({ espace, dossierId, lu, relire }: {
   return (
     <section className="card" aria-labelledby="facture-am-titre" style={{ marginBottom: 20 }}>
       <h3 id="facture-am-titre" style={{ marginTop: 0 }}>Facturé à l’assurance maladie</h3>
-      <p className="muted" style={{ marginTop: 0 }}>{client ? PRESENTATION_DU_FACTURE_AU_CLIENT : PRESENTATION_DU_FACTURE_AU_CABINET}</p>
-      {!client && <p className="muted" style={{ marginTop: 0 }}>{CONSIGNE_DU_FACTURE_AU_CABINET}</p>}
+      {/* Côté cabinet, la présentation et la consigne se replient sous « En savoir plus », mot pour mot : repliées, elles restent
+          dans la page avant tout import, à un clic. */}
+      {client ? (
+        <p className="muted" style={{ marginTop: 0 }}>{PRESENTATION_DU_FACTURE_AU_CLIENT}</p>
+      ) : (
+        <details className="en-savoir-plus">
+          <summary>En savoir plus</summary>
+          <p className="muted">{PRESENTATION_DU_FACTURE_AU_CABINET}</p>
+          <p className="muted">{CONSIGNE_DU_FACTURE_AU_CABINET}</p>
+        </details>
+      )}
 
       {lu === null ? (
         <p className="muted">Chargement…</p>
