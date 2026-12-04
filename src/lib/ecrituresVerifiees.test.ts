@@ -202,14 +202,15 @@ const CONSOMMATEURS: Record<string, { nombre: number; raison: string }> = {
       'illisible ou une requête qui lève rendent une lecture ratée que la carte DIT, jamais un état',
   },
   lireLePlanDuDossier: {
-    nombre: 3,
+    nombre: 2,
     raison:
       'ce n’est pas une écriture : `plan_du_dossier` LIT le plan comptable effectif d’un dossier (ligne 43, étape PC3), ' +
-      'avec le dossier, dans `DossierDetail`, et de nouveau après son réglage par la reprise d’une balance (PC6, ' +
-      '`lib/planDepuisLaBalanceLecture.ts`), puis après l’application du modèle du cabinet à un dossier (PC5b, ' +
+      'avec le dossier, dans `DossierDetail`, et de nouveau après l’application du modèle du cabinet à un dossier (PC5b, ' +
       '`appliquerPuisRelireLePlan`). `lib/planComptable.ts` attend la requête et lit son erreur : un refus, une ' +
       'réponse illisible ou incomplète ne rendent AUCUN plan, et la page ne monte alors aucun onglet — donc ne compose ' +
-      'aucune écriture —, la carte de la balance aucun à-nouveau, avec son motif',
+      'aucune écriture —, avec son motif. La reprise d’une balance (PC6, `lireLePlanDeLaReprise` de ' +
+      '`lib/planDepuisLaBalanceLecture.ts`) attend elle-même UNE réponse, dont elle tire le plan et les rôles hors de sa ' +
+      'lecture : elle ne passe à `lireLePlanDuDossier` qu’une réponse déjà revenue, et la carte aucun à-nouveau sans eux',
   },
   modeleDeLaReponse: {
     nombre: 1,

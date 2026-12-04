@@ -27,9 +27,19 @@
 // ne l'appelle pas, et la reprise range comme hier. LE LEVER
 // AVANT de coller la migration `plan_depuis_la_balance` (supabase/preparees/), qui fait refuser à `enregistrer_a_nouveaux`
 // ce que le rangement d'hier envoie encore (un 4455100, un 4010000) : ce qui s'ajoute, puis le resserrement.
+//
+// LES RÔLES HORS DE LA LECTURE DU PLAN (04/12/2026, relecture avant la séance de PC6). La migration juge TOUS les rôles de
+// `roles_comptables` ; la lecture du plan de l'application n'en porte que ceux de `rolesLusAuPlan`. Depuis B7 (`notes_de_frais`,
+// en production le 03/12/2026), la base porte un rôle de plus, le `personnel` au 421000 (lib/notesDeFrais.ts,
+// `ROLE_DU_PERSONNEL`), qui n'entre dans le catalogue de l'application qu'avec B8 : un 4210000 de la balance, rangé comme
+// hier sous son numéro, se ferait refuser au clic sans que rien l'ait dit. Ces rôles se LISENT de `plan_du_dossier` (le plan
+// effectif que `compte_du_role` rend à la base), jamais supposés au catalogue : `rolesHorsDeLaLecture`, que le rangement
+// (lib/aNouveaux.ts) et l'état du plan proposé (lib/planDepuisLaBalanceVue.ts) reçoivent en paramètre obligatoire.
 
 import type { LigneBalance } from './balanceImport'
+import { messageErreur } from './messageErreur'
 import {
+  FORME_COMPTE_DE_ROLE,
   memeCompteAuxZerosPres,
   rolesLusAuPlan,
   type CleRoleDuPlan,
@@ -37,6 +47,7 @@ import {
   type LibellesDuPlan,
   type PlanComptable,
   type PrefixesDuPlan,
+  type ReponseDuPlan,
   type RoleDeTiers,
 } from './planComptable'
 
@@ -118,6 +129,50 @@ function refuseSurUneCategorie(definition: DefinitionRoleComptable, compte: stri
  */
 export function rolesDuPlanLu(lu: PlanLu): readonly (DefinitionRoleComptable & { readonly role: CleRoleDuPlan })[] {
   return rolesLusAuPlan().filter((r) => lu.plan[r.role] !== undefined)
+}
+
+/**
+ * Un rôle que la base porte (`roles_comptables`) et que la lecture du plan de l'application ne lit pas (`rolesLusAuPlan`) :
+ * son compte dans le plan du dossier, et s'il y est RÉGLÉ — une ligne du dossier, `origine` autre qu'« application » (la
+ * valeur que `plan_du_dossier` rend pour un rôle au compte du catalogue).
+ */
+export interface RoleHorsDeLaLecture {
+  role: string
+  compte: string
+  regle: boolean
+}
+
+/**
+ * Les rôles hors de la lecture du plan, depuis UNE réponse de `plan_du_dossier` : chaque ligne dont le rôle n'est pas l'un de
+ * `rolesLusAuPlan()`. Une erreur, une ligne illisible, un rôle deux fois, un compte qui n'a pas la forme d'un compte de rôle
+ * ou une origine absente rendent un MOTIF — jamais une liste vide supposée. Ne juge pas les rôles que la lecture du plan lit :
+ * `planDeLaReponse` le fait sur la même réponse.
+ */
+export function rolesHorsDeLaLecture(reponse: ReponseDuPlan):
+  { roles: RoleHorsDeLaLecture[]; motif: null } | { roles: null; motif: string } {
+  if (reponse.error) return { roles: null, motif: `plan comptable refusé : ${messageErreur(reponse.error, 'raison inconnue')}` }
+  if (!Array.isArray(reponse.data)) return { roles: null, motif: 'plan comptable illisible' }
+  const lus = new Set(rolesLusAuPlan().map((r) => r.role as string))
+  const vus = new Set<string>()
+  const roles: RoleHorsDeLaLecture[] = []
+  for (const ligne of reponse.data as unknown[]) {
+    const champs = ligne !== null && typeof ligne === 'object' ? (ligne as Record<string, unknown>) : null
+    if (champs === null || typeof champs.role !== 'string' || typeof champs.compte !== 'string') {
+      return { roles: null, motif: 'plan comptable illisible' }
+    }
+    const { role, compte, origine } = champs
+    if (vus.has(role)) return { roles: null, motif: `plan comptable illisible : le rôle « ${role} » y paraît deux fois` }
+    vus.add(role)
+    if (lus.has(role)) continue
+    if (!FORME_COMPTE_DE_ROLE.test(compte)) {
+      return { roles: null, motif: `plan comptable illisible : « ${compte} » n’est pas un compte du rôle « ${role} »` }
+    }
+    if (typeof origine !== 'string' || origine === '') {
+      return { roles: null, motif: `plan comptable illisible : l’origine du rôle « ${role} » n’est pas lue` }
+    }
+    roles.push({ role, compte, regle: origine !== 'application' })
+  }
+  return { roles, motif: null }
 }
 
 /**

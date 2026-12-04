@@ -7,6 +7,7 @@ import {
   etatDuPlanPropose,
   nomDuRole,
   phraseDesBanquesReunies,
+  refusDesRolesHorsDeLaLecture,
 } from './planDepuisLaBalanceVue'
 import { PLAN_LU_PAR_DEFAUT } from '../test/modeles'
 
@@ -19,8 +20,8 @@ const DEUX_BANQUES = [ligne('5121', 'Banque A', 100, 0), ligne('5122', 'Banque B
 describe('etatDuPlanPropose', () => {
   it('demande un choix tant qu’un rôle au choix n’en a pas, puis dit ce qui change', () => {
     const propositions = planDepuisLaBalance(DEUX_BANQUES, PLAN_LU_PAR_DEFAUT, [])
-    expect(etatDuPlanPropose(propositions, {}, PLAN_LU_PAR_DEFAUT)).toEqual({ etat: 'a_choisir', roles: ['banque'] })
-    const etat = etatDuPlanPropose(propositions, { banque: '512100' }, PLAN_LU_PAR_DEFAUT)
+    expect(etatDuPlanPropose(propositions, {}, PLAN_LU_PAR_DEFAUT, [])).toEqual({ etat: 'a_choisir', roles: ['banque'] })
+    const etat = etatDuPlanPropose(propositions, { banque: '512100' }, PLAN_LU_PAR_DEFAUT, [])
     expect(etat.etat).toBe('a_regler')
     if (etat.etat !== 'a_regler') return
     expect(etat.changements.map((c) => c.role)).toEqual(['banque', 'exploitant'])
@@ -29,12 +30,25 @@ describe('etatDuPlanPropose', () => {
 
   it('garder le compte du plan (null) et refuser les propositions laissent le plan à jour', () => {
     const propositions = planDepuisLaBalance(DEUX_BANQUES, PLAN_LU_PAR_DEFAUT, [])
-    expect(etatDuPlanPropose(propositions, { banque: null, exploitant: null }, PLAN_LU_PAR_DEFAUT)).toEqual({ etat: 'a_jour' })
+    expect(etatDuPlanPropose(propositions, { banque: null, exploitant: null }, PLAN_LU_PAR_DEFAUT, [])).toEqual({ etat: 'a_jour' })
+  })
+
+  it('un rôle réglé hors de la lecture du plan (le personnel, B7) retient le clic qui le remettrait au catalogue', () => {
+    const propositions = planDepuisLaBalance(DEUX_BANQUES, PLAN_LU_PAR_DEFAUT, [])
+    const personnel = { role: 'personnel', compte: '421100', regle: true }
+    // `regler_plan_du_dossier` retire toute ligne du dossier avant d'écrire la liste, qui ne nomme pas le personnel.
+    expect(etatDuPlanPropose(propositions, { banque: '512100' }, PLAN_LU_PAR_DEFAUT, [personnel]))
+      .toEqual({ etat: 'refus', refus: refusDesRolesHorsDeLaLecture([personnel]) })
+    expect(refusDesRolesHorsDeLaLecture([personnel])).toContain('le rôle « personnel » (421100), que cette carte ne lit pas')
+    // Au catalogue, il n'y a rien à perdre : le clic part. Et un plan gardé ne règle rien : il reste à jour.
+    expect(etatDuPlanPropose(propositions, { banque: '512100' }, PLAN_LU_PAR_DEFAUT, [{ ...personnel, compte: '421000', regle: false }]).etat)
+      .toBe('a_regler')
+    expect(etatDuPlanPropose(propositions, { banque: null, exploitant: null }, PLAN_LU_PAR_DEFAUT, [personnel])).toEqual({ etat: 'a_jour' })
   })
 
   it('dit le refus du module, à ses mots, sur un choix qui n’est pas un candidat', () => {
     const propositions = planDepuisLaBalance(DEUX_BANQUES, PLAN_LU_PAR_DEFAUT, [])
-    const etat = etatDuPlanPropose(propositions, { banque: '512900' }, PLAN_LU_PAR_DEFAUT)
+    const etat = etatDuPlanPropose(propositions, { banque: '512900' }, PLAN_LU_PAR_DEFAUT, [])
     expect(etat).toEqual({ etat: 'refus', refus: 'Le compte « 512900 » n’est pas l’un des comptes de la balance proposés pour le rôle « banque ».' })
   })
 })

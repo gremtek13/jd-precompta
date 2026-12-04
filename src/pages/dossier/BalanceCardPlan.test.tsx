@@ -10,7 +10,9 @@ import { ROLES_DE_LA_BASE } from '../../test/rolesDeLaBase'
 // ses deux états du drapeau (`PLAN_DEPUIS_LA_BALANCE_PREVU`, joué par un accesseur). Le calcul est gardé à part
 // (planDepuisLaBalance.test.ts, planDepuisLaBalanceVue.test.ts) ; ici, ce qu'aucun calcul pur ne voit : la lecture des
 // catégories qui retient tout geste, le choix entre plusieurs comptes, l'écarté dit avant le clic, le réglage sous verrou
-// PUIS la relecture du plan, et les à-nouveaux rangés sur le plan relu — la carte d'hier, drapeau baissé.
+// PUIS la relecture du plan, et les à-nouveaux rangés sur le plan relu — la carte d'hier, drapeau baissé. Et le rôle que la
+// base porte hors de la lecture du plan (le personnel des notes de frais, B7), lu par la carte à son ouverture : un compte
+// de la balance égal au sien s'ouvre sous son numéro, et le réglage qui le remettrait au catalogue se refuse.
 
 const drapeau = vi.hoisted(() => ({ leve: true }))
 vi.mock('../../lib/planDepuisLaBalance', async (original) => {
@@ -25,6 +27,9 @@ const faux = vi.hoisted(() => ({
   lecturesCategories: 0,
   // Le plan que la base tient : le réglage le remplace, la relecture le rend.
   planEnBase: [] as { role: string; compte: string; libelle: string | null; prefixe_auxiliaire: string | null }[],
+  // Le personnel des notes de frais tel que `plan_du_dossier` le rend (hors de la lecture du plan), et son origine.
+  personnel: { compte: '421000', origine: 'application' } as { compte: string; origine: string },
+  refusLecturePlan: null as string | null,
   appels: [] as { nom: string; args: Record<string, unknown> }[],
   refusReglage: null as string | null,
   retenueReglage: null as Promise<void> | null,
@@ -64,16 +69,21 @@ vi.mock('../../lib/supabase', () => ({
       }
       if (nom === 'plan_du_dossier') {
         if (faux.retenueRelecture) await faux.retenueRelecture
+        if (faux.refusLecturePlan) return { data: null, error: { message: faux.refusLecturePlan } }
         return {
-          data: ROLES_DE_LA_BASE.map((r) => {
-            const regle = faux.planEnBase.find((l) => l.role === r.role)
-            return {
-              role: r.role,
-              compte: regle?.compte ?? r.compteDefaut,
-              libelle: regle?.libelle ?? r.libelleDefaut,
-              prefixe_auxiliaire: regle?.prefixe_auxiliaire ?? r.prefixeAuxiliaireDefaut,
-            }
-          }),
+          data: [
+            ...ROLES_DE_LA_BASE.map((r) => {
+              const regle = faux.planEnBase.find((l) => l.role === r.role)
+              return {
+                role: r.role,
+                compte: regle?.compte ?? r.compteDefaut,
+                libelle: regle?.libelle ?? r.libelleDefaut,
+                prefixe_auxiliaire: regle?.prefixe_auxiliaire ?? r.prefixeAuxiliaireDefaut,
+                origine: regle ? 'dossier' : 'application',
+              }
+            }),
+            { role: 'personnel', compte: faux.personnel.compte, libelle: 'Personnel — rémunérations dues', prefixe_auxiliaire: null, origine: faux.personnel.origine },
+          ],
           error: null,
         }
       }
@@ -125,6 +135,8 @@ beforeEach(() => {
   faux.categoriesEnPartie = false
   faux.lecturesCategories = 0
   faux.planEnBase = []
+  faux.personnel = { compte: '421000', origine: 'application' }
+  faux.refusLecturePlan = null
   faux.appels = []
   faux.refusReglage = null
   faux.retenueReglage = null
@@ -155,8 +167,9 @@ describe('BalanceCard — la reprise propose le plan (drapeau levé)', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Régler le plan' })) })
     // La confirmation NOMME ce qui change.
     expect(vi.mocked(window.confirm).mock.calls[0][0]).toContain('Banque : 512000 « Banque » → 512200 « Banque B »')
-    expect(nomsDesAppels()).toEqual(['regler_plan_du_dossier', 'plan_du_dossier'])
-    expect(faux.appels[0].args).toEqual({
+    // La carte a lu le plan à son ouverture (les rôles hors de sa lecture), puis le règle et le relit.
+    expect(nomsDesAppels()).toEqual(['plan_du_dossier', 'regler_plan_du_dossier', 'plan_du_dossier'])
+    expect(faux.appels[1].args).toEqual({
       p_dossier_id: 'dossier-de-test',
       p_comptes: [{ role: 'banque', compte: '512200', libelle: 'Banque B', prefixe_auxiliaire: null }],
     })
@@ -195,7 +208,7 @@ describe('BalanceCard — la reprise propose le plan (drapeau levé)', () => {
 
     expect(screen.queryByRole('button', { name: 'Régler le plan' })).toBeNull()
     expect(screen.getByText('2. Ouvrir le dossier avec ces soldes, sur ce plan')).toBeTruthy()
-    expect(nomsDesAppels()).toEqual([])
+    expect(nomsDesAppels()).toEqual(['plan_du_dossier'])
   })
 
   it('dit avant le clic le compte écarté parce qu’il est celui d’une catégorie, et ne l’envoie pas', async () => {
@@ -207,7 +220,7 @@ describe('BalanceCard — la reprise propose le plan (drapeau levé)', () => {
     expect(screen.getByText(/Écarté : 625100 Carburant : c’est, à des zéros près, le compte d’une catégorie du dossier \(625100\)/)).toBeTruthy()
     // Les honoraires changent le libellé du 706000 : le réglage part, sans le 625100.
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Régler le plan' })) })
-    const comptes = faux.appels[0].args.p_comptes as { role: string }[]
+    const comptes = faux.appels.find((a) => a.nom === 'regler_plan_du_dossier')!.args.p_comptes as { role: string }[]
     expect(comptes.map((c) => c.role)).not.toContain('indemnites_kilometriques')
   })
 
@@ -233,13 +246,13 @@ describe('BalanceCard — la reprise propose le plan (drapeau levé)', () => {
 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Régler le plan' })) })
     expect(screen.getByText(/ne se change plus : il porte déjà 2 à-nouveau/)).toBeTruthy()
-    expect(nomsDesAppels()).toEqual(['regler_plan_du_dossier'])
+    expect(nomsDesAppels()).toEqual(['plan_du_dossier', 'regler_plan_du_dossier'])
     expect(plansRelus).toHaveLength(0)
     expect(screen.queryByText(/2\. Ouvrir le dossier/)).toBeNull()
 
     faux.refusReglage = null
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Régler le plan' })) })
-    expect(nomsDesAppels()).toEqual(['regler_plan_du_dossier', 'regler_plan_du_dossier', 'plan_du_dossier'])
+    expect(nomsDesAppels()).toEqual(['plan_du_dossier', 'regler_plan_du_dossier', 'regler_plan_du_dossier', 'plan_du_dossier'])
   })
 
   it('les catégories lues en partie retiennent tout geste : ni choix, ni réglage, ni à-nouveaux', async () => {
@@ -251,7 +264,42 @@ describe('BalanceCard — la reprise propose le plan (drapeau levé)', () => {
     expect(screen.queryByLabelText('Compte du rôle « Banque »')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Régler le plan' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Enregistrer les à-nouveaux/ })).toBeNull()
-    expect(nomsDesAppels()).toEqual([])
+    expect(nomsDesAppels()).toEqual(['plan_du_dossier'])
+  })
+
+  it('le personnel des notes de frais (B7) : un 4210000 de la balance s’ouvre sur le 421000 du rôle, comme la base le veut', async () => {
+    await monter()
+    await deposer(['Compte;Libelle;Debit;Credit', '512000;Banque;500,00;0,00', '4210000;Salaires dus;0,00;200,00',
+      '108;Compte de l\'exploitant;0,00;300,00'].join('\n'))
+
+    expect(await screen.findByText('2. Ouvrir le dossier avec ces soldes, sur ce plan')).toBeTruthy()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les à-nouveaux' })) })
+    const lignes = faux.appels.find((a) => a.nom === 'enregistrer_a_nouveaux')!.args.p_lignes as { compte: string; compte_origine: string }[]
+    expect(lignes.find((l) => l.compte_origine === '4210000')?.compte).toBe('421000')
+  })
+
+  it('un personnel que le dossier règle retient le réglage qui le remettrait au catalogue, et le dit avant le clic', async () => {
+    faux.personnel = { compte: '421100', origine: 'modele_du_cabinet' }
+    await monter()
+    await deposer(DEUX_BANQUES)
+    fireEvent.change(screen.getByLabelText('Compte du rôle « Banque »'), { target: { value: '512100' } })
+
+    expect(screen.getByText(/Le plan du dossier règle le rôle « personnel » \(421100\), que cette carte ne lit pas/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Régler le plan' })).toBeNull()
+    expect(screen.queryByText(/2\. Ouvrir le dossier/)).toBeNull()
+    expect(nomsDesAppels()).toEqual(['plan_du_dossier'])
+  })
+
+  it('le plan lu en partie retient tout geste : ni choix, ni réglage, ni à-nouveaux', async () => {
+    faux.refusLecturePlan = 'réseau coupé'
+    await monter()
+    await deposer(DEUX_BANQUES)
+
+    expect(await screen.findByText(/Le plan du dossier n'a pas pu être lu en entier \(plan comptable refusé : réseau coupé\)/)).toBeTruthy()
+    expect(screen.queryByLabelText('Compte du rôle « Banque »')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Régler le plan' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Enregistrer les à-nouveaux/ })).toBeNull()
+    expect(nomsDesAppels()).toEqual(['plan_du_dossier'])
   })
 })
 

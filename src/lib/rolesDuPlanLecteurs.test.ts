@@ -58,10 +58,12 @@ function emploisDuCatalogue(source: Source): number {
 // `rolesLusAuPlan()`, et n'a rien à faire ici.
 const EXCEPTIONS: Readonly<Record<string, { nombre: number; raison: string }>> = {
   'src/lib/aNouveaux.ts': {
-    nombre: 3,
-    raison: 'les à-nouveaux ne portent que des comptes de bilan (classes 1 à 5 : `preparerAvec` écarte les classes 6, 7 '
-      + 'et 8 avant de ranger, `refusDUnANouveau` ne juge que `^[1-5]`) ; les comptes du change (656/666, 756/766) sont '
-      + 'des comptes de résultat, qu’aucun à-nouveau ne range ni ne refuse.',
+    nombre: 1,
+    raison: '`compteQueLApplicationEcritSurLePlan` seul : il DIT, sans rien ranger ni refuser, le compte que l’application '
+      + 'écrit sous la racine d’un rôle ; les à-nouveaux ne portent que des comptes de bilan (classes 1 à 5 : `preparerAvec` '
+      + 'écarte les classes 6, 7 et 8 avant de ranger), et les comptes du change (656/666, 756/766) sont des comptes de '
+      + 'résultat. Le rangement et le refus de PC6 jugent, eux, tous les rôles de la base : `rolesLusAuPlan()` et ceux '
+      + 'qu’elle porte hors de la lecture du plan (le personnel des notes de frais, B7), lus à part.',
   },
   'src/lib/caisseClient.ts': {
     nombre: 2,

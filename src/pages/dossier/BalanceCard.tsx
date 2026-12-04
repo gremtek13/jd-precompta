@@ -13,9 +13,11 @@ import { CATEGORIES_DU_DOSSIER_PREVUES } from '../../lib/categoriesDuDossier'
 import CategoriesDeLaBalance from './CategoriesDeLaBalance'
 import { PLAN_DEPUIS_LA_BALANCE_PREVU, planDepuisLaBalance, type ChoixDuPlan, type PlanLu } from '../../lib/planDepuisLaBalance'
 import {
+  lireLePlanDeLaReprise,
   lireLesComptesDesCategories,
   reglerPuisRelireLePlan,
   type LectureDesComptesDesCategories,
+  type LectureDesRolesHorsDuPlan,
 } from '../../lib/planDepuisLaBalanceLecture'
 import {
   confirmationDuReglage,
@@ -107,6 +109,11 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
   // son réglage ; les choix du cabinet, rôle par rôle (remis à zéro avec le fichier).
   const [categoriesLues, setCategoriesLues] = useState<LectureDesComptesDesCategories | null>(null)
   const categories = categoriesLues && categoriesLues.dossierId === dossierId ? categoriesLues : null
+  // Les rôles que la base porte hors de la lecture du plan (le personnel des notes de frais) : `enregistrer_a_nouveaux`
+  // les juge comme les autres, la carte les lit avec le dossier, à l'ouverture puis à chaque relecture du plan.
+  const [horsLus, setHorsLus] = useState<LectureDesRolesHorsDuPlan | null>(null)
+  const hors = horsLus && horsLus.dossierId === dossierId ? horsLus : null
+  const horsDuDossier = hors?.etat === 'lus' ? hors.roles : null
   const [planRelu, setPlanRelu] = useState<{ dossierId: string; lu: PlanLu } | null>(null)
   const lu: PlanLu = planRelu && planRelu.dossierId === dossierId ? planRelu.lu : planLu
   const plan = lu.plan
@@ -122,6 +129,9 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
     let annule = false
     lireLesComptesDesCategories(dossierId).then((lecture) => {
       if (!annule) setCategoriesLues(lecture)
+    })
+    lireLePlanDeLaReprise(dossierId).then((lecture) => {
+      if (!annule) setHorsLus(lecture.hors)
     })
     return () => { annule = true }
   }, [dossierId])
@@ -174,13 +184,14 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
   // Seulement sur une balance reconnue ET équilibrée : sur un fichier amputé, préparer des à-nouveaux
   // reviendrait à ouvrir un dossier sur des soldes dont on sait qu'ils sont faux.
   const balanceEquilibree = lecture?.colonnes && controle?.equilibree ? lecture.lignes : null
-  // PC6 : le plan que la balance propose, sur des catégories lues EN ENTIER — sinon aucune proposition, donc aucun geste.
-  const propositions = PLAN_DEPUIS_LA_BALANCE_PREVU && balanceEquilibree && categories?.etat === 'lus'
+  // PC6 : le plan que la balance propose, sur des catégories ET des rôles hors du plan lus EN ENTIER — sinon aucune
+  // proposition, donc aucun geste.
+  const propositions = PLAN_DEPUIS_LA_BALANCE_PREVU && balanceEquilibree && categories?.etat === 'lus' && horsDuDossier !== null
     ? planDepuisLaBalance(balanceEquilibree, lu, categories.comptes) : null
-  const etatDuPlan = propositions ? etatDuPlanPropose(propositions, choix, lu) : null
+  const etatDuPlan = propositions && horsDuDossier !== null ? etatDuPlanPropose(propositions, choix, lu, horsDuDossier) : null
   // Le drapeau levé, les à-nouveaux ne se préparent que sur un plan à jour : rangés sur un autre, la base les refuserait.
   const planPret = !PLAN_DEPUIS_LA_BALANCE_PREVU || etatDuPlan?.etat === 'a_jour'
-  const preparation = balanceEquilibree && planPret ? preparerANouveaux(balanceEquilibree, exercice, plan) : null
+  const preparation = balanceEquilibree && planPret ? preparerANouveaux(balanceEquilibree, exercice, plan, horsDuDossier) : null
   const anneeCourante = new Date().getFullYear()
   const exercicesProposes = [anneeCourante - 3, anneeCourante - 2, anneeCourante - 1, anneeCourante, anneeCourante + 1]
 
@@ -199,6 +210,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
         return
       }
       const relue = reglageFait.lecture
+      setHorsLus(reglageFait.hors)
       if (relue.plan === null) {
         setErreurReglage(`Le plan a été réglé, mais il n’a pas pu être relu (${relue.motif}) : rechargez la page avant d’ouvrir le dossier.`)
         return
@@ -440,6 +452,19 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
                   consequence={
                     'Le plan ne se propose pas, et les à-nouveaux ne s’enregistrent pas : un compte de la balance pourrait '
                     + 'être celui d’une catégorie, que le plan ne prend pas. Rechargez la page.'
+                  }
+                />
+              )}
+              {categories?.etat === 'lus' && hors === null && <p className="muted">Lecture du plan du dossier…</p>}
+              {hors?.etat === 'incomplets' && (
+                <BandeauLecturePartielle
+                  quoi="Le plan du dossier"
+                  accord="lu"
+                  motif={hors.motif}
+                  consequence={
+                    'Le plan ne se propose pas, et les à-nouveaux ne s’enregistrent pas : un compte de la balance pourrait '
+                    + 'être celui d’un rôle que la base tient hors de cette lecture (le personnel des notes de frais), '
+                    + 'qu’elle refuserait. Rechargez la page.'
                   }
                 />
               )}
