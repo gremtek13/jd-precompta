@@ -23,7 +23,7 @@ const RETOUR = readFileSync(resolve(RACINE, 'supabase/preparees/retour/202611071
 describe('les trois cases de B1 : la lecture des droits du client, drapeau levé', () => {
   it('nomme chaque case `droit_*` de `memberships` dans l’export, dans l’ordre des migrations, et rien d’autre', () => {
     const source = readFileSync(resolve(RACINE, 'src/context/AuthContext.tsx'), 'utf8')
-    const levee = /TROIS_CASES_EXPORTEES\s*\?\s*'([^']+)'/.exec(source)?.[1]
+    const levee = /TROIS_CASES_EXPORTEES\s*\?\s*(?:colonnesAvecLaCaseDossier\(\s*)?'([^']+)'/.exec(source)?.[1]
     expect(levee, 'la branche levée de COLONNES_DES_DROITS').toBeDefined()
     const schema = resolve(RACINE, 'supabase/schema')
     const cases: string[] = []

@@ -80,7 +80,7 @@ describe('la case « Dossier » : la garde redite', () => {
 
 describe('la case « Dossier » : la forme à neuf', () => {
   it('ses neuf paramètres partent toujours, dans l’ordre de la signature, le seul cliqué non nul', () => {
-    const signature = /create function public\.changer_droits_acces\(([^)]*)\)/.exec(MIGRATION)?.[1]
+    const signature = /create function public\.changer_droits_acces\(([^)]*)\)/i.exec(MIGRATION)?.[1]
     expect(signature, 'la forme à neuf de la migration').toBeDefined()
     const noms = signature!.split(',').map((p) => p.trim().split(/\s+/)[0])
     expect(noms).toHaveLength(9)

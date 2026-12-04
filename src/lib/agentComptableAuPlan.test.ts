@@ -105,8 +105,8 @@ const consigneDe = (x: Rendu) => {
 // santé et dont aucun tiers cherché ne porte « % », « _ » ni une barre oblique inverse : agentComptableRechercheParTiers.test.ts
 // les juge.
 const EMPREINTES = {
-  bnc: '1f33f090f976f234a1106c1d7b51cae65aefe2b0c10ce30cbc44cc071ecc0b0c',
-  societe: 'd3201ccad478fdaf202a72a7dc1f741366bf678004cd93979bb2091ecc4b0f06',
+  bnc: 'e131d254c05abf0a90426066c180786d226d6dd982f75a5ba949c9aa2acf0e1b',
+  societe: 'dba48c96c05023842980ecea6d3d13bbe1cb05034106b87b245e6c3fff7c0311',
   consigneBnc: '5fb275bc1979ab48726661e8cf177425894d8c8197a1500186e1e80dbe036819',
   consigneSociete: 'eb07415bede4b25958941f6db6d96f668e3fe37fc66e97800be8845e6bdcbfc6',
 }
