@@ -57780,6 +57780,7 @@ production à 291 (lecture seule) : aucun 5xx, aucune table neuve sans RLS, aucu
 journaux de 282 ajoutés à la liste des advisors volontaires. Réponses du cabinet du 04/12/2026 : NAVTEL-Q1 (A), les cinq écrans
 du client restent atteints par les tuiles de l'accueil sur téléphone ; NDFAUTO-Q1 (A), la règle de la 288 reste (un accès
 « Achats » peut approuver sa propre note), sans migration.
+
 ### 04/12/2026 — LA DÉMONSTRATION RÉGÉNÉRÉE À 291 : LE RETRAIT PAR LE SUPER-ADMINISTRATEUR, LES ÉCRANS NEUFS EN DIRECT
 
 (Agent architecte.) Sur une copie de la réplique à 291 (`copie_b3b_inal5`), `script.mts` rend un script identique à l'octet
