@@ -1,9 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { useEffect } from 'react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientUpload from './ClientUpload'
 import { LIGNE_DU_BORDEREAU_DANS_MES_PIECES, LIGNE_DU_BORDEREAU_SANS_MA_BANQUE } from '../lib/consigneDuBordereau'
 import { ModulesFournis } from '../context/ModulesOuverts'
+import { LIEN_DEPUIS_MES_PIECES, arriveeDemandee } from '../lib/assuranceMaladieDansMaBanque'
 import { MODULES_OPTIONNELS } from '../lib/modulesDuCabinet'
 import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE } from '../lib/refusDesBordereaux'
 
@@ -148,10 +150,32 @@ describe('ClientUpload — le renvoi à « Ma banque » suit le module et la cas
     )
   }
 
-  it('le module ouvert, la case relue : le renvoi', async () => {
+  it('le module ouvert, la case relue : le renvoi, et le lien qui mène aux sections de « Ma banque »', async () => {
     faux.codes['dossier-a'] = '86.90E'
     monterSous(MODULES_OPTIONNELS)
     await waitFor(() => expect(ligne()?.textContent).toBe(LIGNE_DU_BORDEREAU_DANS_MES_PIECES))
+    const lien = screen.getByRole('link', { name: LIEN_DEPUIS_MES_PIECES })
+    expect(lien.getAttribute('href')).toBe('/ma-banque')
+    // Le clic porte l'état de navigation que « Ma banque » prend une fois (lib/assuranceMaladieDansMaBanque.ts).
+    let etat: unknown = null
+    function Arrivee() {
+      const lu = useLocation().state
+      useEffect(() => { etat = lu }, [lu])
+      return null
+    }
+    cleanup()
+    render(
+      <ModulesFournis etat={{ etat: 'lus', ouverts: MODULES_OPTIONNELS }}>
+        <MemoryRouter>
+          <Routes>
+            <Route path="/" element={<ClientUpload key={faux.dossier} />} />
+            <Route path="/ma-banque" element={<Arrivee />} />
+          </Routes>
+        </MemoryRouter>
+      </ModulesFournis>,
+    )
+    fireEvent.click(await screen.findByRole('link', { name: LIEN_DEPUIS_MES_PIECES }))
+    await waitFor(() => expect(arriveeDemandee(etat)).toBe(true))
   })
 
   it('le module fermé au cabinet : la première phrase, sans renvoi', async () => {
@@ -159,6 +183,7 @@ describe('ClientUpload — le renvoi à « Ma banque » suit le module et la cas
     monterSous(MODULES_OPTIONNELS.filter((m) => m !== 'assurance_maladie'))
     await waitFor(() => expect(ligne()?.textContent).toBe(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE))
     expect(ligne()?.textContent).not.toContain('Facturé à')
+    expect(screen.queryByRole('link', { name: LIEN_DEPUIS_MES_PIECES })).toBeNull()
   })
 
   it('la case « Banque » que la base ne porte pas (même si la connexion la croyait), ou illisible : sans renvoi', async () => {

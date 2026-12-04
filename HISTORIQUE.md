@@ -58128,3 +58128,13 @@ Branchée où les mots se composent : points de la Vue d'ensemble (libellé et d
 Intacts : commentaires, refus de la base redits mot pour mot, exports, e-mails, Edge Functions, blocs copiés ; ce qui reste du parcours (prose JSX littérale de Clôture, Informations, Accès, Factures, espace client) attend d'être passé par `typo` écran par écran.
 Cinq tests lisaient `textContent` en espaces simples : ils normalisent les insécables (`BanqueTab`, `ChecklistTab`) ou comparent à `typo(...)` (`ModulesDeVotreCabinet`) ; `getByText` y échappe, son normaliseur compte U+00A0 comme un espace.
 Le banc de capture n'est pas à rejouer : ni `index.css` ni la coque ne changent.
+
+### 04/12/2026 — « MA BANQUE » : L'ASSURANCE MALADIE ATTEINTE D'UN GESTE, LE CRÉDIT CPAM, LE REMPLACEMENT SANS « EN BASE »
+
+(Agent dev, sans migration ni lecture nouvelle.) Un lien en tête de « Ma banque » (`lib/assuranceMaladieDansMaBanque.ts`) défile
+jusqu'au bloc `#assurance-maladie` et pose le focus sur le titre des paiements ; montré le relevé lu, le module ouvert, la règle de
+la section sur le seul code NAF (un dossier ouvert par ses seuls imports garde ses sections, sans lien : le côté fermé). « Mes
+pièces » y mène sous la consigne du bordereau, là où elle renvoie à « Ma banque », par l'état de navigation (`HashRouter`), pris une
+fois puis effacé. La fiche d'un crédit que `nommeLAssuranceMaladie` reconnaît (le signal de NOE5) dit, en santé, qu'il se justifie
+par l'import des paiements, jamais par un bordereau. Le remplacement d'une journée dit au client « à ce jour » et « déjà importé »,
+le cabinet garde « en base ». Tests : le module, l'écran de « Ma banque », le lien de « Mes pièces », les mots des deux espaces.
