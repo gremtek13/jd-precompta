@@ -357,6 +357,20 @@ export const PRESENTATION_DE_MES_DEMANDES = 'Ce que ton cabinet te demande. Pour
   + '« Mes pièces », puis choisis-le ici. Ta réponse ne se modifie pas une fois envoyée ; tu peux en envoyer une autre tant '
   + 'que la demande n’est pas close.'
 
+/** Le lien d'une demande vers « Mes pièces », où se fait le dépôt qu'elle attend. */
+export const LIEN_DEPOSER_DANS_MES_PIECES = 'Déposer dans « Mes pièces »'
+
+/**
+ * Le lien vers « Mes pièces » s'offre-t-il sous une demande (relecture de « Mes pièces », 04/12/2026) ? Une demande ne reçoit
+ * pas de fichier elle-même — elle cite un dépôt déjà fait (`depotsCitables`) — et le client devait quitter l'écran pour le
+ * trouver. Seulement sur une demande OUVERTE (pas close) qui attend un fichier (`fichier` ou `les_deux`), et seulement si la
+ * route existe pour cet accès (`mesPiecesOuverte` : la règle des modules du cabinet, celle qui monte la route) — jamais un
+ * lien vers une adresse qui renverrait à l'accueil.
+ */
+export function lienDeDepotOffert(demande: Pick<DemandeDuCabinet, 'attendu' | 'close_le'>, mesPiecesOuverte: boolean): boolean {
+  return mesPiecesOuverte && demande.close_le === null && (demande.attendu === 'fichier' || demande.attendu === 'les_deux')
+}
+
 /** Ce que dit « Mes documents » à un accès qui ne porte plus « Documents » sur la société affichée. */
 export const SANS_LA_CASE_DOCUMENTS = 'Ton cabinet n’a pas ouvert « Documents » dans ton espace pour cette société : ses documents ne s’affichent '
   + 'pas ici. Demande-lui de l’ouvrir.'

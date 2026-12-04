@@ -90,7 +90,9 @@ describe('trierLignes, par type de colonne', () => {
 describe('le sélecteur « Trier par » d’un tableau replié', () => {
   it('offre l’origine puis chaque colonne dans les deux sens, et relit sa valeur', () => {
     const choix = choixDuSelecteur(colonnes)
-    expect(choix[0]).toEqual({ valeur: '', libelle: 'Ordre d’origine' })
+    expect(choix[0]).toEqual({ valeur: '', libelle: 'Ordre habituel' })
+    // Un mot d'usage, jamais le mot de développeur d'hier (relecture de « Mes pièces », 04/12/2026).
+    expect(choix.some((c) => /origine/i.test(c.libelle))).toBe(false)
     expect(choix).toHaveLength(1 + 2 * colonnes.length)
     expect(choix[1].libelle).toBe('Date — plus ancienne d’abord')
     const etat = etatDuSelecteur('tiers:decroissant', colonnes)

@@ -8,7 +8,7 @@ import {
   motifDit, natureDite, ouverturesDuDocument, PRESENTATION_DE_MES_DEMANDES, PRESENTATION_DE_MES_DOCUMENTS,
   SANS_LA_CASE_DOCUMENTS, type DemandeDuCabinet, type DocumentDuCabinet, type ReponseALaDemande,
   accesProposables, accesProposeDOffice, CHOISIS_L_ACCES, confirmationDeLaRelanceParEmail, PLAFOND_DE_LA_RELANCE_PAR_EMAIL, derniereRelanceDiteAuClient,
-  issueDeLaRelanceParEmail, relancesDitesAuCabinet, type RelanceDeLaDemande,
+  issueDeLaRelanceParEmail, relancesDitesAuCabinet, type RelanceDeLaDemande, LIEN_DEPOSER_DANS_MES_PIECES, lienDeDepotOffert,
 } from './documentsEtDemandesVue'
 import { motsDuCabinet } from './espaceVentes'
 import { TROIS_CASES_EXPORTEES } from './troisCasesDeLAcces'
@@ -30,6 +30,20 @@ const demande = (p: Partial<DemandeDuCabinet>): DemandeDuCabinet => ({
 const reponse = (p: Partial<ReponseALaDemande>): ReponseALaDemande => ({
   id: 'r1', dossier_id: 'd1', demande_id: 'dm1', auteur: 'u1', texte: 'Voici', fichier: null, piece_id: null, document_id: null,
   fichier_sha256: null, ecrite_le: '2026-11-10T10:00:00Z', ...p,
+})
+
+describe('le lien d’une demande vers « Mes pièces »', () => {
+  it('sur une demande ouverte qui attend un fichier, et seulement si la route existe pour cet accès', () => {
+    const ouverte = { close_le: null }
+    expect(lienDeDepotOffert({ ...ouverte, attendu: 'fichier' }, true)).toBe(true)
+    expect(lienDeDepotOffert({ ...ouverte, attendu: 'les_deux' }, true)).toBe(true)
+    expect(lienDeDepotOffert({ ...ouverte, attendu: 'reponse' }, true)).toBe(false)
+    expect(lienDeDepotOffert({ ...ouverte, attendu: 'inconnu' }, true)).toBe(false)
+    expect(lienDeDepotOffert({ close_le: '2026-11-08T09:00:00Z', attendu: 'fichier' }, true)).toBe(false)
+    expect(lienDeDepotOffert({ ...ouverte, attendu: 'fichier' }, false)).toBe(false)
+    expect(LIEN_DEPOSER_DANS_MES_PIECES).toBe('Déposer dans « Mes pièces »')
+    expect(motsDuCabinet(LIEN_DEPOSER_DANS_MES_PIECES)).toEqual([])
+  })
 })
 
 describe('les mots d’une ligne', () => {

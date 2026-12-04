@@ -404,6 +404,55 @@ describe('ClientUpload — déposer', () => {
     await deposer(container, ['photo.jpg'])
 
     await screen.findByText('photo.jpg : déjà déposé, pas réenvoyé.')
+    // Un doublon n'est pas envoyé : aucune ligne de succès.
+    expect(screen.queryByTestId('depot-reussi')).toBeNull()
+  })
+
+  // Relecture de « Mes pièces » (04/12/2026) : un dépôt réussi ne se disait nulle part près de la zone.
+  it('dit le succès près de la zone, en une ligne, ramenée à la vue', async () => {
+    poser()
+    faux.deposer.mockImplementation(depotReussi('nouvelle'))
+    const defiler = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = defiler
+    try {
+      const { container } = await monter()
+      await deposer(container, ['photo.jpg'])
+      const ligne = await screen.findByTestId('depot-reussi')
+      expect(ligne.textContent).toBe('1 fichier envoyé')
+      expect(ligne.getAttribute('role')).toBe('status')
+      await waitFor(() => expect(defiler).toHaveBeenCalledWith({ block: 'nearest' }))
+    } finally {
+      Element.prototype.scrollIntoView = avant
+    }
+  })
+
+  it('un lot mêlé dit les deux : les fichiers envoyés, et le refus', async () => {
+    poser()
+    let rang = 0
+    faux.deposer.mockImplementation((dossier: string, fichier: File) => fichier.name === 'refus.pdf'
+      ? Promise.resolve({ statut: 'erreur' as const, message: 'refusé par la base' })
+      : depotReussi(`lot-${rang++}`)(dossier, fichier))
+    const { container } = await monter()
+    await deposer(container, ['a.jpg', 'refus.pdf', 'b.jpg'])
+    expect((await screen.findByTestId('depot-reussi')).textContent).toBe('2 fichiers envoyés')
+    await screen.findByText('refus.pdf : refusé par la base.')
+  })
+
+  it('n’affirme aucun envoi quand tout le lot est refusé', async () => {
+    poser()
+    faux.deposer.mockResolvedValue({ statut: 'erreur', message: 'refusé par la base' })
+    const { container } = await monter()
+    await deposer(container, ['refus.pdf'])
+    await screen.findByText('refus.pdf : refusé par la base.')
+    expect(screen.queryByTestId('depot-reussi')).toBeNull()
+  })
+
+  it('la zone a ses deux phrases, la souris et le doigt, que la feuille de style départage', async () => {
+    poser()
+    await monter()
+    expect(screen.getByText('Glisse tes fichiers ici').className).toBe('zone-depot-souris')
+    expect(screen.getByText('Choisis tes fichiers ou prends une photo').className).toBe('zone-depot-doigt')
   })
 
   // Relecture du parcours du praticien à 390 px (04/12/2026) : après une photo, rien ne bougeait près de la zone, et le refus

@@ -58198,3 +58198,12 @@ identique), sur la réplique : 342 invariants sans faute, 207 mutations qui mord
 - Remède (`FacturesTab.tsx`, les deux espaces) : refusé, le geste quitte la rangée et entre en tête du menu « … » (`entreesDuMenu`), entrée refusée de `MenuDeLigne` (`aria-disabled`, raison écrite sous le libellé, `aria-describedby`) ; permis, le bouton de la rangée reste tel quel.
 - `FacturesTab.test.tsx` le joue au cabinet et au client « Ventes » (l'entrée, sa raison lue, `aria-disabled`, un clic qui n'ouvre rien ; la clinique garde son bouton) ; rétablir le bouton gris le fait virer au rouge. Les empreintes `RENDU_D_HIER` de `FacturesTabAcomptes.test.tsx` n'ont pas bougé.
 - `MenuDeLigne` : l'écouteur d'Échap sur `document` passe à `stopImmediatePropagation`, pour qu'un autre écouteur d'Échap posé sur `document` (une fenêtre) ne ferme pas aussi ce qui porte le menu ; ses tests restent verts.
+
+### 04/12/2026 — « MES PIÈCES » RELUE : LE SUCCÈS DIT, LA ZONE AU DOIGT, « ORDRE HABITUEL », LE LIEN DEPUIS UNE DEMANDE
+
+Quatre défauts de la relecture de « Mes pièces » à 390 px, sans migration, sans lecture nouvelle, sans droit élargi. Un dépôt réussi se dit sous la zone, au
+même endroit que le refus et ramené à la vue comme lui (« 1 fichier envoyé », « 3 fichiers envoyés », `role="status"`) : seuls les fichiers dont `deposerFichier`
+rend `ok` — l'insertion revenue avec son identifiant — s'y comptent ; un doublon ou un refus non, un lot mêlé dit les deux (`lib/retourDuDepot.ts`). La zone
+rend ses deux phrases, et `index.css` montre « Choisis tes fichiers ou prends une photo » sous `@media (hover: none), (pointer: coarse)`, la souris gardant
+« Glisse tes fichiers ici » (la zone n'ouvre rien : la phrase renvoie aux deux boutons). Le sélecteur de tri replié dit « Ordre habituel » dans les deux
+espaces (`LIBELLE_ORDRE_HABITUEL`). Une demande ouverte qui attend un fichier mène à « Mes pièces » (`lienDeDepotOffert`, sous `routeDuClientOuverte`, la règle de la route) ; banc 390 client : 0.
