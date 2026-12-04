@@ -26,6 +26,7 @@ import EncartFactureElectronique from './EncartFactureElectronique'
 import CarteEspaceClient from './CarteEspaceClient'
 import AvisChangementDeRib from '../../components/AvisChangementDeRib'
 import AlerteHausseDuChiffreDAffaires from './AlerteHausseDuChiffreDAffaires'
+import AvisDuRegimeSpecialBnc from './AvisDuRegimeSpecialBnc'
 import { useDernierChangementDeRib } from '../../lib/changementDeRibLecture'
 import { PAIEMENT_PAR_LA_CAISSE_EXPORTE } from '../../lib/paiementParLaCaisse'
 import {
@@ -37,6 +38,11 @@ import {
   TITRE_DE_LA_CARTE_DES_BORDEREAUX, type RechercheDesBordereaux,
 } from '../../lib/bordereauxDeposes'
 import type { FicheDemandee } from '../../lib/ficheDemandee'
+import { chercherLesFacturesHorsPlateforme } from '../../lib/facturesRecuesHorsPlateformeLecture'
+import {
+  BOUTON_CHERCHER_HORS_PLATEFORME, nomDeLaFacture, phraseDeLaRechercheHorsPlateforme, phraseDesPiecesSansTexte,
+  PRESENTATION_DE_LA_RECHERCHE_HORS_PLATEFORME, TITRE_DE_LA_CARTE_HORS_PLATEFORME, type RechercheHorsPlateforme,
+} from '../../lib/facturesRecuesHorsPlateforme'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useAnneeSiPresente } from '../../context/AnneeContext'
 import { filtreDeBanqueDuDetail, type FiltreDeBanque } from '../../lib/filtreDeBanqueDemande'
@@ -123,6 +129,21 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
     }
   }
   const rechercheDesBordereaux = bordereaux !== null && bordereaux !== 'en_cours' && bordereaux.dossierId === dossierId ? bordereaux : null
+  // LES FACTURES D'ACHAT REÇUES HORS DE LA PLATEFORME (FE-007 ; lib/facturesRecuesHorsPlateforme.ts) : cherchées d'un clic, comme
+  // les bordereaux — la recherche lit des textes. Gardée avec le dossier lu ; un verrou contre deux clics.
+  const [horsPlateforme, setHorsPlateforme] = useState<RechercheHorsPlateforme | 'en_cours' | null>(null)
+  const rechercheHorsPlateformeEnCours = useRef(false)
+  async function chercherHorsPlateforme() {
+    if (rechercheHorsPlateformeEnCours.current) return
+    rechercheHorsPlateformeEnCours.current = true
+    setHorsPlateforme('en_cours')
+    try {
+      setHorsPlateforme(await chercherLesFacturesHorsPlateforme(dossierId))
+    } finally {
+      rechercheHorsPlateformeEnCours.current = false
+    }
+  }
+  const rechercheHorsPlateforme = horsPlateforme !== null && horsPlateforme !== 'en_cours' && horsPlateforme.dossierId === dossierId ? horsPlateforme : null
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
   const commencerLecture = useDerniereLecture()
@@ -166,7 +187,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
   const points = useMemo(() => (lecture === null ? null : pointsDeLaChecklist(
     {
       ...lecture, relevesIncoherents: lecture.relevesIncoherents ?? [], doublonsTexte: lecture.doublonsTexte ?? [],
-      bordereauxDeposes: rechercheDesBordereaux,
+      bordereauxDeposes: rechercheDesBordereaux, facturesHorsPlateforme: rechercheHorsPlateforme,
     },
     {
       assujettiTva, periodiciteTva, statutTva, modele, frontiere, anneesValidees, aujourdHui: aujourdHuiFiscal, anneeCourante, moisEcoules,
@@ -174,7 +195,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
       offreAssuranceMaladie: { codeNaf, moduleOuvert: moduleAssuranceMaladieOuvert },
     },
   )), [
-    lecture, rechercheDesBordereaux, assujettiTva, periodiciteTva, statutTva, modele, frontiere, anneesValidees, aujourdHuiFiscal,
+    lecture, rechercheDesBordereaux, rechercheHorsPlateforme, assujettiTva, periodiciteTva, statutTva, modele, frontiere, anneesValidees, aujourdHuiFiscal,
     anneeCourante, moisEcoules, premierJourDuMois, premiereAnneeTenue, codeNaf, moduleAssuranceMaladieOuvert,
   ])
 
@@ -348,6 +369,9 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
         <AlerteHausseDuChiffreDAffaires
           dossier={{ id: dossierId, assujetti_tva: assujettiTva, mode_comptable: modele.mode }} className="span-12"
         />
+        {/* Le régime déclaratif spécial (BNC-138) : une information, hors des anomalies et de la validation ; muette sur une lecture
+            partielle, une année non couverte par le relevé, un dossier en engagement. */}
+        <AvisDuRegimeSpecialBnc dossier={{ id: dossierId, assujetti_tva: assujettiTva, mode_comptable: modele.mode }} className="span-12" />
         {/* Le point d'information des saisies du client dans sa caisse (ligne 26.6, étape C11 ; CAISSE2-Q1) : sur la caisse lue
             EN ENTIER seulement, celles que l'onglet Caisse n'a pas encore montrées dans ce navigateur. Une information, pas une
             erreur : elles comptent déjà ; aucun geste ici, le bouton mène à l'onglet. Muet sur une caisse absente ou lue en
@@ -491,6 +515,33 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
           )}
           <button type="button" className="btn btn-outline btn-sm" disabled={bordereaux === 'en_cours'} onClick={() => { void chercherLesBordereaux() }}>
             {bordereaux === 'en_cours' ? 'Recherche…' : rechercheDesBordereaux !== null ? 'Chercher de nouveau' : BOUTON_CHERCHER_LES_BORDEREAUX}
+          </button>
+        </Widget>
+
+        {/* LES FACTURES D'ACHAT REÇUES HORS DE LA PLATEFORME (FE-007) : au clic, chaque pièce nommée par sa date et le signal lu —
+            jamais le fournisseur —, et le bouton qui ouvre sa fiche. Muette sur une recherche qui n'a pas tout lu. */}
+        <Widget className="span-12" titre={TITRE_DE_LA_CARTE_HORS_PLATEFORME} sousTitre={PRESENTATION_DE_LA_RECHERCHE_HORS_PLATEFORME}>
+          {rechercheHorsPlateforme !== null && (
+            <p className={rechercheHorsPlateforme.etat === 'incomplete' ? 'error-text' : 'muted'} role="status">
+              {phraseDeLaRechercheHorsPlateforme(rechercheHorsPlateforme)}
+            </p>
+          )}
+          {rechercheHorsPlateforme?.etat === 'trouvees' && rechercheHorsPlateforme.factures.map((f) => (
+            <div key={f.id} className="check-ligne">
+              <span className="check-dot check-attention" aria-hidden="true" />
+              <div className="check-ligne-corps">
+                <div className="check-ligne-libelle">{nomDeLaFacture(f)}</div>
+              </div>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate('pieces', { dossierId, type: 'piece', id: f.id })}>
+                Ouvrir sa fiche
+              </button>
+            </div>
+          ))}
+          {phraseDesPiecesSansTexte(rechercheHorsPlateforme) !== null && (
+            <p className="muted">{phraseDesPiecesSansTexte(rechercheHorsPlateforme)}</p>
+          )}
+          <button type="button" className="btn btn-outline btn-sm" disabled={horsPlateforme === 'en_cours'} onClick={() => { void chercherHorsPlateforme() }}>
+            {horsPlateforme === 'en_cours' ? 'Recherche…' : rechercheHorsPlateforme !== null ? 'Chercher de nouveau' : BOUTON_CHERCHER_HORS_PLATEFORME}
           </button>
         </Widget>
 

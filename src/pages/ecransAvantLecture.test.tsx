@@ -744,6 +744,8 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
   'pages/dossier/AlerteHausseDuChiffreDAffaires.tsx': 'drapeau `HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE` baissé : ne rend ni ne lit rien ; '
     + 'levé, son propre test (AlerteHausseDuChiffreDAffaires.test.tsx) éprouve le silence avant la lecture et aucun geste sur une '
     + 'lecture ratée',
+  'pages/dossier/AvisDuRegimeSpecialBnc.tsx': 'un avis sans geste (BNC-138) : ne rend rien avant sa lecture ni sur une lecture '
+    + 'muette (partielle, année non couverte, engagement) ; son propre test (AvisDuRegimeSpecialBnc.test.tsx) l’éprouve',
   'components/HaussesDuChiffreDAffaires.tsx': 'drapeau `HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE` baissé : ne rend ni ne lit rien ; levé, '
     + 'son propre test (HaussesDuChiffreDAffaires.test.tsx) éprouve le silence avant les lectures et une ligne discrète sur une '
     + 'lecture ratée, jamais « aucune hausse »',

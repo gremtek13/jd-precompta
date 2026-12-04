@@ -71,6 +71,22 @@ vi.mock('../../lib/bordereauxDeposesLecture', () => ({
 }))
 afterEach(() => { bordereauxDuTest.appels = 0; bordereauxDuTest.reponse = null; bordereauxDuTest.liberer = null })
 
+// FE-007 : la recherche des factures reçues hors de la plateforme, remplacée et comptée — elle ne part qu'au clic.
+const horsPlateformeDuTest = vi.hoisted(() => ({ appels: 0, reponse: null as unknown, liberer: null as null | (() => void) }))
+vi.mock('../../lib/facturesRecuesHorsPlateformeLecture', () => ({
+  chercherLesFacturesHorsPlateforme: (dossierId: string) => {
+    horsPlateformeDuTest.appels++
+    return new Promise((resoudre) => {
+      horsPlateformeDuTest.liberer = () => resoudre({ ...(horsPlateformeDuTest.reponse as object), dossierId })
+    })
+  },
+}))
+afterEach(() => { horsPlateformeDuTest.appels = 0; horsPlateformeDuTest.reponse = null; horsPlateformeDuTest.liberer = null })
+// BNC-138 : l'avis du régime déclaratif spécial a sa lecture et son propre test (AvisDuRegimeSpecialBnc.test.tsx) ; ici, muet.
+vi.mock('../../lib/regimeSpecialBncLecture', () => ({
+  lireLeRegimeSpecialDuDossier: (dossier: { id: string }) => Promise.resolve({ dossierId: dossier.id, regime: { etat: 'muet' } }),
+}))
+
 const faux = vi.hoisted(() => ({
   parTable: {} as Record<string, unknown[]>,
   // Tables dont la lecture est REFUSÉE. Sans ce levier, « la liste des clôtures est inconnue »
@@ -3472,6 +3488,43 @@ describe('ChecklistTab — les bordereaux de télétransmission déjà déposés
     await act(async () => { bordereauxDuTest.liberer?.() })
     expect(await screen.findByText(/^Aucune pièce ni aucun document/)).toBeDefined()
     expect(screen.queryByText(/sans texte lu/)).toBeNull()
+  })
+})
+
+describe('ChecklistTab — les factures d’achat reçues hors de la plateforme (FE-007)', () => {
+  const BOUTON = 'Chercher les factures reçues hors de la plateforme'
+
+  it('ne cherche rien à l’ouverture, une seule fois sous deux clics, puis nomme par la date et ouvre la fiche', async () => {
+    poser({})
+    const onNavigate = vi.fn()
+    monter(false, TRESORERIE, [], 'trimestrielle', 'exonere', onNavigate)
+    const bouton = await screen.findByRole('button', { name: BOUTON })
+    expect(horsPlateformeDuTest.appels).toBe(0)
+    expect(screen.queryByText(/fournisseur établi en France reçues? hors de la plateforme/)).toBeNull()
+    horsPlateformeDuTest.reponse = {
+      etat: 'trouvees', sansTexte: 2,
+      factures: [{ id: 'p1', datePiece: '2026-10-12', signal: 'tva_fr' }],
+    }
+    act(() => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    expect(horsPlateformeDuTest.appels).toBe(1)
+    await act(async () => { horsPlateformeDuTest.liberer?.() })
+    expect(await screen.findByText(/^Pièce du 12\/10\/2026 — numéro de TVA français lu/)).toBeDefined()
+    expect(screen.getByText('2 pièces d’achat sans texte lu n’ont pas pu être examinées.')).toBeDefined()
+    // Le point de la liste, en attention, avec les cas légitimes dits.
+    expect(screen.getByText(/^1 facture d’achat d’un fournisseur établi en France reçue hors de la plateforme/)).toBeDefined()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ouvrir sa fiche' })[0])
+    expect(onNavigate).toHaveBeenCalledWith('pieces', { dossierId: 'dossier-de-test', type: 'piece', id: 'p1' })
+  })
+
+  it('une recherche qui n’a pas tout lu ne dit ni « aucune » ni un point', async () => {
+    poser({})
+    monter()
+    horsPlateformeDuTest.reponse = { etat: 'incomplete', motif: 'les textes lus : coupée' }
+    fireEvent.click(await screen.findByRole('button', { name: BOUTON }))
+    await act(async () => { horsPlateformeDuTest.liberer?.() })
+    expect(await screen.findByText(/^La recherche n’a pas pu tout lire \(les textes lus/)).toBeDefined()
+    expect(screen.queryByText(/^Aucune pièce d’achat lue/)).toBeNull()
+    expect(screen.queryByText(/fournisseur établi en France reçues? hors de la plateforme depuis/)).toBeNull()
   })
 })
 

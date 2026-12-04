@@ -26,7 +26,7 @@ validation d'un exercice et les restitue dans le fichier des écritures comptabl
 
 1. Toute écriture naît d'une SOURCE : une pièce, un mouvement du relevé, une opération de caisse, une facture émise ou
    un encaissement, une échéance de cotisation, un bien immobilisé, un véhicule, une déclaration de TVA, une balance
-   reprise. Aucune écriture n'est saisie librement : l'écran n'offre pas d'écriture d'opérations diverses à la main.
+   reprise. La seule saisie libre est l'écriture d'opérations diverses de l'expert-comptable, qui cite sa pièce (§ 3.9).
 2. L'application COMPOSE l'écriture dans un module pur (sans accès à la base), au centime, sur les comptes du plan du
    dossier ; la plupart des sources l'envoient à une fonction SQL qui la RECOMPOSE depuis ses propres lectures, refuse
    ce qui en diffère, puis l'écrit d'un seul tenant avec sa source. L'exception — les pièces — est dite au § 3.1.
@@ -41,8 +41,7 @@ Chaque compte que l'application écrit d'elle-même est celui d'un RÔLE. Le cat
 par défaut de chaque rôle ; `plan_comptable_dossier` en remplace un pour un dossier ; `compte_du_role()` rend, en base,
 le compte d'un rôle (son défaut quand le dossier ne règle rien), et `plan_du_dossier()` le plan entier à l'application,
 que `lib/planComptable.ts` lit (`lireLePlanDuDossier`, `ROLES_COMPTABLES`, `PLAN_PAR_DEFAUT`). Plan absent ou incomplet,
-aucun onglet comptable ne se monte. Aujourd'hui chaque dossier suit le plan par défaut : régler le plan d'un dossier
-(PC4, `regler_plan_du_dossier()`, migration préparée dans `supabase/preparees/`, non appliquée) reste à faire.
+aucun onglet comptable ne se monte. Le plan d'un dossier se règle par `regler_plan_du_dossier()` seule.
 
 Les rôles qu'un BNC en trésorerie rencontre, et leur compte par défaut :
 
@@ -62,7 +61,9 @@ Les rôles qu'un BNC en trésorerie rencontre, et leur compte par défaut :
 Les comptes de charge et de produit d'une pièce ou d'un mouvement viennent de sa CATÉGORIE (`categories`, colonne
 `compte_comptable`), choisie par le cabinet ; une catégorie sans compte n'écrit rien et se signale
 (`categoriesSansCompte`, `lib/controles.ts`). Le plan se cite dans sa numérotation du 1er janvier 2026 (le compte de
-l'exploitant au 108, son capital au 101).
+l'exploitant au 108, son capital au 101). Le rôle `banque` est le 512 du compte bancaire principal ; chaque autre compte
+du dossier a le sien (`comptes_bancaires`), et la jambe de banque d'un mouvement va au 512 de son compte
+(`banqueDuMouvement`, `lib/banqueDuMouvement.ts`).
 
 ## 3. Les sources, une à une
 
@@ -199,6 +200,13 @@ et sa période ; journal `OD`, pièce « CA3 au JJ/MM/AAAA » (`referenceDeLaLiq
   Chaque ligne porte l'empreinte de l'exercice dont elle vient. `lib/reportDesSoldes.ts` (`soldesAReporter`) en est le
   jumeau, pour montrer l'ouverture avant le clic. Le FEC les écrit au journal `AN`.
 
+### 3.9 L'écriture libre de l'expert-comptable
+
+Un compte du cabinet qui suit le dossier saisit une opération diverse (`ecritures_libres`, `enregistrer_ecriture_libre()`,
+jugée par `lib/ecritureLibre.ts`) : équilibrée, citant une pièce du dossier, chaque ligne de résultat sous un poste de la
+2035 ou « hors de la 2035 ». Journal `OD`, pièce « EL » suivi de l'année et du numéro (`referenceDeLEcritureLibre`) ;
+validée, elle ne se corrige que par sa contre-passation (`contre_passer_ecriture_libre()`).
+
 ## 4. La validation d'un exercice et son gel
 
 **Le geste.** Le chef du cabinet seul valide, exercice clos, dans l'ordre des exercices, par `valider_exercice()`
@@ -227,7 +235,7 @@ de l'exercice suivant s'écrivent (§ 3.8).
 validation elle-même passe ; aucune fonction ne dévalide un exercice. Deux sorties seulement : la suppression du
 dossier entier, et sa restauration par le super-administrateur (policy `exercices_valides_restauration`).
 
-**L'empreinte, forme 1 (en vigueur).** `empreinte_exercice()` calcule un SHA-256 sur l'empreinte de l'exercice
+**L'empreinte, forme 1.** `empreinte_exercice()` calcule un SHA-256 sur l'empreinte de l'exercice
 précédent, puis chaque écriture validée de l'exercice — identifiant, date, journal, numéro, compte et son libellé,
 auxiliaire, pièce et sa date, libellé, montant, sens, instant de validation, et les quatre champs d'un BNC quand l'un
 d'eux est posé —, dans l'ordre du journal et du numéro, puis l'ouverture (à-nouveaux et soldes reportés). L'empreinte
@@ -235,25 +243,23 @@ est CHAÎNÉE par dossier : chaque exercice porte celle du précédent (`emprein
 la recalcule et vérifie le maillon ; l'écran la lance (`pages/dossier/ValidationExerciceCard.tsx`,
 `pages/dossier/RevisionTab.tsx`).
 
-**Ce que la forme 1 ne prouve pas.** Elle ne couvre ni les fichiers des pièces (leur `storage_hash`), ni la 2035
-validée (`declaration`), ni l'en-tête (mode, totaux, date, auteur). Et le chaînage montre qu'une écriture validée a
+**La forme 2 (en vigueur depuis le 10/11/2026).** `empreinte_exercice_forme_2()` enveloppe la forme 1 avec l'en-tête
+(bornes, instant et auteur de la validation, mode, nombres et totaux), les pièces citées (chemin et `storage_hash` de
+chaque fichier) et la 2035 validée (`declaration`) ; `forme_empreinte` dit la forme de chaque exercice, que
+`verifier_exercice_valide()` recalcule dans la sienne.
+
+**Ce que l'empreinte ne prouve pas.** Elle ne couvre ni l'exemplaire d'une facture source, ni le CII transmis, ni les
+pièces de la révision. Et le chaînage montre qu'une écriture validée a
 changé par un chemin qui contourne les déclencheurs ; il ne prouve rien contre qui peut tout : le super-administrateur
 qui supprime puis restaure un dossier retouché, ou le propriétaire de la base qui désactive un déclencheur — la chaîne
 se recalcule de bout en bout. Seul un témoin hors de la base (une copie gardée ailleurs, un jeton d'horodatage) l'arrête.
-Aujourd'hui aussi, le fichier d'une pièce figée peut encore être supprimé du stockage par qui administre le dossier
-(policy `pieces_storage_delete` : la ligne est gelée, pas l'objet).
+Le stockage garde le fichier d'une pièce figée ou qu'une écriture libre cite (`fichier_fige()`).
 
-**À venir (ligne 44, conception dans HISTORIQUE.md, « L'INALTÉRABILITÉ ET L'ARCHIVAGE À VALEUR PROBANTE : LA
-CONCEPTION (LIGNE 44) ») :**
-- INAL1 — le stockage gèle le fichier d'une pièce figée et d'une source citée par la révision ;
-- INAL2 — l'empreinte en forme 2 : les empreintes des fichiers cités, la 2035 validée et l'en-tête y entrent, une
-  colonne dit la forme de chaque exercice, et la vérification lit les deux formes ; à appliquer avant toute validation
-  réelle (INAL-Q1). Une fois appliquée, ce paragraphe dira quels champs elle couvre, et dans quel ordre ;
-- INAL3 — l'archive d'un exercice validé, sur un clic : le FEC, la piste d'audit, la 2035 validée, les fichiers ORIGINAUX
-  relus à leur empreinte, ce document en sa version du jour, et un manifeste ;
-- INAL5 à INAL7 — le départ d'un client, la copie hors de Supabase, l'horodatage par un tiers.
-
-Au 10/11/2026, aucun de ces lots n'est écrit, ni en base ni dans l'application.
+**L'archive.** Le paquet d'archive d'un exercice validé (`lib/paquetDArchive.ts`) porte le FEC, la piste d'audit, la 2035
+validée et son PDF, les fichiers originaux relus à leur empreinte, ce document et un manifeste ; le départ d'un client
+garde trace des paquets téléchargés (`paquets_d_archive_telecharges`) et de la conservation dix ans
+(`conservations_des_dossiers`) ; la copie des fichiers sur un support du cabinet : `lib/copieDesFichiers.ts`. Reste
+l'horodatage par un tiers (INAL7).
 
 ## 5. Le fichier des écritures comptables (FEC) et la piste d'audit
 
@@ -265,8 +271,9 @@ colonnes FIGÉES par la validation (`numerotationValidee`) : deux exports d'un e
 
 - Les dix-huit champs, et pour un BNC en trésorerie les quatre de plus de l'article A47 A-1, VIII, 7° (date et mode de
   règlement, nature de l'opération, identification du client), calculés par `lib/champsBncDuFec.ts`, jugés par la base
-  à la validation (`lib/champsBncFiges.ts`, `REFUS_DES_CHAMPS_BNC`) ; leur export attend le choix de l'expert-comptable
-  (FEC22-E2) : tant que `CHAMPS_BNC_EXPORTES` est baissé, le fichier sort à dix-huit colonnes. L'identification du client
+  à la validation (`lib/champsBncFiges.ts`, `REFUS_DES_CHAMPS_BNC`) ; exportés depuis le 04/12/2026 (`CHAMPS_BNC_EXPORTES`,
+  levé sur la réponse de l'expert-comptable à FEC22-E2 : vides pour une écriture qui n'est pas un règlement), sauf pour un
+  exercice validé avant, qui reste à dix-huit colonnes (`numerotationValidee`). L'identification du client
   n'est que sur les écritures d'une facture émise : le code de la fiche d'où vient son client, posé par la base à la création
   de la fiche (EXP58-Q2, `codeDuClientDeLaFacture`, sous `CODES_DES_CLIENTS_PREVUS`, levé le 25/11/2026, la migration
   en production), sinon le SIREN d'une entreprise ou le numéro de la facture (`identificationDuClient`).
@@ -292,15 +299,12 @@ chaque écriture dont le justificatif manque. Le CSV porte un BOM UTF-8 (`champC
   (`lib/mouvementsDesVentes.ts`).
 - Le détail des recettes en espèces, patient par patient (§ 3.3), et les bordereaux de télétransmission (RGPD.md, § 8.7).
 - Les saisies de la 2035 propres au cabinet (`saisies_2035`) : elles vont à la déclaration, pas au brouillon.
-- Un second compte bancaire : un dossier ne tient qu'UN compte aujourd'hui, et le relevé d'un second ne s'importe pas
-  juste ; plusieurs comptes (MCB) sont conçus, rien n'est écrit (HISTORIQUE.md, « PLUSIEURS COMPTES BANCAIRES D'UN
-  DOSSIER : LA CONCEPTION »).
-- Une écriture d'opérations diverses saisie à la main : aucun écran ne l'offre.
+- Une opération diverse saisie à la main, hors de l'écriture libre de l'expert-comptable (§ 3.9).
 
 ## 7. Ce que ce document ne remplace pas
 
 Il décrit la chaîne ; il ne la prouve pas. Les preuves sont ailleurs : les essais de la base rejoués par impersonation
 (`supabase/essais/`, dont `supabase/essais/validationExercice.sql` et `supabase/essais/reportDesSoldes.sql`), les tests
 de chaque module (la suite Vitest), et, pour un exercice réel, la confrontation de la 2035 calculée avec les écritures
-(`concordance`) et de la banque au relevé du 31 décembre (`lib/releveAuTrenteEtUn.ts`). Restent à faire et dits comme
-tels : INAL1 à INAL7 (§ 4), PC4 (§ 2), MCB (§ 6), l'export des quatre champs d'un BNC (§ 5).
+(`concordance`) et de la banque au relevé du 31 décembre (`lib/releveAuTrenteEtUn.ts`). Reste à faire et dit comme
+tel : l'horodatage par un tiers (INAL7, § 4).

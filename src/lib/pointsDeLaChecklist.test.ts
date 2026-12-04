@@ -35,7 +35,7 @@ afterEach(() => { drapeau.leve = null })
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
       notesDeFrais: { etat: 'sans_objet' as const },
-      bordereauxDeposes: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+      bordereauxDeposes: null, facturesHorsPlateforme: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [], comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [],
     natures: [], categories: [], ecritures: [], emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [],
     reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: [], declarationsTva: [],
@@ -1357,5 +1357,26 @@ describe('pointsDeLaChecklist — les pièces d’un exercice qui commence', () 
     expect(piecesPasEncoreAttendues(2027, 2027, 1)).toBe(true)
     expect(piecesPasEncoreAttendues(2027, 2027, 2)).toBe(false)
     expect(piecesPasEncoreAttendues(2026, 2027, 0)).toBe(false)
+  })
+})
+
+// FE-007 : les factures d'achat reçues hors de la plateforme, en attention, jamais une erreur ; zéro tant que la recherche n'est
+// pas faite ou qu'elle n'a pas tout lu ; le bouton mène à Justificatifs, sur l'exercice des pièces comptées.
+describe('pointsDeLaChecklist — les factures d’achat reçues hors de la plateforme (FE-007)', () => {
+  const point = (d: DonneesDeLaChecklist) =>
+    pointsDeLaChecklist(d, CONTEXTE).tousLesPointsATraiter.find((p) => p.id === 'achats-recus-hors-de-la-plateforme')
+
+  it('compte une recherche finie, en attention, vers Justificatifs et l’exercice des pièces', () => {
+    const recherche = {
+      etat: 'trouvees' as const, dossierId: 'd', sansTexte: 0,
+      factures: [{ id: 'p1', datePiece: '2026-10-12', signal: 'tva_fr' as const }, { id: 'p2', datePiece: '2026-11-03', signal: 'siren' as const }],
+    }
+    expect(point(donnees({ facturesHorsPlateforme: recherche }))).toMatchObject({ nb: 2, severite: 'attention', cible: 'pieces', exercice: 2026 })
+    expect(point(donnees({ facturesHorsPlateforme: recherche }))?.detail).toMatch(/01\/09\/2027/)
+  })
+
+  it('se tait sans recherche et sur une recherche qui n’a pas tout lu', () => {
+    expect(point(donnees({}))?.nb).toBe(0)
+    expect(point(donnees({ facturesHorsPlateforme: { etat: 'incomplete', dossierId: 'd', motif: 'coupée' } }))?.nb).toBe(0)
   })
 })

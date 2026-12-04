@@ -95,7 +95,9 @@ const ATTENDUES = {
   // d'avant revient à l'octet (7d2b38cb…).
   // Et le 04/12/2026 (les pluriels accordés, lib/pluriel.ts) : chaque libellé s'accorde avec son nombre, plus de « (s) ».
   // Seuls les libellés ont changé ; l'empreinte d'avant : 7dbc5fb4….
-  checklist: 'ef5a650d63fde96a6e2865af790b770b746c9b108767a174d92e173924728c99',
+  // Et le 04/12/2026 (FE-007) : le point `achats-recus-hors-de-la-plateforme`, à zéro sans recherche, entre dans la liste. Ce point
+  // retiré du rendu, l'empreinte d'avant revient à l'octet (ef5a650d…) : rien d'autre n'a changé.
+  checklist: '00f30ff780e83a6539991b2b692351259678e831f0dd5973f73c266dca1cd54c',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
@@ -223,7 +225,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       facturesSources: ventes.sources, info: null, infoInconnue: null, anneesCloturees: [], ouverture: null, ouvertureIncomplete: null,
       aNouveaux: [], soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: lectureDuReleve, caisse: a.caisseLue,
       entreesDeLaCaisseIncompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
-      assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+      assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
     }, {
       assujettiTva: false, periodiciteTva: 'mensuelle', statutTva: null, modele: MODELE, frontiere: null, anneesValidees: [],
       aujourdHui: `${ANNEE}-12-31`, anneeCourante: ANNEE, moisEcoules: 11, premierJourDuMois: `${ANNEE}-12-01`,
