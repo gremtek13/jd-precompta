@@ -75,7 +75,7 @@ describe('le véhicule aux frais réels, en base : les contraintes de ligne', ()
 
   it('aucune branche client : une seule policy permissive, au cabinet du dossier', () => {
     // La restrictive `deux_facteurs` posée sous condition (deuxFacteursDesTablesNeuves.test.ts) n'ouvre rien : elle resserre.
-    const toutes = [...MIGRATION.matchAll(/create policy (\w+) on public\.vehicules_au_reel\b([^;]*)/g)]
+    const toutes = [...MIGRATION.matchAll(/create policy (\w+) on public\.vehicules_au_reel\b([^;]*)/gi)]
     expect(toutes.filter((p) => p[1] === 'deux_facteurs').every((p) => /^ as restrictive /.test(p[2]))).toBe(true)
     const policies = toutes.filter((p) => p[1] !== 'deux_facteurs')
     expect(policies.map((p) => p[1])).toEqual(['vehicules_au_reel_cabinet'])
