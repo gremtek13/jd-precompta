@@ -33,7 +33,7 @@ const libellesDeLArbre = () => [...document.querySelectorAll('.barre-arbre > a.b
 
 describe('la barre d’onglets du dossier — l’onglet Caisse', () => {
   it('baissé : les cinq groupes d’hier, aucun bouton « Caisse »', () => {
-    const { container } = render(<DossierParcours tab="checklist" onChange={() => {}} />)
+    const { container } = render(<DossierParcours tab="checklist" onChange={() => {}} mode={null} />)
     expect([...container.querySelectorAll('.nav-groupe-bouton .nav-label-full')].map((e) => e.textContent))
       .toEqual(["Vue d'ensemble", 'Documents', 'Banque', 'Comptabilité', 'Cabinet'])
     expect(screen.queryByRole('button', { name: /^Caisse/ })).toBeNull()
@@ -42,7 +42,7 @@ describe('la barre d’onglets du dossier — l’onglet Caisse', () => {
   it('levé : « Caisse » suit Banque, porte son icône, marque l’écran affiché actif et y mène d’un clic', () => {
     drapeau.leve = true
     const onChange = vi.fn()
-    const { container } = render(<DossierParcours tab="caisse" onChange={onChange} />)
+    const { container } = render(<DossierParcours tab="caisse" onChange={onChange} mode={null} />)
     expect([...container.querySelectorAll('.nav-groupe-bouton .nav-label-full')].map((e) => e.textContent))
       .toEqual(["Vue d'ensemble", 'Documents', 'Banque', 'Caisse', 'Comptabilité', 'Cabinet'])
     const bouton = screen.getByRole('button', { name: /^Caisse/ })

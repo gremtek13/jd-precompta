@@ -36,7 +36,7 @@ const liensDeComptabilite = () => {
 
 describe('la barre d’onglets du dossier — l’onglet Inventaire', () => {
   it('baissé : aucun « Inventaire » dans le menu de Comptabilité', () => {
-    render(<DossierParcours tab="cloture" onChange={() => {}} />)
+    render(<DossierParcours tab="cloture" onChange={() => {}} mode={null} />)
     fireEvent.click(screen.getByRole('button', { name: /^Comptabilité/ }))
     const menu = document.querySelector('.nav-menu') as HTMLElement
     expect(within(menu).queryByRole('button', { name: /Inventaire/ })).toBeNull()
@@ -46,7 +46,7 @@ describe('la barre d’onglets du dossier — l’onglet Inventaire', () => {
   it('levé : « Inventaire » précède « Clôture », porte son icône, et un clic y mène', () => {
     drapeau.leve = true
     const onChange = vi.fn()
-    render(<DossierParcours tab="inventaire" onChange={onChange} />)
+    render(<DossierParcours tab="inventaire" onChange={onChange} mode={null} />)
     // L'écran affiché est dans Comptabilité : son groupe est actif.
     expect(screen.getByRole('button', { name: /^Comptabilité/ }).className).toContain('active')
     fireEvent.click(screen.getByRole('button', { name: /^Comptabilité/ }))

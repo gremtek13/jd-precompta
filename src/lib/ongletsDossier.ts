@@ -11,6 +11,7 @@
 import { CAISSE_EXPORTEE } from './caisse'
 import { INVENTAIRE_EXPORTE } from './inventaire'
 import { ongletOuvert, TOUS_LES_MODULES, type ModuleOptionnel } from './modulesDuCabinet'
+import type { ModeComptable } from './types'
 
 export type DossierTab =
   | 'checklist'
@@ -69,8 +70,9 @@ export interface GroupeParcours {
 // L'INVENTAIRE EST OFFERT (ligne 35, INV5 ; `INVENTAIRE_EXPORTE`, lib/inventaire.ts). Baissés, la liste est celle d'hier, au
 // caractère près : aucun onglet neuf. Caisse levée, un onglet « Caisse » suit Banque, destination directe comme elle — la saisie
 // des espèces se fait chaque semaine, comme le relevé, et ne se cache pas derrière un menu. Inventaire offert, un onglet
-// « Inventaire » précède Clôture dans Comptabilité : l'inventaire se passe avant que l'exercice se valide, et la barre ne
-// connaît pas le mode du dossier — l'onglet, lui, ne se monte qu'en engagement (DossierDetail).
+// « Inventaire » précède Clôture dans Comptabilité : l'inventaire se passe avant que l'exercice se valide, et la liste ne
+// dépend pas du mode du dossier (seul un libellé en dépend, `libelleSelonLeMode`) — l'onglet, lui, ne se monte qu'en
+// engagement (DossierDetail).
 // Les états des drapeaux sont des paramètres OBLIGATOIRES plutôt que des constantes : les tests jouent chacun, et les
 // navigations lisent la liste à chaque rendu.
 //
@@ -189,4 +191,15 @@ export function libelleDeLOnglet(tab: DossierTab): string {
     if (enfant) return enfant.label
   }
   return tab
+}
+
+// LE LIBELLÉ D'UN ÉCRAN SELON LE MODE DU DOSSIER (LIB-Q4 (A), 04/12/2026). En comptabilité de trésorerie, l'écran Bilan titre
+// « Situation de clôture au … » (BilanTab) : un BNC en trésorerie ne dresse pas de bilan, et la barre qui y mène le nomme comme
+// l'écran. En engagement, « Bilan » ; et tant que le mode n'est pas lu (nul), « Bilan » aussi — le libellé d'hier, jamais un
+// mode deviné. Seul le libellé change : l'écran reste `bilan`, son adresse `/dossiers/:id/bilan` aussi.
+export const LIBELLES_EN_TRESORERIE: Readonly<Partial<Record<DossierTab, string>>> = { bilan: 'Situation de clôture' }
+
+/** Le libellé qu'une navigation affiche pour l'écran `enfant`, selon le mode du dossier ouvert (nul tant qu'il n'est pas lu). */
+export function libelleSelonLeMode(enfant: EnfantParcours, mode: ModeComptable | null): string {
+  return (mode === 'tresorerie' ? LIBELLES_EN_TRESORERIE[enfant.id] : undefined) ?? enfant.label
 }

@@ -511,11 +511,17 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
   return (
     <>
       <BrouillonBanner valideLe={valideLeAffiche} />
+      {/* DEMOBR-Q1 (A) : la réserve du brouillon (« un simple total par poste ») ne se dit que d'un exercice non validé, ou de
+          « toutes les années » ; sur un exercice validé, la description seule. */}
       <p className="muted" style={{ marginTop: -8, marginBottom: 20 }}>
         Regroupement par poste de la 2035 des pièces validées et des mouvements du relevé affectés à
-        une catégorie, complété par les amortissements et les cotisations sociales versées. Un simple
-        total par poste — pas un résultat ni un calcul d'impôt, ce travail reste celui de
-        l'expert-comptable.
+        une catégorie, complété par les amortissements et les cotisations sociales versées.
+        {valideLeAffiche === null && (
+          <>
+            {' '}Un simple total par poste — pas un résultat ni un calcul d'impôt, ce travail reste celui de
+            l'expert-comptable.
+          </>
+        )}
       </p>
 
       {anneeFilter === 'toutes' && anneesDisponibles.length > 1 && (

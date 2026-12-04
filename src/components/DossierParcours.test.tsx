@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import DossierParcours from './DossierParcours'
 import { GROUPES_PARCOURS, groupesDuParcours } from '../lib/ongletsDossier'
@@ -26,7 +26,7 @@ describe('DossierParcours — chaque groupe se déroule, chaque écran porte son
     for (const enfant of groupe.enfants!) {
       it(`${groupe.label} → ${enfant.label} : montré avec son icône, ouvert d’un clic`, () => {
         const onChange = vi.fn()
-        const { container } = render(<DossierParcours tab="checklist" onChange={onChange} />)
+        const { container } = render(<DossierParcours tab="checklist" onChange={onChange} mode={null} />)
         const bouton = screen.getByRole('button', { name: new RegExp(`^${groupe.label}`) })
         fireEvent.click(bouton)
         expect(bouton.getAttribute('aria-expanded')).toBe('true')
@@ -47,7 +47,7 @@ describe('DossierParcours — chaque groupe se déroule, chaque écran porte son
   }
 
   it('marque comme actif le groupe de l’écran affiché, le Bilan compris', () => {
-    render(<DossierParcours tab="bilan" onChange={() => {}} />)
+    render(<DossierParcours tab="bilan" onChange={() => {}} mode={null} />)
     expect(screen.getByRole('button', { name: /^Comptabilité/ }).className).toContain('active')
     expect(screen.getByRole('button', { name: /^Vue d'ensemble/ }).className).not.toContain('active')
   })
@@ -66,7 +66,7 @@ describe('DossierParcours — sous les modules du cabinet', () => {
     it(`${nom} : les groupes et les écrans de ses modules, rien d’autre`, () => {
       const attendus = groupesDuParcours(CAISSE_EXPORTEE, INVENTAIRE_EXPORTE, ouverts)
       const { container } = render(
-        <ModulesFournis etat={{ etat: 'lus', ouverts }}><DossierParcours tab="checklist" onChange={() => {}} /></ModulesFournis>,
+        <ModulesFournis etat={{ etat: 'lus', ouverts }}><DossierParcours tab="checklist" onChange={() => {}} mode={null} /></ModulesFournis>,
       )
       const boutons = [...container.querySelectorAll('.nav-groupe-bouton .nav-label-full')].map((b) => b.textContent)
       expect(boutons).toEqual(attendus.map((g) => g.label))
@@ -86,5 +86,33 @@ describe('DossierParcours — sous les modules du cabinet', () => {
 
   it('tous ouverts : la barre d’hier, au groupe et à l’écran près', () => {
     expect(groupesDuParcours(CAISSE_EXPORTEE, INVENTAIRE_EXPORTE, TOUS_LES_MODULES)).toEqual(GROUPES_PARCOURS)
+  })
+})
+
+// LIB-Q4 (A), 04/12/2026 : en comptabilité de trésorerie, l'écran Bilan se nomme « Situation de clôture » dans la barre, comme
+// son titre ; en engagement, et tant que le mode n'est pas lu, « Bilan ». Le clic mène toujours à `bilan`.
+describe('DossierParcours — le libellé de l’écran Bilan selon le mode du dossier', () => {
+  const ecransDeComptabilite = (mode: 'tresorerie' | 'engagement' | null, onChange = vi.fn()) => {
+    const { container } = render(<DossierParcours tab="checklist" onChange={onChange} mode={mode} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Comptabilité/ }))
+    return [...(container.querySelector('.nav-menu') as HTMLElement).querySelectorAll('button')]
+  }
+
+  it('en trésorerie : « Situation de clôture », qui ouvre l’écran bilan', () => {
+    const onChange = vi.fn()
+    const boutons = ecransDeComptabilite('tresorerie', onChange)
+    expect(boutons.map((b) => b.textContent)).toContain('Situation de clôture')
+    expect(boutons.map((b) => b.textContent)).not.toContain('Bilan')
+    fireEvent.click(boutons.find((b) => b.textContent === 'Situation de clôture')!)
+    expect(onChange).toHaveBeenCalledWith('bilan')
+  })
+
+  it('en engagement, et le mode pas encore lu : « Bilan »', () => {
+    for (const mode of ['engagement', null] as const) {
+      const boutons = ecransDeComptabilite(mode)
+      expect(boutons.map((b) => b.textContent)).toContain('Bilan')
+      expect(boutons.map((b) => b.textContent)).not.toContain('Situation de clôture')
+      cleanup()
+    }
   })
 })

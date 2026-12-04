@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ICONES_PARCOURS, IconChecklist, IconDocuments, IconEcritures, IconInformations, type IconComponent } from './icons'
 import { CAISSE_EXPORTEE } from '../lib/caisse'
 import { INVENTAIRE_EXPORTE } from '../lib/inventaire'
-import { groupesDuParcours, type DossierTab, type GroupeParcours, type IdGroupeParcours } from '../lib/ongletsDossier'
+import { groupesDuParcours, libelleSelonLeMode, type DossierTab, type GroupeParcours, type IdGroupeParcours } from '../lib/ongletsDossier'
+import type { ModeComptable } from '../lib/types'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 
 export type { DossierTab } from '../lib/ongletsDossier'
@@ -22,7 +23,12 @@ const ICONES_GROUPES: Record<IdGroupeParcours, IconComponent> = {
 // Barre d'onglets du dossier : fixée en bas de l'écran sur mobile, et en haut du dossier sur
 // ordinateur quand la barre latérale est RÉDUITE — déployée, c'est elle qui montre les écrans du
 // dossier ouvert, et cette barre-ci se masque (voir index.css, .nav-groupes).
-export default function DossierParcours({ tab, onChange }: { tab: DossierTab; onChange: (t: DossierTab) => void }) {
+// `mode` : le mode comptable du dossier, nul tant qu'il n'est pas lu — en trésorerie, l'écran Bilan s'y nomme « Situation de
+// clôture », comme son titre (LIB-Q4 (A), `libelleSelonLeMode`) ; nul ou en engagement, « Bilan ». Obligatoire : un appelant
+// qui l'oublierait nommerait « Bilan » ce que l'écran appelle autrement.
+export default function DossierParcours({ tab, onChange, mode }: {
+  tab: DossierTab; onChange: (t: DossierTab) => void; mode: ModeComptable | null
+}) {
   const [ouvert, setOuvert] = useState<string | null>(null)
   // Les écrans des seuls modules ouverts du cabinet (conception 56, OPT3), comme la barre latérale.
   const { ouverts } = useModulesOuverts()
@@ -82,7 +88,7 @@ export default function DossierParcours({ tab, onChange }: { tab: DossierTab; on
                       onClick={() => { onChange(enfant.id); setOuvert(null) }}
                     >
                       <IconeEnfant width={16} height={16} />
-                      {enfant.label}
+                      {libelleSelonLeMode(enfant, mode)}
                     </button>
                   )
                 })}
