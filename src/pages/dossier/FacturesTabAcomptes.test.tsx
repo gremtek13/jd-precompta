@@ -254,14 +254,14 @@ async function ouvrirLeBrouillon(montant: string) {
 // le balisage seul — le menu « … » fermé ne rend que son bouton, inchangé.
 const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: string; avoir: string }> = {
   cabinet: {
-    liste: 'c0c11eace2a5b963a8b5d3f0724cf10715aba87c30f694079b7c68149532036c',
-    formulaire: 'be169104c7b177ca6e74e4181f480eb12d9e8e24d78f4b76b69403226a5cf6fb',
-    avoir: 'ac09fc941cbf2aa8939b2539195731b2db0c986c29b29e87d157df6d4ac365bb',
+    liste: 'c085310777c34c6b12da241847e8b1ee50f5e6e35abe033ee5bcdd2586a19df0',
+    formulaire: '27b138748311226a64f91c72fd2c72d2e274185276b9bd46089b2e17b1e11b32',
+    avoir: '9b66d27763924961036c50cf30c845da56cc20e141a2c7582783ccd5a54e2af1',
   },
   client: {
-    liste: '037d455284254ad86745ad3ae8d6ab6ec063b1af242206185d5e10a23073799b',
-    formulaire: 'a565f2bbbfb251cb6a31f4486a9122e7e92ddcf0cbaf264d8dc4d9bd7f180f50',
-    avoir: '120ac559558f7d76cdc2d39df972c2bfafb02925f25f4c360bb88f1aa1cd09f8',
+    liste: 'd67970cc99429dfac3245cc99e8f9525587daad5461f8a2734f6e6cba30235be',
+    formulaire: '6f44cd1030bf80afc49a187f106cef68c901687c42a4dcf59fea23cb17ca6b0c',
+    avoir: 'e985f8065004abb941993a08fe0410115f634a0bc565e56c3498004a18a78cd3',
   },
 }
 
