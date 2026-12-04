@@ -276,6 +276,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'frais-vehicule-en-double': 'depenses',
   // Le carburant sous le barème kilométrique (VEH-Q1).
   'carburant-sous-bareme': 'depenses',
+  // Les factures d'achat reçues hors de la plateforme agréée (FE-007).
+  'achats-recus-hors-de-la-plateforme': 'depenses',
   'forfaits-a-ecrire': 'depenses',
   'postes-sans-case': 'depenses',
   'cases-negatives': 'depenses',
