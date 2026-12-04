@@ -58567,3 +58567,17 @@ n'a pas été rejouée. `PART_NON_DEDUCTIBLE_PREVUE` n'existe pas encore (rien d
 Après la fusion de la demande 490 (le FEC à vingt-deux champs levé, `ECRITURE_PAR_REGLEMENT` de la copie de l'assistant ; l'accord des
 phrases de `lireTout` recopié dans les deux fonctions). Par une ligne d'import, `verify_jwt` à `false` comme `config.toml` ; la copie
 relue nomme le commit, les deux répondent 401 sans session.
+
+### 04/12/2026 — FE-013 : « FACTURE ÉLECTRONIQUE : OÙ EN SONT VOS DOSSIERS », UNE CARTE DU TABLEAU DE BORD (SANS MIGRATION)
+
+(Agent dev ; rien en production, aucune migration.) Rang 1 de « À produire d'abord » (`docs/referentiel/comparaison-2-facturation.txt`) :
+répondre d'un coup d'œil à « lesquels de mes clients sont prêts à recevoir ? ». Aucune lecture nouvelle : `etat_facture_electronique`
+(A6a, C3), ouverte au cabinet du dossier et au membre assigné par `gere_les_ventes`, jamais un secret, appelée dossier par dossier par
+la lecture de l'encart (`lireLEtatDuDossier`) ; aucune lecture de plusieurs dossiers n'existait. `lib/receptionDesDossiers.ts` (pur)
+range le jugement de l'encart (`etatDeLaFactureElectronique`, aucune règle recopiée) en « rien », « adresse déclarée, plateforme à
+relier », « plateforme reliée, adresse à déclarer » (l'adresse à venir datée), « illisible », « prêt » — dans cet ordre ; le décompte
+se tait dès qu'un dossier est illisible, en cours ou non calculé. Aucun « non concerné » : la réception est due pour tout statut de
+TVA, même à préciser (`obligationsFacturationElectronique`, FE-007, FE-013, FE-016). `components/ReceptionDesDossiers.tsx` : la liste
+du tableau de bord revenue en entier (dossier du cabinet compris), dix dossiers à l'ouverture, par trois (`creerReservoir`), sous
+`useDerniereLecture`, « Calculer les suivants » sous verrou ; une ligne mène à Justificatifs (module « Facture électronique » ouvert)
+ou à la Vue d'ensemble ; l'export CSV de la liste entière. `RECEPTION_DES_DOSSIERS_OFFERTE` levé ; la question RECEP-NC-Q1 au cabinet.

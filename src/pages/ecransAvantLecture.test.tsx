@@ -17,6 +17,7 @@ import { EmplacementPanneauDroit, FournisseurPanneauDroit } from '../components/
 import { AnneeProvider } from '../context/AnneeContext'
 import { ExercicesValidesProvider } from '../context/ExercicesValidesContext'
 import Layout from '../components/Layout'
+import ReceptionDesDossiers from '../components/ReceptionDesDossiers'
 import CabinetBrandingPage from './CabinetBrandingPage'
 import ModeleDuCabinetCarte from './ModeleDuCabinetCarte'
 import { MODELE_DU_CABINET_PREVU } from '../lib/modeleDuCabinet'
@@ -372,6 +373,11 @@ const ECRANS: Ecran[] = [
   ) },
   { nom: 'EncartFactureElectronique (cabinet)', fichier: 'pages/dossier/EncartFactureElectronique.tsx', rendre: () => (
     <MemoryRouter><div className="bento"><EncartFactureElectronique espace="cabinet" dossierId="d1" onNavigate={rien} /></div></MemoryRouter>
+  ) },
+  // La carte du tableau de bord (FE-013) : l'état de chaque dossier, par la lecture de l'encart. Retenue, un squelette, ni état ni
+  // décompte ; revenue vide ou refusée, la ligne dit « État illisible » et le décompte se tait.
+  { nom: 'ReceptionDesDossiers', fichier: 'components/ReceptionDesDossiers.tsx', rendre: () => (
+    <MemoryRouter><div className="bento"><ReceptionDesDossiers dossiers={[{ id: 'd1', nom: 'Dossier fictif' }]} dossiersDuCabinet={new Set()} cle="u1" /></div></MemoryRouter>
   ) },
   // La carte P10 seule (étape B9b) : le journal de l'espace client, reconstitué. Retenue, un squelette ; revenue vide, le compte
   // n'est dit que d'une lecture entière ; refusée, elle dit sa lecture incomplète au lieu de rester en « Chargement… ».

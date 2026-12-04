@@ -1008,6 +1008,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   facture vendues à des particuliers — e7 et e8 se construiront après le MVP, 28.5e-Q1 ; e9 : `fluxEreporting` recopié
   dans `plateforme-agreee`) → « L'E-REPORTING : LA CONCEPTION », « LE FICHIER D'UNE DÉCLARATION D'E-REPORTING », « UNE
   RÉPONSE DU CABINET : 28.5E-Q8 ».
+- **La réception, dossier par dossier** (FE-013, 04/12/2026, sans migration) : la carte du tableau de bord « Facture électronique : où en sont vos dossiers » (`components/ReceptionDesDossiers.tsx`, `lib/receptionDesDossiers.ts`, `RECEPTION_DES_DOSSIERS_OFFERTE` levé), l'état de l'encart lu dossier par dossier, dix à la fois puis « Calculer les suivants », le décompte tu sur un dossier non lu ;
+  aucun « non concerné » (la réception est due pour tout statut, RECEP-NC-Q1 ouverte) → « FE-013 : « FACTURE ÉLECTRONIQUE : OÙ EN SONT VOS DOSSIERS » ».
 - **Défauts connus des Edge Functions** (0 depuis le 29/11/2026 : `plafondTenuParLeNavigateur`, le seul du 27/11/2026, tombé avec ASSIST-Q1 en production ; `DEFAUTS_CONNUS` vide, le décompte tenu au nombre
   près) : `taux-change-bce` contrôle son appelant comme `extract-piece`, déployée le 12/11/2026 (v6, par une ligne d'import ; 401 sans session) (ligne 23.4)
   → « TAUX-CHANGE-BCE CONTRÔLE SON APPELANT (LIGNE 23.4) » ; `receive-email` ne journalise plus que des comptes, ni
