@@ -538,7 +538,9 @@ describe('une échéance de cotisation déjà payée, un encaissement d’après
 
 describe('ce que rien ne permet de voir', () => {
   it('un paiement pas encore enregistré ni rapproché se dit toujours, sans somme, dans toute projection', () => {
-    expect(NON_COMPTE_PAS_ENCORE_ENREGISTRE).toMatch(/pas encore enregistré ni rapproché/)
+    expect(NON_COMPTE_PAS_ENCORE_ENREGISTRE).toMatch(/pas encore enregistré ni relié à sa facture ou à son échéance/)
+    // Aucun mot de comptable n'atteint le client (parcours téléphone du 04/12/2026).
+    expect(NON_COMPTE_PAS_ENCORE_ENREGISTRE).not.toMatch(/rapproch|brouillard|lettr|écriture/i)
     expect(NON_COMPTE_PAS_ENCORE_ENREGISTRE).toMatch(/dans ton solde et dans ce calcul/)
     expect(motsDuCabinet(NON_COMPTE_PAS_ENCORE_ENREGISTRE)).toEqual([])
     const cas: [CreancesDeLaTresorerie, EcheancesDeLaTresorerie][] = [

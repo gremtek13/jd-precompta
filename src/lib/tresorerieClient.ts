@@ -552,9 +552,11 @@ export const NON_COMPTE_VENTES_FERMEES = 'Ce que tes clients te doivent : ton ca
 export const NON_COMPTE_SANS_MONTANT = 'son montant n’est pas connu ici.'
 export const NON_COMPTE_ACHATS = 'Ce que tu dois à tes fournisseurs : tes factures d’achat ne sont pas encore suivies ici.'
 export const NON_COMPTE_PREVISIONNEL_DU_CABINET = 'Le prévisionnel de ton cabinet : il ne te le montre pas encore ici.'
+// « Rapproché », un mot de comptable, n'atteint plus l'écran du client (parcours téléphone du 04/12/2026) : « relié à sa
+// facture ou à son échéance » dit la même chose dans ses mots.
 export const NON_COMPTE_PAS_ENCORE_ENREGISTRE = 'Un paiement déjà reçu de ton client, ou déjà prélevé sur ton compte, mais pas '
-  + 'encore enregistré ni rapproché : il peut figurer à la fois dans ton solde et dans ce calcul, et compter deux fois. Si tu en '
-  + 'vois un, dis-le à ton cabinet.'
+  + 'encore enregistré ni relié à sa facture ou à son échéance : il peut figurer à la fois dans ton solde et dans ce calcul, et '
+  + 'compter deux fois. Si tu en vois un, dis-le à ton cabinet.'
 
 export function phraseDuDecouvert(date: string): string {
   return `Ton compte passerait à découvert le ${enLettres(date)} : parles-en à ton cabinet.`

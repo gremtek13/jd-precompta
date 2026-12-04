@@ -58268,3 +58268,11 @@ la signature d'avant (`2a10e121…`) et l'essai dit EN ATTENTE. L'essai, classé
 
 `REFUS_CONSOMMATION_NON_NOTEE` de `agent-comptable` (« Réessaie dans un instant » → « Réessayez ») et les deux motifs du bloc PAGES BANQUE de `banque-connexion` (« réduis la période demandée » → « réduisez »). Les deux fonctions ne répondent qu'au cabinet (`cabinet_admins`, `admin_du_dossier`) ; ni l'une ni l'autre n'a de jumeau dans `src/lib` (la garde exécute le bloc de la fonction elle-même), seul le test d'écran de `ConnexionBancaireCard` citait l'ancien motif. Les consignes au modèle (« ta main », « tu hésites ») ne se touchent pas ; le « Réessaie » de `send-email` (hors bloc copié) reste, le client « Ventes » pouvant le recevoir.
 À redéployer : `agent-comptable` et `banque-connexion` (par la session).
+
+## LE PARCOURS TÉLÉPHONE DU CLIENT : « MON ANNÉE » REPLIÉE, « RAPPROCHÉ » RETIRÉ, DEUX QUESTIONS (04/12/2026)
+
+Avant la démonstration de janvier (espace client suivi sur iPhone), quatre défauts constatés au banc à 390 px (passes `client-banque` et `client-caisse`).
+« Mon année » : les douze mois se repliaient en douze fiches, la section mesurait 5 250 px ; le tableau passe dans un `<details>` fermé, « Le détail, mois par mois », sous le cumul, la comparaison et le graphe (2 720 px) — aucun chiffre ni règle changés ; la visite `client/ma-banque-mois-deplies` le mesure déplié.
+« Brouillard » n'atteint aucun écran du client (ses seules occurrences : l'onglet Caisse, la piste d'audit ; `RAPPEL_DU_BROUILLARD` dit « cahier de recettes ») ; un balayage du texte rendu de dix-sept écrans du client trouve « rapproché » dans « Ma trésorerie » (`NON_COMPTE_PAS_ENCORE_ENREGISTRE`), remplacé par « relié à sa facture ou à son échéance ». « Brouillon » (facture, note de frais) est gardé.
+La barre du bas porte neuf entrées toutes cases cochées (« Infos » à 31 px, « Simu » au bord) : MOB-Q1. « Mon échéancier » et l'encart de l'accueil montrent les trois échéances de la CVAE à tout dossier, sous leur condition (règle C1 : une condition reste une condition) : CVAE-Q1. Aucune des deux n'est codée.
+`debordements.mjs 390 client` et `client-banque` : 0.
