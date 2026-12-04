@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientHome from './ClientHome'
 import type { ResultatDepot } from '../lib/depot'
+import { typo } from '../lib/typographie'
 
 // L'ÉCRAN OÙ LA BONNE NOUVELLE FABRIQUÉE COÛTAIT LE PLUS CHER, et le premier écran CLIENT à
 // recevoir un test de rendu.
@@ -261,7 +262,7 @@ describe('ClientHome — les bornes du seau', () => {
     await act(async () => { fireEvent.change(champ(), { target: { files: [svg] } }) })
 
     expect(container.querySelector('.error-text')?.textContent)
-      .toBe('dessin.svg : format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV).')
+      .toBe(typo('dessin.svg : format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV).'))
     expect(screen.getByText('Prendre une photo')).toBeTruthy()
   })
 
@@ -274,7 +275,7 @@ describe('ClientHome — les bornes du seau', () => {
     await act(async () => { fireEvent.change(champ(), { target: { files: [lourde] } }) })
 
     expect(container.querySelector('.error-text')?.textContent)
-      .toBe('IMG_0001.jpg : il pèse 31 Mo, au-delà des 20 Mo qu’une pièce peut peser.')
+      .toBe(typo('IMG_0001.jpg : il pèse 31 Mo, au-delà des 20 Mo qu’une pièce peut peser.'))
   })
 })
 

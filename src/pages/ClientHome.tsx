@@ -43,6 +43,7 @@ import { fichierDeLaPiece, fichierDuDocument } from '../lib/ouvertureDeMesPieces
 import DerniersEnvoisAccueil, { type EnvoiDeLAccueil } from './DerniersEnvoisAccueil'
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { salutationDuClient } from '../lib/salutationDuClient'
+import { typo } from '../lib/typographie'
 
 /** Le mot au singulier pour un seul, au pluriel sinon (0 compris : « 0 point »). */
 const accordeAuNombre = (n: number, un: string, plusieurs: string) => (n > 1 ? plusieurs : un)
@@ -439,7 +440,7 @@ export default function ClientHome() {
         )}
       </div>
 
-      {captureError && <p className="error-text" style={{ marginBottom: 16 }}>{captureError}</p>}
+      {captureError && <p className="error-text" style={{ marginBottom: 16 }}>{typo(captureError)}</p>}
 
       {chargement ? (
         <div className="bento" aria-busy="true" aria-label="Chargement">

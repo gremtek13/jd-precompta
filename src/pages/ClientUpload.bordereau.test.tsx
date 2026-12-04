@@ -8,6 +8,7 @@ import { ModulesFournis } from '../context/ModulesOuverts'
 import { LIEN_DEPUIS_MES_PIECES, arriveeDemandee } from '../lib/assuranceMaladieDansMaBanque'
 import { MODULES_OPTIONNELS } from '../lib/modulesDuCabinet'
 import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE } from '../lib/refusDesBordereaux'
+import { typo } from '../lib/typographie'
 
 // « MES PIÈCES » ET LA CONSIGNE DU BORDEREAU (BOR6TQ1-Q1 (A)) : ce que la page fait des trois lectures de la société affichée —
 // la ligne sous la zone de dépôt sur un dossier de santé (code NAF, ou un import déjà lu), rien ailleurs, rien tant que la
@@ -100,7 +101,7 @@ describe('ClientUpload — la consigne du bordereau, sur les seuls dossiers de s
     expect(faux.lus).toEqual(['dossier-a'])
     expect(ligne()).toBeNull()
     await act(async () => { ouvrir() })
-    await waitFor(() => expect(ligne()?.textContent).toBe(LIGNE_DU_BORDEREAU_DANS_MES_PIECES))
+    await waitFor(() => expect(ligne()?.textContent).toBe(typo(LIGNE_DU_BORDEREAU_DANS_MES_PIECES)))
   })
 
   it('hors de la santé, sans import lu : rien', async () => {
@@ -115,7 +116,7 @@ describe('ClientUpload — la consigne du bordereau, sur les seuls dossiers de s
     faux.codes['dossier-a'] = null
     faux.facture['dossier-a'] = true
     await monter()
-    await waitFor(() => expect(ligne()?.textContent).toBe(LIGNE_DU_BORDEREAU_DANS_MES_PIECES))
+    await waitFor(() => expect(ligne()?.textContent).toBe(typo(LIGNE_DU_BORDEREAU_DANS_MES_PIECES)))
   })
 
   it('un code non lu (la lecture refusée) : rien', async () => {
@@ -153,7 +154,7 @@ describe('ClientUpload — le renvoi à « Ma banque » suit le module et la cas
   it('le module ouvert, la case relue : le renvoi, et le lien qui mène aux sections de « Ma banque »', async () => {
     faux.codes['dossier-a'] = '86.90E'
     monterSous(MODULES_OPTIONNELS)
-    await waitFor(() => expect(ligne()?.textContent).toBe(LIGNE_DU_BORDEREAU_DANS_MES_PIECES))
+    await waitFor(() => expect(ligne()?.textContent).toBe(typo(LIGNE_DU_BORDEREAU_DANS_MES_PIECES)))
     const lien = screen.getByRole('link', { name: LIEN_DEPUIS_MES_PIECES })
     expect(lien.getAttribute('href')).toBe('/ma-banque')
     // Le clic porte l'état de navigation que « Ma banque » prend une fois (lib/assuranceMaladieDansMaBanque.ts).
@@ -181,7 +182,7 @@ describe('ClientUpload — le renvoi à « Ma banque » suit le module et la cas
   it('le module fermé au cabinet : la première phrase, sans renvoi', async () => {
     faux.codes['dossier-a'] = '86.90E'
     monterSous(MODULES_OPTIONNELS.filter((m) => m !== 'assurance_maladie'))
-    await waitFor(() => expect(ligne()?.textContent).toBe(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE))
+    await waitFor(() => expect(ligne()?.textContent).toBe(typo(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE)))
     expect(ligne()?.textContent).not.toContain('Facturé à')
     expect(screen.queryByRole('link', { name: LIEN_DEPUIS_MES_PIECES })).toBeNull()
   })
@@ -190,11 +191,11 @@ describe('ClientUpload — le renvoi à « Ma banque » suit le module et la cas
     faux.codes['dossier-a'] = '86.90E'
     faux.droitsBase = { 'dossier-a': { ventes: true, banque: false } }
     monterSous(MODULES_OPTIONNELS)
-    await waitFor(() => expect(ligne()?.textContent).toBe(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE))
+    await waitFor(() => expect(ligne()?.textContent).toBe(typo(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE)))
     cleanup()
     faux.droitsBase = {}
     monterSous(MODULES_OPTIONNELS)
-    await waitFor(() => expect(ligne()?.textContent).toBe(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE))
+    await waitFor(() => expect(ligne()?.textContent).toBe(typo(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE)))
   })
 })
 
@@ -207,12 +208,12 @@ describe('ClientUpload — le refus d’un bordereau suit la règle de la ligne'
         <MemoryRouter><ClientUpload key={faux.dossier} /></MemoryRouter>
       </ModulesFournis>,
     )
-    await waitFor(() => expect(ligne()?.textContent).toBe(attendue))
+    await waitFor(() => expect(ligne()?.textContent).toBe(typo(attendue)))
     const champ = container.querySelector('input[type="file"][multiple]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['x'], 'lot.pdf', { type: 'application/pdf' })] } }) })
     return waitFor(() => {
       const texte = container.querySelector('.error-text')?.textContent ?? ''
-      expect(texte).toContain('lot.pdf : ')
+      expect(texte).toContain(typo('lot.pdf : '))
       return texte
     })
   }
@@ -220,13 +221,13 @@ describe('ClientUpload — le refus d’un bordereau suit la règle de la ligne'
   it('le module ouvert, la case relue : le refus renvoie à « Ma banque »', async () => {
     faux.codes['dossier-a'] = '86.90E'
     const texte = await deposerUnBordereau(MODULES_OPTIONNELS, LIGNE_DU_BORDEREAU_DANS_MES_PIECES)
-    expect(texte).toBe(`lot.pdf : ${REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE}.`)
+    expect(texte).toBe(typo(`lot.pdf : ${REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE}.`))
   })
 
   it('le module fermé : le refus sans renvoi, jamais le message rendu tel quel', async () => {
     faux.codes['dossier-a'] = '86.90E'
     const texte = await deposerUnBordereau(MODULES_OPTIONNELS.filter((m) => m !== 'assurance_maladie'), LIGNE_DU_BORDEREAU_SANS_MA_BANQUE)
-    expect(texte).toBe(`lot.pdf : ${REFUS_D_UN_BORDEREAU_AU_CLIENT}.`)
+    expect(texte).toBe(typo(`lot.pdf : ${REFUS_D_UN_BORDEREAU_AU_CLIENT}.`))
     expect(texte).not.toContain('Facturé à')
   })
 })

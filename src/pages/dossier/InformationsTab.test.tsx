@@ -14,6 +14,7 @@ import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 import { RENVOI_AVANT_LA_SUPPRESSION, rappelDeLaSauvegarde } from '../../lib/avantLaSuppression'
 import { ModulesFournis } from '../../context/ModulesOuverts'
 import type { ModuleOptionnel } from '../../lib/modulesDuCabinet'
+import { typo } from '../../lib/typographie'
 
 // LA SUPPRESSION D'UN DOSSIER EST LE GESTE LE PLUS IRRÉVERSIBLE DE L'APPLICATION, et c'est celui
 // auquel se ramène une demande d'effacement — les données de patients sont dans les FICHIERS, pas
@@ -504,7 +505,7 @@ describe('la zone dangereuse renvoie à la sauvegarde et à la copie des fichier
     expect(screen.queryByRole('button', { name: /Exporter/ })).toBeNull()
     expect(screen.getByText(RENVOI_AVANT_LA_SUPPRESSION)).toBeTruthy()
     const rappels = screen.getByTestId('rappel-avant-la-suppression')
-    await waitFor(() => expect(rappels.textContent).toContain(rappelDeLaSauvegarde(null, { etat: 'aucune' })))
+    await waitFor(() => expect(rappels.textContent).toContain(typo(rappelDeLaSauvegarde(null, { etat: 'aucune' }))))
     await screen.findByText(/la dernière complète et attestée date du 20\/11\/2026/)
     expect(faux.copiesLues).toEqual(['cab-1'])
     expect(faux.generations).toBe(0)
@@ -529,7 +530,7 @@ describe('la zone dangereuse renvoie à la sauvegarde et à la copie des fichier
     await screen.findByText(/Dernière sauvegarde complète téléchargée : le 28\/11\/2026 à 00:30 \(42 lignes\)/)
     expect(faux.sauvegardesLues).toEqual(['d1'])
     await act(async () => { screen.getByRole('button', { name: /Supprimer ce dossier définitivement/ }).click() })
-    expect((document.body.textContent ?? '').split('Dernière sauvegarde complète téléchargée : le 28/11/2026 à 00:30').length).toBeGreaterThanOrEqual(3)
+    expect((document.body.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ').split('Dernière sauvegarde complète téléchargée : le 28/11/2026 à 00:30').length).toBeGreaterThanOrEqual(3)
   })
 
   // Relecture adverse du 30/11/2026. Rouge avant : lue une seule fois au montage, la confirmation disait « aucune sauvegarde
@@ -538,7 +539,7 @@ describe('la zone dangereuse renvoie à la sauvegarde et à la copie des fichier
     faux.copies = { lue: true, derniere: COPIE, derniereComplete: COPIE }
     monter(undefined, { dossierCabinetId: 'cab-1' })
     const rappels = await screen.findByTestId('rappel-avant-la-suppression')
-    await waitFor(() => expect(rappels.textContent).toContain(rappelDeLaSauvegarde(null, { etat: 'aucune' })))
+    await waitFor(() => expect(rappels.textContent).toContain(typo(rappelDeLaSauvegarde(null, { etat: 'aucune' }))))
     // Un autre onglet télécharge une sauvegarde, attestée en base.
     faux.derniereSauvegarde = { etat: 'lue', faiteLe: '2026-11-29T09:00:00Z', nbLignes: 7 }
     await act(async () => { screen.getByRole('button', { name: /Supprimer ce dossier définitivement/ }).click() })

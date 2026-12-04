@@ -53,6 +53,7 @@ import { LIBELLE_ADRESSE_IDENTITE, LIBELLE_DENOMINATION_IDENTITE, LIBELLE_RCS_VI
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { retenirLaVersionLue } from '../../lib/versionLue'
 import { COLONNE_DE_VERSION, colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
+import { typo } from '../../lib/typographie'
 
 // Informations déclaratives saisies une fois par le cabinet (ou récupérées auprès du client) plutôt
 // que déduites d'un document — un type de véhicule ou l'existence de tickets-restaurant ne se lit pas
@@ -424,7 +425,7 @@ export default function InformationsTab({
     {resteStockage && (
       <div className="card" style={{ maxWidth: 640, marginBottom: 20 }}>
         <h3 style={{ marginTop: 0 }}>Des fichiers sont restés dans le stockage</h3>
-        <p className="error-text">{resteStockage}</p>
+        <p className="error-text">{typo(resteStockage)}</p>
         <button type="button" className="btn" onClick={() => navigate('/dossiers')}>
           J'ai compris — revenir à la liste
         </button>
@@ -437,7 +438,7 @@ export default function InformationsTab({
         et requis pour la transmettre via Super PDP.
       </p>
       <p className="muted" style={{ marginTop: -4 }}>
-        {identiteLue ? phraseIdentiteLegale() : PHRASE_IDENTITE_LEGALE_NON_LUE}
+        {typo(identiteLue ? phraseIdentiteLegale() : PHRASE_IDENTITE_LEGALE_NON_LUE)}
       </p>
       <form onSubmit={enregistrerIdentite}>
         <div className="field-row">
@@ -492,8 +493,8 @@ export default function InformationsTab({
             {phraseCapital && <p className="note-info">{phraseCapital}</p>}
           </>
         )}
-        {refusIdentite && <p className="error-text">{refusIdentite.message}</p>}
-        {erreurIdentite && <p className="error-text">{erreurIdentite}</p>}
+        {refusIdentite && <p className="error-text">{typo(refusIdentite.message)}</p>}
+        {erreurIdentite && <p className="error-text">{typo(erreurIdentite)}</p>}
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <button className="btn btn-primary btn-sm" type="submit" disabled={savingIdentite || refusIdentite !== null}>
             {savingIdentite ? 'Enregistrement…' : 'Enregistrer'}
@@ -543,7 +544,7 @@ export default function InformationsTab({
       <div className="card" style={{ maxWidth: 640, marginBottom: 20 }}>
         <h3 style={{ marginTop: 0 }}>Paiements de l’assurance maladie</h3>
         <p className="muted" style={{ marginBottom: 0 }}>
-          {phraseDeLaSectionAuCabinet(sectionAssuranceMaladie(dossierCodeNaf, importsDeLaLecture(paiementsAssuranceMaladie.lu, dossierId)))}
+          {typo(phraseDeLaSectionAuCabinet(sectionAssuranceMaladie(dossierCodeNaf, importsDeLaLecture(paiementsAssuranceMaladie.lu, dossierId))))}
         </p>
       </div>
     )}
@@ -622,7 +623,7 @@ export default function InformationsTab({
             modifier quoi que ce soit.
           </p>
         )}
-        {error && <p className="error-text">{error}</p>}
+        {error && <p className="error-text">{typo(error)}</p>}
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <button className="btn btn-primary" type="submit" disabled={saving || erreurChargement !== null}>
             {saving ? 'Enregistrement…' : 'Enregistrer'}
@@ -673,10 +674,10 @@ export default function InformationsTab({
       <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
         Zone dangereuse <span className="badge badge-danger">irréversible</span>
       </h3>
-      <p className="muted" style={{ marginTop: -8 }}>{RENVOI_AVANT_LA_SUPPRESSION}</p>
+      <p className="muted" style={{ marginTop: -8 }}>{typo(RENVOI_AVANT_LA_SUPPRESSION)}</p>
       <ul className="muted" data-testid="rappel-avant-la-suppression" style={{ marginTop: 0 }}>
-        <li className="nom-fichier">{rappelDeLaSauvegarde(sauvegardeFaite, derniereSauvegarde)}</li>
-        <li>{rappelDeLaCopieAvantLaSuppression(copiesLues)}</li>
+        <li className="nom-fichier">{typo(rappelDeLaSauvegarde(sauvegardeFaite, derniereSauvegarde))}</li>
+        <li>{typo(rappelDeLaCopieAvantLaSuppression(copiesLues))}</li>
       </ul>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         {estChef && suppressionRefusee === null && (
@@ -691,7 +692,7 @@ export default function InformationsTab({
         </p>
       )}
       {estChef && suppressionRefusee !== null && (
-        <p className="muted" style={{ marginTop: 10, marginBottom: 0 }}>{suppressionRefusee}</p>
+        <p className="muted" style={{ marginTop: 10, marginBottom: 0 }}>{typo(suppressionRefusee)}</p>
       )}
     </div>
 

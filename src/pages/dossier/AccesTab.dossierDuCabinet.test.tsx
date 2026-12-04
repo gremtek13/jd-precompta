@@ -5,6 +5,7 @@ import AccesTab from './AccesTab'
 import {
   PHRASE_DESIGNATION_PAS_LUE, REFUS_ACCES_CLIENT, phraseDesignationIllisible, type DesignationPourLesAcces,
 } from '../../lib/dossierDuCabinet'
+import { typo } from '../../lib/typographie'
 
 // L'ONGLET ACCÈS SUR LE DOSSIER DU CABINET (ligne 47, LM2). Ce que le module pur ne voit pas : sous les deux états du drapeau,
 // le formulaire « Donner un accès client » se refuse AVANT le clic sur le dossier désigné, aux mots de la garde, sans champ ni
@@ -89,7 +90,7 @@ describe('l’onglet Accès devant le dossier du cabinet', () => {
   it('levé, le dossier désigné : le refus aux mots de la garde, ni champ ni bouton « Créer l’accès » ni lien de réinitialisation', async () => {
     etat.designation = lue(D)
     monter()
-    expect((await screen.findByRole('alert')).textContent).toBe(REFUS_ACCES_CLIENT)
+    expect((await screen.findByRole('alert')).textContent).toBe(typo(REFUS_ACCES_CLIENT))
     expect(screen.queryByLabelText('Email du client')).toBeNull()
     expect(screen.queryByLabelText('Mot de passe initial')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Créer l\'accès' })).toBeNull()
@@ -115,7 +116,7 @@ describe('l’onglet Accès devant le dossier du cabinet', () => {
     for (const designation of [null, lue(null, 'un-autre-dossier')]) {
       etat.designation = designation
       const { unmount } = monter()
-      expect((await screen.findByRole('status')).textContent).toBe(PHRASE_DESIGNATION_PAS_LUE)
+      expect((await screen.findByRole('status')).textContent).toBe(typo(PHRASE_DESIGNATION_PAS_LUE))
       expect(screen.queryByLabelText('Email du client')).toBeNull()
       expect(screen.queryByRole('button', { name: 'Créer l\'accès' })).toBeNull()
       unmount()
@@ -125,7 +126,7 @@ describe('l’onglet Accès devant le dossier du cabinet', () => {
   it('levé, désignation illisible : le motif, aucun formulaire', async () => {
     etat.designation = { etat: 'illisible', dossierId: D, motif: 'accès refusé' }
     monter()
-    expect((await screen.findByRole('alert')).textContent).toBe(phraseDesignationIllisible('accès refusé'))
+    expect((await screen.findByRole('alert')).textContent).toBe(typo(phraseDesignationIllisible('accès refusé')))
     expect(screen.queryByLabelText('Email du client')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Créer l\'accès' })).toBeNull()
     expect(etat.appelsDeLaFonction).toBe(0)

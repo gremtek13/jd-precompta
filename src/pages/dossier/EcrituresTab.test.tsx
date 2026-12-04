@@ -15,6 +15,7 @@ import { DRAPEAU_DES_REPRISES_ET_DU_MODELE, REFUS_ENGAGEMENT_DES_REPRISES } from
 import { ECRITURES_LIBRES_PREVUES } from '../../lib/ecritureLibre'
 import { ModulesFournis } from '../../context/ModulesOuverts'
 import { phraseDuModuleFerme } from '../../lib/moduleFerme'
+import { typo } from '../../lib/typographie'
 
 // L'ONGLET QUI PRODUIT LES DEUX FICHIERS OFFICIELS du projet — le FEC et la piste d'audit. Un défaut
 // ici ne reste pas à l'écran : il part chez un vérificateur. Ce test vise donc les trois choses
@@ -1153,8 +1154,8 @@ describe('EcrituresTab — une pièce sans paiement attend son paiement', () => 
     expect(faux.insertions[0].lignes.map((l) => [l.piece_id, l.compte, l.sens, l.montant]))
       .toEqual([['p1', '606100', 'debit', 120], ['p1', '512000', 'credit', 120]])
     const bilan = await screen.findByRole('status')
-    expect(bilan.textContent).toBe('2 lignes d’écriture générées pour 1 pièce. 1 pièce validée attend son paiement : rien ne '
-      + 's’écrit pour elle. Son écriture viendra à la génération qui suivra son paiement, rapproché dans Banque ou réglé par la caisse.')
+    expect(bilan.textContent).toBe(typo('2 lignes d’écriture générées pour 1 pièce. 1 pièce validée attend son paiement : rien ne '
+      + 's’écrit pour elle. Son écriture viendra à la génération qui suivra son paiement, rapproché dans Banque ou réglé par la caisse.'))
     // Après la relecture, rien ne reste à générer, et la pièce attend toujours, dite avant le prochain clic.
     expect(screen.getByRole('button', { name: /Générer les écritures manquantes/ }).hasAttribute('disabled')).toBe(true)
     expect(screen.getAllByText(/1 pièce validée attend son paiement/)).toHaveLength(2)

@@ -11,6 +11,7 @@ import { ceQueDisentLesCases, ceQueDisentLesCasesDuDossier, type ReglageDuDossie
 import { LOGO_DES_FACTURES_EXPORTE } from '../../lib/logoDesFactures'
 import { PARAMETRES_FACTURATION_EXPORTES } from '../../lib/parametresFacturation'
 import { SIMULATION_VENTES_FACTUREES_EXPORTEE } from '../../lib/simulationVentesFacturees'
+import { typo } from '../../lib/typographie'
 
 // L'ONGLET ACCÈS, LES DEUX ÉTAPES DE L'ESPACE CLIENT EN BASE (P7, la banque, et P2, les ventes : drapeaux levés). La
 // phrase sous « Accès actuels » dit ce que la base ouvre à la SESSION du client, écran ou non (lib/droitsAcces.ts,
@@ -109,11 +110,11 @@ describe('AccesTab — la phrase des cases, les deux étapes en base', () => {
     expect(ceQueDisentLesCasesDuDossier(BASCULE))
       .toBe(ceQueDisentLesCases(true, true, ARTICLES_EXPORTES, ADRESSES_RECEPTION_EXPORTEES, CONTACTS_EXPORTES, IMPORT_CONTACTS_EXPORTE, PARAMETRES_FACTURATION_EXPORTES, CHANGEMENT_DE_RIB_EXPORTE, LOGO_DES_FACTURES_EXPORTE, BASCULE, SIMULATION_VENTES_FACTUREES_EXPORTEE, DEVIS_EXPORTES))
     const phrase = screen.getByText(ceQueDisentLesCases(true, true, ARTICLES_EXPORTES, ADRESSES_RECEPTION_EXPORTEES, CONTACTS_EXPORTES, IMPORT_CONTACTS_EXPORTE, PARAMETRES_FACTURATION_EXPORTES, CHANGEMENT_DE_RIB_EXPORTE, LOGO_DES_FACTURES_EXPORTE, BASCULE, SIMULATION_VENTES_FACTUREES_EXPORTEE, DEVIS_EXPORTES))
-    expect(phrase.textContent).toContain('« Ventes » ouvre au client « Mes ventes », où il lit ses ventes')
+    expect(phrase.textContent).toContain(typo('« Ventes » ouvre au client « Mes ventes », où il lit ses ventes'))
     expect(phrase.textContent).toContain('avec ce que le cabinet y a écrit (notes et motifs)')
-    expect(phrase.textContent).toContain('et, avec « Ventes », désigner celui qui prouve un encaissement.')
+    expect(phrase.textContent).toContain(typo('et, avec « Ventes », désigner celui qui prouve un encaissement.'))
     // Depuis l'étape P9, la banque a son écran : « Ma banque ».
-    expect(phrase.textContent).toContain('« Banque » ouvre au client « Ma banque »')
+    expect(phrase.textContent).toContain(typo('« Banque » ouvre au client « Ma banque »'))
     expect(screen.queryByText(/cocher une case ne change pas|Cocher « Ventes » ne change pas/)).toBeNull()
   })
 })

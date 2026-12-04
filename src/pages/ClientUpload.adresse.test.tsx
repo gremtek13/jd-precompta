@@ -5,6 +5,7 @@ import ClientUpload from './ClientUpload'
 import { ADRESSE_COPIEE, ADRESSE_ILLISIBLE, ceQueAccepteLAdresse, COPIE_REFUSEE, COPIER_L_ADRESSE, ENVOI_PAR_EMAIL } from '../lib/adresseCollecte'
 import { motsDuCabinet } from '../lib/espaceVentes'
 import { filtrer, predicatEq, type Ligne, type Predicat } from '../test/filtresPostgrest'
+import { typo } from '../lib/typographie'
 
 // « MES PIÈCES » ET L'ADRESSE DE COLLECTE DU DOSSIER (ligne 22.93) : ce que la page fait de la base. Elle lit `code_email`
 // de la ligne de la société AFFICHÉE, à part de ses autres lectures, au montage, une fois ; avant le retour elle n'affirme
@@ -310,7 +311,7 @@ describe('ClientUpload — « Copier l’adresse » : le « copié ✓ » deux s
     ecrire.mockRejectedValue(new Error('NotAllowedError'))
     await prete()
     await act(async () => { screen.getByRole('button', { name: COPIER_L_ADRESSE }).click() })
-    expect(screen.getByRole('status').textContent).toBe(COPIE_REFUSEE)
+    expect(screen.getByRole('status').textContent).toBe(typo(COPIE_REFUSEE))
     expect(screen.getByRole('button', { name: COPIER_L_ADRESSE })).toBeTruthy()
     expect(screen.getByText(ADRESSE_A)).toBeTruthy()
     expect(vi.getTimerCount()).toBe(0)

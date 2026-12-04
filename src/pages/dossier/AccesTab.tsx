@@ -47,6 +47,7 @@ import { TROIS_CASES_EXPORTEES } from '../../lib/troisCasesDeLAcces'
 import { DOSSIER_DU_CABINET_PREVU, etatDuFormulaireDAcces, type EtatDuFormulaireDAcces } from '../../lib/dossierDuCabinet'
 import { useDesignationDuDossier } from '../../lib/dossierDuCabinetLecture'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
+import { typo } from '../../lib/typographie'
 
 // Les colonnes d'un accès. « Comptes » (étape C4b) n'est demandée qu'avec sa migration : avant, la colonne n'existe pas.
 // Typée comme la forme la plus longue : drapeau baissé, `droit_comptes` manque à la ligne, et `droitsDeLaLigne` n'en
@@ -543,12 +544,12 @@ export default function AccesTab({
 
       <div className="card" style={{ marginBottom: 20 }}>
         <h3 style={{ marginTop: 0 }}>Donner un accès client</h3>
-        <p className="muted" style={{ marginTop: -8 }}>{CE_QUE_DONNE_UN_ACCES}</p>
+        <p className="muted" style={{ marginTop: -8 }}>{typo(CE_QUE_DONNE_UN_ACCES)}</p>
         {formulaire.etat !== 'offert' && (
           // Le refus du dossier du cabinet se dit avant le clic, aux mots de la garde ; une désignation pas lue ou illisible
           // retient le formulaire et le dit : aucun champ, aucun bouton.
           <p role={formulaire.etat === 'attend' ? 'status' : 'alert'} className={formulaire.etat === 'attend' ? 'muted' : 'error-text'}>
-            {formulaire.phrase}
+            {typo(formulaire.phrase)}
           </p>
         )}
         {formulaire.etat === 'offert' && (
@@ -566,12 +567,12 @@ export default function AccesTab({
                   id="password" type="password" required minLength={LONGUEUR_MINIMALE_MOT_DE_PASSE} autoComplete="new-password"
                   aria-describedby="password-regle" value={password} onChange={(e) => setPassword(e.target.value)}
                 />
-                <span className="muted" id="password-regle">{REGLE_DU_MOT_DE_PASSE}</span>
+                <span className="muted" id="password-regle">{typo(REGLE_DU_MOT_DE_PASSE)}</span>
                 <span className="muted">C'est vous qui le choisissez et le communiquez au client, pas lui. Il ne sert qu'à un compte neuf : un client qui a déjà un compte garde le sien.</span>
               </div>
             </div>
-            {error && <p className="error-text">{error}</p>}
-            {avisCreation && <p role="status">{avisCreation}</p>}
+            {error && <p className="error-text">{typo(error)}</p>}
+            {avisCreation && <p role="status">{typo(avisCreation)}</p>}
             <button className="btn btn-primary" type="submit" disabled={inviting || aRattacher !== null}>
               {inviting ? 'Création…' : 'Créer l\'accès'}
             </button>
@@ -590,35 +591,35 @@ export default function AccesTab({
         <summary>Ce que chaque case ouvre à la session du client</summary>
         <div className="ce-que-ouvrent-les-cases-corps">
       {reglage !== null && (
-        <p className="muted" id="ce-que-disent-les-cases">{ceQueDisentLesCasesDuDossier(reglage)}</p>
+        <p className="muted" id="ce-que-disent-les-cases">{typo(ceQueDisentLesCasesDuDossier(reglage))}</p>
       )}
       {/* « Banque », avec la prévision de trésorerie publiée (C8-Q2), sa migration en base seulement : ce que la base lui ouvre
           de plus. */}
       {PREVISIONS_PUBLIEES_PREVUES && reglage !== null && (
-        <p className="muted" id="ce-que-dit-la-banque-de-la-prevision">{ceQueDitLaBanqueDeLaPrevision()}</p>
+        <p className="muted" id="ce-que-dit-la-banque-de-la-prevision">{typo(ceQueDitLaBanqueDeLaPrevision())}</p>
       )}
       {/* La troisième case (étape C11) : ce que la base ouvre au client qui la porte, et ce qu'elle devient sur CE dossier. */}
       {caisse !== null && (
-        <p className="muted" id="ce-que-dit-la-case-caisse">{ceQueDitLaCaseCaisse(caisse)}</p>
+        <p className="muted" id="ce-que-dit-la-case-caisse">{typo(ceQueDitLaCaseCaisse(caisse))}</p>
       )}
       {/* La quatrième case (étape C4b), avec sa migration seulement : ce que la base ouvre au client qui la porte. */}
       {SITUATIONS_PUBLIEES_EXPORTEES && (
-        <p className="muted" id="ce-que-dit-la-case-comptes">{ceQueDitLaCaseComptes()}</p>
+        <p className="muted" id="ce-que-dit-la-case-comptes">{typo(ceQueDitLaCaseComptes())}</p>
       )}
       {TROIS_CASES_EXPORTEES && casesSansEffetSelon(DOCUMENTS_ET_DEMANDES_PREVUS, ACHATS_DU_CLIENT_PREVUS, NOTES_DE_FRAIS_PREVUES).map((d) => (
-        <p className="muted" id={`ce-que-dit-la-case-${d}`} key={d}>{ceQueDitLaCaseSansEffet(d)}</p>
+        <p className="muted" id={`ce-que-dit-la-case-${d}`} key={d}>{typo(ceQueDitLaCaseSansEffet(d))}</p>
       ))}
       {/* « Documents », avec sa migration (étape B3a) : ce que la base ouvre au client qui la porte. */}
       {TROIS_CASES_EXPORTEES && !casesSansEffetSelon(DOCUMENTS_ET_DEMANDES_PREVUS, ACHATS_DU_CLIENT_PREVUS, NOTES_DE_FRAIS_PREVUES).includes('documents') && (
-        <p className="muted" id="ce-que-dit-la-case-documents">{ceQueDitLaCaseDocuments()}</p>
+        <p className="muted" id="ce-que-dit-la-case-documents">{typo(ceQueDitLaCaseDocuments())}</p>
       )}
       {/* « Achats », avec sa migration (étape B5) : ce que la base ouvre au client qui la porte, les notes de frais selon la leur. */}
       {TROIS_CASES_EXPORTEES && !casesSansEffetSelon(DOCUMENTS_ET_DEMANDES_PREVUS, ACHATS_DU_CLIENT_PREVUS, NOTES_DE_FRAIS_PREVUES).includes('achats') && (
-        <p className="muted" id="ce-que-dit-la-case-achats">{ceQueDitLaCaseAchats()}</p>
+        <p className="muted" id="ce-que-dit-la-case-achats">{typo(ceQueDitLaCaseAchats())}</p>
       )}
       {/* « Notes de frais », avec sa migration (étape B8) : ce que la base ouvre au client qui la porte. */}
       {TROIS_CASES_EXPORTEES && !casesSansEffetSelon(DOCUMENTS_ET_DEMANDES_PREVUS, ACHATS_DU_CLIENT_PREVUS, NOTES_DE_FRAIS_PREVUES).includes('frais') && (
-        <p className="muted" id="ce-que-dit-la-case-frais">{ceQueDitLaCaseFrais()}</p>
+        <p className="muted" id="ce-que-dit-la-case-frais">{typo(ceQueDitLaCaseFrais())}</p>
       )}
         </div>
       </details>
@@ -629,10 +630,10 @@ export default function AccesTab({
         />
       )}
       {relecture && !chargement && <p className="muted" role="status">Relecture de la liste des accès : les cases attendent son retour.</p>}
-      {erreurDroits && <p className="error-text" role="alert">{erreurDroits}</p>}
+      {erreurDroits && <p className="error-text" role="alert">{typo(erreurDroits)}</p>}
       {avisLien && (avisLien.envoye
-        ? <p role="status">{avisLien.texte}</p>
-        : <p className="error-text" role="alert">{avisLien.texte}</p>)}
+        ? <p role="status">{typo(avisLien.texte)}</p>
+        : <p className="error-text" role="alert">{typo(avisLien.texte)}</p>)}
       {/* Repliée en fiches sous 860 pixels de carte, comme l'équipe du cabinet : les deux cases et les boutons d'un accès
           passeraient sinon derrière un défilement latéral que rien n'annonce. */}
       <div className="card table-scroll tableau-adaptable" style={{ padding: 0 }}>
@@ -730,7 +731,7 @@ export default function AccesTab({
           sur une lecture partielle, refusée ou rompue : la carte le dit. Le refus de la base se dit avant le clic. */}
       <div className="card" style={{ marginTop: 20 }}>
         <h3 style={{ marginTop: 0 }}>Recettes en espèces saisies par le client</h3>
-        <p className="muted" style={{ marginTop: -8 }}>{CE_QUE_FAIT_LA_NATURE}</p>
+        <p className="muted" style={{ marginTop: -8 }}>{typo(CE_QUE_FAIT_LA_NATURE)}</p>
         {nature === null || categoriesLues === null || categoriesLues.dossierId !== dossierId ? (
           <p className="muted">Chargement de la nature des recettes…</p>
         ) : motifDeLaNature !== null || natureLue === null || categories === null ? (
@@ -766,10 +767,10 @@ export default function AccesTab({
                 {natureEnCours ? 'Enregistrement…' : 'Enregistrer la nature'}
               </button>
             </div>
-            {natureModifiee && refusDeLaNatureChoisie !== null && <p className="error-text" role="alert">{refusDeLaNatureChoisie}</p>}
+            {natureModifiee && refusDeLaNatureChoisie !== null && <p className="error-text" role="alert">{typo(refusDeLaNatureChoisie)}</p>}
           </>
         )}
-        {avisNature && <p className={avisNature.ok ? 'muted' : 'error-text'} role={avisNature.ok ? 'status' : 'alert'}>{avisNature.texte}</p>}
+        {avisNature && <p className={avisNature.ok ? 'muted' : 'error-text'} role={avisNature.ok ? 'status' : 'alert'}>{typo(avisNature.texte)}</p>}
       </div>
 
       {/* La confirmation de la case « Caisse » (étape C11) : une fenêtre de la page, qui nomme la personne, ce que la case ouvre,

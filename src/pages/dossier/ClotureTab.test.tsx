@@ -13,6 +13,7 @@ import {
 } from '../../lib/ecrituresVentesFacturees'
 import type { EncaissementVendu } from '../../lib/ventesFacturees'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
+import { typo } from '../../lib/typographie'
 
 // L'ONGLET QUI PRODUIT LE SEUL DOCUMENT QUE LE CABINET SIGNE — la 2035. Son garde-fou refuse de
 // remplir le formulaire sur une lecture partielle, et c'est la bonne règle : une déclaration bâtie
@@ -1386,8 +1387,8 @@ describe('ClotureTab — l’annexe 2035-E', () => {
       monter(2025, false)
       await screen.findByText('Annexe 2035-E — valeur ajoutée (CVAE)')
       expect((await screen.findByText(/^Annexe 2035-E : 7 lignes à saisir/)).textContent).toBe(
-        'Annexe 2035-E : 7 lignes à saisir (EN, EK, EM, ER, EU, EV, AH). Le PDF les porte « à saisir », comme les totaux qui '
-        + 'en dépendent : à ne pas déposer tel quel.')
+        typo('Annexe 2035-E : 7 lignes à saisir (EN, EK, EM, ER, EU, EV, AH). Le PDF les porte « à saisir », comme les totaux qui '
+        + 'en dépendent : à ne pas déposer tel quel.'))
       await telecharger()
       expect(faux.annexes).toHaveLength(1)
       const annexe = faux.annexes[0]!

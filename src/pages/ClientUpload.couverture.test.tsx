@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientUpload from './ClientUpload'
 import { ECARTEES_DU_CLIENT_EXPORTEES } from '../lib/piecesJointesEcarteesClient'
 import { DEPOT_DES_HONORAIRES_PREVU } from '../lib/depotDesHonoraires'
+import { typo } from '../lib/typographie'
 
 // « MES PIÈCES » QUAND LA COUVERTURE DU RELEVÉ EST EN BASE (espace client, étape P7) — le pendant de
 // ClientHome.couverture.test.tsx. Drapeau levé, l'écran ne lit plus aucun mouvement : il lit des mois par
@@ -119,7 +120,7 @@ describe('ClientUpload — drapeau levé : la couverture du relevé, jamais les 
   it('les mois couverts décident de ce qui est réclamé', async () => {
     poser({ data: ['2026-01-01', '2026-03-01', '2026-04-01', '2026-05-01', '2026-06-01', '2026-07-01', '2026-08-01'] })
     await monter()
-    expect(detailDe('Relevés bancaires 2026')).toBe('Mois manquants : février')
+    expect(detailDe('Relevés bancaires 2026')).toBe(typo('Mois manquants : février'))
   })
 
   it('une couverture refusée se dit : le bandeau', async () => {
@@ -139,6 +140,6 @@ describe('ClientUpload — drapeau levé : la couverture du relevé, jamais les 
     expect(screen.queryByText(/Mois manquants/)).toBeNull()
     await act(async () => { ouvrir() })
     await waitFor(() => expect(screen.queryAllByText('Chargement…')).toHaveLength(0))
-    expect(detailDe('Relevés bancaires 2026')).toMatch(/^Mois manquants : février, mars/)
+    expect(detailDe('Relevés bancaires 2026')).toMatch(/^Mois manquants\s: février, mars/)
   })
 })

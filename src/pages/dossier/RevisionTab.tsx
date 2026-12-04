@@ -67,6 +67,7 @@ import { ecrituresLibresPourLesMoteurs } from '../../lib/ecrituresLibresVue'
 import { referenceDeLEcritureLibre } from '../../lib/ecrituresLibresDesExports'
 import type { FicheDemandee } from '../../lib/ficheDemandee'
 import { filtreDeBanqueDuDetail, type FiltreDeBanque } from '../../lib/filtreDeBanqueDemande'
+import { typo, typoOuRien } from '../../lib/typographie'
 
 /** Aller à un onglet ; vers Banque, sur le filtre que le contrôle désigne (VUE-Q3 (A), comme la Vue d'ensemble). */
 type AllerA = (tab: DossierTab, fiche?: FicheDemandee, filtre?: FiltreDeBanque) => void
@@ -991,7 +992,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
 
       {/* Les paiements de l'assurance maladie (NOE6), lus en partie ou refusés : leurs cinq points se taisent sous le cycle
           Recettes ; le reste de la révision ne les lit pas, et demeure. Muet hors de la section, le module fermé ou tout lu. */}
-      {phraseDuSilence(points.assuranceMaladie) && <p className="error-text">{phraseDuSilence(points.assuranceMaladie)}</p>}
+      {phraseDuSilence(points.assuranceMaladie) && <p className="error-text">{typoOuRien(phraseDuSilence(points.assuranceMaladie))}</p>}
 
       {/* La caisse du dossier (étape C3b), ou une lecture dont ses points dépendent, lue en partie : ses quatre points de la Vue
           d'ensemble se taisent sous leurs cycles. Muet pour une caisse absente (le drapeau baissé). */}
@@ -1096,7 +1097,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
                 validation de l’exercice les refuse.
               </p>
               <ul style={{ marginTop: 0, paddingLeft: 20 }}>
-                {revision.horsDuMotif.map((h) => <li key={h.compte}>{`${h.compte} : ${soldeEnMots(h.soldeCentimes)}`}</li>)}
+                {revision.horsDuMotif.map((h) => <li key={h.compte}>{typo(`${h.compte} : ${soldeEnMots(h.soldeCentimes)}`)}</li>)}
               </ul>
             </>
           )}
@@ -1251,7 +1252,7 @@ function EnTete({ annee, revision, cycles, valideLe, precedentValide, verificati
   return (
     <div className="card">
       <h3 style={{ marginTop: 0 }}>{`Révision des soldes de bilan au 31/12/${annee}`}</h3>
-      {revision.message && <p className="error-text">{revision.message}</p>}
+      {revision.message && <p className="error-text">{typo(revision.message)}</p>}
       {revision.exercice?.type === 'en-attente' && (
         <div style={{ marginBottom: 12 }}>
           <button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate('cloture')}>
@@ -1283,17 +1284,17 @@ function EnTete({ annee, revision, cycles, valideLe, precedentValide, verificati
             </button>
           </div>
           {verification === true && (
-            <p className="muted" style={{ marginBottom: 0 }}>{`L’exercice ${annee - 1} se relit tel qu’il a été validé : son empreinte est intacte.`}</p>
+            <p className="muted" style={{ marginBottom: 0 }}>{typo(`L’exercice ${annee - 1} se relit tel qu’il a été validé : son empreinte est intacte.`)}</p>
           )}
           {verification === false && (
             <p className="error-text" style={{ marginBottom: 0 }}>
-              {`L’empreinte de l’exercice ${annee - 1} ne correspond plus à ce qu’il porte : l’ouverture de ${annee} ne se prouve pas par lui.`}
+              {typo(`L’empreinte de l’exercice ${annee - 1} ne correspond plus à ce qu’il porte : l’ouverture de ${annee} ne se prouve pas par lui.`)}
             </p>
           )}
           {verification === null && (
             <p className="muted" style={{ marginBottom: 0 }}>{`La base ne trouve pas l’exercice ${annee - 1} validé.`}</p>
           )}
-          {erreurVerification && <p className="error-text" style={{ marginBottom: 0 }}>{erreurVerification}</p>}
+          {erreurVerification && <p className="error-text" style={{ marginBottom: 0 }}>{typo(erreurVerification)}</p>}
         </div>
       )}
       <details>
@@ -1336,13 +1337,13 @@ function CarteDuCycle({
   return (
     <section className="card" style={{ marginTop: 20 }} aria-label={`Cycle ${description.libelle}`}>
       <h3 style={{ marginTop: 0 }}>{description.libelle}</h3>
-      {description.nonCouvert && <p className="muted">{description.nonCouvert}</p>}
+      {description.nonCouvert && <p className="muted">{typo(description.nonCouvert)}</p>}
       <TravailDuCycle revu={revu} libelle={description.libelle} etat={etat} courante={courante} exercice={exercice} onOuvrirCycle={onOuvrirCycle} />
       {comptes.length === 0 || avancement === null ? (
         cycle !== 'ensemble' && <p className="muted">{`Aucun solde de bilan de ce cycle au 31/12/${annee}.`}</p>
       ) : (
         <>
-          <p className="muted">{resumeDeLAvancement(avancement)}</p>
+          <p className="muted">{typo(resumeDeLAvancement(avancement))}</p>
           <div className="table-scroll tableau-adaptable">
             <table className="table-empilable">
               <thead>
@@ -1363,7 +1364,7 @@ function CarteDuCycle({
                     <td data-libelle="Preuve proposée">
                       <div>
                         <span className={`badge ${PASTILLE_DU_VERDICT[c.preuve.verdict].classe}`}>{PASTILLE_DU_VERDICT[c.preuve.verdict].mot}</span>
-                        <div className="muted">{c.preuve.resume}</div>
+                        <div className="muted">{typo(c.preuve.resume)}</div>
                       </div>
                     </td>
                     <td data-libelle="État">

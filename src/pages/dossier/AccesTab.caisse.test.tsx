@@ -7,6 +7,7 @@ import {
 } from '../../lib/droitsAcces'
 import { MOTS_DE_LA_CAISSE, type CategorieDeLaCaisse } from '../../lib/caisse'
 import { phraseDeLaNature } from '../../lib/natureDesRecettes'
+import { typo } from '../../lib/typographie'
 
 // L'ONGLET ACCÈS ET LA CASE « CAISSE » (ligne 26.6, étape C11 ; la conception reprise, § 3 ; CAISSE2-Q2 et Q3). Ce qui se
 // garde ici, que le module seul ne voit pas : la case suit le statut de TVA LU ; la cocher ouvre une confirmation qui nomme
@@ -215,8 +216,8 @@ describe('la case « Caisse » suit le statut de TVA lu', () => {
     expect(caseDe('Caisse', 'secretariat@exemple.fr').checked).toBe(true)
     expect(caseDe('Caisse', 'secretariat@exemple.fr').disabled).toBe(false)
     const phrase = document.getElementById('ce-que-dit-la-case-caisse')
-    expect(phrase?.textContent).toBe(ceQueDitLaCaseCaisse({ etat: 'exclu', statut: 'exonere' }))
-    expect(phrase?.textContent).toContain(CE_QUE_LA_CASE_RETIENT)
+    expect(phrase?.textContent).toBe(typo(ceQueDitLaCaseCaisse({ etat: 'exclu', statut: 'exonere' })))
+    expect(phrase?.textContent).toContain(typo(CE_QUE_LA_CASE_RETIENT))
   })
 
   it('redevable : décochée, la case est grisée et désigne sa raison ; cochée, elle se décoche sans confirmation', async () => {
@@ -227,7 +228,7 @@ describe('la case « Caisse » suit le statut de TVA lu', () => {
     expect(grisee.disabled).toBe(true)
     expect(grisee.title).toBe(raisonDuDossierNonExclu('redevable'))
     expect(grisee.getAttribute('aria-describedby')).toBe('ce-que-dit-la-case-caisse')
-    expect(document.getElementById('ce-que-dit-la-case-caisse')?.textContent).toContain(raisonDuDossierNonExclu('redevable'))
+    expect(document.getElementById('ce-que-dit-la-case-caisse')?.textContent).toContain(typo(raisonDuDossierNonExclu('redevable')))
     // Les deux autres cases ne lisent pas le statut.
     expect(caseDe('Banque').disabled).toBe(false)
     expect(caseDe('Ventes').disabled).toBe(false)
@@ -295,7 +296,7 @@ describe('la case « Caisse » suit le mode comptable lu (C11-Q2)', () => {
     expect(grisee.title).toBe(RAISON_DU_DOSSIER_EN_ENGAGEMENT)
     expect(grisee.title).toContain(`« ${MOTS_DE_LA_CAISSE.tresorerie.gabarit} »`)
     expect(grisee.getAttribute('aria-describedby')).toBe('ce-que-dit-la-case-caisse')
-    expect(document.getElementById('ce-que-dit-la-case-caisse')?.textContent).toContain(RAISON_DU_DOSSIER_EN_ENGAGEMENT)
+    expect(document.getElementById('ce-que-dit-la-case-caisse')?.textContent).toContain(typo(RAISON_DU_DOSSIER_EN_ENGAGEMENT))
     // Un clic qui arriverait quand même n'ouvre rien et n'écrit rien.
     await act(async () => { fireEvent.click(grisee) })
     expect(fenetre()).toBeNull()
@@ -399,7 +400,7 @@ describe('cocher « Caisse » se confirme', () => {
     await screen.findByText('client@exemple.fr')
     await act(async () => { caseDe('Caisse').click() })
     await act(async () => { within(fenetre()!).getByRole('button', { name: 'Cocher « Caisse »' }).click() })
-    expect(screen.getByRole('alert').textContent).toBe(messageDuRefus('caisse', 'client@exemple.fr', REFUS_CAISSE_DOSSIER_NON_EXCLU.message))
+    expect(screen.getByRole('alert').textContent).toBe(typo(messageDuRefus('caisse', 'client@exemple.fr', REFUS_CAISSE_DOSSIER_NON_EXCLU.message)))
     expect(caseDe('Caisse').checked).toBe(false)
     expect(fenetre()).toBeNull()
   })
@@ -502,7 +503,7 @@ describe('la nature des recettes du client, sous la liste', () => {
     monter()
     fireEvent.change(await screen.findByLabelText(/^Nature/), { target: { value: 'commune' } })
     await act(async () => { screen.getByRole('button', { name: 'Enregistrer la nature' }).click() })
-    expect(screen.getByRole('alert').textContent).toBe(`La nature n’a pas été enregistrée : ${MOTS_DE_LA_CAISSE.nature_hors_produit.gabarit}`)
+    expect(screen.getByRole('alert').textContent).toBe(typo(`La nature n’a pas été enregistrée : ${MOTS_DE_LA_CAISSE.nature_hors_produit.gabarit}`))
     natureFaux.reponse = { ecrite: false, refus: null }
     fireEvent.change(screen.getByLabelText(/^Nature/), { target: { value: 'honoraires' } })
     await act(async () => { screen.getByRole('button', { name: 'Enregistrer la nature' }).click() })

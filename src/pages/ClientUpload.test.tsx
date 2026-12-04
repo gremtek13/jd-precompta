@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientUpload from './ClientUpload'
 import type { DocumentDivers, Piece, PieceCommentaire } from '../lib/types'
+import { typo } from '../lib/typographie'
 
 // « MES PIÈCES », l'écran où le client dépose et vérifie ce qu'il a envoyé. Le dépôt lui-même vit
 // dans `lib/depot.ts` et l'arithmétique d'exercice dans `lib/resteAEnvoyer.ts`, tous deux testés ; ce
@@ -228,7 +229,7 @@ describe('ClientUpload — au passage d’une année', () => {
     poser()
     await monter()
 
-    expect(detailDe('Relevés bancaires 2026')).toMatch(/^Mois manquants : janvier, février, mars/)
+    expect(detailDe('Relevés bancaires 2026')).toMatch(/^Mois manquants\s: janvier, février, mars/)
   })
 
   it('cesse de le réclamer une fois la clôture cochée', async () => {
@@ -267,7 +268,7 @@ describe('ClientUpload — tant que les lectures ne sont pas revenues', () => {
     // Garde symétrique : l'état lu paraît juste après. Sans elle, l'absence ci-dessus se satisferait d'un écran qui ne
     // montrerait jamais rien.
     await screen.findByText("Aucun dépôt pour l’instant.")
-    expect(detailDe('Relevés bancaires 2026')).toMatch(/^Mois manquants : janvier, février, mars/)
+    expect(detailDe('Relevés bancaires 2026')).toMatch(/^Mois manquants\s: janvier, février, mars/)
     expect(screen.queryAllByText('Chargement…')).toHaveLength(0)
   })
 
@@ -521,10 +522,10 @@ describe('ClientUpload — les bornes du seau', () => {
     // leurs refus arrivent dans l'ordre de leurs réponses.
     const erreur = await waitFor(() => {
       const texte = container.querySelector('.error-text')?.textContent ?? ''
-      expect(texte).toContain('IMG_0042.HEIC : format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV).')
+      expect(texte).toContain(typo('IMG_0042.HEIC : format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV).'))
       return texte
     })
-    expect(erreur).toContain('scan-complet.pdf : il pèse 25 Mo, au-delà des 20 Mo qu’une pièce peut peser.')
+    expect(erreur).toContain(typo('scan-complet.pdf : il pèse 25 Mo, au-delà des 20 Mo qu’une pièce peut peser.'))
   })
 
   it('un fichier glissé d’un format refusé est dit, comme un fichier choisi', async () => {

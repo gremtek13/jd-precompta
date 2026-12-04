@@ -51,6 +51,7 @@ import {
   ANCRE_DE_L_ASSURANCE_MALADIE, LIEN_DU_CREDIT, LIEN_VERS_L_ASSURANCE_MALADIE, TITRE_DE_L_ASSURANCE_MALADIE, arriveeDemandee,
   assuranceMaladieAtteignable, phraseDuCreditDeLAssuranceMaladie, sensDuSansJustificatif,
 } from '../lib/assuranceMaladieDansMaBanque'
+import { typo } from '../lib/typographie'
 
 // « MA BANQUE » (espace client, étape P9 ; conception : HISTORIQUE.md, « L'ESPACE CLIENT DEVIENT LE LOGICIEL DE GESTION DU
 // CLIENT : LA CONCEPTION », §2.5 et §6). L'écran du client qui porte la case « Banque » sur la société AFFICHÉE : les
@@ -787,7 +788,7 @@ function MonAnnee({ lecture }: { lecture: Lecture }) {
     return (
       <section className="card" aria-labelledby="mon-annee-titre" style={{ marginBottom: 20 }}>
         {titre}
-        <p className="error-text" style={{ margin: 0 }}>{analyse.raison}</p>
+        <p className="error-text" style={{ margin: 0 }}>{typo(analyse.raison)}</p>
       </section>
     )
   }
@@ -800,8 +801,8 @@ function MonAnnee({ lecture }: { lecture: Lecture }) {
   return (
     <section className="card" aria-labelledby="mon-annee-titre" style={{ marginBottom: 20 }}>
       {titre}
-      <p className="muted" style={{ marginTop: 0, fontSize: '0.85rem' }}>{INTRODUCTION_DE_L_ANALYSE}</p>
-      {comptes !== null && <p className="muted" style={{ marginTop: 0, fontSize: '0.85rem' }}>{ANALYSE_SANS_TOTAL_DES_COMPTES}</p>}
+      <p className="muted" style={{ marginTop: 0, fontSize: '0.85rem' }}>{typo(INTRODUCTION_DE_L_ANALYSE)}</p>
+      {comptes !== null && <p className="muted" style={{ marginTop: 0, fontSize: '0.85rem' }}>{typo(ANALYSE_SANS_TOTAL_DES_COMPTES)}</p>}
       <div className="field-row" style={{ marginBottom: 6 }}>
         {source.etat === 'lue' && annee !== null && (
           <div className="field annee-banque-choix">
@@ -820,7 +821,7 @@ function MonAnnee({ lecture }: { lecture: Lecture }) {
           </div>
         )}
       </div>
-      {a === null ? <p className="muted" style={{ margin: 0 }}>{ANALYSE_SANS_RELEVE}</p> : <DetailDeLAnnee a={a} />}
+      {a === null ? <p className="muted" style={{ margin: 0 }}>{typo(ANALYSE_SANS_RELEVE)}</p> : <DetailDeLAnnee a={a} />}
       {/* Clée par compte : un autre compte analysé repart des années cochées et de la mesure par défaut. La société, elle,
           remonte tout l'écran (`<Outlet key>` de la coque). */}
       {source.etat === 'lue' && <ComparerLesAnnees key={choisi?.compte.id ?? 'un'} source={source} aujourdHui={aujourdHui} />}
@@ -891,7 +892,7 @@ function DetailDeLAnnee({ a }: { a: AnneeDeMaBanque }) {
 function ComparaisonDeLAnnee({ a }: { a: AnneeDeMaBanque }) {
   const c = a.comparaison
   const avant = a.annee - 1
-  if (c.etat === 'tue') return <p className="muted" style={{ margin: '0 0 8px' }} data-testid="comparaison-de-l-annee">{c.raison}</p>
+  if (c.etat === 'tue') return <p className="muted" style={{ margin: '0 0 8px' }} data-testid="comparaison-de-l-annee">{typo(c.raison)}</p>
   const ligne = (nom: string, n: number, n1: number, enPourcent: boolean) => {
     const v = enPourcent ? variationEnPourcent(n, n1) : null
     return (
@@ -1008,7 +1009,7 @@ function ComparerLesAnnees({ source, aujourdHui }: { source: Extract<SourceDUnCo
         ))}
       </div>
       {courbes.length === 0 ? (
-        <p className="muted" style={{ margin: 0 }}>{AUCUNE_ANNEE_COCHEE}</p>
+        <p className="muted" style={{ margin: 0 }}>{typo(AUCUNE_ANNEE_COCHEE)}</p>
       ) : (
         <>
           <GrapheDesCourbes courbes={courbes} style={style} ident={ident} libelleDeLaMesure={libelleDeLaMesure} />
@@ -1047,7 +1048,7 @@ function ComparerLesAnnees({ source, aujourdHui }: { source: Extract<SourceDUnCo
                             {p.etat === 'couvert' && euros(p.valeur)}
                             {p.etat === 'en_partie' && <>{euros(p.valeur)} <span className="muted">(jusqu’au {formatDate(p.jusquAu)})</span></>}
                             {p.etat === 'non_couvert' && '—'}
-                            {p.etat === 'a_venir' && <span className="muted">{A_VENIR}</span>}
+                            {p.etat === 'a_venir' && <span className="muted">{typo(A_VENIR)}</span>}
                           </td>
                         )
                       })}
@@ -1239,7 +1240,7 @@ function DetailDuMouvement(p: ProprietesReleve & {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '4px 0' }}>
       {s === null ? (
-        <p className="muted" style={{ margin: 0 }}>{p.pourquoiTu}</p>
+        <p className="muted" style={{ margin: 0 }}>{typo(p.pourquoiTu)}</p>
       ) : (
         <p style={{ margin: 0 }}>
           <strong>{LIBELLE_DE_L_ETAT[s.etat]}.</strong>{' '}
@@ -1326,7 +1327,7 @@ function DetailDuMouvement(p: ProprietesReleve & {
           ) : (
             <p className="muted" style={{ margin: '6px 0 0' }}>Choisir une pièce déjà déposée ne t’est pas proposé : tes pièces n’ont pas pu être lues en entier.</p>
           )}
-          {refusDuChoix && <p className="error-text" style={{ margin: '6px 0 0' }}>{refusDuChoix.message}</p>}
+          {refusDuChoix && <p className="error-text" style={{ margin: '6px 0 0' }}>{typo(refusDuChoix.message)}</p>}
           <div style={{ marginTop: 8 }}>
             <label className={`btn btn-outline btn-sm${gestes ? '' : ' disabled'}`} style={{ cursor: gestes ? 'pointer' : 'not-allowed' }}>
               Déposer une nouvelle pièce
@@ -1372,7 +1373,7 @@ function DetailDuMouvement(p: ProprietesReleve & {
               {longueurEnCaracteres(texte)} / {LONGUEUR_MAX_PRECISION.toLocaleString('fr-FR')} caractères. Une précision envoyée ne se modifie pas : on se corrige en en ajoutant une.
             </span>
           </div>
-          {refusDuTexte && refusDuTexte.cle !== 'precision_vide' && <p className="error-text" style={{ margin: '0 0 6px' }}>{refusDuTexte.message}</p>}
+          {refusDuTexte && refusDuTexte.cle !== 'precision_vide' && <p className="error-text" style={{ margin: '0 0 6px' }}>{typo(refusDuTexte.message)}</p>}
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -1384,7 +1385,7 @@ function DetailDuMouvement(p: ProprietesReleve & {
         </div>
       )}
 
-      {retour && <p className={retour.erreur ? 'error-text' : 'muted'} style={{ margin: 0 }} role="status">{retour.texte}</p>}
+      {retour && <p className={retour.erreur ? 'error-text' : 'muted'} style={{ margin: 0 }} role="status">{typo(retour.texte)}</p>}
     </div>
   )
 }
