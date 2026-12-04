@@ -343,6 +343,9 @@ describe('le rangement des contrôles existants', () => {
     immobilisations: [
       'immos-sans-justificatif', 'dotations-a-ecrire', 'vehicule-amorti-sous-bareme', 'amortissements-repris-en-ecart',
       'amortissements-repris-sous-un-autre-numero', 'vehicule', 'petit-outillage-au-dela-du-seuil',
+      'amortissements-repris-sous-un-autre-numero', 'vehicule',
+      // SORTIE4 : la sortie d'un bien dont l'écriture n'est pas à jour.
+      'sorties-a-ecrire',
     ],
     emprunts: ['echeances-emprunt-perimees', 'echeances-emprunt-non-rapprochees'],
     social: [

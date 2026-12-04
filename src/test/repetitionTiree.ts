@@ -62,6 +62,7 @@ import { AUCUNE_PIECE_CITEE } from '../lib/facturesSources'
 import { banquesDuDossier } from '../lib/banqueDuMouvement'
 import { INVENTAIRE_SANS_OBJET } from '../lib/inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from '../lib/departDuClient'
+import { SORTIES_SANS_OBJET } from '../lib/sortiesDeLaValidation'
 import { ouvertureBanque } from '../lib/aNouveaux'
 import type { LectureDesControles } from '../lib/controlesAssuranceMaladie'
 import { SORTIES_ABSENTES } from '../lib/sortieDImmobilisation'
@@ -632,7 +633,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
     comptesBancaires: { etat: 'sans_objet' }, controlesReleves, doublonsTexte: [], facturesEmises, transmissions: [], facturesSources: ventes.sources, piecesCitees: ventes.piecesCitees,
     etatsDesVentes: etatsDesVentesFacturees({ sources: sourcesEcritures, brouillon: brouillonMelange, mode: MODELE.mode, plan: PLAN, banques: BANQUES, anneesValidees: [], ventesParLesFactures: true }),
     ventesDeLaChecklist: ventesDeLaChecklist(lectureDesSources, null), operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
-    declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, concordance,
+    declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, concordance,
   })
 
   const numerotation = numeroterFec(brouillonMelange, piecesValidees, CATEGORIES, a.aNouveaux, MODELE, lignesMelangees, composition.ecritures, operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, ECRITURES_LIBRES_ABSENTES)

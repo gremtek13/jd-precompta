@@ -19,6 +19,9 @@ import {
   detailDeLaBanquePartagee, detailDeLOuvertureSuivante, eclatementDeLExercice, refusALaValidation, refusDeLaBanquePartagee, refusDeLOuvertureSuivante,
 } from './ouvertureEclatee'
 import { MODELES_DE_LA_VALIDATION, prealablesDeLInventaire, type InventaireDeLaValidation } from './inventaireDeLaValidation'
+import {
+  detailDesSortiesARetenir, MESSAGE_DES_SORTIES_A_ECRIRE, sortiesQuiRetiennentLaValidation, type SortiesDeLaValidation,
+} from './sortiesDeLaValidation'
 import { cibleDesPrealablesDeLInventaire } from './inventaireDesControles'
 import { INVENTAIRE_EXPORTE } from './inventaire'
 import { analyserEcritures, attendSonPaiement, ecrituresSansObjet, piecesAComptabiliser, type PieceAComptabiliser } from './ecritures'
@@ -248,6 +251,11 @@ export interface DonneesDeValidation {
   // (`dossier-conserve`, aux mots de `garder_dossier_conserve`). NULLE tant qu'elle n'est pas revenue, ou illisible : la
   // validation se suspend, comme sur toute lecture partielle. Sans valeur par défaut : oubliée, la base refuserait au clic.
   conservation: ConservationDeLaValidation | null
+  // LES SORTIES DU REGISTRE (conception 63, SORTIE4 ; lib/sortiesDeLaValidation.ts) : `SORTIES_SANS_OBJET` le drapeau
+  // `ECRITURES_DES_SORTIES_PREVUES` baissé — la colonne `sortie_id` n'est pas en base, la validation d'hier au caractère près —, ou
+  // les sorties du dossier, lues en entier : une sortie de l'exercice dont l'écriture n'est pas à jour retient la validation
+  // (`sorties-a-ecrire`). NULLES tant qu'elles ne sont pas revenues entières : la validation se suspend. Sans valeur par défaut.
+  sorties: SortiesDeLaValidation | null
 }
 
 /** Ce que la validation reçoit pour les quatre champs d'un BNC en trésorerie : rien, ou les entrées de l'export sans les paiements. */
@@ -574,9 +582,11 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     ?? (d.saisies2035 === null ? 'les saisies du cabinet de la 2035 ne sont pas lues en entier' : null)
     ?? (d.inventaire === null ? 'l’inventaire du dossier n’est pas lu en entier' : null)
     ?? (d.conservation === null ? 'la conservation du dossier n’est pas lue' : null)
+    ?? (d.sorties === null ? 'les sorties du registre des immobilisations ne sont pas lues en entier' : null)
     ?? (releve.etat === 'retenu' ? releve.raison : null)
   if (lectureIncomplete !== null || d.facturesSources === null || d.piecesCitees === null || d.etatsDesVentes === null || d.ventesDeLaChecklist === null
     || d.operationsDeCaisse === null || d.champsBnc === null || d.saisies2035 === null || d.inventaire === null || d.conservation === null
+    || d.sorties === null
     || releve.etat === 'retenu') {
     prealables.push({
       id: 'lecture-partielle', nb: null, cible: 'cloture', bloquant: true,
@@ -1407,6 +1417,16 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     nb: dotationsEnDefaut(dotationsDuRegistre(d.immobilisations, d.natures, d.ecritures, ouvertureDate, d.anneeCourante, frontiere, d.modele.plan), d.anneeCourante)
       .filter((x) => x.annee === d.annee).length,
     message: "dotation[s] aux amortissements de l'exercice à écrire, ou qui ne [suit|suivent] plus le registre : [l'écrire|les écrire].",
+  })
+  // UNE SORTIE DU REGISTRE DONT L'ÉCRITURE N'EST PAS À JOUR (conception 63, SORTIE4) : à écrire, à réécrire, à retirer, ou que la
+  // composition refuse — jusqu'au 31 décembre, hors des exercices validés. Le drapeau baissé, aucune (`SORTIES_SANS_OBJET`).
+  const sortiesARetenir = sortiesQuiRetiennentLaValidation({
+    annee: d.annee, sorties: d.sorties, anneesValidees: d.anneesValidees, immobilisations: d.immobilisations, natures: d.natures,
+    ecritures: d.ecritures, mode: d.modele.mode, ouverture: ouvertureDate, aujourdhui: d.aujourdHui, plan: d.modele.plan,
+  })
+  bloque({
+    id: 'sorties-a-ecrire', cible: 'immobilisations', nb: sortiesARetenir.length, message: MESSAGE_DES_SORTIES_A_ECRIRE,
+    detail: sortiesARetenir.length > 0 ? detailDesSortiesARetenir(sortiesARetenir) : undefined,
   })
   // Un forfait que le barème ne sait pas calculer (puissance hors barème, kilométrage invalide) en est : la 2035 n'en
   // compte rien non plus (la carte « Véhicules absents de la case BJ » de Clôture), et c'est la ligne du cadre 7 qui se

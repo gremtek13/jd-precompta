@@ -54,6 +54,8 @@ import { lireLesEcrituresLibres } from '../../lib/ecrituresLibresLecture'
 import {
   lireLesSortiesDImmobilisations, motifDesSorties, sortiesPourLesMoteurs, type LectureDesSorties,
 } from '../../lib/sortiesDImmobilisationsLecture'
+import { sortiesDeLaValidation } from '../../lib/sortiesDeLaValidation'
+import { ECRITURES_DES_SORTIES_PREVUES } from '../../lib/rolesDeLaSortie'
 import { ecrituresLibresPourLesMoteurs, motifDesEcrituresLibres, type LectureDesEcrituresLibres } from '../../lib/ecrituresLibresVue'
 import { ECRITURES_LIBRES_ABSENTES, type EcritureLibreDesExports } from '../../lib/ecrituresLibresDesExports'
 import { avecDesEcrituresLibresEnPlus, type La2035DeLaContrePassation } from '../../lib/caseNegativeDeLaContrePassation'
@@ -865,6 +867,8 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
         concordance: formulaire ? concordances.get(annee)?.concordance ?? null : null,
         inventaire: inventaireDeLaLecture(lectureDeLInventaire),
         conservation: conservationDuDossier,
+        // Les sorties du registre (SORTIE4) : le drapeau de la migration n° 30 baissé, sans objet — la validation d'hier.
+        sorties: sortiesDeLaValidation(sortiesPourLesMoteurs(lectureSorties, dossierId), ECRITURES_DES_SORTIES_PREVUES),
         // Nulles (pas encore revenues, ou illisibles), la validation se suspend déjà par `motifValidation` : l'absence n'est
         // passée qu'alors, et ne numérote rien de plus.
         ecrituresLibres: ecrituresLibres ?? ECRITURES_LIBRES_ABSENTES,

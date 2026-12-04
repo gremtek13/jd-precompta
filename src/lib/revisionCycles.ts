@@ -299,6 +299,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   // Le registre des immobilisations, et la facture du véhicule de société.
   'immos-sans-justificatif': 'immobilisations',
   'dotations-a-ecrire': 'immobilisations',
+  // La sortie d'un bien dont l'écriture n'est pas à jour (conception 63, SORTIE4) : le registre, et ce qu'il écrit à sa sortie.
+  'sorties-a-ecrire': 'immobilisations',
   'vehicule-amorti-sous-bareme': 'immobilisations',
   // La balance reprise confrontée au registre (IMMO-Q1).
   'amortissements-repris-en-ecart': 'immobilisations',

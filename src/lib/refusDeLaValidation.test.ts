@@ -216,6 +216,9 @@ const ECRAN_SEUL: Readonly<Record<string, string>> = {
   'pieces-en-attente-de-paiement': 'Les paiements des pièces se calculent dans l’application, et la base ne lit pas les pièces sans écriture.',
   'immos-sans-justificatif': 'La base ne lit pas les justificatifs des biens.',
   'dotations-a-ecrire': 'La base ne recompose pas les dotations.',
+  // SORTIE4 : le filet en base (une fonction de la validation qui recompose l'écriture de chaque sortie, sur le patron de
+  // `ventes_facturees_de_l_exercice`) reste une migration à préparer, après la n° 30.
+  'sorties-a-ecrire': 'La base ne recompose pas encore l’écriture des sorties du registre (le filet est à préparer après la n° 30).',
   'forfaits-a-ecrire': 'La base ne recompose pas les forfaits kilométriques.',
 }
 
