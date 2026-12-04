@@ -190,6 +190,13 @@ export function confirmationDeLaConservation(nom: string, aPoser: { dernier: num
     + 'recevra plus de pièce, d’écriture, d’accès client ni de validation, et ne se supprimera pas avant cette date.'
 }
 
+/** La confirmation de la levée : elle NOMME le dossier, le terme qui tombe, et ce que la levée rouvre — la suppression comprise. */
+export function confirmationDeLaLevee(nom: string, jusquAu: string): string {
+  return `Lever la conservation de « ${nom} », posée jusqu’au ${dateDite(jusquAu)} : le dossier recevra de nouveau pièces, `
+    + 'écritures, accès client et validations, et sa suppression ne sera plus retenue que par le paquet d’archive de chaque '
+    + 'exercice validé.'
+}
+
 /** Ce que la confirmation de la suppression ajoute, sur un dossier qui porte des exercices validés : les paquets, NOMMÉS. */
 export function ceQueLaSuppressionPerd(p: {
   exercices: readonly ExerciceValideDuDepart[]; manquants: readonly number[]; conservation: ConservationEnCours | null; jour: string

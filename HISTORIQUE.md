@@ -57984,3 +57984,11 @@ super-administrateur, `to authenticated` ; rien ne l'emploie hors de la restaura
 (CONSTAT sans elle, fermé avec elle) ; `traceDesDroits.sql` (16, 42), `ventesFacturees.sql` (6g, profil `membre_v`) et le
 VS2 de `rls.sql` suivent les deux états. 95 essais rejoués avant et après sur la copie : aucun autre écart ; le retour rend la
 policy d'hier. Décisions au cabinet : B6 avant tout accès de salarié ; appliquer ou non la préparée (ACCES1).
+
+### 04/12/2026 — LA CONSERVATION D'UN DOSSIER SE CONFIRME DANS UNE FENÊTRE DE L'APPLICATION
+
+La pose et la levée de la conservation (carte du départ d'un client, INAL5) se confirmaient par `window.confirm`, hors de FEN-Q1 :
+une fenêtre `fenetre-depart-du-client` (`useFocusDeLaFenetre`, une pure confirmation, `saisieModifiee` nul) nomme le dossier, le terme
+et la suppression retenue (la levée : `confirmationDeLaLevee`, le terme qui tombe) ; le verrou reste dans la carte, la fenêtre se ferme
+avec le geste et le focus se rend au message. `ConfirmationSuppression` garde `saisieModifiee` nul : le nom tapé n'est qu'un garde-fou.
+Le scanner des fenêtres compte 51 cartes ; `gestes.mjs` confirme dans la fenêtre, `debordements.mjs` la visite (non rejoués ici).

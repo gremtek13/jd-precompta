@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../test/ecrans'
 import { motsDuRefus } from '../../lib/departDuClient'
@@ -7,8 +7,9 @@ import DepartDuClientCard from './DepartDuClientCard'
 
 // LA CARTE DU DÉPART D'UN CLIENT (ligne 44, INAL5). Les deux états du drapeau : baissé, la carte ne rend rien ; levé, elle
 // offre les deux voies, dit pour chacune ce qu'elle fait et ce qui manque (les paquets non téléchargés, nommés), dit le refus
-// de la pose AVANT le clic aux mots de la fonction, nomme le dossier et le terme dans sa confirmation, passe la fonction de la
-// base seule sous un verrou (deux clics du même `act` : un appel), et fait relire. Données FICTIVES.
+// de la pose AVANT le clic aux mots de la fonction, nomme le dossier, le terme et la suppression retenue dans une fenêtre de
+// l'application (jamais `window.confirm`), passe la fonction de la base seule sous un verrou (deux clics du même `act` : un
+// appel), et fait relire. Données FICTIVES.
 
 const etat = vi.hoisted(() => ({
   leve: true, chef: true, appels: [] as string[], issue: { ok: true } as { ok: true } | { ok: false; message: string },
@@ -77,38 +78,61 @@ describe('la carte du départ d’un client', () => {
     expect((screen.getByRole('button', { name: 'Conserver le dossier dix ans' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('la pose : la confirmation nomme le dossier et le terme ; deux clics, un appel ; la carte fait relire', async () => {
-    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  it('la pose : une fenêtre nomme le dossier, le terme et la suppression retenue ; deux clics, un appel ; la carte fait relire', async () => {
+    const confirmer = vi.spyOn(window, 'confirm')
     let liberer = () => {}
     etat.attente = new Promise<void>((r) => { liberer = r })
     monter(lue())
     const bouton = screen.getByRole('button', { name: 'Conserver le dossier dix ans' })
-    await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
-    expect(confirmer).toHaveBeenCalledTimes(1)
-    expect(confirmer.mock.calls[0][0]).toContain('Conserver « Dossier fictif » jusqu’au 31/12/2036')
+    act(() => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    // Rien n'est parti à l'ouverture : la fenêtre seule.
+    expect(etat.appels).toEqual([])
+    const fenetre = screen.getByRole('dialog', { name: 'Conserver « Dossier fictif » dix ans' })
+    expect(fenetre.getAttribute('aria-modal')).toBe('true')
+    expect(fenetre.textContent).toContain('Conserver « Dossier fictif » jusqu’au 31/12/2036')
+    expect(fenetre.textContent).toContain('ne se supprimera pas avant cette date')
+    const confirmation = within(fenetre).getByRole('button', { name: 'Conserver jusqu’au 31/12/2036' })
+    await act(async () => { fireEvent.click(confirmation); fireEvent.click(confirmation) })
+    // Pendant l'écriture, la fenêtre reste et ne se ferme pas.
+    expect(within(fenetre).getByRole('button', { name: 'Annuler' }).hasAttribute('disabled')).toBe(true)
     await act(async () => { liberer() })
     expect(etat.appels).toEqual([`poser:${D}`])
     expect(relectures).toBe(1)
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByText('Le dossier est conservé ✓')).toBeTruthy()
+    expect(confirmer).not.toHaveBeenCalled()
+  })
+
+  it('« Annuler » et Échap ferment la fenêtre sans rien écrire', () => {
+    monter(lue())
+    fireEvent.click(screen.getByRole('button', { name: 'Conserver le dossier dix ans' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Conserver le dossier dix ans' }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(etat.appels).toEqual([])
+    expect(relectures).toBe(0)
   })
 
   // Banc des gestes, 04/12/2026 : la pose remplace son bouton par « Lever la conservation » ; le focus retombait au document.
   it('le geste fini, le focus perdu se rend au message qui dit son issue', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     monter(lue())
-    // Le focus perdu, comme quand le bouton cliqué quitte la page : il est rendu au document.
-    expect(document.activeElement).toBe(document.body)
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conserver le dossier dix ans' })) })
+    fireEvent.click(screen.getByRole('button', { name: 'Conserver le dossier dix ans' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conserver jusqu’au 31/12/2036' })) })
     expect(document.activeElement).toBe(screen.getByText('Le dossier est conservé ✓'))
   })
 
-  it('conservé : la levée seule est offerte ; un refus de la base se dit', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
+  it('conservé : la levée seule est offerte, sa fenêtre nomme le terme qui tombe ; un refus de la base se dit', async () => {
     etat.issue = { ok: false, message: 'refus fictif' }
     monter(lue({ conservation: { jusqu_au: '2036-12-31', dernier_exercice: 2026, posee_le: '2027-02-01T10:00:00Z' } }))
     expect(screen.queryByRole('button', { name: 'Conserver le dossier dix ans' })).toBeNull()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Lever la conservation' })) })
+    fireEvent.click(screen.getByRole('button', { name: 'Lever la conservation' }))
+    const fenetre = screen.getByRole('dialog', { name: 'Lever la conservation de « Dossier fictif »' })
+    expect(fenetre.textContent).toContain('posée jusqu’au 31/12/2036')
+    await act(async () => { fireEvent.click(within(fenetre).getByRole('button', { name: 'Confirmer la levée' })) })
     expect(etat.appels).toEqual([`lever:${D}`])
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('alert').textContent).toContain('refus fictif')
   })
 

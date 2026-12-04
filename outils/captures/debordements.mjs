@@ -352,6 +352,7 @@ const VISITES_DES_TROIS_CASES = [
 // suppression vient en DERNIER : restée ouverte sur la même route, son voile intercepterait le bouton « Assistant » de la visite
 // suivante, avant tout `apres` ; l'e-reporting, qui suit, change d'onglet. Avant l'e-reporting.
 const FENETRE_SUPPRESSION = '[aria-labelledby="fenetre-confirmation-suppression"]'
+const FENETRE_DU_DEPART = '[aria-labelledby="fenetre-depart-du-client"]'
 const carteDuDepart = async (page, texte) => {
   const carte = page.getByTestId('depart-du-client')
   await carte.getByText(texte).first().waitFor({ timeout: 10000 })
@@ -378,12 +379,24 @@ const VISITES_DU_DEPART_ET_DE_LA_RELANCE = [
     },
   },
   {
-    dossier: 'd1', onglet: 'informations', nom: 'depart/sans-exercice-valide',
-    apres: async (page) => { await fermerLesFenetres(page); await carteDuDepart(page, /aucun exercice n’est validé/) },
-  },
-  {
     dossier: 'd9', onglet: 'informations', nom: 'depart/paquet-manquant',
     apres: (page) => carteDuDepart(page, /Il manque le paquet de l’exercice 2025/),
+  },
+  // La fenêtre de la conservation (04/12/2026, à la place de `window.confirm`) : ouverte et mesurée, sans rien écrire. La visite
+  // suivante passe au cabinet infirmier (d1) : la fenêtre, tenue pour le dossier qui l'a ouverte, ne s'y montre pas, et son voile
+  // n'intercepte pas le bouton « Assistant ».
+  {
+    dossier: 'd9', onglet: 'informations', nom: 'depart/confirmer-la-conservation', fenetre: FENETRE_DU_DEPART,
+    apres: async (page) => {
+      await sansPanneau(page)
+      await carteDuDepart(page, /Il manque le paquet de l’exercice 2025/)
+      await page.getByTestId('depart-du-client').getByRole('button', { name: 'Conserver le dossier dix ans', exact: true }).click()
+      await page.locator(FENETRE_DU_DEPART).getByText(/ne se supprimera pas avant cette date/).waitFor({ timeout: 10000 })
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'informations', nom: 'depart/sans-exercice-valide',
+    apres: async (page) => { await fermerLesFenetres(page); await carteDuDepart(page, /aucun exercice n’est validé/) },
   },
   {
     dossier: 'd9', onglet: 'informations', nom: 'depart/paquets-remis',

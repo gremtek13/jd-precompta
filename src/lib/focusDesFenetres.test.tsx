@@ -121,6 +121,7 @@ const FENETRES: Record<string, { cartes: number; crochets: number }> = {
   'pages/dossier/ContactSaisieModal.tsx': { cartes: 1, crochets: 1 },
   'pages/dossier/ContactsImportModal.tsx': { cartes: 1, crochets: 1 },
   'pages/dossier/ContactsVue.tsx': { cartes: 1, crochets: 0 },
+  'pages/dossier/DepartDuClientCard.tsx': { cartes: 1, crochets: 1 },
   'pages/dossier/DevisAcompteModal.tsx': { cartes: 1, crochets: 1 },
   // L'aperçu du devis rend deux cartes (illisible ou prêt) d'un seul composant, sous un seul crochet.
   'pages/dossier/DevisApercu.tsx': { cartes: 2, crochets: 1 },
@@ -159,8 +160,8 @@ describe('le scanner des fenêtres', () => {
       if (cartes > 0) releve[chemin.split('\\').join('/')] = { cartes, crochets: crochetsDe(texte).length }
     }
     expect(releve).toEqual(FENETRES)
-    // Cinquante cartes : quarante-deux sous le crochet, huit sous `CarteDeFenetre`.
-    expect(Object.values(releve).reduce((n, f) => n + f.cartes, 0)).toBe(50)
+    // Cinquante et une cartes : quarante-trois sous le crochet, huit sous `CarteDeFenetre`.
+    expect(Object.values(releve).reduce((n, f) => n + f.cartes, 0)).toBe(51)
   })
 
   // Des défauts plantés : le scanner doit les voir.

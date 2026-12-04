@@ -233,6 +233,8 @@ async function ouvrirLeMouvement(page, libelle, { tous = false } = {}) {
 const pastille = (fiche, texte) => fiche.locator('.badge', { hasText: texte }).first().waitFor({ timeout: 10000 })
 // LE DOUBLE CLIC DU MÊME INSTANT : deux `click()` dans la même tâche du navigateur, avant tout rendu — ce que deux clics rapprochés
 // font, et ce que le verrou `useRef` d'un geste doit arrêter. Le journal du faux dit ensuite combien d'écritures sont parties.
+// La fenêtre de confirmation de la carte du départ d'un client (poser ou lever la conservation).
+const FENETRE_DU_DEPART = '[aria-labelledby="fenetre-depart-du-client"]'
 const doubleClic = (bouton) => bouton.evaluate((b) => { b.click(); b.click() })
 const journal = (page) => page.evaluate(() => (window.__ecrituresDuBanc ?? []).map((e) => `${e.genre}${e.table ? ` ${e.table}` : ''}`))
 // Combien de fois l'écriture `quoi` est partie depuis la position `depuis` du journal : une seule, ou le verrou n'a rien arrêté.
@@ -790,22 +792,35 @@ const GESTES = [
     },
   },
   // LE DÉPART D'UN CLIENT (INAL5, en production le 04/12/2026) : la kinésithérapeute (d9), son exercice 2025 validé, aucun accès
-  // client. « Conserver le dossier dix ans » se confirme en nommant le dossier et le terme, s'écrit une fois pour deux clics ; la
-  // carte et la zone dangereuse disent la conservation ; « Lever la conservation » la lève de même.
+  // client. « Conserver le dossier dix ans » ouvre une fenêtre de l'application (jamais `window.confirm`, 04/12/2026) qui nomme le
+  // dossier, le terme et la suppression retenue ; la confirmation s'écrit une fois pour deux clics ; la carte et la zone dangereuse
+  // disent la conservation ; « Lever la conservation » la lève de même, par sa fenêtre.
   {
     nom: 'gestes/conservation-du-dossier', chemin: '#/dossiers/d9/informations', ecrit: true,
     jouer: async (page, alertes) => {
       const carte = page.getByTestId('depart-du-client')
       await carte.scrollIntoViewIfNeeded()
       await doubleClic(carte.getByRole('button', { name: 'Conserver le dossier dix ans', exact: true }))
+      const pose = page.locator(FENETRE_DU_DEPART)
+      await pose.waitFor({ timeout: 10000 })
+      if ((await journal(page)).length !== 0) throw new Error('la conservation part avant sa confirmation')
+      const texte = await pose.innerText()
+      if (!/Hélène Marchand/.test(texte) || !/31\/12\/2035/.test(texte) || !/ne se supprimera pas avant cette date/.test(texte)) {
+        throw new Error('la fenêtre de la conservation ne nomme pas le dossier, le terme et la suppression retenue')
+      }
+      if (alertes.length > 0) throw new Error('la conservation se confirme encore par une alerte du navigateur')
+      await doubleClic(pose.getByRole('button', { name: 'Conserver jusqu’au 31/12/2035', exact: true }))
       await carte.getByText('Le dossier est conservé ✓').waitFor({ timeout: 10000 })
       await uneSeuleFois(page, 0, 'rpc conserver_le_dossier')
-      if (!alertes.some((a) => /Hélène Marchand/.test(a) && /31\/12\/2035/.test(a))) throw new Error('la conservation part sans confirmation qui nomme le dossier et le terme')
+      if (await page.locator(FENETRE_DU_DEPART).count()) throw new Error('la fenêtre de la conservation reste ouverte après le geste')
       await carte.getByText(/^Le dossier est conservé jusqu’au 31\/12\/2035/).waitFor({ timeout: 10000 })
       await page.getByText(/^Ce dossier est conservé jusqu’au 31\/12\/2035 : il ne se supprime pas avant/).waitFor({ timeout: 10000 })
       if (await page.getByRole('button', { name: 'Supprimer ce dossier définitivement', exact: true }).count()) throw new Error('la suppression s’offre sur un dossier conservé')
       const n = (await journal(page)).length
       await doubleClic(carte.getByRole('button', { name: 'Lever la conservation', exact: true }))
+      const levee = page.locator(FENETRE_DU_DEPART)
+      await levee.getByText(/posée jusqu’au 31\/12\/2035/).waitFor({ timeout: 10000 })
+      await doubleClic(levee.getByRole('button', { name: 'Confirmer la levée', exact: true }))
       await carte.getByText('La conservation est levée ✓').waitFor({ timeout: 10000 })
       await uneSeuleFois(page, n, 'rpc lever_la_conservation')
       await carte.getByRole('button', { name: 'Conserver le dossier dix ans', exact: true }).waitFor({ timeout: 10000 })
@@ -1605,6 +1620,7 @@ const GESTES = [
       const carte = page.getByTestId('depart-du-client')
       const bouton = carte.getByRole('button', { name: 'Conserver le dossier dix ans', exact: true })
       await bouton.click()
+      await page.locator(FENETRE_DU_DEPART).getByRole('button', { name: 'Conserver jusqu’au 31/12/2035', exact: true }).click()
       await refusDit(page, alertes)
       await carte.getByText(/^Rien n’a changé : Refus joué par le banc/).waitFor({ timeout: 10000 })
       await reclicable(bouton)
