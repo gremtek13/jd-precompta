@@ -212,7 +212,7 @@ export function nomDeLEmetteur(f: EmetteurDeLaFacture): string | null {
 function drapeauDesMentionsIllisible(f: { mentions_figees?: unknown }): string | null {
   return typeof f.mentions_figees === "boolean"
     ? null
-    : "Le nom que la facture imprime pour son émetteur n'a pas pu être lu : l'e-mail n'a pas été envoyé. Réessaie dans un instant."
+    : "Le nom que la facture imprime pour son émetteur n'a pas pu être lu : l'e-mail n'a pas été envoyé. Réessayer dans un instant."
 }
 interface LigneRow { designation: string; quantite: number; prix_unitaire_ht: number; taux_tva: number }
 
@@ -247,7 +247,7 @@ async function acompteDeLEmail(
   const { data: marque, error: erreurMarque } = await admin.from("factures_emises")
     .select("type, acompte, facture_origine_id").eq("id", factureId).eq("dossier_id", dossierId).maybeSingle()
   if (erreurMarque || !marque || typeof marque.acompte !== "boolean") {
-    return { erreur: `La marque d'acompte de la facture n'a pas pu être lue${erreurMarque ? ` (${erreurMarque.message})` : ""}. L'e-mail n'a pas été envoyé. Réessaie dans un instant.` }
+    return { erreur: `La marque d'acompte de la facture n'a pas pu être lue${erreurMarque ? ` (${erreurMarque.message})` : ""}. L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }
   }
   if (marque.type !== "avoir") return { acompte: marque.acompte, origine: null }
   if (marque.acompte) {
@@ -257,7 +257,7 @@ async function acompteDeLEmail(
   const { data: origine, error: erreurOrigine } = await admin.from("factures_emises")
     .select("numero, acompte").eq("id", marque.facture_origine_id).eq("dossier_id", dossierId).maybeSingle()
   if (erreurOrigine || !origine || typeof origine.acompte !== "boolean" || (origine.acompte && typeof origine.numero !== "string")) {
-    return { erreur: `La marque d'acompte de la facture que l'avoir corrige n'a pas pu être lue${erreurOrigine ? ` (${erreurOrigine.message})` : ""}. L'e-mail n'a pas été envoyé. Réessaie dans un instant.` }
+    return { erreur: `La marque d'acompte de la facture que l'avoir corrige n'a pas pu être lue${erreurOrigine ? ` (${erreurOrigine.message})` : ""}. L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }
   }
   return { acompte: false, origine: origine.acompte ? { numero: origine.numero as string } : null }
 }
@@ -283,7 +283,7 @@ async function origineDeLAvoir(
     .select("numero").eq("id", facture.facture_origine_id).eq("dossier_id", dossierId).maybeSingle()
   const lue = origine as { numero?: unknown } | null
   if (erreurOrigine || !lue || typeof lue.numero !== "string" || lue.numero.trim() === "") {
-    return { erreur: `L'e-mail d'un avoir cite la facture qu'il corrige, et la facture que l'avoir corrige n'a pas pu être lue${erreurOrigine ? ` (${erreurOrigine.message})` : ""}. L'e-mail n'a pas été envoyé. Réessaie dans un instant.` }
+    return { erreur: `L'e-mail d'un avoir cite la facture qu'il corrige, et la facture que l'avoir corrige n'a pas pu être lue${erreurOrigine ? ` (${erreurOrigine.message})` : ""}. L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }
   }
   return { origine: { numero: lue.numero } }
 }
@@ -487,7 +487,7 @@ async function lireLeResteDu(
   ] as const
   for (const [quoi, lu] of lectures) {
     if (lu.error) {
-      return { statut: 503, message: `${quoi} n'ont pas pu être lus (${lu.error.message}) : son reste dû ne se juge pas, et la relance n'est pas partie. Réessaie dans un instant.` }
+      return { statut: 503, message: `${quoi} n'ont pas pu être lus (${lu.error.message}) : son reste dû ne se juge pas, et la relance n'est pas partie. Réessayer dans un instant.` }
     }
   }
   for (const [quoi, lu] of lectures) {
@@ -981,7 +981,7 @@ Deno.serve(async (req: Request) => {
       .eq("facture_id", factureId)
       .order("ordre")
     if (lignesError) {
-      return json({ error: `Les lignes de la facture n'ont pas pu être lues (${lignesError.message}). L'e-mail n'a pas été envoyé : il serait parti sans son détail. Réessaie dans un instant.` }, 503)
+      return json({ error: `Les lignes de la facture n'ont pas pu être lues (${lignesError.message}). L'e-mail n'a pas été envoyé : il serait parti sans son détail. Réessayer dans un instant.` }, 503)
     }
     // La marque d'acompte, lue seulement sous sa constante (rien de lu tant qu'elle est baissée) : illisible, rien ne part.
     const acompte = await acompteDeLEmail(admin, dossierId, factureId)
@@ -1006,7 +1006,7 @@ Deno.serve(async (req: Request) => {
       .select("id, numero, statut, date_emission, date_validite, objet, lignes, montant_ht, montant_tva, montant_ttc, conditions, mentions_legales, emetteur_nom")
       .eq("id", devisId).eq("dossier_id", dossierId).maybeSingle()
     if (devisError) {
-      return json({ error: `Le devis n'a pas pu être lu (${devisError.message}). L'e-mail n'a pas été envoyé. Réessaie dans un instant.` }, 503)
+      return json({ error: `Le devis n'a pas pu être lu (${devisError.message}). L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }, 503)
     }
     if (!devisData) {
       return json({ error: "Devis introuvable." }, 404)
@@ -1036,7 +1036,7 @@ Deno.serve(async (req: Request) => {
       .select("id, numero, statut, type, date_echeance, montant_ttc, emetteur_nom, mentions_figees, denomination_imprimee")
       .eq("id", factureRelanceeId).eq("dossier_id", dossierId).maybeSingle()
     if (erreurRelancee) {
-      return json({ error: `La facture n'a pas pu être lue (${erreurRelancee.message}). La relance n'est pas partie. Réessaie dans un instant.` }, 503)
+      return json({ error: `La facture n'a pas pu être lue (${erreurRelancee.message}). La relance n'est pas partie. Réessayer dans un instant.` }, 503)
     }
     if (!relancee) {
       return json({ error: "Facture introuvable." }, 404)
@@ -1072,7 +1072,7 @@ Deno.serve(async (req: Request) => {
     const { data: demandeLue, error: erreurDemande } = await admin.from("demandes_cabinet")
       .select("id, objet, echeance, close_le").eq("id", demandeId).eq("dossier_id", dossierId).maybeSingle()
     if (erreurDemande) {
-      return json({ error: `La demande n'a pas pu être lue (${erreurDemande.message}). La relance n'est pas partie. Réessaie dans un instant.` }, 503)
+      return json({ error: `La demande n'a pas pu être lue (${erreurDemande.message}). La relance n'est pas partie. Réessayez dans un instant.` }, 503)
     }
     if (!demandeLue) {
       return json({ error: "Demande introuvable." }, 404)
@@ -1085,7 +1085,7 @@ Deno.serve(async (req: Request) => {
     const { data: accesLu, error: erreurAcces } = await admin.from("memberships")
       .select("email").eq("dossier_id", dossierId).eq("user_id", accesId).maybeSingle()
     if (erreurAcces) {
-      return json({ error: `L'accès n'a pas pu être lu (${erreurAcces.message}). La relance n'est pas partie. Réessaie dans un instant.` }, 503)
+      return json({ error: `L'accès n'a pas pu être lu (${erreurAcces.message}). La relance n'est pas partie. Réessayez dans un instant.` }, 503)
     }
     if (!accesLu) {
       return json({ error: "Cet accès n'est pas un accès de ce dossier : la relance n'est pas partie." }, 404)
