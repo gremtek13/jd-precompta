@@ -58000,3 +58000,8 @@ au catalogue : dix-sept policies de lecture, celle du seau `pieces`, huit d'écr
 une neuvième case « Dossier » (la lecture d'aujourd'hui, nommée), exigée par « Banque », « Caisse », « Achats » ; sans elle, ses seuls
 dépôts (`pieces.uploaded_by`, une colonne `documents_divers.deposant` neuve). Trois lots : B6a ajoute, B6b bascule six écrans, B6c
 resserre. B6-Q2 à Q8 au cabinet ; B6-Q2 amende MEG2-Q2 (un accès « Banque » sans « Achats » lit les pièces d'achat).
+## 04/12/2026 — Les gestes secondaires d'une facture émise rangés sous « … » (relecture d'usage avant la démonstration)
+- La ligne d'une facture validée ne garde visibles que « Aperçu » et « Transmettre » (« Supprimer » pour un brouillon) ; « Avoir » (ou « Avoir interne »), « Encaissements », « Envoyer par e-mail » et « Relancer » vont sous un menu « … » (`components/MenuDeLigne.tsx`, nouveau : `aria-haspopup`, `aria-expanded`, Échap, clic dehors, focus rendu ; panneau en `fixed` pour ne pas être rogné par `.table-scroll`).
+- Aucune règle changée : mêmes conditions, verrous, `title` et refus ; un geste refusé reste dans le menu, désactivé, sa raison en infobulle ; sans entrée, pas de « … » (`entreesDuMenu` dans `FacturesTab.tsx`).
+- Tests : `src/test/menuDeLigne.ts` (`gesteDeLigne`, `gesteDeLigneOuNull`, `gestesDeToutesLesLignes`) ouvre le menu puis rend l'entrée ; sept fichiers de `FacturesTab*` adaptés sans toucher aux assertions, sauf les six empreintes d'`FacturesTabAcomptes.test.tsx` (le DOM de la liste a changé) ; `MenuDeLigne.test.tsx` neuf.
+- Le banc `debordements.mjs` à 390 et 1280 n'a pas pu être lancé : les ports 5199 et 5200 sont tenus par un autre banc de la session ; à rejouer.

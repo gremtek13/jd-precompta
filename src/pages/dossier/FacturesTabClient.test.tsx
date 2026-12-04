@@ -8,6 +8,7 @@ import type {
   TransmissionFacture,
 } from '../../lib/types'
 import { NON_BASCULE } from '../../test/factures'
+import { gesteDeLigne } from '../../test/menuDeLigne'
 
 // La section « Factures de l'ancien logiciel » (A8d2b) se monte dans l'onglet du cabinet depuis que
 // `IMPORT_DES_FACTURES_OFFERT` est levé (11/11/2026) ; elle lit l'import et demande la session. Ces cas jugent le reste de
@@ -252,7 +253,9 @@ async function monter(espace: Espace, m: Montage = {}, attendre: string | RegExp
 }
 
 const ligneDe = (numero: string) => screen.getByText(numero).closest('tr') as HTMLElement
-const boutonDe = (numero: string, nom: string) => within(ligneDe(numero)).getByRole('button', { name: nom })
+const GESTES_DU_MENU = ['Avoir', 'Avoir interne', 'Encaissements', 'Envoyer par e-mail', 'Relancer']
+const boutonDe = (numero: string, nom: string) =>
+  GESTES_DU_MENU.includes(nom) ? gesteDeLigne(ligneDe(numero), nom) : within(ligneDe(numero)).getByRole('button', { name: nom })
 const fenetre = (titre: RegExp) => screen.getByRole('heading', { name: titre }).closest('.card') as HTMLElement
 
 // Les confirmations demandées : leur texte compte comme un texte rendu. Refusées, sauf quand le cas les accepte.

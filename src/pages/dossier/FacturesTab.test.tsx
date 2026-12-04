@@ -9,6 +9,7 @@ import type {
   ArticleExoneration, EncaissementFacture, EncaissementFactureTaux, FactureEmise, FactureLigne, FactureSuperpdpEvent,
   StatutFactureRecu, StatutTva, TransmissionEncaissement, TransmissionFacture,
 } from '../../lib/types'
+import { gesteDeLigne, gesteDeLigneOuNull } from '../../test/menuDeLigne'
 
 // La section « Factures de l'ancien logiciel » (A8d2b), montée dans l'onglet du cabinet sous `IMPORT_DES_FACTURES_OFFERT`
 // (levé le 11/11/2026) : ici, son CÂBLAGE seul — un marqueur qui retient le dossier qu'il reçoit ; la section elle-même est
@@ -280,10 +281,12 @@ describe('FacturesTab — ce que chaque ligne permet', () => {
     poser([facture()])
     monter()
 
-    const l = within(await ligne('CLINIQUE DU PARC'))
+    const el = await ligne('CLINIQUE DU PARC')
+    const l = within(el)
     l.getByText('Validée')
     expect(l.queryByRole('button', { name: 'Supprimer' })).toBeNull()
-    for (const action of ['Aperçu', 'Avoir', 'Transmettre', 'Encaissements', 'Envoyer par e-mail']) l.getByRole('button', { name: action })
+    for (const action of ['Aperçu', 'Transmettre']) l.getByRole('button', { name: action })
+    for (const action of ['Avoir', 'Encaissements', 'Envoyer par e-mail']) gesteDeLigne(el, action)
   })
 
   it('un brouillon se supprime, mais ne se transmet ni ne se corrige par un avoir', async () => {
@@ -298,6 +301,8 @@ describe('FacturesTab — ce que chaque ligne permet', () => {
     for (const action of ['Aperçu', 'Avoir', 'Transmettre', 'Encaissements', 'Envoyer par e-mail']) {
       expect(l.queryByRole('button', { name: action })).toBeNull()
     }
+    // Aucun geste secondaire : le menu « … » lui-même n'existe pas.
+    expect(l.queryByRole('button', { name: /^Autres gestes/ })).toBeNull()
   })
 
   it("un avoir désigne la facture qu'il corrige, et n'offre pas d'avoir à son tour", async () => {
@@ -310,12 +315,13 @@ describe('FacturesTab — ce que chaque ligne permet', () => {
     ])
     monter()
 
-    const l = within(await ligne('CLINIQUE DU PARC — AVOIR'))
+    const el = await ligne('CLINIQUE DU PARC — AVOIR')
+    const l = within(el)
     l.getByText('Avoir')
     l.getByText('→ F2026-0001')
-    expect(l.queryByRole('button', { name: 'Avoir' })).toBeNull()
+    expect(gesteDeLigneOuNull(el, 'Avoir')).toBeNull()
     // Un avoir ne s'encaisse pas : seule une facture reçoit le statut « Encaissée ».
-    expect(l.queryByRole('button', { name: 'Encaissements' })).toBeNull()
+    expect(gesteDeLigneOuNull(el, 'Encaissements')).toBeNull()
     l.getByRole('button', { name: 'Aperçu' })
   })
 })
@@ -336,7 +342,7 @@ describe('FacturesTab — l’avoir connaît ce que la facture a déjà reçu', 
     fireEvent.click(screen.getByRole('tab', { name: '2026' }))
     expect(screen.queryByText('CLINIQUE DU PARC — AVOIR')).toBeNull()
 
-    fireEvent.click(within(await ligne('CLINIQUE DU PARC')).getByRole('button', { name: 'Avoir' }))
+    fireEvent.click(gesteDeLigne(await ligne('CLINIQUE DU PARC'), 'Avoir'))
     expect(await screen.findByText(/D'autres avoirs ont déjà crédité 400,00\s€ de cette facture : il en reste\s+800,00/)).toBeTruthy()
   })
 
@@ -347,7 +353,7 @@ describe('FacturesTab — l’avoir connaît ce que la facture a déjà reçu', 
     poser([facture(), avoir])
     faux.compteAnnonce = 3
     monter()
-    expect(within(await ligne('CLINIQUE DU PARC')).queryByRole('button', { name: 'Avoir' })).toBeNull()
+    expect(gesteDeLigneOuNull(await ligne('CLINIQUE DU PARC'), 'Avoir')).toBeNull()
     expect(screen.getByText(/Les factures du dossier n'ont pas pu être lues en entier/)).toBeTruthy()
     expect(screen.queryByText(/D'autres avoirs ont déjà crédité/)).toBeNull()
   })
@@ -649,10 +655,11 @@ describe('FacturesTab — l’encaissement de chaque facture', () => {
     within(await ligne('CLINIQUE DU PARC')).getByText('À encaisser')
     within(await ligne('CENTRE PARTIEL')).getByText(/^Encaissée en partie — 600,00\s€ sur 1\s200,00\s€$/)
     within(await ligne('CENTRE SOLDÉ')).getByText('Encaissée')
-    const particulier = within(await ligne('PARTICULIER'))
+    const ligneParticulier = await ligne('PARTICULIER')
+    const particulier = within(ligneParticulier)
     expect(particulier.queryByText(/^(À encaisser|Encaissée)/)).toBeNull()
-    // Le bouton reste : l'encaissement d'un particulier s'enregistre aussi, il ne se déclare pas.
-    particulier.getByRole('button', { name: 'Encaissements' })
+    // Le geste reste : l'encaissement d'un particulier s'enregistre aussi, il ne se déclare pas.
+    gesteDeLigne(ligneParticulier, 'Encaissements')
   })
 
   // Une ligne qu'aucune base ne porterait — l'encaissement d'une facture de CE dossier rangé sous un autre — sert de
@@ -685,7 +692,7 @@ describe('FacturesTab — l’encaissement de chaque facture', () => {
   it('le bouton ouvre la fenêtre de sa facture, avec le statut de TVA du dossier', async () => {
     poserQuatre()
     monter('franchise')
-    fireEvent.click(within(await ligne('CENTRE PARTIEL')).getByRole('button', { name: 'Encaissements' }))
+    fireEvent.click(gesteDeLigne(await ligne('CENTRE PARTIEL'), 'Encaissements'))
     screen.getByText('Encaissements de F2026-0002 — franchise')
   })
 })
@@ -892,16 +899,18 @@ describe('FacturesTab — les statuts lus sur la plateforme du client', () => {
       statutLu({ id: 's6', dossier_id: 'autre-dossier', facture_id: 'f3', code: '213' }),
     ]
     monter()
-    const premiere = within(await ligne('CLINIQUE DU PARC'))
+    const ligneEnLitige = await ligne('CLINIQUE DU PARC')
+    const premiere = within(ligneEnLitige)
     expect(premiere.getByText('Cycle de vie · En litige').className).toBe('badge badge-une-ligne badge-danger')
-    premiere.getByRole('button', { name: 'Avoir' })
-    const refusee = within(await ligne('CABINET REFUSANT'))
+    gesteDeLigne(ligneEnLitige, 'Avoir')
+    const ligneRefusee = await ligne('CABINET REFUSANT')
+    const refusee = within(ligneRefusee)
     expect(refusee.getByText('Cycle de vie · Refusée').className).toBe('badge badge-une-ligne badge-danger')
     expect(refusee.getByText('Cycle de vie · Refusée').getAttribute('title'))
       .toMatch(/^Lu sur flux\.plateforme-demo\.fr le \d\d\/10\/2026, posé par l’acheteur$/)
-    const avoir = refusee.getByRole('button', { name: 'Avoir interne' })
+    const avoir = gesteDeLigne(ligneRefusee, 'Avoir interne')
     expect(avoir.getAttribute('title')).toContain('elle s’annule par un avoir interne, qui ne se transmet pas, puis une nouvelle facture')
-    expect(refusee.queryByRole('button', { name: 'Avoir' })).toBeNull()
+    expect(gesteDeLigneOuNull(ligneRefusee, 'Avoir')).toBeNull()
     expect(within(await ligne('SANS STATUT')).queryByText(/^Cycle de vie/)).toBeNull()
   })
 
@@ -986,7 +995,7 @@ describe('FacturesTab — les statuts lus sur la plateforme du client', () => {
     screen.getByText('La plateforme n’a pas répondu à temps (téléchargement d’un statut). Le prochain relevé le reprendra.')
     // La relecture : la pastille dit le refus, l'avoir devient interne, la connexion dit quand.
     within(await ligne('CABINET REFUSANT')).getByText('Cycle de vie · Refusée')
-    within(await ligne('CABINET REFUSANT')).getByRole('button', { name: 'Avoir interne' })
+    gesteDeLigne(await ligne('CABINET REFUSANT'), 'Avoir interne')
     screen.getByText(/statuts des factures émises lus le \d\d\/10\/2026\./)
     expect(screen.getByRole('button', { name: 'Lire les statuts de la plateforme' })).toHaveProperty('disabled', false)
   })

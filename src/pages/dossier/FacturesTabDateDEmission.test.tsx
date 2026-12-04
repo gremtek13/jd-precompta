@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FacturesTab from './FacturesTab'
 import { MENTIONS_VIDES, NON_BASCULE } from '../../test/factures'
 import type { FactureEmise } from '../../lib/types'
+import { gesteDeLigne } from '../../test/menuDeLigne'
 
 // La section « Factures de l'ancien logiciel » (A8d2b) se monte dans l'onglet du cabinet depuis que
 // `IMPORT_DES_FACTURES_OFFERT` est levé (11/11/2026) ; elle lit l'import et demande la session. Ces cas jugent le reste de
@@ -90,7 +91,7 @@ afterEach(() => { vi.restoreAllMocks() })
 async function ouvrirFactureEtAvoir() {
   fireEvent.click(await screen.findByRole('button', { name: '+ Nouvelle facture' }))
   const ligne = (await screen.findByText('CABINET VOISIN')).closest('tr') as HTMLElement
-  fireEvent.click(within(ligne).getByRole('button', { name: 'Avoir' }))
+  fireEvent.click(gesteDeLigne(ligne, 'Avoir'))
   await screen.findByText('Formulaire d’avoir')
 }
 

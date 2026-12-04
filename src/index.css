@@ -614,6 +614,13 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
 }
 .nav-menu-item:hover { background: var(--tint-primary); color: var(--color-primary); }
 .nav-menu-item.active { color: var(--color-primary); background: var(--tint-primary-strong); }
+.nav-menu-item:disabled { color: var(--color-text-light); cursor: not-allowed; }
+.nav-menu-item:disabled:hover { background: none; color: var(--color-text-light); }
+
+/* Le menu « … » d'une ligne de tableau (`MenuDeLigne`) : le panneau est `fixed`, placé d'après le bouton, pour que le
+   `.table-scroll` qui contient la ligne ne le rogne pas. */
+.menu-de-ligne { display: inline-flex; }
+.menu-de-ligne-panneau { position: fixed; left: auto; max-width: calc(100vw - 16px); }
 
 /* ---------- Connexion ---------- */
 .login-shell {

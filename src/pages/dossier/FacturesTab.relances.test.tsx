@@ -1,8 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FacturesTab from './FacturesTab'
 import { facture as factureCii, SIRET_VENDEUR } from '../../test/facturesCii'
 import { NON_BASCULE } from '../../test/factures'
+import { gesteDeLigne, gestesDeToutesLesLignes } from '../../test/menuDeLigne'
 
 // La section « Factures de l'ancien logiciel » (A8d2b) se monte dans l'onglet du cabinet depuis que
 // `IMPORT_DES_FACTURES_OFFERT` est levé (11/11/2026) ; elle lit l'import et demande la session. Ces cas jugent le reste de
@@ -143,7 +144,7 @@ async function monter(espace: 'cabinet' | 'client') {
 }
 
 const ligneDe = (texte: string) => screen.getAllByRole('row').find((r) => r.textContent?.includes(texte)) as HTMLElement
-const boutonsRelancer = () => screen.queryAllByRole('button', { name: 'Relancer' })
+const boutonsRelancer = () => gestesDeToutesLesLignes('Relancer')
 
 describe.each(['cabinet', 'client'] as const)('la relance d’une facture en retard — %s', (espace) => {
   it('drapeau baissé : le journal des relances n’est jamais lu, ni pastille « En retard » ni bouton « Relancer »', async () => {
@@ -163,7 +164,7 @@ describe.each(['cabinet', 'client'] as const)('la relance d’une facture en ret
     expect(boutonsRelancer()).toHaveLength(1)
     expect(ligneDe('F2026-0001').textContent).toContain('En retard — 20 j')
     expect(ligneDe('F2026-0001').textContent).not.toContain('Relancée le')
-    expect(within(ligneDe('F2026-0001')).getByRole('button', { name: 'Relancer' })).toBeTruthy()
+    expect(gesteDeLigne(ligneDe('F2026-0001'), 'Relancer')).toBeTruthy()
     expect(ligneDe('F2026-0002').textContent).not.toContain('En retard')
     expect(ligneDe('F2026-0002').textContent).not.toContain('Relancer')
   })
