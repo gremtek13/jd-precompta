@@ -276,6 +276,8 @@ describe('echeancesDeLaDas2', () => {
     expect(e.condition).toMatch(/versés en 2026 à des personnes qui ne sont pas des salariés/)
     expect(e.condition).toMatch(/sommes supérieures à 2\u202f400\u00a0€ versées dans l’année à un même bénéficiaire \(BOI-BIC-DECLA-30-70-20/)
     expect(e.condition).toMatch(/En principe en janvier 2027/)
+    // BOI-BIC-DECLA-30-70-20, § 400 : la limite d'un employeur par la DSN, avant la date retenue ; hors DSN ; à défaut.
+    expect(e.condition).toMatch(/Un employeur qui la souscrit par la DSN a, par tolérance, jusqu’à la DSN déposée en avril 2027, avant cette date ; hors DSN, en même temps que la déclaration de résultats, ou, sans déclaration de résultats, au plus tard le deuxième jour ouvré suivant le 1er mai \(BOI-BIC-DECLA-30-70-20, § 400\)\.$/)
   })
 
   it('lit le seuil de la table qu’on lui passe, et dit l’année sans seuil connu sans perdre la date', () => {

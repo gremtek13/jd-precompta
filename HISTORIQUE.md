@@ -59105,3 +59105,16 @@ un exercice écrit (brouillon ou relevé), révolu, non validé, après le derni
 1er octobre de l'exercice suivant ou le délai passé ; l'attention `exercices-a-clore` (cycle « ensemble », sans `exercice:`, vers Clôture),
 muette sur un brouillon ou un relevé lus en partie, jamais un préalable. L'empreinte `checklist` passe de 8993b78f… à 6b881ec2… (le point
 retiré la rend). Quatre mutations tuées sur quatre. Le FEC fictif inchangé. DELCLO-Q1 et DELCLO-Q2 posées.
+
+### 04/12/2026 — TVA-181 ET TVA-182 : LE JOUR DU DÉPASSEMENT ET LES RECETTES ENCAISSÉES DEPUIS ; LA DAS2 PAR LA DSN (SANS MIGRATION)
+
+Relus sur le BOFiP le 04/12/2026 : BOI-TVA-DECLA-40-10-10-20260701, § 130 (la franchise perdue « à compter de la date à laquelle
+intervient ce dépassement ») et § 290 ; BOI-TVA-DECLA-40-10-20-20260701, II-A-2, § 160 (redevable pour les opérations à compter de
+cette date ; second alinéa : les encaissements de prestations réalisées AVANT elle ne sont pas soumis), § 170 (factures
+rectificatives, acomptes compris), § 180 (déductions), § 310 (la lettre au service « dès l'opération résultant de ce dépassement »).
+Le constat `en_cours_d_annee` porte `jusquAu` et `depuis` : les recettes encaissées du jour du dépassement inclus à aujourd'hui (au
+31 décembre d'une année close), par la même lecture que le cumul, dites au centime avec le rappel du § 160 — aucune TVA calculée,
+l'application ne sachant pas la date d'exécution des prestations ; muet sur une lecture partielle comme avant. Une mutation (la
+borne de `depuis` déplacée) tuée. Comparaison n° 3 : sa liste « À produire d'abord » (TVA3-Q1 : la nature exonérée d'une recette,
+qui fausse le cumul d'un soignant en franchise pour une activité annexe). DAS2 : la condition de l'échéance dit le § 400 du
+BOI-BIC-DECLA-30-70-20 relu (la DSN d'avril pour un employeur, avant la date retenue ; hors DSN ; à défaut). Empreinte `checklist` inchangée.

@@ -14,7 +14,11 @@
 //   [B380] § 380 : la déclaration mentionne les nom, prénoms, profession ou qualité et adresse des bénéficiaires, et le montant
 //          des sommes versées à chacun, par catégorie ;
 //   [B400] § 400 : souscrite « dans le courant du mois de janvier de l'année suivant celle où les rémunérations ont été
-//          payées » ; hors DSN, « par dérogation, en même temps que la déclaration de résultats » ;
+//          payées » ; par la DSN (CSS, art. L. 133-5-3), « par tolérance administrative jusqu'à la déclaration sociale nominative
+//          déposée durant le mois d'avril de l'année suivant le paiement des rémunérations » ; hors DSN, « par dérogation, en même
+//          temps que la déclaration de résultats » ; non tenu d'une déclaration de résultat, « au plus tard le deuxième jour
+//          ouvré suivant le 1er mai de l'année suivant celle du versement des sommes » (relu le 04/12/2026 ; la condition de
+//          l'échéance du calendrier le dit, `echeancesDeLaDas2`) ;
 //   [DAS2] formulaire DAS2-T-SD n° 10144*30 (revenus 2025, impots.gouv.fr) : « MONTANT DES SOMMES VERSÉES (toutes taxes
 //          comprises) » ; « Lorsque les bénéficiaires ne sont pas soumis à la TVA, les sommes sont déclarées nettes de taxe » ;
 //          zone 3, la profession complétée du N° SIRET s'il est connu ; « N'indiquez que les sommes supérieures à 2 400 euros
@@ -387,7 +391,11 @@ export function echeancesDeLaDas2(annee: number, table: readonly MillesimeDas2[]
     condition: `Si des honoraires, des rétrocessions, des commissions ou des courtages ont été versés en ${versements} à des `
       + `personnes qui ne sont pas des salariés — un remplaçant, un confrère, un avocat, un expert-comptable (CGI, art. 240). `
       + `${seuil} En principe en janvier ${annee} ; au plus tard avec la déclaration de résultats, retenu ici au plus prudent, `
-      + `comme l’état préparatoire de l’onglet Clôture.`,
+      + `comme l’état préparatoire de l’onglet Clôture. `
+      // [B400], relu le 04/12/2026 : la date retenue est postérieure à la limite d'un employeur qui la souscrit par la DSN.
+      + `Un employeur qui la souscrit par la DSN a, par tolérance, jusqu’à la DSN déposée en avril ${annee}, avant cette date ; `
+      + `hors DSN, en même temps que la déclaration de résultats, ou, sans déclaration de résultats, au plus tard le deuxième `
+      + `jour ouvré suivant le 1er mai (BOI-BIC-DECLA-30-70-20, § 400).`,
   }]
 }
 
