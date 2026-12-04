@@ -341,6 +341,8 @@ describe('le rangement des contrôles existants', () => {
       'amendes-en-charge',
       // BNC-066 (04/12/2026) : un versement probable à une assurance-vie classé sous une catégorie de charge.
       'assurances-vie-en-charge',
+      // NOT-084 (04/12/2026, comparaison n° 8) : un impôt personnel probable classé sous une catégorie de charge.
+      'impots-personnels-en-charge',
     ],
     immobilisations: [
       'immos-sans-justificatif', 'dotations-a-ecrire', 'vehicule-amorti-sous-bareme', 'amortissements-repris-en-ecart',

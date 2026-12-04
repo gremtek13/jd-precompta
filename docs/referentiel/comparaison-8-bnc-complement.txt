@@ -1,0 +1,549 @@
+# COMPARAISON 8 DU RÉFÉRENTIEL (docs/referentiel/regles-comptables-france-6-bnc-complement.txt) À L’APPLICATION — ses 518 règles (163 NOT-…, 56 MIC-…, 69 PVB-…, 60 GRP-…, 60 SAN-…, 68 FRA-…, 42 CES-…), au commit 255eb65c.
+# Établie le 04/12/2026, pour un praticien de santé en BNC, comptabilité de trésorerie, de la pièce à la 2035 ; le complément n’avait jamais été comparé.
+# Format : IDENTIFIANT | état | où dans l’application | ce qui manque. États : couverte (appliquée ou calculée), dite (non calculée, dite à l’écran ou laissée « à saisir »), à la main (rien, et rien ne le dit), hors périmètre, à vérifier (non tranché à la lecture). Une règle tenue EN PARTIE prend l’état de sa partie manquante, jamais « couverte », et « où » dit ce qui est déjà fait ; un module préparé derrière un drapeau baissé ne compte pas : la règle reste « à la main », sauf quand un écran dit déjà la case (« dite ») ; « jugement du cabinet » marque une règle de qualification que rien ne calcule ; « aucune preuve » : rien trouvé dans le code. Une règle déjà comparée sous un autre identifiant (comparaison n° 1, BNC-…) en garde l’état.
+# Décompte (518 règles, recompté sur les lignes) : couverte 87 ; dite 53 ; à la main 196 ; hors périmètre 175 ; à vérifier 7. Le 04/12/2026, NOT-084 (l’impôt personnel classé en charge) passe de « à la main » à « dite » (src/lib/impotsPersonnelsEnCharge.ts).
+# Avertissement : comparaison par LECTURE du code et de CLAUDE.md, pas par exécution ; aucune base consultée ; « couverte » dit qu’un module porte la règle, pas qu’un chiffre a été recalculé.
+NOT-001 | à la main | la 2035-SD (src/lib/declaration2035SD.ts, `FORMULAIRE_2035_SD_OFFERT` levé), la 2035-A et la 2035-B (src/lib/cases2035.ts) et la 2035-E (src/lib/declaration2035E.ts) s’impriment en PDF | Le dépôt reste hors de l’application (procédure EDI-TDFC par un partenaire, aucune transmission écrite) et rien ne rappelle sa date limite au calendrier.
+NOT-002 | à vérifier | src/lib/cases2035.ts (cases arrondies à l’euro pour le PDF) ; src/lib/declaration2035E.ts | L’arrondi à l’euro est tenu ; « néant » sur une ligne sans montant n’a pas été vérifié dans les gabarits.
+NOT-003 | couverte | src/lib/modeles2035.ts (un modèle par millésime, le dernier livré sans le sien imprimé avec un avertissement) ; src/lib/declaration2035E.ts |
+NOT-004 | hors périmètre | le micro-BNC ne dépose pas de 2035 ; src/lib/regimeSpecialBnc.ts dit le seuil |
+NOT-005 | hors périmètre | conseil de calendrier du dépôt, hors de l’application |
+NOT-006 | à la main | aucune preuve | La déclaration de l’entreprise individuelle en une seule fois (impôt et cotisations) n’est rappelée nulle part ; la DSCS est proposée depuis la ligne 4 de la 2035-A (CLAUDE.md, « Déclarations TNS »).
+NOT-007 | à la main | aucune preuve | La 2069-RCI et les crédits d’impôt (formation du dirigeant compris) ne se préparent pas.
+NOT-008 | à la main | aucune preuve | Aucun rappel de la déclaration des comptes ouverts à l’étranger (3916).
+NOT-009 | hors périmètre | aides d’État soumises au règlement européen : régimes de zones que l’application ne calcule pas (voir SAN-050 à SAN-058) |
+NOT-010 | hors périmètre | option pour l’impôt sur les sociétés : la 2035 ne vaut alors plus |
+NOT-011 | couverte | src/lib/declaration2035SD.ts (identité, SIRET, adresse du dossier ; « Nom et Prénom » la dénomination imprimée, 2035SD-Q4) |
+NOT-012 | couverte | src/lib/declaration2035SD.ts (nature de l’activité, `debutDeLaProfession` tiré de Cotisations) |
+NOT-013 | hors périmètre | membre d’une société ou d’un groupement : la case n’est pas remplie (src/lib/declaration2035SD.ts) |
+NOT-014 | à vérifier | src/lib/declaration2035SD.ts (période de l’année civile) | Les dates d’une période qui commence en cours d’année (début d’activité) ou finit avant le 31 décembre (cessation) n’ont pas été suivies jusqu’au PDF.
+NOT-015 | couverte | src/lib/declaration2035SD.ts (ligne 1 : CP ou CR de la 2035-B) |
+NOT-016 | à la main | src/lib/declaration2035SD.ts laisse la rubrique du prélèvement à la source vide | Les revenus exceptionnels et non récurrents ne se distinguent pas.
+NOT-017 | à la main | même rubrique vide | Les charges de nature exceptionnelle ne se distinguent pas.
+NOT-018 | à la main | même rubrique vide | Les revenus de capitaux mobiliers compris dans le résultat (case AE) ne se reportent pas à part.
+NOT-019 | hors périmètre | résultat de cession de brevets et de logiciels : rien chez un praticien de santé |
+NOT-020 | à la main | src/lib/declaration2035SD.ts laisse la rubrique 2 vide ; src/lib/sortieDImmobilisation.ts calcule le long terme, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé | La plus-value nette à long terme ne se ventile pas aujourd’hui.
+NOT-021 | à la main | src/lib/declaration2035SD.ts laisse la rubrique 3 vide | Les exonérations et abattements (CI, zones) ne se reportent pas en page 1.
+NOT-022 | hors périmètre | BNC non professionnels |
+NOT-023 | à la main | src/lib/declaration2035SD.ts laisse la case du logiciel « à saisir » | Le nom du logiciel et le mode de tenue ne se proposent pas, alors que l’application les connaît.
+NOT-024 | à la main | même rubrique laissée « à saisir » | L’expert-comptable et le viseur ne se nomment pas depuis le cabinet du dossier.
+NOT-025 | hors périmètre | examen de conformité fiscale : un engagement du cabinet, la case reste vide |
+NOT-026 | à la main | src/lib/declaration2035SD.ts laisse le cadre « à saisir » | Les services assurés de façon régulière ne se saisissent pas.
+NOT-027 | à la main | cadre du personnel laissé « à saisir » | Le nombre de salariés et ses « dont » ne se comptent pas (les salaires sont une catégorie, pas un registre).
+NOT-028 | à la main | même cadre | jugement du cabinet sur les apprentis.
+NOT-029 | à la main | même cadre ; ligne 9 de la 2035-A (src/lib/cases2035.ts) | Le brut des DSN n’est pas dans l’application ; seul le net payé se compte.
+NOT-030 | hors périmètre | quote-part des salaires d’une société civile de moyens (voir GRP-013) |
+NOT-031 | couverte | src/lib/declaration2035SD.ts (tableau I tiré du registre, colonne 7 redisant CH) ; onglet Immobilisations, src/lib/amortissements.ts |
+NOT-032 | à la main | onglet Immobilisations (inscription au registre) | jugement du cabinet sur l’affectation par nature ou par choix.
+NOT-033 | à la main | aucune preuve | Les conséquences de l’inscription (plus-value professionnelle à la sortie) ne se disent pas à l’inscription.
+NOT-034 | couverte | src/lib/declaration2035SD.ts (colonne 3, la TVA déduite d’après le statut du dossier, src/lib/statutTva.ts) |
+NOT-035 | hors périmètre | redevable partiel de la TVA : le prorata n’est pas tenu (un praticien de santé est exonéré) |
+NOT-036 | hors périmètre | même cas que NOT-035 |
+NOT-037 | hors périmètre | opérations hors du champ de la TVA d’un redevable |
+NOT-038 | hors périmètre | quote-part des immobilisations d’une société civile de moyens |
+NOT-039 | couverte | src/lib/declaration2035SD.ts (le tableau sur une page et sa suite) |
+NOT-040 | dite | onglet Immobilisations ; src/lib/plafondDuVehicule.ts prépare le plafond, derrière `VEHICULES_AU_REEL_PREVUS` baissé ; Clôture dit de réintégrer la part non déductible | L’amortissement au taux du plafond ne se calcule pas aujourd’hui.
+NOT-041 | dite | case CH (src/lib/cases2035.ts) ; même avis de Clôture | La dotation entière entre en CH et la fraction plafonnée ne passe pas en CC aujourd’hui.
+NOT-042 | à la main | src/lib/amortissements.ts (un plan par ligne du registre) | Les composants ne se distinguent que par des lignes saisies à part ; rien ne les relie.
+NOT-043 | à la main | src/lib/sortieDImmobilisation.ts (date, prix, plus ou moins-value), derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé ; src/lib/declaration2035SD.ts laisse le tableau II vide | Aucune cession ne s’inscrit aujourd’hui.
+NOT-044 | à la main | même module préparé (prix moins valeur nette comptable) | Rien ne se calcule tant que le drapeau est baissé.
+NOT-045 | à la main | même module préparé (la part professionnelle d’un bien à usage mixte) | Idem.
+NOT-046 | à la main | même module préparé | Idem.
+NOT-047 | à la main | même module préparé ; cases CB et CK (src/lib/cases2035.ts) | CB et CK ne se remplissent pas aujourd’hui.
+NOT-048 | à la main | aucune preuve | L’étalement sur trois ans ne se calcule pas.
+NOT-049 | à la main | aucune preuve | Aucune exonération de plus-value (151 septies, 238 quindecies, 151 septies A).
+NOT-050 | à la main | aucune preuve | Idem.
+NOT-051 | à la main | aucune preuve | Le suivi des plus-values étalées et des moins-values reportables n’existe pas.
+NOT-052 | hors périmètre | cession-bail d’immeuble |
+NOT-053 | hors périmètre | sociétés |
+NOT-054 | hors périmètre | sociétés |
+NOT-055 | hors périmètre | sociétés |
+NOT-056 | hors périmètre | sociétés |
+NOT-057 | hors périmètre | sociétés (2035-AS) |
+NOT-058 | hors périmètre | sociétés |
+NOT-059 | hors périmètre | sociétés |
+NOT-060 | à la main | src/lib/gabaritCadre1.ts (cadre 1) | Le nombre de mois d’une période plus courte que l’année ne se remplit pas.
+NOT-061 | à la main | src/lib/gabaritCadre1.ts (nature de l’activité) | Le code des praticiens médicaux conventionnés (C1, C2, C3, C0) ne se pose pas, alors que la profession et le secteur sont saisis (Cotisations).
+NOT-062 | hors périmètre | exercice en société (AV, AW) |
+NOT-063 | couverte | src/lib/casesDeduites2035.ts (AK cochée en trésorerie), src/lib/gabaritCadre1.ts |
+NOT-064 | couverte | src/lib/casesDeduites2035.ts (CV ou AT d’après le statut de TVA) ; un exonéré n’est pas coché (CASESD-Q1) |
+NOT-065 | à la main | src/lib/gabaritCadre1.ts | AP (nombre de salariés) et AR (salaires nets perçus par l’exploitant d’une société) ne se remplissent pas.
+NOT-066 | couverte | src/lib/casesDeduites2035.ts (DA, total de la colonne 4 du tableau I) |
+NOT-067 | couverte | src/lib/rattachement.ts (`paiementsDesPieces`) et le moteur de la 2035 : une pièce compte à la date de son paiement (CLAUDE.md, « La 2035 compte une pièce à la date de son PAIEMENT ») |
+NOT-068 | couverte | case AA (src/lib/cases2035.ts) ; les recettes du relevé, de la caisse et des ventes facturées |
+NOT-069 | couverte | case AB (src/lib/cases2035.ts, une dépense comptée en positif) |
+NOT-070 | couverte | case AC (src/lib/cases2035.ts) ; la DAS2 dite (src/lib/etatDas2.ts) |
+NOT-071 | couverte | case AD (src/lib/cases2035.ts) |
+NOT-072 | couverte | case AE (src/lib/cases2035.ts) |
+NOT-073 | dite | case AF (src/lib/cases2035.ts) | La note annexe qui détaille les gains divers ne se produit pas.
+NOT-074 | à la main | case AF | jugement du cabinet sur les revenus tirés des éléments d’actif.
+NOT-075 | à la main | case AF ; DB déduit les indemnités journalières (src/lib/cases2035.ts) | Rien ne distingue l’indemnité journalière d’une affection de longue durée, exonérée.
+NOT-076 | à la main | aucune preuve | L’étalement d’une subvention d’équipement ne se calcule pas.
+NOT-077 | couverte | case AG (src/lib/cases2035.ts) |
+NOT-078 | couverte | case BA (src/lib/cases2035.ts) |
+NOT-079 | couverte | case BB (src/lib/cases2035.ts, poste « Salaires nets et avantages en nature ») |
+NOT-080 | à la main | case BB | jugement du cabinet sur le salaire du conjoint et sa limite.
+NOT-081 | couverte | case BC (src/lib/cases2035.ts) |
+NOT-082 | hors périmètre | comptabilité TVA incluse d’un redevable ; un praticien exonéré n’a pas de TVA à reverser |
+NOT-083 | couverte | case JY (src/lib/cases2035.ts) ; le calendrier CFE-CVAE (src/lib/echeancesFiscales.ts) |
+NOT-084 | dite | case BS (src/lib/cases2035.ts) ; depuis le 04/12/2026, un impôt personnel probable classé en charge se dit en attention (src/lib/impotsPersonnelsEnCharge.ts, point `impots-personnels-en-charge` : « impôt sur le revenu », « prélèvement à la source », « taxe d’habitation » dans le libellé du relevé, le tiers ou le fichier, sans les salaires) | Le reclassement en virement personnel reste le geste du cabinet ; un prélèvement dont rien ne porte la marque se déduit toujours sans rien dire.
+NOT-085 | dite | point `taxe-sur-les-salaires-a-examiner` (src/lib/pointsDeLaChecklist.ts) | La taxe sur les salaires ne se calcule pas.
+NOT-086 | couverte | case BV (src/lib/cases2035.ts : 6,8 points de la CSG en BV, le reste au compte de l’exploitant) |
+NOT-087 | couverte | case BF (src/lib/cases2035.ts) |
+NOT-088 | couverte | cases BG et BW (src/lib/cases2035.ts, la redevance de collaboration en « dont » BW) |
+NOT-089 | à la main | case BG | jugement du cabinet sur la nature du contrat de collaboration ou d’exercice en clinique.
+NOT-090 | couverte | case BH (src/lib/cases2035.ts, lignes 17 à 22 groupées) |
+NOT-091 | dite | point `petit-outillage-au-dela-du-seuil` (src/lib/pointsDeLaChecklist.ts) ; ligne 19 | Le jugement de la nature (outillage ou immobilisation) reste au cabinet.
+NOT-092 | dite | src/lib/etatDas2.ts (point `das2-a-deposer`, seuil par millésime) | Le dépôt de la DAS2 reste hors de l’application.
+NOT-093 | couverte | case BJ (src/lib/cases2035.ts, lignes 23 et 24 groupées) |
+NOT-094 | couverte | src/lib/cadre7.ts, src/lib/gabaritCadre7.ts (la case cochée sous barème) |
+NOT-095 | à la main | src/lib/baremeKilometrique.ts (barème par millésime) | Rien ne dit que l’option se prend au 1er janvier pour l’année entière.
+NOT-096 | hors périmètre | sociétés de personnes |
+NOT-097 | couverte | src/lib/cadre7.ts (le kilométrage professionnel saisi par véhicule) |
+NOT-098 | à la main | aucune preuve | Le plafond des quarante premiers kilomètres du trajet domicile-cabinet ne se calcule pas.
+NOT-099 | à la main | aucune preuve | Les remboursements de frais de déplacement reçus ne se retranchent pas.
+NOT-100 | couverte | case BK (src/lib/cases2035.ts) ; l’onglet Cotisations |
+NOT-101 | couverte | case BT (src/lib/cases2035.ts : les échéances des régimes obligatoires de l’onglet Cotisations) |
+NOT-102 | couverte | cases BZ et BU (src/lib/cases2035.ts) ; src/lib/plafondDesFacultatives.ts (les plafonds de l’art. 154 bis, II, en attention) |
+NOT-103 | à la main | aucune preuve | Rien ne distingue la prime d’un contrat de groupe de frais de santé non déductible.
+NOT-104 | à la main | aucune preuve | Le versement à un plan d’épargne retraite d’entreprise collectif ne se distingue pas.
+NOT-105 | couverte | case BM (src/lib/cases2035.ts, lignes 26 à 30 groupées) |
+NOT-106 | couverte | case BN (src/lib/cases2035.ts ; les intérêts d’une échéance d’emprunt, CLAUDE.md « UNE ÉCHÉANCE D’EMPRUNT S’ÉCRIT ») |
+NOT-107 | dite | case BP (src/lib/cases2035.ts) | La note annexe des pertes diverses ne se produit pas.
+NOT-108 | couverte | case BR (src/lib/cases2035.ts) |
+NOT-109 | couverte | cases CA et CN (src/lib/cases2035.ts) |
+NOT-110 | à la main | case CB (src/lib/cases2035.ts) ; src/lib/sortieDImmobilisation.ts derrière son drapeau baissé | CB ne se remplit pas aujourd’hui.
+NOT-111 | dite | case CC (src/lib/saisies2035.ts, derrière `SAISIES_2035_EXPORTEES` baissé) ; src/lib/partNonDeductible.ts derrière `PART_NON_DEDUCTIBLE_PREVUE` baissé | CC ne se saisit ni ne se calcule aujourd’hui, et sa note annexe ne se produit pas.
+NOT-112 | à la main | src/lib/partNonDeductible.ts (repas, dépense mixte) derrière son drapeau baissé | Aucune réintégration aujourd’hui.
+NOT-113 | à la main | src/lib/plafondDuVehicule.ts (plafonds selon le CO2), derrière `VEHICULES_AU_REEL_PREVUS` baissé | Aucun plafond appliqué aujourd’hui.
+NOT-114 | à la main | même module préparé | Idem.
+NOT-115 | à la main | même module préparé | Idem.
+NOT-116 | à la main | aucune preuve | Le tiers réintégré d’une plus-value à court terme étalée ne se calcule pas (voir NOT-048).
+NOT-117 | à la main | cases CD et CM dites « saisie du cabinet » (src/lib/cases2035.ts) | CD et CM ne se saisissent pas.
+NOT-118 | à la main | aucune preuve | La ventilation des frais remboursés à une société civile de moyens n’existe pas.
+NOT-119 | couverte | cases CE et CR (src/lib/cases2035.ts) |
+NOT-120 | dite | case CG prévue (src/lib/saisies2035.ts, drapeau baissé) | CG ne se saisit pas aujourd’hui et l’étalement ne se calcule pas.
+NOT-121 | couverte | case CH (src/lib/cases2035.ts ; src/lib/amortissements.ts) |
+NOT-122 | hors périmètre | amortissement d’un fonds libéral acquis de 2022 à 2025 : rien au registre ne le désigne comme fonds |
+NOT-123 | à la main | case CK (src/lib/cases2035.ts) ; src/lib/sortieDImmobilisation.ts derrière son drapeau baissé | CK ne se remplit pas aujourd’hui.
+NOT-124 | dite | case CL prévue (src/lib/saisies2035.ts, drapeau baissé) ; Clôture dit ce qu’elle ne calcule pas | CL ne se saisit pas aujourd’hui.
+NOT-125 | dite | case DF ; src/lib/deductionsDuMedecinConventionne.ts et src/pages/dossier/DeductionsDuMedecin.tsx, derrière `DEDUCTIONS_DU_MEDECIN_PREVUES` baissé ; Clôture dit ne pas connaître les déductions des médecins de secteur I | Les 2 % ne se calculent pas aujourd’hui.
+NOT-126 | dite | case DG ; même module préparé | Les 3 % ne se calculent pas aujourd’hui.
+NOT-127 | dite | case CI prévue (src/lib/saisies2035.ts, drapeau baissé) | CI ne se saisit pas aujourd’hui.
+NOT-128 | hors périmètre | jeunes artistes de la création plastique |
+NOT-129 | à la main | aucune preuve | Voir NOT-116.
+NOT-130 | à la main | aucune preuve | Les bénéfices exonérés des zones ne se calculent pas (voir SAN-050 à SAN-058).
+NOT-131 | couverte | cases CP et CR (src/lib/cases2035.ts) |
+NOT-132 | à la main | aucune preuve (CX, CY et CZ hors de src/lib/cases2035.ts) | Le cadre 5 d’un redevable ne se remplit pas.
+NOT-133 | à la main | aucune preuve | AU, les recettes d’activités exonérées d’un redevable partiel, ne se remplit pas.
+NOT-134 | couverte | src/lib/cadre7.ts, src/lib/gabaritCadre7.ts |
+NOT-135 | couverte | src/lib/cadre7.ts (péage et stationnement en ligne 24, CADRE7-Q1 ; le total B) |
+NOT-136 | couverte | src/lib/cadre7.ts (le véhicule loué au barème) |
+NOT-137 | couverte | src/lib/cases2035.ts (`revenuBrutSocial`, le cadre 8) |
+NOT-138 | dite | case DE prévue (src/lib/saisies2035.ts, drapeau baissé), comptée par `revenuBrutSocial` | DE ne se saisit pas aujourd’hui.
+NOT-139 | couverte | case DB tirée des indemnités journalières (src/lib/cases2035.ts) |
+NOT-140 | dite | le reste de DB prévu (src/lib/saisies2035.ts, drapeau baissé) | Les déficits non professionnels ne se saisissent pas aujourd’hui.
+NOT-141 | couverte | src/lib/cases2035.ts (`revenuBrutSocial` : CE − CN + BK + BV + CS, AW, CU, CI, DG, DH, CO, CJ + DE − DB) |
+NOT-142 | couverte | même calcul : DF n’y entre pas |
+NOT-143 | hors périmètre | sociétés |
+NOT-144 | couverte | src/lib/declaration2035E.ts (`SEUIL_ANNEXE_2035E`, 152 500 €) |
+NOT-145 | couverte | src/lib/declaration2035E.ts |
+NOT-146 | couverte | src/lib/declaration2035E.ts (EF = AD − BW) |
+NOT-147 | couverte | même calcul (la redevance de collaboration traitée en rétrocession) |
+NOT-148 | couverte | src/lib/declaration2035E.ts ; src/lib/saisies2035E.ts (EM, EN, EK, ER, EU, EV ; nul « à saisir ») |
+NOT-149 | couverte | EK saisi (src/lib/saisies2035E.ts), « à saisir » tant qu’il manque |
+NOT-150 | à la main | src/lib/saisies2035E.ts | La quote-part personnelle retranchée de EL, EM et EO ne se calcule pas ; seule la saisie la porte.
+NOT-151 | couverte | src/lib/declaration2035E.ts (montants hors taxe) |
+NOT-152 | couverte | src/lib/declaration2035E.ts (EX ; JY) |
+NOT-153 | à la main | aucune preuve | La valeur ajoutée des activités exonérées et le plafonnement ne se calculent pas (48-Q9).
+NOT-154 | couverte | src/lib/declaration2035E.ts (cadre du mono-établissement : AH, AJ, BK ; 48S-Q3) |
+NOT-155 | à la main | aucune preuve | La dispense de la 1330-CVAE ne se dit pas.
+NOT-156 | hors périmètre | sociétés (2035-F) |
+NOT-157 | hors périmètre | sociétés (2035-G) |
+NOT-158 | hors périmètre | sociétés |
+NOT-159 | hors périmètre | option pour les créances acquises : la comptabilité d’engagement d’un BNC n’est que l’étape 1 (CLAUDE.md, ligne 31) |
+NOT-160 | hors périmètre | même option |
+NOT-161 | hors périmètre | même option |
+NOT-162 | hors périmètre | même option |
+NOT-163 | hors périmètre | même option |
+MIC-001 | dite | src/lib/regimeSpecialBnc.ts (77 700 € puis 83 600 €, un avis de la Vue d’ensemble) |
+MIC-002 | hors périmètre | actualisation triennale : un seuil par millésime dans src/lib/regimeSpecialBnc.ts |
+MIC-003 | dite | src/lib/regimeSpecialBnc.ts (l’année civile) |
+MIC-004 | dite | src/lib/regimeSpecialBnc.ts (N-1 et N-2) |
+MIC-005 | dite | même module |
+MIC-006 | dite | même module (le seuil de chaque année de référence) |
+MIC-007 | dite | même module |
+MIC-008 | dite | même module (hors TVA) |
+MIC-009 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-010 | dite | src/lib/regimeSpecialBnc.ts, sur le chiffre d’affaires de l’estimation |
+MIC-011 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-012 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-013 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-014 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-015 | à vérifier | src/lib/estimation.ts (`chiffreDAffairesDeLaPeriode`), base du seuil | Non suivi à la lecture : que les débours et les rétrocessions soient retranchés du chiffre comparé au seuil.
+MIC-016 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-017 | dite | src/lib/regimeSpecialBnc.ts (prorata sur 365 jours l’année du début) |
+MIC-018 | dite | même module |
+MIC-019 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-020 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-021 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-022 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-023 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-024 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-025 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-026 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-027 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-028 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-029 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-030 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-031 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-032 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-033 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-034 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-035 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-036 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-037 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-038 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-039 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-040 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-041 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-042 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-043 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-044 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-045 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-046 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-047 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-048 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-049 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-050 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-051 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-052 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-053 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-054 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-055 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+MIC-056 | hors périmètre | le micro-BNC n’est pas tenu : l’application tient la déclaration contrôlée ; src/lib/regimeSpecialBnc.ts n’en dit que le seuil |
+PVB-001 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-002 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-003 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-004 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-005 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-006 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-007 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-008 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-009 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-010 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-011 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-012 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-013 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-014 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-015 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-016 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-017 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-018 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-019 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-020 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-021 | à la main | src/lib/sortieDImmobilisation.ts, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé | Aucune cession ne s’inscrit aujourd’hui ; la règle est dans le module préparé.
+PVB-022 | à la main | src/lib/sortieDImmobilisation.ts, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé | Aucune cession ne s’inscrit aujourd’hui ; la règle est dans le module préparé.
+PVB-023 | à la main | src/lib/sortieDImmobilisation.ts, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé | Aucune cession ne s’inscrit aujourd’hui ; la règle est dans le module préparé.
+PVB-024 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-025 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-026 | à la main | src/lib/sortieDImmobilisation.ts, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé | Aucune cession ne s’inscrit aujourd’hui ; la règle est dans le module préparé.
+PVB-027 | à la main | src/lib/sortieDImmobilisation.ts, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé | Aucune cession ne s’inscrit aujourd’hui ; la règle est dans le module préparé.
+PVB-028 | à la main | src/lib/sortieDImmobilisation.ts, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé | Aucune cession ne s’inscrit aujourd’hui ; la règle est dans le module préparé.
+PVB-029 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-030 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-031 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-032 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-033 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-034 | à la main | src/lib/sortieDImmobilisation.ts, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé | Aucune cession ne s’inscrit aujourd’hui ; la règle est dans le module préparé.
+PVB-035 | à la main | src/lib/sortieDImmobilisation.ts, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé | Aucune cession ne s’inscrit aujourd’hui ; la règle est dans le module préparé.
+PVB-036 | à la main | src/lib/sortieDImmobilisation.ts, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé | Aucune cession ne s’inscrit aujourd’hui ; la règle est dans le module préparé.
+PVB-037 | à la main | src/lib/sortieDImmobilisation.ts, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé | Aucune cession ne s’inscrit aujourd’hui ; la règle est dans le module préparé.
+PVB-038 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-039 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-040 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-041 | à la main | src/lib/sortieDImmobilisation.ts, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé | Aucune cession ne s’inscrit aujourd’hui ; la règle est dans le module préparé.
+PVB-042 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-043 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-044 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-045 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-046 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-047 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-048 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-049 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-050 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-051 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-052 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-053 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-054 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-055 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-056 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-057 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-058 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-059 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-060 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-061 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-062 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-063 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-064 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-065 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-066 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-067 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+PVB-068 | à la main | aucune preuve | Ni la règle ni son calcul (exonérations, étalement, report, jugement de l’affectation) ne sont dans le code.
+PVB-069 | hors périmètre | agents, offices, crédit-bail, licences, parts et sociétés : rien chez un praticien de santé en nom propre |
+GRP-001 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-002 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-003 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-004 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-005 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-006 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-007 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-008 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-009 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-010 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-011 | à la main | aucune preuve | Les parts d’une société civile de moyens ne s’inscrivent pas comme telles.
+GRP-012 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-013 | à la main | cases CD et CM dites « saisie du cabinet » (src/lib/cases2035.ts) | La quote-part des dépenses d’une société civile de moyens ne se saisit pas.
+GRP-014 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-015 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-016 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-017 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-018 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-019 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-020 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-021 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-022 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-023 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-024 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-025 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-026 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-027 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-028 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-029 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-030 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-031 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-032 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-033 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-034 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-035 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-036 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-037 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-038 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-039 | couverte | cases BG et BW (src/lib/cases2035.ts) |
+GRP-040 | couverte | case BW, et EF = AD − BW (src/lib/declaration2035E.ts) |
+GRP-041 | à la main | aucune preuve | jugement du cabinet sur plusieurs contrats de collaboration.
+GRP-042 | couverte | recettes du collaborateur en AA, la redevance en BG (src/lib/cases2035.ts) |
+GRP-043 | dite | src/lib/statutTva.ts (la mention et le motif d’après le statut du dossier) | La TVA d’une redevance de collaboration ne se distingue pas du statut du dossier.
+GRP-044 | couverte | case AC (src/lib/cases2035.ts) |
+GRP-045 | couverte | case AC |
+GRP-046 | à la main | aucune preuve | jugement du cabinet.
+GRP-047 | couverte | case AC portée à part |
+GRP-048 | couverte | recettes du remplaçant en AA |
+GRP-049 | dite | src/lib/etatDas2.ts | Le dépôt reste hors de l’application.
+GRP-050 | dite | src/lib/etatDas2.ts (seuil de 2 400 € par millésime) |
+GRP-051 | dite | même module |
+GRP-052 | dite | même module (le point `das2-a-deposer`) |
+GRP-053 | à la main | aucune preuve | Le délai de la DAS2 en cas de cessation ne se dit pas.
+GRP-054 | à la main | aucune preuve | L’amende pour défaut de DAS2 ne se dit pas.
+GRP-055 | à la main | aucune preuve | Idem.
+GRP-056 | à la main | aucune preuve | Idem.
+GRP-057 | à la main | case BG | jugement du cabinet sur la redevance versée à une clinique.
+GRP-058 | hors périmètre | sociétés civiles de moyens ou professionnelles, groupements, sociétés d’exercice libéral : la 2035 d’un exercice individuel seulement |
+GRP-059 | à la main | aucune preuve | jugement du cabinet sur une convention d’exercice conjoint.
+GRP-060 | dite | src/lib/deductionsDuMedecinConventionne.ts (le cabinet de groupe), derrière `DEDUCTIONS_DU_MEDECIN_PREVUES` baissé | Rien ne se calcule aujourd’hui.
+SAN-001 | à la main | aucune preuve | jugement du cabinet.
+SAN-002 | dite | Clôture dit ne pas connaître les déductions des médecins de secteur I ; src/lib/deductionsDuMedecinConventionne.ts derrière son drapeau baissé |
+SAN-003 | dite | même avis ; le secteur saisi dans Cotisations |
+SAN-004 | hors périmètre | médecin du secteur I au micro-BNC |
+SAN-005 | couverte | les recettes se comptent à l’encaissement, au crédit du relevé (src/lib/paiementsAssuranceMaladie.ts, l’association au relevé, NOE5) |
+SAN-006 | hors périmètre | document journalier du micro-BNC |
+SAN-007 | à la main | aucune preuve | Les honoraires hors convention ne se distinguent pas des autres recettes.
+SAN-008 | à la main | le relevé des caisses (SNIR) se dépose et se reconnaît (src/lib/classificationDuDocument.ts) | Les recettes ne se comptabilisent pas par le relevé des caisses ; le SNIR n’est jamais comparé (NOE-E1).
+SAN-009 | hors périmètre | micro-BNC |
+SAN-010 | dite | src/lib/deductionsDuMedecinConventionne.ts (DF, 2 %), derrière son drapeau baissé | Les 2 % ne se calculent pas aujourd’hui.
+SAN-011 | à la main | aucune preuve | jugement du cabinet sur les petits déplacements.
+SAN-012 | dite | même module préparé (recettes brutes) |
+SAN-013 | dite | même module préparé |
+SAN-014 | à la main | aucune preuve | Rien ne signale des frais de représentation classés en charges l’année des 2 %.
+SAN-015 | hors périmètre | sociétés de personnes |
+SAN-016 | dite | même module préparé (le groupe III, BOI-BAREME-000025) |
+SAN-017 | dite | même module préparé (le barème du groupe III) |
+SAN-018 | dite | même module préparé |
+SAN-019 | dite | même module préparé (DF, DG et DH comme modalités de déduction) |
+SAN-020 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-021 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-022 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-023 | à la main | le SNIR se dépose (src/lib/classificationDuDocument.ts) ; jamais comparé (src/lib/controlesAssuranceMaladie.ts, NOE-E1) | Aucun rapprochement entre le SNIR et les recettes comptées.
+SAN-024 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-025 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-026 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-027 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-028 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-029 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-030 | couverte | case BA (src/lib/cases2035.ts), aucun stock en trésorerie |
+SAN-031 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-032 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-033 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-034 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-035 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-036 | couverte | recettes en AA, au crédit du relevé |
+SAN-037 | à vérifier | src/lib/etatDesPaiementsAssuranceMaladie.ts range une aide en `forfait`, sans appelant | Non suivi : que l’aide forfaitaire se compte en recette quand elle est associée au crédit.
+SAN-038 | à la main | aucune preuve | jugement du cabinet.
+SAN-039 | à vérifier | même module | Idem pour la rémunération sur objectifs de santé publique.
+SAN-040 | à la main | aucune preuve | Les aides à l’installation et leur régime ne se distinguent pas.
+SAN-041 | hors périmètre | qualification de l’activité ou du revenu, pas sa tenue |
+SAN-042 | couverte | recettes en AA |
+SAN-043 | couverte | recettes en AA |
+SAN-044 | à la main | DB déduit les indemnités journalières (src/lib/cases2035.ts) | L’indemnité journalière d’une affection de longue durée ne se distingue pas.
+SAN-045 | à la main | aucune preuve | Idem pour les indemnités et rentes d’accident du travail.
+SAN-046 | couverte | cotisations obligatoires en BT (src/lib/cases2035.ts) |
+SAN-047 | hors périmètre | la part prise en charge par l’assurance maladie n’est pas payée par le praticien : rien à compter |
+SAN-048 | dite | case CI prévue (src/lib/saisies2035.ts, drapeau baissé) |
+SAN-049 | dite | même case |
+SAN-050 | à la main | aucune preuve | Les exonérations des zones (revitalisation rurale, FRR, ZFU-TE) ne se calculent pas ; CI, la seule case d’exonération prévue, est derrière `SAISIES_2035_EXPORTEES` baissé.
+SAN-051 | à la main | aucune preuve | Les exonérations des zones (revitalisation rurale, FRR, ZFU-TE) ne se calculent pas ; CI, la seule case d’exonération prévue, est derrière `SAISIES_2035_EXPORTEES` baissé.
+SAN-052 | à la main | aucune preuve | Les exonérations des zones (revitalisation rurale, FRR, ZFU-TE) ne se calculent pas ; CI, la seule case d’exonération prévue, est derrière `SAISIES_2035_EXPORTEES` baissé.
+SAN-053 | à la main | aucune preuve | Les exonérations des zones (revitalisation rurale, FRR, ZFU-TE) ne se calculent pas ; CI, la seule case d’exonération prévue, est derrière `SAISIES_2035_EXPORTEES` baissé.
+SAN-054 | à la main | aucune preuve | Les exonérations des zones (revitalisation rurale, FRR, ZFU-TE) ne se calculent pas ; CI, la seule case d’exonération prévue, est derrière `SAISIES_2035_EXPORTEES` baissé.
+SAN-055 | à la main | aucune preuve | Les exonérations des zones (revitalisation rurale, FRR, ZFU-TE) ne se calculent pas ; CI, la seule case d’exonération prévue, est derrière `SAISIES_2035_EXPORTEES` baissé.
+SAN-056 | à la main | aucune preuve | Les exonérations des zones (revitalisation rurale, FRR, ZFU-TE) ne se calculent pas ; CI, la seule case d’exonération prévue, est derrière `SAISIES_2035_EXPORTEES` baissé.
+SAN-057 | à la main | aucune preuve | Les exonérations des zones (revitalisation rurale, FRR, ZFU-TE) ne se calculent pas ; CI, la seule case d’exonération prévue, est derrière `SAISIES_2035_EXPORTEES` baissé.
+SAN-058 | à la main | aucune preuve | Les exonérations des zones (revitalisation rurale, FRR, ZFU-TE) ne se calculent pas ; CI, la seule case d’exonération prévue, est derrière `SAISIES_2035_EXPORTEES` baissé.
+SAN-059 | couverte | src/lib/statutTva.ts (exonération des soins) |
+SAN-060 | à la main | aucune preuve | jugement du cabinet.
+FRA-001 | à la main | src/lib/partNonDeductible.ts (repas), derrière `PART_NON_DEDUCTIBLE_PREVUE` baissé | Aucune part de repas écartée aujourd’hui ; la pièce entre entière.
+FRA-002 | à la main | même module préparé | Idem.
+FRA-003 | à la main | même module préparé | Idem.
+FRA-004 | à la main | même module préparé (la valeur du repas pris au domicile) | Idem.
+FRA-005 | à la main | même module préparé (la limite par millésime) | Idem.
+FRA-006 | à la main | même module préparé | Idem.
+FRA-007 | à la main | même module préparé (les valeurs de 2025) | Idem.
+FRA-008 | à la main | même module préparé (un millésime par année) | Idem.
+FRA-009 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-010 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-011 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-012 | à la main | src/lib/vehiculesAuReelDeLa2035.ts (part professionnelle), derrière `VEHICULES_AU_REEL_PREVUS` baissé | Aucune part d’usage professionnel retenue aujourd’hui.
+FRA-013 | à la main | src/lib/plafondDuVehicule.ts (part de loyer), même drapeau | Aucune part de loyer réintégrée aujourd’hui.
+FRA-014 | à la main | même module préparé | Aucun plafond appliqué aujourd’hui.
+FRA-015 | à la main | même module préparé | Idem.
+FRA-016 | couverte | src/lib/baremeKilometrique.ts, src/lib/cadre7.ts |
+FRA-017 | couverte | même module (un barème pour l’année entière, par véhicule) |
+FRA-018 | à la main | src/lib/baremeKilometrique.ts | Rien ne dit que l’option se prend au 1er janvier.
+FRA-019 | couverte | src/lib/cadre7.ts ; src/lib/controles.ts (`doublonFraisVehicules`, `carburantSousLeBareme`, le carburant et les frais de véhicule sous barème signalés) |
+FRA-020 | couverte | src/lib/cadre7.ts (péage et stationnement en ligne 24, CADRE7-Q1) |
+FRA-021 | à vérifier | src/lib/baremeKilometrique.ts (barèmes électriques) | Non suivi : la location de la batterie d’un véhicule électrique sous barème.
+FRA-022 | couverte | src/lib/baremeKilometrique.ts (majoration des véhicules électriques) |
+FRA-023 | couverte | src/lib/baremeKilometrique.ts (par puissance fiscale et tranche) |
+FRA-024 | couverte | src/lib/baremeKilometrique.ts (4 CV : 0,606 ; 0,340 + 1 330 ; 0,407) |
+FRA-025 | couverte | src/lib/baremeKilometrique.ts (motos et cyclomoteurs) |
+FRA-026 | couverte | src/lib/controles.ts (`doublonFraisVehicules`) |
+FRA-027 | couverte | src/lib/cadre7.ts (le véhicule loué sous barème) |
+FRA-028 | couverte | src/lib/cadre7.ts (kilométrage saisi) |
+FRA-029 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-030 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-031 | à la main | src/lib/partNonDeductible.ts (dépense mixte), derrière son drapeau baissé ; part personnelle d’un mouvement ventilé (src/lib/ventilationBanque.ts) | Aucun pourcentage retenu aujourd’hui sur une pièce.
+FRA-032 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-033 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-034 | couverte | src/lib/blanchissageADomicile.ts (comparaison n° 1, BNC-067) |
+FRA-035 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-036 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-037 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-038 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-039 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-040 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-041 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-042 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-043 | couverte | poste des cotisations professionnelles (src/lib/cases2035.ts, lignes 26 à 30) |
+FRA-044 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-045 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-046 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-047 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-048 | dite | point `assurances-vie-en-charge` (src/lib/assurancesVieEnCharge.ts) | Le jugement du risque couvert reste au cabinet.
+FRA-049 | couverte | case BT (src/lib/cases2035.ts) |
+FRA-050 | dite | src/lib/plafondDesFacultatives.ts |
+FRA-051 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-052 | dite | src/lib/plafondDesFacultatives.ts (BZ, plafond de l’art. 154 bis, II) |
+FRA-053 | dite | même module (BU) |
+FRA-054 | dite | même module |
+FRA-055 | couverte | src/lib/plafondDesFacultatives.ts, le PASS de src/lib/voletSocialPamc.ts |
+FRA-056 | dite | case CG prévue (src/lib/saisies2035.ts, drapeau baissé) |
+FRA-057 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-058 | dite | point `petit-outillage-au-dela-du-seuil` ; point `bien-inscrit-sous-le-seuil` (src/lib/pointsDeLaChecklist.ts) |
+FRA-059 | dite | même point |
+FRA-060 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-061 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-062 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-063 | couverte | case BN (src/lib/cases2035.ts) ; échéance d’emprunt (intérêts à part du capital, 164) |
+FRA-064 | couverte | le capital de l’emprunt au 164, hors des charges |
+FRA-065 | couverte | case BN |
+FRA-066 | à la main | aucune preuve | jugement du cabinet : classer la dépense reste son geste, et rien ne la signale.
+FRA-067 | couverte | le virement personnel au compte de l’exploitant, hors des charges (CLAUDE.md, « UN VIREMENT PERSONNEL S’ÉCRIT ») |
+FRA-068 | dite | src/lib/etatDas2.ts |
+CES-001 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-002 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-003 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-004 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-005 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-006 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-007 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-008 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-009 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-010 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-011 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-012 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-013 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-014 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-015 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-016 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-017 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-018 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-019 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-020 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-021 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-022 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-023 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-024 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-025 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-026 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-027 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-028 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-029 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-030 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-031 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-032 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-033 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-034 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-035 | à la main | aucune preuve | Aucune cessation : ni la 2035 de cessation, ni l’imposition immédiate, ni ses délais au calendrier.
+CES-036 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-037 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-038 | à vérifier | l’exercice est l’année civile (src/lib/declaration2035SD.ts) | Comme NOT-014 : la période d’une première année commencée en cours d’année n’a pas été suivie jusqu’au PDF.
+CES-039 | dite | case CG prévue (src/lib/saisies2035.ts, drapeau baissé) | Les dépenses d’avant le début ne se rattachent pas.
+CES-040 | hors périmètre | sociétés, changement de régime fiscal ou de mode d’exercice, option pour les créances acquises, formalités du guichet unique |
+CES-041 | à la main | aucune preuve | La déclaration de TVA de cessation ne se dit pas.
+CES-042 | à la main | aucune preuve | Les cotisations restant dues à la cessation ne se déduisent pas.
+#
+# À PRODUIRE D'ABORD — les règles « à la main » ou « dites » de fréquence courante ou occasionnelle pour un praticien de santé en trésorerie, classées par ce qu’elles coûteraient à un cabinet qui montre l’application en janvier (rang | règles | fréquence de la première | pourquoi) ; une liste, aucun code proposé.
+01 | FRA-001 à FRA-008, NOT-112 | courant | Les repas : la part du repas pris au domicile et la limite du repas normal sont dans src/lib/partNonDeductible.ts, derrière un drapeau baissé ; la note de restaurant entre entière tant que la migration n’est pas en production (comparaison n° 1, rang 01).
+02 | NOT-125, NOT-126, SAN-010 à SAN-019, GRP-060 | courant | Le médecin de secteur I : les 2 %, les 3 % et le groupe III sont calculés dans src/lib/deductionsDuMedecinConventionne.ts, derrière un drapeau baissé ; Clôture dit seulement ne pas les connaître.
+03 | NOT-084 | courant | L’acompte du prélèvement à la source prélevé sur le compte professionnel et classé en « Autres impôts » se déduisait sans rien dire — FAIT le 04/12/2026 : attention `impots-personnels-en-charge` (src/lib/impotsPersonnelsEnCharge.ts, BOI-BNC-BASE-40-60-20, § 10), le reclassement en virement personnel restant au cabinet (IMPPERS-Q1).
+04 | FRA-012 à FRA-015, NOT-113 à NOT-115, NOT-040, NOT-041 | courant | Le véhicule au réel : la part professionnelle, la part de loyer et le plafond selon le CO2 sont préparés (src/lib/plafondDuVehicule.ts, src/lib/vehiculesAuReelDeLa2035.ts), derrière un drapeau baissé ; la dotation entière entre en CH.
+05 | FRA-031, NOT-111 | courant | La dépense mixte (local au domicile, téléphone) : aucun pourcentage retenu sur une pièce ; préparé avec les repas, et CC ne se saisit pas aujourd’hui.
+06 | NOT-043 à NOT-047, NOT-110, NOT-123, PVB-021 à PVB-037 | occasionnel | La cession d’un bien : préparée (src/lib/sortieDImmobilisation.ts), derrière un drapeau baissé ; un bien vendu continue de s’amortir et le tableau II reste vide.
+07 | NOT-061 | courant | Le code des praticiens médicaux conventionnés (C1, C2, C3, C0) au cadre 1 de la 2035-A : la profession et le secteur sont saisis, le code ne se pose pas — sans migration, sous réserve de relire la notice sur la correspondance des codes.
+08 | SAN-023, SAN-008 | courant | Le SNIR : déposé et reconnu, jamais comparé aux recettes comptées (NOE-E1, décision du cabinet).
+09 | NOT-075, SAN-044 | occasionnel | L’indemnité journalière d’une affection de longue durée, exonérée : rien ne la distingue des autres, et DB la déduit comme elles.
+10 | NOT-060, NOT-014 | occasionnel | L’année du début ou de la cessation : ni le nombre de mois (AJ), ni la période suivie jusqu’au PDF (à vérifier).
+11 | NOT-098, NOT-099 | courant | Le trajet domicile-cabinet au-delà de quarante kilomètres, et les remboursements de frais reçus : rien ne les retient.
+12 | NOT-023, NOT-024, NOT-026, NOT-027 | courant | La 2035-SD : le logiciel, l’expert-comptable et le personnel restent « à saisir » alors que l’application les connaît en partie.
+13 | NOT-120, CES-039, FRA-056 | occasionnel | Les frais d’établissement d’un début d’activité : CG prévue derrière son drapeau, l’étalement non calculé.
+14 | CES-001, CES-002, CES-010 à CES-015, CES-027 à CES-033, CES-041, CES-042 | occasionnel | La cessation : ni la 2035 de cessation, ni ses délais au calendrier, ni les cotisations restant dues (comparaison n° 1, rang 13).
+15 | NOT-117, GRP-011, GRP-013 | occasionnel | La société civile de moyens : CD et CM ne se saisissent pas (comparaison n° 1, rang 09).
+16 | NOT-103, NOT-104 | occasionnel | Le contrat de groupe de frais de santé et le plan d’épargne retraite collectif : rien ne les distingue des cotisations déductibles.
+17 | NOT-006, NOT-007, NOT-008 | occasionnel | La déclaration en une seule fois, la 2069-RCI et les comptes à l’étranger : rien ne les rappelle.
+18 | NOT-132, NOT-133, NOT-153 | rare | Le redevable de la TVA : cadre 5, AU et la valeur ajoutée des activités exonérées ; un praticien de santé est le plus souvent exonéré.
+#
+# QUESTIONS OUVERTES — au format des fiches de la page « Arbitrages du cabinet » (identifiant | contexte | options | recommandation).
+IMPPERS-Q1 | NOT-084, fait le 04/12/2026 : l’attention nomme un mouvement ou une pièce classé sous une catégorie de charge dont le libellé du relevé, le tiers ou le fichier porte « impôt sur le revenu », « prélèvement à la source » ou « taxe d’habitation » ; « DGFIP » seul ne compte pas (la CFE, la TVA et la taxe foncière partent du même créancier et se déduisent), et ce qui nomme les salaires, ou est classé sous les postes des salaires, est écarté (le prélèvement à la source de l’employeur suit les salaires). | (A) garder ces marques ; (B) y ajouter « PAS » seul et tout « DGFIP » hors CFE, TVA et foncière, au prix de fausses alertes ; (C) retirer l’attention. | (A) : une attention, jamais un préalable, qui ne dit que ce qu’un mot établit ; une banque qui libelle autrement se verra au premier relevé réel.
+CMP8-Q1 | Quatre modules préparés derrière un drapeau baissé portent les rangs 01, 02, 04, 05 et 06 (les repas et la dépense mixte, les déductions du médecin, le véhicule au réel, la cession d’un bien) ; chacun attend sa migration et la levée de son drapeau. | (A) les lever dans l’ordre des rangs : déductions du médecin et repas d’abord, la 2035 2026 du premier dossier étant celle d’un praticien ; (B) les lever ensemble, en une séance de collage ; (C) attendre le premier dossier réel. | (A) : un lever par séance garde chaque retour simple, et l’ordre suit ce que la 2035 de mai 2027 demandera.
+CMP8-Q2 | MIC-001 à MIC-056 : l’application tient la déclaration contrôlée et ne dit du micro-BNC que son seuil (src/lib/regimeSpecialBnc.ts). | (A) le micro-BNC reste hors périmètre, le seuil seul dit ; (B) tenir aussi le livre-journal d’un micro-BNC. | (A) : le cabinet tient la déclaration contrôlée ; un praticien au micro n’est pas l’offre.
+CMP8-Q3 | SAN-037 et SAN-039 : l’aide forfaitaire de l’assurance maladie et la rémunération sur objectifs de santé publique sont des recettes ; src/lib/etatDesPaiementsAssuranceMaladie.ts range une aide en `forfait` mais n’a pas d’appelant, et leur compte en AA n’a pas été suivi. | (A) les vérifier sur le premier import réel de l’état des paiements ; (B) les vérifier dès maintenant sur un dossier fictif. | (A) : la forme réelle de l’état décide de ce qui est rangé, et rien ne s’importe encore.

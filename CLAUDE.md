@@ -1499,7 +1499,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   remboursement), proposé d'après la case « Achats » pour une note saisie pour soi, et signale une pièce rangée autrement, sans
   rien écrire (`lib/notesDeFraisEnComptabilite.ts`, lot L3 ; L3-Q1 à Q3 tranchées (A) le 27/11/2026 : une pièce rangée autrement est
   aussi une attention de la Vue d'ensemble et des préalables, `justificatifs-de-notes-a-ranger`, par le même calcul, la correction
-  dans la fiche de la pièce) → « L3 : LA NOTE DU DIRIGEANT AU COMPTE DE L'EXPLOITANT », « RA253-Q3, ELQ8Q1-Q2 ET L3-Q3 ». **Une charge que la 2035 ne déduit pas, reconnue à ses mots, se dit en attention** (amendes, BNC-048 ; assurance-vie, BNC-066, `lib/assurancesVieEnCharge.ts`, ASSVIE-Q1) → « BNC-066 ».
+  dans la fiche de la pièce) → « L3 : LA NOTE DU DIRIGEANT AU COMPTE DE L'EXPLOITANT », « RA253-Q3, ELQ8Q1-Q2 ET L3-Q3 ». **Une charge que la 2035 ne déduit pas, reconnue à ses mots, se dit en attention** (amendes, BNC-048 ; assurance-vie, BNC-066, `lib/assurancesVieEnCharge.ts`, ASSVIE-Q1 ; impôt personnel, NOT-084, `lib/impotsPersonnelsEnCharge.ts`, jamais « DGFIP » seul ni les salaires, IMPPERS-Q1) → « BNC-066 », « NOT-084 » (comparaison n° 8).
   **Un compte de charge ou de produit alimente une
   seule ligne de la 2035 par exercice** : sinon une attention (`comptes-sur-plusieurs-postes`, `lib/unCompteUnPoste.ts`, écritures libres comprises, lues en entier, REL2035-Q3 (A)) → « L1 :
   LA NOTE DE FRAIS REMBOURSÉE EN VIREMENT PERSONNEL, ET UN COMPTE POUR UN SEUL POSTE ».

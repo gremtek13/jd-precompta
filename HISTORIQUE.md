@@ -59366,3 +59366,19 @@ transmission, `envoi`, `echec`, `rejete`, une autre facture, un autre dossier : 
 « Ventes » : égale une fois la phrase ôtée. Sept mutations mordent (sans dossier, `envoi` compté, erreur ignorée, une espace hors de la
 phrase, toujours reçue, mauvaise facture, l'avoir au féminin). Comparaison : couverte 106 → 107, à vérifier 22 → 21. **À redéployer
 par la session : `send-email`** (`verify_jwt` inchangé).
+
+### 04/12/2026 — COMPARAISON N° 8 ET NOT-084 : LE COMPLÉMENT BNC COMPARÉ, L'IMPÔT PERSONNEL CLASSÉ EN CHARGE (SANS MIGRATION)
+
+(Agent architecte ; aucun outil de la base.) Le complément du référentiel (`regles-comptables-france-6-bnc-complement.txt`, 518 règles :
+163 NOT, 56 MIC, 69 PVB, 60 GRP, 60 SAN, 68 FRA, 42 CES) n'avait jamais été comparé : `docs/referentiel/comparaison-8-bnc-complement.txt`,
+au format de la comparaison n° 1, un module préparé derrière un drapeau baissé laissant sa règle « à la main » (ou « dite » quand Clôture
+la dit), une règle déjà comparée sous un BNC-… gardant son état. Décompte : couverte 87 ; dite 53 ; à la main 196 ; hors périmètre 175 ;
+à vérifier 7. Les rangs 01, 02, 04 à 06 de « À produire d'abord » attendent la levée de modules préparés (repas, médecin, véhicule, sortie
+d'un bien) : CMP8-Q1. **Rang 03, NOT-084**, le premier qui se ferme sans migration : BOI-BNC-BASE-40-60-20 (version du 01/04/2015, § 1 et
+§ 10, relus par un résumé de la page) — l'impôt sur le revenu et la taxe d'habitation ne se déduisent pas ; l'acompte du prélèvement à la
+source, prélevé sur le compte professionnel et classé en « Autres impôts », se déduisait sans rien dire. Une attention
+`impots-personnels-en-charge` (`lib/impotsPersonnelsEnCharge.ts`, la règle des amendes, `chargesMarquees`) : les marques « impôt sur le
+revenu », « prélèvement à la source », « taxe d'habitation » (tiret lu comme un blanc, pour un nom de fichier), jamais « DGFIP » seul (la
+CFE, la TVA et la foncière se déduisent), ni ce qui nomme les salaires ou est classé sous leurs postes (le prélèvement de l'employeur suit
+les salaires) ; muette en engagement, dans un exercice validé, sur des ventilations lues en partie. Cycle dépenses ; l'empreinte `checklist`
+relevée (37a3164b… sans ce point). Questions : IMPPERS-Q1, CMP8-Q1 à Q3.

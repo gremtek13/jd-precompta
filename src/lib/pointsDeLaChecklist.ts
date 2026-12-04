@@ -95,6 +95,7 @@ import {
 } from './etatDas2'
 import { amendesEnCharge, cibleDesAmendes, detailDesAmendesEnCharge, LIBELLE_AMENDES_EN_CHARGE } from './amendesEnCharge'
 import { assurancesVieEnCharge, cibleDesAssurancesVie, detailDesAssurancesVieEnCharge, LIBELLE_ASSURANCES_VIE_EN_CHARGE } from './assurancesVieEnCharge'
+import { cibleDesImpotsPersonnels, detailDesImpotsPersonnelsEnCharge, impotsPersonnelsEnCharge, LIBELLE_IMPOTS_PERSONNELS_EN_CHARGE } from './impotsPersonnelsEnCharge'
 import { detailDuPetitOutillageAuDelaDuSeuil, LIBELLE_PETIT_OUTILLAGE_AU_DELA_DU_SEUIL, petitOutillageAuDelaDuSeuil } from './petitOutillageAuDelaDuSeuil'
 import { detailDeLaMiseEnServiceAvantLAcquisition, LIBELLE_MISE_EN_SERVICE_AVANT_L_ACQUISITION, miseEnServiceAvantLAcquisition } from './miseEnServiceAvantLAcquisition'
 import { biensInscritsSousLeSeuil, detailDesBiensInscritsSousLeSeuil, LIBELLE_BIEN_INSCRIT_SOUS_LE_SEUIL } from './bienInscritSousLeSeuil'
@@ -1460,6 +1461,21 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'caisse-d-un-dossier-redevable', label: LIBELLE_CAISSE_D_UN_REDEVABLE, action: 'Voir la caisse',
         nb: jours.length, cible: 'caisse' as const, severite: 'attention' as const,
         detail: detailDeLaCaisseDUnRedevable(jours),
+      }]
+    })(),
+    // ── LES IMPÔTS PERSONNELS CLASSÉS EN CHARGE (NOT-084, comparaison n° 8 ; lib/impotsPersonnelsEnCharge.ts) : un mouvement ou une
+    // pièce qui porte la marque de l'impôt sur le revenu (son prélèvement à la source compris) ou de la taxe d'habitation, sous une
+    // catégorie de charge, que la 2035 déduirait (BOI-BNC-BASE-40-60-20, § 10). Une attention, jamais un préalable, par la règle des
+    // amendes : rien en engagement ni dans un exercice validé ; tu sur des ventilations lues en partie.
+    ...(() => {
+      const impots = ventilationsPartielles ? [] : impotsPersonnelsEnCharge({
+        mode: modele.mode, lignes, ventilations, categories, assujettiTva, frontiere,
+        pieces: validesQuiComptent.filter((p) => !pieceIdsImmobilisees.has(p.id)),
+      })
+      return [{
+        id: 'impots-personnels-en-charge', label: LIBELLE_IMPOTS_PERSONNELS_EN_CHARGE, action: 'Voir ces prélèvements',
+        nb: impots.length, cible: cibleDesImpotsPersonnels(impots), severite: 'attention' as const,
+        detail: detailDesImpotsPersonnelsEnCharge(impots), exercice: exerciceDesDates(impots.map((i) => i.date)),
       }]
     })(),
   ]
