@@ -293,5 +293,8 @@ describe('la proposition de rapprocher un débit d’une échéance d’IS', () 
 
 // Calculées sur le code d'avant LIA8 (voir le test qui les lit), puis recalculées le 03/12/2026 sur le seul changement du texte de la
 // précision d'une échéance prévisionnelle (« une estimation de ton organisme de cotisations », relecture des écrans du client).
-const EMPREINTE_DES_ECHEANCIERS_AVANT_LIA8 = '1e0d787c62f9c1f6cf4a72cb969ec4b8fd3a05e0f26197e22ea75985c8973cc3'
+// Relevée le 04/12/2026 après CVAE-Q1 (A) : un dossier en trésorerie n'a plus ses trois échéances de CVAE dans « Mon échéancier »
+// (lib/echeancierClient.ts, `AVIS_CVAE_MASQUEE`) ; l'empreinte d'avant, `1e0d787c…`, les portait. Ce que ce test garde reste
+// entier : les trois états du drapeau de LIA8 rendent la MÊME sortie, et le calendrier fiscal (ci-dessous) n'a pas bougé.
+const EMPREINTE_DES_ECHEANCIERS_AVANT_LIA8 = '4ec8e6bbae5422eb548bdce733ec8b365e67bf7cfd9b5c7c82214f7275260b90'
 const EMPREINTE_DU_CALENDRIER_AVANT_LIA8 = '79af4c241362d962899a22fb0db0af7183f81318f93779e4ef8b0bff6d47175b'
