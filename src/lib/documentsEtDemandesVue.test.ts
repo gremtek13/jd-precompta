@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DOCUMENTS_ET_DEMANDES_PREVUS, MOTS_DE_L_ETAT, REFUS } from './documentsEtDemandes'
 import {
@@ -5,7 +7,7 @@ import {
   depotsCitables, documentDit, fichierDeLaReponseDit, lecteursDesDocuments, mesDemandesOuvertes, mesDocumentsOuverts,
   motifDit, natureDite, ouverturesDuDocument, PRESENTATION_DE_MES_DEMANDES, PRESENTATION_DE_MES_DOCUMENTS,
   SANS_LA_CASE_DOCUMENTS, type DemandeDuCabinet, type DocumentDuCabinet, type ReponseALaDemande,
-  accesProposables, accesProposeDOffice, CHOISIS_L_ACCES, confirmationDeLaRelanceParEmail, derniereRelanceDiteAuClient,
+  accesProposables, accesProposeDOffice, CHOISIS_L_ACCES, confirmationDeLaRelanceParEmail, PLAFOND_DE_LA_RELANCE_PAR_EMAIL, derniereRelanceDiteAuClient,
   issueDeLaRelanceParEmail, relancesDitesAuCabinet, type RelanceDeLaDemande,
 } from './documentsEtDemandesVue'
 import { motsDuCabinet } from './espaceVentes'
@@ -117,6 +119,12 @@ describe('la relance d’une demande par e-mail (B3b)', () => {
     expect(texte).toContain('« Relevé », et son échéance, le 20/11/2026')
     expect(texte).toContain('signé du nom de votre cabinet')
     expect(texte).toContain('Le détail de la demande ne part pas')
+    expect(c.paragraphes).toContain(PLAFOND_DE_LA_RELANCE_PAR_EMAIL)
+    expect(PLAFOND_DE_LA_RELANCE_PAR_EMAIL).toContain('trente e-mails que ce dossier peut envoyer par jour')
+    // Le nombre dit est celui que send-email lit, et la relance d'une demande y entre (B3BR-Q1).
+    const source = readFileSync(resolve(process.cwd(), 'supabase/functions/send-email/index.ts'), 'utf8')
+    expect(source.match(/const PLAFOND_CLIENT_PAR_JOUR = (\d+)\n/)?.[1]).toBe('30')
+    expect(source).toContain('  if (!lus.droits.cabinet || relanceDeDemande) {')
     const sansEcheance = confirmationDeLaRelanceParEmail({ objet: 'Relevé', echeance: null }, null).paragraphes
     expect(sansEcheance[0]).toBe(CHOISIS_L_ACCES)
     expect(sansEcheance.join(' ')).toContain('« Relevé », sans échéance')

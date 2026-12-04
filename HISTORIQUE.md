@@ -58027,3 +58027,15 @@ Restent : la mise en ligne du drapeau, puis le collage de `supabase/preparees/20
 - `CE_QUE_LIT_TOUT_ACCES` nommait cinq tables : dix-huit policies de lecture ne demandent qu'un accès au dossier. La phrase dit maintenant les précisions, les catégories, celle de chaque fournisseur, les sous-dossiers, les montants de la 2035 des années passées, les années clôturées, les informations et les demandes du cabinet ; `LECTURES_DE_TOUT_ACCES` nomme chaque policy par ses mots, `dossiers_select` et `cabinets_select` exceptées (la coque).
 - Le scanner de `droitsAcces.test.ts` part de toutes les policies permissives de lecture de l'export (`policiesDuSchema`, socle compris) : tout accès, une case, ou une forme non reconnue (faute) ; une policy nommée que l'export n'ouvre plus à tout accès est une faute aussi ; plancher de cent lectures ; éprouvé par trois défauts plantés et une entrée retirée ; l'inventaire de la conception 61 (§ 1.1) concorde, table pour table.
 - En passant : les six empreintes de `FacturesTabAcomptes.test.tsx` étaient rouges depuis d5b48259 (la rangée interne `.gestes-ligne`, balisage seul) ; relevées de nouveau. Le banc visuel (`debordements.mjs`, `menuDeLigne.mjs`) reste à rejouer après le changement d'`index.css`.
+
+### 04/12/2026 — B3BR-Q1 (A) : LA RELANCE D'UNE DEMANDE DANS LE PLAFOND COMMUN DES E-MAILS
+
+(Agent architecte ; sans migration, rien déployé.) Décision du cabinet : la relance d'une demande par e-mail (B3b), un geste du
+cabinet seul, entre dans le plafond commun de trente e-mails par dossier et par jour de Paris, celui des factures, des devis et de
+leurs relances. `send-email` compte le journal `emails_envoyes` du dossier pour `!lus.droits.cabinet || relanceDeDemande`, au même
+endroit (après tout le reste, avant Resend ; lu, jamais réservé) ; ses deux refus au cabinet vouvoient (429 « le plafond commun aux
+factures, aux devis et à leurs relances : cette relance n'est pas partie. Elle pourra partir demain. », 503 « Réessayez ») ; ceux du
+client sont inchangés, les autres envois du cabinet restent sans plafond. La confirmation de l'écran le dit avant le clic
+(`PLAFOND_DE_LA_RELANCE_PAR_EMAIL`, son nombre confronté à la fonction), le refus se dit après, mot pour mot, par le chemin d'hier.
+Quatre scénarios HTTP (la trentième part, la trente et unième en 429, la veille à Paris, le compte illisible), trois défauts plantés
+qui mordent. Reste à la session : redéployer `send-email`.

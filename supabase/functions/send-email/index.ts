@@ -27,7 +27,8 @@
 //   la relance au canal « email » s'inscrivent d'un seul tenant, après l'envoi (`journaliser_relance_de_demande`). Signée
 //   du nom du cabinet du dossier, lu en base (B3B-Q3), « Votre cabinet comptable » s'il ne se lit pas. Admis
 //   seulement sous `RELANCES_DE_DEMANDES_EN_BASE` (plus bas), levée depuis que la migration `relance_des_demandes_par_email`
-//   est en production (le 04/12/2026).
+//   est en production (le 04/12/2026). Elle entre dans le plafond commun de trente e-mails par dossier et par jour de Paris,
+//   celui d'un accès client, bien que le cabinet seul l'envoie (B3BR-Q1 (A)) : un clic répété n'inonde pas un client.
 //
 // Chaque envoi est journalisé (table emails_envoyes) : un cabinet doit toujours pouvoir retrouver qui
 // a reçu quoi et quand, jamais un envoi "silencieux" qu'on ne peut plus vérifier après coup.
@@ -37,7 +38,7 @@
 // cabinet seul. Les droits se lisent avec le jeton de
 // l'appelant (bloc droitsDeLAppelant) avant toute autre lecture ; un client ne dépasse pas trente e-mails par dossier
 // et par jour de Paris (`PLAFOND_CLIENT_PAR_JOUR`), comptés dans le journal avant l'envoi — le domaine d'envoi est
-// celui du cabinet.
+// celui du cabinet ; la relance d'une demande, que le cabinet seul envoie, entre dans le même plafond (B3BR-Q1 (A)).
 
 import { Resend } from "npm:resend@6"
 import { createClient } from "npm:@supabase/supabase-js@2"
@@ -142,6 +143,9 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 // du dossier ce jour-là comptent, ceux du cabinet compris — le côté fermé. Le cabinet, lui, n'est pas plafonné. Le
 // plafond se LIT, il ne se réserve pas : deux envois partis ensemble le lisent avant que l'un ou l'autre ne soit
 // journalisé, et peuvent le dépasser d'autant (une réservation tout ou rien demanderait une fonction SQL).
+// LA RELANCE D'UNE DEMANDE (B3BR-Q1 (A), décision du cabinet du 04/12/2026) : un geste du cabinet seul, mais vers l'adresse
+// d'un client, d'un clic qui se répète ; elle entre dans ce plafond commun, comptée avec tout le journal du dossier du jour,
+// et se refuse au cabinet sous les mêmes trente. Les autres envois du cabinet restent sans plafond.
 const PLAFOND_CLIENT_PAR_JOUR = 30
 
 // ── DÉBUT JOUR DE PARIS ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -1108,8 +1112,9 @@ Deno.serve(async (req: Request) => {
 
   // Le plafond d'un accès client, compté juste avant l'envoi : le dernier contrôle, une fois tout le reste jugé. Un
   // compte illisible refuse — l'e-mail parti ne se rattrape pas. Il compte tout le journal du dossier ce jour-là, quel
-  // qu'en soit le type : les devis comme les factures et les relances.
-  if (!lus.droits.cabinet) {
+  // qu'en soit le type : les devis comme les factures et les relances. La relance d'une demande y entre aussi, envoyée par le
+  // cabinet (B3BR-Q1 (A)) : ses refus le vouvoient, et ne lui proposent pas de l'envoyer lui-même.
+  if (!lus.droits.cabinet || relanceDeDemande) {
     const jour = jourDeParis(Date.now())
     const { count: envoyes, error: erreurCompte } = await admin.from("emails_envoyes")
       .select("id", { count: "exact", head: true })
@@ -1118,13 +1123,16 @@ Deno.serve(async (req: Request) => {
       const raison = erreurCompte?.message ?? "aucun compte rendu"
       return json({
         error: `Les e-mails envoyés aujourd'hui pour ce dossier n'ont pas pu être comptés (${raison}) : ` +
-          "l'e-mail n'est pas parti. Réessaie dans un instant.",
+          (relanceDeDemande ? "la relance n'est pas partie. Réessayez dans un instant." : "l'e-mail n'est pas parti. Réessaie dans un instant."),
       }, 503)
     }
     if (envoyes >= PLAFOND_CLIENT_PAR_JOUR) {
       return json({
-        error: `Ce dossier a déjà envoyé ${PLAFOND_CLIENT_PAR_JOUR} e-mails aujourd'hui, le plafond d'un accès ` +
-          "client : celui-ci n'est pas parti. Il pourra partir demain, ou ton cabinet peut l'envoyer.",
+        error: relanceDeDemande
+          ? `Ce dossier a déjà envoyé ${PLAFOND_CLIENT_PAR_JOUR} e-mails aujourd'hui, le plafond commun aux factures, aux devis ` +
+            "et à leurs relances : cette relance n'est pas partie. Elle pourra partir demain."
+          : `Ce dossier a déjà envoyé ${PLAFOND_CLIENT_PAR_JOUR} e-mails aujourd'hui, le plafond d'un accès ` +
+            "client : celui-ci n'est pas parti. Il pourra partir demain, ou ton cabinet peut l'envoyer.",
       }, 429)
     }
   }

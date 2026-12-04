@@ -6695,6 +6695,8 @@ const DETAIL_DE_LA_DEMANDE = 'Detail-libre-de-la-demande-qui-ne-part-pas'
 const ADRESSE_DE_L_ACCES = 'adresse-de-l-acces@exemple.invalid'
 const RELANCE_DEMANDE = { dossierId: D, type: 'relance_demande', demandeId: DEMANDE, accesId: PERSONNES.client.id }
 const ENVOI_RELANCE_DEMANDE_INSCRITE = ['Resend envoyer', 'écriture insert emails_envoyes', 'écriture insert relances_demandes']
+/** Le début du nom des scénarios du plafond commun (B3BR-Q1), que les défauts plantés désignent. */
+export const RELANCE_DEMANDE_AU_PLAFOND = 'relance de demande — le plafond commun du dossier'
 
 function demandeOuverte(m: Monde, valeurs: Record<string, unknown> = {}) {
   m.schemaPrepare = true
@@ -6801,6 +6803,31 @@ export const SCENARIOS_RELANCES_DE_DEMANDES: readonly Scenario[] = [
       verifier: relanceDeDemandeInscriteSignee(SIGNATURE_PAR_DEFAUT),
     },
   })),
+  // LE PLAFOND COMMUN (B3BR-Q1 (A), 04/12/2026) : la relance d'une demande entre dans les trente e-mails du dossier et du jour de
+  // Paris, bien que le cabinet seul l'envoie — la trentième part, la trente et unième se refuse avant Resend, sous des mots qui
+  // vouvoient ; un compte illisible refuse. Les e-mails déjà partis sont ceux d'une facture et d'une relance de pièces.
+  {
+    nom: `${RELANCE_DEMANDE_AU_PLAFOND} : vingt-neuf e-mails déjà partis, la trentième part et s’inscrit`,
+    preparer: (m) => { demandeOuverte(m); dejaEnvoyes(29, '2026-11-10T07:00:00.000Z', '2026-11-10T10:00:00.000Z')(m) },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: RELANCE_DEMANDE }),
+    attendu: { statut: 200, depenses: ENVOI_RELANCE_DEMANDE_INSCRITE, verifier: relanceDeDemandeInscrite },
+  },
+  relanceDeDemandeRefusee(`${RELANCE_DEMANDE_AU_PLAFOND} : trente e-mails déjà partis, 429 avant Resend, rien d’envoyé`, 429,
+    (m) => { demandeOuverte(m); dejaEnvoyes(30, '2026-11-10T07:00:00.000Z', '2026-11-10T10:00:00.000Z')(m) }, RELANCE_DEMANDE,
+    'Ce dossier a déjà envoyé 30 e-mails aujourd\'hui, le plafond commun aux factures, aux devis et à leurs relances : cette ' +
+    'relance n\'est pas partie. Elle pourra partir demain.'),
+  {
+    // 23 h 30 UTC le 10 : 0 h 30 le 11 à Paris. Les trente sont partis à 22 h 30 UTC, 23 h 30 la veille à Paris.
+    nom: `${RELANCE_DEMANDE_AU_PLAFOND} : trente e-mails partis la veille à Paris ne comptent plus, la relance part`,
+    preparer: (m) => { demandeOuverte(m); dejaEnvoyes(30, '2026-11-10T22:30:00.000Z', '2026-11-10T23:30:00.000Z')(m) },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: RELANCE_DEMANDE }),
+    attendu: { statut: 200, depenses: ENVOI_RELANCE_DEMANDE_INSCRITE, verifier: relanceDeDemandeInscrite },
+  },
+  relanceDeDemandeRefusee(`${RELANCE_DEMANDE_AU_PLAFOND} : le compte du jour illisible, 503, rien d’envoyé`, 503, (m) => {
+    demandeOuverte(m)
+    m.pannes.push({ table: 'emails_envoyes', operation: 'select', erreur: { message: 'délai dépassé' } })
+  }, RELANCE_DEMANDE, 'Les e-mails envoyés aujourd\'hui pour ce dossier n\'ont pas pu être comptés (délai dépassé) : la relance ' +
+    'n\'est pas partie. Réessayez dans un instant.'),
   {
     nom: 'relance de demande — l’inscription refusée après l’envoi : 200, relanceInscrite à faux, rien de recopié au journal',
     preparer: (m) => {

@@ -205,6 +205,15 @@ export function accesProposeDOffice(proposables: readonly { user_id: string }[])
   return proposables.length === 1 ? proposables[0].user_id : null
 }
 
+/**
+ * Le plafond commun (B3BR-Q1 (A), 04/12/2026) : la relance d'une demande compte, avec les e-mails des factures, des devis et
+ * de leurs relances, dans les trente e-mails par dossier et par jour de Paris que `send-email` lit avant l'envoi (son
+ * `PLAFOND_CLIENT_PAR_JOUR`) ; au-delà, son refus se dit après le clic, mot pour mot. Dit avant le clic, jamais calculé ici :
+ * l'écran ne lit pas le journal des envois.
+ */
+export const PLAFOND_DE_LA_RELANCE_PAR_EMAIL =
+  'Elle compte, avec les e-mails des factures, des devis et de leurs relances, dans les trente e-mails que ce dossier peut envoyer par jour : au-delà, elle ne part pas et attend le lendemain.'
+
 /** Pourquoi la relance ne part pas encore : aucun accès choisi. */
 export const CHOISIS_L_ACCES = 'Choisissez l’accès à qui l’e-mail part.'
 
@@ -222,6 +231,7 @@ export function confirmationDeLaRelanceParEmail(
       `Il dit l’objet de la demande, « ${demande.objet} »${demande.echeance === null ? ', sans échéance' : `, et son échéance, le ${formatDate(demande.echeance)}`}, et invite à y répondre depuis « Mes demandes ». Le détail de la demande ne part pas, ni aucun message libre.`,
       'Il est signé du nom de votre cabinet, tel que la base le porte.',
       'Un e-mail parti ne se rattrape pas. La relance s’inscrit ensuite, datée, dans l’espace du client.',
+      PLAFOND_DE_LA_RELANCE_PAR_EMAIL,
     ],
     bouton: 'Envoyer la relance',
   }
