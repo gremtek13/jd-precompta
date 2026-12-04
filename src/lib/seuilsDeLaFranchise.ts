@@ -1,4 +1,5 @@
 import { formatDate, formatMoney } from './format'
+import type { LectureDesParametres } from './parametresDesCotisations'
 import type { ModeComptable, StatutTva } from './types'
 
 // LE DÉPASSEMENT DES SEUILS DE LA FRANCHISE EN BASE, DIT EN ATTENTION (référentiel, docs/referentiel/regles-comptables-france-2-tva.txt,
@@ -18,7 +19,24 @@ import type { ModeComptable, StatutTva } from './types'
 // biens d'investissement ; l'année du début d'activité, les SEUILS s'ajustent à la durée de l'année restant à courir (art. 293 D,
 // III) ; avocats, auteurs et artistes-interprètes ont leurs propres seuils (art. 293 B, I bis). L'article est abrogé au
 // 01/01/2027 par l'ordonnance n° 2025-1247 du 17/12/2025, qui recodifie la TVA dans le code des impositions sur les biens et
-// services : les seuils de 2027 ne se jugent pas tant que la session n'a pas lu l'article qui les porte (FRANCHISE-Q1).
+// services (CIBS).
+//
+// 2027 (TVA-180, TVA-185, FRANCHISE-Q1 levée le 04/12/2026) : la recodification « est effectuée à droit constant » et entre en
+// vigueur le 01/01/2027 (BOI-RES-TVA-000253-20261007, § 1.1 et § 3.1, lu sur le BOFiP le 04/12/2026 ; aucune de ses exceptions,
+// § 4, ne touche la franchise), et les commentaires du CGI restent opposables, un renvoi à l'article abrogé valant renvoi à
+// l'article du CIBS qui le reprend (§ 2.1) ; le BOFiP en vigueur (BOI-TVA-DECLA-40-10-10-20260701, § 130) conclut lui-même
+// qu'un chiffre d'affaires de 2026 au-delà de 37 500 € retire la franchise au 1er janvier 2027. Les seuils de 2027 sont donc
+// ceux de 2026 ; le numéro de l'article du CIBS n'est pas lu, et la phrase cite l'art. 293 B, que le rescrit fait valoir.
+//
+// L'ANNÉE DU DÉBUT D'ACTIVITÉ (TVA-187, art. 293 D, III ; BOI-TVA-DECLA-40-10-10-20260701, § 285 à § 295, lu le 04/12/2026) :
+// les seuils « sont ajustés à proportion de la durée de l'année restant à courir », en jours d'activité sur 365 (§ 290 : un début
+// le 12 juin, 203 jours, 41 250 € / 365 x 203 = 22 942 €). L'année de création, le seuil majoré ajusté juge le dépassement en
+// cours d'année (la TVA due dès le jour qui le passe, § 290) ; l'année suivante, le seuil de base ajusté juge les recettes de
+// l'année de création (la franchise perdue au 1er janvier, § 295), le seuil majoré de cette deuxième année restant ENTIER. Le
+// début est celui de l'onglet Cotisations (`debuts_d_activite`, lib/parametresDesCotisations.ts). L'ajustement n'est pas requis
+// d'une activité saisonnière ou intermittente (§ 285), que l'application ne connaît pas : la phrase le dit. Le seuil ajusté se
+// compare en centimes exacts (`centimes x 365 > seuil x 100 x jours`) et se dit au centime inférieur, jamais arrondi à l'euro (un
+// cumul de 22 941,90 € excède 22 941,78 €, que l'arrondi du BOFiP écrirait 22 942 €).
 //
 // CE QUI SE JUGE, ET CE QUI NE SE JUGE PAS :
 //  - les recettes sont celles de l'onglet Estimation (`chiffreDAffairesDesSources`, lib/hausseDuChiffreDAffaires.ts : les recettes
@@ -26,8 +44,8 @@ import type { ModeComptable, StatutTva } from './types'
 //  - en trésorerie (un BNC), les recettes sont des prestations de services : les seuils de 37 500 € et 41 250 € ; en engagement,
 //    l'application ne sépare pas les services des ventes de biens, et seuls les seuils de l'ensemble (85 000 € et 93 500 €) se
 //    jugent — un dépassement certain, quelle que soit la part des services ; la phrase le dit ;
-//  - le prorata de l'année de début (art. 293 D, III) ne s'applique pas : il ABAISSE les seuils, donc un dépassement dit ici
-//    l'est aussi sous le prorata ; seul un dépassement de l'année de début peut se taire ;
+//  - le prorata de l'année de début (art. 293 D, III) s'applique quand le début d'activité est lu ; non saisi ou illisible, il ne
+//    s'applique pas, et la phrase le dit : il ABAISSE les seuils, donc un dépassement dit sans lui l'est aussi avec lui ;
 //  - un dépassement se constate sur ce qui est lu ; un relevé incomplet ne fait que retarder le constat (les recettes manquantes
 //    ne feraient que l'avancer), si bien qu'aucune couverture n'est exigée. Le silence, lui, ne prouve rien : l'écran ne dit
 //    jamais « sous les seuils ». Une lecture partielle ne se juge pas (`illisible`).
@@ -44,23 +62,42 @@ export interface SeuilsDUneAnnee { base: number; majore: number }
 export const SEUILS_DE_LA_FRANCHISE: Readonly<Record<number, { services: SeuilsDUneAnnee; ensemble: SeuilsDUneAnnee }>> = {
   2025: { services: { base: 37_500, majore: 41_250 }, ensemble: { base: 85_000, majore: 93_500 } },
   2026: { services: { base: 37_500, majore: 41_250 }, ensemble: { base: 85_000, majore: 93_500 } },
+  // La recodification dans le CIBS, à droit constant (BOI-RES-TVA-000253-20261007, § 3.1) : les seuils de 2026.
+  2027: { services: { base: 37_500, majore: 41_250 }, ensemble: { base: 85_000, majore: 93_500 } },
 }
+
+/** Le début d'activité lu (onglet Cotisations) : une date, ou nul s'il n'est pas saisi ; ou illisible. */
+export type DebutDeLaFranchise = { etat: 'lu'; date: string | null } | { etat: 'illisible'; motif: string }
+
+/** Le début d'activité d'une lecture des paramètres des cotisations (lib/parametresDesCotisationsLecture.ts) : d'un autre dossier,
+ *  absente (la table pas en base) ou partielle, illisible. */
+export function debutLu(dossierId: string, parametres: LectureDesParametres): DebutDeLaFranchise {
+  if (parametres.dossierId !== dossierId) return { etat: 'illisible', motif: 'la lecture est celle d’un autre dossier' }
+  if (parametres.etat === 'lus') return { etat: 'lu', date: parametres.debutActivite }
+  return { etat: 'illisible', motif: parametres.etat === 'absents' ? 'la table n’est pas en base' : parametres.motif }
+}
+
+/** L'ajustement d'un seuil à l'année du début d'activité (art. 293 D, III) : le début, les jours d'activité de l'année (au plus
+ *  365), et le seuil ajusté en centimes, tronqué (un cumul entier en centimes l'excède si et seulement s'il excède le seuil exact). */
+export interface ProrataDuSeuil { debut: string; jours: number; seuilCentimes: number }
 
 /** Les recettes du dossier, lues en entier, en CENTIMES pour une période (bornes comprises) ; ou le motif d'une lecture partielle. */
 export type SourcesDeLaFranchise =
-  | { etat: 'lues'; dossierId: string; chiffreDAffaires: (debut: string, fin: string) => number }
+  | { etat: 'lues'; dossierId: string; chiffreDAffaires: (debut: string, fin: string) => number; debutActivite: DebutDeLaFranchise }
   | { etat: 'illisible'; dossierId: string; motif: string }
 
 export type ConstatDeLaFranchise =
   // Les recettes de l'année `annee - 1` dépassent le seuil de base : pas de franchise dès le 1er janvier de `annee`.
-  | { nature: 'annee_precedente'; annee: number; centimes: number; seuil: number }
-  // Le cumul de l'année `annee` dépasse le seuil majoré le jour `date` : la TVA est due à compter de ce jour.
-  | { nature: 'en_cours_d_annee'; annee: number; date: string; centimes: number; seuil: number }
+  // `prorata` : l'année précédente est celle du début d'activité, le seuil de base ajusté (art. 293 D, III).
+  | { nature: 'annee_precedente'; annee: number; centimes: number; seuil: number; prorata?: ProrataDuSeuil }
+  // Le cumul de l'année `annee` dépasse le seuil majoré le jour `date` : la TVA est due à compter de ce jour. `prorata` : `annee`
+  // est l'année du début d'activité, le seuil majoré ajusté.
+  | { nature: 'en_cours_d_annee'; annee: number; date: string; centimes: number; seuil: number; prorata?: ProrataDuSeuil }
 
 export type JugementDeLaFranchise =
   | { etat: 'sans_objet' }
   | { etat: 'illisible'; motif: string }
-  | { etat: 'jugee'; seuils: 'services' | 'ensemble'; constats: ConstatDeLaFranchise[] }
+  | { etat: 'jugee'; seuils: 'services' | 'ensemble'; constats: ConstatDeLaFranchise[]; debutActivite: DebutDeLaFranchise }
 
 export interface EntreesDeLaFranchise {
   statut: StatutTva | null
@@ -106,11 +143,24 @@ export function premierJourAuDela(
   return null
 }
 
+const UN_JOUR_MS = 86_400_000
+
+/** L'ajustement du seuil `seuil` (euros) à l'année `annee`, si le début d'activité `debut` tombe dans cette année après le
+ *  1er janvier ; nul sinon (le seuil entier). Les jours : du début au 31 décembre, bornes comprises (§ 290). */
+export function prorataDuSeuil(seuil: number, annee: number, debut: string | null): ProrataDuSeuil | null {
+  if (debut === null || Number(debut.slice(0, 4)) !== annee || debut === `${annee}-01-01`) return null
+  const [a, m, j] = debut.split('-').map(Number)
+  // Au plus 365 : un début au 1er janvier ne s'ajuste pas, et le 2 janvier d'une année bissextile laisse 365 jours.
+  const jours = Math.round((Date.UTC(annee, 11, 31) - Date.UTC(a, m - 1, j)) / UN_JOUR_MS) + 1
+  return { debut, jours, seuilCentimes: Math.floor((seuil * 100 * jours) / 365) }
+}
+
 /** Le jugement : les constats de dépassement de l'année en cours et de la précédente, dans l'ordre des dates. */
 export function jugerLaFranchise(e: EntreesDeLaFranchise): JugementDeLaFranchise {
   if (e.statut !== 'franchise' || e.sources === null) return { etat: 'sans_objet' }
   if (e.sources.etat === 'illisible') return { etat: 'illisible', motif: e.sources.motif }
-  const { chiffreDAffaires } = e.sources
+  const { chiffreDAffaires, debutActivite } = e.sources
+  const debut = debutActivite.etat === 'lu' ? debutActivite.date : null
   const genre = e.mode === 'tresorerie' ? 'services' : 'ensemble'
   const anneeCourante = Number(e.aujourdHui.slice(0, 4))
   const constats: ConstatDeLaFranchise[] = []
@@ -119,16 +169,26 @@ export function jugerLaFranchise(e: EntreesDeLaFranchise): JugementDeLaFranchise
     if (!table || e.anneesValidees.includes(annee)) continue
     const seuils = table[genre]
     // Le dépassement de l'année précédente : aucune franchise dès le 1er janvier (art. 293 B, I). « Excéder » : strictement au-delà.
+    // L'année précédente est-elle celle du début d'activité ? Le seuil de base ajusté (art. 293 D, III ; BOFiP § 295).
     const precedente = chiffreDAffaires(`${annee - 1}-01-01`, `${annee - 1}-12-31`)
-    if (precedente > seuils.base * 100) {
-      constats.push({ nature: 'annee_precedente', annee, centimes: precedente, seuil: seuils.base })
+    const prorataDeBase = prorataDuSeuil(seuils.base, annee - 1, debut)
+    if (precedente > (prorataDeBase ? prorataDeBase.seuilCentimes : seuils.base * 100)) {
+      constats.push(prorataDeBase
+        ? { nature: 'annee_precedente', annee, centimes: precedente, seuil: seuils.base, prorata: prorataDeBase }
+        : { nature: 'annee_precedente', annee, centimes: precedente, seuil: seuils.base })
     }
-    // Le dépassement en cours d'année : la TVA due à compter du jour (art. 293 B, II).
+    // Le dépassement en cours d'année : la TVA due à compter du jour (art. 293 B, II) ; l'année du début, au seuil majoré ajusté
+    // (BOFiP § 290).
     const fin = annee < anneeCourante ? `${annee}-12-31` : e.aujourdHui
-    const depasse = premierJourAuDela(chiffreDAffaires, annee, fin, seuils.majore * 100)
-    if (depasse) constats.push({ nature: 'en_cours_d_annee', annee, date: depasse.date, centimes: depasse.centimes, seuil: seuils.majore })
+    const prorataMajore = prorataDuSeuil(seuils.majore, annee, debut)
+    const depasse = premierJourAuDela(chiffreDAffaires, annee, fin, prorataMajore ? prorataMajore.seuilCentimes : seuils.majore * 100)
+    if (depasse) {
+      constats.push(prorataMajore
+        ? { nature: 'en_cours_d_annee', annee, date: depasse.date, centimes: depasse.centimes, seuil: seuils.majore, prorata: prorataMajore }
+        : { nature: 'en_cours_d_annee', annee, date: depasse.date, centimes: depasse.centimes, seuil: seuils.majore })
+    }
   }
-  return { etat: 'jugee', seuils: genre, constats }
+  return { etat: 'jugee', seuils: genre, constats, debutActivite }
 }
 
 // ── Les mots ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -140,13 +200,33 @@ function euros(n: number): string {
   return formatMoney(n)
 }
 
+/** Le seuil tel que la phrase le dit : entier, ou ajusté à l'année du début d'activité, au centime. */
+function seuilDit(c: ConstatDeLaFranchise): string {
+  if (!c.prorata) return `du seuil de ${euros(c.seuil)}`
+  return `du seuil de ${formatMoney(c.prorata.seuilCentimes / 100)} (${euros(c.seuil)} ajusté aux ${c.prorata.jours} jours `
+    + `d’activité depuis le début du ${formatDate(c.prorata.debut)}, art. 293 D, III du CGI)`
+}
+
 export function phraseDuConstat(c: ConstatDeLaFranchise): string {
   if (c.nature === 'annee_precedente') {
-    return `Recettes de ${c.annee - 1} : ${formatMoney(c.centimes / 100)}, au-delà du seuil de ${euros(c.seuil)} — la franchise `
+    return `Recettes de ${c.annee - 1} : ${formatMoney(c.centimes / 100)}, au-delà ${seuilDit(c)} — la franchise `
       + `ne s’applique plus depuis le 1er janvier ${c.annee} (art. 293 B, I du CGI).`
   }
-  return `Recettes de ${c.annee} : le cumul depuis le 1er janvier passe le seuil de ${euros(c.seuil)} le ${formatDate(c.date)} `
+  return `Recettes de ${c.annee} : le cumul depuis le 1er janvier passe au-delà ${seuilDit(c)} le ${formatDate(c.date)} `
     + `(${formatMoney(c.centimes / 100)}) — la TVA est due sur les opérations à compter de ce jour (art. 293 B, II du CGI).`
+}
+
+export const RESERVE_DU_PRORATA = 'L’ajustement à l’année du début d’activité ne vaut pas pour une activité saisonnière ou '
+  + 'intermittente : le seuil entier s’applique alors.'
+
+export const RESERVE_SANS_DEBUT = 'Début d’activité non saisi (onglet Cotisations) : l’ajustement des seuils à l’année du début '
+  + '(art. 293 D, III du CGI), qui ne ferait que les abaisser, n’est pas appliqué.'
+
+export function reserveSurLeDebut(d: DebutDeLaFranchise): string {
+  return d.etat === 'lu'
+    ? RESERVE_SANS_DEBUT
+    : `Début d’activité illisible (${d.motif}) : l’ajustement des seuils à l’année du début (art. 293 D, III du CGI), qui ne `
+      + 'ferait que les abaisser, n’est pas appliqué.'
 }
 
 export const RESERVES_DE_LA_FRANCHISE = 'Recettes encaissées, comptées comme l’onglet Estimation : à confronter au chiffre '
@@ -162,7 +242,10 @@ export const RESERVE_DE_L_ENGAGEMENT = 'Seuls les seuils de l’ensemble des op�
 /** Le détail du point : chaque constat, puis les réserves. Indéfini sans constat. */
 export function detailDeLaFranchise(j: JugementDeLaFranchise): string | undefined {
   if (j.etat !== 'jugee' || j.constats.length === 0) return undefined
-  const reserves = `${RESERVES_DE_LA_FRANCHISE} ${j.seuils === 'ensemble' ? RESERVE_DE_L_ENGAGEMENT : RESERVE_DE_LA_TRESORERIE}`
+  const debut = j.debutActivite.etat === 'lu' && j.debutActivite.date !== null
+    ? (j.constats.some((c) => c.prorata) ? ` ${RESERVE_DU_PRORATA}` : '')
+    : ` ${reserveSurLeDebut(j.debutActivite)}`
+  const reserves = `${RESERVES_DE_LA_FRANCHISE} ${j.seuils === 'ensemble' ? RESERVE_DE_L_ENGAGEMENT : RESERVE_DE_LA_TRESORERIE}${debut}`
   return `${j.constats.map(phraseDuConstat).join(' ')} ${reserves}`
 }
 
