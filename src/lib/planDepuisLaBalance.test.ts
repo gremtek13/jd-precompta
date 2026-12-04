@@ -306,4 +306,13 @@ describe('la migration plan_depuis_la_balance', () => {
     expect(corps(RETOUR, 'function public.enregistrer_a_nouveaux(')).toBe(exporte)
     expect(pose).toContain('delete from public.a_nouveaux where dossier_id = p_dossier_id;')
   })
+
+  it('la garde du retour lit le corps posé sans ses retours chariot, celui d’un collage', () => {
+    // La migration se colle dans l'éditeur SQL de Supabase, qui laisse des fins de ligne CRLF dans le corps posé : sur une
+    // copie de la réplique à 293 (04/12/2026), le bloc collé en CRLF pose un corps d'empreinte brute d8a35aae…, et l'ancienne
+    // garde, sur `md5(p.prosrc)`, refusait le retour ; celle-ci le reconnaît (4ba4d3f5… sans les retours chariot).
+    const garde = RETOUR.slice(RETOUR.indexOf('do $garde$'), RETOUR.indexOf('$garde$;'))
+    expect(garde).toContain("md5(replace(p.prosrc, chr(13), ''))")
+    expect(garde).not.toMatch(/md5\(p\.prosrc\)/)
+  })
 })
