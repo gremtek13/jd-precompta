@@ -133,10 +133,13 @@ function CarteDuDepart({ dossierId, dossierNom, lecture: lu, onDepartEcrit }: {
             ) : (
               <p className="muted" style={{ marginBottom: 0 }}>Seul un comptable en chef conserve un dossier ou lève sa conservation.</p>
             )}
-            {erreur && <p className="error-text" role="alert" data-focus-apres-geste>{erreur}</p>}
-            {fait && <p className="muted" role="status" data-focus-apres-geste>{fait}</p>}
           </>
         )}
+        {/* L'issue du geste, HORS de la lecture : l'onglet relit le départ après le geste, et la lecture repasse par `null`
+            (« Chargement… ») au moment même où le focus perdu se rend — rendue sous `lue`, elle manquait, et le focus allait au
+            titre (relecture adverse du 04/12/2026). Elle reste le même élément quand la lecture revient. */}
+        {erreur && <p className="error-text" role="alert" data-focus-apres-geste>{erreur}</p>}
+        {fait && <p className="muted" role="status" data-focus-apres-geste>{fait}</p>}
       </div>
       {gesteDemande === 'poser' && aPoser !== null && (
         <ConfirmationDuDepart
