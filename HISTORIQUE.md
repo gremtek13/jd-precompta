@@ -58925,3 +58925,14 @@ vie », « assur. vie »), jamais le nom seul d'un assureur (« … Vie »), éc
 prêt, emprunt ou crédit (ASSVIE-Q1). Les nommés suivent la règle des amendes, mise en commun sans changement (`chargesMarquees` dans
 `lib/amendesEnCharge.ts`). Point `assurances-vie-en-charge`, attention, cycle des dépenses, vers Banque, sans libellé, tiers ni fichier ;
 empreinte `checklist` df07ab53… → 9e27ea52…, prouvée par retrait. Sept mutations tuées (une survivait : un test l'a fermée).
+### 04/12/2026 — LA COMPARAISON N° 4 (IMMOBILISATIONS) ET LE PETIT OUTILLAGE AU-DELÀ DE 500 € HT (BNC-064, SANS MIGRATION)
+
+- `docs/referentiel/comparaison-4-immobilisations.txt` : 40 règles (BNC-, AMT-, NOT-, FRA-, PVB-), couverte 8, dite 7, à la main 22,
+  hors périmètre 1, à vérifier 2 ; la sortie, le plafond du véhicule et la part mixte sont « préparés » (modules purs, migrations non
+  collées), donc « à la main » ; la liste « À produire d'abord » en dix rangs, chacun avec ce qu'il demande (migration, décision).
+- Le premier rang qui se ferme sans migration (le 3e) : `lib/petitOutillageAuDelaDuSeuil.ts` (pur) nomme un achat validé qui compte,
+  hors registre, sous le poste « Petit outillage » (ligne 19, BH), au-delà de 500 € HT — BOI-BNC-BASE-40-60-30, § 150 et § 210 (version
+  du 12/09/2012, relue le 04/12/2026). Le hors taxe lu, ou TTC − TVA ; sinon un TTC au-delà de 600 € seul le prouve (aucun taux ne
+  passe 20 %). Rien d'un exercice validé, ni d'un avoir. Le point `petit-outillage-au-dela-du-seuil` : une attention, jamais un
+  préalable, vers l'onglet Immobilisations, sans exercice (l'onglet ne le filtre pas) ; cycle « immobilisations ». L'empreinte
+  `checklist` relevée : le point retiré, celle d'avant (df07ab53…) revient. Six mutations, toutes tuées. Restent IMMO4-Q1 à Q3.

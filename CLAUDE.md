@@ -659,6 +659,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   millésime) : N-1, sinon N-2, sous le seuil, « relèverait du micro-BNC », les deux au-dessus, de la déclaration contrôlée ; muet en partie, sur une année non couverte, en engagement → « FE-007 ET BNC-138 ».
 - **Une amende probable classée en charge** (BNC-048, 04/12/2026) : une attention de la Vue d'ensemble (`amendes-en-charge`, `lib/amendesEnCharge.ts`) :
   « ANTAI », « amende », « contravention » au relevé ou sur la pièce, sous une catégorie de classe 6 ; le forfait post-stationnement écarté (MANQUE3-Q1) → « BNC-048 ».
+- **Un achat rangé en petit outillage au-delà de 500 € HT** (BNC-064, 04/12/2026) : une attention (`petit-outillage-au-dela-du-seuil`, `lib/petitOutillageAuDelaDuSeuil.ts`) ; la comparaison n° 4 des immobilisations → « LA COMPARAISON N° 4 ».
 - **Une facture d'achat reçue hors de la plateforme** (FE-007, 04/12/2026) : cherchée d'un clic dans la Vue d'ensemble (`lib/facturesRecuesHorsPlateforme.ts`), une attention sur le seul signal
   lu d'un fournisseur établi en France (TVA FR à sa clé, SIREN ou SIRET nommé), jamais celui du dossier ; une PME peut encore envoyer un PDF jusqu'au 01/09/2027, dit → « FE-007 ET BNC-138 ».
 - **La déclaration principale n° 2035-SD** (17/11/2026, cerfa 11176*28 ; `2035-sd-2026.pdf` n'est que la liasse des annexes) :

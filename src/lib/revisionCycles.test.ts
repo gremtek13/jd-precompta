@@ -342,7 +342,7 @@ describe('le rangement des contrôles existants', () => {
     ],
     immobilisations: [
       'immos-sans-justificatif', 'dotations-a-ecrire', 'vehicule-amorti-sous-bareme', 'amortissements-repris-en-ecart',
-      'amortissements-repris-sous-un-autre-numero', 'vehicule',
+      'amortissements-repris-sous-un-autre-numero', 'vehicule', 'petit-outillage-au-dela-du-seuil',
     ],
     emprunts: ['echeances-emprunt-perimees', 'echeances-emprunt-non-rapprochees'],
     social: [
