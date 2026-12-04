@@ -94,7 +94,7 @@ import {
 import { prealablesPourLaRevision, type PrealablesDeLaRevision } from '../../lib/prealablesDeLaRevision'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
-import { lireLesVehiculesAuReel, type LectureDesVehiculesAuReel } from '../../lib/vehiculesAuReelLecture'
+import { lireLesVehiculesAuReelAvecLesSorties, type LectureDesVehiculesAuReel } from '../../lib/vehiculesAuReelLecture'
 import { motifDesVehiculesAuReel, vehiculesAuReelPourLesMoteurs } from '../../lib/vehiculesAuReelDesMoteurs'
 
 // LA LECTURE ET LES CALCULS DE CLÔTURE, ÉCRITS UNE FOIS (ligne 41) : la 2035 de chaque exercice, ses contrôles et les
@@ -447,13 +447,16 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     // Et les notes de frais du client (L3-Q3 (A)) : ne rejette jamais ; le drapeau baissé, sans un appel (sans objet).
     // Et les sorties du registre (conception 63) : ne rejette jamais ; le drapeau `SORTIE_D_IMMOBILISATION_PREVUE` baissé, sans un appel.
     // Et les véhicules aux frais réels (conception 65) : ne rejette jamais ; le drapeau `VEHICULES_AU_REEL_PREVUS` baissé, sans un appel.
+    // Ils reçoivent la lecture des sorties de cette relecture, jamais une seconde (SORTIE7) : la 2035, les dotations et les véhicules
+    // jugent sur un seul état des sorties.
+    const lectureDesSortiesEnCours = lireLesSortiesDImmobilisations(dossierId)
     const [releves, doublons, comptes, notesLues, sortiesLues, vehiculesAuReelLus] = await Promise.all([
       chargerControlesReleves(dossierId).catch((err) => { console.error(err); return null }),
       chargerDoublonsDeTexte(dossierId).catch((err) => { console.error(err); return null }),
       lireLesComptesDuDossier(dossierId),
       lireLesNotesDeFraisDesControles(dossierId),
-      lireLesSortiesDImmobilisations(dossierId),
-      lireLesVehiculesAuReel(dossierId),
+      lectureDesSortiesEnCours,
+      lireLesVehiculesAuReelAvecLesSorties(dossierId, lectureDesSortiesEnCours),
     ])
     if (demande !== derniereLecture.current) return
     setLectureVentes(lectureVentesFacturees)

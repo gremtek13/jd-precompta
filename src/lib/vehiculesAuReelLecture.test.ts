@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { LectureDesSorties } from './sortiesDImmobilisationsLecture'
 import { COLONNES_DU_REGISTRE, lireLesVehiculesAuReelSelon } from './vehiculesAuReelLecture'
 import { COLONNES_DES_VEHICULES_AU_REEL } from './vehiculesAuReelVue'
 
@@ -28,7 +29,11 @@ vi.mock('./supabase', () => ({
   },
 }))
 
-afterEach(() => { faux.tables = {}; faux.appels = [] })
+afterEach(() => { faux.tables = {}; faux.appels = []; sortiesDemandees = 0 })
+
+// La lecture des sorties que l'appelant passe (SORTIE7) : comptée, jamais refaite ici.
+let sortiesDemandees = 0
+const sortiesAbsentes = (): Promise<LectureDesSorties> => { sortiesDemandees++; return Promise.resolve({ dossierId: 'd1', etat: 'absentes' }) }
 
 const ligne = {
   id: 'v1', dossier_id: 'd1', annee: 2026, immobilisation_id: 'b1', libelle: null, genre: 'voiture_particuliere', norme_co2: 'wltp',
@@ -42,13 +47,14 @@ const bien = {
 
 describe('la lecture des véhicules aux frais réels', () => {
   it('drapeau baissé : « absents », sans aucun appel', async () => {
-    expect(await lireLesVehiculesAuReelSelon('d1', false)).toEqual({ dossierId: 'd1', etat: 'absents' })
+    expect(await lireLesVehiculesAuReelSelon('d1', false, sortiesAbsentes)).toEqual({ dossierId: 'd1', etat: 'absents' })
     expect(faux.appels).toEqual([])
+    expect(sortiesDemandees).toBe(0)
   })
 
   it('levé : les lignes et le registre, sous leurs colonnes nommées ; les sorties sous leur propre drapeau, baissé', async () => {
     faux.tables = { vehicules_au_reel: { lignes: [ligne] }, immobilisations: { lignes: [bien] } }
-    const l = await lireLesVehiculesAuReelSelon('d1', true)
+    const l = await lireLesVehiculesAuReelSelon('d1', true, sortiesAbsentes)
     expect(l).toMatchObject({ etat: 'lus', lignes: [ligne], biens: [{ id: 'b1', libelle: 'Voiture', valeur: 30000 }] })
     expect(l.etat === 'lus' && l.sorties.size).toBe(0)
     expect(faux.appels).toEqual([
@@ -59,14 +65,29 @@ describe('la lecture des véhicules aux frais réels', () => {
 
   it('une lecture partielle, ratée, ou une ligne d’une autre forme : illisible', async () => {
     faux.tables = { vehicules_au_reel: { lignes: [ligne], count: 2 }, immobilisations: { lignes: [bien] } }
-    expect((await lireLesVehiculesAuReelSelon('d1', true)).etat).toBe('illisibles')
+    expect((await lireLesVehiculesAuReelSelon('d1', true, sortiesAbsentes)).etat).toBe('illisibles')
     faux.tables = { vehicules_au_reel: { lignes: [], erreur: { message: 'refus' } }, immobilisations: { lignes: [bien] } }
-    expect((await lireLesVehiculesAuReelSelon('d1', true)).etat).toBe('illisibles')
+    expect((await lireLesVehiculesAuReelSelon('d1', true, sortiesAbsentes)).etat).toBe('illisibles')
     faux.tables = { vehicules_au_reel: { lignes: [{ ...ligne, genre: 'autre' }] }, immobilisations: { lignes: [bien] } }
-    expect(await lireLesVehiculesAuReelSelon('d1', true)).toMatchObject({ etat: 'illisibles', motif: 'une ligne n’a pas la forme que la base écrit' })
+    expect(await lireLesVehiculesAuReelSelon('d1', true, sortiesAbsentes)).toMatchObject({ etat: 'illisibles', motif: 'une ligne n’a pas la forme que la base écrit' })
     faux.tables = { vehicules_au_reel: { lignes: [ligne] }, immobilisations: { lignes: [{ ...bien, valeur: '30000' }] } }
-    expect((await lireLesVehiculesAuReelSelon('d1', true)).etat).toBe('illisibles')
+    expect((await lireLesVehiculesAuReelSelon('d1', true, sortiesAbsentes)).etat).toBe('illisibles')
     faux.tables = { vehicules_au_reel: { lignes: [ligne] }, immobilisations: { lignes: [bien], count: 3 } }
-    expect(await lireLesVehiculesAuReelSelon('d1', true)).toMatchObject({ etat: 'illisibles', motif: expect.stringContaining('le registre') })
+    expect(await lireLesVehiculesAuReelSelon('d1', true, sortiesAbsentes)).toMatchObject({ etat: 'illisibles', motif: expect.stringContaining('le registre') })
+  })
+  it('les sorties reçues de l’appelant (SORTIE7) : lues une fois par lui, jamais ici ; illisibles ou d’un autre dossier, la section l’est', async () => {
+    faux.tables = { vehicules_au_reel: { lignes: [ligne] }, immobilisations: { lignes: [bien] } }
+    const sortie = {
+      id: 's1', dossier_id: 'd1', immobilisation_id: 'b1', date_sortie: '2026-06-30',
+    } as unknown as Extract<LectureDesSorties, { etat: 'lues' }>['sorties'][number]
+    const lues: LectureDesSorties = { dossierId: 'd1', etat: 'lues', sorties: [sortie], conditions: { debutActivite: null, recettes: new Map(), motif: null } }
+    const l = await lireLesVehiculesAuReelSelon('d1', true, () => Promise.resolve(lues))
+    expect(l.etat === 'lus' && [...l.sorties]).toEqual([['b1', '2026-06-30']])
+    expect(l.etat === 'lus' && l.sortiesDuRegistre).toEqual({ etat: 'lues', sorties: [sortie] })
+    expect(faux.appels.map((a) => a.table)).not.toContain('sorties_d_immobilisations')
+    expect(await lireLesVehiculesAuReelSelon('d1', true, () => Promise.resolve({ dossierId: 'd1', etat: 'illisibles', motif: 'refus' })))
+      .toMatchObject({ etat: 'illisibles', motif: 'les sorties du registre : refus' })
+    expect(await lireLesVehiculesAuReelSelon('d1', true, () => Promise.resolve({ ...lues, dossierId: 'd2' })))
+      .toMatchObject({ etat: 'illisibles', motif: 'les sorties du registre d’un autre dossier' })
   })
 })

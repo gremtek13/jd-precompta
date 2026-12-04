@@ -23,7 +23,7 @@ import { lireLesPaiementsAssuranceMaladie } from './paiementsAssuranceMaladieLec
 import { lireLesNotesDeFraisDesControles } from './notesDeFraisLecture'
 import { lireLesEcrituresLibres } from './ecrituresLibresLecture'
 import { ecrituresLibresPourLesMoteurs } from './ecrituresLibresVue'
-import { lireLesVehiculesAuReel } from './vehiculesAuReelLecture'
+import { lireLesVehiculesAuReelAvecLesSorties } from './vehiculesAuReelLecture'
 import { vehiculesAuReelDesControles } from './vehiculesAuReelDesMoteurs'
 import { lireLesSortiesDImmobilisations, motifDesSorties, sortiesPourLesMoteurs } from './sortiesDImmobilisationsLecture'
 import type {
@@ -218,12 +218,16 @@ export async function lireLaChecklist(
   // Les écritures libres de l'expert-comptable (REL2035-Q3 (A)), pour le point d'un compte sur plusieurs postes : ne rejette
   // jamais ; le drapeau baissé, absentes sans un appel ; illisibles, nulles, et ce point se tait.
   const ecrituresLibres = ecrituresLibresPourLesMoteurs(await lireLesEcrituresLibres(dossierId), dossierId)
-  // Les véhicules aux frais réels (conception 65) : ne rejette jamais ; le drapeau `VEHICULES_AU_REEL_PREVUS` baissé, absents sans un
-  // appel. Leur point et la 2035 de la revue analytique s'en tirent ; illisibles, ils le disent, sans suspendre le reste.
-  const vehiculesAuReel = vehiculesAuReelDesControles(await lireLesVehiculesAuReel(dossierId))
   // Les sorties du registre (SORTIE6), pour le point des dotations et la 2035 de la revue analytique : ne rejette jamais ; le
   // drapeau baissé, absentes sans un appel ; illisibles, nulles, et `lectureIncomplete` le dit.
-  const lectureDesSorties = await lireLesSortiesDImmobilisations(dossierId)
+  const sortiesLues = lireLesSortiesDImmobilisations(dossierId)
+  // Les véhicules aux frais réels (conception 65) : ne rejette jamais ; le drapeau `VEHICULES_AU_REEL_PREVUS` baissé, absents sans un
+  // appel. Leur point et la 2035 de la revue analytique s'en tirent ; illisibles, ils le disent, sans suspendre le reste. Ils
+  // reçoivent la lecture des sorties ci-dessus, jamais une seconde (SORTIE7) : un seul état des sorties pour toute la liste.
+  const [lectureDesSorties, lectureDesVehicules] = await Promise.all([
+    sortiesLues, lireLesVehiculesAuReelAvecLesSorties(dossierId, sortiesLues),
+  ])
+  const vehiculesAuReel = vehiculesAuReelDesControles(lectureDesVehicules)
   return {
     notesDeFrais,
     ecrituresLibres,
