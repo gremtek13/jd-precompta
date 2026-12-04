@@ -86,7 +86,7 @@ async function monter() {
   render(
     <FactureFormModal
       acompte={SANS_ACOMPTE} modelesDeNumerotation={null} facturesDeLaSerie={[]} reglageDesVentes={NON_BASCULE} espace="cabinet"
-      onAdresseUpdated={() => {}} mandataire={CABINET_DU_DOSSIER} dossierId={K} dossierNom="Cabinet" dossierSiret={null} dossierAdresse={null}
+      onAdresseUpdated={() => {}} mandataire={CABINET_DU_DOSSIER} missionsDuDossier={null} dossierId={K} dossierNom="Cabinet" dossierSiret={null} dossierAdresse={null}
       statutTva="redevable" articleExoneration={null} numeroTvaAttribue={false} tvaSurDebits={false} facture={null}
       onClose={() => {}} onSaved={() => {}}
     />,

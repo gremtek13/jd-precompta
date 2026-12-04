@@ -59473,3 +59473,16 @@ partie. **NOT-075 / SAN-044** : CGI, art. 154 bis A (BOFiP ACTU-2016-00050) — 
 **AMT-003** : BOI-BIC-AMT-10-20 (05/08/2026, § 10, § 230) — l'attention `terrains-amortis` (`lib/terrainAmorti.ts`, cycle immobilisations)
 nomme un bien au 211 dont le plan porte une dotation hors des exercices validés (IMMO4-Q3). L'empreinte `checklist` relevée (4ebd34c3… sans
 les deux points, 7ec55753… sans le second). FRA-021 (la batterie d'un véhicule électrique) écartée : rien ne la reconnaît sans un mot.
+
+### 04/12/2026 — OEC-033 ET FAC-091 : LE MANDAT DE FACTURATION DIT À LA VALIDATION PAR LE CABINET (SANS MIGRATION)
+
+(Agent architecte, sans base ni migration.) Second lot de « À produire d'abord » (comparaison n° 9). Relus : rangs 03 à 05, 12 et 13
+demandent une migration ; 06 et 07 attendent OEC9-Q1 et Q2 ; 08 n'a aucune donnée (le nom et le tableau du signataire) ; 10 attend la
+forme de la NP 2300. **Rang 09 fermé** (`lib/mandatDeFacturation.ts`, pur) : la facture que le cabinet valide au nom du client dit,
+sous sa date et dans la confirmation, qu'aucune lettre en vigueur à la date d'émission ne porte la mission « Facturation au nom et
+pour le compte du client » ; un avis, jamais un refus — BOI-TVA-DECLA-30-20-10-30 (29/06/2022), § 110 (le mandat précède la première
+facture), § 120 (écrit ou tacite), § 130 (il se démontre), relu ce jour, avec le CGI art. 289, I-2. Lecture `missions_du_client`
+(sans montant) à chaque ouverture du formulaire, au cabinet seul ; muet sur le dossier du cabinet, un mandataire illisible, une
+lecture pas revenue, sans dossier du cabinet désigné (OEC9-Q4) ; une lecture refusée ou illisible dit « non vérifié ». L'avoir ne
+le dit pas. **Rang 11** : le décret n° 2012-432, art. 137, relu, confie la communication de l'assureur au conseil régional : OEC-062
+passe hors périmètre ; OEC-059 reste à la main, sans source qui impose l'impression sur la lettre.

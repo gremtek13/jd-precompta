@@ -14,6 +14,13 @@ import { BON_POUR_ACCORD, MENTION_BROUILLON_IMPRIMEE } from '../../lib/devis'
 // l'onglet, celui d'avant : la section ne rend rien ici, éprouvée seule par ImportDesFactures.test.tsx, et son câblage par
 // FacturesTab.test.tsx.
 vi.mock('./ImportDesFactures', () => ({ default: () => null }))
+// Les lettres de mission que l'onglet lit à l'ouverture du formulaire (lib/mandatDeFacturation.ts, OEC-033) : hors de ce
+// test, un cabinet sans dossier du cabinet désigné, l'avis se tait. Leurs cas : mandatDeFacturation.test.ts et
+// FactureFormModal.test.tsx.
+vi.mock('../../lib/lettresDeMissionLecture', async (original) => ({
+  ...(await original<typeof import('../../lib/lettresDeMissionLecture')>()),
+  lireLesMissionsDuClient: (dossierClientId: string) => Promise.resolve({ etat: 'sansDossierDuCabinet', dossierClientId }),
+}))
 
 // LA VUE « DEVIS » DANS L'ONGLET FACTURES (espace client, étape P6a1), avec la VRAIE vue et son faux client, qui APPLIQUE les
 // filtres et annonce un compte. Ce que ces cas gardent, dans les deux espaces : le drapeau d'export (`DEVIS_EXPORTES`) décide

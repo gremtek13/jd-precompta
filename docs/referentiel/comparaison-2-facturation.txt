@@ -94,7 +94,7 @@ FAC-087 | à la main | — | Arrhes et dépôts de garantie : aucun traitement.
 FAC-088 | couverte | Le cabinet valide au nom et pour le compte du dossier : mandataire figé, série M, mention imprimée (src/lib/mentionsFigees.ts, src/lib/validationDeLaFacture.ts) |
 FAC-089 | hors périmètre | — | Autofacturation.
 FAC-090 | hors périmètre | — | Mandataire établi hors de l'Union.
-FAC-091 | couverte | Mission « Mandat de facturation » d'une lettre de mission (src/lib/lettresDeMissionVue.ts ; LM4 en production) | Limite : la validation par le cabinet ne vérifie pas qu'une lettre porte ce mandat.
+FAC-091 | couverte | Mission « Mandat de facturation » d'une lettre de mission (src/lib/lettresDeMissionVue.ts ; LM4 en production) ; depuis le 04/12/2026, la validation d'une facture par le cabinet dit, avant le clic et dans la confirmation, qu'aucune lettre en vigueur à sa date d'émission ne porte la mission qui facture au nom du client (src/lib/mandatDeFacturation.ts ; BOI-TVA-DECLA-30-20-10-30 § 110 à 130, relu) | Limite : un avis, jamais un refus (le mandat peut être tacite) ; muet sans dossier du cabinet désigné ; l'avoir ne le dit pas.
 FAC-092 | couverte | Les gardes de la validation valent pour tout auteur, cabinet mandataire compris (src/lib/mentionsFigees.ts) |
 FAC-093 | couverte | Une seule forme de facture, avec toutes ses mentions |
 FAC-094 | hors périmètre | — | Transport routier.
