@@ -50,6 +50,7 @@ import { join } from 'node:path'
 import { BASE_DU_BANC, ecritureLibrePassee, ecritureLibreRetiree, SECTION_LIBRE } from './ecrituresLibres.mjs'
 import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
 import { bordereauFictifEnPdf } from '../../src/test/bordereauFictif.ts'
+import { gesteDeLigne } from './menuDeLigne.mjs'
 
 const largeur = Number(process.argv[2] ?? 1440)
 const telephone = largeur <= 720
@@ -125,7 +126,7 @@ const ligneDeFacture = (page, texte) => page.locator('tr.clickable', { hasText: 
 // LA RELANCE D'UNE FACTURE EN RETARD (C5) : le retard et les pénalités dits avant l'envoi, un seul e-mail pour un double clic, puis
 // « Relancée le … » relu du journal des e-mails.
 async function relancer(page, numero) {
-  await ligneDeFacture(page, numero).getByRole('button', { name: 'Relancer', exact: true }).click()
+  await gesteDeLigne(ligneDeFacture(page, numero), 'Relancer').click()
   await page.getByText(/^En retard de \d+ jours?$/).first().waitFor({ timeout: 10000 })
   await page.getByText('Jamais relancée.').first().waitFor({ timeout: 10000 })
   await page.locator('#email-destinataire').fill('menuiserie.fictive@exemple.fr')
@@ -133,7 +134,7 @@ async function relancer(page, numero) {
   await page.getByText('Envoyé', { exact: true }).waitFor({ timeout: 10000 })
   await uneSeuleFois(page, 0, 'invoke send-email')
   await page.getByRole('button', { name: 'Fermer', exact: true }).first().click()
-  await ligneDeFacture(page, numero).getByRole('button', { name: 'Relancer', exact: true }).click()
+  await gesteDeLigne(ligneDeFacture(page, numero), 'Relancer').click()
   await page.getByText(/^Relancée le \d{2}\/\d{2}\/\d{4}$/).first().waitFor({ timeout: 10000 })
   await page.getByRole('button', { name: 'Annuler', exact: true }).last().click()
 }
@@ -979,7 +980,7 @@ const GESTES = [
       await page.getByText(/Facture établie par JD Consult au nom et pour le compte de/).first().waitFor({ timeout: 10000 })
       await page.getByRole('button', { name: 'Fermer', exact: true }).first().click()
       // L'avoir : toute la facture créditée, dans la série des avoirs du mandataire.
-      await ligneDeFacture(page, 'M2026-0001').getByRole('button', { name: 'Avoir', exact: true }).click()
+      await gesteDeLigne(ligneDeFacture(page, 'M2026-0001'), 'Avoir').click()
       await page.locator('#avoir-motif').fill('Erreur de quantité, avoir fictif')
       const m = (await journal(page)).length
       await doubleClic(page.getByRole('button', { name: 'Valider l\'avoir', exact: true }))
@@ -987,7 +988,7 @@ const GESTES = [
       await uneSeuleFois(page, m, 'rpc enregistrer_facture')
       await ligneDeFacture(page, 'MA2026-0001').getByText('-360,00 €').waitFor({ timeout: 10000 })
       // L'e-mail : l'adresse saisie, « Envoyé » ne se dit que sur le `ok` de la fonction.
-      await ligneDeFacture(page, 'M2026-0001').getByRole('button', { name: 'Envoyer par e-mail', exact: true }).click()
+      await gesteDeLigne(ligneDeFacture(page, 'M2026-0001'), 'Envoyer par e-mail').click()
       await page.locator('#email-destinataire').fill('client.fictif@exemple.fr')
       const e = (await journal(page)).length
       await doubleClic(page.getByRole('button', { name: 'Envoyer', exact: true }))
@@ -1001,7 +1002,7 @@ const GESTES = [
   {
     nom: 'gestes/encaissement', chemin: '#/dossiers/d7/factures', ecrit: true,
     jouer: async (page) => {
-      await ligneDeFacture(page, 'F2026-0007').getByRole('button', { name: 'Encaissements', exact: true }).click()
+      await gesteDeLigne(ligneDeFacture(page, 'F2026-0007'), 'Encaissements').click()
       await page.locator('#encaissement-date').fill('2026-10-12')
       await page.locator('#encaissement-montant').fill('1443,39')
       await page.locator('#encaissement-moyen').selectOption('virement')
@@ -1011,13 +1012,13 @@ const GESTES = [
       await page.getByText('Reste à encaisser : 0,00 €').first().waitFor({ timeout: 10000 })
       await page.getByRole('button', { name: 'Fermer', exact: true }).first().click()
       await ligneDeFacture(page, 'F2026-0007').getByText(/^Encaissée/).first().waitFor({ timeout: 10000 })
-      await ligneDeFacture(page, 'F2026-0007').getByRole('button', { name: 'Encaissements', exact: true }).click()
+      await gesteDeLigne(ligneDeFacture(page, 'F2026-0007'), 'Encaissements').click()
       const ligne = page.locator('tr', { hasText: '12/10/2026' }).filter({ hasText: '1 443,39 €' }).first()
       await ligne.getByRole('button', { name: 'Retirer', exact: true }).click()
       await page.getByText(/^Encaissement du 12\/10\/2026 retiré/).waitFor({ timeout: 10000 })
       await page.getByRole('button', { name: 'Fermer', exact: true }).first().click()
       // La contre-passation : un encaissement déclaré ne se retire pas.
-      await ligneDeFacture(page, 'F2026-0008').getByRole('button', { name: 'Encaissements', exact: true }).click()
+      await gesteDeLigne(ligneDeFacture(page, 'F2026-0008'), 'Encaissements').click()
       await page.locator('tr', { hasText: '900,00 €' }).first().getByRole('button', { name: 'Contre-passer', exact: true }).click()
       await page.locator('#contre-passation-date').fill('2026-10-15')
       await page.locator('#contre-passation-motif').fill('Virement rendu au client, contre-passation fictive.')
@@ -1123,10 +1124,10 @@ const GESTES = [
     nom: 'gestes/client-avoir', chemin: '#/mes-ventes', ecrit: true, leviers: LEVIERS_DES_VENTES,
     jouer: async (page, alertes) => {
       // Un avoir ne précède pas sa facture : celle du 08/10/2027 (le banc de l'e-reporting) ne se crédite pas aujourd'hui, dit avant le clic.
-      await ligneDeFacture(page, 'F2027-0001').getByRole('button', { name: 'Avoir', exact: true }).click()
+      await gesteDeLigne(ligneDeFacture(page, 'F2027-0001'), 'Avoir').click()
       await refusAvantLeClic(page, page.getByRole('button', { name: 'Valider l\'avoir', exact: true }), /Un avoir ne précède pas la facture/)
       await page.getByRole('button', { name: 'Annuler', exact: true }).last().click()
-      await ligneDeFacture(page, 'F2026-0009').getByRole('button', { name: /^Avoir/ }).click()
+      await gesteDeLigne(ligneDeFacture(page, 'F2026-0009'), /^Avoir/).click()
       await page.locator('#avoir-motif').fill('Facture refusée par le client, avoir fictif')
       await doubleClic(page.getByRole('button', { name: 'Valider l\'avoir', exact: true }))
       await page.locator('tr.clickable', { hasText: 'A2026-0001' }).first().waitFor({ timeout: 10000 })
@@ -1138,7 +1139,7 @@ const GESTES = [
   {
     nom: 'gestes/client-encaissement', chemin: '#/mes-ventes', ecrit: true, leviers: LEVIERS_DES_VENTES,
     jouer: async (page) => {
-      await ligneDeFacture(page, 'F2026-0007').getByRole('button', { name: 'Encaissements', exact: true }).click()
+      await gesteDeLigne(ligneDeFacture(page, 'F2026-0007'), 'Encaissements').click()
       // Un encaissement à venir et un montant au-delà du reste se disent avant le clic : le bouton ne part pas.
       const enregistrer = page.getByRole('button', { name: 'Enregistrer l’encaissement', exact: true })
       await page.locator('#encaissement-date').fill('2027-12-31')
@@ -1242,12 +1243,12 @@ const GESTES = [
         if (texte.includes(bouton)) throw new Error(`le PDF imprimé porte le bouton « ${bouton} »`)
       }
       await page.getByRole('button', { name: 'Fermer', exact: true }).first().click()
-      await ligneDeFacture(page, 'M2026-0001').getByRole('button', { name: 'Envoyer par e-mail', exact: true }).click()
+      await gesteDeLigne(ligneDeFacture(page, 'M2026-0001'), 'Envoyer par e-mail').click()
       await page.locator('#email-destinataire').fill('client.fictif@exemple.fr')
       await page.getByRole('button', { name: 'Envoyer', exact: true }).click()
       await page.getByText('Envoyé', { exact: true }).waitFor({ timeout: 10000 })
       await page.getByRole('button', { name: 'Fermer', exact: true }).first().click()
-      await ligneDeFacture(page, 'M2026-0001').getByRole('button', { name: 'Encaissements', exact: true }).click()
+      await gesteDeLigne(ligneDeFacture(page, 'M2026-0001'), 'Encaissements').click()
       await page.locator('#encaissement-date').fill(new Date().toISOString().slice(0, 10))
       await page.locator('#encaissement-montant').fill('360')
       await page.locator('#encaissement-moyen').selectOption('virement')
@@ -1255,7 +1256,7 @@ const GESTES = [
       await page.getByText(/^Encaissement enregistré : 360,00\s€/).waitFor({ timeout: 10000 })
       await page.getByRole('button', { name: 'Fermer', exact: true }).first().click()
       await ligneDeFacture(page, 'M2026-0001').getByText(/^Encaissée/).first().waitFor({ timeout: 10000 })
-      await ligneDeFacture(page, 'M2026-0001').getByRole('button', { name: 'Avoir', exact: true }).click()
+      await gesteDeLigne(ligneDeFacture(page, 'M2026-0001'), 'Avoir').click()
       await page.locator('#avoir-motif').fill('Erreur de client, avoir fictif')
       await page.getByRole('button', { name: 'Valider l\'avoir', exact: true }).click()
       await ligneDeFacture(page, 'MA2026-0001').getByText('-360,00 €').waitFor({ timeout: 10000 })
@@ -1317,7 +1318,7 @@ const GESTES = [
   {
     nom: 'gestes/refus/relance', chemin: '#/dossiers/d7/factures', ecrit: true, fenetreGardee: true, leviers: { 'banc-ecritures-refus': 'send-email' },
     jouer: async (page, alertes) => {
-      await ligneDeFacture(page, 'F2026-0007').getByRole('button', { name: 'Relancer', exact: true }).click()
+      await gesteDeLigne(ligneDeFacture(page, 'F2026-0007'), 'Relancer').click()
       await page.locator('#email-destinataire').fill('menuiserie.fictive@exemple.fr')
       const bouton = page.getByRole('button', { name: 'Envoyer', exact: true })
       await bouton.click()
@@ -1447,7 +1448,7 @@ const GESTES = [
   {
     nom: 'gestes/refus/encaissement', chemin: '#/dossiers/d7/factures', ecrit: true, fenetreGardee: true, leviers: { 'banc-ecritures-refus': 'enregistrer_encaissement' },
     jouer: async (page, alertes) => {
-      await ligneDeFacture(page, 'F2026-0007').getByRole('button', { name: 'Encaissements', exact: true }).click()
+      await gesteDeLigne(ligneDeFacture(page, 'F2026-0007'), 'Encaissements').click()
       await page.locator('#encaissement-date').fill('2026-10-12')
       await page.locator('#encaissement-montant').fill('1443,39')
       await page.locator('#encaissement-moyen').selectOption('virement')
@@ -1461,7 +1462,7 @@ const GESTES = [
   {
     nom: 'gestes/refus/envoi-par-e-mail', chemin: '#/dossiers/d7/factures', ecrit: true, fenetreGardee: true, leviers: { 'banc-ecritures-refus': 'send-email' },
     jouer: async (page, alertes) => {
-      await ligneDeFacture(page, 'F2026-0007').getByRole('button', { name: 'Envoyer par e-mail', exact: true }).click()
+      await gesteDeLigne(ligneDeFacture(page, 'F2026-0007'), 'Envoyer par e-mail').click()
       await page.locator('#email-destinataire').fill('client.fictif@exemple.fr')
       const bouton = page.getByRole('button', { name: 'Envoyer', exact: true })
       await bouton.click()

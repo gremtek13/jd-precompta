@@ -29,6 +29,7 @@ import {
   SECTION_LIBRE, contrePassationFaite, contrePassationOuverte, contrePassationRetiree, ecritureLibrePassee, ecritureLibreRetiree, ecrituresFigeesOuvertes, exportOuvert,
   pieceCiteeFigeeOuverte, reglagesEnregistres, saisieLibreOuverte, saisieLibreRemplie,
 } from './ecrituresLibres.mjs'
+import { boutonOuGeste, ouvrirLeMenuDeLigne } from './menuDeLigne.mjs'
 
 const BASE = 'http://127.0.0.1:5199/'
 const SORTIE = new URL('./sorties/', import.meta.url).pathname
@@ -385,6 +386,8 @@ const VUES = [
   { nom: 'pc-factures-statuts-sombre', chemin: '#/dossiers/d7/factures', l: 1280, h: 800, theme: 'dark', reduite: false, clic: 'Lire les statuts de la plateforme' },
   { nom: 'mobile-factures-statuts', chemin: '#/dossiers/d7/factures', l: 390, h: 844, theme: 'light', reduite: false, clic: 'Lire les statuts de la plateforme' },
   { nom: 'pc-factures-pastilles', chemin: '#/dossiers/d7/factures', l: 1440, h: 900, theme: 'light', reduite: false, vers: 'F2026-0009' },
+  { nom: 'pc-menu-de-ligne', chemin: '#/dossiers/d7/factures', l: 1280, h: 900, theme: 'light', reduite: false, menuOuvert: 'F2026-0007' },
+  { nom: 'mobile-menu-de-ligne', chemin: '#/dossiers/d7/factures', l: 390, h: 844, theme: 'light', reduite: false, menuOuvert: 'F2026-0007' },
   { nom: 'pc-refusee-encaissements', chemin: '#/dossiers/d7/factures', l: 1440, h: 900, theme: 'light', reduite: false, ligne: ['F2026-0009', 'Encaissements'] },
   { nom: 'mobile-refusee-encaissements', chemin: '#/dossiers/d7/factures', l: 390, h: 844, theme: 'light', reduite: false, ligne: ['F2026-0009', 'Encaissements'] },
   { nom: 'pc-refusee-transmettre', chemin: '#/dossiers/d7/factures', l: 1440, h: 900, theme: 'light', reduite: false, ligne: ['F2026-0009', 'Transmettre'] },
@@ -572,7 +575,7 @@ for (const v of VUES) {
   }
   // Un bouton d'une ligne de tableau, désignée par un texte qu'elle porte : [texte, bouton].
   if (v.clicLigne) {
-    await page.locator('tr', { hasText: v.clicLigne[0] }).getByRole('button', { name: v.clicLigne[1], exact: true }).click()
+    await boutonOuGeste(page.locator('tr', { hasText: v.clicLigne[0] }), v.clicLigne[1]).click()
     await page.waitForTimeout(900)
   }
   // Une ligne de liste, désignée par le texte d'une de ses cellules.
@@ -587,8 +590,13 @@ for (const v of VUES) {
   }
   // Un bouton d'une ligne de tableau, la ligne désignée par un texte qu'elle porte (le numéro d'une facture).
   if (v.ligne) {
-    await page.locator('tr', { hasText: v.ligne[0] }).getByRole('button', { name: v.ligne[1], exact: true }).click()
+    await boutonOuGeste(page.locator('tr', { hasText: v.ligne[0] }), v.ligne[1]).click()
     await page.waitForTimeout(900)
+  }
+  // Le menu « … » d'une ligne de facture, laissé OUVERT pour la capture (le numéro de la facture).
+  if (v.menuOuvert) {
+    await ouvrirLeMenuDeLigne(page.locator('tr', { hasText: v.menuOuvert }))
+    await page.waitForTimeout(500)
   }
   // Une confirmation du navigateur (« Relire depuis le début ? ») acceptée, comme on l'accepterait à la main.
   if (v.accepter) page.once('dialog', (d) => d.accept())

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 export interface EntreeDeMenuDeLigne {
   cle: string
@@ -29,6 +29,18 @@ export default function MenuDeLigne({ libelle, entrees }: { libelle: string; ent
     setPlace(r ? { top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) } : { top: 0, right: 8 })
     setOuvert(true)
   }
+
+  // Posé d'abord sous le bouton ; si le bas de l'écran le rognerait (une ligne près du bas), il remonte AU-DESSUS du bouton :
+  // sans quoi une entrée hors de l'écran ne s'atteindrait qu'en défilant, et le défilement ferme le menu.
+  useLayoutEffect(() => {
+    if (!ouvert || !panneau.current || !bouton.current) return
+    const h = panneau.current.getBoundingClientRect().height
+    const r = bouton.current.getBoundingClientRect()
+    const marge = 8
+    if (r.bottom + 6 + h <= window.innerHeight - marge) return
+    const dessus = r.top - 6 - h
+    setPlace((p) => (p ? { ...p, top: Math.max(marge, dessus) } : p))
+  }, [ouvert])
 
   useEffect(() => {
     if (!ouvert) return

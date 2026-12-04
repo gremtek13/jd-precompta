@@ -55,6 +55,35 @@ describe('MenuDeLigne', () => {
     expect(document.activeElement).toBe(ouvreur())
   })
 
+  it('près du bas de l’écran, le panneau remonte au-dessus du bouton au lieu d’être rogné', () => {
+    const rect = (top: number, height: number, w = 40): DOMRect => ({ top, bottom: top + height, left: 0, right: w, width: w, height, x: 0, y: top, toJSON: () => ({}) })
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute('role') === 'menu' ? rect(0, 150, 200) : rect(window.innerHeight - 40, 30)
+    })
+    try {
+      monter()
+      fireEvent.click(ouvreur())
+      const haut = Number.parseFloat((screen.getByRole('menu') as HTMLElement).style.top)
+      expect(haut).toBe(window.innerHeight - 40 - 6 - 150)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('assez de place sous le bouton : le panneau reste dessous', () => {
+    const rect = (top: number, height: number): DOMRect => ({ top, bottom: top + height, left: 0, right: 40, width: 40, height, x: 0, y: top, toJSON: () => ({}) })
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute('role') === 'menu' ? rect(0, 100) : rect(20, 30)
+    })
+    try {
+      monter()
+      fireEvent.click(ouvreur())
+      expect(Number.parseFloat((screen.getByRole('menu') as HTMLElement).style.top)).toBe(20 + 30 + 6)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('sans entrée, le bouton « … » n’existe pas', () => {
     monter([])
     expect(screen.queryByRole('button', { name: /Autres gestes/ })).toBeNull()
