@@ -289,26 +289,52 @@ describe('FacturesTab — ce que chaque ligne permet', () => {
     for (const action of ['Avoir', 'Encaissements', 'Envoyer par e-mail']) gesteDeLigne(el, action)
   })
 
-  it('une facture à un particulier ou à un client hors de France : « Transmettre » refusé avant le clic, sa raison en titre', async () => {
+  it.each(['cabinet', 'client'] as const)('une facture à un particulier ou à un client hors de France : « Transmettre » refusé au menu « … », sa raison écrite — %s', async (espace) => {
     // Démonstration rejouée le 04/12/2026 : le bouton s'offrait, et la fenêtre seule disait le refus de `refusEmission` (celui
-    // des fonctions qui transmettent). Le geste reste là, désactivé, comme ceux du menu « … » que l'écran refuse.
+    // des fonctions qui transmettent). Puis la relecture du même jour : désactivé sur la ligne, sa raison n'était qu'en `title`,
+    // qu'un iPhone n'affiche pas et qu'un bouton `disabled` ne laisse pas atteindre. Le geste passe au menu « … », entrée
+    // refusée (`aria-disabled`), sa raison écrite sous son libellé et liée par `aria-describedby` ; un clic n'ouvre rien.
     poser([
       facture({ id: 'p1', numero: 'F2026-0101', tiers_nom: 'PARTICULIER FICTIF', type_client: 'non_assujetti' }),
       facture({ id: 'e1', numero: 'F2026-0102', tiers_nom: 'CLIENT ÉTRANGER FICTIF', type_client: 'etranger' }),
       facture({ id: 'a1', numero: 'F2026-0103', tiers_nom: 'CLINIQUE DU PARC', type_client: 'assujetti' }),
     ])
-    monter()
+    // L'écran sert les deux espaces : le client « Ventes » voit le même refus, au même endroit.
+    if (espace === 'cabinet') monter()
+    else {
+      render(
+        <FacturesTab reglageDesVentes={NON_BASCULE} espace="client" banque={false}
+          dossierId="dossier-de-test" dossierNom="Dossier de test" dossierSiret="12345678901234"
+          dossierAdresse={null} statutTva="redevable" articleExoneration={null} numeroTvaAttribue={false} tvaSurDebits={false}
+        />,
+      )
+    }
     for (const [client, raison] of [
       ['PARTICULIER FICTIF', 'Une facture à un particulier ne passe pas par la plateforme : l’opération se déclare par l’e-reporting.'],
       ['CLIENT ÉTRANGER FICTIF', 'Une facture à un client établi hors de France ne passe pas par la plateforme : l’opération se déclare par l’e-reporting.'],
     ] as const) {
-      const bouton = within(await ligne(client)).getByRole('button', { name: 'Transmettre' }) as HTMLButtonElement
-      expect(bouton.disabled, client).toBe(true)
-      expect(bouton.title).toBe(raison)
+      const el = await ligne(client)
+      // Plus de bouton gris sur la ligne : le geste refusé vit dans le menu.
+      expect(within(el).queryByRole('button', { name: 'Transmettre' }), client).toBeNull()
+      const entree = gesteDeLigne(el, 'Transmettre')
+      expect(entree.getAttribute('aria-disabled'), client).toBe('true')
+      expect((entree as HTMLButtonElement).disabled, client).toBe(false)
+      // La raison se LIT : écrite dans l'entrée, et désignée par `aria-describedby`.
+      expect(within(entree).getByText(raison)).toBeTruthy()
+      const decrite = entree.getAttribute('aria-describedby')
+      expect(decrite && document.getElementById(decrite)?.textContent, client).toBe(raison)
+      fireEvent.click(entree)
+      expect(screen.queryByText(/^Transmettre F2026-01/), client).toBeNull()
+      // Le menu reste ouvert, l'entrée en place : le clic refusé ne fait rien.
+      expect(gesteDeLigne(el, 'Transmettre')).toBe(entree)
     }
-    const offert = within(await ligne('CLINIQUE DU PARC')).getByRole('button', { name: 'Transmettre' }) as HTMLButtonElement
+    const el = await ligne('CLINIQUE DU PARC')
+    const offert = within(el).getByRole('button', { name: 'Transmettre' }) as HTMLButtonElement
     expect(offert.disabled).toBe(false)
     expect(offert.title).toBe('')
+    expect(gesteDeLigneOuNull(el, 'Transmettre')).toBeNull()
+    fireEvent.click(offert)
+    expect(screen.getByText(/^Transmettre F2026-0103/)).toBeTruthy()
   })
 
   it('un brouillon se supprime, mais ne se transmet ni ne se corrige par un avoir', async () => {
