@@ -1325,24 +1325,24 @@ function ExportVersDelimite({ dossierId, nomDuFec, instantane, fec, pieces, choi
       <fieldset>
         <legend>Les colonnes, dans l’ordre que l’import attend{colonnes.length === 0 ? ' — à choisir' : ''}</legend>
         {colonnes.length > 0 && (
-          <div className="table-scroll">
-            <table>
+          <div className="tableau-adaptable">
+            <table className="table-empilable table-formulaire">
               <thead><tr><th>Rang</th><th>Ce qu’elle porte</th><th>Titre dans l’en-tête</th><th>Ordre</th></tr></thead>
               <tbody>
                 {colonnes.map((c, i) => (
                   <tr key={i}>
-                    <td>{i + 1}</td>
-                    <td>
+                    <td data-libelle="Rang">{i + 1}</td>
+                    <td data-libelle="Ce qu’elle porte">
                       <select aria-label={`Colonne ${i + 1}`} value={c.id}
                         onChange={(e) => { const id = e.target.value as ColonneDelimitee; changerLesColonnes((l) => { l[i] = colonne(id); return l }) }}>
                         {catalogue.map((o) => <option key={o.id} value={o.id}>{o.libelle}</option>)}
                       </select>
                     </td>
-                    <td>
+                    <td data-libelle="Titre dans l’en-tête">
                       <input aria-label={`Titre de la colonne ${i + 1}`} value={c.titre}
                         onChange={(e) => { const titre = e.target.value; changerLesColonnes((l) => { l[i] = { ...l[i], titre }; return l }) }} />
                     </td>
-                    <td>
+                    <td data-libelle="Ordre">
                       <div className="field-row" style={{ flexWrap: 'wrap', gap: 4 }}>
                         <button className="btn btn-outline btn-sm" disabled={i === 0} onClick={() => deplacer(i, i - 1)} aria-label={`Monter la colonne ${i + 1}`}>Monter</button>
                         <button className="btn btn-outline btn-sm" disabled={i === colonnes.length - 1} onClick={() => deplacer(i, i + 1)} aria-label={`Descendre la colonne ${i + 1}`}>Descendre</button>

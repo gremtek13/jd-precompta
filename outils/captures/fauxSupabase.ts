@@ -2550,7 +2550,49 @@ function rpcDuDepart(nom: string, args?: Ligne): { data: unknown; error: null } 
   return null
 }
 
+// L'AVIS DU RÉGIME DÉCLARATIF SPÉCIAL (BNC-138, Vue d'ensemble), joué par le levier `banc-micro-bnc` sur le cabinet infirmier (d1) :
+// l'avis ne se juge que sur deux années entières couvertes par un relevé contrôlé (2024 et 2025, les deux années avant celle du
+// banc) sans crédit à traiter. Un relevé contrôlé de vingt-quatre mois, et des recettes rapprochées sous la catégorie des
+// honoraires : 72 000 € en 2024, 90 000 € en 2025 — 2025 au-dessus du seuil de 2026 (83 600 €), 2024 dessous : la phrase la plus
+// longue de l'avis (« micro_apres_depassement »). Sans le levier, rien de ceci.
+function regimeDuBanc(table: string): Ligne[] | null {
+  if (levierDuBanc('banc-micro-bnc') !== '1') return null
+  if (table !== 'lignes_bancaires' && table !== 'controles_releves_bancaires') return null
+  const base = (TABLES[table] ?? []).map((l) => ({ ...l, compte_bancaire_id: l.compte_bancaire_id ?? `cb-${String(l.dossier_id)}-1` }))
+  if (table === 'controles_releves_bancaires') {
+    return [...base, {
+      id: 'cb-d1-2024-2025', dossier_id: 'd1', compte_bancaire_id: 'cb-d1-1', source_fichier: 'releves-2024-2025.csv', solde_initial: 3000,
+      solde_final: 165000, somme_mouvements: 162000, ecart: 0, coherent: true, periode_debut: '2024-01-01', periode_fin: '2025-12-31',
+      created_at: MAINTENANT,
+    }]
+  }
+  const recettes: Ligne[] = []
+  for (const [annee, montant] of [[2024, 18000], [2025, 22500]] as const) {
+    for (const mois of ['03', '06', '09', '12']) {
+      recettes.push({ ...ligne(`mb-${annee}-${mois}`, `${annee}-${mois}-15`, 'VIR CPAM HONORAIRES FICTIFS', montant, 'rapprochee', null, 'c9'), compte_bancaire_id: 'cb-d1-1', mode_reglement: null })
+    }
+  }
+  return [...base, ...recettes]
+}
+
+// LES FACTURES D'ACHAT REÇUES HORS DE LA PLATEFORME (FE-007, Vue d'ensemble), jouées par le levier `banc-hors-plateforme` : trois achats
+// de septembre 2026 du cabinet infirmier (p1, p2, p3) reçoivent un texte lu qui porte l'identité d'une entreprise française (un numéro
+// de TVA, deux SIREN nommés), un quatrième (p4) n'en a aucun : la recherche en nomme trois et dit celui qu'elle n'a pas pu examiner.
+// Des identifiants fictifs, valides par leur clé. Sans le levier, rien de ceci.
+function horsPlateformeDuBanc(table: string): Ligne[] | null {
+  if (levierDuBanc('banc-hors-plateforme') !== '1' || table !== 'piece_textes_ocr') return null
+  return [...(TABLES.piece_textes_ocr ?? []),
+    { id: 'th1', dossier_id: 'd1', piece_id: 'p1', document_id: null, texte: 'TELECOM PLUS SAS\nTVA intracommunautaire FR44 732 829 320\nFacture 2026-0912\nTotal TTC 39,99 €' },
+    { id: 'th2', dossier_id: 'd1', piece_id: 'p2', document_id: null, texte: 'PHARMA DISTRIB SUD\nSIREN 552 120 222\nFacture 2026-0910\nTotal TTC 186,40 €' },
+    { id: 'th3', dossier_id: 'd1', piece_id: 'p3', document_id: null, texte: 'ENERGIE SERVICES\nRCS Lyon 542 107 651\nFacture 2026-0905\nTotal TTC 84,20 €' },
+  ]
+}
+
 function lignesDuBanc(table: string): Ligne[] {
+  const horsPlateforme = horsPlateformeDuBanc(table)
+  if (horsPlateforme !== null) return horsPlateforme
+  const regime = regimeDuBanc(table)
+  if (regime !== null) return regime
   const honoraires = honorairesDuBanc(table)
   if (honoraires !== null) return honoraires
   const depart = departDuBanc(table)
