@@ -954,6 +954,152 @@ function compteTvaDe(piece: Pick<PieceRow, "type_piece">, immobilisation: boolea
   return immobilisation ? plan.tva_immobilisations : plan.tva_deductible
 }
 
+// ── DÉBUT PARTS PERSONNELLES ─────────────────────────────────────────────────────────────────────
+// LA PART PERSONNELLE D'UNE PIÈCE (conception 64, § 8, point 5) — copiée de src/lib/partsPersonnellesDesMoteurs.ts,
+// src/lib/partNonDeductible.ts (`partAuCentime`, `partageDeLaPiece`) et src/lib/ecritures.ts (`refusDeLaPartPersonnelle`,
+// `compenseesParDate`). Une pièce de dépense peut porter une part personnelle (un repas pris sur le lieu d'exercice, une dépense
+// à usage mixte) : un prélèvement de l'exploitant, jamais une charge. Son écriture porte alors la charge déductible seule au
+// compte de sa catégorie, la TVA de la part professionnelle seule, et la part personnelle, TVA comprise, au compte de
+// l'exploitant du plan ; sans cette copie, l'assistant dirait « à régénérer » l'écriture juste d'une telle pièce, et se tairait
+// sur celle restée entière en charge.
+//
+// LE DRAPEAU. L'assistant n'importe rien de src/lib : `PART_NON_DEDUCTIBLE_PREVUE` redit ici celui de src/lib/partNonDeductible.ts
+// (le garde `agentComptablePartsPersonnelles.test.ts` rougit s'ils divergent). Baissé, l'assistant ne lit pas les colonnes de la
+// part — elles n'existent pas avant la migration `part_personnelle_des_pieces` —, les parts sont ABSENTES, et chaque contrôle
+// juge comme hier, à l'octet près. Levé, il lit les parts AU JETON DE L'APPELANT (`lireLesPartsDuDossier`), pour ses contrôles.
+// Le modèle n'en reçoit rien encore : `lister_pieces` ne lit pas l'identifiant d'une pièce, et sa lecture doit rester un texte ou
+// le choix entre deux (les gardes de VF9C-Q1 et FEC22c2) ; la forme décidée — la raison de la liste fermée et des nombres, jamais
+// un texte libre — se branche au lot de la levée (conception 64, § 8, point 5), et `agentComptablePartsPersonnelles.test.ts`
+// rougit si la constante se lève sans elle.
+const PART_NON_DEDUCTIBLE_PREVUE = false
+
+// Les parts du dossier : ABSENTES (le drapeau baissé — rien ne change), ou LUES en entier, par pièce, en centimes TTC, signées
+// comme la pièce ; une pièce sans part n'y est pas.
+type PartsPersonnelles =
+  | { readonly etat: "absentes" }
+  | { readonly etat: "lues"; readonly parPiece: ReadonlyMap<string, number> }
+
+const PARTS_PERSONNELLES_ABSENTES: PartsPersonnelles = { etat: "absentes" }
+
+// Les parts des pièces lues, selon le drapeau : absentes drapeau baissé ; levé, nulles dès qu'une pièce n'a pas la colonne (non
+// lue, jamais « sans part »).
+function partsPersonnellesSelon(
+  pieces: readonly { id: string; part_personnelle_centimes?: number | null }[], prevue: boolean,
+): PartsPersonnelles | null {
+  if (!prevue) return PARTS_PERSONNELLES_ABSENTES
+  const parPiece = new Map<string, number>()
+  for (const p of pieces) {
+    const centimes = p.part_personnelle_centimes
+    if (centimes === undefined) return null
+    if (centimes !== null && centimes !== 0) parPiece.set(p.id, centimes)
+  }
+  return { etat: "lues", parPiece }
+}
+
+type ArrondiDeLaPart = "aucun" | "au_centime_inferieur" | "au_centime_superieur"
+
+// La part au centime d'un montant entier : `centimes × n / d`, exact, puis au plus proche, la moitié vers le bas (en valeur
+// absolue : vers la part personnelle). Le signe suit le montant. En BigInt, comme src/lib.
+function partAuCentime(centimes: number, fraction: { numerateur: number; denominateur: number }): { centimes: number; arrondi: ArrondiDeLaPart } {
+  const produit = BigInt(Math.abs(centimes)) * BigInt(fraction.numerateur)
+  const d = BigInt(fraction.denominateur)
+  const quotient = produit / d
+  const reste = produit % d
+  const haut = 2n * reste > d
+  const absolu = Number(quotient + (haut ? 1n : 0n))
+  const arrondi: ArrondiDeLaPart = reste === 0n ? "aucun" : haut ? "au_centime_superieur" : "au_centime_inferieur"
+  return { centimes: centimes < 0 ? -absolu : absolu, arrondi }
+}
+
+type PartageDeLaPiece =
+  | { readonly ok: true; readonly chargeCentimes: number; readonly tvaDeductibleCentimes: number; readonly personnelleCentimes: number }
+  | { readonly ok: false; readonly refus: string }
+
+// Charge + TVA déductible + part personnelle = TTC, au centime ; la TVA de la part personnelle ne se déduit pas (hypothèse H5).
+function partageDeLaPiece(entree: {
+  htCentimes: number | null; tvaCentimes: number | null; ttcCentimes: number; personnelleCentimes: number; assujettiTva: boolean
+}): PartageDeLaPiece {
+  const { htCentimes: ht, tvaCentimes: tva, ttcCentimes: ttc, personnelleCentimes: perso, assujettiTva } = entree
+  if (ttc === 0 || Math.sign(perso) * Math.sign(ttc) < 0 || Math.abs(perso) > Math.abs(ttc)) {
+    return { ok: false, refus: "La part personnelle va de zéro au montant TTC de la pièce, dans son sens." }
+  }
+  const pro = ttc - perso
+  if (!assujettiTva) return { ok: true, chargeCentimes: pro, tvaDeductibleCentimes: 0, personnelleCentimes: perso }
+  if (ht == null || tva == null || ht + tva !== ttc) {
+    return { ok: false, refus: "Le hors taxe et la TVA de la pièce ne font pas son TTC : corrigez la pièce avant d'en partager la TVA." }
+  }
+  if (tva === 0) return { ok: true, chargeCentimes: pro, tvaDeductibleCentimes: 0, personnelleCentimes: perso }
+  const tvaPro = partAuCentime(tva, { numerateur: Math.abs(pro), denominateur: Math.abs(ttc) }).centimes
+  return { ok: true, chargeCentimes: pro - tvaPro, tvaDeductibleCentimes: tvaPro, personnelleCentimes: perso }
+}
+
+// Ce qu'un moteur fait d'une pièce : ENTIÈRE (aucune part, ou les parts absentes : le calcul d'hier), PARTAGÉE, ou REFUSÉE.
+type PartageDansLesMoteurs =
+  | { readonly etat: "entiere" }
+  | { readonly etat: "partagee"; readonly chargeCentimes: number; readonly tvaDeductibleCentimes: number; readonly personnelleCentimes: number }
+  | { readonly etat: "refusee"; readonly refus: string }
+
+const PIECE_ENTIERE: PartageDansLesMoteurs = { etat: "entiere" }
+const enCentimesDeLaPart = (euros: number) => Math.round(euros * 100)
+
+// Le partage d'une pièce, sur les montants mêmes que son écriture porte (`montantRetenu`, `tvaVentilee`).
+function partageDansLesMoteurs(
+  piece: Pick<PieceRow, "id" | "montant_ht" | "montant_tva" | "montant_ttc">, partsPersonnelles: PartsPersonnelles, assujettiTva: boolean,
+): PartageDansLesMoteurs {
+  if (partsPersonnelles.etat === "absentes") return PIECE_ENTIERE
+  const personnelleCentimes = partsPersonnelles.parPiece.get(piece.id)
+  if (personnelleCentimes === undefined) return PIECE_ENTIERE
+  if (piece.montant_ttc == null) {
+    return { etat: "refusee", refus: "Le montant TTC de la pièce manque : sa part personnelle ne se retranche de rien." }
+  }
+  const ht = montantRetenu(piece, true)
+  const partage = partageDeLaPiece({
+    htCentimes: ht == null ? null : enCentimesDeLaPart(ht),
+    tvaCentimes: assujettiTva ? enCentimesDeLaPart(tvaVentilee(piece, true)) : null,
+    ttcCentimes: enCentimesDeLaPart(piece.montant_ttc),
+    personnelleCentimes,
+    assujettiTva,
+  })
+  if ("refus" in partage) return { etat: "refusee", refus: partage.refus }
+  return {
+    etat: "partagee",
+    chargeCentimes: partage.chargeCentimes,
+    tvaDeductibleCentimes: partage.tvaDeductibleCentimes,
+    personnelleCentimes: partage.personnelleCentimes,
+  }
+}
+
+// LA PIÈCE QUE SA PART PERSONNELLE RETIENT : une part qui ne se partage pas, ou toute part d'un dossier en engagement
+// (PARTNDE3-Q1). Rien ne s'attend d'elle, et elle n'est pas jugée. Null : rien ne la retient.
+function refusDeLaPartPersonnelle(
+  piece: Pick<PieceRow, "id" | "montant_ht" | "montant_tva" | "montant_ttc">, partsPersonnelles: PartsPersonnelles, assujettiTva: boolean,
+  modele: Pick<ModeleComptable, "mode">,
+): string | null {
+  const partage = partageDansLesMoteurs(piece, partsPersonnelles, assujettiTva)
+  if (partage.etat === "refusee") return `Sa part personnelle ne se partage pas : ${partage.refus}`
+  if (partage.etat === "partagee" && modele.mode === "engagement") {
+    return "Sa part personnelle ne s’écrit pas encore dans une comptabilité d’engagement : la pièce attend que l’écriture de sa facture sache la porter."
+  }
+  return null
+}
+
+// Des lignes d'un même compte et d'une même pièce, réunies par date en leur solde (le débit positif), dans l'ordre de leur
+// première date ; un solde nul ne fait pas de ligne.
+function compenseesParDate(lignes: readonly LigneAttendue[]): LigneAttendue[] {
+  const parDate = new Map<string, { modele: LigneAttendue; centimes: number }>()
+  for (const l of lignes) {
+    const centimes = (l.sens === "debit" ? 1 : -1) * Math.round(l.montant * 100)
+    const deja = parDate.get(l.date)
+    if (deja) deja.centimes += centimes
+    else parDate.set(l.date, { modele: l, centimes })
+  }
+  return [...parDate.values()].filter((x) => x.centimes !== 0).map(({ modele, centimes }): LigneAttendue => ({
+    ...modele, sens: centimes > 0 ? "debit" : "credit", montant: Math.abs(centimes) / 100,
+  }))
+}
+
+// ── FIN PARTS PERSONNELLES ───────────────────────────────────────────────────────────────────────
+
 // ---- Dupliqué depuis src/lib/rattachement.ts et src/lib/alignementBanque.ts ----------------------
 // La date qu'une écriture DOIT porter : celle du paiement quand le rapprochement le connaît, celle de
 // la facture sinon — la règle de la 2035 (CGI, art. 93 : recettes encaissées, dépenses payées). Sans
@@ -1338,38 +1484,60 @@ function repartirLesLignesPartagees(centimes: readonly number[], poids: readonly
 // La charge ou le produit, et sa TVA pour un dossier assujetti, une ligne par date de la pièce — et, le drapeau levé
 // (`ECRITURE_PAR_REGLEMENT`), une par règlement d'une date que plusieurs se partagent. Un montant négatif (un avoir)
 // inverse le sens : `montant` reste positif.
+// ET LA PART PERSONNELLE D'UNE PIÈCE (bloc PARTS PERSONNELLES ; `lignesChargeProduitPartagees`, src/lib/ecritures.ts) : sans
+// défaut. Partagée, la pièce s'écrit en trois parts, chacune répartie par date comme la pièce, la suivante complétant la
+// précédente — la charge déductible, la TVA de la part professionnelle, la part personnelle au compte de l'exploitant du plan.
+// Une part qui ne se partage pas : rien. Sans part, ou les parts absentes : les deux parts d'hier, au bit près.
 function lignesChargeProduitPourPiece(
   piece: PieceRow, cible: CibleComptable, assujettiTva: boolean, paiements: readonly PaiementDePiece[], plan: PlanComptable,
+  partsPersonnelles: PartsPersonnelles,
 ): LigneAttendue[] {
   const sensPiece: Sens = piece.type_piece === "vente" ? "credit" : "debit"
   const ligne = (date: string, compte: string, montant: number): LigneAttendue =>
     ({ date, compte, sens: montant >= 0 ? sensPiece : inverse(sensPiece), montant: Math.abs(montant) })
   // La TVA d'une date complète sa charge : réparties ensemble, comme la pièce, puis la charge ôtée — l'écriture de chaque
   // date tombe juste face à sa banque, et la TVA de la pièce reste entière.
-  const tva = tvaVentilee(piece, assujettiTva)
-  const charge = tva ? montantRetenu(piece, assujettiTva)! : piece.montant_ttc!
+  const partage = partageDansLesMoteurs(piece, partsPersonnelles, assujettiTva)
+  if (partage.etat === "refusee") return []
+  const partagee = partage.etat === "partagee"
+  const tva = partagee ? partage.tvaDeductibleCentimes / 100 : tvaVentilee(piece, assujettiTva)
+  const charge = partagee ? partage.chargeCentimes / 100 : tva ? montantRetenu(piece, assujettiTva)! : piece.montant_ttc!
+  const personnelle = partagee ? partage.personnelleCentimes / 100 : 0
   const paiementsSeuls = cible.paiementsSeuls === true
   const charges = centimesParDate(piece, charge, paiements, paiementsSeuls)
   const tvas = tva
     ? centimesParDate(piece, charge + tva, paiements, paiementsSeuls).map((t, i) => ({ date: t.date, centimes: t.centimes - charges[i].centimes }))
     : []
+  const personnelles = personnelle
+    ? centimesParDate(piece, charge + tva + personnelle, paiements, paiementsSeuls)
+      .map((t, i) => ({ date: t.date, centimes: t.centimes - charges[i].centimes - (tva ? tvas[i].centimes : 0) }))
+    : []
   const compteTva = compteTvaDe(piece, cible.immobilisation, plan)
   const parReglement = ecritureParReglement()
   return charges.flatMap((f, i) => {
     const centimesTva = tva ? tvas[i].centimes : 0
+    const centimesPersonnels = personnelle ? personnelles[i].centimes : 0
     const reglements = parReglement ? reglementsDeLaDate(piece, paiements, f.date) : []
     if (seRepartit(reglements)) {
       // En centimes SIGNÉS, le débit positif, comme le fichier les répartit : un arrondi au demi-centime tombe du même côté.
+      // La part personnelle avant la TVA, qui reste la dernière et complète le total de chaque règlement.
       const signe = sensPiece === "debit" ? 1 : -1
-      const [charge, taxe] = repartirLesLignesPartagees([signe * f.centimes, ...(tva ? [signe * centimesTva] : [])], reglements.map((r) => r.part))
+      const partagees = repartirLesLignesPartagees([
+        signe * f.centimes, ...(personnelle ? [signe * centimesPersonnels] : []), ...(tva ? [signe * centimesTva] : []),
+      ], reglements.map((r) => r.part))
+      const charge = partagees[0]
+      const perso = personnelle ? partagees[1] : null
+      const taxe = tva ? partagees[partagees.length - 1] : null
       return reglements.flatMap((_, k) => [
         ...(charge[k] !== 0 ? [ligne(f.date, cible.compte, (signe * charge[k]) / 100)] : []),
+        ...(perso && perso[k] !== 0 ? [ligne(f.date, plan.exploitant, (signe * perso[k]) / 100)] : []),
         ...(taxe && taxe[k] !== 0 ? [ligne(f.date, compteTva, (signe * taxe[k]) / 100)] : []),
       ])
     }
     // Une part nulle ne fait pas de ligne : la base refuse un montant nul.
     const lignes = f.centimes !== 0 ? [ligne(f.date, cible.compte, f.centimes / 100)] : []
     if (tva && centimesTva !== 0) lignes.push(ligne(f.date, compteTva, centimesTva / 100))
+    if (centimesPersonnels !== 0) lignes.push(ligne(f.date, plan.exploitant, centimesPersonnels / 100))
     return lignes
   })
 }
@@ -1436,14 +1604,18 @@ function planDuPaiement(plan: PlanComptable, paiement: PaiementDePiece, banques:
 
 function lignesTresoreriePourPiece(
   piece: PieceRow, cible: CibleComptable, assujettiTva: boolean, paiements: readonly PaiementDePiece[], plan: PlanComptable,
-  banques: BanquesDuDossier,
+  banques: BanquesDuDossier, partsPersonnelles: PartsPersonnelles,
 ): LigneAttendue[] {
   const autres = [
-    ...lignesChargeProduitPourPiece(piece, cible, assujettiTva, paiements, plan),
+    ...lignesChargeProduitPourPiece(piece, cible, assujettiTva, paiements, plan, partsPersonnelles),
     ...paiements.flatMap((p) => ligneContrepartieDuPaiement(p, planDuPaiement(plan, p, banques)) ?? []),
   ]
   const dirigeant = ligneContrepartieDirigeant(piece, autres, paiements, plan)
-  return dirigeant && estContrepartieDirigeant(piece, cible, dirigeant, plan) ? [...autres, dirigeant] : autres
+  if (!dirigeant || !estContrepartieDirigeant(piece, cible, dirigeant, plan)) return autres
+  // LA NOTE DE FRAIS DE L'EXPLOITANT QUI PORTE UNE PART PERSONNELLE (PARTNDE3-Q3) : déjà face à son compte, sa part personnelle
+  // s'y compense — à chaque date, une seule ligne au compte de l'exploitant, leur solde. Sans part, la contrepartie d'hier.
+  if (!autres.some((l) => l.compte === plan.exploitant)) return [...autres, dirigeant]
+  return [...autres.filter((l) => l.compte !== plan.exploitant), ...compenseesParDate([...autres, dirigeant].filter((l) => l.compte === plan.exploitant))]
 }
 
 // En ENGAGEMENT, l'écriture de la FACTURE, à sa date (le dépôt à défaut) : la charge ou le produit, sa TVA, et le
@@ -1577,10 +1749,12 @@ function lignesEngagementAvecEcarts(
 // Ce qu'une pièce produit selon le MODÈLE COMPTABLE du dossier.
 function lignesPourPiece(
   piece: PieceRow, cible: CibleComptable, assujettiTva: boolean, paiements: readonly PaiementDePiece[], modele: ModeleComptable,
-  banques: BanquesDuDossier,
+  banques: BanquesDuDossier, partsPersonnelles: PartsPersonnelles,
 ): LigneAttendue[] {
   // Une banque qui ne se sait pas RETIENT la pièce : rien ne s'attend d'elle (MCB5, bloc BANQUES DU DOSSIER).
   if (refusDesBanquesDesPaiements(paiements, banques) !== null) return []
+  // Une part personnelle qui ne se partage pas, ou toute part en engagement, la retient aussi (bloc PARTS PERSONNELLES).
+  if (refusDeLaPartPersonnelle(piece, partsPersonnelles, assujettiTva, modele) !== null) return []
   // EN ENGAGEMENT, LE RELEVÉ SEUL RÈGLE (étape C13, comme src/lib/ecritures.ts) : la base refuse le paiement par la caisse
   // d'une pièce d'un dossier en engagement, et sa garde n'admettrait pas la ligne de tiers d'un règlement — un paiement par
   // la caisse n'y fait aucun règlement.
@@ -1589,7 +1763,7 @@ function lignesPourPiece(
     ? (ECARTS_DE_REGLEMENT_PREVUS
       ? lignesEngagementAvecEcarts(piece, cible, assujettiTva, modele.compteNotesDeFrais, paiements.filter(estParLeReleve), modele.plan, banques)
       : lignesEngagementPourPiece(piece, cible, assujettiTva, modele.compteNotesDeFrais, paiements.filter(estParLeReleve), modele.plan, banques))
-    : lignesTresoreriePourPiece(piece, cible, assujettiTva, paiements, modele.plan, banques)
+    : lignesTresoreriePourPiece(piece, cible, assujettiTva, paiements, modele.plan, banques, partsPersonnelles)
 }
 
 // ---- Dupliqué depuis src/lib/ecritures.ts --------------------------------------------------------
@@ -1665,13 +1839,19 @@ function estContrepartieDirigeant(
 // Le TTC et la TVA que l'écriture d'une pièce doit porter, signés par rapport à son sens (`attenduDeLaPiece`,
 // src/lib/ecritures.ts) : ceux de la pièce, sauf la pièce citée par une facture reprise (A8c4, `paiementsSeuls`), qui ne
 // s'écrit qu'à ses paiements — les siens sont ceux que la génération écrit.
+// Et la pièce qui porte une part personnelle (bloc PARTS PERSONNELLES) : sa TVA est celle de la part professionnelle, et le
+// total que ses lignes jugées portent est celui que la génération y écrit — ses lignes au compte de l'exploitant comprises,
+// sauf pour la note de frais face à lui, dont elles se jugent avec sa contrepartie.
 function attenduDeLaPiece(
   p: PieceRow, cible: CibleComptable, assujettiTva: boolean, paiementsPiece: readonly PaiementDePiece[], plan: PlanComptable,
+  partsPersonnelles: PartsPersonnelles,
 ): { ttc: number; tva: number } {
-  if (cible.paiementsSeuls !== true) return { ttc: p.montant_ttc ?? 0, tva: tvaVentilee(p, assujettiTva) }
+  const partagee = partageDansLesMoteurs(p, partsPersonnelles, assujettiTva).etat === "partagee"
+  if (cible.paiementsSeuls !== true && !partagee) return { ttc: p.montant_ttc ?? 0, tva: tvaVentilee(p, assujettiTva) }
   const sensPiece: Sens = p.type_piece === "vente" ? "credit" : "debit"
   const compteTva = compteTvaDe(p, cible.immobilisation, plan)
-  const generees = lignesChargeProduitPourPiece(p, cible, assujettiTva, paiementsPiece, plan)
+  const generees = lignesChargeProduitPourPiece(p, cible, assujettiTva, paiementsPiece, plan, partsPersonnelles)
+    .filter((l) => !estContrepartieDirigeant(p, cible, l, plan))
   const somme = (ls: readonly LigneAttendue[]) => ls.reduce((s, l) => s + (l.sens === sensPiece ? l.montant : -l.montant), 0)
   return { ttc: somme(generees), tva: somme(generees.filter((l) => l.compte === compteTva)) }
 }
@@ -1682,7 +1862,7 @@ function attenduDeLaPiece(
 // est de répondre « quelles sont les anomalies ? ». Deux livrables, deux réponses.
 function tresorerieDesynchronisee(
   p: PieceRow, cible: CibleComptable, groupe: readonly EcritureRow[], assujettiTva: boolean,
-  paiementsPiece: readonly PaiementDePiece[], plan: PlanComptable, banques: BanquesDuDossier,
+  paiementsPiece: readonly PaiementDePiece[], plan: PlanComptable, banques: BanquesDuDossier, partsPersonnelles: PartsPersonnelles,
 ): boolean {
   // La contrepartie d'une note de frais au compte de l'exploitant est une contrepartie, comme la banque : elle se
   // compare à part, à la fin. Celle d'un paiement par la caisse aussi (étape C13).
@@ -1697,7 +1877,11 @@ function tresorerieDesynchronisee(
   // signalée dès la première — celui que la génération écrit (`compteTvaDe`) : la facture d'un bien
   // passe en 445620, celle d'une charge en 445660.
   const compteTva = compteTvaDe(p, cible.immobilisation, plan)
-  const surUnAutreCompte = lignes.some((e) => e.compte !== cible.compte && e.compte !== compteTva)
+  // Et la part personnelle d'une pièce au compte de l'exploitant (bloc PARTS PERSONNELLES) : une ligne que la génération écrit,
+  // seulement là où la pièce en porte une.
+  const partagee = partageDansLesMoteurs(p, partsPersonnelles, assujettiTva).etat === "partagee"
+  const surUnAutreCompte = lignes.some((e) => e.compte !== cible.compte && e.compte !== compteTva
+    && !(partagee && e.compte === plan.exploitant))
   if (surUnAutreCompte) return true
   // LA VENTILATION DE LA TVA, que le total ne peut pas voir : corriger `montant_tva` en gardant le
   // TTC laisse la somme du groupe rigoureusement inchangée, les deux lignes se compensant. La TVA
@@ -1705,7 +1889,7 @@ function tresorerieDesynchronisee(
   const tvaEnregistree = lignes
     .filter((e) => e.compte === compteTva)
     .reduce((s, e) => s + (e.sens === sensPiece ? e.montant : -e.montant), 0)
-  const attendu = attenduDeLaPiece(p, cible, assujettiTva, paiementsPiece, plan)
+  const attendu = attenduDeLaPiece(p, cible, assujettiTva, paiementsPiece, plan, partsPersonnelles)
   if (Math.abs(tvaEnregistree - attendu.tva) > EPSILON_EQUILIBRE) return true
   // LA DATE, et elle coûte plus cher que le compte : une pièce validée sans date reçoit une
   // écriture datée de son DÉPÔT, et « Retrouver les dates manquantes » écrit ensuite `date_piece`
@@ -1728,7 +1912,9 @@ function tresorerieDesynchronisee(
     return [...soldes].filter(([, centimes]) => centimes !== 0).map(([cle, centimes]) => `${cle}|${centimes}`).sort()
   }
   const presentes = soldesParDate(lignes)
-  const chargesGenerees = lignesChargeProduitPourPiece(p, cible, assujettiTva, paiementsPiece, plan)
+  // Les lignes de la note de frais au compte de l'exploitant — sa part personnelle — se jugent avec sa contrepartie, à la fin.
+  const chargesGenerees = lignesChargeProduitPourPiece(p, cible, assujettiTva, paiementsPiece, plan, partsPersonnelles)
+    .filter((l) => !estContrepartieDirigeant(p, cible, l, plan))
   const generees = soldesParDate(chargesGenerees)
   if (presentes.length !== generees.length || presentes.some((c, i) => c !== generees[i])) return true
   // ET LE DÉCOUPAGE D'UNE DATE ENTRE SES RÈGLEMENTS (lot FEC22c2, copie FEC22c3), que les soldes ne voient pas : là où la
@@ -1752,7 +1938,7 @@ function tresorerieDesynchronisee(
   const cle = (l: { date: string; sens: string; montant: number }) =>
     [p.date_piece ? l.date : "", l.sens, Math.round(l.montant * 100)].join("|")
   const dirigeantPresent = groupe.filter((e) => estContrepartieDirigeant(p, cible, e, plan)).map(cle).sort()
-  const dirigeantAttendu = lignesTresoreriePourPiece(p, cible, assujettiTva, paiementsPiece, plan, banques)
+  const dirigeantAttendu = lignesTresoreriePourPiece(p, cible, assujettiTva, paiementsPiece, plan, banques, partsPersonnelles)
     .filter((l) => estContrepartieDirigeant(p, cible, l, plan)).map(cle).sort()
   return dirigeantPresent.length !== dirigeantAttendu.length || dirigeantPresent.some((c, i) => c !== dirigeantAttendu[i])
 }
@@ -1880,12 +2066,14 @@ function partieOuverteDesynchronisee(
 // ouverte. `exemplaires` : les pièces exemplaires d'une facture source (bloc FACTURES SOURCES, `exemplairesDesSources`),
 // sans valeur par défaut — leur écriture est sans objet : la dire « en attente de rapprochement » enverrait chercher dans
 // Banque le paiement d'une pièce qui ne se règle plus, c'est sa facture qui s'encaisse ; la dire « déséquilibrée »
-// enverrait la régénérer.
+// enverrait la régénérer. `partsPersonnelles` (bloc PARTS PERSONNELLES), sans défaut : l'écriture attendue d'une pièce qui porte
+// une part personnelle est partagée ; une pièce que sa part retient n'est pas jugée.
 function analyserEcritures(
   ecritures: EcritureRow[], aComptabiliser: PieceAComptabiliser[], assujettiTva: boolean,
   paiements: ReadonlyMap<string, readonly PaiementDePiece[]>, modele: ModeleComptable, frontiere: string | null,
   exemplaires: ReadonlySet<string>,
   banques: BanquesDuDossier,
+  partsPersonnelles: PartsPersonnelles,
 ) {
   // Les banques du dossier (MCB5, bloc BANQUES DU DOSSIER) : une contrepartie de banque se reconnaît sur l'ENSEMBLE des 512
   // du dossier, chaque paiement attend la sienne au 512 du compte de son mouvement, et une pièce dont une banque ne se sait
@@ -1929,15 +2117,16 @@ function analyserEcritures(
     const groupe = piecesParGroupe.get(piece.id) ?? []
     const paiementsPiece = paiements.get(piece.id) ?? []
     if (refusDesBanquesDesPaiements(paiementsPiece, banques) !== null) return false
+    if (refusDeLaPartPersonnelle(piece, partsPersonnelles, assujettiTva, modele) !== null) return false
     if (frontiere !== null) {
-      const attendues = lignesPourPiece(piece, cible, assujettiTva, paiementsPiece, modele, banques)
+      const attendues = lignesPourPiece(piece, cible, assujettiTva, paiementsPiece, modele, banques, partsPersonnelles)
       if ([...groupe, ...attendues].some((l) => estFigee(l.date, frontiere))) {
         return partieOuverteDesynchronisee(groupe, attendues, frontiere)
       }
     }
     return modele.mode === "engagement"
       ? engagementDesynchronise(piece, cible, groupe, assujettiTva, paiementsPiece, modele.compteNotesDeFrais, modele.plan, banques)
-      : tresorerieDesynchronisee(piece, cible, groupe, assujettiTva, paiementsPiece, modele.plan, banques)
+      : tresorerieDesynchronisee(piece, cible, groupe, assujettiTva, paiementsPiece, modele.plan, banques, partsPersonnelles)
   }).map(({ piece }) => piece)
 
   return { nbSansContrepartie, piecesSansContrepartie, groupesDesequilibres, piecesDesynchronisees }
@@ -4631,6 +4820,29 @@ async function lireLesComptesDuDossier(appelant: ReturnType<typeof createClient>
   return { etat: "lus", comptes: lus.lignes.map(({ id, principal, compte, compte_propre_depuis }) => ({ id, principal, compte, compte_propre_depuis })) }
 }
 
+// LES PARTS PERSONNELLES DES PIÈCES VALIDÉES (bloc PARTS PERSONNELLES), lues AU JETON DE L'APPELANT, le drapeau levé seulement :
+// l'identifiant, le dossier et la part en centimes — rien d'autre. Baissé, rien ne part (la colonne n'existe pas avant la
+// migration) et les parts sont absentes : chaque contrôle juge comme hier. Lue en partie, rendue d'un autre dossier, sans la
+// colonne, ou sans une des pièces validées que les contrôles jugent (`pieces`) : illisible — une pièce partagée qu'on croirait
+// entière serait dite « à régénérer » à tort, et une écriture restée entière passerait pour juste.
+async function lireLesPartsDuDossier(
+  appelant: ReturnType<typeof createClient>, dossierId: string, pieces: readonly Pick<PieceRow, "id">[],
+): Promise<{ parts: PartsPersonnelles } | { motif: string }> {
+  if (!PART_NON_DEDUCTIBLE_PREVUE) return { parts: PARTS_PERSONNELLES_ABSENTES }
+  const lus = await lireTout<{ id: string; dossier_id: string; part_personnelle_centimes?: number | null }>((debut, fin) =>
+    appelant.from("pieces").select("id, dossier_id, part_personnelle_centimes", { count: "exact" })
+      .eq("dossier_id", dossierId).eq("statut", "validee").order("id").range(debut, fin))
+  if (!lus.complete) return { motif: lus.motif ?? "lecture incomplète" }
+  if (lus.lignes.some((l) => l.dossier_id !== dossierId)) return { motif: "une ligne rendue n'est pas de ce dossier" }
+  if (lus.lignes.some((l) => l.part_personnelle_centimes != null && !Number.isSafeInteger(l.part_personnelle_centimes))) {
+    return { motif: "une part rendue n'est pas un nombre de centimes" }
+  }
+  const relues = new Set(lus.lignes.map((l) => l.id))
+  if (pieces.some((p) => !relues.has(p.id))) return { motif: "une pièce validée n'a pas été relue" }
+  const parts = partsPersonnellesSelon(lus.lignes, true)
+  return parts === null ? { motif: "la part d'une pièce n'a pas été relue" } : { parts }
+}
+
 async function piecesCiteesDuDossier(
   appelant: ReturnType<typeof createClient>, dossierId: string,
 ): Promise<{ citees: PiecesCitees } | { motif: string }> {
@@ -5698,7 +5910,14 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
     const banquesInconnues = phraseDesBanquesInconnues(banques, mouvementsSansBanque(rReleve.lignes, banques))
     // La frontière de validation : rien de ce qu'elle fige ne se réclame plus, comme dans la Checklist.
     const frontiere = frontiereDeValidation(rValides.lignes.map((v) => v.annee))
-    const { piecesSansContrepartie, groupesDesequilibres, piecesDesynchronisees } = analyserEcritures(ecrituresTyped, aComptabiliser, dossier.assujetti_tva, paiements, modele, frontiere, exemplaires, banques)
+    // LES PARTS PERSONNELLES DES PIÈCES (bloc PARTS PERSONNELLES), comme la Checklist : lues au jeton de l'appelant, le drapeau
+    // levé seulement ; baissé, absentes, sans lecture. Illisibles, ces contrôles se ferment, comme devant des pièces citées
+    // illisibles : la Vue d'ensemble se tait de même (conception 64, § 8, point 3).
+    const lectureDesParts = await lireLesPartsDuDossier(ctx.appelant, dossierId, piecesTyped)
+    if ("motif" in lectureDesParts) {
+      return { erreur: `La part personnelle des pièces de ce dossier n'a pas pu être lue (${lectureDesParts.motif}) : l'écriture d'une pièce qui en porte une ne passe pas sa part personnelle en charge, et ces contrôles la jugeraient sans elle. Ses contrôles ne sont pas disponibles pour ce dossier — ne tire aucune conclusion sur son état, et renvoie l'utilisateur à la Vue d'ensemble et à l'onglet Écritures, qui les disent.` }
+    }
+    const { piecesSansContrepartie, groupesDesequilibres, piecesDesynchronisees } = analyserEcritures(ecrituresTyped, aComptabiliser, dossier.assujetti_tva, paiements, modele, frontiere, exemplaires, banques, lectureDesParts.parts)
     // Les lettrages faits à la main (bloc LETTRAGE MANUEL), revérifiés sur TOUTES les pièces du dossier, comme dans la
     // Checklist : une facture qu'un lettrage qui tient solde avec son avoir n'attend plus de règlement. En trésorerie
     // rien ne se lettre, et la liste est vide.
@@ -6198,7 +6417,8 @@ Règles impératives :
 - Un mouvement du relevé peut être ÉCRIT SUR UN COMPTE DE BILAN : un virement vers un autre compte du professionnel (épargne, second compte bancaire) ou depuis lui au ${plan.virements_internes} Virements internes, un dépôt de garantie versé ou rendu au ${plan.depots_cautionnements_verses} Dépôts et cautionnements versés, ou un autre compte de bilan choisi par le cabinet. Son écriture, face au ${plan.banque}, n'a pas de pièce — le relevé en est le justificatif — : ce n'est pas une anomalie, et ce n'est ni une charge ni une recette. Un mouvement IGNORÉ, lui, n'est écrit nulle part : absent du FEC, il convient à un doublon ou à un mouvement antérieur à la reprise du dossier ; un mouvement réel ignoré est un point à traiter.
 - La CAISSE du dossier (onglet Caisse, un dossier en trésorerie) : une RECETTE EN ESPÈCES sans facture — le total des espèces reçues un jour, pour une nature —, des espèces rendues, un APPORT en caisse ou un PRÉLÈVEMENT en espèces de l'exploitant s'écrit au jour de l'opération, sans pièce ni mouvement, face au compte de la caisse (${plan.caisse} Caisse ${caisseDuCatalogue(reponsePlan) ? "dans le plan par défaut" : "dans le plan du dossier"}) : la recette à son compte de produit — sa TVA au ${plan.tva_collectee} pour un dossier redevable —, et elle compte dans la 2035 à sa date ; l'apport et le prélèvement au compte de l'exploitant, ni charge ni recette. Son justificatif est le brouillard de caisse que l'exploitant tient hors de l'application : ce n'est pas une anomalie. La caisse ne nomme personne — le détail, recette par recette, reste à ce brouillard — : ne le demande pas, ne le devine pas (lister_ecritures nomme une opération de caisse par sa nature, sa date et son montant). Un VERSEMENT d'espèces en banque est un crédit du relevé écrit sur le compte de la caisse, et un retrait d'espèces pour la caisse un débit : ni recette ni charge — la recette est déjà comptée à la caisse. Une PIÈCE PAYÉE EN ESPÈCES par la caisse a sa contrepartie au compte de la caisse, au jour du paiement, à la place de la banque (lister_ecritures nomme cette ligne comme sa pièce) : elle n'attend aucun rapprochement, ce n'est pas une anomalie, et elle compte dans la 2035 à cette date. Les contrôles de la caisse — opérations à reprendre, caisse négative, recettes à revoir, versements d'espèces rangés en recette — ne sont pas vérifiés par l'assistant (points_a_traiter : caisse) : renvoie à l'onglet Caisse et à la Vue d'ensemble, qui les disent.
 - Un VIREMENT peut RÉGLER PLUSIEURS PIÈCES (un paiement qui solde plusieurs factures, un avoir déduit d'un paiement) : chaque pièce reçoit sa PART du mouvement, qui la paie à la date du mouvement. Une pièce payée en plusieurs fois porte au brouillon une ligne de banque par paiement, au montant de ce paiement : ce n'est pas une anomalie.
-- Une ÉCHÉANCE D'EMPRUNT rapprochée s'écrit face au ${plan.banque}, sans pièce, sur trois comptes : le capital remboursé au ${plan.emprunt} (une dette qui diminue — ni charge ni recette), les intérêts au ${plan.interets_emprunt} et l'assurance au ${plan.assurance_emprunt}, qui comptent dans la 2035 à la date du prélèvement. Le DÉBLOCAGE d'un emprunt crédite le ${plan.emprunt} face au ${plan.banque} : ce n'est pas une recette. Rien de cela n'est une anomalie.
+- Une ÉCHÉANCE D'EMPRUNT rapprochée s'écrit face au ${plan.banque}, sans pièce, sur trois comptes : le capital remboursé au ${plan.emprunt} (une dette qui diminue — ni charge ni recette), les intérêts au ${plan.interets_emprunt} et l'assurance au ${plan.assurance_emprunt}, qui comptent dans la 2035 à la date du prélèvement. Le DÉBLOCAGE d'un emprunt crédite le ${plan.emprunt} face au ${plan.banque} : ce n'est pas une recette. Rien de cela n'est une anomalie.${PART_NON_DEDUCTIBLE_PREVUE ? `
+- Une pièce de dépense peut porter une PART PERSONNELLE — des repas pris sur le lieu d'exercice, dont seuls les frais supplémentaires se déduisent, ou une dépense à usage mixte, dont seule la part professionnelle est une charge. ${dossierRow.mode_comptable === "engagement" ? "Dans ce dossier en engagement, une telle pièce ne s'écrit pas encore : elle attend que l'écriture de sa facture sache porter la part, et l'onglet Écritures la nomme ; ce n'est pas une anomalie à régénérer." : `Son écriture porte la charge déductible seule au compte de sa catégorie, la TVA de la part professionnelle seule, et la part personnelle, TVA comprise, au ${plan.exploitant} Compte de l'exploitant (un prélèvement, ni charge ni recette), à chaque date de paiement ; seule la charge déductible compte dans la 2035. Ce n'est pas une anomalie.`}` : ""}
 - La facture d'un BIEN IMMOBILISÉ (inscrit au registre des immobilisations) s'écrit sur le compte d'immobilisation de sa nature (classe 2 : 218300, 215400…), pas en charge, sa TVA au ${plan.tva_immobilisations} : c'est son acquisition, qui ne compte pas dans la 2035 — le bien y compte par ses dotations. Celle d'un bien acquis avant l'ouverture d'un dossier repris ne s'écrit pas : la balance reprise porte déjà sa valeur. Rien de cela n'est une anomalie.
 - Une DOTATION AUX AMORTISSEMENTS s'écrit au 31 décembre de son exercice, sans pièce ni mouvement : le ${plan.dotations_amortissements} au débit, le compte d'amortissement du bien (28…) au crédit, au journal des opérations diverses, avec le tableau d'amortissement du bien pour justificatif. Elle compte prorata temporis depuis la mise en service du bien, en case CH de la 2035.${CUMUL_REPRIS_PREVU ? " Celle d'un bien repris qui porte le cumul de son ancien tableau d'amortissement continue depuis lui : la valeur nette restante répartie sur la durée qui reste du plan." : ""} Ce n'est pas une anomalie.
 - Le FORFAIT KILOMÉTRIQUE d'un véhicule du cadre 7 s'écrit au 31 décembre de son exercice, sans pièce ni mouvement : l'indemnité du barème au débit du ${plan.indemnites_kilometriques}, au crédit du compte du dirigeant — ${dossierRow.mode_comptable === "engagement" ? dossierRow.compte_notes_de_frais : `${plan.exploitant} Compte de l'exploitant`} —, au journal des opérations diverses, avec le barème kilométrique de l'année pour justificatif. Il compte en case BJ de la 2035, et les frais de ce véhicule ne figurent alors à aucun autre poste. Ce n'est pas une anomalie.

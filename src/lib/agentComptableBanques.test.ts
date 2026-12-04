@@ -15,7 +15,7 @@ import { NON_VALIDEE } from '../test/ecritures'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { SANS_VIREMENT_MIXTE } from '../test/ventesFacturees'
 import { blocDesBanques } from '../test/copieAuPlan'
-import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
+import { PARTS_PERSONNELLES_ABSENTES, type PartsPersonnelles } from './partsPersonnellesDesMoteurs'
 
 // LA JAMBE DE BANQUE PAR COMPTE BANCAIRE, DANS L'ASSISTANT (MCB5, cinquième partie ; ligne 26.6).
 //
@@ -59,9 +59,9 @@ const detecteursDe = (source: string) => executer<Detecteurs>(
   'mouvementsSurUnCompteDeBilanDesynchronises, paiementsTvaDesynchronises')
 
 interface Analyse {
-  lignesPourPiece: (p: Piece, c: CibleComptable, a: boolean, paiements: readonly unknown[], m: ModeleComptable, b: src.BanquesDuDossier) => { date: string; compte: string; sens: string; montant: number; ligne_bancaire_id?: string | null }[]
+  lignesPourPiece: (p: Piece, c: CibleComptable, a: boolean, paiements: readonly unknown[], m: ModeleComptable, b: src.BanquesDuDossier, parts: PartsPersonnelles) => { date: string; compte: string; sens: string; montant: number; ligne_bancaire_id?: string | null }[]
   analyserEcritures: (e: EcritureBrouillon[], a: ({ piece: Piece } & CibleComptable)[], assujetti: boolean, paiements: ReturnType<typeof paiementsDesPieces>,
-    m: ModeleComptable, f: string | null, exemplaires: ReadonlySet<string>, b: src.BanquesDuDossier) => { piecesDesynchronisees: Piece[]; piecesSansContrepartie: string[] }
+    m: ModeleComptable, f: string | null, exemplaires: ReadonlySet<string>, b: src.BanquesDuDossier, parts: PartsPersonnelles) => { piecesDesynchronisees: Piece[]; piecesSansContrepartie: string[] }
   paiementsDesPieces: typeof paiementsDesPieces
 }
 function analyseDe(source: string): Analyse {
@@ -208,7 +208,7 @@ function memePiece(copie: Analyse) {
       for (const banques of BANQUES) {
         const p = piece()
         const attendues = lignesPourPiece('d', p, CIBLE, true, paiements.get('p1') ?? [], modele, banques, PARTS_PERSONNELLES_ABSENTES)
-        expect(copie.lignesPourPiece(p, CIBLE, true, paiements.get('p1') ?? [], modele, banques))
+        expect(copie.lignesPourPiece(p, CIBLE, true, paiements.get('p1') ?? [], modele, banques, PARTS_PERSONNELLES_ABSENTES))
           .toEqual(attendues.map(({ date, compte, sens, montant, ligne_bancaire_id }) => ({ date, compte, sens, montant, ...(ligne_bancaire_id ? { ligne_bancaire_id } : {}) })))
         // Le brouillon écrit sous la banque du rôle, puis sous celle du livret : la copie le juge comme src/lib.
         for (const banque of [PLAN.banque, LIVRET]) {
@@ -217,7 +217,7 @@ function memePiece(copie: Analyse) {
               compte: l.compte === PLAN.banque ? banque : l.compte, sens: l.sens, montant: l.montant }))
           const a = [{ piece: p, ...CIBLE }]
           const deSrc = analyserEcritures(brouillon, a, true, paiements, modele, null, new Set(), banques, PARTS_PERSONNELLES_ABSENTES)
-          const ici = copie.analyserEcritures(brouillon, a, true, paiements, modele, null, new Set(), banques)
+          const ici = copie.analyserEcritures(brouillon, a, true, paiements, modele, null, new Set(), banques, PARTS_PERSONNELLES_ABSENTES)
           expect(ids(ici.piecesDesynchronisees)).toEqual(ids(deSrc.piecesDesynchronisees))
           expect(ici.piecesSansContrepartie).toEqual(deSrc.piecesSansContrepartie)
         }
@@ -232,18 +232,18 @@ function memePiece(copie: Analyse) {
   const brouillon = (banque: string) => juste.map((l, i) => ecriture({ id: `e${i}`, piece_id: 'p1', ligne_bancaire_id: l.ligne_bancaire_id ?? null,
     date: l.date, compte: l.compte === LIVRET ? banque : l.compte, sens: l.sens, montant: l.montant }))
   const a = [{ piece: piece(), ...CIBLE }]
-  expect(ids(copie.analyserEcritures(brouillon(LIVRET), a, true, paiements, MODELE, null, new Set(), PAR_COMPTE).piecesDesynchronisees)).toEqual([])
-  expect(ids(copie.analyserEcritures(brouillon(PLAN.banque), a, true, paiements, MODELE, null, new Set(), PAR_COMPTE).piecesDesynchronisees)).toEqual(['p1'])
-  expect(copie.analyserEcritures(brouillon(LIVRET), a, true, paiements, MODELE, null, new Set(), PAR_COMPTE).piecesSansContrepartie).toEqual([])
+  expect(ids(copie.analyserEcritures(brouillon(LIVRET), a, true, paiements, MODELE, null, new Set(), PAR_COMPTE, PARTS_PERSONNELLES_ABSENTES).piecesDesynchronisees)).toEqual([])
+  expect(ids(copie.analyserEcritures(brouillon(PLAN.banque), a, true, paiements, MODELE, null, new Set(), PAR_COMPTE, PARTS_PERSONNELLES_ABSENTES).piecesDesynchronisees)).toEqual(['p1'])
+  expect(copie.analyserEcritures(brouillon(LIVRET), a, true, paiements, MODELE, null, new Set(), PAR_COMPTE, PARTS_PERSONNELLES_ABSENTES).piecesSansContrepartie).toEqual([])
   // Une pièce que rien ne paie, dont une ligne est au 512 du livret : une contrepartie de banque, jamais « sans contrepartie ».
   const sansPaiement = new Map()
   for (const modele of [MODELE, ENGAGEMENT]) {
     const deSrc = analyserEcritures(brouillon(LIVRET), a, true, sansPaiement, modele, null, new Set(), PAR_COMPTE, PARTS_PERSONNELLES_ABSENTES)
-    const ici = copie.analyserEcritures(brouillon(LIVRET), a, true, sansPaiement, modele, null, new Set(), PAR_COMPTE)
+    const ici = copie.analyserEcritures(brouillon(LIVRET), a, true, sansPaiement, modele, null, new Set(), PAR_COMPTE, PARTS_PERSONNELLES_ABSENTES)
     expect(ici.piecesSansContrepartie).toEqual(deSrc.piecesSansContrepartie)
     expect(ids(ici.piecesDesynchronisees)).toEqual(ids(deSrc.piecesDesynchronisees))
   }
-  expect(copie.analyserEcritures(brouillon(LIVRET), a, true, sansPaiement, MODELE, null, new Set(), PAR_COMPTE).piecesSansContrepartie).toEqual([])
+  expect(copie.analyserEcritures(brouillon(LIVRET), a, true, sansPaiement, MODELE, null, new Set(), PAR_COMPTE, PARTS_PERSONNELLES_ABSENTES).piecesSansContrepartie).toEqual([])
 }
 
 describe('agent-comptable / la contrepartie d’une pièce sous deux comptes bancaires (copie déployée)', () => {
@@ -299,6 +299,6 @@ describe('le garde-fou du bloc BANQUES DU DOSSIER sait encore échouer', () => {
   })
   it('attrape une pièce d’une banque inconnue qui n’est plus retenue', () => {
     echoue(() => memePiece(analyseDe(planter(sourceDeployee(),
-      '  if (refusDesBanquesDesPaiements(paiements, banques) !== null) return []\n  // EN ENGAGEMENT', '  // EN ENGAGEMENT'))))
+      '  if (refusDesBanquesDesPaiements(paiements, banques) !== null) return []\n  // Une part personnelle', '  // Une part personnelle'))))
   })
 })

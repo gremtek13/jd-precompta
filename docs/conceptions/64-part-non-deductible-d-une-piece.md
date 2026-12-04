@@ -127,7 +127,7 @@ annuel et par véhicule, mieux tenu sur le véhicule que sur chaque pièce de ca
    piste d'audit (la part citée, sa raison, sa trace).
 4. L'écran : un champ dans la fiche d'une pièce de dépense (`FichePiece.tsx`) — la raison, le nombre de repas ou la fraction,
    la part calculée avant le clic, l'arrondi dit, « Retirer » ; refusé et dit pour une pièce figée ou immobilisée.
-5. L'assistant : lire la part sur la pièce (jamais les montants des repas).
+5. (Fait le 04/12/2026 : ci-dessous.) L'assistant : lire la part sur la pièce (jamais les montants des repas).
 6. Une pièce qui porte une part ne devrait pas entrer au registre des immobilisations : la fonction refuse aujourd'hui de poser
    une part sur un bien, pas d'immobiliser une pièce qui en porte une — une garde à ajouter, ou un refus de l'écran.
 7. La sauvegarde : les colonnes partent avec la ligne ; la restauration passe par le super-administrateur, la contrainte
@@ -181,7 +181,7 @@ annuel et par véhicule, mieux tenu sur le véhicule que sur chaque pièce de ca
 - Restent : (le FEC et la piste d'audit, faits : ci-dessous) ; la
   composition en engagement ; la copie de l'assistant (`supabase/functions/agent-comptable` : `lignesChargeProduitPourPiece`,
   `lignesTresoreriePourPiece`, `compenseesParDate`, `refusDeLaPartPersonnelle`, `tresorerieDesynchronisee`, `attenduDeLaPiece`,
-  `analyserEcritures`, `lignesPourPiece`, et la lecture des parts) ; les points 1, 4 à 7 ; PARTNDE3-Q1 à Q3.
+  `analyserEcritures`, `lignesPourPiece`, et la lecture des parts — faite, ci-dessous) ; les points 1, 4, 6 et 7 ; PARTNDE3-Q1 à Q3.
 
 ### Le point 3, suite, fait le 04/12/2026 : le FEC et la piste d'audit (derrière le même drapeau)
 
@@ -200,6 +200,34 @@ annuel et par véhicule, mieux tenu sur le véhicule que sur chaque pièce de ca
   fraction, puis la part et le total — jamais un texte libre ; une colonne « Part personnelle » n'apparaît au CSV que si une
   ligne en porte, la piste d'hier à l'octet sinon. Parts illisibles : l'export de la piste se refuse dans l'onglet Écritures.
 - Reste ouverte PARTNDF-Q1 (ci-dessous).
+
+### Le point 5, fait le 04/12/2026 : l'assistant (derrière sa constante jumelle, baissée)
+
+- `supabase/functions/agent-comptable/index.ts`, bloc `PARTS PERSONNELLES` : `PART_NON_DEDUCTIBLE_PREVUE` (la jumelle de
+  `lib/partNonDeductible.ts`), `PartsPersonnelles`, `partsPersonnellesSelon`, `partAuCentime`, `partageDeLaPiece`,
+  `partageDansLesMoteurs`, `refusDeLaPartPersonnelle` et `compenseesParDate`. Les copies de
+  `lignesChargeProduitPourPiece` (la forme de `lignesChargeProduitPartagees`), `lignesTresoreriePourPiece`, `lignesPourPiece`,
+  `attenduDeLaPiece`, `tresorerieDesynchronisee` et `analyserEcritures` prennent les parts sans défaut. L'assistant ne copie aucun
+  moteur de la 2035 : rien d'autre ne lit les parts.
+- La lecture : `lireLesPartsDuDossier`, au jeton de l'appelant, les pièces validées du dossier (`id, dossier_id,
+  part_personnelle_centimes`), dans `points_a_traiter`. Baissée, aucune requête, les parts absentes : le jugement d'hier à l'octet.
+  Levée et illisible (lue en partie, une ligne d'un autre dossier, une valeur qui n'est pas un entier, une pièce validée non relue,
+  la colonne absente) : l'outil rend une erreur et renvoie à la Vue d'ensemble et à l'onglet Écritures, comme l'application se tait.
+- Ce que le modèle recevra (`lister_pieces`), décidé, PAS BRANCHÉ : `part_personnelle` vaut `null`, `"illisible"`, ou
+  `{ raison, montant, nombre_de_repas }` / `{ raison, montant, part_professionnelle: "n/d" }` — la raison de la liste fermée de la
+  contrainte, le montant en euros, des entiers ; jamais un texte libre, ni la valeur du repas au domicile ni la limite, ni l'auteur
+  ni la date. Pourquoi pas branché : la sélection de `lister_pieces` doit rester un texte ou le choix entre deux (les scanners de
+  VF9C-Q1 et FEC22c2), et le drapeau baissé ne peut pas y ajouter un troisième état ; une vue écrite sans appelant serait du code
+  mort que `tsconfig.edge.json` refuse. Au lot de la levée, les colonnes entrent dans les deux textes (PARTNDIA-Q2), et le garde
+  rougit d'ici là si la constante se lève seule. La consigne du système dit ce qu'est une pièce partagée et son écriture, levée seulement.
+- Garde : `agentComptablePartsPersonnelles.test.ts` (la constante égale au drapeau ; le bloc fonction par fonction ; treize cas —
+  repas exonéré ou assujetti, usage mixte, deux exercices, deux règlements d'une date, avoir, sans paiement, note de frais de
+  l'exploitant non remboursée ou en partie, refus, part trop grande, pièce sans part — comparés à src/lib, parts lues et absentes,
+  trésorerie et engagement, trois brouillons chacun ; `lister_pieces` sans colonne de la part ; la lecture sur un faux client ;
+  six dérives plantées).
+  `src/test/copieAuPlan.ts` complète les parts absentes des gardes d'hier.
+- Restent avant la levée : la préparée appliquée, `types.ts`, la part branchée dans `lister_pieces` (PARTNDIA-Q2), les deux
+  constantes levées dans un même commit, l'assistant redéployé par la session et `allerretour.py` ; PARTNDIA-Q1 à Q3.
 
 ## 9. Les questions au cabinet
 
@@ -257,3 +285,23 @@ déséquilibrée (`desequilibre`, que la validation refuse : visible, jamais mue
 pièce, nommée sous « Générer », le cabinet défaisant l'ancien rapprochement ; (B) compenser par règlement et apprendre au FEC à
 ranger une ligne au 108 par ses montants ; (C) laisser ainsi. Recommandation : (A) — le cas n'existe que d'un rapprochement
 qu'on ne fait plus, et (B) ajoute une règle au FEC pour lui seul.
+
+**PARTNDIA-Q1 — Le barème appliqué à un repas, au modèle.** Contexte : la forme décidée pour `lister_pieces` passe au modèle la raison, la part en euros
+et le nombre de repas, jamais la valeur du repas au domicile ni la limite retenues (colonnes `repas_valeur_domicile_centimes`,
+`repas_limite_centimes`). Sans elles, l'assistant ne peut pas refaire le calcul devant le cabinet. Options : (A) ne pas les passer —
+il renvoie à la fiche de la pièce, qui dit le calcul ; (B) les passer, des nombres seulement ; (C) passer aussi qui a posé la part et
+quand. Recommandation : (A) — les montants vivent à un seul endroit, et une explication du modèle n'est pas une preuve.
+
+**PARTNDIA-Q2 — Comment la part entre dans `lister_pieces`.** Contexte : l'outil lit la pièce par le client du service, après le
+contrôle d'accès fait à l'entrée, sans son identifiant, et sa sélection doit rester un texte ou le choix entre deux (les scanners de
+VF9C-Q1 et FEC22c2). Options : (A) au lot de la levée, les cinq colonnes de la part écrites dans les deux textes de la sélection
+(la condition reste la bascule des ventes), chaque pièce passée par la vue décidée — le drapeau baissé n'y a plus d'état, il n'en
+a plus besoin ; (B) une seconde lecture au jeton de l'appelant, ce qui demande l'identifiant de la pièce, donc de le donner au
+modèle ; (C) apprendre aux deux scanners un troisième texte. Recommandation : (A) — la même ligne, le même contrôle, aucune donnée
+de plus, aucune règle de scanner élargie.
+
+**PARTNDIA-Q3 — La pièce que sa part retient, dite par l'assistant.** Contexte : une part qui ne se partage pas, ou toute part en
+engagement, retient la pièce : l'application la nomme sous « Générer » (`partsRetenues`), l'analyse ne la juge pas ; l'assistant,
+comme l'analyse, n'en dit rien. Options : (A) une clé de `points_a_traiter`, levée, qui compte ces pièces et nomme les six
+premières par leur date et leur montant ; (B) rien, le cabinet les voyant dans l'onglet Écritures. Recommandation : (A) — une
+pièce qui ne s'écrit pas ne doit pas passer pour « rien à signaler ».

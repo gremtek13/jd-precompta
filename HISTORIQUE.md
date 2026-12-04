@@ -59234,3 +59234,21 @@ phrase du constat dit le montant retiré sur la période même du cumul et que l
 en partie : le point se tait. La lecture rejoint la liste de `paiementsAssuranceMaladieSansSortie.test.ts` (elle lit des
 identifiants pour retirer, jamais un montant compté). Sept mutations, toutes tuées ; aucun chiffre d'une CA3 ne bouge ; empreinte
 `checklist` inchangée (le point est nul dans le banc de charge).
+
+### 04/12/2026 — PARTND, POINT 5 : LA PART PERSONNELLE DANS LA COPIE DE L'ASSISTANT (DERRIÈRE SON DRAPEAU)
+
+`agent-comptable` porte un bloc `PARTS PERSONNELLES` (copié de `partsPersonnellesDesMoteurs.ts`, de `partAuCentime` et
+`partageDeLaPiece`, de `refusDeLaPartPersonnelle` et `compenseesParDate`) et une constante jumelle `PART_NON_DEDUCTIBLE_PREVUE`,
+baissée. `lignesChargeProduitPourPiece`, `lignesTresoreriePourPiece`, `lignesPourPiece`, `attenduDeLaPiece`,
+`tresorerieDesynchronisee` et `analyserEcritures` prennent les parts en paramètre sans défaut, comme src/lib ; l'assistant ne copie
+aucun moteur de la 2035, rien d'autre à reprendre. `points_a_traiter` lit les parts au jeton de l'appelant (`lireLesPartsDuDossier` :
+les pièces validées du dossier, l'identifiant et les centimes seuls) ; baissée, rien ne part et les parts sont absentes ; lue en
+partie, d'un autre dossier, sans la colonne ou sans une pièce : l'outil rend une erreur, jamais un jugement deviné.
+Le modèle n'en reçoit rien encore : une vue écrite pour `lister_pieces` (la raison, le montant, le nombre de repas ou la
+fraction, « illisible » sinon) faisait rougir trois gardes d'autres lots — la sélection devenue un gabarit que les scanners de
+VF9C-Q1 et FEC22c2 ne lisent plus, l'ancre du passage déplacée —, puis, retirée du branchement, restait du code mort que
+`tsconfig.edge.json` refuse : retirée, la forme décidée écrite dans la conception, à brancher à la levée. Garde :
+`agentComptablePartsPersonnelles.test.ts` (constante égale au drapeau, bloc fonction par fonction, treize cas comparés à src/lib
+les parts lues et absentes, en trésorerie et en engagement, trois brouillons chacun, la lecture exécutée sur un faux client,
+`lister_pieces` sans colonne de la part tant que la constante est baissée, six dérives plantées) ; `copieAuPlan.ts` complète les
+parts absentes des gardes d'hier. Ouvertes : PARTNDIA-Q1 à Q3.
