@@ -558,8 +558,12 @@ function Caisse(p: ProprietesCaisse) {
                     <tr key={`${j.jour}-${o?.id ?? `${l.nature}-${i}`}`}>
                       <td data-libelle="Jour">{jourDit(j.jour)}</td>
                       <td data-libelle="Quoi">
-                        {o ? genreDit(o, p.depots) : libelleDeLaLigne(l as Exclude<typeof l, { nature: 'operation' }>, j.jour)}
-                        {o && <span className="muted"> · {auteurPourLeClient(o, p.moi)}</span>}
+                        {/* Un seul bloc : la fiche du téléphone fait de la cellule une rangée libellé / valeur, et le genre et son
+                            auteur s'y écartaient en deux colonnes (vu au parcours du client, 04/12/2026). */}
+                        <span>
+                          {o ? genreDit(o, p.depots) : libelleDeLaLigne(l as Exclude<typeof l, { nature: 'operation' }>, j.jour)}
+                          {o && <span className="muted"> · {auteurPourLeClient(o, p.moi)}</span>}
+                        </span>
                       </td>
                       <td data-libelle="Montant" style={{ whiteSpace: 'nowrap' }}>{euros(l.centimes)}</td>
                       <td data-libelle="Caisse le soir" style={{ whiteSpace: 'nowrap' }}>{derniere ? euros(j.solde) : ''}</td>

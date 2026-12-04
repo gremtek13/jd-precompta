@@ -1237,6 +1237,8 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
   }
   .table-empilable-etroite td:not([data-libelle])::before { content: none; }
   .table-empilable-etroite tfoot td[colspan] { display: none; }
+  /* Une cellule sans libellé ni contenu (la colonne vide d'une ligne de total, « Mon analyse ») : repliée, elle n'était qu'un filet. */
+  .table-empilable-etroite td:not([data-libelle]):empty { display: none; }
 
   /* Les règles qui suivent sont celles du bloc à 860 pixels, une à une (08/10/2026) : une requête de conteneur ne prend pas son
      seuil dans une variable, et deux seuils veulent deux blocs. La cellule des boutons (`td-actions` et `td-boutons`, dont la

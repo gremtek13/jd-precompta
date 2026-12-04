@@ -59486,3 +59486,10 @@ facture), § 120 (écrit ou tacite), § 130 (il se démontre), relu ce jour, ave
 lecture pas revenue, sans dossier du cabinet désigné (OEC9-Q4) ; une lecture refusée ou illisible dit « non vérifié ». L'avoir ne
 le dit pas. **Rang 11** : le décret n° 2012-432, art. 137, relu, confie la communication de l'assureur au conseil régional : OEC-062
 passe hors périmètre ; OEC-059 reste à la main, sans source qui impose l'impression sur la lettre.
+
+### 04/12/2026 — DEMOCLI : L'ESPACE DU PRATICIEN DE LA DÉMONSTRATION, REGARDÉ AU TÉLÉPHONE (SANS MIGRATION)
+
+`outils/captures/demonstrationClient.mjs` joue à 390 px, au 14/01/2027, vingt et un écrans de l'accès client de démonstration (les cinq cases de DEROULE.md, et « Caisse » par le levier `banc-demonstration-cases` de `demonstrationDuBanc.ts`), relève fautes, vouvoiement, débordements et boutons recouverts, et garde chaque écran ; le déroulé du cabinet : `outils/demonstration/DEROULE-CLIENT.md`.
+Corrigé à l'écran : « 1 échéances reçues » de l'accueil ; la même ligne dite deux fois par « Mon analyse » en janvier (le cumul y est le mois) ; la ligne vide du total de « Tes ventes en détail » repliée en fiche ; le genre et son auteur écartés en deux colonnes dans « Ma caisse » ; l'adresse e-mail du dossier coupée au trait d'union de son nom (une coupure permise avant « @ »). Chaque correction a son test, éprouvé par mutation.
+Le banc : `caisse_du_client` compte les espèces des factures sources (sans elles, la caisse de la démonstration se disait à −970,12 €), `ventes_facturees_de_la_simulation` répond pour le dossier de démonstration (sinon « Ma simulation » se taisait), et le navigateur du parcours est en français (`LANG`, sans quoi les dates disaient « mm/dd/yyyy »).
+Restent, hors de l'écran : en janvier, « Mon année », « Comparer les années », « Tes ventes en détail » et « Ma caisse » s'ouvrent sur l'année vide, « Ma simulation » attend la fin du mois et le mois en cours se compare à un mois entier (« −100 % ») ; « Mes achats » offre « J'ai payé » sur des achats que la banque a payés ; la démonstration n'a ni nature des recettes en espèces ni repères annuels (DEMOCLI-Q1).

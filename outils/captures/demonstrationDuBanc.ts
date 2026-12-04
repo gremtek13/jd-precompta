@@ -53,11 +53,15 @@ export async function ajouterLaDemonstration(tables: Record<string, Ligne[]>, cl
     tables[table] = [...(tables[table] ?? []), ...trierCommeLesEcrans(table, lignes)]
   }
   if (client) {
+    // LES CASES DE PLUS DU PARCOURS DU CLIENT (levier `banc-demonstration-cases`, 04/12/2026, outils/captures/demonstrationClient.mjs) :
+    // « caisse » et « comptes », séparées par des virgules, cochées EN PLUS des cinq de DEROULE.md, pour montrer « Ma caisse » et
+    // « Mes comptes » au téléphone. Sans le levier, l'accès reste celui de DEROULE.md, à l'octet près.
+    const cases = (typeof localStorage === 'undefined' ? '' : localStorage.getItem('banc-demonstration-cases') ?? '').split(',')
     tables.memberships = [
       ...(tables.memberships ?? []).filter((m) => m.user_id !== 'u1'),
       {
         id: 'm-u1-demonstration', user_id: 'u1', dossier_id: DOSSIER_DE_DEMONSTRATION, role: 'client', email: 'client@exemple.fr',
-        droit_ventes: true, droit_banque: true, droit_caisse: false, droit_comptes: false,
+        droit_ventes: true, droit_banque: true, droit_caisse: cases.includes('caisse'), droit_comptes: cases.includes('comptes'),
         // Les trois cases que DEROULE.md coche la veille (§ 0) pour la section 5 : documents et demandes, achats, notes de frais.
         droit_documents: true, droit_achats: true, droit_frais: true, created_at: '2026-12-15T09:00:00Z',
       },

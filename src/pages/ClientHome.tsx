@@ -581,7 +581,7 @@ export default function ClientHome() {
               libelle={`Cotisations ${ANNEE_COURANTE}`}
               valeur={listesEntieres.cotisations ? cotisationsAnnee.length : '—'}
               statut={!listesEntieres.cotisations ? 'neutral' : cotisationsAnnee.length > 0 ? 'ok' : 'warning'}
-              detail={!listesEntieres.cotisations ? LU_EN_PARTIE : cotisationsAnnee.length > 0 ? 'échéances reçues' : 'aucun appel reçu'}
+              detail={!listesEntieres.cotisations ? LU_EN_PARTIE : cotisationsAnnee.length > 1 ? 'échéances reçues' : cotisationsAnnee.length === 1 ? 'échéance reçue' : 'aucun appel reçu'}
               onClick={() => navigate('/mes-pieces')}
             />
           </div>
