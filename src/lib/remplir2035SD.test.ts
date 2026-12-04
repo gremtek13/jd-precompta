@@ -44,7 +44,7 @@ const declaration = (annee: number, lignes: LigneDesImmobilisations[], o: Partia
     immobilisations: { lignes, totalGeneral: total, vehiculesSousLeBareme: 0, dotationNette: total, ch: total, concorde: true, ...o },
   }
 }
-const ENTETE = { nom: 'Dupont Jeanne', activite: 'Activités des infirmiers', siret: '12345678900011', adresse: '3 rue des Lilas, 75011 Paris', debutDeLaProfession: '2019-09-01' }
+const ENTETE = { nom: 'Dupont Jeanne', activite: 'Activités des infirmiers', siret: '12345678900011', adresse: '3 rue des Lilas, 75011 Paris', debutDeLaProfession: '2019-09-01', periode: null }
 
 let simple: Fragment[][] = []
 let simpleEtatsAnnexes = -1

@@ -59445,3 +59445,17 @@ Restent, dans l'ordre : B6a collée et `CASE_DOSSIER_PREVUE` levé ; `CASE_DOSSI
 ### 04/12/2026 — DEMO11 : LA DÉMONSTRATION REJOUÉE AU BANC, LE RELEVÉ DE JANVIER 2027 JOUÉ (SANS MIGRATION)
 
 (Agent dev, sur une copie de `copie_a_293` portée à 295, `demonstration.sql` `db1d23c9…` collé ; rien en production.) Le banc rejoué à 1 440 et 390 px, captures regardées : M2026-0048 porte l'identité de l'émetteur et l'indemnité de 40 € une fois ; l'état DAS2 dit « 1 bénéficiaire à déclarer, pour 3 000,00 € », puis le total de 3 450,00 € pour mémoire ; la 2035-SD porte l'adresse sur une ligne, dans sa case (relue par pdf.js : x 118 à 281 pt). Trois défauts : (1) « FEC et sa description » et l'export vers un logiciel, frères de la même rangée d'Écritures, portaient la même clé (`<dossier>-<année>`) — React le disait à chaque rendu, le banc le comptait (8 fautes) ; préfixées, `EcrituresTab.test.tsx` l'éprouve (mutation mordue). (2) `versLeBanc.mjs` refusait la réplique : `devis_numerotation` (DEMO3) manquait à sa liste. (3) Le banc lançait Chromium sans `LANG` : un champ de date se lisait au format américain (« 03/01/2019 » pour le 1er mars) ; `LANG=fr_FR.UTF-8`, l'environnement du navigateur sans variable de mandataire. Le relevé de janvier 2027, prévu par DEROULE.md (6.2) et jamais joué, l'est : deux étapes (l'import, puis l'attention des chèques du passage d'année et son détail), 37 étapes, 0 faute. DEROULE.md : la phrase de la DAS2, l'identité de l'émetteur, l'adresse de la 2035-SD, la carte des dix dossiers calculés (« Calculer les suivants ») ; la tuile « Anomalies » recomptée : 21, inchangée. Le CII d'une facture à une entreprise dit encore l'indemnité deux fois (BT-20 et la note BT-22) : laissé tel quel, DEMO11-Q1.
+
+### 04/12/2026 — NOT-061, NOT-060, NOT-014 ET NOT-002 : LE CODE DU PRATICIEN, AJ ET LA PÉRIODE DE LA 2035 (SANS MIGRATION)
+
+**Source relue** : la notice 2035-NOT-SD 2026 (impots.gouv.fr, `formulaires/2035-sd/2026/2035-sd_5385.pdf`, page 6, cadre 1, renvoi (1)) :
+C1 secteur 1 sans droit à dépassement, C2 secteur 1 avec droit de dépassement, C3 secteur 2, C0 non conventionné, pour les
+omnipraticiens et les spécialistes médicaux et chirurgicaux seuls ; la case du modèle 2026 est « Code activité pour les praticiens
+médicaux », un peigne de deux cellules (513,9 → 534,6 → 555,3). **Posé** (`lib/casesDeduites2035.ts`, `gabaritCadre1.ts`) : C3 pour
+`medecin_secteur_2` du volet social de l'exercice, lu au clic (`lib/professionDeLExerciceLecture.ts`) ; « à saisir » en rouge pour le
+secteur 1, que le droit permanent à dépassement (DP, BOI-BNC-SECT-40 § 1) partage entre C1 et C2 et que rien ne tient ; rien pour une
+autre profession. **AJ** : « à saisir » l'année d'un début postérieur au 1er janvier (aucune règle de compte d'un mois commencé ; CASESD-Q2
+ouverte). **La période de la 2035-SD** (« OU À LA PÉRIODE DU … AU … ») : du début au 31 décembre, avec la mention de la cessation (la règle
+de 48S-Q3) ; avant, rien ne s'écrivait. **NOT-002** : « néant » est une case de l'en-tête de chaque annexe, pour une annexe « déposée sans
+informations chiffrées » (imprimé sur la 2035-A-SD 2026), jamais une ligne : la notice n'en dit rien de plus ; rien changé. Le PDF d'hier
+reste à l'octet (`HACHE_D_HIER` inchangé) ; un exercice validé ne reçoit pas le cadre.

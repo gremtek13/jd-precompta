@@ -214,3 +214,16 @@ export function debutDeLaProfession(debutActivite: string | null, annee: number)
   if (debutActivite === null || !/^\d{4}-\d{2}-\d{2}$/.test(debutActivite)) return null
   return debutActivite <= `${annee}-12-31` ? debutActivite : null
 }
+
+// LA PÉRIODE DE LA DÉCLARATION (NOT-014, CES-038 ; comparaison n° 8, 04/12/2026). La 2035-SD 2026 imprime « RENSEIGNEMENTS
+// RELATIFS À L'ANNÉE 2025 OU À LA PÉRIODE DU … AU … (si l'activité a commencé ou cessé en cours d'année) » : la déclaration vaut
+// pour l'année civile (CGI art. 12 ; art. 93, 1 : les recettes et les dépenses de l'année), et la période ne se remplit que pour
+// une activité commencée ou cessée en cours d'année. L'année d'un début d'activité postérieur au 1er janvier (onglet Cotisations),
+// la période va du début au 31 décembre — la règle de la 2035-E (48S-Q3) : la fin de l'année civile, et une mention qui dit
+// qu'une cessation dans l'année, que l'application ne tient nulle part, se corrige à la main (`mentionDeLaPeriode`). Hors d'une
+// telle année : null, rien ne s'écrit (une année entière).
+export function periodeDeLaDeclaration(debutActivite: string | null, annee: number): { du: string; au: string } | null {
+  if (debutActivite === null || !/^\d{4}-\d{2}-\d{2}$/.test(debutActivite)) return null
+  if (!(debutActivite > `${annee}-01-01` && debutActivite <= `${annee}-12-31`)) return null
+  return { du: debutActivite, au: `${annee}-12-31` }
+}

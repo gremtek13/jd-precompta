@@ -3,10 +3,11 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import {
   A_SAISIR, celluleADroite, decouperLesLignes, geometrieDuTableau, grilleDuSiret, nomDuDeclarant2035SD, notesDeLaDeuxiemePage,
-  notesDeLaPremierePage, planDeRemplissage2035SD, PAS_DU_TABLEAU,
+  mentionDeLaPeriode, notesDeLaPremierePage, planDeRemplissage2035SD, PAS_DU_TABLEAU,
 } from './gabarit2035SD'
 import type { Inscription2035SD, PageQuadrillee } from './gabarit2035SD'
 import type { Declaration2035SD, LigneDesImmobilisations } from './declaration2035SD'
+import { periodeDeLaDeclaration } from './declaration2035SD'
 import { MODELES_2035_SD } from './modeles2035SD'
 
 // LE GABARIT DE LA DÉCLARATION 2035-SD, SUR LE VRAI FORMULAIRE (millésime 2026, cerfa 11176*28). Les cases se repèrent par
@@ -54,7 +55,7 @@ const declaration = (o: Partial<Declaration2035SD> = {}, lignes: LigneDesImmobil
   }
 }
 
-const ENTETE = { nom: 'Dupont Jeanne', activite: 'Activités des infirmiers', siret: '12345678900011', adresse: '3 rue des Lilas\n75011 Paris', debutDeLaProfession: '2019-09-01' }
+const ENTETE = { nom: 'Dupont Jeanne', activite: 'Activités des infirmiers', siret: '12345678900011', adresse: '3 rue des Lilas\n75011 Paris', debutDeLaProfession: '2019-09-01', periode: null }
 
 const dans = (i: Inscription2035SD | undefined, gauche: number, droite: number) =>
   !!i && (i.alignement === 'droite' ? i.x > gauche && i.x <= droite : i.x >= gauche && i.x < droite)
@@ -114,6 +115,33 @@ describe('le formulaire 2035-SD 2026, relu', () => {
 })
 
 describe('planDeRemplissage2035SD', () => {
+  // NOT-014 et CES-038 (comparaison n° 8) : la période d'une activité commencée en cours d'année, après ses deux libellés.
+  it('la période du début au 31 décembre, sur la ligne « OU À LA PÉRIODE DU … AU … », et la mention qui dit la cessation', () => {
+    const periode = periodeDeLaDeclaration('2025-03-15', 2025)
+    expect(periode).toEqual({ du: '2025-03-15', au: '2025-12-31' })
+    const plan = planDeRemplissage2035SD(pages, declaration(), { ...ENTETE, periode }, [])
+    expect(plan.libellesSansAncrage).toEqual([])
+    const du = plan.inscriptions.find((i) => i.texte === '15/03/2025')
+    const au = plan.inscriptions.find((i) => i.texte === '31/12/2025')
+    // « OU À LA PÉRIODE DU » finit à 292,5 ; « AU » commence à 372,8 et finit à 383,9 ; la ligne de base à 355,2.
+    expect(du?.page).toBe(1)
+    expect(du!.x).toBeCloseTo(296.5, 0)
+    expect(du!.y).toBeCloseTo(355.2, 1)
+    expect(du!.x + du!.largeurMax!).toBeLessThan(372.8)
+    expect(au?.page).toBe(1)
+    expect(au!.x).toBeCloseTo(387.9, 0)
+    expect(au!.y).toBeCloseTo(355.2, 1)
+    expect(plan.mentionsDeBasDePage.get(1)?.slice(0, 2)).toEqual(mentionDeLaPeriode())
+    // Une année entière, un début au 1er janvier ou d'une autre année : rien.
+    for (const [debut, annee] of [['2025-01-01', 2025], ['2019-09-01', 2025], ['2026-02-01', 2025]] as const) {
+      expect(periodeDeLaDeclaration(debut, annee)).toBeNull()
+    }
+    expect(periodeDeLaDeclaration(null, 2025)).toBeNull()
+    const sans = planDeRemplissage2035SD(pages, declaration(), ENTETE, [])
+    expect(sans.inscriptions.some((i) => i.texte === '31/12/2025')).toBe(false)
+    expect(sans.mentionsDeBasDePage.get(1)).toEqual(notesDeLaPremierePage())
+  })
+
   it('écrit l’identité, la ligne 1 et le tableau, chaque valeur dans sa case, sans rien laisser sans ancre', () => {
     const plan = planDeRemplissage2035SD(pages, declaration(), ENTETE, [])
     expect(plan.libellesSansAncrage).toEqual([])
@@ -199,7 +227,7 @@ describe('planDeRemplissage2035SD', () => {
   })
 
   it('sans SIRET lisible ni nom, rien ne s’écrit à leur place', () => {
-    const plan = planDeRemplissage2035SD(pages, declaration(), { nom: null, activite: null, siret: '123', adresse: null, debutDeLaProfession: null }, [])
+    const plan = planDeRemplissage2035SD(pages, declaration(), { nom: null, activite: null, siret: '123', adresse: null, debutDeLaProfession: null, periode: null }, [])
     // Sans début d'activité saisi, la case de la date reste vide.
     expect(plan.inscriptions.some((i) => i.page === 1 && /^\d{2}\/\d{2}\/\d{4}$/.test(i.texte))).toBe(false)
     expect(plan.inscriptions.some((i) => /^\d$/.test(i.texte))).toBe(false)

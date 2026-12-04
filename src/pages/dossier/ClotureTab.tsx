@@ -20,8 +20,9 @@ import { avertissementDuFormulaire } from '../../lib/modeles2035'
 import { FORMULAIRE_2035_SD_OFFERT, avertissementDuFormulaire2035SD } from '../../lib/modeles2035SD'
 import { nomDuDeclarant2035SD } from '../../lib/gabarit2035SD'
 import {
-  avisDuTableauDesImmobilisations, calculer2035SD, debutDeLaProfession, type Declaration2035SD } from '../../lib/declaration2035SD'
-import { CASES_DEDUITES_PREVUES, cadre1DuPdf, type Cadre1ARemplir } from '../../lib/casesDeduites2035'
+  avisDuTableauDesImmobilisations, calculer2035SD, debutDeLaProfession, periodeDeLaDeclaration, type Declaration2035SD } from '../../lib/declaration2035SD'
+import { CASES_DEDUITES_PREVUES, cadre1AvecLePraticien, cadre1DuPdf, type Cadre1ARemplir } from '../../lib/casesDeduites2035'
+import { lireLaProfessionDeLExercice } from '../../lib/professionDeLExerciceLecture'
 import { lireLesParametresDesCotisations } from '../../lib/parametresDesCotisationsLecture'
 import { SAISIES_2035E_ABSENTES, calculer2035E, forfaitKilometriqueDesPostes, type Annexe2035E } from '../../lib/declaration2035E'
 import { cloturerExercice } from '../../lib/clotureExercice'
@@ -179,6 +180,31 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
     setError(null)
     try {
       const declarant = instantane ? instantane.entete : entete
+      // Le code du praticien médical (NOT-061) et AJ (NOT-060), lus au clic : la profession du volet social de l'exercice et le
+      // début d'activité de l'onglet Cotisations (les lectures ne rejettent jamais). Illisibles, le cadre reste sans eux, et c'est
+      // dit ; un exercice validé (cadre null) ne les lit pas.
+      const cadre1AuClic = instantane ? null : cadre1
+      const [professionLue, parametresLus] = cadre1AuClic
+        ? await Promise.all([lireLaProfessionDeLExercice(dossierId, annee), lireLesParametresDesCotisations(dossierId)])
+        : [null, null]
+      const cadre1Complet = cadre1AuClic === null ? null : cadre1AvecLePraticien(cadre1AuClic, annee, {
+        profession: professionLue?.etat === 'lue' ? professionLue.profession : null,
+        debutActivite: parametresLus?.etat === 'lus' ? parametresLus.debutActivite : null,
+      })
+      const avisDuCadre1 = [
+        ...(professionLue?.etat === 'illisible'
+          ? [`La profession du volet social de ${annee} n’a pas pu être lue (${professionLue.motif}) : le code du praticien médical reste vide sur la 2035-A.`]
+          : []),
+        ...(parametresLus?.etat === 'incomplets'
+          ? [`Le début d’activité de l’onglet Cotisations n’a pas pu être lu (${parametresLus.motif}) : la case AJ n’est pas jugée sur la 2035-A.`]
+          : []),
+        ...(cadre1Complet?.codeDuPraticien === 'a_saisir'
+          ? ['Code du praticien médical « à saisir » sur la 2035-A : le secteur 1 se déclare C1, ou C2 avec un droit permanent à dépassement, que l’application ne tient pas.']
+          : []),
+        ...(cadre1Complet?.dureeDeLaPeriode === 'a_saisir'
+          ? ['Case AJ « à saisir » sur la 2035-A : l’activité a commencé en cours d’année, le nombre de mois de la période se porte à la main.']
+          : []),
+      ]
       // Arrondi à l'euro AVANT le dessin : le formulaire dit « ne pas porter les centimes », et les
       // totaux sont recalculés depuis les cases arrondies pour que la colonne s'additionne.
       const remplissage = await remplir2035(
@@ -196,7 +222,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
         annee,
         cadre7.cadre,
         // Un exercice validé se remplit tel que l'instantané l'a scellé : sans le cadre 1, que la validation ne fige pas.
-        instantane ? null : cadre1,
+        cadre1Complet,
       )
       const manquantes = [
         ...remplissage.codesSansAncrage,
@@ -213,10 +239,11 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
         ...(remplissage.ligne23Reperee ? []
           : ['Ligne 23 de la 2035-A non repérée sur le formulaire — la case « évaluation forfaitaire » et son montant manquent sur le PDF.']),
       ]
-      if (manquantes.length > 0 || avisDuCadre7.length > 0) {
+      if (manquantes.length > 0 || avisDuCadre7.length > 0 || avisDuCadre1.length > 0) {
         setError([
           ...(manquantes.length > 0 ? [`Cases non placées sur le formulaire : ${manquantes.join(', ')} — leur montant manque sur le PDF.`] : []),
           ...avisDuCadre7,
+          ...avisDuCadre1,
         ].join(' '))
       }
       const url = URL.createObjectURL(new Blob([remplissage.pdf as BlobPart], { type: 'application/pdf' }))
@@ -255,7 +282,9 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
         nom: nomDuDeclarant2035SD(dossier?.denomination_imprimee, declarant.nom), activite: declarant.activite, siret: declarant.siret,
         // L'adresse est celle d'aujourd'hui, même pour un exercice validé : l'instantané ne la garde pas (comme la 2035-E).
         adresse: dossier?.adresse ?? null,
-        debutDeLaProfession: debutDeLaProfession(debutLu, declaration.annee) })
+        debutDeLaProfession: debutDeLaProfession(debutLu, declaration.annee),
+        // NOT-014 : la période d'une activité commencée en cours d'année, du début au 31 décembre (la mention dit la cessation).
+        periode: periodeDeLaDeclaration(debutLu, declaration.annee) })
       const avis = [
         ...(libellesSansAncrage.length > 0
           ? [`Valeurs non placées sur la déclaration 2035-SD : ${libellesSansAncrage.join(', ')} — elles manquent sur le PDF.`] : []),

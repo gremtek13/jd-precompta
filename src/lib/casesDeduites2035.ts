@@ -1,5 +1,5 @@
 import { tableauDesImmobilisations, totauxDesLignes } from './declaration2035SD'
-import type { Immobilisation, ModeComptable, StatutTva } from './types'
+import type { Immobilisation, ModeComptable, ProfessionLiberale, StatutTva } from './types'
 
 // LES CASES DU CADRE 1 DE LA 2035-A QUI SE DÉDUISENT DE CE QUE L'APPLICATION TIENT DÉJÀ (docs/conceptions/66-cases-de-la-
 // 2035-a-saisir.md, § 9 ; 04/12/2026). Module pur, sans pdf.js ni pdf-lib : gabaritCadre1.ts dit où l'écrire, remplir2035.ts
@@ -22,6 +22,9 @@ import type { Immobilisation, ModeComptable, StatutTva } from './types'
 //     imprime (`tableauDesImmobilisations`, puis `totauxDesLignes` — les mêmes fonctions, jamais une seconde règle). Nul, rien
 //     ne s'écrit (une case vide vaut zéro).
 //
+// S'Y AJOUTENT (comparaison n° 8, 04/12/2026, plus bas) le code du praticien médical et AJ, lus au clic par Clôture : C3 seul se pose,
+// le reste se dit « à saisir ».
+//
 // RIEN N'EST REMPLI À LA PLACE DU CABINET : une case sans source certaine reste vide, et la conception dit pourquoi (§ 9). Le PDF
 // d'un exercice VALIDÉ (Clôture sur l'instantané, le paquet d'archive) ne reçoit pas ce cadre : l'instantané ne le scelle pas,
 // et le papier reste celui qui a été validé (null à `remplir2035`).
@@ -40,10 +43,70 @@ export interface Cadre1ARemplir {
   comptabiliteTenue: ComptabiliteTenue | null
   /** DA, à l'euro : le total de la colonne 4 du tableau I ; null, non déduit (le registre n'est pas passé). */
   montantDesImmobilisations: number | null
+  /** Le code du praticien médical (NOT-061) : posé, « à saisir » en rouge, ou rien (`codeDuPraticien`). */
+  codeDuPraticien: CodeDuPraticien | 'a_saisir' | null
+  /** AJ, le nombre de mois d'une période plus courte que l'année (NOT-060) : « à saisir » en rouge, ou rien. */
+  dureeDeLaPeriode: 'a_saisir' | null
 }
 
 /** Aucune case déduite : le PDF est celui d'avant. */
-export const CADRE_1_SANS_CASE: Cadre1ARemplir = { recettesDepenses: false, comptabiliteTenue: null, montantDesImmobilisations: null }
+export const CADRE_1_SANS_CASE: Cadre1ARemplir = {
+  recettesDepenses: false, comptabiliteTenue: null, montantDesImmobilisations: null, codeDuPraticien: null, dureeDeLaPeriode: null,
+}
+
+// ─── LE PRATICIEN ET LA PÉRIODE (comparaison n° 8 : NOT-061, NOT-060 ; 04/12/2026) ───
+//
+// LE CODE DU PRATICIEN MÉDICAL. Notice 2035-NOT-SD 2026 (impots.gouv.fr, /sites/default/files/formulaires/2035-sd/2026/
+// 2035-sd_5385.pdf, page 6, « Cadre 1 », renvoi (1) « nature de l'activité ») : « Pour les omnipraticiens et les spécialistes
+// médicaux et chirurgicaux, indiquer, en outre, la situation au regard de la convention nationale : – C1 (conventionnés du
+// secteur 1 sans droit à dépassement) – C2 (conventionnés du secteur 1 avec droit de dépassement), – C3 conventionnés du secteur
+// 2 avec honoraires libres), – C0 (omnipraticiens et les spécialistes médicaux et chirurgicaux non conventionnés). » Le modèle
+// 2026 de la 2035-A-SD lui donne sa case : « Code activité pour les praticiens médicaux », deux cellules à droite du libellé.
+// Ce que la profession du volet social (`volet_social_pamc.profession`, par exercice, onglet Cotisations) en dit :
+//   - `medecin_secteur_2` → C3 : le secteur 2 est celui des honoraires différents ; il n'existe qu'au sein de la convention (le
+//     non-conventionné est hors de la convention, et hors des praticiens et auxiliaires médicaux conventionnés que la profession
+//     du volet social désigne : `ProfessionPamc`).
+//   - `medecin_secteur_1` → « à saisir » : le secteur 1 se partage entre C1 et C2, le droit permanent à dépassement (DP, que
+//     BOI-BNC-SECT-40 § 1 nomme parmi les exceptions à l'interdiction de dépasser), que l'application ne tient nulle part — les
+//     dépassements saisis (DSAW) ne le disent pas : un médecin de secteur 1 sans DP pratique aussi des dépassements exceptionnels
+//     (DE). Deviner C1 mentirait pour un titulaire du DP.
+//   - toute autre profession (sage-femme, chirurgien-dentiste, auxiliaire médical, CIPAV) : aucun code, la notice le réserve aux
+//     omnipraticiens et aux spécialistes médicaux et chirurgicaux ; aucune profession saisie : rien (rien ne dit un médecin).
+//   - C0, jamais : un médecin non conventionné n'a pas de profession dans le volet social.
+export type CodeDuPraticien = 'C1' | 'C2' | 'C3' | 'C0'
+
+export function codeDuPraticien(profession: ProfessionLiberale | null): CodeDuPraticien | 'a_saisir' | null {
+  if (profession === 'medecin_secteur_2') return 'C3'
+  if (profession === 'medecin_secteur_1') return 'a_saisir'
+  return null
+}
+
+// AJ, « pour … mois » (NOT-060) : la notice 2035-NOT-SD 2026 ne dit rien de la case, et rien ne dit comment compter un mois
+// commencé. L'année d'un début d'activité postérieur au 1er janvier (le début de l'onglet Cotisations, `debuts_d_activite`), la
+// période est plus courte que l'année : AJ est due, et l'application ne la remplit pas — « à saisir » en rouge (CASESD-Q2 reste
+// ouverte pour un début au premier d'un mois). Une cessation n'est tenue nulle part : rien ne la signale ici. Hors d'une telle
+// année, AJ reste vide : l'année civile entière (NOT-014).
+export function dureeDeLaPeriode(annee: number, debutActivite: string | null): 'a_saisir' | null {
+  return debutDansLAnnee(annee, debutActivite) ? 'a_saisir' : null
+}
+
+/** Le début d'activité tombe dans l'année, après le 1er janvier : la première période est plus courte que l'année (CES-038). */
+export function debutDansLAnnee(annee: number, debutActivite: string | null): boolean {
+  if (debutActivite === null || !/^\d{4}-\d{2}-\d{2}$/.test(debutActivite)) return false
+  return debutActivite > `${annee}-01-01` && debutActivite <= `${annee}-12-31`
+}
+
+/** Ce que Clôture lit au clic pour le cadre 1 : la profession du volet social de l'exercice et le début d'activité. */
+export interface PraticienDuCadre1 {
+  profession: ProfessionLiberale | null
+  debutActivite: string | null
+}
+
+/** Le cadre déduit, complété du code du praticien et de AJ. Un cadre null (drapeau baissé, exercice validé) reste null. */
+export function cadre1AvecLePraticien(cadre: Cadre1ARemplir | null, annee: number, p: PraticienDuCadre1): Cadre1ARemplir | null {
+  if (cadre === null || !cadre.recettesDepenses) return cadre
+  return { ...cadre, codeDuPraticien: codeDuPraticien(p.profession), dureeDeLaPeriode: dureeDeLaPeriode(annee, p.debutActivite) }
+}
 
 export interface EntreeDuCadre1 {
   annee: number
@@ -79,6 +142,9 @@ export function cadre1Deduit(e: EntreeDuCadre1): Cadre1ARemplir {
     recettesDepenses: true,
     comptabiliteTenue: comptabiliteTenue(e.statutTva, e.assujettiTva),
     montantDesImmobilisations: e.immobilisations === null ? null : montantDesImmobilisations(e.annee, e.immobilisations),
+    // Lus au clic seulement (`cadre1AvecLePraticien`) : la profession et le début d'activité ne sont pas lus par Clôture.
+    codeDuPraticien: null,
+    dureeDeLaPeriode: null,
   }
 }
 

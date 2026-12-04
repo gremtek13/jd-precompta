@@ -200,6 +200,11 @@ export interface EnteteDeclaration2035SD {
    * (`debutDeLaProfession`, 2035SD-Q1 (A), 17/11/2026), ou null — la case reste vide. Sans valeur par défaut.
    */
   debutDeLaProfession: string | null
+  /**
+   * « OU À LA PÉRIODE DU … AU … » (NOT-014) : l'année d'un début d'activité en cours d'année, du début au 31 décembre
+   * (`periodeDeLaDeclaration`), ou null — une année civile entière, rien ne s'écrit. Sans valeur par défaut.
+   */
+  periode: { du: string; au: string } | null
 }
 
 export interface PlanDeRemplissage2035SD {
@@ -221,6 +226,14 @@ export function notesDeLaPremierePage(): string[] {
     'Rempli par l’application : l’identité, la date de début de la profession (onglet Cotisations), la ligne 1 (report de la case CP ou CR de la 2035-B) et, page 3, le tableau I',
     'des immobilisations et des amortissements. Les autres cadres restent à compléter par le cabinet ; à relire avant le dépôt.',
     'Vide, à compléter : « Prélèvement à la source », les produits et les charges exclus du calcul des acomptes (l’application ne les connaît pas).',
+  ]
+}
+
+/** La mention de la page 1 quand la période est remplie (48S-Q3, la règle de la 2035-E). Sans caractère hors de WinAnsi. */
+export function mentionDeLaPeriode(): string[] {
+  return [
+    'Période tirée du début d’activité (onglet Cotisations), jusqu’au 31 décembre : une cessation dans l’année, que l’application',
+    'ne tient pas, se corrige à la main. La case AJ de la 2035-A (nombre de mois) reste à saisir.',
   ]
 }
 
@@ -301,6 +314,24 @@ export function planDeRemplissage2035SD(
           taille: TAILLE_ENTETE_SD, largeurMax: cellule.droite - cellule.gauche - 2 * RETRAIT,
         })
       }
+    }
+  }
+
+  // La période d'une activité commencée en cours d'année : chaque date après son libellé imprimé, sur la même ligne de base
+  // (« OU À LA PÉRIODE DU », puis « AU ») ; la mention de la page 1 dit qu'une cessation dans l'année se corrige à la main.
+  if (page1 && entete.periode) {
+    const du = page1.fragments.find((x) => x.texte.trim() === 'OU À LA PÉRIODE DU')
+    const au = du ? page1.fragments.find((x) => x.texte.trim() === 'AU' && Math.abs(x.y - du.y) < 2 && x.x > du.x + du.largeur) : undefined
+    if (!du || !au) {
+      libellesSansAncrage.push(`page 1 : période du ${formatDate(entete.periode.du)} au ${formatDate(entete.periode.au)}`)
+    } else {
+      inscriptions.push(
+        { page: 1, texte: formatDate(entete.periode.du), x: du.x + du.largeur + RETRAIT, y: du.y, alignement: 'gauche',
+          taille: TAILLE_ENTETE_SD, largeurMax: au.x - (du.x + du.largeur) - 2 * RETRAIT },
+        { page: 1, texte: formatDate(entete.periode.au), x: au.x + au.largeur + RETRAIT, y: au.y, alignement: 'gauche',
+          taille: TAILLE_ENTETE_SD, largeurMax: 60 },
+      )
+      noter(1, mentionDeLaPeriode())
     }
   }
 
