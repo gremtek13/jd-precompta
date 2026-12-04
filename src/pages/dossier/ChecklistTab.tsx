@@ -6,6 +6,7 @@ import { typo } from '../../lib/typographie'
 import { finDePhrase, messageErreur } from '../../lib/messageErreur'
 import type { ModeleComptable } from '../../lib/engagement'
 import { prochainesEcheancesDeLaDas2 } from '../../lib/etatDas2'
+import { ca3AuCalendrierDuCabinet, dateDuCalendrier, jourDImminence } from '../../lib/ca3AuCalendrierDuCabinet'
 import { ajouterJours, anneeEtMoisEcoules, aujourdHuiAParis, formatDate, formatMoney, premierJourDuMoisCourant } from '../../lib/format'
 import { accorderLeGroupe } from '../../lib/pluriel'
 import {
@@ -235,13 +236,16 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
   // La taxe sur les salaires (comparaison n° 5, rang 01) : au cabinet seul, hors de « Mon échéancier » (ECHTS-Q1) ; tue pour un
   // dossier en franchise (dispensé, TS-003) ou redevable de la TVA, son statut lu (lib/taxeSurLesSalaires.ts).
   // La DAS2 (comparaison n° 5, CHG-026), à la date de l'état préparatoire de Clôture : au cabinet seul, comme la taxe.
+  // La CA3 (comparaison n° 5, TVA-271) d'un dossier redevable, au mois, par la règle même de « Mon échéancier »
+  // (lib/ca3AuCalendrierDuCabinet.ts) : rien en franchise, exonéré, ou d'un statut à préciser.
   const calendrierFiscal = [
     ...echeancesDuDossier, ...echeancesDeLEmployeurSelonLeStatut(prochainesEcheancesDeLEmployeur(aujourdHuiFiscal), statutTva),
-    ...prochainesEcheancesDeLaDas2(aujourdHuiFiscal),
+    ...prochainesEcheancesDeLaDas2(aujourdHuiFiscal), ...ca3AuCalendrierDuCabinet(aujourdHuiFiscal, statutTva, periodiciteTva),
   ]
     .filter((e) => echeanceDuModeComptable(e, modele.mode))
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
-  const imminente = (date: string) => date <= ajouterJours(aujourdHuiFiscal, 30)
+  // Une CA3, dont seul le mois est sûr, est imminente dès que le 15 du mois l'est — le plus tôt que tombe son jour limite.
+  const imminente = (e: (typeof calendrierFiscal)[number]) => jourDImminence(e) <= ajouterJours(aujourdHuiFiscal, 30)
 
   const {
     lectureIncomplete, ouvertureIncomplete, soldesReportesIncomplets, ouverture, clotureInconnue, infoInconnue, ecritures, piecesAValider,
@@ -580,16 +584,16 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
           className="span-12"
           titre="Échéances fiscales"
           sousTitre={modele.mode === 'engagement'
-            ? 'CFE, CVAE, liasse, taxe sur les salaires et DAS2, les douze prochains mois — chacune dit à qui elle s’adresse'
-            : 'Déclaration 2035, CFE, CVAE, taxe sur les salaires et DAS2, les douze prochains mois — chacune dit à qui elle s’adresse'}
+            ? 'CFE, CVAE, liasse, TVA, taxe sur les salaires et DAS2, les douze prochains mois — chacune dit à qui elle s’adresse'
+            : 'Déclaration 2035, TVA, CFE, CVAE, taxe sur les salaires et DAS2, les douze prochains mois — chacune dit à qui elle s’adresse'}
         >
           <div>
             {calendrierFiscal.map((e) => (
               <div key={e.id} className="check-ligne">
-                <span className={`check-dot ${imminente(e.date) ? 'check-attention' : ''}`} aria-label={imminente(e.date) ? 'Dans les trente jours' : 'À venir'} />
+                <span className={`check-dot ${imminente(e) ? 'check-attention' : ''}`} aria-label={imminente(e) ? 'Dans les trente jours' : 'À venir'} />
                 <div className="check-ligne-corps">
                   <div className="check-ligne-libelle">
-                    {formatDate(e.date)} — {e.libelle}
+                    {dateDuCalendrier(e, formatDate)} — {e.libelle}
                     {estEcheanceDeLImpot(e) && e.montant.etat === 'du' && <> : {formatMoney(e.montant.centimes / 100)}</>}
                   </div>
                   <div className="check-ligne-detail">{e.condition}</div>

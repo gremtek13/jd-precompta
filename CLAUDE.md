@@ -1413,7 +1413,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   recours de `parseDate` ». **Le calendrier fiscal** (`lib/echeancesFiscales.ts`) se lit À PARIS, sur les onze jours
   fériés, la CFE reportée au premier jour ouvré ; la taxe sur les salaires (2502-SD, 15 janvier) au cabinet seul, hors de « Mon
   échéancier » (`echeancesDeLEmployeur`, ECHTS-Q1), tue d'un dossier en franchise ou redevable, et l'attention
-  `taxe-sur-les-salaires-a-examiner` d'un exonéré qui verse des salaires (`lib/taxeSurLesSalaires.ts`, aucun calcul) → « COMPARAISON N° 5 », « LA TAXE SUR LES SALAIRES À EXAMINER ». **Un test de date choisit son fuseau** ;
+  `taxe-sur-les-salaires-a-examiner` d'un exonéré qui verse des salaires (`lib/taxeSurLesSalaires.ts`, aucun calcul) ; la CA3 d'un dossier redevable, au mois, par `echeancesTva` du client réutilisée (`lib/ca3AuCalendrierDuCabinet.ts`) → « COMPARAISON N° 5 », « LA TAXE SUR LES SALAIRES À EXAMINER », « LA CA3 AU CALENDRIER DU CABINET ». **Un test de date choisit son fuseau** ;
   `vi.useFakeTimers({ toFake: ['Date'] })` seulement.
 
 ### Écrans : verrous, courses, signaux

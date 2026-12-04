@@ -2480,6 +2480,8 @@ describe('ChecklistTab — les échéances fiscales', () => {
     expect(vues[6].condition).toMatch(/chiffre d’affaires hors taxes de 2026 dépasse 152\u202f500\u00a0€/)
     // Le solde de CFE (dans quatorze jours) et la déclaration initiale (dans trente) sont imminents ; janvier et mai 2027 ne le sont pas.
     expect(vues.map((v) => v.imminente)).toEqual([true, true, false, false, false, false, false, false, false, false])
+    // Un dossier exonéré : aucune CA3 (lib/ca3AuCalendrierDuCabinet.ts).
+    expect(vues.some((v) => /CA3/.test(v.libelle))).toBe(false)
   })
 
   it('ne dit pas la liasse 2035 d’un dossier tenu en engagement, mais garde la CFE et la CVAE', async () => {
@@ -2502,6 +2504,38 @@ describe('ChecklistTab — les échéances fiscales', () => {
       const vues = lignes(await widget())
       expect(vues.some((v) => /Taxe sur les salaires 2026/.test(v.libelle))).toBe(dite)
       expect(vues.some((v) => /CFE 2026/.test(v.libelle))).toBe(true)
+      unmount()
+    }
+  })
+
+  // TVA-271 (comparaison n° 5) : la CA3 que « Mon échéancier » annonce au client, au cabinet aussi, par la même règle
+  // (lib/ca3AuCalendrierDuCabinet.ts) — au mois, sous la phrase du cabinet, imminente dès que le 15 du mois l'est.
+  it('dit la CA3 d’un dossier redevable au mois, selon sa périodicité, et rien d’un autre statut', async () => {
+    poser({ lignes: [ANCRE] })
+    const trimestrielle = monter(true, TRESORERIE, [], 'trimestrielle', 'redevable')
+    const vuesT = lignes(await widget()).filter((v) => /CA3/.test(v.libelle))
+    expect(vuesT.map((v) => v.libelle)).toEqual([
+      'courant janvier 2027 — TVA du 4e trimestre 2026 (octobre à décembre) : déclaration (CA3) et paiement',
+      'courant avril 2027 — TVA du 1er trimestre 2027 (janvier à mars) : déclaration (CA3) et paiement',
+      'courant juillet 2027 — TVA du 2e trimestre 2027 (avril à juin) : déclaration (CA3) et paiement',
+      'courant octobre 2027 — TVA du 3e trimestre 2027 (juillet à septembre) : déclaration (CA3) et paiement',
+    ])
+    expect(vuesT[0].condition).toMatch(/du 15 au 24 du mois, dépend de la forme de l’entreprise/)
+    expect(vuesT.map((v) => v.imminente)).toEqual([false, false, false, false])
+    trimestrielle.unmount()
+
+    poser({ lignes: [ANCRE] })
+    const mensuelle = monter(true, TRESORERIE, [], 'mensuelle', 'redevable')
+    const vuesM = lignes(await widget())
+    // La CA3 de novembre, déposée en décembre : la première ligne, imminente (le 15 décembre est dans les trente jours).
+    expect(vuesM[0]).toMatchObject({ libelle: 'courant décembre 2026 — TVA de novembre 2026 : déclaration (CA3) et paiement', imminente: true })
+    expect(vuesM.filter((v) => /CA3/.test(v.libelle))).toHaveLength(12)
+    mensuelle.unmount()
+
+    for (const statut of ['franchise', 'exonere', null] as const) {
+      poser({ lignes: [ANCRE] })
+      const { unmount } = monter(false, TRESORERIE, [], 'mensuelle', statut)
+      expect(lignes(await widget()).some((v) => /CA3/.test(v.libelle)), String(statut)).toBe(false)
       unmount()
     }
   })
