@@ -16,6 +16,11 @@ import type { DefinitionRoleComptable } from './planComptable'
  *  table ni n'appelait ses fonctions, et sa table restait hors du plan de sauvegarde (sauvegarde.ts, `auPlanDesNotesDeFrais`). */
 export const NOTES_DE_FRAIS_PREVUES: boolean = true
 
+/** Le refus d'une note libère-t-il son justificatif (NDFREF-Q1 (A), la migration préparée `refus_libere_le_justificatif`,
+ *  supabase/preparees/20261204130000) ? Pas encore : baissé, la confirmation du refus dit que la pièce reste liée à la note
+ *  refusée, ce que la base fait aujourd'hui. Se lève dans le commit qui range la migration dans l'export. */
+export const REFUS_LIBERE_LE_JUSTIFICATIF_PREVU: boolean = false
+
 /** La table de la migration. */
 export const TABLES_DES_NOTES_DE_FRAIS = ['notes_de_frais'] as const
 

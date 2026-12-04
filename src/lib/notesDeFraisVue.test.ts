@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { motsDuCabinet } from './espaceVentes'
 import { LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS, LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS_CLIENT } from './droitsAcces'
-import { REFUS_DES_NOTES, refusDeLaSaisie } from './notesDeFrais'
+import { REFUS_DES_NOTES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU, refusDeLaSaisie } from './notesDeFrais'
 import {
   confirmationDeLApprobation, confirmationDeLaSoumission, confirmationDuRefus, confirmationDuRemboursement, confirmationDuRetrait,
   cumulDesKilometres, etatDuJustificatif, formulaireDeLaNote, formulaireNeuf, gestesDeLaNote, justificatifsCitables,
@@ -183,11 +183,27 @@ describe('les gestes, aux règles des six fonctions', () => {
 })
 
 describe('les mots', () => {
+  it('le refus dit ce que devient le justificatif, selon la base (NDFREF-Q1 (A)) ; le drapeau baissé tant que la migration attend', () => {
+    expect(REFUS_LIBERE_LE_JUSTIFICATIF_PREVU).toBe(false)
+    const avecPiece = note({ piece_id: 'p1' })
+    expect(confirmationDuRefus(avecPiece, 'Hors activité', false))
+      .toContain('Son justificatif reste lié à la note refusée : il ne pourra plus être supprimé.')
+    expect(confirmationDuRefus(avecPiece, 'Hors activité', true))
+      .toContain('Son justificatif reste au dossier, libéré de la note : il pourra être supprimé, ou justifier une autre note.')
+    // Des kilomètres n'ont pas de justificatif : rien n'en est dit, dans les deux états.
+    const sansPiece = note({ piece_id: null })
+    for (const libere of [false, true]) {
+      expect(confirmationDuRefus(sansPiece, 'Hors activité', libere)).not.toContain('justificatif')
+      expect(confirmationDuRefus(sansPiece, 'Hors activité', libere)).toMatch(/le refus ne se défait pas\.$/)
+    }
+  })
+
   it('une confirmation nomme la note qui part ; aucun texte montré au client n’a les mots du cabinet', () => {
     const n = note({})
     const textes = [
       confirmationDeLaSoumission(n), confirmationDuRetrait(n, 'ticket.pdf'), confirmationDeLApprobation(n),
-      confirmationDuRefus(n, 'Hors activité'), confirmationDuRemboursement(n, '2026-11-05', 'paie'),
+      confirmationDuRefus(n, 'Hors activité', false), confirmationDuRefus(n, 'Hors activité', true),
+      confirmationDuRemboursement(n, '2026-11-05', 'paie'),
     ]
     for (const t of textes) expect(t).toContain('Repas du 02/11/2026 — « Déjeuner fictif »')
     expect(confirmationDuRetrait(n, 'ticket.pdf')).toContain('« ticket.pdf »')

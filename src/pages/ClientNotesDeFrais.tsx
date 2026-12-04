@@ -6,7 +6,7 @@ import { messageErreur } from '../lib/messageErreur'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../lib/format'
 import { pourLEspace } from '../lib/espaceVentes'
 import { LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS_CLIENT } from '../lib/droitsAcces'
-import { NOTES_DE_FRAIS_PREVUES, refusDeLaSaisie, TYPES_DE_VEHICULE } from '../lib/notesDeFrais'
+import { NOTES_DE_FRAIS_PREVUES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU, refusDeLaSaisie, TYPES_DE_VEHICULE } from '../lib/notesDeFrais'
 import type { TypeVehicule } from '../lib/baremeKilometrique'
 import {
   confirmationDeLApprobation, confirmationDeLaSoumission, confirmationDuRefus, confirmationDuRemboursement, confirmationDuRetrait,
@@ -128,7 +128,7 @@ export default function ClientNotesDeFrais() {
   function decider(n: NoteDeFrais, d: DecisionSaisie) {
     if (ecritureEnCours.current) return
     if (d.genre === 'refus') {
-      if (!window.confirm(confirmationDuRefus(n, d.motif))) return
+      if (!window.confirm(confirmationDuRefus(n, d.motif, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU))) return
       void agir(n.id, 'refuser_note_de_frais', { p_note_id: n.id, p_version_lue: n.version, p_motif: d.motif },
         'La note est refusée.', 'La note n’est pas refusée', () => setDecision(null))
     } else {
