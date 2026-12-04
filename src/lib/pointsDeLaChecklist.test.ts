@@ -1,3 +1,5 @@
+import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS } from './vehiculesAuReelDesMoteurs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { MESSAGE_PIECES_SANS_EMPREINTE } from './empreinteDeDepot'
@@ -35,7 +37,7 @@ afterEach(() => { drapeau.leve = null })
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
       notesDeFrais: { etat: 'sans_objet' as const },
-      bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+      bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [], comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [],
     natures: [], categories: [], ecritures: [], emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [],
     reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: [], declarationsTva: [],
@@ -1571,5 +1573,36 @@ describe('pointsDeLaChecklist — la taxe sur les salaires à examiner (TS-001 �
     expect(point(donnees({ lignes, categories: [SALAIRES], ventilationsPartielles: true }), EXONERE)?.nb).toBe(0)
     expect(point(donnees({ lignes, categories: [SALAIRES], paiementsPartiels: true }), EXONERE)?.nb).toBe(0)
     expect(point(donnees({ lignes, categories: [SALAIRES], entreesDeLaDas2Incompletes: 'les catégories : 1 000 lues sur 1 200' }), EXONERE)?.nb).toBe(0)
+  })
+})
+
+// LES VÉHICULES AUX FRAIS RÉELS (conception 65, § 8) : le même calcul que le préalable de la validation ; absents (le drapeau
+// baissé), le point compte zéro — rien à l'écran ; illisibles, il le dit sans compte ; un exercice validé ne se réclame plus.
+describe('pointsDeLaChecklist — les véhicules aux frais réels à reprendre (conception 65)', () => {
+  const pointDe = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === 'vehicules-au-reel-a-reprendre')
+  const location = {
+    id: 'l1', dossier_id: 'd1', annee: 2025, immobilisation_id: null, libelle: 'LLD 308', genre: 'voiture_particuliere' as const,
+    norme_co2: 'wltp' as const, co2: 120, premiere_mise_en_circulation: '2023-11-15', part_pro_numerateur: 1, part_pro_denominateur: 1,
+    loyer_non_deductible: null, location_debut: '2025-06-01', location_fin: null, modifiee_le: '2025-01-02T10:00:00Z',
+  }
+  const lus = { etat: 'lus' as const, vehicules: [location], sorties: SORTIES_ABSENTES }
+
+  it('absents : zéro, en erreur, rien à l’écran', () => {
+    expect(pointDe(donnees({}))).toMatchObject({ nb: 0, severite: 'erreur', cible: 'informations' })
+    expect(pointsDeLaChecklist(donnees({}), CONTEXTE).pointsATraiter.map((p) => p.id)).not.toContain('vehicules-au-reel-a-reprendre')
+  })
+
+  it('une location dont la part du loyer reste à saisir : nommée, son année dans le détail ; validé, plus rien', () => {
+    const p = pointDe(donnees({ vehiculesAuReel: lus }))
+    expect(p).toMatchObject({ nb: 1, detail: expect.stringContaining('LLD 308 (2025)') })
+    // Vers Informations, que l'exercice de l'en-tête ne filtre pas : aucun exercice porté (exerciceDesPoints.test.ts).
+    expect(p).not.toHaveProperty('exercice')
+    expect(pointDe(donnees({ vehiculesAuReel: lus }), { ...CONTEXTE, anneesValidees: [2025] })?.nb).toBe(0)
+  })
+
+  it('illisibles : le motif dit, sans compte', () => {
+    expect(pointDe(donnees({ vehiculesAuReel: { etat: 'illisibles', motif: 'Les véhicules n’ont pas été lus.' } })))
+      .toMatchObject({ nb: 1, sansNombre: true, severite: 'attention', label: 'Les véhicules n’ont pas été lus.' })
   })
 })

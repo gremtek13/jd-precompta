@@ -1,3 +1,4 @@
+import { VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS } from '../lib/vehiculesAuReelDesMoteurs'
 // LE DOSSIER DE DÉMONSTRATION (demande du cabinet du 16/11/2026) — un dossier FICTIF complet, à restaurer d'un clic depuis
 // l'écran du super-administrateur (« Restaurer une sauvegarde »), pour se familiariser avec l'application. Rien ne s'écrit en
 // production par SQL : ce module compose un FICHIER DE SAUVEGARDE au format que l'application relit (src/lib/sauvegardeFichier.ts)
@@ -512,7 +513,7 @@ export function controlesDuDossier(contenu: Record<string, Ligne[]>, categories:
     jumellesPartielles: false, facturesSources: facturesSourcesDe([]), info: null, infoInconnue: null, anneesCloturees: [],
     ouverture: banque === null ? null : ouvertureBanque(aNouveaux, banque), ouvertureIncomplete: null, aNouveaux, soldesReportes: [],
     entreesDeLOuvertureIncompletes: null, ventesFacturees: null, caisse, entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null,
-    entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' }, assuranceMaladie: null, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+    entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' }, assuranceMaladie: null, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
   }, {
     assujettiTva: ASSUJETTI, periodiciteTva: 'trimestrielle', statutTva: 'exonere', modele: MODELE, frontiere: null, anneesValidees: [],
     aujourdHui: AUJOURD_HUI, anneeCourante: 2026, moisEcoules: 10, premierJourDuMois: '2026-11-01', premiereAnneeTenue: null, offreAssuranceMaladie: { codeNaf: null, moduleOuvert: false },

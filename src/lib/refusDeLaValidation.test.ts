@@ -180,6 +180,7 @@ const ECRAN_SEUL: Readonly<Record<string, string>> = {
   'cases-negatives': 'La base ne recalcule pas la 2035.',
   'cases-dont-incoherentes': 'La base ne recalcule pas la 2035.',
   'frais-vehicule-en-double': 'La base ne recalcule pas la 2035.',
+  'vehicules-au-reel-a-reprendre': 'La base ne recalcule pas la 2035 (le plafond de l’art. 39, 4 d’un véhicule aux frais réels).',
   'ecritures-a-generer': 'La base ne recompose pas les écritures des pièces.',
   'desynchronisees': 'La base ne recompose pas les écritures des pièces.',
   'ecritures-sans-objet': 'La base ne recompose pas les écritures des pièces.',

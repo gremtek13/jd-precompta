@@ -731,6 +731,9 @@ const ECRANS: Ecran[] = [
 // Les fichiers qui parlent à la base sans RIEN lire au montage : ils lisent ou écrivent sur un geste, ou reçoivent leurs
 // données de l'écran qui les ouvre (et qui, lui, est monté ici). Chacun avec sa raison.
 const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
+  'pages/dossier/VehiculesDeLaCaseCC.tsx': 'ne lit rien : reçoit de Clôture (montée ici) la réintégration des véhicules que sa 2035 a '
+    + 'calculée, et n’en dit que des phrases ; le relevé la voit par `vehiculesAuReelDesMoteurs`, qui n’importe de la lecture que '
+    + 'son TYPE (effacé à la compilation) ; rien rendu sans véhicule de l’exercice, donc rien le drapeau baissé (vehiculesAuReelDesMoteurs.test.ts)',
   'components/ApercuDuFichier.tsx': 'ne lit aucune liste : l’adresse signée du seul fichier que lui donne la fiche qui le monte '
     + '(FichePiece, montée ici ; FicheDocument), et ne rend RIEN avant son retour — ni cadre vide ni « aucun aperçu » ; refusée, '
     + '« Aperçu indisponible » ; un chemin hors du dossier, jamais demandé (DocumentsTab.test.tsx)',

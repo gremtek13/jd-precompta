@@ -18,7 +18,7 @@ import type { VentesFacturees } from './ventesFacturees'
 import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
-import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
+import type { VehiculesAuReel } from './vehiculesAuReelDeLa2035'
 
 // CE QUE L'ÉCRAN DE LA REVUE ANALYTIQUE (ligne 41, étape R5, phase C) DONNE AU MODULE ET CE QU'IL EN MONTRE. Le calcul, les
 // états et les refus sont ceux de `lib/revueAnalytique.ts` : rien ici ne les réécrit. Ce fichier est PUR (il ne lit rien
@@ -76,6 +76,10 @@ export interface SourcesDeLaRevueAnalytique {
   // entière — la 2035 ne se calcule pas, et l'onglet le dit parmi les lectures de la revue. Obligatoires depuis EL8
   // (22/11/2026), comme dans le moteur : une absence se DIT (`ECRITURES_LIBRES_ABSENTES`).
   ecrituresLibres: EcrituresLibresDesExports | null
+  // Les véhicules aux frais réels (conception 65 ; lib/vehiculesAuReelDesMoteurs.ts, `vehiculesAuReelDeLa2035`), que la 2035 réintègre en
+  // CC : NULS tant que leur lecture n'est pas entière — la 2035 ne se calcule pas, et l'onglet le dit parmi les lectures de la revue.
+  // Absents le drapeau baissé : la 2035 d'hier.
+  vehiculesAuReel: VehiculesAuReel | null
 }
 
 /**
@@ -99,6 +103,8 @@ export function declarationPourLaRevue(
   paiementsParLaCaisse: readonly PartPayeeParLaCaisse[],
   // Les écritures libres (EL4) : obligatoires, comme dans le moteur.
   ecrituresLibres: EcrituresLibresDesExports,
+  // Les véhicules aux frais réels (conception 65) : obligatoires, comme dans le moteur, et ceux que Clôture passe.
+  vehiculesAuReel: VehiculesAuReel,
 ): Declaration2035 | null {
   if (modele.mode === 'engagement') return null
   const rapprochees = d.lignes.filter((l) => l.statut === 'rapprochee')
@@ -107,7 +113,7 @@ export function declarationPourLaRevue(
   const comptees = cotisationsComptees(d.cotisations, rapprochees, modele.mode)
   return calculerDeclaration2035(
     annee, d.piecesValidees, d.categories, d.immobilisations, comptees, d.vehicules, assujettiTva, paiements, parts, d.declarationsTva,
-    modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, PARTS_PERSONNELLES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
+    modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, PARTS_PERSONNELLES_ABSENTES, SORTIES_ABSENTES, vehiculesAuReel,
   )
 }
 
@@ -127,9 +133,9 @@ export function donneesDeLaRevueAnalytique(
     reprise: s.reprise,
     reportes: s.reportes,
     declaration: s.ventesFacturees === null || s.ecrituresDesVentes === null || s.recettesDeCaisse === null
-      || s.paiementsParLaCaisse === null || s.ecrituresLibres === null ? null
+      || s.paiementsParLaCaisse === null || s.ecrituresLibres === null || s.vehiculesAuReel === null ? null
       : declarationPourLaRevue(annee, modele, assujettiTva, s.dossier, s.ventesFacturees, s.ecrituresDesVentes, s.encaissees,
-        s.recettesDeCaisse, s.paiementsParLaCaisse, s.ecrituresLibres),
+        s.recettesDeCaisse, s.paiementsParLaCaisse, s.ecrituresLibres, s.vehiculesAuReel),
     exercicesValides: s.exercicesValides,
     reperes: s.reperes,
     partsDuReleve: partsDuReleve(rapprochees, s.dossier.categories, s.dossier.ventilations, assujettiTva),

@@ -23,6 +23,8 @@ import { lireLesPaiementsAssuranceMaladie } from './paiementsAssuranceMaladieLec
 import { lireLesNotesDeFraisDesControles } from './notesDeFraisLecture'
 import { lireLesEcrituresLibres } from './ecrituresLibresLecture'
 import { ecrituresLibresPourLesMoteurs } from './ecrituresLibresVue'
+import { lireLesVehiculesAuReel } from './vehiculesAuReelLecture'
+import { vehiculesAuReelDesControles } from './vehiculesAuReelDesMoteurs'
 import type {
   ANouveau, ControleReleveBancaire, Categorie, CotisationDeclaree, DeclarationTva, EcritureBrouillon, FactureEmise, Immobilisation,
   LigneBancaire, LettrageManuel, NatureImmobilisation, Piece, ReglementGroupe, VehiculeDossier, VentilationBancaire,
@@ -215,9 +217,13 @@ export async function lireLaChecklist(
   // Les écritures libres de l'expert-comptable (REL2035-Q3 (A)), pour le point d'un compte sur plusieurs postes : ne rejette
   // jamais ; le drapeau baissé, absentes sans un appel ; illisibles, nulles, et ce point se tait.
   const ecrituresLibres = ecrituresLibresPourLesMoteurs(await lireLesEcrituresLibres(dossierId), dossierId)
+  // Les véhicules aux frais réels (conception 65) : ne rejette jamais ; le drapeau `VEHICULES_AU_REEL_PREVUS` baissé, absents sans un
+  // appel. Leur point et la 2035 de la revue analytique s'en tirent ; illisibles, ils le disent, sans suspendre le reste.
+  const vehiculesAuReel = vehiculesAuReelDesControles(await lireLesVehiculesAuReel(dossierId))
   return {
     notesDeFrais,
     ecrituresLibres,
+    vehiculesAuReel,
     // Les bordereaux déjà déposés (BOR6T-Q2 (A)) ne se cherchent qu'au clic du cabinet, dans la Vue d'ensemble : jamais ici.
     bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null,
     piecesValidees: lectureValidees.lignes,

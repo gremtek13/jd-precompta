@@ -1608,6 +1608,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   Sous le même drapeau, l'écran (`VehiculesAuReel.tsx`, sous la carte Véhicules), sa lecture, sa vue et le plan de sauvegarde
   (`restauration.sql` compris) → « VEH2 : LE VÉHICULE AUX FRAIS RÉELS À L'ÉCRAN ET AU PLAN DE SAUVEGARDE ».
   La 2035 branchée, dernier paramètre des deux formes, absent partout (`lib/vehiculesAuReelDeLa2035.ts` : ajouté à CC, tu dès qu'un véhicule est refusé ou à saisir ; VEH2035-Q1 à Q3) → « VEH2035 ».
+  Passée à Clôture et à la revue (`lib/vehiculesAuReelDesMoteurs.ts`, illisible = pas de 2035, dite), `vehicules-au-reel-a-reprendre` retient la validation et se dit dans la Vue d'ensemble, CC dit sa part → « VEHCLO ».
 - **Barème kilométrique** saisi par millésime, à TROIS endroits → « Le barème kilométrique est saisi ». **Cotisations
   Urssaf** testées contre le moteur de l'Urssaf → « L'ESTIMATION DES COTISATIONS URSSAF ». **Dotations** : le cumul
   s'arrondit, pas l'annuité ; le compte d'amortissement est 28 + le compte du bien sans son 2 ni ses zéros de fin, à six

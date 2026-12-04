@@ -122,8 +122,12 @@ validée, et l'empreinte en forme 2 scelle la ligne) ; la table `vehicules` du b
    `restauration.sql` porte son bloc conditionnel, rejoué le 04/12/2026 sur une copie à 294 + 28 (IDENTIQUE, deux lignes restaurées). Le refus inverse — une ligne du cadre 7 posée APRÈS une ligne au réel de la même année — reste à la garde du
    barème (un lot à part, qui touche `vehicules`) ; d'ici là, le branchement dans la 2035 le dira.
 2. ~~Le branchement dans la 2035~~ : fait le 04/12/2026 (`lib/vehiculesAuReelDeLa2035.ts`, le dernier paramètre de
-   `calculerDeclaration2035`, absent partout) ; restent le passage de la lecture aux moteurs et la phrase de l'écran, avec le
-   drapeau ; VEH2035-Q1 à Q3.
+   `calculerDeclaration2035`, absent partout) ; VEH2035-Q1 à Q3. ~~Le passage de la lecture aux moteurs et la phrase de l'écran~~ :
+   faits le 04/12/2026 derrière le drapeau (`lib/vehiculesAuReelDesMoteurs.ts`) — Clôture et la revue analytique passent la lecture
+   (illisible : pas de 2035, et le motif dit), le scanner n'a plus d'exception ; le préalable bloquant et le point de la Vue d'ensemble
+   `vehicules-au-reel-a-reprendre` (un véhicule refusé ou à saisir, par le calcul de la 2035) ; sous la 2035 de l'exercice (sous CC
+   dans la carte des saisies quand elle sera offerte), le montant ajouté à CC et son détail, « ne pas le ressaisir » (VEH2035-Q3 (A)).
+   Reste avant la levée : l'application de la préparée 28 et VEHCLO-Q1 (la part personnelle des loyers, « à saisir » sans champ).
 3. ~~L'écran~~ : fait le 04/12/2026 derrière `VEHICULES_AU_REEL_PREVUS` baissé — la section « Véhicules aux frais réels » de la
    carte Véhicules (`pages/dossier/VehiculesAuReel.tsx`), la lecture (`lib/vehiculesAuReelLecture.ts`) et la vue pure
    (`lib/vehiculesAuReelVue.ts` : chaque refus de la garde et chacune des treize contraintes dits avant le clic, aux mots de la

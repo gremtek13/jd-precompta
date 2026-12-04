@@ -1,5 +1,6 @@
 import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
+import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
 import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
 import { lireLesSortiesDImmobilisationsSelon } from './sortiesDImmobilisationsLecture'
 import { supabase } from './supabase'
@@ -17,7 +18,12 @@ import {
 
 export type LectureDesVehiculesAuReel =
   | { dossierId: string; etat: 'absents' }
-  | { dossierId: string; etat: 'lus'; lignes: VehiculeAuReelEnBase[]; biens: BienDuRegistre[]; sorties: ReadonlyMap<string, string> }
+  | {
+    dossierId: string; etat: 'lus'; lignes: VehiculeAuReelEnBase[]; biens: BienDuRegistre[]; sorties: ReadonlyMap<string, string>
+    // Les mêmes sorties, sous la forme que les moteurs lisent (`dateDeSortieDuBien`) : la Vue d'ensemble juge les véhicules de
+    // chaque exercice par le calcul de la 2035 (lib/vehiculesAuReelDesMoteurs.ts), sans lire les sorties une seconde fois.
+    sortiesDuRegistre: SortiesDuRegistre
+  }
   | { dossierId: string; etat: 'illisibles'; motif: string }
 
 /** Les colonnes du registre que la section lit, nommées. */
@@ -71,7 +77,10 @@ export async function lireLesVehiculesAuReelSelon(dossierId: string, prevus: boo
     if (biens.some((b) => b === null)) return { dossierId, etat: 'illisibles', motif: 'un bien du registre n’a pas la forme que la base écrit' }
     const dates = new Map<string, string>()
     if (sorties.etat === 'lues') for (const s of sorties.sorties) dates.set(s.immobilisation_id, s.date_sortie)
-    return { dossierId, etat: 'lus', lignes: relues as VehiculeAuReelEnBase[], biens: biens as BienDuRegistre[], sorties: dates }
+    return {
+      dossierId, etat: 'lus', lignes: relues as VehiculeAuReelEnBase[], biens: biens as BienDuRegistre[], sorties: dates,
+      sortiesDuRegistre: sorties.etat === 'lues' ? { etat: 'lues', sorties: sorties.sorties } : SORTIES_ABSENTES,
+    }
   } catch (e) {
     return { dossierId, etat: 'illisibles', motif: messageErreur(e, 'la lecture a échoué') }
   }
