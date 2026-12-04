@@ -350,6 +350,8 @@ describe('le rangement des contrôles existants', () => {
       'cotisations',
       // Étape 2035S2 : la prévisionnelle qu'aucun prélèvement ne paie.
       'previsionnelles-sans-paiement',
+      // Comparaison n° 6 (04/12/2026) : la CFP restée en BK, aucune part « autres impôts » saisie.
+      'formation-professionnelle-non-saisie',
     ],
     tva: ['statut-tva', 'liquidations-tva-perimees', 'paiements-tva-perimes', 'periodes-tva-non-declarees'],
     capitaux: ['virements-sans-ecriture'],

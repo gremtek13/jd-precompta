@@ -18,6 +18,10 @@ import { couvertureDuReleve, echeancesDesynchronisees, echeancesNonRapprochees }
 import { cotisationsAEcrire, rapprochementsCotisationRefuses } from './cotisationRapprochee'
 import { cotisationsClasseesParCategorie, detailDesCotisationsClassees } from './cotisationsClasseesParCategorie'
 import { previsionnellesSansPaiement } from './previsionnelles'
+import { AUTRES_IMPOTS_DES_COTISATIONS_PREVUS } from './autresImpotsDesCotisations'
+import {
+  detailDeLaFormationProfessionnelleNonSaisie, exercicesSansFormationProfessionnelle, LIBELLE_FORMATION_PROFESSIONNELLE_NON_SAISIE,
+} from './formationProfessionnelleNonSaisie'
 import { acquisitionsDesBiens, dotationsDuRegistre, dotationsEnDefaut } from './amortissements'
 import { forfaitsDuCadre7, forfaitsEnDefaut } from './forfaitKilometrique'
 import { liquidationsDesynchronisees, paiementsTvaDesynchronises, periodesEnRetard } from './liquidationTva'
@@ -1325,6 +1329,20 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'petit-outillage-au-dela-du-seuil', label: LIBELLE_PETIT_OUTILLAGE_AU_DELA_DU_SEUIL, action: 'Voir les candidates à l’immobilisation',
         nb: achats.length, cible: 'immobilisations' as const, severite: 'attention' as const,
         detail: detailDuPetitOutillageAuDelaDuSeuil(achats),
+      }]
+    })(),
+    // ── LA CONTRIBUTION À LA FORMATION PROFESSIONNELLE RESTÉE EN BK (comparaison n° 6, SOC-043, PAMC-023 ;
+    // lib/formationProfessionnelleNonSaisie.ts) : l'échéance de novembre de l'Urssaf est là et aucune échéance de l'exercice ne
+    // porte la part « autres impôts ». Une attention, jamais un préalable : la CFP a pu être payée à part. Rien en engagement ni
+    // dans un exercice validé ; tu sur un relevé lu en partie, comme les prévisionnelles. Il mène à Cotisations : pas d'`exercice`.
+    ...(() => {
+      const exercicesSansCfp = paiementsPartiels ? [] : exercicesSansFormationProfessionnelle({
+        cotisations, lignes, mode: modele.mode, frontiere, autresImpotsPrevus: AUTRES_IMPOTS_DES_COTISATIONS_PREVUS,
+      })
+      return [{
+        id: 'formation-professionnelle-non-saisie', label: LIBELLE_FORMATION_PROFESSIONNELLE_NON_SAISIE,
+        action: 'Saisir la part dans Cotisations', nb: exercicesSansCfp.length, cible: 'cotisations' as const, severite: 'attention' as const,
+        detail: detailDeLaFormationProfessionnelleNonSaisie(exercicesSansCfp),
       }]
     })(),
   ]

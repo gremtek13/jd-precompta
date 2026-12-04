@@ -314,6 +314,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'csg-non-saisie': 'social',
   'paiements-personnels-a-reprendre': 'social',
   'previsionnelles-sans-paiement': 'social',
+  // La CFP restée en BK, aucune part « autres impôts » saisie (comparaison n° 6 du référentiel, 04/12/2026).
+  'formation-professionnelle-non-saisie': 'social',
   cotisations: 'social',
   // La TVA.
   'statut-tva': 'tva',

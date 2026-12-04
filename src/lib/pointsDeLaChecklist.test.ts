@@ -5,7 +5,7 @@ import { formeDuGroupe } from './pluriel'
 import { SANS_FACTURE_SOURCE } from '../test/ventesFacturees'
 import { piecesPasEncoreAttendues, pointsDeLaChecklist, type ContexteDeLaChecklist, type DonneesDeLaChecklist } from './pointsDeLaChecklist'
 import type {
-  ANouveau, Categorie, ControleReleveBancaire, DeclarationTva, EcritureBrouillon, Immobilisation, InformationsDossier, LigneBancaire, NatureImmobilisation, OperationCaisse,
+  ANouveau, Categorie, ControleReleveBancaire, CotisationDeclaree, DeclarationTva, EcritureBrouillon, Immobilisation, InformationsDossier, LigneBancaire, NatureImmobilisation, OperationCaisse,
   Piece, SoldeReporte,
 } from './types'
 import { ecritureDeLOperation } from './caisse'
@@ -1487,6 +1487,33 @@ describe('pointsDeLaChecklist — les assurances-vie classées en charge (BNC-06
   it('se tait en engagement et sur des ventilations lues en partie', () => {
     expect(point(donnees({ lignes, categories: [ASSURANCE] }), { ...CONTEXTE, modele: { ...CONTEXTE.modele, mode: 'engagement' } })?.nb).toBe(0)
     expect(point(donnees({ lignes, categories: [ASSURANCE], ventilationsPartielles: true }))?.nb).toBe(0)
+  })
+})
+
+// Comparaison n° 6 (SOC-043, PAMC-023) : l'échéance de novembre de l'Urssaf sans part « autres impôts » dans tout l'exercice, en
+// attention, vers Cotisations, sans exercice ; rien en engagement, rien sur un relevé lu en partie (lib/formationProfessionnelleNonSaisie.ts).
+describe('pointsDeLaChecklist — la contribution à la formation professionnelle restée en BK (comparaison n° 6)', () => {
+  const point = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === 'formation-professionnelle-non-saisie')
+  const novembre: CotisationDeclaree = {
+    id: 'nov', dossier_id: 'd1', echeance: '2026-11-05', montant_appele: 640, montant_verse: null, montant_csg_crds: 60,
+    created_at: '2026-10-20T09:00:00Z', previsionnel: false, paiement_personnel_le: null,
+    organisme: 'urssaf', annee_payee: 2026, nature: 'provisionnelle', part_regularisation: null, montant_autres_impots: null,
+  }
+  const lignes = [ligne({ id: 'p', date: '2026-11-05', libelle: 'PRLV URSSAF', montant: -640, statut: 'rapprochee', cotisation_id: 'nov' })]
+
+  it('compte l’exercice, en attention, vers Cotisations, sans exercice ni libellé de la banque', () => {
+    const p = point(donnees({ cotisations: [novembre], lignes }))
+    expect(p).toMatchObject({ nb: 1, severite: 'attention', cible: 'cotisations', action: 'Saisir la part dans Cotisations' })
+    expect(p?.exercice).toBeUndefined()
+    expect(p?.detail).toContain('2026 : échéance de l’Urssaf du 05/11/2026')
+    expect(p?.detail).not.toContain('PRLV')
+  })
+
+  it('se tait la part saisie, en engagement et sur un relevé lu en partie', () => {
+    expect(point(donnees({ cotisations: [{ ...novembre, montant_autres_impots: 120 }], lignes }))?.nb).toBe(0)
+    expect(point(donnees({ cotisations: [novembre], lignes }), { ...CONTEXTE, modele: { ...CONTEXTE.modele, mode: 'engagement' } })?.nb).toBe(0)
+    expect(point(donnees({ cotisations: [novembre], lignes, paiementsPartiels: true }))?.nb).toBe(0)
   })
 })
 

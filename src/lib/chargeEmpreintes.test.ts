@@ -111,7 +111,10 @@ const ATTENDUES = {
   // commun (`chargesMarquees`) comprise.
   // Et le même jour (BNC-064, comparaison n° 4) : le point `petit-outillage-au-dela-du-seuil` (lib/petitOutillageAuDelaDuSeuil.ts)
   // entre en fin de liste. Ce point retiré du rendu (le code d'avant, 370c8b49), l'empreinte d'avant revenait à l'octet avant la réunion avec le point des assurances-vie ; celle-ci est relevée des deux réunis.
-  checklist: '4d3e6712ed72df40c5ba3769f083a4224582635553e725f011c7b05fc4bc9334',
+  // Et le même jour (comparaison n° 6, SOC-043, PAMC-023) : le point `formation-professionnelle-non-saisie`
+  // (lib/formationProfessionnelleNonSaisie.ts) entre en fin de liste. Ce point retiré du rendu, l'empreinte d'avant revient à
+  // l'octet (4d3e6712…) : rien d'autre n'a changé.
+  checklist: '154f5984a10e0f02bf2ff7662c911962d60441b53edccca4cf08494cad64d285',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
