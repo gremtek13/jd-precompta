@@ -645,7 +645,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
     immobilisations, factures: piecesValidees, vehicules: a.vehicules, caisse: operationsDeCaisse, plan: PLAN, banques: BANQUES,
     ventes: { ecritures: composition.ecritures, factures, encaissements, exemplaires: [], transmissions: [], piecesCitees: AUCUNE_PIECE_CITEE },
     ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
-  })
+  }, PARTS_PERSONNELLES_ABSENTES)
   return {
     releve, lignes, mouvementDeLaLigne, brouillon, numerotation, declaration, cases: valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs, concordance,
     checklist, validation, fec, piste, balance: calculerBalance(brouillon, CATEGORIES, a.aNouveaux),

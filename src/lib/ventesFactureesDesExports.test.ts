@@ -352,7 +352,7 @@ describe('la piste d’audit d’un dossier qui a basculé', () => {
 
   it('donne à chaque ligne son justificatif — la facture, le registre, le relevé —, et rien ne lui manque', () => {
     const { brouillon, exports } = jeu('engagement')
-    const lignes = pisteAudit(brouillon, [], releve, [], registre(justificatifs(exports)))
+    const lignes = pisteAudit(brouillon, [], releve, [], registre(justificatifs(exports)), PARTS_PERSONNELLES_ABSENTES)
     expect(lignes).toHaveLength(brouillon.length)
     for (const l of lignes) expect(l.manque, `${l.ecritureId} ${l.compte}`).toEqual([])
     const premiere = (p: (b: EcritureBrouillon) => boolean) => lignes.find((l) => l.ecritureId === brouillon.find(p)!.id)!
@@ -398,19 +398,19 @@ describe('la piste d’audit d’un dossier qui a basculé', () => {
       ]
     }
     // F2025-0001, à un particulier, se tait ; F2025-0002, à une entreprise (son SIRET figé), se nomme.
-    const lignes = pisteAudit(brouillon, [], releve, [], registre(justificatifs(exports)))
+    const lignes = pisteAudit(brouillon, [], releve, [], registre(justificatifs(exports)), PARTS_PERSONNELLES_ABSENTES)
     expect(tiers(lignes)).toEqual([null, null, 'Clinique du Parc', 'Clinique du Parc'])
     expect(genererPisteAuditCsv(lignes)).not.toContain('Client fictif')
     // Le même client, une entreprise : son nom revient.
     const entreprise = { ...exports, factures: exports.factures.map((f) => (f.id === 'f1' ? { ...f, tiers_siret: '12345678200010' } : f)) }
-    expect(tiers(pisteAudit(brouillon, [], releve, [], registre(justificatifs(entreprise)))))
+    expect(tiers(pisteAudit(brouillon, [], releve, [], registre(justificatifs(entreprise)), PARTS_PERSONNELLES_ABSENTES)))
       .toEqual(['Client fictif', 'Client fictif', 'Clinique du Parc', 'Clinique du Parc'])
   })
 
   it('une ligne qui n’est plus celle de sa source le dit, son justificatif restant nommé', () => {
     const { brouillon, exports } = jeu('engagement')
     const perime = brouillon.map((b) => (b.encaissement_id === 'e2' && b.compte === '511000' ? { ...b, montant: 100.01 } : b))
-    const lignes = pisteAudit(perime, [], releve, [], registre(justificatifs(exports)))
+    const lignes = pisteAudit(perime, [], releve, [], registre(justificatifs(exports)), PARTS_PERSONNELLES_ABSENTES)
     const e2 = lignes.filter((l) => perime.find((b) => b.id === l.ecritureId)?.encaissement_id === 'e2')
     expect(e2).toHaveLength(4)
     for (const l of e2) {
@@ -424,19 +424,19 @@ describe('la piste d’audit d’un dossier qui a basculé', () => {
     const { brouillon, exports } = jeu('engagement')
     const contre = { ...exports.encaissements[0], id: 'c1', montant: -120, annule_id: 'e1', date_encaissement: '2025-11-25' }
     const ligne = { ...brouillon.find((b) => b.encaissement_id === 'e1' && b.compte === '411000')!, id: 'l-c1', encaissement_id: 'c1', date: '2025-11-25' }
-    const [l] = pisteAudit([ligne], [], releve, [], registre(justificatifs({ ...exports, encaissements: [...exports.encaissements, contre] })))
+    const [l] = pisteAudit([ligne], [], releve, [], registre(justificatifs({ ...exports, encaissements: [...exports.encaissements, contre] })), PARTS_PERSONNELLES_ABSENTES)
     expect(l.pieceFichier).toBe('Registre des encaissements : contre-passation du 25/11/2025 (virement) — Facture F2025-0001')
     expect(l.pieceMontantTtc).toBe(-120)
   })
 
   it('distingue un lien nul d’une source hors du jeu chargé', () => {
     const { brouillon, exports } = jeu('engagement')
-    const lignes = pisteAudit(brouillon, [], [], [], registre(SANS_VENTE_FACTUREE))
+    const lignes = pisteAudit(brouillon, [], [], [], registre(SANS_VENTE_FACTUREE), PARTS_PERSONNELLES_ABSENTES)
     // Sans la composition, rien ne se rattache ; sans les factures et le registre, aucune source n'est lue.
     const facture = lignes.find((l) => brouillon.find((b) => b.id === l.ecritureId)?.facture_id === 'f1')!
     expect(facture.manque).toEqual([MANQUE_ECRITURE_PERIMEE, 'justificatif hors du jeu chargé'])
     // Un encaissement lu dont le mouvement ne l'est pas : un filtre de l'appelant, pas une rupture.
-    const sansReleve = pisteAudit(brouillon, [], [], [], registre(justificatifs(exports)))
+    const sansReleve = pisteAudit(brouillon, [], [], [], registre(justificatifs(exports)), PARTS_PERSONNELLES_ABSENTES)
     expect(sansReleve.find((l) => brouillon.find((b) => b.id === l.ecritureId)?.encaissement_id === 'e1')!.manque)
       .toEqual(['mouvement hors du jeu chargé'])
   })
@@ -445,7 +445,7 @@ describe('la piste d’audit d’un dossier qui a basculé', () => {
     const { brouillon, exports } = jeu('engagement')
     const nonSource = pieceDeVente({ id: 'p-ns', facture_id: 'f-ns' })
     const j = justificatifs({ ...exports, factures: [...exports.factures, { ...exports.factures[0], id: 'f-ns', source_de_la_vente: false }] })
-    const lignes = pisteAudit(brouillon, [EXEMPLAIRE, nonSource], releve, [], registre(j))
+    const lignes = pisteAudit(brouillon, [EXEMPLAIRE, nonSource], releve, [], registre(j), PARTS_PERSONNELLES_ABSENTES)
     expect(lignes.find((l) => l.pieceId === 'p-ex')).toMatchObject({
       ecritureId: null, manque: [], libelle: 'Exemplaire de : Facture F2025-0001 — la vente est comptée par la facture',
     })
@@ -454,7 +454,7 @@ describe('la piste d’audit d’un dossier qui a basculé', () => {
 
   it('le fichier exporté : une ligne par écriture, et la colonne de ce qui manque vide (trésorerie)', () => {
     const { brouillon, exports } = jeu('tresorerie')
-    const csv = genererPisteAuditCsv(pisteAudit(brouillon, [], releve, [], registre(justificatifs(exports))))
+    const csv = genererPisteAuditCsv(pisteAudit(brouillon, [], releve, [], registre(justificatifs(exports)), PARTS_PERSONNELLES_ABSENTES))
     const rangs = csv.replace(/^\uFEFF/, '').split('\r\n').slice(1)
     expect(rangs).toHaveLength(brouillon.length)
     for (const r of rangs) expect(r.endsWith(';'), r).toBe(true)

@@ -19,6 +19,7 @@ import { tirage } from '../test/encaissementsBatterie'
 import { derniereDefinitionSql } from '../test/schema'
 import { OPERATIONS_DE_CAISSE_ABSENTES } from './controlesDeLaCaisse'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT, modeleDeTest } from '../test/modeles'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 const TRESORERIE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }
 const SOCIETE: ModeleComptable = { mode: 'engagement', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }
@@ -743,7 +744,7 @@ describe('une chaîne d’exercices', () => {
   })
 
   it('justifie l’ouverture de 2026, dans la piste d’audit, par l’exercice validé et son empreinte', () => {
-    const lignes = pisteAudit([], [], [], OUVERTURE_2026, { ouverture: null, immobilisations: [], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })
+    const lignes = pisteAudit([], [], [], OUVERTURE_2026, { ouverture: null, immobilisations: [], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } }, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes.map((l) => [l.compte, l.libelle, l.pieceFichier, l.pieceEmpreinte, l.manque])).toEqual([
       ['101000', 'À-nouveau Compte capital', 'Exercice 2025 validé', 'c'.repeat(64), []],
       ['512000', 'À-nouveau Banque', 'Exercice 2025 validé', 'c'.repeat(64), []],

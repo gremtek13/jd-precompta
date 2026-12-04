@@ -59118,3 +59118,17 @@ l'application ne sachant pas la date d'exécution des prestations ; muet sur une
 borne de `depuis` déplacée) tuée. Comparaison n° 3 : sa liste « À produire d'abord » (TVA3-Q1 : la nature exonérée d'une recette,
 qui fausse le cumul d'un soignant en franchise pour une activité annexe). DAS2 : la condition de l'échéance dit le § 400 du
 BOI-BIC-DECLA-30-70-20 relu (la DSN d'avril pour un employeur, avant la date retenue ; hors DSN ; à défaut). Empreinte `checklist` inchangée.
+
+### 04/12/2026 — PARTND, LE FEC ET LA PISTE D'AUDIT D'UNE PIÈCE QUI PORTE UNE PART PERSONNELLE (DERRIÈRE SON DRAPEAU)
+
+PARTNDE3-Q2 (A) ne demandait aucun code ni aucune migration : la ligne au 108 sous la NatOp de l'écriture, sans poste, ne heurte
+ni la règle « même NatOp » ni `poste_hors_resultat` de `valider_exercice` (éprouvé par `refusDesChampsBnc`, sa copie, et par
+`defautsDeNumerotation`). Le défaut réel : `rangerParReglement` et `scinderParMode` donnent le reste de chaque règlement à la
+dernière ligne partagée et rangeaient les comptes par ordre alphabétique, le 108000 devant la charge ; une pièce payée en deux
+moyens le même jour aurait réparti ses centimes autrement que le brouillon. Le rang devient charge, part (la ligne au compte
+`exploitant` du brouillon, ni la cible ni la contrepartie d'une note), TVA ; sans part, l'ordre d'hier — la mutation du rang à 0
+fait virer le cas à deux moyens au rouge. Le FEC garde sa signature (il ne recalcule rien) ; `fecFictif.test.ts`, `fecAuPlan.test.ts`
+et le FEC fictif inchangés. `pisteAudit` prend les parts en paramètre obligatoire (le scanner `partsPersonnellesAppelants.test.ts`
+étendu, l'accessoire homonyme de `PaquetDArchiveBouton` écarté par son import) et cite raison, repas ou fraction et montants, jamais
+un texte libre ; la colonne « Part personnelle » n'existe que si une ligne en porte. Ouverte : PARTNDF-Q1 (une note à part
+remboursée par la banque, un ancien rapprochement, rend une écriture déséquilibrée, dite, jamais muette).

@@ -116,7 +116,7 @@ describe('la piste d’audit : l’état d’inventaire pour justificatif, aucun
     const toutes = [...CONSTATATIONS, ...EXTOURNES]
     expect(rupturesPisteAudit(toutes, new Set(), PLAN_PAR_DEFAUT, ROLE)).toEqual([])
     expect(absenceFec(toutes, new Set()).nb).toBe(0)
-    const piste = pisteAudit(toutes, [], [], [], registre)
+    const piste = pisteAudit(toutes, [], [], [], registre, PARTS_PERSONNELLES_ABSENTES)
     expect(new Set(piste.map((l) => `${l.pieceFichier}|${l.pieceDate}|${l.manque.join(',')}`)))
       .toEqual(new Set(['État d\'inventaire au 31/12/2025 (Inventaire 2025)|2025-12-31|']))
     expect(piste.find((l) => l.ecritureId === 'xc1')?.libelle).toBe(`Extourne — ${CCA}`)

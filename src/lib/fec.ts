@@ -371,8 +371,9 @@ const centimesSignes = (e: Pick<EcritureBrouillon, 'sens' | 'montant'>) => (e.se
  */
 function scinderParMode(
   e: EcritureANumeroter, parts: readonly PartDUnReglement[], contrepartieDirigeant: (ligne: EcritureBrouillon) => boolean,
-  // Une ligne de TVA de la pièce (les comptes de TVA du plan) : elle complète la charge de chaque règlement.
-  estUneTva: (ligne: EcritureBrouillon) => boolean,
+  // Le rang d'une ligne que la date partage, l'ordre de la génération (`rangDeLaLignePartagee`) : la TVA, la dernière, complète
+  // la charge de chaque règlement.
+  rang: (ligne: EcritureBrouillon) => number,
 ): EcritureANumeroter[] {
   const somme = parts.reduce((s, p) => s + p.part, 0)
   if (parts.length < 2 || !(somme > 0)) return [{ ...e, reglement: parts[0]?.reglement ?? { par: 'aucun' } }]
@@ -393,7 +394,7 @@ function scinderParMode(
     } else if (aLaPoche >= 0 && contrepartieDirigeant(l)) propres[aLaPoche].push(l)
     else partagees.push(l)
   }
-  partagees.sort((a, b) => Number(estUneTva(a)) - Number(estUneTva(b)) || a.compte.localeCompare(b.compte) || a.id.localeCompare(b.id))
+  partagees.sort((a, b) => rang(a) - rang(b) || a.compte.localeCompare(b.compte) || a.id.localeCompare(b.id))
   const parLigne = repartirLesLignesPartagees(partagees.map(centimesSignes), parts.map((p) => p.part))
   return parts.flatMap((p, i) => {
     const derivees = partagees.flatMap((l, j): EcritureBrouillon[] => {
@@ -405,6 +406,22 @@ function scinderParMode(
     // — le relevé d'abord —, jamais l'alphabet des modes.
     return rows.length === 0 ? [] : [{ ...e, cle: `${e.cle}|${i}|${p.cle}`, rows, reglement: p.reglement }]
   })
+}
+
+/**
+ * LE RANG D'UNE LIGNE QU'UNE DATE PARTAGE ENTRE SES RÈGLEMENTS, l'ordre même de la génération (`lignesChargeProduitPourPiece`,
+ * `repartirLesLignesPartagees`) : 0 la charge ou le produit, 1 la PART PERSONNELLE de la pièce au compte de l'exploitant
+ * (conception 64, § 8, point 3), 2 la TVA, la dernière, qui prend le reste de chaque règlement. La part personnelle se reconnaît
+ * au brouillon, jamais aux parts relues : une ligne au compte de l'exploitant du PLAN dans l'écriture d'une pièce dont il n'est ni
+ * la catégorie ni la contrepartie d'une note de frais (`estContrepartieDirigeant`, rangée à la poche de l'exploitant) — la
+ * génération n'en écrit aucune autre. Sans part, aucune ligne de rang 1 : l'ordre d'hier (la TVA en dernier), au caractère près.
+ */
+function rangDeLaLignePartagee(
+  plan: PlanComptable, compteDeLaCible: string | null, contrepartieDirigeant: (ligne: EcritureBrouillon) => boolean,
+): (ligne: EcritureBrouillon) => number {
+  const tva = new Set([plan.tva_deductible, plan.tva_immobilisations, plan.tva_collectee])
+  return (l) => tva.has(l.compte) ? 2
+    : l.compte === plan.exploitant && compteDeLaCible !== plan.exploitant && !contrepartieDirigeant(l) ? 1 : 0
 }
 
 /**
@@ -423,7 +440,7 @@ function scinderParMode(
  */
 function rangerParReglement(
   e: EcritureANumeroter, reglements: readonly ReglementDeLaDate[], piece: Piece, registre: readonly EncaissementDuRegistre[],
-  contrepartieDirigeant: (ligne: EcritureBrouillon) => boolean, estUneTva: (ligne: EcritureBrouillon) => boolean,
+  contrepartieDirigeant: (ligne: EcritureBrouillon) => boolean, rang: (ligne: EcritureBrouillon) => number,
 ): EcritureANumeroter[] | null {
   if (!seRepartit(reglements)) return null
   const propres: EcritureBrouillon[][] = reglements.map(() => [])
@@ -444,10 +461,11 @@ function rangerParReglement(
     if (i < 0) return null
     propres[i].push(l)
   }
-  // Les lignes partagées, compte par compte : la charge ou le produit d'abord, la TVA en dernier, comme la génération.
-  const comptes = [...new Set(partagees.map((l) => l.compte))]
-    .sort((a, b) => Number(partagees.some((l) => l.compte === a && estUneTva(l))) - Number(partagees.some((l) => l.compte === b && estUneTva(l)))
-      || a.localeCompare(b))
+  // Les lignes partagées, compte par compte, dans l'ordre de la génération (`rangDeLaLignePartagee`) : la charge ou le produit
+  // d'abord, la part personnelle ensuite, la TVA en dernier — la dernière prend le reste de chaque règlement, et un autre ordre
+  // rendrait d'autres centimes que ceux que la génération a écrits. Le rang ne tient qu'au compte de la ligne.
+  const rangDuCompte = (compte: string) => Math.max(...partagees.filter((l) => l.compte === compte).map(rang))
+  const comptes = [...new Set(partagees.map((l) => l.compte))].sort((a, b) => rangDuCompte(a) - rangDuCompte(b) || a.localeCompare(b))
   const attendus = repartirLesLignesPartagees(
     comptes.map((c) => partagees.filter((l) => l.compte === c).reduce((s, l) => s + centimesSignes(l), 0)),
     reglements.map((r) => r.part),
@@ -934,15 +952,14 @@ export function numeroterFec(
       if (!piece) return [e]
       const cible = piecesAComptabiliser([piece], categories, calcul.acquisitions, AUCUNE_FACTURE_SOURCE)[0]
       const paiementsDeLaPiece = calcul.paiements.get(piece.id) ?? []
-      const tva = new Set([calcul.plan.tva_deductible, calcul.plan.tva_immobilisations, calcul.plan.tva_collectee])
       const contrepartieDirigeant = (l: EcritureBrouillon) => estContrepartieDirigeant(piece, { compte: cible?.compte ?? '' }, l, calcul.plan)
-      const estUneTva = (l: EcritureBrouillon) => tva.has(l.compte)
+      const rang = rangDeLaLignePartagee(calcul.plan, cible?.compte ?? null, contrepartieDirigeant)
       // La date répartie par la génération entre ses règlements (FEC22c2) : chaque ligne va à l'écriture du sien.
       const rangees = rangerParReglement(e, reglementsDeLaDate(piece, paiementsDeLaPiece, e.ordre), piece, calcul.registre,
-        contrepartieDirigeant, estUneTva)
+        contrepartieDirigeant, rang)
       if (rangees !== null) return rangees
       const parts = partsDesReglementsALaDate(piece, paiementsDeLaPiece, e.ordre, calcul.registre)
-      return scinderParMode(e, parts, contrepartieDirigeant, estUneTva)
+      return scinderParMode(e, parts, contrepartieDirigeant, rang)
     })
     // À date égale, on départage sur la facture puis sur la clé, pour que deux exports successifs du
     // même brouillon produisent exactement le même fichier.

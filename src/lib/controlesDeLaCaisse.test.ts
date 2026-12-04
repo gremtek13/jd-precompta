@@ -25,6 +25,7 @@ import { anomaliesDgfip, colonnes, desequilibresDgfip } from '../test/fecDgfip'
 import { categorie, ecriture, ligne } from '../test/revision'
 import { SANS_ECRITURE_DE_VENTE, SANS_VENTE_FACTUREE } from '../test/ventesFacturees'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT, modeleDeTest } from '../test/modeles'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // LES CONTRÔLES DE LA CAISSE (ligne 26.6, étape C3b) : la forme que le FEC et les contrôles reçoivent ; le FEC (une écriture
 // par opération, au journal de son genre — CAISSE-Q3, (A) —, la pièce « Caisse du … », `anomaliesDgfip` sans faute) ; la
@@ -348,7 +349,7 @@ describe('la piste d’audit : le brouillard du praticien, sans empreinte ; jama
     const lignes = pisteAudit(BROUILLON, [], [], [], {
       ouverture: null,
       immobilisations: [], factures: [], vehicules: [], ventes: { ...SANS_VENTE_FACTUREE, exemplaires: [], transmissions: [] }, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null }
-    })
+    }, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes.map((l) => [l.compte, l.pieceFichier, l.pieceDate, l.pieceEmpreinte, l.pieceId, l.mouvementDate, l.manque])).toEqual([
       [PLAN_PAR_DEFAUT.caisse, 'Brouillard de caisse du 12/03/2026, tenu hors de l’application', '2026-03-12', null, null, null, []],
       ['706000', 'Brouillard de caisse du 12/03/2026, tenu hors de l’application', '2026-03-12', null, null, null, []],

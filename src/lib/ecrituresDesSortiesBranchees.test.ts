@@ -21,6 +21,7 @@ import type { BanquesDuDossier } from './banqueDuMouvement'
 import type { EcritureBrouillon, Immobilisation } from './types'
 import { modeleDeTest } from '../test/modeles'
 import { SANS_ECRITURE_DE_VENTE, SANS_VENTE_FACTUREE } from '../test/ventesFacturees'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // LE BRANCHEMENT DES ÉCRITURES DE LA SORTIE D'UNE IMMOBILISATION (SORTIE3 ; conception 63, § 8), les DEUX états du drapeau
 // `ECRITURES_DES_SORTIES_PREVUES`, joués par un accesseur. Baissé : la lecture du plan, le FEC, la piste d'audit et `absenceFec`
@@ -173,7 +174,7 @@ describe('le FEC et la piste d’audit : la sorte « sortie »', () => {
     expect(n.horsFec).toHaveLength(brouillon().length)
     expect(absenceFec(brouillon(), new Set()).nb).toBe(brouillon().length)
     expect(rupturesPisteAudit(brouillon(), new Set(), PLAN_PAR_DEFAUT, ROLE).every((r) => r.motif === 'sans_justificatif')).toBe(true)
-    expect(pisteAudit(brouillon(), [], [], [], registre)[0].manque).toEqual(['justificatif'])
+    expect(pisteAudit(brouillon(), [], [], [], registre, PARTS_PERSONNELLES_ABSENTES)[0].manque).toEqual(['justificatif'])
   })
 
   it('levé : une écriture au journal OD, sa pièce composée, aucun nom ; la piste sans rupture', () => {
@@ -188,7 +189,7 @@ describe('le FEC et la piste d’audit : la sorte « sortie »', () => {
     expect(fichier).toContain('Valeurs comptables des immobilisations incorporelles et corporelles cédées')
     expect(absenceFec(brouillon(), new Set()).nb).toBe(0)
     expect(rupturesPisteAudit(brouillon(), new Set(), PLAN_PAR_DEFAUT, ROLE)).toEqual([])
-    const piste = pisteAudit(brouillon(), [], [], [], registre)
+    const piste = pisteAudit(brouillon(), [], [], [], registre, PARTS_PERSONNELLES_ABSENTES)
     expect(piste.every((l) => l.manque.length === 0 && l.pieceFichier === 'Registre des immobilisations : Sortie d\'immobilisation du 01/07/2026')).toBe(true)
   })
 

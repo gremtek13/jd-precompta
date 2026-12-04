@@ -26,6 +26,7 @@ import { composerLeFecFictif } from '../test/fecFictif'
 import { migrationRangee } from '../test/schema'
 import { modeleDeTest } from '../test/modeles'
 import { SANS_ECRITURE_DE_VENTE, SANS_VENTE_FACTUREE } from '../test/ventesFacturees'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // L'ÉCRITURE LIBRE DE L'EXPERT-COMPTABLE CHEZ LES LECTEURS DU BROUILLON (EL3 ; conception 54, § 3.6, § 5.6, § 5.7) : le FEC (la
 // sorte `libre`, au journal OD, l'état des écritures libres pour pièce, ses quatre champs d'un BNC), la numérotation que la
@@ -216,7 +217,7 @@ describe('le FEC : une écriture par écriture libre et par date, au journal OD,
     }
     // La pièce citée parmi les pièces validées du dossier (`factures`), hors de celles de l'exercice : la piste la cite ici
     // par l'écriture libre seule.
-    const csv = genererPisteAuditCsv(pisteAudit(BROUILLON_2026, [], [], [], { ...registre(LUES), factures: [PIECE_CITEE] }))
+    const csv = genererPisteAuditCsv(pisteAudit(BROUILLON_2026, [], [], [], { ...registre(LUES), factures: [PIECE_CITEE] }, PARTS_PERSONNELLES_ABSENTES))
     expect(csv).not.toContain('DUPONTEL')
     expect(csv).not.toContain('contrat')
   })
@@ -243,7 +244,7 @@ describe('la piste d’audit : l’état des écritures libres pour justificatif
   })
 
   it('la ligne cite l’état, sa version, son auteur et son instant à Paris, et la pièce citée par son dépôt et son empreinte', () => {
-    const lignes = pisteAudit(BROUILLON_2026, [PIECE_CITEE], [], [], registre(LUES))
+    const lignes = pisteAudit(BROUILLON_2026, [PIECE_CITEE], [], [], registre(LUES), PARTS_PERSONNELLES_ABSENTES)
     const b1 = lignes.find((l) => l.ecritureId === 'b1')!
     expect(b1.pieceFichier).toBe('État des écritures libres 2026 (EL2026-0003), version 2 du 05/01/2027 par expert@cabinet.test'
       + ' ; pièce citée : Pièce déposée le 20/12/2026, empreinte abcdef01')
@@ -257,9 +258,9 @@ describe('la piste d’audit : l’état des écritures libres pour justificatif
   })
 
   it('ce qui manque se dit : l’écriture libre hors du jeu chargé, la pièce citée hors du jeu chargé, l’auteur inconnu', () => {
-    expect(pisteAudit(BROUILLON_2026, [], [], [], registre()).find((l) => l.ecritureId === 'b1')!.manque)
+    expect(pisteAudit(BROUILLON_2026, [], [], [], registre(), PARTS_PERSONNELLES_ABSENTES).find((l) => l.ecritureId === 'b1')!.manque)
       .toEqual(['écriture libre hors du jeu chargé'])
-    const sansPiece = pisteAudit(BROUILLON_2026, [], [], [], registre({ etat: 'lues', ecritures: [EL3, EL4], auteurs: new Map() }))
+    const sansPiece = pisteAudit(BROUILLON_2026, [], [], [], registre({ etat: 'lues', ecritures: [EL3, EL4], auteurs: new Map() }), PARTS_PERSONNELLES_ABSENTES)
     const b1 = sansPiece.find((l) => l.ecritureId === 'b1')!
     expect(b1.manque).toEqual(['pièce citée hors du jeu chargé'])
     expect(b1.pieceFichier).toContain('par le cabinet')

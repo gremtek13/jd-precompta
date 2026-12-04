@@ -15,6 +15,7 @@ import { defautsDeNumerotation } from './validationExercice'
 import { anomaliesDgfip, colonnes, desequilibresDgfip } from '../test/fecDgfip'
 import { modeleDeTest } from '../test/modeles'
 import { SANS_ECRITURE_DE_VENTE, SANS_VENTE_FACTUREE } from '../test/ventesFacturees'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // L'OUVERTURE DE LA BANQUE ÉCLATÉE ENTRE LES COMPTES BANCAIRES, CHEZ SES LECTEURS (ligne 26.6, MCB5, sixième partie, suite) :
 // le FEC (une sorte de plus, au journal OD, les relevés au 31/12 pour pièce) sous ses deux rendus de la banque, la piste
@@ -105,7 +106,7 @@ describe('la piste d’audit et ses détecteurs', () => {
   })
 
   it('chaque ligne cite le relevé au 31/12 du compte qu’elle ouvre, par son 512, rien ne lui manque', () => {
-    const lignes = pisteAudit(PAIRE, [], [], [], registre(PAR_COMPTE))
+    const lignes = pisteAudit(PAIRE, [], [], [], registre(PAR_COMPTE), PARTS_PERSONNELLES_ABSENTES)
     expect(lignes.map((l) => [l.compte, l.pieceDate, l.pieceFichier, l.pieceEmpreinte, l.mouvementLibelle, l.manque])).toEqual([
       ['512000', '2025-12-31', 'Relevé au 31/12/2025 du compte bancaire du 512200 (Relevés au 31/12/2025)', null, null, []],
       ['512200', '2025-12-31', 'Relevé au 31/12/2025 du compte bancaire du 512200 (Relevés au 31/12/2025)', null, null, []],

@@ -18,6 +18,7 @@ import { bienReprisSansPiece } from './amortissements'
 import { libelleDUnePiece, nomDuClientEcrit, tiersAuFec } from './libellesDesVentes'
 import { libelleDeLEcritureDuReleve } from './libellesDuReleve'
 import type { PlanComptable } from './planComptable'
+import type { PartsPersonnelles } from './partsPersonnellesDesMoteurs'
 import type {
   ANouveau, EcritureBrouillon, Immobilisation, LigneBancaire, OperationCaisse, Piece, TransmissionFacture, VehiculeDossier,
 } from './types'
@@ -222,6 +223,10 @@ export interface LignePisteAudit {
   mouvementMontant: number | null
   // Ce qui manque sur CETTE ligne, en clair. Vide quand la chaîne est complète.
   manque: string[]
+  // La PART PERSONNELLE de la pièce (conception 64, § 8, point 3 ; `citationDeLaPartPersonnelle`), sur chaque ligne de la pièce
+  // qui en porte une, comme son montant : son motif, sa trace et son montant, des nombres seulement. Absente sans part, ou les
+  // parts absentes (le drapeau `PART_NON_DEDUCTIBLE_PREVUE` baissé) : la ligne d'hier.
+  partPersonnelle?: string
 }
 
 // `pieces` doit contenir les pièces VALIDÉES du dossier : ce sont les seules dont l'absence
@@ -387,6 +392,10 @@ export function pisteAudit(
   lignesBancaires: LigneBancaire[],
   aNouveaux: readonly ANouveau[],
   registre: RegistreAudit,
+  // La part personnelle des pièces (conception 64, § 8, point 3 ; lib/partsPersonnellesDesMoteurs.ts), sans défaut : celles que la
+  // génération a écrites au compte de l'exploitant, citées sur les lignes de leur pièce. Absentes (le drapeau baissé), rien n'est
+  // cité, ni sur une pièce qui porterait la colonne : la piste d'hier, à l'octet.
+  parts: PartsPersonnelles,
 ): LignePisteAudit[] {
   const pieceParId = new Map(pieces.map((p) => [p.id, p]))
   const ligneParId = new Map(lignesBancaires.map((l) => [l.id, l]))
@@ -406,6 +415,12 @@ export function pisteAudit(
   const comptesDesOuvertures = new Map(ecritures
     .filter((e) => e.ouverture_compte_bancaire_id && e.compte !== registre.plan.banque)
     .map((e) => [`${e.date}|${e.ouverture_compte_bancaire_id}`, e.compte]))
+
+  // La part personnelle d'une pièce, citée sur chacune de ses lignes ; rien sans part (la clé absente, la ligne d'hier).
+  const partDeLaPiece = (piece: Piece | null): Pick<LignePisteAudit, 'partPersonnelle'> => {
+    const citation = piece ? citationDeLaPartPersonnelle(piece, parts) : null
+    return citation === null ? {} : { partPersonnelle: citation }
+  }
 
   const depuisEcritures = ecritures.map((e): LignePisteAudit => {
     if (porteUneSourceDeVente(e) || ventes.has(e.id)) {
@@ -468,6 +483,7 @@ export function pisteAudit(
       mouvementLibelle: mouvement ? libelleDuMouvement(mouvement) : parLaCaisse ? libelleDuPaiementParLaCaisse(parLaCaisse) : null,
       mouvementMontant: mouvement?.montant ?? parLaCaisse?.montant ?? null,
       manque,
+      ...partDeLaPiece(piece),
     }
   })
 
@@ -511,6 +527,7 @@ export function pisteAudit(
       // taire serait pire — c'est la règle de la feuille « Pièces sans date » d'un pack). Le manque
       // est nommé pour que sa présence ne se lise jamais comme « elle est de cet exercice-là ».
       manque: exemplaireDUneSource(p) || regleeParSaReprise(p) ? [] : p.date_piece ? ['écriture'] : ['écriture', 'date'],
+      ...partDeLaPiece(p),
     }))
 
   const depuisANouveaux = aNouveaux.map((a): LignePisteAudit => ({
@@ -859,6 +876,36 @@ function ligneDeLaCaisse(e: EcritureBrouillon): LignePisteAudit {
   }
 }
 
+// LA PART PERSONNELLE D'UNE PIÈCE, CITÉE PAR LA PISTE (conception 64, § 8, point 3). L'écriture de la pièce porte sa part au compte
+// de l'exploitant (un prélèvement, hors de la 2035) ; la piste dit d'où elle vient, de la trace que la pièce garde : le motif —
+// les repas (BOI-BNC-BASE-40-60-60, § 120 à § 170 : le nombre de repas, la valeur du repas au domicile et la limite du repas
+// normal APPLIQUÉES) ou l'usage mixte (BOI-BNC-BASE-40-10, § 240 : la fraction professionnelle) — et le montant que les moteurs
+// ont retranché (les parts lues, jamais recalculé ici). Que des nombres et un motif d'une liste fermée : aucun texte saisi, qui
+// pourrait nommer un patient. Un motif que la lecture ne rend pas se dit « non lu », jamais deviné.
+const euros = (centimes: number) => `${(centimes / 100).toFixed(2).replace('.', ',')} €`
+
+/** La citation de la part personnelle de `piece`, ou nul : sans part, ou les parts absentes (le drapeau baissé). */
+export function citationDeLaPartPersonnelle(
+  piece: Pick<Piece, 'id' | 'montant_ttc' | 'part_personnelle_raison' | 'repas_nombre' | 'repas_valeur_domicile_centimes'
+    | 'repas_limite_centimes' | 'usage_pro_numerateur' | 'usage_pro_denominateur'>,
+  parts: PartsPersonnelles,
+): string | null {
+  if (parts.etat === 'absentes') return null
+  const centimes = parts.parPiece.get(piece.id)
+  if (centimes === undefined) return null
+  const montant = `part personnelle ${euros(centimes)}${piece.montant_ttc == null ? '' : ` sur ${euros(Math.round(piece.montant_ttc * 100))}`}`
+  const p = piece
+  if (p.part_personnelle_raison === 'repas' && p.repas_nombre != null && p.repas_valeur_domicile_centimes != null && p.repas_limite_centimes != null) {
+    return `Repas (${p.repas_nombre} repas, valeur du repas au domicile ${euros(p.repas_valeur_domicile_centimes)}, `
+      + `limite du repas normal ${euros(p.repas_limite_centimes)}, par repas) : ${montant}, au compte de l’exploitant, hors de la 2035`
+  }
+  if (p.part_personnelle_raison === 'usage_mixte' && p.usage_pro_numerateur != null && p.usage_pro_denominateur != null) {
+    return `Usage mixte (part professionnelle ${p.usage_pro_numerateur}/${p.usage_pro_denominateur}) : ${montant}, `
+      + 'au compte de l’exploitant, hors de la 2035'
+  }
+  return `Motif non lu : ${montant}, au compte de l’exploitant, hors de la 2035`
+}
+
 const COLONNES_PISTE = [
   'Date', 'Compte', 'Libellé écriture', 'Débit', 'Crédit',
   'Tiers', 'Date pièce', 'Montant pièce', 'Fichier justificatif', 'Empreinte SHA-256',
@@ -877,6 +924,9 @@ export function champCsv(valeur: string): string {
 const montantCsv = (v: number | null): string => (v === null ? '' : v.toFixed(2).replace('.', ','))
 
 export function genererPisteAuditCsv(lignes: LignePisteAudit[]): string {
+  // LA COLONNE DE LA PART PERSONNELLE (conception 64, § 8, point 3), la dernière, seulement quand une ligne en cite une : une piste
+  // sans part — toute piste du drapeau baissé — garde ses quatorze colonnes d'hier, à l'octet.
+  const avecLaPart = lignes.some((l) => l.partPersonnelle !== undefined)
   const corps = lignes.map((l) =>
     [
       l.date, l.compte, champCsv(l.libelle), montantCsv(l.debit), montantCsv(l.credit),
@@ -884,13 +934,14 @@ export function genererPisteAuditCsv(lignes: LignePisteAudit[]): string {
       champCsv(l.pieceFichier ?? ''), l.pieceEmpreinte ?? '',
       l.mouvementDate ?? '', champCsv(l.mouvementLibelle ?? ''), montantCsv(l.mouvementMontant),
       champCsv(l.manque.join(' + ')),
+      ...(avecLaPart ? [champCsv(l.partPersonnelle ?? '')] : []),
     ].join(';'),
   )
   // BOM UTF-8. Sans lui, Excel en français ouvre le fichier en CP1252 et « Libellé » devient
   // « LibellÃ© » — sur un export destiné à être relu par un vérificateur, un accent cassé sur chaque
   // ligne jette le doute sur le reste. C'est le premier export CSV de l'application ; la règle est
   // donc posée ici.
-  return '\uFEFF' + [COLONNES_PISTE.join(';'), ...corps].join('\r\n')
+  return '\uFEFF' + [[...COLONNES_PISTE, ...(avecLaPart ? ['Part personnelle'] : [])].join(';'), ...corps].join('\r\n')
 }
 
 export function nomFichierPisteAudit(nomDossier: string, annee: number): string {

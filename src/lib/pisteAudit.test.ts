@@ -62,9 +62,9 @@ describe('rupturesPisteAudit', () => {
     const sansMouvement = ecriture({ compte: PLAN_DECALE.banque, ligne_bancaire_id: null })
     expect(rupturesPisteAudit([sansMouvement], new Set(), PLAN_DECALE, { cas: 'role', compte: PLAN_DECALE.banque, connus: null }).map((r) => r.motif)).toEqual(['sans_mouvement'])
     expect(rupturesPisteAudit([sansMouvement], new Set(), PLAN_PAR_DEFAUT, { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null })).toEqual([])
-    const [ligne] = pisteAudit([sansMouvement], [], [], [], { ...SANS_REGISTRE, plan: PLAN_DECALE })
+    const [ligne] = pisteAudit([sansMouvement], [], [], [], { ...SANS_REGISTRE, plan: PLAN_DECALE }, PARTS_PERSONNELLES_ABSENTES)
     expect(ligne.manque).toContain('mouvement bancaire')
-    expect(pisteAudit([sansMouvement], [], [], [], SANS_REGISTRE)[0].manque).not.toContain('mouvement bancaire')
+    expect(pisteAudit([sansMouvement], [], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)[0].manque).not.toContain('mouvement bancaire')
   })
 
   it('ne signale pas une contrepartie banque correctement reliée', () => {
@@ -173,7 +173,7 @@ describe('pisteAudit — la chaîne complète, dans les deux sens', () => {
       [ecriture({ compte: COMPTE_BANQUE, piece_id: 'p1', ligne_bancaire_id: 'l1', sens: 'credit' })],
       [piece('p1', { tiers: 'Transmedical', storage_hash: 'abc123'.padEnd(64, '0'), montant_ttc: 100 })],
       [ligneBancaire()],
-      [], SANS_REGISTRE,
+      [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES,
     )
     expect(lignes).toHaveLength(1)
     expect(lignes[0]).toMatchObject({
@@ -192,14 +192,14 @@ describe('pisteAudit — la chaîne complète, dans les deux sens', () => {
     const achat = piece('pa', { tiers: 'Fournisseur Fictif' })
     const lignes = pisteAudit(
       [ecriture({ compte: '706000', piece_id: 'pv', sens: 'credit' }), ecriture({ piece_id: 'pa' })],
-      [vente, nonComptee, achat], [], [], SANS_REGISTRE,
+      [vente, nonComptee, achat], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES,
     )
     expect(new Map(lignes.map((l) => [l.pieceId, l.pieceTiers]))).toEqual(new Map([['pv', null], ['pa', 'Fournisseur Fictif'], ['pv2', null]]))
     expect(genererPisteAuditCsv(lignes).split('\n').filter((l) => /patient/i.test(l))).toEqual([])
   })
 
   it("nomme ce qui manque plutôt que de laisser des colonnes vides s'expliquer toutes seules", () => {
-    const lignes = pisteAudit([ecriture({ piece_id: null, montant: 199.99 })], [], [], [], SANS_REGISTRE)
+    const lignes = pisteAudit([ecriture({ piece_id: null, montant: 199.99 })], [], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes[0].manque).toEqual(['justificatif'])
     expect(lignes[0].debit).toBe(199.99)
     expect(lignes[0].pieceEmpreinte).toBeNull()
@@ -209,7 +209,7 @@ describe('pisteAudit — la chaîne complète, dans les deux sens', () => {
     // La seconde n'est PAS une rupture comptable : c'est un filtre de l'appelant (EcrituresTab ne
     // charge que les pièces validées). Les confondre ferait passer un artefact de chargement pour
     // une charge sans justificatif — l'erreur qui rend un avertissement inécoutable.
-    const lignes = pisteAudit([ecriture({ piece_id: 'p-absente' })], [], [], [], SANS_REGISTRE)
+    const lignes = pisteAudit([ecriture({ piece_id: 'p-absente' })], [], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes[0].manque).toEqual(['justificatif hors du jeu chargé'])
   })
 
@@ -221,7 +221,7 @@ describe('pisteAudit — la chaîne complète, dans les deux sens', () => {
       ],
       [piece('p1')],
       [],
-      [], SANS_REGISTRE,
+      [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES,
     )
     const parCompte = new Map(lignes.map((l) => [l.compte, l.manque]))
     expect(parCompte.get(COMPTE_BANQUE)).toEqual(['mouvement bancaire'])
@@ -232,19 +232,19 @@ describe('pisteAudit — la chaîne complète, dans les deux sens', () => {
     // Ne peut pas venir d'une suppression (ON DELETE SET NULL tomberait dans « mouvement bancaire »)
     // mais seulement d'un jeu restreint par l'appelant — et une colonne vide muette se lit comme une
     // absence de preuve.
-    const lignes = pisteAudit([ecriture({ compte: COMPTE_BANQUE, ligne_bancaire_id: 'l-absente' })], [piece('p1')], [], [], SANS_REGISTRE)
+    const lignes = pisteAudit([ecriture({ compte: COMPTE_BANQUE, ligne_bancaire_id: 'l-absente' })], [piece('p1')], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes[0].manque).toEqual(['mouvement hors du jeu chargé'])
     expect(lignes[0].mouvementMontant).toBeNull()
   })
 
   it("cumule les deux manques sur une contrepartie qui a tout perdu", () => {
     const lignes = pisteAudit(
-      [ecriture({ compte: COMPTE_BANQUE, piece_id: null, ligne_bancaire_id: null })], [], [], [], SANS_REGISTRE)
+      [ecriture({ compte: COMPTE_BANQUE, piece_id: null, ligne_bancaire_id: null })], [], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes[0].manque).toEqual(['justificatif', 'mouvement bancaire'])
   })
 
   it("descend dans l'autre sens : un justificatif validé que rien ne comptabilise", () => {
-    const lignes = pisteAudit([], [piece('p9', { tiers: 'Boulanger', montant_ttc: 199.99 })], [], [], SANS_REGISTRE)
+    const lignes = pisteAudit([], [piece('p9', { tiers: 'Boulanger', montant_ttc: 199.99 })], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes).toHaveLength(1)
     expect(lignes[0]).toMatchObject({
       ecritureId: null, compte: '', debit: 0, credit: 0,
@@ -255,13 +255,13 @@ describe('pisteAudit — la chaîne complète, dans les deux sens', () => {
   it("nomme la date manquante d'une pièce non comptabilisée — elle n'est d'aucun exercice", () => {
     // Elle apparaîtra dans l'export de chaque exercice ; sans cette mention, sa présence se lirait
     // comme « elle est de cette année-là ».
-    const lignes = pisteAudit([], [piece('p9', { date_piece: null })], [], [], SANS_REGISTRE)
+    const lignes = pisteAudit([], [piece('p9', { date_piece: null })], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes[0].manque).toEqual(['écriture', 'date'])
     expect(lignes[0].date).toBe('')
   })
 
   it("ne redouble pas une pièce déjà citée par une écriture", () => {
-    const lignes = pisteAudit([ecriture({ piece_id: 'p1' })], [piece('p1')], [], [], SANS_REGISTRE)
+    const lignes = pisteAudit([ecriture({ piece_id: 'p1' })], [piece('p1')], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes).toHaveLength(1)
     expect(lignes[0].manque).toEqual([])
   })
@@ -269,10 +269,10 @@ describe('pisteAudit — la chaîne complète, dans les deux sens', () => {
   it('nomme la pièce non comptabilisée sans tiers comme ses écritures, par sa date, jamais par son fichier', () => {
     // Une ligne de piste sans libellé ne désigne rien : « Pièce du JJ/MM/AAAA » (JJ1Q1-Q2), « Pièce sans date » sans date ;
     // la désignation de la pièce (JJ1Q1-Q1) reste dans sa colonne.
-    const lignes = pisteAudit([], [piece('p9', { tiers: null, storage_hash: 'c'.repeat(64) })], [], [], SANS_REGISTRE)
+    const lignes = pisteAudit([], [piece('p9', { tiers: null, storage_hash: 'c'.repeat(64) })], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes[0].libelle).toBe('Pièce du 10/03/2026')
     expect(lignes[0].pieceFichier).toBe('Pièce déposée le 10/03/2026, empreinte cccccccc')
-    const sansDate = pisteAudit([], [piece('p8', { tiers: null, date_piece: null })], [], [], SANS_REGISTRE)
+    const sansDate = pisteAudit([], [piece('p8', { tiers: null, date_piece: null })], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(sansDate[0].libelle).toBe('Pièce sans date')
     for (const l of [...lignes, ...sansDate]) expect(l.libelle).not.toMatch(/\.pdf/)
   })
@@ -280,7 +280,7 @@ describe('pisteAudit — la chaîne complète, dans les deux sens', () => {
   it('montre une empreinte absente comme absente, sans fabriquer une preuve', () => {
     // storage_hash est nul sur les pièces déposées avant l'introduction du champ. Afficher le nom
     // du fichier à la place laisserait croire à une preuve d'intégrité qui n'existe pas.
-    const lignes = pisteAudit([ecriture({ piece_id: 'p1' })], [piece('p1', { storage_hash: null })], [], [], SANS_REGISTRE)
+    const lignes = pisteAudit([ecriture({ piece_id: 'p1' })], [piece('p1', { storage_hash: null })], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes[0].pieceEmpreinte).toBeNull()
     expect(lignes[0].pieceFichier).toBe('Pièce déposée le 10/03/2026, sans empreinte, référence 20260310-p1')
   })
@@ -290,13 +290,13 @@ describe('pisteAudit — la chaîne complète, dans les deux sens', () => {
     // une empreinte (`referenceDUnePiece` : « AAAAMMJJ-<identifiant> ») ; la piste disait « empreinte demonstr » et l'imprimait
     // dans la colonne « Empreinte SHA-256 » — la piste et le FEC ne désignaient plus la pièce par les mêmes huit caractères.
     const fausse = piece('p1', { storage_hash: 'demonstration-000000000021' })
-    const lignes = pisteAudit([ecriture({ piece_id: 'p1' })], [fausse], [], [], SANS_REGISTRE)
+    const lignes = pisteAudit([ecriture({ piece_id: 'p1' })], [fausse], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes[0].pieceEmpreinte).toBeNull()
     expect(lignes[0].pieceFichier).toBe(`Pièce déposée le 10/03/2026, sans empreinte, référence ${referenceDUnePiece(fausse)}`)
     expect(designationDUnePiece(fausse)).toBe(`Pièce déposée le 10/03/2026, sans empreinte, référence ${referenceDUnePiece(fausse)}`)
     // Une empreinte entière reste la sienne ; ses huit premiers caractères sont ceux de la PieceRef.
     const vraie = piece('p2', { storage_hash: 'ABCDEF01'.repeat(8) })
-    const l2 = pisteAudit([ecriture({ piece_id: 'p2' })], [vraie], [], [], SANS_REGISTRE)
+    const l2 = pisteAudit([ecriture({ piece_id: 'p2' })], [vraie], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(l2[0].pieceEmpreinte).toBe('ABCDEF01'.repeat(8))
     expect(l2[0].pieceFichier).toBe(`Pièce déposée le 10/03/2026, empreinte ${referenceDUnePiece(vraie).slice(-8)}`)
   })
@@ -315,7 +315,7 @@ describe('pisteAudit — la chaîne complète, dans les deux sens', () => {
       const ref = referenceDUnePiece(p)
       expect(designationDUnePiece(p)).toMatch(/^Pièce déposée le \d{2}\/\d{2}\/\d{4}, sans empreinte, référence /)
       expect(designationDUnePiece(p).endsWith(`, référence ${ref}`)).toBe(true)
-      const [ligne] = pisteAudit([ecriture({ piece_id: p.id })], [p], [], [], SANS_REGISTRE)
+      const [ligne] = pisteAudit([ecriture({ piece_id: p.id })], [p], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
       expect(ligne.pieceEmpreinte).toBeNull()
       expect(ligne.pieceFichier).toBe(designationDUnePiece(p))
       // La même que celle du FEC de ce brouillon.
@@ -348,7 +348,7 @@ describe('pisteAudit — ne nomme pas un patient (JJ1Q1-Q1)', () => {
         ecriture({ id: 'a2', compte: COMPTE_BANQUE, piece_id: 'pa', ligne_bancaire_id: 'l-ac', sens: 'credit' }),
       ],
       [piece('pv', { type_piece: 'vente' }), piece('pr', { type_piece: 'vente' }), piece('pa', { tiers: 'Fournisseur Fictif' })],
-      [credit, rembourse, achat], [], SANS_REGISTRE,
+      [credit, rembourse, achat], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES,
     )
     const libelle = (id: string) => lignes.find((l) => l.ecritureId === id)!.mouvementLibelle
     expect([libelle('v2'), libelle('r2'), libelle('a2')]).toEqual([
@@ -363,7 +363,7 @@ describe('pisteAudit — ne nomme pas un patient (JJ1Q1-Q1)', () => {
     const sansEmpreinte = piece('p2', { nom_fichier: 'patient-fictif.pdf', created_at: '2026-03-11T08:00:00Z', storage_hash: null })
     expect(designationDUnePiece(nommee)).toBe('Pièce déposée le 10/03/2026, empreinte 01234567')
     expect(designationDUnePiece(sansEmpreinte)).toBe('Pièce déposée le 11/03/2026, sans empreinte, référence 20260310-p2')
-    const lignes = pisteAudit([ecriture({ piece_id: 'p1' })], [nommee, sansEmpreinte], [], [], SANS_REGISTRE)
+    const lignes = pisteAudit([ecriture({ piece_id: 'p1' })], [nommee, sansEmpreinte], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(new Map(lignes.map((l) => [l.pieceId, l.pieceFichier]))).toEqual(new Map([
       ['p1', 'Pièce déposée le 10/03/2026, empreinte 01234567'], ['p2', 'Pièce déposée le 11/03/2026, sans empreinte, référence 20260310-p2'],
     ]))
@@ -384,7 +384,7 @@ describe('pisteAudit — un mouvement affecté sans justificatif', () => {
   ]
 
   it('donne le relevé pour justificatif, sans rien déclarer manquant', () => {
-    const lignes = pisteAudit(ecritures, [], [affecte], [], SANS_REGISTRE)
+    const lignes = pisteAudit(ecritures, [], [affecte], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     // Un crédit : sous sa date, jamais le texte de la banque (JJ1Q1-Q1).
     expect(lignes.map((l) => [l.ecritureId, l.pieceFichier, l.pieceDate, l.mouvementLibelle, l.manque])).toEqual([
       ['e2', 'Relevé du 12/03/2026', '2026-03-12', 'Crédit du relevé du 12/03/2026', []],
@@ -396,15 +396,15 @@ describe('pisteAudit — un mouvement affecté sans justificatif', () => {
 
   it('ne dit jamais le nom du fichier importé, qui peut nommer un patient : la même référence, qu’il soit gardé ou non (INAL4-Q1)', () => {
     const piege = { ...affecte, source_fichier: 'releve-patient-fictif-dupont.pdf' }
-    const lignes = pisteAudit(ecritures, [], [piege], [], SANS_REGISTRE)
+    const lignes = pisteAudit(ecritures, [], [piege], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes.map((l) => l.pieceFichier)).toEqual(['Relevé du 12/03/2026', 'Relevé du 12/03/2026'])
     expect(genererPisteAuditCsv(lignes)).not.toMatch(/patient|dupont|\.pdf/i)
-    const [sansNom] = pisteAudit(ecritures.slice(0, 1), [], [{ ...affecte, source_fichier: null }], [], SANS_REGISTRE)
+    const [sansNom] = pisteAudit(ecritures.slice(0, 1), [], [{ ...affecte, source_fichier: null }], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(sansNom.pieceFichier).toBe('Relevé du 12/03/2026')
   })
 
   it('déclare le justificatif manquant quand le mouvement n’est plus affecté', () => {
-    const [ligne] = pisteAudit(ecritures.slice(0, 1), [], [{ ...affecte, categorie_id: null, statut: 'non_rapprochee' }], [], SANS_REGISTRE)
+    const [ligne] = pisteAudit(ecritures.slice(0, 1), [], [{ ...affecte, categorie_id: null, statut: 'non_rapprochee' }], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(ligne.manque).toEqual(['justificatif'])
     expect(ligne.pieceFichier).toBeNull()
   })
@@ -417,13 +417,13 @@ describe('pisteAudit — un mouvement affecté sans justificatif', () => {
     })
     const [ligne] = pisteAudit(
       [ecriture({ id: 'v1', piece_id: null, ligne_bancaire_id: 'l-perso', compte: '108000', montant: 500, date: '2026-03-12' })],
-      [], [perso], [], SANS_REGISTRE,
+      [], [perso], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES,
     )
     expect([ligne.pieceFichier, ligne.mouvementLibelle, ligne.manque]).toEqual(['Relevé du 12/03/2026', 'VIR PERSO', []])
     // Remis à traiter, il n'a plus de justificatif.
     const [remis] = pisteAudit(
       [ecriture({ id: 'v1', piece_id: null, ligne_bancaire_id: 'l-perso', compte: '108000', montant: 500, date: '2026-03-12' })],
-      [], [{ ...perso, statut: 'non_rapprochee', prelevement_personnel: false }], [], SANS_REGISTRE,
+      [], [{ ...perso, statut: 'non_rapprochee', prelevement_personnel: false }], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES,
     )
     expect(remis.manque).toEqual(['justificatif'])
   })
@@ -435,10 +435,10 @@ describe('pisteAudit — un mouvement affecté sans justificatif', () => {
       source_fichier: 'releve-mars-2026.pdf', emprunt_id: 'emp1', emprunt_echeance: 2, emprunt_interets: 36, emprunt_assurance: 0,
     })
     const interets = [ecriture({ id: 'i1', piece_id: null, ligne_bancaire_id: 'l-pret', compte: '661100', montant: 36, date: '2026-03-06' })]
-    const [ligne] = pisteAudit(interets, [], [pret], [], SANS_REGISTRE)
+    const [ligne] = pisteAudit(interets, [], [pret], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect([ligne.pieceFichier, ligne.mouvementLibelle, ligne.manque]).toEqual(['Relevé du 12/03/2026', 'ECHEANCE PRET', []])
     // Le rapprochement retiré, elle n'a plus de justificatif.
-    const [retire] = pisteAudit(interets, [], [{ ...pret, statut: 'non_rapprochee', emprunt_id: null }], [], SANS_REGISTRE)
+    const [retire] = pisteAudit(interets, [], [{ ...pret, statut: 'non_rapprochee', emprunt_id: null }], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(retire.manque).toEqual(['justificatif'])
   })
 
@@ -449,11 +449,11 @@ describe('pisteAudit — un mouvement affecté sans justificatif', () => {
       source_fichier: 'releve-mars-2026.pdf',
     })
     const cotisation = [ecriture({ id: 'u1', piece_id: null, ligne_bancaire_id: 'l-urssaf', compte: '646000', montant: 500, date: '2026-03-05' })]
-    const [ligne] = pisteAudit(cotisation, [], [urssaf], [], SANS_REGISTRE)
+    const [ligne] = pisteAudit(cotisation, [], [urssaf], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect([ligne.pieceFichier, ligne.pieceDate, ligne.mouvementLibelle, ligne.manque])
       .toEqual(['Relevé du 12/03/2026', urssaf.date, 'PRLV URSSAF', []])
     // Le rapprochement annulé, elle n'a plus de justificatif.
-    const [annule] = pisteAudit(cotisation, [], [{ ...urssaf, statut: 'non_rapprochee', cotisation_id: null }], [], SANS_REGISTRE)
+    const [annule] = pisteAudit(cotisation, [], [{ ...urssaf, statut: 'non_rapprochee', cotisation_id: null }], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(annule.manque).toEqual(['justificatif'])
   })
 
@@ -464,10 +464,10 @@ describe('pisteAudit — un mouvement affecté sans justificatif', () => {
       source_fichier: 'releve-mars-2026.pdf', ventilee: true, id_externe: null,
     })
     const part = [ecriture({ id: 't1', piece_id: null, ligne_bancaire_id: 'l-tel', compte: '626000', montant: 84, date: '2026-03-15' })]
-    const [ligne] = pisteAudit(part, [], [telephone], [], SANS_REGISTRE)
+    const [ligne] = pisteAudit(part, [], [telephone], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect([ligne.pieceFichier, ligne.mouvementLibelle, ligne.manque]).toEqual(['Relevé du 12/03/2026', 'PRLV OPERATEUR', []])
     // La ventilation annulée, elle n'a plus de justificatif.
-    const [annule] = pisteAudit(part, [], [{ ...telephone, statut: 'non_rapprochee', ventilee: false, reglement_groupe: false, compte_bilan: null, declaration_tva_id: null, id_externe: null }], [], SANS_REGISTRE)
+    const [annule] = pisteAudit(part, [], [{ ...telephone, statut: 'non_rapprochee', ventilee: false, reglement_groupe: false, compte_bilan: null, declaration_tva_id: null, id_externe: null }], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(annule.manque).toEqual(['justificatif'])
   })
 
@@ -478,10 +478,10 @@ describe('pisteAudit — un mouvement affecté sans justificatif', () => {
       source_fichier: 'releve-mars-2026.pdf', compte_bilan: '580000',
     })
     const virement = [ecriture({ id: 'b1', piece_id: null, ligne_bancaire_id: 'l-ep', compte: '580000', montant: 2000, date: '2026-03-12' })]
-    const [ligne] = pisteAudit(virement, [], [epargne], [], SANS_REGISTRE)
+    const [ligne] = pisteAudit(virement, [], [epargne], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect([ligne.pieceFichier, ligne.mouvementLibelle, ligne.manque]).toEqual(['Relevé du 12/03/2026', 'VIR EPARGNE', []])
     // Remis à traiter, il n'a plus de justificatif.
-    const [remis] = pisteAudit(virement, [], [{ ...epargne, statut: 'non_rapprochee', compte_bilan: null, declaration_tva_id: null }], [], SANS_REGISTRE)
+    const [remis] = pisteAudit(virement, [], [{ ...epargne, statut: 'non_rapprochee', compte_bilan: null, declaration_tva_id: null }], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(remis.manque).toEqual(['justificatif'])
   })
 })
@@ -495,7 +495,7 @@ describe('pisteAudit — un ordre chronologique, et le même à chaque export', 
         ecriture({ id: 'e-fevr', date: '2026-02-20' }),
       ],
       [piece('p1')], [],
-      [], SANS_REGISTRE,
+      [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES,
     )
     expect(lignes.map((l) => l.date)).toEqual(['2026-01-05', '2026-02-20', '2026-03-10'])
   })
@@ -503,7 +503,7 @@ describe('pisteAudit — un ordre chronologique, et le même à chaque export', 
   it('remonte les lignes sans date EN TÊTE, jamais noyées au milieu', () => {
     // Une pièce validée dont la date n'a pas été lue est exactement ce qu'il faut voir en premier :
     // elle n'appartient à aucun mois, donc à aucun exercice, et personne ne la cherchera au milieu.
-    const lignes = pisteAudit([], [piece('p1', { date_piece: '2026-06-01' }), piece('p2', { date_piece: null })], [], [], SANS_REGISTRE)
+    const lignes = pisteAudit([], [piece('p1', { date_piece: '2026-06-01' }), piece('p2', { date_piece: null })], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes.map((l) => l.pieceId)).toEqual(['p2', 'p1'])
   })
 
@@ -513,9 +513,9 @@ describe('pisteAudit — un ordre chronologique, et le même à chaque export', 
     const a = ecriture({ id: 'e-b', compte: '606100' })
     const b = ecriture({ id: 'e-a', compte: '606100' })
     const c = ecriture({ id: 'e-c', compte: '401000' })
-    expect(pisteAudit([a, b, c], [piece('p1')], [], [], SANS_REGISTRE).map((l) => l.ecritureId))
-      .toEqual(pisteAudit([c, a, b], [piece('p1')], [], [], SANS_REGISTRE).map((l) => l.ecritureId))
-    expect(pisteAudit([a, b, c], [piece('p1')], [], [], SANS_REGISTRE).map((l) => l.ecritureId)).toEqual(['e-c', 'e-a', 'e-b'])
+    expect(pisteAudit([a, b, c], [piece('p1')], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES).map((l) => l.ecritureId))
+      .toEqual(pisteAudit([c, a, b], [piece('p1')], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES).map((l) => l.ecritureId))
+    expect(pisteAudit([a, b, c], [piece('p1')], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES).map((l) => l.ecritureId)).toEqual(['e-c', 'e-a', 'e-b'])
   })
 })
 
@@ -527,7 +527,7 @@ describe('pisteAudit — les à-nouveaux', () => {
   })
 
   it('les justifie par la balance reprise et son empreinte, sans rien déclarer manquant', () => {
-    const [ligne] = pisteAudit([], [], [], [aNouveau()], SANS_REGISTRE)
+    const [ligne] = pisteAudit([], [], [], [aNouveau()], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect(ligne).toMatchObject({
       ecritureId: 'an-1', date: '2026-01-01', compte: COMPTE_BANQUE,
       libelle: 'À-nouveau 51210000 Banque Populaire', debit: 6000, credit: 0,
@@ -539,7 +539,7 @@ describe('pisteAudit — les à-nouveaux', () => {
     const lignes = pisteAudit(
       [ecriture({ id: 'e-mars', date: '2026-03-10', piece_id: 'p1' })],
       [piece('p1')], [],
-      [aNouveau({ id: 'an-2', compte: '108', compte_origine: '108', sens: 'credit' }), aNouveau()], SANS_REGISTRE,
+      [aNouveau({ id: 'an-2', compte: '108', compte_origine: '108', sens: 'credit' }), aNouveau()], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES,
     )
     expect(lignes.map((l) => l.ecritureId)).toEqual(['an-2', 'an-1', 'e-mars'])
   })
@@ -568,7 +568,7 @@ describe('pisteAudit — les dotations aux amortissements', () => {
   it('donnent le tableau d’amortissement pour justificatif, et la facture d’acquisition pour preuve', () => {
     // La facture elle-même reste une ligne à part — un justificatif qu'aucune écriture ne cite tant que
     // l'acquisition ne s'écrit pas (ligne 26.6, étape b3).
-    const lignes = pisteAudit([dotation()], [facture], [], [], { ouverture: null, immobilisations: [ordinateur], factures: [facture], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })
+    const lignes = pisteAudit([dotation()], [facture], [], [], { ouverture: null, immobilisations: [ordinateur], factures: [facture], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } }, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes.map((l) => [l.ecritureId, l.manque])).toEqual([[null, ['écriture']], ['dot-d', []]])
     const ligne = lignes.find((l) => l.ecritureId === 'dot-d')!
     expect([ligne.pieceFichier, ligne.pieceEmpreinte, ligne.pieceTiers, ligne.pieceDate, ligne.mouvementDate, ligne.manque]).toEqual([
@@ -577,7 +577,7 @@ describe('pisteAudit — les dotations aux amortissements', () => {
   })
 
   it('disent la facture d’acquisition manquante quand le bien l’a perdue', () => {
-    const [ligne] = pisteAudit([dotation()], [], [], [], { ouverture: null, immobilisations: [{ ...ordinateur, piece_id: null }], factures: [facture], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })
+    const [ligne] = pisteAudit([dotation()], [], [], [], { ouverture: null, immobilisations: [{ ...ordinateur, piece_id: null }], factures: [facture], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } }, PARTS_PERSONNELLES_ABSENTES)
     expect([ligne.pieceFichier, ligne.pieceEmpreinte, ligne.manque]).toEqual(["Tableau d'amortissement : Ordinateur", null, ['facture d’acquisition']])
   })
 
@@ -585,7 +585,7 @@ describe('pisteAudit — les dotations aux amortissements', () => {
   // dotation ne manque d'aucune facture — la troisième passe de la répétition (repetitionDUneAnnee3.test.ts) la disait rompue.
   it('ne disent rien manquer à la dotation d’un bien repris sans pièce, acquis avant l’ouverture du dossier', () => {
     const repris = { ...ordinateur, piece_id: null, date_acquisition: '2022-03-01' }
-    const piste = (ouverture: string | null) => pisteAudit([dotation()], [], [], [], { ...SANS_REGISTRE, ouverture, immobilisations: [repris] })[0]
+    const piste = (ouverture: string | null) => pisteAudit([dotation()], [], [], [], { ...SANS_REGISTRE, ouverture, immobilisations: [repris] }, PARTS_PERSONNELLES_ABSENTES)[0]
     expect([piste('2025-01-01').pieceFichier, piste('2025-01-01').manque]).toEqual(["Tableau d'amortissement : Ordinateur — bien repris à l’ouverture du 01/01/2025", []])
     // Sans ouverture (un dossier né dans l'application), ou acquis depuis l'ouverture : la facture manque, comme hier.
     expect(piste(null).manque).toEqual(['facture d’acquisition'])
@@ -593,15 +593,15 @@ describe('pisteAudit — les dotations aux amortissements', () => {
   })
 
   it('distinguent un lien rompu d’une ligne absente du jeu chargé', () => {
-    expect(pisteAudit([dotation()], [], [], [], { ouverture: null, immobilisations: [ordinateur], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })[0].manque)
+    expect(pisteAudit([dotation()], [], [], [], { ouverture: null, immobilisations: [ordinateur], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } }, PARTS_PERSONNELLES_ABSENTES)[0].manque)
       .toEqual(['facture d’acquisition hors du jeu chargé'])
-    expect(pisteAudit([dotation()], [], [], [], SANS_REGISTRE)[0].manque).toEqual(['bien hors du jeu chargé'])
+    expect(pisteAudit([dotation()], [], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)[0].manque).toEqual(['bien hors du jeu chargé'])
   })
 
   it('trouvent la facture d’un bien acheté un autre exercice, sans la compter parmi les justificatifs de celui-ci', () => {
     // Le défaut que le registre corrige : cherchée parmi les pièces de l'EXERCICE, la facture d'un bien de 2025
     // manquait à chacune de ses dotations suivantes. Elle n'est pas pour autant un justificatif de 2026.
-    const lignes = pisteAudit([dotation()], [], [], [], { ouverture: null, immobilisations: [ordinateur], factures: [facture], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })
+    const lignes = pisteAudit([dotation()], [], [], [], { ouverture: null, immobilisations: [ordinateur], factures: [facture], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } }, PARTS_PERSONNELLES_ABSENTES)
     expect(lignes.map((l) => [l.ecritureId, l.pieceFichier, l.manque])).toEqual([
       ['dot-d', "Tableau d'amortissement : Ordinateur — facture : Pièce déposée le 10/03/2026, empreinte ffffffff", []],
     ])
@@ -631,14 +631,14 @@ describe('pisteAudit — les forfaits kilométriques', () => {
   })
 
   it('donnent le barème, le véhicule et le kilométrage pour justificatif, sans empreinte', () => {
-    const [ligne] = pisteAudit([forfait()], [], [], [], { ouverture: null, immobilisations: [], factures: [], vehicules: [zoe], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } })
+    const [ligne] = pisteAudit([forfait()], [], [], [], { ouverture: null, immobilisations: [], factures: [], vehicules: [zoe], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null } }, PARTS_PERSONNELLES_ABSENTES)
     expect([ligne.pieceFichier, ligne.pieceEmpreinte, ligne.pieceDate, ligne.pieceId, ligne.mouvementDate, ligne.manque]).toEqual([
       'Barème kilométrique 2026 : Zoé, 20\u202f000 km professionnels', null, '2026-12-31', null, null, [],
     ])
   })
 
   it('disent le véhicule absent du jeu chargé plutôt que de se taire', () => {
-    const [ligne] = pisteAudit([forfait()], [], [], [], SANS_REGISTRE)
+    const [ligne] = pisteAudit([forfait()], [], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect([ligne.pieceFichier, ligne.manque]).toEqual(['Barème kilométrique 2026', ['véhicule hors du jeu chargé']])
   })
 })
@@ -659,7 +659,7 @@ describe('pisteAudit — la liquidation de la TVA', () => {
   })
 
   it('donne la CA3 arrêtée au dernier jour de la période pour justificatif, sans empreinte ni mouvement', () => {
-    const [ligne] = pisteAudit([liquidation()], [], [], [], SANS_REGISTRE)
+    const [ligne] = pisteAudit([liquidation()], [], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect([ligne.pieceFichier, ligne.pieceEmpreinte, ligne.pieceDate, ligne.pieceId, ligne.mouvementDate, ligne.manque]).toEqual([
       'Déclaration de TVA : CA3 au 31/03/2026', null, '2026-03-31', null, null, [],
     ])
@@ -675,7 +675,7 @@ describe('pisteAudit — la liquidation de la TVA', () => {
     } satisfies LigneBancaire
     const paiement = ecriture({ id: 'p1', piece_id: null, ligne_bancaire_id: 'l-tva', date: '2026-04-20', compte: '445510', montant: 79 })
     expect(rupturesPisteAudit([paiement], new Set(['l-tva']), PLAN_PAR_DEFAUT, { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null })).toEqual([])
-    const [ligne] = pisteAudit([paiement], [], [prelevement], [], SANS_REGISTRE)
+    const [ligne] = pisteAudit([paiement], [], [prelevement], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect([ligne.pieceFichier, ligne.mouvementDate, ligne.manque]).toEqual(['Relevé du 20/04/2026', '2026-04-20', []])
   })
 })
@@ -700,7 +700,7 @@ describe('pisteAudit — l’échéance payée depuis le compte personnel', () =
   })
 
   it('donne le relevé du compte personnel de ce jour pour justificatif, sans empreinte ni mouvement', () => {
-    const [ligne] = pisteAudit([paiement()], [], [], [], SANS_REGISTRE)
+    const [ligne] = pisteAudit([paiement()], [], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
     expect([ligne.pieceFichier, ligne.pieceEmpreinte, ligne.pieceDate, ligne.pieceId, ligne.mouvementDate, ligne.manque]).toEqual([
       'Paiement depuis le compte personnel : Compte personnel du 10/03/2026', null, '2026-03-10', null, null, [],
     ])
@@ -714,7 +714,7 @@ describe('genererPisteAuditCsv', () => {
       [ecriture({ compte: COMPTE_BANQUE, piece_id: 'p1', ligne_bancaire_id: 'l1', montant: 1234.5 })],
       [piece('p1', { tiers: 'Transmedical', montant_ttc: 1234.5, storage_hash: 'abc' })],
       [ligneBancaire({ montant: -1234.5 })],
-      [], SANS_REGISTRE,
+      [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES,
     )
 
   it('écrit un en-tête et une ligne par ligne de piste', () => {
@@ -739,7 +739,7 @@ describe('genererPisteAuditCsv', () => {
 
   it('laisse une colonne vide plutôt que d\'écrire un zéro qui serait faux', () => {
     // Un montant de pièce absent n'est pas un montant nul : 0,00 se lirait comme « facture gratuite ».
-    const csv = genererPisteAuditCsv(pisteAudit([ecriture({ piece_id: null })], [], [], [], SANS_REGISTRE))
+    const csv = genererPisteAuditCsv(pisteAudit([ecriture({ piece_id: null })], [], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES))
     const champs = csv.split('\r\n')[1].split(';')
     expect(champs[7]).toBe('')
   })
@@ -748,7 +748,7 @@ describe('genererPisteAuditCsv', () => {
     // Même piège que le FEC : un libellé OCR porte des sauts de ligne et des guillemets, et un
     // point-virgule non protégé décale toutes les colonnes suivantes sans que rien ne le signale.
     const csv = genererPisteAuditCsv(
-      pisteAudit([ecriture({ piece_id: null, libelle: 'ACHAT ; "urgent"\nsuite du libellé' })], [], [], [], SANS_REGISTRE))
+      pisteAudit([ecriture({ piece_id: null, libelle: 'ACHAT ; "urgent"\nsuite du libellé' })], [], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES))
     expect(csv.split('\r\n')).toHaveLength(2)
     expect(csv).toContain('"ACHAT ; ""urgent"" suite du libellé"')
   })
@@ -758,7 +758,7 @@ describe('genererPisteAuditCsv', () => {
     // se lit sous « Date mouvement » de la suivante.
     const csv = genererPisteAuditCsv([
       ...uneLigne(),
-      ...pisteAudit([ecriture({ piece_id: null, libelle: 'a;b' })], [piece('p1', { tiers: 'X"Y' })], [], [], SANS_REGISTRE),
+      ...pisteAudit([ecriture({ piece_id: null, libelle: 'a;b' })], [piece('p1', { tiers: 'X"Y' })], [], [], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES),
     ])
     const lignes = csv.replace(/^\uFEFF/, '').split('\r\n')
     const nbColonnes = (l: string) => decouperCsv(l).length
