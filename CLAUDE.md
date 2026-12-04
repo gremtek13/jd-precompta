@@ -63,8 +63,8 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
   session se resserrent alors (décision du cabinet du 18/10/2026). Ce jour avance vers le 20 novembre (MVP-D6) ; les
   trois dossiers dont 60 des 69 fichiers de `supabase/essais/` se servent restent, `test` compris, avec le compte client
   d'essai, et le quatrième se supprime ce jour-là (MVP-D8) → « NEUF RÉPONSES DU CABINET : VF9CQ1-Q1 ET Q2, MVP-D7 ET D8,
-  CAISSE-Q1 À Q4, 28.5E-Q1 ». Le resserrement est préparé (MVP-D9, 13/11/2026), rien n'est branché avant l'accord du cabinet
-  (MVPD9-Q1) : `outils/gardefou/lectureSeule.mjs` juge chaque requête du côté fermé (`gardefouLectureSeule.test.ts`)
+  CAISSE-Q1 À Q4, 28.5E-Q1 ». Le resserrement est préparé (MVP-D9, 13/11/2026), branché le jour où le premier dossier réel
+  arrive (MVPD9-Q2 (B)), pas avant : `outils/gardefou/lectureSeule.mjs` juge chaque requête du côté fermé (`gardefouLectureSeule.test.ts`)
   → « MVP-D9 : LE GARDE-FOU DES LECTURES SIMPLES, PRÉPARÉ, PAS BRANCHÉ ».
 
 ## Architecture actuelle
@@ -268,7 +268,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   `useState` local (exceptions légitimes : « sans date » de `PiecesTab`, `AnneeTabs`, `ChecklistTab`) → « BALAYÉ LE
   21/09/2026, RÉSULTAT NÉGATIF ».
 - **Français partout** ; un commentaire dit le POURQUOI. **Le cabinet se vouvoie, le client se tutoie** (NEUF-Q4 (A), `registreDuCabinet.test.ts` :
-  aucun pronom « tu » hors des fichiers exceptés et comptés ; il ne voit pas les impératifs ; `registreDesEdgeFunctions.test.ts` garde de même `supabase/functions/*/index.ts`, pronoms et impératifs connus, chaque exception nommée par fonction et extrait avec son nombre, les « À CORRIGER » en attente) → « LES ÉCRANS DU CABINET VOUVOIENT ». **Mutations optimistes** quand c'est simple et sûr ; annuler et
+  aucun pronom « tu » hors des fichiers exceptés et comptés ; il ne voit pas les impératifs ; `registreDesEdgeFunctions.test.ts` garde de même `supabase/functions/*/index.ts`, pronoms et impératifs connus, chaque exception nommée par fonction et extrait avec son nombre, les « À CORRIGER » en attente ; les refus de la base qui tutoient, une seule migration plus tard, après B6a, VOUV-Q1 et Q2 (A)) → « LES ÉCRANS DU CABINET VOUVOIENT ». **Mutations optimistes** quand c'est simple et sûr ; annuler et
   dire l'erreur si l'appel échoue.
 - **Un compte s'accorde par `lib/pluriel.ts`, jamais « (s) » dans un texte neuf** (`accorder`, `forme`, et pour un groupe le gabarit
   `pièce[s] validée[s] qui ne [suit|suivent] plus` d'`accorderLeGroupe` ; zéro et un au singulier) → « LES PLURIELS ACCORDÉS SUR LE PARCOURS DU CABINET ».
@@ -402,7 +402,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   d'être appliquée.
 - **Tout accès client lit encore les pièces, les documents, les cotisations et les repères du dossier**, quelle que soit sa case
   (`CE_QUE_LIT_TOUT_ACCES`, dit sous les cases de l'onglet Accès ; `lecturesDeToutAcces.sql`) : B6, le resserrement, conçu le 04/12/2026
-  (`docs/conceptions/61-…`, B6-Q1 à Q8 (A)) ; B6a et B6c préparées, la première partie de B6b derrière `CASE_DOSSIER_PREVUE` baissé — sous
+  (`docs/conceptions/61-…`, B6-Q1 à Q8 (A)) ; B6a et B6c préparées (B6a collée le jour où B6b est prêt, B6c par l'outil en dernier : B6A-migration et B6C-migration (A)), la première partie de B6b derrière `CASE_DOSSIER_PREVUE` baissé — sous
   B6c, sans « Dossier », un accès ne lit que ses dépôts et leurs fichiers, la règle de `lit_le_dossier` dépliée dans les policies (B6C-Q1
   à Q4), et une ligne du client ne désigne qu'un fichier neuf de lui (`fichier_neuf_de_l_appelant`, B6C-Q5, Q6 ; → « B6C RELUE ») → « RELECTURE ADVERSE DE 285 À 291 », « B6 : LE RESSERREMENT DES LECTURES DU CLIENT, CONÇU », « B6C : LE RESSERREMENT DES LECTURES
   DU CLIENT, PRÉPARÉ ».
@@ -725,7 +725,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   part et montant qu'un lot des totaux lus en entier se dit « probablement déjà importé », une attention, la base tranchant
   (`lib/lotsProbablementDejaImportes.ts`, SANTE-Q1 (A)) → « BOR4 : L'ÉCRAN D'IMPORT DU FACTURÉ », « SANTE-Q1 ».
   BOR5 (20/11/2026), le dû contre le payé, estimé, en compte courant par organisme (`lib/duContrePaye.ts`, pur ; la section du cabinet sous
-  `DU_CONTRE_PAYE_PREVU` baissé, et, pour le client « Banque », dans « Ma banque », DU-Q3 ; le payé des sept premiers jours du compte,
+  `DU_CONTRE_PAYE_PREVU` baissé jusqu'à un premier import réel (DUR-Q1 (A)), et, pour le client « Banque », dans « Ma banque », DU-Q3 ; le payé des sept premiers jours du compte,
   qui peut régler des lots d'avant l'origine, ne s'impute à aucun lot et se dit à part sous le reste, DUCP-Q1 (A)) → « BOR5 : CE QUE
   L'ASSURANCE MALADIE DOIT », « DUCP-Q1 ».
   NOE6 (20/11/2026), sans migration, `CONTROLES_ASSURANCE_MALADIE_PREVUS` levé le 24/11/2026 après sa relecture adverse (leur silence
@@ -1528,7 +1528,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   rapprochement fait ou défait changerait d'exercice de compte le dit sur sa ligne, sans refus (`avisDuChangementDExercice`,
   COTISR-Q1 (B)) → « LES COTISATIONS : RÉUNIR, MODIFIER, ET LE PRÉLÈVEMENT CLASSÉ PAR UNE CATÉGORIE (COT-Q1 À Q3) ».
 - **La sortie d'un bien du registre** (conception 63) : module, table préparée, écran (`SortieDUnBien`) et 2035 (`sorties`, dernier paramètre obligatoire :
-  CH à la veille, CB ou CK) derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé ; ses écritures préparées
+  CH à la veille, CB ou CK) derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé (SORTIE-Q1 à Q10 tranchées, Q8 (B) : le choix de l'exonération en CQ des saisies de la 2035 ; la n° 26 appliquée avec l'écran, SORTIE-migration (A)) ; ses écritures préparées
   (n° 30, `ecritures_des_sorties`, SORTIE3 : 657, 757 et 462 de l'ANC 2022-06, le complément de dotation dans l'écriture de la sortie,
   `lib/ecrituresDeLaSortie.ts`, `ECRITURES_DES_SORTIES_PREVUES` baissé ; à coller après INV2, LIA2 et AFF2 ; ses rôles aux rangs 700 à 720,
   un rang du catalogue n'étant posé qu'une fois, `rangsDuCatalogueDesRoles.test.ts`) → « LA SORTIE D'UNE IMMOBILISATION »,
