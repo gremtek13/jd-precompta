@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase'
 import { typo } from '../../lib/typographie'
 import { finDePhrase, messageErreur } from '../../lib/messageErreur'
 import type { ModeleComptable } from '../../lib/engagement'
+import { prochainesEcheancesDeLaDas2 } from '../../lib/etatDas2'
 import { ajouterJours, anneeEtMoisEcoules, aujourdHuiAParis, formatDate, formatMoney, premierJourDuMoisCourant } from '../../lib/format'
 import { accorderLeGroupe } from '../../lib/pluriel'
 import {
@@ -233,8 +234,10 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
   const { echeances: echeancesDuDossier, avis: avisDuCalendrier } = prochainesEcheancesDuDossier(aujourdHuiFiscal, SANS_IMPOT_SUR_LES_SOCIETES)
   // La taxe sur les salaires (comparaison n° 5, rang 01) : au cabinet seul, hors de « Mon échéancier » (ECHTS-Q1) ; tue pour un
   // dossier en franchise (dispensé, TS-003) ou redevable de la TVA, son statut lu (lib/taxeSurLesSalaires.ts).
+  // La DAS2 (comparaison n° 5, CHG-026), à la date de l'état préparatoire de Clôture : au cabinet seul, comme la taxe.
   const calendrierFiscal = [
     ...echeancesDuDossier, ...echeancesDeLEmployeurSelonLeStatut(prochainesEcheancesDeLEmployeur(aujourdHuiFiscal), statutTva),
+    ...prochainesEcheancesDeLaDas2(aujourdHuiFiscal),
   ]
     .filter((e) => echeanceDuModeComptable(e, modele.mode))
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
@@ -577,8 +580,8 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
           className="span-12"
           titre="Échéances fiscales"
           sousTitre={modele.mode === 'engagement'
-            ? 'CFE, CVAE, liasse et taxe sur les salaires, les douze prochains mois — chacune dit à qui elle s’adresse'
-            : 'Déclaration 2035, CFE, CVAE et taxe sur les salaires, les douze prochains mois — chacune dit à qui elle s’adresse'}
+            ? 'CFE, CVAE, liasse, taxe sur les salaires et DAS2, les douze prochains mois — chacune dit à qui elle s’adresse'
+            : 'Déclaration 2035, CFE, CVAE, taxe sur les salaires et DAS2, les douze prochains mois — chacune dit à qui elle s’adresse'}
         >
           <div>
             {calendrierFiscal.map((e) => (

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  echeancesDeLaDas2, prochainesEcheancesDeLaDas2,
   ETAT_DAS2_OFFERT, MILLESIMES_DAS2, beneficiairesADeclarerAvantLaDateLimite, calculerEtatDas2, detailDuPointDas2,
   PHRASE_DU_MEME_BENEFICIAIRE, etatDas2EnCsv, millesimeDas2, natureDuPoste, pairesPeutEtreLeMeme, phraseDuMemeBeneficiaire,
   phraseDuMillesime, type EntreesDas2, type EtatDas2,
 } from './etatDas2'
 import { paiementsDesPieces, type LignePayante, type PartPayeeParLaCaisse } from './rattachement'
-import { deuxiemeJourOuvreApresLePremierMai } from './echeancesFiscales'
+import { deuxiemeJourOuvreApresLePremierMai, prochainesEcheances } from './echeancesFiscales'
 
 type PieceDas2Entree = EntreesDas2['pieces'][number]
 
@@ -258,5 +259,42 @@ describe('l’attention de la Vue d’ensemble', () => {
   it('le détail nomme le bénéficiaire, sa somme et la date', () => {
     expect(detailDuPointDas2(etat)).toContain('Claire Martin')
     expect(detailDuPointDas2(etat)).toContain('05/05/2026')
+  })
+})
+
+// LA DAS2 AU CALENDRIER DU CABINET (comparaison n° 5, CHG-026) : la date de l'état préparatoire, le seuil de sa table, au cabinet
+// seul — jamais dans `prochainesEcheances`, que « Mon échéancier » du client relaie.
+describe('echeancesDeLaDas2', () => {
+  it('pose la DAS2 des versements de l’année d’avant à la date que l’état retient, sous son seuil', () => {
+    const [e, ...autres] = echeancesDeLaDas2(2027)
+    expect(autres).toEqual([])
+    expect(e.id).toBe('das2-2027')
+    expect(e.impot).toBe('DAS2')
+    expect(e.date).toBe(millesimeDas2(2026)!.dateLimite)
+    expect(e.date).toBe('2027-05-04') // le 1er mai 2027 est un samedi : lundi 3, mardi 4
+    expect(e.libelle).toBe('DAS2 des honoraires, commissions et rétrocessions versés en 2026 (DAS2-T-SD)')
+    expect(e.condition).toMatch(/versés en 2026 à des personnes qui ne sont pas des salariés/)
+    expect(e.condition).toMatch(/sommes supérieures à 2\u202f400\u00a0€ versées dans l’année à un même bénéficiaire \(BOI-BIC-DECLA-30-70-20/)
+    expect(e.condition).toMatch(/En principe en janvier 2027/)
+  })
+
+  it('lit le seuil de la table qu’on lui passe, et dit l’année sans seuil connu sans perdre la date', () => {
+    expect(echeancesDeLaDas2(2024)[0].condition).toMatch(/supérieures à 1\u202f200\u00a0€/)
+    const table = [{ ...millesimeDas2(2026)!, seuil: 3_000 }]
+    expect(echeancesDeLaDas2(2027, table)[0].condition).toMatch(/supérieures à 3\u202f000\u00a0€/)
+    const sansSeuil = echeancesDeLaDas2(2027, [])[0]
+    expect(sansSeuil.date).toBe(deuxiemeJourOuvreApresLePremierMai(2027))
+    expect(sansSeuil.condition).toMatch(/Aucun seuil n’est connu de l’application pour les versements de 2026/)
+    expect(sansSeuil.condition).not.toMatch(/supérieures à/)
+  })
+
+  it('ne garde que les douze mois à venir, le jour même compris, et reste hors du calendrier du client', () => {
+    expect(prochainesEcheancesDeLaDas2('2026-12-04').map((e) => e.id)).toEqual(['das2-2027'])
+    // La DAS2 de 2025 au 5 mai 2026 (le 1er est un vendredi), celle de 2026 au 4 mai 2027 : la fenêtre de 365 jours exclut sa
+    // borne de fin (le 4 mai 2026, la seconde n'y entre pas), garde le jour même, et laisse la première derrière elle le lendemain.
+    expect(prochainesEcheancesDeLaDas2('2026-05-04').map((e) => e.id)).toEqual(['das2-2026'])
+    expect(prochainesEcheancesDeLaDas2('2026-05-05').map((e) => e.id)).toEqual(['das2-2026', 'das2-2027'])
+    expect(prochainesEcheancesDeLaDas2('2026-05-06').map((e) => e.id)).toEqual(['das2-2027'])
+    expect(prochainesEcheances('2026-12-04').some((e) => e.impot === 'DAS2')).toBe(false)
   })
 })

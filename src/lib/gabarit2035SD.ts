@@ -220,6 +220,21 @@ export function notesDeLaPremierePage(): string[] {
   return [
     'Rempli par l’application : l’identité, la date de début de la profession (onglet Cotisations), la ligne 1 (report de la case CP ou CR de la 2035-B) et, page 3, le tableau I',
     'des immobilisations et des amortissements. Les autres cadres restent à compléter par le cabinet ; à relire avant le dépôt.',
+    'Vide, à compléter : « Prélèvement à la source », les produits et les charges exclus du calcul des acomptes (l’application ne les connaît pas).',
+  ]
+}
+
+// LA PAGE 2 : ce que l'application laisse vide sur la décision du cabinet (2035SD-Q3 (A), 17/11/2026 : « laissées vides, le
+// cabinet complète ») — la comptabilité informatisée, le professionnel de l'expertise comptable ou le viseur conventionné, le
+// conseil, la case ECF (l'examen de conformité fiscale) et son prestataire. Rien de cela ne se lit en base : `cabinets` ne
+// porte que le nom et la charte, ni adresse, ni téléphone, ni adresse électronique ; le module de la tenue ne prouve pas
+// l'inscription à l'Ordre (OPT1 l'a ouvert à tous les cabinets d'avant) ; et au MVP, la 2035 est déposée par un
+// expert-comptable qui n'est pas le cabinet de l'application (MVP-D5). Le cadre reste vide ; la mention le dit, pour qu'il ne
+// passe pas inaperçu (comparaison n° 5, NOT-024 et NOT-025).
+export function notesDeLaDeuxiemePage(): string[] {
+  return [
+    'Vides, à compléter par le cabinet avant le dépôt : « Comptabilité informatisée » et le logiciel ; le nom, l’adresse, le téléphone et l’adresse électronique',
+    'du professionnel de l’expertise comptable ou du viseur conventionné, et du conseil ; la case ECF (examen de conformité fiscale) et son prestataire.',
   ]
 }
 
@@ -378,6 +393,7 @@ export function planDeRemplissage2035SD(
   }
 
   noter(1, notesDeLaPremierePage())
+  if (pages.length >= 2) noter(2, notesDeLaDeuxiemePage())
   if (avisDuTableau.length > 0) noter(PAGE_DU_TABLEAU, avisDuTableau)
   return { inscriptions, aSaisir, mentionsDeBasDePage, etatsAnnexes, libellesSansAncrage }
 }

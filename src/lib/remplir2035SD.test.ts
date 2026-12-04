@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { Declaration2035SD, LigneDesImmobilisations } from './declaration2035SD'
 import { mentionDuPdf2035SD } from './modeles2035SD'
-import { notesDeLaPremierePage } from './gabarit2035SD'
+import { notesDeLaDeuxiemePage, notesDeLaPremierePage } from './gabarit2035SD'
 
 // REMPLIR2035SD SUR LE VRAI FORMULAIRE, RELU PAR PDF.JS. Le pdf.js du navigateur touche au DOM dès l'import : il est remplacé
 // par sa version « legacy », comme dans remplir2035.test.ts, et le fichier est servi depuis public/.
@@ -124,6 +124,12 @@ describe('remplir2035SD — le PDF produit, relu', () => {
   it('écrit en page 1 ce que l’application a rempli, et rien du millésime sur le bon', () => {
     for (const ligneDeNote of notesDeLaPremierePage()) expect(texteDe(simple[0])).toContain(ligneDeNote)
     expect(texteDe(simple[0])).not.toContain('ATTENTION')
+  })
+
+  it('dit en page 2, relu dans le PDF produit, que le cadre de l’expert-comptable, du conseil et la case ECF restent à compléter', () => {
+    // Le texte du formulaire vierge, puis les deux lignes rouges : rien d'autre ne s'inscrit sur la page (2035SD-Q3 (A)).
+    for (const ligneDeNote of notesDeLaDeuxiemePage()) expect(texteDe(simple[1])).toContain(ligneDeNote)
+    expect(texteDe(simple[1])).toContain('du professionnel de l\'expertise comptable ou du viseur conventionné')
   })
 
   it('au-delà de vingt biens, ajoute une copie de la page 3 comme état annexe', () => {
