@@ -68,6 +68,7 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { messageErreur } from '../../lib/messageErreur'
 import { dejaCredite, SUPPRESSION_BROUILLON_EXPORTEE, supprimerBrouillon } from '../../lib/factures'
 import { pourLEspace, pourLEspaceSiTexte } from '../../lib/espaceVentes'
+import { avisDeLaPrestationAFacturer, operationDuBrouillon } from '../../lib/delaiDeFacturation'
 import {
   ACCES_EN_COURS, ACCES_SANS_OBJET, AIDE_DU_FILTRE, LIBELLE_DU_FILTRE, emiseParLeClient, etatDuFiltre, pastilleParLeClient,
   type AccesDuDossier,
@@ -780,6 +781,18 @@ export default function FacturesTab(props: Props) {
                               {f.statut === 'validee'
                                 ? <span className="badge badge-ok">Validée</span>
                                 : <span className="badge badge-warning">Brouillon</span>}
+                              {/* L'opération réalisée dont la facture attend encore (CGI, art. 289, I-3 ; lib/delaiDeFacturation.ts,
+                                  FAC-014) : un fait de la ligne, dit sur toute lecture ; muet sur un acompte ou un brouillon dont on ne
+                                  sait pas encore s'il en est un. */}
+                              {(() => {
+                                const etat = acompte.etat
+                                const avis = avisDeLaPrestationAFacturer(
+                                  f.statut, operationDuBrouillon(f, etat === 'acompte' || etat === 'retenu'), aujourdHui,
+                                )
+                                return avis
+                                  ? <span className="badge badge-warning badge-une-ligne" title={dire(avis.phrase)}>{avis.libelle}</span>
+                                  : null
+                              })()}
                               {/* « Par le client » : discrète, au cabinet seul, et seulement sur des accès lus en entier. */}
                               {(() => {
                                 const pastille = pastilleParLeClient(acces, f)

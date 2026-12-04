@@ -1,7 +1,7 @@
 # COMPARAISON N° 2 DE L'APPLICATION AU RÉFÉRENTIEL — PARTIE 5, domaines FAC (facturation), FE (facture électronique et e-reporting) et ERP (logiciels, caisse, archivage) ; OEC, LAB et PAIE ne sont pas comparés ici
 # Établie le 04/12/2026 sur docs/referentiel/regles-comptables-france-5-facturation-ordre.txt, au commit 2562cad6 du dépôt.
 # Format : IDENTIFIANT | état | où dans l'application | ce qui manque — états : couverte, dite, à la main, hors périmètre, préparée, à vérifier ; sous « couverte », un dernier champ non vide dit une LIMITE connue, pas un manque de la règle ; une sanction ou une obligation d'une plateforme agréée est « hors périmètre ».
-# Décompte (330 règles) : 106 couverte, 24 dite, 61 à la main, 108 hors périmètre, 9 préparée, 22 à vérifier — FAC (174) : 71 couverte, 3 dite, 36 à la main, 50 hors périmètre, 5 préparée, 9 à vérifier ; FE (131) : 32 couverte, 17 dite, 23 à la main, 45 hors périmètre, 4 préparée, 10 à vérifier ; ERP (25) : 3 couverte, 4 dite, 2 à la main, 13 hors périmètre, 3 à vérifier.
+# Décompte (330 règles) : 106 couverte, 26 dite, 59 à la main, 108 hors périmètre, 9 préparée, 22 à vérifier — FAC (174) : 71 couverte, 5 dite, 34 à la main, 50 hors périmètre, 5 préparée, 9 à vérifier ; FE (131) : 32 couverte, 17 dite, 23 à la main, 45 hors périmètre, 4 préparée, 10 à vérifier ; ERP (25) : 3 couverte, 4 dite, 2 à la main, 13 hors périmètre, 3 à vérifier.
 # Comparaison par lecture du code, pas par exécution : chaque « où » cite un fichier lu, ou une ligne de CLAUDE.md dont l'objet a été retrouvé par grep dans src/ ou supabase/schema/ ; « — » quand rien n'a été trouvé ; les normes AFNOR n'ont pas été ouvertes.
 # ── FAC — facturation ──
 FAC-001 | couverte | src/lib/factures.ts et `enregistrer_facture` (supabase/schema) : facture et avoir émis par le dossier, ou par le cabinet mandataire (src/lib/mentionsFigeesVue.ts, P4) |
@@ -10,14 +10,14 @@ FAC-003 | couverte | src/lib/acompteDevis.ts, src/lib/acomptesDuDevis.ts, migrat
 FAC-004 | hors périmètre | — | Ventes aux enchères : aucun dossier de ce genre.
 FAC-005 | couverte | src/lib/statutTva.ts (statut exonéré et son article 261) ; src/lib/factureCii.ts (refus « toutes les opérations exonérées par les articles 261 à 261 E ») : la facture reste possible, hors plateforme |
 FAC-006 | dite | src/lib/pointsDeLaChecklist.ts (`lignes-non-rapprochees`, `sans-contrepartie`) et la relance de pièces de `send-email` (CLAUDE.md) : un débit sans justificatif se dit | Rien ne réclame la facture elle-même au fournisseur ; l'obligation de facturer reste celle des parties.
-FAC-007 | à la main | src/lib/mentionsFacture.ts : la date de la prestation se saisit à côté de la date d'émission | Aucun contrôle ne rapproche les deux dates ni ne dit qu'une facture tarde.
+FAC-007 | dite | src/lib/delaiDeFacturation.ts (`avisDeLaFactureTardive`, 04/12/2026) : une facture datée après la date de l'opération (ou après la fin du mois d'une période d'un seul mois) le dit sous les dates, dans le formulaire des deux espaces | Un avis, jamais un refus : la base valide une facture tardive ; rien ne réclame au fournisseur la facture qu'il tarde à émettre.
 FAC-008 | couverte | Facture validée figée en base (CLAUDE.md « Une facture validée est figée ») ; copie PDF des valeurs figées (src/lib/pdfFactureFigee.ts) ; pièces reçues gardées au stockage |
 FAC-009 | couverte | Table `factures_emises` figée par ses gardes, seul un brouillon se supprime (src/lib/factures.ts, `SUPPRESSION_BROUILLON_EXPORTEE`) ; sauvegarde du dossier |
 FAC-010 | à vérifier | src/lib/titreDeFacture.ts : une pièce reçue se classe « facture » à son titre « FACTURE » ou « NOTE D'HONORAIRES » | Une quittance, un relevé ou un compte rendu qui vaut facture reste au jugement du cabinet.
 FAC-011 | préparée | src/lib/factureInternationale.ts (régimes `taxable_en_france`, `hors_champ`, `prestation_hors_ue`), drapeau `FACTURE_INTERNATIONALE_EXPORTEE` baissé | La territorialité ne se juge pas avant la migration `facture_internationale` ; aujourd'hui toute facture est française.
 FAC-012 | hors périmètre | src/lib/mentionsFacture.ts : une facture à un particulier (`non_assujetti`) se fait à la demande | Commerce de détail : ni ticket ni note de caisse.
 FAC-013 | hors périmètre | src/lib/caisse.ts et src/lib/recettesDeCaisse.ts tiennent la caisse d'un BNC, pas le livre de recettes d'un commerçant | Règle écrite pour BIC et IS ; les recettes sans facture d'un vendeur (e8) sont après le MVP.
-FAC-014 | à la main | — | Rien ne dit qu'une prestation réalisée n'est pas encore facturée.
+FAC-014 | dite | src/lib/delaiDeFacturation.ts (`avisDeLaPrestationAFacturer`, 04/12/2026) : dans la liste des factures des deux espaces, un brouillon dont l'opération est réalisée et le jour d'émission passé porte « Réalisée le … » | Seul un brouillon saisi le dit : une prestation dont aucune facture n'est commencée reste inconnue de l'application (sauf les honoraires du cabinet, « À facturer »).
 FAC-015 | à la main | — | Le délai du 15 du mois suivant n'est connu d'aucun module, même dans la facture internationale préparée.
 FAC-016 | à la main | src/lib/mentionsFacture.ts : une période de prestation (début, fin) se saisit sur une facture | Pas de facture récapitulative de plusieurs opérations, ni de délai de fin de mois jugé.
 FAC-017 | à la main | — | La date d'une opération ne se porte pas sur une ligne : une date ou une période pour toute la facture.
@@ -351,5 +351,5 @@ ERP-025 | hors périmètre | — | Opérateurs de plateforme en ligne.
 # 11. FAC-037 (à la main) — Une remise portée sur la ligne ou en pied de facture, nommée comme telle (et FAC-060).
 # 12. FAC-096 (à la main) — La note due à un particulier pour une prestation de 25 € TTC ou plus (et FAC-097, FAC-098, FAC-100).
 # 13. FE-024 (à la main) — Retenir la dénomination précise d'une opération couverte par le secret professionnel dans la facture transmise (et FE-131).
-# 14. FAC-014 (à la main) — Dire qu'une prestation réalisée attend encore sa facture (et FAC-007).
+# 14. FAC-014 (dite le 04/12/2026, et FAC-007) — Dire qu'une prestation réalisée attend encore sa facture : un brouillon réalisé le dit dans la liste, une facture datée après l'opération le dit sous ses dates ; reste une prestation dont aucune facture n'est commencée.
 # 15. FE-045 (à la main) — Garder la trace de l'accord formel donné à la plateforme pour l'annuaire (son numéro, sa date d'effet).

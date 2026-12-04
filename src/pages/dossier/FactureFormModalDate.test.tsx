@@ -227,3 +227,32 @@ describe('FactureFormModal — le client ne lit pas sa série : le rang 18 se ta
     expect(motsDuCabinet(dits[0])).toEqual([])
   })
 })
+
+// LA FACTURE S'ÉMET DÈS LA RÉALISATION (FAC-007 ; lib/delaiDeFacturation.ts) : un avis sous la date de l'opération, dans les
+// deux espaces, jamais un refus.
+describe.each(['cabinet', 'client'] as const)('FactureFormModal — la facture datée après l’opération, dans l’espace « %s »', (espace) => {
+  const avisDuDelaiDeFacturation = () => screen.queryAllByRole('status').map((s) => s.textContent ?? '')
+    .filter((t) => /s’émet dès la réalisation|au plus tard à la fin de ce mois/.test(t))
+
+  it('une opération réalisée avant la date de la facture : l’avis le dit, la validation reste offerte', () => {
+    monter(espace, serie(espace), '2026-11-02', MODELES[espace])
+    expect(avisDuDelaiDeFacturation()).toEqual([])
+    fireEvent.change(document.querySelector('#prestation')!, { target: { value: 'date' } })
+    fireEvent.change(document.querySelector('#date-prestation')!, { target: { value: '2026-10-20' } })
+    const dits = avisDuDelaiDeFacturation()
+    expect(dits).toHaveLength(1)
+    expect(dits[0]).toContain('L’opération est réalisée le 20/10/2026 et la facture est datée du 02/11/2026')
+    expect(dits[0]).not.toMatch(/\b(tu|vous)\b/)
+    expect(valider().disabled).toBe(false)
+  })
+
+  it('une période d’un seul mois : rien jusqu’à la fin de ce mois', () => {
+    monter(espace, serie(espace), '2026-10-31', MODELES[espace])
+    fireEvent.change(document.querySelector('#prestation')!, { target: { value: 'periode' } })
+    fireEvent.change(document.querySelector('#periode-debut')!, { target: { value: '2026-10-12' } })
+    fireEvent.change(document.querySelector('#periode-fin')!, { target: { value: '2026-10-20' } })
+    expect(avisDuDelaiDeFacturation()).toEqual([])
+    fireEvent.change(document.querySelector('#date-emission')!, { target: { value: '2026-11-02' } })
+    expect(avisDuDelaiDeFacturation()[0]).toContain('au plus tard à la fin de ce mois, le 31/10/2026')
+  })
+})

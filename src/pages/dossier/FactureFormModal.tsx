@@ -23,6 +23,7 @@ import { lireLesContacts, type LectureDesContacts } from '../../lib/contactsLect
 import { enregistrerContact } from '../../lib/contactsEcriture'
 import { refusDeLaSaisieContact } from '../../lib/contactsVue'
 import { avisDuDelaiDePaiement, refusSansEcheance } from '../../lib/echeanceDeLaFacture'
+import { avisDeLaFactureTardive } from '../../lib/delaiDeFacturation'
 import {
   ceQueLeChoixDeContactRemplace, choixDeContact, clientEnSaisie, confirmationDuChoixDeContact, contactDeLaProvenance, contactsEnCours,
   echeanceARecalculer, infoDesSoinsDansLaFacture, mentionsAvecLeClient, peutEnregistrerCommeContact, phraseDeLEcheanceARecalculer,
@@ -420,6 +421,13 @@ export default function FactureFormModal(props: Props) {
     ?? refusSansPenalites(lectureDesParametres, dossierId, mentions.typeClient, mentionsLegales)
     ?? refusSansEcheance(echeanceAJuger)
   const avisDuDelai = avisDuDelaiDePaiement(echeanceAJuger)
+  // La facture s'émet dès la réalisation de l'opération (CGI, art. 289, I-3 ; C. com., art. L441-9 ; lib/delaiDeFacturation.ts,
+  // FAC-007) : un avis sous la date de l'opération, jamais un refus. Muet sur une facture d'acompte, ou tant qu'on ne sait pas
+  // si le brouillon en est une.
+  const avisDeLaDateDeFacture = avisDeLaFactureTardive({
+    type: 'facture', acompteOuInconnu: acompte.etat === 'acompte' || acompte.etat === 'retenu', prestation: mentions.prestation,
+    datePrestation: mentions.datePrestation, periodeDebut: mentions.periodeDebut, periodeFin: mentions.periodeFin, dateEmission,
+  })
   // CE QUE LA GARDE DES FACTURES REFUSE AU SEUL ACCÈS « VENTES » (FACTURE-Q1 et FACTURE-Q2, réponses du cabinet du 02/11/2026 ;
   // lib/validationDeLaFacture.ts) : une facture d'un dossier au statut de TVA à préciser, ou exonéré sans article. Dans
   // l'espace du client, la validation se retient avant le clic, sous les mots de la base ; au cabinet, qui la valide encore,
@@ -1347,6 +1355,9 @@ export default function FactureFormModal(props: Props) {
                   <input id="periode-fin" type="date" value={mentions.periodeFin} onChange={(e) => majMentions({ periodeFin: e.target.value })} />
                 </div>
               </div>
+            )}
+            {avisDeLaDateDeFacture && (
+              <p className="alerte-tva" role="status" style={{ marginTop: 0, marginBottom: 12 }}>{pourLEspace(espace, avisDeLaDateDeFacture)}</p>
             )}
             {livraisonOuverte(mentions.nature) && (
               <div className="field">

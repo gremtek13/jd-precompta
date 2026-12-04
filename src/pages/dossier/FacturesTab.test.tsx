@@ -353,6 +353,20 @@ describe('FacturesTab — ce que chaque ligne permet', () => {
     expect(l.queryByRole('button', { name: /^Autres gestes/ })).toBeNull()
   })
 
+  it('un brouillon dont l’opération est réalisée dit qu’il attend d’être émis ; ni une validée, ni une opération à venir (FAC-014)', async () => {
+    poser([
+      facture({ id: 'b1', numero: null, statut: 'brouillon', tiers_nom: 'CABINET VOISIN', validated_at: null, date_prestation: '2020-01-15' }),
+      facture({ id: 'b2', numero: null, statut: 'brouillon', tiers_nom: 'CABINET LOINTAIN', validated_at: null, date_prestation: '2099-01-15' }),
+      facture({ id: 'v1', numero: 'F2026-0001', tiers_nom: 'CABINET VALIDE', date_prestation: '2020-01-15' }),
+    ])
+    monter()
+
+    const pastille = within(await ligne('CABINET VOISIN')).getByText('Réalisée le 15/01/2020')
+    expect(pastille.getAttribute('title')).toContain('sa facture n’est pas encore émise')
+    expect(within(await ligne('CABINET LOINTAIN')).queryByText(/^Réalisée le/)).toBeNull()
+    expect(within(await ligne('CABINET VALIDE')).queryByText(/^Réalisée le/)).toBeNull()
+  })
+
   it("un avoir désigne la facture qu'il corrige, et n'offre pas d'avoir à son tour", async () => {
     poser([
       facture(),
