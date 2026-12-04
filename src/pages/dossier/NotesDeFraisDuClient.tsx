@@ -105,6 +105,10 @@ export default function NotesDeFraisDuClient({ dossierId, mode }: { dossierId: s
   const achats = lue !== null ? achatsDesAccesLus(lue.acces) : null
   const aujourdhui = aujourdHuiAParis()
 
+  // Aucune note, ni soumise ni en brouillon, sur des lectures revenues ENTIÈRES : la carte se tait, au lieu d'occuper le haut
+  // de l'onglet pour dire qu'il n'y a rien. Jamais avant le retour ni sur une lecture partielle, qui gardent leur phrase.
+  if (lesNotes !== null && justificatifs !== null && lesNotes.length === 0) return null
+
   return (
     <section className="card" aria-label="Notes de frais du client" style={{ marginBottom: 14 }}>
       <h2 style={{ marginTop: 0 }}>Notes de frais du client</h2>

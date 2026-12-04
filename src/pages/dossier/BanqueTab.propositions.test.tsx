@@ -161,7 +161,7 @@ describe('BanqueTab — les propositions de la liste suivent leurs données, et 
     const apresLaLecture = faux.tables
     expect(apresLaLecture).toBeGreaterThan(0)
 
-    const champ = screen.getByLabelText('Rechercher un libellé, un montant, une date…')
+    const champ = screen.getByLabelText('Libellé, montant, date…')
     for (const valeur of ['A', 'AT', 'ATE', 'ATELIER']) fireEvent.change(champ, { target: { value: valeur } })
     expect(screen.queryByText('CB LIBRAIRIE FICTIVE')).toBeNull()
     expect(await pastille('PRLV ATELIER FICTIF')).toMatch(/Non rapproché · suggestion/)
