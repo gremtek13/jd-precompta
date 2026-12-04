@@ -2487,6 +2487,19 @@ describe('ChecklistTab — les échéances fiscales', () => {
     expect(vues.some((v) => /Taxe sur les salaires 2026/.test(v.libelle))).toBe(true)
     expect(vues.some((v) => /CVAE 2026 \(1329-DEF\)/.test(v.libelle))).toBe(true)
   })
+
+  // TS-003 et la taxe d'un employeur qui n'est pas soumis à la TVA (lib/taxeSurLesSalaires.ts) : l'échéance de la 2502-SD se tait
+  // pour un dossier en franchise ou redevable dont le statut est lu ; à préciser, elle se dit comme hier.
+  it('tait la taxe sur les salaires d’un dossier en franchise ou redevable, la dit d’un statut à préciser', async () => {
+    for (const [assujetti, statut, dite] of [[true, 'redevable', false], [false, 'franchise', false], [false, null, true]] as const) {
+      poser({ lignes: [ANCRE] })
+      const { unmount } = monter(assujetti, TRESORERIE, [], 'trimestrielle', statut)
+      const vues = lignes(await widget())
+      expect(vues.some((v) => /Taxe sur les salaires 2026/.test(v.libelle))).toBe(dite)
+      expect(vues.some((v) => /CFE 2026/.test(v.libelle))).toBe(true)
+      unmount()
+    }
+  })
 })
 
 // ── LIGNE 28.6 : LA MÊME VENTE PORTÉE PAR PLUSIEURS PIÈCES ────────────────────────────────────────────────────────────

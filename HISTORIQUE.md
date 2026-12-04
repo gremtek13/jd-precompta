@@ -58961,3 +58961,15 @@ le choix de LIA8-Q1), un 15 janvier non ouvré dit (2028). Au CABINET seul : hor
   partie. Point `formation-professionnelle-non-saisie` : attention, vers Cotisations, sans exercice, cycle « social » ; empreinte
   `checklist` relevée, prouvée par retrait (4d3e6712… revient). Six mutations, toutes tuées. urssaf.fr en 503 : la CURPS (mai) non relue.
   `sauvegardeDevis.test.ts` échoue déjà au commit de départ (10f64826), sans lien.
+
+### 04/12/2026 — LA TAXE SUR LES SALAIRES À EXAMINER D'UN DOSSIER EXONÉRÉ QUI VERSE DES SALAIRES (TS-001 À TS-003, SANS MIGRATION)
+
+Suite du rang 01 de la comparaison n° 5. Règle relue : F22576 (redevable, l'employeur non soumis à la TVA ; rien sous 1 200 €) et
+BOI-TPS-TS-10-10-20 (version du 21/02/2024), § 180 : exonérées, les rémunérations d'un employeur dont le chiffre d'affaires de l'année
+d'avant n'excède pas les limites de l'art. 293 B, « l'ensemble des recettes », hors champ de la TVA compris — un exonéré sous ces
+limites en est dispensé aussi, d'où « à examiner », jamais « due ». `lib/taxeSurLesSalaires.ts`, pur : statut « exonéré » lu, en
+trésorerie, l'année de la prochaine 2502-SD (l'année d'avant jusqu'au 15 janvier), les dépenses des postes BB et BC lues comme la
+2035 (mouvements affectés, parts ventilées, pièces validées pour leur part VERSÉE, la règle de la DAS2) ; aucun calcul de taxe. Point
+`taxe-sur-les-salaires-a-examiner` : attention, sans nombre ni exercice, vers l'onglet TVA, cycle social, muet sur une lecture
+partielle ; empreinte `checklist` 4d3e6712… → 7683d4f6…, prouvée par retrait. L'échéance `ts-2502-<année>` se tait d'un dossier en
+franchise ou redevable au statut lu (`echeancesDeLEmployeurSelonLeStatut`). Deux mutations tuées. Restent TS-Q1 à TS-Q3.

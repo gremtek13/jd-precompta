@@ -11,6 +11,7 @@ import {
   SANS_IMPOT_SUR_LES_SOCIETES, echeanceDuModeComptable, estEcheanceDeLImpot, prochainesEcheancesDeLEmployeur, prochainesEcheancesDuDossier,
 } from '../../lib/echeancesFiscales'
 import { calculerEvolutionMensuelle, soldesFinDeMois } from '../../lib/tableauPilotage'
+import { echeancesDeLEmployeurSelonLeStatut } from '../../lib/taxeSurLesSalaires'
 import { banquesDuDossier, banqueDesLecteurs } from '../../lib/banqueDuMouvement'
 import type { PeriodiciteTva, StatutTva } from '../../lib/types'
 import type { DossierTab } from '../../components/DossierParcours'
@@ -230,8 +231,11 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
   // L'IS (LIA8, derrière CALENDRIER_IS_EXPORTE) : le régime d'un exercice ne se lit pas encore en base (LIA4), aucun
   // dossier ne l'a donc au calendrier ; le module rend alors le calendrier d'hier, à l'octet.
   const { echeances: echeancesDuDossier, avis: avisDuCalendrier } = prochainesEcheancesDuDossier(aujourdHuiFiscal, SANS_IMPOT_SUR_LES_SOCIETES)
-  // La taxe sur les salaires (comparaison n° 5, rang 01) : au cabinet seul, hors de « Mon échéancier » (ECHTS-Q1).
-  const calendrierFiscal = [...echeancesDuDossier, ...prochainesEcheancesDeLEmployeur(aujourdHuiFiscal)]
+  // La taxe sur les salaires (comparaison n° 5, rang 01) : au cabinet seul, hors de « Mon échéancier » (ECHTS-Q1) ; tue pour un
+  // dossier en franchise (dispensé, TS-003) ou redevable de la TVA, son statut lu (lib/taxeSurLesSalaires.ts).
+  const calendrierFiscal = [
+    ...echeancesDuDossier, ...echeancesDeLEmployeurSelonLeStatut(prochainesEcheancesDeLEmployeur(aujourdHuiFiscal), statutTva),
+  ]
     .filter((e) => echeanceDuModeComptable(e, modele.mode))
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
   const imminente = (date: string) => date <= ajouterJours(aujourdHuiFiscal, 30)

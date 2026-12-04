@@ -89,6 +89,9 @@ import { amendesEnCharge, cibleDesAmendes, detailDesAmendesEnCharge, LIBELLE_AME
 import { assurancesVieEnCharge, cibleDesAssurancesVie, detailDesAssurancesVieEnCharge, LIBELLE_ASSURANCES_VIE_EN_CHARGE } from './assurancesVieEnCharge'
 import { detailDuPetitOutillageAuDelaDuSeuil, LIBELLE_PETIT_OUTILLAGE_AU_DELA_DU_SEUIL, petitOutillageAuDelaDuSeuil } from './petitOutillageAuDelaDuSeuil'
 import {
+  anneeDesSalairesAExaminer, detailDeLaTaxeSurLesSalaires, LIBELLE_TAXE_SUR_LES_SALAIRES, nombreDeTaxeSurLesSalaires, taxeSurLesSalaires,
+} from './taxeSurLesSalaires'
+import {
   chequesDuPassageDAnnee, detailDesChequesDuPassage, LIBELLE_CHEQUES_DU_PASSAGE, mouvementsCitesParLeRegistre,
 } from './chequesDuPassageDAnnee'
 import {
@@ -1343,6 +1346,23 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'formation-professionnelle-non-saisie', label: LIBELLE_FORMATION_PROFESSIONNELLE_NON_SAISIE,
         action: 'Saisir la part dans Cotisations', nb: exercicesSansCfp.length, cible: 'cotisations' as const, severite: 'attention' as const,
         detail: detailDeLaFormationProfessionnelleNonSaisie(exercicesSansCfp),
+      }]
+    })(),
+    // ── LA TAXE SUR LES SALAIRES À EXAMINER (TS-001 à TS-003 ; lib/taxeSurLesSalaires.ts) : un dossier exonéré de TVA dont l'année
+    // de la prochaine 2502-SD porte des salaires (BB) ou des charges sociales sur salaires (BC), lus comme la 2035. Une attention,
+    // jamais un préalable : le statut ne prouve pas la taxe due (la dispense du § 180, la franchise de 1 200 €), et rien ne la
+    // calcule. Sans exercice : elle mène à l'onglet TVA, que l'exercice ne filtre pas. Muette sur une lecture partielle.
+    ...(() => {
+      const taxe = taxeSurLesSalaires({
+        statut: statutTva, mode: modele.mode, annee: anneeDesSalairesAExaminer(aujourdHui), lignes, ventilations, categories,
+        pieces: validesQuiComptent, paiements,
+        motifDeLecture: d.entreesDeLaDas2Incompletes
+          ?? (ventilationsPartielles || jumellesPartielles || paiementsPartiels || paiementsDeLaCaisseInconnus ? 'lecture partielle' : null),
+      })
+      return [{
+        id: 'taxe-sur-les-salaires-a-examiner', label: LIBELLE_TAXE_SUR_LES_SALAIRES, action: 'Voir le statut de TVA',
+        nb: nombreDeTaxeSurLesSalaires(taxe), cible: 'tva' as const, severite: 'attention' as const,
+        detail: detailDeLaTaxeSurLesSalaires(taxe), sansNombre: true,
       }]
     })(),
   ]
