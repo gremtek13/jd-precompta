@@ -45,6 +45,7 @@ import { CODES_DES_CLIENTS_PREVUS, TABLES_DES_CODES_DES_CLIENTS } from './codesD
 import { REMPLACEMENT_DES_JOURNEES_PREVU, TABLES_DES_REMPLACEMENTS_ASSURANCE_MALADIE } from './remplacementDesJourneesAssuranceMaladie'
 import { CONSOMMATION_TENUE_PAR_LA_FONCTION, TABLES_DES_CONSOMMATIONS } from './consommationDeLAssistant'
 import { SAUVEGARDES_TELECHARGEES_PREVUES, TABLES_DES_SAUVEGARDES_TELECHARGEES } from './sauvegardesTelechargees'
+import { SORTIE_D_IMMOBILISATION_PREVUE, TABLES_DES_SORTIES_D_IMMOBILISATIONS } from './sortieDImmobilisationEnBase'
 import {
   CHEMINS_DOSSIER,
   CHEMINS_DOSSIER_PREVUS,
@@ -1245,6 +1246,31 @@ function blocDesJournauxDesFonctions(texte: string): BlocDesArticles {
 /** Le plan que le script joue quand les deux journaux existent : leurs tables après `comptes_courants_associes`. */
 const avecLesJournauxDesFonctions = avecLesArticles
 
+// LES SORTIES DU REGISTRE (conception 63, migration `sorties_d_immobilisations`, préparée) : un bloc à part, joué après celui
+// des deux journaux et avant celui des options, met leur table juste après `immobilisations` ; son chemin ; aucune vague.
+const MARQUE_DES_SORTIES_D_IMMOBILISATIONS = '-- ══ Les sorties du registre (conception 63, SORTIE1) ══'
+
+function blocDesSortiesDImmobilisations(texte: string): BlocDesArticles {
+  const debut = texte.indexOf(MARQUE_DES_SORTIES_D_IMMOBILISATIONS)
+  const corps = debut < 0 ? '' : texte.slice(debut, texte.indexOf('end $$;', debut))
+  const chemins: PlanDeLEssai['chemins'] = {}
+  for (const m of corps.matchAll(/\('(\w+)','(\w+)',(?:null|'(\w+)'),(?:null|'(\w+)')\)/g)) {
+    chemins[m[1]] = { acces: m[2], parent: m[3] ?? null, colonne: m[4] ?? null }
+  }
+  const tables = [...corps.matchAll(/values \(v_rang \+ (\d+), '(\w+)'\)/g)].sort((a, b) => Number(a[1]) - Number(b[1])).map((m) => m[2])
+  return {
+    ancre: /where o\.table_nom = '(\w+)';/.exec(corps)?.[1] ?? null,
+    tables,
+    chemins,
+    recule: tables.length > 0 && corps.includes(`set rang = -(rang + ${tables.length}) where rang > v_rang;`)
+      && corps.includes('set rang = -rang where rang < 0;'),
+    conditionne: corps.includes("if to_regclass('public.sorties_d_immobilisations') is not null then"),
+  }
+}
+
+/** Le plan que le script joue quand la table des sorties existe : la sienne juste après `immobilisations`. */
+const avecLesSortiesDImmobilisations = avecLesArticles
+
 // LES OPÉRATIONS D'INVENTAIRE (ligne 35, INV2) : un bloc à part, joué en dernier, met leur table juste après
 // `notes_internes`, avant les pièces hors de France ; son chemin ; aucune vague.
 const MARQUE_DE_L_INVENTAIRE = "-- ══ Les opérations d'inventaire (ligne 35, INV2) ══"
@@ -1389,13 +1415,13 @@ const avecLesAchatsDuClient = avecLesArticles
 /** Le plan que le script joue avec les tables des huit blocs, dans l'ordre où il les joue : les articles, les adresses
  *  de réception, les contacts, les paramètres de facturation, le journal des désignations, la caisse, la trace des droits,
  *  les devis. */
-const avecLesBlocs = (texte: string): PlanDeLEssai => avecLesOptionsDesCabinets(avecLesJournauxDesFonctions(avecLesSauvegardesTelechargees(avecLesConsommations(avecLesRemplacementsAssuranceMaladie(avecLesCodesDesClients(avecLesReglagesDExport(avecLaContrePassation(avecLesEcrituresLibres(avecLAssociationAssuranceMaladie(avecLeFactureAssuranceMaladie(avecLesPaiementsAssuranceMaladie(avecLaHausse(avecLesExercices(avecLInventaire(avecLInventaire(avecLInventaire(avecLesStocks(avecLAffectation(avecLesSaisies2035E(avecLesDocumentsEtDemandes(avecLesAchatsDuClient(avecLesNotesDeFrais(avecLaCaisse(avecLesHonorairesDeposes(avecLesHonorairesFactures(avecLesLettresDeMission(avecLeModeleDuCabinet(avecLesOriginauxLiberes(avecLesCopiesDesFichiers(avecLesComptesBancaires(avecLaPieceDUneReprise(avecLaNumerotation(avecLesFacturesReprises(avecLesParametresDesCotisations(avecLesSaisies2035(
+const avecLesBlocs = (texte: string): PlanDeLEssai => avecLesOptionsDesCabinets(avecLesSortiesDImmobilisations(avecLesJournauxDesFonctions(avecLesSauvegardesTelechargees(avecLesConsommations(avecLesRemplacementsAssuranceMaladie(avecLesCodesDesClients(avecLesReglagesDExport(avecLaContrePassation(avecLesEcrituresLibres(avecLAssociationAssuranceMaladie(avecLeFactureAssuranceMaladie(avecLesPaiementsAssuranceMaladie(avecLaHausse(avecLesExercices(avecLInventaire(avecLInventaire(avecLInventaire(avecLesStocks(avecLAffectation(avecLesSaisies2035E(avecLesDocumentsEtDemandes(avecLesAchatsDuClient(avecLesNotesDeFrais(avecLaCaisse(avecLesHonorairesDeposes(avecLesHonorairesFactures(avecLesLettresDeMission(avecLeModeleDuCabinet(avecLesOriginauxLiberes(avecLesCopiesDesFichiers(avecLesComptesBancaires(avecLaPieceDUneReprise(avecLaNumerotation(avecLesFacturesReprises(avecLesParametresDesCotisations(avecLesSaisies2035(
   avecLesPrevisionsPubliees(avecLesSituations(avecLesDevis(avecLesOuverturesAttestees(avecLesAdressesRetirees(avecLaTrace(avecLaCaisse(avecLeJournal(avecLesParametres(avecLesContacts(avecLesAdresses(avecLesArticles(planDeLEssai(texte),
     blocDesArticles(texte)), blocDesAdresses(texte)), blocDesContacts(texte)), blocDesParametres(texte)), blocDuJournal(texte)),
   blocDeLaCaisse(texte)), blocDeLaTrace(texte)), blocDesAdressesRetirees(texte)), blocDesOuverturesAttestees(texte)), blocDesDevis(texte)), blocDesSituations(texte)), blocDesPrevisionsPubliees(texte)), blocDesSaisies2035(texte)),
   blocDesParametresDesCotisations(texte)), blocDesFacturesReprises(texte)), blocDeLaNumerotation(texte)), blocDeLaPieceDUneReprise(texte)), blocDesComptesBancaires(texte)), blocDesCopiesDesFichiers(texte)), blocDesOriginauxLiberes(texte)), blocDuModeleDuCabinet(texte)), blocDesLettresDeMission(texte)), blocDesHonorairesFactures(texte)), blocDesHonorairesDeposes(texte)), blocDuDepart(texte)), blocDesNotesDeFrais(texte)), blocDesAchatsDuClient(texte)), blocDesDocumentsEtDemandes(texte)), blocDesSaisies2035E(texte)), blocDeLAffectation(texte)), blocDesStocks(texte)), blocDeLInventaire(texte)), blocDesProvisions(texte)), blocDesDeclarations(texte)), blocDesExercices(texte)), blocDeLaHausse(texte)),
   blocDesPaiementsAssuranceMaladie(texte)), blocDuFactureAssuranceMaladie(texte)), blocDeLAssociationAssuranceMaladie(texte)),
-  blocDesEcrituresLibres(texte)), blocDeLaContrePassation(texte)), blocDesReglagesDExport(texte)), blocDesCodesDesClients(texte)), blocDesRemplacementsAssuranceMaladie(texte)), blocDesConsommations(texte)), blocDesSauvegardesTelechargees(texte)), blocDesJournauxDesFonctions(texte)), blocDesOptionsDesCabinets(texte))
+  blocDesEcrituresLibres(texte)), blocDeLaContrePassation(texte)), blocDesReglagesDExport(texte)), blocDesCodesDesClients(texte)), blocDesRemplacementsAssuranceMaladie(texte)), blocDesConsommations(texte)), blocDesSauvegardesTelechargees(texte)), blocDesJournauxDesFonctions(texte)), blocDesSortiesDImmobilisations(texte)), blocDesOptionsDesCabinets(texte))
 
 /** Chaque écart entre ce que le script recopie et ce que le code exécute, dit en une phrase. */
 function ecartsAuCode(
@@ -1560,9 +1586,12 @@ describe('l’essai de restauration rejoue le plan du code', () => {
     ? avecLesSauvegardesTelechargees(avecLesConsommationsDuJour, sauvegardesTelechargees) : avecLesConsommationsDuJour
   const journauxDesFonctions = blocDesJournauxDesFonctions(texteDeLEssai)
   const avecLesJournauxDuJour = avecLesJournauxDesFonctions(avecLesSauvegardesDuJour, journauxDesFonctions)
+  const sortiesDImmobilisations = blocDesSortiesDImmobilisations(texteDeLEssai)
+  const avecLesSortiesDuJour = SORTIE_D_IMMOBILISATION_PREVUE
+    ? avecLesSortiesDImmobilisations(avecLesJournauxDuJour, sortiesDImmobilisations) : avecLesJournauxDuJour
   const options = blocDesOptionsDesCabinets(texteDeLEssai)
   const courant = OPTIONS_DES_CABINETS_EN_BASE
-    ? avecLesOptionsDesCabinets(avecLesJournauxDuJour, options) : avecLesJournauxDuJour
+    ? avecLesOptionsDesCabinets(avecLesSortiesDuJour, options) : avecLesSortiesDuJour
 
   it('le bloc des deux journaux des fonctions : ses tables, après `comptes_courants_associes`, conditionné, leur chemin de cabinet, joué après les sauvegardes téléchargées et avant les options (EDGE-Q1, EDGE-Q2)', () => {
     expect(journauxDesFonctions).toEqual({
@@ -1658,6 +1687,27 @@ describe('l’essai de restauration rejoue le plan du code', () => {
     expect(blocDesConsommations(sansLeBloc).conditionne).toBe(false)
     const ailleurs = texteDeLEssai.replace("where o.table_nom = 'connexions_plateformes';", "where o.table_nom = 'connexions_bancaires';")
     expect(blocDesConsommations(ailleurs).ancre).toBe('connexions_bancaires')
+    expect(ecartsAuCode(avecLesBlocs(ailleurs), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('_ordre diffère')
+  })
+
+  it('le bloc des sorties du registre : sa table, après `immobilisations`, conditionné, son chemin, joué après les deux journaux et avant les options (conception 63, SORTIE1)', () => {
+    expect(sortiesDImmobilisations).toEqual({
+      ancre: 'immobilisations', tables: [...TABLES_DES_SORTIES_D_IMMOBILISATIONS], recule: true, conditionne: true,
+      chemins: { sorties_d_immobilisations: { acces: 'direct', parent: null, colonne: null } },
+    })
+    const rang = ORDRE_RESTAURATION_PREVU.indexOf('immobilisations')
+    expect(ORDRE_RESTAURATION_PREVU.slice(rang + 1, rang + 2)).toEqual([...TABLES_DES_SORTIES_D_IMMOBILISATIONS])
+    expect(ORDRE_RESTAURATION_PREVU.indexOf('sorties_d_immobilisations')).toBeLessThan(ORDRE_RESTAURATION_PREVU.indexOf('exercices_valides'))
+    expect(texteDeLEssai.indexOf(MARQUE_DES_SORTIES_D_IMMOBILISATIONS)).toBeGreaterThan(texteDeLEssai.indexOf(MARQUE_DES_JOURNAUX_DES_FONCTIONS))
+    expect(texteDeLEssai.indexOf(MARQUE_DES_SORTIES_D_IMMOBILISATIONS)).toBeLessThan(texteDeLEssai.indexOf(MARQUE_DES_OPTIONS_DES_CABINETS))
+    // Le plan du jour suit le drapeau ; le bloc ôté, il ne conditionne plus rien ; ancré ailleurs, il le dit, et le plan prévu
+    // que le script joue n'est plus celui du code.
+    expect(courant.ordre.some((o) => o.table === 'sorties_d_immobilisations')).toBe(SORTIE_D_IMMOBILISATION_PREVUE)
+    const sansLeBloc = texteDeLEssai.replace("if to_regclass('public.sorties_d_immobilisations') is not null then", 'if false then')
+    expect(blocDesSortiesDImmobilisations(sansLeBloc).conditionne).toBe(false)
+    const ailleurs = texteDeLEssai.replace("where o.table_nom = 'immobilisations';", "where o.table_nom = 'lignes_bancaires';")
+    expect(blocDesSortiesDImmobilisations(ailleurs).ancre).toBe('lignes_bancaires')
     expect(ecartsAuCode(avecLesBlocs(ailleurs), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
       TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('_ordre diffère')
   })
@@ -2208,6 +2258,7 @@ describe('l’essai de restauration rejoue le plan du code', () => {
       && !(TABLES_DES_CONSOMMATIONS as readonly string[]).includes(t)
       && !(TABLES_DES_SAUVEGARDES_TELECHARGEES as readonly string[]).includes(t)
       && !['lectures_directes_d_extract_piece', 'receptions_reservees'].includes(t)
+      && !(TABLES_DES_SORTIES_D_IMMOBILISATIONS as readonly string[]).includes(t)
     const vaguesSansLesBlocs = TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES.filter((a) => horsDesBlocs(a.table))
     const ordreSansLesBlocs = ORDRE_RESTAURATION_PREVU.filter(horsDesBlocs)
     const cheminsSansLesBlocs = Object.fromEntries(Object.entries(CHEMINS_DOSSIER_PREVUS).filter(([table]) => horsDesBlocs(table)))

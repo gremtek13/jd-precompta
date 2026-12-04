@@ -408,6 +408,11 @@
 -- maladie remplacés », ci-dessous), juste après `paiements_assurance_maladie`. Sur une copie de `replique_227` portée à 259 :
 -- sans les préparées, IDENTIQUE (110 tables, 20 lignes) ; avec elles, IDENTIQUE (111 tables, 20 lignes) ; une trace semée dans
 -- `test` sous le réglage de sa fonction, nommant deux imports absents, IDENTIQUE (111 tables, 21 lignes dont la trace).
+--
+-- 04/12/2026, conception 63 : `sorties_d_immobilisations` (préparée) entre au plan quand sa table existe (le bloc « Les sorties
+-- du registre », ci-dessous), juste après `immobilisations`. Sur une copie de `copie_a_293` : sans la préparée, IDENTIQUE (121
+-- tables, 20 lignes) ; avec elle (appliquée sous `proprietaire`), un bien et sa cession semés dans `test`, IDENTIQUE (122 tables,
+-- 22 lignes dont le bien et sa sortie, la sortie au rang qui suit le bien).
 \set ON_ERROR_STOP on
 drop schema if exists essai_restauration cascade;
 create schema essai_restauration;
@@ -1394,6 +1399,25 @@ begin
     insert into essai_restauration._ordre (rang, table_nom) values (v_rang + 2, 'receptions_reservees');
     insert into essai_restauration._chemins (table_nom, acces, parent, colonne) values
      ('lectures_directes_d_extract_piece','cabinet',null,null),('receptions_reservees','cabinet',null,null);
+  end if;
+end $$;
+
+-- ══ Les sorties du registre (conception 63, SORTIE1) ══ Au plan du code quand `SORTIE_D_IMMOBILISATION_PREVUE` est levé —
+-- c'est-à-dire quand sa migration (`sorties_d_immobilisations`, préparée) est en base : le script met sa table juste après
+-- `immobilisations` (le bien qu'elle cite, en cascade ; avant les exercices validés, dont le gel refuserait une sortie
+-- réinsérée après eux : ORDRE_RESTAURATION_PREVU), les tables qui suivent reculant d'un rang ; son chemin ; aucune vague.
+-- Joué après le bloc des deux journaux des fonctions et avant celui des options des cabinets, qui reste le dernier. Absente
+-- de la base, rien n'entre : le plan est celui d'hier. restaurationEssai.test.ts confronte ce bloc au plan prévu du code.
+do $$
+declare v_rang int;
+begin
+  if to_regclass('public.sorties_d_immobilisations') is not null then
+    select o.rang into v_rang from essai_restauration._ordre o where o.table_nom = 'immobilisations';
+    update essai_restauration._ordre set rang = -(rang + 1) where rang > v_rang;
+    update essai_restauration._ordre set rang = -rang where rang < 0;
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang + 1, 'sorties_d_immobilisations');
+    insert into essai_restauration._chemins (table_nom, acces, parent, colonne) values
+     ('sorties_d_immobilisations','direct',null,null);
   end if;
 end $$;
 
