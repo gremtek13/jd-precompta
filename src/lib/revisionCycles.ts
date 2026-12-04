@@ -224,6 +224,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   // ne suit plus, une caisse négative, un versement d'espèces rangé en recette qui en compte les espèces deux fois.
   'caisse-a-reprendre': 'tresorerie',
   'caisse-negative': 'tresorerie',
+  // La caisse d'un dossier redevable de la TVA : le logiciel de caisse certifié ou attesté (ERP-001, 04/12/2026).
+  'caisse-d-un-dossier-redevable': 'tresorerie',
   'versements-especes-en-recette': 'tresorerie',
   // Le mouvement d'avant l'ouverture classé sur la caisse (étape C9b) : le 53 compté deux fois.
   'caisse-mouvements-avant-ouverture': 'tresorerie',

@@ -1,7 +1,7 @@
 # COMPARAISON N° 2 DE L'APPLICATION AU RÉFÉRENTIEL — PARTIE 5, domaines FAC (facturation), FE (facture électronique et e-reporting) et ERP (logiciels, caisse, archivage) ; OEC, LAB et PAIE ne sont pas comparés ici
 # Établie le 04/12/2026 sur docs/referentiel/regles-comptables-france-5-facturation-ordre.txt, au commit 2562cad6 du dépôt.
 # Format : IDENTIFIANT | état | où dans l'application | ce qui manque — états : couverte, dite, à la main, hors périmètre, préparée, à vérifier ; sous « couverte », un dernier champ non vide dit une LIMITE connue, pas un manque de la règle ; une sanction ou une obligation d'une plateforme agréée est « hors périmètre ».
-# Décompte (330 règles) : 106 couverte, 26 dite, 59 à la main, 108 hors périmètre, 9 préparée, 22 à vérifier — FAC (174) : 71 couverte, 5 dite, 34 à la main, 50 hors périmètre, 5 préparée, 9 à vérifier ; FE (131) : 32 couverte, 17 dite, 23 à la main, 45 hors périmètre, 4 préparée, 10 à vérifier ; ERP (25) : 3 couverte, 4 dite, 2 à la main, 13 hors périmètre, 3 à vérifier.
+# Décompte (330 règles, remis le 04/12/2026 après FE-007, FE-013, ERP-001 et FAC-096) : 106 couverte, 30 dite, 55 à la main, 108 hors périmètre, 9 préparée, 22 à vérifier — FAC (174) : 71 couverte, 8 dite, 31 à la main, 50 hors périmètre, 5 préparée, 9 à vérifier ; FE (131) : 32 couverte, 18 dite, 22 à la main, 45 hors périmètre, 4 préparée, 10 à vérifier ; ERP (25) : 3 couverte, 4 dite, 2 à la main, 13 hors périmètre, 3 à vérifier.
 # Comparaison par lecture du code, pas par exécution : chaque « où » cite un fichier lu, ou une ligne de CLAUDE.md dont l'objet a été retrouvé par grep dans src/ ou supabase/schema/ ; « — » quand rien n'a été trouvé ; les normes AFNOR n'ont pas été ouvertes.
 # ── FAC — facturation ──
 FAC-001 | couverte | src/lib/factures.ts et `enregistrer_facture` (supabase/schema) : facture et avoir émis par le dossier, ou par le cabinet mandataire (src/lib/mentionsFigeesVue.ts, P4) |
@@ -99,11 +99,11 @@ FAC-092 | couverte | Les gardes de la validation valent pour tout auteur, cabine
 FAC-093 | couverte | Une seule forme de facture, avec toutes ses mentions |
 FAC-094 | hors périmètre | — | Transport routier.
 FAC-095 | à la main | Un ticket ou une note se dépose comme une pièce (dépôt, `receive-email`) | Rien ne distingue une facture au nom de l'entreprise d'un ticket ; côté vendeur, les recettes sans facture (e8) sont après le MVP.
-FAC-096 | à la main | — | Le seuil de 25 € et la note due à un consommateur ne sont dits nulle part.
+FAC-096 | dite | src/lib/noteAuParticulier.ts (`avisDeLaNoteAuParticulier`, 04/12/2026) : dans le formulaire d'une facture des deux espaces, une prestation de services à un particulier de 25 € TTC ou plus dit la note due (arrêté n° 83-50/A, art. 1 et 3) | Un avis, jamais un refus ; muet sur une opération mixte (la part des services ne se lit pas) et tant que la catégorie n'est pas dite ; rien ne dit la note d'une prestation dont aucune facture n'est saisie.
 FAC-097 | à la main | — | Idem FAC-096.
-FAC-098 | à la main | — | Idem FAC-096.
-FAC-099 | à vérifier | Une facture à un particulier porte la date, l'émetteur, le client, les lignes, le hors taxe et le TTC (src/lib/mentionsFacture.ts, type `non_assujetti`) | Le lieu d'exécution n'a pas de champ ; aucun document « note ».
-FAC-100 | à la main | Une facture à un particulier se garde comme toute facture | Aucune note en double, aucun classement par date propre aux notes.
+FAC-098 | dite | src/lib/noteAuParticulier.ts : l'avis dit la note délivrée après l'exécution et avant le paiement du prix | Rien ne compare la date de la facture à celle du paiement.
+FAC-099 | à vérifier | Une facture à un particulier porte la date, l'émetteur, le client, les lignes, le hors taxe et le TTC (src/lib/mentionsFacture.ts, type `non_assujetti`) ; l'avis de src/lib/noteAuParticulier.ts dit que le lieu d'exécution n'y a pas de champ | Le lieu d'exécution n'a pas de champ ; aucun document « note ».
+FAC-100 | dite | src/lib/noteAuParticulier.ts : l'avis dit le double gardé deux ans, classé par date ; une facture validée se garde figée dans l'application | Aucune note en double propre aux notes, hors de la facture.
 FAC-101 | hors périmètre | — | Affichage au lieu de paiement.
 FAC-102 | couverte | Une note d'honoraires se fait comme une facture, mêmes mentions et même série (src/lib/factures.ts) | Limite : le document s'intitule « FACTURE » (src/lib/pdfFactureFigee.ts).
 FAC-103 | hors périmètre | — | Sanction.
@@ -185,13 +185,13 @@ FE-003 | couverte | src/lib/statutTva.ts (`DEBUT_EMISSION_PME`) ; émission en C
 FE-004 | couverte | src/lib/periodesEreporting.ts (`DEBUT_EREPORTING_PME`, `dansLObligation`) |
 FE-005 | dite | src/lib/statutTva.ts (phrase du calendrier : « 1er septembre 2026 pour une ETI ou une grande entreprise ») | La taille d'un dossier n'est ni saisie ni calculée.
 FE-006 | couverte | La transmission part d'un clic, facture par facture (src/lib/transmissionsFactures.ts) |
-FE-007 | dite | src/lib/statutTva.ts (« Recevoir ses factures d'achat électroniques », due depuis le 01/09/2026, même exonéré ou en franchise) |
+FE-007 | dite | src/lib/statutTva.ts (« Recevoir ses factures d'achat électroniques », due depuis le 01/09/2026, même exonéré ou en franchise) ; src/lib/facturesRecuesHorsPlateforme.ts : une facture d'achat d'un fournisseur établi en France reçue hors de la plateforme, cherchée d'un clic, en attention de la Vue d'ensemble |
 FE-008 | couverte | Les deux dates légales sont celles du code (src/lib/statutTva.ts, src/lib/periodesEreporting.ts) |
 FE-009 | à la main | — | Rien ne garde la preuve des démarches de mise en conformité d'un dossier.
-FE-010 | à la main | Une facture reçue par e-mail ou en PDF entre comme pièce et se compte (`receive-email`, dépôt) | Rien ne dit qu'une facture d'un fournisseur français reçue hors plateforme depuis le 01/09/2026 est à régulariser.
+FE-010 | dite | src/lib/facturesRecuesHorsPlateforme.ts (`achats-recus-hors-de-la-plateforme`, 04/12/2026) : une facture d'achat d'un fournisseur établi en France reçue par e-mail ou déposée depuis le 01/09/2026, sur le seul signal lu de son identifiant, dite en attention, la PME qui peut encore émettre un PDF jusqu'au 01/09/2027 dite | La recherche part d'un clic ; rien ne suit la régularisation du canal.
 FE-011 | couverte | src/lib/factureCii.ts (`refusEmission` : seule une facture à un assujetti ou à un organisme public part par la plateforme) |
 FE-012 | couverte | src/lib/factureCii.ts (refus d'une facture toute exonérée par les articles 261 à 261 E) ; src/lib/periodesEreporting.ts (les opérations exonérées sortent de l'e-reporting) |
-FE-013 | dite | src/lib/statutTva.ts (réception due pour un dossier exonéré) ; src/lib/etatFactureElectronique.ts et src/lib/encartFactureElectronique.ts (« active » ou « à compléter », ce qui manque nommé) | Le choix de la plateforme reste au client ; l'application ne le fait pas.
+FE-013 | dite | src/lib/statutTva.ts (réception due pour un dossier exonéré) ; src/lib/etatFactureElectronique.ts et src/lib/encartFactureElectronique.ts (« active » ou « à compléter », ce qui manque nommé) ; src/lib/receptionDesDossiers.ts : la carte du tableau de bord « Facture électronique : où en sont vos dossiers », dossier par dossier (04/12/2026) | Le choix de la plateforme reste au client ; aucune plateforme réelle n'a encore été appelée.
 FE-014 | à vérifier | src/lib/factureInternationale.ts (régime `hors_champ`), drapeau baissé | Hors de ce régime préparé, rien ne marque une opération hors du champ de la TVA.
 FE-015 | couverte | src/lib/factureCii.ts (particulier et client étranger renvoyés à l'e-reporting) ; src/lib/ereporting.ts (`declarationDesVentes`) | Limite : la vente à un client établi hors de France attend e7c.
 FE-016 | couverte | src/lib/statutTva.ts et src/lib/periodesEreporting.ts : un franchisé reçoit, émet et déclare par bimestre |
@@ -311,7 +311,7 @@ FE-129 | dite | Registre des encaissements net des retraits et des contre-passat
 FE-130 | à la main | — | Notes d'auteur : aucun traitement.
 FE-131 | à la main | — | Voir FE-024 : la désignation part telle quelle.
 # ── ERP — logiciels, caisse, archivage ──
-ERP-001 | dite | src/lib/droitsAcces.ts : la saisie des espèces par le praticien « devrait passer par un logiciel de caisse certifié ou attesté […], ce que l'application n'est pas » ; la case « Caisse » refusée à un dossier redevable |
+ERP-001 | dite | src/lib/droitsAcces.ts : la saisie des espèces par le praticien « devrait passer par un logiciel de caisse certifié ou attesté […], ce que l'application n'est pas » ; la case « Caisse » refusée à un dossier redevable ; src/lib/caisseDUnRedevable.ts (`caisse-d-un-dossier-redevable`, 04/12/2026) : les jours de recettes en espèces saisis dans la caisse d'un dossier redevable, en attention de la Vue d'ensemble, la règle et sa source dites | L'application ne sait pas si les recettes viennent de particuliers : elle dit la règle, pas un manquement ; la fonction de caisse elle-même reste à trancher (ERP-014).
 ERP-002 | couverte | src/lib/caisse.ts : la caisse d'un BNC tenue comme un livre, par le cabinet |
 ERP-003 | couverte | src/lib/caisse.ts (`STATUTS_DE_LA_SAISIE_DU_CLIENT` : exonéré, franchise) ; gardes `garder_droit_caisse` et `garder_statut_tva_de_la_caisse` | Le remboursement forfaitaire agricole n'est pas modélisé.
 ERP-004 | hors périmètre | — | Entreprises non établies en France.
@@ -338,10 +338,10 @@ ERP-024 | à vérifier | Paquet d'archive d'un exercice validé (src/lib/paquetD
 ERP-025 | hors périmètre | — | Opérateurs de plateforme en ligne.
 #
 # À PRODUIRE D'ABORD — les règles « à la main » ou « dite » de fréquence « courant » qui pèseraient le plus devant un cabinet d'expertise comptable en janvier 2027 (réception obligatoire depuis le 1er septembre 2026, émission des PME au 1er septembre 2027), dans l'ordre de leur poids
-# 01. FE-013 (dite) — Montrer au cabinet, dossier par dossier, que la réception est en place (plateforme choisie, adresse de réception en vigueur), et l'éprouver sur une plateforme réelle : aucune n'a encore été appelée.
-# 02. FE-007 (dite) — Signaler une facture d'un fournisseur assujetti français encore reçue par e-mail ou en PDF depuis le 1er septembre 2026 : le signe que la réception par plateforme n'est pas en place, et un canal à régulariser (règle sœur FE-010, occasionnelle).
+# 01. FE-013 (dite ; la carte du tableau de bord faite le 04/12/2026, reste l'épreuve sur une plateforme réelle) — Montrer au cabinet, dossier par dossier, que la réception est en place (plateforme choisie, adresse de réception en vigueur), et l'éprouver sur une plateforme réelle : aucune n'a encore été appelée.
+# 02. FE-007 (dite ; l'attention de la Vue d'ensemble faite le 04/12/2026, FE-010 dite avec elle) — Signaler une facture d'un fournisseur assujetti français encore reçue par e-mail ou en PDF depuis le 1er septembre 2026 : le signe que la réception par plateforme n'est pas en place, et un canal à régulariser (règle sœur FE-010, occasionnelle).
 # 03. ERP-014 (dite) — Trancher la fonction de caisse : une attestation individuelle de l'éditeur (voie rétablie le 21/02/2026), ou la fermeture écrite de toute saisie d'espèces hors des dossiers dispensés.
-# 04. ERP-001 (dite) — Dire au cabinet, pour un dossier redevable qui encaisse des particuliers, que sa caisse relève d'un logiciel certifié ou attesté, et où l'application s'arrête.
+# 04. ERP-001 (dite ; l'attention `caisse-d-un-dossier-redevable` faite le 04/12/2026) — Dire au cabinet, pour un dossier redevable qui encaisse des particuliers, que sa caisse relève d'un logiciel certifié ou attesté, et où l'application s'arrête.
 # 05. FAC-061 (couverte le 04/12/2026, à l'écran) — Exiger la date de règlement à la validation d'une facture à une entreprise, pas seulement à sa transmission ; reste, si le cabinet le veut, la même règle en base (une migration).
 # 06. FE-057 (dite) — Envoyer le statut « Encaissée » à la plateforme (étape d6) au lieu de la déclaration hors application.
 # 07. FE-067 (dite) — Transmettre l'e-reporting des ventes à des particuliers, et y faire entrer les recettes sans facture (e8).
@@ -349,7 +349,7 @@ ERP-025 | hors périmètre | — | Opérateurs de plateforme en ligne.
 # 09. FE-107 (à la main) — Le cadre de facturation d'une facture déjà payée à son émission.
 # 10. FE-109 (à la main) — Distinguer, dans les frais d'un collaborateur, la facture au nom de l'entreprise (attendue par la plateforme) du ticket ou de la note à son nom.
 # 11. FAC-037 (à la main) — Une remise portée sur la ligne ou en pied de facture, nommée comme telle (et FAC-060).
-# 12. FAC-096 (à la main) — La note due à un particulier pour une prestation de 25 € TTC ou plus (et FAC-097, FAC-098, FAC-100).
+# 12. FAC-096 (dite le 04/12/2026, avec FAC-098 et FAC-100 ; restent FAC-097 et le lieu d'exécution, FAC-099) — La note due à un particulier pour une prestation de 25 € TTC ou plus (et FAC-097, FAC-098, FAC-100).
 # 13. FE-024 (à la main) — Retenir la dénomination précise d'une opération couverte par le secret professionnel dans la facture transmise (et FE-131).
 # 14. FAC-014 (dite le 04/12/2026, et FAC-007) — Dire qu'une prestation réalisée attend encore sa facture : un brouillon réalisé le dit dans la liste, une facture datée après l'opération le dit sous ses dates ; reste une prestation dont aucune facture n'est commencée.
 # 15. FE-045 (à la main) — Garder la trace de l'accord formel donné à la plateforme pour l'annuaire (son numéro, sa date d'effet).

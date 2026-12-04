@@ -84,6 +84,7 @@ import { detailDesExercicesAClore, exercicesAClore, LIBELLE_EXERCICES_A_CLORE } 
 import { anneesQuiNeSeReclamentPlus, exercicesAReclamer, moisManquantsDe, pointsUtiles, type ExerciceAReclamer } from './resteAEnvoyer'
 import type { LectureDesVentesDuReleve } from './mouvementsDesVentes'
 import { detailDesEncaissementsSansMouvement, ventesDeLaChecklist } from './ventesDeLaChecklist'
+import { detailDeLaCaisseDUnRedevable, joursDeRecettesDUnRedevable, LIBELLE_CAISSE_D_UN_REDEVABLE } from './caisseDUnRedevable'
 import {
   AUCUNE_PIECE_CITEE, exemplairesDesSources, horsDesExemplairesDesSources, marquerLesPiecesCitees, resteRegleParSaReprise,
   type FacturesSources,
@@ -1445,6 +1446,20 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'bien-inscrit-sous-le-seuil', label: LIBELLE_BIEN_INSCRIT_SOUS_LE_SEUIL, action: 'Voir le registre',
         nb: biens.length, cible: 'immobilisations' as const, severite: 'attention' as const,
         detail: detailDesBiensInscritsSousLeSeuil(biens),
+      }]
+    })(),
+    // ── LA CAISSE D'UN DOSSIER REDEVABLE (comparaison n° 2, ERP-001 ; lib/caisseDUnRedevable.ts) : les jours de recettes en espèces
+    // saisis dans la caisse d'un dossier redevable de la TVA, après la frontière — le logiciel de caisse certifié ou attesté dit
+    // (CGI, art. 286, I, 3° bis ; BOI-TVA-DECLA-30-10-30). Une attention, jamais un préalable ; muette sur une caisse absente ou
+    // lue en partie (`caisseLue` nulle), et hors du statut `redevable`. La Caisse ne suit pas l'exercice de l'en-tête : pas d'`exercice`.
+    ...(() => {
+      const jours = joursDeRecettesDUnRedevable({
+        statutTva, operations: caisseLue === null ? [] : caisseLue.operations, frontiere,
+      })
+      return [{
+        id: 'caisse-d-un-dossier-redevable', label: LIBELLE_CAISSE_D_UN_REDEVABLE, action: 'Voir la caisse',
+        nb: jours.length, cible: 'caisse' as const, severite: 'attention' as const,
+        detail: detailDeLaCaisseDUnRedevable(jours),
       }]
     })(),
   ]

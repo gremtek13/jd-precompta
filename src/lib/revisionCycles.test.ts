@@ -292,6 +292,8 @@ describe('le rangement des contrôles existants', () => {
       'caisse-a-reprendre', 'caisse-negative', 'versements-especes-en-recette', 'caisse-mouvements-avant-ouverture',
       // La relecture du 01/11/2026 : le paiement par la caisse que sa pièce contredit depuis.
       'caisse-paiements-a-retirer',
+      // ERP-001 (04/12/2026) : la caisse d'un dossier redevable de la TVA, le logiciel de caisse certifié ou attesté.
+      'caisse-d-un-dossier-redevable',
       // MVPD7-Q2 : le 512 confronté au relevé du 31 décembre, et la banque d'un dossier ouvert sans balance reprise.
       'banque-au-releve', 'ouverture-sans-reprise', 'ouverture-a-eclater',
       // MCBR-Q2 (A) : l'ouverture de l'exercice suivant, que la validation figerait sans remède.

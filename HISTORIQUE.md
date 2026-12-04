@@ -59252,3 +59252,19 @@ VF9C-Q1 et FEC22c2 ne lisent plus, l'ancre du passage déplacée —, puis, reti
 les parts lues et absentes, en trésorerie et en engagement, trois brouillons chacun, la lecture exécutée sur un faux client,
 `lister_pieces` sans colonne de la part tant que la constante est baissée, six dérives plantées) ; `copieAuPlan.ts` complète les
 parts absentes des gardes d'hier. Ouvertes : PARTNDIA-Q1 à Q3.
+
+### 04/12/2026 — ERP-001 ET FAC-096 : LA CAISSE D'UN DOSSIER REDEVABLE, ET LA NOTE DUE À UN PARTICULIER (SANS MIGRATION)
+
+(Agent dev ; aucun outil de la base.) La liste « À produire d'abord » de la comparaison n° 2 : les rangs 01 (FE-013, la carte du
+tableau de bord) et 02 (FE-007, l'attention de la Vue d'ensemble) étaient faits sans que la comparaison le dise — remise à jour, FE-010
+dite avec FE-007 ; 03 (ERP-014) demande une décision du cabinet ; 05 à 08, 11, 13 et 15 une migration ou une Edge Function redéployée.
+**Rang 04, ERP-001** : BOI-TVA-DECLA-30-10-30 (relu, version du 25/03/2026, § 1, § 10, § 25, § 30) ; le cabinet, qui tient la caisse
+de tout dossier, n'en lisait rien pour un redevable. Une attention `caisse-d-un-dossier-redevable` (`lib/caisseDUnRedevable.ts`) : les
+jours de recettes en espèces vivantes d'un dossier `redevable`, après la frontière, vers la Caisse (sans `exercice` : l'onglet ne suit
+pas l'en-tête, `exerciceDesPoints.test.ts`), muette hors du statut et sur une caisse lue en partie ; elle dit la règle, pas un manquement
+(l'application ne sait pas qui a payé). Cycle trésorerie ; l'empreinte `checklist` relevée (1052b271… sans ce point). **Rang 12,
+FAC-096** : l'arrêté n° 83-50/A n'a pas pu être relu (Légifrance, la DGCCRF et service-public n'ont rien rendu au fetch) ; ses
+mots sont ceux du référentiel (FAC-096 à FAC-100). `lib/noteAuParticulier.ts` : dans le formulaire des deux espaces, des services à un
+particulier de 25 € TTC ou plus (au centime, sur les lignes telles qu'elles partent) disent la note, sa remise, son double et le lieu
+d'exécution sans champ ; muet sur un mixte, un avoir, un acompte. Comparaison : dite 26 → 30, à la main 59 → 55. Restent FAC-097,
+FAC-099 (le lieu d'exécution) et NOTE-Q1.
