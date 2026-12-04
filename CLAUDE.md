@@ -1693,7 +1693,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   figée en base** ; la numérotation par `enregistrer_facture` seule → « UNE FACTURE VALIDÉE SE FIGE EN BASE ». Une facture au TTC
   négatif se retient avant le clic (`refusDuTotalNegatif`, FACT2-Q3 (A)) ; en base, avec la date d'avant la plus récente validée du
   dossier, toutes séries, au client « Ventes » seul (FACT2-Q4 (A)) : `signe_et_chronologie_a_la_validation`, en production depuis le 03/12/2026 (279), son écran sous
-  `SIGNE_ET_CHRONOLOGIE_PREVUE` levé (`lib/signeEtChronologieALaValidation.ts`) → « FACT3 : LE TOTAL ET LA CHRONOLOGIE ». Depuis
+  `SIGNE_ET_CHRONOLOGIE_PREVUE` levé (`lib/signeEtChronologieALaValidation.ts`) → « FACT3 : LE TOTAL ET LA CHRONOLOGIE ». Une facture à une entreprise ou à un organisme public ne se valide pas sans date d'échéance, règle d'ÉCRAN pour tout auteur (C. com., art. L441-9 ;
+  `refusSansEcheance`), et une échéance à plus de soixante jours d'un assujetti se dit, jamais refusée (art. L441-10, I ; `lib/echeanceDeLaFacture.ts`, FAC-061) → « FAC-061 ». Depuis
   le 02/11/2026, la garde refuse une date à venir ou d'avant la plus récente de sa série (dites avant le clic depuis le
   06/11/2026, au jour de Paris, celui de la date proposée et de l'aperçu de transmission), des mentions sans la
   mention de TVA au caractère près, et, au seul accès « Ventes », un statut de TVA à préciser ou un exonéré sans

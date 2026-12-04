@@ -817,6 +817,8 @@ describe.each(['cabinet', 'client'] as const)('Un client dans la facture — « 
 
   it('UN verrou : trois clics du même rendu, une seule écriture ; tout grisé pendant ; relâché après la relecture', async () => {
     await clientALaMain()
+    // L'échéance d'une facture à une entreprise, que l'écran exige à la validation (lib/echeanceDeLaFacture.ts, FAC-061).
+    saisirChamp('#date-echeance', '2027-01-15')
     const fenetre = await ouvrirLaSaisie()
     const enregistrer = within(fenetre).getByRole('button', { name: 'Enregistrer' })
     faux.retenirRpc = true

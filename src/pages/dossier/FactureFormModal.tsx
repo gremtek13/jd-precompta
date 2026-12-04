@@ -22,6 +22,7 @@ import { CONTACTS_EXPORTES, saisieQuiPart, type SaisieContact } from '../../lib/
 import { lireLesContacts, type LectureDesContacts } from '../../lib/contactsLecture'
 import { enregistrerContact } from '../../lib/contactsEcriture'
 import { refusDeLaSaisieContact } from '../../lib/contactsVue'
+import { avisDuDelaiDePaiement, refusSansEcheance } from '../../lib/echeanceDeLaFacture'
 import {
   ceQueLeChoixDeContactRemplace, choixDeContact, clientEnSaisie, confirmationDuChoixDeContact, contactDeLaProvenance, contactsEnCours,
   echeanceARecalculer, infoDesSoinsDansLaFacture, mentionsAvecLeClient, peutEnregistrerCommeContact, phraseDeLEcheanceARecalculer,
@@ -412,8 +413,13 @@ export default function FactureFormModal(props: Props) {
   // CE QUI RETIENT LA VALIDATION POUR LES MENTIONS (relecture du 31/10/2026) : la mention de TVA attendue qui manque, la
   // franchise citée hors de son statut (lib/statutTva.ts), une facture à une entreprise qui ne dirait aucun taux de pénalités
   // (lib/mentionsFigeesVue.ts). Dit avant le clic ; le brouillon reste enregistrable.
+  // La date de règlement d'une facture à une entreprise (C. com., art. L441-9 ; lib/echeanceDeLaFacture.ts, FAC-061) : jugée
+  // sur la date TELLE QU'ELLE PART ; au-delà de soixante jours, un avis seul (art. L441-10, I ; FAC-127).
+  const echeanceAJuger = { type: 'facture' as const, typeClient: mentions.typeClient, dateEmission, dateEcheance }
   const refusConformite = refusDeLaMentionTva(mentionAbsente, franchiseHorsStatut)
     ?? refusSansPenalites(lectureDesParametres, dossierId, mentions.typeClient, mentionsLegales)
+    ?? refusSansEcheance(echeanceAJuger)
+  const avisDuDelai = avisDuDelaiDePaiement(echeanceAJuger)
   // CE QUE LA GARDE DES FACTURES REFUSE AU SEUL ACCÈS « VENTES » (FACTURE-Q1 et FACTURE-Q2, réponses du cabinet du 02/11/2026 ;
   // lib/validationDeLaFacture.ts) : une facture d'un dossier au statut de TVA à préciser, ou exonéré sans article. Dans
   // l'espace du client, la validation se retient avant le clic, sous les mots de la base ; au cabinet, qui la valide encore,
@@ -1296,6 +1302,9 @@ export default function FactureFormModal(props: Props) {
                 <input id="date-echeance" type="date" value={dateEcheance} onChange={(e) => setDateEcheance(e.target.value)} />
               </div>
             </div>
+            {avisDuDelai && (
+              <p className="alerte-tva" role="status" style={{ marginTop: 0, marginBottom: 12 }}>{pourLEspace(espace, avisDuDelai)}</p>
+            )}
             {echeanceDuContact && (
               <p className="alerte-tva" role="status" style={{ marginTop: 0, marginBottom: 12 }}>
                 {phraseDeLEcheanceARecalculer(echeanceDuContact)}{' '}

@@ -1,7 +1,7 @@
 # COMPARAISON N° 2 DE L'APPLICATION AU RÉFÉRENTIEL — PARTIE 5, domaines FAC (facturation), FE (facture électronique et e-reporting) et ERP (logiciels, caisse, archivage) ; OEC, LAB et PAIE ne sont pas comparés ici
 # Établie le 04/12/2026 sur docs/referentiel/regles-comptables-france-5-facturation-ordre.txt, au commit 2562cad6 du dépôt.
 # Format : IDENTIFIANT | état | où dans l'application | ce qui manque — états : couverte, dite, à la main, hors périmètre, préparée, à vérifier ; sous « couverte », un dernier champ non vide dit une LIMITE connue, pas un manque de la règle ; une sanction ou une obligation d'une plateforme agréée est « hors périmètre ».
-# Décompte (330 règles) : 105 couverte, 24 dite, 61 à la main, 108 hors périmètre, 9 préparée, 23 à vérifier — FAC (174) : 70 couverte, 3 dite, 36 à la main, 50 hors périmètre, 5 préparée, 10 à vérifier ; FE (131) : 32 couverte, 17 dite, 23 à la main, 45 hors périmètre, 4 préparée, 10 à vérifier ; ERP (25) : 3 couverte, 4 dite, 2 à la main, 13 hors périmètre, 3 à vérifier.
+# Décompte (330 règles) : 106 couverte, 24 dite, 61 à la main, 108 hors périmètre, 9 préparée, 22 à vérifier — FAC (174) : 71 couverte, 3 dite, 36 à la main, 50 hors périmètre, 5 préparée, 9 à vérifier ; FE (131) : 32 couverte, 17 dite, 23 à la main, 45 hors périmètre, 4 préparée, 10 à vérifier ; ERP (25) : 3 couverte, 4 dite, 2 à la main, 13 hors périmètre, 3 à vérifier.
 # Comparaison par lecture du code, pas par exécution : chaque « où » cite un fichier lu, ou une ligne de CLAUDE.md dont l'objet a été retrouvé par grep dans src/ ou supabase/schema/ ; « — » quand rien n'a été trouvé ; les normes AFNOR n'ont pas été ouvertes.
 # ── FAC — facturation ──
 FAC-001 | couverte | src/lib/factures.ts et `enregistrer_facture` (supabase/schema) : facture et avoir émis par le dossier, ou par le cabinet mandataire (src/lib/mentionsFigeesVue.ts, P4) |
@@ -64,7 +64,7 @@ FAC-057 | couverte | Les quatre mentions se saisissent et s'impriment dès aujou
 FAC-058 | couverte | src/lib/validationDeLaFacture.ts (`ADRESSE_DU_CLIENT_EXIGEE`) ; émetteur figé (src/lib/mentionsFigees.ts) | Limite : pas d'adresse de facturation distincte de l'adresse du client.
 FAC-059 | couverte | Lignes de facture et date de prestation (src/lib/mentionsFacture.ts, src/lib/factureCii.ts) |
 FAC-060 | à la main | src/lib/factureCii.ts : ligne à prix négatif | Voir FAC-037 : aucune réduction de prix nommée comme telle.
-FAC-061 | dite | src/lib/factureCii.ts (« La date d'échéance est à indiquer », dit avant la validation par `apercuDeTransmission`) ; proposée depuis le délai des paramètres | Une facture se valide sans échéance tant qu'elle ne part pas par une plateforme.
+FAC-061 | couverte | src/lib/echeanceDeLaFacture.ts (`refusSansEcheance`, 04/12/2026) : une facture à une entreprise ou à un organisme public ne se valide pas sans date d'échéance, dit avant le clic dans le formulaire des deux espaces ; proposée depuis le délai des paramètres ; src/lib/factureCii.ts l'exige aussi à la transmission | Limite : une règle d'écran, la base valide encore une facture sans échéance ; un particulier, un client « à préciser » ou établi hors de France n'en sont pas tenus.
 FAC-062 | couverte | src/lib/parametresFacturation.ts (`escompte`, proposé « Pas d'escompte pour paiement anticipé. »), figé et imprimé (src/lib/mentionsFigees.ts) | Limite : non exigé à la validation.
 FAC-063 | couverte | src/lib/mentionsFigeesVue.ts (`REFUS_SANS_PENALITES` : une facture à une entreprise dit son taux) ; src/lib/parametresFacturation.ts (`penalites`) |
 FAC-064 | couverte | src/lib/mentionsFacture.ts (`PHRASE_DE_RETARD`) et src/lib/factureCii.ts (`INDEMNITE_DE_RECOUVREMENT`, 40 €) |
@@ -130,7 +130,7 @@ FAC-123 | couverte | Base et stockage du projet en eu-west-1, Union européenne 
 FAC-124 | à la main | Pack, paquet d'archive et FEC se remettent par le cabinet | Aucun accès en ligne pour l'administration.
 FAC-125 | à la main | — | Le stockage est hors de France (Irlande) : la déclaration du lieu au service des impôts n'est dite nulle part (« lieu de stockage » et « L102 C » : aucune occurrence dans src/, RGPD.md ni PLAN_DE_REPRISE.md).
 FAC-126 | couverte | src/lib/parametresFacturation.ts (`PROPOSITIONS_PAR_DEFAUT`, trente jours) |
-FAC-127 | à vérifier | Délai des paramètres et d'un contact borné à soixante jours (src/lib/parametresFacturation.ts `DELAI_MAX_JOURS`, src/lib/contacts.ts) | Non trouvé : un contrôle de la date d'échéance saisie sur la facture elle-même.
+FAC-127 | dite | Délai des paramètres et d'un contact borné à soixante jours (src/lib/parametresFacturation.ts `DELAI_MAX_JOURS`, src/lib/contacts.ts) ; l'échéance saisie sur une facture à un assujetti plus de soixante jours après l'émission se dit sous les dates (src/lib/echeanceDeLaFacture.ts, `avisDuDelaiDePaiement`, 04/12/2026) | Jamais refusée : la dérogation des quarante-cinq jours fin de mois dépend d'un contrat que l'application ne lit pas ; le délai d'un organisme public n'est pas jugé.
 FAC-128 | à la main | — | Le délai de quarante-cinq jours fin de mois n'est pas connu.
 FAC-129 | à la main | — | Pas de facture périodique.
 FAC-130 | à la main | — | Procédure d'acceptation : aucun traitement.
@@ -342,7 +342,7 @@ ERP-025 | hors périmètre | — | Opérateurs de plateforme en ligne.
 # 02. FE-007 (dite) — Signaler une facture d'un fournisseur assujetti français encore reçue par e-mail ou en PDF depuis le 1er septembre 2026 : le signe que la réception par plateforme n'est pas en place, et un canal à régulariser (règle sœur FE-010, occasionnelle).
 # 03. ERP-014 (dite) — Trancher la fonction de caisse : une attestation individuelle de l'éditeur (voie rétablie le 21/02/2026), ou la fermeture écrite de toute saisie d'espèces hors des dossiers dispensés.
 # 04. ERP-001 (dite) — Dire au cabinet, pour un dossier redevable qui encaisse des particuliers, que sa caisse relève d'un logiciel certifié ou attesté, et où l'application s'arrête.
-# 05. FAC-061 (dite) — Exiger la date de règlement à la validation d'une facture à une entreprise, pas seulement à sa transmission.
+# 05. FAC-061 (couverte le 04/12/2026, à l'écran) — Exiger la date de règlement à la validation d'une facture à une entreprise, pas seulement à sa transmission ; reste, si le cabinet le veut, la même règle en base (une migration).
 # 06. FE-057 (dite) — Envoyer le statut « Encaissée » à la plateforme (étape d6) au lieu de la déclaration hors application.
 # 07. FE-067 (dite) — Transmettre l'e-reporting des ventes à des particuliers, et y faire entrer les recettes sans facture (e8).
 # 08. FE-084 (dite) — Transmettre les données de paiement des opérations sans facture électronique (le fichier attend son drapeau).

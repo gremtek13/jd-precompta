@@ -72,6 +72,8 @@ function monter(espace: Espace, type: Type, adresse: string, ligne?: { taux: str
   // L'article choisi, la ligne à 0 % porte sa mention (le formulaire l'exige : lib/statutTva.ts).
   const mention = ligne?.article ? 'Exonération de TVA, art. 261, 4, 4° a du CGI. ' : ''
   fireEvent.change(document.querySelector('#mentions')!, { target: { value: `${mention}Pénalités de retard : 10 % par an.` } })
+  // L'échéance d'une facture à une entreprise, que l'écran exige à la validation (lib/echeanceDeLaFacture.ts, FAC-061).
+  fireEvent.change(document.querySelector('#date-echeance')!, { target: { value: '2027-01-15' } })
   if (ligne) fireEvent.change(document.querySelector('td[data-libelle="TVA %"] input')!, { target: { value: ligne.taux } })
 }
 
