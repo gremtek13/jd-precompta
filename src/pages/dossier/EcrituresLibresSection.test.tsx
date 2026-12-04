@@ -123,7 +123,7 @@ describe('EcrituresLibresSection (EL5)', () => {
   })
 
   it('lue en partie : le motif, et AUCUN geste — ni saisie, ni retrait, ni état', () => {
-    monter({ dossierId: 'd1', etat: 'illisibles', motif: 'lecture interrompue après 500 ligne(s)' })
+    monter({ dossierId: 'd1', etat: 'illisibles', motif: 'lecture interrompue après 500 lignes' })
     expect(screen.getByText(/lecture interrompue après 500/)).toBeDefined()
     expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
@@ -319,10 +319,10 @@ describe('EcrituresLibresSection (EL5)', () => {
     })
 
     it('lues en partie : aucun choix, le motif dit, et rien n’empêche de passer l’écriture sans pièce', async () => {
-      monter(LUES, { pieces: PIECES, piecesIncompletes: '3 ligne(s) lue(s) sur 9 annoncée(s)' })
+      monter(LUES, { pieces: PIECES, piecesIncompletes: '3 lignes lues sur 9 annoncées' })
       remplirUneEcritureEquilibree()
       // Le motif se dit au choix de la pièce, et sous les boutons de l'état, retenus (ELRA-Q1 (A)).
-      expect(screen.getAllByText(/3 ligne\(s\) lue\(s\) sur 9/)).toHaveLength(2)
+      expect(screen.getAllByText(/3 lignes lues sur 9/)).toHaveLength(2)
       expect(screen.queryByRole('button', { name: 'Choisir une pièce du dossier' })).toBeNull()
       expect((screen.getByText('Passer l’écriture') as HTMLButtonElement).disabled).toBe(false)
       await passer()

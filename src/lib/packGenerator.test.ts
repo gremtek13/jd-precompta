@@ -394,7 +394,7 @@ describe('pièces validées sans date', () => {
       piece({ id: 'b', storage_path: 'd1/b.pdf', nom_fichier: 'b.pdf' }),
     ]
     await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31'))
-      .rejects.toThrow(/Pack non généré.*2 ligne\(s\) lue\(s\) sur 5/s)
+      .rejects.toThrow(/Pack non généré.*2 lignes lues sur 5/s)
   })
 
   it('lève si cette lecture échoue, plutôt que d’annoncer « aucune »', async () => {

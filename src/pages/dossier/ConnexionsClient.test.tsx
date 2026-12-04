@@ -534,7 +534,7 @@ describe('« Ton adresse de réception »', () => {
   it('une lecture ratée se dit avec son motif et ne s’offre qu’à « Réessayer », qui relit', async () => {
     faux.refusAdresses = 'permission denied'
     monterSection()
-    await screen.findByText(/^Ton adresse de réception : elle n’a pas pu être lue en entier \(lecture interrompue après 0 ligne\(s\) : permission denied\)/)
+    await screen.findByText(/^Ton adresse de réception : elle n’a pas pu être lue en entier \(lecture interrompue après 0 ligne : permission denied\)/)
     expect(screen.queryByRole('button', { name: /Déclarer ton adresse|Gérer ton adresse/ })).toBeNull()
     const avant = faux.lecturesAdresses
     faux.refusAdresses = null

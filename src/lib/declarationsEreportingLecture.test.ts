@@ -87,8 +87,8 @@ describe('lireDeclarationsEreporting', () => {
     const partielle = await lireDeclarationsEreporting(D)
     expect(partielle.declarations.complete).toBe(true)
     expect(partielle.sources.complete).toBe(false)
-    expect(partielle.sources.motif).toBe('1 ligne(s) lue(s) sur 3 annoncée(s)')
-    expect(partielle.motif).toBe('1 ligne(s) lue(s) sur 3 annoncée(s)')
+    expect(partielle.sources.motif).toBe('1 ligne lue sur 3 annoncées')
+    expect(partielle.motif).toBe('1 ligne lue sur 3 annoncées')
     faux.muetApres = {}
     faux.refus = { declarations_ereporting: 'accès refusé' }
     const refusee = await lireDeclarationsEreporting(D)

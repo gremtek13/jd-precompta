@@ -1381,7 +1381,7 @@ describe('PiecesTab — la pièce jumelle d’une facture émise', () => {
       jeu()
       faux.muetApres = { factures_emises: 1 }
       monter('toutes')
-      expect(await screen.findByText(/^Les factures émises du dossier et leurs transmissions n'ont pas pu être lues en entier \(1 ligne\(s\) lue\(s\) sur 2 annoncée\(s\)\)\. Les ventes revenues de la plateforme ne sont donc pas reconnues/))
+      expect(await screen.findByText(/^Les factures émises du dossier et leurs transmissions n'ont pas pu être lues en entier \(1 ligne lue sur 2 annoncées\)\. Les ventes revenues de la plateforme ne sont donc pas reconnues/))
         .toBeTruthy()
       expect(screen.queryByText(/Comptée|Facture émise|À vérifier/)).toBeNull()
     })
@@ -1711,7 +1711,7 @@ describe('PiecesTab — une pièce citée par le dossier permanent', () => {
     faux.parTable.dossier_permanent = [entree({}), entree({ id: 'e-3', piece_id: null, texte: 'Autre' })]
     faux.muetApres = { dossier_permanent: 1 }
     monter('toutes')
-    expect(await screen.findByText(/^Les entrées du dossier permanent n'ont pas pu être lues en entier \(1 ligne\(s\) lue\(s\) sur 2 annoncée\(s\)\)\. Une pièce citée par le dossier permanent peut donc paraître supprimable/)).toBeTruthy()
+    expect(await screen.findByText(/^Les entrées du dossier permanent n'ont pas pu être lues en entier \(1 ligne lue sur 2 annoncées\)\. Une pièce citée par le dossier permanent peut donc paraître supprimable/)).toBeTruthy()
     expect(screen.queryByText(/Les décisions de la révision des soldes et leurs preuves/)).toBeNull()
   })
 })

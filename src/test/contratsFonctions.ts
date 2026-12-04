@@ -2292,12 +2292,12 @@ function clientJamaisAuModele(_consigne: string, _r: ResultatsDesOutils, m: Mond
 
 /** La fonction des ventes facturées en panne : sa clé, et l'avertissement de la balance, le disent ; le reste répond. */
 function fonctionEnPanne(_consigne: string, r: ResultatsDesOutils): string[] {
-  const indisponible = 'indisponible : lecture interrompue après 0 ligne(s) : panne fictive de la fonction'
+  const indisponible = 'indisponible : lecture interrompue après 0 ligne : panne fictive de la fonction'
   return [
     ...verifie(r.points.ventes_facturees_a_ecrire_a_reecrire_ou_a_retirer === indisponible, `la clé : ${JSON.stringify(r.points.ventes_facturees_a_ecrire_a_reecrire_ou_a_retirer)}`),
     ...verifie(r.points.mouvements_reserves_a_des_encaissements_de_factures_a_classer === 1 && r.points.encaissements_de_factures_par_un_moyen_du_releve_sans_mouvement === 2, 'les deux points de la Checklist se sont tus avec la fonction'),
     ...verifie(!('erreur' in r.points) && typeof r.points.ecritures_desequilibrees === 'number', 'points_a_traiter a refusé pour une panne qui ne nourrit qu’une clé'),
-    ...verifie(texteDe(r.comptes.avertissement).startsWith('Les écritures des ventes facturées de ce dossier n\'ont pas pu être vérifiées (lecture interrompue après 0 ligne(s) : panne fictive de la fonction) : ces totaux les comptent peut-être mal'), `lister_comptes : ${texteDe(r.comptes.avertissement).slice(0, 200)}`),
+    ...verifie(texteDe(r.comptes.avertissement).startsWith('Les écritures des ventes facturées de ce dossier n\'ont pas pu être vérifiées (lecture interrompue après 0 ligne : panne fictive de la fonction) : ces totaux les comptent peut-être mal'), `lister_comptes : ${texteDe(r.comptes.avertissement).slice(0, 200)}`),
     ...verifie(Array.isArray(r.comptes.comptes), 'lister_comptes ne rend plus ses comptes'),
   ]
 }
@@ -2306,7 +2306,7 @@ function fonctionEnPanne(_consigne: string, r: ResultatsDesOutils): string[] {
 function registreEnPanne(_consigne: string, r: ResultatsDesOutils, m: Monde): string[] {
   return [
     ...verifie(JSON.stringify(Object.keys(r.points)) === '["erreur"]', `points_a_traiter rend : ${JSON.stringify(Object.keys(r.points))}`),
-    ...verifie(texteDe(r.points.erreur).startsWith('Lecture partielle : lecture interrompue après 0 ligne(s) : panne fictive du registre — ne tire aucune conclusion'), `points_a_traiter : ${texteDe(r.points.erreur).slice(0, 160)}`),
+    ...verifie(texteDe(r.points.erreur).startsWith('Lecture partielle : lecture interrompue après 0 ligne : panne fictive du registre — ne tire aucune conclusion'), `points_a_traiter : ${texteDe(r.points.erreur).slice(0, 160)}`),
     // Refusé avant de demander quoi que ce soit à la base de ses ventes.
     ...verifie(!m.journal.some((e) => e.genre === 'rpc' && e.nom === 'ventes_facturees_de_l_exercice'), 'la fonction des ventes facturées a été appelée sur une lecture partielle'),
   ]
@@ -3218,12 +3218,12 @@ const SCENARIOS_DES_VENTES: Scenario[] = [
     `un dossier basculé, ${table} lue en partie par lister_ecritures : l’outil refuse, aucun libellé ne part`,
     (m) => { mondeBascule(m, BASCULE_A); m.pannes.push({ table, operation: 'select', erreur: { message: 'panne fictive' } }) },
     [{ id: 'ecritures', name: 'lister_ecritures', input: {} }],
-    (_c, r) => verifie(JSON.stringify(Object.keys(r.ecritures)) === '["erreur"]' && texteDe(r.ecritures.erreur).startsWith('Lecture partielle : lecture interrompue après 0 ligne(s) : panne fictive — les écritures des ventes facturées ne se disent pas sans leurs numéros'),
+    (_c, r) => verifie(JSON.stringify(Object.keys(r.ecritures)) === '["erreur"]' && texteDe(r.ecritures.erreur).startsWith('Lecture partielle : lecture interrompue après 0 ligne : panne fictive — les écritures des ventes facturées ne se disent pas sans leurs numéros'),
       `lister_ecritures : ${JSON.stringify(r.ecritures).slice(0, 200)}`))),
   scenarioDuDossierBascule('un dossier basculé, ses factures lues en partie par lister_pieces : l’outil refuse',
     (m) => { mondeBascule(m, BASCULE_A); m.pannes.push({ table: 'factures_emises', operation: 'select', erreur: { message: 'panne fictive' } }) },
     [{ id: 'pieces', name: 'lister_pieces', input: {} }],
-    (_c, r) => verifie(JSON.stringify(Object.keys(r.pieces)) === '["erreur"]' && texteDe(r.pieces.erreur).startsWith('Factures illisibles : lecture interrompue après 0 ligne(s) : panne fictive — ne conclus rien sur les pièces de vente'),
+    (_c, r) => verifie(JSON.stringify(Object.keys(r.pieces)) === '["erreur"]' && texteDe(r.pieces.erreur).startsWith('Factures illisibles : lecture interrompue après 0 ligne : panne fictive — ne conclus rien sur les pièces de vente'),
       `lister_pieces : ${JSON.stringify(r.pieces).slice(0, 200)}`)),
   scenarioDuDossierBascule('un dossier basculé, la fonction des ventes facturées en panne : sa clé dit « indisponible », sous son nom, les autres répondent, et la balance le dit',
     (m) => { mondeBascule(m, BASCULE_A); m.pannes.push({ rpc: 'ventes_facturees_de_l_exercice', erreur: { message: 'panne fictive de la fonction' } }) },
@@ -3480,7 +3480,7 @@ export const SCENARIOS_DES_ECRITURES_LIBRES: Scenario[] = [
     'tresorerie', (recu, monde) => [
       ...rienDeSaisi(recu, monde),
       ...(JSON.stringify(Object.keys(recu.resultats.libres)) === '["erreur"]'
-        && texteDe(recu.resultats.libres.erreur).startsWith('Les écritures libres de ce dossier n\'ont pas pu être lues en entier (lecture interrompue après 0 ligne(s) : panne fictive)')
+        && texteDe(recu.resultats.libres.erreur).startsWith('Les écritures libres de ce dossier n\'ont pas pu être lues en entier (lecture interrompue après 0 ligne : panne fictive)')
         ? [] : [`lister_ecritures_libres : ${JSON.stringify(recu.resultats.libres).slice(0, 200)}`]),
     ],
     (m) => { m.pannes.push({ table: 'ecritures_libres', operation: 'select', erreur: { message: 'panne fictive' } }) }),
@@ -3571,7 +3571,7 @@ function scenariosDuPlafond(tenue: boolean): Scenario[] {
         statut: 503, refusEnFrancais: true, aucuneDepense: true,
         verifier: (r, m) => [
           ...sansModele(r, m),
-          ...(r.texte.includes('pas pu être vérifié (lecture interrompue après 500 ligne(s)') ? [] : [`le refus n’est pas celui du journal tronqué : ${r.texte.slice(0, 160)}`]),
+          ...(r.texte.includes('pas pu être vérifié (lecture interrompue après 500 lignes') ? [] : [`le refus n’est pas celui du journal tronqué : ${r.texte.slice(0, 160)}`]),
         ],
       },
     } : {

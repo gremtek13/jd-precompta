@@ -84,13 +84,13 @@ describe('lireLesAccesDuCompte', () => {
 
   it('lus en partie : illisibles, jamais un ensemble plus court', async () => {
     faux.muetApres = 1
-    expect(await lireLesAccesDuCompte('u-equipe')).toEqual({ illisibles: '1 ligne(s) lue(s) sur 2 annoncée(s)' })
+    expect(await lireLesAccesDuCompte('u-equipe')).toEqual({ illisibles: '1 ligne lue sur 2 annoncées' })
   })
 
   it('un refus : illisibles, avec le message de la base', async () => {
     faux.erreurAcces = { message: 'permission denied for table memberships' }
     expect(await lireLesAccesDuCompte('u-equipe'))
-      .toEqual({ illisibles: 'lecture interrompue après 0 ligne(s) : permission denied for table memberships' })
+      .toEqual({ illisibles: 'lecture interrompue après 0 ligne : permission denied for table memberships' })
   })
 
   it('une requête qui lève tombe du même côté, sans rejeter', async () => {

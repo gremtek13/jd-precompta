@@ -87,7 +87,7 @@ describe('le bouton du paquet d’archive', () => {
   })
 
   it('un refus de la lecture se dit, et rien ne se télécharge', async () => {
-    faux.refus = 'les pièces du dossier sont lues en partie (3 ligne(s) lue(s) sur 4 annoncée(s)).'
+    faux.refus = 'les pièces du dossier sont lues en partie (3 lignes lues sur 4 annoncées).'
     fireEvent.click(monter())
     await act(async () => { faux.liberer!() })
     expect((await screen.findByRole('alert')).textContent).toContain('Aucun paquet d’archive : les pièces du dossier sont lues en partie')

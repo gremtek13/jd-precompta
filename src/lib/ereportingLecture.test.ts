@@ -133,7 +133,7 @@ describe('lireLEreporting', () => {
     faux.muetApres[table] = 1
     const l = await lireLEreporting('d1')
     expect(l[cle].complete, cle).toBe(false)
-    expect(l[cle].motif, cle).toMatch(/1 ligne\(s\) lue\(s\) sur \d+ annoncée\(s\)/)
+    expect(l[cle].motif, cle).toMatch(/1 ligne lue sur \d+ annoncées?/)
     // Et les autres sont intactes — sauf les textes, que des pièces lues en partie empêchent de choisir.
     expect(lecturesManquantes(l).map((m) => m.motif)).toHaveLength(cle === 'pieces' ? 2 : 1)
   })
@@ -146,7 +146,7 @@ describe('lireLEreporting', () => {
       expect(l.fiches.complete).toBe(false)
       expect(l.taux.complete).toBe(false)
       expect(l.fiches.motif).toBe(l.taux.motif)
-      expect(l.fiches.motif).toMatch(/lue\(s\) sur 2 annoncée\(s\)/)
+      expect(l.fiches.motif).toMatch(/1 ligne lue sur 2 annoncées/)
     },
   )
 
@@ -198,7 +198,7 @@ describe('lireLEreporting', () => {
       faux.muetApres.piece_textes_ocr = 3
       const l = await lireLEreporting('d1')
       expect(l.textes.complete).toBe(false)
-      expect(l.textes.motif).toMatch(/lue\(s\) sur/)
+      expect(l.textes.motif).toMatch(/lues? sur/)
       expect(l.textes.lignes.length).toBeGreaterThan(0)
     })
 

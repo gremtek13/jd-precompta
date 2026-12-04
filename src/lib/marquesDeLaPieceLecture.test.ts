@@ -174,7 +174,7 @@ describe('lireCeQueLaPieceEst — le contexte des gestes', () => {
     // Les exercices validés, refusés ou lus en partie : on ne saurait plus ce qui fige une désignation (VF7e).
     faux.refus = { exercices_valides: 'refusé' }
     expect((await lireCeQueLaPieceEst(D, PIECE)).contexte).toEqual({
-      etat: 'incomplet', motif: 'les exercices validés : lecture interrompue après 0 ligne(s) : refusé',
+      etat: 'incomplet', motif: 'les exercices validés : lecture interrompue après 0 ligne : refusé',
     })
     faux.refus = {}
     faux.muetApres = { exercices_valides: 1 }
@@ -228,7 +228,7 @@ describe('lireCeQueLaPieceEst — le journal et l’équipe', () => {
   it('le journal lu en partie ou refusé : incomplet, avec son motif', async () => {
     faux.tables.designations_des_pieces = [ligneDuJournal({}), ligneDuJournal({ id: 'j2' })]
     faux.muetApres = { designations_des_pieces: 1 }
-    expect((await lireCeQueLaPieceEst(D, PIECE)).journal).toEqual({ etat: 'incomplet', motif: '1 ligne(s) lue(s) sur 2 annoncée(s)' })
+    expect((await lireCeQueLaPieceEst(D, PIECE)).journal).toEqual({ etat: 'incomplet', motif: '1 ligne lue sur 2 annoncées' })
     faux.muetApres = {}
     faux.refus = { designations_des_pieces: 'accès refusé' }
     const refuse = await lireCeQueLaPieceEst(D, PIECE)
@@ -239,7 +239,7 @@ describe('lireCeQueLaPieceEst — le journal et l’équipe', () => {
   it('l’équipe lue en partie : incomplète, avec son motif', async () => {
     faux.tables.designations_des_pieces = [ligneDuJournal({})]
     faux.muetApres = { cabinet_admins: 1 }
-    expect((await lireCeQueLaPieceEst(D, PIECE)).equipe).toEqual({ etat: 'incomplete', motif: '1 ligne(s) lue(s) sur 2 annoncée(s)' })
+    expect((await lireCeQueLaPieceEst(D, PIECE)).equipe).toEqual({ etat: 'incomplete', motif: '1 ligne lue sur 2 annoncées' })
   })
 })
 

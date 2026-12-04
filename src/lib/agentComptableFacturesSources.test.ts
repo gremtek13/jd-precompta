@@ -738,7 +738,7 @@ describe('points_a_traiter, les ventes d’un dossier basculé lues (étapes VF9
       monde.pannes.push({ table, operation: 'select', erreur: { message: 'panne fictive' } })
       const { points } = await jouer(monde, sourceReelle)
       expect(Object.keys(points)).toEqual(['erreur'])
-      expect(String(points.erreur)).toMatch(/^Lecture partielle : lecture interrompue après 0 ligne\(s\) : panne fictive — ne tire aucune conclusion/)
+      expect(String(points.erreur)).toMatch(/^Lecture partielle : lecture interrompue après 0 ligne : panne fictive — ne tire aucune conclusion/)
     })
   }
 })

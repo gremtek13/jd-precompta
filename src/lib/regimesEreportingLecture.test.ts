@@ -87,9 +87,9 @@ describe('lireRegimesEtEcarts', () => {
     faux.muetApres = { regimes_ereporting: 1 }
     const partielle = await lireRegimesEtEcarts(D)
     expect(partielle.regimes.complete).toBe(false)
-    expect(partielle.regimes.motif).toBe('1 ligne(s) lue(s) sur 2 annoncée(s)')
+    expect(partielle.regimes.motif).toBe('1 ligne lue sur 2 annoncées')
     expect(partielle.ecarts.complete).toBe(true)
-    expect(partielle.motif).toBe('1 ligne(s) lue(s) sur 2 annoncée(s)')
+    expect(partielle.motif).toBe('1 ligne lue sur 2 annoncées')
     faux.muetApres = {}
     faux.refus = { pieces_ecartees_ereporting: 'accès refusé' }
     const refusee = await lireRegimesEtEcarts(D)

@@ -151,8 +151,8 @@ describe('qui peut être écarté', () => {
   })
 
   it('une lecture partielle des écarts : la candidate le dit, ne s’écarte ni ne se reprend d’ici', async () => {
-    await monter({ donnees: { ecarts: { lignes: [ecart()], complete: false, motif: '1 ligne(s) lue(s) sur 2 annoncée(s)' } } })
-    expect(screen.getByText(/Les pièces écartées de l’e-reporting n’ont pas pu être lues en entier \(1 ligne\(s\) lue\(s\) sur 2 annoncée\(s\)\) : cette pièce ne s’écarte ni ne se reprend d’ici\./)).toBeTruthy()
+    await monter({ donnees: { ecarts: { lignes: [ecart()], complete: false, motif: '1 ligne lue sur 2 annoncées' } } })
+    expect(screen.getByText(/Les pièces écartées de l’e-reporting n’ont pas pu être lues en entier \(1 ligne lue sur 2 annoncées\) : cette pièce ne s’écarte ni ne se reprend d’ici\./)).toBeTruthy()
     expect(bouton('Écarter de l’e-reporting…')).toBeNull()
     expect(bouton('Reprendre la pièce')).toBeNull()
     // Et elle ne dit pas non plus qu’elle est écartée, ni qu’elle ne l’est pas.

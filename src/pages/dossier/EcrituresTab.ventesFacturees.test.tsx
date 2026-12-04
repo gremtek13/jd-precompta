@@ -511,7 +511,7 @@ describe('aucun geste sur une lecture partielle, refusée, ou pas encore revenue
     poser({ ecritures_brouillon: LIGNES_DE_E1 })
     faux.muet = { ecritures_brouillon: 1 }
     monter()
-    await within(section()).findByText(/n’ont pas pu être lus en entier \(1 ligne\(s\) lue\(s\) sur 3/)
+    await within(section()).findByText(/n’ont pas pu être lus en entier \(1 ligne lue sur 3/)
     sansGeste()
   })
 

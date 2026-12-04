@@ -309,7 +309,7 @@ describe('la lecture', () => {
   it('une lecture refusée par la base se dit avec la raison, sans rien offrir', async () => {
     faux.refus.factures_emises = 'permission refusée'
     await monter()
-    expect(screen.getByText(/Les factures émises n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne\(s\) : permission refusée\)/)).toBeTruthy()
+    expect(screen.getByText(/Les factures émises n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne : permission refusée\)/)).toBeTruthy()
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Fermer'])
   })

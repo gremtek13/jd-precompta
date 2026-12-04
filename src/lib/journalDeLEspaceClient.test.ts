@@ -124,10 +124,10 @@ describe('rien avant les lectures, rien sur une lecture partielle', () => {
 
   it('muet sur des accès lus en partie, même si les sources portent des gestes', () => {
     const j = journalDeLEspaceClient({
-      acces: { etat: 'incomplets', motif: '1 ligne(s) lue(s) sur 2 annoncée(s)' }, aujourdhui: AUJOURDHUI,
+      acces: { etat: 'incomplets', motif: '1 ligne lue sur 2 annoncées' }, aujourdhui: AUJOURDHUI,
       sources: sources({ piece_deposee: lue(ligne('p1', '2026-11-01T10:00:00Z')) }),
     })
-    expect(j).toEqual({ etat: 'muet', motif: 'La liste des accès du dossier n’a pas été lue en entier (1 ligne(s) lue(s) sur 2 annoncée(s)).' })
+    expect(j).toEqual({ etat: 'muet', motif: 'La liste des accès du dossier n’a pas été lue en entier (1 ligne lue sur 2 annoncées).' })
   })
 
   it('muet sur une seule source lue en partie, qu’il nomme', () => {

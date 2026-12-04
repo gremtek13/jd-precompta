@@ -81,7 +81,7 @@ describe('lireLesParametresFacturation', () => {
     faux.muetApres = 1
     const lu = await lireLesParametresFacturation('d1')
     expect(lu.complete).toBe(false)
-    expect(lu.motif).toBe('1 ligne(s) lue(s) sur 2 annoncée(s)')
+    expect(lu.motif).toBe('1 ligne lue sur 2 annoncées')
     expect(lu.lignes).toHaveLength(1)
   })
 

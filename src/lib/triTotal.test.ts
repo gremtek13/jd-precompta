@@ -443,6 +443,6 @@ describe('tri non total — ce que le drapeau `complete` ne peut pas dire', () =
       2,
     )
     expect(lecture.complete).toBe(false)
-    expect(lecture.motif).toContain('1 ligne(s) lue(s) sur 3')
+    expect(lecture.motif).toContain('1 ligne lue sur 3')
   })
 })

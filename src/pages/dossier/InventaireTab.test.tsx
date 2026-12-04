@@ -291,7 +291,7 @@ describe('rien avant le retour de la lecture', () => {
 
 describe('une lecture partielle, refusée ou rompue : le dit, et n’offre aucun geste', () => {
   it('le motif de la première lecture qui a manqué, ni formulaire, ni tableau, ni bouton', async () => {
-    faux.reponse = (dossierId) => ({ dossierId, etat: 'incomplete', motif: 'les provisions : lecture interrompue après 0 ligne(s) : accès refusé' })
+    faux.reponse = (dossierId) => ({ dossierId, etat: 'incomplete', motif: 'les provisions : lecture interrompue après 0 ligne : accès refusé' })
     rendre()
     await screen.findByText(/L’inventaire du dossier n.a pas pu être lu en entier \(les provisions : lecture interrompue/)
     expect(document.body.textContent).toContain('rien ne s’écrit d’ici')
@@ -734,7 +734,7 @@ describe('la pièce citée, choisie dans l’onglet', () => {
   })
 
   it('lues en partie : le dit, n’offre aucun choix, et une régularisation remplacée garde la pièce qu’elle cite', async () => {
-    faux.justificatifs = (dossierId) => ({ dossierId, etat: 'incomplete', motif: 'les pièces : lecture interrompue après 500 ligne(s) : délai dépassé' })
+    faux.justificatifs = (dossierId) => ({ dossierId, etat: 'incomplete', motif: 'les pièces : lecture interrompue après 500 lignes : délai dépassé' })
     faux.donnees = donnees({ operations: [operation({ id: 'o1', piece_citee_id: 'pa' })] })
     rendre()
     await attendreLaLecture()

@@ -88,7 +88,7 @@ describe('lireLesFacturesProposees', () => {
     faux.muetApres = { factures_emises: 1 }
     const l = await lireLesFacturesProposees(D)
     expect(l.complete).toBe(false)
-    expect(l.motif).toBe('1 ligne(s) lue(s) sur 2 annoncée(s)')
+    expect(l.motif).toBe('1 ligne lue sur 2 annoncées')
   })
 
   it('refusée par la base, elle rend la raison', async () => {

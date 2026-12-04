@@ -73,7 +73,7 @@ describe('lirePiecesJointesEcartees', () => {
     faux.muetApres = { pieces_jointes_ecartees: 1 }
     const partielle = await lirePiecesJointesEcartees(D)
     expect(partielle.complete).toBe(false)
-    expect(partielle.motif).toBe('1 ligne(s) lue(s) sur 3 annoncée(s)')
+    expect(partielle.motif).toBe('1 ligne lue sur 3 annoncées')
     expect(refusDeMarquerVues({ dossierId: D, lecture: partielle, ids: ['x1'] })).toMatch(/n’a pas été lue en entier/)
     faux.muetApres = {}
     faux.refus = { pieces_jointes_ecartees: 'permission denied for table pieces_jointes_ecartees' }

@@ -510,7 +510,7 @@ describe('pointsDeLaChecklist : l’ouverture confrontée à la clôture du pré
 
   it('se tait sur une lecture partielle — et ne dit jamais « aucun écart » de ce qu’il n’a pas lu en entier', () => {
     const d = { ...apresLa2024, soldesReportes: ouvrir('2025-01-01', 1000.01) }
-    expect(point({ ...d, entreesDeLOuvertureIncompletes: 'lecture interrompue après 500 ligne(s) : permission denied' })?.nb).toBe(0)
+    expect(point({ ...d, entreesDeLOuvertureIncompletes: 'lecture interrompue après 500 lignes : permission denied' })?.nb).toBe(0)
     expect(point(d)?.nb).toBe(1)
   })
 

@@ -258,7 +258,7 @@ describe('lue en partie, refusée ou levée : le bandeau, sans compte ni geste',
     faux.muetApres = 1
     const vue = await monter()
     expect(texte(vue)).toBe(
-      "Les pièces jointes écartées à la réception par e-mail n'ont pas pu être lues en entier (1 ligne(s) lue(s) sur 3 annoncée(s)). "
+      "Les pièces jointes écartées à la réception par e-mail n'ont pas pu être lues en entier (1 ligne lue sur 3 annoncées). "
       + 'Une pièce jointe que la réception a écartée peut donc ne pas être signalée ici, et rien ne se marque vu. Rechargez la page.',
     )
     expect(screen.queryByRole('button')).toBeNull()
@@ -267,7 +267,7 @@ describe('lue en partie, refusée ou levée : le bandeau, sans compte ni geste',
   it('refusée par la base', async () => {
     faux.refusLecture = 'permission denied for table pieces_jointes_ecartees'
     const vue = await monter()
-    expect(texte(vue)).toContain("n'ont pas pu être lues en entier (lecture interrompue après 0 ligne(s) : permission denied")
+    expect(texte(vue)).toContain("n'ont pas pu être lues en entier (lecture interrompue après 0 ligne : permission denied")
     expect(screen.queryByRole('button')).toBeNull()
   })
 

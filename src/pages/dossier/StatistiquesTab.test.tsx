@@ -311,7 +311,7 @@ describe('StatistiquesTab — les catégories du cabinet', () => {
     )
 
     await screen.findByText('606100')
-    expect(screen.getByText(/Les catégories du cabinet n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne\(s\) : refus simulé\)/)).toBeTruthy()
+    expect(screen.getByText(/Les catégories du cabinet n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne : refus simulé\)/)).toBeTruthy()
     expect(screen.queryAllByText(/Les écritures du brouillon n'ont pas pu être lues/)).toHaveLength(0)
     expect(piedDuTableau().children[3].textContent).toContain('équilibré')
   })

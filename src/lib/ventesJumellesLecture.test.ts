@@ -105,7 +105,7 @@ describe('lireVentesEmises', () => {
 
   it('une lecture partielle des factures ou des transmissions rend son motif', async () => {
     faux.muetApres = { factures_emises: 0 }
-    expect((await lireVentesEmises(D)).motif).toBe('0 ligne(s) lue(s) sur 1 annoncée(s)')
+    expect((await lireVentesEmises(D)).motif).toBe('0 ligne lue sur 1 annoncée')
     faux.muetApres = {}
     faux.refus = { transmissions_factures: 'accès refusé' }
     expect((await lireVentesEmises(D)).motif).toContain('accès refusé')
@@ -126,7 +126,7 @@ describe('lireJumellesDuDossier', () => {
       faux.muetApres = { [table]: 0 }
       const l = await lireJumellesDuDossier(D)
       expect(l.jumelles, table).toBeNull()
-      expect(l.motif, table).toMatch(/ligne\(s\) lue\(s\) sur \d annoncée\(s\)/)
+      expect(l.motif, table).toMatch(/lignes? lues? sur \d annoncées?/)
     }
   })
 })

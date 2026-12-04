@@ -184,7 +184,7 @@ describe('la carte', () => {
     faux.tables.regimes_ereporting = [ligneDeTable(regime()), ligneDeTable(regime({ id: '00000000-0000-4000-8000-000000000503', depuis: '2026-06-01' }))]
     faux.muetApres.regimes_ereporting = 1
     await monter()
-    expect(screen.getByText(/Les régimes d’e-reporting confirmés n'ont pas pu être lus en entier \(1 ligne\(s\) lue\(s\) sur 2 annoncée\(s\)\)/)).toBeTruthy()
+    expect(screen.getByText(/Les régimes d’e-reporting confirmés n'ont pas pu être lus en entier \(1 ligne lue sur 2 annoncées\)/)).toBeTruthy()
     expect(screen.queryByText(/Régime d’e-reporting :/)).toBeNull()
     expect(screen.queryByText(/aucun n’est confirmé/)).toBeNull()
     expect(bouton('Confirmer le régime…')).toBeNull()

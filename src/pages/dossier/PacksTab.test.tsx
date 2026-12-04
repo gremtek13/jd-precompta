@@ -261,7 +261,7 @@ describe('PacksTab — l’historique des packs', () => {
     faux.erreurPacks = 'refus simulé'
     await act(async () => { render(<PacksTab dossierId="d1" dossierNom="Dossier test" />) })
 
-    expect(screen.getByText(/Les packs déjà générés n'ont pas pu être lus en entier \(lecture interrompue après 0 ligne\(s\) : refus simulé\)/)).toBeTruthy()
+    expect(screen.getByText(/Les packs déjà générés n'ont pas pu être lus en entier \(lecture interrompue après 0 ligne : refus simulé\)/)).toBeTruthy()
     expect(screen.queryAllByText(/Aucun pack généré/)).toHaveLength(0)
   })
 

@@ -40,11 +40,11 @@ const V3 = versionParametres({
   rib_etat: 'propose', auteur: 'u-cabinet', cree_le: '2027-10-03T09:00:00Z',
 })
 const CHAINE = [V1, V2, V3]
-const lu = (lignes: ParametresFacturation[], complete = true) => ({ lignes, complete, motif: complete ? null : '1 ligne(s) lue(s) sur 2 annoncée(s)' })
+const lu = (lignes: ParametresFacturation[], complete = true) => ({ lignes, complete, motif: complete ? null : '1 ligne lue sur 2 annoncées' })
 
 describe('ce que la lecture permet de dire', () => {
   it('lue en partie : ni version ni vide, le motif ; rompue : rien ; vide lu en entier : « aucune » ; sinon la courante', () => {
-    expect(resumeDesParametres(lu([V1], false), 'd1')).toEqual({ etat: 'incomplete', motif: '1 ligne(s) lue(s) sur 2 annoncée(s)' })
+    expect(resumeDesParametres(lu([V1], false), 'd1')).toEqual({ etat: 'incomplete', motif: '1 ligne lue sur 2 annoncées' })
     expect(resumeDesParametres({ lignes: [], complete: false, motif: null }, 'd1')).toEqual({ etat: 'incomplete', motif: 'lecture incomplète' })
     expect(resumeDesParametres(lu([V1, versionParametres({ id: 'v9' })]), 'd1')).toEqual({ etat: 'rompue' })
     expect(resumeDesParametres(lu([]), 'd1')).toEqual({ etat: 'aucune' })

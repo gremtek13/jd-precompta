@@ -77,7 +77,7 @@ describe('lireLesMouvementsDesReglements', () => {
   it('lu en partie : son motif', async () => {
     faux.muetApres = { lignes_bancaires: 1 }
     const r = await lireLesMouvementsDesReglements('d1', true)
-    expect(r).toMatchObject({ etat: 'lus', complete: false, motif: '1 ligne(s) lue(s) sur 2 annoncée(s)' })
+    expect(r).toMatchObject({ etat: 'lus', complete: false, motif: '1 ligne lue sur 2 annoncées' })
   })
 
   it('sans « Banque » : rien n’est demandé', async () => {

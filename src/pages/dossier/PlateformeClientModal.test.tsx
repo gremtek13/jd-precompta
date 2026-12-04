@@ -503,7 +503,7 @@ describe('chercher puis importer', () => {
         base.pieces = [piece({ id: 'p-deja', superpdp_invoice_id: 4242 }), piece({ superpdp_invoice_id: 4242 })]
         base.muetApres = { [table]: 0 }
         await importer(['p1'])
-        expect(screen.getByText(/^Les ventes revenues comme une facture émise de l’application n’ont pas pu être reconnues \(0 ligne\(s\) lue\(s\) sur \d annoncée\(s\)\) : rien n’en est dit ici\./))
+        expect(screen.getByText(/^Les ventes revenues comme une facture émise de l’application n’ont pas pu être reconnues \(0 ligne lue sur \d annoncées?\) : rien n’en est dit ici\./))
           .toBeTruthy()
         expect(screen.queryByText(/vente(s)? reconnue/)).toBeNull()
       })

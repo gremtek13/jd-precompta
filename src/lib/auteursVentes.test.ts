@@ -25,8 +25,8 @@ describe('accesDeLaLecture', () => {
   })
 
   it('partielle : le motif seul, même si des lignes sont revenues', () => {
-    const acces = accesDeLaLecture({ lignes: [{ user_id: 'u-client' }], complete: false, motif: 'lecture interrompue après 1 ligne(s) : coupée' })
-    expect(acces).toEqual({ etat: 'incomplets', motif: 'lecture interrompue après 1 ligne(s) : coupée' })
+    const acces = accesDeLaLecture({ lignes: [{ user_id: 'u-client' }], complete: false, motif: 'lecture interrompue après 1 ligne : coupée' })
+    expect(acces).toEqual({ etat: 'incomplets', motif: 'lecture interrompue après 1 ligne : coupée' })
   })
 
   it('partielle sans motif : un motif tout de même', () => {
