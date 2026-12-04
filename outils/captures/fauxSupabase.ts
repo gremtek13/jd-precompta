@@ -4393,7 +4393,7 @@ const LECTURES_DE_LA_DEMONSTRATION: Record<string, { tiers: string; date: string
 }
 async function empreinteDuBanc(octets: Uint8Array): Promise<string | null> {
   if (typeof crypto === 'undefined' || !crypto.subtle) return null
-  const somme = new Uint8Array(await crypto.subtle.digest('SHA-256', octets))
+  const somme = new Uint8Array(await crypto.subtle.digest('SHA-256', octets.slice().buffer as ArrayBuffer))
   return Array.from(somme, (o) => o.toString(16).padStart(2, '0')).join('')
 }
 async function lectureFictiveDuBanc(corps: unknown): Promise<{ data: unknown; error: unknown }> {
