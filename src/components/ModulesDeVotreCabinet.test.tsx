@@ -4,6 +4,7 @@ import ModulesDeVotreCabinet from './ModulesDeVotreCabinet'
 import AvisDuModuleFerme from './AvisDuModuleFerme'
 import { EN_LECTURE, ModulesFournis, type EtatDesModules } from '../context/ModulesOuverts'
 import { LIBELLES_DES_MODULES, MODULES_OPTIONNELS, TOUS_LES_MODULES } from '../lib/modulesDuCabinet'
+import { typo } from '../lib/typographie'
 import { PHRASE_ILLISIBLE, phraseDuModuleFerme, phraseDuModuleIllisible, QUI_OUVRE_UN_MODULE } from '../lib/moduleFerme'
 
 // NEUF-Q2 (A), 02/12/2026 : la carte en lecture seule du chef du cabinet, et l'avis d'un onglet ou d'une section fermés, sur
@@ -66,7 +67,7 @@ describe('l’avis d’un onglet ou d’une section fermés par leur module', ()
 
   it('au socle seul : le module nommé, et qui l’ouvre', () => {
     avis(SOCLE)
-    expect(screen.getByRole('status').textContent).toBe(phraseDuModuleFerme('La préparation de la CA3', 'tenue', 'dossier'))
+    expect(screen.getByRole('status').textContent).toBe(typo(phraseDuModuleFerme('La préparation de la CA3', 'tenue', 'dossier')))
   })
   it('tout ouvert : rien', () => {
     avis(TOUT)
@@ -79,7 +80,7 @@ describe('l’avis d’un onglet ou d’une section fermés par leur module', ()
   it('illisible : l’erreur, sans le dire fermé', () => {
     avis(ILLISIBLE)
     const p = screen.getByRole('status')
-    expect(p.textContent).toBe(phraseDuModuleIllisible('La préparation de la CA3', 'tenue', 'dossier'))
+    expect(p.textContent).toBe(typo(phraseDuModuleIllisible('La préparation de la CA3', 'tenue', 'dossier')))
     expect(p.className).toBe('error-text')
   })
 })
