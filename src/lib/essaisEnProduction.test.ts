@@ -621,9 +621,12 @@ describe('les essais de la base, rejoués en production', () => {
     // et B7 en production, 20261203154947, 155725, 160231 et 160830, par l'outil ; aucun ne cherche un semis ni le
     // super-utilisateur, ils se jouent comme des essais de la production : 16, 81, 63 et 84 verdicts justes en production) ;
     // `relanceDesDemandesParEmail` reste « apres », sa migration (B3b) préparée, à coller.
-    // Vingt-trois le 04/12/2026 : `relanceDesDemandesParEmail` sorti (B3b en production, 20261203180000, collée ; il ne cherche
-    // aucun semis ni le super-utilisateur, il se joue comme un essai de la production).
-    expect(cas.length).toBe(23)
+    // Dix-neuf le 04/12/2026 : cinq entrées « apres » périmées sorties, leurs migrations en production — `montantsEtTauxALaValidation`,
+    // `signeEtChronologieALaValidation`, `lecturesDirectesEtReceptionsReservees` et `premiereAnneeTenue` (278, 279, 282, 284, le
+    // 03/12/2026) et `relanceDesDemandesParEmail` (B3b, 290, le 04/12/2026) ; aucune ne cherche un semis ni le super-utilisateur, elles
+    // se jouent comme des essais de la production. Restent « apres » : `factureInternationale` (e7a) et
+    // `identifiantDuFichierEreporting`, préparées, pas appliquées.
+    expect(cas.length).toBe(19)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)
