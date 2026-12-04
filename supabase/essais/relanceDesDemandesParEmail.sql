@@ -13,7 +13,8 @@
 --     au canal « email » qui la cite, d'un seul tenant, au nom de l'auteur donné ; une demande close s'inscrit encore (ce
 --     qui est parti s'inscrit) ; refusés sous leur mot : une demande d'un autre dossier ou inconnue, un destinataire vide ;
 --     refusés à tout compte connecté et à l'anonyme (42501) ; la garde de B2 refuse toujours l'écriture directe ;
---   - CE QUE LE CLIENT LIT : la relance de SON dossier, son canal compris, sans aucune case ; jamais la ligne du journal,
+--   - CE QUE LE CLIENT LIT : la relance de SON dossier, son canal compris, sans aucune case — depuis B6c, avec la seule
+--     case « Dossier », et sans elle plus rien (B6-Q4) ; jamais la ligne du journal,
 --     même avec « Ventes » ; rien d'un dossier où il n'a pas d'accès ;
 --   - et que RIEN ne reste en base.
 --
@@ -37,6 +38,11 @@ declare
   s record; k text; ordre text; attendu text; rendu text; accepte boolean; code_recu text; message text; ok boolean;
   erreur text;
   en_base boolean;
+  -- B6a (la case « Dossier ») et B6c (`lectures_du_client_resserrees`) : sous B6c, les relances d'une demande ne se lisent
+  -- qu'avec « Dossier » (B6-Q4). Le contrôle 20 la pose dès que la base l'a ; le 20b dit ce qui reste sans elle.
+  b6a constant boolean := exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass
+                                    and a.attname = 'droit_dossier' and not a.attisdropped);
+  b6c constant boolean := to_regprocedure('public.fichier_de_ses_depots(text)') is not null;
   verdicts jsonb := '[]'::jsonb;
 begin
   en_base := to_regprocedure('public.journaliser_relance_de_demande(uuid,uuid,text,text,text,uuid)') is not null;
@@ -152,8 +158,10 @@ begin
         'OK', 'email/relance_demande/true/true/essai-relance-demande@exemple.invalid/resend-essai', null),
 
       -- ══ 20 à 23. Ce que lisent le client et le cabinet ══════════
-      ('20', 'controle', 'sans aucune case, le client lit la relance de SON dossier, son canal compris', 'client', 'aucun',
+      ('20', 'controle', 'avec la seule case « Dossier » (avant B6a, sans aucune case), le client lit la relance de SON dossier, son canal compris', 'client', 'dossier',
         $q$select string_agg(canal, ',') from relances_demandes where id in ('{RELA}', '{RELB}')$q$, 'OK', 'email', null),
+      ('20b', 'controle', 'sans aucune case : sous B6c, aucune relance (B6-Q4) ; avant, la lecture du contrôle 20', 'client', 'aucun',
+        $q$select string_agg(canal, ',') from relances_demandes where id in ('{RELA}', '{RELB}')$q$, 'OK', case when b6c then '' else 'email' end, null),
       ('21', 'controle', 'il ne lit pas la ligne du journal qu''elle cite', 'client', 'aucun',
         $q$select count(*)::text from emails_envoyes where id = (select email_id from relances_demandes where id = '{RELA}')$q$, 'OK', '0', null),
       ('22', 'controle', 'même avec « Ventes » : la lecture du client ne s''étend pas aux relances de demandes', 'client', 'ventes',
@@ -174,6 +182,10 @@ begin
     ) as x(num, genre, controle, qui, droits, ordre, code, attendu, cle)
     loop
       if s.droits is not null then
+        -- « Dossier » d'abord : « Banque » l'exige (garder_droit_dossier, B6a).
+        if b6a then
+          execute format('update memberships set droit_dossier = %L where id = %L', s.droits in ('dossier', 'banque'), ids ->> 'ACCES');
+        end if;
         update memberships set droit_ventes = (s.droits = 'ventes'), droit_banque = (s.droits = 'banque')
          where id = (ids ->> 'ACCES')::uuid;
       end if;

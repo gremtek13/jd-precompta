@@ -579,6 +579,11 @@ begin
             insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable_en_chef');
           elsif etape[3] = 'client_v' then
             insert into memberships (user_id, dossier_id, role) values (client, (ids ->> 'V')::uuid, 'client');
+            -- L'accès porte « Dossier » dès que la base a la case (B6a) : sous B6c (`lectures_du_client_resserrees`), un accès
+            -- sans elle ne lit que ses dépôts, et ce que l'essai juge ici — la fiche hors de France — tient au dossier entier.
+            if exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass and a.attname = 'droit_dossier' and not a.attisdropped) then
+              execute format('update memberships set droit_dossier = true where user_id = %L and dossier_id = %L', client, ids ->> 'V');
+            end if;
           end if;
           if etape[3] = 'service_role' then
             set local role service_role;

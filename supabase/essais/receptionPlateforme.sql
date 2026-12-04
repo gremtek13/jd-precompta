@@ -278,19 +278,24 @@ begin
       values (dossier_client, client, dossier_client || '/essai-depot.pdf', repeat('a', 64), 'depot.pdf', 'achat',
               'a_valider', '2026-10-01', 'Fournisseur', 42, 'haute');
     get diagnostics n = row_count;
-    -- Un dépôt dont la lecture de l'utilisateur a échoué part sans auteur : `uploaded_by` nul reste admis.
-    insert into pieces (dossier_id, storage_path, nom_fichier, statut)
-      values (dossier_client, dossier_client || '/essai-depot-2.pdf', 'depot-2.pdf', 'a_valider');
-    get diagnostics vus = row_count;
+    -- Un dépôt dont la lecture de l'utilisateur a échoué part sans auteur : `uploaded_by` nul reste admis — jusqu'à B6c
+    -- (`lectures_du_client_resserrees`), qui l'exige : refusé (42501), le dépôt du navigateur le portant (lib/depot.ts).
+    begin
+      insert into pieces (dossier_id, storage_path, nom_fichier, statut)
+        values (dossier_client, dossier_client || '/essai-depot-2.pdf', 'depot-2.pdf', 'a_valider');
+      get diagnostics vus = row_count;
+    exception when insufficient_privilege then vus := -1;
+    end;
     accepte := true;
     raise exception 'ANNULATION_ESSAI';
   exception when others then code_recu := sqlstate; message := sqlerrm;
   end;
   reset role;
-  verdicts := verdicts || jsonb_build_object('controle', '28. le client dépose une pièce « à valider », avec ou sans auteur',
-    'observe', 'écrites : ' || coalesce(n::text, '?') || ' + ' || coalesce(vus::text, '?') || ' — ' || coalesce(code_recu, '?')
-      || ' ' || coalesce(message, ''),
-    'ok', accepte and code_recu = 'P0001' and n = 1 and vus = 1);
+  verdicts := verdicts || jsonb_build_object('controle', '28. le client dépose une pièce « à valider », avec ou sans auteur — sans auteur, refusée sous B6c',
+    'observe', 'écrites : ' || coalesce(n::text, '?') || ' + ' || coalesce(case vus when -1 then 'sans auteur refusée (42501)' else vus::text end, '?')
+      || ' — ' || coalesce(code_recu, '?') || ' ' || coalesce(message, ''),
+    'ok', accepte and code_recu = 'P0001' and n = 1
+          and vus = case when to_regprocedure('public.fichier_de_ses_depots(text)') is not null then -1 else 1 end);
 
   -- ══ 29 à 35. … et rien d'autre ═════════════════════════════════════════════════════════════════════════════════
   for obs in select unnest(array[

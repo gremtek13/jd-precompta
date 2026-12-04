@@ -9,7 +9,8 @@
 -- Ce qui se prouve ici, et ne se relit pas : le cabinet publie, retire, ouvre, relance et clôt ; chaque refus sous ses mots,
 -- dans son ordre ; l'accès « Documents » lit les documents publiés et non retirés de son dossier, et leurs fichiers, rien
 -- d'autre du seau ; un accès sans la case n'en lit rien ; l'accusé de lecture, une fois par compte, au client « Documents »
--- seul ; tout accès lit les demandes, leurs réponses et leurs relances, et répond par un dépôt à lui ; personne n'écrit ni
+-- seul ; tout accès « Dossier » lit les demandes, leurs réponses et leurs relances, et répond par un dépôt à lui — avant
+-- B6c, tout accès ; depuis, sans « Dossier », aucune demande (B6-Q4, l'étape 74) ; personne n'écrit ni
 -- ne réécrit les tables en direct, pas même le rôle des Edge Functions ; `document_du_cabinet_publie` ne répond vrai qu'au
 -- cabinet et à l'accès « Documents » ; le catalogue. Et huit MUTATIONS, qui doivent mordre : chacune affaiblit un contrôle
 -- le temps d'une sous-transaction et rejoue l'étape qui le garde.
@@ -54,7 +55,13 @@ declare
   valeurs constant jsonb := jsonb_build_object(
     '{CHS}', ds || '/' || doc_s || '/' || h || '.pdf', '{CH}', dd || '/' || doc || '/' || h || '.pdf',
     '{DOCS}', doc_s, '{DOC}', doc, '{DD}', dd, '{DS}', ds, '{PIECES}', piece_s, '{PIECEC}', piece_c, '{PIECE}', piece,
-    '{CHEF}', chef, '{CLIENT}', client, '{INCONNU}', inconnu, '{H}', h);
+    '{CHEF}', chef, '{CLIENT}', client, '{INCONNU}', inconnu, '{H}', h, '{ACCES_S}', acces_s);
+  -- B6a (la case « Dossier », `case_dossier_de_l_acces`) et B6c (`lectures_du_client_resserrees`) : sous B6c, les demandes
+  -- ne se lisent et ne se répondent qu'avec « Dossier » (B6-Q4, B6C-Q1). Les deux accès du jeu la portent dès que la base
+  -- l'a — l'essai garde son sujet dans les trois états —, et l'étape 74 la retire.
+  b6a constant boolean := exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass
+                                    and a.attname = 'droit_dossier' and not a.attisdropped);
+  b6c constant boolean := to_regprocedure('public.fichier_de_ses_depots(text)') is not null;
   verdicts jsonb := '[]'::jsonb;
   mutations jsonb := '[]'::jsonb;
 begin
@@ -73,6 +80,9 @@ begin
     insert into memberships (id, user_id, dossier_id, role, email, droit_documents) values
       (acces_d::uuid, client::uuid, dd::uuid, 'client', 'essai-documents-d@example.test', true),
       (acces_s::uuid, client::uuid, ds::uuid, 'client', 'essai-documents-s@example.test', false);
+    if b6a then
+      execute format('update memberships set droit_dossier = true where id in (%L, %L)', acces_d, acces_s);
+    end if;
 
     -- Une étape : {rang, étape, ce que le CHEF pose d'abord, ce que le CLIENT pose ensuite, le profil — `chef`
     -- (super-administrateur), `chef_simple` (le compte client rattaché au cabinet, le temps de l'étape), `client`, `inconnu`
@@ -156,7 +166,7 @@ begin
         (40, '40. le chef ouvre une demande : à lui, ce qu''elle attend', null, null, 'chef_simple',
           $q$select d.attendu || ' ' || (d.auteur::text = '{CLIENT}') || ' ' || coalesce(d.echeance::text, '-') from ouvrir_demande('{DD}', 'Le relevé de décembre', 'Le relevé de décembre 2025, en PDF.', (now() at time zone 'Europe/Paris')::date, 'fichier') d$q$,
           'OK', 'fichier true ' || (now() at time zone 'Europe/Paris')::date),
-        (41, '41. tout accès lit les demandes de son dossier, même sans « Documents » (DS)', 'select 1 from ouvrir_demande(''{DS}'', ''Les statuts'', null, null, ''fichier'')', null, 'client',
+        (41, '41. l''accès lit les demandes de son dossier, même sans « Documents » (DS) — sous B6c, par « Dossier »', 'select 1 from ouvrir_demande(''{DS}'', ''Les statuts'', null, null, ''fichier'')', null, 'client',
           $q$select count(*)::text from demandes_cabinet where dossier_id = '{DS}'$q$, 'OK', '1'),
         (42, '42. le client n''ouvre pas de demande (42501)', null, null, 'client',
           $q$select 1 from ouvrir_demande('{DD}', 'x', null, null, 'fichier')$q$, '42501', 'Accès refusé à ce dossier.'),
@@ -221,7 +231,11 @@ begin
         (72, '72. l''anonyme ne lit rien et n''exécute aucune fonction', '{DEP}; {PUB}; {OUV}', null, 'anon',
           $q$select (select count(*) from documents_cabinet) + (select count(*) from demandes_cabinet) + (select count(*) from storage.objects where bucket_id = 'documents-cabinet') || ' ' || has_function_privilege('anon', 'public.publier_document_du_cabinet(uuid, uuid, text, text, integer, text, text)', 'execute') || ' ' || has_function_privilege('anon', 'public.repondre_a_la_demande(uuid, text, uuid, uuid)', 'execute')$q$, 'OK', '0 false false'),
         (73, '73. un compte connecté sans accès ne lit rien', '{DEP}; {PUB}; {OUV}; select 1 from relancer_demande({DEM})', null, 'inconnu',
-          $q$select (select count(*) from documents_cabinet) + (select count(*) from demandes_cabinet) + (select count(*) from relances_demandes) + (select count(*) from storage.objects where bucket_id = 'documents-cabinet')$q$, 'OK', '0')
+          $q$select (select count(*) from documents_cabinet) + (select count(*) from demandes_cabinet) + (select count(*) from relances_demandes) + (select count(*) from storage.objects where bucket_id = 'documents-cabinet')$q$, 'OK', '0'),
+        (74, '74. sans « Dossier », plus aucune demande de son dossier (B6c, B6-Q4) ; avant B6c, la lecture de l''étape 41',
+          'select 1 from ouvrir_demande(''{DS}'', ''Les statuts'', null, null, ''fichier'')'
+            || case when b6a then '; select 1 from changer_droits_acces(''{ACCES_S}'', null, null, null, null, null, null, null, false)' else '' end,
+          null, 'client', $q$select count(*)::text from demandes_cabinet where dossier_id = '{DS}'$q$, 'OK', case when b6c then '0' else '1' end)
       ),
       mutations (m, libelle, ddl, rang) as (values
         ('M1', 'M1 — la lecture du client ne regarde plus le retrait', $m$alter policy documents_cabinet_lecture_documents on public.documents_cabinet using (client_du_dossier(dossier_id, 'documents'))$m$, 5),
@@ -336,12 +350,12 @@ begin
                and (p.roles <> array['authenticated']::name[] or p.cmd not in ('SELECT', 'INSERT')
                     or (p.cmd = 'INSERT' and p.with_check <> 'is_super_admin()'))) = 0,
       'observe', 'relu au catalogue');
-    verdicts := verdicts || jsonb_build_object('rang', 91, 'etape', '91. les lectures du client : « Documents » pour les documents publiés et ses lectures, « membre » pour les demandes, leurs réponses et leurs relances',
+    verdicts := verdicts || jsonb_build_object('rang', 91, 'etape', '91. les lectures du client : « Documents » pour les documents publiés et ses lectures, « membre » pour les demandes, leurs réponses et leurs relances — « Dossier » sous B6c (B6-Q4)',
       'ok', (select count(*) from pg_policies p where p.schemaname = 'public' and (
                (p.policyname = 'documents_cabinet_lecture_documents' and p.qual = '(client_du_dossier(dossier_id, ''documents''::text) AND (retire_le IS NULL))')
             or (p.policyname = 'lectures_documents_lecture_du_lecteur' and p.qual = '((lecteur = ( SELECT auth.uid() AS uid)) AND client_du_dossier(dossier_id, ''documents''::text))')
             or (p.policyname in ('demandes_cabinet_lecture_membre', 'demandes_reponses_lecture_membre', 'relances_demandes_lecture_membre')
-                and p.qual = 'client_du_dossier(dossier_id, ''membre''::text)'))) = 5,
+                and p.qual = case when b6c then 'client_du_dossier(dossier_id, ''dossier''::text)' else 'client_du_dossier(dossier_id, ''membre''::text)' end))) = 5,
       'observe', 'relu au catalogue');
     verdicts := verdicts || jsonb_build_object('rang', 92, 'etape', '92. le seau : privé, 20 Mio, PDF, JPEG et PNG ; trois policies à authenticated ; la suppression au chef du cabinet du dossier ; aucune mise à jour',
       'ok', exists (select 1 from storage.buckets b where b.id = 'documents-cabinet' and not b.public and b.file_size_limit = 20971520

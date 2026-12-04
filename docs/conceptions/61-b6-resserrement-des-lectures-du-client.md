@@ -278,7 +278,8 @@ Toutes à la recommandation, (A) :
   levée de `CASE_DOSSIER_PREVUE` se font le même jour : entre les deux, l'onglet Accès ne sait pas cocher « Dossier », et un accès
   créé dans l'intervalle ne reçoit pas « Banque » (23514).
 - **B6c** : la policy de dépôt du client dans `documents_divers` exige `deposant = auth.uid()` (aujourd'hui, un membre pourrait
-  y écrire le compte d'un autre) ; les policies du § 3.3 lisent `lit_le_dossier` ; le bloc LD de `rls.sql`.
+  y écrire le compte d'un autre) ; les policies du § 3.3 lisent `lit_le_dossier` (préparée, sa règle dépliée : § 7.2) ; le bloc
+  LD de `rls.sql`.
 
 ### 6.3 Une question nouvelle
 
@@ -323,3 +324,91 @@ change (`caseDossierEcrans.test.ts`), levé, prouvé par paramètre ou par `vi.m
 - **B6B-Q3** — Les écrans du client sans « Dossier » (§ 3.2, points 1 à 5) : *Recommandation : (A) la seconde partie de B6b,
   préparée avec B6c* et levée dans la même mise en production, puisqu'avant B6c ils diraient « tes dépôts seuls » d'un client
   qui lit tout. (B) les écrire dès maintenant derrière `CASE_DOSSIER_PREVUE` ; (C) derrière un drapeau à eux.
+
+## 7. B6c préparée (04/12/2026)
+
+`supabase/preparees/20261204200000_lectures_du_client_resserrees.sql`, n° 25 du tableau des préparées (« Après » 24), son retour
+`supabase/preparees/retour/20261204200100_…` ; l'essai `supabase/essais/lecturesDuClientResserrees.sql` et le bloc **LD** de
+`rls.sql`. Rien n'est appliqué ; aucun écran ni module (la seconde partie de B6b et la phrase de l'onglet Accès viennent avec
+elle, B6B-Q3).
+
+### 7.1 Ce qu'elle fait
+
+Vingt et une policies récrites **en place** (`alter policy`, sous leur nom d'hier), toutes `to authenticated`, une fonction
+neuve et quatre fonctions récrites — le § 3.3, avec ce que la préparation a précisé :
+
+- **`pieces`** : le dossier entier pour le cabinet ou un accès « Dossier » ; sinon la pièce dont l'accès est l'auteur, l'accès
+  au dossier toujours exigé. Le dépôt du client exige l'auteur (`uploaded_by = auth.uid()`), le reste du dépôt d'hier inchangé.
+- **`piece_textes_ocr`, `piece_commentaires`** : de même, par la pièce ou le document cité, en lecture comme en écriture.
+- **`documents_divers`** : « Dossier », ou le document que l'accès a déposé ; le dépôt du client exige `deposant = auth.uid()`
+  (le défaut que B6a a posé).
+- **« Dossier » seul** : `cotisations_declarees`, `references_annuelles`, `references_postes_annuels`, `informations_dossier`
+  (lire, déposer, modifier), `demandes_cabinet`, `demandes_reponses`, `relances_demandes` ; **le dossier entier** :
+  `tiers_categories`, `sous_dossiers`, la branche du dossier de `categories` (les communes restent à tout connecté).
+- **Le seau `pieces`** : le dossier entier ; sinon le fichier d'une ligne de l'appelant, par `fichier_de_ses_depots(name)`
+  (neuve, `security definer`, sur le patron de `fichier_designe` : la pièce par `storage_path` ou `lisible_path`, le document
+  par `storage_path`, B6-Q6 (A) — jamais par `owner_id`) ; et son propre fichier qu'aucune ligne ne désigne encore, le quart
+  d'heure de son dépôt (la fenêtre de `pieces_storage_orphelin_du_deposant`, que la suppression de l'API relit, B6C-Q2).
+- **Quatre fonctions à « Dossier »**, leur corps d'hier au mot près : `couverture_du_releve`,
+  `pieces_jointes_ecartees_du_client`, `honoraires_deposes_au_dossier`, et `repondre_a_la_demande` (B6C-Q1).
+- Les commentaires de `lit_le_dossier` (sa règle dépliée, § 7.2) et de `fichier_designe`.
+
+Le texte n'a ni `drop`, ni `delete`, ni `truncate` : l'outil l'applique (le § 3.3 prévoyait des `drop policy` retenant
+l'outil ; `alter policy` garde les noms, que d'autres essais et l'export citent). Le retour rend les vingt et une policies,
+les quatre fonctions et les commentaires d'hier au mot près, puis retire la fonction neuve (`drop function`) : un
+élargissement, collé par le cabinet.
+
+### 7.2 La règle de `lit_le_dossier` dépliée (B6C-Q4)
+
+Le § 6.2 voulait que les policies lisent `lit_le_dossier`. Mesuré sur la copie (3 000 pièces, leur texte lu et leurs fichiers
+dans un dossier jetable ; une lecture entière, le minimum de neuf passages ; deux tours, sur une machine chargée) :
+
+| lecture entière | hier | B6c, `lit_le_dossier` appelé | B6c, sa règle dépliée |
+|---|---|---|---|
+| le cabinet (pièces, textes lus, fichiers) | 137 à 218 ms | 478 à 686 ms | 124 à 169 ms |
+| un accès « Dossier » (de même) | 140 à 196 ms | 750 à 1 178 ms | 165 à 223 ms |
+| sans « Dossier » : ses 1 500 pièces (hier les 3 000) | 146 à 186 ms | 967 à 1 177 ms | 200 à 210 ms |
+| sans « Dossier » : leurs textes lus | 143 à 225 ms | 1 614 à 1 617 ms | 338 à 372 ms |
+| sans « Dossier » : le listage du seau | 158 à 238 ms | 1 184 à 1 806 ms | 607 à 660 ms |
+
+Chaque appel d'une fonction `security definer` se paie à chaque ligne ; `lit_le_dossier` en ajoutait un. Dépliée —
+`admin_du_dossier(…) or client_du_dossier(…, 'dossier')`, le texte même du § 3.3 —, le cabinet et un accès « Dossier » lisent
+comme hier. Un accès sans « Dossier » paie ses propres conditions (l'auteur, et pour un texte lu la pièce relue sous sa
+policy), et un listage du seau un appel de `fichier_de_ses_depots` par fichier ; aucun écran du client ne liste le seau (les
+trois `list()` de `src/` sont du cabinet). Le prix : la règle est recopiée dans neuf policies ; la garde de tête vérifie le
+corps de `lit_le_dossier`, la garde de fin refuse qu'une policy l'appelle, son commentaire dit que la changer, c'est changer
+ces policies, et l'essai lie les deux (étapes 38 à 44, mutations M36 et M37).
+
+### 7.3 Les preuves (copie en PostgreSQL 17 de `replique_mere17`, à 293)
+
+- L'essai : 86 lignes, 83 vrais, 0 faux sous B6c ; trente-sept mutations qui mordent (chaque policy, `client_du_dossier`, les
+  conditions de `fichier_de_ses_depots` et de la fenêtre, chaque fonction, la relecture d'un dépôt accepté, `lit_le_dossier`
+  changé sans les policies) ; EN ATTENTE sans elle, sous B6a seule comme à 293.
+- `rls.sql` : sous B6c, 346 · 1 570 · 0 · 214 sur 214, 7 EN ATTENTE, le bloc LD juste ; sous B6a seule et à 293 (de même
+  après les retours de la chaîne), 343 · 1 531 · 0 · 207 sur 207, 8 EN ATTENTE, LD compris.
+- Quinze essais remis aux trois états (293, B6a, B6c) : `cabinetNeuf`, `caseDossier`, `couvertureDuReleveParCompte`,
+  `depotDesHonoraires`, `depotOrphelinDuClient`, `documentsCabinet`, `documentsCabinetSuppression`, `exemplairesDesFactures`,
+  `identiteFacturesRecues`, `lecturesDeToutAcces`, `piecesHorsDeFrance`, `piecesJointesEcartees`, `receptionPlateforme`,
+  `relanceDesDemandesParEmail`, `restaurationEtSuppressionDUnDossier` — un accès d'essai porte « Dossier » quand la base l'a, un
+  dépôt du client son auteur, et ce que B6c ferme s'attend fermé.
+- Le banc du leurre : les treize de ces essais joués en production (`rls.sql` compris), SÛRS sous B6c et à 293.
+- Le banc des préparées : `seules 25` JUSTE — appliquée sous `proprietaire`, la seconde application refusée, ses vingt-cinq
+  essais et les communs justes, le retour rendant la signature étendue de B6a seule, réappliquée ; la chaîne (12 à 19, 23, 24,
+  25, 20) JUSTE — `rls.sql` 368 · 1 801 · 0 · 239 sur 239 au bout, `fonctionsDuDossierParDAutres` 568 appels, 0 en faute,
+  les retours rendant la signature, le socle (85) et l'inventaire (4 014) du départ.
+
+### 7.4 Les questions
+
+- **B6C-Q1** — `repondre_a_la_demande` à « Dossier ». *Recommandation : (A) oui* : sans « Dossier », les demandes ne se lisent
+  plus (B6-Q4 (A)), « Mes demandes » se ferme ; répondre à ce qu'on ne lit pas n'a pas d'objet. (B) la laisser à tout accès.
+- **B6C-Q2** — La lecture du seau rend à un accès sans « Dossier » son propre fichier qu'aucune ligne ne désigne, le quart
+  d'heure de son dépôt. *Recommandation : (A) la garder* : la suppression de l'API du stockage relit l'objet sous cette policy ;
+  sans elle, un salarié ne retirerait plus son orphelin (DEPOT-CLIENT-Q1), et une insertion qui relit sa ligne serait refusée.
+  Elle n'ouvre que ce qu'il vient de déposer et qu'aucune ligne ne cite. (B) la retirer, et accepter ses orphelins.
+- **B6C-Q3** — La relance d'une demande par e-mail (`send-email`, B3b) part vers l'accès que le cabinet choisit, et nomme l'objet
+  et l'échéance « que l'accès lit déjà dans « Mes demandes » » : sous B6c, un accès sans « Dossier » ne les lit plus.
+  *Recommandation : (A) la relance refusée vers un accès sans « Dossier »*, par `send-email` (la case lue avec l'accès) et par
+  l'écran, qui ne l'offre pas ; à faire avec la seconde partie de B6b, avant B6c. (B) l'envoyer sans l'objet ; (C) rien.
+- **B6C-Q4** — La règle de `lit_le_dossier` dépliée dans neuf policies (§ 7.2). *Recommandation : (A) dépliée*, au prix de la
+  recopie, que la garde de tête, la garde de fin, le commentaire et l'essai tiennent. (B) appelée : une seule règle, trois à
+  six fois plus lent pour le cabinet et un accès « Dossier ».

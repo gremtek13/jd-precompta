@@ -2,8 +2,9 @@
 -- supabase/preparees/20261204164000_case_dossier_de_l_acces.sql ; la conception : docs/conceptions/61-…, § 3.1 et § 6).
 -- Le récit : HISTORIQUE.md, « 04/12/2026 — B6A : LA CASE « DOSSIER », PRÉPARÉE ». À rejouer après toute migration qui
 -- touche `memberships`, `changer_droits_acces`, `client_du_dossier`, `droits_sur_le_dossier`, la trace des droits,
--- `documents_divers` ou `piece_textes_ocr` — et d'abord après B6c, qui donnera `lit_le_dossier` aux policies : ses rangs 86
--- et 87 (« B6a n'ouvre rien ») changeront avec elle.
+-- `documents_divers` ou `piece_textes_ocr` — et d'abord après B6c (`lectures_du_client_resserrees`, préparée le
+-- 04/12/2026), qui donne `lit_le_dossier` aux policies : ses rangs 86 et 87 (« B6a n'ouvre rien ») jugent les deux états —
+-- sous B6c, les vingt policies et cinq fonctions qu'elle récrit, elles seules, et des écarts dans ses seules relations.
 --
 -- Ce qui se prouve ici, et ne se relit pas :
 --   - la forme à neuf de `changer_droits_acces` : « Dossier » cochée ou décochée par le cabinet, les autres cases gardées ;
@@ -75,6 +76,22 @@ declare
     '{DOC}', doc, '{H1}', h1, '{H2}', h2, '{H3}', h3, '{CHEF}', chef, '{CLIENT}', client, '{INCONNU}', inconnu);
   -- La trace d'un accès, relue par le chef : « droit cochée|décochée geste auteur-est-le-chef », par droit puis par geste.
   trace_de constant text := $q$select coalesce(string_agg(t.droit || ' ' || case when t.coche then 'cochée' else 'décochée' end || ' ' || t.geste || ' ' || (t.auteur_id is not distinct from '{CHEF}'::uuid), ', ' order by t.droit, t.geste, t.coche desc), 'rien') from trace_des_droits t where t.acces_id = $q$;
+  -- B6c (`lectures_du_client_resserrees`) : ce qu'elle ouvre à la case, au catalogue (86) et par le geste (87).
+  b6c constant boolean := to_regprocedure('public.fichier_de_ses_depots(text)') is not null;
+  ouvert_par_b6c constant text := 'public.categories.categories_select, public.cotisations_declarees.membres peuvent lire leurs cotisations, '
+    || 'public.demandes_cabinet.demandes_cabinet_lecture_membre, public.demandes_reponses.demandes_reponses_lecture_membre, '
+    || 'public.documents_divers.membres peuvent deposer des documents, public.documents_divers.membres peuvent lire leurs documents, '
+    || 'public.informations_dossier.membres peuvent deposer leurs informations, public.informations_dossier.membres peuvent lire leurs informations, '
+    || 'public.informations_dossier.membres peuvent modifier leurs informations, public.piece_commentaires.piece_commentaires_insert, '
+    || 'public.piece_commentaires.piece_commentaires_select, public.piece_textes_ocr.piece_textes_ocr_insert, '
+    || 'public.piece_textes_ocr.piece_textes_ocr_select, public.pieces.pieces_select, '
+    || 'public.references_annuelles.membres peuvent lire leurs references annuelles, public.references_postes_annuels.membres peuvent lire leurs references postes, '
+    || 'public.relances_demandes.relances_demandes_lecture_membre, public.sous_dossiers.sous_dossiers_select, '
+    || 'public.tiers_categories.tiers_categories_select, storage.objects.pieces_storage_select'
+    || ' | couverture_du_releve, fichier_de_ses_depots, honoraires_deposes_au_dossier, pieces_jointes_ecartees_du_client, repondre_a_la_demande';
+  relations_de_b6c constant text[] := array['categories', 'cotisations_declarees', 'demandes_cabinet', 'demandes_reponses',
+    'documents_divers', 'informations_dossier', 'piece_commentaires', 'piece_textes_ocr', 'pieces', 'references_annuelles',
+    'references_postes_annuels', 'relances_demandes', 'sous_dossiers', 'tiers_categories', 'storage.objects'];
   verdicts jsonb := '[]'::jsonb;
   mutations jsonb := '[]'::jsonb;
 begin
@@ -384,7 +401,8 @@ begin
     --     mot « dossier » ; aucune fonction hors des sept de la migration ne les lit (la garde de son retour, au mot près). La
     --     restrictive `deux_facteurs` (C7) se met à part, comme dans tout essai qui lit les policies : elle ne cite aucun de ces
     --     mots, et le verdict est le même dans les deux états.
-    select coalesce((select string_agg(p.schemaname || '.' || p.tablename || '.' || p.policyname, ', ') from pg_policies p
+    select coalesce((select string_agg(p.schemaname || '.' || p.tablename || '.' || p.policyname, ', '
+                                       order by p.schemaname || '.' || p.tablename || '.' || p.policyname collate "C") from pg_policies p
               where coalesce(p.qual, '') || ' ' || coalesce(p.with_check, '') ~ '(lit_le_dossier|droit_dossier|deposant|''dossier'')'
                 and not (p.policyname = 'deux_facteurs' and p.permissive = 'RESTRICTIVE')), 'aucune policy')
         || ' | ' || coalesce((select string_agg(p.proname, ', ' order by p.proname) from pg_proc p
@@ -395,8 +413,8 @@ begin
                      or strpos(p.prosrc, 'doublon_au_depot') > 0 or strpos(p.prosrc, 'deposant') > 0
                      or (p.prosrc ~ '''dossier''' and p.prosrc ~ '(client_du_dossier|droits_sur_le_dossier)'))), 'aucune autre fonction')
       into obs;
-    verdicts := verdicts || jsonb_build_object('rang', 86, 'etape', '86. B6a n''ouvre rien, au catalogue : ni policy ni autre fonction ne lit ce qu''elle pose', 'observe', obs,
-      'ok', obs = 'aucune policy | aucune autre fonction');
+    verdicts := verdicts || jsonb_build_object('rang', 86, 'etape', '86. B6a n''ouvre rien, au catalogue : ni policy ni autre fonction ne lit ce qu''elle pose — sous B6c, ses vingt policies et cinq fonctions, elles seules', 'observe', obs,
+      'ok', obs = case when b6c then ouvert_par_b6c else 'aucune policy | aucune autre fonction' end);
 
     -- 87. … et par le geste : le client du jeu, sa case décochée puis cochée sur son dossier (ses autres cases inchangées),
     --     voit table par table et dans le stockage exactement la même chose (seul l'écart est rendu).
@@ -425,9 +443,12 @@ begin
     end loop;
     select coalesce(string_agg(x.cle, ', ' order by x.cle), 'aucun') into obs
       from jsonb_each_text(vues_avec) as x(cle, valeur) where x.valeur is distinct from vues_sans ->> x.cle;
-    verdicts := verdicts || jsonb_build_object('rang', 87, 'etape', '87. … et par le geste : la case décochée puis cochée, le client voit les mêmes lignes partout (tables de public et stockage)',
+    -- Sous B6c, la case change ce que lit le client, dans les seules relations qu'elle récrit (ce que ses données y portent :
+    -- l'écart dépend du dossier, sa liste non) ; ce qu'il change, ligne par ligne, lecturesDuClientResserrees.sql le juge.
+    verdicts := verdicts || jsonb_build_object('rang', 87, 'etape', '87. … et par le geste : la case décochée puis cochée, le client voit les mêmes lignes partout (tables de public et stockage) — sous B6c, un écart dans ses seules relations',
       'observe', 'écarts : ' || obs || ' (' || (select count(*) from jsonb_object_keys(vues_avec)) || ' relations comparées)',
-      'ok', obs = 'aucun' and (select count(*) from jsonb_object_keys(vues_avec)) > 50);
+      'ok', (select count(*) from jsonb_object_keys(vues_avec)) > 50
+        and case when b6c then obs = 'aucun' or string_to_array(obs, ', ') <@ relations_de_b6c else obs = 'aucun' end);
 
     raise exception 'ANNULATION_ESSAI_GLOBALE';
   exception when others then

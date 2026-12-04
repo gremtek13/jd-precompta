@@ -148,6 +148,12 @@ declare
     'encaissements_factures', 'designations_des_pieces', 'exercices_valides', 'immobilisations'];
   accepte boolean; code_recu text; message text; obs text;
   avant text; apres text;
+  -- B6a (la case « Dossier ») et B6c (`lectures_du_client_resserrees`) : sous B6c, un accès sans « Dossier » ne lit que ses
+  -- dépôts, et tout dépôt du client porte son auteur. L'accès du client à T porte la case dès que la base l'a, et ses dépôts
+  -- leur auteur : l'essai garde son sujet dans les trois états ; l'empreinte des policies de pieces (156) suit B6c, que
+  -- l'étape juge elle-même (son attendu reste un littéral : le test de l'essai lit ses étapes ainsi).
+  b6a constant boolean := exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass
+                                    and a.attname = 'droit_dossier' and not a.attisdropped);
   verdicts jsonb := '[]'::jsonb;
 begin
   -- La migration d'abord : sans elle, une ligne le dit, en faute seulement si l'historique la porte sans retour arrière.
@@ -172,7 +178,7 @@ begin
     raise exception 'ESSAI_IMPOSSIBLE : jeu de départ introuvable, ou client déjà rattaché au cabinet';
   end if;
 
-  ids := jsonb_build_object('CAB', cabinet, 'AUTRE', gen_random_uuid())
+  ids := jsonb_build_object('CAB', cabinet, 'AUTRE', gen_random_uuid(), 'CLIENT', client)
     || jsonb_build_object('T', 'f1a00000-0000-4000-8000-0000000000a1', 'A', 'f1a00000-0000-4000-8000-0000000000a3',
       'J', 'f1a00000-0000-4000-8000-0000000000b1')
     || jsonb_build_object(
@@ -529,10 +535,10 @@ begin
       '42501', 'Une pièce ne se désigne exemplaire d''une facture, et ne cesse de l''être, que par l''application.'],
     array['controle', '64. le propriétaire non plus — ni, à plus forte raison, le rôle des Edge Functions', 'postgres', $q$update pieces set facture_id = '{F1}' where id = '{PV1}'$q$,
       '42501', 'Une pièce ne se désigne exemplaire d''une facture, et ne cesse de l''être, que par l''application.'],
-    array['controle', '65. le client qui dépose une pièce dans son dossier ne la dit pas exemplaire d''une facture', 'client_t', $q$insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, facture_id) values ('{PN}', '{T}', '{T}/essai-vf1a-pn.pdf', 'essai-vf1a-pn.pdf', 'vente', '{F1}')$q$,
+    array['controle', '65. le client qui dépose une pièce dans son dossier ne la dit pas exemplaire d''une facture', 'client_t', $q$insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier, type_piece, facture_id) values ('{PN}', '{T}', '{CLIENT}', '{T}/essai-vf1a-pn.pdf', 'essai-vf1a-pn.pdf', 'vente', '{F1}')$q$,
       '42501', 'Une pièce ne se désigne exemplaire d''une facture, et ne cesse de l''être, que par l''application.'],
-    array['controle', '66. son dépôt ordinaire passe toujours', 'client_t', $q$insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece) values ('{PN}', '{T}', '{T}/essai-vf1a-pn.pdf', 'essai-vf1a-pn.pdf', 'vente')$q$, 'OK', ''],
-    array['controle', '67. le client « Ventes » non plus', 'client_t_ventes', $q$insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, facture_id) values ('{PN}', '{T}', '{T}/essai-vf1a-pn.pdf', 'essai-vf1a-pn.pdf', 'vente', '{F1}')$q$,
+    array['controle', '66. son dépôt ordinaire passe toujours', 'client_t', $q$insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier, type_piece) values ('{PN}', '{T}', '{CLIENT}', '{T}/essai-vf1a-pn.pdf', 'essai-vf1a-pn.pdf', 'vente')$q$, 'OK', ''],
+    array['controle', '67. le client « Ventes » non plus', 'client_t_ventes', $q$insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier, type_piece, facture_id) values ('{PN}', '{T}', '{CLIENT}', '{T}/essai-vf1a-pn.pdf', 'essai-vf1a-pn.pdf', 'vente', '{F1}')$q$,
       '42501', 'Une pièce ne se désigne exemplaire d''une facture, et ne cesse de l''être, que par l''application.'],
     array['lecture', '68. le client ne met à jour aucune pièce de son dossier — la désignation pas davantage', 'client_t', $q$with m as (update pieces set facture_id = '{F1}' where id = '{PV1}' returning 1) select count(*)::text from m$q$,
       '', '0'],
@@ -610,8 +616,8 @@ begin
       'defaire_exemplaire_facture:false:true,designer_exemplaire_facture:false:true,garder_exemplaire_facture:false:false'],
     array['valeur', '155. ce qui contourne la RLS et ce qui ne la contourne pas, le chemin fixé, ce que chacune rend', 'postgres', $q$select string_agg(proname || ':' || prosecdef || ':' || coalesce(array_to_string(proconfig, ','), '-') || ':' || pg_get_function_result(oid), ',' order by proname collate "C") from pg_proc where pronamespace = 'public'::regnamespace and proname in ('designer_exemplaire_facture', 'defaire_exemplaire_facture', 'garder_exemplaire_facture')$q$, '',
       'defaire_exemplaire_facture:true:search_path=public:pieces,designer_exemplaire_facture:true:search_path=public:pieces,garder_exemplaire_facture:false:search_path=public:trigger'],
-    array['valeur', '156. les policies de pieces sont celles d''avant la migration (l''empreinte de identiteFacturesRecues.sql)', 'postgres', $q$select count(*) || ' ' || md5(string_agg(p.policyname || ' ' || p.roles::text || ' ' || p.cmd || ' ' || coalesce(p.qual, '-') || ' ' || coalesce(p.with_check, '-'), ' | ' order by p.policyname)) from (select * from pg_policies where not (policyname = 'deux_facteurs' and permissive = 'RESTRICTIVE')) p where p.schemaname = 'public' and p.tablename = 'pieces'$q$, '',
-      '4 95217063cdf4065ac70bf19b67c62fda'],
+    array['valeur', '156. les policies de pieces sont celles d''avant la migration (l''empreinte de identiteFacturesRecues.sql ; sous B6c, la sienne)', 'postgres', $q$select case when e = case when to_regprocedure('public.fichier_de_ses_depots(text)') is null then '4 95217063cdf4065ac70bf19b67c62fda' else '4 756beadb9c6a15858f55785b3b95717c' end then 'celles d''avant la migration' else e end from (select count(*) || ' ' || md5(string_agg(p.policyname || ' ' || p.roles::text || ' ' || p.cmd || ' ' || coalesce(p.qual, '-') || ' ' || coalesce(p.with_check, '-'), ' | ' order by p.policyname)) as e from (select * from pg_policies where not (policyname = 'deux_facteurs' and permissive = 'RESTRICTIVE')) p where p.schemaname = 'public' and p.tablename = 'pieces') x$q$, '',
+      'celles d''avant la migration'],
     array['valeur', '157. le réglage n''est nommé que par les fonctions de la désignation et de la déclaration, et par les deux gardes qui le lisent', 'postgres', $q$select string_agg(proname, ',' order by proname collate "C") from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%jd.exemplaire_facture%'$q$, '',
       'declarer_vente_hors_des_factures,defaire_exemplaire_facture,designer_exemplaire_facture,garder_designation_des_pieces,garder_exemplaire_facture,retirer_declaration_hors_des_factures'],
     array['valeur', '158. la garde des pièces figées compare toujours la ligne entière : la désignation et la déclaration y sont comprises', 'postgres', $q$select (prosrc like '%(to_jsonb(new) - array[''notes'', ''sous_dossier_id'', ''confiance'', ''updated_at''])%')::text from pg_proc where oid = 'public.garder_piece_validee()'::regprocedure$q$, '',
@@ -807,9 +813,9 @@ begin
       '42501', 'Une pièce ne se déclare vente hors des factures de l''application, et ne cesse de l''être, que par l''application.'],
     array['controle', '333. ni le rôle des Edge Functions', 'service', $q$update pieces set vente_hors_des_factures = true where id = '{PJ9}'$q$,
       '42501', 'Une pièce ne se déclare vente hors des factures de l''application, et ne cesse de l''être, que par l''application.'],
-    array['controle', '334. le client qui dépose une pièce ne la déclare pas (VF6-Q2)', 'client_t', $q$insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, vente_hors_des_factures) values ('{PN}', '{T}', '{T}/essai-vf1a-pn.pdf', 'essai-vf1a-pn.pdf', 'vente', true)$q$,
+    array['controle', '334. le client qui dépose une pièce ne la déclare pas (VF6-Q2)', 'client_t', $q$insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier, type_piece, vente_hors_des_factures) values ('{PN}', '{T}', '{CLIENT}', '{T}/essai-vf1a-pn.pdf', 'essai-vf1a-pn.pdf', 'vente', true)$q$,
       '42501', 'Une pièce ne se déclare vente hors des factures de l''application, et ne cesse de l''être, que par l''application.'],
-    array['controle', '335. le client « Ventes » non plus', 'client_t_ventes', $q$insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, vente_hors_des_factures) values ('{PN}', '{T}', '{T}/essai-vf1a-pn.pdf', 'essai-vf1a-pn.pdf', 'vente', true)$q$,
+    array['controle', '335. le client « Ventes » non plus', 'client_t_ventes', $q$insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier, type_piece, vente_hors_des_factures) values ('{PN}', '{T}', '{CLIENT}', '{T}/essai-vf1a-pn.pdf', 'essai-vf1a-pn.pdf', 'vente', true)$q$,
       '42501', 'Une pièce ne se déclare vente hors des factures de l''application, et ne cesse de l''être, que par l''application.'],
     array['controle', '336. un chef qui n''est pas super-administrateur n''insère pas une pièce déclarée', 'chef_simple', $q$insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, vente_hors_des_factures) values ('{PN2}', '{J}', '{J}/essai-vf6b-pn2.pdf', 'essai-vf6b-pn2.pdf', 'vente', true)$q$,
       '42501', 'Une pièce ne se déclare vente hors des factures de l''application, et ne cesse de l''être, que par l''application.'],
@@ -1080,6 +1086,9 @@ begin
             perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
             insert into memberships (user_id, dossier_id, role, droit_ventes, droit_banque)
               values (client, (ids ->> 'T')::uuid, 'client', etape[3] = 'client_t_ventes', etape[3] = 'client_t_ventes');
+            if b6a then
+              execute format('update memberships set droit_dossier = true where user_id = %L and dossier_id = %L', client, ids ->> 'T');
+            end if;
           end if;
           if etape[3] <> 'postgres' then
             execute format('set local role %I', case etape[3] when 'anon' then 'anon' when 'service' then 'service_role' else 'authenticated' end);
