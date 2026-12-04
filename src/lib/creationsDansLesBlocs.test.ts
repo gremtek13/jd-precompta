@@ -348,9 +348,10 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // (ACCES1), préparées le même jour : 12 ; puis la première (292, par l'outil) rangée : 11 préparées, l'export à 292 ;
     // puis la seconde (293, par l'outil) rangée : 10 préparées, l'export à 293 ; puis `refus_libere_le_justificatif` (NDFREF)
     // et `case_dossier_de_l_acces` (B6a), préparées : 12 ; puis `plan_depuis_la_balance` (PC6, 294, collée le 04/12/2026)
-    // rangée : 11 préparées, l'export à 294.
+    // rangée : 11 préparées, l'export à 294 ; puis `refus_libere_le_justificatif` (NDFREF, 295, par l'outil, le même jour)
+    // rangée : l'export à 295.
     expect(PREPAREES.length).toBeGreaterThanOrEqual(10)
-    expect(SCHEMA.length).toBeGreaterThanOrEqual(294)
+    expect(SCHEMA.length).toBeGreaterThanOrEqual(295)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
     // contraintes de paire (MCB5g, INV2, LIA2, AFF2, EL2 : quatre chacune), la boucle de la double authentification, le bloc

@@ -190,6 +190,8 @@ describe('« Mes notes de frais »', () => {
     act(() => { fireEvent.click(refuser); fireEvent.click(refuser) })
     expect(confirmer).toHaveBeenCalledTimes(1)
     expect(faux.appels).toEqual([{ nom: 'refuser_note_de_frais', args: { p_note_id: 's1', p_version_lue: 3, p_motif: 'Hors activité' } }])
+    // NDFREF en production (295) : la confirmation dit le justificatif libéré, comme la base le fait.
+    expect(confirmer.mock.calls[0][0]).toContain('libéré de la note')
     await act(async () => { faux.retenir.forEach((r) => r()) })
     expect(await screen.findByText(`La note n’est pas refusée : ${REFUS_DES_NOTES.version}`)).toBeTruthy()
     faux.erreur = null

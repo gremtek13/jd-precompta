@@ -395,7 +395,7 @@ export function confirmationDeLApprobation(n: NoteDeFrais): string {
 }
 
 /** La confirmation d'un refus. `refusLibere` dit ce que la base fait du justificatif — `REFUS_LIBERE_LE_JUSTIFICATIF_PREVU`
- *  (lib/notesDeFrais.ts), sans défaut : libéré (NDFREF-Q1 (A)), ou lié à la note refusée, comme aujourd'hui. */
+ *  (lib/notesDeFrais.ts), sans défaut : libéré (NDFREF-Q1 (A), en production depuis le 04/12/2026), ou lié à la note refusée, comme avant elle. */
 export function confirmationDuRefus(n: NoteDeFrais, motif: string, refusLibere: boolean): string {
   const justificatif = n.piece_id === null ? ''
     : refusLibere

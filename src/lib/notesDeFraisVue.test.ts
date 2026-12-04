@@ -183,8 +183,8 @@ describe('les gestes, aux règles des six fonctions', () => {
 })
 
 describe('les mots', () => {
-  it('le refus dit ce que devient le justificatif, selon la base (NDFREF-Q1 (A)) ; le drapeau baissé tant que la migration attend', () => {
-    expect(REFUS_LIBERE_LE_JUSTIFICATIF_PREVU).toBe(false)
+  it('le refus dit ce que devient le justificatif, selon la base (NDFREF-Q1 (A)) ; le drapeau levé, la migration en production (295)', () => {
+    expect(REFUS_LIBERE_LE_JUSTIFICATIF_PREVU).toBe(true)
     const avecPiece = note({ piece_id: 'p1' })
     expect(confirmationDuRefus(avecPiece, 'Hors activité', false))
       .toContain('Son justificatif reste lié à la note refusée : il ne pourra plus être supprimé.')

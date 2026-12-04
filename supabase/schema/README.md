@@ -76,7 +76,7 @@ qu'on cesse alors de le croire. Vérifié en s'y faisant prendre.
 
 **Une seule forme sert dans tout ce fichier, celle-ci** : l'agrégat de la requête ci-dessus (`string_agg(… order by version)`,
 sans saut de ligne final) et la boucle shell qui en retire le saut de ligne final par `head -c -1`, sur les fichiers triés par nom. C'est celle des valeurs relevées en
-production et sur les répliques (170 à 294 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
+production et sur les répliques (170 à 295 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
 `md5sum`, ou `md5(string_agg(…) || E'\n')` côté base — est tout aussi cohérente d'un côté à l'autre, et rend une AUTRE valeur
 (`e0bc3dfdf2af339129674a79a776c38e` à 269 fichiers, `98e4daae449cf2bb8deb557d3eeebd1d` à 272) : aucun paragraphe ne l'emploie, et
 une valeur de cette forme ne se compare jamais à celles d'ici.
@@ -1329,6 +1329,16 @@ du fichier), ses `\r\n` ramenés à `\n` (brute, `c72f1367…`). Collée depuis 
 494 `d8ea81a5…`, et la garde du retour les retire. Les trois contrôles, égaux en production et dans le dépôt : la dérive, 294
 fichiers, `4d93460535b705e2e1b3f7f4e7dbc9ac` ; l'inventaire et le socle inchangés (4 014 `309f7171…`, 85 `9f871c56…`).
 `planDepuisLaBalance.sql` 29/29 sur une copie portée à 294. Son retour reste dans `supabase/preparees/retour/`.
+
+**En production le 04/12/2026, `20261204203955_refus_libere_le_justificatif` (295), par l'outil (NDFREF)** : remplace
+`refuser_note_de_frais` (`7e9c2dc3…`) et `garder_note_de_frais` (`3964d0f0…`), libère les notes déjà refusées (aucune en
+production), récrit trois commentaires ; aucune table, colonne ni policy. Elle entre ici sous sa version, texte inchangé : la ligne
+d'historique, une seule instruction, 12 483 caractères, `da81925394e8c1aa05d00d660596f4cb`, l'empreinte du fichier préparé. Les trois
+contrôles, égaux en production et dans le dépôt : la dérive, 295 fichiers, `968e3b3b51a6a5eff36e32d5ab768620` ; l'inventaire et le
+socle inchangés (4 014 `309f7171…`, 85 `9f871c56…`). Sur une copie de `copie_a_293` portée à 295 (PC6 puis NDFREF, chacune sous sa
+ligne d'historique) : les mêmes trois valeurs et les deux corps ; `refusLibereLeJustificatif.sql` 17/17 (quatre mutations
+mordent), `notesDeFrais.sql` 84/84, `rls.sql` 343 · 1 531 · 0 · 207 sur 207, 8 EN ATTENTE. Son retour reste dans
+`supabase/preparees/retour/`.
 
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 

@@ -1,5 +1,5 @@
--- LE REFUS D'UNE NOTE DE FRAIS LIBÈRE SON JUSTIFICATIF (NDFREF-Q1 (A), 04/12/2026 ; la migration préparée
--- supabase/preparees/20261204130000_refus_libere_le_justificatif.sql, pas appliquée). Le récit : HISTORIQUE.md, « 04/12/2026 —
+-- LE REFUS D'UNE NOTE DE FRAIS LIBÈRE SON JUSTIFICATIF (NDFREF-Q1 (A), 04/12/2026 ; la migration
+-- supabase/schema/20261204203955_refus_libere_le_justificatif.sql, en production depuis le 04/12/2026, 295). Le récit : HISTORIQUE.md, « 04/12/2026 —
 -- NDFREF-Q1 (A) : LE REFUS D'UNE NOTE DE FRAIS LIBÈRE SON JUSTIFICATIF (PRÉPARÉE, PAS APPLIQUÉE) ». À rejouer après toute
 -- migration qui touche `notes_de_frais`, sa garde ou `refuser_note_de_frais` ; notesDeFrais.sql juge le reste des notes.
 --

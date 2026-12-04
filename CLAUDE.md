@@ -574,7 +574,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   L'écran, derrière `PART_NON_DEDUCTIBLE_PREVUE` BAISSÉ, à lever avec les moteurs (`PartNonDeductibleDeLaPiece.tsx`, `lib/partNonDeductibleVue.ts`) → « 04/12/2026 — PARTND : L'ÉCRAN DE LA PART NON DÉDUCTIBLE ».
   Le point 2 (les moteurs : 2035, situation, repères, CA3, concordance) fait le 04/12/2026 derrière le drapeau baissé → « PARTND, POINT 2 ».
   Le point 3 (les écritures : la part au compte `exploitant` du plan, la concordance « à régénérer ») fait le 04/12/2026 derrière le même drapeau ; le FEC (la ligne au 108 rangée avec la charge, sous la NatOp de l'écriture, sans poste, PARTNDE3-Q2 (A), sans migration) et la piste d'audit (la part citée, jamais un texte libre) le même jour ; l'assistant (point 5) le même jour, sa constante jumelle baissée, les parts lues au jeton de l'appelant pour ses contrôles, rien au modèle avant la levée (`agentComptablePartsPersonnelles.test.ts`) ; PARTNDF-Q1, PARTNDIA-Q1 à Q3 ouvertes → « PARTND, POINT 3 », « PARTND, LE FEC ET LA PISTE D'AUDIT », « PARTND, POINT 5 ».
-- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291, et PC6, 294 ; restent au tableau les onze, NDFREF et B6a comprises) : les seize d'alors s'appliquaient seules et en
+- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291, et PC6, 294, NDFREF, 295 ; restent au tableau dix-huit, B6a et les préparées du 04/12/2026 comprises) : les seize d'alors s'appliquaient seules et en
   chaîne (300, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
   d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression
   a sa ligne au contrôle 141 de `validationExercice.sql` ; tableau et ordre de collage : `docs/conceptions/60-…` → « LA RÉPÉTITION
@@ -1150,7 +1150,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
     DEMANDES, À L'ÉCRAN » ; B4 en production depuis le 03/12/2026 (287, `achats_du_client`, `ACHATS_DU_CLIENT_PREVUS` levé ; la réception par « Achats » faite le 12/11/2026 dans `plateforme-agreee`, la pièce écrite par le serveur,
     déjà déployée, ouverte par la case → « B4R : LA RÉCEPTION PAR L'ACCÈS « ACHATS » »), ses écrans sous le même drapeau (B5 : « Mes achats », la section de
     la fiche d'une pièce d'achat) → « B5 : LES ACHATS DU CLIENT, À L'ÉCRAN » ; B7 en production depuis le 03/12/2026 (288, `notes_de_frais`,
-    le rôle `personnel` au 421000, `NOTES_DE_FRAIS_PREVUES` levé ; B7-Q1 à Q4), ses écrans (B8) sous le même drapeau, la case
+    le rôle `personnel` au 421000, `NOTES_DE_FRAIS_PREVUES` levé ; B7-Q1 à Q4 ; le refus d'une note libère son justificatif, en production depuis
+    le 04/12/2026, 295, par l'outil, `refus_libere_le_justificatif`, `REFUS_LIBERE_LE_JUSTIFICATIF_PREVU` levé, NDFREF-Q1 (A) → « NDFREF EN PRODUCTION (295) »), ses écrans (B8) sous le même drapeau, la case
     dite par l'onglet Accès → « B7 : LES NOTES DE FRAIS, EN BASE », « CINQ MIGRATIONS EN PRODUCTION (285 À 289) » ;
     « LE RAPPROCHEMENT PROPOSÉ PAR L'ENCAISSEMENT (C6, LIGNE 51.5) »,
     « TROIS CASES DE PLUS : « ACHATS », « NOTES DE FRAIS », « DOCUMENTS » (B1, LIGNE 51.5) ».

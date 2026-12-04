@@ -49,6 +49,11 @@ en faute) ; `seules 25` juste de nouveau, `rls.sql` 346 · 1 573 · 0 · 216 sur
 25, 20) juste, `rls.sql` 368 · 1 804 · 0 · 241 sur 241 au bout, la signature, le socle (85) et l'inventaire (4 014) du départ
 rendus après les retours ; le banc du leurre SÛR. → HISTORIQUE.md, « 04/12/2026 — B6C RELUE ».
 
+**NDFREF en production le 04/12/2026, par l'outil (295)**, sous `20261204203955` (`da819253`, la ligne d'historique égale au
+fichier) : rangée dans l'export, son retour dans `preparees/retour/` ; retirée du tableau (23) : la chaîne joue 12 à 18, 24 à 32,
+puis 20. Aucune préparée restante ne remplace `garder_note_de_frais` ni `refuser_note_de_frais`. → HISTORIQUE.md, « 04/12/2026 —
+NDFREF EN PRODUCTION (295) ».
+
 ## La répétition refaite à 284 (03/12/2026)
 
 Rien en production : des lectures du catalogue de la production seulement, pour les empreintes. Une copie de `replique_282` portée
