@@ -82,7 +82,7 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
 4. **Importer le relevé de décembre en direct** : Banque → carte « Importer un relevé bancaire » → `fichiers/releve-2026-12.csv`
    (le CSV, pas l'OFX : un OFX ne porte qu'un solde, celui de la fin, et ne se contrôle donc pas — décembre resterait « non
    couvert » dans « Mon année » du praticien, section 4) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et les deux
-   lignes « Prises pour des soldes, non importées » (01/12/2026, 26 746,37 € ; 31/12/2026, 27 722,27 €) : le contrôle du
+   lignes « Prises pour des soldes, non importées » (01/12/2026, 26 854,07 € ; 31/12/2026, 27 829,97 €) : le contrôle du
    solde ne dit RIEN quand le relevé boucle et se raccorde à novembre — seul un écart se dirait, avant le clic ; « Importer 17 lignes » : « 17 lignes importées,
    2 lignes de solde écartées ».
 5. **Justificatifs** → « + Ajouter des documents » → les six PDF `fichiers/facture-*.pdf` : la lecture (OCR) cite le
@@ -97,7 +97,8 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
 7. **Écritures** (exercice 2026) : la section « Ventes facturées » vient d'abord, avec les seules sources dont l'écriture est
    de 2026 (DEMO2-Q7 (A)) : une phrase compte celles des autres exercices sans les montrer — en 2025, les sources validées se
    replient sous « Montrer les 46 sources validées » ; ce qui reste à écrire, à réécrire ou à retirer se montre toujours. Ses
-   46 encaissements de 2026, « à jour », se replient de même sous « Montrer les 46 sources à jour » (DEMO3-Q1 (A)) : le
+   47 encaissements de 2026 — dont celui de M2025-0046, la facture du 03/12/2025 réglée par virement le 09/01/2026 (2.1) —,
+   « à jour », se replient de même sous « Montrer les 47 sources à jour » (DEMO3-Q1 (A)) : le
    brouillon suit de près, et un clic les montre au besoin. « Générer les écritures manquantes (N) » ne compte et n'écrit que
    les pièces validées **payées** qui n'ont pas d'écriture : la pièce de Pharmadémo, associée en 3, seule (« (1) ») tant que
    les six de décembre ne sont pas validées et associées ; avec elles, validées et associées en 5 (« (7) »). Une pièce validée
@@ -112,6 +113,9 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
 1. **Factures émises** : la série M2026-…, une facture validée et figée ; la facture **en retard** (M2026-0040, échue le
    22/10/2026) et le geste de relance — « … » au bout de sa ligne, puis « Relancer », comme « Avoir » (l'e-mail ne part que sur un clic ; ne pas l'envoyer pendant la séance, l'adresse
    d'un « Particulier » fictif n'existe pas). Dire : « une facture validée ne se modifie plus : un avoir, puis une nouvelle ».
+   Si l'interlocuteur demande ce que devient une facture de fin d'année : **M2025-0046** (03/12/2025, 107,70 €), restée due au
+   31/12/2025, est réglée par le crédit « VIR SEPA HONORAIRES M2025-0046 » du 09/01/2026 (Banque, exercice 2026, janvier) — en
+   trésorerie, une recette de 2026 ; 2025, validé, n'en change pas.
 2. **Plateforme agréée** : dans la **Vue d'ensemble** (pas dans « Informations du dossier »), l'encart « Facture
    électronique » : « À compléter : 2 points » — aucune plateforme de réception reliée, aucune adresse de réception déclarée,
    et son bouton « Régler dans Justificatifs », qui mène à l'onglet où « Plateforme du client » et « Adresse de réception » se règlent ; dire ce qui est prêt (le CII, le dépôt sur la plateforme du client, la réception,
@@ -161,9 +165,12 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
    clôturé », DEMO2-Q9 (A)) : le script a joué le geste de l'écran, et la Clôture n'offre plus « 🔒 Clôturer l'exercice »,
    irréversible, mais « ↻ Rattraper la purge » (la purge du texte lu des pièces de vente validées depuis la clôture : il n'y
    en a aucune) — inutile de le cliquer. Dire : « valider fige les comptes ; clôturer met fin aux réclamations et purge ce qui
-   n'a plus à être gardé ».
-2. **Écritures**, exercice 2025 : télécharger le **FEC** (« Exporter FEC 2025 (validé) » ; 415 lignes, 188 écritures ; le fichier se nomme `A_COMPLETERFEC20251231.txt` : le
-   dossier fictif n'a pas de SIREN, et le nom légal en commence par lui), puis l'**export vers un logiciel
+   n'a plus à être gardé ». Plus bas, l'estimation des cotisations de **2025** se lit aussi (le script a posé le volet social
+   de 2025, hors de l'empreinte de l'exercice validé) : assiette 28 347 € (revenu brut social 38 307 €), **3 212 €** à la
+   charge du praticien, la CARPIMKO **6 695 €**, et la régularisation (« À rembourser par l'Urssaf en 2026 », 5 325 €).
+2. **Écritures**, exercice 2025 : télécharger le **FEC** (« Exporter FEC 2025 (validé) » ; 415 lignes, 188 écritures ; le fichier se nomme `123456782FEC20251231.txt` :
+   le nom légal commence par le SIREN, ici celui, **fictif**, des jeux d'essai de l'application — à dire si l'on regarde le
+   nom), puis l'**export vers un logiciel
    comptable**, profil ACD (le FEC remis en forme, Windows-1252, et les justificatifs en ZIP sous leur référence). Les réglages
    du dossier pour ce logiciel sont **à saisir** — aucun n'est préchoisi : la longueur des comptes, le code de chacun des cinq
    journaux, la forme des tiers — puis « Enregistrer ces réglages » ; les saisir avant la séance (ce que l'expert-comptable
@@ -175,8 +182,8 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
    2035 et les écritures, les dotations à écrire ; puis « À lire avant de valider » (le doublon, le 512 contre le relevé du
    31/12, l'échéance d'emprunt de décembre). Dire : « on sait toujours ce qui retient ». Plus bas, **l'estimation des
    cotisations de 2026** (DEMO2-Q3 (A) : le script a posé le début d'activité, le 01/03/2019, et le volet social, auxiliaire
-   médical) : « Cotisations Urssaf estimées sur les revenus 2026 », assiette 33 595 € (revenu brut social 45 399 € moins
-   l'abattement de 26 %), **3 803 €** à la charge du praticien, puis la retraite de la **CARPIMKO**, **7 778 €** (chiffres du
+   médical) : « Cotisations Urssaf estimées sur les revenus 2026 », assiette 33 674 € (revenu brut social 45 506 € moins
+   l'abattement de 26 %), **3 813 €** à la charge du praticien, puis la retraite de la **CARPIMKO**, **7 794 €** (chiffres du
    banc au 14/01/2027, sur l'année tenue au 30 novembre). La ligne « Contribution de 3,25 % » (109 €) vient de ce que les
    honoraires conventionnés saisis sont 90 % des recettes : le dire, ou ne pas s'y arrêter (question DEMO4-Q1). Dire : « une
    estimation, comme le simulateur de l'Urssaf ; seul l'avis de l'organisme chiffre ».

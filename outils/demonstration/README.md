@@ -49,7 +49,10 @@ deux fois et pas juin — et celui de la fin de 2024 aussi ; en janvier 2027, «
 de décembre ne sont pas tous classés), les dotations de 2026 non écrites ; et, pour que l'estimation des cotisations de 2026
 se montre (DEMO2-Q3 (A)) : le début d'activité au 01/03/2019 et l'ACRE « non » posés par
 `enregistrer_parametres_des_cotisations`, le volet social de 2026 (auxiliaire médical, donc la CARPIMKO ; honoraires
-conventionnés : 90 % des recettes de 2026 au 30 novembre, arrondis à l'euro inférieur). Les pièces portent un nom de fichier
+conventionnés : 90 % des recettes de 2026 au 30 novembre, arrondis à l'euro inférieur), et celui de 2025, sur la même règle
+(90 % de AA de 2025), pour que l'estimation de 2025 ne dise plus « Choisissez la profession » : posé après la validation,
+il n'entre ni dans l'empreinte ni dans l'instantané. La facture de décembre 2025 restée due au 31/12 (M2025-0046) est réglée
+par un virement du 09/01/2026, encaissé et écrit en 2026 (rien ne change en 2025, validé). Les pièces portent un nom de fichier
 fictif qui dit ce qu'elles sont (« facture-hygiene-plus-2026-08-02.pdf », « photo-ticket-… » pour le doublon, DEMO2-Q1 (A)).
 Le relevé de décembre (`fichiers/`) sépare les deux parts de l'assurance maladie : la CPAM ne verse que l'obligatoire, une
 mutuelle fictive la complémentaire, quatre jours après la journée (DEMO2-Q5 (A)) ; le solde de fin d'année est inchangé. Joué
@@ -94,7 +97,9 @@ d'archive de 2025, INAL5) puis faite par un super-administrateur, et sa restaura
 demonstration "<adresse>" <dossier hors du dépôt>` écrit, par les fonctions des écrans, le FEC 2025 (18 et 22 champs), le FEC 2026
 en cours, l'export ACD et son archive, la piste d'audit et le PDF de la 2035 ; `node outils/fec/controleur.mjs fec|acd|confronter …`
 les juge sans aucune fonction de l'application (article A47 A-1, Windows-1252, archive, 2035 et relevé du 31/12). Le FEC s'appelle
-`A_COMPLETERFEC20251231.txt` tant que le dossier n'a pas de SIRET (EXPDEMO-Q1).
+`123456782FEC20251231.txt` : le dossier porte le SIRET fictif des jeux d'essai (`12345678200010`, valide à la clé de Luhn),
+posé à sa création, avant toute facture — il entre dans l'émetteur figé des factures et l'en-tête de l'instantané de la 2035
+(EXPDEMO-Q1 ; avant, `A_COMPLETERFEC20251231.txt`).
 
 ## Le fichier de sauvegarde (16/11/2026)
 

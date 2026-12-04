@@ -279,11 +279,18 @@ const gestesDesPieces = (pieces: readonly Piece[]): Geste[] => chunk(pieces, 50)
     vues.set(ref, ligne.id)
   }
 }
+// LE SIRET DU DOSSIER (DEMO-DONNEES, 04/12/2026) : FICTIF, celui des jeux d'essai du dépôt (SIRET_FICTIF de src/test/fecFictif.ts et
+// src/test/adressesReception.ts : le SIREN 123456782, juste à la clé de Luhn comme le SIRET). Sans lui, le FEC s'appelait
+// « A_COMPLETERFEC20251231.txt » (EXPDEMO-Q1) et la 2035 n'en portait pas. Posé à la création du dossier, AVANT toute facture :
+// chaque facture validée le porte comme émetteur (le formulaire le reprend du dossier), et l'instantané de la 2035 de 2025 dans
+// son en-tête (celui que la Clôture compose) — tout est figé à la validation du script, rien n'est changé après. Exonéré sans
+// numéro de TVA attribué (`numero_tva_attribue` faux), aucun numéro de TVA ne s'en déduit (`numero_tva_du_vendeur`).
+const SIRET_DU_DOSSIER = '12345678200010'
 const gestesDesFactures = (factures: readonly FactureDemo[]): Geste[] => [...factures].sort((p, q) => p.facture.date_emission.localeCompare(q.facture.date_emission)).map((f) => ({
   tag: `facture du ${f.facture.date_emission}`,
   sql: `select enregistrer_facture('${DOSSIER}', null, ${js({
     type: 'facture', type_client: 'non_assujetti', tiers_nom: f.facture.tiers_nom, date_emission: f.facture.date_emission, date_echeance: f.facture.date_echeance ?? null,
-    mentions_legales: mention, emetteur_nom: NOM_DU_DOSSIER, emetteur_siret: null, emetteur_adresse: null,
+    mentions_legales: mention, emetteur_nom: NOM_DU_DOSSIER, emetteur_siret: SIRET_DU_DOSSIER, emetteur_adresse: null,
     montant_ht: f.facture.montant_ttc, montant_tva: 0, montant_ttc: f.facture.montant_ttc, contact_id: null, nature_operation: 'services',
   })}, ${js([{ designation: f.ligne.designation, quantite: f.ligne.quantite, prix_unitaire_ht: f.ligne.prix_unitaire_ht, taux_tva: 0 }])}, true)`,
 }))
@@ -298,6 +305,19 @@ function gestesDesEncaissements(factures: readonly FactureTiree[], ligneDuCredit
     const montant = f.facture.montant_ttc
     return [{ tag: `encaissement ${deLaBase[i].numero}`, sql: `select enregistrer_encaissement('${DOSSIER}', '${deLaBase[i].id}', '${f.paiement.date}', ${montant}, ${lit(f.paiement.moyen)}, ${f.paiement.moyen === 'virement' ? `'${ligneDuCredit(f.facture.id)}'` : 'null'}, ${js([{ taux: 0, montant }])})` }]
   })
+}
+/** L'encaissement, par le virement de janvier 2026, de la facture de décembre 2025 restée due (annees.mts, `dueDe2025`) : la
+ *  facture se retrouve en base par le numéro que la série lui a donné, vérifié contre sa date et son montant. */
+function gesteDeLaDueDe2025(): Geste {
+  const d = a26.dueDe2025
+  const f = lire().factures.find((x) => x.numero === d.numero)
+  if (!f || f.date_emission !== d.facture.facture.date_emission || Math.round(Number(f.montant_ttc) * 100) !== Math.round(d.facture.facture.montant_ttc * 100)) {
+    throw new Error(`La facture restée due de 2025 n'est pas ${d.numero} en base (${JSON.stringify(f ?? null).slice(0, 200)}).`)
+  }
+  const ligne = ligneDe2026(d.facture.facture.id)
+  if (!ligne) throw new Error(`Le crédit de janvier 2026 de ${d.numero} n'est pas au relevé.`)
+  const montant = d.facture.facture.montant_ttc
+  return { tag: `encaissement ${d.numero} (facture de 2025)`, sql: `select enregistrer_encaissement('${DOSSIER}', '${f.id}', '${d.paiement.date}', ${montant}, 'virement', '${ligne}', ${js([{ taux: 0, montant }])})` }
 }
 function gestesDeLaCaisse(ops: readonly OperationCaisse[]): Geste[] {
   return [...ops].sort((p, q) => p.date.localeCompare(q.date)).map((op) => {
@@ -359,11 +379,11 @@ function gestesDesAssociations(associations: readonly { paiement: PaiementAssura
 // L'activité du dossier, et l'en-tête de la 2035 que l'instantané validé garde : celui que la Clôture compose (le nom, le
 // libellé NAF et le SIRET du dossier, useClotureDuDossier.ts) — lireInstantane2035 refuse un en-tête sans eux.
 const LIBELLE_NAF = 'Activités des professionnels de la rééducation'
-const ENTETE_2035 = { nom: NOM_DU_DOSSIER, activite: LIBELLE_NAF, siret: null }
+const ENTETE_2035 = { nom: NOM_DU_DOSSIER, activite: LIBELLE_NAF, siret: SIRET_DU_DOSSIER }
 
 // ── 1. Le dossier ─────────────────────────────────────────────────────────────────────────────────────────────────────
 jouer('1. le dossier, son modèle, son statut de TVA, la bascule, son compte, sa balance reprise', [
-  { tag: 'dossier', sql: `insert into dossiers (id, nom, code_naf, libelle_naf) values ('${DOSSIER}', ${lit(NOM_DU_DOSSIER)}, '86.90E', ${lit(LIBELLE_NAF)})`, attendu: 1 },
+  { tag: 'dossier', sql: `insert into dossiers (id, nom, siret, code_naf, libelle_naf) values ('${DOSSIER}', ${lit(NOM_DU_DOSSIER)}, '${SIRET_DU_DOSSIER}', '86.90E', ${lit(LIBELLE_NAF)})`, attendu: 1 },
   { tag: 'modèle', sql: `update dossiers set compte_notes_de_frais = '${MODELE.compteNotesDeFrais}' where id = '${DOSSIER}'`, attendu: 1 },
   { tag: 'statut de TVA', sql: `update dossiers set statut_tva = 'exonere', article_exoneration = 'cgi_261_4_1' where id = '${DOSSIER}'`, attendu: 1 },
   { tag: 'bascule', sql: `update dossiers set ventes_par_les_factures = true where id = '${DOSSIER}'`, attendu: 1 },
@@ -488,7 +508,7 @@ jouer('4b. les pièces et les échéances de 2026', [...gestesDesPieces([...a26.
 jouer('4c. les factures de 2026', gestesDesFactures(a26.factures))
 capturer('factures_emises')
 const ligneDe2026 = (factureId: string) => lignes26.find((l) => { const x = mouvementDe.get(l.id)!; return x.classement.type === 'encaissements' && x.classement.factureId === factureId })?.id ?? null
-jouer('4d. les encaissements de 2026', gestesDesEncaissements(a26.factures, ligneDe2026))
+jouer('4d. les encaissements de 2026', [...gestesDesEncaissements(a26.factures, ligneDe2026), gesteDeLaDueDe2025()])
 capturer('encaissements_factures')
 jouer('4e. la caisse de 2026', gestesDeLaCaisse(a26.operationsDeCaisse))
 capturer('operations_caisse')
@@ -520,12 +540,23 @@ jouer('4k. les seuils de l’alerte du chiffre d’affaires', [
 const DEBUT_D_ACTIVITE = '2019-03-01'
 {
   const vides = { debut_activite: null, acre: null, taux_dentiste: null, cumul_emploi_retraite: null, dispense_complementaire: null, exoneration_zone_prioritaire: null }
-  const recettes26 = arrondirPourFormulaire(ecranDeValidation(2026, [ANNEE], lire(), '2026-12-15').valeurs, 2026).get('AD') ?? 0
+  const lu = lire()
+  const recettes26 = arrondirPourFormulaire(ecranDeValidation(2026, [ANNEE], lu, '2026-12-15').valeurs, 2026).get('AD') ?? 0
   if (recettes26 <= 0) throw new Error('Les recettes de 2026 (ligne 4) sont nulles : le volet social ne se remplit pas.')
   const honoraires = Math.floor(recettes26 * 0.9)
-  console.log(`4l. le volet social de 2026 : recettes (AD) ${recettes26}, honoraires conventionnés (DSAV) ${honoraires}`)
-  jouer('4l. les paramètres des cotisations et le volet social de 2026', [
+  // LE VOLET SOCIAL DE 2025 (DEMO-DONNEES, 04/12/2026) : sans lui, l'estimation des cotisations de 2025 disait « Choisissez la
+  // profession ». La même profession, et la même règle fictive (90 % des recettes de la ligne 4 de la 2035 de 2025, celle que la
+  // validation a figée, arrondis à l'euro inférieur). Le volet social n'est ni figé par la validation ni compté dans son
+  // empreinte (aucune garde, aucune fonction de la validation ne lit `volet_social_pamc`) : l'écrire après elle ne touche à
+  // rien de 2025 validé. Le début d'activité est une donnée du dossier (`debuts_d_activite`), posée une fois ci-dessous ; l'ACRE ne
+  // joue pas en 2025 (une activité de plus d'un an au 1er janvier), et les paramètres de 2025, figés, ne s'écrivent plus.
+  const recettes25 = arrondirPourFormulaire(ecranDeValidation(ANNEE, [ANNEE], lu, '2026-12-15').valeurs, ANNEE).get('AD') ?? 0
+  if (recettes25 <= 0) throw new Error('Les recettes de 2025 (ligne 4) sont nulles : le volet social ne se remplit pas.')
+  const honoraires25 = Math.floor(recettes25 * 0.9)
+  console.log(`4l. le volet social de 2025 : recettes (AD) ${recettes25}, honoraires conventionnés (DSAV) ${honoraires25} ; de 2026 : recettes (AD) ${recettes26}, honoraires conventionnés (DSAV) ${honoraires}`)
+  jouer('4l. les paramètres des cotisations et le volet social de 2025 et de 2026', [
     { tag: 'paramètres des cotisations 2026', sql: `select enregistrer_parametres_des_cotisations('${DOSSIER}', 2026, ${js(vides)}, ${js({ ...vides, debut_activite: DEBUT_D_ACTIVITE, acre: false })})` },
+    { tag: 'volet social 2025', sql: `insert into volet_social_pamc (dossier_id, annee, profession, remplacant, recettes_brutes, honoraires_conventionnes, depassements, recettes_structures) values ('${DOSSIER}', ${ANNEE}, 'auxiliaire_medical', false, null, ${honoraires25}, 0, 0)`, attendu: 1 },
     { tag: 'volet social 2026', sql: `insert into volet_social_pamc (dossier_id, annee, profession, remplacant, recettes_brutes, honoraires_conventionnes, depassements, recettes_structures) values ('${DOSSIER}', 2026, 'auxiliaire_medical', false, null, ${honoraires}, 0, 0)`, attendu: 1 },
   ])
 }

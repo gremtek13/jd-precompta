@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { ANNEE, MODELE, PLAN, ReleveEnBase } from '../../src/test/repetitionTiree'
-import { formaterFec, numerotationValidee } from '../../src/lib/fec'
+import { formaterFec, nomFichierFec, numerotationValidee } from '../../src/lib/fec'
 import { lireInstantane2035 } from '../../src/lib/validationExercice'
 import { mettreEnFormePourAcd, REGLAGES_PROPOSES_ACD } from '../../src/lib/profilsDExport'
 import { chiffreDAffairesDesSources, jugerLaHausse } from '../../src/lib/hausseDuChiffreDAffaires'
@@ -94,7 +94,7 @@ const fec = formaterFec(numerotationValidee(lu.brouillon.filter((e) => e.date <=
 const lignesFec = fec.split('\n').filter((l) => l.trim() !== '').length - 1
 const ecritures = new Set(fec.split('\n').slice(1).map((l) => l.split('\t').slice(0, 3).join('|')).filter((k) => k !== '')).size
 const acd = mettreEnFormePourAcd(fec, REGLAGES_PROPOSES_ACD)
-console.log(`4. le FEC de 2025 relu des colonnes figées : ${lignesFec} lignes, ${ecritures} écritures ; l'export ACD : ${acd.ok ? `${acd.ecritures} écritures, ${acd.octets.length} octets en Windows-1252` : `REFUSÉ (${JSON.stringify(acd).slice(0, 300)})`}`)
+console.log(`4. le FEC de 2025 relu des colonnes figées (${nomFichierFec(requete(`select siret from dossiers where id = '${DOSSIER}'`) || null, ANNEE)}) : ${lignesFec} lignes, ${ecritures} écritures ; l'export ACD : ${acd.ok ? `${acd.ecritures} écritures, ${acd.octets.length} octets en Windows-1252` : `REFUSÉ (${JSON.stringify(acd).slice(0, 300)})`}`)
 writeFileSync(`${tmpdir()}/demonstration-fec-2025.txt`, fec)
 // Le FEC jugé par le contrôleur indépendant (outils/fec/controleur.mjs : rien de src/), puis confronté à la 2035 validée et au
 // solde du relevé du 31/12 ; et aucune PieceRef en double parmi les pièces du dossier, relues de la base (EXPDEMO).
@@ -120,24 +120,26 @@ for (const p of e26.etat.prealables) console.log(`   ${p.bloquant ? '[bloquant]'
 // DEMO2-Q9 : 2025 clôturé (la Clôture n'offre plus « Clôturer l'exercice ») ; DEMO2-Q3 : l'estimation des cotisations de 2026,
 // calculée comme la carte du volet social la calcule (VoletSocialCard.tsx), sur les lignes relues sous le chef.
 console.log(`   exercices clôturés : ${sous(CHEF, `select coalesce(string_agg(annee::text, ', ' order by annee), 'aucun') from exercices_clotures where dossier_id = '${DOSSIER}'`)}`)
-{
-  const f26 = arrondirPourFormulaire(e26.valeurs, 2026)
-  const volet = JSON.parse(sous(CHEF, `select coalesce(row_to_json(v)::text, 'null') from volet_social_pamc v where dossier_id = '${DOSSIER}' and annee = 2026`)) as VoletSocialPamc | null
+// DEMO-DONNEES (04/12/2026) : l'estimation de 2025 aussi (le volet social de 2025 posé par le script, sur la 2035 validée).
+for (const an of [ANNEE, 2026]) {
+  const f = arrondirPourFormulaire(an === 2026 ? e26.valeurs : ecranDeValidation(an, [ANNEE], lu, '2026-12-15').valeurs, an)
+  const volet = JSON.parse(sous(CHEF, `select coalesce(row_to_json(v)::text, 'null') from volet_social_pamc v where dossier_id = '${DOSSIER}' and annee = ${an}`)) as VoletSocialPamc | null
   const debut = sous(CHEF, `select coalesce(max(date_debut)::text, '') from debuts_d_activite where dossier_id = '${DOSSIER}'`) || null
-  const acre = sous(CHEF, `select coalesce(max(acre::text), '') from parametres_des_cotisations where dossier_id = '${DOSSIER}' and annee = 2026`)
-  if (volet === null) throw new Error('Le volet social de 2026 n’est pas en base.')
+  const acre = sous(CHEF, `select coalesce(max(acre::text), '') from parametres_des_cotisations where dossier_id = '${DOSSIER}' and annee = ${an}`)
+  if (volet === null) throw new Error(`Le volet social de ${an} n’est pas en base.`)
   const entree: EntreeEstimation = {
-    annee: 2026, profession: volet.profession, remplacant: volet.remplacant, revenuBrutSocial: (f26.get('DD') ?? 0) - (f26.get('DC') ?? 0),
-    revenuProfessionnelPositif: (f26.get('CP') ?? 0) > 0, recettesBrutes: recettesBrutesRetenues(volet, f26.get('AD') ?? 0).montant,
+    annee: an, profession: volet.profession, remplacant: volet.remplacant, revenuBrutSocial: (f.get('DD') ?? 0) - (f.get('DC') ?? 0),
+    revenuProfessionnelPositif: (f.get('CP') ?? 0) > 0, recettesBrutes: recettesBrutesRetenues(volet, f.get('AD') ?? 0).montant,
     honorairesConventionnes: volet.honoraires_conventionnes === null ? null : Number(volet.honoraires_conventionnes),
     depassements: volet.depassements === null ? null : Number(volet.depassements),
     parametres: { tenus: true, debutActivite: debut, acre: acre === '' ? null : acre === 'true', tauxDentiste: null },
   }
   const urssaf = estimerCotisationsUrssaf(entree)
   const retraite = estimerLaRetraiteAffichee(entree, { tenues: true, cumul: null, dispense: null, exoneration: { tenue: true, exoneration: null } })
-  console.log(`   l'estimation des cotisations de 2026 (profession ${volet.profession}, début ${debut}, ACRE ${acre}, DSAV ${volet.honoraires_conventionnes}) : `
+  console.log(`   l'estimation des cotisations de ${an} (profession ${volet.profession}, début ${debut}, ACRE ${acre || 'non dite'}, DSAV ${volet.honoraires_conventionnes}, revenu brut social ${entree.revenuBrutSocial}) : `
     + `${urssaf.disponible ? `Urssaf ${urssaf.estimation.total} € sur une assiette de ${urssaf.estimation.assiette} €` : `INDISPONIBLE (${urssaf.motif})`} ; `
     + `retraite (${retraite.disponible ? `${retraite.estimation.caisse}) ${retraite.estimation.total / 100} €` : `indisponible : ${retraite.motif})`}`)
+  if (urssaf.disponible) console.log(`     le détail : ${JSON.stringify(urssaf.estimation).slice(0, 1500)}`)
 }
 const sources = {
   dossierId: DOSSIER, piecesDeVente: lu.pieces.filter((p) => p.type_piece === 'vente'), lignes: lu.lignes, ventilations: [], reglements: [], categories: lu.categories,
@@ -160,6 +162,10 @@ for (const jour of ['2026-12-15', '2027-01-15']) {
 }
 console.log(`   seuils en base : ${sous(CHEF, `select seuil_de_hausse || ' % / ' || seuil_de_baisse || ' %' from seuils_du_chiffre_d_affaires where dossier_id = '${DOSSIER}'`)}`)
 console.log(`   factures en retard au 15/12/2026 : ${sous(CHEF, `select count(*) || ' (' || string_agg(numero || ', ' || montant_ttc || ' €, échue le ' || date_echeance, ' ; ') || ')' from factures_emises f where dossier_id = '${DOSSIER}' and date_echeance < '2026-12-15' and not exists (select 1 from encaissements_factures e where e.facture_id = f.id)`)}`)
+// DEMO-DONNEES (04/12/2026) : la facture de décembre 2025 restée due au 31/12 est encaissée en janvier 2026, et aucune facture
+// de 2025 ne reste sans encaissement (sa fiche disait « reste … € » sans explication).
+console.log(`   factures de 2025 encaissées en 2026 : ${sous(CHEF, `select coalesce(string_agg(f.numero || ' du ' || f.date_emission || ', ' || f.montant_ttc || ' € encaissés le ' || e.date_encaissement || ' (' || e.moyen || ', mouvement ' || coalesce(l.date::text || ' ' || l.libelle || ' ' || l.statut, 'aucun') || ')', ' ; '), 'aucune') from factures_emises f join encaissements_factures e on e.facture_id = f.id left join lignes_bancaires l on l.id = e.ligne_bancaire_id where f.dossier_id = '${DOSSIER}' and f.date_emission < '2026-01-01' and e.date_encaissement >= '2026-01-01'`)} ; `
+  + `factures sans encaissement : ${sous(CHEF, `select coalesce(string_agg(numero, ', ' order by numero), 'aucune') from factures_emises f where dossier_id = '${DOSSIER}' and not exists (select 1 from encaissements_factures e where e.facture_id = f.id)`)}`)
 console.log(`   paiements de l'assurance maladie non associés : ${sous(CHEF, `select count(*) from paiements_assurance_maladie p where dossier_id = '${DOSSIER}' and not exists (select 1 from paiements_assurance_maladie_mouvements a where a.paiement_id = p.id)`)} ; `
   + `mouvements à traiter : ${lu.lignes.filter((l) => l.statut === 'non_rapprochee').map((l) => `${l.date} ${l.libelle} ${l.montant}`).join(' | ')} ; pièces à valider : ${lu.pieces.filter((p) => p.statut === 'a_valider').length}`)
 
