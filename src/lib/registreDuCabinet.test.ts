@@ -119,7 +119,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/components/PaiementsAssuranceMaladie.tsx', 16, BRANCHE_CLIENT],
   // VOIX_CLIENT
   ['src/lib/achatsClientLecture.ts', 6, VOIX_CLIENT],
-  ['src/lib/achatsClientVue.ts', 12, VOIX_CLIENT],
+  ['src/lib/achatsClientVue.ts', 14, VOIX_CLIENT],
   ['src/lib/adresseCollecte.ts', 5, VOIX_CLIENT],
   ['src/lib/analyseClient.ts', 22, VOIX_CLIENT],
   ['src/lib/analyseClientLecture.ts', 2, VOIX_CLIENT],
@@ -161,7 +161,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/etatDuDossier.ts', 9, VOIX_CLIENT],
   ['src/lib/factureAssuranceMaladieLecture.ts', 5, VOIX_CLIENT],
   ['src/lib/factureAssuranceMaladieVue.ts', 20, VOIX_CLIENT],
-  ['src/lib/journalDeLEspaceClient.ts', 13, VOIX_CLIENT],
+  ['src/lib/journalDeLEspaceClient.ts', 12, VOIX_CLIENT],
   ['src/lib/lectureDesPieces.ts', 2, VOIX_CLIENT],
   ['src/lib/lettresDuClient.ts', 9, VOIX_CLIENT],
   ['src/lib/lettresDuClientLecture.ts', 2, VOIX_CLIENT],

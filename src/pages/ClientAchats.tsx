@@ -9,7 +9,7 @@ import {
   echeanceLueSurLaFacture, LIBELLES_DES_MOYENS, MOYENS_DECLARES, refusDeLaDeclaration, refusDeLEcheance, type PaiementDeclare,
 } from '../lib/achatsClient'
 import {
-  achatsDits, confirmationDuRetraitAuClient, declarationDiteAuClient, lotsDeVues, montantSaisi, moyenSaisi, MOTS_DE_L_ECHEANCE,
+  achatsDits, AVOIR_SANS_GESTE, confirmationDuRetraitAuClient, declarationDiteAuClient, estUnAvoir, lotsDeVues, montantSaisi, moyenSaisi, MOTS_DE_L_ECHEANCE,
   origineDeLEcheanceAuClient, PRESENTATION_DE_MES_ACHATS, retraitOffertAuClient, SANS_LA_CASE_ACHATS, type AchatDuClient,
 } from '../lib/achatsClientVue'
 import { lireMesAchats, type MesAchatsLus } from '../lib/achatsClientLecture'
@@ -275,7 +275,11 @@ export default function ClientAchats() {
                       ))}
                     </ul>
                   )}
-                  {ouvert === null ? (
+                  {/* Un avoir ne se paie pas et n'a pas d'échéance (`estUnAvoir`) : la phrase à la place des gestes. Une
+                      déclaration faite avant reste dite plus haut, avec son « Retirer ». */}
+                  {estUnAvoir(piece) ? (
+                    <p className="muted" style={{ margin: '6px 0 0' }}>{AVOIR_SANS_GESTE}</p>
+                  ) : ouvert === null ? (
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
                       <button type="button" className="btn btn-primary btn-sm" disabled={occupe}
                         onClick={() => setFormulaire({

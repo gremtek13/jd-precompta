@@ -213,9 +213,9 @@ s'écrit que sous le compte du praticien.
 2. **Sur le téléphone, « Mes documents »** : le PDF publié, ouvert d'un geste ; **« Mes demandes »** : la demande, et la
    réponse du praticien (une photo, ou un mot) ; côté cabinet, la demande dit la réponse, puis « Clore » (le motif de clôture choisi à côté).
 3. **« Mes notes de frais »** : une note simple (un repas : la date, le motif, le TTC ; pas de kilomètres, qui demandent le
-   barème et le véhicule), puis la soumettre. Sur le téléphone, ne pas cliquer « Approuver » : la case « Achats » laisse le
-   praticien approuver sa propre note, ce que la règle de la migration 288 admet et que le cabinet n'a pas encore tranché
-   (NDFAUTO-Q1).
+   barème et le véhicule), puis la soumettre. Sur le téléphone, ne pas cliquer « Approuver » : la note s'approuve au cabinet,
+   à l'étape 4 (la case « Achats » laisse aussi le praticien approuver sa propre note : la règle de la migration 288, que le
+   cabinet a gardée, NDFAUTO-Q1 (A)).
 4. **Justificatifs** (cabinet), section « Notes de frais du client » : la note soumise, « Approuver » ; dire qu'en trésorerie
    la note de l'exploitant ne justifie aucun mouvement — son remboursement se classe en virement personnel.
 5. **« Mes achats »** (téléphone), si le temps le permet : les factures d'achat du dossier et leur échéance ; « J'ai payé » est

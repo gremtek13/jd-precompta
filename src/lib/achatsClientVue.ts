@@ -25,6 +25,22 @@ export const PRESENTATION_DE_MES_ACHATS = 'Les factures d’achat de ton activit
 
 export const SANS_LA_CASE_ACHATS = 'Ton accès à cette société n’ouvre pas ses achats : demande-le à ton cabinet.'
 
+/**
+ * Un avoir d'achat : une facture d'achat au montant NÉGATIF. L'application ne connaît pas d'autre marque — les pièces n'ont que
+ * quatre types (`pieces.type_piece` : achat, vente, note de frais, autre), et le sens d'une pièce se lit au signe de son montant
+ * (`especesEntrentPour`, lib/paiementParLaCaisse.ts ; le lettrage, lib/lettrage.ts). Un montant non lu ne dit rien : la pièce
+ * garde ses gestes. Sur un avoir, « J'ai payé » et l'échéance n'ont pas de sens : c'est le fournisseur qui doit. La base, elle,
+ * les accepterait encore (`declarer_paiement_piece` et `fixer_echeance_piece` ne lisent que le type) — une proposition sans
+ * écriture, que l'écran n'offre plus.
+ */
+export function estUnAvoir(piece: Pick<AchatDuClient, 'montant_ttc'>): boolean {
+  return piece.montant_ttc !== null && piece.montant_ttc < 0
+}
+
+/** Ce que l'écran dit à la place des gestes, sur un avoir. */
+export const AVOIR_SANS_GESTE = 'C’est un avoir : il ne se paie pas et n’a pas d’échéance. Ton fournisseur te le rembourse, '
+  + 'ou le déduit d’une autre facture.'
+
 /** Ce que dit l'état d'une échéance, au client comme au cabinet. */
 export const MOTS_DE_L_ECHEANCE: Readonly<Record<EtatDeLEcheance, string>> = {
   sans: 'Sans échéance', a_venir: 'À venir', aujourd_hui: 'Aujourd’hui', en_retard: 'En retard',

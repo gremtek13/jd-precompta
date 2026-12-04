@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import ClientAchats from './ClientAchats'
 import { motsDuCabinet } from '../lib/espaceVentes'
 import { REFUS_DES_ACHATS, type PaiementDeclare } from '../lib/achatsClient'
-import { SANS_LA_CASE_ACHATS, type AchatDuClient } from '../lib/achatsClientVue'
+import { AVOIR_SANS_GESTE, SANS_LA_CASE_ACHATS, type AchatDuClient } from '../lib/achatsClientVue'
 import type { MesAchatsLus } from '../lib/achatsClientLecture'
 import type { AppelsDeLaReleve } from '../lib/receptionParLeClient'
 
@@ -161,6 +161,28 @@ describe('« Mes achats »', () => {
     expect(confirmer).toHaveBeenCalledTimes(1)
     expect(confirmer.mock.calls[0][0]).toContain('« facture-octobre.pdf »')
     expect(faux.appels).toEqual([{ nom: 'retirer_paiement_declare', args: { p_paiement_id: 'x1' } }])
+  })
+
+  it('un avoir (montant négatif) n’offre ni « J’ai payé » ni l’échéance, la phrase le dit ; sa déclaration d’avant se retire encore', async () => {
+    faux.lecture = lecture([
+      piece({}),
+      piece({ id: 'p2', nom_fichier: 'avoir.pdf', montant_ttc: -24 }),
+      piece({ id: 'p3', nom_fichier: 'non-lue.pdf', montant_ttc: null }),
+    ], [paiement({ piece_id: 'p2', montant: 24 })], ['p1', 'p2', 'p3'])
+    render(<ClientAchats />)
+    const avoir = await carte('avoir.pdf')
+    expect(within(avoir).getByText(AVOIR_SANS_GESTE)).toBeTruthy()
+    expect(within(avoir).queryByRole('button', { name: 'J’ai payé' })).toBeNull()
+    expect(within(avoir).queryByRole('button', { name: /échéance/ })).toBeNull()
+    expect(within(avoir).getByRole('button', { name: 'Retirer' })).toBeTruthy()
+    // Une facture, et une pièce dont le montant n'est pas lu, gardent leurs gestes.
+    for (const nom of ['facture-octobre.pdf', 'non-lue.pdf']) {
+      const c = await carte(nom)
+      expect(within(c).getByRole('button', { name: 'J’ai payé' })).toBeTruthy()
+      expect(within(c).getByRole('button', { name: 'Fixer l’échéance' })).toBeTruthy()
+      expect(within(c).queryByText(AVOIR_SANS_GESTE)).toBeNull()
+    }
+    expect(motsDuCabinet(globalThis.document.body.textContent ?? '')).toEqual([])
   })
 
   it('B4RS-Q2 : une facture que la relève n’a pas reçue se dit sous sa date de réception, jamais sous son nom', async () => {

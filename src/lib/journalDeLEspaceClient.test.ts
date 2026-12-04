@@ -272,9 +272,18 @@ describe('les mots du client', () => {
   it('disent ce que les cases ne montrent pas', () => {
     expect(ceQueTesCasesNeMontrentPas(TOUTES_OUVERTES)).toBeNull()
     expect(ceQueTesCasesNeMontrentPas({ ...TOUTES_OUVERTES, banque: false }))
-      .toBe('Ton cabinet n’a pas ouvert ta banque dans ton espace : ce qui s’y fait n’y paraît pas.')
+      .toBe('Cette liste ne montre rien de ta banque : ton accès à cette société ne l’inclut pas.')
+    expect(ceQueTesCasesNeMontrentPas({ ...TOUTES_OUVERTES, caisse: false }))
+      .toBe('Cette liste ne montre rien de ta caisse : ton accès à cette société ne l’inclut pas.')
+    expect(ceQueTesCasesNeMontrentPas({ ...AUCUNE, ventes: true }))
+      .toBe('Cette liste ne montre rien de ta banque ni de ta caisse : ton accès à cette société ne les inclut pas.')
     expect(ceQueTesCasesNeMontrentPas(AUCUNE))
-      .toBe('Ton cabinet n’a ouvert ni tes ventes ni ta banque ni ta caisse dans ton espace : ce qui s’y fait n’y paraît pas.')
+      .toBe('Cette liste ne montre rien de tes ventes, de ta banque ni de ta caisse : ton accès à cette société ne les inclut pas.')
+    // Jamais « ton cabinet n'a pas ouvert » : la case peut n'avoir rien à ouvrir (une caisse hors d'un dossier exonéré ou en
+    // franchise, des ventes hors d'un dossier basculé).
+    for (const c of [AUCUNE, { ...AUCUNE, ventes: true }, { ...TOUTES_OUVERTES, caisse: false }]) {
+      expect(ceQueTesCasesNeMontrentPas(c)).not.toMatch(/cabinet|ouvert/)
+    }
   })
 
   it('tutoient et ne nomment aucun onglet', () => {
