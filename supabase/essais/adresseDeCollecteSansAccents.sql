@@ -1,6 +1,7 @@
--- L'ADRESSE DE COLLECTE D'UN DOSSIER NEUF SANS ACCENTS MANGÉS (CODEMAIL ; la migration préparée `adresse_de_collecte_sans_accents`,
--- supabase/preparees/20261204100000_adresse_de_collecte_sans_accents.sql). Le récit : HISTORIQUE.md, « 04/12/2026 — CODEMAIL :
--- L'ADRESSE DE COLLECTE SANS ACCENTS MANGÉS (PRÉPARÉE, PAS APPLIQUÉE) ». À rejouer après toute migration qui touche `dossiers`, ses
+-- L'ADRESSE DE COLLECTE D'UN DOSSIER NEUF SANS ACCENTS MANGÉS (CODEMAIL ; la migration `adresse_de_collecte_sans_accents`, préparée
+-- et en production le 04/12/2026, par l'outil : supabase/schema/20261204111313_adresse_de_collecte_sans_accents.sql). Le récit :
+-- HISTORIQUE.md, « 04/12/2026 — CODEMAIL : L'ADRESSE DE COLLECTE SANS ACCENTS MANGÉS (PRÉPARÉE, PAS APPLIQUÉE) », « 04/12/2026 —
+-- ACCES1 ET CODEMAIL EN PRODUCTION (292, 293) ». À rejouer après toute migration qui touche `dossiers`, ses
 -- déclencheurs ou `generate_code_email`. SANS LA MIGRATION (le corps d'hier en place), il se dit EN ATTENTE.
 --
 -- Ce qui se prouve ici, et ne se relit pas : le code que la base pose à l'insertion d'un dossier sans code, pour des noms accentués

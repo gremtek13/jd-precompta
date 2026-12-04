@@ -12,6 +12,10 @@ autres (11 à 20) et e7a. → HISTORIQUE.md, « 04/12/2026 — B3B EN PRODUCTION
 rangée dans l'export, `DEPART_DU_CLIENT_PREVU` levé ; restent au tableau les neuf autres (12 à 20) et e7a. → HISTORIQUE.md,
 « 04/12/2026 — INAL5 EN PRODUCTION (291) ».
 
+**CODEMAIL en production le 04/12/2026, par l'outil (292)**, sous `20261204111313` (`c669b9d4`, la ligne d'historique avec son
+saut final, l'empreinte du fichier) : préparée le même jour, rangée dans l'export, le socle re-rendu, aucun drapeau ; retirée du
+tableau (21). → HISTORIQUE.md, « 04/12/2026 — ACCES1 ET CODEMAIL EN PRODUCTION (292, 293) ».
+
 ## La répétition refaite à 284 (03/12/2026)
 
 Rien en production : des lectures du catalogue de la production seulement, pour les empreintes. Une copie de `replique_282` portée

@@ -24,10 +24,12 @@
 --
 -- Le rendu exact du catalogue au 29/09/2026 (`format_type`, `pg_get_constraintdef`,
 -- `pg_get_indexdef`, `pg_get_functiondef`, `pg_get_triggerdef`), pas une réécriture. Il s'éprouve avec
--- le socle entier par `supabase/essais/socle.sql` et `socle.py`, au caractère près — à une conversion
--- près, dite : le corps de `generate_code_email` est enregistré en base avec des fins de ligne
--- Windows (`\r\n`), écrites ici en `\n`. Pour une fonction plpgsql la différence est sans effet, et un
--- retour chariot dans un fichier du dépôt ne survivrait pas au premier éditeur.
+-- le socle entier par `supabase/essais/socle.sql` et `socle.py`, au caractère près. Une exception datée :
+-- le corps de `generate_code_email`, re-rendu de la base le 04/12/2026 après la migration
+-- `20261204111313_adresse_de_collecte_sans_accents` (CODEMAIL, 292), qui l'a remplacé. Le corps d'avant
+-- était enregistré avec des fins de ligne Windows (`\r\n`), écrites ici en `\n` — la conversion que
+-- `socle.sql` fait encore, sans effet depuis — ; il ne vit plus que dans le retour de CODEMAIL
+-- (`supabase/preparees/retour/`) et dans `reprise/objets_d_hier.sql`, que `rejouer.py` pose avant elle.
 --
 -- ── ORDRE ──
 --
@@ -53,9 +55,21 @@ CREATE OR REPLACE FUNCTION public.generate_code_email()
  LANGUAGE plpgsql
  SET search_path TO 'public', 'pg_temp'
 AS $function$
+declare
+  v_base text;
 begin
   if new.code_email is null then
-    new.code_email := lower(regexp_replace(coalesce(new.nom, 'dossier'), '[^a-zA-Z0-9]+', '-', 'g')) || '-' || substr(new.id::text, 1, 6);
+    v_base := normalize(coalesce(new.nom, ''), NFC);
+    v_base := replace(replace(replace(replace(replace(v_base, 'œ', 'oe'), 'Œ', 'OE'), 'æ', 'ae'), 'Æ', 'AE'), 'ß', 'ss');
+    v_base := translate(v_base,
+      'àáâãäåāăąçćčďđèéêëēėęěìíîïīįıñńňòóôõöøōőŕřśšşťţùúûüūůűųýÿžźżÀÁÂÃÄÅĀĂĄÇĆČĎĐÈÉÊËĒĖĘĚÌÍÎÏĪĮİÑŃŇÒÓÔÕÖØŌŐŔŘŚŠŞŤŢÙÚÛÜŪŮŰŲÝŸŽŹŻ',
+      'aaaaaaaaacccddeeeeeeeeiiiiiiinnnoooooooorrsssttuuuuuuuuyyzzzAAAAAAAAACCCDDEEEEEEEEIIIIIIINNNOOOOOOOORRSSSTTUUUUUUUUYYZZZ');
+    v_base := btrim(regexp_replace(lower(v_base), '[^a-z0-9]+', '-', 'g'), '-');
+    v_base := rtrim(left(v_base, 48), '-');
+    if v_base = '' then
+      v_base := 'dossier';
+    end if;
+    new.code_email := v_base || '-' || substr(new.id::text, 1, 6);
   end if;
   return new;
 end;

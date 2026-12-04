@@ -136,7 +136,19 @@ describe('les recherches de texte fixe, capitales comprises', () => {
     expect(indiceSql(texte, 'create table')).toBe(-1)
   })
 
-  it('refusent un texte dont la mise en minuscules déplacerait les positions', () => {
-    expect(() => indiceSql('İ create function', 'create function')).toThrow(FormeInconnue)
+  it('gardent les positions du texte d’origine quand un caractère change de longueur en minuscules (le İ de CODEMAIL)', () => {
+    // `'İ'.toLowerCase()` rend deux unités : mis en minuscules d'un bloc, le texte décalerait d'une position tout ce qui suit.
+    expect('İ'.toLowerCase().length).toBe(2)
+    const avant = "translate(n, 'ıİ', 'iI');\n"
+    const turc = `${avant}CREATE OR REPLACE FUNCTION public.f() as $$ $$;`
+    expect(indiceSql(turc, 'create or replace function')).toBe(avant.length)
+    expect(dernierIndiceSql(turc, 'Create Or Replace Function')).toBe(avant.length)
+    expect(contientSql(turc, 'translate(n,')).toBe(true)
+    expect(indiceSql('İ create function', 'create function')).toBe(2)
+  })
+
+  it('refusent un motif dont la mise en minuscules changerait la longueur', () => {
+    expect(() => indiceSql('İ create function', 'İ create')).toThrow(FormeInconnue)
+    expect(() => dernierIndiceSql('x', 'İ')).toThrow(FormeInconnue)
   })
 })

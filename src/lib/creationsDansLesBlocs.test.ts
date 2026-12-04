@@ -344,9 +344,10 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // `achats_du_client`, `notes_de_frais` et `lettres_du_client` (B1, B2, B4, B7, LM6 ; 285 à 289, par l'outil, le
     // 03/12/2026) rangées : 12 préparées, l'export à 289 ; puis `relance_des_demandes_par_email` (B3b, 290, collée le
     // 04/12/2026) rangée : 11 préparées, l'export à 290 ; puis `depart_du_client` (INAL5, 291, collée le même jour) rangée :
-    // 10 préparées, l'export à 291.
+    // 10 préparées, l'export à 291 ; puis `adresse_de_collecte_sans_accents` (CODEMAIL) et `acces_ouverts_par_la_fonction_seule`
+    // (ACCES1), préparées le même jour : 12 ; puis la première (292, par l'outil) rangée : 11 préparées, l'export à 292.
     expect(PREPAREES.length).toBeGreaterThanOrEqual(10)
-    expect(SCHEMA.length).toBeGreaterThanOrEqual(291)
+    expect(SCHEMA.length).toBeGreaterThanOrEqual(292)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
     // contraintes de paire (MCB5g, INV2, LIA2, AFF2, EL2 : quatre chacune), la boucle de la double authentification, le bloc
@@ -369,7 +370,7 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // 269), sous sa condition, sur la table qu'elle crée. Cinquante et une le 02/12/2026 : les deux de
     // `lectures_directes_et_receptions_reservees` (EDGE-Q1 et EDGE-Q2, préparée), sous leur condition, sur les deux tables
     // qu'elle crée. Vingt-huit rendus comparés le 04/12/2026 : le déclencheur `trg_generate_code_email`, que la garde de tête
-    // d'`adresse_de_collecte_sans_accents` (CODEMAIL, préparée) relit avant de remplacer sa fonction.
+    // d'`adresse_de_collecte_sans_accents` (CODEMAIL, en production depuis le même jour, 292) relit avant de remplacer sa fonction.
     const tout = releve([...SCHEMA, ...PREPAREES])
     expect(tout.cas).toEqual({ restrictive: 51, paire: 20, balayage: 1, porteDesPreparees: 10 })
     expect(tout.verifications).toBe(28)
@@ -402,7 +403,9 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // 01/12/2026) rangés dans l'export. Puis 32 : les deux de `transmission_d_ailleurs_introuvable` (277, par l'outil, le même
     // jour) rangés à leur tour. Puis 24 le 03/12/2026 : les huit blocs de B1, B2, B4, B7 et LM6 (285 à 289, par l'outil) rangés
     // dans l'export. Puis 23 le 04/12/2026 : la garde de tête de B3b (290, collée) rangée dans l'export. Puis 21 le même
-    // jour : la garde de tête et la restrictive sous condition d'INAL5 (291, collée) rangées à leur tour.
+    // jour : la garde de tête et la restrictive sous condition d'INAL5 (291, collée) rangées à leur tour. Puis 24 : CODEMAIL
+    // (sa garde de tête et sa garde de fin) et ACCES1 (sa garde de tête) préparées ; puis 22 : les deux de CODEMAIL (292, par
+    // l'outil) rangés dans l'export.
     expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(21)
   })
 

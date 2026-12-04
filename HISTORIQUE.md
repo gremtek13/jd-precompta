@@ -58162,3 +58162,13 @@ Trois restes finis le même jour : au banc à 390 px, le titre des paiements arr
 `#assurance-maladie { scroll-margin-top: 72px }` dans le bloc du téléphone le met à 89 px (`debordements.mjs 390 client-banque` : 0). L'arrivée
 depuis « Mes pièces » ne tient plus à la règle du NAF mais à la présence du titre (observé jusqu'à huit secondes, l'état effacé ensuite) ; la fiche
 d'un crédit reconnu perd « Si tu as sa facture ou son reçu, envoie-le ici » (`sensDuSansJustificatif`), la pastille restant.
+
+### 04/12/2026 — ACCES1 ET CODEMAIL EN PRODUCTION (292, 293)
+
+CODEMAIL (`adresse_de_collecte_sans_accents`), par l'outil sur la réponse (A) du cabinet, sous `20261204111313` : la ligne
+d'historique garde le saut final, `c669b9d4…`, l'empreinte du fichier ; rangée dans l'export, l'instruction de `generate_code_email`
+re-rendue dans le socle. Le corps d'hier et son déclencheur passent dans `reprise/objets_d_hier.sql` : la règle 1 de `rejouer.py`
+laisse le déclencheur à CODEMAIL (son nom dans le texte de sa garde), dont la garde de tête refuserait sinon le corps du socle.
+Production à 292 : dérive `35c9c628…`, socle 85 `9f871c56…`, inventaire 4 014 `309f7171…`, égaux au dépôt ; l'essai 17/17.
+Dans l'export, son `İ` (sa minuscule a deux unités) faisait lever la recherche sans capitales de `src/test/schema.ts` : quatre
+tests tombaient. Le caractère y reste tel quel, les positions intactes ; un motif qui en porterait un lève (trois mutations mordent).
