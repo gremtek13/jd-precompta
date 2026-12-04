@@ -22,6 +22,8 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { colonnesDe, retenirLaVersionLue } from '../../lib/versionLue'
 import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
+import { VEHICULES_AU_REEL_PREVUS } from '../../lib/vehiculesAuReelEnBase'
+import VehiculesAuReel from './VehiculesAuReel'
 
 // Cadre 7 du 2035-B, « Barèmes kilométriques ». Sans ces lignes, la case BJ du 2035-A (ligne 23,
 // frais de véhicules) reste vide alors que le bas du 2035-B dit « Total A à reporter ligne 23 de
@@ -680,6 +682,10 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
           </div>
         </div>
       )}
+      {/* Le véhicule aux frais réels (conception 65), sous son drapeau : l'année du cadre 7 tenue au barème le refuse pour tous les
+          véhicules — dit d'après le cadre 7 lu en entier, sinon inconnu (aucun geste). */}
+      <VehiculesAuReel dossierId={dossierId} prevus={VEHICULES_AU_REEL_PREVUS}
+        auBareme={chargement || vehiculesIncomplets !== null ? null : vehiculesDeLExercice.some((v) => v.km_professionnel > 0)} />
     </div>
   )
 }

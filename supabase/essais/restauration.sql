@@ -1441,6 +1441,25 @@ begin
   end if;
 end $$;
 
+-- ══ Les véhicules aux frais réels (conception 65) ══ Au plan du code quand `VEHICULES_AU_REEL_PREVUS` est levé — c'est-à-dire
+-- quand leur migration (`vehicules_au_reel`, la préparée 28) est en base : le script met leur table juste AVANT `lignes_bancaires`
+-- (ORDRE_RESTAURATION_PREVU : après le bien du registre qu'elle cite et sa sortie, avant les exercices validés), cette table et
+-- celles qui la suivent reculant d'un rang ; son chemin (`direct`) ; aucune vague. Placée devant une ancre qu'aucun autre bloc ne
+-- déplace, l'ordre de jeu des blocs ne change pas sa place. Absente de la base, rien n'entre : le plan est celui d'hier.
+-- restaurationEssai.test.ts confronte ce bloc au plan prévu du code.
+do $$
+declare v_rang int;
+begin
+  if to_regclass('public.vehicules_au_reel') is not null then
+    select o.rang into v_rang from essai_restauration._ordre o where o.table_nom = 'lignes_bancaires';
+    update essai_restauration._ordre set rang = -(rang + 1) where rang >= v_rang;
+    update essai_restauration._ordre set rang = -rang where rang < 0;
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang, 'vehicules_au_reel');
+    insert into essai_restauration._chemins (table_nom, acces, parent, colonne) values
+     ('vehicules_au_reel','direct',null,null);
+  end if;
+end $$;
+
 -- ══ Les options des cabinets (conception 56, OPT1) ══ Au plan du code quand `OPTIONS_DES_CABINETS_PREVUES` est levé —
 -- c'est-à-dire quand leur migration est en base : le script met leur table juste après `copies_des_fichiers`
 -- (ORDRE_RESTAURATION_PREVU : une table du cabinet, hors de l'export d'un dossier), les tables qui suivent reculant d'un

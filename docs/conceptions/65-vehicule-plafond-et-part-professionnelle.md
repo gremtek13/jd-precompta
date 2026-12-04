@@ -117,11 +117,17 @@ validée, et l'empreinte en forme 2 scelle la ligne) ; la table `vehicules` du b
 ## 8. Ce qui reste
 
 1. ~~La préparée 28~~ : préparée et prouvée le 04/12/2026 sur une copie de réplique à 294 (le banc « seules 28 » juste, le
-   leurre, vingt-deux mutations) ; reste son application, sur l'accord du cabinet (VEHPLAF-migration), avec l'écran et le plan
-   de sauvegarde. Le refus inverse — une ligne du cadre 7 posée APRÈS une ligne au réel de la même année — reste à la garde du
+   leurre, vingt-deux mutations) ; reste son application, sur l'accord du cabinet (VEHPLAF-migration). Le plan de sauvegarde est
+   prêt derrière le drapeau (`auPlanDesVehiculesAuReel`, après `sorties_d_immobilisations`, avant `lignes_bancaires`), et
+   `restauration.sql` porte son bloc conditionnel, rejoué le 04/12/2026 sur une copie à 294 + 28 (IDENTIQUE, deux lignes restaurées). Le refus inverse — une ligne du cadre 7 posée APRÈS une ligne au réel de la même année — reste à la garde du
    barème (un lot à part, qui touche `vehicules`) ; d'ici là, le branchement dans la 2035 le dira.
 2. Le branchement dans la 2035 : un ajout à CC, derrière le drapeau de la migration, avec la phrase de l'écran.
-3. L'écran : la carte du véhicule au réel (onglet Immobilisations ou Véhicules), les refus du module dits avant le clic.
+3. ~~L'écran~~ : fait le 04/12/2026 derrière `VEHICULES_AU_REEL_PREVUS` baissé — la section « Véhicules aux frais réels » de la
+   carte Véhicules (`pages/dossier/VehiculesAuReel.tsx`), la lecture (`lib/vehiculesAuReelLecture.ts`) et la vue pure
+   (`lib/vehiculesAuReelVue.ts` : chaque refus de la garde et chacune des treize contraintes dits avant le clic, aux mots de la
+   base ; le plafond, la part, la dotation non déductible, le loyer de l'année, « hors des tableaux » dit). Poser, modifier (la
+   version `modifiee_le` retenue), retirer, pour l'exercice partagé ; une année figée, au barème ou au cadre 7 non lu en entier
+   n'offre rien. Questions VEHECR-Q1 à Q3 (§ 10).
 4. La sortie : `base_deductible` tirée de `baseAdmise`.
 
 ## 9. Hypothèses
@@ -150,3 +156,9 @@ validée, et l'empreinte en forme 2 scelle la ligne) ; la table `vehicules` du b
   BOFiP suivi.
 - **VEHPLAF-migration** — la préparée 28 `vehicules_au_reel` (§ 7) : à écrire au prochain lot, puis à appliquer après
   l'accord du cabinet.
+- **VEHECR-Q1** — les biens offerts au choix : (A) tout le registre, la garde jugeant le dossier et la date (fait,
+  recommandée : le registre ne dit pas qu'un bien est un véhicule) ; (B) les seuls biens d'un compte 2182.
+- **VEHECR-Q2** — la part professionnelle : (A) deux nombres, kilomètres ou pour cent, la fraction exacte gardée (fait,
+  recommandée) ; (B) un pourcentage seul.
+- **VEHECR-Q3** — la place : (A) sous la carte Véhicules de l'onglet Informations, à côté du barème qu'elle exclut (fait,
+  recommandée) ; (B) dans l'onglet Immobilisations, sous le bien.

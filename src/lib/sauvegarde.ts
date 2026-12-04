@@ -38,6 +38,7 @@ import { COPIE_DES_FICHIERS_PREVUE, TABLES_DES_COPIES_DES_FICHIERS } from './cop
 import { INVENTAIRE_PREVU, TABLES_DE_L_INVENTAIRE } from './inventaire'
 import { STOCKS_PREVUS, TABLES_DES_STOCKS } from './stocks'
 import { SORTIE_D_IMMOBILISATION_PREVUE, TABLES_DES_SORTIES_D_IMMOBILISATIONS } from './sortieDImmobilisationEnBase'
+import { TABLES_DES_VEHICULES_AU_REEL, VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
 import { EXERCICES_DECALES_PREVUS, TABLES_DES_EXERCICES } from './exercices'
 import { AFFECTATION_PREVUE, TABLES_DE_L_AFFECTATION } from './affectationDuResultat'
 import { PARAMETRES_DES_COTISATIONS_EXPORTES } from './parametresDesCotisations'
@@ -699,6 +700,21 @@ export function auPlanDesSortiesDImmobilisations(table: string, prevue: boolean)
   return prevue || !(TABLES_DES_SORTIES_D_IMMOBILISATIONS as readonly string[]).includes(table)
 }
 
+// LES VÉHICULES AUX FRAIS RÉELS (conception 65, § 7 ; migration `vehicules_au_reel`, la préparée 28, PRÉPARÉE le 04/12/2026) : une
+// ligne par véhicule et par année. Sous le drapeau de la migration (`VEHICULES_AU_REEL_PREVUS`, src/lib/vehiculesAuReelEnBase.ts),
+// baissé : la production n'a pas la table, et la lire ferait échouer toute sauvegarde. Ses relations : le dossier et le bien du
+// registre, en cascade (une location n'a pas de bien). Son rang : après le bien qu'elle cite et sa sortie, juste avant
+// `lignes_bancaires`, donc avant les exercices validés — réinsérée après eux, sa garde la refuserait (« un véhicule n'y passe plus aux
+// frais réels »). Une limite, dite : sa garde refuse une année que le cadre 7 (`vehicules`, réinséré plus tôt) tient au barème ; tant
+// que le refus inverse n'existe pas (conception 65, § 8), une sauvegarde qui porterait les deux la même année ne se restaurerait pas,
+// et le dirait par ce refus. Son chemin, direct ; sa clé, la commune ; aucune vague. sauvegardeVehiculesAuReel.test.ts éprouve le
+// plan prévu et le plan du jour.
+
+/** Une table au plan, côté véhicules aux frais réels : toutes, sauf la sienne tant que sa migration n'est pas en base. */
+export function auPlanDesVehiculesAuReel(table: string, prevus: boolean): boolean {
+  return prevus || !(TABLES_DES_VEHICULES_AU_REEL as readonly string[]).includes(table)
+}
+
 /** Une relation au graphe du jour, côté stocks : celle du brouillon vers un stock attend la migration, comme la table. */
 export function auGrapheDesStocks(r: Pick<Relation, 'enfant' | 'parent'>, prevus: boolean): boolean {
   const tables = TABLES_DES_STOCKS as readonly string[]
@@ -887,6 +903,7 @@ export function auPlanAujourdHui(table: string): boolean {
     && auPlanDeLInventaire(table, INVENTAIRE_PREVU)
     && auPlanDesStocks(table, STOCKS_PREVUS)
     && auPlanDesSortiesDImmobilisations(table, SORTIE_D_IMMOBILISATION_PREVUE)
+    && auPlanDesVehiculesAuReel(table, VEHICULES_AU_REEL_PREVUS)
     && auPlanDesExercices(table, EXERCICES_DECALES_PREVUS)
     && auPlanDeLAffectation(table, AFFECTATION_PREVUE)
     && auPlanDesOptionsDesCabinets(table, OPTIONS_DES_CABINETS_EN_BASE)
@@ -1287,6 +1304,9 @@ export const RELATIONS_PREVUES: readonly Relation[] = [
   // Les sorties du registre (conception 63 ; migration `sorties_d_immobilisations`, préparée) : le dossier et le bien, en cascade.
   { enfant: 'sorties_d_immobilisations', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'sorties_d_immobilisations', parent: 'immobilisations', colonne: 'immobilisation_id', aLaSuppression: 'cascade' },
+  // Les véhicules aux frais réels (conception 65 ; migration `vehicules_au_reel`, préparée) : le dossier et le bien, en cascade.
+  { enfant: 'vehicules_au_reel', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
+  { enfant: 'vehicules_au_reel', parent: 'immobilisations', colonne: 'immobilisation_id', aLaSuppression: 'cascade' },
   // L'affectation du résultat (lignes 33 et 45, AFF2 ; migration `affectation_du_resultat`, préparée) : la décision et sa
   // répartition partent avec leur dossier ; la ligne du brouillon vers sa décision, sans action.
   { enfant: 'affectations_du_resultat', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
@@ -1609,6 +1629,9 @@ export const ORDRE_RESTAURATION_PREVU: readonly string[] = [
   // La sortie d'un bien (conception 63, préparée) : juste après le bien qu'elle cite, avant les exercices validés dont le gel la
   // refuserait.
   'sorties_d_immobilisations',
+  // Le véhicule aux frais réels (conception 65, préparée) : après le bien qu'il cite et sa sortie, juste avant `lignes_bancaires` —
+  // une ancre qu'aucun autre bloc de l'essai de restauration ne déplace —, avant les exercices validés dont le gel le refuserait.
+  'vehicules_au_reel',
   'lignes_bancaires',
   // L'association d'un paiement de l'assurance maladie à son crédit (NOE5, en production) : après le mouvement, le paiement déjà
   // réinséré ; une place qu'aucun voisin ne fixe — l'essai de restauration la met après `lignes_bancaires`.
@@ -2215,6 +2238,7 @@ export const CHEMINS_DOSSIER_PREVUS: Readonly<Record<string, CheminDossier>> = {
   saisies_2035e: { acces: 'direct' },
   stocks_de_cloture: { acces: 'direct' },
   sorties_d_immobilisations: { acces: 'direct' },
+  vehicules_au_reel: { acces: 'direct' },
   exercices: { acces: 'direct' },
   affectations_du_resultat: { acces: 'direct' },
   lignes_d_affectation: { acces: 'direct' },

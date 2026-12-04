@@ -1587,6 +1587,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   de l'art. 39, 4 (CO2, WLTP), la dotation hors du plafond puis la part personnelle, le loyer ; CC reste → « 65 : LE VÉHICULE AUX FRAIS RÉELS, LE PLAFOND ET LA PART PROFESSIONNELLE ».
   La préparée 28 `vehicules_au_reel` (un bien du registre ou une location, par année ; aucune branche client ; l'année validée
   ou au barème refusée ; `VEHICULES_AU_REEL_PREVUS` baissé, VEHPLAF-migration) → « VEH1 : LE VÉHICULE AUX FRAIS RÉELS, EN BASE ».
+  Sous le même drapeau, l'écran (`VehiculesAuReel.tsx`, sous la carte Véhicules), sa lecture, sa vue et le plan de sauvegarde
+  (`restauration.sql` compris) → « VEH2 : LE VÉHICULE AUX FRAIS RÉELS À L'ÉCRAN ET AU PLAN DE SAUVEGARDE ».
 - **Barème kilométrique** saisi par millésime, à TROIS endroits → « Le barème kilométrique est saisi ». **Cotisations
   Urssaf** testées contre le moteur de l'Urssaf → « L'ESTIMATION DES COTISATIONS URSSAF ». **Dotations** : le cumul
   s'arrondit, pas l'annuité ; le compte d'amortissement est 28 + le compte du bien sans son 2 ni ses zéros de fin, à six
