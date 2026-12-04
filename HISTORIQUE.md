@@ -59459,3 +59459,17 @@ ouverte). **La période de la 2035-SD** (« OU À LA PÉRIODE DU … AU … ») 
 de 48S-Q3) ; avant, rien ne s'écrivait. **NOT-002** : « néant » est une case de l'en-tête de chaque annexe, pour une annexe « déposée sans
 informations chiffrées » (imprimé sur la 2035-A-SD 2026), jamais une ligne : la notice n'en dit rien de plus ; rien changé. Le PDF d'hier
 reste à l'octet (`HACHE_D_HIER` inchangé) ; un exercice validé ne reçoit pas le cadre.
+
+### 04/12/2026 — MIC-015, NOT-075 ET AMT-003 : TROIS RÈGLES DU RÉFÉRENTIEL FERMÉES SANS MIGRATION
+
+(Agent architecte ; aucun outil de la base.) Trois règles des listes « À produire d'abord », sans drapeau ni droit du client. **MIC-015**
+(comparaison n° 8, « à vérifier ») : le seuil du micro-BNC comparait les recettes BRUTES ; BOI-BNC-DECLA-20-10 (19/08/2026, § 80, relu sur
+le BOFiP) exclut les débours et les rétrocessions versées (75 000 € dont 10 000 € rétrocédés : 65 000 €). `lib/deboursEtRetrocessions.ts`
+compte ce que la 2035 met en AB et AC (pièces non-ventes à la date de leurs paiements, parts du relevé, écritures libres ; une recette sous
+le poste, la remplaçante, jamais), confronté au moteur de la 2035 lui-même, une mutation du filtre de nature tuée ; `regimeSpecialBnc.ts`
+le retranche avant l'ajustement de l'année du début, la phrase le dit ; la lecture lit les pièces validées non-ventes (`neq`), muette en
+partie. **NOT-075 / SAN-044** : CGI, art. 154 bis A (BOFiP ACTU-2016-00050) — l'attention `indemnites-journalieres-a-verifier`
+(`lib/indemnitesJournalieresDUneAld.ts`, cycle recettes) nomme toute indemnité comptée au poste, aucun chiffre changé (COTIS6-Q1).
+**AMT-003** : BOI-BIC-AMT-10-20 (05/08/2026, § 10, § 230) — l'attention `terrains-amortis` (`lib/terrainAmorti.ts`, cycle immobilisations)
+nomme un bien au 211 dont le plan porte une dotation hors des exercices validés (IMMO4-Q3). L'empreinte `checklist` relevée (4ebd34c3… sans
+les deux points, 7ec55753… sans le second). FRA-021 (la batterie d'un véhicule électrique) écartée : rien ne la reconnaît sans un mot.

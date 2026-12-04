@@ -305,6 +305,8 @@ describe('le rangement des contrôles existants', () => {
     ],
     // Étape VF5f : l'encaissement d'une facture qui attend son mouvement du relevé, au registre des ventes.
     recettes: [
+      // NOT-075 (04/12/2026, comparaison n° 8) : une indemnité journalière comptée, peut-être celle d'une affection de longue durée.
+      'indemnites-journalieres-a-verifier',
       'recettes-affectees-assujetti', 'ventes-en-double', 'jumelles-incoherentes', 'encaissements-sans-mouvement',
       // Étape VF6e : la pièce de vente à désigner exemplaire de sa facture, et la vente déclarée dont le montant est celui
       // d'une facture source sans exemplaire.
@@ -348,6 +350,8 @@ describe('le rangement des contrôles existants', () => {
       'immos-sans-justificatif', 'dotations-a-ecrire', 'vehicule-amorti-sous-bareme', 'amortissements-repris-en-ecart',
       'amortissements-repris-sous-un-autre-numero', 'vehicule', 'petit-outillage-au-dela-du-seuil',
       'mise-en-service-avant-l-acquisition', 'bien-inscrit-sous-le-seuil',
+      // AMT-003 (04/12/2026, comparaison n° 4) : un terrain que le registre amortit.
+      'terrains-amortis',
       // SORTIE4 : la sortie d'un bien dont l'écriture n'est pas à jour.
       'sorties-a-ecrire',
       // Conception 65 (04/12/2026) : un véhicule aux frais réels refusé ou à saisir.

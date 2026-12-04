@@ -37,9 +37,9 @@ describe('les points qui portent un exercice', () => {
   })
 
   it('ne mène qu’à Pièces ou à Banque', () => {
-    // Trois points choisissent leur cible par une fonction qui ne rend que 'banque' ou 'pieces' (son type de retour le dit :
-    // `cibleDesAmendes`, `cibleDesAssurancesVie`, `cibleDesImpotsPersonnels`) : nommées ici, jamais une forme libre.
-    const ailleurs = avecExercice.filter((p) => !/cible: 'pieces'|cible: 'banque'|cible: cibleDes(?:Amendes|AssurancesVie|ImpotsPersonnels)\(/.test(p.corps)).map((p) => p.id)
+    // Quatre points choisissent leur cible par une fonction qui ne rend que 'banque' ou 'pieces' (son type de retour le dit :
+    // `cibleDesAmendes`, `cibleDesAssurancesVie`, `cibleDesImpotsPersonnels`, `cibleDesIndemnitesJournalieres`) : nommées ici, jamais une forme libre.
+    const ailleurs = avecExercice.filter((p) => !/cible: 'pieces'|cible: 'banque'|cible: cibleDes(?:Amendes|AssurancesVie|ImpotsPersonnels|IndemnitesJournalieres)\(/.test(p.corps)).map((p) => p.id)
     expect(ailleurs).toEqual([])
   })
 })

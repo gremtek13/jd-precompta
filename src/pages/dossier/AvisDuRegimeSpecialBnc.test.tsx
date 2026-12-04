@@ -21,7 +21,7 @@ const DOSSIER = { id: 'd1', assujetti_tva: false, mode_comptable: 'tresorerie' a
 describe('AvisDuRegimeSpecialBnc (BNC-138)', () => {
   it('jugé : la phrase, au conditionnel, sans bouton', async () => {
     const regime: RegimeSpecialBnc = { etat: 'juge', annee: 2026, seuil: 83_600, recettesN1: 6_000_000, recettesN2: 5_000_000, verdict: 'micro',
-      references: [{ nature: 'entiere', annee: 2025, recettes: 6_000_000 }, { nature: 'entiere', annee: 2024, recettes: 5_000_000 }],
+      references: [{ nature: 'entiere', annee: 2025, recettes: 6_000_000, retranches: 0 }, { nature: 'entiere', annee: 2024, recettes: 5_000_000, retranches: 0 }],
       debutInconnu: false,
     }
     lecture.regime = regime
