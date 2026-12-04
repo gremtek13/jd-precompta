@@ -15,8 +15,9 @@
 // verrou qui ne se relâche pas, les débordements et les boutons recouverts (mesures.mjs). La capture et le texte du panneau central
 // vont dans le dossier de sortie (par défaut outils/captures/sorties/demonstration/<largeur>/, hors du dépôt).
 //
-// Ce que le banc ne joue pas, et pourquoi : la lecture des six PDF (la lecture fictive du banc ne lit que ses propres pièces : les
-// pièces déposées arrivent sans champs, ce qui ne se voit pas en séance) ; ce que le cabinet a écrit, vu depuis l'espace du
+// La lecture des six PDF est fictive (levier `banc-lectures-demonstration`, posé ici : tiers, date et montants écrits en dur dans le
+// faux d'après leur contenu, fichiers reconnus à leur empreinte) ; elle ne prouve pas Textract.
+// Ce que le banc ne joue pas, et pourquoi : ce que le cabinet a écrit, vu depuis l'espace du
 // praticien (deux contextes, deux bancs).
 import { chromium } from 'playwright-core'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -464,6 +465,7 @@ async function pageDe(espace) {
     try {
       localStorage.setItem('banc-ecritures', '1')
       localStorage.setItem('banc-demonstration', '1')
+      localStorage.setItem('banc-lectures-demonstration', '1')
       for (const [cle, valeur] of Object.entries(leviers)) localStorage.setItem(cle, valeur)
     } catch { /* un cadre sans stockage */ }
   }, espace.leviers)

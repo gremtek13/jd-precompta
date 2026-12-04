@@ -4379,12 +4379,41 @@ function nonServi(quoi: string): void {
 // AAAA-MM-JJ, « BANC-TTC: », « BANC-TVA: », « BANC-SENS: vente »), jamais un vrai document ; un fichier sans balise rend une lecture
 // ratée (une erreur), comme Textract sur une page illisible. Le banc n'est pas Textract : ce mode juge l'écran du dépôt.
 const SEAU_PIECES = new Map<string, Blob>()
+// LES SIX FACTURES DE LA DÉMONSTRATION, SOUS LE LEVIER `banc-lectures-demonstration` (04/12/2026) : les PDF de
+// outils/demonstration/fichiers/ ne portent aucune balise `BANC-…`, donc la lecture fictive ci-dessous les refuse. Sous ce levier
+// (`1`), un fichier reconnu à son empreinte SHA-256 rend la lecture que son contenu dit (tiers, date, montants lus dans le PDF,
+// écrits en dur ici) ; tout autre fichier suit la règle d'avant. Les PDF ne sont pas touchés.
+const LECTURES_DE_LA_DEMONSTRATION: Record<string, { tiers: string; date: string; ttc: number; tva: number; numero: string }> = {
+  'eb64b2f68226e63b3b0fb427aa5762ff1e5c83bb33270c9a289074036df41575': { tiers: 'Médifourni Fictif', date: '2026-12-02', ttc: 117.6, tva: 19.6, numero: 'MF-2026-1207' },
+  'babe2241f3b3e58569af4080900d6737286f6fa4ec2ed248b3a7aac37ca2a2c8': { tiers: 'Papeterie des Tilleuls Fictive', date: '2026-12-03', ttc: 75, tva: 12.5, numero: 'PT-48211' },
+  'bd7b6491cb74272eb31582a20ffd46b1141e3b6bbebf0f21861fd9f225006c68': { tiers: 'Hygiène Plus Démo', date: '2026-12-08', ttc: 100.8, tva: 16.8, numero: 'HPD-2026-0931' },
+  'c007ee3ad0743c8f4c558d5a1c1c99a2abc5a6c5fb639d5893a833660fa6807f': { tiers: 'Orthomat Fictif', date: '2026-12-10', ttc: 151.8, tva: 25.3, numero: 'OF-77812' },
+  '4a1b0a8e6bbc084d415b2c0b51c29b5d1a794efe374a05e0330b5fb59f80b25e': { tiers: 'Informatique Fictive', date: '2026-12-14', ttc: 53.88, tva: 8.98, numero: 'IF-2026-552' },
+  'bccb74a0f25098c9841ea903ef1e1e9c4dfbc821af46ee99f37d6f251e060809': { tiers: 'Énergie Imaginaire', date: '2026-12-15', ttc: 77, tva: 12.83, numero: 'EI-2026-12-0042' },
+}
+async function empreinteDuBanc(octets: Uint8Array): Promise<string | null> {
+  if (typeof crypto === 'undefined' || !crypto.subtle) return null
+  const somme = new Uint8Array(await crypto.subtle.digest('SHA-256', octets))
+  return Array.from(somme, (o) => o.toString(16).padStart(2, '0')).join('')
+}
 async function lectureFictiveDuBanc(corps: unknown): Promise<{ data: unknown; error: unknown }> {
   // Un `ArrayBuffer` se reconnaît à sa marque, pas par `instanceof` : celui d'un autre domaine d'exécution (le test d'écran) y échoue.
   const octets = Object.prototype.toString.call(corps) === '[object ArrayBuffer]' ? new Uint8Array(corps as ArrayBuffer)
     : corps instanceof Blob ? new Uint8Array(await corps.arrayBuffer()) : null
   const texte = octets === null ? '' : new TextDecoder('latin1').decode(octets)
   const balise = (nom: string) => texte.match(new RegExp(`BANC-${nom}: ?([^\\n\\r)]+)`))?.[1]?.trim() ?? null
+  const empreinte = octets !== null && levierDuBanc('banc-lectures-demonstration') === '1' ? await empreinteDuBanc(octets) : null
+  const connue = empreinte === null ? undefined : LECTURES_DE_LA_DEMONSTRATION[empreinte]
+  if (connue !== undefined) {
+    return {
+      data: {
+        tiers: connue.tiers, date_piece: connue.date, montant_ttc: connue.ttc, montant_tva: connue.tva, montant_ht: Math.round((connue.ttc - connue.tva) * 100) / 100,
+        confiance: 'haute', classification: 'facture',
+        texte_ocr: `FACTURE\n${connue.tiers}\nFacture n° ${connue.numero}\nTotal TTC ${connue.ttc}`, lecture_2035: { recettes: null, charges_sociales_personnelles: null, resultat: null },
+      },
+      error: null,
+    }
+  }
   const tiers = balise('TIERS')
   const ttc = balise('TTC')
   if (tiers === null || ttc === null) {
