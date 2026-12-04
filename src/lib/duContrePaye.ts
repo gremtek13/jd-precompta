@@ -40,7 +40,12 @@
 // (une date qui n'est pas civile, un montant qui n'est pas un entier) ; une fenêtre à l'envers ou à venir ; une fenêtre que l'un
 // des deux côtés ne couvre pas — l'étendue d'un côté va de son premier à son dernier jour importé (les lots, les journées
 // comptables). DANS L'ÉTENDUE, UN LOT NON IMPORTÉ NE SE VOIT PAS (un import peut porter un lot seul, § 13.3) : le module dit les
-// MOIS de la fenêtre où aucun lot, ou aucun paiement, n'a été importé — un fait sur les imports, pas sur l'activité.
+// MOIS où aucun lot, ou aucun paiement, n'a été importé — un fait sur les imports, pas sur l'activité. Ces mois se comptent sur le
+// COMPTE COURANT, pas sur la fenêtre seule (relecture du 04/12/2026) : le reste de la fenêtre dépend de tout ce qui s'impute depuis
+// l'origine. Un mois sans lot entre l'origine et la fin de la fenêtre laisse ses paiements s'imputer aux lots suivants (le reste
+// SOUS-estimé) ; un mois sans paiement entre l'origine et la situation laisse des lots ouverts (le reste surestimé). Les lots se
+// comptent jusqu'à la fin de la fenêtre (au-delà, l'étendue du facturé peut s'arrêter avant la situation sans que rien ne manque),
+// les paiements jusqu'à la situation (toujours dans leur étendue).
 //
 // LES TRANCHES D'ANCIENNETÉ sont en JOURS CIVILS, de la date de création du lot à la situation : « sept jours au plus », « de 8 à
 // 30 », « de 31 à 90 », « plus de 90 ». Le délai de D. 161-13-3 (sept jours OUVRÉS, depuis un point de départ que le bordereau ne
@@ -144,8 +149,9 @@ export type DuContrePaye =
     nonComparables: LigneNonComparable[]
     /** Des journées de la fenêtre, sans facturé en face : les forfaits (positifs) et les régularisations (négatives ou nulles). */
     horsFacture: { forfaitsCentimes: number; regularisationsCentimes: number }
-    /** Les mois (AAAA-MM) de la fenêtre sans aucun lot importé, ou sans aucune journée comptable importée. */
+    /** Les mois (AAAA-MM) de l'origine à la fin de la fenêtre sans aucun lot importé. */
     moisSansLot: string[]
+    /** Les mois (AAAA-MM) de l'origine à la situation sans aucune journée comptable importée. */
     moisSansPaiement: string[]
   }
 
@@ -199,7 +205,7 @@ function trancheDe(age: number): TrancheDuReste {
   return 'plus_de_90_jours'
 }
 
-/** Les mois (AAAA-MM) qui touchent la fenêtre, dans l'ordre. */
+/** Les mois (AAAA-MM) qui touchent une période, dans l'ordre. */
 function moisDeLaFenetre(du: string, au: string): string[] {
   const mois: string[] = []
   let annee = Number(du.slice(0, 4)); let m = Number(du.slice(5, 7))
@@ -379,10 +385,10 @@ export function duContrePaye(entrees: EntreesDuDu): DuContrePaye {
     nonComparables.push({ part: 'complementaire', regime: null, caisse: null, raison: 'complementaire_non_dite', ...complementaire })
   }
 
+  // Les mois sans import, sur le compte courant (voir l'en-tête) : la fenêtre est contenue dans [origine, situation].
   const auMois = (d: string) => d.slice(0, 7)
-  const moisAvecLot = new Set(facture.totaux.lignes.filter((t) => dansLaFenetre(t.date_creation_lot)).map((t) => auMois(t.date_creation_lot)))
-  const moisAvecPaiement = new Set(paye.paiements.lignes.filter((p) => dansLaFenetre(p.date_journee_comptable)).map((p) => auMois(p.date_journee_comptable)))
-  const mois = moisDeLaFenetre(fenetre.du, fenetre.au)
+  const moisAvecLot = new Set(facture.totaux.lignes.map((t) => auMois(t.date_creation_lot)))
+  const moisAvecPaiement = new Set(paye.paiements.lignes.map((p) => auMois(p.date_journee_comptable)))
 
   const somme = (cle: 'factureCentimes' | 'payeDesJourneesCentimes' | 'resteEstimeCentimes' | 'payeSansLotEnFaceCentimes') =>
     lignes.reduce((s, l) => s + l[cle], 0)
@@ -394,7 +400,7 @@ export function duContrePaye(entrees: EntreesDuDu): DuContrePaye {
       resteEstimeCentimes: somme('resteEstimeCentimes'), payeSansLotEnFaceCentimes: somme('payeSansLotEnFaceCentimes'), ...aPart,
     },
     nonComparables, horsFacture,
-    moisSansLot: mois.filter((m) => !moisAvecLot.has(m)),
-    moisSansPaiement: mois.filter((m) => !moisAvecPaiement.has(m)),
+    moisSansLot: moisDeLaFenetre(origine, fenetre.au).filter((m) => !moisAvecLot.has(m)),
+    moisSansPaiement: moisDeLaFenetre(origine, situationAu).filter((m) => !moisAvecPaiement.has(m)),
   }
 }

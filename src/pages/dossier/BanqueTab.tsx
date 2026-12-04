@@ -2914,7 +2914,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       {estOuvert('assurance_maladie', modulesOuverts) && <FactureAssuranceMaladie espace="cabinet" dossierId={dossierId} codeNaf={codeNaf} />}
       {/* Ce que l'assurance maladie doit (BOR5) : le facturé confronté au payé, estimé, en lecture seule, au cabinet seul, sous son
           drapeau baissé et le même module ; il ne compte dans aucun moteur. */}
-      {estOuvert('assurance_maladie', modulesOuverts) && <DuContrePaye espace="cabinet" dossierId={dossierId} />}
+      {estOuvert('assurance_maladie', modulesOuverts) && <DuContrePaye espace="cabinet" dossierId={dossierId} codeNaf={codeNaf} />}
       {/* Fermées par leur module, les sections de l'assurance maladie le disent une fois, là seulement où le code NAF les offrirait
           (la règle de lib/sectionAssuranceMaladie.ts, sans les imports, qu'un module fermé ne lit pas ; NEUF-Q2 (A)). */}
       {!estOuvert('assurance_maladie', modulesOuverts) && sectionAssuranceMaladie(codeNaf, 'inconnu').offerte && (

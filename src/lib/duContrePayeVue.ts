@@ -147,8 +147,10 @@ const moisDit = (m: string) => `${m.slice(5, 7)}/${m.slice(0, 4)}`
 export function avisDuCompte(r: Extract<DuContrePaye, { etat: 'compte' }>): string[] {
   const avis = [`Situation au ${formatDate(r.situationAu)}, la dernière journée comptable importée`
     + (r.joursDepuisLaSituation > 0 ? ` (il y a ${r.joursDepuisLaSituation} jour${r.joursDepuisLaSituation > 1 ? 's' : ''}).` : '.')]
-  if (r.moisSansLot.length > 0) avis.push(`Aucun lot importé pour : ${r.moisSansLot.map(moisDit).join(', ')}.`)
-  if (r.moisSansPaiement.length > 0) avis.push(`Aucun paiement importé pour : ${r.moisSansPaiement.map(moisDit).join(', ')}.`)
+  // Sur le compte courant, depuis l'origine : un mois sans import AVANT la fenêtre pèse aussi sur son reste (lib/duContrePaye.ts).
+  const depuis = `depuis le début du compte courant (le ${formatDate(r.origine)})`
+  if (r.moisSansLot.length > 0) avis.push(`Aucun lot importé, ${depuis}, pour : ${r.moisSansLot.map(moisDit).join(', ')}.`)
+  if (r.moisSansPaiement.length > 0) avis.push(`Aucun paiement importé, ${depuis}, pour : ${r.moisSansPaiement.map(moisDit).join(', ')}.`)
   if (r.horsFacture.forfaitsCentimes !== 0 || r.horsFacture.regularisationsCentimes !== 0) {
     avis.push(`Hors du facturé, sur la fenêtre : ${montantDuDu(r.horsFacture.forfaitsCentimes)} de forfaits et d’aides, `
       + `${montantDuDu(r.horsFacture.regularisationsCentimes)} de régularisations.`)

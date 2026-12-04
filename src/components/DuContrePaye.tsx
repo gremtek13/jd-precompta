@@ -21,22 +21,21 @@ import { importsDeLaLecture, sectionAssuranceMaladie, type ImportsDeLaSection } 
 // Côté cabinet (l'onglet Banque), la fenêtre se choisit et « Relire » reprend les deux lectures après un import dans les sections
 // voisines. Côté client (« Ma banque », sous « Banque », DU-Q3 (A) : « avec les mots du client, sans geste ») : AUCUN bouton ni
 // champ — la fenêtre est la période commune, dite ; la case « Banque » se relit à la base avec les deux tables (les deux
-// lectures, `espace` client) ; et la section suit la règle d'offre de ses deux voisines (lib/sectionAssuranceMaladie.ts : un code
-// NAF de santé, ou un import lu d'un côté ou de l'autre) — hors d'elle, rien ne se dit au client.
+// lectures, `espace` client). Dans les DEUX espaces, la section suit la règle d'offre de ses deux voisines
+// (lib/sectionAssuranceMaladie.ts : un code NAF de santé ou de la liste, ou un import lu d'un côté ou de l'autre) — hors d'elle,
+// rien ne se dit. Le cabinet la suivait sans la règle jusqu'à la relecture du 04/12/2026 : sur un dossier hors de la santé sans
+// import, la section seule restait, sans ses deux voisines, à dire « aucun import ».
 
-type Proprietes =
-  | { espace: Extract<EspaceVentes, 'cabinet'>; dossierId: string }
-  | {
-    espace: Extract<EspaceVentes, 'client'>; dossierId: string
-    /** `dossiers.code_naf` tel que l'écran l'a lu : `undefined` tant qu'il ne l'est pas, `null` quand le dossier n'en a pas. */
-    codeNaf: string | null | undefined
-  }
+interface Proprietes {
+  espace: EspaceVentes
+  dossierId: string
+  /** `dossiers.code_naf` tel que l'écran l'a lu : `undefined` tant qu'il ne l'est pas, `null` quand le dossier n'en a pas. */
+  codeNaf: string | null | undefined
+}
 
 export default function DuContrePaye(p: Proprietes) {
   if (!DU_CONTRE_PAYE_PREVU || !FACTURES_ASSURANCE_MALADIE_PREVUES || !PAIEMENTS_ASSURANCE_MALADIE_PREVUS) return null
-  return p.espace === 'client'
-    ? <SectionDuDu key={`${p.dossierId}|client`} espace="client" dossierId={p.dossierId} codeNaf={p.codeNaf} />
-    : <SectionDuDu key={`${p.dossierId}|cabinet`} espace="cabinet" dossierId={p.dossierId} codeNaf={null} />
+  return <SectionDuDu key={`${p.dossierId}|${p.espace}`} espace={p.espace} dossierId={p.dossierId} codeNaf={p.codeNaf} />
 }
 
 interface Lus { facture: FactureLu; paye: PaiementsLus }
@@ -66,8 +65,8 @@ function SectionDuDu({ espace, dossierId, codeNaf }: { espace: EspaceVentes; dos
     return () => { jetons.current++ }
   }, [relire])
 
-  // La règle d'offre des deux sections voisines, au client seul : le cabinet voit la section sous le module, comme hier.
-  if (client && !sectionAssuranceMaladie(codeNaf, importsDesDeux(lus, dossierId)).offerte) return null
+  // La règle d'offre des deux sections voisines, dans les deux espaces (sous le module, que l'écran qui la monte juge).
+  if (!sectionAssuranceMaladie(codeNaf, importsDesDeux(lus, dossierId)).offerte) return null
 
   const aujourdHui = aujourdHuiAParis()
   let corps: ReactNode
@@ -103,7 +102,7 @@ function SectionDuDu({ espace, dossierId, codeNaf }: { espace: EspaceVentes; dos
         {r.etat !== 'compte' ? <p className="muted" role="status">{phraseSansCompte(r)}</p> : (
           <>
             <ul className="muted" style={{ marginTop: 8 }}>{avisDuCompte(r).map((a) => <li key={a}>{a}</li>)}</ul>
-            <div className="table-scroll tableau-adaptable">
+            {r.lignes.length > 0 && <div className="table-scroll tableau-adaptable">
               <table className="table-empilable-etroite" aria-label="Ce que l’assurance maladie doit, par organisme">
                 <thead>
                   <tr>
@@ -126,7 +125,7 @@ function SectionDuDu({ espace, dossierId, codeNaf }: { espace: EspaceVentes; dos
                   ))}
                 </tbody>
               </table>
-            </div>
+            </div>}
             {r.lignes.length === 0 && <p className="muted">Aucun montant de la part obligatoire sur cette fenêtre.</p>}
             {phraseDuPayeAPart(r) !== null && <p className="muted">{phraseDuPayeAPart(r)}</p>}
             {r.nonComparables.length > 0 && (

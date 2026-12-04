@@ -7,7 +7,8 @@
 //                                                           # écran derrière son drapeau baissé : servir avec
 //                                                           # BANC_DRAPEAUX=SAISIES_2035_EXPORTEES,DU_CONTRE_PAYE_PREVU, sinon
 //                                                           # `cloture/saisies-du-cabinet` se dit « pas jouée » (et se compte),
-//                                                           # `client/ma-banque-du-contre-paye` « non jouée », hors du total
+//                                                           # `noemie/du-contre-paye` et `client/ma-banque-du-contre-paye`
+//                                                           # « non jouée », hors du total
 //   node outils/captures/debordements.mjs [largeur] [sans]  # « sans » : panneau de droite fermé
 //                                                           # sans « sans », il ne s'ouvre qu'à partir de 1 280 px : dessous il
 //                                                           # se superpose et ne rétrécit rien (le total le dit), et sur
@@ -473,8 +474,11 @@ const VISITES_DES_ECRANS_RECENTS = [
       await page.getByText('Le facturé importé').waitFor({ timeout: 10000 })
     },
   },
+  // Derrière `DU_CONTRE_PAYE_PREVU`, baissé jusqu'à un premier import réel (DU-Q1) : jouée sous `BANC_DRAPEAUX=DU_CONTRE_PAYE_PREVU`,
+  // sinon « non jouée (drapeau baissé) », hors du total, comme `client/ma-banque-du-contre-paye` — elle se comptait jusqu'au
+  // 04/12/2026 comme une faute de la visite, l'écart « connu » de chaque passe cabinet, sans rien qui déborde.
   {
-    dossier: 'd1', onglet: 'banque', nom: 'noemie/du-contre-paye',
+    dossier: 'd1', onglet: 'banque', nom: 'noemie/du-contre-paye', drapeau: 'DU_CONTRE_PAYE_PREVU',
     apres: async (page) => {
       const titre = page.getByRole('heading', { name: /assurance maladie doit/ })
       await titre.waitFor({ timeout: 10000 })
