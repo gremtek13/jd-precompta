@@ -60,7 +60,7 @@ export interface LecturesPartagees {
 }
 
 function tenue<T>(lecture: Promise<T>): Promise<T> {
-  lecture.catch(() => {})
+  lecture.catch(() => { console.warn('[lecturesPartagees] une lecture partagée a été rejetée : chaque consommateur la juge nulle') })
   return lecture
 }
 
