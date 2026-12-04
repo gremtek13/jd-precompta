@@ -619,13 +619,20 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
 }
 .nav-menu-item:hover { background: var(--tint-primary); color: var(--color-primary); }
 .nav-menu-item.active { color: var(--color-primary); background: var(--tint-primary-strong); }
-.nav-menu-item:disabled { color: var(--color-text-light); cursor: not-allowed; }
-.nav-menu-item:disabled:hover { background: none; color: var(--color-text-light); }
+.nav-menu-item:disabled, .nav-menu-item[aria-disabled="true"] { color: var(--color-text-light); cursor: not-allowed; }
+.nav-menu-item:disabled:hover, .nav-menu-item[aria-disabled="true"]:hover { background: none; color: var(--color-text-light); }
 
 /* Le menu « … » d'une ligne de tableau (`MenuDeLigne`) : le panneau est `fixed`, placé d'après le bouton, pour que le
    `.table-scroll` qui contient la ligne ne le rogne pas. */
 .menu-de-ligne { display: inline-flex; }
-.menu-de-ligne-panneau { position: fixed; left: auto; max-width: calc(100vw - 16px); }
+/* L'empilement des éléments fixés du téléphone : les barres du bas (`.nav-groupes`, `.sidebar nav`) à 40, la bulle et la carte
+   de l'assistant (`.assistant-bouton`, `.panneau-droit`) à 45, les voiles et les fiches plein écran à 50. Le panneau du menu
+   passe au-dessus des barres et de la bulle (il prenait le 30 de `.options-menu`, et ses entrées glissaient dessous), sous les
+   voiles. MenuDeLigne.test.tsx relit cet ordre ici. */
+.menu-de-ligne-panneau { position: fixed; left: auto; max-width: calc(100vw - 16px); z-index: 46; }
+/* Une entrée refusée dit sa raison sous son libellé, à l'écran et par `aria-describedby` (pas seulement en infobulle). */
+.menu-de-ligne-entree { flex-direction: column; align-items: flex-start; gap: 2px; }
+.menu-de-ligne-raison { white-space: normal; max-width: 280px; font-size: 0.76rem; font-weight: 500; color: var(--color-text-light); }
 
 /* ---------- Connexion ---------- */
 .login-shell {
