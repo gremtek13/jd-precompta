@@ -172,13 +172,13 @@ describe('PacksTab — l’aperçu suit la période affichée, pas la lecture la
     // La période étroite répond d'abord (elle a moins de pages à lire), la large ensuite : c'est
     // exactement l'ordre que `lireTout` produit, et c'est lui qui rendait l'écran faux.
     await repondre('2026-07-01→2026-07-31', 4)
-    expect(screen.getByText(/4 pièce\(s\) validée\(s\)/)).toBeTruthy()
+    expect(screen.getByText(/4 pièces validées/)).toBeTruthy()
 
     await repondre('2026-01-01→2026-12-31', 22)
 
     // L'écran doit TOUJOURS montrer la période affichée. Sans annulation, il affiche ici 22.
-    expect(screen.getByText(/4 pièce\(s\) validée\(s\)/)).toBeTruthy()
-    expect(screen.queryAllByText(/22 pièce\(s\) validée\(s\)/)).toHaveLength(0)
+    expect(screen.getByText(/4 pièces validées/)).toBeTruthy()
+    expect(screen.queryAllByText(/22 pièces validées/)).toHaveLength(0)
   })
 
   it('accepte bien la lecture de la période affichée — sinon il ne montrerait jamais rien', async () => {
@@ -190,7 +190,7 @@ describe('PacksTab — l’aperçu suit la période affichée, pas la lecture la
     await act(async () => {})
     await repondre('2026-07-01→2026-07-31', 7)
 
-    expect(screen.getByText(/7 pièce\(s\) validée\(s\)/)).toBeTruthy()
+    expect(screen.getByText(/7 pièces validées/)).toBeTruthy()
   })
 
   it('laisse la dernière période écrire quand c’est elle qui revient en dernier', async () => {
@@ -206,7 +206,7 @@ describe('PacksTab — l’aperçu suit la période affichée, pas la lecture la
     await repondre('2026-01-01→2026-12-31', 22)
     await repondre('2026-07-01→2026-07-31', 4)
 
-    expect(screen.getByText(/4 pièce\(s\) validée\(s\)/)).toBeTruthy()
+    expect(screen.getByText(/4 pièces validées/)).toBeTruthy()
   })
 })
 
@@ -337,16 +337,16 @@ describe('PacksTab — rien ne s’affirme avant d’avoir été lu', () => {
     changerPeriode('2026-01-01', '2026-12-31')
     await act(async () => {})
     await repondre('2026-01-01→2026-12-31', 22)
-    expect(screen.getByText(/22 pièce\(s\) validée\(s\)/)).toBeTruthy()
+    expect(screen.getByText(/22 pièces validées/)).toBeTruthy()
 
     // La période se rétrécit ; sa lecture n'a pas encore répondu.
     changerPeriode('2026-07-01', '2026-07-31')
     await act(async () => {})
-    expect(screen.queryAllByText(/22 pièce\(s\) validée\(s\)/)).toHaveLength(0)
+    expect(screen.queryAllByText(/22 pièces validées/)).toHaveLength(0)
     expect((screen.getByRole('button', { name: 'Générer le pack' }) as HTMLButtonElement).disabled).toBe(true)
 
     await repondre('2026-07-01→2026-07-31', 4)
-    expect(screen.getByText(/4 pièce\(s\) validée\(s\)/)).toBeTruthy()
+    expect(screen.getByText(/4 pièces validées/)).toBeTruthy()
   })
 
   it('le bandeau d’une période lue en partie s’efface avec elle', async () => {

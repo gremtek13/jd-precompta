@@ -569,7 +569,7 @@ describe('ce qui est écarté, ce qui est refusé : les sources nommées', () =>
     expect(sourcesDuRefus(refus([{ genre: 'piece', id: P1 }, { genre: 'piece', id: P1 }]), s)).toBe('la pièce « Editeur Logiciel »')
     expect(sourcesDuRefus(refus([{ genre: 'lecture', id: 'pieces' }]), s)).toBe('')
     expect(sourcesDuRefus(refus(sept.map((p) => ({ genre: 'piece' as const, id: p.id }))), s))
-      .toBe('la pièce « Tiers 0 », la pièce « Tiers 1 », la pièce « Tiers 2 », la pièce « Tiers 3 », la pièce « Tiers 4 » et 2 autre(s)')
+      .toBe('la pièce « Tiers 0 », la pièce « Tiers 1 », la pièce « Tiers 2 », la pièce « Tiers 3 », la pièce « Tiers 4 » et 2 autres')
   })
 })
 
@@ -590,13 +590,13 @@ describe('à rectifier, en mots', () => {
 
   it('les ventes et les paiements, par jour ; le déclarant ; une source de plus ou de moins ; un champ inconnu se garde tel quel', () => {
     expect(motsDeLaDifference({ sorte: 'changee', cle: '2027-10-08|TPS1|false', date: '2027-10-08', champs: ['tvaCentimes'], sourcesAjoutees: [{ genre: 'facture', id: V2 }], sourcesRetirees: [] }, 'ventes', s))
-      .toBe('Les ventes du 08/10/2027 (services) a changé : la TVA, 1 source(s) de plus.')
+      .toBe('Les ventes du 08/10/2027 (services) a changé : la TVA, 1 source de plus.')
     expect(motsDeLaDifference({ sorte: 'ajoutee', cle: '2027-10-08|TLB1|true', date: '2027-10-08', champs: [], sourcesAjoutees: [], sourcesRetirees: [] }, 'ventes', s))
       .toContain('Les ventes du 08/10/2027 (biens, option pour les débits)')
     expect(motsDeLaDifference({ sorte: 'retiree', cle: '2027-10-15', date: '2027-10-15', champs: [], sourcesAjoutees: [], sourcesRetirees: [] }, 'paiements', s))
       .toBe('Les paiements du 15/10/2027 est retirée depuis : la déclaration la portait.')
     expect(motsDeLaDifference({ sorte: 'changee', cle: 'declarant', date: null, champs: ['siren', 'numeroTva', 'inconnu'], sourcesAjoutees: [], sourcesRetirees: [{ genre: 'facture', id: V1 }] }, 'ventes', s))
-      .toBe('Le déclarant a changé : le SIREN du déclarant, le numéro de TVA du déclarant, inconnu, 1 source(s) de moins.')
+      .toBe('Le déclarant a changé : le SIREN du déclarant, le numéro de TVA du déclarant, inconnu, 1 source de moins.')
   })
 
   it('chaque cause se dit, avec le nom de la pièce et le jour', () => {

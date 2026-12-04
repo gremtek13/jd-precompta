@@ -393,7 +393,7 @@ describe('les encaissements de tes factures (étape VF5g)', () => {
     await ouvrir('VIR FICTIF HORIZON F2026-0022')
     expect(texte()).toContain('Encaissement enregistré — ton cabinet le classe. L’encaissement d’une de tes factures est '
       + 'enregistré sur ce mouvement : ton cabinet le classera par cet encaissement. Il n’attend pas de pièce de toi — une pièce '
-      + 'envoyée ici ne pourrait pas lui être rattachée. Facture(s) : F2026-0022.')
+      + 'envoyée ici ne pourrait pas lui être rattachée. Facture : F2026-0022.')
     expect(screen.queryByText('Envoyer une pièce pour ce mouvement')).toBeNull()
     expect(screen.queryByLabelText('Une pièce déjà déposée')).toBeNull()
     expect(document.querySelector('input[type="file"]')).toBeNull()
@@ -401,7 +401,7 @@ describe('les encaissements de tes factures (étape VF5g)', () => {
     expect(screen.getByLabelText('Ta précision')).toBeTruthy()
     await ouvrir('VIR FICTIF DURAND F2026-0021')
     expect(texte()).toContain('Encaissement de tes factures. Ton cabinet a classé ce mouvement par les encaissements de tes '
-      + 'factures : il n’attend rien de toi. Facture(s) : F2026-0021.')
+      + 'factures : il n’attend rien de toi. Facture : F2026-0021.')
     expect(texte()).not.toContain('F2026-0099')
     expect(motsDuCabinet(texte())).toEqual([])
   })
@@ -519,10 +519,10 @@ describe('la facture d’avant d’un virement mixte (étape VF8h ; VF5H-Q3)', (
     expect(texte()).not.toContain('F2025-0187')
     await ouvrir(MIXTE)
     expect(texte()).toContain('Encaissement de tes factures. Ton cabinet a classé ce mouvement par les encaissements de tes '
-      + 'factures : il n’attend rien de toi. Facture(s) : F2025-0187, F2026-0023.')
+      + 'factures : il n’attend rien de toi. Factures : F2025-0187, F2026-0023.')
     // Le virement d'une facture source seule garde sa ligne d'hier.
     await ouvrir('VIR FICTIF DURAND F2026-0021')
-    expect(texte()).toContain('Facture(s) : F2026-0021.')
+    expect(texte()).toContain('Facture : F2026-0021.')
     expect(motsDuCabinet(texte())).toEqual([])
   })
 

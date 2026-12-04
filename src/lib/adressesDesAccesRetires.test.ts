@@ -128,7 +128,7 @@ describe('adressesDeLaLecture — la lecture jugée', () => {
     const illisibles = adressesDeLaLecture({ complete: true, motif: null, lignes: [
       ligne({ id: 'a', adresse: '  ' }), ligne({ id: 'b', retire_le: 'hier' }), ligne({ id: 'c', acces_id: '' }), ligne({ id: 'd', acces_id: 'm9' }),
     ] })
-    expect(illisibles.motif).toBe('3 ligne(s) portent une adresse ou une date que cet écran ne lit pas')
+    expect(illisibles.motif).toBe('3 lignes portent une adresse ou une date que cet écran ne lit pas')
     expect([...illisibles.parAcces.keys()]).toEqual(['m9'])
   })
 })

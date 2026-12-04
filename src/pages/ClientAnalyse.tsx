@@ -19,6 +19,7 @@ import { VENTES_DU_CLIENT_EXPORTEES } from '../lib/encaissementsFactures'
 import { mesVentesOuvertes } from '../lib/espaceVentes'
 import { telechargerTexte } from '../lib/fec'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../lib/format'
+import { accorder } from '../lib/pluriel'
 
 // « MON ANALYSE » (espace client, étape B9a) : les indicateurs et les états de synthèse de ce que les cases « Ventes » et
 // « Banque » de la société affichée ouvrent — et rien d'autre : l'analyse n'a pas de case à elle. La règle et les mots dans
@@ -181,7 +182,7 @@ function LigneCreance({ libelle, c, fort = false }: { libelle: string; c: Creanc
   return (
     <li>
       {libelle} : {fort ? <strong>{montant}</strong> : montant}
-      {' '}<span className="muted">({c.nombre} facture{c.nombre > 1 ? 's' : ''})</span>
+      {' '}<span className="muted">({accorder(c.nombre, 'facture')})</span>
     </li>
   )
 }

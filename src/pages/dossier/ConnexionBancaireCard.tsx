@@ -10,6 +10,7 @@ import {
 import { statutPourMouvement } from '../../lib/reglesIgnorees'
 import { importDeLaConnexion, type LectureDesComptes } from '../../lib/importParCompte'
 import type { LigneBancaire, RegleBancaireIgnoree } from '../../lib/types'
+import { accorder, accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
 
 // LA CONNEXION BANCAIRE D'UN DOSSIER (ligne 24 de la feuille de route), en preuve de concept sur le bac à
 // sable d'Enable Banking. Tout passe par la fonction `banque-connexion` : cet écran ne voit jamais ni la
@@ -235,7 +236,7 @@ export default function ConnexionBancaireCard({
         .upsert(lot, { onConflict: 'dossier_id,id_externe', ignoreDuplicates: true })
         .select('id_externe')
       if (error) {
-        setErreur(`L'import s'est arrêté après ${ecrits.size} mouvement(s) (${messageErreur(error, 'refus de la base')}). ` +
+        setErreur(`L'import s'est arrêté après ${accorder(ecrits.size, 'mouvement')} (${messageErreur(error, 'refus de la base')}). ` +
           "Le relancer n'importe pas deux fois le même mouvement.")
         onImported()
         return
@@ -246,9 +247,9 @@ export default function ConnexionBancaireCard({
     const dejaLa = aEcrire.length - ecrits.size
     setRecuperation(null)
     setPeriode(null)
-    setInfo(`${ecrits.size} mouvement(s) importé(s) dans le relevé, à traiter comme ceux d'un fichier` +
-      (ignores > 0 ? ` — dont ${ignores} ignoré(s) par une règle « toujours ignorer »` : '') +
-      (dejaLa > 0 ? `. ${dejaLa} déjà importé(s) entre-temps depuis un autre écran : laissé(s) tel(s) quel(s).` : '.'))
+    setInfo(`${accorderLeGroupe(ecrits.size, 'mouvement[s] importé[s]')} dans le relevé, à traiter comme ceux d'un fichier` +
+      (ignores > 0 ? ` — dont ${accorderLeGroupe(ignores, 'ignoré[s]')} par une règle « toujours ignorer »` : '') +
+      (dejaLa > 0 ? `. ${accorderLeGroupe(dejaLa, 'déjà importé[s]')} entre-temps depuis un autre écran : ${formeDuGroupe(dejaLa, 'laissé[s] tel[s] quel[s]')}.` : '.'))
     onImported()
   })
 
@@ -505,9 +506,8 @@ export default function ConnexionBancaireCard({
           {recuperation && plan && (
             <div style={{ marginTop: 12 }}>
               <p style={{ marginBottom: 6 }}>
-                Du {formatDate(recuperation.du)} au {formatDate(recuperation.au)} : {recuperation.mouvements.length} mouvement(s)
-                lu(s) — <strong>{plan.aImporter.length} à importer</strong>
-                {plan.dejaImportes.length > 0 && <>, {plan.dejaImportes.length} déjà importé(s)</>}
+                Du {formatDate(recuperation.du)} au {formatDate(recuperation.au)} : {accorderLeGroupe(recuperation.mouvements.length, 'mouvement[s] lu[s]')} — <strong>{plan.aImporter.length} à importer</strong>
+                {plan.dejaImportes.length > 0 && <>, {accorderLeGroupe(plan.dejaImportes.length, 'déjà importé[s]')}</>}
                 {plan.dansUnReleve.length > 0 && (
                   <>, {plan.dansUnReleve.length} déjà dans un relevé importé en fichier (même date, même montant)</>
                 )}.
@@ -562,7 +562,7 @@ export default function ConnexionBancaireCard({
                 </div>
               )}
               {plan.aImporter.length > APERCU_MAX && (
-                <p className="muted">… et {plan.aImporter.length - APERCU_MAX} autre(s).</p>
+                <p className="muted">… et {accorderLeGroupe(plan.aImporter.length - APERCU_MAX, 'autre[s]')}.</p>
               )}
               {importDesComptes.cas === 'refuse' && <p className="error-text">{importDesComptes.raison}</p>}
               {plan.aImporter.length > 0 && importDesComptes.cas !== 'refuse' && (
@@ -573,7 +573,7 @@ export default function ConnexionBancaireCard({
                   disabled={bloque || !recuperation.complete || suspension !== null || lectureEnCours || importDesComptes.cas !== 'offert'}
                   onClick={importer}
                 >
-                  Importer les {plan.aImporter.length} mouvement(s)
+                  Importer {accorder(plan.aImporter.length, 'mouvement')}
                 </button>
               )}
             </div>

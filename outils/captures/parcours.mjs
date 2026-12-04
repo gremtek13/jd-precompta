@@ -198,7 +198,7 @@ const ETAPES = [
       await page.getByRole('button', { name: '+ Ajouter des documents', exact: true }).click()
       const fenetre = page.locator('.card', { has: page.getByRole('heading', { name: 'Ajouter des documents' }) }).first()
       await fenetre.locator('input[type=file]').setInputFiles([PIECE_FOURNITURES, PIECE_LIBRAIRIE])
-      await doubleClic(fenetre.getByRole('button', { name: 'Importer 2 fichier(s)', exact: true }))
+      await doubleClic(fenetre.getByRole('button', { name: 'Importer 2 fichiers', exact: true }))
       await fenetre.getByText(/2 importé\(s\), 0 déjà présent\(s\), 0 en erreur/).waitFor({ timeout: 15000 })
       await page.screenshot({ path: `${SORTIE}depot-du-cabinet.png` })
       writeFileSync(`${SORTIE}depot-du-cabinet.txt`, await fenetre.innerText())

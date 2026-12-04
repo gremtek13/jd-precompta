@@ -171,7 +171,7 @@ const ETAPES = [
       // Les six factures seules : le bordereau de télétransmission (DEMO5) s'importe en 2.3, un dépôt le refuserait (BOR6).
       const pdf = readdirSync(FICHIERS).filter((f) => /^facture-.*\.pdf$/.test(f)).map((f) => fichier(f, 'application/pdf'))
       await fenetre.locator('input[type=file]').setInputFiles(pdf)
-      await doubleClic(fenetre.getByRole('button', { name: `Importer ${pdf.length} fichier(s)`, exact: true }))
+      await doubleClic(fenetre.getByRole('button', { name: `Importer ${pdf.length} fichier${pdf.length > 1 ? "s" : ""}`, exact: true }))
       await fenetre.getByText(new RegExp(`${pdf.length} importé\\(s\\)`)).waitFor({ timeout: 30000 })
       await page.screenshot({ path: `${SORTIE}1.5-depot.png` })
       writeFileSync(`${SORTIE}1.5-depot.txt`, await fenetre.innerText())

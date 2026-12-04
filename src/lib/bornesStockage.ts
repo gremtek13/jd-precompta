@@ -33,6 +33,7 @@
 
 import { REFUS_D_UN_BORDEREAU, REFUS_DES_BORDEREAUX_PREVU } from './refusDesBordereaux'
 import { bordereauDansLeFichier } from './refusDesBordereauxLecture'
+import { accorderLeGroupe } from './pluriel'
 
 export type Seau = 'pieces' | 'packs' | 'cabinet-logos' | 'ventes'
 
@@ -463,7 +464,7 @@ export function bilanDesRefus(seau: Seau, refus: readonly RefusDuDepot[]): strin
   const vides = refus.filter((r) => r.raison === 'vide').length
   const parts: string[] = []
   if (formats > 0) parts.push(`${formats} au format non pris en charge`)
-  if (vides > 0) parts.push(`${vides} vide(s), de zéro octet`)
+  if (vides > 0) parts.push(`${accorderLeGroupe(vides, 'vide[s]')}, de zéro octet`)
   const illisibles = refus.filter((r) => r.raison === 'illisible').length
   if (illisibles > 0) parts.push(`${illisibles} que le navigateur n’a pas pu lire`)
   if (bordereaux > 0) parts.push(`${bordereaux} à la forme d’un bordereau de télétransmission (ses totaux s’importent dans la banque, section « Facturé à l’assurance maladie »)`)
@@ -471,7 +472,7 @@ export function bilanDesRefus(seau: Seau, refus: readonly RefusDuDepot[]): strin
     const dits = poidsFaceALaBorne(lourds.map((r) => r.taille), TAILLE_MAX[seau])
     parts.push(`${lourds.length} au-delà de ${dits.borne} (${dits.lus.join(', ')})`)
   }
-  return `${refus.length} ignoré(s) : ${parts.join(' ; ')}`
+  return `${accorderLeGroupe(refus.length, 'ignoré[s]')} : ${parts.join(' ; ')}`
 }
 
 // ── LE SEAU `documents-cabinet` : LES DOCUMENTS QUE LE CABINET MET À DISPOSITION (B2, ligne 51.5) ──────────────────────

@@ -1,4 +1,5 @@
 import { parseDateBancaire } from './csv'
+import { accorder, accorderLeGroupe, formeDuGroupe } from './pluriel'
 
 // LA DATE DE VALEUR D'UN MOUVEMENT DU RELEVÉ (EXP58-Q4, décision du cabinet du 17/11/2026 ; docs/conceptions/
 // 58-reponses-de-l-expert-comptable.md, § 2.2). L'expert-comptable fait foi de la date de valeur quand on l'a, sinon de la
@@ -65,14 +66,14 @@ export function phraseDesDatesDeValeur(d: DatesDeValeurDuFichier): string | null
   const total = d.gardees + d.sans + d.illisibles + d.eloignees
   if (total === 0) return null
   const ecartees = d.illisibles + d.eloignees
-  const parts = [`Date de valeur gardée sur ${d.gardees} opération(s)`]
+  const parts = [`Date de valeur gardée sur ${accorder(d.gardees, 'opération')}`]
   if (d.sans > 0) parts.push(`${d.sans} sans date de valeur dans le fichier`)
   if (ecartees > 0) {
     const raisons = [
-      ...(d.illisibles > 0 ? [`${d.illisibles} illisible(s)`] : []),
+      ...(d.illisibles > 0 ? [`${accorderLeGroupe(d.illisibles, 'illisible[s]')}`] : []),
       ...(d.eloignees > 0 ? [`${d.eloignees} à plus de ${ECART_MAXIMAL_DE_LA_DATE_DE_VALEUR} jours de la date d’opération`] : []),
     ]
-    parts.push(`${ecartees} non gardée(s) (${raisons.join(', ')}) : ces mouvements s’importent sans elle`)
+    parts.push(`${accorderLeGroupe(ecartees, 'non gardée[s]')} (${raisons.join(', ')}) : ${formeDuGroupe(ecartees, '[ce mouvement s’importe|ces mouvements s’importent]')} sans elle`)
   }
   return `${parts.join(' ; ')}.`
 }

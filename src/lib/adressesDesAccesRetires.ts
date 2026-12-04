@@ -1,5 +1,6 @@
 import type { LectureComplete } from './lectureComplete'
 import type { AdresseDUnAccesRetire } from './types'
+import { accorderLeGroupe, forme } from './pluriel'
 
 // L'ADRESSE D'UN ACCÈS RETIRÉ, GARDÉE AVEC LA TRACE DES DROITS (espace client, ligne 51.5 ; décision du cabinet du 11/11/2026,
 // P1T-E2, contre la recommandation : « Garder l'adresse dans l'historique »). La migration `adresse_des_acces_retires`
@@ -61,6 +62,6 @@ export function adressesDeLaLecture(
   }
   const motifs: string[] = []
   if (!lecture.complete) motifs.push(lecture.motif ?? 'lecture incomplète')
-  if (ecartees > 0) motifs.push(`${ecartees} ligne(s) portent une adresse ou une date que cet écran ne lit pas`)
+  if (ecartees > 0) motifs.push(`${accorderLeGroupe(ecartees, 'ligne[s]')} ${forme(ecartees, 'porte', 'portent')} une adresse ou une date que cet écran ne lit pas`)
   return { parAcces, motif: motifs.length === 0 ? null : motifs.join(' ; ') }
 }

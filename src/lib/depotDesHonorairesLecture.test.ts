@@ -129,7 +129,7 @@ describe('le clic « Déposer chez le client »', () => {
 describe('les lectures', () => {
   it('le cabinet : une fonction qui rend moins de lignes que son compte est illisible ; lue en entier, lue', async () => {
     faux.reponses.depots_des_honoraires = { data: [], error: null, count: 2 }
-    expect(await lireLeDepotDesHonoraires(K, 'cab')).toEqual({ etat: 'illisible', dossierId: K, motif: '0 ligne(s) lue(s) sur 2' })
+    expect(await lireLeDepotDesHonoraires(K, 'cab')).toEqual({ etat: 'illisible', dossierId: K, motif: '0 ligne lue sur 2' })
     faux.reponses.depots_des_honoraires = { data: [], error: null, count: 0 }
     expect(await lireLeDepotDesHonoraires(K, 'cab')).toMatchObject({ etat: 'lue', depots: [] })
     faux.reponses.depots_des_honoraires = { data: null, error: { message: 'Accès refusé à ce dossier.' } }

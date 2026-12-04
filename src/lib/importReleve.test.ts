@@ -372,7 +372,7 @@ describe('interpreterReleve', () => {
       { raison: 'date illisible', nombre: 1 }, { raison: 'sans montant', nombre: 1 }, { raison: 'montant illisible', nombre: 1 },
       { raison: 'débit et crédit à la fois', nombre: 1 }, { raison: 'montant nul', nombre: 1 },
     ])
-    expect(phraseDesEcartees(r.ecartees)).toBe('5 ignorée(s) (1 date illisible, 1 sans montant, 1 montant illisible, 1 débit et crédit à la fois, 1 montant nul)')
+    expect(phraseDesEcartees(r.ecartees)).toBe('5 ignorées (1 date illisible, 1 sans montant, 1 montant illisible, 1 débit et crédit à la fois, 1 montant nul)')
     expect(phraseDesEcartees([])).toBeNull()
   })
   it('garde un solde à zéro, refuse une opération à zéro', () => {
@@ -494,7 +494,7 @@ describe('recouvrements', () => {
   it('trouve le même mois importé sous un autre nom', () => {
     const r = recouvrements(['2025-03-03', '2025-03-28'], [...fevrier, ...mars])
     expect(r).toEqual([{ source: 'mars.pdf', du: '2025-03-03', au: '2025-03-28', mouvements: 2 }])
-    expect(phraseDesRecouvrements(r)).toMatch(/« mars\.pdf » — 2 mouvement\(s\) du 03\/03\/2025 au 28\/03\/2025\. Si c’est le même relevé/)
+    expect(phraseDesRecouvrements(r)).toMatch(/« mars\.pdf » — 2 mouvements du 03\/03\/2025 au 28\/03\/2025\. Si c’est le même relevé/)
   })
   it('signale un seul jour partagé en bordure : janvier en PDF, puis un CSV du 31 janvier au 28 février', () => {
     const janvier = [ligne('2025-01-02', 'janvier.pdf'), ligne('2025-01-31', 'janvier.pdf')]

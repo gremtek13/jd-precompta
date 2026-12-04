@@ -11,6 +11,7 @@ import type { DossierLu, LettreDuClient, LienLu } from './depotDesHonorairesVue'
 import { contenuDeLaFactureFigee, instantDeLaCopie, titreDeLaCopie } from './pdfFactureFigee'
 import { pdfDesBlocs } from './pdfLettreDeMission'
 import type { FactureEmise, FactureLigne } from './types'
+import { accorderLeGroupe } from './pluriel'
 
 // LE DÉPÔT DES HONORAIRES, LU ET ÉCRIT POUR L'ÉCRAN (ligne 47, LM8). Rien ne se lit tant que `DEPOT_DES_HONORAIRES_PREVU` est
 // baissé : la production n'a ni la table ni les fonctions. Chaque lecture se fait EN ENTIER ou se dit illisible, et ne
@@ -31,7 +32,7 @@ async function lireUneFonction(
   if (error) return { motif: messageErreur(error, repli) }
   if (!Array.isArray(data)) return { motif: 'la base n’a rendu aucune liste' }
   if (typeof count !== 'number') return { motif: 'la base n’a pas rendu de compte' }
-  if (data.length < count) return { motif: `${data.length} ligne(s) lue(s) sur ${count}` }
+  if (data.length < count) return { motif: `${accorderLeGroupe(data.length, 'ligne[s] lue[s]')} sur ${count}` }
   return { lignes: data }
 }
 

@@ -52,6 +52,7 @@ import {
   assuranceMaladieAtteignable, phraseDuCreditDeLAssuranceMaladie, sensDuSansJustificatif,
 } from '../lib/assuranceMaladieDansMaBanque'
 import { typo } from '../lib/typographie'
+import { accorderLeGroupe } from '../lib/pluriel'
 
 // « MA BANQUE » (espace client, étape P9 ; conception : HISTORIQUE.md, « L'ESPACE CLIENT DEVIENT LE LOGICIEL DE GESTION DU
 // CLIENT : LA CONCEPTION », §2.5 et §6). L'écran du client qui porte la case « Banque » sur la société AFFICHÉE : les
@@ -1028,7 +1029,7 @@ function ComparerLesAnnees({ source, aujourdHui }: { source: Extract<SourceDUnCo
                 <strong>{c.annee}</strong>
                 {c.total === null
                   ? <span className="muted"> — {AUCUN_MOIS_COUVERT}</span>
-                  : <span> — <span style={{ whiteSpace: 'nowrap' }}>{euros(c.total)}</span> sur {c.moisCouverts} mois couvert{c.moisCouverts > 1 ? 's' : ''}</span>}
+                  : <span> — <span style={{ whiteSpace: 'nowrap' }}>{euros(c.total)}</span> sur {accorderLeGroupe(c.moisCouverts, 'mois couvert[s]')}</span>}
               </li>
             ))}
           </ul>

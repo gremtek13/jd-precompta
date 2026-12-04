@@ -92,7 +92,7 @@ describe('Crédit Agricole [GESTAN « nouveau format 2020 », OF « Crédit Agri
     expect(r.releve.operations[1].libelle).toMatch(/^PRELEVEMENT\s+URSSAF FICTIVE COTISATIONS 11\/2026\s+REF 0000000000$/)
     // Le pied de page (le titulaire, le porteur, la carte, l'encours) : du texte seul, compté, jamais une opération.
     expect(r.releve.ecartees).toEqual([{ raison: 'texte seul', nombre: 4 }])
-    expect(phraseDesEcartees(r.releve.ecartees)).toBe('4 ignorée(s) (4 texte seul)')
+    expect(phraseDesEcartees(r.releve.ecartees)).toBe('4 ignorées (4 texte seul)')
     // Le solde du préambule n'est pas une ligne du relevé : aucun contrôle, et l'écran le dit.
     expect(r.controle).toBeNull()
     expect(phraseDesSoldes(r.releve.soldes.length)).toMatch(/^Aucune ligne de solde reconnue/)
@@ -338,7 +338,7 @@ describe('Qonto [QONTO] — BANQ-Q3 (B), les dates en temps universel ramenées 
     // L'aperçu dit la conversion avant le clic.
     expect(r.releve.datesEnTempsUniversel).toEqual({ ramenees: 8, changeesDeJour: 4 })
     expect(phraseDesDatesUniverselles(r.releve.datesEnTempsUniversel)).toBe('Dates en temps universel (UTC), ramenées au jour de '
-      + 'Paris : 8 opération(s), dont 4 change(nt) de jour (une heure tardive en temps universel est déjà le lendemain à Paris).')
+      + 'Paris : 8 opérations, dont 4 changent de jour (une heure tardive en temps universel est déjà le lendemain à Paris).')
     // Ni la date-heure de l'opération, ni le statut ne font le libellé ; la signature du dédoublonnage porte le jour de Paris.
     expect(signatureMouvement(r.releve.operations[0])).toBe('2027-01-01|PHARMACIE FICTIVE|-12.50')
   })

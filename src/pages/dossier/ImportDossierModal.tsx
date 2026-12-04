@@ -7,6 +7,7 @@ import { bilanDesRefus, poids, refusDUnePiece, TAILLE_MAX_PIECE, type RefusDuDep
 import { pdfTropLourdPourEtreLu } from '../../lib/extraction'
 import { PDF_TROP_LOURD_AVANT_ENVOI } from '../../lib/lectureDesPieces'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
+import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 
 // `a_completer` : importé, mais la lecture n'a pas rendu sa date ou son montant (relecture du 04/11/2026, D5) — compté et
 // marqué à part des imports réussis, jamais confondu avec eux.
@@ -205,9 +206,9 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
         {fichiers.length > 0 && (
           <>
             <p className="muted" style={{ marginTop: -4 }}>
-              {fichiers.length} fichier(s) à importer
+              {accorder(fichiers.length, 'fichier')} à importer
               {ignores.length > 0 && ` — ${bilanDesRefus('pieces', ignores)}`}
-              {done && ` — ${nbOk} importé(s)${nbACompleter > 0 ? `, ${nbACompleter} importé(s) sans lecture complète, à compléter` : ''}, ${nbDoublons} déjà importé(s), ${nbErreur} en erreur`}
+              {done && ` — ${accorderLeGroupe(nbOk, 'importé[s]')}${nbACompleter > 0 ? `, ${accorderLeGroupe(nbACompleter, 'importé[s]')} sans lecture complète, à compléter` : ''}, ${accorderLeGroupe(nbDoublons, 'déjà importé[s]')}, ${nbErreur} en erreur`}
             </p>
 
             {/* Repliée en fiches sous 520 pixels d'enveloppe (08/10/2026) : sur téléphone, le statut de chaque fichier passait
@@ -257,7 +258,7 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
           </button>
           {fichiers.length > 0 && !done && (
             <button type="button" className="btn btn-primary" disabled={running} onClick={lancerImport}>
-              {running ? 'Import en cours…' : `Importer ${fichiers.length} fichier(s)`}
+              {running ? 'Import en cours…' : `Importer ${accorder(fichiers.length, 'fichier')}`}
             </button>
           )}
         </div>

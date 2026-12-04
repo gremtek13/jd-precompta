@@ -432,7 +432,7 @@ describe('CotisationsTab — l’échéance payée depuis le compte personnel', 
     const champ = document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
 
-    const bouton = await screen.findByRole('button', { name: 'Créer ces 1 échéance(s)' })
+    const bouton = await screen.findByRole('button', { name: 'Créer cette échéance' })
     fireEvent.change(screen.getByLabelText('Organisme de cet avis'), { target: { value: 'urssaf' } }) // COTISR-Q3 (A)
     // Dit avant le clic, dans le tableau des échéances lues.
     expect(screen.getByTitle('Ses montants ne changent plus tant que ce paiement tient : elle ne sera pas mise à jour.').textContent)
@@ -460,7 +460,7 @@ describe('CotisationsTab — l’échéance payée depuis le compte personnel', 
     await screen.findByText('05/05/2026')
     const champ = document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
-    const bouton = await screen.findByRole('button', { name: 'Créer ces 2 échéance(s)' })
+    const bouton = await screen.findByRole('button', { name: 'Créer ces 2 échéances' })
     fireEvent.change(screen.getByLabelText('Organisme de cet avis'), { target: { value: 'urssaf' } }) // COTISR-Q3 (A)
     vi.spyOn(window, 'alert').mockImplementation(() => {})
 
@@ -469,8 +469,8 @@ describe('CotisationsTab — l’échéance payée depuis le compte personnel', 
     // La relecture a rendu l'échéance du 05/06, insérée avant le refus : au tableau du dossier, en plus de celui de l'avis.
     await waitFor(() => expect(screen.getAllByText('05/06/2026')).toHaveLength(2))
     faux.erreurMiseAJour = null
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Créer ces 2 échéance(s)' }).hasAttribute('disabled')).toBe(false))
-    await act(async () => { screen.getByRole('button', { name: 'Créer ces 2 échéance(s)' }).click() })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Créer ces 2 échéances' }).hasAttribute('disabled')).toBe(false))
+    await act(async () => { screen.getByRole('button', { name: 'Créer ces 2 échéances' }).click() })
 
     const inserees = faux.insertions.filter((i) => i.table === 'cotisations_declarees')
       .flatMap((i) => i.valeur as { echeance: string }[]).filter((v) => v.echeance === '2026-06-05')

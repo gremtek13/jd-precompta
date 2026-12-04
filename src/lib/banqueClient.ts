@@ -51,6 +51,7 @@ import type { LectureComplete } from './lectureComplete'
 import type {
   CompteBancaireSiDemande, ControleReleveBancaire, JustificatifPropose, LigneBancaire, Piece, PrecisionMouvement, ReglementGroupe,
 } from './types'
+import { forme } from './pluriel'
 
 // ── Qui voit « Ma banque » ────────────────────────────────────────────────────────────────────────────────────────
 /**
@@ -225,7 +226,7 @@ export function sensDeLaVente(
       : 'L’encaissement défait d’une de tes factures — un chèque revenu impayé, une somme rendue — est enregistré sur ce '
         + 'débit : ton cabinet le classera. Il n’attend pas de pièce de toi — une pièce envoyée ici ne pourrait pas lui être '
         + 'rattachée.')
-  return factures.length === 0 ? phrase : `${phrase} Facture(s) : ${factures.join(', ')}.`
+  return factures.length === 0 ? phrase : `${phrase} ${forme(factures.length, 'Facture')} : ${factures.join(', ')}.`
 }
 
 /** Un mouvement qui attend encore une pièce du client : ni classé, ni écarté, et aucune pièce proposée. */

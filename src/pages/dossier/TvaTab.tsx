@@ -63,6 +63,7 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import BrouillonBanner from '../../components/BrouillonBanner'
 import StatutTvaCard, { FacturationElectroniqueCard, type ModificationStatutTva } from './StatutTvaCard'
 import EreportingCard from './EreportingCard'
+import { accorderLeGroupe, forme } from '../../lib/pluriel'
 
 // LA DÉCLARATION DE TVA (CA3), PRÉPARÉE CASE PAR CASE — ligne 28 de la feuille de route, étape 1.
 //
@@ -620,7 +621,7 @@ export default function TvaTab({
       ...(d.cases ? ['son écriture de liquidation part avec elle'] : []),
       ...(lectures.lignes
         ? ['les mouvements qui la paient, s’il y en a, retournent à traiter sans leur écriture']
-        : paiements > 0 ? [`${paiements} mouvement(s) qui la paient retournent à traiter sans leur écriture`] : []),
+        : paiements > 0 ? [`${accorderLeGroupe(paiements, 'mouvement[s] qui la [paie|paient] [retourne|retournent] à traiter sans leur écriture')}`] : []),
       'le crédit qu’elle reporte ne sera plus proposé sur la déclaration suivante',
     ]
     const phrase = consequences.length > 1
@@ -954,8 +955,8 @@ export default function TvaTab({
             {ca3.ecartees.length > 0 && (
               <div style={{ marginTop: 16 }}>
                 <p className="error-text" style={{ marginBottom: 6 }}>
-                  {ca3.ecartees.length} pièce(s) de la période ne sont pas dans les cases ci-dessus : on ne sait pas
-                  les y placer sans deviner. Corrigez-les dans Justificatifs, ou reportez-les à la main.
+                  {accorderLeGroupe(ca3.ecartees.length, 'pièce[s] de la période [n’est|ne sont] pas dans les cases ci-dessus')} : on ne sait pas{' '}
+                  {ca3.ecartees.length === 1 ? 'la' : 'les'} y placer sans deviner. {ca3.ecartees.length === 1 ? 'Corrigez-la' : 'Corrigez-les'} dans Justificatifs, ou reportez-les à la main.
                 </p>
                 {/* Repliée en fiches sous 520 pixels d'enveloppe (08/10/2026), comme les deux tableaux d'écartées qui suivent et celui des
                     pièces non rattachées : « Pourquoi » — une phrase — est la colonne qui dit quoi corriger, et elle passait derrière
@@ -982,8 +983,8 @@ export default function TvaTab({
             {ca3.releveEcartees.length > 0 && (
               <div style={{ marginTop: 16 }}>
                 <p className="error-text" style={{ marginBottom: 6 }}>
-                  {ca3.releveEcartees.length} recette(s) du relevé encaissée(s) dans la période ne sont pas dans les
-                  cases ci-dessus. Corrigez-les dans Banque, ou reportez-les à la main.
+                  {accorderLeGroupe(ca3.releveEcartees.length, 'recette[s] du relevé encaissée[s] dans la période [n’est|ne sont] pas dans les')}{' '}
+                  cases ci-dessus. {ca3.releveEcartees.length === 1 ? 'Corrigez-la' : 'Corrigez-les'} dans Banque, ou {ca3.releveEcartees.length === 1 ? 'reportez-la' : 'reportez-les'} à la main.
                 </p>
                 <div className="table-scroll tableau-adaptable">
                   <table className="table-empilable-etroite table-empilable-sans-jeu">
@@ -1006,8 +1007,8 @@ export default function TvaTab({
             {ca3.caisseEcartees.length > 0 && (
               <div style={{ marginTop: 16 }}>
                 <p className="error-text" style={{ marginBottom: 6 }}>
-                  {ca3.caisseEcartees.length} recette(s) de caisse de la période ne sont pas dans les cases ci-dessus.
-                  Reprenez-les dans la caisse, ou reportez-les à la main.
+                  {accorderLeGroupe(ca3.caisseEcartees.length, 'recette[s] de caisse de la période [n’est|ne sont] pas dans les cases ci-dessus')}.{' '}
+                  {ca3.caisseEcartees.length === 1 ? 'Reprenez-la' : 'Reprenez-les'} dans la caisse, ou {ca3.caisseEcartees.length === 1 ? 'reportez-la' : 'reportez-les'} à la main.
                 </p>
                 <div className="table-scroll tableau-adaptable">
                   <table className="table-empilable-etroite table-empilable-sans-jeu">
@@ -1029,8 +1030,8 @@ export default function TvaTab({
 
             {ca3.exigibilitesEcartees.length > 0 && (
               <p className="error-text">
-                {ca3.exigibilitesEcartees.length} vente(s) facturée(s) de la période ne sont pas dans les cases ci-dessus,
-                faute de ligne certaine pour leur taux — reportez-les à la main :{' '}
+                {accorderLeGroupe(ca3.exigibilitesEcartees.length, 'vente[s] facturée[s] de la période [n’est|ne sont] pas dans les cases ci-dessus')},
+                faute de ligne certaine pour {forme(ca3.exigibilitesEcartees.length, 'son', 'leur')} taux — {ca3.exigibilitesEcartees.length === 1 ? 'reportez-la' : 'reportez-les'} à la main :{' '}
                 {ca3.exigibilitesEcartees.map(({ exigibilite: e, detail }) =>
                   `${nomDeLaFacture(e)} à ${tauxEnClair(e.taux)}, ${formatMoney(e.baseCentimes / 100)} hors taxe et ${formatMoney(e.tvaCentimes / 100)} de TVA (${detail})`).join(' ; ')}.
               </p>
@@ -1052,8 +1053,8 @@ export default function TvaTab({
 
             {ca3.aValider.length > 0 && (
               <p className="error-text">
-                {ca3.aValider.length} pièce(s) encore à valider tombent dans cette période et ne sont pas
-                comptées : {ca3.aValider.map(nomPiece).join(', ')}. Validez-les avant de déposer.
+                {accorderLeGroupe(ca3.aValider.length, 'pièce[s] encore à valider [tombe|tombent] dans cette période et [n’est|ne sont] pas')}{' '}
+                {forme(ca3.aValider.length, 'comptée', 'comptées')} : {ca3.aValider.map(nomPiece).join(', ')}. {ca3.aValider.length === 1 ? 'Validez-la' : 'Validez-les'} avant de déposer.
               </p>
             )}
 
@@ -1067,7 +1068,7 @@ export default function TvaTab({
 
             {ca3.achatsEnDeviseSansTva.length > 0 && (
               <p className="muted" style={{ color: 'var(--color-danger)' }}>
-                {ca3.achatsEnDeviseSansTva.length} achat(s) en devise sans TVA sont payés dans la période
+                {accorderLeGroupe(ca3.achatsEnDeviseSansTva.length, 'achat[s] en devise sans TVA [est payé|sont payés] dans la période')}{' '}
                 ({ca3.achatsEnDeviseSansTva.map(nomPiece).join(', ')}). S’il s’agit de services achetés à un
                 fournisseur établi hors de France, la TVA est à autoliquider (ligne A3), ce que ce calcul ne
                 fait pas.
@@ -1077,7 +1078,7 @@ export default function TvaTab({
             {ca3.nonPlacees.length > 0 && (
               <details style={{ marginTop: 12 }}>
                 <summary>
-                  {ca3.nonPlacees.length} pièce(s) ne sont rattachées à aucun paiement : elles ne comptent dans
+                  {accorderLeGroupe(ca3.nonPlacees.length, 'pièce[s] [n’est|ne sont] rattachée[s] à aucun paiement')} : {forme(ca3.nonPlacees.length, 'elle ne compte', 'elles ne comptent')} dans
                   aucune déclaration tant qu’on ne les rapproche pas
                 </summary>
                 <p className="muted">
@@ -1106,7 +1107,7 @@ export default function TvaTab({
 
             {ca3.retenues.length > 0 && (
               <details style={{ marginTop: 12 }}>
-                <summary>Les {ca3.retenues.length} pièce(s) retenues, ligne par ligne</summary>
+                <summary>{accorderLeGroupe(ca3.retenues.length, 'pièce[s] retenue[s]')}, ligne par ligne</summary>
                 {/* Repliée en fiches sous 520 pixels d'enveloppe (08/10/2026) : sur téléphone, la TVA — et le HT de quelques
                     pixels — sortaient de la vue. La carte a sa marge : les fiches n'ont pas de jeu. */}
                 <div className="table-scroll tableau-adaptable">
@@ -1131,7 +1132,7 @@ export default function TvaTab({
 
             {ca3.releveRetenues.length > 0 && (
               <details style={{ marginTop: 12 }}>
-                <summary>Les {ca3.releveRetenues.length} recette(s) du relevé retenues, ligne par ligne</summary>
+                <summary>{accorderLeGroupe(ca3.releveRetenues.length, 'recette[s] du relevé retenue[s]')}, ligne par ligne</summary>
                 {/* Repliée en fiches, comme les pièces retenues plus haut. */}
                 <div className="table-scroll tableau-adaptable">
                   <table className="table-empilable-etroite table-empilable-sans-jeu">
@@ -1158,7 +1159,7 @@ export default function TvaTab({
 
             {ca3.caisseRetenues.length > 0 && (
               <details style={{ marginTop: 12 }}>
-                <summary>Les {ca3.caisseRetenues.length} recette(s) de caisse retenues, ligne par ligne</summary>
+                <summary>{accorderLeGroupe(ca3.caisseRetenues.length, 'recette[s] de caisse retenue[s]')}, ligne par ligne</summary>
                 {/* Repliée en fiches, comme les recettes du relevé. Des espèces rendues se lisent en négatif. */}
                 <div className="table-scroll tableau-adaptable">
                   <table className="table-empilable-etroite table-empilable-sans-jeu">
@@ -1182,7 +1183,7 @@ export default function TvaTab({
 
             {ca3.exigibilitesRetenues.length > 0 && (
               <details style={{ marginTop: 12 }}>
-                <summary>Les {ca3.exigibilitesRetenues.length} vente(s) facturée(s) retenues, ligne par ligne</summary>
+                <summary>{accorderLeGroupe(ca3.exigibilitesRetenues.length, 'vente[s] facturée[s] retenue[s]')}, ligne par ligne</summary>
                 {/* Repliée en fiches, comme les pièces retenues plus haut. Une régularisation se lit en négatif. */}
                 <div className="table-scroll tableau-adaptable">
                   <table className="table-empilable-etroite table-empilable-sans-jeu">

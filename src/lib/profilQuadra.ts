@@ -4,6 +4,7 @@ import {
   remedeDuCaractereHorsDeLEncodage,
   type CompteDeLExport, type JournalDeLExport, type JustificatifAJoindre, type JustificatifsDeLExport, type PieceDesJustificatifs,
 } from './profilsDExport'
+import { accorderLeGroupe } from './pluriel'
 
 // LE PROFIL « CEGID QUADRA » DE L'EXPORT VERS UN LOGICIEL COMPTABLE (EXP3, 26/11/2026 ; la recherche :
 // docs/conceptions/57-exports-vers-les-logiciels-comptables.md, § 3.2 et § 5 point 3). Le fichier d'entrée « ASCII » de Cegid
@@ -202,7 +203,7 @@ const COLONNES_REQUISES = ['JournalCode', 'JournalLib', 'EcritureNum', 'Ecriture
 
 function plafonner(refus: string[]): string[] {
   if (refus.length <= REFUS_NOMMES_AU_PLUS) return refus
-  return [...refus.slice(0, REFUS_NOMMES_AU_PLUS), `… et ${refus.length - REFUS_NOMMES_AU_PLUS} autre(s) du même genre.`]
+  return [...refus.slice(0, REFUS_NOMMES_AU_PLUS), `… et ${accorderLeGroupe(refus.length - REFUS_NOMMES_AU_PLUS, 'autre[s]')} du même genre.`]
 }
 
 function couper(texte: string, longueur: number): { valeur: string; coupe: boolean } {

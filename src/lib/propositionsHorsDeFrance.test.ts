@@ -351,6 +351,6 @@ describe('la suppression d’une pièce NOMME la fiche qu’elle emporte', () =>
     const phrase = fichesEmporteesParLaSuppression(beaucoup.fiches.map((f) => f.piece_id), beaucoup)!
     expect(phrase.startsWith('7 pièces de la sélection ont une fiche')).toBe(true)
     expect(phrase.split('\n').filter((l) => l.startsWith('•'))).toHaveLength(5)
-    expect(phrase.endsWith('… et 2 autre(s)')).toBe(true)
+    expect(phrase.endsWith('… et 2 autres')).toBe(true)
   })
 })

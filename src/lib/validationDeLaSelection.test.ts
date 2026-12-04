@@ -98,7 +98,7 @@ describe('confirmationDeLaSelection', () => {
     const douze = Array.from({ length: 12 }, (_, i) => ({ piece: piece({ id: `p${i}` }), motifs: ['sans date'] }))
     const texte = confirmationDeLaSelection(12, douze) ?? ''
     expect(texte.match(/^• /gm)).toHaveLength(10)
-    expect(texte).toContain('… et 2 autre(s)')
+    expect(texte).toContain('… et 2 autres')
     expect(texte).toContain('12 d’entre elles méritent un regard avant :')
   })
 })

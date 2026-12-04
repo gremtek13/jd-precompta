@@ -7,6 +7,7 @@ import type { DocumentDivers, Piece } from './types'
 import { messageErreur } from './messageErreur'
 import { formatDate } from './format'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from './cheminDuDossier'
+import { accorderLeGroupe } from './pluriel'
 
 // Rejoue l'extraction sur des pièces déjà enregistrées, pour combler ce qui leur manque : la date, et
 // le texte lu par l'OCR.
@@ -49,9 +50,9 @@ import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from './cheminDuDossier
  */
 export function phraseDesDatesDeduites(deduites: readonly { nomFichier: string; date: string }[]): string {
   if (deduites.length === 0) return ''
-  return `\nDont ${deduites.length} déduite(s) de la mise en page, à vérifier :\n`
+  return `\nDont ${accorderLeGroupe(deduites.length, 'déduite[s]')} de la mise en page, à vérifier :\n`
     + deduites.slice(0, 10).map((d) => `• ${d.nomFichier} → ${formatDate(d.date)}`).join('\n')
-    + (deduites.length > 10 ? `\n… et ${deduites.length - 10} autre(s)` : '')
+    + (deduites.length > 10 ? `\n… et ${accorderLeGroupe(deduites.length - 10, 'autre[s]')}` : '')
 }
 
 export interface ResultatRelecture {

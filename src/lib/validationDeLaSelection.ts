@@ -4,6 +4,7 @@ import { formatMoney } from './format'
 import { validationEnLot, type JugeDeLaValidation, type ValidationEnLot } from './lotsDeLaJumelleInversee'
 import type { PiecePourDoublon } from './doublonsProbables'
 import type { Piece } from './types'
+import { accorderLeGroupe } from './pluriel'
 
 // « VALIDER LA SÉLECTION » DIT TOUT CE QUI PART, ET TOUT CE QUI NE PART PAS (relecture du 04/11/2026, D7). Le bouton annonçait
 // la sélection entière — « Valider la sélection (4) » — et n'en envoyait que trois : la pièce sans montant était filtrée en
@@ -104,6 +105,6 @@ export function confirmationDeLaSelection<P extends Pick<Piece, 'nom_fichier'>>(
   const tete = aSignaler.length === 1 ? 'L’une d’elles mérite un regard' : `${aSignaler.length} d’entre elles méritent un regard`
   const lignes = aSignaler.slice(0, 10).map((s) => `• ${s.piece.nom_fichier} — ${s.motifs.join(' ; ')}`)
   return `Valider ${nbAValider} pièce${nbAValider > 1 ? 's' : ''} ?\n\n${tete} avant :\n${lignes.join('\n')}`
-    + (aSignaler.length > 10 ? `\n… et ${aSignaler.length - 10} autre(s)` : '')
+    + (aSignaler.length > 10 ? `\n… et ${accorderLeGroupe(aSignaler.length - 10, 'autre[s]')}` : '')
     + '\n\nOK valide toute la sélection ; Annuler ne valide rien, pour les ouvrir une à une.'
 }

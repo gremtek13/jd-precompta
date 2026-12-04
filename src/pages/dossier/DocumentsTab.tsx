@@ -30,6 +30,7 @@ import { usePanneauDroit } from '../../lib/panneauDroit'
 import FicheDocument from './FicheDocument'
 import { demandePour, FICHE_DEMANDEE_INTROUVABLE, type FicheDemandee } from '../../lib/ficheDemandee'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { accorder, accorderLeGroupe, forme } from '../../lib/pluriel'
 
 // « C'est une facture » sur une lecture des citations partielle, ou pas encore revenue : la révision d'un solde parle
 // d'abord, sous les mots d'hier ; le dossier permanent, seul en défaut, se nomme.
@@ -238,7 +239,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
   async function relireDocumentsSansTexte() {
     if (documentsSansTexte.length === 0 || relectureEnCours.current || presenceTexteIncertaine) return
     if (!window.confirm(
-      `Relancer la lecture automatique sur ${documentsSansTexte.length} document(s) ?\n\n` +
+      `Relancer la lecture automatique sur ${accorder(documentsSansTexte.length, 'document')} ?\n\n` +
       `Elle archive le texte lu, pour l'afficher ensuite sous « texte lu » sur chaque ligne.\n` +
       `Rien d'autre n'est modifié — un document n'a ni date, ni montant, ni statut.\n` +
       `Chaque document repasse par l'analyse, comptez quelques secondes par fichier.`,
@@ -258,14 +259,14 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
     }
     load()
 
-    const lignes = [`${resultat.textesArchives.length} texte(s) archivé(s) — visibles sous « texte lu » sur chaque ligne.`]
+    const lignes = [`${accorderLeGroupe(resultat.textesArchives.length, 'texte[s] archivé[s]')} — ${forme(resultat.textesArchives.length, 'visible', 'visibles')} sous « texte lu » sur chaque ligne.`]
     // Dit à part d'un échec : l'analyse a bien eu lieu et a bien été facturée, il n'y avait
     // simplement rien à lire. Les confondre ferait relancer indéfiniment sur les mêmes fichiers.
     if (resultat.sansTexte.length > 0) {
       lignes.push(
-        `\n${resultat.sansTexte.length} document(s) sans texte lisible (page blanche, photo illisible) :\n` +
+        `\n${accorder(resultat.sansTexte.length, 'document')} sans texte lisible (page blanche, photo illisible) :\n` +
         resultat.sansTexte.slice(0, 5).map((n) => `• ${n}`).join('\n') +
-        (resultat.sansTexte.length > 5 ? `\n… et ${resultat.sansTexte.length - 5} autre(s)` : ''),
+        (resultat.sansTexte.length > 5 ? `\n… et ${accorderLeGroupe(resultat.sansTexte.length - 5, 'autre[s]')}` : ''),
       )
     }
     if (resultat.echecs.length > 0) {
@@ -488,7 +489,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
     })
     const cibles = selection.filter((d) => !cites.some((c) => c.document.id === d.id))
     const listeDesCites = cites.slice(0, 5).map((c) => `• ${c.document.nom_fichier} — ${c.refus}`).join('\n')
-      + (cites.length > 5 ? `\n… et ${cites.length - 5} autre(s)` : '')
+      + (cites.length > 5 ? `\n… et ${accorderLeGroupe(cites.length - 5, 'autre[s]')}` : '')
     // La révision des soldes, comme hier ; le dossier permanent, ou les deux, quand c'est lui qui cite.
     const sortes = cites.map((c) => quiCite({ documentId: c.document.id }, citations))
     // Un document que ni la révision ni le dossier permanent ne citent l'est par une lettre de mission.

@@ -7,6 +7,7 @@ import { bilanDesRefus, poids, refusDUnePiece, TAILLE_MAX_PIECE, type RefusDuDep
 import { pdfTropLourdPourEtreLu } from '../../lib/extraction'
 import { PDF_TROP_LOURD_AVANT_ENVOI } from '../../lib/lectureDesPieces'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
+import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 
 // `a_completer` : importé, mais la lecture n'a pas rendu sa date ou son montant (relecture du 04/11/2026, D5) — compté et
 // marqué à part des imports réussis, jamais confondu avec eux.
@@ -200,7 +201,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
 
         {enVerification > 0 && (
           <p className="muted" role="status" style={{ marginTop: 12, marginBottom: 4 }}>
-            Vérification de {enVerification} fichier(s) avant l’envoi…
+            Vérification de {accorder(enVerification, 'fichier')} avant l’envoi…
           </p>
         )}
 
@@ -211,9 +212,9 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
         {fichiers.length > 0 && (
           <>
             <p className="muted" style={{ marginTop: 12, marginBottom: 4 }}>
-              {fichiers.length} fichier(s)
+              {accorder(fichiers.length, 'fichier')}
               {ignores.length > 0 && ` — ${bilanDesRefus('pieces', ignores)}`}
-              {done && ` — ${nbOk} importé(s)${nbACompleter > 0 ? `, ${nbACompleter} importé(s) sans lecture complète, à compléter` : ''}, ${nbDoublons} déjà présent(s), ${nbErreur} en erreur`}
+              {done && ` — ${accorderLeGroupe(nbOk, 'importé[s]')}${nbACompleter > 0 ? `, ${accorderLeGroupe(nbACompleter, 'importé[s]')} sans lecture complète, à compléter` : ''}, ${accorderLeGroupe(nbDoublons, 'déjà présent[s]')}, ${nbErreur} en erreur`}
             </p>
 
             {/* Repliée en fiches sous 520 pixels d'enveloppe (08/10/2026) : sur téléphone, le statut de chaque fichier et son bouton
@@ -266,7 +267,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
           </button>
           {peutImporter && !running && (
             <button type="button" className="btn btn-primary" onClick={lancerImport}>
-              Importer {fichiers.length} fichier(s)
+              Importer {accorder(fichiers.length, 'fichier')}
             </button>
           )}
         </div>

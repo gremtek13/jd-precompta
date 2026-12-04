@@ -28,6 +28,7 @@ import { ROLES_DU_CHANGE, type CleRoleDuChange } from './rolesDuChange'
 import { ROLE_AUTRES_IMPOTS, type CleRoleAutresImpots } from './autresImpotsDesCotisations'
 import type { LigneDuPlanReglee, PlanLu } from './planDepuisLaBalance'
 import { nomDuRole } from './planDepuisLaBalanceVue'
+import { accorderLeGroupe } from './pluriel'
 
 // Le nom d'un rôle à l'écran, redonné ici : la carte du modèle ne lit pas les modules de la reprise (PC6), que seule la carte
 // de la balance appelle, derrière son drapeau (planDepuisLaBalance.test.ts).
@@ -292,10 +293,10 @@ export function modeleALaCreation(lecture: LectureDuModele | null): ModeleALaCre
     return { applique: false, phrase: 'Le cabinet n’a pas de modèle de plan : le dossier prendra le plan de l’application.' }
   }
   const nommes = lecture.regles.slice(0, 3).map((role) => `${nomDuRole(role)} ${lecture.modele.plan[role]}`)
-  const reste = lecture.regles.length > 3 ? `, et ${lecture.regles.length - 3} autre(s)` : ''
+  const reste = lecture.regles.length > 3 ? `, et ${accorderLeGroupe(lecture.regles.length - 3, 'autre[s]')}` : ''
   return {
     applique: true,
-    phrase: `Le modèle de plan du cabinet s’appliquera au dossier créé : ${lecture.regles.length} rôle(s) réglé(s) (${nommes.join(', ')}${reste}).`,
+    phrase: `Le modèle de plan du cabinet s’appliquera au dossier créé : ${accorderLeGroupe(lecture.regles.length, 'rôle[s] réglé[s]')} (${nommes.join(', ')}${reste}).`,
   }
 }
 

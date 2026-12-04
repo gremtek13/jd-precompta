@@ -195,7 +195,7 @@ describe('« Nouveau dossier » dit avant le clic ce qu’il fera du modèle', (
       .toBe('Le modèle de plan du cabinet n\'a pas pu être lu (modèle de plan refusé : X) : le dossier sera créé avec le plan de l\'application, sans le modèle.')
     expect(modeleALaCreation(modeleDeLaReponse(reponse())).applique).toBe(false)
     const regle = modeleALaCreation(modeleDeLaReponse(reponse({ banque: { compte: '512100' } })))
-    expect(regle).toEqual({ applique: true, phrase: 'Le modèle de plan du cabinet s’appliquera au dossier créé : 1 rôle(s) réglé(s) (Banque 512100).' })
+    expect(regle).toEqual({ applique: true, phrase: 'Le modèle de plan du cabinet s’appliquera au dossier créé : 1 rôle réglé (Banque 512100).' })
   })
 })
 

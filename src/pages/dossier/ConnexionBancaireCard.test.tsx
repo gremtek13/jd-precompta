@@ -511,7 +511,7 @@ describe('récupérer, puis importer', () => {
     expect(faux.invocations.at(-1)).toEqual({ action: 'mouvements', dossierId: 'dossier-de-test', du: '2026-09-05', au: '2026-09-30' })
     expect(screen.getByText('2 à importer')).toBeTruthy()
     const apercu = screen.getByText('2 à importer').parentElement!.textContent!
-    expect(apercu).toContain('1 déjà importé(s)')
+    expect(apercu).toContain('1 déjà importé')
     expect(apercu).toContain('1 déjà dans un relevé importé en fichier')
     expect(screen.getByText('PRLV SEPA ASSURANCE FICTIVE')).toBeTruthy()
     expect(screen.queryByText('PRLV SEPA FOURNISSEUR FICTIF')).toBeNull()
@@ -532,7 +532,7 @@ describe('récupérer, puis importer', () => {
     etat.connexion = connexion()
     const { onImported } = monter({ lignes: lignesDuReleve(), regles: [regle('assurance fictive')] })
     await recupererAvec(quatreMouvements())
-    await act(async () => { bouton('Importer les 2 mouvement(s)').click() })
+    await act(async () => { bouton('Importer 2 mouvements').click() })
 
     expect(confirmations[0]).toMatch(/BAC À SABLE/)
     expect(faux.upserts).toHaveLength(1)
@@ -549,7 +549,7 @@ describe('récupérer, puis importer', () => {
       },
     ])
     expect(onImported).toHaveBeenCalledTimes(1)
-    expect(screen.getByText(/2 mouvement\(s\) importé\(s\) dans le relevé.* dont 1 ignoré\(s\) par une règle/)).toBeTruthy()
+    expect(screen.getByText(/2 mouvements importés dans le relevé.* dont 1 ignoré par une règle/)).toBeTruthy()
     // L'aperçu s'en va : il décrivait un relevé qui n'est plus le même.
     expect(screen.queryByRole('button', { name: /^Importer les/ })).toBeNull()
   })
@@ -562,7 +562,7 @@ describe('récupérer, puis importer', () => {
       etat.connexion = connexion()
       monter({ lignes: lignesDuReleve(), regles: [{ ...regle('assurance fictive'), sens: 'encaissement' }] })
       await recupererAvec(quatreMouvements())
-      await act(async () => { bouton('Importer les 2 mouvement(s)').click() })
+      await act(async () => { bouton('Importer 2 mouvements').click() })
       expect(faux.upserts[0].lot.map((l) => [l.id_externe, l.statut])).toEqual([
         ['eb:r:assurance', leve ? 'non_rapprochee' : 'ignoree'], ['eb:r:client', 'non_rapprochee'],
       ])
@@ -584,7 +584,7 @@ describe('récupérer, puis importer', () => {
     expect(screen.getByText('1 à importer')).toBeTruthy()
     expect(screen.getByText(/Un mouvement daté d’un exercice validé, au plus tard le 10\/09\/2026, ne s’importe pas/)).toBeTruthy()
     expect(screen.queryByText('PRLV FIGE FICTIF')).toBeNull()
-    await act(async () => { bouton('Importer les 1 mouvement(s)').click() })
+    await act(async () => { bouton('Importer 1 mouvement').click() })
     expect(faux.upserts).toHaveLength(1)
     expect(faux.upserts[0].lot.map((l) => l.id_externe)).toEqual(['eb:r:ouvert'])
     expect(onImported).toHaveBeenCalledTimes(1)
@@ -619,8 +619,8 @@ describe('récupérer, puis importer', () => {
     faux.dejaEnBase.add('eb:r:assurance')
     monter({ lignes: lignesDuReleve() })
     await recupererAvec(quatreMouvements())
-    await act(async () => { bouton('Importer les 2 mouvement(s)').click() })
-    expect(screen.getByText(/1 mouvement\(s\) importé\(s\) dans le relevé.*1 déjà importé\(s\) entre-temps/)).toBeTruthy()
+    await act(async () => { bouton('Importer 2 mouvements').click() })
+    expect(screen.getByText(/1 mouvement importé dans le relevé.*1 déjà importé entre-temps/)).toBeTruthy()
   })
 
   it('trois clics sur « Importer » n’écrivent qu’une fois', async () => {
@@ -628,7 +628,7 @@ describe('récupérer, puis importer', () => {
     faux.upsertEnAttente = true
     monter()
     await recupererAvec(recuperation())
-    const importer = bouton('Importer les 1 mouvement(s)')
+    const importer = bouton('Importer 1 mouvement')
     await act(async () => { importer.click(); importer.click(); importer.click() })
     expect(faux.upserts).toHaveLength(1)
     await act(async () => { faux.resoudreUpsert!() })
@@ -649,7 +649,7 @@ describe('récupérer, puis importer', () => {
     monter()
     await recupererAvec(recuperation({ environnement: 'PRODUCTION' }))
     expect(screen.queryByText('Bac à sable')).toBeNull()
-    await act(async () => { bouton('Importer les 1 mouvement(s)').click() })
+    await act(async () => { bouton('Importer 1 mouvement').click() })
     expect(confirmations).toEqual([])
     expect(faux.upserts).toHaveLength(1)
   })
@@ -659,7 +659,7 @@ describe('récupérer, puis importer', () => {
     confirme = false
     const { onImported } = monter()
     await recupererAvec(recuperation())
-    await act(async () => { bouton('Importer les 1 mouvement(s)').click() })
+    await act(async () => { bouton('Importer 1 mouvement').click() })
     expect(faux.upserts).toEqual([])
     expect(onImported).not.toHaveBeenCalled()
   })
@@ -669,7 +669,7 @@ describe('récupérer, puis importer', () => {
     monter()
     await recupererAvec(recuperation({ complete: false, motif: 'la banque a rendu 200 pages sans finir' }))
     expect(screen.getByText(/Lecture incomplète : la banque a rendu 200 pages sans finir/)).toBeTruthy()
-    const importer = bouton('Importer les 1 mouvement(s)')
+    const importer = bouton('Importer 1 mouvement')
     expect(importer.disabled).toBe(true)
     await act(async () => { importer.click() })
     expect(faux.upserts).toEqual([])
@@ -680,7 +680,7 @@ describe('récupérer, puis importer', () => {
     monter({ suspension: 'la lecture du relevé a été interrompue' })
     await recupererAvec(recuperation())
     expect(screen.getByText(/Import suspendu : une lecture de l'onglet est incomplète \(la lecture du relevé a été interrompue\)/)).toBeTruthy()
-    expect(bouton('Importer les 1 mouvement(s)').disabled).toBe(true)
+    expect(bouton('Importer 1 mouvement').disabled).toBe(true)
   })
 
   // LA SŒUR DE LA LECTURE TRONQUÉE : la lecture de l'onglet PAS ENCORE REVENUE. La carte lit sa connexion à part, et vite ;
@@ -693,7 +693,7 @@ describe('récupérer, puis importer', () => {
     const { relire } = monter({ lectureEnCours: true })
     await recupererAvec(recuperation({ mouvements: [deja, nouveau] }))
     expect(screen.getByText(/Le relevé du dossier est en cours de lecture : l'import attend la fin de la lecture/)).toBeTruthy()
-    const importer = bouton('Importer les 2 mouvement(s)')
+    const importer = bouton('Importer 2 mouvements')
     expect(importer.disabled).toBe(true)
     await act(async () => { importer.click() })
     expect(faux.upserts).toEqual([])
@@ -701,7 +701,7 @@ describe('récupérer, puis importer', () => {
     // Le relevé revient : le mouvement importé d'un fichier y est, et une règle ignore l'assurance.
     relire({ lignes: [ligne({ date: '2026-09-10', montant: -42.5 })], regles: [regle('assurance')] })
     expect(screen.queryByText(/en cours de lecture/)).toBeNull()
-    await act(async () => { bouton('Importer les 1 mouvement(s)').click() })
+    await act(async () => { bouton('Importer 1 mouvement').click() })
     expect(faux.upserts).toHaveLength(1)
     expect(faux.upserts[0].lot).toEqual([expect.objectContaining({ id_externe: 'eb:r:2', statut: 'ignoree' })])
   })
@@ -722,7 +722,7 @@ describe('récupérer, puis importer', () => {
     etat.connexion = connexion()
     const { relire } = monter()
     await recupererAvec(recuperation())
-    expect(bouton('Importer les 1 mouvement(s)').disabled).toBe(false)
+    expect(bouton('Importer 1 mouvement').disabled).toBe(false)
     relire({ lectureDesComptes: DEUX_COMPTES })
     expect(screen.queryByRole('button', { name: /^Importer les/ })).toBeNull()
     expect(screen.getAllByText(/Le dossier tient 2 comptes bancaires/).length).toBeGreaterThan(0)
@@ -734,7 +734,7 @@ describe('récupérer, puis importer', () => {
     const { relire } = monter({ lectureDesComptes: { etat: 'en_cours' } })
     await recupererAvec(recuperation())
     expect(screen.getByText(/Les comptes bancaires du dossier sont en cours de lecture/)).toBeTruthy()
-    const importer = bouton('Importer les 1 mouvement(s)')
+    const importer = bouton('Importer 1 mouvement')
     expect(importer.disabled).toBe(true)
     await act(async () => { importer.click() })
     expect(faux.upserts).toEqual([])
@@ -749,7 +749,7 @@ describe('récupérer, puis importer', () => {
     await recupererAvec(recuperation())
     expect(screen.queryByText(/Import suspendu/)).toBeNull()
     expect(screen.queryByText(/Lecture incomplète/)).toBeNull()
-    expect(bouton('Importer les 1 mouvement(s)').disabled).toBe(false)
+    expect(bouton('Importer 1 mouvement').disabled).toBe(false)
   })
 
   it('un lot refusé dit où l’import s’est arrêté, et fait relire le relevé', async () => {
@@ -757,8 +757,8 @@ describe('récupérer, puis importer', () => {
     faux.erreurUpsert = 'new row violates row-level security policy'
     const { onImported } = monter()
     await recupererAvec(recuperation())
-    await act(async () => { bouton('Importer les 1 mouvement(s)').click() })
-    expect(screen.getByText(/L'import s'est arrêté après 0 mouvement\(s\) \(new row violates row-level security policy\)/)).toBeTruthy()
+    await act(async () => { bouton('Importer 1 mouvement').click() })
+    expect(screen.getByText(/L'import s'est arrêté après 0 mouvement \(new row violates row-level security policy\)/)).toBeTruthy()
     expect(onImported).toHaveBeenCalledTimes(1)
   })
 
