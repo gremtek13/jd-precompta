@@ -1,0 +1,95 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fichiersPrepares } from '../test/schema'
+import {
+  IMPERATIFS, RENOMMES, TUTOIEMENT, dernieresDefinitions, juger, lire,
+  type Definition, type Exception, type Trouvaille,
+} from '../test/refusDeLaBase'
+
+// LES REFUS DES MIGRATIONS PRÉPARÉES (VOUV-Q1, suite du 04/12/2026) : registreDesRefusDeLaBase.test.ts ne lit que l'export
+// `supabase/schema/` ; les préparées (`supabase/preparees/*.sql`, hors de `retour/`) sont des refus qui NAÎTRONT à leur collage.
+// Ce test les lit de la même façon (la détection est celle de `src/test/refusDeLaBase.ts`, écrite une fois) : un refus NEUF
+// d'une préparée qui tutoie est une faute dès aujourd'hui, pour ne pas reporter au registre un texte qu'on vient d'écrire.
+//
+// Chaque fichier se lit SEUL (les préparées se jouent seules ou en chaîne : une fonction qu'une autre remplace compte dans
+// chacune). Les retours (`retour/`) ne sont pas lus : ils redisent le texte d'hier, que le registre de l'export garde.
+//
+// Une exception se range sous sa raison. « même texte que la production » : la préparée redit mot pour mot un refus qui vit déjà
+// dans l'export — que le registre de l'export (exception de `changer_droits_acces`) reprendra avec la migration du registre ;
+// le changer ici seul le ferait diverger de `lib/caseDossier.ts`, des essais et des retours.
+
+const MEME_TEXTE = 'même texte que la production : repris avec la migration du registre'
+const RENOMME = 'libellé renommé à l\'écran (LIB-Q2, LIB-Q3, LIB-Q6) : même texte que la production, repris avec la migration du registre'
+
+const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
+  { fonction: 'changer_droits_acces', extrait: 'Aucun droit à changer : précise « Ventes »', nombre: 1, raison: MEME_TEXTE },
+]
+// Le libellé « (BNC, 2035) » de l'inventaire, trois préparées sur quatre fonctions, et le « ignorer » de `valider_exercice` :
+// la phrase redit celle de la production.
+const EXCEPTIONS_RENOMMES: readonly Exception[] = [
+  { fonction: 'enregistrer_operation_inventaire', extrait: 'un dossier en trésorerie (BNC, 2035)', nombre: 1, raison: RENOMME },
+  { fonction: 'retirer_operation_inventaire', extrait: 'un dossier en trésorerie (BNC, 2035)', nombre: 1, raison: RENOMME },
+  { fonction: 'enregistrer_provision', extrait: 'un dossier en trésorerie (BNC, 2035)', nombre: 1, raison: RENOMME },
+  { fonction: 'retirer_provision', extrait: 'un dossier en trésorerie (BNC, 2035)', nombre: 1, raison: RENOMME },
+  { fonction: 'enregistrer_evaluation_provision', extrait: 'un dossier en trésorerie (BNC, 2035)', nombre: 1, raison: RENOMME },
+  { fonction: 'declarer_inventaire', extrait: 'un dossier en trésorerie (BNC, 2035)', nombre: 1, raison: RENOMME },
+  { fonction: 'valider_exercice', extrait: 'à traiter : les ignorer avant la validation.', nombre: 1, raison: RENOMME },
+]
+
+function lirePrepares(): Definition[] {
+  return fichiersPrepares().flatMap((f) => dernieresDefinitions([f]))
+}
+
+describe('les refus des migrations préparées vouvoient le cabinet', () => {
+  let nombreDeFichiers = 0
+  let definitions: Definition[] = []
+  let tutoyants: Trouvaille[] = []
+  let renommes: Trouvaille[] = []
+  beforeAll(() => {
+    nombreDeFichiers = fichiersPrepares().length
+    definitions = lirePrepares()
+    tutoyants = lire(definitions, [TUTOIEMENT, IMPERATIFS])
+    renommes = lire(definitions, [RENOMMES])
+  })
+
+  it('le relevé part de TOUTES les préparées et n’est pas aveugle (plancher)', () => {
+    expect(nombreDeFichiers).toBeGreaterThanOrEqual(10)
+    expect(definitions.length).toBeGreaterThanOrEqual(60)
+    // La préparée qui porte les trois cases et « Dossier » : sa fonction est lue, son refus aussi.
+    expect(definitions.some((d) => d.fonction === 'changer_droits_acces')).toBe(true)
+    expect(tutoyants.some((t) => t.fonction === 'changer_droits_acces' && /précise/i.test(t.texte))).toBe(true)
+    expect(renommes.some((t) => /BNC, 2035/.test(t.texte))).toBe(true)
+  })
+
+  it('aucun refus de préparée qui tutoie hors des exceptions, et chaque exception garde son nombre exact', () => {
+    expect(juger(tutoyants, EXCEPTIONS_TUTOIEMENT)).toEqual([])
+  })
+
+  it('aucun libellé renommé à l’écran dans une préparée hors des exceptions', () => {
+    expect(juger(renommes, EXCEPTIONS_RENOMMES)).toEqual([])
+  })
+
+  it('chaque exception nomme une fonction lue et un extrait présent dans un de ses littéraux', () => {
+    for (const [liste, trouvees] of [[EXCEPTIONS_TUTOIEMENT, tutoyants], [EXCEPTIONS_RENOMMES, renommes]] as const) {
+      for (const e of liste) {
+        expect(trouvees.some((t) => t.fonction === e.fonction && t.chaine.includes(e.extrait)), `${e.fonction} « ${e.extrait} »`).toBe(true)
+        expect(e.nombre, e.extrait).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('l’exception de tutoiement redit la production mot pour mot (elle suit l’export, jamais seule)', () => {
+    const production = fichiersPrepares().find((f) => f.chemin.endsWith('case_dossier_de_l_acces.sql'))!.texte
+    expect(production).toContain('Aucun droit à changer : précise « Ventes », « Banque »')
+  })
+})
+
+describe('le scanner des préparées mord (défaut planté)', () => {
+  it('un refus neuf d’une préparée qui tutoie est une faute, une exception qui ne s’applique plus aussi', () => {
+    const f = { chemin: 'planté.sql', texte: "create or replace function public.f() returns void language plpgsql as $$\nbegin\nraise exception 'Les exercices ont changé depuis leur lecture. Relis-les.';\nend\n$$;\n" }
+    const trouvees = lire(dernieresDefinitions([f]), [TUTOIEMENT, IMPERATIFS])
+    expect(juger(trouvees, [])).toHaveLength(1)
+    const e: Exception = { fonction: 'f', extrait: 'Relis-les', nombre: 1, raison: MEME_TEXTE }
+    expect(juger(trouvees, [e])).toEqual([])
+    expect(juger([], [e])).toHaveLength(1)
+  })
+})
