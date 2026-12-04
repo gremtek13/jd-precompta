@@ -499,7 +499,7 @@ function reussi(r: ReponsePrestataire): boolean {
 /** Une réponse d'erreur du prestataire, dite en français et sans rien de ce qu'il a lu. */
 function erreurPrestataire(r: ReponsePrestataire) {
   if (r.statut === 0) {
-    return json({ error: "Le prestataire bancaire n'a pas répondu à temps. Réessaie dans un instant." }, 504)
+    return json({ error: "Le prestataire bancaire n'a pas répondu à temps. Réessayez dans un instant." }, 504)
   }
   const detail = messageDuPrestataire(r.donnees)
   if (r.statut === 401 || r.statut === 403) {
@@ -752,7 +752,7 @@ Deno.serve(async (req: Request) => {
       if (!r || (!reussi(r) && r.statut !== 404)) {
         return json({
           error: `La banque n'a pas pu être prévenue du retrait${refus ? ` (${refus})` : ""} : l'accord reste ouvert chez ` +
-            "elle. Réessaie, ou retire quand même — l'accord expirera alors de lui-même à sa date.",
+            "elle. Réessayez, ou retirez quand même — l'accord expirera alors de lui-même à sa date.",
           fermeture_impossible: true,
         }, 502)
       }
@@ -798,7 +798,7 @@ Deno.serve(async (req: Request) => {
       const banque = (payload.banque ?? {}) as { nom?: unknown; pays?: unknown }
       banqueNom = typeof banque.nom === "string" ? banque.nom.trim() : ""
       const pays = paysDemande(banque.pays)
-      if (!banqueNom || !pays) return json({ error: "Choisis la banque à connecter." }, 400)
+      if (!banqueNom || !pays) return json({ error: "Choisissez la banque à connecter." }, 400)
       banquePays = pays
       typeAcces = typeof payload.type_acces === "string" ? payload.type_acces : ""
     }
@@ -937,7 +937,7 @@ Deno.serve(async (req: Request) => {
   // action === "mouvements"
   if (!connexion || connexion.etat !== "active") return json({ error: "Aucune banque n'est connectée à ce dossier." }, 409)
   if (typeof connexion.compte_uid !== "string" || typeof connexion.compte_empreinte !== "string") {
-    return json({ error: "Choisis d'abord le compte dont importer les mouvements." }, 409)
+    return json({ error: "Choisissez d'abord le compte dont importer les mouvements." }, 409)
   }
   if (typeof connexion.valide_jusqu_au !== "string" || Date.parse(connexion.valide_jusqu_au) <= Date.now()) {
     return json({ error: "L'accord de la banque a expiré : renouvelle-le pour récupérer les mouvements.", accord_expire: true }, 409)

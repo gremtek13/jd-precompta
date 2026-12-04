@@ -65,7 +65,7 @@ function booleenOuAbsent(valeur: unknown): valeur is boolean | null | undefined 
 // Une vérification d'un compte existant en panne, avant son entrée dans l'équipe : une seule phrase pour les deux lectures
 // qui la font (l'accès client ailleurs, la ligne d'équipe).
 const VERIFICATION_EN_PANNE =
-  "Ce compte n'a pas pu être vérifié avant son entrée dans l'équipe : personne n'a été ajouté, et rien n'a été changé. Réessaie dans un instant."
+  "Ce compte n'a pas pu être vérifié avant son entrée dans l'équipe : personne n'a été ajouté, et rien n'a été changé. Réessayez dans un instant."
 
 // Correctif audit sécurité (compte utilisateurs, Haute) — voir create-client-access, même fonction
 // dupliquée ici (fichiers auto-porteurs, voir en-tête) : un compte Auth existant ne rejoint l'équipe
@@ -420,11 +420,11 @@ Deno.serve(async (req: Request) => {
     // inconnu : 500, avant tout autre geste.
     const connu = await appartientDejaAuCabinet(admin, userId, cabinetId)
     if (connu === null) {
-      return json({ error: "Le lien de ce compte avec ce cabinet n'a pas pu être vérifié : personne n'a été ajouté à l'équipe, et rien n'a été changé. Réessaie dans un instant." }, 500)
+      return json({ error: "Le lien de ce compte avec ce cabinet n'a pas pu être vérifié : personne n'a été ajouté à l'équipe, et rien n'a été changé. Réessayez dans un instant." }, 500)
     }
     if (!connu) {
       return json({
-        error: "Un compte existe déjà avec cet e-mail, mais il n'est rattaché à aucun dossier ou membre de ce cabinet : il ne rejoint pas l'équipe depuis ici, et rien n'y a été changé. Demande à cette personne d'utiliser une autre adresse e-mail.",
+        error: "Un compte existe déjà avec cet e-mail, mais il n'est rattaché à aucun dossier ou membre de ce cabinet : il ne rejoint pas l'équipe depuis ici, et rien n'y a été changé. Demandez à cette personne d'utiliser une autre adresse e-mail.",
       }, 409)
     }
     // Connu d'ici, il n'entre pas dans l'équipe s'il est client d'un dossier d'un AUTRE cabinet (23Q2-Q2, voir l'en-tête) :
@@ -438,7 +438,7 @@ Deno.serve(async (req: Request) => {
     }
     if (clientAilleurs) {
       return json({
-        error: "Ce compte ne peut pas entrer dans l'équipe de ce cabinet, et rien n'y a été changé. Demande à cette personne d'utiliser une autre adresse e-mail.",
+        error: "Ce compte ne peut pas entrer dans l'équipe de ce cabinet, et rien n'y a été changé. Demandez à cette personne d'utiliser une autre adresse e-mail.",
       }, 409)
     }
     // Le client d'un dossier de CE cabinet n'entre dans l'équipe qu'après une confirmation (23Q2Q2-Q1, voir l'en-tête) :
@@ -453,7 +453,7 @@ Deno.serve(async (req: Request) => {
     }
     if (!membre && !entreeConfirmee) {
       return json({
-        error: "Cette adresse est celle d'un client d'un dossier de ce cabinet : il n'entre dans l'équipe qu'après ta confirmation, et rien n'a été changé.",
+        error: "Cette adresse est celle d'un client d'un dossier de ce cabinet : il n'entre dans l'équipe qu'après votre confirmation, et rien n'a été changé.",
         entreeAConfirmer: true,
       }, 409)
     }

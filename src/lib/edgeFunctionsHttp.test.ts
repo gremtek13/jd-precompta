@@ -740,8 +740,8 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'create-client-access', quoi: 'le marqueur sur le refus d’un compte qui ne peut pas être client (l’écran bouclerait)',
     remplacements: [[
-      'Demande à cette personne d\'utiliser une autre adresse e-mail.",\n        }, 409)',
-      'Demande à cette personne d\'utiliser une autre adresse e-mail.",\n          rattachementAConfirmer: true,\n        }, 409)',
+      'Demandez à cette personne d\'utiliser une autre adresse e-mail.",\n        }, 409)',
+      'Demandez à cette personne d\'utiliser une autre adresse e-mail.",\n          rattachementAConfirmer: true,\n        }, 409)',
     ]],
     scenario: 'le chef d’un autre cabinet, rattachement confirmé : 409, il ne reçoit pas d’accès client, sans marqueur, rien d’écrit, le compte intact',
   },

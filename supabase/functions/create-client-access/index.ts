@@ -407,7 +407,7 @@ Deno.serve(async (req: Request) => {
     .eq("id", cabinetId)
     .maybeSingle()
   if (cabinetError) {
-    return json({ error: "Le cabinet du dossier n'a pas pu être lu : rien n'a été écrit, et aucun accès n'a été donné. Réessaie dans un instant." }, 500)
+    return json({ error: "Le cabinet du dossier n'a pas pu être lu : rien n'a été écrit, et aucun accès n'a été donné. Réessayez dans un instant." }, 500)
   }
   if (cabinetRow && (cabinetRow as { dossier_du_cabinet?: unknown }).dossier_du_cabinet === dossierId) {
     return json({ error: REFUS_ACCES_DOSSIER_DU_CABINET }, 409)
@@ -464,7 +464,7 @@ Deno.serve(async (req: Request) => {
     // n'en fait pas un compte inconnu : 500, sans marqueur, avant le refus, la confirmation et l'écriture.
     const connu = await appartientDejaAuCabinet(supabaseAdmin, clientUserId, cabinetId)
     if (connu === null) {
-      return json({ error: "Le lien de ce compte avec ce cabinet n'a pas pu être vérifié : rien n'a été écrit, et aucun accès n'a été donné. Réessaie dans un instant." }, 500)
+      return json({ error: "Le lien de ce compte avec ce cabinet n'a pas pu être vérifié : rien n'a été écrit, et aucun accès n'a été donné. Réessayez dans un instant." }, 500)
     }
     if (!connu) {
       // Sans confirmation, le refus dit ce qu'il disait avant, et pas davantage : ni où vit ce compte, ni ce qu'il est —
@@ -472,7 +472,7 @@ Deno.serve(async (req: Request) => {
       // confirmation est possible.
       if (!rattachementConfirme) {
         return json({
-          error: "Un compte existe déjà avec cet e-mail, mais il n'est rattaché à aucun dossier ou membre de ce cabinet : rien n'y a été changé, et il ne reçoit d'accès d'ici qu'après ta confirmation.",
+          error: "Un compte existe déjà avec cet e-mail, mais il n'est rattaché à aucun dossier ou membre de ce cabinet : rien n'y a été changé, et il ne reçoit d'accès d'ici qu'après votre confirmation.",
           rattachementAConfirmer: true,
         }, 409)
       }
@@ -480,11 +480,11 @@ Deno.serve(async (req: Request) => {
       // refusé sans marqueur — confirmer de nouveau n'y changerait rien. Ce contrôle-ci lit ses erreurs.
       const particulier = await compteDeCabinetOuSuperAdmin(supabaseAdmin, clientUserId)
       if (particulier === null) {
-        return json({ error: "Ce compte n'a pas pu être vérifié avant son rattachement : rien n'a été écrit. Réessaie dans un instant." }, 500)
+        return json({ error: "Ce compte n'a pas pu être vérifié avant son rattachement : rien n'a été écrit. Réessayez dans un instant." }, 500)
       }
       if (particulier) {
         return json({
-          error: "Ce compte ne peut pas recevoir d'accès client : il sert déjà à l'équipe d'un cabinet ou à l'administration de l'application, et rien n'y a été changé. Demande à cette personne d'utiliser une autre adresse e-mail.",
+          error: "Ce compte ne peut pas recevoir d'accès client : il sert déjà à l'équipe d'un cabinet ou à l'administration de l'application, et rien n'y a été changé. Demandez à cette personne d'utiliser une autre adresse e-mail.",
         }, 409)
       }
     }

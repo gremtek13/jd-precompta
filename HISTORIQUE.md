@@ -58242,3 +58242,10 @@ La restauration : `contenuALaRestauration` (le plan de réinsertion ET la vérif
 Le dépôt du client (`lib/depot.ts`, la seule copie côté client ; les dépôts du cabinet lisent tout) : levé, le doublon par `doublon_au_depot` (l'empreinte seule), son rendu jugé côté fermé ; l'auteur exigé AVANT l'envoi, passé tel quel.
 Rien de B6c : aucune policy, la phrase de `CE_QUE_LIT_TOUT_ACCES` inchangée (encore vraie), aucun écran du client qui suppose la lecture fermée (§ 3.2, points 1 à 5 : B6B-Q3).
 Questions : B6B-Q1 (le salarié avant B6c), B6B-Q2 (« Dossier » dans la recommandation de la double authentification), B6B-Q3 (les écrans du client, seconde partie de B6b).
+
+## LES AUTRES EDGE FUNCTIONS VOUVOIENT LE CABINET (NEUF-Q4 (A), 04/12/2026)
+
+Suite de « SEND-EMAIL VOUVOIE LE CABINET ». Les cinq fonctions suivantes ne répondent qu'au cabinet (`admin_du_dossier` ou `cabinet_admins`) : leurs refus passent au vouvoiement.
+`create-team-member` et `create-client-access` : « Réessayez dans un instant », « Demandez à cette personne », « après votre confirmation » ; `banque-connexion` : « Réessayez », « retirez quand même », « Choisissez » ; `superpdp-sync` : « Réessayez » ; `agent-comptable` : les refus HTTP du plafond, de la réponse coupée et des étapes (« reformulez », « votre question »).
+Laissés : la consigne au modèle et les descriptions d'outils de `agent-comptable` ; `REFUS_CONSOMMATION_NON_NOTEE` (bloc CONSOMMATION, copié) ; les motifs « réduisez la période » du bloc PAGES BANQUE (copié, gardé à l'octet) ; les `PROMPT` d'extraction (consignes au modèle). Aucun statut ni logique touché.
+Tests alignés : `edgeFunctionsHttp`, `AccesTab`, `EquipePage`, `ConnexionBancaireCard`. À redéployer par la session : `create-team-member`, `create-client-access`, `banque-connexion`, `superpdp-sync`, `agent-comptable`.

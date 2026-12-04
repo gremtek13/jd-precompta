@@ -286,7 +286,7 @@ describe('EquipePage — la règle des mots de passe du projet', () => {
 // sous le même verrou. Le patron de l'onglet Accès (23-Q2, AccesTab.test.tsx).
 describe('EquipePage — l’entrée dans l’équipe d’un client de ce cabinet (23Q2Q2-Q1)', () => {
   const ADRESSE = 'Client.Du+Cabinet@example.test'
-  const PHRASE = "Cette adresse est celle d'un client d'un dossier de ce cabinet : il n'entre dans l'équipe qu'après ta confirmation, et rien n'a été changé."
+  const PHRASE = "Cette adresse est celle d'un client d'un dossier de ce cabinet : il n'entre dans l'équipe qu'après votre confirmation, et rien n'a été changé."
   const refus = (corps: unknown, statut = 409) => () => ({
     data: null,
     error: new FunctionsHttpError(new Response(JSON.stringify(corps), { status: statut, headers: { 'Content-Type': 'application/json' } })),
