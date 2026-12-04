@@ -726,8 +726,8 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'create-client-access', quoi: 'le marqueur sur le refus d’un compte connu (un accès déjà donné)',
     remplacements: [[
-      'envoie-lui un lien de réinitialisation depuis la liste des accès.",\n      }, 409)',
-      'envoie-lui un lien de réinitialisation depuis la liste des accès.",\n        rattachementAConfirmer: true,\n      }, 409)',
+      'envoyez-lui un lien de réinitialisation depuis la liste des accès.",\n      }, 409)',
+      'envoyez-lui un lien de réinitialisation depuis la liste des accès.",\n        rattachementAConfirmer: true,\n      }, 409)',
     ]],
     scenario: 'un accès déjà donné sur ce dossier : 409, rien n’a changé, le mot de passe du client non plus',
   },

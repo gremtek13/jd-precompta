@@ -10,8 +10,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 // « reformule une… », un verbe suivi de `-le`, `-la`, `-lui`, `-en`…, hors forme en `-ez` ou `-ons`). Chaque occurrence
 // admise est une EXCEPTION nommée — la fonction, un extrait de la chaîne qui la porte, sa raison — avec le NOMBRE exact
 // d'occurrences : une occurrence de plus ou de moins se voit, et une exception qui ne tutoie plus est une faute (elle se
-// retire). Une exception « À CORRIGER » est un tutoiement qui atteint peut-être le cabinet et que ce test ne corrige
-// pas : elle garde la suite verte jusqu'à la correction, qui retire alors la ligne.
+// retire). Les refus que le cabinet lit se vouvoient, ceux que lit aussi le client
+// se disent à l'infinitif : ils n'ont plus d'exception (04/12/2026).
 //
 // LIMITE ADMISE : la liste des impératifs est CONNUE, pas déduite — le scanner ne devine pas un verbe qu'il n'a pas vu
 // (« conclus », « propose ») hors d'une forme suivie d'un pronom ; une phrase écrite en morceaux (`'t' + 'es'`) lui échappe.
@@ -26,9 +26,6 @@ const IMPERATIFS = new RegExp(
 
 const MODELE = 'consigne au modèle (instruction, description d’outil), hors de l’affichage : le texte part au modèle et ne se lit nulle part'
 const CLIENT = 'ne parle qu’au client « Ventes » (branche du plafond d’un accès client) : tutoiement conservé (NEUF-Q4 (A))'
-const A_CORRIGER = 'À CORRIGER : refus que le cabinet lit, resté au tutoiement'
-const A_CORRIGER_PARTAGE = 'À CORRIGER : refus rendu au cabinet comme au client « Ventes » (l’infinitif ou le vouvoiement conviennent aux deux)'
-const A_CORRIGER_SUPER = 'À CORRIGER : refus rendu au super-administrateur de l’éditeur, hors du cabinet — à trancher par le cabinet'
 
 interface Source { fonction: string; chemin: string; texte: string }
 interface Trouvaille { fonction: string; ligne: number; texte: string; chaine: string }
@@ -95,8 +92,6 @@ function laSource(): Source[] {
 
 // Chaque exception : la fonction, un extrait de la chaîne, le nombre EXACT d'occurrences, sa raison.
 const EXCEPTIONS: readonly Exception[] = [
-  { fonction: 'agent-comptable', extrait: 'Repose-la, plus précise', nombre: 1, raison: A_CORRIGER },
-  { fonction: 'agent-comptable', extrait: 'Recharge la page.', nombre: 2, raison: A_CORRIGER },
   { fonction: 'agent-comptable', extrait: 'lis-le avant de citer', nombre: 1, raison: MODELE },
   { fonction: 'agent-comptable', extrait: 'Liste les pièces (factures/reçus)', nombre: 1, raison: MODELE },
   { fonction: 'agent-comptable', extrait: 'dis à l\'utilisateur', nombre: 11, raison: MODELE },
@@ -105,40 +100,17 @@ const EXCEPTIONS: readonly Exception[] = [
   { fonction: 'agent-comptable', extrait: 'Un CRÉDIT du relevé (un mouvement qui entre en banque)', nombre: 1, raison: MODELE },
   { fonction: 'agent-comptable', extrait: 'saisis par l\'expert, ne te sont pas', nombre: 4, raison: MODELE },
   { fonction: 'agent-comptable', extrait: 'pour interpréter', nombre: 1, raison: MODELE },
-  { fonction: 'banque-connexion', extrait: 'retire-la d\'abord', nombre: 1, raison: A_CORRIGER },
-  { fonction: 'banque-connexion', extrait: 'choisis-en un autre', nombre: 1, raison: A_CORRIGER },
-  { fonction: 'banque-connexion', extrait: 'recharge la page', nombre: 4, raison: A_CORRIGER },
-  { fonction: 'banque-connexion', extrait: 'réessaie', nombre: 2, raison: A_CORRIGER },
-  { fonction: 'banque-connexion', extrait: 'renouvelle-le', nombre: 2, raison: A_CORRIGER },
-  { fonction: 'create-cabinet', extrait: 'utilise une autre adresse', nombre: 1, raison: A_CORRIGER_SUPER },
-  { fonction: 'create-client-access', extrait: 'envoie-lui un lien', nombre: 1, raison: A_CORRIGER },
-  { fonction: 'delete-cabinet', extrait: 'retire-les d\'abord', nombre: 1, raison: A_CORRIGER_SUPER },
   { fonction: 'evaluer-extraction', extrait: 'Cette pièce est une DÉPENSE', nombre: 1, raison: MODELE },
   { fonction: 'evaluer-extraction', extrait: 'Cette pièce est une RECETTE', nombre: 1, raison: MODELE },
   { fonction: 'evaluer-extraction', extrait: 'Tu classes une pièce', nombre: 1, raison: MODELE },
   { fonction: 'evaluer-extraction', extrait: 'Réponds uniquement par un objet JSON à deux clés', nombre: 3, raison: MODELE },
   { fonction: 'evaluer-extraction', extrait: 'Tu lis le texte OCR', nombre: 8, raison: MODELE },
   { fonction: 'extract-piece', extrait: 'Tu lis le texte OCR', nombre: 8, raison: MODELE },
-  { fonction: 'extract-piece', extrait: 'relance « Relire les documents »', nombre: 3, raison: A_CORRIGER_PARTAGE },
-  { fonction: 'plateforme-agreee', extrait: 'choisis-le dans l’onglet TVA', nombre: 4, raison: A_CORRIGER_PARTAGE },
-  { fonction: 'plateforme-agreee', extrait: 'change son statut de TVA', nombre: 1, raison: A_CORRIGER_PARTAGE },
-  { fonction: 'plateforme-agreee', extrait: 'Dis à qui la facture', nombre: 1, raison: A_CORRIGER_PARTAGE },
-  { fonction: 'plateforme-agreee', extrait: 'Dis si la facture porte', nombre: 1, raison: A_CORRIGER_PARTAGE },
-  { fonction: 'plateforme-agreee', extrait: 'indique celui du service', nombre: 1, raison: A_CORRIGER_PARTAGE },
-  { fonction: 'plateforme-agreee', extrait: 'Indique la date d’échéance', nombre: 1, raison: A_CORRIGER_PARTAGE },
-  { fonction: 'plateforme-agreee', extrait: 'recharge la page', nombre: 2, raison: A_CORRIGER },
   { fonction: 'proposer-categorie', extrait: 'Cette pièce est une DÉPENSE', nombre: 1, raison: MODELE },
   { fonction: 'proposer-categorie', extrait: 'Cette pièce est une RECETTE', nombre: 1, raison: MODELE },
   { fonction: 'proposer-categorie', extrait: 'Tu classes une pièce', nombre: 1, raison: MODELE },
   { fonction: 'proposer-categorie', extrait: 'Réponds uniquement par un objet JSON à deux clés', nombre: 3, raison: MODELE },
-  { fonction: 'send-email', extrait: 'Réessaie dans un instant', nombre: 1, raison: A_CORRIGER_PARTAGE },
   { fonction: 'send-email', extrait: 'ton cabinet peut l\'envoyer', nombre: 1, raison: CLIENT },
-  { fonction: 'superpdp-emit', extrait: 'choisis-le dans l’onglet TVA', nombre: 4, raison: A_CORRIGER_PARTAGE },
-  { fonction: 'superpdp-emit', extrait: 'change son statut de TVA', nombre: 1, raison: A_CORRIGER_PARTAGE },
-  { fonction: 'superpdp-emit', extrait: 'Dis à qui la facture', nombre: 1, raison: A_CORRIGER_PARTAGE },
-  { fonction: 'superpdp-emit', extrait: 'Dis si la facture porte', nombre: 1, raison: A_CORRIGER_PARTAGE },
-  { fonction: 'superpdp-emit', extrait: 'indique celui du service', nombre: 1, raison: A_CORRIGER_PARTAGE },
-  { fonction: 'superpdp-emit', extrait: 'Indique la date d’échéance', nombre: 1, raison: A_CORRIGER_PARTAGE },
 ]
 
 describe('les Edge Functions vouvoient le cabinet', () => {
@@ -156,11 +128,10 @@ describe('les Edge Functions vouvoient le cabinet', () => {
     }
     expect(fonctions.size).toBeGreaterThanOrEqual(16)
     for (const f of ['agent-comptable', 'send-email', 'plateforme-agreee', 'extract-piece']) expect(fonctions.has(f), f).toBe(true)
-    // Il VOIT bien les exceptions : le prompt de l’assistant, celui de la lecture, le client « Ventes » et les refus de la banque.
+    // Il VOIT bien les exceptions : le prompt de l’assistant, celui de la lecture, et le client « Ventes ».
     expect(trouvees.some((t) => t.fonction === 'agent-comptable' && t.texte === 'Tu')).toBe(true)
     expect(trouvees.some((t) => t.fonction === 'extract-piece' && /^tu$/i.test(t.texte))).toBe(true)
     expect(trouvees.some((t) => t.fonction === 'send-email' && t.texte === 'ton')).toBe(true)
-    expect(trouvees.some((t) => t.fonction === 'banque-connexion' && /recharge la/i.test(t.texte))).toBe(true)
     expect(trouvees.length).toBeGreaterThan(50)
   })
 
@@ -174,7 +145,7 @@ describe('les Edge Functions vouvoient le cabinet', () => {
       expect(fonctions.has(e.fonction), e.fonction).toBe(true)
       expect(trouvees.some((t) => t.fonction === e.fonction && t.chaine.includes(e.extrait)), `${e.fonction} « ${e.extrait} »`).toBe(true)
       expect(e.nombre, e.extrait).toBeGreaterThan(0)
-      expect([MODELE, CLIENT, A_CORRIGER, A_CORRIGER_PARTAGE, A_CORRIGER_SUPER], e.extrait).toContain(e.raison)
+      expect([MODELE, CLIENT], e.extrait).toContain(e.raison)
     }
     const doubles = EXCEPTIONS.map((e) => `${e.fonction}|${e.extrait}`)
     expect(new Set(doubles).size).toBe(doubles.length)

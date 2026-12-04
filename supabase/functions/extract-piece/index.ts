@@ -1506,7 +1506,7 @@ async function detecterTextePdfAsync(
           // redéposer le fichier.
           : `Lecture automatique trop longue : Textract n'avait pas fini au bout de ${
             Math.round((Date.now() - debutLecture) / 1000)
-          } s. Le fichier est bien déposé — relance « Relire les documents », saisis les champs à la main, ou dépose le document en plusieurs parties.`,
+          } s. Le fichier est bien déposé : « Relire les documents » relance la lecture, les champs peuvent se saisir à la main, ou le document se déposer en plusieurs parties.`,
       )
     }
 

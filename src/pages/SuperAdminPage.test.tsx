@@ -165,7 +165,7 @@ describe('SuperAdminPage — le verrou de la création d’un cabinet', () => {
   })
 
   it('relâche le verrou sur un refus de la fonction, et le dit', async () => {
-    faux.refus = 'Un compte existe déjà avec cet e-mail — utilise une autre adresse pour le premier comptable en chef de ce cabinet.'
+    faux.refus = 'Un compte existe déjà avec cet e-mail — utilisez une autre adresse pour le premier comptable en chef de ce cabinet.'
     const { bouton } = await ouvrirLeFormulaire()
 
     await act(async () => { bouton.click() })

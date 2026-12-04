@@ -505,7 +505,7 @@ function erreurPrestataire(r: ReponsePrestataire) {
   if (r.statut === 401 || r.statut === 403) {
     return json({
       error: `Le prestataire bancaire refuse l'accès${detail ? ` (${detail})` : ""}. Si l'accord de la banque a ` +
-        "expiré ou a été retiré, renouvelle-le ; sinon, la clé de l'application est à vérifier.",
+        "expiré ou a été retiré, renouvelez-le ; sinon, la clé de l'application est à vérifier.",
       acces_refuse: true,
     }, 502)
   }
@@ -793,7 +793,7 @@ Deno.serve(async (req: Request) => {
       typeAcces = String(connexion.type_acces)
     } else {
       if (connexion?.etat === "active") {
-        return json({ error: "Une banque est déjà connectée à ce dossier : retire-la d'abord, ou renouvelle son accord." }, 409)
+        return json({ error: "Une banque est déjà connectée à ce dossier : retirez-la d'abord, ou renouvelez son accord." }, 409)
       }
       const banque = (payload.banque ?? {}) as { nom?: unknown; pays?: unknown }
       banqueNom = typeof banque.nom === "string" ? banque.nom.trim() : ""
@@ -826,7 +826,7 @@ Deno.serve(async (req: Request) => {
     if (!aspsp) return json({ error: "Cette banque n'est plus proposée par le prestataire." }, 404)
     const typesBanque = Array.isArray(aspsp.psu_types) ? TYPES_ACCES.filter((t) => (aspsp.psu_types as unknown[]).includes(t)) : []
     if (!typesBanque.includes(typeAcces)) {
-      return json({ error: "Cet espace de connexion n'est pas proposé par cette banque : choisis-en un autre." }, 400)
+      return json({ error: "Cet espace de connexion n'est pas proposé par cette banque : choisissez-en un autre." }, 400)
     }
 
     const jetonEtat = crypto.randomUUID()
@@ -834,19 +834,19 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await admin.from("connexions_bancaires")
         .update({ jeton_etat: jetonEtat }).eq("id", connexion!.id).eq("etat", "active").select("id").maybeSingle()
       if (error) return json({ error: `La demande n'a pas pu être enregistrée (${error.message}).` }, 500)
-      if (!data) return json({ error: "La connexion a changé entre-temps : recharge la page." }, 409)
+      if (!data) return json({ error: "La connexion a changé entre-temps : rechargez la page." }, 409)
     } else if (connexion) {
       const { data, error } = await admin.from("connexions_bancaires")
         .update({ banque_nom: banqueNom, banque_pays: banquePays, type_acces: typeAcces, environnement, jeton_etat: jetonEtat, created_by: utilisateur })
         .eq("id", connexion.id).eq("etat", "en_attente").select("id").maybeSingle()
       if (error) return json({ error: `La demande n'a pas pu être enregistrée (${error.message}).` }, 500)
-      if (!data) return json({ error: "La connexion a changé entre-temps : recharge la page." }, 409)
+      if (!data) return json({ error: "La connexion a changé entre-temps : rechargez la page." }, 409)
     } else {
       const { error } = await admin.from("connexions_bancaires").insert({
         dossier_id: dossierId, banque_nom: banqueNom, banque_pays: banquePays, type_acces: typeAcces,
         environnement, jeton_etat: jetonEtat, created_by: utilisateur,
       })
-      if (error?.code === "23505") return json({ error: "Une connexion vient d'être lancée pour ce dossier : recharge la page." }, 409)
+      if (error?.code === "23505") return json({ error: "Une connexion vient d'être lancée pour ce dossier : rechargez la page." }, 409)
       if (error) return json({ error: `La demande n'a pas pu être enregistrée (${error.message}).` }, 500)
     }
 
@@ -875,7 +875,7 @@ Deno.serve(async (req: Request) => {
     const sessionId = typeof ouverte.session_id === "string" && ouverte.session_id !== "" ? ouverte.session_id : null
     const validite = typeof ouverte.access?.valid_until === "string" ? ouverte.access.valid_until : ""
     if (!sessionId || Number.isNaN(Date.parse(validite))) {
-      return json({ error: "Le prestataire a ouvert l'accès sans dire lequel ni jusqu'à quand : réessaie la connexion." }, 502)
+      return json({ error: "Le prestataire a ouvert l'accès sans dire lequel ni jusqu'à quand : réessayez la connexion." }, 502)
     }
     const comptes = comptesDeLaSession(ouverte.accounts)
     // Un RENOUVELLEMENT retrouve le compte qu'on importait à son empreinte, qui ne change pas d'une session
@@ -930,7 +930,7 @@ Deno.serve(async (req: Request) => {
       .update({ compte_uid: compte.uid, compte_empreinte: compte.empreinte })
       .eq("id", connexion.id).eq("etat", "active").select("id").maybeSingle()
     if (error) return json({ error: `Le compte n'a pas pu être retenu (${error.message}).` }, 500)
-    if (!data) return json({ error: "La connexion a changé entre-temps : recharge la page." }, 409)
+    if (!data) return json({ error: "La connexion a changé entre-temps : rechargez la page." }, 409)
     return json({ ok: true })
   }
 
@@ -940,7 +940,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Choisissez d'abord le compte dont importer les mouvements." }, 409)
   }
   if (typeof connexion.valide_jusqu_au !== "string" || Date.parse(connexion.valide_jusqu_au) <= Date.now()) {
-    return json({ error: "L'accord de la banque a expiré : renouvelle-le pour récupérer les mouvements.", accord_expire: true }, 409)
+    return json({ error: "L'accord de la banque a expiré : renouvelez-le pour récupérer les mouvements.", accord_expire: true }, 409)
   }
   const du = payload.du
   const au = payload.au
@@ -965,7 +965,7 @@ Deno.serve(async (req: Request) => {
       return erreurPrestataire(e.reponse)
     }
     console.error(`[banque-connexion] mouvements : lecture interrompue (${(e as { name?: unknown })?.name ?? "?"})`)
-    return json({ error: "La lecture des mouvements s'est interrompue : réessaie." }, 500)
+    return json({ error: "La lecture des mouvements s'est interrompue : réessayez." }, 500)
   }
   const { mouvements, ecartes } = await mouvementsDuCompte(lecture.transactions, compteEmpreinte, String(du), String(au))
   console.log(`[banque-connexion] mouvements : ${lecture.pages} page(s), ${lecture.transactions.length} lu(s), ` +

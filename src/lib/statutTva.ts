@@ -123,7 +123,7 @@ export function motifExoneration(
   statut: StatutTva | null, article: ArticleExoneration | null,
 ): { motif: MotifExoneration; refus: null } | { motif: null; refus: string } {
   if (statut == null) {
-    return { motif: null, refus: 'Le statut de TVA du dossier est à préciser : choisis-le dans l’onglet TVA du dossier avant de transmettre une facture.' }
+    return { motif: null, refus: 'Le statut de TVA du dossier est à préciser : à choisir dans l’onglet TVA du dossier avant de transmettre une facture.' }
   }
   if (statut === 'franchise') {
     return { motif: { categorie: 'E', code: VATEX_FRANCHISE, texte: MENTION_FRANCHISE }, refus: null }
@@ -135,8 +135,8 @@ export function motifExoneration(
   return {
     motif: null,
     refus: statut === 'exonere'
-      ? 'Le dossier est exonéré sans article d’exonération : choisis-le dans l’onglet TVA du dossier avant de transmettre une facture à 0 %.'
-      : 'Une ligne à 0 % d’un dossier redevable demande l’article de son exonération : choisis-le dans l’onglet TVA du dossier, ou corrige le taux.',
+      ? 'Le dossier est exonéré sans article d’exonération : l’article est à choisir dans l’onglet TVA du dossier avant de transmettre une facture à 0 %.'
+      : 'Une ligne à 0 % d’un dossier redevable demande l’article de son exonération : à choisir dans l’onglet TVA du dossier, ou le taux est à corriger.',
   }
 }
 
@@ -148,7 +148,7 @@ export function refusTauxPositif(statut: StatutTva | null, taux: number): string
   const tauxLu = `${String(taux).replace('.', ',')}\u00a0%`
   if (statut === 'franchise') {
     return `Un dossier en franchise en base ne facture pas de TVA : une ligne à ${tauxLu} la rendrait due (art. 283, 3 du CGI). `
-      + 'S’il a dépassé les seuils de la franchise, il est redevable : change son statut de TVA.'
+      + 'S’il a dépassé les seuils de la franchise, il est redevable : son statut de TVA est à changer.'
   }
   if (statut === 'exonere') {
     return `Un dossier exonéré ne facture pas de TVA : une ligne à ${tauxLu} la rendrait due (art. 283, 3 du CGI). `

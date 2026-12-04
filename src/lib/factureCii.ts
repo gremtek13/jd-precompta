@@ -504,7 +504,7 @@ export function refusEmission(d: DonneesCii): string[] {
   // l'opération se déclare par l'e-reporting.
   switch (f.type_client) {
     case null:
-      refus.push('Dis à qui la facture est adressée : une entreprise assujettie, ou un organisme public.')
+      refus.push('La facture doit dire à qui elle est adressée : une entreprise assujettie, ou un organisme public.')
       break
     case 'non_assujetti':
       refus.push('Une facture à un particulier ne passe pas par la plateforme : l’opération se déclare par l’e-reporting.')
@@ -516,7 +516,7 @@ export function refusEmission(d: DonneesCii): string[] {
   const versEntreprise = f.type_client === 'assujetti' || f.type_client === 'organisme_public'
 
   if (f.nature_operation == null) {
-    refus.push('Dis si la facture porte sur des livraisons de biens, des prestations de services, ou les deux.')
+    refus.push('La facture doit dire si elle porte sur des livraisons de biens, des prestations de services, ou les deux.')
   }
 
   // Le vendeur.
@@ -532,7 +532,7 @@ export function refusEmission(d: DonneesCii): string[] {
     if (!f.tiers_adresse?.trim()) refus.push('L’adresse du client manque.')
     const siret = f.tiers_siret?.replace(/\s/g, '') ?? null
     if (f.type_client === 'organisme_public' && !siret) {
-      refus.push('Un organisme public se désigne par son SIRET (Chorus Pro) : indique celui du service destinataire.')
+      refus.push('Un organisme public se désigne par son SIRET (Chorus Pro) : celui du service destinataire est à indiquer.')
     }
     // Ce qui découle du SIREN ne se juge que sur un SIREN valide : son refus est déjà dit, et le redire sous une autre
     // forme ferait chercher deux fautes là où il n'y en a qu'une.
@@ -612,7 +612,7 @@ export function refusEmission(d: DonneesCii): string[] {
 
   // Ce que la facture doit dire du paiement et de l'opération.
   if (f.type === 'facture' && !f.date_echeance) {
-    refus.push('Indique la date d’échéance : la facture porte la date à laquelle le règlement doit intervenir (art. L441-9 du code de commerce).')
+    refus.push('La date d’échéance est à indiquer : la facture porte la date à laquelle le règlement doit intervenir (art. L441-9 du code de commerce).')
   }
   if (f.type === 'facture' && f.date_echeance && !anneeAdmise(f.date_echeance)) refus.push(`La date d’échéance n’est pas une date admise ${BORNES}.`)
   if (f.type === 'avoir') {

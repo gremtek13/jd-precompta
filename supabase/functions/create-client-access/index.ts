@@ -520,7 +520,7 @@ Deno.serve(async (req: Request) => {
     }
     if (/duplicate|unique/i.test(membershipError.message)) {
       return json({
-        error: "Cet accès existe déjà pour ce dossier : rien n'a changé, le mot de passe du client non plus. S'il ne s'en souvient plus, envoie-lui un lien de réinitialisation depuis la liste des accès.",
+        error: "Cet accès existe déjà pour ce dossier : rien n'a changé, le mot de passe du client non plus. S'il ne s'en souvient plus, envoyez-lui un lien de réinitialisation depuis la liste des accès.",
       }, 409)
     }
     return json({ error: membershipError.message }, 500)

@@ -231,7 +231,7 @@ describe('apercuDeTransmission : ce qui empêcherait la facture validée de part
       ailleurs: 0,
     })
     expect(apercuDeTransmission(brouillon({ type_client: null })))
-      .toEqual({ cas: 'a_completer', refus: [expect.stringContaining('Dis à qui la facture est adressée')], ailleurs: 0 })
+      .toEqual({ cas: 'a_completer', refus: [expect.stringContaining('La facture doit dire à qui elle est adressée')], ailleurs: 0 })
   })
 
   // Ce que le formulaire dit déjà ne se redit pas, mais compte : une facture que la TVA empêche de partir n'est jamais
