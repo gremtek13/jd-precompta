@@ -6386,6 +6386,95 @@ const SCENARIOS_DU_NOM_ET_DE_L_AVOIR: readonly Scenario[] = [
   },
 ]
 
+// LA FACTURE ÉLECTRONIQUE TRANSMISE, DITE DANS L'E-MAIL (FE-023 ; DGFiP, FAQ de la facturation électronique, version du
+// 01/09/2026, § 3.1 : un PDF ou un courriel n'est pas une facture électronique, qui transite structurée par une plateforme
+// agréée). L'e-mail d'une facture qu'une plateforme a reçue (une transmission « déposée » ou « acceptée ») dit qu'il n'en
+// reprend le détail que pour information ; toute autre facture part À L'OCTET comme hier — l'empreinte ci-dessous est celle
+// de l'e-mail que la fonction envoyait au commit 255eb65c, mesurée sur ce même monde avant la correction.
+const EMPREINTE_DE_L_EMAIL_D_HIER = '666980e09d16ee6505a373dd553d3f744f7179153e2008cde7211bb0f63175c1'
+const PHRASE_DE_LA_FACTURE_TRANSMISE = '\n      <p>La facture électronique, qui seule fait foi, est transmise par la plateforme agréée de facturation électronique : ce message n\'en reprend le détail que pour information.</p>'
+const PHRASE_DE_L_AVOIR_TRANSMIS = '\n      <p>L\'avoir électronique, qui seul fait foi, est transmis par la plateforme agréée de facturation électronique : ce message n\'en reprend le détail que pour information.</p>'
+/** L'empreinte de ce qui part : expéditeur, objet et corps, dans cet ordre. */
+const empreinteDeLEmail = (e: { from?: unknown; subject?: unknown; html?: unknown }, html: string = String(e.html)) =>
+  createHash('sha256').update(`${String(e.from)}\n${String(e.subject)}\n${html}`).digest('hex')
+/** Une transmission de la facture (ou d'une autre), dans un état donné. */
+const transmissionDe = (etat: string, valeurs: Record<string, unknown> = {}) => (m: Monde) => {
+  ;(m.base.transmissions_factures ??= []).push({
+    id: identifiantGenere(), dossier_id: D, facture_id: FACTURE, canal: 'plateforme', hote: 'pa.exemple.invalid',
+    flux_id: etat === 'envoi' || etat === 'echec' ? null : 'flux-1', etat, ...valeurs,
+  })
+}
+/** L'e-mail parti est celui d'hier à l'octet, une fois `retiree` ôtée de son corps (rien à ôter : il doit l'être tel quel). */
+const emailDHier = (retiree: string | null) => (r: Resultat, m: Monde): string[] => {
+  const envois = (m.notes.envois ?? []) as { from?: unknown; subject?: unknown; html?: unknown }[]
+  if (envois.length !== 1) return [r.texte, `${envois.length} envoi(s)`]
+  const html = String(envois[0].html)
+  const fautes: string[] = []
+  if (retiree !== null && html.split(retiree).length !== 2) fautes.push(`le corps ne dit pas une fois « ${retiree.trim()} »`)
+  if (retiree === null && /fait foi/.test(html)) fautes.push('le corps dit la facture électronique d’une facture qu’aucune plateforme n’a reçue')
+  const empreinte = empreinteDeLEmail(envois[0], retiree === null ? html : html.replace(retiree, ''))
+  if (empreinte !== EMPREINTE_DE_L_EMAIL_D_HIER) fautes.push(`empreinte ${empreinte}, attendu celle d’hier ${EMPREINTE_DE_L_EMAIL_D_HIER}`)
+  return fautes
+}
+
+const SCENARIOS_DE_LA_FACTURE_TRANSMISE: readonly Scenario[] = [
+  {
+    nom: 'une facture qu’aucune plateforme n’a reçue : l’e-mail d’hier, à l’octet (FE-023)',
+    preparer: (m) => { resendQuiGarde(m); factureValidee(m) },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: { statut: 200, depenses: ENVOI_JOURNALISE, verifier: emailDHier(null) },
+  },
+  ...(['envoi', 'echec', 'rejete'] as const).map((etat): Scenario => ({
+    nom: `une transmission « ${etat} » : rien de reçu qui vaille facture, l’e-mail d’hier à l’octet (FE-023)`,
+    preparer: (m) => { resendQuiGarde(m); factureValidee(m); transmissionDe(etat)(m) },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: { statut: 200, depenses: ENVOI_JOURNALISE, verifier: emailDHier(null) },
+  })),
+  ...(['depose', 'accepte'] as const).flatMap((etat) => (['chef', 'client'] as const).map((personne): Scenario => ({
+    nom: `${personne === 'chef' ? 'le cabinet' : 'client « Ventes »'}, une transmission « ${etat} » : l’e-mail dit que la facture électronique fait foi, le reste à l’octet (FE-023)`,
+    preparer: (m) => {
+      resendQuiGarde(m); factureValidee(m); transmissionDe(etat)(m)
+      if (personne === 'client') accesDuClient({ ventes: true })(m)
+    },
+    requete: (s) => requeteDe(s, { personne, corps: ENVOI_FACTURE }),
+    attendu: { statut: 200, depenses: ENVOI_JOURNALISE, verifier: emailDHier(PHRASE_DE_LA_FACTURE_TRANSMISE) },
+  }))),
+  {
+    nom: 'une transmission déposée d’une AUTRE facture, ou de la même facture sous un autre dossier : l’e-mail d’hier (FE-023)',
+    preparer: (m) => {
+      resendQuiGarde(m); factureValidee(m)
+      transmissionDe('depose', { facture_id: FACTURE_CORRIGEE })(m)
+      transmissionDe('accepte', { dossier_id: ID.dossierVoisin })(m)
+    },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: { statut: 200, depenses: ENVOI_JOURNALISE, verifier: emailDHier(null) },
+  },
+  {
+    nom: 'un avoir qu’une plateforme a reçu : « l’avoir électronique », au masculin (FE-023)',
+    preparer: (m) => { avoirDUneFacture(m); transmissionDe('accepte')(m) },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: {
+      statut: 200, depenses: ENVOI_JOURNALISE,
+      verifier: (r, m) => {
+        const html = String(((m.notes.envois ?? []) as { html?: unknown }[])[0]?.html)
+        return html.split(PHRASE_DE_L_AVOIR_TRANSMIS).length === 2 && !html.includes('La facture électronique') ? [] : [r.texte, html]
+      },
+    },
+  },
+  {
+    nom: 'les transmissions de la facture ne se lisent pas : 503 qui le dit, rien d’envoyé (FE-023)',
+    preparer: (m) => {
+      resendQuiGarde(m); factureValidee(m); transmissionDe('depose')(m)
+      m.pannes.push({ table: 'transmissions_factures', operation: 'select', erreur: { message: 'délai dépassé' } })
+    },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: {
+      statut: 503, refusEnFrancais: true, aucuneDepense: true,
+      verifier: (r) => (/^Les transmissions de la facture à une plateforme agréée n'ont pas pu être lues \(délai dépassé\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
+    },
+  },
+]
+
 // L'ENVOI D'UN DEVIS (étape P6c2). `send-email` ne se déploie qu'APRÈS la migration préparée `envoi_des_devis` : chaque
 // monde des devis lève `schemaPrepare`, la base du jour de son application (la table `devis`, `emails_envoyes.devis_id`
 // et sa clé, tirés du texte préparé). Le devis porte ce que l'e-mail ne doit jamais montrer — ses notes, l'adresse du
@@ -7088,6 +7177,7 @@ const SEND_EMAIL: ContratFonction = {
       },
     },
     ...SCENARIOS_DU_NOM_ET_DE_L_AVOIR,
+    ...SCENARIOS_DE_LA_FACTURE_TRANSMISE,
     ...corpsMalFormes('chef', ['dossierId', 'type', 'destinataire', 'devisId']),
   ],
 }

@@ -149,7 +149,9 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
     avant son téléchargement, un rejeu rendant 200 sans rien refaire, un dépôt échoué repris après quatre minutes, EDGE-Q2 (A),
     `RECEPTIONS_RESERVEES_EN_BASE` levé avec la même migration, 282 ; déployée le 03/12/2026, v34, au même commit) ; `send-email` (facture : le cabinet et le client « Ventes », trente
     e-mails par dossier et par jour de Paris pour un client ; relance de pièces : le cabinet seul ; relance d'une
-    facture en retard : le cabinet et le client « Ventes » (MEG3-Q3), dans le même plafond) ; une facture figée et sa
+    facture en retard : le cabinet et le client « Ventes » (MEG3-Q3), dans le même plafond) ; l'e-mail d'une facture qu'une plateforme a reçue (transmission « déposée » ou
+    « acceptée ») dit que la facture électronique seule fait foi, toute autre à l'octet comme hier (FE-023, `send-email` à redéployer par la
+    session) → « FE-023 » ; une facture figée et sa
     relance nomment la dénomination figée (`lib/nomDeLEmetteur.ts`, copié, FACT-Q2), l'e-mail d'un avoir cite sa facture,
     lue en base (FACT-Q3) → « FACT-Q1 À Q3 ET DEUX DURCISSEMENTS DES EDGE FUNCTIONS ».
   - `superpdp-credentials`, `superpdp-sync`, `superpdp-emit` — Super PDP ; le client « Ventes » relie et transmet, la

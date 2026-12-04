@@ -288,6 +288,30 @@ async function origineDeLAvoir(
   return { origine: { numero: lue.numero } }
 }
 
+// LA FACTURE ÉLECTRONIQUE TRANSMISE, DITE DANS L'E-MAIL (FE-023 ; DGFiP, FAQ de la facturation électronique, version du
+// 01/09/2026, § 3.1 : un PDF ou un courriel n'est pas une facture électronique, qui porte des données structurées et
+// transite par une plateforme agréée). Quand une plateforme a reçu la facture — une transmission de
+// l'application « déposée » (la plateforme de l'émetteur l'a acceptée, statut 200, CGI ann. IV art. 41 septies G) ou
+// « acceptée » —, l'acheteur reçoit deux fois la même facture : l'e-mail dit alors que c'est la facture électronique qui
+// fait foi, et que lui n'en reprend le détail que pour information. Une transmission en cours (`envoi`), échouée ou
+// rejetée n'a rien fait recevoir qui vaille facture : l'e-mail d'hier, à l'octet. La lecture par l'identifiant ET le
+// dossier, sous la clé du service, après le contrôle de l'appelant ; en erreur, rien ne part (503) — l'acheteur pourrait
+// tenir le message pour la facture.
+const ETATS_D_UNE_FACTURE_RECUE = ["depose", "accepte"]
+
+async function factureRecueParUnePlateforme(
+  admin: ReturnType<typeof createClient>,
+  dossierId: string,
+  factureId: string,
+): Promise<{ recue: boolean } | { erreur: string }> {
+  const { data, error } = await admin.from("transmissions_factures")
+    .select("id").eq("facture_id", factureId).eq("dossier_id", dossierId).in("etat", ETATS_D_UNE_FACTURE_RECUE).limit(1)
+  if (error || !Array.isArray(data)) {
+    return { erreur: `Les transmissions de la facture à une plateforme agréée n'ont pas pu être lues${error ? ` (${error.message})` : ""}. L'e-mail n'a pas été envoyé : il ne dirait pas si la facture électronique fait foi. Réessayer dans un instant.` }
+  }
+  return { recue: data.length > 0 }
+}
+
 // Les colonnes d'un devis que l'e-mail montre, et elles seules (la lecture ne nomme qu'elles) : ni `notes`, ni
 // `tiers_email`, ni `reponse`. `lignes` est un `jsonb`, de la forme d'une ligne de facture : sa forme se vérifie avant
 // l'envoi (`lignesDuDevis`).
@@ -534,6 +558,7 @@ function construireEmailRelanceFacture(
 
 function construireEmailFacture(
   facture: FactureRow, lignes: LigneRow[], messagePerso: string | null, acompte: AcompteDeLEmail, origine: OrigineDeLAvoir | null,
+  recue: boolean,
 ): { objet: string; html: string } {
   // Le nom que la facture imprime (FACT-Q2) : sa dénomination figée, sinon son `emetteur_nom`.
   const emetteur = nomDeLEmetteur(facture) ?? "Le cabinet"
@@ -564,7 +589,8 @@ function construireEmailFacture(
       <p style="text-align:right;margin:4px 0;">Total HT : ${formaterMontant(facture.montant_ht)}</p>
       <p style="text-align:right;margin:4px 0;">Total TVA : ${formaterMontant(facture.montant_tva)}</p>
       <p style="text-align:right;margin:4px 0;font-weight:bold;">Total TTC : ${formaterMontant(facture.montant_ttc)}</p>
-      ${facture.mentions_legales ? `<p style="font-size:0.8em;color:#666;white-space:pre-line;">${echapper(facture.mentions_legales)}</p>` : ""}
+      ${facture.mentions_legales ? `<p style="font-size:0.8em;color:#666;white-space:pre-line;">${echapper(facture.mentions_legales)}</p>` : ""}${recue ? `
+      <p>${typeLabel === "Avoir" ? "L'avoir électronique, qui seul fait foi, est transmis" : "La facture électronique, qui seule fait foi, est transmise"} par la plateforme agréée de facturation électronique : ce message n'en reprend le détail que pour information.</p>` : ""}
       <p style="margin-top:24px;">Cordialement,<br>${echapper(emetteur)}</p>
     </div>`
   return { objet: `${typeLabel}${dAcompte} ${facture.numero ?? ""}${surLAcompte} — ${emetteur}`, html }
@@ -993,7 +1019,12 @@ Deno.serve(async (req: Request) => {
     if ("erreur" in corrigee) {
       return json({ error: corrigee.erreur }, 503)
     }
-    const construit = construireEmailFacture(factureData as FactureRow, (lignesData ?? []) as LigneRow[], messagePerso, acompte, corrigee.origine)
+    // La facture qu'une plateforme a reçue (FE-023) : l'e-mail le dit ; illisible, rien ne part.
+    const transmise = await factureRecueParUnePlateforme(admin, dossierId, factureId)
+    if ("erreur" in transmise) {
+      return json({ error: transmise.erreur }, 503)
+    }
+    const construit = construireEmailFacture(factureData as FactureRow, (lignesData ?? []) as LigneRow[], messagePerso, acompte, corrigee.origine, transmise.recue)
     objet = construit.objet
     html = construit.html
     nomExpediteur = nomDeLEmetteur(factureData as FactureRow) ?? dossierRow.nom
