@@ -615,7 +615,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
     declarationsTva: [], declarationsPartielles: false, facturesEmises, transmissions: [], jumellesPartielles: false,
     facturesSources: ventes.sources, info: null, infoInconnue: null, anneesCloturees: [], ouverture: ouvertureBanque(a.aNouveaux, new Set([PLAN.banque])), ouvertureIncomplete: null,
     aNouveaux: a.aNouveaux, soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: lectureDesSources, caisse: caisseLue,
-    entreesDeLaCaisseIncompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
+    entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
     assuranceMaladie: { lu: luAm, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
   }, {
     assujettiTva: ASSUJETTI, periodiciteTva: 'mensuelle', statutTva: 'exonere', modele: MODELE, frontiere: null, anneesValidees: [],

@@ -295,6 +295,12 @@ export async function lireLaChecklist(
       ].find((l) => !l.complete)
       return partielle === undefined ? null : partielle.motif ?? 'lecture incomplète'
     })(),
+    // Les deux lectures dont l'état de la DAS2 dépend en plus du relevé et de la caisse : les pièces validées et les catégories (le
+    // poste qui fait une pièce d'honoraires). Une seule tronquée et le point de la DAS2 se tait.
+    entreesDeLaDas2Incompletes: (() => {
+      const partielle = [lectureValidees, lectureCategories].find((l) => !l.complete)
+      return partielle === undefined ? null : partielle.motif ?? 'lecture incomplète'
+    })(),
     // Les trois lectures dont la confrontation de la reprise au registre dépend (IMMO-Q1) : le registre, les natures (le compte
     // de chaque bien) et la reprise. Une seule tronquée et ses deux points se taisent.
     entreesDeLaRepriseDesBiensIncompletes: (() => {

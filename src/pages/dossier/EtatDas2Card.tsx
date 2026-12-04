@@ -1,7 +1,8 @@
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { EnTeteTriable, SelecteurDeTri } from '../../components/EnTeteTriable'
 import {
-  ETAT_DAS2_OFFERT, PHRASE_A_SAISIR, PHRASE_DE_L_ETAT, etatDas2EnCsv, phraseDuMillesime, phraseSansSeuil,
+  ETAT_DAS2_OFFERT, PHRASE_A_SAISIR, PHRASE_DE_L_ETAT, PHRASE_DU_MEME_BENEFICIAIRE, etatDas2EnCsv, pairesPeutEtreLeMeme,
+  phraseDuMemeBeneficiaire, phraseDuMillesime, phraseSansSeuil,
   type BeneficiaireDas2, type EtatDas2, type PieceDas2,
 } from '../../lib/etatDas2'
 import { telechargerTexte } from '../../lib/fec'
@@ -57,6 +58,7 @@ function EtatCalcule({ etat, tri, trierPar, choisirTri }: {
   ]
   const triees = trierLignes(lignes, COLONNES, tri)
   const rien = lignes.length === 0 && etat.sansBeneficiaire.length === 0
+  const memes = pairesPeutEtreLeMeme(etat)
   return (
     <>
       <p className="muted">{phraseDuMillesime(etat.millesime)}</p>
@@ -70,6 +72,17 @@ function EtatCalcule({ etat, tri, trierPar, choisirTri }: {
               : etat.aDeclarer.length === 1 ? '1 bénéficiaire à déclarer' : `${etat.aDeclarer.length} bénéficiaires à déclarer`}</strong>
             {' '}— total versé sous ces catégories : <span style={{ whiteSpace: 'nowrap' }}>{formatMoney(etat.totalCentimes / 100)}</span>.
           </p>
+          {memes.paires > 0 && (
+            <div className="alerte-tva" role="note" style={{ margin: '8px 0' }}>
+              <strong>
+                {memes.paires === 1 ? '1 paire de lignes' : `${memes.paires} paires de lignes`} peut-être d’un même bénéficiaire
+                {memes.auDessusDuSeuil > 0
+                  ? ` — dont ${memes.auDessusDuSeuil} qui, réunie${memes.auDessusDuSeuil > 1 ? 's' : ''}, dépasserai${memes.auDessusDuSeuil > 1 ? 'en' : ''}t le seuil`
+                  : ''}.
+              </strong>{' '}
+              {PHRASE_DU_MEME_BENEFICIAIRE}
+            </div>
+          )}
           {lignes.length > 0 && (
             <div className="table-scroll tableau-adaptable">
               <SelecteurDeTri colonnes={COLONNES} etat={tri} onChoisir={choisirTri} />
@@ -94,6 +107,9 @@ function EtatCalcule({ etat, tri, trierPar, choisirTri }: {
                         {l.noms.join(' / ') || l.cle}
                         {l.plusieursNoms && (
                           <div className="muted">Plusieurs noms sous la même clé « {l.cle} » : vérifiez qu’il s’agit d’un seul bénéficiaire.</div>
+                        )}
+                        {phraseDuMemeBeneficiaire(l) && (
+                          <div><span className="badge badge-warning">Attention</span> {phraseDuMemeBeneficiaire(l)}</div>
                         )}
                       </td>
                       <td data-libelle="Rétrocessions" style={CHIFFRE}>{formatMoney(l.retrocessionsCentimes / 100)}</td>

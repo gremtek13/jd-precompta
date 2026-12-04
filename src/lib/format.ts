@@ -112,6 +112,21 @@ export function cleFournisseur(tiers: string | null): string | null {
   return mots.find((m) => m.length >= 4 && !MOTS_SANS_IDENTITE.has(m)) ?? null
 }
 
+/** TOUS les mots d'un nom qui pourraient le désigner, distincts, dans leur ordre : ceux que `cleFournisseur` pourrait retenir,
+ *  sous la même normalisation et la même liste — le premier EST sa clé (`format.test.ts` les confronte, tiers par tiers).
+ *  Pour l'état de la DAS2 (lib/etatDas2.ts), qui SIGNALE deux clés distinctes partageant un mot (« MARTIN Claire » sous
+ *  « martin », « Dr Claire Martin » sous « claire ») ; jamais une seconde clé, jamais un regroupement. `cleFournisseur` reste
+ *  intacte : toute l'application s'en sert. */
+export function motsDIdentite(tiers: string | null): string[] {
+  if (!tiers) return []
+  const mots = recollerSiglesPointes(tiers.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase())
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean)
+  return [...new Set(mots.filter((m) => m.length >= 4 && !MOTS_SANS_IDENTITE.has(m)))]
+}
+
 // Le formateur se construit une fois (le banc de charge, 27/11/2026) : `toLocaleString` en construit un à chaque appel, et les
 // préalables de la validation disent des milliers de montants. Même locale, mêmes options : la même chaîne, au caractère près.
 let formateurDesEuros: Intl.NumberFormat | null = null

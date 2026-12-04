@@ -214,6 +214,10 @@ export interface DonneesDeLaChecklist {
   // Le motif de la première des lectures de cette confrontation (brouillon, catégories, pièces, reprise, soldes reportés) qui
   // n'est pas entière, ou rien. Sans valeur par défaut : lue en partie, la confrontation se tait — jamais « aucun écart ».
   entreesDeLOuvertureIncompletes: string | null
+  // Le motif de la première des lectures de l'état de la DAS2 (lib/etatDas2.ts) qui n'est pas entière — les pièces validées et
+  // les CATÉGORIES (le poste qui fait une pièce d'honoraires ou de rétrocessions), ou rien. Sans valeur par défaut : une catégorie
+  // non lue ferait manquer un bénéficiaire, et le point se tait plutôt que de compter moins.
+  entreesDeLaDas2Incompletes: string | null
   // Les ventes facturées d'un dossier qui a basculé (ligne 28.65, étape VF5f ; lib/ventesDeLaChecklist.ts) : la lecture de
   // l'onglet Banque, lue ou incomplète ; NULLE pour un dossier qui n'a pas basculé, qui ne lit rien de plus. Incomplète, les
   // deux points qui en dépendent se taisent, et l'écran le dit.
@@ -1234,11 +1238,12 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     },
     // ── LA DAS2 DE L'AN DERNIER (lib/etatDas2.ts) : une attention, la plus basse, tant que la date limite retenue n'est pas
     // passée et que les versements de l'année précédente portent un bénéficiaire au-delà du seuil. Muette sur des pièces, des
-    // paiements ou une caisse lus en partie : elle n'affirme rien qu'elle n'a pas lu. Bloc isolé, en fin de liste.
+    // paiements, une caisse ou des CATÉGORIES lus en partie : elle n'affirme rien qu'elle n'a pas lu. Bloc isolé, en fin de liste.
     ...(() => {
       const etatDas2 = calculerEtatDas2({
         annee: anneeCourante - 1, pieces: piecesValidees, categories, paiements,
-        motifDeLecture: jumellesPartielles || paiementsPartiels || paiementsDeLaCaisseInconnus ? 'lecture partielle' : null,
+        motifDeLecture: d.entreesDeLaDas2Incompletes
+          ?? (jumellesPartielles || paiementsPartiels || paiementsDeLaCaisseInconnus ? 'lecture partielle' : null),
       })
       return [{
         id: 'das2-a-deposer', label: LIBELLE_DU_POINT_DAS2, action: 'Voir l’état préparatoire',

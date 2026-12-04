@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   ETAT_DAS2_OFFERT, MILLESIMES_DAS2, beneficiairesADeclarerAvantLaDateLimite, calculerEtatDas2, detailDuPointDas2,
-  etatDas2EnCsv, millesimeDas2, natureDuPoste, phraseDuMillesime, type EntreesDas2, type EtatDas2,
+  PHRASE_DU_MEME_BENEFICIAIRE, etatDas2EnCsv, millesimeDas2, natureDuPoste, pairesPeutEtreLeMeme, phraseDuMemeBeneficiaire,
+  phraseDuMillesime, type EntreesDas2, type EtatDas2,
 } from './etatDas2'
 import { paiementsDesPieces, type LignePayante, type PartPayeeParLaCaisse } from './rattachement'
 import { deuxiemeJourOuvreApresLePremierMai } from './echeancesFiscales'
@@ -172,9 +173,75 @@ describe('l’export CSV', () => {
     expect(csv.startsWith('\uFEFFStatut;')).toBe(true)
     const lignes = csv.trimEnd().split('\r\n')
     expect(lignes).toHaveLength(4)
-    expect(lignes[1]).toBe('À déclarer;claire;Claire Martin;3000,00;0,00;3000,00;;profession, adresse, SIRET')
+    expect(lignes[0].endsWith(';À saisir;Peut-être le même bénéficiaire')).toBe(true)
+    expect(lignes[1]).toBe('À déclarer;claire;Claire Martin;3000,00;0,00;3000,00;;profession, adresse, SIRET;')
     expect(lignes[2]).toContain('"Cabinet Dupuis ; associés"')
     expect(lignes[3].startsWith('Sans bénéficiaire lu;')).toBe(true)
+  })
+})
+
+describe('peut-être le même bénéficiaire, sous deux clés', () => {
+  // « MARTIN Claire » se range sous « martin », « Dr Claire Martin » sous « claire » : deux lignes de 1 500 €, chacune sous le seuil
+  // de 2 400 €, qui, réunies, le dépassent. L'état les SIGNALE, ne les réunit pas.
+  const a = piece({ tiers: 'MARTIN Claire', montant_ttc: 1500 })
+  const b = piece({ tiers: 'Dr Claire Martin', categorie_id: HONO, montant_ttc: 1500 })
+  const c = piece({ tiers: 'Cabinet Dupuis expertise', montant_ttc: 500 })
+  const etat = calcule(calculerEtatDas2(entrees([a, b, c], [paye(a, '2025-03-01'), paye(b, '2025-04-01'), paye(c, '2025-05-01')])))
+  const ligneDe = (cle: string) => [...etat.aDeclarer, ...etat.pourMemoire].find((x) => x.cle === cle)!
+
+  it('deux lignes de 1 500 € signalées l’une à l’autre : réunies 3 000 €, au-dessus du seuil ; rien ne se réunit', () => {
+    expect(etat.aDeclarer).toHaveLength(0)
+    expect(etat.pourMemoire.map((x) => [x.cle, x.totalCentimes])).toEqual([['claire', 150_000], ['martin', 150_000], ['dupuis', 50_000]])
+    expect(ligneDe('martin').peutEtreLeMeme).toEqual([
+      { cle: 'claire', noms: ['Dr Claire Martin'], motsCommuns: ['claire', 'martin'], reunisCentimes: 300_000, auDessusDuSeuil: true },
+    ])
+    expect(ligneDe('claire').peutEtreLeMeme.map((x) => [x.cle, x.reunisCentimes, x.auDessusDuSeuil])).toEqual([['martin', 300_000, true]])
+    expect(ligneDe('dupuis').peutEtreLeMeme).toEqual([])
+    expect(pairesPeutEtreLeMeme(etat)).toEqual({ paires: 1, auDessusDuSeuil: 1 })
+  })
+  it('la phrase de la ligne dit la somme réunie et le seuil ; la phrase commune dit la limite des homonymes', () => {
+    expect(phraseDuMemeBeneficiaire(ligneDe('martin'))).toBe(
+      'Peut-être le même bénéficiaire que « Dr Claire Martin » (mot commun : claire, martin) — réunies : 3\u202f000,00\u00a0€, au-dessus du seuil.',
+    )
+    expect(phraseDuMemeBeneficiaire(ligneDe('dupuis'))).toBeNull()
+    expect(PHRASE_DU_MEME_BENEFICIAIRE).toMatch(/homonymes/)
+    expect(PHRASE_DU_MEME_BENEFICIAIRE).toMatch(/Rien n’est réuni/)
+  })
+  it('le CSV porte la même attention dans sa colonne', () => {
+    const lignes = etatDas2EnCsv(etat).trimEnd().split('\r\n')
+    expect(lignes.find((l) => l.includes(';martin;'))).toBe(
+      'Pour mémoire;martin;MARTIN Claire;1500,00;0,00;1500,00;;profession, adresse, SIRET;'
+      + 'peut-être le même bénéficiaire que « Dr Claire Martin » (mot commun : claire, martin) — réunies : 3000,00 €, au-dessus du seuil',
+    )
+    expect(lignes.find((l) => l.includes(';dupuis;'))!.endsWith('SIRET;')).toBe(true)
+  })
+  it('réunies sous le seuil, elles le disent ; exactement le seuil reste dessous', () => {
+    const x = piece({ tiers: 'MARTIN Claire', montant_ttc: 1200 })
+    const y = piece({ tiers: 'Dr Claire Martin', montant_ttc: 1200 })
+    const e = calcule(calculerEtatDas2(entrees([x, y], [paye(x, '2025-03-01'), paye(y, '2025-04-01')])))
+    expect(e.pourMemoire.map((l) => l.peutEtreLeMeme.map((m) => [m.reunisCentimes, m.auDessusDuSeuil]))).toEqual([[[240_000, false]], [[240_000, false]]])
+    expect(pairesPeutEtreLeMeme(e)).toEqual({ paires: 1, auDessusDuSeuil: 0 })
+  })
+  it('un titre seul ne rapproche pas ; deux homonymes, si', () => {
+    // Le titre en tête, « Docteur Paul Lenoir » se range sous « docteur » (la clé de toute l'application, inchangée) ; « Paul
+    // Lenoir » (clé « paul ») partage avec lui « lenoir » et « paul », jamais « docteur ». « Blanc Hugo, docteur » et « Roux Anne,
+    // docteur » ne partagent que leur titre : rien ne se signale. Deux homonymes, « Lenoir Marc » et « Lenoir Sophie », si.
+    const x = piece({ tiers: 'Docteur Paul Lenoir', montant_ttc: 1000 })
+    const y = piece({ tiers: 'Paul Lenoir', montant_ttc: 1000 })
+    const z = piece({ tiers: 'Blanc Hugo, docteur', montant_ttc: 1000 })
+    const w = piece({ tiers: 'Roux Anne, docteur', montant_ttc: 1000 })
+    const e = calcule(calculerEtatDas2(entrees([x, y, z, w], [x, y, z, w].map((p) => paye(p, '2025-03-01')))))
+    const parCle = new Map(e.pourMemoire.map((l) => [l.cle, l]))
+    expect(parCle.get('paul')!.peutEtreLeMeme.map((m) => [m.cle, m.motsCommuns])).toEqual([['docteur', ['lenoir', 'paul']]])
+    expect(parCle.get('blanc')!.peutEtreLeMeme).toEqual([])
+    expect(parCle.get('roux')!.peutEtreLeMeme).toEqual([])
+    const h1 = piece({ tiers: 'Lenoir Marc', montant_ttc: 1000 })
+    const h2 = piece({ tiers: 'Lenoir Sophie', montant_ttc: 1000 })
+    const h3 = piece({ tiers: 'Sophie Lenoir', montant_ttc: 1000 })
+    const homonymes = calcule(calculerEtatDas2(entrees([h1, h2, h3], [h1, h2, h3].map((p) => paye(p, '2025-03-01')))))
+    // « Lenoir Marc » et « Lenoir Sophie » ont la même clé (« lenoir ») : une ligne, qui le dit ; « Sophie Lenoir » s'y signale.
+    expect(homonymes.pourMemoire.map((l) => [l.cle, l.plusieursNoms, l.peutEtreLeMeme.map((m) => m.cle)]))
+      .toEqual([['lenoir', true, ['sophie']], ['sophie', false, ['lenoir']]])
   })
 })
 

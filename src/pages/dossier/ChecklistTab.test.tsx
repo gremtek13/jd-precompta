@@ -3601,3 +3601,27 @@ describe('ChecklistTab — le bouton d’un point règle l’exercice de l’en-
     expect(exerciceAffiche()).toBe('2026')
   })
 })
+
+// LA DAS2 DE L'AN DERNIER (lib/etatDas2.ts) : par la vraie lecture de la Vue d'ensemble, le point dit le bénéficiaire au-delà du
+// seuil quand tout est lu ; les CATÉGORIES tronquées (le poste qui fait une pièce d'honoraires), il se tait — jamais un compte
+// plus court affirmé sur une lecture partielle.
+describe('ChecklistTab — la DAS2 de l’an dernier se tait sur des catégories lues en partie', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-02-10T12:00:00Z')) })
+  afterEach(() => { vi.useRealTimers() })
+  const RETRO = { id: 'c-retro', dossier_id: null, code: 'retro', libelle: 'Rétrocessions', ordre: 3, compte_comptable: '622600', poste_2035: 'Honoraires rétrocédés' }
+  const retrocession = piece({ id: 'r1', statut: 'validee', date_piece: '2025-03-01', tiers: 'Remplaçante fictive', montant_ht: 3000, montant_tva: 0, montant_ttc: 3000, categorie_id: 'c-retro' })
+  const paiement = ligne({ id: 'm-r1', date: '2025-03-10', montant: -3000, statut: 'rapprochee', piece_id: 'r1' })
+  const POINT = /bénéficiaire d’honoraires ou de rétrocessions versés l’an dernier/
+
+  it('lu en entier, le point nomme le bénéficiaire', async () => {
+    poser({ validees: [retrocession], categories: [RETRO], lignes: [paiement] })
+    monter()
+    expect(await screen.findByText(POINT)).toBeTruthy()
+  })
+  it('les catégories tronquées, le point se tait', async () => {
+    poser({ validees: [retrocession], categories: [RETRO], lignes: [paiement], tronquees: ['categories'] })
+    monter()
+    expect(await screen.findByText(/n'ont pas pu être lues en entier/)).toBeTruthy()
+    expect(screen.queryByText(POINT)).toBeNull()
+  })
+})

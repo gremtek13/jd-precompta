@@ -28,6 +28,11 @@
 //     additionnée — là où la 2035 la date à sa facture par supposition ;
 //   - le bénéficiaire est la clé d'identité du fournisseur (`cleFournisseur`, mot à mot) ; une clé qui réunit plusieurs noms lus
 //     se DIT, le cabinet tranche ; une pièce sans bénéficiaire lu ne s'additionne à personne ;
+//   - deux clés DISTINCTES qui partagent un mot du nom (hors civilités, titres et formes juridiques : la liste de `cleFournisseur`
+//     par `motsDIdentite`, plus les titres d'un praticien qu'elle ne connaît pas) se signalent « peut-être le même bénéficiaire »,
+//     avec leur somme réunie et ce qu'elle serait au seuil — « MARTIN Claire » (clé « martin ») et « Dr Claire Martin » (clé
+//     « claire ») : deux lignes sous le seuil peuvent cacher un bénéficiaire à déclarer. Rien ne se réunit seul : deux homonymes,
+//     ou deux personnes d'un même prénom, se signalent aussi, et le cabinet tranche sur les pièces ;
 //   - les postes : les honoraires rétrocédés (case AC) et les honoraires ne constituant pas des rétrocessions (ligne 21, sous BH).
 //     Aucune catégorie de l'application ne distingue les commissions ni les courtages : ils ne sont pas cherchés, et l'écran le
 //     dit. Les redevances de collaboration (BW) restent dehors : le référentiel les range dans les sommes à déclarer avec un
@@ -38,7 +43,7 @@
 // Rien ici ne lit le réseau ni l'heure : « aujourd'hui » vient de l'appelant (le jour de Paris).
 import { centimesParDateSelon, type PaiementsDesPieces } from './rattachement'
 import { clePoste, caseDuPoste } from './cases2035'
-import { cleFournisseur, formatMoney } from './format'
+import { cleFournisseur, formatMoney, motsDIdentite } from './format'
 import { deuxiemeJourOuvreApresLePremierMai, euros } from './echeancesFiscales'
 import { champCsv } from './pisteAudit'
 import type { Categorie, Piece } from './types'
@@ -106,6 +111,19 @@ export interface PieceDas2 {
   centimes: number
 }
 
+/** Une autre clé dont le nom partage un mot avec celui-ci : peut-être le même bénéficiaire, écrit autrement. */
+export interface PeutEtreLeMemeDas2 {
+  /** La clé de l'autre ligne, et les noms lus sous elle. */
+  cle: string
+  noms: string[]
+  /** Les mots du nom que les deux lignes partagent, triés. */
+  motsCommuns: string[]
+  /** Les deux totaux réunis, en centimes : ce que le bénéficiaire aurait reçu si c'est le même. */
+  reunisCentimes: number
+  /** Réunies, les deux sommes dépasseraient le seuil (seules les sommes SUPÉRIEURES se déclarent [B140]). */
+  auDessusDuSeuil: boolean
+}
+
 export interface BeneficiaireDas2 {
   cle: string
   /** Les noms lus sur les pièces, distincts, triés. */
@@ -120,6 +138,8 @@ export interface BeneficiaireDas2 {
   /** Ce que l'application ne garde pas et que la déclaration demande [B380, DAS2]. */
   aSaisir: string[]
   pieces: PieceDas2[]
+  /** Les autres lignes de l'état dont le nom partage un mot avec le sien : signalées, jamais réunies. Vide le plus souvent. */
+  peutEtreLeMeme: PeutEtreLeMemeDas2[]
 }
 
 export type EtatDas2 =
@@ -155,6 +175,38 @@ export interface EntreesDas2 {
 }
 
 const LES_TROIS_A_SAISIR = ['profession', 'adresse', 'SIRET'] as const
+
+/** Les titres et formes d'exercice d'un bénéficiaire d'honoraires que la liste de `cleFournisseur` ne connaît pas (elle écarte
+ *  déjà « madame », « monsieur », « cabinet », les formes juridiques et tout mot de moins de quatre lettres, dont « dr », « me »,
+ *  « scp ») : sans eux, « Docteur Martin » et « Docteur Dubois » se signaleraient l'un l'autre par leur seul titre. Propre à
+ *  l'état : la clé de toute l'application ne change pas. */
+const TITRES_ET_FORMES_DU_BENEFICIAIRE = new Set([
+  'docteur', 'docteure', 'maitre', 'professeur', 'professeure', 'mademoiselle',
+  'selas', 'selafa', 'selca', 'association', 'centre', 'medical', 'medicale', 'paramedical',
+])
+
+function motsDuBeneficiaire(noms: Iterable<string>): Set<string> {
+  const mots = new Set<string>()
+  for (const nom of noms) for (const m of motsDIdentite(nom)) if (!TITRES_ET_FORMES_DU_BENEFICIAIRE.has(m)) mots.add(m)
+  return mots
+}
+
+/** Pour chaque ligne, les autres lignes dont le nom partage un mot : chaque paire se dit des deux côtés. */
+function signalerLesMemesBeneficiaires(beneficiaires: BeneficiaireDas2[], seuilCentimes: number): void {
+  const mots = beneficiaires.map((b) => motsDuBeneficiaire(b.noms))
+  for (let i = 0; i < beneficiaires.length; i++) {
+    for (let j = i + 1; j < beneficiaires.length; j++) {
+      const communs = [...mots[i]].filter((m) => mots[j].has(m)).sort()
+      if (communs.length === 0) continue
+      const a = beneficiaires[i]
+      const b = beneficiaires[j]
+      const reunisCentimes = a.totalCentimes + b.totalCentimes
+      const auDessusDuSeuil = reunisCentimes > seuilCentimes
+      a.peutEtreLeMeme.push({ cle: b.cle, noms: b.noms, motsCommuns: communs, reunisCentimes, auDessusDuSeuil })
+      b.peutEtreLeMeme.push({ cle: a.cle, noms: a.noms, motsCommuns: communs, reunisCentimes, auDessusDuSeuil })
+    }
+  }
+}
 
 export function calculerEtatDas2(e: EntreesDas2): EtatDas2 {
   if (e.motifDeLecture !== null) return { etat: 'illisible', motif: e.motifDeLecture }
@@ -207,10 +259,11 @@ export function calculerEtatDas2(e: EntreesDas2): EtatDas2 {
     return {
       cle, noms, plusieursNoms: new Set(noms.map((n) => n.toLowerCase())).size > 1,
       retrocessionsCentimes, honorairesCentimes, totalCentimes: retrocessionsCentimes + honorairesCentimes,
-      sirenLu, aSaisir: [...LES_TROIS_A_SAISIR], pieces: g.pieces,
+      sirenLu, aSaisir: [...LES_TROIS_A_SAISIR], pieces: g.pieces, peutEtreLeMeme: [],
     }
   }).sort((a, b) => b.totalCentimes - a.totalCentimes || a.cle.localeCompare(b.cle))
   const seuilCentimes = m.seuil * 100
+  signalerLesMemesBeneficiaires(beneficiaires, seuilCentimes)
   const total = beneficiaires.reduce((s, b) => s + b.totalCentimes, 0) + sansBeneficiaire.reduce((s, x) => s + x.centimes, 0)
   return {
     etat: 'calcule', annee: e.annee, millesime: m,
@@ -250,19 +303,44 @@ export const PHRASE_A_SAISIR =
   'L’application ne garde ni la profession, ni l’adresse, ni le SIRET d’un fournisseur : « à saisir » sur l’état. Un SIREN lu '
   + 'sur une facture reçue par la plateforme est rappelé.'
 
+export const PHRASE_DU_MEME_BENEFICIAIRE =
+  'Le seuil se juge par bénéficiaire : deux lignes dont les noms partagent un mot (hors civilités, titres et formes juridiques) '
+  + 'sont peut-être une même personne écrite deux fois, et deux sommes sous le seuil peuvent, réunies, le dépasser. Rien n’est '
+  + 'réuni par l’application : vérifiez sur les pièces. Deux homonymes, ou deux personnes d’un même prénom, se signalent aussi.'
+
+/** Le nombre de PAIRES signalées (chaque paire est portée par ses deux lignes), et celles qui, réunies, dépasseraient le seuil. */
+export function pairesPeutEtreLeMeme(etat: Extract<EtatDas2, { etat: 'calcule' }>): { paires: number; auDessusDuSeuil: number } {
+  const lignes = [...etat.aDeclarer, ...etat.pourMemoire]
+  const toutes = lignes.flatMap((b) => b.peutEtreLeMeme.map((x) => ({ ...x, de: b.cle })))
+  return { paires: toutes.length / 2, auDessusDuSeuil: toutes.filter((x) => x.auDessusDuSeuil).length / 2 }
+}
+
+function enMotsDuMeme(x: PeutEtreLeMemeDas2, montant: (centimes: number) => string): string {
+  return `peut-être le même bénéficiaire que « ${x.noms.join(' / ') || x.cle} » (mot commun : ${x.motsCommuns.join(', ')}) — `
+    + `réunies : ${montant(x.reunisCentimes)}, ${x.auDessusDuSeuil ? 'au-dessus du seuil' : 'sous le seuil'}`
+}
+
+/** La phrase d'une ligne, à l'écran : chaque autre ligne qui porte peut-être le même bénéficiaire. */
+export function phraseDuMemeBeneficiaire(b: BeneficiaireDas2): string | null {
+  if (b.peutEtreLeMeme.length === 0) return null
+  const phrase = b.peutEtreLeMeme.map((x) => enMotsDuMeme(x, (c) => formatMoney(c / 100))).join(' ; ')
+  return `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)}.`
+}
+
 /** L'export CSV de l'état ENTIER (une recherche ou un tri ne le filtrent jamais) : BOM UTF-8, point-virgule, virgule décimale. */
 export function etatDas2EnCsv(etat: Extract<EtatDas2, { etat: 'calcule' }>): string {
-  const enTete = ['Statut', 'Clé du bénéficiaire', 'Noms lus', 'Rétrocessions TTC', 'Honoraires TTC', 'Total TTC versé', 'SIREN lu', 'À saisir']
+  const enTete = ['Statut', 'Clé du bénéficiaire', 'Noms lus', 'Rétrocessions TTC', 'Honoraires TTC', 'Total TTC versé', 'SIREN lu', 'À saisir',
+    'Peut-être le même bénéficiaire']
   const ligne = (statut: string, b: BeneficiaireDas2) => [
     statut, b.cle, b.noms.join(' / '), enEurosCsv(b.retrocessionsCentimes), enEurosCsv(b.honorairesCentimes), enEurosCsv(b.totalCentimes),
-    b.sirenLu ?? '', b.aSaisir.join(', '),
+    b.sirenLu ?? '', b.aSaisir.join(', '), b.peutEtreLeMeme.map((x) => enMotsDuMeme(x, (c) => `${enEurosCsv(c)} €`)).join(' ; '),
   ]
   const lignes = [
     ...etat.aDeclarer.map((b) => ligne('À déclarer', b)),
     ...etat.pourMemoire.map((b) => ligne('Pour mémoire', b)),
     ...etat.sansBeneficiaire.map((x) => [
       'Sans bénéficiaire lu', '', x.tiers ?? '', x.nature === 'retrocessions' ? enEurosCsv(x.centimes) : enEurosCsv(0),
-      x.nature === 'honoraires' ? enEurosCsv(x.centimes) : enEurosCsv(0), enEurosCsv(x.centimes), '', 'nom, profession, adresse, SIRET',
+      x.nature === 'honoraires' ? enEurosCsv(x.centimes) : enEurosCsv(0), enEurosCsv(x.centimes), '', 'nom, profession, adresse, SIRET', '',
     ]),
   ]
   return '\uFEFF' + [enTete, ...lignes].map((l) => l.map(champCsv).join(';')).join('\r\n') + '\r\n'
