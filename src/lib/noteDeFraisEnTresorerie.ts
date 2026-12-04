@@ -17,6 +17,7 @@
 import { JOURS_TOLERANCE, piecesEnFaceDansLaFenetre } from './appariementBanque'
 import type { FacturesSources } from './facturesSources'
 import { formatDate, formatMoney } from './format'
+import { accorder } from './pluriel'
 import { estParLeReleve, type PaiementsDesPieces } from './rattachement'
 import type { LigneBancaire, ModeComptable, Piece } from './types'
 
@@ -115,7 +116,7 @@ export function notesDeFraisRapprochees(
   })
 }
 
-export const LIBELLE_NOTES_RAPPROCHEES = 'note(s) de frais de l’exploitant rapprochée(s) d’un mouvement du relevé — en trésorerie, '
+export const LIBELLE_NOTES_RAPPROCHEES = 'note[s] de frais de l’exploitant rapprochée[s] d’un mouvement du relevé — en trésorerie, '
   + 'la dépense compte à la date de la note, et son remboursement est un mouvement personnel'
 
 export function detailDesNotesRapprochees(notes: readonly NoteRapprochee[]): string | undefined {
@@ -123,6 +124,6 @@ export function detailDesNotesRapprochees(notes: readonly NoteRapprochee[]): str
   const lignes = notes.slice(0, 5).map((n) =>
     `la note du ${formatDate(n.piece.date_piece)} (${formatMoney(n.piece.montant_ttc)}), payée par le mouvement du `
     + n.datesDesMouvements.map((d) => formatDate(d)).join(' et du '))
-  return `${lignes.join(' ; ')}${notes.length > 5 ? ` ; et ${notes.length - 5} autre(s)` : ''}. À reclasser dans Banque : annuler `
+  return `${lignes.join(' ; ')}${notes.length > 5 ? ` ; et ${accorder(notes.length - 5, 'autre')}` : ''}. À reclasser dans Banque : annuler `
     + 'le rapprochement, puis classer le mouvement en mouvement personnel ; la note s’écrit alors face au compte de l’exploitant, à sa date.'
 }

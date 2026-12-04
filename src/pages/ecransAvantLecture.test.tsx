@@ -1435,7 +1435,7 @@ describe('aucun geste n’écrit avant que ses listes soient lues', () => {
   it('le garde a tenté assez de gestes, et atteint l’import d’un relevé', () => {
     expect(bilan.tentes).toBeGreaterThanOrEqual(PLANCHER_GESTES)
     expect(bilan.ecransTentes).toBeGreaterThanOrEqual(PLANCHER_ECRANS)
-    expect([...bilan.vusDeLaBanque].some((n) => /^button « Importer 2 ligne\(s\)/.test(n))).toBe(true)
+    expect([...bilan.vusDeLaBanque].some((n) => /^button « Importer 2 lignes/.test(n))).toBe(true)
   })
 })
 

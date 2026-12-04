@@ -151,7 +151,7 @@ describe('ce que les écrans disent', () => {
     ]).flat()
     const detail = detailDesDoublonsProbables(doublonsProbables(pieces, false, null).paires) ?? ''
     expect(detail.match(/ et « /g)).toHaveLength(5)
-    expect(detail).toContain('et 2 autre(s)')
+    expect(detail).toContain('et 2 autres')
     expect(detail).toContain('fournisseur non lu sur l’une')
     expect(detailDesDoublonsProbables([])).toBeUndefined()
   })

@@ -1,5 +1,6 @@
 import { paiementNet } from './alignementBanque'
 import { cleFournisseur, formatDate, formatMoney } from './format'
+import { accorder } from './pluriel'
 import { montantRetenu } from './montantRetenu'
 import type { PaiementsDesPieces } from './rattachement'
 import type { Piece } from './types'
@@ -149,6 +150,6 @@ export function detailDesDoublonsProbables(paires: readonly DoublonProbable[]): 
   if (paires.length === 0) return undefined
   const lignes = paires.slice(0, 5).map((p) =>
     `${nommerLaPiece(p.a, p.montant)} et ${nommerLaPiece(p.b, p.montant)}${p.fournisseurLu ? '' : ' — fournisseur non lu sur l’une'}`)
-  return `${lignes.join(' ; ')}${paires.length > 5 ? ` ; et ${paires.length - 5} autre(s)` : ''}. Dans Justificatifs, le filtre `
+  return `${lignes.join(' ; ')}${paires.length > 5 ? ` ; et ${accorder(paires.length - 5, 'autre')}` : ''}. Dans Justificatifs, le filtre `
     + '« Doublons probables » les montre ; si c’est le même achat, supprimer la pièce en trop.'
 }

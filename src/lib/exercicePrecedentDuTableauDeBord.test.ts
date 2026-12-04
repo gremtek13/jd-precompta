@@ -32,6 +32,7 @@ describe('relevesPrecedentsManquants', () => {
   })
 
   it('le badge nomme l’année réclamée, à part de l’année en cours', () => {
-    expect(badgeDesRelevesPrecedents({ annee: 2026, manquants: 1 })).toBe('1 relevé(s) 2026 manquant(s)')
+    expect(badgeDesRelevesPrecedents({ annee: 2026, manquants: 1 })).toBe('1 relevé 2026 manquant')
+    expect(badgeDesRelevesPrecedents({ annee: 2026, manquants: 3 })).toBe('3 relevés 2026 manquants')
   })
 })

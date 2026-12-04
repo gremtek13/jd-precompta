@@ -179,12 +179,12 @@ describe('ventesDeLaChecklist : les encaissements sans mouvement du relevé', ()
     expect(detail).toContain('F2026-0014 (chèque du 05/03/2026, 120,50 €), F2026-0015 (virement du 06/03/2026, 300,00 €).')
     expect(detail).toContain('dans Banque')
     expect(detail).toContain('même quand l’encaissement est daté d’un exercice validé : son écriture n’en change pas.')
-    expect(detail).not.toContain('autre(s)')
+    expect(detail).not.toMatch(/ et \d+ autres?\./)
     const huit = ventesDeLaChecklist(lue([], Array.from({ length: 8 }, (_, i) => encaissement({ id: `e${i}`, facture_id: 'f1', montant: 10 }))), null)
     if (huit.etat !== 'lue') throw new Error('lue')
     const long = detailDesEncaissementsSansMouvement(huit)
     expect(long.match(/F2026-0014/g)).toHaveLength(6)
-    expect(long).toContain(' et 2 autre(s).')
+    expect(long).toContain(' et 2 autres.')
   })
 })
 
@@ -221,12 +221,12 @@ describe('pointsDeLaChecklist : les ventes facturées (VF5f)', () => {
   it('les deux points, en « attention », leurs cibles et leurs mots', () => {
     const d = donnees({ lignes: RELEVE, ventesFacturees: lue(RELEVE, REGISTRE) })
     expect(point(d, 'mouvements-reserves')).toMatchObject({
-      nb: 1, cible: 'banque', severite: 'attention', label: 'mouvement(s) réservé(s) à des encaissements de factures, à classer',
+      nb: 1, cible: 'banque', severite: 'attention', label: 'mouvement réservé à des encaissements de factures, à classer',
     })
     expect(point(d, 'mouvements-reserves')?.detail).toContain('« Réservé à l’encaissement de la facture')
     expect(point(d, 'encaissements-sans-mouvement')).toMatchObject({
       nb: 1, cible: 'factures', severite: 'attention',
-      label: 'encaissement(s) de factures par virement, prélèvement, chèque, carte ou effet sans mouvement du relevé',
+      label: 'encaissement de factures par virement, prélèvement, chèque, carte ou effet sans mouvement du relevé',
     })
     expect(point(d, 'encaissements-sans-mouvement')?.detail).toContain('F2026-0015 (chèque du 10/03/2026')
   })

@@ -54,7 +54,7 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
   refusé (« Ces paiements sont déjà tous importés : rien de neuf. »), et son import, dont les paiements sont associés aux
   crédits, n'offre plus « Retirer » ; un bordereau déjà importé est refusé (« … a déjà été importé le … : un lot ne s'importe
   pas deux fois. »). Le reste ne se rejoue pas non plus : le relevé de décembre réimporté n'ajoute rien (ses 17 lignes « déjà
-  présente(s) ignorée(s) »), les six PDF sont des doublons, le débit de Pharmadémo est déjà associé et son écriture générée.
+  présentes ignorées »), les six PDF sont des doublons, le débit de Pharmadémo est déjà associé et son écriture générée.
   Supprimer : connecté comme **super-administrateur**, « Informations du dossier », carte « Zone dangereuse », « Supprimer ce
   dossier définitivement », taper `Démonstration`. Depuis le 04/12/2026 (291, le départ d'un client), la base refuse au chef du
   cabinet la suppression d'un dossier dont un exercice validé n'a pas son paquet d'archive téléchargé ; celui de 2025 ne se
@@ -82,9 +82,9 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
 4. **Importer le relevé de décembre en direct** : Banque → carte « Importer un relevé bancaire » → `fichiers/releve-2026-12.csv`
    (le CSV, pas l'OFX : un OFX ne porte qu'un solde, celui de la fin, et ne se contrôle donc pas — décembre resterait « non
    couvert » dans « Mon année » du praticien, section 4) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et les deux
-   lignes « Prise(s) pour des soldes, non importée(s) » (01/12/2026, 26 746,37 € ; 31/12/2026, 27 722,27 €) : le contrôle du
-   solde ne dit RIEN quand le relevé boucle et se raccorde à novembre — seul un écart se dirait, avant le clic ; « Importer 17 ligne(s) » : « 17 ligne(s) importée(s),
-   2 ligne(s) de solde écartée(s) ».
+   lignes « Prises pour des soldes, non importées » (01/12/2026, 26 746,37 € ; 31/12/2026, 27 722,27 €) : le contrôle du
+   solde ne dit RIEN quand le relevé boucle et se raccorde à novembre — seul un écart se dirait, avant le clic ; « Importer 17 lignes » : « 17 lignes importées,
+   2 lignes de solde écartées ».
 5. **Justificatifs** → « + Ajouter des documents » → les six PDF `fichiers/facture-*.pdf` : la lecture (OCR) cite le
    fournisseur, la date et les montants ; les pièces arrivent « à valider ». Valider la sélection (la phrase dit ce qui part,
    et nomme une pièce sans catégorie : lui en donner une, sans quoi elle ne s'écrit pas). Revenir à Banque : les six débits de

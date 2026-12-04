@@ -208,7 +208,7 @@ describe('le rappel', () => {
     expect(rappelDeLaCopie({ lue: true, derniere: complete, derniereComplete: complete }, '2026-11-13', 'au_moins_un').genre).toBe('rappel')
     const ratee = copie('2026-11-01T10:00:00Z', true, 2, 1)
     expect(rappelDeLaCopie({ lue: true, derniere: ratee, derniereComplete: complete }, '2026-11-12', 'au_moins_un'))
-      .toMatchObject({ genre: 'a_jour', phrase: expect.stringContaining('La dernière copie, le 01/11/2026, avait 2 écart(s) et 1 fichier(s) manquant(s).') })
+      .toMatchObject({ genre: 'a_jour', phrase: expect.stringContaining('La dernière copie, le 01/11/2026, avait 2 écarts et 1 fichier manquant.') })
   })
 
   it('une copie qui attend son manifeste ne compte pas, et le rappel le dit', () => {

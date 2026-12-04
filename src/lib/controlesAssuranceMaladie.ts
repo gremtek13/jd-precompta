@@ -37,6 +37,7 @@ import { retenusParLesVentes } from './associationsAssuranceMaladieVue'
 import { ACCES_SANS_OBJET } from './auteursVentes'
 import { nomDuFiltreDesStatuts } from './filtreDeBanqueDemande'
 import { ajouterJours, formatDate } from './format'
+import { accorder } from './pluriel'
 import type { LectureComplete } from './lectureComplete'
 import { ventesDuReleve, type LectureDesVentesDuReleve } from './mouvementsDesVentes'
 import { PAIEMENTS_ASSURANCE_MALADIE_PREVUS } from './paiementsAssuranceMaladie'
@@ -306,13 +307,11 @@ export function controlesDeLAssuranceMaladie(e: EntreeDesControles): ControlesDe
 
 // ── Les mots des points : des dates et des montants, jamais un libellé, jamais un nom ────────────────────────────────────
 
-const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
-
 /** Une liste nommée, au plus `AU_PLUS` éléments, le reste compté. */
 function enumeres(elements: readonly string[]): string {
   const cites = elements.slice(0, AU_PLUS).join(', ')
   const reste = elements.length - AU_PLUS
-  return reste > 0 ? `${cites} et ${pluriel(reste, 'autre')}` : cites
+  return reste > 0 ? `${cites} et ${accorder(reste, 'autre')}` : cites
 }
 
 /** « Le crédit du » d'un seul, « Les crédits du » de plusieurs (relecture du 24/11/2026 : « Les crédits du 22/09/2026 » d'un seul). */
@@ -329,14 +328,14 @@ const filtreDesCredits = (c: ControlesCalcules, ids: readonly string[]) =>
   ` Dans Banque, filtre « ${nomDuFiltreDesStatuts(ids.map((id) => c.statutsDuReleve.get(id)))} ».`
 
 export const LIBELLE_CREDITS_SANS_PAIEMENT =
-  'crédit(s) de l’assurance maladie, dans la période d’un import, qu’aucun paiement importé ne justifie'
+  'crédit[s] de l’assurance maladie, dans la période d’un import, qu’aucun paiement importé ne justifie'
 export const LIBELLE_CREDITS_HORS_DES_IMPORTS =
-  'crédit(s) de l’assurance maladie hors des périodes importées — leurs paiements ne sont pas importés'
+  'crédit[s] de l’assurance maladie hors des périodes importées — [ses|leurs] paiements ne sont pas importés'
 export const LIBELLE_PAIEMENTS_SANS_CREDIT =
-  'paiement(s) de l’assurance maladie importé(s) qu’aucun crédit du relevé ne verse — un virement manquant, ou un relevé incomplet'
-export const LIBELLE_ASSOCIATIONS_A_REVOIR = 'association(s) d’un crédit à des paiements de l’assurance maladie qui ne se tiennent plus'
+  'paiement[s] de l’assurance maladie importé[s] qu’aucun crédit du relevé ne verse — un virement manquant, ou un relevé incomplet'
+export const LIBELLE_ASSOCIATIONS_A_REVOIR = 'association[s] d’un crédit à des paiements de l’assurance maladie qui ne se [tient|tiennent] plus'
 export const LIBELLE_EXERCICES_EN_ECART =
-  'exercice(s) où les paiements de l’assurance maladie associés ne font pas les crédits de l’assurance maladie classés en recette'
+  'exercice[s] où les paiements de l’assurance maladie associés ne font pas les crédits de l’assurance maladie classés en recette'
 
 export function detailDesCreditsSansPaiement(c: ControlesCalcules): string | undefined {
   if (c.creditsSansPaiement.length === 0) return undefined
@@ -355,7 +354,7 @@ export function detailDesCreditsHorsDesImports(c: ControlesCalcules): string | u
 export function detailDesPaiementsSansCredit(c: ControlesCalcules): string | undefined {
   if (c.paiementsSansCredit.length === 0) return undefined
   const dits = [...c.paiementsSansCredit].sort((a, b) => b.ancienneteJours - a.ancienneteJours)
-    .map((p) => `${formatDate(p.journee)} (${montantDit(p.montantCentimes)}, il y a ${pluriel(p.ancienneteJours, 'jour')})`)
+    .map((p) => `${formatDate(p.journee)} (${montantDit(p.montantCentimes)}, il y a ${accorder(p.ancienneteJours, 'jour')})`)
   return `${lesDu(dits.length, 'journée comptable', 'journées comptables', 'f')} ${enumeres(dits)}${dits.length > 1 ? ', les plus anciennes d’abord' : ''}. Un mois du relevé manque peut-être ; `
     + 'sinon, le virement n’est pas arrivé.'
 }
@@ -422,9 +421,9 @@ export function citationDesPaiements(paiements: readonly Pick<PaiementDuRapproch
     const parts = [...parJournee.get(j)!].sort((a, b) => a.part.localeCompare(b.part))
     if (parts.length === 1) {
       const n = parts[0].nombre_de_factures
-      return `du ${formatDate(j)}${n > 0 ? `, ${pluriel(n, 'facture')}` : ''}`
+      return `du ${formatDate(j)}${n > 0 ? `, ${accorder(n, 'facture')}` : ''}`
     }
-    return `du ${formatDate(j)}, ${parts.map((p) => `${LIBELLES_DES_PARTS[p.part].toLowerCase()}${p.nombre_de_factures > 0 ? ` (${pluriel(p.nombre_de_factures, 'facture')})` : ''}`).join(' et ')}`
+    return `du ${formatDate(j)}, ${parts.map((p) => `${LIBELLES_DES_PARTS[p.part].toLowerCase()}${p.nombre_de_factures > 0 ? ` (${accorder(p.nombre_de_factures, 'facture')})` : ''}`).join(' et ')}`
   })
   return `${paiements.length > 1 ? 'Paiements' : 'Paiement'} de l’assurance maladie ${dits.join(' ; ')}`
 }

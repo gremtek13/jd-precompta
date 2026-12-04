@@ -92,10 +92,13 @@ const ATTENDUES = {
   // Et le 04/12/2026 (relecture d'usage de la démonstration) : l'espace insécable avant le « ? » du libellé de
   // `doublons-probables`, que le point d'interrogation ne quitte plus seul à la ligne. L'espace ordinaire remise, l'empreinte
   // d'avant revient à l'octet (7d2b38cb…).
-  checklist: '2b3d029fcc38d81120239dc1bf896dc1ea73b346462438e41c20dbd632fdeefd',
+  // Et le 04/12/2026 (les pluriels accordés, lib/pluriel.ts) : chaque libellé s'accorde avec son nombre, plus de « (s) ».
+  // Seuls les libellés ont changé ; l'empreinte d'avant : 7dbc5fb4….
+  checklist: 'f24d447a1c0345fe099ecfa12143cad0578aaf15be9626ba9afffbd8d3b5708e',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
-  prealables: 'b2c955c4903c846d2781f3f3423b2952bd0a1124ad6e536d76db3674905825ae',
+  // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
+  prealables: '62cba188d712c1d1308790aac281f4ed178dbb1334bfe0428f153c115ef54d9e',
   candidatsPieces: 'd17f190725fcb77be61dafac808fca9fc272f2b5194e1b20c1a401603b3de081',
   planAutomatique: '7848021bda2a831f466150029dd79a722cf5a34507448199ffbdf3de56bd0227',
   // Relevée de nouveau le 02/12/2026 : le centime d'écart se compte en centimes entiers (`aUnCentimePres`), et non plus en

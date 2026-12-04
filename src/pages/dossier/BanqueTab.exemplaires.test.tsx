@@ -244,7 +244,7 @@ describe('dans un dossier basculé, aucun lot ne prend l’exemplaire d’une fa
     expect(resumes('Rapprochement automatique — ')).toEqual([])
     // L'exemplaire n'attend aucun mouvement : il ne se compte pas parmi les pièces validées sans mouvement.
     const ecarts = screen.getByRole('heading', { name: 'Écarts à vérifier' }).closest('.card') as HTMLElement
-    expect(texteDe(ecarts.querySelector('p'))).toContain(' · 1 pièce(s) validée(s) sans mouvement bancaire correspondant')
+    expect(texteDe(ecarts.querySelector('p'))).toContain(' · 1 pièce validée sans mouvement bancaire correspondant')
     await cliquer(bouton, 2)
     await waitFor(() => expect(mouvementsEcrits()).toEqual(['m-libre-auto']))
   })

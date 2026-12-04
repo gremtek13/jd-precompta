@@ -1,6 +1,7 @@
 import { amortissementCumuleCentimes, compteAmortissement, rang360 } from './amortissements'
 import { compteQueLApplicationEcrit } from './aNouveaux'
 import { anneeDe, formatDate, formatMoney } from './format'
+import { accorderLeGroupe } from './pluriel'
 import type { PlanComptable } from './planComptable'
 import type { ANouveau, Immobilisation, NatureImmobilisation } from './types'
 
@@ -141,7 +142,7 @@ export function detailDesEcartsDeLaReprise(c: ConfrontationDesAmortissementsRepr
     `${e.compte} : registre ${euros(e.registreCentimes)}, balance reprise ${euros(e.repriseCentimes)}, écart ${euros(Math.abs(e.ecartCentimes))}`
     + ` (le registre ${e.ecartCentimes > 0 ? 'au-dessus' : 'en dessous'})`).join(' ; ')
   const sansCompte = c.biensSansCompte.length === 0 ? ''
-    : ` ${c.biensSansCompte.length} bien(s) du registre sans nature : leur cumul n’est rangé sous aucun compte.`
+    : ` ${accorderLeGroupe(c.biensSansCompte.length, 'bien[s] du registre sans nature : [son|leur] cumul n’est rangé sous aucun compte.')}`
   if (cumulReprisOffert) {
     return `Cumuls au ${formatDate(c.date)} — ${comptes}.${sansCompte} Le registre recalcule en 30/360 depuis la mise en service le `
       + `cumul d’un bien qui n’a pas de cumul repris : saisir dans sa fiche celui de l’ancien tableau au ${formatDate(c.date)}, et `

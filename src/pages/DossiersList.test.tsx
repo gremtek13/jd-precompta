@@ -150,7 +150,7 @@ describe('DossiersList — la recherche filtre la liste, jamais le tableau de bo
     expect(valeurTuile('Dossiers suivis')).toBe('3')
     expect(valeurTuile('À examiner')).toBe('1')
     expect(valeurTuile('À jour')).toBe('2')
-    expect(screen.getByText(/1 dossier\(s\) avec un point ouvert/)).toBeTruthy()
+    expect(screen.getByText(/1 dossier avec un point ouvert/)).toBeTruthy()
 
     await act(async () => {
       fireEvent.change(screen.getByPlaceholderText(/Rechercher un dossier/), { target: { value: 'Bravo' } })
@@ -165,7 +165,7 @@ describe('DossiersList — la recherche filtre la liste, jamais le tableau de bo
     expect(valeurTuile('Dossiers suivis')).toBe('3')
     expect(valeurTuile('À examiner')).toBe('1')
     expect(valeurTuile('À jour')).toBe('2')
-    expect(screen.getByText(/1 dossier\(s\) avec un point ouvert/)).toBeTruthy()
+    expect(screen.getByText(/1 dossier avec un point ouvert/)).toBeTruthy()
   })
 
   it('et une recherche sans résultat ne déclare pas le cabinet à jour', async () => {
@@ -426,7 +426,7 @@ describe('DossiersList — l’exercice précédent encore réclamé', () => {
     // Alpha (sa pièce) et Bravo (onze mois de l'an dernier) : Charlie, validé sans marque, est à jour.
     expect(valeurTuile('À examiner')).toBe('2')
     expect(valeurTuile('À jour')).toBe('1')
-    expect(screen.getAllByText(`11 relevé(s) ${ANNEE - 1} manquant(s)`).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(`11 relevés ${ANNEE - 1} manquants`).length).toBeGreaterThan(0)
   })
 })
 
@@ -451,7 +451,7 @@ describe('DossiersList — la première année tenue : l’exercice d’avant ne
     ]
     await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
   }
-  const badgeDeBravo = () => screen.queryAllByText(`11 relevé(s) ${ANNEE - 1} manquant(s)`).length
+  const badgeDeBravo = () => screen.queryAllByText(`11 relevés ${ANNEE - 1} manquants`).length
 
   it('levé, tenu depuis l’année en cours : Bravo n’a plus de relevé de l’an dernier à fournir — seule Alpha reste « À examiner »', async () => {
     faux.premiereAnneeTenuePrevue = true

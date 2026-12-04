@@ -109,7 +109,7 @@ describe('comptesSurPlusieursPostes (conception 58, § 1.3)', () => {
 
   it('le détail s’arrête à cinq comptes et compte le reste', () => {
     const comptes = Array.from({ length: 7 }, (_, i) => ({ annee: 2025, compte: `60${i}000`, lignesDuFormulaire: ['A', 'B'] }))
-    expect(detailDesComptesSurPlusieursPostes(comptes)).toContain('et 2 autre(s)')
+    expect(detailDesComptesSurPlusieursPostes(comptes)).toContain('et 2 autres')
     expect(detailDesComptesSurPlusieursPostes([])).toBeUndefined()
   })
 })

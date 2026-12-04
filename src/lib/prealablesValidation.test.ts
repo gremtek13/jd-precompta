@@ -49,6 +49,7 @@ import { banquesDuDossier } from './banqueDuMouvement'
 import { INVENTAIRE_SANS_OBJET } from './inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from './departDuClient'
 import { detailDeLaBanquePartagee, detailDeLOuvertureSuivante } from './ouvertureEclatee'
+import { formeDuGroupe } from './pluriel'
 
 // Un petit dossier fictif tenu en trésorerie, exercice 2025 : une facture d'achat payée et écrite comme la
 // génération l'écrit. La 2035 et sa concordance avec les écritures sont calculées par les vrais moteurs —
@@ -1161,7 +1162,7 @@ describe('prealablesDeValidation — l’exemplaire d’une facture source (VF6a
 // une catégorie au poste « Cotisations sociales personnelles » garde sa CSG-CRDS entière en BK, et la part non déductible
 // serait déduite sur la 2035 validée. La validation le refuse, et nomme chaque mouvement.
 describe('prealablesDeValidation — un prélèvement de cotisations classé par une catégorie', () => {
-  const MESSAGE = "mouvement(s) de cotisations classé(s) par une catégorie au poste « Cotisations sociales personnelles » — la 2035 les "
+  const MESSAGE = "mouvements de cotisations classés par une catégorie au poste « Cotisations sociales personnelles » — la 2035 les "
     + "compte en BK CSG-CRDS comprise, sa part non déductible déduite : annuler ce classement dans Banque, puis les rapprocher "
     + "d'une échéance de l'onglet Cotisations, où leur CSG-CRDS se saisit."
   const prelevement = (id: string, o: Partial<LigneBancaire> = {}) =>
@@ -1293,7 +1294,7 @@ describe('prealablesDeValidation — la 2035 que la validation figerait', () => 
   describe('une case « dont » plus forte que sa porteuse', () => {
     const MADELIN: Categorie = { ...ACHATS, id: 'c-madelin', code: 'madelin', libelle: 'Contrat Madelin', poste_2035: 'Cotisations facultatives Madelin' }
     const CHARGES: Categorie = { ...ACHATS, id: 'c-csp', code: 'csp', libelle: 'Charges sociales', poste_2035: 'Charges sociales personnelles' }
-    const MESSAGE = "case(s) « dont » supérieure(s) à leur case porteuse — le plus souvent un remboursement de cotisations classé en charge : "
+    const MESSAGE = "case « dont » supérieure à sa case porteuse — le plus souvent un remboursement de cotisations classé en charge : "
       + "le saisir en échéance négative dans l'onglet Cotisations avant la validation (carte « Cases « dont » incohérentes » ci-dessus)."
 
     // La 2035 recalculée AVEC les échéances, comme Clôture la calcule : une échéance obligatoire de 600 € (BT), un contrat Madelin
@@ -1477,8 +1478,8 @@ describe('prealablesDeValidation — la couverture des cartes de Clôture', () =
     const source = `<h3 style={{ marginTop: 0, display: 'flex' }}>
       Pièces en défaut <span className="badge">à traiter</span>
     </h3>
-    <h3 style={{ marginTop: 0 }}>Amortissement(s) sans justificatif ({liste.length})</h3>`
-    expect(titres(source)).toEqual(['Pièces en défaut', 'Amortissement(s) sans justificatif'])
+    <h3 style={{ marginTop: 0 }}>Amortissements sans justificatif ({liste.length})</h3>`
+    expect(titres(source)).toEqual(['Pièces en défaut', 'Amortissements sans justificatif'])
   })
 })
 
@@ -2152,7 +2153,7 @@ describe('prealablesDeValidation — la caisse (étape C3b)', () => {
   it('exclusions-2035 : la phrase d’hier sans recette de caisse exclue ; nommée, et comptée, avec', () => {
     const base = donnees()
     const sans = prealable({ ...base, declaration: { ...base.declaration!, exclusions: { ...base.declaration!.exclusions, sansMontant: [P1] } } }, 'exclusions-2035')!
-    expect(sans.message).toBe("pièce(s) ou mouvement(s) que la 2035 ne compte pas (sans poste, sans montant, un compte sorti des comptes de résultat, ou les frais d'un mouvement d'encaissements sans poste) : les compléter avant la validation.")
+    expect(sans.message).toBe("pièce ou mouvement que la 2035 ne compte pas (sans poste, sans montant, un compte sorti des comptes de résultat, ou les frais d'un mouvement d'encaissements sans poste) : les compléter avant la validation.")
     expect('detail' in sans).toBe(false)
     const recette = recetteDeCaisse({ id: 'r1', date: '2025-03-12', montant: 120, categorie_id: 'k-inconnue', taux_tva: null }, [], false)
     const avec = prealable({
@@ -2251,7 +2252,7 @@ describe('prealablesDeValidation — les paiements par la caisse (étape C9a)', 
     drapeauDuPaiement.leve = true
     const p = prealable(d, 'pieces-a-valider')!
     expect([p.nb, p.bloquant, p.cible]).toEqual([1, true, 'pieces'])
-    expect(p.message).toMatch(/ou payée\(s\) par la caisse dans cet exercice/)
+    expect(p.message).toMatch(/ou payée par la caisse dans cet exercice/)
     expect(p.detail).toMatch(/^Payée par la caisse : une pièce du 20\/12\/2024, payée en espèces le 05\/01\/2025/)
     // Payée dans l'exercice suivant : la validation de 2025 ne l'attend pas.
     expect(ids(donnees({ ...d, operationsDeCaisse: caisseLue([APPORT_2025, { ...ESPECES, date: '2026-01-05' }]) }))).toEqual([])
@@ -2548,7 +2549,7 @@ describe('prealablesDeValidation — le doublon probable (D1, PIECES-Q2)', () =>
     const etat = prealablesDeValidation(donnees({ piecesValidees: [P1, photo] }))
     const d = etat.prealables.find((p) => p.id === 'doublons-probables')
     expect(d).toMatchObject({ nb: 1, bloquant: false, cible: 'pieces' })
-    expect(d?.message).toMatch(/^paire\(s\) de pièces de dépense au même montant, du même fournisseur, à sept jours au plus/)
+    expect(d?.message).toMatch(/^paire de pièces de dépense au même montant, du même fournisseur, à sept jours au plus/)
     expect(d?.detail).toContain('« p1.pdf »')
     expect(d?.detail).toContain('« IMG_3001.jpg »')
     expect(etat.prealables.filter((p) => p.bloquant).map((p) => p.id)).not.toContain('doublons-probables')
@@ -2573,7 +2574,7 @@ describe('prealablesDeValidation — la pièce sans empreinte de fichier (INAL12
       const etat = prealablesDeValidation(donnees({ piecesValidees: [{ ...P1, storage_hash }] }))
       const p = etat.prealables.find((x) => x.id === 'pieces-sans-empreinte')
       expect(p).toMatchObject({ nb: 1, bloquant: false, cible: 'pieces' })
-      expect(p?.message).toMatch(/^pièce\(s\) validée\(s\) sans empreinte de fichier .*le paquet d’archive les marquera « non vérifiée »\. Rien ne bloque la validation\.$/)
+      expect(p?.message).toMatch(/^pièce validée sans empreinte de fichier .*le paquet d’archive la marquera « non vérifiée »\. Rien ne bloque la validation\.$/)
       // Rien d'autre ne change : les mêmes refus, l'exercice aussi validable (sa PieceRef, elle, prend le début de
       // l'identifiant à la place de l'empreinte : `referenceDUnePiece`).
       expect(etat.prealables.filter((x) => x.bloquant)).toEqual(avant.prealables.filter((x) => x.bloquant))
@@ -2919,7 +2920,7 @@ describe('prealablesDeValidation — un compte sur plusieurs lignes de la 2035 (
     const etat = prealablesDeValidation(deuxPostes())
     const p = etat.prealables.find((x) => x.id === 'comptes-sur-plusieurs-postes')
     expect(p).toMatchObject({ nb: 1, bloquant: false, cible: 'cloture' })
-    expect(p?.message).toMatch(/^compte\(s\) de charge ou de produit qui alimente\(nt\) plusieurs lignes de la 2035/)
+    expect(p?.message).toMatch(/^compte de charge ou de produit qui alimente plusieurs lignes de la 2035/)
     expect(p?.detail).toContain(`${E1.compte} (2025) :`)
     expect(etat.prealables.filter((x) => x.bloquant).map((x) => x.id)).not.toContain('comptes-sur-plusieurs-postes')
   })
@@ -2953,7 +2954,7 @@ describe('les écritures libres hors de la 2035 (EL4)', () => {
     const d = donnees()
     const avec = { ...d, concordance: { ...d.concordance!, ecartsDeclares: [ecartDeclare('a', -30), ecartDeclare('b', -12.5)] } }
     const p = prealable(avec, 'ecritures-libres-hors-2035')
-    expect(p).toMatchObject({ nb: 2, bloquant: false, cible: 'cloture', message: messageDesEcrituresLibresHorsDeLa2035(-42.5) })
+    expect(p).toMatchObject({ nb: 2, bloquant: false, cible: 'cloture', message: formeDuGroupe(2, messageDesEcrituresLibresHorsDeLa2035(-42.5)) })
     expect(p!.message).toContain('42,50')
     expect(p!.message).toContain('par décision de l’expert-comptable')
     // La validation n'en est pas retenue : l'état est celui de la même donnée sans eux.

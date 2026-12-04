@@ -2,6 +2,7 @@ import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMem
 import { supabase } from '../../lib/supabase'
 import { useFocusRenduDansLOnglet } from '../../lib/focusApresGeste'
 import { anneeDe, formatDate, formatMoney } from '../../lib/format'
+import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 import { suggererCategorie } from '../../lib/tiersCategories'
 import { AVERTISSEMENT_PAIEMENT_DEFAIT, LIBELLE_MOTIF_TVA, moisEnDoubleSurAbonnement, piecesADateImpossible, piecesDeviseNonConvertie, piecesTvaImpossible, type MotifTvaImpossible } from '../../lib/controles'
 import { finDePhrase, messageErreur } from '../../lib/messageErreur'
@@ -792,7 +793,7 @@ export default function PiecesTab({
       : r.data ? [] : ['catégorisée depuis la lecture, ou écartée par la base']))
     if (echecs.length > 0) {
       window.alert(
-        `${echecs.length} pièce(s) sur ${resultats.length} n’ont pas reçu leur catégorie : ${[...new Set(echecs)].join(' ; ')}.`,
+        `${accorder(echecs.length, 'pièce')} sur ${resultats.length} ${echecs.length >= 2 ? 'n’ont pas reçu leur' : 'n’a pas reçu sa'} catégorie : ${[...new Set(echecs)].join(' ; ')}.`,
       )
     }
   }
@@ -938,13 +939,13 @@ export default function PiecesTab({
     const aSupprimer = nonFigees.filter((p) => !citees.some((c) => c.piece.id === p.id) && !declarees.some((d) => d.piece.id === p.id)
       && !payeesParLaCaisse.some((c) => c.piece.id === p.id))
     const listeDesPayees = payeesParLaCaisse.slice(0, 5).map((c) => `• ${c.piece.nom_fichier} — ${c.refus}`).join('\n')
-      + (payeesParLaCaisse.length > 5 ? `\n… et ${payeesParLaCaisse.length - 5} autre(s)` : '')
+      + (payeesParLaCaisse.length > 5 ? `\n… et ${accorder(payeesParLaCaisse.length - 5, 'autre')}` : '')
     const avertissementPayees = payeesParLaCaisse.length === 0 ? ''
       : `\n\n${payeesParLaCaisse.length === 1 ? 'Une pièce de la sélection reste' : `${payeesParLaCaisse.length} pièces de la sélection restent`}, `
         + `citée${payeesParLaCaisse.length > 1 ? 's' : ''} par un paiement de la caisse :\n${listeDesPayees}`
     const declarationsInconnues = aSupprimer.length > 0 && pieceDeclaree(aSupprimer[0].id, fichesHorsDeFrance, declarationsEreporting)?.sait === false
     const listeDesDeclarees = declarees.slice(0, 5).map((d) => `• ${d.piece.nom_fichier} — ${d.refus}`).join('\n')
-      + (declarees.length > 5 ? `\n… et ${declarees.length - 5} autre(s)` : '')
+      + (declarees.length > 5 ? `\n… et ${accorder(declarees.length - 5, 'autre')}` : '')
     const avertissementDeclarees = declarees.length === 0 ? ''
       : `\n\n${declarees.length === 1 ? 'Une pièce de la sélection reste' : `${declarees.length} pièces de la sélection restent`}, `
         + `déclarée${declarees.length > 1 ? 's' : ''} à l’e-reporting :\n${listeDesDeclarees}`
@@ -952,7 +953,7 @@ export default function PiecesTab({
       : nbFigees === 1 ? '\n\nUne pièce de la sélection justifie une écriture validée : elle ne se supprime plus, et reste.'
         : `\n\n${nbFigees} pièces de la sélection justifient une écriture validée : elles ne se suppriment plus, et restent.`
     const listeDesCitees = citees.slice(0, 5).map((c) => `• ${c.piece.nom_fichier} — ${c.refus}`).join('\n')
-      + (citees.length > 5 ? `\n… et ${citees.length - 5} autre(s)` : '')
+      + (citees.length > 5 ? `\n… et ${accorder(citees.length - 5, 'autre')}` : '')
     // Citée par la révision des soldes, comme hier ; par le dossier permanent, par une écriture libre, ou par plusieurs — une
     // pièce citée plusieurs fois les nomme toutes, et sa ligne dit chacune de ses citations (ELQ8Q1-Q2 (A)).
     const citant = citantDe(citees.flatMap((c) => quiCitentLaPiece(c.piece.id, citations, citationsLibres)))
@@ -978,7 +979,7 @@ export default function PiecesTab({
     // Les fiches « hors de France » partent avec leurs pièces (clé en cascade) : la confirmation les nomme.
     const fichesEmportees = fichesEmporteesParLaSuppression(aSupprimer.map((p) => p.id), fichesHorsDeFrance)
     if (!window.confirm(
-      `Supprimer définitivement ${aSupprimer.length} pièce(s) ? Cette action est irréversible.\n\n${AVERTISSEMENT_PAIEMENT_DEFAIT}${avertissementFigees}${avertissementCitees}${avertissementDeclarees}${avertissementPayees}`
+      `Supprimer définitivement ${accorder(aSupprimer.length, 'pièce')} ? Cette action est irréversible.\n\n${AVERTISSEMENT_PAIEMENT_DEFAIT}${avertissementFigees}${avertissementCitees}${avertissementDeclarees}${avertissementPayees}`
       + (fichesEmportees ? `\n\n${fichesEmportees}` : '')
       + (declarationsInconnues ? `\n\n${pieceDeclaree(aSupprimer[0].id, fichesHorsDeFrance, declarationsEreporting)?.message ?? ''}` : ''),
     )) return
@@ -1014,7 +1015,7 @@ export default function PiecesTab({
   async function relirePiecesIncompletes() {
     if (piecesIncompletes.length === 0 || relectureEnCours.current || presenceTexteIncertaine) return
     if (!window.confirm(
-      `Relancer la lecture automatique sur ${piecesIncompletes.length} pièce(s) ?\n\n` +
+      `Relancer la lecture automatique sur ${accorder(piecesIncompletes.length, 'pièce')} ?\n\n` +
       `Cela renseigne la date quand elle manque, et archive le texte lu sur le document pour l'afficher ici.\n` +
       `Une pièce à valider dont aucun montant n'a été lu ni saisi reçoit aussi les montants lus, et son fournisseur s'il manque.\n` +
       `Sur toute autre pièce, le fournisseur, les montants et le statut ne sont jamais modifiés, et une date déjà saisie n'est jamais remplacée.\n` +
@@ -1037,21 +1038,21 @@ export default function PiecesTab({
 
     const deduites = resultat.datees.filter((d) => d.deduite)
     const lignes = [
-      `${resultat.datees.length} pièce(s) datée(s).`,
-      `${resultat.textesArchives.length} texte(s) lu(s) archivé(s) — visibles sous « texte lu » sur chaque ligne.`,
+      `${accorderLeGroupe(resultat.datees.length, 'pièce[s] datée[s]')}.`,
+      `${accorderLeGroupe(resultat.textesArchives.length, 'texte[s] lu[s] archivé[s] — visible[s] sous')} « texte lu » sur chaque ligne.`,
     ]
     // Les pièces que rien n'avait lues (PIECES-Q5) : ce qui a été écrit, et ce que la base a refusé d'écrire.
     if (resultat.montantsEcrits.length > 0) {
       lignes.push(
-        `${resultat.montantsEcrits.length} pièce(s) non lue(s) complétée(s) — montants lus`
+        `${accorderLeGroupe(resultat.montantsEcrits.length, 'pièce[s] non lue[s] complétée[s]')} — montants lus`
         + `${resultat.montantsEcrits.some((m) => m.tiers) ? ', et fournisseur quand il manquait' : ''}, à vérifier avant validation :\n`
         + resultat.montantsEcrits.slice(0, 10).map((m) => `• ${m.nomFichier}`).join('\n')
-        + (resultat.montantsEcrits.length > 10 ? `\n… et ${resultat.montantsEcrits.length - 10} autre(s)` : ''),
+        + (resultat.montantsEcrits.length > 10 ? `\n… et ${accorder(resultat.montantsEcrits.length - 10, 'autre')}` : ''),
       )
     }
     if (resultat.montantsNonEcrits.length > 0) {
       lignes.push(
-        `\n${resultat.montantsNonEcrits.length} pièce(s) laissée(s) telle(s) quelle(s) : validée(s), ou complétée(s) entre-temps — `
+        `\n${accorderLeGroupe(resultat.montantsNonEcrits.length, 'pièce[s] laissée[s] [telle quelle|telles quelles] : validée[s], ou complétée[s] entre-temps')} — `
         + resultat.montantsNonEcrits.slice(0, 5).join(', '),
       )
     }
@@ -1069,8 +1070,8 @@ export default function PiecesTab({
         .map((s) => `• ${s.nomFichier}${s.datesVues.length > 0 ? ` — dates vues : ${s.datesVues.join(', ')}` : ' — aucune date lisible'}`)
         .join('\n')
       lignes.push(
-        `\n${resultat.sansDate.length} pièce(s) restent sans date :\n${detail}` +
-        (resultat.sansDate.length > 5 ? `\n… et ${resultat.sansDate.length - 5} autre(s)` : ''),
+        `\n${accorderLeGroupe(resultat.sansDate.length, 'pièce[s] [reste|restent] sans date')} :\n${detail}` +
+        (resultat.sansDate.length > 5 ? `\n… et ${accorder(resultat.sansDate.length - 5, 'autre')}` : ''),
       )
     }
     if (resultat.echecs.length > 0) {

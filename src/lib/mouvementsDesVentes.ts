@@ -12,6 +12,7 @@ import {
 } from './encaissementsFactures'
 import { motDuDocument } from './facturesReprises'
 import { formatDate, formatMoney } from './format'
+import { accorderLeGroupe } from './pluriel'
 import type { PlanComptable } from './planComptable'
 import type { EncaissementFacture, FactureEmise, LigneBancaire } from './types'
 import { dateFigee } from './validationExercice'
@@ -372,13 +373,13 @@ export function comptesDuReleve(
 /** La phrase des « Écarts à vérifier » ; celle d'hier quand aucun mouvement n'est réservé. */
 export function texteDesNonRapproches(c: ComptesDuReleve): string {
   if (c.etat === 'incertains') {
-    return `${c.nonRapproches.nombre} mouvement(s) bancaire(s) non rapproché(s) (${formatMoney(c.nonRapproches.total)}), dont `
+    return `${accorderLeGroupe(c.nonRapproches.nombre, 'mouvement[s] bancaire[s] non rapproché[s]')} (${formatMoney(c.nonRapproches.total)}), dont `
       + 'peut-être des mouvements réservés à des encaissements de factures : les ventes facturées du dossier ne sont pas lues '
       + 'en entier'
   }
-  const hier = `${c.aRapprocher.nombre} mouvement(s) bancaire(s) non rapproché(s) (${formatMoney(c.aRapprocher.total)})`
+  const hier = `${accorderLeGroupe(c.aRapprocher.nombre, 'mouvement[s] bancaire[s] non rapproché[s]')} (${formatMoney(c.aRapprocher.total)})`
   if (c.reserves.nombre === 0) return hier
-  return `${hier} · ${c.reserves.nombre} mouvement(s) réservé(s) à des encaissements de factures, à classer par eux `
+  return `${hier} · ${accorderLeGroupe(c.reserves.nombre, 'mouvement[s] réservé[s] à des encaissements de factures, à classer par [lui|eux]')} `
     + `(${formatMoney(c.reserves.total)})`
 }
 

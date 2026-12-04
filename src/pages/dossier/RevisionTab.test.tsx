@@ -423,7 +423,7 @@ describe('RevisionTab — les soldes, par cycle', () => {
     rendre({ onNavigate })
     await screen.findByRole('button', { name: 'Ouvrir le compte 512000' })
     const tresorerie = cycle('Trésorerie')
-    expect(within(tresorerie).getByText('1 ligne(s) bancaire(s) non rapprochée(s)')).toBeDefined()
+    expect(within(tresorerie).getByText('1 ligne bancaire non rapprochée')).toBeDefined()
     fireEvent.click(within(tresorerie).getByRole('button', { name: 'Voir les opérations à rapprocher' }))
     expect(onNavigate).toHaveBeenCalledWith('banque')
   })
@@ -436,7 +436,7 @@ describe('RevisionTab — les soldes, par cycle', () => {
     const onNavigate = vi.fn()
     rendre({ onNavigate })
     await screen.findByRole('button', { name: 'Ouvrir le compte 512000' })
-    const point = within(cycle('Trésorerie')).getByText(/mouvement\(s\) ignoré\(s\)/).closest('.check-ligne') as HTMLElement
+    const point = within(cycle('Trésorerie')).getByText(/^1 mouvement ignoré, absent du FEC/).closest('.check-ligne') as HTMLElement
     expect(texte(point)).toContain('Dans Banque, filtre « Ignorés »')
     fireEvent.click(within(point).getByRole('button', { name: 'Voir les mouvements ignorés' }))
     expect(onNavigate).toHaveBeenCalledWith('banque', undefined, 'ignoree')
@@ -506,7 +506,7 @@ describe('RevisionTab — les soldes, par cycle', () => {
 // L'EXEMPLAIRE D'UNE FACTURE SOURCE (ligne 28.65, étape VF6a) : les points de la Vue d'ensemble que la révision range dans
 // ses cycles l'écartent comme la Vue d'ensemble — la lecture est la même. Données FICTIVES.
 describe('RevisionTab — l’exemplaire d’une facture source', () => {
-  const POINT = '1 pièce(s) validée(s) sans catégorie — invisibles en compta'
+  const POINT = '1 pièce validée sans catégorie — invisible en compta'
   const facture = (source: boolean) => ({
     id: 'f1', dossier_id: DOSSIER, statut: 'validee', type: 'facture', numero: 'F2025-0003', date_emission: '2025-05-02',
     emetteur_siret: '12345678900012', superpdp_invoice_id: null, source_de_la_vente: source,
@@ -1153,7 +1153,7 @@ describe('RevisionTab — avant de valider l’exercice', () => {
     expect(await screen.findByRole('heading', { name: 'Avant de valider l’exercice 2025' })).toBeDefined()
     const ici = section()
     expect(texte(ici)).toContain('Ce qui empêche de valider')
-    expect(texte(ici)).toContain('2 pièce(s) à valider datée(s) de l\'exercice 2025')
+    expect(texte(ici)).toContain('2 pièces à valider datées de l\'exercice 2025')
     expect(within(ici).queryByRole('button', { name: /Valider l’exercice/ })).toBeNull()
     await act(async () => { fireEvent.click(within(ici).getAllByRole('button', { name: 'Justificatifs' })[0]) })
     expect(onNavigate).toHaveBeenCalledWith('pieces')
@@ -1207,7 +1207,7 @@ describe('RevisionTab — avant de valider l’exercice', () => {
     await screen.findByRole('heading', { name: 'Avant de valider l’exercice 2025' })
     const ici = section()
     expect(await within(ici).findByText(/Les entrées de la validation n'ont pas pu être lues en entier/)).toBeDefined()
-    expect(texte(ici)).not.toContain('pièce(s) à valider')
+    expect(texte(ici)).not.toContain('à valider datée')
     expect(texte(ici)).not.toContain('Rien n’empêche de valider')
   })
 
@@ -1224,10 +1224,10 @@ describe('RevisionTab — avant de valider l’exercice', () => {
       </FournisseurPanneauDroit>,
     )
     await screen.findByRole('heading', { name: 'Avant de valider l’exercice 2025' })
-    expect(texte(section())).toContain('pièce(s) à valider datée(s) de l\'exercice 2025')
+    expect(texte(section())).toContain('pièce à valider datée de l\'exercice 2025')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Choisir 2024' })) })
     expect(await screen.findByRole('heading', { name: 'Avant de valider l’exercice 2024' })).toBeDefined()
-    expect(texte(section())).not.toContain('pièce(s) à valider datée(s) de l\'exercice')
+    expect(texte(section())).not.toContain('à valider datée de l\'exercice')
   })
 
   it('ne dit rien avant que les lectures de la validation soient revenues', async () => {

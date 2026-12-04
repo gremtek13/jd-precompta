@@ -1,4 +1,5 @@
 import { anneesQuiNeSeReclamentPlus, exercicesAReclamer } from './resteAEnvoyer'
+import { accorderLeGroupe } from './pluriel'
 
 // LE TABLEAU DE BORD RÉCLAME L'EXERCICE PRÉCÉDENT (VUE-Q2 (A), réponse du cabinet du 29/11/2026). Il ne lisait que les relevés
 // de l'année en cours : le 1er janvier, aucun mois n'est révolu, aucun dossier n'a de « relevé manquant », et la tuile « À
@@ -35,5 +36,5 @@ export function relevesPrecedentsManquants(
 
 /** Le badge du tableau de bord, à part de celui de l'année en cours. */
 export function badgeDesRelevesPrecedents(r: RelevesPrecedents): string {
-  return `${r.manquants} relevé(s) ${r.annee} manquant(s)`
+  return accorderLeGroupe(r.manquants, `relevé[s] ${r.annee} manquant[s]`)
 }

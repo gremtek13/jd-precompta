@@ -269,6 +269,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Français partout** ; un commentaire dit le POURQUOI. **Le cabinet se vouvoie, le client se tutoie** (NEUF-Q4 (A), `registreDuCabinet.test.ts` :
   aucun pronom « tu » hors des fichiers exceptés et comptés ; il ne voit pas les impératifs) → « LES ÉCRANS DU CABINET VOUVOIENT ». **Mutations optimistes** quand c'est simple et sûr ; annuler et
   dire l'erreur si l'appel échoue.
+- **Un compte s'accorde par `lib/pluriel.ts`, jamais « (s) » dans un texte neuf** (`accorder`, `forme`, et pour un groupe le gabarit
+  `pièce[s] validée[s] qui ne [suit|suivent] plus` d'`accorderLeGroupe` ; zéro et un au singulier) → « LES PLURIELS ACCORDÉS SUR LE PARCOURS DU CABINET ».
 - **Aucun appel réseau externe silencieux** : toute API tierce part d'un clic, jamais au chargement ; les polices sont
   servies par l'application (`polices.test.ts`). **Rien n'est jamais validé ni importé automatiquement** : tout document
   importé arrive « à valider ».

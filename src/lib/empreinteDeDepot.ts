@@ -19,6 +19,6 @@ export function sansEmpreinteDeDepot(piece: Pick<Piece, 'storage_hash'>): boolea
 }
 
 /** Le message commun du préalable et du point de la Checklist, après leur nombre. */
-export const MESSAGE_PIECES_SANS_EMPREINTE = 'pièce(s) validée(s) sans empreinte de fichier — déposée(s) avant que '
-  + 'l’application la calcule : l’empreinte de l’exercice ne scellera pas leur fichier, et le paquet d’archive les '
+export const MESSAGE_PIECES_SANS_EMPREINTE = 'pièce[s] validée[s] sans empreinte de fichier — déposée[s] avant que '
+  + 'l’application la calcule : l’empreinte de l’exercice ne scellera pas [son|leur] fichier, et le paquet d’archive [la|les] '
   + 'marquera « non vérifiée ». Rien ne bloque la validation.'

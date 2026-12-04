@@ -178,9 +178,9 @@ describe('l’exercice 2026 du déroulé, sur l’année que le script tire (san
 
 describe('les fichiers de la partie « en direct », lus par les modules de l’écran', () => {
   it('le relevé de décembre : « Importer 17 ligne(s) », deux soldes écartés, et réimporté, ses 17 lignes « déjà présentes » (1.4, 0)', () => {
-    const bouton = Number(dit(/« Importer (\d+) ligne\(s\) »/)[1])
-    const m = dit(/« (\d+) ligne\(s\) importée\(s\), (\d+) ligne\(s\) de solde écartée\(s\) »/)
-    const deja = Number(dit(/ses (\d+) lignes « déjà\s+présente\(s\) ignorée\(s\) »/)[1])
+    const bouton = Number(dit(/« Importer (\d+) lignes »/)[1])
+    const m = dit(/« (\d+) lignes importées, (\d+) lignes de solde écartées »/)
+    const deja = Number(dit(/ses (\d+) lignes « déjà\s+présentes ignorées »/)[1])
     // Le chemin d'un CSV dans l'onglet Banque (BanqueTab.tsx, `ImportCsv`) : décodé, découpé, ses colonnes reconnues, interprété.
     const { texte } = decoderReleve(lire('releve-2026-12.csv'))
     const rows = parseCsv(texte)

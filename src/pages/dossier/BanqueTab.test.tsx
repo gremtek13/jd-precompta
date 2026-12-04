@@ -1526,7 +1526,7 @@ describe('BanqueTab — import d’un relevé', () => {
     const fichier = new File([CSV], 'releve-juin.csv', { type: 'text/csv' })
     const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [fichier] } }) })
-    return screen.findByRole('button', { name: /Importer 2 ligne\(s\)/ })
+    return screen.findByRole('button', { name: /Importer 2 lignes/ })
   }
 
   // La garde posée DANS les gestionnaires (`if (lectureIncomplete) return`) n'est atteinte par aucun
@@ -1559,7 +1559,7 @@ describe('BanqueTab — import d’un relevé', () => {
     const lot = faux.insertions.filter((i) => i.table === 'lignes_bancaires')
     expect(lot).toHaveLength(1)
     expect(lot[0].valeur).toEqual([expect.objectContaining({ libelle: 'VIR CLIENT DUPONT', montant: 250 })])
-    expect(alertes).toEqual([expect.stringContaining('1 déjà présente(s), ignorée(s)')])
+    expect(alertes).toEqual([expect.stringContaining('1 déjà présente, ignorée')])
   })
 
   // Le chemin PDF porte la même garde et le même verrou que le CSV — un chemin qu'on ne teste pas
@@ -1573,7 +1573,7 @@ describe('BanqueTab — import d’un relevé', () => {
     const fichier = new File(['%PDF'], 'releve-juin.pdf', { type: 'application/pdf' })
     const champ = document.querySelector('input[type=file][accept=".pdf,application/pdf"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [fichier] } }) })
-    return screen.findByRole('button', { name: /Importer 2 ligne\(s\)/ })
+    return screen.findByRole('button', { name: /Importer 2 lignes/ })
   }
 
   it('se suspend aussi par le chemin PDF', async () => {
@@ -1622,7 +1622,7 @@ describe('BanqueTab — import d’un relevé', () => {
       + '05/06/2025;VIR CLIENT MARTIN;250,00\n30/06/2025;SOLDE AU 30/06/2025;1 050,00\n'
     const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File([csv], 'releve-juin-incomplet.csv', { type: 'text/csv' })] } }) })
-    const bouton = await screen.findByRole('button', { name: /Importer \d+ ligne\(s\)/ })
+    const bouton = await screen.findByRole('button', { name: /Importer \d+ lignes?/ })
     await act(async () => { bouton.click() })
     await waitFor(() => expect(alertes.some((a) => a.includes('Ce relevé ne boucle pas'))).toBe(true))
     const alerte = alertes.find((a) => a.includes('Ce relevé ne boucle pas')) ?? ''
@@ -1642,7 +1642,7 @@ describe('BanqueTab — import d’un relevé', () => {
     const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File([csv], 'releve-juin-solde.csv', { type: 'text/csv' })] } }) })
     expect(await screen.findByText(/^Soldes tirés de la colonne du solde courant/)).toBeTruthy()
-    const bouton = await screen.findByRole('button', { name: /Importer \d+ ligne\(s\)/ })
+    const bouton = await screen.findByRole('button', { name: /Importer \d+ lignes?/ })
     await act(async () => { bouton.click() })
     await waitFor(() => expect(faux.upserts.some((u) => u.table === 'controles_releves_bancaires')).toBe(true))
     expect(faux.upserts.find((u) => u.table === 'controles_releves_bancaires')?.valeur).toMatchObject({
@@ -1658,7 +1658,7 @@ describe('BanqueTab — import d’un relevé', () => {
     const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File([csv], 'releve-juin-rompu.csv', { type: 'text/csv' })] } }) })
     expect(await screen.findByText(/La colonne du solde courant ne suit pas les montants à partir de l’opération du 05\/06\/2025/)).toBeTruthy()
-    const bouton = await screen.findByRole('button', { name: /Importer \d+ ligne\(s\)/ })
+    const bouton = await screen.findByRole('button', { name: /Importer \d+ lignes?/ })
     await act(async () => { bouton.click() })
     await waitFor(() => expect(alertes.some((a) => a.includes('ne suit pas les montants'))).toBe(true))
     expect(faux.upserts.some((u) => u.table === 'controles_releves_bancaires')).toBe(false)
@@ -1688,7 +1688,7 @@ describe('BanqueTab — l’import d’un relevé par compte bancaire (MCB2)', (
   async function deposer(contenu = CSV, nom = 'releve-juin.csv') {
     const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File([contenu], nom)] } }) })
-    return screen.findByRole('button', { name: /Importer 2 ligne\(s\)/ })
+    return screen.findByRole('button', { name: /Importer 2 lignes/ })
   }
   const choisir = async (id: string) => {
     const liste = await screen.findByLabelText('Compte bancaire dont ce relevé est l’extrait')
@@ -1718,7 +1718,7 @@ describe('BanqueTab — l’import d’un relevé par compte bancaire (MCB2)', (
     expect(screen.queryByLabelText('Compte bancaire dont ce relevé est l’extrait')).toBeNull()
     await act(async () => { bouton.click() })
     expect(lot()[0].valeur).toEqual([expect.objectContaining({ libelle: 'VIR CLIENT DUPONT', compte_bancaire_id: 'cb-p' })])
-    expect(alertes).toEqual([expect.stringContaining('1 déjà présente(s), ignorée(s)')])
+    expect(alertes).toEqual([expect.stringContaining('1 déjà présente, ignorée')])
   })
 
   it('deux comptes : aucun par défaut, l’import grisé et dit ; choisi, le relevé de l’autre compte n’est plus un doublon', async () => {
@@ -1730,7 +1730,7 @@ describe('BanqueTab — l’import d’un relevé par compte bancaire (MCB2)', (
     await act(async () => { bouton.click() })
     expect(lot()).toHaveLength(0)
     await choisir('cb-s')
-    const actif = screen.getByRole('button', { name: /Importer 2 ligne\(s\)/ })
+    const actif = screen.getByRole('button', { name: /Importer 2 lignes/ })
     expect(actif.hasAttribute('disabled')).toBe(false)
     await act(async () => { actif.click() })
     // Le prélèvement du 02/06 est au relevé du compte principal : sous le second compte, il s'importe.
@@ -1749,7 +1749,7 @@ describe('BanqueTab — l’import d’un relevé par compte bancaire (MCB2)', (
     rendre()
     await deposer()
     await choisir('cb-s')
-    await act(async () => { screen.getByRole('button', { name: /Importer 2 ligne\(s\)/ }).click() })
+    await act(async () => { screen.getByRole('button', { name: /Importer 2 lignes/ }).click() })
     expect(lot()).toHaveLength(1)
     const suivant = await deposer(JUILLET, 'releve-juillet.csv')
     expect((screen.getByLabelText('Compte bancaire dont ce relevé est l’extrait') as HTMLSelectElement).value).toBe('')
@@ -1785,7 +1785,7 @@ describe('BanqueTab — l’import d’un relevé par compte bancaire (MCB2)', (
     await deposer()
     await choisir('cb-s')
     expect(screen.getByText(/Le relevé « releve-juin\.csv » est déjà importé sous le compte « Compte principal »/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Importer 2 ligne\(s\)/ }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: /Importer 2 lignes/ }).hasAttribute('disabled')).toBe(true)
   })
 
   it('un OFX d’un autre compte se refuse ; le premier OFX d’un compte lui donne la fin de son identifiant', async () => {
@@ -1795,7 +1795,7 @@ describe('BanqueTab — l’import d’un relevé par compte bancaire (MCB2)', (
     await deposer(OFX, 'releve.ofx')
     await choisir('cb-s')
     expect(screen.getByText(/Ce relevé OFX est celui du compte « Compte principal »/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Importer 2 ligne\(s\)/ }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: /Importer 2 lignes/ }).hasAttribute('disabled')).toBe(true)
 
     avecComptes(PRINCIPAL)
     faux.lignes = []
@@ -1835,12 +1835,12 @@ describe('BanqueTab — un relevé OFX ou QIF', () => {
     rendre()
     expect(await screen.findByText(/en OFX \(« Money »\) ou en QIF \(« Quicken »\)/)).toBeTruthy()
     await deposer(OFX)
-    const bouton = await screen.findByRole('button', { name: /Importer 2 ligne\(s\)/ })
+    const bouton = await screen.findByRole('button', { name: /Importer 2 lignes/ })
     expect(screen.getByText(/Fichier lu : OFX 1\.x \(SGML, « Money »\)/)).toBeTruthy()
     expect(document.getElementById('colDate')).toBeNull()
     expect(document.getElementById('colMontant')).toBeNull()
-    const resume = screen.getByText(/2 opération\(s\) :/).textContent ?? ''
-    expect(resume.replace(/\s/g, ' ')).toMatch(/1 débit\(s\) pour -45,20 €, 1 crédit\(s\) pour 250,00 € ; 1 ligne\(s\) de solde/)
+    const resume = screen.getByText(/2 opérations :/).textContent ?? ''
+    expect(resume.replace(/\s/g, ' ')).toMatch(/1 débit pour -45,20 €, 1 crédit pour 250,00 € ; 1 ligne de solde/)
     expect(screen.getByText(/Solde comptable donné par la banque au 30\/11\/2026/)).toBeTruthy()
     expect(screen.getByText('Débit')).toBeTruthy()
     expect(screen.getByText('Solde, non importée')).toBeTruthy()
@@ -1862,7 +1862,7 @@ describe('BanqueTab — un relevé OFX ou QIF', () => {
     rendre()
     await deposer(ofx([stmtrs(operation('DEBIT', '20261103', '45.20', 'CB PHARMACIE FICTIVE')
       + operation('DEBIT', '20261104', '-12.00', 'CB BOULANGERIE FICTIVE'))]))
-    const bouton = await screen.findByRole('button', { name: /Importer 2 ligne\(s\)/ })
+    const bouton = await screen.findByRole('button', { name: /Importer 2 lignes/ })
     expect(screen.getByText(/Une opération a un montant dont le signe contredit le type/)).toBeTruthy()
     const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await act(async () => { bouton.click() })
@@ -1878,7 +1878,7 @@ describe('BanqueTab — un relevé OFX ou QIF', () => {
     rendre()
     await deposer(ofx([stmtrs(operation('DEBIT', '20261103', '-1.00', 'A')), stmtrs(operation('DEBIT', '20261104', '-2.00', 'B'))]))
     expect(await screen.findByText(/Fichier OFX 1\.x \(SGML, « Money »\) refusé : .*exportez un compte à la fois/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Importer \d+ ligne\(s\)/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Importer \d+ lignes?/ })).toBeNull()
   })
 
   it('lit un QIF, reconnu au contenu sous un nom de CSV', async () => {
@@ -1886,7 +1886,7 @@ describe('BanqueTab — un relevé OFX ou QIF', () => {
     faux.lignes = []
     rendre()
     await deposer('!Type:Bank\r\nD03/11/2026\r\nT-45,20\r\nPCB PHARMACIE FICTIVE\r\n^\r\nD15/11/2026\r\nT250,00\r\nPVIR PATIENT FICTIF\r\n^\r\n', 'export.csv')
-    const bouton = await screen.findByRole('button', { name: /Importer 2 ligne\(s\)/ })
+    const bouton = await screen.findByRole('button', { name: /Importer 2 lignes/ })
     expect(screen.getByText(/Fichier lu : QIF \(« Quicken »\)/)).toBeTruthy()
     await act(async () => { bouton.click() })
     expect(lot()[0].valeur).toEqual([expect.objectContaining({ montant: -45.2 }), expect.objectContaining({ montant: 250 })])
@@ -5417,7 +5417,7 @@ describe('BanqueTab — un exercice validé', () => {
     const fichier = new File([csv], 'releve.csv', { type: 'text/csv' })
     const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [fichier] } }) })
-    return screen.findByRole('button', { name: new RegExp(`Importer ${lignes} ligne\\(s\\)`) })
+    return screen.findByRole('button', { name: new RegExp(`Importer ${lignes} lignes?\\b`) })
   }
   const lot = () => faux.insertions.filter((i) => i.table === 'lignes_bancaires')
 
@@ -5430,7 +5430,7 @@ describe('BanqueTab — un exercice validé', () => {
     expect(lot()).toHaveLength(1)
     expect(lot()[0].valeur).toEqual([expect.objectContaining({ libelle: 'VIR CLIENT MARTIN', montant: 300 })])
     expect(alertes).toEqual([expect.stringMatching(
-      /1 ligne\(s\) importée\(s\), 1 datée\(s\) d’un exercice validé, non importée\(s\)\.[\s\S]*Une ligne datée d’un exercice validé, au plus tard le 31\/12\/2025, ne s’importe pas/,
+      /1 ligne importée, 1 datée d’un exercice validé, non importée\.[\s\S]*Une ligne datée d’un exercice validé, au plus tard le 31\/12\/2025, ne s’importe pas/,
     )])
   })
 
@@ -5443,7 +5443,7 @@ describe('BanqueTab — un exercice validé', () => {
     await act(async () => { bouton.click() })
     expect(lot()[0].valeur).toEqual([expect.objectContaining({ libelle: 'VIR CLIENT MARTIN' })])
     expect(alertes).toEqual([expect.stringMatching(
-      /2 datée\(s\) d’un exercice validé[\s\S]*2 lignes datées d’un exercice validé, au plus tard le 31\/12\/2025, ne s’importent pas — un exercice validé ne reçoit plus de mouvement\. Le relevé de cet exercice ne les porte pas/,
+      /2 datées d’un exercice validé[\s\S]*2 lignes datées d’un exercice validé, au plus tard le 31\/12\/2025, ne s’importent pas — un exercice validé ne reçoit plus de mouvement\. Le relevé de cet exercice ne les porte pas/,
     )])
   })
 
@@ -5480,7 +5480,7 @@ describe('BanqueTab — un exercice validé', () => {
     const fichier = new File(['%PDF'], 'releve.pdf', { type: 'application/pdf' })
     const champ = document.querySelector('input[type=file][accept=".pdf,application/pdf"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [fichier] } }) })
-    const bouton = await screen.findByRole('button', { name: /Importer 2 ligne\(s\)/ })
+    const bouton = await screen.findByRole('button', { name: /Importer 2 lignes/ })
     await act(async () => { bouton.click() })
     expect(lot()).toHaveLength(1)
     expect(lot()[0].valeur).toEqual([expect.objectContaining({ libelle: 'VIR CLIENT MARTIN', montant: 300 })])
@@ -5499,7 +5499,7 @@ describe('BanqueTab — un exercice validé', () => {
     const fichier = new File(['%PDF'], 'releve.pdf', { type: 'application/pdf' })
     const champ = document.querySelector('input[type=file][accept=".pdf,application/pdf"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [fichier] } }) })
-    const bouton = await screen.findByRole('button', { name: /Importer 2 ligne\(s\)/ })
+    const bouton = await screen.findByRole('button', { name: /Importer 2 lignes/ })
     await act(async () => { bouton.click() })
     expect(lot()).toHaveLength(0)
     expect(screen.getByText(/Rien à importer : 2 lignes datées d’un exercice validé, au plus tard le 31\/12\/2025, ne s’importent pas/)).toBeTruthy()
@@ -5987,14 +5987,14 @@ describe('BanqueTab — une pièce lettrée à la main n’attend pas de mouveme
     faux.lettrages = LETTRAGE
   }
 
-  const ecarts = () => screen.getByText(/pièce\(s\) validée\(s\) sans mouvement bancaire correspondant/).textContent ?? ''
+  const ecarts = () => screen.getByText(/validée[s]? sans mouvement bancaire correspondant/).textContent ?? ''
 
   it('un lettrage qui tient retirez la facture et son avoir des montants introuvables et des pièces sans mouvement', async () => {
     preparer()
     rendre(ENGAGEMENT)
     await screen.findByText('Écarts à vérifier')
     expect(screen.queryByText(/ne correspond(ent)? à aucun mouvement bancaire/)).toBeNull()
-    expect(ecarts()).toMatch(/· 0 pièce\(s\) validée\(s\) sans mouvement bancaire correspondant/)
+    expect(ecarts()).toMatch(/· 0 pièce validée sans mouvement bancaire correspondant/)
     expect(screen.queryByText(/Les lettrages faits à la main n.ont pas pu être lus/)).toBeNull()
   })
 
@@ -6004,7 +6004,7 @@ describe('BanqueTab — une pièce lettrée à la main n’attend pas de mouveme
     faux.lettrages = []
     rendre(ENGAGEMENT)
     expect(await screen.findByText('2 montants ne correspondent à aucun mouvement bancaire')).toBeTruthy()
-    expect(ecarts()).toMatch(/· 2 pièce\(s\) validée\(s\) sans mouvement bancaire correspondant/)
+    expect(ecarts()).toMatch(/· 2 pièces validées sans mouvement bancaire correspondant/)
   })
 
   // Un lettrage qui ne se solde plus — l'avoir ne vaut plus que 200 € — laisse la facture attendre son paiement : c'est
@@ -6015,7 +6015,7 @@ describe('BanqueTab — une pièce lettrée à la main n’attend pas de mouveme
     faux.brouillon = brouillonDuval(200)
     rendre(ENGAGEMENT)
     expect(await screen.findByText('2 montants ne correspondent à aucun mouvement bancaire')).toBeTruthy()
-    expect(ecarts()).toMatch(/· 2 pièce\(s\) validée\(s\) sans mouvement bancaire correspondant/)
+    expect(ecarts()).toMatch(/· 2 pièces validées sans mouvement bancaire correspondant/)
   })
 
   // Le lettrage se revérifie sur les lignes des COMPTES DE TIERS : sans elles, il ne se vérifie pas, et ne retire rien.
@@ -6035,7 +6035,7 @@ describe('BanqueTab — une pièce lettrée à la main n’attend pas de mouveme
     rendre(ENGAGEMENT)
     await screen.findByText('Écarts à vérifier')
     expect(screen.queryByText(/ne correspond(ent)? à aucun mouvement bancaire/)).toBeNull()
-    expect(ecarts()).toMatch(/· 0 pièce\(s\) validée\(s\) sans mouvement bancaire correspondant/)
+    expect(ecarts()).toMatch(/· 0 pièce validée sans mouvement bancaire correspondant/)
   })
 
   it('des lettrages lus en partie le disent, en engagement', async () => {
@@ -6088,10 +6088,10 @@ describe('BanqueTab — les écarts à vérifier attendent le relevé', () => {
     await act(async () => { await new Promise<void>((resolve) => setTimeout(resolve, 0)) })
 
     expect(carteDesEcarts()).toBe('Chargement…')
-    expect(screen.queryAllByText(/mouvement\(s\) bancaire\(s\) non rapproché\(s\)/)).toHaveLength(0)
+    expect(screen.queryAllByText(/mouvements? bancaires? non rapprochés?/)).toHaveLength(0)
 
     await act(async () => { faux.resoudreLectureLignes?.() })
-    await waitFor(() => expect(carteDesEcarts()).toMatch(/^1 mouvement\(s\) bancaire\(s\) non rapproché\(s\)/))
+    await waitFor(() => expect(carteDesEcarts()).toMatch(/^1 mouvement bancaire non rapproché/))
   })
 
   it('un relevé lu en partie laisse les comptes et son bandeau, pas « Chargement… »', async () => {
@@ -6099,7 +6099,7 @@ describe('BanqueTab — les écarts à vérifier attendent le relevé', () => {
     faux.muet = { lignes_bancaires: 0 }
     rendre()
     expect(await screen.findByText(/Les mouvements bancaires n.ont pas pu être lus en entier/)).toBeTruthy()
-    await waitFor(() => expect(carteDesEcarts()).toMatch(/mouvement\(s\) bancaire\(s\) non rapproché\(s\)/))
+    await waitFor(() => expect(carteDesEcarts()).toMatch(/mouvements? bancaires? non rapprochés?/))
   })
 })
 
@@ -6134,14 +6134,14 @@ describe('BanqueTab — l’import attend la fin de la lecture du relevé', () =
     )
     const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [fichier] } }) })
-    const bouton = await screen.findByRole('button', { name: /Importer 2 ligne\(s\)/ }) as HTMLButtonElement
+    const bouton = await screen.findByRole('button', { name: /Importer 2 lignes/ }) as HTMLButtonElement
     expect(screen.getByText(attente)).toBeTruthy()
     expect(bouton.disabled).toBe(true)
     await act(async () => { bouton.click() })
     expect(lot()).toEqual([])
 
     await revenir()
-    await act(async () => { (screen.getByRole('button', { name: /Importer 2 ligne\(s\)/ }) as HTMLButtonElement).click() })
+    await act(async () => { (screen.getByRole('button', { name: /Importer 2 lignes/ }) as HTMLButtonElement).click() })
     expect(lot()).toHaveLength(1)
     expect(lot()[0].valeur).toEqual([expect.objectContaining({ libelle: 'PRLV SEPA ASSURANCE FICTIVE', statut: 'ignoree' })])
   })
@@ -6155,7 +6155,7 @@ describe('BanqueTab — l’import attend la fin de la lecture du relevé', () =
     const deposer = async () => {
       const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
       await act(async () => { fireEvent.change(champ, { target: { files: [new File([csv], 'releve.csv', { type: 'text/csv' })] } }) })
-      return await screen.findByRole('button', { name: /Importer 1 ligne\(s\)/ }) as HTMLButtonElement
+      return await screen.findByRole('button', { name: /Importer 1 ligne/ }) as HTMLButtonElement
     }
     const premier = await deposer()
     await waitFor(() => expect(premier.disabled).toBe(false))
@@ -6172,7 +6172,7 @@ describe('BanqueTab — l’import attend la fin de la lecture du relevé', () =
     expect(lot()).toHaveLength(1)
 
     await revenir()
-    await act(async () => { (screen.getByRole('button', { name: /Importer 1 ligne\(s\)/ }) as HTMLButtonElement).click() })
+    await act(async () => { (screen.getByRole('button', { name: /Importer 1 ligne/ }) as HTMLButtonElement).click() })
     expect(lot()).toHaveLength(1)
     expect(screen.getByText('Ce relevé semble déjà importé (mêmes date, libellé et montant).')).toBeTruthy()
   })
@@ -6187,14 +6187,14 @@ describe('BanqueTab — l’import attend la fin de la lecture du relevé', () =
     await act(async () => { pdf.click() })
     const champ = document.querySelector('input[type=file][accept=".pdf,application/pdf"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'releve.pdf', { type: 'application/pdf' })] } }) })
-    const bouton = await screen.findByRole('button', { name: /Importer 2 ligne\(s\)/ }) as HTMLButtonElement
+    const bouton = await screen.findByRole('button', { name: /Importer 2 lignes/ }) as HTMLButtonElement
     expect(screen.getByText(attente)).toBeTruthy()
     expect(bouton.disabled).toBe(true)
     await act(async () => { bouton.click() })
     expect(lot()).toEqual([])
 
     await revenir()
-    await act(async () => { (screen.getByRole('button', { name: /Importer 2 ligne\(s\)/ }) as HTMLButtonElement).click() })
+    await act(async () => { (screen.getByRole('button', { name: /Importer 2 lignes/ }) as HTMLButtonElement).click() })
     expect(lot()).toHaveLength(1)
     expect(lot()[0].valeur).toEqual([expect.objectContaining({ libelle: 'PRLV SEPA ASSURANCE FICTIVE', statut: 'ignoree' })])
   })
@@ -6403,7 +6403,7 @@ describe('Relecture — import d’un relevé CSV', () => {
   async function deposer(csv: string | Uint8Array<ArrayBuffer>, lignes: number, nom = 'releve-mars.csv') {
     const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File([csv], nom, { type: 'text/csv' })] } }) })
-    return screen.findByRole('button', { name: new RegExp(`Importer ${lignes} ligne\\(s\\)`) })
+    return screen.findByRole('button', { name: new RegExp(`Importer ${lignes} lignes?\\b`) })
   }
 
   // Deux achats identiques le même jour (deux passages à la pharmacie) ont la même signature (date, libellé, montant) :
@@ -6423,7 +6423,7 @@ describe('Relecture — import d’un relevé CSV', () => {
     const bouton = await deposer(CSV_JUMEAUX, 2)
     await act(async () => { bouton.click() })
     expect(insere()).toHaveLength(2)
-    expect(alertes).toEqual([expect.stringContaining('2 ligne(s) importée(s), 2 ligne(s) de solde écartée(s).')])
+    expect(alertes).toEqual([expect.stringContaining('2 lignes importées, 2 lignes de solde écartées.')])
     expect(controles()).toEqual([expect.objectContaining({ coherent: true, somme_mouvements: -25 })])
   })
   it('n’en importe qu’une quand le relevé en porte déjà une : n − m, par multiplicité', async () => {
@@ -6437,7 +6437,7 @@ describe('Relecture — import d’un relevé CSV', () => {
     await act(async () => { bouton.click() })
     expect(confirmation).toHaveBeenCalledWith(expect.stringMatching(/« releve-mars\.csv » — 1 mouvement\(s\) du 05\/03\/2025 au 05\/03\/2025/))
     expect(insere()).toHaveLength(1)
-    expect(alertes).toEqual([expect.stringContaining('1 ligne(s) importée(s), 1 déjà présente(s), ignorée(s), 2 ligne(s) de solde écartée(s).')])
+    expect(alertes).toEqual([expect.stringContaining('1 ligne importée, 1 déjà présente, ignorée, 2 lignes de solde écartées.')])
   })
   it('et un relevé redéposé dont chaque jumeau est déjà en base ne s’importe pas', async () => {
     reinitialiser()
@@ -6463,7 +6463,7 @@ describe('Relecture — import d’un relevé CSV', () => {
     await act(async () => { fireEvent.change(document.getElementById('mode')!, { target: { value: 'debit_credit' } }) })
     await act(async () => { bouton.click() })
     expect(insere().map((l) => [l.libelle, l.montant])).toEqual([['VIR CPAM', 120]])
-    expect(alertes).toEqual([expect.stringContaining('1 ligne(s) importée(s), 1 ignorée(s) (1 montant illisible).')])
+    expect(alertes).toEqual([expect.stringContaining('1 ligne importée, 1 ignorée(s) (1 montant illisible).')])
   })
   it('écarte aussi une ligne sans montant, et une opération à zéro', async () => {
     reinitialiser()
@@ -6518,7 +6518,7 @@ describe('Relecture — import d’un relevé CSV', () => {
     const octets = Uint8Array.from([0xff, 0xfe, 0x44, 0x00, 0x61])
     await act(async () => { fireEvent.change(champ, { target: { files: [new File([octets], 'releve.csv', { type: 'text/csv' })] } }) })
     expect(await screen.findByText(/s’annonce en UTF-16 \(petit-boutiste\) par sa marque d’ordre/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Importer \d+ ligne\(s\)/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Importer \d+ lignes?/ })).toBeNull()
   })
 
   // IMPREL-Q2 (A) : un fichier coupé en route, sans fin de ligne ni soldes, dont la dernière ligne est la seule sans décimales.
@@ -6587,10 +6587,10 @@ describe('Relecture — import d’un relevé CSV', () => {
     await act(async () => { bouton.click() })
     expect(insere()).toEqual([])
     // Les soldes retenus sont nommés, pas seulement comptés.
-    expect(screen.getByText(/Prise\(s\) pour des soldes, non importée\(s\) : 01\/03\/2025 — « SOLDE CREDITEUR AU 28\/02\/2025 »/)).toBeTruthy()
+    expect(screen.getByText(/Prises? pour des soldes, non importées? : 01\/03\/2025 — « SOLDE CREDITEUR AU 28\/02\/2025 »/)).toBeTruthy()
     const choix = screen.getByRole('combobox', { name: /Ligne du 05\/03\/2025 « VIR M DUPONT SOLDE NOTE HONORAIRES » : solde ou opération/ })
     await act(async () => { fireEvent.change(choix, { target: { value: 'operation' } }) })
-    const pret = screen.getByRole('button', { name: /Importer 2 ligne\(s\)/ }) as HTMLButtonElement
+    const pret = screen.getByRole('button', { name: /Importer 2 lignes/ }) as HTMLButtonElement
     expect(pret.disabled).toBe(false)
     await act(async () => { pret.click() })
     expect(insere().map((l) => l.libelle)).toEqual(['VIR M DUPONT SOLDE NOTE HONORAIRES', 'PRLV SEPA ORANGE'])
@@ -6650,7 +6650,7 @@ describe('Relecture — import d’un relevé CSV', () => {
     await act(async () => { (await screen.findByRole('button', { name: 'PDF' })).click() })
     const champ = document.querySelector('input[type=file][accept=".pdf,application/pdf"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'releve-mars.pdf', { type: 'application/pdf' })] } }) })
-    const bouton = await screen.findByRole('button', { name: /Importer 2 ligne\(s\)/ })
+    const bouton = await screen.findByRole('button', { name: /Importer 2 lignes/ })
     await act(async () => { bouton.click() })
     expect(insere()).toHaveLength(2)
   })
@@ -6669,7 +6669,7 @@ describe('Relecture — import d’un relevé CSV', () => {
     ].join('\n'), 1)
     const choix = screen.getByRole('combobox', { name: /Ligne du 01\/01\/2025 « SOLDE COMPTE JOINT AU 31\/12\/2024 »/ })
     await act(async () => { fireEvent.change(choix, { target: { value: 'solde' } }) })
-    await act(async () => { (screen.getByRole('button', { name: /Importer 1 ligne\(s\)/ }) as HTMLButtonElement).click() })
+    await act(async () => { (screen.getByRole('button', { name: /Importer 1 ligne/ }) as HTMLButtonElement).click() })
     expect(insere().map((l) => [l.libelle, l.montant])).toEqual([['CB PHARMACIE', -12.5]])
     expect(controles()).toEqual([expect.objectContaining({ coherent: true })])
   })
@@ -6680,7 +6680,7 @@ describe('Relecture — import d’un relevé CSV', () => {
     faux.lignes = []
     rendre()
     const bouton = await deposer('Compte courant n° 0123456789;\nPériode du 01/03/2025 au 31/03/2025;\nDate;Libellé;Montant\n05/03/2025;CB PHARMACIE;-12,50\n07/03/2025;VIR CPAM;120,00\n', 2)
-    expect(screen.getByText(/Non lue\(s\) avant les données : 3 ligne\(s\), préambule et en-tête/)).toBeTruthy()
+    expect(screen.getByText(/Non lues avant les données : 3 lignes, préambule et en-tête/)).toBeTruthy()
     await act(async () => { bouton.click() })
     expect(insere()).toHaveLength(2)
     expect(alertes).toEqual([])
@@ -6710,7 +6710,7 @@ describe('Relecture — import d’un relevé CSV', () => {
     await act(async () => { (await screen.findByRole('button', { name: 'PDF' })).click() })
     const champ = document.querySelector('input[type=file][accept=".pdf,application/pdf"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'releve-mars.pdf', { type: 'application/pdf' })] } }) })
-    return screen.findByRole('button', { name: new RegExp(`Importer ${nombre} ligne\\(s\\)`) })
+    return screen.findByRole('button', { name: new RegExp(`Importer ${nombre} lignes?\\b`) })
   }
   it('le chemin PDF n’importe pas une opération dont le montant a été effacé, et la compte', async () => {
     reinitialiser()
@@ -6719,10 +6719,10 @@ describe('Relecture — import d’un relevé CSV', () => {
     await deposerPdf([{ texte: '05/03/2025 CB PHARMACIE -12,50', xFin: 0 }, { texte: '07/03/2025 VIR CPAM 120,00', xFin: 0 }], 2)
     const montants = screen.getAllByRole('spinbutton')
     await act(async () => { fireEvent.change(montants[1], { target: { value: '' } }) })
-    const bouton = screen.getByRole('button', { name: /Importer 1 ligne\(s\)/ })
+    const bouton = screen.getByRole('button', { name: /Importer 1 ligne/ })
     await act(async () => { bouton.click() })
     expect(insere().map((l) => [l.libelle, l.montant])).toEqual([['CB PHARMACIE', -12.5]])
-    expect(alertes).toEqual([expect.stringContaining('1 ligne(s) importée(s), 1 à 0,00 € ignorée(s).')])
+    expect(alertes).toEqual([expect.stringContaining('1 ligne importée, 1 à 0,00 € ignorée.')])
   })
   it('le chemin PDF coche « solde » d’office une ligne à trancher, et la nomme', async () => {
     reinitialiser()
@@ -6734,7 +6734,7 @@ describe('Relecture — import d’un relevé CSV', () => {
     expect(screen.getByText(/Cochées « solde » d’office parce que leur libellé dit « solde » sans en avoir la forme[\s\S]*05\/03\/2025 — « VIR M DUPONT SOLDE NOTE HONORAIRES »/)).toBeTruthy()
     await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: 'Ligne 1 : solde plutôt qu\'opération' })) })
     expect(screen.getByText(/\(décochée : importée\)/)).toBeTruthy()
-    await act(async () => { (screen.getByRole('button', { name: /Importer 2 ligne\(s\)/ }) as HTMLButtonElement).click() })
+    await act(async () => { (screen.getByRole('button', { name: /Importer 2 lignes/ }) as HTMLButtonElement).click() })
     expect(insere()).toHaveLength(2)
   })
 })
@@ -7122,7 +7122,7 @@ describe('BanqueTab — l’import compte les mouvements ignorés par règle', (
   async function importer(csv: string, lignes: number) {
     const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File([csv], 'releve-juin.csv', { type: 'text/csv' })] } }) })
-    const bouton = await screen.findByRole('button', { name: new RegExp(`Importer ${lignes} ligne\\(s\\)`) })
+    const bouton = await screen.findByRole('button', { name: new RegExp(`Importer ${lignes} lignes?\\b`) })
     await act(async () => { bouton.click() })
   }
 
@@ -7215,7 +7215,7 @@ describe('RELEVE-Q1 — la rupture de solde entre deux relevés', () => {
   async function deposer(csv: string, nom: string) {
     const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File([csv], nom, { type: 'text/csv' })] } }) })
-    return screen.findByRole('button', { name: /Importer 1 ligne\(s\)/ })
+    return screen.findByRole('button', { name: /Importer 1 ligne/ })
   }
   const RUPTURE = /Le relevé du 01\/08\/2025 au 15\/08\/2025 \(« releve-aout\.csv »\) finit à 1\s000,00\s€ ; le relevé du 01\/09\/2025 au 30\/09\/2025 \(« releve-septembre\.csv »\) s'ouvre à 750,00\s€ : un écart de 250,00\s€\./
 
@@ -7230,7 +7230,7 @@ describe('RELEVE-Q1 — la rupture de solde entre deux relevés', () => {
     await act(async () => { bouton.click() })
     expect(faux.insertions.filter((i) => i.table === 'lignes_bancaires')).toHaveLength(1)
     expect(alertes).toEqual([expect.stringMatching(RUPTURE)])
-    expect(alertes[0]).toMatch(/^1 ligne\(s\) importée\(s\), 2 ligne\(s\) de solde écartée\(s\)\.\n\n⚠ Le relevé du 01\/08\/2025/)
+    expect(alertes[0]).toMatch(/^1 ligne importée, 2 lignes de solde écartées\.\n\n⚠ Le relevé du 01\/08\/2025/)
   })
 
   it('deux relevés qui se suivent : ni l’aperçu ni l’alerte n’en disent rien', async () => {
@@ -7440,7 +7440,7 @@ describe('BanqueTab — la date de valeur d’un relevé (EXP58-Q4)', () => {
   async function deposer() {
     const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File([CSV_VALEUR], 'releve-juin.csv')] } }) })
-    return screen.findByRole('button', { name: /Importer 2 ligne\(s\)/ })
+    return screen.findByRole('button', { name: /Importer 2 lignes/ })
   }
 
   it('drapeau baissé : ni réglage, ni colonne dans l’aperçu, ni date_valeur dans le lot — l’import d’hier', async () => {
@@ -7470,7 +7470,7 @@ describe('BanqueTab — la date de valeur d’un relevé (EXP58-Q4)', () => {
     expect(lot).toHaveLength(1)
     // Le prélèvement du 02/06 est déjà en base (mêmes date, libellé et montant) : il se reconnaît, la date de valeur à part.
     expect(lot[0].valeur).toEqual([expect.objectContaining({ libelle: 'VIR CLIENT DUPONT', montant: 250, date_valeur: '2025-06-06' })])
-    expect(alertes).toEqual([expect.stringContaining('1 déjà présente(s), ignorée(s)')])
+    expect(alertes).toEqual([expect.stringContaining('1 déjà présente, ignorée')])
   })
 
   // Les listes de choix des colonnes nomment chaque colonne par son numéro ET son titre lu dans l'en-tête (28/11/2026) : le cabinet
