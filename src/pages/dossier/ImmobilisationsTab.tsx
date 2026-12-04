@@ -23,6 +23,10 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { biensFiges, dateFigee } from '../../lib/validationExercice'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { SORTIE_D_IMMOBILISATION_PREVUE } from '../../lib/sortieDImmobilisationEnBase'
+import { lireLesSortiesDImmobilisations, type LectureDesSorties } from '../../lib/sortiesDImmobilisationsLecture'
+import { dotationDeLExerciceAvecSortie } from '../../lib/sortieDImmobilisation'
+import SortieDUnBien from './SortieDUnBien'
 
 const DUREE_DEFAUT_ANNEES = 5
 const COMPTE_IMMOBILISATION_DEFAUT = '218000'
@@ -127,6 +131,10 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan }: { 
   const [bienReprisEnregistrement, setBienReprisEnregistrement] = useState(false)
   // CE QU'UN EXERCICE VALIDÉ A FIGÉ (lib/validationExercice.ts) : la frontière décide des dotations qui ne s'écrivent
   // plus et des dates d'acquisition qui ne s'inscrivent plus au registre ; les exercices validés, de la phrase qui le dit.
+  // LES SORTIES DU REGISTRE (conception 63, SORTIE2), sous `SORTIE_D_IMMOBILISATION_PREVUE` : baissé, la lecture rend l'absence sans
+  // requête, et l'écran ne montre rien de plus.
+  const [lectureSorties, setLectureSorties] = useState<LectureDesSorties | null>(null)
+  const [sortieOuverte, setSortieOuverte] = useState<string | null>(null)
   const { frontiere, anneesValidees } = useExercicesValides()
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
@@ -176,7 +184,10 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan }: { 
           .or(`dossier_id.eq.${dossierId},dossier_id.is.null`).order('id').range(debut, fin),
       ),
     ])
+    // Ne rejette jamais ; le drapeau baissé, sans un appel.
+    const sortiesLues = await lireLesSortiesDImmobilisations(dossierId)
     if (!courante()) return
+    setLectureSorties(sortiesLues)
     setPiecesValidees(lecturePieces.lignes)
     setCategories(lectureCategories.lignes)
     setImmobilisations(lectureImmobilisations.lignes)
@@ -259,6 +270,13 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan }: { 
   // Celles d'un exercice figé par la validation ne sont ni à écrire ni à réclamer : la base n'y écrit plus. Le tableau
   // d'amortissement de chaque bien dit ce qu'il en est (`etatDeLExercice`).
   const dotations = dotationsDuRegistre(immobilisations, natures, ecrituresDotations, ouverture, anneeCourante, frontiere, plan)
+  // La sortie d'un bien, lue (le drapeau levé) ; et pourquoi aucun geste de sortie n'est offert : une lecture partielle.
+  const sortiesLues = lectureSorties?.etat === 'lues' && lectureSorties.dossierId === dossierId ? lectureSorties : null
+  const sortieDuBien = (id: string) => sortiesLues?.sorties.find((s) => s.immobilisation_id === id) ?? null
+  const gestesDeSortieRetenus = lectureSorties?.etat === 'illisibles'
+    ? `Les sorties du registre n’ont pas été lues en entier (${lectureSorties.motif}) : aucun geste. Rechargez la page.`
+    : lectureIncomplete ?? dotationsIncompletes ?? figesIncomplets
+      ? 'Une lecture est partielle (voir plus haut) : aucun geste de sortie. Rechargez la page.' : null
   const aTraiter = dotations.filter((d) => !d.figee && d.etat !== 'ecrite')
   const aEcrire = aTraiter.filter((d) => d.etat !== 'validee' && !d.refus)
   // Ce que la Checklist réclame : un exercice révolu sans sa dotation, ou une dotation qui ne suit plus le
@@ -1013,6 +1031,10 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan }: { 
                               Cumul repris
                             </span>
                           )}
+                          {/* La sortie du registre (conception 63), le drapeau levé seulement. */}
+                          {SORTIE_D_IMMOBILISATION_PREVUE && sortieDuBien(i.id) && (
+                            <span className="badge badge-neutral" style={{ marginLeft: 8 }}>Sorti le {formatDate(sortieDuBien(i.id)!.date_sortie)}</span>
+                          )}
                         </div>
                       </td>
                       <td data-libelle="Nature">
@@ -1034,12 +1056,20 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan }: { 
                         {i.date_mise_en_service ? formatDate(i.date_mise_en_service) : <span className="muted">à l’acquisition</span>}
                       </td>
                       <td data-libelle="Durée" style={{ whiteSpace: 'nowrap' }}>{i.duree_annees} an{i.duree_annees > 1 ? 's' : ''}</td>
-                      <td data-libelle={`Dotation ${exerciceAffiche}`} style={{ fontVariantNumeric: 'tabular-nums' }}>{formatMoney(dotationDeLExercice(i, exerciceAffiche))}</td>
+                      {/* Un bien sorti (conception 63) : la dotation de la 2035, arrêtée à la veille de sa sortie, nulle ensuite. */}
+                      <td data-libelle={`Dotation ${exerciceAffiche}`} style={{ fontVariantNumeric: 'tabular-nums' }}>{formatMoney(sortieDuBien(i.id)
+                        ? dotationDeLExerciceAvecSortie(i, exerciceAffiche, sortieDuBien(i.id)!.date_sortie) : dotationDeLExercice(i, exerciceAffiche))}</td>
                       <td className="td-boutons">
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
                           <button className="btn btn-outline btn-sm" aria-expanded={plansOuverts.has(i.id)} onClick={() => basculerPlan(i.id)}>
                             Tableau
                           </button>
+                          {SORTIE_D_IMMOBILISATION_PREVUE && sortiesLues && (
+                            <button className="btn btn-outline btn-sm" aria-expanded={sortieOuverte === i.id}
+                              onClick={() => setSortieOuverte(sortieOuverte === i.id ? null : i.id)}>
+                              {sortieDuBien(i.id) ? 'Sortie' : 'Sortir ce bien'}
+                            </button>
+                          )}
                           {/* Un bien figé par un exercice validé ne se modifie ni ne se retire plus : sa ligne le dit, au lieu de
                               deux boutons que la base refuserait. */}
                           {figes.has(i.id) ? (
@@ -1121,6 +1151,18 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan }: { 
                               <button type="button" className="btn btn-outline btn-sm" onClick={() => setEdition(null)}>Annuler</button>
                             </div>
                           </form>
+                        </td>
+                      </tr>
+                    )}
+                    {SORTIE_D_IMMOBILISATION_PREVUE && sortiesLues && sortieOuverte === i.id && (
+                      <tr>
+                        <td colSpan={8}>
+                          <SortieDUnBien
+                            key={`${i.id}-${sortieDuBien(i.id)?.modifiee_le ?? 'nouvelle'}`}
+                            dossierId={dossierId} bien={i} sortie={sortieDuBien(i.id)} sorties={sortiesLues.sorties}
+                            immobilisations={immobilisations} conditions={sortiesLues.conditions} anneesValidees={anneesValidees}
+                            gestesRetenus={gestesDeSortieRetenus} relire={load} fermer={() => setSortieOuverte(null)}
+                          />
                         </td>
                       </tr>
                     )}

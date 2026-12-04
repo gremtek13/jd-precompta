@@ -22,6 +22,7 @@ import {
 import { derniereDefinitionSql } from '../test/schema'
 import { banquesDuDossier } from './banqueDuMouvement'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
+import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 
 // LA PIÈCE CITÉE PAR UNE FACTURE REPRISE NE COMPTE QUE SES PAIEMENTS (étape A8c4 ; HISTORIQUE.md, « A8C4 »). Le défaut, confirmé
 // le 10/11/2026 : la pièce citée par une facture reprise (A8-Q5) comptait encore son reste impayé à sa date de pièce
@@ -116,7 +117,7 @@ describe('la pièce citée par une facture reprise ne compte que ses paiements (
   it('la 2035 du cabinet : 100 € de recettes, la pièce jamais dite « sans paiement connu »', () => {
     const d = calculerDeclaration2035(
       2026, [PIECE_CITEE], CATEGORIES, [], [], [], false, AUCUN_PAIEMENT, [], [], PLAN_PAR_DEFAUT, ventes,
-      { etat: 'composees', composition: { dossierId: D, ecritures: [] } }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES,
+      { etat: 'composees', composition: { dossierId: D, ecritures: [] } }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES,
     )
     expect(d.totalRecettes).toBe(100)
     expect(d.sansPaiementConnu).toEqual([])
@@ -125,7 +126,7 @@ describe('la pièce citée par une facture reprise ne compte que ses paiements (
   it('témoin : chacune des deux sources seule compte 100 € ; une pièce que rien ne cite s’écrit au 706, à sa date', () => {
     const sansPiece = calculerDeclaration2035(
       2026, [], CATEGORIES, [], [], [], false, AUCUN_PAIEMENT, [], [], PLAN_PAR_DEFAUT, ventes,
-      { etat: 'composees', composition: { dossierId: D, ecritures: [] } }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES,
+      { etat: 'composees', composition: { dossierId: D, ecritures: [] } }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES,
     )
     expect(sansPiece.totalRecettes).toBe(100)
     const sansReprise = projectionAnnuelle(
@@ -154,7 +155,7 @@ describe('la pièce citée par une facture reprise ne compte que ses paiements (
     expect(lignes.map((l) => [l.compte, l.date, l.montant])).toEqual([['706000', '2026-11-25', 40]])
     const d = calculerDeclaration2035(
       2026, [PIECE_CITEE], CATEGORIES, [], [], [], false, avant, [], [], PLAN_PAR_DEFAUT, ventes,
-      { etat: 'composees', composition: { dossierId: D, ecritures: [] } }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES,
+      { etat: 'composees', composition: { dossierId: D, ecritures: [] } }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES,
     )
     expect(d.totalRecettes).toBe(140)
   })

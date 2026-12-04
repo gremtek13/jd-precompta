@@ -27,6 +27,7 @@ import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT, modeleDeTest } from '../test/
 import { banquesDuDossier } from './banqueDuMouvement'
 import { INVENTAIRE_SANS_OBJET } from './inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from './departDuClient'
+import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 
 // RELECTURE INDÉPENDANTE DU PAIEMENT D'UNE PIÈCE PAR LA CAISSE (ligne 26.6, lots C8, C9a et C9b ; CAISSE-Q4, (B)), AVANT QUE
 // LE DRAPEAU NE SE LÈVE. Chaque défaut confirmé y était prouvé par un `it.fails`, le drapeau `PAIEMENT_PAR_LA_CAISSE_EXPORTE`
@@ -115,7 +116,7 @@ function donnees(o: Surcharges = {}): DonneesDeValidation {
   const declaration = calculerDeclaration2035(
     base.annee, [...base.piecesValidees], [...base.categories], [...base.immobilisations], [], [...base.vehicules],
     base.assujettiTva, paiements, [], base.declarationsTva, PLAN_PAR_DEFAUT, ventesFactureesVides('d1'),
-    { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES,
+    { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES,
   )
   const concordance = concordance2035(
     declaration, base.ecritures,

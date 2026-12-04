@@ -766,6 +766,9 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
     + 'son propre test (DeuxFacteursDesComptes.test.tsx) éprouve « Chargement… » avant la lecture et aucun geste illisible',
   'components/BarreDossiers.tsx': 'reçoit la liste des dossiers de la coque (Layout, montée ici) et son état de chargement',
   'pages/dossier/StatutTvaCard.tsx': 'reçoit le statut de TVA du dossier ; n’écrit que sur « Enregistrer »',
+  'pages/dossier/SortieDUnBien.tsx': 'drapeau `SORTIE_D_IMMOBILISATION_PREVUE` baissé : ImmobilisationsTab ne la monte pas ; levé, elle '
+    + 'reçoit de l’onglet le bien, sa sortie et toutes celles du dossier, lues en entier, et ne lit rien ; aucun geste sur une lecture '
+    + 'partielle (son propre test, SortieDUnBien.test.tsx) ; n’écrit que sur « Sortir du registre », « Corriger » et « Retirer la sortie »',
   'pages/dossier/PremiereAnneeTenueCard.tsx': 'drapeau `PREMIERE_ANNEE_TENUE_PREVUE` baissé : InformationsTab ne la monte pas ; levé, elle '
     + 'ne lit rien — elle reçoit la première année et la version du dossier lus par la page (DossierDetail), et ne se monte pas quand '
     + 'cette lecture ne portait pas la colonne ; son test (PremiereAnneeTenueCard.test.tsx) éprouve le refus avant le clic, un seul '

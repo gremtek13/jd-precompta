@@ -16,6 +16,7 @@ import type {
 } from './types'
 import type { VentesFacturees } from './ventesFacturees'
 import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
+import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 
 // CE QUE L'ÉCRAN DE LA REVUE ANALYTIQUE (ligne 41, étape R5, phase C) DONNE AU MODULE ET CE QU'IL EN MONTRE. Le calcul, les
 // états et les refus sont ceux de `lib/revueAnalytique.ts` : rien ici ne les réécrit. Ce fichier est PUR (il ne lit rien
@@ -104,7 +105,7 @@ export function declarationPourLaRevue(
   const comptees = cotisationsComptees(d.cotisations, rapprochees, modele.mode)
   return calculerDeclaration2035(
     annee, d.piecesValidees, d.categories, d.immobilisations, comptees, d.vehicules, assujettiTva, paiements, parts, d.declarationsTva,
-    modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres,
+    modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, SORTIES_ABSENTES,
   )
 }
 

@@ -32,6 +32,7 @@ import { bilanDeLExercice } from './bilan'
 import { INVENTAIRE_DES_CONTROLES_SANS_OBJET } from './inventaireDesControles'
 import { ventesDuReleve } from './mouvementsDesVentes'
 import { defautsDeNumerotation } from './validationExercice'
+import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 
 // LES OPTIMISATIONS DU BANC DE CHARGE RENDENT CE QUE RENDAIT LE CODE D'AVANT, À L'OCTET (27/11/2026 ; outils/charge/annee.mts,
 // HISTORIQUE.md « LE BANC DE CHARGE D'UNE ANNÉE, AU NIVEAU D'AUJOURD'HUI »). Chaque calcul accéléré — `dateAParis` et
@@ -179,7 +180,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
     mode: MODELE.mode, plan: PLAN, banques: BANQUES,
   })
   if (pourLa2035.etat !== 'pret') throw new Error(pourLa2035.etat)
-  const declaration = calculerDeclaration2035(ANNEE, a.pieces, CATEGORIES, a.immobilisations, comptees, [], false, paiements, parts, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, a.libres)
+  const declaration = calculerDeclaration2035(ANNEE, a.pieces, CATEGORIES, a.immobilisations, comptees, [], false, paiements, parts, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, a.libres, SORTIES_ABSENTES)
   const concordance = concordance2035(declaration, brouillon, {
     piecesValidees: new Set(a.pieces.map((p) => p.id)), piecesImmobilisees: new Set(a.immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(a.lignes),

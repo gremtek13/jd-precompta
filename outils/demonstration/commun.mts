@@ -31,6 +31,7 @@ import { CHAMPS_BNC_NON_EXPORTES, type ChampsBncDuFec } from '../../src/lib/fec'
 import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
 import type { ChampsBncDeLaValidation } from '../../src/lib/prealablesValidation'
 import { frontiereDeValidation } from '../../src/lib/validationExercice'
+import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
 
 
 export const PREFIXE = 'de300000-0000-4000-8'
@@ -121,7 +122,7 @@ export function pourLa2035Pret(p: ReturnType<typeof ecrituresDesVentesPourLa2035
 }
 export function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu, aujourdHui: string) {
   const m = moteurs(lu)
-  const declaration = calculerDeclaration2035(an, m.validees, lu.categories, lu.immobilisations, m.comptees, lu.vehicules, false, m.paiements, m.partsReleve, [], PLAN, m.ventes, pourLa2035Pret(m.pourLa2035), recettesPourLesMoteurs(recettesDeCaisseDuDossier({ dossierId: DOSSIER, enBase: true, lignes: lu.caisse, complete: true, motif: null }, DOSSIER, lu.categories, false))!, ECRITURES_LIBRES_ABSENTES)
+  const declaration = calculerDeclaration2035(an, m.validees, lu.categories, lu.immobilisations, m.comptees, lu.vehicules, false, m.paiements, m.partsReleve, [], PLAN, m.ventes, pourLa2035Pret(m.pourLa2035), recettesPourLesMoteurs(recettesDeCaisseDuDossier({ dossierId: DOSSIER, enBase: true, lignes: lu.caisse, complete: true, motif: null }, DOSSIER, lu.categories, false))!, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES)
   const valeurs = valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs
   const concordance = concordance2035(declaration, lu.brouillon, {
     piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set(lu.immobilisations.map((i) => i.piece_id ?? '')),

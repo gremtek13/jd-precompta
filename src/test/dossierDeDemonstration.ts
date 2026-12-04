@@ -69,6 +69,7 @@ import { ecritureDuVirementPersonnel } from '../lib/virementPersonnel'
 import { NON_VALIDEE } from './ecritures'
 import { modeleDeTest } from './modeles'
 import { ACHATS, AUTRE, FRAIS_BANCAIRES, LOYER, RECETTES } from './repetitionDUneAnnee'
+import { SORTIES_ABSENTES } from '../lib/sortieDImmobilisation'
 
 // ── L'identité du dossier ────────────────────────────────────────────────────────────────────────────────────────────
 export const DOSSIER_DE_DEMONSTRATION = 'de305000-0000-4000-8000-000000000001'
@@ -492,7 +493,7 @@ export function controlesDuDossier(contenu: Record<string, Ligne[]>, categories:
   if (pourLa2035.etat !== 'pret') throw new Error(`Les ventes de la 2035 ne sont pas prêtes : ${pourLa2035.etat}`)
   const comptees = cotisationsComptees(cotisations, lignes, MODELE.mode)
   const partsReleve = partsDuReleve(lignes, cats, [], ASSUJETTI)
-  const declaration2025 = calculerDeclaration2035(2025, piecesValidees, cats, immobilisations, comptees, vehicules, ASSUJETTI, paiements, partsReleve, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, ECRITURES_LIBRES_ABSENTES)
+  const declaration2025 = calculerDeclaration2035(2025, piecesValidees, cats, immobilisations, comptees, vehicules, ASSUJETTI, paiements, partsReleve, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES)
   const concordance2025 = concordance2035(declaration2025, ecritures.filter((e) => e.date.startsWith('2025-')), {
     piecesValidees: new Set(piecesValidees.map((x) => x.id)), piecesImmobilisees: new Set(immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lignes),

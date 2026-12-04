@@ -17,6 +17,7 @@ import {
   B_SITUATION, CATEGORIES_COMMUNES, D_BALANCE, D_SITUATION, REGISTRE, releveA, releveB, tableauDuPret,
   type MouvementDeReference, type PieceDeReference,
 } from './donnees'
+import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
 
 // NOS CHIFFRES SUR LES DOSSIERS DE RÉFÉRENCE, par les moteurs de l'application et dans l'ordre où les écrans les
 // appellent (ClotureTab, TvaTab, ImmobilisationsTab, BilanTab). Ils se calculent et se FIGENT avant que l'expert-comptable
@@ -86,7 +87,7 @@ function dossierA() {
   const paiements = paiementsDesPieces(lignes, [], [], [])
   const parts = partsDuReleve(lignes, categories, [], false)
   const comptees = cotisationsComptees(cotisations, lignes, 'tresorerie')
-  const d = calculerDeclaration2035(2025, pieces, categories, immobilisations, comptees, vehicules, false, paiements, parts, [])
+  const d = calculerDeclaration2035(2025, pieces, categories, immobilisations, comptees, vehicules, false, paiements, parts, [], SORTIES_ABSENTES)
   const { valeurs, postesSansCase } = valeursDesCases(d)
   const auxEuros = arrondirPourFormulaire(valeurs, 2025)
   const refusDeCotisation = comptees.filter((c) => c.refus !== null).map((c) => ({ id: c.cotisation.id, refus: c.refus }))

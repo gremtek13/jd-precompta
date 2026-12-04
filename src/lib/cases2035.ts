@@ -675,6 +675,16 @@ export function valeursDesCases(declaration: Declaration2035, saisies: readonly 
     valeurs.set(s.code, ((valeurs.get(s.code) ?? 0) * 100 + s.centimes) / 100)
   }
 
+  // LA PLUS OU MOINS-VALUE NETTE À COURT TERME DES BIENS SORTIS (conception 63, SORTIE3) : CB (ligne 35) ou CK (ligne 42). Une
+  // sortie dont le module refuse le calcul les tait toutes deux — un report partiel serait plausible et faux ; le préalable qui en
+  // retiendra la validation (`sorties-a-reprendre`) reste à écrire avant la levée du drapeau, l'écran de la sortie le disant
+  // d'ici là. Les sorties absentes (le drapeau baissé) : rien, la 2035 d'hier.
+  const pmv = declaration.plusEtMoinsValues
+  if (pmv && pmv.refus.length === 0 && pmv.report2035B) {
+    const { case: code, montant } = pmv.report2035B
+    valeurs.set(code, ((valeurs.get(code) ?? 0) * 100 + montant) / 100)
+  }
+
   calculerLesCasesCalculees(valeurs, declaration.annee)
 
   for (const [code, montant] of valeurs) valeurs.set(code, Number(montant.toFixed(2)))

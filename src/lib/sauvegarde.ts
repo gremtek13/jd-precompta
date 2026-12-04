@@ -37,6 +37,7 @@ import { MODELE_DU_CABINET_PREVU, TABLES_DU_MODELE_DU_CABINET } from './modeleDu
 import { COPIE_DES_FICHIERS_PREVUE, TABLES_DES_COPIES_DES_FICHIERS } from './copieDesFichiers'
 import { INVENTAIRE_PREVU, TABLES_DE_L_INVENTAIRE } from './inventaire'
 import { STOCKS_PREVUS, TABLES_DES_STOCKS } from './stocks'
+import { SORTIE_D_IMMOBILISATION_PREVUE, TABLES_DES_SORTIES_D_IMMOBILISATIONS } from './sortieDImmobilisationEnBase'
 import { EXERCICES_DECALES_PREVUS, TABLES_DES_EXERCICES } from './exercices'
 import { AFFECTATION_PREVUE, TABLES_DE_L_AFFECTATION } from './affectationDuResultat'
 import { PARAMETRES_DES_COTISATIONS_EXPORTES } from './parametresDesCotisations'
@@ -683,6 +684,20 @@ export function auPlanDesStocks(table: string, prevus: boolean): boolean {
   return prevus || !(TABLES_DES_STOCKS as readonly string[]).includes(table)
 }
 
+// LES SORTIES DU REGISTRE (conception 63 ; migration `sorties_d_immobilisations`, PRÉPARÉE le 04/12/2026) : une sortie par bien.
+// Sous le drapeau de la migration (`SORTIE_D_IMMOBILISATION_PREVUE`, src/lib/sortieDImmobilisationEnBase.ts), baissé : la production
+// n'a pas la table, et la lire ferait échouer toute sauvegarde. Ses relations : le dossier et le bien, en cascade (le bien retiré
+// emporte sa sortie, que la garde refuse quand elle est d'un exercice validé). Son rang : juste après les immobilisations, qu'elle
+// cite, donc bien avant les exercices validés — réinsérée après eux, sa garde la refuserait (« un bien n'y sort plus du
+// registre »). Son chemin, direct ; sa clé, la commune ; aucune vague. La restauration la réinsère par la porte que sa policy
+// ouvre au super-administrateur (`admin_du_dossier`), son auteur et ses instants tels qu'ils ont été écrits : la garde ne pose
+// `modifiee_le` qu'à une mise à jour. sauvegardeSortiesDImmobilisations.test.ts éprouve le plan prévu et le plan du jour.
+
+/** Une table au plan, côté sorties du registre : toutes, sauf la sienne tant que sa migration n'est pas en base. */
+export function auPlanDesSortiesDImmobilisations(table: string, prevue: boolean): boolean {
+  return prevue || !(TABLES_DES_SORTIES_D_IMMOBILISATIONS as readonly string[]).includes(table)
+}
+
 /** Une relation au graphe du jour, côté stocks : celle du brouillon vers un stock attend la migration, comme la table. */
 export function auGrapheDesStocks(r: Pick<Relation, 'enfant' | 'parent'>, prevus: boolean): boolean {
   const tables = TABLES_DES_STOCKS as readonly string[]
@@ -855,6 +870,7 @@ export function auPlanAujourdHui(table: string): boolean {
     && auPlanDesCopiesDesFichiers(table, COPIE_DES_FICHIERS_PREVUE)
     && auPlanDeLInventaire(table, INVENTAIRE_PREVU)
     && auPlanDesStocks(table, STOCKS_PREVUS)
+    && auPlanDesSortiesDImmobilisations(table, SORTIE_D_IMMOBILISATION_PREVUE)
     && auPlanDesExercices(table, EXERCICES_DECALES_PREVUS)
     && auPlanDeLAffectation(table, AFFECTATION_PREVUE)
     && auPlanDesOptionsDesCabinets(table, OPTIONS_DES_CABINETS_EN_BASE)
@@ -1249,6 +1265,9 @@ export const RELATIONS_PREVUES: readonly Relation[] = [
   { enfant: 'stocks_de_cloture', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'stocks_de_cloture', parent: 'pieces', colonne: 'piece_citee_id', aLaSuppression: 'bloque' },
   { enfant: 'ecritures_brouillon', parent: 'stocks_de_cloture', colonne: 'stock_de_cloture_id', aLaSuppression: 'bloque' },
+  // Les sorties du registre (conception 63 ; migration `sorties_d_immobilisations`, préparée) : le dossier et le bien, en cascade.
+  { enfant: 'sorties_d_immobilisations', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
+  { enfant: 'sorties_d_immobilisations', parent: 'immobilisations', colonne: 'immobilisation_id', aLaSuppression: 'cascade' },
   // L'affectation du résultat (lignes 33 et 45, AFF2 ; migration `affectation_du_resultat`, préparée) : la décision et sa
   // répartition partent avec leur dossier ; la ligne du brouillon vers sa décision, sans action.
   { enfant: 'affectations_du_resultat', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
@@ -1565,6 +1584,9 @@ export const ORDRE_RESTAURATION_PREVU: readonly string[] = [
   'tiers_categories',
   'tiers_categories_cabinet',
   'immobilisations',
+  // La sortie d'un bien (conception 63, préparée) : juste après le bien qu'elle cite, avant les exercices validés dont le gel la
+  // refuserait.
+  'sorties_d_immobilisations',
   'lignes_bancaires',
   // L'association d'un paiement de l'assurance maladie à son crédit (NOE5, en production) : après le mouvement, le paiement déjà
   // réinséré ; une place qu'aucun voisin ne fixe — l'essai de restauration la met après `lignes_bancaires`.
@@ -2169,6 +2191,7 @@ export const CHEMINS_DOSSIER_PREVUS: Readonly<Record<string, CheminDossier>> = {
   saisies_2035: { acces: 'direct' },
   saisies_2035e: { acces: 'direct' },
   stocks_de_cloture: { acces: 'direct' },
+  sorties_d_immobilisations: { acces: 'direct' },
   exercices: { acces: 'direct' },
   affectations_du_resultat: { acces: 'direct' },
   lignes_d_affectation: { acces: 'direct' },

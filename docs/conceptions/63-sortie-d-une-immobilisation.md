@@ -136,3 +136,42 @@ Chacune a sa recommandation ; le module suit la recommandation en attendant.
   2035 seule (B).
 - **SORTIE-Q10 — L'étalement sur trois ans d'une plus-value nette à court terme** (option, § 80 à 130) : plus tard, dit à l'écran
   comme non traité (A, recommandée) ; ou dès SORTIE3 (B).
+
+## 8. Les écritures de la sortie (SORTIE-Q9 (A)) : la migration à écrire, pas écrite
+
+Fait au 04/12/2026, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé (SORTIE2 et SORTIE3, sans toucher à `supabase/`) : la lecture
+(`lib/sortiesDImmobilisationsLecture.ts`), le plan de sauvegarde (la table après `immobilisations`, avant `exercices_valides`),
+l'écran (`pages/dossier/SortieDUnBien.tsx`, règles et mots dans `lib/sortieDImmobilisationVue.ts`), la 2035 (dernier paramètre
+`sorties`, obligatoire : CH arrêtée à la veille, CB ou CK ; `sortiesDImmobilisationsAppelants.test.ts`). Les écritures demandent une
+migration de plus, conçue ici :
+
+- **Deux rôles neufs** au catalogue (`roles_comptables`), au plan de chaque dossier par défaut : la valeur comptable des éléments
+  d'actif cédés (675 dans le plan général) et le produit des cessions (775) ; en engagement, la créance sur cession (462). Leur
+  numérotation est à vérifier dans le règlement ANC n° 2022-06 (exercices ouverts depuis le 1er janvier 2025) avant d'écrire la
+  migration : rien n'en a été lu ici.
+- **L'écriture de la sortie**, datée du jour de sortie, journal des opérations diverses : au débit le cumul des amortissements
+  pratiqués jusqu'à la veille (le 28… du bien, `compteAmortissement`) et la valeur nette au 675 ; au crédit la valeur d'origine au
+  compte du bien. Le prix : en trésorerie, le crédit du relevé se classe au 775 (jamais en ligne 1 de la 2035) ; un retrait, la
+  valeur vénale au 775 face au compte de l'exploitant ; en engagement, 462 / 775 puis le règlement solde le 462. Un bien mixte :
+  l'écriture porte le bien entier, la quote-part ne joue que dans la 2035 (SORTIE-Q2 (A)).
+- **`ecrire_dotation_amortissement` remplacée** : elle refait aujourd'hui la dotation de l'année ENTIÈRE et refuse toute autre ;
+  la nouvelle lit la sortie du bien dans la même transaction et arrête la dernière à la veille, aucune après. Elle part du corps
+  en production le jour du collage, son empreinte vérifiée (`remplacementsDesPreparees.test.ts`).
+- **Une colonne de source neuve du brouillon**, `sortie_id` (cascade depuis la sortie), écrite par une fonction `security definer`
+  qui recompose l'écriture en entiers et la compare en multiensemble (le modèle de `ecrire_vente_facturee`) ; la contrainte « sans
+  autre source » d'hier intacte, une contrainte par paire avec chaque colonne déjà là ; la relation au plan de sauvegarde.
+- **Une garde sur `immobilisations`** : l'acquisition déplacée après la sortie, la valeur ou la durée changées, le cumul repris
+  posé après elle, refusés ; et l'empreinte de la validation (forme 2) scelle la sortie.
+- **La concordance** : par sortie, le résultat (prix − valeur nette, le bien entier) contre 775 − 675 ; le partage court / long
+  terme et la quote-part restent à la 2035 seule.
+
+**Ce qui reste faux sans elle, le drapeau levé** (l'écran le dit, `PHRASE_DES_ECRITURES`) : le bien et ses amortissements restent
+à l'actif de la balance, du bilan et du FEC ; la dotation de l'année s'écrit entière au brouillon, la 2035 l'arrête à la veille, et
+la concordance montre l'écart sur la ligne des dotations ; le prix encaissé se classe à la main hors des recettes, sinon il compte
+deux fois (en AA et en CB). Ne lever le drapeau qu'avec cette migration, ou en acceptant ces écarts par une décision du cabinet.
+
+Restent aussi, sans migration : le préalable `sorties-a-reprendre` (une sortie que le module refuse tait CB et CK ; elle devra
+retenir la validation) ; le cadre II imprimé sur la 2035-SD (`lib/gabarit2035SD.ts` : les lignes sont calculées,
+`plusEtMoinsValues.cadreII`, pas placées) ; la revue analytique, la situation intermédiaire, l'estimation, `dotationsDuRegistre`
+et l'assistant, qui ne lisent pas les sorties (la revue est l'exception comptée qui retient la levée) ; le bloc de `rls.sql` et de
+`restauration.sql`, à rejouer sur une réplique.

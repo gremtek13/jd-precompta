@@ -28,6 +28,7 @@ import { envoisDuLot, type PropositionRegle } from './reglesAffectation'
 import type { LigneBalance } from './balanceImport'
 import type { PaiementsDesPieces } from './rattachement'
 import type { Categorie, CotisationDeclaree, DeclarationTva, EcritureBrouillon, Immobilisation, NatureImmobilisation, Piece } from './types'
+import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 
 // LE PLAN EST LA SEULE SOURCE DES COMPTES DE RÔLE (ligne 43, étape PC3 ; conception, § 5.1 et § 5.2). Chaque composition
 // de l'application — et chaque contrôle qui la recompose — se joue sous le plan par défaut et sous le plan décalé, où
@@ -164,7 +165,7 @@ describe('le plan est un paramètre OBLIGATOIRE', () => {
       // @ts-expect-error — omis
       dotationsDuRegistre([x.bien], x.natures, x.ecritures, null, 2026, null)
       // @ts-expect-error — omis
-      calculerDeclaration2035(2026, [x.piece], x.categories, [x.bien], [], [], true, x.paiements, [], x.declarations)
+      calculerDeclaration2035(2026, [x.piece], x.categories, [x.bien], [], [], true, x.paiements, [], x.declarations, SORTIES_ABSENTES)
       // @ts-expect-error — omis
       comptesDeBilanProposes()
       // @ts-expect-error — omis
