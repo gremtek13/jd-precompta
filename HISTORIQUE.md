@@ -59132,3 +59132,15 @@ et le FEC fictif inchangés. `pisteAudit` prend les parts en paramètre obligato
 étendu, l'accessoire homonyme de `PaquetDArchiveBouton` écarté par son import) et cite raison, repas ou fraction et montants, jamais
 un texte libre ; la colonne « Part personnelle » n'existe que si une ligne en porte. Ouverte : PARTNDF-Q1 (une note à part
 remboursée par la banque, un ancien rapprochement, rend une écriture déséquilibrée, dite, jamais muette).
+
+### 04/12/2026 — LPF-030 ET CCOM-037 : LA DOCUMENTATION JOINTE AU PAQUET D'ARCHIVE, NOMMÉE PAR SON EMPREINTE (SANS MIGRATION)
+
+(Agent architecte, sans base ni Edge Function ; comparaison n° 7, rang 04.) Le paquet joignait la documentation du jour du téléchargement ;
+son SHA-256 figurait déjà dans les FICHIERS, sans être dit comme sa version. Le manifeste porte désormais une section AJOUTÉE juste avant
+les FICHIERS (`ENTETE_DE_LA_DOCUMENTATION`) : chemin, taille et SHA-256 de chaque document joint, que ce SHA-256 retrouve le texte dans
+l'historique du dépôt, et si la fabrication suit la validation ; `PaquetFabrique.documentationJointe` en plus. Aucun fichier de plus
+(`nb_fichiers` inchangé pour `enregistrer_paquet_telecharge`), aucune ligne d'hier changée : la section retirée redonne à l'octet le
+manifeste d'avant (SHA-256 03548f36… relevé au commit 3420ee36), qui se lit à sa ligne des FICHIERS (`documentationsDuManifeste`) et
+s'atteste au SHA-256 gardé en base (`attesterLeManifeste`). Aucun identifiant de version n'est injecté au build (`vite.config.ts`,
+`deploy.yml`) : rien n'en est écrit, DOCV-Q1 et DOCV-Q2 posées. Sources : BOI-CF-COM-10-10-30 (03/09/2025), § 60 (la documentation de
+toutes les versions successives) ; Légifrance (L102 B) ne s'est pas ouvert. Deux mutations tuées sur deux. Comparaison : 3 « dite », 4 « à la main ».

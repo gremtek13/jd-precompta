@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import JSZip from 'jszip'
 import {
-  ENTETE_DES_FICHIERS, ENTETE_DU_PDF_2035, INVENTAIRE_DU_PAQUET_SANS_OBJET, MARQUE_NON_VERIFIEE, NOM_DE_LA_DOCUMENTATION, NOM_DU_MANIFESTE, fabriquerLePaquet, nomDuPaquet,
+  ENTETE_DE_LA_DOCUMENTATION, ENTETE_DES_FICHIERS, ENTETE_DU_PDF_2035, attesterLeManifeste, documentationsDuManifeste, INVENTAIRE_DU_PAQUET_SANS_OBJET, MARQUE_NON_VERIFIEE, NOM_DE_LA_DOCUMENTATION, NOM_DU_MANIFESTE, fabriquerLePaquet, nomDuPaquet,
   nomsDesOriginaux, piecesCiteesParLExercice, piecesSansEmpreinte, sha256Hex, type EntreesDuPaquet, type OriginalLu, type PieceDuPaquet,
 } from './paquetDArchive'
 import { genererPisteAuditCsv } from './pisteAudit'
@@ -76,6 +76,47 @@ describe('le paquet d’archive d’un exercice validé', () => {
     expect(manifeste).toContain(`${ENTETE_DU_PDF_2035} : 2035-2025.pdf, les pages 2035-A et 2035-B`)
     expect(manifeste).not.toMatch(/AVERTISSEMENT|NON PLACÉES|NON PRODUIT/)
     expect(paquet.avisDuPdf2035).toBeNull()
+  })
+
+  // LPF-030, CCOM-037 (comparaison n° 7, rang 04) : la documentation jointe nommée par son empreinte, dans une section AJOUTÉE.
+  // Le SHA-256 du manifeste que ces entrées donnaient AVANT la section (relevé le 04/12/2026, au commit 3420ee36) : retirer
+  // la section doit le redonner à l'octet près — aucune ligne d'hier n'a changé.
+  const MANIFESTE_D_HIER_SHA256 = '03548f36d00aa07529aae3e9ba50e6bced002a2dccfea674f3ea7406e7679d5f'
+
+  it('le manifeste nomme la documentation jointe par son SHA-256, dans une section ajoutée (LPF-030)', async () => {
+    const e = await entrees()
+    const paquet = await fabriquerLePaquet(e)
+    if (!paquet.ok) throw new Error(paquet.message)
+    const attendue = { chemin: NOM_DE_LA_DOCUMENTATION, taille: encodeur.encode(e.documentation).length, sha256: await sha256Hex(encodeur.encode(e.documentation)) }
+    expect(paquet.documentationJointe).toEqual([attendue])
+    expect(documentationsDuManifeste(paquet.manifeste)).toEqual({ source: 'section', documents: [attendue] })
+    // La section dit que la fabrication suit la validation, et qu'aucun identifiant de version n'est porté.
+    expect(paquet.manifeste).toContain('Jointe le 2026-11-11, après la validation du 2026-01-15')
+    expect(paquet.manifeste).toContain('Aucun identifiant de version de l’application n’est porté ici')
+    // La section retirée : le manifeste d'hier, à l'octet près ; il se lit (sa ligne des FICHIERS) et s'atteste comme hier.
+    const lignes = paquet.manifeste.split('\n')
+    const debut = lignes.indexOf(ENTETE_DE_LA_DOCUMENTATION) - 1
+    const fin = lignes.indexOf(ENTETE_DES_FICHIERS) - 1
+    expect(lignes[debut]).toBe('')
+    const dHier = [...lignes.slice(0, debut), ...lignes.slice(fin)].join('\n')
+    expect(await sha256Hex(encodeur.encode(dHier))).toBe(MANIFESTE_D_HIER_SHA256)
+    expect(documentationsDuManifeste(dHier)).toEqual({ source: 'fichiers', documents: [attendue] })
+    expect(await attesterLeManifeste(dHier, MANIFESTE_D_HIER_SHA256)).toBe(true)
+    expect(await attesterLeManifeste(paquet.manifeste, paquet.empreinteDuManifeste)).toBe(true)
+    // Une retouche d'un caractère, ou une empreinte gardée illisible, ne s'atteste pas.
+    expect(await attesterLeManifeste(`${dHier} `, MANIFESTE_D_HIER_SHA256)).toBe(false)
+    expect(await attesterLeManifeste(dHier, MANIFESTE_D_HIER_SHA256.toUpperCase())).toBe(false)
+    // Le nombre de fichiers que la base enregistre ne change pas : la section n'ajoute aucun fichier.
+    expect(paquet.fichiers).toHaveLength(7)
+    expect(documentationsDuManifeste('un texte quelconque')).toEqual({ source: 'fichiers', documents: [] })
+  })
+
+  it('fabriqué le jour de la validation, le manifeste dit la documentation en vigueur à la validation', async () => {
+    const e = await entrees()
+    const paquet = await fabriquerLePaquet({ ...e, fabriqueLe: new Date('2026-01-15T18:00:00Z') })
+    if (!paquet.ok) throw new Error(paquet.message)
+    expect(paquet.manifeste).toContain('Jointe le jour de la validation (2026-01-15) : c’est la documentation en vigueur à la validation.')
+    expect(paquet.manifeste).not.toContain('après la validation')
   })
 
   it('une piste d’audit refusée (lue en partie) ou vide refuse TOUT le paquet (INAL3c)', async () => {
