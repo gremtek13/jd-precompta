@@ -535,13 +535,47 @@ describe('Barre latérale — la navigation du client', () => {
     expect(reste).not.toContain('nav-hors-barre-du-bas { display: none; }')
   })
 
-  it('chacune des cinq entrées de gestion porte la classe qui la retire de la barre du bas', () => {
-    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'Layout.tsx'), 'utf8')
-    for (const route of ['/mes-documents', '/mes-lettres-de-mission', '/mes-achats', '/mes-notes-de-frais', '/mes-demandes', '/ma-tresorerie']) {
-      const ligne = source.split('\n').find((l) => l.includes(`<NavLink to="${route}"`))
-      expect(ligne, route).toBeDefined()
-      expect(ligne, route).toContain('nav-hors-barre-du-bas')
-    }
+  // MOB-Q1 (A) : la barre du bas du téléphone ne porte que quatre entrées — l'accueil, les pièces, puis les deux premières ouvertes
+  // parmi les ventes, la banque, la caisse et les comptes (lib/barreDuBasDuClient.ts) ; toute autre porte la classe qui la retire
+  // de la barre du bas, et vit dans le menu « … ». La barre latérale d'ordinateur garde tout.
+  describe('la barre du bas du téléphone : quatre entrées, le reste au menu « … » (MOB-Q1 (A))', () => {
+    afterEach(() => { compte.droitsParDossier = {}; compte.dossierActifId = null })
+    const dansLaBarreDuBas = () => within(within(barre()).getByRole('navigation')).getAllByRole('link')
+      .filter((l) => !l.className.includes('nav-hors-barre-du-bas')).map((l) => l.getAttribute('title'))
+
+    it('toutes les cases cochées : l’accueil, les pièces, les ventes et la banque ; les autres hors de la barre, dans le menu', async () => {
+      compte.dossierActifId = 'societe-1'
+      compte.droitsParDossier = { 'societe-1': {
+        ventes: true, banque: true, caisse: true, comptes: true, documents: true, achats: true, frais: true, dossier: true,
+      } }
+      await afficher('/mes-pieces')
+      expect(dansLaBarreDuBas()).toEqual(['Accueil', 'Mes pièces', 'Mes ventes', 'Ma banque'])
+      const toutes = within(within(barre()).getByRole('navigation')).getAllByRole('link').map((l) => l.getAttribute('title'))
+      expect(toutes.length).toBeGreaterThan(8)
+      fireEvent.click(within(barre()).getByRole('button', { name: 'Plus d\'options' }))
+      const menu = barre().querySelector('.sidebar-actions-mobile .options-menu') as HTMLElement
+      const auMenu = within(menu).getAllByRole('link').map((l) => l.textContent)
+      // Les entrées du client que la barre du bas ne porte pas, puis celles du compte.
+      expect(auMenu).toEqual([...toutes.filter((t) => !['Accueil', 'Mes pièces', 'Mes ventes', 'Ma banque'].includes(t ?? '')), 'Sécurité du compte'])
+      expect(auMenu).toEqual(expect.arrayContaining(['Ma caisse', 'Mes comptes', 'Mon échéancier', 'Mes informations', 'Ma simulation']))
+      // Toujours une seule `<nav>` dans la barre : le menu n'en est pas une.
+      expect(barre().querySelectorAll('nav')).toHaveLength(1)
+    })
+
+    it('sans « Ventes » ni « Banque » : la caisse et les comptes prennent les deux places', async () => {
+      compte.dossierActifId = 'societe-1'
+      compte.droitsParDossier = { 'societe-1': { caisse: true, comptes: true, dossier: true } }
+      await afficher('/mes-pieces')
+      expect(dansLaBarreDuBas()).toEqual(['Accueil', 'Mes pièces', 'Ma caisse', 'Mes comptes'])
+    })
+
+    it('aucune case : l’accueil et les pièces seuls ; l’échéancier, les informations et la simulation au menu', async () => {
+      await afficher('/mes-pieces')
+      expect(dansLaBarreDuBas()).toEqual(['Accueil', 'Mes pièces'])
+      fireEvent.click(within(barre()).getByRole('button', { name: 'Plus d\'options' }))
+      const menu = barre().querySelector('.sidebar-actions-mobile .options-menu') as HTMLElement
+      expect(within(menu).getByRole('link', { name: /Ma simulation/ })).toBeTruthy()
+    })
   })
 
   it('désigne l’accueil comme l’écran affiché', async () => {

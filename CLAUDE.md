@@ -447,6 +447,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   PART, jamais une règle recopiée ; une saisie RETIENT la version qu'elle remplace ; une confirmation NOMME ce qui
   part ; « par le client » au cabinet seul, sur des accès lus en entier, jamais deviné ; les mots du client passent
   `MOTS_DU_CABINET` (aucun onglet, tutoiement), ses refus `REECRITURES_CLIENT`. Écran par écran :
+  - Téléphone du client : la barre du bas porte quatre entrées, le reste au menu « … » et en tuiles (MOB-Q1 (A), `lib/barreDuBasDuClient.ts`) ; « À encaisser » sur toute facture validée, avoirs déduits (ENC-Q1 (A)) ; la CVAE hors de l'échéancier d'un dossier en trésorerie (CVAE-Q1 (A)) ; plus de « J'ai payé » quand les déclarations couvrent le TTC (ACHREG-Q1 (B)) → « CINQ RÉPONSES D'ÉCRAN DE L'ESPACE CLIENT ».
   - « Mes ventes › Factures » sous `mesVentesOuvertes`, la case de la société AFFICHÉE relue ; sans « Banque », rien de
     la banque → « « MES VENTES › FACTURES » ». « Tes plateformes » : ni réception ni secret → « LES CONNEXIONS DU CLIENT
     ET LES TUILES DE SON ACCUEIL ». « Par le client » côté cabinet (`lib/auteursVentes.ts`) → « « PAR LE CLIENT » CÔTÉ

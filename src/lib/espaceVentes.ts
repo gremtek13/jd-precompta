@@ -161,6 +161,15 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
     de: 'Dans un dossier dont les factures sont la source de leurs ventes, une facture dit',
     vers: 'Tes factures étant la source de tes ventes, chacune dit',
   },
+  // VOC-Q1 (A), réponse du cabinet du 04/12/2026 : les mots du métier que le praticien lisait encore. La liste des règlements
+  // (pages/dossier/ReglementsSection.tsx, sa phrase d'introduction côté client) et la pastille du cycle de vie d'une facture
+  // (pages/dossier/FacturesTab.tsx) : le registre et le cycle de vie sont des mots du cabinet.
+  {
+    de: 'Tous les encaissements de tes factures, contre-passations et retirés compris, tels que le registre les garde. ',
+    vers: 'Tous les encaissements de tes factures, y compris ceux que tu as retirés ou annulés. ',
+  },
+  { de: 'où tu enregistres, retires, contre-passes ou déclares', vers: 'où tu enregistres, retires, annules ou déclares' },
+  { de: 'Cycle de vie · ', vers: 'Sur ta plateforme · ' },
   // lib/contacts.ts, `REFUS_ENREGISTREMENT_CONTACT` et `REFUS_REPRISE_CONTACT` (étape A4b1) : les deux refus de la règle des soins
   // parlent d'« un dossier » et de « ses patients » ; les vingt-cinq autres se lisent tels quels. Aucun des deux ne renvoie à un
   // onglet : le client ne range pas un particulier, ni un client établi hors de France, dans SES clients.
@@ -207,6 +216,9 @@ export const MOTS_DU_CABINET: readonly { nom: string; motif: RegExp }[] = [
   { nom: 'le cabinet ou le client', motif: /\bcabinet ou le client\b|\bclient ou le cabinet\b/i },
   // On tutoie le client : ni « vous », ni l'impératif ou le présent en « -ez » (« Saisissez », « reliez-la »…). « chez » et
   // « assez » n'en sont pas.
+  // VOC-Q1 (A) : le registre tel que le cabinet le nomme, et le cycle de vie d'une facture.
+  { nom: 'le registre', motif: /registre les garde/i },
+  { nom: 'le cycle de vie', motif: /cycle de vie ·/i },
   { nom: 'le vouvoiement', motif: /\b(vous|votre|vos)\b/i },
   { nom: 'le vouvoiement', motif: /(?<![\p{L}])(?!chez\b|assez\b)\p{L}{2,}ez\b/iu },
 ]

@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientEcheancier from './ClientEcheancier'
 import EcheancierAccueil from './EcheancierAccueil'
-import { ECHEANCIER_ILLISIBLE, ECHEANCIER_MONTANTS_INVERIFIABLES, ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE } from '../lib/echeancierClient'
+import { AVIS_CVAE_MASQUEE, ECHEANCIER_ILLISIBLE, ECHEANCIER_MONTANTS_INVERIFIABLES, ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE } from '../lib/echeancierClient'
 import { formatMoney } from '../lib/format'
 
 // « MON ÉCHÉANCIER » ET SA CARTE DE L'ACCUEIL (ligne 51.5, étape C1) : « Chargement… » tant que la lecture n'est pas revenue ;
@@ -220,6 +220,17 @@ describe('« Mon échéancier »', () => {
     expect(await screen.findByText('20 novembre 2026')).toBeTruthy()
     expect(screen.queryByText(LIASSE)).toBeNull()
     expect(screen.getAllByText(/CFE/).length).toBeGreaterThan(0)
+  })
+
+  it('la CVAE : masquée en trésorerie, la ligne le dit ; gardée en engagement, sans la ligne (CVAE-Q1 (A))', async () => {
+    const { unmount } = page()
+    expect(await screen.findByText(AVIS_CVAE_MASQUEE)).toBeTruthy()
+    expect(screen.queryByText(/^CVAE/)).toBeNull()
+    unmount()
+    poser('franchise', 'trimestrielle', 'engagement')
+    page()
+    expect((await screen.findAllByText(/^CVAE/)).length).toBe(3)
+    expect(screen.queryByText(AVIS_CVAE_MASQUEE)).toBeNull()
   })
 
   it('un modèle comptable illisible : lu en partie, la 2035 n’est pas affirmée', async () => {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ACCES_EN_COURS } from './auteursVentes'
 import type { PaiementDeclare } from './achatsClient'
 import {
-  achatsDits, AVOIR_SANS_GESTE, confirmationDuRetraitAuCabinet, estUnAvoir, confirmationDuRetraitAuClient, declarationDiteAuCabinet, declarationDiteAuClient,
+  achatsDits, AVOIR_SANS_GESTE, declarationsCouvrentLeTtc, PAYEE_SANS_GESTE, confirmationDuRetraitAuCabinet, estUnAvoir, confirmationDuRetraitAuClient, declarationDiteAuCabinet, declarationDiteAuClient,
   echeanceDiteAuCabinet, lotsDeVues, mesAchatsOuverts, montantSaisi, moyenSaisi, origineDeLEcheanceAuClient,
   PRESENTATION_DE_MES_ACHATS, retraitOffertAuClient, SANS_LA_CASE_ACHATS, type AchatDuClient,
 } from './achatsClientVue'
@@ -26,6 +26,32 @@ const piece = (p: Partial<AchatDuClient>): AchatDuClient => ({
 const paiement = (p: Partial<PaiementDeclare>): PaiementDeclare => ({
   id: 'x1', dossier_id: 'd1', piece_id: 'p1', date_paiement: '2026-11-02', moyen: 'virement', montant: 120.5, declare_par: 'u1',
   declare_le: '2026-11-03T09:00:00Z', retire_par: null, retire_le: null, ...p,
+})
+
+describe('declarationsCouvrentLeTtc (ACHREG-Q1 (B))', () => {
+  it('ses déclarations valables atteignent le TTC, au centime : plus de « J’ai payé »', () => {
+    expect(declarationsCouvrentLeTtc(piece({}), [paiement({})])).toBe(true)
+    expect(declarationsCouvrentLeTtc(piece({}), [paiement({ montant: 100.25 }), paiement({ id: 'x2', montant: 20.25 })])).toBe(true)
+    expect(declarationsCouvrentLeTtc(piece({}), [paiement({ montant: 200 })])).toBe(true)
+    // 0,1 + 0,2 en flottants : la somme se fait en centimes.
+    expect(declarationsCouvrentLeTtc(piece({ montant_ttc: 0.3 }), [paiement({ montant: 0.1 }), paiement({ id: 'x2', montant: 0.2 })])).toBe(true)
+  })
+
+  it('un centime de moins, une déclaration retirée, aucune déclaration : le geste reste', () => {
+    expect(declarationsCouvrentLeTtc(piece({}), [paiement({ montant: 120.49 })])).toBe(false)
+    expect(declarationsCouvrentLeTtc(piece({}), [paiement({ retire_le: '2026-11-04T09:00:00Z', retire_par: 'u1' })])).toBe(false)
+    expect(declarationsCouvrentLeTtc(piece({}), [])).toBe(false)
+  })
+
+  it('un TTC non lu, nul ou négatif ne se couvre jamais', () => {
+    for (const montant_ttc of [null, 0, -24]) {
+      expect(declarationsCouvrentLeTtc(piece({ montant_ttc }), [paiement({})]), String(montant_ttc)).toBe(false)
+    }
+  })
+
+  it('la phrase se lit au tutoiement, sans les mots du cabinet', () => {
+    expect(motsDuCabinet(PAYEE_SANS_GESTE)).toEqual([])
+  })
 })
 
 describe('mesAchatsOuverts', () => {

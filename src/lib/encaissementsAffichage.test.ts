@@ -26,36 +26,52 @@ const part = (o: Partial<PartLue> = {}): PartLue => ({ encaissement_id: 'e1', ta
 
 describe('pastilleEncaissement', () => {
   it('« À encaisser », puis « Encaissée en partie — … sur … », puis « Encaissée »', () => {
-    expect(pastilleEncaissement(FACTURE, LIGNES, [], [], 'redevable')).toEqual({ libelle: 'À encaisser', classe: 'badge-neutral' })
-    const partielle = pastilleEncaissement(FACTURE, LIGNES, [encaissement()], [part()], 'redevable')
+    expect(pastilleEncaissement(FACTURE, LIGNES, [], [], [FACTURE])).toEqual({ libelle: 'À encaisser', classe: 'badge-neutral' })
+    const partielle = pastilleEncaissement(FACTURE, LIGNES, [encaissement()], [part()], [FACTURE])
     expect(partielle?.classe).toBe('badge-warning')
     expect(partielle?.libelle).toMatch(/^Encaissée en partie — 600,00\s€ sur 1\s200,00\s€$/)
-    expect(pastilleEncaissement(FACTURE, LIGNES, [encaissement({ montant: 1200 })], [part({ montant: 1200 })], 'redevable'))
+    expect(pastilleEncaissement(FACTURE, LIGNES, [encaissement({ montant: 1200 })], [part({ montant: 1200 })], [FACTURE]))
       .toEqual({ libelle: 'Encaissée', classe: 'badge-ok' })
   })
 
   it('un encaissement retiré ne compte plus ; celui d’une autre facture non plus', () => {
-    expect(pastilleEncaissement(FACTURE, LIGNES, [encaissement({ retire_le: '2026-10-08T10:00:00Z' })], [part()], 'redevable')?.libelle)
+    expect(pastilleEncaissement(FACTURE, LIGNES, [encaissement({ retire_le: '2026-10-08T10:00:00Z' })], [part()], [FACTURE])?.libelle)
       .toBe('À encaisser')
-    expect(pastilleEncaissement(FACTURE, LIGNES, [encaissement({ facture_id: 'f2' })], [part()], 'redevable')?.libelle)
+    expect(pastilleEncaissement(FACTURE, LIGNES, [encaissement({ facture_id: 'f2' })], [part()], [FACTURE])?.libelle)
       .toBe('À encaisser')
   })
 
-  it('se tait quand le statut « Encaissée » est sans objet, et sur un brouillon ou un avoir', () => {
-    expect(pastilleEncaissement(FACTURE, LIGNES, [], [], 'exonere')).toBeNull()
-    expect(pastilleEncaissement({ ...FACTURE, nature_operation: 'biens' }, LIGNES, [], [], 'redevable')).toBeNull()
-    expect(pastilleEncaissement({ ...FACTURE, type_client: 'non_assujetti' }, LIGNES, [], [], 'redevable')).toBeNull()
-    expect(pastilleEncaissement({ ...FACTURE, statut: 'brouillon' }, LIGNES, [], [], 'redevable')).toBeNull()
-    expect(pastilleEncaissement({ ...FACTURE, type: 'avoir' }, LIGNES, [], [], 'redevable')).toBeNull()
+  it('se tait sur un brouillon ou un avoir', () => {
+    expect(pastilleEncaissement({ ...FACTURE, statut: 'brouillon' }, LIGNES, [], [], [FACTURE])).toBeNull()
+    expect(pastilleEncaissement({ ...FACTURE, type: 'avoir' }, LIGNES, [], [], [FACTURE])).toBeNull()
   })
 
-  it('parle encore quand l’obligation est seulement à préciser, facultative ou refusée : l’encaissement reste un fait', () => {
-    expect(pastilleEncaissement(FACTURE, LIGNES, [], [], null)?.libelle).toBe('À encaisser')
-    expect(pastilleEncaissement({ ...FACTURE, nature_operation: 'mixte' }, LIGNES, [], [], 'redevable')?.libelle).toBe('À encaisser')
+  // ENC-Q1 (A) : la pastille dit le fait, séparé de l'obligation de le déclarer.
+  it('parle aussi quand le statut « Encaissée » est sans objet : un particulier, des biens, un dossier exonéré', () => {
+    const biens: FactureEmise = { ...FACTURE, nature_operation: 'biens' }
+    const particulier: FactureEmise = { ...FACTURE, type_client: 'non_assujetti' }
+    const mixte: FactureEmise = { ...FACTURE, nature_operation: 'mixte' }
+    for (const f of [biens, particulier, mixte]) expect(pastilleEncaissement(f, LIGNES, [], [], [f])?.libelle).toBe('À encaisser')
+  })
+
+  it('déduit ses avoirs validés : en partie, puis entièrement ; un avoir en brouillon ou d’une autre facture ne compte pas', () => {
+    const avoir = { ...FACTURE, id: 'a1', type: 'avoir' as const, facture_origine_id: 'f1' }
+    // 200 € HT à 20 % : 240,00 € TTC crédités, la facture n'attend plus que 960,00 €.
+    const lignesAvoir: LigneDeFacture[] = [...LIGNES, { facture_id: 'a1', ordre: 1, designation: 'Remise', quantite: -1, prix_unitaire_ht: 200, taux_tva: 20 }]
+    const partielle = pastilleEncaissement(FACTURE, lignesAvoir, [encaissement()], [part()], [FACTURE, avoir])
+    expect(partielle?.libelle).toMatch(/^Encaissée en partie — 600,00\s€ sur 960,00\s€$/)
+    expect(pastilleEncaissement(FACTURE, lignesAvoir, [encaissement({ montant: 960 })], [part({ montant: 960 })], [FACTURE, avoir])?.libelle)
+      .toBe('Encaissée')
+    expect(pastilleEncaissement(FACTURE, lignesAvoir, [], [], [FACTURE, { ...avoir, statut: 'brouillon' }])?.libelle).toBe('À encaisser')
+    expect(pastilleEncaissement(FACTURE, lignesAvoir, [encaissement()], [part()], [FACTURE, { ...avoir, facture_origine_id: 'f2' }])?.libelle)
+      .toMatch(/sur 1\s200,00\s€$/)
+    // Un avoir du total : plus rien n'est attendu.
+    const total: LigneDeFacture[] = [...LIGNES, { facture_id: 'a1', ordre: 1, designation: 'Annulation', quantite: -1, prix_unitaire_ht: 1000, taux_tva: 20 }]
+    expect(pastilleEncaissement(FACTURE, total, [], [], [FACTURE, avoir])).toBeNull()
   })
 
   it('se tait sur une facture dont aucune ligne n’a été lue', () => {
-    expect(pastilleEncaissement(FACTURE, [], [], [], 'redevable')).toBeNull()
+    expect(pastilleEncaissement(FACTURE, [], [], [], [FACTURE])).toBeNull()
   })
 })
 

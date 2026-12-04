@@ -70,7 +70,7 @@ export function compterLesPastilles(
   let aDeclarer = 0
   let enRetard = 0
   for (const f of listes.factures) {
-    const encaissement = pastilleEncaissement(f, listes.lignes, listes.encaissements, listes.parts, statutTva)
+    const encaissement = pastilleEncaissement(f, listes.lignes, listes.encaissements, listes.parts, listes.factures)
     // « Encaissée » : plus rien à encaisser. Les deux autres pastilles disent un reste.
     if (encaissement && encaissement.libelle !== 'Encaissée') {
       aEncaisser += 1

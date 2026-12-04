@@ -1,11 +1,11 @@
 import {
-  echeanceDeDeclaration, encaissementsDeclares, obligationEncaissee, paireNonDeclaree, refusDeclaration, resteAEncaisser,
+  echeanceDeDeclaration, encaissementsDeclares, obligationEncaissee, paireNonDeclaree, refusDeclaration, resteAEncaisser, ttcParTaux,
   type DeclarationLue, type EncaissementPourContrePassation, type EncaissementLu, type EvenementSuperpdpLu,
   type FacturePourEncaissement, type FacturePourObligation, type LigneDeFacture, type PartLue, type PartProposee,
   type StatutPlateformeLu, type TransmissionPourDeclaration,
 } from './encaissementsFactures'
 import { formatMoney } from './format'
-import type { StatutTva } from './types'
+import type { FactureEmise, StatutTva } from './types'
 
 // CE QUE L'ÉCRAN DES ENCAISSEMENTS DIT D'UNE FACTURE ÉMISE (ligne 28.5, étape d3), sans rien lire : la pastille de
 // l'onglet Factures, et la saisie d'un montant. Le jugement — l'obligation, le reste, les refus — reste celui du module
@@ -19,32 +19,44 @@ export interface PastilleEncaissement {
 
 /**
  * La pastille d'encaissement d'une facture de l'onglet Factures, selon `resteAEncaisser` : « Encaissée », « Encaissée
- * en partie — 600,00 € sur 1 200,00 € » ou « À encaisser ». Rien pour un brouillon ou un avoir, ni quand le statut
- * « Encaissée » est SANS OBJET (un particulier, une livraison de biens, un dossier exonéré…) : la pastille ne dit pas
- * une obligation qui n'existe pas. Elle ne compte pas les avoirs, comme la base : la fenêtre dit leur effet.
+ * en partie — 600,00 € sur 1 200,00 € » ou « À encaisser ». Rien pour un brouillon ou un avoir.
+ *
+ * ENC-Q1 (A), réponse du cabinet du 04/12/2026 : la pastille dit un FAIT — reste-t-il de l'argent à recevoir ? —, séparé de
+ * l'obligation de le déclarer (la pastille de déclaration, plus bas, ne change pas). Elle parle donc sur TOUTE facture
+ * validée, même quand le statut « Encaissée » est sans objet (un particulier, une livraison de biens, un dossier exonéré) :
+ * un praticien de santé suit ce qu'il lui reste à encaisser. Ses AVOIRS VALIDÉS se déduisent de ce qu'elle attend
+ * (`facture_origine_id`, leurs lignes lues avec les siennes, le sens du document : un avoir en positif, `ttcParTaux`) ;
+ * une facture que ses avoirs couvrent entièrement n'attend plus rien, et se tait.
  *
  * Les listes sont celles du dossier, LUES EN ENTIER — l'appelant qui ne les a pas toutes n'en affiche aucune : une
- * liste d'encaissements tronquée ferait dire « À encaisser » d'une facture payée.
+ * liste d'encaissements tronquée ferait dire « À encaisser » d'une facture payée, une liste de factures tronquée y
+ * oublierait un avoir.
  */
 export function pastilleEncaissement(
-  facture: FacturePourEncaissement & FacturePourObligation,
+  facture: FacturePourEncaissement,
   lignes: readonly LigneDeFacture[],
   encaissements: readonly EncaissementLu[],
   parts: readonly PartLue[],
-  statutTva: StatutTva | null,
+  factures: readonly AvoirDUneFacture[],
 ): PastilleEncaissement | null {
   if (facture.statut !== 'validee' || facture.type !== 'facture') return null
-  if (obligationEncaissee(facture, lignes, statutTva).etat === 'sans_objet') return null
   const r = resteAEncaisser({ facture, lignes, encaissements, parts })
-  // Une facture validée sans ligne lue n'a rien à encaisser qu'on sache dire.
-  if (r.ttcCentimes <= 0) return null
+  const credite = factures
+    .filter((a) => a.type === 'avoir' && a.statut === 'validee' && a.facture_origine_id === facture.id)
+    .reduce((total, a) => total + ttcParTaux(a, lignes).reduce((s, t) => s + t.ttcCentimes, 0), 0)
+  const attenduCentimes = r.ttcCentimes - credite
+  // Une facture validée sans ligne lue n'a rien à encaisser qu'on sache dire ; une que ses avoirs couvrent n'attend rien.
+  if (attenduCentimes <= 0) return null
   if (r.encaisseCentimes <= 0) return { libelle: 'À encaisser', classe: 'badge-neutral' }
-  if (r.resteCentimes <= 0) return { libelle: 'Encaissée', classe: 'badge-ok' }
+  if (r.encaisseCentimes >= attenduCentimes) return { libelle: 'Encaissée', classe: 'badge-ok' }
   return {
-    libelle: `Encaissée en partie — ${formatMoney(r.encaisseCentimes / 100)} sur ${formatMoney(r.ttcCentimes / 100)}`,
+    libelle: `Encaissée en partie — ${formatMoney(r.encaisseCentimes / 100)} sur ${formatMoney(attenduCentimes / 100)}`,
     classe: 'badge-warning',
   }
 }
+
+/** Ce que la pastille lit d'une facture du dossier pour y reconnaître un avoir validé de la facture jugée. */
+export type AvoirDUneFacture = Pick<FactureEmise, 'id' | 'type' | 'statut' | 'facture_origine_id'>
 
 /**
  * La pastille de DÉCLARATION d'une facture de l'onglet Factures (ligne 28.5, étape d4) : « À déclarer » quand un

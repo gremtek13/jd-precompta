@@ -68,6 +68,9 @@ export interface Echeancier {
   // Dit quand une échéance d'impôt sur les sociétés ne peut pas figurer (régime d'un exercice pas encore dit, exercice
   // décalé) ; toujours nul tant que `CALENDRIER_IS_EXPORTE` est baissé.
   avisImpot: string | null
+  // CVAE-Q1 (A), réponse du cabinet du 04/12/2026 : dit quand les échéances de la CVAE ont été retirées de l'échéancier d'un
+  // dossier en trésorerie ; nul sinon (engagement, dossier non lu, aucune CVAE dans la fenêtre).
+  avisCvae: string | null
 }
 
 export const AVIS_TVA_A_PRECISER =
@@ -155,6 +158,14 @@ export function motsDuClientPour(echeance: EcheanceFiscale): { libelle: string; 
 export const AVIS_IMPOT_A_PRECISER =
   'Ton cabinet n’a pas encore précisé l’impôt sur les sociétés de chaque exercice : certaines de ses échéances ne figurent pas encore ici.'
 
+// LA CVAE D'UN DOSSIER EN TRÉSORERIE (CVAE-Q1 (A), réponse du cabinet du 04/12/2026). Un praticien en trésorerie n'y est
+// presque jamais soumis : la CVAE n'est due qu'au-delà de 152 500 € de chiffre d'affaires hors taxes (CGI art. 1586 ter), son
+// taux est nul jusqu'à 500 000 € (BOI-CVAE-LIQ-10 § 60), et ses acomptes ne viennent qu'au-delà de 1 500 € de CVAE l'année
+// d'avant (BOI-CVAE-DECLA-20). Ses trois échéances ne se montrent donc plus au client d'un dossier en trésorerie ; une ligne le
+// lui dit. Le calendrier du cabinet (la Checklist) ne change pas. Dossier non lu : le modèle est inconnu, rien ne se retire.
+export const AVIS_CVAE_MASQUEE =
+  'La CVAE n’apparaît pas ici : elle ne concerne presque jamais une activité comme la tienne. Ton cabinet te préviendra si tu es concerné.'
+
 const ORDINAUX_DES_ACOMPTES = ['premier', 'deuxième', 'troisième', 'quatrième']
 
 export function motsDuClientPourLImpot(e: EcheanceDeLImpot): { libelle: string; precision: string } {
@@ -191,11 +202,14 @@ function echeanceDeLImpotDuClient(e: EcheanceDeLImpot, avecMontants: boolean): E
 
 function echeancesFiscalesDuClient(
   aujourdHui: string, impot: ImpotDuDossier, avecMontants: boolean, exporte: boolean, mode: ModeComptable | null,
-): { echeances: EcheanceDuClient[]; avis: string[] } {
+): { echeances: EcheanceDuClient[]; avis: string[]; cvaeMasquee: boolean } {
   const calendrier = prochainesEcheancesDuDossier(aujourdHui, impot, exporte)
   // Dossier non lu : le modèle comptable est inconnu, la 2035 ne s'affirme pas (le bandeau dit la lecture partielle) ;
   // les autres échéances du calendrier ne dépendent pas du modèle.
-  const echeances = calendrier.echeances.filter((e) => (mode === null ? e.impot !== 'Liasse' : echeanceDuModeComptable(e, mode))).map((e): EcheanceDuClient => {
+  const duModele = calendrier.echeances.filter((e) => (mode === null ? e.impot !== 'Liasse' : echeanceDuModeComptable(e, mode)))
+  // CVAE-Q1 (A) : en trésorerie, la CVAE se retire, et l'avis le dit (`AVIS_CVAE_MASQUEE`).
+  const sansCvae = mode === 'tresorerie' ? duModele.filter((e) => e.impot !== 'CVAE') : duModele
+  const echeances = sansCvae.map((e): EcheanceDuClient => {
     if (estEcheanceDeLImpot(e)) return echeanceDeLImpotDuClient(e, avecMontants)
     const mots = motsDuClientPour(e) ?? { libelle: e.libelle, precision: e.condition }
     return {
@@ -203,7 +217,7 @@ function echeancesFiscalesDuClient(
       montant: null, prevision: false,
     }
   })
-  return { echeances, avis: calendrier.avis }
+  return { echeances, avis: calendrier.avis, cvaeMasquee: sansCvae.length < duModele.length }
 }
 
 // ── La TVA d'un dossier redevable ──────────────────────────────────────────────────────────────────────────────────────
@@ -349,6 +363,7 @@ export function composerEcheancier(entree: {
   return {
     echeances, avisTva: dossier !== null && dossier.statut_tva === null ? AVIS_TVA_A_PRECISER : null,
     avisImpot: fiscal.avis.length > 0 ? AVIS_IMPOT_A_PRECISER : null,
+    avisCvae: fiscal.cvaeMasquee ? AVIS_CVAE_MASQUEE : null,
   }
 }
 

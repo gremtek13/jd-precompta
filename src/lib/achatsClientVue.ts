@@ -37,6 +37,25 @@ export function estUnAvoir(piece: Pick<AchatDuClient, 'montant_ttc'>): boolean {
   return piece.montant_ttc !== null && piece.montant_ttc < 0
 }
 
+/**
+ * Ses déclarations couvrent-elles le TTC (ACHREG-Q1 (B), réponse du cabinet du 04/12/2026) ? La somme, au centime, des
+ * déclarations encore valables (les retirées ne comptent pas) atteint le montant TTC de la facture : « J'ai payé » ne s'offre
+ * plus. Un TTC non lu, nul ou négatif (un avoir) ne se couvre pas : la règle de l'avoir passe avant, et une facture au montant
+ * inconnu garde son geste. Rien de la banque : savoir si le relevé l'a réglée demande une lecture que le client n'a pas (la
+ * lecture neuve, après le MVP) — seules ses propres déclarations décident ici.
+ */
+export function declarationsCouvrentLeTtc(
+  piece: Pick<AchatDuClient, 'montant_ttc'>, declarees: readonly Pick<PaiementDeclare, 'montant' | 'retire_le'>[],
+): boolean {
+  if (piece.montant_ttc === null || !Number.isFinite(piece.montant_ttc) || piece.montant_ttc <= 0) return false
+  const declare = declarees.filter((d) => d.retire_le === null).reduce((t, d) => t + Math.round(d.montant * 100), 0)
+  return declare >= Math.round(piece.montant_ttc * 100)
+}
+
+/** Ce que l'écran dit à la place de « J'ai payé », quand ses déclarations couvrent le TTC. */
+export const PAYEE_SANS_GESTE = 'Tes déclarations couvrent le montant de cette facture : « J’ai payé » ne s’offre plus. Si '
+  + 'l’une d’elles est fausse, retire-la.'
+
 /** Ce que l'écran dit à la place des gestes, sur un avoir. */
 export const AVOIR_SANS_GESTE = 'C’est un avoir : il ne se paie pas et n’a pas d’échéance. Ton fournisseur te le rembourse, '
   + 'ou le déduit d’une autre facture.'

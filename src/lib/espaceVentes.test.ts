@@ -109,6 +109,9 @@ const PRODUITES: Record<string, () => string> = {
   'LIGNES_D_ACOMPTE_FIGEES': () => LIGNES_D_ACOMPTE_FIGEES,
   // Les messages d'un module qui appelle le client Supabase : lus dans sa source, que ce test n'importe pas.
 
+  // VOC-Q1 (A) : les phrases d'écran réécrites pour le client, lues dans la source de leur écran.
+  'ReglementsSection (source)': () => readFileSync(resolve(process.cwd(), 'src/pages/dossier/ReglementsSection.tsx'), 'utf8'),
+  'FacturesTab (source)': () => readFileSync(resolve(process.cwd(), 'src/pages/dossier/FacturesTab.tsx'), 'utf8'),
   'receptionPlateforme (source)': () => readFileSync(resolve(process.cwd(), 'src/lib/receptionPlateforme.ts'), 'utf8'),
   // Les refus de la fonction que la liaison du client rencontre (étape P4b) : lus dans sa source, au caractère près.
   'plateforme-agreee (source)': () => readFileSync(resolve(process.cwd(), 'supabase/functions/plateforme-agreee/index.ts'), 'utf8'),
@@ -237,6 +240,19 @@ describe('les réécritures du client', () => {
       .toBe('Ton cabinet doit d’abord préciser ton statut de TVA : tes factures ne peuvent pas partir.')
   })
 
+  it('VOC-Q1 (A) : la phrase des règlements et la pastille du cycle de vie, dans les mots du client', () => {
+    const phrase = 'Tous les encaissements de tes factures, contre-passations et retirés compris, tels que le registre les garde. '
+      + 'Une ligne ouvre la fenêtre « Encaissements » de sa facture, où tu enregistres, retires, contre-passes ou déclares : '
+      + 'cette liste n’écrit rien.'
+    const client = pourLEspace('client', phrase)
+    expect(client).toBe('Tous les encaissements de tes factures, y compris ceux que tu as retirés ou annulés. Une ligne ouvre la '
+      + 'fenêtre « Encaissements » de sa facture, où tu enregistres, retires, annules ou déclares : cette liste n’écrit rien.')
+    expect(motsDuCabinet(client)).toEqual([])
+    expect(motsDuCabinet(phrase).map((m) => m.split(' : ')[0])).toContain('le registre')
+    expect(pourLEspace('client', 'Cycle de vie · Encaissée')).toBe('Sur ta plateforme · Encaissée')
+    expect(pourLEspace('cabinet', 'Cycle de vie · Encaissée')).toBe('Cycle de vie · Encaissée')
+  })
+
   it('un texte absent reste absent', () => {
     expect(pourLEspaceSiTexte('client', null)).toBeNull()
     expect(pourLEspaceSiTexte('cabinet', null)).toBeNull()
@@ -260,6 +276,8 @@ describe('le garde des mots', () => {
     ['Saisissez d’abord sur la plateforme', 'le vouvoiement'],
     ['reliez-la ici', 'le vouvoiement'],
     ['ne gardez qu’une pièce', 'le vouvoiement'],
+    ['Tous les encaissements, tels que le registre les garde.', 'le registre'],
+    ['Cycle de vie · Encaissée', 'le cycle de vie'],
   ])('voit « %s » (%s)', (texte, forme) => {
     expect(motsDuCabinet(texte).map((m) => m.split(' : ')[0])).toContain(forme)
   })

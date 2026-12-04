@@ -834,14 +834,15 @@ export default function FacturesTab(props: Props) {
                                     className={`badge badge-une-ligne ${classeStatutLu(s.code)}`}
                                     title={`Lu sur ${s.hote} le ${formatDate(s.lu_le)}${auteur ? `, posé par ${auteur}` : ''}`}
                                   >
-                                    Cycle de vie · {libelleStatutLu(s.code)}
+                                    {dire(`Cycle de vie · ${libelleStatutLu(s.code)}`)}
                                   </span>
                                 )
                               })()}
                               {/* Rien sur une lecture incomplète : « À encaisser » serait une affirmation que la liste ne
-                                  permet pas. Rien non plus quand le statut « Encaissée » est sans objet pour cette facture. */}
-                              {encaissementsIncomplets == null && (() => {
-                                const pastille = pastilleEncaissement(f, lignesFactures, encaissements, partsEncaissements, statutTva)
+                                  permet pas — celle des factures comprise, qui porte ses avoirs. ENC-Q1 (A) : sur toute facture
+                                  validée, même quand le statut « Encaissée » est sans objet, ses avoirs déduits. */}
+                              {encaissementsIncomplets == null && lectureIncomplete == null && (() => {
+                                const pastille = pastilleEncaissement(f, lignesFactures, encaissements, partsEncaissements, factures)
                                 return pastille ? <span className={`badge badge-une-ligne ${pastille.classe}`}>{pastille.libelle}</span> : null
                               })()}
                               {/* Ce qui reste à DÉCLARER, une seconde pastille : un fait (l'encaissement) et une obligation (sa
