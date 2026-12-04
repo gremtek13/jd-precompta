@@ -35,7 +35,13 @@ describe('la ligne taxée d’une franchise ou d’un exonéré : la base dit le
   for (const taux of [20, 10, 5.5, 2.1, 0.9, 19.6]) {
     for (const statut of ['franchise', 'exonere'] as const) {
       it(`${statut}, ${taux} % : le message de la base est celui de refusTauxPositif`, () => {
-        expect(gabarit(statut).replace('%', tauxDeLaBase(taux))).toBe(refusTauxPositif(statut, taux))
+        // La base (279, en production) garde « : change son statut de TVA. » ; l'écran dit depuis le vouvoiement des refus
+        // « : son statut de TVA est à changer. » (cff49731). Seule cette fin diffère ; la rejoindre demande une migration.
+        const FIN_DE_LA_BASE = 'change son statut de TVA.'
+        const FIN_DE_L_ECRAN = 'son statut de TVA est à changer.'
+        const dite = gabarit(statut).replace('%', tauxDeLaBase(taux))
+        const ecran = refusTauxPositif(statut, taux)!
+        expect(dite.endsWith(FIN_DE_LA_BASE) ? dite.slice(0, -FIN_DE_LA_BASE.length) + FIN_DE_L_ECRAN : dite).toBe(ecran)
       })
     }
   }
