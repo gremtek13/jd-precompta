@@ -443,7 +443,7 @@ describe('CotisationsTab — l’échéance payée depuis le compte personnel', 
 
     expect(faux.misesAJour.filter((m) => m.table === 'cotisations_declarees')).toEqual([])
     expect(alerte).toBe(
-      '0 échéance(s) prise(s) en compte, 1 payée(s) depuis le compte personnel (ignorée(s)) : ses montants ne changent plus tant que ce paiement tient.',
+      '0 échéance prise en compte, 1 payée depuis le compte personnel (ignorée) : son montant ne change plus tant que ce paiement tient.',
     )
   })
 

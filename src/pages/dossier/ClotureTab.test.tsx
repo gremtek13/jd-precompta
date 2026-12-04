@@ -2640,7 +2640,7 @@ describe('ClotureTab — valider l’exercice', () => {
     monterAvec()
     const c = await carte()
     c.getByText(/Rien n.empêche de valider cet exercice/)
-    c.getByText(/1 écriture\(s\) et 2 ligne\(s\) seront validées \(achats : 1\)/)
+    c.getByText(/1 écriture et 2 lignes seront validées \(achats : 1\)/)
     // L'ouverture de 2026 qu'elle écrira : la perte et le compte de l'exploitant au capital individuel, la banque.
     c.getByText('L’ouverture de l’exercice 2026')
     c.getByText(/La validation l’écrit dans le même geste : 2 soldes reportés au 01\/01\/2026, 120,00\s€ au débit comme au crédit\. Entreprise individuelle : le compte de l’exploitant \(108\) et la perte de l’exercice \(120,00\s€\) passent au capital individuel \(101000\)/)
@@ -2719,10 +2719,10 @@ describe('ClotureTab — valider l’exercice', () => {
     expect(faux.appels).toEqual([])
     expect(messages).toHaveLength(1)
     expect(messages[0]).toMatch(/DÉFINITIVE : elle ne se défait pas/)
-    expect(messages[0]).toMatch(/Ses 1 écriture\(s\) \(2 ligne\(s\)\) deviennent intangibles/)
+    expect(messages[0]).toMatch(/Son écriture \(2 lignes\) devient intangible/)
     expect(messages[0]).toMatch(/figé avec elles : les pièces/)
     expect(messages[0]).toMatch(/La 2035 de 2025 est gardée telle qu'elle est aujourd'hui \(résultat de -120,00\s€\)/)
-    expect(messages[0]).toContain("4. L'ouverture de l'exercice 2026 s'écrit dans le même geste, et ne se modifiera pas : 2 solde(s) reporté(s) au 01/01/2026, le compte de l'exploitant et le résultat passant au capital individuel (101000).")
+    expect(messages[0]).toContain("4. L'ouverture de l'exercice 2026 s'écrit dans le même geste, et ne se modifiera pas : 2 soldes reportés au 01/01/2026, le compte de l'exploitant et le résultat passant au capital individuel (101000).")
     expect(messages[0]).toMatch(/se corrigera sur l'exercice suivant/)
   })
 
@@ -2813,7 +2813,7 @@ describe('ClotureTab — valider l’exercice', () => {
     expect(faux.remplies.at(-1)?.get('BA')).toBe(999)
     expect(faux.entetes.at(-1)).toEqual(INSTANTANE.entete)
     // Et la carte dit l'exercice validé, sans plus proposer de le valider.
-    screen.getByText(/Validé le 15\/01\/2026 — 1 écriture\(s\), 2 ligne\(s\)/)
+    screen.getByText(/Validé le 15\/01\/2026 — 1 écriture, 2 lignes/)
     screen.getByText(/premier exercice validé du dossier/)
     expect(screen.queryAllByRole('button', { name: 'Valider l’exercice 2025' })).toHaveLength(0)
   })
@@ -3236,7 +3236,7 @@ describe('ClotureTab — valider l’exercice', () => {
     confirmer(true)
     monterAvec()
     const c = await carte()
-    c.getByText(/, avec 2 à-nouveau\(x\)\./)
+    c.getByText(/, avec 2 à-nouveaux\./)
     await act(async () => { fireEvent.click(c.getByRole('button', { name: 'Valider l’exercice 2025' })) })
     const params = faux.appels[0].params as { p_a_nouveaux: { id: string; ecriture_lib: string }[] }
     // Dans l'ordre du FEC, qui range l'écriture d'ouverture par compte.

@@ -84,12 +84,12 @@ describe('la purge des empreintes des lots (RGPD5-Q1)', () => {
     faux.comptes = [{ etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 0 }]
     monter('empreintes')
     const bouton = await screen.findByRole('button', { name: 'Purger les empreintes' })
-    expect(section('empreintes').getByText(/^2 empreinte\(s\) de lots de télétransmission peuvent être purgées/)).toBeTruthy()
+    expect(section('empreintes').getByText(/^2 empreintes de lots de télétransmission peuvent être purgées/)).toBeTruthy()
     await act(async () => { fireEvent.click(bouton) })
     expect(confirmer).toHaveBeenCalledWith(confirmationDeLaPurge('empreintes', 2))
     expect(String(confirmer.mock.calls[0][0])).toContain('ne se défait pas')
     expect(faux.purges).toEqual([['empreintes', 'd1']])
-    expect(screen.getByRole('status').textContent).toBe('2 empreinte(s) de lots retirée(s).')
+    expect(screen.getByRole('status').textContent).toBe('2 empreintes de lots retirées.')
     expect(faux.lectures).toHaveLength(3)
     expect(section('empreintes').getByText(/^Aucune empreinte de lot n’est à purger/)).toBeTruthy()
     expect(section('empreintes').queryByRole('button')).toBeNull()
@@ -160,9 +160,9 @@ describe('la purge des conversations de l’assistant (RGPD5-Q2)', () => {
     const bouton = await screen.findByRole('button', { name: 'Purger les conversations' })
     expect(faux.lectures).toEqual([['conversations', 'd1']])
     await act(async () => { fireEvent.click(bouton) })
-    expect(String(confirmer.mock.calls[0][0])).toContain('3 conversation(s)')
+    expect(String(confirmer.mock.calls[0][0])).toContain('3 conversations')
     expect(faux.purges).toEqual([['conversations', 'd1']])
-    expect(screen.getByRole('status').textContent).toBe('3 conversation(s) retirée(s), avec 12 message(s).')
+    expect(screen.getByRole('status').textContent).toBe('3 conversations retirées, avec 12 messages.')
   })
 
   it('zéro : « rien à purger », sans bouton', async () => {

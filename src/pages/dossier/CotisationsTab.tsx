@@ -726,20 +726,20 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       await load()
       if (ignorees > 0 || figees > 0 || payeesPersonnellement.length > 0 || nonEcrites > 0) {
         window.alert(
-          `${aInserer.length + aMettreAJour.length + aRemplacer.length - nonEcrites} échéance(s) prise(s) en compte`
+          accorderLeGroupe(aInserer.length + aMettreAJour.length + aRemplacer.length - nonEcrites, 'échéance[s] prise[s] en compte')
           + (nonEcrites > 0
-            ? `, ${nonEcrites} prévisionnelle(s) non mise(s) à jour : changée(s) depuis la lecture, ou refusée(s) par la base — vérifiez-la(les) dans la liste, et corrigez-la(les) avec « Modifier »`
+            ? `, ${accorderLeGroupe(nonEcrites, 'prévisionnelle[s] non mise[s] à jour : changée[s] depuis la lecture, ou refusée[s] par la base — vérifiez-[la|les] dans la liste, et corrigez-[la|les] avec « Modifier »')}`
             : '')
-          + (dejaEnregistrees > 0 ? `, ${dejaEnregistrees} déjà enregistrée(s) à cette date, pour ce montant (ignorée(s))` : '')
+          + (dejaEnregistrees > 0 ? `, ${accorderLeGroupe(dejaEnregistrees, 'déjà enregistrée[s] à cette date, pour ce montant (ignorée[s])')}` : '')
           + (differentes > 0
-            ? `, ${differentes} à une date où une échéance d’un autre montant existe déjà : ni créée(s), ni reportée(s) — corrigez-la(les) avec « Modifier », ou ajoutez-la(les) à la main si elle(s) vient(nent) d’un autre organisme`
+            ? `, ${accorderLeGroupe(differentes, 'à une date où une échéance d’un autre montant existe déjà : ni créée[s], ni reportée[s] — corrigez-[la|les] avec « Modifier », ou ajoutez-[la|les] à la main si [elle vient|elles viennent] d’un autre organisme')}`
             : '')
           + (sansOrganisme > 0
-            ? `, ${sansOrganisme} à une date où une échéance sans organisme existe déjà : ni créée(s), ni reportée(s) — dites son organisme avec « Modifier », puis déposez l’avis de nouveau`
+            ? `, ${accorderLeGroupe(sansOrganisme, 'à une date où une échéance sans organisme existe déjà : ni créée[s], ni reportée[s] — dites [son|leur] organisme avec « Modifier », puis déposez l’avis de nouveau')}`
             : '')
-          + (figees > 0 ? `, ${figees} d’un exercice validé (ignorée(s)) : une échéance ne s’y ajoute plus` : '')
+          + (figees > 0 ? `, ${accorderLeGroupe(figees, 'd’un exercice validé (ignorée[s]) : une échéance ne s’y ajoute plus')}` : '')
           + (payeesPersonnellement.length > 0
-            ? `, ${payeesPersonnellement.length} payée(s) depuis le compte personnel (ignorée(s)) : ses montants ne changent plus tant que ce paiement tient`
+            ? `, ${accorderLeGroupe(payeesPersonnellement.length, 'payée[s] depuis le compte personnel (ignorée[s]) : [son montant ne change|ses montants ne changent] plus tant que [ce paiement tient|ces paiements tiennent]')}`
             : '')
           + '.',
         )

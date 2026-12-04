@@ -8,6 +8,7 @@
 // SAUVQ1-Q1, RGPD5 ET PIECE-Q1 », « 30/11/2026 — RGPD5, VERS-Q1 ET RGPD5Q1-Q1 EN PRODUCTION (270 À 272) » ; le registre : RGPD.md, §5.
 // purgesDeMinimisation.test.ts confronte ce module au texte de la migration.
 import { messageErreur } from './messageErreur'
+import { accorder, accorderLeGroupe } from './pluriel'
 
 /** La migration `purges_de_minimisation` est en production (270, 29/11/2026), et l'écran l'offre. LEVÉ. */
 export const PURGES_DE_MINIMISATION_PREVUES = true
@@ -146,11 +147,11 @@ export function phraseDeLIssue(issue: IssueDeLaPurge): string {
   if ('empreintes' in issue) {
     return issue.empreintes === 0
       ? 'Aucune empreinte n’a été retirée : il n’y avait plus rien à purger.'
-      : `${issue.empreintes} empreinte(s) de lots retirée(s).`
+      : `${accorderLeGroupe(issue.empreintes, 'empreinte[s] de lots retirée[s]')}.`
   }
   return issue.conversations === 0
     ? 'Aucune conversation n’a été retirée : il n’y avait plus rien à purger.'
-    : `${issue.conversations} conversation(s) retirée(s), avec ${issue.messages} message(s).`
+    : `${accorderLeGroupe(issue.conversations, 'conversation[s] retirée[s]')}, avec ${accorder(issue.messages, 'message')}.`
 }
 
 /** Ce que la section dit du compte lu : rien à purger, ou combien. Jamais sur une lecture illisible ou pas revenue. */
@@ -158,19 +159,19 @@ export function phraseDuCompte(quoi: QuoiPurger, nombre: number): string {
   if (quoi === 'empreintes') {
     return nombre === 0
       ? 'Aucune empreinte de lot n’est à purger : aucun import n’a toutes ses années validées depuis plus d’un an.'
-      : `${nombre} empreinte(s) de lots de télétransmission peuvent être purgées : toutes les années de leur import sont validées depuis plus d’un an.`
+      : `${accorderLeGroupe(nombre, 'empreinte[s] de lots de télétransmission [peut|peuvent] être purgée[s]')} : toutes les années de leur import sont validées depuis plus d’un an.`
   }
   return nombre === 0
     ? 'Aucune conversation n’est à purger : aucune n’a son dernier message vieux de plus de douze mois.'
-    : `${nombre} conversation(s) de l’assistant peuvent être purgées : leur dernier message a plus de douze mois.`
+    : `${accorderLeGroupe(nombre, 'conversation[s] de l’assistant [peut|peuvent] être purgée[s]')} : leur dernier message a plus de douze mois.`
 }
 
 /** La confirmation qui NOMME ce qui part, avant le clic ; rien à purger, aucune confirmation (le bouton ne s'offre pas). */
 export function confirmationDeLaPurge(quoi: 'empreintes' | 'conversations', nombre: number): string | null {
   if (!Number.isInteger(nombre) || nombre <= 0) return null
   return quoi === 'empreintes'
-    ? `${nombre} empreinte(s) de lots de télétransmission, dont l’exercice est validé depuis plus d’un an, vont être retirées. `
+    ? `${accorderLeGroupe(nombre, 'empreinte[s] de lots de télétransmission, dont l’exercice est validé depuis plus d’un an, [va|vont] être retirée[s]')}. `
       + 'Les totaux du facturé restent ; un lot de ces périodes ne pourra plus être importé. Cette purge ne se défait pas.'
-    : `${nombre} conversation(s) de l’assistant dont le dernier message a plus de douze mois vont être retirées, avec tous leurs `
+    : `${accorderLeGroupe(nombre, 'conversation[s] de l’assistant dont le dernier message a plus de douze mois [va|vont] être retirée[s]')}, avec tous leurs `
       + 'messages. Cette purge ne se défait pas.'
 }

@@ -80,7 +80,7 @@ describe('le bouton du paquet d’archive', () => {
     })
     expect(faux.lectures).toBe(1)
     await act(async () => { faux.liberer!() })
-    expect(await screen.findByText(/Paquet d’archive téléchargé : 5 fichier\(s\) vérifié\(s\)/)).toBeTruthy()
+    expect(await screen.findByText(/Paquet d’archive téléchargé : 5 fichiers vérifiés/)).toBeTruthy()
     expect(faux.telechargements).toBe(1)
     expect(faux.pistes).toBe(1)
     expect(screen.queryByRole('status')).toBeNull()
@@ -96,7 +96,7 @@ describe('le bouton du paquet d’archive', () => {
 
   it('dit avant le clic les pièces citées sans empreinte de dépôt, qui entreront « non vérifiée » (INAL3-Q1)', async () => {
     const bouton = monter(null, 3)
-    expect(screen.getByText(/3 pièce\(s\) citée\(s\) par l’exercice 2025 n’ont pas d’empreinte de dépôt : elles entreront au paquet/)
+    expect(screen.getByText(/3 pièces citées par l’exercice 2025 n’ont pas d’empreinte de dépôt : elles entreront au paquet/)
       .textContent).toMatch(/marquées « non vérifiée »/)
     expect(faux.lectures).toBe(0)
     fireEvent.click(bouton)
@@ -162,7 +162,7 @@ describe('le bouton du paquet d’archive', () => {
     faux.pdf = { etat: 'impossible', motif: 'Formulaire 2035 introuvable (404)' }
     fireEvent.click(monter())
     await act(async () => { faux.liberer!() })
-    expect(await screen.findByText(/Paquet d’archive téléchargé : 4 fichier\(s\)/)).toBeTruthy()
+    expect(await screen.findByText(/Paquet d’archive téléchargé : 4 fichiers/)).toBeTruthy()
     expect(faux.telechargements).toBe(1)
     expect((await screen.findByRole('status')).textContent)
       .toContain('Attention : le PDF de la 2035 n’est pas dans le paquet (Formulaire 2035 introuvable (404))')

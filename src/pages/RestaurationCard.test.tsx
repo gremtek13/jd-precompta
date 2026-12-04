@@ -139,7 +139,7 @@ describe('la carte de la restauration et les logos des factures', () => {
     await choisir()
     await restaurer()
     expect(await screen.findByRole('list', { name: 'Bilan des logos des factures' })).toBeTruthy()
-    expect(screen.getByText(/^Restauration terminée mais INCOMPLÈTE : 1 écart\(s\) à la relecture\. ventes fichier_absent/)).toBeTruthy()
+    expect(screen.getByText(/^Restauration terminée mais INCOMPLÈTE : 1 écart à la relecture\. ventes fichier_absent/)).toBeTruthy()
     expect(screen.queryByText(/^Restauration vérifiée/)).toBeNull()
   })
 

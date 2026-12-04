@@ -8,6 +8,7 @@ import ConfirmationSuppression from '../components/ConfirmationSuppression'
 import { lireSauvegarde } from '../lib/sauvegardeFichier'
 import { phrasesDuBilanDesLogos, resumeDesLogos } from '../lib/sauvegardeLogos'
 import { messageErreur } from '../lib/messageErreur'
+import { accorder, accorderLeGroupe, forme } from '../lib/pluriel'
 import { phrasesDesAnciennesNotes, sansAnciennesNotes } from '../lib/sauvegarde'
 
 // La restauration d'une sauvegarde, réservée au super-admin.
@@ -78,12 +79,12 @@ export default function RestaurationCard() {
       const ecarts = await verifierRestauration(sauvegarde)
       setResultat(
         ecarts.length === 0
-          ? `Restauration vérifiée : ${ecrites} ligne(s) réinsérées, ${bilan.partageesConservees} ligne(s) partagée(s) déjà présentes laissées telles quelles, ${bilan.liensReposes} lien(s) reposé(s). La relecture du dossier correspond exactement à la sauvegarde.`
+          ? `Restauration vérifiée : ${accorderLeGroupe(ecrites, 'ligne[s] réinsérée[s]')}, ${accorderLeGroupe(bilan.partageesConservees, 'ligne[s] partagée[s] déjà présente[s] laissée[s] telle[s] quelle[s]')}, ${accorderLeGroupe(bilan.liensReposes, 'lien[s] reposé[s]')}. La relecture du dossier correspond exactement à la sauvegarde.`
           : null,
       )
       if (ecarts.length > 0) {
         setErreur(
-          `Restauration terminée mais INCOMPLÈTE : ${ecarts.length} écart(s) à la relecture. ` +
+          `Restauration terminée mais INCOMPLÈTE : ${accorder(ecarts.length, 'écart')} à la relecture. ` +
             ecarts.slice(0, 3).map((e) => `${e.table} ${e.motif} (${e.identite})`).join(', ') +
             (ecarts.length > 3 ? '…' : ''),
         )
@@ -157,8 +158,8 @@ export default function RestaurationCard() {
         <div style={{ marginTop: 14 }}>
           <p style={{ marginBottom: 6 }}>
             <strong>{m.dossierNom || m.dossierId}</strong> — sauvegarde du{' '}
-            {new Date(m.faiteLe).toLocaleString('fr-FR')}, {total.toLocaleString('fr-FR')} ligne(s) sur{' '}
-            {Object.keys(m.lignesParTable).length} tables.
+            {new Date(m.faiteLe).toLocaleString('fr-FR')}, {total.toLocaleString('fr-FR')} {forme(total, 'ligne')} sur{' '}
+            {accorder(Object.keys(m.lignesParTable).length, 'table')}.
           </p>
           <p className="muted" style={{ marginTop: 0 }}>
             Cabinet {m.cabinetId} — il doit déjà exister dans cette base, la sauvegarde ne le contient
@@ -167,7 +168,7 @@ export default function RestaurationCard() {
 
           {m.comptes.obligatoires.length > 0 && (
             <p className="muted">
-              {m.comptes.obligatoires.length} compte(s) utilisateur(s) doivent exister : sans eux, la
+              {accorderLeGroupe(m.comptes.obligatoires.length, 'compte[s] utilisateur[s] [doit|doivent] exister : sans [lui|eux],')} la
               restauration s'arrêtera sur les accès clients, les affectations d'équipe ou les packs.
             </p>
           )}

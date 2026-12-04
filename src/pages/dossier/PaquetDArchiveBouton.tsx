@@ -4,6 +4,7 @@ import { fabriquerLePaquet, nomDuPaquet, type PisteDuPaquet } from '../../lib/pa
 import { la2035DuPaquet } from '../../lib/paquetDArchive2035'
 import { lireLePaquet } from '../../lib/paquetDArchiveLecture'
 import { messageErreur } from '../../lib/messageErreur'
+import { accorder, accorderLeGroupe, forme } from '../../lib/pluriel'
 import { enregistrerLePaquetTelecharge } from '../../lib/departDuClientLecture'
 
 // LE PAQUET D'ARCHIVE D'UN EXERCICE VALIDÉ, SUR UN CLIC DU CABINET (ligne 44, INAL3a). Monté par l'onglet Écritures — un
@@ -104,15 +105,15 @@ export default function PaquetDArchiveBouton({ dossierId, dossierSiret, annee, f
       </button>
       {sansEmpreinte > 0 && !fait && (
         <p className="muted" style={{ flexBasis: '100%' }}>
-          {sansEmpreinte} pièce(s) citée(s) par l’exercice {annee} n’ont pas d’empreinte de dépôt : elles entreront au paquet
-          d’archive marquées « non vérifiée », leur original n’étant pas relu à une empreinte.
+          {accorderLeGroupe(sansEmpreinte, 'pièce[s] citée[s]')} par l’exercice {annee} {forme(sansEmpreinte, 'n’a pas', 'n’ont pas')} d’empreinte de dépôt : {forme(sansEmpreinte, 'elle entrera', 'elles entreront')} au paquet
+          d’archive {forme(sansEmpreinte, 'marquée', 'marquées')} « non vérifiée », {forme(sansEmpreinte, 'son original n’étant pas relu', 'leur original n’étant pas relu')} à une empreinte.
         </p>
       )}
       {erreur && <p className="error-text" role="alert" style={{ flexBasis: '100%' }}>{erreur}</p>}
       {fait && (
         <p className="muted" style={{ flexBasis: '100%' }}>
-          Paquet d’archive téléchargé : {fait.fichiers} fichier(s)
-          {fait.nonVerifiees > 0 ? `, dont ${fait.nonVerifiees} original(aux) non vérifié(s) (sans empreinte de dépôt)` : ' vérifié(s)'},
+          Paquet d’archive téléchargé : {accorder(fait.fichiers, 'fichier')}
+          {fait.nonVerifiees > 0 ? `, dont ${accorderLeGroupe(fait.nonVerifiees, 'origin[al|aux] non vérifié[s]')} (sans empreinte de dépôt)` : ` ${forme(fait.fichiers, 'vérifié', 'vérifiés')}`},
           manifeste d’empreinte
           {' '}<span style={{ fontFamily: 'monospace' }}>{fait.empreinte.slice(0, 16)}…</span>
         </p>

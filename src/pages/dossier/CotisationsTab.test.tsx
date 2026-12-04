@@ -800,7 +800,7 @@ describe('CotisationsTab — ce qu’un exercice validé a figé', () => {
     await act(async () => { bouton.click() })
 
     expect(faux.misesAJour.filter((m) => m.table === 'cotisations_declarees')).toEqual([])
-    expect(alerte).toBe('0 échéance(s) prise(s) en compte, 1 d’un exercice validé (ignorée(s)) : une échéance ne s’y ajoute plus.')
+    expect(alerte).toBe('0 échéance prise en compte, 1 d’un exercice validé (ignorée) : une échéance ne s’y ajoute plus.')
   })
 
   // Le garde symétrique : la même prévisionnelle, prélevée dans un exercice ouvert, prend le montant du document.
@@ -863,7 +863,7 @@ describe('CotisationsTab — ce qu’un exercice validé a figé', () => {
     const creees = faux.insertions.filter((i) => i.table === 'cotisations_declarees')
     expect(creees).toHaveLength(1)
     expect(creees[0].valeur).toEqual([expect.objectContaining({ echeance: '2026-01-05' })])
-    expect(alerte).toBe('1 échéance(s) prise(s) en compte, 1 d’un exercice validé (ignorée(s)) : une échéance ne s’y ajoute plus.')
+    expect(alerte).toBe('1 échéance prise en compte, 1 d’un exercice validé (ignorée) : une échéance ne s’y ajoute plus.')
   })
 
   it('ne crée rien quand toutes les échéances lues sont d’un exercice validé', async () => {
@@ -1206,7 +1206,7 @@ describe('CotisationsTab — l’appel définitif à une autre date que sa prév
     faux.cotisations = [cotisation({ id: 'prev', echeance: '2026-01-20', montant_appele: 310, previsionnel: false })]
     await act(async () => { bouton.click() })
     expect(faux.cotisations[0].montant_appele).toBe(310)
-    expect(alerte).toHaveBeenCalledWith(expect.stringContaining('1 prévisionnelle(s) non mise(s) à jour : changée(s) depuis la lecture'))
+    expect(alerte).toHaveBeenCalledWith(expect.stringContaining('1 prévisionnelle non mise à jour : changée depuis la lecture'))
   })
 
   it('à une AUTRE date du même mois, l’appel remplacez la prévisionnelle, dit avant le clic, et rien ne s’ajoute', async () => {
@@ -1402,7 +1402,7 @@ describe('CotisationsTab — une échéance proposée à une date déjà prise',
     const bouton = await deposerLAvis(1)
     expect(document.body.textContent).toContain('Déjà enregistrée à cette date, pour ce montant')
     await act(async () => { bouton.click() })
-    expect(alerte).toHaveBeenCalledWith(expect.stringContaining('1 déjà enregistrée(s) à cette date, pour ce montant (ignorée(s))'))
+    expect(alerte).toHaveBeenCalledWith(expect.stringContaining('1 déjà enregistrée à cette date, pour ce montant (ignorée)'))
   })
 
   it('la prévisionnelle du même jour dit le montant qu’elle prend', async () => {

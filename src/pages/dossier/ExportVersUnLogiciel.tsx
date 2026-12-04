@@ -28,6 +28,7 @@ import {
   type NumeroDePieceTra, type OrigineTra, type ProduitTra,
 } from '../../lib/profilTra'
 import { messageErreur } from '../../lib/messageErreur'
+import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 
 // « EXPORTER VERS UN LOGICIEL COMPTABLE » (EXP1, demande du cabinet du 17/11/2026), à côté du FEC dans l'onglet Écritures —
 // un onglet du cabinet, que l'espace client ne monte jamais — et derrière `EXPORT_VERS_UN_LOGICIEL_OFFERT`. Le fichier part
@@ -233,7 +234,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
       }
       if (!avecJustificatifs) {
         await telecharger(nomDuFec, misEnForme.octets, 'text/plain;charset=windows-1252')
-        setFait(`Fichier téléchargé : ${misEnForme.ecritures} écriture(s), ${misEnForme.lignes} ligne(s), en Windows-1252.`)
+        setFait(`Fichier téléchargé : ${accorder(misEnForme.ecritures, 'écriture')}, ${accorder(misEnForme.lignes, 'ligne')}, en Windows-1252.`)
         return
       }
       if (justificatifs === null) return
@@ -241,8 +242,8 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
       if (!issue.ok) { setErreur(issue.message); return }
       await telecharger(nomDeLArchive(nomDuFec), issue.bilan.zip, 'application/zip')
       const manquants = issue.bilan.manquants.length + justificatifs.ecartes.length
-      setFait(`Archive téléchargée : le fichier d’écritures et ${issue.bilan.joints} justificatif(s)`
-        + (manquants > 0 ? ` — ${manquants} justificatif(s) n’y sont PAS : ${[...justificatifs.ecartes, ...issue.bilan.manquants].join(' ')}` : '.'))
+      setFait(`Archive téléchargée : le fichier d’écritures et ${accorder(issue.bilan.joints, 'justificatif')}`
+        + (manquants > 0 ? ` — ${accorderLeGroupe(manquants, 'justificatif[s] [n’y est|n’y sont] PAS')} : ${[...justificatifs.ecartes, ...issue.bilan.manquants].join(' ')}` : '.'))
     } catch (e) {
       setErreur(`Rien n’est parti : ${messageErreur(e, 'l’export a été interrompu.')}`)
     } finally {
@@ -411,7 +412,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
             </div>
           ) : (
             <>
-              <p>{misEnForme.ecritures} écriture(s), {misEnForme.lignes} ligne(s), {misEnForme.vingtDeux ? 'vingt-deux' : 'dix-huit'} colonnes, en Windows-1252.</p>
+              <p>{accorder(misEnForme.ecritures, 'écriture')}, {accorder(misEnForme.lignes, 'ligne')}, {misEnForme.vingtDeux ? 'vingt-deux' : 'dix-huit'} colonnes, en Windows-1252.</p>
               <div className="table-scroll">
                 <table>
                   <caption>Les journaux tels qu’ils partiront</caption>
@@ -431,8 +432,8 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
               {avecJustificatifs && justificatifs !== null && (
                 <div>
                   <p>
-                    {justificatifs.aJoindre.length} justificatif(s) partent, chacun sous la référence de sa pièce ;
-                    {' '}{justificatifs.ecrituresSansJustificatif} écriture(s) n’en ont pas (le relevé, la caisse, une dotation…) ;
+                    {accorderLeGroupe(justificatifs.aJoindre.length, 'justificatif[s] [part|partent]')}, chacun sous la référence de sa pièce ;
+                    {' '}{accorderLeGroupe(justificatifs.ecrituresSansJustificatif, 'écriture[s] [n’en a|n’en ont] pas')} (le relevé, la caisse, une dotation…) ;
                     {' '}{phraseDuPoids(poids)}
                   </p>
                   {justificatifs.ecartes.length > 0 && (
@@ -521,7 +522,7 @@ function ExportVersQuadra({ dossierId, nomDuFec, instantane, fec, pieces, choixD
       }
       if (!avecJustificatifs) {
         await telecharger(nomDuFichier, misEnForme.octets, 'text/plain')
-        setFait(`Fichier téléchargé : ${misEnForme.ecritures} écriture(s), ${misEnForme.lignes} ligne(s).`)
+        setFait(`Fichier téléchargé : ${accorder(misEnForme.ecritures, 'écriture')}, ${accorder(misEnForme.lignes, 'ligne')}.`)
         return
       }
       if (justificatifs === null) return
@@ -532,8 +533,8 @@ function ExportVersQuadra({ dossierId, nomDuFec, instantane, fec, pieces, choixD
       if (!issue.ok) { setErreur(issue.message); return }
       await telecharger(nomDeLArchive(nomDuFichier), issue.bilan.zip, 'application/zip')
       const manquants = [...justificatifs.ecartes, ...issue.bilan.manquants]
-      setFait(`Archive téléchargée : le fichier d’écritures et ${issue.bilan.joints} justificatif(s), chacun nommé dans le fichier`
-        + (manquants.length > 0 ? ` — ${manquants.length} justificatif(s) n’y sont PAS : ${manquants.join(' ')}` : '.'))
+      setFait(`Archive téléchargée : le fichier d’écritures et ${accorder(issue.bilan.joints, 'justificatif')}, chacun nommé dans le fichier`
+        + (manquants.length > 0 ? ` — ${accorderLeGroupe(manquants.length, 'justificatif[s] [n’y est|n’y sont] PAS')} : ${manquants.join(' ')}` : '.'))
     } catch (e) {
       setErreur(`Rien n’est parti : ${messageErreur(e, 'l’export a été interrompu.')}`)
     } finally {
@@ -602,18 +603,18 @@ function ExportVersQuadra({ dossierId, nomDuFec, instantane, fec, pieces, choixD
         </div>
       ) : (
         <>
-          <p>{misEnForme.ecritures} écriture(s), {misEnForme.lignes} ligne(s), à largeur fixe, en {encodage === 'ascii' ? 'ASCII strict' : 'Windows-1252'}.</p>
+          <p>{accorder(misEnForme.ecritures, 'écriture')}, {accorder(misEnForme.lignes, 'ligne')}, à largeur fixe, en {encodage === 'ascii' ? 'ASCII strict' : 'Windows-1252'}.</p>
           <ul>
-            <li>{misEnForme.libellesCoupes} libellé(s) coupé(s) à trente caractères, {misEnForme.piecesCoupees} numéro(s) de pièce à vingt.</li>
+            <li>{accorderLeGroupe(misEnForme.libellesCoupes, 'libellé[s] coupé[s]')} à trente caractères, {accorder(misEnForme.piecesCoupees, 'numéro')} de pièce à vingt.</li>
             {/* EXPR-Q1 (A) : la forme courte de la pièce du compte personnel, propre à ce profil ; le FEC garde la sienne. */}
             {misEnForme.referencesPersonnellesRaccourcies > 0 && (
               <li>
-                {misEnForme.referencesPersonnellesRaccourcies} ligne(s) d’une cotisation payée du compte personnel : leur pièce
+                {accorderLeGroupe(misEnForme.referencesPersonnellesRaccourcies, 'ligne[s] d’une cotisation payée du compte personnel : [sa|leur] pièce')}
                 {' '}« Compte personnel du JJ/MM/AAAA » s’écrit « Perso du JJ/MM/AAAA » dans ce fichier ; le FEC et la piste d’audit
                 {' '}gardent la référence d’origine.
               </li>
             )}
-            <li>{misEnForme.auxiliairesNonRepris} ligne(s) perdent leur compte auxiliaire et restent sur leur compte collectif ; {misEnForme.lettragesNonRepris} ligne(s) lettrée(s) partent sans leur lettrage.</li>
+            <li>{accorderLeGroupe(misEnForme.auxiliairesNonRepris, 'ligne[s] [perd son|perdent leur] compte auxiliaire et [reste|restent] sur [son|leur] compte collectif')} ; {accorderLeGroupe(misEnForme.lettragesNonRepris, 'ligne[s] lettrée[s] [part|partent] sans [son|leur] lettrage')}.</li>
           </ul>
           <div className="table-scroll">
             <table>
@@ -632,9 +633,9 @@ function ExportVersQuadra({ dossierId, nomDuFec, instantane, fec, pieces, choixD
           {avecJustificatifs && justificatifs !== null && (
             <div>
               <p>
-                {justificatifs.aJoindre.length} justificatif(s) partent à côté du fichier, chacun sous l’empreinte courte de sa pièce,
+                {accorderLeGroupe(justificatifs.aJoindre.length, 'justificatif[s] [part|partent]')} à côté du fichier, chacun sous l’empreinte courte de sa pièce,
                 {' '}son nom écrit dans le fichier une fois son type lu ;
-                {' '}{justificatifs.ecrituresSansJustificatif} écriture(s) n’en ont pas ; {phraseDuPoids(poids)}
+                {' '}{accorderLeGroupe(justificatifs.ecrituresSansJustificatif, 'écriture[s] [n’en a|n’en ont] pas')} ; {phraseDuPoids(poids)}
               </p>
               {justificatifs.ecartes.length > 0 && <ul>{justificatifs.ecartes.map((e) => <li key={e}>{e}</li>)}</ul>}
             </div>
@@ -738,7 +739,7 @@ function ExportVersTra({ dossierId, nomDuFec, instantane, fec, pieces, choixDuLo
       }
       if (!avecJustificatifs) {
         await telecharger(nomDuFichier, misEnForme.octets, 'text/plain')
-        setFait(`Fichier téléchargé : ${misEnForme.ecritures} écriture(s), ${misEnForme.lignes} ligne(s).`)
+        setFait(`Fichier téléchargé : ${accorder(misEnForme.ecritures, 'écriture')}, ${accorder(misEnForme.lignes, 'ligne')}.`)
         return
       }
       if (justificatifs === null) return
@@ -749,8 +750,8 @@ function ExportVersTra({ dossierId, nomDuFec, instantane, fec, pieces, choixDuLo
       if (!issue.ok) { setErreur(issue.message); return }
       await telecharger(nomDeLArchiveTra(nomDuFec), issue.bilan.zip, 'application/zip')
       const manquants = [...justificatifs.ecartes, ...issue.bilan.manquants]
-      setFait(`Archive téléchargée : le fichier d’écritures et ${issue.bilan.joints} justificatif(s), chacun nommé dans le fichier`
-        + (manquants.length > 0 ? ` — ${manquants.length} justificatif(s) n’y sont PAS : ${manquants.join(' ')}` : '.'))
+      setFait(`Archive téléchargée : le fichier d’écritures et ${accorder(issue.bilan.joints, 'justificatif')}, chacun nommé dans le fichier`
+        + (manquants.length > 0 ? ` — ${accorderLeGroupe(manquants.length, 'justificatif[s] [n’y est|n’y sont] PAS')} : ${manquants.join(' ')}` : '.'))
     } catch (e) {
       setErreur(`Rien n’est parti : ${messageErreur(e, 'l’export a été interrompu.')}`)
     } finally {
@@ -900,10 +901,10 @@ function ExportVersTra({ dossierId, nomDuFec, instantane, fec, pieces, choixDuLo
         </div>
       ) : (
         <>
-          <p>{misEnForme.ecritures} écriture(s), {misEnForme.lignes} ligne(s), à largeur fixe, en {encodage === 'ascii' ? 'ASCII strict' : 'Windows-1252'}.</p>
+          <p>{accorder(misEnForme.ecritures, 'écriture')}, {accorder(misEnForme.lignes, 'ligne')}, à largeur fixe, en {encodage === 'ascii' ? 'ASCII strict' : 'Windows-1252'}.</p>
           <ul>
-            <li>{misEnForme.libellesCoupes} libellé(s) coupé(s) à trente-cinq caractères, {misEnForme.piecesCoupees} pièce(s) aussi.</li>
-            <li>{misEnForme.auxiliairesNonRepris} ligne(s) perdent leur compte auxiliaire et restent sur leur compte collectif ; {misEnForme.lettragesNonRepris} ligne(s) lettrée(s) partent sans leur lettrage.</li>
+            <li>{accorderLeGroupe(misEnForme.libellesCoupes, 'libellé[s] coupé[s]')} à trente-cinq caractères, {accorder(misEnForme.piecesCoupees, 'pièce')} aussi.</li>
+            <li>{accorderLeGroupe(misEnForme.auxiliairesNonRepris, 'ligne[s] [perd son|perdent leur] compte auxiliaire et [reste|restent] sur [son|leur] compte collectif')} ; {accorderLeGroupe(misEnForme.lettragesNonRepris, 'ligne[s] lettrée[s] [part|partent] sans [son|leur] lettrage')}.</li>
           </ul>
           <div className="table-scroll">
             <table>
@@ -922,9 +923,9 @@ function ExportVersTra({ dossierId, nomDuFec, instantane, fec, pieces, choixDuLo
           {avecJustificatifs && justificatifs !== null && (
             <div>
               <p>
-                {justificatifs.aJoindre.length} justificatif(s) partent à côté du fichier, chacun sous la référence de sa pièce,
+                {accorderLeGroupe(justificatifs.aJoindre.length, 'justificatif[s] [part|partent]')} à côté du fichier, chacun sous la référence de sa pièce,
                 {' '}son chemin écrit dans le fichier une fois son type lu ;
-                {' '}{justificatifs.ecrituresSansJustificatif} écriture(s) n’en ont pas ; {phraseDuPoids(poids)}
+                {' '}{accorderLeGroupe(justificatifs.ecrituresSansJustificatif, 'écriture[s] [n’en a|n’en ont] pas')} ; {phraseDuPoids(poids)}
               </p>
               {justificatifs.ecartes.length > 0 && <ul>{justificatifs.ecartes.map((e) => <li key={e}>{e}</li>)}</ul>}
             </div>
@@ -946,7 +947,7 @@ function ExportVersTra({ dossierId, nomDuFec, instantane, fec, pieces, choixDuLo
 function phraseDuPoids(poids: PoidsDesJustificatifs | PoidsInconnu): string {
   if (poids === 'a_mesurer' || poids === 'en_cours') return 'poids en cours de mesure.'
   const mio = (poids.octets / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })
-  return `${mio} Mio${poids.inconnus > 0 ? `, plus ${poids.inconnus} fichier(s) de taille inconnue` : ''}.`
+  return `${mio} Mio${poids.inconnus > 0 ? `, plus ${accorderLeGroupe(poids.inconnus, 'fichier[s] de taille inconnue')}` : ''}.`
 }
 
 // Le fichier remis au navigateur est d'abord RELU, octet par octet, contre ce que l'aperçu a mis en forme : un Blob tronqué
