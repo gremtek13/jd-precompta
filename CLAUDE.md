@@ -863,7 +863,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Le départ d'un client** (ligne 44, INAL5, INAL-Q6) : `depart_du_client` en production depuis le 04/12/2026 (291, collée) —
   les paquets d'archive téléchargés, la conservation dix ans posée et levée par le chef, la suppression gardée ;
   `DEPART_DU_CLIENT_PREVU` levé ; un dossier conservé se dit sur chaque onglet (l'avis de la coque, jamais d'une lecture ratée) et
-  retient la validation (`dossier-conserve`, aux mots de la base) → « LE DOSSIER CONSERVÉ DIT DANS LA COQUE » ; le paquet d'archive porte aussi la piste d'audit et le PDF de la 2035 (INAL3c, 12/11/2026) ; INAL6 (ligne 20.65), la
+  retient la validation (`dossier-conserve`, aux mots de la base) → « LE DOSSIER CONSERVÉ DIT DANS LA COQUE » ; le paquet d'archive porte aussi la piste d'audit et le PDF de la 2035 (INAL3c, 12/11/2026), et son manifeste nomme la documentation jointe par son SHA-256, dans une section ajoutée (LPF-030, 04/12/2026, DOCV-Q1 ouverte) → « LPF-030 ET CCOM-037 » ; INAL6 (ligne 20.65), la
   copie des fichiers des dossiers sur un support du cabinet, en production depuis le 12/11/2026 (`copies_des_fichiers`,
   `COPIE_DES_FICHIERS_PREVUE` levé : la carte du tableau de bord) : un seul ZIP écrit en flux (`lib/zipEnFlux.ts`, CFC-Q1),
   faite au seul manifeste rechargé (`attester_copie_des_fichiers`, CFC-Q2), chaque fichier y portant sa nature et l'identifiant de sa ligne (SAUV2-Q1 (A), l'ancien manifeste toujours attestable) → « LA COPIE DES FICHIERS EN PRODUCTION (INAL6) »,

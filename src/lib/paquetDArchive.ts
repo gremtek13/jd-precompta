@@ -38,6 +38,17 @@ import { accorderLeGroupe } from './pluriel'
 // le paquet part SANS lui et LE DIT dans le manifeste et à l'écran : refuser tout le paquet pour un formulaire vierge qui ne
 // se charge pas retiendrait l'archive (et, INAL5, la suppression du dossier) sur ce qui n'en est pas la preuve. Les cases
 // qu'il n'a pas pu placer, et l'avertissement d'un millésime substitué (2035S-Q5), se disent de même.
+//
+// LA DOCUMENTATION JOINTE, NOMMÉE PAR SON EMPREINTE (LPF-030, CCOM-037 ; comparaison n° 7, rang 04, 04/12/2026). Le paquet joint
+// la documentation que l'application porte au jour de la fabrication, pas celle du jour de la validation : le manifeste dit
+// donc, dans une section à elle (`ENTETE_DE_LA_DOCUMENTATION`), le SHA-256 et la taille de chaque document de documentation
+// joint, et si la fabrication suit la validation. Ce SHA-256 retrouve le texte exact dans l'historique public du dépôt (le
+// commit où le fichier a cette empreinte) — l'éditeur garde la documentation de toutes ses versions successives
+// (BOI-CF-COM-10-10-30, § 60). L'application ne porte encore AUCUN identifiant de version (rien n'est injecté au build) : le
+// manifeste n'en écrit pas, plutôt qu'un identifiant qui mentirait (question DOCV-Q1).
+// La section s'AJOUTE juste avant les FICHIERS ; aucune ligne d'avant ne change : un manifeste d'avant reste lisible
+// (`documentationsDuManifeste` lit alors la ligne de la documentation dans ses FICHIERS) et s'atteste comme hier, par le
+// SHA-256 de son texte que la base garde (`enregistrer_paquet_telecharge`, `attesterLeManifeste`).
 
 // Ce que la lecture rend d'une pièce citée : jamais son nom de fichier.
 export type PieceDuPaquet = Pick<Piece, 'id' | 'date_piece' | 'created_at' | 'storage_path' | 'storage_hash'>
@@ -97,6 +108,8 @@ export type PaquetFabrique = {
   fichiers: readonly FichierDuManifeste[]
   // Ce que l'écran dit du PDF de la 2035 quand il n'est pas entré, ou entré incomplet ; nul sinon.
   avisDuPdf2035: string | null
+  // Les documents de documentation joints, tels que le manifeste les nomme dans sa section (LPF-030) : un champ AJOUTÉ.
+  documentationJointe: readonly FichierDuManifeste[]
 }
 export type PaquetRefuse = { ok: false; message: string }
 
@@ -265,7 +278,8 @@ export async function fabriquerLePaquet(e: EntreesDuPaquet): Promise<PaquetFabri
   const fichiers: FichierDuManifeste[] = []
   for (const c of contenus) fichiers.push({ chemin: c.chemin, taille: c.octets.length, sha256: await sha256Hex(c.octets) })
 
-  const manifeste = manifesteDuPaquet(e, fichiers, noms)
+  const documentationJointe = fichiers.filter((f) => f.chemin === NOM_DE_LA_DOCUMENTATION)
+  const manifeste = manifesteDuPaquet(e, fichiers, noms, documentationJointe)
   const zip = new JSZip()
   // Une seule date pour toutes les entrées : celle de la fabrication (sinon JSZip date chaque entrée de son horloge).
   // Une copie dans le `Uint8Array` de la page : un tableau venu d'un autre domaine d'exécution (un `TextEncoder` d'ailleurs)
@@ -275,7 +289,7 @@ export async function fabriquerLePaquet(e: EntreesDuPaquet): Promise<PaquetFabri
   const octets = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' })
   return {
     ok: true, zip: octets, manifeste, nonVerifiees, empreinteDuManifeste: await sha256Hex(encodeur.encode(manifeste)), fichiers,
-    avisDuPdf2035: exercice.declaration === null ? null : avisDuPdf2035(e.pdf2035),
+    avisDuPdf2035: exercice.declaration === null ? null : avisDuPdf2035(e.pdf2035), documentationJointe,
   }
 }
 
@@ -307,8 +321,30 @@ function sectionDuPdf2035(annee: number, pdf: Pdf2035DuPaquet): string[] {
 }
 
 export const ENTETE_DES_FICHIERS = 'FICHIERS (chemin, taille en octets, SHA-256)'
+export const ENTETE_DE_LA_DOCUMENTATION = 'DOCUMENTATION DES TRAITEMENTS JOINTE (chemin, taille en octets, SHA-256)'
 
-function manifesteDuPaquet(e: EntreesDuPaquet, fichiers: readonly FichierDuManifeste[], noms: ReadonlyMap<string, string>): string {
+// La section de la documentation jointe (LPF-030, CCOM-037) : ses documents, puis ce que leur empreinte permet et ce que le
+// manifeste ne dit pas. Elle commence par une ligne vide : retirée, le manifeste est celui d'avant, ligne pour ligne.
+function sectionDeLaDocumentation(e: EntreesDuPaquet, documentation: readonly FichierDuManifeste[]): string[] {
+  const valide = dateAParis(e.exercice.valide_le)
+  const fabrique = dateAParis(e.fabriqueLe)
+  return [
+    '',
+    ENTETE_DE_LA_DOCUMENTATION,
+    ...documentation.map((f) => `${f.chemin}\t${f.taille}\t${f.sha256}`),
+    'Ce SHA-256 désigne le texte exact joint : il se retrouve dans l’historique du dépôt de l’application (la version du',
+    'fichier qui a cette empreinte). Aucun identifiant de version de l’application n’est porté ici : elle n’en produit pas encore.',
+    fabrique === valide
+      ? `Jointe le jour de la validation (${valide}) : c’est la documentation en vigueur à la validation.`
+      : `Jointe le ${fabrique}, après la validation du ${valide} : elle peut décrire des traitements changés depuis ; celle en `
+        + `vigueur à la validation est la version du dépôt au ${valide}.`,
+  ]
+}
+
+function manifesteDuPaquet(
+  e: EntreesDuPaquet, fichiers: readonly FichierDuManifeste[], noms: ReadonlyMap<string, string>,
+  documentation: readonly FichierDuManifeste[],
+): string {
   const x = e.exercice
   const forme = x.forme_empreinte === 2
     ? '2 — elle scelle les écritures validées, les à-nouveaux, les soldes reportés, l’en-tête de la validation, les empreintes de dépôt des pièces citées et la 2035 validée'
@@ -346,6 +382,7 @@ function manifesteDuPaquet(e: EntreesDuPaquet, fichiers: readonly FichierDuManif
     ...(x.declaration !== null
       ? sectionDuPdf2035(x.annee, e.pdf2035)
       : [`${ENTETE_DU_PDF_2035} : aucun — la validation de cet exercice n’a figé aucune 2035.`]),
+    ...sectionDeLaDocumentation(e, documentation),
     '',
     ENTETE_DES_FICHIERS,
     ...fichiers.map((f) => `${f.chemin}\t${f.taille}\t${f.sha256}`),
@@ -354,4 +391,35 @@ function manifesteDuPaquet(e: EntreesDuPaquet, fichiers: readonly FichierDuManif
     ...pieces,
     '',
   ].join('\n')
+}
+
+/**
+ * Les documents de documentation qu'un manifeste nomme (LPF-030) : ceux de sa section quand il en a une ; sinon — un
+ * manifeste d'avant la section —, la ligne de `DOCUMENTATION_DES_TRAITEMENTS.md` dans ses FICHIERS, qui portait déjà son
+ * SHA-256. Vide si le texte n'a ni l'une ni l'autre (ce n'est pas un manifeste de paquet).
+ */
+export function documentationsDuManifeste(texte: string): { source: 'section' | 'fichiers'; documents: FichierDuManifeste[] } {
+  const lignes = texte.split('\n')
+  const lire = (entete: string): FichierDuManifeste[] | null => {
+    const debut = lignes.indexOf(entete)
+    if (debut < 0) return null
+    const documents: FichierDuManifeste[] = []
+    for (const l of lignes.slice(debut + 1)) {
+      const [chemin, taille, sha256, ...reste] = l.split('\t')
+      if (reste.length > 0 || sha256 === undefined || !/^\d+$/.test(taille) || !SHA256_HEX.test(sha256)) break
+      documents.push({ chemin, taille: Number(taille), sha256 })
+    }
+    return documents
+  }
+  const section = lire(ENTETE_DE_LA_DOCUMENTATION)
+  if (section !== null) return { source: 'section', documents: section }
+  return { source: 'fichiers', documents: (lire(ENTETE_DES_FICHIERS) ?? []).filter((f) => f.chemin === NOM_DE_LA_DOCUMENTATION) }
+}
+
+/**
+ * Un manifeste s'atteste par le SHA-256 de son texte, celui que la base a gardé au téléchargement
+ * (`paquets_d_archive_telecharges.empreinte_du_manifeste`) : la même règle pour un manifeste d'avant la section et d'après.
+ */
+export async function attesterLeManifeste(texte: string, empreinteGardee: string): Promise<boolean> {
+  return SHA256_HEX.test(empreinteGardee) && await sha256Hex(encodeur.encode(texte)) === empreinteGardee
 }

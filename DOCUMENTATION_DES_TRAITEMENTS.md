@@ -17,7 +17,8 @@ validation d'un exercice et les restitue dans le fichier des écritures comptabl
 - **Version.** Celle du commit qui le porte : la documentation en vigueur pour un exercice est celle du dépôt au jour
   de sa validation (`exercices_valides`, colonne `valide_le`). Le paquet d'archive d'un exercice validé
   (`lib/paquetDArchive.ts`) joint celle que l'application porte au jour où il se fabrique : le télécharger le jour de la
-  validation.
+  validation. Son manifeste la nomme par son SHA-256, qui retrouve ce texte exact dans l'historique du dépôt, et dit si
+  la fabrication suit la validation (`documentationsDuManifeste`).
 - **Hors de son champ.** La comptabilité d'ENGAGEMENT (un dossier BIC ou une société : `lib/engagement.ts`), dite en
   une ligne quand elle diffère ; la déclaration 2035 elle-même, qui se calcule depuis les sources et se compare aux
   écritures (`lib/concordance2035.ts`) sans en produire.
