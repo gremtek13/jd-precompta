@@ -4,8 +4,8 @@ import { formatMoney } from '../../lib/format'
 import { montantPourSaisie } from '../../lib/encaissementsAffichage'
 import { messageErreur } from '../../lib/messageErreur'
 import {
-  CASES_SAISIES_2035, caseSaisissableEn, centimesDeLaSaisie, changementsDesSaisies, parametresDeLEnregistrement,
-  refusDesSaisies, saisiesDeLExercice, valeurLue,
+  CASES_SAISIES_2035, CASES_SCM_ET_ETABLISSEMENT_PREVUES, caseSaisissableEn, centimesDeLaSaisie, changementsDesSaisies,
+  parametresDeLEnregistrement, refusDesSaisies, saisiesDeLExercice, valeurLue,
 } from '../../lib/saisies2035'
 import type { CodeSaisie2035, LectureDesSaisies2035, Saisie2035, ValeurSaisie } from '../../lib/saisies2035'
 import { supabase } from '../../lib/supabase'
@@ -89,7 +89,8 @@ export default function SaisiesDuCabinet2035Card({ dossierId, annee, lecture, fi
     <div className="card">
       <strong>Saisies du cabinet — {annee}</strong>
       <p className="muted">Les cases que la comptabilité ne donne pas : un arbitrage du cabinet, que le client ne lit pas. CC et
-        CL entrent au résultat, leurs « dont » et DE et DB au revenu brut social (notice 2035-NOT-SD, renvois 17, 21, 24 à 26).</p>
+        CL entrent au résultat, leurs « dont » et DE et DB au revenu brut social (notice 2035-NOT-SD, renvois 17, 21, 24 à 26).
+        {CASES_SCM_ET_ETABLISSEMENT_PREVUES && ' CD et CM, la quote-part de la société civile de moyens telle que sa 2036 la dit, et CG, les frais d’établissement étalés, y entrent aussi ; BE détaille CH sans changer aucun total (renvois 18 à 20).'}</p>
       {visibles.map((c) => (
         <div key={c.code} className="field">
           <label htmlFor={`saisie-${annee}-${c.code}`}>{LIBELLES.get(c.code) ?? c.code}</label>

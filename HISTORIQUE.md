@@ -58591,3 +58591,18 @@ en fiches (`tableau-adaptable`, `table-empilable table-formulaire`, `data-libell
 Le tri sur téléphone passe par « Trier par » (en-têtes cachés). L'aperçu de cinq lignes ne se joue pas : le FEC du cabinet infirmier confond
 108 et 108000 à toute longueur de compte, l'export se refuse (visite `delimite-refus-sur-comptes-confondus`). Le banc rouvre une page effondrée
 (mémoire d'une machine partagée) et rejoue la visite une fois, au lieu de s'arrêter au milieu.
+
+## 04/12/2026 — CASES66 : CD, CM, CG ET BE OUVERTES À LA SAISIE DU CABINET, DERRIÈRE LEUR DRAPEAU (PRÉPARÉE, PAS APPLIQUÉE)
+
+Six cases de la 2035-B se disaient « saisie du cabinet » sans code de `CodeSaisie2035`. L'état des lieux (conception 66, § 1) : des
+74 codes des pages 2035-A et 2035-B du modèle 2026, 37 calculés, 16 saisissables, 6 sans code, 15 inconnus de l'application (le
+cadre des renseignements de la 2035-A, les cadres 5 et 6 de la 2035-B), confrontés aux 163 règles NOT du référentiel. CD et CM (la
+quote-part d'une société civile de moyens, renvoi 18), CG (les frais d'établissement étalés, renvoi 19) et BE (dont de CH, renvoi 20)
+entrent dans `CodeSaisie2035` derrière `CASES_SCM_ET_ETABLISSEMENT_PREVUES` baissé, la carte restant derrière `SAISIES_2035_EXPORTEES` ;
+`valeursDesCases` lève sur la saisie d'une case sans code : CB et CK, que la sortie calcule, ne s'ouvrent pas (CASES66-Q2). La préparée
+29 (`cases_scm_et_etablissement`, avant 20 dans la chaîne) remplace la contrainte `saisies_2035_code` par la liste élargie en une
+instruction : rien ne se perd, mais `drop` retiendra l'outil (collée). Prouvée sur une copie de réplique à 294 : l'essai
+`casesScmEtEtablissement.sql` 13 sur 13 (EN ATTENTE avant), la seconde application refusée, le retour rendant la signature d'avant, son
+refus sous une ligne CD ; l'étape 1b de `saisies2035.sql` passera à `8 f8e15c779a7af92d7417e0c7720a1b01` au collage. Drapeau baissé,
+les valeurs de la 2035 (donc son PDF) et le FEC sont ceux d'hier (`casesScmEtEtablissement.test.ts`) ; levé en simulation, seules les
+trois assertions du drapeau baissé tombent. Cinq questions, CASES66-Q1 (la fiche de la migration) à Q5.

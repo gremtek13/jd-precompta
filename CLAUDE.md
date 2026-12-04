@@ -871,6 +871,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   générale → « LES TROIS POINTS PLAUSIBLES DE LA RELECTURE DE LA 2035 : ÉTABLIS, ET LA CONCEPTION DE LEUR CORRECTION »,
   « LA 2035 : LES CASES « DONT », LA PRÉVISIONNELLE REMPLACÉE ET LE PDF D'UN MILLÉSIME (2035S1, S2 ET S6) »,
   « 2035S-Q5 : LE PDF D'UN MILLÉSIME ABSENT S'IMPRIME AVEC UN AVERTISSEMENT ».
+  CD, CM, CG et BE (conception 66) : saisissables derrière `CASES_SCM_ET_ETABLISSEMENT_PREVUES` baissé et la préparée 29
+  (`cases_scm_et_etablissement`, à coller) ; CB et CK, calculées par la sortie, ne se saisissent pas (CASES66-Q1 à Q5) → « CASES66 ».
 - **Déclarations TNS** (ligne 27) : les médecins de secteur 1 et 2 estimés depuis le 07/11/2026, contre l'oracle ; un praticien
   ne doit rien à la CARMF, la CARPIMKO ou la CARCDSF l'année du début qui précède son affiliation (début d'octobre à
   décembre ; RET2-Q3 et RET2Q3-Q1, 16/11/2026 ; la CIPAV hors de la règle) → « RET2-Q3 : L'ANNÉE DU DÉBUT QUI PRÉCÈDE
