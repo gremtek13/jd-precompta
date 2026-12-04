@@ -403,7 +403,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   (`CE_QUE_LIT_TOUT_ACCES`, dit sous les cases de l'onglet Accès ; `lecturesDeToutAcces.sql`) : B6, le resserrement, conçu le 04/12/2026
   (`docs/conceptions/61-…`, B6-Q1 à Q8 (A)) ; B6a et B6c préparées, la première partie de B6b derrière `CASE_DOSSIER_PREVUE` baissé — sous
   B6c, sans « Dossier », un accès ne lit que ses dépôts et leurs fichiers, la règle de `lit_le_dossier` dépliée dans les policies (B6C-Q1
-  à Q4) → « RELECTURE ADVERSE DE 285 À 291 », « B6 : LE RESSERREMENT DES LECTURES DU CLIENT, CONÇU », « B6C : LE RESSERREMENT DES LECTURES
+  à Q4), et une ligne du client ne désigne qu'un fichier neuf de lui (`fichier_neuf_de_l_appelant`, B6C-Q5, Q6 ; → « B6C RELUE ») → « RELECTURE ADVERSE DE 285 À 291 », « B6 : LE RESSERREMENT DES LECTURES DU CLIENT, CONÇU », « B6C : LE RESSERREMENT DES LECTURES
   DU CLIENT, PRÉPARÉ ».
 - **Un accès client ne s'ouvre que par `create-client-access`** (sous la clé du service) ou par la restauration : l'insertion directe dans
   `memberships` est au seul super-administrateur, `to authenticated` (ACCES1, `acces_ouverts_par_la_fonction_seule`, en production depuis le
