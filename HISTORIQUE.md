@@ -58432,3 +58432,7 @@ d'`EcrituresTab.test.tsx` portent les cinq colonnes nulles qu'une ligne validée
 `valider_exercice` accepte 416 lignes, toutes figées avec leur nature d'opération, le FEC relu à vingt-deux colonnes identique à l'octet au
 FEC composé avant ; ses étapes 13a-13b (suppression puis restauration) se heurtent au départ du client (INAL5, 291), sans rapport. Le FEC
 fictif rejoué (`vides`) : 0 faute au contrôleur, à 18 comme à 22. Restent : redéployer `agent-comptable` au commit de `main` qui porte ce lot.
+
+### 04/12/2026 — LE RÉFÉRENTIEL DES RÈGLES COMPTABLES FRANÇAISES, PARTIE 1 (`docs/referentiel/regles-comptables-france.txt`, RIEN DE L'APPLICATION)
+373 règles, une par ligne et six champs (CCOM 64, LPF 35, PCG 128, BNC 146), chacune avec son article ; 344 lues sur la source ouverte (Légifrance, ANC,
+BOFiP), un « ? » sur le reste, le non-parcouru dit en fin de domaine ; à écrire : TVA, BIC-IS et liasses, CET, cotisations, facturation, paie, déontologie.
