@@ -389,7 +389,7 @@ describe('la période, après une première lecture sous l’accord en cours', (
   it('une lecture INCOMPLÈTE ne borne rien : la suivante peut encore demander toute la période', async () => {
     etat.connexion = connexion()
     monter({ lignes: releveArreteFin2025() })
-    await recupererAvec(recuperation({ du: '2026-01-01', complete: false, motif: 'plus de 200 pages : réduis la période demandée' }))
+    await recupererAvec(recuperation({ du: '2026-01-01', complete: false, motif: 'plus de 200 pages : réduisez la période demandée' }))
     expect((screen.getByLabelText('Du') as HTMLInputElement).value).toBe('2026-01-01')
   })
 

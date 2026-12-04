@@ -3643,7 +3643,7 @@ const BORNE_DES_TOKENS_DE_SORTIE = 1_000_000
 const STATUTS_REFUSES_AVANT_LE_MODELE: ReadonlySet<number> = new Set([400, 401, 403, 404, 413, 429])
 const MARGE_DE_L_API = 1_024
 
-const REFUS_CONSOMMATION_NON_NOTEE = "La consommation d'un appel à l'assistant n'a pas pu être notée : il s'arrête avant d'engager un nouvel appel, que le plafond du cabinet ne compterait pas. Réessaie dans un instant."
+const REFUS_CONSOMMATION_NON_NOTEE = "La consommation d'un appel à l'assistant n'a pas pu être notée : il s'arrête avant d'engager un nouvel appel, que le plafond du cabinet ne compterait pas. Réessayez dans un instant."
 
 /** Qui consomme : le cabinet du dossier, le dossier, le compte de la session. */
 interface Consommateur {
