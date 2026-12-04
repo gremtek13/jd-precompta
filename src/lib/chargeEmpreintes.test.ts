@@ -94,7 +94,7 @@ const ATTENDUES = {
   // d'avant revient à l'octet (7d2b38cb…).
   // Et le 04/12/2026 (les pluriels accordés, lib/pluriel.ts) : chaque libellé s'accorde avec son nombre, plus de « (s) ».
   // Seuls les libellés ont changé ; l'empreinte d'avant : 7dbc5fb4….
-  checklist: 'f24d447a1c0345fe099ecfa12143cad0578aaf15be9626ba9afffbd8d3b5708e',
+  checklist: 'ef5a650d63fde96a6e2865af790b770b746c9b108767a174d92e173924728c99',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
