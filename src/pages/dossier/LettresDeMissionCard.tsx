@@ -16,6 +16,7 @@ import {
   useLettresDuCabinet, type IssueDUnGeste, type LectureDesLettres,
 } from '../../lib/lettresDeMissionLecture'
 import { pdfDeLaLettre } from '../../lib/pdfLettreDeMission'
+import { avisDeLaSignatureApresLEffet, dossiersSansLettreEnVigueur } from '../../lib/contratAvantLaMission'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 
 // LES LETTRES DE MISSION, À L'ÉCRAN DU CABINET (ligne 47, lot LM5 ; HISTORIQUE.md, « LM4 » et « LM5 »), derrière
@@ -144,6 +145,7 @@ function Carte({ dossierId }: { dossierId: string }) {
           </table>
         </div>
       )}
+      <DossiersSansLettre lecture={l} aujourdhui={aujourdhui} />
       <button className="btn btn-outline btn-sm" disabled={enCours || l.modeles.length === 0}
         title={l.modeles.length === 0 ? 'Enregistrer d’abord un modèle.' : undefined}
         onClick={() => ouvrir({ genre: 'lettre', existante: null, remplace: null, saisie: saisieDeLaLettre(null) })}>
@@ -196,6 +198,8 @@ function LigneDeLettre({ lettre, lecture, aujourdhui, enCours, nomDuClient, ouvr
   const refusRetrait = refusDuRetrait(lettre, { ...ctx, finAu: lettre.acceptee_le === null ? '' : (lettre.date_effet ?? '') })
   const modele = lecture.modeles.find((m) => m.id === lettre.modele_id) ?? null
   const pdf = contenuDuPdf(lettre, modele)
+  // OEC-037 : une lettre acceptée signée après sa date d'effet le dit, sans rien refuser.
+  const signeeApres = lettre.acceptee_le === null ? null : avisDeLaSignatureApresLEffet(lettre)
   const repondable = lettre.proposee_le !== null && lettre.acceptee_le === null && lettre.refusee_le === null && lettre.retiree_le === null
   const [pdfEnCours, setPdfEnCours] = useState(false)
   const impression = useRef(false)
@@ -223,7 +227,8 @@ function LigneDeLettre({ lettre, lecture, aujourdhui, enCours, nomDuClient, ouvr
     <tr>
       <td>{nomDuClient}</td>
       <td>{LIBELLE_ETAT[etat]}{lettre.remplace_id !== null ? ' (nouvelle version)' : ''}</td>
-      <td>{lettre.date_effet ? formatDate(lettre.date_effet) : '—'}</td>
+      <td>{lettre.date_effet ? formatDate(lettre.date_effet) : '—'}
+        {signeeApres !== null && <p className="muted" style={{ fontSize: '0.8rem' }}>{signeeApres}</p>}</td>
       <td>
         <div className="field-row" style={{ flexWrap: 'wrap' }}>
           {etat === 'brouillon' && (
@@ -421,6 +426,10 @@ function FormulaireDeReponse({ edition, lecture, aujourdhui, enCours, nomDuClien
     dossierDuCabinet: true, lettres: lecture.lettres, reponse: edition.reponse, document, documents: lecture.documents,
     signeeLe: edition.signeeLe, aujourdhui,
   })
+  // OEC-037, avant le clic : la date de signature saisie qui suit la date d'effet se dit, la réponse reste offerte.
+  const signeeApres = edition.reponse === 'acceptee_sur_papier'
+    ? avisDeLaSignatureApresLEffet({ acceptee_le: null, date_effet: edition.lettre.date_effet, signee_le: edition.signeeLe })
+    : null
   return (
     <form className="card" onSubmit={(e) => {
       e.preventDefault()
@@ -442,6 +451,7 @@ function FormulaireDeReponse({ edition, lecture, aujourdhui, enCours, nomDuClien
           <label className="field">Signé le<input type="date" value={edition.signeeLe} max={aujourdhui} onChange={(e) => onChange({ ...edition, signeeLe: e.target.value })} /></label>
         </div>
       )}
+      {signeeApres !== null && <p className="muted">{signeeApres}</p>}
       {refus && <p className="error-text">{refus}</p>}
       <div className="field-row">
         <button type="submit" className="btn btn-primary btn-sm" disabled={enCours || refus !== null}>Enregistrer la réponse</button>
@@ -476,5 +486,24 @@ function FormulaireDeRetrait({ edition, lecture, enCours, nomDuClient, onChange,
         <button type="button" className="btn btn-outline btn-sm" onClick={onAnnuler}>Annuler</button>
       </div>
     </form>
+  )
+}
+
+// OEC-031 : les dossiers que ce compte lit et qu'aucune lettre acceptée ne couvre aujourd'hui, chacun avec ce que dit sa
+// dernière lettre. Sur la lecture complète de la carte seulement (une lecture partielle n'arrive pas ici) ; la RLS ne rend
+// à un membre de l'équipe que ses dossiers, d'où « que ce compte lit ».
+function DossiersSansLettre({ lecture, aujourdhui }: { lecture: Lue; aujourdhui: string }) {
+  const sans = dossiersSansLettreEnVigueur(lecture.clients, lecture.lettres, aujourdhui)
+  if (sans.length === 0) return null
+  return (
+    <>
+      <h4>Dossiers sans lettre de mission en vigueur aujourd’hui</h4>
+      <p className="muted" style={{ fontSize: '0.8rem' }}>
+        Parmi les dossiers que ce compte lit ; ordonnance n° 45-2138, art. 24 (honoraires convenus par écrit, préalablement à l’exercice des missions) et décret n° 2012-432, art. 151.
+      </p>
+      <ul className="liste-simple">
+        {sans.map((d) => <li key={d.id}>{d.nom} <span className="muted">— {d.constat}</span></li>)}
+      </ul>
+    </>
   )
 }

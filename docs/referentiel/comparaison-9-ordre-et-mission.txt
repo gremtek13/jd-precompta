@@ -1,0 +1,128 @@
+# COMPARAISON N° 9 DE L'APPLICATION AU RÉFÉRENTIEL — PARTIE 5, domaines OEC (profession d'expert-comptable : prérogatives, lettre de mission, honoraires, devoirs, conservation, assurance, RGPD du cabinet) et LAB (lutte contre le blanchiment) ; FAC, FE et ERP sont dans la comparaison n° 2 ; PAIE n'est pas comparé ici
+# Établie le 04/12/2026 sur docs/referentiel/regles-comptables-france-5-facturation-ordre.txt, au commit 255eb65c du dépôt, avec le lot qui ferme les deux premiers manques de « À produire d'abord » (OEC-037 et OEC-031 : src/lib/contratAvantLaMission.ts).
+# Format : IDENTIFIANT | état | où dans l'application | ce qui manque — états : couverte, dite, à la main, hors périmètre, préparée, à vérifier ; sous « couverte », un dernier champ non vide dit une LIMITE connue, pas un manque de la règle ; une règle qui ne vise que l'exercice de la profession (inscription, discipline, conduite) sans rien qu'un logiciel tienne est « hors périmètre » ; « à la main » : l'application pourrait le tenir et ne le tient pas.
+# Décompte (106 règles, recompté par script sur ce fichier le 04/12/2026) : 24 couverte, 6 dite, 27 à la main, 47 hors périmètre, 1 préparée, 1 à vérifier — OEC (75) : 20 couverte, 5 dite, 13 à la main, 35 hors périmètre, 1 préparée, 1 à vérifier ; LAB (31) : 4 couverte, 1 dite, 14 à la main, 12 hors périmètre. Avant le lot du 04/12/2026, OEC-037 était « à la main » (5 dite, 28 à la main au total) et OEC-031 « couverte » sans le constat des dossiers qu'aucune lettre ne couvre.
+# Comparaison par lecture du code, pas par exécution : chaque « où » cite un fichier lu, ou une ligne de CLAUDE.md dont l'objet a été retrouvé par grep dans src/ ou supabase/schema/ ; « — » quand rien n'a été trouvé ; les normes AFNOR n'ont pas été ouvertes, ni les normes professionnelles de l'Ordre (NP 2300, NPMQ, NPLAB), que le référentiel marque « ? ».
+# ── OEC — profession d'expert-comptable ──
+OEC-001 | hors périmètre | — | Prérogative d'exercice : l'attestation de régularité et de sincérité relève de l'expert-comptable, pas du logiciel.
+OEC-002 | couverte | Le module « Tenue et déclarations » (src/lib/modulesDuCabinet.ts) et la frontière de la tenue en base (migration `frontiere_de_la_tenue`, OPT6) : tenir, arrêter (validation d'un exercice), redresser (écriture libre, contre-passation) | Limite : la consolidation n'existe pas (aucun groupe de dossiers).
+OEC-003 | couverte | Analyse et rapport : situation intermédiaire, bilan (src/lib/bilan.ts), révision (onglet Révision), « Mon analyse » du client | Limite : aucun rapport rédigé n'est produit, seuls des états.
+OEC-004 | hors périmètre | — | Création d'entreprise et démarches des particuliers : aucun écran ne les porte, et aucun n'est attendu.
+OEC-005 | couverte | Sans le module « Tenue », la base refuse la validation, la publication d'une situation et l'écriture libre (migration `frontiere_de_la_tenue`, src/lib/modulesDuCabinet.ts, `frontiereDeLaTenue.test.ts`) : un cabinet non inscrit reste à la précomptabilité | Limite : l'inscription au tableau n'est pas vérifiée, le super-administrateur ouvre le module sur sa parole.
+OEC-006 | couverte | Même frontière que OEC-005 ; le socle de la précomptabilité (dépôt, lecture, classement, rapprochement proposé) reste ouvert sans le module |
+OEC-007 | hors périmètre | — | Sanction pénale.
+OEC-008 | hors périmètre | — | Action de l'ordre.
+OEC-009 | hors périmètre | src/lib/identiteDuProduit.ts : le nom du produit et ses domaines s'écrivent en un seul endroit | Rien ne porte le titre d'expert-comptable dans l'application.
+OEC-010 | hors périmètre | — | Statut du salarié comptable de son employeur.
+OEC-011 | hors périmètre | — | Inscription au tableau.
+OEC-012 | hors périmètre | — | Serment.
+OEC-013 | hors périmètre | — | Inscription d'une société d'expertise comptable.
+OEC-014 | hors périmètre | — | Association de gestion et de comptabilité.
+OEC-015 | hors périmètre | — | Expert-comptable salarié.
+OEC-016 | hors périmètre | — | Plafond de comptables salariés.
+OEC-017 | à la main | src/lib/lettresDeMission.ts (le signataire de la lettre, côté client) | Aucun travail du cabinet (2035, situation, paquet d'archive) ne porte la signature personnelle de l'expert-comptable ni le visa de sa société.
+OEC-018 | dite | src/lib/lettresDeMissionVue.ts (`avisDuModele` : des conditions générales qui ne nomment pas l'Ordre le disent, et l'étiquette du champ demande le numéro d'inscription au tableau) | Seule la lettre de mission le dit ; ni la facture d'honoraires ni les états imprimés ne portent le titre et le tableau.
+OEC-019 | à la main | — | Les mentions des imprimés professionnels (art. 154) ne sont connues d'aucun module ; la facture d'honoraires imprime les mentions d'une facture (comparaison n° 2), pas celles de la déontologie.
+OEC-020 | couverte | RLS multi-cabinets (`admin_du_dossier`, rejouée par supabase/essais/rls.sql) ; notes internes hors de portée du client (`notes_internes`, src/lib/notesInternes.ts) ; aucun nom de client ni de patient au modèle de l'assistant (CLAUDE.md, VF9C-Q1, PATIENT-Q3) | Limite : le secret des personnes reste celui du cabinet ; l'application ne tient que ses accès.
+OEC-021 | hors périmètre | — | Levée du secret : un acte du cabinet.
+OEC-022 | couverte | Comme OEC-020 ; clé d'un fichier sans son nom (src/lib/cleDuFichier.ts, PATIENT-Q2) ; journaux des Edge Functions sans valeur de pièce (CLAUDE.md, « Copies gardées ») |
+OEC-023 | hors périmètre | — | Incompatibilité.
+OEC-024 | hors périmètre | — | Incompatibilité.
+OEC-025 | couverte | L'application ne reçoit, ne conserve ni ne délivre aucun fonds : la banque est lue (relevé, connexion en bac à sable), aucun paiement n'en part (CLAUDE.md, « Connexion bancaire ») | Limite : le jour où un paiement partirait de l'application, la règle se relit.
+OEC-026 | couverte | Mission « Relances des clients » du catalogue (src/lib/lettresDeMission.ts) ; relances d'une facture en retard (src/lib/relances.ts, C5), par `send-email`, sans encaisser | Limite : le paiement des dettes du client sous mandat n'est pas tenu (aucun paiement ne part).
+OEC-027 | hors périmètre | — | Interdictions de la profession.
+OEC-028 | hors périmètre | — | Activités permises.
+OEC-029 | hors périmètre | — | Consultation juridique accessoire ; aucun acte juridique n'est rédigé par l'application.
+OEC-030 | à la main | — | Le mandat présumé devant l'administration n'est pas tracé ; aucune télédéclaration ne part encore (ligne 28, partenaire EDI).
+OEC-031 | couverte | `lettres_de_mission` (supabase/schema/20261112140911_lettres_de_mission.sql ; src/lib/lettresDeMission.ts, src/pages/dossier/LettresDeMissionCard.tsx, LM4 et LM5) : missions, répartition des tâches, honoraires, durée, signataire, figés à la proposition ; « Missions confiées au cabinet » dans le dossier du client (src/pages/dossier/MissionsEnVigueurCard.tsx) ; depuis le 04/12/2026, les dossiers sans lettre en vigueur nommés sur l'écran des lettres (src/lib/contratAvantLaMission.ts, `dossiersSansLettreEnVigueur`) | Limite : un constat, jamais un refus ; rien n'empêche de tenir un dossier sans lettre.
+OEC-032 | dite | src/lib/lettresDeMissionVue.ts (`avisDuModele`) : un modèle dont les conditions générales ne nomment pas l'Ordre le dit avant l'enregistrement | Un avis, pas une garde : la base accepte un modèle qui ne renvoie à aucune règle.
+OEC-033 | couverte | Clause « Mandat de facturation » exigée par la mission qui facture au nom du client (`clausesRequises`, src/lib/lettresDeMission.ts) ; la durée est celle de la lettre (date d'effet, fin de la première période, résiliation datée) | Limite : le mandat de télédéclaration et de paiement n'a pas de clause au catalogue ; la validation d'une facture par le cabinet ne vérifie pas qu'une lettre en vigueur porte le mandat (FAC-091).
+OEC-034 | à la main | src/lib/lettresDeMission.ts (`etatDeLaLettre` : échue, reconduite tacitement) | Rien ne marque le réexamen périodique d'une mission récurrente reconduite tacitement ; la périodicité n'est fixée par aucun texte lu (voir OEC9-Q1).
+OEC-035 | couverte | Résiliation d'une lettre acceptée à une date, au plus tôt sa date d'effet ; préavis en mois porté par la lettre (`REFUS_DU_RETRAIT`, `preavis_mois`, src/lib/lettresDeMission.ts) | Limite : le motif de l'interruption n'est pas gardé.
+OEC-036 | à la main | — | Aucun conflit d'intérêts ni atteinte à l'indépendance n'est connu de l'application.
+OEC-037 | dite | src/lib/contratAvantLaMission.ts (`avisDeLaSignatureApresLEffet`, 04/12/2026) : une lettre signée après sa date d'effet le dit sur sa ligne et avant le clic de la réponse ; honoraires figés à la proposition, écrits avant l'acceptation (src/lib/lettresDeMission.ts) | Un constat, jamais un refus : la base accepte une signature après l'effet (l'avenant d'une mission déjà commencée en est un cas ordinaire). L'exclusivité de toute rémunération d'un tiers n'est pas tenue.
+OEC-038 | couverte | Formes d'honoraires fermées : forfait périodique, prix par tâche, taux horaire (`FORMES_D_HONORAIRES`, `honoraires_valides`) — aucun honoraire de succès ne s'exprime | Limite : si le cabinet voulait un honoraire de succès sur une mission permise, il n'existe pas.
+OEC-039 | couverte | Montants libres, hors taxes, au centime (src/lib/lettresDeMissionVue.ts, `montantEnCentimes`) |
+OEC-040 | hors périmètre | — | Conciliation et arbitrage.
+OEC-041 | couverte | Le dossier du cabinet facture ses honoraires par les mêmes fonctions et gardes qu'une facture (LM1, LM7 « À facturer », LM8 le dépôt chez le client : src/lib/honorairesAFacturerVue.ts, src/lib/depotDesHonoraires.ts) ; ses règles de facturation sont comparées dans la comparaison n° 2 |
+OEC-042 | hors périmètre | — | Devoir de compétence.
+OEC-043 | préparée | Double authentification : premier temps en ligne, l'exigence en base préparée (`deux_facteurs_exiges`, src/lib/doubleAuthentification.ts, CLAUDE.md C7) ; équipe affectée dossier par dossier (`dossier_assignations`) | La compétence des collaborateurs reste au cabinet ; l'exigence du second facteur attend son collage.
+OEC-044 | hors périmètre | — | Devoir d'information et de conseil : les écrans disent des constats, jamais un conseil, par choix.
+OEC-045 | hors périmètre | — | Champ d'application du code.
+OEC-046 | hors périmètre | — | Communication.
+OEC-047 | hors périmètre | — | Confraternité.
+OEC-048 | à la main | — | Aucune trace de l'information du prédécesseur à la reprise d'un dossier (la reprise d'une balance, PC6, ne la demande pas).
+OEC-049 | hors périmètre | — | Appréciation du successeur.
+OEC-050 | à la main | — | Les honoraires dus au prédécesseur ne sont pas connus.
+OEC-051 | couverte | Ce que le prédécesseur remet : le FEC (onglet Écritures), l'export vers un logiciel comptable avec ses pièces (src/lib/profilsDExport.ts, EXP1), le paquet d'archive d'un exercice validé (src/lib/paquetDArchive.ts), la sauvegarde du dossier (src/lib/sauvegarde.ts) |
+OEC-052 | hors périmètre | — | Cession de clientèle.
+OEC-053 | couverte | Le départ du client : les paquets d'archive téléchargés exercice par exercice avant toute suppression (src/lib/departDuClient.ts, `exercicesSansPaquet`, migration `depart_du_client`, INAL5) ; la copie des fichiers sur un support du cabinet (src/lib/copieDesFichiers.ts, INAL6) | Limite : la remise effective au client se fait hors de l'application ; rien ne distingue ce qui appartient au client de ce qui reste au cabinet.
+OEC-054 | hors périmètre | — | Droit de rétention.
+OEC-055 | hors périmètre | — | Information du conseil régional.
+OEC-056 | couverte | La conservation dix ans posée au départ du client (src/lib/departDuClient.ts, `ANNEES_DE_CONSERVATION`, `termeDeConservation`) ; le fichier d'une pièce figée gardé par le stockage (`fichier_fige`, INAL1) ; aucune purge seule (RGPD.md § 5) |
+OEC-057 | couverte | Les dossiers de travail (révision, dossier permanent, écritures libres) vivent dans le dossier et partent avec sa conservation dix ans (src/lib/departDuClient.ts) | Limite : aucun terme propre aux dossiers de travail, distinct de celui des pièces.
+OEC-058 | à la main | — | Aucun document d'identification de la lutte contre le blanchiment n'est rangé comme tel (voir LAB-016).
+OEC-059 | à la main | — | L'assurance du cabinet n'est connue d'aucune table.
+OEC-060 | hors périmètre | — | Montant de la garantie : un contrat du cabinet.
+OEC-061 | hors périmètre | — | Clause du contrat d'assurance.
+OEC-062 | à la main | — | Le nom de l'assureur n'est porté ni par le modèle de lettre ni par l'identité du cabinet ; il peut s'écrire dans les conditions générales du modèle.
+OEC-063 | hors périmètre | — | Contrat de l'ordre.
+OEC-064 | hors périmètre | — | Contrôle de qualité.
+OEC-065 | hors périmètre | — | Discipline.
+OEC-066 | à vérifier | La révision (onglet Révision : décisions, conclusions par cycle, seuil motivé) et la trace des droits | Non vérifié : ce que la norme de maîtrise de la qualité attend d'un outil (la norme n'a pas été ouverte).
+OEC-067 | à la main | Mission « Présentation des comptes » du catalogue (src/lib/lettresDeMission.ts) | Aucune attestation de présentation n'est produite.
+OEC-068 | hors périmètre | — | Examen limité et audit contractuel : missions sur demande, hors de la clientèle visée.
+OEC-069 | couverte | Tenue, déclarations, volet social : missions du catalogue (`MISSIONS`, src/lib/lettresDeMission.ts) | Limite : ni compilation ni procédures convenues au catalogue.
+OEC-070 | à la main | — | Voir LAB : aucun dispositif de vigilance n'est tenu par l'application.
+OEC-071 | dite | RGPD.md (le registre des traitements de l'application, ses rôles) ; clause « Sous-traitance » exigée par toute lettre (`clausesRequises`) | La qualification responsable ou sous-traitant reste au cabinet ; RGPD.md décrit l'application, pas le cabinet.
+OEC-072 | dite | RGPD.md tient le registre des traitements de l'APPLICATION | Le registre du cabinet lui-même reste à tenir hors de l'application.
+OEC-073 | couverte | Clause « Sous-traitance » exigée à la proposition de toute lettre (`clausesRequises`, `clauseSansTexte`, src/lib/lettresDeMission.ts) | Limite : le contrat entre le cabinet et l'éditeur ou l'hébergeur est hors de l'application.
+OEC-074 | à la main | Purges de minimisation (src/lib/purgesDeMinimisation.ts, RGPD5) ; sécurité : RLS, double authentification | La notification d'une violation à la CNIL et l'information des personnes restent au cabinet ; aucun journal de violation.
+OEC-075 | hors périmètre | RGPD.md § 8.7 : pas d'hébergement HDS, aucun bordereau de télétransmission déposé (refus au dépôt, BOR6) | Décision du cabinet du 24/09/2026 et du 20/11/2026 : ne rien changer au code, ne pas réenquêter.
+# ── LAB — lutte contre le blanchiment et le financement du terrorisme ──
+LAB-001 | hors périmètre | — | Assujettissement du cabinet.
+LAB-002 | hors périmètre | — | Contrôle de l'ordre.
+LAB-003 | hors périmètre | — | Contrôle de qualité.
+LAB-004 | à la main | — | Aucune évaluation des risques de blanchiment par dossier.
+LAB-005 | à la main | Code NAF du dossier (src/lib/sirene.ts) | Aucune classification des risques (client, service, canal, pays) ; le NAF seul n'en est pas une.
+LAB-006 | à la main | Identité légale du dossier (SIRET, forme juridique, adresse : onglet Informations, A5b2) | Ni la vérification sur un document probant, ni sa date, ni le bénéficiaire effectif.
+LAB-007 | à la main | — | Pas de date de vérification de l'identité.
+LAB-008 | à la main | — | Le bénéficiaire effectif n'est connu d'aucune table.
+LAB-009 | couverte | La lettre de mission dit l'objet et la nature de la relation (missions, répartition, honoraires), et une nouvelle version les actualise (src/lib/lettresDeMission.ts) | Limite : l'actualisation n'est datée que quand le cabinet rédige un avenant.
+LAB-010 | dite | L'alerte de hausse et de baisse du chiffre d'affaires (src/lib/hausseDuChiffreDAffaires.ts, ligne 29.6) ; la Vue d'ensemble et la révision disent les incohérences d'un exercice | Des signaux comptables, pas une vigilance de blanchiment : la cohérence avec la connaissance du client reste au cabinet.
+LAB-011 | à la main | — | Rien ne retient la tenue d'un dossier dont l'identification manque.
+LAB-012 | à la main | — | Mesures simplifiées : supposent la classification de LAB-005.
+LAB-013 | à la main | — | Ni personne politiquement exposée ni pays de la liste du GAFI connus.
+LAB-014 | à la main | — | Mesures renforcées : supposent la classification de LAB-005.
+LAB-015 | à la main | — | Aucun mouvement du relevé ni aucune pièce n'est signalé pour un montant inhabituellement élevé ; un seuil est à choisir (voir OEC9-Q2).
+LAB-016 | à la main | Pièces et relevés conservés dix ans après le départ (src/lib/departDuClient.ts) : la part « opérations » tient en durée | Les documents d'identification ne sont pas rangés comme tels, ni leur terme de cinq ans après la fin de la relation.
+LAB-017 | hors périmètre | — | Déclaration à Tracfin : un acte du déclarant, hors de l'application.
+LAB-018 | hors périmètre | — | Critères de la fraude fiscale.
+LAB-019 | hors périmètre | — | Tentative et complément de déclaration.
+LAB-020 | hors périmètre | — | Forme de la déclaration.
+LAB-021 | hors périmètre | — | Abstention : l'application n'exécute aucune opération du client.
+LAB-022 | couverte | Ce que le cabinet note du dossier vit dans `notes_internes`, qu'aucune branche client ne lit (src/lib/notesInternes.ts, migration `notes_internes_du_cabinet`) ; aucune mention de déclaration n'existe ailleurs | Limite : une déclaration ne s'y range que si le cabinet l'y écrit ; le choix reste le sien.
+LAB-023 | hors périmètre | — | Dissuasion du client.
+LAB-024 | hors périmètre | — | Immunité du déclarant.
+LAB-025 | couverte | Le droit de communication de Tracfin se sert des exports du dossier : FEC, piste d'audit, paquet d'archive, sauvegarde (src/lib/paquetDArchive.ts, src/lib/sauvegarde.ts) | Limite : l'opposition à une opération n'a pas d'objet, l'application n'en exécute aucune.
+LAB-026 | hors périmètre | — | Consultation juridique.
+LAB-027 | à la main | — | Ni responsable du dispositif ni procédure interne connus de l'application.
+LAB-028 | à la main | — | Formation du personnel.
+LAB-029 | à la main | Forme juridique du dossier (A5b2) | Les bénéficiaires effectifs d'une société ne sont pas tenus ; règle des IS, hors du MVP.
+LAB-030 | couverte | L'application ne met aucun fonds à la disposition de quiconque (aucun paiement ne part, OEC-025) | Limite : la liste des personnes désignées n'est pas consultée.
+LAB-031 | hors périmètre | — | Sanction.
+#
+# À PRODUIRE D'ABORD — les règles « à la main » ou « dite » de fréquence « courant » qui pèseraient le plus devant un cabinet d'expertise comptable qui tient ses premiers dossiers réels en janvier 2027 :
+# 01. OEC-037 (dite le 04/12/2026, src/lib/contratAvantLaMission.ts) — Dire la lettre signée après sa date d'effet : la mission commencée avant ses honoraires convenus par écrit (ordonnance n° 45-2138, art. 24). Reste, si le cabinet le veut, la même règle en base (une migration).
+# 02. OEC-031 (couverte, complétée le 04/12/2026) — Nommer, sur l'écran des lettres de mission, les dossiers qu'aucune lettre acceptée ne couvre aujourd'hui, avec ce que dit leur dernière lettre. Reste le tableau de bord (OEC9-Q3).
+# 03. LAB-006 et LAB-008 (à la main) — L'identification du client et de son bénéficiaire effectif : le document probant, sa date de vérification, le bénéficiaire ; une table neuve (une migration), et une décision du cabinet sur ce qu'elle garde (des données d'identité, au registre de RGPD.md).
+# 04. LAB-004 et LAB-005 (à la main) — Une classification des risques de blanchiment par dossier (faible, normal, élevé), datée et motivée par le cabinet, qui commande LAB-012 et LAB-014 ; une migration et une décision du cabinet.
+# 05. LAB-016 et OEC-058 (à la main) — Le terme de cinq ans après la fin de la relation pour les documents d'identification, à côté des dix ans des pièces ; suit LAB-006.
+# 06. OEC-034 (à la main) — Marquer le réexamen périodique d'une mission reconduite tacitement (la périodicité à choisir : OEC9-Q1).
+# 07. LAB-015 (à la main) — Signaler un mouvement ou une pièce d'un montant inhabituellement élevé pour le dossier (le seuil à choisir : OEC9-Q2) ; un constat, jamais une déclaration.
+# 08. OEC-017 et OEC-018 (à la main, dite) — Porter le nom, le titre et le tableau de l'expert-comptable signataire sur ce que le cabinet produit (situation, 2035, paquet d'archive).
+# 09. OEC-033 (couverte, limite) et FAC-091 — Dire, à la validation d'une facture par le cabinet mandataire, qu'aucune lettre en vigueur ne porte le mandat de facturation (la lecture `missions_du_client` existe, sans montant).
+# 10. OEC-067 (à la main) — L'attestation de présentation des comptes, tirée d'un exercice validé, pour la mission « Présentation des comptes » (la norme NP 2300 n'est pas ouverte : sa forme est à fournir par le cabinet).
+# 11. OEC-062 et OEC-059 (à la main) — L'assureur de responsabilité civile du cabinet, dans son identité, imprimé sur la lettre de mission.
+# 12. OEC-074 (à la main) — Un journal des violations de données et leur date de notification, au registre de RGPD.md.
+# 13. OEC-048 (à la main) — À la reprise d'un dossier (PC6), garder la date à laquelle le prédécesseur a été informé.

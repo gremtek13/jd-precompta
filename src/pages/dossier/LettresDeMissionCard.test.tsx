@@ -143,6 +143,46 @@ describe('la carte des lettres de mission', () => {
     render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
     expect(screen.queryByRole('button', { name: 'PDF' })).toBeNull()
   })
+
+  // OEC-037 (comparaison n° 9) : la signature qui suit la date d'effet se dit avant le clic et sur la ligne, sans refus.
+  it('une date de signature après l’effet se dit avant le clic, la réponse reste offerte ; sur la ligne une fois acceptée', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const p = lettre({ date_effet: '2026-11-01', fin_initiale: '2027-10-31', premier_exercice: 2026, proposee_le: '2026-10-20T09:00:00Z',
+      empreinte: 'a'.repeat(64), clauses: ['sous_traitance'], identite_client: {}, identite_cabinet: {} })
+    etat.lecture = lue({ lettres: [p], documents: [{ id: 'd1', nom_fichier: 'signee.pdf', storage_hash: 'b'.repeat(64), created_at: '2026-11-10T12:00:00Z' }] })
+    const { unmount } = render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer la réponse' }))
+    fireEvent.change(screen.getByLabelText(/Le papier signé/), { target: { value: 'd1' } })
+    fireEvent.change(screen.getByLabelText('Signé le'), { target: { value: '2026-10-25' } })
+    expect(screen.queryByText(/après sa date d’effet/)).toBeNull()
+    fireEvent.change(screen.getByLabelText('Signé le'), { target: { value: '2026-11-10' } })
+    expect(screen.getByText(/Signée le 10\/11\/2026, après sa date d’effet du 01\/11\/2026/).textContent).toContain('ordonnance n° 45-2138, art. 24')
+    const enregistrer = screen.getAllByRole('button', { name: 'Enregistrer la réponse' }).at(-1) as HTMLButtonElement
+    expect(enregistrer.disabled).toBe(false)
+    await act(async () => { fireEvent.click(enregistrer) })
+    expect(etat.appels).toEqual([['enregistrer_reponse_a_la_lettre', [K, 'l1', 'acceptee_sur_papier', 'd1', '2026-11-10']]])
+    unmount()
+    etat.lecture = lue({ lettres: [{ ...p, acceptee_le: '2026-11-10T15:00:00Z', mode_acceptation: 'papier', document_signe_id: 'd1',
+      empreinte_papier: 'b'.repeat(64), signee_le: '2026-11-10' }] })
+    render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    expect(screen.getByText(/Signée le 10\/11\/2026, après sa date d’effet du 01\/11\/2026/)).toBeTruthy()
+  })
+
+  // OEC-031 (comparaison n° 9) : les dossiers qu'aucune lettre en vigueur ne couvre, chacun avec ce que dit sa dernière lettre.
+  it('les dossiers sans lettre en vigueur se nomment ; un dossier couvert ne s’y dit pas', () => {
+    const D = 'd0000000-0000-4000-8000-000000000001'
+    etat.lecture = lue({ clients: [{ id: C, nom: 'Client fictif', adresse: '1 rue fictive' }, { id: D, nom: 'Autre fictif', adresse: null }] })
+    const { unmount } = render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    expect(screen.getByText('Dossiers sans lettre de mission en vigueur aujourd’hui')).toBeTruthy()
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent).filter((t) => /^(Client|Autre) fictif — /.test(t ?? ''))
+    expect(items).toEqual(['Client fictif — une lettre en brouillon', 'Autre fictif — aucune lettre'])
+    unmount()
+    etat.lecture = lue({ lettres: [lettre({ date_effet: '2026-01-01', fin_initiale: '2026-12-31', premier_exercice: 2026,
+      proposee_le: '2025-12-01T09:00:00Z', acceptee_le: '2025-12-02T09:00:00Z', mode_acceptation: 'papier', document_signe_id: 'd1',
+      empreinte_papier: 'b'.repeat(64), signee_le: '2025-12-02', empreinte: 'a'.repeat(64) })] })
+    render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    expect(screen.queryByText('Dossiers sans lettre de mission en vigueur aujourd’hui')).toBeNull()
+  })
 })
 
 // L'AVENANT DIT CE QUE CHACUN DE SES FORFAITS CONTINUE (LM7RR-Q1 (A)) : baissé, la nouvelle version n'offre aucun choix ; levé,
