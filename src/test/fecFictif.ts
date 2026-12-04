@@ -45,6 +45,7 @@ import {
   VEHICULES, encaissementsEtParts, reglementsDuMouvement,
 } from './repetitionDUneAnnee'
 import { COMPTE_BANCAIRE_D_ESSAI } from './compteBancaireDEssai'
+import { PARTS_PERSONNELLES_ABSENTES } from '../lib/partsPersonnellesDesMoteurs'
 
 /** Le SIRET fabriqué du praticien fictif : son SIREN, 123456782, suit les chiffres et passe la clé de Luhn. */
 export const SIRET_FICTIF = '12345678200010'
@@ -109,7 +110,7 @@ export function composerLeFecFictif(choix: ChoixChampsBnc): FecFictif {
     created_at: `${ANNEE + 1}-01-10T10:00:00Z`, piece_id: null, ligne_bancaire_id: null, immobilisation_id: null, vehicule_id: null,
     declaration_tva_id: null, cotisation_id: null, encaissement_id: null, facture_id: null, operation_caisse_id: null, ...x,
   })
-  const generation = ecrituresAGenerer(D, piecesAComptabiliser(PIECES, CATEGORIES, acquisitions, ventes.sources), [], ASSUJETTI, paiements, MODELE, null, BANQUES)
+  const generation = ecrituresAGenerer(D, piecesAComptabiliser(PIECES, CATEGORIES, acquisitions, ventes.sources), [], ASSUJETTI, paiements, MODELE, null, BANQUES, PARTS_PERSONNELLES_ABSENTES)
   // Chaque pièce de l'année fictive est payée : aucune n'attend son paiement (DEMO2-Q4), que « Générer » laisserait hors du FEC.
   if (generation.banquesInconnues.length > 0 || generation.dansUnExerciceValide.length > 0 || generation.enAttenteDePaiement.length > 0) throw new Error('La génération des pièces retient des pièces.')
   const brouillon: EcritureBrouillon[] = generation.lignes.map((l) => ecriture(l))

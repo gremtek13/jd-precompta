@@ -16,6 +16,7 @@ import { paiementsDesPieces } from './rattachement'
 import type { EcritureBrouillon, LigneBancaire } from './types'
 import { mouvementsVentilesDesynchronises } from './ventilationBanque'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // LES CONTRÔLES ET LES GESTES D'HIER DE L'ONGLET ÉCRITURES, DEVANT LES LIGNES D'UNE VENTE FACTURÉE (chantier EC-Q3, étape
 // VF4c1). Une écriture de vente facturée n'a ni pièce, ni catégorie : sa justification est sa facture, son encaissement, ou
@@ -193,10 +194,10 @@ describe('la preuve : aucun contrôle d’hier ne signale les lignes d’une ven
     it(`${modele.mode} : ni sans objet, ni sans contrepartie, ni déséquilibrées, ni à régénérer, ni à générer`, () => {
       expect(ecrituresSansObjet(LIGNES_DES_VENTES, [], [], new Map(), null, PLAN_PAR_DEFAUT, SANS_FACTURE_SOURCE)).toEqual([])
       const paiements = paiementsDesPieces(MOUVEMENTS, [], [], [])
-      expect(analyserEcritures(LIGNES_DES_VENTES, [], true, paiements, modele, null, SANS_EXEMPLAIRE, banquesDuDossier({ etat: 'sans_objet' }, modele.plan))).toMatchObject({
+      expect(analyserEcritures(LIGNES_DES_VENTES, [], true, paiements, modele, null, SANS_EXEMPLAIRE, banquesDuDossier({ etat: 'sans_objet' }, modele.plan), PARTS_PERSONNELLES_ABSENTES)).toMatchObject({
         piecesSansContrepartie: [], groupesDesequilibres: [], piecesDesynchronisees: [],
       })
-      expect(ecrituresAGenerer(D, [], LIGNES_DES_VENTES, true, paiements, modele, null, banquesDuDossier({ etat: 'sans_objet' }, modele.plan))).toEqual({ pieces: [], lignes: [], dansUnExerciceValide: [], banquesInconnues: [], enAttenteDePaiement: [] })
+      expect(ecrituresAGenerer(D, [], LIGNES_DES_VENTES, true, paiements, modele, null, banquesDuDossier({ etat: 'sans_objet' }, modele.plan), PARTS_PERSONNELLES_ABSENTES)).toEqual({ pieces: [], lignes: [], dansUnExerciceValide: [], banquesInconnues: [], enAttenteDePaiement: [], partsRetenues: [] })
       expect(mouvementsVentilesDesynchronises(LIGNES_DES_VENTES, MOUVEMENTS, [], [], modele, true, null, banquesDuDossier({ etat: 'sans_objet' }, modele.plan))).toEqual([])
     })
   }

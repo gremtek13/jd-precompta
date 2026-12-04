@@ -68,6 +68,7 @@ import { AUCUNE_CONSERVATION } from './departDuClient'
 import { SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 const MODELE = modeleDeTest('tresorerie')
 const PLAN = MODELE.plan
@@ -292,7 +293,7 @@ function parcours(enBase: readonly LigneEnBase[], controles: ControleReleveBanca
     declaration_tva_id: null, cotisation_id: null, encaissement_id: null, facture_id: null, operation_caisse_id: null, ...x,
   })
   const acquisitions = acquisitionsDesBiens(IMMOBILISATIONS, [NATURE_MATERIEL], null)
-  const generation = ecrituresAGenerer(D, piecesAComptabiliser(PIECES, CATEGORIES, acquisitions, ventes.sources), [], ASSUJETTI, paiements, MODELE, null, banquesDuDossier({ etat: 'sans_objet' }, MODELE.plan))
+  const generation = ecrituresAGenerer(D, piecesAComptabiliser(PIECES, CATEGORIES, acquisitions, ventes.sources), [], ASSUJETTI, paiements, MODELE, null, banquesDuDossier({ etat: 'sans_objet' }, MODELE.plan), PARTS_PERSONNELLES_ABSENTES)
   const brouillon: EcritureBrouillon[] = generation.lignes.map((l) => ecriture(l))
   for (const l of lignes) {
     const x = classementDe(l)

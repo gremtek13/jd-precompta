@@ -58991,3 +58991,19 @@ et la compare en multiensemble aux lignes proposées) ; la garde d'un bien sorti
 ÉCRAN SEUL. **Trouvé** : `dotationsDuRegistre` ignore les sorties — le drapeau levé, `dotations-a-ecrire` réclamerait une dotation du
 31/12 que la n° 30 refuse, et retiendrait la validation pour toujours (SORTIE5-Q1). `sauvegardeDevis.test.ts` échouait déjà à la tête
 (`vehicules_au_reel`, préparée 28, absente de son filtre) : laissé à son lot.
+
+### 04/12/2026 — PARTND, POINT 3 : LES ÉCRITURES D'UNE PIÈCE QUI PORTE UNE PART PERSONNELLE (DERRIÈRE SON DRAPEAU)
+
+L'écriture d'une pièce qui porte une part (conception 64, § 8) met la charge déductible seule au compte de charge, la TVA de la
+part professionnelle seule au 44566 et la part, TVA comprise, au compte `exploitant` du plan ; par date de paiement, la charge,
+puis charge + TVA, puis la pièce entière arrondis par `centimesParDateSelon` : chaque date reste équilibrée, la banque inchangée,
+le cumul de la charge fait celui de la 2035 (une pièce payée sur deux exercices éprouvée). Une note de frais de l'exploitant
+compense ses lignes au 108 par date. Les parts sont un paramètre obligatoire de `lignesPourPiece`, `ecrituresAGenerer`,
+`analyserEcritures` et `lignesChargeProduitPourPiece` (sa forme à six paramètres gardée pour `declaration2035.test.ts`, d'un
+autre lot) ; absentes, ou lues sans part sur la pièce, l'écriture d'hier à l'octet sur six formes de paiement. Une part qui ne
+se partage pas, ou toute part en engagement, retient la pièce, nommée sous « Générer » (PARTNDE3-Q1). La concordance : l'écriture
+à jour concorde, celle d'hier devient `part_personnelle_a_regenerer` (l'écart déclaré du point 2 retiré). Aucune fonction SQL ne
+recompose l'écriture d'une pièce : aucune migration ; mais la règle « même NatOp » de `valider_exercice` sous les champs du FEC
+décide la NatOp de la ligne au 108 (PARTNDE3-Q2). Quatre mutations tuées sur quatre (la part nulle, la compensation, le motif,
+l'exception de `tresorerieDesynchronisee`). Porté sur la tête du lot 52 : l'empreinte `checklist` de `chargeEmpreintes` ne bouge
+pas (8993b78f…).

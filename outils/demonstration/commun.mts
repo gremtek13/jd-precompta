@@ -34,6 +34,7 @@ import type { ChampsBncDeLaValidation } from '../../src/lib/prealablesValidation
 import { frontiereDeValidation } from '../../src/lib/validationExercice'
 import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from '../../src/lib/vehiculesAuReelDeLa2035'
+import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
 
 
 export const PREFIXE = 'de300000-0000-4000-8'
@@ -96,7 +97,7 @@ export function moteurs(lu: Lu) {
   const validees = lu.pieces.filter((p) => p.statut === 'validee')
   // La frontière de l'onglet Écritures (`useExercicesValides`) : le 31 décembre du dernier exercice validé, nulle avant.
   const frontiere = frontiereDeValidation(lu.exercices.map((e) => e.annee))
-  const generation = ecrituresAGenerer(DOSSIER, piecesAComptabiliser(validees, lu.categories, acquisitions, ventes.sources), lu.brouillon, false, paiements, MODELE, frontiere, banques)
+  const generation = ecrituresAGenerer(DOSSIER, piecesAComptabiliser(validees, lu.categories, acquisitions, ventes.sources), lu.brouillon, false, paiements, MODELE, frontiere, banques, PARTS_PERSONNELLES_ABSENTES)
   return { banques, paiements, partsReleve, comptees, ventes, sourcesEcritures, pourLa2035, composition, generation, validees, operationsDeCaisse, frontiere, acquisitions }
 }
 /** Les quatre champs d'un BNC que la validation porte, comme useClotureDuDossier.ts les bâtit (FEC22c2) : le drapeau

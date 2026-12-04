@@ -79,7 +79,7 @@ function leDossier(plan: PlanComptable, exemplaires: readonly ExemplaireLu[] = [
   const encaissees: PartEncaissee[] = partsEncaissees(D_BASCULE, s.encaissements, { factures: s.factures }, exemplaires)
   const paiements = paiementsDesPieces(s.mouvements.map(ligneBancaire), [], encaissees, [])
   const lignesDeLExemplaire = lignesPourPiece(D_BASCULE, EXEMPLAIRE, { compte: '706000', immobilisation: false }, true,
-    paiements.get(EXEMPLAIRE.id) ?? [], { mode: 'tresorerie', compteNotesDeFrais: '455000', ...planLuDe(plan) }, banquesDuDossier({ etat: 'sans_objet' }, ({ mode: 'tresorerie', compteNotesDeFrais: '455000', ...planLuDe(plan) }).plan))
+    paiements.get(EXEMPLAIRE.id) ?? [], { mode: 'tresorerie', compteNotesDeFrais: '455000', ...planLuDe(plan) }, banquesDuDossier({ etat: 'sans_objet' }, ({ mode: 'tresorerie', compteNotesDeFrais: '455000', ...planLuDe(plan) }).plan), PARTS_PERSONNELLES_ABSENTES)
   const brouillon: EcritureBrouillon[] = [
     ...brouillonDesVentes(c),
     ...lignesDeLExemplaire.map((l, i): EcritureBrouillon => ({

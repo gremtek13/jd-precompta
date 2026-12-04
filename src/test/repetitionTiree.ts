@@ -67,6 +67,7 @@ import { ouvertureBanque } from '../lib/aNouveaux'
 import type { LectureDesControles } from '../lib/controlesAssuranceMaladie'
 import { SORTIES_ABSENTES } from '../lib/sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from '../lib/vehiculesAuReelDeLa2035'
+import { PARTS_PERSONNELLES_ABSENTES } from '../lib/partsPersonnellesDesMoteurs'
 
 export const D = '00000000-0000-4000-8000-000000003025'
 export const ANNEE = 2025
@@ -549,7 +550,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   })
   const immobilisations = mel(a.immobilisations)
   const acquisitions = acquisitionsDesBiens(immobilisations, [NATURE_MATERIEL], OUVERTURE)
-  const generation = ecrituresAGenerer(D, piecesAComptabiliser(piecesValidees, CATEGORIES, acquisitions, ventes.sources), [], ASSUJETTI, paiements, MODELE, null, BANQUES)
+  const generation = ecrituresAGenerer(D, piecesAComptabiliser(piecesValidees, CATEGORIES, acquisitions, ventes.sources), [], ASSUJETTI, paiements, MODELE, null, BANQUES, PARTS_PERSONNELLES_ABSENTES)
   const brouillon: EcritureBrouillon[] = generation.lignes.map((l) => ecriture(l))
   for (const l of lignes) {
     if (l.statut === 'non_rapprochee') continue

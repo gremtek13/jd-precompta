@@ -72,6 +72,7 @@ import { modeleDeTest } from './modeles'
 import { ACHATS, AUTRE, FRAIS_BANCAIRES, LOYER, RECETTES } from './repetitionDUneAnnee'
 import { SORTIES_ABSENTES } from '../lib/sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from '../lib/vehiculesAuReelDeLa2035'
+import { PARTS_PERSONNELLES_ABSENTES } from '../lib/partsPersonnellesDesMoteurs'
 
 // ── L'identité du dossier ────────────────────────────────────────────────────────────────────────────────────────────
 export const DOSSIER_DE_DEMONSTRATION = 'de305000-0000-4000-8000-000000000001'
@@ -356,7 +357,7 @@ export function composerLeDossier(): DossierDeDemonstration {
     ligne_bancaire_id: null, immobilisation_id: null, vehicule_id: null, declaration_tva_id: null, cotisation_id: null, encaissement_id: null,
     facture_id: null, operation_caisse_id: null, ...x,
   })
-  const generation = ecrituresAGenerer(D, piecesAComptabiliser(pieces.filter((p) => p.statut === 'validee'), [...CATEGORIES_CITEES], acquisitions, new Set()), [], ASSUJETTI, paiements, MODELE, null, banques)
+  const generation = ecrituresAGenerer(D, piecesAComptabiliser(pieces.filter((p) => p.statut === 'validee'), [...CATEGORIES_CITEES], acquisitions, new Set()), [], ASSUJETTI, paiements, MODELE, null, banques, PARTS_PERSONNELLES_ABSENTES)
   if (generation.banquesInconnues.length > 0 || generation.dansUnExerciceValide.length > 0) throw new Error('La génération des pièces retient des pièces.')
   const brouillon: EcritureBrouillon[] = generation.lignes.map((l) => ecriture(l))
   for (const l of lignes) {

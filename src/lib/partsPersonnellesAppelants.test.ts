@@ -21,6 +21,12 @@ const MOTEURS: Record<string, { position: number; arguments: number }> = {
   calculerDeclaration2035: { position: 15, arguments: 18 },
   calculerSituationIntermediaire: { position: 15, arguments: 16 },
   chargesParPostePourAnnee: { position: 10, arguments: 11 },
+  // Les écritures d'une pièce (§ 8, point 3) : la génération, l'analyse du brouillon, la composition, la charge seule (qui garde
+  // une forme sans les parts pour un test d'un autre lot).
+  ecrituresAGenerer: { position: 8, arguments: 9 },
+  analyserEcritures: { position: 8, arguments: 9 },
+  lignesPourPiece: { position: 7, arguments: 8 },
+  lignesChargeProduitPourPiece: { position: 6, arguments: 7 },
 }
 const ABSENTES = /^(PARTS_PERSONNELLES_ABSENTES|\{\s*etat:\s*'absentes'\s*\})$/
 
@@ -38,7 +44,7 @@ function appels(): Appel[] {
   const trouves: Appel[] = []
   for (const chemin of sources(RACINE)) {
     const texte = readFileSync(chemin, 'utf8')
-    if (!/calculerDeclaration2035|calculerSituationIntermediaire|chargesParPostePourAnnee|pieceIdsImmobilisees/.test(texte)) continue
+    if (!/calculerDeclaration2035|calculerSituationIntermediaire|chargesParPostePourAnnee|pieceIdsImmobilisees|ecrituresAGenerer|analyserEcritures|lignesPourPiece|lignesChargeProduitPourPiece/.test(texte)) continue
     const f = ts.createSourceFile(chemin, texte, ts.ScriptTarget.Latest, true, chemin.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
     const ajouter = (noeud: ts.Node, moteur: string, parts: string | null) => trouves.push({
       fichier: relative(RACINE, chemin), ligne: f.getLineAndCharacterOfPosition(noeud.getStart()).line + 1, moteur, parts,
@@ -78,6 +84,14 @@ describe('la part personnelle passée par chaque appelant des moteurs (conceptio
     for (const fichier of ['pages/dossier/FinancementTab.tsx', 'pages/dossier/EstimationTab.tsx', 'pages/dossier/TvaTab.tsx']) {
       expect([fichier, tous.some((a) => a.fichier === fichier)]).toEqual([fichier, true])
     }
+    // Les écritures (§ 8, point 3) : l'onglet Écritures (la génération, l'analyse, « Régénérer »), les préalables, la Vue
+    // d'ensemble ; lib/ecritures.ts lui-même passe les parts qu'il reçoit.
+    expect(tous.filter((a) => a.fichier === 'pages/dossier/EcrituresTab.tsx').map((a) => [a.moteur, a.parts]))
+      .toEqual([['ecrituresAGenerer', 'parts'], ['analyserEcritures', 'parts'], ['lignesPourPiece', 'parts']])
+    expect(tous.filter((a) => a.fichier === 'lib/prealablesValidation.ts').map((a) => [a.moteur, a.parts]))
+      .toEqual([['analyserEcritures', 'partsDesPieces']])
+    expect(tous.filter((a) => a.fichier === 'lib/pointsDeLaChecklist.ts').map((a) => a.moteur)).toEqual(['analyserEcritures'])
+    expect(tous.filter((a) => a.fichier === 'lib/ecritures.ts').every((a) => a.parts === 'parts')).toBe(true)
   })
 
   it('chaque appel prend la forme qui porte la part : jamais la 2035 d’hier dans l’application', () => {

@@ -80,6 +80,7 @@ import type {
   ANouveau, Categorie, ControleReleveBancaire, CotisationDeclaree, DeclarationTva, EcritureBrouillon, Immobilisation,
   LigneBancaire, NatureImmobilisation, PeriodiciteTva, Piece, ReglementGroupe, SoldeReporte, VehiculeDossier, VentilationBancaire,
 } from './types'
+import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs } from './partsPersonnellesDesMoteurs'
 
 // CE QUI EMPÊCHE DE VALIDER UN EXERCICE, DIT AVANT LE CLIC (ligne 26.6, étape d). Une validation ne se défait
 // pas : ce qu'elle fige d'incomplet ou de faux le reste. Deux familles de préalables, et un principe pour chacune.
@@ -1081,9 +1082,13 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   // contrepartie d'une pièce s'attend au 512 du compte de son mouvement ; des comptes lus en partie suspendent déjà la
   // validation.
   const banques = banquesDuDossier(d.comptesBancaires, d.modele.plan)
-  const { piecesDesynchronisees } = analyserEcritures(
+  // La part personnelle des pièces (conception 64, § 8, point 3) : l'écriture attendue d'une pièce qui en porte une est partagée.
+  // Nulle — le drapeau levé, des pièces lues sans la colonne —, aucune écriture ne se juge : le préalable des écritures à
+  // régénérer le dit, et retient la validation (Clôture la retient déjà sur le même motif).
+  const partsDesPieces = partsPersonnellesPourLesMoteurs(d.piecesValidees)
+  const { piecesDesynchronisees } = partsDesPieces === null ? { piecesDesynchronisees: [] } : analyserEcritures(
     [...d.ecritures], aComptabiliser, d.assujettiTva, paiements, d.modele, frontiere, exemplairesDesSources(d.piecesValidees, sources),
-    banques,
+    banques, partsDesPieces,
   )
   // UNE PIÈCE QUI ATTEND SON PAIEMENT (DEMO2-Q4 (A) ; `attendSonPaiement`, lib/ecritures.ts) ne s'écrit pas : « Générer » ne
   // l'écrit plus, et la dire « à générer » enverrait au bouton pour rien. Elle RETIENT la validation, comme sa charge seule la
@@ -1100,10 +1105,12 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     id: 'pieces-en-attente-de-paiement', cible: 'banque', nb: sansEcriture.filter(attendLeur).length,
     message: "pièce[s] validée[s] de l'exercice qu'aucun paiement ne règle — en trésorerie, rien ne s'écrit pour [elle|elles] avant [son|leur] paiement : rapprocher [son|leur] paiement dans Banque (le relevé de janvier, pour une facture réglée après le 31 décembre) ou [la|les] régler par la caisse, puis générer [ses|leurs] écritures.",
   })
-  bloque({
-    id: 'desynchronisees', nb: piecesDesynchronisees.filter(pieceDeLExercice).length, cible: 'ecritures',
-    message: "écriture[s] à régénérer (pièce modifiée depuis) : [la|les] régénérer avant la validation.",
-  })
+  bloque(partsDesPieces === null
+    ? { id: 'desynchronisees', nb: null, cible: 'ecritures', message: MOTIF_DES_PARTS_PERSONNELLES }
+    : {
+      id: 'desynchronisees', nb: piecesDesynchronisees.filter(pieceDeLExercice).length, cible: 'ecritures',
+      message: "écriture[s] à régénérer (pièce modifiée depuis) : [la|les] régénérer avant la validation.",
+    })
   bloque({
     id: 'ecritures-sans-objet', cible: 'ecritures',
     nb: ecrituresSansObjet([...d.ecritures], [...d.piecesValidees], [...d.categories], acquisitions, frontiere, d.modele.plan, sources)

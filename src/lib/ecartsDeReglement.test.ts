@@ -29,6 +29,7 @@ import type { Categorie, EcritureBrouillon } from './types'
 import type { ModeleComptable } from './engagement'
 import type { Piece } from './types'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 afterEach(() => { etat.leve = false })
 
@@ -143,17 +144,17 @@ describe('le drapeau baissé, rien ne change ; levé, l’engagement seul change
   const devise = enDevise()
   const payee = releve(mvt('l1', '2026-04-05', -910))
   it('la trésorerie compose la même écriture dans les deux états', () => {
-    const baisse = lignesPourPiece('d1', devise, cible(ACHATS), true, payee, TRESORERIE, BANQUES)
+    const baisse = lignesPourPiece('d1', devise, cible(ACHATS), true, payee, TRESORERIE, BANQUES, PARTS_PERSONNELLES_ABSENTES)
     etat.leve = true
-    expect(lignesPourPiece('d1', devise, cible(ACHATS), true, payee, TRESORERIE, BANQUES)).toEqual(baisse)
+    expect(lignesPourPiece('d1', devise, cible(ACHATS), true, payee, TRESORERIE, BANQUES, PARTS_PERSONNELLES_ABSENTES)).toEqual(baisse)
     expect(seRegleSansReecriture(devise, 'tresorerie')).toBe(false)
   })
   it('l’engagement : hier drapeau baissé, l’écart à part drapeau levé ; la pièce ne se règle plus sur la banque', () => {
-    expect(lignesPourPiece('d1', devise, cible(ACHATS), true, payee, ENGAGEMENT, BANQUES))
+    expect(lignesPourPiece('d1', devise, cible(ACHATS), true, payee, ENGAGEMENT, BANQUES, PARTS_PERSONNELLES_ABSENTES))
       .toEqual(lignesEngagementPourPiece('d1', devise, cible(ACHATS), true, '455000', payee.filter(estParLeReleve), PLAN, BANQUES))
     expect(seRegleSansReecriture(devise, 'engagement')).toBe(false)
     etat.leve = true
-    expect(lignesPourPiece('d1', devise, cible(ACHATS), true, payee, ENGAGEMENT, BANQUES).some((l) => l.compte === '656000')).toBe(true)
+    expect(lignesPourPiece('d1', devise, cible(ACHATS), true, payee, ENGAGEMENT, BANQUES, PARTS_PERSONNELLES_ABSENTES).some((l) => l.compte === '656000')).toBe(true)
     expect(seRegleSansReecriture(devise, 'engagement')).toBe(true)
     expect(seRegleSansReecriture({ type_piece: 'note_frais' }, 'engagement')).toBe(false)
   })
@@ -169,14 +170,14 @@ describe('le drapeau baissé, rien ne change ; levé, l’engagement seul change
     }))
     const analyser = (lignes: EcritureBrouillon[], paiements: PaiementDePiece[]) => analyserEcritures(lignes,
       [{ piece: devise, compte: ACHATS, immobilisation: false }], true, new Map([[devise.id, paiements]]), ENGAGEMENT, null,
-      new Set(), BANQUES).piecesDesynchronisees
-    expect(analyser(enBase(lignesPourPiece('d1', devise, cible(ACHATS), true, payee, ENGAGEMENT, BANQUES)), payee)).toEqual([])
+      new Set(), BANQUES, PARTS_PERSONNELLES_ABSENTES).piecesDesynchronisees
+    expect(analyser(enBase(lignesPourPiece('d1', devise, cible(ACHATS), true, payee, ENGAGEMENT, BANQUES, PARTS_PERSONNELLES_ABSENTES)), payee)).toEqual([])
     // Écrit quand l1 soldait la pièce ; un second paiement, plus récent, est venu depuis : à régénérer.
     const deux = releve(mvt('l1', '2026-04-05', -450), mvt('l2', '2026-05-02', -460))
     const ancien = lignesEngagementAvecEcarts('d1', devise, cible(ACHATS), true, '455000', [mvt('l1', '2026-04-05', -450)], PLAN, BANQUES)
     const l2 = reglementDuMouvementAvecEcart('d1', devise, mvt('l2', '2026-05-02', -460), [mvt('l1', '2026-04-05', -450)], '455000', false, PLAN)
     expect(analyser(enBase([...ancien, ...l2]), deux)).toEqual([devise])
-    expect(analyser(enBase(lignesPourPiece('d1', devise, cible(ACHATS), true, deux, ENGAGEMENT, BANQUES)), deux)).toEqual([])
+    expect(analyser(enBase(lignesPourPiece('d1', devise, cible(ACHATS), true, deux, ENGAGEMENT, BANQUES, PARTS_PERSONNELLES_ABSENTES)), deux)).toEqual([])
   })
 })
 

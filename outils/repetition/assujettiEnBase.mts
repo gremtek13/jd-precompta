@@ -330,7 +330,7 @@ jouerLeLot('3c. le lot des règles')
 {
   const lu = lire()
   const m = moteurs(lu)
-  const generation = ecrituresAGenerer(DOSSIER, piecesAComptabiliser(lu.pieces.filter((p) => p.statut === 'validee'), lu.categories, new Map(), m.ventes.sources), lu.brouillon, true, m.paiements, MODELE, null, m.banques)
+  const generation = ecrituresAGenerer(DOSSIER, piecesAComptabiliser(lu.pieces.filter((p) => p.statut === 'validee'), lu.categories, new Map(), m.ventes.sources), lu.brouillon, true, m.paiements, MODELE, null, m.banques, PARTS_PERSONNELLES_ABSENTES)
   const cols = (lot: readonly object[]) => [...new Set(lot.flatMap((l) => Object.keys(l)))].join(', ')
   if (generation.lignes.length === 0) constat('« Générer » ne compose aucune ligne')
   else bilan('6. « Générer les écritures »', jouer([{ tag: 'générer', corps: `insert into ecritures_brouillon (${cols(generation.lignes)}) select ${cols(generation.lignes)} from json_populate_recordset(null::ecritures_brouillon, ${js(generation.lignes)}::json)` }]))
