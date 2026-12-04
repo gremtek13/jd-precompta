@@ -216,7 +216,8 @@ outils/cotisations/  oracle.mjs : les cas de référence Urssaf (moteur install�
 outils/facturation/  valider.mjs, cdar/valider.mjs, ereporting/valider.mjs : les exemples fictifs jugés par les
                   instruments officiels (hors du dépôt, à leur empreinte), confrontés par leurs tests.
 outils/fec/      lancer.mjs : le FEC FICTIF d'une année à 18 et à 22 champs (FEC22f), et les exports de la démonstration ;
-                  controleur.mjs les juge sans rien de src/ (A47 A-1, une PieceRef une PieceDate par journal) → « EXPDEMO ».
+                  controleur.mjs les juge sans rien de src/ (A47 A-1, une PieceRef une PieceDate par journal ; le plan général de
+                  2026 recopié de lib/compteAuPlanGeneral.ts, confronté par controleurDuFec.test.ts) → « EXPDEMO », « FEC8 ».
 outils/gardefou/ lectureSeule.mjs : le garde-fou de MVP-D9 (un hook qui ne laisse partir seule qu'une LECTURE SIMPLE
                   par execute_sql) ; préparé, PAS branché — le bloc à poser et ce qu'il retire dans son README.
 outils/preparees/ banc.py : les migrations préparées rejouées sur une COPIE de réplique — seules, puis en chaîne, retours à
@@ -547,7 +548,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   d'une facture, la source de la vente en base ; e-reporting e1 à e6.
 - **Bilan**, **révision**, **plan comptable** lu par la base et l'application ; financement ; immobilisations,
   cotisations, Clôture, Estimation, Balance, Virements ; assistant IA.
-- **Exports** : pack, export d'un cabinet, sauvegarde et restauration — **une sauvegarde n'est pas un pack** : le pack
+- **Exports** : « FEC et sa description » (onglet Écritures, LPF-021 : le FEC, la description de son organisation tirée
+  du fichier et la documentation des traitements, en ZIP, `lib/fecAvecSaDescription.ts`) ; pack, export d'un cabinet, sauvegarde et restauration — **une sauvegarde n'est pas un pack** : le pack
   porte les fichiers, la sauvegarde les lignes qui les relient, et les logos des factures (PLAN_DE_REPRISE.md §4, point
   6). Avant une suppression, la zone dangereuse renvoie à la sauvegarde et à la copie des fichiers attestée, sans pack,
   la confirmation rappelant leur date (SAUV-Q1, `lib/avantLaSuppression.ts`).
@@ -1581,8 +1583,10 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   « normale » ; le dossier permanent n'appartient à aucun exercice ; une source citée ne se supprime plus
   (`garder_source_citee`, dit avant le clic) ; l'onglet ne montre rien sur une lecture partielle → « LE MODULE DE LA
   RÉVISION », « L'ÉCRAN DE LA RÉVISION ».
-- **Le plan comptable se cite dans sa numérotation du 1er janvier 2026** (le 108 passe au 101) ; une migration appliquée
-  garde l'ancien numéro ; le 468 se traitera comme le 467 (Q12) → « LE PLAN COMPTABLE A CHANGÉ DE NUMÉROTATION ». **Le
+- **Le plan comptable se cite dans la numérotation de ses ARTICLES au 1er janvier 2026** (l'art. 941-10 est devenu
+  l'art. 1211-10) ; ses COMPTES de l'exploitant n'ont pas changé : le 108 « Compte de l'exploitant » reste au plan de 2026, son
+  solde viré au 101 « Capital » en fin d'exercice (art. 1211-10), ce que le report fait à l'ouverture suivante
+  (`reportDesSoldes.ts`) ; une migration appliquée garde l'ancien numéro d'article ; le 468 se traitera comme le 467 (Q12) → « LE PLAN COMPTABLE A CHANGÉ DE NUMÉROTATION ». **Le
   plan d'un dossier** : un rôle sans ligne prend le défaut du catalogue (`roles_comptables`), trente-deux rôles depuis
   VF4a, dont les six de la vente facturée, au nom du plan comptable général dans `LIBELLES_COMPTES` (le 706000 et le
   627000 depuis VF4c2, VF4A-Q1 ; les quatre autres depuis VF4c3, VF4C2-Q1) ; écrit par `regler_plan_du_dossier` seule depuis PC4 (10/11/2026), la restauration exceptée ;

@@ -3,8 +3,9 @@ import { composerLeFecFictif } from '../test/fecFictif'
 import { composer, tirerLAnnee } from '../test/repetitionTiree'
 import { mettreEnFormePourAcd, REGLAGES_PROPOSES_ACD } from './profilsDExport'
 import { EcrivainZip } from './zipEnFlux'
+import { COMPTES_A_DEUX_CHIFFRES_DU_PLAN_GENERAL, RACINES_DU_PLAN_GENERAL } from './compteAuPlanGeneral'
 import {
-  confronterA2035, controlerLeFec, controlerLExportAcd, nomsDeLArchive, posteDuCompte,
+  COMPTES_A_DEUX_CHIFFRES_PCG, compteAuPlan, RACINES_PCG, confronterA2035, controlerLeFec, controlerLExportAcd, nomsDeLArchive, posteDuCompte,
 } from '../../outils/fec/controleur.mjs'
 
 // LE CONTRÔLEUR INDÉPENDANT DU FEC (outils/fec/controleur.mjs, relecture adverse du 02/12/2026) : il ne partage AUCUNE fonction
@@ -26,6 +27,20 @@ describe('le contrôleur indépendant du FEC', () => {
     expect(texte.match(/^\s*import .* from ['"][^'"]+['"]/gm) ?? []).toEqual([])
     // Ses seuls chargements : node:fs et node:path, pour la ligne de commande.
     expect([...texte.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]).sort()).toEqual(['node:fs', 'node:path'])
+  })
+
+  it('porte le plan comptable général de 2026 recopié de compteAuPlanGeneral.ts, à l’identique', () => {
+    // La copie (le contrôleur n'importe rien de src/) confrontée au relevé de l'ANC que le module tient : 60 et 261.
+    expect([...COMPTES_A_DEUX_CHIFFRES_PCG].sort()).toEqual([...COMPTES_A_DEUX_CHIFFRES_DU_PLAN_GENERAL].sort())
+    expect([...RACINES_PCG].sort()).toEqual([...RACINES_DU_PLAN_GENERAL].sort())
+    expect(COMPTES_A_DEUX_CHIFFRES_PCG.size).toBe(60)
+    expect(RACINES_PCG.size).toBe(261)
+  })
+
+  it('juge un compte au plan de 2026 : plus de 79 ni de classe 8, le 36 et le 38 ouverts, une subdivision remarquée', () => {
+    for (const c of ['790000', '791000', '801000', '890000', '999000', '091000', '250000', '540000', '730000']) expect(compteAuPlan(c), c).toBe('faute')
+    for (const c of ['108000', '101000', '360000', '380000', '512000', '530000', '580000', '706000', '44566']) expect(compteAuPlan(c), c).toBeNull()
+    for (const c of ['634000', '639100', '675000', '361000']) expect(compteAuPlan(c), c).toBe('remarque')
   })
 
   it('juge conformes les FEC fictifs à dix-huit et à vingt-deux champs (article A47 A-1)', () => {
@@ -50,6 +65,7 @@ describe('le contrôleur indépendant du FEC', () => {
       ['une date impossible', l.map((x, k) => (k === i ? champ(x, 9, '20250231') : x)), /PieceDate .* date AAAAMMJJ/],
       ['une PieceRef vide', l.map((x, k) => (k === i ? champ(x, 8, '') : x)), /PieceRef vide/],
       ['un compte hors du plan', l.map((x, k) => (k === i ? champ(x, 4, '999000') : x)), /aucun chapitre du plan/],
+      ['un compte 79 que le plan de 2026 n’a plus', l.map((x, k) => (k === i ? champ(x, 4, '791000') : x)), /CompteNum 791000 n’est dans aucun chapitre/],
       ['un en-tête dans un autre ordre', l.map((x, k) => (k === 0 ? champ(champ(x, 0, 'JournalLib'), 1, 'JournalCode') : x)), /l’en-tête/],
       ['une écriture d’un autre exercice', l.map((x, k) => (k === i ? champ(x, 3, '20240105') : x)), /hors de l’exercice 2025|plusieurs dates/],
     ]

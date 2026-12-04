@@ -4,7 +4,8 @@
 // l'article A47 A-1 du livre des procédures fiscales (Légifrance, LEGIARTI000027804775 et suivants : I, les dix-huit
 // informations et leur ordre ; II, le fichier à plat, séparateur tabulation ou barre verticale, l'en-tête ; III, les dates
 // AAAAMMJJ, les montants à virgule sans séparateur de milliers ; VIII, 7°, les vingt-deux informations d'un BNC en trésorerie),
-// du plan comptable général (règlement ANC n° 2014-03, art. 932-1 : les classes et les comptes à trois chiffres) et de la
+// du plan comptable général (règlement ANC n° 2014-03 consolidé au 1er janvier 2026, art. 1111-1, 1121-1 et 1131-1 : le cadre, les
+// comptes à trois chiffres et leurs subdivisions) et de la
 // notice de la déclaration n° 2035-A (cerfa 11176, les lignes BA à BR et CH). Pour ACD : le jeu Windows-1252 (code page 1252,
 // cinq octets non attribués 0x81, 0x8D, 0x8F, 0x90, 0x9D), et l'archive ZIP (APPNOTE de PKWARE, le répertoire central).
 //
@@ -58,10 +59,36 @@ export function decoder(octets, encodage) {
   return { texte, fautes }
 }
 
-// Les chapitres du plan comptable général (deux premiers chiffres) qui existent : classes 1 à 7 (et 8, comptes spéciaux).
-const CHAPITRES_PCG = new Set(['10', '11', '12', '13', '14', '15', '16', '17', '18', '20', '21', '22', '23', '25', '26', '27', '28', '29',
-  '31', '32', '33', '34', '35', '37', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52', '53', '54', '58', '59',
-  '60', '61', '62', '63', '64', '65', '66', '67', '68', '69', '70', '71', '72', '73', '74', '75', '76', '77', '78', '79', '80', '86', '87', '88', '89'])
+// Le plan comptable général consolidé au 1er janvier 2026 (règlement ANC n° 2014-03, anc.gouv.fr, « PCG--1er-janvier-2026.pdf ») :
+// les comptes à deux chiffres des classes 1 à 7 (le cadre de l'art. 1111-1, avec le 36 et le 38 que l'art. 1121-1 ouvre « le cas
+// échéant ») et les 261 comptes à trois chiffres de l'art. 1121-1. Le plan de 2026 n'a plus de 79 (« - » au cadre), ni de 19, 24,
+// 25, 30, 54 à 57, 73 ; la classe 8 (« comptes spéciaux ») ne porte pas d'écriture du FEC. RECOPIÉS du relevé de
+// src/lib/compteAuPlanGeneral.ts, jamais importés (le contrôleur ne partage rien avec l'application) : controleurDuFec.test.ts
+// confronte les deux listes, une différence est une faute du test.
+export const COMPTES_A_DEUX_CHIFFRES_PCG = new Set(('10 11 12 13 14 15 16 17 18 20 21 22 23 26 27 28 29 31 32 33 34 35 36 37 38 39 40 41 42 '
+  + '43 44 45 46 47 48 49 50 51 52 53 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 74 75 76 77 78').split(' '))
+export const RACINES_PCG = new Set(('101 102 104 105 106 107 108 109 110 119 120 129 131 139 143 145 148 151 152 161 162 163 164 165 166 167 '
+  + '168 169 171 174 178 181 186 187 188 201 203 205 206 207 208 211 212 213 214 215 218 229 231 232 237 238 261 262 266 267 268 269 271 '
+  + '272 273 274 275 276 277 278 279 280 281 282 290 291 292 293 296 297 321 322 326 331 335 341 345 351 355 358 391 392 393 394 395 397 '
+  + '401 403 404 405 408 409 411 413 416 418 419 421 422 424 425 426 427 428 431 437 438 439 441 442 444 445 446 447 448 449 451 455 456 '
+  + '457 458 462 464 465 467 468 471 474 475 476 477 478 481 486 487 488 491 495 496 502 503 504 505 506 507 508 509 511 512 517 518 519 '
+  + '521 522 523 524 590 601 602 603 604 605 606 607 608 609 611 612 613 614 615 616 617 618 619 621 622 623 624 625 626 627 628 629 631 '
+  + '633 635 637 638 641 644 645 646 647 648 649 651 653 654 655 656 657 658 661 664 665 666 667 668 672 678 681 686 687 691 695 696 698 '
+  + '699 701 702 703 704 705 706 707 708 709 713 721 722 741 742 747 751 752 753 754 755 756 757 758 761 762 763 764 765 766 767 768 772 '
+  + '778 781 786 787').split(' '))
+
+/**
+ * Le jugement des trois premiers chiffres d'un compte (art. A47 A-1, champ 5 : « respectant les normes du plan comptable
+ * français ») : 'faute' hors des classes 1 à 7 ou hors du cadre ; 'remarque' pour une racine que l'art. 1121-1 ne nomme pas
+ * — une subdivision que l'entité a pu ouvrir (art. 1131-1), à vérifier ; nul sinon, le zéro terminal d'un compte du cadre
+ * (530, 580) valant regroupement (art. 1131-2).
+ */
+export function compteAuPlan(compte) {
+  const racine = compte.slice(0, 3)
+  if (!/^[1-7]/.test(racine) || !COMPTES_A_DEUX_CHIFFRES_PCG.has(racine.slice(0, 2))) return 'faute'
+  if (RACINES_PCG.has(racine) || racine[2] === '0') return null
+  return 'remarque'
+}
 
 /**
  * Le contrôle d'un FEC (article A47 A-1). `options` : `encodage` ('utf-8' ou 'windows-1252'), `exercice` (l'année civile que
@@ -101,7 +128,8 @@ export function controlerLeFec(octets, options = {}) {
     if (debit === 0 && credit === 0) fautes.push(`${ici} : ligne à zéro`)
     if (debit !== 0 && credit !== 0) fautes.push(`${ici} : débit et crédit à la fois`)
     if (!/^\d+$/.test(v('CompteNum')) || v('CompteNum').length < 3) fautes.push(`${ici} : CompteNum « ${v('CompteNum')} » n’est pas un compte numérique d’au moins trois chiffres`)
-    else if (!CHAPITRES_PCG.has(v('CompteNum').slice(0, 2))) fautes.push(`${ici} : CompteNum ${v('CompteNum')} n’est dans aucun chapitre du plan comptable général`)
+    else if (compteAuPlan(v('CompteNum')) === 'faute') fautes.push(`${ici} : CompteNum ${v('CompteNum')} n’est dans aucun chapitre du plan comptable général (classes 1 à 7, cadre de l’art. 1111-1 au 1er janvier 2026)`)
+    else if (compteAuPlan(v('CompteNum')) === 'remarque') remarques.push(`${ici} : CompteNum ${v('CompteNum')} : la racine ${v('CompteNum').slice(0, 3)} n’est pas un compte de l’art. 1121-1 — une subdivision ouverte par l’entité (art. 1131-1), à vérifier`)
     if ((v('CompAuxNum') === '') !== (v('CompAuxLib') === '')) fautes.push(`${ici} : CompAuxNum et CompAuxLib vont ensemble`)
     if ((v('EcritureLet') === '') !== (v('DateLet') === '')) fautes.push(`${ici} : EcritureLet et DateLet vont ensemble`)
     if (v('DateLet') !== '' && dateLue(v('DateLet')) === null) fautes.push(`${ici} : DateLet n’est pas une date`)

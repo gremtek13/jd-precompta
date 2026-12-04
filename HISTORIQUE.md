@@ -59288,3 +59288,20 @@ l'essai (qui ne porte pas les déclencheurs), la restauration réelle sous la se
 d'être retirée ; le dossier supprimé (la cascade), puis réinséré dans l'ordre du plan, chaque table égale à la ligne gardée et
 `verifier_exercice_valide` vrai ; plantée, l'exercice validé avant la sortie, la garde refuse (« un bien n'y sort plus du registre »).
 Aucune faute du plan ni des préparées ; copie supprimée, serveur arrêté.
+
+### 04/12/2026 — FEC8 : LE CONTRÔLEUR DU FEC AU PLAN DE 2026, LE 108 ET LE 101, ET LPF-021 (LE FEC AVEC SA DESCRIPTION) (SANS MIGRATION)
+
+**Le contrôleur.** `outils/fec/controleur.mjs` jugeait les deux premiers chiffres sur une liste d'avant 2022-06 (`CHAPITRES_PCG` : 25, 54,
+79, la classe 8 ; ni 36 ni 38). Il porte désormais les 60 comptes à deux chiffres et les 261 racines de `lib/compteAuPlanGeneral.ts`,
+RECOPIÉS (il n'importe rien de src/), confrontés à l'identique par `controleurDuFec.test.ts` : hors des classes 1 à 7 ou du cadre de
+l'art. 1111-1, une FAUTE (un 791000 planté la lève) ; une racine que l'art. 1121-1 ne nomme pas (361, 634, 675), une REMARQUE (art.
+1131-1, subdivision de l'entité) ; un XY0 du cadre conforme (art. 1131-2). Les FEC fictifs à 18 et 22 champs : 0 faute, 0 remarque.
+**Le 108 et le 101.** La phrase de CLAUDE.md « numérotation du 1er janvier 2026 (le 108 passe au 101) » était fausse à la lecture :
+l'entrée « LE PLAN COMPTABLE A CHANGÉ DE NUMÉROTATION » (09/10/2026) parle des ARTICLES (941-10 devenu 1211-10), et la phrase de l'art.
+1211-10 vire le SOLDE du 108 au 101 en fin d'exercice ; le 108 « Compte de l'exploitant » est au relevé de l'ANC de 2026. Le code tenait
+déjà juste (le 108000 en cours d'exercice, viré au 101000 par le report des soldes) : phrase corrigée, aucun compte changé.
+**LPF-021.** « FEC et sa description (ZIP) », à côté d'« Exporter FEC », aux mêmes préalables (`fecImpossible`) : le FEC à l'octet près,
+`DESCRIPTION_DU_FEC.txt` tirée du fichier (champs dans l'ordre de l'en-tête et leur sens, forme, journaux, lignes et écritures, SHA-256,
+exercice validé ou provisoire) et la documentation des traitements (`lib/fecAvecSaDescription.ts`, `FecAvecSaDescriptionBouton.tsx`).
+Une forme qui n'est pas celle d'un FEC se refuse (la description serait fausse). Reste à l'expert-comptable de dire si elle vaut la
+description attendue.
