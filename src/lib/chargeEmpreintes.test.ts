@@ -130,7 +130,9 @@ const ATTENDUES = {
   // liste. Les deux retirés du rendu, l'empreinte d'avant revient à l'octet (09db2f6f…) ; le second seul retiré, beafad56….
   // Et le même jour (comparaison n° 2, ERP-001) : le point `caisse-d-un-dossier-redevable` (lib/caisseDUnRedevable.ts) entre en fin
   // de liste. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (1052b271…) : rien d'autre n'a changé.
-  checklist: '37a3164b8160e00aa69dabeec4cc878109e1d6c7e676d9cd6cf99f8064d3aae7',
+  // Et le même jour (comparaison n° 8, NOT-084) : le point `impots-personnels-en-charge` (lib/impotsPersonnelsEnCharge.ts) entre en
+  // fin de liste. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (37a3164b…) : rien d'autre n'a changé.
+  checklist: '4ebd34c38e8f2c81b692f13782cea41fd77aa327d8f518800bed79d74f9036bb',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….

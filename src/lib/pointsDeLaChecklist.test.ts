@@ -1507,6 +1507,35 @@ describe('pointsDeLaChecklist — les assurances-vie classées en charge (BNC-06
   })
 })
 
+// NOT-084 (comparaison n° 8) : un prélèvement probable de l'impôt sur le revenu classé sous une catégorie de charge, en attention,
+// vers Banque ; rien en engagement, rien sur des ventilations lues en partie (lib/impotsPersonnelsEnCharge.ts).
+describe('pointsDeLaChecklist — les impôts personnels classés en charge (NOT-084)', () => {
+  const point = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === 'impots-personnels-en-charge')
+  const IMPOTS: Categorie = {
+    id: 'c-impots', dossier_id: null, code: 'impots', libelle: 'Autres impôts', ordre: 1, compte_comptable: '637800', poste_2035: 'Autres impôts',
+  }
+  const lignes = [
+    ligne({ id: 'a', date: '2026-03-15', libelle: 'PRLV SEPA DGFIP PRELEVEMENT A LA SOURCE', montant: -420, statut: 'rapprochee', categorie_id: 'c-impots' }),
+    ligne({ id: 'b', date: '2026-03-20', libelle: 'PRLV SEPA DGFIP CFE 2026', montant: -310, statut: 'rapprochee', categorie_id: 'c-impots' }),
+  ]
+
+  it('compte le prélèvement, en attention, vers Banque et son exercice, sans le libellé de la banque ; la CFE n’y est pas', () => {
+    const p = point(donnees({ lignes, categories: [IMPOTS] }))
+    expect(p).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'banque', exercice: 2026, action: 'Voir ces prélèvements',
+      label: 'impôt personnel probable classé en charge — l’impôt sur le revenu n’est pas déductible',
+    })
+    expect(p?.detail).toContain('le mouvement du 15/03/2026')
+    expect(p?.detail).not.toContain('DGFIP')
+  })
+
+  it('se tait en engagement et sur des ventilations lues en partie', () => {
+    expect(point(donnees({ lignes, categories: [IMPOTS] }), { ...CONTEXTE, modele: { ...CONTEXTE.modele, mode: 'engagement' } })?.nb).toBe(0)
+    expect(point(donnees({ lignes, categories: [IMPOTS], ventilationsPartielles: true }))?.nb).toBe(0)
+  })
+})
+
 // Comparaison n° 6 (SOC-043, PAMC-023) : l'échéance de novembre de l'Urssaf sans part « autres impôts » dans tout l'exercice, en
 // attention, vers Cotisations, sans exercice ; rien en engagement, rien sur un relevé lu en partie (lib/formationProfessionnelleNonSaisie.ts).
 describe('pointsDeLaChecklist — la contribution à la formation professionnelle restée en BK (comparaison n° 6)', () => {
