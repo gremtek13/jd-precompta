@@ -759,6 +759,84 @@ const VISITES_DU_LOT_50 = [
   },
 ]
 
+// LES ÉCRANS NEUFS DU LOT 51, OFFERTS (04/12/2026) : la carte « Facture électronique : où en sont vos dossiers » du tableau de bord
+// (FE-013), l'état préparatoire de la DAS2 (Clôture), l'évaluation du blanchissage à domicile (BNC-067, la section des écritures de
+// l'expert-comptable, deux articles et la trace du calcul), et trois points de la Vue d'ensemble : les chèques du passage d'année
+// (BNC-027), les amendes classées en charge (BNC-048) et la DAS2 de l'an dernier. Le levier `banc-lot51` (fauxSupabase.ts) donne au
+// cabinet infirmier ce qui les fait paraître, puis se retire. Le point de la DAS2 ne se dit qu'avant la date limite des versements de
+// l'an dernier : sa visite, la DERNIÈRE du groupe, fige l'horloge au 15 février 2027 — juste avant les visites de l'e-reporting, qui
+// posent la leur. Placées après le menu de ligne des factures, avant l'e-reporting.
+const VISITES_DU_LOT_51 = [
+  {
+    chemin: '#/dossiers', nom: 'lot51/reception-des-dossiers', sansAssistant: true,
+    apres: async (page) => {
+      const carte = page.locator('.widget', { hasText: 'Facture électronique : où en sont vos dossiers' })
+      await carte.locator('.ligne-priorite').first().waitFor({ timeout: 10000 })
+      await carte.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'cloture', nom: 'lot51/etat-das2',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-lot51', '1')
+      try {
+        const etat = page.getByRole('region', { name: 'Honoraires versés (DAS2)' })
+        await etat.getByText('Claire Remplaçante, infirmière libérale').first().waitFor({ timeout: 10000 })
+        await etat.scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-lot51')
+      }
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'ecritures', nom: 'lot51/blanchissage',
+    apres: async (page) => {
+      await panneauFerme(page)
+      const section = SECTION_LIBRE(page)
+      await section.waitFor({ timeout: 10000 })
+      await section.getByRole('button', { name: 'Évaluer le blanchissage à domicile', exact: true }).click()
+      const blanchissage = page.getByRole('region', { name: 'Blanchissage à domicile' })
+      await blanchissage.getByLabel(/^Source du tarif/).fill('Blanchisserie du Vieux-Port, tarif affiché relevé le 3 janvier 2026')
+      await blanchissage.getByRole('button', { name: 'Ajouter un article', exact: true }).click()
+      const articles = [['Tuniques de soins', '5', '46', '3,20'], ['Pantalons de soins', '5', '46', '3,50']]
+      for (const [i, [designation, parSemaine, semaines, tarif]] of articles.entries()) {
+        await blanchissage.getByLabel('Article', { exact: true }).nth(i).fill(designation)
+        await blanchissage.getByLabel('Pièces par semaine', { exact: true }).nth(i).fill(parSemaine)
+        await blanchissage.getByLabel('Semaines d’exercice', { exact: true }).nth(i).fill(semaines)
+        await blanchissage.getByLabel('Prix d’une pièce (€)', { exact: true }).nth(i).fill(tarif)
+      }
+      await blanchissage.getByLabel('Trace du calcul').waitFor({ timeout: 10000 })
+      await blanchissage.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'checklist', nom: 'lot51/cheques-et-amendes',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-lot51', '1')
+      try {
+        await page.getByText(/chèques? passés? au relevé entre le 1er/).first().waitFor({ timeout: 10000 })
+        await page.getByText(/amendes? probables? classées? en charge/).first().waitFor({ timeout: 10000 })
+        await page.getByText(/chèques? passés? au relevé entre le 1er/).first().scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-lot51')
+      }
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'checklist', nom: 'lot51/das2-a-deposer',
+    apres: async (page) => {
+      await page.clock.setFixedTime(new Date('2027-02-15T10:00:00+01:00'))
+      await avecLevier(page, 'banc-lot51', '1')
+      try {
+        await page.getByText(/au-delà du seuil de la DAS2/).first().waitFor({ timeout: 10000 })
+        await page.getByText(/au-delà du seuil de la DAS2/).first().scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-lot51')
+      }
+    },
+  },
+]
+
 export const VISITES = [
   // L'onglet TVA sur le seul dossier assujetti tenu en trésorerie : sur le cabinet infirmier, exonéré,
   // il ne montrerait qu'un message, et la vérification ne verrait jamais la déclaration elle-même.
@@ -2317,6 +2395,7 @@ export const VISITES = [
       await page.getByRole('menuitem', { name: 'Encaissements', exact: true }).waitFor({ timeout: 10000 })
     },
   },
+  ...VISITES_DU_LOT_51,
   // L'E-REPORTING (ligne 28.5, étape e5c), sur l'atelier (d7, redevable) : la fenêtre « Régime, périodes et déclarations » de
   // la carte de l'onglet TVA — le régime et son histoire, les trois objets, leurs périodes —, puis le détail d'un achat
   // DÉCLARÉ dont la fiche a changé (« À rectifier » et ses causes, la rectificative à déclarer), celui d'une vente déclarée à

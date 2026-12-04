@@ -2589,7 +2589,44 @@ function horsPlateformeDuBanc(table: string): Ligne[] | null {
   ]
 }
 
+// LES ÉCRANS DU LOT 51 (état DAS2, chèques du passage d'année, amendes en charge), joués par le levier `banc-lot51` sur le cabinet
+// infirmier (d1) : deux catégories (les honoraires rétrocédés, case AC ; les honoraires ne constituant pas des rétrocessions), quatre
+// pièces validées payées par le relevé en 2026 — une remplaçante au-dessus du seuil de 2 400 € (deux versements de 1 500 €), un
+// cabinet de conseil au-dessous, une pièce sans bénéficiaire lu —, deux chèques passés en janvier 2026 (l'exercice 2025 n'est pas
+// validé) et un prélèvement de l'ANTAI classé en entretien du véhicule. Des noms et des montants fictifs. Sans le levier, rien de ceci.
+function lot51DuBanc(table: string): Ligne[] | null {
+  if (levierDuBanc('banc-lot51') !== '1') return null
+  if (table === 'categories') {
+    return [...(TABLES.categories ?? []),
+      { id: 'c51r', libelle: 'Rétrocessions aux remplaçants', compte_comptable: '622600', poste_2035: 'Honoraires rétrocédés', code: 'c51r', dossier_id: null, ordre: 51 },
+      { id: 'c51h', libelle: 'Honoraires versés', compte_comptable: '622610', poste_2035: 'Honoraires ne constituant pas des rétrocessions', code: 'c51h', dossier_id: null, ordre: 52 },
+    ]
+  }
+  if (table === 'pieces') {
+    return [...(TABLES.pieces ?? []),
+      piece('p51r1', '2026-03-31', 'Claire Remplaçante, infirmière libérale', 1500, 0, 'c51r', 'validee'),
+      piece('p51r2', '2026-06-30', 'Claire Remplaçante, infirmière libérale', 1500, 0, 'c51r', 'validee'),
+      piece('p51h1', '2026-05-12', 'Cabinet Conseil Durand SARL', 840, 140, 'c51h', 'validee'),
+      { ...piece('p51h2', '2026-07-10', '', 300, 0, 'c51h', 'validee'), tiers: null },
+    ]
+  }
+  if (table !== 'lignes_bancaires') return null
+  const base = (TABLES.lignes_bancaires ?? []).map((l) => ({ ...l, compte_bancaire_id: l.compte_bancaire_id ?? `cb-${String(l.dossier_id)}-1` }))
+  const ajout = (l: Ligne): Ligne => ({ ...l, compte_bancaire_id: 'cb-d1-1', mode_reglement: null })
+  return [...base,
+    ajout(ligne('m51-r1', '2026-04-02', 'VIR REMPLACEMENT MARS', -1500, 'rapprochee', 'p51r1')),
+    ajout(ligne('m51-r2', '2026-07-02', 'VIR REMPLACEMENT JUIN', -1500, 'rapprochee', 'p51r2')),
+    ajout(ligne('m51-h1', '2026-05-15', 'VIR CABINET CONSEIL DURAND', -840, 'rapprochee', 'p51h1')),
+    ajout(ligne('m51-h2', '2026-07-12', 'VIR HONORAIRES JUILLET', -300, 'rapprochee', 'p51h2')),
+    ajout(ligne('m51-ch1', '2026-01-07', 'REMISE CHEQUE N 1234567', 450, 'rapprochee', null, 'c9')),
+    ajout(ligne('m51-ch2', '2026-01-12', 'CHEQUE N 0004521', -230, 'rapprochee', null, 'c7')),
+    ajout(ligne('m51-am', '2026-10-03', 'PRLV ANTAI AMENDE FORFAITAIRE', -135, 'rapprochee', null, 'c5')),
+  ]
+}
+
 function lignesDuBanc(table: string): Ligne[] {
+  const lot51 = lot51DuBanc(table)
+  if (lot51 !== null) return lot51
   const horsPlateforme = horsPlateformeDuBanc(table)
   if (horsPlateforme !== null) return horsPlateforme
   const regime = regimeDuBanc(table)

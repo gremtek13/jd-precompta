@@ -52,7 +52,7 @@ export default function BlanchissageADomicile({
           onChange={(ev) => setSaisie({ ...saisie, sourceDuTarif: ev.target.value })} />
       </label>
       {saisie.articles.map((a, i) => (
-        <div key={i} style={{ marginBottom: 8 }}>
+        <div key={i} className="article-evalue" style={{ marginBottom: 8 }}>
           <div className="field-row aligne-bas" style={{ flexWrap: 'wrap' }}>
             <label className="field" style={{ flex: 2 }}>Article
               <input type="text" value={a.designation} maxLength={DESIGNATION_AU_PLUS} disabled={desactive}
