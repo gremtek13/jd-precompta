@@ -81,7 +81,7 @@ describe('ce que dit la carte de ce qui manque, de l’adresse et des plateforme
   })
 
   it('l’adresse : son identifiant, sa maille, sa plateforme, « Reçoit depuis le… » et « Non vérifiée », puis ce que sa source établit', () => {
-    const p = phraseDeLAdresse(ADRESSE_FICTIVE, AUJOURDHUI)
+    const p = phraseDeLAdresse(ADRESSE_FICTIVE, AUJOURDHUI, 'cabinet')
     expect(p.texte).toBe(
       '123456782 (SIREN), chez Plateforme fictive Bêta. Reçoit depuis le 01/09/2026. Non vérifiée : simple déclaration.',
     )
@@ -90,7 +90,7 @@ describe('ce que dit la carte de ce qui manque, de l’adresse et des plateforme
 
   it('une adresse à venir se dit « À venir : à partir du… », et une adresse vérifiée dit sa source et son jour', () => {
     const a = adresseFictive({ prise_effet: '2027-12-01', verification: 'portail_annuaire', verifiee_le: '2027-11-10' })
-    const p = phraseDeLAdresse(a, AUJOURDHUI)
+    const p = phraseDeLAdresse(a, AUJOURDHUI, 'cabinet')
     expect(p.texte).toContain('À venir : à partir du 01/12/2027.')
     expect(p.texte).not.toContain('Reçoit depuis')
     expect(p.texte).toContain(`${LIBELLE_VERIFICATION.portail_annuaire} le 10/11/2027.`)
@@ -100,7 +100,7 @@ describe('ce que dit la carte de ce qui manque, de l’adresse et des plateforme
   it('chaque source de vérification dit ce qu’elle établit (A6-Q4), et une simple déclaration n’établit rien', () => {
     for (const verification of ['portail_annuaire', 'plateforme', 'declaration'] as const) {
       const a = adresseFictive({ verification, verifiee_le: verification === 'declaration' ? null : '2027-11-10' })
-      expect(phraseDeLAdresse(a, AUJOURDHUI).etablit).toBe(CE_QUE_ETABLIT[verification])
+      expect(phraseDeLAdresse(a, AUJOURDHUI, 'cabinet').etablit).toBe(CE_QUE_ETABLIT[verification])
     }
     expect(CE_QUE_ETABLIT.declaration).toContain('n’établit rien')
   })

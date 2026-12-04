@@ -303,7 +303,7 @@ export function declarationEnMots(d: DeclarationDeLaLigne | null, espace: Espace
 export function champsDeRecherche(l: LigneReglement, espace: EspaceVentes): (string | number | null)[] {
   return [
     l.numero, l.client, libelleMoyen(l.moyen), l.date, formatDate(l.date), l.centimes / 100, mouvementEnMots(l.mouvement),
-    declarationEnMots(l.declaration, espace), l.contrePassation ? 'Contre-passation' : 'Encaissement',
+    declarationEnMots(l.declaration, espace), l.contrePassation ? pourLEspace(espace, 'Contre-passation') : 'Encaissement',
     l.etat === 'retire' ? 'Retiré' : 'Actif',
   ]
 }
@@ -369,7 +369,7 @@ const montantCsv = (c: number): string => (c / 100).toFixed(2).replace('.', ',')
  */
 export function csvDesReglements(lignes: readonly LigneReglement[], espace: EspaceVentes): string {
   const corps = lignes.map((l) => [
-    l.date, l.numero ?? '', l.client, l.contrePassation ? 'Contre-passation' : 'Encaissement', libelleMoyen(l.moyen),
+    l.date, l.numero ?? '', l.client, l.contrePassation ? pourLEspace(espace, 'Contre-passation') : 'Encaissement', libelleMoyen(l.moyen),
     montantCsv(l.centimes), l.mouvement.etat === 'lu' ? `${l.mouvement.date} ${l.mouvement.libelle}` : l.mouvement.etat === 'hors_acces' ? MOUVEMENT_HORS_ACCES : '',
     l.declaration == null ? '' : declarationEnMots(l.declaration, espace), l.etat === 'retire' ? 'Retiré' : 'Actif',
   ])

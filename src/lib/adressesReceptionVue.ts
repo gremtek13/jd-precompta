@@ -5,6 +5,7 @@ import {
 } from './adressesReception'
 import { estLeClient, PAR_LE_CLIENT, type AccesDuDossier } from './auteursVentes'
 import type { LectureAdressesDuDossier, LectureDesAdresses } from './adressesReceptionLecture'
+import type { EspaceVentes } from './espaceVentes'
 import type { AdresseReception, FormeAdresseReception, VerificationAdresseReception } from './types'
 
 // L'ADRESSE DE RÉCEPTION, À L'ÉCRAN (espace client, étape A6b1 ; MEG1-Q16, A6-Q2, A6-Q3 et A6-Q4, décisions du cabinet du
@@ -47,7 +48,17 @@ export const CHOIX_DE_VERIFICATION: Record<VerificationAdresseReception, string>
   declaration: 'Déclarée sans vérification',
 }
 
-export function libelleMaille(forme: FormeAdresseReception): string {
+// VOC-Q1 (A) : le client ne lit ni « SIREN_SIRET » ni « SIREN_suffixe » (les mots de l'annuaire) mais ce que la maille désigne.
+const LIBELLES_MAILLE_CLIENT: Readonly<Record<FormeAdresseReception, string>> = {
+  siren: 'toute l’entreprise',
+  siren_siret: 'un établissement',
+  siren_siret_routage: 'un établissement et son service',
+  siren_suffixe: 'l’entreprise et un suffixe',
+}
+
+/** La maille d'une adresse, dans les mots de l'espace qui la lit : ceux de l'annuaire au cabinet, ceux du client chez lui. */
+export function libelleMaille(forme: FormeAdresseReception, espace: EspaceVentes): string {
+  if (espace === 'client') return LIBELLES_MAILLE_CLIENT[forme] ?? forme
   return MAILLES_ADRESSE.find((m) => m.forme === forme)?.libelle ?? forme
 }
 

@@ -368,8 +368,11 @@ describe('les mots de chaque espace : les soins', () => {
     const client = infoDesSoins('client', SOINS) ?? ''
     expect(cabinet).toMatch(/^Ce dossier dispense des soins exonérés \(art\. 261, 4, 1° du CGI\) : il ne range ni particulier/)
     expect(client).toMatch(/^Ton activité dispense des soins exonérés \(art\. 261, 4, 1° du CGI\) : tu ne ranges ici ni particulier/)
+    expect(cabinet).toContain('un non-assujetti sans SIREN')
+    // VOC-Q1 (A) : le client ne lit pas « non-assujetti ».
+    expect(client).toContain('un client non soumis à la TVA sans SIREN')
+    expect(client).not.toMatch(/assujetti/)
     for (const texte of [cabinet, client]) {
-      expect(texte).toContain('un non-assujetti sans SIREN')
       expect(texte).toContain('ni client établi hors de France')
       expect(texte).toContain('une association par exemple, s’y range avec son SIREN')
     }

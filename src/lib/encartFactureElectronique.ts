@@ -105,9 +105,11 @@ export interface PhraseAdresse {
 }
 
 /** L'adresse de réception COURANTE, dans les phrases de la fenêtre de l'adresse (`adressesReceptionVue`), jamais réécrites. */
-export function phraseDeLAdresse(adresse: NonNullable<EtatFactureElectroniqueLu['adresse']>, aujourdhui: string): PhraseAdresse {
+export function phraseDeLAdresse(
+  adresse: NonNullable<EtatFactureElectroniqueLu['adresse']>, aujourdhui: string, espace: EspaceEncart,
+): PhraseAdresse {
   return {
-    texte: `${adresse.identifiant} (${libelleMaille(adresse.forme)}), chez ${adresse.plateforme}. `
+    texte: `${adresse.identifiant} (${libelleMaille(adresse.forme, espace)}), chez ${adresse.plateforme}. `
       + `${direLaPriseEffet(adresse.prise_effet, aujourdhui)}. ${direLaVerification(adresse)}.`,
     etablit: CE_QUE_ETABLIT[adresse.verification],
   }

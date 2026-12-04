@@ -21,7 +21,7 @@ import {
 import { CONTACTS_EXPORTES, saisieQuiPart, type SaisieContact } from '../../lib/contacts'
 import { lireLesContacts, type LectureDesContacts } from '../../lib/contactsLecture'
 import { enregistrerContact } from '../../lib/contactsEcriture'
-import { refusDeLaSaisieContact } from '../../lib/contactsVue'
+import { libelleTypeContact, refusDeLaSaisieContact } from '../../lib/contactsVue'
 import { avisDuDelaiDePaiement, refusSansEcheance } from '../../lib/echeanceDeLaFacture'
 import { avisDeLaFactureTardive } from '../../lib/delaiDeFacturation'
 import { avisDeLaNoteAuParticulier } from '../../lib/noteAuParticulier'
@@ -1186,7 +1186,9 @@ export default function FactureFormModal(props: Props) {
                   <option value="">— à préciser —</option>
                   <option value="assujetti">une entreprise établie en France</option>
                   <option value="organisme_public">un organisme public (Chorus Pro)</option>
-                  <option value="non_assujetti">un particulier, ou un autre non-assujetti</option>
+                  {espace === 'cabinet'
+                    ? <option value="non_assujetti">un particulier, ou un autre non-assujetti</option>
+                    : <option value="non_assujetti">{libelleTypeContact(espace, 'non_assujetti')}</option>}
                   <option value="etranger">établi hors de France</option>
                 </select>
               </div>

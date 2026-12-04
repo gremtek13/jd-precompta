@@ -12,7 +12,7 @@ import {
   type ChampDUnContact, type ChoixDeColonne, type EncodageDuFichier, type Separateur,
 } from '../../lib/contactsImportFichier'
 import { poids } from '../../lib/bornesStockage'
-import { LIBELLES_TYPE_CONTACT } from '../../lib/contactsVue'
+import { libelleTypeContact } from '../../lib/contactsVue'
 import type { ArticleExoneration, TypeClient } from '../../lib/types'
 
 // « IMPORTER DES CLIENTS » (espace client, étape A4b3b ; conception : HISTORIQUE.md, « L'ESPACE CLIENT, LOGICIEL DE GESTION DU
@@ -281,7 +281,7 @@ export default function ContactsImportModal({ dossierId, espace, articleExonerat
                           onChange={(e) => changer({ typeUnique: e.target.value === '' ? null : (e.target.value as TypeClient) })}
                         >
                           <option value="">À choisir…</option>
-                          {TYPES_CLIENT_CONTACT.map((t) => <option key={t} value={t}>{LIBELLES_TYPE_CONTACT[t]}</option>)}
+                          {TYPES_CLIENT_CONTACT.map((t) => <option key={t} value={t}>{libelleTypeContact(espace, t)}</option>)}
                         </select>
                       </div>
                     ) : (
@@ -310,7 +310,7 @@ export default function ContactsImportModal({ dossierId, espace, articleExonerat
                                           })}
                                         >
                                           <option value={NON_RECONNUE}>Non reconnue (refuse sa ligne)</option>
-                                          {TYPES_CLIENT_CONTACT.map((t) => <option key={t} value={t}>{LIBELLES_TYPE_CONTACT[t]}</option>)}
+                                          {TYPES_CLIENT_CONTACT.map((t) => <option key={t} value={t}>{libelleTypeContact(espace, t)}</option>)}
                                         </select>
                                       {propose && <span className="badge badge-neutral" style={{ marginLeft: 6 }}>proposé</span>}
                                     </td>
@@ -381,7 +381,7 @@ export default function ContactsImportModal({ dossierId, espace, articleExonerat
                                 <tr key={ligne.numero}>
                                   <td data-libelle="Ligne" title={`Ligne ${ligne.ligneDuFichier} du fichier`}>{ligne.numero}</td>
                                   <td data-libelle="Nom"><span style={MOT_ENTIER}>{ligne.envoyee.nom === '' ? '—' : nomDansUnRefus(ligne.envoyee.nom)}</span></td>
-                                  <td data-libelle="Type">{ligne.envoyee.type_client ? LIBELLES_TYPE_CONTACT[ligne.envoyee.type_client] : '—'}</td>
+                                  <td data-libelle="Type">{ligne.envoyee.type_client ? libelleTypeContact(espace, ligne.envoyee.type_client) : '—'}</td>
                                   <td data-libelle="SIREN / SIRET">{ligne.envoyee.siret ?? ligne.envoyee.siren ?? '—'}</td>
                                   <td data-libelle="État">{refus ? <span className="badge badge-danger">Refusée</span> : <span className="badge badge-neutral">Prête</span>}</td>
                                 </tr>

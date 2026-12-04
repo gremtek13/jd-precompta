@@ -283,7 +283,7 @@ describe('Règlements — les lignes, dans les deux espaces', () => {
   it('au client sans « Banque » : le relevé n’est pas demandé, le mouvement se dit sous les mots de la fenêtre', async () => {
     await monter('client', false)
     versLesReglements()
-    const e1 = await ligneDe('Contre-passé')
+    const e1 = await ligneDe('Annulé')
     expect(within(e1).getByText('Un mouvement du relevé, que ton accès ne montre pas')).toBeTruthy()
     expect(faux.lectures).not.toContain('lignes_bancaires')
     expect(faux.lectures).not.toContain('memberships')
@@ -295,7 +295,7 @@ describe('Règlements — les lignes, dans les deux espaces', () => {
   it('au client avec « Banque » : le mouvement nommé', async () => {
     await monter('client', true)
     versLesReglements()
-    const e1 = await ligneDe('Contre-passé')
+    const e1 = await ligneDe('Annulé')
     expect(within(e1).getByText('05/10/2027 · VIR SEPA ALPHA FICTIVE')).toBeTruthy()
     expect(faux.lectures).toContain('lignes_bancaires')
   })

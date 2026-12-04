@@ -5,7 +5,7 @@ import { nomDansUnRefus } from '../../lib/articles'
 import {
   contactsAChoisir, contactsEnCours, detailDUnContact, introDuChoixDeClient, ligneDesClientsEcartes,
 } from '../../lib/contactsFacture'
-import type { EspaceVentes } from '../../lib/espaceVentes'
+import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
 import type { FicheLieeAChoisir } from '../../lib/fichesLieesVue'
 import { correspondALaRecherche } from '../../lib/recherche'
 import type { ArticleExoneration, Contact } from '../../lib/types'
@@ -89,7 +89,7 @@ export default function ContactChoixModal({ espace, articleExoneration, contacts
                 <button type="button" className="btn btn-outline" style={choixStyle} onClick={() => onChoisir(c)}>
                   <span style={{ display: 'block' }}><strong>{nomDansUnRefus(c.nom)}</strong></span>
                   {detailDUnContact(c, dateDeLEcheance) !== '' && (
-                    <span className="muted" style={{ display: 'block', fontSize: '0.8rem' }}>{detailDUnContact(c, dateDeLEcheance)}</span>
+                    <span className="muted" style={{ display: 'block', fontSize: '0.8rem' }}>{pourLEspace(espace, detailDUnContact(c, dateDeLEcheance))}</span>
                   )}
                 </button>
               </li>

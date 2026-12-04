@@ -8,7 +8,7 @@ import {
 import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
 import { sirenOuvert, versEntreprise } from '../../lib/mentionsFacture'
 import {
-  LIBELLES_TYPE_CONTACT, refusDeLaSaisieContact, saisieContactTouchee, saisieInitialeContact,
+  libelleTypeContact, refusDeLaSaisieContact, saisieContactTouchee, saisieInitialeContact,
 } from '../../lib/contactsVue'
 import type { SaisieContact } from '../../lib/contacts'
 import type { ContactNomme } from '../../lib/fichesLiees'
@@ -87,7 +87,7 @@ export default function ContactSaisieModal({ dossierId, espace, articleExonerati
           <label htmlFor="contact-type">Type</label>
           <select id="contact-type" value={saisie.typeClient} onChange={(e) => changer('typeClient', e.target.value as TypeClient | '')}>
             <option value="">À préciser</option>
-            {TYPES_CLIENT_CONTACT.map((t) => <option key={t} value={t}>{LIBELLES_TYPE_CONTACT[t]}</option>)}
+            {TYPES_CLIENT_CONTACT.map((t) => <option key={t} value={t}>{libelleTypeContact(espace, t)}</option>)}
           </select>
         </div>
 
