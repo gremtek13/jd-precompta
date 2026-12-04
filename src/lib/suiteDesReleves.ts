@@ -1,4 +1,5 @@
 import { formatDate, formatMoney } from './format'
+import { accorder } from './pluriel'
 import type { ControleReleveBancaire, LigneBancaire } from './types'
 
 // LA SUITE DES RELEVÉS IMPORTÉS (RELEVE-Q1, réponse du cabinet du 08/11/2026 : « le signaler dès l'import »). Chaque fichier
@@ -151,7 +152,7 @@ export function detailDesRuptures(ruptures: readonly (Extract<JonctionDesReleves
   if (ruptures.length === 0) return undefined
   const dites = ruptures.slice(0, 3).map((j) => `${j.nomDuCompte == null ? '' : `compte « ${j.nomDuCompte} », `}`
     + `${periode(j.precedent)}, puis ${periode(j.suivant)} : un écart de ${euros(Math.abs(j.ecart))}`)
-  return dites.join(' ; ') + (ruptures.length > 3 ? ` ; et ${ruptures.length - 3} autre(s)` : '') + '.'
+  return dites.join(' ; ') + (ruptures.length > 3 ? ` ; et ${accorder(ruptures.length - 3, 'autre')}` : '') + '.'
 }
 
 const RAISONS: Readonly<Record<RaisonSansComparaison, string>> = {

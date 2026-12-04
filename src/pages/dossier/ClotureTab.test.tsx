@@ -1071,13 +1071,13 @@ describe('ClotureTab — la confirmation de clôture NOMME ses deux conséquence
 // un mot, et `calculerDeclaration2035` totalise la dotation sans regarder ce lien. La piste d'audit
 // ne couvre pas les immobilisations — cet écran est le dernier qui puisse encore le dire.
 describe('ClotureTab — un amortissement dont le justificatif a été supprimé', () => {
-  const TITRE = /Amortissement\(s\) sans justificatif/
+  const TITRE = /Amortissements sans justificatif/
 
   it('le dit avant de laisser déposer la déclaration', async () => {
     poser({}, [immobilisation({ piece_id: null })])
     monter()
 
-    const titre = await screen.findByText(/Amortissement\(s\) sans justificatif \(1\)/)
+    const titre = await screen.findByText(/Amortissements sans justificatif \(1\)/)
     const carte = within(titre.closest('.card')!)
     // La dotation RÉELLEMENT comptée cette année-là : 12 000 / 5.
     expect(carte.getByText(/2\s?400,00/)).toBeDefined()
@@ -2460,7 +2460,7 @@ describe('ClotureTab — valider l’exercice', () => {
     const onNavigate = monterAvec()
     const c = await carte()
     c.getByText('Avant de valider')
-    c.getByText(/pièce\(s\) validée\(s\) de l'exercice sans écriture/)
+    c.getByText(/pièces? validées? de l'exercice sans écriture/)
     expect((c.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(true)
     await act(async () => {
       fireEvent.click(within(c.getByText(/sans écriture : générer/).closest('li') as HTMLElement).getByRole('button', { name: 'Écritures' }))
@@ -2568,8 +2568,8 @@ describe('ClotureTab — valider l’exercice', () => {
     ]
     monterAvec()
     const c = await carte()
-    const ligne = c.getByText(/case\(s\) « dont » supérieure\(s\) à leur case porteuse/).closest('li') as HTMLElement
-    expect(ligne.textContent).toContain('1 case(s) « dont » supérieure(s) à leur case porteuse — le plus souvent un remboursement de cotisations classé en charge')
+    const ligne = c.getByText(/cases? « dont » supérieures? à (sa|leur) case porteuse/).closest('li') as HTMLElement
+    expect(ligne.textContent).toContain('1 case « dont » supérieure à sa case porteuse — le plus souvent un remboursement de cotisations classé en charge')
     expect(ligne.textContent).toContain("le saisir en échéance négative dans l'onglet Cotisations avant la validation")
     expect((c.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(true)
     // La carte de Clôture, elle, dit les deux cases : le préalable renvoie à elle.
@@ -2582,7 +2582,7 @@ describe('ClotureTab — valider l’exercice', () => {
     poserTenu()
     monterAvec()
     const c = await carte()
-    expect(c.queryAllByText(/supérieure\(s\) à leur case porteuse/)).toHaveLength(0)
+    expect(c.queryAllByText(/supérieures? à (sa|leur) case porteuse/)).toHaveLength(0)
     expect(screen.queryAllByText(/Cases « dont » incohérentes/)).toHaveLength(0)
   })
 
@@ -2621,7 +2621,7 @@ describe('ClotureTab — valider l’exercice', () => {
     caisseDuTest.lecture = (dossierId) => ({ dossierId, enBase: true, lignes: [APPORT_2025], complete: true, motif: null })
     const onNavigate = monterAvec()
     const c = await carte()
-    const ligne = c.getByText(/opération\(s\) de caisse de l'exercice dont l'écriture manque/).closest('li') as HTMLElement
+    const ligne = c.getByText(/opérations? de caisse de l'exercice dont l'écriture manque/).closest('li') as HTMLElement
     within(ligne).getByText(/le 01\/02\/2025, apport de 50,00\s€ \(écriture absente\)\./)
     expect((c.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(true)
     await act(async () => { fireEvent.click(within(ligne).getByRole('button', { name: 'Caisse' })) })
@@ -2999,7 +2999,7 @@ describe('ClotureTab — valider l’exercice', () => {
     faux.parTable.ecritures_brouillon = [{ ...ECRITURE, montant: 100 }, { ...BANQUE, montant: 100 }]
     monterAvec()
     const c = await carte()
-    c.getByText(/écart\(s\) entre la 2035 et les écritures/)
+    c.getByText(/écarts? entre la 2035 et les écritures/)
     expect((c.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
@@ -3130,7 +3130,7 @@ describe('ClotureTab — valider l’exercice', () => {
     faux.parTable.transmissions_factures = [{ id: 't1', dossier_id: 'dossier-de-test', facture_id: 'f1', canal: 'plateforme', hote: 'pa.exemple.fr', flux_id: 'flux-1' }]
     const onNavigate = monterAvec()
     const c = await carte()
-    const ligne = c.getByText(/vente\(s\) portée\(s\) par plusieurs pièces/).closest('li') as HTMLElement
+    const ligne = c.getByText(/ventes? portées? par plusieurs pièces/).closest('li') as HTMLElement
     expect(ligne.textContent).toMatch(/^1 /)
     expect((c.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(true)
     await act(async () => { fireEvent.click(within(ligne).getByRole('button', { name: 'Justificatifs' })) })
@@ -3145,7 +3145,7 @@ describe('ClotureTab — valider l’exercice', () => {
     monterAvec()
     const c = await carte()
     c.getByText(/Rien n.empêche de valider cet exercice/)
-    expect(c.queryByText(/portée\(s\) par plusieurs pièces/)).toBeNull()
+    expect(c.queryByText(/portées? par plusieurs pièces/)).toBeNull()
   })
 
   // Les deux contrôles de la Checklist que la validation lit en plus : illisibles, ils ne se taisent pas.
@@ -3338,7 +3338,7 @@ describe('ClotureTab — un exercice validé ne réclame plus rien', () => {
     /^Cotisations comptées à leur échéance/,
     /^Postes sans case du formulaire/,
     /^Cotisations dont la CSG-CRDS n’est pas saisie/,
-    /^Amortissement\(s\) sans justificatif/,
+    /^Amortissements sans justificatif/,
     /^Frais de véhicule comptés deux fois/,
     /^Amortissement d’un véhicule déduit avec le barème/,
     /^Véhicules absents de la case BJ/,

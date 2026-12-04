@@ -54,6 +54,7 @@ import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import { LIBELLE_ETAT_SOURCE, type EtatsDesVentes, type SourceDeVenteEtat } from './ecrituresVentesFactureesEcran'
 import { MOYENS_ENCAISSEMENT } from './encaissementsFactures'
 import { anneeDe, formatDate, formatMoney } from './format'
+import { accorder, formeDuGroupe } from './pluriel'
 import { detailDesDoublonsProbables, doublonsProbables, piecesRegleesPourLesDoublons } from './doublonsProbables'
 import { MESSAGE_PIECES_SANS_EMPREINTE, sansEmpreinteDeDepot } from './empreinteDeDepot'
 import {
@@ -116,7 +117,7 @@ export interface PrealableDeValidation {
   id: string
   // Le nombre d'éléments en cause, quand le préalable en compte ; nul pour une condition (un exercice en cours).
   nb: number | null
-  // Avec un nombre, ce qu'il compte, à la manière de la Checklist (« pièce(s) à valider … ») ; sans, une
+  // Avec un nombre, ce qu'il compte, accordé avec lui, à la manière de la Checklist (« pièces à valider … ») ; sans, une
   // phrase qui se lit seule — celle de la base quand elle refuserait de même.
   message: string
   cible: DossierTab
@@ -280,7 +281,7 @@ export interface EtatDeValidation {
 /** Ce que la validation dit des écritures libres hors de la 2035 (EL-Q6 (A)), après leur nombre : un avertissement, jamais un
  *  refus. `resultat` : ce dont le résultat du FEC dépasse celui de la 2035 par leur fait (`effetDesEcartsDeclares`). */
 export function messageDesEcrituresLibresHorsDeLa2035(resultat: number): string {
-  return `écriture(s) libre(s) hors de la 2035 : le FEC et la 2035 diffèrent de ${formatMoney(Math.abs(resultat))}, par décision de l’expert-comptable. Le détail est dans la carte « Concordance avec les écritures » ci-dessus.`
+  return `écriture[s] libre[s] hors de la 2035 : le FEC et la 2035 diffèrent de ${formatMoney(Math.abs(resultat))}, par décision de l’expert-comptable. Le détail est dans la carte « Concordance avec les écritures » ci-dessus.`
 }
 
 export function phraseDuFecSansChampsBnc(annee: number): string {
@@ -289,8 +290,10 @@ export function phraseDuFecSansChampsBnc(annee: number): string {
     + 'les lui donner, et son FEC restera à dix-huit colonnes.'
 }
 
-function pluriel(n: number, singulier: string, plurielForme = `${singulier}s`): string {
-  return `${n} ${n > 1 ? plurielForme : singulier}`
+// Le message d'un préalable qui compte s'écrit en gabarit (« pièce[s] validée[s] … », lib/pluriel.ts) et s'accorde ici avec son
+// nombre, une fois pour tous : l'écran écrit « 1 pièce validée », jamais « pièce(s) ». Une condition (sans nombre) se lit seule.
+function accordeAvecSonNombre(p: PrealableDeValidation): PrealableDeValidation {
+  return p.nb === null ? p : { ...p, message: formeDuGroupe(p.nb, p.message) }
 }
 
 // Les lignes de la demande telles que la base les juge (`refusDesChampsBnc`) : leur écriture, le compte de leur ligne du
@@ -541,7 +544,7 @@ const AU_PLUS = 6
 const libelleDuMoyen = (moyen: string) => (MOYENS_ENCAISSEMENT.find((m) => m.moyen === moyen)?.libelle ?? moyen).toLowerCase()
 function enumeration(noms: readonly string[]): string {
   const cites = noms.slice(0, AU_PLUS)
-  return `${cites.join(' ; ')}${noms.length > cites.length ? ` ; et ${noms.length - cites.length} autre(s)` : ''}`
+  return `${cites.join(' ; ')}${noms.length > cites.length ? ` ; et ${accorder(noms.length - cites.length, 'autre')}` : ''}`
 }
 
 export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation {
@@ -634,7 +637,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     const premiere = premiereAnterieure
     const avantOuverture = anneeOuverture !== null && premiere < anneeOuverture
     bloque({
-      id: 'ecritures-anterieures', nb: null, cible: 'ecritures', detail: pluriel(anterieures.length, 'écriture concernée', 'écritures concernées'),
+      id: 'ecritures-anterieures', nb: null, cible: 'ecritures', detail: accorder(anterieures.length, 'écriture concernée', 'écritures concernées'),
       // Avant l'ouverture, aucun exercice ne se valide : les écritures se retirent ou se redatent.
       ...(avantOuverture ? {} : { exercice: premiere }),
       message: avantOuverture
@@ -660,7 +663,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
       message: motsDeLaBase(m.montant >= 0 ? 'mouvement_reserve_credit' : 'mouvement_reserve_debit', [
         date === '' ? d.annee : anneeDe(date), formatDate(date || null), m.factures[0] ?? 'sans numéro',
       ]),
-      detail: `${pluriel(reserves.length, 'mouvement concerné', 'mouvements concernés')} : ${enumeration(reserves.map((r) =>
+      detail: `${accorder(reserves.length, 'mouvement concerné', 'mouvements concernés')} : ${enumeration(reserves.map((r) =>
         `le ${formatDate(r.date || null)}, ${formatMoney(r.m.montant)} (${r.m.factures.join(', ') || 'sans numéro'})`))}. Dans Banque, sa fiche le classe par ses encaissements.`,
     })
   }
@@ -668,7 +671,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   if (aTraiter.length > 0) {
     const premiere = Math.min(...aTraiter.map((l) => anneeDe(l.date)))
     bloque({
-      id: 'mouvements-a-traiter', nb: null, cible: 'banque', detail: pluriel(aTraiter.length, 'mouvement concerné', 'mouvements concernés'),
+      id: 'mouvements-a-traiter', nb: null, cible: 'banque', detail: accorder(aTraiter.length, 'mouvement concerné', 'mouvements concernés'),
       message: anneeOuverture !== null && premiere < anneeOuverture
         ? "Des mouvements bancaires antérieurs à l'ouverture du dossier restent à traiter : les ignorer avant la validation."
         : `L'exercice ${premiere} porte des mouvements bancaires à traiter : ils se traitent avant la validation.`,
@@ -692,7 +695,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
         anneeDe(e.date_encaissement), numeroDeLaFacture(e.facture_id),
         NOM_DU_MOYEN_SANS_MOUVEMENT[e.moyen as keyof typeof NOM_DU_MOYEN_SANS_MOUVEMENT], formatDate(e.date_encaissement),
       ]),
-      detail: `${pluriel(sansMouvementQuiRetient.length, 'encaissement concerné', 'encaissements concernés')} : `
+      detail: `${accorder(sansMouvementQuiRetient.length, 'encaissement concerné', 'encaissements concernés')} : `
         + `${enumeration(sansMouvementQuiRetient.map(nomDeLEncaissement))}. Le crédit qui le porte se rattache depuis sa fiche, dans `
         + 'Banque — remis d’abord à traiter s’il a été ignoré. Un virement reçu sur un compte bancaire que le dossier ne suit '
         + 'pas s’enregistre par le moyen « autre », sur le compte de contrepartie de ce compte.',
@@ -706,7 +709,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     bloque({
       id: 'ventes-facturees-a-ecrire', nb: null, cible: 'ecritures',
       message: motsDeLaBase(v.etat, [anneeDe(v.jour), v.source.nom]),
-      detail: `${pluriel(ventesEnDefaut.length, 'vente facturée concernée', 'ventes facturées concernées')} : `
+      detail: `${accorder(ventesEnDefaut.length, 'vente facturée concernée', 'ventes facturées concernées')} : `
         + `${enumeration(ventesEnDefaut.map((x) => `${x.source.nom} (${LIBELLE_ETAT_SOURCE[x.etat]})`))}. Dans Écritures, la `
         + 'section « Ventes facturées » écrit, réécrit ou retire chacune d’un clic, et dit ce qui retient celle qui ne s’écrit pas.',
     })
@@ -739,20 +742,20 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     id: 'pieces-a-valider', cible: 'pieces',
     nb: new Set([...d.piecesAValider.filter((p) => dansLaPeriodeTenue(p.date_piece)).map((p) => p.id), ...payeesParLaCaisse.map((x) => x.piece.id)]).size,
     message: payeesParLaCaisse.length === 0
-      ? `pièce(s) à valider datée(s) de l'exercice ${d.annee} : les valider, ou les retirer, avant la validation — ensuite, leur écriture ne pourrait plus s'y passer.`
-      : `pièce(s) à valider datée(s) de l'exercice ${d.annee}, ou payée(s) par la caisse dans cet exercice : les valider, ou les retirer, avant la validation — ensuite, leur écriture ne pourrait plus s'y passer, ni la sortie d'espèces de leur paiement.`,
+      ? `pièce[s] à valider datée[s] de l'exercice ${d.annee} : [la|les] valider, ou [la|les] retirer, avant la validation — ensuite, [son|leur] écriture ne pourrait plus s'y passer.`
+      : `pièce[s] à valider datée[s] de l'exercice ${d.annee}, ou payée[s] par la caisse dans cet exercice : [la|les] valider, ou [la|les] retirer, avant la validation — ensuite, [son|leur] écriture ne pourrait plus s'y passer, ni la sortie d'espèces de [son|leur] paiement.`,
     ...(payeesParLaCaisse.length === 0 ? {} : { detail: detailDesPaiementsDePiecesAValider(payeesParLaCaisse) }),
   })
   // Une pièce sans date appartient peut-être à cet exercice : on ne fige pas un exercice qu'elle pourrait compléter.
   bloque({
     id: 'pieces-sans-date', nb: [...d.piecesValidees, ...d.piecesAValider].filter((p) => !p.date_piece).length, cible: 'pieces',
-    message: "pièce(s) sans date : elles appartiennent peut-être à cet exercice. Les dater avant la validation.",
+    message: "pièce[s] sans date : [elle appartient|elles appartiennent] peut-être à cet exercice. [La|Les] dater avant la validation.",
     detail: "Dans Justificatifs, le filtre « Sans date » les montre.",
   })
   // Une date impossible cache la vraie, qui peut être dans cet exercice.
   bloque({
     id: 'date-impossible', nb: piecesADateImpossible([...d.piecesValidees, ...d.piecesAValider]).length, cible: 'pieces',
-    message: "pièce(s) datée(s) après leur dépôt : leur vraie date est peut-être dans cet exercice. Les corriger avant la validation.",
+    message: "pièce[s] datée[s] après [son|leur] dépôt : [sa|leur] vraie date est peut-être dans cet exercice. [La|Les] corriger avant la validation.",
     detail: "Choisir « toutes les années » dans l'en-tête du dossier pour les voir : elles portent le badge « Date impossible ».",
   })
 
@@ -780,15 +783,15 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   const lignesDesVentesEnDefaut = new Set(ventesEnDefaut.flatMap((v) => v.lignes))
   bloque({
     id: 'ecritures-orphelines', nb: numerotation.horsFec.filter((e) => !lignesDesVentesEnDefaut.has(e.id)).length, cible: 'ecritures',
-    message: "écriture(s) que rien ne rattache — ni pièce, ni mouvement, ni bien, ni véhicule, ni déclaration de TVA (le reste d'une pièce supprimée) : les retirer avant la validation.",
+    message: "écriture[s] que rien ne rattache — ni pièce, ni mouvement, ni bien, ni véhicule, ni déclaration de TVA (le reste d'une pièce supprimée) : [la|les] retirer avant la validation.",
   })
   const defauts = defautsDeNumerotation(numerotation)
   const desequilibres = defauts.filter((x) => x.type === 'desequilibre')
   bloque({
     id: 'ecritures-desequilibrees', nb: desequilibres.length, cible: d.modele.mode === 'tresorerie' ? 'banque' : 'ecritures',
     message: d.modele.mode === 'tresorerie'
-      ? "écriture(s) déséquilibrée(s) — le plus souvent une pièce dont le paiement n'est pas rapproché, ou dont le hors taxe et la TVA ne font pas le TTC : rapprocher son paiement, ou corriger la pièce (hors taxe, TVA ou TTC), puis la régénérer."
-      : "écriture(s) déséquilibrée(s) : corriger la pièce dont le hors taxe et la TVA ne font pas le TTC (hors taxe, TVA ou TTC), puis les régénérer avant la validation.",
+      ? "écriture[s] déséquilibrée[s] — le plus souvent une pièce dont le paiement n'est pas rapproché, ou dont le hors taxe et la TVA ne font pas le TTC : rapprocher son paiement, ou corriger la pièce (hors taxe, TVA ou TTC), puis la régénérer."
+      : "écriture[s] déséquilibrée[s] : corriger la pièce dont le hors taxe et la TVA ne font pas le TTC (hors taxe, TVA ou TTC), puis [la|les] régénérer avant la validation.",
     detail: desequilibres.slice(0, 5).map((x) => x.type === 'desequilibre'
       ? `${x.pieceRef} (écart de ${(Math.abs(x.ecartCentimes) / 100).toFixed(2).replace('.', ',')} €)` : '').join(' ; ') || undefined,
   })
@@ -800,7 +803,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   bloque({
     id: 'ecritures-a-repartir', nb: new Set(lignesEnDeux.map((x) => x.type === 'ligne_numerotee_deux_fois' ? x.pieceRef : '')).size,
     cible: 'ecritures',
-    message: "pièce(s) payée(s) le même jour par deux modes dont l'écriture n'a qu'une ligne de charge pour deux règlements : la validation fige un mode de règlement par ligne. Les régénérer (onglet Écritures, « Régénérer ») avant la validation.",
+    message: "pièce[s] payée[s] le même jour par deux modes dont l'écriture n'a qu'une ligne de charge pour deux règlements : la validation fige un mode de règlement par ligne. [La|Les] régénérer (onglet Écritures, « Régénérer ») avant la validation.",
     detail: [...new Set(lignesEnDeux.map((x) => x.type === 'ligne_numerotee_deux_fois' ? x.pieceRef : ''))].slice(0, 5).join(' ; ') || undefined,
   })
   // UNE ÉCRITURE D'INVENTAIRE HORS DE SA FORME (ligne 35, INV3) : la base la refuse sous ses mots, le premier refus de
@@ -811,7 +814,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   }
   bloque({
     id: 'numerotation', nb: defauts.length - desequilibres.length - lignesEnDeux.length - inventaireMalNumerote.length, cible: 'ecritures',
-    message: "défaut(s) de numérotation : un compte qui porte deux libellés, des numéros qui ne se suivent pas, ou une écriture à deux pièces ou à deux dates.",
+    message: "défaut[s] de numérotation : un compte qui porte deux libellés, des numéros qui ne se suivent pas, ou une écriture à deux pièces ou à deux dates.",
   })
   // LES QUATRE CHAMPS, JUGÉS COMME LA BASE LES JUGE (lot FEC22c2 ; `refusDesChampsBnc`, lib/champsBncFiges.ts) : sur la demande
   // telle qu'elle part, le premier refus de `valider_exercice` — ses mots, dans son ordre, après ceux d'hier —, les factures
@@ -842,7 +845,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   const report = soldesAReporter(mouvementsDeCloture(numerotation), d.modele, d.annee)
   bloque({
     id: 'report-hors-classes', nb: report.horsClasses.length, cible: 'ecritures',
-    message: `compte(s) qui ne sont ni de bilan ni de résultat portent un solde à la fin de l'exercice ${d.annee} : il ne se reporterait pas sur l'exercice suivant. Corriger leurs écritures — le compte de leur catégorie — avant la validation.`,
+    message: `compte[s] qui ne [est|sont] ni de bilan ni de résultat [porte|portent] un solde à la fin de l'exercice ${d.annee} : il ne se reporterait pas sur l'exercice suivant. Corriger [ses|leurs] écritures — le compte de leur catégorie — avant la validation.`,
     detail: report.horsClasses.length > 0 ? `Comptes : ${report.horsClasses.join(', ')}.` : undefined,
   })
   if (report.ecartCentimes !== 0 && desequilibres.length === 0) {
@@ -973,7 +976,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     const e = d.declaration.exclusions
     bloque({
       id: 'concordance', nb: d.concordance ? d.concordance.ecarts.length : 0, cible: 'cloture',
-      message: "écart(s) entre la 2035 et les écritures : la validation attend une concordance au centime. Le détail est dans la carte « Concordance avec les écritures » ci-dessus.",
+      message: "écart[s] entre la 2035 et les écritures : la validation attend une concordance au centime. Le détail est dans la carte « Concordance avec les écritures » ci-dessus.",
     })
     // LES ÉCARTS DÉCLARÉS PAR L'EXPERT-COMPTABLE (EL4, EL-Q6 (A) ; conception 54, § 5.2) : les écritures libres qu'il a mises
     // hors de la 2035. Ils ne sont pas dans `ecarts` — la concordance les range à part —, et ne retiennent pas la validation :
@@ -996,10 +999,10 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
         + recettesDeCaisseExclues,
       cible: 'cloture',
       message: recettesDeCaisseExclues === 0
-        ? "pièce(s) ou mouvement(s) que la 2035 ne compte pas (sans poste, sans montant, un compte sorti des comptes de résultat, ou les frais d'un mouvement d'encaissements sans poste) : les compléter avant la validation."
-        : "pièce(s), mouvement(s) ou recette(s) en espèces de la caisse que la 2035 ne compte pas (sans poste, sans montant, un compte sorti des comptes de résultat, les frais d'un mouvement d'encaissements sans poste, ou une recette de caisse dont la catégorie n'a pas de poste ou n'est plus un produit) : les compléter avant la validation — une recette de caisse sous une catégorie qui n'est plus un produit se retire et se saisit de nouveau.",
+        ? "pièce[s] ou mouvement[s] que la 2035 ne compte pas (sans poste, sans montant, un compte sorti des comptes de résultat, ou les frais d'un mouvement d'encaissements sans poste) : les compléter avant la validation."
+        : "pièce[s], mouvement[s] ou recette[s] en espèces de la caisse que la 2035 ne compte pas (sans poste, sans montant, un compte sorti des comptes de résultat, les frais d'un mouvement d'encaissements sans poste, ou une recette de caisse dont la catégorie n'a pas de poste ou n'est plus un produit) : les compléter avant la validation — une recette de caisse sous une catégorie qui n'est plus un produit se retire et se saisit de nouveau.",
       ...(recettesDeCaisseExclues === 0 ? {} : {
-        detail: `Dont ${pluriel(recettesDeCaisseExclues, 'recette de caisse', 'recettes de caisse')} : la carte « Recettes de caisse absentes du récapitulatif » ci-dessus les nomme.`,
+        detail: `Dont ${accorder(recettesDeCaisseExclues, 'recette de caisse', 'recettes de caisse')} : la carte « Recettes de caisse absentes du récapitulatif » ci-dessus les nomme.`,
       }),
     })
     // Un poste qu'aucune case ne porte : son montant est compté, et n'apparaît nulle part sur le formulaire — la 2035
@@ -1008,13 +1011,13 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     // catégorie la pièce rangée à contresens.
     bloque({
       id: 'postes-sans-case', nb: valeursDesCases(d.declaration, saisies2035).postesSansCase.length, cible: 'cloture',
-      message: "poste(s) de la 2035 qu'aucune case du formulaire ne porte — leur montant n'y paraîtrait pas : donner à leur catégorie un poste du formulaire, ou changer de catégorie une pièce rangée à contresens (carte « Postes sans case du formulaire » ci-dessus).",
+      message: "poste[s] de la 2035 qu'aucune case du formulaire ne porte — [son|leur] montant n'y paraîtrait pas : donner à [sa|leur] catégorie un poste du formulaire, ou changer de catégorie une pièce rangée à contresens (carte « Postes sans case du formulaire » ci-dessus).",
     })
     // Le formulaire n'admet pas de montant négatif : une case que des avoirs ou des remboursements font passer sous zéro
     // ne se dépose pas telle quelle.
     bloque({
       id: 'cases-negatives', nb: casesNegatives(d.declaration).length, cible: 'cloture',
-      message: "case(s) négative(s) de la 2035 — des avoirs ou des remboursements y dépassent ce que la case compte, et le formulaire n'admet pas de montant négatif : arbitrer leur place avant la validation (carte « Case négative » ci-dessus).",
+      message: "case[s] négative[s] de la 2035 — des avoirs ou des remboursements y dépassent ce que la case compte, et le formulaire n'admet pas de montant négatif : arbitrer [sa|leur] place avant la validation (carte « Case négative » ci-dessus).",
     })
     // Une case « dont » ne dépasse pas sa porteuse : BT + BZ + BU ne passent pas BK. Le moteur remplit ces cases d'une part de
     // leur porteuse, mais un remboursement de cotisations classé dans une catégorie de charge (au lieu d'une échéance négative
@@ -1022,7 +1025,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     // Le MÊME calcul que la carte « Cases « dont » incohérentes » de Clôture (`incoherencesDesCases`), sur l'exercice validé.
     bloque({
       id: 'cases-dont-incoherentes', nb: incoherencesDesCases(valeursDesCases(d.declaration, saisies2035).valeurs).length, cible: 'cloture',
-      message: "case(s) « dont » supérieure(s) à leur case porteuse — le plus souvent un remboursement de cotisations classé en charge : le saisir en échéance négative dans l'onglet Cotisations avant la validation (carte « Cases « dont » incohérentes » ci-dessus).",
+      message: "case[s] « dont » supérieure[s] à [sa|leur] case porteuse — le plus souvent un remboursement de cotisations classé en charge : le saisir en échéance négative dans l'onglet Cotisations avant la validation (carte « Cases « dont » incohérentes » ci-dessus).",
     })
     // LES COTISATIONS FACULTATIVES AU-DELÀ DES PLAFONDS DE L'ARTICLE 154 BIS, II DU CGI (MADELIN-Q2 (A), 02/12/2026 ;
     // lib/plafondDesFacultatives.ts) : BZ + BU comparés à la somme des trois plafonds, sur le bénéfice d'avant elles. Une
@@ -1037,7 +1040,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     // Le barème kilométrique et les frais au réel du véhicule dans la même case BJ : la même dépense deux fois.
     bloque({
       id: 'frais-vehicule-en-double', nb: doublonFraisVehicules(d.declaration)?.postes.length ?? 0, cible: 'cloture',
-      message: "poste(s) de frais de véhicule au réel à côté du barème kilométrique : la même dépense compterait deux fois en case BJ. Retirer l'un ou l'autre avant la validation (carte « Frais de véhicule comptés deux fois » ci-dessus).",
+      message: "poste[s] de frais de véhicule au réel à côté du barème kilométrique : la même dépense compterait deux fois en case BJ. Retirer l'un ou l'autre avant la validation (carte « Frais de véhicule comptés deux fois » ci-dessus).",
     })
   }
 
@@ -1081,33 +1084,33 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   const attendLeur = ({ piece, ...cible }: PieceAComptabiliser) => attendSonPaiement(piece, cible, paiements.get(piece.id) ?? [], d.modele)
   bloque({
     id: 'ecritures-a-generer', cible: 'ecritures', nb: sansEcriture.filter((x) => !attendLeur(x)).length,
-    message: "pièce(s) validée(s) de l'exercice sans écriture : générer leurs écritures avant la validation.",
+    message: "pièce[s] validée[s] de l'exercice sans écriture : générer [ses|leurs] écritures avant la validation.",
   })
   bloque({
     id: 'pieces-en-attente-de-paiement', cible: 'banque', nb: sansEcriture.filter(attendLeur).length,
-    message: "pièce(s) validée(s) de l'exercice qu'aucun paiement ne règle — en trésorerie, rien ne s'écrit pour elles avant leur paiement : rapprocher leur paiement dans Banque (le relevé de janvier, pour une facture réglée après le 31 décembre) ou les régler par la caisse, puis générer leurs écritures.",
+    message: "pièce[s] validée[s] de l'exercice qu'aucun paiement ne règle — en trésorerie, rien ne s'écrit pour [elle|elles] avant [son|leur] paiement : rapprocher [son|leur] paiement dans Banque (le relevé de janvier, pour une facture réglée après le 31 décembre) ou [la|les] régler par la caisse, puis générer [ses|leurs] écritures.",
   })
   bloque({
     id: 'desynchronisees', nb: piecesDesynchronisees.filter(pieceDeLExercice).length, cible: 'ecritures',
-    message: "écriture(s) à régénérer (pièce modifiée depuis) : les régénérer avant la validation.",
+    message: "écriture[s] à régénérer (pièce modifiée depuis) : [la|les] régénérer avant la validation.",
   })
   bloque({
     id: 'ecritures-sans-objet', cible: 'ecritures',
     nb: ecrituresSansObjet([...d.ecritures], [...d.piecesValidees], [...d.categories], acquisitions, frontiere, d.modele.plan, sources)
       .filter((s) => (ecrituresParPiece.get(s.piece.id) ?? []).some((e) => dansLExercice(e.date))).length,
-    message: "écriture(s) que la pièce ne justifie plus : retirer l'écriture ou corriger la pièce.",
+    message: "écriture[s] que la pièce ne justifie plus : retirer l'écriture ou corriger la pièce.",
   })
   bloque({
     id: 'sans-categorie', nb: piecesValideesSansCategorie([...d.piecesValidees], pieceIdsImmobilisees, sources).filter(pieceDeLExercice).length, cible: 'pieces',
-    message: "pièce(s) validée(s) de l'exercice sans catégorie — invisibles en comptabilité : les catégoriser.",
+    message: "pièce[s] validée[s] de l'exercice sans catégorie — invisible[s] en comptabilité : [la|les] catégoriser.",
   })
   bloque({
     id: 'devise-non-convertie', nb: piecesDeviseNonConvertie([...d.piecesValidees], sources).filter(pieceDeLExercice).length, cible: 'pieces',
-    message: "pièce(s) en devise étrangère non converties en euros : les convertir.",
+    message: "pièce[s] en devise étrangère non convertie[s] en euros : [la|les] convertir.",
   })
   bloque({
     id: 'tva-impossible', nb: piecesTvaImpossible(validesQuiComptent).filter((t) => pieceDeLExercice(t.piece)).length, cible: 'pieces',
-    message: "pièce(s) dont la TVA est arithmétiquement impossible : corriger leurs montants.",
+    message: "pièce[s] dont la TVA est arithmétiquement impossible : corriger [ses|leurs] montants.",
   })
   // LE MOIS D'ABONNEMENT EN DOUBLE (MVPD7-Q5, D6 de la relecture du 03/11/2026, sur la recommandation) : un AVERTISSEMENT. Le
   // contrôle est une heuristique — deux pièces d'un même fournisseur dans un mois, aucune dans un mois voisin —, et une facture
@@ -1132,7 +1135,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   if (doublonsDeLExercice.length > 0) {
     prealables.push({
       id: 'doublons-probables', nb: doublonsDeLExercice.length, cible: 'pieces', bloquant: false,
-      message: 'paire(s) de pièces de dépense au même montant, du même fournisseur, à sept jours au plus — le même achat entré '
+      message: 'paire[s] de pièces de dépense au même montant, du même fournisseur, à sept jours au plus — le même achat entré '
         + 'deux fois ? Si c’est le cas, supprimer la pièce en trop avant de valider : après, elle ne se supprimera plus et sa '
         + 'charge restera comptée deux fois.',
       detail: detailDesDoublonsProbables(doublonsDeLExercice),
@@ -1189,7 +1192,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
         const p = piecesDuDossier.get(id)
         return !!p && (dansLExercice(p.date_piece) || pieceDeLExercice(p))
       })).length,
-      message: "pièce(s) déposée(s) plusieurs fois sous des fichiers différents : retirer le doublon.",
+      message: "pièce[s] déposée[s] plusieurs fois sous des fichiers différents : retirer le doublon.",
     })
   }
   // LA MÊME VENTE PORTÉE PAR PLUSIEURS PIÈCES (ligne 28.6) : sur les deux piles, comme la Checklist ; de l'exercice
@@ -1208,7 +1211,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
         const p = piecesDesDeuxPiles.get(id)
         return !!p && (dansLExercice(p.date_piece) || pieceDeLExercice(p))
       })).length,
-    message: "vente(s) portée(s) par plusieurs pièces — la même facture émise comptée plusieurs fois : n'en garder qu'une.",
+    message: "vente[s] portée[s] par plusieurs pièces — la même facture émise comptée plusieurs fois : n'en garder qu'une.",
   })
   if (d.controlesReleves === null) {
     prealables.push({
@@ -1221,35 +1224,35 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
       id: 'releve-incoherent', cible: 'banque',
       nb: d.controlesReleves.filter((r) => !r.coherent
         && (r.periode_debut === null || r.periode_fin === null || (r.periode_debut <= fin && r.periode_fin >= debut))).length,
-      message: "relevé(s) bancaire(s) de l'exercice qui ne bouclent pas — des mouvements manquent : les compléter.",
+      message: "relevé[s] bancaire[s] de l'exercice qui ne [boucle|bouclent] pas — des mouvements manquent : [le|les] compléter.",
     })
   }
 
   const affectes = mouvementsAffectes(d.lignes, d.categories, d.assujettiTva)
   bloque({
     id: 'affectes-perimes', nb: mouvementsAffectesDesynchronises(d.ecritures, affectes, frontiere, d.modele.plan, banques).filter((a) => mouvementDeLExercice(a.ligne)).length, cible: 'ecritures',
-    message: "mouvement(s) affecté(s) dont l'écriture ne suit plus la catégorie : les réaffecter.",
+    message: "mouvement[s] affecté[s] dont l'écriture ne suit plus la catégorie : [le|les] réaffecter.",
   })
   bloque({
     id: 'recettes-affectees-assujetti', cible: 'banque',
     nb: recettesAffecteesSansTaux(affectes, d.assujettiTva, frontiere).filter((a) => mouvementDeLExercice(a.ligne)).length
       + recettesVentileesSansTaux(partsDesVentilations(d.lignes, d.ventilations, d.categories, d.assujettiTva), d.assujettiTva, frontiere)
         .filter(mouvementDeLExercice).length,
-    message: "encaissement(s) affecté(s) ou ventilé(s) en recette sans taux de TVA, sur un dossier assujetti : choisir leur taux.",
+    message: "encaissement[s] affecté[s] ou ventilé[s] en recette sans taux de TVA, sur un dossier assujetti : choisir [son|leur] taux.",
   })
   bloque({
     id: 'ventiles-perimes', cible: 'ecritures',
     nb: mouvementsVentilesDesynchronises(d.ecritures, d.lignes, d.ventilations, d.categories, d.modele, d.assujettiTva, frontiere, banques).filter(mouvementDeLExercice).length,
-    message: "mouvement(s) ventilé(s) dont l'écriture ne suit plus les parts : les réécrire.",
+    message: "mouvement[s] ventilé[s] dont l'écriture ne suit plus les parts : [le|les] réécrire.",
   })
   bloque({
     id: 'ventilations-incoherentes', nb: ventilationsIncoherentes(d.lignes, d.ventilations).filter((v) => mouvementDeLExercice(v.ligne)).length, cible: 'banque',
-    message: "mouvement(s) ventilé(s) dont les parts ne font plus le mouvement : modifier ou annuler ces ventilations.",
+    message: "mouvement[s] ventilé[s] dont les parts ne font plus le mouvement : modifier ou annuler ces ventilations.",
   })
   bloque({
     id: 'comptes-de-bilan-perimes', nb: mouvementsSurUnCompteDeBilanDesynchronises(d.ecritures, d.lignes, frontiere, d.modele.plan, banques).filter(mouvementDeLExercice).length,
     cible: 'ecritures',
-    message: "mouvement(s) écrit(s) sur un compte de bilan dont l'écriture ne suit plus le compte : les réécrire.",
+    message: "mouvement[s] écrit[s] sur un compte de bilan dont l'écriture ne suit plus le compte : [le|les] réécrire.",
   })
   // LA TVA LIQUIDÉE (lib/liquidationTva.ts) : la liquidation d'une déclaration s'écrit avec elle, son paiement et son
   // remboursement avec leur rapprochement — la base les écrit ensemble. Une écriture qui ne suit plus (défensif) se refuse
@@ -1258,25 +1261,25 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   bloque({
     id: 'liquidations-tva-perimees', cible: 'ecritures',
     nb: liquidationsDesynchronisees(d.ecritures, d.declarationsTva.filter((x) => dansLExercice(x.periode_fin)), frontiere, d.modele.plan).length,
-    message: "déclaration(s) de TVA de l'exercice dont l'écriture de liquidation manque ou ne suit plus la déclaration : la réécrire.",
+    message: "déclaration[s] de TVA de l'exercice dont l'écriture de liquidation manque ou ne suit plus la déclaration : la réécrire.",
   })
   bloque({
     id: 'paiements-tva-perimes', cible: 'ecritures',
     nb: paiementsTvaDesynchronises(d.ecritures, d.lignes, frontiere, d.modele.plan, banques).filter(mouvementDeLExercice).length,
-    message: "paiement(s) ou remboursement(s) de TVA dont l'écriture ne suit plus le mouvement : les réécrire.",
+    message: "paiement[s] ou remboursement[s] de TVA dont l'écriture ne suit plus le mouvement : [le|les] réécrire.",
   })
   bloque({
     id: 'virements-sans-ecriture', nb: virementsPersonnelsAEcrire(d.ecritures, d.lignes, d.modele, frontiere, banques).filter(mouvementDeLExercice).length, cible: 'virements',
-    message: "virement(s) personnel(s) sans écriture — absents du FEC : les écrire.",
+    message: "virement[s] personnel[s] sans écriture — absent[s] du FEC : [l'écrire|les écrire].",
   })
   bloque({
     id: 'echeances-emprunt-perimees', nb: echeancesDesynchronisees(d.ecritures, d.lignes, d.modele.plan, banques).filter(mouvementDeLExercice).length, cible: 'banque',
-    message: "échéance(s) d'emprunt dont l'écriture ne suit plus le découpage : les rapprocher de nouveau.",
+    message: "échéance[s] d'emprunt dont l'écriture ne suit plus le découpage : [la|les] rapprocher de nouveau.",
   })
   bloque({
     id: 'cotisations-sans-ecriture', nb: cotisationsAEcrire(d.ecritures, d.lignes, d.cotisations, d.modele.mode, frontiere, d.modele.plan, banques).filter((c) => mouvementDeLExercice(c.ligne)).length,
     cible: 'cotisations',
-    message: "échéance(s) de cotisation payée(s) dont l'écriture manque ou n'est plus à jour : les écrire.",
+    message: "échéance[s] de cotisation payée[s] dont l'écriture manque ou n'est plus à jour : [l'écrire|les écrire].",
   })
   // UN PRÉLÈVEMENT DE COTISATIONS CLASSÉ PAR UNE CATÉGORIE AU POSTE DES ÉCHÉANCES (COT-Q2, en erreur ;
   // lib/cotisationsClasseesParCategorie.ts) : la 2035 le compte en BK pour son montant entier, sa CSG-CRDS comprise, et la
@@ -1287,14 +1290,14 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
       .filter((c) => mouvementDeLExercice(c.ligne))
     bloque({
       id: 'cotisations-classees-par-categorie', nb: classees.length, cible: 'banque',
-      message: "mouvement(s) de cotisations classé(s) par une catégorie au poste « Cotisations sociales personnelles » — la 2035 les compte en BK CSG-CRDS comprise, sa part non déductible déduite : annuler ce classement dans Banque, puis les rapprocher d'une échéance de l'onglet Cotisations, où leur CSG-CRDS se saisit.",
+      message: "mouvement[s] de cotisations classé[s] par une catégorie au poste « Cotisations sociales personnelles » — la 2035 [le|les] compte en BK CSG-CRDS comprise, sa part non déductible déduite : annuler ce classement dans Banque, puis [le|les] rapprocher d'une échéance de l'onglet Cotisations, où [sa|leur] CSG-CRDS se saisit.",
       detail: classees.length > 0 ? detailDesCotisationsClassees(classees) : undefined,
     })
   }
   bloque({
     id: 'cotisations-rapprochement-refuse', cible: 'banque',
     nb: rapprochementsCotisationRefuses(d.lignes, d.cotisations, d.modele.mode, frontiere).filter((c) => mouvementDeLExercice(c.ligne)).length,
-    message: "rapprochement(s) d'une échéance de cotisation qui ne peuvent pas s'écrire : les annuler.",
+    message: "rapprochement[s] d'une échéance de cotisation qui ne [peut|peuvent] pas s'écrire : [l'annuler|les annuler].",
   })
   // LES PAIEMENTS DEPUIS LE COMPTE PERSONNEL (lib/cotisationPersonnelle.ts) : la base écrit le paiement et son écriture
   // ensemble et fige les montants de l'échéance tant qu'il tient — ce préalable est DÉFENSIF, et il vaut dans les deux
@@ -1304,7 +1307,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     id: 'paiements-personnels-a-reprendre', cible: 'cotisations',
     nb: paiementsPersonnelsAReprendre(d.ecritures, d.cotisations, d.modele, frontiere)
       .filter((p) => dansLExercice(p.cotisation.paiement_personnel_le)).length,
-    message: "échéance(s) de cotisation payée(s) depuis le compte personnel dont l'écriture manque, ne suit plus l'échéance ou ne peut pas s'écrire : retirer le paiement, puis le déclarer de nouveau.",
+    message: "échéance[s] de cotisation payée[s] depuis le compte personnel dont l'écriture manque, ne suit plus l'échéance ou ne peut pas s'écrire : retirer le paiement, puis le déclarer de nouveau.",
   })
   // ── LA CAISSE (ligne 26.6, étape C3b ; lib/controlesDeLaCaisse.ts ; conception, § 4 et § 5). ─────────────────────────────
   // Trois préalables BLOQUANTS, que la base ne refuse pas — `valider_exercice` fige les écritures de la caisse avec les autres,
@@ -1331,8 +1334,8 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
       id: 'caisse-a-reprendre', nb: aReprendre.length, cible: 'caisse',
       // Depuis C9b, aussi le paiement d'une pièce écrite dont la contrepartie manque ou ne suit plus (le détail le nomme).
       message: PAIEMENT_PAR_LA_CAISSE_EXPORTE
-        ? "opération(s) de caisse de l'exercice dont l'écriture manque, ne suit plus l'opération ou ne peut plus s'écrire — un plan ou un statut de TVA changé depuis la saisie : retirer l'opération et la saisir de nouveau avant la validation ; pour le paiement d'une pièce, régénérer les écritures de la pièce."
-        : "opération(s) de caisse de l'exercice dont l'écriture manque, ne suit plus l'opération ou ne peut plus s'écrire — un plan ou un statut de TVA changé depuis la saisie : retirer l'opération et la saisir de nouveau avant la validation.",
+        ? "opération[s] de caisse de l'exercice dont l'écriture manque, ne suit plus l'opération ou ne peut plus s'écrire — un plan ou un statut de TVA changé depuis la saisie : retirer l'opération et la saisir de nouveau avant la validation ; pour le paiement d'une pièce, régénérer les écritures de la pièce."
+        : "opération[s] de caisse de l'exercice dont l'écriture manque, ne suit plus l'opération ou ne peut plus s'écrire — un plan ou un statut de TVA changé depuis la saisie : retirer l'opération et la saisir de nouveau avant la validation.",
       detail: aReprendre.length > 0 ? detailDesOperationsAReprendre(aReprendre) : undefined,
     })
     const etatDeLaCaisse = etatDeLaCaisseLue(operationsDeLaCaisse, dossierDeLaCaisse)!
@@ -1352,7 +1355,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     const aRevoir = recettesDeCaisseARevoir(operationsDeLaCaisse, etatDeLaCaisse, frontiere).filter((r) => dansLExercice(r.operation.date))
     bloque({
       id: 'recettes-de-caisse-a-revoir', nb: aRevoir.length, cible: 'caisse',
-      message: "recette(s) en espèces de l'exercice dont le jour a changé depuis la saisie — un encaissement en espèces d'une facture de ce jour enregistré, retiré ou rattaché depuis : vérifier que leur total ne compte pas les espèces de la facture, puis les retirer et les saisir de nouveau avant la validation.",
+      message: "recette[s] en espèces de l'exercice dont le jour a changé depuis la saisie — un encaissement en espèces d'une facture de ce jour enregistré, retiré ou rattaché depuis : vérifier que [son|leur] total ne compte pas les espèces de la facture, puis [la|les] retirer et [la|les] saisir de nouveau avant la validation.",
       detail: aRevoir.length > 0 ? detailDesRecettesARevoir(aRevoir, etatDeLaCaisse) : undefined,
     })
     // UN PAIEMENT D'UNE PIÈCE QUE SA PIÈCE CONTREDIT DEPUIS (les défauts 2 et 4 de la relecture du 01/11/2026) : un type changé
@@ -1364,32 +1367,32 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     bloque({
       id: 'caisse-paiements-a-retirer', nb: aRetirer.length, cible: 'caisse',
       // Le remède, selon la migration de C12B-Q1 : retirer puis payer de nouveau, ou corriger d'un seul geste.
-      message: `paiement(s) en espèces de l'exercice que leur pièce contredit depuis — un type ou un montant changé : son écriture ne s'équilibrerait pas. ${motsDuRemedeSelon(CORRECTION_DU_PAIEMENT_EXPORTEE).prealable}`,
+      message: `paiement[s] en espèces de l'exercice que [sa|leur] pièce contredit depuis — un type ou un montant changé : son écriture ne s'équilibrerait pas. ${motsDuRemedeSelon(CORRECTION_DU_PAIEMENT_EXPORTEE).prealable}`,
       detail: aRetirer.length > 0 ? detailDesPaiementsARetirer(aRetirer) : undefined,
     })
   }
   bloque({
     id: 'rapproches-sans-objet', nb: mouvementsRapprochesSansObjet([...d.lignes]).filter(mouvementDeLExercice).length, cible: 'banque',
-    message: "mouvement(s) bancaire(s) rapproché(s) sans justificatif : annuler ou refaire ces rapprochements.",
+    message: "mouvement[s] bancaire[s] rapproché[s] sans justificatif : annuler ou refaire [ce rapprochement|ces rapprochements].",
   })
   bloque({
     id: 'reglements-groupes-incoherents', cible: 'banque',
     nb: new Set(reglementsGroupesIncoherents(d.lignes, d.reglements).filter((r) => mouvementDeLExercice(r.ligne)).map((r) => r.ligne.id)).size,
-    message: "virement(s) groupé(s) dont une part ne justifie plus rien ou dont les parts ne font plus le mouvement : les régler de nouveau ou les annuler.",
+    message: "virement[s] groupé[s] dont une part ne justifie plus rien ou dont les parts ne font plus le mouvement : [le|les] régler de nouveau ou [l'annuler|les annuler].",
   })
   // Ni l'exemplaire d'une facture source (étape VF6e) : il ne se règle pas, sa facture s'encaisse.
   bloque({
     id: 'pieces-payees-en-trop', cible: 'banque',
     // Le drapeau du change levé, ni la facture en devise que le change seul fait payer plus (lib/ecartsDeReglement.ts).
     nb: sansLesEcartsDeChange(piecesPayeesEnTrop(validesQuiComptent, paiements), d.modele.mode).filter((p) => pieceDeLExercice(p.piece)).length,
-    message: "pièce(s) payée(s) plus que leur montant — un paiement en double ? Annuler le paiement en trop.",
+    message: "pièce[s] payée[s] plus que [son|leur] montant — un paiement en double ? Annuler le paiement en trop.",
   })
   // Jugé sur le TOTAL payé de chaque pièce, jamais mouvement par mouvement (lib/controles.ts) : une facture réglée
   // en deux fois n'a rien à reprendre. En trésorerie seulement — en engagement, le reste court au 401 ou au 411.
   bloque({
     id: 'pieces-payees-en-partie', cible: 'banque',
     nb: piecesPayeesEnPartie(validesQuiComptent, paiements, d.modele.mode).filter((x) => pieceDeLExercice(x.piece)).length,
-    message: "pièce(s) payée(s) en partie — leur écriture reste déséquilibrée : rapprocher le paiement qui manque, ou vérifier le montant de la pièce.",
+    message: "pièce[s] payée[s] en partie — [son|leur] écriture reste déséquilibrée : rapprocher le paiement qui manque, ou vérifier le montant de la pièce.",
   })
   // Un bien dont le justificatif a disparu, s'il s'amortit dans l'exercice : sa dotation partirait sans pièce. Pas un bien repris
   // (IMMO-Q2) : acquis avant l'ouverture, il s'inscrit sans pièce, la balance reprise portant sa valeur.
@@ -1397,13 +1400,13 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     id: 'immos-sans-justificatif', cible: 'immobilisations',
     nb: immobilisationsSansJustificatif(d.immobilisations, ouvertureDate)
       .filter((i) => dotationDeLExercice(i, d.annee) > 0 || d.ecritures.some((e) => e.immobilisation_id === i.id && dansLExercice(e.date))).length,
-    message: "immobilisation(s) dont le justificatif a été supprimé : retrouver le justificatif ou retirer le bien.",
+    message: "immobilisation[s] dont le justificatif a été supprimé : retrouver le justificatif ou retirer le bien.",
   })
   bloque({
     id: 'dotations-a-ecrire', cible: 'immobilisations',
     nb: dotationsEnDefaut(dotationsDuRegistre(d.immobilisations, d.natures, d.ecritures, ouvertureDate, d.anneeCourante, frontiere, d.modele.plan), d.anneeCourante)
       .filter((x) => x.annee === d.annee).length,
-    message: "dotation(s) aux amortissements de l'exercice à écrire, ou qui ne suivent plus le registre : les écrire.",
+    message: "dotation[s] aux amortissements de l'exercice à écrire, ou qui ne [suit|suivent] plus le registre : [l'écrire|les écrire].",
   })
   // Un forfait que le barème ne sait pas calculer (puissance hors barème, kilométrage invalide) en est : la 2035 n'en
   // compte rien non plus (la carte « Véhicules absents de la case BJ » de Clôture), et c'est la ligne du cadre 7 qui se
@@ -1412,7 +1415,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     id: 'forfaits-a-ecrire', cible: 'informations',
     nb: forfaitsEnDefaut(forfaitsDuCadre7(d.vehicules, d.ecritures, d.modele, ouvertureDate, d.anneeCourante, frontiere), d.anneeCourante)
       .filter((f) => f.vehicule.annee === d.annee).length,
-    message: "forfait(s) kilométrique(s) de l'exercice à écrire, qui ne suivent plus le cadre 7, ou que le barème ne sait pas calculer — la ligne du cadre 7 est alors à corriger : les écrire.",
+    message: "forfait[s] kilométrique[s] de l'exercice à écrire, qui ne [suit|suivent] plus le cadre 7, ou que le barème ne sait pas calculer — la ligne du cadre 7 est alors à corriger : [l'écrire|les écrire].",
   })
 
   // ── Les avertissements : à lire avant de valider, sans refuser. ────────────────────────────────────────
@@ -1434,7 +1437,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   if (echeancesManquantes.length > 0) {
     prealables.push({
       id: 'echeances-emprunt-non-rapprochees', nb: echeancesManquantes.length, cible: 'banque', bloquant: false,
-      message: "échéance(s) d'emprunt de l'exercice qu'aucun mouvement ne paie — leurs intérêts ne sont pas comptés. Ils ne pourront plus l'être une fois l'exercice validé.",
+      message: "échéance[s] d'emprunt de l'exercice qu'aucun mouvement ne paie — [ses|leurs] intérêts ne sont pas comptés. Ils ne pourront plus l'être une fois l'exercice validé.",
     })
   }
   // UN CHÈQUE, UNE CARTE OU UN EFFET SANS MOUVEMENT AU 31 DÉCEMBRE (étape VF7c ; EC3-Q7) : un en-cours, écrit au 511, que la
@@ -1444,7 +1447,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   if (enCours.length > 0) {
     prealables.push({
       id: 'encaissements-en-cours', nb: enCours.length, cible: 'banque', bloquant: false,
-      message: `encaissement(s) de factures par chèque, carte ou effet sans mouvement du relevé au 31 décembre ${d.annee} : un en-cours, au 511, que le mouvement de son crédit soldera en s'y rattachant, même après la validation. Un chèque jamais crédité est un impayé, à contre-passer.`,
+      message: `encaissement[s] de factures par chèque, carte ou effet sans mouvement du relevé au 31 décembre ${d.annee} : un en-cours, au 511, que le mouvement de son crédit soldera en s'y rattachant, même après la validation. Un chèque jamais crédité est un impayé, à contre-passer.`,
       detail: `${enumeration(enCours.map(nomDeLEncaissement))}.`,
     })
   }
@@ -1456,7 +1459,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     const montants = montantsDesMouvementsIgnores(ignores)
     prealables.push({
       id: 'mouvements-ignores', nb: ignores.length, cible: 'banque', bloquant: false,
-      message: "mouvement(s) ignoré(s) de l'exercice, absent(s) du FEC : un doublon le reste, un mouvement réel se remet à traiter et se classe. Il ne pourra plus l'être une fois l'exercice validé.",
+      message: "mouvement[s] ignoré[s] de l'exercice, absent[s] du FEC : un doublon le reste, un mouvement réel se remet à traiter et se classe. Il ne pourra plus l'être une fois l'exercice validé.",
       detail: `${montants ? `${montants}. ` : ''}Dans Banque, filtre « Ignorés ».`,
     })
   }
@@ -1469,7 +1472,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     if (nonDeclarees.length > 0) {
       prealables.push({
         id: 'periodes-tva-non-declarees', nb: nonDeclarees.length, cible: 'tva', bloquant: false,
-        message: "période(s) de TVA de l'exercice sans déclaration enregistrée : leur TVA reste aux comptes 4457 et 4456, que rien ne soldera. Une déclaration ne pourra plus s'y enregistrer une fois l'exercice validé.",
+        message: "période[s] de TVA de l'exercice sans déclaration enregistrée : [sa|leur] TVA reste aux comptes 4457 et 4456, que rien ne soldera. Une déclaration ne pourra plus s'y enregistrer une fois l'exercice validé.",
         detail: nonDeclarees.map((p) => p.libelle).join(', '),
       })
     }
@@ -1482,7 +1485,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     if (csg && csg.nbSansVentilation > 0) {
       prealables.push({
         id: 'csg-non-saisie', nb: csg.nbSansVentilation, cible: 'cotisations', bloquant: false,
-        message: "cotisation(s) de l'exercice dont la CSG-CRDS n'est pas saisie : leur part non déductible part en déduction, en ligne 25. Elle ne pourra plus l'être une fois l'exercice validé.",
+        message: "cotisation[s] de l'exercice dont la CSG-CRDS n'est pas saisie : [sa|leur] part non déductible part en déduction, en ligne 25. Elle ne pourra plus l'être une fois l'exercice validé.",
       })
     }
     // UN VÉHICULE DU REGISTRE AMORTI L'ANNÉE OÙ LE BARÈME EST RETENU : le barème couvre déjà son amortissement, et la
@@ -1493,7 +1496,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     if (amortis.length > 0) {
       prealables.push({
         id: 'vehicule-amorti-sous-bareme', nb: amortis.length, cible: 'cloture', bloquant: false,
-        message: "bien(s) du matériel de transport amorti(s) l'année où le barème kilométrique est retenu : la 2035 validée comptera leur dotation en case CH. La réintégrer sur la déclaration déposée (cadre B du tableau des immobilisations), ou retirer le bien du registre s'il n'est pas le véhicule du cadre 7.",
+        message: "bien[s] du matériel de transport amorti[s] l'année où le barème kilométrique est retenu : la 2035 validée comptera [sa|leur] dotation en case CH. La réintégrer sur la déclaration déposée (cadre B du tableau des immobilisations), ou retirer le bien du registre s'il n'est pas le véhicule du cadre 7.",
       })
     }
     // LE CARBURANT SOUS LE BARÈME (VEH-Q1, sur la recommandation) : une dépense de la catégorie commune « Carburant /
@@ -1504,13 +1507,13 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     if (carburant) {
       prealables.push({
         id: 'carburant-sous-bareme', nb: carburant.depenses.length, cible: 'cloture', bloquant: false,
-        message: "dépense(s) de la catégorie « Carburant / déplacements » l'année où le barème kilométrique est retenu : le barème couvre déjà le carburant, l'entretien, les pneus, l'assurance et les réparations du véhicule. Reclasser en prélèvement de l'exploitant ce qu'il couvre ; les péages, le stationnement et les autres déplacements restent (carte « Carburant sous le barème kilométrique » ci-dessus).",
+        message: "dépense[s] de la catégorie « Carburant / déplacements » l'année où le barème kilométrique est retenu : le barème couvre déjà le carburant, l'entretien, les pneus, l'assurance et les réparations du véhicule. Reclasser en prélèvement de l'exploitant ce qu'il couvre ; les péages, le stationnement et les autres déplacements restent (carte « Carburant sous le barème kilométrique » ci-dessus).",
       })
     }
   }
 
   return {
-    prealables, numerotation, report, validable: !prealables.some((p) => p.bloquant),
+    prealables: prealables.map(accordeAvecSonNombre), numerotation, report, validable: !prealables.some((p) => p.bloquant),
     fecSansChampsBnc: d.modele.mode === 'tresorerie' && d.champsBnc.etat === 'non_exportes',
   }
 }
@@ -1691,7 +1694,7 @@ export const CARTES_DE_CLOTURE: Readonly<Record<string, { prealable: string } | 
   },
   'Postes sans case du formulaire': { prealable: 'postes-sans-case' },
   'Cotisations dont la CSG-CRDS n’est pas saisie': { prealable: 'csg-non-saisie' },
-  'Amortissement(s) sans justificatif': { prealable: 'immos-sans-justificatif' },
+  'Amortissements sans justificatif': { prealable: 'immos-sans-justificatif' },
   'Frais de véhicule comptés deux fois': { prealable: 'frais-vehicule-en-double' },
   'Amortissement d’un véhicule déduit avec le barème': { prealable: 'vehicule-amorti-sous-bareme' },
   // VEH-Q1 : en attention, comme le véhicule amorti sous le barème — la catégorie mêle ce que le barème couvre et ce qu'il ne

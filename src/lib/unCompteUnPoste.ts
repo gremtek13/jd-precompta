@@ -15,6 +15,7 @@
 // (`posteDuFormulaire`, lib/cases2035.ts : « Recettes » et le poste des ventes facturées sont la ligne 1).
 import { natureDuCompte } from './affectationBanque'
 import { posteDuFormulaire } from './cases2035'
+import { accorder } from './pluriel'
 import {
   POSTE_AMORTISSEMENTS, POSTE_AUTRES_IMPOTS, POSTE_COTISATIONS, POSTE_INDEMNITES_KM, POSTE_VENTES_FACTUREES,
 } from './declaration2035'
@@ -148,7 +149,7 @@ export function comptesSurPlusieursPostes(s: SourcesDesPostes): CompteSurPlusieu
     .sort((a, b) => a.annee - b.annee || a.compte.localeCompare(b.compte))
 }
 
-export const LIBELLE_COMPTES_SUR_PLUSIEURS_POSTES = 'compte(s) de charge ou de produit qui alimente(nt) plusieurs lignes de la 2035 '
+export const LIBELLE_COMPTES_SUR_PLUSIEURS_POSTES = 'compte[s] de charge ou de produit qui [alimente|alimentent] plusieurs lignes de la 2035 '
   + 'dans un même exercice — un logiciel qui range chaque compte sur une seule ligne ne retrouverait pas cette 2035'
 
 /**
@@ -168,6 +169,6 @@ export const AVERTISSEMENT_COMPTES_SUR_PLUSIEURS_POSTES = `${LIBELLE_COMPTES_SUR
 export function detailDesComptesSurPlusieursPostes(comptes: readonly CompteSurPlusieursPostes[]): string | undefined {
   if (comptes.length === 0) return undefined
   const lignes = comptes.slice(0, 5).map((c) => `${c.compte} (${c.annee}) : ${c.lignesDuFormulaire.join(' / ')}`)
-  return `${lignes.join(' ; ')}${comptes.length > 5 ? ` ; et ${comptes.length - 5} autre(s)` : ''}. Donner à chaque catégorie `
+  return `${lignes.join(' ; ')}${comptes.length > 5 ? ` ; et ${accorder(comptes.length - 5, 'autre')}` : ''}. Donner à chaque catégorie `
     + 'de ces comptes (et à chaque ligne d’écriture libre sur eux) le même poste, ou un compte à elle.'
 }

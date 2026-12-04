@@ -236,15 +236,15 @@ describe('comptesDuReleve et texteDesNonRapproches : le réservé se compte à p
     const c = comptesDuReleve(NON_RAPPROCHEES, { etat: 'sans_objet' })
     expect(c).toEqual({ etat: 'connus', aRapprocher: { nombre: 3, total: 1191.5 }, reserves: { nombre: 0, total: 0 } })
     // Ce que l'écran écrivait, tel quel : `{n} mouvement(s) bancaire(s) non rapproché(s) ({formatMoney(total)})`.
-    expect(texteDesNonRapproches(c)).toBe(`3 mouvement(s) bancaire(s) non rapproché(s) (${formatMoney(1191.5)})`)
+    expect(texteDesNonRapproches(c)).toBe(`3 mouvements bancaires non rapprochés (${formatMoney(1191.5)})`)
   })
 
   it('lues en entier : le réservé ne se fait pas passer pour un mouvement à rapprocher, et ne disparaît pas', () => {
     const c = comptesDuReleve(NON_RAPPROCHEES, LUE)
     expect(c).toEqual({ etat: 'connus', aRapprocher: { nombre: 2, total: 591.5 }, reserves: { nombre: 1, total: 600 } })
     expect(texteDesNonRapproches(c).replace(/\s/g, ' ')).toBe(
-      '2 mouvement(s) bancaire(s) non rapproché(s) (591,50 €) · 1 mouvement(s) réservé(s) à des encaissements de factures, à '
-      + 'classer par eux (600,00 €)',
+      '2 mouvements bancaires non rapprochés (591,50 €) · 1 mouvement réservé à des encaissements de factures, à '
+      + 'classer par lui (600,00 €)',
     )
   })
 
@@ -253,7 +253,7 @@ describe('comptesDuReleve et texteDesNonRapproches : le réservé se compte à p
       const c = comptesDuReleve(NON_RAPPROCHEES, v)
       expect(c).toEqual({ etat: 'incertains', nonRapproches: { nombre: 3, total: 1191.5 } })
       expect(texteDesNonRapproches(c).replace(/\s/g, ' ')).toBe(
-        '3 mouvement(s) bancaire(s) non rapproché(s) (1 191,50 €), dont peut-être des mouvements réservés à des encaissements '
+        '3 mouvements bancaires non rapprochés (1 191,50 €), dont peut-être des mouvements réservés à des encaissements '
         + 'de factures : les ventes facturées du dossier ne sont pas lues en entier',
       )
     }

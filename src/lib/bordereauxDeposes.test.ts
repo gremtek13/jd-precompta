@@ -78,10 +78,10 @@ describe('les mots', () => {
     const finie = (pieces: number, documents: number) =>
       ({ etat: 'trouves' as const, dossierId: 'd', bordereaux: [], sansTexte: { pieces, documents } })
     expect(phraseDeCeQuiNAPasEteExamine(finie(0, 0))).toBeNull()
-    expect(phraseDeCeQuiNAPasEteExamine(finie(3, 0))).toBe('3 pièce(s) sans texte lu n’ont pas pu être examinées.')
-    expect(phraseDeCeQuiNAPasEteExamine(finie(0, 2))).toBe('2 document(s) sans texte lu n’ont pas pu être examinés.')
+    expect(phraseDeCeQuiNAPasEteExamine(finie(3, 0))).toBe('3 pièces sans texte lu n’ont pas pu être examinées.')
+    expect(phraseDeCeQuiNAPasEteExamine(finie(0, 2))).toBe('2 documents sans texte lu n’ont pas pu être examinés.')
     expect(phraseDeCeQuiNAPasEteExamine(finie(1, 1))).toBe(
-      '1 pièce(s) sans texte lu n’ont pas pu être examinées. 1 document(s) sans texte lu n’ont pas pu être examinés.')
+      '1 pièce sans texte lu n’a pas pu être examinée. 1 document sans texte lu n’a pas pu être examiné.')
   })
 
   it('compte les pièces et les documents du dossier dont aucun texte n’a été lu', () => {

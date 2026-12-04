@@ -9,6 +9,7 @@ import {
   type IssueDeLAttestation, type IssueDeLaCopie, type Preparation, type SortieDeLaCopie,
 } from '../lib/copieDesFichiersLecture'
 import { aujourdHuiAParis } from '../lib/format'
+import { accorder, accorderLeGroupe } from '../lib/pluriel'
 import { PLAFOND_DU_ZIP } from '../lib/zipEnFlux'
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { ecouterMajDossiers } from '../lib/signalDesDossiers'
@@ -239,9 +240,9 @@ export default function CopieDesFichiers({ className }: { className?: string }) 
             {mesuree !== null && !mesuree.ok && <p className="avis-rib-texte" role="alert">{mesuree.message}</p>}
             {mesuree !== null && mesuree.ok && (
               <p className="avis-rib-texte" role={trop ? 'alert' : 'status'}>
-                {mesuree.preparation.dossiers} dossier(s), {mesuree.preparation.fichiers} fichier(s),{' '}
+                {accorder(mesuree.preparation.dossiers, 'dossier')}, {accorder(mesuree.preparation.fichiers, 'fichier')},{' '}
                 {mesuree.preparation.tailleInconnue > 0 ? 'au moins ' : ''}{mio(mesuree.preparation.octets)}
-                {mesuree.preparation.tailleInconnue > 0 ? ` (${mesuree.preparation.tailleInconnue} fichier(s) dont le stockage n’a pas dit la taille)` : ''}.
+                {mesuree.preparation.tailleInconnue > 0 ? ` (${accorder(mesuree.preparation.tailleInconnue, 'fichier')} dont le stockage n’a pas dit la taille)` : ''}.
                 {trop ? ` C’est plus que les ${mio(PLAFOND_EN_MEMOIRE)} que ce navigateur fabrique en mémoire : la copie ne part pas d’ici.` : ''}
               </p>
             )}
@@ -261,12 +262,12 @@ export default function CopieDesFichiers({ className }: { className?: string }) 
         {issue && issue.ok && (
           <div className="avis-rib-texte" role="status">
             <p>
-              Un ZIP de {mio(issue.bilan.octetsDuZip)} pour {issue.bilan.dossiers} dossier(s) : {issue.bilan.fichiers} fichier(s),
-              dont {issue.bilan.verifies} vérifié(s) à leur empreinte, {issue.bilan.nonVerifies} sans empreinte en base.
+              Un ZIP de {mio(issue.bilan.octetsDuZip)} pour {accorder(issue.bilan.dossiers, 'dossier')} : {accorder(issue.bilan.fichiers, 'fichier')},
+              dont {accorderLeGroupe(issue.bilan.verifies, 'vérifié[s] à [son|leur] empreinte')}, {issue.bilan.nonVerifies} sans empreinte en base.
             </p>
             {(issue.bilan.ecarts > 0 || issue.bilan.manquants > 0) && (
               <p role="alert">
-                {issue.bilan.ecarts} écart(s) d’empreinte et {issue.bilan.manquants} fichier(s) manquant(s) : le manifeste les
+                {accorder(issue.bilan.ecarts, 'écart')} d’empreinte et {accorderLeGroupe(issue.bilan.manquants, 'fichier[s] manquant[s]')} : le manifeste les
                 nomme. La copie n’est pas complète ; à signaler sans attendre.
               </p>
             )}

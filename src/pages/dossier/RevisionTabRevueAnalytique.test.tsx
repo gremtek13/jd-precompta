@@ -1380,7 +1380,7 @@ describe('RevisionTab, revue analytique — les ventes facturées', () => {
     avecUneVenteFacturee()
     rendre({ ventesParLesFactures: true })
     await attendreLaSection()
-    expect(within(cycle('Recettes')).getByText(/^1 encaissement\(s\) de factures par virement, prélèvement, chèque, carte ou effet sans mouvement du relevé$/)).toBeDefined()
+    expect(within(cycle('Recettes')).getByText(/^1 encaissement de factures par virement, prélèvement, chèque, carte ou effet sans mouvement du relevé$/)).toBeDefined()
     expect(screen.queryByText(/mouvement\(s\) réservé\(s\)/)).toBeNull()
     expect(screen.queryByText(/^Les ventes facturées du dossier n'ont pas pu être lues en entier/)).toBeNull()
   })
@@ -1394,7 +1394,7 @@ describe('RevisionTab, revue analytique — les ventes facturées', () => {
     ]
     rendre({ ventesParLesFactures: true })
     await attendreLaSection()
-    expect(within(cycle('Trésorerie')).getByText(/^1 mouvement\(s\) réservé\(s\) à des encaissements de factures, à classer$/)).toBeDefined()
+    expect(within(cycle('Trésorerie')).getByText(/^1 mouvement réservé à des encaissements de factures, à classer$/)).toBeDefined()
     expect(screen.queryByText(/sans mouvement du relevé$/)).toBeNull()
   })
 

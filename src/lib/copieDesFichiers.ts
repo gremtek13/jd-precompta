@@ -1,4 +1,5 @@
 import type { DocumentDivers, Piece } from './types'
+import { accorder, accorderLeGroupe } from './pluriel'
 import { dateAParis } from './format'
 import { referenceDUnePiece } from './fec'
 import { cheminDuDossier } from './cheminDuDossier'
@@ -451,7 +452,7 @@ function rappelSelonLesCopies(lecture: LectureDesCopies | null, aujourdhui: stri
     ? ` La copie du ${jourFrancais(dateAParis(derniere.faite_le))} attend son manifeste : le recharger pour qu’elle compte.`
     : ''
   const incomplete = plusRecente && derniere.rangee_le !== null
-    ? ` La dernière copie, le ${jourFrancais(dateAParis(derniere.faite_le))}, avait ${derniere.nb_ecarts} écart(s) et ${derniere.nb_manquants} fichier(s) manquant(s).`
+    ? ` La dernière copie, le ${jourFrancais(dateAParis(derniere.faite_le))}, avait ${accorder(derniere.nb_ecarts, 'écart')} et ${accorderLeGroupe(derniere.nb_manquants, 'fichier[s] manquant[s]')}.`
     : ''
   const suite = `${enAttente}${incomplete}`
   if (complete === null) {

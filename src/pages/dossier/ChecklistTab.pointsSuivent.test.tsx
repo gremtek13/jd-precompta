@@ -111,7 +111,7 @@ function arbre(statutTva: 'exonere' | null = 'exonere') {
   )
 }
 
-const SANS_CATEGORIE = /pièce\(s\) validée\(s\) sans catégorie/
+const SANS_CATEGORIE = /pièces? validées? sans catégorie/
 
 describe('ChecklistTab — les points suivent leurs données, et seulement elles', () => {
   it('un rendu sans donnée neuve ne recalcule pas les points ; la relecture qui range la pièce les recalcule, et l’écran la suit', async () => {

@@ -431,9 +431,9 @@ describe('le filtre « Proposés par le client »', () => {
   it('ne change que la liste affichée : « N sur M » après lui, les totaux sur tout le relevé', async () => {
     rendre()
     await screen.findAllByText('PRLV AUTRE FICTIF')
-    const total = () => texteDe(screen.getByText(/mouvement\(s\) bancaire\(s\) non rapproché\(s\)/))
+    const total = () => texteDe(screen.getByText(/mouvements? bancaires? non rapprochés?/))
     const avant = total()
-    expect(avant).toContain('2 mouvement(s) bancaire(s) non rapproché(s) (-140,00 €)')
+    expect(avant).toContain('2 mouvements bancaires non rapprochés (-140,00 €)')
     const caseFiltre = screen.getByRole('checkbox', { name: 'Proposés par le client' }) as HTMLInputElement
     expect(caseFiltre.disabled).toBe(false)
     await act(async () => { caseFiltre.click() })

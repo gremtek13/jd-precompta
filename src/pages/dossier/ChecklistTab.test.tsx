@@ -326,7 +326,7 @@ function monter(
   )
 }
 
-const LIBELLE = /datée\(s\) après leur dépôt/
+const LIBELLE = /datées? après (son|leur) dépôt/
 
 describe('ChecklistTab — une date impossible se voit AVANT la validation', () => {
   it('signale une pièce « à valider » datée après son dépôt', async () => {
@@ -426,7 +426,7 @@ describe('ChecklistTab — le point « factures » dit ce qu’il compte', () =>
   it('annonce des pièces DATÉES de l’année, jamais « déposées »', async () => {
     poser({ validees: [piece({ id: 'a', statut: 'validee', date_piece: `${ANNEE}-03-04` })] })
     monter()
-    expect(await screen.findByText(/1 pièce\(s\) datée\(s\) de cet exercice/)).toBeTruthy()
+    expect(await screen.findByText(/1 pièces? datées? de cet exercice/)).toBeTruthy()
   })
 
   it('NE DIT PLUS « aucune pièce déposée » quand le client a envoyé des pièces sans date', async () => {
@@ -434,7 +434,7 @@ describe('ChecklistTab — le point « factures » dit ce qu’il compte', () =>
     // ces dépôts, celui du cabinet les ignorait en silence.
     poser({ aValider: [piece({ id: 'b', statut: 'a_valider', date_piece: null })] })
     monter()
-    expect(await screen.findByText(/1 pièce\(s\) sans date, rattachée\(s\) à aucun exercice/)).toBeTruthy()
+    expect(await screen.findByText(/1 pièces? sans date, rattachées? à aucun exercice/)).toBeTruthy()
     expect(screen.queryAllByText(/Aucune pièce déposée/)).toHaveLength(0)
   })
 
@@ -449,8 +449,8 @@ describe('ChecklistTab — le point « factures » dit ce qu’il compte', () =>
       ],
     })
     monter()
-    expect(await screen.findByText(/1 pièce\(s\) datée\(s\) de cet exercice/)).toBeTruthy()
-    expect(screen.queryAllByText(/2 pièce\(s\) datée\(s\)/)).toHaveLength(0)
+    expect(await screen.findByText(/1 pièces? datées? de cet exercice/)).toBeTruthy()
+    expect(screen.queryAllByText(/2 pièces? datées?/)).toHaveLength(0)
   })
 
   it('SE TAIT sur les pièces sans date quand il n’y en a aucune', async () => {
@@ -458,7 +458,7 @@ describe('ChecklistTab — le point « factures » dit ce qu’il compte', () =>
     // signale TOUJOURS — et une mise en garde permanente cesse d'être lue.
     poser({ validees: [piece({ id: 'c', statut: 'validee', date_piece: `${ANNEE}-05-05` })] })
     monter()
-    await screen.findByText(/1 pièce\(s\) datée\(s\) de cet exercice/)
+    await screen.findByText(/1 pièces? datées? de cet exercice/)
     expect(screen.queryAllByText(/sans date, rattachée/)).toHaveLength(0)
   })
 })
@@ -650,7 +650,7 @@ describe('ChecklistTab — le 1er janvier, l’exercice révolu reste réclamé 
 // point est le seul à partir du MOUVEMENT — la piste d'audit et les contrôles d'Écritures partent de
 // l'écriture ou de la pièce.
 describe('ChecklistTab — un mouvement rapproché qui ne désigne plus rien', () => {
-  const POINT = /rapproché\(s\) sans justificatif/
+  const POINT = /rapprochés? sans justificatif/
 
   it('le compte', async () => {
     poser({ lignes: [ligne({ id: 'orphelin', piece_id: null, cotisation_id: null })] })
@@ -677,7 +677,7 @@ describe('ChecklistTab — un mouvement rapproché qui ne désigne plus rien', (
 
     // Ancré sur un point que ce jeu d'essai déclenche forcément : vérifier une ABSENCE sur un écran
     // encore en chargement rendrait le test vert pour une raison fausse.
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT)).toHaveLength(0)
   })
 })
@@ -707,7 +707,7 @@ describe('ChecklistTab — une immobilisation dont le justificatif a été suppr
 
     // Ancré sur un point que ce jeu d'essai déclenche forcément : une ABSENCE vérifiée sur un écran
     // encore en chargement serait verte pour une raison fausse.
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT)).toHaveLength(0)
   })
 })
@@ -718,7 +718,7 @@ describe('ChecklistTab — une immobilisation dont le justificatif a été suppr
 // (amortissements.test.ts) ; ici c'est le CÂBLAGE — que l'écran passe le registre, les natures, le brouillon
 // et l'ouverture, et ne réclame pas l'exercice en cours.
 describe('ChecklistTab — les dotations aux amortissements', () => {
-  const POINT = /dotation\(s\) aux amortissements à écrire/
+  const POINT = /dotations? aux amortissements à écrire/
   const NATURE: NatureImmobilisation = {
     id: 'n1', dossier_id: null, libelle: 'Matériel informatique', duree_annees_defaut: 3, ordre: 1, compte_immobilisation: '218300',
   }
@@ -772,7 +772,7 @@ describe('ChecklistTab — les dotations aux amortissements', () => {
     poser({ immos: [BIEN], natures: [NATURE], ecritures: dotation(2025, 1200), lignes: [ANCRE] })
     monter()
 
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT)).toHaveLength(0)
   })
 
@@ -780,7 +780,7 @@ describe('ChecklistTab — les dotations aux amortissements', () => {
     poser({ immos: [BIEN], natures: [NATURE], aNouveaux: [OUVERTURE], lignes: [ANCRE] })
     monter()
 
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT)).toHaveLength(0)
   })
 
@@ -788,7 +788,7 @@ describe('ChecklistTab — les dotations aux amortissements', () => {
     poser({ immos: [BIEN], natures: [NATURE], aNouveaux: [OUVERTURE], tronquees: ['a_nouveaux'], lignes: [ANCRE] })
     monter()
 
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT)).toHaveLength(0)
   })
 
@@ -808,7 +808,7 @@ describe('ChecklistTab — les dotations aux amortissements', () => {
 // LE FORFAIT KILOMÉTRIQUE (lib/forfaitKilometrique.ts) : la 2035 le compte en case BJ depuis le cadre 7, le FEC
 // depuis le brouillon. Celui d'un exercice fini qui n'est pas écrit, ou qui ne suit plus le cadre 7, est réclamé.
 describe('ChecklistTab — les forfaits kilométriques', () => {
-  const POINT = /forfait\(s\) kilométrique\(s\) à écrire/
+  const POINT = /forfaits? kilométriques? à écrire/
   // 12 000 km d'une 6 CV thermique : 5 945 € en 2025.
   const vehicule = (o: Partial<VehiculeDossier> = {}): VehiculeDossier => ({
     id: 'v1', dossier_id: 'dossier-de-test', annee: 2025, modele: 'Peugeot 308', type: 'voiture', puissance_fiscale: 6,
@@ -878,7 +878,7 @@ describe('ChecklistTab — les forfaits kilométriques', () => {
     poser({ vehicules: [vehicule(), vehicule({ id: 'v2', annee: 2026 })], ecritures: forfait(2025, 5945), lignes: [ANCRE] })
     monter()
 
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT)).toHaveLength(0)
   })
 
@@ -886,7 +886,7 @@ describe('ChecklistTab — les forfaits kilométriques', () => {
     poser({ vehicules: [vehicule()], aNouveaux: [OUVERTURE], lignes: [ANCRE] })
     monter()
 
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT)).toHaveLength(0)
   })
 
@@ -894,7 +894,7 @@ describe('ChecklistTab — les forfaits kilométriques', () => {
     poser({ vehicules: [vehicule()], aNouveaux: [OUVERTURE], tronquees: ['a_nouveaux'], lignes: [ANCRE] })
     monter()
 
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT)).toHaveLength(0)
   })
 
@@ -902,7 +902,7 @@ describe('ChecklistTab — les forfaits kilométriques', () => {
     poser({ vehicules: [vehicule()], tronquees: ['vehicules'], lignes: [ANCRE] })
     monter()
 
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.getAllByText(/n’ont pas pu être lues en entier|n'ont pas pu être lues en entier/).length).toBeGreaterThan(0)
   })
 
@@ -929,7 +929,7 @@ describe('ChecklistTab — les forfaits kilométriques', () => {
 // JUGÉ SUR LE TOTAL PAYÉ DE LA PIÈCE : le point d'avant comparait chaque mouvement à sa pièce, et comptait
 // une facture réglée en deux fois — un acompte, puis la part d'un virement groupé — comme un écart.
 describe('ChecklistTab — une pièce payée en partie', () => {
-  const POINT = /payée\(s\) en partie/
+  const POINT = /pièces? payées? en partie — un paiement manque/
 
   it('la compte, en trésorerie', async () => {
     poser({
@@ -959,7 +959,7 @@ describe('ChecklistTab — une pièce payée en partie', () => {
     })
     monter()
 
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT)).toHaveLength(0)
   })
 
@@ -981,7 +981,7 @@ describe('ChecklistTab — une pièce payée en partie', () => {
 
     // Ancré sur un point que ce jeu d'essai déclenche forcément : une ABSENCE vérifiée sur un écran
     // encore en chargement serait verte pour une raison fausse.
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT)).toHaveLength(0)
   })
 
@@ -996,7 +996,7 @@ describe('ChecklistTab — une pièce payée en partie', () => {
     })
     monter(false, ENGAGEMENT)
 
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT)).toHaveLength(0)
   })
 
@@ -1014,7 +1014,7 @@ describe('ChecklistTab — une pièce payée en partie', () => {
       })
       const { unmount } = monter()
 
-      await screen.findByText(/non rapprochée\(s\)/)
+      await screen.findByText(/non rapprochées?/)
       expect(screen.queryAllByText(POINT)).toHaveLength(0)
       unmount()
     }
@@ -1095,7 +1095,7 @@ describe('ChecklistTab — les écritures à régénérer suivent le statut TVA'
     libelle: 'FOURNISSEUR', sens: 'debit', statut: 'proposee', compte, montant,
     created_at: '2026-03-10T09:00:00Z',
   })
-  const LIBELLE_DESYNC = /écriture\(s\) à régénérer/
+  const LIBELLE_DESYNC = /écritures? à régénérer/
 
   it('sur un dossier exonéré, la charge TTC sur une seule ligne n’est pas à régénérer', async () => {
     poser({ validees: [pieceAvecTva], categories: [categorie], ecritures: [ecriture('e1', '606100', 120)] })
@@ -1189,10 +1189,10 @@ describe('ChecklistTab — ce qu’un exercice validé a figé ne se compare plu
     ],
   }
   const POINTS = [
-    /écriture\(s\) à régénérer/,
-    /mouvement\(s\) affecté\(s\) dont l’écriture ne suit plus la catégorie/,
-    /mouvement\(s\) ventilé\(s\) dont l’écriture ne suit plus les parts/,
-    /écriture\(s\) que la pièce ne justifie plus/,
+    /écritures? à régénérer/,
+    /mouvements? affectés? dont l’écriture ne suit plus la catégorie/,
+    /mouvements? ventilés? dont l’écriture ne suit plus les parts/,
+    /écritures? que la pièce ne justifie plus/,
   ]
 
   it('ne les dit plus quand leur exercice est validé', async () => {
@@ -1230,8 +1230,8 @@ describe('ChecklistTab — l’acquisition d’un bien immobilisé', () => {
     libelle: 'FOURNISSEUR', sens: 'debit', statut: 'proposee', compte, montant, immobilisation_id: null, vehicule_id: null, declaration_tva_id: null,
     created_at: '2026-03-10T09:00:00Z',
   })
-  const A_REGENERER = /écriture\(s\) à régénérer/
-  const SANS_OBJET = /écriture\(s\) que la pièce ne justifie plus/
+  const A_REGENERER = /écritures? à régénérer/
+  const SANS_OBJET = /écritures? que la pièce ne justifie plus/
   // L'ancre : ce que l'écran affiche forcément une fois chargé — vérifier une absence avant serait vert pour rien.
   const charge = () => screen.findAllByText(/^Relevés bancaires \d{4}$/)
 
@@ -1285,8 +1285,8 @@ describe('ChecklistTab — l’acquisition d’un bien immobilisé', () => {
     monter(true)
     await charge()
     expect(screen.queryByText(/sans catégorie/)).toBeNull()
-    expect(screen.queryByText(/catégorie\(s\) sans compte comptable/)).toBeNull()
-    expect(screen.queryByText(/catégorie\(s\) sans poste 2035/)).toBeNull()
+    expect(screen.queryByText(/catégories? sans compte comptable/)).toBeNull()
+    expect(screen.queryByText(/catégories? sans poste 2035/)).toBeNull()
   })
 
   it('réclame toujours le poste de la catégorie d’une pièce qui n’est pas un bien', async () => {
@@ -1294,7 +1294,7 @@ describe('ChecklistTab — l’acquisition d’un bien immobilisé', () => {
     const sansPoste = { ...categorie, id: 'cat-sans-poste', libelle: 'Divers', poste_2035: null }
     poser({ validees: [facture({ categorie_id: 'cat-sans-poste' })], categories: [categorie, sansPoste], natures: [NATURE] })
     monter(true)
-    await screen.findByText(/catégorie\(s\) sans poste 2035/)
+    await screen.findByText(/catégories? sans poste 2035/)
   })
 
   it('réclame toujours la catégorie d’une pièce qui n’est pas un bien', async () => {
@@ -1380,15 +1380,15 @@ describe('ChecklistTab — en engagement', () => {
   it('ne dit pas « à régénérer » une facture juste, et la compte sans règlement rapproché', async () => {
     poser({ validees: [facture], categories: [categorie], ecritures: ecrituresDeFacture })
     monter(false, ENGAGEMENT)
-    await screen.findByText(/facture\(s\) sans règlement rapproché/)
-    expect(screen.queryByText(/écriture\(s\) à régénérer/)).toBeNull()
+    await screen.findByText(/factures? sans règlement rapproché/)
+    expect(screen.queryByText(/écritures? à régénérer/)).toBeNull()
     expect(screen.queryByText(/en attente de rapprochement bancaire/)).toBeNull()
   })
 
   it('lue en trésorerie, la même facture paraîtrait périmée — le modèle doit arriver jusqu’au contrôle', async () => {
     poser({ validees: [facture], categories: [categorie], ecritures: ecrituresDeFacture })
     monter(false, TRESORERIE)
-    await screen.findByText(/écriture\(s\) à régénérer/)
+    await screen.findByText(/écritures? à régénérer/)
   })
 
   // LE LETTRAGE FAIT À LA MAIN (lib/lettrage.ts) : une facture de 120 € lettrée avec un avoir de 100 € ne se solde
@@ -1413,7 +1413,7 @@ describe('ChecklistTab — en engagement', () => {
     })
     render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={ENGAGEMENT} onNavigate={onNavigate} /></AvecExercicesValides>)
 
-    const point = await screen.findByText(/lettrage\(s\) fait\(s\) à la main qui ne se solde\(nt\) plus/)
+    const point = await screen.findByText(/lettrages? faits? à la main qui ne se solde(nt)? plus/)
     expect(point.textContent).toMatch(/^1 /)
     screen.getByRole('button', { name: 'Voir les comptes de tiers' }).click()
     expect(onNavigate).toHaveBeenCalledWith('statistiques')
@@ -1432,8 +1432,8 @@ describe('ChecklistTab — en engagement', () => {
     monter(false, ENGAGEMENT)
     // L'ancre : ce que l'écran affiche forcément une fois chargé — vérifier une absence avant serait vert pour rien.
     await screen.findAllByText(/^Relevés bancaires \d{4}$/)
-    expect(screen.queryAllByText(/lettrage\(s\) fait\(s\) à la main/)).toHaveLength(0)
-    expect(screen.queryAllByText(/facture\(s\) sans règlement rapproché/)).toHaveLength(0)
+    expect(screen.queryAllByText(/lettrages? faits? à la main/)).toHaveLength(0)
+    expect(screen.queryAllByText(/factures? sans règlement rapproché/)).toHaveLength(0)
   })
 
   // Le garde symétrique du précédent : sans le lettrage, les deux mêmes pièces sont bien sans règlement — c'est le
@@ -1441,7 +1441,7 @@ describe('ChecklistTab — en engagement', () => {
   it('compte les deux pièces sans règlement quand rien ne les lettre', async () => {
     poser(soldees)
     monter(false, ENGAGEMENT)
-    const point = await screen.findByText(/facture\(s\) sans règlement rapproché/)
+    const point = await screen.findByText(/factures? sans règlement rapproché/)
     expect(point.textContent).toMatch(/^2 /)
   })
 
@@ -1452,14 +1452,14 @@ describe('ChecklistTab — en engagement', () => {
       ecritures: [...ecrituresDeFacture, ...ecrituresAvoir], lettrages: lettrage,
     })
     monter(false, ENGAGEMENT)
-    const point = await screen.findByText(/facture\(s\) sans règlement rapproché/)
+    const point = await screen.findByText(/factures? sans règlement rapproché/)
     expect(point.textContent).toMatch(/^2 /)
   })
 
   // LE MONTANT INTROUVABLE EN BANQUE, point en ERREUR qui mène à l'onglet Banque : une facture qu'un lettrage qui tient
   // solde avec son avoir n'attend aucun mouvement, et son montant ne sera jamais dans le relevé. La compter, c'était une
   // alerte qu'aucun paiement ne viendrait éteindre — et l'onglet Banque, où mène le point, l'écarte de même.
-  const MONTANT_INTROUVABLE = /pièce\(s\) validée\(s\) dont le montant ne correspond à aucun mouvement bancaire/
+  const MONTANT_INTROUVABLE = /pièces? validées? dont le montant ne correspond à aucun mouvement bancaire/
 
   it('ne compte pas parmi les montants introuvables les pièces d’un lettrage qui tient', async () => {
     poser({ ...soldees, lettrages: lettrage })
@@ -1495,8 +1495,8 @@ describe('ChecklistTab — en engagement', () => {
     poser({ ...soldees, validees: [factureSoldee], aValider: [{ ...avoirSoldant, statut: 'a_valider' }], lettrages: lettrage })
     monter(false, ENGAGEMENT)
     await screen.findAllByText(/^Relevés bancaires \d{4}$/)
-    expect(screen.queryAllByText(/lettrage\(s\) fait\(s\) à la main/)).toHaveLength(0)
-    expect(screen.queryAllByText(/facture\(s\) sans règlement rapproché/)).toHaveLength(0)
+    expect(screen.queryAllByText(/lettrages? faits? à la main/)).toHaveLength(0)
+    expect(screen.queryAllByText(/factures? sans règlement rapproché/)).toHaveLength(0)
     expect(screen.queryAllByText(MONTANT_INTROUVABLE)).toHaveLength(0)
   })
 
@@ -1533,8 +1533,8 @@ describe('ChecklistTab — les mouvements affectés sans justificatif', () => {
     poser({ lignes: [cpam(), ligne({ id: 'a-traiter', statut: 'non_rapprochee', piece_id: null })], categories: [RECETTES], ecritures: ECRITURE_CPAM })
     monter()
     // Ancré sur un point que ce jeu d'essai déclenche forcément.
-    await screen.findByText(/non rapprochée\(s\)/)
-    expect(screen.queryAllByText(/rapproché\(s\) sans justificatif/)).toHaveLength(0)
+    await screen.findByText(/non rapprochées?/)
+    expect(screen.queryAllByText(/rapprochés? sans justificatif/)).toHaveLength(0)
     expect(screen.queryAllByText(/piste d'audit rompue/)).toHaveLength(0)
     expect(screen.queryAllByText(/ne suit plus la catégorie/)).toHaveLength(0)
     expect(screen.queryAllByText(/sur un dossier assujetti/)).toHaveLength(0)
@@ -1557,7 +1557,7 @@ describe('ChecklistTab — les mouvements affectés sans justificatif', () => {
     unmount()
     poser({ lignes: [cpam(), ligne({ id: 'a-traiter', statut: 'non_rapprochee', piece_id: null })], categories: [RECETTES], ecritures: ECRITURE_CPAM })
     monter(false)
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(/sur un dossier assujetti/)).toHaveLength(0)
   })
 
@@ -1575,7 +1575,7 @@ describe('ChecklistTab — les mouvements affectés sans justificatif', () => {
     }
     poser(jeu)
     const { unmount } = monter(true, TRESORERIE, [2025])
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(/sur un dossier assujetti/)).toHaveLength(0)
     unmount()
     // Le garde symétrique : les mêmes recettes, sans exercice validé, se réclament — l'affectée et la ventilée.
@@ -1590,7 +1590,7 @@ describe('ChecklistTab — les mouvements affectés sans justificatif', () => {
     // donc le mouvement est « à réaffecter » — c'est l'ancre qui prouve que l'écran a fini de lire.
     poser({ lignes: [cpam({ taux_tva: 20 })], categories: [RECETTES], ecritures: ECRITURE_CPAM })
     monter(true)
-    const ancre = await screen.findByText(/affecté\(s\) dont l’écriture ne suit plus la catégorie/)
+    const ancre = await screen.findByText(/affectés? dont l’écriture ne suit plus la catégorie/)
     expect(ancre.textContent).toMatch(/^1 /)
     expect(screen.queryAllByText(/sans taux de TVA, sur un dossier assujetti/)).toHaveLength(0)
   })
@@ -1598,7 +1598,7 @@ describe('ChecklistTab — les mouvements affectés sans justificatif', () => {
   it('compte la catégorie sans poste 2035 d’un mouvement affecté', async () => {
     poser({ lignes: [cpam()], categories: [{ ...RECETTES, poste_2035: null }], ecritures: ECRITURE_CPAM })
     monter()
-    const point = await screen.findByText(/catégorie\(s\) sans poste 2035/)
+    const point = await screen.findByText(/catégories? sans poste 2035/)
     expect(point.textContent).toMatch(/^1 /)
   })
 })
@@ -1625,7 +1625,7 @@ describe('ChecklistTab — les mouvements personnels', () => {
     poser({ lignes: [perso()] })
     render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
 
-    const point = await screen.findByText(/virement\(s\) personnel\(s\) sans écriture/)
+    const point = await screen.findByText(/virements? personnels? sans écriture/)
     expect(point.textContent).toMatch(/^1 /)
     screen.getByRole('button', { name: 'Écrire ces virements' }).click()
     expect(onNavigate).toHaveBeenCalledWith('virements')
@@ -1638,8 +1638,8 @@ describe('ChecklistTab — les mouvements personnels', () => {
     monter()
 
     // Ancré sur un point que ce jeu d'essai déclenche forcément.
-    await screen.findByText(/non rapprochée\(s\)/)
-    expect(screen.queryAllByText(/personnel\(s\) sans écriture/)).toHaveLength(0)
+    await screen.findByText(/non rapprochées?/)
+    expect(screen.queryAllByText(/personnels? sans écriture/)).toHaveLength(0)
     expect(screen.queryAllByText(/piste d'audit rompue/)).toHaveLength(0)
   })
 
@@ -1647,7 +1647,7 @@ describe('ChecklistTab — les mouvements personnels', () => {
     poser({ lignes: [perso()], ecritures: ecrit('108000') })
     monter(false, ENGAGEMENT)
 
-    const point = await screen.findByText(/personnel\(s\) sans écriture/)
+    const point = await screen.findByText(/personnels? sans écriture/)
     expect(point.textContent).toMatch(/^1 /)
   })
   // Un virement d'un exercice validé ne s'écrit plus — la base le refuse : le réclamer laisserait un point que rien
@@ -1656,13 +1656,13 @@ describe('ChecklistTab — les mouvements personnels', () => {
     const ancre = ligne({ id: 'a-traiter', date: '2026-02-01', statut: 'non_rapprochee', piece_id: null })
     poser({ lignes: [perso(), ancre].map((l) => l.id === 'l-perso' ? { ...l, date: '2025-03-10' } : l) })
     const { unmount } = monter(false, TRESORERIE, [2025])
-    await screen.findByText(/non rapprochée\(s\)/)
-    expect(screen.queryAllByText(/personnel\(s\) sans écriture/)).toHaveLength(0)
+    await screen.findByText(/non rapprochées?/)
+    expect(screen.queryAllByText(/personnels? sans écriture/)).toHaveLength(0)
     unmount()
     // Le garde symétrique : le même virement, sans exercice validé, se réclame.
     poser({ lignes: [perso(), ancre].map((l) => l.id === 'l-perso' ? { ...l, date: '2025-03-10' } : l) })
     monter()
-    expect((await screen.findByText(/personnel\(s\) sans écriture/)).textContent).toMatch(/^1 /)
+    expect((await screen.findByText(/personnels? sans écriture/)).textContent).toMatch(/^1 /)
   })
 })
 
@@ -1695,7 +1695,7 @@ describe('ChecklistTab — les échéances de cotisation payées', () => {
     poser({ lignes: [prelevement()], cotisations: [echeance()] })
     render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
 
-    const point = await screen.findByText(/échéance\(s\) de cotisation payée\(s\) dont l’écriture manque/)
+    const point = await screen.findByText(/échéances? de cotisation payées? dont l’écriture manque/)
     expect(point.textContent).toMatch(/^1 /)
     screen.getByRole('button', { name: 'Écrire ces échéances' }).click()
     expect(onNavigate).toHaveBeenCalledWith('cotisations')
@@ -1711,9 +1711,9 @@ describe('ChecklistTab — les échéances de cotisation payées', () => {
     monter()
 
     // Ancré sur un point que ce jeu d'essai déclenche forcément.
-    await screen.findByText(/non rapprochée\(s\)/)
-    expect(screen.queryAllByText(/de cotisation payée\(s\)/)).toHaveLength(0)
-    expect(screen.queryAllByText(/rapproché\(s\) sans justificatif/)).toHaveLength(0)
+    await screen.findByText(/non rapprochées?/)
+    expect(screen.queryAllByText(/de cotisation payées?/)).toHaveLength(0)
+    expect(screen.queryAllByText(/rapprochés? sans justificatif/)).toHaveLength(0)
     expect(screen.queryAllByText(/piste d'audit rompue/)).toHaveLength(0)
   })
 
@@ -1727,15 +1727,15 @@ describe('ChecklistTab — les échéances de cotisation payées', () => {
     })
     monter(false, ENGAGEMENT)
     // Ancré sur un point que ce jeu d'essai déclenche forcément.
-    await screen.findByText(/non rapprochée\(s\)/)
-    expect(screen.queryAllByText(/de cotisation payée\(s\)/)).toHaveLength(0)
+    await screen.findByText(/non rapprochées?/)
+    expect(screen.queryAllByText(/de cotisation payées?/)).toHaveLength(0)
   })
 
   it('le même jeu en trésorerie est compté', async () => {
     const toutAu646 = [ecritureDe({ id: 'u1', montant: 100 }), ecritureDe({ id: 'u3', compte: '512000', sens: 'credit', montant: 100 })]
     poser({ lignes: [prelevement()], cotisations: [echeance()], ecritures: toutAu646 })
     monter()
-    const point = await screen.findByText(/de cotisation payée\(s\) dont l’écriture manque/)
+    const point = await screen.findByText(/de cotisation payées? dont l’écriture manque/)
     expect(point.textContent).toMatch(/^1 /)
   })
 
@@ -1744,10 +1744,10 @@ describe('ChecklistTab — les échéances de cotisation payées', () => {
     poser({ lignes: [prelevement({ montant: 100 })], cotisations: [echeance()] })
     render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
 
-    const point = await screen.findByText(/rapprochement\(s\) d’une échéance de cotisation qui ne peuvent pas s’écrire/)
+    const point = await screen.findByText(/rapprochements? d’une échéance de cotisation qui ne (peut|peuvent) pas s’écrire/)
     expect(point.textContent).toMatch(/^1 /)
     // Il n'est pas « à écrire » : « Écrire » échouerait.
-    expect(screen.queryAllByText(/de cotisation payée\(s\)/)).toHaveLength(0)
+    expect(screen.queryAllByText(/de cotisation payées?/)).toHaveLength(0)
     // Et il dit où le trouver : Banque s'ouvre sur les non rapprochés, où il n'est pas.
     expect(screen.getByText('Dans Banque, filtre « Rapprochés » : ils portent la pastille « Ne s’écrit pas ».')).toBeTruthy()
     screen.getByRole('button', { name: 'Annuler ces rapprochements' }).click()
@@ -1757,14 +1757,14 @@ describe('ChecklistTab — les échéances de cotisation payées', () => {
   it('le mode arrive jusqu’aux refus : une CSG-CRDS au-delà du mouvement ne gêne qu’en trésorerie', async () => {
     poser({ lignes: [prelevement()], cotisations: [echeance({ montant_csg_crds: 150 })] })
     monter()
-    const refuse = await screen.findByText(/rapprochement\(s\) d’une échéance de cotisation qui ne peuvent pas s’écrire/)
+    const refuse = await screen.findByText(/rapprochements? d’une échéance de cotisation qui ne (peut|peuvent) pas s’écrire/)
     expect(refuse.textContent).toMatch(/^1 /)
     cleanup()
 
     // En engagement elle reste au 646000 : rien n'empêche l'écriture, qui est seulement à écrire.
     poser({ lignes: [prelevement()], cotisations: [echeance({ montant_csg_crds: 150 })] })
     monter(false, ENGAGEMENT)
-    await screen.findByText(/de cotisation payée\(s\) dont l’écriture manque/)
+    await screen.findByText(/de cotisation payées? dont l’écriture manque/)
     expect(screen.queryAllByText(/qui ne peuvent pas s’écrire/)).toHaveLength(0)
   })
 
@@ -1781,7 +1781,7 @@ describe('ChecklistTab — les échéances de cotisation payées', () => {
     })
     monter(false, TRESORERIE, [2025])
 
-    const point = await screen.findByText(/échéance\(s\) de cotisation payée\(s\) dont l’écriture manque/)
+    const point = await screen.findByText(/échéances? de cotisation payées? dont l’écriture manque/)
     expect(point.textContent).toMatch(/^1 /)
   })
 
@@ -1795,7 +1795,7 @@ describe('ChecklistTab — les échéances de cotisation payées', () => {
     })
     monter(false, TRESORERIE, [2025])
 
-    const point = await screen.findByText(/rapprochement\(s\) d’une échéance de cotisation qui ne peuvent pas s’écrire/)
+    const point = await screen.findByText(/rapprochements? d’une échéance de cotisation qui ne (peut|peuvent) pas s’écrire/)
     expect(point.textContent).toMatch(/^1 /)
   })
 })
@@ -1837,7 +1837,7 @@ describe('ChecklistTab — les échéances d’emprunt', () => {
     // Échéances 1 (5 février), 2 (5 mars, payée) et 3 (5 avril) dans la fenêtre : deux manquent.
     poser({ lignes: [...bornes(), echeance2()], emprunts: [EMPRUNT], ecritures: ecritureDeLEcheance2 })
     render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
-    const point = await screen.findByText(/échéance\(s\) d’emprunt couverte\(s\) par le relevé sans mouvement rapproché/)
+    const point = await screen.findByText(/échéances? d’emprunt couvertes? par le relevé sans mouvement rapproché/)
     expect(point.textContent).toMatch(/^2 /)
     screen.getByRole('button', { name: 'Rapprocher ces prélèvements' }).click()
     expect(onNavigate).toHaveBeenCalledWith('banque')
@@ -1849,12 +1849,12 @@ describe('ChecklistTab — les échéances d’emprunt', () => {
     // manqueraient (de février 2025 à avril 2026, moins celle de mars payée) ; avec, celles de janvier à avril 2026.
     poser({ lignes: [...bornes('2026-04-30'), echeance2()], emprunts: [EMPRUNT], ecritures: ecritureDeLEcheance2 })
     const { unmount } = monter(false, TRESORERIE, [2025])
-    const point = await screen.findByText(/couverte\(s\) par le relevé sans mouvement rapproché/)
+    const point = await screen.findByText(/couvertes? par le relevé sans mouvement rapproché/)
     expect(point.textContent).toMatch(/^4 /)
     unmount()
     poser({ lignes: [...bornes('2026-04-30'), echeance2()], emprunts: [EMPRUNT], ecritures: ecritureDeLEcheance2 })
     monter()
-    expect((await screen.findByText(/couverte\(s\) par le relevé sans mouvement rapproché/)).textContent).toMatch(/^14 /)
+    expect((await screen.findByText(/couvertes? par le relevé sans mouvement rapproché/)).textContent).toMatch(/^14 /)
   })
 
   it('ne réclame pas l’échéance que le relevé ne couvre pas encore — le garde symétrique', async () => {
@@ -1862,7 +1862,7 @@ describe('ChecklistTab — les échéances d’emprunt', () => {
     // avril n'est pas réclamée. Seule reste la première.
     poser({ lignes: [...bornes('2025-04-12'), echeance2()], emprunts: [EMPRUNT], ecritures: ecritureDeLEcheance2 })
     monter()
-    const point = await screen.findByText(/couverte\(s\) par le relevé sans mouvement rapproché/)
+    const point = await screen.findByText(/couvertes? par le relevé sans mouvement rapproché/)
     expect(point.textContent).toMatch(/^1 /)
   })
 
@@ -1878,23 +1878,23 @@ describe('ChecklistTab — les échéances d’emprunt', () => {
       emprunts: [EMPRUNT], ecritures: [],
     })
     monter()
-    const point = await screen.findByText(/couverte\(s\) par le relevé sans mouvement rapproché/)
+    const point = await screen.findByText(/couvertes? par le relevé sans mouvement rapproché/)
     expect(point.textContent).toMatch(/^3 /)
   })
 
   it('une échéance rapprochée et écrite n’est ni un point, ni un rapprochement sans justificatif, ni une rupture', async () => {
     poser({ lignes: [ligne({ id: 'a-traiter', date: '2025-03-01', statut: 'non_rapprochee', piece_id: null }), echeance2()], emprunts: [EMPRUNT], ecritures: ecritureDeLEcheance2 })
     monter()
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(/d’emprunt dont l’écriture ne suit plus/)).toHaveLength(0)
-    expect(screen.queryAllByText(/rapproché\(s\) sans justificatif/)).toHaveLength(0)
+    expect(screen.queryAllByText(/rapprochés? sans justificatif/)).toHaveLength(0)
     expect(screen.queryAllByText(/piste d'audit rompue/)).toHaveLength(0)
   })
 
   it('compte l’échéance dont l’écriture ne suit plus le découpage', async () => {
     poser({ lignes: [echeance2()], emprunts: [EMPRUNT], ecritures: ecritureDeLEcheance2.map((e) => e.compte === '661100' ? { ...e, montant: 30 } : e) })
     monter()
-    const point = await screen.findByText(/échéance\(s\) d’emprunt dont l’écriture ne suit plus le découpage/)
+    const point = await screen.findByText(/échéances? d’emprunt dont l’écriture ne suit plus le découpage/)
     expect(point.textContent).toMatch(/^1 /)
   })
 
@@ -1947,17 +1947,17 @@ describe('ChecklistTab — les mouvements ventilés sur plusieurs comptes', () =
     poser({ lignes: [ventile(), aTraiter()], categories: [TELEPHONE], ecritures: ECRITURE, ventilations: PARTS })
     monter()
     // Ancré sur un point que ce jeu d'essai déclenche forcément.
-    await screen.findByText(/non rapprochée\(s\)/)
-    expect(screen.queryAllByText(/rapproché\(s\) sans justificatif/)).toHaveLength(0)
+    await screen.findByText(/non rapprochées?/)
+    expect(screen.queryAllByText(/rapprochés? sans justificatif/)).toHaveLength(0)
     expect(screen.queryAllByText(/piste d'audit rompue/)).toHaveLength(0)
-    expect(screen.queryAllByText(/ventilé\(s\)/)).toHaveLength(0)
+    expect(screen.queryAllByText(/ventilés?/)).toHaveLength(0)
   })
 
   it('compte le mouvement dont l’écriture ne suit plus les parts, et mène à Écritures', async () => {
     const onNavigate = vi.fn()
     poser({ lignes: [ventile()], categories: [{ ...TELEPHONE, compte_comptable: '626100' }], ecritures: ECRITURE, ventilations: PARTS })
     render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
-    const point = await screen.findByText(/ventilé\(s\) dont l’écriture ne suit plus les parts/)
+    const point = await screen.findByText(/ventilés? dont l’écriture ne suit plus les parts/)
     expect(point.textContent).toMatch(/^1 /)
     screen.getByRole('button', { name: 'Réécrire ces ventilations' }).click()
     expect(onNavigate).toHaveBeenCalledWith('ecritures')
@@ -1967,7 +1967,7 @@ describe('ChecklistTab — les mouvements ventilés sur plusieurs comptes', () =
     const onNavigate = vi.fn()
     poser({ lignes: [ventile()], categories: [TELEPHONE], ecritures: ECRITURE, ventilations: [part('v1', 'cat-tel', -84), part('v2', null, -30)] })
     render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
-    const point = await screen.findByText(/ventilé\(s\) dont les parts ne font plus le mouvement/)
+    const point = await screen.findByText(/ventilés? dont les parts ne font plus le mouvement/)
     expect(point.textContent).toMatch(/^1 /)
     screen.getByRole('button', { name: 'Modifier ou annuler ces ventilations' }).click()
     expect(onNavigate).toHaveBeenCalledWith('banque')
@@ -1980,7 +1980,7 @@ describe('ChecklistTab — les mouvements ventilés sur plusieurs comptes', () =
     poser({ lignes: [ventile(), aTraiter()], categories: [TELEPHONE], ecritures: ECRITURE, ventilations: [PARTS[0]], tronquees: ['ventilations_bancaires'] })
     monter()
     await screen.findByText(/Les données du dossier/)
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(/ne font plus le mouvement/)).toHaveLength(0)
     expect(screen.queryAllByText(/ne suit plus les parts/)).toHaveLength(0)
   })
@@ -1997,12 +1997,12 @@ describe('ChecklistTab — les mouvements ventilés sur plusieurs comptes', () =
     // réécrire » — l'ancre qui prouve que l'écran a fini de lire.
     poser({ lignes: [encaissement], categories: [RECETTES, TELEPHONE], ventilations: [{ ...parts[0], taux_tva: 20 }, parts[1]] })
     const second = monter(true)
-    await screen.findByText(/ventilé\(s\) dont l’écriture ne suit plus les parts/)
+    await screen.findByText(/ventilés? dont l’écriture ne suit plus les parts/)
     expect(screen.queryAllByText(/sans taux de TVA, sur un dossier assujetti/)).toHaveLength(0)
     second.unmount()
     poser({ lignes: [encaissement, aTraiter()], categories: [RECETTES, TELEPHONE], ventilations: parts })
     monter(false)
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(/sur un dossier assujetti/)).toHaveLength(0)
   })
 
@@ -2020,7 +2020,7 @@ describe('ChecklistTab — les mouvements ventilés sur plusieurs comptes', () =
     poser({ lignes: [encaissement, aTraiter()], categories: [RECETTES, TELEPHONE], ecritures, ventilations: parts })
     monter(true)
     // Ancré sur un point que ce jeu d'essai déclenche forcément.
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(/ne suit plus les parts/)).toHaveLength(0)
     expect(screen.queryAllByText(/sur un dossier assujetti/)).toHaveLength(0)
   })
@@ -2028,7 +2028,7 @@ describe('ChecklistTab — les mouvements ventilés sur plusieurs comptes', () =
   it('compte la catégorie sans poste 2035 qu’une part désigne', async () => {
     poser({ lignes: [ventile()], categories: [{ ...TELEPHONE, poste_2035: null }], ecritures: ECRITURE, ventilations: PARTS })
     monter()
-    const point = await screen.findByText(/catégorie\(s\) sans poste 2035/)
+    const point = await screen.findByText(/catégories? sans poste 2035/)
     expect(point.textContent).toMatch(/^1 /)
   })
 })
@@ -2070,12 +2070,12 @@ describe('ChecklistTab — les virements qui règlent plusieurs pièces', () => 
   it('réglé et écrit, il n’est ni un point, ni un rapprochement sans justificatif, ni une écriture à régénérer', async () => {
     poser({ validees: [A, B], lignes: [groupe(), aTraiter()], categories: [ACHATS], ecritures: ECRITURES, reglements: PARTS })
     monter()
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(/à régénérer/)).toHaveLength(0)
-    expect(screen.queryAllByText(/rapproché\(s\) sans justificatif/)).toHaveLength(0)
+    expect(screen.queryAllByText(/rapprochés? sans justificatif/)).toHaveLength(0)
     expect(screen.queryAllByText(/piste d'audit rompue/)).toHaveLength(0)
-    expect(screen.queryAllByText(/virement\(s\) groupé\(s\)/)).toHaveLength(0)
-    expect(screen.queryAllByText(/payée\(s\) plus que leur montant/)).toHaveLength(0)
+    expect(screen.queryAllByText(/virements? groupés?/)).toHaveLength(0)
+    expect(screen.queryAllByText(/payées? plus que (son|leur) montant/)).toHaveLength(0)
     // Réglées par leur part : leur montant n'est pas « introuvable » dans le relevé, ni la pièce sans paiement.
     expect(screen.queryAllByText(/ne correspond à aucun mouvement bancaire/)).toHaveLength(0)
   })
@@ -2084,7 +2084,7 @@ describe('ChecklistTab — les virements qui règlent plusieurs pièces', () => 
     const onNavigate = vi.fn()
     poser({ validees: [A], lignes: [groupe()], categories: [ACHATS], reglements: [part('g1', 'pa', -300), part('g2', null, -200)] })
     render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
-    const point = await screen.findByText(/virement\(s\) groupé\(s\) dont une part ne justifie plus rien/)
+    const point = await screen.findByText(/virements? groupés? dont une part ne justifie plus rien/)
     expect(point.textContent).toMatch(/^1 /)
     screen.getByRole('button', { name: 'Régler de nouveau ou annuler ces virements' }).click()
     expect(onNavigate).toHaveBeenCalledWith('banque')
@@ -2095,7 +2095,7 @@ describe('ChecklistTab — les virements qui règlent plusieurs pièces', () => 
   it('compte par MOUVEMENT, pas par raison', async () => {
     poser({ validees: [A], lignes: [groupe()], categories: [ACHATS], reglements: [part('g1', 'pa', -300), part('g2', null, -150)] })
     monter()
-    const point = await screen.findByText(/virement\(s\) groupé\(s\) dont une part ne justifie plus rien/)
+    const point = await screen.findByText(/virements? groupés? dont une part ne justifie plus rien/)
     expect(point.textContent).toMatch(/^1 /)
   })
 
@@ -2106,8 +2106,8 @@ describe('ChecklistTab — les virements qui règlent plusieurs pièces', () => 
     })
     monter()
     await screen.findByText(/Les données du dossier/)
-    await screen.findByText(/non rapprochée\(s\)/)
-    expect(screen.queryAllByText(/virement\(s\) groupé\(s\)/)).toHaveLength(0)
+    await screen.findByText(/non rapprochées?/)
+    expect(screen.queryAllByText(/virements? groupés?/)).toHaveLength(0)
   })
 
   it('compte la pièce payée deux fois — un rapprochement et la part d’un virement groupé', async () => {
@@ -2117,7 +2117,7 @@ describe('ChecklistTab — les virements qui règlent plusieurs pièces', () => 
       categories: [ACHATS], reglements: PARTS,
     })
     monter()
-    const point = await screen.findByText(/payée\(s\) plus que leur montant/)
+    const point = await screen.findByText(/payées? plus que (son|leur) montant/)
     expect(point.textContent).toMatch(/^1 /)
   })
 })
@@ -2130,7 +2130,7 @@ describe('ChecklistTab — les mouvements ignorés et les comptes de bilan', () 
   const ANCRE = ligne({ id: 'a-traiter', statut: 'non_rapprochee', piece_id: null })
   const ignore = (o: Partial<LigneBancaire> = {}) =>
     ligne({ id: 'ig1', statut: 'ignoree', piece_id: null, libelle: 'VIR EN DOUBLE', montant: -120, ...o })
-  const POINT = /mouvement\(s\) ignoré\(s\), absent\(s\) du FEC/
+  const POINT = /mouvements? ignorés?, absents? du FEC/
   const OUVERTURE: ANouveau = {
     id: 'an1', dossier_id: 'dossier-de-test', date: '2026-01-01', compte: '512000', compte_origine: '512000',
     libelle: 'Banque', sens: 'debit', montant: 1000, source_nom: 'balance.csv', source_empreinte: 'e', ...A_NOUVEAU_NON_VALIDE,
@@ -2162,14 +2162,14 @@ describe('ChecklistTab — les mouvements ignorés et les comptes de bilan', () 
   it('ne compte ni un mouvement personnel, ni un mouvement antérieur à l’ouverture', async () => {
     poser({ lignes: [ANCRE, ignore({ prelevement_personnel: true }), ignore({ id: 'ig-avant', date: '2025-12-20' })], aNouveaux: [OUVERTURE] })
     monter()
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT)).toHaveLength(0)
   })
 
   it('se tait quand l’ouverture est lue à moitié, plutôt que de réclamer un mouvement repris', async () => {
     poser({ lignes: [ANCRE, ignore({ date: '2025-12-20' })], aNouveaux: [OUVERTURE], tronquees: ['a_nouveaux'] })
     const { unmount } = monter()
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT)).toHaveLength(0)
     unmount()
     // Le garde symétrique : sans ouverture, le même mouvement se compte.
@@ -2181,7 +2181,7 @@ describe('ChecklistTab — les mouvements ignorés et les comptes de bilan', () 
   it('ne compte pas un mouvement d’un exercice validé, que plus rien ne réécrit', async () => {
     poser({ lignes: [ANCRE, ignore({ date: '2025-03-10' })] })
     const { unmount } = monter(false, TRESORERIE, [2025])
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT)).toHaveLength(0)
     unmount()
     poser({ lignes: [ANCRE, ignore({ date: '2025-03-10' })] })
@@ -2194,7 +2194,7 @@ describe('ChecklistTab — les mouvements ignorés et les comptes de bilan', () 
     poser({ lignes: [surBilan()] })
     render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
 
-    const point = await screen.findByText(/écrit\(s\) sur un compte de bilan dont l’écriture ne suit plus le compte/)
+    const point = await screen.findByText(/écrits? sur un compte de bilan dont l’écriture ne suit plus le compte/)
     expect(point.textContent).toMatch(/^1 /)
     expect(point.closest('.check-ligne')!.querySelector('.check-dot')!.className).toContain('check-manque')
     screen.getByRole('button', { name: 'Réécrire ces mouvements' }).click()
@@ -2207,7 +2207,7 @@ describe('ChecklistTab — les mouvements ignorés et les comptes de bilan', () 
     const POINT_BILAN = /sur un compte de bilan dont l’écriture/
     poser({ lignes: [ANCRE, bilan2025] })
     const { unmount } = monter(false, TRESORERIE, [2025])
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(POINT_BILAN)).toHaveLength(0)
     unmount()
     // Le garde symétrique : l'exercice ouvert, le même mouvement se réclame.
@@ -2224,10 +2224,10 @@ describe('ChecklistTab — les mouvements ignorés et les comptes de bilan', () 
       ecritures: [ecritureDe({ id: 'b1' }), ecritureDe({ id: 'b2', compte: '512000', sens: 'credit' })],
     })
     monter()
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(/sur un compte de bilan dont l’écriture/)).toHaveLength(0)
     expect(screen.queryAllByText(/piste d'audit rompue/i)).toHaveLength(0)
-    expect(screen.queryAllByText(/rapproché\(s\) sans justificatif/)).toHaveLength(0)
+    expect(screen.queryAllByText(/rapprochés? sans justificatif/)).toHaveLength(0)
   })
 })
 
@@ -2241,7 +2241,7 @@ describe('ChecklistTab — la TVA liquidée et payée', () => {
   afterEach(() => { vi.useRealTimers() })
 
   const ANCRE = ligne({ id: 'a-traiter', statut: 'non_rapprochee', piece_id: null, date: '2026-01-10' })
-  const RETARD = /période\(s\) de TVA dont la déclaration n’est pas enregistrée/
+  const RETARD = /périodes? de TVA dont la déclaration n’est pas enregistrée/
   function declaration(o: Partial<DeclarationTva> = {}): DeclarationTva {
     return {
       id: 'decl-t1', dossier_id: 'dossier-de-test', periode_debut: '2026-01-01', periode_fin: '2026-03-31', tva_declaree: 79,
@@ -2279,19 +2279,19 @@ describe('ChecklistTab — la TVA liquidée et payée', () => {
   it('une liquidation et un paiement conformes ne sont pas des points, ni des ruptures', async () => {
     poser({ lignes: [ANCRE, prelevement()], declarations: [declaration(), ...SUIVANTES], ecritures: [...LIQUIDATION, ...PAIEMENT] })
     monter(true)
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(/écriture de liquidation/)).toHaveLength(0)
-    expect(screen.queryAllByText(/remboursement\(s\) de TVA dont l’écriture/)).toHaveLength(0)
+    expect(screen.queryAllByText(/remboursements? de TVA dont l’écriture/)).toHaveLength(0)
     expect(screen.queryAllByText(RETARD)).toHaveLength(0)
     expect(screen.queryAllByText(/piste d'audit rompue/i)).toHaveLength(0)
-    expect(screen.queryAllByText(/rapproché\(s\) sans justificatif/)).toHaveLength(0)
+    expect(screen.queryAllByText(/rapprochés? sans justificatif/)).toHaveLength(0)
   })
 
   it('une liquidation qui ne suit plus sa déclaration est une erreur, qui mène à Écritures', async () => {
     const onNavigate = vi.fn()
     poser({ lignes: [ANCRE], declarations: [declaration(), ...SUIVANTES], ecritures: LIQUIDATION.slice(0, 3) })
     render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
-    const point = await screen.findByText(/déclaration\(s\) de TVA dont l’écriture de liquidation manque ou ne suit plus la déclaration/)
+    const point = await screen.findByText(/déclarations? de TVA dont l’écriture de liquidation manque ou ne suit plus la déclaration/)
     expect(point.textContent).toMatch(/^1 /)
     expect(point.closest('.check-ligne')!.querySelector('.check-dot')!.className).toContain('check-manque')
     screen.getByRole('button', { name: 'Réécrire ces liquidations' }).click()
@@ -2302,7 +2302,7 @@ describe('ChecklistTab — la TVA liquidée et payée', () => {
     const onNavigate = vi.fn()
     poser({ lignes: [ANCRE, prelevement()], declarations: [declaration(), ...SUIVANTES], ecritures: [...LIQUIDATION, ...PAIEMENT.map((e) => ({ ...e, montant: 70 }))] })
     render(<AvecExercicesValides><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} /></AvecExercicesValides>)
-    const point = await screen.findByText(/paiement\(s\) ou remboursement\(s\) de TVA dont l’écriture ne suit plus le mouvement/)
+    const point = await screen.findByText(/paiements? ou remboursements? de TVA dont l’écriture ne suit plus le mouvement/)
     expect(point.textContent).toMatch(/^1 /)
     screen.getByRole('button', { name: 'Réécrire ces paiements' }).click()
     expect(onNavigate).toHaveBeenCalledWith('ecritures')
@@ -2313,14 +2313,14 @@ describe('ChecklistTab — la TVA liquidée et payée', () => {
     const valides = [...LIQUIDATION.slice(0, 3), ...PAIEMENT.map((e) => ({ ...e, montant: 70 }))]
     poser({ lignes: [ANCRE, prelevement()], declarations: [declaration(), ...SUIVANTES], ecritures: valides })
     const { unmount } = monter(true, TRESORERIE, [2026])
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(/écriture de liquidation/)).toHaveLength(0)
-    expect(screen.queryAllByText(/remboursement\(s\) de TVA dont l’écriture/)).toHaveLength(0)
+    expect(screen.queryAllByText(/remboursements? de TVA dont l’écriture/)).toHaveLength(0)
     unmount()
     poser({ lignes: [ANCRE, prelevement()], declarations: [declaration(), ...SUIVANTES], ecritures: valides })
     monter(true)
     expect(await screen.findByText(/écriture de liquidation manque/)).toBeTruthy()
-    expect(screen.getByText(/remboursement\(s\) de TVA dont l’écriture/)).toBeTruthy()
+    expect(screen.getByText(/remboursements? de TVA dont l’écriture/)).toBeTruthy()
   })
 
   it('compte les périodes dont la déclaration manque une fois leur échéance passée, les nomme, et mène à l’onglet TVA', async () => {
@@ -2348,13 +2348,13 @@ describe('ChecklistTab — la TVA liquidée et payée', () => {
   it('se tait sur un dossier non assujetti, ou des déclarations lues en partie, ou une ouverture lue à moitié', async () => {
     poser({ lignes: [ANCRE], declarations: [declaration()] })
     const premier = monter(false)
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(RETARD)).toHaveLength(0)
     premier.unmount()
 
     poser({ lignes: [ANCRE], declarations: [declaration()], tronquees: ['declarations_tva'] })
     const second = monter(true)
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(RETARD)).toHaveLength(0)
     // Et le bandeau dit que le silence des points ne prouve plus rien.
     expect(screen.getByText(/n'ont pas pu être lues en entier/)).toBeTruthy()
@@ -2362,7 +2362,7 @@ describe('ChecklistTab — la TVA liquidée et payée', () => {
 
     poser({ lignes: [ANCRE], declarations: [declaration()], tronquees: ['a_nouveaux'] })
     monter(true)
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(RETARD)).toHaveLength(0)
   })
 
@@ -2375,7 +2375,7 @@ describe('ChecklistTab — la TVA liquidée et payée', () => {
     // L'ouverture au 1er juillet : les deux premiers trimestres sont repris, le troisième pas encore échu.
     poser({ lignes: [ANCRE], aNouveaux: [ouverture] })
     const { unmount } = monter(true)
-    await screen.findByText(/non rapprochée\(s\)/)
+    await screen.findByText(/non rapprochées?/)
     expect(screen.queryAllByText(RETARD)).toHaveLength(0)
     unmount()
 
@@ -2419,7 +2419,7 @@ describe('ChecklistTab — le statut de TVA à préciser', () => {
     for (const [assujetti, statut] of [[true, 'redevable'], [false, 'franchise'], [false, 'exonere']] as const) {
       poser({ lignes: [ANCRE] })
       const { unmount } = monter(assujetti, TRESORERIE, [], 'trimestrielle', statut)
-      await screen.findByText(/non rapprochée\(s\)/)
+      await screen.findByText(/non rapprochées?/)
       expect(screen.queryAllByText(LIBELLE_STATUT)).toHaveLength(0)
       expect(screen.getByText('Rien à compléter — statut de TVA, comptes et postes 2035 sont renseignés.')).toBeTruthy()
       unmount()
@@ -2489,7 +2489,7 @@ function transmissionFacture(o: Partial<TransmissionLue> = {}): TransmissionLue 
 }
 
 describe('ChecklistTab — la même vente portée par plusieurs pièces (ligne 28.6)', () => {
-  const POINT = /portée\(s\) par plusieurs pièces/
+  const POINT = /portées? par plusieurs pièces/
   const INCOHERENTES = /dont les preuves contredisent une facture émise/
   // Reçue de la plateforme du client, encore à valider, reconnue par l'identité que son original dit.
   const recue = piece({
@@ -2643,7 +2643,7 @@ describe('ChecklistTab — ses lectures, sorties de l’écran', () => {
     const journal = vi.spyOn(console, 'error').mockImplementation(() => {})
     monter()
     expect(await screen.findByText('Travail à effectuer')).toBeDefined()
-    expect(screen.queryByText(/relevé\(s\) bancaire\(s\) qui ne bouclent pas/)).toBeNull()
+    expect(screen.queryByText(/relevés? bancaires? qui ne (boucle|bouclent) pas/)).toBeNull()
     expect(journal).toHaveBeenCalled()
     journal.mockRestore()
   })
@@ -2980,9 +2980,9 @@ describe('ChecklistTab — les ventes facturées d’un dossier qui a basculé (
       { encaissement_id: 'e3', dossier_id: D, taux: 20, montant: 100 },
     ]
   }
-  const RESERVES = /mouvement\(s\) réservé\(s\) à des encaissements de factures, à classer/
-  const SANS_MOUVEMENT = /encaissement\(s\) de factures par virement, prélèvement, chèque, carte ou effet sans mouvement du relevé/
-  const NON_RAPPROCHEES = /ligne\(s\) bancaire\(s\) non rapprochée\(s\)/
+  const RESERVES = /mouvements? réservés? à des encaissements de factures, à classer/
+  const SANS_MOUVEMENT = /encaissements? de factures par virement, prélèvement, chèque, carte ou effet sans mouvement du relevé/
+  const NON_RAPPROCHEES = /lignes? bancaires? non rapprochées?/
   const BANDEAU = /^Les ventes facturées du dossier n'ont pas pu être lues en entier/
 
   it('basculé : les deux points, leurs nombres, leurs détails ; le réservé ne se compte plus parmi les non rapprochées', async () => {
@@ -3065,7 +3065,7 @@ describe('ChecklistTab — les ventes facturées d’un dossier qui a basculé (
 // compte ; celui d'une facture qui n'est pas source, comme hier. Le calcul de chaque point est éprouvé à part
 // (lib/pointsDeLaChecklist.test.ts) ; ici, le CÂBLAGE de la lecture. Données FICTIVES.
 describe('ChecklistTab — l’exemplaire d’une facture source (VF6a)', () => {
-  const POINT = /pièce\(s\) validée\(s\) sans catégorie — invisibles en compta/
+  const POINT = /pièces? validées? sans catégorie — invisibles? en compta/
   // Deux ventes validées sans catégorie : l'une désignée exemplaire de la facture F2026-0007, l'autre ordinaire.
   const exemplaire = piece({
     id: 'ex', type_piece: 'vente', statut: 'validee', date_piece: '2026-03-14', montant_ttc: 120, facture_id: 'f1', nom_fichier: 'F2026-0007.pdf',
@@ -3119,7 +3119,7 @@ describe('ChecklistTab — l’ouverture de l’exercice qui suit le dernier val
     fireEvent.click(within(ligne).getByRole('button', { name: 'Voir l’ouverture dans le bilan' }))
     expect(onNavigate).toHaveBeenCalledWith('bilan')
     // Une erreur bloquante de plus : la tuile des anomalies la compte.
-    expect(screen.getByText(/point\(s\) qui bloquent la validation/)).toBeTruthy()
+    expect(screen.getByText(/points? qui (bloque|bloquent) la validation/)).toBeTruthy()
   })
 
   it('se tait quand l’ouverture reprend la clôture', async () => {
@@ -3194,9 +3194,9 @@ describe('ChecklistTab — l’ouverture de l’exercice qui suit le dernier val
 // ne voit pas : que l'écran lise la source et le montant des factures, la bascule du dossier, et se taise sur une lecture
 // partielle. Données FICTIVES.
 describe('ChecklistTab — la jumelle inversée (VF6e)', () => {
-  const A_DESIGNER = /pièce\(s\) de vente qui correspondent à une facture émise : à désigner comme l’exemplaire de cette facture/
-  const HORS_FACTURES = /pièce\(s\) déclarée\(s\) vente hors des factures dont le montant est celui d’une facture source/
-  const EN_DOUBLE = /portée\(s\) par plusieurs pièces/
+  const A_DESIGNER = /pièces? de vente qui (correspond|correspondent) à une facture émise : à désigner comme l’exemplaire de cette facture/
+  const HORS_FACTURES = /pièces? déclarées? vente hors des factures dont le montant est celui d’une facture source/
+  const EN_DOUBLE = /portées? par plusieurs pièces/
   const source = factureEmise({ id: 'fs', numero: 'F2026-0021', superpdp_invoice_id: 21, date_emission: '2026-04-02' })
   const factures = [{ ...source, source_de_la_vente: true, montant_ttc: 360 }]
   const recue = piece({
@@ -3267,8 +3267,8 @@ describe('ChecklistTab — la caisse', () => {
     encaissements_du_jour: null, piece_id: null, origine: 'cabinet', remplace_id: null, cree_le: '2026-02-01T18:00:00Z', cree_par: 'u',
     retire_le: null, retire_par: null,
   }
-  const POINT = /opération\(s\) de caisse dont l’écriture manque/
-  const ANCRE = /non rapprochée\(s\)/
+  const POINT = /opérations? de caisse dont l’écriture manque/
+  const ANCRE = /non rapprochées?/
 
   it('une opération sans son écriture : le point, son détail, et le bouton qui mène à la caisse', async () => {
     poser({ lignes: [ligne({ id: 'a-traiter', statut: 'non_rapprochee', piece_id: null, cotisation_id: null })] })
@@ -3310,7 +3310,7 @@ describe('ChecklistTab — les saisies du client dans sa caisse', () => {
     retire_le: null, retire_par: null,
   })
   const POINT = /saisies? par le client/
-  const ANCRE = /non rapprochée\(s\)/
+  const ANCRE = /non rapprochées?/
   afterEach(() => { localStorage.clear() })
 
   it('jamais vues dans ce navigateur : toutes celles du client se comptent, et le bouton mène à la caisse', async () => {
@@ -3358,7 +3358,7 @@ describe('ChecklistTab — les saisies du client dans sa caisse', () => {
 // NOE6 : le câblage de l'écran — le code NAF du dossier et le module du cabinet passent aux points ; le drapeau baissé, rien.
 describe('les contrôles des paiements de l’assurance maladie (NOE6)', () => {
   const POINT = /dans la période d’un import, qu’aucun paiement importé ne justifie/
-  const ANCRE = /non rapprochée\(s\)/
+  const ANCRE = /non rapprochées?/
   function monterAvec(codeNaf: string | null, imports = [{ id: 'i1', dossier_id: 'dossier-de-test', periode_du: '2026-03-01', periode_au: '2026-03-31' }],
     lecture: unknown = {
       dossierId: 'dossier-de-test', etat: 'lus',
@@ -3441,9 +3441,9 @@ describe('ChecklistTab — les bordereaux de télétransmission déjà déposés
     expect(await screen.findByText('Pièce déposée le 01/02/2026')).toBeDefined()
     expect(screen.getByText('Document déposé le 05/01/2026')).toBeDefined()
     // Après elle, avec son résultat : ce qu'elle n'a pas pu examiner, en mots simples.
-    expect(screen.getByText('4 pièce(s) sans texte lu n’ont pas pu être examinées.')).toBeDefined()
+    expect(screen.getByText('4 pièces sans texte lu n’ont pas pu être examinées.')).toBeDefined()
     // Le point de la liste, en attention.
-    expect(screen.getByText(/^2 pièce\(s\) ou document\(s\) déjà au dossier/)).toBeDefined()
+    expect(screen.getByText(/^2 pièces? ou documents? déjà au dossier/)).toBeDefined()
     const ouvrir = screen.getAllByRole('button', { name: 'Ouvrir sa fiche' })
     fireEvent.click(ouvrir[1])
     expect(onNavigate).toHaveBeenCalledWith('pieces', { dossierId: 'dossier-de-test', type: 'piece', id: 'p1' })
@@ -3502,7 +3502,7 @@ describe('ChecklistTab — le bouton d’un point règle l’exercice de l’en-
     ] })
     const onNavigate = vi.fn()
     monterSous(2026, onNavigate)
-    const libelle = await screen.findByText(/^2 pièce\(s\) validée\(s\) sans catégorie/)
+    const libelle = await screen.findByText(/^2 pièces? validées? sans catégorie/)
     expect(exerciceAffiche()).toBe('2026')
     fireEvent.click(within(libelle.closest('.check-ligne') as HTMLElement).getByRole('button', { name: 'Catégoriser ces pièces' }))
     expect(exerciceAffiche()).toBe('2025')
@@ -3515,7 +3515,7 @@ describe('ChecklistTab — le bouton d’un point règle l’exercice de l’en-
       piece({ id: 'p2', statut: 'validee', date_piece: '2026-02-10', montant_ttc: 15, storage_hash: 'b'.repeat(64) }),
     ] })
     monterSous(2026, () => {})
-    const libelle = await screen.findByText(/^2 pièce\(s\) validée\(s\) sans catégorie/)
+    const libelle = await screen.findByText(/^2 pièces? validées? sans catégorie/)
     fireEvent.click(within(libelle.closest('.check-ligne') as HTMLElement).getByRole('button', { name: 'Catégoriser ces pièces' }))
     expect(exerciceAffiche()).toBe('toutes')
   })
@@ -3524,7 +3524,7 @@ describe('ChecklistTab — le bouton d’un point règle l’exercice de l’en-
     poser({ lignes: [ligne({ id: 'l1', date: '2025-12-20', statut: 'non_rapprochee', piece_id: null })] })
     const onNavigate = vi.fn()
     monterSous(2026, onNavigate)
-    const libelle = await screen.findByText(/^1 ligne\(s\) bancaire\(s\) non rapprochée\(s\)/)
+    const libelle = await screen.findByText(/^1 lignes? bancaires? non rapprochées?/)
     fireEvent.click(within(libelle.closest('.check-ligne') as HTMLElement).getByRole('button', { name: 'Voir les opérations à rapprocher' }))
     expect(exerciceAffiche()).toBe('2025')
     expect(onNavigate).toHaveBeenCalledWith('banque')
@@ -3535,7 +3535,7 @@ describe('ChecklistTab — le bouton d’un point règle l’exercice de l’en-
     poser({ lignes: [ligne({ id: 'l1', date: '2026-03-20', statut: 'ignoree', piece_id: null })] })
     const onNavigate = vi.fn()
     monterSous(2026, onNavigate)
-    const libelle = await screen.findByText(/^1 mouvement\(s\) ignoré\(s\)/)
+    const libelle = await screen.findByText(/^1 mouvements? ignorés?/)
     expect(libelle.closest('.check-ligne')?.textContent?.replace(/[\u00a0\u202f]/g, ' ')).toContain('Dans Banque, filtre « Ignorés »')
     fireEvent.click(within(libelle.closest('.check-ligne') as HTMLElement).getByRole('button', { name: 'Voir les mouvements ignorés' }))
     expect(onNavigate).toHaveBeenCalledWith('banque', undefined, 'ignoree')

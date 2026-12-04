@@ -188,10 +188,10 @@ export function justificatifsARanger(lu: NotesDeFraisDesControles, mode: ModeCom
   }).sort((a, b) => a.nomFichier.localeCompare(b.nomFichier, 'fr') || a.noteId.localeCompare(b.noteId))
 }
 
-export const LIBELLE_JUSTIFICATIFS_A_RANGER = 'justificatif(s) de note de frais rangé(s) sous un autre type que celui de la note — '
+export const LIBELLE_JUSTIFICATIFS_A_RANGER = 'justificatif[s] de note de frais rangé[s] sous un autre type que celui de la note — '
   + 'à reprendre dans la fiche de la pièce'
 
-export const AVERTISSEMENT_JUSTIFICATIFS_A_RANGER = 'justificatif(s) de note de frais approuvée ou remboursée rangé(s) sous un autre '
+export const AVERTISSEMENT_JUSTIFICATIFS_A_RANGER = 'justificatif[s] de note de frais approuvée ou remboursée rangé[s] sous un autre '
   + 'type que celui de la note : la dépense compterait à une autre date ou face à un autre compte — à reprendre dans la fiche de la pièce'
 
 /** Le détail : chaque fichier, son type et celui qu'on attend. */

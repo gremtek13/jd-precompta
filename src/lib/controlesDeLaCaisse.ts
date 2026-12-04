@@ -7,6 +7,7 @@ import type { ModeleComptable } from './engagement'
 import { ecartAvecBanque, paiementNet } from './alignementBanque'
 import { CORRECTION_DU_PAIEMENT_EXPORTEE, motsDuRemedeSelon } from './correctionDuPaiement'
 import { formatMoney } from './format'
+import { accorder } from './pluriel'
 import { especesEntrentPour, PAIEMENT_PAR_LA_CAISSE_EXPORTE, paiementsParLaCaisseSelon } from './paiementParLaCaisse'
 import type { PaiementsDesPieces, PartPayeeParLaCaisse } from './rattachement'
 import type { CaisseLue } from './recettesDeCaisse'
@@ -632,7 +633,7 @@ const AU_PLUS = 6
 /** Une énumération qui s'arrête à six, et dit le reste. */
 export function enumerer(noms: readonly string[]): string {
   const cites = noms.slice(0, AU_PLUS)
-  return `${cites.join(' ; ')}${noms.length > cites.length ? ` ; et ${noms.length - cites.length} autre(s)` : ''}`
+  return `${cites.join(' ; ')}${noms.length > cites.length ? ` ; et ${accorder(noms.length - cites.length, 'autre')}` : ''}`
 }
 
 /** Le détail des opérations à reprendre : chacune, et pourquoi. */

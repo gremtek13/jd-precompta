@@ -169,7 +169,7 @@ describe('défaut 1 — la pièce à valider qu’un paiement par la caisse de l
     expect(bloquants(d)).toEqual(['pieces-a-valider'])
     const p = prealablesDeValidation(d).prealables.find((x) => x.id === 'pieces-a-valider')!
     expect(p.nb).toBe(1)
-    expect(p.message).toBe("pièce(s) à valider datée(s) de l'exercice 2025, ou payée(s) par la caisse dans cet exercice : les valider, ou les retirer, avant la validation — ensuite, leur écriture ne pourrait plus s'y passer, ni la sortie d'espèces de leur paiement.")
+    expect(p.message).toBe("pièce à valider datée de l'exercice 2025, ou payée par la caisse dans cet exercice : la valider, ou la retirer, avant la validation — ensuite, son écriture ne pourrait plus s'y passer, ni la sortie d'espèces de son paiement.")
     expect(p.detail?.replace(/\u202f|\u00a0/g, ' ')).toBe('Payée par la caisse : une pièce du 20/12/2024, payée en espèces le 05/01/2025 (80,00 €). Validée, sa sortie d’espèces s’écrit avec ses écritures, dans l’onglet Écritures ; une pièce payée par la caisse ne se retire qu’après son paiement.')
   })
 
@@ -191,7 +191,7 @@ describe('défaut 1 — la pièce à valider qu’un paiement par la caisse de l
     const paiement = operation({ id: 'oc-pz', genre: 'paiement', piece_id: 'pz', date: '2025-01-05', montant: -80 })
     expect(bloquants(avecLeJeu(DE_2024, paiement, [2024]))).toEqual([])
     const datee = prealablesDeValidation(avecLeJeu({ ...DE_2024, date_piece: '2025-01-03' }, paiement, [2024])).prealables.find((x) => x.id === 'pieces-a-valider')!
-    expect(datee.message).toBe("pièce(s) à valider datée(s) de l'exercice 2025 : les valider, ou les retirer, avant la validation — ensuite, leur écriture ne pourrait plus s'y passer.")
+    expect(datee.message).toBe("pièce à valider datée de l'exercice 2025 : la valider, ou la retirer, avant la validation — ensuite, son écriture ne pourrait plus s'y passer.")
     expect(datee.detail).toBeUndefined()
   })
 })

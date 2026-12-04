@@ -1,5 +1,6 @@
 import { porteLaFormeDUnBordereau } from './bordereauDeTeletransmission'
 import { formatDate } from './format'
+import { accorderLeGroupe } from './pluriel'
 
 // LES BORDEREAUX DE TÉLÉTRANSMISSION DÉJÀ DÉPOSÉS AU DOSSIER (BOR6T-Q2 (A), réponse du cabinet du 27/11/2026 ; conception 59,
 // § 17.1 « les pièces DÉJÀ au dossier »). Le refus au dépôt (BOR6, trois parties) arrête ce qui arrive ; ce qui est arrivé
@@ -105,7 +106,7 @@ export function nomDuBordereau(b: Pick<BordereauDepose, 'type' | 'deposeLe'>): s
   return b.type === 'piece' ? `Pièce déposée le ${formatDate(b.deposeLe)}` : `Document déposé le ${formatDate(b.deposeLe)}`
 }
 
-export const LIBELLE_BORDEREAUX_DEPOSES = 'pièce(s) ou document(s) déjà au dossier dont le texte lu a la forme d’un bordereau '
+export const LIBELLE_BORDEREAUX_DEPOSES = 'pièce[s] ou document[s] déjà au dossier dont le texte lu a la forme d’un bordereau '
   + 'de télétransmission — des noms de patients, que le dossier n’a pas à garder'
 
 export const DETAIL_DES_BORDEREAUX_DEPOSES = 'La carte « Bordereaux de télétransmission déjà déposés » les nomme par leur date '
@@ -142,8 +143,8 @@ export function phraseDeCeQuiNAPasEteExamine(recherche: RechercheDesBordereaux |
   if (recherche?.etat !== 'trouves') return null
   const { pieces, documents } = recherche.sansTexte
   const phrases: string[] = []
-  if (pieces > 0) phrases.push(`${pieces} pièce(s) sans texte lu n’ont pas pu être examinées.`)
-  if (documents > 0) phrases.push(`${documents} document(s) sans texte lu n’ont pas pu être examinés.`)
+  if (pieces > 0) phrases.push(`${accorderLeGroupe(pieces, 'pièce[s] sans texte lu [n’a|n’ont] pas pu être examinée[s]')}.`)
+  if (documents > 0) phrases.push(`${accorderLeGroupe(documents, 'document[s] sans texte lu [n’a|n’ont] pas pu être examiné[s]')}.`)
   return phrases.length > 0 ? phrases.join(' ') : null
 }
 

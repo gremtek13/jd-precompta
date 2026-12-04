@@ -1,5 +1,6 @@
 import { ACCES_SANS_OBJET } from './auteursVentes'
 import { formatDate, formatMoney } from './format'
+import { accorder } from './pluriel'
 import { MOYENS_ENCAISSEMENT } from './encaissementsFactures'
 import {
   encaissementsEnregistresSansMouvement, ventesDuReleve,
@@ -84,7 +85,7 @@ export function detailDesEncaissementsSansMouvement(v: Extract<VentesDeLaCheckli
   const cites = v.sansMouvement.slice(0, AU_PLUS)
     .map((e) => `${v.numeros.get(e.facture_id) ?? 'sans numéro'} (${libelleDuMoyen(e.moyen)} du ${formatDate(e.date_encaissement)}, ${formatMoney(e.montant)})`)
   const reste = v.sansMouvement.length - cites.length
-  const liste = cites.length === 0 ? '.' : ` : ${cites.join(', ')}${reste > 0 ? ` et ${reste} autre(s)` : ''}.`
+  const liste = cites.length === 0 ? '.' : ` : ${cites.join(', ')}${reste > 0 ? ` et ${accorder(reste, 'autre')}` : ''}.`
   return `Dans Factures, vue « Règlements », leur colonne « Mouvement » porte « — »${liste} Le crédit qui en porte un se `
     + 'rattache depuis sa fiche, dans Banque — remis d’abord à traiter s’il a été ignoré —, même quand l’encaissement est '
     + 'daté d’un exercice validé : son écriture n’en change pas. Un chèque remis et pas encore crédité attend son mouvement '

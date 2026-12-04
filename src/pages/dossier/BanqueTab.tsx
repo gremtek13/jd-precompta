@@ -19,6 +19,7 @@ import {
 import { extractPdfLignes } from '../../lib/pdfText'
 import { parseLignesFromPdf, type FormatMontant, type LigneExtraite, type LignePdf } from '../../lib/relevePdf'
 import { anneeDe, aujourdHuiAParis, formatDate, formatMoney, moisDe } from '../../lib/format'
+import { accorder, accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
 import { rendreAuxDatesDeFacture, retirerContrepartieBanque, synchroniserContrepartieBanque } from '../../lib/contrepartieBanque'
 import type { ModeleComptable } from '../../lib/engagement'
 import type {
@@ -1868,7 +1869,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         }
       }
       if (echecs.length > 0) {
-        window.alert(`${certainsAValider.length - echecs.length} pièce(s) validée(s) et rapprochée(s).\n\nÉchecs :\n${echecs.join('\n')}`)
+        window.alert(`${accorderLeGroupe(certainsAValider.length - echecs.length, 'pièce[s] validée[s] et rapprochée[s]')}.\n\nÉchecs :\n${echecs.join('\n')}`)
       }
       return true
     })
@@ -2221,9 +2222,9 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             <>
               {texteDesNonRapproches(comptesNonRapproches)}
               {' · '}
-              {piecesSansMouvement.length} pièce(s) validée(s) sans mouvement bancaire correspondant
+              {accorderLeGroupe(piecesSansMouvement.length, 'pièce[s] validée[s] sans mouvement bancaire correspondant')}
               {' · '}
-              {cotisationsSansMouvement.length} échéance(s) de cotisation sans mouvement bancaire correspondant
+              {accorderLeGroupe(cotisationsSansMouvement.length, 'échéance[s] de cotisation sans mouvement bancaire correspondant')}
             </>
           )}
         </p>
@@ -2257,8 +2258,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             documents, et c'est le travail de l'opérateur, pas celui d'un tri. */}
         {planAuto.ecartesPourAmbiguite > 0 && (
           <p className="muted" style={{ marginTop: 8, marginBottom: 0 }}>
-            {planAuto.ecartesPourAmbiguite} mouvement(s) ont plusieurs pièces ou échéances possibles et
-            ne sont pas rapprochés automatiquement — ouvrez la ligne pour choisir.
+            {accorderLeGroupe(planAuto.ecartesPourAmbiguite, 'mouvement[s] [a|ont] plusieurs pièces ou échéances possibles et ne [est|sont] pas rapproché[s] automatiquement')}
+            {' — ouvrez la ligne pour choisir.'}
           </p>
         )}
         {ecartDuLotAutomatique && <EcartDesVentes lot="Rapprochement automatique" ecart={ecartDuLotAutomatique} />}
@@ -2971,8 +2972,8 @@ function ApercuInterprete({ interpretation, phraseSoldes, doute, recouvrement, s
     <div className="field">
       <label>Ce que l’import lira</label>
       <p className="muted" style={{ marginTop: 0 }}>
-        {`${operations.length} opération(s) : ${debits.length} débit(s) pour ${formatMoney(somme(debits))}, `
-          + `${credits.length} crédit(s) pour ${formatMoney(somme(credits))} ; ${soldes.length} ligne(s) de solde`
+        {`${accorder(operations.length, 'opération')} : ${accorder(debits.length, 'débit')} pour ${formatMoney(somme(debits))}, `
+          + `${accorder(credits.length, 'crédit')} pour ${formatMoney(somme(credits))} ; ${accorder(soldes.length, 'ligne')} de solde`
           + (phraseEcartees ? ` ; ${phraseEcartees}` : '') + '.'}
       </p>
       {/* Un en-tête reconnu en première ligne n'a rien à dire ; un préambule, ou une première ligne retirée sans être
@@ -2980,7 +2981,7 @@ function ApercuInterprete({ interpretation, phraseSoldes, doute, recouvrement, s
       {(retirees.length > 1 || (retirees.length === 1 && !enteteReconnu)) && (
         <p className="muted">
           {enteteReconnu
-            ? `Non lue(s) avant les données : ${retirees.length} ligne(s), préambule et en-tête (« ${retirees[retirees.length - 1].join(' ; ')} »).`
+            ? `${formeDuGroupe(retirees.length, 'Non lue[s]')} avant les données : ${accorder(retirees.length, 'ligne')}, préambule et en-tête (« ${retirees[retirees.length - 1].join(' ; ')} »).`
             : `La ligne 1 est retirée comme en-tête sans être reconnue comme tel (« ${retirees[0].join(' ; ')} ») : décochez la case si c’est une opération.`}
         </p>
       )}
@@ -3009,7 +3010,7 @@ function ApercuInterprete({ interpretation, phraseSoldes, doute, recouvrement, s
         </div>
       )}
       {soldesNommes.length > 0 && (
-        <p className="muted">{`Prise(s) pour des soldes, non importée(s) : ${soldesNommes.map(nommer).join(' ; ')}.`}</p>
+        <p className="muted">{`${formeDuGroupe(soldesNommes.length, 'Prise[s] pour des soldes, non importée[s]')} : ${soldesNommes.map(nommer).join(' ; ')}.`}</p>
       )}
       {interpretation.datesDeValeur && phraseDesDatesDeValeur(interpretation.datesDeValeur) && (
         <p className={interpretation.datesDeValeur.illisibles + interpretation.datesDeValeur.eloignees > 0 ? undefined : 'muted'}
@@ -3449,9 +3450,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       onImported()
       const ignoresDites = phraseDesIgnores(aInserer, regles)
       if (doublons > 0 || figees > 0 || alertePdf || nulles > 0 || sansDate > 0 || ignoresDites || suitePdf) {
-        window.alert(`${aInserer.length} ligne(s) importée(s)${doublons > 0 ? `, ${doublons} déjà présente(s) ignorée(s)` : ''}`
-          + `${nulles > 0 ? `, ${nulles} à 0,00 € ignorée(s)` : ''}${sansDate > 0 ? `, ${sansDate} sans date ignorée(s)` : ''}`
-          + `${soldesDesignes.length > 0 ? `, ${soldesDesignes.length} ligne(s) de solde écartée(s)` : ''}.`
+        window.alert(`${accorderLeGroupe(aInserer.length, 'ligne[s] importée[s]')}${doublons > 0 ? `, ${accorderLeGroupe(doublons, 'déjà présente[s] ignorée[s]')}` : ''}`
+          + `${nulles > 0 ? `, ${accorderLeGroupe(nulles, 'à 0,00 € ignorée[s]')}` : ''}${sansDate > 0 ? `, ${accorderLeGroupe(sansDate, 'sans date ignorée[s]')}` : ''}`
+          + `${soldesDesignes.length > 0 ? `, ${accorderLeGroupe(soldesDesignes.length, 'ligne[s] de solde écartée[s]')}` : ''}.`
           + (figees > 0 && frontiere ? `\n\n${phraseLignesFigees(figees, frontiere, false)}` : '') + alertePdf + (suitePdf ? `\n\n${suitePdf}` : '') + ignoresDites)
       }
     } catch (err) {
@@ -3527,15 +3528,15 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       setCompteChoisi(null)
       setRelectureDesComptes((n) => n + 1)
       onImported()
-      const messages = [`${aInserer.length} ligne(s) importée(s)`]
-      if (doublons > 0) messages.push(`${doublons} déjà présente(s), ignorée(s)`)
-      if (figees > 0 && frontiere) messages.push(`${figees} datée(s) d’un exercice validé, non importée(s)`)
+      const messages = [accorderLeGroupe(aInserer.length, 'ligne[s] importée[s]')]
+      if (doublons > 0) messages.push(accorderLeGroupe(doublons, 'déjà présente[s], ignorée[s]'))
+      if (figees > 0 && frontiere) messages.push(accorderLeGroupe(figees, 'datée[s] d’un exercice validé, non importée[s]'))
       const phraseEcartees = phraseDesEcartees(ecartees)
       if (phraseEcartees) messages.push(phraseEcartees)
       const valeursEcartees = interpretation.datesDeValeur
         ? interpretation.datesDeValeur.illisibles + interpretation.datesDeValeur.eloignees : 0
-      if (valeursEcartees > 0) messages.push(`${valeursEcartees} date(s) de valeur non gardée(s)`)
-      if (soldes.length > 0) messages.push(`${soldes.length} ligne(s) de solde écartée(s)`)
+      if (valeursEcartees > 0) messages.push(accorderLeGroupe(valeursEcartees, 'date[s] de valeur non gardée[s]'))
+      if (soldes.length > 0) messages.push(accorderLeGroupe(soldes.length, 'ligne[s] de solde écartée[s]'))
       // Une ou plus de deux lignes de solde : le relevé n'est pas vérifié, et l'alerte le dit (zéro, l'aperçu l'a dit).
       // La colonne du solde courant qui ne contrôle pas le relevé (IMPORT-Q1) se redit aussi.
       const phraseSoldes = [soldes.length > 0 ? phraseDesSoldes(soldesDuControle.length) : null, phraseDuSoldeCourant(interpretation.soldeCourant)]
@@ -3775,7 +3776,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
           {refusReglage && <p className="error-text">{refusReglage}</p>}
 
           <button className="btn btn-primary" onClick={handleImport} disabled={importing || lectureIncomplete !== null || lectureEnCours || refusReglage !== null || refusCompte !== null}>
-            {importing ? 'Import…' : `Importer ${interpretation?.operations.length ?? 0} ligne(s)`}
+            {importing ? 'Import…' : `Importer ${accorder(interpretation?.operations.length ?? 0, 'ligne')}`}
           </button>
         </>
       )}
@@ -3877,7 +3878,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                 onClick={handleImportPdfRows}
                 disabled={importing || lectureIncomplete !== null || lectureEnCours || refusCompte !== null || operationsDuPdf(pdfRows).operations.length === 0}
               >
-                {importing ? 'Import…' : `Importer ${operationsDuPdf(pdfRows).operations.length} ligne(s)`}
+                {importing ? 'Import…' : `Importer ${accorder(operationsDuPdf(pdfRows).operations.length, 'ligne')}`}
               </button>
             </>
           )}

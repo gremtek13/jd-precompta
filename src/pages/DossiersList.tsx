@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase'
 import { rechercherCodeNaf } from '../lib/sirene'
 import { correspondALaRecherche } from '../lib/recherche'
 import { anneeEtMoisEcoules, dateRelative, moisDe } from '../lib/format'
+import { accorder, accorderLeGroupe } from '../lib/pluriel'
 import type { Dossier } from '../lib/types'
 import KpiTile from '../components/widgets/KpiTile'
 import Widget from '../components/widgets/Widget'
@@ -372,9 +373,9 @@ export default function DossiersList() {
                 delta={
                   deltaSemaine === 0
                     ? { texte: 'stable cette semaine' }
-                    : { texte: `${deltaSemaine > 0 ? '+' : ''}${deltaSemaine} dépôt(s) vs sem. passée`, positif: deltaSemaine > 0 }
+                    : { texte: `${deltaSemaine > 0 ? '+' : ''}${accorder(deltaSemaine, 'dépôt')} vs sem. passée`, positif: deltaSemaine > 0 }
                 }
-                detail={`${semaineCourante} dépôt(s) cette semaine`}
+                detail={`${accorder(semaineCourante, 'dépôt')} cette semaine`}
                 tendance={tendanceDepots}
               />
             </div>
@@ -392,7 +393,7 @@ export default function DossiersList() {
                         <div className="ligne-priorite-nom">{d.nom}</div>
                         <div className="ligne-priorite-raisons">
                           <span className="badge badge-neutral">ses factures</span>
-                          {d.nbAValider > 0 && <span className="badge badge-warning">{d.nbAValider} pièce(s) à valider</span>}
+                          {d.nbAValider > 0 && <span className="badge badge-warning">{accorder(d.nbAValider, 'pièce')} à valider</span>}
                         </div>
                       </div>
                       <IconChevron width={18} height={18} className="ligne-chevron" />
@@ -405,7 +406,7 @@ export default function DossiersList() {
             <Widget
               className="span-8"
               titre="À traiter en priorité"
-              sousTitre={priorites.length > 0 ? `${nbAvecAlerte} dossier(s) avec un point ouvert — les plus chargés d'abord` : dossiers.length === 0 ? 'Aucun dossier suivi' : 'Tous les dossiers sont à jour'}
+              sousTitre={priorites.length > 0 ? `${accorder(nbAvecAlerte, 'dossier')} avec un point ouvert — les plus chargés d'abord` : dossiers.length === 0 ? 'Aucun dossier suivi' : 'Tous les dossiers sont à jour'}
               plein
             >
               {priorites.length === 0 ? (
@@ -421,9 +422,9 @@ export default function DossiersList() {
                       <div className="ligne-priorite-corps">
                         <div className="ligne-priorite-nom">{d.nom}</div>
                         <div className="ligne-priorite-raisons">
-                          {d.nbAValider > 0 && <span className="badge badge-warning">{d.nbAValider} pièce(s) à valider</span>}
+                          {d.nbAValider > 0 && <span className="badge badge-warning">{accorder(d.nbAValider, 'pièce')} à valider</span>}
                           {d.moisEcoules > 0 && d.moisPresents < d.moisEcoules && (
-                            <span className="badge badge-warning">{d.moisEcoules - d.moisPresents} relevé(s) manquant(s)</span>
+                            <span className="badge badge-warning">{accorderLeGroupe(d.moisEcoules - d.moisPresents, 'relevé[s] manquant[s]')}</span>
                           )}
                           {d.relevesPrecedents && (
                             <span className="badge badge-warning">{badgeDesRelevesPrecedents(d.relevesPrecedents)}</span>
@@ -477,7 +478,7 @@ export default function DossiersList() {
 
           <Widget
             titre="Tous les dossiers"
-            sousTitre={`${filtered.length} dossier(s)${search ? ' correspondant à la recherche' : ''}`}
+            sousTitre={`${accorder(filtered.length, 'dossier')}${search ? ' correspondant à la recherche' : ''}`}
             action={<input className="recherche" placeholder="Rechercher un dossier…" value={search} onChange={(e) => setSearch(e.target.value)} />}
             plein
           >

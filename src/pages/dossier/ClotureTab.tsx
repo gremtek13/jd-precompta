@@ -1,6 +1,7 @@
 import { Fragment, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { anneeDe, formatMoney, formatDate } from '../../lib/format'
+import { accorderLeGroupe } from '../../lib/pluriel'
 import { doublonsProbables, phraseDuDoublon, piecesRegleesPourLesDoublons } from '../../lib/doublonsProbables'
 import { SUGGESTIONS_COMPTE_PAR_CODE } from '../../lib/ecritures'
 import { montantRetenu } from '../../lib/montantRetenu'
@@ -295,7 +296,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
       setCloturesConnues((prev) => new Set(prev).add(annee))
       setClotureMessage(
         resultat.piecesPurgees > 0
-          ? `Exercice ${annee} clôturé — texte OCR supprimé pour ${resultat.piecesPurgees} pièce(s) sensible(s).`
+          ? `Exercice ${annee} clôturé — texte OCR supprimé pour ${accorderLeGroupe(resultat.piecesPurgees, 'pièce[s] sensible[s]')}.`
           : `Exercice ${annee} clôturé — aucune pièce sensible à purger pour l'instant.`,
       )
     } catch (e) {
@@ -974,7 +975,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
       {amortissementsSansJustificatif.length > 0 && (
         <div className="card" style={{ marginBottom: 20, borderLeft: '3px solid var(--color-danger)' }}>
           <h3 style={{ marginTop: 0 }}>
-            Amortissement(s) sans justificatif ({amortissementsSansJustificatif.length})
+            Amortissements sans justificatif ({amortissementsSansJustificatif.length})
           </h3>
           <p className="muted" style={{ marginTop: -8 }}>
             La pièce qui justifiait ce bien a été supprimée : le lien est défait en silence et la dotation

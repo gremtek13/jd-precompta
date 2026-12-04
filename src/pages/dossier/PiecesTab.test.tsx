@@ -1023,7 +1023,7 @@ describe('PiecesTab — une pièce figée par un exercice validé', () => {
     await act(async () => { fireEvent.click(cases[cases.length - 1]) })
     await act(async () => { (await screen.findByRole('button', { name: /Supprimer la sélection/ })).click() })
 
-    expect(message).toMatch(/^Supprimer définitivement 1 pièce\(s\) \?/)
+    expect(message).toMatch(/^Supprimer définitivement 1 pièce \?/)
     expect(message).toMatch(/Une pièce de la sélection justifie une écriture validée : elle ne se supprime plus, et reste\.$/)
     expect(faux.suppressions).toEqual(['p-libre'])
   })
@@ -1217,7 +1217,7 @@ describe('PiecesTab — une écriture refusée se dit', () => {
     const bouton = await screen.findByRole('button', { name: 'Appliquer les suggestions (2)' })
     await act(async () => { bouton.click() })
 
-    expect(dites).toEqual(['2 pièce(s) sur 2 n’ont pas reçu leur catégorie : JWT expired.'])
+    expect(dites).toEqual(['2 pièces sur 2 n’ont pas reçu leur catégorie : JWT expired.'])
   })
 
   it('« Appliquer les suggestions » acceptée ne dit rien', async () => {
@@ -1554,7 +1554,7 @@ describe('PiecesTab — une pièce citée par la révision des soldes', () => {
     await act(async () => { fireEvent.click(cases[cases.length - 1]) })
     await act(async () => { (await screen.findByRole('button', { name: /Supprimer la sélection/ })).click() })
 
-    expect(message).toMatch(/^Supprimer définitivement 1 pièce\(s\) \?/)
+    expect(message).toMatch(/^Supprimer définitivement 1 pièce \?/)
     expect(message.endsWith(`Une pièce de la sélection reste, citée par la révision des soldes :\n• tableau-emprunt.pdf — ${PHRASE}`)).toBe(true)
     expect(faux.suppressions).toEqual(['p-libre'])
   })
@@ -1797,7 +1797,7 @@ describe('PiecesTab — une pièce citée par une écriture libre', () => {
     await act(async () => { fireEvent.click(cases[cases.length - 1]) })
     await act(async () => { (await screen.findByRole('button', { name: /Supprimer la sélection/ })).click() })
 
-    expect(message).toMatch(/^Supprimer définitivement 1 pièce\(s\) \?/)
+    expect(message).toMatch(/^Supprimer définitivement 1 pièce \?/)
     expect(message.endsWith(`Une pièce de la sélection reste, citée par une écriture libre :\n• facture-regularisee.pdf — ${PHRASE}`)).toBe(true)
     expect(message).not.toContain('secret')
     expect(faux.suppressions).toEqual(['p-libre'])
@@ -2000,7 +2000,7 @@ describe('PiecesTab — une pièce dont la fiche est déclarée à l’e-reporti
     await act(async () => { fireEvent.click(cases[cases.length - 1]) })
     await act(async () => { (await screen.findByRole('button', { name: /Supprimer la sélection/ })).click() })
 
-    expect(message).toMatch(/^Supprimer définitivement 1 pièce\(s\) \?/)
+    expect(message).toMatch(/^Supprimer définitivement 1 pièce \?/)
     expect(message).toContain(`Une pièce de la sélection reste, déclarée à l’e-reporting :\n• facture-logiciel.pdf — ${PHRASE}`)
     expect(faux.suppressions).toEqual(['p-libre'])
   })
@@ -2554,7 +2554,7 @@ describe('relecture C9b — supprimer une sélection qui porte une pièce payée
       await act(async () => { (await screen.findByRole('button', { name: /Supprimer la sélection/ })).click() })
       expect(faux.suppressions).toEqual(['p-libre'])
       const texte = String(confirmation.mock.calls[0][0])
-      expect(texte).toMatch(/^Supprimer définitivement 1 pièce\(s\) \?/)
+      expect(texte).toMatch(/^Supprimer définitivement 1 pièce \?/)
       expect(texte).toContain('Une pièce de la sélection reste, citée par un paiement de la caisse :\n• paye-en-especes.pdf — Cette pièce est payée par la caisse : retire d’abord son paiement.')
     } finally {
       caisseFaux.leve = false

@@ -320,7 +320,7 @@ describe('un dossier basculé, ses ventes facturées lues en entier : aucun lot 
     rendre()
     const ecarts = (await screen.findByRole('heading', { name: 'Écarts à vérifier' })).closest('.card') as HTMLElement
     await waitFor(() => expect(texteDe(ecarts.querySelector('p'))).toContain(
-      '3 mouvement(s) bancaire(s) non rapproché(s) (-95,00 €) · 3 mouvement(s) réservé(s) à des encaissements de factures, à '
+      '3 mouvements bancaires non rapprochés (-95,00 €) · 3 mouvements réservés à des encaissements de factures, à '
       + 'classer par eux (970,00 €) · ',
     ))
   })
@@ -367,7 +367,7 @@ describe('ses ventes facturées lues en partie : aucun lot ne part', () => {
     expect(faux.rpcs).toEqual([])
     const ecarts = screen.getByRole('heading', { name: 'Écarts à vérifier' }).closest('.card') as HTMLElement
     expect(texteDe(ecarts.querySelector('p'))).toContain(
-      '6 mouvement(s) bancaire(s) non rapproché(s) (875,00 €), dont peut-être des mouvements réservés à des encaissements de '
+      '6 mouvements bancaires non rapprochés (875,00 €), dont peut-être des mouvements réservés à des encaissements de '
       + 'factures : les ventes facturées du dossier ne sont pas lues en entier',
     )
   })
@@ -379,7 +379,7 @@ describe('un dossier qui n’a pas basculé : les lots comme hier', () => {
     vi.spyOn(window, 'alert').mockImplementation(() => {})
     rendre(false)
     const ecarts = (await screen.findByRole('heading', { name: 'Écarts à vérifier' })).closest('.card') as HTMLElement
-    await waitFor(() => expect(texteDe(ecarts.querySelector('p'))).toContain('6 mouvement(s) bancaire(s) non rapproché(s) (875,00 €) · '))
+    await waitFor(() => expect(texteDe(ecarts.querySelector('p'))).toContain('6 mouvements bancaires non rapprochés (875,00 €) · '))
     expect(screen.queryByText(/ — \d+ mouvements? écartés? :/)).toBeNull()
     await cliquer(await lot('Tout rapprocher automatiquement (2)'), 1)
     await waitFor(() => expect([...mouvementsEcrits()].sort()).toEqual(['m-libre-auto', 'm-res-auto']))

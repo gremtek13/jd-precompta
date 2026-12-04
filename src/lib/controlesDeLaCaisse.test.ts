@@ -646,8 +646,8 @@ describe('les bords', () => {
     const ops = Array.from({ length: 8 }, (_, i) => apport(`a${i}`, { date: `2026-03-1${i}` }))
     const detail = detailDesOperationsAReprendre(operationsDeCaisseAReprendre(ops, dossier()))
     expect(detail.match(/apport de/g)).toHaveLength(6)
-    expect(detail).toContain(' ; et 2 autre(s).')
-    expect(detailDesOperationsAReprendre(operationsDeCaisseAReprendre(ops.slice(0, 6), dossier()))).not.toContain('autre(s)')
+    expect(detail).toContain(' ; et 2 autres.')
+    expect(detailDesOperationsAReprendre(operationsDeCaisseAReprendre(ops.slice(0, 6), dossier()))).not.toMatch(/ et \d+ autres?\./)
   })
 })
 

@@ -24,6 +24,7 @@ import { liquidationsDesynchronisees, paiementsTvaDesynchronises, periodesEnReta
 import type { Emprunt } from './emprunts'
 import type { DoublonDeTexte } from './doublonsTexte'
 import { anneeDe } from './format'
+import { accorder, accorderLeGroupe, formeDuGroupe } from './pluriel'
 import { detailDesRuptures, rupturesDesReleves } from './suiteDesReleves'
 import type { LectureDesComptes } from './importParCompte'
 import { jonctionsParCompte, moisManquantsParCompte, releveParCompte, type MoisManquantsDuReleve } from './releveParCompte'
@@ -365,7 +366,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   const toutesPieces = [...piecesValidees, ...piecesAValider]
   const piecesSansDate = toutesPieces.filter((p) => !p.date_piece)
   const mentionSansDate = piecesSansDate.length > 0
-    ? ` — ${piecesSansDate.length} pièce(s) sans date, rattachée(s) à aucun exercice`
+    ? ` — ${accorderLeGroupe(piecesSansDate.length, 'pièce[s] sans date, rattachée[s] à aucun exercice')}`
     : ''
 
   // "Points à traiter" — regroupe en un seul endroit les anomalies déjà détectées séparément dans
@@ -660,7 +661,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     ? []
     : periodesEnRetard(declarationsTva, periodiciteTva, anneesActives, premierJourDuMois, ouverture?.date ?? null, frontiere)
   const libellesEnRetard = periodesTvaEnRetard.length > 6
-    ? `${periodesTvaEnRetard.slice(0, 6).map((p) => p.libelle).join(', ')} et ${periodesTvaEnRetard.length - 6} autre(s)`
+    ? `${periodesTvaEnRetard.slice(0, 6).map((p) => p.libelle).join(', ')} et ${accorder(periodesTvaEnRetard.length - 6, 'autre')}`
     : periodesTvaEnRetard.map((p) => p.libelle).join(', ')
   // Signal plus grave que « en attente de rapprochement » : un montant qui n'apparaît nulle part dans
   // le relevé importé, à aucune date, révèle soit un relevé incomplet soit un montant faux — voir
@@ -792,31 +793,31 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   const datesDesMouvements = (mouvements: readonly { date: string }[]) => exerciceDesDates(mouvements.map((l) => l.date))
   const dateDuMouvement = new Map(lignes.map((l) => [l.id, l.date]))
   const datesDesIdsDeMouvements = (ids: readonly string[]) => exerciceDesDates(ids.map((id) => dateDuMouvement.get(id) ?? null))
-  const tousLesPointsATraiter: PointATraiter[] = [
+  const pointsEcrits: PointATraiter[] = [
     // En tête, et en « erreur » : c'est le seul point de cette liste qui ne se voit nulle part
     // ailleurs. Une pièce validée sans catégorie a l'air traitée — elle ne produit pourtant ni
     // écriture ni ligne de 2035, et aucun autre contrôle ne la voit (voir lib/controles.ts).
     // Avant tout le reste : si le relevé lui-même est incomplet, les mouvements manquants faussent le
     // rapprochement, les totaux et la clôture. Corriger en aval ce qui vient d'une source amputée
     // revient à bâtir sur du sable.
-    { id: 'releve-incoherent', label: 'relevé(s) bancaire(s) qui ne bouclent pas — mouvements manquants', action: 'Voir les relevés en écart', nb: relevesIncoherents.length, cible: 'banque', severite: 'erreur' },
+    { id: 'releve-incoherent', label: 'relevé[s] bancaire[s] qui ne [boucle|bouclent] pas — mouvements manquants', action: 'Voir les relevés en écart', nb: relevesIncoherents.length, cible: 'banque', severite: 'erreur' },
     // RELEVE-Q1 : deux relevés qui se suivent, le solde de clôture de l'un n'est pas le solde d'ouverture de l'autre — un relevé
     // exporté en partie, que son propre contrôle ne voit pas (il boucle). « Attention » : une alerte, jamais un blocage ; l'onglet
     // Banque montre chaque rupture. Muet sur une lecture partielle des contrôles ou du relevé (`controlesReleves` nul).
-    { id: 'releves-en-rupture', label: 'paire(s) de relevés bancaires qui ne se suivent pas — le solde de clôture de l’un n’est pas l’ouverture du suivant', action: 'Voir ces relevés', nb: rupturesDuReleve.length, cible: 'banque', severite: 'attention', detail: detailDesRuptures(rupturesDuReleve) },
+    { id: 'releves-en-rupture', label: 'paire[s] de relevés bancaires qui ne se [suit|suivent] pas — le solde de clôture de l’un n’est pas l’ouverture du suivant', action: 'Voir ces relevés', nb: rupturesDuReleve.length, cible: 'banque', severite: 'attention', detail: detailDesRuptures(rupturesDuReleve) },
     // Un montant qui n'apparaît nulle part dans le relevé, à aucune date : relevé incomplet ou montant
     // faux, deux causes qu'aucune règle interne au document ne peut départager (voir CLAUDE.md,
     // « Fiabilité de l'extraction OCR sur les montants »).
-    { id: 'montant-suspect', label: 'pièce(s) validée(s) dont le montant ne correspond à aucun mouvement bancaire', action: 'Voir ces montants', nb: montantSuspect.length, cible: 'banque', severite: 'erreur' },
+    { id: 'montant-suspect', label: 'pièce[s] validée[s] dont le montant ne correspond à aucun mouvement bancaire', action: 'Voir ces montants', nb: montantSuspect.length, cible: 'banque', severite: 'erreur' },
     // UNE INFORMATION, JAMAIS UN BLOCAGE (étape A8c4) : la pièce de vente citée par une facture reprise ne compte plus, en
     // trésorerie, que ses paiements d'avant la reprise ; son reste est réglé par le registre de sa facture reprise. La
     // Checklist n'a que deux sévérités : « attention », la plus douce, sans rien retenir.
-    { id: 'reglee-par-sa-facture-reprise', label: 'pièce(s) de vente réglée(s) par le registre de leur facture reprise — seuls leurs paiements d’avant la reprise comptent', action: 'Voir ces pièces', nb: reglesParLeurFactureReprise.length, cible: 'pieces', severite: 'attention', exercice: datesDesPieces(reglesParLeurFactureReprise) },
-    { id: 'piste-rompue', label: "écriture(s) sans justificatif ou sans mouvement — piste d'audit rompue", action: 'Voir les écritures concernées', nb: ruptures.length, cible: 'ecritures', severite: 'erreur' },
-    { id: 'sans-categorie', label: 'pièce(s) validée(s) sans catégorie — invisibles en compta', action: 'Catégoriser ces pièces', nb: sansCategorie.length, cible: 'pieces', severite: 'erreur', detail: detailPiecesSansDate(sansCategorie), exercice: datesDesPieces(sansCategorie) },
+    { id: 'reglee-par-sa-facture-reprise', label: 'pièce[s] de vente réglée[s] par le registre de [sa|leur] facture reprise — seuls [ses|leurs] paiements d’avant la reprise comptent', action: 'Voir ces pièces', nb: reglesParLeurFactureReprise.length, cible: 'pieces', severite: 'attention', exercice: datesDesPieces(reglesParLeurFactureReprise) },
+    { id: 'piste-rompue', label: "écriture[s] sans justificatif ou sans mouvement — piste d'audit rompue", action: 'Voir les écritures concernées', nb: ruptures.length, cible: 'ecritures', severite: 'erreur' },
+    { id: 'sans-categorie', label: 'pièce[s] validée[s] sans catégorie — invisible[s] en compta', action: 'Catégoriser ces pièces', nb: sansCategorie.length, cible: 'pieces', severite: 'erreur', detail: detailPiecesSansDate(sansCategorie), exercice: datesDesPieces(sansCategorie) },
     // « Erreur » et non « attention » : ce n'est pas une TVA douteuse, c'est une TVA dont le calcul
     // démontre qu'elle est fausse. Elle part telle quelle en TVA déductible et dans la charge.
-    { id: 'tva-impossible', label: 'pièce(s) dont la TVA est arithmétiquement impossible', action: 'Corriger ces montants', nb: tvaImpossible.length, cible: 'pieces', severite: 'erreur', detail: detailPiecesSansDate(tvaImpossible.map((t) => t.piece)), exercice: datesDesPieces(tvaImpossible.map((t) => t.piece)) },
+    { id: 'tva-impossible', label: 'pièce[s] dont la TVA est arithmétiquement impossible', action: 'Corriger ces montants', nb: tvaImpossible.length, cible: 'pieces', severite: 'erreur', detail: detailPiecesSansDate(tvaImpossible.map((t) => t.piece)), exercice: datesDesPieces(tvaImpossible.map((t) => t.piece)) },
     // Le bouton ne suffit PAS à trouver la pièce : elle est par définition dans un exercice futur,
     // donc écartée par le sélecteur d'exercice de l'en-tête, qui s'ouvre toujours sur une année
     // précise. « Corrigez ces dates » menait donc vers une liste où la pièce n'apparaît même pas —
@@ -824,7 +825,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // Ce détail-ci reste ÉCRIT EN DUR, contrairement à ses voisins : la pièce a bien une date, elle
     // est seulement dans une autre année, donc `detailPiecesSansDate` n'aurait rien à en dire. Ce
     // point s'annonçait « le seul » dans ce cas ; il ne l'était que parmi les pièces DATÉES.
-    { id: 'date-impossible', label: 'pièce(s) datée(s) après leur dépôt — rangées dans le mauvais exercice', action: 'Corriger ces dates', nb: dateImpossible.length, cible: 'pieces', severite: 'erreur', detail: "Choisir « toutes les années » dans l'en-tête du dossier pour les voir : elles portent le badge « Date impossible ».", exercice: dateImpossible.length > 0 ? 'toutes' : undefined },
+    { id: 'date-impossible', label: 'pièce[s] datée[s] après [son|leur] dépôt — rangée[s] dans le mauvais exercice', action: 'Corriger ces dates', nb: dateImpossible.length, cible: 'pieces', severite: 'erreur', detail: "Choisir « toutes les années » dans l'en-tête du dossier pour les voir : elles portent le badge « Date impossible ».", exercice: dateImpossible.length > 0 ? 'toutes' : undefined },
     // « Attention », et non plus « erreur » (MVPD7-Q5, sur la recommandation) : la pièce part peut-être
     // dans le mauvais mois, parfois le mauvais exercice, mais le contrôle est une heuristique — une
     // facture datée du dernier jour du mois d'avant le déclenche à tort, et la seule issue d'une erreur
@@ -834,7 +835,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     { id: 'mois-en-double', label: "mois d'abonnement en double, avec un mois voisin vide — une pièce mal datée ou en double", action: 'Vérifier ces pièces', nb: moisEnDouble.length, cible: 'pieces', severite: 'attention', exercice: exerciceDesDates(moisEnDouble.map((m) => `${m.mois}-01`)) },
     // Le même achat entré deux fois (D1 de la relecture du 04/11/2026) : sa charge compte deux fois dans la 2035.
     { id: 'pieces-sans-empreinte', label: MESSAGE_PIECES_SANS_EMPREINTE, action: 'Voir ces pièces', nb: sansEmpreinte.length, cible: 'pieces', severite: 'attention', detail: detailPiecesSansDate(sansEmpreinte), exercice: datesDesPieces(sansEmpreinte) },
-    { id: 'doublons-probables', label: 'paire(s) de pièces de dépense au même montant, du même fournisseur, à sept jours au plus — le même achat entré deux fois ?', action: 'Voir ces pièces', nb: doublonsDuDossier.length, cible: 'pieces', severite: 'attention', detail: detailDesDoublonsProbables(doublonsDuDossier), exercice: datesDesPieces(doublonsDuDossier.flatMap((p) => [p.a, p.b])) },
+    { id: 'doublons-probables', label: 'paire[s] de pièces de dépense au même montant, du même fournisseur, à sept jours au plus — le même achat entré deux fois ?', action: 'Voir ces pièces', nb: doublonsDuDossier.length, cible: 'pieces', severite: 'attention', detail: detailDesDoublonsProbables(doublonsDuDossier), exercice: datesDesPieces(doublonsDuDossier.flatMap((p) => [p.a, p.b])) },
     // « Erreur » : si les deux sont validées et catégorisées, la même charge est comptée deux fois —
     // dans la 2035 comme dans la balance. Et l'empreinte du FICHIER ne peut pas le voir (voir
     // lib/doublonsTexte.ts), donc aucun autre écran ne le signale.
@@ -844,64 +845,64 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // (20/09/2026), un groupe peut n'être fait que de documents — et l'onglet Pièces n'a alors
     // aucune ligne à montrer. Un point qui annonce « 1 » et renvoie vers un écran vide est pire
     // qu'un point absent : l'opérateur cherche, ne trouve pas, et cesse de croire le suivant.
-    { id: 'doublon-texte', label: 'document(s) déposé(s) plusieurs fois sous des fichiers différents', action: 'Voir les doublons', nb: doublonsTexte.length, cible: doublonsTexte.some((d) => d.pieceIds.length > 0) ? 'pieces' : 'documents', severite: 'erreur' },
+    { id: 'doublon-texte', label: 'document[s] déposé[s] plusieurs fois sous des fichiers différents', action: 'Voir les doublons', nb: doublonsTexte.length, cible: doublonsTexte.some((d) => d.pieceIds.length > 0) ? 'pieces' : 'documents', severite: 'erreur' },
     // LA MÊME FACTURE ÉMISE PORTÉE PAR PLUSIEURS PIÈCES (ligne 28.6) : revenue de la plateforme du client ET de Super PDP,
     // chacune la compte dans la 2035, la CA3 et le brouillon. Le point du dessus ne la voit pas : les deux pièces n'ont ni
     // le même fichier ni le même texte. Le PDF de la même vente déposé à la main ne se reconnaît pas ici — rien ne le relie
     // à sa facture sans rapprocher un montant, une date et un client.
-    { id: 'ventes-en-double', label: 'vente(s) portée(s) par plusieurs pièces — la même facture émise comptée plusieurs fois', action: 'Voir ces pièces', nb: enDouble.length, cible: 'pieces', severite: 'erreur', detail: detailVentesEnDouble(enDouble, facturesEmises, toutesPieces) },
+    { id: 'ventes-en-double', label: 'vente[s] portée[s] par plusieurs pièces — la même facture émise comptée plusieurs fois', action: 'Voir ces pièces', nb: enDouble.length, cible: 'pieces', severite: 'erreur', detail: detailVentesEnDouble(enDouble, facturesEmises, toutesPieces) },
     // En « erreur » : la pièce n'a AUCUN montant en euros tant que le taux manque, donc elle ne
     // compte nulle part — ni en charge, ni en TVA, ni dans la 2035. Exactement l'effet d'une pièce
     // sans catégorie, par un autre chemin.
-    { id: 'devise-non-convertie', label: 'pièce(s) en devise étrangère non converties en euros', action: 'Convertir ces pièces', nb: deviseNonConvertie.length, cible: 'pieces', severite: 'erreur', detail: detailPiecesSansDate(deviseNonConvertie), exercice: datesDesPieces(deviseNonConvertie) },
-    { id: 'desequilibrees', label: 'écriture(s) déséquilibrée(s)', action: 'Voir les écritures déséquilibrées', nb: groupesDesequilibres.length, cible: 'ecritures', severite: 'erreur' },
-    { id: 'desynchronisees', label: 'écriture(s) à régénérer (pièce modifiée depuis)', action: 'Régénérer les écritures concernées', nb: piecesDesynchronisees.length, cible: 'ecritures', severite: 'erreur' },
+    { id: 'devise-non-convertie', label: 'pièce[s] en devise étrangère non convertie[s] en euros', action: 'Convertir ces pièces', nb: deviseNonConvertie.length, cible: 'pieces', severite: 'erreur', detail: detailPiecesSansDate(deviseNonConvertie), exercice: datesDesPieces(deviseNonConvertie) },
+    { id: 'desequilibrees', label: 'écriture[s] déséquilibrée[s]', action: 'Voir les écritures déséquilibrées', nb: groupesDesequilibres.length, cible: 'ecritures', severite: 'erreur' },
+    { id: 'desynchronisees', label: 'écriture[s] à régénérer (pièce modifiée depuis)', action: 'Régénérer les écritures concernées', nb: piecesDesynchronisees.length, cible: 'ecritures', severite: 'erreur' },
     // Le pendant côté relevé : un mouvement affecté dont l'écriture n'est plus celle de sa catégorie.
-    { id: 'affectes-perimes', label: 'mouvement(s) affecté(s) dont l’écriture ne suit plus la catégorie', action: 'Réaffecter ces mouvements', nb: affectesPerimes.length, cible: 'ecritures', severite: 'erreur' },
+    { id: 'affectes-perimes', label: 'mouvement[s] affecté[s] dont l’écriture ne suit plus la catégorie', action: 'Réaffecter ces mouvements', nb: affectesPerimes.length, cible: 'ecritures', severite: 'erreur' },
     // Le pendant pour un emprunt : rapprocher de nouveau l'échéance (fiche du mouvement, « Corriger le
     // découpage ») réécrit son écriture.
-    { id: 'echeances-emprunt-perimees', label: 'échéance(s) d’emprunt dont l’écriture ne suit plus le découpage', action: 'Rapprocher de nouveau ces échéances', nb: echeancesPerimees.length, cible: 'banque', severite: 'erreur' },
+    { id: 'echeances-emprunt-perimees', label: 'échéance[s] d’emprunt dont l’écriture ne suit plus le découpage', action: 'Rapprocher de nouveau ces échéances', nb: echeancesPerimees.length, cible: 'banque', severite: 'erreur' },
     // Le pendant pour un mouvement ventilé : « Réécrire », dans Écritures, reprend l'écriture depuis ses parts.
-    { id: 'ventiles-perimes', label: 'mouvement(s) ventilé(s) dont l’écriture ne suit plus les parts', action: 'Réécrire ces ventilations', nb: ventilesPerimes.length, cible: 'ecritures', severite: 'erreur' },
+    { id: 'ventiles-perimes', label: 'mouvement[s] ventilé[s] dont l’écriture ne suit plus les parts', action: 'Réécrire ces ventilations', nb: ventilesPerimes.length, cible: 'ecritures', severite: 'erreur' },
     // Le pendant pour un mouvement écrit sur un compte de bilan : « Réécrire », dans Écritures. Défensif — la base écrit
     // le compte et l'écriture ensemble —, mais une écriture retirée par un autre chemin sortirait du FEC en silence.
-    { id: 'comptes-de-bilan-perimes', label: 'mouvement(s) écrit(s) sur un compte de bilan dont l’écriture ne suit plus le compte', action: 'Réécrire ces mouvements', nb: bilanPerimes.length, cible: 'ecritures', severite: 'erreur' },
+    { id: 'comptes-de-bilan-perimes', label: 'mouvement[s] écrit[s] sur un compte de bilan dont l’écriture ne suit plus le compte', action: 'Réécrire ces mouvements', nb: bilanPerimes.length, cible: 'ecritures', severite: 'erreur' },
     // Le pendant pour la TVA : une liquidation qui ne suit plus ce que sa déclaration a enregistré, un paiement dont
     // l'écriture ne suit plus son mouvement. « Réécrire », dans Écritures, les reprend — la liquidation depuis la
     // déclaration déposée, sans la retirer.
-    { id: 'liquidations-tva-perimees', label: 'déclaration(s) de TVA dont l’écriture de liquidation manque ou ne suit plus la déclaration', action: 'Réécrire ces liquidations', nb: liquidationsPerimees.length, cible: 'ecritures', severite: 'erreur' },
-    { id: 'paiements-tva-perimes', label: 'paiement(s) ou remboursement(s) de TVA dont l’écriture ne suit plus le mouvement', action: 'Réécrire ces paiements', nb: paiementsTvaPerimes.length, cible: 'ecritures', severite: 'erreur' },
+    { id: 'liquidations-tva-perimees', label: 'déclaration[s] de TVA dont l’écriture de liquidation manque ou ne suit plus la déclaration', action: 'Réécrire ces liquidations', nb: liquidationsPerimees.length, cible: 'ecritures', severite: 'erreur' },
+    { id: 'paiements-tva-perimes', label: 'paiement[s] ou remboursement[s] de TVA dont l’écriture ne suit plus le mouvement', action: 'Réécrire ces paiements', nb: paiementsTvaPerimes.length, cible: 'ecritures', severite: 'erreur' },
     // « Erreur » : la 2035 compte ce que disent les parts, l'écriture autre chose. Défensif — la base
     // vérifie la somme —, mais une part écrite ou retirée par un autre chemin ne se verrait nulle part.
-    { id: 'ventilations-incoherentes', label: 'mouvement(s) ventilé(s) dont les parts ne font plus le mouvement', action: 'Modifier ou annuler ces ventilations', nb: ventilationsFausses.length, cible: 'banque', severite: 'erreur', exercice: datesDesMouvements(ventilationsFausses.map((v) => v.ligne)) },
+    { id: 'ventilations-incoherentes', label: 'mouvement[s] ventilé[s] dont les parts ne font plus le mouvement', action: 'Modifier ou annuler ces ventilations', nb: ventilationsFausses.length, cible: 'banque', severite: 'erreur', exercice: datesDesMouvements(ventilationsFausses.map((v) => v.ligne)) },
     // « Erreur » : la TVA collectée d'un assujetti manque à sa CA3 — l'onglet TVA écarte ces recettes —, et
     // la 2035 compte la taxe comme du chiffre d'affaires. Rien ne choisit le taux à la place du cabinet : la
     // fiche du mouvement le demande, et réaffecter (ou ventiler de nouveau) l'écrit. Dans la liste de Banque,
     // ces mouvements portent la pastille « TVA à choisir » — sous le filtre « Rapprochés » : le filtre par
     // défaut, « Non rapprochés », ne les montre pas.
-    { id: 'recettes-affectees-assujetti', label: 'encaissement(s) affecté(s) ou ventilé(s) en recette sans taux de TVA, sur un dossier assujetti', action: 'Choisir leur taux de TVA', nb: recettesSansTva.length + recettesVentileesSansTva.length, cible: 'banque', severite: 'erreur', detail: 'Dans Banque, filtre « Rapprochés » : ils portent la pastille « TVA à choisir ».', exercice: datesDesMouvements([...recettesSansTva.map((m) => m.ligne), ...recettesVentileesSansTva]) },
+    { id: 'recettes-affectees-assujetti', label: 'encaissement[s] affecté[s] ou ventilé[s] en recette sans taux de TVA, sur un dossier assujetti', action: 'Choisir leur taux de TVA', nb: recettesSansTva.length + recettesVentileesSansTva.length, cible: 'banque', severite: 'erreur', detail: 'Dans Banque, filtre « Rapprochés » : ils portent la pastille « TVA à choisir ».', exercice: datesDesMouvements([...recettesSansTva.map((m) => m.ligne), ...recettesVentileesSansTva]) },
     // « Erreur » comme une pièce validée sans catégorie : le virement a l'air traité — il est classé —,
     // donc plus personne ne le regarde, et il manque au FEC. L'onglet Virements les montre et les écrit.
-    { id: 'virements-sans-ecriture', label: 'virement(s) personnel(s) sans écriture — absents du FEC et de la trésorerie', action: 'Écrire ces virements', nb: virementsAEcrire.length, cible: 'virements', severite: 'erreur' },
+    { id: 'virements-sans-ecriture', label: 'virement[s] personnel[s] sans écriture — absent[s] du FEC et de la trésorerie', action: 'Écrire ces virements', nb: virementsAEcrire.length, cible: 'virements', severite: 'erreur' },
     // « Erreur » pour la même raison : l'échéance a l'air payée, son prélèvement est rapproché, et rien ne
     // l'écrit. L'onglet Cotisations les montre et les écrit.
-    { id: 'cotisations-sans-ecriture', label: 'échéance(s) de cotisation payée(s) dont l’écriture manque ou n’est plus à jour — absentes du FEC', action: 'Écrire ces échéances', nb: cotisationsSansEcriture.length, cible: 'cotisations', severite: 'erreur' },
+    { id: 'cotisations-sans-ecriture', label: 'échéance[s] de cotisation payée[s] dont l’écriture manque ou n’est plus à jour — absente[s] du FEC', action: 'Écrire ces échéances', nb: cotisationsSansEcriture.length, cible: 'cotisations', severite: 'erreur' },
     // « Erreur » : un encaissement rapproché d'un appel compterait un remboursement comme une charge ; il
     // ne s'écrit pas, et l'échéance reste comptée à sa date. Le geste est d'annuler le rapprochement.
     // « Erreur » (COT-Q2) : la 2035 déduirait la part non déductible de leur CSG-CRDS, et la validation les refuse. Le geste
     // commence dans Banque (annuler le classement) et finit dans Cotisations (rapprocher d'une échéance, CSG-CRDS saisie).
     {
-      id: 'cotisations-classees-par-categorie', label: 'mouvement(s) de cotisations classé(s) par une catégorie au poste « Cotisations sociales personnelles » — leur CSG-CRDS reste dans la ligne 25 (BK) de la 2035',
+      id: 'cotisations-classees-par-categorie', label: 'mouvement[s] de cotisations classé[s] par une catégorie au poste « Cotisations sociales personnelles » — leur CSG-CRDS reste dans la ligne 25 (BK) de la 2035',
       action: 'Les passer par l’onglet Cotisations', nb: cotisationsClassees.length, cible: 'banque', severite: 'erreur',
       exercice: datesDesMouvements(cotisationsClassees.map((c) => c.ligne)),
       detail: cotisationsClassees.length > 0
         ? `${detailDesCotisationsClassees(cotisationsClassees)} Dans Banque, annulez leur classement, puis rapprochez chacun d’une échéance de l’onglet Cotisations, où sa CSG-CRDS se saisit.`
         : undefined,
     },
-    { id: 'cotisations-rapprochement-refuse', label: 'rapprochement(s) d’une échéance de cotisation qui ne peuvent pas s’écrire', action: 'Annuler ces rapprochements', nb: cotisationsRefusees.length, cible: 'banque', severite: 'erreur', detail: 'Dans Banque, filtre « Rapprochés » : ils portent la pastille « Ne s’écrit pas ».', exercice: datesDesMouvements(cotisationsRefusees.map((r) => r.ligne)) },
+    { id: 'cotisations-rapprochement-refuse', label: 'rapprochement[s] d’une échéance de cotisation qui ne [peut|peuvent] pas s’écrire', action: 'Annuler ces rapprochements', nb: cotisationsRefusees.length, cible: 'banque', severite: 'erreur', detail: 'Dans Banque, filtre « Rapprochés » : ils portent la pastille « Ne s’écrit pas ».', exercice: datesDesMouvements(cotisationsRefusees.map((r) => r.ligne)) },
     // Avant les autres points d'Écritures : ceux-là disent qu'il MANQUE quelque chose, celui-ci que
     // le brouillon compte quelque chose de faux — une charge immobilisée y est comptée deux fois.
-    { id: 'ecritures-sans-objet', label: 'écriture(s) que la pièce ne justifie plus', action: "Retirer l'écriture ou corriger la pièce", nb: ecrituresSansObjetDuDossier.length, cible: 'ecritures', severite: 'erreur' },
+    { id: 'ecritures-sans-objet', label: 'écriture[s] que la pièce ne justifie plus', action: "Retirer l'écriture ou corriger la pièce", nb: ecrituresSansObjetDuDossier.length, cible: 'ecritures', severite: 'erreur' },
     // Même famille qu'« écriture(s) que la pièce ne justifie plus », de l'autre côté de la relation :
     // là c'est le brouillon qui compte quelque chose de faux, ici c'est le relevé qui AFFIRME être
     // justifié. En « erreur » parce que ce n'est pas un travail en retard mais une donnée démontrée
@@ -909,29 +910,29 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // En « erreur » et non « attention » : ce n'est pas un travail en retard, c'est une déduction
     // qui part sur un document signé sans pièce derrière — et le registre est le seul écran qui
     // puisse encore la montrer, la piste d'audit ne couvrant pas les immobilisations.
-    { id: 'immos-sans-justificatif', label: 'immobilisation(s) dont le justificatif a été supprimé', action: "Retrouver le justificatif ou retirer l'immobilisation", nb: immosSansJustificatif.length, cible: 'immobilisations', severite: 'erreur' },
+    { id: 'immos-sans-justificatif', label: 'immobilisation[s] dont le justificatif a été supprimé', action: "Retrouver le justificatif ou retirer l'immobilisation", nb: immosSansJustificatif.length, cible: 'immobilisations', severite: 'erreur' },
     // « Erreur » : la 2035 compte la dotation depuis le registre, le FEC ne la porte que si elle est écrite —
     // les deux livrables diffèrent de la case CH, comme pour un virement personnel sans écriture.
     {
-      id: 'dotations-a-ecrire', label: 'dotation(s) aux amortissements à écrire ou qui ne suivent plus le registre',
+      id: 'dotations-a-ecrire', label: 'dotation[s] aux amortissements à écrire ou qui ne [suit|suivent] plus le registre',
       action: 'Écrire les dotations', nb: dotationsManquantes.length, cible: 'immobilisations', severite: 'erreur',
       detail: exercicesDesDotations.length > 0 ? `Exercice${exercicesDesDotations.length > 1 ? 's' : ''} : ${exercicesDesDotations.join(', ')}.` : undefined,
     },
     // « Erreur », pour la même raison : la 2035 compte le forfait en case BJ depuis le cadre 7, le FEC ne le porte
     // que s'il est écrit. Le cadre 7 vit dans l'onglet Informations, avec la carte qui écrit les forfaits.
     {
-      id: 'forfaits-a-ecrire', label: 'forfait(s) kilométrique(s) à écrire ou qui ne suivent plus le cadre 7',
+      id: 'forfaits-a-ecrire', label: 'forfait[s] kilométrique[s] à écrire ou qui ne [suit|suivent] plus le cadre 7',
       action: 'Écrire les forfaits', nb: forfaitsManquants.length, cible: 'informations', severite: 'erreur',
       detail: exercicesDesForfaits.length > 0 ? `Exercice${exercicesDesForfaits.length > 1 ? 's' : ''} : ${exercicesDesForfaits.join(', ')}.` : undefined,
     },
     // « Erreur » : en trésorerie, l'écriture d'une pièce payée en partie reste déséquilibrée, et le FEC la refuse.
-    { id: 'pieces-payees-en-partie', label: 'pièce(s) payée(s) en partie — un paiement manque ?', action: 'Rapprocher le paiement qui manque', nb: payeesEnPartie.length, cible: 'banque', severite: 'erreur', detail: 'Le mouvement qui paie le reste se rapproche depuis sa fiche, dans Banque : la pièce y est offerte pour son reste. Sous « Rapprochés », ses paiements portent la pastille « Reste … à payer ».' },
-    { id: 'rapproches-sans-objet', label: 'mouvement(s) bancaire(s) rapproché(s) sans justificatif', action: 'Annuler ou refaire ce rapprochement', nb: rapprochesSansObjet.length, cible: 'banque', severite: 'erreur', exercice: datesDesMouvements(rapprochesSansObjet) },
+    { id: 'pieces-payees-en-partie', label: 'pièce[s] payée[s] en partie — un paiement manque ?', action: 'Rapprocher le paiement qui manque', nb: payeesEnPartie.length, cible: 'banque', severite: 'erreur', detail: 'Le mouvement qui paie le reste se rapproche depuis sa fiche, dans Banque : la pièce y est offerte pour son reste. Sous « Rapprochés », ses paiements portent la pastille « Reste … à payer ».' },
+    { id: 'rapproches-sans-objet', label: 'mouvement[s] bancaire[s] rapproché[s] sans justificatif', action: 'Annuler ou refaire ce rapprochement', nb: rapprochesSansObjet.length, cible: 'banque', severite: 'erreur', exercice: datesDesMouvements(rapprochesSansObjet) },
     // La forme groupée du point ci-dessus : une part d'un virement qui règle plusieurs pièces a perdu la
     // sienne, ou les parts ne font plus le mouvement. « Erreur » pour la même raison.
-    { id: 'reglements-groupes-incoherents', label: 'virement(s) groupé(s) dont une part ne justifie plus rien ou dont les parts ne font plus le mouvement', action: 'Régler de nouveau ou annuler ces virements', nb: reglementsFaux.length, cible: 'banque', severite: 'erreur', exercice: datesDesIdsDeMouvements(reglementsFaux) },
+    { id: 'reglements-groupes-incoherents', label: 'virement[s] groupé[s] dont une part ne justifie plus rien ou dont les parts ne font plus le mouvement', action: 'Régler de nouveau ou annuler ces virements', nb: reglementsFaux.length, cible: 'banque', severite: 'erreur', exercice: datesDesIdsDeMouvements(reglementsFaux) },
     // « Erreur » : la 2035 compte la pièce une fois, et l'argent versé en trop n'y est nulle part.
-    { id: 'pieces-payees-en-trop', label: 'pièce(s) payée(s) plus que leur montant — un paiement en double ?', action: 'Annuler le paiement en trop', nb: payeesEnTrop.length, cible: 'banque', severite: 'erreur' },
+    { id: 'pieces-payees-en-trop', label: 'pièce[s] payée[s] plus que [son|leur] montant — un paiement en double ?', action: 'Annuler le paiement en trop', nb: payeesEnTrop.length, cible: 'banque', severite: 'erreur' },
     // LA CAISSE (étape C3b) : trois points en « erreur », que la validation reprend sous les mêmes identifiants — ils ne
     // paraissent que sur une caisse lue ; absente, la liste est celle d'hier.
     ...(caisseLue === null ? [] : [
@@ -941,8 +942,8 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         // Depuis C9b, aussi le paiement d'une pièce écrite dont la contrepartie manque ou ne suit plus : son remède est
         // « Régénérer » — le libellé le dit avec la migration, celui d'hier sans elle.
         id: 'caisse-a-reprendre', label: PAIEMENT_PAR_LA_CAISSE_EXPORTE
-          ? 'opération(s) de caisse dont l’écriture manque, ne suit plus l’opération ou ne peut plus s’écrire — à retirer et saisir de nouveau ; pour le paiement d’une pièce, à régénérer avec ses écritures'
-          : 'opération(s) de caisse dont l’écriture manque, ne suit plus l’opération ou ne peut plus s’écrire — à retirer et saisir de nouveau',
+          ? 'opération[s] de caisse dont l’écriture manque, ne suit plus l’opération ou ne peut plus s’écrire — à retirer et saisir de nouveau ; pour le paiement d’une pièce, à régénérer avec ses écritures'
+          : 'opération[s] de caisse dont l’écriture manque, ne suit plus l’opération ou ne peut plus s’écrire — à retirer et saisir de nouveau',
         action: 'Voir la caisse', nb: caisseAReprendre.length, cible: 'caisse' as const, severite: 'erreur' as const,
         detail: caisseAReprendre.length > 0 ? detailDesOperationsAReprendre(caisseAReprendre) : undefined,
       },
@@ -958,7 +959,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       // fois. « Erreur » : le bilan de l'exercice porterait la caisse en double.
       ...(!PAIEMENT_PAR_LA_CAISSE_EXPORTE ? [] : [{
         id: 'caisse-mouvements-avant-ouverture',
-        label: 'mouvement(s) du relevé classé(s) sur la caisse et daté(s) d’avant l’ouverture du dossier — leurs espèces sont déjà dans les comptes repris : à retirer de la caisse',
+        label: 'mouvement[s] du relevé classé[s] sur la caisse et daté[s] d’avant l’ouverture du dossier — [ses|leurs] espèces sont déjà dans les comptes repris : à retirer de la caisse',
         action: 'Voir ces mouvements', nb: avantLOuverture.length, cible: 'banque' as const, severite: 'erreur' as const,
         exercice: datesDesMouvements(avantLOuverture),
         detail: avantLOuverture.length > 0
@@ -968,7 +969,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       // CAISSE-Q2, (A) : la saisie d'une recette reconnaît les espèces des factures de son jour ; un encaissement enregistré,
       // retiré ou rattaché depuis change ce jour-là, et le total saisi se revoit.
       {
-        id: 'recettes-de-caisse-a-revoir', label: 'recette(s) en espèces dont le jour a changé depuis la saisie — un encaissement en espèces d’une facture enregistré, retiré ou rattaché depuis',
+        id: 'recettes-de-caisse-a-revoir', label: 'recette[s] en espèces dont le jour a changé depuis la saisie — un encaissement en espèces d’une facture enregistré, retiré ou rattaché depuis',
         action: 'Voir la caisse', nb: recettesARevoir.length, cible: 'caisse' as const, severite: 'erreur' as const,
         detail: recettesARevoir.length > 0 && etatDeLaCaisse !== null ? detailDesRecettesARevoir(recettesARevoir, etatDeLaCaisse) : undefined,
       },
@@ -976,7 +977,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       // reprend sous le même identifiant. Avec la migration seulement : sans elle, aucun paiement par la caisse.
       ...(!PAIEMENT_PAR_LA_CAISSE_EXPORTE ? [] : [{
         id: 'caisse-paiements-a-retirer',
-        label: `paiement(s) en espèces que leur pièce contredit depuis — un type ou un montant changé : ${motsDuRemedeSelon(CORRECTION_DU_PAIEMENT_EXPORTEE).point}`,
+        label: `paiement[s] en espèces que [sa|leur] pièce contredit depuis — un type ou un montant changé : ${motsDuRemedeSelon(CORRECTION_DU_PAIEMENT_EXPORTEE).point}`,
         action: 'Voir la caisse', nb: paiementsARetirer.length, cible: 'caisse' as const, severite: 'erreur' as const,
         detail: paiementsARetirer.length > 0 ? detailDesPaiementsARetirer(paiementsARetirer) : undefined,
       }]),
@@ -1006,21 +1007,21 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // L'onglet Inventaire MONTRE ce qu'ils comptent : la déclaration de l'exercice affiché, et chaque régularisation « à jour »
     // ou « à recomposer » par le même juge ; le détail nomme les exercices à choisir. Sans objet, aucun ne compte.
     {
-      id: 'inventaire-a-declarer', label: 'exercice(s) clos dont l’inventaire n’est pas déclaré', action: 'Déclarer l’inventaire',
+      id: 'inventaire-a-declarer', label: 'exercice[s] clos dont l’inventaire n’est pas déclaré', action: 'Déclarer l’inventaire',
       nb: inventaire.aDeclarer.length, cible: 'inventaire', severite: 'attention',
       detail: inventaire.aDeclarer.length === 0 ? undefined
         : `Exercice${inventaire.aDeclarer.length > 1 ? 's' : ''} ${exercicesEnMots(inventaire.aDeclarer)} : la validation attend `
           + 'l’inventaire déclaré, même sans aucune régularisation.',
     },
     {
-      id: 'regularisations-a-recomposer', label: 'régularisation(s) d’inventaire dont les écritures ne sont plus à jour',
+      id: 'regularisations-a-recomposer', label: 'régularisation[s] d’inventaire dont les écritures ne sont plus à jour',
       action: 'Recomposer dans l’inventaire', nb: inventaire.aRecomposer.length, cible: 'inventaire', severite: 'attention',
       detail: inventaire.aRecomposer.length === 0 ? undefined
         : `Dans l’onglet Inventaire, sur ${inventaire.aRecomposer.length > 1 ? 'les exercices' : 'l’exercice'} `
           + `${exercicesEnMots(inventaire.aRecomposer.map((o) => o.exercice))} : chacune s’y dit « à recomposer ».`,
     },
     {
-      id: 'extournes-a-reprendre', label: 'régularisation(s) d’un exercice validé sans leur extourne entière au 1er janvier suivant',
+      id: 'extournes-a-reprendre', label: 'régularisation[s] d’un exercice validé sans [son|leur] extourne entière au 1er janvier suivant',
       action: 'Voir l’inventaire', nb: inventaire.extournesAReprendre.length, cible: 'inventaire', severite: 'attention',
       detail: inventaire.extournesAReprendre.length === 0 ? undefined
         : `Constatées en ${exercicesEnMots(inventaire.extournesAReprendre.map((o) => o.exercice))} : l’exercice suivant ne se `
@@ -1033,17 +1034,17 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // calcul de SA période (lib/declarationTva.ts). Ne pas le remettre ici tant que la régularisation
     // d'une période déjà déposée (lignes 5B et 2C) n'est pas modélisée : l'écart y resterait
     // signalé en erreur même une fois régularisé.
-    { id: 'confiance-basse', label: 'pièce(s) à faible confiance d\'extraction, à vérifier', action: 'Vérifier ces pièces', nb: piecesConfianceBasse.length, cible: 'pieces', severite: 'attention', detail: detailPiecesSansDate(piecesConfianceBasse), exercice: datesDesPieces(piecesConfianceBasse) },
+    { id: 'confiance-basse', label: 'pièce[s] à faible confiance d\'extraction, à vérifier', action: 'Vérifier ces pièces', nb: piecesConfianceBasse.length, cible: 'pieces', severite: 'attention', detail: detailPiecesSansDate(piecesConfianceBasse), exercice: datesDesPieces(piecesConfianceBasse) },
     // Une pièce reçue que ses preuves rattachent à deux factures émises, ou dont l'identité dit une autre nature que la
     // facture qu'elle désigne : elle n'est la jumelle d'aucune, donc d'aucun des deux contrôles du dessus (ligne 28.6).
-    { id: 'jumelles-incoherentes', label: 'pièce(s) reçue(s) dont les preuves contredisent une facture émise', action: 'Vérifier ces pièces', nb: jumellesIncoherentes.length, cible: 'pieces', severite: 'attention', detail: detailJumellesIncoherentes(jumellesIncoherentes, facturesEmises, toutesPieces) },
+    { id: 'jumelles-incoherentes', label: 'pièce[s] reçue[s] dont les preuves contredisent une facture émise', action: 'Vérifier ces pièces', nb: jumellesIncoherentes.length, cible: 'pieces', severite: 'attention', detail: detailJumellesIncoherentes(jumellesIncoherentes, facturesEmises, toutesPieces) },
     // LA JUMELLE INVERSÉE (ligne 28.65, étape VF6e ; lib/ventesJumelles.ts). « Attention » : rien n'est faux tant que la pièce
     // n'est pas validée — la base refuse de la valider sans sa marque (G3) —, et une pièce validée avant la bascule compte
     // comme hier ; dans Justificatifs, elle porte la pastille « À désigner : c’est la facture … », et sa fiche la désigne.
-    { id: 'exemplaires-a-designer', label: 'pièce(s) de vente qui correspondent à une facture émise : à désigner comme l’exemplaire de cette facture', action: 'Désigner ces pièces', nb: aDesigner.length, cible: 'pieces', severite: 'attention', detail: detailPiecesADesigner(aDesigner, facturesEmises, toutesPieces) },
+    { id: 'exemplaires-a-designer', label: 'pièce[s] de vente qui [correspond|correspondent] à une facture émise : à désigner comme l’exemplaire de cette facture', action: 'Désigner ces pièces', nb: aDesigner.length, cible: 'pieces', severite: 'attention', detail: detailPiecesADesigner(aDesigner, facturesEmises, toutesPieces) },
     // Le symptôme d'une déclaration à tort (VF6-Q4) : un montant égal ne prouve rien — deux prestations du même prix sont
     // possibles —, d'où l'« attention ». Le détail nomme chaque pièce, que la recherche de Justificatifs retrouve.
-    { id: 'ventes-hors-factures-a-verifier', label: 'pièce(s) déclarée(s) vente hors des factures dont le montant est celui d’une facture source sans exemplaire validé', action: 'Vérifier ces pièces', nb: horsFacturesAVerifier.length, cible: 'pieces', severite: 'attention', detail: detailVentesHorsFacturesAVerifier(horsFacturesAVerifier, facturesEmises, toutesPieces) },
+    { id: 'ventes-hors-factures-a-verifier', label: 'pièce[s] déclarée[s] vente hors des factures dont le montant est celui d’une facture source sans exemplaire validé', action: 'Vérifier ces pièces', nb: horsFacturesAVerifier.length, cible: 'pieces', severite: 'attention', detail: detailVentesHorsFacturesAVerifier(horsFacturesAVerifier, facturesEmises, toutesPieces) },
     // Un statut à préciser n'est pas une erreur : le dossier retient ses pièces TVA comprise, comme avant que le
     // statut existe. Mais la mention de ses factures et ce qu'il doit à la facturation électronique en dépendent
     // (lib/statutTva.ts), et c'est un réglage à faire une fois — d'où le bloc « Paramétrage ».
@@ -1051,27 +1052,27 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       id: 'statut-tva', label: 'Statut de TVA à préciser — la mention de ses factures et ce qu’il doit à la facturation électronique en dépendent',
       action: 'Préciser le statut', nb: statutTva == null ? 1 : 0, cible: 'tva', severite: 'attention', sansNombre: true,
     },
-    { id: 'comptes-manquants', label: 'catégorie(s) sans compte comptable', action: 'Compléter le compte comptable', nb: catSansCompte.length, cible: 'ecritures', severite: 'attention' },
-    { id: 'postes-manquants', label: 'catégorie(s) sans poste 2035', action: 'Compléter le poste 2035', nb: catSansPoste.length, cible: 'cloture', severite: 'attention' },
+    { id: 'comptes-manquants', label: 'catégorie[s] sans compte comptable', action: 'Compléter le compte comptable', nb: catSansCompte.length, cible: 'ecritures', severite: 'attention' },
+    { id: 'postes-manquants', label: 'catégorie[s] sans poste 2035', action: 'Compléter le poste 2035', nb: catSansPoste.length, cible: 'cloture', severite: 'attention' },
     {
       id: 'comptes-sur-plusieurs-postes', label: LIBELLE_COMPTES_SUR_PLUSIEURS_POSTES, action: 'Revoir le poste de ces catégories',
       nb: comptesMultiPostes.length, cible: 'cloture', severite: 'attention', detail: detailDesComptesSurPlusieursPostes(comptesMultiPostes),
     },
-    { id: 'sans-tva', label: 'pièce(s) validée(s) sans TVA renseignée', action: 'Compléter la TVA', nb: sansTva.length, cible: 'ecritures', severite: 'attention' },
+    { id: 'sans-tva', label: 'pièce[s] validée[s] sans TVA renseignée', action: 'Compléter la TVA', nb: sansTva.length, cible: 'ecritures', severite: 'attention' },
     {
       id: 'sans-contrepartie',
       // En engagement, une facture sans règlement est une dette ou une créance qui court encore : le
       // point dit ce qui manque — un paiement rapproché —, pas une écriture incomplète.
-      label: modele.mode === 'engagement' ? 'facture(s) sans règlement rapproché' : 'écriture(s) en attente de rapprochement bancaire',
+      label: modele.mode === 'engagement' ? 'facture[s] sans règlement rapproché' : 'écriture[s] en attente de rapprochement bancaire',
       action: 'Voir les écritures à rapprocher', nb: nbSansContrepartie, cible: 'banque', severite: 'attention',
     },
     {
       id: 'pieces-en-attente-de-paiement',
-      label: 'pièce(s) validée(s) qu’aucun paiement ne règle — rien ne s’écrit pour elles avant leur paiement',
+      label: 'pièce[s] validée[s] qu’aucun paiement ne règle — rien ne s’écrit pour [elle|elles] avant [son|leur] paiement',
       action: 'Rapprocher leur paiement', nb: enAttenteDePaiement.length, cible: 'banque', severite: 'attention',
       detail: detailPiecesSansDate(enAttenteDePaiement), exercice: datesDesPieces(enAttenteDePaiement),
     },
-    { id: 'lignes-non-rapprochees', label: 'ligne(s) bancaire(s) non rapprochée(s)', action: 'Voir les opérations à rapprocher', nb: lignesNonRapprochees.length, cible: 'banque', severite: 'attention', exercice: datesDesMouvements(lignesNonRapprochees) },
+    { id: 'lignes-non-rapprochees', label: 'ligne[s] bancaire[s] non rapprochée[s]', action: 'Voir les opérations à rapprocher', nb: lignesNonRapprochees.length, cible: 'banque', severite: 'attention', exercice: datesDesMouvements(lignesNonRapprochees) },
     // En trésorerie, la note de frais de l'exploitant rapprochée de son remboursement (conception 58, § 2.1 ;
     // lib/noteDeFraisEnTresorerie.ts) : sa charge tombe à la date du virement. Dit, à reclasser, jamais réécrit seul.
     {
@@ -1089,7 +1090,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // jusqu'à VF7, qui les rendra préalables à la validation (conception d'EC-Q3, § 11) ; prealablesValidation.test.ts les
     // tient pour écartés d'ici là. Un mouvement réservé se voit dans Banque, sous sa pastille, et sa fiche le classe.
     {
-      id: 'mouvements-reserves', label: 'mouvement(s) réservé(s) à des encaissements de factures, à classer',
+      id: 'mouvements-reserves', label: 'mouvement[s] réservé[s] à des encaissements de factures, à classer',
       action: 'Classer ces mouvements', nb: mouvementsReserves.length, cible: 'banque', severite: 'attention',
       exercice: datesDesIdsDeMouvements(mouvementsReserves.map((m) => m.id)),
       detail: 'Dans Banque, filtre « Non rapprochés » : ils portent la pastille « Réservé à l’encaissement de la facture … ». Leur fiche les classe par leurs encaissements.',
@@ -1100,7 +1101,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // décembre et crédité en janvier est un en-cours légitime : d'où l'« attention », que VF7 ne durcira que pour un
     // virement ou un prélèvement.
     {
-      id: 'encaissements-sans-mouvement', label: 'encaissement(s) de factures par virement, prélèvement, chèque, carte ou effet sans mouvement du relevé',
+      id: 'encaissements-sans-mouvement', label: 'encaissement[s] de factures par virement, prélèvement, chèque, carte ou effet sans mouvement du relevé',
       action: 'Voir ces règlements', nb: encaissementsSansMouvement.length, cible: 'factures', severite: 'attention',
       detail: ventes.etat === 'lue' && encaissementsSansMouvement.length > 0 ? detailDesEncaissementsSansMouvement(ventes) : undefined,
     },
@@ -1110,7 +1111,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // puis le classe sur la caisse. Il ne paraît que sur une caisse lue.
     ...(caisseLue === null ? [] : [
       {
-        id: 'versements-especes-en-recette', label: 'crédit(s) du relevé dont le libellé dit un versement d’espèces, rangé(s) en recette — des espèces que la caisse compte peut-être déjà',
+        id: 'versements-especes-en-recette', label: 'crédit[s] du relevé dont le libellé dit un versement d’espèces, rangé[s] en recette — des espèces que la caisse compte peut-être déjà',
         action: 'Voir ces mouvements', nb: versementsEnRecette.length, cible: 'banque' as const, severite: 'attention' as const,
         exercice: datesDesMouvements(versementsEnRecette),
         detail: versementsEnRecette.length > 0
@@ -1123,7 +1124,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       // (`pieces-a-valider`, qui la compte quelle que soit sa date). Avec la migration seulement.
       ...(!PAIEMENT_PAR_LA_CAISSE_EXPORTE ? [] : [{
         id: 'pieces-a-valider-payees-par-la-caisse',
-        label: 'pièce(s) à valider payée(s) par la caisse — leur sortie d’espèces ne s’écrit qu’une fois la pièce validée et ses écritures générées',
+        label: 'pièce[s] à valider payée[s] par la caisse — [sa|leur] sortie d’espèces ne s’écrit qu’une fois la pièce validée et ses écritures générées',
         action: 'Valider ces pièces', nb: new Set(piecesAValiderPayees.map((x) => x.piece.id)).size, cible: 'pieces' as const,
         severite: 'attention' as const, exercice: datesDesPieces(piecesAValiderPayees.map((x) => x.piece)),
         detail: piecesAValiderPayees.length > 0 ? detailDesPaiementsDePiecesAValider(piecesAValiderPayees) : undefined,
@@ -1132,7 +1133,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // « Attention » et non « erreur » : ignorer est le bon geste pour un doublon, et rien ne les distingue d'ici d'un
     // mouvement réel oublié. Le point les montre avec ce qu'ils emportent, le cabinet tranche.
     {
-      id: 'mouvements-ignores', label: 'mouvement(s) ignoré(s), absent(s) du FEC — un doublon, ou un mouvement à classer ?',
+      id: 'mouvements-ignores', label: 'mouvement[s] ignoré[s], absent[s] du FEC — un doublon, ou un mouvement à classer ?',
       action: 'Voir les mouvements ignorés', nb: ignoresHorsFec.length, cible: 'banque', severite: 'attention',
       exercice: datesDesMouvements(ignoresHorsFec),
       detail: `Dans Banque, filtre « Ignorés »${montantsIgnores ? ` : ${montantsIgnores}` : ''}. Un doublon reste ignoré ; un mouvement réel se remet à traiter et se classe.`,
@@ -1141,7 +1142,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // qu'il soldait reparaît simplement ouverte. La liste qui dit pourquoi, et d'où le défaire, est sous les comptes de
     // tiers de la Balance des comptes.
     {
-      id: 'lettrages-qui-ne-tiennent-plus', label: 'lettrage(s) fait(s) à la main qui ne se solde(nt) plus',
+      id: 'lettrages-qui-ne-tiennent-plus', label: 'lettrage[s] fait[s] à la main qui ne se [solde|soldent] plus',
       action: 'Voir les comptes de tiers', nb: lettragesQuiNeTiennentPlus.length, cible: 'statistiques', severite: 'attention',
       detail: 'Ils ne sont pas portés au FEC : la liste « Lettrages faits à la main », sous les comptes de tiers, dit pourquoi et les défait.',
     },
@@ -1149,15 +1150,15 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // que rien ne solde, et son prélèvement ne trouve aucune déclaration à laquelle se rapprocher. Un dossier au régime
     // simplifié dépose jusqu'aux exercices de 2026 une CA12 que l'application ne prépare pas : le détail le dit.
     {
-      id: 'periodes-tva-non-declarees', label: 'période(s) de TVA dont la déclaration n’est pas enregistrée — leur TVA reste aux comptes 4457 et 4456',
+      id: 'periodes-tva-non-declarees', label: 'période[s] de TVA dont la déclaration n’est pas enregistrée — [sa|leur] TVA reste aux comptes 4457 et 4456',
       action: 'Préparer ces déclarations', nb: periodesTvaEnRetard.length, cible: 'tva', severite: 'attention',
       detail: `${libellesEnRetard}. Une CA3 déposée ailleurs s’enregistre dans l’onglet TVA ; jusqu’aux exercices de 2026, un dossier au régime simplifié dépose une CA12, que l’application ne prépare pas.`,
     },
     // « Attention » et non « erreur » : c'est un travail en retard — le prélèvement est dans le relevé, à
     // traiter —, pas une donnée démontrée fausse. Mais il dit ce que le retard coûte.
-    { id: 'echeances-emprunt-non-rapprochees', label: 'échéance(s) d’emprunt couverte(s) par le relevé sans mouvement rapproché — intérêts non comptés', action: 'Rapprocher ces prélèvements', nb: echeancesManquantes.length, cible: 'banque', severite: 'attention' },
+    { id: 'echeances-emprunt-non-rapprochees', label: 'échéance[s] d’emprunt couverte[s] par le relevé sans mouvement rapproché — intérêts non comptés', action: 'Rapprocher ces prélèvements', nb: echeancesManquantes.length, cible: 'banque', severite: 'attention' },
     {
-      id: 'previsionnelles-sans-paiement', label: 'échéance(s) prévisionnelle(s) de cotisation qu’aucun prélèvement ne paie alors que le relevé couvre leur date — l’appel définitif l’a peut-être remplacée',
+      id: 'previsionnelles-sans-paiement', label: 'échéance[s] prévisionnelle[s] de cotisation qu’aucun prélèvement ne paie alors que le relevé couvre [sa|leur] date — l’appel définitif l’a peut-être remplacée',
       action: 'Retirer ou rapprocher ces échéances', nb: previsionnellesImpayees.length, cible: 'cotisations', severite: 'attention',
       detail: 'Comptées à leur échéance, elles s’ajoutent dans la 2035 à l’appel qui les a remplacées. Dans Cotisations, elles portent le badge « Prévisionnel ».',
     },
@@ -1165,7 +1166,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // (jours réels, arrondis) que le cabinet peut accepter ; mais une valeur, une mise en service ou une durée qui ne sont pas
     // celles de l'ancien tableau faussent la case CH, chaque année. Le détail nomme chaque compte, ses deux cumuls, l'écart.
     {
-      id: 'amortissements-repris-en-ecart', label: 'compte(s) d’amortissement dont la balance reprise ne porte pas le cumul que le registre calcule à l’ouverture',
+      id: 'amortissements-repris-en-ecart', label: 'compte[s] d’amortissement dont la balance reprise ne porte pas le cumul que le registre calcule à l’ouverture',
       action: 'Vérifier ces biens', nb: repriseDesBiens?.ecarts.length ?? 0, cible: 'immobilisations', severite: 'attention',
       detail: repriseDesBiens !== null && repriseDesBiens.ecarts.length > 0 ? detailDesEcartsDeLaReprise(repriseDesBiens, CUMUL_REPRIS_PREVU) : undefined,
     },
@@ -1206,11 +1207,14 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       detail: DETAIL_DES_BORDEREAUX_DEPOSES,
     },
     {
-      id: 'amortissements-repris-sous-un-autre-numero', label: 'compte(s) d’amortissement de la balance reprise sous un autre numéro que celui de l’application — non confronté(s) au registre',
+      id: 'amortissements-repris-sous-un-autre-numero', label: 'compte[s] d’amortissement de la balance reprise sous un autre numéro que celui de l’application — non confronté[s] au registre',
       action: 'Voir le registre', nb: repriseDesBiens?.sousUnAutreNumero.length ?? 0, cible: 'immobilisations', severite: 'attention',
       detail: repriseDesBiens !== null && repriseDesBiens.sousUnAutreNumero.length > 0 ? detailDesAmortissementsSousUnAutreNumero(repriseDesBiens) : undefined,
     },
   ]
+  // Chaque libellé s'accorde avec son nombre (lib/pluriel.ts) : écrit en gabarit, « pièce[s] validée[s] », il se dit
+  // « 1 pièce validée » ou « 3 pièces validées », jamais « pièce(s) ». Un point sans nombre n'en porte pas.
+  const tousLesPointsATraiter = pointsEcrits.map((p) => ({ ...p, label: formeDuGroupe(p.nb, p.label) }))
   const pointsATraiter = tousLesPointsATraiter.filter((p) => p.nb > 0)
   // Trois groupes distincts (voir audit ergonomie) plutôt qu'un seul total mélangeant des natures très
   // différentes ("315 à vérifier" ne dit rien d'actionnable si 312 sont des lignes bancaires courantes
@@ -1257,7 +1261,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: `cotisations-${ex.annee}`,
         label: `Appels de cotisation ${ex.annee}`,
         ok: cotisationsEx.length > 0,
-        detail: cotisationsEx.length > 0 ? `${cotisationsEx.length} échéance(s) enregistrée(s)` : 'Aucune échéance enregistrée pour cet exercice',
+        detail: cotisationsEx.length > 0 ? accorderLeGroupe(cotisationsEx.length, 'échéance[s] enregistrée[s]') : 'Aucune échéance enregistrée pour cet exercice',
         cible: 'cotisations',
         action: 'Voir les cotisations',
       },
@@ -1270,7 +1274,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         // n'appartiennent à aucun exercice, et la répéter sous chacun ferait croire à un manque par
         // exercice.
         detail: (piecesEx.length > 0
-          ? `${piecesEx.length} pièce(s) datée(s) de cet exercice`
+          ? accorderLeGroupe(piecesEx.length, 'pièce[s] datée[s] de cet exercice')
           : 'Aucune pièce datée de cet exercice') + (ex.annee === anneeCourante ? mentionSansDate : ''),
         cible: 'pieces',
         action: 'Voir les pièces',

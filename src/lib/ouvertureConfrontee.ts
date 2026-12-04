@@ -4,6 +4,7 @@ import {
   type IdRubriqueActif, type IdRubriquePassif,
 } from './bilan'
 import { formatDate, formatMoney } from './format'
+import { forme } from './pluriel'
 import { compteDuResultat, compteQuiRecoit, etatDeLOuverture, ouvertureDeLExercice, soldesAReporter } from './reportDesSoldes'
 
 // L'OUVERTURE D'UN EXERCICE CONFRONTÉE AU BILAN QUI LA PRÉCÈDE — ligne 33 de la feuille de route, troisième brique
@@ -84,7 +85,6 @@ export type ConfrontationDeLOuverture =
   }
 
 const parNumero = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
-const pluriel = (n: number, singulier: string, plurielForme: string) => (n > 1 ? plurielForme : singulier)
 const centimes = (sens: 'debit' | 'credit', montant: number) => (sens === 'debit' ? 1 : -1) * Math.round(montant * 100)
 
 const sansObjet = (exercice: number, code: CodeSansObjet, texte: string): ConfrontationDeLOuverture =>
@@ -238,8 +238,8 @@ export function confronterLOuverture(entrees: Omit<EntreesDuBilan, 'inventaire'>
   const k = ecartsDeCompte.length
   const r = ecartsDeRubrique.length
   const combien = [
-    k > 0 ? `${k} ${pluriel(k, 'compte', 'comptes')}` : null,
-    r > 0 ? `${r} ${pluriel(r, 'rubrique', 'rubriques')} du bilan` : null,
+    k > 0 ? `${k} ${forme(k, 'compte', 'comptes')}` : null,
+    r > 0 ? `${r} ${forme(r, 'rubrique', 'rubriques')} du bilan` : null,
   ].filter(Boolean).join(' et ')
   return {
     etat: 'ecarts', exercice: n, precedent: p, comptes: ecartsDeCompte, rubriques: ecartsDeRubrique, regle,
@@ -272,8 +272,8 @@ export function ouvertureEnEcart(c: Extract<ConfrontationDeLOuverture, { etat: '
   const k = c.comptes.length
   const r = c.rubriques.length
   const combien = [
-    k > 0 ? `${k} ${pluriel(k, 'compte', 'comptes')}` : null,
-    r > 0 ? `${r} ${pluriel(r, 'rubrique', 'rubriques')} du bilan` : null,
+    k > 0 ? `${k} ${forme(k, 'compte', 'comptes')}` : null,
+    r > 0 ? `${r} ${forme(r, 'rubrique', 'rubriques')} du bilan` : null,
   ].filter(Boolean).join(' et ')
   const sousUneRubrique = new Set(c.rubriques.flatMap((x) => x.comptes))
   const aPart = c.comptes.filter((e) => !sousUneRubrique.has(e.compte)).map((e) => e.compte)

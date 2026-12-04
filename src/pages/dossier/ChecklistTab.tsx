@@ -6,6 +6,7 @@ import { typo } from '../../lib/typographie'
 import { finDePhrase, messageErreur } from '../../lib/messageErreur'
 import type { ModeleComptable } from '../../lib/engagement'
 import { ajouterJours, anneeEtMoisEcoules, aujourdHuiAParis, formatDate, formatMoney, premierJourDuMoisCourant } from '../../lib/format'
+import { accorderLeGroupe } from '../../lib/pluriel'
 import { SANS_IMPOT_SUR_LES_SOCIETES, echeanceDuModeComptable, estEcheanceDeLImpot, prochainesEcheancesDuDossier } from '../../lib/echeancesFiscales'
 import { calculerEvolutionMensuelle, soldesFinDeMois } from '../../lib/tableauPilotage'
 import { banquesDuDossier, banqueDesLecteurs } from '../../lib/banqueDuMouvement'
@@ -390,7 +391,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
             libelle={`Relevés ${anneeCourante}`}
             valeur={moisEcoules === 0 ? '—' : <>{moisRecus}<small>/ {moisEcoules}</small></>}
             statut={moisEcoules === 0 ? 'neutral' : moisManquants.length > 0 ? 'warning' : 'ok'}
-            detail={moisEcoules === 0 ? 'aucun mois encore révolu' : moisManquants.length > 0 ? `${moisManquants.length} mois manquant(s)` : 'tous les mois reçus'}
+            detail={moisEcoules === 0 ? 'aucun mois encore révolu' : moisManquants.length > 0 ? accorderLeGroupe(moisManquants.length, 'mois manquant[s]') : 'tous les mois reçus'}
             onClick={() => onNavigate('banque')}
           />
         </div>
@@ -399,7 +400,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
             libelle="Anomalies"
             valeur={pointsTravail.reduce((s, p) => s + p.nb, 0)}
             statut={nbErreurs > 0 ? 'danger' : pointsTravail.length > 0 ? 'warning' : 'ok'}
-            detail={nbErreurs > 0 ? `${nbErreurs} point(s) qui bloquent la validation` : pointsTravail.length > 0 ? 'à traiter' : 'rien à signaler'}
+            detail={nbErreurs > 0 ? accorderLeGroupe(nbErreurs, 'point[s] qui [bloque|bloquent] la validation') : pointsTravail.length > 0 ? 'à traiter' : 'rien à signaler'}
           />
         </div>
 
