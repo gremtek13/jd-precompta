@@ -95,11 +95,10 @@ catégorie hors des quatre (biologiste…), une année hors de 2023 à 2026, un 
 
 ## 6. Les étapes de branchement restantes
 
-1. **MEDS2, la base** (migration à préparer, MEDS1-Q8) : une table par dossier et exercice, à côté de `parametres_des_cotisations`,
-   portant le secteur (que la 2035-A dit aussi par son code C0 à C3 du cadre 1), la catégorie, l'option des 2 % et la date de
-   sa saisie, le total des honoraires conventionnels du relevé SNIR (MEDS1-Q3) et le dépôt de la 2035 ; `admin_du_dossier`,
-   `to authenticated`, la porte et la restrictive `deux_facteurs`, au plan de sauvegarde derrière son drapeau ; aucune branche
-   client.
+1. **MEDS2, la base** — PRÉPARÉE le 04/12/2026, pas appliquée (la préparée 31, `deductions_du_medecin`, sur la recommandation (A)
+   de MEDS1-Q8 que le cabinet n'a pas tranchée ; § 8) : une ligne par dossier et exercice, le cabinet seul. Restent, le jour du
+   collage, le plan de sauvegarde (son bloc dans `supabase/essais/restauration.sql`) et la lecture, le drapeau
+   `DEDUCTIONS_DU_MEDECIN_PREVUES` levé avec eux.
 2. **MEDS3, les frais couverts** (MEDS1-Q9) : une marque « couvert par les 2 % » sur les catégories du dossier ; en option, une
    écriture sous elle est une attention de la Vue d'ensemble et des préalables (la règle du § 130) ; l'adhérent les range au
    compte de l'exploitant (§ 140).
@@ -139,3 +138,49 @@ catégorie hors des quatre (biologiste…), une année hors de 2023 à 2026, un 
   une attention d'écart. **Recommandation : (A)** ; (B) laisse les conditions sans trace.
 - **MEDS1-Q9 — Les frais couverts.** (A) une marque par catégorie du dossier, posée par le cabinet (MEDS3) ; (B) un montant
   déclaré chaque année. **Recommandation : (A)**, le renoncement se lit alors dans les écritures elles-mêmes.
+
+## 8. MEDS2 : la table, préparée (04/12/2026)
+
+`supabase/preparees/20261205010000_deductions_du_medecin.sql` (la préparée 31, par l'outil : aucune suppression), son retour à
+coller, son essai `supabase/essais/deductionsDuMedecin.sql` ; `lib/deductionsDuMedecinEnBase.ts` (le drapeau baissé, les refus de
+la garde mot pour mot, les contraintes) confronté à la migration, à l'essai et au module de calcul.
+
+- **Ce qu'elle garde** : les entrées déclarées du module, chacune nulle tant qu'elle n'est pas dite (le module dit alors « … manque »,
+  jamais un défaut) — `secteur`, `categorie`, `option_2_pourcent`, `honoraires_conventionnels_centimes` (en centimes entiers, à la
+  borne de `saisies_2035`, où DG et DH iront), `depot_de_la_2035` — et `option_2_pourcent_saisie_le`, la date de chaque changement
+  de l'option, tenue par la base sans la juger (H8 ; à la pose, une date dite est gardée, pour la restauration).
+- **Ce qu'elle ne garde pas** : le régime (la 2035 est la déclaration contrôlée), le mode d'exercice (MEDS2-Q2), les frais
+  couverts (MEDS3), les recettes brutes (la 2035-A, MEDS1-Q2).
+- **Ses contraintes** redisent les refus de forme du module : les trois listes fermées, un montant entier positif ou nul, une année
+  de 2023 à 2100 (l'option d'une année que le module ne juge pas encore se dit a priori ; le calcul la refuse sous ses mots). Ce
+  que le module écarte (le secteur II, le non conventionné, la 2035 hors délai) se garde : le calcul en dit la raison.
+- **Sa policy** : le cabinet du dossier (`admin_du_dossier`), aucune branche client. Une lecture du client « Banque » ne se
+  justifierait qu'avec MEDS5 (« Ma simulation ») et passerait par une fonction présentée au cabinet.
+- **Sa garde** : la ligne d'une année validée ou figée ne se pose, ne change ni ne se retire, pour tout auteur, la suppression du
+  dossier exceptée (la restauration passe : `exercices_valides` se restaure en dernier) ; une ligne ne change ni de dossier ni
+  d'année. La porte d'accès en clair, la restrictive `deux_facteurs` sous condition.
+- **Restent** : le plan de sauvegarde et la lecture (ci-dessus), MEDS3 à MEDS6, l'essai et `rls.sql` rejoués en production après
+  l'application.
+
+- **MEDS2-Q1 — Le volet social en dit déjà une partie.** Depuis 2025, `volet_social_pamc` garde la profession
+  (`medecin_secteur_1`, `medecin_secteur_2`), les honoraires conventionnés (DSAV) et leurs dépassements (DSAW) : le secteur et
+  DSAV − DSAW (MEDS1-Q3 (A)) redisent deux colonnes de la table. (A) garder les deux colonnes : elles couvrent 2023, 2024 et le non
+  conventionné, et se figent avec la 2035, quand aucune garde de validation ne fige le volet social (d'après l'export) ; MEDS4 les
+  propose du volet social quand il est dit, un écart y est une attention, jamais un refus ; (B) les retirer avant le collage et lire
+  le volet social : une seule source, mais rien avant 2025 et aucune trace figée. **Recommandation : (A).**
+- **MEDS2-Q2 — Le mode d'exercice.** (A) MEDS4 le tire de `dossiers.forme_juridique` : « 1000 » (entrepreneur individuel),
+  individuel ; toute autre catégorie (une société, une société créée de fait ou en participation), hors du calcul ; nulle,
+  « … manque » ; (B) une colonne de la table, dite chaque année. **Recommandation : (A)** : une donnée que le cabinet écrit déjà,
+  jamais deux fois.
+- **MEDS2-Q3 — Le dépôt de la 2035**, connu après la validation, qui précède le dépôt. (A) toute la ligne figée par la validation :
+  le dépôt dit alors (le plus souvent « pas encore déposée ») est celui de la 2035 validée, et le calcul avertit (§ 180) ; (B) le
+  dépôt seul modifiable après la validation, pour en garder le constat. **Recommandation : (A)**, comme `saisies_2035` : (B)
+  rouvrirait une ligne figée et ferait refuser au module des cases que la 2035 validée garde ; le constat du dépôt relèverait
+  d'un registre des déclarations déposées, à concevoir.
+- **MEDS2-Q4 — Les traces dites à la pose.** La date de l'option, `cree_par` et `cree_le` prennent à la pose la valeur que
+  l'appelant donne (la restauration les redonne ; la préparée 28 fait de même pour `cree_par` et `cree_le`), et ces deux-là se
+  réécrivent à une mise à jour : l'écran ne les enverra pas, mais un appel direct d'un membre du cabinet peut antidater une
+  première pose de l'option. (A) les laisser ainsi ; (B) la base les impose à la pose et les garde à la mise à jour, pour tout
+  auteur sauf le super-administrateur (la restauration), comme les autres valeurs qu'elle atteste — un chef de cabinet
+  super-administrateur garde ce pouvoir —, avant le collage (la garde, une empreinte de plus, l'essai joué par un membre de
+  l'équipe qui ne l'est pas), avec la 28. **Recommandation : (B)** : la trace qui justifie la table (MEDS1-Q8) ne se donne pas.

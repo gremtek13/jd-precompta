@@ -4,7 +4,8 @@
 -- migration préparée, ses tables aussi (la caisse hier, les devis, les factures reprises, la numérotation qui continue,
 -- la pièce d'une facture reprise, les documents du cabinet et leurs lectures, les modèles de lettre de mission, les
 -- paquets d'archive téléchargés et les conservations, l'inventaire, les provisions, les stocks, l'affectation du résultat et
--- les écritures libres, puis les véhicules aux frais réels et le journal des exports), chacune sous `to_regclass`.
+-- les écritures libres, puis les véhicules aux frais réels, le journal des exports et les données des déductions du
+-- médecin), chacune sous `to_regclass`.
 \set ON_ERROR_STOP on
 begin;
 set local session_replication_role = replica;
@@ -376,5 +377,21 @@ begin
         from lc where not exists (select 1 from public.exports_vers_un_logiciel e where e.dossier_id = lc.d)$i$;
   end if;
 end $exports_vers_un_logiciel$;
+-- Les données des déductions du médecin (migration `deductions_du_medecin`, la préparée 31, conception 67, sur la réplique qui
+-- la porte) : le remplisseur ne compose pas une ligne que ses CHECK acceptent (l'année bornée à 2023-2100, le secteur, la
+-- catégorie et le dépôt de listes fermées). Une ligne par leurre, selon ces CHECK : l'année 2025, un omnipraticien de secteur I
+-- qui a choisi les 2 %, ses honoraires conventionnels au montant du leurre en centimes, sa 2035 déposée dans le délai ; un
+-- essai qui lirait les données d'un autre dossier que les siens rendrait le leurre. Sous `to_regclass`, sa ligne seulement si
+-- le leurre n'en a pas.
+do $deductions_du_medecin$
+begin
+  if to_regclass('public.deductions_du_medecin') is not null then
+    execute $i$insert into public.deductions_du_medecin (id, dossier_id, annee, secteur, categorie, option_2_pourcent,
+        option_2_pourcent_saisie_le, honoraires_conventionnels_centimes, depot_de_la_2035, cree_par)
+      select (pfx || '-0000-4000-8000-000000001f' || h || '1')::uuid, d, 2025, 'secteur_1', 'omnipraticien', true,
+             '2025-01-01 00:00:00+00', (montant * 100)::bigint, 'deposee_dans_le_delai', chef
+        from lc where not exists (select 1 from public.deductions_du_medecin x where x.dossier_id = lc.d)$i$;
+  end if;
+end $deductions_du_medecin$;
 select 'complément', count(*) from dossier_permanent where dossier_id in (select d from lc);
 commit;
