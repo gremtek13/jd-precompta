@@ -8,6 +8,7 @@ import { ModulesFournis } from '../../context/ModulesOuverts'
 import { CE_QUE_ETABLIT } from '../../lib/adressesReceptionVue'
 import { motsDuCabinet } from '../../lib/espaceVentes'
 import type { AttenteDeLEncart } from '../../lib/encartFactureElectronique'
+import { typo } from '../../lib/typographie'
 import { ETAT_FICTIF, ETAT_NEUF, adresseFictive, etatFictif } from '../../test/etatFactureElectronique'
 
 // L'ENCART « FACTURE ÉLECTRONIQUE » (espace client, étape A6b2) : la carte, au cabinet et chez le client. Ce que ces cas gardent :
@@ -336,7 +337,7 @@ describe('chaque ligne mène à son écran, par la navigation', () => {
     expect(screen.queryByRole('button', { name: 'Justificatifs' })).toBeNull()
     expect(onglets).toEqual([])
     expect(document.querySelector('[data-module-ferme="facture_electronique"]')?.textContent)
-      .toMatch(/^Relier la plateforme agréée du client et déclarer son adresse de réception appartient au module « Facture électronique »/)
+      .toMatch(new RegExp('^' + typo('Relier la plateforme agréée du client et déclarer son adresse de réception appartient au module « Facture électronique »')))
   })
 
   it('aucune fenêtre ne s’ouvre d’ici : ni dialogue, ni fenêtre dans la source de la carte', async () => {

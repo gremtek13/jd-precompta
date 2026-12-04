@@ -97,9 +97,9 @@ begin
       (20, 'chef', '20. une année civile dans un dossier en trésorerie : elle se calcule', $q$select declarer_exercice('001c7ed7-c23b-4590-901e-693489f8af24', '2026-01-01', '2026-12-31', 'ordinaire', null, null)$q$,
         '23514', 'Un dossier en trésorerie suit l''année civile par la loi (CGI art. 12 et 93) : l''exercice 2026 se calcule, il ne se déclare pas.'),
       (21, 'chef', '21. un exercice décalé dans un dossier en trésorerie', $q$select declarer_exercice('001c7ed7-c23b-4590-901e-693489f8af24', '2026-07-01', '2027-06-30', 'ordinaire', null, null)$q$,
-        '23514', 'Un dossier en trésorerie (BNC, 2035) suit l''année civile, du 1er janvier au 31 décembre : un exercice du 01/07/2026 au 30/06/2027 ne s''y déclare pas.'),
+        '23514', 'Un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) suit l''année civile, du 1er janvier au 31 décembre : un exercice du 01/07/2026 au 30/06/2027 ne s''y déclare pas.'),
       (22, 'chef', '22. … ni sa clôture changée', $q$select changer_date_de_cloture('001c7ed7-c23b-4590-901e-693489f8af24', '2026-12-31', '2027-06-30', 'AGE', '2026-11-01')$q$,
-        '23514', 'Un dossier en trésorerie (BNC, 2035) suit l''année civile, du 1er janvier au 31 décembre : un exercice du 01/01/2026 au 30/06/2027 ne s''y déclare pas.'),
+        '23514', 'Un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) suit l''année civile, du 1er janvier au 31 décembre : un exercice du 01/01/2026 au 30/06/2027 ne s''y déclare pas.'),
       -- ── La ligne seule ──
       (30, 'chef', '30. la fin avant le début', $q$select declarer_exercice('e0d20000-0000-4000-8000-0000000000e1', '2026-03-15', '2026-03-14', 'premier', null, null)$q$,
         '23514', 'L''exercice se clôt le 14/03/2026, avant son début, le 15/03/2026.'),
