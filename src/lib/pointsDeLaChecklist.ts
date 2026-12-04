@@ -78,6 +78,7 @@ import {
   type RechercheHorsPlateforme,
 } from './facturesRecuesHorsPlateforme'
 import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
+import { detailDesExercicesAClore, exercicesAClore, LIBELLE_EXERCICES_A_CLORE } from './delaiDeCloture'
 import { anneesQuiNeSeReclamentPlus, exercicesAReclamer, moisManquantsDe, pointsUtiles, type ExerciceAReclamer } from './resteAEnvoyer'
 import type { LectureDesVentesDuReleve } from './mouvementsDesVentes'
 import { detailDesEncaissementsSansMouvement, ventesDeLaChecklist } from './ventesDeLaChecklist'
@@ -1393,6 +1394,21 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'taxe-sur-les-salaires-a-examiner', label: LIBELLE_TAXE_SUR_LES_SALAIRES, action: 'Voir le statut de TVA',
         nb: nombreDeTaxeSurLesSalaires(taxe), cible: 'tva' as const, severite: 'attention' as const,
         detail: detailDeLaTaxeSurLesSalaires(taxe), sansNombre: true,
+      }]
+    })(),
+    // ── LE DÉLAI DE CLÔTURE (comparaison n° 7, PCG-104 ; lib/delaiDeCloture.ts) : un exercice écrit et non validé, dont la clôture
+    // doit se faire au plus tard avant la fin de l'exercice suivant (PCG, art. 1031-4 ; BOI-BIC-DECLA-30-10-20-40, § 130), dit dès
+    // le 1er octobre de l'exercice suivant ou le délai passé. Une attention, jamais un préalable. Muette sur un brouillon ou un
+    // relevé lus en partie. Il mène à Clôture, que l'exercice de l'en-tête ne filtre pas ici : pas d'`exercice`.
+    ...(() => {
+      const aClore = exercicesAClore({
+        ecritures, lignes, anneesValidees, premiereAnneeTenue: c.premiereAnneeTenue, aujourdHui,
+        motifDeLecture: entreesDeLOuvertureIncompletes ?? (paiementsPartiels ? 'le relevé lu en partie' : null),
+      })
+      return [{
+        id: 'exercices-a-clore', label: LIBELLE_EXERCICES_A_CLORE, action: 'Valider dans Clôture',
+        nb: aClore.length, cible: 'cloture' as const, severite: 'attention' as const,
+        detail: detailDesExercicesAClore(aClore),
       }]
     })(),
   ]

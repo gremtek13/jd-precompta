@@ -1606,3 +1606,28 @@ describe('pointsDeLaChecklist — les véhicules aux frais réels à reprendre (
       .toMatchObject({ nb: 1, sansNombre: true, severite: 'attention', label: 'Les véhicules n’ont pas été lus.' })
   })
 })
+
+// Comparaison n° 7, PCG-104 : un exercice écrit et non validé dont la clôture doit se faire avant la fin de l'exercice suivant
+// (lib/delaiDeCloture.ts), en attention, vers Clôture, sans exercice ; muet sur un brouillon ou un relevé lus en partie.
+describe('pointsDeLaChecklist — le délai de clôture (PCG-104)', () => {
+  const point = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === 'exercices-a-clore')
+  const lignes = [ligne({ id: 'a', date: '2025-06-02', montant: 40, statut: 'non_rapprochee' })]
+
+  it('dit l’exercice précédent écrit et non validé, en attention, vers Clôture, sans exercice', () => {
+    const p = point(donnees({ lignes }))
+    expect(p).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'cloture', action: 'Valider dans Clôture',
+      label: 'exercice écrit et non validé — la clôture se fait au plus tard avant la fin de l’exercice suivant',
+    })
+    expect(p?.exercice).toBeUndefined()
+    expect(p?.detail).toContain('2025 : à valider au plus tard le 31/12/2026')
+  })
+
+  it('se tait l’exercice validé, avant le 1er octobre, et sur une lecture partielle', () => {
+    expect(point(donnees({ lignes }), { ...CONTEXTE, anneesValidees: [2025], frontiere: '2025-12-31' })?.nb).toBe(0)
+    expect(point(donnees({ lignes }), { ...CONTEXTE, aujourdHui: '2026-09-30' })?.nb).toBe(0)
+    expect(point(donnees({ lignes, paiementsPartiels: true }))?.nb).toBe(0)
+    expect(point(donnees({ lignes, entreesDeLOuvertureIncompletes: 'le brouillon : lu en partie' }))?.nb).toBe(0)
+  })
+})
