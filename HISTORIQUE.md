@@ -59334,3 +59334,18 @@ la vue : un numéro de devis ou de facture coupé à son trait d'union dans la l
 `DevisVueAcomptes.test.tsx` normalisée comme la fois d'avant) ; « § 100 », « § 340 », « § 140 », « n° 10144 » liés par une espace
 insécable dans les phrases de l'amende, de l'assurance-vie et de la DAS2. Restent, hors du code : l'émetteur sans adresse et
 l'indemnité de 40 € imprimée deux fois sur la facture de la démonstration (données de `demonstration.sql`).
+
+### 04/12/2026 — LA COMPARAISON N° 9 (ORDRE ET MISSION) ET LE CONTRAT ÉCRIT AVANT LA MISSION (OEC-037, OEC-031, SANS MIGRATION)
+
+(Agent architecte, sans base ni migration ni Edge Function.) `docs/referentiel/comparaison-9-ordre-et-mission.txt` : 106 règles
+(OEC 75, LAB 31 ; PAIE non comparé), couverte 24, dite 6, à la main 27, hors périmètre 47, préparée 1 (la double authentification
+exigée, OEC-043), à vérifier 1 (la NPMQ, non ouverte). Source relue ce jour : ordonnance n° 45-2138, art. 24 (version en vigueur
+depuis le 24/05/2019, loi n° 2019-486 art. 35, Légifrance LEGIARTI000038586826) — le montant et les modalités des honoraires
+« convenus par écrit avec les clients, librement et préalablement à l'exercice des missions » (restitution de l'outil, pas le mot à
+mot) ; le décret n° 2012-432, art. 151, cité d'après sa relecture du 11/11/2026 (LM4), le texte de Légifrance ne se rendant pas à
+l'outil ce jour. Rangs 01 et 02 fermés, `lib/contratAvantLaMission.ts`, pur : une lettre acceptée signée après sa date d'effet le dit
+sur sa ligne et, avant le clic, dans la réponse (la date de signature saisie ; sans papier, le jour de l'acceptation à Paris) ; les
+dossiers que ce compte lit et qu'aucune lettre en vigueur ne couvre aujourd'hui se nomment sur l'écran des lettres du dossier du
+cabinet, chacun avec ce que dit sa dernière lettre (aucune, brouillon, proposée sans réponse, acceptée d'effet futur, échue,
+résiliée, refusée, retirée). Des constats, jamais un refus : un avenant d'une mission commencée est signé après son effet par
+nature. Sur la seule lecture complète de la carte (une lecture partielle n'offre rien). OEC9-Q1 à Q3 posées.
