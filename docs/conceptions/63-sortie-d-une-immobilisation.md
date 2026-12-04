@@ -137,7 +137,32 @@ Chacune a sa recommandation ; le module suit la recommandation en attendant.
 - **SORTIE-Q10 — L'étalement sur trois ans d'une plus-value nette à court terme** (option, § 80 à 130) : plus tard, dit à l'écran
   comme non traité (A, recommandée) ; ou dès SORTIE3 (B).
 
-## 8. Les écritures de la sortie (SORTIE-Q9 (A)) : la migration à écrire, pas écrite
+## 8. Les écritures de la sortie (SORTIE-Q9 (A)) : la migration n° 30, préparée
+
+**Écrite le 04/12/2026 (SORTIE3), préparée, pas appliquée** : la migration n° 30 (`supabase/preparees/20261205000000_ecritures_des_sorties.sql`,
+son retour, l'essai `supabase/essais/ecrituresDesSorties.sql`) et `src/lib/ecrituresDeLaSortie.ts` (pur, en centimes entiers, derrière
+`ECRITURES_DES_SORTIES_PREVUES` baissé ; rien à l'écran). Ce qui change par rapport au plan qui suit :
+- **les comptes** : le règlement ANC n° 2022-06 (exercices ouverts depuis le 1er janvier 2025) porte ces cessions au 657 (valeur comptable),
+  au 757 (produit) et au 462 (créance) — commentaire de la classe 2 du PCG, recueil de l'ANC au 1er janvier 2025, p. 530 ; les 675 et 775
+  « à vérifier » ne servent plus. Trois rôles neufs du catalogue : `valeur_des_immobilisations_cedees` (657000), `produits_des_cessions`
+  (757000), `creances_sur_cessions` (462000), ordres 360 à 380, réglables au plan comme les autres (SORTIE3-Q2) ;
+- **la dotation de l'année de sortie** entre DANS l'écriture de la sortie, datée du jour de la sortie : du 1er janvier (ou de la mise en
+  service) à la veille, le compte des dotations au débit, le 28… du bien au crédit ; la dotation du 31 décembre de cette année et des
+  suivantes ne s'écrit plus (`ecrire_dotation_amortissement` remplacée, son corps vérifié à l'empreinte : refusée avec des lignes, une liste
+  vide retire ; `dotationAEcrireAvecSortie`) (SORTIE3-Q1) ;
+- **le prix** : en engagement, 462 au débit, 757 au crédit ; en trésorerie, rien dans la sortie — il entre par le crédit du relevé classé au
+  757 (SORTIE3-Q3) ; un retrait, la valeur vénale au 757 face au compte de l'exploitant, dans les deux modes ; aucune ligne nulle ;
+- **la base** : `ecritures_brouillon.sortie_id` (en cascade : retirer la sortie retire son écriture proposée ; validée, la garde du gel
+  refuse), « sans autre source », les paires avec l'écriture libre et l'ouverture, et, présentes, l'inventaire, les stocks et l'affectation ;
+  une garde `security definer`, après `_acces_avant_les_gardes`, refuse une ligne qui cite la sortie d'un autre dossier ;
+  `ecrire_sortie_d_immobilisation` contrôle l'accès d'abord, prend le verrou partagé de la validation, recompose l'écriture en centimes
+  entiers et la compare en multiensemble ;
+- **l'ordre de collage** : après SORTIE1 (n° 26) et APRÈS INV2, LIA2 et AFF2, dont la garde de tête refuse toute clé étrangère du brouillon
+  qu'elle ne nomme pas — ou les amender d'abord (`sortie_id` dans leur liste et leur paire) ;
+- **reste au branchement**, le jour du collage, avec le drapeau : la lecture des trois rôles au plan, le journal et la numérotation des lignes
+  `sortie_id` au FEC et dans la piste d'audit, la demande de validation, la sauvegarde (la colonne neuve), la garde des immobilisations (un
+  bien sorti ne se modifie plus), le bouton « Écrire la sortie », l'assistant.
+
 
 Fait au 04/12/2026, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé (SORTIE2 et SORTIE3, sans toucher à `supabase/`) : la lecture
 (`lib/sortiesDImmobilisationsLecture.ts`), le plan de sauvegarde (la table après `immobilisations`, avant `exercices_valides`),

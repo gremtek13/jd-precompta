@@ -379,7 +379,7 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // 28), sous sa condition, sur la table qu'elle crée. Cinquante-quatre : celle de `exports_vers_un_logiciel` (EXP-Q3 (A), le
     // journal des exports, la préparée 32), sous sa condition, sur la table qu'elle crée.
     const tout = releve([...SCHEMA, ...PREPAREES])
-    expect(tout.cas).toEqual({ restrictive: 54, paire: 20, balayage: 1, porteDesPreparees: 10 })
+    expect(tout.cas).toEqual({ restrictive: 54, paire: 23, balayage: 1, porteDesPreparees: 10 })
     expect(tout.verifications).toBe(28)
     expect(tout.blocs).toBeGreaterThanOrEqual(220)
     // 37 blocs dans les préparées le 27/11/2026, trois préparées rangées dans l'export (255 à 257) : le plancher à 35 ; puis
