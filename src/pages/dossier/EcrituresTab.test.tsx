@@ -791,6 +791,39 @@ describe('EcrituresTab — une recherche filtre l’affichage, jamais le FEC', (
     expect(telecharge.fichiers[0].contenu).toContain('606100')
     expect(telecharge.fichiers[0].contenu).toContain('445660')
   })
+
+  // LPF-021 : « FEC et sa description » porte, dans un ZIP, le fichier même qu'« Exporter FEC » télécharge.
+  it('« FEC et sa description » télécharge un ZIP dont le FEC est celui d’« Exporter FEC »', async () => {
+    poser({
+      pieces: [piece()],
+      ecritures_brouillon: [
+        ecriture({ id: 'e1', compte: '606100', montant: 100 }),
+        ecriture({ id: 'e2', compte: '445660', montant: 20 }),
+      ],
+    })
+    const blobs: Blob[] = []
+    const noms: string[] = []
+    const avant = { creer: URL.createObjectURL, revoquer: URL.revokeObjectURL }
+    URL.createObjectURL = (b: Blob | MediaSource) => { blobs.push(b as Blob); return 'blob:essai' }
+    URL.revokeObjectURL = () => {}
+    const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { noms.push(this.download) })
+    try {
+      monter()
+      await screen.findByText('606100')
+      await act(async () => { screen.getByRole('button', { name: /Exporter FEC/ }).click() })
+      await act(async () => { screen.getByRole('button', { name: 'FEC et sa description (ZIP)' }).click() })
+      await waitFor(() => expect(noms).toHaveLength(1))
+      expect(noms[0]).toMatch(/FEC\d{8}\.zip$/)
+      const zip = await (await import('jszip')).default.loadAsync(new Uint8Array(await blobs[0].arrayBuffer()))
+      const nomDuFec = telecharge.fichiers[0].nom
+      expect(Object.keys(zip.files)).toEqual([nomDuFec, 'DESCRIPTION_DU_FEC.txt', 'DOCUMENTATION_DES_TRAITEMENTS.md'])
+      expect(await zip.file(nomDuFec)!.async('string')).toBe(telecharge.fichiers[0].contenu)
+    } finally {
+      clic.mockRestore()
+      URL.createObjectURL = avant.creer
+      URL.revokeObjectURL = avant.revoquer
+    }
+  })
 })
 
 // LE TABLEAU ET SA RECHERCHE, DANS LEUR COMPOSANT (CHARGE2-Q1, 30/11/2026) : la liste affichée et son tri sont mémoïsés sur

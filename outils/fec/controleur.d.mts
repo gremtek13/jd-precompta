@@ -12,6 +12,10 @@ export interface OptionsDuControle {
 }
 export const ENTETE_18: string[]
 export const ENTETE_22: string[]
+/** Le plan comptable général au 1er janvier 2026, recopié de src/lib/compteAuPlanGeneral.ts. */
+export const COMPTES_A_DEUX_CHIFFRES_PCG: ReadonlySet<string>
+export const RACINES_PCG: ReadonlySet<string>
+export function compteAuPlan(compte: string): 'faute' | 'remarque' | null
 export function dateLue(t: string): string | null
 export function centimes(t: string): number | null
 export function decoder(octets: Uint8Array, encodage: 'utf-8' | 'windows-1252'): { texte: string | null; fautes: string[] }

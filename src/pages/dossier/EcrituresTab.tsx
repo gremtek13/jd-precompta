@@ -12,6 +12,7 @@ import OuvertureEclateeCarte from './OuvertureEclateeCarte'
 import { RENDU_DES_BANQUES_AU_FEC, rendreLesBanquesAuFec } from '../../lib/banquesAuFec'
 import { modeleDuMouvement, planDuMouvement, refusDesBanquesDesPaiements } from '../../lib/banqueDuMouvement'
 import PaquetDArchiveBouton from './PaquetDArchiveBouton'
+import { FecAvecSaDescriptionBouton } from './FecAvecSaDescriptionBouton'
 import ExportVersUnLogiciel from './ExportVersUnLogiciel'
 import { exerciceCivil } from '../../lib/exportParPeriode'
 import { EXPORT_VERS_UN_LOGICIEL_OFFERT } from '../../lib/profilsDExport'
@@ -817,6 +818,12 @@ export default function EcrituresTab({
     .map(([id, l]) => [id, phraseDuLettrage(l)]))
   // En engagement seulement : en trésorerie, rien ne se lettre, et une lecture ratée de ces lignes ne change rien.
   const lettragesManquants = modele.mode === 'engagement' ? lettragesIncomplets : null
+  // Ce qui retient « Exporter FEC », et avec lui « FEC et sa description » (LPF-021) : un FEC qui ne peut pas se calculer
+  // en entier ne part pas, ni seul ni décrit.
+  const fecImpossible = typeof anneeFilter !== 'number' || (ecrituresFiltrees.length === 0 && aNouveauxExercice.length === 0)
+    || brouillonIncomplet !== null || aNouveauxIncomplets !== null || reportesIncomplets !== null
+    || lettragesManquants !== null || ventesIndisponibles !== null || caisseIndisponible !== null
+    || (champsBncIndisponibles !== null && fecValide === null)
   // Celui-ci, en revanche, porte sur l'exercice EXPORTÉ : c'est ce fichier-là qui partira amputé. Pour un exercice
   // validé, ce que sa numérotation figée ne porte pas — qui ne peut pas exister, la base refusant la validation tant
   // qu'une écriture de l'exercice reste proposée, et qui se voit donc plutôt que de se cacher.
@@ -2271,12 +2278,7 @@ export default function EcrituresTab({
         )}
         <button
           className="btn btn-outline btn-sm"
-          disabled={
-            typeof anneeFilter !== 'number' || (ecrituresFiltrees.length === 0 && aNouveauxExercice.length === 0)
-            || brouillonIncomplet !== null || aNouveauxIncomplets !== null || reportesIncomplets !== null
-            || lettragesManquants !== null || ventesIndisponibles !== null || caisseIndisponible !== null
-            || (champsBncIndisponibles !== null && fecValide === null)
-          }
+          disabled={fecImpossible}
           title={
             brouillonIncomplet
               ? `Brouillon lu incomplètement (${brouillonIncomplet}) — un FEC amputé ne peut pas le dire, le format n'a pas de place pour ça.`
@@ -2305,6 +2307,17 @@ export default function EcrituresTab({
         >
           Exporter FEC {typeof anneeFilter === 'number' ? anneeFilter : ''}{fecValide ? ' (validé)' : ''}
         </button>
+        {/* Le même FEC avec la description de son organisation (LPF-021) : aux mêmes préalables. */}
+        <FecAvecSaDescriptionBouton
+          key={`${dossierId}-${anneeFilter}`}
+          disabled={fecImpossible}
+          valide={fecValide !== null}
+          fec={() => {
+            if (typeof anneeFilter !== 'number') return null
+            const contenu = numerotationDuFec()
+            return contenu === null ? null : { nom: nomFichierFec(dossierSiret, anneeFilter), contenu: contenu.contenu }
+          }}
+        />
         {/* L'export vers le logiciel comptable de l'expert-comptable (EXP1) : CE FEC-là, mis en forme par un profil, avec ou sans
             les justificatifs ; derrière son drapeau, aux mêmes préalables que le FEC. */}
         {EXPORT_VERS_UN_LOGICIEL_OFFERT && typeof anneeFilter === 'number' && (
