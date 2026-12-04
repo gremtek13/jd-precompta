@@ -55,7 +55,7 @@ describe('la table des millésimes', () => {
     const phrase = phraseDuMillesime(millesimeDas2(2025)!)
     expect(phrase).toContain('2\u202f400\u00a0€')
     expect(phrase).toContain('05/05/2026')
-    expect(phrase).toContain('§ 140')
+    expect(phrase).toContain('§ 140')
   })
   it('le drapeau est levé', () => expect(ETAT_DAS2_OFFERT).toBe(true))
 })

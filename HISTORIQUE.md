@@ -59321,3 +59321,16 @@ description attendue.
 - **« Mes achats »** : ACHREG-Q1 (B), recommandée : maintenant, sans migration, plus de « J'ai payé » quand les déclarations du client couvrent le TTC, la lecture neuve après le MVP ; ACHPAYE-Q1 (A), rendue une minute plus tard : la lecture « réglé ou non » ouverte à l'accès « Achats », le bouton retiré, la déclaration refusée en base — une migration à préparer et à présenter, dont le moment (ACHREG la met après le MVP) reste à confirmer au cabinet.
 - **Assurance maladie** : DUR-Q1 (A), DU-Q1 tient, `DU_CONTRE_PAYE_PREVU` baissé jusqu'à un premier import réel ; DUR-Q2 (A), pas de ligne de total.
 - **Les refus de la base qui tutoient** : VOUV-Q1 et VOUV-Q2 (A) : une seule migration, plus tard, après B6a ; rien maintenant, l'écart restant nommé dans les tests.
+
+### 04/12/2026 — LA DÉMONSTRATION JOUÉE À 390 ET 1 440 PX, LA SECTION 6 AU BANC (SANS MIGRATION)
+
+Le banc de la démonstration (`outils/captures/demonstration.mjs`) rejoué sur les lignes de DEMO3 : une seule faute aux deux largeurs,
+la tuile « Anomalies » à 21 contre 20 au déroulé — l'attention de la CFP restée en BK (SOC-043, venue après DEMO3) s'ajoute ; DEROULE.md
+le dit (1.2). Dix étapes neuves, la section 6 : la carte « où en sont vos dossiers » (après « Calculer les suivants »), les attentions de
+l'amende, de l'assurance-vie et de la DAS2, les échéances fiscales (DAS2, taxe sur les salaires), l'état DAS2 de 2026 et celui de 2025
+vide, les devis, l'aperçu de la facture M2026-0048 (cabinet et praticien), le PDF de la 2035-SD rendu en PNG (pdftoppm) ; chaque étape
+peut capturer sa carte seule (`cadre`), `--echelle=2` la densité d'un écran Retina. 35 étapes, 0 faute à 390 et à 1 440 px. Corrigé à
+la vue : un numéro de devis ou de facture coupé à son trait d'union dans la liste des devis (`numero-entier`, l'empreinte de
+`DevisVueAcomptes.test.tsx` normalisée comme la fois d'avant) ; « § 100 », « § 340 », « § 140 », « n° 10144 » liés par une espace
+insécable dans les phrases de l'amende, de l'assurance-vie et de la DAS2. Restent, hors du code : l'émetteur sans adresse et
+l'indemnité de 40 € imprimée deux fois sur la facture de la démonstration (données de `demonstration.sql`).

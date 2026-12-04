@@ -137,7 +137,7 @@ export function detailDesAmendesEnCharge(amendes: readonly AmendeEnCharge[]): st
     return `${quoi} ${quand} (${combien}, catégorie « ${a.categorie} »)`
   })
   const reste = amendes.length - nommees.length
-  return 'Les amendes pénales ne sont pas déductibles (BOI-BNC-BASE-40-10, § 100) ; un avis de contravention payé du compte '
+  return 'Les amendes pénales ne sont pas déductibles (BOI-BNC-BASE-40-10, § 100) ; un avis de contravention payé du compte '
     + 'professionnel se classe en virement personnel, au compte de l’exploitant, et non sous une catégorie de charge. Vérifiez : '
     + `${nommees.join(' ; ')}${reste > 0 ? ` ; et ${reste} de plus` : ''}.`
 }

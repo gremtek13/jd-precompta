@@ -68,12 +68,12 @@ export interface MillesimeDas2 {
   source: string
 }
 
-const SOURCE_DU_SEUIL_2400 = 'BOI-BIC-DECLA-30-70-20 (12/02/2025) § 140 ; formulaire DAS2-T-SD n° 10144*30'
-const SOURCE_DU_SEUIL_1200 = 'BOI-BIC-DECLA-30-70-20 (12/02/2025) § 140, remarque : le seuil antérieur'
+const SOURCE_DU_SEUIL_2400 = 'BOI-BIC-DECLA-30-70-20 (12/02/2025) § 140 ; formulaire DAS2-T-SD n° 10144*30'
+const SOURCE_DU_SEUIL_1200 = 'BOI-BIC-DECLA-30-70-20 (12/02/2025) § 140, remarque : le seuil antérieur'
 
 function millesime(annee: number, seuil: number, source: string): MillesimeDas2 {
   return {
-    annee, seuil, source: `${source} ; délai : § 400`,
+    annee, seuil, source: `${source} ; délai : § 400`,
     datePrincipe: `${annee + 1}-01-31`,
     dateLimite: deuxiemeJourOuvreApresLePremierMai(annee + 1),
   }
@@ -295,7 +295,7 @@ export function phraseDuMillesime(m: MillesimeDas2): string {
 
 export function phraseSansSeuil(annee: number): string {
   return `Aucun seuil n’est connu de l’application pour les versements de ${annee} : l’état ne classe rien. Le seuil se lit dans `
-    + 'le BOFiP (BOI-BIC-DECLA-30-70-20, § 140) et s’ajoute à la table de lib/etatDas2.ts.'
+    + 'le BOFiP (BOI-BIC-DECLA-30-70-20, § 140) et s’ajoute à la table de lib/etatDas2.ts.'
 }
 
 function jourCivil(date: string): string {
@@ -384,7 +384,7 @@ export function echeancesDeLaDas2(annee: number, table: readonly MillesimeDas2[]
   const date = m?.dateLimite ?? deuxiemeJourOuvreApresLePremierMai(annee)
   const seuil = m
     ? `Seules se déclarent les sommes supérieures à ${euros(m.seuil)} versées dans l’année à un même bénéficiaire (${m.source}).`
-    : `Aucun seuil n’est connu de l’application pour les versements de ${versements} (BOI-BIC-DECLA-30-70-20, § 140).`
+    : `Aucun seuil n’est connu de l’application pour les versements de ${versements} (BOI-BIC-DECLA-30-70-20, § 140).`
   return [{
     id: `das2-${annee}`, date, impot: 'DAS2',
     libelle: `DAS2 des honoraires, commissions et rétrocessions versés en ${versements} (DAS2-T-SD)`,

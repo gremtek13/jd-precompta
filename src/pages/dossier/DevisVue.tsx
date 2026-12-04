@@ -425,14 +425,15 @@ export default function DevisVue(props: Props) {
                   const sansReponse = etat === 'en_attente' || etat === 'expire'
                   return (
                     <tr key={d.id}>
-                      <td data-libelle="Numéro">{d.numero ?? 'Brouillon'}</td>
+                      {/* Un numéro (« D2026-0002 ») ne se coupe pas à son trait d'union : la colonne des boutons l'étroitait à deux lignes. */}
+                      <td data-libelle="Numéro">{d.numero ? <span className="numero-entier">{d.numero}</span> : 'Brouillon'}</td>
                       <td data-libelle="Date">{formatDate(d.date_emission)}</td>
                       <td data-libelle="Client"><div className="nom-fichier">{d.tiers_nom}</div></td>
                       <td data-libelle="Montant TTC">{formatMoney(d.montant_ttc)}</td>
                       <td data-libelle="État">
                         <span className={`badge badge-une-ligne ${CLASSE_ETAT[etat]}`}>{LIBELLES_ETAT_DEVIS[etat]}</span>
                       </td>
-                      <td data-libelle="Facture">{etatA ? (libelleAcomptes ?? '—') : facture ? libelleDeLaFactureTiree(facture) : '—'}</td>
+                      <td data-libelle="Facture">{etatA ? (libelleAcomptes && /^[\w-]+$/.test(libelleAcomptes) ? <span className="numero-entier">{libelleAcomptes}</span> : (libelleAcomptes ?? '—')) : facture ? (facture.numero ? <span className="numero-entier">{libelleDeLaFactureTiree(facture)}</span> : libelleDeLaFactureTiree(facture)) : '—'}</td>
                       {peutEcrire && (
                         <td className="td-actions">
                           <button type="button" className="btn btn-outline btn-sm" onClick={() => setApercuDe(d.id)}>Aperçu</button>
