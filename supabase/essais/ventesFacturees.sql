@@ -461,7 +461,7 @@ begin
     array['lecture', '6e. … ni sur un dossier basculé : elle reste celle de sa bascule', 'membre', $q$with avant as (select ventes_par_les_factures_depuis d from dossiers where id = '{R}'), u as (update dossiers set ventes_par_les_factures_depuis = '2020-01-01 00:00:00+00' where id = '{R}' returning ventes_par_les_factures_depuis d) select ((select d from u) = (select d from avant))::text$q$, '', 'true'],
     array['lecture', '6f. il réécrit le dossier comme hier, le réglage à sa valeur compris', 'membre', $q$with u as (update dossiers set nom = nom, ventes_par_les_factures = false where id = '{A}' returning 1) select count(*)::text from u$q$, '', '1'],
     -- L'accès « Ventes » posé sans session (`membre_v`, le chemin de create-client-access) : sous la session du membre, la
-    -- policy d'insertion d'un accès le refuserait depuis `acces_ouverts_par_la_fonction_seule` (préparée), et l'étape ne
+    -- policy d'insertion d'un accès le refuse depuis `acces_ouverts_par_la_fonction_seule` (293), et l'étape ne
     -- jugerait plus que cette policy.
     array['controle', '6g. sous un accès « Ventes », la personne se dit avant le droit', 'membre_v', $q$update dossiers set ventes_par_les_factures = false where id = '{R}'$q$, '42501', '{CHF}'],
     array['lecture', '7. le chef le pose : la date posée', 'chef', $q$with u as (update dossiers set ventes_par_les_factures = true where id = '{A}' returning ventes_par_les_factures_depuis d) select (d = now())::text from u$q$, '', 'true'],

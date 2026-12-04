@@ -345,9 +345,10 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // 03/12/2026) rangées : 12 préparées, l'export à 289 ; puis `relance_des_demandes_par_email` (B3b, 290, collée le
     // 04/12/2026) rangée : 11 préparées, l'export à 290 ; puis `depart_du_client` (INAL5, 291, collée le même jour) rangée :
     // 10 préparées, l'export à 291 ; puis `adresse_de_collecte_sans_accents` (CODEMAIL) et `acces_ouverts_par_la_fonction_seule`
-    // (ACCES1), préparées le même jour : 12 ; puis la première (292, par l'outil) rangée : 11 préparées, l'export à 292.
+    // (ACCES1), préparées le même jour : 12 ; puis la première (292, par l'outil) rangée : 11 préparées, l'export à 292 ;
+    // puis la seconde (293, par l'outil) rangée : 10 préparées, l'export à 293.
     expect(PREPAREES.length).toBeGreaterThanOrEqual(10)
-    expect(SCHEMA.length).toBeGreaterThanOrEqual(292)
+    expect(SCHEMA.length).toBeGreaterThanOrEqual(293)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
     // contraintes de paire (MCB5g, INV2, LIA2, AFF2, EL2 : quatre chacune), la boucle de la double authentification, le bloc
@@ -405,7 +406,7 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // dans l'export. Puis 23 le 04/12/2026 : la garde de tête de B3b (290, collée) rangée dans l'export. Puis 21 le même
     // jour : la garde de tête et la restrictive sous condition d'INAL5 (291, collée) rangées à leur tour. Puis 24 : CODEMAIL
     // (sa garde de tête et sa garde de fin) et ACCES1 (sa garde de tête) préparées ; puis 22 : les deux de CODEMAIL (292, par
-    // l'outil) rangés dans l'export.
+    // l'outil) rangés dans l'export ; puis 21 : la garde de tête d'ACCES1 (293, par l'outil) rangée à son tour.
     expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(21)
   })
 

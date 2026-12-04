@@ -399,13 +399,16 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   d'être appliquée.
 - **Tout accès client lit encore les pièces, les documents, les cotisations et les repères du dossier**, quelle que soit sa case
   (`CE_QUE_LIT_TOUT_ACCES`, dit sous les cases de l'onglet Accès ; `lecturesDeToutAcces.sql`) : B6, le resserrement, conçu le 04/12/2026
-  (`docs/conceptions/61-…`, B6-Q1 à Q8 ouvertes), rien d'écrit ; préparée, `acces_ouverts_par_la_fonction_seule` (ACCES1 : l'insertion directe
-  d'un accès au seul super-administrateur) → « RELECTURE ADVERSE DE 285 À 291 », « B6 : LE RESSERREMENT DES LECTURES DU CLIENT, CONÇU ».
+  (`docs/conceptions/61-…`, B6-Q1 à Q8 ouvertes), rien d'écrit → « RELECTURE ADVERSE DE 285 À 291 », « B6 : LE RESSERREMENT DES LECTURES
+  DU CLIENT, CONÇU ».
+- **Un accès client ne s'ouvre que par `create-client-access`** (sous la clé du service) ou par la restauration : l'insertion directe dans
+  `memberships` est au seul super-administrateur, `to authenticated` (ACCES1, `acces_ouverts_par_la_fonction_seule`, en production depuis le
+  04/12/2026, 293, par l'outil) ; un chef ou un membre qui l'essaie voit 42501 → « 04/12/2026 — ACCES1 ET CODEMAIL EN PRODUCTION (292, 293) ».
 - **Les droits sont en base** : `memberships.droit_ventes`, `droit_banque` et `droit_caisse`, faux par défaut, changés
   par `changer_droits_acces` seule, à quatre paramètres (un droit nul y est inchangé ; « Caisse » sur un dossier exonéré
   ou en franchise seulement, `garder_droit_caisse` ; l'onglet TVA dit ce refus avant le clic, `avisDuStatutSousLaCase`,
   C11-Q1, et l'onglet Accès ne coche pas « Caisse » en engagement, l'écran plus strict que la base, C11-Q2) — une
-  insertion du cabinet les pose aussi, la policy ne regardant que le dossier ; « Ventes » ne se porte que sur un dossier
+  insertion les pose aussi, celle du service ou du super-administrateur seuls depuis ACCES1 ; « Ventes » ne se porte que sur un dossier
   basculé (`garder_droit_ventes`, VF8f, en base depuis le 27/10/2026 : 23514 pour tout auteur, l'insertion du
   super-administrateur exceptée — la restauration) → « « VENTES » NE SE PORTE QUE SUR UN DOSSIER BASCULÉ » ; prédicats
   `client_du_dossier`, `gere_les_ventes`, `gere_la_banque`, `droits_sur_le_dossier`. « Banque » ouvre la banque du

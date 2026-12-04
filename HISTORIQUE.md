@@ -58172,3 +58172,12 @@ laisse le déclencheur à CODEMAIL (son nom dans le texte de sa garde), dont la 
 Production à 292 : dérive `35c9c628…`, socle 85 `9f871c56…`, inventaire 4 014 `309f7171…`, égaux au dépôt ; l'essai 17/17.
 Dans l'export, son `İ` (sa minuscule a deux unités) faisait lever la recherche sans capitales de `src/test/schema.ts` : quatre
 tests tombaient. Le caractère y reste tel quel, les positions intactes ; un motif qui en porterait un lève (trois mutations mordent).
+
+ACCES1 (`acces_ouverts_par_la_fonction_seule`), par l'outil sur la réponse (A), sous `20261204112757` : `1bc96737…`, l'empreinte du
+fichier ; ni drapeau ni Edge Function (`create-client-access` écrit sous la clé du service, la restauration sous la session du
+super-administrateur). Production à 293 : dérive `19a4cc51…`, socle et inventaire inchangés ; son essai 10/10, celui de CODEMAIL
+17/17, sous leur texte final. Le banc du leurre (la réplique à 293 et ses semis) a vu ce que la répétition de 291 n'avait pu jouer :
+`droitsAcces.sql` tombait en cinq verdicts, l'insertion directe d'un chef non super-administrateur (74, 81, 128) refusée par la RLS
+(42501) avant la garde ; l'essai suit les deux états (`avec_acces1`), ses mutations 91 et 151 sous le super-administrateur, 116
+verdicts sans faute avec et sans la migration. Les 141 essais de production au banc : sûrs ; `rls.sql` (1 Mo, trop gros pour un appel
+identique), sur la réplique : 342 invariants sans faute, 207 mutations qui mordent, 7 en attente.
