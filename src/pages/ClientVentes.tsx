@@ -8,6 +8,7 @@ import { ANNEES_ILLISIBLES } from '../lib/encaissementsFactures'
 import { SOURCE_DE_TES_VENTES, reglageDesVentes } from '../lib/sourceDeLaVente'
 import type { ArticleExoneration, StatutTva } from '../lib/types'
 import FacturesTab from './dossier/FacturesTab'
+import { typo } from '../lib/typographie'
 
 // « MES VENTES › FACTURES » (espace client, étape P4a ; conception : HISTORIQUE.md, « L'ESPACE CLIENT DEVIENT LE LOGICIEL
 // DE GESTION DU CLIENT : LA CONCEPTION », §2.4). L'onglet Factures du cabinet, réutilisé et non recopié, en mode client
@@ -103,7 +104,7 @@ export default function ClientVentes() {
           const reglage = reglageDesVentes(lecture.societe, ANNEES_ILLISIBLES)
           return (
             <>
-              {reglage.etat === 'bascule' && <p className="muted">{SOURCE_DE_TES_VENTES}</p>}
+              {reglage.etat === 'bascule' && <p className="muted">{typo(SOURCE_DE_TES_VENTES)}</p>}
               <FacturesTab
                 espace="client"
                 banque={lecture.droits.banque}

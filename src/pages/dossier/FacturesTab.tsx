@@ -80,6 +80,7 @@ import type { ModeleDeLaSerie } from '../../lib/validationDeLaFacture'
 import type { LectureDuMandataire } from '../../lib/mentionsFigeesVue'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
+import { typo, typoOuRien } from '../../lib/typographie'
 
 // QUI REGARDE (espace client, étape P4a) : le cabinet, depuis l'onglet Factures d'un dossier, qui peut aussi enregistrer
 // l'adresse du dossier depuis une facture ; ou le client qui porte la case « Ventes », depuis « Mes ventes › Factures »,
@@ -699,17 +700,17 @@ export default function FacturesTab(props: Props) {
               Plateforme du client : {connexionErreur} Les statuts de ses factures ne se relèvent pas d’ici tant qu’elle n’est pas lue.
             </p>
           )}
-          {erreurReleve && <p className="error-text">{dire(erreurReleve)}</p>}
+          {erreurReleve && <p className="error-text">{typo(dire(erreurReleve))}</p>}
           {resultatReleve && <BilanReleveStatuts resultat={resultatReleve} espace={espace} />}
 
-          {erreur && <p className="error-text">{pourLEspaceSiTexte(espace, erreur)}</p>}
+          {erreur && <p className="error-text">{typoOuRien(pourLEspaceSiTexte(espace, erreur))}</p>}
           {/* Le journal des relances lu en partie ou refusé : ni « Relancée le … » ni « Relancer » — on relancerait sans
               savoir qu'on l'a déjà fait. */}
           {RELANCES_EXPORTEES && relancesCourantes && !relancesCourantes.complete && (
             // Le motif de la base dans la phrase au cabinet seul ; au client, dans l'infobulle (PRAT-Q1 (A), 02/12/2026).
             espace === 'cabinet'
-              ? <p className="error-text">Les relances déjà envoyées n’ont pas pu être lues ({relancesCourantes.raison}) : « Relancer » n’est pas offert.</p>
-              : <p className="error-text" title={relancesCourantes.raison}>Les relances déjà envoyées n’ont pas pu être lues : « Relancer » n’est pas offert.</p>
+              ? <p className="error-text">{typo(`Les relances déjà envoyées n’ont pas pu être lues (${relancesCourantes.raison}) : « Relancer » n’est pas offert.`)}</p>
+              : <p className="error-text" title={relancesCourantes.raison}>{typo('Les relances déjà envoyées n’ont pas pu être lues : « Relancer » n’est pas offert.')}</p>
           )}
 
           <div className="card table-scroll" style={{ padding: 0 }}>

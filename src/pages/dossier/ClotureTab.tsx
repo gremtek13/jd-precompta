@@ -57,6 +57,7 @@ import AffectationDuResultatCard from './AffectationDuResultatCard'
 import { AFFECTATION_EXPORTEE } from '../../lib/affectationDuResultat'
 import {
   libelleDeLaRecette, type RecetteDeCaisse } from '../../lib/recettesDeCaisse'
+import { typo } from '../../lib/typographie'
 
 // Palier 5, briques 5 et 6 réunies — postes de la 2035 et clôture brouillon. Regroupe et totalise
 // par poste (recettes, achats, charges sociales, amortissements...) sans jamais calculer d'impôt.
@@ -472,8 +473,8 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
             seconde clôture — il rattrape seulement les pièces validées depuis.
           </p>
         )}
-        {error && <p className="error-text">{error}</p>}
-        {clotureMessage && <p className="muted">{clotureMessage}</p>}
+        {error && <p className="error-text">{typo(error)}</p>}
+        {clotureMessage && <p className="muted">{typo(clotureMessage)}</p>}
         {cartePostesManquants}
         {loading ? (
           <div className="card"><p className="muted" style={{ margin: 0 }}>Chargement…</p></div>
@@ -564,7 +565,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
                 {piecesExclues.map(({ piece: p, raison }) => (
                   <tr key={p.id}>
                     <td>{p.tiers ?? p.nom_fichier}</td>
-                    <td className="muted">{raison}</td>
+                    <td className="muted">{typo(raison)}</td>
                     <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {formatMoney(montantRetenu(p, assujettiTva))}
                     </td>
@@ -594,7 +595,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
                     <td data-libelle="Date">{formatDate(m.ligne.date)}</td>
                     <td data-libelle="Mouvement">{m.ligne.libelle}</td>
                     <td data-libelle="Catégorie">{m.libelle}</td>
-                    <td data-libelle="Motif" className="muted">{raison}</td>
+                    <td data-libelle="Motif" className="muted">{typo(raison)}</td>
                     <td data-libelle="Montant" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{formatMoney(m.montantReleve)}</td>
                   </tr>
                 ))}
@@ -621,7 +622,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
                   <tr key={r.operationId}>
                     <td data-libelle="Date">{formatDate(r.date)}</td>
                     <td data-libelle="Recette">{libelleDeLaRecette(r)}</td>
-                    <td data-libelle="Motif" className="muted">{raison}</td>
+                    <td data-libelle="Motif" className="muted">{typo(raison)}</td>
                     <td data-libelle="Montant" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{formatMoney(r.centimes / 100)}</td>
                   </tr>
                 ))}
@@ -755,7 +756,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
                         {doublonsDeCloture.parPiece.has(p.id) && (
                           <div className="nom-fichier" style={{ marginTop: 4, fontSize: '0.8rem' }}>
                             <span className="badge badge-warning" style={{ fontSize: '0.7rem' }}>Doublon probable</span>{' '}
-                            <span className="muted">{phraseDuDoublon(doublonsDeCloture.parPiece.get(p.id)!, assujettiTva)}</span>
+                            <span className="muted">{typo(phraseDuDoublon(doublonsDeCloture.parPiece.get(p.id)!, assujettiTva))}</span>
                           </div>
                         )}
                       </td>
@@ -1146,7 +1147,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
                     <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {n.vehicule.kmProfessionnel.toLocaleString('fr-FR')}
                     </td>
-                    <td className="muted">{n.motif}</td>
+                    <td className="muted">{typo(n.motif)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1277,8 +1278,8 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
         </p>
       )}
 
-      {error && <p className="error-text">{error}</p>}
-      {clotureMessage && <p className="muted">{clotureMessage}</p>}
+      {error && <p className="error-text">{typo(error)}</p>}
+      {clotureMessage && <p className="muted">{typo(clotureMessage)}</p>}
 
       {loading ? (
         <div className="card"><p className="muted" style={{ margin: 0 }}>Chargement…</p></div>
@@ -1540,7 +1541,7 @@ function FormulaireAnnuel({
         </div>
       </div>
       {avertissement !== null && (
-        <p role="note" style={{ margin: 0, padding: '0 16px 12px', color: 'var(--color-warning)' }}>{avertissement}</p>
+        <p role="note" style={{ margin: 0, padding: '0 16px 12px', color: 'var(--color-warning)' }}>{typo(avertissement)}</p>
       )}
       {/* CE QUE LA DÉCLARATION 2035-SD PORTERA « À SAISIR » OU NE REDIRA PAS, dit avant le clic, sur des lectures entières. */}
       {declaration2035SD && declaration2035SD.blocage === null && declaration2035SD.avis.map((avis) => (
@@ -1549,7 +1550,7 @@ function FormulaireAnnuel({
       {/* CE QUE LE PDF PORTERA « À SAISIR », dit avant le clic (ligne 48) : sur une annexe due, jugée sur une lecture entière. */}
       {lectureAnnexe === null && annexe2035E.obligatoire && annexeSaisie !== null
         && avisAvantLeTelechargement2035E(annexeSaisie).map((avis) => (
-          <p key={avis} role="note" style={{ margin: 0, padding: '0 16px 12px', color: 'var(--color-warning)' }}>{avis}</p>
+          <p key={avis} role="note" style={{ margin: 0, padding: '0 16px 12px', color: 'var(--color-warning)' }}>{typo(avis)}</p>
         ))}
       {validee && (
         <div style={{ padding: '0 16px 12px' }}>

@@ -5,6 +5,7 @@ import ClientBanque from './ClientBanque'
 import { motsDuCabinet } from '../lib/espaceVentes'
 import type { EncaissementDuClient, FactureDuClient, MouvementDuClient, PieceDuClient } from '../lib/banqueClient'
 import type { ControleReleveBancaire, JustificatifPropose, PrecisionMouvement, ReglementGroupe } from '../lib/types'
+import { typo } from '../lib/typographie'
 
 // « MA BANQUE » (espace client, étape P9) : l'écran du client qui porte la case « Banque ». Ce que ces cas gardent :
 //  1. « Chargement… » d'abord, rien d'offert ; la case « Banque » relue à la BASE : absente ou illisible, rien n'est montré ;
@@ -593,7 +594,7 @@ describe('les gestes, par les trois fonctions et sous un verrou', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Envoyer cette pièce' })) })
     expect(faux.rpcs).toEqual([{ nom: 'proposer_justificatif', args: { p_dossier_id: 'd1', p_ligne_bancaire_id: 'l1', p_piece_id: 'p3' } }])
     expect(faux.lectures).toContain('justificatifs_proposes')
-    expect(screen.getByRole('status').textContent).toBe('Ta pièce est envoyée : ton cabinet la voit à côté de ce mouvement.')
+    expect(screen.getByRole('status').textContent).toBe(typo('Ta pièce est envoyée : ton cabinet la voit à côté de ce mouvement.'))
   })
 
   it('deux, puis trois clics dans le même act : une seule proposition, et rien d’autre n’est offert pendant l’écriture', async () => {
@@ -644,7 +645,7 @@ describe('les gestes, par les trois fonctions et sous un verrou', () => {
     faux.refusRpc = 'Accès refusé à ce dossier.'
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Envoyer la précision' })) })
     expect(faux.rpcs).toEqual([{ nom: 'ecrire_precision_mouvement', args: { p_dossier_id: 'd1', p_ligne_bancaire_id: 'l6', p_texte: saisie } }])
-    expect(screen.getByRole('status').textContent).toBe('Ta précision n’a pas été envoyée : Accès refusé à ce dossier.')
+    expect(screen.getByRole('status').textContent).toBe(typo('Ta précision n’a pas été envoyée : Accès refusé à ce dossier.'))
     expect((screen.getByLabelText('Ta précision') as HTMLTextAreaElement).value).toBe(saisie)
     faux.refusRpc = null
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Envoyer la précision' })) })
@@ -658,7 +659,7 @@ describe('les gestes, par les trois fonctions et sous un verrou', () => {
     faux.refusRpc = 'Cette proposition est déjà retirée, depuis le 12/09/2026.'
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retirer' })) })
     expect(faux.rpcs).toEqual([{ nom: 'retirer_proposition', args: { p_dossier_id: 'd1', p_proposition_id: 'j1' } }])
-    expect(screen.getByRole('status').textContent).toBe('Ta proposition n’a pas été retirée : Cette proposition est déjà retirée, depuis le 12/09/2026.')
+    expect(screen.getByRole('status').textContent).toBe(typo('Ta proposition n’a pas été retirée : Cette proposition est déjà retirée, depuis le 12/09/2026.'))
   })
 
   it('déposer puis envoyer : la pièce créée est proposée ; un document ou un doublon ne l’est pas, et l’écran le dit', async () => {
@@ -671,7 +672,7 @@ describe('les gestes, par les trois fonctions et sous un verrou', () => {
     await act(async () => { fireEvent.change(champ(), { target: { files: [fichier] } }) })
     expect(faux.depots).toEqual(['recu-fictif.pdf'])
     expect(faux.rpcs).toEqual([{ nom: 'proposer_justificatif', args: { p_dossier_id: 'd1', p_ligne_bancaire_id: 'l1', p_piece_id: 'p-neuve' } }])
-    expect(screen.getByRole('status').textContent).toBe('Ta pièce est déposée et envoyée : ton cabinet la voit à côté de ce mouvement.')
+    expect(screen.getByRole('status').textContent).toBe(typo('Ta pièce est déposée et envoyée : ton cabinet la voit à côté de ce mouvement.'))
 
     faux.depot = { statut: 'ok', cible: { type: 'document', id: 'doc-neuf' } }
     await act(async () => { fireEvent.change(champ(), { target: { files: [fichier] } }) })
@@ -681,13 +682,13 @@ describe('les gestes, par les trois fonctions et sous un verrou', () => {
     faux.depot = { statut: 'doublon' }
     await act(async () => { fireEvent.change(champ(), { target: { files: [fichier] } }) })
     expect(faux.rpcs).toHaveLength(1)
-    expect(screen.getByRole('status').textContent).toBe('Ce fichier est déjà dans ton dossier : choisis-le dans la liste des pièces déjà déposées.')
+    expect(screen.getByRole('status').textContent).toBe(typo('Ce fichier est déjà dans ton dossier : choisis-le dans la liste des pièces déjà déposées.'))
 
     faux.depot = { statut: 'ok', cible: { type: 'piece', id: 'p-autre' } }
     faux.refusRpc = 'L\'exercice 2025 est validé : un justificatif ne s\'y propose plus.'
     await act(async () => { fireEvent.change(champ(), { target: { files: [fichier] } }) })
-    expect(screen.getByRole('status').textContent).toBe('Ta pièce est déposée dans ton dossier, mais elle n’a pas été envoyée pour ce mouvement : '
-      + 'L\'exercice 2025 est validé : un justificatif ne s\'y propose plus.')
+    expect(screen.getByRole('status').textContent).toBe(typo('Ta pièce est déposée dans ton dossier, mais elle n’a pas été envoyée pour ce mouvement : '
+      + 'L\'exercice 2025 est validé : un justificatif ne s\'y propose plus.'))
     expect(motsDuCabinet(texte())).toEqual([])
   })
 
@@ -703,7 +704,7 @@ describe('les gestes, par les trois fonctions et sous un verrou', () => {
       await act(async () => { fireEvent.change(champ, { target: { files: [lourde] } }) })
       expect(faux.rpcs).toEqual([])
       expect(screen.getByRole('status').textContent)
-        .toBe('Ton fichier n’a pas été déposé : il pèse 22\u00a0Mo, au-delà des 20\u00a0Mo qu’une pièce peut peser')
+        .toBe(typo('Ton fichier n’a pas été déposé : il pèse 22\u00a0Mo, au-delà des 20\u00a0Mo qu’une pièce peut peser'))
     } finally {
       faux.depotReel = false
     }

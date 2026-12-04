@@ -11,6 +11,7 @@ import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import type { Categorie, OperationCaisse } from '../../lib/types'
 import { ContexteDossier } from '../../test/exercicesValides'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
+import { typo } from '../../lib/typographie'
 
 // L'ONGLET CAISSE, CÔTÉ CABINET (ligne 26.6, étape C4). Ce que ces cas gardent : rien avant le retour de la lecture ; la caisse
 // jour par jour et son solde, les espèces des factures (lues, sans geste), l'origine d'une opération ; la lecture partielle qui
@@ -478,7 +479,7 @@ describe('saisir une opération', () => {
     faux.refus = 'Cette opération a été retirée ou remplacée depuis ta lecture : relis ta caisse.'
     await act(async () => { bouton('Enregistrer').click() })
     const alerte = await screen.findByText(/L’opération n’a pas été enregistrée/)
-    expect(alerte.textContent).toBe('L’opération n’a pas été enregistrée : Cette opération a été retirée ou remplacée depuis ta lecture : relis ta caisse.')
+    expect(alerte.textContent).toBe(typo('L’opération n’a pas été enregistrée : Cette opération a été retirée ou remplacée depuis ta lecture : relis ta caisse.'))
     expect(faux.demandes).toEqual([D, D])
     // Rien n'a été effacé du formulaire : le cabinet corrige et recommence.
     expect((screen.getByLabelText(/^Montant/) as HTMLInputElement).value).toBe('60')

@@ -58,6 +58,7 @@ import { useDerniereLecture } from '../lib/derniereLecture'
 import { useConsigneDuBordereau } from '../lib/consigneDuBordereauLecture'
 import { refusDUnBordereauAuClient } from '../lib/refusDesBordereaux'
 import { succesDuDepot, ZONE_A_LA_SOURIS, ZONE_AU_DOIGT } from '../lib/retourDuDepot'
+import { typo } from '../lib/typographie'
 
 const LABEL_CATEGORIE: Record<DocumentDivers['categorie'], string> = {
   releve_bancaire: 'Relevé bancaire',
@@ -573,7 +574,7 @@ export default function ClientUpload() {
         </p>
         {ligneDuBordereau !== null && (
           <p className="muted" role="note" data-testid="consigne-du-bordereau" style={{ margin: '0 0 14px', fontSize: '0.85rem' }}>
-            {ligneDuBordereau}
+            {typo(ligneDuBordereau)}
           </p>
         )}
         {/* Le renvoi à « Ma banque » mène aux sections de l'assurance maladie (l'état de navigation : `HashRouter` n'a pas d'ancre
@@ -615,26 +616,26 @@ export default function ClientUpload() {
         )}
         {adresseCollecte && (
           <div className="adresse-collecte-client">
-            <p className="muted">{ENVOI_PAR_EMAIL}</p>
+            <p className="muted">{typo(ENVOI_PAR_EMAIL)}</p>
             <div className="adresse-collecte-ligne">
               <code className="adresse-collecte">{adresseCollecte}</code>
               <button type="button" className="btn btn-outline btn-sm" onClick={copierAdresse}>
                 {adresseCopiee ? ADRESSE_COPIEE : COPIER_L_ADRESSE}
               </button>
             </div>
-            {copieRefusee && <p className="muted" role="status">{COPIE_REFUSEE}</p>}
-            <p className="muted">{ceQueAccepteLAdresse()}</p>
+            {copieRefusee && <p className="muted" role="status">{typo(COPIE_REFUSEE)}</p>}
+            <p className="muted">{typo(ceQueAccepteLAdresse())}</p>
           </div>
         )}
       </div>
       {lectureAdresse !== null && lectureAdresse.adresse === null && lectureAdresse.motif !== null && (
-        <p className="error-text" title={lectureAdresse.motif} style={{ marginTop: -8, marginBottom: 14 }}>{ADRESSE_ILLISIBLE}</p>
+        <p className="error-text" title={lectureAdresse.motif} style={{ marginTop: -8, marginBottom: 14 }}>{typo(ADRESSE_ILLISIBLE)}</p>
       )}
 
       <div ref={retourDuDepot}>
         {succes && <p role="status" data-testid="depot-reussi" style={{ marginBottom: 14 }}>{succes}</p>}
-        {error && <p className="error-text" style={{ marginBottom: 14 }}>{error}</p>}
-        {avisDeLecture && <p className="muted" role="status" style={{ marginBottom: 14 }}>{avisDeLecture}</p>}
+        {error && <p className="error-text" style={{ marginBottom: 14 }}>{typo(error)}</p>}
+        {avisDeLecture && <p className="muted" role="status" style={{ marginBottom: 14 }}>{typo(avisDeLecture)}</p>}
       </div>
 
       {/* Le dépôt en tête (relecture à 390 px, 04/12/2026) : sur le téléphone, le praticien vient d'abord déposer ; les pièces
@@ -657,7 +658,7 @@ export default function ClientUpload() {
             />
             <div className="checklist-item-body">
               <div style={{ fontWeight: 600 }}>{item.label}</div>
-              <div className="muted" style={{ fontSize: '0.82rem' }}>{item.detail}</div>
+              <div className="muted" style={{ fontSize: '0.82rem' }}>{typo(item.detail)}</div>
             </div>
           </div>
         ))}
@@ -669,11 +670,11 @@ export default function ClientUpload() {
       )}
 
       <h3>Mes dépôts</h3>
-      {ouverture.refus && <p className="error-text" role="alert" style={{ marginBottom: 14 }}>{ouverture.refus}</p>}
-      {caisse.etat === 'muette' && <p className="error-text" style={{ marginBottom: 14 }} title={caisse.motif ?? undefined}>{caisse.texte}</p>}
-      {caisse.etat === 'lue' && caisse.raison !== null && <p className="muted" style={{ marginBottom: 14 }}>{caisse.raison}</p>}
+      {ouverture.refus && <p className="error-text" role="alert" style={{ marginBottom: 14 }}>{typo(ouverture.refus)}</p>}
+      {caisse.etat === 'muette' && <p className="error-text" style={{ marginBottom: 14 }} title={caisse.motif ?? undefined}>{typo(caisse.texte)}</p>}
+      {caisse.etat === 'lue' && caisse.raison !== null && <p className="muted" style={{ marginBottom: 14 }}>{typo(caisse.raison)}</p>}
       {caisse.etat === 'lue' && caisse.raison === null && gestesDeLaCaisse.raison !== null
-        && <p className="error-text" style={{ marginBottom: 14 }} title={gestesDeLaCaisse.motif ?? undefined}>{gestesDeLaCaisse.raison}</p>}
+        && <p className="error-text" style={{ marginBottom: 14 }} title={gestesDeLaCaisse.motif ?? undefined}>{typo(gestesDeLaCaisse.raison)}</p>}
       <div style={{ marginBottom: 14 }}>
         <BarreRecherche
           valeur={recherche}
@@ -684,7 +685,7 @@ export default function ClientUpload() {
         />
       </div>
       {honorairesDeposes?.etat === 'illisible' && honorairesDeposes.dossierId === dossierId && (
-        <p className="muted" title={honorairesDeposes.motif}>{HONORAIRES_DEPOSES_ILLISIBLES}</p>
+        <p className="muted" title={honorairesDeposes.motif}>{typo(HONORAIRES_DEPOSES_ILLISIBLES)}</p>
       )}
       {/* Repliée en fiches sous 860 pixels de carte (08/10/2026) : c'est l'écran du client, sur son téléphone — mais aussi sur un
           ordinateur de 1 024 pixels, où le bouton « Préciser » de chaque dépôt passait derrière un défilement latéral. Le statut

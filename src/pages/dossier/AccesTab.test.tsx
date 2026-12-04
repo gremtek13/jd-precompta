@@ -9,6 +9,7 @@ import {
 import { BASCULE_OFFERTE } from '../../lib/basculeDesVentes'
 import { REGLE_DU_MOT_DE_PASSE, refusDuMotDePasse } from '../../lib/recuperationMotDePasse'
 import { CE_QUE_DIT_LA_COLLECTE } from '../../lib/piecesJointesEcarteesClient'
+import { typo } from '../../lib/typographie'
 
 // L'ÉCRAN QUI DIT QUI PEUT ENTRER DANS UN DOSSIER, et il se trompait dans les deux sens.
 //
@@ -639,7 +640,7 @@ describe('AccesTab — les droits « Ventes » et « Banque » de chaque accès'
     await screen.findByText('client@exemple.fr')
     await act(async () => { caseDe('Banque').click() })
     expect(screen.getByRole('alert').textContent)
-      .toBe('Le droit « Banque » de client@exemple.fr n’a pas été enregistré : Accès refusé à ce dossier.')
+      .toBe(typo('Le droit « Banque » de client@exemple.fr n’a pas été enregistré : Accès refusé à ce dossier.'))
     expect(caseDe('Banque').checked).toBe(false)
     expect(faux.lectures).toBe(2)
     // Le verrou s'est relâché : on peut réessayer.
@@ -665,7 +666,7 @@ describe('AccesTab — les droits « Ventes » et « Banque » de chaque accès'
     await screen.findByText('client@exemple.fr')
     await act(async () => { caseDe('Banque').click() })
     expect(screen.getByRole('alert').textContent)
-      .toBe('Le droit « Banque » de client@exemple.fr n’a pas été enregistré : la base n’a pas rendu le droit demandé ; la liste relue fait foi.')
+      .toBe(typo('Le droit « Banque » de client@exemple.fr n’a pas été enregistré : la base n’a pas rendu le droit demandé ; la liste relue fait foi.'))
   })
 
   it('aucune case tant que la liste n’est pas revenue', async () => {
@@ -819,8 +820,8 @@ describe('AccesTab — envoyer un lien de réinitialisation au client', () => {
     await screen.findByText('client@exemple.fr')
     await act(async () => { boutonLienDe().click() })
     expect(screen.getByRole('alert').textContent).toBe(
-      "Trop de demandes rapprochées : le service d'authentification n'a pas envoyé de nouveau lien vers client@exemple.fr. "
-      + "Un lien vient peut-être d'y partir ; sinon, patientez quelques minutes, puis réessayez.",
+      typo("Trop de demandes rapprochées : le service d'authentification n'a pas envoyé de nouveau lien vers client@exemple.fr. "
+      + "Un lien vient peut-être d'y partir ; sinon, patientez quelques minutes, puis réessayez."),
     )
     expect(screen.queryAllByRole('status')).toHaveLength(0)
 
@@ -836,7 +837,7 @@ describe('AccesTab — envoyer un lien de réinitialisation au client', () => {
     monter()
     await screen.findByText('client@exemple.fr')
     await act(async () => { boutonLienDe().click() })
-    expect(screen.getByRole('alert').textContent).toBe("Le lien n'a pas pu partir vers client@exemple.fr : Error sending recovery email")
+    expect(screen.getByRole('alert').textContent).toBe(typo("Le lien n'a pas pu partir vers client@exemple.fr : Error sending recovery email"))
   })
 
   it('une exception se dit aussi, et relâche le verrou', async () => {
@@ -844,7 +845,7 @@ describe('AccesTab — envoyer un lien de réinitialisation au client', () => {
     monter()
     await screen.findByText('client@exemple.fr')
     await act(async () => { boutonLienDe().click() })
-    expect(screen.getByRole('alert').textContent).toBe("Le lien n'a pas pu partir vers client@exemple.fr : réseau coupé")
+    expect(screen.getByRole('alert').textContent).toBe(typo("Le lien n'a pas pu partir vers client@exemple.fr : réseau coupé"))
     faux.exceptionLien = null
     await act(async () => { boutonLienDe().click() })
     expect(faux.appelsLien).toHaveLength(2)
@@ -906,7 +907,7 @@ describe('AccesTab — ce que l’écran dit d’un accès créé', () => {
 
   it('un compte créé : l’avis nomme l’adresse, et le mot de passe saisi se communique', async () => {
     await creer('nouveau@exemple.fr', { data: { ok: true, compte: 'cree' }, error: null })
-    expect(avis()).toEqual(["L'accès de nouveau@exemple.fr est créé : communiquez-lui le mot de passe initial que vous avez saisi."])
+    expect(avis()).toEqual([typo("L'accès de nouveau@exemple.fr est créé : communiquez-lui le mot de passe initial que vous avez saisi.")])
   })
 
   it('un compte existant : il garde son mot de passe, celui saisi ne se communique pas, et le bouton du lien est là', async () => {
@@ -918,7 +919,7 @@ describe('AccesTab — ce que l’écran dit d’un accès créé', () => {
     expect(texte).toContain("celui saisi ici n'a pas été posé — ne le lui communique pas")
     expect(texte).not.toContain('communique-lui')
     // Le bouton que l'avis nomme existe, sur la ligne de l'accès relu.
-    expect(texte).toContain('« Envoyer un lien de réinitialisation »')
+    expect(texte).toContain(typo('« Envoyer un lien de réinitialisation »'))
     const ligne = screen.getByText('ancien@exemple.fr').closest('tr')
     if (!ligne) throw new Error('ligne de l’accès créé introuvable')
     expect(within(ligne).getByRole('button', { name: 'Envoyer un lien de réinitialisation' })).toBeTruthy()
@@ -926,7 +927,7 @@ describe('AccesTab — ce que l’écran dit d’un accès créé', () => {
 
   it('une fonction d’avant le 10/10/2026, sans le champ : l’avis d’un compte créé — elle avait posé le mot de passe', async () => {
     await creer('nouveau@exemple.fr', { data: { ok: true }, error: null })
-    expect(avis()).toEqual(["L'accès de nouveau@exemple.fr est créé : communiquez-lui le mot de passe initial que vous avez saisi."])
+    expect(avis()).toEqual([typo("L'accès de nouveau@exemple.fr est créé : communiquez-lui le mot de passe initial que vous avez saisi.")])
   })
 
   it('une réponse qui ne dit rien de sûr : aucune promesse sur le mot de passe', async () => {
@@ -962,7 +963,7 @@ describe('AccesTab — ce que l’écran dit d’un accès créé', () => {
     expect(avis()).toEqual([])
     await act(async () => { faux.resoudre?.({ data: { ok: true, compte: 'cree' }, error: null }) })
     await laisserPasserUnTour()
-    expect(avis()).toEqual(["L'accès de nouveau@exemple.fr est créé : communiquez-lui le mot de passe initial que vous avez saisi."])
+    expect(avis()).toEqual([typo("L'accès de nouveau@exemple.fr est créé : communiquez-lui le mot de passe initial que vous avez saisi.")])
   })
 
   it('le formulaire le dit avant le clic : le mot de passe saisi ne sert qu’à un compte neuf', async () => {
@@ -1388,8 +1389,8 @@ describe('AccesTab — rattacher un compte que ce cabinet ne connaît pas, ou pl
     expect(faux.appelsLien).toHaveLength(1)
     expect(avisDeCreation()[0]).toContain("L'accès de ancien@exemple.fr est créé.")
     const alerte = (await screen.findAllByRole('alert')).map((e) => e.textContent ?? '').find((t) => t.includes('bien rattaché'))
-    expect(alerte).toContain("Le compte est bien rattaché au dossier, mais le lien n'est pas parti : Trop de demandes rapprochées")
-    expect(alerte).toContain('« Envoyer un lien de réinitialisation »')
+    expect(alerte).toContain(typo("Le compte est bien rattaché au dossier, mais le lien n'est pas parti : Trop de demandes rapprochées"))
+    expect(alerte).toContain(typo('« Envoyer un lien de réinitialisation »'))
     expect(screen.getByText('ancien@exemple.fr').closest('tr')).toBeTruthy()
   })
 
@@ -1415,7 +1416,7 @@ describe('AccesTab — rattacher un compte que ce cabinet ne connaît pas, ou pl
     await act(async () => { dansLaFenetre('Rattacher ce compte').click() })
     await act(async () => { faux.resoudre?.({ data: { ok: true, compte: 'cree' }, error: null }) })
     await laisserPasserUnTour()
-    expect(avisDeCreation()).toEqual(["L'accès de ancien@exemple.fr est créé : communiquez-lui le mot de passe initial que vous avez saisi."])
+    expect(avisDeCreation()).toEqual([typo("L'accès de ancien@exemple.fr est créé : communiquez-lui le mot de passe initial que vous avez saisi.")])
   })
 })
 
@@ -1437,8 +1438,8 @@ describe('AccesTab — la case « Ventes » suit la source des ventes du dossier
     monter()
     await screen.findByText('client@exemple.fr')
     for (const c of screen.getAllByRole<HTMLInputElement>('checkbox')) expect(c.disabled, c.getAttribute('aria-label') ?? '').toBe(false)
-    expect(phraseAffichee()).toBe(ceQueDisentLesCasesDuDossier({ etat: 'bascule' }))
-    expect(phraseAffichee()).toContain(CE_QUE_COMPTENT_SES_FACTURES)
+    expect(phraseAffichee()).toBe(typo(ceQueDisentLesCasesDuDossier({ etat: 'bascule' })))
+    expect(phraseAffichee()).toContain(typo(CE_QUE_COMPTENT_SES_FACTURES))
     await act(async () => { caseDe('Ventes', 'secretariat@exemple.fr').click() })
     expect(faux.appelsRpc.map((a) => a.args)).toEqual([{ p_membership_id: 'm2', p_ventes: true, p_banque: null, p_caisse: null }])
     expect(caseDe('Ventes', 'secretariat@exemple.fr').checked).toBe(true)
@@ -1452,8 +1453,8 @@ describe('AccesTab — la case « Ventes » suit la source des ventes du dossier
     expect(grisee.disabled).toBe(true)
     expect(grisee.getAttribute('aria-describedby')).toBe('ce-que-disent-les-cases')
     expect(grisee.title).toBe(raisonDuDossierNonBascule(BASCULE_OFFERTE))
-    expect(phraseAffichee()).toBe(ceQueDisentLesCasesDuDossier({ etat: 'non_bascule' }))
-    expect(phraseAffichee()).toContain(raisonDuDossierNonBascule(BASCULE_OFFERTE))
+    expect(phraseAffichee()).toBe(typo(ceQueDisentLesCasesDuDossier({ etat: 'non_bascule' })))
+    expect(phraseAffichee()).toContain(typo(raisonDuDossierNonBascule(BASCULE_OFFERTE)))
     await act(async () => { grisee.click() })
     expect(faux.appelsRpc).toEqual([])
     expect(grisee.checked).toBe(false)
@@ -1504,7 +1505,7 @@ describe('AccesTab — la case « Ventes » suit la source des ventes du dossier
     expect(phraseAffichee()).toBeNull()
     await act(async () => { ouvrir() })
     expect(await screen.findAllByRole('checkbox')).toHaveLength(6)
-    expect(phraseAffichee()).toBe(ceQueDisentLesCasesDuDossier({ etat: 'bascule' }))
+    expect(phraseAffichee()).toBe(typo(ceQueDisentLesCasesDuDossier({ etat: 'bascule' })))
   })
 
   it('un réglage rendu pour un autre dossier ne juge pas celui-ci : aucune case, les droits se lisent', async () => {
@@ -1558,7 +1559,7 @@ describe('AccesTab — la base refuse « Ventes » sur un dossier qui n’a pas 
     await act(async () => { libre.click() })
     expect(faux.appelsRpc.map((a) => a.args)).toEqual([{ p_membership_id: 'm2', p_ventes: true, p_banque: null, p_caisse: null }])
     expect(screen.getByRole('alert').textContent)
-      .toBe(messageDuRefus('ventes', 'secretariat@example.test', REFUS_VENTES_DOSSIER_NON_BASCULE.message))
+      .toBe(typo(messageDuRefus('ventes', 'secretariat@example.test', REFUS_VENTES_DOSSIER_NON_BASCULE.message)))
     // La relecture : le réglage avec la liste. La case reste décochée, grisée, et dit pourquoi.
     expect(reglageFaux.lectures).toBe(2)
     const relue = caseDe('Ventes', 'secretariat@example.test')

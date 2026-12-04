@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientUpload from './ClientUpload'
 import { FICHIER_INDISPONIBLE, FICHIER_INTROUVABLE, OUVERTURE_BLOQUEE } from '../lib/ouvertureDeMesPieces'
 import type { DocumentDivers, Piece } from '../lib/types'
+import { typo } from '../lib/typographie'
 
 // « VOIR » DANS « MES PIÈCES » (demande du cabinet du 16/11/2026) : le client ouvre le fichier d'un de ses envois. Le vrai
 // `ouvrirApercu` (lib/apercu.ts) tourne ici, devant un faux stockage et un faux `window.open` : le test voit ce qui part au
@@ -142,7 +143,7 @@ describe('« Voir » dans « Mes pièces »', () => {
     expect(faux.signatures).toEqual([])
     expect(ouvertures).toEqual([])
     const alerte = screen.getByRole('alert')
-    expect(alerte.textContent).toBe(FICHIER_INTROUVABLE)
+    expect(alerte.textContent).toBe(typo(FICHIER_INTROUVABLE))
     expect(alerte.textContent).not.toMatch(/autre-dossier/)
   })
 
@@ -150,13 +151,13 @@ describe('« Voir » dans « Mes pièces »', () => {
     faux.erreurDeSignature = { message: 'Object not found' }
     await monter()
     await act(async () => { fireEvent.click(voir('facture.pdf')) })
-    expect(screen.getByRole('alert').textContent).toBe(FICHIER_INDISPONIBLE)
+    expect(screen.getByRole('alert').textContent).toBe(typo(FICHIER_INDISPONIBLE))
     expect(ouvertures).toEqual([])
 
     faux.erreurDeSignature = null
     bloquer = true
     await act(async () => { fireEvent.click(voir('facture.pdf')) })
-    expect(screen.getByRole('alert').textContent).toBe(OUVERTURE_BLOQUEE)
+    expect(screen.getByRole('alert').textContent).toBe(typo(OUVERTURE_BLOQUEE))
 
     bloquer = false
     await act(async () => { fireEvent.click(voir('facture.pdf')) })

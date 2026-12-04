@@ -24,6 +24,7 @@ import { correspondALaRecherche } from '../../lib/recherche'
 import { supabase } from '../../lib/supabase'
 import type { Categorie, OperationCaisse } from '../../lib/types'
 import type { DossierTab } from '../../lib/ongletsDossier'
+import { typo } from '../../lib/typographie'
 
 // LA CAISSE D'UN DOSSIER BNC, CÔTÉ CABINET (ligne 26.6, étape C4 ; MVP-D2). La conception : HISTORIQUE.md, « LA CAISSE D'UN
 // DOSSIER BNC : LA CONCEPTION », § 4 (le double compte) et § 9 (le lot C4), et « … LA CONCEPTION REPRISE », § 7 (les écrans).
@@ -332,7 +333,7 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
 
       {message && (
         <p className={message.genre === 'erreur' ? 'error-text' : 'muted'} role={message.genre === 'erreur' ? 'alert' : 'status'} data-focus-apres-geste="">
-          {message.texte}
+          {typo(message.texte)}
         </p>
       )}
 

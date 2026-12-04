@@ -99,6 +99,7 @@ import {
   type FacturesSources,
 } from '../../lib/facturesSources'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { typo } from '../../lib/typographie'
 
 // Aucune facture source : celles d'un dossier qui n'a pas basculé (étape VF6a). La base refuse qu'une facture y soit source
 // de sa vente (`fixer_source_de_la_vente`), et qu'un dossier qui en porte une revienne en arrière
@@ -1363,9 +1364,9 @@ export default function EcrituresTab({
               ))}
             </div>
             {modele.mode !== 'engagement' && refusEngagement && (
-              <p className="muted" role="note" style={{ margin: '0 0 8px' }}>{refusEngagement}</p>
+              <p className="muted" role="note" style={{ margin: '0 0 8px' }}>{typo(refusEngagement)}</p>
             )}
-            <p className="muted" style={{ margin: 0 }}>{EXPLICATIONS_MODE[modele.mode]}</p>
+            <p className="muted" style={{ margin: 0 }}>{typo(EXPLICATIONS_MODE[modele.mode])}</p>
             {modele.mode === 'engagement' && (
               <div style={{ marginTop: 14 }}>
                 <strong>Note de frais payée personnellement par le dirigeant</strong>
@@ -1381,7 +1382,7 @@ export default function EcrituresTab({
                       >
                         {c.libelle}
                       </button>
-                      <p className="muted" style={{ margin: '4px 0 0' }}>{c.explication}</p>
+                      <p className="muted" style={{ margin: '4px 0 0' }}>{typo(c.explication)}</p>
                     </li>
                   ))}
                 </ul>
@@ -1554,7 +1555,7 @@ export default function EcrituresTab({
                     <td data-libelle="HT">{formatMoney(p.montant_ht)}</td>
                     <td data-libelle="TVA lue">{formatMoney(p.montant_tva)}</td>
                     <td data-libelle="TTC">{formatMoney(p.montant_ttc)}</td>
-                    <td data-libelle="Ce qui cloche" className="muted">{LIBELLE_MOTIF_TVA[motif]}</td>
+                    <td data-libelle="Ce qui cloche" className="muted">{typo(LIBELLE_MOTIF_TVA[motif])}</td>
                   </tr>
                 ))}
               </tbody>
@@ -2108,10 +2109,10 @@ export default function EcrituresTab({
       {/* LE BILAN DU GESTE, puis CE QUE LA GÉNÉRATION LAISSE AVANT LE CLIC (DEMO2-Q4) : une pièce validée qu'aucun paiement ne
           règle ne s'écrit pas en trésorerie — sa charge seule ne s'équilibrerait pas —, et le bouton ne la compte pas. */}
       {bilanGeneration && bilanGeneration.dossierId === dossierId && (
-        <p role="status">{bilanGeneration.texte}</p>
+        <p role="status">{typo(bilanGeneration.texte)}</p>
       )}
       {phraseDesPiecesSansPaiement && (
-        <p className="muted">{phraseDesPiecesSansPaiement}</p>
+        <p className="muted">{typo(phraseDesPiecesSansPaiement)}</p>
       )}
 
       {/* LES PIÈCES QUE LA BANQUE D'UN PAIEMENT RETIENT (MCB5, quatrième partie) : leur contrepartie s'écrit au 512 du compte de
@@ -2166,7 +2167,7 @@ export default function EcrituresTab({
         </p>
       )}
 
-      {error && <p className="error-text">{error}</p>}
+      {error && <p className="error-text">{typo(error)}</p>}
 
       <BandeauLecturePartielle
         quoi="Les à-nouveaux du dossier"
@@ -2209,7 +2210,7 @@ export default function EcrituresTab({
           (ligne 34) : sans le dire, ses comptes de bilan partiraient de zéro dans le FEC sans que rien
           n'explique pourquoi. */}
       {phraseOuverture && (
-        <p className="muted" style={{ fontSize: '0.85rem', textAlign: 'right', margin: '0 0 8px' }}>{phraseOuverture}</p>
+        <p className="muted" style={{ fontSize: '0.85rem', textAlign: 'right', margin: '0 0 8px' }}>{typo(phraseOuverture)}</p>
       )}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 12, marginBottom: 14 }}>
