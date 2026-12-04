@@ -58786,3 +58786,15 @@ immobilisée, sous une catégorie de classe 6 ; rien en engagement, dans un exer
 `amendes-en-charge`, attention, cycle des dépenses, vers Banque (vers Pièces s'il ne nomme que des pièces), jamais un libellé de banque,
 un tiers ou un fichier dans la phrase. Empreinte `checklist` fb9372db… → 8060caaa…, prouvée par retrait. Dix mutations tuées.
 Reste : MANQUE3-Q1 (le forfait post-stationnement), et une amende sans ces mots passe.
+
+### 04/12/2026 — FAC-061 : LA DATE DE RÈGLEMENT EXIGÉE À LA VALIDATION D'UNE FACTURE À UNE ENTREPRISE (SANS MIGRATION)
+
+(Agent dev ; aucun outil Supabase, aucune Edge Function.) Le cinquième des manques « à produire d'abord » de la comparaison n° 2,
+le premier qui se fait sans migration ni Edge Function (les trois premiers sont faits ou attendent une décision du cabinet sur la
+caisse). C. com., art. L441-9, I : la facture mentionne « la date à laquelle le règlement doit intervenir » ; hier, seule la
+transmission par une plateforme l'exigeait (`refusEmission`), et une facture validée ne se corrige que par un avoir.
+`lib/echeanceDeLaFacture.ts`, pur : `refusSansEcheance` retient la validation d'une facture à un assujetti ou à un organisme public
+sans date d'échéance, pour tout auteur, chaîné après le refus des pénalités dans `refusConformite` (même posture, même périmètre,
+`versEntreprise`) ; le brouillon passe. `avisDuDelaiDePaiement` dit, sans rien retenir, une échéance à plus de soixante jours de
+l'émission d'une facture à un assujetti (art. L441-10, I, FAC-127) : la dérogation des quarante-cinq jours fin de mois dépend d'un
+contrat. Phrases sans pronom, pour les deux espaces. Sept mutations tuées. Règle d'ÉCRAN : la base valide encore sans échéance (FACT-ECH-Q1).

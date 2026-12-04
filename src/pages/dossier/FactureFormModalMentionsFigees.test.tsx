@@ -18,6 +18,7 @@ import { motsDuCabinet } from '../../lib/espaceVentes'
 import type { EspaceVentes } from '../../lib/espaceVentes'
 import type { ArticleExoneration, FactureEmise, StatutTva } from '../../lib/types'
 import { mentionsLegalesParDefaut } from '../../lib/factures'
+import { REFUS_SANS_ECHEANCE } from '../../lib/echeanceDeLaFacture'
 
 // LA FACTURE FIGE SES MENTIONS, À L'ÉCRAN — LE FORMULAIRE (espace client, étape A7b ; lib/mentionsFigeesVue.ts), monté pour le
 // cabinet et pour le client « Ventes », drapeau `MENTIONS_FIGEES_EXPORTEES` LEVÉ (l'état d'avant se joue dans les autres
@@ -239,6 +240,8 @@ for (const espace of ['cabinet', 'client'] as const) {
       // 08/11/2026 (JJ-Q4, `ADRESSE_DU_CLIENT_EXIGEE` levé) : sans elle, la validation serait retenue avant toute confirmation.
       fireEvent.change(document.querySelector('#type-client')!, { target: { value: 'assujetti' } })
       fireEvent.change(document.querySelector('#tiers-adresse')!, { target: { value: '5 avenue de l’Essai, 69001 Lyon' } })
+      // Son échéance, que l'écran exige à la validation (lib/echeanceDeLaFacture.ts, FAC-061).
+      fireEvent.change(document.querySelector('#date-echeance')!, { target: { value: '2027-01-15' } })
       reponseConfirmation = false
       await act(async () => { valider().click() })
       expect(confirmations).toHaveLength(1)
@@ -467,8 +470,10 @@ for (const espace of ['cabinet', 'client'] as const) {
       monter(espace)
       await remplirSansAttendre()
       typeDuClient('assujetti')
-      // L'adresse d'une entreprise, que la base exige depuis le 08/11/2026 (JJ-Q4) : seul le refus des pénalités reste à juger.
+      // L'adresse d'une entreprise, que la base exige depuis le 08/11/2026 (JJ-Q4), et son échéance, que l'écran exige
+      // (FAC-061) : seul le refus des pénalités reste à juger.
       fireEvent.change(document.querySelector('#tiers-adresse')!, { target: { value: '5 avenue de l’Essai, 69001 Lyon' } })
+      fireEvent.change(document.querySelector('#date-echeance')!, { target: { value: '2027-01-15' } })
       await waitFor(() => expect(mentionsLegales().value).toBe(PHRASE_D_HIER))
       fireEvent.change(mentionsLegales(), { target: { value: 'Paiement à réception.' } })
       await waitFor(() => expect(valider().disabled).toBe(true))
@@ -481,6 +486,42 @@ for (const espace of ['cabinet', 'client'] as const) {
       fireEvent.change(mentionsLegales(), { target: { value: 'Paiement à réception.' } })
       typeDuClient('non_assujetti')
       await waitFor(() => expect(valider().disabled).toBe(false))
+    })
+
+    // FAC-061 et FAC-127 (C. com., art. L441-9 et L441-10, I ; lib/echeanceDeLaFacture.ts) : la date de règlement d'une
+    // facture à une entreprise s'exige à la validation, pour tout auteur ; au-delà de soixante jours, un avis seul.
+    it('une entreprise sans date d’échéance : la validation se refuse, avant le clic ; l’échéance la rend, au-delà de soixante jours un avis seul', async () => {
+      monter(espace)
+      await remplirSansAttendre()
+      typeDuClient('assujetti')
+      fireEvent.change(document.querySelector('#tiers-adresse')!, { target: { value: '5 avenue de l’Essai, 69001 Lyon' } })
+      fireEvent.change(document.querySelector('#date-emission')!, { target: { value: '2026-12-01' } })
+      fireEvent.change(document.querySelector('#date-echeance')!, { target: { value: '' } })
+      await waitFor(() => expect(mentionsLegales().value).toBe(PHRASE_D_HIER))
+      await waitFor(() => expect(valider().disabled).toBe(true))
+      const refus = screen.getAllByRole('alert').map((a) => a.textContent)
+      expect(refus).toContain(REFUS_SANS_ECHEANCE)
+      // Le brouillon reste enregistrable sans échéance.
+      expect(brouillon().disabled).toBe(false)
+      // Un clic sur la validation grisée n'envoie rien.
+      await act(async () => { fireEvent.click(valider()) })
+      expect(faux.rpcs.filter((r) => r.nom === 'enregistrer_facture')).toHaveLength(0)
+      // Le soixantième jour : la validation rendue, aucun avis.
+      fireEvent.change(document.querySelector('#date-echeance')!, { target: { value: '2027-01-30' } })
+      await waitFor(() => expect(valider().disabled).toBe(false))
+      expect(screen.queryAllByRole('alert').map((a) => a.textContent)).not.toContain(REFUS_SANS_ECHEANCE)
+      expect(screen.queryByText(/L441-10/)).toBeNull()
+      // Le soixante et unième : l'avis, la validation toujours offerte.
+      fireEvent.change(document.querySelector('#date-echeance')!, { target: { value: '2027-01-31' } })
+      const avis = await screen.findByText(/L441-10/)
+      expect(avis.getAttribute('role')).toBe('status')
+      expect(motsDuCabinet(avis.textContent ?? '')).toEqual([])
+      expect(valider().disabled).toBe(false)
+      // Un particulier, sans échéance : rien ne se retient, aucun avis.
+      fireEvent.change(document.querySelector('#date-echeance')!, { target: { value: '' } })
+      typeDuClient('non_assujetti')
+      await waitFor(() => expect(valider().disabled).toBe(false))
+      expect(screen.queryAllByRole('alert').map((a) => a.textContent)).not.toContain(REFUS_SANS_ECHEANCE)
     })
 
     it('un dossier exonéré dont la mention a été retirée : la validation se refuse, avant le clic ; la remettre la rend', async () => {
