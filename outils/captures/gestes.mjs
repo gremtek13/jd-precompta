@@ -1093,7 +1093,8 @@ const GESTES = [
   },
   // LA FACTURE DU CLIENT « VENTES » (« Mes ventes › Factures ») : le brouillon puis la validation, dans la série du client.
   {
-    nom: 'gestes/client-facture', chemin: '#/mes-ventes', ecrit: true, leviers: LEVIERS_DES_VENTES,
+    // Sans F2027-0001 : depuis FACT2-Q4 la date du jour précéderait la plus récente facture validée du dossier (voir `banc-sans-facture-2027`).
+    nom: 'gestes/client-facture', chemin: '#/mes-ventes', ecrit: true, leviers: { ...LEVIERS_DES_VENTES, 'banc-sans-facture-2027': '1' },
     jouer: async (page, alertes) => {
       await factureSaisie(page, 'Cabinet Fictif Durand SARL')
       await doubleClic(page.getByRole('button', { name: 'Enregistrer le brouillon', exact: true }))
@@ -1127,6 +1128,14 @@ const GESTES = [
       await gesteDeLigne(ligneDeFacture(page, 'F2027-0001'), 'Avoir').click()
       await refusAvantLeClic(page, page.getByRole('button', { name: 'Valider l\'avoir', exact: true }), /Un avoir ne précède pas la facture/)
       await page.getByRole('button', { name: 'Annuler', exact: true }).last().click()
+      // FACT2-Q4 : tant que F2027-0001 est au dossier, aucun avoir d'aujourd'hui ne se valide non plus (la chronologie, toutes séries), dit avant le clic.
+      await gesteDeLigne(ligneDeFacture(page, 'F2026-0009'), /^Avoir/).click()
+      await refusAvantLeClic(page, page.getByRole('button', { name: 'Valider l\'avoir', exact: true }), /précède celle de F2027-0001/)
+      await page.getByRole('button', { name: 'Annuler', exact: true }).last().click()
+      // Le reste du geste joue sans cette facture de 2027 : le levier se pose, la page se recharge (rien n'a encore été écrit).
+      await page.evaluate(() => localStorage.setItem('banc-sans-facture-2027', '1'))
+      await page.reload()
+      await page.waitForTimeout(1200)
       await gesteDeLigne(ligneDeFacture(page, 'F2026-0009'), /^Avoir/).click()
       await page.locator('#avoir-motif').fill('Facture refusée par le client, avoir fictif')
       await doubleClic(page.getByRole('button', { name: 'Valider l\'avoir', exact: true }))
