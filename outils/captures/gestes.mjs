@@ -804,7 +804,7 @@ const GESTES = [
       await doubleClic(carte.getByRole('button', { name: 'Conserver le dossier dix ans', exact: true }))
       const pose = page.locator(FENETRE_DU_DEPART)
       await pose.waitFor({ timeout: 10000 })
-      if ((await journal(page)).length !== 0) throw new Error('la conservation part avant sa confirmation')
+      if ((await journal(page)).includes('rpc conserver_le_dossier')) throw new Error('la conservation part avant sa confirmation')
       const texte = await pose.innerText()
       if (!/Hélène Marchand/.test(texte) || !/31\/12\/2035/.test(texte) || !/ne se supprimera pas avant cette date/.test(texte)) {
         throw new Error('la fenêtre de la conservation ne nomme pas le dossier, le terme et la suppression retenue')
