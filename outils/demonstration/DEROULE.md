@@ -77,8 +77,10 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
    (DEMO2-Q6 (A)) : le passer. Cliquer **« Associer cette pièce »**, au pied du panneau, toujours visible (l'« Associer » de
    la fiche est celui du choix à la main). Dire : « la proposition se justifie, le clic écrit ».
 4. **Importer le relevé de décembre en direct** : Banque → carte « Importer un relevé bancaire » → `fichiers/releve-2026-12.csv`
-   (ou l'OFX) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et le contrôle du solde (le solde d'ouverture
-   = celui de novembre en base) ; « Importer 17 ligne(s) » : « 17 ligne(s) importée(s), 2 ligne(s) de solde écartée(s) ».
+   (le CSV, pas l'OFX : un OFX ne porte qu'un solde, celui de la fin, et ne se contrôle donc pas — décembre resterait « non
+   couvert » dans « Mon année » du praticien, section 4) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et le
+   contrôle du solde (le solde d'ouverture = celui de novembre en base) ; « Importer 17 ligne(s) » : « 17 ligne(s) importée(s),
+   2 ligne(s) de solde écartée(s) ».
 5. **Justificatifs** → « + Ajouter des documents » → les six PDF `fichiers/facture-*.pdf` : la lecture (OCR) cite le
    fournisseur, la date et les montants ; les pièces arrivent « à valider ». Valider la sélection (la phrase dit ce qui part,
    et nomme une pièce sans catégorie : lui en donner une, sans quoi elle ne s'écrit pas). Revenir à Banque : les six débits de
@@ -139,7 +141,8 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
    lire et dire qu'elle ne compare jamais un trimestre dont un encaissement manque. Une séance tenue AVANT le 31 décembre juge
    le 3ᵉ trimestre : le trimestre seul se compare (−2,0 %, aucun seuil de 5 % atteint) ; le cumul depuis le 1ᵉʳ janvier et
    les douze mois glissants ne se comparent pas — les mois reçus sont ceux des relevés CONTRÔLÉS (COTISR-Q2), et l'année 2025
-   tirée a importé mars deux fois et pas juin (le relevé d'octobre à décembre 2024 manque aussi aux douze mois). Aucun seuil
+   tirée de la répétition importe juin en OFX, qui ne porte qu'un solde et ne se contrôle pas (mars, importé deux fois, l'est ;
+   le second import n'ajoute rien) ; le relevé d'octobre à décembre 2024 manque aussi aux douze mois. Aucun seuil
    n'étant atteint, la Vue d'ensemble n'en dit rien, ni phrase ni « Vue avec le client », et le tableau de bord non plus
    (`ceQueDitLaVue`, DEMO8 : l'alerte ne se montre qu'un seuil atteint) ; montrer alors la carte des seuils (Informations) et
    dire que les mots seraient neutres, jamais un conseil (DEMO2-Q2). Le « +19,1 % » d'hier ne se voit plus (question DEMO4-Q2).
@@ -179,8 +182,12 @@ Se connecter sur le téléphone avec l'accès client de démonstration (créé l
    a CONTRÔLÉ : le relevé de décembre importé en 1.4 s'y voit donc aussi (même base).
 2. **Mes pièces** : déposer une photo de ticket (une pièce arrive « à valider » chez le cabinet).
 3. **Ma banque** → « Mon année » : en janvier, elle s'ouvre sur 2027, qu'aucun relevé ne couvre ; choisir **2026** dans
-   « Année », puis « Comparer les années » : 2027 et 2026 sont cochées d'emblée (l'année en cours et la précédente) ;
-   décocher 2027 et cocher 2025 pour mettre 2025 contre 2026.
+   « Année » : les mois de 2026, entrées, sorties et différence. Le cumul à date ne se compare PAS à 2025, et l'écran le dit
+   (« Pas de comparaison avec 2025 : ton relevé n'y est pas couvert sans interruption… ») : juin 2025 est venu par un fichier OFX,
+   qui ne porte qu'un solde, et un mois ne se compte que couvert par un relevé dont le solde a été contrôlé — sinon un mouvement
+   pourrait manquer sans que rien ne le dise. C'est la règle à montrer, pas un défaut : ne rien promettre d'autre. Puis
+   « Comparer les années » : 2027 et 2026 sont cochées d'emblée (l'année en cours et la précédente) ; décocher 2027 et cocher
+   2025 : les deux courbes, celle de 2025 coupée en juin (la légende « courbe coupée : mois non couvert »).
 4. **Mes ventes › Factures** : la facture en retard, vue par le praticien ; **Mon échéancier** : l'appel Urssaf de février 2027
    saisi d'avance, la 2035 de mai.
 
