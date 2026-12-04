@@ -126,9 +126,10 @@ export async function lireLeDroitBanque(
 }
 
 // Ce que l'écran dit quand il se tait. On tutoie le client (lib/resteAEnvoyer.ts) ; la phrase dit POURQUOI, et quoi faire.
+// Les guillemets tiennent à leur mot par des espaces insécables : à 390 px, « « » restait seul en fin de ligne.
 export const SIMULATION_SANS_BANQUE =
   'Ta simulation se calcule à partir des mouvements de ta banque, et ton cabinet ne t’a pas ouvert ta banque dans ton '
-  + 'espace. Pour la voir, demande-lui d’ajouter « Banque » à ton accès.'
+  + 'espace. Pour la voir, demande-lui d’ajouter «\u00a0Banque\u00a0» à ton accès.'
 
 export const SIMULATION_BANQUE_INVERIFIABLE =
   'Ton accès à ta banque n’a pas pu être vérifié : ta simulation ne s’affiche pas sans lui. Recharge la page.'

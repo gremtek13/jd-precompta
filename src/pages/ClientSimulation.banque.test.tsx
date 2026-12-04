@@ -1,7 +1,9 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientSimulation from './ClientSimulation'
-import { SIMULATION_BANQUE_INVERIFIABLE, SIMULATION_SANS_BANQUE } from '../lib/couvertureReleve'
+import { SIMULATION_BANQUE_INVERIFIABLE, SIMULATION_SANS_BANQUE as SANS_BANQUE_INSECABLE } from '../lib/couvertureReleve'
+// Testing Library ramène toute espace (insécables comprises) à une espace ordinaire dans le texte rendu : la phrase cherchée aussi.
+const SIMULATION_SANS_BANQUE = SANS_BANQUE_INSECABLE.replace(/\u00a0/g, ' ')
 import type { Piece } from '../lib/types'
 
 // « MA SIMULATION » SOUS LA CASE « BANQUE » (espace client, étape P7 ; EC-Q1, décidée). Drapeau levé — la couverture du

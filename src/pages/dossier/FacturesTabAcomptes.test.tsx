@@ -221,7 +221,15 @@ const sansLeVouvoiement = (html: string) => html
 // son texte est enveloppé d'un `span` en `white-space: nowrap` ; il est ôté avant l'empreinte — rien d'autre.
 const sansLeNumeroInsecable = (html: string) => html
   .replace(/(<td data-libelle="Numéro"><div>)<span style="white-space: nowrap;">([^<]*)<\/span>/g, '$1$2')
-const empreinte = (html: string) => createHash('sha256').update(sansLeVouvoiement(sansLeDialogue(sansLeNumeroInsecable(sansLeTri(html))))).digest('hex')
+// LA RELECTURE DE L'ESPACE CLIENT À 390 PX (04/12/2026) : l'aide du champ de recherche raccourcie (elle se coupait), et « Super PDP »
+// nommé « ta plateforme partenaire » au client ; rendus à leurs mots d'hier avant l'empreinte — rien d'autre.
+const sansLaRelectureA390 = (html: string) => html
+  .replaceAll('Numéro, client ou montant…', 'Rechercher un numéro, un client, un montant…')
+  .replace('ou ta plateforme partenaire (Super PDP) —', 'ou Super PDP —')
+  .replace('Ta plateforme partenaire (Super PDP) : reliée à ta société.', 'Super PDP : relié à ta société.')
+  .replace('Ta plateforme partenaire (Super PDP) : pas reliée à ta société. Relie-la si', 'Super PDP : pas relié à ta société. Relie-le si')
+  .replace('Ta plateforme partenaire (Super PDP) : ', 'Super PDP : ')
+const empreinte = (html: string) => createHash('sha256').update(sansLaRelectureA390(sansLeVouvoiement(sansLeDialogue(sansLeNumeroInsecable(sansLeTri(html)))))).digest('hex')
 const texte = (el: Element) => (el.textContent ?? '').replace(/\s/g, ' ')
 const sansMotsDuCabinet = (espace: 'cabinet' | 'client', t: string) => {
   if (espace === 'client') expect(motsDuCabinet(t)).toEqual([])
@@ -279,9 +287,9 @@ describe.each(['cabinet', 'client'] as const)('Acompte et finale, drapeau levé 
     await vi.waitFor(() => expect(within(ligneDe('F2026-0010')).queryByText('Acompte')).not.toBeNull())
     expect(within(ligneDe('F2026-0001')).queryByText('Acompte')).toBeNull()
     expect(lignesBrouillon().filter((r) => within(r).queryByText('Finale'))).toHaveLength(1)
-    fireEvent.change(screen.getByPlaceholderText(/Rechercher/), { target: { value: 'facture finale' } })
+    fireEvent.change(screen.getByPlaceholderText('Numéro, client ou montant…'), { target: { value: 'facture finale' } })
     expect(screen.getAllByRole('row').slice(1)).toHaveLength(1)
-    fireEvent.change(screen.getByPlaceholderText(/Rechercher/), { target: { value: 'acompte' } })
+    fireEvent.change(screen.getByPlaceholderText('Numéro, client ou montant…'), { target: { value: 'acompte' } })
     expect(screen.getAllByRole('row').slice(1).map(texte).every((t) => t.includes('Acompte'))).toBe(true)
     expect(screen.getAllByRole('row').slice(1)).toHaveLength(2)
   })

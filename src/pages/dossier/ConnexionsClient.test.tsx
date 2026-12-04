@@ -171,12 +171,12 @@ describe('« Tes plateformes », selon l’état', () => {
     expect(texteRendu()).not.toMatch(/aucune|pas relié/)
     expect(screen.queryAllByRole('button')).toEqual([])
     screen.getByText('Ta plateforme agréée : chargement…')
-    screen.getByText('Super PDP : chargement…')
+    screen.getByText('Ta plateforme partenaire (Super PDP) : chargement…')
   })
 
   it('rien de relié : chacune le dit, et s’offre à relier', async () => {
     monterSection(null)
-    await screen.findByText('Super PDP : pas relié à ta société. Relie-le si ta société y émet ses factures.')
+    await screen.findByText('Ta plateforme partenaire (Super PDP) : pas reliée à ta société. Relie-la si ta société y émet ses factures.')
     screen.getByText(/^Ta plateforme agréée : aucune n’est reliée à ta société\./)
     screen.getByRole('button', { name: 'Relier ta plateforme' })
     screen.getByRole('button', { name: 'Relier Super PDP' })
@@ -195,14 +195,14 @@ describe('« Tes plateformes », selon l’état', () => {
   it('Super PDP configuré : « relié », et « Gérer Super PDP »', async () => {
     faux.superpdp = true
     monterSection(null)
-    await screen.findByText('Super PDP : relié à ta société.')
+    await screen.findByText('Ta plateforme partenaire (Super PDP) : reliée à ta société.')
     screen.getByRole('button', { name: 'Gérer Super PDP' })
   })
 
   it('une lecture en échec se dit avec son motif, réécrit pour le client, sans geste qui la remplace ; « Réessayer » relit', async () => {
     faux.refus['superpdp-credentials status'] = { status: 503, corps: { error: 'Le statut Super PDP de ce dossier n\'a pas pu être lu (panne).' } }
     monterSection(undefined, 'La connexion à la plateforme du client n’a pas pu être lue.')
-    await screen.findByText(/^Super PDP : Le statut Super PDP/)
+    await screen.findByText(/^Ta plateforme partenaire \(Super PDP\) : Le statut Super PDP/)
     screen.getByText(/^Ta plateforme agréée : La connexion à ta plateforme n’a pas pu être lue\./)
     expect(screen.queryByRole('button', { name: /Relier|Gérer/ })).toBeNull()
     expect(motsDuCabinet(texteRendu())).toEqual([])
@@ -212,7 +212,7 @@ describe('« Tes plateformes », selon l’état', () => {
     expect(relireConnexion).toHaveBeenCalledTimes(1)
     delete faux.refus['superpdp-credentials status']
     await act(async () => { fireEvent.click(superpdp) })
-    await screen.findByText(/^Super PDP : pas relié/)
+    await screen.findByText(/^Ta plateforme partenaire \(Super PDP\) : pas reliée/)
     expect(appelsDe('superpdp-credentials', 'status')).toHaveLength(2)
   })
 

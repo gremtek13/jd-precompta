@@ -348,7 +348,7 @@ describe('Règlements — la recherche ne touche ni le total ni l’export ; un 
     const total = totalAffiche()
     expect(total).toMatch(/300,00/)
     // « alpha » : le virement, sa contre-passation et le chèque retiré — dont le total, seul, serait de 0,00 €.
-    fireEvent.change(screen.getByPlaceholderText('Rechercher un numéro, un client, un montant…'), { target: { value: 'alpha' } })
+    fireEvent.change(screen.getByPlaceholderText('Numéro, client ou montant…'), { target: { value: 'alpha' } })
     expect(await lignes()).toHaveLength(3)
     expect(totalAffiche()).toBe(total)
     fireEvent.click(screen.getByRole('button', { name: 'Exporter (CSV)' }))

@@ -253,10 +253,14 @@ export default function ClientAchats() {
                     {' · '}{piece.statut === 'validee' ? 'validée par ton cabinet' : 'à valider chez ton cabinet'}
                     {piece.tiers !== null && <> · <span className="nom-fichier">{piece.nom_fichier}</span></>}
                   </p>
-                  <p style={{ margin: '4px 0' }}>
-                    {piece.date_echeance !== null ? `Échéance le ${formatDate(piece.date_echeance)}` : 'Aucune échéance'}
-                    {origine !== null && <span className="muted"> ({origine})</span>}
-                  </p>
+                  {/* Sans échéance, la pastille le dit déjà : « Aucune échéance » répétait la même chose une ligne plus bas
+                      (relecture à 390 px, 04/12/2026). L'origine n'existe que d'une date (`origineDeLEcheanceAuClient`). */}
+                  {piece.date_echeance !== null && (
+                    <p style={{ margin: '4px 0' }}>
+                      {`Échéance le ${formatDate(piece.date_echeance)}`}
+                      {origine !== null && <span className="muted"> ({origine})</span>}
+                    </p>
+                  )}
                   {[...declarees, ...retirees].length > 0 && (
                     <ul style={{ margin: '6px 0', paddingLeft: 16 }}>
                       {[...declarees, ...retirees].map((p) => (

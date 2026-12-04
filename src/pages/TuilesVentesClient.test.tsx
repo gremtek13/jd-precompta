@@ -313,7 +313,7 @@ describe('les tuiles des ventes, lues en entier', () => {
     expect(encaisser.valeur).toBe(onglet.aEncaisser)
     expect(declarer.valeur).toBe(onglet.aDeclarer)
     expect(encaisser.detail).toBe(`factures en attente de paiement, dont ${onglet.enPartie} en partie`)
-    expect(declarer.detail).toBe(`factures dont l’encaissement est à déclarer, dont ${onglet.enRetard} en retard`)
+    expect(declarer.detail).toBe(`factures dont l’encaissement est à déclarer à ta plateforme agréée, dont ${onglet.enRetard} en retard`)
     expect(declarer.tuile.className).toContain('kpi-danger')
   })
 
@@ -322,7 +322,7 @@ describe('les tuiles des ventes, lues en entier', () => {
     monterTuiles()
     await screen.findByText('À encaisser')
     expect(valeurDe('À encaisser')).toMatchObject({ valeur: 0, detail: 'aucune facture en attente de paiement' })
-    expect(valeurDe('À déclarer')).toMatchObject({ valeur: 0, detail: 'aucun encaissement à déclarer' })
+    expect(valeurDe('À déclarer')).toMatchObject({ valeur: 0, detail: 'aucun encaissement à déclarer à ta plateforme agréée' })
   })
 
   it.each(['À encaisser', 'À déclarer'])('« %s » mène à « Mes ventes »', async (libelle) => {

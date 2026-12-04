@@ -6,7 +6,7 @@ import {
 } from '../lib/piecesJointesEcarteesClient'
 import type { PieceJointeEcarteeDuClient } from '../lib/types'
 
-// LES PIÈCES JOINTES ÉCARTÉES, EN TÊTE DE « MES PIÈCES » (ligne 22.9). L'écran du client les LIT (ClientUpload, par
+// LES PIÈCES JOINTES ÉCARTÉES, DANS « MES PIÈCES », SOUS LE DÉPÔT ET REPLIÉES (ligne 22.9). L'écran du client les LIT (ClientUpload, par
 // `pieces_jointes_ecartees_du_client`) et passe la lecture ici, qui ne fait que la dire — sans nom de fichier : la base
 // n'en garde pas. Le jour, la raison et le poids ; ce qu'il peut faire ; rien à cocher ni à marquer : son geste est de
 // renvoyer la pièce jointe, plus bas, ou par e-mail.
@@ -36,18 +36,22 @@ export default function PiecesJointesEcarteesClient({ lecture, adresse }: {
   if (lecture.lignes.length === 0) return null
   return (
     <section className="card pieces-jointes-ecartees" aria-label="Pièces jointes reçues par e-mail et non déposées">
-      <h3>{titreDuSignalement(lecture.lignes.length)}</h3>
-      <p className="muted">{dOuEllesViennent(lecture.lignes.length)}</p>
-      <ul className="pieces-jointes-ecartees-liste">
-        {/* Rien ne distingue deux pièces jointes d'un même jour, d'une même raison et d'un même poids : la clé prend aussi
-            leur rang, la liste étant relue d'un bloc et jamais réordonnée sur place. */}
-        {lecture.lignes.map((e, i) => (
-          <li key={`${i}-${e.jour}-${e.raison}-${e.octets ?? 'inconnu'}`}>
-            <span className="pieces-jointes-ecartees-quand">{quandPourLeClient(e.jour)}</span> — {phraseDeLaRaison(e)}
-          </li>
-        ))}
-      </ul>
-      {ceQueTuPeuxFaire(lecture.lignes, adresse).map((phrase) => <p key={phrase}>{phrase}</p>)}
+      {/* Repliée (relecture à 390 px, 04/12/2026) : dépliée, la carte faisait près de 800 px et repoussait le dépôt hors de
+          l'écran du téléphone. Le résumé dit le nombre — jamais « 0 » : la carte n'existe que lue en entier et non vide. */}
+      <details className="pieces-jointes-ecartees-details">
+        <summary><h3>{titreDuSignalement(lecture.lignes.length)}</h3></summary>
+        <p className="muted">{dOuEllesViennent(lecture.lignes.length)}</p>
+        <ul className="pieces-jointes-ecartees-liste">
+          {/* Rien ne distingue deux pièces jointes d'un même jour, d'une même raison et d'un même poids : la clé prend aussi
+              leur rang, la liste étant relue d'un bloc et jamais réordonnée sur place. */}
+          {lecture.lignes.map((e, i) => (
+            <li key={`${i}-${e.jour}-${e.raison}-${e.octets ?? 'inconnu'}`}>
+              <span className="pieces-jointes-ecartees-quand">{quandPourLeClient(e.jour)}</span> — {phraseDeLaRaison(e)}
+            </li>
+          ))}
+        </ul>
+        {ceQueTuPeuxFaire(lecture.lignes, adresse).map((phrase) => <p key={phrase}>{phrase}</p>)}
+      </details>
     </section>
   )
 }

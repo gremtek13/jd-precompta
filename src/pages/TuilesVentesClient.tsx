@@ -63,9 +63,11 @@ export default function TuilesVentesClient({ dossierId, ventes }: { dossierId: s
           libelle="À déclarer"
           valeur={aDeclarer}
           statut={enRetard > 0 ? 'danger' : aDeclarer > 0 ? 'warning' : 'ok'}
+          // À qui : à la plateforme agréée qui a accepté la facture (« Encaissée », ligne 28.5) — « à déclarer » seul ne le disait pas
+          // au praticien (relecture à 390 px, 04/12/2026).
           detail={aDeclarer === 0
-            ? 'aucun encaissement à déclarer'
-            : `${aDeclarer > 1 ? 'factures' : 'facture'} dont l’encaissement est à déclarer${enRetard > 0 ? `, dont ${enRetard} en retard` : ''}`}
+            ? 'aucun encaissement à déclarer à ta plateforme agréée'
+            : `${aDeclarer > 1 ? 'factures' : 'facture'} dont l’encaissement est à déclarer à ta plateforme agréée${enRetard > 0 ? `, dont ${enRetard} en retard` : ''}`}
           onClick={() => navigate('/mes-ventes')}
         />
       </div>

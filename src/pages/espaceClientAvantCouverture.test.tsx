@@ -120,7 +120,7 @@ describe('l’espace client, drapeau baissé : rien ne change', () => {
   it('« Ma simulation » s’affiche à un accès sans aucune case, lit le relevé, et ne demande pas les droits à la base', async () => {
     render(<MemoryRouter><ClientSimulation /></MemoryRouter>)
     expect(await screen.findByText('CA encaissé à date')).toBeTruthy()
-    expect(screen.queryByText(SIMULATION_SANS_BANQUE)).toBeNull()
+    expect(screen.queryByText(SIMULATION_SANS_BANQUE.replace(/\u00a0/g, ' '))).toBeNull()
     expect(faux.demandees).toContain('lignes_bancaires')
     expect(faux.rpcs).toEqual([])
   })

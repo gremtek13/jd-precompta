@@ -579,7 +579,7 @@ export default function FacturesTab(props: Props) {
               indépendante des factures), qui référence toujours la facture corrigée. Une fois validée,
               une facture peut être transmise par une plateforme agréée —{' '}
               {espace === 'client' ? 'la tienne, que tu relies dans « Tes plateformes »,' : 'celle du client, reliée dans l\'onglet Justificatifs,'}
-              {' '}ou Super PDP — ou envoyée par e-mail ; imprimer/enregistrer en PDF
+              {' '}ou {espace === 'client' ? 'ta plateforme partenaire (Super PDP)' : 'Super PDP'} — ou envoyée par e-mail ; imprimer/enregistrer en PDF
               reste possible si {espace === 'client' ? 'tu préfères l\'envoyer toi-même' : 'vous préférez l\'envoyer vous-même'}.
             </p>
           </details>
@@ -590,7 +590,8 @@ export default function FacturesTab(props: Props) {
             <BarreRecherche
               valeur={recherche}
               onChange={setRecherche}
-              placeholder="Rechercher un numéro, un client, un montant…"
+              // Court : à 390 px, la phrase d'hier (« Rechercher un numéro, un client, un montant… ») se coupait.
+              placeholder="Numéro, client ou montant…"
               affiches={filtered.length}
               total={avantRecherche.length}
             />

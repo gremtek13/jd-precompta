@@ -159,6 +159,18 @@ h3 { font-size: 1.02rem; }
 @media (pointer: coarse) {
   .btn { min-height: 40px; }
   .tabs button { min-height: 40px; }
+  /* La relecture de l'espace client à 390 px (04/12/2026) : les vues d'un sélecteur (« Factures », « Devis »… à 32 px), un
+     résumé dépliable (« En savoir plus » à 19 px), le champ de recherche (39 px), le sélecteur de société (34 px) et une case à
+     cocher sous son libellé passent sous le doigt à 40 px, comme les boutons. Le libellé d'une case est sa cible : c'est lui
+     qui grandit, la case aussi, un peu. */
+  .segmented button { min-height: 40px; }
+  summary { min-height: 40px; padding-block: 10px; box-sizing: border-box; }
+  .recherche { min-height: 40px; }
+  .selecteur-societe select { min-height: 40px; }
+  input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }
+  .field > label:has(> input[type="checkbox"]), .field > label:has(> input[type="radio"]) {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 40px;
+  }
 }
 
 /* ---------- Cartes ---------- */
@@ -2494,6 +2506,12 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
   background: color-mix(in srgb, var(--color-warning-light) 55%, var(--color-surface));
 }
 .pieces-jointes-ecartees > h3 { margin: 0 0 8px; font-size: 0.95rem; overflow-wrap: anywhere; }
+/* Repliée sous le dépôt (« Mes pièces », relecture à 390 px) : le résumé porte le titre et le nombre ; au doigt, 40 px
+   comme tout résumé (la règle `summary` sous `pointer: coarse`). */
+.pieces-jointes-ecartees-details > summary { cursor: pointer; }
+.pieces-jointes-ecartees-details > summary > h3 { display: inline; margin: 0; font-size: 0.95rem; overflow-wrap: anywhere; }
+.pieces-jointes-ecartees-details[open] > summary { margin-bottom: 8px; }
+.pieces-jointes-ecartees-details > p,
 .pieces-jointes-ecartees > p { margin: 0 0 10px; font-size: 0.86rem; line-height: 1.45; overflow-wrap: anywhere; }
 .pieces-jointes-ecartees-liste { margin: 0 0 10px; padding-left: 18px; font-size: 0.86rem; line-height: 1.5; overflow-wrap: anywhere; }
 .pieces-jointes-ecartees-quand { font-variant-numeric: tabular-nums; }
