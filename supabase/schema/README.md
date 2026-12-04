@@ -1194,6 +1194,42 @@ relevée sur la ligne d'historique. Les trois contrôles attendus dans le dépô
 remplacé). Égaux, base et fichiers, sur une copie de `replique_276` portée à 277 (gardée, `replique_277`). Son retour reste dans
 `supabase/preparees/retour/` (HISTORIQUE.md, « ODA-Q1 EN PRODUCTION (277) »).
 
+**En production le 03/12/2026, `20261203154947_trois_cases_de_l_acces` (285), par l'outil (B1-Q1 « Oui, après C4a »)** : trois colonnes
+de `memberships` (`droit_achats`, `droit_frais`, `droit_documents`, fausses par défaut), `client_du_dossier` et `droits_sur_le_dossier`
+qui connaissent leurs mots, `changer_droits_acces` à huit paramètres (les formes à trois, quatre et cinq la rappellent) et la trace des
+droits qui les connaît ; aucune table, aucune policy : les cases ne rouvrent rien tant que B2, B4 et B7 ne s'en servent pas. Le fichier
+entre ici sous sa version, texte inchangé : `d5edd62c…` sans le saut de ligne final, l'empreinte de la ligne d'historique. Essai :
+`troisCasesDeLAcces.sql`, bloc TC de `rls.sql` (HISTORIQUE.md, « CINQ MIGRATIONS EN PRODUCTION (285 À 289) »).
+
+**En production le 03/12/2026, `20261203155725_documents_et_demandes` (286), par l'outil (MEG2-Q9, B2-Q1 à Q4)** : cinq tables
+(`documents_cabinet`, `lectures_documents`, `demandes_cabinet`, `demandes_reponses`, `relances_demandes`), le seau PRIVÉ
+`documents-cabinet` (le fichier sous l'empreinte de son contenu, jamais son nom), cinq gardes `garder_*`, `document_du_cabinet_publie`
+et sept fonctions (`publier_document_du_cabinet`, `retirer_document_du_cabinet`, `marquer_document_lu`, `ouvrir_demande`,
+`clore_demande`, `relancer_demande`, `repondre_a_la_demande`) : le client « Documents » lit les documents publiés et accuse leur lecture ;
+tout accès lit les demandes ; l'état d'une demande se déduit. Fichier sous sa version, `89e1cdb7…` sans le saut de ligne final. Essai :
+`documentsCabinet.sql`, bloc DM de `rls.sql`.
+
+**En production le 03/12/2026, `20261203160231_achats_du_client` (287), par l'outil (MEG2-Q4 et Q5)** : trois colonnes de `pieces`
+(`date_echeance`, `echeance_fixee_par`, `echeance_fixee_le` : une échéance ne vient que d'une facture électronique reçue, puis de
+`fixer_echeance_piece`), deux tables (`paiements_declares`, une proposition « je l'ai payée » qui n'écrit ni relevé ni écriture, retirée
+une fois ; `pieces_vues`, la première vue d'un accès « Achats »), trois gardes et quatre fonctions (`fixer_echeance_piece`,
+`declarer_paiement_piece`, `retirer_paiement_declare`, `marquer_vues`). Fichier sous sa version, `bfd305ba…` sans le saut de ligne final.
+Essai : `achatsClient.sql`, bloc AC de `rls.sql`.
+
+**En production le 03/12/2026, `20261203160830_notes_de_frais` (288), par l'outil (MEG2-Q6 à Q8)** : une table, `notes_de_frais` (auteur,
+salarié sans accès saisi par le dirigeant, nature fermée, TTC et TVA déclarée, kilomètres vérifiés au barème de l'année par
+`indemnite_kilometrique_centimes`, états brouillon, soumise, approuvée, refusée, remboursée, retirée, une version), deux gardes, six
+fonctions (`enregistrer_note_de_frais`, `soumettre_`, `retirer_`, `approuver_`, `refuser_`, `rembourser_note_de_frais`) et le rôle
+`personnel` au 421000 du plan ; une ligne ne s'écrit que par ses fonctions ou la restauration. Fichier sous sa version, `f43786e1…` sans le
+saut de ligne final. Essai : `notesDeFrais.sql`, bloc NF de `rls.sql`.
+
+**En production le 03/12/2026, `20261203161241_lettres_du_client` (289), par l'outil (LM6)** : une seule fonction, `lettres_de_mission_du_client(dossier)`
+(`security definer`, `stable`, aux connectés), qui rend en une valeur les lettres PROPOSÉES au client « Documents » du dossier — jamais un
+brouillon, ni le dossier du cabinet, ni les auteurs —, avec l'empreinte recalculée ; l'acceptation en ligne reste fermée (LM-Q10). Sa garde
+de tête exige LM1, B1 et LM4. Fichier sous sa version, `da3e84de…` sans le saut de ligne final. Les trois contrôles attendus après 285 à 289
+(copie de `replique_284` portée pas à pas) : dérive 289 fichiers `4be00aee…`, socle 85 instructions `5e5d02c4…` (inchangé), inventaire
+3 965 objets `3997557b…` ; `rls.sql` entier 334 · 1 506 · 0 · 205 sur 205.
+
 **En production le 04/12/2026, `20261203180000_relance_des_demandes_par_email` (290), collée par le cabinet (B3b, B3B-migration)** :
 elle remplace la contrainte `emails_envoyes_type_check` (qui admet aussi `relance_demande`, sous son nom d'hier) et pose
 `journaliser_relance_de_demande` (le rôle du service seul) ; aucune table, aucune table du socle. Le fichier entre ici sous sa
