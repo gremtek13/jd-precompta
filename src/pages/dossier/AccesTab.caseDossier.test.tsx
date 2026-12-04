@@ -40,6 +40,8 @@ const faux = vi.hoisted(() => ({
   colonnes: [] as string[],
   appels: [] as { nom: string; args: Record<string, unknown> }[],
   liberer: [] as (() => void)[],
+  // Un refus de `changer_droits_acces`, rendu sans attente (l'échec de la case du dirigeant).
+  refus: null as string | null,
 }))
 
 // La trace des droits (étape P1-trace) a sa lecture et son écran testés à part (traceDesDroitsLecture.test.ts, AccesTab.trace.test.tsx) :
@@ -64,6 +66,7 @@ vi.mock('../../lib/supabase', async () => {
       },
       rpc: (nom: string, args: Record<string, unknown>) => {
         faux.appels.push({ nom, args })
+        if (faux.refus !== null) return Promise.resolve({ data: null, error: { message: faux.refus, code: '42501' } })
         return new Promise((r) => {
           faux.liberer.push(() => {
             const ligne = faux.lignes.find((l) => l.id === args.p_membership_id)
@@ -97,7 +100,7 @@ vi.mock('../../lib/supabase', async () => {
   }
 })
 
-afterEach(() => { faux.lignes = []; faux.colonnes = []; faux.appels = []; faux.liberer = [] })
+afterEach(() => { faux.lignes = []; faux.colonnes = []; faux.appels = []; faux.liberer = []; faux.refus = null })
 
 const accesNeuf = (id: string, email: string): LigneAcces => ({
   id, dossier_id: 'd1', user_id: `u-${id}`, email, created_at: '2026-10-01T08:00:00Z',
@@ -165,5 +168,21 @@ describe('AccesTab — la case « Dossier » (B6b)', () => {
     expect(faux.appels[1].args).toMatchObject({ p_membership_id: 'm2', p_dossier: true, p_banque: null })
     await act(async () => { faux.liberer.forEach((l) => l()) })
     await waitFor(() => expect(laCase('Dossier', 'dirigeant@exemple.fr').checked).toBe(true))
+  })
+
+  // Relecture adverse du 04/12/2026 : l'échec entre les deux gestes n'était éprouvé nulle part — la case du dirigeant
+  // refusée, l'écran se taisait-il ? L'accès reste (rien n'est défait), sans la case, et le cabinet lit pourquoi et quoi faire.
+  it('le dirigeant : la case refusée après la création se dit, l’accès reste sans elle', async () => {
+    faux.refus = 'Accès refusé à ce dossier.'
+    ouvrir()
+    await screen.findByText(QUESTION_DU_PROFIL)
+    fireEvent.click(screen.getByRole('radio', { name: /Le dirigeant/ }))
+    fireEvent.change(screen.getByLabelText('Email du client'), { target: { value: 'dirigeant@exemple.fr' } })
+    fireEvent.change(screen.getByLabelText('Mot de passe initial'), { target: { value: 'Abcdefgh1!' } })
+    await soumettre()
+    await waitFor(() => expect(faux.appels.map((a) => a.nom)).toEqual(['create-client-access', 'changer_droits_acces']))
+    expect(await screen.findByText(/la case « Dossier » n’a pas été cochée \(Accès refusé à ce dossier\.\)/)).toBeTruthy()
+    expect(laCase('Dossier', 'dirigeant@exemple.fr').checked).toBe(false)
+    expect(faux.lignes.map((l) => l.email)).toEqual(['dirigeant@exemple.fr'])
   })
 })
