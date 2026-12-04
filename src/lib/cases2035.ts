@@ -5,7 +5,7 @@ import type { Declaration2035, LigneDeclaration } from './declaration2035'
 import type { MouvementBancaire } from './affectationBanque'
 import type { Categorie, VentilationBancaire } from './types'
 import { partsDesVentilations } from './ventilationBanque'
-import { DONT_DE_CL_RENDUS_AU_REVENU_BRUT_SOCIAL, SAISIES_2035_EXPORTEES } from './saisies2035'
+import { CODES_SAISISSABLES_2035, DONT_DE_CL_RENDUS_AU_REVENU_BRUT_SOCIAL, SAISIES_2035_EXPORTEES } from './saisies2035'
 import type { Saisie2035 } from './saisies2035'
 
 // Rattachement des postes du moteur (voir declaration2035.ts) aux cases du formulaire officiel.
@@ -667,7 +667,9 @@ export function valeursDesCases(declaration: Declaration2035, saisies: readonly 
   const vues = new Set<string>()
   for (const s of saisies) {
     const c = CASE_PAR_CODE.get(s.code)
-    if (!c || !c.saisieCabinet || !porteeEn(c, declaration.annee) || vues.has(s.code)
+    // Une case « saisie du cabinet » qu'aucune saisie connue ne porte lève aussi (conception 66) : CB et CK, que la sortie d'une
+    // immobilisation calcule plus bas — une saisie s'y AJOUTERAIT, et la plus-value compterait deux fois (CASES66-Q2).
+    if (!c || !c.saisieCabinet || !CODES_SAISISSABLES_2035.has(s.code) || !porteeEn(c, declaration.annee) || vues.has(s.code)
       || !Number.isSafeInteger(s.centimes) || s.centimes < 0) {
       throw new Error(`Saisie de la 2035 que le formulaire de ${declaration.annee} ne porte pas : ${s.code} (${s.centimes} centimes).`)
     }
