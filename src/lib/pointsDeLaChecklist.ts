@@ -25,6 +25,9 @@ import type { Emprunt } from './emprunts'
 import type { DoublonDeTexte } from './doublonsTexte'
 import { anneeDe } from './format'
 import { accorder, accorderLeGroupe, formeDuGroupe } from './pluriel'
+import {
+  detailDeLaFranchise, exerciceDeLaFranchise, jugerLaFranchise, LIBELLE_DE_LA_FRANCHISE_DEPASSEE, nombreDeConstats, type SourcesDeLaFranchise,
+} from './seuilsDeLaFranchise'
 import { detailDesRuptures, rupturesDesReleves } from './suiteDesReleves'
 import type { LectureDesComptes } from './importParCompte'
 import { jonctionsParCompte, moisManquantsParCompte, releveParCompte, type MoisManquantsDuReleve } from './releveParCompte'
@@ -255,6 +258,9 @@ export interface DonneesDeLaChecklist {
   // recherche du cabinet, faite d'un clic dans la Vue d'ensemble, comme celle des bordereaux — nulle tant qu'elle n'est pas faite,
   // muette lue en partie. Sans valeur par défaut.
   facturesHorsPlateforme: RechercheHorsPlateforme | null
+  // LES RECETTES QUE LA FRANCHISE EN BASE CONFRONTE À SES SEUILS (TVA-179 à TVA-182 ; lib/seuilsDeLaFranchise.ts), lues par la Vue
+  // d'ensemble pour un dossier en franchise seulement (lib/seuilsDeLaFranchiseLecture.ts) ; nulles ailleurs, et dans la révision.
+  franchise: SourcesDeLaFranchise | null
   // LES ÉCRITURES LIBRES DE L'EXPERT-COMPTABLE (REL2035-Q3 (A) ; lib/ecrituresLibresLecture.ts), pour le seul point
   // `comptes-sur-plusieurs-postes` : absentes (le drapeau baissé), lues en entier, ou NULLES — une lecture qui n'est pas entière,
   // et le point se tait. Sans valeur par défaut.
@@ -1237,6 +1243,17 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       action: 'Voir le registre', nb: repriseDesBiens?.sousUnAutreNumero.length ?? 0, cible: 'immobilisations', severite: 'attention',
       detail: repriseDesBiens !== null && repriseDesBiens.sousUnAutreNumero.length > 0 ? detailDesAmortissementsSousUnAutreNumero(repriseDesBiens) : undefined,
     },
+    // LE DÉPASSEMENT DES SEUILS DE LA FRANCHISE EN BASE (TVA-179 à TVA-182 ; lib/seuilsDeLaFranchise.ts) : une attention, jamais un
+    // préalable — le statut de TVA se change dans l'onglet TVA, par le cabinet. Muette hors de la franchise, sur une lecture
+    // partielle, et pour une année validée ; elle ne dit jamais « sous les seuils ».
+    ...(() => {
+      const franchise = jugerLaFranchise({ statut: statutTva, mode: modele.mode, aujourdHui, anneesValidees, sources: d.franchise })
+      return [{
+        id: 'franchise-en-base-depassee', label: LIBELLE_DE_LA_FRANCHISE_DEPASSEE, action: 'Revoir le statut de TVA',
+        nb: nombreDeConstats(franchise), cible: 'tva' as const, severite: 'attention' as const,
+        detail: detailDeLaFranchise(franchise), exercice: exerciceDeLaFranchise(franchise),
+      }]
+    })(),
     // ── LA DAS2 DE L'AN DERNIER (lib/etatDas2.ts) : une attention, la plus basse, tant que la date limite retenue n'est pas
     // passée et que les versements de l'année précédente portent un bénéficiaire au-delà du seuil. Muette sur des pièces, des
     // paiements, une caisse ou des CATÉGORIES lus en partie : elle n'affirme rien qu'elle n'a pas lu. Bloc isolé, en fin de liste.
@@ -1291,7 +1308,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // courant du cabinet (à traiter au fil de l'eau), documents attendus (dépend du client, voir `items`
   // plus bas). Un déséquilibre ou une désynchronisation reste plus urgent qu'une case de paramétrage,
   // d'où la sévérité conservée à l'intérieur du groupe "Travail à effectuer".
-  const IDS_PARAMETRAGE = new Set(['statut-tva', 'comptes-manquants', 'postes-manquants', 'comptes-sur-plusieurs-postes'])
+  const IDS_PARAMETRAGE = new Set(['statut-tva', 'franchise-en-base-depassee', 'comptes-manquants', 'postes-manquants', 'comptes-sur-plusieurs-postes'])
   const pointsParametrage = pointsATraiter.filter((p) => IDS_PARAMETRAGE.has(p.id))
   const pointsTravail = pointsATraiter.filter((p) => !IDS_PARAMETRAGE.has(p.id))
 

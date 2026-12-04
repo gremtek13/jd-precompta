@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { ECRITURES_LIBRES_ABSENTES } from '../../lib/ecrituresLibresDesExports'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import ChecklistTab from './ChecklistTab'
 import { ExercicesValidesProvider } from '../../context/ExercicesValidesContext'
 import type { LectureDeLaChecklist } from '../../lib/checklistLecture'
@@ -19,10 +19,17 @@ import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 const D = 'dossier-de-test'
 
 // `infoEnBase` : la ligne des informations en base, que la coche met à jour — distincte de la lecture que l'écran reçoit.
-const etat = vi.hoisted(() => ({ lecture: null as unknown, lectures: 0, calculs: 0, majs: [] as unknown[], infoEnBase: null as Record<string, unknown> | null }))
+const etat = vi.hoisted(() => ({ lecture: null as unknown, lectures: 0, calculs: 0, majs: [] as unknown[], infoEnBase: null as Record<string, unknown> | null, recettes: [] as unknown[] }))
 
 vi.mock('../../lib/checklistLecture', () => ({
   lireLaChecklist: () => { etat.lectures++; return Promise.resolve(etat.lecture) },
+}))
+// Les recettes d'un dossier en franchise (TVA-179 à TVA-182) : 42 000 € encaissés le 03/08/2026, au-delà du seuil de 41 250 €.
+vi.mock('../../lib/seuilsDeLaFranchiseLecture', () => ({
+  lireLesSourcesDeLaFranchise: (...args: unknown[]) => {
+    etat.recettes.push(args)
+    return Promise.resolve({ etat: 'lues', dossierId: args[0], chiffreDAffaires: (debut: string, fin: string) => (debut <= '2026-08-03' && fin >= '2026-08-03' ? 4_200_000 : 0) })
+  },
 }))
 vi.mock('../../lib/pointsDeLaChecklist', async (original) => {
   const vrai = await original<typeof import('../../lib/pointsDeLaChecklist')>()
@@ -59,7 +66,7 @@ vi.mock('../../lib/supabase', () => ({
     }),
   },
 }))
-afterEach(() => { cleanup(); etat.lecture = null; etat.lectures = 0; etat.calculs = 0; etat.majs = []; etat.infoEnBase = null })
+afterEach(() => { cleanup(); etat.lecture = null; etat.lectures = 0; etat.calculs = 0; etat.majs = []; etat.infoEnBase = null; etat.recettes = [] })
 
 function piece(o: Partial<Piece> & Pick<Piece, 'id'>): Piece {
   return {
@@ -80,7 +87,7 @@ const INFO: InformationsDossier = {
 
 function lecture(o: Partial<LectureDeLaChecklist>): LectureDeLaChecklist {
   return {
-    notesDeFrais: { etat: 'sans_objet' }, bordereauxDeposes: null, facturesHorsPlateforme: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+    notesDeFrais: { etat: 'sans_objet' }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [],
     comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [], natures: [], categories: [], ecritures: [],
     emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [], reglementsPartiels: false, paiementsPartiels: false,
@@ -100,7 +107,7 @@ const TRESORERIE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: '1
 const AUCUN_EXERCICE_VALIDE = [] as const
 const relire = async () => {}
 
-function arbre(statutTva: 'exonere' | null = 'exonere') {
+function arbre(statutTva: 'exonere' | 'franchise' | null = 'exonere') {
   return (
     <ExercicesValidesProvider exercices={AUCUN_EXERCICE_VALIDE} relire={relire}>
       <ChecklistTab
@@ -151,5 +158,23 @@ describe('ChecklistTab — les points suivent leurs données, et seulement elles
     rerender(arbre(null))
     expect(screen.getByText(/Statut de TVA à préciser/)).toBeTruthy()
     expect(etat.lectures).toBe(1)
+  })
+
+  // TVA-179 à TVA-182 : un dossier en franchise lit ses recettes avec le reste, et la Vue d'ensemble dit le seuil dépassé ; un autre
+  // statut ne les lit pas, et passer de l'un à l'autre relit.
+  it('un dossier en franchise lit ses recettes et dit le seuil dépassé ; un autre statut ne les lit pas', async () => {
+    // Le jour fixé : les seuils de 2027 ne sont pas dans la table, et l'essai ne doit pas vieillir.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-04T10:00:00Z'))
+    onTestFinished(() => { vi.useRealTimers() })
+    etat.lecture = lecture({})
+    const { rerender } = render(arbre('exonere'))
+    await screen.findByText(/Paramétrage/)
+    expect(etat.recettes).toEqual([])
+    expect(screen.queryByText(/seuil de la franchise en base dépassé/)).toBeNull()
+    rerender(arbre('franchise'))
+    expect(await screen.findByText(/seuil de la franchise en base dépassé/)).toBeTruthy()
+    expect(etat.recettes).toEqual([[D, false, 'tresorerie']])
+    expect(etat.lectures).toBe(2)
   })
 })
