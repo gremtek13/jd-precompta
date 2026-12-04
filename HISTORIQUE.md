@@ -58082,3 +58082,14 @@ les six PDF déposés au banc, que la lecture fictive refuse faute de balises ; 
 (`storage_path` est NOT NULL ; le taire demanderait un texte lu inventé) : DEROULE.md dit de ne pas le cliquer, rien n'est dépensé.
 Sur deux copies de `copie_b3b_inal5` portées à 292 et 293 : code de collecte `demonstration-de3000` (laissé au déclencheur), aucun accès client
 inséré ; script 688 gestes, SHA-256 `6c0ed9aa…`, 644 773 octets ; preuve entière juste (2035 0 case sur 47, contrôleur 0 faute, retrait, restauration).
+
+### 04/12/2026 — « J'AI PAYÉ » SUR UN ACHAT DÉJÀ RAPPROCHÉ : UN VRAI DÉFAUT, QUI DEMANDE L'ARCHITECTE
+
+(Agent dev ; rien de changé au code.) Relevé au banc de la démonstration : « Mes achats » (B5) offre « J'ai payé » sur un achat que le
+relevé ou la caisse règlent déjà. Ce n'est pas un artefact du faux Supabase : l'écran ne lit que `pieces` (`COLONNES_ACHAT`),
+`paiements_declares` et `pieces_vues` (`lib/achatsClientLecture.ts`), et rien de ce que la base sert à l'accès « Achats » ne dit
+qu'une pièce est réglée — le rapprochement vit dans `lignes_bancaires.piece_id`, les parts de `ventilations_bancaires` et
+`reglements_groupes` (lues sous « Banque » seule), le paiement en espèces dans la caisse (sous « Caisse ») ; `declarer_paiement_piece`
+ne le juge pas non plus. MEG2-Q5 visait pourtant « un achat que le relevé ne montre pas ». Corriger demande une lecture neuve pour
+le client : une fonction `security definer` qui rende, pour l'accès « Achats », les seuls identifiants des achats réglés (relevé,
+parts, caisse ; ni montant, ni mouvement), et, si le cabinet le veut, le même refus dans `declarer_paiement_piece` — à l'architecte.
