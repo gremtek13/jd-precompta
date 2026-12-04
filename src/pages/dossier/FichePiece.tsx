@@ -47,6 +47,8 @@ import { preparerPiece, refusDUnePiece } from '../../lib/bornesStockage'
 import { confianceDeLExtraction, dateDeduite as estDateDeduite } from '../../lib/dateDeduite'
 import ReglementParLaCaisse, { type CaisseDeLaPiece } from './ReglementParLaCaisse'
 import AchatDeLaPiece from './AchatDeLaPiece'
+import PartNonDeductibleDeLaPiece from './PartNonDeductibleDeLaPiece'
+import { PART_NON_DEDUCTIBLE_PREVUE } from '../../lib/partNonDeductible'
 import { retenirLaVersionLue } from '../../lib/versionLue'
 import { colonnesRetenues } from '../../lib/versionTenueParLaBase'
 import { ACHATS_DU_CLIENT_PREVUS } from '../../lib/achatsClient'
@@ -1344,6 +1346,11 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
           {/* Les achats du client (ligne 51.5, étape B5) : l'échéance et ses déclarations de paiement, avec sa migration. */}
           {ACHATS_DU_CLIENT_PREVUS && piece !== null && piece.type_piece === 'achat' && (
             <AchatDeLaPiece key={piece.id} dossierId={dossierId} pieceId={piece.id} nomFichier={piece.nom_fichier} />
+          )}
+          {/* La part non déductible d'une dépense (conception 64, § 8), avec sa migration : une pièce d'achat ou une note de frais
+              enregistrée ; la section relit la pièce en base et dit elle-même une pièce validée ou figée, en lecture seule. */}
+          {PART_NON_DEDUCTIBLE_PREVUE && piece !== null && (piece.type_piece === 'achat' || piece.type_piece === 'note_frais') && (
+            <PartNonDeductibleDeLaPiece key={piece.id} dossierId={dossierId} pieceId={piece.id} figeePar={figeePar} />
           )}
           {pieceMarquee && caisse && (
             <ReglementParLaCaisse dossierId={dossierId} piece={pieceMarquee} factures={exemplaire?.factures ?? null} caisse={caisse} />
