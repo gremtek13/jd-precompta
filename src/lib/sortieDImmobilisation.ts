@@ -1,0 +1,348 @@
+import { amortissementCumuleCentimes, cumulRepris, miseEnService, rang360, type BienAmortissable } from './amortissements'
+import { anneeDe, formatDate, jourDe, moisDe } from './format'
+
+// LA SORTIE D'UNE IMMOBILISATION ET SA PLUS OU MOINS-VALUE PROFESSIONNELLE (conception 63, docs/conceptions/63-sortie-d-une-immobilisation.md).
+//
+// Un module PUR, en centimes entiers : il calcule, il ne lit rien, n'écrit rien et n'applique aucune option à la place du cabinet.
+// Rien ne le branche encore (ni la 2035, ni la 2035-SD, ni l'écran) : la sortie n'existe pas en base (`SORTIE_D_IMMOBILISATION_PREVUE`,
+// lib/sortieDImmobilisationEnBase.ts).
+//
+// LA RÈGLE, ses sources publiques :
+// - CGI art. 93 quater, I : les plus et moins-values des éléments d'actif affectés à l'exercice d'une profession non commerciale suivent les
+//   articles 39 duodecies à 39 quindecies (BOI-BNC-BASE-30-30-10, § 1).
+// - Le résultat est le prix de cession (ou la valeur vénale d'un transfert dans le patrimoine privé) moins la valeur nette comptable : le
+//   prix de revient diminué des amortissements pratiqués (notice 2035-NOT-SD 2026, C, « Tableau de détermination des plus-values et
+//   moins-values » ; BOI-BNC-BASE-30-20, § 1 et § 70).
+// - Un véhicule dont l'amortissement est limité : la valeur nette se calcule avec les amortissements linéaires qui auraient pu être
+//   pratiqués SANS limitation sur le prix de revient entier (BOI-BNC-BASE-30-20, § 80 à 110, l'exemple du § 90) ; un bien à usage mixte : la
+//   part professionnelle seule du résultat (même BOI, § 10 et § 100 ; la notice, même cadre).
+// - Court ou long terme (CGI art. 39 duodecies ; BOI-BNC-BASE-30-30-10, § 20 à 70) : un bien amortissable acquis depuis moins de deux ans,
+//   tout à court terme ; détenu depuis deux ans au moins, la plus-value à court terme à hauteur des amortissements DÉDUITS (§ 30 : tous ceux
+//   qui ont affecté le bénéfice imposable), à long terme pour l'excédent ; une moins-value d'un bien amortissable, à court terme quelle que
+//   soit la durée de détention (§ 40).
+// - Les plus et moins-values à court terme d'une année se compensent : la nette à court terme en ligne 35 (CB) de la 2035-B, la moins-value
+//   nette en ligne 42 (CK) ; la plus-value nette à long terme en page 1 de la 2035-SD (taxée à 12,8 %, CGI art. 39 quindecies, I-1) — la
+//   notice, même cadre, et les deux formulaires 2026 (`public/formulaires/`), lus le 04/12/2026.
+// - L'exonération de l'article 151 septies (BOI-BIC-PVMV-40-10-10-20 et -30, auquel renvoie BOI-BNC-BASE-30-30-30-10) : sur les plus-values
+//   NETTES de chaque terme, pour une activité exercée depuis au moins cinq ans, totale si la moyenne des recettes HT encaissées des deux années
+//   civiles qui précèdent n'excède pas 90 000 €, partielle jusqu'à 126 000 € au taux (126 000 − recettes) / 36 000. Elle se PROPOSE ici, jamais
+//   ne s'applique : c'est une décision du déclarant.
+//
+// CE QUI N'EST PAS ICI, dit plutôt que deviné : l'étalement sur trois ans d'une plus-value nette à court terme (une option), l'imputation
+// des moins-values à long terme des dix années passées, les articles 151 septies A, 151 septies B et 238 quindecies (une cession de
+// l'activité, un immeuble), le sinistre indemnisé (son étalement à part), un bien non amortissable (le registre n'en tient pas : sa
+// moins-value pourrait être à long terme).
+
+/** Comment un bien quitte le registre. */
+export type NatureDeLaSortie = 'cession' | 'mise_au_rebut' | 'retrait'
+
+export const LIBELLES_DES_SORTIES: Record<NatureDeLaSortie, string> = {
+  cession: 'Cession',
+  mise_au_rebut: 'Mise au rebut',
+  retrait: 'Reprise dans le patrimoine privé',
+}
+
+/** Une fraction exacte : la quote-part professionnelle d'un bien (2/3 dans l'exemple du BOFiP), un taux d'exonération. */
+export interface Fraction {
+  numerateur: number
+  denominateur: number
+}
+
+export const ENTIER: Fraction = { numerateur: 1, denominateur: 1 }
+
+// CE QUE LA SORTIE DEMANDE. Aucun champ n'a de défaut : un appelant qui oublie le plafond d'un véhicule ou sa quote-part ferait une
+// plus-value fausse sans rien dire.
+export interface SortieAJuger {
+  bien: BienAmortissable
+  nature: NatureDeLaSortie
+  /** La date de la cession, du rebut ou du retrait. */
+  date: string
+  /** Le prix de cession net des frais de cession ; la valeur vénale d'un retrait ; ce que rapporte un rebut (0 sinon). Nul : à saisir. */
+  prixCentimes: number | null
+  /** La part de l'usage professionnel ; `ENTIER` sans usage privé. */
+  quotePart: Fraction
+  /** La base amortissable fiscalement admise (un véhicule de tourisme, CGI art. 39, 4), en centimes ; nulle sans limitation. */
+  baseDeductibleCentimes: number | null
+  /** Les années où le barème kilométrique a couvert l'amortissement du bien (hypothèse H3 : réputé déduit). */
+  anneesSousBareme: readonly number[]
+  /** La part DÉDUITE du cumul repris (EXP58-Q5) ; nulle quand elle n'est pas dite. Demandée seulement quand elle compte (voir plus bas). */
+  deduitsDuCumulReprisCentimes: number | null
+}
+
+export interface SortieDUnBien {
+  nature: NatureDeLaSortie
+  date: string
+  annee: number
+  /** Colonne 1 du cadre II : le prix de revient, la valeur du registre. */
+  valeurOrigine: number
+  /** La dotation de l'année de sortie, pratiquée, du 1er janvier (ou de la mise en service) à la veille de la sortie. */
+  dotationDeLAnnee: number
+  /** Colonne 2 : les amortissements pratiqués jusqu'à la veille de la sortie, sans limitation. */
+  amortissementsPratiques: number
+  /** Colonne 3. */
+  valeurNette: number
+  /** Colonne 4. */
+  prix: number
+  /** Le prix moins la valeur nette, le bien entier. */
+  resultatDuBien: number
+  /** La part professionnelle : ce qui se déclare. */
+  resultat: number
+  /** Les amortissements déduits ; nuls quand le partage n'en a pas besoin et qu'ils ne se savent pas (un cumul repris non dit). */
+  amortissementsDeduits: number | null
+  detenuDepuisDeuxAnsAuMoins: boolean
+  /** Colonne 5, signée. */
+  courtTerme: number
+  /** Colonne 6 : jamais négative, le registre ne tenant que des biens amortissables. */
+  longTerme: number
+}
+
+export type JugementDeLaSortie = { sortie: SortieDUnBien; refus: null } | { sortie: null; refus: string }
+
+// Le quotient de deux entiers arrondi au plus proche, le demi vers l'extérieur : une plus et une moins-value s'arrondissent de même.
+function arrondi(numerateur: bigint, denominateur: bigint): bigint {
+  const negatif = (numerateur < 0n) !== (denominateur < 0n)
+  const n = numerateur < 0n ? -numerateur : numerateur
+  const d = denominateur < 0n ? -denominateur : denominateur
+  const q = (2n * n + d) / (2n * d)
+  return negatif ? -q : q
+}
+
+const estUneDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d)
+const estDesCentimes = (n: number | null) => n != null && Number.isSafeInteger(n) && n >= 0
+
+// Deux ans « au moins », de date à date : le même jour deux ans plus tard ; un 29 février donne le 1er mars (hypothèse H5).
+export function deuxAnsApres(date: string): string {
+  const a = anneeDe(date) + 2
+  const m = moisDe(date)
+  const j = jourDe(date)
+  const bissextile = (a % 4 === 0 && a % 100 !== 0) || a % 400 === 0
+  if (m === 2 && j === 29 && !bissextile) return `${a}-03-01`
+  return `${a}${date.slice(4)}`
+}
+
+// Le rang du dernier jour amorti : la VEILLE de la sortie. Le BOFiP compte cinq mois en N+3 pour une cession au 1er juin (BOI-BNC-BASE-30-20,
+// § 90) : le jour de sortie n'est pas amorti, comme le jour de mise en service l'est (`amortissementCumuleCentimes`) — une année pleine fait
+// 360 jours. En 30/360, une sortie un 31 vaut une sortie un 30 (hypothèse H1).
+const rangDeLaVeille = (date: string) => rang360(date) - 1
+
+export function refusDeLaSortie(s: SortieAJuger): string | null {
+  const { bien } = s
+  if (!estUneDate(s.date)) return 'Donnez la date de sortie du bien.'
+  if (s.date < bien.date_acquisition) {
+    return `La sortie, le ${formatDate(s.date)}, précède l’acquisition du bien, le ${formatDate(bien.date_acquisition)}.`
+  }
+  const repris = cumulRepris(bien)
+  if (repris && s.date <= repris.au) {
+    return `La sortie, le ${formatDate(s.date)}, n’est pas après le cumul repris du bien, arrêté au ${formatDate(repris.au)} : `
+      + 'le bien serait sorti avant la reprise du dossier.'
+  }
+  if (s.prixCentimes == null) {
+    return s.nature === 'retrait'
+      ? 'Saisissez la valeur vénale du bien au jour de son retrait : elle tient lieu de prix.'
+      : s.nature === 'cession' ? 'Saisissez le prix de cession, net des frais de cession.' : 'Saisissez ce que rapporte la mise au rebut (0 si rien).'
+  }
+  if (!estDesCentimes(s.prixCentimes)) return 'Le prix se saisit en centimes entiers, positif ou nul.'
+  const { numerateur, denominateur } = s.quotePart
+  if (!Number.isSafeInteger(numerateur) || !Number.isSafeInteger(denominateur) || numerateur <= 0 || denominateur <= 0 || numerateur > denominateur) {
+    return 'La quote-part professionnelle est une fraction de l’usage, plus que rien et au plus le tout.'
+  }
+  if (s.baseDeductibleCentimes != null && (!estDesCentimes(s.baseDeductibleCentimes) || s.baseDeductibleCentimes === 0)) {
+    return 'La base amortissable admise d’un véhicule se saisit en centimes entiers, positive.'
+  }
+  if (s.deduitsDuCumulReprisCentimes != null) {
+    if (!repris) return 'Ce bien ne porte pas de cumul repris : il n’a pas de part déduite à dire.'
+    if (!estDesCentimes(s.deduitsDuCumulReprisCentimes) || BigInt(s.deduitsDuCumulReprisCentimes) > repris.centimes) {
+      return 'La part déduite du cumul repris se saisit en centimes entiers, de zéro au cumul repris.'
+    }
+  }
+  return null
+}
+
+// LES AMORTISSEMENTS DÉDUITS jusqu'à la veille de la sortie. Année par année, la dotation pratiquée × la part admise (la base plafonnée sur la
+// valeur, sauf une année sous le barème — H3) × la quote-part, arrondie au centime : l'exemple du BOFiP (§ 90) les compte ainsi, 110 + 1 980
+// + 1 980 + 825 = 4 895 €. Les années d'un cumul repris : sa part déduite dite, sinon le cumul lui-même quand rien ne le réduit (H4), sinon
+// rien ne se sait (nul).
+function amortissementsDeduits(s: SortieAJuger): bigint | null {
+  const { bien } = s
+  const valeur = BigInt(Math.round(bien.valeur * 100))
+  const plafonne = s.baseDeductibleCentimes != null && BigInt(s.baseDeductibleCentimes) < valeur
+  const num = BigInt(s.quotePart.numerateur)
+  const den = BigInt(s.quotePart.denominateur)
+  const repris = cumulRepris(bien)
+  let total = 0n
+  let premiere = anneeDe(miseEnService(bien))
+  if (repris) {
+    if (s.deduitsDuCumulReprisCentimes != null) total = BigInt(s.deduitsDuCumulReprisCentimes)
+    else if (!plafonne && num === den && !s.anneesSousBareme.some((a) => a <= anneeDe(repris.au))) total = repris.centimes
+    else return null
+    premiere = Math.max(premiere, anneeDe(repris.au) + 1)
+  }
+  const fin = rangDeLaVeille(s.date)
+  for (let annee = premiere; annee <= anneeDe(s.date); annee++) {
+    const avant = amortissementCumuleCentimes(bien, rang360(`${annee - 1}-12-31`))
+    const apres = amortissementCumuleCentimes(bien, Math.min(rang360(`${annee}-12-31`), fin))
+    const dotation = apres - avant
+    if (dotation <= 0n) continue
+    const admise = plafonne && !s.anneesSousBareme.includes(annee) ? BigInt(s.baseDeductibleCentimes!) : valeur
+    total += arrondi(dotation * admise * num, valeur * den)
+  }
+  return total
+}
+
+/** La sortie d'un bien : ce qu'elle amortit encore, sa valeur nette, sa plus ou moins-value et son partage — ou pourquoi elle ne se juge pas. */
+export function sortieDUnBien(s: SortieAJuger): JugementDeLaSortie {
+  const refus = refusDeLaSortie(s)
+  if (refus) return { sortie: null, refus }
+  const { bien } = s
+  const annee = anneeDe(s.date)
+  const valeur = BigInt(Math.round(bien.valeur * 100))
+  const pratiques = amortissementCumuleCentimes(bien, rangDeLaVeille(s.date))
+  const auDebut = amortissementCumuleCentimes(bien, rang360(`${annee - 1}-12-31`))
+  const valeurNette = valeur - pratiques
+  const prix = BigInt(s.prixCentimes!)
+  const resultatDuBien = prix - valeurNette
+  const resultat = arrondi(resultatDuBien * BigInt(s.quotePart.numerateur), BigInt(s.quotePart.denominateur))
+  const deuxAns = s.date >= deuxAnsApres(bien.date_acquisition)
+
+  let deduits: bigint | null = null
+  let courtTerme = resultat
+  let longTerme = 0n
+  if (resultat > 0n && deuxAns) {
+    deduits = amortissementsDeduits(s)
+    if (deduits == null) {
+      return {
+        sortie: null,
+        refus: 'Ce bien porte un cumul repris et son amortissement était limité, mixte ou couvert par le barème : dites la part déduite '
+          + 'de ce cumul, que l’ancien tableau seul connaît. Elle décide de la part à court terme de la plus-value.',
+      }
+    }
+    courtTerme = resultat < deduits ? resultat : deduits
+    longTerme = resultat - courtTerme
+  } else {
+    deduits = amortissementsDeduits(s)
+  }
+  return {
+    refus: null,
+    sortie: {
+      nature: s.nature, date: s.date, annee,
+      valeurOrigine: Number(valeur),
+      dotationDeLAnnee: Number(pratiques - auDebut),
+      amortissementsPratiques: Number(pratiques),
+      valeurNette: Number(valeurNette),
+      prix: Number(prix),
+      resultatDuBien: Number(resultatDuBien),
+      resultat: Number(resultat),
+      amortissementsDeduits: deduits == null ? null : Number(deduits),
+      detenuDepuisDeuxAnsAuMoins: deuxAns,
+      courtTerme: Number(courtTerme),
+      longTerme: Number(longTerme),
+    },
+  }
+}
+
+// ── L'EXERCICE : la compensation, le report à la 2035, le cadre II et l'exonération proposée ──
+
+/** Ce que l'exonération de l'article 151 septies demande ; une absence la tait, dite. */
+export interface ConditionsDe151Septies {
+  /** Le début de l'activité professionnelle (le début d'activité de l'onglet Cotisations, H6). */
+  debutActivite: string | null
+  /** Les recettes HT encaissées des deux années civiles qui précèdent, en centimes (H7 : la ligne 4, AD, de leurs 2035). */
+  recettesDesDeuxAnnees: readonly [number | null, number | null]
+}
+
+export type PropositionDe151Septies =
+  | { proposee: true; taux: Fraction; courtTermeExonere: number; longTermeExonere: number; totale: boolean }
+  | { proposee: false; motif: string }
+
+export interface LigneDuCadreII {
+  libelle: string
+  dateAcquisition: string
+  dateSortie: string
+  valeurOrigine: number
+  amortissements: number
+  valeurResiduelle: number
+  prix: number
+  courtTerme: number
+  longTerme: number
+}
+
+export interface PlusEtMoinsValuesDeLExercice {
+  annee: number
+  courtTermeNet: number
+  longTermeNet: number
+  /** Le report à la 2035-B : CB (ligne 35) pour une plus-value nette à court terme, CK (ligne 42) pour une moins-value nette, en positif. */
+  report2035B: { case: 'CB' | 'CK'; montant: number } | null
+  /** La plus-value nette à long terme, avant toute exonération : la page 1 de la 2035-SD, cadre 2. */
+  longTermeAvantExoneration: number
+  exoneration151Septies: PropositionDe151Septies
+  cadreII: LigneDuCadreII[]
+}
+
+// Cinq ans d'activité, de date à date, au 31 décembre de l'année de réalisation — la clôture d'un exercice civil (BOI-BIC-PVMV-40-10-10-20,
+// § 150 ; H6). Une cessation d'activité se juge à sa date : le cabinet le dit, l'application ne la connaît pas.
+export function cinqAnsDActivite(debut: string, annee: number): boolean {
+  return `${anneeDe(debut) + 5}${debut.slice(4)}` <= `${annee}-12-31`
+}
+
+const SEUIL_TOTAL = 9_000_000n // 90 000 €
+const SEUIL_PARTIEL = 12_600_000n // 126 000 €
+const ECART = 3_600_000n // 36 000 €
+
+export function propositionDe151Septies(
+  annee: number, courtTermeNet: number, longTermeNet: number, conditions: ConditionsDe151Septies,
+): PropositionDe151Septies {
+  if (courtTermeNet <= 0 && longTermeNet <= 0) return { proposee: false, motif: 'Aucune plus-value nette : rien à exonérer.' }
+  if (conditions.debutActivite == null || !estUneDate(conditions.debutActivite)) {
+    return { proposee: false, motif: 'Le début d’activité n’est pas dit : les cinq ans de l’article 151 septies ne se jugent pas.' }
+  }
+  if (!cinqAnsDActivite(conditions.debutActivite, annee)) {
+    return { proposee: false, motif: `L’activité, commencée le ${formatDate(conditions.debutActivite)}, n’a pas cinq ans au 31/12/${annee} : l’article 151 septies ne s’applique pas.` }
+  }
+  const [r1, r2] = conditions.recettesDesDeuxAnnees
+  if (!estDesCentimes(r1) || !estDesCentimes(r2)) {
+    return { proposee: false, motif: `Les recettes de ${annee - 2} et de ${annee - 1} ne sont pas toutes deux connues : l’exonération ne se calcule pas.` }
+  }
+  // La moyenne sans arrondi : la somme des deux années contre le double des seuils.
+  const somme = BigInt(r1!) + BigInt(r2!)
+  if (somme >= 2n * SEUIL_PARTIEL) return { proposee: false, motif: 'La moyenne des recettes atteint 126 000 € : aucune exonération.' }
+  const totale = somme <= 2n * SEUIL_TOTAL
+  const num = totale ? 1n : 2n * SEUIL_PARTIEL - somme
+  const den = totale ? 1n : 2n * ECART
+  const exonere = (pv: number) => (pv > 0 ? Number(arrondi(BigInt(pv) * num, den)) : 0)
+  // La fraction réduite, pour la dire à l'écran.
+  const pgcd = (a: bigint, b: bigint): bigint => (b === 0n ? a : pgcd(b, a % b))
+  const g = pgcd(num, den)
+  return {
+    proposee: true, totale,
+    taux: { numerateur: Number(num / g), denominateur: Number(den / g) },
+    courtTermeExonere: exonere(courtTermeNet),
+    longTermeExonere: exonere(longTermeNet),
+  }
+}
+
+/** Les sorties d'une année, compensées, reportées et proposées à l'exonération. Une sortie d'une autre année se refuse. */
+export function plusEtMoinsValuesDeLExercice(
+  annee: number,
+  sorties: readonly { libelle: string; dateAcquisition: string; sortie: SortieDUnBien }[],
+  conditions: ConditionsDe151Septies,
+): { resultat: PlusEtMoinsValuesDeLExercice; refus: null } | { resultat: null; refus: string } {
+  const autre = sorties.find((s) => s.sortie.annee !== annee)
+  if (autre) return { resultat: null, refus: `« ${autre.libelle} » sort le ${formatDate(autre.sortie.date)}, hors de l’exercice ${annee}.` }
+  const courtTermeNet = sorties.reduce((t, s) => t + s.sortie.courtTerme, 0)
+  const longTermeNet = sorties.reduce((t, s) => t + s.sortie.longTerme, 0)
+  const ordonnees = [...sorties].sort((a, b) => (a.sortie.date < b.sortie.date ? -1 : a.sortie.date > b.sortie.date ? 1 : 0))
+  return {
+    refus: null,
+    resultat: {
+      annee, courtTermeNet, longTermeNet,
+      report2035B: courtTermeNet > 0 ? { case: 'CB', montant: courtTermeNet } : courtTermeNet < 0 ? { case: 'CK', montant: -courtTermeNet } : null,
+      longTermeAvantExoneration: longTermeNet,
+      exoneration151Septies: propositionDe151Septies(annee, courtTermeNet, longTermeNet, conditions),
+      cadreII: ordonnees.map(({ libelle, dateAcquisition, sortie }) => ({
+        libelle, dateAcquisition, dateSortie: sortie.date,
+        valeurOrigine: sortie.valeurOrigine, amortissements: sortie.amortissementsPratiques, valeurResiduelle: sortie.valeurNette,
+        prix: sortie.prix, courtTerme: sortie.courtTerme, longTerme: sortie.longTerme,
+      })),
+    },
+  }
+}
