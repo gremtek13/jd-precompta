@@ -256,3 +256,29 @@ describe.each(['cabinet', 'client'] as const)('FactureFormModal — la facture d
     expect(avisDuDelaiDeFacturation()[0]).toContain('au plus tard à la fin de ce mois, le 31/10/2026')
   })
 })
+
+// LA NOTE DUE À UN PARTICULIER (FAC-096 à FAC-100 ; lib/noteAuParticulier.ts) : un avis, dans les deux espaces, jamais un refus,
+// sur le TTC des lignes telles qu'elles partent (le dossier fictif est en franchise : le TTC est le prix).
+describe.each(['cabinet', 'client'] as const)('FactureFormModal — la note due à un particulier, dans l’espace « %s »', (espace) => {
+  const avisDeLaNote = () => screen.queryAllByRole('status').map((s) => s.textContent ?? '')
+    .filter((t) => /une note lui est due/.test(t))
+
+  it('des services à un particulier de 25 € ou plus : l’avis le dit ; sous le seuil, des biens ou une entreprise, rien', () => {
+    monter(espace, serie(espace), AUJOURDHUI, MODELES[espace])
+    fireEvent.change(document.querySelector('#type-client')!, { target: { value: 'non_assujetti' } })
+    fireEvent.change(document.querySelector('#nature-operation')!, { target: { value: 'services' } })
+    fireEvent.change(document.querySelectorAll('tbody input')[2]!, { target: { value: '24.99' } })
+    expect(avisDeLaNote()).toEqual([])
+    fireEvent.change(document.querySelectorAll('tbody input')[2]!, { target: { value: '25' } })
+    const dits = avisDeLaNote()
+    expect(dits).toHaveLength(1)
+    expect(dits[0]).toContain('arrêté n° 83-50/A du 3 octobre 1983')
+    expect(dits[0]).not.toMatch(/\b(tu|vous)\b/)
+    expect(valider().disabled).toBe(false)
+    fireEvent.change(document.querySelector('#nature-operation')!, { target: { value: 'biens' } })
+    expect(avisDeLaNote()).toEqual([])
+    fireEvent.change(document.querySelector('#nature-operation')!, { target: { value: 'services' } })
+    fireEvent.change(document.querySelector('#type-client')!, { target: { value: 'assujetti' } })
+    expect(avisDeLaNote()).toEqual([])
+  })
+})

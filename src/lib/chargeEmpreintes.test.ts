@@ -128,7 +128,9 @@ const ATTENDUES = {
   // Et le même jour (comparaison n° 4, le registre relu) : les points `mise-en-service-avant-l-acquisition`
   // (lib/miseEnServiceAvantLAcquisition.ts) et `bien-inscrit-sous-le-seuil` (lib/bienInscritSousLeSeuil.ts) entrent en fin de
   // liste. Les deux retirés du rendu, l'empreinte d'avant revient à l'octet (09db2f6f…) ; le second seul retiré, beafad56….
-  checklist: '1052b2717d67f35a8ca77d988225a9d4f483b4e7c409d7f2054603cf9044b671',
+  // Et le même jour (comparaison n° 2, ERP-001) : le point `caisse-d-un-dossier-redevable` (lib/caisseDUnRedevable.ts) entre en fin
+  // de liste. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (1052b271…) : rien d'autre n'a changé.
+  checklist: '37a3164b8160e00aa69dabeec4cc878109e1d6c7e676d9cd6cf99f8064d3aae7',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….

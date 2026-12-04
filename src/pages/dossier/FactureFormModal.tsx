@@ -24,6 +24,7 @@ import { enregistrerContact } from '../../lib/contactsEcriture'
 import { refusDeLaSaisieContact } from '../../lib/contactsVue'
 import { avisDuDelaiDePaiement, refusSansEcheance } from '../../lib/echeanceDeLaFacture'
 import { avisDeLaFactureTardive } from '../../lib/delaiDeFacturation'
+import { avisDeLaNoteAuParticulier } from '../../lib/noteAuParticulier'
 import {
   ceQueLeChoixDeContactRemplace, choixDeContact, clientEnSaisie, confirmationDuChoixDeContact, contactDeLaProvenance, contactsEnCours,
   echeanceARecalculer, infoDesSoinsDansLaFacture, mentionsAvecLeClient, peutEnregistrerCommeContact, phraseDeLEcheanceARecalculer,
@@ -427,6 +428,12 @@ export default function FactureFormModal(props: Props) {
   const avisDeLaDateDeFacture = avisDeLaFactureTardive({
     type: 'facture', acompteOuInconnu: acompte.etat === 'acompte' || acompte.etat === 'retenu', prestation: mentions.prestation,
     datePrestation: mentions.datePrestation, periodeDebut: mentions.periodeDebut, periodeFin: mentions.periodeFin, dateEmission,
+  })
+  // La note due à un particulier pour une prestation de services de 25 € TTC ou plus (arrêté n° 83-50/A du 3 octobre 1983 ;
+  // lib/noteAuParticulier.ts, FAC-096 à FAC-100) : un avis, jamais un refus, sur le TTC des lignes telles qu'elles partent.
+  const avisDeLaNote = avisDeLaNoteAuParticulier({
+    type: 'facture', acompteOuInconnu: acompte.etat === 'acompte' || acompte.etat === 'retenu',
+    typeClient: mentions.typeClient, nature: mentions.nature, montantTtc: totaux.montant_ttc,
   })
   // CE QUE LA GARDE DES FACTURES REFUSE AU SEUL ACCÈS « VENTES » (FACTURE-Q1 et FACTURE-Q2, réponses du cabinet du 02/11/2026 ;
   // lib/validationDeLaFacture.ts) : une facture d'un dossier au statut de TVA à préciser, ou exonéré sans article. Dans
@@ -1358,6 +1365,9 @@ export default function FactureFormModal(props: Props) {
             )}
             {avisDeLaDateDeFacture && (
               <p className="alerte-tva" role="status" style={{ marginTop: 0, marginBottom: 12 }}>{pourLEspace(espace, avisDeLaDateDeFacture)}</p>
+            )}
+            {avisDeLaNote && (
+              <p className="alerte-tva" role="status" data-avis="note-au-particulier" style={{ marginTop: 0, marginBottom: 12 }}>{pourLEspace(espace, avisDeLaNote)}</p>
             )}
             {livraisonOuverte(mentions.nature) && (
               <div className="field">

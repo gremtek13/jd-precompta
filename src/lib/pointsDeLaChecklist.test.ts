@@ -665,6 +665,21 @@ describe('pointsDeLaChecklist — la caisse (étape C3b)', () => {
     expect(nb({ caisse: caisseLue([A]) }, 'caisse-a-reprendre', { ...CONTEXTE, frontiere: '2026-12-31' })).toBe(0)
   })
 
+  // ERP-001 (comparaison n° 2, 04/12/2026 ; lib/caisseDUnRedevable.ts) : les jours de recettes en espèces d'un dossier redevable.
+  it('caisse-d-un-dossier-redevable : une attention vers la caisse, muette hors du statut, en partie ou figée', () => {
+    const r1 = operation({ id: 'r1', genre: 'recette', date: '2026-03-02', montant: 85, encaissements_du_jour: [] })
+    const r2 = operation({ id: 'r2', genre: 'recette', date: '2026-03-02', montant: 15, encaissements_du_jour: [] })
+    const r3 = operation({ id: 'r3', genre: 'recette', date: '2026-04-10', montant: 40, encaissements_du_jour: [] })
+    const p = tous({ caisse: caisseLue([r1, r2, r3, A]) }).find((x) => x.id === 'caisse-d-un-dossier-redevable')!
+    expect([p.nb, p.cible, p.severite, p.exercice]).toEqual([2, 'caisse', 'attention', undefined])
+    expect(p.detail).toContain('CGI, art. 286, I, 3° bis')
+    expect(nb({ caisse: caisseLue([r1, r3]) }, 'caisse-d-un-dossier-redevable', { ...CONTEXTE, statutTva: 'exonere' })).toBe(0)
+    expect(nb({ caisse: caisseLue([r1, r3]) }, 'caisse-d-un-dossier-redevable', { ...CONTEXTE, statutTva: 'franchise' })).toBe(0)
+    expect(nb({ caisse: caisseLue([r1, r3], { complete: false, motif: '2 lues sur 3' }) }, 'caisse-d-un-dossier-redevable')).toBe(0)
+    expect(nb({ caisse: caisseLue([r1, r3]) }, 'caisse-d-un-dossier-redevable', { ...CONTEXTE, frontiere: '2026-03-31' })).toBe(1)
+    expect(nb({}, 'caisse-d-un-dossier-redevable')).toBe(0)
+  })
+
   it('caisse-negative : le jour et le solde, un point qui ne compte rien', () => {
     const P = operation({ id: 'p1', genre: 'prelevement', date: '2026-03-05', montant: 80 })
     const p = tous({ caisse: caisseLue([A, P]), ecritures: [...lignesDe(A), ...lignesDe(P)] }).find((x) => x.id === 'caisse-negative')!
