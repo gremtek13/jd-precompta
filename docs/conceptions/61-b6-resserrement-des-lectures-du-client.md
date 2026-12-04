@@ -325,6 +325,47 @@ change (`caseDossierEcrans.test.ts`), levé, prouvé par paramètre ou par `vi.m
   préparée avec B6c* et levée dans la même mise en production, puisqu'avant B6c ils diraient « tes dépôts seuls » d'un client
   qui lit tout. (B) les écrire dès maintenant derrière `CASE_DOSSIER_PREVUE` ; (C) derrière un drapeau à eux.
 
+### 6.6 B6b, seconde partie : les écrans du client devant le resserrement (04/12/2026)
+
+Tout derrière `LECTURES_DU_CLIENT_RESSERREES` (`lib/caseDossier.ts`, faux ; l'onglet Accès l'importe au lieu de sa copie locale),
+qui ne se lève qu'APRÈS `CASE_DOSSIER_PREVUE`, dans le commit qui suit le collage de B6c (B6B-Q3 (A)). Baissé, aucun écran ne
+change et AUCUN appel ne part en plus (la case n'est pas relue) : chaque test d'écran joue les deux états par un accesseur.
+Levé, la case « Dossier » est RELUE à la base par `droits_sur_le_dossier` (`lib/lecturesDuClientLecture.ts`, `porteeDuRendu` :
+`dossier`, `ses_depots`, `illisible`, ce dernier du côté fermé, jamais « le dossier entier ») ; la règle et les mots dans
+`lib/lecturesDuClient.ts`, pur.
+
+**L'inventaire, écran par écran, contre la liste de B6c (§ 7.1).**
+
+| Écran du client | Ce qu'il lit que B6c ferme sans « Dossier » | Levé, sans la case |
+|---|---|---|
+| « Mes informations » | `informations_dossier` (lu et écrit) | route fermée, la phrase `PHRASE_DE_LA_ROUTE_FERMEE` (`SousLaLectureDuDossier`) |
+| « Mes demandes » | `demandes_cabinet`, `demandes_reponses`, `repondre_a_la_demande` | route fermée |
+| « Mon échéancier » | `cotisations_declarees`, `references_*` | route fermée |
+| Accueil (`ClientHome`) | pièces et documents des autres, cotisations, couverture du relevé, pièces jointes écartées | « Tes dépôts » seuls (`uploaded_by`, `deposant`), sous `PHRASE_DE_TES_DEPOTS` ; ni « ce qu'il reste à envoyer », ni relevés, ni cotisations, ni échéances ; aucune tuile des trois routes ; le dépôt reste offert |
+| « Mes pièces » (`ClientUpload`) | les mêmes, plus les honoraires déposés et les clôtures | « Tes dépôts » seuls ; ni pièces jointes écartées, ni honoraires déposés, ni adresse de collecte (B6B2-Q1) ; le fil des précisions inchangé (après B6c, ses seules pièces : celles affichées) |
+| Barre du bas, barre latérale (`Layout`) | — | aucune entrée vers les trois routes (la case lue par `AuthContext`) ; le menu « … » n'en porte aucune |
+| « Mon analyse » | `pieces`, `piece_commentaires` (le journal) | les sources `piece_deposee` et `precision_piece` passent sous la case `dossier` (`journalDeLEspaceClient.ts`) : tues, et dites (« des pièces du dossier »), jamais 0 ; case illisible : `droits_illisibles` |
+
+Inchangés, relus un par un : « Mes ventes », « Mes comptes », « Mes documents », les lettres de mission, « Mes notes de frais »
+(ses pièces à lui), la carte de l'état du dossier (`phase_des_exercices`), l'avis d'un changement de RIB, l'aperçu d'un fichier ;
+« Ma banque », « Ma caisse », « Mes achats », « Ma trésorerie », « Ma simulation » supposent « Dossier » (la garde 23514 de B6a) ;
+le dépôt (première partie, `doublon_au_depot`).
+
+**Pas fait, sur instruction** : la relance par e-mail d'une demande vers un accès sans « Dossier » (B6C-Q3) ; « Un salarié »
+reste grisé tant que le drapeau est baissé (B6B-Q1), et s'offre au lever ; la recommandation de la double authentification
+inchangée (B6B-Q2) ; aucun masquage de « Banque », « Caisse », « Achats » dans `useDroitsAffiches` (la base les refuse déjà
+sans « Dossier »).
+
+**Questions.**
+
+- **B6B2-Q1** — L'adresse de collecte par e-mail montrée à un accès sans « Dossier » ? Ce qu'il envoie par là n'a pas d'auteur
+  (B6-Q5) : il ne le reverrait jamais dans « Tes dépôts ». *Recommandation : (A) la taire* (fait, derrière le drapeau), la phrase
+  de « Tes dépôts » disant que l'e-mail reste chez le cabinet. (B) la montrer avec une mise en garde ; (C) poser l'auteur des
+  dépôts par e-mail (une migration et `receive-email`).
+- **B6B2-Q2** — Les entrées de navigation suivent la case lue à la connexion (`AuthContext`), les routes la case relue : une case
+  ôtée en cours de session laisse l'entrée jusqu'au rechargement, la route la refusant. *Recommandation : (A) s'en tenir là* ;
+  (B) relire la case à chaque changement de société dans la coque (un appel de plus par navigation).
+
 ## 7. B6c préparée (04/12/2026)
 
 `supabase/preparees/20261204200000_lectures_du_client_resserrees.sql`, n° 25 du tableau des préparées (« Après » 24), son retour

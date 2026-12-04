@@ -44,6 +44,9 @@ import DerniersEnvoisAccueil, { type EnvoiDeLAccueil } from './DerniersEnvoisAcc
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { salutationDuClient } from '../lib/salutationDuClient'
 import { typo } from '../lib/typographie'
+import { LECTURES_DU_CLIENT_RESSERREES } from '../lib/caseDossier'
+import { filtreDeSesDepots, PHRASE_DE_TES_DEPOTS, phraseDeLaPorteeIllisible, TITRE_DE_TES_DEPOTS } from '../lib/lecturesDuClient'
+import { usePorteeDesLectures } from '../lib/lecturesDuClientLecture'
 
 /** Le mot au singulier pour un seul, au pluriel sinon (0 compris : « 0 point »). */
 const accordeAuNombre = (n: number, un: string, plusieurs: string) => (n > 1 ? plusieurs : un)
@@ -72,8 +75,15 @@ type Depot = EnvoiDeLAccueil
 // non-comptable comprend : ni TVA ni résultat ici. Un solde, un seul : celui du compte en banque, LU au
 // dernier relevé contrôlé, pour un accès « Banque » (SoldeAccueil, demande du cabinet du 16/11/2026).
 export default function ClientHome() {
-  const { dossierActifId } = useAuth()
+  const { dossierActifId, session } = useAuth()
   const dossierId = dossierActifId
+  // B6b, seconde partie (conception 61, § 6.6) : ce que l'accès lit du dossier, la case « Dossier » RELUE. Le drapeau baissé :
+  // le dossier entier, sans appel — l'accueil d'hier. Levé et sans la case : ses dépôts seuls (« Tes dépôts »), ni relevés, ni
+  // cotisations, ni « ce qu'il reste à envoyer », ni pièces jointes écartées, ni échéances — ce que B6c lui ferme, et qu'il
+  // croirait vide. Illisible : rien de lu, et c'est dit.
+  const portee = usePorteeDesLectures(dossierId, LECTURES_DU_CLIENT_RESSERREES)
+  const dossierEntier = portee.etat === 'dossier'
+  const moi = session?.user?.id ?? null
   // LES MODULES DU CABINET (conception 56, OPT3) : une tuile d'un module fermé ne s'affiche pas, comme son entrée et sa route ;
   // les cases masquées par leur module. Le drapeau baissé : tout ouvert, sans lecture, les tuiles d'hier.
   const { ouverts } = useModulesOuverts()
@@ -93,14 +103,14 @@ export default function ClientHome() {
   // pas quinze entrées à 390 px, et ces tuiles y mènent.
   const documentsOuverts = routeDuClientOuverte('/mes-documents', ouverts) && mesDocumentsOuverts(DOCUMENTS_ET_DEMANDES_PREVUS, droits.documents)
   const lettresOuvertes = routeDuClientOuverte('/mes-lettres-de-mission', ouverts) && lettresDuClientOuvertes(lettresDuClientPrevues(), droits.documents)
-  const demandesOuvertes = routeDuClientOuverte('/mes-demandes', ouverts) && mesDemandesOuvertes(DOCUMENTS_ET_DEMANDES_PREVUS)
+  const demandesOuvertes = routeDuClientOuverte('/mes-demandes', ouverts) && mesDemandesOuvertes(DOCUMENTS_ET_DEMANDES_PREVUS) && dossierEntier
   const achatsOuverts = routeDuClientOuverte('/mes-achats', ouverts) && mesAchatsOuverts(ACHATS_DU_CLIENT_PREVUS, droits.achats)
   const notesDeFraisOuvertes = routeDuClientOuverte('/mes-notes-de-frais', ouverts) && mesNotesDeFraisOuvertes(NOTES_DE_FRAIS_PREVUES, droits)
   const navigate = useNavigate()
   // Les pièces jointes que la réception par e-mail n'a pas déposées (ligne 22.94) : la lecture de « Mes pièces », écrite une
   // fois (lib/piecesJointesEcarteesClientLecture.ts), À PART de `load` — sa panne n'en fausse aucune autre, et la panne des
   // autres ne la tait pas —, gardée avec la société et annulée à son changement. Lue ici pour dire LE COMBIEN d'une ligne.
-  const ecartees = useEcarteesDuClient(dossierId)
+  const ecartees = useEcarteesDuClient(dossierEntier ? dossierId : null)
   // Le dernier changement du RIB de ses factures (étape A5b3b), pour la case qu'il porte sur la société AFFICHÉE : « Ventes » (seule
   // ou avec « Banque ») ou « Banque » seul, d'après les mêmes cases que ses tuiles. Sans l'une ni l'autre, le crochet reçoit `null`
   // et AUCUN appel ne part (la base refuserait). Lue à part, gardée avec la société : sa panne ne tait que sa ligne.
@@ -136,6 +146,8 @@ export default function ClientHome() {
   const [anneesCloturees, setAnneesCloturees] = useState<number[]>([])
   const [clotureInconnue, setClotureInconnue] = useState<string | null>(null)
   const [captureError, setCaptureError] = useState<string | null>(null)
+  // La case « Dossier » relue n'a pas répondu (ou la session ne se lit pas) : son motif, à l'infobulle ; rien n'a été lu.
+  const [porteeIllisible, setPorteeIllisible] = useState<string | null>(null)
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
   const commencerLecture = useDerniereLecture()
@@ -143,6 +155,44 @@ export default function ClientHome() {
     const courante = commencerLecture()
     if (!dossierId) return
     setChargement(true)
+    // La portée pas encore revenue : rien ne se lit, le chargement reste (l'effet repart à son retour).
+    if (portee.etat === 'en_cours') return
+    const filtre = filtreDeSesDepots(moi)
+    if (portee.etat === 'illisible' || (portee.etat === 'ses_depots' && filtre === null)) {
+      setPorteeIllisible(portee.etat === 'illisible' ? portee.motif : 'la session ne se lit pas')
+      setChargement(false)
+      return
+    }
+    setPorteeIllisible(null)
+    if (portee.etat === 'ses_depots' && filtre !== null) {
+      // « Tes dépôts » : les pièces dont l'accès est l'auteur, les documents qu'il a déposés — ce que B6c lui laisse, lu en
+      // entier ; rien de ce qu'il ne lira plus (la couverture, les cotisations, les exercices clos ne servent qu'au reste à envoyer).
+      const [{ data: dossierData }, lecturePieces, lectureDocuments] = await Promise.all([
+        supabase.from('dossiers').select('*').eq('id', dossierId).maybeSingle(),
+        lireTout<Piece>((debut, fin) =>
+          supabase.from('pieces').select('*', { count: 'exact' })
+            .eq('dossier_id', dossierId).eq(filtre.pieces[0], filtre.pieces[1])
+            .order('created_at', { ascending: false }).order('id').range(debut, fin),
+        ),
+        lireTout<DocumentDivers>((debut, fin) =>
+          supabase.from('documents_divers').select('*', { count: 'exact' })
+            .eq('dossier_id', dossierId).eq(filtre.documents[0], filtre.documents[1])
+            .order('created_at', { ascending: false }).order('id').range(debut, fin),
+        ),
+      ])
+      if (!courante()) return
+      setDossier(dossierData ?? null)
+      setPieces(lecturePieces.lignes)
+      setDocuments(lectureDocuments.lignes)
+      setLignes([])
+      setCotisations([])
+      setLectureIncomplete([lecturePieces, lectureDocuments].find((l) => !l.complete)?.motif ?? null)
+      setListesEntieres({ pieces: lecturePieces.complete, documents: lectureDocuments.complete, couverture: false, cotisations: false })
+      setAnneesCloturees([])
+      setClotureInconnue(null)
+      setChargement(false)
+      return
+    }
     const [{ data: dossierData }, lecturePieces, lectureDocuments, lectureLignes, lectureCotisations, clotures] =
       await Promise.all([
         supabase.from('dossiers').select('*').eq('id', dossierId).maybeSingle(),
@@ -191,7 +241,7 @@ export default function ClientHome() {
     setChargement(false)
   }
 
-  useEffect(() => { load() }, [dossierId])
+  useEffect(() => { load() }, [dossierId, portee.etat, moi])
 
   useEffect(() => {
     setOnboardingVu(localStorage.getItem(CLE_ONBOARDING_VU) === '1')
@@ -363,7 +413,9 @@ export default function ClientHome() {
         <Link to="/mes-pieces" className="tuile">
           <span className="tuile-icone"><IconDocuments width={24} height={24} /></span>
           <span className="tuile-libelle">Mes pièces</span>
-          <span className="tuile-desc">Dépose des fichiers et vois ce qu’il manque encore à ton dossier.</span>
+          <span className="tuile-desc">{dossierEntier
+            ? 'Dépose des fichiers et vois ce qu’il manque encore à ton dossier.'
+            : 'Dépose des fichiers et retrouve ceux que tu as envoyés.'}</span>
         </Link>
         {banqueOuverte && (
           <Link to="/ma-banque" className="tuile">
@@ -421,16 +473,21 @@ export default function ClientHome() {
             <span className="tuile-desc">Les dépenses que tu as avancées pour ton activité, à faire rembourser.</span>
           </Link>
         )}
-        <Link to="/mon-echeancier" className="tuile">
-          <span className="tuile-icone"><IconEcheancier width={24} height={24} /></span>
-          <span className="tuile-libelle">Mon échéancier</span>
-          <span className="tuile-desc">Ce que tu vas devoir déclarer ou payer dans l’année qui vient, et quand.</span>
-        </Link>
-        <Link to="/mes-informations" className="tuile">
-          <span className="tuile-icone"><IconInformations width={24} height={24} /></span>
-          <span className="tuile-libelle">Mes informations</span>
-          <span className="tuile-desc">Véhicule, titres-restaurant, chèques-vacances… à renseigner une fois.</span>
-        </Link>
+        {/* « Mon échéancier » et « Mes informations » : à l'accès qui lit le dossier entier (B6b, seconde partie). */}
+        {dossierEntier && (
+          <Link to="/mon-echeancier" className="tuile">
+            <span className="tuile-icone"><IconEcheancier width={24} height={24} /></span>
+            <span className="tuile-libelle">Mon échéancier</span>
+            <span className="tuile-desc">Ce que tu vas devoir déclarer ou payer dans l’année qui vient, et quand.</span>
+          </Link>
+        )}
+        {dossierEntier && (
+          <Link to="/mes-informations" className="tuile">
+            <span className="tuile-icone"><IconInformations width={24} height={24} /></span>
+            <span className="tuile-libelle">Mes informations</span>
+            <span className="tuile-desc">Véhicule, titres-restaurant, chèques-vacances… à renseigner une fois.</span>
+          </Link>
+        )}
         {routeDuClientOuverte('/ma-simulation', ouverts) && (
           <Link to="/ma-simulation" className="tuile">
             <span className="tuile-icone"><IconEstimation width={24} height={24} /></span>
@@ -442,7 +499,9 @@ export default function ClientHome() {
 
       {captureError && <p className="error-text" style={{ marginBottom: 16 }}>{typo(captureError)}</p>}
 
-      {chargement ? (
+      {porteeIllisible !== null && !chargement ? (
+        <p className="error-text" role="alert" title={porteeIllisible}>{phraseDeLaPorteeIllisible()}</p>
+      ) : chargement ? (
         <div className="bento" aria-busy="true" aria-label="Chargement">
           <div className="skeleton skeleton-kpi span-3" />
           <div className="skeleton skeleton-kpi span-3" />
@@ -478,6 +537,8 @@ export default function ClientHome() {
               onClick={() => navigate('/mes-pieces')}
             />
           </div>
+          {/* Les relevés et les cotisations : l'accès qui lit le dossier entier seul (B6c lui ferme les deux). */}
+          {dossierEntier && (<>
           <div className="span-3">
             <KpiTile
               libelle={`Relevés ${ANNEE_COURANTE}`}
@@ -497,10 +558,12 @@ export default function ClientHome() {
               onClick={() => navigate('/mes-pieces')}
             />
           </div>
+          </>)}
           {/* « À encaisser » et « À déclarer » (étape P4b) et l'encart « Facture électronique » (étape A6b2), d'après UNE lecture
               des ventes : seulement si « Mes ventes » est ouvert sur la société affichée. */}
           {ventesOuvertes && <AccueilVentesClient key={`ventes-${dossierId}`} dossierId={dossierId} />}
 
+          {dossierEntier && (
           <Widget
             className="span-7"
             titre="Ce qu’il reste à envoyer"
@@ -539,11 +602,12 @@ export default function ClientHome() {
               )}
             </div>
           </Widget>
+          )}
 
           <Widget
-            className="span-5"
-            titre="Mes derniers envois"
-            sousTitre="Tout ce que tu as déposé arrive ici"
+            className={dossierEntier ? 'span-5' : 'span-12'}
+            titre={dossierEntier ? 'Mes derniers envois' : TITRE_DE_TES_DEPOTS}
+            sousTitre={dossierEntier ? 'Tout ce que tu as déposé arrive ici' : typo(PHRASE_DE_TES_DEPOTS)}
             action={<Link to="/mes-pieces" className="btn btn-outline btn-sm">Tout voir</Link>}
             plein
           >
@@ -563,7 +627,7 @@ export default function ClientHome() {
 
           {/* « Mes prochaines échéances » (ligne 51.5, étape C1) : sa propre lecture, à part de `load`, clée par société ; la
               carte lit elle-même la case « Banque » de la société affichée, pour ses montants seulement. */}
-          <EcheancierAccueil key={`echeancier-${dossierId}`} dossierId={dossierId} />
+          {dossierEntier && <EcheancierAccueil key={`echeancier-${dossierId}`} dossierId={dossierId} />}
         </div>
       )}
 
@@ -594,13 +658,15 @@ export default function ClientHome() {
                   <div className="etape-desc">Ton document est lu dès l’envoi ; ton cabinet le vérifie et le classe.</div>
                 </div>
               </div>
-              <div className="etape">
-                <span className="etape-num">3</span>
-                <div>
-                  <div className="etape-titre">Suis ce qu’il reste</div>
-                  <div className="etape-desc">Le bloc « Ce qu’il reste à envoyer » te dit ce qui manque.</div>
+              {dossierEntier && (
+                <div className="etape">
+                  <span className="etape-num">3</span>
+                  <div>
+                    <div className="etape-titre">Suis ce qu’il reste</div>
+                    <div className="etape-desc">Le bloc « Ce qu’il reste à envoyer » te dit ce qui manque.</div>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </div>

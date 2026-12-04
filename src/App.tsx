@@ -51,6 +51,8 @@ import SuperAdminPage from './pages/SuperAdminPage'
 import EquipePage from './pages/EquipePage'
 import CabinetBrandingPage from './pages/CabinetBrandingPage'
 import RetourBanque from './pages/RetourBanque'
+import SousLaLectureDuDossier from './components/SousLaLectureDuDossier'
+import { LECTURES_DU_CLIENT_RESSERREES } from './lib/caseDossier'
 
 // Un lien « Mot de passe oublié » refusé (expiré, déjà servi) alors qu'une AUTRE session est ouverte dans ce
 // navigateur : il se dit avant l'application, sans fermer la session en place.
@@ -184,10 +186,10 @@ function Gate() {
           <>
             <Route path="/accueil" element={<ClientHome />} />
             <Route path="/mes-pieces" element={<ClientUpload />} />
-            <Route path="/mes-informations" element={<ClientInformations />} />
+            <Route path="/mes-informations" element={<SousLaLectureDuDossier titre="Mes informations" resserrees={LECTURES_DU_CLIENT_RESSERREES}><ClientInformations /></SousLaLectureDuDossier>} />
             {ouverte('/ma-simulation') && <Route path="/ma-simulation" element={<ClientSimulation />} />}
             {/* « Mon échéancier » (ligne 51.5, étape C1) : à tout accès client ; les montants, sous « Banque » seulement. */}
-            <Route path="/mon-echeancier" element={<ClientEcheancier />} />
+            <Route path="/mon-echeancier" element={<SousLaLectureDuDossier titre="Mon échéancier" resserrees={LECTURES_DU_CLIENT_RESSERREES}><ClientEcheancier /></SousLaLectureDuDossier>} />
             {/* « Mes ventes » (espace client, étape P4a) : seulement si la société AFFICHÉE porte la case « Ventes » — un client
                 à plusieurs sociétés peut l'avoir sur l'une et pas sur l'autre. Sans elle, l'adresse renvoie à l'accueil, et
                 changer de société pour une qui ne la porte pas y ramène aussi ; la base refuse de toute façon (P2). */}
@@ -203,7 +205,7 @@ function Gate() {
             {ouverte('/mes-documents') && mesDocumentsOuverts(DOCUMENTS_ET_DEMANDES_PREVUS, droits.documents) && <Route path="/mes-documents" element={<ClientDocuments />} />}
             {/* « Mes lettres de mission » (ligne 47, étape LM6) : avec sa migration, et la case « Documents » sur la société AFFICHÉE. */}
             {ouverte('/mes-lettres-de-mission') && lettresDuClientOuvertes(lettresDuClientPrevues(), droits.documents) && <Route path="/mes-lettres-de-mission" element={<ClientLettresDeMission />} />}
-            {ouverte('/mes-demandes') && mesDemandesOuvertes(DOCUMENTS_ET_DEMANDES_PREVUS) && <Route path="/mes-demandes" element={<ClientDemandes />} />}
+            {ouverte('/mes-demandes') && mesDemandesOuvertes(DOCUMENTS_ET_DEMANDES_PREVUS) && <Route path="/mes-demandes" element={<SousLaLectureDuDossier titre="Mes demandes" resserrees={LECTURES_DU_CLIENT_RESSERREES}><ClientDemandes /></SousLaLectureDuDossier>} />}
             {/* « Mes achats » (ligne 51.5, étape B5) : avec sa migration (B4), et la case « Achats » sur la société AFFICHÉE. */}
             {ouverte('/mes-achats') && mesAchatsOuverts(ACHATS_DU_CLIENT_PREVUS, droits.achats) && <Route path="/mes-achats" element={<ClientAchats />} />}
             {/* « Mes notes de frais » (ligne 51.5, étape B8) : avec sa migration (B7), et la case « Notes de frais » ou « Achats » (B8-Q1) sur la société AFFICHÉE. */}

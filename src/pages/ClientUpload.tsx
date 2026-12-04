@@ -35,6 +35,9 @@ import {
 import { useCopieDuTexte } from '../lib/copieDuTexte'
 import PiecesJointesEcarteesClient from './PiecesJointesEcarteesClient'
 import { useHonorairesDeposes } from '../lib/depotDesHonorairesLecture'
+import { LECTURES_DU_CLIENT_RESSERREES } from '../lib/caseDossier'
+import { filtreDeSesDepots, PHRASE_DE_TES_DEPOTS, phraseDeLaPorteeIllisible, TITRE_DE_TES_DEPOTS } from '../lib/lecturesDuClient'
+import { usePorteeDesLectures } from '../lib/lecturesDuClientLecture'
 import { HONORAIRES_DEPOSES_ILLISIBLES, motDuClientPourLaPiece } from '../lib/depotDesHonorairesVue'
 import PaiementParMaCaisse from './PaiementParMaCaisse'
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
@@ -103,6 +106,15 @@ export default function ClientUpload() {
   const droits = useDroitsAffiches()
   const dossierId = dossierActifId
   const moi = session?.user.id ?? null
+  // B6b, seconde partie (conception 61, § 6.6) : ce que l'accès lit du dossier, la case « Dossier » RELUE. Le drapeau baissé : le
+  // dossier entier, sans appel — « Mes pièces » d'hier. Levé et sans la case : « Tes dépôts » seuls ; ni « ce qu'il reste à
+  // envoyer », ni la couverture, ni les cotisations, ni les pièces jointes écartées, ni les honoraires déposés, ni l'adresse de
+  // collecte (un envoi par e-mail n'a pas d'auteur : il ne le verrait pas, B6-Q5 (A)) — ce que B6c lui ferme, et qu'il croirait
+  // vide. Illisible : rien de lu, et c'est dit. Le dépôt, lui, reste offert : il ne dépend pas de la case.
+  const portee = usePorteeDesLectures(dossierId, LECTURES_DU_CLIENT_RESSERREES)
+  const dossierEntier = portee.etat === 'dossier'
+  // La case relue n'a pas répondu (ou la session ne se lit pas) : son motif, à l'infobulle ; rien n'a été lu.
+  const [porteeIllisible, setPorteeIllisible] = useState<string | null>(null)
   // BOR6TQ1-Q1 (A) : la consigne du bordereau, une ligne permanente sous la zone de dépôt, sur les seuls dossiers de santé de la
   // société affichée (lib/consigneDuBordereau.ts) ; nulle tant que ce qui la décide n'est pas lu.
   const { ligne: ligneDuBordereau, renvoi: renvoiDuBordereau } = useConsigneDuBordereau(dossierId)
@@ -179,12 +191,12 @@ export default function ClientUpload() {
   // envoyer » : leur lecture ratée ne rend aucune autre liste fausse, et elle a son propre bandeau. La lecture est celle de
   // l'accueil, écrite une fois (lib/piecesJointesEcarteesClientLecture.ts, ligne 22.94) : gardée avec la société, annulée à
   // son changement, nulle tant qu'elle n'est pas revenue ; rien ne se lit tant que la fonction n'est pas en base.
-  const ecartees = useEcarteesDuClient(dossierId)
+  const ecartees = useEcarteesDuClient(dossierEntier ? dossierId : null)
   // Le tri choisi d'un toucher sur un en-tête (16/11/2026) : l'affichage seul, remis à l'ordre d'origine au changement de dossier.
   const { tri, trierPar, choisirTri } = useTriDuTableau(dossierId)
   // Les pièces que le cabinet a déposées pour ses honoraires (ligne 47, LM8), derrière `DEPOT_DES_HONORAIRES_PREVU` : baissé,
   // rien n'est lu et « Mes pièces » est celle d'hier.
-  const honorairesDeposes = useHonorairesDeposes(dossierId ?? null, 0)
+  const honorairesDeposes = useHonorairesDeposes(dossierEntier ? dossierId ?? null : null, 0)
   // « Voir » le fichier d'un envoi (16/11/2026) : le geste de lib/ouvertureDeMesPiecesGeste.ts, sous son propre verrou.
   const ouverture = useOuvertureDeMesPieces()
 
@@ -314,6 +326,49 @@ export default function ClientUpload() {
   async function load() {
     if (!dossierId) return
     const no = ++chargementNo.current
+    // La portée pas encore revenue : rien ne se lit, le chargement reste (l'effet repart à son retour).
+    if (portee.etat === 'en_cours') return
+    const filtre = filtreDeSesDepots(moi)
+    if (portee.etat === 'illisible' || (portee.etat === 'ses_depots' && filtre === null)) {
+      setPorteeIllisible(portee.etat === 'illisible' ? portee.motif : 'la session ne se lit pas')
+      setDepotsIncomplets(true)
+      setPiecesEntieres(false)
+      setChargement(false)
+      return
+    }
+    setPorteeIllisible(null)
+    if (portee.etat === 'ses_depots' && filtre !== null) {
+      // « Tes dépôts » : les pièces dont l'accès est l'auteur, les documents qu'il a déposés, et le fil de leurs précisions — ce
+      // que B6c lui laisse, lu en entier ; rien de ce qu'il ne lira plus.
+      const [piecesLues, documentsLus, commentairesLus] = await Promise.all([
+        lireTout<Piece>((debut, fin) =>
+          supabase.from('pieces').select('*', { count: 'exact' })
+            .eq('dossier_id', dossierId).eq(filtre.pieces[0], filtre.pieces[1])
+            .order('created_at', { ascending: false }).order('id').range(debut, fin),
+        ),
+        lireTout<DocumentDivers>((debut, fin) =>
+          supabase.from('documents_divers').select('*', { count: 'exact' })
+            .eq('dossier_id', dossierId).eq(filtre.documents[0], filtre.documents[1])
+            .order('created_at', { ascending: false }).order('id').range(debut, fin),
+        ),
+        chargerCommentaires(dossierId),
+      ])
+      if (no !== chargementNo.current) return
+      setPieces(piecesLues.lignes)
+      setDocuments(documentsLus.lignes)
+      setLignes([])
+      setCotisations([])
+      setLectureIncomplete([piecesLues, documentsLus].find((l) => !l.complete)?.motif ?? null)
+      setDepotsIncomplets(!piecesLues.complete || !documentsLus.complete)
+      setListesEntieres({ releves: false, cotisations: false, depots: piecesLues.complete && documentsLus.complete })
+      setPiecesEntieres(piecesLues.complete)
+      setCommentaires(commentairesLus.commentaires)
+      setPrecisionsIncompletes(commentairesLus.motif)
+      setAnneesCloturees([])
+      setClotureInconnue(null)
+      setChargement(false)
+      return
+    }
     const [lecturePieces, lectureDocuments, lectureLignes, lectureCotisations, commentairesData, clotures] = await Promise.all([
       // Lues par tranches : le plafond de PostgREST ne se signale pas (voir lib/lectureComplete.ts),
       // et c'est sur ces deux collections que repose « ce qu'il reste à envoyer ». Tronquées, elles
@@ -365,7 +420,7 @@ export default function ClientUpload() {
     setChargement(false)
   }
 
-  useEffect(() => { load() }, [dossierId])
+  useEffect(() => { load() }, [dossierId, portee.etat, moi])
 
   // Chaque fichier suit son propre chemin — hash-check anti-doublon, upload storage, extraction automatique, classement
   // Pièces/Documents — via deposerFichier (lib/depot.ts), partagé avec la prise de photo directe sur l'accueil
@@ -614,7 +669,7 @@ export default function ClientUpload() {
             {enCours.length === 1 ? 'Envoi en cours d’un fichier…' : `Envoi en cours de ${enCours.length} fichiers…`}
           </p>
         )}
-        {adresseCollecte && (
+        {dossierEntier && adresseCollecte && (
           <div className="adresse-collecte-client">
             <p className="muted">{typo(ENVOI_PAR_EMAIL)}</p>
             <div className="adresse-collecte-ligne">
@@ -628,7 +683,7 @@ export default function ClientUpload() {
           </div>
         )}
       </div>
-      {lectureAdresse !== null && lectureAdresse.adresse === null && lectureAdresse.motif !== null && (
+      {dossierEntier && lectureAdresse !== null && lectureAdresse.adresse === null && lectureAdresse.motif !== null && (
         <p className="error-text" title={lectureAdresse.motif} style={{ marginTop: -8, marginBottom: 14 }}>{typo(ADRESSE_ILLISIBLE)}</p>
       )}
 
@@ -640,8 +695,14 @@ export default function ClientUpload() {
 
       {/* Le dépôt en tête (relecture à 390 px, 04/12/2026) : sur le téléphone, le praticien vient d'abord déposer ; les pièces
           jointes écartées, repliées, et ce qu'il reste à envoyer viennent après. */}
-      {ECARTEES_DU_CLIENT_EXPORTEES && <PiecesJointesEcarteesClient lecture={ecartees} adresse={adresseCollecte} />}
+      {ECARTEES_DU_CLIENT_EXPORTEES && dossierEntier && <PiecesJointesEcarteesClient lecture={ecartees} adresse={adresseCollecte} />}
 
+      {porteeIllisible !== null && (
+        <p className="error-text" role="alert" title={porteeIllisible} style={{ marginBottom: 14 }}>{typo(phraseDeLaPorteeIllisible())}</p>
+      )}
+
+      {/* « Ce qu'il reste à envoyer » : sur le dossier entier seul ; sans lui, ses listes vides réclameraient chaque relevé. */}
+      {dossierEntier && (<>
       <h3>Ce qu’il reste à envoyer</h3>
       <div className="card" style={{ padding: 0, marginBottom: 20 }}>
         {chargement ? (
@@ -668,8 +729,10 @@ export default function ClientUpload() {
           {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue })}
         </p>
       )}
+      </>)}
 
-      <h3>Mes dépôts</h3>
+      <h3>{dossierEntier ? 'Mes dépôts' : TITRE_DE_TES_DEPOTS}</h3>
+      {portee.etat === 'ses_depots' && <p className="muted" role="note" data-testid="tes-depots" style={{ marginBottom: 14 }}>{typo(PHRASE_DE_TES_DEPOTS)}</p>}
       {ouverture.refus && <p className="error-text" role="alert" style={{ marginBottom: 14 }}>{typo(ouverture.refus)}</p>}
       {caisse.etat === 'muette' && <p className="error-text" style={{ marginBottom: 14 }} title={caisse.motif ?? undefined}>{typo(caisse.texte)}</p>}
       {caisse.etat === 'lue' && caisse.raison !== null && <p className="muted" style={{ marginBottom: 14 }}>{typo(caisse.raison)}</p>}

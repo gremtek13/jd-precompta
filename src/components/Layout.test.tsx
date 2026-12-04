@@ -115,7 +115,15 @@ const compte = vi.hoisted(() => ({
   estChef: true, role: 'cabinet' as 'cabinet' | 'client',
   mesSocietes: [] as { id: string; nom: string }[], dossierActifId: null as string | null,
   abonnes: new Set<() => void>(),
+  // Les droits du client par société (AuthContext) : aucun d'emblée, comme hier dans ce fichier.
+  droitsParDossier: {} as Record<string, Record<string, boolean>>,
 }))
+// Le drapeau des lectures resserrées (B6b, seconde partie), joué par un accesseur : baissé d'emblée, l'état de la production.
+const drapeau = vi.hoisted(() => ({ leve: false }))
+vi.mock('../lib/caseDossier', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('../lib/caseDossier')>()
+  return { ...reel, get LECTURES_DU_CLIENT_RESSERREES() { return drapeau.leve } }
+})
 vi.mock('../context/AuthContext', async () => {
   const { useSyncExternalStore } = await import('react')
   const abonner = (f: () => void) => { compte.abonnes.add(f); return () => { compte.abonnes.delete(f) } }
@@ -129,6 +137,7 @@ vi.mock('../context/AuthContext', async () => {
         estChef: compte.estChef,
         mesSocietes: compte.mesSocietes,
         dossierActifId,
+        droitsParDossier: compte.droitsParDossier,
         setDossierActifId: (id: string) => { compte.dossierActifId = id; compte.abonnes.forEach((f) => f()) },
         signOut: async () => {},
       }
@@ -489,6 +498,29 @@ describe('Barre latérale — la navigation du client', () => {
     cleanup()
     await afficher('/mes-pieces')
     expect(entreesDe()).toEqual(ENTREES)
+  })
+
+  // B6b, seconde partie (conception 61, § 6.6) : « Mes demandes », « Mon échéancier » et « Mes informations » ne lisent que ce
+  // que B6c ferme sans la case « Dossier ». Baissé, les six entrées d'hier, quelle que soit la case (ci-dessus, sans elle) ;
+  // levé, elles s'effacent pour un accès sans la case, restent pour un accès qui l'a.
+  describe('le drapeau des lectures resserrées levé', () => {
+    afterEach(() => { drapeau.leve = false; compte.droitsParDossier = {}; compte.dossierActifId = null })
+
+    it('sans la case « Dossier » : ni « Mes demandes », ni « Mon échéancier », ni « Mes informations »', async () => {
+      drapeau.leve = true
+      compte.dossierActifId = 'societe-1'
+      compte.droitsParDossier = { 'societe-1': { dossier: false } }
+      await afficher('/accueil')
+      expect(entreesDe()).toEqual([['Accueil', '/accueil'], ['Mes pièces', '/mes-pieces'], ['Ma simulation', '/ma-simulation']])
+    })
+
+    it('avec la case : les six entrées', async () => {
+      drapeau.leve = true
+      compte.dossierActifId = 'societe-1'
+      compte.droitsParDossier = { 'societe-1': { dossier: true } }
+      await afficher('/accueil')
+      expect(entreesDe()).toEqual(ENTREES)
+    })
   })
 
   // Les cinq entrées de gestion (B3a, B5, B8, LM6) sont dans la `<nav>` (la barre latérale d'ordinateur les montre) mais PAS dans la
