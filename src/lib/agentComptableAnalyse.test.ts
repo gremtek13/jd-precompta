@@ -1438,7 +1438,7 @@ describe('agent-comptable / points_a_traiter passe le statut TVA et le modèle c
   // nourrissent se disent indisponibles (`caisseIllisible`, jugé au contrat HTTP).
   it('appelle analyserEcritures avec dossier.assujetti_tva, les paiements des pièces — virements mixtes et caisse compris —, le modèle du dossier, la frontière de validation et les exemplaires des factures sources', () => {
     expect(sourceDeployee()).toMatch(
-      /const modele = ctx\.modele\n(?:\s*\/\/[^\n]*\n)*\s*const paiementsDeLaCaisse = rCaisse\.complete \? paiementsParLaCaisse\(rCaisse\.lignes\) : null\n\s*const paiements = paiementsDesPieces\(rReleve\.lignes, rReglements\.lignes, encaissees, paiementsDeLaCaisse \?\? \[\]\)\n(?:\s*\/\/[^\n]*\n)*\s*const banques = banquesDuDossier\(await lireLesComptesDuDossier\(ctx\.appelant, dossierId\), plan\)\n\s*const banquesInconnues = phraseDesBanquesInconnues\(banques, mouvementsSansBanque\(rReleve\.lignes, banques\)\)\n(?:\s*\/\/[^\n]*\n)*\s*const frontiere = frontiereDeValidation\(rValides\.lignes\.map\(\(v\) => v\.annee\)\)\n\s*const \{ piecesSansContrepartie, groupesDesequilibres, piecesDesynchronisees \} = analyserEcritures\(ecrituresTyped, aComptabiliser, dossier\.assujetti_tva, paiements, modele, frontiere, exemplaires, banques\)/,
+      /const modele = ctx\.modele\n(?:\s*\/\/[^\n]*\n)*\s*const paiementsDeLaCaisse = rCaisse\.complete \? paiementsParLaCaisse\(rCaisse\.lignes\) : null\n\s*const paiements = paiementsDesPieces\(rReleve\.lignes, rReglements\.lignes, encaissees, paiementsDeLaCaisse \?\? \[\]\)\n(?:\s*\/\/[^\n]*\n)*\s*const banques = banquesDuDossier\(await lireLesComptesDuDossier\(ctx\.appelant, dossierId\), plan\)\n\s*const banquesInconnues = phraseDesBanquesInconnues\(banques, mouvementsSansBanque\(rReleve\.lignes, banques\)\)\n(?:\s*\/\/[^\n]*\n)*\s*const frontiere = frontiereDeValidation\(rValides\.lignes\.map\(\(v\) => v\.annee\)\)\n(?:\s*\/\/[^\n]*\n)*\s*const lectureDesParts = await lireLesPartsDuDossier\(ctx\.appelant, dossierId, piecesTyped\)\n\s*if \("motif" in lectureDesParts\) \{\n[^\n]*\n\s*\}\n\s*const \{ piecesSansContrepartie, groupesDesequilibres, piecesDesynchronisees \} = analyserEcritures\(ecrituresTyped, aComptabiliser, dossier\.assujetti_tva, paiements, modele, frontiere, exemplaires, banques, lectureDesParts\.parts\)/,
     )
   })
 
@@ -1609,8 +1609,8 @@ describe.each(PLANS_DES_GARDES)('le garde-fou sait encore échouer, sous le %s',
   function sansPaiements(): string {
     const source = planter(sourceDeployee(), '  const dateComparee = datesAttendues(p, cible, paiementsPiece) !== null\n',
       '  const dateComparee = datesAttendues(p, cible, []) !== null\n', 'la date attendue')
-    return planter(source, '  const chargesGenerees = lignesChargeProduitPourPiece(p, cible, assujettiTva, paiementsPiece, plan)\n',
-      '  const chargesGenerees = lignesChargeProduitPourPiece(p, cible, assujettiTva, [])\n', 'les soldes attendus')
+    return planter(source, '  const chargesGenerees = lignesChargeProduitPourPiece(p, cible, assujettiTva, paiementsPiece, plan, partsPersonnelles)\n',
+      '  const chargesGenerees = lignesChargeProduitPourPiece(p, cible, assujettiTva, [], plan, partsPersonnelles)\n', 'les soldes attendus')
   }
 
   it('attrape une copie déployée qui attend la date de facture malgré le paiement', () => {
@@ -1937,8 +1937,8 @@ describe.each(PLANS_DES_GARDES)('le garde-fou sait encore échouer, sous le %s',
     // reste, que le dirigeant a payé, ouvert.
     it('attrape un générateur qui écrit une contrepartie sur une catégorie au 108000', () => {
       const derivee = deriver(
-        '  return dirigeant && estContrepartieDirigeant(piece, cible, dirigeant, plan) ? [...autres, dirigeant] : autres\n',
-        '  return dirigeant ? [...autres, dirigeant] : autres\n', 'la contrepartie générée',
+        '  if (!dirigeant || !estContrepartieDirigeant(piece, cible, dirigeant, plan)) return autres\n',
+        '  if (!dirigeant) return autres\n', 'la contrepartie générée',
       )
       const sur108 = piece({ id: 'p1', type_piece: 'note_frais', categorie_id: 'cat-108' })
       const acompte = paiement({ id: 'l1', piece_id: 'p1', date: '2025-03-01', montant: -60 })
@@ -1981,8 +1981,8 @@ describe.each(PLANS_DES_GARDES)('le garde-fou sait encore échouer, sous le %s',
       const htLu = noteDeFrais({ montant_ht: 100.01 })
       echoue(() => memeResultat(brouillonTresorerie(htLu, []), [htLu], [], sansHt))
       // … et un dossier exonéré porte le TTC, même quand le hors taxe est lu.
-      const toujoursHt = deriver('  const charge = tva ? montantRetenu(piece, assujettiTva)! : piece.montant_ttc!\n',
-        '  const charge = piece.montant_ht ?? piece.montant_ttc!\n', 'la charge')
+      const toujoursHt = deriver('  const charge = partagee ? partage.chargeCentimes / 100 : tva ? montantRetenu(piece, assujettiTva)! : piece.montant_ttc!\n',
+        '  const charge = partagee ? partage.chargeCentimes / 100 : piece.montant_ht ?? piece.montant_ttc!\n', 'la charge')
       echoue(() => memeResultat(brouillonTresorerie(p, [], { assujettiTva: false }), [p], [], toujoursHt, false))
     })
 

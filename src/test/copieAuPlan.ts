@@ -46,6 +46,10 @@ export function blocDesBanques(source: string): string {
  * pas, à la banque du RÔLE — celle de son `modele` s'il en a un, du plan sinon : ce que src/lib reçoit de
  * `banquesDuDossier({ etat: 'sans_objet' }, plan)`, le drapeau baissé. Les gardes d'avant MCB5 comparent ainsi la copie à
  * src/lib sans réécrire leurs appels ; les cas par compte passent `banques` eux-mêmes (`avecLePlan`).
+ *
+ * Et, quand elle déclare `partsPersonnelles` (bloc PARTS PERSONNELLES de l'assistant) et que l'appel ne le passe pas, les parts
+ * ABSENTES — ce que src/lib reçoit de `PARTS_PERSONNELLES_ABSENTES`, le drapeau `PART_NON_DEDUCTIBLE_PREVUE` baissé. Les cas
+ * des parts lues les passent eux-mêmes (agentComptablePartsPersonnelles.test.ts).
  */
 export function avecLePlanEtLaBanqueDuRole<T extends object>(copie: T, plan: PlanComptable): T {
   const liee: Record<string, unknown> = {}
@@ -56,6 +60,7 @@ export function avecLePlanEtLaBanqueDuRole<T extends object>(copie: T, plan: Pla
     const rangPlan = noms.indexOf('plan')
     const rangBanques = noms.indexOf('banques')
     const rangModele = noms.indexOf('modele')
+    const rangParts = noms.indexOf('partsPersonnelles')
     liee[nom] = (...args: unknown[]) => {
       const complets = [...args]
       if (rangPlan >= 0) {
@@ -66,6 +71,10 @@ export function avecLePlanEtLaBanqueDuRole<T extends object>(copie: T, plan: Pla
         while (complets.length <= rangBanques) complets.push(undefined)
         const modele = rangModele >= 0 ? (complets[rangModele] as { plan?: PlanComptable } | undefined) : undefined
         complets[rangBanques] = { cas: 'role', compte: (modele?.plan ?? plan).banque, connus: null }
+      }
+      if (rangParts >= 0 && complets[rangParts] === undefined) {
+        while (complets.length <= rangParts) complets.push(undefined)
+        complets[rangParts] = { etat: 'absentes' }
       }
       return f(...complets)
     }

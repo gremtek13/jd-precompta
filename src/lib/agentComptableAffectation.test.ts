@@ -411,6 +411,9 @@ describe('agent-comptable / points_a_traiter lit les mouvements affectés', () =
       'const aComptabiliser = marquerLesPiecesCitees(piecesAComptabiliser(piecesTyped, categoriesTyped, acquisitions, sources), citees)',
       // A8c4 (11/11/2026) : le point de la Checklist compte, comme elle, les pièces validées citées — aucun montant n'y entre.
       'const regleesParLeurFactureReprise = piecesTyped.filter((p) => resteRegleParSaReprise(p, citees, ctx.modele.mode)).length',
+      // PARTND, point 5 (04/12/2026) : les parts personnelles se relisent pour TOUTES les validées que le brouillon juge — aucun
+      // montant n'en sort, seulement la part de chacune (bloc PARTS PERSONNELLES).
+      'const lectureDesParts = await lireLesPartsDuDossier(ctx.appelant, dossierId, piecesTyped)',
       'const etatsLettrages = etatsDesLettragesManuels(ecrituresTyped, [...piecesTyped, ...piecesAValider], rLettrages.lignes, modele)',
       '...piecesTyped.flatMap((p) => (p.date_piece ? [Number(p.date_piece.slice(0, 4))] : [])),',
     ])
