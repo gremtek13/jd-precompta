@@ -39,7 +39,7 @@ function source(s: SaisieDuVehicule, c = contexte()): SourceDuRefus | 'ok' {
 
 describe('la ligne lue', () => {
   it('les colonnes lues sont celles de la préparée, sans l’auteur ni la création', () => {
-    const corps = /create table public\.vehicules_au_reel \(([\s\S]*?)\n\);/.exec(MIGRATION)![1]
+    const corps = /create table public\.vehicules_au_reel \(([\s\S]*?)\n\);/i.exec(MIGRATION)![1]
     const colonnes = [...corps.matchAll(/^ {2}([a-z_0-9]+) [a-z]/gm)].map((m) => m[1]).filter((c) => c !== 'constraint')
     expect(COLONNES_DES_VEHICULES_AU_REEL.split(', ').sort()).toEqual(colonnes.filter((c) => c !== 'cree_par' && c !== 'cree_le').sort())
   })

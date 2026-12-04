@@ -26,9 +26,9 @@ const refusDe = (j: PartJugee) => { if (j.ok) throw new Error('un refus était a
 
 /** Le corps d'une fonction de la migration, de sa création à la suivante. */
 function corps(nom: string): string {
-  const debut = MIGRATION.search(new RegExp(`create function public\\.${nom}\\(`))
+  const debut = MIGRATION.search(new RegExp(`create function public\\.${nom}\\(`, 'i'))
   expect(debut, nom).toBeGreaterThan(0)
-  const suite = MIGRATION.slice(debut + 10).search(/\ncreate (function|trigger)|\nrevoke execute/)
+  const suite = MIGRATION.slice(debut + 10).search(/\ncreate (function|trigger)|\nrevoke execute/i)
   return MIGRATION.slice(debut, debut + 10 + suite)
 }
 const FONCTIONS = ['poser_part_des_repas', 'poser_part_d_usage_mixte', 'retirer_part_personnelle']
@@ -67,7 +67,7 @@ describe('la part non déductible à l’écran : les mots et les paramètres de
 
   it('les arguments de chaque appel sont les paramètres de sa fonction, dans leur ordre', () => {
     const parametres = (nom: string) => {
-      const m = MIGRATION.match(new RegExp(`create function public\\.${nom}\\(([^)]*)\\)`))
+      const m = MIGRATION.match(new RegExp(`create function public\\.${nom}\\(([^)]*)\\)`, 'i'))
       return (m?.[1] ?? '').split(',').map((p) => p.trim().split(/\s+/)[0])
     }
     expect(Object.keys(ok(jugerLesRepas(piece(), '2')).appel.args)).toEqual(parametres('poser_part_des_repas'))
