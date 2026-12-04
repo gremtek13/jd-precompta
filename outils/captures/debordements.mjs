@@ -333,6 +333,8 @@ const VISITES_DES_TROIS_CASES = [
   {
     dossier: 'd1', onglet: 'acces', nom: 'acces/huit-cases',
     apres: async (page) => {
+      // Les phrases de ce que chaque case ouvre sont repliées sous un titre : on le déplie, c'est le pire cas de la mesure.
+      await page.locator('.ce-que-ouvrent-les-cases > summary').click()
       const phrase = page.locator('#ce-que-dit-la-case-achats')
       await phrase.waitFor({ timeout: 10000 })
       await phrase.scrollIntoViewIfNeeded()
@@ -1770,7 +1772,10 @@ export const VISITES = [
   // case « Ventes » cochée se décoche, décochée elle est grisée) est la visite `acces` des onglets.
   {
     dossier: 'd12', onglet: 'acces', nom: 'acces/dossier-bascule',
-    apres: async (page) => { await page.getByText(/Les factures de ce dossier sont la source de leurs ventes/u).first().waitFor({ timeout: 10000 }) },
+    apres: async (page) => {
+      await page.locator('.ce-que-ouvrent-les-cases > summary').click()
+      await page.getByText(/Les factures de ce dossier sont la source de leurs ventes/u).first().waitFor({ timeout: 10000 })
+    },
   },
   // LA CAISSE, la fiche d'un crédit dont le libellé dit un versement d'espèces (étape C4) : l'alerte qui le dit, le solde de la
   // caisse ce jour-là, « Versement d'espèces » ; puis celle d'un versement déjà classé, ses mots sur la caisse. L'onglet lui-même

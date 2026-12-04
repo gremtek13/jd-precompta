@@ -584,8 +584,13 @@ export default function AccesTab({
       <DeuxFacteursDesComptes perimetre={{ genre: 'acces', dossierId }}
         cases={!chargement && erreurLecture === null && lecturePartielle === null ? casesDesAcces(rows) : undefined} />
       <h3>Accès actuels</h3>
+      {/* Les phrases de la base, mot pour mot, repliées sous un seul titre : elles forment un mur de texte quand elles s'étalent
+          toutes. Le contenu reste dans la page (ce que lit un test, un lecteur d'écran, la recherche du navigateur). */}
+      <details className="ce-que-ouvrent-les-cases">
+        <summary>Ce que chaque case ouvre à la session du client</summary>
+        <div className="ce-que-ouvrent-les-cases-corps">
       {reglage !== null && (
-        <p className="muted" id="ce-que-disent-les-cases" style={{ marginTop: -8 }}>{ceQueDisentLesCasesDuDossier(reglage)}</p>
+        <p className="muted" id="ce-que-disent-les-cases">{ceQueDisentLesCasesDuDossier(reglage)}</p>
       )}
       {/* « Banque », avec la prévision de trésorerie publiée (C8-Q2), sa migration en base seulement : ce que la base lui ouvre
           de plus. */}
@@ -615,6 +620,8 @@ export default function AccesTab({
       {TROIS_CASES_EXPORTEES && !casesSansEffetSelon(DOCUMENTS_ET_DEMANDES_PREVUS, ACHATS_DU_CLIENT_PREVUS, NOTES_DE_FRAIS_PREVUES).includes('frais') && (
         <p className="muted" id="ce-que-dit-la-case-frais">{ceQueDitLaCaseFrais()}</p>
       )}
+        </div>
+      </details>
       {rows.length > 0 && (
         <BandeauLecturePartielle
           quoi="La liste des accès" accord="lue" motif={lecturePartielle}
