@@ -12,9 +12,11 @@
 -- dossier de démonstration existe déjà ; si les catégories communes ou la nature « matériel » de la base ne sont pas celles
 -- qu'il attend. Il s'écrit en UNE transaction : un refus en cours de route n'écrit rien. Durée attendue : moins d'une minute.
 --
--- Pour le RETIRER : dans l'application, onglet « Informations » du dossier, carte « Zone dangereuse », « Supprimer ce dossier
--- définitivement » (une exception : son exercice 2025 est validé, la suppression du dossier est l'une des deux sorties que la
--- base admet). Rien d'autre n'est touché : ni le cabinet, ni les catégories communes, ni un autre dossier.
+-- Pour le RETIRER : dans l'application, connecté comme SUPER-ADMINISTRATEUR, onglet « Informations » du dossier, carte « Zone
+-- dangereuse », « Supprimer ce dossier définitivement » (son exercice 2025 est validé : la suppression du dossier est l'une des
+-- deux sorties que la base admet ; et le paquet d'archive de 2025 ne se télécharge pas, aucune pièce n'ayant de fichier, si bien
+-- que la base ne laisse partir le dossier que sous le super-administrateur). Rien d'autre n'est touché : ni le cabinet, ni les
+-- catégories communes, ni un autre dossier.
 --
 -- Généré par outils/demonstration/script.mts (mode d'emploi : outils/demonstration/README.md) ; ne pas le modifier à la main,
 -- sauf la ligne du paramètre. Les identifiants « dddddddd-… » sont des JETONS : le script les remplace, en jouant chaque geste,

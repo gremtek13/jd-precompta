@@ -1,4 +1,4 @@
-# La démonstration en vingt minutes
+# La démonstration : dix minutes, ou vingt
 
 Le dossier « Démonstration » (un praticien de santé **fictif**, BNC en trésorerie, exonéré de TVA, ventes par les factures),
 écrit en production par `demonstration.sql` (README.md, « Le script à coller »). L'ordre suit l'offre du 17/11/2026 :
@@ -12,6 +12,25 @@ agrégats par journée. Les pièces de 2025 et 2026 n'ont pas de fichier (le scr
 les six pièces de décembre, elles, se déposent sous les yeux de l'interlocuteur. Les fichiers « santé » (l'export des paiements, les
 bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test.ts` les fait lire par les modules des écrans.
 
+## Le parcours en dix minutes (l'ordre de la séance)
+
+Quand le temps manque, ces dix étapes, dans cet ordre ; le détail de chacune (ce qu'on clique, ce qu'on dit, les chiffres)
+est dans la section qu'elle cite. Le reste du déroulé se garde pour les questions.
+
+1. **Tableau de bord, puis Vue d'ensemble** du dossier : « l'application dit ce qui manque » (1.1, 1.2) — une minute.
+2. **Banque** : le rapprochement proposé et justifié, « Associer cette pièce » (1.3), puis le relevé de décembre importé en
+   direct, son solde contrôlé (1.4) — une minute et demie.
+3. **Justificatifs** : les six PDF déposés et lus, la validation de la sélection qui dit ce qui part (1.5) — une minute.
+4. **L'assurance maladie** : l'import des paiements de décembre, leurs agrégats avant le clic, l'association aux crédits, puis
+   les bordereaux fictifs du facturé (2.3) — deux minutes.
+5. **Clôture 2025** : l'exercice validé et figé, la 2035 et son PDF (3.1) — trente secondes.
+6. **Écritures 2025** : le FEC et l'export ACD pour le logiciel de l'expert-comptable (3.2) — une minute.
+7. **Clôture 2026** : les préalables dits avant le clic, l'estimation des cotisations (3.3) — trente secondes.
+8. **Documents administratifs** : publier un document au praticien et lui ouvrir une demande (5.1) — trente secondes.
+9. **Sur le téléphone**, l'espace du praticien : l'accueil et sa banque, « Mes documents » et « Mes demandes », une note de
+   frais saisie (4.1, 5.2, 5.3) — une minute et demie.
+10. **Justificatifs**, côté cabinet : la note de frais reçue, approuvée (5.4) — trente secondes.
+
 ## 0. Avant la séance (cinq minutes, la veille)
 
 - Se connecter comme chef du cabinet ; ouvrir le dossier « Démonstration » ; vérifier que la Vue d'ensemble s'affiche.
@@ -23,15 +42,21 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
     crédits de novembre et de décembre soient classés, ce que la séance ne fait pas. La montrer « en attente », et dire
     pourquoi : elle ne compare jamais un trimestre dont un encaissement manque (voir 2.4).
 - Un accès client de démonstration pour la partie téléphone (onglet « Accès client », une adresse fictive que le cabinet
-  contrôle, cases « Banque » et « Ventes ») : à créer la veille, pas pendant la séance.
+  contrôle, cases « Banque », « Ventes », « Documents », « Achats » et « Notes de frais ») : à créer la veille, pas pendant la
+  séance. Les trois dernières ouvrent les écrans de la section 5 (en production depuis le 03/12/2026).
+- Pour la section 5 : un PDF à publier au praticien — le plus simple, celui de la 2035 de 2025, téléchargé de la Clôture
+  (exercice 2025) ; il est fictif comme le reste.
 - **Après une RÉPÉTITION, supprimer le dossier et recoller le script** (DEMO5-Q2 (A)) : la partie en direct ne se rejoue pas
   sur un dossier où elle a déjà été jouée. L'assurance maladie ne se réimporte pas deux fois : le même fichier de paiements est
   refusé (« Ces paiements sont déjà tous importés : rien de neuf. »), et son import, dont les paiements sont associés aux
   crédits, n'offre plus « Retirer » ; un bordereau déjà importé est refusé (« … a déjà été importé le … : un lot ne s'importe
   pas deux fois. »). Le reste ne se rejoue pas non plus : le relevé de décembre réimporté n'ajoute rien (ses 17 lignes « déjà
   présente(s) ignorée(s) »), les six PDF sont des doublons, le débit de Pharmadémo est déjà associé et son écriture générée.
-  Supprimer : « Informations du dossier », carte « Zone dangereuse », « Supprimer ce dossier définitivement », taper
-  `Démonstration` (chef du cabinet seulement) ; puis recoller `demonstration.sql` (README.md, « Le script à coller ») et
+  Supprimer : connecté comme **super-administrateur**, « Informations du dossier », carte « Zone dangereuse », « Supprimer ce
+  dossier définitivement », taper `Démonstration`. Depuis le 04/12/2026 (291, le départ d'un client), la base refuse au chef du
+  cabinet la suppression d'un dossier dont un exercice validé n'a pas son paquet d'archive téléchargé ; celui de 2025 ne se
+  télécharge pas ici (aucune pièce n'a de fichier : le paquet refuse un original illisible). Le super-administrateur seul le
+  retire — d'où l'intérêt de coller le script pour le cabinet dont le chef est aussi le super-administrateur. Puis recoller `demonstration.sql` (README.md, « Le script à coller ») et
   recréer l'accès client de démonstration, que la suppression emporte : son adresse, déjà un compte, se rattache après une
   confirmation qui la nomme.
 
@@ -159,6 +184,32 @@ Se connecter sur le téléphone avec l'accès client de démonstration (créé l
 4. **Mes ventes › Factures** : la facture en retard, vue par le praticien ; **Mon échéancier** : l'appel Urssaf de février 2027
    saisi d'avance, la 2035 de mai.
 
+## 5. Les écrans ouverts depuis le 03/12/2026 (trois minutes)
+
+Documents et demandes du cabinet, achats du client, notes de frais (migrations 285 à 288). Rien de cela n'est écrit par le
+script : ces écrans se jouent en direct, sur l'accès client de démonstration et ses cases « Documents », « Achats » et « Notes de
+frais ». Un document se publie avec son fichier (le script n'en dépose aucun) ; une note de frais ou un achat déclaré payé ne
+s'écrit que sous le compte du praticien.
+
+1. **Documents administratifs** (cabinet) : « Documents mis à disposition » → « Déposer et publier » le PDF de la 2035 de 2025
+   (préparé la veille, voir 0) ; puis « Demandes au client » : ouvrir une demande (par exemple « Relevé de décembre », un
+   fichier attendu, sans échéance ou une échéance à venir). Ne pas cliquer « Envoyer la relance » : un e-mail partirait.
+2. **Sur le téléphone, « Mes documents »** : le PDF publié, ouvert d'un geste ; **« Mes demandes »** : la demande, et la
+   réponse du praticien (une photo, ou un mot) ; côté cabinet, la demande dit la réponse, puis « Clore la demande ».
+3. **« Mes notes de frais »** : une note simple (un repas : la date, le motif, le TTC ; pas de kilomètres, qui demandent le
+   barème et le véhicule), puis la soumettre. Sur le téléphone, ne pas cliquer « Approuver » : la case « Achats » laisse le
+   praticien approuver sa propre note, ce que la règle de la migration 288 admet et que le cabinet n'a pas encore tranché
+   (NDFAUTO-Q1).
+4. **Justificatifs** (cabinet), section « Notes de frais du client » : la note soumise, « Approuver » ; dire qu'en trésorerie
+   la note de l'exploitant ne justifie aucun mouvement — son remboursement se classe en virement personnel.
+5. **« Mes achats »** (téléphone), si le temps le permet : les factures d'achat du dossier et leur échéance ; « J'ai payé » est
+   une proposition au cabinet, rien ne s'écrit en comptabilité. Leurs fichiers manquent comme côté cabinet (« Aperçu
+   indisponible. »).
+
+Ce qui ne se montre pas : **« Mes lettres de mission »** s'ouvre (case « Documents ») mais reste vide. Une lettre vit dans le
+dossier du cabinet lui-même (ses honoraires, ligne 47), pas dans celui du client : la montrer demanderait d'écrire dans le vrai
+dossier du cabinet une lettre fictive pour ce dossier, que la suppression de la démonstration n'emporterait pas.
+
 ## Ce qui N'EST PAS montrable aujourd'hui, et ce qui le débloquerait
 
 | Ce qui manque | Pourquoi | Ce qui le débloquerait |
@@ -175,6 +226,8 @@ Se connecter sur le téléphone avec l'accès client de démonstration (créé l
 | L'inventaire, la liasse 2033, l'impôt sur les sociétés | Hors BNC ; migrations préparées, drapeaux baissés | INV8 (mise en production), LIA… |
 | La facture à un client établi hors de France | `FACTURE_INTERNATIONALE_EXPORTEE` baissé, migration e7a préparée | Le collage d'e7a |
 | Les exercices décalés | EXD2 préparée, à coller avec EXD3 | Le collage d'EXD2 et EXD3 |
+| Le départ d'un client (paquets d'archive, conservation dix ans), sur ce dossier | En production depuis le 04/12/2026, mais le paquet d'archive de 2025 refuse les originaux absents | Rien de prévu : un dossier dont les pièces ont leur fichier |
+| Une lettre de mission vue par le praticien | Elle vit dans le dossier du cabinet, pas dans celui de la démonstration (5) | Une lettre fictive écrite dans le vrai dossier du cabinet : écarté |
 | La double authentification EXIGÉE | Second temps préparé, pas appliqué | Le collage de `deux_facteurs_exiges` |
 | L'assistant IA | Montrable, mais chaque question se paie et part vers Bedrock | Le montrer seulement si le cabinet le veut (une question au plus) |
 
