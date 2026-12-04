@@ -115,4 +115,25 @@ describe('les juges voient ce qu’ils gardent', () => {
     const mutee = muter(levee(), [['typeof nom !== "string" || nom.trim() === ""', 'typeof nom !== "string"']])
     expect(await jugerScenario(contrat, scenario(/le nom du cabinet vide/), contexte, mutee)).not.toEqual([])
   })
+
+  // B3BR-Q1 (A) : la relance d'une demande entre dans le plafond commun du dossier, envoyée par le cabinet.
+  it('la relance laissée hors du plafond : la trente et unième part, son refus tombe', async () => {
+    const mutee = muter(levee(), [['  if (!lus.droits.cabinet || relanceDeDemande) {', '  if (!lus.droits.cabinet) {']])
+    expect(await jugerScenario(contrat, scenario(/^relance de demande — le plafond commun du dossier : trente e-mails déjà partis/), contexte, mutee))
+      .not.toEqual([])
+    expect(await jugerScenario(contrat, scenario(/^relance de demande — le plafond commun du dossier : le compte du jour illisible/), contexte, mutee))
+      .not.toEqual([])
+  })
+
+  it('le refus du client remis au cabinet (tutoiement, « ton cabinet peut l’envoyer ») : le refus mot pour mot tombe', async () => {
+    const mutee = muter(levee(), [['        error: relanceDeDemande\n', '        error: false\n']])
+    expect(await jugerScenario(contrat, scenario(/^relance de demande — le plafond commun du dossier : trente e-mails déjà partis/), contexte, mutee))
+      .not.toEqual([])
+  })
+
+  it('le compte qui oublie le jour de Paris : la relance du lendemain à Paris se refuse, son scénario tombe', async () => {
+    const mutee = muter(levee(), [['.eq("dossier_id", dossierId).gte("created_at", jour.debut).lt("created_at", jour.fin)', '.eq("dossier_id", dossierId)']])
+    expect(await jugerScenario(contrat, scenario(/^relance de demande — le plafond commun du dossier : trente e-mails partis la veille/), contexte, mutee))
+      .not.toEqual([])
+  })
 })

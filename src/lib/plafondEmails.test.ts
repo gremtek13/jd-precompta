@@ -95,10 +95,10 @@ describe('send-email : le jour de Paris du plafond d’un accès client', () => 
     }
   })
 
-  it('trente e-mails par dossier et par jour, pour un appelant qui n’est pas du cabinet, comptés avant Resend', () => {
+  it('trente e-mails par dossier et par jour, pour un appelant qui n’est pas du cabinet et pour la relance d’une demande (B3BR-Q1), comptés avant Resend', () => {
     expect(SOURCE).toMatch(/\nconst PLAFOND_CLIENT_PAR_JOUR = 30\n/)
     const gestionnaire = SOURCE.slice(SOURCE.indexOf('Deno.serve('))
-    const plafond = gestionnaire.indexOf('if (!lus.droits.cabinet) {')
+    const plafond = gestionnaire.indexOf('if (!lus.droits.cabinet || relanceDeDemande) {')
     expect(plafond).toBeGreaterThan(-1)
     expect(plafond).toBeLessThan(gestionnaire.indexOf('resend.emails.send('))
     expect(gestionnaire).toContain('if (envoyes >= PLAFOND_CLIENT_PAR_JOUR) {')
