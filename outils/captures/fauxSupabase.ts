@@ -105,6 +105,10 @@ const PIECES_HORS_DE_LA_CAISSE: readonly { dossier_id: string; piece_id: string;
 const MEMBRE_DU_BANC = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-membre') === '1'
 // L'ANNÉE DE CHARGE (levier `banc-charge`, 28/11/2026) : un dossier `d-charge` à la taille d'une année réelle de praticien, et des
 // lectures rendues par pages de 1 000 lignes au plus, comme PostgREST — voir chargeDuBanc.ts et charge.mjs. Sans lui, rien ne change.
+// SANS LA FACTURE DE 2027 (levier `banc-sans-facture-2027`, 04/12/2026) : F2027-0001 (le monde de l'e-reporting, daté du 08/10/2027) est la plus
+// récente facture validée de l'atelier ; depuis FACT2-Q4 (03/12/2026), le client « Ventes » ne date plus rien d'avant elle, et la date du jour
+// la précède. Un geste du client qui VALIDE une facture ou un avoir à la date du jour joue donc sans elle. Sans le levier, rien ne change.
+const SANS_FACTURE_2027 = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-sans-facture-2027') === '1'
 const CHARGE_DU_BANC = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-charge') === '1'
 // LE DOSSIER DE DÉMONSTRATION (levier `banc-demonstration`, 02/12/2026) : le dossier « Démonstration » tel que `demonstration.sql`
 // l'écrit, lu sur une réplique — voir demonstrationDuBanc.ts et outils/demonstration/versLeBanc.mjs. Sans lui, rien ne change.
@@ -3055,16 +3059,16 @@ const TABLES: Record<string, Ligne[]> = {
     }
   }),
   devis_factures: [],
-  factures_emises: [FACTURE_FIGEE_D1, ...FACTURES_D1, ...FACTURES_D7, FACTURE_F8, FACTURE_F9, FACTURE_E1, ...FACTURES_D12].map((f) => ({ ...f })),
+  factures_emises: [FACTURE_FIGEE_D1, ...FACTURES_D1, ...FACTURES_D7, FACTURE_F8, FACTURE_F9, ...(SANS_FACTURE_2027 ? [] : [FACTURE_E1]), ...FACTURES_D12].map((f) => ({ ...f })),
   facture_lignes: [
-    ...LIGNES_FIGEES_D1, ...LIGNES_DES_FACTURES_D1, ...LIGNES_DES_FACTURES_D7, ...LIGNES_DE_F8, ...LIGNES_DE_F9, ...lignesDeFacture(ER.V1, LIGNES_E1),
+    ...LIGNES_FIGEES_D1, ...LIGNES_DES_FACTURES_D1, ...LIGNES_DES_FACTURES_D7, ...LIGNES_DE_F8, ...LIGNES_DE_F9, ...(SANS_FACTURE_2027 ? [] : lignesDeFacture(ER.V1, LIGNES_E1)),
     ...LIGNES_DES_FACTURES_D12,
   ].map((l) => ({ ...l })),
   statuts_factures_recus: STATUTS_D7.map((s) => ({ ...s })),
   transmissions_factures: [...TRANSMISSIONS_D1, ...TRANSMISSIONS_D7].map((t) => ({ ...t })),
   facture_superpdp_events: EVENEMENTS_SUPERPDP_D1.map((e) => ({ ...e })),
-  encaissements_factures: [...ENCAISSEMENTS_D7, ...ENCAISSEMENTS_F8, ENCAISSEMENT_E1, ENCAISSEMENT_A3, ...ENCAISSEMENTS_D12].map((e) => ({ ...e })),
-  encaissements_factures_taux: [...PARTS_D7, ...PARTS_F8, PART_E1, PART_A3, ...PARTS_D12].map((p) => ({ ...p })),
+  encaissements_factures: [...ENCAISSEMENTS_D7, ...ENCAISSEMENTS_F8, ...(SANS_FACTURE_2027 ? [] : [ENCAISSEMENT_E1]), ENCAISSEMENT_A3, ...ENCAISSEMENTS_D12].map((e) => ({ ...e })),
+  encaissements_factures_taux: [...PARTS_D7, ...PARTS_F8, ...(SANS_FACTURE_2027 ? [] : [PART_E1]), PART_A3, ...PARTS_D12].map((p) => ({ ...p })),
   transmissions_encaissements: [...DECLARATIONS_ENCAISSEMENTS_D7, ...DECLARATIONS_D12].map((d) => ({ ...d })),
 
   dossier_permanent: DOSSIER_PERMANENT_D9.map((e) => ({ ...e })),
