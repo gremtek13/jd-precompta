@@ -1528,6 +1528,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 - **Un chèque passé au relevé du 1er au 15 janvier se dit** (BNC-027, BNC-136) : en trésorerie, il compte à sa date de remise, l'application
   à celle du relevé ; `cheques-du-passage-d-annee`, une attention de la Vue d'ensemble, sous l'exercice précédent non validé, le mode posé
   d'abord, sinon le libellé (`lib/chequesDuPassageDAnnee.ts`) → « LES CHÈQUES DU PASSAGE D'ANNÉE ».
+- **Le blanchissage à domicile s'évalue et se trace** (BNC-067) : pièces × semaines × tarif du blanchisseur (`lib/blanchissageADomicile.ts`) ;
+  l'évaluation ne fait que remplir l'écriture libre (charge sous BM, apport de l'exploitant, la trace pour motif, jamais au FEC), sans
+  table ; le poste à confirmer (BLANCH-Q1) → « LE BLANCHISSAGE À DOMICILE ÉVALUÉ ET TRACÉ ».
 - **Le modèle comptable** se règle tant que le brouillon est vide → « LA COMPTABILITÉ D'ENGAGEMENT » ; le lettrage se
   DÉDUIT du rapprochement → « LE LETTRAGE SE DÉDUIT DU RAPPROCHEMENT ». **Ouverture** : une balance reprise contrôlée
   devient les à-nouveaux, une fois ; ensuite seulement après validation du précédent (`soldes_reportes`) → « LA

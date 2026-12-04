@@ -12,6 +12,7 @@ import { telechargerTexte } from '../../lib/fec'
 import { telechargerUnPdf } from '../../lib/apercu'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import ChoixDuJustificatif from './ChoixDuJustificatif'
+import BlanchissageADomicile from './BlanchissageADomicile'
 import CaseNegativeDeLaContrePassation, { type ReglagesDeLa2035 } from './CaseNegativeDeLaContrePassation'
 import {
   AVERTISSEMENT_DU_LIBELLE, AVERTISSEMENT_DU_LIBELLE_DE_COMPTE, POSTES_DES_DEPENSES, POSTES_DES_RECETTES, avertissementsDeLEcritureLibre, classeDeResultat,
@@ -58,6 +59,7 @@ const DATE_REFUSEE: ReadonlySet<string> = new Set(['dateIllisible', 'dateFigee',
 
 export default function EcrituresLibresSection({
   dossierId, annee, mode, lecture, frontiere, ouverture, categories, pieces, piecesIncompletes, relecture, relire, reglagesDeLa2035,
+  compteDeLExploitant,
 }: {
   dossierId: string
   annee: number | 'toutes' | 'sans_date'
@@ -78,6 +80,9 @@ export default function EcrituresLibresSection({
   // Les réglages du dossier dont la 2035 de Clôture a besoin : le formulaire de la contre-passation y lit la case que le choix
   // « les postes de l'écriture d'origine » rendrait négative (REPBASE2-Q1 (A)). Sans défaut.
   reglagesDeLa2035: ReglagesDeLa2035
+  // Le compte du dirigeant du modèle du dossier (`compteDuDirigeant`), que l'évaluation du blanchissage à domicile met au crédit
+  // de l'écriture qu'elle propose (BNC-067). Sans défaut.
+  compteDeLExploitant: string
 }) {
   const [formulaire, setFormulaire] = useState<FormulaireDEcritureLibre | null>(null)
   const [message, setMessage] = useState<{ genre: 'ok' | 'erreur'; texte: string } | null>(null)
@@ -87,6 +92,8 @@ export default function EcrituresLibresSection({
   // La contre-passation en saisie (EL7) : l'écriture visée et la saisie, telle qu'elle partira.
   const [contrePassation, setContrePassation] = useState<{ id: string; saisie: SaisieDeContrePassation } | null>(null)
   const contrePassationEnCours = useRef(false)
+  // L'évaluation du blanchissage à domicile ouverte (BNC-067) : elle ne fait que remplir le formulaire.
+  const [blanchissage, setBlanchissage] = useState(false)
 
   const lue = lecture !== null && lecture.dossierId === dossierId ? lecture : null
   const exercice = typeof annee === 'number' ? annee : null
@@ -311,6 +318,9 @@ export default function EcrituresLibresSection({
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
             <button type="button" className="btn btn-outline btn-sm" disabled={geler || formulaire !== null || contrePassation !== null || contexte === null}
               onClick={() => { setMessage(null); setFormulaire(formulaireVide(`${exercice}-12-31`)) }}>Nouvelle écriture libre</button>
+            <button type="button" className="btn btn-outline btn-sm"
+              disabled={geler || formulaire !== null || contrePassation !== null || contexte === null || blanchissage}
+              onClick={() => { setMessage(null); setBlanchissage(true) }}>Évaluer le blanchissage à domicile</button>
             <button type="button" className="btn btn-outline btn-sm" disabled={etatRetenu} onClick={telechargerCsv}>État des écritures libres (CSV)</button>
             <button type="button" className="btn btn-outline btn-sm" disabled={etatRetenu} onClick={telechargerPdf}>État des écritures libres (PDF)</button>
           </div>
@@ -321,6 +331,12 @@ export default function EcrituresLibresSection({
             </p>
           )}
           {contexte === null && <p className="muted">Les à-nouveaux du dossier ne sont pas lus en entier : aucune écriture ne se passe d’ici.</p>}
+          {blanchissage && formulaire === null && (
+            <BlanchissageADomicile key={exercice} exercice={exercice} mode={mode} categories={categories}
+              compteDeLExploitant={compteDeLExploitant} ecritures={toutes} desactive={geler || contexte === null}
+              proposer={(f) => { setMessage(null); setBlanchissage(false); setFormulaire(f) }}
+              fermer={() => setBlanchissage(false)} />
+          )}
         </>
       )}
 

@@ -1441,6 +1441,7 @@ export default function EcrituresTab({
           relecture={loading}
           relire={load}
           reglagesDeLa2035={{ assujettiTva, periodiciteTva, modele, ventesParLesFactures }}
+          compteDeLExploitant={compteDuDirigeant(modele)}
         />
       ) : ECRITURES_LIBRES_PREVUES && (
         // Fermée par son module : la section le dit, avec qui l'ouvre (NEUF-Q2 (A)).
