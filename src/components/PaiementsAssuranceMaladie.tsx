@@ -176,7 +176,7 @@ function Section({ espace, dossierId, lecture, children }: {
 
   return (
     <section className="card" aria-labelledby="paiements-am-titre" style={{ marginBottom: 20 }}>
-      <h3 id="paiements-am-titre" style={{ marginTop: 0 }}>Paiements de l’assurance maladie</h3>
+      <h3 id="paiements-am-titre" tabIndex={-1} style={{ marginTop: 0 }}>Paiements de l’assurance maladie</h3>
       {/* Côté cabinet, la présentation et le rappel de NOE3-Q1 (phrase arrêtée, mot pour mot) se replient sous « En savoir plus » :
           dix lignes avant le bouton cachaient le geste. Repliés, ils restent dans la page avant tout import, à un clic. */}
       {client ? (
@@ -646,7 +646,7 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
                             <h3 style={{ marginBottom: 6 }}>Les journées à remplacer</h3>
                             <p className="muted" style={{ marginTop: 0 }}>{presentationDuRemplacement(remplacement.journees.length, espace)}</p>
                             <ul aria-label="Journées à remplacer" style={{ marginTop: 0 }}>
-                              {remplacement.journees.map((j) => <li key={j.journee}>{journeeARemplacerDite(j)}</li>)}
+                              {remplacement.journees.map((j) => <li key={j.journee}>{journeeARemplacerDite(j, espace)}</li>)}
                             </ul>
                           </>
                         )}

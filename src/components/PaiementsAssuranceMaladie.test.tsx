@@ -6,6 +6,7 @@ import {
   EXPLICATION_DES_REJETS_NON_DITS, PREMIERE_LIGNE_SANS_EN_TETE, REJETS_NON_DITS_COURT, phraseApresLImport,
 } from '../lib/paiementsAssuranceMaladieVue'
 import { refusDuRetraitDImportDit } from '../lib/associationsAssuranceMaladieVue'
+import { motsDuCabinet } from '../lib/espaceVentes'
 import { REFUS_DU_REMPLACEMENT, refusDeLaJourneeAssocieeDit } from '../lib/remplacementDesJourneesAssuranceMaladie'
 import type { PaiementsLus } from '../lib/paiementsAssuranceMaladieLecture'
 import type { ImportAssuranceMaladie, PaiementAssuranceMaladie, RemplacementAssuranceMaladie } from '../lib/types'
@@ -332,11 +333,14 @@ describe('le remplacement d’une journée, à l’écran (NOE4R-Q2)', () => {
     await ouvrirEtDeposer()
     regler()
     const journees = within(fenetre()).getByRole('list', { name: 'Journées à remplacer' })
-    expect(lisible(journees.textContent)).toBe('Journée comptable du 02/11/2026 : 99,99 € en base, 45,50 € après le remplacement — 1 paiement remplacé.')
+    expect(lisible(journees.textContent)).toBe('Journée comptable du 02/11/2026 : 99,99 € à ce jour, 45,50 € après le remplacement — 1 paiement remplacé.')
     expect(within(fenetre()).queryByText(refusDuConflit('2026-11-02'))).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Remplacer la journée et importer' }))
     const confirmation = lisible(within(fenetre()).getByRole('status').textContent)
-    expect(confirmation).toMatch(/^Remplacer une journée comptable — le 02\/11\/2026, 99,99 € en base, 45,50 € après\. 1 paiement en base quitte/)
+    // Au client, la base ne se nomme pas (relecture du 04/12/2026) : ses mots, sans « en base ».
+    expect(confirmation).toMatch(/^Remplacer une journée comptable — le 02\/11\/2026, 99,99 € à ce jour, 45,50 € après\. 1 paiement déjà importé quitte/)
+    expect(confirmation).not.toMatch(/en base/)
+    expect(motsDuCabinet(confirmation)).toEqual([])
     expect(confirmation).toContain('il faudrait réimporter ton ancien fichier. 1 paiement de l’assurance maladie part dans ton espace')
     const confirmer = screen.getByRole('button', { name: 'Confirmer le remplacement' })
     act(() => { fireEvent.click(confirmer); fireEvent.click(confirmer) })
@@ -354,6 +358,19 @@ describe('le remplacement d’une journée, à l’écran (NOE4R-Q2)', () => {
     }])
     await act(async () => { faux.retenir.forEach((r) => r()) })
     expect(await screen.findByText(phraseApresLImport('client'))).toBeTruthy()
+  })
+
+  it('au cabinet, la journée et la confirmation gardent leurs mots : « en base »', async () => {
+    faux.remplacement = true
+    faux.lecture = avecLaBase()
+    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    await ouvrirEtDeposer()
+    regler()
+    const journees = within(fenetre()).getByRole('list', { name: 'Journées à remplacer' })
+    expect(lisible(journees.textContent)).toBe('Journée comptable du 02/11/2026 : 99,99 € en base, 45,50 € après le remplacement — 1 paiement remplacé.')
+    fireEvent.click(screen.getByRole('button', { name: 'Remplacer la journée et importer' }))
+    expect(lisible(within(fenetre()).getByRole('status').textContent))
+      .toMatch(/^Remplacer une journée comptable — le 02\/11\/2026, 99,99 € en base, 45,50 € après\. 1 paiement en base quitte/)
   })
 
   it('un refus de la base au clic (la version a changé) : il se dit, la section relit, et la confirmation donnée sur l’ancien aperçu tombe', async () => {

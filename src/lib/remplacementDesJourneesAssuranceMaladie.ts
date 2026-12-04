@@ -136,27 +136,31 @@ export function refusDuRemplacementAvantLEnvoi(imp: ImportAEnvoyer, jour: string
 const pluriel = (n: number, mot: string, marque = 's') => `${n} ${mot}${n > 1 ? marque : ''}`
 const montantDit = (centimes: number) => formatMoney(centimes / 100)
 
+/** Le total d'une journée tel qu'il est : « en base », au cabinet ; au client, « à ce jour » (ses mots ne nomment pas la base,
+ *  relecture du 04/12/2026). */
+const enBase = (espace: EspaceVentes) => (espace === 'client' ? 'à ce jour' : 'en base')
+
 /** Ce que l'aperçu dit avant les journées : le fichier porte des journées déjà importées avec d'autres chiffres. */
 export function presentationDuRemplacement(n: number, espace: EspaceVentes): string {
   const journees = n > 1 ? `${n} journées comptables déjà importées` : 'une journée comptable déjà importée'
   return espace === 'client'
     ? `Ce fichier porte ${journees} avec d’autres chiffres. ${n > 1 ? 'Tu peux les remplacer : pour chacune' : 'Tu peux la remplacer : '
-      + 'pour elle'}, ce qui diffère remplace ce qui est en base, ce qui est neuf s’ajoute, et ce que ton fichier ne porte pas reste. `
+      + 'pour elle'}, ce qui diffère remplace ce qui est déjà importé, ce qui est neuf s’ajoute, et ce que ton fichier ne porte pas reste. `
       + 'Rien ne se remplace sans ta confirmation.'
     : `Ce fichier porte ${journees} avec d’autres chiffres. ${n > 1 ? 'Elles peuvent être remplacées : pour chacune' : 'Elle peut être '
       + 'remplacée : pour elle'}, ce qui diffère remplace ce qui est en base, ce qui est neuf s’ajoute, et ce que le fichier ne porte pas `
       + 'reste. Rien ne se remplace sans confirmation.'
 }
 
-/** Une journée, en mots : son total en base, son total après, et ce qui change. */
-export function journeeARemplacerDite(j: JourneeARemplacer): string {
+/** Une journée, en mots : son total en base (au client, « à ce jour »), son total après, et ce qui change. */
+export function journeeARemplacerDite(j: JourneeARemplacer, espace: EspaceVentes): string {
   const s = (n: number) => (n > 1 ? 's' : '')
   const quoi = [
     `${j.remplaces} paiement${s(j.remplaces)} remplacé${s(j.remplaces)}`,
     j.ajoutes > 0 ? `${j.ajoutes} ajouté${s(j.ajoutes)}` : null,
     j.gardes > 0 ? `${j.gardes} gardé${s(j.gardes)} (que le fichier ne porte pas)` : null,
   ].filter((x): x is string => x !== null).join(', ')
-  return `Journée comptable du ${formatDate(j.journee)} : ${montantDit(j.totalEnBase)} en base, ${montantDit(j.totalApres)} `
+  return `Journée comptable du ${formatDate(j.journee)} : ${montantDit(j.totalEnBase)} ${enBase(espace)}, ${montantDit(j.totalApres)} `
     + `après le remplacement — ${quoi}.`
 }
 
@@ -177,11 +181,13 @@ export function refusDeLaJourneeAssocieeDit(journee: string, espace: EspaceVente
  */
 export function confirmationDuRemplacement(r: RemplacementCalcule, espace: EspaceVentes): string {
   const n = r.journees.length
-  const journees = r.journees.map((j) => `le ${formatDate(j.journee)}, ${montantDit(j.totalEnBase)} en base, `
+  const journees = r.journees.map((j) => `le ${formatDate(j.journee)}, ${montantDit(j.totalEnBase)} ${enBase(espace)}, `
     + `${montantDit(j.totalApres)} après`).join(' ; ')
   const tete = `Remplacer ${n > 1 ? `${n} journées comptables` : 'une journée comptable'} — ${journees}. `
   const plusieurs = r.remplaces.length > 1
-  const suite = `${pluriel(r.remplaces.length, 'paiement')} en base `
+  const suite = (espace === 'client'
+    ? `${pluriel(r.remplaces.length, 'paiement')} déjà importé${plusieurs ? 's' : ''} `
+    : `${pluriel(r.remplaces.length, 'paiement')} en base `)
     + (plusieurs ? 'quittent l’import qui les avait apportés pour celui-ci ; leurs anciens chiffres restent'
       : 'quitte l’import qui l’avait apporté pour celui-ci ; ses anciens chiffres restent')
     + ` dans la trace des remplacements. Retirer ce nouvel import ne ${plusieurs ? 'les' : 'le'} rendra pas : `

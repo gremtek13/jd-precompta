@@ -1,6 +1,7 @@
 import { Fragment, useDeferredValue, useEffect, useRef, useState, type DragEvent } from 'react'
 import { supabase } from '../lib/supabase'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import { ARRIVEE_SUR_L_ASSURANCE_MALADIE, LIEN_DEPUIS_MES_PIECES } from '../lib/assuranceMaladieDansMaBanque'
 import { useAuth } from '../context/AuthContext'
 import { deposerFichier } from '../lib/depot'
 import { conseilPdfTropLourd, pdfTropLourdPourEtreLu } from '../lib/extraction'
@@ -559,6 +560,13 @@ export default function ClientUpload() {
         {ligneDuBordereau !== null && (
           <p className="muted" role="note" data-testid="consigne-du-bordereau" style={{ margin: '0 0 14px', fontSize: '0.85rem' }}>
             {ligneDuBordereau}
+          </p>
+        )}
+        {/* Le renvoi à « Ma banque » mène aux sections de l'assurance maladie (l'état de navigation : `HashRouter` n'a pas d'ancre
+            d'URL), seulement à qui les voit (`renvoiAMaBanque`), sous la ligne qui le dit. */}
+        {ligneDuBordereau !== null && renvoiDuBordereau && (
+          <p style={{ margin: '0 0 14px', fontSize: '0.85rem' }}>
+            <Link to="/ma-banque" state={ARRIVEE_SUR_L_ASSURANCE_MALADIE} data-testid="lien-assurance-maladie">{LIEN_DEPUIS_MES_PIECES}</Link>
           </p>
         )}
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>

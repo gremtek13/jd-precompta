@@ -157,7 +157,10 @@ describe('les mots de l’écran', () => {
   const r = remplacementDesJournees(FICHIER, EN_BASE, new Set())
 
   it('la journée nommée, son total en base et son total après, et ce qui change ; le bouton', () => {
-    expect(journeeARemplacerDite(r.journees[0]).replace(/[\u00a0\u202f]/g, ' ')).toBe('Journée comptable du 02/11/2026 : 146,90 € en base, '
+    expect(journeeARemplacerDite(r.journees[0], 'cabinet').replace(/[\u00a0\u202f]/g, ' ')).toBe('Journée comptable du 02/11/2026 : 146,90 € en base, '
+      + '168,45 € après le remplacement — 1 paiement remplacé, 1 ajouté, 1 gardé (que le fichier ne porte pas).')
+    // Au client, la base ne se nomme pas (relecture du 04/12/2026) : « à ce jour ».
+    expect(journeeARemplacerDite(r.journees[0], 'client').replace(/[\u00a0\u202f]/g, ' ')).toBe('Journée comptable du 02/11/2026 : 146,90 € à ce jour, '
       + '168,45 € après le remplacement — 1 paiement remplacé, 1 ajouté, 1 gardé (que le fichier ne porte pas).')
     expect(boutonDuRemplacement(1)).toBe('Remplacer la journée et importer')
     expect(boutonDuRemplacement(3)).toBe('Remplacer 3 journées et importer')
@@ -168,7 +171,11 @@ describe('les mots de l’écran', () => {
     expect(texte).toBe('Remplacer une journée comptable — le 02/11/2026, 146,90 € en base, 168,45 € après. 1 paiement en base quitte '
       + 'l’import qui l’avait apporté pour celui-ci ; ses anciens chiffres restent dans la trace des remplacements. Retirer ce '
       + 'nouvel import ne le rendra pas : il faudrait réimporter l’ancien fichier.')
-    expect(confirmationDuRemplacement(r, 'client')).toContain('réimporter ton ancien fichier')
+    // Au client, les mêmes faits sans « en base » (relecture du 04/12/2026) ; le cabinet garde ses mots, ci-dessus.
+    expect(confirmationDuRemplacement(r, 'client').replace(/[\u00a0\u202f]/g, ' ')).toBe('Remplacer une journée comptable — le 02/11/2026, '
+      + '146,90 € à ce jour, 168,45 € après. 1 paiement déjà importé quitte l’import qui l’avait apporté pour celui-ci ; ses anciens '
+      + 'chiffres restent dans la trace des remplacements. Retirer ce nouvel import ne le rendra pas : il faudrait réimporter ton '
+      + 'ancien fichier.')
   })
 
   it('la journée associée : la raison au cabinet et le geste ; au praticien, à qui s’adresser', () => {
@@ -202,7 +209,10 @@ describe('les mots de l’écran', () => {
 
   it('les phrases du client ne portent aucun mot du cabinet', () => {
     const textes = [presentationDuRemplacement(1, 'client'), presentationDuRemplacement(2, 'client'), confirmationDuRemplacement(r, 'client'),
-      refusDeLaJourneeAssocieeDit('2026-11-02', 'client'), retraitDUnImportQuiARemplaceDit(2, 'client')]
+      refusDeLaJourneeAssocieeDit('2026-11-02', 'client'), retraitDUnImportQuiARemplaceDit(2, 'client'),
+      journeeARemplacerDite(r.journees[0], 'client')]
     for (const t of textes) expect(motsDuCabinet(t)).toEqual([])
+    // « En base » est un mot du cabinet que `MOTS_DU_CABINET` ne connaît pas : il se garde ici, texte par texte.
+    for (const t of textes) expect(t).not.toMatch(/\ben base\b/)
   })
 })

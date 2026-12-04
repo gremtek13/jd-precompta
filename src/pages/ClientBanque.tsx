@@ -46,6 +46,11 @@ import DuContrePaye from '../components/DuContrePaye'
 import { PAIEMENTS_ASSURANCE_MALADIE_PREVUS } from '../lib/paiementsAssuranceMaladie'
 import { FACTURES_ASSURANCE_MALADIE_PREVUES } from '../lib/importDuFactureAssuranceMaladie'
 import { useCodeNafDuDossier } from '../lib/codeNafDuDossierLecture'
+import { useLocation, useNavigate } from 'react-router-dom'
+import {
+  ANCRE_DE_L_ASSURANCE_MALADIE, LIEN_DU_CREDIT, LIEN_VERS_L_ASSURANCE_MALADIE, TITRE_DE_L_ASSURANCE_MALADIE, arriveeDemandee,
+  assuranceMaladieAtteignable, phraseDuCreditDeLAssuranceMaladie,
+} from '../lib/assuranceMaladieDansMaBanque'
 
 // « MA BANQUE » (espace client, étape P9 ; conception : HISTORIQUE.md, « L'ESPACE CLIENT DEVIENT LE LOGICIEL DE GESTION DU
 // CLIENT : LA CONCEPTION », §2.5 et §6). L'écran du client qui porte la case « Banque » sur la société AFFICHÉE : les
@@ -244,6 +249,17 @@ export default function ClientBanque() {
   // Le code NAF du dossier (NOE4-Q1 (C)) : la section des paiements de l'assurance maladie ne s'offre que sur un code de santé ;
   // lu sous le drapeau de la section seulement.
   const codeNaf = useCodeNafDuDossier(dossierId, PAIEMENTS_ASSURANCE_MALADIE_PREVUS || FACTURES_ASSURANCE_MALADIE_PREVUES)
+  // Les sections de l'assurance maladie, atteintes d'un geste (lib/assuranceMaladieDansMaBanque.ts) : le lien en tête, la phrase
+  // d'un crédit, et l'arrivée demandée par « Mes pièces » (l'état de navigation, prise une fois puis effacée).
+  const atteignable = assuranceMaladieAtteignable(lecture.etat === 'lu', estOuvert('assurance_maladie', ouverts), codeNaf)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const arrivee = arriveeDemandee(location.state)
+  useEffect(() => {
+    if (!arrivee || !atteignable) return
+    allerALAssuranceMaladie()
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
+  }, [arrivee, atteignable, navigate, location.pathname, location.search])
   // La période : une année du relevé, ou toutes. Nulle tant que le client n'a rien choisi : la plus récente.
   const [periode, setPeriode] = useState<number | 'toutes' | null>(null)
   const [filtre, setFiltre] = useState<FiltreEtat>('tous')
@@ -372,6 +388,13 @@ export default function ClientBanque() {
   return (
     <>
       <div className="topbar"><h1>Ma banque</h1></div>
+      {atteignable && (
+        <p style={{ margin: '0 0 12px' }}>
+          <button type="button" className="btn btn-outline btn-sm btn-qui-passe-a-la-ligne" onClick={allerALAssuranceMaladie}>
+            {LIEN_VERS_L_ASSURANCE_MALADIE}
+          </button>
+        </p>
+      )}
       {lecture.etat === 'chargement' ? (
         <p className="muted">Chargement…</p>
       ) : lecture.etat === 'echec' ? (
@@ -405,8 +428,10 @@ export default function ClientBanque() {
           onDeposer={deposerPuisProposer}
           onRetirer={retirer}
           onPreciser={preciser}
+          assuranceMaladieAtteignable={atteignable}
         />
       )}
+      <div id={ANCRE_DE_L_ASSURANCE_MALADIE}>
       {/* Les paiements de l'assurance maladie (NOE4), sous « Banque » : la section ne se monte que sous son drapeau, sur un code
           NAF de santé (NOE4-Q1 (C) ; ailleurs, rien ne se dit au client), et relit la case à la base avec ses tables. */}
       {lecture.etat === 'lu' && estOuvert('assurance_maladie', ouverts) && <PaiementsAssuranceMaladie espace="client" dossierId={dossierId} codeNaf={codeNaf} />}
@@ -417,6 +442,7 @@ export default function ClientBanque() {
           sous son drapeau `DU_CONTRE_PAYE_PREVU` (baissé, DU-Q1), le même module et la même règle d'offre ; la section relit la
           case « Banque » à la base avec ses deux tables. */}
       {lecture.etat === 'lu' && estOuvert('assurance_maladie', ouverts) && <DuContrePaye espace="client" dossierId={dossierId} codeNaf={codeNaf} />}
+      </div>
     </>
   )
 }
@@ -444,6 +470,17 @@ interface ProprietesReleve {
   onDeposer: (m: MouvementDuClient, fichier: File) => void
   onRetirer: (mouvementId: string, p: JustificatifPropose) => void
   onPreciser: (m: MouvementDuClient, texte: string) => Promise<boolean>
+  /** Les sections de l'assurance maladie montées (lib/assuranceMaladieDansMaBanque.ts) : la fiche d'un crédit y renvoie. */
+  assuranceMaladieAtteignable: boolean
+}
+
+/** Défile jusqu'aux sections de l'assurance maladie et pose le focus sur leur titre ; absentes, rien. */
+function allerALAssuranceMaladie() {
+  const bloc = document.getElementById(ANCRE_DE_L_ASSURANCE_MALADIE)
+  const titre = document.getElementById(TITRE_DE_L_ASSURANCE_MALADIE)
+  if (!bloc || !titre) return
+  if (typeof bloc.scrollIntoView === 'function') bloc.scrollIntoView({ block: 'start' })
+  titre.focus({ preventScroll: true })
 }
 
 function Releve(p: ProprietesReleve) {
@@ -1182,6 +1219,7 @@ function DetailDuMouvement(p: ProprietesReleve & {
     })
     : null
   const refusDuTexte = refusDeLaPrecision({ dossierId: p.dossierId, gereLaBanque: true, mouvement: m, texte })
+  const phraseDeLAssuranceMaladie = phraseDuCreditDeLAssuranceMaladie(m, p.assuranceMaladieAtteignable)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '4px 0' }}>
@@ -1198,6 +1236,15 @@ function DetailDuMouvement(p: ProprietesReleve & {
               ? ' Les pièces de ce virement ne s’affichent pas.'
               : s.piecesQuiJustifient.length > 0 && <> {s.piecesQuiJustifient.length > 1 ? 'Pièces' : 'Pièce'} : <span className="nom-fichier">{s.piecesQuiJustifient.map(nom).join(', ')}</span>.</>
           )}
+        </p>
+      )}
+
+      {phraseDeLAssuranceMaladie !== null && (
+        <p role="note" style={{ margin: 0 }}>
+          {phraseDeLAssuranceMaladie}{' '}
+          <button type="button" className="btn btn-outline btn-sm btn-qui-passe-a-la-ligne" onClick={allerALAssuranceMaladie}>
+            {LIEN_DU_CREDIT}
+          </button>
         </p>
       )}
 
