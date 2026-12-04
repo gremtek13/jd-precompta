@@ -50,6 +50,7 @@ import { ecritureDeLaCotisation, refusRapprochementCotisation } from '../../lib/
 import {
   comptesDeBilanProposes, libelleDuCompteDeBilan, lireCompteSaisi, refusCompteDeBilanAuPlan, refusMouvementCompteDeBilan,
 } from '../../lib/compteDeBilan'
+import { avisDuCompteHorsDuPlan } from '../../lib/compteAuPlanGeneral'
 import { montantSaisi, ventilationsIncoherentes, type PartSaisie } from '../../lib/ventilationBanque'
 import { dePeriode, libellePeriode } from '../../lib/declarationTva'
 import {
@@ -1252,6 +1253,7 @@ export default function FicheMouvement({
               </button>
             </div>
             {refusSaisie && <p className="fiche-mouvement-alerte">{refusSaisie}</p>}
+            {saisieCompte.compte && !refusSaisie && avisDuCompteHorsDuPlan(saisieCompte.compte) && <p className="fiche-mouvement-note">{avisDuCompteHorsDuPlan(saisieCompte.compte)}</p>}
             {saisieCompte.compte && !refusSaisie && (
               <p className="fiche-mouvement-note">
                 Compte {saisieCompte.compte}{libelleSaisi ? ` — ${libelleSaisi}` : ''}, face à la banque.

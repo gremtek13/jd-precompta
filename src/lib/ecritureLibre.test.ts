@@ -202,6 +202,17 @@ describe('les avertissements des comptes que l’application tient (EL-Q5 (A))',
     expect(avis('606400', 'engagement')).toEqual([])
     expect(cles(saisie({ lignes: [ligne('445660', 'debit', 100), ligne('108000', 'credit', 100)] }))).toEqual([])
   })
+
+  it('LPF-014 : un compte dont les trois premiers chiffres ne sont pas au plan général se dit sous sa ligne, sans refus', () => {
+    expect(avis('659000', 'engagement')).toEqual(['horsDuPlan@0'])
+    expect(avis('199000', 'engagement')).toEqual(['horsDuPlan@0'])
+    expect(avis('692000')).toEqual(['horsDeLa2035@0', 'horsDuPlan@0'])
+    // Un compte global en terminaison zéro (art. 1131-2) se tait : le 580000 ne dit que le compte de passage.
+    expect(avis('580000')).toEqual(['passage@0'])
+    const s = saisie({ lignes: [ligne('659000', 'debit', 100), ligne('108000', 'credit', 100)] })
+    expect(refusDeLEcritureLibre(s, tresorerie)).toEqual([])
+    expect(avertissementsDeLEcritureLibre(s, 'engagement')[0].message).toContain('659 n’est pas un compte à trois chiffres')
+  })
 })
 
 describe('la composition que la base recompose', () => {

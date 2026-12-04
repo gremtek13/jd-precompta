@@ -15,6 +15,8 @@
 // comptes), 1214-40, 1214-46 et 1214-48 (charges à payer, produits à recevoir, régularisations) ; LPF, art. A47 A-1 (une
 // écriture équilibrée, une date). Lus par la conception (§ 2).
 
+import { avisDuCompteHorsDuPlan } from './compteAuPlanGeneral'
+
 /** LA MIGRATION `ecritures_libres` (EL2) EST-ELLE EN BASE ? Oui depuis le 23/11/2026 (250, collée ;
  *  supabase/schema/20261122150000_ecritures_libres.sql), le drapeau levé le même jour. Sa table est au plan de
  *  sauvegarde PRÉVU depuis EL8 (22/11/2026), avec son bloc de l'essai de restauration (supabase/essais/restauration.sql, que
@@ -338,6 +340,10 @@ export function avertissementsDeLEcritureLibre(saisie: SaisieDEcritureLibre, mod
     if (c.startsWith('47') || c.startsWith('58')) a('passage', i)
     if (mode === 'engagement' && sousLaRacine(c, ['486', '487', '408', '418', '44586', '44587', '151', '491'])) a('inventaire', i)
     if (mode === 'tresorerie' && classeDeResultat(c) != null && l.poste2035 == null) a('horsDeLa2035', i)
+    // LPF-014 : les trois premiers chiffres confrontés au plan comptable général (LPF, art. A47 A-1) ; la base n'en refuse
+    // rien, et une subdivision ouverte par le dossier reste permise : un avertissement, jamais un refus.
+    const horsDuPlan = avisDuCompteHorsDuPlan(c)
+    if (horsDuPlan !== null) avis.push({ cle: 'horsDuPlan', message: horsDuPlan, ligne: i })
   })
   if (estRattachee(saisie.lignes, mode)) a('chargeRattachee')
   return avis

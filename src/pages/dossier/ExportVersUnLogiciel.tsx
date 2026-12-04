@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { NumerotationFec } from '../../lib/fec'
+import { comptesHorsDuPlanDuFec, phraseDesComptesHorsDuPlan } from '../../lib/compteAuPlanGeneral'
 import {
   FORMES_DES_TIERS, justificatifsDeLExport, journauxDuFec, LONGUEUR_DES_COMPTES_MAX, LONGUEUR_DES_COMPTES_MIN,
   avisDesRemplacements, mettreEnFormePourAcd, nomDeLArchive, phraseDesJournauxReunis, phraseDUnRemplacement, PROFILS_D_EXPORT,
@@ -237,6 +238,10 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
   }
 
   const codes = useMemo(() => instantane === null ? [] : journauxDuFec(instantane.contenu), [instantane])
+  // LPF-014 : les comptes du FEC dont les trois premiers chiffres ne sont pas au plan comptable général, dits avant le clic
+  // pour tous les profils ; rien ne se refuse (une subdivision ouverte par le dossier reste permise, art. 1131-1 du PCG).
+  const horsDuPlan = useMemo(
+    () => instantane === null ? null : phraseDesComptesHorsDuPlan(comptesHorsDuPlanDuFec(instantane.contenu)), [instantane])
   const reglagesALaMain = useMemo(() => ({
     longueurDesComptes: Number(longueur), journaux, quatreChamps, sansANouveaux, formeDesTiers: REGLAGES_PROPOSES_ACD.formeDesTiers,
   }), [longueur, journaux, quatreChamps, sansANouveaux])
@@ -454,6 +459,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
         Exporter vers un logiciel comptable
       </button>
       {erreur && <p className="error-text" role="alert" style={{ flexBasis: '100%' }}>{erreur}</p>}
+      {ouvert && horsDuPlan !== null && <p className="alerte-tva" role="note" style={{ flexBasis: '100%' }}>{horsDuPlan}</p>}
       {/* D'un exercice validé, chaque caractère remplacé se nomme avant le clic (EXPACD-Q2 (A)), sur les lignes qui partent dans
           le fichier d'ACD (REVUE-Q2 (A)) ; Quadra et le TRA nomment les leurs. */}
       {ouvert && instantane !== null && !estAPart(profil) && (
