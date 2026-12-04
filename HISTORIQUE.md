@@ -58755,3 +58755,20 @@ sans défaire l'export. Les mutations jetables du module, de l'écran, du plan e
 - L'écran (`pages/dossier/VehiculesAuReel.tsx`, sous la carte Véhicules) : poser, modifier (`modifiee_le` retenue), retirer, sous
   `vehiculeEnCours` ; une année figée, au barème ou au cadre 7 non lu n'offre rien. Huit mutations tuées sur huit.
 - Restent : l'application (VEHPLAF-migration), la garde inverse du barème, CC dans la 2035, `base_deductible` ; VEHECR-Q1 à Q3.
+
+## 04/12/2026 — LES ÉCRITURES DE LA SORTIE D'UNE IMMOBILISATION (SORTIE3, PRÉPARÉE, PAS APPLIQUÉE)
+
+La migration n° 30 (`ecritures_des_sorties`, après SORTIE1) et `lib/ecrituresDeLaSortie.ts`, derrière `ECRITURES_DES_SORTIES_PREVUES` baissé,
+rien à l'écran. **Les comptes** : la conception disait 675 et 775 « à vérifier » ; le règlement ANC n° 2022-06 (exercices ouverts depuis le
+1er janvier 2025) les remplace par 657, 757 et 462 (commentaire de la classe 2 du PCG, recueil de l'ANC au 1er janvier 2025, p. 530) : trois
+rôles neufs du catalogue, ordres 360 à 380. **La dotation de l'année de sortie** entre dans l'écriture de la sortie, du 1er janvier à la
+veille (SORTIE3-Q1, la recommandation prise), et `ecrire_dotation_amortissement` remplacée refuse celle du 31 décembre de cette année et des
+suivantes (le corps remplacé vérifié à l'empreinte ; `cumulReprisDesBiens.sql` attend le nouveau quand la n° 30 est en base). **En
+trésorerie**, le prix n'entre pas par la sortie, il viendra du crédit du relevé classé au 757 (SORTIE3-Q3) ; en engagement, 462 / 757 ; un
+retrait, la valeur vénale face à l'exploitant. **Prouvé** sur une copie de réplique (294, 26 puis 30) : seconde application refusée, le
+retour rend le schéma d'avant (pg_dump) et la réapplication passe ; l'essai (seize étapes, dont la fausse d'un centime, le prix en
+trésorerie, le client, la sortie à venir, la dotation encore écrite, une ligne à deux sources, la sortie d'un autre dossier, l'écriture
+validée, avant l'ouverture), `rls.sql` sans faute, `validationExercice.sql`, `sortiesDImmobilisations.sql`, `cumulReprisDesBiens.sql`
+justes ; douze mutations du module, toutes tuées. **À savoir** : INV2, LIA2 et AFF2 refusent dans leur garde de tête toute clé étrangère du
+brouillon qu'ils ne nomment pas — la n° 30 se colle après eux, ou ils s'amendent d'abord. Restent le branchement (plan, FEC, piste d'audit,
+validation, sauvegarde, garde des biens, écran) et SORTIE3-Q1 à Q3.
