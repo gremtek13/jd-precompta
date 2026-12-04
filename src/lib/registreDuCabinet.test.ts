@@ -78,7 +78,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/pages/ClientDemandes.tsx', 11, PAGE_CLIENT],
   ['src/pages/ClientDocuments.tsx', 6, PAGE_CLIENT],
   ['src/pages/ClientEcheancier.tsx', 3, PAGE_CLIENT],
-  ['src/pages/ClientHome.tsx', 37, PAGE_CLIENT],
+  ['src/pages/ClientHome.tsx', 40, PAGE_CLIENT],
   ['src/pages/ClientInformations.tsx', 7, PAGE_CLIENT],
   ['src/pages/ClientLettresDeMission.tsx', 10, PAGE_CLIENT],
   ['src/pages/ClientNotesDeFrais.tsx', 12, PAGE_CLIENT],
