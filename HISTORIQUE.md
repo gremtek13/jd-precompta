@@ -58436,3 +58436,17 @@ fictif rejoué (`vides`) : 0 faute au contrôleur, à 18 comme à 22. Restent : 
 ### 04/12/2026 — LE RÉFÉRENTIEL DES RÈGLES COMPTABLES FRANÇAISES, PARTIE 1 (`docs/referentiel/regles-comptables-france.txt`, RIEN DE L'APPLICATION)
 373 règles, une par ligne et six champs (CCOM 64, LPF 35, PCG 128, BNC 146), chacune avec son article ; 344 lues sur la source ouverte (Légifrance, ANC,
 BOFiP), un « ? » sur le reste, le non-parcouru dit en fin de domaine ; à écrire : TVA, BIC-IS et liasses, CET, cotisations, facturation, paie, déontologie.
+
+### 04/12/2026 — EXP-Q3 (A) : L'EXPORT VERS UN LOGICIEL COMPTABLE PAR PÉRIODE (SANS MIGRATION ; LE JOURNAL DES EXPORTS CONÇU)
+
+(Agent architecte ; rien en production, aucune migration.) Le cabinet a tranché EXP-Q3 en (A). `lib/exportParPeriode.ts` (pur) juge
+la période — l'exercice entier d'emblée, un mois, un trimestre, des bornes DANS l'exercice (hors de lui, inversées, le 30 février :
+refusées) — et tire son fichier de celui de l'exercice : le profil ACD met en forme l'exercice entier comme hier, seules restent ses
+lignes dont EcritureDate tombe dans la période, à l'octet, sous le même en-tête. Le numéro continu d'ACD reste celui de l'exercice
+(ACD numérote sur tout l'exercice ; repartir de 1 aurait donné un même numéro à deux écritures de deux mois) : douze mois refont le
+fichier annuel, chaque ligne une fois. Une écriture coupée, une période déséquilibrée au centime, une période vide : refusées. Les refus
+du profil restent ceux de l'exercice (EXPPER-Q1). L'écran (`EXPORT_PAR_PERIODE_OFFERT` levé) : le nom `<SIREN>FEC<clôture>_<du>-<au>.txt`,
+le ZIP des seules pièces de la période, le total, les numéros, et en attention les mois qu'aucun relevé contrôlé ne couvre
+(`lib/exportParPeriodeLecture.ts`, la règle de `moisRecusDuReleve`, lue au choix d'une période). « Exercice entier » télécharge les
+octets du drapeau baissé (prouvé à l'écran et dans le module). Quadra et le TRA restent à l'exercice. Le journal des exports (« déjà
+exportée le … », « une écriture a changé depuis ») demande une table : conçu au § 11 de la conception 57, pas préparé. EXPPER-Q1 à Q3.

@@ -28,6 +28,12 @@ import {
   type NumeroDePieceTra, type OrigineTra, type ProduitTra,
 } from '../../lib/profilTra'
 import { messageErreur } from '../../lib/messageErreur'
+import {
+  EXERCICE_ENTIER, EXPORT_PAR_PERIODE_OFFERT, jugerLaPeriode, moisDeLExercice, moisNonCouverts, nomDuFichierDeLaPeriode,
+  phraseDeLaPeriode, phraseDesMoisNonCouverts, phraseDesNumeros, restreindreALaPeriode, trimestresDeLExercice,
+  type BornesDeLExercice, type ChoixDeLaPeriode, type ExportDeLaPeriode,
+} from '../../lib/exportParPeriode'
+import { lireLesMoisRecusDuReleve, type MoisRecus } from '../../lib/exportParPeriodeLecture'
 import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 
 // « EXPORTER VERS UN LOGICIEL COMPTABLE » (EXP1, demande du cabinet du 17/11/2026), à côté du FEC dans l'onglet Écritures —
@@ -44,6 +50,15 @@ import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 // la saisie d'un seul geste contre la version lue (`enregistrer_reglages_d_export`), son refus dit avant le clic sous les mots
 // de la base (`refusDeLEnregistrement`), puis relit. Une lecture ratée ou partielle ne préremplit rien, le dit, et n'offre pas
 // l'enregistrement : l'export à la main reste possible, les réglages saisis ici.
+//
+// LA PÉRIODE (EXP-Q3 (A), lib/exportParPeriode.ts), derrière `EXPORT_PAR_PERIODE_OFFERT` : « Exercice entier » d'emblée — le
+// fichier, son nom et ses justificatifs sont ceux d'hier, à l'octet, pour qui n'y touche pas. Un mois, un trimestre ou des bornes
+// saisies DANS l'exercice : le profil met en forme l'exercice entier comme hier, puis n'en garde que les lignes de la période
+// (`restreindreALaPeriode`) — le numéro continu d'ACD celui de l'exercice, les refus du profil ceux de l'exercice —, le nom du
+// fichier porte la période, le ZIP ne porte que les pièces que citent ses écritures. Avant le clic : les écritures, les lignes, le
+// total au débit et au crédit, et, en attention, les mois qu'aucun relevé contrôlé ne couvre (lus au choix d'une période, jamais
+// au chargement ; illisibles, l'écran dit qu'il n'en sait rien). Quadra et le TRA, derrière leurs drapeaux baissés, restent à
+// l'exercice entier : la période s'y ajoutera avec leur essai.
 //
 // LE PROFIL CEGID QUADRA (EXP3, lib/profilQuadra.ts), derrière `PROFIL_QUADRA_OFFERT` BAISSÉ : levé, le choix du logiciel
 // l'offre, et sa section (`ExportVersQuadra`, plus bas) prend la place de celle d'ACD. Ses réglages ne se gardent pas — la
@@ -89,8 +104,10 @@ function estAPart(p: ProfilDExport | ProfilAPart): p is ProfilAPart {
   return p === PROFIL_QUADRA.id || p === PROFIL_TRA.id
 }
 
-export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces, indisponible, exerciceValide }: {
+export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces, indisponible, exerciceValide, exercice }: {
   dossierId: string
+  /** Le premier et le dernier jour de l'exercice du FEC : une période n'en sort jamais (EXP-Q3 (A)). */
+  exercice: BornesDeLExercice
   /** `<SIREN>FEC<AAAAMMJJ>.txt`, comme le FEC (`nomFichierFec`). */
   nomDuFec: string
   /** Le FEC de l'exercice tel que « Exporter FEC » le télécharge, et sa numérotation ; nul s'il ne peut pas se calculer. */
@@ -125,6 +142,9 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
   const [enCours, setEnCours] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   const [fait, setFait] = useState<string | null>(null)
+  // La période (EXP-Q3 (A)) : l'exercice entier d'emblée ; les mois couverts par un relevé contrôlé, lus au choix d'une période.
+  const [choixDeLaPeriode, setChoixDeLaPeriode] = useState<ChoixDeLaPeriode>(EXERCICE_ENTIER)
+  const [couverture, setCouverture] = useState<{ etat: 'en_cours' } | MoisRecus | null>(null)
 
   /** Les réglages gardés, relus ; la saisie préremplie d'eux seulement si on le demande. Une réponse dépassée n'écrit rien. */
   async function lireLesReglages(logiciel: ProfilDExport, preremplir: (lu: LectureDesReglagesDExport) => boolean) {
@@ -176,11 +196,41 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
     if (lecture === null || lecture.etat === 'en_cours') return null
     return profilGarde.ok ? mettreEnFormePourAcd(instantane.contenu, profilGarde.reglages) : { ok: false, refus: profilGarde.aSaisir }
   }, [instantane, reglagesALaMain, lecture, profilGarde])
+  // Les bornes gardées tant qu'elles ne changent pas : l'onglet en compose un objet neuf à chaque rendu.
+  const { debut: debutDeLExercice, fin: finDeLExercice } = exercice
+  const bornes = useMemo(() => ({ debut: debutDeLExercice, fin: finDeLExercice }), [debutDeLExercice, finDeLExercice])
+  const periode = useMemo(() => jugerLaPeriode(EXPORT_PAR_PERIODE_OFFERT ? choixDeLaPeriode : EXERCICE_ENTIER, bornes),
+    [choixDeLaPeriode, bornes])
+  const deLaPeriode = periode.ok && !periode.entiere
+  // Ce qui part : le fichier de l'exercice, ou sa tranche de la période — jamais un second calcul.
+  const laTranche = useMemo((): ExportDeLaPeriode | null => {
+    if (misEnForme === null || !misEnForme.ok || instantane === null || !periode.ok || periode.entiere) return null
+    return restreindreALaPeriode(instantane.contenu, misEnForme, sansANouveaux, periode)
+  }, [misEnForme, instantane, periode, sansANouveaux])
+  const aExporter = useMemo((): ExportMisEnForme | null => misEnForme === null || !misEnForme.ok ? misEnForme
+    : !periode.ok ? { ok: false, refus: [periode.refus] } : laTranche ?? misEnForme, [misEnForme, periode, laTranche])
+  const nomDuFichier = periode.ok ? nomDuFichierDeLaPeriode(nomDuFec, periode) : nomDuFec
   const justificatifs = useMemo(
-    () => instantane === null || misEnForme === null || !misEnForme.ok ? null
-      : justificatifsDeLExport(dossierId, instantane.numerotation, pieces, misEnForme.numeros),
-    [dossierId, instantane, misEnForme, pieces],
+    () => instantane === null || aExporter === null || !aExporter.ok ? null
+      : justificatifsDeLExport(dossierId, instantane.numerotation, pieces, aExporter.numeros),
+    [dossierId, instantane, aExporter, pieces],
   )
+  const tranche = laTranche !== null && laTranche.ok ? laTranche : null
+  const nonCouverts = periode.ok && deLaPeriode && couverture !== null && 'ok' in couverture && couverture.ok
+    ? moisNonCouverts(periode, couverture.recu) : []
+
+  /** Change la période ; la case des justificatifs se décoche (leur poids était celui d'une autre période), et les mois couverts
+   *  se lisent une fois, au premier choix d'une période. */
+  function changerLaPeriode(choix: ChoixDeLaPeriode) {
+    setChoixDeLaPeriode(choix)
+    setAvecJustificatifs(false)
+    setPoids('a_mesurer')
+    setFait(null)
+    // Une lecture, pas une écriture : deux choix rapprochés liraient deux fois, sans rien écrire — aucun verrou.
+    if (choix.sorte === 'exercice' || couverture !== null) return
+    setCouverture({ etat: 'en_cours' })
+    void lireLesMoisRecusDuReleve(dossierId).then(setCouverture)
+  }
 
   const lus = lecture !== null && lecture.etat === 'lus' ? lecture : null
   const refusDeLaSaisie = refusDeLEnregistrement(saisie)
@@ -219,7 +269,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
   }
 
   async function exporter() {
-    if (exportEnCours.current || instantane === null || misEnForme === null || !misEnForme.ok) return
+    if (exportEnCours.current || instantane === null || aExporter === null || !aExporter.ok) return
     exportEnCours.current = true
     setErreur(null)
     setFait(null)
@@ -232,15 +282,16 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
         setErreur('Les écritures ont changé depuis l’aperçu : relisez-le, puis relancez l’export.')
         return
       }
+      const pourLaPeriode = periode.ok && deLaPeriode ? ` — ${periode.libelle}` : ''
       if (!avecJustificatifs) {
-        await telecharger(nomDuFec, misEnForme.octets, 'text/plain;charset=windows-1252')
-        setFait(`Fichier téléchargé : ${accorder(misEnForme.ecritures, 'écriture')}, ${accorder(misEnForme.lignes, 'ligne')}, en Windows-1252.`)
+        await telecharger(nomDuFichier, aExporter.octets, 'text/plain;charset=windows-1252')
+        setFait(`Fichier téléchargé : ${accorder(aExporter.ecritures, 'écriture')}, ${accorder(aExporter.lignes, 'ligne')}, en Windows-1252${pourLaPeriode}.`)
         return
       }
       if (justificatifs === null) return
-      const issue = await fabriquerLArchive(dossierId, { nom: nomDuFec, octets: misEnForme.octets }, justificatifs.aJoindre, new Date())
+      const issue = await fabriquerLArchive(dossierId, { nom: nomDuFichier, octets: aExporter.octets }, justificatifs.aJoindre, new Date())
       if (!issue.ok) { setErreur(issue.message); return }
-      await telecharger(nomDeLArchive(nomDuFec), issue.bilan.zip, 'application/zip')
+      await telecharger(nomDeLArchive(nomDuFichier), issue.bilan.zip, 'application/zip')
       const manquants = issue.bilan.manquants.length + justificatifs.ecartes.length
       setFait(`Archive téléchargée : le fichier d’écritures et ${accorder(issue.bilan.joints, 'justificatif')}`
         + (manquants > 0 ? ` — ${accorderLeGroupe(manquants, 'justificatif[s] [n’y est|n’y sont] PAS')} : ${[...justificatifs.ecartes, ...issue.bilan.manquants].join(' ')}` : '.'))
@@ -307,7 +358,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
         <ExportVersTra dossierId={dossierId} nomDuFec={nomDuFec} instantane={instantane} fec={fecDesProfils} pieces={pieces}
           choixDuLogiciel={choixDuLogiciel} />
       )}
-      {ouvert && instantane !== null && !estAPart(profil) && misEnForme !== null && (
+      {ouvert && instantane !== null && !estAPart(profil) && misEnForme !== null && aExporter !== null && (
         <div className="card carte-export-logiciel" aria-label="Export vers un logiciel comptable">
           <div className="field-row aligne-bas" style={{ flexWrap: 'wrap', gap: 12 }}>
             {choixDuLogiciel}
@@ -395,6 +446,17 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
             </fieldset>
           )}
 
+          {EXPORT_PAR_PERIODE_OFFERT && (
+            <ChoixDeLaPeriodeExportee exercice={bornes} choix={choixDeLaPeriode} changer={changerLaPeriode} />
+          )}
+          {deLaPeriode && couverture !== null && (
+            'etat' in couverture ? <p className="muted" role="status">Lecture des relevés contrôlés…</p>
+              : !couverture.ok ? (
+                <p role="note" className="alerte-tva">
+                  Les relevés contrôlés n’ont pas pu se lire ({couverture.motif}) : rien n’est dit des mois que le relevé couvre.
+                </p>
+              ) : nonCouverts.length > 0 && <p role="note" className="alerte-tva">{phraseDesMoisNonCouverts(nonCouverts)}</p>
+          )}
           <label style={{ display: 'block' }}>
             <input type="checkbox" checked={sansANouveaux} onChange={(e) => setSansANouveaux(e.target.checked)} /> Sans le journal des à-nouveaux
           </label>
@@ -403,30 +465,40 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
           </label>
 
           <p role="note">Un fichier importé deux fois double les écritures dans le logiciel : il ne détecte pas les doublons.</p>
+          {deLaPeriode && (
+            <p role="note">L’application ne garde pas encore la trace des périodes déjà exportées : notez celle-ci, et n’importez pas deux fois une même période.</p>
+          )}
           <p role="note">Les à-nouveaux du fichier peuvent doubler ceux que le logiciel tient déjà : cochez « Sans le journal des à-nouveaux » s’il les a.</p>
 
-          {!misEnForme.ok ? (
+          {!aExporter.ok ? (
             <div role="alert">
               <p className="error-text">Rien ne peut partir :</p>
-              <ul>{misEnForme.refus.map((r) => <li key={r} className="error-text">{r}</li>)}</ul>
+              <ul>{aExporter.refus.map((r) => <li key={r} className="error-text">{r}</li>)}</ul>
             </div>
           ) : (
             <>
-              <p>{accorder(misEnForme.ecritures, 'écriture')}, {accorder(misEnForme.lignes, 'ligne')}, {misEnForme.vingtDeux ? 'vingt-deux' : 'dix-huit'} colonnes, en Windows-1252.</p>
+              <p>{accorder(aExporter.ecritures, 'écriture')}, {accorder(aExporter.lignes, 'ligne')}, {aExporter.vingtDeux ? 'vingt-deux' : 'dix-huit'} colonnes, en Windows-1252.</p>
+              {tranche !== null && periode.ok && (
+                <div aria-label="La période exportée">
+                  <p>{phraseDeLaPeriode(periode.libelle, tranche)}</p>
+                  <p className="muted">{phraseDesNumeros(tranche, exerciceValide)}</p>
+                  <p className="muted">Le fichier : {nomDuFichier}</p>
+                </div>
+              )}
               <div className="table-scroll">
                 <table>
                   <caption>Les journaux tels qu’ils partiront</caption>
                   <thead><tr><th>Dans l’application</th><th>Dans le fichier</th><th>Libellé</th></tr></thead>
-                  <tbody>{misEnForme.journaux.map((j) => <tr key={j.nous}><td>{j.nous}</td><td>{j.eux}</td><td>{j.libelle}</td></tr>)}</tbody>
+                  <tbody>{aExporter.journaux.map((j) => <tr key={j.nous}><td>{j.nous}</td><td>{j.eux}</td><td>{j.libelle}</td></tr>)}</tbody>
                 </table>
               </div>
               {/* Plusieurs de nos journaux sous un même code : un seul libellé dans le fichier, dit avant le clic (EXPACD-Q1 (A)). */}
-              {misEnForme.reunis.map((r) => <p key={r.eux} role="note">{phraseDesJournauxReunis(r)}</p>)}
+              {aExporter.reunis.map((r) => <p key={r.eux} role="note">{phraseDesJournauxReunis(r)}</p>)}
               <div className="table-scroll">
                 <table>
                   <caption>Les comptes tels qu’ils partiront</caption>
                   <thead><tr><th>Dans l’application</th><th>Dans le fichier</th></tr></thead>
-                  <tbody>{misEnForme.comptes.map((c) => <tr key={c.nous}><td>{c.nous}</td><td>{c.eux}</td></tr>)}</tbody>
+                  <tbody>{aExporter.comptes.map((c) => <tr key={c.nous}><td>{c.nous}</td><td>{c.eux}</td></tr>)}</tbody>
                 </table>
               </div>
               {avecJustificatifs && justificatifs !== null && (
@@ -444,13 +516,62 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
             </>
           )}
 
-          <button className="btn btn-primary btn-sm" disabled={enCours || !misEnForme.ok || (avecJustificatifs && poids === 'en_cours')} onClick={exporter}>
+          <button className="btn btn-primary btn-sm" disabled={enCours || !aExporter.ok || (avecJustificatifs && poids === 'en_cours')} onClick={exporter}>
             {enCours ? 'Export…' : avecJustificatifs ? 'Télécharger l’archive' : 'Télécharger le fichier'}
           </button>
         </div>
       )}
       {fait && <p className="muted" role="status" style={{ flexBasis: '100%' }}>{fait}</p>}
     </>
+  )
+}
+
+// LE CHOIX DE LA PÉRIODE (EXP-Q3 (A)) : l'exercice entier, un de ses mois, un de ses trimestres, ou des bornes saisies — jugées
+// par `jugerLaPeriode`, leur refus dit par l'aperçu. Une seule liste, l'exercice entier en tête.
+function ChoixDeLaPeriodeExportee({ exercice, choix, changer }: {
+  exercice: BornesDeLExercice
+  choix: ChoixDeLaPeriode
+  changer: (choix: ChoixDeLaPeriode) => void
+}) {
+  const mois = useMemo(() => moisDeLExercice(exercice), [exercice])
+  const trimestres = useMemo(() => trimestresDeLExercice(exercice), [exercice])
+  const valeur = choix.sorte === 'mois' ? `mois:${choix.mois}` : choix.sorte === 'trimestre' ? `trimestre:${choix.rang}` : choix.sorte
+  function choisir(v: string) {
+    if (v === 'exercice') changer({ sorte: 'exercice' })
+    else if (v === 'bornes') changer({ sorte: 'bornes', du: '', au: '' })
+    else if (v.startsWith('mois:')) changer({ sorte: 'mois', mois: v.slice(5) })
+    else if (v.startsWith('trimestre:')) changer({ sorte: 'trimestre', rang: Number(v.slice(10)) })
+  }
+  return (
+    <fieldset>
+      <legend>La période</legend>
+      <div className="field-row aligne-bas" style={{ flexWrap: 'wrap', gap: 12 }}>
+        <label className="field">
+          <span>Écritures exportées</span>
+          <select value={valeur} onChange={(e) => choisir(e.target.value)}>
+            <option value="exercice">Exercice entier</option>
+            {trimestres.map((t) => <option key={t.rang} value={`trimestre:${t.rang}`}>{t.libelle}</option>)}
+            {mois.map((m) => <option key={m.mois} value={`mois:${m.mois}`}>{m.libelle}</option>)}
+            <option value="bornes">Du … au … (dans l’exercice)</option>
+          </select>
+        </label>
+        {choix.sorte === 'bornes' && (
+          <>
+            <label className="field">
+              <span>Du</span>
+              <input type="date" min={exercice.debut} max={exercice.fin} value={choix.du}
+                onChange={(e) => changer({ sorte: 'bornes', du: e.target.value, au: choix.au })} />
+            </label>
+            <label className="field">
+              <span>Au</span>
+              <input type="date" min={exercice.debut} max={exercice.fin} value={choix.au}
+                onChange={(e) => changer({ sorte: 'bornes', du: choix.du, au: e.target.value })} />
+            </label>
+          </>
+        )}
+      </div>
+      <p className="muted">Une période reste dans l’exercice ; ses écritures partent telles que dans le fichier de l’exercice entier.</p>
+    </fieldset>
   )
 }
 

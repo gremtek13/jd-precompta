@@ -754,3 +754,97 @@ Confiance : **éditeur**, redistribué. Ce qu'elle tranche du § 3.4 et du § 8 
 - Restent non dits : l'encodage, la fin d'enregistrement, le signe d'un montant négatif, la place de l'enregistrement « G » et le compte
   qu'il cite pour une pièce à plusieurs lignes, le code « produit » d'une application tierce, l'effet d'un `JAL` sur un journal existant.
   Le profil (`src/lib/profilTra.ts`) en fait des réglages « à saisir » ou des refus ; les questions EXP4-Q1 à Q5 les portent.
+
+## 11. L'export par période (EXP-Q3 (A), écrit le 04/12/2026)
+
+Le cabinet a tranché EXP-Q3 en (A) : une période choisie, avec un journal des exports qui avertit. Les deux premiers temps sont
+écrits, sans migration ; le troisième, le journal, demande une table et n'est que conçu (plus bas).
+
+**Ce qui est écrit** (`src/lib/exportParPeriode.ts`, pur ; `src/lib/exportParPeriodeLecture.ts` ; l'écran
+`src/pages/dossier/ExportVersUnLogiciel.tsx`, derrière `EXPORT_PAR_PERIODE_OFFERT`, levé) :
+
+- **Le choix** : « Exercice entier » d'emblée, un mois, un trimestre (trois mois depuis le premier mois de l'exercice : les
+  trimestres civils d'un BNC), ou des bornes saisies DANS l'exercice. Des bornes hors de lui, inversées, ou qui ne sont pas des
+  dates du calendrier se refusent avant le clic ; un export ne couvre jamais deux exercices. Le calendrier civil, des chaînes
+  AAAA-MM-JJ, jamais un objet `Date`.
+- **Une tranche, pas un second calcul** : le profil met en forme le FEC de l'exercice entier, comme hier, puis seules ses lignes
+  dont EcritureDate tombe dans la période restent — chacune à l'octet, dans l'ordre, sous le même en-tête. « Exercice entier »
+  rend le fichier d'hier à l'octet (les tests du module et de l'écran le prouvent) ; douze fichiers mensuels refont exactement
+  le fichier annuel, chaque ligne une fois.
+- **Le numéro continu d'ACD sur une période** : celui de l'exercice. ACD numérote d'un entier continu sur tout l'exercice
+  (§ 3.1) ; le fichier de janvier porte 1 à 120, celui de février 121 à 250. Repartir de 1 dans chaque fichier aurait donné le
+  même numéro à deux écritures distinctes importées à un mois d'écart. Un fichier de période ne commence donc pas à 1 et peut
+  sauter des numéros (le FEC range ses lignes par journal) ; l'écran le dit, et, l'exercice non validé, dit qu'une écriture
+  ajoutée avant d'autres décalera leurs numéros. Si l'essai chez l'expert-comptable montre qu'ACD renumérote (« Rupture par
+  pièce »), rien n'est à changer ; s'il refuse un fichier qui ne commence pas à 1, EXPPER-Q2.
+- **Les refus du profil sont ceux de l'exercice** : un caractère hors de Windows-1252, un compte trop long, deux comptes
+  confondus, où qu'ils soient dans l'exercice, retiennent aussi une période (EXPPER-Q1).
+- **Une écriture ne se coupe pas**, et la période s'équilibre au centime (débit = crédit en centimes entiers) ; sinon rien ne
+  part, la raison dite.
+- **Avant le clic** : les écritures, les lignes, le total au débit et au crédit, les numéros, le nom du fichier
+  (`<SIREN>FEC<clôture>_<du>-<au>.txt`, la date de clôture de l'exercice gardée ; le nom qu'ACD accepte est à éprouver, EXP-E4),
+  les comptes et les journaux de la période seulement, les justificatifs de la période seulement (les pièces que citent ses
+  écritures ; une pièce payée en deux fois, sur deux mois, part dans les deux archives), et, en attention, les mois qu'aucun
+  relevé contrôlé ne couvre jusqu'à leur fin (la règle de « Mon année », `moisRecusDuReleve`), lus au choix d'une période,
+  jamais au chargement ; une lecture ratée le dit, sans rien affirmer. Tant que le journal n'existe pas, l'écran dit que
+  l'application ne garde pas la trace des périodes exportées.
+- **Quadra et le TRA**, derrière leurs drapeaux baissés, restent à l'exercice entier ; la période s'y ajoutera avec leur essai.
+
+**Le journal des exports, conçu, pas écrit** (le troisième temps d'EXP-Q3 (A) ; une migration préparée, `JOURNAL_DES_EXPORTS_PREVU`) :
+
+1. Une table `exports_vers_un_logiciel` : `dossier_id`, le logiciel (la liste fermée `logiciels_d_export()`), l'année de
+   l'exercice, `du`, `au`, `sans_a_nouveaux`, le nombre d'écritures et de lignes, l'empreinte SHA-256 du fichier parti, et
+   l'empreinte des lignes du FEC RÉGLEMENTAIRE de la période (indépendante des réglages du profil), `exporte_par` et
+   `exporte_le` posés par la base.
+2. Écrite par une seule fonction `noter_export_vers_un_logiciel` (`security definer`, `admin_du_dossier` d'abord, aucune branche
+   client), appelée APRÈS que le navigateur a reçu le fichier ; son échec se dit (« parti, mais pas noté ») sans défaire l'export.
+3. Aucune mise à jour ni suppression (ni policy, ni droit) : un export parti ne se réécrit pas ; seule la suppression du dossier
+   l'emporte (clé étrangère `on delete cascade`), la restauration par le super-administrateur.
+4. Une lecture `for select to authenticated using (admin_du_dossier(dossier_id))`, la porte `_acces_avant_les_gardes` et la
+   restrictive `deux_facteurs` posées en clair sous condition, les droits hors RLS de `droits_hors_rls` ; au plan de sauvegarde
+   derrière le drapeau ; son essai, son retour (un `drop table`, à coller), sa ligne dans `outils/preparees/tableau.json`.
+5. L'écran, avant le clic : « déjà exportée le … par … » pour toute période qui RECOUPE un export noté du même logiciel (un jour
+   commun suffit), et « une écriture de cette période a changé depuis » quand l'empreinte des lignes du FEC d'aujourd'hui pour
+   ces jours diffère de celle notée — une attention, jamais un refus (EXP-Q3 (A) : « sans rien bloquer »).
+6. Nommer l'écriture qui a changé demanderait une empreinte par écriture (une table enfant) : pas dans ce premier temps (EXPPER-Q3).
+
+```json
+[
+  {
+    "id": "EXPPER-Q1",
+    "chantier": "Exports vers les logiciels comptables (57)",
+    "titre": "Un refus ailleurs dans l'exercice retient-il l'export d'une période ?",
+    "question": "Quand le fichier de l'exercice se refuse (un caractère hors de Windows-1252, un compte trop long, deux comptes confondus) à cause d'une écriture hors de la période choisie, l'export de la période se refuse-t-il aussi ?",
+    "contexte": "Le fichier d'une période est une tranche du fichier de l'exercice : mêmes numéros, mêmes comptes, mêmes codes. Un refus hors de la période se corrigera de toute façon avant l'export de la période qui le porte, et deux comptes confondus le seraient d'un fichier à l'autre chez le logiciel.",
+    "recommandation": "Oui : le fichier d'une période ne contredit jamais celui de l'exercice, et le remède est le même. C'est ce qui est écrit.",
+    "options": ["(A) Oui, tout refus de l'exercice retient la période", "(B) Non, seuls les refus des lignes de la période, deux comptes confondus restant jugés sur l'exercice"],
+    "option_recommandee": "(A)",
+    "source": "docs/conceptions/57-exports-vers-les-logiciels-comptables.md, § 11",
+    "pose": "04/12/2026"
+  },
+  {
+    "id": "EXPPER-Q2",
+    "chantier": "Exports vers les logiciels comptables (57)",
+    "titre": "Le numéro d'une écriture dans le fichier d'une période",
+    "question": "Dans le fichier d'une période pour ACD, une écriture garde-t-elle le numéro qu'elle a dans le fichier de l'exercice, ou les numéros repartent-ils de 1 ?",
+    "contexte": "ACD numérote d'un entier continu sur tout l'exercice. Garder le numéro de l'exercice évite que deux écritures distinctes, importées à un mois d'écart, portent le même numéro ; mais le fichier d'une période ne commence pas à 1 et saute des numéros. On ne sait pas encore si ACD garde EcritureNum ou renumérote (« Rupture par pièce »).",
+    "recommandation": "Le numéro de l'exercice (écrit), à confirmer à l'essai d'import (EXP-E4) ; repartir de 1 seulement si ACD refuse un fichier qui n'y commence pas.",
+    "options": ["(A) Le numéro de l'exercice", "(B) Une suite qui repart de 1 dans chaque fichier"],
+    "option_recommandee": "(A)",
+    "source": "docs/conceptions/57-exports-vers-les-logiciels-comptables.md, § 3.1 et § 11",
+    "pose": "04/12/2026"
+  },
+  {
+    "id": "EXPPER-Q3",
+    "chantier": "Exports vers les logiciels comptables (57)",
+    "titre": "Le journal des exports : ce qu'il retient",
+    "question": "Le journal des exports retient-il une empreinte de la période entière (« une écriture a changé depuis »), ou une empreinte par écriture (« l'écriture n° … a changé ») ?",
+    "contexte": "Une empreinte de la période suffit à avertir ; nommer l'écriture demande une table de plus et une ligne par écriture exportée.",
+    "recommandation": "Une empreinte de la période d'abord ; une par écriture seulement si l'avertissement ne suffit pas au cabinet.",
+    "options": ["(A) Une empreinte de la période", "(B) Une empreinte par écriture, dès le premier temps"],
+    "option_recommandee": "(A)",
+    "source": "docs/conceptions/57-exports-vers-les-logiciels-comptables.md, § 11",
+    "pose": "04/12/2026"
+  }
+]
+```

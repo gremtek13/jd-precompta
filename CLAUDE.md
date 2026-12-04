@@ -744,6 +744,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   (`lib/profilTra.ts`, la description Cegid v11 publiée par MyUnisoft), même règle, derrière `PROFIL_TRA_OFFERT` BAISSÉ → « EXP4 : LE PROFIL TRA ». D'un exercice validé, leur ASCII strict reçoit le texte
   remplacé par la même règle (`remplacerHorsDe`, une lettre sans son accent, sinon « ? », un point de code pour un, « œ » compris),
   nommé avant le clic ; non validé, le refus dit le remède possible (`remedeDuCaractereHorsDeLEncodage`, EXPACD2-Q1 (A)).
+  Par période (EXP-Q3 (A), 04/12/2026, `lib/exportParPeriode.ts`, `EXPORT_PAR_PERIODE_OFFERT` levé) : « Exercice entier » d'emblée, à l'octet ; un mois, un trimestre ou des bornes DANS l'exercice tranchent le fichier de l'exercice
+  (numéros d'ACD ceux de l'exercice, écriture jamais coupée, équilibre au centime, ZIP des pièces de la période, mois non couverts en attention) ; le journal des exports conçu, pas préparé → « EXP-Q3 (A) : L'EXPORT ».
 - **L'écriture libre de l'expert-comptable** (16/11/2026), conçue (`docs/conceptions/54-ecriture-libre-de-l-expert-comptable.md`) :
   une OD source du brouillon ; en trésorerie, chaque ligne de résultat sous un poste de la 2035 ou « hors de la 2035 », une charge
   ou un produit rattaché hors de la 2035 seulement (`rattacheeComptee`, EXP58-Q3 (A) : la désignation « contre la règle »
