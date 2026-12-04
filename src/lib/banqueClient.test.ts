@@ -471,12 +471,12 @@ describe('les encaissements des factures d’un client « Ventes »', () => {
 
   it('le sens de chaque état neuf, selon le sens du mouvement, avec ses factures ; tutoyé, sans un mot du cabinet', () => {
     expect(sensDeLaVente('encaissement_factures', 250, ['F2026-0002', 'F2026-0003'])).toBe('Ton cabinet a classé ce mouvement par '
-      + 'les encaissements de tes factures : il n’attend rien de toi. Facture(s) : F2026-0002, F2026-0003.')
+      + 'les encaissements de tes factures : il n’attend rien de toi. Factures : F2026-0002, F2026-0003.')
     expect(sensDeLaVente('encaissement_factures', -120, [])).toBe('Ton cabinet a classé ce débit : il défait l’encaissement '
       + 'd’une de tes factures — un chèque revenu impayé, une somme rendue. Il n’attend rien de toi.')
     expect(sensDeLaVente('encaissement_enregistre', 100, ['F2026-0001'])).toBe('L’encaissement d’une de tes factures est '
       + 'enregistré sur ce mouvement : ton cabinet le classera par cet encaissement. Il n’attend pas de pièce de toi — une pièce '
-      + 'envoyée ici ne pourrait pas lui être rattachée. Facture(s) : F2026-0001.')
+      + 'envoyée ici ne pourrait pas lui être rattachée. Facture : F2026-0001.')
     expect(sensDeLaVente('encaissement_enregistre', -360.8, [])).toBe('L’encaissement défait d’une de tes factures — un chèque '
       + 'revenu impayé, une somme rendue — est enregistré sur ce débit : ton cabinet le classera. Il n’attend pas de pièce de '
       + 'toi — une pièce envoyée ici ne pourrait pas lui être rattachée.')
@@ -551,7 +551,7 @@ describe('la facture d’avant d’un virement mixte (étape VF8h ; VF5H-Q3)', (
     expect(banque.parMouvement.get('l2')).toMatchObject({ etat: 'traite', facturesDeLaVente: [] })
     const phrase = sensDeLaVente('encaissement_factures', classe.montant, s.parMouvement.get('l2')?.facturesDeLaVente ?? [])
     expect(phrase).toBe('Ton cabinet a classé ce mouvement par les encaissements de tes factures : il n’attend rien de toi. '
-      + 'Facture(s) : F2025-0187, F2026-0002, F2025-0190.')
+      + 'Factures : F2025-0187, F2026-0002, F2025-0190.')
     expect(motsDuCabinet(phrase)).toEqual([])
   })
 })

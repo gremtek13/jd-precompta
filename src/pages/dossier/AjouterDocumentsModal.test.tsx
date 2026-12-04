@@ -170,17 +170,17 @@ describe('AjouterDocumentsModal — les bornes du seau', () => {
     Object.defineProperty(lourd, 'size', { value: 25 * 1024 * 1024 })
     await choisir([new File([HEIC], 'photo.heic'), lourd, new File(['%PDF-1.7'], 'facture.pdf', { type: 'application/pdf' })])
 
-    const bilan = [...document.querySelectorAll('p.muted')].map((p) => p.textContent).find((t) => t?.startsWith('1 fichier(s)'))
-    expect(bilan).toBe('1 fichier(s) — 2 ignoré(s) : 1 au format non pris en charge ; 1 au-delà de 20\u00a0Mo (25\u00a0Mo)')
+    const bilan = [...document.querySelectorAll('p.muted')].map((p) => p.textContent).find((t) => t?.startsWith('1 fichier'))
+    expect(bilan).toBe('1 fichier — 2 ignorés : 1 au format non pris en charge ; 1 au-delà de 20\u00a0Mo (25\u00a0Mo)')
     expect(screen.queryByText('photo.heic')).toBeNull()
     expect(screen.queryByText('scan.pdf')).toBeNull()
     expect(screen.getByText('facture.pdf')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Importer 1 fichier(s)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Importer 1 fichier' })).toBeTruthy()
   })
 
   it('un lot dont rien n’est retenu le dit, au lieu de se taire', async () => {
     await choisir([new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' })])
-    expect(screen.getByText(/Aucun fichier retenu/).textContent).toBe('Aucun fichier retenu — 1 ignoré(s) : 1 au format non pris en charge.')
+    expect(screen.getByText(/Aucun fichier retenu/).textContent).toBe('Aucun fichier retenu — 1 ignoré : 1 au format non pris en charge.')
     expect(screen.queryByRole('button', { name: /Importer/ })).toBeNull()
   })
 
@@ -209,7 +209,7 @@ describe('AjouterDocumentsModal — ce que la lecture n’a pas rendu', () => {
     await act(async () => { faux.resoudreHashs?.() })
     const badge = await screen.findByText('Classé « Facture » → Justificatifs — montant non lu, à saisir')
     expect(badge.className).toContain('badge-warning')
-    await screen.findByText(/0 importé\(s\), 1 importé\(s\) sans lecture complète, à compléter, 0 déjà présent\(s\), 0 en erreur/)
+    await screen.findByText(/0 importé, 1 importé sans lecture complète, à compléter, 0 déjà présent, 0 en erreur/)
     faux.resultat = { statut: 'ok', message: 'Importé' }
   })
 

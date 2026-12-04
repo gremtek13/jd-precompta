@@ -19,6 +19,7 @@ import { pourLEspace } from '../lib/espaceVentes'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { useAvantDeQuitter } from '../lib/avantDeQuitter'
+import { accorder, forme } from '../lib/pluriel'
 
 // « MA CAISSE » (espace client, ligne 26.6, étape C12a ; conception : HISTORIQUE.md, « LA CAISSE : LA SAISIE DU PRATICIEN ET LA
 // PIÈCE RÉGLÉE PAR LA CAISSE — LA CONCEPTION REPRISE (CAISSE-Q1 ET Q4) », § 5 et 7). L'écran du praticien qui porte la case
@@ -216,7 +217,7 @@ export default function ClientCaisse() {
     const n = v.operations.length
     await agir(
       () => appelerEnregistrerLeMois(v.operations),
-      `Enregistré${n > 1 ? 'es' : 'e'} : ${n} opération${n > 1 ? 's' : ''}.`,
+      `${forme(n, 'Enregistrée', 'Enregistrées')} : ${accorder(n, 'opération')}.`,
       'Ton mois n’a pas été enregistré (rien n’est écrit : tout part ensemble, ou rien)',
       () => setLignesDuMois(MOIS_VIDE()),
     )
@@ -476,7 +477,7 @@ export default function ClientCaisse() {
                       disabled={enCours || verdictMois?.etat !== 'permis'}
                       onClick={() => { void enregistrerLeMois() }}
                     >
-                      {`Enregistrer le mois (${operationsDuMois} opération${operationsDuMois > 1 ? 's' : ''})`}
+                      {`Enregistrer le mois (${accorder(operationsDuMois, 'opération')})`}
                     </button>
                   </div>
                 </>

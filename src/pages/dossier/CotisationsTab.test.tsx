@@ -522,7 +522,7 @@ describe('CotisationsTab — écrire les échéances payées', () => {
     const bouton = await screen.findByRole('button', { name: 'Écrire les 2' })
     await act(async () => { bouton.click() })
     expect(faux.rpcs.map((r) => r.args.p_ligne_bancaire_id)).toEqual(['l-1', 'l-2'])
-    expect(alerte).toBe('0 échéance(s) écrite(s) sur 2. 2 n’ont pas pu l’être : L\'écriture de ce mouvement est validée : elle ne se remplace plus.')
+    expect(alerte).toBe('0 échéance écrite sur 2. 2 n’ont pas pu l’être : L\'écriture de ce mouvement est validée : elle ne se remplace plus.')
   })
 
   it('suspend l’écriture quand les écritures ne sont lues qu’en partie', async () => {
@@ -623,7 +623,7 @@ describe('CotisationsTab — créer l’échéancier lu sur un avis d’appel', 
     await screen.findByText(/Ajouter une échéance/)
     const fichier = new File(['%PDF'], 'avis-urssaf.pdf', { type: 'application/pdf' })
     await act(async () => { fireEvent.change(champ, { target: { files: [fichier] } }) })
-    const creer = await screen.findByRole('button', { name: /Créer ces 2 échéance\(s\)/ })
+    const creer = await screen.findByRole('button', { name: /Créer ces 2 échéances/ })
     choisirLOrganismeDeLAvis()
     return creer
   }
@@ -655,7 +655,7 @@ describe('CotisationsTab — créer l’échéancier lu sur un avis d’appel', 
 
     await act(async () => { faux.retenue = null; faux.relacher!() })
     await waitFor(() => expect(screen.queryByText(/en cours de lecture/)).toBeNull())
-    await act(async () => { screen.getByRole('button', { name: /Créer ces 2 échéance\(s\)/ }).click() })
+    await act(async () => { screen.getByRole('button', { name: /Créer ces 2 échéances/ }).click() })
     expect(faux.insertions.filter((i) => i.table === 'cotisations_declarees')).toEqual([
       { table: 'cotisations_declarees', valeur: [expect.objectContaining({ echeance: '2026-04-05' })] },
     ])
@@ -678,7 +678,7 @@ describe('CotisationsTab — créer l’échéancier lu sur un avis d’appel', 
     faux.retenue = new Promise<void>((r) => { faux.relacher = r })
     await act(async () => { screen.getByRole('button', { name: 'Ajouter' }).click() })
 
-    const creer = screen.getByRole('button', { name: /Créer ces 2 échéance\(s\)/ })
+    const creer = screen.getByRole('button', { name: /Créer ces 2 échéances/ })
     expect(creer.hasAttribute('disabled')).toBe(true)
     expect(screen.getByText(/Les échéances du dossier sont en cours de lecture/)).toBeTruthy()
     await act(async () => { creer.click() })
@@ -686,7 +686,7 @@ describe('CotisationsTab — créer l’échéancier lu sur un avis d’appel', 
 
     await act(async () => { faux.retenue = null; faux.relacher!() })
     await waitFor(() => expect(screen.queryByText(/en cours de lecture/)).toBeNull())
-    await act(async () => { screen.getByRole('button', { name: /Créer ces 2 échéance\(s\)/ }).click() })
+    await act(async () => { screen.getByRole('button', { name: /Créer ces 2 échéances/ }).click() })
     expect(faux.insertions.filter((i) => i.table === 'cotisations_declarees').at(-1)).toEqual(
       { table: 'cotisations_declarees', valeur: [expect.objectContaining({ echeance: '2026-03-05' })] },
     )
@@ -793,7 +793,7 @@ describe('CotisationsTab — ce qu’un exercice validé a figé', () => {
     const champ = document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
 
-    const bouton = await screen.findByRole('button', { name: 'Créer ces 1 échéance(s)' })
+    const bouton = await screen.findByRole('button', { name: 'Créer cette échéance' })
     choisirLOrganismeDeLAvis()
     let alerte = ''
     vi.spyOn(window, 'alert').mockImplementation((m?: string) => { alerte = m ?? '' })
@@ -813,7 +813,7 @@ describe('CotisationsTab — ce qu’un exercice validé a figé', () => {
     const champ = document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
 
-    const bouton = await screen.findByRole('button', { name: 'Créer ces 1 échéance(s)' })
+    const bouton = await screen.findByRole('button', { name: 'Créer cette échéance' })
     choisirLOrganismeDeLAvis()
     await act(async () => { bouton.click() })
     expect(faux.misesAJour.filter((m) => m.table === 'cotisations_declarees')).toEqual([
@@ -852,7 +852,7 @@ describe('CotisationsTab — ce qu’un exercice validé a figé', () => {
     const champ = document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
 
-    const bouton = await screen.findByRole('button', { name: 'Créer ces 1 échéance(s)' })
+    const bouton = await screen.findByRole('button', { name: 'Créer cette échéance' })
     choisirLOrganismeDeLAvis()
     screen.getByText('1 échéance est datée d’un exercice validé : elle ne s’y ajoute plus, et ne sera pas créée.')
     expect(screen.getByTitle('L\'exercice 2025 est validé : une échéance ne s’y ajoute plus.').textContent).toBe('Exercice validé')
@@ -873,7 +873,7 @@ describe('CotisationsTab — ce qu’un exercice validé a figé', () => {
     const champ = document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
 
-    const bouton = await screen.findByRole('button', { name: 'Créer ces 0 échéance(s)' })
+    const bouton = await screen.findByRole('button', { name: 'Créer ces 0 échéance' })
     choisirLOrganismeDeLAvis()
     expect(bouton.hasAttribute('disabled')).toBe(true)
     await act(async () => { bouton.click() })
@@ -1167,7 +1167,7 @@ describe('CotisationsTab — l’appel définitif à une autre date que sa prév
   async function deposerLAvis() {
     const champ = document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
-    const bouton = await screen.findByRole('button', { name: 'Créer ces 1 échéance(s)' })
+    const bouton = await screen.findByRole('button', { name: 'Créer cette échéance' })
     choisirLOrganismeDeLAvis()
     await act(async () => { bouton.click() })
   }
@@ -1200,7 +1200,7 @@ describe('CotisationsTab — l’appel définitif à une autre date que sa prév
     await screen.findByText('Prévisionnel')
     const champ = document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
-    const bouton = await screen.findByRole('button', { name: 'Créer ces 1 échéance(s)' })
+    const bouton = await screen.findByRole('button', { name: 'Créer cette échéance' })
     choisirLOrganismeDeLAvis()
     // Une autre session la corrige et la rend définitive.
     faux.cotisations = [cotisation({ id: 'prev', echeance: '2026-01-20', montant_appele: 310, previsionnel: false })]
@@ -1216,14 +1216,14 @@ describe('CotisationsTab — l’appel définitif à une autre date que sa prév
     await screen.findByText('Prévisionnel')
     const champ = document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
-    await screen.findByRole('button', { name: 'Créer ces 1 échéance(s)' })
+    await screen.findByRole('button', { name: 'Créer cette échéance' })
     // Avant l'organisme, aucune ligne ne dit son sort, et rien ne se crée (COTISR-Q3 (A)).
     expect(screen.queryByText(/Remplace la prévisionnelle/)).toBeNull()
-    expect(screen.getByRole('button', { name: 'Créer ces 1 échéance(s)' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Créer cette échéance' }).hasAttribute('disabled')).toBe(true)
     choisirLOrganismeDeLAvis()
     const ligne = (await screen.findByText(/Remplace la prévisionnelle du 20\/02\/2026/)).closest('tr') as HTMLElement
     expect(ligne.textContent?.replace(/\s/g, ' ')).toBe('05/02/2026320,00 €DéfinitifRemplace la prévisionnelle du 20/02/2026 (300,00 €)')
-    await act(async () => { screen.getByRole('button', { name: 'Créer ces 1 échéance(s)' }).click() })
+    await act(async () => { screen.getByRole('button', { name: 'Créer cette échéance' }).click() })
     expect(faux.insertions.filter((i) => i.table === 'cotisations_declarees')).toEqual([])
     expect(faux.misesAJour.filter((m) => m.table === 'cotisations_declarees')).toEqual([
       { table: 'cotisations_declarees', valeur: { echeance: '2026-02-05', montant_appele: 320, previsionnel: false } },
@@ -1255,7 +1255,7 @@ describe('CotisationsTab — l’appel définitif à une autre date que sa prév
     await screen.findByText('Prévisionnel')
     const champ = document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
-    const bouton = await screen.findByRole('button', { name: 'Créer ces 1 échéance(s)' })
+    const bouton = await screen.findByRole('button', { name: 'Créer cette échéance' })
     choisirLOrganismeDeLAvis()
     expect(bouton.hasAttribute('disabled')).toBe(true)
     expect(screen.getByText(/Création suspendue : les paiements des échéances n'ont pas pu être lus en entier/)).toBeTruthy()
@@ -1338,7 +1338,7 @@ describe('CotisationsTab — une échéance proposée à une date déjà prise',
   async function deposerLAvis(n: number) {
     const champ = document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
-    const creer = await screen.findByRole('button', { name: `Créer ces ${n} échéance(s)` })
+    const creer = await screen.findByRole('button', { name: n === 1 ? 'Créer cette échéance' : `Créer ces ${n} échéances` })
     choisirLOrganismeDeLAvis()
     return creer
   }

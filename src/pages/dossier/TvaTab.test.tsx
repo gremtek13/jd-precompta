@@ -870,14 +870,14 @@ describe('l’onglet TVA', () => {
   it('dit la recette qu’aucun paiement ne rattache, au lieu de se taire sur elle', async () => {
     faux.tables.pieces = [...faux.tables.pieces, piece({ id: 'impayee', tiers: 'Client Martin', date_piece: '2027-03-20' })]
     await afficher()
-    expect(screen.getByText(/1 pièce\(s\) ne sont rattachées à aucun paiement/)).toBeTruthy()
+    expect(screen.getByText(/1 pièce n’est rattachée à aucun paiement/)).toBeTruthy()
   })
 
   it('écarte, en disant pourquoi, la recette qu’il ne sait pas placer', async () => {
     faux.tables.pieces = [...faux.tables.pieces, piece({ id: 'presse', tiers: 'Abonnés', montant_ht: 1000, montant_tva: 21, montant_ttc: 1021 })]
     faux.tables.lignes_bancaires = [...faux.tables.lignes_bancaires, paiement('presse', 1021, '2027-03-10')]
     await afficher()
-    expect(screen.getByText(/1 pièce\(s\) de la période ne sont pas dans les cases/)).toBeTruthy()
+    expect(screen.getByText(/1 pièce de la période n’est pas dans les cases/)).toBeTruthy()
     expect(screen.getByText('2,1 % : ligne T6 en France continentale, 11 dans les DOM, T4 en Corse')).toBeTruthy()
     // Près du bouton : enregistrée, la déclaration ne les liquidera pas.
     expect(screen.getByText(/Les pièces écartées ou à valider ci-dessus ne sont pas dans la déclaration qui sera enregistrée/)).toBeTruthy()
@@ -915,7 +915,7 @@ describe('l’onglet TVA', () => {
     expect(within(l08).getByText(MONTANT('1 500,00 €'))).toBeTruthy()
     expect(within(l08).getByText(MONTANT('300,00 €'))).toBeTruthy()
     expect(within(ligneDe('TVA nette due')).getByText(MONTANT('250,00 €'))).toBeTruthy()
-    fireEvent.click(screen.getByText('Les 1 recette(s) du relevé retenues, ligne par ligne'))
+    fireEvent.click(screen.getByText('1 recette du relevé retenue, ligne par ligne'))
     const ligne = ligneDe('Ventes / prestations — VIR CLIENT MARTIN')
     expect(within(ligne).getByText('20 %')).toBeTruthy()
     expect(within(ligne).getByText(MONTANT('500,00 €'))).toBeTruthy()
@@ -939,7 +939,7 @@ describe('l’onglet TVA', () => {
     faux.tables.lignes_bancaires = [...faux.tables.lignes_bancaires, encaissementAffecte({ taux_tva: null })]
     await afficher()
     expect(within(ligneDe('Taux normal 20 %')).getByText(MONTANT('1 000,00 €'))).toBeTruthy()
-    expect(screen.getByText(/1 recette\(s\) du relevé encaissée\(s\) dans la période ne sont pas dans les cases/)).toBeTruthy()
+    expect(screen.getByText(/1 recette du relevé encaissée dans la période n’est pas dans les cases/)).toBeTruthy()
     expect(within(ligneDe('Ventes / prestations — VIR CLIENT MARTIN')).getByText(/réaffectez-la en choisissant son taux/)).toBeTruthy()
   })
 
@@ -1018,8 +1018,8 @@ describe('l’onglet TVA', () => {
     await afficher()
     await act(async () => { screen.getByRole('button', { name: 'Retirer' }).click() })
     expect(confirmer.mock.calls[0][0]).toBe(
-      'Retirer la déclaration du 4e trimestre 2026 ? Son écriture de liquidation part avec elle, 1 mouvement(s) qui la paient '
-      + 'retournent à traiter sans leur écriture et le crédit qu’elle reporte ne sera plus proposé sur la déclaration suivante.',
+      'Retirer la déclaration du 4e trimestre 2026 ? Son écriture de liquidation part avec elle, 1 mouvement qui la paie '
+      + 'retourne à traiter sans leur écriture et le crédit qu’elle reporte ne sera plus proposé sur la déclaration suivante.',
     )
     // Refusée, rien ne part.
     expect(faux.rpcs).toEqual([])
@@ -1142,7 +1142,7 @@ describe('TvaTab — les ventes facturées', () => {
     expect(screen.getByText(/Exemplaires d’une facture source, que la CA3 ne compte pas/).textContent)
       .toMatch(/\(1\) : Exemplaire CLIENT FICTIF\.$/)
     // La vente facturée retenue, ligne par ligne.
-    fireEvent.click(screen.getByText('Les 1 vente(s) facturée(s) retenues, ligne par ligne'))
+    fireEvent.click(screen.getByText('1 vente facturée retenue, ligne par ligne'))
     const retenue = ligneDe('F2027-0042 (CLIENT FICTIF)')
     expect(within(retenue).getByText('encaissement')).toBeTruthy()
     expect(within(retenue).getByText(MONTANT('500,00 €'))).toBeTruthy()
@@ -1282,7 +1282,7 @@ describe('TvaTab — les ventes facturées', () => {
     await afficher()
     expect(screen.getByText(/Ventes facturées que la CA3 ne compte pas \(1\)/).textContent)
       .toContain("F2027-0043 (CLIENT SANS LIGNE) — la facture n'a aucune ligne")
-    const nonPlacee = screen.getByText(/1 vente\(s\) facturée\(s\) de la période ne sont pas dans les cases ci-dessus/)
+    const nonPlacee = screen.getByText(/1 vente facturée de la période n’est pas dans les cases ci-dessus/)
     expect(nonPlacee.textContent).toMatch(/F2027-0044 \(CLIENT PRESSE\) à 2,1 %, 1\s000,00\s€ hors taxe et 21,00\s€ de TVA \(2,1 % : ligne T6/)
     // Écartée, elle n'entre dans aucune case : la ligne 20 % reste celle de la pièce et de la facture source.
     expect(within(ligneDe('Taux normal 20 %')).getByText(MONTANT('1 500,00 €'))).toBeTruthy()
@@ -1413,7 +1413,7 @@ describe('TvaTab — les recettes de caisse', () => {
     const l08 = ligneDe('Taux normal 20 %')
     expect(within(l08).getByText(MONTANT('1 100,00 €'))).toBeTruthy()
     expect(within(l08).getByText(MONTANT('220,00 €'))).toBeTruthy()
-    fireEvent.click(screen.getByText('Les 1 recette(s) de caisse retenues, ligne par ligne'))
+    fireEvent.click(screen.getByText('1 recette de caisse retenue, ligne par ligne'))
     const ligne = ligneDe('Recettes en espèces du 12/03/2027 — Ventes / prestations')
     expect(within(ligne).getByText(MONTANT('100,00 €'))).toBeTruthy()
     expect(within(ligne).getByText(MONTANT('20,00 €'))).toBeTruthy()

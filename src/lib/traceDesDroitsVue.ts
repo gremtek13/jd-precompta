@@ -7,6 +7,7 @@ import { jourEtHeureAParis } from './parametresFacturation'
 import { ACCES_DANS_LA_TRACE_PREVU } from './traceDesDroits'
 import { CASE_DOSSIER_PREVUE } from './caseDossier'
 import type { TraceDesDroits } from './types'
+import { accorderLeGroupe, forme } from './pluriel'
 
 // LA TRACE DES DROITS D'UN ACCÈS, À L'ÉCRAN DU CABINET (espace client, étape P1-trace, ligne 51.5 ; la table et son
 // déclencheur : lib/traceDesDroits.ts). Ce module dit COMMENT se lit une ligne de la trace — ses mots, son auteur, ses
@@ -127,7 +128,7 @@ export function traceDeLaLecture(
   const motifs: string[] = []
   if (!lecture.complete) motifs.push(lecture.motif ?? 'lecture incomplète')
   if (ecartees > 0) {
-    motifs.push(`${ecartees} ligne(s) portent un droit, un geste ou une date que cet écran ne connaît pas`)
+    motifs.push(`${accorderLeGroupe(ecartees, 'ligne[s]')} ${forme(ecartees, 'porte', 'portent')} un droit, un geste ou une date que cet écran ne connaît pas`)
   }
   return { lignes: ordreDeLaTrace(lignes), motif: motifs.length === 0 ? null : motifs.join(' ; ') }
 }

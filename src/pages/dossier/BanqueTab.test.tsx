@@ -4690,16 +4690,16 @@ describe('BanqueTab — la connexion bancaire', () => {
     await recuperer()
     // Le relevé de l'onglet : le mouvement déjà importé d'un fichier est écarté de l'import.
     expect(screen.getByText('1 à importer').parentElement!.textContent).toContain('1 déjà dans un relevé importé en fichier')
-    await act(async () => { screen.getByRole('button', { name: 'Importer les 1 mouvement(s)' }).click() })
+    await act(async () => { screen.getByRole('button', { name: 'Importer 1 mouvement' }).click() })
     // Les règles de l'onglet : le statut écrit est celui qu'elles décident.
     const importe = faux.upserts.find((u) => u.table === 'lignes_bancaires')
     expect(importe?.valeur).toEqual([expect.objectContaining({ id_externe: 'eb:r:assurance', statut: 'ignoree' })])
     // Le rechargement de l'onglet : relue, la carte sait que ce mouvement est désormais au relevé — une
     // seconde récupération ne le proposerait plus. Sans lui, elle le reproposerait jusqu'à recharger la page.
-    await screen.findByText(/1 mouvement\(s\) importé\(s\) dans le relevé/)
+    await screen.findByText(/1 mouvement importé dans le relevé/)
     await recuperer()
     const apercu = (await screen.findByText('0 à importer')).parentElement!.textContent!
-    expect(apercu).toContain('1 déjà importé(s)')
+    expect(apercu).toContain('1 déjà importé,')
   })
 
   it('une lecture partielle du relevé suspend l’import de la banque', async () => {
@@ -4709,7 +4709,7 @@ describe('BanqueTab — la connexion bancaire', () => {
     rendre()
     await recuperer()
     expect(screen.getByText(/Import suspendu : une lecture de l'onglet est incomplète/)).toBeTruthy()
-    expect((screen.getByRole('button', { name: /^Importer les/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: /^Importer \d/ }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('une lecture partielle des règles « toujours ignorer » la suspend aussi', async () => {
@@ -4720,7 +4720,7 @@ describe('BanqueTab — la connexion bancaire', () => {
     rendre()
     await recuperer()
     expect(screen.getByText(/Import suspendu : une lecture de l'onglet est incomplète/)).toBeTruthy()
-    expect((screen.getByRole('button', { name: /^Importer les/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: /^Importer \d/ }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('une lecture complète n’est pas suspendue — le garde symétrique', async () => {
@@ -4729,7 +4729,7 @@ describe('BanqueTab — la connexion bancaire', () => {
     rendre()
     await recuperer()
     expect(screen.queryByText(/Import suspendu/)).toBeNull()
-    expect((screen.getByRole('button', { name: /^Importer les/ }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('button', { name: /^Importer \d/ }) as HTMLButtonElement).disabled).toBe(false)
   })
   // LIGNE 26.6 (d) : la frontière de validation vient de l'onglet — la carte, montée seule, reçoit la sienne écrite à
   // la main. Le mouvement de juin 2025 déjà importé d'un fichier reste « déjà dans un relevé » ; l'autre tombe dans
@@ -6223,7 +6223,7 @@ describe('BanqueTab — l’import attend la fin de la lecture du relevé', () =
     const recuperer = await screen.findByRole('button', { name: 'Récupérer les mouvements' })
     await act(async () => { recuperer.click() })
     // Contre un relevé pas encore lu, les deux paraissent à importer : le bouton les compte, mais ne part pas.
-    const bouton = await screen.findByRole('button', { name: 'Importer les 2 mouvement(s)' }) as HTMLButtonElement
+    const bouton = await screen.findByRole('button', { name: 'Importer 2 mouvements' }) as HTMLButtonElement
     // Dit deux fois, et c'est juste : par l'aperçu de la banque, et par l'import d'un fichier juste en dessous.
     expect(screen.getAllByText(attente)).toHaveLength(2)
     expect(bouton.disabled).toBe(true)
@@ -6231,7 +6231,7 @@ describe('BanqueTab — l’import attend la fin de la lecture du relevé', () =
     expect(faux.upserts.filter((u) => u.table === 'lignes_bancaires')).toEqual([])
 
     await revenir()
-    await act(async () => { screen.getByRole('button', { name: 'Importer les 1 mouvement(s)' }).click() })
+    await act(async () => { screen.getByRole('button', { name: 'Importer 1 mouvement' }).click() })
     const importe = faux.upserts.filter((u) => u.table === 'lignes_bancaires')
     expect(importe).toHaveLength(1)
     expect(importe[0].valeur).toEqual([expect.objectContaining({ id_externe: 'eb:r:assurance', statut: 'ignoree' })])
@@ -6435,7 +6435,7 @@ describe('Relecture — import d’un relevé CSV', () => {
     rendre()
     const bouton = await deposer(CSV_JUMEAUX, 2)
     await act(async () => { bouton.click() })
-    expect(confirmation).toHaveBeenCalledWith(expect.stringMatching(/« releve-mars\.csv » — 1 mouvement\(s\) du 05\/03\/2025 au 05\/03\/2025/))
+    expect(confirmation).toHaveBeenCalledWith(expect.stringMatching(/« releve-mars\.csv » — 1 mouvement du 05\/03\/2025 au 05\/03\/2025/))
     expect(insere()).toHaveLength(1)
     expect(alertes).toEqual([expect.stringContaining('1 ligne importée, 1 déjà présente, ignorée, 2 lignes de solde écartées.')])
   })
@@ -6463,7 +6463,7 @@ describe('Relecture — import d’un relevé CSV', () => {
     await act(async () => { fireEvent.change(document.getElementById('mode')!, { target: { value: 'debit_credit' } }) })
     await act(async () => { bouton.click() })
     expect(insere().map((l) => [l.libelle, l.montant])).toEqual([['VIR CPAM', 120]])
-    expect(alertes).toEqual([expect.stringContaining('1 ligne importée, 1 ignorée(s) (1 montant illisible).')])
+    expect(alertes).toEqual([expect.stringContaining('1 ligne importée, 1 ignorée (1 montant illisible).')])
   })
   it('écarte aussi une ligne sans montant, et une opération à zéro', async () => {
     reinitialiser()
@@ -6472,7 +6472,7 @@ describe('Relecture — import d’un relevé CSV', () => {
     const bouton = await deposer('Date;Libellé;Débit;Crédit\n05/03/2025;FRAIS OFFERTS;0,00;\n06/03/2025;COMMENTAIRE;;\n07/03/2025;VIR CPAM;;120,00\n', 1)
     await act(async () => { bouton.click() })
     expect(insere().map((l) => l.montant)).toEqual([120])
-    expect(alertes).toEqual([expect.stringContaining('2 ignorée(s) (1 sans montant, 1 montant nul)')])
+    expect(alertes).toEqual([expect.stringContaining('2 ignorées (1 sans montant, 1 montant nul)')])
   })
 
   // Export Crédit Agricole (fictif) : débits POSITIFS dans « Débit euros », en windows-1252 avec ses accents.
@@ -6619,7 +6619,7 @@ describe('Relecture — import d’un relevé CSV', () => {
     const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false)
     rendre()
     const bouton = await deposer(CSV_MARS, 2)
-    expect(screen.getByText(/recouvre celle d’un relevé déjà importé : « releve-mars\.pdf » — 2 mouvement\(s\) du 02\/03\/2025 au 28\/03\/2025/)).toBeTruthy()
+    expect(screen.getByText(/recouvre celle d’un relevé déjà importé : « releve-mars\.pdf » — 2 mouvements du 02\/03\/2025 au 28\/03\/2025/)).toBeTruthy()
     await act(async () => { bouton.click() })
     expect(confirmation).toHaveBeenCalledWith(expect.stringMatching(/releve-mars\.pdf[\s\S]*Importer quand même \?/))
     expect(insere()).toEqual([])
@@ -7464,7 +7464,7 @@ describe('BanqueTab — la date de valeur d’un relevé (EXP58-Q4)', () => {
     const bouton = await deposer()
     expect((document.getElementById('colDateValeur') as HTMLSelectElement).value).toBe('1')
     expect(screen.getByRole('columnheader', { name: 'Date de valeur' })).toBeTruthy()
-    expect(screen.getByText('Date de valeur gardée sur 2 opération(s).')).toBeTruthy()
+    expect(screen.getByText('Date de valeur gardée sur 2 opérations.')).toBeTruthy()
     await act(async () => { bouton.click() })
     const lot = faux.insertions.filter((i) => i.table === 'lignes_bancaires')
     expect(lot).toHaveLength(1)

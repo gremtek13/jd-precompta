@@ -5,6 +5,7 @@ import {
 import { lireDateDeValeur, type DatesDeValeurDuFichier, type LectureDeLaDateDeValeur } from './dateDeValeur'
 import { formatDate, formatMoney } from './format'
 import { aLaFormeDUnSolde, lignesATrancher, lignesDeSolde } from './soldeReleve'
+import { accorder, accorderLeGroupe, formeDuGroupe, forme } from './pluriel'
 
 // L'IMPORT D'UN RELEVÉ BANCAIRE PAR FICHIER, ce qui se décide avant d'écrire : l'interprétation des lignes (opérations,
 // soldes, lignes écartées et leur raison), le dédoublonnage contre le relevé déjà en base, le recouvrement d'une période
@@ -207,8 +208,8 @@ export function phraseDuSoldeCourant(sc: SoldeCourant | undefined): string | nul
   }
   switch (sc.raison) {
     case 'lignes écartées':
-      return `La colonne du solde courant se tait : ${sc.nombre} ligne(s) écartée(s) dont la date ou le montant ne se lit pas `
-        + `pouvaient être des mouvements, et leur montant manquerait à l’arithmétique${suite}`
+      return `La colonne du solde courant se tait : ${accorderLeGroupe(sc.nombre, 'ligne[s] écartée[s]')} dont la date ou le montant ne se lit pas `
+        + `${formeDuGroupe(sc.nombre, '[pouvait être un mouvement|pouvaient être des mouvements]')}, et ${forme(sc.nombre, 'son', 'leur')} montant manquerait à l’arithmétique${suite}`
     case 'solde absent':
       return `La colonne du solde courant se tait : l’opération du ${formatDate(sc.date)} (${formatMoney(sc.montant)}) n’y porte `
         + `pas de solde lisible${suite}`
@@ -241,8 +242,8 @@ export function phraseDeLOrigineDesSoldes(r: Pick<ReleveInterprete, 'soldeCouran
 // Ce que l'aperçu dit des dates en temps universel (BANQ-Q3).
 export function phraseDesDatesUniverselles(d: ReleveInterprete['datesEnTempsUniversel']): string | null {
   if (!d) return null
-  return `Dates en temps universel (UTC), ramenées au jour de Paris : ${d.ramenees} opération(s)`
-    + (d.changeesDeJour > 0 ? `, dont ${d.changeesDeJour} change(nt) de jour (une heure tardive en temps universel est déjà le lendemain à Paris).` : ', aucune ne change de jour.')
+  return `Dates en temps universel (UTC), ramenées au jour de Paris : ${accorder(d.ramenees, 'opération')}`
+    + (d.changeesDeJour > 0 ? `, dont ${d.changeesDeJour} ${forme(d.changeesDeJour, 'change', 'changent')} de jour (une heure tardive en temps universel est déjà le lendemain à Paris).` : ', aucune ne change de jour.')
 }
 
 // ── Les soldes de début et de fin de période de la Caisse d'Épargne (BANQ-Q2 (A), 28/11/2026) ──────────────────────────────
@@ -437,7 +438,7 @@ export function refusDesLignesATrancher(aTrancher: ReleveInterprete['aTrancher']
 export function phraseDesEcartees(ecartees: ReleveInterprete['ecartees']): string | null {
   const total = ecartees.reduce((s, e) => s + e.nombre, 0)
   if (total === 0) return null
-  return `${total} ignorée(s) (${ecartees.map((e) => `${e.nombre} ${e.raison}`).join(', ')})`
+  return `${accorderLeGroupe(total, 'ignorée[s]')} (${ecartees.map((e) => `${e.nombre} ${e.raison}`).join(', ')})`
 }
 
 // Ce que l'aperçu dit d'un sens qui ne se vérifie pas : en montant signé, un relevé sans aucun débit est presque toujours un
@@ -545,7 +546,7 @@ export function recouvrements(
 export function phraseDesRecouvrements(liste: readonly Recouvrement[]): string | null {
   if (liste.length === 0) return null
   const noms = liste.map((r) => `${r.source === null ? 'des mouvements sans fichier d’origine (connexion bancaire, import ancien)' : `« ${r.source} »`}`
-    + ` — ${r.mouvements} mouvement(s) du ${formatDate(r.du)} au ${formatDate(r.au)}`)
+    + ` — ${accorder(r.mouvements, 'mouvement')} du ${formatDate(r.du)} au ${formatDate(r.au)}`)
   return `La période de ce relevé recouvre celle d’un relevé déjà importé : ${noms.join(' ; ')}. Si c’est le même relevé sous un `
     + 'autre format (PDF puis CSV, par exemple), ses mouvements entreraient deux fois : le dédoublonnage ne reconnaît que les '
     + 'mêmes date, libellé et montant, et aucun écran ne retire un mouvement importé.'

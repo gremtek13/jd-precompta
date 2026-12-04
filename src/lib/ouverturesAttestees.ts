@@ -1,4 +1,5 @@
 import type { AuteurDUneOuverture } from './types'
+import { accorderLeGroupe, forme } from './pluriel'
 
 // QUI A OUVERT UN ACCÈS CLIENT (espace client, ligne 51.5 ; P1TQ2-Q1, tranchée par le cabinet le 16/11/2026, contre la
 // recommandation : « (A) Nommer le compte du cabinet »). La migration `auteur_des_ouvertures_d_acces`, en production depuis le
@@ -49,7 +50,7 @@ export function ouverturesDeLaLecture(lecture: {
   }
   const motifs: string[] = []
   if (!lecture.complete) motifs.push(lecture.motif ?? 'lecture incomplète')
-  if (ecartees > 0) motifs.push(`${ecartees} attestation(s) d’ouverture illisible(s)`)
+  if (ecartees > 0) motifs.push(`${accorderLeGroupe(ecartees, 'attestation[s]')} d’ouverture ${forme(ecartees, 'illisible')}`)
   return { parTrace, motif: motifs.length === 0 ? null : motifs.join(' ; ') }
 }
 

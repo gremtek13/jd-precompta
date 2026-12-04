@@ -142,7 +142,7 @@ describe('la lecture jugée', () => {
   it('une ligne aux mots inconnus se compte et rend la lecture partielle, même sur une lecture entière', () => {
     const jugee = traceDeLaLecture({ lignes: [brute(), brute({ id: 't2', droit: 'inconnu' })], complete: true, motif: null })
     expect(jugee.lignes.map((l) => l.id)).toEqual(['t1'])
-    expect(jugee.motif).toContain('1 ligne(s) portent un droit, un geste ou une date que cet écran ne connaît pas')
+    expect(jugee.motif).toContain('1 ligne porte un droit, un geste ou une date que cet écran ne connaît pas')
   })
 
   it('range les plus récentes d’abord, l’identifiant départageant deux instants égaux', () => {
@@ -252,7 +252,7 @@ describe('l’accès lui-même dans la trace (P1T-Q2)', () => {
     expect(ligneDeTrace(arrivee, false)).toBeNull()
     const jugee = traceDeLaLecture({ lignes: [brute(), arrivee], complete: true, motif: null }, false)
     expect(jugee.lignes.map((l) => l.id)).toEqual(['t1'])
-    expect(jugee.motif).toContain('1 ligne(s) portent un droit, un geste ou une date que cet écran ne connaît pas')
+    expect(jugee.motif).toContain('1 ligne porte un droit, un geste ou une date que cet écran ne connaît pas')
   })
 
   it('ce que la carte dit de la trace suit l’export : levé dès que la migration y est', () => {

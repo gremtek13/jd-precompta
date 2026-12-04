@@ -117,7 +117,7 @@ describe('la règle de l’écran', () => {
       lignes: [attestation('a1'), attestation('a2', { trace_id: 't-a1' }), attestation('a3', { auteur_id: '' })], complete: true, motif: null,
     })
     expect([...lues.parTrace]).toEqual([['t-a1', 'u-chef']])
-    expect(lues.motif).toBe('2 attestation(s) d’ouverture illisible(s)')
+    expect(lues.motif).toBe('2 attestations d’ouverture illisibles')
     expect(ouverturesDeLaLecture({ lignes: [], complete: false, motif: 'coupée' }).motif).toBe('coupée')
     expect(ouverturesDeLaLecture({ lignes: [attestation('a1')], complete: true, motif: null }).motif).toBeNull()
   })

@@ -10,6 +10,8 @@
 //   de style montre l'une ou l'autre selon que l'appareil survole ou non (`@media (hover: none), (pointer: coarse)`), jamais
 //   d'après l'agent du navigateur. La zone elle-même n'ouvre rien : la phrase du doigt renvoie aux deux boutons en dessous.
 
+import { accorderLeGroupe } from './pluriel'
+
 /** La phrase de la zone à la souris : on y glisse des fichiers. */
 export const ZONE_A_LA_SOURIS = 'Glisse tes fichiers ici'
 
@@ -19,5 +21,5 @@ export const ZONE_AU_DOIGT = 'Choisis tes fichiers ou prends une photo'
 /** La ligne du succès d'un lot : le nombre de fichiers dont la ligne est revenue de la base, `null` sans aucun. */
 export function succesDuDepot(envoyes: number): string | null {
   if (!Number.isInteger(envoyes) || envoyes <= 0) return null
-  return envoyes === 1 ? '1 fichier envoyé' : `${envoyes} fichiers envoyés`
+  return accorderLeGroupe(envoyes, 'fichier[s] envoyé[s]')
 }

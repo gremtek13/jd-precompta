@@ -56,6 +56,7 @@ import {
 import { lueAvecSaDescription, lueAvecSaPart } from '../../lib/gestesDesEcheances'
 import { AIDE_DE_LA_PART, AUTRES_IMPOTS_DES_COTISATIONS_PREVUS, lireLaPartAutresImpots } from '../../lib/autresImpotsDesCotisations'
 import ReunirEcheancesModal from './ReunirEcheancesModal'
+import { accorderLeGroupe, accorder } from '../../lib/pluriel'
 
 // Palier 5, brique 4 — suivi des cotisations sociales. Saisie manuelle des appels et versements
 // URSSAF (montants connus tardivement, jamais déductibles d'un relevé bancaire seul) et calcul
@@ -345,7 +346,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       }
       if (echecs.length > 0) {
         window.alert(
-          `${aEcrire.length - echecs.length} échéance(s) écrite(s) sur ${aEcrire.length}. `
+          `${accorderLeGroupe(aEcrire.length - echecs.length, 'échéance[s] écrite[s]')} sur ${aEcrire.length}. `
           + `${echecs.length} n’ont pas pu l’être : ${echecs[0]}`,
         )
       }
@@ -1122,7 +1123,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
               disabled={creantEcheances || cotisationsIncompletes !== null || remplacementsInconnus || loading || organismeAttendu || proposeesOuvertes.length === 0}
               onClick={creerEcheancesProposees}
             >
-              {creantEcheances ? 'Création…' : `Créer ces ${proposeesOuvertes.length} échéance(s)`}
+              {creantEcheances ? 'Création…' : proposeesOuvertes.length === 1 ? 'Créer cette échéance' : `Créer ces ${accorder(proposeesOuvertes.length, 'échéance')}`}
             </button>
             <button className="btn btn-outline btn-sm" onClick={() => { setEcheancesProposees([]); setOrganismeDeLAvis('') }}>Ignorer</button>
           </div>

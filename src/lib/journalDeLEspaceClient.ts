@@ -1,5 +1,6 @@
 import { estLeClient, type AccesDuDossier } from './auteursVentes'
 import { ajouterJours, dateAParis } from './format'
+import { accorder } from './pluriel'
 
 // LE JOURNAL DES ÉVÈNEMENTS DE L'ESPACE CLIENT, RECONSTITUÉ (espace client, étape B9b ; la carte P10 de la Vue d'ensemble,
 // « Espace client : ce qui a bougé depuis le … » ; conception : HISTORIQUE.md, « L'ESPACE CLIENT, LOGICIEL DE GESTION DU
@@ -178,7 +179,7 @@ export function phraseDuCompte(journal: Extract<JournalDeLEspaceClient, { etat: 
   const { total, evenements } = journal
   if (total === 0) return 'Aucun geste du client depuis son espace sur la période.'
   if (evenements.length < total) return `Les ${evenements.length} plus récents sur ${total} évènements.`
-  return total === 1 ? '1 évènement.' : `${total} évènements.`
+  return `${accorder(total, 'évènement')}.`
 }
 
 // ── LE JOURNAL CÔTÉ CLIENT : « Ce qui a bougé », dans « Mon analyse » (étape B9c) ──────────────────────────────────────
@@ -294,7 +295,7 @@ export function phraseDuCompteDuClient(journal: Extract<JournalDuClient, { etat:
   const { total, evenements } = journal
   if (total === 0) return 'Rien n’a bougé sur la période.'
   if (evenements.length < total) return `Les ${evenements.length} plus récents sur ${total} évènements.`
-  return total === 1 ? '1 évènement.' : `${total} évènements.`
+  return `${accorder(total, 'évènement')}.`
 }
 
 /** Ce que le journal ne montre pas faute de case, dit au client ; `null` quand ses cases ouvrent tout. */

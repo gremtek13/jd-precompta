@@ -62,9 +62,9 @@ describe('phraseDesDatesDeValeur', () => {
   })
 
   it('compte les gardées, celles que le fichier ne porte pas, et chaque raison d’écart', () => {
-    expect(phraseDesDatesDeValeur({ gardees: 3, sans: 0, illisibles: 0, eloignees: 0 })).toBe('Date de valeur gardée sur 3 opération(s).')
+    expect(phraseDesDatesDeValeur({ gardees: 3, sans: 0, illisibles: 0, eloignees: 0 })).toBe('Date de valeur gardée sur 3 opérations.')
     expect(phraseDesDatesDeValeur({ gardees: 2, sans: 1, illisibles: 1, eloignees: 2 })).toBe(
-      'Date de valeur gardée sur 2 opération(s) ; 1 sans date de valeur dans le fichier ; 3 non gardée(s) (1 illisible(s), '
+      'Date de valeur gardée sur 2 opérations ; 1 sans date de valeur dans le fichier ; 3 non gardées (1 illisible, '
       + '2 à plus de 92 jours de la date d’opération) : ces mouvements s’importent sans elle.')
   })
 })

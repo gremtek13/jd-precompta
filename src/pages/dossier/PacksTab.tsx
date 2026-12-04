@@ -8,6 +8,7 @@ import type { Pack, Piece } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
 import { ouvrirApercu } from '../../lib/apercu'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { accorderLeGroupe, forme } from '../../lib/pluriel'
 
 // Période proposée par défaut : le mois précédent en entier. Calculée sur le calendrier civil plutôt
 // que via `Date.toISOString()`, qui rendait la veille du bon jour à Paris (minuit local = 22 h UTC la
@@ -160,10 +161,10 @@ export default function PacksTab({ dossierId, dossierNom }: { dossierId: string;
       // aucun pack, et rien ne le signalait jusqu'ici.
       const avertissements: string[] = []
       if (manquantes.length > 0) {
-        avertissements.push(`${manquantes.length} pièce(s) n'ont pas pu être ajoutées à l'archive (fichier introuvable) : ${manquantes.slice(0, 3).join(', ')}${manquantes.length > 3 ? '…' : ''}. Voir l'onglet « Pièces manquantes » du récapitulatif.`)
+        avertissements.push(`${accorderLeGroupe(manquantes.length, 'pièce[s] [n\'a|n\'ont] pas pu être ajoutée[s] à l\'archive')} (fichier introuvable) : ${manquantes.slice(0, 3).join(', ')}${manquantes.length > 3 ? '…' : ''}. Voir l'onglet « Pièces manquantes » du récapitulatif.`)
       }
       if (sansDate.length > 0) {
-        avertissements.push(`${sansDate.length} pièce(s) validée(s) de ce dossier n'ont pas de date : elles ne figurent dans aucun pack, quelle que soit la période — ${sansDate.slice(0, 3).join(', ')}${sansDate.length > 3 ? '…' : ''}. Leur donner une date pour qu'elles y entrent. Voir l'onglet « Pièces sans date ».`)
+        avertissements.push(`${accorderLeGroupe(sansDate.length, 'pièce[s] validée[s] de ce dossier [n\'a|n\'ont] pas de date')} : ${forme(sansDate.length, 'elle ne figure', 'elles ne figurent')} dans aucun pack, quelle que soit la période — ${sansDate.slice(0, 3).join(', ')}${sansDate.length > 3 ? '…' : ''}. Leur donner une date pour ${forme(sansDate.length, 'qu\'elle y entre', 'qu\'elles y entrent')}. Voir l'onglet « Pièces sans date ».`)
       }
       if (avertissements.length > 0) setError(`Pack généré, mais : ${avertissements.join(' ')}`)
       await loadPacks()
@@ -200,13 +201,13 @@ export default function PacksTab({ dossierId, dossierNom }: { dossierId: string;
 
         {apercu && (
           <p className="muted">
-            {apercu.nbValidees} pièce(s) validée(s) — {formatMoney(apercu.total)}
+            {accorderLeGroupe(apercu.nbValidees, 'pièce[s] validée[s]')} — {formatMoney(apercu.total)}
             {apercu.nbAValider > 0 && (
-              <span style={{ color: 'var(--color-warning)' }}> · {apercu.nbAValider} pièce(s) encore à valider dans cette période, non incluses</span>
+              <span style={{ color: 'var(--color-warning)' }}> · {accorderLeGroupe(apercu.nbAValider, 'pièce[s] encore à valider')} dans cette période, {forme(apercu.nbAValider, 'non incluse', 'non incluses')}</span>
             )}
             {apercu.sansDate > 0 && (
               <span style={{ color: 'var(--color-warning)' }}>
-                {' '}· {apercu.sansDate} pièce(s) validée(s) sans date — elles n’entrent dans AUCUNE
+                {' '}· {accorderLeGroupe(apercu.sansDate, 'pièce[s] validée[s]')} sans date — {forme(apercu.sansDate, 'elle n’entre', 'elles n’entrent')} dans AUCUNE
                 période et seront recensées à part dans le récapitulatif
               </span>
             )}

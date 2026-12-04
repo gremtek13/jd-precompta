@@ -22,6 +22,7 @@ import type {
   DeclarationEreportingHorsApplication, FactureEmise, Piece, PieceEcarteeEreporting, PieceHorsDeFrance,
   PieceHorsDeFranceTaux, RegimeEreporting, SourceDeclarationEreporting,
 } from './types'
+import { accorder, accorderLeGroupe } from './pluriel'
 
 // CE QUE LA FENÊTRE DE L'E-REPORTING DIT, ET CE QU'ELLE CALCULE POUR LE DIRE (ligne 28.5, étape e5c, phase C). Un module PUR
 // d'affichage : il ne lit ni la base ni l'horloge — l'appelant lui passe ce qu'il a lu EN ENTIER (lib/ereportingLecture.ts),
@@ -451,7 +452,7 @@ export function nomDeLaSource(source: SourceEreporting, s: Pick<SourcesEreportin
 export function sourcesDuRefus(r: RefusEreporting, s: Pick<SourcesEreporting, 'pieces' | 'fiches' | 'factures' | 'encaissements'>): string {
   const noms = [...new Set(r.sources.filter((x) => x.genre !== 'lecture').map((x) => nomDeLaSource(x, s)))]
   if (noms.length === 0) return ''
-  return noms.slice(0, 5).join(', ') + (noms.length > 5 ? ` et ${noms.length - 5} autre(s)` : '')
+  return noms.slice(0, 5).join(', ') + (noms.length > 5 ? ` et ${accorderLeGroupe(noms.length - 5, 'autre[s]')}` : '')
 }
 
 /** Ce qui est vu dans la période et n'entre pas dans la déclaration, ou pas en entier. */
@@ -565,8 +566,8 @@ export function motsDeLaDifference(d: DifferenceDOperation, objet: ObjetEreporti
   // (`etatDeLaDeclaration`), et « une source de plus, une de moins » ne dirait que cela. Pour des ventes ou des paiements,
   // ce sont des factures ou des encaissements entrés ou sortis de l'agrégat.
   const sources = objet === 'achats' ? [] : [
-    d.sourcesAjoutees.length > 0 ? `${d.sourcesAjoutees.length} source(s) de plus` : null,
-    d.sourcesRetirees.length > 0 ? `${d.sourcesRetirees.length} source(s) de moins` : null,
+    d.sourcesAjoutees.length > 0 ? `${accorder(d.sourcesAjoutees.length, 'source')} de plus` : null,
+    d.sourcesRetirees.length > 0 ? `${accorder(d.sourcesRetirees.length, 'source')} de moins` : null,
   ].filter((x) => x !== null)
   return `${nom} a changé : ${[...champs, ...sources].join(', ')}.`
 }

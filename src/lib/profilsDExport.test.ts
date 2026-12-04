@@ -279,7 +279,7 @@ describe('le caractère hors de Windows-1252 d’un exercice validé (EXPACD-Q2)
   it('au-delà du plafond, les écritures se comptent', () => {
     const lignes = Array.from({ length: REFUS_NOMMES_AU_PLUS + 2 }, (_, i) => ligne18({ num: `BQ${String(i + 1).padStart(5, '0')}`, libelle: 'ă' }))
     const { remplacements } = remplacerHorsDeWindows1252(fec18(...lignes))
-    expect(phraseDUnRemplacement(remplacements[0])).toMatch(/BQ00011 et BQ00012 \(et 2 autre\(s\)\)\.$/)
+    expect(phraseDUnRemplacement(remplacements[0])).toMatch(/BQ00011 et BQ00012 \(et 2 autres\)\.$/)
   })
 })
 
@@ -321,7 +321,7 @@ describe('les refus, avant tout fichier', () => {
     expect(r.ok).toBe(false)
     if (!r.ok) {
       expect(r.refus).toHaveLength(REFUS_NOMMES_AU_PLUS + 1)
-      expect(r.refus.at(-1)).toBe('… et 3 autre(s) du même genre.')
+      expect(r.refus.at(-1)).toBe('… et 3 autres du même genre.')
     }
   })
 

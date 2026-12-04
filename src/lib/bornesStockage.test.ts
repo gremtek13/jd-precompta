@@ -196,10 +196,10 @@ describe('le bilan d’un lot, sans nom de fichier', () => {
       refusDUnePiece(fichier('c.docx')), refusDUnePiece(pesant(fichier('d.pdf'), 31 * 1024 * 1024)),
     ])
     expect(bilanDesRefus('pieces', refus.filter((r) => r !== null)))
-      .toBe('4 ignoré(s) : 2 au format non pris en charge ; 2 au-delà de 20 Mo (22,4 Mo, 31 Mo)')
+      .toBe('4 ignorés : 2 au format non pris en charge ; 2 au-delà de 20 Mo (22,4 Mo, 31 Mo)')
     expect(bilanDesRefus('pieces', [])).toBe('')
     expect(bilanDesRefus('pieces', [(await refusDUnePiece(pesant(fichier('e.pdf'), TAILLE_MAX_PIECE + 1)))!]))
-      .toBe('1 ignoré(s) : 1 au-delà de 20 971 520 octets (20 971 521 octets)')
+      .toBe('1 ignoré : 1 au-delà de 20 971 520 octets (20 971 521 octets)')
   })
 
   it('dit un poids en octets, en Ko ou en Mo, sans coupure', () => {

@@ -116,7 +116,7 @@ describe('drapeau levé : le bordereau se refuse avant tout envoi', () => {
     drapeau.leve = true
     const refus = await refusDUnePiece(fichier(await bordereauFictifEnPdf(), 'lot.pdf'))
     expect(refus?.raison).toBe('bordereau')
-    expect(bilanDesRefus('pieces', [refus!])).toBe('1 ignoré(s) : 1 à la forme d’un bordereau de télétransmission (ses totaux s’importent dans la banque, section « Facturé à l’assurance maladie »)')
+    expect(bilanDesRefus('pieces', [refus!])).toBe('1 ignoré : 1 à la forme d’un bordereau de télétransmission (ses totaux s’importent dans la banque, section « Facturé à l’assurance maladie »)')
   })
 
   it('le dépôt du client le refuse aux mots du client, sans toucher ni la base ni le stockage', async () => {

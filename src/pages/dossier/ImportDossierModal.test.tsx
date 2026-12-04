@@ -127,7 +127,7 @@ describe('ImportDossierModal — un échec avant la boucle', () => {
     await act(async () => { screen.getByRole('button', { name: /Importer 1 fichier/ }).click() })
     await act(async () => { faux.resoudreHashs?.() })
 
-    expect(screen.getByText(/1 importé\(s\), 0 déjà importé\(s\), 0 en erreur/)).toBeTruthy()
+    expect(screen.getByText(/1 importé, 0 déjà importé, 0 en erreur/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Fermer' })).toBeTruthy()
   })
 })
@@ -148,8 +148,8 @@ describe('ImportDossierModal — les bornes du seau', () => {
     await act(async () => {
       fireEvent.change(champ, { target: { files: [new File(['PK'], 'notes.docx'), lourd, new File(['x'], 'releve.csv')] } })
     })
-    expect([...document.querySelectorAll('p.muted')].map((p) => p.textContent).find((t) => t?.startsWith('1 fichier(s)')))
-      .toBe('1 fichier(s) à importer — 2 ignoré(s) : 1 au format non pris en charge ; 1 au-delà de 20\u00a0Mo (21\u00a0Mo)')
+    expect([...document.querySelectorAll('p.muted')].map((p) => p.textContent).find((t) => t?.startsWith('1 fichier')))
+      .toBe('1 fichier à importer — 2 ignorés : 1 au format non pris en charge ; 1 au-delà de 20\u00a0Mo (21\u00a0Mo)')
     expect(screen.queryByText('notes.docx')).toBeNull()
     expect(screen.getByText('releve.csv')).toBeTruthy()
   })
@@ -158,6 +158,6 @@ describe('ImportDossierModal — les bornes du seau', () => {
     const champ = monterLaFenetre()
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['GIF89a'], 'animation.gif')] } }) })
     expect(screen.getByText(/Aucun fichier à importer/).textContent)
-      .toBe('Aucun fichier à importer dans ce dossier — 1 ignoré(s) : 1 au format non pris en charge.')
+      .toBe('Aucun fichier à importer dans ce dossier — 1 ignoré : 1 au format non pris en charge.')
   })
 })

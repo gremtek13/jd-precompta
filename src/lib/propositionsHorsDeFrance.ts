@@ -1,6 +1,7 @@
 import { cleFournisseur, formatDate } from './format'
 import { ETATS_MEMBRES_HORS_FRANCE, NUMERO_G105, ficheCourante, montantDansSaDevise, prefixeTva, type SaisieFiche } from './piecesHorsDeFrance'
 import type { CodeTvaHorsDeFrance, NatureAchatHorsDeFrance, Piece, PieceHorsDeFrance, PieceHorsDeFranceTaux } from './types'
+import { accorderLeGroupe } from './pluriel'
 
 // LA FICHE « FOURNISSEUR ÉTABLI HORS DE FRANCE » À L'ÉCRAN (ligne 28.5, e-reporting, troisième temps e3 ; conception du
 // 09/10/2026, HISTORIQUE.md, « L'E-REPORTING : LA CONCEPTION », § 4.4) : ce qui s'en PROPOSE, et ce que l'écran en dit.
@@ -434,7 +435,7 @@ export function fichesEmporteesParLaSuppression(pieceIds: readonly string[], lec
     return versions.length === 0 ? [] : [versions[0]]
   })
   if (decrites.length === 0) return null
-  const liste = decrites.slice(0, 5).map((f) => `• ${ficheEnMots(f)}`).join('\n') + (decrites.length > 5 ? `\n… et ${decrites.length - 5} autre(s)` : '')
+  const liste = decrites.slice(0, 5).map((f) => `• ${ficheEnMots(f)}`).join('\n') + (decrites.length > 5 ? `\n… et ${accorderLeGroupe(decrites.length - 5, 'autre[s]')}` : '')
   return `${decrites.length === 1 ? 'Une pièce de la sélection a une fiche' : `${decrites.length} pièces de la sélection ont une fiche`} `
     + `« fournisseur établi hors de France », supprimée avec sa pièce, toutes ses versions comprises :\n${liste}`
 }

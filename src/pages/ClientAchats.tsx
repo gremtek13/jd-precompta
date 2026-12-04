@@ -19,6 +19,7 @@ import { appelsDeLaReleveDuClient } from '../lib/receptionPlateforme'
 import {
   phrasesDuBilan, releverMaPlateforme, type BilanDeLaReleve,
 } from '../lib/receptionParLeClient'
+import { accorderLeGroupe } from '../lib/pluriel'
 
 // « MES ACHATS » (espace client, ligne 51.5, étape B5 ; la base : B4, `achats_du_client`). L'écran du client qui porte la case
 // « Achats » sur la société AFFICHÉE : les factures d'achat du dossier, leur échéance (au jour de Paris), ce qu'il a déclaré
@@ -201,7 +202,7 @@ export default function ClientAchats() {
             <span className="muted">Tes factures d’achat reçues sur ta plateforme arrivent chez ton cabinet, à valider ; rien n’est payé ni rangé pour toi.</span>
           </div>
           {releveDuDossier !== null && releveDuDossier.bilan === null && (
-            <p className="muted" role="status">Relève en cours{releveDuDossier.faites > 0 ? ` : ${releveDuDossier.faites} facture${releveDuDossier.faites === 1 ? '' : 's'} traitée${releveDuDossier.faites === 1 ? '' : 's'}` : ''}…</p>
+            <p className="muted" role="status">Relève en cours{releveDuDossier.faites > 0 ? ` : ${accorderLeGroupe(releveDuDossier.faites, 'facture[s] traitée[s]')}` : ''}…</p>
           )}
           {releveDuDossier?.bilan != null && (
             <div role="status">

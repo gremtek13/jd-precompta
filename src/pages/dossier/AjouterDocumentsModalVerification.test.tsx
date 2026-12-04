@@ -20,7 +20,7 @@ describe('AjouterDocumentsModal — la vérification d’un fichier choisi', () 
     const champ = document.querySelector('input[type=file]') as HTMLInputElement
     const pdf = new File(['%PDF-1.7\n'], 'facture.pdf', { type: 'application/pdf' })
     await act(async () => { fireEvent.change(champ, { target: { files: [pdf] } }) })
-    expect(screen.getByRole('status').textContent).toBe('Vérification de 1 fichier(s) avant l’envoi…')
+    expect(screen.getByRole('status').textContent).toBe('Vérification de 1 fichier avant l’envoi…')
     expect(screen.queryByText('facture.pdf')).toBeNull()
     await act(async () => { lecture.rendre?.(false) })
     expect(screen.queryByText(/Vérification de/)).toBeNull()

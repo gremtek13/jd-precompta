@@ -1,5 +1,6 @@
 import type { NumerotationFec } from './fec'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from './cheminDuDossier'
+import { accorderLeGroupe } from './pluriel'
 
 // L'EXPORT VERS LE LOGICIEL COMPTABLE D'UN EXPERT-COMPTABLE (EXP1, demande du cabinet du 17/11/2026 ; la recherche :
 // docs/conceptions/57-exports-vers-les-logiciels-comptables.md, § 3.1 ACD, § 4 les justificatifs, § 5 l'ordre).
@@ -186,7 +187,7 @@ export function phraseDUnRemplacement(r: RemplacementDeCaractere): string {
   const reste = r.ecritures.length - nommees.length
   const ecritures = nommees.length === 0 ? ''
     : `, dans ${r.ecritures.length === 1 ? 'l’écriture' : 'les écritures'} ${nommees.length === 1 ? nommees[0] : `${nommees.slice(0, -1).join(', ')} et ${nommees.at(-1)}`}`
-      + (reste > 0 ? ` (et ${reste} autre(s))` : '')
+      + (reste > 0 ? ` (et ${accorderLeGroupe(reste, 'autre[s]')})` : '')
   return `Le caractère « ${r.caractere} » (${pointDeCode(r.caractere)}) devient « ${r.par} », ${r.fois} fois${ecritures}.`
 }
 
@@ -336,7 +337,7 @@ const CODE_DE_JOURNAL = /^[A-Za-z0-9]+$/
 
 function plafonner(refus: string[]): string[] {
   if (refus.length <= REFUS_NOMMES_AU_PLUS) return refus
-  return [...refus.slice(0, REFUS_NOMMES_AU_PLUS), `… et ${refus.length - REFUS_NOMMES_AU_PLUS} autre(s) du même genre.`]
+  return [...refus.slice(0, REFUS_NOMMES_AU_PLUS), `… et ${accorderLeGroupe(refus.length - REFUS_NOMMES_AU_PLUS, 'autre[s]')} du même genre.`]
 }
 
 /**

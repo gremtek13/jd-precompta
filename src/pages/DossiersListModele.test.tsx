@@ -105,7 +105,7 @@ describe('« Nouveau dossier » et le modèle de plan du cabinet', () => {
 
   it('dit avant le clic que le modèle s’appliquera, crée le dossier puis l’applique, et se referme', async () => {
     await monterFormulaireRempli()
-    expect(screen.getByText('Le modèle de plan du cabinet s’appliquera au dossier créé : 1 rôle(s) réglé(s) (Banque 512100).')).toBeTruthy()
+    expect(screen.getByText('Le modèle de plan du cabinet s’appliquera au dossier créé : 1 rôle réglé (Banque 512100).')).toBeTruthy()
     await act(async () => { creer()!.click() })
     expect(faux.creations).toHaveLength(1)
     expect(faux.applications).toEqual(['nouveau'])
