@@ -132,8 +132,11 @@ describe('le bouton du paquet d’archive', () => {
     expect(importent(/from '[./]*(dossier\/)?EcrituresTab'/)).toEqual(['src/pages/DossierDetail.tsx'])
     // Aucun écran de l'espace client n'importe la lecture ni la fabrication ; l'onglet Écritures compte, avant le clic, les
     // pièces citées sans empreinte de dépôt (INAL3-Q1).
+    // « Le FEC avec sa description » (lib pure, son bouton dans l'onglet Écritures seul) en reprend le nom de la documentation
+    // et l'empreinte.
+    expect(importent(/from '\.\/FecAvecSaDescriptionBouton'/)).toEqual(['src/pages/dossier/EcrituresTab.tsx'])
     expect(importent(/paquetDArchive(Lecture)?'/)).toEqual([
-      'src/lib/paquetDArchive2035.ts', 'src/lib/paquetDArchiveLecture.ts', 'src/pages/dossier/EcrituresTab.tsx', 'src/pages/dossier/PaquetDArchiveBouton.tsx',
+      'src/lib/fecAvecSaDescription.ts', 'src/lib/paquetDArchive2035.ts', 'src/lib/paquetDArchiveLecture.ts', 'src/pages/dossier/EcrituresTab.tsx', 'src/pages/dossier/PaquetDArchiveBouton.tsx',
     ])
   })
   it('le téléchargement s’enregistre APRÈS la remise au navigateur, à l’empreinte de l’exercice ; un refus se dit (INAL5)', async () => {
