@@ -59093,3 +59093,15 @@ deux drapeaux ne se lève avant. Une lecture des sorties illisible, la n° 30 en
 bien sorti n'offre ni « Modifier » ni « Retirer », la ligne et la fiche ouverte le disent (`refusDuBienSorti`, lib/sortieDImmobilisationVue.ts ;
 une lecture des sorties ratée n'en offre sur aucun bien) ; règle d'écran, la garde en base attend sa migration (SORTIE5-Q3).
 Mutations : la borne de l'année (`>=` en `>`), le refus d'hier gardé, la ligne non fermée, les sorties tues à l'écran — toutes tuées.
+
+### 04/12/2026 — LA COMPARAISON N° 7 (TENUE DES COMPTES ET FEC) ET LE DÉLAI DE CLÔTURE D'UN EXERCICE (PCG-104, SANS MIGRATION)
+
+(Agent architecte, sans base ni migration.) `docs/referentiel/comparaison-7-tenue-et-fec.txt` : 40 règles (LPF-, CCOM-, PCG-, BNC-,
+TVA-423, OEC-056), couverte 28, dite 1, à la main 6, hors périmètre 1, à vérifier 4 ; sources lues ce jour : LPF art. A47 A-1,
+BOI-CF-IOR-60-40-20 (§ 100 : la numérotation propre à chaque journal admise), BOI-BIC-DECLA-30-10-20-40 (§ 50 à § 150) ; BOI-BNC-DECLA-10-20
+introuvable à l'adresse essayée. Rang 01 fermé : la clôture se fait « au plus tard avant l'expiration de la période suivante » (PCG,
+art. 1031-4 ; § 130), et rien ne le disait — `resteAEnvoyer` cesse même de réclamer un exercice devenu N-2. `lib/delaiDeCloture.ts`, pur :
+un exercice écrit (brouillon ou relevé), révolu, non validé, après le dernier validé et pas avant la première année tenue, dit dès le
+1er octobre de l'exercice suivant ou le délai passé ; l'attention `exercices-a-clore` (cycle « ensemble », sans `exercice:`, vers Clôture),
+muette sur un brouillon ou un relevé lus en partie, jamais un préalable. L'empreinte `checklist` passe de 8993b78f… à 6b881ec2… (le point
+retiré la rend). Quatre mutations tuées sur quatre. Le FEC fictif inchangé. DELCLO-Q1 et DELCLO-Q2 posées.

@@ -207,6 +207,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'petit-outillage-au-dela-du-seuil': 'immobilisations',
   // La taxe sur les salaires d'un dossier exonéré de TVA qui verse des salaires (TS-001 à TS-003) : les salaires, au cycle social.
   'taxe-sur-les-salaires-a-examiner': 'social',
+  // Un exercice écrit et non validé au-delà du délai de clôture (comparaison n° 7, PCG-104) : la tenue de l'ensemble.
+  'exercices-a-clore': 'ensemble',
   'rapproches-sans-objet': 'tresorerie',
   'ventilations-incoherentes': 'tresorerie',
   'reglements-groupes-incoherents': 'tresorerie',

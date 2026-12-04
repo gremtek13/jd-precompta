@@ -371,6 +371,8 @@ describe('le rangement des contrôles existants', () => {
       'reprise-a-recomposer', 'reprise-hors-de-l-ouverture', 'reprise-non-extournee',
       'inventaire-a-declarer', 'regularisations-a-recomposer', 'extournes-a-reprendre',
       'report-hors-classes', 'report-desequilibre', 'ouverture-en-ecart', 'concordance', 'ecritures-libres-hors-2035', 'exclusions-2035', 'piste-rompue', 'informations',
+      // Comparaison n° 7, PCG-104 (04/12/2026) : un exercice écrit et non validé au-delà du délai de clôture.
+      'exercices-a-clore',
     ],
   }
 
