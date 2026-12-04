@@ -155,6 +155,8 @@ begin
   q11 := format('update documents_divers set attached_to_cotisation_id = %L where id = %L', cot_v, doc);
   o := pg_temp.cds_tenter(membre, q11);
   insert into cds_verdict values (11, '11. le membre ne rattache pas un document de test à l''échéance du voisin', o = m_document, o);
+  -- Son fichier d'abord, à son nom : sous B6c, la ligne du client ne désigne qu'un fichier neuf de lui (« 04/12/2026 — B6C RELUE »).
+  insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', test::text || '/2-essai-cds-client.pdf', client, client::text);
   o := pg_temp.cds_tenter(client, format('insert into documents_divers (dossier_id, storage_path, nom_fichier, categorie, attached_to_cotisation_id) values (%L, %L, ''essai-cds-client.pdf'', ''cotisation'', %L)',
     test, test::text || '/2-essai-cds-client.pdf', cot_v));
   insert into cds_verdict values (12, '12. ni le client de test à son dépôt', o = m_document, o);

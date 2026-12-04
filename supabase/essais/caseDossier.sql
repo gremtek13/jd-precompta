@@ -221,7 +221,10 @@ begin
         (55, '55. ni l''un ni l''autre : rien à comparer (22023)', null, null, 'client',
           $q$select doublon_au_depot('{DU}', null, null)::text$q$, '22023', 'Rien à comparer : ni l''empreinte du fichier, ni un texte lu.'),
         -- Le déposant d'un document.
-        (60, '60. le client dépose un document : il en est le déposant', null, null, 'client',
+        -- Son fichier d'abord, à son nom, comme l'API du stockage le pose (src/lib/depot.ts : le fichier, puis la ligne ; B6c
+        -- exige qu'une ligne du client désigne un fichier neuf qu'il a déposé, `fichier_neuf_de_l_appelant`).
+        (60, '60. le client dépose un document : il en est le déposant',
+          $q$insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', '{DU}/documents/essai-b6a-client.pdf', '{CLIENT}', '{CLIENT}')$q$, 'chef', 'client',
           $q$insert into documents_divers (dossier_id, storage_path, nom_fichier, categorie) values ('{DU}', '{DU}/documents/essai-b6a-client.pdf', 'client.pdf', 'autre') returning (deposant = '{CLIENT}'::uuid)::text$q$, 'OK', 'true'),
         (61, '61. le cabinet dépose un document : il en est le déposant', null, null, 'chef',
           $q$insert into documents_divers (dossier_id, storage_path, nom_fichier, categorie) values ('{DU}', '{DU}/documents/essai-b6a-chef.pdf', 'chef.pdf', 'autre') returning (deposant = '{CHEF}'::uuid)::text$q$, 'OK', 'true'),

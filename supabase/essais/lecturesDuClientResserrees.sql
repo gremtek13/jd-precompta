@@ -1,12 +1,12 @@
 -- LES LECTURES DU CLIENT RESSERRÉES (étape B6c ; la migration `lectures_du_client_resserrees`, préparée le 04/12/2026 :
 -- supabase/preparees/20261204200000_lectures_du_client_resserrees.sql ; la conception : docs/conceptions/61-…, § 3.2 à 3.4
--- et § 7). Le récit : HISTORIQUE.md, « 04/12/2026 — B6C : LE RESSERREMENT DES LECTURES DU CLIENT, PRÉPARÉ ». À rejouer
--- après toute migration qui touche les policies de `pieces`, `piece_textes_ocr`, `piece_commentaires`, `documents_divers`,
--- `cotisations_declarees`, `references_annuelles`, `references_postes_annuels`, `informations_dossier`, `tiers_categories`,
--- `sous_dossiers`, `categories`, `demandes_cabinet`, `demandes_reponses`, `relances_demandes`, la lecture du seau des pièces,
--- `client_du_dossier`, `lit_le_dossier`, `fichier_de_ses_depots`, `fichier_designe`, ou les quatre fonctions que B6c fait lire
--- par « Dossier » (`couverture_du_releve`, `pieces_jointes_ecartees_du_client`, `honoraires_deposes_au_dossier`,
--- `repondre_a_la_demande`).
+-- et § 7). Le récit : HISTORIQUE.md, « 04/12/2026 — B6C : LE RESSERREMENT DES LECTURES DU CLIENT, PRÉPARÉ », et sa relecture,
+-- « 04/12/2026 — B6C RELUE ». À rejouer après toute migration qui touche les policies de `pieces`, `piece_textes_ocr`,
+-- `piece_commentaires`, `documents_divers`, `cotisations_declarees`, `references_annuelles`, `references_postes_annuels`,
+-- `informations_dossier`, `tiers_categories`, `sous_dossiers`, `categories`, `demandes_cabinet`, `demandes_reponses`,
+-- `relances_demandes`, la lecture du seau des pièces, `client_du_dossier`, `lit_le_dossier`, `fichier_de_ses_depots`,
+-- `fichier_neuf_de_l_appelant`, `fichier_designe`, ou les quatre fonctions que B6c fait lire par « Dossier »
+-- (`couverture_du_releve`, `pieces_jointes_ecartees_du_client`, `honoraires_deposes_au_dossier`, `repondre_a_la_demande`).
 --
 -- Ce qui se prouve ici, et ne se relit pas, sur un dossier jetable DT où le cabinet et le client ont déposé :
 --   - LE DOSSIER ENTIER, au cabinet (le chef, un membre de l'équipe affecté à DT) et à l'accès « Dossier » (le dirigeant) : les
@@ -21,18 +21,22 @@
 --   - la case par le geste : cochée par le cabinet (`changer_droits_acces`), le dossier entier à l'instant ; décochée, ses
 --     dépôts ;
 --   - LES ÉCRITURES du salarié : une pièce sans auteur ou au nom d'un autre, un document au nom d'un autre, un texte lu ou une
---     précision sur la pièce du cabinet, refusés (42501) ; les siens acceptés et relus (`returning`, comme l'API du stockage) ;
---     les informations du dossier, aucune ligne touchée (le dirigeant, une) ;
+--     précision sur la pièce du cabinet, refusés (42501) ; les siens acceptés et relus (`returning`, comme l'API du stockage),
+--     leur fichier déposé d'abord, à son nom ; les informations du dossier, aucune ligne touchée (le dirigeant, une) ;
+--   - LE FICHIER NEUF DE L'APPELANT (relecture adverse du 04/12/2026) : une pièce ou un document qui désigne le fichier du
+--     cabinet, du service (sans propriétaire), ou le sien déjà désigné par une pièce, sa version lisible ou un document,
+--     refusés (42501), au salarié comme au dirigeant ; `fichier_neuf_de_l_appelant` vraie pour ses seuls orphelins ;
 --   - LES QUATRE FONCTIONS : au salarié « Accès refusé » (42501), au dirigeant leur réponse ; `fichier_de_ses_depots` vraie pour
 --     ses fichiers, fausse ailleurs, fausse sans accès au dossier même à l'auteur, refusée à l'anonyme ;
---   - le catalogue : les vingt et une policies à authenticated, la fonction neuve (security definer, stable, son chemin, aux
---     seuls connectés), les quatre fonctions à « Dossier » ;
+--   - le catalogue : les vingt et une policies à authenticated, les deux fonctions neuves (security definer, stable, leur
+--     chemin, aux seuls connectés), les quatre fonctions à « Dossier » ;
 --   - LA RÈGLE DÉPLIÉE : les policies recopient la règle de `lit_le_dossier` au lieu de l'appeler (B6C-Q4, la mesure dans le
 --     récit) ; profil par profil, `lit_le_dossier(DT)` est vrai si et seulement si l'accès lit les quatre pièces — une règle
 --     changée d'un seul côté se voit ici.
--- Et trente-sept MUTATIONS, qui doivent mordre : chacune affaiblit un contrôle le temps d'une sous-transaction et rejoue
+-- Et quarante-quatre MUTATIONS, qui doivent mordre : chacune affaiblit un contrôle le temps d'une sous-transaction et rejoue
 -- l'étape qui le garde — chacune des vingt et une policies, `client_du_dossier`, les conditions de `fichier_de_ses_depots` et
--- de la fenêtre du quart d'heure, chacune des quatre fonctions, et `lit_le_dossier` changé sans les policies (M36, M37).
+-- de la fenêtre du quart d'heure, chacune des quatre fonctions, `lit_le_dossier` changé sans les policies (M36, M37), et
+-- chaque condition du fichier neuf, dans les deux dépôts et dans `fichier_neuf_de_l_appelant` (M38 à M44).
 --
 -- Deux dossiers jetables du cabinet du dossier `test` (préfixe `b6c00000-0000-4000-8000`) : DT, que tout lit ou ne lit pas, et
 -- DU, l'« ailleurs ». Les profils : le chef (super-administrateur, chef du cabinet), le compte client d'essai — client de DT
@@ -175,17 +179,19 @@ begin
         (9, '9. l''anonyme n''en lit rien', null, 'anon', '{LU}', 'OK', rien),
         (10, '10. la case cochée par le cabinet (changer_droits_acces) : tout le dossier, à l''instant', 'select 1 from changer_droits_acces(''{ACCES_T}'', null, null, null, null, null, null, null, true)', 'salarie', '{LU}', 'OK', tout),
         (11, '11. … décochée : ses dépôts seulement', 'select 1 from changer_droits_acces(''{ACCES_T}'', null, null, null, null, null, null, null, false)', 'dirigeant', '{LU}', 'OK', ses_depots),
-        (12, '12. le salarié ne dépose pas une pièce sans auteur (42501)', null, 'salarie',
+        -- Le fichier d'un dépôt est dans le seau AVANT sa ligne, à son nom (l'ordre de src/lib/depot.ts ; l'API pose le
+        -- propriétaire) : posé d'abord, il laisse chaque refus de 12, 13 et 15 à sa seule condition (l'auteur, le déposant).
+        (12, '12. le salarié ne dépose pas une pièce sans auteur (42501)', $p$insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', '{DT}/n1.pdf', '{CLIENT}', '{CLIENT}')$p$, 'salarie',
           $q$insert into pieces (dossier_id, storage_path, nom_fichier) values ('{DT}', '{DT}/n1.pdf', 'n1.pdf') returning 'écrite'$q$, '42501', refus_rls || '"pieces"'),
-        (13, '13. … ni au nom d''un autre (42501)', null, 'salarie',
+        (13, '13. … ni au nom d''un autre (42501)', $p$insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', '{DT}/n1.pdf', '{CLIENT}', '{CLIENT}')$p$, 'salarie',
           $q$insert into pieces (dossier_id, uploaded_by, storage_path, nom_fichier) values ('{DT}', '{CHEF}', '{DT}/n1.pdf', 'n1.pdf') returning 'écrite'$q$, '42501', refus_rls || '"pieces"'),
         -- Un refus relit une constante (`returning 'écrite'` : aucune colonne, aucune lecture exigée — seul le dépôt juge, et une
         -- mutation qui le rouvre se voit) ; un dépôt accepté relit une colonne, comme l'API (`.select()`) : la lecture le juge aussi.
-        (14, '14. … la sienne, oui, et il la relit (une colonne rendue, comme l''API)', null, 'salarie',
+        (14, '14. … la sienne, oui, et il la relit (une colonne rendue, comme l''API)', $p$insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', '{DT}/n1.pdf', '{CLIENT}', '{CLIENT}')$p$, 'salarie',
           $q$insert into pieces (dossier_id, uploaded_by, storage_path, nom_fichier) values ('{DT}', '{CLIENT}', '{DT}/n1.pdf', 'n1.pdf') returning nom_fichier$q$, 'OK', 'n1.pdf'),
-        (15, '15. il ne dépose pas un document au nom d''un autre (42501)', null, 'salarie',
+        (15, '15. il ne dépose pas un document au nom d''un autre (42501)', $p$insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', '{DT}/documents/n2.pdf', '{CLIENT}', '{CLIENT}')$p$, 'salarie',
           $q$insert into documents_divers (dossier_id, deposant, storage_path, nom_fichier, categorie) values ('{DT}', '{CHEF}', '{DT}/documents/n2.pdf', 'n2.pdf', 'attestation') returning 'écrit'$q$, '42501', refus_rls || '"documents_divers"'),
-        (16, '16. … le sien, oui (le déposant par défaut), et il le relit', null, 'salarie',
+        (16, '16. … le sien, oui (le déposant par défaut), et il le relit', $p$insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', '{DT}/documents/n2.pdf', '{CLIENT}', '{CLIENT}')$p$, 'salarie',
           $q$insert into documents_divers (dossier_id, storage_path, nom_fichier, categorie) values ('{DT}', '{DT}/documents/n2.pdf', 'n2.pdf', 'attestation') returning nom_fichier$q$, 'OK', 'n2.pdf'),
         (17, '17. il n''écrit pas le texte lu de la pièce du cabinet (42501)', null, 'salarie',
           $q$insert into piece_textes_ocr (piece_id, dossier_id, texte) values ('b6c00000-0000-4000-8000-0000000000c1', '{DT}', 'T9') returning 'écrit'$q$, '42501', refus_rls || '"piece_textes_ocr"'),
@@ -260,7 +266,39 @@ begin
         (43, '43. … au client d''un autre dossier, faux, aucune', null, 'ailleurs',
           $q$select lit_le_dossier('{DT}')::text || ' ' || (select count(*) from public.pieces where dossier_id = '{DT}')::text$q$, 'OK', 'false 0'),
         (44, '44. … à un compte rattaché à rien, faux, aucune', null, 'inconnu',
-          $q$select lit_le_dossier('{DT}')::text || ' ' || (select count(*) from public.pieces where dossier_id = '{DT}')::text$q$, 'OK', 'false 0')
+          $q$select lit_le_dossier('{DT}')::text || ' ' || (select count(*) from public.pieces where dossier_id = '{DT}')::text$q$, 'OK', 'false 0'),
+        -- LE FICHIER NEUF DE L'APPELANT (relecture adverse du 04/12/2026, conception 61, § 7.5) : une ligne du client ne désigne
+        -- qu'un fichier qu'il a déposé et qu'aucune ligne ne désigne encore. Sans lui, une ligne à son nom sur le fichier
+        -- d'autrui le lui rendait par fichier_de_ses_depots. Chaque refus tient à UNE condition (le propriétaire, ou l'une des
+        -- trois colonnes qui désignent), que sa mutation retire.
+        (45, '45. le salarié ne dépose pas, à son nom, une pièce qui désigne le fichier du cabinet que rien ne désigne (o3.pdf) (42501)', null, 'salarie',
+          $q$insert into pieces (dossier_id, uploaded_by, storage_path, nom_fichier) values ('{DT}', '{CLIENT}', '{DT}/o3.pdf', 'leurre.pdf') returning 'écrite'$q$, '42501', refus_rls || '"pieces"'),
+        (46, '46. … ni un document qui désigne celui du cabinet (documents/d1.pdf) (42501)', null, 'salarie',
+          $q$insert into documents_divers (dossier_id, storage_path, nom_fichier, categorie) values ('{DT}', '{DT}/documents/d1.pdf', 'leurre.pdf', 'autre') returning 'écrit'$q$, '42501', refus_rls || '"documents_divers"'),
+        (47, '47. … ni un document qui désigne un fichier du service, sans propriétaire, que rien ne désigne (s1.pdf) (42501)',
+          $p$insert into storage.objects (bucket_id, name) values ('pieces', '{DT}/s1.pdf')$p$, 'salarie',
+          $q$insert into documents_divers (dossier_id, storage_path, nom_fichier, categorie) values ('{DT}', '{DT}/s1.pdf', 'leurre.pdf', 'autre') returning 'écrit'$q$, '42501', refus_rls || '"documents_divers"'),
+        (48, '48. … ni une seconde pièce sur son fichier que sa pièce désigne (c2.pdf) (42501)', null, 'salarie',
+          $q$insert into pieces (dossier_id, uploaded_by, storage_path, nom_fichier) values ('{DT}', '{CLIENT}', '{DT}/c2.pdf', 'double.pdf') returning 'écrite'$q$, '42501', refus_rls || '"pieces"'),
+        (49, '49. … ni un document sur son fichier que la version lisible d''une pièce désigne (l1.pdf) (42501)',
+          $p$insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', '{DT}/l1.pdf', '{CLIENT}', '{CLIENT}');
+             update pieces set lisible_path = '{DT}/l1.pdf' where id = 'b6c00000-0000-4000-8000-0000000000c4'$p$, 'salarie',
+          $q$insert into documents_divers (dossier_id, storage_path, nom_fichier, categorie) values ('{DT}', '{DT}/l1.pdf', 'double.pdf', 'autre') returning 'écrit'$q$, '42501', refus_rls || '"documents_divers"'),
+        (50, '50. … ni une pièce sur son fichier que son document désigne (documents/d2.pdf) (42501)', null, 'salarie',
+          $q$insert into pieces (dossier_id, uploaded_by, storage_path, nom_fichier) values ('{DT}', '{CLIENT}', '{DT}/documents/d2.pdf', 'double.pdf') returning 'écrite'$q$, '42501', refus_rls || '"pieces"'),
+        (51, '51. le dirigeant (« Dossier ») non plus : une pièce, à son nom, sur le fichier du cabinet (o3.pdf) (42501)', null, 'dirigeant',
+          $q$insert into pieces (dossier_id, uploaded_by, storage_path, nom_fichier) values ('{DT}', '{CLIENT}', '{DT}/o3.pdf', 'leurre.pdf') returning 'écrite'$q$, '42501', refus_rls || '"pieces"'),
+        (52, '52. fichier_neuf_de_l_appelant : security definer, stable, son chemin ; aux connectés seuls', null, 'postgres',
+          $q$select p.prosecdef::text || '/' || p.provolatile::text || '/' || coalesce(array_to_string(p.proconfig, ','), '') || '/'
+               || has_function_privilege('authenticated', p.oid, 'execute')::text || '/' || has_function_privilege('anon', p.oid, 'execute')::text || '/'
+               || coalesce((select bool_or(a.grantee = 0) from aclexplode(p.proacl) a), false)::text
+             from pg_proc p where p.oid = 'public.fichier_neuf_de_l_appelant(text)'::regprocedure$q$,
+          'OK', 'true/s/search_path=public/true/false/false'),
+        (53, '53. … au salarié : vraie pour ses seuls fichiers que rien ne désigne (ses orphelins) ; fausse pour ceux du cabinet, du service, les siens déjà désignés, un chemin absent', null, 'salarie',
+          $q$select string_agg(f || '=' || fichier_neuf_de_l_appelant('{DT}/' || f)::text, ',' order by f collate "C") from unnest(array['c1.pdf', 'c2-l.pdf', 'c2.pdf', 'c3.pdf', 'documents/d2.pdf', 'n9.pdf', 'o1.pdf', 'o2.pdf', 'o3.pdf']) f$q$,
+          'OK', 'c1.pdf=false,c2-l.pdf=false,c2.pdf=false,c3.pdf=false,documents/d2.pdf=false,n9.pdf=false,o1.pdf=true,o2.pdf=true,o3.pdf=false'),
+        (54, '54. … refusée à l''anonyme (42501)', null, 'anon',
+          $q$select fichier_neuf_de_l_appelant('{DT}/o1.pdf')::text$q$, '42501', 'permission denied for function fichier_neuf_de_l_appelant')
       ),
       mutations (m, libelle, ddl, rang) as (values
         ('M1', 'M1 — la lecture des pièces rendue à tout accès', $m$alter policy pieces_select on public.pieces using (public.lit_le_dossier(dossier_id) or public.client_du_dossier(dossier_id, 'membre'))$m$, 5),
@@ -268,8 +306,8 @@ begin
         ('M3', 'M3 — la lecture des textes lus rendue à tout accès', $m$alter policy piece_textes_ocr_select on public.piece_textes_ocr using (public.lit_le_dossier(dossier_id) or public.client_du_dossier(dossier_id, 'membre'))$m$, 5),
         ('M4', 'M4 — la lecture du fil rendue à tout accès', $m$alter policy piece_commentaires_select on public.piece_commentaires using (public.lit_le_dossier(dossier_id) or public.client_du_dossier(dossier_id, 'membre'))$m$, 5),
         ('M5', 'M5 — la lecture des documents sans le déposant', $m$alter policy "membres peuvent lire leurs documents" on public.documents_divers using (public.client_du_dossier(dossier_id, 'dossier') or public.client_du_dossier(dossier_id, 'membre'))$m$, 5),
-        ('M6', 'M6 — le dépôt d''un document sans le déposant', $m$alter policy "membres peuvent deposer des documents" on public.documents_divers with check (public.client_du_dossier(dossier_id, 'membre'))$m$, 15),
-        ('M7', 'M7 — le dépôt d''une pièce sans l''auteur', $m$alter policy pieces_insert on public.pieces with check (public.admin_du_dossier(dossier_id) or (public.client_du_dossier(dossier_id, 'membre') and source = 'upload' and statut = 'a_valider' and categorie_id is null and superpdp_invoice_id is null and lisible_path is null))$m$, 12),
+        ('M6', 'M6 — le dépôt d''un document sans le déposant', $m$alter policy "membres peuvent deposer des documents" on public.documents_divers with check (public.client_du_dossier(dossier_id, 'membre') and public.fichier_neuf_de_l_appelant(storage_path))$m$, 15),
+        ('M7', 'M7 — le dépôt d''une pièce sans l''auteur', $m$alter policy pieces_insert on public.pieces with check (public.admin_du_dossier(dossier_id) or (public.client_du_dossier(dossier_id, 'membre') and source = 'upload' and statut = 'a_valider' and categorie_id is null and superpdp_invoice_id is null and lisible_path is null and public.fichier_neuf_de_l_appelant(storage_path)))$m$, 12),
         ('M8', 'M8 — la case retirée de client_du_dossier : « Dossier » toujours vraie', $m$FONCTION§client_du_dossier(uuid,text)§when 'dossier' then m.droit_dossier§when 'dossier' then true$m$, 5),
         ('M9', 'M9 — la lecture du seau rendue à tout accès', $m$alter policy pieces_storage_select on storage.objects using (bucket_id = 'pieces' and (public.lit_le_dossier(((storage.foldername(name))[1])::uuid) or public.client_du_dossier(((storage.foldername(name))[1])::uuid, 'membre')))$m$, 5),
         ('M10', 'M10 — fichier_de_ses_depots sans l''auteur de la pièce', $m$FONCTION§fichier_de_ses_depots(text)§p.uploaded_by = auth.uid()§true$m$, 5),
@@ -302,7 +340,14 @@ begin
         -- Le dépôt relu juge bien la lecture : sans la branche de l'auteur, la pièce qu'il vient d'écrire ne se relit plus.
         ('M35', 'M35 — la lecture des pièces sans la branche de l''auteur : le dépôt accepté ne se relit plus', $m$alter policy pieces_select on public.pieces using (public.lit_le_dossier(dossier_id))$m$, 14),
         ('M36', 'M36 — lit_le_dossier ouvert à tout accès sans les policies : la règle dépliée ne le suit pas', $m$FONCTION§lit_le_dossier(uuid)§public.client_du_dossier(p_dossier_id, 'dossier')§public.client_du_dossier(p_dossier_id, 'membre')$m$, 42),
-        ('M37', 'M37 — lit_le_dossier fermé au cabinet sans les policies : de même', $m$FONCTION§lit_le_dossier(uuid)§public.admin_du_dossier(p_dossier_id) or§false or$m$, 38)
+        ('M37', 'M37 — lit_le_dossier fermé au cabinet sans les policies : de même', $m$FONCTION§lit_le_dossier(uuid)§public.admin_du_dossier(p_dossier_id) or§false or$m$, 38),
+        ('M38', 'M38 — fichier_neuf_de_l_appelant sans le propriétaire : le fichier du cabinet se désigne', $m$FONCTION§fichier_neuf_de_l_appelant(text)§and o.owner_id = (select auth.uid())::text§$m$, 45),
+        ('M39', 'M39 — le dépôt d''un document sans le fichier neuf (la B6c d''avant la relecture)', $m$alter policy "membres peuvent deposer des documents" on public.documents_divers with check (deposant = (select auth.uid()) and public.client_du_dossier(dossier_id, 'membre'))$m$, 46),
+        ('M40', 'M40 — fichier_neuf_de_l_appelant sans le fichier d''une pièce', $m$FONCTION§fichier_neuf_de_l_appelant(text)§and not exists (select 1 from public.pieces p where p.storage_path = p_chemin)§$m$, 48),
+        ('M41', 'M41 — fichier_neuf_de_l_appelant sans la version lisible d''une pièce', $m$FONCTION§fichier_neuf_de_l_appelant(text)§and not exists (select 1 from public.pieces p where p.lisible_path = p_chemin)§$m$, 49),
+        ('M42', 'M42 — fichier_neuf_de_l_appelant sans le fichier d''un document', $m$FONCTION§fichier_neuf_de_l_appelant(text)§and not exists (select 1 from public.documents_divers d where d.storage_path = p_chemin)§$m$, 50),
+        ('M43', 'M43 — le fichier neuf exigé du seul accès sans « Dossier »', $m$alter policy pieces_insert on public.pieces with check (public.admin_du_dossier(dossier_id) or (public.client_du_dossier(dossier_id, 'membre') and source = 'upload' and statut = 'a_valider' and categorie_id is null and superpdp_invoice_id is null and lisible_path is null and uploaded_by = (select auth.uid()) and (public.client_du_dossier(dossier_id, 'dossier') or public.fichier_neuf_de_l_appelant(storage_path))))$m$, 51),
+        ('M44', 'M44 — le dépôt d''une pièce sans le fichier neuf (la B6c d''avant la relecture)', $m$alter policy pieces_insert on public.pieces with check (public.admin_du_dossier(dossier_id) or (public.client_du_dossier(dossier_id, 'membre') and source = 'upload' and statut = 'a_valider' and categorie_id is null and superpdp_invoice_id is null and lisible_path is null and uploaded_by = (select auth.uid())))$m$, 45)
       )
       select null::text as m, null::text as libelle, null::text as ddl, t.* from etapes t
       union all

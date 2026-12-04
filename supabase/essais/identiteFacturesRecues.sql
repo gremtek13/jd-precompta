@@ -89,6 +89,10 @@ begin
   begin
     insert into pieces (id, dossier_id, source, storage_path, nom_fichier, flux_hote, flux_id, type_piece, identite_numero)
       values (p1, dossier_c, 'plateforme', dossier_c || '/essai.xml', 'essai.xml', 'pa.exemple.fr', 'flux-essai-1', 'vente', 'F2026-0001');
+    -- Les fichiers de ses deux dépôts d'abord, à son nom, comme l'API du stockage le pose : sous B6c, une ligne du client ne
+    -- désigne qu'un fichier neuf qu'il a déposé (`fichier_neuf_de_l_appelant`), et la contrainte se juge après la policy.
+    insert into storage.objects (bucket_id, name, owner, owner_id) values
+      ('pieces', dossier_c || '/essai-3.pdf', client, client::text), ('pieces', dossier_c || '/essai-4.pdf', client, client::text);
     set local role authenticated;
     perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
     update pieces set identite_numero = 'F2026-9999' where id = p1;
@@ -319,7 +323,7 @@ begin
   -- empreinte suit, la garde de cette migration n'y étant pour rien.
   verdicts := verdicts || jsonb_build_object('controle', '36. catalogue : les policies de pieces sont celles d''avant la migration (ou de B6c)',
     'observe', obs, 'ok', obs = case when to_regprocedure('public.fichier_de_ses_depots(text)') is not null
-                                     then '4 756beadb9c6a15858f55785b3b95717c' else '4 95217063cdf4065ac70bf19b67c62fda' end);
+                                     then '4 3bc7b07ca5a7f1a3a1e20c0c5e1c37c7' else '4 95217063cdf4065ac70bf19b67c62fda' end);
 
   -- ══ 37. Rien n'est resté ══════════
   select jsonb_build_object('pieces', (select count(*) from pieces),

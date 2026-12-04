@@ -11,7 +11,7 @@
 -- montant appelé) et les repères annuels (le résultat, le chiffre d'affaires) ; un accès SANS aucune case lit exactement la
 -- même chose (la lecture tient à l'accès, pas à la case). SOUS B6c : ces deux accès n'en lisent plus rien ; un accès
 -- « Dossier » (le dirigeant, B6a) lit tout cela ; sans « Dossier », il lit sa pièce, son texte lu, son fil, son document et
--- son fichier, eux seuls, et pas le fichier de la pièce du chef par son chemin. Dans les deux états, le client d'un autre
+-- leurs fichiers, eux seuls, et pas le fichier de la pièce du chef par son chemin. Dans les deux états, le client d'un autre
 -- dossier n'en lit rien (le contrôle qui prouve que l'essai voit : un essai aveugle rendrait tout ou rien). Les lignes
 -- CONSTAT sont VRAIES quand la lecture s'observe : l'essai dit l'état, il ne le cache pas.
 --
@@ -50,25 +50,27 @@ declare
       || coalesce((select resultat_net::text || ' ' || chiffre_affaires::text from references_annuelles where dossier_id = '{DT}'), '-') || ')'$q$;
   tout_lu constant text := '1 pièce (120.00 Fournisseur essai) ; 1 texte lu ; 1 document ; 1 cotisation (1234.56) ; 1 repère (61000 98000)';
   rien_lu constant text := '0 pièce (-) ; 0 texte lu ; 0 document ; 0 cotisation (-) ; 0 repère (-)';
-  -- Le dépôt du client, sous sa session, comme ses écrans le font : sa pièce (lui l'auteur), son texte lu, une précision dans
-  -- son fil, un document administratif (lui le déposant), et le fichier de sa pièce, déposé il y a une heure (au-delà du
-  -- quart d'heure du dépôt : seule sa pièce le désigne).
-  depot_du_client constant text := $q$insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier, storage_hash)
+  -- Le dépôt du client, sous sa session, comme ses écrans le font (src/lib/depot.ts : le fichier d'abord, puis sa ligne — B6c
+  -- exige qu'une ligne du client désigne un fichier neuf qu'il a déposé, `fichier_neuf_de_l_appelant`) : les fichiers de sa
+  -- pièce et de son document, déposés il y a une heure (au-delà du quart d'heure du dépôt : seule sa ligne désigne chacun),
+  -- sa pièce (lui l'auteur), son texte lu, une précision dans son fil, un document administratif (lui le déposant).
+  depot_du_client constant text := $q$insert into storage.objects (bucket_id, name, owner_id, created_at) values
+      ('pieces', '{DT}/{PC}.pdf', '{CLIENT}', now() - interval '1 hour'), ('pieces', '{DT}/documents/{DC}.pdf', '{CLIENT}', now() - interval '1 hour');
+    insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier, storage_hash)
       values ('{PC}', '{DT}', '{CLIENT}', '{DT}/{PC}.pdf', 'ticket.pdf', repeat('e3', 32));
     insert into piece_textes_ocr (piece_id, dossier_id, texte) values ('{PC}', '{DT}', 'TICKET 12,00');
     insert into piece_commentaires (dossier_id, piece_id, auteur_id, origine, texte) values ('{DT}', '{PC}', '{CLIENT}', 'client', 'Le ticket du parking.');
     insert into documents_divers (id, dossier_id, {DEPOSANT}storage_path, nom_fichier, categorie)
-      values ('{DC}', '{DT}', {CLIENT_DEPOSANT}'{DT}/documents/{DC}.pdf', 'kbis.pdf', 'attestation');
-    insert into storage.objects (bucket_id, name, owner_id, created_at) values ('pieces', '{DT}/{PC}.pdf', '{CLIENT}', now() - interval '1 hour')$q$;
+      values ('{DC}', '{DT}', {CLIENT_DEPOSANT}'{DT}/documents/{DC}.pdf', 'kbis.pdf', 'attestation')$q$;
   -- Ce que la session en lit : les pièces, les textes, le fil, les documents et les fichiers du seau de DT, par leur nom.
   lecture_des_siens constant text := $q$select 'pièces ' || coalesce((select string_agg(nom_fichier, ',' order by nom_fichier collate "C") from pieces where dossier_id = '{DT}'), '-')
     || ' ; textes ' || coalesce((select string_agg(texte, ',' order by texte collate "C") from piece_textes_ocr where dossier_id = '{DT}'), '-')
     || ' ; fil ' || coalesce((select string_agg(texte, ',' order by texte collate "C") from piece_commentaires where dossier_id = '{DT}'), '-')
     || ' ; documents ' || coalesce((select string_agg(nom_fichier, ',' order by nom_fichier collate "C") from documents_divers where dossier_id = '{DT}'), '-')
     || ' ; fichiers ' || (select count(*) from storage.objects where bucket_id = 'pieces' and name like '{DT}/%')$q$;
-  siens_seuls constant text := 'pièces ticket.pdf ; textes TICKET 12,00 ; fil Le ticket du parking. ; documents kbis.pdf ; fichiers 1';
+  siens_seuls constant text := 'pièces ticket.pdf ; textes TICKET 12,00 ; fil Le ticket du parking. ; documents kbis.pdf ; fichiers 2';
   siens_et_cabinet constant text := 'pièces facture.pdf,ticket.pdf ; textes FACTURE Fournisseur essai 120,00,TICKET 12,00 ; '
-    || 'fil Le ticket du parking.,Une précision du cabinet. ; documents attestation.pdf,kbis.pdf ; fichiers 2';
+    || 'fil Le ticket du parking.,Une précision du cabinet. ; documents attestation.pdf,kbis.pdf ; fichiers 3';
   fichier_du_chef constant text := $q$select count(*)::text from storage.objects where bucket_id = 'pieces' and name = '{DT}/{PIECE}.pdf'$q$;
   verdicts jsonb := '[]'::jsonb;
   e record;
@@ -115,7 +117,7 @@ begin
         du, true, false, null::text, lecture, rien_lu),
       (4, '4. un accès « Dossier » (le dirigeant, B6a) lit tout cela, sous B6c comme avant',
         dt, false, true, null::text, lecture, tout_lu),
-      (5, '5. sans « Dossier », il lit sa pièce, son texte lu, son fil, son document et son fichier — sous B6c, eux seuls',
+      (5, '5. sans « Dossier », il lit sa pièce, son texte lu, son fil, son document et leurs fichiers — sous B6c, eux seuls',
         dt, false, false, depot_du_client, lecture_des_siens, case when b6c then siens_seuls else siens_et_cabinet end),
       (6, '6. sans « Dossier », il ne lit pas le fichier de la pièce du chef par son chemin (sous B6c ; avant, il le lit)',
         dt, false, false, null::text, fichier_du_chef, case when b6c then '0' else '1' end)

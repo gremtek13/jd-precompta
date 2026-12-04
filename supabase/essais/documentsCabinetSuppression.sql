@@ -33,15 +33,17 @@ declare
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
   e record; k record; v_code text; v_msg text; v_req text; v_pose text; v_pose_client text; v_obs text; v_ok boolean; v_ddl text; v_avant text;
   -- Les gabarits d'une pose ou d'une requête : déposer un fichier (le chef, sous la forme exacte du chemin), publier, ouvrir
-  -- une demande, déposer une pièce (le client, ou le cabinet), désigner la demande de DD.
+  -- une demande, déposer une pièce (le client — son fichier d'abord, à son nom, comme l'API du stockage le pose : B6c exige
+  -- qu'une ligne du client désigne un fichier neuf qu'il a déposé, `fichier_neuf_de_l_appelant` —, ou le cabinet), désigner
+  -- la demande de DD.
   gabarits constant jsonb := jsonb_build_object(
     '{DEP}', $q$insert into storage.objects (bucket_id, name, metadata) values ('documents-cabinet', '{CH}', '{"size": 1000, "mimetype": "application/pdf"}'::jsonb)$q$,
     '{DEPS}', $q$insert into storage.objects (bucket_id, name, metadata) values ('documents-cabinet', '{CHS}', '{"size": 1000, "mimetype": "application/pdf"}'::jsonb)$q$,
     '{PUB}', $q$select 1 from publier_document_du_cabinet('{DD}', '{DOC}', '2035 de 2025', '2035', 2025, 'la 2035.pdf', '{CH}')$q$,
     '{PUBS}', $q$select 1 from publier_document_du_cabinet('{DS}', '{DOCS}', 'Attestation', 'attestation', null, 'attestation.pdf', '{CHS}')$q$,
     '{OUV}', $q$select 1 from ouvrir_demande('{DD}', 'Le relevé de décembre', 'Le relevé de décembre 2025, en PDF.', null, 'fichier')$q$,
-    '{DEPC}', $q$insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier, storage_hash) values ('{PIECE}', '{DD}', '{CLIENT}', '{DD}/essai-b2-client.pdf', 'releve.pdf', '{H}')$q$,
-    '{DEPCS}', $q$insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier, storage_hash) values ('{PIECES}', '{DS}', '{CLIENT}', '{DS}/essai-b2-client.pdf', 'releve.pdf', '{H}')$q$,
+    '{DEPC}', $q$insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', '{DD}/essai-b2-client.pdf', '{CLIENT}', '{CLIENT}'); insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier, storage_hash) values ('{PIECE}', '{DD}', '{CLIENT}', '{DD}/essai-b2-client.pdf', 'releve.pdf', '{H}')$q$,
+    '{DEPCS}', $q$insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', '{DS}/essai-b2-client.pdf', '{CLIENT}', '{CLIENT}'); insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier, storage_hash) values ('{PIECES}', '{DS}', '{CLIENT}', '{DS}/essai-b2-client.pdf', 'releve.pdf', '{H}')$q$,
     '{DEPCAB}', $q$insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier, storage_hash) values ('{PIECEC}', '{DD}', '{CHEF}', '{DD}/essai-b2-cabinet.pdf', 'cabinet.pdf', '{H}')$q$,
     '{DEM}', $q$(select d.id from demandes_cabinet d where d.dossier_id = '{DD}')$q$,
     '{SUP}', $q$select set_config('storage.allow_delete_query', 'true', true); with d as (delete from storage.objects where bucket_id = 'documents-cabinet' and name = '{CH}' returning 1) select count(*)::text from d$q$,

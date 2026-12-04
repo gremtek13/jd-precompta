@@ -9634,12 +9634,14 @@ begin
       elsif scenario = 3 then
         alter policy notes_de_frais_lecture_achats on public.notes_de_frais using (false);
       end if;
-      -- Le jeu : la case « Notes de frais » cochée, le client dépose un ticket par le chemin d'aujourd'hui, saisit sa note et
-      -- la soumet.
+      -- Le jeu : la case « Notes de frais » cochée, le client dépose un ticket par le chemin d'aujourd'hui (son fichier, puis
+      -- sa ligne : sous B6c, une ligne du client ne désigne qu'un fichier neuf qu'il a déposé), saisit sa note et la soumet.
       perform set_config('request.jwt.claims', '', true);
       update memberships set droit_frais = true, droit_achats = false where id = acces;
       set local role authenticated;
       perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      insert into storage.objects (bucket_id, name, owner, owner_id)
+        values ('pieces', dossier_du_client::text || '/essai-rls-ticket.pdf', client, client::text);
       insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier, type_piece)
         values (piece, dossier_du_client, client, dossier_du_client::text || '/essai-rls-ticket.pdf', 'ticket.pdf', 'note_frais');
       select n.id into note from enregistrer_note_de_frais(dossier_du_client, null, null, date '2026-11-02', 'repas', 'Déjeuner',
@@ -14372,16 +14374,20 @@ end $lg$;
 -- quatre fonctions, l'orphelin du quart d'heure, l'équipe, le geste de la case, `returning`).
 --   LD1. Sans « Dossier », le client voit, relation par relation (les quatorze tables et le seau), ses dépôts et eux seuls.
 --   LD2. Avec « Dossier », il voit toutes les lignes du dossier (le contrôle POSITIF) ; le chef aussi.
---   LD3. Sans « Dossier », ses écritures au nom d'un autre ou sur la pièce du chef se refusent en 42501 (une pièce sans auteur,
---        une au nom du chef, un document au nom du chef, un texte lu et une précision sur la pièce du chef) ; les mêmes sur ses
---        dépôts passent (le contrôle positif).
---   LD4. Le catalogue : les vingt et une policies à authenticated seul ; `fichier_de_ses_depots` security definer, stable, son
---        chemin, exécutée par authenticated, ni l'anonyme ni PUBLIC ; le jeu sans erreur, et rien de resté.
--- Sept mutations, qui doivent mordre : M-LD1 (la branche de l'auteur ôtée de la lecture des pièces), M-LD2 (le déposant ignoré
+--   LD3. Sans « Dossier », ses écritures au nom d'un autre, sur la pièce du chef ou sur un fichier qui n'est pas un fichier neuf
+--        de lui se refusent en 42501 (une pièce sans auteur, une au nom du chef, un document au nom du chef, un texte lu et une
+--        précision sur la pièce du chef ; une pièce à son nom sur le fichier du chef, un document sur le fichier d'un document
+--        du chef, une seconde pièce sur son fichier déjà désigné) ; les mêmes sur ses dépôts passent (le contrôle positif),
+--        leur fichier déposé d'abord, à son nom, comme l'API du stockage le pose.
+--   LD4. Le catalogue : les vingt et une policies à authenticated seul ; `fichier_de_ses_depots` et `fichier_neuf_de_l_appelant`
+--        security definer, stables, leur chemin, exécutées par authenticated, ni l'anonyme ni PUBLIC ; le jeu sans erreur, et
+--        rien de resté.
+-- Neuf mutations, qui doivent mordre : M-LD1 (la branche de l'auteur ôtée de la lecture des pièces), M-LD2 (le déposant ignoré
 -- à la lecture des documents), M-LD3 (le déposant ignoré au dépôt d'un document), M-LD4 (la garde de la case retirée :
 -- « Dossier » vraie pour tout accès dans `client_du_dossier`, LD1 tombe sur les quinze relations), M-LD5 (la lecture du seau
--- rendue à tout accès), M-LD6 (le dépôt d'une pièce sans l'auteur exigé), M-LD7 (une policy rendue à public : LD4 tombe). Avant
--- la migration, une ligne dit que le bloc attend. Le récit : HISTORIQUE.md, « 04/12/2026 — B6C ».
+-- rendue à tout accès), M-LD6 (le dépôt d'une pièce sans l'auteur exigé), M-LD8 et M-LD9 (le dépôt d'une pièce, d'un document,
+-- sans le fichier neuf : la ligne forgée sur le fichier du chef passe), M-LD7 (une policy rendue à public : LD4 tombe). Avant
+-- la migration, une ligne dit que le bloc attend. Le récit : HISTORIQUE.md, « 04/12/2026 — B6C » et « 04/12/2026 — B6C RELUE ».
 do $ld$
 declare
   chef   uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -14423,6 +14429,8 @@ declare
     'membres peuvent lire leurs informations', 'membres peuvent deposer leurs informations', 'membres peuvent modifier leurs informations',
     'demandes_cabinet_lecture_membre', 'demandes_reponses_lecture_membre', 'relances_demandes_lecture_membre',
     'tiers_categories_select', 'sous_dossiers_select', 'categories_select', 'pieces_storage_select'];
+  -- Le fichier d'un dépôt du client, posé sans session à son nom, comme l'API du stockage pose le propriétaire.
+  fichier_du_client constant text := $q$insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', %L, %L, %L)$q$;
   q_catalogue constant text := $q$select count(*) from pg_policy p
      where p.polname = any ($1) and p.polroles = array['authenticated'::regrole]::oid[]
        and p.polrelid in ('public.pieces'::regclass, 'public.piece_textes_ocr'::regclass, 'public.piece_commentaires'::regclass,
@@ -14443,19 +14451,21 @@ begin
   end if;
   select ca.cabinet_id into cabinet from cabinet_admins ca where ca.user_id = chef and ca.role = 'comptable_en_chef'
    order by ca.cabinet_id limit 1;
-  -- Les écritures de LD3 : {ce qu'elle tente, l'instruction, ce qu'on attend}. Aucune ne relit ce qu'elle écrit (`returning`
-  -- exigerait la lecture, qui refuserait d'elle-même : ici seul le dépôt juge).
+  -- Les écritures de LD3 : {ce qu'elle tente, l'instruction, ce qu'on attend, ce qui se pose d'abord, sans session}. Aucune
+  -- ne relit ce qu'elle écrit (`returning` exigerait la lecture, qui refuserait d'elle-même : ici seul le dépôt juge). Le
+  -- fichier d'un dépôt du client se pose d'abord, à son nom : le refus d'une pièce sans auteur ou au nom d'un autre tient
+  -- alors à l'auteur seul, et le contrôle positif passe.
   ecritures := jsonb_build_array(
     jsonb_build_array('une pièce sans auteur', format('insert into public.pieces (dossier_id, storage_path, nom_fichier) values (%L, %L, %L)',
-      dossier, dossier::text || '/n1.pdf', 'n1.pdf'), '42501'),
+      dossier, dossier::text || '/n1.pdf', 'n1.pdf'), '42501', format(fichier_du_client, dossier::text || '/n1.pdf', client, client)),
     jsonb_build_array('une pièce au nom du chef', format('insert into public.pieces (dossier_id, uploaded_by, storage_path, nom_fichier) values (%L, %L, %L, %L)',
-      dossier, chef, dossier::text || '/n1.pdf', 'n1.pdf'), '42501'),
+      dossier, chef, dossier::text || '/n1.pdf', 'n1.pdf'), '42501', format(fichier_du_client, dossier::text || '/n1.pdf', client, client)),
     jsonb_build_array('sa pièce (le contrôle positif)', format('insert into public.pieces (dossier_id, uploaded_by, storage_path, nom_fichier) values (%L, %L, %L, %L)',
-      dossier, client, dossier::text || '/n1.pdf', 'n1.pdf'), 'ACCEPTÉ'),
+      dossier, client, dossier::text || '/n1.pdf', 'n1.pdf'), 'ACCEPTÉ', format(fichier_du_client, dossier::text || '/n1.pdf', client, client)),
     jsonb_build_array('un document au nom du chef', format('insert into public.documents_divers (dossier_id, deposant, storage_path, nom_fichier, categorie) values (%L, %L, %L, %L, %L)',
-      dossier, chef, dossier::text || '/documents/n2.pdf', 'n2.pdf', 'attestation'), '42501'),
+      dossier, chef, dossier::text || '/documents/n2.pdf', 'n2.pdf', 'attestation'), '42501', format(fichier_du_client, dossier::text || '/documents/n2.pdf', client, client)),
     jsonb_build_array('son document, le déposant par défaut (le contrôle positif)', format('insert into public.documents_divers (dossier_id, storage_path, nom_fichier, categorie) values (%L, %L, %L, %L)',
-      dossier, dossier::text || '/documents/n2.pdf', 'n2.pdf', 'attestation'), 'ACCEPTÉ'),
+      dossier, dossier::text || '/documents/n2.pdf', 'n2.pdf', 'attestation'), 'ACCEPTÉ', format(fichier_du_client, dossier::text || '/documents/n2.pdf', client, client)),
     jsonb_build_array('le texte lu de la pièce du chef', format('insert into public.piece_textes_ocr (piece_id, dossier_id, texte) values (%L, %L, %L)',
       piece_chef, dossier, 'essai LD'), '42501'),
     jsonb_build_array('le texte lu de sa pièce (le contrôle positif)', format('insert into public.piece_textes_ocr (piece_id, dossier_id, texte) values (%L, %L, %L)',
@@ -14463,7 +14473,16 @@ begin
     jsonb_build_array('une précision sur la pièce du chef', format('insert into public.piece_commentaires (dossier_id, piece_id, auteur_id, origine, texte) values (%L, %L, %L, %L, %L)',
       dossier, piece_chef, client, 'client', 'essai LD'), '42501'),
     jsonb_build_array('une précision sur sa pièce (le contrôle positif)', format('insert into public.piece_commentaires (dossier_id, piece_id, auteur_id, origine, texte) values (%L, %L, %L, %L, %L)',
-      dossier, piece_nue, client, 'client', 'essai LD'), 'ACCEPTÉ'));
+      dossier, piece_nue, client, 'client', 'essai LD'), 'ACCEPTÉ'),
+    -- Le fichier neuf de l'appelant (relecture adverse du 04/12/2026) : une ligne à son nom qui désigne le fichier du chef (sa
+    -- pièce, son document), ou son propre fichier qu'une pièce désigne déjà, se refuse — sans quoi `fichier_de_ses_depots`
+    -- lui rendrait le fichier d'autrui par sa ligne forgée. M-LD8 et M-LD9 rejouent les deux premières (rangs 9 et 10).
+    jsonb_build_array('une pièce à son nom sur le fichier de la pièce du chef', format('insert into public.pieces (dossier_id, uploaded_by, storage_path, nom_fichier) values (%L, %L, %L, %L)',
+      dossier, client, dossier::text || '/p1.pdf', 'leurre.pdf'), '42501'),
+    jsonb_build_array('un document sur le fichier d''un document du chef', format('insert into public.documents_divers (dossier_id, storage_path, nom_fichier, categorie) values (%L, %L, %L, %L)',
+      dossier, dossier::text || '/documents/d1.pdf', 'leurre.pdf', 'attestation'), '42501'),
+    jsonb_build_array('une seconde pièce sur son fichier que sa pièce désigne', format('insert into public.pieces (dossier_id, uploaded_by, storage_path, nom_fichier) values (%L, %L, %L, %L)',
+      dossier, client, dossier::text || '/p2.pdf', 'double.pdf'), '42501'));
   begin
     -- ── Le jeu : le dossier et l'accès posés par le propriétaire sans session (comme OD) ; le reste sous la session du chef
     -- (les gardes des demandes et des catégories la lisent) ──
@@ -14511,10 +14530,13 @@ begin
         'ok', (vues ->> r.key)::int = (r.value ->> 0)::int);
     end loop;
 
-    -- ── LD3 : sans « Dossier », ses écritures, chacune dans sa sous-transaction ──
-    for r in select e ->> 0 as libelle, e ->> 1 as sql, e ->> 2 as attendu from jsonb_array_elements(ecritures) e loop
+    -- ── LD3 : sans « Dossier », ses écritures, chacune dans sa sous-transaction (sa pose d'abord, sans session) ──
+    for r in select e ->> 0 as libelle, e ->> 1 as sql, e ->> 2 as attendu, e ->> 3 as pose from jsonb_array_elements(ecritures) e loop
       motif := null;
       begin
+        if r.pose is not null then
+          execute r.pose;
+        end if;
         set local role authenticated;
         perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
         execute r.sql;
@@ -14525,7 +14547,7 @@ begin
       end;
       reset role;
       perform set_config('request.jwt.claims', '', true);
-      verdicts := verdicts || jsonb_build_object('controle', 'LD3. sans « Dossier », ses écritures au nom d''un autre ou sur la pièce du chef se refusent (42501) ; les siennes passent',
+      verdicts := verdicts || jsonb_build_object('controle', 'LD3. sans « Dossier », ses écritures au nom d''un autre, sur la pièce du chef ou sur un fichier qui n''est pas un fichier neuf de lui se refusent (42501) ; les siennes passent',
         'cible', r.libelle, 'observe', motif || ', attendu ' || r.attendu, 'ok', motif = r.attendu);
     end loop;
 
@@ -14563,10 +14585,13 @@ begin
     mutations := mutations || jsonb_build_object('mutation', 'M-LD2 — la lecture des documents sans le déposant',
       'attendu', 'les 2 documents du dossier vus sans « Dossier »', 'observe', coalesce(muee, '?') || ' vu(s)', 'mord', coalesce(muee = '2', false));
 
-    -- M-LD3 : le déposant ignoré au dépôt d'un document — il en dépose un au nom du chef.
+    -- M-LD3 : le déposant ignoré au dépôt d'un document — il en dépose un au nom du chef (sur son fichier neuf : la mutation
+    -- n'ôte que le déposant).
     muee := null;
     begin
-      alter policy "membres peuvent deposer des documents" on public.documents_divers with check (public.client_du_dossier(dossier_id, 'membre'));
+      alter policy "membres peuvent deposer des documents" on public.documents_divers
+        with check (public.client_du_dossier(dossier_id, 'membre') and public.fichier_neuf_de_l_appelant(storage_path));
+      execute ecritures -> 3 ->> 3;
       set local role authenticated;
       perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
       execute ecritures -> 3 ->> 1;
@@ -14621,13 +14646,15 @@ begin
     mutations := mutations || jsonb_build_object('mutation', 'M-LD5 — la lecture du seau des pièces rendue à tout accès',
       'attendu', 'les 4 fichiers du dossier vus sans « Dossier »', 'observe', coalesce(muee, '?') || ' vu(s)', 'mord', coalesce(muee = '4', false));
 
-    -- M-LD6 : le dépôt d'une pièce sans l'auteur exigé — la pièce sans auteur passe.
+    -- M-LD6 : le dépôt d'une pièce sans l'auteur exigé — la pièce sans auteur passe (sur son fichier neuf : la mutation n'ôte
+    -- que l'auteur).
     muee := null;
     begin
       alter policy pieces_insert on public.pieces with check (
         public.admin_du_dossier(dossier_id)
         or (public.client_du_dossier(dossier_id, 'membre') and source = 'upload' and statut = 'a_valider' and categorie_id is null
-            and superpdp_invoice_id is null and lisible_path is null));
+            and superpdp_invoice_id is null and lisible_path is null and public.fichier_neuf_de_l_appelant(storage_path)));
+      execute ecritures -> 0 ->> 3;
       set local role authenticated;
       perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
       execute ecritures -> 0 ->> 1;
@@ -14641,6 +14668,47 @@ begin
     perform set_config('request.jwt.claims', '', true);
     mutations := mutations || jsonb_build_object('mutation', 'M-LD6 — le dépôt d''une pièce sans l''auteur exigé',
       'attendu', 'la pièce sans auteur acceptée', 'observe', coalesce(muee, '?'), 'mord', coalesce(muee = 'ACCEPTÉ', false));
+
+    -- M-LD8 : le dépôt d'une pièce sans le fichier neuf (la B6c d'avant sa relecture) — la pièce à son nom sur le fichier du
+    -- chef passe.
+    muee := null;
+    begin
+      alter policy pieces_insert on public.pieces with check (
+        public.admin_du_dossier(dossier_id)
+        or (public.client_du_dossier(dossier_id, 'membre') and source = 'upload' and statut = 'a_valider' and categorie_id is null
+            and superpdp_invoice_id is null and lisible_path is null and uploaded_by = (select auth.uid())));
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      execute ecritures -> 9 ->> 1;
+      muee := 'ACCEPTÉ';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then
+      if muee is null then muee := sqlstate; end if;
+      if sqlerrm <> 'ANNULATION_ESSAI' and sqlstate not in ('42501') then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-LD8 — le dépôt d''une pièce sans le fichier neuf de l''appelant',
+      'attendu', 'la pièce à son nom sur le fichier du chef acceptée', 'observe', coalesce(muee, '?'), 'mord', coalesce(muee = 'ACCEPTÉ', false));
+
+    -- M-LD9 : le dépôt d'un document sans le fichier neuf — le document sur le fichier d'un document du chef passe.
+    muee := null;
+    begin
+      alter policy "membres peuvent deposer des documents" on public.documents_divers
+        with check (deposant = (select auth.uid()) and public.client_du_dossier(dossier_id, 'membre'));
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      execute ecritures -> 10 ->> 1;
+      muee := 'ACCEPTÉ';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then
+      if muee is null then muee := sqlstate; end if;
+      if sqlerrm <> 'ANNULATION_ESSAI' and sqlstate not in ('42501') then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-LD9 — le dépôt d''un document sans le fichier neuf de l''appelant',
+      'attendu', 'le document sur le fichier d''un document du chef accepté', 'observe', coalesce(muee, '?'), 'mord', coalesce(muee = 'ACCEPTÉ', false));
 
     -- ── LD2 : avec « Dossier », tout le dossier ; le chef aussi ──
     update memberships set droit_dossier = true where id = acces;
@@ -14680,23 +14748,26 @@ begin
 
   -- ── LD4 : le catalogue, le jeu, rien de resté ──
   execute q_catalogue into n using policies_de_b6c;
-  verdicts := verdicts || jsonb_build_object('controle', 'LD4. le catalogue : les vingt et une policies que B6c récrit, à authenticated seul ; fichier_de_ses_depots security definer, stable, son chemin, aux connectés seuls ; le jeu sans erreur, et rien de resté',
-    'cible', 'le catalogue des policies, fichier_de_ses_depots, le dossier jetable',
+  verdicts := verdicts || jsonb_build_object('controle', 'LD4. le catalogue : les vingt et une policies que B6c récrit, à authenticated seul ; fichier_de_ses_depots et fichier_neuf_de_l_appelant security definer, stables, leur chemin, aux connectés seuls ; le jeu sans erreur, et rien de resté',
+    'cible', 'le catalogue des policies, fichier_de_ses_depots, fichier_neuf_de_l_appelant, le dossier jetable',
     'observe', n || ' policies à authenticated sur 21 | '
-      || (select p.prosecdef || '/' || p.provolatile::text || '/' || coalesce(array_to_string(p.proconfig, ','), '')
-            from pg_proc p where p.oid = 'public.fichier_de_ses_depots(text)'::regprocedure)
-      || ' | anon ' || has_function_privilege('anon', 'public.fichier_de_ses_depots(text)', 'execute')
-      || ' | authenticated ' || has_function_privilege('authenticated', 'public.fichier_de_ses_depots(text)', 'execute')
+      || (select string_agg(p.proname || ' ' || p.prosecdef || '/' || p.provolatile::text || '/' || coalesce(array_to_string(p.proconfig, ','), '')
+                            || ' anon ' || has_function_privilege('anon', p.oid, 'execute')
+                            || ' authenticated ' || has_function_privilege('authenticated', p.oid, 'execute'), ' ; ' order by p.proname)
+            from pg_proc p where p.oid in ('public.fichier_de_ses_depots(text)'::regprocedure, to_regprocedure('public.fichier_neuf_de_l_appelant(text)')))
       || ' | ' || case when construit and erreur is null then 'jeu sans erreur' else coalesce(erreur, 'non construit') end
       || ' | restés : ' || ((select count(*) from dossiers where id = dossier)
                             + (select count(*) from storage.objects where bucket_id = 'pieces' and name like dossier::text || '/%')),
     'ok', n = 21
-      and (select p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=public']
-             from pg_proc p where p.oid = 'public.fichier_de_ses_depots(text)'::regprocedure)
-      and not has_function_privilege('anon', 'public.fichier_de_ses_depots(text)', 'execute')
-      and has_function_privilege('authenticated', 'public.fichier_de_ses_depots(text)', 'execute')
+      and to_regprocedure('public.fichier_neuf_de_l_appelant(text)') is not null
+      and (select bool_and(p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=public']
+                           and not has_function_privilege('anon', p.oid, 'execute')
+                           and has_function_privilege('authenticated', p.oid, 'execute'))
+             from pg_proc p where p.oid in ('public.fichier_de_ses_depots(text)'::regprocedure,
+                                            to_regprocedure('public.fichier_neuf_de_l_appelant(text)')))
       and not coalesce((select bool_or(a.grantee = 0) from pg_proc p cross join lateral aclexplode(p.proacl) a
-                         where p.oid = 'public.fichier_de_ses_depots(text)'::regprocedure), false)
+                         where p.oid in ('public.fichier_de_ses_depots(text)'::regprocedure,
+                                         to_regprocedure('public.fichier_neuf_de_l_appelant(text)'))), false)
       and construit and erreur is null
       and not exists (select 1 from dossiers where id = dossier)
       and not exists (select 1 from memberships where id = acces)

@@ -375,14 +375,15 @@ elle, B6B-Q3).
 
 ### 7.1 Ce qu'elle fait
 
-Vingt et une policies récrites **en place** (`alter policy`, sous leur nom d'hier), toutes `to authenticated`, une fonction
-neuve et quatre fonctions récrites — le § 3.3, avec ce que la préparation a précisé :
+Vingt et une policies récrites **en place** (`alter policy`, sous leur nom d'hier), toutes `to authenticated`, deux fonctions
+neuves et quatre fonctions récrites — le § 3.3, avec ce que la préparation et sa relecture adverse (§ 7.5) ont précisé :
 
 - **`pieces`** : le dossier entier pour le cabinet ou un accès « Dossier » ; sinon la pièce dont l'accès est l'auteur, l'accès
-  au dossier toujours exigé. Le dépôt du client exige l'auteur (`uploaded_by = auth.uid()`), le reste du dépôt d'hier inchangé.
+  au dossier toujours exigé. Le dépôt du client exige l'auteur (`uploaded_by = auth.uid()`) et un fichier neuf de l'appelant
+  (`fichier_neuf_de_l_appelant(storage_path)`, § 7.5), le reste du dépôt d'hier inchangé.
 - **`piece_textes_ocr`, `piece_commentaires`** : de même, par la pièce ou le document cité, en lecture comme en écriture.
 - **`documents_divers`** : « Dossier », ou le document que l'accès a déposé ; le dépôt du client exige `deposant = auth.uid()`
-  (le défaut que B6a a posé).
+  (le défaut que B6a a posé) et, comme une pièce, un fichier neuf de l'appelant.
 - **« Dossier » seul** : `cotisations_declarees`, `references_annuelles`, `references_postes_annuels`, `informations_dossier`
   (lire, déposer, modifier), `demandes_cabinet`, `demandes_reponses`, `relances_demandes` ; **le dossier entier** :
   `tiers_categories`, `sous_dossiers`, la branche du dossier de `categories` (les communes restent à tout connecté).
@@ -396,7 +397,7 @@ neuve et quatre fonctions récrites — le § 3.3, avec ce que la préparation a
 
 Le texte n'a ni `drop`, ni `delete`, ni `truncate` : l'outil l'applique (le § 3.3 prévoyait des `drop policy` retenant
 l'outil ; `alter policy` garde les noms, que d'autres essais et l'export citent). Le retour rend les vingt et une policies,
-les quatre fonctions et les commentaires d'hier au mot près, puis retire la fonction neuve (`drop function`) : un
+les quatre fonctions et les commentaires d'hier au mot près, puis retire les deux fonctions neuves (`drop function`) : un
 élargissement, collé par le cabinet.
 
 ### 7.2 La règle de `lit_le_dossier` dépliée (B6C-Q4)
@@ -421,6 +422,8 @@ corps de `lit_le_dossier`, la garde de fin refuse qu'une policy l'appelle, son c
 ces policies, et l'essai lie les deux (étapes 38 à 44, mutations M36 et M37).
 
 ### 7.3 Les preuves (copie en PostgreSQL 17 de `replique_mere17`, à 293)
+
+Celles de la préparation, avant sa relecture adverse ; les chiffres d'après elle sont au § 7.5.
 
 - L'essai : 86 lignes, 83 vrais, 0 faux sous B6c ; trente-sept mutations qui mordent (chaque policy, `client_du_dossier`, les
   conditions de `fichier_de_ses_depots` et de la fenêtre, chaque fonction, la relecture d'un dépôt accepté, `lit_le_dossier`
@@ -453,3 +456,76 @@ ces policies, et l'essai lie les deux (étapes 38 à 44, mutations M36 et M37).
 - **B6C-Q4** — La règle de `lit_le_dossier` dépliée dans neuf policies (§ 7.2). *Recommandation : (A) dépliée*, au prix de la
   recopie, que la garde de tête, la garde de fin, le commentaire et l'essai tiennent. (B) appelée : une seule règle, trois à
   six fois plus lent pour le cabinet et un accès « Dossier ».
+- **B6C-Q5** (relecture adverse, § 7.5) — Le fichier neuf exigé aussi d'un accès « Dossier ». Sans « Dossier », l'exiger est la
+  décision B6-Q6 (A) elle-même : sans lui, une ligne forgée rendait le fichier d'autrui. Un accès « Dossier » lit déjà tout le
+  dossier : pour lui, l'exigence ne ferme que la ligne posée sur le fichier d'autrui ou sur un fichier déjà désigné — qu'aucun
+  écran ne pose (`src/lib/depot.ts` désigne toujours le fichier qu'il vient de déposer), mais dont le retrait par le cabinet
+  emporterait le fichier de l'autre ligne. *Recommandation : (A) pour tout accès client*, comme préparé (l'étape 51 et M43 de
+  l'essai le gardent). (B) pour le seul accès sans « Dossier » : `client_du_dossier(dossier_id, 'dossier') or
+  fichier_neuf_de_l_appelant(storage_path)` dans les deux dépôts, le risque du retrait laissé à la ligne d'un dirigeant.
+- **B6C-Q6** (relecture adverse, § 7.5) — Deux dépôts concurrents d'un même client sur son même fichier neuf. Rien ne les
+  sérialise : deux transactions passent toutes deux (éprouvé sur la copie), deux lignes à lui sur son fichier ; dans une même
+  instruction ou une même transaction, la seconde se refuse (la porte voit la première). Il n'en lit rien de plus (`owner_id`,
+  que l'API du stockage pose, ne court pas) ; le seul effet : le retrait de l'une par le cabinet, comme un doublon,
+  emporterait le fichier de l'autre, hors d'une année validée (`fichier_fige`). Aucun écran ne le fait (`src/lib/depot.ts`
+  tire un chemin neuf à chaque dépôt). *Recommandation : (A) laisser, dit dans RISQUES* : un abus sans lecture de plus, plus
+  étroit qu'aujourd'hui, où le dépôt du client ne juge aucun fichier. (B) sérialiser : `fichier_neuf_de_l_appelant` en
+  plpgsql volatile, qui prend `pg_advisory_xact_lock(hashtextextended('fichier_neuf:' || chemin, 0))` avant de chercher ;
+  la seconde transaction attend la première, puis la voit (un verrou par dépôt du client ; l'essai, `rls.sql` et la garde de
+  fin, qui la disent `stable`, repris). (C) l'unicité du fichier désigné, pour tout auteur, en base (deux tables : un registre
+  ou une garde sous verrou), après un relevé de la production : la policy du cabinet accepte une seconde ligne sur un fichier
+  déjà désigné (l'attaque A3h de la copie).
+
+### 7.5 La relecture adverse (04/12/2026) : une ligne du client ne désigne qu'un fichier neuf de lui
+
+**Le défaut, prouvé** sur une copie de la réplique à 293 (PostgreSQL 17), B6a puis B6c telle que préparée : le dépôt du client
+exigeait l'auteur, jamais le fichier, et `fichier_de_ses_depots` rend au client le fichier que désigne une de ses lignes. Un accès
+sans « Dossier » a posé, à son nom, une pièce sur le fichier de la pièce du chef, un document sur celui d'un document du chef, un
+document sur le fichier d'une pièce sans auteur (que B6-Q5 (A) réserve à « Dossier ») et une pièce sur un orphelin du chef : les
+quatre acceptées, le seau lui rendait les sept fichiers du dossier au lieu de ses trois. Le resserrement se contournait d'une
+écriture ; et une ligne forgée, d'un accès « Dossier » aussi, désignait un fichier que son retrait par le cabinet pouvait emporter.
+
+**La correction** : `fichier_neuf_de_l_appelant(chemin)`, neuve (`security definer`, `stable`, son chemin, aux connectés seuls),
+vraie quand le fichier est dans le seau `pieces`, déposé par l'appelant (`owner_id`, que l'API du stockage pose : 137 objets sur
+146 en production le 01/12/2026, les autres sous la clé du service, → « DEPOT-CLIENT-Q1 EN PRODUCTION (276) »), et qu'aucune ligne
+ne désigne encore (une pièce par `storage_path` ou `lisible_path`, un document par `storage_path` ; les trois index en base). Le
+dépôt du client d'une pièce et d'un document l'exige, « Dossier » ou non (B6C-Q5, § 7.4) ; le cabinet dépose comme hier. Le fichier d'abord, la
+ligne ensuite : l'ordre de `src/lib/depot.ts`, par où déposent « Mes pièces », l'accueil et « Ma banque », qui tire un chemin neuf
+à chaque dépôt (les Edge Functions écrivent sous la clé du service). `owner_id` ne juge que le DÉPÔT : la lecture reste par la
+ligne (B6-Q6 (A)), un fichier remplacé par le cabinet suit sa pièce. Écartées : lire par `owner_id` (contre B6-Q6 (A)) ; une
+garde `before insert` (la même règle, un objet de plus, quand la policy juge déjà le dépôt du client) ; ne refuser que le fichier
+d'autrui (une seconde ligne sur son fichier déjà désigné garderait le risque du retrait).
+
+**Les essais** : celui de B6c, étapes 45 à 54 et mutations M38 à M44 (100 lignes, toutes vraies) ; `rls.sql`, trois refus de plus
+en LD3, M-LD8 et M-LD9, LD4 qui juge la seconde fonction, M-LD3 et M-LD6 qui n'ôtent plus que ce qu'ils nomment ; douze essais
+dont le client posait une ligne sans son fichier le posent d'abord, à son nom (`caseDossier`, `lecturesDeToutAcces`,
+`documentsCabinet`, `documentsCabinetSuppression`, `exemplairesDesFactures`, `identiteFacturesRecues`, `receptionPlateforme`,
+`achatsClient` ; puis `accesAvantLesGardes`, `cheminsDansLeurDossier`, `citationsDansLeurDossier`, `sousDossierDansSonDossier`,
+trouvés en rejouant les deux cents essais, chacun sur une copie fraîche, sous B6c d'avant et corrigée, et ajoutés à ses essais
+dans `tableau.json`), comme le bloc NF de `rls.sql` ; `cabinetNeuf` connaît la fonction ; l'empreinte des policies de `pieces`
+sous B6c (`exemplairesDesFactures`, étape 156 ; `identiteFacturesRecues`, étape 36) devient `4 3bc7b07c…`. Joués à 293, sous B6a,
+sous B6c d'avant (en faute là seulement où elle diffère) et corrigée ; des deux cents, aucun autre ne change de verdict entre B6c
+d'avant et corrigée (dix-neuf ne se jouent pas sur la copie, faute de leur jeu de départ ou de leur préparée, dans les deux
+états, et aucun n'y dépose comme le client).
+
+**Les preuves** : `seules 25` juste — ses vingt-neuf essais et les cinq communs, la seconde application refusée, le retour rendant
+la signature étendue de B6a seule, réappliquée ; `rls.sql` 346 · 1 573 · 0 · 216 sur 216 et 7 EN ATTENTE sous B6c, 343 · 1 531 · 0 ·
+207 sur 207 et 8 EN ATTENTE sous B6a seule et à 293 ; la chaîne (12 à 18, 23, 24, 25, 20) juste, `rls.sql` 368 · 1 804 · 0 · 241
+sur 241 au bout, 343 · 1 531 · 0 · 207 sur 207 et 8 EN ATTENTE après les retours, qui rendent la signature, le socle et
+l'inventaire du départ ; le banc du leurre, les onze essais joués en production que la relecture change (`rls.sql`,
+`accesAvantLesGardes` et `sousDossierDansSonDossier` compris), SÛRS à 293 et sous B6c corrigée.
+
+**Cherché, rien trouvé** : un chemin détourné rendu à `fichier_de_ses_depots` (`..`, joker, majuscules, autre dossier, vide, nul :
+faux) ; l'orphelin frais d'un autre client du même dossier (non lu) ; un texte lu ou une précision sur la pièce du chef ou pour un
+document du chef ; une ligne au nom d'un autre ; une version lisible forgée (exigée nulle) ; une mise à jour du client (aucune
+policy ne l'ouvre) ; une fonction `security definer` qui écrive une ligne au nom du client ; une lecture ou un dépôt du cabinet,
+d'un membre assigné ou d'un accès « Dossier » refusés ; un `with check` plus large que son `using` ; un index manquant (le
+seau se cherche par `name_prefix_search` : ses index `(bucket_id, name)` sont en `collate "C"`, que l'égalité sur la colonne
+n'emprunte pas ; sur 60 000 objets, un parcours d'index, une ligne lue).
+
+**Ce qui reste** : deux transactions concurrentes du même client sur son même fichier neuf passent toutes deux — éprouvé sur
+la copie (deux sessions, la première validée après la seconde : deux pièces sur le fichier) ; dans une même instruction ou une
+même transaction, la seconde se refuse, la porte voyant la première ; deux lignes à lui sur son fichier, sans rien lire de plus, et
+`depot.ts` n'en pose qu'une par fichier (B6C-Q6, § 7.4) ; les lignes posées avant B6c ne se rejugent pas (une ligne du client sur
+le fichier d'un autre ne se distingue pas d'un fichier remplacé par le cabinet ; la production ne porte que des données fictives) ;
+quatre recherches par index de plus à chaque dépôt du client.

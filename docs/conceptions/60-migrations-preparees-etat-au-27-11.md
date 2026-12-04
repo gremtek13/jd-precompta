@@ -36,12 +36,18 @@ garde du retour lit sans eux. Retirée du tableau (19) : la chaîne joue 12 à 1
 → HISTORIQUE.md, « 04/12/2026 — PC6 EN PRODUCTION (294) ».
 
 **B6c (25) au tableau**, préparée le 04/12/2026, « Après » 24 (B6a), jouée dans la chaîne après 24 et avant 20 (la double
-authentification en dernier) : vingt et une policies récrites en place, une fonction neuve, quatre récrites ; l'outil l'applique,
-son retour (un `drop function`) se colle. Ses gardes de tête lues en production à 294 : les vingt et une policies, les six
-fonctions qui ne viennent pas de B6a et les trois index sont ceux qu'elle attend. `seules 25` juste ; la chaîne d'alors (12 à 19,
-23, 24, 25, 20) juste — `fonctionsDuDossierParDAutres` 568 appels, 0 en faute, `rls.sql` 368 · 1 801 · 0 · 239 sur 239 au bout,
-343 · 1 531 · 0 · 207 sur 207 et 8 EN ATTENTE après les retours, la signature, le socle (85) et l'inventaire (4 014) du départ
-rendus. → HISTORIQUE.md, « 04/12/2026 — B6C : LE RESSERREMENT DES LECTURES DU CLIENT, PRÉPARÉ ».
+authentification en dernier) : vingt et une policies récrites en place, deux fonctions neuves, quatre récrites ; l'outil
+l'applique, son retour (deux `drop function`) se colle. Ses gardes de tête lues en production à 294 : les vingt et une policies,
+les six fonctions qui ne viennent pas de B6a et les trois index sont ceux qu'elle attend. `seules 25` juste ; la chaîne d'alors (12
+à 19, 23, 24, 25, 20) juste — `fonctionsDuDossierParDAutres` 568 appels, 0 en faute, `rls.sql` 368 · 1 801 · 0 · 239 sur 239 au
+bout, 343 · 1 531 · 0 · 207 sur 207 et 8 EN ATTENTE après les retours, la signature, le socle (85) et l'inventaire (4 014) du
+départ rendus. → HISTORIQUE.md, « 04/12/2026 — B6C : LE RESSERREMENT DES LECTURES DU CLIENT, PRÉPARÉ ». **Relue le même jour**
+(relecture adverse) : une ligne du client ne désigne plus qu'un fichier neuf qu'il a déposé (`fichier_neuf_de_l_appelant`, la
+seconde fonction neuve ; conception 61, § 7.5) ; quatre essais de plus à ses essais (`accesAvantLesGardes`,
+`cheminsDansLeurDossier`, `citationsDansLeurDossier`, `sousDossierDansSonDossier`, que le dépôt du client sans son fichier mettait
+en faute) ; `seules 25` juste de nouveau, `rls.sql` 346 · 1 573 · 0 · 216 sur 216 et 7 EN ATTENTE ; la chaîne (12 à 18, 23, 24,
+25, 20) juste, `rls.sql` 368 · 1 804 · 0 · 241 sur 241 au bout, la signature, le socle (85) et l'inventaire (4 014) du départ
+rendus après les retours ; le banc du leurre SÛR. → HISTORIQUE.md, « 04/12/2026 — B6C RELUE ».
 
 ## La répétition refaite à 284 (03/12/2026)
 

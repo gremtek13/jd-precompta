@@ -17,10 +17,11 @@
 -- client (42501, le refus de la RLS), et dit encore au cabinet ses deux raisons (b) et (c). 9 à 11 : la garde des lignes
 -- d'une facture ne dit plus le numéro d'une facture validée qu'au cabinet. 12 : un membre qui déplace un mouvement vers un
 -- dossier qu'il n'administre pas bute sur la porte (la mise à jour). 13 à 17 : ce que la policy admet passe comme hier —
--- le dépôt d'une pièce par le client, la commune du super-administrateur — et ce qui contourne la RLS (le propriétaire, le
--- rôle des Edge Functions, une fonction `security definer`) rencontre les gardes comme hier. 30 à 34 : le catalogue — la
--- porte, `security invoker` au chemin vide ; la première des déclencheurs BEFORE de chacune de ses tables (au moins 32, et
--- autant que de tables à garde `security definer`, `dossiers` exceptée) ; toute table qui
+-- le dépôt d'une pièce par le client (son fichier d'abord, à son nom : sous B6c, sa ligne ne désigne qu'un fichier neuf de
+-- lui, HISTORIQUE.md, « 04/12/2026 — B6C RELUE »), la commune du super-administrateur — et ce qui contourne la RLS (le
+-- propriétaire, le rôle des Edge Functions, une fonction `security definer`) rencontre les gardes comme hier. 30 à 34 : le
+-- catalogue — la porte, `security invoker` au chemin vide ; la première des déclencheurs BEFORE de chacune de ses tables
+-- (au moins 32, et autant que de tables à garde `security definer`, `dossiers` exceptée) ; toute table qui
 -- porte une garde `security definer` sur l'insertion ou la mise à jour la porte, `dossiers` seule exceptée, pour sa raison
 -- (un déclencheur y remplit `cabinet_id`, que sa policy lit) ; aucun déclencheur qui tire après elle ne modifie une colonne
 -- que ses policies lisent ; et l'anonyme comme l'étranger reçoivent sur chacune le refus de la porte, jamais celui
@@ -100,7 +101,8 @@ begin
         $q$insert into facture_lignes (facture_id, designation) values ('{FV}', 'x') returning designation$q$, '23514', '~La facture ESSAI-PORTE-1 est validée'),
       (12, '12. la mise à jour : un membre ne déplace pas un mouvement vers un dossier qu''il n''administre pas, et aucune garde ne lit ce dossier', 'membre', '{MOUVEMENT}',
         $q$update lignes_bancaires set dossier_id = '{DL}' where id = '{L1}' returning id::text$q$, '42501', 'new row violates row-level security policy for table "lignes_bancaires"'),
-      (13, '13. ce que la policy admet passe : le client dépose une pièce', 'client', null,
+      (13, '13. ce que la policy admet passe : le client dépose une pièce', 'client',
+        $p$insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', '{DA}/essai-porte.pdf', '{CLIENT}', '{CLIENT}')$p$,
         $q$insert into pieces (dossier_id, storage_path, nom_fichier, type_piece, statut, source, uploaded_by) values ('{DA}', '{DA}/essai-porte.pdf', 'essai-porte.pdf', 'achat', 'a_valider', 'upload', '{CLIENT}') returning nom_fichier$q$, 'OK', 'essai-porte.pdf'),
       (14, '14. le super-administrateur pose une commune', 'super', null,
         $q$insert into categories (dossier_id, code, libelle, compte_comptable) values (null, 'essai_porte_commune', 'Essai porte', '606400') returning code$q$, 'OK', 'essai_porte_commune'),
@@ -116,7 +118,7 @@ begin
       begin
         if e.preparation is not null then
           v_requete := replace(replace(e.preparation, '{FACTURE}', facture), '{MOUVEMENT}', mouvement);
-          execute replace(replace(replace(v_requete, '{DA}', da), '{FV}', fv), '{L1}', l1);
+          execute replace(replace(replace(replace(v_requete, '{DA}', da), '{FV}', fv), '{L1}', l1), '{CLIENT}', client);
         end if;
         if e.profil = 'anon' then
           execute 'set local role anon';
