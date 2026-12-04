@@ -36,6 +36,7 @@
 import { JOURS_TOLERANCE_RAPPROCHEMENT, libelleExploitable } from './appariementBanque'
 import { formatDate } from './format'
 import { LIBELLES_DES_PARTS, montantDit, organismeDit } from './paiementsAssuranceMaladieVue'
+import { ORGANISME_NON_DIT } from './regimesAssuranceMaladie'
 import type { LigneBancaire, PaiementAssuranceMaladie } from './types'
 
 /** La migration de l'association (NOE5) est en production depuis le 20/11/2026 (collée, 247) : levé, le plan de sauvegarde
@@ -471,7 +472,8 @@ export function groupeDit(paiements: readonly PaiementDuRapprochement[]): string
   const parts = paiements.map((p) => LIBELLES_DES_PARTS[p.part].toLowerCase()).join(' et ')
   const factures = paiements.reduce((s, p) => s + p.nombre_de_factures, 0)
   const complementaire = paiements.find((p) => p.organisme_complementaire !== null)?.organisme_complementaire
-  return `journée comptable du ${formatDate(premier.date_journee_comptable)}, organisme ${organismeDit(premier.regime, premier.caisse)}`
+  const organisme = organismeDit(premier.regime, premier.caisse)
+  return `journée comptable du ${formatDate(premier.date_journee_comptable)}, ${organisme === ORGANISME_NON_DIT ? organisme : `organisme ${organisme}`}`
     + `${complementaire === undefined ? '' : `, organisme complémentaire ${complementaire}`}, `
     + `${parts}${factures > 0 ? `, ${pluriel(factures, 'facture')}` : ''}`
 }

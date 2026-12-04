@@ -98,6 +98,13 @@ export function regimeChoisi(code: number): GrandRegime | null {
   return GRANDS_REGIMES.find((r) => r.code === code) ?? null
 }
 
+/** L'ORGANISME QU'UN FICHIER NE NOMME PAS — la mutuelle d'un bordereau (BORQ5-Q1 (A)), le payeur d'un paiement sans régime ni
+ *  caisse —, sous UNE forme dans tous les écrans de l'assurance maladie (parcours de la démonstration, 04/12/2026 : « non dit »,
+ *  « organisme complémentaire non dit » et « organisme organisme non dit » se côtoyaient pour la même mutuelle). Le payé, le
+ *  facturé et le rapprochement l'écrivent par cette constante seule. Un régime ou une caisse absents gardent leur accord
+ *  (« régime non dit », « caisse non dite ») : ce n'est pas l'organisme qui manque, c'est l'un de ses deux codes. */
+export const ORGANISME_NON_DIT = 'organisme non dit'
+
 /** Le code d'un régime sur deux chiffres, comme il s'imprime (« 01 »). */
 export function codeDuRegime(regime: GrandRegime): string {
   return String(regime.code).padStart(2, '0')

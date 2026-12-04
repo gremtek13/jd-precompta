@@ -1,5 +1,5 @@
 import AvisDuModuleFerme from '../../components/AvisDuModuleFerme'
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
 import { COMPTES_BANCAIRES_PREVUS } from '../../lib/comptesBancaires'
 import { carteDeLEclatement, type LectureDuReleveDeLOuverture } from '../../lib/ouvertureEclatee'
@@ -28,7 +28,7 @@ import type { EcritureSansObjet, MotifSansObjet, SuiteDansUnExerciceValide } fro
 import { comptesDuDirigeant, EXPLICATIONS_MODE, LIBELLES_MODE, type ModeleComptable } from '../../lib/engagement'
 import { LIBELLE_MOTIF_TVA, categoriesSansCompte as calculerCategoriesSansCompte, piecesSansTva as calculerPiecesSansTva, piecesTvaImpossible, piecesValideesSansCategorie } from '../../lib/controles'
 import {
-  CHAMPS_BNC_NON_EXPORTES, formaterFec, nomFichierFec, numeroterFec, numerotationValidee, telechargerTexte, type ChampsBncDuFec,
+  CHAMPS_BNC_NON_EXPORTES, LIBELLES_JOURNAUX, formaterFec, nomFichierFec, numeroterFec, numerotationValidee, telechargerTexte, type ChampsBncDuFec,
   type NumerotationFec,
 } from '../../lib/fec'
 import { CHAMPS_BNC_EXPORTES } from '../../lib/champsBncDuFec'
@@ -102,6 +102,7 @@ import {
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { typo } from '../../lib/typographie'
 import { accorderLeGroupe } from '../../lib/pluriel'
+import { lignesRegroupees, regroupementDuJournal, type EnTeteDEcriture, type RegroupementDesEcritures } from '../../lib/regroupementDesEcritures'
 
 // Aucune facture source : celles d'un dossier qui n'a pas basculé (étape VF6a). La base refuse qu'une facture y soit source
 // de sa vente (`fixer_source_de_la_vente`), et qu'un dossier qui en porte une revienne en arrière
@@ -769,12 +770,17 @@ export default function EcrituresTab({
   // dont l'export vers un logiciel comptable part (EXP1). Un exercice validé se relit de ce qui a été figé : à vingt-deux
   // colonnes quand sa validation a figé les quatre champs (FEC22b, FEC22c2) et que le drapeau est levé, à dix-huit sinon
   // (`numerotationValidee`). Les autres attendent leurs entrées, lues en entier.
+  // La numérotation brute de l'exercice affiché, calculée une fois par rendu : l'export la rend sous le rendu de la banque, et le
+  // tableau du brouillon y lit ses écritures (lib/regroupementDesEcritures.ts) — la règle de regroupement du FEC, jamais une
+  // seconde. Nulle tant que ses entrées ne sont pas toutes lues, ou toutes années confondues : le tableau reste alors à plat.
+  const numerotationBrute: NumerotationFec | null =
+    typeof anneeFilter !== 'number' || ventesDesExports === null || operationsDuFec === null || ecrituresLibresDesExports === null ? null
+      : fecValide ?? (champsDuFec === null ? null : numeroterFec(
+        ecrituresFiltrees, piecesValidees, categories, aNouveauxExercice, modele, lignesBancaires,
+        ventesDesExports.ecritures, operationsDuFec, champsDuFec, ecrituresLibresDesExports,
+      ))
   const numerotationDuFec = (): { contenu: string; numerotation: NumerotationFec } | null => {
-    if (typeof anneeFilter !== 'number' || ventesDesExports === null || operationsDuFec === null || ecrituresLibresDesExports === null) return null
-    const brute = fecValide ?? (champsDuFec === null ? null : numeroterFec(
-      ecrituresFiltrees, piecesValidees, categories, aNouveauxExercice, modele, lignesBancaires,
-      ventesDesExports.ecritures, operationsDuFec, champsDuFec, ecrituresLibresDesExports,
-    ))
+    const brute = numerotationBrute
     const rendue = brute === null ? null : numerotationRendue(brute)
     return rendue === null ? null : { contenu: formaterFec(rendue, lettrage, modele.mode), numerotation: rendue }
   }
@@ -2327,7 +2333,8 @@ export default function EcrituresTab({
         </button>
       </div>
 
-      <TableauDesEcritures dossierId={dossierId} ecrituresFiltrees={ecrituresFiltrees} lettrage={lettrage} loading={loading} />
+      <TableauDesEcritures dossierId={dossierId} ecrituresFiltrees={ecrituresFiltrees} lettrage={lettrage} loading={loading}
+        regroupement={numerotationBrute === null ? null : regroupementDuJournal(numerotationBrute)} />
     </>
   )
 }
@@ -2339,13 +2346,15 @@ export default function EcrituresTab({
 // l'export — les totaux de TVA et le FEC portent sur `ecrituresFiltrees`, que l'onglet garde. Les brancher sur la recherche
 // ferait varier la TVA déductible au fil de la frappe, et surtout exporterait un FEC amputé des lignes qui ne correspondent pas
 // au texte tapé — un fichier fiscal incomplet sans que rien ne le signale.
-function TableauDesEcritures({ dossierId, ecrituresFiltrees, lettrage, loading }: {
+function TableauDesEcritures({ dossierId, ecrituresFiltrees, lettrage, loading, regroupement }: {
   dossierId: string
   /** Les écritures de l'exercice choisi, celles des totaux et des exports : la recherche n'en filtre que l'affichage. */
   ecrituresFiltrees: readonly EcritureBrouillon[]
   /** Le lettrage de chaque ligne (lib/lettrage.ts), celui du FEC. */
   lettrage: ReadonlyMap<string, LettrageDeLigne>
   loading: boolean
+  /** Les écritures du FEC de l'exercice affiché (lib/regroupementDesEcritures.ts), ou nul : toutes années, entrées pas lues. */
+  regroupement: RegroupementDesEcritures | null
 }) {
   const [recherche, setRecherche] = useState('')
   // LA RECHERCHE DIFFÉRÉE (28/11/2026, outils/captures/charge.mjs) : le champ suit la frappe, la liste filtrée la suit dans un rendu
@@ -2359,9 +2368,18 @@ function TableauDesEcritures({ dossierId, ecrituresFiltrees, lettrage, loading }
   ), [ecrituresFiltrees, rechercheDifferee])
   // LE TRI CHOISI PAR UN CLIC SUR UN EN-TÊTE (16/11/2026) : il n'ordonne que les lignes dessinées. Le FEC, la piste d'audit et les
   // totaux de TVA restent sur `ecrituresFiltrees`, dans l'ordre du brouillon.
+  //
+  // ET L'ÉCRITURE D'UN BLOC (04/12/2026) : dans l'ordre habituel, les lignes suivent l'ordre du FEC, chaque écriture ouverte par
+  // un en-tête — sa date, son journal, sa pièce, son débit et son crédit. UN TRI CHOISI DÉFAIT LES BLOCS : trier par montant ou
+  // par compte, c'est demander une liste de lignes, et des en-têtes semés entre des lignes de vingt écritures ne diraient rien.
+  // La liste est alors à plat, comme avant ; « Ordre habituel » rend les blocs.
   const ecrituresTriees = useMemo(() => trierLignes(ecrituresAffichees, COLONNES_DES_ECRITURES, tri), [ecrituresAffichees, tri])
+  const lignesDuTableau = useMemo(
+    () => (tri === null ? lignesRegroupees(ecrituresAffichees, regroupement) : ecrituresTriees.map((ligne) => ({ ligne, enTete: null }))),
+    [ecrituresAffichees, ecrituresTriees, tri, regroupement],
+  )
   // Le RENDU par tranches (lib/useTranchesDuTableau.ts) : la liste reste entière pour les totaux et les exports.
-  const tranches = useTranchesDuTableau(ecrituresTriees, dossierId)
+  const tranches = useTranchesDuTableau(lignesDuTableau, dossierId)
   return (
     <>
         <div style={{ marginBottom: 14 }}>
@@ -2397,8 +2415,10 @@ function TableauDesEcritures({ dossierId, ecrituresFiltrees, lettrage, loading }
                   </tr>
                 </thead>
                 <tbody>
-                  {tranches.visibles.map((e) => (
-                    <tr key={e.id}>
+                  {tranches.visibles.map(({ ligne: e, enTete }) => (
+                    <Fragment key={e.id}>
+                    {enTete !== null && <EnTeteDeLEcriture enTete={enTete} />}
+                    <tr>
                       {/* Une `div` par cellule qui porte plusieurs éléments : repliée, la cellule est une rangée flex, et chaque
                           enfant direct y serait une pièce à part — la date et sa pastille écartées au bout de la rangée. */}
                       <td data-libelle="Date">
@@ -2431,6 +2451,7 @@ function TableauDesEcritures({ dossierId, ecrituresFiltrees, lettrage, loading }
                           : <span className="badge badge-ok">Crédit</span>}
                       </td>
                     </tr>
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -2439,5 +2460,35 @@ function TableauDesEcritures({ dossierId, ecrituresFiltrees, lettrage, loading }
           )}
         </div>
     </>
+  )
+}
+
+// L'EN-TÊTE D'UNE ÉCRITURE DANS LE TABLEAU DU BROUILLON : une rangée discrète sur toute la largeur — la date, le journal, la pièce,
+// et l'écriture entière au centime (débit = crédit), même quand la recherche n'en montre qu'une ligne. Les lignes que le FEC ne
+// range pas ont le leur, qui le dit.
+function EnTeteDeLEcriture({ enTete }: { enTete: EnTeteDEcriture | 'hors-fec' }) {
+  if (enTete === 'hors-fec') {
+    return (
+      <tr className="entete-d-ecriture">
+        <td colSpan={5}>Hors du FEC : ces lignes ne se rattachent à aucune écriture du fichier (le reste d’une pièce supprimée, une vente à réécrire).</td>
+      </tr>
+    )
+  }
+  const equilibree = enTete.debitCentimes === enTete.creditCentimes
+  return (
+    <tr className="entete-d-ecriture">
+      <td colSpan={5}>
+        <div className="entete-d-ecriture-contenu">
+          <span>
+            {formatDate(enTete.date)} · <abbr title={LIBELLES_JOURNAUX[enTete.journal]}>{enTete.journal}</abbr> · pièce {enTete.pieceRef}
+          </span>
+          <span className="entete-d-ecriture-totaux">
+            {equilibree
+              ? `débit = crédit = ${formatMoney(enTete.debitCentimes / 100)}`
+              : `débit ${formatMoney(enTete.debitCentimes / 100)} ≠ crédit ${formatMoney(enTete.creditCentimes / 100)}`}
+          </span>
+        </div>
+      </td>
+    </tr>
   )
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { motsDuCabinet } from './espaceVentes'
 import type { ImportAEnvoyer, LectureDesPaiements } from './paiementsAssuranceMaladie'
 import { organismeDuFactureDit } from './factureAssuranceMaladieVue'
+import { ORGANISME_NON_DIT } from './regimesAssuranceMaladie'
 import {
   PRESENTATION_AU_CLIENT, SANS_LA_CASE_BANQUE, VIDE_DIT, confirmationDeLImport, confirmationDuRetrait, ecartsDits, genreDit,
   organismeDit, organismeDuPaiementDit, phraseApresLImport, refusDeLaTailleDesPaiements, reglageChoisi, reglageVide, rejetsDits,
@@ -49,7 +50,7 @@ describe('les mots de l’aperçu', () => {
   })
 
   it('l’organisme et les rejets : un non-dit n’est jamais zéro', () => {
-    expect(organismeDit(null, null)).toBe('non dit')
+    expect(organismeDit(null, null)).toBe(ORGANISME_NON_DIT)
     expect(organismeDit(1, 691)).toBe('CPAM (régime 01), caisse 691')
     // Sous la forme du facturé (relecture du 02/12/2026) : un régime hors de la liste fermée par son code, la caisse sur trois
     // chiffres, un code seul sans l'autre.
@@ -57,11 +58,13 @@ describe('les mots de l’aperçu', () => {
     expect(organismeDit(2, null)).toBe('MSA (régime 02)')
     expect(organismeDit(null, 751)).toBe('caisse 751')
     expect(organismeDit(1, 751)).toBe(organismeDuFactureDit({ part: 'obligatoire', regime: 1, caisse: 751, organisme_complementaire: null }))
+    // La mutuelle qu'aucun fichier ne nomme : la même forme au payé et au facturé (parcours de la démonstration, 04/12/2026).
+    expect(organismeDit(null, null)).toBe(organismeDuFactureDit({ part: 'complementaire', regime: null, caisse: null, organisme_complementaire: null }))
     // L'organisme complémentaire, dit quand il l'est (la migration amendée le 19/11/2026).
     expect(organismeDuPaiementDit({ regime: 1, caisse: 691, organisme_complementaire: null })).toBe('CPAM (régime 01), caisse 691')
     expect(organismeDuPaiementDit({ regime: 1, caisse: 691, organisme_complementaire: 1234567890 })).toBe('CPAM (régime 01), caisse 691, organisme complémentaire 1234567890')
     expect(organismeDuPaiementDit({ regime: null, caisse: null, organisme_complementaire: 1234567890 })).toBe('organisme complémentaire 1234567890')
-    expect(organismeDuPaiementDit({ regime: null, caisse: null, organisme_complementaire: null })).toBe('non dit')
+    expect(organismeDuPaiementDit({ regime: null, caisse: null, organisme_complementaire: null })).toBe('organisme non dit')
     expect(rejetsDits(null)).toBe('les rejets ne sont pas dits par le fichier')
     expect(rejetsDits({ nombre: null, montant_centimes: null })).toBe('les rejets ne sont pas dits par le fichier')
     expect(rejetsDits({ nombre: 0, montant_centimes: 0 })).toBe('aucun rejet')

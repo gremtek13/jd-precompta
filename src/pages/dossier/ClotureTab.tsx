@@ -9,7 +9,7 @@ import {
   partAutresImpotsDesCotisations, type FraisSansPoste } from '../../lib/declaration2035'
 import { amortissementsSousLeBareme } from '../../lib/forfaitKilometrique'
 import {
-  CASES_2035, PREMIER_EXERCICE_REVENU_BRUT_SOCIAL, arrondirPourFormulaire } from '../../lib/cases2035'
+  CASES_2035, PREMIER_EXERCICE_REVENU_BRUT_SOCIAL, arrondirPourFormulaire, casesDansLOrdreDAffichage } from '../../lib/cases2035'
 import {
   POSTES_PROPOSABLES } from '../../lib/cases2035'
 import { formaterMontant } from '../../lib/gabarit2035'
@@ -1497,8 +1497,10 @@ function FormulaireAnnuel({
   // se fait la relecture. Sauf une case que le formulaire de cet exercice ne porte pas encore (le
   // cadre 8 avant les revenus 2025) : l'afficher à zéro ferait chercher sur la déclaration une case
   // qui n'y est pas.
-  const visibles = CASES_2035.filter((c) =>
-    (c.depuisExercice ?? annee) <= annee && ((valeurs.get(c.code) ?? 0) !== 0 || c.calculee))
+  // Chaque « dont » sous sa porteuse (`casesDansLOrdreDAffichage`) : BT sous BK, jamais au-dessus, où il se lirait comme le « dont »
+  // de la rangée d'avant. L'ordre du calcul et du PDF reste celui du formulaire.
+  const visibles = casesDansLOrdreDAffichage(CASES_2035.filter((c) =>
+    (c.depuisExercice ?? annee) <= annee && ((valeurs.get(c.code) ?? 0) !== 0 || c.calculee)))
 
   return (
     <div className="card" style={{ padding: 0, marginBottom: 20 }}>

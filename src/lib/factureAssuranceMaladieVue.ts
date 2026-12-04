@@ -3,7 +3,7 @@ import { formatDate, formatMoney } from './format'
 import type { BordereauLu, LectureDuBordereau } from './bordereauDeTeletransmission'
 import type { AgregatDuFacture, ChoixDuRegime, FactureDesBordereaux, OrganismeAChoisir, ResumeDuFacture } from './factureAssuranceMaladie'
 import { corpsDeLImportDuFacture, refusDeLImportDuFacture } from './importDuFactureAssuranceMaladie'
-import { GRANDS_REGIMES, codeDuRegime, regimeChoisi, regimeDuLibelle } from './regimesAssuranceMaladie'
+import { GRANDS_REGIMES, ORGANISME_NON_DIT, codeDuRegime, regimeChoisi, regimeDuLibelle } from './regimesAssuranceMaladie'
 import type { FactureAssuranceMaladie, ImportFacturesAssuranceMaladie } from './types'
 
 // LES MOTS ET LES RÈGLES DE L'ÉCRAN D'IMPORT DU FACTURÉ À L'ASSURANCE MALADIE (conception 59, lot BOR4 ;
@@ -143,7 +143,7 @@ export function totauxDeLApercu(agregats: readonly AgregatDuFacture[]): TotalDuF
  *  Des codes, jamais une personne. */
 export function organismeDuFactureDit(t: Pick<TotalDuFactureDit, 'part' | 'regime' | 'caisse' | 'organisme_complementaire'>): string {
   if (t.part === 'complementaire') {
-    return t.organisme_complementaire === null ? 'organisme complémentaire non dit' : `organisme complémentaire ${t.organisme_complementaire}`
+    return t.organisme_complementaire === null ? ORGANISME_NON_DIT : `organisme complémentaire ${t.organisme_complementaire}`
   }
   const regime = t.regime === null ? null : regimeChoisi(t.regime)
   const deRegime = t.regime === null ? 'régime non dit' : regime ? `${regime.intitule} (régime ${codeDuRegime(regime)})` : `régime ${t.regime}`
@@ -158,9 +158,25 @@ export function resumeDit(r: ResumeDuFacture): string {
   const periode = r.premiereDate === r.derniereDate
     ? `créé${r.nombreDeLots > 1 ? 's' : ''} le ${formatDate(r.premiereDate)}`
     : `créés du ${formatDate(r.premiereDate)} au ${formatDate(r.derniereDate)}`
-  return `${pluriel(r.nombreDeLots, 'lot')} ${periode}, environ ${pluriel(r.nombreDeFactures, 'facture')} (un ordre de grandeur) : `
+  // Les factures sont celles des LOTS, comptées une fois chacune (parcours de la démonstration, 04/12/2026 : « 2 lots, environ 13
+  // factures » se lisait comme 13 factures par lot, ou se confrontait aux lignes du tableau, qui en additionnent plus).
+  const portant = r.nombreDeLots > 1 ? 'portant en tout' : 'portant'
+  return `${pluriel(r.nombreDeLots, 'lot')} ${periode}, ${portant} environ ${pluriel(r.nombreDeFactures, 'facture')} (un ordre de grandeur) : `
     + `part obligatoire ${montantDit(r.obligatoireCentimes)}, part complémentaire ${montantDit(r.complementaireCentimes)}, `
     + `soit ${montantDit(r.duCentimes)} facturés à l’assurance maladie.`
+}
+
+/** Sous le tableau de l'aperçu, quand ses lignes additionnent plus de factures que les lots n'en portent : un lot qui facture la part
+ *  obligatoire ET la part complémentaire compte ses factures sur chacune de ses deux lignes. Nulle quand les deux comptes tombent
+ *  d'accord. Les mêmes mots dans les deux espaces : aucun pronom. */
+export function noteDesFacturesDeLApercu(
+  resume: Pick<ResumeDuFacture, 'nombreDeFactures'>,
+  totaux: readonly Pick<TotalDuFactureDit, 'nombre_de_factures'>[],
+): string | null {
+  const desLignes = totaux.reduce((s, t) => s + t.nombre_de_factures, 0)
+  if (desLignes === resume.nombreDeFactures) return null
+  return `Les lignes du tableau additionnent ${facturesDites(desLignes)} factures, pas ${facturesDites(resume.nombreDeFactures)} : `
+    + 'un lot qui facture la part obligatoire et la part complémentaire compte ses factures sur chacune de ses deux lignes.'
 }
 
 /** La raison d'un refus de BOR2, en phrase : la raison telle que le module la rend, et ce qu'elle emporte. */

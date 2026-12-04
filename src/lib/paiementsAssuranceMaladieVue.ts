@@ -6,7 +6,7 @@ import {
   type PaiementAgrege, type PaiementEnBase, type PartDuPaiement, type ReglageDesColonnes,
 } from './paiementsAssuranceMaladie'
 import { retraitDUnImportQuiARemplaceDit } from './remplacementDesJourneesAssuranceMaladie'
-import { codeDuRegime, regimeChoisi } from './regimesAssuranceMaladie'
+import { ORGANISME_NON_DIT, codeDuRegime, regimeChoisi } from './regimesAssuranceMaladie'
 import type { ImportAssuranceMaladie, PaiementAssuranceMaladie } from './types'
 
 // LES MOTS ET LES RÈGLES DE L'ÉCRAN D'IMPORT DES PAIEMENTS DE L'ASSURANCE MALADIE (conception 53, lot NOE4 ; la lecture du
@@ -41,7 +41,7 @@ export const LIBELLES_DES_PARTS: Readonly<Record<PartDuPaiement, string>> = {
  *  chiffres, la caisse sur trois —, pour que le cabinet lise le payé et le facturé du même onglet sous les mêmes mots (relecture
  *  du 02/12/2026 : « régime 1, caisse 751 » d'un côté, « CPAM (régime 01), caisse 751 » de l'autre). */
 export function organismeDit(regime: number | null, caisse: number | null): string {
-  if (regime === null && caisse === null) return 'non dit'
+  if (regime === null && caisse === null) return ORGANISME_NON_DIT
   const connu = regime === null ? null : regimeChoisi(regime)
   const deRegime = regime === null ? null : connu ? `${connu.intitule} (régime ${codeDuRegime(connu)})` : `régime ${regime}`
   return [deRegime, caisse === null ? null : `caisse ${String(caisse).padStart(3, '0')}`].filter(Boolean).join(', ')

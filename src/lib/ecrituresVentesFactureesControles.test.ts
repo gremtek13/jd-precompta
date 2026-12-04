@@ -102,10 +102,11 @@ const INVENTAIRE: Record<string, { nombre: number; raison: string }> = {
   'méthode:filter': { nombre: 4, raison: 'le compte des validées, l’exercice affiché, la recherche affichée : les lignes d’une vente facturée sont des écritures du journal comme les autres ; et (VF4c2) le compte de celles que le FEC ne rattache pas' },
   'méthode:length': { nombre: 9, raison: 'le compte des proposées ; le modèle verrouillé dès la première écriture, vente facturée comprise ; le FEC vide, et l’export vers un logiciel comptable vide (EXP1) ; la recherche et le journal vides' },
   'méthode:some': { nombre: 2, raison: 'par `piece_id` : la part figée d’une pièce' },
+  'appel:lignesRegroupees': { nombre: 1, raison: 'les lignes affichées du journal, dans l’ordre habituel, rangées sous l’écriture du FEC qui les porte (04/12/2026, lib/regroupementDesEcritures.ts) : l’affichage seul, le FEC et les totaux restent sur `ecrituresFiltrees`' },
   'appel:trierLignes': { nombre: 1, raison: 'les lignes affichées du journal, dans l’ordre du tri choisi par un clic sur un en-tête (16/11/2026) : l’affichage seul, le FEC et les totaux restent sur `ecrituresFiltrees`' },
   'autre:conditionnelle': { nombre: 1, raison: '`ecrituresFiltrees`, toutes années : le brouillon entier' },
   'autre:JsxExpression': { nombre: 1, raison: 'CHARGE2-Q1 : `ecrituresFiltrees` passée à `TableauDesEcritures`, qui ne fait que la filtrer par la recherche, la trier et la dessiner' },
-  'autre:ArrayLiteralExpression': { nombre: 2, raison: 'CHARGE2-Q1 : les dépendances des deux `useMemo` du tableau (la liste affichée, puis triée) : elles ne lisent rien, elles disent quand refaire' },
+  'autre:ArrayLiteralExpression': { nombre: 3, raison: 'CHARGE2-Q1 : les dépendances des trois `useMemo` du tableau (la liste affichée, triée, puis rangée par écriture, 04/12/2026) : elles ne lisent rien, elles disent quand refaire' },
 }
 
 describe('le relevé : chaque emploi du brouillon dans l’onglet Écritures, et ce qu’il fait d’une vente facturée', () => {

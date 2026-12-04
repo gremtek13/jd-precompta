@@ -176,6 +176,26 @@ export const CASES_2035: Case2035[] = casesDu2035(SAISIES_2035_EXPORTEES)
 
 export const CASE_PAR_CODE = new Map(CASES_2035.map((c) => [c.code, c]))
 
+// L'ORDRE D'AFFICHAGE D'UN TABLEAU DE CASES (04/12/2026, parcours de la démonstration). `CASES_2035` suit l'ordre de LECTURE du
+// formulaire, où un « dont » s'imprime à gauche de sa porteuse sur la même ligne (BT, BZ et BU avant BK) ; c'est l'ordre des
+// calculs, des PDF et des départages, qui ne change pas. Mais dans un tableau d'une case par rangée, « dont charges sociales
+// personnelles obligatoires » posé AVANT « Charges sociales personnelles » se lit comme le « dont » de la rangée d'au-dessus :
+// l'écran pose donc chaque « dont » juste SOUS sa porteuse, dans leur ordre du formulaire. Une case dont la porteuse n'est pas
+// dans la liste reste à sa place.
+export function casesDansLOrdreDAffichage<C extends Pick<Case2035, 'code' | 'sousCaseDe'>>(cases: readonly C[]): C[] {
+  const codes = new Set(cases.map((c) => c.code))
+  const dontDe = new Map<string, C[]>()
+  for (const c of cases) {
+    if (c.sousCaseDe && codes.has(c.sousCaseDe)) dontDe.set(c.sousCaseDe, [...(dontDe.get(c.sousCaseDe) ?? []), c])
+  }
+  const rendu: C[] = []
+  for (const c of cases) {
+    if (c.sousCaseDe && codes.has(c.sousCaseDe)) continue
+    rendu.push(c, ...(dontDe.get(c.code) ?? []))
+  }
+  return rendu
+}
+
 // Les cases du cadre 3 qui s'additionnent pour faire BR. Dérivé plutôt qu'écrit à la main : ajouter
 // une case au tableau sans la compter dans le total est exactement le genre d'oubli qui ne se voit
 // pas. Un test vérifie que ce filtre rend bien les quinze codes attendus.
