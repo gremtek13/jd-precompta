@@ -247,6 +247,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   en fiches (`table-empilable`, `data-libelle`) vit dans `.tableau-adaptable` (`tableauxFormulaires.test.ts`) ; le
   téléphone ne comprime jamais un tableau ; un nom de fichier porte `.nom-fichier`, une adresse électronique `.courriel`
   → « UN MOT NE SE COUPE PLUS AU MILIEU », « L'ADRESSE D'UN CLIENT NE SE COUPE PLUS AU MILIEU D'UN MOT ».
+- **Les gestes secondaires d'une ligne vont sous un menu « … »** (`components/MenuDeLigne.tsx`, 04/12/2026 ; les factures émises) : aucun geste
+  retiré, un geste refusé y reste, désactivé, avec sa raison ; un test le prend par `src/test/menuDeLigne.ts`, le banc par son aide.
 - **Un tableau de liste se trie par un clic sur l'en-tête** (`lib/triDesTableaux.ts`, `EnTeteTriable`, `SelecteurDeTri` pour
   le tableau replié, `useTriDuTableau` remis à l'origine au changement de dossier, 16/11/2026) : un type déclaré par
   colonne, les vides en fin, un tri stable sur l'ordre d'origine de l'écran ; il ordonne l'AFFICHAGE et la fiche
@@ -395,6 +397,10 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   électronique, la vue de la banque — pour un accès qui en porte le DROIT, tenu en base, jamais par l'écran seul ; le
   client y écrit par les fonctions du cabinet, et une policy qui lui ouvre une lecture se présente au cabinet avant
   d'être appliquée.
+- **Tout accès client lit encore les pièces, les documents, les cotisations et les repères du dossier**, quelle que soit sa case
+  (`CE_QUE_LIT_TOUT_ACCES`, dit sous les cases de l'onglet Accès ; `lecturesDeToutAcces.sql`) : B6, le resserrement, conçu le 04/12/2026
+  (`docs/conceptions/61-…`, B6-Q1 à Q8 ouvertes), rien d'écrit ; préparée, `acces_ouverts_par_la_fonction_seule` (ACCES1 : l'insertion directe
+  d'un accès au seul super-administrateur) → « RELECTURE ADVERSE DE 285 À 291 », « B6 : LE RESSERREMENT DES LECTURES DU CLIENT, CONÇU ».
 - **Les droits sont en base** : `memberships.droit_ventes`, `droit_banque` et `droit_caisse`, faux par défaut, changés
   par `changer_droits_acces` seule, à quatre paramètres (un droit nul y est inchangé ; « Caisse » sur un dossier exonéré
   ou en franchise seulement, `garder_droit_caisse` ; l'onglet TVA dit ce refus avant le clic, `avisDuStatutSousLaCase`,
@@ -1092,7 +1098,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
     `TROIS_CASES_EXPORTEES` levé ; B1-Q1 et Q2) ; B2 en production depuis le 03/12/2026 (286, `documents_et_demandes` : cinq tables, le seau
     `documents-cabinet`, `DOCUMENTS_ET_DEMANDES_PREVUS` levé ; B2-Q1 à Q4), ses écrans sous le même
     drapeau (B3a : deux sections de l'onglet Documents administratifs, « Mes documents » et « Mes demandes » ; B3b, la
-    relance par e-mail, en production depuis le 04/12/2026 (290, collée), drapeaux levés ; `send-email` à redéployer par la session) → « B2 : LES DOCUMENTS ET LES DEMANDES DU CABINET, EN BASE », « B3A : LES DOCUMENTS ET LES
+    relance par e-mail, en production depuis le 04/12/2026 (290, collée), drapeaux levés ; `send-email` déployée le 04/12/2026, v15, au commit `8498b290`) → « B2 : LES DOCUMENTS ET LES DEMANDES DU CABINET, EN BASE », « B3A : LES DOCUMENTS ET LES
     DEMANDES, À L'ÉCRAN » ; B4 en production depuis le 03/12/2026 (287, `achats_du_client`, `ACHATS_DU_CLIENT_PREVUS` levé ; la réception par « Achats » faite le 12/11/2026 dans `plateforme-agreee`, la pièce écrite par le serveur,
     déjà déployée, ouverte par la case → « B4R : LA RÉCEPTION PAR L'ACCÈS « ACHATS » »), ses écrans sous le même drapeau (B5 : « Mes achats », la section de
     la fiche d'une pièce d'achat) → « B5 : LES ACHATS DU CLIENT, À L'ÉCRAN » ; B7 en production depuis le 03/12/2026 (288, `notes_de_frais`,
