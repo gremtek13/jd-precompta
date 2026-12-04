@@ -58655,3 +58655,17 @@ baissé, « illisible » sur une colonne absente. `PartNonDeductibleDeLaPiece.ts
 frais : trois gestes par leur fonction seule sous `partEnCours`, relu avant de relâcher, le focus rendu ; une pièce validée ou figée en
 lecture seule (l'écran plus strict que la base, PARTNDE-Q1), Entrée dans un champ n'enregistre pas la fiche. Mutation : le verrou
 retiré fait virer deux tests au rouge. Non éprouvé dans un navigateur ; PARTNDE-Q2 (la proposition d'après la dernière pièce, PARTND-Q4 (B)).
+
+### 04/12/2026 — VEH1 : LE VÉHICULE AUX FRAIS RÉELS, EN BASE (PRÉPARÉE 28, PAS APPLIQUÉE)
+
+- `supabase/preparees/20261204232800_vehicules_au_reel.sql` (conception 65, § 7), sur le modèle de SORTIE1 : la table
+  `vehicules_au_reel` (un bien du registre du même dossier, ou une location sous un libellé court de 80 caractères), sa policy
+  `admin_du_dossier` sans branche client, sa garde `security definer` (année validée ou figée, bien du dossier acquis au plus tard
+  dans l'année, ni dossier ni bien qui change, année au barème refusée dès qu'une ligne du cadre 7 de l'année porte des
+  kilomètres), la porte en clair, la restrictive sous condition. Retour qui se refuse tant qu'une ligne existe.
+- L'essai `vehiculesAuReel.sql` : 47 étapes et « rien n'est resté », 48/48 sur une copie de réplique à 294 (EN ATTENTE sans elle).
+  Vingt-deux mutations : vingt et une tuées par l'essai ; la vingt-deuxième (l'exception de la suppression du dossier retirée)
+  est équivalente dans l'ordre des cascades d'aujourd'hui (celle d'`exercices_valides` passe avant : la frontière est déjà nulle),
+  et le contrôle 141 de `validationExercice.sql`, qui attend la garde sous la forme `dossier`, la tue.
+- Le banc « seules 28 » juste : application, seconde refusée, essais et communs, `rls.sql` (0 en faute, 207 mutations sur 207),
+  retour à la signature étendue d'avant, réapplication. Le leurre (`outils/leurre/banc.py`, la base munie de la migration pour modèle) : l'essai SÛR, 49 verdicts, ni écart, ni motif, ni écriture du leurre ; sa couverture s'arrêtait à 121 tables de dossier sur 122, et le complément du leurre garnit désormais la table neuve sous `to_regclass`.

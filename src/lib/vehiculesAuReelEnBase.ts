@@ -1,0 +1,41 @@
+// LE VÉHICULE DE TOURISME AUX FRAIS RÉELS, EN BASE (conception 65, § 7). La migration `vehicules_au_reel`
+// (supabase/preparees/20261204232800_vehicules_au_reel.sql, PRÉPARÉE le 04/12/2026, pas appliquée — la préparée 28) pose la
+// table des véhicules aux frais réels — une ligne par véhicule et par année, un bien du registre ou un véhicule loué —, sa policy
+// du cabinet et sa garde : la ligne d'une année validée ou figée ne se pose, ne change ni ne se retire ; le bien est du dossier et
+// acquis au plus tard dans l'année ; une année tenue au barème kilométrique se refuse. Le plafond de l'art. 39, 4 et les parts
+// se calculent dans `lib/plafondDuVehicule.ts`, pur ; ce module-ci ne tient que le drapeau et les mots de la garde, que l'écran
+// redira avant le clic (le lot de l'écran, conception 65, § 8). Il n'importe rien : ni la base, ni le réseau, ni l'horloge
+// (vehiculesAuReelEnBase.test.ts confronte chaque mot au texte de la migration et de l'essai ; l'essai en base :
+// supabase/essais/vehiculesAuReel.sql).
+
+/**
+ * Baissé : aucun écran ne lit ni n'écrit un véhicule aux frais réels, aucun moteur ne le compte, la sauvegarde ne le lit pas
+ * (la lire avant la migration ferait échouer toute sauvegarde). Il se lève avec l'écran et le plan de sauvegarde, le jour du
+ * collage de la migration ; le branchement dans la 2035 (CC) vient après (conception 65, § 8).
+ */
+export const VEHICULES_AU_REEL_PREVUS = false
+
+/** Les refus de la garde `garder_vehicules_au_reel` (23514), mot pour mot ; `%` y tient la place de l'exercice figé. */
+export const REFUS_DE_LA_GARDE_DES_VEHICULES_AU_REEL = {
+  retireeFigee: '% : le véhicule aux frais réels de cette année ne se retire plus.',
+  changeeFigee: '% : le véhicule aux frais réels de cette année ne change plus.',
+  changementDeVehicule: "Une ligne ne change ni de dossier ni de véhicule : retirez-la, puis saisissez celle de l'autre véhicule.",
+  poseeFigee: "% : un véhicule n'y passe plus aux frais réels.",
+  bienDAilleurs: "Ce bien n'est pas au registre de ce dossier.",
+  avantLAcquisition: "L'année précède l'acquisition du véhicule.",
+  anneeAuBareme: "Le dossier tient cette année au barème kilométrique (cadre 7 de la 2035), qui vaut pour tous ses véhicules : aucun n'y est aux frais réels.",
+} as const
+
+/** Les contraintes de ligne de la table, que l'écran nommera avant le clic (chacune éprouvée par l'essai sous son nom). */
+export const CONTRAINTES_DES_VEHICULES_AU_REEL = [
+  'vehicules_au_reel_annee', 'vehicules_au_reel_bien_ou_location', 'vehicules_au_reel_co2', 'vehicules_au_reel_genre',
+  'vehicules_au_reel_libelle', 'vehicules_au_reel_location', 'vehicules_au_reel_location_dans_l_annee', 'vehicules_au_reel_loyer',
+  'vehicules_au_reel_norme', 'vehicules_au_reel_norme_et_immatriculation', 'vehicules_au_reel_part_pro',
+  'vehicules_au_reel_un_bien_par_annee', 'vehicules_au_reel_une_location_par_annee',
+] as const
+
+/** Le libellé d'un véhicule loué : 80 caractères au plus, sur une ligne, sans espace en tête ni en fin (`vehicules_au_reel_libelle`). */
+export const LONGUEUR_MAXIMALE_DU_LIBELLE = 80
+
+/** La table de la migration : au plan de sauvegarde le drapeau levé seulement, avec l'écran (conception 65, § 8). */
+export const TABLES_DES_VEHICULES_AU_REEL = ['vehicules_au_reel'] as const

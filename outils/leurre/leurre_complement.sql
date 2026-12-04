@@ -4,7 +4,7 @@
 -- migration préparée, ses tables aussi (la caisse hier, les devis, les factures reprises, la numérotation qui continue,
 -- la pièce d'une facture reprise, les documents du cabinet et leurs lectures, les modèles de lettre de mission, les
 -- paquets d'archive téléchargés et les conservations, l'inventaire, les provisions, les stocks, l'affectation du résultat et
--- les écritures libres), chacune sous `to_regclass`.
+-- les écritures libres, puis les véhicules aux frais réels), chacune sous `to_regclass`.
 \set ON_ERROR_STOP on
 begin;
 set local session_replication_role = replica;
@@ -343,5 +343,21 @@ begin
         from lc where not exists (select 1 from public.reglages_d_export r where r.dossier_id = lc.d)$i$;
   end if;
 end $reglages_d_export$;
+-- Les véhicules aux frais réels (migration `vehicules_au_reel`, la préparée 28, conception 65, sur la réplique qui la porte) :
+-- le remplisseur ne compose pas une ligne que ses CHECK acceptent (l'année bornée à 2000-2100, le genre et la norme de listes
+-- fermées, un bien du registre OU une location). Une ligne par leurre, selon ces CHECK : un véhicule loué de 2025, son libellé
+-- marqué du leurre, le loyer non déductible communiqué au montant du leurre, une part professionnelle de 7/10 ; un essai qui
+-- lirait les véhicules d'un autre dossier que les siens rendrait le leurre. Sous `to_regclass`, sa ligne seulement si le
+-- leurre n'en a pas.
+do $vehicules_au_reel$
+begin
+  if to_regclass('public.vehicules_au_reel') is not null then
+    execute $i$insert into public.vehicules_au_reel (id, dossier_id, annee, libelle, genre, norme_co2, co2,
+        premiere_mise_en_circulation, part_pro_numerateur, part_pro_denominateur, loyer_non_deductible, location_debut, cree_par)
+      select (pfx || '-0000-4000-8000-000000000f' || h || '1')::uuid, d, 2025, m || ' véhicule loué', 'voiture_particuliere',
+             'wltp', 120, '2024-03-01', 7, 10, montant, '2025-01-01', chef
+        from lc where not exists (select 1 from public.vehicules_au_reel v where v.dossier_id = lc.d)$i$;
+  end if;
+end $vehicules_au_reel$;
 select 'complément', count(*) from dossier_permanent where dossier_id in (select d from lc);
 commit;
