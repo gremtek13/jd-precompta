@@ -109,6 +109,7 @@ import ConnexionBancaireCard from './ConnexionBancaireCard'
 import { usePanneauDroit } from '../../lib/panneauDroit'
 import FicheMouvement from './FicheMouvement'
 import { finDePhrase, messageErreur } from '../../lib/messageErreur'
+import { typo } from '../../lib/typographie'
 import {
   ACCES_DU_RELEVE_EN_COURS, AIDE_FILTRE_PROPOSES, ENVOIS_EN_COURS, LIBELLE_FILTRE_PROPOSES, PASTILLE_PROPOSE, etatDuFiltreProposes,
   gardeParLeFiltre, mouvementsProposesParLeClient, type AccesDuReleve, type EnvoisDuClient,
@@ -2266,7 +2267,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             Règles d'affectation :{' '}
             {reglesAffectation.map((r) => (
               <span key={r.id} className="badge badge-neutral" style={{ marginRight: 6 }}>
-                « {r.motif} » · {r.sens === 'encaissement' ? 'encaissements' : 'paiements'} →{' '}
+                {typo(`« ${r.motif} »`)} · {r.sens === 'encaissement' ? 'encaissements' : 'paiements'} →{' '}
                 {categories.find((c) => c.id === r.categorie_id)?.libelle ?? 'catégorie non lue'}
                 <button
                   type="button"
@@ -2542,7 +2543,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
                 {planRegles.refus.map((r) => (
                   <li key={r.ligne.id}>
-                    {formatDate(r.ligne.date)} — {libelleExploitable(r.ligne)} — {formatMoney(r.ligne.montant)} (règle « {r.regle.motif} ») : {r.raison}
+                    {formatDate(r.ligne.date)} — {libelleExploitable(r.ligne)} — {formatMoney(r.ligne.montant)} {typo(`(règle « ${r.regle.motif} ») :`)} {r.raison}
                   </li>
                 ))}
               </ul>
@@ -2561,7 +2562,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               <ul style={{ margin: 0, paddingLeft: 20 }}>
                 {planRegles.conflits.map((c) => (
                   <li key={c.ligne.id}>
-                    {formatDate(c.ligne.date)} — {libelleExploitable(c.ligne)} : {c.regles.map((r) => `« ${r.motif} »`).join(', ')}
+                    {formatDate(c.ligne.date)} — {libelleExploitable(c.ligne)} : {c.regles.map((r) => typo(`« ${r.motif} »`)).join(', ')}
                   </li>
                 ))}
               </ul>
@@ -2634,10 +2635,10 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         ) : filtered.length === 0 ? (
           <div className="empty-state">
             {recherche.trim()
-              ? `Aucun mouvement ne correspond à « ${recherche.trim()} ».`
+              ? typo(`Aucun mouvement ne correspond à « ${recherche.trim()} ».`)
               : filter !== 'toutes' || moisFilter !== 'tous' || (filtreProposes && filtreDesProposes.disponible)
                 ? 'Aucun mouvement bancaire dans ce filtre.'
-                : `Aucun mouvement bancaire${anneeFilter !== 'toutes' ? ' pour cet exercice' : ''} : importez un relevé dans « Importer un relevé bancaire », plus haut.`}
+                : typo(`Aucun mouvement bancaire${anneeFilter !== 'toutes' ? ' pour cet exercice' : ''} : importez un relevé dans « Importer un relevé bancaire », plus haut.`)}
           </div>
         ) : (
           <div className="tableau-adaptable">

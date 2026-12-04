@@ -2560,7 +2560,7 @@ describe('BanqueTab — les règles d’affectation et le lot', () => {
     rendre(TRESORERIE, true)
     expect(await screen.findByText('Affectations proposées par vos règles (1)')).toBeTruthy()
     const refus = screen.getByText(/2 mouvements que l'affectation refuserait/).closest('details')
-    expect(refus?.textContent).toMatch(/règle « cpam »\) : .*assujetti à la TVA/)
+    expect(refus?.textContent?.replace(/[\u00a0\u202f]/g, ' ')).toMatch(/règle « cpam »\) : .*assujetti à la TVA/)
   })
 
   it('dit les mouvements où des règles se contredisent, sans en proposer aucun', async () => {
@@ -2569,7 +2569,7 @@ describe('BanqueTab — les règles d’affectation et le lot', () => {
     rendre()
     expect(await screen.findByText('Affectations proposées par vos règles (1)')).toBeTruthy()
     const conflits = screen.getByText(/2 mouvements où des règles se contredisent/).closest('details')
-    expect(conflits?.textContent).toMatch(/VIR CPAM 13 SOINS : « cpam », « soins »/)
+    expect(conflits?.textContent?.replace(/[\u00a0\u202f]/g, ' ')).toMatch(/VIR CPAM 13 SOINS : « cpam », « soins »/)
   })
 
   it('le dit aussi dans la fiche, et n’y présélectionne rien', async () => {

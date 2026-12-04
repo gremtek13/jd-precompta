@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import { estOuvert } from '../../lib/modulesDuCabinet'
 import { supabase } from '../../lib/supabase'
+import { typo } from '../../lib/typographie'
 import { finDePhrase, messageErreur } from '../../lib/messageErreur'
 import type { ModeleComptable } from '../../lib/engagement'
 import { ajouterJours, anneeEtMoisEcoules, aujourdHuiAParis, formatDate, formatMoney, premierJourDuMoisCourant } from '../../lib/format'
@@ -252,8 +253,8 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
           <div key={p.id} className="check-ligne">
             <span className={`check-dot ${p.severite === 'erreur' ? 'check-manque' : 'check-attention'}`} />
             <div className="check-ligne-corps">
-              <div className="check-ligne-libelle">{p.sansNombre ? p.label : `${p.nb} ${p.label}`}</div>
-              {p.detail && <div className="check-ligne-detail">{p.detail}</div>}
+              <div className="check-ligne-libelle">{typo(p.sansNombre ? p.label : `${p.nb} ${p.label}`)}</div>
+              {p.detail && <div className="check-ligne-detail">{typo(p.detail)}</div>}
             </div>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => allerAuPoint(p)}>
               {p.action}
@@ -430,8 +431,8 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
                   aria-label={item.ok ? 'Reçu' : item.severite === 'attention' ? 'Pas encore reçu' : 'Manquant'}
                 />
                 <div className="check-ligne-corps">
-                  <div className="check-ligne-libelle">{item.label}</div>
-                  {item.detail && <div className="check-ligne-detail">{item.detail}</div>}
+                  <div className="check-ligne-libelle">{typo(item.label)}</div>
+                  {item.detail && <div className="check-ligne-detail">{typo(item.detail)}</div>}
                 </div>
                 {item.cible && !item.ok && (
                   <button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate(item.cible!)}>

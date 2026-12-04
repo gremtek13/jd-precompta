@@ -3115,7 +3115,7 @@ describe('ChecklistTab — l’ouverture de l’exercice qui suit le dernier val
     // Un point qui ne compte rien : le libellé commence par la phrase, pas par « 1 ».
     expect(ligne.querySelector('.check-ligne-libelle')!.textContent).toMatch(/^L'ouverture de l'exercice 2025/)
     expect(ligne.querySelector('.check-dot')!.className).toContain('check-manque')
-    expect(ligne.querySelector('.check-ligne-detail')!.textContent).toContain("est dans l'onglet Bilan de l'exercice 2025, à la ligne « Ouverture ».")
+    expect(ligne.querySelector('.check-ligne-detail')!.textContent.replace(/[\u00a0\u202f]/g, ' ')).toContain("est dans l'onglet Bilan de l'exercice 2025, à la ligne « Ouverture ».")
     fireEvent.click(within(ligne).getByRole('button', { name: 'Voir l’ouverture dans le bilan' }))
     expect(onNavigate).toHaveBeenCalledWith('bilan')
     // Une erreur bloquante de plus : la tuile des anomalies la compte.
@@ -3536,7 +3536,7 @@ describe('ChecklistTab — le bouton d’un point règle l’exercice de l’en-
     const onNavigate = vi.fn()
     monterSous(2026, onNavigate)
     const libelle = await screen.findByText(/^1 mouvement\(s\) ignoré\(s\)/)
-    expect(libelle.closest('.check-ligne')?.textContent).toContain('Dans Banque, filtre « Ignorés »')
+    expect(libelle.closest('.check-ligne')?.textContent?.replace(/[\u00a0\u202f]/g, ' ')).toContain('Dans Banque, filtre « Ignorés »')
     fireEvent.click(within(libelle.closest('.check-ligne') as HTMLElement).getByRole('button', { name: 'Voir les mouvements ignorés' }))
     expect(onNavigate).toHaveBeenCalledWith('banque', undefined, 'ignoree')
   })

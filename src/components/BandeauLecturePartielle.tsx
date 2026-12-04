@@ -17,6 +17,8 @@
 // n'ont pas pu être lues », « Les mouvements… lus », « La liste… n'a pas pu être lue ». Le deviner
 // d'un nom français serait un pari, et une faute d'accord dans un message d'alerte le fait passer
 // pour une négligence, c'est-à-dire exactement ce qu'on ne veut pas qu'il ait l'air d'être.
+import { typo } from '../lib/typographie'
+
 export type AccordLecture = 'lues' | 'lus' | 'lue' | 'lu'
 
 const AFFICHE: Record<AccordLecture, string> = { lues: 'affichées', lus: 'affichés', lue: 'affichée', lu: 'affiché' }
@@ -32,7 +34,7 @@ export default function BandeauLecturePartielle({ quoi, motif, consequence, tech
   const auxiliaire = accord === 'lues' || accord === 'lus' ? 'n\'ont' : 'n\'a'
   return (
     <p className="error-text" title={technique ? undefined : motif}>
-      {quoi} {auxiliaire} pas pu être {technique ? `${accord} en entier (${motif})` : `${AFFICHE[accord]} en entier`}. {consequence}
+      {typo(`${quoi} ${auxiliaire} pas pu être ${technique ? `${accord} en entier (${motif})` : `${AFFICHE[accord]} en entier`}. ${consequence}`)}
     </p>
   )
 }
