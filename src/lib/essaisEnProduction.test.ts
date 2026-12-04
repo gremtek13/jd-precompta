@@ -400,9 +400,12 @@ describe('les essais de la base, rejoués en production', () => {
     // et un comptable (`auth.users`, `cabinets`, `cabinet_admins`), crée un dossier sous la session du chef et mute, le temps
     // d'une mutation, une policy de `dossiers`, `plafonds_de_l_assistant`, un déclencheur ou une option ; il refuse de se jouer
     // sans le rôle `proprietaire` et annule sa transaction.
+    // Un de plus le 04/12/2026 (EXP-Q3 (A), la migration préparée `exports_vers_un_logiciel`) : exportsVersUnLogiciel sème
+    // quatre dossiers, en supprime un (la cascade de ses exports notés) et remplace, le temps d'une mutation, la fonction qui
+    // note, sa garde et ses policies ; sans la migration, sa seule ligne dit « EN ATTENTE » ; il annule sa transaction.
     expect(Object.entries(CLASSEMENT.replique).map(([e, q]) => `${e} (${q})`)).toEqual([
       'adresseDesAccesRetiresSuppression (son en-tête)', 'affectationDuResultat (son en-tête)', 'associationPaiementsAssuranceMaladieSuppression (son en-tête)', 'banquePartageeALaValidation (son en-tête)', 'cabinetNeuf (son en-tête)', 'caisseSuppression (son en-tête)', 'cheminsDansLeurDossier (son en-tête)', 'citationsDansLeurDossier (son en-tête)', 'citationsEntreDossiers (son en-tête)', 'comptePropreHorsDesExercicesValides (son en-tête)', 'comptesBancairesSuppression (son en-tête)', 'consommationsDeLAssistantSuppression (son en-tête)', 'contrePassationDesEcrituresLibres (son en-tête)', 'departDuClient (son en-tête)', 'depotDesHonoraires (son en-tête)', 'depotOrphelinDuClient (son en-tête)', 'deuxFacteurs (son en-tête)',
-      'devisSuppression (son en-tête)', 'documentsCabinetSuppression (son en-tête)', 'dossierDuCabinet (son en-tête)', 'droitsHorsRls (son en-tête)', 'ecrituresLibres (son en-tête)', 'exercicesDuDossier (son en-tête)', 'facturesAssuranceMaladieSuppression (son en-tête)', 'fichesLieesAuxDossiers (son en-tête)', 'fichierCiteParUneEcritureLibre (son en-tête)', 'fonctionsDuDossierParDAutres (son en-tête)',
+      'devisSuppression (son en-tête)', 'documentsCabinetSuppression (son en-tête)', 'dossierDuCabinet (son en-tête)', 'droitsHorsRls (son en-tête)', 'ecrituresLibres (son en-tête)', 'exercicesDuDossier (son en-tête)', 'exportsVersUnLogiciel (son en-tête)', 'facturesAssuranceMaladieSuppression (son en-tête)', 'fichesLieesAuxDossiers (son en-tête)', 'fichierCiteParUneEcritureLibre (son en-tête)', 'fonctionsDuDossierParDAutres (son en-tête)',
       'frontiereDesEncaissements (son en-tête)', 'hausseDuChiffreDAffairesSuppression (son en-tête)', 'honorairesDeLaChaine (son en-tête)', 'honorairesFactures (son en-tête)', 'honorairesRestaures (son en-tête)', 'lettresDeMission (son en-tête)', 'lettresDuClient (son en-tête)',
       'logoDesFacturesSuppression (son en-tête)', 'missionsDuClient (son en-tête)', 'modeleDuCabinetSuppression (son en-tête)', 'objetsDAilleurs (son en-tête)', 'operationsDInventaire (son en-tête)', 'optionsDesCabinetsEnCours (son en-tête)', 'originalDUnImport (son en-tête)', 'ouvertureSuivanteALaValidation (son en-tête)', 'pieceFigeeDansLeStockage (son en-tête)',
       'provisions (son en-tête)', 'purgesDeMinimisationSuppression (son en-tête)',
@@ -758,8 +761,9 @@ describe('le complément du leurre', () => {
     // régularisations, les provisions, les stocks, la décision d'affectation et sa ligne, la déclaration d'inventaire (INV2,
     // INV4, LIA2, AFF2, INV3) — la répétition générale du 14/11/2026 a trouvé les six dernières absentes, et le banc arrêté.
     // Huit le 03/12/2026 : le document du cabinet et sa lecture (B2, 286, par l'outil) rangés dans l'export, garnis sans
-    // condition désormais. Six le 04/12/2026 : le paquet téléchargé et la conservation (INAL5, 291, collée) de même.
-    expect(r.conditionnees).toBeGreaterThanOrEqual(6)
+    // condition désormais. Six le 04/12/2026 : le paquet téléchargé et la conservation (INAL5, 291, collée) de même. Sept le
+    // même jour : le journal des exports vers un logiciel (EXP-Q3 (A), préparée), dont le logiciel se borne par une fonction.
+    expect(r.conditionnees).toBeGreaterThanOrEqual(7)
   })
 
   it('le relevé voit un défaut planté', () => {

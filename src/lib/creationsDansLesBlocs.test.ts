@@ -376,9 +376,10 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // d'`adresse_de_collecte_sans_accents` (CODEMAIL, en production depuis le même jour, 292) relit avant de remplacer sa fonction.
     // Cinquante-deux restrictives le même soir : celle de `sorties_d_immobilisations` (conception 63, préparée), sous sa
     // condition, sur la table qu'elle crée. Cinquante-trois ensuite : celle de `vehicules_au_reel` (conception 65, la préparée
-    // 28), sous sa condition, sur la table qu'elle crée.
+    // 28), sous sa condition, sur la table qu'elle crée. Cinquante-quatre : celle de `exports_vers_un_logiciel` (EXP-Q3 (A), le
+    // journal des exports, la préparée 32), sous sa condition, sur la table qu'elle crée.
     const tout = releve([...SCHEMA, ...PREPAREES])
-    expect(tout.cas).toEqual({ restrictive: 53, paire: 20, balayage: 1, porteDesPreparees: 10 })
+    expect(tout.cas).toEqual({ restrictive: 54, paire: 20, balayage: 1, porteDesPreparees: 10 })
     expect(tout.verifications).toBe(28)
     expect(tout.blocs).toBeGreaterThanOrEqual(220)
     // 37 blocs dans les préparées le 27/11/2026, trois préparées rangées dans l'export (255 à 257) : le plancher à 35 ; puis
@@ -666,8 +667,9 @@ ${pose}`
     // le compteur des codes des fiches, `codes_des_clients` ; le 27/11/2026, quarante-sept : la trace des remplacements, NOE4R-Q2 ;
     // puis quarante-huit : le journal de consommation de l'assistant, ASSIST-Q1 ; le 29/11/2026, quarante-neuf : la trace des
     // sauvegardes téléchargées, SAUVQ1-Q1 ; le 02/12/2026, cinquante et une : les deux journaux d'EDGE-Q1 et d'EDGE-Q2 ; le 04/12/2026, cinquante-deux : les
-    // sorties d'immobilisations, conception 63 ; cinquante-trois : les véhicules aux frais réels, conception 65, la préparée 28).
-    expect(total([...SCHEMA, ...PREPAREES])).toEqual({ balayage: 1, sous_condition: 53, retrait: 0 })
+    // sorties d'immobilisations, conception 63 ; cinquante-trois : les véhicules aux frais réels, conception 65, la préparée 28 ;
+    // cinquante-quatre : le journal des exports vers un logiciel, EXP-Q3 (A), la préparée 32).
+    expect(total([...SCHEMA, ...PREPAREES])).toEqual({ balayage: 1, sous_condition: 54, retrait: 0 })
     expect(RETOURS.filter((f) => formes[abs(f.chemin)].retrait > 0).map((f) => f.chemin)).toEqual([RETOUR_DF?.chemin])
     expect(total(RETOURS)).toEqual({ balayage: 0, sous_condition: 0, retrait: 1 })
   })

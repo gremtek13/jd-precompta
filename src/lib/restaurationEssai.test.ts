@@ -41,6 +41,7 @@ import { ASSOCIATIONS_ASSURANCE_MALADIE_PREVUES } from './rapprochementAssurance
 import { ECRITURES_LIBRES_PREVUES, TABLES_DES_ECRITURES_LIBRES } from './ecritureLibre'
 import { CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE } from './contrePassationDesEcrituresLibres'
 import { REGLAGES_D_EXPORT_PREVUS, TABLES_DES_REGLAGES_D_EXPORT } from './reglagesDExport'
+import { JOURNAL_DES_EXPORTS_PREVU, TABLES_DU_JOURNAL_DES_EXPORTS } from './journalDesExports'
 import { CODES_DES_CLIENTS_PREVUS, TABLES_DES_CODES_DES_CLIENTS } from './codesDesClients'
 import { REMPLACEMENT_DES_JOURNEES_PREVU, TABLES_DES_REMPLACEMENTS_ASSURANCE_MALADIE } from './remplacementDesJourneesAssuranceMaladie'
 import { CONSOMMATION_TENUE_PAR_LA_FONCTION, TABLES_DES_CONSOMMATIONS } from './consommationDeLAssistant'
@@ -1271,6 +1272,36 @@ function blocDesSortiesDImmobilisations(texte: string): BlocDesArticles {
 /** Le plan que le script joue quand la table des sorties existe : la sienne juste après `immobilisations`. */
 const avecLesSortiesDImmobilisations = avecLesArticles
 
+// LE JOURNAL DES EXPORTS VERS UN LOGICIEL COMPTABLE (EXP-Q3 (A), 04/12/2026, préparée) : un bloc à part, joué après celui des
+// sorties du registre et avant celui des options, met sa table juste après `reglages_d_export`, les rangs qui suivent
+// reculant d'un ; son chemin ; aucune vague.
+const MARQUE_DU_JOURNAL_DES_EXPORTS = '-- ══ Le journal des exports vers un logiciel comptable (EXP-Q3) ══'
+
+function blocDuJournalDesExports(texte: string): BlocDesArticles {
+  const debut = texte.indexOf(MARQUE_DU_JOURNAL_DES_EXPORTS)
+  const corps = debut < 0 ? '' : texte.slice(debut, texte.indexOf('end $$;', debut))
+  const chemins: PlanDeLEssai['chemins'] = {}
+  for (const m of corps.matchAll(/\('(\w+)','(\w+)',(?:null|'(\w+)'),(?:null|'(\w+)')\)/g)) {
+    chemins[m[1]] = { acces: m[2], parent: m[3] ?? null, colonne: m[4] ?? null }
+  }
+  // Chaque table à SA place : l'écart lu dans le script range la table à cet indice, et un écart qui saute un rang laisse un trou
+  // (un `undefined`) que la comparaison voit — ce qu'un tri sur l'écart effacerait.
+  const tables: string[] = []
+  for (const m of corps.matchAll(/values \(v_rang \+ (\d+), '(\w+)'\)/g)) tables[Number(m[1]) - 1] = m[2]
+  const placees = Array.from(tables)
+  return {
+    ancre: /where o\.table_nom = '(\w+)';/.exec(corps)?.[1] ?? null,
+    tables: placees,
+    chemins,
+    recule: placees.length > 0 && corps.includes(`set rang = -(rang + ${placees.length}) where rang > v_rang;`)
+      && corps.includes('set rang = -rang where rang < 0;'),
+    conditionne: corps.includes("if to_regclass('public.exports_vers_un_logiciel') is not null then"),
+  }
+}
+
+/** Le plan que le script joue quand le journal des exports existe : sa table après les réglages de l'export. */
+const avecLeJournalDesExports = avecLesArticles
+
 // LES OPÉRATIONS D'INVENTAIRE (ligne 35, INV2) : un bloc à part, joué en dernier, met leur table juste après
 // `notes_internes`, avant les pièces hors de France ; son chemin ; aucune vague.
 const MARQUE_DE_L_INVENTAIRE = "-- ══ Les opérations d'inventaire (ligne 35, INV2) ══"
@@ -1415,13 +1446,13 @@ const avecLesAchatsDuClient = avecLesArticles
 /** Le plan que le script joue avec les tables des huit blocs, dans l'ordre où il les joue : les articles, les adresses
  *  de réception, les contacts, les paramètres de facturation, le journal des désignations, la caisse, la trace des droits,
  *  les devis. */
-const avecLesBlocs = (texte: string): PlanDeLEssai => avecLesOptionsDesCabinets(avecLesSortiesDImmobilisations(avecLesJournauxDesFonctions(avecLesSauvegardesTelechargees(avecLesConsommations(avecLesRemplacementsAssuranceMaladie(avecLesCodesDesClients(avecLesReglagesDExport(avecLaContrePassation(avecLesEcrituresLibres(avecLAssociationAssuranceMaladie(avecLeFactureAssuranceMaladie(avecLesPaiementsAssuranceMaladie(avecLaHausse(avecLesExercices(avecLInventaire(avecLInventaire(avecLInventaire(avecLesStocks(avecLAffectation(avecLesSaisies2035E(avecLesDocumentsEtDemandes(avecLesAchatsDuClient(avecLesNotesDeFrais(avecLaCaisse(avecLesHonorairesDeposes(avecLesHonorairesFactures(avecLesLettresDeMission(avecLeModeleDuCabinet(avecLesOriginauxLiberes(avecLesCopiesDesFichiers(avecLesComptesBancaires(avecLaPieceDUneReprise(avecLaNumerotation(avecLesFacturesReprises(avecLesParametresDesCotisations(avecLesSaisies2035(
+const avecLesBlocs = (texte: string): PlanDeLEssai => avecLesOptionsDesCabinets(avecLeJournalDesExports(avecLesSortiesDImmobilisations(avecLesJournauxDesFonctions(avecLesSauvegardesTelechargees(avecLesConsommations(avecLesRemplacementsAssuranceMaladie(avecLesCodesDesClients(avecLesReglagesDExport(avecLaContrePassation(avecLesEcrituresLibres(avecLAssociationAssuranceMaladie(avecLeFactureAssuranceMaladie(avecLesPaiementsAssuranceMaladie(avecLaHausse(avecLesExercices(avecLInventaire(avecLInventaire(avecLInventaire(avecLesStocks(avecLAffectation(avecLesSaisies2035E(avecLesDocumentsEtDemandes(avecLesAchatsDuClient(avecLesNotesDeFrais(avecLaCaisse(avecLesHonorairesDeposes(avecLesHonorairesFactures(avecLesLettresDeMission(avecLeModeleDuCabinet(avecLesOriginauxLiberes(avecLesCopiesDesFichiers(avecLesComptesBancaires(avecLaPieceDUneReprise(avecLaNumerotation(avecLesFacturesReprises(avecLesParametresDesCotisations(avecLesSaisies2035(
   avecLesPrevisionsPubliees(avecLesSituations(avecLesDevis(avecLesOuverturesAttestees(avecLesAdressesRetirees(avecLaTrace(avecLaCaisse(avecLeJournal(avecLesParametres(avecLesContacts(avecLesAdresses(avecLesArticles(planDeLEssai(texte),
     blocDesArticles(texte)), blocDesAdresses(texte)), blocDesContacts(texte)), blocDesParametres(texte)), blocDuJournal(texte)),
   blocDeLaCaisse(texte)), blocDeLaTrace(texte)), blocDesAdressesRetirees(texte)), blocDesOuverturesAttestees(texte)), blocDesDevis(texte)), blocDesSituations(texte)), blocDesPrevisionsPubliees(texte)), blocDesSaisies2035(texte)),
   blocDesParametresDesCotisations(texte)), blocDesFacturesReprises(texte)), blocDeLaNumerotation(texte)), blocDeLaPieceDUneReprise(texte)), blocDesComptesBancaires(texte)), blocDesCopiesDesFichiers(texte)), blocDesOriginauxLiberes(texte)), blocDuModeleDuCabinet(texte)), blocDesLettresDeMission(texte)), blocDesHonorairesFactures(texte)), blocDesHonorairesDeposes(texte)), blocDuDepart(texte)), blocDesNotesDeFrais(texte)), blocDesAchatsDuClient(texte)), blocDesDocumentsEtDemandes(texte)), blocDesSaisies2035E(texte)), blocDeLAffectation(texte)), blocDesStocks(texte)), blocDeLInventaire(texte)), blocDesProvisions(texte)), blocDesDeclarations(texte)), blocDesExercices(texte)), blocDeLaHausse(texte)),
   blocDesPaiementsAssuranceMaladie(texte)), blocDuFactureAssuranceMaladie(texte)), blocDeLAssociationAssuranceMaladie(texte)),
-  blocDesEcrituresLibres(texte)), blocDeLaContrePassation(texte)), blocDesReglagesDExport(texte)), blocDesCodesDesClients(texte)), blocDesRemplacementsAssuranceMaladie(texte)), blocDesConsommations(texte)), blocDesSauvegardesTelechargees(texte)), blocDesJournauxDesFonctions(texte)), blocDesSortiesDImmobilisations(texte)), blocDesOptionsDesCabinets(texte))
+  blocDesEcrituresLibres(texte)), blocDeLaContrePassation(texte)), blocDesReglagesDExport(texte)), blocDesCodesDesClients(texte)), blocDesRemplacementsAssuranceMaladie(texte)), blocDesConsommations(texte)), blocDesSauvegardesTelechargees(texte)), blocDesJournauxDesFonctions(texte)), blocDesSortiesDImmobilisations(texte)), blocDuJournalDesExports(texte)), blocDesOptionsDesCabinets(texte))
 
 /** Chaque écart entre ce que le script recopie et ce que le code exécute, dit en une phrase. */
 function ecartsAuCode(
@@ -1589,9 +1620,12 @@ describe('l’essai de restauration rejoue le plan du code', () => {
   const sortiesDImmobilisations = blocDesSortiesDImmobilisations(texteDeLEssai)
   const avecLesSortiesDuJour = SORTIE_D_IMMOBILISATION_PREVUE
     ? avecLesSortiesDImmobilisations(avecLesJournauxDuJour, sortiesDImmobilisations) : avecLesJournauxDuJour
+  const journalDesExports = blocDuJournalDesExports(texteDeLEssai)
+  const avecLeJournalDesExportsDuJour = JOURNAL_DES_EXPORTS_PREVU
+    ? avecLeJournalDesExports(avecLesSortiesDuJour, journalDesExports) : avecLesSortiesDuJour
   const options = blocDesOptionsDesCabinets(texteDeLEssai)
   const courant = OPTIONS_DES_CABINETS_EN_BASE
-    ? avecLesOptionsDesCabinets(avecLesSortiesDuJour, options) : avecLesSortiesDuJour
+    ? avecLesOptionsDesCabinets(avecLeJournalDesExportsDuJour, options) : avecLeJournalDesExportsDuJour
 
   it('le bloc des deux journaux des fonctions : ses tables, après `comptes_courants_associes`, conditionné, leur chemin de cabinet, joué après les sauvegardes téléchargées et avant les options (EDGE-Q1, EDGE-Q2)', () => {
     expect(journauxDesFonctions).toEqual({
@@ -1790,6 +1824,30 @@ describe('l’essai de restauration rejoue le plan du code', () => {
     expect(blocDesReglagesDExport(sansLeBloc).conditionne).toBe(false)
     const ailleurs = texteDeLEssai.replace("where o.table_nom = 'hausses_vues_avec_le_client';", "where o.table_nom = 'dossiers';")
     expect(blocDesReglagesDExport(ailleurs).ancre).toBe('dossiers')
+    expect(ecartsAuCode(avecLesBlocs(ailleurs), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('_ordre diffère')
+  })
+
+  it('le bloc du journal des exports : sa table, juste après `reglages_d_export`, conditionné, son chemin, joué après les journaux des fonctions et les sorties du registre, et avant les options (EXP-Q3)', () => {
+    expect(journalDesExports).toEqual({
+      ancre: 'reglages_d_export', tables: [...TABLES_DU_JOURNAL_DES_EXPORTS], recule: true, conditionne: true,
+      chemins: { exports_vers_un_logiciel: { acces: 'direct', parent: null, colonne: null } },
+    })
+    const rang = ORDRE_RESTAURATION_PREVU.indexOf('reglages_d_export')
+    expect(ORDRE_RESTAURATION_PREVU.slice(rang + 1, rang + 2)).toEqual([...TABLES_DU_JOURNAL_DES_EXPORTS])
+    expect(ORDRE_RESTAURATION_PREVU.indexOf('dossiers')).toBeLessThan(rang)
+    expect(texteDeLEssai.indexOf(MARQUE_DU_JOURNAL_DES_EXPORTS)).toBeGreaterThan(texteDeLEssai.indexOf(MARQUE_DES_REGLAGES_D_EXPORT))
+    expect(texteDeLEssai.indexOf(MARQUE_DU_JOURNAL_DES_EXPORTS)).toBeGreaterThan(texteDeLEssai.indexOf(MARQUE_DES_JOURNAUX_DES_FONCTIONS))
+    expect(texteDeLEssai.indexOf(MARQUE_DU_JOURNAL_DES_EXPORTS)).toBeGreaterThan(texteDeLEssai.indexOf(MARQUE_DES_SORTIES_D_IMMOBILISATIONS))
+    expect(texteDeLEssai.indexOf(MARQUE_DU_JOURNAL_DES_EXPORTS)).toBeLessThan(texteDeLEssai.indexOf(MARQUE_DES_OPTIONS_DES_CABINETS))
+    // Le plan du jour suit le drapeau : baissé, la table n'y est pas — la base ne la porte pas encore.
+    expect(courant.ordre.some((o) => o.table === 'exports_vers_un_logiciel')).toBe(JOURNAL_DES_EXPORTS_PREVU)
+    // Le bloc ôté, il ne conditionne plus rien ; ancré ailleurs, il le dit, et le plan prévu que le script joue n'est plus celui
+    // du code.
+    const sansLeBloc = texteDeLEssai.replace("if to_regclass('public.exports_vers_un_logiciel') is not null then", 'if false then')
+    expect(blocDuJournalDesExports(sansLeBloc).conditionne).toBe(false)
+    const ailleurs = texteDeLEssai.replace("where o.table_nom = 'reglages_d_export';", "where o.table_nom = 'dossiers';")
+    expect(blocDuJournalDesExports(ailleurs).ancre).toBe('dossiers')
     expect(ecartsAuCode(avecLesBlocs(ailleurs), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
       TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('_ordre diffère')
   })
@@ -2259,6 +2317,7 @@ describe('l’essai de restauration rejoue le plan du code', () => {
       && !(TABLES_DES_SAUVEGARDES_TELECHARGEES as readonly string[]).includes(t)
       && !['lectures_directes_d_extract_piece', 'receptions_reservees'].includes(t)
       && !(TABLES_DES_SORTIES_D_IMMOBILISATIONS as readonly string[]).includes(t)
+      && !(TABLES_DU_JOURNAL_DES_EXPORTS as readonly string[]).includes(t)
     const vaguesSansLesBlocs = TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES.filter((a) => horsDesBlocs(a.table))
     const ordreSansLesBlocs = ORDRE_RESTAURATION_PREVU.filter(horsDesBlocs)
     const cheminsSansLesBlocs = Object.fromEntries(Object.entries(CHEMINS_DOSSIER_PREVUS).filter(([table]) => horsDesBlocs(table)))

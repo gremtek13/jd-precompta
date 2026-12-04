@@ -40,6 +40,7 @@ import { OPTIONS_DES_CABINETS_EN_BASE } from './modulesDuCabinet'
 import { ECRITURES_LIBRES_PREVUES } from './ecritureLibre'
 import { CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE } from './contrePassationDesEcrituresLibres'
 import { REGLAGES_D_EXPORT_PREVUS } from './reglagesDExport'
+import { JOURNAL_DES_EXPORTS_PREVU } from './journalDesExports'
 import { CODES_DES_CLIENTS_PREVUS } from './codesDesClients'
 import { REMPLACEMENT_DES_JOURNEES_PREVU } from './remplacementDesJourneesAssuranceMaladie'
 import { CONSOMMATION_TENUE_PAR_LA_FONCTION } from './consommationDeLAssistant'
@@ -97,6 +98,7 @@ import {
   auPlanDesDocumentsEtDemandes, auPlanDesAchatsDuClient, auPlanDesNotesDeFrais, auPlanDesSaisies2035E, auPlanDuModeleDuCabinet, auPlanDesCopiesDesFichiers, auPlanDesExercices, auPlanDuDepart, TABLES_DU_DEPART,
   auPlanDesOptionsDesCabinets, auPlanDesEcrituresLibres, auGrapheDesEcrituresLibres, auPlanDesReglagesDExport,
   auPlanDesCodesDesClients, auPlanDesRemplacementsAssuranceMaladie, auPlanDesConsommations, auPlanDesSortiesDImmobilisations,
+  auPlanDuJournalDesExports,
 } from './sauvegarde'
 import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
 
@@ -146,7 +148,8 @@ describe('le filtre du plan', () => {
     // depuis EXP-Q4, celui des réglages de l'export vers un logiciel comptable (sauvegardeReglagesDExport.test.ts) ; depuis
     // EXP58-Q2, celui du compteur des codes des fiches clients (sauvegardeCodesDesClients.test.ts) ; depuis NOE4R-Q2, celui de la
     // trace des paiements de l'assurance maladie remplacés (sauvegardeRemplacementsAssuranceMaladie.test.ts) ; depuis ASSIST-Q1,
-    // celui du journal de consommation de l'assistant (sauvegardeConsommationsDeLAssistant.test.ts).
+    // celui du journal de consommation de l'assistant (sauvegardeConsommationsDeLAssistant.test.ts) ; depuis EXP-Q3, celui du
+    // journal des exports vers un logiciel comptable (sauvegardeExportsVersUnLogiciel.test.ts).
     for (const table of ORDRE_RESTAURATION_PREVU) {
       expect(auPlanAujourdHui(table), table).toBe(auPlan(table, DEVIS_EXPORTES) && auPlanDesArticles(table, ARTICLES_EXPORTES)
         && auPlanDesAdressesReception(table, ADRESSES_RECEPTION_EXPORTEES) && auPlanDesContacts(table, CONTACTS_EXPORTES)
@@ -185,6 +188,7 @@ describe('le filtre du plan', () => {
         && auPlanDesOptionsDesCabinets(table, OPTIONS_DES_CABINETS_EN_BASE)
         && auPlanDesEcrituresLibres(table, ECRITURES_LIBRES_PREVUES)
         && auPlanDesReglagesDExport(table, REGLAGES_D_EXPORT_PREVUS)
+        && auPlanDuJournalDesExports(table, JOURNAL_DES_EXPORTS_PREVU)
         && auPlanDesCodesDesClients(table, CODES_DES_CLIENTS_PREVUS)
         && auPlanDesRemplacementsAssuranceMaladie(table, REMPLACEMENT_DES_JOURNEES_PREVU)
         && auPlanDesConsommations(table, CONSOMMATION_TENUE_PAR_LA_FONCTION))

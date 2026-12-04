@@ -250,8 +250,9 @@ export default function EcrituresTab({
   const [bilanGeneration, setBilanGeneration] = useState<{ dossierId: string; texte: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [comptesEdit, setComptesEdit] = useState<Record<string, string>>({})
-  // Une catégorie commune à tous les cabinets ne se règle que par le super-administrateur (lib/categoriesCommunes.ts).
-  const { isSuperAdmin } = useAuth()
+  // Une catégorie commune à tous les cabinets ne se règle que par le super-administrateur (lib/categoriesCommunes.ts) ; le
+  // compte de la session, pour que le journal des exports dise « vous » de ses propres exports (EXP-Q3 (A)).
+  const { isSuperAdmin, session } = useAuth()
   // La recherche et le tri du tableau vivent dans `TableauDesEcritures` (CHARGE2-Q1, plus bas) : une frappe ne refait plus l'onglet.
   // Exercice partagé avec Pièces/Banque/Statistiques/Clôture, sélectionné dans l'en-tête du dossier
   // (voir AnneeContext) — pas de sélecteur local ici.
@@ -2276,6 +2277,7 @@ export default function EcrituresTab({
           <ExportVersUnLogiciel
             key={`${dossierId}-${anneeFilter}`}
             dossierId={dossierId}
+            utilisateur={session?.user.id ?? null}
             nomDuFec={nomFichierFec(dossierSiret, anneeFilter)}
             exercice={exerciceCivil(anneeFilter)}
             fec={numerotationDuFec}

@@ -758,7 +758,8 @@ Confiance : **éditeur**, redistribué. Ce qu'elle tranche du § 3.4 et du § 8 
 ## 11. L'export par période (EXP-Q3 (A), écrit le 04/12/2026)
 
 Le cabinet a tranché EXP-Q3 en (A) : une période choisie, avec un journal des exports qui avertit. Les deux premiers temps sont
-écrits, sans migration ; le troisième, le journal, demande une table et n'est que conçu (plus bas).
+écrits, sans migration ; le troisième, le journal, demande une table : sa migration est préparée (pas appliquée) et l'application
+écrite derrière son drapeau baissé (plus bas).
 
 **Ce qui est écrit** (`src/lib/exportParPeriode.ts`, pur ; `src/lib/exportParPeriodeLecture.ts` ; l'écran
 `src/pages/dossier/ExportVersUnLogiciel.tsx`, derrière `EXPORT_PAR_PERIODE_OFFERT`, levé) :
@@ -786,27 +787,57 @@ Le cabinet a tranché EXP-Q3 en (A) : une période choisie, avec un journal des 
   les comptes et les journaux de la période seulement, les justificatifs de la période seulement (les pièces que citent ses
   écritures ; une pièce payée en deux fois, sur deux mois, part dans les deux archives), et, en attention, les mois qu'aucun
   relevé contrôlé ne couvre jusqu'à leur fin (la règle de « Mon année », `moisRecusDuReleve`), lus au choix d'une période,
-  jamais au chargement ; une lecture ratée le dit, sans rien affirmer. Tant que le journal n'existe pas, l'écran dit que
-  l'application ne garde pas la trace des périodes exportées.
+  jamais au chargement ; une lecture ratée le dit, sans rien affirmer. Tant que `JOURNAL_DES_EXPORTS_PREVU` reste baissé (la
+  table n'est pas en base), l'écran dit que l'application ne garde pas la trace des périodes exportées.
 - **Quadra et le TRA**, derrière leurs drapeaux baissés, restent à l'exercice entier ; la période s'y ajoutera avec leur essai.
 
-**Le journal des exports, conçu, pas écrit** (le troisième temps d'EXP-Q3 (A) ; une migration préparée, `JOURNAL_DES_EXPORTS_PREVU`) :
+**Le journal des exports, préparé le 04/12/2026, pas appliqué** (le troisième temps d'EXP-Q3 (A) ;
+`supabase/preparees/20261204210000_exports_vers_un_logiciel.sql`, son retour dans `retour/`, son essai
+`supabase/essais/exportsVersUnLogiciel.sql`, sa ligne 32 dans `outils/preparees/tableau.json` (26 à sa préparation, renumérotée au port sur le lot 51 : SORTIE1 a le 26) ; l'application derrière
+`JOURNAL_DES_EXPORTS_PREVU`, baissé ; à appliquer sur la fiche EXPJ-migration) :
 
-1. Une table `exports_vers_un_logiciel` : `dossier_id`, le logiciel (la liste fermée `logiciels_d_export()`), l'année de
-   l'exercice, `du`, `au`, `sans_a_nouveaux`, le nombre d'écritures et de lignes, l'empreinte SHA-256 du fichier parti, et
-   l'empreinte des lignes du FEC RÉGLEMENTAIRE de la période (indépendante des réglages du profil), `exporte_par` et
-   `exporte_le` posés par la base.
-2. Écrite par une seule fonction `noter_export_vers_un_logiciel` (`security definer`, `admin_du_dossier` d'abord, aucune branche
-   client), appelée APRÈS que le navigateur a reçu le fichier ; son échec se dit (« parti, mais pas noté ») sans défaire l'export.
-3. Aucune mise à jour ni suppression (ni policy, ni droit) : un export parti ne se réécrit pas ; seule la suppression du dossier
-   l'emporte (clé étrangère `on delete cascade`), la restauration par le super-administrateur.
-4. Une lecture `for select to authenticated using (admin_du_dossier(dossier_id))`, la porte `_acces_avant_les_gardes` et la
-   restrictive `deux_facteurs` posées en clair sous condition, les droits hors RLS de `droits_hors_rls` ; au plan de sauvegarde
-   derrière le drapeau ; son essai, son retour (un `drop table`, à coller), sa ligne dans `outils/preparees/tableau.json`.
-5. L'écran, avant le clic : « déjà exportée le … par … » pour toute période qui RECOUPE un export noté du même logiciel (un jour
-   commun suffit), et « une écriture de cette période a changé depuis » quand l'empreinte des lignes du FEC d'aujourd'hui pour
-   ces jours diffère de celle notée — une attention, jamais un refus (EXP-Q3 (A) : « sans rien bloquer »).
-6. Nommer l'écriture qui a changé demanderait une empreinte par écriture (une table enfant) : pas dans ce premier temps (EXPPER-Q3).
+1. La table `exports_vers_un_logiciel`, comme conçue : `dossier_id` (`on delete cascade`), le logiciel (`logiciels_d_export()`,
+   `acd` seul), l'année de l'exercice (2000 à 2100), `du` et `au` (du 1er janvier de deux ans avant au 31 décembre de l'année :
+   un premier exercice long y tient), `sans_a_nouveaux`, le nombre d'écritures (au moins une) et de lignes (au moins autant),
+   deux SHA-256 en hexadécimal minuscule, `exporte_par` (sans clé étrangère, comme `sauvegardes_telechargees.faite_par`) et
+   `exporte_le`, posés par la fonction. Aucune colonne de texte libre.
+2. **L'empreinte des lignes** (la recommandation (A) d'EXPPER-Q3, question ouverte) : le FEC réglementaire de l'exercice tel
+   que l'onglet Écritures le compose (d'un exercice validé, relu des colonnes figées et pris avant le remplacement des
+   caractères hors de Windows-1252, `brutValide`), ses lignes datées de la période, sans le journal des à-nouveaux si l'export
+   l'écartait
+   (la sélection de `restreindreALaPeriode`, prouvée sur le FEC fictif mois par mois, à 18 et à 22 colonnes), privées
+   d'EcritureNum, ValidDate, EcritureLet et DateLet (ce que le FEC change sans que l'écriture change), triées, SHA-256
+   (`lignesDeLEmpreinte`, `empreinteDesLignes` de `src/lib/journalDesExports.ts`). Le journal ne dit donc jamais qu'un numéro
+   d'ACD a bougé (la validation et toute écriture plus ancienne renumérotent) : l'essai d'import le jugera (EXPPER-Q2). Un FEC qui
+   ne se relit pas : aucune empreinte, aucune note. L'empreinte du fichier est celle du fichier d'écritures parti, pas de
+   l'archive des justificatifs.
+3. Écrite par `noter_export_vers_un_logiciel` seule (`security definer` : `admin_du_dossier` d'abord, un dossier inconnu sous les
+   mêmes mots, 42501 ; puis chaque valeur, 22023, dans l'ordre que `REFUS_DE_LA_BASE` redit), appelée APRÈS le téléchargement,
+   sous le verrou de l'export ; un export vide ne se note pas ; seul ACD se note (Quadra et le TRA hors de la liste fermée).
+4. **Écart au point 3 conçu** : « ni policy, ni droit » devient « ni policy » — aucune policy de mise à jour ni de retrait, mais
+   les droits du DML restent ceux que toute table reçoit (`droits_hors_rls` ; HR5 de `rls.sql` l'exige) ; la garde
+   `garder_exports_vers_un_logiciel`, aux droits de l'appelant, refuse une insertion hors de la fonction (42501 ; la réinsertion
+   du super-administrateur exceptée, la restauration), toute réécriture et tout retrait hors de la cascade du dossier (23514).
+5. **Écart au point 4 conçu** : pas de porte `_acces_avant_les_gardes`. Sa règle vise une garde `security definer` ; celle-ci est
+   aux droits de l'appelant et ne lit que l'existence du dossier, au retrait (`accesAvantLesGardes.sql`, étape 31 : une porte de
+   plus sans garde `security definer` y serait en faute ; comme `reglages_d_export`). La lecture `to authenticated` sur
+   `admin_du_dossier`, aucune branche client (EXP-Q8 (A)) ; la restrictive `deux_facteurs` sous condition, dans un bloc compté
+   par `creationsDansLesBlocs.test.ts` comme celles des autres préparées.
+6. **L'écran** (`ExportVersUnLogiciel.tsx`, `lib/journalDesExportsLecture.ts`) : le journal lu à l'ouverture et au changement de
+   logiciel, en entier, les exports qui recoupent l'exercice ; illisible, il le dit et ne dit rien des périodes. Pour la période
+   choisie, l'exercice entier compris, chaque export qui la recoupe d'un jour, du plus récent : « Déjà exportée le … par … »
+   (« vous », l'adresse que la session lit dans l'équipe, sinon « le cabinet »), puis « Une écriture de cette période a changé
+   depuis » ou « Aucune écriture de cette période n'a changé depuis », l'empreinte du jour recalculée sur les bornes et le choix
+   notés — des attentions, jamais un refus. Le fichier parti : « L'export est noté », sinon « Le fichier est parti, mais l'export
+   n'a pas pu se noter (…) », sans défaire l'export.
+7. Au plan de sauvegarde derrière le drapeau (après `reglages_d_export`, chemin direct ; `sauvegardeExportsVersUnLogiciel.test.ts`),
+   dans `restauration.sql` (un bloc conditionné, rejoué IDENTIQUE avec deux notes) et dans le complément du leurre.
+8. Le retour, un `drop table` à coller, se refuse tant qu'une note existe : perdre le journal est une décision du cabinet.
+9. Nommer l'écriture qui a changé demanderait une empreinte par écriture : pas dans ce premier temps (la recommandation (A)
+   d'EXPPER-Q3 ; une réponse (B) demanderait une table de plus, une ligne par écriture exportée).
+10. L'empreinte suit la forme du FEC : `CHAMPS_BNC_EXPORTES` est levé depuis le 04/12/2026, avant toute note possible (vingt-deux
+    colonnes ; un exercice validé avant la levée reste à dix-huit, à la note comme après). Seul un retour de ce drapeau changerait
+    la forme du FEC sous des notes : chaque export noté avant dirait alors une fois « a changé », sans qu'une écriture ait changé.
 
 ```json
 [
@@ -844,6 +875,18 @@ Le cabinet a tranché EXP-Q3 en (A) : une période choisie, avec un journal des 
     "options": ["(A) Une empreinte de la période", "(B) Une empreinte par écriture, dès le premier temps"],
     "option_recommandee": "(A)",
     "source": "docs/conceptions/57-exports-vers-les-logiciels-comptables.md, § 11",
+    "pose": "04/12/2026"
+  },
+  {
+    "id": "EXPJ-migration",
+    "chantier": "Exports vers les logiciels comptables (57)",
+    "titre": "Appliquer le journal des exports en production",
+    "question": "La migration préparée exports_vers_un_logiciel (le journal des exports, troisième temps d'EXP-Q3 (A)) s'applique-t-elle en production, par l'outil, son drapeau levé dans le commit qui suit ?",
+    "contexte": "Elle ajoute une table, sa garde et la fonction qui note ; elle ne remplace aucune fonction ni aucune table d'hier et n'écrit aucune ligne. Aucun des mots que l'outil retient (ni « delete from », ni « drop », ni « truncate ») : elle passe par l'outil. Éprouvée sur une copie de la réplique à 294 : seule et en chaîne, son essai sans faute (51 contrôles, 12 mutations sur 12 qui mordent), rls.sql entier sans faute, la restauration identique avec deux notes, et son retour rendant la base d'avant. Levée, l'écran de l'export note chaque fichier ACD parti et dit, pour la période choisie, « déjà exportée le … par … » et si une écriture a changé depuis : des attentions, jamais un refus. Rien n'en dépend pour exporter. Elle suit la recommandation (A) d'EXPPER-Q3, encore ouverte (une empreinte de la période, jamais une par écriture) : une réponse (B) la ferait reprendre avant toute application. Son retour détruit le journal : il se colle et se refuse tant qu'une note existe.",
+    "recommandation": "La trancher avec EXPPER-Q3 (sa recommandation (A), que la préparée suit) ; puis l'appliquer par l'outil ; ensuite, dans un même commit, le fichier rangé dans l'export sous sa version d'historique et JOURNAL_DES_EXPORTS_PREVU levé ; les trois contrôles de l'export et rls.sql rejoués en production (son essai, qui crée et supprime des dossiers fictifs, ne se joue que sur une réplique).",
+    "options": ["(A) L'appliquer maintenant, par l'outil, et lever son drapeau", "(B) Attendre le premier essai d'import chez l'expert-comptable (EXP-E4)", "(C) Ne pas l'appliquer : l'écran continue de dire que la trace des périodes exportées n'est pas gardée"],
+    "option_recommandee": "(A)",
+    "source": "docs/conceptions/57-exports-vers-les-logiciels-comptables.md, § 11 ; supabase/preparees/20261204210000_exports_vers_un_logiciel.sql",
     "pose": "04/12/2026"
   }
 ]

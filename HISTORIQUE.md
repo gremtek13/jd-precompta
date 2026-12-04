@@ -58721,3 +58721,19 @@ sans défaut, `entreesDeLaDas2Incompletes` (les pièces validées et les catégo
 deux lignes sous le seuil. `cleFournisseur` intacte ; `motsDIdentite` (format.ts, son premier mot confronté à la clé) donne tous les
 mots, et deux clés qui en partagent un (hors titres d'un praticien, propres à l'état) se signalent l'une à l'autre, la somme réunie et
 le seuil dits à l'écran et dans une colonne du CSV ; rien ne se réunit, les homonymes se signalent aussi. Neuf mutations tuées.
+
+### 04/12/2026 — EXP-Q3 : LE JOURNAL DES EXPORTS (PRÉPARÉE, PAS APPLIQUÉE)
+
+(Agent architecte ; rien en production, aucun outil Supabase.) Le troisième temps d'EXP-Q3 (A), conçu au § 11 de la conception 57. La
+migration `exports_vers_un_logiciel` (`supabase/preparees/20261204210000_…`, son retour à coller) : une ligne par fichier ACD parti — la
+période, les nombres, l'empreinte du fichier et celle des lignes du FEC réglementaire de la période (hors EcritureNum, ValidDate,
+EcritureLet et DateLet, triées ; la recommandation (A) d'EXPPER-Q3, ouverte) —, écrite par `noter_export_vers_un_logiciel` seule
+(`admin_du_dossier` d'abord), gardée
+(ni réécrite, ni retirée hors de la cascade du dossier), lue par le cabinet du dossier, sans branche client. Deux écarts à la conception,
+dits au § 11 : les droits du DML restent ceux de `droits_hors_rls` (« ni policy », pas « ni droit ») ; aucune porte devant une garde aux
+droits de l'appelant (étape 31 d'`accesAvantLesGardes.sql`). Sur une copie de `copie_a_293` portée à 294 : seule et en chaîne JUSTE
+(`outils/preparees/banc.py`, ligne 26 alors ; renumérotée 32 au port sur le lot 51, le 26 étant pris par SORTIE1, les 30 et 31 réservés), l'essai 0 en faute sur 51 et 12 mutations sur 12, `rls.sql` sans faute, le retour rendant la
+signature d'avant ; la restauration IDENTIQUE avec deux notes ; le bloc du leurre admis par les CHECK. L'écran derrière
+`JOURNAL_DES_EXPORTS_PREVU` baissé (`lib/journalDesExports.ts`, pur ; `lib/journalDesExportsLecture.ts`) : « déjà exportée le … par … »
+et « une écriture de cette période a changé depuis », des attentions ; la note après le téléchargement, sous le verrou, sa panne dite
+sans défaire l'export. Les mutations jetables du module, de l'écran, du plan et de la lecture, toutes tuées. Reste : EXPJ-migration.
