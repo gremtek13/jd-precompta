@@ -1,4 +1,6 @@
 import { INVENTAIRE_PREVU } from './inventaire'
+import { VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
+import { DEDUCTIONS_DU_MEDECIN_PREVUES } from './deductionsDuMedecinEnBase'
 import { describe, expect, it } from 'vitest'
 import { ADRESSES_DES_ACCES_RETIRES_PREVUES } from './adressesDesAccesRetires'
 import { OUVERTURES_ATTESTEES_PREVUES } from './ouverturesAttestees'
@@ -97,7 +99,7 @@ import {
   violationsOrdre, auPlanDesLettresDeMission, auPlanDesHonorairesFactures, auPlanDesHonorairesDeposes,
   auPlanDesDocumentsEtDemandes, auPlanDesAchatsDuClient, auPlanDesNotesDeFrais, auPlanDesSaisies2035E, auPlanDuModeleDuCabinet, auPlanDesCopiesDesFichiers, auPlanDesExercices, auPlanDuDepart, TABLES_DU_DEPART,
   auPlanDesOptionsDesCabinets, auPlanDesEcrituresLibres, auGrapheDesEcrituresLibres, auPlanDesReglagesDExport,
-  auPlanDesCodesDesClients, auPlanDesRemplacementsAssuranceMaladie, auPlanDesConsommations, auPlanDesSortiesDImmobilisations,
+  auPlanDesCodesDesClients, auPlanDesRemplacementsAssuranceMaladie, auPlanDesConsommations, auPlanDesSortiesDImmobilisations, auPlanDesVehiculesAuReel, auPlanDesDeductionsDuMedecin,
   auPlanDuJournalDesExports,
 } from './sauvegarde'
 import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
@@ -183,6 +185,10 @@ describe('le filtre du plan', () => {
         && auPlanDesStocks(table, STOCKS_PREVUS)
         // Depuis SORTIE2, celui des sorties du registre (sauvegardeSortiesDImmobilisations.test.ts).
         && auPlanDesSortiesDImmobilisations(table, SORTIE_D_IMMOBILISATION_PREVUE)
+        // Depuis VEH2, celui des véhicules aux frais réels (sauvegardeVehiculesAuReel.test.ts) — oublié ici par VEH2, ce test était
+        // rouge sur `vehicules_au_reel` ; depuis le 04/12/2026, celui des déductions du médecin (sauvegardeDeductionsDuMedecin.test.ts).
+        && auPlanDesVehiculesAuReel(table, VEHICULES_AU_REEL_PREVUS)
+        && auPlanDesDeductionsDuMedecin(table, DEDUCTIONS_DU_MEDECIN_PREVUES)
         && auPlanDesExercices(table, EXERCICES_DECALES_PREVUS)
         && auPlanDeLAffectation(table, AFFECTATION_PREVUE)
         && auPlanDesOptionsDesCabinets(table, OPTIONS_DES_CABINETS_EN_BASE)

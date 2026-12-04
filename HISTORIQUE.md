@@ -58831,6 +58831,20 @@ cascade ôtée, équivalente dans l'ordre d'aujourd'hui, comme pour la 28) par l
 l'option, `cree_par` et `cree_le` gardent à la pose la valeur donnée, comme les traces de la 28 (MEDS2-Q4). Restent le plan de
 sauvegarde (son bloc dans `restauration.sql`), la lecture, l'écran, MEDS3 à MEDS6 ; MEDS2-Q1 à Q4 au cabinet.
 
+### 04/12/2026 — LES DÉDUCTIONS DU MÉDECIN À L'ÉCRAN ET AU PLAN DE SAUVEGARDE (DERRIÈRE LEUR DRAPEAU)
+
+Sans migration, sur le modèle de VEH2, tout sous `DEDUCTIONS_DU_MEDECIN_PREVUES` baissé (conception 67, § 9) : la table de la
+préparée 31 au plan de sauvegarde (`auPlanDesDeductionsDuMedecin`, juste avant `volet_social_pamc`, une ancre qu'aucun bloc ne
+déplace, avant les exercices validés) et son bloc conditionnel dans `restauration.sql`, confronté par `restaurationEssai.test.ts`,
+les blocs des sorties, du journal des exports et des véhicules gardés ; la lecture (`lib/deductionsDuMedecinLecture.ts` : les
+lignes, `code_naf` et `forme_juridique`, en entier) ; la vue pure (`lib/deductionsDuMedecinVue.ts` : chaque contrainte et chaque
+refus de la garde avant le clic, mot pour mot, confrontés à la préparée) ; la section de l'onglet Clôture, par exercice
+(`DeductionsDuMedecin.tsx`) : dire, modifier sous `modifiee_le`, retirer, DG et DH calculés par le module, DF jugé sans montant
+(l'assiette et les frais couverts restent à MEDS4 et MEDS3). L'écran n'envoie ni la date de l'option ni les traces (MEDS2-Q4).
+Les recommandations de MEDS2-Q1 à Q4 suivies ; MEDS3-Q1 à Q4 au cabinet (le nom MEDS3-Qn est celui des questions de ce lot, pas
+de l'étape des frais couverts). Le bloc de `restauration.sql` n'est rejoué sur aucune réplique (aucune ne porte la table) : à
+faire dans le commit qui lèvera le drapeau.
+
 ### 04/12/2026 — FAC-014 ET FAC-007 : LA FACTURE S'ÉMET DÈS LA RÉALISATION, DITE (SANS MIGRATION)
 
 (Agent architecte ; aucun outil Supabase, aucune Edge Function.) Le premier manque « à produire d'abord » de la comparaison n° 2,

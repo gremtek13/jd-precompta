@@ -58,6 +58,8 @@ import { calculerEtatDas2 } from '../../lib/etatDas2'
 import { estOuvert } from '../../lib/modulesDuCabinet'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import SaisiesDuCabinet2035Card from './SaisiesDuCabinet2035Card'
+import DeductionsDuMedecin from './DeductionsDuMedecin'
+import { DEDUCTIONS_DU_MEDECIN_PREVUES } from '../../lib/deductionsDuMedecinEnBase'
 import AffectationDuResultatCard from './AffectationDuResultatCard'
 import { AFFECTATION_EXPORTEE } from '../../lib/affectationDuResultat'
 import {
@@ -1418,6 +1420,8 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                   dossierId={dossierId} annee={annee} lecture={lectureDesSaisies}
                   fige={exerciceQuiFige(annee, anneesValidees) !== null} onRelire={relireLesSaisies} />
               )}
+              {/* Les déductions du médecin conventionné (conception 67), sous leur drapeau : baissé, la section ne lit ni ne rend rien. */}
+              <DeductionsDuMedecin dossierId={dossierId} annee={annee} prevues={DEDUCTIONS_DU_MEDECIN_PREVUES} />
               {SAISIES_2035E_EXPORTEES && (
                 <Saisies2035ECard
                   key={`${annee}:${JSON.stringify(saisieAnnexe)}`}

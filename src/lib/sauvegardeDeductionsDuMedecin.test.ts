@@ -1,0 +1,88 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { DEDUCTIONS_DU_MEDECIN_PREVUES, TABLES_DES_DEDUCTIONS_DU_MEDECIN } from './deductionsDuMedecinEnBase'
+import {
+  auPlanAujourdHui, auPlanDesDeductionsDuMedecin, CHEMINS_DOSSIER, CHEMINS_DOSSIER_PREVUS, CLES_PRIMAIRES, CLES_PRIMAIRES_PREVUES,
+  LIENS_GARDES, ORDRE_RESTAURATION, ORDRE_RESTAURATION_PREVU, planExportDossier, RELATIONS, RELATIONS_PREVUES,
+  TABLES_AUTO_REFERENCEES_PAR_VAGUES, TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES, tablesSansChemin, violationsOrdre,
+} from './sauvegarde'
+
+// LES DONNÉES DES DÉDUCTIONS DU MÉDECIN AU PLAN DE SAUVEGARDE (conception 67, § 6 et § 8). Leur migration, `deductions_du_medecin`
+// (la préparée 31), n'est pas appliquée : tant que la base ne la porte pas, le plan effectif ne dit RIEN de sa table — une
+// sauvegarde lirait une table absente et échouerait —, et le plan PRÉVU est déjà juste, confronté aux clés de la migration, pour que
+// lever le drapeau suffise.
+
+const TABLES: readonly string[] = TABLES_DES_DEDUCTIONS_DU_MEDECIN
+const dossier = new URL('../../supabase/preparees/', import.meta.url).pathname
+const MIGRATION = readFileSync(dossier + readdirSync(dossier).find((n) => /^\d{14}_deductions_du_medecin\.sql$/.test(n))!, 'utf8')
+
+/** Les clés étrangères de la table de la migration, à leur action : `colonne → parent (action)`. */
+function clesDeLaTable(table: string): string[] {
+  const corps = new RegExp(`create table public\\.${table} \\(([\\s\\S]*?)\\n\\);`, 'i').exec(MIGRATION)![1]
+  return [...corps.matchAll(/^\s+([a-z_]+) uuid[^,\n]* references public\.([a-z_]+)\(id\)( on delete (cascade|set null))?/gm)]
+    .map(([, colonne, parent, , action]) => `${colonne} → ${parent} (${action === 'cascade' ? 'cascade' : action === 'set null' ? 'met_a_null' : 'bloque'})`)
+    .sort()
+}
+
+describe('le filtre du plan, côté déductions du médecin', () => {
+  it('la table n’est au plan que le drapeau levé ; toute autre l’est toujours', () => {
+    for (const table of TABLES) {
+      expect(auPlanDesDeductionsDuMedecin(table, false), table).toBe(false)
+      expect(auPlanDesDeductionsDuMedecin(table, true), table).toBe(true)
+      expect(auPlanAujourdHui(table), table).toBe(DEDUCTIONS_DU_MEDECIN_PREVUES)
+    }
+    for (const table of ['dossiers', 'volet_social_pamc', 'saisies_2035', 'exercices_valides']) {
+      expect(auPlanDesDeductionsDuMedecin(table, false), table).toBe(true)
+    }
+  })
+
+  it('drapeau baissé, le plan effectif ne nomme la table nulle part', () => {
+    const nommees = new Set([
+      ...RELATIONS.flatMap((r) => [r.enfant, r.parent]), ...ORDRE_RESTAURATION, ...Object.keys(CHEMINS_DOSSIER),
+      ...TABLES_AUTO_REFERENCEES_PAR_VAGUES.map((a) => a.table), ...Object.keys(CLES_PRIMAIRES),
+    ])
+    for (const table of TABLES) expect(nommees.has(table), table).toBe(DEDUCTIONS_DU_MEDECIN_PREVUES)
+  })
+})
+
+describe('le plan prévu, déductions du médecin comprises', () => {
+  it('la table y entre une fois : l’ordre, le chemin direct ; ni vague ni clé à part', () => {
+    for (const table of TABLES) {
+      expect(ORDRE_RESTAURATION_PREVU.filter((t) => t === table), table).toHaveLength(1)
+      expect(CHEMINS_DOSSIER_PREVUS[table], table).toEqual({ acces: 'direct' })
+      expect(TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES.filter((a) => a.table === table), table).toEqual([])
+      expect(Object.keys(CLES_PRIMAIRES_PREVUES), table).not.toContain(table)
+    }
+    // La clé commune (`id uuid primary key`) : rien à déclarer à part.
+    expect(MIGRATION).toContain('  id uuid primary key default gen_random_uuid(),')
+  })
+
+  it('ses relations sont les clés étrangères de la migration, à leur action', () => {
+    const siennes = RELATIONS_PREVUES.filter((r) => r.enfant === 'deductions_du_medecin')
+      .map((r) => `${r.colonne} → ${r.parent} (${r.aLaSuppression})`).sort()
+    expect(siennes).toEqual(clesDeLaTable('deductions_du_medecin'))
+    expect(siennes).toEqual(['dossier_id → dossiers (cascade)'])
+    expect(RELATIONS_PREVUES.some((r) => r.parent === 'deductions_du_medecin')).toBe(false)
+    expect(LIENS_GARDES.some((r) => r.enfant === 'deductions_du_medecin')).toBe(false)
+  })
+
+  it('après le dossier, juste avant `volet_social_pamc`, avant les exercices validés ; l’ordre respecte toutes les dépendances', () => {
+    const rang = (t: string) => ORDRE_RESTAURATION_PREVU.indexOf(t)
+    expect(rang('dossiers')).toBeLessThan(rang('deductions_du_medecin'))
+    // L'ancre de son bloc dans restauration.sql : la table qui la suit, qu'aucun autre bloc ne déplace.
+    expect(ORDRE_RESTAURATION_PREVU[rang('deductions_du_medecin') + 1]).toBe('volet_social_pamc')
+    expect(rang('deductions_du_medecin')).toBeLessThan(rang('exercices_valides'))
+    expect(violationsOrdre(ORDRE_RESTAURATION_PREVU, [...RELATIONS_PREVUES, ...LIENS_GARDES])).toEqual([])
+    expect(tablesSansChemin(ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS)).toEqual([])
+    expect(planExportDossier(ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS).map((e) => e.table)).toEqual(expect.arrayContaining([...TABLES]))
+    // La garde le dit : une ligne au plus tard à la frontière ne se pose plus — d'où son rang avant les exercices validés.
+    expect(MIGRATION).toContain("raise exception '% : les données des déductions du médecin ne s''y saisissent plus.'")
+  })
+
+  it('un défaut planté se voit : la ligne avant le dossier qu’elle cite', () => {
+    const sans = ORDRE_RESTAURATION_PREVU.filter((t) => t !== 'deductions_du_medecin')
+    const avant = sans.indexOf('dossiers')
+    const plante = [...sans.slice(0, avant), 'deductions_du_medecin', ...sans.slice(avant)]
+    expect(violationsOrdre(plante, [...RELATIONS_PREVUES, ...LIENS_GARDES]).length).toBeGreaterThan(0)
+  })
+})

@@ -98,7 +98,8 @@ catégorie hors des quatre (biologiste…), une année hors de 2023 à 2026, un 
 1. **MEDS2, la base** — PRÉPARÉE le 04/12/2026, pas appliquée (la préparée 31, `deductions_du_medecin`, sur la recommandation (A)
    de MEDS1-Q8 que le cabinet n'a pas tranchée ; § 8) : une ligne par dossier et exercice, le cabinet seul. Restent, le jour du
    collage, le plan de sauvegarde (son bloc dans `supabase/essais/restauration.sql`) et la lecture, le drapeau
-   `DEDUCTIONS_DU_MEDECIN_PREVUES` levé avec eux.
+   `DEDUCTIONS_DU_MEDECIN_PREVUES` levé avec eux. Le plan de sauvegarde, la lecture et l'écran sont écrits derrière ce drapeau
+   baissé (§ 9, 04/12/2026) : le jour du collage, lever le drapeau suffit.
 2. **MEDS3, les frais couverts** (MEDS1-Q9) : une marque « couvert par les 2 % » sur les catégories du dossier ; en option, une
    écriture sous elle est une attention de la Vue d'ensemble et des préalables (la règle du § 130) ; l'adhérent les range au
    compte de l'exploitant (§ 140).
@@ -184,3 +185,47 @@ la garde mot pour mot, les contraintes) confronté à la migration, à l'essai e
   auteur sauf le super-administrateur (la restauration), comme les autres valeurs qu'elle atteste — un chef de cabinet
   super-administrateur garde ce pouvoir —, avant le collage (la garde, une empreinte de plus, l'essai joué par un membre de
   l'équipe qui ne l'est pas), avec la 28. **Recommandation : (B)** : la trace qui justifie la table (MEDS1-Q8) ne se donne pas.
+
+## 9. L'écran et le plan de sauvegarde, derrière le drapeau baissé (04/12/2026)
+
+Le lot du modèle de VEH2 (conception 65), sans migration, tout sous `DEDUCTIONS_DU_MEDECIN_PREVUES` baissé : l'application
+d'aujourd'hui ne change pas (la section ne se monte ni ne lit, la table n'est nulle part au plan effectif). Ses questions sont
+numérotées MEDS3-Qn ; elles ne touchent pas l'étape MEDS3 du § 6 (les frais couverts).
+
+- **Le plan de sauvegarde** (`lib/sauvegarde.ts`, `auPlanDesDeductionsDuMedecin`, dans `auPlanAujourdHui`) : sa relation (le
+  dossier, en cascade), son rang juste avant `volet_social_pamc` (une ancre qu'aucun bloc de l'essai ne déplace ; avant les exercices
+  validés, dont le gel la refuserait), son chemin direct. Son bloc conditionnel dans `supabase/essais/restauration.sql`, confronté
+  par `restaurationEssai.test.ts` (les blocs des sorties, du journal des exports et des véhicules gardés) ;
+  `sauvegardeDeductionsDuMedecin.test.ts` confronte le plan prévu aux clés de la préparée.
+- **La lecture** (`lib/deductionsDuMedecinLecture.ts`) : jamais de rejet, `absentes` drapeau baissé, sans appel ; levé, les lignes du
+  dossier et, du dossier, `code_naf` et `forme_juridique`, lues en entier par `lireTout` sous des colonnes nommées ; une forme que la
+  base n'écrit pas, deux lignes d'une année, un dossier introuvable : illisible, aucun geste.
+- **La vue** (`lib/deductionsDuMedecinVue.ts`, pure) : la forme d'une ligne et ses colonnes (confrontées à la préparée) ; la section
+  offerte sur un code NAF de médecin (86.21Z, 86.22A à 86.22C) ou dès qu'une ligne est lue, un code absent ou illisible dit en une
+  phrase, une autre activité tue (MEDS3-Q1) ; chaque contrainte et chaque refus de la garde dit avant le clic, mot pour mot ; ce qui
+  part : les cinq champs déclarés, plus le dossier et l'année à la pose, jamais la date de l'option, `cree_par` ni `cree_le` ; le
+  calcul : DG et DH en montant, DF sur ses seules conditions, son montant tu (MEDS3-Q2) ; le mode d'exercice tiré de la forme
+  juridique (`exerciceDeLaForme`) ; le régime, la déclaration contrôlée.
+- **L'écran** (`pages/dossier/DeductionsDuMedecin.tsx`, monté par l'onglet Clôture pour chaque exercice, après la carte des saisies
+  du cabinet, MEDS3-Q3) : dire, modifier (la version lue retenue, `modifiee_le`), retirer, sous le verrou `deductionsEnCours` ; une
+  année figée le dit et n'offre rien ; la date du choix de l'option, tenue par la base, montrée sans jugement (MEDS3-Q4). Rien
+  n'entre dans la 2035 (MEDS4).
+- **Où le code dépend des questions de MEDS2**, chacune suivie à sa recommandation : Q1 (A), le secteur et les honoraires saisis ici,
+  rien de proposé du volet social (ce sera MEDS4) ; Q2 (A), `exerciceDeLaForme` seule (« 1000 » individuel, une autre catégorie
+  hors du calcul, nulle « … manque ») ; Q3 (A), `gesteRetenu` et `retraitRetenu` figent toute la ligne, le dépôt compris ; Q4 (B),
+  rien à l'écran, qui n'envoie déjà aucune trace — c'est la garde de la préparée 31 qui changerait avant le collage.
+- **Restent avant de lever le drapeau** : MEDS2-Q4 tranchée (la préparée 31 reprise si (B)), son collage, puis, dans le commit qui
+  lève le drapeau, l'essai de restauration rejoué sur une réplique qui porte la table et `rls.sql` rejoué.
+
+- **MEDS3-Q1 — Sur quels dossiers la section s'offre.** (A) un code NAF de médecin (86.21Z, 86.22A à 86.22C) ou une ligne déjà
+  lue ; un code absent ou illisible dit en une phrase ; (B) tout dossier ; (C) toute la division 86 (la règle de la section de
+  l'assurance maladie), dentiste et paramédical compris. **Recommandation : (A)** : le § 20 de BOI-BNC-SECT-40 ne vise que les
+  médecins.
+- **MEDS3-Q2 — Le montant de DF dans la section.** (A) DF jugé sur ses conditions, son montant tu jusqu'à MEDS4 (la 2035 le
+  calcule) et MEDS3 (les frais couverts lus) ; (B) le calculer ici sur AA − AB + AE + AF de la 2035 de Clôture, sans les frais
+  couverts. **Recommandation : (A)** : (B) montrerait un montant que l'inscription d'un frais en charges annule (§ 130).
+- **MEDS3-Q3 — Où.** (A) l'onglet Clôture, par exercice, près des saisies de la 2035 où MEDS4 proposera DF, DG, DH ; (B) l'onglet
+  Cotisations, près des paramètres du médecin. **Recommandation : (A).**
+- **MEDS3-Q4 — Une option dite après le 1er janvier.** (A) la date tenue par la base se montre, rien n'est jugé (H8) ; (B) une
+  attention quand elle tombe après janvier de l'année. **Recommandation : (A)** : l'application date la saisie, pas le choix du
+  médecin.
