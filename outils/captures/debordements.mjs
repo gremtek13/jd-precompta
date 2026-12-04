@@ -379,6 +379,17 @@ const VISITES_DU_DEPART_ET_DE_LA_RELANCE = [
       await fenetre.getByText(/L’e-mail part à secretariat\.cabinet-moreau@exemple\.fr/).waitFor({ timeout: 10000 })
     },
   },
+  // Le bouton du paquet d'archive d'un exercice validé (INAL3a), dans la rangée d'exports de l'onglet Écritures de d9, exercice 2025 :
+  // mesuré avec ses voisins, sans le cliquer (le geste `gestes/paquet-d-archive` de gestes.mjs le joue).
+  {
+    dossier: 'd9', onglet: 'ecritures', nom: 'depart/bouton-du-paquet-d-archive',
+    apres: async (page) => {
+      await exercice('2025')(page)
+      const bouton = page.getByRole('button', { name: 'Paquet d’archive 2025', exact: true })
+      await bouton.waitFor({ timeout: 15000 })
+      await bouton.scrollIntoViewIfNeeded()
+    },
+  },
   {
     dossier: 'd9', onglet: 'informations', nom: 'depart/paquet-manquant',
     apres: (page) => carteDuDepart(page, /Il manque le paquet de l’exercice 2025/),

@@ -881,8 +881,9 @@ const SOURCES_D9: SourcesDeValidation = {
   prefixe: 'k-e',
   pieces: [
     pieceDe('d9', 'k1', '2025-01-05', 'SCI Les Platanes', 700, 'c6'),
-    // Une empreinte relevée à la main (R7C2) : la citation du contrat d'assurance du dossier permanent a CHANGÉ depuis (voir plus bas).
-    { ...pieceDe('d9', 'k2', '2025-04-02', 'Assurance Pro Santé', 380, 'c4'), storage_hash: 'b'.repeat(64) },
+    // L'empreinte de dépôt du contrat d'assurance (R7C2) : celle des octets que le faux stockage rend de cette pièce (`originalDuBanc`),
+    // que le paquet d'archive relit ; la citation du dossier permanent a CHANGÉ depuis (voir plus bas).
+    { ...pieceDe('d9', 'k2', '2025-04-02', 'Assurance Pro Santé', 380, 'c4'), storage_hash: 'b8576b75b1b60711927274ba369ae94e3a0f678ec8e5bffdaec026e21d626c9b' },
     pieceDe('d9', 'k3', '2025-10-01', 'Informatique Pro', 1500, 'c7'),
     pieceDe('d9', 'k4', '2026-01-05', 'SCI Les Platanes', 700, 'c6'),
   ],
@@ -2495,6 +2496,11 @@ function semerSousLeLevier(): void {
 // suppression. Le levier `banc-depart` : `remis` (le paquet de 2025 téléchargé, à l'empreinte de l'exercice : la suppression
 // s'offre, sa confirmation le dit), `conserve` (et la conservation posée, jusqu'au 31/12/2035 : la suppression retenue jusque-là).
 // Sous `banc-ecritures`, `conserver_le_dossier` et `lever_la_conservation` posent et lèvent la ligne, le temps de la page.
+// Les octets d'un original de d9 : un texte fixe par pièce (le SHA-256 de celui de k2 est l'empreinte de dépôt que la pièce porte).
+function originalDuBanc(chemin: string): Blob {
+  const id = chemin.slice(3, -4)
+  return new Blob([`Original fictif du banc : justificatif de la piece ${id}.`], { type: 'application/pdf' })
+}
 function departDuBanc(table: string): Ligne[] | null {
   const levier = levierDuBanc('banc-depart')
   if (table === 'paquets_d_archive_telecharges' && (levier === 'remis' || levier === 'conserve')) {
@@ -2521,6 +2527,17 @@ function rpcDuDepart(nom: string, args?: Ligne): { data: unknown; error: null } 
     TABLES.conservations_des_dossiers = [...(TABLES.conservations_des_dossiers ?? []), {
       id: idDuBanc(), dossier_id: args.p_dossier_id, jusqu_au: `${dernier + 10}-12-31`, dernier_exercice: dernier, posee_par: 'u1',
       posee_le: new Date().toISOString(), levee_par: null, levee_le: null,
+    }]
+    return { data: null, error: null }
+  }
+  // Le téléchargement d'un paquet d'archive, enregistré APRÈS la remise du fichier au navigateur (INAL5) : une ligne par (dossier,
+  // exercice), remplacée par le dernier téléchargement, comme la fonction de la base. La carte du départ la relit.
+  if (nom === 'enregistrer_paquet_telecharge') {
+    const reste = (TABLES.paquets_d_archive_telecharges ?? []).filter((p) => !(p.dossier_id === args.p_dossier_id && p.annee === args.p_annee))
+    TABLES.paquets_d_archive_telecharges = [...reste, {
+      id: idDuBanc(), dossier_id: args.p_dossier_id, annee: args.p_annee, empreinte_exercice: args.p_empreinte_exercice,
+      empreinte_du_manifeste: args.p_empreinte_du_manifeste, nb_fichiers: args.p_nb_fichiers, nb_non_verifiees: args.p_nb_non_verifiees,
+      telecharge_par: 'u1', telecharge_le: new Date().toISOString(),
     }]
     return { data: null, error: null }
   }
@@ -4519,6 +4536,8 @@ export const supabase = {
       },
       download: (chemin: string) => {
         if (seau === 'pieces' && SEAU_PIECES.has(chemin)) return Promise.resolve({ data: SEAU_PIECES.get(chemin), error: null })
+        // Les originaux des pièces de la kinésithérapeute (d9), que le paquet d'archive de son exercice validé relit.
+        if (seau === 'pieces' && /^d9\/k\d+\.pdf$/.test(chemin)) return Promise.resolve({ data: originalDuBanc(chemin), error: null })
         if (seau !== 'ventes') {
           nonServi(`stockage ${seau} : téléchargement`)
           return Promise.resolve({ data: null, error: { message: 'maquette' } })
