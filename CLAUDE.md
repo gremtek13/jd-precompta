@@ -559,6 +559,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 
 ## Fonctionnalités actuellement en cours
 
+- **Les déductions du médecin conventionné de secteur I** (04/12/2026, conception 67) : les 2 % (DF), le groupe III (DH) et les 3 % (DG)
+  en module pur (`lib/deductionsDuMedecinConventionne.ts`), rien de branché ; MEDS2 à MEDS6 et MEDS1-Q1 à Q9 au cabinet → « MEDS1 ».
 - **Proposition de catégorie** : à éprouver par un premier clic réel du cabinet.
 - **La part non déductible d'une pièce** (PARTND, MVP, conception 64) : les repas (BOI-BNC-BASE-40-60-60, § 170) et l'usage mixte (BOI-BNC-BASE-40-10, § 240) en module, en centimes, les montants des repas à UN endroit (`lib/partNonDeductible.ts`, `MONTANTS_DES_REPAS`) ;
   la base préparée (`part_personnelle_des_pieces`, neuf colonnes de `pieces`, entrée 27 du banc), rien de branché ; PARTND-Q1 à Q5 et PARTND-migration → « 04/12/2026 — PARTND : LA PART NON DÉDUCTIBLE D'UNE PIÈCE ».

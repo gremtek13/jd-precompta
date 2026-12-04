@@ -58606,3 +58606,20 @@ instruction : rien ne se perd, mais `drop` retiendra l'outil (collée). Prouvée
 refus sous une ligne CD ; l'étape 1b de `saisies2035.sql` passera à `8 f8e15c779a7af92d7417e0c7720a1b01` au collage. Drapeau baissé,
 les valeurs de la 2035 (donc son PDF) et le FEC sont ceux d'hier (`casesScmEtEtablissement.test.ts`) ; levé en simulation, seules les
 trois assertions du drapeau baissé tombent. Cinq questions, CASES66-Q1 (la fiche de la migration) à Q5.
+
+### 04/12/2026 — MEDS1 : LES DÉDUCTIONS DU MÉDECIN CONVENTIONNÉ DE SECTEUR I (LE MODULE, RIEN DE BRANCHÉ)
+
+(Agent architecte ; aucun outil de la base, aucune migration.) Les 2 % (DF), le groupe III (DH) et les 3 % (DG) de la ligne 43 de
+la 2035-B : les cases existaient dans `saisies_2035`, rien ne les calculait ni n'en jugeait les conditions. Conception 67
+(`docs/conceptions/67-deductions-du-medecin-conventionne.md`). Sources lues mot à mot, pages téléchargées : BOI-BNC-SECT-40
+(version du 28/08/2024, § 1 à 220, RES 2011/20) et BOI-BAREME-000025 (version du 05/08/2015, quatre barèmes de neuf tranches, la
+troisième catégorie imprimée « Chirurgiens et spécialistes médicaux », MEDS1-Q4). Aucun exemple chiffré au BOFiP : le test
+recopie une seconde fois le barème, en euros, et juge chaque borne et un centime au-delà. Ce qu'on croyait une condition ne l'est
+plus : le non-cumul avec l'absence de majoration (donc l'adhésion à une association agréée) est sans objet depuis les revenus de
+2023 (§ 160, remarques 1 et 2) ; les 2 % valent adhérent ou non (§ 130) ; aucune règle « de première année » n'a été trouvée. Le
+PLF 2026 : l'amendement I-635 (groupe III et 3 % réservés aux zones sous-dotées), adopté en première lecture le 27/10/2025, est
+absent du texte n° 218 du 27/01/2026 (téléchargé, cherché) ; la loi promulguée n'est pas lue — 2026 se calcule sous un
+avertissement (MEDS1-Q1). `lib/deductionsDuMedecinConventionne.ts`, pur, en centimes : toute entrée absente refuse tout et le dit ;
+chaque condition écartée cite son paragraphe ; 37 cas, seize mutations tuées (borne incluse, arrondi, deux montants et une borne
+du barème, le taux des 3 %, l'assiette des 2 %, le renoncement au premier centime, hors délai, micro-BNC, société, centimes
+négatifs ou décimaux, 2022 jugée, 2026 non avertie, le plancher tu, l'avertissement du délai). Restent MEDS2 à MEDS6 et MEDS1-Q1 à Q9.
