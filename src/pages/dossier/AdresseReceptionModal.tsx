@@ -168,7 +168,7 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
         <h3 style={{ margin: '0 0 8px', fontSize: '1rem' }}>{remplace ? 'Déclarer une nouvelle adresse' : 'Déclarer l’adresse'}</h3>
         {remplace && (
           <p className="muted" style={{ marginTop: 0 }}>
-            Elle remplace l’adresse courante : {remplace.identifiant} ({libelleMaille(remplace.forme)}), chez{' '}
+            Elle remplace l’adresse courante : {remplace.identifiant} ({libelleMaille(remplace.forme, espace)}), chez{' '}
             {remplace.plateforme}. {direLaPriseEffet(remplace.prise_effet, aujourdhui)}.
           </p>
         )}
@@ -194,12 +194,12 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
             id="adresse-maille" value={forme} onChange={(e) => changer('forme', e.target.value as FormeAdresseReception | '')}
           >
             <option value="">Choisir…</option>
-            {MAILLES_ADRESSE.map((m) => <option key={m.forme} value={m.forme}>{m.libelle}</option>)}
+            {MAILLES_ADRESSE.map((m) => <option key={m.forme} value={m.forme}>{client ? libelleMaille(m.forme, espace) : m.libelle}</option>)}
           </select>
           {formeProposee(saisie) && <p className="muted" style={{ margin: '4px 0 0' }}>Proposée d’après l’identifiant : {client ? 'tu peux' : 'vous pouvez'} en changer.</p>}
           {possibles.length > 1 && saisie.forme === '' && (
             <p className="muted" style={{ margin: '4px 0 0' }}>
-              Cet identifiant s’écrit de {possibles.length} façons : {possibles.map(libelleMaille).join(' ou ')}. C’est à {client ? 'toi' : 'vous'} de choisir
+              Cet identifiant s’écrit de {possibles.length} façons : {possibles.map((f) => libelleMaille(f, espace)).join(' ou ')}. C’est à {client ? 'toi' : 'vous'} de choisir
               celle de l’annuaire.
             </p>
           )}
@@ -308,7 +308,7 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
             <>
               <dl className="plateforme-resume">
                 <dt>Maille</dt>
-                <dd>{libelleMaille(resume.adresse.forme)}</dd>
+                <dd>{libelleMaille(resume.adresse.forme, espace)}</dd>
                 <dt>Identifiant</dt>
                 <dd><IdentifiantSecable identifiant={resume.adresse.identifiant} /></dd>
                 <dt>Plateforme</dt>
@@ -366,7 +366,7 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
                       <td data-libelle="Adresse">
                         <div>
                           <div className="nom-fichier"><IdentifiantSecable identifiant={a.identifiant} /></div>
-                          <div className="muted" style={{ fontSize: '0.78rem' }}>{libelleMaille(a.forme)}</div>
+                          <div className="muted" style={{ fontSize: '0.78rem' }}>{libelleMaille(a.forme, espace)}</div>
                         </div>
                       </td>
                       <td data-libelle="Plateforme">{a.plateforme}</td>

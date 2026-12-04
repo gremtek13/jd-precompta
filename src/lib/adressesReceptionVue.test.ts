@@ -4,6 +4,8 @@ import {
   estAVenir, formeDeLaSaisie, formeProposee, historiqueDesVersions, jourDeLaDeclaration, libelleMaille, maillesDeLaSaisie,
   mentionParLeClient, peutDeclarer, refusDeLaSaisie, resumeDesAdresses, saisieEnvoyee, saisieTouchee, type SaisieFormulaire,
 } from './adressesReceptionVue'
+import { MAILLES_ADRESSE } from './adressesReception'
+import { motsDuCabinet } from './espaceVentes'
 import type { LectureAdressesDuDossier } from './adressesReceptionLecture'
 import type { AccesDuDossier } from './auteursVentes'
 import { adresse, SIREN_FICTIF, SIRET_FICTIF } from '../test/adressesReception'
@@ -67,7 +69,17 @@ describe('la vérification et ce qu’elle établit (A6-Q3, A6-Q4)', () => {
   })
 
   it('une maille se dit par son libellé de l’annuaire', () => {
-    expect(libelleMaille('siren_siret_routage')).toBe('SIREN_SIRET_routage')
+    expect(libelleMaille('siren_siret_routage', 'cabinet')).toBe('SIREN_SIRET_routage')
+  })
+
+  it('VOC-Q1 (A) : le client lit ce que la maille désigne, jamais « SIREN_SIRET » ni « SIREN_suffixe »', () => {
+    for (const m of MAILLES_ADRESSE) {
+      const dit = libelleMaille(m.forme, 'client')
+      expect(dit, m.forme).not.toMatch(/SIREN_|SIRET_/)
+      expect(motsDuCabinet(`(${dit})`), dit).toEqual([])
+      expect(libelleMaille(m.forme, 'cabinet')).toBe(m.libelle)
+    }
+    expect(libelleMaille('siren_siret', 'client')).toBe('un établissement')
   })
 })
 

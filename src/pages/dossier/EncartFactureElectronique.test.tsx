@@ -198,7 +198,7 @@ describe('lue : l’état, ce qui manque, l’adresse et les plateformes', () =>
     await lire()
     expect(sousTitre()).toBe('Active')
     expect(titresDeLignes()).toEqual(['Adresse de réception', 'Plateformes', 'Ce qui t’attend'])
-    expect(texte()).toContain('123456782 (SIREN), chez Plateforme fictive Bêta. Reçoit depuis le 01/09/2026.')
+    expect(texte()).toContain('123456782 (toute l’entreprise), chez Plateforme fictive Bêta. Reçoit depuis le 01/09/2026.')
     expect(texte()).toContain('Plateforme agréée : reliée (Plateforme fictive Alpha).')
     expect(texte()).toContain('Super PDP : non relié.')
     expect(texte()).not.toContain('Ce qui manque')

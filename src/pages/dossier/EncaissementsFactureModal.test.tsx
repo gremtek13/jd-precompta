@@ -1509,6 +1509,12 @@ describe('EncaissementsFactureModal — la contre-passation d’une facture sour
   }
   const debit = () => screen.getByLabelText('Débit qui défait l’encaissement (facultatif)') as HTMLSelectElement
   const enregistrerCp = () => screen.getByRole('button', { name: 'Enregistrer la contre-passation' })
+  // VOC-Q1 (A) : le client lit « Annuler » et « Enregistrer l’annulation ».
+  const ouvrirClient = async () => {
+    const l = await ligneDe('Déclaré à la main sur flux.plateforme-demo.fr le 06/10/2027')
+    fireEvent.click(within(l).getByRole('button', { name: 'Annuler' }))
+  }
+  const enregistrerCpClient = () => screen.getByRole('button', { name: 'Enregistrer l’annulation' })
   const saisir = () => {
     fireEvent.change(champ('Date du décaissement'), { target: { value: '2027-11-01' } })
     fireEvent.change(champ(LIBELLE_MOTIF_CONTRE_PASSATION), { target: { value: 'Chèque revenu impayé' } })
@@ -1595,13 +1601,13 @@ describe('EncaissementsFactureModal — la contre-passation d’une facture sour
 
   it('le client « Ventes » avec « Banque » choisit un débit ; sans « Banque », aucun, et le relevé n’est pas lu', async () => {
     monterSource({ client: { banque: true } })
-    await ouvrir()
+    await ouvrirClient()
     expect([...debit().options].map((o) => o.value)).toEqual(['', 'juste', 'presque', 'loin'])
     cleanup()
     faux.tablesLues = []
     monterSource({ client: { banque: false } })
-    await ouvrir()
-    await screen.findByRole('button', { name: 'Enregistrer la contre-passation' })
+    await ouvrirClient()
+    await screen.findByRole('button', { name: 'Enregistrer l’annulation' })
     expect(screen.queryByLabelText('Débit qui défait l’encaissement (facultatif)')).toBeNull()
     expect(faux.tablesLues).not.toContain('lignes_bancaires')
   })
@@ -1611,11 +1617,11 @@ describe('EncaissementsFactureModal — la contre-passation d’une facture sour
   // rang 2), et non comme un mouvement d'un autre dossier ; rien ne part.
   it('« Banque » retirée pendant la saisie : le débit retenu se refuse avant le clic, sous les mots de la base', async () => {
     const { rerender } = monterSource({ client: { banque: true } })
-    await ouvrir()
+    await ouvrirClient()
     fireEvent.change(champ('Date du décaissement'), { target: { value: '2027-11-01' } })
     fireEvent.change(champ(LIBELLE_MOTIF_CONTRE_PASSATION_CLIENT), { target: { value: 'Chèque revenu impayé' } })
     fireEvent.change(debit(), { target: { value: 'juste' } })
-    expect(enregistrerCp()).toHaveProperty('disabled', false)
+    expect(enregistrerCpClient()).toHaveProperty('disabled', false)
     rerender(
       <EncaissementsFactureModal espace="client" banque={false}
         dossierId="d1" facture={SOURCE} statutTva="redevable" mouvementImpose={null} contrePassationImposee={null} onClose={() => {}} onUpdated={onUpdated}
@@ -1624,9 +1630,9 @@ describe('EncaissementsFactureModal — la contre-passation d’une facture sour
     await screen.findByText('Le mouvement bancaire d\'un encaissement ne se désigne qu\'avec le droit « Banque » sur ce dossier : '
       + 'sans lui, l\'encaissement s\'enregistre sans mouvement.')
     expect(screen.queryByLabelText('Débit qui défait l’encaissement (facultatif)')).toBeNull()
-    expect(enregistrerCp()).toHaveProperty('disabled', true)
+    expect(enregistrerCpClient()).toHaveProperty('disabled', true)
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    await act(async () => { enregistrerCp().click() })
+    await act(async () => { enregistrerCpClient().click() })
     expect(faux.rpcs).toEqual([])
   })
 })
@@ -2113,15 +2119,19 @@ describe('EncaissementsFactureModal — l’impayé d’un encaissement jamais d
 
   it('le client « Ventes » : avec « Banque », il contre-passe sous ses mots ; sans lui, « Retirer » seul', async () => {
     const { container } = monterImpaye({ client: { banque: true } })
-    await ouvrir()
+    fireEvent.click(within(await ligneE1()).getByRole('button', { name: 'Annuler' }))
+    await screen.findByRole('heading', { name: /^Annuler l’encaissement du 05\/10\/2027/ })
     saisir(LIBELLE_MOTIF_CONTRE_PASSATION_CLIENT)
+    const enregistrerAnnulation = () => screen.getByRole('button', { name: 'Enregistrer l’annulation' })
     fireEvent.change(debit(), { target: { value: 'juste' } })
-    expect(enregistrerCp()).toHaveProperty('disabled', false)
+    expect(enregistrerAnnulation()).toHaveProperty('disabled', false)
     expect(motsDuCabinet(container.textContent ?? '')).toEqual([])
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    await act(async () => { enregistrerCp().click() })
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await act(async () => { enregistrerAnnulation().click() })
     expect(faux.rpcs.map((r) => r.args.p_ligne_bancaire_id)).toEqual(['juste'])
-    expect(await screen.findAllByText(PAIRE_DITE)).toHaveLength(2)
+    expect(String(confirmation.mock.calls[0][0])).toMatch(/^Annuler l’encaissement du/)
+    expect(String(confirmation.mock.calls[0][0])).not.toMatch(/contre-pass/i)
+    expect(await screen.findAllByText('Annulé avant d’être déclaré : ni l’encaissement ni son annulation ne se déclarent.')).toHaveLength(2)
     expect(motsDuCabinet(container.textContent ?? '')).toEqual([])
     cleanup()
     faux.tablesLues = []

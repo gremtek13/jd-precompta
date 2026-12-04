@@ -21,7 +21,7 @@ import {
   delierFicheLiee, effacerContact, enregistrerContact, enregistrerFicheLiee, importerContacts, reprendreContact, retirerContact,
 } from '../../lib/contactsEcriture'
 import {
-  LIBELLES_TYPE_CONTACT, champsDeRechercheContact, confirmationDeLEffacement, contactsAffichables, contactsAffiches, delaiAffiche,
+  libelleTypeContact, champsDeRechercheContact, confirmationDeLEffacement, contactsAffichables, contactsAffiches, delaiAffiche,
   gestesDuContact, identifiantAffiche, infoDesSoins, mentionContactParLeClient, refusDeLaSaisieContact, signalementDesSoins,
 } from '../../lib/contactsVue'
 import type { ArticleExoneration } from '../../lib/types'
@@ -427,7 +427,7 @@ export default function ContactsVue(props: Props) {
                           {gestes.soins && <div className="muted" style={{ fontSize: '0.78rem', marginTop: 4 }}>{signalementDesSoins(espace)}</div>}
                         </div>
                       </td>
-                      <td data-libelle="Type">{c.type_client ? LIBELLES_TYPE_CONTACT[c.type_client] : '—'}</td>
+                      <td data-libelle="Type">{c.type_client ? libelleTypeContact(espace, c.type_client) : '—'}</td>
                       <td data-libelle="SIREN / SIRET">
                         {identifiant ? <span title={identifiant.nom}>{identifiant.valeur}</span> : '—'}
                       </td>

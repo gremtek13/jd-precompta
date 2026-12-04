@@ -3,7 +3,7 @@ import { poidsFaceALaBorne } from './bornesStockage'
 import { TYPES_CLIENT_CONTACT, saisieQuiPart, type ContactEnvoye, type ContactPourSiret, type SaisieContact } from './contacts'
 import { CODES_DES_CLIENTS_PREVUS, LIBELLE_DU_CODE_CLIENT } from './codesDesClients'
 import { refusDesLignes, refusDuNombreDeLignes, type RefusImportContacts } from './contactsImport'
-import { LIBELLES_TYPE_CONTACT } from './contactsVue'
+import { LIBELLES_TYPE_CONTACT, libelleTypeContact } from './contactsVue'
 import { decoderWindows1252 } from './decodageTexte'
 import type { EspaceVentes } from './espaceVentes'
 import type { ArticleExoneration, TypeClient } from './types'
@@ -363,7 +363,7 @@ export function valeursDuType(lignes: readonly EnregistrementDuFichier[], colonn
 export function typePropose(valeur: string): TypeClient | null {
   const cle = nomCompare(valeur)
   if (cle === '') return null
-  return TYPES_CLIENT_CONTACT.find((t) => nomCompare(LIBELLES_TYPE_CONTACT[t]) === cle || nomCompare(t) === cle) ?? null
+  return TYPES_CLIENT_CONTACT.find((t) => nomCompare(LIBELLES_TYPE_CONTACT[t]) === cle || nomCompare(libelleTypeContact('client', t)) === cle || nomCompare(t) === cle) ?? null
 }
 
 export function typesProposes(valeurs: readonly string[]): Record<string, TypeClient | null> {

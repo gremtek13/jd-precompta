@@ -84,7 +84,7 @@ export default function EncartFactureElectronique(props: Props) {
             déjà, et la carte disait deux fois « Aucune adresse de réception déclarée ». La ligne mène au même écran que celle
             de ce qui manque : rien ne se perd. */}
         {lu.adresse !== null && (() => {
-          const a = phraseDeLAdresse(lu.adresse, aujourdhui)
+          const a = phraseDeLAdresse(lu.adresse, aujourdhui, espace)
           return ligne(
             'adresse', 'Adresse de réception',
             <><span className="encart-fe-texte">{a.texte}</span><span className="encart-fe-texte encart-fe-etablit">{a.etablit}</span></>,

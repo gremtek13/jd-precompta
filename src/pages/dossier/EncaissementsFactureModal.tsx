@@ -679,7 +679,7 @@ export default function EncaissementsFactureModal(props: Props) {
     const dont = partsEnMots(partsDeLEncaissement(lu.parts, e.id))
     const contrePassation = e.annule_id != null
     const client = espace === 'client'
-    if (!window.confirm(
+    if (!window.confirm(dire(
       `${client ? 'Tu déclares' : 'Vous déclarez'} avoir saisi sur ${hote} le statut « Encaissée » de ${nature} : `
       + (contrePassation
         ? `${formatMoney(e.montant)} décaissés le ${formatDate(e.date_encaissement)}, dont ${dont}, avec le motif d’annulation « ${e.motif ?? ''} ». `
@@ -687,7 +687,7 @@ export default function EncaissementsFactureModal(props: Props) {
       + 'Cette mention ne s’efface pas.\n\n'
       + `${client ? 'Ne confirme' : 'Ne confirmez'} qu’une fois le statut saisi sur la plateforme : une déclaration inscrite ici ne se retire plus, et une `
       + 'erreur ne se corrige que par une contre-passation, déclarée à son tour.',
-    )) return
+    ))) return
     verrou.current = true
     setEnCours('declarer')
     setErreur(null)
@@ -727,7 +727,7 @@ export default function EncaissementsFactureModal(props: Props) {
     // Le débit cité (étape VF5b) : nommé dans la confirmation, et le cinquième paramètre de la fonction — absent sans débit,
     // pour que l'appel d'hier reste celui d'hier.
     const debit = etape.ligneBancaireId == null ? undefined : lu.mouvements.find((m) => m.id === etape.ligneBancaireId)
-    if (!window.confirm(
+    if (!window.confirm(dire(
       `Contre-passer l’encaissement du ${formatDate(e.date_encaissement)} de ${formatMoney(e.montant)} sur ${nature} ?\n\n`
       + `Sera écrite au registre une contre-passation datée du ${formatDate(etape.date)} : ${formatMoney(cp.montantCentimes / 100)}, `
       + `dont ${partsEnMots(cp.parts)}, du même moyen de paiement (${libelleMoyen(e.moyen)}), motif « ${etape.motif} ».\n\n`
@@ -739,7 +739,7 @@ export default function EncaissementsFactureModal(props: Props) {
           + 's’enregistre, s’il y a lieu : l’annulation libère le reste de la facture.'
         : `Elle se déclare ensuite à son tour sur ${hote} ; puis le bon encaissement s’enregistre : l’annulation libère le `
           + 'reste de la facture et le mouvement.'),
-    )) return
+    ))) return
     verrou.current = true
     setEnCours('contre-passer')
     setErreur(null)
@@ -804,7 +804,7 @@ export default function EncaissementsFactureModal(props: Props) {
         {manques.length > 0 ? (
           <>
             {manques.map((m) => (
-              <BandeauLecturePartielle key={m.quoi} quoi={m.quoi} motif={m.motif} accord={m.accord} consequence={m.consequence} />
+              <BandeauLecturePartielle key={m.quoi} quoi={m.quoi} motif={m.motif} accord={m.accord} consequence={dire(m.consequence)} />
             ))}
           </>
         ) : !lu ? (
@@ -1022,8 +1022,8 @@ function Contenu({
     // contre-passation. L'encaissement dont la base inscrirait encore la déclaration garde « Déclaré sur la plateforme »,
     // pour qui l'y aurait déclaré sans l'inscrire ici : la phrase dit à quoi il sert.
     if (paireNonDeclaree(e, lu.encaissements, declares)) {
-      lignes.push(<div key="paire">{PAIRE_NON_DECLAREE}</div>)
-      if (e.annule_id == null && refusDecl == null && offerte) lignes.push(<div key="ailleurs">{PAIRE_DECLAREE_AILLEURS}</div>)
+      lignes.push(<div key="paire">{dire(PAIRE_NON_DECLAREE)}</div>)
+      if (e.annule_id == null && refusDecl == null && offerte) lignes.push(<div key="ailleurs">{dire(PAIRE_DECLAREE_AILLEURS)}</div>)
       return <div>{lignes}</div>
     }
     if (!offerte) lignes.push(<div key="hors">Ne se déclare pas d’ici : voir le statut « Encaissée » ci-dessus.</div>)
@@ -1177,7 +1177,7 @@ function Contenu({
                           : e.annule_id != null
                             ? <span className="badge badge-warning">Annulation</span>
                             : contrePasse
-                              ? <span className="badge badge-neutral">Contre-passé</span>
+                              ? <span className="badge badge-neutral">{dire('Contre-passé')}</span>
                               : <span className="badge badge-ok">Enregistré</span>}
                         {estLeClient(acces, e.cree_par) && (
                           <> <span
@@ -1214,7 +1214,7 @@ function Contenu({
                               ? etapeImposee(lu, e.id, contrePassationImposee.ligneBancaireId)
                               : { type: 'contre-passer', encaissementId: e.id, date: '', motif: '', ligneBancaireId: null })}
                           >
-                            Contre-passer
+                            {dire('Contre-passer')}
                           </button>
                         )}
                         {refusDuRetrait != null && refusDuRetrait.cle !== 'deja_retire' && (
@@ -1486,14 +1486,14 @@ function EtapeDeclaration({
   return (
     <div className="field etape-encaissement">
       <h3>
-        Déclaré sur la plateforme — {contrePassation ? 'la contre-passation' : 'l’encaissement'} du {formatDate(e.date_encaissement)}
+        Déclaré sur la plateforme — {dire(contrePassation ? 'la contre-passation' : 'l’encaissement')} du {formatDate(e.date_encaissement)}
       </h3>
       <p>
         {espace === 'client'
           ? 'Saisis d’abord sur la plateforme le statut « Encaissée » de la facture, avec ces données ; puis inscris ici que c’est fait. Rien ne part d’ici.'
           : 'Saisissez d’abord sur la plateforme le statut « Encaissée » de la facture, avec ces données ; puis inscrivez ici que c’est fait. Rien ne part d’ici.'}
-        {contrePassation && ' Une contre-passation est un décaissement : ses montants se saisissent en négatif, et son motif '
-          + 'd’annulation en commentaire du statut.'}
+        {contrePassation && dire(' Une contre-passation est un décaissement : ses montants se saisissent en négatif, et son motif '
+          + 'd’annulation en commentaire du statut.')}
       </p>
       {/* Un refus lu n'a rien à vérifier : la déclaration est refusée, et le refus de la base le dit sous le tableau. */}
       {verification && verification.etat !== 'refusee' && (
@@ -1564,6 +1564,7 @@ function EtapeContrePassation({
   // Le débit que la fiche d'un débit impose à CETTE contre-passation (étape VF5d), ou nul.
   debitImpose: string | null
 }) {
+  const dire = (texte: string) => pourLEspace(espace, texte)
   const hote = declarationActive(lu.declarations, e.id)?.hote ?? '—'
   const impose = debitImpose === null ? undefined : lu.mouvements.find((m) => m.id === debitImpose)
   const cp = contrePassationDe(e, lu.parts)
@@ -1588,17 +1589,17 @@ function EtapeContrePassation({
   const caisse = refus == null ? caisseDeLaContrePassation(lu, e, etape) : PERMIS_PAR_LA_CAISSE
   return (
     <div className="field etape-encaissement">
-      <h3>Contre-passer l’encaissement du {formatDate(e.date_encaissement)} — {formatMoney(e.montant)}</h3>
+      <h3>{dire('Contre-passer l’encaissement du')} {formatDate(e.date_encaissement)} — {formatMoney(e.montant)}</h3>
       {sansDeclaration ? (
         <p>
-          Cet encaissement n’a jamais été déclaré : il se retire — ou, quand la banque l’a défait (le chèque revenu impayé,
-          la somme rendue), il se contre-passe en citant ce débit. Retirer efface le fait ; contre-passer le garde : l’argent
-          est venu, puis reparti. Ni lui ni sa contre-passation ne se déclarent.
+          {dire('Cet encaissement n’a jamais été déclaré : il se retire — ou, quand la banque l’a défait (le chèque revenu impayé, '
+            + 'la somme rendue), il se contre-passe en citant ce débit. Retirer efface le fait ; contre-passer le garde : l’argent '
+            + 'est venu, puis reparti. Ni lui ni sa contre-passation ne se déclarent.')}
         </p>
       ) : (
         <p>
-          Un encaissement déclaré ne se retire pas : il s’annule par une contre-passation de montant opposé, qui se déclare à
-          son tour sur {hote} ; puis le bon encaissement s’enregistre.
+          {dire('Un encaissement déclaré ne se retire pas : il s’annule par une contre-passation de montant opposé, qui se déclare à '
+            + 'son tour sur')} {hote} ; puis le bon encaissement s’enregistre.
         </p>
       )}
       <div className="field">
@@ -1632,8 +1633,8 @@ function EtapeContrePassation({
             {impose ? `${libelleMouvement(impose)} · ${formatMoney(impose.montant)}` : 'Mouvement introuvable parmi ceux du relevé lus ici.'}
           </p>
           <p className="muted" style={{ margin: '4px 0 0' }}>
-            Imposé par la fiche du débit, dans l’onglet Banque : la contre-passation cite ce débit. Sa date en est proposée,
-            et se corrige ; le motif reste à saisir.
+            {dire('Imposé par la fiche du débit, dans l’onglet Banque : la contre-passation cite ce débit. Sa date en est proposée, '
+              + 'et se corrige ; le motif reste à saisir.')}
           </p>
         </div>
       ) : source && gereLaBanque && (
@@ -1653,12 +1654,12 @@ function EtapeContrePassation({
           <p className="muted" style={{ margin: '4px 0 0' }}>
             {debits.length === 0
               ? (sansDeclaration
-                ? 'Aucun débit libre au relevé : jamais déclaré, cet encaissement ne se contre-passe qu’en citant le débit qui '
-                  + 'l’a défait ; sans lui, il se retire.'
-                : 'Aucun débit libre au relevé : la contre-passation s’enregistre sans mouvement.')
+                ? dire('Aucun débit libre au relevé : jamais déclaré, cet encaissement ne se contre-passe qu’en citant le débit qui '
+                  + 'l’a défait ; sans lui, il se retire.')
+                : dire('Aucun débit libre au relevé : la contre-passation s’enregistre sans mouvement.'))
               : 'Le chèque revenu impayé, la somme rendue : le débit du relevé qui défait l’encaissement'
                 + (sansDeclaration ? ' — obligatoire ici, l’encaissement n’ayant jamais été déclaré. ' : '. ')
-                + 'Seul un débit que rien ne classe encore se cite ; il se classe ensuite par cette contre-passation.'}
+                + dire('Seul un débit que rien ne classe encore se cite ; il se classe ensuite par cette contre-passation.')}
           </p>
         </div>
       )}
@@ -1679,7 +1680,7 @@ function EtapeContrePassation({
           type="button" className="btn btn-primary" disabled={refus != null || retenuParLaCaisse(caisse) || enCours != null}
           onClick={onContrePasser}
         >
-          {enCours === 'contre-passer' ? 'Contre-passation…' : 'Enregistrer la contre-passation'}
+          {dire(enCours === 'contre-passer' ? 'Contre-passation…' : 'Enregistrer la contre-passation')}
         </button>
       </div>
     </div>

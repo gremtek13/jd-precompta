@@ -94,6 +94,12 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   // pas ; une contre-passation se retire, au tutoiement.
   { de: "le cabinet retire d'abord ce classement", vers: "ton cabinet retire d'abord ce classement" },
   { de: "— retirer d'abord ce classement", vers: "— ton cabinet retire d'abord ce classement" },
+  // VOC-Q1 (A) : l'encaissement déjà annulé, que la base dit « annulé par une contre-passation » ; la phrase d'abord, avant
+  // les mots à mot de la fin de la liste.
+  {
+    de: "est annulé par une contre-passation : retirez d'abord celle-ci",
+    vers: "est déjà annulé : retire d'abord cette annulation",
+  },
   { de: "retirez d'abord celle-ci", vers: "retire d'abord celle-ci" },
   // La garde de la frontière des encaissements (étape VF7a, `REFUS_GARDE_FRONTIERE`), que les fonctions du client
   // atteignent (un mouvement figé cité) : ses mots ne nomment ni le cabinet ni un onglet, et ne vouvoient pas — aucune
@@ -177,7 +183,7 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
     de: 'Un dossier qui dispense des soins exonérés (art. 261, 4, 1° du CGI) ne range pas de particulier dans ses contacts : '
       + "ce seraient ses patients. Un autre non-assujetti, une association par exemple, s'y range avec son SIREN.",
     vers: 'Ton activité dispense des soins exonérés (art. 261, 4, 1° du CGI) : tu ne ranges pas de particulier dans tes clients, '
-      + 'ce seraient tes patients. Un autre non-assujetti, une association par exemple, s’y range avec son SIREN.',
+      + 'ce seraient tes patients. Un autre client non soumis à la TVA, une association par exemple, s’y range avec son SIREN.',
   },
   {
     de: 'Un dossier qui dispense des soins exonérés (art. 261, 4, 1° du CGI) ne range pas de client établi hors de France dans '
@@ -187,10 +193,42 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   },
 ]
 
+// VOC-Q1 (A), mot à mot : ce qui ne tient pas à UNE phrase de module mais revient partout — « contre-passation », « non-assujetti ». Après
+// toutes les phrases ci-dessus, qui l'emportent sur les mots qu'elles contiennent ; chaque `de` est jugé par espaceVentes.test.ts
+// sur les textes que les écrans du client disent, non sur un module.
+export const MOTS_REECRITS_CLIENT: readonly { de: string; vers: string }[] = [
+  // La fenêtre des encaissements : « contre-passation » est un mot du cabinet ; le client lit « annulation »
+  // (« contre-passer » : « annuler »). La phrase de confirmation d'abord, puis les mots à mot, élisions et accords soignés
+  // (« la » → « l’ », « sa » → « son », « se contre-passe » → « s’annule ») ; la plus longue d'abord, comme toute la liste.
+  { de: 'Sera écrite au registre une contre-passation datée', vers: 'Sera enregistrée une annulation datée' },
+  { de: 'un particulier, ou un autre non-assujetti', vers: 'un particulier, ou un client non soumis à la TVA' },
+  { de: 'Un autre non-assujetti', vers: 'Un autre client non soumis à la TVA' },
+  { de: 'un autre non-assujetti', vers: 'un autre client non soumis à la TVA' },
+  { de: 'Un non-assujetti', vers: 'Un client non soumis à la TVA' },
+  { de: 'un non-assujetti', vers: 'un client non soumis à la TVA' },
+  { de: 'non-assujetti', vers: 'non soumis à la TVA' },
+  { de: 'se contre-passe', vers: 's’annule' },
+  { de: 'le contre-passe', vers: 'l’annule' },
+  { de: 'de contre-passation', vers: 'd’annulation' },
+  { de: 'de contre-passer', vers: 'd’annuler' },
+  { de: 'la contre-passation', vers: 'l’annulation' },
+  { de: 'La contre-passation', vers: 'L’annulation' },
+  { de: 'sa contre-passation', vers: 'son annulation' },
+  { de: 'Sa contre-passation', vers: 'Son annulation' },
+  { de: 'Contre-passation', vers: 'Annulation' },
+  { de: 'contre-passation', vers: 'annulation' },
+  { de: 'Contre-passer', vers: 'Annuler' },
+  { de: 'contre-passer', vers: 'annuler' },
+  { de: 'Contre-passé', vers: 'Annulé' },
+  { de: 'contre-passé', vers: 'annulé' },
+  { de: 'contre-passes', vers: 'annules' },
+  { de: 'contre-passe', vers: 'annule' },
+]
+
 /** Le texte tel que l'espace le lit : celui du cabinet tel quel ; pour le client, ses phrases du cabinet réécrites. */
 export function pourLEspace(espace: EspaceVentes, texte: string): string {
   if (espace === 'cabinet') return texte
-  return REECRITURES_CLIENT.reduce((t, r) => t.split(r.de).join(r.vers), texte)
+  return [...REECRITURES_CLIENT, ...MOTS_REECRITS_CLIENT].reduce((t, r) => t.split(r.de).join(r.vers), texte)
 }
 
 /** De même pour un texte facultatif (un message d'erreur, un refus) : nul reste nul. */
@@ -219,6 +257,11 @@ export const MOTS_DU_CABINET: readonly { nom: string; motif: RegExp }[] = [
   // VOC-Q1 (A) : le registre tel que le cabinet le nomme, et le cycle de vie d'une facture.
   { nom: 'le registre', motif: /registre les garde/i },
   { nom: 'le cycle de vie', motif: /cycle de vie ·/i },
+  // VOC-Q1 (A), suite : « contre-passer » et ses formes, « non-assujetti », et la maille d'une adresse telle que l'annuaire la
+  // nomme entre parenthèses (« (SIREN_SIRET) »).
+  { nom: 'contre-passer', motif: /contre-pass/i },
+  { nom: 'non-assujetti', motif: /\bnon[- ]assujetti/i },
+  { nom: 'la maille de l’annuaire', motif: /\(SIREN_SIRET[^)]*\)|\(SIREN_suffixe\)/i },
   { nom: 'le vouvoiement', motif: /\b(vous|votre|vos)\b/i },
   { nom: 'le vouvoiement', motif: /(?<![\p{L}])(?!chez\b|assez\b)\p{L}{2,}ez\b/iu },
 ]
