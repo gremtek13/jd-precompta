@@ -58561,3 +58561,9 @@ du client d'essai rattaché le temps de l'étape (le motif d'`auteurDeChaqueSeui
 (essais communs, `rls.sql` 343 · 1 531 · 0 · 207 sur 207, seconde refusée, retour à la signature, réapplication). La chaîne
 n'a pas été rejouée. `PART_NON_DEDUCTIBLE_PREVUE` n'existe pas encore (rien de branché) ; PARTND-Q1 à Q5 et PARTND-migration.
 
+
+### 04/12/2026 — `agent-comptable` (v74) et `superpdp-sync` (v15) redéployées au commit `7795fae3`
+
+Après la fusion de la demande 490 (le FEC à vingt-deux champs levé, `ECRITURE_PAR_REGLEMENT` de la copie de l'assistant ; l'accord des
+phrases de `lireTout` recopié dans les deux fonctions). Par une ligne d'import, `verify_jwt` à `false` comme `config.toml` ; la copie
+relue nomme le commit, les deux répondent 401 sans session.
