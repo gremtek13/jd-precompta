@@ -249,17 +249,19 @@ async function ouvrirLeBrouillon(montant: string) {
 // Relevées de nouveau le 03/12/2026 : l'ordre d'origine de la liste devenu total (lib/ordreDesFactures.ts, la date puis le
 // numéro décroissants) ne change que l'ordre des lignes — sans lui, les six empreintes d'avant se retrouvaient à l'identique.
 // Les trois du client relevées de nouveau le 03/12/2026 : les boutons « Réessayer » de ses connexions portent chacun leur aria-label.
-// Les six relevées de nouveau le 04/12/2026 : les gestes secondaires d'une ligne rangés sous son menu « … » (`MenuDeLigne`), la liste change, et avec elle les deux autres rendus.
+// Les six relevées de nouveau le 04/12/2026 : les gestes secondaires d'une ligne rangés sous son menu « … » (`MenuDeLigne`), la liste change, et avec elle les deux autres rendus ;
+// puis de nouveau le même jour, après d5b48259 (les gestes dans une rangée interne `.gestes-ligne`, la cellule `td-boutons`) :
+// le balisage seul — le menu « … » fermé ne rend que son bouton, inchangé.
 const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: string; avoir: string }> = {
   cabinet: {
-    liste: '955aa45d27e357b947a83ab416a2c90e0ea3796a2efa78a42809facffa581cea',
-    formulaire: '49a8c1ec716abefad46d57c3d374329d7e1b844dca689bacee6201704f9f3161',
-    avoir: '660c90fce1ecac80de0abad47a0f7a95e24451af69db4535602e1e0ef183ecd5',
+    liste: 'c0c11eace2a5b963a8b5d3f0724cf10715aba87c30f694079b7c68149532036c',
+    formulaire: 'be169104c7b177ca6e74e4181f480eb12d9e8e24d78f4b76b69403226a5cf6fb',
+    avoir: 'ac09fc941cbf2aa8939b2539195731b2db0c986c29b29e87d157df6d4ac365bb',
   },
   client: {
-    liste: 'f0192ad871a2f09e37a3fe8802cfbc02e868cc1c00b40559315ebf923a2f86a5',
-    formulaire: '3753d59141159dfbf5712fd7f0e4b8e47cf1f93ed2821012575a21101a03e634',
-    avoir: '0b29912f879b2918a73b378566ef95695cdfa93ca6916719d2966b90204394aa',
+    liste: '037d455284254ad86745ad3ae8d6ab6ec063b1af242206185d5e10a23073799b',
+    formulaire: 'a565f2bbbfb251cb6a31f4486a9122e7e92ddcf0cbaf264d8dc4d9bd7f180f50',
+    avoir: '120ac559558f7d76cdc2d39df972c2bfafb02925f25f4c360bb88f1aa1cd09f8',
   },
 }
 
@@ -403,9 +405,10 @@ describe.each(['cabinet', 'client'] as const)('Acompte et finale, drapeau levé 
     await monter(espace)
     // Au client, le bandeau dit « affichés » et garde le motif en infobulle (PRAT-Q1 (A), 02/12/2026).
     await screen.findByText(/Les acomptes des devis n'ont pas pu être (lus|affichés) en entier/)
-    const avoir = gesteDeLigne(ligneDe('F2026-0010'), 'Avoir') as HTMLButtonElement
-    expect(avoir.disabled).toBe(true)
-    expect((gesteDeLigne(ligneDe('F2026-0001'), 'Avoir') as HTMLButtonElement).disabled).toBe(true)
+    // Refusé, le geste reste atteignable au clavier, sa raison écrite sous lui (`aria-disabled`, MenuDeLigne).
+    const avoir = gesteDeLigne(ligneDe('F2026-0010'), 'Avoir')
+    expect(avoir.getAttribute('aria-disabled')).toBe('true')
+    expect(gesteDeLigne(ligneDe('F2026-0001'), 'Avoir').getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(lignesBrouillon()[0])
     expect(await screen.findByText(/Les acomptes des devis n’ont pas pu être lus/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Valider la facture' })).toBeNull()
