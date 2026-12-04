@@ -99,7 +99,9 @@ const ATTENDUES = {
   // retiré du rendu, l'empreinte d'avant revient à l'octet (ef5a650d…) : rien d'autre n'a changé.
   // Et le même jour : le point `das2-a-deposer` (lib/etatDas2.ts) entre en fin de liste (prouvé seul : a6d8de76… → ef5a650d… ce point retiré) ;
   // l'empreinte ci-dessous est celle des deux points réunis, relevée, pas prouvée par retrait.
-  checklist: '6d6eede596ac1721bd8c3e54d8d6fed0b0c7821b4ee0721c8c2fa5582e326b5f',
+  // Et le même jour (BNC-027, BNC-136) : le point `cheques-du-passage-d-annee` (lib/chequesDuPassageDAnnee.ts) entre en fin de
+  // liste. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (6d6eede5…) : rien d'autre n'a changé.
+  checklist: 'fb9372db799080d70d1406126f645994a8a009f3f9a3ce488085302279f8c41e',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….

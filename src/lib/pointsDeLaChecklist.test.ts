@@ -1380,3 +1380,27 @@ describe('pointsDeLaChecklist — les factures d’achat reçues hors de la plat
     expect(point(donnees({ facturesHorsPlateforme: { etat: 'incomplete', dossierId: 'd', motif: 'coupée' } }))?.nb).toBe(0)
   })
 })
+
+// BNC-027 et BNC-136 : les chèques du relevé passés dans les premiers jours de janvier, en attention, vers Banque et l'exercice
+// des mouvements ; rien en engagement ni sous un exercice précédent validé (lib/chequesDuPassageDAnnee.ts).
+describe('pointsDeLaChecklist — les chèques du passage d’année (BNC-027, BNC-136)', () => {
+  const point = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === 'cheques-du-passage-d-annee')
+  const lignes = [
+    ligne({ id: 'r', date: '2026-01-05', libelle: 'REMISE CHEQUES 12', montant: 300, statut: 'non_rapprochee' }),
+    ligne({ id: 'v', date: '2026-01-06', libelle: 'VIR SEPA', montant: 50, statut: 'non_rapprochee' }),
+  ]
+
+  it('compte le chèque, en attention, vers Banque et son exercice', () => {
+    expect(point(donnees({ lignes }))).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'banque', exercice: 2026, action: 'Voir ces mouvements',
+      label: 'chèque passé au relevé entre le 1er et le 15 janvier — reçu ou émis en décembre, il compte dans l’exercice précédent',
+    })
+    expect(point(donnees({ lignes }))?.detail).toContain('exercice 2025 s’il date de décembre')
+  })
+
+  it('se tait en engagement et sous un exercice précédent validé', () => {
+    expect(point(donnees({ lignes }), { ...CONTEXTE, anneesValidees: [2025] })?.nb).toBe(0)
+    expect(point(donnees({ lignes }), { ...CONTEXTE, modele: { ...CONTEXTE.modele, mode: 'engagement' } })?.nb).toBe(0)
+  })
+})

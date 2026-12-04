@@ -1525,6 +1525,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   ce que son éclatement refuserait retient (`ouverture-suivante-retenue`, `refusDeLOuvertureSuivante` ; le filet différé en base,
   `ouverture_suivante_a_la_validation`, en production depuis le 27/11/2026, 261) → « MCBR-Q2 », « SECU4-Q1 ET MCBR-Q2 EN PRODUCTION (260, 261) ».
   La fiche des comptes avertit avant le clic, jamais ne refuse, d'un compte ouvert dans le dernier exercice validé et au 512 propre au lendemain : son solde de ce 31/12 n'est dans aucun compte (`avertissementDuSoldeHorsDesComptes`, MCBR2-Q1 (A)).
+- **Un chèque passé au relevé du 1er au 15 janvier se dit** (BNC-027, BNC-136) : en trésorerie, il compte à sa date de remise, l'application
+  à celle du relevé ; `cheques-du-passage-d-annee`, une attention de la Vue d'ensemble, sous l'exercice précédent non validé, le mode posé
+  d'abord, sinon le libellé (`lib/chequesDuPassageDAnnee.ts`) → « LES CHÈQUES DU PASSAGE D'ANNÉE ».
 - **Le modèle comptable** se règle tant que le brouillon est vide → « LA COMPTABILITÉ D'ENGAGEMENT » ; le lettrage se
   DÉDUIT du rapprochement → « LE LETTRAGE SE DÉDUIT DU RAPPROCHEMENT ». **Ouverture** : une balance reprise contrôlée
   devient les à-nouveaux, une fois ; ensuite seulement après validation du précédent (`soldes_reportes`) → « LA
