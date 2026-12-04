@@ -1460,6 +1460,25 @@ begin
   end if;
 end $$;
 
+-- ══ Les déductions du médecin conventionné (conception 67) ══ Au plan du code quand `DEDUCTIONS_DU_MEDECIN_PREVUES` est levé —
+-- c'est-à-dire quand leur migration (`deductions_du_medecin`, la préparée 31) est en base : le script met leur table juste AVANT
+-- `volet_social_pamc` (ORDRE_RESTAURATION_PREVU : après le dossier, avant les exercices validés), cette table et celles qui la
+-- suivent reculant d'un rang ; son chemin (`direct`) ; aucune vague. Placée devant une ancre qu'aucun autre bloc ne déplace,
+-- l'ordre de jeu des blocs ne change pas sa place. Absente de la base, rien n'entre : le plan est celui d'hier.
+-- restaurationEssai.test.ts confronte ce bloc au plan prévu du code.
+do $$
+declare v_rang int;
+begin
+  if to_regclass('public.deductions_du_medecin') is not null then
+    select o.rang into v_rang from essai_restauration._ordre o where o.table_nom = 'volet_social_pamc';
+    update essai_restauration._ordre set rang = -(rang + 1) where rang >= v_rang;
+    update essai_restauration._ordre set rang = -rang where rang < 0;
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang, 'deductions_du_medecin');
+    insert into essai_restauration._chemins (table_nom, acces, parent, colonne) values
+     ('deductions_du_medecin','direct',null,null);
+  end if;
+end $$;
+
 -- ══ Les options des cabinets (conception 56, OPT1) ══ Au plan du code quand `OPTIONS_DES_CABINETS_PREVUES` est levé —
 -- c'est-à-dire quand leur migration est en base : le script met leur table juste après `copies_des_fichiers`
 -- (ORDRE_RESTAURATION_PREVU : une table du cabinet, hors de l'export d'un dossier), les tables qui suivent reculant d'un

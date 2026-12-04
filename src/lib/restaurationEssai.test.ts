@@ -48,6 +48,7 @@ import { CONSOMMATION_TENUE_PAR_LA_FONCTION, TABLES_DES_CONSOMMATIONS } from './
 import { SAUVEGARDES_TELECHARGEES_PREVUES, TABLES_DES_SAUVEGARDES_TELECHARGEES } from './sauvegardesTelechargees'
 import { SORTIE_D_IMMOBILISATION_PREVUE, TABLES_DES_SORTIES_D_IMMOBILISATIONS } from './sortieDImmobilisationEnBase'
 import { TABLES_DES_VEHICULES_AU_REEL, VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
+import { DEDUCTIONS_DU_MEDECIN_PREVUES, TABLES_DES_DEDUCTIONS_DU_MEDECIN } from './deductionsDuMedecinEnBase'
 import {
   CHEMINS_DOSSIER,
   CHEMINS_DOSSIER_PREVUS,
@@ -1487,7 +1488,29 @@ function avecLesVehiculesAuReel(plan: PlanDeLEssai, bloc: BlocDesVehiculesAuReel
   return { ...plan, ordre, chemins: { ...plan.chemins, ...bloc.chemins } }
 }
 
-const avecLesBlocs = (texte: string): PlanDeLEssai => avecLesVehiculesAuReel(avecLesBlocsSansLesVehicules(texte), blocDesVehiculesAuReel(texte))
+// LES DÉDUCTIONS DU MÉDECIN CONVENTIONNÉ (conception 67, la préparée 31) : un bloc à part, autonome, du même gabarit que celui des
+// véhicules, met leur table juste AVANT `volet_social_pamc`, une ancre qu'aucun autre bloc ne déplace ; son chemin direct ; aucune
+// vague. Il s'applique après celui des véhicules : leurs ancres diffèrent, l'ordre de jeu ne change rien.
+const MARQUE_DES_DEDUCTIONS_DU_MEDECIN = '-- ══ Les déductions du médecin conventionné (conception 67) ══'
+
+function blocDesDeductionsDuMedecin(texte: string): BlocDesVehiculesAuReel {
+  const debut = texte.indexOf(MARQUE_DES_DEDUCTIONS_DU_MEDECIN)
+  const corps = debut < 0 ? '' : texte.slice(debut, texte.indexOf('end $$;', debut))
+  const chemins: PlanDeLEssai['chemins'] = {}
+  for (const m of corps.matchAll(/\('(\w+)','(\w+)',(?:null|'(\w+)'),(?:null|'(\w+)')\)/g)) {
+    chemins[m[1]] = { acces: m[2], parent: m[3] ?? null, colonne: m[4] ?? null }
+  }
+  return {
+    avant: /where o\.table_nom = '(\w+)';/.exec(corps)?.[1] ?? null,
+    tables: [...corps.matchAll(/values \(v_rang, '(\w+)'\)/g)].map((m) => m[1]),
+    chemins,
+    recule: corps.includes('set rang = -(rang + 1) where rang >= v_rang;') && corps.includes('set rang = -rang where rang < 0;'),
+    conditionne: corps.includes("if to_regclass('public.deductions_du_medecin') is not null then"),
+  }
+}
+
+const avecLesBlocs = (texte: string): PlanDeLEssai => avecLesVehiculesAuReel(
+  avecLesVehiculesAuReel(avecLesBlocsSansLesVehicules(texte), blocDesVehiculesAuReel(texte)), blocDesDeductionsDuMedecin(texte))
 
 /** Chaque écart entre ce que le script recopie et ce que le code exécute, dit en une phrase. */
 function ecartsAuCode(
@@ -1662,7 +1685,38 @@ describe('l’essai de restauration rejoue le plan du code', () => {
   const courantSansLesVehicules = OPTIONS_DES_CABINETS_EN_BASE
     ? avecLesOptionsDesCabinets(avecLeJournalDesExportsDuJour, options) : avecLeJournalDesExportsDuJour
   const vehiculesAuReel = blocDesVehiculesAuReel(texteDeLEssai)
-  const courant = VEHICULES_AU_REEL_PREVUS ? avecLesVehiculesAuReel(courantSansLesVehicules, vehiculesAuReel) : courantSansLesVehicules
+  const courantSansLesDeductions = VEHICULES_AU_REEL_PREVUS ? avecLesVehiculesAuReel(courantSansLesVehicules, vehiculesAuReel) : courantSansLesVehicules
+  const deductionsDuMedecin = blocDesDeductionsDuMedecin(texteDeLEssai)
+  const courant = DEDUCTIONS_DU_MEDECIN_PREVUES ? avecLesVehiculesAuReel(courantSansLesDeductions, deductionsDuMedecin) : courantSansLesDeductions
+
+  it('le bloc des déductions du médecin : sa table, avant `volet_social_pamc`, conditionné, son chemin, joué avant les options (conception 67)', () => {
+    expect(deductionsDuMedecin).toEqual({
+      avant: 'volet_social_pamc', tables: [...TABLES_DES_DEDUCTIONS_DU_MEDECIN], recule: true, conditionne: true,
+      chemins: { deductions_du_medecin: { acces: 'direct', parent: null, colonne: null } },
+    })
+    const rang = ORDRE_RESTAURATION_PREVU.indexOf('volet_social_pamc')
+    expect(ORDRE_RESTAURATION_PREVU[rang - 1]).toBe('deductions_du_medecin')
+    expect(texteDeLEssai.indexOf(MARQUE_DES_DEDUCTIONS_DU_MEDECIN)).toBeLessThan(texteDeLEssai.indexOf(MARQUE_DES_OPTIONS_DES_CABINETS))
+    expect(texteDeLEssai.indexOf(MARQUE_DES_DEDUCTIONS_DU_MEDECIN))
+      .toBeLessThan(indiceSql(texteDeLEssai, "execute format('create table essai_restauration.%I (like public.%I"))
+    // Le plan du jour suit le drapeau ; le bloc ôté, la table manque au plan prévu ; ancré ailleurs ou sans le recul des rangs,
+    // le plan prévu que le script joue n'est plus celui du code.
+    expect(courant.ordre.some((o) => o.table === 'deductions_du_medecin')).toBe(DEDUCTIONS_DU_MEDECIN_PREVUES)
+    const sansLeBloc = texteDeLEssai.replace("if to_regclass('public.deductions_du_medecin') is not null then", 'if false then')
+    expect(blocDesDeductionsDuMedecin(sansLeBloc).conditionne).toBe(false)
+    const debut = texteDeLEssai.indexOf(MARQUE_DES_DEDUCTIONS_DU_MEDECIN)
+    const oublie = texteDeLEssai.slice(0, debut) + texteDeLEssai.slice(texteDeLEssai.indexOf('end $$;', debut) + 'end $$;'.length)
+    expect(ecartsAuCode(avecLesBlocs(oublie), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('deductions_du_medecin')
+    const ailleurs = texteDeLEssai.slice(0, debut)
+      + texteDeLEssai.slice(debut).replace("where o.table_nom = 'volet_social_pamc';", "where o.table_nom = 'vehicules';")
+    expect(blocDesDeductionsDuMedecin(ailleurs).avant).toBe('vehicules')
+    expect(ecartsAuCode(avecLesBlocs(ailleurs), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('_ordre diffère')
+    const sansRecul = texteDeLEssai.slice(0, debut)
+      + texteDeLEssai.slice(debut).replace('set rang = -(rang + 1) where rang >= v_rang;', 'set rang = -(rang + 1) where rang > v_rang;')
+    expect(blocDesDeductionsDuMedecin(sansRecul).recule).toBe(false)
+  })
 
   it('le bloc des véhicules aux frais réels : sa table, avant `lignes_bancaires`, conditionné, son chemin, joué avant les options (conception 65)', () => {
     expect(vehiculesAuReel).toEqual({
@@ -2385,6 +2439,7 @@ describe('l’essai de restauration rejoue le plan du code', () => {
       && !(TABLES_DES_SORTIES_D_IMMOBILISATIONS as readonly string[]).includes(t)
       && !(TABLES_DU_JOURNAL_DES_EXPORTS as readonly string[]).includes(t)
       && !(TABLES_DES_VEHICULES_AU_REEL as readonly string[]).includes(t)
+      && !(TABLES_DES_DEDUCTIONS_DU_MEDECIN as readonly string[]).includes(t)
     const vaguesSansLesBlocs = TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES.filter((a) => horsDesBlocs(a.table))
     const ordreSansLesBlocs = ORDRE_RESTAURATION_PREVU.filter(horsDesBlocs)
     const cheminsSansLesBlocs = Object.fromEntries(Object.entries(CHEMINS_DOSSIER_PREVUS).filter(([table]) => horsDesBlocs(table)))

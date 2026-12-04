@@ -77,8 +77,10 @@ const CONSOMMATEURS: Record<string, { nombre: number; raison: string }> = {
     // (30/11/2026, lib/versionDesReperes.ts, `VERSION_DES_REPERES_PREVUE` levé à la mise en production, 273) : le repère annuel, le poste d'un repère et
     // le prévisionnel lus retiennent leur version ; 18 depuis NEUF3-Q3 (A) (03/12/2026, `PremiereAnneeTenueCard`, derrière
     // `PREMIERE_ANNEE_TENUE_PREVUE`) : la première année tenue retient la version du dossier ; 20 depuis VEH2 (04/12/2026,
-    // `VehiculesAuReel.tsx`, derrière `VEHICULES_AU_REEL_PREVUS`) : la modification et le retrait d'un véhicule au réel retiennent `modifiee_le`.
-    nombre: 20,
+    // `VehiculesAuReel.tsx`, derrière `VEHICULES_AU_REEL_PREVUS`) : la modification et le retrait d'un véhicule au réel retiennent `modifiee_le` ;
+    // 22 depuis MEDS3 (04/12/2026, `DeductionsDuMedecin.tsx`, derrière `DEDUCTIONS_DU_MEDECIN_PREVUES`) : la modification et le
+    // retrait des données des déductions du médecin aussi.
+    nombre: 22,
     raison:
       '`lib/versionLue.ts` ne fait qu’ajouter à la mise à jour les filtres de la version lue (`.eq`, `.is`) et rend la MÊME ' +
       'requête : chaque appelant la poursuit par `.select(…).maybeSingle()` et lit `{ data, error }` — gardé par ' +

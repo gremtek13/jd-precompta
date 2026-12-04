@@ -39,6 +39,7 @@ import { INVENTAIRE_PREVU, TABLES_DE_L_INVENTAIRE } from './inventaire'
 import { STOCKS_PREVUS, TABLES_DES_STOCKS } from './stocks'
 import { SORTIE_D_IMMOBILISATION_PREVUE, TABLES_DES_SORTIES_D_IMMOBILISATIONS } from './sortieDImmobilisationEnBase'
 import { TABLES_DES_VEHICULES_AU_REEL, VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
+import { DEDUCTIONS_DU_MEDECIN_PREVUES, TABLES_DES_DEDUCTIONS_DU_MEDECIN } from './deductionsDuMedecinEnBase'
 import { EXERCICES_DECALES_PREVUS, TABLES_DES_EXERCICES } from './exercices'
 import { AFFECTATION_PREVUE, TABLES_DE_L_AFFECTATION } from './affectationDuResultat'
 import { PARAMETRES_DES_COTISATIONS_EXPORTES } from './parametresDesCotisations'
@@ -715,6 +716,20 @@ export function auPlanDesVehiculesAuReel(table: string, prevus: boolean): boolea
   return prevus || !(TABLES_DES_VEHICULES_AU_REEL as readonly string[]).includes(table)
 }
 
+// LES DONNÉES DES DÉDUCTIONS DU MÉDECIN CONVENTIONNÉ (conception 67, § 6 et § 8 ; migration `deductions_du_medecin`, la
+// préparée 31, PRÉPARÉE le 04/12/2026) : une ligne par dossier et par exercice. Sous le drapeau de la migration
+// (`DEDUCTIONS_DU_MEDECIN_PREVUES`, src/lib/deductionsDuMedecinEnBase.ts), baissé : la production n'a pas la table, et la lire
+// ferait échouer toute sauvegarde. Sa seule relation : le dossier, en cascade. Son rang : juste avant `volet_social_pamc` (une
+// ancre qu'aucun bloc de l'essai de restauration ne déplace), donc avant les exercices validés — réinsérée après eux, sa garde la
+// refuserait (« les données des déductions du médecin ne s'y saisissent plus »). La date de l'option des 2 %, `cree_par` et
+// `cree_le` dits à la pose sont gardés par la garde (la restauration les redonne). Son chemin, direct ; sa clé, la commune ; aucune
+// vague. sauvegardeDeductionsDuMedecin.test.ts éprouve le plan prévu et le plan du jour.
+
+/** Une table au plan, côté déductions du médecin : toutes, sauf la sienne tant que sa migration n'est pas en base. */
+export function auPlanDesDeductionsDuMedecin(table: string, prevues: boolean): boolean {
+  return prevues || !(TABLES_DES_DEDUCTIONS_DU_MEDECIN as readonly string[]).includes(table)
+}
+
 /** Une relation au graphe du jour, côté stocks : celle du brouillon vers un stock attend la migration, comme la table. */
 export function auGrapheDesStocks(r: Pick<Relation, 'enfant' | 'parent'>, prevus: boolean): boolean {
   const tables = TABLES_DES_STOCKS as readonly string[]
@@ -904,6 +919,7 @@ export function auPlanAujourdHui(table: string): boolean {
     && auPlanDesStocks(table, STOCKS_PREVUS)
     && auPlanDesSortiesDImmobilisations(table, SORTIE_D_IMMOBILISATION_PREVUE)
     && auPlanDesVehiculesAuReel(table, VEHICULES_AU_REEL_PREVUS)
+    && auPlanDesDeductionsDuMedecin(table, DEDUCTIONS_DU_MEDECIN_PREVUES)
     && auPlanDesExercices(table, EXERCICES_DECALES_PREVUS)
     && auPlanDeLAffectation(table, AFFECTATION_PREVUE)
     && auPlanDesOptionsDesCabinets(table, OPTIONS_DES_CABINETS_EN_BASE)
@@ -1307,6 +1323,8 @@ export const RELATIONS_PREVUES: readonly Relation[] = [
   // Les véhicules aux frais réels (conception 65 ; migration `vehicules_au_reel`, préparée) : le dossier et le bien, en cascade.
   { enfant: 'vehicules_au_reel', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'vehicules_au_reel', parent: 'immobilisations', colonne: 'immobilisation_id', aLaSuppression: 'cascade' },
+  // Les déductions du médecin conventionné (conception 67 ; migration `deductions_du_medecin`, préparée) : le dossier, en cascade.
+  { enfant: 'deductions_du_medecin', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   // L'affectation du résultat (lignes 33 et 45, AFF2 ; migration `affectation_du_resultat`, préparée) : la décision et sa
   // répartition partent avec leur dossier ; la ligne du brouillon vers sa décision, sans action.
   { enfant: 'affectations_du_resultat', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
@@ -1609,6 +1627,9 @@ export const ORDRE_RESTAURATION_PREVU: readonly string[] = [
   'sous_dossiers',
   'superpdp_credentials',
   'vehicules',
+  // Les déductions du médecin conventionné (conception 67, préparée) : juste avant `volet_social_pamc` — une ancre qu'aucun autre
+  // bloc de l'essai de restauration ne déplace —, avant les exercices validés dont le gel la refuserait.
+  'deductions_du_medecin',
   'volet_social_pamc',
   'documents_divers',
   'devis_numerotation',
@@ -2239,6 +2260,7 @@ export const CHEMINS_DOSSIER_PREVUS: Readonly<Record<string, CheminDossier>> = {
   stocks_de_cloture: { acces: 'direct' },
   sorties_d_immobilisations: { acces: 'direct' },
   vehicules_au_reel: { acces: 'direct' },
+  deductions_du_medecin: { acces: 'direct' },
   exercices: { acces: 'direct' },
   affectations_du_resultat: { acces: 'direct' },
   lignes_d_affectation: { acces: 'direct' },
