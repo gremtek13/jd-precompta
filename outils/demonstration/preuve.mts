@@ -212,8 +212,18 @@ console.log(`   paiements de l'assurance maladie non associés : ${sous(CHEF, `s
   const lignes = Object.values(contenu).reduce((n, l) => n + l.length, 0)
   const plan = planReinsertion(contenu)
   console.log(`8. la sauvegarde sous le chef : ${lignes} lignes, ${Object.values(contenu).filter((l) => l.length > 0).length} tables ; tables hors de l'ordre : ${plan.tablesIgnorees.join(', ') || 'aucune'}`)
+  // LE RETRAIT (INAL5, migration `depart_du_client`, 291) : sous le chef, la base refuse la ligne d'un dossier qui porte un exercice
+  // validé dont le paquet d'archive n'a pas été téléchargé — et celui de 2025 ne se fabrique pas ici, la démonstration ne déposant
+  // aucun fichier (`lireLePaquet` refuse un original illisible). Le super-administrateur seul le retire, comme l'écran le dit.
   const SUPER = requete(`select gen_random_uuid()`)
-  requete(`delete from dossiers where id = '${DOSSIER}'; insert into auth.users (id, email) values ('${SUPER}', 'super-preuve@demonstration.invalid'); insert into super_admins (user_id) values ('${SUPER}');`)
+  requete(`insert into auth.users (id, email) values ('${SUPER}', 'super-preuve@demonstration.invalid'); insert into super_admins (user_id) values ('${SUPER}');`)
+  const parLeChef = psql(`set role authenticated;\nselect set_config('request.jwt.claims', '${JSON.stringify({ sub: CHEF, role: 'authenticated', aal: 'aal2' })}', false) \\g /dev/null\ndelete from dossiers where id = '${DOSSIER}';`)
+  const refusDuChef = /paquet d’archive n’a pas été téléchargé pour l’exercice validé 2025/.exec(parLeChef.erreurs)
+  console.log(`  la suppression par le chef : ${parLeChef.code !== 0 && refusDuChef ? 'refusée (le paquet d’archive de 2025 n’a pas été téléchargé)' : `INATTENDU : ${parLeChef.erreurs || 'acceptée'}`}`)
+  if (parLeChef.code === 0 || !refusDuChef) throw new Error('La suppression par le chef n’a pas été refusée par la garde du départ.')
+  const retires = sous(SUPER, `with r as (delete from dossiers where id = '${DOSSIER}' returning 1) select count(*) from r;`)
+  console.log(`  la suppression par le super-administrateur : ${retires} dossier retiré`)
+  if (retires !== '1') throw new Error('Le super-administrateur n’a pas retiré le dossier.')
   const instructions: string[] = []
   const lit = (s: string) => `'${s.replaceAll("'", "''")}'`
   const chunk = <T,>(l: readonly T[], n: number): T[][] => Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, (i + 1) * n))

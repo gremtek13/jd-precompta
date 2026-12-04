@@ -24,9 +24,13 @@ les factures. Tiré de la répétition (`src/test/repetitionTiree.ts`, graines 2
    télétransmission fictifs en un PDF, tirés des lignes de cet export par `bordereaux.mts` — DEMO5 —, que
    `node outils/demonstration/lancer.mjs bordereaux` réécrit seul, sans réplique).
 
-**Le retirer** : onglet « Informations du dossier », carte « Zone dangereuse », « Supprimer ce dossier définitivement », puis
-taper `Démonstration` (le chef du cabinet seul). Aucune instruction SQL de suppression n'est fournie, ni nécessaire : la
-suppression d'un dossier est une des deux sorties qu'un exercice validé admet. Un nouveau collage le recrée tel quel (le script
+**Le retirer** : connecté comme **super-administrateur**, onglet « Informations du dossier », carte « Zone dangereuse »,
+« Supprimer ce dossier définitivement », puis taper `Démonstration`. Aucune instruction SQL de suppression n'est fournie, ni
+nécessaire : la suppression d'un dossier est une des deux sorties qu'un exercice validé admet. Depuis le 04/12/2026 (291,
+`depart_du_client`, INAL5), la base la refuse au chef du cabinet tant que le paquet d'archive de chaque exercice validé n'a pas
+été téléchargé, et celui de 2025 ne se télécharge pas ici (aucune pièce n'a de fichier ; le paquet refuse un original
+illisible) : seul le super-administrateur retire le dossier. Le coller donc, de préférence, pour le cabinet dont le chef est
+aussi le super-administrateur. Un nouveau collage le recrée tel quel (le script
 refuse tant qu'un dossier « Démonstration » existe). **Après une répétition, le retirer et le recoller** (DEMO5-Q2 (A)) : la
 partie en direct ne se rejoue pas deux fois — les paiements de l'assurance maladie déjà importés sont refusés (« rien de neuf »)
 et leur import, associé aux crédits, ne se retire plus ; un lot du facturé déjà importé est refusé ; le relevé de décembre et
@@ -71,7 +75,8 @@ fixes (`de300000-0000-4000-8…`). Le test `src/lib/scriptDeDemonstration.test.t
 suppression, d'adresse électronique et de tout autre identifiant.
 
 ```bash
-# une copie NEUVE de la réplique portée à la production (277 au 02/12/2026), démarrée sur un port à soi :
+# une copie de la réplique portée à la production (291 au 04/12/2026), démarrée sur un port à soi (une exécution précédente sur
+# la même copie y est retirée par un super-administrateur de la réplique) :
 node outils/demonstration/lancer.mjs script "postgresql://postgres@localhost/mere?host=<socket>&port=<port>"
 # puis une AUTRE copie neuve (la génération laisse son dossier) :
 node outils/demonstration/lancer.mjs preuve "postgresql://postgres@localhost/mere?host=<socket>&port=<port>"
@@ -82,8 +87,8 @@ node outils/demonstration/lancer.mjs preuve "postgresql://postgres@localhost/mer
 colonnes figées et son export ACD, le FEC jugé par `outils/fec/controleur.mjs` (sans aucune fonction de l'application) et
 confronté à la 2035 et au relevé du 31/12, la Balance (706…) contre AA, aucune PieceRef en double, l'écran de Clôture de 2026,
 l'exercice clôturé, l'estimation des cotisations de 2026 refaite comme l'écran la fait, l'alerte (chaque période et son
-verdict), les fichiers relus par les modules d'import, la sauvegarde du dossier, sa suppression et sa restauration par un
-super-administrateur.
+verdict), les fichiers relus par les modules d'import, la sauvegarde du dossier, sa suppression refusée au chef (le paquet
+d'archive de 2025, INAL5) puis faite par un super-administrateur, et sa restauration par lui.
 
 **Ce qu'un expert-comptable ouvrira** (02/12/2026) : sur la copie où la preuve a collé le script, `node outils/fec/lancer.mjs
 demonstration "<adresse>" <dossier hors du dépôt>` écrit, par les fonctions des écrans, le FEC 2025 (18 et 22 champs), le FEC 2026

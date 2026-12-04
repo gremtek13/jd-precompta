@@ -200,8 +200,17 @@ function capturer(...tables: (keyof typeof CAPTURES)[]) {
 
 // ── 0. La réplique : les catégories communes, les fonctions du script, un cabinet jetable ────────────────────────────────
 requete(`begin;\n${readFileSync(new URL('../../supabase/schema/reprise/categories_communes.sql', import.meta.url), 'utf8')}\ncommit;`)
-// Une exécution précédente sur la même réplique : son dossier et son cabinet jetable s'en vont (sur la réplique seulement).
-requete(`delete from dossiers where id = '${DOSSIER}'; delete from cabinet_admins where email = 'chef-demo@demonstration.invalid'; delete from auth.users where email = 'chef-demo@demonstration.invalid';`)
+// Une exécution précédente sur la même réplique : son dossier et son cabinet jetable s'en vont (sur la réplique seulement). Depuis
+// INAL5 (291, `garder_depart_du_dossier`), la ligne d'un dossier dont l'exercice validé n'a pas son paquet d'archive ne part que
+// sous un super-administrateur : un super-administrateur de la réplique, posé ici, la retire, comme l'écran le ferait.
+requete(`begin;
+insert into auth.users (id, email) select gen_random_uuid(), 'super-demo@demonstration.invalid' where not exists (select 1 from auth.users where email = 'super-demo@demonstration.invalid');
+insert into super_admins (user_id) select id from auth.users where email = 'super-demo@demonstration.invalid' on conflict do nothing;
+select set_config('request.jwt.claims', json_build_object('sub', (select id from auth.users where email = 'super-demo@demonstration.invalid'), 'role', 'authenticated')::text, true);
+delete from dossiers where id = '${DOSSIER}';
+select set_config('request.jwt.claims', '', true);
+commit;
+delete from cabinet_admins where email = 'chef-demo@demonstration.invalid'; delete from auth.users where email = 'chef-demo@demonstration.invalid';`)
 requete(`drop schema if exists demo_gen cascade; create schema demo_gen;\n${fonctions('demo_gen')}
 create function demo_gen.demo_jetonner(p_table text, p_dossier uuid, p_colonnes text[]) returns jsonb language plpgsql as $F$
 declare base integer; r jsonb;

@@ -57780,3 +57780,18 @@ production à 291 (lecture seule) : aucun 5xx, aucune table neuve sans RLS, aucu
 journaux de 282 ajoutés à la liste des advisors volontaires. Réponses du cabinet du 04/12/2026 : NAVTEL-Q1 (A), les cinq écrans
 du client restent atteints par les tuiles de l'accueil sur téléphone ; NDFAUTO-Q1 (A), la règle de la 288 reste (un accès
 « Achats » peut approuver sa propre note), sans migration.
+### 04/12/2026 — LA DÉMONSTRATION RÉGÉNÉRÉE À 291 : LE RETRAIT PAR LE SUPER-ADMINISTRATEUR, LES ÉCRANS NEUFS EN DIRECT
+
+(Agent architecte.) Sur une copie de la réplique à 291 (`copie_b3b_inal5`), `script.mts` rend un script identique à l'octet
+(688 gestes, SHA-256 `08f2ef4e…`) : les sept migrations de 285 à 291 ne touchent aucun geste du dossier. Collé sur une seconde
+copie vierge par `preuve.mts` : accepté, recollage refusé, 2035 de 2025 égale à l'instantané (0 case sur 47), FEC 415 lignes et
+188 écritures, contrôleur 0 faute, estimation de 2026 inchangée. Une seule chose cassait : **le retrait**. INAL5
+(`garder_depart_du_dossier`) refuse au chef la suppression d'un dossier dont un exercice validé n'a pas son paquet d'archive
+téléchargé, et celui de 2025 ne se fabrique pas (aucune pièce n'a de fichier : `lireLePaquet` refuse un original illisible). Le
+super-administrateur seul le retire (en production, l'unique super-administrateur est aussi chef d'un cabinet). Corrigés : la
+preuve (étape 8 : le refus au chef exigé, puis la suppression par un super-administrateur), le nettoyage de `script.mts` sur une
+réplique déjà jouée, l'en-tête du script (SHA-256 `a4158065…`, 644 770 octets, seul le commentaire du retrait change), README et
+DEROULE. Ouvert à l'écran sans rien écrire au script : documents et demandes, notes de frais, achats du client se jouent en direct
+sur l'accès de démonstration (DEROULE, § 5, et le parcours en dix minutes) ; un document exige son fichier, une note ou un achat
+le compte du praticien, et une lettre de mission vit dans le vrai dossier du cabinet — écartée. Ne pas fabriquer de ligne de
+`paquets_d_archive_telecharges` : ce serait attester un téléchargement qui n'a pas eu lieu.
