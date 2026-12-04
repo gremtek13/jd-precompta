@@ -329,7 +329,7 @@ export function refusDesExercices(
         }
         : {
           code: 'tresorerie-non-civile' as const,
-          message: `Un dossier en trésorerie (BNC, 2035) suit l'année civile, du 1er janvier au 31 décembre : un exercice ${bornes(ex)} ne s'y déclare pas.`,
+          message: `Un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) suit l'année civile, du 1er janvier au 31 décembre : un exercice ${bornes(ex)} ne s'y déclare pas.`,
         }
     ))
   }

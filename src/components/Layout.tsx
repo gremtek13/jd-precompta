@@ -9,6 +9,7 @@ import { useListeDossiers } from '../lib/listeDossiers'
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { ModulesDuDossier } from '../context/ModulesDuDossier'
+import { FournisseurDuModeDuDossier } from '../context/ModeDuDossierOuvert'
 import { MOTS_DU_REFUS, routeDuClientOuverte, type RouteDeLEspaceClient } from '../lib/modulesDuCabinet'
 import { mesVentesOuvertes } from '../lib/espaceVentes'
 import { VENTES_DU_CLIENT_EXPORTEES } from '../lib/encaissementsFactures'
@@ -94,11 +95,14 @@ function useContenuPresent(element: HTMLElement | null): boolean {
 // bas (voir index.css) ; les éléments propres à l'ordinateur y sont masqués.
 //
 // Le fournisseur du panneau de droite enveloppe TOUTE la coque : ce qui ouvre le volet vit dans le
-// panneau central (l'en-tête d'un dossier), et le volet à côté de lui.
+// panneau central (l'en-tête d'un dossier), et le volet à côté de lui. Celui du mode du dossier ouvert de même : la page du
+// dossier le publie, la barre latérale le lit (LIB-Q4 (A), context/ModeDuDossierOuvert.tsx).
 export default function Layout() {
   return (
     <FournisseurPanneauDroit>
-      <Coque />
+      <FournisseurDuModeDuDossier>
+        <Coque />
+      </FournisseurDuModeDuDossier>
     </FournisseurPanneauDroit>
   )
 }

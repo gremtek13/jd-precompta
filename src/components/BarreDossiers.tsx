@@ -4,8 +4,9 @@ import { IconChevron } from './icons'
 import Avatar from './widgets/Avatar'
 import { CAISSE_EXPORTEE } from '../lib/caisse'
 import { INVENTAIRE_EXPORTE } from '../lib/inventaire'
-import { groupesDuParcours, type IdGroupeParcours } from '../lib/ongletsDossier'
+import { groupesDuParcours, libelleSelonLeMode, type IdGroupeParcours } from '../lib/ongletsDossier'
 import { useModulesOuverts } from '../context/ModulesOuverts'
+import { useModeDuDossierOuvert } from '../context/ModeDuDossierOuvert'
 import { correspondALaRecherche } from '../lib/recherche'
 import type { DossierDeBarre } from '../lib/listeDossiers'
 import { TITRE_MON_CABINET, separerLeDossierDuCabinet } from '../lib/dossierDuCabinet'
@@ -61,6 +62,9 @@ export default function BarreDossiers({
   const tousLesGroupes = groupesDuParcours(CAISSE_EXPORTEE, INVENTAIRE_EXPORTE, ouverts)
   const DESTINATIONS = tousLesGroupes.filter((g) => g.cible)
   const REGROUPEMENTS = tousLesGroupes.filter((g) => g.enfants)
+  // Le mode du dossier ouvert, que sa page publie (LIB-Q4 (A)) : en trésorerie, « Situation de clôture » pour l'écran Bilan ;
+  // nul tant que la page ne l'a pas lu, « Bilan ».
+  const mode = useModeDuDossierOuvert(dossierOuvertId)
 
   const groupeDeLOnglet = REGROUPEMENTS.find((g) => g.enfants?.some((e) => e.id === ongletActif))?.id ?? null
   // Dérivé plutôt que forcé par un effet : un groupe replié explicitement le reste, même quand l'écran
@@ -148,7 +152,7 @@ export default function BarreDossiers({
                   </button>
                   {deplie && g.enfants?.map((e) => (
                     <NavLink key={e.id} to={`/dossiers/${dossierOuvertId}/${e.id}`} className="barre-lien">
-                      {e.label}
+                      {libelleSelonLeMode(e, mode)}
                     </NavLink>
                   ))}
                 </div>

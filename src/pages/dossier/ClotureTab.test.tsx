@@ -3298,6 +3298,30 @@ describe('ClotureTab — valider l’exercice', () => {
     await screen.findByRole('heading', { name: 'Valider l’exercice 2025' })
     expect(screen.queryAllByRole('heading', { name: /^Valider l’exercice (2023|2024)$/ })).toHaveLength(0)
   })
+
+  // DEMOBR-Q1 (A), 04/12/2026 : un exercice validé n'est plus un brouillon — ni le bandeau, ni la réserve « un simple total par
+  // poste — pas un résultat » ; la date que la base a gardée à leur place. Un exercice non validé garde l'un et l'autre.
+  it('un exercice validé ne porte plus les réserves du brouillon ; un exercice non validé les garde', async () => {
+    const cloture = () => render(
+      <ContexteDossier annee={2025} relire={relirePage}>
+        <ClotureTab dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+      </ContexteDossier>,
+    )
+    poserTenu()
+    faux.parTable.exercices_valides = [{ ...VALIDE, declaration: INSTANTANE }]
+    const { unmount } = cloture()
+    await screen.findByText('Exercice validé le 15/01/2026')
+    screen.getByText(/^Regroupement par poste de la 2035/)
+    expect(screen.queryAllByText(/Un simple total par poste/)).toHaveLength(0)
+    expect(document.querySelector('.brouillon-banner')).toBeNull()
+    unmount()
+
+    poserTenu()
+    cloture()
+    await screen.findByText(/Un simple total par poste — pas un résultat ni un calcul d'impôt/)
+    expect(document.querySelector('.brouillon-banner')).not.toBeNull()
+    expect(screen.queryAllByText(/Exercice validé le/)).toHaveLength(0)
+  })
 })
 
 // CE QU'UN EXERCICE VALIDÉ A FIGÉ NE SE RÉCLAME PLUS (ligne 26.6, étape d). Sa 2035 est celle que la base garde, et ni ses

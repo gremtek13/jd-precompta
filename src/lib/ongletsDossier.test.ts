@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { CAISSE_EXPORTEE } from './caisse'
 import { INVENTAIRE_EXPORTE } from './inventaire'
 import { TOUS_LES_MODULES } from './modulesDuCabinet'
-import { GROUPES_PARCOURS, groupesDuParcours, libelleDeLOnglet, ongletsValides, type DossierTab } from './ongletsDossier'
+import { readFileSync } from 'node:fs'
+import { GROUPES_PARCOURS, groupesDuParcours, LIBELLES_EN_TRESORERIE, libelleDeLOnglet, libelleSelonLeMode, ongletsValides, type DossierTab } from './ongletsDossier'
 
 describe('libelleDeLOnglet — un écran nommé comme la navigation le nomme', () => {
   it('nomme une destination directe et un écran d’un regroupement', () => {
@@ -93,5 +94,30 @@ describe('groupesDuParcours — l’inventaire offert ou non', () => {
   it('l’inventaire se nomme dans les deux états, et le drapeau du jour est baissé tant que la mise en production n’est pas faite', () => {
     expect(libelleDeLOnglet('inventaire')).toBe('Inventaire')
     expect(INVENTAIRE_EXPORTE).toBe(false)
+  })
+})
+
+// LIB-Q4 (A), 04/12/2026 : le libellé d'un écran selon le mode du dossier. En trésorerie, l'écran Bilan se nomme comme son titre,
+// « Situation de clôture » ; en engagement et tant que le mode n'est pas lu, « Bilan ». Tout autre écran garde son libellé.
+describe('libelleSelonLeMode — l’écran Bilan nommé comme son titre', () => {
+  const ecrans = groupesDuParcours(true, true, TOUS_LES_MODULES).flatMap((g) => g.enfants ?? [])
+  const bilan = ecrans.find((e) => e.id === 'bilan')!
+
+  it('en trésorerie : « Situation de clôture » ; en engagement et le mode non lu : « Bilan »', () => {
+    expect(libelleSelonLeMode(bilan, 'tresorerie')).toBe('Situation de clôture')
+    expect(libelleSelonLeMode(bilan, 'engagement')).toBe('Bilan')
+    expect(libelleSelonLeMode(bilan, null)).toBe('Bilan')
+  })
+
+  it('aucun autre écran ne change de libellé, quel que soit le mode', () => {
+    expect(Object.keys(LIBELLES_EN_TRESORERIE)).toEqual(['bilan'])
+    for (const e of ecrans.filter((x) => x.id !== 'bilan')) {
+      for (const mode of ['tresorerie', 'engagement', null] as const) expect(libelleSelonLeMode(e, mode)).toBe(e.label)
+    }
+  })
+
+  it('le libellé est celui que l’écran Bilan donne à son titre en trésorerie', () => {
+    const ecran = readFileSync('src/pages/dossier/BilanTab.tsx', 'utf8')
+    expect(ecran).toContain(`modele.mode === 'tresorerie' ? '${LIBELLES_EN_TRESORERIE.bilan}' : 'Bilan'`)
   })
 })

@@ -35,6 +35,7 @@ import { INVENTAIRE_EXPORTE } from '../lib/inventaire'
 import { libelleDeLOnglet, ongletsValides } from '../lib/ongletsDossier'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { ModulesDuDossier } from '../context/ModulesDuDossier'
+import { usePublierLeModeDuDossier } from '../context/ModeDuDossierOuvert'
 import { estOuvert, MODULE_DE_L_ONGLET, MOTS_DU_REFUS, TOUS_LES_MODULES } from '../lib/modulesDuCabinet'
 import AvisDuModuleFerme from '../components/AvisDuModuleFerme'
 import AnneeTabs, { type ValeurAnnee } from '../components/AnneeTabs'
@@ -172,6 +173,10 @@ function PageDuDossier() {
   // de la page. Même fonction, mêmes entrées : la ligne du dossier et son plan, relus, en rendent un neuf.
   const lectureDuModele = useMemo(() => (dossier && plan ? modeleDuDossier(dossier, plan) : null), [dossier, plan])
   const modele = lectureDuModele?.modele ?? null
+  // Le mode, publié à la barre latérale de la coque (LIB-Q4 (A), context/ModeDuDossierOuvert.tsx), avec l'identifiant du dossier
+  // pour lequel le modèle a été lu ; nul tant qu'il ne l'est pas, et la barre dit alors « Bilan ».
+  const modeLu = modele?.mode ?? null
+  usePublierLeModeDuDossier(id ?? null, modeLu)
   const erreurModele = lectureDuModele?.refus ?? null
   // Les refus qui suivent de la fermeture — le plan s'y refuse (42501) — ne se disent qu'une fois le dossier ouvert : avant le
   // retour de son ouverture, ils annonceraient une panne là où la page dira qu'il n'est pas ouvert au compte.
@@ -485,7 +490,7 @@ function PageDuDossier() {
       ) : !pret ? (
         <>
           {cockpit}
-          <DossierParcours tab={tab} onChange={allerA} />
+          <DossierParcours tab={tab} onChange={allerA} mode={modeLu} />
           <div className="bento" aria-busy="true" aria-label="Chargement">
             <div className="skeleton skeleton-kpi span-3" />
             <div className="skeleton skeleton-kpi span-3" />
@@ -497,7 +502,7 @@ function PageDuDossier() {
         <ExercicesValidesProvider exercices={exercicesValides ?? []} relire={relireExercicesValides}>
           <AnneeProvider key={id} defaut={calculerAnneeParDefaut(anneesDisponibles)}>
             {cockpit}
-            <DossierParcours tab={tab} onChange={allerA} />
+            <DossierParcours tab={tab} onChange={allerA} mode={modeLu} />
             <BandeauLecturePartielle
               quoi="Les dates des justificatifs, relevés, écritures, factures et encaissements"
               motif={motifAnnees}
@@ -628,7 +633,7 @@ function PageDuDossier() {
             )}
             {tab === 'cotisations' && modele && <CotisationsTab dossierId={id} modele={modele} />}
             {/* L'onglet Inventaire (ligne 35, INV5) : routable le drapeau levé seulement, monté en ENGAGEMENT seulement — un dossier
-                en trésorerie (BNC, 2035) n'en reçoit aucun, et l'écran le dit sans rien lire. */}
+                tenu en comptabilité de trésorerie n'en reçoit aucun, et l'écran le dit sans rien lire. */}
             {tab === 'inventaire' && INVENTAIRE_EXPORTE && dossier && modele && (
               modele.mode === 'engagement'
                 ? <InventaireTab dossierId={id} dossierNom={dossier.nom} modele={modele} assujettiTva={dossier.assujetti_tva} />
@@ -636,8 +641,8 @@ function PageDuDossier() {
                   <div className="card">
                     <strong>L’inventaire ne s’écrit qu’en comptabilité d’engagement.</strong>
                     <p className="muted" style={{ margin: '6px 0 0' }}>
-                      Ce dossier est tenu en trésorerie (BNC, 2035) : aucune régularisation d’inventaire ne s’y saisit, et la 2035
-                      ne change pas.
+                      Ce dossier est tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) : aucune
+                      régularisation d’inventaire ne s’y saisit, et la 2035 ne change pas.
                     </p>
                   </div>
                 )

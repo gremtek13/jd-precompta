@@ -1672,6 +1672,38 @@ describe('Page d’un dossier — l’onglet Inventaire', () => {
 // OPT3-Q1 (A), 19/11/2026 : à l'intérieur d'un dossier, les onglets, la barre latérale et l'assistant suivent les modules du
 // cabinet DU DOSSIER (`modules_ouverts_du_dossier`), lus une fois pour la coque et la page, gardés avec l'identifiant du dossier ;
 // hors d'un dossier, ceux du cabinet du compte. Le drapeau baissé : aucune lecture, tout ouvert, comme hier.
+// LIB-Q4 (A), 04/12/2026 : l'écran Bilan d'un dossier tenu en trésorerie se nomme « Situation de clôture » dans la barre latérale
+// (que la coque rend, sans lire le dossier : la page lui publie le mode qu'elle a lu) et dans la barre d'onglets ; « Bilan » en
+// engagement, et « Bilan » tant que le mode du dossier affiché n'est pas lu — jamais le mode du dossier quitté.
+describe('Page d’un dossier — l’écran Bilan nommé selon le mode du dossier (LIB-Q4)', () => {
+  const arbre = () => screen.getByRole('region', { name: 'Dossier ouvert' })
+  const lienDuBilan = (id: string) => arbre().querySelector<HTMLAnchorElement>(`a.barre-lien[href="/dossiers/${id}/bilan"]`)
+
+  it('en trésorerie « Situation de clôture », dans les deux barres ; puis « Bilan » pendant la lecture du dossier suivant et en engagement', async () => {
+    await afficher('/dossiers/d1/bilan')
+    expect(lienDuBilan('d1')?.textContent).toBe('Situation de clôture')
+    expect(within(arbre()).queryByRole('link', { name: 'Bilan' })).toBeNull()
+    // La barre d'onglets du dossier (le téléphone, ou la barre latérale réduite), son groupe « Comptabilité » déroulé.
+    fireEvent.click([...document.querySelectorAll<HTMLButtonElement>('.nav-groupes .nav-groupe-bouton')]
+      .find((x) => x.querySelector('.nav-label-full')?.textContent === 'Comptabilité')!)
+    const menu = document.querySelector('.nav-groupes .nav-menu') as HTMLElement
+    expect([...menu.querySelectorAll('button')].map((x) => x.textContent)).toContain('Situation de clôture')
+
+    const b = retenue()
+    faux.retenuesIdentite.d2 = b.promesse
+    await allerAuDossier('Bravo Santé')
+    // Le groupe « Comptabilité » déplié d'un clic : l'onglet affiché n'y vit plus.
+    const groupe = within(arbre()).getByRole('button', { name: 'Comptabilité' })
+    if (groupe.getAttribute('aria-expanded') !== 'true') fireEvent.click(groupe)
+    expect(lienDuBilan('d2')?.textContent).toBe('Bilan')
+
+    await act(async () => { b.relacher() })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bravo Santé' })).toBeTruthy()
+    expect(lienDuBilan('d2')?.textContent).toBe('Bilan')
+    expect(within(arbre()).queryByRole('link', { name: 'Situation de clôture' })).toBeNull()
+  })
+})
+
 describe('Page d’un dossier — les modules du cabinet du dossier (OPT3-Q1)', () => {
   const boutonAssistant = () => {
     const titre1 = screen.queryByRole('heading', { level: 1 })
@@ -1693,8 +1725,9 @@ describe('Page d’un dossier — les modules du cabinet du dossier (OPT3-Q1)', 
     expect(screen.getByText(/^Bilan — modèle/)).toBeTruthy()
     expect(boutonAssistant()).not.toBeNull()
     expect(screen.queryByText(/n’est pas ouvert au cabinet de ce dossier/)).toBeNull()
-    // La barre latérale aussi : l'écran de la tenue y est (son groupe déplié, l'onglet affiché y vivant).
-    expect(within(screen.getByRole('region', { name: 'Dossier ouvert' })).getByRole('link', { name: 'Bilan' })).toBeTruthy()
+    // La barre latérale aussi : l'écran de la tenue y est (son groupe déplié, l'onglet affiché y vivant), nommé « Situation de
+    // clôture » dans ce dossier tenu en trésorerie (LIB-Q4 (A)).
+    expect(within(screen.getByRole('region', { name: 'Dossier ouvert' })).getByRole('link', { name: 'Situation de clôture' })).toBeTruthy()
     // La coque et la page partagent la même lecture.
     expect(faux.lecturesModules).toEqual(['d1'])
   })
@@ -1708,7 +1741,8 @@ describe('Page d’un dossier — les modules du cabinet du dossier (OPT3-Q1)', 
     // NEUF-Q2 (A) : l'onglet et son module nommés, avec qui l'ouvre.
     expect(screen.getByText(phraseDuModuleFerme('L’onglet « Bilan »', 'tenue', 'dossier'))).toBeTruthy()
     expect(boutonAssistant()).toBeNull()
-    expect(within(screen.getByRole('region', { name: 'Dossier ouvert' })).queryByRole('link', { name: 'Bilan' })).toBeNull()
+    // Ni sous un nom ni sous l'autre (LIB-Q4 (A)) : aucun lien vers l'écran.
+    expect(screen.getByRole('region', { name: 'Dossier ouvert' }).querySelector('a[href="/dossiers/d1/bilan"]')).toBeNull()
   })
 
   it('en lecture : aucun onglet, ni l’onglet de l’adresse jugé fermé, et la barre latérale attend ; puis les onglets', async () => {
