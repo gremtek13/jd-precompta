@@ -2004,6 +2004,10 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
   .topbar { flex-wrap: wrap; gap: 10px; }
   .topbar h1 { font-size: 1.3rem; }
 
+  /* L'arrivée sur les sections de l'assurance maladie (« Ma banque ») : la barre du haut est collée (sticky, environ 57 px) et
+     recouvrait le titre que le défilement amène en haut de page (mesuré à 390 px, 04/12/2026). */
+  #assurance-maladie { scroll-margin-top: 72px; }
+
   .card { padding: 16px; border-radius: var(--radius-sm); }
   .stat-card { border-radius: var(--radius-sm); }
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   ARRIVEE_SUR_L_ASSURANCE_MALADIE, LIEN_DEPUIS_MES_PIECES, LIEN_DU_CREDIT, LIEN_VERS_L_ASSURANCE_MALADIE,
-  PHRASE_DU_CREDIT_DE_L_ASSURANCE_MALADIE, arriveeDemandee, assuranceMaladieAtteignable, phraseDuCreditDeLAssuranceMaladie,
+  PHRASE_DU_CREDIT_DE_L_ASSURANCE_MALADIE, SENS_SANS_JUSTIFICATIF_DU_CREDIT, arriveeDemandee, assuranceMaladieAtteignable,
+  phraseDuCreditDeLAssuranceMaladie, sensDuSansJustificatif,
 } from './assuranceMaladieDansMaBanque'
 import { motsDuCabinet } from './espaceVentes'
 
@@ -45,6 +46,20 @@ describe('la phrase de la fiche d’un crédit', () => {
   it('dit l’import des paiements et jamais de déposer un bordereau', () => {
     expect(PHRASE_DU_CREDIT_DE_L_ASSURANCE_MALADIE).toMatch(/import de tes paiements/)
     expect(PHRASE_DU_CREDIT_DE_L_ASSURANCE_MALADIE).toMatch(/jamais par un bordereau de télétransmission/)
+  })
+})
+
+describe('le sens de « Sans justificatif »', () => {
+  const habituel = 'Aucune pièce… Si tu as sa facture ou son reçu, envoie-le ici.'
+
+  it('un crédit reconnu perd l’invitation à envoyer une facture ou un reçu', () => {
+    expect(sensDuSansJustificatif(habituel, PHRASE_DU_CREDIT_DE_L_ASSURANCE_MALADIE)).toBe(SENS_SANS_JUSTIFICATIF_DU_CREDIT)
+    expect(SENS_SANS_JUSTIFICATIF_DU_CREDIT).not.toMatch(/envoie|facture|reçu/)
+    expect(motsDuCabinet(SENS_SANS_JUSTIFICATIF_DU_CREDIT)).toEqual([])
+  })
+
+  it('tout autre mouvement garde le sens d’ordinaire', () => {
+    expect(sensDuSansJustificatif(habituel, null)).toBe(habituel)
   })
 })
 

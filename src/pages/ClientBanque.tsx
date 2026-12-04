@@ -49,7 +49,7 @@ import { useCodeNafDuDossier } from '../lib/codeNafDuDossierLecture'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   ANCRE_DE_L_ASSURANCE_MALADIE, LIEN_DU_CREDIT, LIEN_VERS_L_ASSURANCE_MALADIE, TITRE_DE_L_ASSURANCE_MALADIE, arriveeDemandee,
-  assuranceMaladieAtteignable, phraseDuCreditDeLAssuranceMaladie,
+  assuranceMaladieAtteignable, phraseDuCreditDeLAssuranceMaladie, sensDuSansJustificatif,
 } from '../lib/assuranceMaladieDansMaBanque'
 
 // « MA BANQUE » (espace client, étape P9 ; conception : HISTORIQUE.md, « L'ESPACE CLIENT DEVIENT LE LOGICIEL DE GESTION DU
@@ -255,11 +255,25 @@ export default function ClientBanque() {
   const location = useLocation()
   const navigate = useNavigate()
   const arrivee = arriveeDemandee(location.state)
+  // L'arrivée tient à la PRÉSENCE du titre dans la page, non à la règle du code NAF : un dossier ouvert par ses seuls imports monte
+  // ses sections sans le lien de tête. Les sections lisent à leur tour : on attend leur titre (huit secondes au plus), puis l'état
+  // d'arrivée s'efface, trouvé ou non.
   useEffect(() => {
-    if (!arrivee || !atteignable) return
-    allerALAssuranceMaladie()
-    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
-  }, [arrivee, atteignable, navigate, location.pathname, location.search])
+    if (!arrivee) return
+    const effacer = () => navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
+    if (allerALAssuranceMaladie()) { effacer(); return }
+    const bloc = document.getElementById(ANCRE_DE_L_ASSURANCE_MALADIE)
+    if (!bloc) return
+    const observateur = new MutationObserver(() => {
+      if (!allerALAssuranceMaladie()) return
+      observateur.disconnect()
+      clearTimeout(delai)
+      effacer()
+    })
+    const delai = setTimeout(() => { observateur.disconnect(); effacer() }, 8000)
+    observateur.observe(bloc, { childList: true, subtree: true })
+    return () => { observateur.disconnect(); clearTimeout(delai) }
+  }, [arrivee, navigate, location.pathname, location.search])
   // La période : une année du relevé, ou toutes. Nulle tant que le client n'a rien choisi : la plus récente.
   const [periode, setPeriode] = useState<number | 'toutes' | null>(null)
   const [filtre, setFiltre] = useState<FiltreEtat>('tous')
@@ -474,13 +488,14 @@ interface ProprietesReleve {
   assuranceMaladieAtteignable: boolean
 }
 
-/** Défile jusqu'aux sections de l'assurance maladie et pose le focus sur leur titre ; absentes, rien. */
-function allerALAssuranceMaladie() {
+/** Défile jusqu'aux sections de l'assurance maladie et pose le focus sur leur titre ; absentes, rien et `false`. */
+function allerALAssuranceMaladie(): boolean {
   const bloc = document.getElementById(ANCRE_DE_L_ASSURANCE_MALADIE)
   const titre = document.getElementById(TITRE_DE_L_ASSURANCE_MALADIE)
-  if (!bloc || !titre) return
+  if (!bloc || !titre) return false
   if (typeof bloc.scrollIntoView === 'function') bloc.scrollIntoView({ block: 'start' })
   titre.focus({ preventScroll: true })
+  return true
 }
 
 function Releve(p: ProprietesReleve) {
@@ -1230,6 +1245,7 @@ function DetailDuMouvement(p: ProprietesReleve & {
           <strong>{LIBELLE_DE_L_ETAT[s.etat]}.</strong>{' '}
           {s.etat === 'encaissement_factures' || s.etat === 'encaissement_enregistre'
             ? sensDeLaVente(s.etat, m.montant, s.facturesDeLaVente)
+            : s.etat === 'sans_justificatif' ? sensDuSansJustificatif(SENS_DE_L_ETAT[s.etat], phraseDeLAssuranceMaladie)
             : SENS_DE_L_ETAT[s.etat]}
           {s.etat === 'justifie_piece' && (
             s.piecesQuiJustifient === null

@@ -66,3 +66,15 @@ export const ARRIVEE_SUR_L_ASSURANCE_MALADIE: { readonly section: typeof ANCRE_D
 export function arriveeDemandee(etat: unknown): boolean {
   return typeof etat === 'object' && etat !== null && (etat as { section?: unknown }).section === ANCRE_DE_L_ASSURANCE_MALADIE
 }
+
+/** Le sens de « Sans justificatif » pour un crédit reconnu de l'assurance maladie : la phrase de la fiche dit déjà comment il se justifie, l'invitation à envoyer une facture ou un reçu l'aurait contredite. */
+export const SENS_SANS_JUSTIFICATIF_DU_CREDIT = 'Aucune pièce n’est rattachée à ce mouvement pour l’instant.'
+
+/**
+ * Le sens de l'état « Sans justificatif » à dire : celui d'ordinaire (`habituel`, qui invite à envoyer sa facture ou son reçu),
+ * sauf pour un crédit reconnu de l'assurance maladie (`phraseDuCredit` non nulle, le résultat de `phraseDuCreditDeLAssuranceMaladie`) —
+ * lui seul perd l'invitation. Sans défaut.
+ */
+export function sensDuSansJustificatif(habituel: string, phraseDuCredit: string | null): string {
+  return phraseDuCredit === null ? habituel : SENS_SANS_JUSTIFICATIF_DU_CREDIT
+}
