@@ -61,11 +61,11 @@ begin
        where p.oid = to_regprocedure('public.ecrire_dotation_amortissement(uuid, integer, jsonb)')) is distinct from '003224434bcfa6fe945b16da31eecc0f' then
     raise exception 'ecritures_des_sorties : ecrire_dotation_amortissement n''a plus le corps sur lequel cette migration a été écrite : rien n''est remplacé.';
   end if;
-  if exists (select 1 from public.roles_comptables r where r.ordre in (360, 370, 380))
+  if exists (select 1 from public.roles_comptables r where r.ordre in (700, 710, 720))
      or exists (select 1 from public.roles_comptables r cross join unnest(r.racines) as u(racine)
                  where left('657', length(u.racine)) = u.racine or left('757', length(u.racine)) = u.racine
                     or left('462', length(u.racine)) = u.racine or left(u.racine, 3) in ('657', '757', '462')) then
-    raise exception 'Le catalogue des rôles porte déjà le rang 360, 370 ou 380, ou une racine qui commence ou prolonge 657, 757 ou 462 : le relire avant d''y poser les rôles de la sortie.';
+    raise exception 'Le catalogue des rôles porte déjà le rang 700, 710 ou 720, ou une racine qui commence ou prolonge 657, 757 ou 462 : le relire avant d''y poser les rôles de la sortie.';
   end if;
 end
 $garde$;
@@ -74,9 +74,9 @@ $garde$;
 -- La numérotation du PCG en vigueur : « Le montant net en résultant est porté au débit du compte 657 […]. Simultanément, le compte
 -- 757 […] est crédité par le débit du compte 462 "Créances sur cessions d'immobilisations" pour le prix de cession. »
 insert into public.roles_comptables (role, racines, compte_defaut, libelle_defaut, prefixe_auxiliaire_defaut, ordre)
-values ('valeur_des_immobilisations_cedees', array['657'], '657000', 'Valeurs comptables des immobilisations incorporelles et corporelles cédées', null, 360),
-       ('produits_des_cessions', array['757'], '757000', 'Produits des cessions d''immobilisations incorporelles et corporelles', null, 370),
-       ('creances_sur_cessions', array['462'], '462000', 'Créances sur cessions d''immobilisations', null, 380);
+values ('valeur_des_immobilisations_cedees', array['657'], '657000', 'Valeurs comptables des immobilisations incorporelles et corporelles cédées', null, 700),
+       ('produits_des_cessions', array['757'], '757000', 'Produits des cessions d''immobilisations incorporelles et corporelles', null, 710),
+       ('creances_sur_cessions', array['462'], '462000', 'Créances sur cessions d''immobilisations', null, 720);
 
 -- ══ 2. La source du brouillon ══
 -- En cascade depuis la sortie : la retirer (tant que son exercice n'est pas validé, sa garde le tient) retire son écriture proposée ;

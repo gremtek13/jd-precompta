@@ -17,9 +17,9 @@ export const ECRITURES_DES_SORTIES_PREVUES: boolean = false
 // LES TROIS RÔLES NEUFS du catalogue (`roles_comptables`), au plan de chaque dossier par défaut — tels que la migration les insère
 // (ecrituresDeLaSortie.test.ts les confronte). Les racines suivent la numérotation du règlement ANC n° 2022-06 (657, 757, 462), seule.
 export const ROLES_DE_LA_SORTIE = [
-  { role: 'valeur_des_immobilisations_cedees', racines: ['657'], compteDefaut: '657000', libelleDefaut: 'Valeurs comptables des immobilisations incorporelles et corporelles cédées', prefixeAuxiliaireDefaut: null, ordre: 360 },
-  { role: 'produits_des_cessions', racines: ['757'], compteDefaut: '757000', libelleDefaut: "Produits des cessions d'immobilisations incorporelles et corporelles", prefixeAuxiliaireDefaut: null, ordre: 370 },
-  { role: 'creances_sur_cessions', racines: ['462'], compteDefaut: '462000', libelleDefaut: "Créances sur cessions d'immobilisations", prefixeAuxiliaireDefaut: null, ordre: 380 },
+  { role: 'valeur_des_immobilisations_cedees', racines: ['657'], compteDefaut: '657000', libelleDefaut: 'Valeurs comptables des immobilisations incorporelles et corporelles cédées', prefixeAuxiliaireDefaut: null, ordre: 700 },
+  { role: 'produits_des_cessions', racines: ['757'], compteDefaut: '757000', libelleDefaut: "Produits des cessions d'immobilisations incorporelles et corporelles", prefixeAuxiliaireDefaut: null, ordre: 710 },
+  { role: 'creances_sur_cessions', racines: ['462'], compteDefaut: '462000', libelleDefaut: "Créances sur cessions d'immobilisations", prefixeAuxiliaireDefaut: null, ordre: 720 },
 ] as const satisfies readonly DefinitionRoleComptable[]
 
 export type CleRoleDeLaSortie = (typeof ROLES_DE_LA_SORTIE)[number]['role']

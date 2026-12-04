@@ -86,8 +86,14 @@ begin
            || ' ' || has_function_privilege('anon', 'public.ecrire_sortie_d_immobilisation(uuid, jsonb)', 'execute')::text
            || ' ' || has_function_privilege('authenticated', 'public.garder_sortie_citee_par_une_ecriture()', 'execute')::text
            || ' | ' || (select string_agg(r.role || ' ' || r.compte_defaut || ' ' || r.ordre, ',' order by r.ordre) from roles_comptables r
-                         where r.ordre between 360 and 380)$q$,
-        'OK', 'ecritures_brouillon_libre_hors_des_sorties=c,ecritures_brouillon_sortie=fc,ecritures_brouillon_sortie_hors_de_l_ouverture=c,ecritures_brouillon_sortie_sans_autre_source=c | _acces_avant_les_gardes,ecritures_brouillon_tient_sa_citation_sortie | true search_path=public true false false | valeur_des_immobilisations_cedees 657000 360,produits_des_cessions 757000 370,creances_sur_cessions 462000 380'),
+                         where r.role in ('valeur_des_immobilisations_cedees', 'produits_des_cessions', 'creances_sur_cessions'))$q$,
+        -- les paires des sources sœurs (INV2, LIA2, AFF2), attendues quand leur colonne est en base
+        'OK', concat_ws(',',
+          case when exists (select 1 from pg_attribute a where a.attrelid = 'public.ecritures_brouillon'::regclass and a.attname = 'affectation_id' and not a.attisdropped) then 'ecritures_brouillon_affectation_hors_des_sorties=c' end,
+          case when exists (select 1 from pg_attribute a where a.attrelid = 'public.ecritures_brouillon'::regclass and a.attname = 'operation_inventaire_id' and not a.attisdropped) then 'ecritures_brouillon_inventaire_hors_des_sorties=c' end,
+          'ecritures_brouillon_libre_hors_des_sorties=c,ecritures_brouillon_sortie=fc,ecritures_brouillon_sortie_hors_de_l_ouverture=c,ecritures_brouillon_sortie_sans_autre_source=c',
+          case when exists (select 1 from pg_attribute a where a.attrelid = 'public.ecritures_brouillon'::regclass and a.attname = 'stock_de_cloture_id' and not a.attisdropped) then 'ecritures_brouillon_stock_hors_des_sorties=c' end)
+        || ' | _acces_avant_les_gardes,ecritures_brouillon_tient_sa_citation_sortie | true search_path=public true false false | valeur_des_immobilisations_cedees 657000 700,produits_des_cessions 757000 710,creances_sur_cessions 462000 720'),
       (2, '2. en trésorerie : le complément et la sortie de l''actif, cinq lignes équilibrées, du jour de la sortie ; réécrite, remplacée',
         null, 'chef', format('select public.ecrire_sortie_d_immobilisation(%L, %L); select public.ecrire_sortie_d_immobilisation(%L, %L)', st, sortie_t, st, sortie_t),
         format(lignes_de, dt, st), 'OK', '5 32500.00 32500.00 5'),

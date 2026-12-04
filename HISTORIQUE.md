@@ -58761,7 +58761,9 @@ sans défaire l'export. Les mutations jetables du module, de l'écran, du plan e
 La migration n° 30 (`ecritures_des_sorties`, après SORTIE1) et `lib/ecrituresDeLaSortie.ts`, derrière `ECRITURES_DES_SORTIES_PREVUES` baissé,
 rien à l'écran. **Les comptes** : la conception disait 675 et 775 « à vérifier » ; le règlement ANC n° 2022-06 (exercices ouverts depuis le
 1er janvier 2025) les remplace par 657, 757 et 462 (commentaire de la classe 2 du PCG, recueil de l'ANC au 1er janvier 2025, p. 530) : trois
-rôles neufs du catalogue, ordres 360 à 380. **La dotation de l'année de sortie** entre dans l'écriture de la sortie, du 1er janvier à la
+rôles neufs du catalogue, aux rangs 700, 710 et 720 (le banc en chaîne a trouvé les rangs 360 à 380 d'abord choisis déjà pris par INV2,
+qui pose 360 à 410 : la seconde collée se refusait ; reprouvé sur une copie avec INV2, 26 puis 30, l'essai d'INV2 juste ; `rangsDuCatalogueDesRoles.test.ts` le dit désormais sans base,
+chaque insert du catalogue de l'export et des préparées lu). **La dotation de l'année de sortie** entre dans l'écriture de la sortie, du 1er janvier à la
 veille (SORTIE3-Q1, la recommandation prise), et `ecrire_dotation_amortissement` remplacée refuse celle du 31 décembre de cette année et des
 suivantes (le corps remplacé vérifié à l'empreinte ; `cumulReprisDesBiens.sql` attend le nouveau quand la n° 30 est en base). **En
 trésorerie**, le prix n'entre pas par la sortie, il viendra du crédit du relevé classé au 757 (SORTIE3-Q3) ; en engagement, 462 / 757 ; un
