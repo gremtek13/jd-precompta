@@ -11,6 +11,7 @@ import { calculerEvolutionMensuelle, soldesFinDeMois } from './tableauPilotage'
 import type { ANouveau, EcritureBrouillon } from './types'
 import { A_NOUVEAU_NON_VALIDE } from '../test/ecritures'
 import { SANS_VENTE_FACTUREE } from '../test/ventesFacturees'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // LA JAMBE DE BANQUE PAR COMPTE BANCAIRE : LES LECTEURS (MCB5, quatrième partie). Chaque lecteur des écritures reconnaît le
 // 512 propre de chaque compte bancaire comme de la banque ; drapeau baissé (la banque du rôle), la lecture d'hier.
@@ -65,8 +66,8 @@ describe('la piste d’audit', () => {
     const registre = (banques: BanquesDuDossier) => ({
       ouverture: null, immobilisations: [], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques,
     })
-    expect(pisteAudit([sansMouvement], [], [], [], registre(PAR_COMPTE))[0].manque).toContain('mouvement bancaire')
-    expect(pisteAudit([sansMouvement], [], [], [], registre(ROLE))[0].manque).not.toContain('mouvement bancaire')
+    expect(pisteAudit([sansMouvement], [], [], [], registre(PAR_COMPTE), PARTS_PERSONNELLES_ABSENTES)[0].manque).toContain('mouvement bancaire')
+    expect(pisteAudit([sansMouvement], [], [], [], registre(ROLE), PARTS_PERSONNELLES_ABSENTES)[0].manque).not.toContain('mouvement bancaire')
   })
 })
 

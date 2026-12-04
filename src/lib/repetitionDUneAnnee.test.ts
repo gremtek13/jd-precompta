@@ -259,7 +259,7 @@ beforeAll(() => {
     ouverture: A_NOUVEAUX[0].date,
     immobilisations: IMMOBILISATIONS, factures: PIECES, vehicules: VEHICULES, caisse: operationsDeCaisse, plan: PLAN, banques: { cas: 'role', compte: PLAN.banque, connus: null },
     ventes: { ecritures: composition.ecritures, factures, encaissements, exemplaires: [], transmissions: [], piecesCitees: AUCUNE_PIECE_CITEE },
-  })
+  }, PARTS_PERSONNELLES_ABSENTES)
   const etatDeLaCaisse: EtatDeLaCaisse = {
     compteCaisse: PLAN.caisse, ouvertures: [], operations: OPERATIONS_DE_CAISSE, mouvements: lignes, encaissements, factures,
   }

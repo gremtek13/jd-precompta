@@ -122,7 +122,7 @@ annuel et par véhicule, mieux tenu sur le véhicule que sur chaque pièce de ca
 1. La mise en production de la préparée (PARTND-migration), puis `types.ts`.
 2. Le moteur de la 2035 (`declaration2035.ts`) : la part déductible au poste, répartie par date de paiement ; l'estimation et
    la situation par le même calcul ; la CA3 (la TVA déductible de `partageDeLaPiece`).
-3. (Fait le 04/12/2026, sauf le FEC et la piste d'audit : ci-dessous.) Les écritures (`ecritures.ts`) : la ligne au 108 par date de paiement, reconnue par `estContrepartieDirigeant` et
+3. (Fait le 04/12/2026, le FEC et la piste d'audit compris : ci-dessous.) Les écritures (`ecritures.ts`) : la ligne au 108 par date de paiement, reconnue par `estContrepartieDirigeant` et
    `analyserEcritures` comme la contrepartie d'une note de frais ; la concordance de la 2035 et des écritures ; le FEC et la
    piste d'audit (la part citée, sa raison, sa trace).
 4. L'écran : un champ dans la fiche d'une pièce de dépense (`FichePiece.tsx`) — la raison, le nombre de repas ou la fraction,
@@ -178,10 +178,28 @@ annuel et par véhicule, mieux tenu sur le véhicule que sur chaque pièce de ca
   sous les champs du FEC d'un BNC (`CHAMPS_BNC_EXPORTES`, baissé), exige une même NatOp pour toutes les lignes d'une écriture et
   refuse un poste de la 2035 sur un compte ni de charge ni de produit : la ligne au 108 portera la NatOp de l'écriture, sans
   poste (PARTNDE3-Q2), à trancher avec le lot du FEC.
-- Restent : le FEC et la piste d'audit (la ligne au 108 dans `rangerParReglement` et `scinderParMode`, la part citée) ; la
+- Restent : (le FEC et la piste d'audit, faits : ci-dessous) ; la
   composition en engagement ; la copie de l'assistant (`supabase/functions/agent-comptable` : `lignesChargeProduitPourPiece`,
   `lignesTresoreriePourPiece`, `compenseesParDate`, `refusDeLaPartPersonnelle`, `tresorerieDesynchronisee`, `attenduDeLaPiece`,
   `analyserEcritures`, `lignesPourPiece`, et la lecture des parts) ; les points 1, 4 à 7 ; PARTNDE3-Q1 à Q3.
+
+### Le point 3, suite, fait le 04/12/2026 : le FEC et la piste d'audit (derrière le même drapeau)
+
+- PARTNDE3-Q2 (A), sans migration : la ligne au compte `exploitant` d'une pièce reste dans l'écriture de la pièce, sous sa
+  NatOp (« Dépense »), sans poste de la 2035. Éprouvé contre la copie de la règle de `valider_exercice` (`refusDesChampsBnc` :
+  aucun refus, ni `natop`, ni `poste_hors_resultat`) et contre `defautsDeNumerotation` (aucun déséquilibre). La base n'y oppose rien.
+- Le défaut réel était l'ordre : `rangerParReglement` et `scinderParMode` donnent à la dernière ligne partagée le reste de chaque
+  règlement, et rangeaient les comptes dans l'ordre alphabétique (108000 avant 6…). Le rang d'une ligne partagée est désormais :
+  la charge (0), la part au compte `exploitant` (1, reconnue dans le brouillon : ni la cible, ni la contrepartie d'une note de
+  frais), la TVA (2). Sans part, aucune ligne de rang 1 : l'ordre d'hier. La signature du FEC ne change pas (il ne recalcule
+  aucun montant) ; `fecFictif.test.ts`, `fecAuPlan.test.ts` et le FEC fictif d'`outils/fec` inchangés.
+- Exemple (repas de 25 € payé par la banque, part de 9,10 €) : 108000 débit 9,10 « Dépense » sans poste ; 625700 débit 15,90
+  « Dépense — Frais de réception, de représentation et de congrès » ; 512000 crédit 25,00 « Dépense » ; ModeRglt « Banque ».
+- La piste d'audit : `pisteAudit` prend les parts en paramètre OBLIGATOIRE (`partsPersonnellesAppelants.test.ts` l'exige) ;
+  chaque ligne d'une pièce qui porte une part cite la raison (liste fermée), le nombre de repas et les deux montants, ou la
+  fraction, puis la part et le total — jamais un texte libre ; une colonne « Part personnelle » n'apparaît au CSV que si une
+  ligne en porte, la piste d'hier à l'octet sinon. Parts illisibles : l'export de la piste se refuse dans l'onglet Écritures.
+- Reste ouverte PARTNDF-Q1 (ci-dessous).
 
 ## 9. Les questions au cabinet
 
@@ -230,3 +248,12 @@ migration, à poser avec le lot du FEC et la piste d'audit.
 s'y ajouterait en seconde ligne. Options : (A) une ligne nette au 108 par date, qui fait l'écriture d'hier moins la part (fait) ;
 (B) deux lignes au 108, la contrepartie et la part. Recommandation : (A) — l'exploitant ne s'est remboursé que la part
 professionnelle, et une ligne nette ne double pas un même compte dans l'écriture.
+
+**PARTNDF-Q1 — La note de frais à part personnelle remboursée par la banque à sa propre date.** Contexte : depuis NDF-Q1, une
+note de frais de l'exploitant ne justifie plus aucun mouvement, mais un ancien rapprochement peut subsister (l'attention
+`notes-de-frais-rapprochees`). Ses lignes au 108 se compensent par date (PARTNDE3-Q3) : la ligne nette d'une date de
+remboursement n'est plus une contrepartie reconnaissable, le FEC la range entière avec le règlement et l'écriture paraît
+déséquilibrée (`desequilibre`, que la validation refuse : visible, jamais muet). Options : (A) la génération retient une telle
+pièce, nommée sous « Générer », le cabinet défaisant l'ancien rapprochement ; (B) compenser par règlement et apprendre au FEC à
+ranger une ligne au 108 par ses montants ; (C) laisser ainsi. Recommandation : (A) — le cas n'existe que d'un rapprochement
+qu'on ne fait plus, et (B) ajoute une règle au FEC pour lui seul.

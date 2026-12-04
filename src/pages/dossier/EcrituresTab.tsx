@@ -954,6 +954,10 @@ export default function EcrituresTab({
         "L'export est annulé : la piste d'audit tairait le paiement qui justifie un crédit du relevé.",
       )
     }
+    // LA PART PERSONNELLE DES PIÈCES (conception 64, § 8, point 3) : la piste la cite sur les lignes de sa pièce. Non lue — le
+    // drapeau levé, des pièces lues sans la colonne —, l'export se refuse : la piste tairait d'où vient une ligne au compte de
+    // l'exploitant. Absentes le drapeau baissé : la piste d'hier.
+    if (partsDesPieces === null) throw new Error(`${MOTIF_DES_PARTS_PERSONNELLES} L'export de la piste d'audit est annulé.`)
     return genererPisteAuditCsv(citerLesPaiementsDansLaPiste(pisteAudit(
       ecrituresFiltrees, piecesExercice, mouvements.lignes, aNouveauxExercice,
       {
@@ -967,6 +971,7 @@ export default function EcrituresTab({
         caisse: operationsDuFec ?? OPERATIONS_DE_CAISSE_ABSENTES,
         plan: modele.plan, banques, ecrituresLibres: ecrituresLibresDesExports,
       },
+      partsDesPieces,
     ), ecrituresFiltrees, citations))
   }
 

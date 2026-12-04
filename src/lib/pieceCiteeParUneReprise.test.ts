@@ -188,7 +188,7 @@ describe('la pièce citée par une facture reprise ne compte que ses paiements (
       ouverture: null,
       immobilisations: [], factures: [], vehicules: [], ventes: { ...SANS_VENTE_FACTUREE, piecesCitees },
       caisse: OPERATIONS_DE_CAISSE_ABSENTES, plan: PLAN_PAR_DEFAUT, banques: { cas: 'role', compte: PLAN_PAR_DEFAUT.banque, connus: null },
-    }).filter((l) => l.pieceId === 'p1').map((l) => l.manque)
+    }, PARTS_PERSONNELLES_ABSENTES).filter((l) => l.pieceId === 'p1').map((l) => l.manque)
     expect(piste(ventes.piecesCitees)).toEqual([[]])
     expect(piste(AUCUNE_PIECE_CITEE)).toEqual([['écriture']])
   })

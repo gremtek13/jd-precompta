@@ -27,6 +27,8 @@ const MOTEURS: Record<string, { position: number; arguments: number }> = {
   analyserEcritures: { position: 8, arguments: 9 },
   lignesPourPiece: { position: 7, arguments: 8 },
   lignesChargeProduitPourPiece: { position: 6, arguments: 7 },
+  // La piste d'audit (§ 8, point 3) : elle cite la part sur les lignes de sa pièce ; sans les parts, elle la tairait.
+  pisteAudit: { position: 5, arguments: 6 },
 }
 const ABSENTES = /^(PARTS_PERSONNELLES_ABSENTES|\{\s*etat:\s*'absentes'\s*\})$/
 
@@ -44,13 +46,17 @@ function appels(): Appel[] {
   const trouves: Appel[] = []
   for (const chemin of sources(RACINE)) {
     const texte = readFileSync(chemin, 'utf8')
-    if (!/calculerDeclaration2035|calculerSituationIntermediaire|chargesParPostePourAnnee|pieceIdsImmobilisees|ecrituresAGenerer|analyserEcritures|lignesPourPiece|lignesChargeProduitPourPiece/.test(texte)) continue
+    if (!/calculerDeclaration2035|calculerSituationIntermediaire|chargesParPostePourAnnee|pieceIdsImmobilisees|ecrituresAGenerer|analyserEcritures|lignesPourPiece|lignesChargeProduitPourPiece|pisteAudit/.test(texte)) continue
     const f = ts.createSourceFile(chemin, texte, ts.ScriptTarget.Latest, true, chemin.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
     const ajouter = (noeud: ts.Node, moteur: string, parts: string | null) => trouves.push({
       fichier: relative(RACINE, chemin), ligne: f.getLineAndCharacterOfPosition(noeud.getStart()).line + 1, moteur, parts,
     })
+    // `pisteAudit` est aussi le nom d'une prop du bouton du paquet d'archive (un rappel sans argument) : seul l'appel de la
+    // fonction de lib/pisteAudit.ts compte, dans un fichier qui l'importe (ou le module lui-même).
+    const importeLaPiste = /import\s*\{[^}]*\bpisteAudit\b[^}]*\}\s*from\s*'[^']*\/pisteAudit'/.test(texte) || chemin.endsWith('pisteAudit.ts')
     const visiter = (noeud: ts.Node) => {
-      if (ts.isCallExpression(noeud) && ts.isIdentifier(noeud.expression) && Object.hasOwn(MOTEURS, noeud.expression.text)) {
+      if (ts.isCallExpression(noeud) && ts.isIdentifier(noeud.expression) && Object.hasOwn(MOTEURS, noeud.expression.text)
+        && (noeud.expression.text !== 'pisteAudit' || importeLaPiste)) {
         const m = MOTEURS[noeud.expression.text]
         // Une autre forme (la 2035 d'hier, un appel tronqué) est une faute : `parts` nul.
         ajouter(noeud, noeud.expression.text, noeud.arguments.length === m.arguments ? noeud.arguments[m.position].getText(f) : null)
@@ -84,10 +90,10 @@ describe('la part personnelle passée par chaque appelant des moteurs (conceptio
     for (const fichier of ['pages/dossier/FinancementTab.tsx', 'pages/dossier/EstimationTab.tsx', 'pages/dossier/TvaTab.tsx']) {
       expect([fichier, tous.some((a) => a.fichier === fichier)]).toEqual([fichier, true])
     }
-    // Les écritures (§ 8, point 3) : l'onglet Écritures (la génération, l'analyse, « Régénérer »), les préalables, la Vue
+    // Les écritures (§ 8, point 3) : l'onglet Écritures (la génération, l'analyse, la piste d'audit, « Régénérer »), les préalables, la Vue
     // d'ensemble ; lib/ecritures.ts lui-même passe les parts qu'il reçoit.
     expect(tous.filter((a) => a.fichier === 'pages/dossier/EcrituresTab.tsx').map((a) => [a.moteur, a.parts]))
-      .toEqual([['ecrituresAGenerer', 'parts'], ['analyserEcritures', 'parts'], ['lignesPourPiece', 'parts']])
+      .toEqual([['ecrituresAGenerer', 'parts'], ['analyserEcritures', 'parts'], ['pisteAudit', 'partsDesPieces'], ['lignesPourPiece', 'parts']])
     expect(tous.filter((a) => a.fichier === 'lib/prealablesValidation.ts').map((a) => [a.moteur, a.parts]))
       .toEqual([['analyserEcritures', 'partsDesPieces']])
     expect(tous.filter((a) => a.fichier === 'lib/pointsDeLaChecklist.ts').map((a) => a.moteur)).toEqual(['analyserEcritures'])

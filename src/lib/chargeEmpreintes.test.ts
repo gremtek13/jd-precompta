@@ -242,7 +242,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       immobilisations: a.immobilisations, factures: a.pieces, vehicules: [], caisse: operationsDeCaisse, plan: PLAN, banques: BANQUES,
       ventes: { ecritures: a.compositionDesVentes, factures: a.factures, encaissements: a.encaissements, exemplaires: [], transmissions: [], piecesCitees: AUCUNE_PIECE_CITEE },
       ecrituresLibres: a.libres,
-    })),
+    }, PARTS_PERSONNELLES_ABSENTES)),
     checklist: empreinte(pointsDeLaChecklist({
       notesDeFrais: { etat: 'sans_objet' as const },
       piecesValidees: a.pieces, piecesAValider: [], cotisations: a.cotisations, lignes: a.lignes, relevesIncoherents: [], controlesReleves: a.controles,
