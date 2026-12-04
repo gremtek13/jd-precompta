@@ -825,6 +825,10 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
   'pages/NouveauMotDePasse.tsx': 'ne lit rien ; change le mot de passe à la soumission du formulaire',
   'pages/CodeDeConnexion.tsx': 'reçoit les appareils que porte la session ; ne vérifiez le code qu’à la soumission du formulaire',
   'pages/RestaurationCard.tsx': 'lit le fichier choisi et écrit sur un clic',
+  'components/SousLaLectureDuDossier.tsx': 'la porte de trois routes du client (B6b) : drapeau `LECTURES_DU_CLIENT_RESSERREES` '
+    + 'baissé, aucun appel ; levé, elle relit la case « Dossier » et ne monte l’écran que sur la case vraie — « Chargement… » avant, '
+    + 'la phrase de la route fermée ou de la portée illisible sinon, jamais une liste ni un vide ; aucun geste à elle '
+    + '(SousLaLectureDuDossier.test.tsx joue les quatre états)',
   'pages/dossier/SauvegardeCard.tsx': 'lit le dossier entier sur le clic « Télécharger la sauvegarde »',
   'pages/dossier/PaquetDArchiveBouton.tsx': 'lit l’exercice validé et ses pièces sur le clic « Paquet d’archive » '
     + '(lib/paquetDArchiveLecture.ts : lue en partie, aucun paquet ; PaquetDArchiveBouton.test.tsx) ; n’écrit rien en base',
