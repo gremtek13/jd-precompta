@@ -55,9 +55,18 @@ begin
     -- `create-client-access` les insère.
     insert into dossiers (id, nom, cabinet_id) values
       (da::uuid, 'ESSAI MCB1 DA', cabinet), (db::uuid, 'ESSAI MCB1 DB', cabinet);
-    insert into memberships (id, user_id, dossier_id, role, email, droit_banque) values
-      (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-mcb1-a@example.test', true),
-      (acces_b::uuid, client::uuid, db::uuid, 'client', 'essai-mcb1-b@example.test', false);
+    -- B6a (préparée) : « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) ; sous la migration,
+    -- les accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, le jeu d'hier.
+    if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+               and attname = 'droit_dossier' and not attisdropped) then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_banque, droit_dossier) values
+        (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-mcb1-a@example.test', true, true),
+        (acces_b::uuid, client::uuid, db::uuid, 'client', 'essai-mcb1-b@example.test', false, true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email, droit_banque) values
+        (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-mcb1-a@example.test', true),
+        (acces_b::uuid, client::uuid, db::uuid, 'client', 'essai-mcb1-b@example.test', false);
+    end if;
 
     -- Une étape : {rang, étape, ce que le CHEF pose d'abord (sous sa session), le profil — `chef`, `chef_simple` (un chef du
     -- cabinet qui n'est pas super-administrateur : le compte client rattaché au cabinet le temps de la sous-transaction),

@@ -41,8 +41,11 @@ declare
   e record; v_code text; v_msg text; v_req text; v_pose text; v_obs text;
   verdicts jsonb := '[]'::jsonb;
   -- Le refus « aucun droit » de la forme à cinq, et de celle à quatre qui l'appelle : les quatre cases de C4a, ou les sept de
-  -- B1 (`trois_cases_de_l_acces`), dont la forme à huit écrit seule et que les autres appellent.
+  -- B1 (`trois_cases_de_l_acces`), dont la forme à huit écrit seule et que les autres appellent, ou les huit de B6a
+  -- (`case_dossier_de_l_acces`, préparée), dont la forme à neuf écrit seule.
   aucun_droit constant text := case
+    when to_regprocedure('public.changer_droits_acces(uuid, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)') is not null
+      then 'Aucun droit à changer : précise « Ventes », « Banque », « Caisse », « Comptes », « Achats », « Notes de frais », « Documents » ou « Dossier ».'
     when to_regprocedure('public.changer_droits_acces(uuid, boolean, boolean, boolean, boolean, boolean, boolean, boolean)') is not null
       then 'Aucun droit à changer : précise « Ventes », « Banque », « Caisse », « Comptes », « Achats », « Notes de frais » ou « Documents ».'
     else 'Aucun droit à changer : précise « Ventes », « Banque », « Caisse » ou « Comptes ».' end;
@@ -59,9 +62,18 @@ begin
     insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais, statut_tva, ventes_par_les_factures) values
       (dc::uuid, 'ESSAI SITUATIONS PUBLIÉES DC', cabinet, 'tresorerie', '455000', 'exonere', true),
       (ds::uuid, 'ESSAI SITUATIONS PUBLIÉES DS', cabinet, 'tresorerie', '455000', 'exonere', true);
-    insert into memberships (id, user_id, dossier_id, role, email, droit_comptes) values
-      (acces_c::uuid, client::uuid, dc::uuid, 'client', 'essai-situations-c@example.test', true),
-      (acces_s::uuid, client::uuid, ds::uuid, 'client', 'essai-situations-s@example.test', false);
+    -- B6a (préparée) : « Banque », que le rang 27 coche, suppose « Dossier » (23514) ; sous la migration, les accès d'essai
+    -- la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, le jeu d'hier.
+    if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+               and attname = 'droit_dossier' and not attisdropped) then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_comptes, droit_dossier) values
+        (acces_c::uuid, client::uuid, dc::uuid, 'client', 'essai-situations-c@example.test', true, true),
+        (acces_s::uuid, client::uuid, ds::uuid, 'client', 'essai-situations-s@example.test', false, true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email, droit_comptes) values
+        (acces_c::uuid, client::uuid, dc::uuid, 'client', 'essai-situations-c@example.test', true),
+        (acces_s::uuid, client::uuid, ds::uuid, 'client', 'essai-situations-s@example.test', false);
+    end if;
 
     -- Une étape : {rang, étape, ce que le CHEF pose d'abord (super-administrateur, sous sa session), le profil — `chef`,
     -- `chef_simple` (le compte client rattaché au cabinet, le temps de l'étape), `client`, `inconnu` (un compte connecté sans

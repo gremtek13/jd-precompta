@@ -115,8 +115,16 @@ begin
       (dr::uuid, 'ESSAI A8CQ1 DR', cabinet, 'tresorerie', '455000', true, 'redevable', '12345678200010',
        'ESSAI A8CQ1 ADRESSE DR', '5710', 'ESSAI A8CQ1 SOCIÉTÉ DR'),
       (dov::uuid, 'ESSAI A8CQ1 DO', cabinet, 'tresorerie', '455000', false, 'redevable', null, null, null, null);
-    insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_banque) values
-      (acces::uuid, client::uuid, dr::uuid, 'client', 'essai-a8cq1@example.test', false, false);
+    -- B6a (préparée) : « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) ; sous la migration,
+    -- les accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, le jeu d'hier.
+    if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+               and attname = 'droit_dossier' and not attisdropped) then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_banque, droit_dossier) values
+        (acces::uuid, client::uuid, dr::uuid, 'client', 'essai-a8cq1@example.test', false, false, true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_banque) values
+        (acces::uuid, client::uuid, dr::uuid, 'client', 'essai-a8cq1@example.test', false, false);
+    end if;
     insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, statut, date_piece, montant_ttc) values
       (pv1::uuid, dr::uuid, dr || '/essai-a8cq1-r-sans-1.pdf', 'essai-a8cq1-r-sans-1.pdf', 'vente', 'a_valider', reprise - 10, 120),
       (pv2::uuid, dr::uuid, dr || '/essai-a8cq1-r-serv-1.pdf', 'essai-a8cq1-r-serv-1.pdf', 'vente', 'a_valider', reprise - 10, 1420);

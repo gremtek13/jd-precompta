@@ -4,6 +4,7 @@ import { fichiersDuSchema, fichiersPrepares } from '../test/schema'
 import {
   FONCTIONS_EDGE,
   MODULE_DE_LA_CASE,
+  MODULE_DES_CASES_PREPAREES,
   MODULE_DE_LA_FONCTION,
   MODULE_DE_LA_ROUTE,
   MODULE_DE_LA_ROUTE_DU_CABINET,
@@ -141,8 +142,18 @@ export function colonnesDesDroits(fichiers: readonly { texte: string }[]): strin
   return vues
 }
 
+/** Les fautes des cases, selon les deux déclarations : celle des cases que `Domaine` connaît, celle des cases préparées
+ *  (`MODULE_DES_CASES_PREPAREES`, B6a) ; une case déclarée aux deux est une faute. */
+export function fautesDesCasesSelon(fichiers: readonly { texte: string }[], declarees: Readonly<Record<string, string>>,
+  preparees: Readonly<Record<string, string>>): string[] {
+  return [
+    ...Object.keys(preparees).filter((d) => Object.hasOwn(declarees, d)).map((d) => `la case « droit_${d} » déclarée deux fois`),
+    ...ecarts('la case', colonnesDesDroits(fichiers), [...Object.keys(declarees), ...Object.keys(preparees)].map((d) => `droit_${d}`)),
+  ]
+}
+
 export function fautesDesCases(fichiers: readonly { texte: string }[]): string[] {
-  return ecarts('la case', colonnesDesDroits(fichiers), Object.keys(MODULE_DE_LA_CASE).map((d) => `droit_${d}`))
+  return fautesDesCasesSelon(fichiers, MODULE_DE_LA_CASE, MODULE_DES_CASES_PREPAREES)
 }
 
 // ── Les Edge Functions ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -273,6 +284,15 @@ describe('le relevé, éprouvé par des défauts plantés', () => {
     expect(fautesDesCases(plantee)).toEqual(['la case « droit_nouveau » sans module'])
     // Citée en commentaire, elle n'est pas ajoutée.
     expect(fautesDesCases([...MIGRATIONS, { texte: '-- add column droit_cite boolean' }])).toEqual([])
+  })
+
+  it('une case préparée (B6a) : sans sa déclaration, une faute ; déclarée aux deux tables, une faute', () => {
+    expect(colonnesDesDroits(MIGRATIONS)).toContain('droit_dossier')
+    expect(MODULE_DES_CASES_PREPAREES).toEqual({ dossier: 'socle' })
+    expect(fautesDesCasesSelon(MIGRATIONS, MODULE_DE_LA_CASE, {})).toEqual(['la case « droit_dossier » sans module'])
+    expect(fautesDesCasesSelon(MIGRATIONS, { ...MODULE_DE_LA_CASE, dossier: 'socle' }, MODULE_DES_CASES_PREPAREES))
+      .toEqual(['la case « droit_dossier » déclarée deux fois'])
+    expect(fautesDesCasesSelon(MIGRATIONS, { ...MODULE_DE_LA_CASE, dossier: 'socle' }, {})).toEqual([])
   })
 
   it('une Edge Function ajoutée sans module, ou retirée en gardant le sien ; un usage de send-email sans module ; un type admis hors de QUI_PEUT_QUOI', () => {

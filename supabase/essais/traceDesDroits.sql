@@ -64,7 +64,8 @@ declare
               when t.auteur_id::text = '{CLIENT}' then 'le compte d''essai' else 'un autre' end
       || case when t.fait_le = now() then '' else ' le ' || to_char(t.fait_le at time zone 'UTC', 'YYYY-MM-DD') end,
       ', ' order by t.dossier_id, t.acces_id, t.droit, t.geste, t.coche desc), 'rien')
-    from trace_des_droits t where t.dossier_id in ('{DT}', '{DU}') and t.droit <> 'acces'$r$;
+    from trace_des_droits t where t.dossier_id in ('{DT}', '{DU}') and t.droit <> 'acces'
+      and not (t.droit = 'dossier' and t.geste = 'creation' and t.acces_id in ('{A}', '{B}'))$r$;
   -- La même, des seules lignes de l'accès lui-même (« acces », P1T-Q2) : l'ordre ajoute le compte, deux créations d'un même
   -- accès (un accès emporté vers un autre compte) pouvant tomber au même instant.
   resume_acces constant text := $r$select coalesce(string_agg(
@@ -97,20 +98,28 @@ declare
     values ('{DT}', '{A}', '{CLIENT}', 'banque', true, 'changement') returning 'insérée'$q$;
   reecrire constant text := $q$with t as (update trace_des_droits set coche = false where dossier_id = '{DT}' returning 1)
     select count(*)::text from t$q$;
-  -- Les lignes des cases (celle de l'arrivée de l'accès du jeu, P1T-Q2, se compte à part, étapes 41 et suivantes).
-  lire constant text := $q$select count(*)::text from trace_des_droits where dossier_id = '{DT}' and droit <> 'acces'$q$;
+  -- Les lignes des cases (celle de l'arrivée de l'accès du jeu, P1T-Q2, se compte à part, étapes 41 et suivantes ; sous
+  -- B6a, la case « Dossier » que les accès du jeu portent dès leur arrivée se tait, comme dans le résumé).
+  lire constant text := $q$select count(*)::text from trace_des_droits where dossier_id = '{DT}' and droit <> 'acces'
+    and not (droit = 'dossier' and geste = 'creation' and acces_id in ('{A}', '{B}'))$q$;
   ligne_lue constant text := 'DT A banque cochée changement par sans session';
   refus_garde constant text := 'La trace des droits ne s''écrit que par l''écriture des droits d''un accès.';
   refus_reecriture constant text := 'La trace des droits ne se réécrit pas : une ligne ne part qu''avec son dossier.';
-  -- L'état des cases : P1-trace seule, puis C4a (« Comptes »), puis B1 (« Achats », « Notes de frais », « Documents ») —
-  -- chacune étend la fonction et le déclencheur de la trace (rangs 38 à 40).
+  -- L'état des cases : P1-trace seule, puis C4a (« Comptes »), puis B1 (« Achats », « Notes de frais », « Documents »), puis
+  -- B6a (« Dossier », préparée) — chacune étend la fonction et le déclencheur de la trace (rangs 38 à 40). Sous B6a,
+  -- « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) : les deux accès du jeu la portent dès leur arrivée,
+  -- comme les accès d'avant la migration la reçoivent (B6-Q8), et le résumé tait leurs deux lignes « creation » de cette
+  -- case comme JEU tait leur arrivée ; les accès que les rangs 17 et 18 insèrent la portent aussi, et leur ligne se lit.
   etat constant text := case
+    when exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass and a.attname = 'droit_dossier' and not a.attisdropped) then 'b6a'
     when exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass and a.attname = 'droit_documents' and not a.attisdropped) then 'b1'
     when exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass and a.attname = 'droit_comptes' and not a.attisdropped) then 'c4a'
     else 'p1' end;
-  tracer_attendu constant text := case etat when 'b1' then '2e86432a422c1d5d0371bb769e6053f1' when 'c4a' then '808b209e76b5ddaa079dc2cfac01e934'
-    else '0ef7ead57a5829ec8fed54fd7e561371' end;
-  colonnes_tracees constant text := case etat when 'b1' then 'droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents'
+  tracer_attendu constant text := case etat when 'b6a' then '4c575eefcc82628ed5f5bdd501fa4a10' when 'b1' then '2e86432a422c1d5d0371bb769e6053f1'
+    when 'c4a' then '808b209e76b5ddaa079dc2cfac01e934' else '0ef7ead57a5829ec8fed54fd7e561371' end;
+  colonnes_tracees constant text := case etat
+    when 'b6a' then 'droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents, droit_dossier'
+    when 'b1' then 'droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents'
     when 'c4a' then 'droit_ventes, droit_banque, droit_caisse, droit_comptes' else 'droit_ventes, droit_banque, droit_caisse' end;
   -- Les déclencheurs de memberships : les deux gardes, la trace, et, la migration `adresse_des_acces_retires` (P1T-E2) en
   -- base, le sien, rangé après celui de la trace.
@@ -125,13 +134,17 @@ declare
     || case when to_regprocedure('public.garder_dossier_conserve()') is not null then 'memberships_dossier_conserve, ' else '' end
     || case when to_regprocedure('public.garder_acces_au_dossier_du_cabinet()') is null then ''
       else 'memberships_dossier_du_cabinet, ' end
-    || 'memberships_droit_caisse, memberships_droit_ventes, memberships_trace_des_droits'
+    || 'memberships_droit_caisse, ' || case when etat = 'b6a' then 'memberships_droit_dossier, ' else '' end
+    || 'memberships_droit_ventes, memberships_trace_des_droits'
     || case when to_regprocedure('public.tracer_les_acces()') is null then '' else ', memberships_trace_des_droits_acces' end
     || case when to_regclass('public.adresses_des_acces_retires') is null then '' else ', memberships_trace_des_droits_adresse' end;
-  -- La contrainte du droit : les sept cases de P1-trace, et « acces » depuis P1T-Q2.
+  -- La contrainte du droit : les sept cases de P1-trace, « dossier » depuis B6a (préparée), et « acces » depuis P1T-Q2.
   contrainte_du_droit constant text := 'trace_des_droits_droit CHECK ((droit = ANY (ARRAY[''ventes''::text, ''banque''::text, ''caisse''::text, ''comptes''::text, ''achats''::text, ''frais''::text, ''documents''::text'
+    || case when etat = 'b6a' then ', ''dossier''::text' else '' end
     || case when to_regprocedure('public.tracer_les_acces()') is null then '' else ', ''acces''::text' end || '])))';
-  cases_lues constant text := case etat when 'b1' then 'droit_achats, droit_banque, droit_caisse, droit_comptes, droit_documents, droit_frais, droit_ventes'
+  cases_lues constant text := case etat
+    when 'b6a' then 'droit_achats, droit_banque, droit_caisse, droit_comptes, droit_documents, droit_dossier, droit_frais, droit_ventes'
+    when 'b1' then 'droit_achats, droit_banque, droit_caisse, droit_comptes, droit_documents, droit_frais, droit_ventes'
     when 'c4a' then 'droit_banque, droit_caisse, droit_comptes, droit_ventes' else 'droit_banque, droit_caisse, droit_ventes' end;
 begin
   if to_regclass('public.trace_des_droits') is null then
@@ -155,9 +168,15 @@ begin
     insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais, statut_tva, ventes_par_les_factures) values
       (dt::uuid, 'ESSAI TRACE DES DROITS DT', cabinet, 'tresorerie', '455000', 'exonere', true),
       (du::uuid, 'ESSAI TRACE DES DROITS DU', cabinet, 'tresorerie', '455000', 'exonere', true);
-    insert into memberships (id, user_id, dossier_id, role, email) values
-      (acces_a::uuid, client::uuid, dt::uuid, 'client', 'essai-trace-a@example.test'),
-      (acces_b::uuid, client::uuid, du::uuid, 'client', 'essai-trace-b@example.test');
+    if etat = 'b6a' then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_dossier) values
+        (acces_a::uuid, client::uuid, dt::uuid, 'client', 'essai-trace-a@example.test', true),
+        (acces_b::uuid, client::uuid, du::uuid, 'client', 'essai-trace-b@example.test', true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email) values
+        (acces_a::uuid, client::uuid, dt::uuid, 'client', 'essai-trace-a@example.test'),
+        (acces_b::uuid, client::uuid, du::uuid, 'client', 'essai-trace-b@example.test');
+    end if;
 
     -- Une étape : {rang, profil — `chef` (super-administrateur), `chef_simple` (un chef qui ne l'est pas), `membre` (affecté
     -- à DT), `membre_ailleurs` (affecté à DU seul), `client`, `service` (le rôle des Edge Functions), `anon`, ou
@@ -209,13 +228,20 @@ begin
   values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test', true) returning 1) select count(*)::text from m$q$, 'R', 'OK',
         '1 | DT N(chef) banque cochée creation par le compte d''essai'),
       (17, 'proprietaire', '17. le propriétaire insère un accès qui porte « Caisse » : tracé en création, sans auteur', null,
-        $q$with m as (insert into memberships (id, user_id, dossier_id, role, email, droit_caisse)
-  values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test', true) returning 1) select count(*)::text from m$q$, 'R', 'OK',
-        '1 | DT N(chef) caisse cochée creation par sans session'),
+        case when etat = 'b6a' then $q$with m as (insert into memberships (id, user_id, dossier_id, role, email, droit_caisse, droit_dossier)
+  values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test', true, true) returning 1) select count(*)::text from m$q$
+          else $q$with m as (insert into memberships (id, user_id, dossier_id, role, email, droit_caisse)
+  values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test', true) returning 1) select count(*)::text from m$q$ end, 'R', 'OK',
+        '1 | DT N(chef) caisse cochée creation par sans session'
+          || case when etat = 'b6a' then ', DT N(chef) dossier cochée creation par sans session' else '' end),
       (18, 'service', '18. le rôle des Edge Functions insère un accès qui porte « Ventes » et « Banque » : deux lignes, sans auteur', null,
-        $q$with m as (insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_banque)
-  values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test', true, true) returning 1) select count(*)::text from m$q$, 'R', 'OK',
-        '1 | DT N(chef) banque cochée creation par sans session, DT N(chef) ventes cochée creation par sans session'),
+        case when etat = 'b6a' then $q$with m as (insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_banque, droit_dossier)
+  values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test', true, true, true) returning 1) select count(*)::text from m$q$
+          else $q$with m as (insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_banque)
+  values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test', true, true) returning 1) select count(*)::text from m$q$ end, 'R', 'OK',
+        '1 | DT N(chef) banque cochée creation par sans session, '
+          || case when etat = 'b6a' then 'DT N(chef) dossier cochée creation par sans session, ' else '' end
+          || 'DT N(chef) ventes cochée creation par sans session'),
       (19, 'proprietaire', '19. un accès qui porte « Banque » emporté vers un autre dossier : « retrait » de l''un, « creation » dans l''autre', 'POSE_N',
         $q$with m as (update memberships set dossier_id = '{DU}' where id = '{N}' returning 1) select count(*)::text from m$q$, 'R', 'OK',
         '1 | DT N(chef) banque décochée retrait par sans session, DU N(chef) banque cochée creation par sans session'),

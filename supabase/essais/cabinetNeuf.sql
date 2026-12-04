@@ -271,7 +271,8 @@ begin
       -- Les fonctions de migrations PRÉPARÉES, que le banc des préparées (outils/preparees/banc.py, la chaîne) rencontre :
       -- EXD2 (`exercices_du_dossier`) refuse en 42501 hors des dossiers que le compte administre depuis REPET6-Q1 (A)
       -- (04/12/2026 ; elle rendait nul ou rien), le cas commun ; C7 (`deux_facteurs_exiges`) ne dit que l'appelant lui-même
-      -- — le chef neuf, qui n'a aucune exigence ; B2 (`documents_et_demandes`), faux. Chacune à sa valeur exacte, jamais un motif.
+      -- — le chef neuf, qui n'a aucune exigence ; B2 (`documents_et_demandes`), faux ; B6a (`case_dossier_de_l_acces`), le prédicat `lit_le_dossier`, faux. Chacune à sa valeur exacte, jamais un motif.
+      when 'lit_le_dossier' then o = 'RENDU false'
       when 'deux_facteurs_satisfaits' then o = 'RENDU true'
       when 'deux_facteurs_avant_requete' then o = 'RENDU '
       when 'ma_double_authentification' then o = 'RENDU {"espace": "cabinet", "exigee": false, "satisfaite": true}'

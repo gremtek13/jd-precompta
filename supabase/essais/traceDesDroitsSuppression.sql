@@ -47,7 +47,13 @@ declare
               when t.auteur_id::text = '{CLIENT}' then 'le compte d''essai' else 'un autre' end
       || case when t.fait_le = now() then '' else ' le ' || to_char(t.fait_le at time zone 'UTC', 'YYYY-MM-DD') end,
       ', ' order by t.dossier_id, t.acces_id, t.droit, t.geste, t.coche desc), 'rien')
-    from trace_des_droits t where t.dossier_id in ('{DT}', '{DU}') and t.droit <> 'acces'$r$;
+    from trace_des_droits t where t.dossier_id in ('{DT}', '{DU}') and t.droit <> 'acces'
+      and not (t.droit = 'dossier' and t.acces_id in ('{A}', '{B}'))$r$;
+  -- Sous B6a (préparée), « Banque » et « Caisse » supposent « Dossier » (23514) : les deux accès du jeu la portent dès leur
+  -- arrivée, comme les accès d'avant la migration la reçoivent (B6-Q8), et le résumé tait les lignes de cette case du jeu
+  -- (son arrivée, son retrait avec l'accès) ; sans la migration, rien ne change.
+  b6a constant boolean := exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass
+    and a.attname = 'droit_dossier' and not a.attisdropped);
   -- La même, des seules lignes de l'accès lui-même (« acces », P1T-Q2, migration `arrivee_et_depart_des_acces`, préparée).
   resume_acces constant text := $r$select coalesce(string_agg(
       case t.dossier_id::text when '{DT}' then 'DT' when '{DU}' then 'DU' else '?' end
@@ -98,9 +104,15 @@ begin
     insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais, statut_tva, ventes_par_les_factures) values
       (dt::uuid, 'ESSAI TRACE DES DROITS DT', cabinet, 'tresorerie', '455000', 'exonere', true),
       (du::uuid, 'ESSAI TRACE DES DROITS DU', cabinet, 'tresorerie', '455000', 'exonere', true);
-    insert into memberships (id, user_id, dossier_id, role, email) values
-      (acces_a::uuid, client::uuid, dt::uuid, 'client', 'essai-trace-a@example.test'),
-      (acces_b::uuid, client::uuid, du::uuid, 'client', 'essai-trace-b@example.test');
+    if b6a then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_dossier) values
+        (acces_a::uuid, client::uuid, dt::uuid, 'client', 'essai-trace-a@example.test', true),
+        (acces_b::uuid, client::uuid, du::uuid, 'client', 'essai-trace-b@example.test', true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email) values
+        (acces_a::uuid, client::uuid, dt::uuid, 'client', 'essai-trace-a@example.test'),
+        (acces_b::uuid, client::uuid, du::uuid, 'client', 'essai-trace-b@example.test');
+    end if;
 
     -- Une étape : {rang, profil — `chef` (super-administrateur), `chef_simple` (un chef qui ne l'est pas), `membre` (affecté
     -- à DT), `membre_ailleurs` (affecté à DU seul), `client`, `service` (le rôle des Edge Functions), `anon`, ou

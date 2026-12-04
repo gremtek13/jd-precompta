@@ -37,7 +37,15 @@ declare
   acces_a constant uuid := 'b1ca0000-0000-4000-8051-0000000000a1';
   acces_b constant uuid := 'b1ca0000-0000-4000-8051-0000000000b1';
   huit constant text := 'public.changer_droits_acces(uuid, boolean, boolean, boolean, boolean, boolean, boolean, boolean)';
-  aucun_droit constant text := 'Aucun droit à changer : précise « Ventes », « Banque », « Caisse », « Comptes », « Achats », « Notes de frais » ou « Documents ».';
+  -- B6a (`case_dossier_de_l_acces`, préparée) : une neuvième case, « Dossier », que « Banque », « Caisse » et « Achats »
+  -- supposent (23514). En base, les deux accès du jeu la portent dès leur arrivée (comme les accès d'avant la migration la
+  -- reçoivent, B6-Q8), la trace les tait (rang 5), la forme à neuf écrit seule (rangs 2 et 7), `droits_sur_le_dossier` rend
+  -- une clé de plus (rang 11), la contrainte et le déclencheur de la trace la nomment (rang 15) ; caseDossier.sql la juge.
+  b6a constant boolean := exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass
+    and a.attname = 'droit_dossier' and not a.attisdropped);
+  aucun_droit constant text := case when b6a
+    then 'Aucun droit à changer : précise « Ventes », « Banque », « Caisse », « Comptes », « Achats », « Notes de frais », « Documents » ou « Dossier ».'
+    else 'Aucun droit à changer : précise « Ventes », « Banque », « Caisse », « Comptes », « Achats », « Notes de frais » ou « Documents ».' end;
   verdicts jsonb := '[]'::jsonb;
   -- L'accès relu par le propriétaire : ses sept cases, dans l'ordre des colonnes (« t » ou « f »).
   cases constant text := $c$select concat_ws(' ', m.droit_ventes, m.droit_banque, m.droit_caisse, m.droit_comptes, m.droit_achats, m.droit_frais, m.droit_documents) from memberships m where m.id = $1$c$;
@@ -45,7 +53,8 @@ declare
   trace constant text := $t$select coalesce(string_agg(case t.acces_id when $1 then 'A' when $2 then 'B' else '?' end || ' ' || t.droit || ' '
       || case when t.coche then 'cochée' else 'décochée' end || ' ' || t.geste || ' par '
       || case when t.auteur_id is null then 'sans session' when t.auteur_id = $3 then 'le chef' else 'un autre' end,
-      ', ' order by t.acces_id, t.droit, t.geste, t.coche desc), 'rien') from trace_des_droits t where t.dossier_id in ($4, $5)$t$;
+      ', ' order by t.acces_id, t.droit, t.geste, t.coche desc), 'rien') from trace_des_droits t where t.dossier_id in ($4, $5)
+      and not (t.droit = 'dossier' and t.acces_id in ($1, $2))$t$;
   obs text; obs2 text; code text; rendu public.memberships; vues_sans jsonb := '{}'::jsonb; vues_avec jsonb := '{}'::jsonb;
   t record; n bigint;
   -- B2 (`documents_et_demandes`, préparée) se sert de « Documents » : en base, les rangs 12 et 13 ne jugent plus que
@@ -76,9 +85,15 @@ begin
     insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais, statut_tva)
       select x.id, x.nom, d.cabinet_id, 'tresorerie', '455000', 'exonere'
       from dossiers d, (values (dt, 'ESSAI B1 DT'), (du, 'ESSAI B1 DU')) as x(id, nom) where d.id = '001c7ed7-c23b-4590-901e-693489f8af24';
-    insert into memberships (id, user_id, dossier_id, role, email) values (acces_a, client, dt, 'client', 'essai-b1-a@example.test');
-    insert into memberships (id, user_id, dossier_id, role, email, droit_achats, droit_frais, droit_documents)
-      values (acces_b, client, du, 'client', 'essai-b1-b@example.test', true, true, true);
+    if b6a then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_dossier) values (acces_a, client, dt, 'client', 'essai-b1-a@example.test', true);
+      insert into memberships (id, user_id, dossier_id, role, email, droit_achats, droit_frais, droit_documents, droit_dossier)
+        values (acces_b, client, du, 'client', 'essai-b1-b@example.test', true, true, true, true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email) values (acces_a, client, dt, 'client', 'essai-b1-a@example.test');
+      insert into memberships (id, user_id, dossier_id, role, email, droit_achats, droit_frais, droit_documents)
+        values (acces_b, client, du, 'client', 'essai-b1-b@example.test', true, true, true);
+    end if;
 
     -- 1. Le catalogue des colonnes.
     select string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod) || case when a.attnotnull then ' not null' else '' end
@@ -96,8 +111,8 @@ begin
            || ' ' || exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x where x.grantee = 0 and x.privilege_type = 'EXECUTE')
            || ' | ' || (select count(*) from pg_proc q where q.pronamespace = 'public'::regnamespace and q.proname = 'changer_droits_acces')
       into obs from pg_proc p where p.oid = to_regprocedure(huit);
-    verdicts := verdicts || jsonb_build_object('rang', 2, 'etape', '2. la forme à huit : SECURITY DEFINER, chemin fixé, ni anon ni PUBLIC ; quatre formes', 'observe', obs,
-      'ok', obs = 'true search_path=public false true true false | 4');
+    verdicts := verdicts || jsonb_build_object('rang', 2, 'etape', '2. la forme à huit : SECURITY DEFINER, chemin fixé, ni anon ni PUBLIC ; quatre formes (cinq sous B6a)', 'observe', obs,
+      'ok', obs = 'true search_path=public false true true false | ' || case when b6a then '5' else '4' end);
 
     -- 3 à 5. Le chef coche « Achats » sur A par la forme à huit, puis la décoche ; « Frais » sur B décochée, nul ailleurs.
     set local role authenticated;
@@ -179,7 +194,8 @@ begin
     reset role;
     perform set_config('request.jwt.claims', '', true);
     verdicts := verdicts || jsonb_build_object('rang', 11, 'etape', '11. droits_sur_le_dossier : neuf clés ; le client sur DU (« Banque » et « Caisse » cochées au rang 6) et sur DT (« Notes de frais » au rang 4) ; le chef, cabinet du dossier, porte les trois', 'observe', obs2 || ' | le chef : ' || obs,
-      'ok', obs2 = 'achats=true banque=true cabinet=false caisse=true comptes=false documents=true frais=false membre=true ventes=false | achats=false documents=false frais=true'
+      'ok', obs2 = 'achats=true banque=true cabinet=false caisse=true comptes=false documents=true '
+          || case when b6a then 'dossier=true ' else '' end || 'frais=false membre=true ventes=false | achats=false documents=false frais=true'
         and obs = 'achats=true cabinet=true documents=true frais=true');
 
     -- 12. B1 n'ouvre rien, au catalogue : aucune policy (de tous les schémas) ne nomme les trois mots ; aucune fonction hors des
@@ -245,8 +261,10 @@ begin
       into obs;
     verdicts := verdicts || jsonb_build_object('rang', 15, 'etape', '15. la trace admet et nomme les sept cases (la contrainte du droit, « acces » en plus avec P1T-Q2 ; le déclencheur)', 'observe', obs,
       'ok', obs = 'CHECK ((droit = ANY (ARRAY[''ventes''::text, ''banque''::text, ''caisse''::text, ''comptes''::text, ''achats''::text, ''frais''::text, ''documents''::text'
+        || case when b6a then ', ''dossier''::text' else '' end
         || case when avec_acces_trace then ', ''acces''::text' else '' end || ']))) | '
-        || 'CREATE TRIGGER memberships_trace_des_droits AFTER INSERT OR DELETE OR UPDATE OF droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents, dossier_id, user_id, id ON public.memberships FOR EACH ROW EXECUTE FUNCTION tracer_les_droits()');
+        || 'CREATE TRIGGER memberships_trace_des_droits AFTER INSERT OR DELETE OR UPDATE OF droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents, '
+        || case when b6a then 'droit_dossier, ' else '' end || 'dossier_id, user_id, id ON public.memberships FOR EACH ROW EXECUTE FUNCTION tracer_les_droits()');
 
     raise exception 'ANNULATION_ESSAI_GLOBALE';
   exception when others then

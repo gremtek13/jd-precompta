@@ -48,6 +48,28 @@ export function sansLaRegleDuDossier(sql: string): string {
   })
 }
 
+// LA CASE « DOSSIER » D'UN ACCÈS (B6a, migration `case_dossier_de_l_acces`, PRÉPARÉE le 04/12/2026 ; conception 61). Sa garde
+// refuse, pour tout auteur, un accès inséré avec « Banque », « Caisse » ou « Achats » sans « Dossier » (23514) : l'insertion
+// d'un accès d'essai qui porte l'une d'elles s'écrit pour les deux états de la base — la colonne là, l'accès la porte aussi ;
+// absente, l'instruction d'hier. Ce que la base répond ne change pas (la case n'ouvre rien que l'essai juge) : le rejeu lit
+// l'instruction d'hier. Un bloc de cette forme dont les deux branches ne sont pas deux insertions d'accès, la case nommée
+// dans la première seulement, lève — il pourrait cacher une autre instruction.
+const SOUS_LA_CASE_DOSSIER = new RegExp(String.raw`do \$b6a\$ begin\n(?:\s*--[^\n]*\n)*\s*if exists \(select from pg_attribute`
+  + String.raw` where attrelid = 'public\.memberships'::regclass and attname = 'droit_dossier' and not attisdropped\) then\n`
+  + String.raw`((?:(?!\$b6a\$)[\s\S])*?)\n\s*else\n((?:(?!\$b6a\$)[\s\S])*?)\n\s*end if;\n\s*end \$b6a\$;?`, 'g')
+
+/** L'insertion d'un accès d'essai écrite pour les deux états de la case « Dossier », rendue telle qu'hier ; tout autre texte,
+ *  inchangé. */
+export function sansLaCaseDossier(sql: string): string {
+  return sql.replace(SOUS_LA_CASE_DOSSIER, (_bloc, avec: string, sans: string) => {
+    const insertion = /^\s*insert into memberships \(/
+    if (!insertion.test(avec) || !insertion.test(sans) || !avec.includes('droit_dossier') || sans.includes('droit_dossier')) {
+      throw new Error(`Bloc de la case « Dossier » illisible : ${sans.trim().slice(0, 80)}`)
+    }
+    return sans.trim()
+  })
+}
+
 /** Un texte SQL coupé sur ses virgules de premier niveau, hors chaînes (une apostrophe doublée ouvre et referme). */
 export function decouper(texte: string): string[] {
   const valeurs: string[] = []

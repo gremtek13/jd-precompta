@@ -1436,7 +1436,15 @@ begin
       insert into lignes_bancaires (id, dossier_id, date, libelle, montant, statut) values
       ('{MS1}', '{S6}', '2026-03-12', 'ESSAI VERSEMENT ESPECES', 50, 'non_rapprochee'), ('{MS3}', '{S6}', '2026-03-20', 'ESSAI REMBOURSEMENT', -50, 'non_rapprochee'),
       ('{MN1}', '{N6}', '2026-03-12', 'ESSAI VERSEMENT ESPECES', 40, 'non_rapprochee');
-      insert into memberships (user_id, dossier_id, role, droit_ventes, droit_banque) values ('797fe440-df8d-4b8e-828b-d148927bfd60', '{S6}', 'client', true, true)$q$, '', ''],
+      do $b6a$ begin
+        -- B6a (préparée) : « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) ; sous la migration,
+        -- les accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, comme hier.
+        if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass and attname = 'droit_dossier' and not attisdropped) then
+          insert into memberships (user_id, dossier_id, role, droit_ventes, droit_banque, droit_dossier) values ('797fe440-df8d-4b8e-828b-d148927bfd60', '{S6}', 'client', true, true, true);
+        else
+          insert into memberships (user_id, dossier_id, role, droit_ventes, droit_banque) values ('797fe440-df8d-4b8e-828b-d148927bfd60', '{S6}', 'client', true, true);
+        end if;
+      end $b6a$;$q$, '', ''],
     -- La numérotation qui continue (étape A9a, préparée) : le cabinet valide dans la série de son mandataire (M, MA) ; les
     -- dossiers de cet essai lui posent la série d'hier (F, A), celle du client prenant C et D, pour que les numéros qu'il
     -- éprouve restent ceux d'hier (la série de qui valide s'éprouve dans numerotationContinue.sql). Sans la migration, rien.
@@ -2080,11 +2088,23 @@ begin
       select enregistrer_encaissement('{B10}', f.id, '2026-03-10', 30, 'especes', null, '[{"taux":20,"montant":30}]') from factures_emises f where f.dossier_id = '{B10}'$q$, 'OK', ''],
     array['capture5', '240f. les espèces de B10', 'postgres', $q$select e.id::text from encaissements_factures e where e.dossier_id = '{B10}'$q$, 'E10', ''],
     array['jeu5', '240g. B10 se dit ensuite exonéré : son statut entre dans l''ensemble exclu, rien ne s''y refuse', 'postgres', $q$update dossiers set statut_tva = 'exonere' where id = '{B10}'$q$, '', ''],
-    array['jeu5', '240h. les accès du client d''essai : la case « Caisse » sur X10, F10, N10, B10, V10 et W10 ; sans elle sur Z10', 'postgres', $q$insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values
+    array['jeu5', '240h. les accès du client d''essai : la case « Caisse » sur X10, F10, N10, B10, V10 et W10 ; sans elle sur Z10', 'postgres', $q$do $b6a$ begin
+        -- B6a (préparée) : « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) ; sous la migration,
+        -- les accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, comme hier.
+        if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass and attname = 'droit_dossier' and not attisdropped) then
+          insert into memberships (id, user_id, dossier_id, role, email, droit_caisse, droit_dossier) values
+      ('{AX10}', '{CLIENT}', '{X10}', 'client', 'essai-caisse@example.test', true, true), ('{AF10}', '{CLIENT}', '{F10}', 'client', 'essai-caisse@example.test', true, true),
+      ('{AN10}', '{CLIENT}', '{N10}', 'client', 'essai-caisse@example.test', true, true), ('{AB10}', '{CLIENT}', '{B10}', 'client', 'essai-caisse@example.test', true, true),
+      ('{AV10}', '{CLIENT}', '{V10}', 'client', 'essai-caisse@example.test', true, true), ('{AW10}', '{CLIENT}', '{W10}', 'client', 'essai-caisse@example.test', true, true),
+      ('{AZ10}', '{CLIENT}', '{Z10}', 'client', 'essai-caisse@example.test', false, true);
+        else
+          insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values
       ('{AX10}', '{CLIENT}', '{X10}', 'client', 'essai-caisse@example.test', true), ('{AF10}', '{CLIENT}', '{F10}', 'client', 'essai-caisse@example.test', true),
       ('{AN10}', '{CLIENT}', '{N10}', 'client', 'essai-caisse@example.test', true), ('{AB10}', '{CLIENT}', '{B10}', 'client', 'essai-caisse@example.test', true),
       ('{AV10}', '{CLIENT}', '{V10}', 'client', 'essai-caisse@example.test', true), ('{AW10}', '{CLIENT}', '{W10}', 'client', 'essai-caisse@example.test', true),
-      ('{AZ10}', '{CLIENT}', '{Z10}', 'client', 'essai-caisse@example.test', false)$q$, '', ''],
+      ('{AZ10}', '{CLIENT}', '{Z10}', 'client', 'essai-caisse@example.test', false);
+        end if;
+      end $b6a$;$q$, '', ''],
     array['fait5', '240i. … et sur R10, redevable, la case réinsérée par la restauration (le super-administrateur) : un état que les gardes refusent ailleurs', 'chef', $q$insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values ('{AR10}', '{CLIENT}', '{R10}', 'client', 'essai-caisse@example.test', true)$q$, 'OK', ''],
     array['fait5', '240j. un apport du chef dans Z10, le 02/03', 'chef', $q$select enregistrer_operation_caisse('{Z10}', 'apport', '2026-03-02', 10, null, null, null, '[{"compte":"530000","sens":"debit","montant":10},{"compte":"108000","sens":"credit","montant":10}]')$q$, 'OK', ''],
 
@@ -2214,8 +2234,17 @@ begin
       ('{KM10}', '{M10}', 'essai_hon', 'Honoraires', '706000', 'AA'), ('{KEM10}', '{EM10}', 'essai_hon', 'Honoraires', '706000', 'AA')$q$, '', ''],
     array['jeu5', '268b. la nature des recettes du client, fixée sur les deux', 'postgres', $q$update dossiers set categorie_recettes_client = '{KM10}' where id = '{M10}';
       update dossiers set categorie_recettes_client = '{KEM10}' where id = '{EM10}'$q$, '', ''],
-    array['jeu5', '268c. les accès du client d''essai, la case « Caisse » sur les deux', 'postgres', $q$insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values
-      ('{AM10}', '{CLIENT}', '{M10}', 'client', 'essai-caisse@example.test', true), ('{AEM10}', '{CLIENT}', '{EM10}', 'client', 'essai-caisse@example.test', true)$q$, '', ''],
+    array['jeu5', '268c. les accès du client d''essai, la case « Caisse » sur les deux', 'postgres', $q$do $b6a$ begin
+        -- B6a (préparée) : « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) ; sous la migration,
+        -- les accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, comme hier.
+        if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass and attname = 'droit_dossier' and not attisdropped) then
+          insert into memberships (id, user_id, dossier_id, role, email, droit_caisse, droit_dossier) values
+      ('{AM10}', '{CLIENT}', '{M10}', 'client', 'essai-caisse@example.test', true, true), ('{AEM10}', '{CLIENT}', '{EM10}', 'client', 'essai-caisse@example.test', true, true);
+        else
+          insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values
+      ('{AM10}', '{CLIENT}', '{M10}', 'client', 'essai-caisse@example.test', true), ('{AEM10}', '{CLIENT}', '{EM10}', 'client', 'essai-caisse@example.test', true);
+        end if;
+      end $b6a$;$q$, '', ''],
     array['controle5', '268d. le mois du client sur M10, qui viderait sa caisse à la fin : refusé, nommé par son jour, rien d''écrit', 'client', $q$select enregistrer_operations_de_caisse('{M10}', '[{"genre":"recette","date":"2026-03-02","montant":30,"encaissements_du_jour":[]},{"genre":"prelevement","date":"2026-03-03","montant":50}]')$q$,
       '23514', 'La caisse serait négative le 03/03/2026 (−20,00 €) : saisis d''abord les recettes en espèces qui précèdent ce jour.'],
     array['controle5', '268e. … une opération du mois qui envoie une écriture : refusée, nommée par son rang et son jour', 'client', $q$select enregistrer_operations_de_caisse('{M10}', '[{"genre":"apport","date":"2026-03-02","montant":50},{"genre":"recette","date":"2026-03-03","montant":10,"encaissements_du_jour":[],"ecritures":[]}]')$q$,
@@ -2265,7 +2294,15 @@ begin
       ('{QQY}', '{XQ}', '{XQ}/essai-qqy.pdf', 'essai-qqy.pdf', 'achat', 'a_valider', 12, 'EUR'), ('{QQE}', '{EQ}', '{EQ}/essai-qqe.pdf', 'essai-qqe.pdf', 'achat', 'a_valider', 10, 'EUR'),
       ('{QQ5}', '{VQ}', '{VQ}/essai-qq5.pdf', 'essai-qq5.pdf', 'achat', 'a_valider', 20, 'EUR'), ('{QQ5B}', '{VQ}', '{VQ}/essai-qq5b.pdf', 'essai-qq5b.pdf', 'achat', 'a_valider', 10, 'EUR'),
       ('{QQ6}', '{VQ}', '{VQ}/essai-qq6.pdf', 'essai-qq6.pdf', 'achat', 'a_valider', 15, 'EUR'), ('{QQO}', '{OQ}', '{OQ}/essai-qqo.pdf', 'essai-qqo.pdf', 'achat', 'a_valider', 10, 'EUR');
-      insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values ('{AXQ}', '{CLIENT}', '{XQ}', 'client', 'essai-caisse@example.test', true);
+      do $b6a$ begin
+        -- B6a (préparée) : « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) ; sous la migration,
+        -- les accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, comme hier.
+        if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass and attname = 'droit_dossier' and not attisdropped) then
+          insert into memberships (id, user_id, dossier_id, role, email, droit_caisse, droit_dossier) values ('{AXQ}', '{CLIENT}', '{XQ}', 'client', 'essai-caisse@example.test', true, true);
+        else
+          insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values ('{AXQ}', '{CLIENT}', '{XQ}', 'client', 'essai-caisse@example.test', true);
+        end if;
+      end $b6a$;
       insert into a_nouveaux (id, dossier_id, date, compte, sens, montant, source_nom, source_empreinte) values
       ('{AOQ1}', '{OQ}', '2026-01-01', '530000', 'debit', 50, 'balance-essai-oq.csv', repeat('c', 64)), ('{AOQ2}', '{OQ}', '2026-01-01', '101000', 'credit', 50, 'balance-essai-oq.csv', repeat('c', 64))$q$, '', ''],
     array['jeu6', '270b. la nature des recettes du client sur XQ', 'postgres', $q$update dossiers set categorie_recettes_client = '{KXQ}' where id = '{XQ}'$q$, '', ''],
