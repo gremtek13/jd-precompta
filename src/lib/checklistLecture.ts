@@ -25,6 +25,7 @@ import { lireLesEcrituresLibres } from './ecrituresLibresLecture'
 import { ecrituresLibresPourLesMoteurs } from './ecrituresLibresVue'
 import { lireLesVehiculesAuReel } from './vehiculesAuReelLecture'
 import { vehiculesAuReelDesControles } from './vehiculesAuReelDesMoteurs'
+import { lireLesSortiesDImmobilisations, motifDesSorties, sortiesPourLesMoteurs } from './sortiesDImmobilisationsLecture'
 import type {
   ANouveau, ControleReleveBancaire, Categorie, CotisationDeclaree, DeclarationTva, EcritureBrouillon, FactureEmise, Immobilisation,
   LigneBancaire, LettrageManuel, NatureImmobilisation, Piece, ReglementGroupe, VehiculeDossier, VentilationBancaire,
@@ -220,10 +221,14 @@ export async function lireLaChecklist(
   // Les véhicules aux frais réels (conception 65) : ne rejette jamais ; le drapeau `VEHICULES_AU_REEL_PREVUS` baissé, absents sans un
   // appel. Leur point et la 2035 de la revue analytique s'en tirent ; illisibles, ils le disent, sans suspendre le reste.
   const vehiculesAuReel = vehiculesAuReelDesControles(await lireLesVehiculesAuReel(dossierId))
+  // Les sorties du registre (SORTIE6), pour le point des dotations et la 2035 de la revue analytique : ne rejette jamais ; le
+  // drapeau baissé, absentes sans un appel ; illisibles, nulles, et `lectureIncomplete` le dit.
+  const lectureDesSorties = await lireLesSortiesDImmobilisations(dossierId)
   return {
     notesDeFrais,
     ecrituresLibres,
     vehiculesAuReel,
+    sorties: sortiesPourLesMoteurs(lectureDesSorties, dossierId),
     // Les bordereaux déjà déposés (BOR6T-Q2 (A)) ne se cherchent qu'au clic du cabinet, dans la Vue d'ensemble : jamais ici.
     bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null,
     piecesValidees: lectureValidees.lignes,
@@ -248,7 +253,9 @@ export async function lireLaChecklist(
       // Les comptes bancaires illisibles (MCB4) : les mois manquants suivent la règle du dossier, les ruptures se taisent.
       ?? (comptesBancaires.etat === 'illisible' ? `les comptes bancaires du dossier : ${comptesBancaires.motif}` : null)
       // L'inventaire lu en partie (INV6) : ses points se taisent, la révision n'en propose aucune preuve, et la liste le dit.
-      ?? (lectureInventaire.etat === 'incomplete' ? `l’inventaire du dossier : ${lectureInventaire.motif}` : null),
+      ?? (lectureInventaire.etat === 'incomplete' ? `l’inventaire du dossier : ${lectureInventaire.motif}` : null)
+      // Les sorties du registre illisibles (SORTIE6) : le point des dotations se tait, et la révision ne prouve pas le compte 28.
+      ?? motifDesSorties(lectureDesSorties),
     // Les paiements de l'assurance maladie (NOE6) n'entrent PAS ici (relecture du 24/11/2026) : refusés ou lus en partie, ils ne
     // taisent que leurs cinq points, que `phraseDuSilence` dit à part — et rien d'un dossier que la section n'offre pas. Ici,
     // ils suspendaient la révision entière et la Vue d'ensemble de tout dossier, même sans activité de santé.

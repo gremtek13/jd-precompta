@@ -59175,3 +59175,17 @@ phrase le dit. Les deux partagent la lecture de l'avis (`regimeSpecialBncLecture
 aucun point de la Checklist, l'empreinte `checklist` inchangée. Vingt mutations, toutes tuées (trois survivaient d'abord : deux cas au
 centime et une année sans seuil, fermés par un test). Comparaison : BNC-064, BNC-065, BNC-136, BNC-138 remises à jour (dite 14, à la main 56).
 Restent TOLREL-Q1 (le seuil de 2027) et TOLREL-Q2 (la lecture de « ou »).
+
+## 04/12/2026 — LA VUE D'ENSEMBLE, LA RÉVISION ET LA REVUE ANALYTIQUE LISENT LES SORTIES (SORTIE6, DERRIÈRE SES DRAPEAUX)
+
+Sans migration ni Edge Function. **La lecture** : `lib/checklistLecture.ts` lit les sorties (`lireLesSortiesDImmobilisations` : le
+drapeau baissé, aucun appel) ; `DonneesDeLaChecklist.sorties` (obligatoire) les porte telles que les moteurs les reçoivent
+(`sortiesPourLesMoteurs`), nulles illisibles, et `lectureIncomplete` dit alors leur motif (`motifDesSorties`) : la Révision s'arrête.
+**Le point des dotations** les reçoit sous le drapeau de la n° 30 (`sortiesDesDotationsHorsDeLaValidation`, lib/sortiesDeLaValidation.ts :
+le chemin de la validation, mais NUL — jamais `SORTIES_ABSENTES` — sur une lecture illisible), et se tait sur nul. **La Révision** : la
+preuve du 28… et celle du compte du bien n'attendent plus un bien sorti au plus tard le 31/12 (l'écriture de la sortie solde l'un et
+l'autre, lib/ecrituresDeLaSortie.ts), ni sa facture ; ses lignes (`sortie_id`, sans `immobilisation_id`) ne sont plus « hors registre ».
+**Preuve chiffrée** (ordinateur de 1 200 €, trois ans, acquis le 01/01/2025, cédé le 01/07/2026, l'écriture composée par
+`ecritureDeLaSortie`) : 28 au 31/12/2026, attendu 0 (hier −800 €, écart, la dotation 2026 réclamée et deux lignes hors registre pour
++400 €) ; 2025 inchangé (−400 €) ; 218300 attendu 0 (hier 1 200 €). **La revue analytique** : `LecturesDuDossierPourLaRevue.sorties`
+passé à sa 2035, nulle sur des sorties illisibles. Les trois exceptions des deux scanners retirées ; restent la copie de l'assistant.

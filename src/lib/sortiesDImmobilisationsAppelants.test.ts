@@ -12,9 +12,9 @@ import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
 // qu'il en reste une.
 const RACINE = join(__dirname, '..')
 
-// La revue analytique (lib/revueAnalytiqueEcran.ts) compare des 2035 d'exercices entiers ; elle ne lit pas encore les sorties. À
-// brancher avant la levée du drapeau (le dernier test).
-const EXCEPTIONS: Record<string, number> = { 'lib/revueAnalytiqueEcran.ts': 1 }
+// Aucune depuis SORTIE6 (04/12/2026) : la revue analytique (lib/revueAnalytiqueEcran.ts) reçoit les sorties de la lecture de la Vue
+// d'ensemble (`LecturesDuDossierPourLaRevue.sorties`).
+const EXCEPTIONS: Record<string, number> = {}
 
 function sources(dossier: string): string[] {
   return readdirSync(dossier).flatMap((nom) => {
@@ -55,6 +55,7 @@ describe('les sorties du registre passées par chaque appelant de la 2035 (SORTI
     // Le plancher : sans lui, « zéro faute » serait « aveugle ».
     expect(tous.length).toBeGreaterThanOrEqual(3)
     expect(tous.filter((a) => a.fichier === 'pages/dossier/useClotureDuDossier.ts').map((a) => a.dernier)).toEqual(['sorties', 'sorties'])
+    expect(tous.filter((a) => a.fichier === 'lib/revueAnalytiqueEcran.ts').map((a) => a.dernier)).toEqual(['d.sorties'])
   })
 
   it('aucun appel ne passe les sorties absentes en dur, hors des exceptions comptées', () => {

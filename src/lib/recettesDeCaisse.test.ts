@@ -380,7 +380,7 @@ describe('la situation, l’estimation, le plan de trésorerie, la revue', () =>
     const caisse = caisseDe([operation({ id: 'r1', date: '2025-06-15', montant: 70 })])
     const lectures = {
       piecesValidees: [], categories: CATEGORIES, immobilisations: [], cotisations: [], vehicules: [], lignes: [], ventilations: [],
-      reglements: [], declarationsTva: [], ecritures: [],
+      reglements: [], declarationsTva: [], ecritures: [], sorties: SORTIES_ABSENTES,
     }
     const avec = declarationPourLaRevue(2025, MODELE, false, lectures, ventesFactureesVides(DOSSIER), { etat: 'sans_bascule' }, [], caisse, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
     expect(avec?.totalRecettes).toBe(70)

@@ -13,7 +13,7 @@ import {
 } from './revueAnalytiqueEcran'
 import type { ModeleComptable } from './engagement'
 import type { Categorie, Piece } from './types'
-import { ligne } from '../test/revision'
+import { bien, ligne } from '../test/revision'
 import { PLAN_PAR_DEFAUT } from './planComptable'
 import { encaissementVendu, factureVendue, ligneVendue, ventesFactureesVides } from '../test/ventesFacturees'
 import { SANS_ACOMPTE, ventesFacturees } from './ventesFacturees'
@@ -21,7 +21,8 @@ import { composition, sourcesDuDossierBascule } from '../test/dossierBascule'
 import { CAISSE_ABSENTE } from './recettesDeCaisse'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
-import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
+import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
 // CE QUE L'ÉCRAN DE LA REVUE ANALYTIQUE DONNE AU MODULE ET CE QU'IL EN MONTRE (ligne 41, étape R5, phase C). Le calcul, les états
@@ -45,7 +46,7 @@ const piece = (o: Partial<Piece>): Piece =>
 function dossier(o: Partial<LecturesDuDossierPourLaRevue> = {}): LecturesDuDossierPourLaRevue {
   return {
     piecesValidees: [], categories, immobilisations: [], cotisations: [], vehicules: [], lignes: [], ventilations: [],
-    reglements: [], declarationsTva: [], ecritures: [], ...o,
+    reglements: [], declarationsTva: [], ecritures: [], sorties: SORTIES_ABSENTES, ...o,
   }
 }
 
@@ -74,6 +75,27 @@ describe('declarationPourLaRevue — la 2035 de Clôture, et nulle part ailleurs
     const d = dossier({ piecesValidees: [piece({})] })
     expect(declarationPourLaRevue(2025, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)?.totalDepenses).toBe(120)
     expect(declarationPourLaRevue(2025, TRESORERIE, true, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)?.totalDepenses).toBe(100)
+  })
+
+  it('compte les sorties du registre que la lecture lui donne, et n’a pas de 2035 sur des sorties illisibles (SORTIE6)', () => {
+    const ordinateur = bien({ id: 'b1', valeur: 1200, date_acquisition: '2025-01-01', duree_annees: 3 })
+    const sortie: SortieEnBase = {
+      id: 's1', dossier_id: ordinateur.dossier_id, immobilisation_id: 'b1', nature: 'cession', date_sortie: '2026-07-01', prix: 500,
+      quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+      modifiee_le: '2026-07-02T10:00:00Z',
+    }
+    const lues: SortiesDuRegistre = { etat: 'lues', sorties: [sortie] }
+    const selon = (sorties: SortiesDuRegistre) => calculerDeclaration2035(
+      2026, [], categories, [ordinateur], [], [], false, paiementsDesPieces([], [], [], []), partsDuReleve([], categories, [], false), [],
+      PLAN_PAR_DEFAUT, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, sorties, VEHICULES_AU_REEL_ABSENTS,
+    )
+    const revue = (sorties: SortiesDuRegistre | null) => declarationPourLaRevue(2026, TRESORERIE, false, dossier({ immobilisations: [ordinateur], sorties }),
+      ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
+    expect(revue(lues)).toEqual(selon(lues))
+    expect(revue(SORTIES_ABSENTES)).toEqual(selon(SORTIES_ABSENTES))
+    // La dotation 2026 arrêtée à la veille de la sortie : la revue ne compare plus la 2035 d'hier.
+    expect(revue(lues)).not.toEqual(revue(SORTIES_ABSENTES))
+    expect(revue(null)).toBeNull()
   })
 
   it('est nulle pour un dossier en engagement : la 2035 n’y est pas produite', () => {
