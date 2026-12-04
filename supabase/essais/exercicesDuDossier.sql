@@ -143,7 +143,7 @@ begin
       (60, 'chef', '60. sur un exercice qui n''est pas le dernier', $q$select changer_date_de_cloture('e0d20000-0000-4000-8000-0000000000e1', '2027-06-30', '2027-12-31', 'AGE', '2027-05-01')$q$,
         '23514', 'La date de clôture se change sur le dernier exercice déclaré : un exercice est déjà déclaré après celui du 15/03/2026 au 30/06/2027.'),
       (61, 'chef', '61. une clôture lue qui n''est plus', $q$select changer_date_de_cloture('e0d20000-0000-4000-8000-0000000000e1', '2028-05-31', '2028-12-31', 'AGE', '2027-11-15')$q$,
-        '40001', 'Les exercices du dossier ont changé depuis leur lecture : aucun ne se clôt plus le 31/05/2028. Relis-les.'),
+        '40001', 'Les exercices du dossier ont changé depuis leur lecture : aucun ne se clôt plus le 31/05/2028. Relisez-les.'),
       (62, 'chef', '62. la même date', $q$select changer_date_de_cloture('e0d20000-0000-4000-8000-0000000000e1', '2028-06-30', '2028-06-30', 'AGE', '2027-11-15')$q$,
         '22023', 'L''exercice se clôt déjà le 30/06/2028 : sa date de clôture ne change pas.'),
       (63, 'chef', '63. une transition courte qui se clôt l''année de la précédente', $q$select changer_date_de_cloture('e0d20000-0000-4000-8000-0000000000e1', '2028-06-30', '2027-12-31', 'AGE', '2027-11-15')$q$,

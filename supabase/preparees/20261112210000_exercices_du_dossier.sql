@@ -425,7 +425,7 @@ begin
    where e.dossier_id = p_dossier_id and e.fin = p_fin_lue
      for update;
   if v_id is null then
-    raise exception 'Les exercices du dossier ont changé depuis leur lecture : aucun ne se clôt plus le %. Relis-les.',
+    raise exception 'Les exercices du dossier ont changé depuis leur lecture : aucun ne se clôt plus le %. Relisez-les.',
       to_char(p_fin_lue, 'DD/MM/YYYY') using errcode = '40001';
   end if;
   if exists (select 1 from public.exercices e where e.dossier_id = p_dossier_id and e.debut > p_fin_lue) then
