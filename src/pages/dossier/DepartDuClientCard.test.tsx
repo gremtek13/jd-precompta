@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../test/ecrans'
@@ -121,6 +122,42 @@ describe('la carte du départ d’un client', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Conserver le dossier dix ans' }))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conserver jusqu’au 31/12/2036' })) })
     expect(document.activeElement).toBe(screen.getByText('Le dossier est conservé ✓'))
+  })
+
+  // Relecture adverse du 04/12/2026 : dans le vrai parcours, l'onglet relit le départ après le geste (`useDepartDuDossier`, clé
+  // par relecture) — la lecture repasse par `null` au moment où le focus se rend. Le message rendu sous la lecture seule
+  // manquait alors, et le focus allait au titre. Ici, la carte est relue COMME par InformationsTab, la seconde lecture tenue.
+  it('relue comme par l’onglet (la lecture repasse par `null`), le focus se rend encore au message, qui reste', async () => {
+    let revenir: (l: LectureDuDepart) => void = () => {}
+    const conservee = lue({ conservation: { jusqu_au: '2036-12-31', dernier_exercice: 2026, posee_le: '2027-03-01T10:00:00Z' } })
+    function CommeLOnglet() {
+      const [relecture, setRelecture] = useState(0)
+      const [lu, setLu] = useState<{ cle: number; lecture: LectureDuDepart } | null>(null)
+      useEffect(() => {
+        let annule = false
+        const promesse = relecture === 0 ? Promise.resolve(lue()) : new Promise<LectureDuDepart>((ok) => { revenir = ok })
+        void promesse.then((lecture) => { if (!annule) setLu({ cle: relecture, lecture }) })
+        return () => { annule = true }
+      }, [relecture])
+      return (
+        <DepartDuClientCard
+          dossierId={D} dossierNom="Dossier fictif" lecture={lu?.cle === relecture ? lu.lecture : null}
+          onDepartEcrit={() => { setRelecture((n) => n + 1) }}
+        />
+      )
+    }
+    render(<CommeLOnglet />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Conserver le dossier dix ans' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conserver jusqu’au 31/12/2036' })) })
+    // La relecture n'est pas revenue : « Chargement… », et le message déjà là, qui a reçu le focus.
+    await act(async () => { await new Promise((ok) => setTimeout(ok, 0)) })
+    expect(screen.getByText('Chargement…')).toBeTruthy()
+    const message = screen.getByText('Le dossier est conservé ✓')
+    expect(document.activeElement).toBe(message)
+    await act(async () => { revenir(conservee) })
+    expect(screen.getByRole('button', { name: 'Lever la conservation' })).toBeTruthy()
+    expect(document.activeElement).toBe(message)
+    expect(message.isConnected).toBe(true)
   })
 
   it('conservé : la levée seule est offerte, sa fenêtre nomme le terme qui tombe ; un refus de la base se dit', async () => {
