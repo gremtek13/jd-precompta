@@ -1194,6 +1194,54 @@ relevée sur la ligne d'historique. Les trois contrôles attendus dans le dépô
 remplacé). Égaux, base et fichiers, sur une copie de `replique_276` portée à 277 (gardée, `replique_277`). Son retour reste dans
 `supabase/preparees/retour/` (HISTORIQUE.md, « ODA-Q1 EN PRODUCTION (277) »).
 
+**En production le 03/12/2026, `20261203072427_montants_et_taux_a_la_validation` (278), par l'outil (FACT2-Q1 et Q2)** : une fonction et un
+déclencheur, aucune donnée, aucune autre fonction, aucune policy. À la validation d'une facture, quel que soit l'auteur : aucune ligne
+au taux positif quand elle fige le statut « franchise » ou « exonéré » (aux mots de `refusTauxPositif`), puis, d'une facture comme
+d'un avoir, l'en-tête (HT, TVA, TTC) égal à la somme de ses lignes au centime (`centimes_ligne_facture`). Fichier sous sa version,
+`ac468ae6…` sans le saut de ligne final. Essai : `montantsEtTauxALaValidation.sql` (HISTORIQUE.md, « CINQ MIGRATIONS EN PRODUCTION
+(278 À 282) »).
+
+**En production le 03/12/2026, `20261203072507_signe_et_chronologie_a_la_validation` (279), par l'outil (FACT2-Q3 et Q4 (A))** : une
+fonction et un déclencheur, indépendants de 278 : une facture au total négatif se refuse pour tout auteur (un avoir n'en est pas jugé),
+et un accès « Ventes » ne date plus une facture d'avant la plus récente validée du dossier, toutes séries (le cabinet et une session sans
+compte ne sont pas jugés). Fichier sous sa version, `88a9b27d…` sans le saut de ligne final. Essai : `signeEtChronologieALaValidation.sql`
+(même entrée).
+
+**En production le 03/12/2026, `20261203072733_citations_dans_leur_dossier` (280), par l'outil (CATDOS-Q1 (B))** : ce qu'une ligne d'un
+dossier cite est de son dossier, commune ou du sien, pour huit colonnes (la catégorie d'une pièce, d'un mouvement ou d'un tiers, la nature
+d'un bien, l'échéance de cotisation d'un document ou d'un mouvement, la déclaration de TVA d'un mouvement ou d'une écriture) ; le cité ne
+change pas de dossier. Des déclencheurs, aucune table. Fichier sous sa version, `821a3d08…` sans le saut de ligne final. Essai :
+`citationsDansLeurDossier.sql` (même entrée).
+
+**En production le 03/12/2026, `20261203072917_citations_entre_dossiers` (281), par l'outil (CATDOS2-Q1 (A))** : les onze autres
+citations d'une ligne (l'immobilisation, le mouvement, la pièce et le véhicule d'une écriture du brouillon ; le devis et la facture d'un
+e-mail envoyé ; la facture d'un évènement de Super PDP, d'un supplément et d'origine d'une facture ; la pièce d'un bien ; l'emprunt d'un
+mouvement), tenues dans leur dossier sur la forme de 280, dont sa garde de tête exige l'application. Fichier sous sa version,
+`a0ca06a1…` sans le saut de ligne final. Essai : `citationsEntreDossiers.sql` (réplique seulement : il balaie toutes les clés étrangères
+entre deux tables d'un dossier, depuis le catalogue ; même entrée).
+
+**En production le 03/12/2026, `20261203073025_lectures_directes_et_receptions_reservees` (282), par l'outil (EDGE-Q1 et Q2 (A))** : deux
+journaux que `extract-piece` et `receive-email` écrivent seules sous la clé du service, sans policy permissive ni droit d'API, avec la
+restrictive `deux_facteurs` sous condition : `lectures_directes_d_extract_piece` (un compteur par compte et par jour de Paris,
+`compter_une_lecture_directe(compte, plafond)` l'avançant d'un en une instruction) et la réservation de chaque pièce jointe reçue ; aucune
+fonction `security definer`. Fichier sous sa version, `c562ec31…` sans le saut de ligne final. Essai :
+`lecturesDirectesEtReceptionsReservees.sql`, bloc LR de `rls.sql`. Les trois contrôles attendus après 278 à 282 : dérive 282 fichiers
+`64eb6dd8f6994f139e5050fcf6234bf7`, inventaire 3 705 objets `5c93f4f508e80d908a664f2d929ebe07`, socle 85 instructions `5e5d02c4…`
+(inchangé).
+
+**En production le 03/12/2026, `20261203090000_logos_des_cabinets_sans_listage` (283), collée (NEUF-Q1 (A) : elle retire une policy, que
+l'outil retiendrait)** : le seau public des logos ne se liste plus que par son cabinet : la lecture sans clause `to` part, une lecture
+`to authenticated` au cabinet du logo la remplace, la forme du chemin jugée avant `admin_du_cabinet` ; l'image reste servie par
+l'adresse publique. Fichier sous sa version, `5b45d653…` sans le saut de ligne final (le texte enregistré à son saut de ligne près).
+Essais : étapes 2b à 2f de `cabinetNeuf.sql`, S1bis, SM et bloc LG de `rls.sql`. Dérive 283 fichiers `a6906c25fc61a619b50eac86f380414c`,
+inventaire 3 705 objets `725b347dfd4aa6757acb1cae31805ff8`, socle inchangé (HISTORIQUE.md, « NEUF-Q1 EN PRODUCTION (283) »).
+
+**En production le 03/12/2026, `20261203134249_premiere_annee_tenue` (284), par l'outil (NEUF3Q3-migration (A))** : `dossiers.premiere_annee_tenue`,
+un `integer` nullable sans défaut (nul : tout se réclame comme hier) et la contrainte `dossiers_premiere_annee_tenue_bornee` (entre 2000
+et 2100) ; aucune table, aucune policy. Fichier sous sa version, `582fe5cd…` sans le saut de ligne final. Essai : `premiereAnneeTenue.sql`,
+26 verdicts justes sur 26 en production. Dérive 284 `df80db6a…`, inventaire 3 707 objets `5a2f4735…`, socle inchangé (HISTORIQUE.md,
+« NEUF3-Q3 EN PRODUCTION (284), NEUF3Q3-Q1 (A) ET NEUFQ3-Q1 (A) »).
+
 **En production le 03/12/2026, `20261203154947_trois_cases_de_l_acces` (285), par l'outil (B1-Q1 « Oui, après C4a »)** : trois colonnes
 de `memberships` (`droit_achats`, `droit_frais`, `droit_documents`, fausses par défaut), `client_du_dossier` et `droits_sur_le_dossier`
 qui connaissent leurs mots, `changer_droits_acces` à huit paramètres (les formes à trois, quatre et cinq la rappellent) et la trace des
