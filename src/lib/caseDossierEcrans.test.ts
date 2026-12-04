@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   accesCreeDansLaListe, CASE_DOSSIER_PREVUE, caseDossierDuRendu, colonnesAvecLaCaseDossier, dossierNonCocheALaCreation,
   doublonDuRendu, auteurDuDepot, raisonSansLeSalarie, REFUS_SANS_AUTEUR_AU_DEPOT, REFUS_SANS_LA_CASE_DOSSIER, REFUS_SANS_PROFIL,
-  refusDuClicSurLaCaseDossier, refusDuProfil,
+  refusDuClicSurLaCaseDossier, refusDuProfil, profilExigeALaCreation,
 } from './caseDossier'
 import {
   AUCUN_DROIT, ceQueDitLaCaseDossier, definitionDe, demandeDeChangement, demandeDeChangementSelonLaForme, DOMAINES,
@@ -125,6 +125,14 @@ describe('la création d’un accès : « Pour qui est cet accès ? » (B6-Q3 (A
     expect(raisonSansLeSalarie(false)).toMatch(/dirigeant/)
     expect(refusDuProfil('salarie', true)).toBeNull()
     expect(raisonSansLeSalarie(true)).toBeNull()
+  })
+
+  // Relecture adverse du 04/12/2026 : le profil n'est exigé que là où la question s'affiche — ses quatre états.
+  it('le profil n’est exigé que si « Dossier » est prévue ET les trois cases ouvertes', () => {
+    expect(profilExigeALaCreation(false, false)).toBe(false)
+    expect(profilExigeALaCreation(false, true)).toBe(false)
+    expect(profilExigeALaCreation(true, false)).toBe(false)
+    expect(profilExigeALaCreation(true, true)).toBe(true)
   })
 
   it('l’accès créé se retrouve seul, à son adresse sans ses blancs, dans une liste lue en entier', () => {

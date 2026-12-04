@@ -22,7 +22,7 @@ import {
   refusDeLaCase, type Domaine, ceQueDitLaCaseDossier, refusDeLaCaseDossierDansLAcces,
 } from '../../lib/droitsAcces'
 import {
-  accesCreeDansLaListe, CASE_DOSSIER_PREVUE, colonnesAvecLaCaseDossier, dossierNonCocheALaCreation, LIBELLE_DU_DIRIGEANT,
+  accesCreeDansLaListe, CASE_DOSSIER_PREVUE, profilExigeALaCreation, colonnesAvecLaCaseDossier, dossierNonCocheALaCreation, LIBELLE_DU_DIRIGEANT,
   LIBELLE_DU_SALARIE, QUESTION_DU_PROFIL, raisonSansLeSalarie, refusDuProfil, type ProfilDeLAcces,
 } from '../../lib/caseDossier'
 import { lireLeReglageDuDossier, type LectureDuReglage } from '../../lib/reglageDuDossierLecture'
@@ -245,7 +245,7 @@ export default function AccesTab({
       return
     }
     // « Pour qui est cet accès ? » (B6-Q3 (A)) : sans réponse, ou un salarié qui ne s'offre pas encore, rien ne part.
-    const refusProfil = CASE_DOSSIER_PREVUE ? refusDuProfil(profil, LECTURES_DU_CLIENT_RESSERREES) : null
+    const refusProfil = profilExigeALaCreation(CASE_DOSSIER_PREVUE, TROIS_CASES_EXPORTEES) ? refusDuProfil(profil, LECTURES_DU_CLIENT_RESSERREES) : null
     if (refusProfil !== null) {
       setError(refusProfil)
       setAvisCreation(null)
@@ -364,6 +364,8 @@ export default function AccesTab({
     if ('raison' in trouve) return trouve.raison
     if (ecritureDroitsEnCours.current) return 'une autre case était en cours d’écriture'
     ecritureDroitsEnCours.current = true
+    // Les cases se grisent pendant l'écriture, comme pour un clic : sans cela un clic serait ignoré sans rien dire.
+    setDroitEnCours({ id: trouve.id, domaine: 'dossier', valeur: true })
     try {
       const { data, error: erreurEcriture } = await supabase.rpc('changer_droits_acces', demandeDeChangement(trouve.id, 'dossier', true))
       const raison = erreurEcriture
@@ -373,6 +375,7 @@ export default function AccesTab({
       return raison
     } finally {
       ecritureDroitsEnCours.current = false
+      setDroitEnCours(null)
     }
   }
 
@@ -412,13 +415,21 @@ export default function AccesTab({
       ?? refusDeLaCaseDossierDansLAcces(droitsDeLaLigne(acces), domaine, valeur, CASE_DOSSIER_PREVUE)
   }
 
+  // Le refus de « Caisse » à la confirmation : jugé sur la ligne RELUE (la version courante de la liste), non sur l'accès tel
+  // qu'il était au clic ; disparu de la liste relue, il se dit au lieu d'appeler.
+  function refusDeLaCaisseConfirmee(auClic: AccesLu): string | null {
+    const courante = rows.find((r) => r.id === auClic.id)
+    if (courante === undefined) return 'cet accès n’est plus dans la liste relue : il a été retiré ou changé depuis votre clic.'
+    return refusAvantLeClic(courante, 'caisse', true)
+  }
+
   // « Cocher « Caisse » », dans la fenêtre : le refus se rejuge sur la ligne du dossier d'AUJOURD'HUI (une relecture a pu passer
   // pendant que la fenêtre était ouverte), puis l'écriture, sous le verrou des cases ; la fenêtre se ferme après la relecture,
   // et un refus de la base se dit sous la liste, avec la personne et le droit.
   async function confirmerLaCaisse() {
     const acces = caisseAConfirmer
     if (acces === null || ecritureDroitsEnCours.current) return
-    const refusAvant = refusAvantLeClic(acces, 'caisse', true)
+    const refusAvant = refusDeLaCaisseConfirmee(acces)
     if (refusAvant !== null) {
       setErreurDroits(messageDuRefus('caisse', acces.email ?? acces.user_id, refusAvant))
       setCaisseAConfirmer(null)
@@ -629,17 +640,17 @@ export default function AccesTab({
             </div>
             {/* « Pour qui est cet accès ? » (B6-Q3 (A), sous `CASE_DOSSIER_PREVUE`) : aucune réponse d'office ; le salarié se dit
                 sans s'offrir tant que la base ouvre le dossier entier à tout accès (B6-Q1 (A)). */}
-            {CASE_DOSSIER_PREVUE && TROIS_CASES_EXPORTEES && (
+            {profilExigeALaCreation(CASE_DOSSIER_PREVUE, TROIS_CASES_EXPORTEES) && (
               <fieldset className="field" aria-describedby={LECTURES_DU_CLIENT_RESSERREES ? undefined : 'profil-salarie-raison'}>
                 <legend>{QUESTION_DU_PROFIL}</legend>
                 <label>
                   <input type="radio" name="profil-de-l-acces" value="dirigeant" checked={profil === 'dirigeant'}
-                    onChange={() => setProfil('dirigeant')} />
+                    disabled={inviting} onChange={() => setProfil('dirigeant')} />
                   {' '}{typo(LIBELLE_DU_DIRIGEANT)}
                 </label>
                 <label>
                   <input type="radio" name="profil-de-l-acces" value="salarie" checked={profil === 'salarie'}
-                    disabled={!LECTURES_DU_CLIENT_RESSERREES} onChange={() => setProfil('salarie')} />
+                    disabled={inviting || !LECTURES_DU_CLIENT_RESSERREES} onChange={() => setProfil('salarie')} />
                   {' '}{typo(LIBELLE_DU_SALARIE)}
                 </label>
                 {raisonSansLeSalarie(LECTURES_DU_CLIENT_RESSERREES) !== null && (
@@ -867,7 +878,7 @@ export default function AccesTab({
           return (
             <ConfirmationArticle
               titre="Ouvrir sa caisse à ce client ?" boutonLabel="Cocher « Caisse »" occupe={droitEnCours !== null}
-              refus={refusAvantLeClic(caisseAConfirmer, 'caisse', true)} erreur={null}
+              refus={refusDeLaCaisseConfirmee(caisseAConfirmer)} erreur={null}
               onConfirmer={() => { void confirmerLaCaisse() }}
               onAnnuler={() => setCaisseAConfirmer(null)}
             >
@@ -879,7 +890,7 @@ export default function AccesTab({
         return (
           <ConfirmationArticle
             titre={confirmation.titre} boutonLabel={confirmation.bouton} occupe={droitEnCours !== null}
-            refus={refusAvantLeClic(caisseAConfirmer, 'caisse', true)} erreur={null}
+            refus={refusDeLaCaisseConfirmee(caisseAConfirmer)} erreur={null}
             onConfirmer={() => { void confirmerLaCaisse() }}
             onAnnuler={() => setCaisseAConfirmer(null)}
           >

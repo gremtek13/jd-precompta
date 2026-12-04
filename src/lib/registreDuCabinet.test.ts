@@ -135,7 +135,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/caisseClient.ts', 28, VOIX_CLIENT],
   ['src/lib/caisseClientLecture.ts', 7, VOIX_CLIENT],
   ['src/lib/caisseDesEncaissements.ts', 1, VOIX_CLIENT],
-  ['src/lib/caseDossier.ts', 2, VOIX_CLIENT],
+  ['src/lib/caseDossier.ts', 4, VOIX_CLIENT],
   ['src/lib/changementDeRib.ts', 33, VOIX_CLIENT],
   ['src/lib/codesDesClients.ts', 2, VOIX_CLIENT],
   ['src/lib/consigneDuBordereau.ts', 2, VOIX_CLIENT],

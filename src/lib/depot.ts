@@ -17,7 +17,7 @@ import { MESSAGE_D_UN_FICHIER_ILLISIBLE, preparerPiece } from './bornesStockage'
 import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, type SorteDuRefusDUnBordereau } from './refusDesBordereaux'
 import { lireAuDepot } from './lectureAuDepot'
 import { confianceDeLExtraction } from './dateDeduite'
-import { auteurDuDepot, CASE_DOSSIER_PREVUE, demandeDuDoublonAuDepot, doublonDuRendu } from './caseDossier'
+import { auteurDuDepot, CASE_DOSSIER_PREVUE, REFUS_VERIFICATION_DU_COMPTE_ECHOUEE, demandeDuDoublonAuDepot, doublonDuRendu } from './caseDossier'
 
 // LE DOUBLON AU DÉPÔT (B6b, conception 61, § 3.2, point 6). Sous la case « Dossier » (`CASE_DOSSIER_PREVUE`), le client ne
 // demande plus le doublon en LISANT les pièces et les documents du dossier — une fois les lectures resserrées (B6c), un accès
@@ -143,7 +143,8 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
     // rien ne part, aucun fichier ne reste. Baissé, l'auteur se lit après, et nul passe, comme hier.
     let auteurExige: string | null = null
     if (CASE_DOSSIER_PREVUE) {
-      const { data: session } = await supabase.auth.getUser()
+      const { data: session, error: erreurDuCompte } = await supabase.auth.getUser()
+      if (erreurDuCompte) return { statut: 'erreur', message: REFUS_VERIFICATION_DU_COMPTE_ECHOUEE }
       const auteur = auteurDuDepot(session.user?.id)
       if ('refus' in auteur) return { statut: 'erreur', message: auteur.refus }
       auteurExige = auteur.auteur

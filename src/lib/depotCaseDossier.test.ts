@@ -12,6 +12,7 @@ vi.mock('./caseDossier', async (importOriginal) => ({
 const EMPREINTE = 'a'.repeat(64)
 const etat = {
   utilisateur: 'u1' as string | null,
+  erreurDuCompte: null as { message: string } | null,
   rendu: { data: false as unknown, error: null as { message: string } | null },
 }
 const journal: { action: string; detail: unknown }[] = []
@@ -31,7 +32,9 @@ vi.mock('./supabase', () => ({
       },
     }),
     auth: {
-      getUser: () => Promise.resolve({ data: { user: etat.utilisateur ? { id: etat.utilisateur } : null } }),
+      getUser: () => Promise.resolve({
+        data: { user: etat.utilisateur && !etat.erreurDuCompte ? { id: etat.utilisateur } : null }, error: etat.erreurDuCompte,
+      }),
     },
     storage: {
       from: () => ({
@@ -53,13 +56,14 @@ vi.mock('./extraction', async (importOriginal) => ({
 }))
 
 const { deposerFichier } = await import('./depot')
-const { REFUS_SANS_AUTEUR_AU_DEPOT } = await import('./caseDossier')
+const { REFUS_SANS_AUTEUR_AU_DEPOT, REFUS_VERIFICATION_DU_COMPTE_ECHOUEE } = await import('./caseDossier')
 
 const pdf = () => new File(['contenu'], 'facture.pdf', { type: 'application/pdf' })
 
 beforeEach(() => {
   journal.length = 0
   etat.utilisateur = 'u1'
+  etat.erreurDuCompte = null
   etat.rendu = { data: false, error: null }
 })
 
@@ -95,6 +99,17 @@ describe('le dépôt du client sous la case « Dossier » levée', () => {
     etat.utilisateur = null
     const resultat = await deposerFichier('d1', pdf(), new Set())
     expect(resultat).toEqual({ statut: 'erreur', message: REFUS_SANS_AUTEUR_AU_DEPOT })
+    expect(journal.some((e) => e.action === 'upload' || e.action.startsWith('insert:'))).toBe(false)
+  })
+
+  // Relecture adverse du 04/12/2026 : une ERREUR de `getUser()` (réseau) n'est pas une session absente — « reconnecte-toi »
+  // serait faux. Elle se dit à part (réessayer), côté fermé comme l'autre : rien ne part.
+  it('une erreur de la lecture du compte se dit autrement qu’une session absente, et rien ne part', async () => {
+    etat.erreurDuCompte = { message: 'Failed to fetch' }
+    const resultat = await deposerFichier('d1', pdf(), new Set())
+    expect(resultat).toEqual({ statut: 'erreur', message: REFUS_VERIFICATION_DU_COMPTE_ECHOUEE })
+    expect(REFUS_VERIFICATION_DU_COMPTE_ECHOUEE).not.toBe(REFUS_SANS_AUTEUR_AU_DEPOT)
+    expect(REFUS_VERIFICATION_DU_COMPTE_ECHOUEE).toMatch(/réessaie/)
     expect(journal.some((e) => e.action === 'upload' || e.action.startsWith('insert:'))).toBe(false)
   })
 })

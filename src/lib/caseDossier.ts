@@ -122,6 +122,10 @@ export function raisonSansLeSalarie(lecturesResserrees: boolean): string | null 
       + 'dossier entier, case « Dossier » ou non. D’ici là, un accès ne s’ouvre qu’au dirigeant.'
 }
 
+/** Le profil n'est exigé que si la question s'affiche : « Dossier » prévue ET les trois cases ouvertes (B6b, relecture du 04/12/2026). */
+export function profilExigeALaCreation(caseDossierPrevue: boolean, troisCasesExportees: boolean): boolean {
+  return caseDossierPrevue && troisCasesExportees
+}
 /** Le refus de la création, dit avant le clic : aucun profil, ou un salarié qui ne s'offre pas encore. */
 export function refusDuProfil(profil: ProfilDeLAcces | null, lecturesResserrees: boolean): string | null {
   if (profil === null) return REFUS_SANS_PROFIL
@@ -150,6 +154,8 @@ export function dossierNonCocheALaCreation(adresse: string, raison: string): str
 
 /** L'auteur d'une pièce déposée par le client (B6b) : le compte de la session, exigé — sans lui, rien ne part. */
 export const REFUS_SANS_AUTEUR_AU_DEPOT = 'Ta session ne se lit pas : reconnecte-toi, puis dépose de nouveau ce fichier.'
+/** Une ERREUR de la lecture du compte (réseau) n'est pas une session absente : elle se dit autrement, côté fermé comme elle. */
+export const REFUS_VERIFICATION_DU_COMPTE_ECHOUEE = 'La vérification de ton compte n’a pas abouti : réessaie dans un instant, ton fichier n’est pas parti.'
 export function auteurDuDepot(compteDeLaSession: string | null | undefined): { auteur: string } | { refus: string } {
   return typeof compteDeLaSession === 'string' && compteDeLaSession !== ''
     ? { auteur: compteDeLaSession }
