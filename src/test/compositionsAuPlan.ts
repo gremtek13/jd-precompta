@@ -512,9 +512,9 @@ const CAS_DE_L_INVENTAIRE: CasDuPlan[] = [
     composer: (plan) => {
       const presentes = [2025, 2026].flatMap((annee) =>
         brouillon(`dot-${annee}`, ecritureDeLaDotation(IMMOBILISATION, '218300', annee, null, plan), `${annee}-12-31`, { immobilisation_id: 'i-1' }))
-      return dotationsDuRegistre([IMMOBILISATION], [NATURE], presentes, null, 2026, null, plan)
+      return dotationsDuRegistre([IMMOBILISATION], [NATURE], presentes, null, 2026, null, plan, SORTIES_ABSENTES)
     },
-    temoin: (plan) => dotationsDuRegistre([IMMOBILISATION], [NATURE], [], null, 2026, null, plan),
+    temoin: (plan) => dotationsDuRegistre([IMMOBILISATION], [NATURE], [], null, 2026, null, plan, SORTIES_ABSENTES),
   },
   {
     nom: 'ecritureDuForfait — le forfait kilométrique, face à l’exploitant puis à l’associé',

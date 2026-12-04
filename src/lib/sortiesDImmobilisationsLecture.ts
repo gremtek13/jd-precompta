@@ -4,7 +4,7 @@ import { lireLesParametresDesCotisations } from './parametresDesCotisationsLectu
 import {
   COLONNES_DES_SORTIES, SORTIE_D_IMMOBILISATION_PREVUE, sortieDeLaLigne, type SortieEnBase,
 } from './sortieDImmobilisationEnBase'
-import type { SortiesDuRegistre } from './sortieDImmobilisation'
+import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
 import type { ConditionsLues } from './sortieDImmobilisationVue'
 import { supabase } from './supabase'
 import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
@@ -87,6 +87,18 @@ export function sortiesPourLesMoteurs(lecture: LectureDesSorties | null, dossier
   if (lecture.etat === 'absentes') return { etat: 'absentes' }
   if (lecture.etat === 'illisibles') return null
   return { etat: 'lues', sorties: lecture.sorties }
+}
+
+/**
+ * Ce que les DOTATIONS du registre reçoivent (`dotationsDuRegistre`, SORTIE5) : les sorties lues seulement quand la migration n° 30
+ * est en base (`ecrituresPrevues`, le drapeau `ECRITURES_DES_SORTIES_PREVUES` lu par l'appelant, à l'appel) — c'est elle qui fait
+ * refuser à `ecrire_dotation_amortissement` la dotation du 31 décembre d'un bien sorti ; avant elle, la base l'écrit entière, et
+ * la dotation attendue reste celle d'hier (`SORTIES_ABSENTES`). Nul quand la lecture n'est pas revenue entière : aucune dotation
+ * ne se propose ni ne s'écrit sur elle.
+ */
+export function sortiesPourLesDotations(lecture: LectureDesSorties | null, dossierId: string, ecrituresPrevues: boolean): SortiesDuRegistre | null {
+  if (!ecrituresPrevues) return SORTIES_ABSENTES
+  return sortiesPourLesMoteurs(lecture, dossierId)
 }
 
 /** Le motif d'une lecture qui retient la 2035, sinon nul. */

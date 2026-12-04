@@ -7,6 +7,7 @@ import {
   type AcquisitionDuBien,
 } from './amortissements'
 import { CUMUL_REPRIS_PREVU } from './cumulRepris'
+import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import type { EcritureBrouillon, Immobilisation, NatureImmobilisation } from './types'
 import { NON_VALIDEE } from '../test/ecritures'
 import { PLANS_DES_GARDES, avecLePlan, entreesSous } from '../test/copieAuPlan'
@@ -252,7 +253,7 @@ describe.each(PLANS_DES_GARDES)('agent-comptable / bloc AMORTISSEMENT (copie dé
   it('rend les mêmes dotations d’un registre repris, dans le même état, et réclame les mêmes', () => {
     for (const anneeCourante of [2025, 2026, 2027]) {
       for (const f of [null, '2025-12-31'] as const) {
-        const attendu = dotationsDuRegistre(REGISTRE_REPRIS, NATURES, ECRITURES_REPRISES, '2025-01-01', anneeCourante, f, plan)
+        const attendu = dotationsDuRegistre(REGISTRE_REPRIS, NATURES, ECRITURES_REPRISES, '2025-01-01', anneeCourante, f, plan, SORTIES_ABSENTES)
         const copie = deployee.dotationsDuRegistre(REGISTRE_REPRIS, NATURES, ECRITURES_REPRISES, '2025-01-01', anneeCourante, f)
         expect(etats(copie), `${anneeCourante} / ${f}`).toEqual(etats(attendu))
         expect(etats(deployee.dotationsEnDefaut(copie, anneeCourante)), `${anneeCourante} / ${f}`)
@@ -261,7 +262,7 @@ describe.each(PLANS_DES_GARDES)('agent-comptable / bloc AMORTISSEMENT (copie dé
     }
     // Et le registre exerce le plan continué : la dotation du plan continué écrite est conforme, celle du recalcul d'hier
     // est à réécrire, celle d'un bien amorti à la reprise est à retirer, et un cumul daté d'un autre jour se calcule encore.
-    const en2025 = new Map(dotationsDuRegistre(REGISTRE_REPRIS, NATURES, ECRITURES_REPRISES, '2025-01-01', 2026, null, plan)
+    const en2025 = new Map(dotationsDuRegistre(REGISTRE_REPRIS, NATURES, ECRITURES_REPRISES, '2025-01-01', 2026, null, plan, SORTIES_ABSENTES)
       .filter((x) => x.annee === 2025).map((x) => [x.immobilisation.id, [x.montant, x.etat]]))
     expect(Object.fromEntries(en2025)).toEqual({
       'q-continue': [1269.52, 'ecrite'], 'q-hier': [1269.52, 'a_reecrire'], 'q-solde': [0, 'a_retirer'],
@@ -288,7 +289,7 @@ describe.each(PLANS_DES_GARDES)('agent-comptable / bloc AMORTISSEMENT (copie dé
     for (const ouverture of [null, '2026-01-01']) {
       for (const anneeCourante of [2025, 2026, 2027]) {
         for (const f of FRONTIERES) {
-          const attendu = dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, ouverture, anneeCourante, f, plan)
+          const attendu = dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, ouverture, anneeCourante, f, plan, SORTIES_ABSENTES)
           const copie = deployee.dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, ouverture, anneeCourante, f)
           expect(etats(copie), `${ouverture} / ${anneeCourante} / ${f}`).toEqual(etats(attendu))
           expect(etats(deployee.dotationsEnDefaut(copie, anneeCourante)), `${ouverture} / ${anneeCourante} / ${f}`)
@@ -297,11 +298,11 @@ describe.each(PLANS_DES_GARDES)('agent-comptable / bloc AMORTISSEMENT (copie dé
       }
     }
     // Et la frontière décide : un exercice validé ne réclame plus sa dotation, même validée et divergente.
-    const reclamees = (f: string | null) => etats(dotationsEnDefaut(dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, null, 2026, f, plan), 2026))
+    const reclamees = (f: string | null) => etats(dotationsEnDefaut(dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, null, 2026, f, plan, SORTIES_ABSENTES), 2026))
     expect(reclamees(null).some(([, annee]) => annee === 2025)).toBe(true)
     expect(reclamees('2025-12-31').some(([, annee]) => (annee as number) <= 2025)).toBe(false)
     // Et le registre exerce bien chaque état : sans quoi l'égalité ci-dessus ne prouverait rien de lui.
-    const tous = new Set(dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, null, 2026, null, plan).map((d) => d.etat))
+    const tous = new Set(dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, null, 2026, null, plan, SORTIES_ABSENTES).map((d) => d.etat))
     expect([...tous].sort()).toEqual(['a_ecrire', 'a_reecrire', 'a_retirer', 'ecrite', 'validee'])
   })
 
@@ -422,7 +423,7 @@ describe.each(PLANS_DES_GARDES)('le garde-fou du bloc AMORTISSEMENT sait encore 
     }
   }
   const memeRegistre = (copie: Copie, anneeCourante = 2026, ouverture: string | null = null, frontiere: string | null = null) => {
-    const attendu = dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, ouverture, anneeCourante, frontiere, plan)
+    const attendu = dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, ouverture, anneeCourante, frontiere, plan, SORTIES_ABSENTES)
     const rendu = copie.dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, ouverture, anneeCourante, frontiere)
     expect(etats(rendu)).toEqual(etats(attendu))
     expect(etats(copie.dotationsEnDefaut(rendu, anneeCourante))).toEqual(etats(dotationsEnDefaut(attendu, anneeCourante)))
@@ -523,7 +524,7 @@ describe.each(PLANS_DES_GARDES)('le garde-fou du bloc AMORTISSEMENT sait encore 
     }
   }
   const memeRegistreRepris = (copie: Copie) => {
-    const attendu = dotationsDuRegistre(REGISTRE_REPRIS, NATURES, ECRITURES_REPRISES, '2025-01-01', 2026, null, plan)
+    const attendu = dotationsDuRegistre(REGISTRE_REPRIS, NATURES, ECRITURES_REPRISES, '2025-01-01', 2026, null, plan, SORTIES_ABSENTES)
     expect(etats(copie.dotationsDuRegistre(REGISTRE_REPRIS, NATURES, ECRITURES_REPRISES, '2025-01-01', 2026, null))).toEqual(etats(attendu))
   }
 

@@ -23,6 +23,7 @@ import {
   detailDeLaFormationProfessionnelleNonSaisie, exercicesSansFormationProfessionnelle, LIBELLE_FORMATION_PROFESSIONNELLE_NON_SAISIE,
 } from './formationProfessionnelleNonSaisie'
 import { acquisitionsDesBiens, dotationsDuRegistre, dotationsEnDefaut } from './amortissements'
+import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { forfaitsDuCadre7, forfaitsEnDefaut } from './forfaitKilometrique'
 import { liquidationsDesynchronisees, paiementsTvaDesynchronises, periodesEnRetard } from './liquidationTva'
 import type { Emprunt } from './emprunts'
@@ -669,9 +670,11 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // dotation de l'exercice EN COURS ne manque pas encore — l'onglet Immobilisations la propose sans la
   // réclamer. Elle dépend de l'ouverture du dossier, avant laquelle l'amortissement est dans les
   // à-nouveaux : lue à moitié, le point se tait plutôt que de réclamer un exercice repris.
+  // Les sorties du registre absentes (SORTIE5) : la Vue d'ensemble ne les lit pas encore — une exception comptée de
+  // dotationsDuRegistreAppelants.test.ts, qui retient la levée du drapeau.
   const dotationsManquantes = ouvertureIncomplete !== null
     ? []
-    : dotationsEnDefaut(dotationsDuRegistre(immobilisations, natures, ecritures, ouverture?.date ?? null, anneeCourante, frontiere, modele.plan), anneeCourante)
+    : dotationsEnDefaut(dotationsDuRegistre(immobilisations, natures, ecritures, ouverture?.date ?? null, anneeCourante, frontiere, modele.plan, SORTIES_ABSENTES), anneeCourante)
   const exercicesDesDotations = [...new Set(dotationsManquantes.map((d) => d.annee))].sort((a, b) => a - b)
   // LA REPRISE CONFRONTÉE AU REGISTRE (IMMO-Q1, lib/repriseDesAmortissements.ts) : le cumul des amortissements que le registre
   // calcule au 31 décembre qui précède l'ouverture, compte par compte, face au compte 28 de la balance reprise. Muette sans

@@ -3050,4 +3050,10 @@ describe('prealablesDeValidation — les sorties du registre', () => {
     // Une sortie de l'exercice suivant ne retient pas celui-ci.
     expect(ids(avecLesSorties({ sorties: { etat: 'lues', sorties: [{ ...SORTIE_2025, date_sortie: '2026-02-01' }] } }))).not.toContain('sorties-a-ecrire')
   })
+  // SORTIE5 : la dotation du 31/12 de l'année de la sortie ne s'écrit plus (l'écriture de la sortie la porte jusqu'à la veille) ;
+  // sans les sorties, `dotations-a-ecrire` la réclamerait pour toujours, la base la refusant.
+  it('les sorties lues : la dotation 2025 du bien sorti n’est plus réclamée ; sans objet, celle d’hier l’est', () => {
+    expect(ids(avecLesSorties())).not.toContain('dotations-a-ecrire')
+    expect(ids(avecLesSorties({ sorties: SORTIES_SANS_OBJET }))).toContain('dotations-a-ecrire')
+  })
 })

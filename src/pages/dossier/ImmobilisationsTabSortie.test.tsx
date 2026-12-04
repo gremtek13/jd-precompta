@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ImmobilisationsTab from './ImmobilisationsTab'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
@@ -12,26 +12,37 @@ import type { Immobilisation } from '../../lib/types'
 const faux = vi.hoisted(() => ({
   tables: [] as string[],
   immobilisations: [] as unknown[],
+  natures: [] as unknown[],
+  sorties: [] as unknown[],
+  sortiesEnErreur: false,
   leve: false,
+  ecrituresLevees: false,
 }))
 
 vi.mock('../../lib/sortieDImmobilisationEnBase', async (original) => {
   const reel = await original<typeof import('../../lib/sortieDImmobilisationEnBase')>()
   return { ...reel, get SORTIE_D_IMMOBILISATION_PREVUE() { return faux.leve } }
 })
+// Le drapeau de la migration n° 30 : levé, les dotations du registre lisent les sorties (SORTIE5).
+vi.mock('../../lib/rolesDeLaSortie', async (original) => {
+  const reel = await original<typeof import('../../lib/rolesDeLaSortie')>()
+  return { ...reel, get ECRITURES_DES_SORTIES_PREVUES() { return faux.ecrituresLevees } }
+})
 
 vi.mock('../../lib/supabase', () => {
   const chaine = (table: string) => {
     let debut = 0
     let fin = 999
-    const lignes = () => (table === 'immobilisations' ? faux.immobilisations : [])
+    const lignes = () => (table === 'immobilisations' ? faux.immobilisations : table === 'natures_immobilisation' ? faux.natures
+      : table === 'sorties_d_immobilisations' ? faux.sorties : [])
     const c: Record<string, unknown> = {}
     for (const m of ['select', 'eq', 'neq', 'is', 'not', 'or', 'in', 'order', 'gte', 'lte', 'gt', 'lt', 'limit', 'filter', 'match']) c[m] = () => c
     c.range = (d: number, f: number) => { debut = d; fin = f; return c }
     c.maybeSingle = () => Promise.resolve({ data: null, error: null })
     c.single = () => Promise.resolve({ data: null, error: null })
-    c.then = (ok?: (v: unknown) => unknown, ko?: (e: unknown) => unknown) =>
-      Promise.resolve({ data: lignes().slice(debut, fin + 1), error: null, count: lignes().length }).then(ok, ko)
+    c.then = (ok?: (v: unknown) => unknown, ko?: (e: unknown) => unknown) => table === 'sorties_d_immobilisations' && faux.sortiesEnErreur
+      ? Promise.resolve({ data: null, error: { message: 'refusée' }, count: null }).then(ok, ko)
+      : Promise.resolve({ data: lignes().slice(debut, fin + 1), error: null, count: lignes().length }).then(ok, ko)
     return c
   }
   return {
@@ -47,6 +58,20 @@ const BIEN: Immobilisation = {
   date_acquisition: '2025-07-01', date_mise_en_service: null, duree_annees: 5, created_at: '2025-07-01T09:00:00Z',
 }
 
+const NATURE = { id: 'n-info', dossier_id: null, libelle: 'Informatique', duree_annees_defaut: 5, ordre: 1, compte_immobilisation: '218300' }
+const AUTRE: Immobilisation = { ...BIEN, id: 'i-2', libelle: 'Imprimante', piece_id: 'piece-2' }
+// Le bien sorti le 01/03/2026 : la forme exacte que la base écrit (`sortieDeLaLigne`).
+const SORTIE = {
+  id: 's-1', dossier_id: 'dossier-de-test', immobilisation_id: 'i-1', nature: 'cession', date_sortie: '2026-03-01', prix: 9000,
+  quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+  modifiee_le: '2026-03-02T10:00:00Z',
+}
+const ligneDuBien = (libelle: string) => within(screen.getByRole('table', { name: 'Registre des immobilisations' })).getByText(libelle).closest('tr') as HTMLElement
+const exercicesDeLaCarte = () => {
+  const table = screen.queryByRole('table', { name: 'Dotations à écrire' })
+  return table ? within(table).getAllByRole('row').slice(1).map((r) => r.textContent ?? '') : []
+}
+
 const monter = () => render(
   <AvecExercicesValides annees={[]}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_PAR_DEFAUT} mode="tresorerie" /></AvecExercicesValides>,
 )
@@ -56,7 +81,11 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-10-01T10:00:00'))
   faux.tables = []
   faux.immobilisations = [BIEN]
+  faux.natures = [NATURE]
+  faux.sorties = []
+  faux.sortiesEnErreur = false
   faux.leve = false
+  faux.ecrituresLevees = false
 })
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
@@ -77,5 +106,59 @@ describe('ImmobilisationsTab — la sortie d’un bien (SORTIE2)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Sortir ce bien' }))
     expect(faux.tables).toContain('sorties_d_immobilisations')
     expect(screen.getByRole('form', { name: 'Sortie du registre de Ordinateur' })).toBeTruthy()
+  })
+})
+
+describe('ImmobilisationsTab — un bien sorti ne se modifie ni ne se retire (SORTIE5)', () => {
+  it('drapeau levé : la ligne du bien sorti le dit, sans « Modifier » ni « Retirer » ; l’autre bien les garde', async () => {
+    faux.leve = true
+    faux.immobilisations = [BIEN, AUTRE]
+    faux.sorties = [SORTIE]
+    monter()
+    await screen.findByRole('table', { name: 'Registre des immobilisations' })
+    const sorti = within(ligneDuBien('Ordinateur'))
+    expect(sorti.getByText(/Sorti du registre le 01\/03\/2026 : ce bien ne se modifie ni ne se retire plus/)).toBeTruthy()
+    expect(sorti.queryByRole('button', { name: 'Modifier' })).toBeNull()
+    expect(sorti.queryByRole('button', { name: 'Retirer' })).toBeNull()
+    expect(within(ligneDuBien('Imprimante')).getByRole('button', { name: 'Modifier' })).toBeTruthy()
+  })
+
+  it('drapeau baissé : la table n’est pas lue, et l’écran d’hier offre ses gestes', async () => {
+    faux.sorties = [SORTIE]
+    monter()
+    await screen.findByRole('table', { name: 'Registre des immobilisations' })
+    expect(within(ligneDuBien('Ordinateur')).getByRole('button', { name: 'Modifier' })).toBeTruthy()
+    expect(within(ligneDuBien('Ordinateur')).getByRole('button', { name: 'Retirer' })).toBeTruthy()
+  })
+
+  it('les sorties illisibles : aucun bien ne se modifie ni ne se retire', async () => {
+    faux.leve = true
+    faux.sortiesEnErreur = true
+    monter()
+    await screen.findByRole('table', { name: 'Registre des immobilisations' })
+    const ligne = within(ligneDuBien('Ordinateur'))
+    expect(ligne.getByText(/Les sorties du registre n’ont pas été lues en entier : aucun bien ne se modifie ni ne se retire/)).toBeTruthy()
+    expect(ligne.queryByRole('button', { name: 'Modifier' })).toBeNull()
+  })
+})
+
+describe('ImmobilisationsTab — les dotations d’un bien sorti (SORTIE5)', () => {
+  it('la migration n° 30 en base : plus de dotation du 31/12 l’année de la sortie ; 2025 reste à écrire', async () => {
+    faux.leve = true
+    faux.ecrituresLevees = true
+    faux.sorties = [SORTIE]
+    monter()
+    await screen.findByRole('table', { name: 'Registre des immobilisations' })
+    const exercices = exercicesDeLaCarte()
+    expect(exercices.some((t) => t.includes('2025'))).toBe(true)
+    expect(exercices.some((t) => t.includes('2026'))).toBe(false)
+  })
+
+  it('sans elle (la base écrit encore la dotation entière) : la dotation d’hier, 2026 compris', async () => {
+    faux.leve = true
+    faux.sorties = [SORTIE]
+    monter()
+    await screen.findByRole('table', { name: 'Registre des immobilisations' })
+    expect(exercicesDeLaCarte().some((t) => t.includes('2026'))).toBe(true)
   })
 })

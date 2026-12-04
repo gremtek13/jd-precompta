@@ -1,4 +1,5 @@
 import { amortissementCumuleCentimes, compteAmortissement, dotationsDuRegistre, miseEnService, montantDeFactureDifferent, rang360 } from './amortissements'
+import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { banquesDuDossier } from './banqueDuMouvement'
 import { immobilisationsSansJustificatif, montantsDesMouvementsIgnores, mouvementsIgnoresHorsFec } from './controles'
 import { creditReporte, libellePeriode } from './declarationTva'
@@ -785,8 +786,9 @@ function preuveDuRegistreAmortissements(compte: string, soldeCentimes: number, d
   if (attendu !== soldeCentimes) {
     const reprise = dateDeLaReprise(d)
     const ids = new Set(biens.map((b) => b.id))
+    // Les sorties absentes (SORTIE5) : la preuve ne les lit pas encore — exception comptée de dotationsDuRegistreAppelants.test.ts.
     const enDefaut = dotationsDuRegistre(d.immobilisations, d.natures, d.ecritures, reprise, d.anneeCourante,
-      frontiereDeValidation(d.exercicesValides.map((e) => e.annee)), d.modele.plan)
+      frontiereDeValidation(d.exercicesValides.map((e) => e.annee)), d.modele.plan, SORTIES_ABSENTES)
       .filter((x) => x.annee === d.annee && ids.has(x.immobilisation.id) && x.etat !== 'ecrite')
     if (enDefaut.length > 0) {
       faits.push(fait('dotations-en-defaut',

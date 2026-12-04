@@ -1,4 +1,6 @@
 import type { PlanComptable } from './planComptable'
+// Le TYPE seul : lib/sortieDImmobilisation.ts importe ce module, et une valeur tirée d'elle ici ferait un cycle à l'exécution.
+import type { SortiesDuRegistre } from './sortieDImmobilisation'
 import { anneeDe, formatDate, jourDe, moisDe } from './format'
 import { montantRetenu } from './montantRetenu'
 import type { EcritureBrouillon, Immobilisation, NatureImmobilisation, Piece } from './types'
@@ -231,6 +233,16 @@ export function dotationAEcrire(bien: BienAmortissable, annee: number, ouverture
   return dotationDeLExercice(bien, annee)
 }
 
+// LA DOTATION DU 31 DÉCEMBRE D'UN BIEN QUI SORT DU REGISTRE (conception 63, § 8 ; SORTIE3-Q1, SORTIE5-Q1) : rien l'année de sa
+// sortie — l'écriture de la sortie porte la dotation de cette année, du 1er janvier (ou de la mise en service) à la VEILLE
+// (lib/ecrituresDeLaSortie.ts), et la compter ici la doublerait — ni les années qui suivent : le bien n'est plus au registre. Le
+// jumeau de `ecrire_dotation_amortissement` remplacée par la migration préparée n° 30 (sa branche `v_sortie`). Sans sortie, la
+// dotation d'hier (`dotationAEcrire`), au caractère près.
+export function dotationAEcrireAvecSortie(bien: BienAmortissable, annee: number, ouverture: string | null, dateSortie: string | null): number {
+  if (dateSortie != null && annee >= anneeDe(dateSortie)) return 0
+  return dotationAEcrire(bien, annee, ouverture)
+}
+
 export interface LigneEcritureDotation {
   compte: string
   sens: 'debit' | 'credit'
@@ -287,9 +299,23 @@ export function refusDotation(
   nature: Pick<NatureImmobilisation, 'compte_immobilisation'> | undefined,
   ouverture: string | null,
 ): string | null {
+  return refusDotationSelon(bien, annee, anneeCourante, presentes, nature, ouverture, dotationAEcrire(bien, annee, ouverture))
+}
+
+// Les mêmes refus, la dotation à écrire donnée : celle d'un bien qui sort du registre est nulle (`dotationAEcrireAvecSortie`), et
+// la base, qui n'attend alors qu'une liste vide, ne juge ni la nature ni le cumul repris.
+function refusDotationSelon(
+  bien: BienAmortissable & Pick<Immobilisation, 'nature_id'>,
+  annee: number,
+  anneeCourante: number,
+  presentes: readonly Pick<EcritureBrouillon, 'statut'>[],
+  nature: Pick<NatureImmobilisation, 'compte_immobilisation'> | undefined,
+  ouverture: string | null,
+  montant: number,
+): string | null {
   if (annee > anneeCourante) return 'La dotation d’un exercice à venir ne s’écrit pas encore.'
   if (presentes.some((e) => e.statut !== 'proposee')) return `La dotation ${annee} de ce bien est validée : elle ne se remplace plus.`
-  if (dotationAEcrire(bien, annee, ouverture) > 0) {
+  if (montant > 0) {
     const cumul = refusDuCumulRepris(bien, ouverture)
     if (cumul) return cumul
     if (!bien.nature_id) return REFUS_DOTATION_SANS_NATURE
@@ -358,6 +384,12 @@ export interface DotationDuRegistre {
 // UN EXERCICE FIGÉ PAR LA VALIDATION est rendu aussi, marqué `figee` : sa dotation, écrite ou non, ne bouge plus —
 // la base refuse toute écriture au plus tard à la frontière. Sans valeur par défaut : un appelant qui oublie la
 // frontière proposerait d'écrire une dotation que la base refuse, ou la réclamerait pour toujours.
+//
+// LES SORTIES DU REGISTRE (conception 63, SORTIE5), en DERNIER paramètre OBLIGATOIRE : un bien sorti n'a plus de dotation du 31
+// décembre l'année de sa sortie ni après (`dotationAEcrireAvecSortie`) — celle déjà écrite est « à retirer », validée elle reste
+// `validee` — ; sinon `dotations-a-ecrire` retiendrait pour toujours la validation d'une dotation que la base refuse. Leur absence
+// se DIT (`SORTIES_ABSENTES`, lib/sortieDImmobilisation.ts) : le calcul d'hier, au caractère près — l'état à passer tant que
+// `ecrire_dotation_amortissement` n'est pas remplacée (la migration n° 30, `ECRITURES_DES_SORTIES_PREVUES`) : c'est elle qui écrit.
 export function dotationsDuRegistre(
   immobilisations: readonly Immobilisation[],
   natures: readonly NatureImmobilisation[],
@@ -367,8 +399,10 @@ export function dotationsDuRegistre(
   frontiere: string | null,
   // Le plan du dossier : la dotation attendue se recompose à ses comptes.
   plan: PlanComptable,
+  sorties: SortiesDuRegistre,
 ): DotationDuRegistre[] {
   const natureParId = new Map(natures.map((n) => [n.id, n]))
+  const sortieParBien = new Map(sorties.etat === 'lues' ? sorties.sorties.map((s) => [s.immobilisation_id, s.date_sortie]) : [])
   const ecrituresParBien = new Map<string, EcritureBrouillon[]>()
   for (const e of ecritures) {
     if (!e.immobilisation_id) continue
@@ -385,9 +419,9 @@ export function dotationsDuRegistre(
 
     for (const annee of [...annees].sort((a, b) => a - b)) {
       const presentes = sesEcritures.filter((e) => anneeDe(e.date) === annee)
-      const montant = dotationAEcrire(bien, annee, ouverture)
+      const montant = dotationAEcrireAvecSortie(bien, annee, ouverture, sortieParBien.get(bien.id) ?? null)
       if (montant <= 0 && presentes.length === 0) continue
-      const refus = refusDotation(bien, annee, anneeCourante, presentes, nature, ouverture)
+      const refus = refusDotationSelon(bien, annee, anneeCourante, presentes, nature, ouverture, montant)
       const attendues = montant <= 0 ? [] : nature ? ecritureDeLaDotation(bien, nature.compte_immobilisation, annee, ouverture, plan) : null
       let etat: EtatDotation
       if (presentes.length === 0) etat = 'a_ecrire'

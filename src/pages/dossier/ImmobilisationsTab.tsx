@@ -25,11 +25,14 @@ import { biensFiges, dateFigee } from '../../lib/validationExercice'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { SORTIE_D_IMMOBILISATION_PREVUE } from '../../lib/sortieDImmobilisationEnBase'
 import {
-  lireLesEcrituresDesSorties, lireLesSortiesDImmobilisations, type LectureDesEcrituresDesSorties, type LectureDesSorties,
+  lireLesEcrituresDesSorties, lireLesSortiesDImmobilisations, motifDesSorties, sortiesPourLesDotations, type LectureDesEcrituresDesSorties,
+  type LectureDesSorties,
 } from '../../lib/sortiesDImmobilisationsLecture'
+import { ECRITURES_DES_SORTIES_PREVUES } from '../../lib/rolesDeLaSortie'
 import { etatDeLaSortieEcrite, type EtatDeLaSortieEcrite } from '../../lib/etatDeLaSortieEcrite'
-import { dotationDeLExerciceAvecSortie } from '../../lib/sortieDImmobilisation'
+import { dotationDeLExerciceAvecSortie, SORTIES_ABSENTES } from '../../lib/sortieDImmobilisation'
 import SortieDUnBien from './SortieDUnBien'
+import { refusDuBienSorti } from '../../lib/sortieDImmobilisationVue'
 
 const DUREE_DEFAUT_ANNEES = 5
 const COMPTE_IMMOBILISATION_DEFAUT = '218000'
@@ -204,8 +207,11 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     setEcrituresDotations(lectureDotations.lignes)
     setOuverture(lectureOuverture.lignes[0]?.date ?? null)
     setLectureIncomplete([lecturePieces, lectureImmobilisations, lectureCategories].find((l) => !l.complete)?.motif ?? null)
+    // Les sorties que les dotations lisent (SORTIE5) : illisibles, l'état des dotations peut être faux — une dotation du 31 décembre
+    // d'un bien sorti y paraîtrait à écrire —, et aucun geste ne part.
     setDotationsIncompletes(
-      [lectureImmobilisations, lectureNatures, lectureDotations, lectureOuverture].find((l) => !l.complete)?.motif ?? null,
+      [lectureImmobilisations, lectureNatures, lectureDotations, lectureOuverture].find((l) => !l.complete)?.motif
+        ?? (sortiesPourLesDotations(sortiesLues, dossierId, ECRITURES_DES_SORTIES_PREVUES) === null ? motifDesSorties(sortiesLues) : null),
     )
     setEcrituresValidees(lectureValidees.lignes)
     setFigesIncomplets(lectureValidees.complete ? null : lectureValidees.motif)
@@ -278,10 +284,21 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   //
   // Celles d'un exercice figé par la validation ne sont ni à écrire ni à réclamer : la base n'y écrit plus. Le tableau
   // d'amortissement de chaque bien dit ce qu'il en est (`etatDeLExercice`).
-  const dotations = dotationsDuRegistre(immobilisations, natures, ecrituresDotations, ouverture, anneeCourante, frontiere, plan)
+  //
+  // UN BIEN SORTI DU REGISTRE (SORTIE5) n'a plus de dotation du 31 décembre l'année de sa sortie ni après : l'écriture de la sortie
+  // porte la dotation jusqu'à la veille. Les sorties lues, la migration n° 30 en base ; sinon leur absence, la dotation d'hier. Nulles
+  // (une lecture partielle, ou celle d'un autre dossier pendant le rechargement), l'absence calcule, et `dotationsIncompletes` retient
+  // déjà tout geste sur les dotations.
+  const sortiesDesDotations = sortiesPourLesDotations(lectureSorties, dossierId, ECRITURES_DES_SORTIES_PREVUES)
+  const dotations = dotationsDuRegistre(immobilisations, natures, ecrituresDotations, ouverture, anneeCourante, frontiere, plan,
+    sortiesDesDotations ?? SORTIES_ABSENTES)
   // La sortie d'un bien, lue (le drapeau levé) ; et pourquoi aucun geste de sortie n'est offert : une lecture partielle.
   const sortiesLues = lectureSorties?.etat === 'lues' && lectureSorties.dossierId === dossierId ? lectureSorties : null
   const sortieDuBien = (id: string) => sortiesLues?.sorties.find((s) => s.immobilisation_id === id) ?? null
+  // UN BIEN SORTI ne se modifie ni ne se retire (SORTIE5, règle d'écran : la garde en base attend sa migration) ; une lecture des
+  // sorties ratée, ou d'un autre dossier pendant le rechargement, n'en offre sur aucun bien. Le drapeau baissé, rien.
+  const refusDuBienSortiIci = (id: string) => refusDuBienSorti(SORTIE_D_IMMOBILISATION_PREVUE,
+    sortiesLues ? sortiesLues.sorties : lectureSorties?.etat === 'absentes' ? [] : null, id)
   const gestesDeSortieRetenus = lectureSorties?.etat === 'illisibles'
     ? `Les sorties du registre n’ont pas été lues en entier (${lectureSorties.motif}) : aucun geste. Rechargez la page.`
     : lectureIncomplete ?? dotationsIncompletes ?? figesIncomplets
@@ -432,6 +449,11 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
       setError(phraseBienFige(figes.get(i.id)!))
       return
     }
+    const sorti = refusDuBienSortiIci(i.id)
+    if (sorti) {
+      setError(sorti)
+      return
+    }
     const sesDotations = ecrituresDotations.filter((e) => e.immobilisation_id === i.id)
     // La phrase « la pièce redevient une charge » suppose qu'il RESTE une pièce. Sur une
     // immobilisation dont le justificatif a été supprimé — l'état que signale
@@ -555,6 +577,12 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   }
 
   function ouvrirEdition(i: Immobilisation) {
+    // Seconde ceinture : le bouton d'un bien sorti n'est pas rendu.
+    const sorti = refusDuBienSortiIci(i.id)
+    if (sorti) {
+      setError(sorti)
+      return
+    }
     setError(null)
     setEdition({
       id: i.id,
@@ -573,6 +601,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     if (!edition || ecritureEnCours.current) return
     const b = edition.bien
     const refus = refusBien({ libelle: b.libelle, valeur: b.valeur, dateAcquisition: b.dateAcquisition, dateMiseEnService: b.dateMiseEnService, duree: b.duree })
+      ?? refusDuBienSortiIci(edition.id)
       ?? refusEdition(edition.id, b.dateAcquisition)
       ?? refusDuCumulDeLaFiche(edition.id, b)
     if (refus) {
@@ -1099,6 +1128,9 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                               deux boutons que la base refuserait. */}
                           {figes.has(i.id) ? (
                             <span className="muted" title={phraseBienFige(figes.get(i.id)!)}>Figé</span>
+                          ) : refusDuBienSortiIci(i.id) ? (
+                            // Un bien sorti (SORTIE5) : ni « Modifier » ni « Retirer », la phrase dit pourquoi.
+                            <span className="muted" data-bien-sorti={i.id}>{refusDuBienSortiIci(i.id)}</span>
                           ) : (
                             <>
                               <button className="btn btn-outline btn-sm" disabled={enCours} onClick={() => ouvrirEdition(i)}>Modifier</button>
@@ -1171,8 +1203,12 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                               L’amortissement part de la mise en service — de l’acquisition quand elle est vide. Les dotations déjà
                               écrites ne changent pas d’elles-mêmes : elles paraîtront « à réécrire » ci-dessus.
                             </p>
+                            {/* Un bien sorti depuis l'ouverture de la fiche (SORTIE5) : elle le dit, et rien ne s'enregistre. */}
+                            {refusDuBienSortiIci(i.id) && <p className="muted">{refusDuBienSortiIci(i.id)}</p>}
                             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                              <button type="submit" className="btn btn-primary btn-sm" disabled={enCours || refusDuCumulDeLaFiche(i.id, edition.bien) !== null}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+                              {!refusDuBienSortiIci(i.id) && (
+                                <button type="submit" className="btn btn-primary btn-sm" disabled={enCours || refusDuCumulDeLaFiche(i.id, edition.bien) !== null}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+                              )}
                               <button type="button" className="btn btn-outline btn-sm" onClick={() => setEdition(null)}>Annuler</button>
                             </div>
                           </form>

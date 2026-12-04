@@ -243,3 +243,23 @@ export function confirmationDuRetrait(libelle: string, l: Pick<SortieEnBase, 'na
   return `Retirer la sortie de « ${libelle} » (${LIBELLES_DES_SORTIES[l.nature].toLowerCase()} le ${formatDate(l.date_sortie)}) ? `
     + 'Le bien revient au registre, ses dotations reprennent, et sa plus ou moins-value quitte la 2035.'
 }
+
+// UN BIEN SORTI DU REGISTRE NE SE MODIFIE NI NE SE RETIRE PLUS (SORTIE5, une règle d'ÉCRAN : la garde en base sur `immobilisations`
+// attend sa migration, SORTIE5-Q3). Sa valeur, ses dates, sa durée ou sa nature changées fausseraient la sortie déjà jugée (la valeur
+// nette, le court et le long terme, l'écriture) ; le retirer laisserait une sortie sans bien. Pour le corriger, on retire d'abord sa
+// sortie (« Sortie », tant que son exercice n'est pas validé), puis on la ressaisit. Une lecture des sorties ratée ne dit pas quel bien
+// est sorti : aucun geste sur aucun bien. Le drapeau baissé, rien (`sortiePrevue`, lu par l'appelant à l'appel).
+export const phraseDuBienSorti = (dateSortie: string) =>
+  `Sorti du registre le ${formatDate(dateSortie)} : ce bien ne se modifie ni ne se retire plus. Pour le corriger, retirez d’abord sa `
+  + 'sortie (« Sortie »), puis ressaisissez-la.'
+
+export const PHRASE_DES_SORTIES_ILLISIBLES =
+  'Les sorties du registre n’ont pas été lues en entier : aucun bien ne se modifie ni ne se retire. Rechargez la page.'
+
+/** Pourquoi un bien ne se modifie ni ne se retire, du fait des sorties ; nul sinon. `sorties` nulles : la lecture a échoué. */
+export function refusDuBienSorti(sortiePrevue: boolean, sorties: readonly Pick<SortieEnBase, 'immobilisation_id' | 'date_sortie'>[] | null, immobilisationId: string): string | null {
+  if (!sortiePrevue) return null
+  if (sorties === null) return PHRASE_DES_SORTIES_ILLISIBLES
+  const sortie = sorties.find((s) => s.immobilisation_id === immobilisationId)
+  return sortie ? phraseDuBienSorti(sortie.date_sortie) : null
+}

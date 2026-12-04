@@ -1,4 +1,4 @@
-import { amortissementCumuleCentimes, compteAmortissement, dotationAEcrire, rang360, refusDuCumulRepris, type BienAmortissable } from './amortissements'
+import { amortissementCumuleCentimes, compteAmortissement, rang360, refusDuCumulRepris, type BienAmortissable } from './amortissements'
 import { anneeDe, formatDate } from './format'
 import { LIBELLES_DES_SORTIES, refusDeLaSortie, type SortieAJuger } from './sortieDImmobilisation'
 import type { ModeComptable } from './types'
@@ -123,9 +123,6 @@ export function ecritureDeLaSortie(d: DemandeDeLEcritureDeLaSortie): EcritureDeL
   }
 }
 
-/** La dotation du 31 décembre à écrire pour un bien qui sort du registre : rien l'année de sa sortie (elle est dans l'écriture de
- *  la sortie, arrêtée à la veille) ni après — le jumeau de `ecrire_dotation_amortissement` remplacée par la migration n° 30. */
-export function dotationAEcrireAvecSortie(bien: BienAmortissable, annee: number, ouverture: string | null, dateSortie: string | null): number {
-  if (dateSortie != null && annee >= anneeDe(dateSortie)) return 0
-  return dotationAEcrire(bien, annee, ouverture)
-}
+// La dotation du 31 décembre à écrire pour un bien qui sort du registre vit dans lib/amortissements.ts, que `dotationsDuRegistre`
+// lit (SORTIE5) ; redite ici pour les appelants d'hier.
+export { dotationAEcrireAvecSortie } from './amortissements'
