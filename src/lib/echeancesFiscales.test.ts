@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  AVIS_JOUR_NON_OUVRE_TS, echeancesDeLEmployeur, prochainesEcheancesDeLEmployeur,
   DELAI_TELEDECLARATION_JOURS, deuxiemeJourOuvreApresLePremierMai, echeancesFiscales, estOuvre, joursFeries, paques,
   premierJourOuvreDesLe, prochainesEcheances,
 } from './echeancesFiscales'
@@ -125,5 +126,47 @@ describe('les douze prochains mois', () => {
     expect(ids[0]).toBe('cvae-acompte-septembre-2026')
     expect(ids).not.toContain('cvae-acompte-septembre-2027')
     expect(ids).toContain('cfe-acompte-2027')
+  })
+})
+
+// ── La taxe sur les salaires (comparaison n° 5, rang 01 ; BOI-TPS-TS-40-20200624 § 30 et § 280 ; F22576) ────────────────
+describe('la taxe sur les salaires d’un employeur qui n’est pas soumis à la TVA', () => {
+  it('se déclare et se paie au 15 janvier qui suit l’année des salaires', () => {
+    expect(echeancesDeLEmployeur(2027)).toEqual([expect.objectContaining({
+      id: 'ts-2502-2027', date: '2027-01-15', impot: 'TS',
+      libelle: 'Taxe sur les salaires 2026 : déclaration annuelle (2502-SD) et paiement',
+    })])
+  })
+
+  it('dit à qui elle s’adresse, la franchise et les versements de la taxe d’avant, sans rien lire du dossier', () => {
+    const { condition } = echeancesDeLEmployeur(2027)[0]
+    expect(condition).toMatch(/salaires ont été versés en 2026/)
+    expect(condition).toMatch(/moins de 90 % de son chiffre d’affaires/)
+    expect(condition).toMatch(/inférieure à 1 200 €/)
+    expect(condition).toMatch(/taxe de 2025 était inférieure à 4 000 €/)
+    expect(condition).toMatch(/2501-SD/)
+    expect(condition).not.toMatch(/jour ouvré/)
+  })
+
+  it('garde la date légale d’un 15 janvier non ouvré et le dit (aucun texte ne la reporte)', () => {
+    // Le 15 janvier 2028 est un samedi ; le 15 janvier 2033, un samedi aussi.
+    for (const annee of [2028, 2033]) {
+      const [e] = echeancesDeLEmployeur(annee)
+      expect(e.date).toBe(`${annee}-01-15`)
+      expect(estOuvre(e.date)).toBe(false)
+      expect(e.condition).toContain(`Le samedi 15 janvier ${annee} n’est pas un jour ouvré. ${AVIS_JOUR_NON_OUVRE_TS}`)
+    }
+  })
+
+  it('entre dans les douze prochains mois du cabinet, jamais dans le calendrier commun que le client relaie', () => {
+    expect(prochainesEcheancesDeLEmployeur('2026-12-04').map((e) => e.id)).toEqual(['ts-2502-2027'])
+    expect(prochainesEcheancesDeLEmployeur('2027-01-15').map((e) => e.id)).toEqual(['ts-2502-2027'])
+    expect(prochainesEcheancesDeLEmployeur('2027-01-16').map((e) => e.id)).toEqual(['ts-2502-2028'])
+    // Aujourd'hui inclus, 365 jours plus tard exclu.
+    expect(prochainesEcheancesDeLEmployeur('2026-01-15').map((e) => e.id)).toEqual(['ts-2502-2026'])
+    for (const annee of [2025, 2026, 2027, 2028]) {
+      expect(echeancesFiscales(annee).some((e) => e.impot === 'TS')).toBe(false)
+      expect(prochainesEcheances(`${annee}-12-04`).some((e) => e.impot === 'TS')).toBe(false)
+    }
   })
 })

@@ -7,7 +7,9 @@ import { finDePhrase, messageErreur } from '../../lib/messageErreur'
 import type { ModeleComptable } from '../../lib/engagement'
 import { ajouterJours, anneeEtMoisEcoules, aujourdHuiAParis, formatDate, formatMoney, premierJourDuMoisCourant } from '../../lib/format'
 import { accorderLeGroupe } from '../../lib/pluriel'
-import { SANS_IMPOT_SUR_LES_SOCIETES, echeanceDuModeComptable, estEcheanceDeLImpot, prochainesEcheancesDuDossier } from '../../lib/echeancesFiscales'
+import {
+  SANS_IMPOT_SUR_LES_SOCIETES, echeanceDuModeComptable, estEcheanceDeLImpot, prochainesEcheancesDeLEmployeur, prochainesEcheancesDuDossier,
+} from '../../lib/echeancesFiscales'
 import { calculerEvolutionMensuelle, soldesFinDeMois } from '../../lib/tableauPilotage'
 import { banquesDuDossier, banqueDesLecteurs } from '../../lib/banqueDuMouvement'
 import type { PeriodiciteTva, StatutTva } from '../../lib/types'
@@ -228,8 +230,10 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
   // L'IS (LIA8, derrière CALENDRIER_IS_EXPORTE) : le régime d'un exercice ne se lit pas encore en base (LIA4), aucun
   // dossier ne l'a donc au calendrier ; le module rend alors le calendrier d'hier, à l'octet.
   const { echeances: echeancesDuDossier, avis: avisDuCalendrier } = prochainesEcheancesDuDossier(aujourdHuiFiscal, SANS_IMPOT_SUR_LES_SOCIETES)
-  const calendrierFiscal = echeancesDuDossier
+  // La taxe sur les salaires (comparaison n° 5, rang 01) : au cabinet seul, hors de « Mon échéancier » (ECHTS-Q1).
+  const calendrierFiscal = [...echeancesDuDossier, ...prochainesEcheancesDeLEmployeur(aujourdHuiFiscal)]
     .filter((e) => echeanceDuModeComptable(e, modele.mode))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
   const imminente = (date: string) => date <= ajouterJours(aujourdHuiFiscal, 30)
 
   const {
@@ -569,8 +573,8 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
           className="span-12"
           titre="Échéances fiscales"
           sousTitre={modele.mode === 'engagement'
-            ? 'CFE, CVAE et liasse, les douze prochains mois — chacune dit à qui elle s’adresse'
-            : 'Déclaration 2035, CFE et CVAE, les douze prochains mois — chacune dit à qui elle s’adresse'}
+            ? 'CFE, CVAE, liasse et taxe sur les salaires, les douze prochains mois — chacune dit à qui elle s’adresse'
+            : 'Déclaration 2035, CFE, CVAE et taxe sur les salaires, les douze prochains mois — chacune dit à qui elle s’adresse'}
         >
           <div>
             {calendrierFiscal.map((e) => (

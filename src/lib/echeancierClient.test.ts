@@ -62,6 +62,13 @@ describe('le fiscal, aux mots du client', () => {
     }
   })
 
+  it('ne dit pas la taxe sur les salaires, échéance du cabinet seul (ECHTS-Q1)', () => {
+    for (const aujourdHui of ['2026-11-06', '2026-12-04', '2027-01-15', '2027-12-20']) {
+      const { echeances } = composer({ aujourdHui, avecMontants: true })
+      expect(echeances.some((e) => e.id.startsWith('ts-') || /salaires|2502/.test(e.libelle)), aujourdHui).toBe(false)
+    }
+  })
+
   it('les dates sont celles du calendrier fiscal, reprises telles quelles', () => {
     const { echeances } = composer({ aujourdHui: '2027-01-01' })
     const fiscales = echeancesFiscales(2027)
