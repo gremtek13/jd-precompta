@@ -106,7 +106,10 @@ begin
           $q$update pieces set date_echeance = '2026-12-01' where id = '{PA}' returning 1$q$, '42501', 'L''échéance d''une pièce et son auteur ne s''écrivent que par fixer_echeance_piece.'),
         (13, '13. le rôle des Edge Functions non plus (la garde)', '{ACH}', null, 'service',
           $q$update pieces set echeance_fixee_par = '{CHEF}', echeance_fixee_le = now() where id = '{PA}' returning 1$q$, '42501', 'L''échéance d''une pièce et son auteur ne s''écrivent que par fixer_echeance_piece.'),
-        (14, '14. le dépôt d''une pièce n''apporte pas d''échéance : jamais devinée (23514)', null, null, 'client',
+        -- Son fichier d'abord, à son nom, comme l'API du stockage le pose : sous B6c, une ligne du client ne désigne qu'un
+        -- fichier neuf qu'il a déposé (`fichier_neuf_de_l_appelant`), et la contrainte se juge après la policy.
+        (14, '14. le dépôt d''une pièce n''apporte pas d''échéance : jamais devinée (23514)', null,
+          $q$insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', '{DA}/essai-b4-depot.pdf', '{CLIENT}', '{CLIENT}')$q$, 'client',
           $q$insert into pieces (dossier_id, uploaded_by, storage_path, nom_fichier, date_echeance) values ('{DA}', '{CLIENT}', '{DA}/essai-b4-depot.pdf', 'depot.pdf', '2026-12-31') returning 1$q$, '23514', 'Une échéance se lit sur la facture électronique reçue, ou se fixe après le dépôt : jamais devinée.'),
         (15, '15. ni un auteur d''échéance (42501)', null, null, 'chef_simple',
           $q$insert into pieces (dossier_id, uploaded_by, storage_path, nom_fichier, echeance_fixee_par, echeance_fixee_le) values ('{DA}', '{CLIENT}', '{DA}/essai-b4-depot.pdf', 'depot.pdf', '{CLIENT}', now()) returning 1$q$, '42501', 'L''échéance d''une pièce et son auteur ne s''écrivent que par fixer_echeance_piece.'),

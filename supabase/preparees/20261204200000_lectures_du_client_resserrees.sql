@@ -21,12 +21,17 @@
 -- accès » — `exists (… memberships m … m.user_id = auth.uid())`, ou `client_du_dossier(…, 'membre')` — y devient :
 --   1. `pieces` — lecture : le dossier entier (le cabinet, un accès « Dossier »), sinon la pièce dont
 --      l'accès est l'auteur (`uploaded_by`, l'accès au dossier toujours exigé). Dépôt du client : l'auteur EXIGÉ — une pièce
---      sans auteur, ou au nom d'un autre, se refuse (42501) ; le reste du dépôt d'hier inchangé.
+--      sans auteur, ou au nom d'un autre, se refuse (42501) — et le fichier qu'elle désigne, un fichier NEUF de l'appelant :
+--      déposé par lui dans le seau, qu'aucune ligne ne désigne encore (`fichier_neuf_de_l_appelant`, neuve : son
+--      propriétaire, que l'API du stockage pose ; relecture adverse du 04/12/2026, conception 61, § 7.5 : sans elle, une
+--      ligne forgée qui désignait le fichier d'autrui le rendait par `fichier_de_ses_depots`) ; le reste du dépôt d'hier
+--      inchangé.
 --   2. `piece_textes_ocr`, `piece_commentaires` — lecture : le dossier entier, sinon le texte lu ou le fil d'une pièce ou
 --      d'un document que l'accès a déposés ; écriture : la pièce ou le document cité, du dossier, sous la même règle ; la
 --      règle de l'origine d'une précision (« cabinet » pour le seul cabinet) inchangée.
 --   3. `documents_divers` — lecture : un accès « Dossier », ou le document que l'accès a déposé (`deposant`) ; dépôt du
---      client : `deposant` = l'appelant exigé (le défaut de la colonne, `auth.uid()`, que B6a a posé).
+--      client : `deposant` = l'appelant exigé (le défaut de la colonne, `auth.uid()`, que B6a a posé), et son fichier un
+--      fichier neuf de l'appelant (`fichier_neuf_de_l_appelant`, comme au point 1).
 --   4. `cotisations_declarees`, `references_annuelles`, `references_postes_annuels`, `informations_dossier` (lire, déposer,
 --      modifier), `demandes_cabinet`, `demandes_reponses`, `relances_demandes` : un accès « Dossier » ; le cabinet garde ses
 --      policies à lui, inchangées.
@@ -40,7 +45,9 @@
 --      propre fichier qu'aucune ligne ne désigne encore (`owner_id`, `created_at`, `fichier_designe` : la fenêtre même de
 --      `pieces_storage_orphelin_du_deposant`) : la suppression de l'API du stockage relit l'objet sous cette policy, et un
 --      accès sans « Dossier » ne retirerait plus son orphelin (DEPOT-CLIENT-Q1) ; une insertion qui relit sa ligne
---      (`returning`) serait refusée — éprouvé sur la copie. Un fichier désigné reste lu par sa ligne seule (B6-Q6 (A)).
+--      (`returning`) serait refusée — éprouvé sur la copie. Un fichier désigné reste lu par sa ligne seule (B6-Q6 (A)) ; et
+--      une ligne du client ne désigne, à son dépôt, qu'un fichier neuf qu'il a déposé (points 1 et 3) : sa ligne ne lui rend
+--      que son fichier, ou celui que le cabinet a mis à sa place.
 --   7. Quatre fonctions `security definer` passent de « tout accès » à « Dossier », leur corps d'hier au mot près :
 --      `couverture_du_releve`, `pieces_jointes_ecartees_du_client`, `honoraires_deposes_au_dossier` (conception 61, § 3.3), et
 --      `repondre_a_la_demande` (B6C-Q1 : « Mes demandes » se ferme sans « Dossier », B6-Q4 (A), et les demandes ne se lisent
@@ -65,11 +72,11 @@
 -- telle que la production la porte (sa commande, sa nature, ses rôles, l'empreinte de chaque expression, relue sous un chemin
 -- fixé) ; les trois index ; aucun objet de cette migration.
 --
--- CE QUE LE TEXTE RETIRE : rien — des `alter policy`, une fonction neuve, quatre `create or replace` et des commentaires ;
+-- CE QUE LE TEXTE RETIRE : rien — des `alter policy`, deux fonctions neuves, quatre `create or replace` et des commentaires ;
 -- les `revoke` ne retirent que les droits que Postgres donne d'office. Ni barre oblique inverse, ni retour chariot, ni mot
 -- qui retienne l'outil : L'OUTIL L'APPLIQUE. Son retour (supabase/preparees/retour/20261204200100) rend les vingt et une
--- policies, les quatre fonctions et les commentaires d'hier, au mot près, et retire la fonction neuve : un ÉLARGISSEMENT, à
--- accorder par le cabinet, et à coller.
+-- policies, les quatre fonctions et les commentaires d'hier, au mot près, et retire les deux fonctions neuves : un
+-- ÉLARGISSEMENT, à accorder par le cabinet, et à coller.
 --
 -- RISQUES. Une lecture que la RLS refuse rend ZÉRO ligne sans erreur : un écran du client qui lirait le dossier entier sans
 -- « Dossier » croirait le vide — d'où l'ordre ci-dessous (la seconde partie de B6b en ligne avant elle). Une pièce sans
@@ -81,7 +88,16 @@
 -- 338–372 ms (hier, tout le dossier : 143–225 ms) ; seul un listage du seau par un accès sans « Dossier » coûte davantage
 -- (607–660 ms, hier 158–238 ms : un appel de `fichier_de_ses_depots` par fichier), et aucun écran du client ne liste le
 -- seau. Un essai qui lit ou écrit sous la session d'un accès sans « Dossier » voit désormais zéro ligne ou 42501 : rejoués
--- sur la copie avant et après elle (la liste dans le récit).
+-- sur la copie avant et après elle (la liste dans le récit). Le dépôt d'un client exige son fichier dans le seau AVANT sa
+-- ligne, à son nom, qu'aucune ligne ne désigne encore (l'ordre de `src/lib/depot.ts` : le fichier, puis la ligne) — quatre
+-- recherches par index de plus à chaque dépôt ; une ligne posée avant son fichier, sur le fichier d'autrui, ou une seconde
+-- ligne sur un fichier déjà désigné, se refuse (42501), pour tout accès client, « Dossier » compris (une ligne forgée sur le
+-- fichier d'autrui le désignerait : son retrait par le cabinet pourrait emporter ce fichier). Le dépôt de `src/lib/depot.ts`
+-- tire un chemin neuf à chaque essai : après une ligne écrite dont la réponse s'est perdue, le dépôt suivant du même fichier
+-- se dit « doublon » par son empreinte, comme hier ; seul le rejeu d'une ligne sur le même chemin se refuserait (42501).
+-- Rien ne sérialise deux dépôts : deux transactions concurrentes du même client sur son même fichier neuf passent toutes
+-- deux (éprouvé sur la copie ; dans une même instruction ou une même transaction, la seconde se refuse) — deux lignes à
+-- lui, sur son fichier, sans rien lire de plus ; les fermer est la question B6C-Q6 (conception 61, § 7.4).
 --
 -- L'ORDRE DE MISE EN PRODUCTION : B6a collée et `CASE_DOSSIER_PREVUE` levé (B6b, première partie) ; puis la seconde partie
 -- de B6b (les écrans du client sans « Dossier », B6B-Q3 (A)), en ligne ; puis celle-ci, EN DERNIER (CLAUDE.md, « Un
@@ -102,7 +118,8 @@ declare
   v_empreinte text;
   v_chemin text := current_setting('search_path');
 begin
-  if to_regprocedure('public.fichier_de_ses_depots(text)') is not null then
+  if to_regprocedure('public.fichier_de_ses_depots(text)') is not null
+     or to_regprocedure('public.fichier_neuf_de_l_appelant(text)') is not null then
     raise exception 'La migration lectures_du_client_resserrees est déjà en base : elle ne s''applique pas deux fois.';
   end if;
   if not exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass and a.attname = 'droit_dossier' and not a.attisdropped)
@@ -218,7 +235,41 @@ revoke execute on function public.fichier_de_ses_depots(text) from public, anon;
 grant execute on function public.fichier_de_ses_depots(text) to authenticated;
 
 comment on function public.fichier_de_ses_depots(text) is
-  'Vrai quand le chemin, dans le seau des pièces, est le fichier ou la version lisible d''une pièce dont l''appelant est l''auteur, ou le fichier d''un document qu''il a déposé, dans le dossier que le chemin nomme et auquel il a un accès client (étape B6c, B6-Q6 : le fichier se lit par sa ligne). Faux sinon, et pour un chemin qui ne commence pas par un dossier. La lecture du seau par un accès sans « Dossier » (pieces_storage_select). N''écrit rien.';
+  'Vrai quand le chemin, dans le seau des pièces, est le fichier ou la version lisible d''une pièce dont l''appelant est l''auteur, ou le fichier d''un document qu''il a déposé, dans le dossier que le chemin nomme et auquel il a un accès client (étape B6c, B6-Q6 : le fichier se lit par sa ligne). Faux sinon, et pour un chemin qui ne commence pas par un dossier. Une ligne que le client dépose ne désigne qu''un fichier neuf qu''il a lui-même déposé (fichier_neuf_de_l_appelant, jugé à son dépôt) : sa ligne ne lui rend que son fichier, ou celui que le cabinet a mis à sa place. La lecture du seau par un accès sans « Dossier » (pieces_storage_select). N''écrit rien.';
+
+-- ══ 1 bis. Le fichier que le client désigne : un fichier neuf, qu'il a déposé ══════════
+-- Le dépôt du client (une pièce, un document) désigne le fichier qu'il vient de mettre dans le seau : l'API du stockage pose
+-- son propriétaire (`owner_id`, l'identifiant de la session) et ne laisse ni le changer ni écrire par-dessus (aucune policy de
+-- mise à jour du seau, aucun seau versionné), et aucune ligne ne le désigne encore (`src/lib/depot.ts` : le fichier, puis
+-- la ligne). Sans ce contrôle, un accès sans « Dossier » posait une ligne à son nom qui désignait le fichier d'autrui — la
+-- pièce du cabinet, celle reçue par e-mail, un document — et le lisait par sa ligne (`fichier_de_ses_depots`, B6-Q6 (A)) :
+-- éprouvé sur la copie, relecture adverse du 04/12/2026. « Neuf » ferme aussi la seconde ligne sur un fichier déjà désigné
+-- (le sien, sous une pièce sans auteur que B6-Q5 ne lui rend plus ; ou un fichier qu'une autre ligne cite) : la règle de
+-- `fichier_designe`, ses trois colonnes et leurs index (deux dépôts concurrents exceptés : RISQUES, en tête). Il juge le
+-- DÉPÔT, jamais la lecture : un fichier que le cabinet met à la place de celui d'une pièce du client suit la pièce, comme
+-- B6-Q6 le veut. `security definer` : la lecture du seau par la session elle-même dépendrait de la fenêtre du quart
+-- d'heure, et celle des lignes, de ce qu'elle lit.
+create function public.fichier_neuf_de_l_appelant(p_chemin text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p_chemin is not null
+     and exists (select 1 from storage.objects o
+                  where o.bucket_id = 'pieces' and o.name = p_chemin
+                    and o.owner_id = (select auth.uid())::text)
+     and not exists (select 1 from public.pieces p where p.storage_path = p_chemin)
+     and not exists (select 1 from public.pieces p where p.lisible_path = p_chemin)
+     and not exists (select 1 from public.documents_divers d where d.storage_path = p_chemin)
+$$;
+
+revoke execute on function public.fichier_neuf_de_l_appelant(text) from public, anon;
+grant execute on function public.fichier_neuf_de_l_appelant(text) to authenticated;
+
+comment on function public.fichier_neuf_de_l_appelant(text) is
+  'Vrai quand le chemin, dans le seau des pièces, est un fichier que l''appelant a déposé (son propriétaire, que l''API du stockage pose) et qu''aucune ligne ne désigne encore (la règle de fichier_designe). Le dépôt d''une pièce ou d''un document par un accès client l''exige (pieces_insert, « membres peuvent deposer des documents », étape B6c) : une ligne du client ne désigne que son propre fichier, neuf, jamais celui du cabinet, d''un autre accès ou du service, ni un fichier qu''une ligne cite déjà. Faux sans session, et pour un chemin absent. N''écrit rien.';
 
 -- ══ 2. Les pièces ══════════
 -- Le dossier entier : la règle de `lit_le_dossier`, dépliée (le cabinet d'abord, puis un accès « Dossier ») ; sinon, la
@@ -229,14 +280,16 @@ alter policy pieces_select on public.pieces to authenticated
     or public.client_du_dossier(dossier_id, 'dossier')
     or (uploaded_by = (select auth.uid()) and public.client_du_dossier(dossier_id, 'membre')));
 
--- Le dépôt du client : celui d'hier (une pièce « à valider », sans catégorie, venue de son dépôt), l'auteur EXIGÉ.
+-- Le dépôt du client : celui d'hier (une pièce « à valider », sans catégorie, venue de son dépôt), l'auteur EXIGÉ, et le
+-- fichier désigné, le sien, neuf (section 1 bis).
 alter policy pieces_insert on public.pieces to authenticated
   with check (
     public.admin_du_dossier(dossier_id)
     or (public.client_du_dossier(dossier_id, 'membre')
         and source = 'upload' and statut = 'a_valider' and categorie_id is null
         and superpdp_invoice_id is null and lisible_path is null
-        and uploaded_by = (select auth.uid())));
+        and uploaded_by = (select auth.uid())
+        and public.fichier_neuf_de_l_appelant(storage_path)));
 
 -- ══ 3. Le texte lu et le fil des précisions ══════════
 -- Le dossier entier (la règle de `lit_le_dossier`, dépliée) : ce qui cite une pièce ou un document du dossier ; sinon, une
@@ -316,8 +369,10 @@ alter policy "membres peuvent lire leurs documents" on public.documents_divers t
     public.client_du_dossier(dossier_id, 'dossier')
     or (deposant = (select auth.uid()) and public.client_du_dossier(dossier_id, 'membre')));
 
+-- Le dépôt du client : son déposant, et son fichier, le sien, neuf (section 1 bis).
 alter policy "membres peuvent deposer des documents" on public.documents_divers to authenticated
-  with check (deposant = (select auth.uid()) and public.client_du_dossier(dossier_id, 'membre'));
+  with check (deposant = (select auth.uid()) and public.client_du_dossier(dossier_id, 'membre')
+              and public.fichier_neuf_de_l_appelant(storage_path));
 
 -- ══ 5. Ce que seul un accès « Dossier » lit (le cabinet a ses policies à lui) ══════════
 alter policy "membres peuvent lire leurs cotisations" on public.cotisations_declarees to authenticated
@@ -527,14 +582,14 @@ comment on function public.lit_le_dossier(uuid) is
   'Vrai si l''appelant lit tout ce dossier : son cabinet (super-administrateur compris), ou un accès client qui porte « Dossier » (étape B6). Les policies que B6c a resserrées en DÉPLIENT la règle (admin_du_dossier, puis client_du_dossier « dossier ») au lieu de l''appeler, un appel de moins à chaque ligne lue : les pièces de chacun, leur texte lu, leur fil de précisions, les catégories du dossier, la catégorie de chaque fournisseur, les sous-dossiers et les fichiers du seau des pièces. Changer cette règle, c''est changer aussi ces policies. N''écrit rien.';
 
 comment on function public.fichier_designe(text) is
-  'Vrai quand une ligne désigne le chemin dans le seau des pièces — le fichier ou la version lisible d''une pièce, le fichier d''un document divers —, cherchée dans toutes les lignes ; nul pour qui n''est ni le cabinet ni un accès client du dossier du chemin, et pour un chemin qui ne commence pas par un dossier. Un accès sans « Dossier » n''en apprend, depuis B6c, que ce booléen, sur un chemin qu''il connaît déjà : il ne lit ni les lignes ni les fichiers des autres. Un fichier figé (fichier_fige) est toujours désigné. La policy pieces_storage_orphelin_du_deposant ne laisse le client retirer que ce qu''aucune ligne ne désigne (DEPOT-CLIENT-Q1), et pieces_storage_select ne lui rend, sans « Dossier », que ce même fichier, le quart d''heure de son dépôt.';
+  'Vrai quand une ligne désigne le chemin dans le seau des pièces — le fichier ou la version lisible d''une pièce, le fichier d''un document divers —, cherchée dans toutes les lignes ; nul pour qui n''est ni le cabinet ni un accès client du dossier du chemin, et pour un chemin qui ne commence pas par un dossier. Un accès sans « Dossier » n''en apprend, depuis B6c, que ce booléen, sur un chemin qu''il connaît déjà : il ne lit ni les lignes ni les fichiers des autres (une ligne qu''il dépose ne désigne que son propre fichier, neuf : fichier_neuf_de_l_appelant). Un fichier figé (fichier_fige) est toujours désigné. La policy pieces_storage_orphelin_du_deposant ne laisse le client retirer que ce qu''aucune ligne ne désigne (DEPOT-CLIENT-Q1), et pieces_storage_select ne lui rend, sans « Dossier », que ce même fichier, le quart d''heure de son dépôt.';
 
 -- ══ 10. La garde de fin : ce que la base porte désormais ══════════
 -- Les vingt et une policies sous une session (`authenticated` seul) ; aucune ne lit plus `memberships`, ni n'appelle
 -- `lit_le_dossier` (sa règle dépliée) ; « membre » ne
 -- reste que dans les huit qui jugent un dépôt de l'appelant (son auteur ou son déposant) et, une fois, dans la fenêtre du
--- dépôt de la lecture du seau ; chacune des douze autres lit « Dossier » ; la fonction neuve à son chemin fixé, ni à anon ni
--- à PUBLIC ; les quatre fonctions sur « Dossier ».
+-- dépôt de la lecture du seau ; les deux dépôts du client exigent son propre fichier, neuf ; chacune des douze autres lit
+-- « Dossier » ; les deux fonctions neuves à leur chemin fixé, ni à anon ni à PUBLIC ; les quatre fonctions sur « Dossier ».
 do $fin$
 declare
   v_fautes text;
@@ -544,6 +599,8 @@ begin
            filter (where r.polroles <> array['authenticated'::regrole::oid]
                       or r.expr ~ 'memberships' or r.expr ~ 'lit_le_dossier'
                       or (r.de_ses_depots and r.expr !~ '(uploaded_by|deposant) = [(] SELECT auth[.]uid[(][)]')
+                      or (r.nom in ('pieces_insert', 'membres peuvent deposer des documents')
+                          and r.expr !~ 'fichier_neuf_de_l_appelant[(]storage_path[)]')
                       or (not r.de_ses_depots and not r.seau and (r.expr ~ '''membre''' or r.expr !~ '''dossier'''))
                       or (r.seau and (regexp_count(r.expr, '''membre''') <> 1 or regexp_count(r.expr, '''dossier''') <> 1
                                       or r.expr !~ 'admin_du_dossier[(]'
@@ -575,13 +632,16 @@ begin
   if v_nombre <> 21 or v_fautes is not null then
     raise exception 'Garde de fin : des policies ne portent pas la règle attendue (% ; % sur 21).', coalesce(v_fautes, 'aucune en faute'), v_nombre;
   end if;
-  if not (select p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=public']
-            from pg_proc p where p.oid = 'public.fichier_de_ses_depots(text)'::regprocedure)
-     or has_function_privilege('anon', 'public.fichier_de_ses_depots(text)', 'execute')
-     or not has_function_privilege('authenticated', 'public.fichier_de_ses_depots(text)', 'execute')
-     or exists (select 1 from pg_proc p cross join lateral aclexplode(p.proacl) a
-                 where p.oid = 'public.fichier_de_ses_depots(text)'::regprocedure and a.grantee = 0 and a.privilege_type = 'EXECUTE') then
-    raise exception 'Garde de fin : fichier_de_ses_depots n''a pas la forme ou les droits attendus.';
+  select string_agg(f.signature, ', ' order by f.signature) into v_fautes
+    from unnest(array['public.fichier_de_ses_depots(text)', 'public.fichier_neuf_de_l_appelant(text)']) as f(signature)
+   where not (select p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=public']
+                from pg_proc p where p.oid = f.signature::regprocedure)
+      or has_function_privilege('anon', f.signature, 'execute')
+      or not has_function_privilege('authenticated', f.signature, 'execute')
+      or exists (select 1 from pg_proc p cross join lateral aclexplode(p.proacl) a
+                  where p.oid = f.signature::regprocedure and a.grantee = 0 and a.privilege_type = 'EXECUTE');
+  if v_fautes is not null then
+    raise exception 'Garde de fin : % n''a pas la forme ou les droits attendus.', v_fautes;
   end if;
   select string_agg(p.proname, ', ' order by p.proname) into v_fautes
     from pg_proc p

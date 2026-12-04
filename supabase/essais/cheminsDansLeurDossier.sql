@@ -8,7 +8,9 @@
 -- réécrirait (segment vide, « . », « .. », barre oblique inverse, « %2e », tabulation, saut de ligne, « ? », « # », le
 -- dossier en majuscules) ; le cabinet ne pose pas une version lisible hors du dossier, ni ne déplace un chemin par une mise à
 -- jour ; la restauration du super-administrateur réinsère les chemins d'origine, sous toutes les formes que l'application
--- compose ; le catalogue (trois contraintes, validées).
+-- compose ; le catalogue (trois contraintes, validées). Chaque dépôt du client pose d'abord son fichier dans le seau, à son
+-- nom : sous B6c, sa ligne ne désigne qu'un fichier neuf de lui, et la policy, qui juge avant la contrainte, refuserait sinon
+-- en 42501 (HISTORIQUE.md, « 04/12/2026 — B6C RELUE »).
 --
 -- Le jeu : le client d'essai et son dossier (`ac538d93…`), le dossier `test` (`001c7ed7…`) du même cabinet, le chef
 -- d'essai (aussi super-administrateur de la réplique). Chaque étape se joue dans sa sous-transaction et s'y ANNULE ; le jeu
@@ -61,6 +63,7 @@ begin
   begin
     -- 1. Le client insère une pièce de son dossier, sous un chemin de son dossier : acceptée.
     begin
+      insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', p || '/1731400000000-facture.pdf', client, client::text);
       set local role authenticated;
       perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
       insert into pieces (dossier_id, uploaded_by, source, storage_path, nom_fichier, statut)
@@ -78,6 +81,7 @@ begin
 
     -- 2. Le client insère une pièce de son dossier sous le chemin d'un fichier d'un autre dossier du cabinet : 23514.
     begin
+      insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', a || '/1731400000000-facture.pdf', client, client::text);
       set local role authenticated;
       perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
       insert into pieces (dossier_id, uploaded_by, source, storage_path, nom_fichier, statut)
@@ -99,6 +103,7 @@ begin
     v_bons := 0;
     foreach v_chemin in array fautifs loop
       begin
+        insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', v_chemin, client, client::text);
         set local role authenticated;
         perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
         insert into pieces (dossier_id, uploaded_by, source, storage_path, nom_fichier, statut)
@@ -114,6 +119,7 @@ begin
         end if;
       end;
       begin
+        insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', v_chemin, client, client::text);
         set local role authenticated;
         perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
         insert into documents_divers (dossier_id, storage_path, nom_fichier, categorie)
@@ -134,6 +140,7 @@ begin
 
     -- 4. Le client dépose un document sous un chemin de son dossier : accepté.
     begin
+      insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', p || '/1731400000000-releve.pdf', client, client::text);
       set local role authenticated;
       perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
       insert into documents_divers (dossier_id, storage_path, nom_fichier, categorie)

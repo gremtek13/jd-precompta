@@ -271,6 +271,12 @@ begin
   -- ══ 28. Le client dépose une pièce comme le fait son dépôt (lib/depot.ts) ════════════════════════════════════
   accepte := false; code_recu := null; message := null; n := null; vus := null;
   begin
+    -- Les fichiers d'abord, à son nom, comme l'API du stockage le pose (lib/depot.ts : le fichier, puis la ligne) : sous B6c,
+    -- une ligne du client ne désigne qu'un fichier neuf qu'il a déposé (`fichier_neuf_de_l_appelant`) ; la pièce sans auteur
+    -- se refuse alors pour son auteur seul.
+    insert into storage.objects (bucket_id, name, owner, owner_id) values
+      ('pieces', dossier_client || '/essai-depot.pdf', client, client::text),
+      ('pieces', dossier_client || '/essai-depot-2.pdf', client, client::text);
     set local role authenticated;
     perform set_config('request.jwt.claims', json_build_object('sub', client, 'role','authenticated')::text, true);
     insert into pieces (dossier_id, uploaded_by, storage_path, storage_hash, nom_fichier, type_piece, statut, date_piece,

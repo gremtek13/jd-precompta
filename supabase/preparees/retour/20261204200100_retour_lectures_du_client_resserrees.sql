@@ -1,8 +1,9 @@
 -- RETOUR DE `lectures_du_client_resserrees` (B6c, supabase/preparees/20261204200000) : les vingt et une policies, les quatre
--- fonctions et les commentaires d'hier, au mot près (le texte que le catalogue rendait avant elle, tout qualifié), puis la
--- fonction neuve `fichier_de_ses_depots` retirée, une fois la lecture du seau rendue. Un ÉLARGISSEMENT : tout accès client
--- relit le dossier entier, case ou non — À ACCORDER PAR LE CABINET ; le texte retire une fonction, le cabinet le COLLE, dans
--- une transaction, avec sa ligne d'historique. Rien n'est effacé d'autre : aucune ligne, aucune colonne, aucune table. À jouer
+-- fonctions et les commentaires d'hier, au mot près (le texte que le catalogue rendait avant elle, tout qualifié), puis les
+-- deux fonctions neuves retirées, `fichier_neuf_de_l_appelant` (que ne lisent plus les dépôts d'hier) et
+-- `fichier_de_ses_depots` (une fois la lecture du seau rendue). Un ÉLARGISSEMENT : tout accès client relit le dossier entier,
+-- case ou non, et dépose de nouveau une ligne sans rien juger de son fichier — À ACCORDER PAR LE CABINET ; le texte retire
+-- deux fonctions, le cabinet le COLLE, dans une transaction, avec sa ligne d'historique. Rien n'est effacé d'autre : aucune ligne, aucune colonne, aucune table. À jouer
 -- AVANT le retour de B6a (supabase/preparees/retour/20261204164100), qui retire la case et `lit_le_dossier` qu'elle lit.
 -- Sa garde refuse de jouer si une policy ou une fonction n'est pas celle que la migration a posée.
 
@@ -20,7 +21,8 @@ begin
       ('public.pieces_jointes_ecartees_du_client(uuid)', '5014c40d0a10b815022e9fc186657ca9'),
       ('public.honoraires_deposes_au_dossier(uuid)', '9f569493f477de24be4eb1799e990468'),
       ('public.repondre_a_la_demande(uuid,text,uuid,uuid)', 'ceb06f533d205c5c7ab5c3a2597bd251'),
-      ('public.fichier_de_ses_depots(text)', '39c28e565d2b6aefaf7b7e7f98dbab4d')
+      ('public.fichier_de_ses_depots(text)', '39c28e565d2b6aefaf7b7e7f98dbab4d'),
+      ('public.fichier_neuf_de_l_appelant(text)', 'c81bcf613600533bf326baf08b03f148')
     ) as t(signature, empreinte) loop
     select md5(replace(p.prosrc, chr(13), '')) into v_empreinte from pg_proc p where p.oid = to_regprocedure(v_attendue.signature);
     if v_empreinte is distinct from v_attendue.empreinte then
@@ -31,13 +33,13 @@ begin
   perform set_config('search_path', 'public', true);
   for v_attendue in select * from (values
       ('public.pieces', 'pieces_select', 'r:p:authenticated:826dfb8ab0727ba2e76496b49afd69d0:-'),
-      ('public.pieces', 'pieces_insert', 'a:p:authenticated:-:2932ce81d601b409c836c451d743ac99'),
+      ('public.pieces', 'pieces_insert', 'a:p:authenticated:-:f67cea6cc5a580635d44b328ae60e8b1'),
       ('public.piece_textes_ocr', 'piece_textes_ocr_select', 'r:p:authenticated:709ae00dcf4ff8f25cf9ace699c03ee2:-'),
       ('public.piece_textes_ocr', 'piece_textes_ocr_insert', 'a:p:authenticated:-:0e9d7b3f11bce00eaaad75e7bf22fd68'),
       ('public.piece_commentaires', 'piece_commentaires_select', 'r:p:authenticated:8312f9b609e8d8473b6f614ebf87419a:-'),
       ('public.piece_commentaires', 'piece_commentaires_insert', 'a:p:authenticated:-:a4a033354346cdac43732817ce508f8b'),
       ('public.documents_divers', 'membres peuvent lire leurs documents', 'r:p:authenticated:f18a2d428cfe8fc03af3fb84cda77370:-'),
-      ('public.documents_divers', 'membres peuvent deposer des documents', 'a:p:authenticated:-:56ecdcfc76f1c9f15eb4eaa700c14cc3'),
+      ('public.documents_divers', 'membres peuvent deposer des documents', 'a:p:authenticated:-:c490ba9ae81846e957cf342ad779acbc'),
       ('public.cotisations_declarees', 'membres peuvent lire leurs cotisations', 'r:p:authenticated:562ab10e6fedd4c7d69974581ec9999e:-'),
       ('public.references_annuelles', 'membres peuvent lire leurs references annuelles', 'r:p:authenticated:562ab10e6fedd4c7d69974581ec9999e:-'),
       ('public.references_postes_annuels', 'membres peuvent lire leurs references postes', 'r:p:authenticated:562ab10e6fedd4c7d69974581ec9999e:-'),
@@ -322,10 +324,11 @@ comment on function public.lit_le_dossier(uuid) is
 comment on function public.fichier_designe(text) is
   'Vrai quand une ligne désigne le chemin dans le seau des pièces — le fichier ou la version lisible d''une pièce, le fichier d''un document divers —, cherchée dans toutes les lignes ; nul pour qui ne lit pas les fichiers du dossier du chemin (son cabinet, un membre), et pour un chemin qui ne commence pas par un dossier. Un fichier figé (fichier_fige) est toujours désigné. La policy pieces_storage_orphelin_du_deposant ne laisse le client retirer que ce qu''aucune ligne ne désigne (DEPOT-CLIENT-Q1).';
 
--- ══ 3. La lecture du seau d'hier, puis la fonction neuve retirée (plus rien ne la lit) ══════════
+-- ══ 3. La lecture du seau d'hier, puis les deux fonctions neuves retirées (plus rien ne les lit) ══════════
 alter policy pieces_storage_select on storage.objects to public
   using (((bucket_id = 'pieces'::text) AND (public.admin_du_dossier(((storage.foldername(name))[1])::uuid) OR (EXISTS ( SELECT 1
    FROM public.memberships m
   WHERE (((m.dossier_id)::text = (storage.foldername(objects.name))[1]) AND (m.user_id = auth.uid())))))));
 
 drop function public.fichier_de_ses_depots(text);
+drop function public.fichier_neuf_de_l_appelant(text);

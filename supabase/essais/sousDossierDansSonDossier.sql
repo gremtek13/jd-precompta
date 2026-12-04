@@ -15,7 +15,8 @@
 --   2. LE DOCUMENT : rangé dans le sous-dossier d'un autre dossier, ou d'un identifiant inconnu, il se refuse sous les mêmes
 --      mots (la garde tire avant la clé étrangère), au chef comme au propriétaire hors de la RLS, à l'insertion comme à la mise
 --      à jour ; il ne change pas de dossier avec son sous-dossier, il en change avec un sous-dossier de l'autre dossier ou sans
---      sous-dossier ; le client d'essai range ce qu'il dépose dans un sous-dossier de son dossier, jamais d'un autre ;
+--      sous-dossier ; le client d'essai range ce qu'il dépose (son fichier dans le seau d'abord, à son nom) dans un
+--      sous-dossier de son dossier, jamais d'un autre ;
 --   3. LA PIÈCE, de même ; et le nul que la clé étrangère écrit à la suppression d'un sous-dossier passe ; une ligne qui change
 --      de dossier change aussi de chemin (2g, 2h, 3g) : le chemin d'une ligne commence par son dossier depuis CFCS-Q1
 --      (`chemin_dans_son_dossier`, 238, en production le 17/11/2026, après l'écriture de cet essai ; reprise le 27/11/2026) —
@@ -81,6 +82,9 @@ begin
     insert into pieces (id, dossier_id, storage_path, nom_fichier, storage_hash, type_piece, statut, date_piece, montant_ht,
                         montant_tva, montant_ttc) values
       (pia::uuid, da::uuid, da || '/essai-docf-pia.pdf', 'essai-docf-pia.pdf', repeat('c', 64), 'achat', 'a_valider', date_p, 100, 20, 120);
+    -- Le fichier que le client d'essai dépose (2i à 2k), dans le seau à son nom : sous B6c, sa ligne ne désigne qu'un fichier
+    -- neuf de lui (HISTORIQUE.md, « 04/12/2026 — B6C RELUE »).
+    insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', dc || '/essai-docf-don.pdf', client::uuid, client);
 
     -- Une étape : {rang, étape, ce que le chef pose d'abord, qui fait le geste (`chef` ou `client` sous la RLS, `proprio` hors
     -- d'elle), le geste, ce qu'on relit, le code attendu (`OK` : accepté) et ce qu'on relit, ou les mots du refus}.

@@ -272,9 +272,12 @@ begin
       -- EXD2 (`exercices_du_dossier`) refuse en 42501 hors des dossiers que le compte administre depuis REPET6-Q1 (A)
       -- (04/12/2026 ; elle rendait nul ou rien), le cas commun ; C7 (`deux_facteurs_exiges`) ne dit que l'appelant lui-même
       -- — le chef neuf, qui n'a aucune exigence ; B2 (`documents_et_demandes`), faux ; B6a (`case_dossier_de_l_acces`), le prédicat `lit_le_dossier`, faux ;
-      -- B6c (`lectures_du_client_resserrees`), `fichier_de_ses_depots` (un fichier de ses dépôts), faux. Chacune à sa valeur exacte, jamais un motif.
+      -- B6c (`lectures_du_client_resserrees`), `fichier_de_ses_depots` (un fichier de ses dépôts) et `fichier_neuf_de_l_appelant`
+      -- (un fichier qu'il a déposé et qu'aucune ligne ne désigne : le fichier d'un autre cabinet ne l'est jamais), faux. Chacune
+      -- à sa valeur exacte, jamais un motif.
       when 'lit_le_dossier' then o = 'RENDU false'
       when 'fichier_de_ses_depots' then o = 'RENDU false'
+      when 'fichier_neuf_de_l_appelant' then o = 'RENDU false'
       when 'deux_facteurs_satisfaits' then o = 'RENDU true'
       when 'deux_facteurs_avant_requete' then o = 'RENDU '
       when 'ma_double_authentification' then o = 'RENDU {"espace": "cabinet", "exigee": false, "satisfaite": true}'
