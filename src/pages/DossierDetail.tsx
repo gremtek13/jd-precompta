@@ -32,7 +32,7 @@ import AssistantDossier, { BoutonAssistant } from './dossier/AssistantDossier'
 import DossierParcours, { type DossierTab } from '../components/DossierParcours'
 import { CAISSE_EXPORTEE } from '../lib/caisse'
 import { INVENTAIRE_EXPORTE } from '../lib/inventaire'
-import { libelleDeLOnglet, ongletsValides } from '../lib/ongletsDossier'
+import { libelleDeLOngletSelonLeMode, ongletsValides } from '../lib/ongletsDossier'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { ModulesDuDossier } from '../context/ModulesDuDossier'
 import { usePublierLeModeDuDossier } from '../context/ModeDuDossierOuvert'
@@ -523,9 +523,10 @@ function PageDuDossier() {
             )}
             {modules.etat === 'illisibles' && <p className="error-text" role="status">{MOTS_DU_REFUS.optionsDuDossierIllisibles}</p>}
             {/* L'onglet de l'adresse, fermé par son module : nommé, avec qui l'ouvre (NEUF-Q2 (A)). Les options illisibles : la
-                phrase le dit sans le prétendre fermé (lib/moduleFerme.ts). */}
+                phrase le dit sans le prétendre fermé (lib/moduleFerme.ts). Nommé selon le mode lu pour CE dossier (LIB-Q4 (A) :
+                « Situation de clôture » en trésorerie ; « Bilan » tant qu'il n'est pas lu). */}
             {moduleDeLOngletFerme !== 'socle' && (
-              <AvisDuModuleFerme quoi={`L’onglet « ${libelleDeLOnglet(tabParam as DossierTab)} »`} module={moduleDeLOngletFerme} cadre="dossier" />
+              <AvisDuModuleFerme quoi={`L’onglet « ${libelleDeLOngletSelonLeMode(tabParam as DossierTab, modeLu)} »`} module={moduleDeLOngletFerme} cadre="dossier" />
             )}
             {tab === 'checklist' && modele && <ChecklistTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} periodiciteTva={dossier?.tva_periodicite ?? 'trimestrielle'} statutTva={dossier?.statut_tva ?? null} modele={modele} ventesParLesFactures={dossier?.ventes_par_les_factures === true} codeNaf={dossier ? dossier.code_naf : undefined} premiereAnneeTenue={premiereAnneeTenue} onNavigate={allerA} />}
             {tab === 'pieces' && (

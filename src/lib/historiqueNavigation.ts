@@ -1,5 +1,6 @@
-import { libelleDeLOnglet, ongletsValides, type DossierTab } from './ongletsDossier'
+import { libelleDeLOngletSelonLeMode, ongletsValides, type DossierTab } from './ongletsDossier'
 import { TOUS_LES_MODULES } from './modulesDuCabinet'
+import type { ModeComptable } from './types'
 
 // LE BOUTON « RETOUR » DE LA COQUE (demande du cabinet du 16/11/2026) : ramener à l'onglet ou à l'écran d'avant, DANS
 // l'application. L'application installée (PWA) n'a pas de bouton retour du navigateur, d'où ce bouton.
@@ -129,12 +130,25 @@ const NOMS_DES_ECRANS: Readonly<Record<string, string>> = {
 
 const ONGLET_D_UN_DOSSIER = /^\/dossiers\/([^/?]+)\/([^/?]+)$/
 
+/** Le dossier de l'onglet affiché (`/dossiers/:id/:onglet`), nul ailleurs : celui dont la coque lit le mode publié. */
+export function dossierDeLOngletAffiche(cheminAffiche: string): string | null {
+  return ONGLET_D_UN_DOSSIER.exec(cheminSansRequete(cheminAffiche))?.[1] ?? null
+}
+
+/** Le mode comptable qu'une page de dossier a publié (context/ModeDuDossierOuvert.tsx), avec le dossier pour lequel il a été lu. */
+export interface ModePublie {
+  readonly dossierId: string
+  readonly mode: ModeComptable
+}
+
 /**
  * Le nom accessible du bouton : « Retour à Banque » quand c'est simple à dire, « Retour » sinon. Un onglet ne se nomme
  * que dans le MÊME dossier — « Retour à Banque » vers la banque d'un autre dossier tromperait ; un chemin qui porte une
  * requête (« Nouveau dossier » ouvert) n'est pas l'écran nu dont il porte le nom.
+ * L'onglet se nomme selon le mode du dossier VISÉ (LIB-Q4 (A) : « Retour à Situation de clôture » en trésorerie), tel que sa
+ * page l'a publié (`modePublie`, OBLIGATOIRE) ; publié pour un autre dossier, ou pas encore (nul) : le libellé d'hier, « Bilan ».
  */
-export function libelleDuRetour(cheminAffiche: string, retour: Retour): string {
+export function libelleDuRetour(cheminAffiche: string, retour: Retour, modePublie: ModePublie | null): string {
   const cible = retour.chemin
   if (cible.includes('?')) return 'Retour'
   const ecran = NOMS_DES_ECRANS[cible]
@@ -142,7 +156,8 @@ export function libelleDuRetour(cheminAffiche: string, retour: Retour): string {
   const onglet = ONGLET_D_UN_DOSSIER.exec(cible)
   const ici = ONGLET_D_UN_DOSSIER.exec(cheminSansRequete(cheminAffiche))
   if (onglet && ici && onglet[1] === ici[1] && ongletsValides(true, true, TOUS_LES_MODULES).includes(onglet[2] as DossierTab)) {
-    return `Retour à ${libelleDeLOnglet(onglet[2] as DossierTab)}`
+    const mode = modePublie !== null && modePublie.dossierId === onglet[1] ? modePublie.mode : null
+    return `Retour à ${libelleDeLOngletSelonLeMode(onglet[2] as DossierTab, mode)}`
   }
   return 'Retour'
 }

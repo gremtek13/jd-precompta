@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { MemoryRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { MemoryRouter, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Layout from './Layout'
 import PanneauDroit from './PanneauDroit'
@@ -11,6 +11,7 @@ import { signalerMajDossiers } from '../lib/listeDossiers'
 import { usePanneauDroit } from '../lib/panneauDroit'
 import { reponseDesModules } from '../test/modulesDuCabinet'
 import * as useAuthImporte from '../context/AuthContext'
+import { usePublierLeModeDuDossier } from '../context/ModeDuDossierOuvert'
 
 // La barre latérale d'ordinateur (Layout + BarreDossiers) : ce qu'elle promet, c'est de montrer les
 // écrans du dossier ouvert et TOUS les dossiers du cabinet, à un clic chacun. Ce qui la ferait mentir
@@ -172,6 +173,14 @@ function EcranDUneSociete() {
   )
 }
 
+// L'écran d'un dossier publie le mode comptable de son dossier, comme DossierDetail (LIB-Q4 (A)) ; aucun d'emblée.
+const modesPublies = vi.hoisted(() => ({ parDossier: {} as Record<string, 'tresorerie' | 'engagement'> }))
+function EcranDuDossier() {
+  const { id } = useParams()
+  usePublierLeModeDuDossier(id ?? null, (id !== undefined ? modesPublies.parDossier[id] : undefined) ?? null)
+  return <p>Écran du dossier</p>
+}
+
 // Le bouton retour du navigateur, joué depuis un écran : un POP, comme le geste de l'opérateur.
 function EcranAvecPrecedent({ texte }: { texte: string }) {
   const navigate = useNavigate()
@@ -190,7 +199,7 @@ async function afficher(chemin: string) {
         <Routes>
           <Route element={<Layout />}>
             <Route path="/dossiers" element={<p>Écran du tableau de bord</p>} />
-            <Route path="/dossiers/:id/:tab" element={<p>Écran du dossier</p>} />
+            <Route path="/dossiers/:id/:tab" element={<EcranDuDossier />} />
             {/* L'onglet par défaut d'un dossier, posé par une redirection comme dans DossierDetail. */}
             <Route path="/dossiers/:id" element={<Navigate to="checklist" replace />} />
             {/* Sans elle, choisir « Apparence » démonterait toute la coque — et un menu qui ne se
@@ -218,6 +227,7 @@ beforeEach(() => {
   compte.dossierActifId = null
   gestes.partis = []
   gestes.finir = null
+  modesPublies.parDossier = {}
   charte.valeur = null
   faux.dossiers = [
     { id: 'd1', nom: 'Cabinet Hélène' },
@@ -817,6 +827,20 @@ describe('Coque — le bouton « Retour »', () => {
   const barre = () => document.querySelector('.sidebar') as HTMLElement
   const central = () => document.querySelector('.main-contenu') as HTMLElement
   const lienDuClient = (titre: string) => within(barre()).getAllByRole('link').find((l) => l.getAttribute('title') === titre)!
+
+  it('LIB-Q4 (A) : vers l’écran Bilan d’un dossier en trésorerie, « Retour à Situation de clôture » ; sans mode publié, « Bilan »', async () => {
+    modesPublies.parDossier = { d1: 'tresorerie' }
+    await afficher('/dossiers/d1/bilan')
+    const ouvert = screen.getByRole('region', { name: 'Dossier ouvert' })
+    fireEvent.click(within(ouvert).getByRole('link', { name: 'Banque' }))
+    expect(boutons('Retour à Situation de clôture')).toHaveLength(2)
+    expect(boutons('Retour à Bilan')).toHaveLength(0)
+    cleanup()
+    modesPublies.parDossier = {}
+    await afficher('/dossiers/d1/bilan')
+    fireEvent.click(within(screen.getByRole('region', { name: 'Dossier ouvert' })).getByRole('link', { name: 'Banque' }))
+    expect(boutons('Retour à Bilan')).toHaveLength(2)
+  })
 
   it('cabinet : absent à l’arrivée, présent après un changement d’onglet, et un clic ramène à l’onglet d’avant', async () => {
     await afficher('/dossiers/d1/checklist')

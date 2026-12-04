@@ -203,3 +203,9 @@ export const LIBELLES_EN_TRESORERIE: Readonly<Partial<Record<DossierTab, string>
 export function libelleSelonLeMode(enfant: EnfantParcours, mode: ModeComptable | null): string {
   return (mode === 'tresorerie' ? LIBELLES_EN_TRESORERIE[enfant.id] : undefined) ?? enfant.label
 }
+
+/** Le nom d'un écran hors de la barre (le bouton « Retour », l'avis d'un onglet fermé par son module), selon le mode du dossier
+ *  de cet écran — nul s'il n'est pas lu, ou lu pour un autre dossier : le libellé d'hier (`libelleDeLOnglet`). */
+export function libelleDeLOngletSelonLeMode(tab: DossierTab, mode: ModeComptable | null): string {
+  return (mode === 'tresorerie' ? LIBELLES_EN_TRESORERIE[tab] : undefined) ?? libelleDeLOnglet(tab)
+}

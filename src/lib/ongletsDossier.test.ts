@@ -3,7 +3,7 @@ import { CAISSE_EXPORTEE } from './caisse'
 import { INVENTAIRE_EXPORTE } from './inventaire'
 import { TOUS_LES_MODULES } from './modulesDuCabinet'
 import { readFileSync } from 'node:fs'
-import { GROUPES_PARCOURS, groupesDuParcours, LIBELLES_EN_TRESORERIE, libelleDeLOnglet, libelleSelonLeMode, ongletsValides, type DossierTab } from './ongletsDossier'
+import { GROUPES_PARCOURS, groupesDuParcours, LIBELLES_EN_TRESORERIE, libelleDeLOnglet, libelleDeLOngletSelonLeMode, libelleSelonLeMode, ongletsValides, type DossierTab } from './ongletsDossier'
 
 describe('libelleDeLOnglet — un écran nommé comme la navigation le nomme', () => {
   it('nomme une destination directe et un écran d’un regroupement', () => {
@@ -119,5 +119,22 @@ describe('libelleSelonLeMode — l’écran Bilan nommé comme son titre', () =>
   it('le libellé est celui que l’écran Bilan donne à son titre en trésorerie', () => {
     const ecran = readFileSync('src/pages/dossier/BilanTab.tsx', 'utf8')
     expect(ecran).toContain(`modele.mode === 'tresorerie' ? '${LIBELLES_EN_TRESORERIE.bilan}' : 'Bilan'`)
+  })
+})
+
+// Hors de la barre (le bouton « Retour », l'avis d'un onglet fermé par son module), la même règle par l'identifiant de l'onglet.
+describe('libelleDeLOngletSelonLeMode — le même nom hors de la barre', () => {
+  it('l’onglet bilan : « Situation de clôture » en trésorerie, « Bilan » en engagement et le mode non lu', () => {
+    expect(libelleDeLOngletSelonLeMode('bilan', 'tresorerie')).toBe('Situation de clôture')
+    expect(libelleDeLOngletSelonLeMode('bilan', 'engagement')).toBe('Bilan')
+    expect(libelleDeLOngletSelonLeMode('bilan', null)).toBe('Bilan')
+  })
+
+  it('tout autre onglet garde le nom de `libelleDeLOnglet`, quel que soit le mode', () => {
+    for (const tab of ongletsValides(true, true, TOUS_LES_MODULES).filter((t) => t !== 'bilan')) {
+      for (const mode of ['tresorerie', 'engagement', null] as const) {
+        expect(libelleDeLOngletSelonLeMode(tab, mode)).toBe(libelleDeLOnglet(tab))
+      }
+    }
   })
 })

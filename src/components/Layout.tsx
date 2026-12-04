@@ -9,7 +9,7 @@ import { useListeDossiers } from '../lib/listeDossiers'
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { ModulesDuDossier } from '../context/ModulesDuDossier'
-import { FournisseurDuModeDuDossier } from '../context/ModeDuDossierOuvert'
+import { FournisseurDuModeDuDossier, useModeDuDossierOuvert } from '../context/ModeDuDossierOuvert'
 import { MOTS_DU_REFUS, routeDuClientOuverte, type RouteDeLEspaceClient } from '../lib/modulesDuCabinet'
 import { mesVentesOuvertes } from '../lib/espaceVentes'
 import { VENTES_DU_CLIENT_EXPORTEES } from '../lib/encaissementsFactures'
@@ -43,7 +43,9 @@ import {
   CLE_LARGEUR_BARRE, CLE_LARGEUR_PANNEAU, LARGEUR_BARRE, LARGEUR_BARRE_REDUITE, LARGEUR_PANNEAU, bornesBarre, bornesPanneau,
   largeurBarre, largeurPanneau, lireLargeur, retenirLargeur,
 } from '../lib/largeurVolets'
-import { HISTORIQUE_VIDE, libelleDuRetour, memeEmplacement, noterNavigation, retourPossible } from '../lib/historiqueNavigation'
+import {
+  dossierDeLOngletAffiche, HISTORIQUE_VIDE, libelleDuRetour, memeEmplacement, noterNavigation, retourPossible,
+} from '../lib/historiqueNavigation'
 
 // Barre latérale déployée ou réduite à ses icônes — préférence d'affichage de ce navigateur, pas un
 // champ en base : même statut que le thème (voir lib/theme.ts).
@@ -163,7 +165,12 @@ function Coque() {
     setHistorique(noterNavigation(historique, typeDeNavigation, ici))
   }
   const retour = retourPossible(historique)
-  const libelleRetour = retour ? libelleDuRetour(cheminAffiche, retour) : null
+  // Le mode que la page du dossier affiché a publié (LIB-Q4 (A)) : « Retour à Situation de clôture » en trésorerie. Lu pour CE
+  // dossier seulement ; le retour ne nomme un onglet que du même dossier (lib/historiqueNavigation.ts).
+  const dossierAffiche = dossierDeLOngletAffiche(cheminAffiche)
+  const modeAffiche = useModeDuDossierOuvert(dossierAffiche)
+  const modePublie = dossierAffiche !== null && modeAffiche !== null ? { dossierId: dossierAffiche, mode: modeAffiche } : null
+  const libelleRetour = retour ? libelleDuRetour(cheminAffiche, retour, modePublie) : null
   // Un second clic avant que l'adresse ait changé reculerait d'un écran de trop : un seul retour par emplacement.
   // L'adresse changée (par ce retour, la barre ou le navigateur), le bouton sert de nouveau.
   const retourDemandeDepuis = useRef<string | null>(null)
