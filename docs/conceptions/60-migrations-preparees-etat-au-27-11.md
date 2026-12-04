@@ -21,6 +21,14 @@ fichier) : la policy d'insertion d'un accès au seul super-administrateur ; rang
 les neuf de la chaîne (12 à 20) et e7a. `droitsAcces.sql`, que sa répétition n'avait pu jouer (son second accès manquait à la
 copie), suit désormais les deux états. → HISTORIQUE.md, même entrée.
 
+**NDFREF (23) et B6a (24) au tableau**, préparées le 04/12/2026, sans « Après » : la chaîne joue 12 à 19, 23, 24, puis 20 ;
+restent au tableau ces onze et e7a. B6a reprouvée à 293 (CODEMAIL et ACCES1 en production) : ses gardes de tête tiennent,
+aucune empreinte à reprendre ; `seules 24` juste ; la chaîne juste — `fonctionsDuDossierParDAutres` 568 appels, 0 en faute (la
+faute d'EXD2 levée par REPET6-Q1), `rls.sql` 364 · 1 761 · 0 · 232 sur 232 au bout, 342 · 1 530 · 0 · 207 sur 207 et 7 EN
+ATTENTE après les retours, la signature, le socle (85) et l'inventaire (4 014) du départ rendus —, une fois corrigé
+`refusLibereLeJustificatif.sql` (23), qui insérait un accès « Achats » sans « Dossier ». → HISTORIQUE.md, « 04/12/2026 — B6A :
+LA CASE « DOSSIER », PRÉPARÉE ».
+
 ## La répétition refaite à 284 (03/12/2026)
 
 Rien en production : des lectures du catalogue de la production seulement, pour les empreintes. Une copie de `replique_282` portée

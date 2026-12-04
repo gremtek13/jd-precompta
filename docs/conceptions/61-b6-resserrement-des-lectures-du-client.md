@@ -263,6 +263,11 @@ Toutes à la recommandation, (A) :
   rien ; l'empreinte du fichier, si elle est donnée, est un SHA-256 en hexadécimal minuscule.
 - **`documents_divers.deposant`** : sans clé étrangère (le patron de `trace_des_droits.auteur_id`), nul pour l'historique.
 - **Le texte porte un `drop constraint`** (la contrainte de la trace, reposée aussitôt avec « dossier ») : le cabinet la colle.
+- **Reprouvée à 293** (04/12/2026, CODEMAIL et ACCES1 en production) : les gardes de tête tiennent, la préparée et son retour
+  n'ont pas changé. Depuis ACCES1, l'insertion directe d'un accès par un compte qui n'est pas super-administrateur se refuse
+  par la RLS (42501) avant la garde, et aucune policy n'ouvre la mise à jour d'un accès : la garde juge dès lors les écritures
+  de `changer_droits_acces` et celles sous la clé du service (l'insertion de `create-client-access` ne porte aucune case) ;
+  l'insertion du super-administrateur passe (la restauration).
 
 ### 6.2 Ce qui attend B6b et B6c (relevé en préparant B6a)
 
