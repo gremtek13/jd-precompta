@@ -1207,7 +1207,7 @@ describe('FichePiece — la pièce dont la fiche est déclarée à l’e-reporti
     let message = ''
     vi.spyOn(window, 'confirm').mockImplementation((m?: string) => { message = m ?? ''; return false })
     await act(async () => { screen.getByRole('button', { name: 'Supprimer' }).click() })
-    expect(message).toContain('Les fiches « hors de France » ou les déclarations d’e-reporting du dossier n’ont pas pu être lues en entier : si la fiche de cette pièce est déclarée, la base refuse de la supprimer.')
+    expect(message).toContain('Les fiches « hors de France » ou les déclarations d’e-reporting du dossier n’ont pas pu être lues en entier : si la fiche de cette pièce est déclarée, l’application refuse de la supprimer.')
     expect(screen.queryByText(LIMITE)).toBeNull()
     expect(faux.suppressions).toEqual([])
   })

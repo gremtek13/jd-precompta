@@ -2031,7 +2031,7 @@ describe('PiecesTab — une pièce dont la fiche est déclarée à l’e-reporti
     const cases = await screen.findAllByRole('checkbox')
     await act(async () => { fireEvent.click(cases[cases.length - 1]) })
     await act(async () => { (await screen.findByRole('button', { name: /Supprimer la sélection/ })).click() })
-    expect(message).toContain('n’ont pas pu être lues en entier : si la fiche de cette pièce est déclarée, la base refuse de la supprimer.')
+    expect(message).toContain('n’ont pas pu être lues en entier : si la fiche de cette pièce est déclarée, l’application refuse de la supprimer.')
     expect(message).not.toContain('reste, déclarée')
   })
 })

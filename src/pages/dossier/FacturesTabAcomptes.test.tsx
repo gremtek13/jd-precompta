@@ -536,7 +536,7 @@ describe.each(['cabinet', 'client'] as const)('L’avoir d’une facture reprise
           expect(appelee).toBe(espace === 'client')
         } else {
           // Le drapeau baissé, au client : la date seule, et la base jugera du plafond — ce que la fenêtre dit.
-          const dit = await screen.findByText(/ne se lit pas ici : la base refusera un avoir/)
+          const dit = await screen.findByText(/ne se lit pas ici : l’application refusera un avoir/)
           sansMotsDuCabinet(espace, texte(dit))
           expect(screen.queryByText(/D'autres avoirs ont déjà crédité/)).toBeNull()
           expect(appelee).toBe(false)

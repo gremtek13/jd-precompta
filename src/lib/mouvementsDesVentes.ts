@@ -945,7 +945,16 @@ export interface EncaissementAContrePasser {
   declaration: string
   /** Le client de sa facture est cité au libellé du débit (`tiersConfirmeParBanque`, étape VF5e). */
   clientCite: boolean
+  /** Encaissé dans les `JOURS_DES_ENCAISSEMENTS_RECENTS` jours qui précèdent le débit : offert d'emblée (CHOIX-Q2 (B)). */
+  recent: boolean
 }
+
+/**
+ * La fenêtre des encaissements que « Contre-passer » offre d'emblée sur un débit (CHOIX-Q2 (B), 04/12/2026) : un chèque
+ * revenu impayé l'est d'ordinaire dans les semaines qui suivent sa remise. Les autres restent offerts derrière « Voir
+ * tous les encaissements » : la contre-passation se date du débit, et un impayé ne se devine pas.
+ */
+export const JOURS_DES_ENCAISSEMENTS_RECENTS = 92
 
 /** Ce qu'un encaissement à contre-passer dit de sa déclaration, selon qu'il a été déclaré ou non (étape VF5d2). */
 export const DECLARATION_DU_CANDIDAT = {
@@ -1067,7 +1076,7 @@ function complementDuDebit(
 ): ComplementDuDebit {
   // Le plus petit écart d'abord, puis — l'ordre des candidats d'un crédit (étape VF5e) — le client cité au libellé du débit,
   // puis la date LA PLUS PROCHE DU DÉBIT, et l'identifiant. Un impayé ne se devine pas : la liste reste entière, l'ordre et
-  // la mention seuls changent. La proximité, et non la date croissante (04/12/2026, parcours de la démonstration) : sur un
+  // la mention seuls changent — l'écran n'en montre d'emblée que les encaissements récents (`recent`, CHOIX-Q2 (B)). La proximité, et non la date croissante (04/12/2026, parcours de la démonstration) : sur un
   // dossier dont les honoraires se répètent au même montant, les encaissements les plus ANCIENS — ceux d'un exercice validé —
   // prenaient la tête de la liste, quand le chèque revenu impayé l'est d'ordinaire dans les jours qui suivent sa remise. Les
   // anciens restent offerts : la contre-passation se date du débit, et un débit de janvier peut défaire un encaissement de
@@ -1121,6 +1130,7 @@ function complementDuDebit(
         apres: apresSurLeDebit(dossierId, m, apres, s, vente),
         declaration: declares.has(e.id) ? DECLARATION_DU_CANDIDAT.declare : DECLARATION_DU_CANDIDAT.jamaisDeclare,
         clientCite: cite(e),
+        recent: jours(e) <= JOURS_DES_ENCAISSEMENTS_RECENTS,
       }]
     })
   return {

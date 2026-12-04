@@ -757,7 +757,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
         quoi="Les écritures validées du dossier"
         motif={figesIncomplets}
         consequence={
-          'Un bien ou une pièce qu’un exercice validé a figés peuvent donc paraître encore modifiables : la base refusera '
+          'Un bien ou une pièce qu’un exercice validé a figés peuvent donc paraître encore modifiables : l’application refusera '
           + 'de les modifier, et le dira.'
         }
       />

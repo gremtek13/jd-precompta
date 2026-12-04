@@ -1830,7 +1830,7 @@ describe('la case « Caisse » et le statut de TVA du dossier (étape C11)', () 
     // Incertain : le motif dit, et aucune promesse que le changement passera.
     const incertain = avisDuStatutSousLaCase('exonere', 'redevable', partiels)!.message
     expect(incertain).toBe('Les accès du dossier n’ont pas pu être lus en entier (délai dépassé) : si l’un d’eux porte la case '
-      + '« Caisse », la base refusera ce changement de statut, et il faudra la décocher d’abord, dans l’onglet Accès.')
+      + '« Caisse », l’application refusera ce changement de statut, et il faudra la décocher d’abord, dans l’onglet Accès.')
     expect(avisDuStatutSousLaCase('exonere', 'redevable', null)!.message).toMatch(/^Les accès du dossier ne sont pas encore lus : si l’un d’eux/)
     for (const m of [incertain, avisDuStatutSousLaCase('exonere', 'redevable', null)!.message]) expect(m).not.toMatch(/passera|aucun accès/)
     // Ce que la garde juge, relu dans l'export : ce qui QUITTE l'ensemble, une case portée par un accès quelconque.
@@ -2006,7 +2006,7 @@ describe('la case « Caisse » et le statut de TVA du dossier (étape C11)', () 
     const franchise = confirmationDeLaCaseCaisse('client@exemple.fr', 'franchise', { etat: 'absente' })
     expect(franchise.paragraphes[1]).toContain('relève de la franchise en base de TVA (CGI, art. 293 B)')
     expect(franchise.paragraphes[1]).toContain('le jour où il la perd, décochez la case avant de changer son statut')
-    expect(franchise.paragraphes.join(' ')).toContain('Vous n’avez pas fixé la nature de ses recettes en espèces : tant qu’elle manque, la base refuse ses recettes')
+    expect(franchise.paragraphes.join(' ')).toContain('Vous n’avez pas fixé la nature de ses recettes en espèces : tant qu’elle manque, l’application refuse ses recettes')
     expect(confirmationDeLaCaseCaisse('x', 'exonere', { etat: 'hors_produit' }).paragraphes.join(' '))
       .toContain('n’est plus une catégorie de produit du dossier')
     expect(confirmationDeLaCaseCaisse('x', 'exonere', { etat: 'illisible' }).paragraphes.join(' ')).toContain('ne se lit pas')

@@ -116,7 +116,7 @@ export function crediteDeLOrigine(
 
 /** Ce que la fenêtre dit quand ce que les autres avoirs ont crédité d'une reprise n'est pas su (l'espace client). */
 export const CREDITE_D_UNE_REPRISE_INCONNU = 'Ce que les avoirs repris de l’ancien logiciel ont déjà crédité de cette facture '
-  + 'ne se lit pas ici : la base refusera un avoir qui créditerait plus que ce qui reste.'
+  + 'ne se lit pas ici : l’application refusera un avoir qui créditerait plus que ce qui reste.'
 
 /** La série où la base numérotera l'avoir, en clair : son préfixe quand l'écran la connaît, sinon celle de qui valide. */
 function laSerie(espace: EspaceVentes, serie: SerieDeLaValidation | null, annee: number): string {

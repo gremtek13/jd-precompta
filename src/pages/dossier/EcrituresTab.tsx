@@ -1892,7 +1892,7 @@ export default function EcrituresTab({
                   const raison = !d.cases
                     ? 'Cette déclaration a été saisie à la main : sa TVA est dans les à-nouveaux, et elle n’écrit pas de liquidation. Retirez-la puis enregistrez-la de nouveau, dans l’onglet TVA.'
                     : Math.abs(arrondiDeLaLiquidation(d)) > ARRONDI_MAXIMAL
-                      ? 'L’écart entre la TVA des comptes et la TVA déclarée n’est pas un arrondi : la base refuserait cette liquidation.'
+                      ? 'L’écart entre la TVA des comptes et la TVA déclarée n’est pas un arrondi : l’application refuserait cette liquidation.'
                       : null
                   return (
                     <tr key={d.id}>

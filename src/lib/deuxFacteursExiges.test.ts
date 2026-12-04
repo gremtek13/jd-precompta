@@ -60,7 +60,7 @@ describe('la double authentification exigée — la règle (C7, second temps)', 
     expect(confirmationDuGeste('retirer', compte())).toContain('seul mot de passe')
     expect(confirmationDuGeste('retirer', compte())).toContain('sessions fermées')
     // Ce que la base fait depuis la relecture adverse du 07/11/2026 : le jeton d'avant le retrait est refusé, aal2 compris.
-    expect(confirmationDuGeste('retirer', compte())).toContain('la base refuse ce qu’elles demandent, même avec le code déjà donné')
+    expect(confirmationDuGeste('retirer', compte())).toContain('l’application refuse ce qu’elles demandent, même avec le code déjà donné')
   })
 
   it('les cases de chaque accès lu, par compte (SEC-Q2) : une colonne absente vaut faux, deux accès d’un compte se réunissent', () => {

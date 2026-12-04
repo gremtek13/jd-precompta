@@ -1072,6 +1072,21 @@ describe('ClotureTab — la confirmation de clôture NOMME ses deux conséquence
     vi.restoreAllMocks()
   })
 
+  it('DEMO9-Q2 (A) : un exercice déjà clôturé offre « Effacer les textes lus devenus inutiles », jamais « Rattraper la purge »', async () => {
+    poser()
+    faux.parTable.exercices_clotures = [{ dossier_id: 'dossier-de-test', annee: 2025 }]
+    const confirmations: string[] = []
+    vi.spyOn(window, 'confirm').mockImplementation((m?: string) => { confirmations.push(m ?? ''); return false })
+    monter()
+
+    const bouton = await screen.findByRole('button', { name: /Effacer les textes lus devenus inutiles/ })
+    expect(screen.queryByText(/Rattraper la purge/)).toBeNull()
+    expect(screen.getAllByText('exercice clôturé').length).toBeGreaterThan(0)
+    bouton.click()
+    expect(confirmations[0]).toMatch(/^Effacer le texte lu des pièces sensibles validées depuis la clôture de l'exercice 2025 \?/)
+    vi.restoreAllMocks()
+  })
+
   it('NE CLÔTURE PAS quand la confirmation est refusée', async () => {
     // Garde symétrique : sans lui, « la confirmation nomme les deux » serait satisfait par un bouton
     // qui ne clôture JAMAIS — et la purge cesserait de fonctionner sans qu'un test tombe.
@@ -1082,7 +1097,7 @@ describe('ClotureTab — la confirmation de clôture NOMME ses deux conséquence
     const bouton = await screen.findByRole('button', { name: /Clôturer l’exercice/ })
     bouton.click()
 
-    // Le libellé du bouton bascule sur « Rattraper la purge » une fois l'exercice clôturé : qu'il
+    // Le libellé du bouton bascule sur « Effacer les textes lus devenus inutiles » une fois l'exercice clôturé : qu'il
     // reste inchangé prouve qu'aucune clôture n'a eu lieu.
     expect(await screen.findByRole('button', { name: /Clôturer l’exercice/ })).toBeTruthy()
     expect(screen.queryAllByText(/clôturé —/)).toHaveLength(0)

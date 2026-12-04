@@ -2078,7 +2078,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         quoi="Les écritures validées et les immobilisations du dossier"
         motif={piecesFigees.motif}
         consequence={modele.mode === 'tresorerie'
-          ? 'Une pièce qu’un exercice validé a figée peut donc être proposée au rapprochement : la base refuserait d’en ' +
+          ? 'Une pièce qu’un exercice validé a figée peut donc être proposée au rapprochement : l’application refuserait d’en ' +
             'redater les écritures validées. Le rapprochement automatique est suspendu. Rechargez la page.'
           : 'Une pièce qu’un exercice validé a figée peut donc paraître encore alignable sur le montant de la banque : la ' +
             'base refusera d’en changer le montant, et son règlement s’écrira au montant du mouvement. Rechargez la page.'}

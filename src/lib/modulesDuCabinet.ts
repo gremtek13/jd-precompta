@@ -214,7 +214,7 @@ export const REFUS_DE_LA_TENUE =
 
 /** Ce que la base refuse aux dossiers d'un cabinet sans la tenue, dit avant de la fermer (OPT6). */
 export const TENUE_REFUSEE_EN_BASE =
-  'La base refusera aussi aux dossiers de ce cabinet la validation d’un exercice, la publication d’une situation et l’enregistrement '
+  'L’application refusera aussi aux dossiers de ce cabinet la validation d’un exercice, la publication d’une situation et l’enregistrement '
   + 'd’une écriture libre ; ce qui est déjà validé, publié ou écrit reste tel quel, et une situation publiée se retire toujours.'
 
 /** Les phrases propres à la fermeture de la tenue, selon que la frontière est en base ou non (le drapeau, passé en paramètre

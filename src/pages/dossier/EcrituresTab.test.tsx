@@ -3455,7 +3455,7 @@ describe('EcrituresTab — la TVA liquidée et payée', () => {
     monter(true)
     const bouton = await screen.findByRole('button', { name: 'Réécrire' })
     expect(bouton.hasAttribute('disabled')).toBe(true)
-    expect(bouton.getAttribute('title')).toMatch(/n’est pas un arrondi : la base refuserait cette liquidation/)
+    expect(bouton.getAttribute('title')).toMatch(/n’est pas un arrondi : l’application refuserait cette liquidation/)
   })
 
   // Sur des déclarations lues en partie, celles qui sont lues se jugent sur elles-mêmes ; les autres ne se jugent pas —

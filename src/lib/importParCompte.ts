@@ -166,6 +166,6 @@ export function importDeLaConnexion(lecture: LectureDesComptes): ImportDeLaConne
   }
   if (lecture.comptes.length < 2) return { cas: 'offert' }
   return { cas: 'refuse', raison: `Le dossier tient ${lecture.comptes.length} comptes bancaires : la connexion bancaire ne dit pas sous `
-    + 'lequel ses mouvements entrent, et la base refuse un mouvement sans compte. Importez le relevé de chaque compte par fichier, '
+    + 'lequel ses mouvements entrent, et l’application refuse un mouvement sans compte. Importez le relevé de chaque compte par fichier, '
     + 'en choisissant son compte.' }
 }

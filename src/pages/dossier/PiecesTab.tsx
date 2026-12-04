@@ -1124,7 +1124,7 @@ export default function PiecesTab({
         quoi="Les écritures validées et les immobilisations du dossier"
         motif={figeesIncompletes}
         consequence={
-          'Une pièce qu’un exercice validé a figée peut donc paraître modifiable : la base refusera alors de ' +
+          'Une pièce qu’un exercice validé a figée peut donc paraître modifiable : l’application refusera alors de ' +
           'l’enregistrer ou de la supprimer, et dira pourquoi.'
         }
       />
@@ -1132,7 +1132,7 @@ export default function PiecesTab({
         quoi="Les décisions de la révision des soldes et leurs preuves"
         motif={citations?.motifRevision ?? null}
         consequence={
-          'Une pièce citée par la révision peut donc paraître supprimable : la base refusera alors de la supprimer, et ' +
+          'Une pièce citée par la révision peut donc paraître supprimable : l’application refusera alors de la supprimer, et ' +
           'dira pourquoi.'
         }
       />
@@ -1141,7 +1141,7 @@ export default function PiecesTab({
         motif={citations?.motifDossierPermanent ?? null}
         accord="lues"
         consequence={
-          'Une pièce citée par le dossier permanent peut donc paraître supprimable : la base refusera alors de la supprimer, ' +
+          'Une pièce citée par le dossier permanent peut donc paraître supprimable : l’application refusera alors de la supprimer, ' +
           'et dira pourquoi.'
         }
       />
@@ -1150,7 +1150,7 @@ export default function PiecesTab({
         motif={motifDesCitationsDesEcrituresLibres(citationsLibres)}
         accord="lues"
         consequence={
-          'Une pièce citée par une écriture libre peut donc paraître supprimable : la base refusera alors de la supprimer, ' +
+          'Une pièce citée par une écriture libre peut donc paraître supprimable : l’application refusera alors de la supprimer, ' +
           'et dira pourquoi.'
         }
       />

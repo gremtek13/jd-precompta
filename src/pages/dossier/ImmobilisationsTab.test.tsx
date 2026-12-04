@@ -1038,7 +1038,7 @@ describe('ImmobilisationsTab — ce qu’un exercice validé a figé', () => {
     faux.muetValidees = 0
     monter(false, [2025])
     await screen.findByText(/Les écritures validées du dossier n'ont pas pu être lues en entier/)
-    screen.getByText(/la base refusera de les modifier, et le dira\./)
+    screen.getByText(/l’application refusera de les modifier, et le dira\./)
   })
 })
 

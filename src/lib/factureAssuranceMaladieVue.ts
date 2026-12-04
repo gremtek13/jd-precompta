@@ -205,7 +205,7 @@ export function confirmationDeLImportDuFacture(r: ResumeDuFacture, nombreDeTotau
     ? ' Rien d’autre ne part : les noms, les numéros d’assuré, les dates de soins, les numéros de facture et chaque ligne de '
       + 'tes bordereaux restent dans tes fichiers, sur ton appareil. Tout ou rien : si un seul lot est refusé, rien ne s’importe.'
     : ' Rien d’autre ne part : les noms, les numéros d’assuré, les dates de soins, les numéros de facture et chaque ligne des '
-      + 'bordereaux restent dans les fichiers, sur cet ordinateur. Tout ou rien : si la base refuse un lot, rien ne s’importe.'
+      + 'bordereaux restent dans les fichiers, sur cet ordinateur. Tout ou rien : si l’application refuse un lot, rien ne s’importe.'
   return partent + numeros + reste
 }
 

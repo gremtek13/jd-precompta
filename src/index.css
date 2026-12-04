@@ -89,6 +89,9 @@ body {
 a { color: var(--color-primary); text-decoration-thickness: 1px; text-underline-offset: 2px; }
 
 button, input, select, textarea { font: inherit; }
+/* Les cases à cocher, boutons radio et curseurs à la couleur de la charte, dans les deux espaces, cabinet compris (CHK-Q1 (A),
+   04/12/2026) : sans elle, le bleu du système. La variable suit la charte du cabinet posée sur :root. */
+input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--color-primary); }
 /* Le champ de fichier a une largeur propre au navigateur (bouton et nom) : à 390 px, celui de « Balance d'un autre logiciel »
    sortait de 3 px de sa carte (banc, 02/12/2026). Jamais plus large que sa boîte. */
 input[type="file"] { max-width: 100%; }
