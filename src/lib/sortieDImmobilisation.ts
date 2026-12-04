@@ -1,5 +1,6 @@
-import { amortissementCumuleCentimes, cumulRepris, miseEnService, rang360, type BienAmortissable } from './amortissements'
+import { amortissementCumuleCentimes, cumulRepris, dotationDeLExercice, miseEnService, rang360, type BienAmortissable } from './amortissements'
 import { anneeDe, formatDate, jourDe, moisDe } from './format'
+import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 
 // LA SORTIE D'UNE IMMOBILISATION ET SA PLUS OU MOINS-VALUE PROFESSIONNELLE (conception 63, docs/conceptions/63-sortie-d-une-immobilisation.md).
 //
@@ -345,4 +346,86 @@ export function plusEtMoinsValuesDeLExercice(
       })),
     },
   }
+}
+
+// ── LES SORTIES DU REGISTRE DANS LES MOTEURS (conception 63, § 6, SORTIE3) ──
+//
+// Ce que la 2035 reçoit, en DERNIER paramètre OBLIGATOIRE (`calculerDeclaration2035`) : les sorties du dossier LUES EN ENTIER,
+// ou leur absence, qui se DIT (`SORTIES_ABSENTES`, l'état du drapeau baissé : la 2035 d'hier, au centime et à la clé près —
+// aucune dotation arrêtée, aucun champ de plus). Une lecture partielle ne se passe pas : l'appelant n'appelle pas.
+export type SortiesDuRegistre =
+  | { etat: 'absentes' }
+  | { etat: 'lues'; sorties: readonly SortieEnBase[] }
+
+export const SORTIES_ABSENTES: SortiesDuRegistre = Object.freeze({ etat: 'absentes' as const })
+
+const centimesDeLaBase = (euros: number) => Math.round(euros * 100)
+
+/** La sortie gardée en base, rendue au module : les montants de la base (euros) en centimes entiers. */
+export function sortieAJugerDeLaLigne(bien: BienAmortissable, l: SortieEnBase): SortieAJuger {
+  return {
+    bien, nature: l.nature, date: l.date_sortie, prixCentimes: centimesDeLaBase(l.prix),
+    quotePart: { numerateur: l.quote_part_numerateur, denominateur: l.quote_part_denominateur },
+    baseDeductibleCentimes: l.base_deductible == null ? null : centimesDeLaBase(l.base_deductible),
+    anneesSousBareme: l.annees_sous_bareme,
+    deduitsDuCumulReprisCentimes: l.deduits_du_cumul_repris == null ? null : centimesDeLaBase(l.deduits_du_cumul_repris),
+  }
+}
+
+/**
+ * La dotation d'un exercice d'un bien, sa sortie comprise : arrêtée à la VEILLE de la sortie l'année où il sort (H1, SORTIE-Q1 (A) :
+ * `rangDeLaVeille` est le seul endroit qui le décide), nulle les années suivantes. Sans sortie, `dotationDeLExercice` lui-même.
+ * C'est la dotation dont `sortieDUnBien` tire la valeur nette (`dotationDeLAnnee`) : la case CH et la plus-value disent le même jour.
+ */
+export function dotationDeLExerciceAvecSortie(bien: BienAmortissable, annee: number, dateSortie: string | null): number {
+  if (dateSortie === null) return dotationDeLExercice(bien, annee)
+  const veille = rangDeLaVeille(dateSortie)
+  const fin = Math.min(rang360(`${annee}-12-31`), veille)
+  const debut = Math.min(rang360(`${annee - 1}-12-31`), veille)
+  return Number(amortissementCumuleCentimes(bien, fin) - amortissementCumuleCentimes(bien, debut)) / 100
+}
+
+/** La date de sortie d'un bien parmi les sorties lues ; nulle sinon (et toujours, les sorties absentes). */
+export function dateDeSortieDuBien(sorties: SortiesDuRegistre, immobilisationId: string): string | null {
+  return sorties.etat === 'lues' ? sorties.sorties.find((s) => s.immobilisation_id === immobilisationId)?.date_sortie ?? null : null
+}
+
+/** Ce que la 2035 d'un exercice tire de ses sorties : le net de chaque terme, le report en CB ou CK, le cadre II, et les sorties
+ *  dont le module refuse le calcul — elles ne comptent pas, CB et CK se taisent, et la validation est retenue. */
+export interface PlusEtMoinsValuesDeLa2035 {
+  annee: number
+  courtTermeNet: number
+  longTermeNet: number
+  report2035B: { case: 'CB' | 'CK'; montant: number } | null
+  cadreII: LigneDuCadreII[]
+  refus: { immobilisationId: string; libelle: string; refus: string }[]
+}
+
+// La 2035 n'applique jamais l'exonération (SORTIE-Q8 (B) : le choix du cabinet est la case CQ de ses saisies) : elle ne lit pas
+// ses conditions et ne rend pas la proposition — l'écran de la sortie la calcule, sur les conditions qu'il lit.
+const CONDITIONS_TAIRES: ConditionsDe151Septies = { debutActivite: null, recettesDesDeuxAnnees: [null, null] }
+
+/** Les plus et moins-values d'un exercice, depuis les sorties lues et le registre. */
+export function plusEtMoinsValuesPourLa2035(
+  annee: number,
+  immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[],
+  sorties: readonly SortieEnBase[],
+): PlusEtMoinsValuesDeLa2035 {
+  const jugees: { libelle: string; dateAcquisition: string; sortie: SortieDUnBien }[] = []
+  const refus: PlusEtMoinsValuesDeLa2035['refus'] = []
+  for (const l of sorties) {
+    if (anneeDe(l.date_sortie) !== annee) continue
+    const bien = immobilisations.find((i) => i.id === l.immobilisation_id)
+    if (!bien) {
+      refus.push({ immobilisationId: l.immobilisation_id, libelle: '—', refus: 'Le bien de cette sortie n’est plus au registre.' })
+      continue
+    }
+    const jugement = sortieDUnBien(sortieAJugerDeLaLigne(bien, l))
+    if (jugement.refus !== null) refus.push({ immobilisationId: bien.id, libelle: bien.libelle, refus: jugement.refus })
+    else jugees.push({ libelle: bien.libelle, dateAcquisition: bien.date_acquisition, sortie: jugement.sortie })
+  }
+  const r = plusEtMoinsValuesDeLExercice(annee, jugees, CONDITIONS_TAIRES)
+  // Toutes les sorties passées sont de l'année (le filtre ci-dessus) : le module ne refuse pas.
+  const { courtTermeNet, longTermeNet, report2035B, cadreII } = r.resultat!
+  return { annee, courtTermeNet, longTermeNet, report2035B, cadreII, refus }
 }

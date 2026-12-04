@@ -26,3 +26,59 @@ export const REFUS_DE_LA_GARDE_DES_SORTIES = {
   deduitsDuCumulRepris: "La part déduite d'un cumul repris va de zéro au cumul repris du bien.",
   anneesSousBareme: "Les années sous le barème vont de l'acquisition à la sortie du bien, chacune une fois.",
 } as const
+
+/** La table de la migration : au plan de sauvegarde le drapeau levé seulement (`auPlanDesSortiesDImmobilisations`, lib/sauvegarde.ts). */
+export const TABLES_DES_SORTIES_D_IMMOBILISATIONS = ['sorties_d_immobilisations'] as const
+
+export type NatureDeLaSortieEnBase = 'cession' | 'mise_au_rebut' | 'retrait'
+
+/** Une sortie telle que la base la garde (`sorties_d_immobilisations`), relue : les montants en euros (numeric(14, 2)). */
+export interface SortieEnBase {
+  id: string
+  dossier_id: string
+  immobilisation_id: string
+  nature: NatureDeLaSortieEnBase
+  date_sortie: string
+  prix: number
+  quote_part_numerateur: number
+  quote_part_denominateur: number
+  base_deductible: number | null
+  annees_sous_bareme: number[]
+  deduits_du_cumul_repris: number | null
+  /** Tenue par la garde : la version qu'une correction retient (lib/versionLue.ts). */
+  modifiee_le: string
+}
+
+/** Les colonnes lues, nommées : rien de plus que ce que l'écran et les moteurs demandent. */
+export const COLONNES_DES_SORTIES =
+  'id, dossier_id, immobilisation_id, nature, date_sortie, prix, quote_part_numerateur, quote_part_denominateur, base_deductible, '
+  + 'annees_sous_bareme, deduits_du_cumul_repris, modifiee_le'
+
+const NATURES: readonly string[] = ['cession', 'mise_au_rebut', 'retrait']
+const estUnMontant = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
+// PostgREST rend un numeric en nombre ; une chaîne décimale exacte se relit aussi (un autre client, une restauration).
+const montant = (v: unknown): number | undefined =>
+  estUnMontant(v) ? v : typeof v === 'string' && /^\d+(\.\d{1,2})?$/.test(v) ? Number(v) : undefined
+
+/** Une ligne relue telle que la base l'écrit, sinon nulle : un écran ne croit pas une forme qu'elle n'écrit pas. */
+export function sortieDeLaLigne(l: unknown, dossierId: string): SortieEnBase | null {
+  if (typeof l !== 'object' || l === null) return null
+  const r = l as Record<string, unknown>
+  const prix = montant(r.prix)
+  const base = r.base_deductible == null ? null : montant(r.base_deductible)
+  const deduits = r.deduits_du_cumul_repris == null ? null : montant(r.deduits_du_cumul_repris)
+  const annees = r.annees_sous_bareme
+  if (typeof r.id !== 'string' || r.id === '' || r.dossier_id !== dossierId || typeof r.immobilisation_id !== 'string'
+    || typeof r.nature !== 'string' || !NATURES.includes(r.nature) || typeof r.date_sortie !== 'string'
+    || !/^\d{4}-\d{2}-\d{2}$/.test(r.date_sortie) || prix === undefined || base === undefined || deduits === undefined
+    || !Number.isSafeInteger(r.quote_part_numerateur) || !Number.isSafeInteger(r.quote_part_denominateur)
+    || !Array.isArray(annees) || !annees.every((a) => Number.isSafeInteger(a)) || typeof r.modifiee_le !== 'string') {
+    return null
+  }
+  return {
+    id: r.id, dossier_id: dossierId, immobilisation_id: r.immobilisation_id, nature: r.nature as NatureDeLaSortieEnBase,
+    date_sortie: r.date_sortie, prix, quote_part_numerateur: r.quote_part_numerateur as number,
+    quote_part_denominateur: r.quote_part_denominateur as number, base_deductible: base, annees_sous_bareme: annees as number[],
+    deduits_du_cumul_repris: deduits, modifiee_le: r.modifiee_le,
+  }
+}

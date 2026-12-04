@@ -1,0 +1,93 @@
+import { lireTout } from './lectureComplete'
+import { messageErreur } from './messageErreur'
+import { lireLesParametresDesCotisations } from './parametresDesCotisationsLecture'
+import {
+  COLONNES_DES_SORTIES, SORTIE_D_IMMOBILISATION_PREVUE, sortieDeLaLigne, type SortieEnBase,
+} from './sortieDImmobilisationEnBase'
+import type { SortiesDuRegistre } from './sortieDImmobilisation'
+import type { ConditionsLues } from './sortieDImmobilisationVue'
+import { supabase } from './supabase'
+import { lireInstantane2035 } from './validationExercice'
+
+export type { ConditionsLues }
+
+// LA LECTURE DES SORTIES DU REGISTRE (conception 63, § 6). Elle ne rejette jamais ; le drapeau `SORTIE_D_IMMOBILISATION_PREVUE`
+// baissé, elle ne touche pas au réseau (`absentes`) : la table n'est pas en base, et la lire ferait échouer l'écran. Lue en entier
+// par `lireTout` (tri total, terminé par la clé primaire) ; une ligne d'une forme que la base n'écrit pas rend la lecture illisible.
+//
+// Avec elles, ce que l'exonération de l'article 151 septies demande, sans quoi elle se tait en le disant (H6, H7 ; SORTIE-Q6 (A) et
+// SORTIE-Q7 (A)) : le début d'activité de l'onglet Cotisations, et la case AD (ligne 4) des 2035 VALIDÉES, telles que l'instantané
+// de leur validation les porte. Une lecture ratée de ces conditions ne retient pas les sorties : la proposition se tait, son motif dit.
+
+export type LectureDesSorties =
+  | { dossierId: string; etat: 'absentes' }
+  | { dossierId: string; etat: 'lues'; sorties: SortieEnBase[]; conditions: ConditionsLues }
+  | { dossierId: string; etat: 'illisibles'; motif: string }
+
+/** Les sorties d'un dossier, lues en entier, et les conditions de 151 septies ; ne rejette jamais. */
+export function lireLesSortiesDImmobilisations(dossierId: string): Promise<LectureDesSorties> {
+  return lireLesSortiesDImmobilisationsSelon(dossierId, SORTIE_D_IMMOBILISATION_PREVUE)
+}
+
+/** La même lecture, selon que la table est en base : les deux états du drapeau, que les tests jouent. */
+export async function lireLesSortiesDImmobilisationsSelon(dossierId: string, prevue: boolean): Promise<LectureDesSorties> {
+  if (!prevue) return { dossierId, etat: 'absentes' }
+  let sorties: SortieEnBase[]
+  try {
+    const lecture = await lireTout<unknown>((debut, fin) =>
+      supabase.from('sorties_d_immobilisations').select(COLONNES_DES_SORTIES, { count: 'exact' })
+        .eq('dossier_id', dossierId).order('date_sortie').order('id').range(debut, fin),
+    )
+    if (!lecture.complete) return { dossierId, etat: 'illisibles', motif: lecture.motif ?? 'lecture incomplète' }
+    const relues = lecture.lignes.map((l) => sortieDeLaLigne(l, dossierId))
+    if (relues.some((s) => s === null)) return { dossierId, etat: 'illisibles', motif: 'une sortie n’a pas la forme que la base écrit' }
+    sorties = relues as SortieEnBase[]
+  } catch (e) {
+    return { dossierId, etat: 'illisibles', motif: messageErreur(e, 'la lecture a échoué') }
+  }
+  return { dossierId, etat: 'lues', sorties, conditions: await lireLesConditions(dossierId) }
+}
+
+async function lireLesConditions(dossierId: string): Promise<ConditionsLues> {
+  const motifs: string[] = []
+  let debutActivite: string | null = null
+  const parametres = await lireLesParametresDesCotisations(dossierId)
+  if (parametres.etat === 'lus') debutActivite = parametres.debutActivite
+  else motifs.push(parametres.etat === 'absents' ? 'le début d’activité n’est pas en base' : `le début d’activité : ${parametres.motif}`)
+  const recettes = new Map<number, number | null>()
+  try {
+    const validations = await lireTout<Record<string, unknown>>((debut, fin) =>
+      supabase.from('exercices_valides').select('dossier_id, annee, declaration', { count: 'exact' })
+        .eq('dossier_id', dossierId).order('dossier_id').order('annee').range(debut, fin),
+    )
+    if (!validations.complete) motifs.push(`les exercices validés : ${validations.motif ?? 'lecture incomplète'}`)
+    else {
+      for (const v of validations.lignes) {
+        if (v.dossier_id !== dossierId || !Number.isInteger(v.annee)) {
+          motifs.push('un exercice validé n’a pas la forme que la base écrit')
+          recettes.clear()
+          break
+        }
+        const ad = lireInstantane2035(v.declaration)?.cases.AD
+        recettes.set(v.annee as number, typeof ad === 'number' && Number.isFinite(ad) && ad >= 0 ? Math.round(ad * 100) : null)
+      }
+    }
+  } catch (e) {
+    motifs.push(`les exercices validés : ${messageErreur(e, 'la lecture a échoué')}`)
+  }
+  return { debutActivite, recettes, motif: motifs.length > 0 ? motifs.join(' ; ') : null }
+}
+
+/** Ce que les moteurs reçoivent d'une lecture : les sorties lues, leur absence (drapeau baissé), ou rien — une lecture en cours ou
+ *  illisible ne commande aucun calcul (l'appelant n'appelle pas la 2035). */
+export function sortiesPourLesMoteurs(lecture: LectureDesSorties | null, dossierId: string): SortiesDuRegistre | null {
+  if (lecture === null || lecture.dossierId !== dossierId) return null
+  if (lecture.etat === 'absentes') return { etat: 'absentes' }
+  if (lecture.etat === 'illisibles') return null
+  return { etat: 'lues', sorties: lecture.sorties }
+}
+
+/** Le motif d'une lecture qui retient la 2035, sinon nul. */
+export function motifDesSorties(lecture: LectureDesSorties | null): string | null {
+  return lecture?.etat === 'illisibles' ? `les sorties du registre : ${lecture.motif}` : null
+}

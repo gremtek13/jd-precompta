@@ -60,6 +60,7 @@ import { aujourdHuiAParis } from '../../src/lib/format'
 import { comptesDesRolesDuPlan, jugerLaCreation, saisieNeuve, type ExercicesValidesLus } from '../../src/lib/ficheDesComptesBancaires'
 import { ecritureDuVirementInterne, virementsInternes } from '../../src/lib/virementsInternes'
 import type { CompteDuReleve } from '../../src/lib/importParCompte'
+import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
 
 // ── Les arguments, la base ───────────────────────────────────────────────────────────────────────────────────────────
 const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
@@ -411,7 +412,7 @@ const validees = lu.pieces.filter((p) => p.statut === 'validee')
 const pourLa2035 = ecrituresDesVentesPourLa2035({ dossierId: DOSSIER, ventesParLesFactures: false, facturesSources: m.ventes.sources, lecture: null, mode: MODELE.mode, plan: PLAN, banques: m.banques })
 if (pourLa2035.etat !== 'pret') throw new Error(`les ventes pour la 2035 : ${pourLa2035.etat}`)
 const comptees = [] as never[]
-const declaration = calculerDeclaration2035(ANNEE, validees, lu.categories, [], comptees, [], true, m.paiements, m.parts, lu.declarations, PLAN, m.ventes, pourLa2035.ecritures, m.recettesDeCaisse, ECRITURES_LIBRES_ABSENTES)
+const declaration = calculerDeclaration2035(ANNEE, validees, lu.categories, [], comptees, [], true, m.paiements, m.parts, lu.declarations, PLAN, m.ventes, pourLa2035.ecritures, m.recettesDeCaisse, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES)
 const valeurs = valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs
 const concordance = concordance2035(declaration, lu.brouillon, {
   piecesValidees: new Set(validees.map((x) => x.id)), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lu.lignes),

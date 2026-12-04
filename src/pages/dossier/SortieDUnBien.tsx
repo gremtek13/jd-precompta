@@ -1,0 +1,192 @@
+import { useRef, useState, type FormEvent } from 'react'
+import { supabase } from '../../lib/supabase'
+import { messageErreur } from '../../lib/messageErreur'
+import { formatDate } from '../../lib/format'
+import { LIBELLES_DES_SORTIES, type NatureDeLaSortie } from '../../lib/sortieDImmobilisation'
+import type { SortieEnBase } from '../../lib/sortieDImmobilisationEnBase'
+import {
+  colonnesDeLaSortie, confirmationDeLaSortie, confirmationDuRetrait, exerciceAvecLaSaisie, jugerLaSaisie, lignesDuCalcul,
+  PHRASE_DE_L_ETALEMENT, PHRASE_DES_ECRITURES, phraseDeLaProposition, phraseDuReport, propositionDeLExercice,
+  refusDeLaSortieGardee, SAISIE_DE_SORTIE_VIDE, saisieDeLaSortieEnBase, type ConditionsLues, type SaisieDeLaSortie,
+} from '../../lib/sortieDImmobilisationVue'
+import type { Immobilisation } from '../../lib/types'
+
+// LA SORTIE D'UN BIEN DU REGISTRE, À L'ÉCRAN (conception 63, § 6, SORTIE2), montée par l'onglet Immobilisations sous
+// `SORTIE_D_IMMOBILISATION_PREVUE` seulement. La règle et les mots vivent dans lib/sortieDImmobilisationVue.ts ; ici, l'affichage et
+// les trois gestes — sortir, corriger, retirer —, chacun sous le verrou `sortieEnCours`, son erreur lue et dite, sa ligne relue
+// (`.select('id').maybeSingle()` : aucune ligne, « changée depuis, ou refusée »), puis la relecture de l'onglet avant de relâcher.
+// Une lecture partielle (`gestesRetenus`) n'offre aucun geste.
+
+interface Props {
+  dossierId: string
+  bien: Immobilisation
+  /** La sortie gardée de ce bien, ou nulle. */
+  sortie: SortieEnBase | null
+  /** Toutes les sorties du dossier, lues en entier : l'exercice les compense. */
+  sorties: readonly SortieEnBase[]
+  immobilisations: readonly Immobilisation[]
+  conditions: ConditionsLues
+  anneesValidees: readonly number[]
+  /** Pourquoi aucun geste n'est offert (une lecture partielle), sinon nul. */
+  gestesRetenus: string | null
+  /** La relecture de l'onglet, attendue avant de relâcher le verrou. */
+  relire: () => Promise<void>
+  fermer: () => void
+}
+
+const NATURES: readonly NatureDeLaSortie[] = ['cession', 'mise_au_rebut', 'retrait']
+
+export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobilisations, conditions, anneesValidees, gestesRetenus, relire, fermer }: Props) {
+  const [saisie, setSaisie] = useState<SaisieDeLaSortie>(sortie ? saisieDeLaSortieEnBase(sortie) : SAISIE_DE_SORTIE_VIDE)
+  const [message, setMessage] = useState<string | null>(null)
+  const sortieEnCours = useRef(false)
+  const [enCours, setEnCours] = useState(false)
+
+  const jugement = jugerLaSaisie(bien, saisie, anneesValidees)
+  const exercice = jugement.sortie ? exerciceAvecLaSaisie(immobilisations, sorties, bien.id, dossierId, jugement.sortie) : null
+  const gardee = sortie ? refusDeLaSortieGardee(sortie, anneesValidees) : { corriger: null, retirer: null }
+  const changer = (champ: keyof SaisieDeLaSortie) => (valeur: string) => setSaisie({ ...saisie, [champ]: valeur })
+
+  async function enregistrer(e: FormEvent) {
+    e.preventDefault()
+    if (sortieEnCours.current || gestesRetenus || !jugement.sortie || gardee.corriger) return
+    if (!window.confirm(confirmationDeLaSortie(bien.libelle, jugement.calcul, sortie !== null))) return
+    sortieEnCours.current = true
+    setEnCours(true)
+    setMessage(null)
+    try {
+      const colonnes = colonnesDeLaSortie(jugement.sortie)
+      const { data, error } = sortie
+        ? await supabase.from('sorties_d_immobilisations').update(colonnes)
+          .eq('id', sortie.id).eq('dossier_id', dossierId).eq('modifiee_le', sortie.modifiee_le).select('id').maybeSingle()
+        : await supabase.from('sorties_d_immobilisations').insert({ dossier_id: dossierId, immobilisation_id: bien.id, ...colonnes })
+          .select('id').maybeSingle()
+      if (error) {
+        setMessage(messageErreur(error, sortie ? 'La sortie n’a pas été corrigée.' : 'La sortie n’a pas été enregistrée.'))
+        return
+      }
+      if (!data) {
+        setMessage('La sortie a changé depuis sa lecture, ou la base l’a refusée : rien n’est écrit. Relisez l’onglet.')
+        return
+      }
+      await relire()
+      fermer()
+    } finally {
+      sortieEnCours.current = false
+      setEnCours(false)
+    }
+  }
+
+  async function retirer() {
+    if (sortieEnCours.current || gestesRetenus || !sortie || gardee.retirer) return
+    if (!window.confirm(confirmationDuRetrait(bien.libelle, sortie))) return
+    sortieEnCours.current = true
+    setEnCours(true)
+    setMessage(null)
+    try {
+      const { data, error } = await supabase.from('sorties_d_immobilisations').delete()
+        .eq('id', sortie.id).eq('dossier_id', dossierId).eq('modifiee_le', sortie.modifiee_le).select('id').maybeSingle()
+      if (error) {
+        setMessage(messageErreur(error, 'La sortie n’a pas été retirée.'))
+        return
+      }
+      if (!data) {
+        setMessage('La sortie a changé depuis sa lecture, ou la base l’a refusée : rien n’est retiré. Relisez l’onglet.')
+        return
+      }
+      await relire()
+      fermer()
+    } finally {
+      sortieEnCours.current = false
+      setEnCours(false)
+    }
+  }
+
+  const proposition = exercice && exercice.refus.length === 0 ? propositionDeLExercice(exercice, conditions) : null
+  return (
+    <form onSubmit={enregistrer} aria-label={`Sortie du registre de ${bien.libelle}`}>
+      <h4 style={{ marginTop: 0 }}>
+        {sortie ? `Sorti le ${formatDate(sortie.date_sortie)} (${LIBELLES_DES_SORTIES[sortie.nature].toLowerCase()})` : 'Sortir ce bien du registre'}
+      </h4>
+      <div className="field-row">
+        <label className="field">
+          Nature
+          <select value={saisie.nature} onChange={(e) => changer('nature')(e.target.value)}>
+            {NATURES.map((n) => <option key={n} value={n}>{LIBELLES_DES_SORTIES[n]}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          Date de sortie
+          <input type="date" value={saisie.date} onChange={(e) => changer('date')(e.target.value)} />
+        </label>
+        <label className="field">
+          {saisie.nature === 'retrait' ? 'Valeur vénale au jour du retrait (€)' : saisie.nature === 'cession' ? 'Prix de cession, net de frais (€)' : 'Ce que rapporte le rebut (€)'}
+          <input inputMode="decimal" value={saisie.prix} onChange={(e) => changer('prix')(e.target.value)} />
+        </label>
+      </div>
+      <div className="field-row">
+        <label className="field">
+          Quote-part professionnelle
+          <input value={saisie.quotePart} placeholder="Vide : usage entier ; 2/3 ; 80 %" onChange={(e) => changer('quotePart')(e.target.value)} />
+        </label>
+        <label className="field">
+          Base amortissable admise d’un véhicule (€)
+          <input inputMode="decimal" value={saisie.baseDeductible} placeholder="Vide : sans limitation" onChange={(e) => changer('baseDeductible')(e.target.value)} />
+        </label>
+        <label className="field">
+          Années sous le barème kilométrique
+          <input value={saisie.anneesSousBareme} placeholder="2024, 2025" onChange={(e) => changer('anneesSousBareme')(e.target.value)} />
+        </label>
+        {bien.cumul_repris != null && (
+          <label className="field">
+            Part déduite du cumul repris (€)
+            <input inputMode="decimal" value={saisie.deduitsDuCumulRepris} placeholder="Vide : non dite" onChange={(e) => changer('deduitsDuCumulRepris')(e.target.value)} />
+          </label>
+        )}
+      </div>
+
+      {jugement.refus !== null ? (
+        <p className="muted" data-refus-de-la-sortie>{jugement.refus}</p>
+      ) : (
+        <>
+          <div className="table-scroll">
+            <table aria-label={`Calcul de la sortie de ${bien.libelle}`}>
+              <tbody>
+                {lignesDuCalcul(jugement.calcul, jugement.sortie.quotePart).map((l) => (
+                  <tr key={l.libelle}>
+                    <th scope="row" style={{ textAlign: 'left', fontWeight: 'normal' }}>{l.libelle}</th>
+                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{l.valeur}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {exercice && exercice.refus.length > 0 && (
+            <p className="muted">
+              Une autre sortie de l’exercice ne se calcule pas ({exercice.refus.map((r) => `« ${r.libelle} » : ${r.refus}`).join(' ; ')}) :
+              CB et CK se taisent jusqu’à ce qu’elle soit reprise.
+            </p>
+          )}
+          {exercice && exercice.refus.length === 0 && <p>{phraseDuReport(exercice)}</p>}
+          {proposition && <p className="muted">{phraseDeLaProposition(proposition, conditions.motif)}</p>}
+        </>
+      )}
+      <p className="muted">{PHRASE_DE_L_ETALEMENT}</p>
+      <p className="muted">{PHRASE_DES_ECRITURES}</p>
+      {gestesRetenus && <p className="muted">{gestesRetenus}</p>}
+      {gardee.corriger && <p className="muted">{gardee.corriger}</p>}
+      {message && <p className="error-text" role="alert">{message}</p>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {!gestesRetenus && !gardee.corriger && (
+          <button type="submit" className="btn btn-primary btn-sm" disabled={enCours || jugement.refus !== null}>
+            {enCours ? 'Enregistrement…' : sortie ? 'Corriger la sortie' : 'Sortir du registre'}
+          </button>
+        )}
+        {sortie && !gestesRetenus && !gardee.retirer && (
+          <button type="button" className="btn btn-danger btn-sm" disabled={enCours} onClick={retirer}>Retirer la sortie</button>
+        )}
+        <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={fermer}>Fermer</button>
+      </div>
+    </form>
+  )
+}

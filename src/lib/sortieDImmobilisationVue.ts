@@ -1,0 +1,245 @@
+import type { BienAmortissable } from './amortissements'
+import { anneeDe, formatDate, formatMoney } from './format'
+import {
+  LIBELLES_DES_SORTIES, plusEtMoinsValuesPourLa2035, propositionDe151Septies, sortieDUnBien, type ConditionsDe151Septies,
+  type Fraction, type NatureDeLaSortie, type PlusEtMoinsValuesDeLa2035, type PropositionDe151Septies, type SortieAJuger,
+  type SortieDUnBien,
+} from './sortieDImmobilisation'
+import { REFUS_DE_LA_GARDE_DES_SORTIES, type SortieEnBase } from './sortieDImmobilisationEnBase'
+import { dateFigee } from './validationExercice'
+
+// L'ÉCRAN DE LA SORTIE D'UN BIEN, SA RÈGLE ET SES MOTS (conception 63, § 6, SORTIE2). Pur : il lit une saisie, la juge par le module
+// (`sortieDUnBien`) puis par les mots de la garde (`REFUS_DE_LA_GARDE_DES_SORTIES`), compose la ligne à écrire, et dit le calcul AVANT
+// le clic. Il n'importe ni la base ni le réseau ; l'écran (pages/dossier/SortieDUnBien.tsx) n'en est que l'affichage.
+//
+// LES CHOIX, CHACUN EN UN ENDROIT (les réponses recommandées, en attendant le cabinet) :
+// - SORTIE-Q1 (A), le jour de la sortie n'est pas amorti : `rangDeLaVeille` (lib/sortieDImmobilisation.ts) ;
+// - SORTIE-Q2 (A), Q3 (A), Q4 (A), Q5 (A) : le module (`sortieDUnBien`, `amortissementsDeduits`) ;
+// - SORTIE-Q6 (A) et Q7 (A), les conditions de 151 septies lues (le début d'activité, la case AD validée) : `conditionsDe151Septies` ;
+// - SORTIE-Q8 (B), l'exonération choisie se garde en CQ dans les saisies de la 2035 : `PHRASE_DU_CHOIX_DE_L_EXONERATION` ;
+// - SORTIE-Q9 (A), les écritures au FEC sous des rôles neufs, attendent leur migration : `PHRASE_DES_ECRITURES` ;
+// - SORTIE-Q10 (A), l'étalement non traité : `PHRASE_DE_L_ETALEMENT`.
+
+/** Ce que l'exonération de 151 septies lit du dossier (lib/sortiesDImmobilisationsLecture.ts). */
+export interface ConditionsLues {
+  debutActivite: string | null
+  /** Les recettes (AD) de chaque exercice validé, en centimes ; un exercice sans instantané lisible y vaut nul. */
+  recettes: ReadonlyMap<number, number | null>
+  /** Pourquoi une condition manque à la lecture (et non au dossier), sinon nul. */
+  motif: string | null
+}
+
+/** La saisie, telle que le formulaire la tient : du texte, jugé au clic comme avant. */
+export interface SaisieDeLaSortie {
+  nature: NatureDeLaSortie
+  date: string
+  prix: string
+  /** Vide : l'usage entier ; « 2/3 » ; « 80 % ». */
+  quotePart: string
+  /** Vide : sans limitation. */
+  baseDeductible: string
+  /** « 2023, 2024 » ; vide : aucune. */
+  anneesSousBareme: string
+  /** Vide : non dite. */
+  deduitsDuCumulRepris: string
+}
+
+export const SAISIE_DE_SORTIE_VIDE: SaisieDeLaSortie = {
+  nature: 'cession', date: '', prix: '', quotePart: '', baseDeductible: '', anneesSousBareme: '', deduitsDuCumulRepris: '',
+}
+
+const enEurosSaisis = (centimes: number) => (centimes / 100).toFixed(2).replace('.', ',')
+
+/** La sortie gardée, remise dans le formulaire pour « Corriger ». */
+export function saisieDeLaSortieEnBase(l: SortieEnBase): SaisieDeLaSortie {
+  const entier = l.quote_part_numerateur === l.quote_part_denominateur
+  return {
+    nature: l.nature, date: l.date_sortie, prix: enEurosSaisis(Math.round(l.prix * 100)),
+    quotePart: entier ? '' : `${l.quote_part_numerateur}/${l.quote_part_denominateur}`,
+    baseDeductible: l.base_deductible == null ? '' : enEurosSaisis(Math.round(l.base_deductible * 100)),
+    anneesSousBareme: l.annees_sous_bareme.join(', '),
+    deduitsDuCumulRepris: l.deduits_du_cumul_repris == null ? '' : enEurosSaisis(Math.round(l.deduits_du_cumul_repris * 100)),
+  }
+}
+
+const sansEspaces = (t: string) => t.replace(/[\s  ]/g, '').replace(',', '.')
+
+/** Des euros saisis (« 18 000,50 ») en centimes entiers ; vide : nul ; illisible : `undefined`. Jamais un arrondi muet. */
+export function centimesSaisis(texte: string): number | null | undefined {
+  const t = sansEspaces(texte)
+  if (t === '') return null
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return undefined
+  const [euros, decimales = ''] = t.split('.')
+  const n = Number(euros) * 100 + Number((decimales + '00').slice(0, 2))
+  return Number.isSafeInteger(n) ? n : undefined
+}
+
+/** La quote-part saisie : vide, l'usage entier ; une fraction « n/d » ; un pourcentage à deux décimales au plus (en dix-millièmes). */
+export function quotePartSaisie(texte: string): Fraction | undefined {
+  const t = sansEspaces(texte)
+  if (t === '') return { numerateur: 1, denominateur: 1 }
+  const fraction = /^(\d{1,5})\/(\d{1,5})$/.exec(t)
+  if (fraction) return { numerateur: Number(fraction[1]), denominateur: Number(fraction[2]) }
+  const pourcentage = /^(\d{1,3}(?:\.\d{1,2})?)%$/.exec(t)
+  if (pourcentage) return { numerateur: centimesSaisis(pourcentage[1])!, denominateur: 10_000 }
+  return undefined
+}
+
+/** Les années saisies (« 2023, 2024 ») ; vide : aucune ; illisibles : `undefined`. */
+export function anneesSaisies(texte: string): number[] | undefined {
+  const morceaux = texte.split(/[\s,;]+/).filter((m) => m !== '')
+  if (!morceaux.every((m) => /^\d{4}$/.test(m))) return undefined
+  return morceaux.map(Number)
+}
+
+// La contrainte `sorties_d_immobilisations_quote_part` : un dénominateur de dix mille au plus.
+const DENOMINATEUR_MAXIMAL = 10_000
+
+/** Ce que la garde refuserait, dit avant le clic à SES mots (lib/sortieDImmobilisationEnBase.ts) : un exercice validé, les années du
+ *  barème. Les autres refus de la garde (l'acquisition, le cumul repris, la part déduite), le module les dit d'abord, aux siens. */
+export function refusDeLaGardeAvantLeClic(sortie: SortieAJuger, anneesValidees: readonly number[]): string | null {
+  const fige = dateFigee(sortie.date, anneesValidees)
+  if (fige) return REFUS_DE_LA_GARDE_DES_SORTIES.poseeFigee.replace('%', fige)
+  const debut = anneeDe(sortie.bien.date_acquisition)
+  const fin = anneeDe(sortie.date)
+  const annees = sortie.anneesSousBareme
+  if (annees.some((a) => a < debut || a > fin) || new Set(annees).size !== annees.length) {
+    return REFUS_DE_LA_GARDE_DES_SORTIES.anneesSousBareme
+  }
+  return null
+}
+
+/** Ce qu'une sortie gardée refuse encore : la corriger ou la retirer, une fois son exercice validé (les mots de la garde). */
+export function refusDeLaSortieGardee(l: Pick<SortieEnBase, 'date_sortie'>, anneesValidees: readonly number[]): { corriger: string | null; retirer: string | null } {
+  const fige = dateFigee(l.date_sortie, anneesValidees)
+  return fige
+    ? { corriger: REFUS_DE_LA_GARDE_DES_SORTIES.changeeFigee.replace('%', fige), retirer: REFUS_DE_LA_GARDE_DES_SORTIES.retireeFigee.replace('%', fige) }
+    : { corriger: null, retirer: null }
+}
+
+export type JugementDeLaSaisie =
+  | { sortie: SortieAJuger; calcul: SortieDUnBien; refus: null }
+  | { sortie: null; calcul: null; refus: string }
+
+const refuse = (refus: string): JugementDeLaSaisie => ({ sortie: null, calcul: null, refus })
+
+/** La saisie jugée telle qu'elle partira : sa lecture, le module, puis la garde. */
+export function jugerLaSaisie(bien: BienAmortissable, saisie: SaisieDeLaSortie, anneesValidees: readonly number[]): JugementDeLaSaisie {
+  const prix = centimesSaisis(saisie.prix)
+  if (prix === undefined) return refuse('Le prix se saisit en euros, deux décimales au plus.')
+  const quotePart = quotePartSaisie(saisie.quotePart)
+  if (!quotePart) return refuse('La quote-part professionnelle se saisit en fraction (2/3) ou en pourcentage (80 %) ; vide, l’usage est entier.')
+  if (quotePart.denominateur > DENOMINATEUR_MAXIMAL) return refuse('La quote-part se dit en dix-millièmes au plus.')
+  const base = centimesSaisis(saisie.baseDeductible)
+  if (base === undefined) return refuse('La base amortissable admise se saisit en euros, deux décimales au plus.')
+  const annees = anneesSaisies(saisie.anneesSousBareme)
+  if (!annees) return refuse('Les années sous le barème se saisissent sur quatre chiffres, séparées par des virgules.')
+  const deduits = centimesSaisis(saisie.deduitsDuCumulRepris)
+  if (deduits === undefined) return refuse('La part déduite du cumul repris se saisit en euros, deux décimales au plus.')
+  const sortie: SortieAJuger = {
+    bien, nature: saisie.nature, date: saisie.date, prixCentimes: prix, quotePart, baseDeductibleCentimes: base,
+    anneesSousBareme: annees, deduitsDuCumulReprisCentimes: deduits,
+  }
+  const jugement = sortieDUnBien(sortie)
+  if (jugement.refus !== null) return refuse(jugement.refus)
+  const garde = refusDeLaGardeAvantLeClic(sortie, anneesValidees)
+  if (garde) return refuse(garde)
+  return { sortie, calcul: jugement.sortie, refus: null }
+}
+
+/** Les colonnes qu'une sortie jugée écrit (la table, ses montants en euros). */
+export function colonnesDeLaSortie(s: SortieAJuger): Omit<SortieEnBase, 'id' | 'dossier_id' | 'immobilisation_id' | 'modifiee_le'> {
+  return {
+    nature: s.nature, date_sortie: s.date, prix: s.prixCentimes! / 100,
+    quote_part_numerateur: s.quotePart.numerateur, quote_part_denominateur: s.quotePart.denominateur,
+    base_deductible: s.baseDeductibleCentimes == null ? null : s.baseDeductibleCentimes / 100,
+    annees_sous_bareme: [...s.anneesSousBareme],
+    deduits_du_cumul_repris: s.deduitsDuCumulReprisCentimes == null ? null : s.deduitsDuCumulReprisCentimes / 100,
+  }
+}
+
+/** Les plus et moins-values de l'exercice de la sortie saisie, les autres sorties du dossier comprises (elle remplace la sienne). */
+export function exerciceAvecLaSaisie(
+  immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[],
+  sorties: readonly SortieEnBase[], bienId: string, dossierId: string, s: SortieAJuger,
+): PlusEtMoinsValuesDeLa2035 {
+  const saisie: SortieEnBase = { id: 'saisie', dossier_id: dossierId, immobilisation_id: bienId, ...colonnesDeLaSortie(s), modifiee_le: '' }
+  return plusEtMoinsValuesPourLa2035(anneeDe(s.date), immobilisations, [...sorties.filter((l) => l.immobilisation_id !== bienId), saisie])
+}
+
+/** SORTIE-Q6 (A), SORTIE-Q7 (A) : le début d'activité de Cotisations, la case AD des deux 2035 validées qui précèdent. */
+export function conditionsDe151Septies(annee: number, c: ConditionsLues): ConditionsDe151Septies {
+  return { debutActivite: c.debutActivite, recettesDesDeuxAnnees: [c.recettes.get(annee - 2) ?? null, c.recettes.get(annee - 1) ?? null] }
+}
+
+export function propositionDeLExercice(e: PlusEtMoinsValuesDeLa2035, c: ConditionsLues): PropositionDe151Septies {
+  return propositionDe151Septies(e.annee, e.courtTermeNet, e.longTermeNet, conditionsDe151Septies(e.annee, c))
+}
+
+const euros = (centimes: number) => formatMoney(centimes / 100)
+
+// SORTIE-Q8 (B) : le choix se garde en CQ (un « dont » de CL) dans les saisies de la 2035, figé avec elle.
+export const PHRASE_DU_CHOIX_DE_L_EXONERATION =
+  'Une proposition seulement : l’exonération est un choix du déclarant. Retenue, sa part à court terme se saisit en CQ (et dans le '
+  + 'total de CL) parmi les saisies de la 2035 ; sa part à long terme, en page 1 de la 2035-SD.'
+
+/** La proposition de l'article 151 septies, dite ; jamais appliquée. */
+export function phraseDeLaProposition(p: PropositionDe151Septies, motifDeLecture: string | null): string {
+  if (!p.proposee) return `Article 151 septies : ${p.motif}${motifDeLecture ? ` (À la lecture : ${motifDeLecture}.)` : ''}`
+  const taux = p.totale ? 'en totalité' : `à hauteur de ${p.taux.numerateur}/${p.taux.denominateur}`
+  return `Article 151 septies : l’exercice remplit les conditions d’une exonération ${taux} — ${euros(p.courtTermeExonere)} à court `
+    + `terme, ${euros(p.longTermeExonere)} à long terme. ${PHRASE_DU_CHOIX_DE_L_EXONERATION}`
+}
+
+// SORTIE-Q10 (A).
+export const PHRASE_DE_L_ETALEMENT =
+  'L’étalement sur trois ans d’une plus-value nette à court terme (BOI-BNC-BASE-30-30-10, § 80 à 130) n’est pas traité : '
+  + 'la plus-value se compte entière dans l’exercice de la sortie.'
+
+// SORTIE-Q9 (A), en attendant la migration des écritures (conception 63, § 8).
+export const PHRASE_DES_ECRITURES =
+  'Les écritures de la sortie ne s’écrivent pas encore : le bien et ses amortissements restent à l’actif de la balance et au FEC, '
+  + 'et la dotation de l’année s’écrit entière au brouillon, la base ne connaissant pas la sortie. La 2035 arrête la dotation '
+  + 'à la veille et compte la plus ou moins-value ; la concordance montre l’écart de la dotation de ce bien. Le prix encaissé au '
+  + 'relevé se classe hors des recettes, jamais en ligne 1 : il compterait deux fois.'
+
+/** Le calcul, ligne par ligne, tel qu'il s'affiche avant le clic (les colonnes du cadre II de la 2035-SD, puis le partage). */
+export function lignesDuCalcul(s: SortieDUnBien, quotePart: Fraction): { libelle: string; valeur: string }[] {
+  const mixte = quotePart.numerateur !== quotePart.denominateur
+  return [
+    { libelle: 'Valeur d’origine (colonne 1)', valeur: euros(s.valeurOrigine) },
+    { libelle: `Amortissements pratiqués jusqu’à la veille (colonne 2), dont ${s.annee}`, valeur: `${euros(s.amortissementsPratiques)} (${euros(s.dotationDeLAnnee)})` },
+    { libelle: 'Valeur nette (colonne 3)', valeur: euros(s.valeurNette) },
+    { libelle: s.nature === 'retrait' ? 'Valeur vénale (colonne 4)' : 'Prix (colonne 4)', valeur: euros(s.prix) },
+    ...(mixte ? [{ libelle: 'Résultat du bien entier', valeur: euros(s.resultatDuBien) }] : []),
+    { libelle: mixte ? `Résultat, part professionnelle (${quotePart.numerateur}/${quotePart.denominateur})` : 'Résultat', valeur: euros(s.resultat) },
+    { libelle: 'Amortissements déduits', valeur: s.amortissementsDeduits == null ? 'non dits (sans effet sur le partage)' : euros(s.amortissementsDeduits) },
+    { libelle: 'Détention', valeur: s.detenuDepuisDeuxAnsAuMoins ? 'deux ans au moins' : 'moins de deux ans' },
+    { libelle: 'Court terme (colonne 5)', valeur: euros(s.courtTerme) },
+    { libelle: 'Long terme (colonne 6)', valeur: euros(s.longTerme) },
+  ]
+}
+
+/** Le report de l'exercice à la 2035-B, toutes ses sorties compensées. */
+export function phraseDuReport(e: PlusEtMoinsValuesDeLa2035): string {
+  const report = e.report2035B === null
+    ? 'aucune plus ou moins-value nette à court terme : ni CB ni CK'
+    : e.report2035B.case === 'CB'
+      ? `une plus-value nette à court terme de ${euros(e.report2035B.montant)} en CB (ligne 35)`
+      : `une moins-value nette à court terme de ${euros(e.report2035B.montant)} en CK (ligne 42)`
+  const long = e.longTermeNet > 0 ? ` ; ${euros(e.longTermeNet)} de plus-value nette à long terme, en page 1 de la 2035-SD (12,8 %)` : ''
+  return `L’exercice ${e.annee}, ses sorties compensées : ${report}${long}.`
+}
+
+/** La confirmation : elle nomme le bien, la sortie et ce qu'elle déclare. */
+export function confirmationDeLaSortie(libelle: string, s: SortieDUnBien, corrige: boolean): string {
+  const resultat = s.resultat >= 0 ? `une plus-value de ${euros(s.resultat)}` : `une moins-value de ${euros(-s.resultat)}`
+  return `${corrige ? 'Corriger la sortie' : 'Sortir du registre'} « ${libelle} » : ${LIBELLES_DES_SORTIES[s.nature].toLowerCase()} le `
+    + `${formatDate(s.date)}, valeur nette ${euros(s.valeurNette)}, ${resultat} (${euros(s.courtTerme)} à court terme, `
+    + `${euros(s.longTerme)} à long terme). Elle se fige avec l’exercice ${s.annee}.`
+}
+
+export function confirmationDuRetrait(libelle: string, l: Pick<SortieEnBase, 'nature' | 'date_sortie'>): string {
+  return `Retirer la sortie de « ${libelle} » (${LIBELLES_DES_SORTIES[l.nature].toLowerCase()} le ${formatDate(l.date_sortie)}) ? `
+    + 'Le bien revient au registre, ses dotations reprennent, et sa plus ou moins-value quitte la 2035.'
+}

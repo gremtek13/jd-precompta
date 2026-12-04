@@ -96,8 +96,9 @@ import {
   violationsOrdre, auPlanDesLettresDeMission, auPlanDesHonorairesFactures, auPlanDesHonorairesDeposes,
   auPlanDesDocumentsEtDemandes, auPlanDesAchatsDuClient, auPlanDesNotesDeFrais, auPlanDesSaisies2035E, auPlanDuModeleDuCabinet, auPlanDesCopiesDesFichiers, auPlanDesExercices, auPlanDuDepart, TABLES_DU_DEPART,
   auPlanDesOptionsDesCabinets, auPlanDesEcrituresLibres, auGrapheDesEcrituresLibres, auPlanDesReglagesDExport,
-  auPlanDesCodesDesClients, auPlanDesRemplacementsAssuranceMaladie, auPlanDesConsommations,
+  auPlanDesCodesDesClients, auPlanDesRemplacementsAssuranceMaladie, auPlanDesConsommations, auPlanDesSortiesDImmobilisations,
 } from './sauvegarde'
+import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
 
 // LES DEVIS AU PLAN DE SAUVEGARDE (espace client, étape P5). Leurs migrations attendent l'accord du cabinet : tant que
 // l'export ne les porte pas, le plan effectif ne doit RIEN dire d'eux — une sauvegarde lirait une table absente et
@@ -177,6 +178,8 @@ describe('le filtre du plan', () => {
         && auPlanDuModeleDuCabinet(table, MODELE_DU_CABINET_PREVU)
         && auPlanDesCopiesDesFichiers(table, COPIE_DES_FICHIERS_PREVUE) && auPlanDeLInventaire(table, INVENTAIRE_PREVU)
         && auPlanDesStocks(table, STOCKS_PREVUS)
+        // Depuis SORTIE2, celui des sorties du registre (sauvegardeSortiesDImmobilisations.test.ts).
+        && auPlanDesSortiesDImmobilisations(table, SORTIE_D_IMMOBILISATION_PREVUE)
         && auPlanDesExercices(table, EXERCICES_DECALES_PREVUS)
         && auPlanDeLAffectation(table, AFFECTATION_PREVUE)
         && auPlanDesOptionsDesCabinets(table, OPTIONS_DES_CABINETS_EN_BASE)

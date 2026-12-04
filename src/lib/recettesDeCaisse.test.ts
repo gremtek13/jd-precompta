@@ -22,6 +22,7 @@ import { ventesFactureesVides } from '../test/ventesFacturees'
 import { categorie, ecriture } from '../test/revision'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
+import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 
 // LES RECETTES DE CAISSE DANS LES MOTEURS (ligne 26.6, étape C3a). Ce que ces cas gardent : la forme — absente (le drapeau
 // baissé), lue, et ce que l'écran tient d'une lecture pas revenue ou partielle ; ce qu'est une recette (une opération
@@ -67,7 +68,7 @@ function caisseDe(operations: OperationCaisse[], assujetti = false, categories: 
 function declaration2035(annee: number, caisse: RecettesDeCaisse, assujetti = false, categories: Categorie[] = CATEGORIES): Declaration2035 {
   return calculerDeclaration2035(
     annee, [], categories, [], [], [], assujetti, paiementsDesPieces([], [], [], []), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides(DOSSIER),
-    { etat: 'sans_bascule' }, caisse, ECRITURES_LIBRES_ABSENTES,
+    { etat: 'sans_bascule' }, caisse, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES,
   )
 }
 
@@ -212,13 +213,13 @@ describe('la 2035', () => {
     // Une ligne d'une autre source, sans le champ : elle est celle d'avant la caisse.
     const avecPiece = calculerDeclaration2035(
       2026, [{ ...piecePayee(), categorie_id: HONORAIRES.id }], CATEGORIES, [], [], [], false, paiementsDesPieces([], [], [], []), [], [],
-      PLAN_PAR_DEFAUT, ventesFactureesVides(DOSSIER), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES,
+      PLAN_PAR_DEFAUT, ventesFactureesVides(DOSSIER), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES,
     )
     expect(Object.keys(avecPiece.recettes[0])).toEqual(['poste', 'nature', 'montant', 'nbPieces', 'nbMouvements', 'nbEncaissements'])
     // Lue et vide : le compte est là, à zéro.
     const lueVide = calculerDeclaration2035(
       2026, [{ ...piecePayee(), categorie_id: HONORAIRES.id }], CATEGORIES, [], [], [], false, paiementsDesPieces([], [], [], []), [], [],
-      PLAN_PAR_DEFAUT, ventesFactureesVides(DOSSIER), { etat: 'sans_bascule' }, caisseDe([]), ECRITURES_LIBRES_ABSENTES,
+      PLAN_PAR_DEFAUT, ventesFactureesVides(DOSSIER), { etat: 'sans_bascule' }, caisseDe([]), ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES,
     )
     expect(lueVide.recettes[0]).toEqual({ ...avecPiece.recettes[0], nbOperationsDeCaisse: 0 })
   })
@@ -421,7 +422,7 @@ describe('l’instantané validé', () => {
   it('d’une caisse absente : la version 2 d’hier, au caractère près, et une version 2 relue ne dit pas d’opérations de caisse', () => {
     const d = calculerDeclaration2035(
       2026, [{ ...piecePayee(), categorie_id: HONORAIRES.id }], CATEGORIES, [], [], [], false, paiementsDesPieces([], [], [], []), [], [],
-      PLAN_PAR_DEFAUT, ventesFactureesVides(DOSSIER), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES,
+      PLAN_PAR_DEFAUT, ventesFactureesVides(DOSSIER), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES,
     )
     const i = instantaneDe(d)
     expect(i.version).toBe(2)

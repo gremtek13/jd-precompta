@@ -1,4 +1,8 @@
 import { dotationDeLExercice } from './amortissements'
+import {
+  dateDeSortieDuBien, dotationDeLExerciceAvecSortie, plusEtMoinsValuesPourLa2035, type PlusEtMoinsValuesDeLa2035,
+  type SortiesDuRegistre,
+} from './sortieDImmobilisation'
 import { rattachementsQuiComptent, resteRegleParSaReprise } from './facturesSources'
 import { anneeDe } from './format'
 import { indemniteKilometriqueCentimes, totalIndemnitesKilometriques, vehiculeDuDossier } from './baremeKilometrique'
@@ -275,6 +279,10 @@ export interface Declaration2035 {
   // remonté pour que l'écran le dise : le trop-perçu est hors du chantier (EC3-Q10). Du dossier, tous exercices, comme les
   // ventes écartées.
   ventesFactureesEnExcedent: ExcedentVenteFacturee[]
+  // Les plus et moins-values des biens sortis du registre dans l'exercice (conception 63, SORTIE3) : CB ou CK
+  // (`valeursDesCases`), le cadre II de la 2035-SD. ABSENT quand les sorties le sont (`SORTIES_ABSENTES`, le drapeau baissé) :
+  // la déclaration d'hier, à la clé près.
+  plusEtMoinsValues?: PlusEtMoinsValuesDeLa2035
 }
 
 /**
@@ -454,6 +462,11 @@ export function calculerDeclaration2035(
   // absence se DIT (`ECRITURES_LIBRES_ABSENTES`, l'état du drapeau baissé). Une lecture partielle ne se passe pas : l'appelant
   // n'appelle pas.
   ecrituresLibres: EcrituresLibresDesExports,
+  // Les sorties du registre (conception 63, SORTIE3 ; lib/sortiesDImmobilisationsLecture.ts), LUES EN ENTIER, ou absentes : la
+  // dotation de l'année de sortie s'arrête à la veille (SORTIE-Q1 (A)), aucune ne court après, et la plus ou moins-value de
+  // l'exercice se compte (CB ou CK). Sans valeur par défaut : un appelant qui les oublierait amortirait encore un bien vendu, et
+  // déclarerait sans sa plus-value ; une absence se DIT (`SORTIES_ABSENTES`, l'état du drapeau baissé, la 2035 d'hier).
+  sorties: SortiesDuRegistre,
 ): Declaration2035 {
   const categorieById = (id: string | null) => categories.find((c) => c.id === id) ?? null
 
@@ -682,8 +695,11 @@ export function calculerDeclaration2035(
   }
 
   // Une dotation par bien : la case CH est leur somme, et chacune s'écrit à part au brouillon.
+  // Un bien sorti du registre (conception 63) : sa dotation de l'année de sortie s'arrête à la veille, nulle ensuite. Sans sortie,
+  // ou les sorties absentes, `dotationDeLExercice`, comme hier.
   for (const immobilisation of immobilisations) {
-    const dotation = dotationDeLExercice(immobilisation, annee)
+    const dateSortie = dateDeSortieDuBien(sorties, immobilisation.id)
+    const dotation = dateSortie === null ? dotationDeLExercice(immobilisation, annee) : dotationDeLExerciceAvecSortie(immobilisation, annee, dateSortie)
     if (dotation === 0) continue
     ajouter({
       source: { type: 'bien', id: immobilisation.id, immobilisation },
@@ -832,5 +848,6 @@ export function calculerDeclaration2035(
     indemnitesKilometriques,
     contributions,
     ventesFactureesEnExcedent: [...ventesFacturees.excedents],
+    ...(sorties.etat === 'lues' ? { plusEtMoinsValues: plusEtMoinsValuesPourLa2035(annee, immobilisations, sorties.sorties) } : {}),
   }
 }

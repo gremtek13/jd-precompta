@@ -51,6 +51,9 @@ import { messageErreur } from '../../lib/messageErreur'
 import { AUCUNE_FACTURE_SOURCE, horsDesExemplairesDesSources } from '../../lib/facturesSources'
 import { lireLaCaisse, type LectureDeLaCaisse } from '../../lib/caisseLecture'
 import { lireLesEcrituresLibres } from '../../lib/ecrituresLibresLecture'
+import {
+  lireLesSortiesDImmobilisations, motifDesSorties, sortiesPourLesMoteurs, type LectureDesSorties,
+} from '../../lib/sortiesDImmobilisationsLecture'
 import { ecrituresLibresPourLesMoteurs, motifDesEcrituresLibres, type LectureDesEcrituresLibres } from '../../lib/ecrituresLibresVue'
 import { ECRITURES_LIBRES_ABSENTES, type EcritureLibreDesExports } from '../../lib/ecrituresLibresDesExports'
 import { avecDesEcrituresLibresEnPlus, type La2035DeLaContrePassation } from '../../lib/caseNegativeDeLaContrePassation'
@@ -253,6 +256,9 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   // LES ÉCRITURES LIBRES DE L'EXPERT-COMPTABLE (EL5 ; lib/ecrituresLibresLecture.ts) : la 2035 les compte (EL4), la validation
   // les numérote (EL3). Le drapeau baissé, l'absence, sans requête ; levé et lues en partie, aucune 2035 ni validation.
   const [lectureLibres, setLectureLibres] = useState<LectureDesEcrituresLibres | null>(null)
+  // LES SORTIES DU REGISTRE (conception 63, SORTIE3 ; lib/sortiesDImmobilisationsLecture.ts) : la 2035 arrête la dotation d'un bien
+  // sorti et compte sa plus ou moins-value (CB, CK). Le drapeau baissé, l'absence, sans requête ; levé et lues en partie, aucune 2035.
+  const [lectureSorties, setLectureSorties] = useState<LectureDesSorties | null>(null)
   // CE QUE LE FEC D'UN BNC EN TRÉSORERIE LIT DE PLUS (lot FEC22c2 ; lib/champsBncLecture.ts), la lecture même de l'onglet
   // Écritures : la validation reçoit les MÊMES entrées que l'export. Le drapeau baissé, rien n'est lu.
   const [lectureChampsBnc, setLectureChampsBnc] = useState<LectureDesChampsBnc | null>(null)
@@ -432,17 +438,20 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     // Et les comptes bancaires du dossier (MCB4), qui partagent le relevé : ne rejette jamais ; le drapeau
     // `COMPTES_BANCAIRES_PREVUS` baissé, ne touche pas au réseau (`sans_objet`).
     // Et les notes de frais du client (L3-Q3 (A)) : ne rejette jamais ; le drapeau baissé, sans un appel (sans objet).
-    const [releves, doublons, comptes, notesLues] = await Promise.all([
+    // Et les sorties du registre (conception 63) : ne rejette jamais ; le drapeau `SORTIE_D_IMMOBILISATION_PREVUE` baissé, sans un appel.
+    const [releves, doublons, comptes, notesLues, sortiesLues] = await Promise.all([
       chargerControlesReleves(dossierId).catch((err) => { console.error(err); return null }),
       chargerDoublonsDeTexte(dossierId).catch((err) => { console.error(err); return null }),
       lireLesComptesDuDossier(dossierId),
       lireLesNotesDeFraisDesControles(dossierId),
+      lireLesSortiesDImmobilisations(dossierId),
     ])
     if (demande !== derniereLecture.current) return
     setLectureVentes(lectureVentesFacturees)
     setLectureSourcesVentes(lectureSourcesDesVentes)
     setLectureCaisse(lectureDeLaCaisse)
     setLectureLibres(lectureDesLibres)
+    setLectureSorties(sortiesLues)
     setLectureChampsBnc(lectureDesChampsBnc)
     setNotesDeFrais({ dossierId, lues: notesLues })
     setControlesReleves(releves)
@@ -625,18 +634,21 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     // Ni sans sa caisse, pour la même raison : lue en partie, une recette en espèces manquerait à une 2035 signée.
     // Ni sans les écritures de l'expert-comptable (EL4, EL5) : lues en partie, une OD comptée manquerait à la 2035.
     const ecrituresLibres = ecrituresLibresPourLesMoteurs(lectureLibres, dossierId)
+    // Ni sans les sorties du registre (conception 63) : lues en partie, un bien vendu s'amortirait encore, sans sa plus-value.
+    const sorties = sortiesPourLesMoteurs(lectureSorties, dossierId)
     const declarations = ventesFacturees === null || ecrituresDesVentes === null || recettesDeCaisse === null || ecrituresLibres === null
+      || sorties === null
       ? [] : exercices.map((a) =>
-        calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres),
+        calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, sorties),
       )
     // LA 2035 D'UN EXERCICE AVEC DES ÉCRITURES LIBRES EN PLUS (REPBASE2-Q1 (A), lib/caseNegativeDeLaContrePassation.ts) : le même
     // moteur, sur les mêmes lectures, pour dire avant le clic la case qu'une contre-passation rendrait négative ; nulle quand la 2035
     // ne se calcule pas (les mêmes conditions que `declarations`).
     const declarationAvecDesEcrituresLibres = ventesFacturees === null || ecrituresDesVentes === null || recettesDeCaisse === null
-      || ecrituresLibres === null ? null
+      || ecrituresLibres === null || sorties === null ? null
       : (annee: number, enPlus: readonly EcritureLibreDesExports[]) => calculerDeclaration2035(annee, piecesValidees, categories,
         immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees,
-        ecrituresDesVentes, recettesDeCaisse, avecDesEcrituresLibresEnPlus(ecrituresLibres, enPlus))
+        ecrituresDesVentes, recettesDeCaisse, avecDesEcrituresLibresEnPlus(ecrituresLibres, enPlus), sorties)
 
     // Chaque exercice est rendu dans la forme du formulaire officiel — une case par encadré, dans
     // l'ordre imprimé. Une 2035 est annuelle : plutôt que de cumuler des cases de plusieurs exercices
@@ -819,6 +831,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       ?? (lectureVentesDuDossier?.etat === 'incomplete' ? `les ventes facturées : ${lectureVentesDuDossier.motif}` : null)
       ?? (caisseIncomplete !== null ? `la caisse : ${caisseIncomplete}` : null)
       ?? motifDesEcrituresLibres(lectureLibres)
+      ?? motifDesSorties(lectureSorties)
       ?? champsBncIncomplets
       ?? inventaireIncomplet
       ?? conservationIncomplete
@@ -886,7 +899,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     categories, piecesValidees, piecesAValider, immobilisations, cotisations, vehicules, toutesLesLignes, lignesBancaires,
     ventilations, reglements, declarationsTva, emprunts, natures, ecritures, aNouveaux, soldesReportes, ouverture,
     exercicesValides, controlesReleves, lectureDesComptes, banques, doublonsTexte, facturesEmises, transmissions, lectureVentes,
-    lectureSourcesVentes, lectureCaisse, lectureLibres, lectureChampsBnc, notesDeFrais, lectureDesSaisies, lectureDeLInventaire,
+    lectureSourcesVentes, lectureCaisse, lectureLibres, lectureSorties, lectureChampsBnc, notesDeFrais, lectureDesSaisies, lectureDeLInventaire,
     dossier, lectureIncomplete, ecrituresIncompletes, naturesIncompletes, empruntsIncomplets, validationIncomplete,
     reportesIncomplets, saisiesIncompletes, inventaireIncomplet, conservationDuDossier, conservationIncomplete,
   ])
@@ -901,6 +914,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   // CE QUE LE FORMULAIRE DE LA CONTRE-PASSATION SAIT DE LA 2035 (REPBASE2-Q1 (A)) : rien avant le retour des lectures ; lue en
   // partie, le motif ; sinon le moteur, exercice par exercice, avec les écritures libres en plus.
   const motifDeLa2035 = lectureIncomplete ?? caisseIncomplete ?? ventesIncompletes ?? motifDesEcrituresLibres(lectureLibres)
+    ?? motifDesSorties(lectureSorties)
   const la2035DeLaContrePassation: La2035DeLaContrePassation = loading ? { etat: 'en_cours' }
     : motifDeLa2035 !== null ? { etat: 'illisible', motif: motifDeLa2035 }
       : declarationAvecDesEcrituresLibres === null ? { etat: 'en_cours' } : { etat: 'lue', declarationDe: declarationAvecDesEcrituresLibres }

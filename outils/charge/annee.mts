@@ -61,6 +61,7 @@ import { SANS_ACOMPTE, ventesFacturees } from '../../src/lib/ventesFacturees'
 import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { virementsInternes, virementsInternesHorsDesLots } from '../../src/lib/virementsInternes'
 import { ANNEE, BANQUES, CATEGORIES, D, genererAnnee, LECTURE_DES_COMPTES, MODELE, PLAN } from '../../src/test/anneeDeCharge'
+import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
 
 // ── La mesure ────────────────────────────────────────────────────────────────────────────────────────────────────────
 function mediane<R>(passes: number, f: () => R): { ms: number; rendu: R } {
@@ -188,7 +189,7 @@ function mesurer(k: number): Map<string, number | string> {
     }, (r) => `${r.propositions.length} propositions, ${r.aRapprocher.length} à rapprocher`)
 
     // ── La 2035, sa concordance, les exports ──────────────────────────────────────────────────────────────────────────
-    const d2035 = () => calculerDeclaration2035(ANNEE, a.pieces, CATEGORIES, a.immobilisations, comptees, [], assujetti, paiements, parts, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, a.libres)
+    const d2035 = () => calculerDeclaration2035(ANNEE, a.pieces, CATEGORIES, a.immobilisations, comptees, [], assujetti, paiements, parts, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, a.libres, SORTIES_ABSENTES)
     t('2035 complète', d2035, (r) => `recettes ${r.totalRecettes}, dépenses ${r.totalDepenses}`)
     const declaration = d2035()
     const contexteConcordance = {

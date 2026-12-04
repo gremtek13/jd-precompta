@@ -17,6 +17,7 @@ import { NON_VALIDEE } from '../test/ecritures'
 import { recettesFactureesVides, ventesFactureesVides } from '../test/ventesFacturees'
 import { pieceDeVente } from '../test/dossierBascule'
 import { CATEGORIES_CITEES, composerLeDossier, contenuDeLaSauvegarde, controlesDuDossier } from '../test/dossierDeDemonstration'
+import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 
 const CABINET = 'ca000000-0000-4000-8000-000000000001'
 
@@ -56,7 +57,7 @@ const lues = (ecritures: readonly EcritureLibreDesExports[]): EcrituresLibresDes
 
 const declarer = (annee: number, libres: EcrituresLibresDesExports): Declaration2035 => calculerDeclaration2035(
   annee, [], [], [], [], [], false, paiementsDesPieces([], [], [], []), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'),
-  { etat: 'sans_bascule' }, CAISSE_ABSENTE, libres,
+  { etat: 'sans_bascule' }, CAISSE_ABSENTE, libres, SORTIES_ABSENTES,
 )
 
 // Les lignes au brouillon qu'enregistrer_ecriture_libre écrit (migration EL2) : chaque ligne à sa date, et, avec l'extourne,
@@ -85,7 +86,7 @@ describe('EL4 — drapeau baissé, écritures absentes : les chiffres d’hier',
     // un refus), l'appel compilerait, la directive serait sans emploi, et `tsc -b` le refuserait. Les appels ne s'exécutent pas.
     const omis = [
       // @ts-expect-error — la 2035 sans ses écritures libres
-      () => calculerDeclaration2035(2025, [], [], [], [], [], false, new Map(), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE),
+      () => calculerDeclaration2035(2025, [], [], [], [], [], false, new Map(), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, SORTIES_ABSENTES),
       // @ts-expect-error — la situation intermédiaire sans elles
       () => calculerSituationIntermediaire([], [], [], [], '2025-01-01', '2025-09-30', false, new Map(), 'tresorerie', [], ventesFactureesVides('d1'), PLAN_PAR_DEFAUT, { etat: 'sans_bascule' }, CAISSE_ABSENTE),
       // @ts-expect-error — l'estimation de l'année sans elles

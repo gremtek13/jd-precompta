@@ -53,6 +53,7 @@ import { defautsDeNumerotation } from './validationExercice'
 import { OPERATIONS_DE_CAISSE_ABSENTES } from './controlesDeLaCaisse'
 import { banquesDuDossier } from './banqueDuMouvement'
 import { restesAReglerDesPieces } from './controles'
+import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 
 const GRAINES = [20251231, 7]
 
@@ -676,7 +677,7 @@ function declarer(k: Composition, a: AnneeTiree, annee: number, pieces: Piece[],
   return calculerDeclaration2035(
     annee, pieces, CATEGORIES, a.immobilisations, cotisationsComptees(a.cotisations, lignes, MODELE.mode), a.vehicules, false,
     paiementsDesPieces(lignes, [], [], k.entrees.paiementsDeLaCaisse), partsDuReleve(lignes, CATEGORIES, [], false), [], PLAN,
-    k.entrees.ventes, k.entrees.ecrituresDesVentes, k.entrees.recettesDeCaisse, ECRITURES_LIBRES_ABSENTES,
+    k.entrees.ventes, k.entrees.ecrituresDesVentes, k.entrees.recettesDeCaisse, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES,
   )
 }
 const centimesDe = (d: Declaration2035, pieceId: string) => d.contributions
