@@ -355,7 +355,11 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
               </select>
             </label>
           )}
-          {fenetreDeRelance.paragraphes.map((p) => <p key={p}>{p}</p>)}
+          {/* Sans accès choisi, le refus de la fenêtre dit déjà « Choisissez l'accès… », en rouge sous le texte : la même phrase
+              en tête de la confirmation la disait deux fois (banc, 04/12/2026). */}
+          {fenetreDeRelance.paragraphes
+            .filter((p) => accesARelancer !== null || p !== CHOISIS_L_ACCES)
+            .map((p) => <p key={p}>{p}</p>)}
         </ConfirmationArticle>
       )}
     </section>

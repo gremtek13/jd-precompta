@@ -6,6 +6,7 @@ import {
 } from '../../lib/departDuClient'
 import { conserverLeDossier, leverLaConservation, type LectureDuDepart } from '../../lib/departDuClientLecture'
 import { aujourdHuiAParis } from '../../lib/format'
+import { useFocusApresGeste } from '../../lib/focusApresGeste'
 
 // LA CARTE DU DÉPART D'UN CLIENT (ligne 44, INAL5 ; INAL-Q6, « Avoir le choix »), dans l'onglet Informations, juste avant
 // la zone dangereuse. Elle offre les deux voies et dit, pour chacune, ce qu'elle fait et ce qui lui manque : (1) remettre
@@ -14,6 +15,10 @@ import { aujourdHuiAParis } from '../../lib/format'
 // la base seules, au chef ; leurs refus se disent AVANT le clic (`refusDeLaConservation`, dans l'ordre de la fonction) ; la
 // pose se confirme en nommant le dossier et le terme. Une lecture illisible n'offre aucun geste. Verrou `useRef`, relâché
 // après la relecture. Rien ne s'affiche le drapeau `DEPART_DU_CLIENT_PREVU` baissé.
+//
+// Le focus rendu (GESTES-Q1, lib/focusApresGeste.ts) : la pose remplace son bouton par « Lever la conservation », et la levée
+// l'inverse — le bouton cliqué quittait la page, et le focus retombait au document (banc des gestes, 04/12/2026). Le geste fini,
+// il se rend au message qui dit son issue.
 
 export default function DepartDuClientCard(props: {
   dossierId: string
@@ -36,6 +41,7 @@ function CarteDuDepart({ dossierId, dossierNom, lecture: lu, onDepartEcrit }: {
   const [enCours, setEnCours] = useState(false)
   const [avis, setAvis] = useState<{ dossierId: string; erreur: string | null; fait: string | null } | null>(null)
   const gesteEnCours = useRef(false)
+  const carte = useFocusApresGeste<HTMLDivElement>(enCours)
 
   // Une lecture d'un autre dossier n'est pas la sienne.
   const lecture = lu?.dossierId === dossierId ? lu : null
@@ -76,7 +82,7 @@ function CarteDuDepart({ dossierId, dossierNom, lecture: lu, onDepartEcrit }: {
   }
 
   return (
-    <div className="card" style={{ maxWidth: 640, marginTop: 20 }} data-testid="depart-du-client">
+    <div ref={carte} className="card" style={{ maxWidth: 640, marginTop: 20 }} data-testid="depart-du-client">
       <h3 style={{ marginTop: 0 }}>{TITRE_DE_LA_CARTE}</h3>
       {lecture === null && <p className="muted">Chargement…</p>}
       {lecture?.etat === 'illisible' && (
@@ -115,8 +121,8 @@ function CarteDuDepart({ dossierId, dossierNom, lecture: lu, onDepartEcrit }: {
           ) : (
             <p className="muted" style={{ marginBottom: 0 }}>Seul un comptable en chef conserve un dossier ou lève sa conservation.</p>
           )}
-          {erreur && <p className="error-text" role="alert">{erreur}</p>}
-          {fait && <p className="muted">{fait}</p>}
+          {erreur && <p className="error-text" role="alert" data-focus-apres-geste>{erreur}</p>}
+          {fait && <p className="muted" role="status" data-focus-apres-geste>{fait}</p>}
         </>
       )}
     </div>

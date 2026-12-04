@@ -203,6 +203,8 @@ describe('la relance d’une demande par e-mail (B3b)', () => {
     const fenetre = screen.getByRole('alertdialog')
     expect(fenetre.textContent).toContain('sans échéance')
     expect((screen.getByRole('button', { name: 'Envoyer la relance' }) as HTMLButtonElement).disabled).toBe(true)
+    // Le refus se dit une fois, sous le texte, jamais en plus en tête de la confirmation.
+    expect(within(fenetre).getAllByText('Choisissez l’accès à qui l’e-mail part.')).toHaveLength(1)
     fireEvent.change(within(fenetre).getByLabelText('Accès à relancer'), { target: { value: 'u2' } })
     expect(fenetre.textContent).toContain('L’e-mail part à zoe@exemple.invalid')
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer la relance' }))

@@ -234,7 +234,7 @@ export function confirmationDeLaRelanceParEmail(
 export function issueDeLaRelanceParEmail(objet: string, adresse: string, relanceInscrite: unknown): { genre: 'ok' | 'erreur'; texte: string } {
   return relanceInscrite === true
     ? { genre: 'ok', texte: `La demande « ${objet} » est relancée par e-mail à ${adresse} ; la relance s’inscrit dans l’espace du client.` }
-    : { genre: 'erreur', texte: `L’e-mail est parti à ${adresse}, mais la relance n’a pas pu être inscrite : la demande ne la dira pas. Ne la renvoie pas, le client a reçu l’e-mail.` }
+    : { genre: 'erreur', texte: `L’e-mail est parti à ${adresse}, mais la relance n’a pas pu être inscrite : la demande ne la dira pas. Ne la renvoyez pas, le client a reçu l’e-mail.` }
 }
 
 /** Les relances d'une demande, dites au cabinet : leur nombre et la dernière, « par e-mail » quand elle l'était. */

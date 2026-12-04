@@ -770,6 +770,47 @@ const GESTES = [
       await uneSeuleFois(page, n, 'rpc changer_droits_acces')
     },
   },
+  // LA RELANCE PAR E-MAIL D'UNE DEMANDE (B3b, en production le 04/12/2026) : le cabinet infirmier a deux accès à adresse, aucun
+  // choisi d'office ; l'accès choisi, la confirmation nomme son adresse, un envoi pour deux clics, et la relance s'inscrit (le faux
+  // `send-email` l'écrit, `relanceInscrite`) : la demande la dit, deuxième, « par e-mail ».
+  {
+    nom: 'gestes/relance-par-email', chemin: '#/dossiers/d1/documents', ecrit: true,
+    jouer: async (page) => {
+      const carte = await demandeDuCabinet(page, 'Relevé de la carte professionnelle d’octobre et de novembre 2026')
+      await carte.getByRole('button', { name: 'Relancer par e-mail', exact: true }).click()
+      const fenetre = page.getByRole('alertdialog')
+      const envoyer = fenetre.getByRole('button', { name: 'Envoyer la relance', exact: true })
+      if (await envoyer.isEnabled()) throw new Error('« Envoyer la relance » s’offre sans accès choisi')
+      await fenetre.getByLabel('Accès à relancer').selectOption({ label: 'claire.moreau@exemple.fr' })
+      await fenetre.getByText('L’e-mail part à claire.moreau@exemple.fr, l’adresse de cet accès.').waitFor({ timeout: 10000 })
+      await doubleClic(envoyer)
+      await page.getByText(/est relancée par e-mail à claire\.moreau@exemple\.fr ; la relance s’inscrit/).waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, 0, 'invoke send-email')
+      await carte.getByText(/relancée 2 fois, la dernière le \d\d\/\d\d\/\d{4} par e-mail/).waitFor({ timeout: 10000 })
+    },
+  },
+  // LE DÉPART D'UN CLIENT (INAL5, en production le 04/12/2026) : la kinésithérapeute (d9), son exercice 2025 validé, aucun accès
+  // client. « Conserver le dossier dix ans » se confirme en nommant le dossier et le terme, s'écrit une fois pour deux clics ; la
+  // carte et la zone dangereuse disent la conservation ; « Lever la conservation » la lève de même.
+  {
+    nom: 'gestes/conservation-du-dossier', chemin: '#/dossiers/d9/informations', ecrit: true,
+    jouer: async (page, alertes) => {
+      const carte = page.getByTestId('depart-du-client')
+      await carte.scrollIntoViewIfNeeded()
+      await doubleClic(carte.getByRole('button', { name: 'Conserver le dossier dix ans', exact: true }))
+      await carte.getByText('Le dossier est conservé ✓').waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, 0, 'rpc conserver_le_dossier')
+      if (!alertes.some((a) => /Hélène Marchand/.test(a) && /31\/12\/2035/.test(a))) throw new Error('la conservation part sans confirmation qui nomme le dossier et le terme')
+      await carte.getByText(/^Le dossier est conservé jusqu’au 31\/12\/2035/).waitFor({ timeout: 10000 })
+      await page.getByText(/^Ce dossier est conservé jusqu’au 31\/12\/2035 : il ne se supprime pas avant/).waitFor({ timeout: 10000 })
+      if (await page.getByRole('button', { name: 'Supprimer ce dossier définitivement', exact: true }).count()) throw new Error('la suppression s’offre sur un dossier conservé')
+      const n = (await journal(page)).length
+      await doubleClic(carte.getByRole('button', { name: 'Lever la conservation', exact: true }))
+      await carte.getByText('La conservation est levée ✓').waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, n, 'rpc lever_la_conservation')
+      await carte.getByRole('button', { name: 'Conserver le dossier dix ans', exact: true }).waitFor({ timeout: 10000 })
+    },
+  },
   // L'ASSURANCE MALADIE (section de l'onglet Banque du cabinet infirmier) : un fichier de paiements FICTIF, ses colonnes réglées à la
   // main, les agrégats dits avant le clic ; l'association d'un paiement à son crédit, puis son retrait ; un bordereau de
   // télétransmission FICTIF (src/test/bordereauFictif.ts, fabriqué par pdf-lib : aucun document réel, aucun nom de personne).
@@ -1543,7 +1584,41 @@ const GESTES = [
       await reclicable(bouton)
     },
   },
+  {
+    nom: 'gestes/refus/relance-par-email', chemin: '#/dossiers/d1/documents', ecrit: true, leviers: { 'banc-ecritures-refus': 'send-email' },
+    jouer: async (page, alertes) => {
+      const carte = await demandeDuCabinet(page, 'Relevé de la carte professionnelle d’octobre et de novembre 2026')
+      const bouton = carte.getByRole('button', { name: 'Relancer par e-mail', exact: true })
+      await bouton.click()
+      const fenetre = page.getByRole('alertdialog')
+      await fenetre.getByLabel('Accès à relancer').selectOption({ label: 'claire.moreau@exemple.fr' })
+      await fenetre.getByRole('button', { name: 'Envoyer la relance', exact: true }).click()
+      await refusDit(page, alertes)
+      await page.getByText(/^La relance par e-mail n’est pas partie : Refus joué par le banc/).waitFor({ timeout: 10000 })
+      await reclicable(bouton)
+      if (!(await carte.innerText()).includes('relancée 1 fois')) throw new Error('la relance refusée se dit inscrite')
+    },
+  },
+  {
+    nom: 'gestes/refus/conservation-du-dossier', chemin: '#/dossiers/d9/informations', ecrit: true, leviers: { 'banc-ecritures-refus': 'conserver_le_dossier' },
+    jouer: async (page, alertes) => {
+      const carte = page.getByTestId('depart-du-client')
+      const bouton = carte.getByRole('button', { name: 'Conserver le dossier dix ans', exact: true })
+      await bouton.click()
+      await refusDit(page, alertes)
+      await carte.getByText(/^Rien n’a changé : Refus joué par le banc/).waitFor({ timeout: 10000 })
+      await reclicable(bouton)
+    },
+  },
 ]
+
+// La carte d'une demande du cabinet (onglet Documents administratifs, « Demandes au client »), par son objet.
+async function demandeDuCabinet(page, objet) {
+  const carte = page.getByRole('listitem', { name: `Demande « ${objet} »`, exact: true })
+  await carte.waitFor({ timeout: 10000 })
+  await carte.scrollIntoViewIfNeeded()
+  return carte
+}
 
 // Le refus du banc, dit à l'écran ou par une alerte, sous ses mots (jamais remplacés par un message technique ni tus).
 async function refusDit(page, alertes) {
@@ -1599,6 +1674,8 @@ const GESTES_AU_FOCUS_RENDU = new Set([
   'gestes/compte-de-bilan', 'gestes/reglement-groupe', 'gestes/echeance-d-emprunt', 'gestes/ecarter-la-proposition',
   'gestes/mode-de-reglement', 'gestes/valider-une-piece', 'gestes/corriger-un-paiement',
   'gestes/operation-de-caisse', 'gestes/caisse-un-mois', 'gestes/caisse-remplacer',
+  // La carte du départ d'un client rend aussi le sien (04/12/2026) : la pose et la levée de la conservation échangent leurs boutons.
+  'gestes/conservation-du-dossier', 'gestes/refus/conservation-du-dossier',
 ])
 for (const nom of GESTES_AU_FOCUS_RENDU) if (!GESTES.some((g) => g.nom === nom)) throw new Error(`geste au focus rendu inconnu : ${nom}`)
 

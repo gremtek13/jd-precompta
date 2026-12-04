@@ -342,6 +342,79 @@ const VISITES_DES_TROIS_CASES = [
   },
 ]
 
+// LA RELANCE PAR E-MAIL D'UNE DEMANDE ET LE DÉPART D'UN CLIENT (B3b et INAL5, en production le 04/12/2026, 290 et 291). La
+// fenêtre « Relancer par e-mail » d'une demande du cabinet infirmier (d1), dont les DEUX accès portent une adresse : le choix
+// de l'accès, vide puis fait, mesurés contre la carte. Puis la carte « Le départ du client » de l'onglet Informations : le
+// cabinet infirmier, sans exercice validé (aucune voie possible, ses refus dits) ; la kinésithérapeute (d9), son exercice 2025
+// validé, sans paquet téléchargé (la suppression retenue), puis sous le levier `banc-depart` du faux (fauxSupabase.ts,
+// `departDuBanc`) : `remis` (la suppression offerte, et sa confirmation, qui nomme le paquet téléchargé) et `conserve` (la
+// conservation posée jusqu'au 31/12/2035). Le levier se pose, la page se recharge, puis il se RETIRE. La confirmation de la
+// suppression vient en DERNIER : restée ouverte sur la même route, son voile intercepterait le bouton « Assistant » de la visite
+// suivante, avant tout `apres` ; l'e-reporting, qui suit, change d'onglet. Avant l'e-reporting.
+const FENETRE_SUPPRESSION = '[aria-labelledby="fenetre-confirmation-suppression"]'
+const carteDuDepart = async (page, texte) => {
+  const carte = page.getByTestId('depart-du-client')
+  await carte.getByText(texte).first().waitFor({ timeout: 10000 })
+  await carte.scrollIntoViewIfNeeded()
+}
+const VISITES_DU_DEPART_ET_DE_LA_RELANCE = [
+  {
+    dossier: 'd1', onglet: 'documents', nom: 'demandes/relance-par-email', fenetre: FENETRE_ARTICLE,
+    apres: async (page) => {
+      await page.getByRole('heading', { name: 'Demandes au client' }).waitFor({ timeout: 10000 })
+      await page.getByRole('button', { name: 'Relancer par e-mail', exact: true }).first().click()
+      await page.locator(FENETRE_ARTICLE).getByText('Choisissez l’accès à qui l’e-mail part.').first().waitFor({ timeout: 10000 })
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'documents', nom: 'demandes/relance-par-email-choisie', fenetre: FENETRE_ARTICLE,
+    apres: async (page) => {
+      await fermerLesFenetres(page)
+      await page.getByRole('heading', { name: 'Demandes au client' }).waitFor({ timeout: 10000 })
+      await page.getByRole('button', { name: 'Relancer par e-mail', exact: true }).first().click()
+      const fenetre = page.locator(FENETRE_ARTICLE)
+      await fenetre.getByLabel('Accès à relancer').selectOption({ label: 'secretariat.cabinet-moreau@exemple.fr' })
+      await fenetre.getByText(/L’e-mail part à secretariat\.cabinet-moreau@exemple\.fr/).waitFor({ timeout: 10000 })
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'informations', nom: 'depart/sans-exercice-valide',
+    apres: async (page) => { await fermerLesFenetres(page); await carteDuDepart(page, /aucun exercice n’est validé/) },
+  },
+  {
+    dossier: 'd9', onglet: 'informations', nom: 'depart/paquet-manquant',
+    apres: (page) => carteDuDepart(page, /Il manque le paquet de l’exercice 2025/),
+  },
+  {
+    dossier: 'd9', onglet: 'informations', nom: 'depart/paquets-remis',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-depart', 'remis')
+      await carteDuDepart(page, /Tous les paquets sont téléchargés/)
+      await page.getByRole('button', { name: 'Supprimer ce dossier définitivement', exact: true }).waitFor({ timeout: 10000 })
+      await sansLevier(page, 'banc-depart')
+    },
+  },
+  {
+    dossier: 'd9', onglet: 'informations', nom: 'depart/conserve',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-depart', 'conserve')
+      await carteDuDepart(page, /Le dossier est conservé jusqu’au 31\/12\/2035/)
+      await page.getByText(/Ce dossier est conservé jusqu’au 31\/12\/2035 : il ne se supprime pas avant/).waitFor({ timeout: 10000 })
+      await sansLevier(page, 'banc-depart')
+    },
+  },
+  {
+    dossier: 'd9', onglet: 'informations', nom: 'depart/confirmer-la-suppression', fenetre: FENETRE_SUPPRESSION,
+    apres: async (page) => {
+      await avecLevier(page, 'banc-depart', 'remis')
+      await sansPanneau(page)
+      await page.getByRole('button', { name: 'Supprimer ce dossier définitivement', exact: true }).click()
+      await page.locator(FENETRE_SUPPRESSION).getByText(/ont été téléchargés : vérifiez qu’ils ont été remis au client/).waitFor({ timeout: 10000 })
+      await sansLevier(page, 'banc-depart')
+    },
+  },
+]
+
 const VISITES_DES_ECRANS_RECENTS = [
   {
     dossier: 'd1', onglet: 'informations', nom: 'comptes/informations',
@@ -2076,6 +2149,7 @@ export const VISITES = [
   ...VISITES_DE_L_EXPORT,
   ...VISITES_DES_ECRANS_RECENTS,
   ...VISITES_DES_TROIS_CASES,
+  ...VISITES_DU_DEPART_ET_DE_LA_RELANCE,
   // L'E-REPORTING (ligne 28.5, étape e5c), sur l'atelier (d7, redevable) : la fenêtre « Régime, périodes et déclarations » de
   // la carte de l'onglet TVA — le régime et son histoire, les trois objets, leurs périodes —, puis le détail d'un achat
   // DÉCLARÉ dont la fiche a changé (« À rectifier » et ses causes, la rectificative à déclarer), celui d'une vente déclarée à
