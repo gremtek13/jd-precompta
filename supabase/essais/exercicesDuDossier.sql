@@ -10,7 +10,8 @@
 -- Ce qui se prouve ici, chaque refus sous ses mots (le code et le message entiers) :
 --   - le catalogue : la RLS et sa seule policy, les deux gardes (avant et après chaque ligne), les deux exclusions
 --     différées, les droits d'exécution ;
---   - l'accès : le client d'essai et le membre d'équipe non assigné ne déclarent ni ne lisent rien, l'anonyme n'exécute rien ;
+--   - l'accès : le client d'essai et le membre d'équipe non assigné ne déclarent ni ne lisent rien — les deux lectures les
+--     refusent en 42501, comme un dossier qui n'existe pas (REPET6-Q1 (A), 04/12/2026) —, l'anonyme n'exécute rien ;
 --   - un dossier en trésorerie ne déclare rien (les deux mots du module) ; chaque refus d'une ligne seule ; chaque refus de
 --     la suite, dans l'ordre du module (le chevauchement avant le millésime, le trou avant le millésime) ;
 --   - le chemin juste : un premier exercice décalé, un ordinaire, une transition d'un changement de clôture, une transition
@@ -187,14 +188,23 @@ begin
         '23514', 'L''exercice 2026 est validé : l''exercice déclaré du 01/01/2026 au 30/06/2026, qu''il fige, ne change plus.'),
       (87, 'chef', '87. … ni ne se retire', $q$with s as (delete from exercices where dossier_id = 'e0d20000-0000-4000-8000-0000000000e2' returning 1) select count(*) from s$q$,
         '23514', 'L''exercice 2026 est validé : l''exercice déclaré du 01/01/2026 au 30/06/2026, qu''il fige, ne change plus.'),
-      -- ── Les lectures ne rendent rien d'un dossier que l'appelant ne suit pas ──
-      (90, 'client', '90. le client d''essai ne lit ni la table, ni les bornes, ni l''exercice d''une date (EXD2-Q1)', $q$select (select count(*) from exercices)
-  || '|' || (select count(*) from bornes_de_l_exercice('e0d20000-0000-4000-8000-0000000000e1', 2027))
-  || '|' || (select count(*) from bornes_de_l_exercice('ac538d93-7da3-4403-bca6-2d7836810a6f', 2026))
-  || '|' || coalesce(exercice_de_la_date('e0d20000-0000-4000-8000-0000000000e1', '2027-01-01')::text, 'nul')$q$, 'OK', '0|0|0|nul'),
-      (91, 'membre', '91. le membre d''équipe non assigné non plus', $q$select (select count(*) from exercices)
-  || '|' || (select count(*) from bornes_de_l_exercice('e0d20000-0000-4000-8000-0000000000e1', 2027))
-  || '|' || coalesce(exercice_de_la_date('e0d20000-0000-4000-8000-0000000000e1', '2027-01-01')::text, 'nul')$q$, 'OK', '0|0|nul'),
+      -- ── Les lectures refusent un dossier que l'appelant ne suit pas (REPET6-Q1 (A) : elles rendaient le vide) ──
+      (88, 'membre', '88. le membre d''équipe non assigné ne lit pas les bornes : 42501 (REPET6-Q1)', $q$select count(*) from bornes_de_l_exercice('e0d20000-0000-4000-8000-0000000000e1', 2027)$q$,
+        '42501', 'Les exercices d''un dossier ne se lisent que par son cabinet.'),
+      (89, 'membre', '89. … ni l''exercice d''une date', $q$select exercice_de_la_date('e0d20000-0000-4000-8000-0000000000e1', '2027-01-01')::text$q$,
+        '42501', 'Les exercices d''un dossier ne se lisent que par son cabinet.'),
+      (90, 'client', '90. le client d''essai ne lit pas la table (EXD2-Q1)', $q$select count(*) from exercices$q$, 'OK', '0'),
+      (91, 'membre', '91. le membre d''équipe non assigné non plus', $q$select count(*) from exercices$q$, 'OK', '0'),
+      (93, 'client', '93. le client d''essai ne lit pas les bornes d''un dossier du cabinet : 42501 (REPET6-Q1)', $q$select count(*) from bornes_de_l_exercice('e0d20000-0000-4000-8000-0000000000e1', 2027)$q$,
+        '42501', 'Les exercices d''un dossier ne se lisent que par son cabinet.'),
+      (94, 'client', '94. … ni celles d''un dossier où il a un accès client (la table du cabinet seul)', $q$select (select count(*) from bornes_de_l_exercice('ac538d93-7da3-4403-bca6-2d7836810a6f', 2026))::text$q$,
+        '42501', 'Les exercices d''un dossier ne se lisent que par son cabinet.'),
+      (101, 'client', '101. … ni l''exercice d''une date', $q$select exercice_de_la_date('e0d20000-0000-4000-8000-0000000000e1', '2027-01-01')::text$q$,
+        '42501', 'Les exercices d''un dossier ne se lisent que par son cabinet.'),
+      (102, 'membre', '102. un dossier qui n''existe pas se refuse de même (le chef, super-administrateur de la réplique, lirait le vide d''un dossier inexistant)', $q$select count(*) from bornes_de_l_exercice('e0d2ffff-0000-4000-8000-0000000000ff', 2026)$q$,
+        '42501', 'Les exercices d''un dossier ne se lisent que par son cabinet.'),
+      (103, 'chef', '103. … et un dossier nul, au chef aussi', $q$select exercice_de_la_date(null, '2026-01-01')::text$q$,
+        '42501', 'Les exercices d''un dossier ne se lisent que par son cabinet.'),
       (92, 'anon', '92. l''anonyme n''exécute pas les lectures', $q$select count(*) from bornes_de_l_exercice('001c7ed7-c23b-4590-901e-693489f8af24', 2026)$q$,
         '42501', 'permission denied for function bornes_de_l_exercice'),
       -- ── La restauration : un lot, dans le désordre ──

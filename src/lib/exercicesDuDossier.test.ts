@@ -114,7 +114,16 @@ describe('le drapeau et la migration préparée', () => {
       expect(texte.slice(texte.indexOf('begin'), acces), nom).not.toMatch(/public\.(exercices|dossiers)\b|from /)
       expect(texte.indexOf('pg_advisory_xact_lock(public.cle_validation(p_dossier_id))'), nom).toBeGreaterThan(acces)
     }
-    for (const nom of ['bornes_de_l_exercice', 'exercice_de_la_date']) expect(corps(nom), nom).toContain('public.admin_du_dossier(d')
+    // REPET6-Q1 (A) : les deux lectures refusent qui ne suit pas le dossier, en 42501, avant toute lecture — comme toute
+    // fonction d'un dossier ; elles rendaient le vide.
+    for (const nom of ['bornes_de_l_exercice', 'exercice_de_la_date']) {
+      const texte = corps(nom)
+      const acces = texte.indexOf('if p_dossier_id is null or not coalesce(public.admin_du_dossier(p_dossier_id), false) then')
+      expect(acces, nom).toBeGreaterThan(0)
+      expect(texte.slice(texte.indexOf('begin'), acces), nom).not.toMatch(/public\.(exercices|dossiers)\b|from /)
+      expect(texte.slice(acces), nom).toMatch(/^[^;]*raise exception 'Les exercices d''un dossier ne se lisent que par son cabinet\.' using errcode = '42501';/)
+      expect(texte, nom).not.toMatch(/and public\.admin_du_dossier\(d/)
+    }
   })
 })
 

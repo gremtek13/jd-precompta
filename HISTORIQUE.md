@@ -58039,3 +58039,14 @@ client sont inchangés, les autres envois du cabinet restent sans plafond. La co
 (`PLAFOND_DE_LA_RELANCE_PAR_EMAIL`, son nombre confronté à la fonction), le refus se dit après, mot pour mot, par le chemin d'hier.
 Quatre scénarios HTTP (la trentième part, la trente et unième en 429, la veille à Paris, le compte illisible), trois défauts plantés
 qui mordent. Reste à la session : redéployer `send-email`.
+
+### 04/12/2026 — REPET6-Q1 (A) : LES DEUX LECTURES D'EXD2 REFUSENT COMME TOUTE FONCTION D'UN DOSSIER
+
+(Agent architecte ; préparée corrigée dans son fichier, rien appliqué.) Décision du cabinet : `bornes_de_l_exercice` et
+`exercice_de_la_date`, qui rendaient le vide à qui ne suit pas le dossier, refusent en 42501 (« Les exercices d'un dossier ne se
+lisent que par son cabinet. »), avant toute lecture, un dossier nul compris — passées de `sql` à `plpgsql`, le reste du calcul
+intact. `exercicesDuDossier.sql` (70 étapes : membre, client sur un dossier étranger et sur le sien sans le cabinet, dossier
+inexistant sous le profil membre — le chef d'essai, super-administrateur, lit tout dossier —, dossier nul), le bloc EX de `rls.sql`
+et `cabinetNeuf.sql` suivent ; le retour est inchangé (il retire les fonctions). Banc `seules 18` sur une copie : juste,
+`fonctionsDuDossierParDAutres` 524 appels, 0 en faute (8 à la répétition), rls 345 · 1541 · 0 · 210 sur 210. Nouvelle empreinte
+`44335c3f` · 33 421 (docs/60) ; 18 reste retenue par EXD3.

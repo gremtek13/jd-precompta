@@ -269,11 +269,9 @@ begin
       when 'fichier_fige' then o in ('RENDU (nul)', 'RENDU false')
       when 'original_d_un_import' then o in ('RENDU (nul)', 'RENDU false')
       -- Les fonctions de migrations PRÉPARÉES, que le banc des préparées (outils/preparees/banc.py, la chaîne) rencontre :
-      -- EXD2 (`exercices_du_dossier`) rend nul ou rien hors des dossiers que le compte administre ; C7
-      -- (`deux_facteurs_exiges`) ne dit que l'appelant lui-même — le chef neuf, qui n'a aucune exigence ; B2
-      -- (`documents_et_demandes`), faux. Chacune à sa valeur exacte, jamais un motif.
-      when 'exercice_de_la_date' then o = 'RENDU (nul)'
-      when 'bornes_de_l_exercice' then o = 'RENDU 0 ligne(s)'
+      -- EXD2 (`exercices_du_dossier`) refuse en 42501 hors des dossiers que le compte administre depuis REPET6-Q1 (A)
+      -- (04/12/2026 ; elle rendait nul ou rien), le cas commun ; C7 (`deux_facteurs_exiges`) ne dit que l'appelant lui-même
+      -- — le chef neuf, qui n'a aucune exigence ; B2 (`documents_et_demandes`), faux. Chacune à sa valeur exacte, jamais un motif.
       when 'deux_facteurs_satisfaits' then o = 'RENDU true'
       when 'deux_facteurs_avant_requete' then o = 'RENDU '
       when 'ma_double_authentification' then o = 'RENDU {"espace": "cabinet", "exigee": false, "satisfaite": true}'
