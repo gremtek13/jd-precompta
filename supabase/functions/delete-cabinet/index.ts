@@ -256,7 +256,7 @@ Deno.serve(async (req: Request) => {
     // Code Postgres 23503 = violation de contrainte de clé étrangère (voir l'en-tête) : le cabinet a
     // encore au moins un dossier ou un membre d'équipe.
     if (deleteError.code === "23503") {
-      const reste = "Ce cabinet a encore des dossiers et/ou des membres d'équipe — retire-les d'abord (voir la fiche du dossier pour le supprimer, ou Équipe pour retirer un membre)."
+      const reste = "Ce cabinet a encore des dossiers et/ou des membres d'équipe — retirez-les d'abord (voir la fiche du dossier pour le supprimer, ou Équipe pour retirer un membre)."
       return json({ error: `${reste}${await dossierDuCabinetANommer(admin, cabinetId)}` }, 409)
     }
     return json({ error: `La suppression du cabinet a échoué : ${deleteError.message}` }, 500)

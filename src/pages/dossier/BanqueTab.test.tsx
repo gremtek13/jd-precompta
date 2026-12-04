@@ -7363,7 +7363,7 @@ describe('BanqueTab — le virement entre deux comptes du dossier (MCB3)', () =>
     rendre()
     await ouvrir('VIR DE COMPTE PRINCIPAL')
     await waitFor(() => expect(within(volet()).getByText(/n’est pas dans la lecture des comptes du dossier/)).toBeTruthy())
-    expect(within(volet()).getByRole('status').textContent).toMatch(/Recharge la page/)
+    expect(within(volet()).getByRole('status').textContent).toMatch(/Rechargez la page/)
   })
 
   it('les comptes se relisent avec le relevé : un compte paru entre la lecture du montage et celle du relevé est connu', async () => {

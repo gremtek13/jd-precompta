@@ -227,7 +227,7 @@ describe('ce qui part chez le prestataire', () => {
 
   it('une demande refusée le dit, relit la connexion, et ne quitte pas l’application', async () => {
     faux.reponses.banques = ok({ environnement: 'SANDBOX', banques: [{ nom: 'Mock ASPSP', pays: 'FI', types_acces: ['personal'], accord_jours: 180 }] })
-    faux.reponses.demarrer = refus({ error: "Une connexion vient d'être lancée pour ce dossier : recharge la page." })
+    faux.reponses.demarrer = refus({ error: "Une connexion vient d'être lancée pour ce dossier : rechargez la page." })
     monter()
     const cible = await screen.findByRole('button', { name: 'Connecter une banque' })
     await act(async () => { cible.click() })
@@ -235,7 +235,7 @@ describe('ce qui part chez le prestataire', () => {
     expect(screen.queryByLabelText('Espace de connexion')).toBeNull()
     expect(screen.getByText(/Connexion par l'espace particulier de la banque/)).toBeTruthy()
     await act(async () => { bouton('Aller sur le site de la banque').click() })
-    expect(screen.getByText("Une connexion vient d'être lancée pour ce dossier : recharge la page.")).toBeTruthy()
+    expect(screen.getByText("Une connexion vient d'être lancée pour ce dossier : rechargez la page.")).toBeTruthy()
     expect(actions()).toEqual(['statut', 'banques', 'demarrer', 'statut'])
     expect(assign).not.toHaveBeenCalled()
   })
@@ -771,7 +771,7 @@ describe('récupérer, puis importer', () => {
 
   it('un refus de la récupération se dit, sans aperçu', async () => {
     etat.connexion = connexion()
-    faux.reponses.mouvements = refus({ error: "L'accord de la banque a expiré : renouvelle-le pour récupérer les mouvements.", accord_expire: true })
+    faux.reponses.mouvements = refus({ error: "L'accord de la banque a expiré : renouvelez-le pour récupérer les mouvements.", accord_expire: true })
     monter()
     const cible = await screen.findByRole('button', { name: 'Récupérer les mouvements' })
     await act(async () => { cible.click() })

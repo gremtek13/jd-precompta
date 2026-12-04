@@ -270,7 +270,7 @@ Deno.serve(async (req: Request) => {
     // mot de passe que la règle du projet refuse, que la fonction disait « Un compte existe déjà » (défaut 23.5).
     if (adresseDejaInscrite(createError)) {
       return json({
-        error: "Un compte existe déjà avec cet e-mail — utilise une autre adresse pour le premier comptable en chef de ce cabinet." + fantome,
+        error: "Un compte existe déjà avec cet e-mail — utilisez une autre adresse pour le premier comptable en chef de ce cabinet." + fantome,
       }, 409)
     }
     // Un mot de passe que la règle du projet refuse se dit en français, en 400 ; tout autre refus garde son chemin.

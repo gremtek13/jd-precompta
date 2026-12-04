@@ -36,7 +36,7 @@ export function banquesDuDossier(lecture: LectureDesComptes, plan: PlanComptable
   }
   if (lecture.etat === 'illisible') {
     return { cas: 'retenu', raison: `Les comptes bancaires du dossier n’ont pas été lus en entier (${lecture.motif}) : l’écriture ne sait pas `
-      + 'sur quel compte de banque elle s’écrit. Recharge la page.' }
+      + 'sur quel compte de banque elle s’écrit. Rechargez la page.' }
   }
   if (lecture.comptes.every((c) => c.compte === null)) {
     return { cas: 'role', compte: plan.banque, connus: new Set(lecture.comptes.map((c) => c.id)) }
@@ -54,7 +54,7 @@ export type BanqueDuMouvement = { compte: string } | { refus: string }
 
 /** Le refus d'un mouvement dont le compte bancaire n'est pas dans la lecture des comptes. */
 export const REFUS_COMPTE_INCONNU = 'Le compte bancaire de ce mouvement n’est pas dans la lecture des comptes du dossier : son écriture ne '
-  + 'sait pas sur quel compte de banque elle s’écrit. Recharge la page.'
+  + 'sait pas sur quel compte de banque elle s’écrit. Rechargez la page.'
 
 /** Le compte 512 où s'écrit la jambe de banque de ce mouvement, ou le refus qui retient l'écriture. Sous la banque du rôle, un
  *  mouvement d'un compte que la lecture ne rend pas se refuse comme par compte ; un mouvement sans compte (nul ou non lu, une

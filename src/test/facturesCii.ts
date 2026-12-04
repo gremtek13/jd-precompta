@@ -530,7 +530,7 @@ export const CAS_DE_REFUS: [string, Cas, string][] = [
   // Une date au-delà de 2099 est aussi dans l'avenir : une seule faute, un seul refus.
   ['une année après 2099', { facture: { date_emission: '2101-01-01' } }, 'n’est pas une date admise'],
   ['une date dans l’avenir', { facture: { date_emission: '2026-10-08' } }, 'qui n’est pas encore arrivé'],
-  ['sans destinataire', { facture: { type_client: null } }, 'Dis à qui la facture est adressée'],
+  ['sans destinataire', { facture: { type_client: null } }, 'La facture doit dire à qui elle est adressée'],
   ['à un particulier', { facture: { type_client: 'non_assujetti' } }, 'Une facture à un particulier ne passe pas par la plateforme'],
   ['à un client étranger', { facture: { type_client: 'etranger' } }, 'client établi hors de France'],
   ['sans nature d’opération', { facture: { nature_operation: null } }, 'des livraisons de biens, des prestations de services'],
@@ -608,7 +608,7 @@ export const CAS_DE_REFUS: [string, Cas, string][] = [
     'Le numéro de TVA intracommunautaire du dossier manque.',
   ],
   ['un numéro de TVA d’un autre SIREN', { vendeur: { numeroTva: 'FR00123456782' } }, 'ne correspond pas à son SIREN'],
-  ['une facture sans échéance', { facture: { date_echeance: null } }, 'Indique la date d’échéance'],
+  ['une facture sans échéance', { facture: { date_echeance: null } }, 'La date d’échéance est à indiquer'],
   ['une échéance hors des bornes', { facture: { date_echeance: '2100-01-01' } }, 'La date d’échéance n’est pas une date admise'],
   [
     'un avoir qui ne cite pas sa facture',

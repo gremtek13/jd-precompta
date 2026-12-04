@@ -546,7 +546,7 @@ describe('FactureFormModal — les mentions de la facture électronique', () => 
 
   it('un particulier : l’e-reporting, sans encart ni confirmation ; à préciser : la question d’abord', async () => {
     monter('redevable')
-    expect(screen.getByText(/Dis à qui la facture est adressée/)).toBeTruthy()
+    expect(screen.getByText(/La facture doit dire à qui elle est adressée/)).toBeTruthy()
     saisir('type-client', 'non_assujetti')
     expect(screen.getByText(/ne passe pas par une plateforme agréée : l’opération se déclarera par l’e-reporting/)).toBeTruthy()
     expect(screen.queryByText('Pour partir par une plateforme agréée')).toBeNull()

@@ -332,7 +332,7 @@ describe('refusEmission : chaque faute, seule, rend son refus et lui seul', () =
       vendeur: { adresse: null },
     }))).toEqual([
       expect.stringContaining('Le numéro F#1'),
-      expect.stringContaining('Dis à qui'),
+      expect.stringContaining('La facture doit dire à qui'),
       expect.stringContaining('livraisons de biens'),
       expect.stringContaining('L’adresse du dossier'),
       expect.stringContaining('date d’échéance'),

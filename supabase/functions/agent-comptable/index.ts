@@ -109,7 +109,7 @@ const MAX_TOURS_OUTILS = 8
 // le filet d'un appel (22 s, `avecTimeout`) et la note qui le suit tenir avant le mur.
 const DELAI_SANS_NOUVEL_APPEL_MS = 120_000
 const REFUS_QUESTION_TROP_LONGUE =
-  "La question a pris plus de deux minutes : l'assistant n'engage plus d'appel au modèle si près du délai de la plateforme. Repose-la, plus précise ou en plusieurs fois."
+  "La question a pris plus de deux minutes : l'assistant n'engage plus d'appel au modèle si près du délai de la plateforme. Reposez-la, plus précise ou en plusieurs fois."
 
 // Tarifs Claude Sonnet — mêmes constantes que src/lib/coutsApi.ts, dupliquées ici (voir "fichier
 // auto-porteur" en en-tête) : servent uniquement à évaluer le plafond IA mensuel du cabinet (voir
@@ -470,7 +470,7 @@ function banquesDuDossier(lecture: LectureDesComptes, plan: PlanComptable): Banq
   }
   if (lecture.etat === "illisible") {
     return { cas: "retenu", raison: `Les comptes bancaires du dossier n’ont pas été lus en entier (${lecture.motif}) : l’écriture ne sait pas `
-      + "sur quel compte de banque elle s’écrit. Recharge la page." }
+      + "sur quel compte de banque elle s’écrit. Rechargez la page." }
   }
   if (lecture.comptes.every((c) => c.compte === null)) {
     return { cas: "role", compte: plan.banque, connus: new Set(lecture.comptes.map((c) => c.id)) }
@@ -482,7 +482,7 @@ interface MouvementDUnCompte { date: string; compte_bancaire_id?: string | null 
 type BanqueDuMouvement = { compte: string } | { refus: string }
 
 const REFUS_COMPTE_INCONNU = "Le compte bancaire de ce mouvement n’est pas dans la lecture des comptes du dossier : son écriture ne "
-  + "sait pas sur quel compte de banque elle s’écrit. Recharge la page."
+  + "sait pas sur quel compte de banque elle s’écrit. Rechargez la page."
 
 // Sous la banque du rôle aussi, un mouvement d'un compte que la lecture ne rend pas ne se juge pas (relecture adverse du
 // 27/11/2026) : ce compte peut tenir son 512, et la contrepartie d'une pièce se dirait conforme au 512 du rôle.

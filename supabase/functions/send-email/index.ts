@@ -1123,7 +1123,7 @@ Deno.serve(async (req: Request) => {
       const raison = erreurCompte?.message ?? "aucun compte rendu"
       return json({
         error: `Les e-mails envoyés aujourd'hui pour ce dossier n'ont pas pu être comptés (${raison}) : ` +
-          (relanceDeDemande ? "la relance n'est pas partie. Réessayez dans un instant." : "l'e-mail n'est pas parti. Réessaie dans un instant."),
+          (relanceDeDemande ? "la relance n'est pas partie. Réessayez dans un instant." : "l'e-mail n'est pas parti. Réessayer dans un instant."),
       }, 503)
     }
     if (envoyes >= PLAFOND_CLIENT_PAR_JOUR) {

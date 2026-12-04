@@ -29,22 +29,22 @@ export function mesVentesOuvertes(ventesExportees: boolean, droitVentes: boolean
 export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   // lib/statutTva.ts, `motifExoneration` (copie gardée dans plateforme-agreee et superpdp-emit).
   {
-    de: 'Le statut de TVA du dossier est à préciser : choisis-le dans l’onglet TVA du dossier avant de transmettre une facture.',
+    de: 'Le statut de TVA du dossier est à préciser : à choisir dans l’onglet TVA du dossier avant de transmettre une facture.',
     vers: 'Ton cabinet doit d’abord préciser ton statut de TVA : tes factures ne peuvent pas partir.',
   },
   {
-    de: 'Le dossier est exonéré sans article d’exonération : choisis-le dans l’onglet TVA du dossier avant de transmettre une facture à 0 %.',
+    de: 'Le dossier est exonéré sans article d’exonération : l’article est à choisir dans l’onglet TVA du dossier avant de transmettre une facture à 0 %.',
     vers: 'Ton activité est exonérée sans article d’exonération : ton cabinet doit d’abord le préciser, sans quoi une facture '
       + 'à 0 % ne peut pas partir.',
   },
   {
-    de: 'Une ligne à 0 % d’un dossier redevable demande l’article de son exonération : choisis-le dans l’onglet TVA du dossier, ou corrige le taux.',
+    de: 'Une ligne à 0 % d’un dossier redevable demande l’article de son exonération : à choisir dans l’onglet TVA du dossier, ou le taux est à corriger.',
     vers: 'Une ligne à 0 % d’une société redevable demande l’article de son exonération : ton cabinet doit le préciser ; '
       + 'sinon, corrige le taux.',
   },
   // lib/statutTva.ts, `refusTauxPositif` : le statut de TVA se change au cabinet.
   {
-    de: 'S’il a dépassé les seuils de la franchise, il est redevable : change son statut de TVA.',
+    de: 'S’il a dépassé les seuils de la franchise, il est redevable : son statut de TVA est à changer.',
     vers: 'Si ton activité a dépassé les seuils de la franchise, elle est redevable : ton cabinet doit changer son statut de TVA.',
   },
   // lib/statutTva.ts, `manqueMentionTva`.
