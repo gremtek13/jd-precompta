@@ -78,6 +78,7 @@ import { recettesVivantes, type CaisseLue } from './recettesDeCaisse'
 import {
   LIBELLE_DU_POINT_DAS2, beneficiairesADeclarerAvantLaDateLimite, calculerEtatDas2, detailDuPointDas2,
 } from './etatDas2'
+import { amendesEnCharge, cibleDesAmendes, detailDesAmendesEnCharge, LIBELLE_AMENDES_EN_CHARGE } from './amendesEnCharge'
 import {
   chequesDuPassageDAnnee, detailDesChequesDuPassage, LIBELLE_CHEQUES_DU_PASSAGE, mouvementsCitesParLeRegistre,
 } from './chequesDuPassageDAnnee'
@@ -1262,6 +1263,20 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'cheques-du-passage-d-annee', label: LIBELLE_CHEQUES_DU_PASSAGE, action: 'Voir ces mouvements',
         nb: cheques.length, cible: 'banque' as const, severite: 'attention' as const,
         detail: detailDesChequesDuPassage(cheques), exercice: exerciceDesDates(cheques.map((c) => c.date)),
+      }]
+    })(),
+    // ── LES AMENDES CLASSÉES EN CHARGE (BNC-048 ; lib/amendesEnCharge.ts) : un mouvement ou une pièce qui porte la marque d'un avis
+    // de contravention, sous une catégorie de charge, que la 2035 déduirait. Une attention, jamais un préalable : un mot ne prouve
+    // rien. Rien en engagement ni dans un exercice validé ; tu sur des ventilations lues en partie (une part non lue en cacherait une).
+    ...(() => {
+      const amendes = ventilationsPartielles ? [] : amendesEnCharge({
+        mode: modele.mode, lignes, ventilations, categories, assujettiTva, frontiere,
+        pieces: validesQuiComptent.filter((p) => !pieceIdsImmobilisees.has(p.id)),
+      })
+      return [{
+        id: 'amendes-en-charge', label: LIBELLE_AMENDES_EN_CHARGE, action: 'Voir ces amendes',
+        nb: amendes.length, cible: cibleDesAmendes(amendes), severite: 'attention' as const,
+        detail: detailDesAmendesEnCharge(amendes), exercice: exerciceDesDates(amendes.map((a) => a.date)),
       }]
     })(),
   ]

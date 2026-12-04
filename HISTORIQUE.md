@@ -58772,3 +58772,17 @@ validée, avant l'ouverture), `rls.sql` sans faute, `validationExercice.sql`, `s
 justes ; douze mutations du module, toutes tuées. **À savoir** : INV2, LIA2 et AFF2 refusent dans leur garde de tête toute clé étrangère du
 brouillon qu'ils ne nomment pas — la n° 30 se colle après eux, ou ils s'amendent d'abord. Restent le branchement (plan, FEC, piste d'audit,
 validation, sauvegarde, garde des biens, écran) et SORTIE3-Q1 à Q3.
+
+### 04/12/2026 — BNC-048 : UNE AMENDE PROBABLE CLASSÉE EN CHARGE, DITE DANS LA VUE D'ENSEMBLE (SANS MIGRATION)
+
+La liste « À produire d'abord » de `docs/referentiel/comparaison-1-bnc.txt` n'avait plus de rang faisable sans migration ni décision :
+11 (le SNIR, NOE-E1 « ne pas comparer »), 12 (CG, conception 66, en cours ailleurs), 13 et 15 (une date de cessation, des associés en
+base), 14 déjà fait (BNC-138). Pris hors de la liste, le plus utile à un infirmier ou un kinésithérapeute en tournée : BNC-048, « les
+amendes pénales ne sont pas déductibles » (BOI-BNC-BASE-40-10, § 100, version du 22/07/2026, relu par un résumé de la page qui en
+cite la phrase). `lib/amendesEnCharge.ts`, pur : « ANTAI », « amende(s) », « contravention(s) » en mots entiers, sans casse ni accents,
+dans le libellé du relevé (ou brut), le tiers ou le nom du fichier d'une pièce, ou le mouvement qui paie la pièce ; « FPS » ou
+« post-stationnement » écartés (MANQUE3-Q1). Nommés : un mouvement affecté ou ventilé, une pièce validée qui compte et n'est pas
+immobilisée, sous une catégorie de classe 6 ; rien en engagement, dans un exercice validé, sur des ventilations lues en partie. Point
+`amendes-en-charge`, attention, cycle des dépenses, vers Banque (vers Pièces s'il ne nomme que des pièces), jamais un libellé de banque,
+un tiers ou un fichier dans la phrase. Empreinte `checklist` fb9372db… → 8060caaa…, prouvée par retrait. Dix mutations tuées.
+Reste : MANQUE3-Q1 (le forfait post-stationnement), et une amende sans ces mots passe.

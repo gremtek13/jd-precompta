@@ -199,6 +199,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'mouvements-ignores': 'tresorerie',
   // Les chèques du relevé passés dans les premiers jours de janvier (BNC-027, BNC-136) : ce que le relevé date, face au 31 décembre.
   'cheques-du-passage-d-annee': 'tresorerie',
+  // Une amende classée en charge (BNC-048) : un classement de charge à revoir, au cycle des dépenses.
+  'amendes-en-charge': 'depenses',
   'rapproches-sans-objet': 'tresorerie',
   'ventilations-incoherentes': 'tresorerie',
   'reglements-groupes-incoherents': 'tresorerie',
