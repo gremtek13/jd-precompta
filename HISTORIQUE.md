@@ -57992,3 +57992,11 @@ une fenêtre `fenetre-depart-du-client` (`useFocusDeLaFenetre`, une pure confirm
 et la suppression retenue (la levée : `confirmationDeLaLevee`, le terme qui tombe) ; le verrou reste dans la carte, la fenêtre se ferme
 avec le geste et le focus se rend au message. `ConfirmationSuppression` garde `saisieModifiee` nul : le nom tapé n'est qu'un garde-fou.
 Le scanner des fenêtres compte 51 cartes ; `gestes.mjs` confirme dans la fenêtre, `debordements.mjs` la visite (non rejoués ici).
+
+### 04/12/2026 — B6 : LE RESSERREMENT DES LECTURES DU CLIENT, CONÇU
+
+`docs/conceptions/61-b6-resserrement-des-lectures-du-client.md`, sans code ni migration. L'inventaire tiré de l'export et confronté
+au catalogue : dix-sept policies de lecture, celle du seau `pieces`, huit d'écriture et cinq fonctions ouvertes à tout accès. La cible :
+une neuvième case « Dossier » (la lecture d'aujourd'hui, nommée), exigée par « Banque », « Caisse », « Achats » ; sans elle, ses seuls
+dépôts (`pieces.uploaded_by`, une colonne `documents_divers.deposant` neuve). Trois lots : B6a ajoute, B6b bascule six écrans, B6c
+resserre. B6-Q2 à Q8 au cabinet ; B6-Q2 amende MEG2-Q2 (un accès « Banque » sans « Achats » lit les pièces d'achat).
