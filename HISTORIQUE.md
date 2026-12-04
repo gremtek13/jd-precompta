@@ -58948,3 +58948,16 @@ Relu le 04/12/2026 : BOI-TPS-TS-40-20200624 § 30 (périodicité sur la taxe de 
 de TVA, rien sous 1 200 €). `echeancesDeLEmployeur` : une échéance `ts-2502-<année>`, date légale jamais reportée (aucun texte lu,
 le choix de LIA8-Q1), un 15 janvier non ouvré dit (2028). Au CABINET seul : hors d'`echeancesFiscales`, donc de « Mon échéancier »
 (un test du client le garde), la Checklist la fusionne (`prochainesEcheancesDeLEmployeur`) ; ECHTS-Q1 demande si le client la voit.
+
+### 04/12/2026 — LA COMPARAISON N° 6 (COTISATIONS SOCIALES) ET LA CFP RESTÉE EN BK (SOC-043, PAMC-023, SANS MIGRATION)
+
+- `docs/referentiel/comparaison-6-cotisations-sociales.txt` : 40 règles (SOC-, PLR-, CAIS-, PAMC-, NOT-, SAN-, CES-), couverte 26, dite 5,
+  à la main 6, hors périmètre 1, à vérifier 2 ; l'estimation (voletSocialPamc, retraiteDesLiberaux) couvre presque tout le barème ; les
+  manques sont aux bords : conjoint collaborateur, indemnités non imposables, OPTAM, complémentaire CARMF sur N−2 ; huit rangs à produire.
+- Le premier rang se ferme sans migration : `lib/formationProfessionnelleNonSaisie.ts` (pur) nomme l'exercice non validé, en trésorerie,
+  où une échéance de l'Urssaf comptée en novembre ou décembre est là et où aucune échéance ne porte la part « autres impôts » (EXP58-Q6) :
+  la CFP (service-public.gouv.fr F23459, vérifiée le 01/01/2026, lue le 04/12/2026 : réglée le 5 ou le 20 novembre) reste en BK et dans DD.
+  Muet le drapeau baissé, en engagement, sur une colonne absente, une prévisionnelle, un rapprochement qui ne s'écrit pas, un relevé lu en
+  partie. Point `formation-professionnelle-non-saisie` : attention, vers Cotisations, sans exercice, cycle « social » ; empreinte
+  `checklist` relevée, prouvée par retrait (4d3e6712… revient). Six mutations, toutes tuées. urssaf.fr en 503 : la CURPS (mai) non relue.
+  `sauvegardeDevis.test.ts` échoue déjà au commit de départ (10f64826), sans lien.
