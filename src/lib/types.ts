@@ -2737,3 +2737,29 @@ export interface ReglagesDExport {
   regle_par: string
   regle_le: string
 }
+
+// LE JOURNAL DES EXPORTS VERS UN LOGICIEL COMPTABLE (EXP-Q3 (A) ; migration `exports_vers_un_logiciel`, préparée le 04/12/2026,
+// pas appliquée — lib/journalDesExports.ts, `JOURNAL_DES_EXPORTS_PREVU`, baissé). Une ligne par export parti ; aucune colonne de
+// texte libre. Écrite par `noter_export_vers_un_logiciel` seule, jamais réécrite ni retirée (sa garde) ; partie avec son dossier ;
+// lue par le cabinet du dossier, jamais par un client.
+export interface ExportVersUnLogiciel {
+  id: string
+  dossier_id: string
+  /** Un logiciel de la liste fermée de la base, `logiciels_d_export()` : un `ProfilDExport` de lib/profilsDExport.ts. */
+  logiciel: string
+  /** L'année de l'exercice exporté : celle de son dernier jour. */
+  annee: number
+  /** La période exportée, AAAA-MM-JJ, bornes comprises. */
+  du: string
+  au: string
+  sans_a_nouveaux: boolean
+  nb_ecritures: number
+  nb_lignes: number
+  /** SHA-256, en hexadécimal minuscule, du fichier d'écritures parti. */
+  empreinte_du_fichier: string
+  /** SHA-256, en hexadécimal minuscule, des lignes du FEC réglementaire de la période (lib/journalDesExports.ts). */
+  empreinte_des_lignes: string
+  /** Le compte qui a exporté et l'instant, posés par la fonction. */
+  exporte_par: string
+  exporte_le: string
+}

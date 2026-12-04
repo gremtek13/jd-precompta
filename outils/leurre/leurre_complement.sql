@@ -4,7 +4,7 @@
 -- migration préparée, ses tables aussi (la caisse hier, les devis, les factures reprises, la numérotation qui continue,
 -- la pièce d'une facture reprise, les documents du cabinet et leurs lectures, les modèles de lettre de mission, les
 -- paquets d'archive téléchargés et les conservations, l'inventaire, les provisions, les stocks, l'affectation du résultat et
--- les écritures libres, puis les véhicules aux frais réels), chacune sous `to_regclass`.
+-- les écritures libres, puis les véhicules aux frais réels et le journal des exports), chacune sous `to_regclass`.
 \set ON_ERROR_STOP on
 begin;
 set local session_replication_role = replica;
@@ -359,5 +359,22 @@ begin
         from lc where not exists (select 1 from public.vehicules_au_reel v where v.dossier_id = lc.d)$i$;
   end if;
 end $vehicules_au_reel$;
+-- Le journal des exports vers un logiciel comptable (migration `exports_vers_un_logiciel`, EXP-Q3 (A), préparée le 04/12/2026,
+-- sur la réplique qui la porte) : le remplisseur n'écrit pas un logiciel de la liste fermée, que la table borne par une fonction
+-- (`logiciels_d_export()`), pas par une liste qu'il sait lire. Une ligne par leurre, selon les CHECK de la table : `acd`, une
+-- période dans l'exercice de son année, des nombres au montant du leurre en centimes (« 735731 », que le motif du montant
+-- reconnaît), deux empreintes tirées de sa marque, son identifiant au préfixe du leurre ; un essai qui lirait les exports notés
+-- d'un autre dossier que les siens rendrait le leurre. Sous `to_regclass`, sa ligne seulement si le leurre n'en a pas.
+do $exports_vers_un_logiciel$
+begin
+  if to_regclass('public.exports_vers_un_logiciel') is not null then
+    execute $i$insert into public.exports_vers_un_logiciel (id, dossier_id, logiciel, annee, du, au, sans_a_nouveaux, nb_ecritures,
+        nb_lignes, empreinte_du_fichier, empreinte_des_lignes, exporte_par, exporte_le)
+      select (pfx || '-0000-4000-8000-000000000f' || h || '1')::uuid, d, 'acd', 2025, '2025-06-01', '2025-06-30', true,
+             (montant * 100)::integer, (montant * 100)::integer, md5(m) || md5(m || 'fichier exporté'),
+             md5(m) || md5(m || 'lignes exportées'), chef, '2025-06-17 10:00:00+02'
+        from lc where not exists (select 1 from public.exports_vers_un_logiciel e where e.dossier_id = lc.d)$i$;
+  end if;
+end $exports_vers_un_logiciel$;
 select 'complément', count(*) from dossier_permanent where dossier_id in (select d from lc);
 commit;

@@ -55,6 +55,7 @@ import { CASE_DOSSIER_PREVUE, ligneDAvantLaCaseDossier } from './caseDossier'
 import { ECRITURES_LIBRES_PREVUES, TABLES_DES_ECRITURES_LIBRES } from './ecritureLibre'
 import { COLONNE_DE_LA_CONTRE_PASSATION, CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE } from './contrePassationDesEcrituresLibres'
 import { REGLAGES_D_EXPORT_PREVUS, TABLES_DES_REGLAGES_D_EXPORT } from './reglagesDExport'
+import { JOURNAL_DES_EXPORTS_PREVU, TABLES_DU_JOURNAL_DES_EXPORTS } from './journalDesExports'
 import { REMPLACEMENT_DES_JOURNEES_PREVU, TABLES_DES_REMPLACEMENTS_ASSURANCE_MALADIE } from './remplacementDesJourneesAssuranceMaladie'
 import { CONSOMMATION_TENUE_PAR_LA_FONCTION, TABLES_DES_CONSOMMATIONS } from './consommationDeLAssistant'
 import { SAUVEGARDES_TELECHARGEES_PREVUES, TABLES_DES_SAUVEGARDES_TELECHARGEES } from './sauvegardesTelechargees'
@@ -812,6 +813,21 @@ export function auPlanDesReglagesDExport(table: string, prevus: boolean): boolea
   return prevus || !(TABLES_DES_REGLAGES_D_EXPORT as readonly string[]).includes(table)
 }
 
+// LE JOURNAL DES EXPORTS VERS UN LOGICIEL COMPTABLE (EXP-Q3 (A) ; migration `exports_vers_un_logiciel`, préparée le 04/12/2026,
+// pas appliquée : supabase/preparees/20261204210000_exports_vers_un_logiciel.sql) : chaque export parti, sa période, ses nombres
+// et ses deux empreintes, qui et quand. Sous le drapeau de la migration (`JOURNAL_DES_EXPORTS_PREVU`, src/lib/journalDesExports.ts),
+// BAISSÉ : la table n'est pas au plan — la lire avant la migration ferait échouer toute sauvegarde. Sa relation au dossier
+// (cascade), son rang (juste après les réglages de l'export, une place qu'aucun voisin ne fixe, après le dossier), son chemin,
+// direct ; aucune vague ; sa clé est la commune, `id`. La restauration la réinsère par la porte que sa policy et sa garde ouvrent
+// au super-administrateur (`exports_vers_un_logiciel_restauration`), son auteur et son instant tels qu'ils ont été écrits : un
+// dossier restauré dit encore quelles périodes sont déjà parties chez l'expert-comptable. sauvegardeExportsVersUnLogiciel.test.ts
+// éprouve le plan prévu et le plan du jour, sous chaque état du drapeau.
+
+/** Une table au plan, côté journal des exports : toutes, sauf la sienne tant que sa migration n'est pas en base. */
+export function auPlanDuJournalDesExports(table: string, prevu: boolean): boolean {
+  return prevu || !(TABLES_DU_JOURNAL_DES_EXPORTS as readonly string[]).includes(table)
+}
+
 /** Une relation au graphe du jour, côté écritures libres : celles de sa table, et celle du brouillon vers une écriture libre,
  *  attendent la migration, comme la table. */
 export function auGrapheDesEcrituresLibres(r: Pick<Relation, 'enfant' | 'parent'>, prevues: boolean): boolean {
@@ -876,6 +892,7 @@ export function auPlanAujourdHui(table: string): boolean {
     && auPlanDesOptionsDesCabinets(table, OPTIONS_DES_CABINETS_EN_BASE)
     && auPlanDesEcrituresLibres(table, ECRITURES_LIBRES_PREVUES)
     && auPlanDesReglagesDExport(table, REGLAGES_D_EXPORT_PREVUS)
+    && auPlanDuJournalDesExports(table, JOURNAL_DES_EXPORTS_PREVU)
     && auPlanDesCodesDesClients(table, CODES_DES_CLIENTS_PREVUS)
 }
 
@@ -1073,6 +1090,8 @@ export const RELATIONS_PREVUES: readonly Relation[] = [
   { enfant: 'hausses_vues_avec_le_client', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   // Les réglages de l'export vers un logiciel comptable (EXP-Q4, préparée) : ceux de son dossier.
   { enfant: 'reglages_d_export', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
+  // Le journal des exports vers un logiciel comptable (EXP-Q3 (A), préparée) : les exports notés de son dossier.
+  { enfant: 'exports_vers_un_logiciel', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   // Les paiements de l'assurance maladie (NOE3, en production) : l'import et ses paiements, à leur dossier ; le paiement à son
   // import, en cascade (sa garde le tient dans le dossier de son import).
   { enfant: 'imports_assurance_maladie', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
@@ -1562,6 +1581,9 @@ export const ORDRE_RESTAURATION_PREVU: readonly string[] = [
   // Les réglages de l'export vers un logiciel comptable (EXP-Q4, préparée) : après le dossier ; une place qu'aucun voisin ne
   // fixe — l'essai de restauration la met après `hausses_vues_avec_le_client`.
   'reglages_d_export',
+  // Le journal des exports vers un logiciel comptable (EXP-Q3 (A), préparée) : après le dossier ; une place qu'aucun voisin ne
+  // fixe — l'essai de restauration la met après `reglages_d_export`.
+  'exports_vers_un_logiciel',
   'regles_bancaires_ignorees',
   'soldes_reportes',
   'sous_dossiers',
@@ -2180,6 +2202,7 @@ export const CHEMINS_DOSSIER_PREVUS: Readonly<Record<string, CheminDossier>> = {
   seuils_du_chiffre_d_affaires: { acces: 'direct' },
   hausses_vues_avec_le_client: { acces: 'direct' },
   reglages_d_export: { acces: 'direct' },
+  exports_vers_un_logiciel: { acces: 'direct' },
   imports_assurance_maladie: { acces: 'direct' },
   paiements_assurance_maladie: { acces: 'direct' },
   remplacements_assurance_maladie: { acces: 'direct' },

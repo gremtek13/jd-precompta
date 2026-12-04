@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { NumerotationFec } from '../../lib/fec'
 import {
   FORMES_DES_TIERS, justificatifsDeLExport, journauxDuFec, LONGUEUR_DES_COMPTES_MAX, LONGUEUR_DES_COMPTES_MIN,
@@ -41,6 +41,11 @@ import {
   type ColonneChoisie, type ColonneDelimitee, type EncodageDelimite, type ExportDelimite, type FinDeLigneDelimite, type FormatDeDate,
   type FormeDesMontants, type Guillemets, type ReglagesDelimite, type SeparateurDecimal, type SeparateurDelimite,
 } from '../../lib/profilDelimite'
+import {
+  attentionsDuJournal, empreinteDesLignes, EXPORT_NOTE, JOURNAL_DES_EXPORTS_PREVU, noteDeLExport, phraseDeLExportNonNote,
+  type EmpreintesDuJour, type LectureDuJournal,
+} from '../../lib/journalDesExports'
+import { lireLeJournalDesExports, noterLExport } from '../../lib/journalDesExportsLecture'
 import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 
 // « EXPORTER VERS UN LOGICIEL COMPTABLE » (EXP1, demande du cabinet du 17/11/2026), à côté du FEC dans l'onglet Écritures —
@@ -67,6 +72,16 @@ import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 // au chargement ; illisibles, l'écran dit qu'il n'en sait rien). Quadra et le TRA, derrière leurs drapeaux baissés, restent à
 // l'exercice entier : la période s'y ajoutera avec leur essai.
 //
+// LE JOURNAL DES EXPORTS (EXP-Q3 (A), lib/journalDesExports.ts), derrière `JOURNAL_DES_EXPORTS_PREVU` BAISSÉ : baissé, l'écran
+// d'hier, qui dit que l'application ne garde pas la trace des périodes exportées. Levé, l'ouverture lit les exports notés du
+// dossier pour le logiciel sur l'exercice (« Lecture du journal des exports… » tant qu'ils ne sont pas revenus) ; pour la période
+// choisie, l'exercice entier compris, chaque export noté qui la recoupe d'un jour se dit en attention — « déjà exportée le … par
+// … », puis ce que les lignes du FEC d'aujourd'hui disent de son empreinte : « une écriture de cette période a changé depuis »,
+// ou rien n'a changé — ; jamais un refus, le bouton reste ce qu'il était. Un journal illisible se dit et ne dit rien des périodes.
+// Après chaque téléchargement, sous le verrou de l'export, l'export parti se note (`noter_export_vers_un_logiciel`), puis le
+// journal se relit ; une note refusée ne défait rien et se dit (le fichier est parti). ACD seul : Quadra, le TRA et le texte
+// délimité, que la base ne connaît pas, ne se notent pas (`estAPart`), et le journal ne se lit pas pour eux.
+//
 // LE PROFIL CEGID QUADRA (EXP3, lib/profilQuadra.ts), derrière `PROFIL_QUADRA_OFFERT` BAISSÉ : levé, le choix du logiciel
 // l'offre, et sa section (`ExportVersQuadra`, plus bas) prend la place de celle d'ACD. Ses réglages ne se gardent pas — la
 // base n'en accepte que pour ACD (`logiciels_d_export()`) — : ils se saisissent à chaque export, tous « à saisir », aucun
@@ -86,6 +101,7 @@ import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 // font qu'un export, qu'un enregistrement.
 
 type EtatDeLaLecture = { etat: 'en_cours' } | LectureDesReglagesDExport
+type EtatDuJournal = { etat: 'en_cours' } | LectureDuJournal
 
 /** Le FEC que les profils mettent en forme, et, d'un exercice validé, le FEC d'avant les remplacements (null sinon) : chaque
  *  profil y compte ce que remplacent les lignes qui partent dans SON fichier (REVUE-Q2 (A)). */
@@ -116,8 +132,10 @@ function estAPart(p: ProfilDExport | ProfilAPart): p is ProfilAPart {
   return p === PROFIL_QUADRA.id || p === PROFIL_TRA.id || p === PROFIL_DELIMITE.id
 }
 
-export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces, indisponible, exerciceValide, exercice }: {
+export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces, indisponible, exerciceValide, exercice, utilisateur }: {
   dossierId: string
+  /** Le compte de la session, ou nul : le journal des exports dit « vous » de ses propres exports. Sans défaut. */
+  utilisateur: string | null
   /** Le premier et le dernier jour de l'exercice du FEC : une période n'en sort jamais (EXP-Q3 (A)). */
   exercice: BornesDeLExercice
   /** `<SIREN>FEC<AAAAMMJJ>.txt`, comme le FEC (`nomFichierFec`). */
@@ -135,6 +153,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
   const exportEnCours = useRef(false)
   const enregistrementEnCours = useRef(false)
   const lectureDemandee = useRef(0)
+  const journalDemande = useRef(0)
   const [ouvert, setOuvert] = useState(false)
   const [instantane, setInstantane] = useState<FecDesProfils | null>(null)
   const [profil, setProfil] = useState<ProfilDExport | ProfilAPart>('acd')
@@ -157,6 +176,18 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
   // La période (EXP-Q3 (A)) : l'exercice entier d'emblée ; les mois couverts par un relevé contrôlé, lus au choix d'une période.
   const [choixDeLaPeriode, setChoixDeLaPeriode] = useState<ChoixDeLaPeriode>(EXERCICE_ENTIER)
   const [couverture, setCouverture] = useState<{ etat: 'en_cours' } | MoisRecus | null>(null)
+  // Le journal des exports (EXP-Q3 (A)) : lu à l'ouverture et au changement de logiciel, relu après une note ; et les empreintes
+  // des lignes d'aujourd'hui, une par export noté, calculées pour CE journal et CE FEC (une valeur d'avant ne se montre pas).
+  const [journal, setJournal] = useState<EtatDuJournal | null>(null)
+  const [empreintesDuJour, setEmpreintesDuJour] = useState<{ journal: LectureDuJournal; fec: string; valeurs: EmpreintesDuJour } | null>(null)
+
+  /** Le journal des exports du dossier pour un logiciel, relu. Une réponse dépassée n'écrit rien. */
+  async function lireLeJournal(logiciel: ProfilDExport) {
+    const demande = ++journalDemande.current
+    const lu = await lireLeJournalDesExports(dossierId, logiciel, exercice)
+    if (demande !== journalDemande.current) return
+    setJournal(lu)
+  }
 
   /** Les réglages gardés, relus ; la saisie préremplie d'eux seulement si on le demande. Une réponse dépassée n'écrit rien. */
   async function lireLesReglages(logiciel: ProfilDExport, preremplir: (lu: LectureDesReglagesDExport) => boolean) {
@@ -193,6 +224,10 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
       void lireLesReglages(profil, () => true)
     }
     if (REGLAGES_D_EXPORT_PREVUS && profil === PROFIL_DELIMITE.id) lireLesCodesDesJournaux()
+    if (JOURNAL_DES_EXPORTS_PREVU && !estAPart(profil)) {
+      setJournal({ etat: 'en_cours' })
+      void lireLeJournal(profil)
+    }
   }
 
   /** Le texte délimité prend les codes des journaux que le dossier garde pour ACD : relus, sans toucher à la saisie d'ACD. */
@@ -237,6 +272,31 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
   const tranche = laTranche !== null && laTranche.ok ? laTranche : null
   const nonCouverts = periode.ok && deLaPeriode && couverture !== null && 'ok' in couverture && couverture.ok
     ? moisNonCouverts(periode, couverture.recu) : []
+
+  // Le FEC réglementaire de l'aperçu — celui d'avant les remplacements d'un exercice validé —, sur lequel se calcule l'empreinte
+  // des lignes (lib/journalDesExports.ts) ; et, pour chaque export noté, celle d'aujourd'hui sur ses jours et son écart des
+  // à-nouveaux. Un calcul plus lent ne pose rien sur un journal relu ou un aperçu recalculé depuis.
+  const fecReglementaire = instantane === null ? null : instantane.brutValide ?? instantane.contenu
+  useEffect(() => {
+    if (!JOURNAL_DES_EXPORTS_PREVU || journal === null || journal.etat !== 'lu' || fecReglementaire === null) return
+    let annule = false
+    void (async () => {
+      const valeurs = new Map<string, string | null>()
+      const parPeriode = new Map<string, string | null>()
+      for (const e of journal.exports) {
+        const cle = `${e.du}|${e.au}|${e.sans_a_nouveaux}`
+        if (!parPeriode.has(cle)) {
+          parPeriode.set(cle, await empreinteDesLignes(fecReglementaire, { du: e.du, au: e.au, sansANouveaux: e.sans_a_nouveaux }))
+        }
+        valeurs.set(e.id, parPeriode.get(cle) ?? null)
+      }
+      if (annule) return
+      setEmpreintesDuJour({ journal, fec: fecReglementaire, valeurs })
+    })()
+    return () => { annule = true }
+  }, [journal, fecReglementaire])
+  const empreintesCourantes = empreintesDuJour !== null && empreintesDuJour.journal === journal && empreintesDuJour.fec === fecReglementaire
+    ? empreintesDuJour.valeurs : null
 
   /** Change la période ; la case des justificatifs se décoche (leur poids était celui d'une autre période), et les mois couverts
    *  se lisent une fois, au premier choix d'une période. */
@@ -287,6 +347,27 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
     setPoids(await mesurerLesJustificatifs(dossierId, justificatifs.aJoindre))
   }
 
+  /**
+   * Note dans le journal du dossier l'export qui vient de partir (EXP-Q3 (A)), puis relit le journal ; rend ce que le bilan de
+   * l'export en dit, précédé d'une espace, ou rien (le drapeau baissé, Quadra et le TRA, un fichier sans écriture). Appelée par
+   * `exporter` seul, APRÈS le téléchargement, sous son verrou. Ne lève jamais : le fichier est parti, une note ratée se dit.
+   */
+  async function noterLExportParti(parti: { ecritures: number; lignes: number; octets: Uint8Array }): Promise<string> {
+    if (!JOURNAL_DES_EXPORTS_PREVU || estAPart(profil) || fecReglementaire === null || !periode.ok || parti.ecritures === 0) return ''
+    try {
+      const composee = await noteDeLExport({
+        logiciel: profil, exercice, periode: { du: periode.du, au: periode.au, sansANouveaux },
+        ecritures: parti.ecritures, lignes: parti.lignes, octets: parti.octets, fecReglementaire,
+      })
+      const issue = composee.ok ? await noterLExport(dossierId, composee.note) : { ok: false as const, erreur: composee.motif }
+      if (!issue.ok) return ` ${phraseDeLExportNonNote(issue.erreur)}`
+      await lireLeJournal(profil)
+      return ` ${EXPORT_NOTE}`
+    } catch (e) {
+      return ` ${phraseDeLExportNonNote(messageErreur(e, 'la note a été interrompue'))}`
+    }
+  }
+
   async function exporter() {
     if (exportEnCours.current || instantane === null || aExporter === null || !aExporter.ok) return
     exportEnCours.current = true
@@ -304,16 +385,19 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
       const pourLaPeriode = periode.ok && deLaPeriode ? ` — ${periode.libelle}` : ''
       if (!avecJustificatifs) {
         await telecharger(nomDuFichier, aExporter.octets, 'text/plain;charset=windows-1252')
-        setFait(`Fichier téléchargé : ${accorder(aExporter.ecritures, 'écriture')}, ${accorder(aExporter.lignes, 'ligne')}, en Windows-1252${pourLaPeriode}.`)
+        const note = await noterLExportParti(aExporter)
+        setFait(`Fichier téléchargé : ${accorder(aExporter.ecritures, 'écriture')}, ${accorder(aExporter.lignes, 'ligne')}, en Windows-1252${pourLaPeriode}.${note}`)
         return
       }
       if (justificatifs === null) return
       const issue = await fabriquerLArchive(dossierId, { nom: nomDuFichier, octets: aExporter.octets }, justificatifs.aJoindre, new Date())
       if (!issue.ok) { setErreur(issue.message); return }
       await telecharger(nomDeLArchive(nomDuFichier), issue.bilan.zip, 'application/zip')
+      const note = await noterLExportParti(aExporter)
       const manquants = issue.bilan.manquants.length + justificatifs.ecartes.length
       setFait(`Archive téléchargée : le fichier d’écritures et ${accorder(issue.bilan.joints, 'justificatif')}`
-        + (manquants > 0 ? ` — ${accorderLeGroupe(manquants, 'justificatif[s] [n’y est|n’y sont] PAS')} : ${[...justificatifs.ecartes, ...issue.bilan.manquants].join(' ')}` : '.'))
+        + (manquants > 0 ? ` — ${accorderLeGroupe(manquants, 'justificatif[s] [n’y est|n’y sont] PAS')} : ${[...justificatifs.ecartes, ...issue.bilan.manquants].join(' ')}` : '.')
+        + note)
     } catch (e) {
       setErreur(`Rien n’est parti : ${messageErreur(e, 'l’export a été interrompu.')}`)
     } finally {
@@ -343,6 +427,11 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
           setSaisie(SAISIE_A_SAISIR)
           setEnregistrement({ enCours: false, fait: null, erreur: null })
           void lireLesReglages(logiciel, () => true)
+        }
+        // Le journal aussi : un export noté est celui d'UN logiciel.
+        if (JOURNAL_DES_EXPORTS_PREVU) {
+          setJournal({ etat: 'en_cours' })
+          void lireLeJournal(logiciel)
         }
       }}>
         {PROFILS_D_EXPORT.map((p) => <option key={p.id} value={p.id}>{p.libelle}</option>)}
@@ -495,7 +584,16 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
           </label>
 
           <p role="note">Un fichier importé deux fois double les écritures dans le logiciel : il ne détecte pas les doublons.</p>
-          {deLaPeriode && (
+          {/* Le journal des exports (EXP-Q3 (A)) : des attentions, jamais un refus ; drapeau baissé, la phrase d'hier. */}
+          {JOURNAL_DES_EXPORTS_PREVU ? periode.ok && (
+            <div aria-label="Le journal des exports">
+              {journal === null || journal.etat === 'en_cours'
+                ? <p className="muted" role="status">Lecture du journal des exports…</p>
+                : attentionsDuJournal(journal, periode, empreintesCourantes, utilisateur).map((a) => (
+                  <p key={a.cle} role="note" className={a.attention ? 'alerte-tva' : 'muted'}>{a.texte}</p>
+                ))}
+            </div>
+          ) : deLaPeriode && (
             <p role="note">L’application ne garde pas encore la trace des périodes déjà exportées : notez celle-ci, et n’importez pas deux fois une même période.</p>
           )}
           <p role="note">Les à-nouveaux du fichier peuvent doubler ceux que le logiciel tient déjà : cochez « Sans le journal des à-nouveaux » s’il les a.</p>

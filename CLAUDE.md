@@ -756,9 +756,11 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   remplacé par la même règle (`remplacerHorsDe`, une lettre sans son accent, sinon « ? », un point de code pour un, « œ » compris),
   nommé avant le clic ; non validé, le refus dit le remède possible (`remedeDuCaractereHorsDeLEncodage`, EXPACD2-Q1 (A)).
   Par période (EXP-Q3 (A), 04/12/2026, `lib/exportParPeriode.ts`, `EXPORT_PAR_PERIODE_OFFERT` levé) : « Exercice entier » d'emblée, à l'octet ; un mois, un trimestre ou des bornes DANS l'exercice tranchent le fichier de l'exercice
-  (numéros d'ACD ceux de l'exercice, écriture jamais coupée, équilibre au centime, ZIP des pièces de la période, mois non couverts en attention) ; le journal des exports conçu, pas préparé → « EXP-Q3 (A) : L'EXPORT ».
+  (numéros d'ACD ceux de l'exercice, écriture jamais coupée, équilibre au centime, ZIP des pièces de la période, mois non couverts en attention) → « EXP-Q3 (A) : L'EXPORT ».
   EXP5 (04/12/2026, `lib/profilDelimite.ts`, `PROFIL_DELIMITE_OFFERT` levé) : le même FEC en texte délimité, chaque réglage et la liste ordonnée des colonnes « à choisir », jamais un défaut, les journaux
   des réglages d'ACD ; deux préréglages sourcés « à éprouver » (MyUnisoft, Tiime), aucun inventé ; rien mémorisé ; EXP5-Q1 et Q2 → « EXP5 : LE TEXTE DÉLIMITÉ PARAMÉTRABLE ».
+  Le journal des exports, préparé le 04/12/2026, pas appliqué (`exports_vers_un_logiciel`, `lib/journalDesExports.ts`, `JOURNAL_DES_EXPORTS_PREVU` baissé, la préparée 32, EXPJ-migration) : chaque fichier ACD parti noté par `noter_export_vers_un_logiciel` après le
+  téléchargement ; « déjà exportée le … par … » et « une écriture de cette période a changé depuis » (l'empreinte des lignes du FEC réglementaire), des attentions → « EXP-Q3 : LE JOURNAL DES EXPORTS ».
 - **L'écriture libre de l'expert-comptable** (16/11/2026), conçue (`docs/conceptions/54-ecriture-libre-de-l-expert-comptable.md`) :
   une OD source du brouillon ; en trésorerie, chaque ligne de résultat sous un poste de la 2035 ou « hors de la 2035 », une charge
   ou un produit rattaché hors de la 2035 seulement (`rattacheeComptee`, EXP58-Q3 (A) : la désignation « contre la règle »

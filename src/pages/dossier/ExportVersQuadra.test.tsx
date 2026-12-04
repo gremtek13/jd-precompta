@@ -98,7 +98,7 @@ beforeEach(() => {
 
 async function monterSurQuadra(contenu: string = FEC, exerciceValide = false) {
   render(
-    <ExportVersUnLogiciel exercice={{ debut: '2026-01-01', fin: '2026-12-31' }} exerciceValide={exerciceValide} dossierId="d1" nomDuFec="123456789FEC20261231.txt" pieces={PIECES} indisponible={null}
+    <ExportVersUnLogiciel utilisateur={null} exercice={{ debut: '2026-01-01', fin: '2026-12-31' }} exerciceValide={exerciceValide} dossierId="d1" nomDuFec="123456789FEC20261231.txt" pieces={PIECES} indisponible={null}
       fec={() => ({ contenu, numerotation: NUMEROTATION })} />,
   )
   fireEvent.click(screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }))
@@ -118,7 +118,7 @@ const octetsDe = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer())
 describe('le profil Quadra, à l’écran', () => {
   it('le drapeau baissé : le choix du logiciel ne l’offre pas', async () => {
     drapeau.leve = false
-    render(<ExportVersUnLogiciel exercice={{ debut: '2026-01-01', fin: '2026-12-31' }} exerciceValide={false} dossierId="d1" nomDuFec="x.txt" pieces={PIECES} indisponible={null}
+    render(<ExportVersUnLogiciel utilisateur={null} exercice={{ debut: '2026-01-01', fin: '2026-12-31' }} exerciceValide={false} dossierId="d1" nomDuFec="x.txt" pieces={PIECES} indisponible={null}
       fec={() => ({ contenu: FEC, numerotation: NUMEROTATION })} />)
     fireEvent.click(screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }))
     const logiciel = await screen.findByRole('combobox', { name: 'Logiciel' })

@@ -108,7 +108,7 @@ beforeEach(() => {
 
 function monter() {
   render(
-    <ExportVersUnLogiciel exercice={{ debut: '2026-01-01', fin: '2026-12-31' }} exerciceValide={false} dossierId="d1" nomDuFec="123456789FEC20261231.txt"
+    <ExportVersUnLogiciel utilisateur={null} exercice={{ debut: '2026-01-01', fin: '2026-12-31' }} exerciceValide={false} dossierId="d1" nomDuFec="123456789FEC20261231.txt"
       pieces={PIECES} indisponible={null} fec={() => ({ contenu: FEC, numerotation: NUMEROTATION })} />,
   )
   fireEvent.click(screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }))

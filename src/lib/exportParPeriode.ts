@@ -17,8 +17,10 @@ import {
 //   portent ensemble exactement les numéros du fichier annuel. Repartir de 1 dans chaque fichier aurait donné à deux écritures
 //   distinctes, importées à un mois d'écart, le même numéro. Un fichier de période ne commence donc pas à 1 et peut sauter des
 //   numéros (ceux des autres périodes, le FEC rangeant ses lignes par journal) ; l'écran le dit. Tant que l'exercice n'est pas
-//   validé, une écriture ajoutée avant d'autres décale leurs numéros : c'est le risque « des écritures qui bougent » (§ 5), que le
-//   journal des exports viendra dire.
+//   validé, une écriture ajoutée avant d'autres décale leurs numéros : c'est le risque « des écritures qui bougent » (§ 5). Le
+//   journal des exports (lib/journalDesExports.ts) dit qu'une écriture de la période a changé, jamais qu'un numéro a bougé : son
+//   empreinte écarte EcritureNum, que la validation et toute écriture plus ancienne renumérotent ; l'essai d'import d'ACD
+//   (EXPPER-Q2) dira si ces numéros comptent.
 // - LES JOURNAUX, LES COMPTES, LES CODES et l'encodage sont ceux du profil sur l'exercice : un refus du profil — un caractère hors
 //   de Windows-1252, un compte trop long, deux comptes confondus —, où qu'il soit dans l'exercice, retient aussi l'export d'une
 //   période (le fichier d'une période ne contredit jamais celui de l'exercice ; deux comptes confondus le seraient d'un fichier à

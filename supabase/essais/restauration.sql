@@ -1421,6 +1421,26 @@ begin
   end if;
 end $$;
 
+-- ══ Le journal des exports vers un logiciel comptable (EXP-Q3) ══ Au plan du code quand `JOURNAL_DES_EXPORTS_PREVU` est
+-- levé — c'est-à-dire quand sa migration (`exports_vers_un_logiciel`, préparée le 04/12/2026) est en base : le script met sa
+-- table juste après `reglages_d_export` (ORDRE_RESTAURATION_PREVU : après le dossier, à côté des réglages du même export ; le
+-- bloc des réglages, joué plus haut, les y a mis), les tables qui suivent reculant d'un rang ; son chemin. Aucune vague. Sa clé
+-- vers le dossier se recopie alors comme les autres. Joué après le bloc des sorties du registre et avant celui des
+-- options des cabinets, qui reste le dernier. Absente de la base, rien n'entre : le plan est celui d'hier.
+-- restaurationEssai.test.ts confronte ce bloc au plan prévu du code.
+do $$
+declare v_rang int;
+begin
+  if to_regclass('public.exports_vers_un_logiciel') is not null then
+    select o.rang into v_rang from essai_restauration._ordre o where o.table_nom = 'reglages_d_export';
+    update essai_restauration._ordre set rang = -(rang + 1) where rang > v_rang;
+    update essai_restauration._ordre set rang = -rang where rang < 0;
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang + 1, 'exports_vers_un_logiciel');
+    insert into essai_restauration._chemins (table_nom, acces, parent, colonne) values
+     ('exports_vers_un_logiciel','direct',null,null);
+  end if;
+end $$;
+
 -- ══ Les options des cabinets (conception 56, OPT1) ══ Au plan du code quand `OPTIONS_DES_CABINETS_PREVUES` est levé —
 -- c'est-à-dire quand leur migration est en base : le script met leur table juste après `copies_des_fichiers`
 -- (ORDRE_RESTAURATION_PREVU : une table du cabinet, hors de l'export d'un dossier), les tables qui suivent reculant d'un

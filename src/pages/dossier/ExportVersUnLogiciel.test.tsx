@@ -75,9 +75,46 @@ vi.mock('../../lib/exportParPeriodeLecture', () => ({
   },
 }))
 
+// LE JOURNAL DES EXPORTS (EXP-Q3 (A)) : le drapeau `JOURNAL_DES_EXPORTS_PREVU` joué par un accesseur — baissé par défaut, quel
+// que soit le vrai, pour garder l'écran d'hier éprouvé tant que son code existe ; levé par le bloc qui joue le journal —, la
+// lecture remplacée par des réponses que chaque cas prépare (une file : la lecture à l'ouverture, puis la relecture après une
+// note), et la note retenue avec ce qu'elle reçoit. L'empreinte des lignes que l'ÉCRAN calcule attend, quand le cas la pose, une
+// porte qu'il ouvre (celle de la note, calculée dans le module, ne l'attend pas).
+const journalDesExports = vi.hoisted(() => ({
+  leve: undefined as undefined | boolean,
+  lectures: [] as unknown[],
+  lus: [] as { dossierId: string; logiciel: string; exercice: unknown }[],
+  notes: [] as unknown[][],
+  issue: null as unknown,
+  porte: null as null | Promise<void>,
+}))
+vi.mock('../../lib/journalDesExports', async (original) => {
+  const vrai = await original<typeof import('../../lib/journalDesExports')>()
+  return {
+    ...vrai,
+    get JOURNAL_DES_EXPORTS_PREVU() { return journalDesExports.leve ?? vrai.JOURNAL_DES_EXPORTS_PREVU },
+    empreinteDesLignes: async (...args: Parameters<typeof vrai.empreinteDesLignes>) => {
+      if (journalDesExports.porte !== null) await journalDesExports.porte
+      return vrai.empreinteDesLignes(...args)
+    },
+  }
+})
+vi.mock('../../lib/journalDesExportsLecture', () => ({
+  lireLeJournalDesExports: async (dossierId: string, logiciel: string, exercice: unknown) => {
+    journalDesExports.lus.push({ dossierId, logiciel, exercice })
+    const reponse = journalDesExports.lectures.shift()
+    return reponse === undefined ? { etat: 'illisible', dossierId, logiciel, motif: 'aucune réponse prévue par le cas' } : await reponse
+  },
+  noterLExport: async (...args: unknown[]) => {
+    journalDesExports.notes.push(args)
+    return journalDesExports.issue ?? { ok: true, id: 'n1', exporteLe: '2026-12-04T10:00:00Z' }
+  },
+}))
+
 import ExportVersUnLogiciel from './ExportVersUnLogiciel'
 import { REFUS_DE_LA_BASE } from '../../lib/reglagesDExport'
-import type { ReglagesDExport } from '../../lib/types'
+import { empreinteDesLignes, REFUS_DE_LA_BASE as REFUS_DU_JOURNAL, sha256Hex } from '../../lib/journalDesExports'
+import type { ExportVersUnLogiciel as ExportNote, ReglagesDExport } from '../../lib/types'
 
 const ENTETE = 'JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCompteLib\tCompAuxNum\tCompAuxLib\tPieceRef\tPieceDate\t'
   + 'EcritureLib\tDebit\tCredit\tEcritureLet\tDateLet\tValidDate\tMontantdevise\tIdevise'
@@ -110,6 +147,12 @@ beforeEach(() => {
   periode.lectures = 0
   // L'écran d'hier se joue drapeau BAISSÉ, quel que soit le vrai (levé le jour de la migration) ; le bloc du drapeau levé le lève.
   drapeauReglages.leve = false
+  journalDesExports.leve = false
+  journalDesExports.lectures = []
+  journalDesExports.lus = []
+  journalDesExports.notes = []
+  journalDesExports.issue = null
+  journalDesExports.porte = null
   reglagesDuDossier.lectures = []
   reglagesDuDossier.lus = []
   reglagesDuDossier.issue = null
@@ -140,9 +183,9 @@ beforeEach(() => {
   }
 })
 
-function monter(fec: string = FEC, exerciceValide = false) {
+function monter(fec: string = FEC, exerciceValide = false, utilisateur: string | null = null) {
   render(
-    <ExportVersUnLogiciel exercice={{ debut: '2026-01-01', fin: '2026-12-31' }} exerciceValide={exerciceValide} dossierId="d1" nomDuFec="123456789FEC20261231.txt" pieces={PIECES} indisponible={null}
+    <ExportVersUnLogiciel utilisateur={utilisateur} exercice={{ debut: '2026-01-01', fin: '2026-12-31' }} exerciceValide={exerciceValide} dossierId="d1" nomDuFec="123456789FEC20261231.txt" pieces={PIECES} indisponible={null}
       fec={() => ({ contenu: fec, numerotation: NUMEROTATION })} />,
   )
   fireEvent.click(screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }))
@@ -152,7 +195,7 @@ const octetsDe = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer())
 
 describe('l’export vers un logiciel comptable, à l’écran', () => {
   it('indisponible : le bouton le dit et ne s’ouvre pas', () => {
-    render(<ExportVersUnLogiciel exercice={{ debut: '2026-01-01', fin: '2026-12-31' }} exerciceValide={false} dossierId="d1" nomDuFec="x.txt" pieces={[]} indisponible="brouillon lu en partie" fec={() => null} />)
+    render(<ExportVersUnLogiciel utilisateur={null} exercice={{ debut: '2026-01-01', fin: '2026-12-31' }} exerciceValide={false} dossierId="d1" nomDuFec="x.txt" pieces={[]} indisponible="brouillon lu en partie" fec={() => null} />)
     const bouton = screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }) as HTMLButtonElement
     expect(bouton.disabled).toBe(true)
     expect(bouton.title).toBe('brouillon lu en partie')
@@ -500,5 +543,148 @@ describe('l’export par période (EXP-Q3 (A))', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/Aucune écriture dans cette période/)
     expect((screen.getByRole('button', { name: 'Télécharger le fichier' }) as HTMLButtonElement).disabled).toBe(true)
     expect(faux.telechargements).toBe(0)
+  })
+})
+
+// ── Le journal des exports (EXP-Q3 (A)) ──
+const note = (n: Partial<ExportNote>): ExportNote => ({
+  id: 'x1', dossier_id: 'd1', logiciel: 'acd', annee: 2026, du: '2026-01-01', au: '2026-12-31', sans_a_nouveaux: false,
+  nb_ecritures: 2, nb_lignes: 4, empreinte_du_fichier: 'a'.repeat(64), empreinte_des_lignes: 'b'.repeat(64),
+  exporte_par: 'u-autre', exporte_le: '2026-12-01T10:00:00Z', ...n,
+})
+const journalLu = (exports: ExportNote[], equipe: [string, string][] = []) =>
+  ({ etat: 'lu', dossierId: 'd1', logiciel: 'acd', exports, equipe: new Map(equipe) })
+const journalDuDossier = () => screen.getByLabelText('Le journal des exports')
+const phrasesDuJournal = () => [...journalDuDossier().querySelectorAll('p')].map((p) => p.textContent)
+const empreinteDeLExercice = async (fec: string = FEC): Promise<string> => {
+  const empreinte = await empreinteDesLignes(fec, { du: '2026-01-01', au: '2026-12-31', sansANouveaux: false })
+  if (empreinte === null) throw new Error('le FEC de l’essai ne se relit pas')
+  return empreinte
+}
+
+describe('le journal des exports (EXP-Q3 (A))', () => {
+  it('drapeau baissé : l’écran d’hier — rien ne se lit, rien ne se note, la phrase d’une période le dit', async () => {
+    periode.offert = true
+    monter(FEC_DEUX_MOIS)
+    expect(screen.queryByLabelText('Le journal des exports')).toBeNull()
+    await choisirLaPeriode('mois:2026-02')
+    expect(screen.getByText(/ne garde pas encore la trace des périodes déjà exportées/)).toBeDefined()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger le fichier' })) })
+    await waitFor(() => expect(faux.telechargements).toBe(1))
+    expect(screen.getByRole('status').textContent).not.toMatch(/journal/)
+    expect(journalDesExports.lus).toEqual([])
+    expect(journalDesExports.notes).toEqual([])
+  })
+
+  it('levé, aucun export noté : « Lecture… », puis le vide d’un journal lu ; le fichier parti se note, d’un seul clic, et le journal se relit', async () => {
+    journalDesExports.leve = true
+    let rendre: (v: unknown) => void = () => {}
+    journalDesExports.lectures = [new Promise((r) => { rendre = r }), journalLu([note({ exporte_par: 'U-MOI' })])]
+    monter(FEC, false, 'u-moi')
+    expect(journalDuDossier().textContent).toBe('Lecture du journal des exports…')
+    await act(async () => { rendre(journalLu([])) })
+    expect(journalDuDossier().textContent).toBe('Aucun export de cette période n’est noté dans le journal du dossier.')
+    expect(screen.queryByText(/ne garde pas encore la trace/)).toBeNull()
+    expect(journalDesExports.lus).toEqual([{ dossierId: 'd1', logiciel: 'acd', exercice: { debut: '2026-01-01', fin: '2026-12-31' } }])
+    const bouton = screen.getByRole('button', { name: 'Télécharger le fichier' })
+    await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/L’export est noté dans le journal du dossier\.$/))
+    expect(faux.telechargements).toBe(1)
+    const octets = await octetsDe(faux.fichiers[0].blob)
+    expect(journalDesExports.notes).toEqual([['d1', {
+      logiciel: 'acd', annee: 2026, du: '2026-01-01', au: '2026-12-31', sansANouveaux: false, nbEcritures: 2, nbLignes: 4,
+      empreinteDuFichier: await sha256Hex(octets), empreinteDesLignes: await empreinteDeLExercice(),
+    }]])
+    // Relu après la note : l'export qu'on vient de faire se dit, « par vous » (l'identifiant comparé sans la casse).
+    expect(journalDesExports.lus).toHaveLength(2)
+    await waitFor(() => expect(phrasesDuJournal()[0]).toMatch(/^Déjà exportée le 01\/12\/2026 par vous : cette période même \(2 écritures, 4 lignes\)\./))
+  })
+
+  it('une période déjà exportée se dit, par l’adresse que la session lit ; ce que les lignes d’aujourd’hui disent de son empreinte, sans rien bloquer', async () => {
+    journalDesExports.leve = true
+    journalDesExports.lectures = [journalLu([note({ empreinte_des_lignes: await empreinteDeLExercice() })], [['u-autre', 'compta@cabinet.test']])]
+    monter()
+    await waitFor(() => expect(phrasesDuJournal()).toEqual([
+      'Déjà exportée le 01/12/2026 par compta@cabinet.test : cette période même (2 écritures, 4 lignes). '
+      + 'Aucune écriture de cette période n’a changé depuis.',
+    ]))
+    cleanup()
+    // Une écriture changée depuis (une autre empreinte), un membre dont la session ne lit pas l'adresse, les à-nouveaux écartés.
+    journalDesExports.lectures = [journalLu([note({ empreinte_des_lignes: 'c'.repeat(64), sans_a_nouveaux: true })])]
+    monter()
+    await waitFor(() => expect(phrasesDuJournal()).toEqual([
+      'Déjà exportée le 01/12/2026 par le cabinet : cette période même (2 écritures, 4 lignes, sans les à-nouveaux). '
+      + 'Une écriture de cette période a changé depuis : le logiciel ne la porte pas telle qu’elle est aujourd’hui.',
+    ]))
+    expect((screen.getByRole('button', { name: 'Télécharger le fichier' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('un mois noté recoupe l’exercice entier, pas le mois d’après ; le plus récent d’abord', async () => {
+    journalDesExports.leve = true
+    periode.offert = true
+    const janvier = note({ id: 'x1', du: '2026-01-01', au: '2026-01-31', nb_ecritures: 1, nb_lignes: 2, exporte_le: '2026-02-03T10:00:00Z' })
+    const exercice = note({ id: 'x2', exporte_le: '2026-12-01T10:00:00Z' })
+    journalDesExports.lectures = [journalLu([janvier, exercice])]
+    monter(FEC_DEUX_MOIS)
+    await waitFor(() => expect(phrasesDuJournal()).toHaveLength(2))
+    expect(phrasesDuJournal()[0]).toMatch(/^Déjà exportée le 01\/12\/2026 par le cabinet : cette période même/)
+    expect(phrasesDuJournal()[1]).toMatch(
+      /^Déjà exportée le 03\/02\/2026 par le cabinet : la période du 01\/01\/2026 au 31\/01\/2026, qui recoupe celle-ci \(1 écriture, 2 lignes\)\./)
+    await choisirLaPeriode('mois:2026-02')
+    expect(phrasesDuJournal()).toEqual([
+      expect.stringMatching(/^Déjà exportée le 01\/12\/2026 par le cabinet : la période du 01\/01\/2026 au 31\/12\/2026, qui recoupe celle-ci/),
+    ])
+  })
+
+  it('un journal illisible le dit et ne dit rien des périodes ; une note refusée se dit, le fichier parti, jamais « Rien n’est parti »', async () => {
+    journalDesExports.leve = true
+    journalDesExports.lectures = [{ etat: 'illisible', dossierId: 'd1', logiciel: 'acd', motif: 'lecture incomplète' }]
+    journalDesExports.issue = { ok: false, erreur: REFUS_DU_JOURNAL.acces }
+    monter()
+    await waitFor(() => expect(phrasesDuJournal()).toEqual([
+      'Le journal des exports n’a pas pu se lire (lecture incomplète) : rien n’est dit des périodes déjà exportées.',
+    ]))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger le fichier' })) })
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(
+      /Le fichier est parti, mais l’export n’a pas pu se noter \(Accès refusé à ce dossier\) : le journal ne le dira pas au prochain export\.$/))
+    expect(faux.telechargements).toBe(1)
+    expect(screen.queryByText(/Rien n’est parti/)).toBeNull()
+    // Rien ne se relit après une note refusée.
+    expect(journalDesExports.lus).toHaveLength(1)
+  })
+
+  it('un exercice validé : l’empreinte des lignes est celle du FEC réglementaire, d’avant les remplacements du fichier', async () => {
+    journalDesExports.leve = true
+    journalDesExports.lectures = [journalLu([]), journalLu([])]
+    const avecUneFleche = FEC.replace('Téléphone', 'Téléphone → mobile')
+    monter(avecUneFleche, true)
+    await waitFor(() => expect(phrasesDuJournal()).toEqual(['Aucun export de cette période n’est noté dans le journal du dossier.']))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger le fichier' })) })
+    await waitFor(() => expect(journalDesExports.notes).toHaveLength(1))
+    const { empreinteDesLignes: noteeDesLignes } = journalDesExports.notes[0][1] as { empreinteDesLignes: string }
+    expect(noteeDesLignes).toBe(await empreinteDeLExercice(avecUneFleche))
+    expect(decoder.decode(await octetsDe(faux.fichiers[0].blob))).not.toContain('→')
+  })
+
+  it('une empreinte calculée pour un autre FEC ne se montre pas : les écritures changées depuis l’aperçu se comparent de nouveau', async () => {
+    journalDesExports.leve = true
+    journalDesExports.lectures = [journalLu([note({ empreinte_des_lignes: await empreinteDeLExercice() })])]
+    let courant = FEC
+    render(
+      <ExportVersUnLogiciel utilisateur={null} exercice={{ debut: '2026-01-01', fin: '2026-12-31' }} exerciceValide={false} dossierId="d1"
+        nomDuFec="123456789FEC20261231.txt" pieces={PIECES} indisponible={null} fec={() => ({ contenu: courant, numerotation: NUMEROTATION })} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }))
+    await waitFor(() => expect(phrasesDuJournal()[0]).toMatch(/Aucune écriture de cette période n’a changé depuis\.$/))
+    let ouvrir: () => void = () => {}
+    journalDesExports.porte = new Promise<void>((r) => { ouvrir = r })
+    courant = FEC.replace('Téléphone', 'Téléphone mobile')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger le fichier' })) })
+    expect(screen.getByRole('alert').textContent).toMatch(/Les écritures ont changé depuis l’aperçu/)
+    expect(phrasesDuJournal()[0]).toMatch(/Les écritures d’aujourd’hui se comparent à cet export…$/)
+    await act(async () => { ouvrir() })
+    await waitFor(() => expect(phrasesDuJournal()[0]).toMatch(/Une écriture de cette période a changé depuis : le logiciel ne la porte pas telle qu’elle est aujourd’hui\.$/))
+    expect(faux.telechargements).toBe(0)
+    expect(journalDesExports.notes).toEqual([])
   })
 })
