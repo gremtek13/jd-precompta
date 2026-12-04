@@ -57,7 +57,7 @@ function monter() {
     </AnneeProvider>
   )
   return renderHook(() => useClotureDuDossier({
-    dossierId: 'd1', assujettiTva: false, periodiciteTva: 'trimestrielle', modele: modeleDeTest('tresorerie'), ventesParLesFactures: false,
+    dossierId: 'd1', assujettiTva: false, periodiciteTva: 'trimestrielle', modele: modeleDeTest('tresorerie'), ventesParLesFactures: false, lectures: 'propres',
   }), { wrapper: enveloppe })
 }
 
