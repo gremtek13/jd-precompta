@@ -1409,7 +1409,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   JANVIER, LES TROIS ÉCRANS ».
 - **`parseDate`** relit sur le calendrier civil ; `toIsoDate` garantit quatre chiffres et refuse le futur → « Le dernier
   recours de `parseDate` ». **Le calendrier fiscal** (`lib/echeancesFiscales.ts`) se lit À PARIS, sur les onze jours
-  fériés, la CFE reportée au premier jour ouvré. **Un test de date choisit son fuseau** ;
+  fériés, la CFE reportée au premier jour ouvré ; la taxe sur les salaires (2502-SD, 15 janvier) au cabinet seul, hors de « Mon
+  échéancier » (`echeancesDeLEmployeur`, ECHTS-Q1) → « COMPARAISON N° 5 ». **Un test de date choisit son fuseau** ;
   `vi.useFakeTimers({ toFake: ['Date'] })` seulement.
 
 ### Écrans : verrous, courses, signaux

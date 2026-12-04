@@ -58936,3 +58936,15 @@ empreinte `checklist` df07ab53… → 9e27ea52…, prouvée par retrait. Sept mu
   passe 20 %). Rien d'un exercice validé, ni d'un avoir. Le point `petit-outillage-au-dela-du-seuil` : une attention, jamais un
   préalable, vers l'onglet Immobilisations, sans exercice (l'onglet ne le filtre pas) ; cycle « immobilisations ». L'empreinte
   `checklist` relevée : le point retiré, celle d'avant (df07ab53…) revient. Six mutations, toutes tuées. Restent IMMO4-Q1 à Q3.
+
+
+### 04/12/2026 — COMPARAISON N° 5 : LES OBLIGATIONS DÉCLARATIVES, ET LA TAXE SUR LES SALAIRES AU CALENDRIER DU CABINET (TS-020, SANS MIGRATION)
+
+`docs/referentiel/comparaison-5-obligations-declaratives.txt` : quarante règles (2035 et sa page 1, 2042-C-PRO et volet social,
+cotisations, CA3 et CA12, CFE, CVAE, DAS2, taxe sur les salaires, DSN), couverte 13, dite 8, à la main 15, hors périmètre 3, à vérifier 1.
+Le premier manque d'un praticien de santé : la taxe sur les salaires du praticien exonéré qui emploie un salarié, que rien ne disait.
+Relu le 04/12/2026 : BOI-TPS-TS-40-20200624 § 30 (périodicité sur la taxe de l'année d'avant) et § 280 (2502-SD « au plus tard le
+15 janvier » ; la tolérance au 31 janvier, liée à la DADS, non retenue, ECHTS-Q2) ; F22576 (vérifié le 01/01/2026 : redevable sous 90 %
+de TVA, rien sous 1 200 €). `echeancesDeLEmployeur` : une échéance `ts-2502-<année>`, date légale jamais reportée (aucun texte lu,
+le choix de LIA8-Q1), un 15 janvier non ouvré dit (2028). Au CABINET seul : hors d'`echeancesFiscales`, donc de « Mon échéancier »
+(un test du client le garde), la Checklist la fusionne (`prochainesEcheancesDeLEmployeur`) ; ECHTS-Q1 demande si le client la voit.

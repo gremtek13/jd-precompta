@@ -24,7 +24,7 @@ import {
 //        17 juin 2024, 16 décembre 2024, 16 juin 2025 ;
 //   [T]  code du travail, art. L. 3133-1 : les onze jours fériés.
 
-export type Impot = 'CFE' | 'CVAE' | 'Liasse' | 'IS'
+export type Impot = 'CFE' | 'CVAE' | 'Liasse' | 'IS' | 'TS'
 
 export interface EcheanceFiscale {
   id: string
@@ -168,6 +168,55 @@ export function prochainesEcheances(aujourdHui: string): EcheanceFiscale[] {
   const annee = Number(aujourdHui.slice(0, 4))
   const limite = ajouterJours(aujourdHui, 365)
   return [...echeancesFiscales(annee), ...echeancesFiscales(annee + 1)]
+    .filter((e) => e.date >= aujourdHui && e.date < limite)
+}
+
+// ─── LA TAXE SUR LES SALAIRES D'UN EMPLOYEUR QUI N'EST PAS SOUMIS À LA TVA (référentiel TS-001 à TS-024 ; comparaison
+// n° 5, rang 01) ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// Un praticien de santé dont les soins sont exonérés de TVA doit la taxe sur les salaires dès qu'il emploie un salarié (une
+// secrétaire, un assistant) : le calendrier n'en disait rien. Une échéance, au CABINET SEUL : elle n'entre pas dans
+// `echeancesFiscales` ni dans `prochainesEcheances`, que « Mon échéancier » du client relaie (ECHTS-Q1). Rien ici ne lit le
+// dossier : ni ses salaires, ni son statut de TVA — la condition dit à qui l'échéance s'adresse.
+//
+// Sources publiques (lues le 04/12/2026) :
+//   [TS40]   BOI-TPS-TS-40-20200624 § 30 : la périodicité des versements de l'année se fixe sur la taxe due l'année précédente —
+//            annuelle sous 4 000 €, trimestrielle de 4 000 à 10 000 €, mensuelle au-delà ; § 280 : la déclaration n° 2502-SD
+//            « doit être déposée au plus tard le 15 janvier de l'année qui suit » (une tolérance au 31 janvier, liée à la date
+//            de dépôt de la DADS, n'est pas retenue : la date la plus prudente, le choix de la DAS2) ; l'employeur dispensé par
+//            la franchise ne la dépose pas ; § 50 : soixante jours après une cessation. Aucun paragraphe ne reporte une date
+//            tombant un samedi, un dimanche ou un jour férié : la date légale est dite telle quelle (le choix de LIA8-Q1).
+//   [F22576] service-public.gouv.fr Entreprendre, « Taxe sur les salaires » (vérifié le 01/01/2026) : redevable, l'employeur
+//            qui n'est pas soumis à la TVA, ou l'a été sur moins de 90 % de son chiffre d'affaires de l'année précédente ;
+//            « si le montant annuel de la taxe est inférieur à 1 200 €, la taxe n'est pas due », sans déclaration ; au-delà de
+//            4 000 €, la régularisation avant le 31 janvier.
+export const SEUIL_FRANCHISE_TAXE_SUR_LES_SALAIRES = 1_200
+export const SEUIL_VERSEMENTS_TAXE_SUR_LES_SALAIRES = 4_000
+
+export const AVIS_JOUR_NON_OUVRE_TS = 'Aucun texte lu ne reporte cette échéance au jour ouvré suivant (BOI-TPS-TS-40) : la date '
+  + 'légale est dite telle quelle.'
+
+// L'échéance de l'année civile `annee` : la taxe des salaires versés en `annee - 1`.
+export function echeancesDeLEmployeur(annee: number): EcheanceFiscale[] {
+  const date = dateCivile(annee, 1, 15)
+  const condition = `Si des salaires ont été versés en ${annee - 1} par un employeur qui n’était pas soumis à la TVA, ou l’était `
+    + `sur moins de 90 % de son chiffre d’affaires de l’année précédente — le cas d’un praticien de santé exonéré qui emploie `
+    + `un salarié. Rien à déclarer si la taxe de l’année est inférieure à ${euros(SEUIL_FRANCHISE_TAXE_SUR_LES_SALAIRES)}. `
+    + `Une seule échéance si la taxe de ${annee - 2} était inférieure à ${euros(SEUIL_VERSEMENTS_TAXE_SUR_LES_SALAIRES)} ; `
+    + `au-delà, des versements trimestriels ou mensuels (relevé 2501-SD) dans les quinze jours qui suivent la période, `
+    + `et cette déclaration régularise.`
+  return [{
+    id: `ts-2502-${annee}`, date, impot: 'TS',
+    libelle: `Taxe sur les salaires ${annee - 1} : déclaration annuelle (2502-SD) et paiement`,
+    condition: estOuvre(date) ? condition : `${condition} Le ${jourDit(date)} n’est pas un jour ouvré. ${AVIS_JOUR_NON_OUVRE_TS}`,
+  }]
+}
+
+// Les échéances de l'employeur dans les douze mois à venir, la fenêtre de `prochainesEcheances`. Pour la Checklist du
+// cabinet seule.
+export function prochainesEcheancesDeLEmployeur(aujourdHui: string): EcheanceFiscale[] {
+  const annee = Number(aujourdHui.slice(0, 4))
+  const limite = ajouterJours(aujourdHui, 365)
+  return [...echeancesDeLEmployeur(annee), ...echeancesDeLEmployeur(annee + 1)]
     .filter((e) => e.date >= aujourdHui && e.date < limite)
 }
 
