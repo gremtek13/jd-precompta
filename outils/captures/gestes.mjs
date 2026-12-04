@@ -1624,6 +1624,32 @@ const GESTES = [
       if (!(await carte.innerText()).includes('relancée 1 fois')) throw new Error('la relance refusée se dit inscrite')
     },
   },
+  // LE PAQUET D'ARCHIVE D'UN EXERCICE VALIDÉ (INAL3 et INAL5) : la kinésithérapeute (d9), exercice 2025 validé. Le clic fabrique le ZIP,
+  // le navigateur le télécharge, la fonction `enregistrer_paquet_telecharge` part (une fois), et la carte « Le départ du client »
+  // de l'onglet Informations dit ensuite le paquet remis.
+  {
+    nom: 'gestes/paquet-d-archive', chemin: '#/dossiers/d9/ecritures', ecrit: true,
+    jouer: async (page) => {
+      await page.getByRole('tab', { name: '2025', exact: true }).first().click()
+      const bouton = page.getByRole('button', { name: 'Paquet d’archive 2025', exact: true })
+      await bouton.waitFor({ timeout: 15000 })
+      const [telechargement] = await Promise.all([
+        // Un refus du paquet se dit à l'écran (`role="alert"`) : il est rendu comme la faute, au lieu d'un délai muet.
+        Promise.race([
+          page.waitForEvent('download', { timeout: 60000 }),
+          page.locator('.main [role="alert"]').first().waitFor({ timeout: 60000 }).then(async () => {
+            throw new Error(`le paquet est refusé : ${(await page.locator('.main [role="alert"]').first().innerText()).slice(0, 200)}`)
+          }),
+        ]),
+        bouton.click(),
+      ])
+      if (!/\.zip$/i.test(telechargement.suggestedFilename())) throw new Error(`le fichier téléchargé n’est pas un ZIP : ${telechargement.suggestedFilename()}`)
+      await page.getByText(/^Paquet d’archive téléchargé : \d+ fichier\(s\)/).waitFor({ timeout: 30000 })
+      await uneSeuleFois(page, 0, 'rpc enregistrer_paquet_telecharge')
+      await page.goto(`${BASE_DU_BANC}#/dossiers/d9/informations`)
+      await page.getByTestId('depart-du-client').getByText(/Tous les paquets sont téléchargés/).first().waitFor({ timeout: 15000 })
+    },
+  },
   {
     nom: 'gestes/refus/conservation-du-dossier', chemin: '#/dossiers/d9/informations', ecrit: true, leviers: { 'banc-ecritures-refus': 'conserver_le_dossier' },
     jouer: async (page, alertes) => {

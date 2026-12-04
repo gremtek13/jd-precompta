@@ -9,6 +9,7 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { realpathSync } from 'node:fs'
 import path from 'node:path'
+import { createRequire } from 'node:module'
 
 const ici = path.dirname(fileURLToPath(import.meta.url))
 const racine = path.resolve(ici, '../..')
@@ -22,7 +23,8 @@ const racine = path.resolve(ici, '../..')
 // ordinaire ce dossier est déjà sous la racine : rien n'est ajouté, la liste reste celle que Vite choisit.
 function nodeModulesReel(): string | null {
   try {
-    const reel = path.dirname(realpathSync(path.join(racine, 'node_modules', 'vite')))
+    // Le `node_modules` de la copie peut être vide (les paquets se résolvent alors dans un dossier parent) : on demande à Node où Vite vit.
+    const reel = path.dirname(path.dirname(realpathSync(createRequire(import.meta.url).resolve('vite/package.json'))))
     const depuisLaRacine = path.relative(realpathSync(racine), reel)
     return depuisLaRacine.startsWith('..') || path.isAbsolute(depuisLaRacine) ? reel : null
   } catch {
