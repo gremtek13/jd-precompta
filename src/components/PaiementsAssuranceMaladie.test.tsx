@@ -230,7 +230,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     regler()
     fireEvent.click(screen.getByRole('button', { name: 'Importer 1 paiement' }))
     expect(lisible(within(fenetre()).getByRole('status').textContent))
-      .toMatch(/^1 paiement de l’assurance maladie part en base, journée comptable du 02\/11\/2026, pour 45,50 € au total ; rejets du fichier : 1 rejet, 12,00 €\. Rien d’autre ne part/)
+      .toMatch(/^1 paiement de l’assurance maladie part dans ton espace, journée comptable du 02\/11\/2026, pour 45,50 € au total ; rejets du fichier : 1 rejet, 12,00 €\. Rien d’autre ne part/)
     const confirmer = screen.getByRole('button', { name: 'Confirmer l’import' })
     act(() => { fireEvent.click(confirmer); fireEvent.click(confirmer) })
     expect(faux.appels).toEqual([{
@@ -267,7 +267,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
       faux.lecture = avecAssociations([ASSOCIEE])
       const vue = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
       // La cellule courte, la raison dite une fois sous le tableau.
-      expect(await screen.findByText(`Associé au relevé : ${refusDuRetraitDImportDit(espace)}`)).toBeTruthy()
+      expect(await screen.findByText(`Associé au relevé. ${refusDuRetraitDImportDit(espace)}`)).toBeTruthy()
       expect(screen.getByText('Associé au relevé').getAttribute('title')).toBe(refusDuRetraitDImportDit(espace))
       expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull()
       vue.unmount()
@@ -337,7 +337,7 @@ describe('le remplacement d’une journée, à l’écran (NOE4R-Q2)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remplacer la journée et importer' }))
     const confirmation = lisible(within(fenetre()).getByRole('status').textContent)
     expect(confirmation).toMatch(/^Remplacer une journée comptable — le 02\/11\/2026, 99,99 € en base, 45,50 € après\. 1 paiement en base quitte/)
-    expect(confirmation).toContain('il faudrait réimporter ton ancien fichier. 1 paiement de l’assurance maladie part en base')
+    expect(confirmation).toContain('il faudrait réimporter ton ancien fichier. 1 paiement de l’assurance maladie part dans ton espace')
     const confirmer = screen.getByRole('button', { name: 'Confirmer le remplacement' })
     act(() => { fireEvent.click(confirmer); fireEvent.click(confirmer) })
     expect(faux.appels).toEqual([{

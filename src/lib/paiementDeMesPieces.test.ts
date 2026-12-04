@@ -371,8 +371,8 @@ describe('les mots', () => {
   })
 
   it('le geste, la pièce payable, et aucune forme du cabinet dans ce que le client lit', () => {
-    expect(libelleDuGeste(ACHAT)).toBe('Payée en espèces de ta caisse')
-    expect(libelleDuGeste(VENTE)).toBe('Encaissée en espèces dans ta caisse')
+    expect(libelleDuGeste(ACHAT)).toBe('Je l’ai payée en espèces')
+    expect(libelleDuGeste(VENTE)).toBe('Je l’ai encaissée en espèces')
     expect(['achat', 'vente', 'note_frais', 'autre'].map((t) => payableParLaCaisse({ type_piece: t as PieceDuPaiement['type_piece'] })))
       .toEqual([true, true, false, false])
     const d = dossierRejoue([operation({})])

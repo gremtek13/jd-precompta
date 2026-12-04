@@ -196,8 +196,8 @@ describe('avec la case « Caisse »', () => {
     faux.retenirCaisse = false
     await act(async () => { for (const r of faux.caisseEnAttente.splice(0)) r() })
     await act(async () => { for (const r of faux.caisseEnAttente.splice(0)) r() })
-    await within(ligneDe('facture-fournisseur.pdf')).findByRole('button', { name: 'Payée en espèces de ta caisse' })
-    expect(within(ligneDe('note-honoraires.pdf')).getByRole('button', { name: 'Encaissée en espèces dans ta caisse' })).toBeTruthy()
+    await within(ligneDe('facture-fournisseur.pdf')).findByRole('button', { name: 'Je l’ai payée en espèces' })
+    expect(within(ligneDe('note-honoraires.pdf')).getByRole('button', { name: 'Je l’ai encaissée en espèces' })).toBeTruthy()
     expect(within(ligneDe('ticket.jpg')).queryByRole('button', { name: /espèces/ })).toBeNull()
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Fichier', 'Déposé le', 'Statut', 'Gestes'])
   })
@@ -244,7 +244,7 @@ describe('avec la case « Caisse »', () => {
   it('paie un achat : la confirmation nomme ce qui part, un seul appel pour deux clics, puis la relecture ; jamais le montant de la pièce', async () => {
     await monter()
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    await ouvrirEtRemplir('Payée en espèces de ta caisse', '2026-03-12', '80')
+    await ouvrirEtRemplir('Je l’ai payée en espèces', '2026-03-12', '80')
     const lecturesAvant = faux.lectures.filter((l) => l === 'operations_caisse').length
     faux.retenirRpc = true
     await act(async () => {
@@ -280,7 +280,7 @@ describe('avec la case « Caisse »', () => {
   it('encaisse une vente : le montant part positif', async () => {
     await monter()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    fireEvent.click(await within(ligneDe('note-honoraires.pdf')).findByRole('button', { name: 'Encaissée en espèces dans ta caisse' }))
+    fireEvent.click(await within(ligneDe('note-honoraires.pdf')).findByRole('button', { name: 'Je l’ai encaissée en espèces' }))
     fireEvent.change(screen.getByLabelText('Jour où tu as reçu les espèces'), { target: { value: '2026-03-12' } })
     fireEvent.change(screen.getByLabelText('Montant de tes espèces (€)'), { target: { value: '45,50' } })
     await act(async () => { fireEvent.click(bouton('Enregistrer')) })
@@ -292,14 +292,14 @@ describe('avec la case « Caisse »', () => {
   it('ne part pas sans la confirmation', async () => {
     await monter()
     vi.spyOn(window, 'confirm').mockReturnValue(false)
-    await ouvrirEtRemplir('Payée en espèces de ta caisse', '2026-03-12', '80')
+    await ouvrirEtRemplir('Je l’ai payée en espèces', '2026-03-12', '80')
     await act(async () => { fireEvent.click(bouton('Enregistrer')) })
     expect(faux.ecritures).toEqual([])
   })
 
   it('les refus avant le clic : la caisse qui passerait sous zéro, un montant signé, une date d’avant la caisse lue', async () => {
     await monter()
-    await ouvrirEtRemplir('Payée en espèces de ta caisse', '2026-03-12', '150')
+    await ouvrirEtRemplir('Je l’ai payée en espèces', '2026-03-12', '150')
     expect(screen.getByRole('alert').textContent).toMatch(/^Ce paiement de 150,00 € rendrait la caisse négative le 12\/03\/2026 \(−50,00 €\)/)
     expect((bouton('Enregistrer') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(screen.getByLabelText('Montant de tes espèces (€)'), { target: { value: '-10' } })
@@ -314,7 +314,7 @@ describe('avec la case « Caisse »', () => {
     await monter()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     faux.refusRpc = 'Ce paiement ne règle pas exactement cette pièce : à quelques centimes près, son écriture ne s\'équilibrerait pas. Vérifie le montant de tes espèces, ou demande à ton cabinet.'
-    await ouvrirEtRemplir('Payée en espèces de ta caisse', '2026-03-12', '80')
+    await ouvrirEtRemplir('Je l’ai payée en espèces', '2026-03-12', '80')
     await act(async () => { fireEvent.click(bouton('Enregistrer')) })
     expect((await screen.findByRole('alert')).textContent).toBe(`Ton paiement n’a pas été enregistré : ${faux.refusRpc}`)
   })
@@ -355,8 +355,8 @@ describe('avec la case « Caisse »', () => {
   it('un paiement en vol retient le geste des autres pièces, même avant le rendu, jusqu’à la relecture', async () => {
     await monter()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    await ouvrirEtRemplir('Payée en espèces de ta caisse', '2026-03-12', '80')
-    const geste = 'Encaissée en espèces dans ta caisse'
+    await ouvrirEtRemplir('Je l’ai payée en espèces', '2026-03-12', '80')
+    const geste = 'Je l’ai encaissée en espèces'
     faux.retenirRpc = true
     // Le clic sur la pièce B suit celui du paiement dans le MÊME `act` : le rendu qui la désactive n'a pas eu lieu.
     await act(async () => {
@@ -370,7 +370,7 @@ describe('avec la case « Caisse »', () => {
     expect(boutonB.disabled).toBe(true)
     fireEvent.click(boutonB)
     expect(screen.queryByLabelText('Jour où tu as reçu les espèces')).toBeNull()
-    expect((within(ligneDe('facture-fournisseur.pdf')).getByRole('button', { name: 'Payée en espèces de ta caisse' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(ligneDe('facture-fournisseur.pdf')).getByRole('button', { name: 'Je l’ai payée en espèces' }) as HTMLButtonElement).disabled).toBe(true)
     expect(faux.ecritures.map((e) => e.nom)).toEqual(['regler_piece_par_la_caisse'])
     // La base a écrit, la relecture est retenue : le verrou tient encore.
     faux.operations = [operation({})]

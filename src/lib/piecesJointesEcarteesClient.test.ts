@@ -22,7 +22,7 @@ import { derniereDefinitionSql, fichiersDuSchema } from '../test/schema'
 const ligne = (o: Partial<PieceJointeEcarteeDuClient> = {}): PieceJointeEcarteeDuClient => ({
   jour: '2026-10-12', raison: 'format', octets: 4120, ...o,
 })
-const OU = 'dans « Déposer des fichiers », ci-dessous, ou par e-mail, à la même adresse'
+const OU = 'dans « Déposer des fichiers », ci-dessus, ou par e-mail, à la même adresse'
 const BORNE = poids(TAILLE_MAX_PIECE)
 // Sans adresse lue (l'état d'avant la ligne 22.93, et celui d'une lecture ratée ou pas revenue) : « la même adresse ».
 const peutFaire = (lignes: readonly Pick<PieceJointeEcarteeDuClient, 'raison'>[]) => ceQueTuPeuxFaire(lignes, null)
@@ -189,7 +189,7 @@ describe('ce que le client peut faire : chaque raison garde sa consigne', () => 
   })
 
   it('l’adresse lue est NOMMÉE à la place de « la même adresse », dans chaque phrase qui dit où renvoyer — et nulle part ailleurs', () => {
-    const ou = `dans « Déposer des fichiers », ci-dessous, ou par e-mail, à ${ADRESSE}`
+    const ou = `dans « Déposer des fichiers », ci-dessus, ou par e-mail, à ${ADRESSE}`
     expect(ouRenvoyer(ADRESSE)).toBe(ou)
     expect(ouRenvoyer(null)).toBe(OU)
     expect(ceQueTuPeuxFaire([ligne({ raison: 'taille' })], ADRESSE)).toEqual([

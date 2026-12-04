@@ -196,6 +196,16 @@ describe('la caisse lue en entier', () => {
     expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
   })
 
+  // Relecture du parcours du praticien à 390 px (04/12/2026) : « à la fin de août », « aucun jour de août ».
+  it('élide la préposition devant un mois qui commence par une voyelle', async () => {
+    vi.setSystemTime(new Date('2026-08-10T10:00:00Z'))
+    render(<MemoryRouter><ClientCaisse /></MemoryRouter>)
+    await screen.findByText(/Août 2026/)
+    expect(screen.getByText(/Au 10\/08\/2026/).parentElement?.textContent).toMatch(/à la fin d’août 2026 :/)
+    expect(screen.getByText('Ta caisse n’a bougé aucun jour d’août 2026.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/de août/)
+  })
+
   it('nomme le paiement d’une pièce par le jour de son dépôt, jamais par son fichier (étape C12b), sans geste ici', async () => {
     faux.pieces = [{ id: 'p1', dossier_id: 'd1', nom_fichier: 'facture-fournisseur.pdf', created_at: '2026-03-05T09:00:00Z' }]
     faux.operations.push(operation({ id: 'o5', genre: 'paiement', montant: -20, categorie_id: null, piece_id: 'p1', cree_le: '2026-11-01T21:00:00Z' }))

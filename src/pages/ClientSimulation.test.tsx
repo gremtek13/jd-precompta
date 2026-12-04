@@ -224,9 +224,9 @@ describe('ClientSimulation — la projection de l’année', () => {
     screen.getByRole('heading', { name: 'Projection 2026' })
     // 80 jours en 30/360, soit 2,7 mois — et non « 3 mois entamés ».
     screen.getByText(/D'après les 2,7 mois écoulés cette année/)
-    expect(valeur('CA encaissé à date')).toBe('600,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('600,00 €')
     expect(valeur('Cotisations appelées à date')).toBe('300,00 €')
-    expect(valeur("CA projeté sur l'année")).toBe('2 700,00 €')
+    expect(valeur("Recettes projetées sur l'année")).toBe('2 700,00 €')
     expect(valeur("Cotisations projetées sur l'année")).toBe('1 350,00 €')
     // L'écart se compare à l'année d'AVANT celle de la projection.
     expect(screen.getAllByText('(-10 % vs 2025)')).toHaveLength(2)
@@ -246,8 +246,8 @@ describe('ClientSimulation — la projection de l’année', () => {
     await monter()
 
     screen.getByRole('heading', { name: 'Projection 2027' })
-    expect(valeur('CA encaissé à date')).toBe('0,00 €')
-    expect(valeur("CA projeté sur l'année")).toBe('—')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('0,00 €')
+    expect(valeur("Recettes projetées sur l'année")).toBe('—')
     expect(valeur("Cotisations projetées sur l'année")).toBe('—')
     screen.getByText(/Moins d'un mois s'est écoulé depuis le 1er janvier/)
     expect(screen.queryAllByText(/vs 2026\)/)).toHaveLength(0)
@@ -269,7 +269,7 @@ describe('ClientSimulation — le chiffre d’affaires encaissé', () => {
     vi.setSystemTime(new Date('2026-03-20T10:00:00Z'))
     poser({ recettes: [recette()], paiements: [encaissement('2026-04-10')] })
     await monter()
-    expect(valeur('CA encaissé à date')).toBe('0,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('0,00 €')
   })
 
   it('compte une recette de décembre encaissée en janvier dans l’année qui commence', async () => {
@@ -277,7 +277,7 @@ describe('ClientSimulation — le chiffre d’affaires encaissé', () => {
     vi.setSystemTime(new Date('2026-03-20T10:00:00Z'))
     poser({ recettes: [recette({ date_piece: '2025-12-29' })], paiements: [encaissement('2026-01-06')] })
     await monter()
-    expect(valeur('CA encaissé à date')).toBe('600,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('600,00 €')
   })
 
   // EN ENGAGEMENT (lib/engagement.ts), la facture fait le chiffre d'affaires, encaissée ou non : la
@@ -288,8 +288,8 @@ describe('ClientSimulation — le chiffre d’affaires encaissé', () => {
     poser({ recettes: [recette()], paiements: [encaissement('2026-04-10')], modeComptable: 'engagement' })
     await monter()
     // Et l'écran dit « facturé » : « encaissé » y serait faux.
-    expect(valeur('CA facturé à date')).toBe('600,00 €')
-    expect(screen.queryByText('CA encaissé à date')).toBeNull()
+    expect(valeur('Facturé à ce jour')).toBe('600,00 €')
+    expect(screen.queryByText('Recettes encaissées à ce jour')).toBeNull()
   })
 
   it('dit la lecture partielle quand les encaissements n’ont pas pu être lus', async () => {
@@ -321,7 +321,7 @@ describe('ClientSimulation — des recettes encaissées par un virement groupé'
     vi.setSystemTime(new Date('2026-03-20T10:00:00Z'))
     poser({ recettes: RECETTES, paiements: [virement('2026-01-06')], reglements: [part('g1', 'r1', 600), part('g2', 'r2', 300)] })
     await monter()
-    expect(valeur('CA encaissé à date')).toBe('900,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('900,00 €')
   })
 
   it('ne compte pas des recettes qu’un virement groupé encaissera plus tard', async () => {
@@ -332,7 +332,7 @@ describe('ClientSimulation — des recettes encaissées par un virement groupé'
       paiements: [virement('2026-04-10')], reglements: [part('g1', 'r1', 600), part('g2', 'r2', 300)],
     })
     await monter()
-    expect(valeur('CA encaissé à date')).toBe('0,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('0,00 €')
   })
 
   it('prévient quand les parts ne sont lues qu’en partie', async () => {
@@ -358,7 +358,7 @@ describe('ClientSimulation — une lecture qui échoue', () => {
 
     screen.getByText(/Tes données n'ont pas pu être affichées en entier/)
     screen.getByText("Tes repères n'ont pas pu être affichés.")
-    expect(screen.queryAllByText("Aucun repère annuel enregistré pour l'instant.")).toHaveLength(0)
+    expect(screen.queryAllByText("Ton cabinet n'a encore enregistré les chiffres d'aucune année passée.")).toHaveLength(0)
   })
 
   it('dit en revanche « aucun repère » quand la liste, lue en entier, est vide', async () => {
@@ -367,7 +367,7 @@ describe('ClientSimulation — une lecture qui échoue', () => {
     poser()
     await monter()
 
-    screen.getByText("Aucun repère annuel enregistré pour l'instant.")
+    screen.getByText("Ton cabinet n'a encore enregistré les chiffres d'aucune année passée.")
     expect(screen.queryAllByText(/n'ont pas pu être affiché/)).toHaveLength(0)
   })
 
@@ -394,7 +394,7 @@ describe('ClientSimulation — la projection muette sur une lecture partielle (R
     faux.muet = { pieces: 1 }
     await monter()
     expect(screen.getByTestId('projection-muette').textContent).toBe(PROJECTION_MUETTE)
-    for (const libelle of ['CA encaissé à date', 'CA projeté sur l\'année', 'Cotisations appelées à date', 'Cotisations projetées sur l\'année']) {
+    for (const libelle of ['Recettes encaissées à ce jour', 'Recettes projetées sur l\'année', 'Cotisations appelées à date', 'Cotisations projetées sur l\'année']) {
       expect(screen.queryByText(libelle), libelle).toBeNull()
     }
     screen.getByText(/Tes données n'ont pas pu être affichées en entier/)
@@ -408,7 +408,7 @@ describe('ClientSimulation — la projection muette sur une lecture partielle (R
     faux.refusees = new Set(['dossiers'])
     await monter()
     expect(screen.getByTestId('projection-muette')).toBeTruthy()
-    expect(screen.queryByText('CA encaissé à date')).toBeNull()
+    expect(screen.queryByText('Recettes encaissées à ce jour')).toBeNull()
   })
 
   it('les repères seuls lus en partie : la projection parle, le bandeau dit les repères', async () => {
@@ -416,7 +416,7 @@ describe('ClientSimulation — la projection muette sur une lecture partielle (R
     faux.refusees = new Set(['references_annuelles'])
     await monter()
     expect(screen.queryByTestId('projection-muette')).toBeNull()
-    expect(screen.getByText('CA encaissé à date')).toBeTruthy()
+    expect(screen.getByText('Recettes encaissées à ce jour')).toBeTruthy()
     screen.getByText(new RegExp(CONSEQUENCE_DES_REPERES_PARTIELS.slice(0, 40)))
   })
 
@@ -442,13 +442,13 @@ describe('ClientSimulation — le montant d’une recette suit le statut TVA du 
   it('compte le hors taxes pour un dossier assujetti', async () => {
     poser({ recettes: [recetteAvecTva()], assujetti: true })
     await monter()
-    expect(valeur('CA encaissé à date')).toBe('500,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('500,00 €')
   })
 
   it('compte la TVA comprise pour un dossier exonéré', async () => {
     poser({ recettes: [recetteAvecTva()], assujetti: false })
     await monter()
-    expect(valeur('CA encaissé à date')).toBe('600,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('600,00 €')
     expect(screen.queryAllByText(/n'ont pas pu être affichées en entier/)).toHaveLength(0)
   })
 
@@ -480,7 +480,7 @@ describe('ClientSimulation — les encaissements affectés sans justificatif', (
     vi.setSystemTime(new Date('2026-03-20T10:00:00Z'))
     poser({ paiements: [affecte('2026-03-10')], categories: [RECETTES] })
     await monter()
-    expect(valeur('CA encaissé à date')).toBe('900,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('900,00 €')
   })
 
   it('sur un dossier assujetti, compte un encaissement taxé au hors taxe — entier quand il ne l’est plus', async () => {
@@ -488,11 +488,11 @@ describe('ClientSimulation — les encaissements affectés sans justificatif', (
     vi.setSystemTime(new Date('2026-03-20T10:00:00Z'))
     poser({ paiements: [affecte('2026-03-10', { montant: 1080, taux_tva: 20 })], categories: [RECETTES], assujetti: true })
     await monter()
-    expect(valeur('CA encaissé à date')).toBe('900,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('900,00 €')
     cleanup()
     poser({ paiements: [affecte('2026-03-10', { montant: 1080, taux_tva: 20 })], categories: [RECETTES], assujetti: false })
     await monter()
-    expect(valeur('CA encaissé à date')).toBe('1 080,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('1 080,00 €')
   })
 
   it('ne compte pas un encaissement à venir, ni un mouvement dont la catégorie n’a pas été lue', async () => {
@@ -500,7 +500,7 @@ describe('ClientSimulation — les encaissements affectés sans justificatif', (
     vi.setSystemTime(new Date('2026-03-20T10:00:00Z'))
     poser({ paiements: [affecte('2026-04-10'), affecte('2026-03-10', { id: 'l-2', categorie_id: 'cat-inconnue' })], categories: [RECETTES] })
     await monter()
-    expect(valeur('CA encaissé à date')).toBe('0,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('0,00 €')
   })
 
   // Une catégorie qui manque à la lecture retire son mouvement du chiffre d'affaires, en silence : la
@@ -546,7 +546,7 @@ describe('ClientSimulation — les encaissements ventilés sur plusieurs comptes
       ventilations: [part('v1', 'cat-recettes', 900), part('v2', null, 50), part('v3', 'cat-frais', -80)],
     })
     await monter()
-    expect(valeur('CA encaissé à date')).toBe('900,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('900,00 €')
   })
 
   it('prévient quand les parts ne sont lues qu’en partie', async () => {
@@ -613,13 +613,13 @@ describe('ClientSimulation — les ventes facturées', () => {
       + 'recettes que ton cabinet a classées sur ton relevé.',
     )
     // La pièce désignée compte : la simulation ne sait pas qu'elle est l'exemplaire d'une facture source.
-    expect(valeur('CA encaissé à date')).toBe('600,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('600,00 €')
   })
 
   it('le dossier n’a pas basculé : aucune facture n’est source, la simulation se tait', async () => {
     await monterAvec(false)
     expect(screen.queryByText(LIGNE)).toBeNull()
-    expect(valeur('CA encaissé à date')).toBe('600,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('600,00 €')
   })
 
   it('le réglage n’a pas pu être lu : la simulation le dit quand même', async () => {
@@ -672,7 +672,7 @@ describe('ClientSimulation — les ventes facturées, le drapeau levé (VF8e)', 
     faux.ventes = { data: { par_mois: { '2026-02': 10000, '2026-05': 5000, '2026-07': 99900 }, sources: [SOURCE] }, error: null }
     await monter()
     // 300 € de la pièce qui n'est pas l'exemplaire d'une source, 100 € et 50 € des mois écoulés ; juillet n'est pas encore là.
-    expect(valeur('CA encaissé à date')).toBe('450,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('450,00 €')
     expect(faux.appels.filter((a) => a.nom === 'ventes_facturees_de_la_simulation'))
       .toEqual([{ nom: 'ventes_facturees_de_la_simulation', args: { p_dossier_id: 'dossier-de-test', p_annee: 2026 } }])
     expect(screen.queryByText(PHRASE)).toBeNull()
@@ -689,7 +689,7 @@ describe('ClientSimulation — les ventes facturées, le drapeau levé (VF8e)', 
     faux.ventes = { data: { par_mois: { '2026-02': 10000, '2026-05': 5000 }, sources: [SOURCE] }, error: null }
     faux.piecesCitees = { data: [PC], error: null }
     await monter()
-    expect(valeur('CA encaissé à date')).toBe('650,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('650,00 €')
     expect(faux.appels.map((a) => a.nom)).not.toContain('pieces_citees_de_la_simulation')
   })
 
@@ -699,7 +699,7 @@ describe('ClientSimulation — les ventes facturées, le drapeau levé (VF8e)', 
     faux.ventes = { data: { par_mois: { '2026-02': 10000, '2026-05': 5000 }, sources: [SOURCE] }, error: null }
     faux.piecesCitees = { data: [PC], error: null }
     await monter()
-    expect(valeur('CA encaissé à date')).toBe('450,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('450,00 €')
     expect(faux.appels.filter((a) => a.nom === 'pieces_citees_de_la_simulation'))
       .toEqual([{ nom: 'pieces_citees_de_la_simulation', args: { p_dossier_id: 'dossier-de-test' } }])
   })
@@ -717,14 +717,14 @@ describe('ClientSimulation — les ventes facturées, le drapeau levé (VF8e)', 
     poserLeve({ modeComptable: 'engagement' })
     faux.ventes = { data: { par_mois: { '2026-06': 12345 }, sources: [SOURCE] }, error: null }
     await monter()
-    expect(valeur('CA facturé à date')).toBe('423,45 €')
+    expect(valeur('Facturé à ce jour')).toBe('423,45 €')
   })
 
   it('un dossier qui n’a pas basculé : rien à compter, la pièce désignée compte comme hier, et la phrase se tait', async () => {
     poserLeve({}, false)
     faux.ventes = { data: { par_mois: {}, sources: [] }, error: null }
     await monter()
-    expect(valeur('CA encaissé à date')).toBe('900,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('900,00 €')
     expect(screen.queryByText(PHRASE)).toBeNull()
   })
 
@@ -734,7 +734,7 @@ describe('ClientSimulation — les ventes facturées, le drapeau levé (VF8e)', 
     await monter()
     expect(screen.getByText(BANDEAU).getAttribute('title')).toBe('ventes facturées refusées : Accès refusé à ce dossier.')
     expect(screen.getByRole('heading', { name: 'Projection 2026' })).toBeTruthy()
-    for (const libelle of ['CA encaissé à date', 'CA projeté sur l\'année', 'Cotisations appelées à date', 'Cotisations projetées sur l\'année']) {
+    for (const libelle of ['Recettes encaissées à ce jour', 'Recettes projetées sur l\'année', 'Cotisations appelées à date', 'Cotisations projetées sur l\'année']) {
       expect(screen.queryByText(libelle)).toBeNull()
     }
     expect(screen.queryByText(/€/)).toBeNull()
@@ -746,7 +746,7 @@ describe('ClientSimulation — les ventes facturées, le drapeau levé (VF8e)', 
     faux.ventes = { data: { par_mois: { '2025-12': 100 }, sources: [] }, error: null }
     await monter()
     expect(screen.getByText(BANDEAU).getAttribute('title')).toBe('ventes facturées illisibles')
-    expect(screen.queryByText('CA encaissé à date')).toBeNull()
+    expect(screen.queryByText('Recettes encaissées à ce jour')).toBeNull()
     screen.getByText(PHRASE)
   })
 
@@ -759,14 +759,14 @@ describe('ClientSimulation — les ventes facturées, le drapeau levé (VF8e)', 
     faux.ventes = { data: { par_mois: { '2026-12': 20000 }, sources: [] }, error: null }
     const { rerender } = render(<ClientSimulation />)
     await screen.findByRole('heading', { name: 'Projection 2026' })
-    expect(valeur('CA encaissé à date')).toBe('200,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('200,00 €')
     vi.setSystemTime(new Date('2027-02-15T10:00:00Z'))
     faux.ventes = { data: { par_mois: { '2027-01': 7000 }, sources: [] }, error: null }
     rerender(<ClientSimulation />)
     // Tant que celles de 2027 ne sont pas revenues, les ventes lues pour 2026 ne valent pas : l'écran attend.
     expect(screen.getByText('Chargement…')).toBeTruthy()
     await screen.findByRole('heading', { name: 'Projection 2027' })
-    expect(valeur('CA encaissé à date')).toBe('70,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('70,00 €')
     expect(faux.appels.filter((a) => a.nom === 'ventes_facturees_de_la_simulation').map((a) => (a.args as { p_annee: number }).p_annee))
       .toEqual([2026, 2027])
   })
@@ -785,11 +785,11 @@ describe('ClientSimulation — les ventes facturées, le drapeau levé (VF8e)', 
     faux.ventes = { data: { par_mois: { '2027-01': 7000 }, sources: [] }, error: null }
     rerender(<ClientSimulation />)
     await screen.findByRole('heading', { name: 'Projection 2027' })
-    expect(valeur('CA encaissé à date')).toBe('70,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('70,00 €')
     // La réponse de 2026 arrive après celle de 2027 : elle n'écrit rien.
     await act(async () => { rendre2026({ data: { par_mois: { '2026-12': 20000 }, sources: [] }, error: null }) })
     expect(screen.getByRole('heading', { name: 'Projection 2027' })).toBeTruthy()
-    expect(valeur('CA encaissé à date')).toBe('70,00 €')
+    expect(valeur('Recettes encaissées à ce jour')).toBe('70,00 €')
     expect(faux.appels.filter((a) => a.nom === 'ventes_facturees_de_la_simulation').map((a) => (a.args as { p_annee: number }).p_annee))
       .toEqual([2026, 2027])
   })
@@ -811,21 +811,21 @@ describe('ClientSimulation — les ventes facturées, le drapeau levé (VF8e)', 
 // demandée —, la projection est celle d'hier, et la simulation dit qu'elle ne compte pas les recettes en espèces, pour un
 // dossier en trésorerie, le seul qui en tienne une. Le drapeau baissé, la phrase se tait (tous les cas ci-dessus).
 describe('ClientSimulation — la caisse, le drapeau levé', () => {
-  const PHRASE = 'Cette simulation ne compte pas tes recettes en espèces : ta caisse est tenue par ton cabinet, et ta session ne la lit pas.'
+  const PHRASE = 'Cette simulation ne compte pas tes recettes en espèces : ta caisse n’y entre pas.'
 
   it('dit qu’elle ne compte pas les espèces, sans lire la caisse ni changer un chiffre', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-03-20T10:00:00Z'))
     poser({ recettes: [recette()] })
     await monter()
-    const avant = valeur('CA encaissé à date')
+    const avant = valeur('Recettes encaissées à ce jour')
     expect(screen.queryByText(PHRASE)).toBeNull()
     cleanup()
     drapeauCaisse.leve = true
     poser({ recettes: [recette()] })
     await monter()
     expect(screen.getByText(PHRASE)).toBeTruthy()
-    expect(valeur('CA encaissé à date')).toBe(avant)
+    expect(valeur('Recettes encaissées à ce jour')).toBe(avant)
     expect(Object.keys(faux.parTable)).not.toContain('operations_caisse')
   })
 

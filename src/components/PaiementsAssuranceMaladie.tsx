@@ -317,7 +317,7 @@ function ListeDesImports({ espace, imports, paiements, enCours, associes, rempla
         </table>
       </div>
       {rejetsNonDits && <p className="muted" style={{ margin: '6px 0 0', fontSize: '0.85rem' }}>{EXPLICATION_DES_REJETS_NON_DITS}</p>}
-      {unAssocie && <p className="muted" style={{ margin: '6px 0 0', fontSize: '0.85rem' }}>{`Associé au relevé : ${refusDuRetraitDImportDit(espace)}`}</p>}
+      {unAssocie && <p className="muted" style={{ margin: '6px 0 0', fontSize: '0.85rem' }}>{`Associé au relevé. ${refusDuRetraitDImportDit(espace)}`}</p>}
       {enConfirmation && (
         <div role="alert" style={{ marginTop: 10 }}>
           <p style={{ marginTop: 0 }}>
@@ -538,7 +538,9 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
 
         {fichier && 'texte' in fichier && (
           <>
-            <p className="muted" style={{ marginTop: 0 }}>{`Encodage : ${LIBELLES_ENCODAGE[fichier.encodage]}.`}</p>
+            {/* L'encodage dit au cabinet ; au praticien, « marque d'ordre » et « octets » ne disent rien (relecture du parcours du
+                praticien à 390 px, 04/12/2026) : les noms des colonnes, montrés juste après, lui disent si son fichier se lit. */}
+            {espace === 'cabinet' && <p className="muted" style={{ marginTop: 0 }}>{`Encodage : ${LIBELLES_ENCODAGE[fichier.encodage]}.`}</p>}
             <div className="field-row">
               <div className="field">
                 <label htmlFor="paiements-am-separateur">Séparateur des colonnes</label>

@@ -1986,8 +1986,10 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
   /* « Retour » en tête de la barre du haut, le logo à sa suite : le menu « … » reste poussé à droite, et un nom de cabinet
      long se coupe en points de suspension plutôt que de pousser la barre hors de l'écran. */
   .bouton-retour-panneau { display: none; }
+  /* 40 px de haut, comme le menu « … » à sa droite : à 34, « Retour » passait sous la cible du doigt (relecture du parcours du
+     praticien à 390 px, 04/12/2026). */
   .bouton-retour-barre-haut {
-    display: inline-flex; height: 34px; padding: 0 10px 0 6px; margin-right: 10px;
+    display: inline-flex; height: 40px; padding: 0 10px 0 6px; margin-right: 10px;
     border: 1px solid var(--color-border); background: var(--color-surface);
   }
   .bouton-retour-barre-haut ~ .logo { min-width: 0; }

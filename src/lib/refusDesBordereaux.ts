@@ -97,10 +97,12 @@ export const REFUS_D_UN_BORDEREAU_LU_AU_CLIENT_AVEC_MA_BANQUE = `${DEBUT_DU_REFU
 export const REFUS_D_UN_BORDEREAU_LU_AU_CLIENT = `${DEBUT_DU_REFUS_LU}${CONSIGNE_SANS_MA_BANQUE}`
 
 /** Le refus d'un bordereau reconnu à sa forme, aux mots du client, quand il voit la section du facturé dans « Ma banque ». */
-export const REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE = `${DEBUT_DU_REFUS} ; `
-  + 'pour en importer les totaux, ouvre « Ma banque », section « Facturé à l’assurance maladie » : le fichier y est lu sur ton '
-  + 'appareil sans être envoyé (un bordereau ne se photographie pas : il s’enregistre en PDF depuis ton logiciel de '
-  + 'télétransmission)'
+// En phrases courtes : sur un téléphone, une seule phrase à cinq deux-points ne se lisait pas (relecture du parcours du praticien
+// à 390 px, 04/12/2026). La consigne d'abord, puis où importer.
+export const REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE = `${DEBUT_DU_REFUS}. `
+  + 'Un bordereau ne se photographie pas : il s’enregistre en PDF depuis ton logiciel de télétransmission. Pour en importer '
+  + 'les totaux, ouvre « Ma banque », section « Facturé à l’assurance maladie » : le fichier y est lu sur ton appareil, sans '
+  + 'être envoyé'
 
 /** Le même, sans le renvoi : ce que `deposerFichier` rend, le côté fermé. */
 export const REFUS_D_UN_BORDEREAU_AU_CLIENT = `${DEBUT_DU_REFUS} (${CONSIGNE_SANS_MA_BANQUE})`

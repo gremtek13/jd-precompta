@@ -210,8 +210,8 @@ describe('le facturé à l’assurance maladie, à l’écran', () => {
     await ouvrirEtChoisir('lot.pdf')
     fireEvent.click(screen.getByRole('button', { name: 'Importer 1 lot' }))
     const confirmation = lisible(within(fenetre()).getByRole('status').textContent)
-    expect(confirmation).toMatch(/^2 totaux du facturé partent en base — 1 lot créé le 05\/10\/2026/)
-    expect(confirmation).toContain('restent dans tes fichiers, sur ton ordinateur')
+    expect(confirmation).toMatch(/^2 totaux du facturé partent dans ton espace — 1 lot créé le 05\/10\/2026/)
+    expect(confirmation).toContain('restent dans tes fichiers, sur ton appareil')
     const confirmer = screen.getByRole('button', { name: 'Confirmer l’import' })
     act(() => { fireEvent.click(confirmer); fireEvent.click(confirmer) })
     expect(faux.appels).toEqual([{

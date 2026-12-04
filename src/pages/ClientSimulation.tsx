@@ -297,12 +297,13 @@ export default function ClientSimulation() {
             <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
               <div>
                 {/* En engagement, la facture fait le chiffre d'affaires, encaissée ou non : « encaissé » y
-                    serait faux (lib/rattachement.ts). */}
-                <span className="muted" style={{ display: 'block' }}>{modeComptable === 'engagement' ? 'CA facturé à date' : 'CA encaissé à date'}</span>
+                    serait faux (lib/rattachement.ts). « CA » est un mot du cabinet : au praticien, ce qu'il a encaissé ou
+                    facturé (relecture du parcours du praticien à 390 px, 04/12/2026). */}
+                <span className="muted" style={{ display: 'block' }}>{modeComptable === 'engagement' ? 'Facturé à ce jour' : 'Recettes encaissées à ce jour'}</span>
                 <strong>{formatMoney(projection.ca)}</strong>
               </div>
               <div>
-                <span className="muted" style={{ display: 'block' }}>CA projeté sur l'année</span>
+                <span className="muted" style={{ display: 'block' }}>Recettes projetées sur l'année</span>
                 <strong>{projection.caProjete === null ? '—' : formatMoney(projection.caProjete)}</strong>
                 {projection.caProjete !== null && referenceN1?.chiffre_affaires != null && (
                   <span className="muted" style={{ marginLeft: 8 }}>({ecartPct(projection.caProjete, referenceN1.chiffre_affaires)} vs {annee - 1})</span>
@@ -337,7 +338,7 @@ export default function ClientSimulation() {
       <div className="card table-scroll" style={{ padding: 0, marginBottom: 20 }}>
         {references.length === 0 ? (
           <div className="empty-state">
-            {referencesIncompletes ? "Tes repères n'ont pas pu être affichés." : "Aucun repère annuel enregistré pour l'instant."}
+            {referencesIncompletes ? "Tes repères n'ont pas pu être affichés." : "Ton cabinet n'a encore enregistré les chiffres d'aucune année passée."}
           </div>
         ) : (
           <table>

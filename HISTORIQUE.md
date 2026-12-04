@@ -58103,3 +58103,14 @@ nul reste à la fenêtre. L'encart « Facture électronique » sans adresse disa
 manque » et dans sa ligne : la ligne n'existe plus sans adresse (`phraseSansAdresse` retirée). La tuile « À encaisser » à 0 devant
 M2026-0040 impayée : `pastilleEncaissement` se tait quand le statut « Encaissée » est sans objet (dossier exonéré, particulier ; d3,
 gardé par `tuilesVentes.test.ts`) — la liste non plus ne dit pas « À encaisser » ; rien changé, ENC-Q1 rendue au cabinet.
+
+### 04/12/2026 — LE PARCOURS DU PRATICIEN DE SANTÉ AU TÉLÉPHONE, RELU
+
+(Agent dev, banc à 390 × 844, dossier infirmier.) Corrigé : la carte des pièces jointes écartées dit « ci-dessus » ; « Je l’ai
+payée en espèces » (un geste) ; le refus d'un bordereau en phrases courtes ; « Mes pièces » dit l'envoi en cours et ramène son
+message à la vue ; « Associé au relevé. » ; l'encodage au cabinet seul ; « dans ton espace », « sur ton appareil » dans les
+confirmations NOEMIE et BOR ; « d’août » ; « Ma simulation » sans « CA » ni « session » ; un tiret avant le fichier joint d'une
+réponse ; « double vérification » ; « Retour » à 40 px. Décrit : les sections de l'assurance maladie au bas de « Ma banque », sous
+tout le relevé ; un virement CPAM « sans justificatif » qui invite à envoyer une facture ; « Mon année » en douze cartes ; une
+demande sans dépôt direct ; neuf entrées dans la barre du bas ; la CVAE dans « Mon échéancier » ; « brouillard » ; « Glisse tes
+fichiers ici » ; le défilement non rendu au retour. Connexion invisible au banc, code relu.

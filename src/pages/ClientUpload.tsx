@@ -148,6 +148,13 @@ export default function ClientUpload() {
   // React peut interrompre. Elle ne filtre toujours que l'AFFICHAGE.
   const rechercheDifferee = useDeferredValue(recherche)
   const [error, setError] = useState<string | null>(null)
+  // Relecture du parcours du praticien à 390 px (04/12/2026) : après « Prendre une photo », le refus ou l'avis de lecture
+  // s'écrivait sous la zone de dépôt, hors de l'écran du téléphone, et le praticien ne voyait rien venir. Le message qui
+  // paraît se ramène à la vue ; `?.` : jsdom ne connaît pas `scrollIntoView`.
+  const retourDuDepot = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (error !== null || avisDeLecture !== null) retourDuDepot.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [error, avisDeLecture])
   // Les précisions du dossier, chargées en une fois. Une requête par ligne de la liste en produirait
   // autant que de dépôts, pour un écran que le client ouvre sur son téléphone.
   const [commentaires, setCommentaires] = useState<PieceCommentaire[]>([])
@@ -579,6 +586,11 @@ export default function ClientUpload() {
             />
           </label>
         </div>
+        {enCours.length > 0 && (
+          <p className="muted" role="status" data-testid="envoi-en-cours" style={{ margin: '10px 0 0' }}>
+            {enCours.length === 1 ? 'Envoi en cours d’un fichier…' : `Envoi en cours de ${enCours.length} fichiers…`}
+          </p>
+        )}
         {adresseCollecte && (
           <div className="adresse-collecte-client">
             <p className="muted">{ENVOI_PAR_EMAIL}</p>
@@ -597,8 +609,10 @@ export default function ClientUpload() {
         <p className="error-text" title={lectureAdresse.motif} style={{ marginTop: -8, marginBottom: 14 }}>{ADRESSE_ILLISIBLE}</p>
       )}
 
-      {error && <p className="error-text" style={{ marginBottom: 14 }}>{error}</p>}
-      {avisDeLecture && <p className="muted" role="status" style={{ marginBottom: 14 }}>{avisDeLecture}</p>}
+      <div ref={retourDuDepot}>
+        {error && <p className="error-text" style={{ marginBottom: 14 }}>{error}</p>}
+        {avisDeLecture && <p className="muted" role="status" style={{ marginBottom: 14 }}>{avisDeLecture}</p>}
+      </div>
 
       {/* Le dépôt en tête (relecture à 390 px, 04/12/2026) : sur le téléphone, le praticien vient d'abord déposer ; les pièces
           jointes écartées, repliées, et ce qu'il reste à envoyer viennent après. */}

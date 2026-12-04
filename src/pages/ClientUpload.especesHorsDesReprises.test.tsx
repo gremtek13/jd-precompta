@@ -145,7 +145,7 @@ describe('le drapeau baissé', () => {
   it('« Mes pièces » est celle d’hier : la liste ne se lit pas, la vente se paie comme hier', async () => {
     DRAPEAU_DES_ESPECES_DU_CLIENT.ESPECES_DU_CLIENT_HORS_DES_REPRISES_PREVUES = false
     await monter()
-    fireEvent.click(await within(ligneDe('note-honoraires.pdf')).findByRole('button', { name: 'Encaissée en espèces dans ta caisse' }))
+    fireEvent.click(await within(ligneDe('note-honoraires.pdf')).findByRole('button', { name: 'Je l’ai encaissée en espèces' }))
     expect(screen.getByLabelText('Jour où tu as reçu les espèces')).toBeTruthy()
     expect(screen.queryByText(REFUS_DES_ESPECES_DU_CLIENT.modele)).toBeNull()
     expect(lectureDeLaListe()).toEqual([])
@@ -155,17 +155,17 @@ describe('le drapeau baissé', () => {
 describe('le drapeau levé', () => {
   it('la liste se lit avec la caisse, pour la société affichée', async () => {
     await monter()
-    await within(ligneDe('note-honoraires.pdf')).findByRole('button', { name: 'Encaissée en espèces dans ta caisse' })
+    await within(ligneDe('note-honoraires.pdf')).findByRole('button', { name: 'Je l’ai encaissée en espèces' })
     expect(lectureDeLaListe()).toEqual(['pieces_hors_de_la_caisse_du_client:d1'])
   })
 
   it('sur la pièce qu’elle porte : la phrase de la base avant le clic, ni formulaire ni « Enregistrer » ; l’autre pièce se paie', async () => {
     await monter()
-    fireEvent.click(await within(ligneDe('note-honoraires.pdf')).findByRole('button', { name: 'Encaissée en espèces dans ta caisse' }))
+    fireEvent.click(await within(ligneDe('note-honoraires.pdf')).findByRole('button', { name: 'Je l’ai encaissée en espèces' }))
     expect(screen.getByText(REFUS_DES_ESPECES_DU_CLIENT.modele)).toBeTruthy()
     expect(screen.queryByLabelText('Jour où tu as reçu les espèces')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
-    fireEvent.click(within(ligneDe('facture-fournisseur.pdf')).getByRole('button', { name: 'Payée en espèces de ta caisse' }))
+    fireEvent.click(within(ligneDe('facture-fournisseur.pdf')).getByRole('button', { name: 'Je l’ai payée en espèces' }))
     expect(screen.getByLabelText('Jour où tu as payé')).toBeTruthy()
     expect(screen.queryByText(REFUS_DES_ESPECES_DU_CLIENT.modele)).toBeNull()
     expect(faux.ecritures).toEqual([])
@@ -200,7 +200,7 @@ describe('le drapeau levé', () => {
     await act(async () => { await Promise.resolve() })
     expect(screen.queryByRole('button', { name: /espèces/ })).toBeNull()
     await act(async () => { for (const r of faux.horsEnAttente.splice(0)) r() })
-    await within(ligneDe('facture-fournisseur.pdf')).findByRole('button', { name: 'Payée en espèces de ta caisse' })
+    await within(ligneDe('facture-fournisseur.pdf')).findByRole('button', { name: 'Je l’ai payée en espèces' })
   })
 
   it('la liste ratée : la phrase de l’échec, aucun geste de la caisse', async () => {
@@ -214,7 +214,7 @@ describe('le drapeau levé', () => {
   it('après un geste, la liste se relit avec la caisse', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await monter()
-    fireEvent.click(await within(ligneDe('facture-fournisseur.pdf')).findByRole('button', { name: 'Payée en espèces de ta caisse' }))
+    fireEvent.click(await within(ligneDe('facture-fournisseur.pdf')).findByRole('button', { name: 'Je l’ai payée en espèces' }))
     fireEvent.change(screen.getByLabelText('Jour où tu as payé'), { target: { value: '2026-03-12' } })
     fireEvent.change(screen.getByLabelText('Montant de tes espèces (€)'), { target: { value: '10' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' })) })

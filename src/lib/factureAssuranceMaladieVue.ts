@@ -177,13 +177,17 @@ export function refusDuFactureDit(raison: string, espace: EspaceVentes): string 
  * puis ce qui ne part pas.
  */
 export function confirmationDeLImportDuFacture(r: ResumeDuFacture, nombreDeTotaux: number, espace: EspaceVentes): string {
+  // « En base », « l'appel », « une clé de ce dossier » sont des mots du cabinet : au praticien, ce qui part et ce qui en reste
+  // se disent sans eux (relecture à 390 px, 04/12/2026), la règle inchangée.
   const partent = `${nombreDeTotaux} ${nombreDeTotaux > 1 ? 'totaux' : 'total'} du facturé `
-    + `${nombreDeTotaux > 1 ? 'partent' : 'part'} en base — ${resumeDit(r).replace(/\.$/, '')}.`
-  const numeros = ' Les numéros des lots partent avec l’appel, pour la seule empreinte que la base en garde sous une clé de '
-    + 'ce dossier, afin qu’un lot ne s’importe pas deux fois ; aucun numéro n’est écrit en base.'
+    + `${nombreDeTotaux > 1 ? 'partent' : 'part'} ${espace === 'client' ? 'dans ton espace' : 'en base'} — ${resumeDit(r).replace(/\.$/, '')}.`
+  const numeros = espace === 'client'
+    ? ' Les numéros des lots ne servent qu’à reconnaître un lot déjà importé : seule une empreinte en est gardée, jamais le numéro.'
+    : ' Les numéros des lots partent avec l’appel, pour la seule empreinte que la base en garde sous une clé de '
+      + 'ce dossier, afin qu’un lot ne s’importe pas deux fois ; aucun numéro n’est écrit en base.'
   const reste = espace === 'client'
     ? ' Rien d’autre ne part : les noms, les numéros d’assuré, les dates de soins, les numéros de facture et chaque ligne de '
-      + 'tes bordereaux restent dans tes fichiers, sur ton ordinateur. Tout ou rien : si la base refuse un lot, rien ne s’importe.'
+      + 'tes bordereaux restent dans tes fichiers, sur ton appareil. Tout ou rien : si un seul lot est refusé, rien ne s’importe.'
     : ' Rien d’autre ne part : les noms, les numéros d’assuré, les dates de soins, les numéros de facture et chaque ligne des '
       + 'bordereaux restent dans les fichiers, sur cet ordinateur. Tout ou rien : si la base refuse un lot, rien ne s’importe.'
   return partent + numeros + reste

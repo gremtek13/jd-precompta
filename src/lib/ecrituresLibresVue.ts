@@ -136,7 +136,7 @@ export function simulationTaitLesEcrituresLibres(mode: ModeComptableDeLEcriture,
   return prevues && mode === 'tresorerie'
 }
 export const PHRASE_DE_LA_SIMULATION =
-  'Cette simulation ne compte pas les écritures que ton cabinet passe lui-même (ses opérations diverses) : elles peuvent changer '
+  'Cette simulation ne compte pas les écritures que ton cabinet passe lui-même dans ta comptabilité : elles peuvent changer '
   + 'le résultat qu’il déclarera.'
 
 // ── La saisie ───────────────────────────────────────────────────────────────────────────────────────────────────────────

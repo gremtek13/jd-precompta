@@ -219,8 +219,10 @@ export function confirmationDeLImport(imp: ImportAEnvoyer, enBase: readonly Paie
   const nouveaux = paiementsInseres(imp, enBase)
   const passes = imp.paiements.filter((p) => !nouveaux.includes(p))
   const periode = periodeDeLImport(imp, enBase)
-  const partent = nouveaux.length === 0 || periode === null ? 'Aucun paiement nouveau ne part en base.'
-    : `${pluriel(nouveaux.length, 'paiement')} de l’assurance maladie ${nouveaux.length > 1 ? 'partent' : 'part'} en base, `
+  // « En base » est un mot du cabinet : au praticien, ses chiffres partent « dans ton espace » (relecture à 390 px, 04/12/2026).
+  const ou = espace === 'client' ? 'dans ton espace' : 'en base'
+  const partent = nouveaux.length === 0 || periode === null ? `Aucun paiement nouveau ne part ${ou}.`
+    : `${pluriel(nouveaux.length, 'paiement')} de l’assurance maladie ${nouveaux.length > 1 ? 'partent' : 'part'} ${ou}, `
       + `${periodeDite(periode)}, pour ${montantDit(totalDesPaiements(nouveaux))} au total ; ${rejetsDuFichierDits(imp.rejets)}.`
   const passesDits = passes.length > 0
     ? ` ${pluriel(passes.length, 'paiement')} déjà ${passes.length > 1 ? 'importés' : 'importé'} aux mêmes chiffres `
@@ -229,7 +231,7 @@ export function confirmationDeLImport(imp: ImportAEnvoyer, enBase: readonly Paie
     : ''
   const reste = espace === 'client'
     ? ' Rien d’autre ne part : les noms, les numéros de sécurité sociale, les actes, les numéros de facture et de lot restent '
-      + 'dans ton fichier, sur ton ordinateur. Tout ou rien : si la base refuse un paiement, rien ne s’importe.'
+      + 'dans ton fichier, sur ton appareil. Tout ou rien : si un seul paiement est refusé, rien ne s’importe.'
     : ' Rien d’autre ne part : les noms, les numéros de sécurité sociale, les actes, les numéros de facture et de lot restent '
       + 'dans le fichier, sur cet ordinateur. Tout ou rien : si la base refuse un paiement, rien ne s’importe.'
   return partent + passesDits + reste
@@ -241,7 +243,7 @@ export function phraseApresLImport(espace: EspaceVentes): string {
   return espace === 'client'
     ? 'Importé. Seuls les chiffres ont été gardés — par journée comptable, organisme et part, le montant et le nombre de '
       + 'factures — ; aucune ligne de ton fichier n’a quitté ton navigateur. Tu peux maintenant supprimer ce fichier de ton '
-      + 'ordinateur : il porte les données de tes patients, et il n’est plus utile ici.'
+      + 'appareil : il porte les données de tes patients, et il n’est plus utile ici.'
     : 'Importé. Seuls les chiffres ont été gardés — par journée comptable, organisme et part, le montant et le nombre de '
       + 'factures — ; aucune ligne du fichier n’a quitté ce navigateur. Le fichier peut maintenant être supprimé de cet '
       + 'ordinateur : il porte les données des patients du praticien, et il n’est plus utile ici.'
