@@ -1213,7 +1213,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   `attribuer_numero_facture` ne sont exécutées par aucun rôle ; une lecture ne rend que ce que son essai vérifie. À
   revérifier : qu'une NOUVELLE fonction `SECURITY DEFINER` n'écrive pas sans contrôle interne.
 - `rls_enabled_no_policy` sur `super_admins`, `superpdp_credentials`, `facture_numerotation`, `devis_numerotation`,
-  `connexions_bancaires`, `connexions_plateformes`, `originaux_liberes`, `contacts_numerotation`, `consommations_de_l_assistant`, `cles_des_lots_teletransmission`, `lots_teletransmission_importes` : volontaire. `function_search_path_mutable` sur `retour_declencheur` : bénin (`immutable`,
+  `connexions_bancaires`, `connexions_plateformes`, `originaux_liberes`, `contacts_numerotation`, `consommations_de_l_assistant`, `cles_des_lots_teletransmission`, `lots_teletransmission_importes`, `lectures_directes_d_extract_piece`, `receptions_reservees` : volontaire. `function_search_path_mutable` sur `retour_declencheur` : bénin (`immutable`,
   ne nomme aucun objet).
 
 ### Base de données et schéma

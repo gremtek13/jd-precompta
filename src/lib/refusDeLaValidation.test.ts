@@ -90,6 +90,7 @@ const BANQUE_PARTAGEE = ['banque-partagee-retenue', 'ouverture-suivante-retenue'
 // deux filets de l'ouverture (259, pour l'exercice validé ; 261, différé, pour le suivant) ; le filet de la banque partagée
 // (264, différé, MCBR2-Q2) lit les soldes du 31 décembre (`soldes_des_comptes_au_trente_et_un`, qui ne refuse rien) et refuse
 // lui-même.
+const HORS_RLS_DE_LA_VALIDATION = 'L’insertion dans `exercices_valides` vient de `valider_exercice` (security definer) : `row_security_active` y est faux, la porte ne juge rien.'
 const REFUS_DES_DECLENCHEURS: Readonly<Record<string, Readonly<Record<string, Sort>>>> = {
   garder_frontiere_de_la_tenue: {
     "Le module « Tenue et déclarations » n'est pas ouvert au cabinet de ce dossier : ni validation d'exercice, ni situation publiée, ni écriture libre.": { ecran: 'L’onglet Clôture, où vit la carte de validation, est du module `tenue` (`MODULE_DES_ONGLETS`) : sans lui, il ne se monte pas.' },
@@ -104,6 +105,13 @@ const REFUS_DES_DECLENCHEURS: Readonly<Record<string, Readonly<Record<string, So
     "Le solde au % du compte bancaire « % » ne se lit sur aucun de ses relevés contrôlés : importer le relevé qui finit ce jour-là, ou celui qui le couvre, avant d'éclater l'ouverture de la banque.": { prealables: BANQUE_PARTAGEE },
     "Les relevés du compte bancaire « % » disent des soldes différents au % : l'un d'eux ne dit pas le bon, et l'ouverture de la banque ne s'éclate pas.": { prealables: BANQUE_PARTAGEE },
     "Les soldes des relevés au % (% €) ne font pas l'ouverture du compte % (% €) : l'ouverture de la banque ne s'éclate pas entre ses comptes.": { prealables: BANQUE_PARTAGEE },
+  },
+  // La porte devant les gardes (291, posée sur `exercices_valides` avec la garde du dossier conservé) et cette garde.
+  acces_avant_les_gardes: {
+    'new row violates row-level security policy for table "%"': { inatteignable: HORS_RLS_DE_LA_VALIDATION },
+  },
+  garder_dossier_conserve: {
+    'Ce dossier est conservé jusqu’au % : %. La conservation se lève dans l’onglet Informations.': { ecran: 'La carte « Le départ du client » (onglet Informations) dit, avant la pose, dans sa confirmation et tant que la conservation court, que le dossier ne reçoit plus de validation (`ceQueDitLaConservation`, `confirmationDeLaConservation`) ; Clôture ne le redit pas, le refus de la base le dit à ses mots.' },
   },
   ouverture_eclatee_attendue: {
     "L'exercice % n'a pas encore d'ouverture : elle s'écrira à la validation de l'exercice %, et l'ouverture de la banque s'éclatera ensuite entre ses comptes.": { prealables: ECLATEMENT },
@@ -122,6 +130,9 @@ const DECLENCHEURS: Readonly<Record<string, SortDuDeclencheur>> = {
   'exercices_valides.exercices_valides_ouverture_eclatee': { fonction: 'garder_ouverture_eclatee_a_la_validation', refus: true },
   'exercices_valides.exercices_valides_ouverture_suivante': { fonction: 'garder_ouverture_suivante_a_la_validation', refus: true },
   'exercices_valides.exercices_valides_releves_de_la_banque_partagee': { fonction: 'garder_banque_partagee_a_la_validation', refus: true },
+  'exercices_valides._acces_avant_les_gardes': { fonction: 'acces_avant_les_gardes', raison: HORS_RLS },
+  'exercices_valides.exercices_valides_dossier_conserve': { fonction: 'garder_dossier_conserve', refus: true },
+  'ecritures_brouillon.ecritures_brouillon_dossier_conserve': { fonction: 'garder_dossier_conserve', raison: 'Un `insert or update of dossier_id` : la validation n’insère aucune écriture et ne change le dossier d’aucune.' },
   'a_nouveaux._acces_avant_les_gardes': { fonction: 'acces_avant_les_gardes', raison: HORS_RLS },
   'ecritures_brouillon._acces_avant_les_gardes': { fonction: 'acces_avant_les_gardes', raison: HORS_RLS },
   'soldes_reportes._acces_avant_les_gardes': { fonction: 'acces_avant_les_gardes', raison: HORS_RLS },

@@ -57768,3 +57768,15 @@ départ avant d'offrir la suppression, son état d'avant joué par un accesseur.
 migration appliquée sous `proprietaire` : dérive `31365c91…` (celle de la production), inventaire 4 014 `309f7171…`, socle 85
 inchangé ; `departDuClient.sql` 49/49, 4 mutations sur 4 — les quatre fautes relevées quand le bloc était joué sous `postgres`
 tombent ; `rls.sql` entier, 342 invariants sans faute, 207 mutations sur 207, le bloc DP joué.
+
+### 04/12/2026 — LA GARDE DU DOSSIER CONSERVÉ AU REGISTRE DES REFUS DE LA VALIDATION, NAVTEL-Q1 ET NDFAUTO-Q1
+
+La 291 pose sur `exercices_valides` la porte `_acces_avant_les_gardes` et `exercices_valides_dossier_conserve`, et sur
+`ecritures_brouillon` sa jumelle : `refusDeLaValidation.test.ts`, qui part de l'export, virait au rouge (la suite entière seule
+le voyait). Rangés : la porte hors de la RLS sous `valider_exercice` ; le refus « Ce dossier est conservé jusqu'au … » dit par
+la carte « Le départ du client » (avant la pose, à la confirmation, tant que la conservation court), Clôture ne le redisant pas
+avant le clic — à faire : un avis du dossier conservé dans la coque du dossier et un préalable. Le contrôle de santé de la
+production à 291 (lecture seule) : aucun 5xx, aucune table neuve sans RLS, aucune fonction neuve ouverte à `anon` ; les deux
+journaux de 282 ajoutés à la liste des advisors volontaires. Réponses du cabinet du 04/12/2026 : NAVTEL-Q1 (A), les cinq écrans
+du client restent atteints par les tuiles de l'accueil sur téléphone ; NDFAUTO-Q1 (A), la règle de la 288 reste (un accès
+« Achats » peut approuver sa propre note), sans migration.
