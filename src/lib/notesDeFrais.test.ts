@@ -5,7 +5,8 @@ import { indemniteKilometriqueCentimes } from './baremeKilometrique'
 import { racinesDuDirigeantNonAssocieSelon } from './dirigeantAu468'
 import {
   centimesDesKilometres, depassementDeLaPremiereTranche, ETATS_DES_NOTES, MOYENS_DE_REMBOURSEMENT, NATURES_DE_FRAIS,
-  NOTES_DE_FRAIS_PREVUES, REFUS_DES_NOTES, refusDeLaSaisie, ROLE_DU_PERSONNEL, type SaisieDeNote, TABLES_DES_NOTES_DE_FRAIS,
+  NOTES_DE_FRAIS_PREVUES, REFUS_DES_NOTES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU, refusDeLaSaisie, ROLE_DU_PERSONNEL, type SaisieDeNote,
+  TABLES_DES_NOTES_DE_FRAIS,
 } from './notesDeFrais'
 import { ROLES_COMPTABLES } from './planComptable'
 
@@ -93,6 +94,23 @@ describe('les refus, sous les mots de la base et dans son ordre', () => {
     const rangs = ordre.map((m) => texte.indexOf(enSql(m)))
     for (const [i, r] of rangs.entries()) expect(r, ordre[i]).toBeGreaterThanOrEqual(0)
     expect([...rangs].sort((a, b) => a - b)).toEqual(rangs)
+  })
+
+  it('NDFREF (295) récrit le refus sous les mêmes mots, dans le même ordre, et libère le justificatif ; le drapeau suit l’export', () => {
+    // `refus_libere_le_justificatif` remplace `refuser_note_de_frais` et `garder_note_de_frais` (en production depuis le
+    // 04/12/2026) : le corps en vigueur du refus est le sien, et le module doit le suivre comme il suit celui de 288.
+    const nom = readdirSync(SCHEMA).find((n) => /^\d{14}_refus_libere_le_justificatif\.sql$/.test(n))
+    expect(REFUS_LIBERE_LE_JUSTIFICATIF_PREVU).toBe(nom !== undefined)
+    expect(REFUS_LIBERE_LE_JUSTIFICATIF_PREVU).toBe(true)
+    const texte = readFileSync(new URL(nom!, SCHEMA), 'utf8')
+    const debut = texte.indexOf('create or replace function public.refuser_note_de_frais(')
+    expect(debut).toBeGreaterThanOrEqual(0)
+    const refus = texte.slice(debut, texte.indexOf('\n$$;', debut))
+    const R = REFUS_DES_NOTES
+    const rangs = [R.accesNote, R.pasSoumise, R.version, R.motifDuRefus].map((m) => refus.indexOf(enSql(m)))
+    for (const r of rangs) expect(r).toBeGreaterThanOrEqual(0)
+    expect([...rangs].sort((a, b) => a - b)).toEqual(rangs)
+    expect(refus).toMatch(/piece_id = null/)
   })
 
   it('les décisions : l’accès, puis l’état, puis la version, puis la saisie', () => {

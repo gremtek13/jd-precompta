@@ -1,4 +1,4 @@
--- RETOUR DE `refus_libere_le_justificatif` (supabase/preparees/20261204130000, NDFREF-Q1 (A)) : les corps d'hier de
+-- RETOUR DE `refus_libere_le_justificatif` (supabase/schema/20261204203955, 295, NDFREF-Q1 (A)) : les corps d'hier de
 -- `garder_note_de_frais` et de `refuser_note_de_frais`, et leurs commentaires, tels que `notes_de_frais` (288) les a posés.
 -- Rien n'est effacé : aucune ligne, aucune table. Les notes refusées dont le justificatif a été libéré le restent (la garde
 -- d'hier n'exige rien d'une note refusée sans pièce) ; le refus suivant, lui, garde de nouveau sa pièce.

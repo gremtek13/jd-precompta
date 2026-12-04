@@ -59395,3 +59395,16 @@ de Clôture (`lectures: 'de_l_appelant'`, `chargerAvec`) ; chacun reçoit sa cop
 **Restent en double**, et pourquoi : catégories, reprise et véhicules (triés autrement, petites tables) ; factures émises (colonnes
 différentes) ; comptes bancaires (relus APRÈS le relevé, et par `useBanquesDuDossier`) ; contrôles des relevés, cotisations et écritures
 libres, chacune par un troisième lecteur d'une autre forme. Les chiffres affichés et les tests d'écran existants sont inchangés.
+
+### 04/12/2026 — NDFREF EN PRODUCTION (295)
+
+`refus_libere_le_justificatif` appliquée par l'outil sur l'accord du cabinet (NDFREF-migration (A)), sous `20261204203955` : la ligne
+d'historique, une seule instruction de 12 483 caractères, `da819253…`, égale à la préparée ; rangée dans `supabase/schema/`, texte inchangé à
+l'octet, son retour dans `preparees/retour/`, retirée du tableau du banc (23). En production : `garder_note_de_frais` `3964d0f0…`,
+`refuser_note_de_frais` `7e9c2dc3…` ; les trois contrôles égaux au dépôt — dérive 295 `968e3b3b…`, socle 85 `9f871c56…`, inventaire 4 014
+`309f7171…`. Aucune préparée restante ne remplace l'un des deux corps (B6a et B6c n'y touchent pas). Sur une copie de `copie_a_293` portée à
+295 (PC6 sous `proprietaire` puis NDFREF, chacune sous sa ligne d'historique ; supprimée ensuite) : les mêmes valeurs ;
+`refusLibereLeJustificatif.sql` 17/17, quatre mutations sur quatre ; `notesDeFrais.sql` 84/84 ; `rls.sql` 343 · 1 531 · 0 · 207 sur 207,
+8 EN ATTENTE. Aucun essai n'a été joué en production. `REFUS_LIBERE_LE_JUSTIFICATIF_PREVU` levé : la confirmation du refus dit le
+justificatif libéré (les deux écrans le vérifient), l'état d'avant gardé par `confirmationDuRefus(…, false)` ; `notesDeFrais.test.ts`
+confronte l'ordre des refus au corps de 295.

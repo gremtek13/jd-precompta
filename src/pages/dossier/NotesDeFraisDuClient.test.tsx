@@ -115,7 +115,7 @@ describe('les notes de frais du client, côté cabinet', () => {
   it('refuser sous un motif que l’auteur lit, le refus avant le clic ; déclarer le remboursement d’une approuvée', async () => {
     faux.lecture = lecture([note({}), note({ id: 'n2', etat: 'approuvee', approuvee_le: '2026-11-04T10:00:00Z', date_depense: '2026-11-01',
       nature: 'transport', motif: 'Train fictif', piece_id: null })])
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<NotesDeFraisDuClient dossierId="d1" mode="tresorerie" />)
     const c = await carte('Repas du 02/11/2026')
     fireEvent.click(within(c).getByRole('button', { name: 'Refuser' }))
@@ -127,6 +127,8 @@ describe('les notes de frais du client, côté cabinet', () => {
     fireEvent.change(champ, { target: { value: 'Sans justificatif lisible' } })
     act(() => { fireEvent.click(refuser) })
     expect(faux.appels).toEqual([{ nom: 'refuser_note_de_frais', args: { p_note_id: 'n1', p_version_lue: 2, p_motif: 'Sans justificatif lisible' } }])
+    // NDFREF en production (295) : la confirmation dit le justificatif libéré, comme la base le fait.
+    expect(confirmer.mock.calls[0][0]).toContain('libéré de la note')
     await act(async () => { faux.retenir.forEach((r) => r()) })
     faux.appels = []
     faux.retenir = []
