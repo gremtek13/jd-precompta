@@ -80,7 +80,7 @@ describe('« Mes achats »', () => {
     troisieme.unmount()
     faux.lecture = lecture([])
     render(<ClientAchats />)
-    expect(await screen.findByText('Ton cabinet n’a reçu aucune facture d’achat de ta société pour l’instant.')).toBeTruthy()
+    expect(await screen.findByText('Ton cabinet n’a reçu aucune facture d’achat de ton activité pour l’instant.')).toBeTruthy()
     expect(faux.appels).toEqual([])
   })
 

@@ -20,7 +20,7 @@ export function mesAchatsOuverts(migrationEnBase: boolean, droitAchats: boolean)
   return migrationEnBase && droitAchats
 }
 
-export const PRESENTATION_DE_MES_ACHATS = 'Les factures d’achat de ta société, telles que ton cabinet les a reçues : leur '
+export const PRESENTATION_DE_MES_ACHATS = 'Les factures d’achat de ton activité, telles que ton cabinet les a reçues : leur '
   + 'échéance et ce que tu as déjà payé. « J’ai payé » informe ton cabinet ; ta comptabilité, c’est lui qui la tient.'
 
 export const SANS_LA_CASE_ACHATS = 'Ton accès à cette société n’ouvre pas ses achats : demande-le à ton cabinet.'
@@ -108,7 +108,7 @@ export function moyenSaisi(valeur: string): MoyenDeclare | null {
 
 /** Qui a déclaré, dit au client : lui, ou un autre accès du dossier (jamais un nom). */
 export function auteurDitAuClient(declarePar: string, moi: string): string {
-  return declarePar === moi ? 'toi' : 'un autre accès de ta société'
+  return declarePar === moi ? 'toi' : 'un autre accès de ton activité'
 }
 
 /** Une déclaration, dite au client. */

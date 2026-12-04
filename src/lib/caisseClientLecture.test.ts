@@ -153,7 +153,7 @@ describe('une lecture qui manque se dit, jamais une liste vide', () => {
     faux.ignorerFiltres = true
     faux.categories = [{ id: 'n1', dossier_id: null, compte_comptable: '706000' }]
     const etrangere = await lireLaCaisseDuClient('d1', 2026, 2026)
-    expect(etrangere.etat === 'lue' && etrangere.operations).toEqual({ lignes: [], complete: false, motif: 'une opération rendue n’est pas de ta société' })
+    expect(etrangere.etat === 'lue' && etrangere.operations).toEqual({ lignes: [], complete: false, motif: 'une opération rendue n’est pas de ton activité' })
   })
 
   it('les jours lus en partie, refusés, ou illisibles', async () => {
@@ -181,10 +181,10 @@ describe('une lecture qui manque se dit, jamais une liste vide', () => {
 
   it('le dossier refusé ou absent, et une requête qui lève : un échec, jamais un rejet', async () => {
     faux.refusDossier = 'refusé'
-    expect(await lireLaCaisseDuClient('d1', 2026, 2026)).toMatchObject({ etat: 'echec', motif: 'ta société n’a pas pu être lue (refusé)' })
+    expect(await lireLaCaisseDuClient('d1', 2026, 2026)).toMatchObject({ etat: 'echec', motif: 'ton activité n’a pas pu être lue (refusé)' })
     faux.refusDossier = null
     faux.dossier = null
-    expect(await lireLaCaisseDuClient('d1', 2026, 2026)).toMatchObject({ etat: 'echec', motif: 'ta société n’a pas pu être lue' })
+    expect(await lireLaCaisseDuClient('d1', 2026, 2026)).toMatchObject({ etat: 'echec', motif: 'ton activité n’a pas pu être lue' })
     faux.lever = true
     await expect(lireLaCaisseDuClient('d1', 2026, 2026)).resolves.toMatchObject({ etat: 'echec', motif: 'ta caisse n’a pas pu être lue (le client a levé)' })
   })

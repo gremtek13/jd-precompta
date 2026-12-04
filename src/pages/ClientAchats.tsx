@@ -228,7 +228,7 @@ export default function ClientAchats() {
           motif={lue.pieces.motif ?? lue.paiements.motif}
           consequence="Aucune ne s’affiche : l’une d’elles, ou un paiement déclaré, pourrait manquer. Recharge la page." />
       ) : dits.length === 0 ? (
-        <p className="muted">Ton cabinet n’a reçu aucune facture d’achat de ta société pour l’instant.</p>
+        <p className="muted">Ton cabinet n’a reçu aucune facture d’achat de ton activité pour l’instant.</p>
       ) : (
         <>
           <BandeauLecturePartielle quoi="Tes visites" accord="lues" technique={false} motif={entiere.vues.motif}

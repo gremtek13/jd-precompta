@@ -202,7 +202,7 @@ vi.mock('../../lib/supabase', async () => {
             }
             // Les `.eq` d'une LECTURE s'appliquent aussi, sauf le cadrage par dossier, que le jeu d'essai
             // ne renseigne pas : sans cela, la lecture des mouvements restreinte aux seuls rapprochés
-            // restait verte en cachant les virements personnels, dont l'écriture va au FEC. SAUF pour les
+            // restait verte en cachant les mouvements personnels, dont l'écriture va au FEC. SAUF pour les
             // natures, que le jeu d'essai renseigne : celles du cabinet n'appartiennent à aucun dossier, et
             // une lecture qui ne demanderait que celles du dossier les perdrait toutes — avec elles le compte
             // de chaque bien, dont l'acquisition ne s'écrirait plus. Le cadrage ignoré, ce test restait vert
@@ -1871,8 +1871,8 @@ describe('EcrituresTab — le modèle comptable', () => {
     faux.parTable.dossiers = [{ id: 'dossier-de-test', mode_comptable: 'tresorerie', compte_notes_de_frais: '455000' }]
     monter()
 
-    const engagement = await screen.findByRole('button', { name: 'Engagement (BIC, IS)' })
-    expect(screen.getByRole('button', { name: 'Trésorerie (BNC, 2035)' }).getAttribute('aria-pressed')).toBe('true')
+    const engagement = await screen.findByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })
+    expect(screen.getByRole('button', { name: 'Comptabilité de trésorerie (recettes encaissées, dépenses payées)' }).getAttribute('aria-pressed')).toBe('true')
     // En trésorerie, rien à choisir pour les notes de frais : ce que l'exploitant a payé de sa poche passe toujours à
     // son compte, et l'explication du modèle le dit (lib/ecritures.ts, `ligneContrepartieDirigeant`).
     expect(screen.queryByText(/Note de frais payée personnellement/)).toBeNull()
@@ -1885,7 +1885,7 @@ describe('EcrituresTab — le modèle comptable', () => {
     // Les mots du cabinet, à l'écran.
     await screen.findByText(/Note de frais payée personnellement par le dirigeant/)
     expect(screen.getByText(/Quand la société rembourse le dirigeant, depuis son compte bancaire : débit 455, crédit 512 Banque/)).toBeTruthy()
-    // Le même compte reçoit les virements personnels du dirigeant (lib/virementPersonnel.ts) : le
+    // Le même compte reçoit les mouvements personnels du dirigeant (lib/virementPersonnel.ts) : le
     // choix engage les deux, et l'écran le dit avant qu'on le fasse.
     expect(screen.getByText(/Ce compte reçoit aussi les virements entre le compte de l’entreprise et le compte personnel/)).toBeTruthy()
     await act(async () => { screen.getByRole('button', { name: /^108 – Compte de l’exploitant/ }).click() })
@@ -1898,7 +1898,7 @@ describe('EcrituresTab — le modèle comptable', () => {
     poser({})
     faux.parTable.dossiers = [{ id: 'dossier-de-test', mode_comptable: 'tresorerie', compte_notes_de_frais: '455000', updated_at: '2026-11-29T08:00:00Z' }]
     monter()
-    const engagement = await screen.findByRole('button', { name: 'Engagement (BIC, IS)' })
+    const engagement = await screen.findByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })
     await act(async () => { engagement.click() })
     const exploitant = await screen.findByRole('button', { name: /^108 – Compte de l’exploitant/ })
     await act(async () => { exploitant.click() })
@@ -1913,7 +1913,7 @@ describe('EcrituresTab — le modèle comptable', () => {
     poser({})
     faux.parTable.dossiers = [{ id: 'dossier-de-test', mode_comptable: 'tresorerie', compte_notes_de_frais: '455000', updated_at: '2026-11-29T08:00:00Z' }]
     monter()
-    const engagement = await screen.findByRole('button', { name: 'Engagement (BIC, IS)' })
+    const engagement = await screen.findByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })
     // Une autre session a écrit le dossier (son statut de TVA, par exemple) : le modèle lu est toujours là, la version non.
     faux.parTable.dossiers = [{ ...(faux.parTable.dossiers[0] as object), updated_at: '2026-11-29T09:00:00Z' }]
     await act(async () => { engagement.click() })
@@ -1921,14 +1921,14 @@ describe('EcrituresTab — le modèle comptable', () => {
     expect(await screen.findByText(/Le modèle comptable n’a pas été enregistré : le dossier a changé depuis sa lecture.*Il est relu/)).toBeTruthy()
     expect(faux.relecturesDuDossier).toBe(1)
     // Relu, le réglage suivant part de la version de la base : il passe.
-    await act(async () => { screen.getByRole('button', { name: 'Engagement (BIC, IS)' }).click() })
+    await act(async () => { screen.getByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' }).click() })
     expect((faux.parTable.dossiers[0] as { mode_comptable: string }).mode_comptable).toBe('engagement')
   })
 
   it('n’enregistre rien sur un clic du modèle déjà en place', async () => {
     poser({})
     monter()
-    const bouton1 = await screen.findByRole('button', { name: 'Trésorerie (BNC, 2035)' })
+    const bouton1 = await screen.findByRole('button', { name: 'Comptabilité de trésorerie (recettes encaissées, dépenses payées)' })
     await act(async () => { bouton1.click() })
     expect(faux.misesAJour).toEqual([])
   })
@@ -1938,7 +1938,7 @@ describe('EcrituresTab — le modèle comptable', () => {
     monter()
 
     await screen.findByText(/Il ne se change plus : le brouillon porte 1 écriture/)
-    expect(screen.queryByRole('button', { name: 'Engagement (BIC, IS)' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })).toBeNull()
   })
 
   // Le compte du dirigeant, dit dans les deux modèles : en trésorerie, le 108 de l'exploitant quel que soit le compte
@@ -1946,10 +1946,10 @@ describe('EcrituresTab — le modèle comptable', () => {
   it('rappelle le compte du dirigeant : le 108 en trésorerie, le compte choisi en engagement', async () => {
     poser({ pieces: [piece()], ecritures_brouillon: [ecriture()] })
     const { unmount } = monter()
-    await screen.findByText(/notes de frais et virements personnels du dirigeant en 108 – Compte de l’exploitant\./)
+    await screen.findByText(/notes de frais et mouvements personnels du dirigeant en 108 – Compte de l’exploitant\./)
     unmount()
     monter(false, ENGAGEMENT)
-    await screen.findByText(/notes de frais et virements personnels du dirigeant en 455 – Compte courant d’associé\./)
+    await screen.findByText(/notes de frais et mouvements personnels du dirigeant en 455 – Compte courant d’associé\./)
   })
 
   it('ne l’offre pas sur une lecture partielle du brouillon — il pourrait porter des écritures qu’on ne voit pas', async () => {
@@ -1958,14 +1958,14 @@ describe('EcrituresTab — le modèle comptable', () => {
     monter()
 
     await screen.findByText(/Il ne se change pas sur une lecture partielle du brouillon/)
-    expect(screen.queryByRole('button', { name: 'Engagement (BIC, IS)' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })).toBeNull()
   })
 
   it("trois clics rapprochés n'enregistrent le modèle qu'une fois", async () => {
     // Trois et non deux : un verrou posé DANS le `try` serait relâché par le `finally` du deuxième.
     poser({})
     monter()
-    const engagement = await screen.findByRole('button', { name: 'Engagement (BIC, IS)' })
+    const engagement = await screen.findByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })
     await act(async () => { engagement.click(); engagement.click(); engagement.click() })
     expect(faux.misesAJour).toEqual([{ table: 'dossiers', valeurs: { mode_comptable: 'engagement' } }])
   })
@@ -1975,7 +1975,7 @@ describe('EcrituresTab — le modèle comptable', () => {
     // l'autre — celles que le déclencheur de la base refuse justement de laisser se mélanger.
     poser({ pieces: [piece()], ecritures_brouillon: [], lignes_bancaires: [paiement()] })
     monter()
-    const engagement = await screen.findByRole('button', { name: 'Engagement (BIC, IS)' })
+    const engagement = await screen.findByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })
     const generer = screen.getByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
     await act(async () => { engagement.click(); generer.click() })
     expect(faux.misesAJour).toHaveLength(1)
@@ -1985,7 +1985,7 @@ describe('EcrituresTab — le modèle comptable', () => {
   it('la génération suspend le changement de modèle', async () => {
     poser({ pieces: [piece()], ecritures_brouillon: [], lignes_bancaires: [paiement()] })
     monter()
-    const engagement = await screen.findByRole('button', { name: 'Engagement (BIC, IS)' })
+    const engagement = await screen.findByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })
     const generer = screen.getByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
     await act(async () => { generer.click(); engagement.click() })
     expect(faux.insertions).toHaveLength(1)
@@ -1997,11 +1997,11 @@ describe('EcrituresTab — le modèle comptable', () => {
     faux.refusMiseAJour = 'Le modèle comptable d’un dossier ne se change que tant que son brouillon d’écritures est vide.'
     monter()
 
-    const bouton2 = await screen.findByRole('button', { name: 'Engagement (BIC, IS)' })
+    const bouton2 = await screen.findByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })
 
     await act(async () => { bouton2.click() })
     expect(screen.getByText(/ne se change que tant que son brouillon d’écritures est vide/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Trésorerie (BNC, 2035)' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Comptabilité de trésorerie (recettes encaissées, dépenses payées)' }).getAttribute('aria-pressed')).toBe('true')
   })
 })
 
@@ -2017,7 +2017,7 @@ describe('EcrituresTab — le modèle comptable d’un dossier qui porte des fac
     DRAPEAU_DES_REPRISES_ET_DU_MODELE.REPRISES_RETIENNENT_LA_TRESORERIE_PREVUES = false
     poser({ factures_emises: [REPRISE] })
     monter()
-    const engagement = await screen.findByRole('button', { name: 'Engagement (BIC, IS)' })
+    const engagement = await screen.findByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })
     expect(engagement.hasAttribute('disabled')).toBe(false)
     expect(screen.queryByText(REFUS_ENGAGEMENT_DES_REPRISES)).toBeNull()
     await act(async () => { engagement.click() })
@@ -2028,21 +2028,21 @@ describe('EcrituresTab — le modèle comptable d’un dossier qui porte des fac
     DRAPEAU_DES_REPRISES_ET_DU_MODELE.REPRISES_RETIENNENT_LA_TRESORERIE_PREVUES = true
     poser({ factures_emises: [REPRISE] })
     monter()
-    const engagement = await screen.findByRole('button', { name: 'Engagement (BIC, IS)' })
+    const engagement = await screen.findByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })
     await screen.findByText(REFUS_ENGAGEMENT_DES_REPRISES)
     expect(engagement.hasAttribute('disabled')).toBe(true)
     await act(async () => { engagement.click(); engagement.click() })
     expect(faux.misesAJour).toEqual([])
     // Le compte du dirigeant ne se juge pas ici : il reste offert en trésorerie comme hier (rien à choisir), et la
     // trésorerie reste en place.
-    expect(screen.getByRole('button', { name: 'Trésorerie (BNC, 2035)' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Comptabilité de trésorerie (recettes encaissées, dépenses payées)' }).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('levé, sans facture reprise : le passage s’offre et s’enregistre', async () => {
     DRAPEAU_DES_REPRISES_ET_DU_MODELE.REPRISES_RETIENNENT_LA_TRESORERIE_PREVUES = true
     poser({ factures_emises: [{ ...REPRISE, statut: 'validee' }] })
     monter()
-    const engagement = await screen.findByRole('button', { name: 'Engagement (BIC, IS)' })
+    const engagement = await screen.findByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })
     expect(engagement.hasAttribute('disabled')).toBe(false)
     expect(screen.queryByText(REFUS_ENGAGEMENT_DES_REPRISES)).toBeNull()
     await act(async () => { engagement.click() })
@@ -2053,7 +2053,7 @@ describe('EcrituresTab — le modèle comptable d’un dossier qui porte des fac
     DRAPEAU_DES_REPRISES_ET_DU_MODELE.REPRISES_RETIENNENT_LA_TRESORERIE_PREVUES = true
     poser({ factures_emises: [REPRISE] })
     monter(false, ENGAGEMENT)
-    const tresorerie = await screen.findByRole('button', { name: 'Trésorerie (BNC, 2035)' })
+    const tresorerie = await screen.findByRole('button', { name: 'Comptabilité de trésorerie (recettes encaissées, dépenses payées)' })
     expect(tresorerie.hasAttribute('disabled')).toBe(false)
     expect(screen.queryByText(REFUS_ENGAGEMENT_DES_REPRISES)).toBeNull()
   })
@@ -2794,7 +2794,7 @@ describe('EcrituresTab — ce que le FEC ne contiendra pas, bien accordé', () =
 // écriture : le compte du dirigeant face à la banque. Ce que ce bloc garde et qu'aucun test de
 // `src/lib` ne peut voir : que l'onglet lise ces mouvements-là aussi — ils ne sont pas « rapprochés » —,
 // donc qu'il ne crie pas à la rupture sur leur écriture et qu'il la porte au FEC.
-describe('EcrituresTab — les virements personnels', () => {
+describe('EcrituresTab — les mouvements personnels', () => {
   function virement(o: Record<string, unknown> = {}) {
     return {
       id: 'l-perso', dossier_id: 'dossier-de-test', date: '2025-03-20', libelle: 'VIR PERSO', montant: -500,
@@ -3232,7 +3232,7 @@ describe('EcrituresTab — les mouvements écrits sur un compte de bilan', () =>
   })
 
   // Un compte que la base refuserait aujourd'hui — ici le compte du dirigeant d'un dossier passé en engagement, que
-  // « Virement personnel » tient — ne se réécrit pas d'un clic : le bouton le dit et renvoie à la fiche du mouvement.
+  // « Mouvement personnel » tient — ne se réécrit pas d'un clic : le bouton le dit et renvoie à la fiche du mouvement.
   it('ne propose pas de réécrire sur un compte que la base refuserait, et dit où aller', async () => {
     poser({ categories: [CATEGORIE_ACHATS], lignes_bancaires: [mouvement({ compte_bilan: '455000' })], ecritures_brouillon: [] })
     monter(false, ENGAGEMENT)

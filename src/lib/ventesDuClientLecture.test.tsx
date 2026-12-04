@@ -69,11 +69,11 @@ describe('useVentesDuClient', () => {
     faux.societe = { data: null, error: { message: 'permission denied' } }
     const refusee = renderHook(() => useVentesDuClient('d1'))
     await rendre(1)
-    expect(refusee.result.current).toEqual({ etat: 'echec', motif: 'ta société n’a pas pu être lue (permission denied)' })
+    expect(refusee.result.current).toEqual({ etat: 'echec', motif: 'ton activité n’a pas pu être lue (permission denied)' })
     faux.societe = { data: null, error: null }
     const absente = renderHook(() => useVentesDuClient('d1'))
     await rendre(2)
-    expect(absente.result.current).toEqual({ etat: 'echec', motif: 'ta société n’a pas été trouvée' })
+    expect(absente.result.current).toEqual({ etat: 'echec', motif: 'ton activité n’a pas été trouvée' })
   })
 
   it('une autre société repart de « chargement » : jamais les ventes de la précédente', async () => {

@@ -174,8 +174,8 @@ describe('ClientVentes — la source des ventes de la société', () => {
 
 describe('ClientVentes — une lecture ratée n’offre aucun geste', () => {
   it.each([
-    ['la société refusée', () => { faux.refusSociete = 'permission denied for table dossiers' }, /ta société n’a pas pu être lue/, 'permission denied'],
-    ['la société absente', () => { faux.societe = null }, /ta société n’a pas été trouvée/, null],
+    ['la société refusée', () => { faux.refusSociete = 'permission denied for table dossiers' }, /ton activité n’a pas pu être lue/, 'permission denied'],
+    ['la société absente', () => { faux.societe = null }, /ton activité n’a pas été trouvée/, null],
     ['les droits refusés', () => { faux.refusDroits = 'fonction indisponible' }, /tes droits sur cette société n’ont pas pu être vérifiés\. Sans elle/, 'fonction indisponible'],
     ['les droits illisibles', () => { faux.droits = [true] }, /tes droits sur cette société n’ont pas pu être vérifiés\. Sans elle/, 'droits illisibles'],
   ])('%s : le motif dit, aucun onglet, aucun bouton', async (_cas, poser, motif, technique) => {
@@ -207,7 +207,7 @@ describe('ClientVentes — sans société affichée', () => {
   it('sans société affichée, rien n’est demandé', () => {
     faux.dossierActifId = null
     monter()
-    screen.getByText(/Aucune société ne t’est encore rattachée/)
+    screen.getByText(/Aucune activité ne t’est encore rattachée/)
     expect(faux.demandes).toEqual([])
   })
 })

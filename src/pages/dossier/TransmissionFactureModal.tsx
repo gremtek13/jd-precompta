@@ -518,7 +518,7 @@ export default function TransmissionFactureModal(props: Props) {
                 {connexion === null && superpdp === false && (
                   <p className="muted">
                     {espace === 'client'
-                      ? 'Aucune plateforme n’est reliée à ta société : relie ta plateforme agréée, ou Super PDP, dans « Tes '
+                      ? 'Aucune plateforme n’est reliée à ton activité : relie ta plateforme agréée, ou Super PDP, dans « Tes '
                         + 'plateformes », au-dessus de tes factures.'
                       : 'Aucune plateforme n’est reliée à ce dossier : relie celle du client dans l’onglet Justificatifs '
                         + '(« Plateforme du client »), ou configure Super PDP.'}

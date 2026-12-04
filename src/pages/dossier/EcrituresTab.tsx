@@ -1236,7 +1236,7 @@ export default function EcrituresTab({
     }
   }
   // Le compte du dirigeant, dit dans les deux modèles : en trésorerie aussi, ce qu'il a payé de sa poche et ses
-  // virements personnels passent par un compte qui n'est ni une charge ni une recette (lib/virementPersonnel.ts).
+  // mouvements personnels passent par un compte qui n'est ni une charge ni une recette (lib/virementPersonnel.ts).
   const comptesPossibles = comptesDuDirigeant(modele.plan)
   // Toujours l'un des trois : le modèle n'admet qu'un compte du dirigeant validé par le plan (`modeleDuDossier`).
   const compteDirigeant = comptesPossibles.find((c) => c.compte === compteDuDirigeant(modele))!
@@ -1334,7 +1334,7 @@ export default function EcrituresTab({
 
   return (
     <>
-      <BrouillonBanner />
+      <BrouillonBanner valideLe={exerciceValideAffiche?.valide_le ?? null} />
 
       {/* Le modèle comptable : un choix offert tant que le brouillon est vide — c'est là qu'il se prend,
           avant la première génération —, une ligne qui le rappelle ensuite. Des BOUTONS et non des
@@ -1389,7 +1389,7 @@ export default function EcrituresTab({
                     partageraient ce qu'on lui doit en deux moitiés (lib/virementPersonnel.ts). */}
                 <p className="muted" style={{ margin: '10px 0 0' }}>
                   Ce compte reçoit aussi les virements entre le compte de l’entreprise et le compte personnel
-                  du dirigeant (« Virement personnel », onglet Banque).
+                  du dirigeant (« Mouvement personnel », onglet Banque).
                 </p>
               </div>
             )}
@@ -1397,7 +1397,7 @@ export default function EcrituresTab({
         ) : (
           <p className="muted" style={{ margin: 0 }}>
             <strong>{LIBELLES_MODE[modele.mode]}</strong>
-            {` — notes de frais et virements personnels du dirigeant en ${compteDirigeant.libelle.replace(/ \(.*\)$/, '')}`}.
+            {` — notes de frais et mouvements personnels du dirigeant en ${compteDirigeant.libelle.replace(/ \(.*\)$/, '')}`}.
             {' '}{raisonVerrouModele}
           </p>
         )}

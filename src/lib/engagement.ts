@@ -86,8 +86,8 @@ export function modeleDuDossier(
 }
 
 export const LIBELLES_MODE: Readonly<Record<ModeComptable, string>> = {
-  tresorerie: 'Trésorerie (BNC, 2035)',
-  engagement: 'Engagement (BIC, IS)',
+  tresorerie: 'Comptabilité de trésorerie (recettes encaissées, dépenses payées)',
+  engagement: 'Comptabilité d’engagement (créances et dettes)',
 }
 
 export const EXPLICATIONS_MODE: Readonly<Record<ModeComptable, string>> = {

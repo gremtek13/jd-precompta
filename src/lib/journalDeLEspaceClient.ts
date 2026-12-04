@@ -187,7 +187,7 @@ export function phraseDuCompte(journal: Extract<JournalDeLEspaceClient, { etat: 
 //     la base : les ventes sous « Ventes », la banque sous « Banque », la caisse sous « Caisse », les pièces à tout accès.
 //     Le module filtre lui-même, même une source que l'appelant aurait lue : la lecture n'est pas la seule barrière.
 //  2. Il montre TOUS les évènements du domaine, pas seulement ceux du client — mais il ne dit jamais QUI : « par toi » quand
-//     l'auteur est le compte connecté, « par ton cabinet » ou « par un autre accès de ta société » quand la base a gardé
+//     l'auteur est le compte connecté, « par ton cabinet » ou « par un autre accès de ton activité » quand la base a gardé
 //     l'origine de l'écriture (`origine`), et rien sinon. Le client ne lit ni les accès des autres ni l'équipe du cabinet
 //     (`memberships_select`, `cabinet_admins_select`) : sans origine gardée, on ne devine pas.
 //  3. Ses mots tutoient et ne nomment aucun onglet (lib/espaceVentes.ts, `MOTS_DU_CABINET`).
@@ -223,7 +223,7 @@ export const TYPES_D_EMAIL_DU_CLIENT: readonly string[] = ['facture', 'devis']
 
 export const PAR_TOI = 'par toi'
 export const PAR_TON_CABINET = 'par ton cabinet'
-export const PAR_UN_AUTRE_ACCES = 'par un autre accès de ta société'
+export const PAR_UN_AUTRE_ACCES = 'par un autre accès de ton activité'
 
 /** Qui, dit au client sans nom : le compte connecté, ou l'origine que la base a gardée ; sinon rien. */
 export function parQui(ligne: LigneDuJournal, soi: string | null): string | null {
@@ -317,4 +317,4 @@ export const LIMITE_DU_JOURNAL_DU_CLIENT =
   'Reconstitué des traces que la base garde de chaque geste : ce qui se supprime sans trace (un brouillon de facture ou de '
   + 'devis, par exemple) n’y paraît pas, une modification d’article ou de client n’y paraît que pour la dernière, et seuls '
   + 'les e-mails de tes factures et de tes devis y figurent. Personne n’y est nommé : un geste est dit « par toi », « par ton '
-  + 'cabinet » ou « par un autre accès de ta société » quand la base le sait, et sans auteur sinon.'
+  + 'cabinet » ou « par un autre accès de ton activité » quand la base le sait, et sans auteur sinon.'

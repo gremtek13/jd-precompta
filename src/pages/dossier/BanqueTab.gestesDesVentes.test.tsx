@@ -607,7 +607,7 @@ describe('un crédit que l’encaissement d’une facture d’avant la bascule c
 
   // L'EXEMPLAIRE CANDIDAT DU RELEVÉ : `candidatsPieces` n'écarte que celui d'une facture SOURCE ; daté à deux jours du crédit,
   // celui d'une facture d'avant la bascule convient au rapprochement. Le retirer des candidates promouvait une autre pièce à
-  // égalité en « Pièce proposée » sous le bouton principal (cas 1), ou laissait « Ignorer, comme les N précédents » (cas 2).
+  // égalité en « Pièce proposée » sous le bouton principal (cas 1), ou laissait « Ne pas comptabiliser, comme les N précédents » (cas 2).
   const exemplaireCandidat = () => {
     const p0 = faux.parTable.pieces[0] as Record<string, unknown>
     p0.date_piece = '2026-06-05'
@@ -638,7 +638,7 @@ describe('un crédit que l’encaissement d’une facture d’avant la bascule c
   it.each([
     ['seul candidat du relevé', true],
     ['hors de la fenêtre du relevé', false],
-  ])('l’exemplaire %s, des crédits pareils ignorés : jamais « Ignorer, comme les N précédents »', async (_cas, candidat) => {
+  ])('l’exemplaire %s, des crédits pareils ignorés : jamais « Ne pas comptabiliser, comme les N précédents »', async (_cas, candidat) => {
     if (candidat) exemplaireCandidat()
     faux.parTable.lignes_bancaires.push(
       mouvement({ id: 'm-ign1', date: '2026-04-07', montant: 240, libelle: 'VIR PAREIL AVRIL', statut: 'ignoree' }) as unknown as Record<string, unknown>,

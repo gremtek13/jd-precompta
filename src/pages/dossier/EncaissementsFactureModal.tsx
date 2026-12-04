@@ -797,7 +797,7 @@ export default function EncaissementsFactureModal(props: Props) {
         <h2 id="fenetre-vente-encaissements" style={{ marginTop: 0 }}>Encaissements de la facture {facture.numero}</h2>
         <p className="muted" style={{ marginTop: -8 }}>
           {facture.tiers_nom}, du {formatDate(facture.date_emission)}, {formatMoney(facture.montant_ttc)}{espace === 'client'
-            ? ' TTC. Un encaissement s’enregistre ici, au registre de ta société ; rien ne part vers une plateforme ni vers l’administration.'
+            ? ' TTC. Un encaissement s’enregistre ici, au registre de ton activité ; rien ne part vers une plateforme ni vers l’administration.'
             : ' TTC. Un encaissement s’enregistre ici, au registre du dossier ; rien ne part vers une plateforme ni vers l’administration.'}
         </p>
 
@@ -812,7 +812,7 @@ export default function EncaissementsFactureModal(props: Props) {
         ) : !contexte ? (
           <p className="error-text">
             {espace === 'client'
-              ? 'Cette facture n’a pas été retrouvée parmi celles de ta société : rien n’est proposé. Ferme cette fenêtre et relis tes factures.'
+              ? 'Cette facture n’a pas été retrouvée parmi celles de ton activité : rien n’est proposé. Ferme cette fenêtre et relis tes factures.'
               : 'Cette facture n’a pas été retrouvée dans le dossier : rien n’est proposé. Rouvre l’onglet Factures.'}
           </p>
         ) : (

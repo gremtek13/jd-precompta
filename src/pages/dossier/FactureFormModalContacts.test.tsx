@@ -581,7 +581,7 @@ describe.each(['cabinet', 'client'] as const)('Un client dans la facture — la 
     expect(screen.queryByRole('note')).toBeNull()
     saisirChamp('#type-client', 'non_assujetti')
     const note = screen.getByRole('note')
-    expect(note.textContent).toContain(espace === 'client' ? 'Ta société dispense des soins exonérés' : 'Ce dossier dispense des soins exonérés')
+    expect(note.textContent).toContain(espace === 'client' ? 'Ton activité dispense des soins exonérés' : 'Ce dossier dispense des soins exonérés')
     expect(note.textContent).toContain('une facture à un particulier y nomme un patient')
     expect(note.textContent).toContain('La facture reste possible — elle s’enregistre et se valide —')
     // Une information, pas une alerte : la teinte neutre, que le système visuel définit par ses seuls jetons.

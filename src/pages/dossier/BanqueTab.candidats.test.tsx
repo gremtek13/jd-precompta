@@ -372,7 +372,7 @@ describe('les lots, sur un dossier basculé : aucun ne prend un crédit qu’une
     const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
     rendre()
     await ouvrir('VIR GAMMA SANTE ACOMPTE')
-    await cliquer(within(volet()).getByRole('button', { name: 'Toujours ignorer ce type…' }))
+    await cliquer(within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }))
     await waitFor(() => expect(mouvementsEcrits()).toEqual(['m-libre-regle']))
     expect(alerte).toHaveBeenCalledTimes(1)
     expect(espaces(String(alerte.mock.calls[0][0]))).toContain('1 mouvement écarté : une vente facturée le justifie peut-être')

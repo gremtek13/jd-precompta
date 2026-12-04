@@ -90,12 +90,12 @@ describe('les deux phrases du refus', () => {
     for (const sorte of ['forme', 'lecture'] as const) {
       const sans = refusDUnBordereauAuClient(sorte, false)
       const avec = refusDUnBordereauAuClient(sorte, true)
-      expect(sans).not.toContain('Ma banque')
-      expect(sans).not.toContain('Facturé à l’assurance maladie')
+      expect(sans).not.toContain('Facturé à')
+      expect(sans).toContain('remets-le à ton cabinet de la main à la main, ou demande-lui d’ouvrir « Ma banque »')
+      expect(avec).toContain('il s’enregistre en PDF depuis ton logiciel de télétransmission')
       expect(avec).toContain('« Ma banque », section « Facturé à l’assurance maladie »')
       for (const phrase of [sans, avec]) {
         expect(phrase).toContain('noms de patients')
-        expect(phrase).toContain('il s’enregistre en PDF depuis ton logiciel de télétransmission')
         expect(phrase).toMatch(/^[a-zé]/)
         expect(phrase).not.toMatch(/[.]$/)
       }

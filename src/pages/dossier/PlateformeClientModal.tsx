@@ -352,7 +352,7 @@ export default function PlateformeClientModal(props: Props) {
           // Ce que la liaison ouvre, au cabinet aussi : il se sert de la même connexion pour recevoir les factures d'achat
           // (`lister`, réservé au cabinet). Le client le sait avant de relier.
           <p className="muted" style={{ marginTop: -8 }}>
-            Relie ici la plateforme agréée par laquelle ta société émet et reçoit ses factures : tes factures validées
+            Relie ici la plateforme agréée par laquelle ton activité émet et reçoit ses factures : tes factures validées
             pourront y être transmises depuis « Mes ventes », et les statuts que tes clients y posent, relevés. Ton cabinet se
             sert de la même connexion pour recevoir tes factures.
           </p>
@@ -397,7 +397,7 @@ export default function PlateformeClientModal(props: Props) {
           </div>
         ) : (
           <div>
-            <p>Aucune plateforme n’est reliée à ta société.</p>
+            <p>Aucune plateforme n’est reliée à ton activité.</p>
             <p className="muted" style={{ fontSize: '0.85rem' }}>
               Sur ta plateforme agréée, crée un accès pour l’application : une application « client credentials » (un
               identifiant et un secret). Ta plateforme te donne aussi les deux adresses à saisir ici, celle du service des

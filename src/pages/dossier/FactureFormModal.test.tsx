@@ -339,7 +339,7 @@ describe('FactureFormModal — le statut de TVA à préciser et l’article manq
 
   it.each([
     [null, null, /^Ton cabinet doit d’abord préciser ton statut de TVA : la mention de TVA et le numéro de TVA que ta facture imprime en dépendent, et tu ne peux pas la valider avant\.$/],
-    ['exonere', null, /^Ta société est exonérée de TVA sans article d’exonération : la mention que ta facture porte en dépend\. Ton cabinet doit d’abord préciser l’article, et tu ne peux pas la valider avant\.$/],
+    ['exonere', null, /^Ton activité est exonérée de TVA sans article d’exonération : la mention que ta facture porte en dépend\. Ton cabinet doit d’abord préciser l’article, et tu ne peux pas la valider avant\.$/],
   ] as const)('« Mes ventes », statut %s, article %s : la validation se retient avant le clic, le brouillon part', async (statut, article, phrase) => {
     monterDans('client', statut, article)
     expect(alertes().filter((t) => phrase.test(t))).toHaveLength(1)

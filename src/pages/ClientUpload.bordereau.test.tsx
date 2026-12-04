@@ -158,7 +158,7 @@ describe('ClientUpload — le renvoi à « Ma banque » suit le module et la cas
     faux.codes['dossier-a'] = '86.90E'
     monterSous(MODULES_OPTIONNELS.filter((m) => m !== 'assurance_maladie'))
     await waitFor(() => expect(ligne()?.textContent).toBe(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE))
-    expect(ligne()?.textContent).not.toContain('Ma banque')
+    expect(ligne()?.textContent).not.toContain('Facturé à')
   })
 
   it('la case « Banque » que la base ne porte pas (même si la connexion la croyait), ou illisible : sans renvoi', async () => {
@@ -202,6 +202,6 @@ describe('ClientUpload — le refus d’un bordereau suit la règle de la ligne'
     faux.codes['dossier-a'] = '86.90E'
     const texte = await deposerUnBordereau(MODULES_OPTIONNELS.filter((m) => m !== 'assurance_maladie'), LIGNE_DU_BORDEREAU_SANS_MA_BANQUE)
     expect(texte).toBe(`lot.pdf : ${REFUS_D_UN_BORDEREAU_AU_CLIENT}.`)
-    expect(texte).not.toContain('Ma banque')
+    expect(texte).not.toContain('Facturé à')
   })
 })

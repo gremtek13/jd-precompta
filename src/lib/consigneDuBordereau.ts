@@ -26,7 +26,7 @@ export const LIGNE_DU_BORDEREAU_DANS_MES_PIECES = `${PREMIERE_PHRASE_DU_BORDEREA
 
 /** La ligne sans le renvoi (BOR6TQ1Q1-Q1 (B)) : la section que ce client ne voit pas ne se nomme pas. */
 export const LIGNE_DU_BORDEREAU_SANS_MA_BANQUE = `${PREMIERE_PHRASE_DU_BORDEREAU} `
-  + 'Un bordereau ne se photographie pas : il s’enregistre en PDF depuis ton logiciel de télétransmission.'
+  + 'Ne le dépose pas ici : remets-le à ton cabinet de la main à la main, ou demande-lui d’ouvrir « Ma banque ».'
 
 /** Ce que deux lectures d'existence disent des imports du dossier (les paiements, le facturé) : une ligne lue d'un côté en
  *  prouve un ; sinon `inconnu`, jamais `aucun` — une lecture vide ne dit pas qu'il n'y en a pas, et seule la règle du code

@@ -21,7 +21,7 @@ import SuperPdpModal from './SuperPdpModal'
 // se dit avec son motif, sans geste qui la remplacerait. À la fermeture d'une fenêtre, les deux se relisent : elle a pu
 // relier, modifier ou retirer.
 //
-// UN TROISIÈME BLOC, « Ton adresse de réception » (étape A6b1, MEG1-Q16) : l'adresse sous laquelle ta société reçoit ses
+// UN TROISIÈME BLOC, « Ton adresse de réception » (étape A6b1, MEG1-Q16) : l'adresse sous laquelle ton activité reçoit ses
 // factures électroniques, DÉCLARÉE par le client « Ventes » ou son cabinet. Même règle : rien ne se dit avant la lecture ;
 // « aucune adresse » seulement d'une liste lue en entier ; lue en partie ou en lignes qui ne font pas une chaîne, le bloc le
 // dit et n'offre que « Réessayer ». Il ne lit que la base (rien n'est envoyé à l'annuaire) ; sa fenêtre est la même que celle
@@ -82,11 +82,11 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
           <p className="muted">Ta plateforme agréée : chargement…</p>
         ) : connexion === null ? (
           <p>
-            Ta plateforme agréée : aucune n’est reliée à ta société. Relie celle par laquelle ta société émet ses factures
+            Ta plateforme agréée : aucune n’est reliée à ton activité. Relie celle par laquelle ton activité émet ses factures
             pour les y transmettre d’ici et en relever les statuts.
           </p>
         ) : (
-          <p>Ta plateforme agréée : {connexion.nom} <span className="muted">({connexion.hote})</span>, reliée à ta société.</p>
+          <p>Ta plateforme agréée : {connexion.nom} <span className="muted">({connexion.hote})</span>, reliée à ton activité.</p>
         )}
         {connexionErreur ? (
           <button type="button" className="btn btn-outline btn-sm" onClick={() => void relireConnexion()} aria-label="Réessayer la lecture de ta plateforme">Réessayer</button>
@@ -103,9 +103,9 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
         ) : superPdp.erreur !== null ? (
           <p>Ta plateforme partenaire (Super PDP) : {dire(superPdp.erreur)}</p>
         ) : superPdp.configuree ? (
-          <p>Ta plateforme partenaire (Super PDP) : reliée à ta société.</p>
+          <p>Ta plateforme partenaire (Super PDP) : reliée à ton activité.</p>
         ) : (
-          <p>Ta plateforme partenaire (Super PDP) : pas reliée à ta société. Relie-la si ta société y émet ses factures.</p>
+          <p>Ta plateforme partenaire (Super PDP) : pas reliée à ton activité. Relie-la si ton activité y émet ses factures.</p>
         )}
         {superPdp?.erreur != null ? (
           <button type="button" className="btn btn-outline btn-sm" onClick={() => void relireSuperPdp()} aria-label="Réessayer la lecture de Super PDP">Réessayer</button>
@@ -131,7 +131,7 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
           </p>
         ) : resumeAdresse.etat === 'aucune' ? (
           <p>
-            Ton adresse de réception : tu n’en as pas encore déclaré. Déclare celle sous laquelle ta société reçoit ses factures
+            Ton adresse de réception : tu n’en as pas encore déclaré. Déclare celle sous laquelle ton activité reçoit ses factures
             électroniques, vérifiée sur le portail de l’annuaire ou sur ta plateforme.
           </p>
         ) : (

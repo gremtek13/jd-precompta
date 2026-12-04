@@ -365,7 +365,7 @@ describe('« Mes ventes » : l’émetteur est le dossier, et le client ne valid
     faux.identite = { id: 'd1', ...identiteDuDossier({ adresse: null }) }
     monter('client', { dossierAdresse: null })
     await remplirSansAttendre()
-    expect(screen.getByText(/Ton cabinet n’a pas encore enregistré l’adresse de ta société : ton brouillon s’enregistre/)).toBeTruthy()
+    expect(screen.getByText(/Ton cabinet n’a pas encore enregistré l’adresse de ton activité : ton brouillon s’enregistre/)).toBeTruthy()
     expect(screen.queryByText(/saisis-la ici/)).toBeNull()
     const refus = REFUS_DE_LA_VALIDATION_FIGEE.find((r) => r.cle === 'adresse_a_poser')!.modele
     expect(await screen.findByText(refus)).toBeTruthy()

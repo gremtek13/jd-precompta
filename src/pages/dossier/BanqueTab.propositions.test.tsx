@@ -179,7 +179,7 @@ describe('BanqueTab — les propositions de la liste suivent leurs données, et 
     expect(await pastille('PRLV ABONNEMENT 06')).not.toMatch(/suggestion/)
     await ouvrir('PRLV ABONNEMENT 04')
     const avantLeGeste = faux.tables
-    await act(async () => { within(volet()).getByRole('button', { name: 'Ignorer' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne pas comptabiliser' }).click() })
     // Ignoré, il quitte la liste des mouvements à traiter (le filtre de l'onglet) : la relecture est revenue.
     await waitFor(() => expect(screen.queryAllByText('PRLV ABONNEMENT 04').filter((e) => e.closest('tr')?.classList.contains('clickable'))).toHaveLength(0))
     expect(faux.parTable.lignes_bancaires.find((l) => l.id === 'm-abo-04')?.statut).toBe('ignoree')
@@ -187,7 +187,7 @@ describe('BanqueTab — les propositions de la liste suivent leurs données, et 
     // Mars et avril ignorés au même jour du mois : juin le propose, et sa fiche offre le geste.
     expect(await pastille('PRLV ABONNEMENT 06')).toMatch(/Non rapproché · suggestion/)
     await ouvrir('PRLV ABONNEMENT 06')
-    expect(within(volet()).getByRole('button', { name: /Ignorer, comme les 2 précédents/ })).toBeTruthy()
+    expect(within(volet()).getByRole('button', { name: /Ne pas comptabiliser, comme les 2 précédents/ })).toBeTruthy()
   })
 
   it('une pièce validée ailleurs, relue, devient la proposition de son mouvement', async () => {
@@ -197,7 +197,7 @@ describe('BanqueTab — les propositions de la liste suivent leurs données, et 
     // La pièce validée depuis Justificatifs ; la relecture qui suit un geste de l'onglet la rend validée.
     faux.parTable.pieces = faux.parTable.pieces.map((p) => ({ ...p, statut: 'validee' }))
     await ouvrir('CB LIBRAIRIE FICTIVE')
-    await act(async () => { within(volet()).getByRole('button', { name: 'Ignorer' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne pas comptabiliser' }).click() })
     await waitFor(async () => expect(await pastille('PRLV ATELIER FICTIF')).toMatch(/Non rapproché · suggestion/))
   })
 })

@@ -142,7 +142,7 @@ export function rangementDuJustificatif(
 export function suiteDuRemboursement(pourQui: PourQuiDeLaNote | null, mode: ModeComptable | null): string | null {
   if (pourQui === null || mode !== 'tresorerie') return null
   return pourQui.pourQui === 'exploitant'
-    ? 'Le virement qui rembourse l’exploitant se classera en virement personnel : la dépense a compté à sa date.'
+    ? 'Le virement qui rembourse l’exploitant se classera en mouvement personnel : la dépense a compté à sa date.'
     : 'Le mouvement qui rembourse le salarié se rapprochera du justificatif : la dépense comptera à sa date.'
 }
 

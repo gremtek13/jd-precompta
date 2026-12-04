@@ -635,7 +635,7 @@ describe('ce que l’écran lit, et qui a écrit', () => {
   it('l’auteur, vu du client', () => {
     expect(auteurPourLeClient({ origine: 'cabinet', auteur_id: MOI }, MOI)).toBe('Ton cabinet')
     expect(auteurPourLeClient({ origine: 'client', auteur_id: MOI }, MOI)).toBe('Toi')
-    expect(auteurPourLeClient({ origine: 'client', auteur_id: 'u-autre' }, MOI)).toBe('Un autre accès de ta société')
+    expect(auteurPourLeClient({ origine: 'client', auteur_id: 'u-autre' }, MOI)).toBe('Un autre accès de ton activité')
   })
 })
 

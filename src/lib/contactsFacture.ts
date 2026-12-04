@@ -273,7 +273,7 @@ export function infoDesSoinsDansLaFacture(espace: EspaceVentes, cle: CleSoins): 
     ? 'une facture à un particulier y nomme un patient'
     : 'une facture à un client établi hors de France peut nommer un particulier, donc un patient'
   return espace === 'client'
-    ? `Ta société dispense des soins exonérés (art. 261, 4, 1° du CGI) : ${pourquoi}. La facture reste possible — elle `
+    ? `Ton activité dispense des soins exonérés (art. 261, 4, 1° du CGI) : ${pourquoi}. La facture reste possible — elle `
       + 's’enregistre et se valide —, mais ce client ne se range pas dans ton fichier de clients.'
     : `Ce dossier dispense des soins exonérés (art. 261, 4, 1° du CGI) : ${pourquoi}. La facture reste possible — elle `
       + 's’enregistre et se valide —, mais ce client ne se range pas dans le fichier des clients du dossier.'
@@ -295,7 +295,7 @@ export function ligneDesClientsEcartes(espace: EspaceVentes, n: number): string 
   const propose = plusieurs ? 'ne sont pas proposés' : 'n’est pas proposé'
   const refuse = plusieurs ? 'les refuse' : 'le refuse'
   if (espace === 'client') {
-    return `${combien} avant que ta société passe aux soins exonérés ${propose} : la règle des soins ${refuse}. `
+    return `${combien} avant que ton activité passe aux soins exonérés ${propose} : la règle des soins ${refuse}. `
       + `Tu peux ${plusieurs ? 'les ' : 'l’'}effacer dans « Mes ventes › Clients ».`
   }
   return `${combien} avant que le dossier passe aux soins exonérés ${propose} : la règle des soins ${refuse}. `

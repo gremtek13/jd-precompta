@@ -485,7 +485,7 @@ describe('le statut de TVA à préciser et l’article manquant : refusés au se
     // Les deux que seul un accès « Ventes » reçoit se disent tutoyés, avec la phrase de la conception.
     for (const cle of ['statut_tva_a_preciser', 'article_a_choisir'] as const) {
       const modele = REFUS_DE_LA_VALIDATION.find((r) => r.cle === cle)?.modele as string
-      expect(pourLEspace('client', modele), cle).toMatch(/^(Ton cabinet doit d’abord préciser ton statut de TVA|Ta société est exonérée)/)
+      expect(pourLEspace('client', modele), cle).toMatch(/^(Ton cabinet doit d’abord préciser ton statut de TVA|Ton activité est exonérée)/)
       expect(pourLEspace('cabinet', modele)).toBe(modele)
     }
   })

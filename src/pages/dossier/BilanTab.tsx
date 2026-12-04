@@ -538,7 +538,7 @@ export default function BilanTab({ dossierId, modele, onNavigate }: {
   if (bilan.etat === 'non-etabli') {
     return (
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>{`Bilan au ${formatDate(bilan.dateCloture)}`}</h3>
+        <h3 style={{ marginTop: 0 }}>{`${modele.mode === 'tresorerie' ? 'Situation de clôture' : 'Bilan'} au ${formatDate(bilan.dateCloture)}`}</h3>
         <p className="error-text" style={{ marginBottom: 0 }}>{bilan.motif.texte}</p>
         {bilan.motif.code === 'ouverture-en-attente' && (
           <div style={{ marginTop: 12 }}>
@@ -555,14 +555,13 @@ export default function BilanTab({ dossierId, modele, onNavigate }: {
   // Le bilan de l'exercice précédent, quand sa colonne s'établit ; sinon aucun chiffre de N−1, nulle part.
   const bilanPrecedent = precedent?.etat === 'etablie' ? precedent.bilan : null
   const anneePrecedente = bilanPrecedent ? bilanPrecedent.exercice : null
-  // « Trésorerie (BNC, 2035) » au milieu d'une phrase : la première lettre seule s'abaisse, les sigles restent.
-  const libelleDuMode = LIBELLES_MODE[modele.mode]
-  const mode = libelleDuMode.charAt(0).toLowerCase() + libelleDuMode.slice(1)
+  // Le libellé du mode se dit tel quel, en tête de sa phrase (LIB-Q3 : il ne porte plus de sigle de régime).
+  const mode = LIBELLES_MODE[modele.mode]
   return (
     <>
       <div className="card">
         <h3 style={{ marginTop: 0 }}>
-          {`Bilan au ${formatDate(bilan.dateCloture)}`}
+          {`${modele.mode === 'tresorerie' ? 'Situation de clôture' : 'Bilan'} au ${formatDate(bilan.dateCloture)}`}
           {/* L'espace avant le badge : sans lui, un lecteur d'écran lirait « 31/12/2026provisoire ». */}
           {bilan.provisoire && <>{' '}<span className="badge badge-warning">provisoire</span></>}
         </h3>
@@ -575,7 +574,7 @@ export default function BilanTab({ dossierId, modele, onNavigate }: {
           </p>
         )}
         <p className="muted">
-          {`Comptabilité : ${mode}. `}
+          {`${mode}. `}
           {bilan.individuel
             ? 'Entreprise individuelle : le compte de l’exploitant et les résultats des exercices précédents forment le capital individuel (case 120).'
             : `Société, déduite du compte du dirigeant (${modele.compteNotesDeFrais}) choisi dans Écritures : le résultat d’un exercice précédent reste au 120 ou au 129 tant que son affectation n’est pas écrite.`}
@@ -634,7 +633,7 @@ export default function BilanTab({ dossierId, modele, onNavigate }: {
       </details>
 
       <div className="card" style={{ marginTop: 20 }}>
-        <h4 style={{ marginTop: 0 }}>Ce que ce bilan ne contient pas encore</h4>
+        <h4 style={{ marginTop: 0 }}>Limites de ce tableau</h4>
         <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 6 }}>
           {modele.mode === 'tresorerie'
             ? <li>Tenu en trésorerie, le brouillon ne porte ni créance client ni dette fournisseur : une facture y compte à son paiement.</li>

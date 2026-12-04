@@ -575,14 +575,14 @@ describe('Le client de deux sociétés change de société', () => {
   it('une saisie de la société quittée ne reste pas à l’écran de l’autre', async () => {
     await afficher('/mes-informations')
     fireEvent.change(screen.getByLabelText('Saisie de la société'), { target: { value: 'IBAN de la société Alpha' } })
-    await act(async () => { fireEvent.change(screen.getByLabelText('Société'), { target: { value: 'd2' } }) })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Activité'), { target: { value: 'd2' } }) })
     expect((screen.getByLabelText('Saisie de la société') as HTMLInputElement).value).toBe('')
   })
 
   it('un geste parti avant le changement s’écrit sur sa société, et son issue ne s’affiche pas sur l’autre', async () => {
     await afficher('/mes-informations')
     fireEvent.click(screen.getByRole('button', { name: 'Geste lent' }))
-    await act(async () => { fireEvent.change(screen.getByLabelText('Société'), { target: { value: 'd2' } }) })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Activité'), { target: { value: 'd2' } }) })
     await act(async () => { gestes.finir?.() })
     expect(gestes.partis).toEqual(['d1'])
     expect(screen.queryByText(/écrit sur/)).toBeNull()

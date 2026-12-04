@@ -136,7 +136,7 @@ export default function SuperPdpModal(props: Props) {
     // La confirmation nomme ce qu'on perd, du point de vue de qui retire.
     if (!window.confirm(auCabinet
       ? "Retirer les identifiants Super PDP de ce dossier ? La synchronisation ne sera plus possible tant qu'ils ne seront pas reconfigurés."
-      : 'Retirer les identifiants Super PDP de ta société ? Tes factures ne pourront plus y être transmises d’ici tant '
+      : 'Retirer les identifiants Super PDP de ton activité ? Tes factures ne pourront plus y être transmises d’ici tant '
         + 'qu’ils ne seront pas ressaisis, et ton cabinet ne pourra plus y récupérer tes factures. L’application créée sur '
         + 'Super PDP, elle, reste ouverte : supprime-la sur Super PDP si tu n’en as plus besoin.')) return
     ecritureEnCours.current = true
@@ -207,7 +207,7 @@ export default function SuperPdpModal(props: Props) {
           // Ce que la liaison ouvre, au cabinet aussi : il se sert des mêmes identifiants pour récupérer les factures
           // (`superpdp-sync`, réservée au cabinet). Le client le sait avant de relier.
           <p className="muted" style={{ marginTop: -8 }}>
-            Relie ici Super PDP, plateforme agréée, si ta société y émet ses factures : tes factures validées pourront y
+            Relie ici Super PDP, plateforme agréée, si ton activité y émet ses factures : tes factures validées pourront y
             être transmises depuis « Mes ventes ». Ton cabinet se sert des mêmes identifiants pour récupérer tes factures.
           </p>
         )}
@@ -232,7 +232,7 @@ export default function SuperPdpModal(props: Props) {
             <p className="muted" style={{ fontSize: '0.85rem', marginTop: -4 }}>
               {auCabinet
                 ? 'Identifiants de l\'application OAuth Super PDP créée pour l\'entreprise de ce dossier'
-                : 'Identifiants de l’application OAuth Super PDP créée pour ta société'}
+                : 'Identifiants de l’application OAuth Super PDP créée pour ton activité'}
               {' '}(Tableau de bord Super PDP → Applications → Confidentielle). Copie-les directement
               depuis le site plutôt que de les retaper à la main.
             </p>

@@ -249,7 +249,7 @@ describe('avant la lecture, et la case « Banque » vue par la base', () => {
     faux.dossierActifId = null
     render(<MemoryRouter><ClientBanque /></MemoryRouter>)
     await act(async () => {})
-    expect(screen.getByText(/Aucune société ne t’est encore rattachée/)).toBeTruthy()
+    expect(screen.getByText(/Aucune activité ne t’est encore rattachée/)).toBeTruthy()
     expect(faux.lectures).toEqual([])
   })
 })

@@ -261,7 +261,7 @@ describe('une lecture qui n’est pas entière n’offre aucun geste', () => {
     faux.refus.dossiers = 'permission denied for table dossiers'
     await monter('client')
     const alerte = screen.getByRole('alert')
-    expect(alerte.textContent).toContain('Le SIRET de ta société n’a pas pu être lu. L’adresse ne se déclare pas')
+    expect(alerte.textContent).toContain('Le SIRET de ton activité n’a pas pu être lu. L’adresse ne se déclare pas')
     expect(alerte.getAttribute('title')).toBe('permission denied for table dossiers')
     expect(document.body.textContent).not.toContain('permission denied')
     expect(boutons().filter((b) => /Déclarer/.test(b))).toEqual([])
@@ -757,8 +757,8 @@ describe('les mots du client', () => {
     await monter('client')
     fireEvent.click(bouton('Déclarer l’adresse'))
     saisir('Identifiant d’adressage', '999999999')
-    expect(texte()).toContain(`L'adresse doit commencer par le SIREN de ta société, ${SIREN_FICTIF}.`)
-    expect(texte()).toContain('Le SIREN de ta société est')
+    expect(texte()).toContain(`L'adresse doit commencer par le SIREN de ton activité, ${SIREN_FICTIF}.`)
+    expect(texte()).toContain('Le SIREN de ton activité est')
   })
 })
 

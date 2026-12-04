@@ -99,7 +99,7 @@ describe('releverMaPlateforme', () => {
 describe('les mots de la relève', () => {
   it('nomment chaque refus du serveur sans ses mots de cabinet', () => {
     expect(refusDitAuClient('Aucune plateforme…', 'sans_plateforme')).toMatch(/pas de plateforme reliée/)
-    expect(refusDitAuClient('…', 'sans_siret')).toMatch(/SIRET de ta société/)
+    expect(refusDitAuClient('…', 'sans_siret')).toMatch(/SIRET de ton activité/)
     expect(refusDitAuClient('Dossier introuvable.', null)).toMatch(/case « Achats »/)
     expect(refusDitAuClient('La plateforme ne répond pas.', null)).toBe('Ta plateforme n’a pas pu être relevée : La plateforme ne répond pas.')
   })
@@ -110,7 +110,7 @@ describe('les mots de la relève', () => {
     expect(phrasesDuBilan({ ...vide, recues: 1 })[0]).toBe('1 facture reçue : elle arrive chez ton cabinet, à valider.')
     expect(phrasesDuBilan({ ...vide, recues: 2, sansLisible: 2 })[0])
       .toBe('2 factures reçues : elles arrivent chez ton cabinet, à valider. 2 n’ont pas de version lisible : ton cabinet lira l’original.')
-    expect(phrasesDuBilan({ ...vide, autreEntreprise: 1 })[0]).toMatch(/^1 facture ne désigne pas ta société comme acheteur : elle n’est pas reçue/)
+    expect(phrasesDuBilan({ ...vide, autreEntreprise: 1 })[0]).toMatch(/^1 facture ne désigne pas ton activité comme acheteur : elle n’est pas reçue/)
   })
 })
 

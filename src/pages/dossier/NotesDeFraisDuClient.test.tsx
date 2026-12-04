@@ -170,7 +170,7 @@ describe('le type du justificatif d’une note (lot L3)', () => {
     expect(faux.appels).toEqual([])
   })
 
-  it('bien rangé, rien ne se signale ; la confirmation du remboursement de l’exploitant dit le virement personnel', async () => {
+  it('bien rangé, rien ne se signale ; la confirmation du remboursement de l’exploitant dit le mouvement personnel', async () => {
     faux.lecture = lecture([exploitant(), salarie()], { justificatifs: pieces('note_frais', 'achat') })
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<NotesDeFraisDuClient dossierId="d1" mode="tresorerie" />)
@@ -181,7 +181,7 @@ describe('le type du justificatif d’une note (lot L3)', () => {
     fireEvent.change(within(e).getByLabelText('Remboursée le'), { target: { value: '2026-11-05' } })
     fireEvent.change(within(e).getByLabelText('Moyen du remboursement'), { target: { value: 'virement' } })
     fireEvent.click(within(e).getByRole('button', { name: 'Déclarer le remboursement' }))
-    expect(confirmer.mock.calls[0]?.[0]).toMatch(/virement personnel : la dépense a compté à sa date\.$/)
+    expect(confirmer.mock.calls[0]?.[0]).toMatch(/mouvement personnel : la dépense a compté à sa date\.$/)
     expect(faux.appels).toEqual([])
   })
 

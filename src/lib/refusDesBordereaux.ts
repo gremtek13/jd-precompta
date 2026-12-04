@@ -82,7 +82,7 @@ export const BORDEREAU_DEJA_AU_DOSSIER = 'Le fichier de cette pièce a la forme 
 // l'écran qui a relu la case la remplace par `refusDUnBordereauAuClient`.
 
 /** La fin de la consigne sans le renvoi : la section que ce client ne voit pas ne se nomme pas. */
-const CONSIGNE_SANS_MA_BANQUE = 'un bordereau ne se photographie pas : il s’enregistre en PDF depuis ton logiciel de télétransmission'
+const CONSIGNE_SANS_MA_BANQUE = 'remets-le à ton cabinet de la main à la main, ou demande-lui d’ouvrir « Ma banque »'
 
 const DEBUT_DU_REFUS_LU = 'ce document a la forme d’un bordereau de télétransmission (reconnu à sa lecture) : il porte des noms '
   + 'de patients, il ne se dépose donc pas ici, et rien n’en a été gardé ; '

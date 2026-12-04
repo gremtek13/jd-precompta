@@ -527,13 +527,13 @@ describe('Importer des clients — dans l’espace du client', () => {
     expect(faux.rpcs.map((r) => r.nom)).toEqual(['importer_contacts'])
   })
 
-  it('au client, le refus des soins se lit réécrit : « Ta société… », jamais « Un dossier… »', async () => {
+  it('au client, le refus des soins se lit réécrit : « Ton activité… », jamais « Un dossier… »', async () => {
     await monter('client', SOINS)
     await ouvrir()
     await deposer(fichier(utf8('Nom;Adresse\nA;Rue\n')))
     fireEvent.change(within(fenetre()).getByLabelText(/^Aucune colonne ne donne le type/), { target: { value: 'etranger' } })
     const texte = within(fenetre()).getAllByRole('alert')[0].textContent ?? ''
-    expect(texte).toContain('Ligne 1 : Ta société dispense des soins exonérés')
+    expect(texte).toContain('Ligne 1 : Ton activité dispense des soins exonérés')
     expect(texte).not.toContain('Un dossier')
     expect(motsDuCabinet(fenetre().textContent ?? '')).toEqual([])
   })

@@ -80,12 +80,12 @@ export function refusDitAuClient(erreur: string, raison: string | null): string 
   // B4RS-Q1 : la relève ne passe que par une connexion que le cabinet a écrite (sous AUTEUR_DES_CONNEXIONS_PREVU).
   const refusDeLAuteur = refusDeLAuteurDitAuClient(raison)
   if (refusDeLAuteur !== null) return refusDeLAuteur
-  if (raison === 'sans_plateforme') return 'Ta société n’a pas de plateforme reliée chez ton cabinet : demande-lui de la relier.'
+  if (raison === 'sans_plateforme') return 'Ton activité n’a pas de plateforme reliée chez ton cabinet : demande-lui de la relier.'
   if (raison === 'superpdp') {
     return 'Tes factures reçues arrivent déjà chez ton cabinet par Super PDP : relever ta plateforme les ferait entrer deux fois.'
   }
   if (raison === 'sans_siret') {
-    return 'Le SIRET de ta société manque chez ton cabinet : sans lui, rien ne vérifierait qu’une facture t’est adressée.'
+    return 'Le SIRET de ton activité manque chez ton cabinet : sans lui, rien ne vérifierait qu’une facture t’est adressée.'
   }
   if (erreur === 'Dossier introuvable.') return 'Ta case « Achats » ne t’ouvre pas la relève de ta plateforme : parles-en à ton cabinet.'
   return `Ta plateforme n’a pas pu être relevée : ${erreur}`
@@ -194,7 +194,7 @@ export function phrasesDuBilan(b: BilanDeLaReleve): string[] {
     p.push(`${accord(b.auCabinet, 'facture attend', 'factures attendent')} ton cabinet : la relève ne sait pas vérifier qu’elle${b.auCabinet === 1 ? ' t’est adressée' : 's te sont adressées'}.`)
   }
   if (b.autreEntreprise > 0) {
-    p.push(`${accord(b.autreEntreprise, 'facture ne désigne', 'factures ne désignent')} pas ta société comme acheteur : elle${b.autreEntreprise === 1 ? ' n’est pas reçue' : 's ne sont pas reçues'}, et ton cabinet vérifiera ta plateforme.`)
+    p.push(`${accord(b.autreEntreprise, 'facture ne désigne', 'factures ne désignent')} pas ton activité comme acheteur : elle${b.autreEntreprise === 1 ? ' n’est pas reçue' : 's ne sont pas reçues'}, et ton cabinet vérifiera ta plateforme.`)
   }
   if (b.enAttente > 0) p.push(`${accord(b.enAttente, 'facture est', 'factures sont')} encore en traitement chez ta plateforme : elle${b.enAttente === 1 ? ' viendra' : 's viendront'} à une prochaine relève.`)
   if (b.rejetees > 0) p.push(`${accord(b.rejetees, 'facture a été rejetée', 'factures ont été rejetées')} par ta plateforme.`)

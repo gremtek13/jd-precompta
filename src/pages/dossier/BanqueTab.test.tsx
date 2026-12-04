@@ -463,7 +463,7 @@ vi.mock('../../lib/supabase', async () => {
     if (nom === 'retirer_reglement_groupe') faux.reglements = faux.reglements.filter((r) => r.ligne_bancaire_id !== id)
     faux.lignes = faux.lignes.map((l): LigneBancaire => {
       if (l.id !== id) return l
-      // Le virement personnel (lib/virementPersonnel.ts) : classé et écrit, ou remis à traiter et
+      // Le mouvement personnel (lib/virementPersonnel.ts) : classé et écrit, ou remis à traiter et
       // retiré — l'écriture n'étant pas relue ici non plus.
       if (nom === 'classer_virement_personnel') return { ...l, statut: 'ignoree', prelevement_personnel: true }
       if (nom === 'retirer_virement_personnel') return { ...l, statut: 'non_rapprochee', prelevement_personnel: false }
@@ -1353,9 +1353,9 @@ describe('BanqueTab — le mouvement dans le panneau de droite', () => {
     const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
     rendre()
     await ouvrir()
-    await act(async () => { within(volet()).getByRole('button', { name: 'Ignorer' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne pas comptabiliser' }).click() })
     await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/n'a pas pu être ignoré : refus simulé/)))
-    expect(within(volet()).getByRole('button', { name: 'Ignorer' }).hasAttribute('disabled')).toBe(false)
+    expect(within(volet()).getByRole('button', { name: 'Ne pas comptabiliser' }).hasAttribute('disabled')).toBe(false)
     expect(within(volet()).getByText('Non rapproché')).toBeTruthy()
   })
 
@@ -2805,7 +2805,7 @@ describe('BanqueTab — les règles d’affectation et le lot', () => {
 // banque, par la fonction de la base qui vérifiez l'écriture et l'écrit AVEC le classement. Le bouton le
 // classait par une simple mise à jour, sans rien écrire — et « Remettre à traiter » doit maintenant
 // retirer l'écriture avec lui, par la base aussi.
-describe('BanqueTab — le virement personnel s’écrit', () => {
+describe('BanqueTab — le mouvement personnel s’écrit', () => {
   function preparer(ligne: Partial<LigneBancaire> = {}) {
     reinitialiser()
     faux.pieces = []
@@ -2818,9 +2818,9 @@ describe('BanqueTab — le virement personnel s’écrit', () => {
     await ouvrir('VIR COMPTE PERSO')
     // Dit avant le clic : où il s'écrira.
     expect(within(volet()).getByText(/il s’écrit sur le compte 108000 \(Compte de l'exploitant\)/)).toBeTruthy()
-    await act(async () => { within(volet()).getByRole('button', { name: 'Virement personnel' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Mouvement personnel' }).click() })
 
-    await waitFor(() => expect(within(volet()).getByRole('heading', { name: 'Virement personnel' })).toBeTruthy())
+    await waitFor(() => expect(within(volet()).getByRole('heading', { name: 'Mouvement personnel' })).toBeTruthy())
     expect(faux.rpcs).toEqual([{
       nom: 'classer_virement_personnel',
       args: {
@@ -2840,7 +2840,7 @@ describe('BanqueTab — le virement personnel s’écrit', () => {
     rendre(ENGAGEMENT)
     await ouvrir('VIR APPORT')
     expect(within(volet()).getByText(/il s’écrit sur le compte 455000 \(Associés — comptes courants\)/)).toBeTruthy()
-    await act(async () => { within(volet()).getByRole('button', { name: 'Virement personnel' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Mouvement personnel' }).click() })
 
     await waitFor(() => expect(faux.rpcs).toHaveLength(1))
     expect(faux.rpcs[0].args.p_ecritures).toEqual([
@@ -2855,9 +2855,9 @@ describe('BanqueTab — le virement personnel s’écrit', () => {
     const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
     rendre()
     await ouvrir('VIR COMPTE PERSO')
-    await act(async () => { within(volet()).getByRole('button', { name: 'Virement personnel' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Mouvement personnel' }).click() })
 
-    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/Le mouvement n'a pas pu être classé en virement personnel : refus simulé/)))
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/Le mouvement n'a pas pu être classé en mouvement personnel : refus simulé/)))
     expect(within(volet()).getByText('Non rapproché')).toBeTruthy()
   })
 
@@ -2866,13 +2866,13 @@ describe('BanqueTab — le virement personnel s’écrit', () => {
     const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
     rendre()
     await ouvrir('VIR COMPTE PERSO')
-    await act(async () => { within(volet()).getByRole('button', { name: 'Virement personnel' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Mouvement personnel' }).click() })
 
     expect(alerte).toHaveBeenCalledWith('Un mouvement de zéro euro n’a rien à écrire.')
     expect(faux.rpcs).toEqual([])
   })
 
-  it('remettre à traiter un virement personnel passe par la base, qui retire son écriture', async () => {
+  it('remettre à traiter un mouvement personnel passe par la base, qui retire son écriture', async () => {
     preparer({ statut: 'ignoree', prelevement_personnel: true })
     rendre()
     await act(async () => { (await screen.findByRole('button', { name: 'Ignorés' })).click() })
@@ -2885,8 +2885,8 @@ describe('BanqueTab — le virement personnel s’écrit', () => {
     expect(faux.updatesLignes).toEqual([])
   })
 
-  it('un mouvement ignoré qui n’est pas un virement personnel se remet à traiter sans la base', async () => {
-    // Garde SYMÉTRIQUE : sans lui, « un virement personnel passe par la base » serait satisfait par un
+  it('un mouvement ignoré qui n’est pas un mouvement personnel se remet à traiter sans la base', async () => {
+    // Garde SYMÉTRIQUE : sans lui, « un mouvement personnel passe par la base » serait satisfait par un
     // écran qui y envoie TOUS les mouvements ignorés — et la fonction refuse ceux qui n'en sont pas.
     preparer({ statut: 'ignoree' })
     faux.majImmediate = true
@@ -4854,7 +4854,7 @@ describe('BanqueTab — un mouvement vers un compte de bilan s’écrit', () => 
     expect(faux.rpcs).toEqual([])
   })
 
-  // LE COMPTE DU DIRIGEANT EST CELUI DU DOSSIER : en engagement le 455000 est le sien, et « Virement personnel » l'écrit ;
+  // LE COMPTE DU DIRIGEANT EST CELUI DU DOSSIER : en engagement le 455000 est le sien, et « Mouvement personnel » l'écrit ;
   // en trésorerie le dirigeant est au 108000, et le 455000 se choisit. Une fiche qui jugerait le compte sur un modèle
   // figé laisserait passer l'un ou refuserait l'autre.
   it('en engagement, le compte du dirigeant se refuse ; en trésorerie, le même compte s’écrit', async () => {
@@ -4909,7 +4909,7 @@ describe('BanqueTab — un mouvement vers un compte de bilan s’écrit', () => 
     expect(within(volet()).getByText('Non rapproché')).toBeTruthy()
   })
 
-  // DÉFENSIF : un mouvement à traiter qui porte un autre classement — un drapeau de virement personnel resté d'avant —
+  // DÉFENSIF : un mouvement à traiter qui porte un autre classement — un drapeau de mouvement personnel resté d'avant —
   // se refuse une fois, en tête, et aucun compte ne s'offre.
   it('un mouvement déjà classé se refuse avant le clic', async () => {
     preparer({ prelevement_personnel: true })
@@ -4989,7 +4989,7 @@ describe('BanqueTab — un mouvement vers un compte de bilan s’écrit', () => 
     preparer()
     rendre()
     await ouvrir('VIR VERS LIVRET A')
-    expect(within(volet()).getByText(/« Ignorer » n’écrit rien, ni au brouillon ni au FEC/)).toBeTruthy()
+    expect(within(volet()).getByText(/« Ne pas comptabiliser » n’écrit rien, ni au brouillon ni au FEC/)).toBeTruthy()
     cleanup()
 
     preparer({ statut: 'ignoree' })
@@ -4999,13 +4999,13 @@ describe('BanqueTab — un mouvement vers un compte de bilan s’écrit', () => 
     expect(within(volet()).getByText(/Ignoré : ce mouvement n’est écrit nulle part/)).toBeTruthy()
     cleanup()
 
-    // Le garde symétrique : un virement personnel est classé « ignoré » lui aussi, mais il s'écrit sur le compte du
+    // Le garde symétrique : un mouvement personnel est classé « ignoré » lui aussi, mais il s'écrit sur le compte du
     // dirigeant — lui dire qu'il n'est écrit nulle part serait faux.
     preparer({ statut: 'ignoree', prelevement_personnel: true })
     rendre()
     await act(async () => { (await screen.findByRole('button', { name: 'Ignorés' })).click() })
     await ouvrir('VIR VERS LIVRET A')
-    expect(within(volet()).getByRole('heading', { name: 'Virement personnel' })).toBeTruthy()
+    expect(within(volet()).getByRole('heading', { name: 'Mouvement personnel' })).toBeTruthy()
     expect(within(volet()).queryAllByText(/Ignoré : ce mouvement n’est écrit nulle part/)).toHaveLength(0)
   })
 })
@@ -5640,7 +5640,7 @@ describe('BanqueTab — un exercice validé', () => {
     await parcourir('dits')
   })
 
-  it('un virement personnel ou une échéance de cotisation figés ne se remettent plus à traiter, et la fiche ne le promet pas', async () => {
+  it('un mouvement personnel ou une échéance de cotisation figés ne se remettent plus à traiter, et la fiche ne le promet pas', async () => {
     reinitialiser()
     faux.pieces = []
     faux.cotisations = [{
@@ -5694,9 +5694,9 @@ describe('BanqueTab — une pièce figée par un exercice validé', () => {
     expect(within(volet()).queryByRole('button', { name: 'Associer cette pièce' })).toBeNull()
     expect(within(volet()).queryByLabelText('Pièce')).toBeNull()
     // Une note de frais de l'exploitant, en trésorerie, ne se propose plus à aucun mouvement (conception 58, § 2.1) : la fiche
-    // propose le virement personnel à la place, figée ou non.
+    // propose le mouvement personnel à la place, figée ou non.
     expect(texte()).toMatch(/Une note de frais de l’exploitant du 30\/12\/2025, de 1 000,00 €, est peut-être remboursée par ce mouvement\./)
-    expect(within(volet()).getByRole('button', { name: 'Classer en virement personnel' })).toBeTruthy()
+    expect(within(volet()).getByRole('button', { name: 'Classer en mouvement personnel' })).toBeTruthy()
     // « Déjà rapprochées » serait faux : la note n'est payée par rien.
     expect(texte()).toMatch(/déjà rapprochées d’un autre mouvement, ou figées par un exercice validé/)
     await act(async () => { within(volet()).getByRole('button', { name: 'Régler plusieurs pièces…' }).click() })
@@ -5725,19 +5725,19 @@ describe('BanqueTab — une pièce figée par un exercice validé', () => {
     expect(screen.getByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ })).toBeTruthy()
   })
 
-  it('une pièce figée qui n’est pas une note de frais ne propose pas le virement personnel', async () => {
+  it('une pièce figée qui n’est pas une note de frais ne propose pas le mouvement personnel', async () => {
     preparer()
     faux.pieces = [{ ...NOTE, type_piece: 'achat' }]
     rendre(TRESORERIE, false, [2025])
     await ouvrir('VIR REMBOURSEMENT FRAIS')
     expect(texte()).toMatch(/porte une écriture d’un exercice validé : elle ne se rapproche plus d’aucun mouvement\./)
     expect(texte()).not.toMatch(/est peut-être remboursée par ce mouvement/)
-    expect(within(volet()).queryByRole('button', { name: 'Classer en virement personnel' })).toBeNull()
+    expect(within(volet()).queryByRole('button', { name: 'Classer en mouvement personnel' })).toBeNull()
   })
 
   // CONCEPTION 58, § 2.1 : en trésorerie, la note de frais de l'exploitant n'est le justificatif d'aucun mouvement, figée ou
-  // non. Ni proposée, ni au choix, ni au règlement groupé, ni dans les lots ; la fiche propose le virement personnel.
-  it('en trésorerie, une note non figée n’est ni proposée, ni au choix, ni dans les lots ; le virement personnel l’est', async () => {
+  // non. Ni proposée, ni au choix, ni au règlement groupé, ni dans les lots ; la fiche propose le mouvement personnel.
+  it('en trésorerie, une note non figée n’est ni proposée, ni au choix, ni dans les lots ; le mouvement personnel l’est', async () => {
     preparer({ figee: false })
     rendre(TRESORERIE, false, [2025])
     await ouvrir('VIR REMBOURSEMENT FRAIS')
@@ -5752,15 +5752,15 @@ describe('BanqueTab — une pièce figée par un exercice validé', () => {
     expect(screen.queryByRole('button', { name: /Tout rapprocher automatiquement/ })).toBeNull()
   })
 
-  it('« Classer en virement personnel » classe le mouvement par le geste du virement personnel', async () => {
+  it('« Classer en mouvement personnel » classe le mouvement par le geste du mouvement personnel', async () => {
     preparer({ figee: false })
     rendre(TRESORERIE, false, [2025])
     await ouvrir('VIR REMBOURSEMENT FRAIS')
-    await act(async () => { within(volet()).getByRole('button', { name: 'Classer en virement personnel' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Classer en mouvement personnel' }).click() })
     await waitFor(() => expect(faux.rpcs.filter((r) => r.nom === 'classer_virement_personnel')).toHaveLength(1))
   })
 
-  it('un crédit du même montant qu’une note ne propose pas le virement personnel', async () => {
+  it('un crédit du même montant qu’une note ne propose pas le mouvement personnel', async () => {
     preparer({ figee: false, montant: 1000 })
     rendre(TRESORERIE, false, [2025])
     await ouvrir('VIR REMBOURSEMENT FRAIS')
@@ -5854,23 +5854,23 @@ describe('BanqueTab — une pièce figée par un exercice validé', () => {
     rendre(TRESORERIE, false, [2025])
     expect(await screen.findByText('Affectations proposées par vos règles (0)')).toBeTruthy()
     expect(screen.getByText(/1 mouvement à rapprocher plutôt qu'affecter/)).toBeTruthy()
-    expect(screen.getByText(/Une note de frais de l’exploitant du même montant est peut-être remboursée par ce mouvement : à classer en virement personnel, pas à affecter/)).toBeTruthy()
+    expect(screen.getByText(/Une note de frais de l’exploitant du même montant est peut-être remboursée par ce mouvement : à classer en mouvement personnel, pas à affecter/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Affecter les / })).toBeNull()
   })
 
   // NDF-Q1 (A) : le remboursement se cherche dans les quatre-vingt-douze jours qui suivent la note — la note du 30/12/2025
   // remboursée le 20/02/2026, à cinquante-deux jours, se dit dans la fiche et retient le lot ; le 02/04/2026, à
   // quatre-vingt-treize, plus rien ne la nomme, et la règle affecte.
-  it('NDF-Q1 : à cinquante-deux jours de la note, la fiche propose le virement personnel et le lot retient le débit', async () => {
+  it('NDF-Q1 : à cinquante-deux jours de la note, la fiche propose le mouvement personnel et le lot retient le débit', async () => {
     preparer({ figee: false, date: '2026-02-20' })
     faux.categories = [FRAIS]
     faux.reglesAffectation = [regleDeTest({ motif: 'remboursement', sens: 'decaissement', categorie_id: 'cat-frais' })]
     rendre(TRESORERIE, false, [2025])
     expect(await screen.findByText('Affectations proposées par vos règles (0)')).toBeTruthy()
-    expect(screen.getByText(/Une note de frais de l’exploitant du même montant est peut-être remboursée par ce mouvement : à classer en virement personnel, pas à affecter/)).toBeTruthy()
+    expect(screen.getByText(/Une note de frais de l’exploitant du même montant est peut-être remboursée par ce mouvement : à classer en mouvement personnel, pas à affecter/)).toBeTruthy()
     await ouvrir('VIR REMBOURSEMENT FRAIS')
     expect(texte()).toMatch(/Une note de frais de l’exploitant du 30\/12\/2025, de 1 000,00 €, est peut-être remboursée par ce mouvement\./)
-    expect(within(volet()).getByRole('button', { name: 'Classer en virement personnel' })).toBeTruthy()
+    expect(within(volet()).getByRole('button', { name: 'Classer en mouvement personnel' })).toBeTruthy()
   })
 
   it('NDF-Q1 : à quatre-vingt-treize jours de la note, ni la fiche ni le lot ne la nomment', async () => {
@@ -6827,7 +6827,7 @@ describe('BanqueTab — « Ignorer » et « Toujours ignorer » ne visent qu’u
     rendre()
     await ouvrir()
     rapprocheeAilleurs('ligne-1')
-    await act(async () => { within(volet()).getByRole('button', { name: 'Ignorer' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne pas comptabiliser' }).click() })
     expect(faux.updatesLignes).toEqual([{ statut: 'ignoree', piece_id: null }])
     expect(etat()).toEqual([['ligne-1', 'rapprochee', 'piece-1']])
     expect(alertes).toEqual(['Le mouvement n’a pas été ignoré : il n’est plus à traiter (ignoré ou classé entre-temps, depuis un autre écran). Rien n’y a été écrit.'])
@@ -6838,7 +6838,7 @@ describe('BanqueTab — « Ignorer » et « Toujours ignorer » ne visent qu’u
     faux.majImmediate = true
     rendre()
     await ouvrir()
-    await act(async () => { within(volet()).getByRole('button', { name: 'Ignorer' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne pas comptabiliser' }).click() })
     expect(etat()).toEqual([['ligne-1', 'ignoree', null]])
     expect(alertes).toEqual([])
   })
@@ -6851,7 +6851,7 @@ describe('BanqueTab — « Ignorer » et « Toujours ignorer » ne visent qu’u
     rendre()
     await ouvrir('PRLV CPAM PARTICIPATION')
     rapprocheeAilleurs('ligne-2')
-    await act(async () => { within(volet()).getByRole('button', { name: 'Toujours ignorer ce type…' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }).click() })
     // La règle d'abord : elle vaut pour les prochains imports même si un mouvement a changé.
     expect(regleInseree()).toEqual([{ dossier_id: 'dossier-de-test', motif: 'cpam' }])
     // La mise à jour vise les DEUX mouvements — celui de la fiche compris, tous deux « à traiter » sur le relevé lu.
@@ -6869,7 +6869,7 @@ describe('BanqueTab — « Ignorer » et « Toujours ignorer » ne visent qu’u
     await ouvrir('PRLV CPAM PARTICIPATION')
     rapprocheeAilleurs('ligne-2')
     rapprocheeAilleurs('ligne-3')
-    await act(async () => { within(volet()).getByRole('button', { name: 'Toujours ignorer ce type…' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }).click() })
     expect(etat()).toEqual([['ligne-1', 'ignoree', null], ['ligne-2', 'rapprochee', 'piece-1'], ['ligne-3', 'rapprochee', 'piece-1']])
     expect(alertes).toEqual(['La règle est enregistrée, mais 2 mouvements sur 3 n’ont pas été ignorés : ils ne sont plus à traiter (ignorés ou classés entre-temps, depuis un autre écran). Rien n’y a été écrit.'])
   })
@@ -6881,7 +6881,7 @@ describe('BanqueTab — « Ignorer » et « Toujours ignorer » ne visent qu’u
     vi.spyOn(window, 'prompt').mockReturnValue('cpam')
     rendre()
     await ouvrir('PRLV CPAM PARTICIPATION')
-    await act(async () => { within(volet()).getByRole('button', { name: 'Toujours ignorer ce type…' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }).click() })
     expect(regleInseree()).toEqual([{ dossier_id: 'dossier-de-test', motif: 'cpam' }])
     expect(etat()).toEqual([['ligne-1', 'ignoree', null], ['ligne-2', 'ignoree', null]])
     expect(alertes).toEqual([])
@@ -6895,7 +6895,7 @@ describe('BanqueTab — « Ignorer » et « Toujours ignorer » ne visent qu’u
     vi.spyOn(window, 'prompt').mockReturnValue('cpam')
     rendre()
     await ouvrir('PRLV CPAM PARTICIPATION')
-    await act(async () => { within(volet()).getByRole('button', { name: 'Toujours ignorer ce type…' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }).click() })
     expect(alertes).toEqual(['La règle est enregistrée, mais la base n’a pas rendu le nombre de mouvements ignorés : la relecture montre leur état.'])
   })
 
@@ -6906,7 +6906,7 @@ describe('BanqueTab — « Ignorer » et « Toujours ignorer » ne visent qu’u
     vi.spyOn(window, 'prompt').mockReturnValue('cpam')
     rendre()
     await ouvrir('PRLV CPAM PARTICIPATION')
-    await act(async () => { within(volet()).getByRole('button', { name: 'Toujours ignorer ce type…' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }).click() })
     expect(regleInseree()).toEqual([{ dossier_id: 'dossier-de-test', motif: 'cpam' }])
     expect(alertes).toEqual(['La règle est enregistrée, mais les mouvements déjà importés n\'ont pas pu être ignorés : refus simulé'])
   })
@@ -6914,7 +6914,7 @@ describe('BanqueTab — « Ignorer » et « Toujours ignorer » ne visent qu’u
 
 // « TOUJOURS IGNORER » (relecture du 31/10/2026) : le motif se juge comme celui d'une règle d'affectation, et une règle
 // qui ne retient pas son sens nomme, avant le clic, les mouvements de l'autre sens qu'elle ferait ignorer.
-describe('BanqueTab — « Toujours ignorer ce type… »', () => {
+describe('BanqueTab — « Ne jamais comptabiliser ce libellé… »', () => {
   const alertes: string[] = []
   beforeEach(() => {
     alertes.length = 0
@@ -6923,7 +6923,7 @@ describe('BanqueTab — « Toujours ignorer ce type… »', () => {
   const regleInseree = () => faux.insertions.filter((i) => i.table === 'regles_bancaires_ignorees').map((i) => i.valeur)
   async function toujoursIgnorer(libelle: string) {
     await ouvrir(libelle)
-    await act(async () => { within(volet()).getByRole('button', { name: 'Toujours ignorer ce type…' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }).click() })
   }
 
   it('propose le mot qui nomme le tiers, et refuse un motif trop commun avant d’écrire', async () => {
