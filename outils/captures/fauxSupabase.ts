@@ -4377,16 +4377,27 @@ function rpcDuBanc(nom: string, dossierId: string | undefined): { data: unknown;
 
 // `caisse_du_client` (ligne 26.6, étape C10), pour « Ma caisse » : la caisse d'un dossier jour par jour, comme la fonction en base
 // — le report des années d'avant au 1er janvier, les opérations non retirées (un prélèvement en moins), les mouvements classés sur
-// la caisse (un versement en banque en moins), le solde cumulé ; ni ouverture, ni espèces de factures, ni jour figé au banc. Une
+// la caisse (un versement en banque en moins), les espèces des factures sources (un encaissement en espèces sans mouvement, ou
+// la contre-passation sans mouvement d'un tel encaissement — sans elles, la caisse du dossier de démonstration, dont vingt et une
+// factures sont réglées en espèces, se disait négative, 04/12/2026), le solde cumulé ; ni ouverture, ni jour figé au banc. Une
 // requête qui se pagine (`order`, `range`) et annonce son compte, comme une fonction qui rend une table.
 function caisseDuClientDuBanc(args?: Ligne) {
   const dossierId = args?.p_dossier_id
   const annee = Number(args?.p_annee)
+  const encaissements = (TABLES.encaissements_factures ?? []).filter((e) => e.dossier_id === dossierId)
+  const sources = new Set((TABLES.factures_emises ?? []).filter((f) => f.dossier_id === dossierId && f.source_de_la_vente === true).map((f) => f.id))
+  const especesSansMouvement = (e: Ligne) => {
+    if (e.annule_id == null) return e.moyen === 'especes'
+    const origine = encaissements.find((o) => o.id === e.annule_id)
+    return origine !== undefined && origine.ligne_bancaire_id == null && origine.moyen === 'especes'
+  }
   const flux = [
     ...(TABLES.operations_caisse ?? []).filter((o) => o.dossier_id === dossierId && o.retire_le == null)
       .map((o) => ({ jour: String(o.date), source: 'operations', centimes: Math.round((o.genre === 'prelevement' ? -1 : 1) * Number(o.montant) * 100) })),
     ...(TABLES.lignes_bancaires ?? []).filter((l) => l.dossier_id === dossierId && l.compte_bilan === '530000')
       .map((l) => ({ jour: String(l.date), source: 'releve', centimes: -Math.round(Number(l.montant) * 100) })),
+    ...encaissements.filter((e) => sources.has(e.facture_id) && e.retire_le == null && e.ligne_bancaire_id == null && especesSansMouvement(e))
+      .map((e) => ({ jour: String(e.date_encaissement), source: 'facture', centimes: Math.round(Number(e.montant) * 100) })),
   ]
   const debutAnnee = `${annee}-01-01`
   const report = flux.filter((f) => f.jour < debutAnnee).reduce((t, f) => t + f.centimes, 0)
@@ -4396,9 +4407,9 @@ function caisseDuClientDuBanc(args?: Ligne) {
   const lignes = [...jours].sort().map((jour) => {
     const du = (source: string) => flux.filter((f) => f.jour === jour && f.source === source).reduce((t, f) => t + f.centimes, 0)
     const r = jour === debutAnnee ? report : 0
-    solde += du('operations') + du('releve')
+    solde += du('operations') + du('releve') + du('facture')
     return {
-      jour, report: r / 100, ouverture: 0, operations: du('operations') / 100, releve: du('releve') / 100, especes_des_factures: 0,
+      jour, report: r / 100, ouverture: 0, operations: du('operations') / 100, releve: du('releve') / 100, especes_des_factures: du('facture') / 100,
       encaissements_du_jour: [], solde: solde / 100, fige: false,
     }
   })
@@ -4411,6 +4422,19 @@ function caisseDuClientDuBanc(args?: Ligne) {
       Promise.resolve({ data: lignes.slice(debut, fin + 1), error: null, count: lignes.length }).then(ok, ko),
   }
   return chaine
+}
+
+/** `ventes_facturees_de_la_simulation` pour le dossier de démonstration (exonéré, en trésorerie) : voir son appel. */
+function ventesDeLaSimulationDeLaDemonstration(dossierId: string, annee: number) {
+  const sources = (TABLES.factures_emises ?? []).filter((f) => f.dossier_id === dossierId && f.source_de_la_vente === true && f.statut === 'validee')
+  const ids = new Set(sources.map((f) => String(f.id)))
+  const parMois: Record<string, number> = {}
+  for (const e of TABLES.encaissements_factures ?? []) {
+    const jour = String(e.date_encaissement)
+    if (e.dossier_id !== dossierId || e.retire_le != null || !ids.has(String(e.facture_id)) || !jour.startsWith(`${annee}-`)) continue
+    parMois[jour.slice(0, 7)] = (parMois[jour.slice(0, 7)] ?? 0) + Math.round(Number(e.montant) * 100)
+  }
+  return { par_mois: parMois, sources: [...ids].sort() }
 }
 
 // `plafonds_de_l_assistant` (OPT1-Q3, migration `plafonds_hors_du_client`, en production depuis le 20/11/2026), que l'écran des
@@ -4536,6 +4560,13 @@ function rpcServie(nom: string, args?: { p_dossier_id?: string } & Ligne): unkno
       // en entier » et ne se calculait pas. Le dossier basculé (d12) n'est pas servi : sa simulation le dit.
       : nom === 'ventes_facturees_de_la_simulation' && (TABLES.dossiers ?? []).some((d) => d.id === args?.p_dossier_id && d.ventes_par_les_factures !== true)
         ? Promise.resolve({ data: { par_mois: {}, sources: [] }, error: null })
+      // Le dossier de démonstration, basculé, en trésorerie et exonéré (04/12/2026, le parcours du client, demonstrationClient.mjs) :
+      // sans réponse, « Ma simulation » du praticien se taisait sous « Tes factures validées dans l'application n'ont pas pu être
+      // affichées en entier ». La part de chaque encaissement non retiré d'une facture source, au mois de son encaissement — ce que
+      // `calcul_vente_facturee` rend d'un dossier exonéré en trésorerie, où le hors-taxes est le montant ; tout autre dossier basculé
+      // reste non servi.
+      : nom === 'ventes_facturees_de_la_simulation' && args?.p_dossier_id === dossierDeCharge && DEMONSTRATION_DU_BANC
+        ? Promise.resolve({ data: ventesDeLaSimulationDeLaDemonstration(String(args?.p_dossier_id), Number(args?.p_annee)), error: null })
       : Promise.resolve(journaliserLaFonction(nom, rpcDesParametres(nom, args) ?? rpcDesEcrituresLibres(nom, args) ?? rpcDesReglagesDExport(nom, args) ?? rpcDesPurges(nom, args) ?? rpcDuDepart(nom, args))
         ?? rpcDesGestes(nom, args)
         ?? rpcDesVentes(nom, args)

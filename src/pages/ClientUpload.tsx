@@ -673,7 +673,13 @@ export default function ClientUpload() {
           <div className="adresse-collecte-client">
             <p className="muted">{typo(ENVOI_PAR_EMAIL)}</p>
             <div className="adresse-collecte-ligne">
-              <code className="adresse-collecte">{adresseCollecte}</code>
+              {/* Une coupure permise avant « @ » : au téléphone, l'adresse se coupait au trait d'union du nom du dossier
+                  (« demonstration- / de3000@… »), qu'on lisait comme une césure ; elle passe désormais à la ligne avant le domaine. */}
+              <code className="adresse-collecte">
+                {adresseCollecte.includes('@')
+                  ? <>{adresseCollecte.slice(0, adresseCollecte.indexOf('@'))}<wbr />{adresseCollecte.slice(adresseCollecte.indexOf('@'))}</>
+                  : adresseCollecte}
+              </code>
               <button type="button" className="btn btn-outline btn-sm" onClick={copierAdresse}>
                 {adresseCopiee ? ADRESSE_COPIEE : COPIER_L_ADRESSE}
               </button>

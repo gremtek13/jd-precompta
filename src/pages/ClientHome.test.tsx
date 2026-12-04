@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientHome from './ClientHome'
@@ -348,6 +348,21 @@ describe('ClientHome — une liste lue en partie ne fait dire « 0 » à aucune 
     await screen.findByText('tout est traité')
     expect(screen.getByText(/Rien d’envoyé pour l’instant/)).toBeTruthy()
     expect(screen.getByText('aucun appel reçu')).toBeTruthy()
+  })
+
+  it('une échéance reçue se dit au singulier, deux au pluriel (parcours du client, 04/12/2026 : « 1 échéances reçues »)', async () => {
+    poser()
+    faux.parTable.cotisations_declarees = [{ id: 'c1', dossier_id: 'dossier-de-test', echeance: '2026-10-05' }]
+    monter()
+    await waitFor(() => expect(tuile('Cotisations 2026')).toContain('échéance reçue'))
+    expect(tuile('Cotisations 2026')).not.toContain('échéances')
+    cleanup()
+    faux.parTable.cotisations_declarees = [
+      { id: 'c1', dossier_id: 'dossier-de-test', echeance: '2026-10-05' },
+      { id: 'c2', dossier_id: 'dossier-de-test', echeance: '2026-11-05' },
+    ]
+    monter()
+    await waitFor(() => expect(tuile('Cotisations 2026')).toContain('échéances reçues'))
   })
 })
 

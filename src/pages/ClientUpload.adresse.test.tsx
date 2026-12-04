@@ -146,6 +146,9 @@ describe('ClientUpload — la lecture de l’adresse de collecte de la société
     expect(titre.nextElementSibling?.contains(bloc)).toBe(true)
     expect(within(bloc).getByText(ENVOI_PAR_EMAIL)).toBeTruthy()
     expect(within(bloc).getByText(ADRESSE_A).tagName).toBe('CODE')
+    // Au téléphone, l'adresse passe à la ligne avant « @ », jamais au trait d'union du nom du dossier (parcours du client, 04/12/2026).
+    const code = within(bloc).getByText(ADRESSE_A)
+    expect(code.querySelector('wbr')?.nextSibling?.textContent?.startsWith('@')).toBe(true)
     // (lu en `textContent` : « 20 Mo » tient son unité par une espace insécable, que `getByText` ramène à une espace.)
     expect(bloc.textContent).toContain(ceQueAccepteLAdresse())
     expect(within(bloc).getByRole('button', { name: COPIER_L_ADRESSE })).toBeTruthy()
