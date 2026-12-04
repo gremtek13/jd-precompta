@@ -1103,7 +1103,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
     `TROIS_CASES_EXPORTEES` levé ; B1-Q1 et Q2) ; B2 en production depuis le 03/12/2026 (286, `documents_et_demandes` : cinq tables, le seau
     `documents-cabinet`, `DOCUMENTS_ET_DEMANDES_PREVUS` levé ; B2-Q1 à Q4), ses écrans sous le même
     drapeau (B3a : deux sections de l'onglet Documents administratifs, « Mes documents » et « Mes demandes » ; B3b, la
-    relance par e-mail, en production depuis le 04/12/2026 (290, collée), drapeaux levés ; `send-email` déployée le 04/12/2026, v15, au commit `8498b290`) → « B2 : LES DOCUMENTS ET LES DEMANDES DU CABINET, EN BASE », « B3A : LES DOCUMENTS ET LES
+    relance par e-mail, en production depuis le 04/12/2026 (290, collée), drapeaux levés ; `send-email` déployée le 04/12/2026, v16, au commit `947815b8`, le plafond commun aux relances, B3BR-Q1) → « B2 : LES DOCUMENTS ET LES DEMANDES DU CABINET, EN BASE », « B3A : LES DOCUMENTS ET LES
     DEMANDES, À L'ÉCRAN » ; B4 en production depuis le 03/12/2026 (287, `achats_du_client`, `ACHATS_DU_CLIENT_PREVUS` levé ; la réception par « Achats » faite le 12/11/2026 dans `plateforme-agreee`, la pièce écrite par le serveur,
     déjà déployée, ouverte par la case → « B4R : LA RÉCEPTION PAR L'ACCÈS « ACHATS » »), ses écrans sous le même drapeau (B5 : « Mes achats », la section de
     la fiche d'une pièce d'achat) → « B5 : LES ACHATS DU CLIENT, À L'ÉCRAN » ; B7 en production depuis le 03/12/2026 (288, `notes_de_frais`,
