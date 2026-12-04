@@ -57950,3 +57950,19 @@ levée filtrée ici), plutôt que tout le départ (exercices, paquets, accès) :
 d'un autre dossier : rien. La validation reçoit `conservation` sans valeur par défaut (nulle : `lecture-partielle`) et en fait le
 préalable bloquant `dossier-conserve`, cible Informations, aux mots de la base (`refusDuDossierConserve`) ; le refus de la garde
 passe de « écran » à ce préalable dans `refusDeLaValidation.test.ts`. La Révision le montre par la même lecture.
+
+### 04/12/2026 — PC6 RELUE AVANT SA SÉANCE : LE PERSONNEL DE B7, HORS DE LA LECTURE DU PLAN
+
+Sur une copie de la réplique portée à 291, `plan_depuis_la_balance` (inchangée, `6b6ed989…` sans le saut final) s'applique seule, sa
+seconde application refusée ; le corps qu'elle remplace est celui de la production ; son retour rend la signature d'avant. Un défaut,
+né de B7 (288) : le refus « équivalent à des zéros près » de `enregistrer_a_nouveaux` parcourt TOUS les rôles de `roles_comptables`,
+le `personnel` (421000) compris, que l'application ne lit qu'à part (`rolesLusAuPlan()` n'en a que 35). Le drapeau levé, une balance
+portant un 4210000 aurait préparé une ouverture sous ce numéro, que la base refusait au clic. Corrigé côté application, la migration
+intacte : `rolesHorsDeLaLecture` tire de `plan_du_dossier` les rôles que la lecture du plan ne rend pas, la carte les lit d'une seule
+réponse avec le plan (`lireLePlanDeLaReprise`, à l'ouverture et après chaque réglage), le rangement et le refus les jugent comme la
+base, et rien ne se propose ni ne se prépare sans eux (lus en partie : le bandeau, aucun geste). Un second défaut, latent : le réglage
+envoie le plan ENTIER, et `regler_plan_du_dossier` remettait au catalogue un personnel réglé par le dossier, sans que la confirmation
+le nomme ; le clic se refuse alors, avant lui (`refusDesRolesHorsDeLaLecture`), garder le plan restant possible. L'essai
+`planDepuisLaBalance.sql` gagne trois étapes (25 à 27), 29/29 sur la réplique ; `aNouveaux.test.ts` et `BalanceCard.test.tsx` forcent
+le drapeau baissé (l'état d'avant reste éprouvé après la levée), le cas des compositions ne porte plus de compte qui serait celui
+d'un rôle sous un plan et pas sous l'autre.

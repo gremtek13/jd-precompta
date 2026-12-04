@@ -652,14 +652,16 @@ const CAS_DE_LA_CLOTURE: CasDuPlan[] = [
         { compte: plan.tva_deductible, libelle: 'TVA déductible', debit: 40, credit: 0 },
         { compte: plan.tva_collectee, libelle: 'TVA collectée', debit: 0, credit: 90 },
         { compte: plan.fournisseurs, libelle: 'Fournisseurs', debit: 0, credit: 450 },
-        { compte: '4010', libelle: 'Fournisseurs (autre numérotation)', debit: 0, credit: 50 },
-        { compte: '1640', libelle: 'Emprunt fictif', debit: 0, credit: 1200 },
+        // Hors de tout rôle sous les deux plans, à des zéros près : la reprise d'hier et celle de PC6 les ouvrent sous leur
+        // numéro (un 4010 ou un 1640 serait le compte du rôle sous un plan, pas sous l'autre).
+        { compte: '401200', libelle: 'Fournisseurs (autre numérotation)', debit: 0, credit: 50 },
+        { compte: '164200', libelle: 'Emprunt fictif', debit: 0, credit: 1200 },
         { compte: '706200', libelle: 'Honoraires', debit: 0, credit: 2500 },
         { compte: '606100', libelle: 'Achats', debit: 1250, credit: 0 },
       ]
       return [
         compteDeLApplication('5121', plan), compteDeLApplication(plan.tva_collectee, plan), compteQueLApplicationEcrit('4010', plan),
-        preparerANouveaux(balance, 2026, plan),
+        preparerANouveaux(balance, 2026, plan, []),
       ]
     },
   },

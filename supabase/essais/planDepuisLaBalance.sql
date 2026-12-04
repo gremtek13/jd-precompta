@@ -8,7 +8,9 @@
 -- banque d'abord, la première ligne fautive de la liste, le plan avant l'équilibre ; un autre sous-compte passe ; une
 -- ligne hors du bilan reste à la contrainte de la table ; le client n'enregistre rien ; avec plusieurs comptes bancaires
 -- (MCB1 en base ; sans elle, les deux étapes se disent justes sans se jouer), le 512 propre d'un second compte se refuse
--- comme toute autre banque. Un dossier jetable du cabinet du dossier `test` (préfixe `c6000000-0000-4000-8000`) ; chaque
+-- comme toute autre banque ; le rôle `personnel` des notes de frais (B7, en production depuis le 03/12/2026, que le
+-- catalogue de la base porte et que l'application ne lit qu'à part) se juge comme les autres, à son compte du plan du
+-- dossier. Un dossier jetable du cabinet du dossier `test` (préfixe `c6000000-0000-4000-8000`) ; chaque
 -- étape s'annule (`ANNULATION_ETAPE`), le jeu aussi (`ANNULATION_ESSAI_GLOBALE`), et « rien n'est resté » le relit. Aucune
 -- instruction de suppression écrite ici (celle du corps de la fonction ne voit que le dossier jetable) ; rien ne se rend
 -- qui dépende d'une ligne hors de lui. Hors de l'outil d'exécution, en UNE transaction (`psql -1`). Sans la migration, une
@@ -86,7 +88,13 @@ begin
       (23, '23. plusieurs comptes bancaires : le 512 propre d''un second compte ne s''ouvre pas en à-nouveau (l''éclatement l''ouvre)', 'chef', null, true,
         $q$select enregistrer_a_nouveaux('{DA}', '2026-01-01', 'essai.csv', repeat('a', 64), '[{"compte": "512200", "sens": "debit", "montant": 100}, {"compte": "101000", "sens": "credit", "montant": 100}]'::jsonb)::text$q$, '23514', 'Le compte « 512200 » de ces à-nouveaux est une banque (512…) sans être celle du plan de ce dossier (« 512000 ») : toute banque de la balance s''ouvre sur la banque du plan, réunie.'),
       (24, '24. plusieurs comptes bancaires : la banque du rôle, celle du principal, passe', 'chef', null, true,
-        $q$select enregistrer_a_nouveaux('{DA}', '2026-01-01', 'essai.csv', repeat('a', 64), '[{"compte": "512000", "sens": "debit", "montant": 100}, {"compte": "101000", "sens": "credit", "montant": 100}]'::jsonb)::text$q$, 'OK', '2')
+        $q$select enregistrer_a_nouveaux('{DA}', '2026-01-01', 'essai.csv', repeat('a', 64), '[{"compte": "512000", "sens": "debit", "montant": 100}, {"compte": "101000", "sens": "credit", "montant": 100}]'::jsonb)::text$q$, 'OK', '2'),
+      (25, '25. le 4210000 est le 421000 du personnel (B7), à des zéros près', 'chef', null, false,
+        $q$select enregistrer_a_nouveaux('{DA}', '2026-01-01', 'essai.csv', repeat('a', 64), '[{"compte": "512000", "sens": "debit", "montant": 100}, {"compte": "4210000", "sens": "credit", "montant": 100}]'::jsonb)::text$q$, '23514', 'Le compte « 4210000 » de ces à-nouveaux est, à des zéros près, le compte « 421000 » du rôle « personnel » dans le plan de ce dossier : il s''ouvre sous ce numéro.'),
+      (26, '26. le 421000 du personnel passe', 'chef', null, false,
+        $q$select enregistrer_a_nouveaux('{DA}', '2026-01-01', 'essai.csv', repeat('a', 64), '[{"compte": "512000", "sens": "debit", "montant": 100}, {"compte": "421000", "sens": "credit", "montant": 100}]'::jsonb)::text$q$, 'OK', '2'),
+      (27, '27. plan réglé : le 4211 est le 421100 du personnel, à des zéros près', 'chef', $p$[{"role":"personnel","compte":"421100"}]$p$, false,
+        $q$select enregistrer_a_nouveaux('{DA}', '2026-01-01', 'essai.csv', repeat('a', 64), '[{"compte": "512000", "sens": "debit", "montant": 100}, {"compte": "4211", "sens": "credit", "montant": 100}]'::jsonb)::text$q$, '23514', 'Le compte « 4211 » de ces à-nouveaux est, à des zéros près, le compte « 421100 » du rôle « personnel » dans le plan de ce dossier : il s''ouvre sous ce numéro.')
     ) as t(rang, etape, profil, plan, mcb, requete, attendu, rend)
     loop
       v_code := 'OK'; v_obs := null;

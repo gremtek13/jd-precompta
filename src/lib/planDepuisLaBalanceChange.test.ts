@@ -39,7 +39,7 @@ describe('la reprise qui propose le plan et les rôles du change', () => {
     expect(propositions.find((p) => p.role === 'gains_de_change')).toMatchObject({ etat: 'reste' })
     const retenu = planRetenu(propositions, {}, lu)
     expect(retenu.comptes).toContainEqual({ role: 'pertes_de_change', compte: '666000', libelle: 'Pertes de change', prefixe_auxiliaire: null })
-    const etat = etatDuPlanPropose(propositions, {}, lu)
+    const etat = etatDuPlanPropose(propositions, {}, lu, [])
     expect(etat.etat === 'a_regler' && etat.changements.map((c) => c.role)).toEqual(['exploitant', 'pertes_de_change'])
   })
 
@@ -49,7 +49,7 @@ describe('la reprise qui propose le plan et les rôles du change', () => {
     const propositions = planDepuisLaBalance([ligne('512', 'Banque', 100, 0)], lu, [])
     // Le défaut d'hier : la liste envoyée ne portait pas le rôle, et la base le remettait au 656000.
     expect(planRetenu(propositions, {}, lu).comptes).toEqual([{ role: 'pertes_de_change', compte: '666000', libelle: null, prefixe_auxiliaire: null }])
-    expect(etatDuPlanPropose(propositions, {}, lu)).toEqual({ etat: 'a_jour' })
+    expect(etatDuPlanPropose(propositions, {}, lu, [])).toEqual({ etat: 'a_jour' })
     // Et la confirmation dit le retour au catalogue d'un rôle que la liste n'envoie pas.
     expect(changementsDuPlan([], lu)).toEqual([{
       role: 'pertes_de_change',

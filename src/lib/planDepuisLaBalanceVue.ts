@@ -9,6 +9,7 @@ import {
   type LigneDuPlanReglee,
   type PlanLu,
   type PropositionDuRole,
+  type RoleHorsDeLaLecture,
 } from './planDepuisLaBalance'
 
 // LES MOTS ET L'ÉTAT DE LA CARTE DE LA BALANCE QUAND LA REPRISE PROPOSE LE PLAN (ligne 43, étape PC6 ; derrière
@@ -70,14 +71,31 @@ export type EtatDuPlanPropose =
 /**
  * L'état du plan proposé : un rôle « au choix » demande un choix explicite (un des comptes de la balance, ou `null` pour
  * garder le plan), puis le refus de `planRetenu`, puis ce qui change. Les à-nouveaux ne se rangent que sur un plan à jour.
+ *
+ * `horsDeLaLecture` : les rôles que la base porte hors de la lecture du plan (lib/planDepuisLaBalance.ts), lus. Le plan
+ * ENTIER que le clic envoie ne les nomme pas : `regler_plan_du_dossier` retire toute ligne du dossier avant d'écrire les
+ * siennes, et remettrait au catalogue celui que le dossier règle, sans que la confirmation le nomme. Le clic se refuse
+ * donc tant qu'un tel rôle est réglé ; garder le plan du dossier, rôle par rôle, le laisse intact.
  */
-export function etatDuPlanPropose(propositions: readonly PropositionDuRole[], choix: ChoixDuPlan, lu: PlanLu): EtatDuPlanPropose {
+export function etatDuPlanPropose(propositions: readonly PropositionDuRole[], choix: ChoixDuPlan, lu: PlanLu,
+  horsDeLaLecture: readonly RoleHorsDeLaLecture[]): EtatDuPlanPropose {
   const roles = propositions.filter((p) => p.etat === 'au_choix' && !(p.role in choix)).map((p) => p.role)
   if (roles.length > 0) return { etat: 'a_choisir', roles }
   const retenu = planRetenu(propositions, choix, lu)
   if (retenu.refus !== null) return { etat: 'refus', refus: retenu.refus }
   const changements = changementsDuPlan(retenu.comptes, lu)
-  return changements.length === 0 ? { etat: 'a_jour' } : { etat: 'a_regler', comptes: retenu.comptes, changements }
+  if (changements.length === 0) return { etat: 'a_jour' }
+  const regles = horsDeLaLecture.filter((r) => r.regle)
+  if (regles.length > 0) return { etat: 'refus', refus: refusDesRolesHorsDeLaLecture(regles) }
+  return { etat: 'a_regler', comptes: retenu.comptes, changements }
+}
+
+/** Le refus d'un réglage qui remettrait au catalogue un rôle réglé hors de la lecture du plan : il les nomme tous. */
+export function refusDesRolesHorsDeLaLecture(regles: readonly RoleHorsDeLaLecture[]): string {
+  const noms = regles.map((r) => `« ${r.role} » (${r.compte})`).join(', ')
+  return `Le plan du dossier règle ${regles.length > 1 ? 'les rôles' : 'le rôle'} ${noms}, que cette carte ne lit pas : régler le `
+    + `plan d’ici ${regles.length > 1 ? 'les remettrait' : 'le remettrait'} au compte du catalogue. Gardez le plan du dossier pour chaque `
+    + 'rôle (décochez les comptes proposés, gardez celui du plan là où la balance en offre plusieurs) : les à-nouveaux se rangent alors sur lui.'
 }
 
 const compteEtLibelle = ({ compte, libelle }: CompteTenu) => (libelle ? `${compte} « ${libelle} »` : compte)

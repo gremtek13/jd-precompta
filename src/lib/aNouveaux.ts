@@ -1,8 +1,10 @@
 import { classeDuCompte, type LigneBalance } from './balanceImport'
 import { CAISSE_EXPORTEE, texteCaisseNegative } from './caisse'
 import { formatMoney } from './format'
-import { ROLES_COMPTABLES, memeCompteAuxZerosPres, sousUneRacineDuRole, type CleRoleComptable, type PlanComptable } from './planComptable'
-import { PLAN_DEPUIS_LA_BALANCE_PREVU } from './planDepuisLaBalance'
+import {
+  ROLES_COMPTABLES, memeCompteAuxZerosPres, rolesLusAuPlan, sousUneRacineDuRole, type CleRoleComptable, type PlanComptable,
+} from './planComptable'
+import { PLAN_DEPUIS_LA_BALANCE_PREVU, type RoleHorsDeLaLecture } from './planDepuisLaBalance'
 import type { OuvertureBanque } from './planTresorerie'
 import type { ANouveau } from './types'
 
@@ -158,22 +160,38 @@ export function compteQueLApplicationEcritSelon(numero: string, plan: PlanCompta
 // second 401…, un 164200) s'ouvre tel quel, et la reprise dit que l'application n'y écrira pas. La migration
 // `plan_depuis_la_balance` fait refuser à `enregistrer_a_nouveaux` les trois cas que ce rangement ne laisse jamais passer
 // (`refusDUnANouveau`) : un 512… hors de la banque du plan, un 53… hors de sa caisse, l'équivalent non égal.
+//
+// L'ÉQUIVALENT SE JUGE SUR TOUS LES RÔLES DE LA BASE (04/12/2026) : le refus de la migration joint `roles_comptables` entier,
+// le `personnel` des notes de frais compris (B7, en production le 03/12/2026), que la lecture du plan de l'application ne
+// porte pas encore. Les rôles hors de cette lecture, LUS de `plan_du_dossier` (lib/planDepuisLaBalance.ts,
+// `rolesHorsDeLaLecture`), sont un paramètre obligatoire du rangement : sans eux, le 4210000 d'une balance s'ouvrait sous son
+// numéro et se faisait refuser au clic.
+
+/** Les comptes de rôle que la base compare à des zéros près : ceux du plan lu, et ceux des rôles hors de sa lecture. */
+function comptesDesRolesDeLaBase(plan: PlanComptable, horsDeLaLecture: readonly RoleHorsDeLaLecture[]): { role: string; compte: string }[] {
+  return [
+    ...rolesLusAuPlan().flatMap((r) => { const compte = plan[r.role]; return compte === undefined ? [] : [{ role: r.role as string, compte }] }),
+    ...horsDeLaLecture.map((r) => ({ role: r.role, compte: r.compte })),
+  ]
+}
 
 /** Le compte sous lequel la reprise ouvre ce compte de la balance, rangé sur le plan du dossier (PC6). */
-export function compteRangeSurLePlan(numero: string, plan: PlanComptable): string {
+export function compteRangeSurLePlan(numero: string, plan: PlanComptable, horsDeLaLecture: readonly RoleHorsDeLaLecture[]): string {
   const compte = numero.trim()
   if (compte.startsWith('512')) return plan.banque
   if (compte.startsWith('53')) return plan.caisse
-  return ROLES_COMPTABLES.map((r) => plan[r.role]).find((c) => memeCompteAuxZerosPres(c, compte)) ?? compte
+  return comptesDesRolesDeLaBase(plan, horsDeLaLecture).find((r) => memeCompteAuxZerosPres(r.compte, compte))?.compte ?? compte
 }
 
 /**
  * Sous le rangement de PC6 : le compte de rôle sous la racine duquel ce compte de la balance s'ouvre sans être lui (un
- * second 401…), ou la forme à six chiffres d'un compte de bien ; nul sinon. Les racines sont celles du catalogue.
+ * second 401…), ou la forme à six chiffres d'un compte de bien ; nul sinon. Les racines sont celles du catalogue de
+ * l'application, qui dit où ELLE écrit : un rôle hors de sa lecture (le personnel) n'y reçoit aucune de ses écritures.
  */
-export function compteQueLApplicationEcritSurLePlan(numero: string, plan: PlanComptable): string | null {
+export function compteQueLApplicationEcritSurLePlan(numero: string, plan: PlanComptable,
+  horsDeLaLecture: readonly RoleHorsDeLaLecture[]): string | null {
   const compte = numero.trim()
-  if (compteRangeSurLePlan(compte, plan) !== compte) return null
+  if (compteRangeSurLePlan(compte, plan, horsDeLaLecture) !== compte) return null
   const role = ROLES_COMPTABLES.find((r) => sousUneRacineDuRole(r.role, compte))
   const ecrit = role ? plan[role.role]
     : FAMILLES_DES_BIENS.test(compte) ? significatif(compte).padEnd(6, '0')
@@ -186,7 +204,7 @@ export function compteQueLApplicationEcritSurLePlan(numero: string, plan: PlanCo
  * ordre et à ses mots (planDepuisLaBalance.test.ts les confronte au texte de la migration) ; nul s'il passe. Le
  * rangement de PC6 n'en produit aucun : c'est sa garde, que les tests rejouent sur des balances fictives.
  */
-export function refusDUnANouveau(compte: string, plan: PlanComptable): string | null {
+export function refusDUnANouveau(compte: string, plan: PlanComptable, horsDeLaLecture: readonly RoleHorsDeLaLecture[]): string | null {
   if (!/^[1-5][0-9]{2,}$/.test(compte)) return null
   if (compte.startsWith('512') && compte !== plan.banque) {
     return `Le compte « ${compte} » de ces à-nouveaux est une banque (512…) sans être celle du plan de ce dossier (« ${plan.banque} ») : toute banque de la balance s’ouvre sur la banque du plan, réunie.`
@@ -194,11 +212,15 @@ export function refusDUnANouveau(compte: string, plan: PlanComptable): string | 
   if (compte.startsWith('53') && compte !== plan.caisse) {
     return `Le compte « ${compte} » de ces à-nouveaux est une caisse (53…) sans être celle du plan de ce dossier (« ${plan.caisse} ») : toute caisse de la balance s’ouvre sur la caisse du plan, réunie.`
   }
-  const role = ROLES_COMPTABLES.find((r) => plan[r.role] !== compte && memeCompteAuxZerosPres(plan[r.role], compte))
+  const role = comptesDesRolesDeLaBase(plan, horsDeLaLecture).find((r) => r.compte !== compte && memeCompteAuxZerosPres(r.compte, compte))
   return role
-    ? `Le compte « ${compte} » de ces à-nouveaux est, à des zéros près, le compte « ${plan[role.role]} » du rôle « ${role.role} » dans le plan de ce dossier : il s’ouvre sous ce numéro.`
+    ? `Le compte « ${compte} » de ces à-nouveaux est, à des zéros près, le compte « ${role.compte} » du rôle « ${role.role} » dans le plan de ce dossier : il s’ouvre sous ce numéro.`
     : null
 }
+
+/** Le refus d'une reprise rangée sur le plan sans les rôles hors de sa lecture : ils ne sont pas lus, rien ne se prépare. */
+export const REFUS_SANS_LES_ROLES_HORS_DE_LA_LECTURE = 'Les comptes des rôles que la base tient hors de la lecture du plan '
+  + '(le personnel des notes de frais) n’ont pas été lus : les à-nouveaux ne se rangent pas sans eux. Rechargez la page.'
 
 const enCentimes = (montant: number) => Math.round(montant * 100)
 
@@ -217,23 +239,36 @@ export function dateOuverture(exercice: number): string {
 }
 
 // Le plan du dossier décide où la reprise range la banque et la TVA, et sur quels comptes elle ouvre le résultat d'avant.
-export function preparerANouveaux(balance: readonly LigneBalance[], exerciceOuvert: number, plan: PlanComptable): PreparationANouveaux {
-  return preparerANouveauxSelonLesDrapeaux(balance, exerciceOuvert, plan, CAISSE_EXPORTEE, PLAN_DEPUIS_LA_BALANCE_PREVU)
+// `horsDeLaLecture` : les rôles que la base porte hors de la lecture du plan, LUS (lib/planDepuisLaBalance.ts) — la reprise
+// d'hier ne les lit pas (nul) ; celle de PC6 ne se prépare pas sans eux.
+export function preparerANouveaux(balance: readonly LigneBalance[], exerciceOuvert: number, plan: PlanComptable,
+  horsDeLaLecture: readonly RoleHorsDeLaLecture[] | null): PreparationANouveaux {
+  return preparerANouveauxSelonLesDrapeaux(balance, exerciceOuvert, plan, CAISSE_EXPORTEE, PLAN_DEPUIS_LA_BALANCE_PREVU, horsDeLaLecture)
 }
 
-/** La reprise selon les deux drapeaux : la caisse en base, et le rangement sur le plan (PC6). */
+/**
+ * La reprise selon les deux drapeaux : la caisse en base, et le rangement sur le plan (PC6). Rangée sur le plan sans les
+ * rôles hors de sa lecture (nuls : pas lus), elle porte un refus — jamais un rangement qui en oublierait un, que la base
+ * refuserait au clic ; la carte de la balance ne la prépare d'ailleurs qu'une fois ces rôles lus.
+ */
 export function preparerANouveauxSelonLesDrapeaux(balance: readonly LigneBalance[], exerciceOuvert: number, plan: PlanComptable,
-  caisseEnBase: boolean, surLePlan: boolean): PreparationANouveaux {
-  return surLePlan
-    ? preparerANouveauxSurLePlanSelon(balance, exerciceOuvert, plan, caisseEnBase)
-    : preparerANouveauxSelon(balance, exerciceOuvert, plan, caisseEnBase)
+  caisseEnBase: boolean, surLePlan: boolean, horsDeLaLecture: readonly RoleHorsDeLaLecture[] | null): PreparationANouveaux {
+  if (!surLePlan) return preparerANouveauxSelon(balance, exerciceOuvert, plan, caisseEnBase)
+  if (horsDeLaLecture === null) {
+    return { ...preparerANouveauxSurLePlanSelon(balance, exerciceOuvert, plan, caisseEnBase, []), refus: REFUS_SANS_LES_ROLES_HORS_DE_LA_LECTURE }
+  }
+  return preparerANouveauxSurLePlanSelon(balance, exerciceOuvert, plan, caisseEnBase, horsDeLaLecture)
 }
 
-/** La reprise rangée sur le plan du dossier (PC6) : tout compte de rôle à des zéros près, tout 512… et tout 53…. */
+/**
+ * La reprise rangée sur le plan du dossier (PC6) : tout compte de rôle à des zéros près — ceux du plan lu et ceux des rôles
+ * hors de sa lecture —, tout 512… et tout 53….
+ */
 export function preparerANouveauxSurLePlanSelon(balance: readonly LigneBalance[], exerciceOuvert: number, plan: PlanComptable,
-  caisseEnBase: boolean): PreparationANouveaux {
+  caisseEnBase: boolean, horsDeLaLecture: readonly RoleHorsDeLaLecture[]): PreparationANouveaux {
   return preparerAvec(balance, exerciceOuvert, plan, caisseEnBase,
-    (numero) => compteRangeSurLePlan(numero, plan), (numero) => compteQueLApplicationEcritSurLePlan(numero, plan))
+    (numero) => compteRangeSurLePlan(numero, plan, horsDeLaLecture),
+    (numero) => compteQueLApplicationEcritSurLePlan(numero, plan, horsDeLaLecture))
 }
 
 // LA CAISSE N'OUVRE JAMAIS AU CRÉDIT (PCG, art. 1215-53 : « Son solde est soit débiteur soit nul. »). La caisse en base, la

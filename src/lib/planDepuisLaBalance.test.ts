@@ -9,6 +9,7 @@ import {
   preparerANouveauxSelonLesDrapeaux,
   preparerANouveauxSurLePlanSelon,
   refusDUnANouveau,
+  REFUS_SANS_LES_ROLES_HORS_DE_LA_LECTURE,
 } from './aNouveaux'
 import type { LigneBalance } from './balanceImport'
 import { CAISSE_EXPORTEE } from './caisse'
@@ -18,9 +19,12 @@ import {
   formeDUnCompteDeRole,
   planDepuisLaBalance,
   planRetenu,
+  rolesHorsDeLaLecture,
   type PlanLu,
   type PropositionDuRole,
+  type RoleHorsDeLaLecture,
 } from './planDepuisLaBalance'
+import { ROLE_DU_PERSONNEL } from './notesDeFrais'
 
 // PC6 — la reprise propose le plan, et range ses à-nouveaux sur lui (ligne 43 ; HISTORIQUE.md, « 11/11/2026 — PC6 : LA
 // REPRISE PROPOSE LE PLAN (PRÉPARÉE, PAS APPLIQUÉE) »). Des balances FICTIVES ; la base se rejoue par
@@ -33,6 +37,10 @@ const RETOUR = lire('supabase/preparees/retour/20261111241100_retour_plan_depuis
 const CREATION = lire('supabase/schema/20260926221456_creation_a_nouveaux.sql')
 
 const ligne = (compte: string, libelle: string, debit: number, credit: number): LigneBalance => ({ compte, libelle, debit, credit })
+
+// Le personnel des notes de frais (B7, en production depuis le 03/12/2026) : un rôle que la base porte et que la lecture du
+// plan ne rend pas (`rolesLusAuPlan`), lu à part par `rolesHorsDeLaLecture`.
+const PERSONNEL: RoleHorsDeLaLecture = { role: ROLE_DU_PERSONNEL.role, compte: ROLE_DU_PERSONNEL.compteDefaut, regle: false }
 
 const LIBELLES_DU_CATALOGUE = Object.fromEntries(ROLES_COMPTABLES.map((r) => [r.role, r.libelleDefaut])) as PlanLu['libelles']
 const PREFIXES_DU_CATALOGUE = { fournisseurs: 'F', fournisseurs_immobilisations: 'FI', clients: 'C' } as const
@@ -168,23 +176,23 @@ describe('les à-nouveaux rangés sur le plan (PC6)', () => {
   it('tout compte de rôle à des zéros près prend le numéro du plan ; tout 512… et tout 53… sont réunis', () => {
     for (const [numero, compte] of [['4455100', '445510'], ['1640000', '164000'], ['4010', '401000'], ['5121', '512000'],
       ['512200', '512000'], ['531', '530000'], ['44566', '445660'], ['4011', '4011'], ['164200', '164200'], ['2183', '2183']]) {
-      expect(compteRangeSurLePlan(numero, PLAN_PAR_DEFAUT), numero).toBe(compte)
+      expect(compteRangeSurLePlan(numero, PLAN_PAR_DEFAUT, []), numero).toBe(compte)
     }
-    expect(compteRangeSurLePlan('4455110', PLAN_DECALE)).toBe('445511')
-    expect(compteRangeSurLePlan('512000', PLAN_DECALE)).toBe('512100')
-    expect(compteRangeSurLePlan('530000', PLAN_DECALE)).toBe('531000')
+    expect(compteRangeSurLePlan('4455110', PLAN_DECALE, [])).toBe('445511')
+    expect(compteRangeSurLePlan('512000', PLAN_DECALE, [])).toBe('512100')
+    expect(compteRangeSurLePlan('530000', PLAN_DECALE, [])).toBe('531000')
   })
 
   it('un autre sous-compte sous la racine d’un rôle est dit : l’application n’y écrira pas', () => {
-    expect(compteQueLApplicationEcritSurLePlan('4011', PLAN_PAR_DEFAUT)).toBe('401000')
-    expect(compteQueLApplicationEcritSurLePlan('164200', PLAN_PAR_DEFAUT)).toBe('164000')
-    expect(compteQueLApplicationEcritSurLePlan('445800', PLAN_DECALE)).toBe(PLAN_DECALE.tva_collectee_en_attente)
-    expect(compteQueLApplicationEcritSurLePlan('2183', PLAN_PAR_DEFAUT)).toBe('218300')
-    for (const numero of ['4455100', '512200', '401000', '275', '1061']) expect(compteQueLApplicationEcritSurLePlan(numero, PLAN_PAR_DEFAUT), numero).toBeNull()
+    expect(compteQueLApplicationEcritSurLePlan('4011', PLAN_PAR_DEFAUT, [])).toBe('401000')
+    expect(compteQueLApplicationEcritSurLePlan('164200', PLAN_PAR_DEFAUT, [])).toBe('164000')
+    expect(compteQueLApplicationEcritSurLePlan('445800', PLAN_DECALE, [])).toBe(PLAN_DECALE.tva_collectee_en_attente)
+    expect(compteQueLApplicationEcritSurLePlan('2183', PLAN_PAR_DEFAUT, [])).toBe('218300')
+    for (const numero of ['4455100', '512200', '401000', '275', '1061']) expect(compteQueLApplicationEcritSurLePlan(numero, PLAN_PAR_DEFAUT, []), numero).toBeNull()
   })
 
   it('la préparation : deux banques réunies et dites, la TVA et l’emprunt rangés, un second 401 dit', () => {
-    const p = preparerANouveauxSurLePlanSelon(BALANCE, 2026, PLAN_PAR_DEFAUT, true)
+    const p = preparerANouveauxSurLePlanSelon(BALANCE, 2026, PLAN_PAR_DEFAUT, true, [PERSONNEL])
     expect(p.refus).toBeNull()
     expect(p.lignes.filter((l) => l.compte === '512000').map((l) => l.compteOrigine)).toEqual(['512100', '512200'])
     expect(p.rapproches.map((r) => `${r.compteOrigine}→${r.compte}`)).toEqual(
@@ -197,22 +205,57 @@ describe('les à-nouveaux rangés sur le plan (PC6)', () => {
     const plans = [PLAN_PAR_DEFAUT, PLAN_DECALE]
     const numeros = ['512', '5121', '512100', '512999', '53', '531', '5300', '44551', '4455100', '445511', '4011', '401',
       '4010000', '164', '1641', '164100', '108', '1080000', '455', '4550', '467', '4670', '275', '2750', '58', '580',
-      '511', '5111', '445800', '44574', '120', '129', '1061', '2183', '28183', '4456']
+      '511', '5111', '445800', '44574', '120', '129', '1061', '2183', '28183', '4456', '421', '4210000', '4211', '4286']
     for (const plan of plans) {
       const balance = numeros.map((n, i) => ligne(n, `Compte ${n}`, i % 2 ? 0 : 10, i % 2 ? 10 : 0))
-      const surLePlan = preparerANouveauxSurLePlanSelon(balance, 2026, plan, true)
-      expect(surLePlan.lignes.map((l) => refusDUnANouveau(l.compte, plan)).filter((r) => r !== null)).toEqual([])
+      const surLePlan = preparerANouveauxSurLePlanSelon(balance, 2026, plan, true, [PERSONNEL])
+      expect(surLePlan.lignes.map((l) => refusDUnANouveau(l.compte, plan, [PERSONNEL])).filter((r) => r !== null)).toEqual([])
       const hier = preparerANouveauxSelon(balance, 2026, plan, true)
-      expect(hier.lignes.some((l) => refusDUnANouveau(l.compte, plan) !== null)).toBe(true)
+      expect(hier.lignes.some((l) => refusDUnANouveau(l.compte, plan, [PERSONNEL]) !== null)).toBe(true)
+    }
+  })
+
+  it('le personnel des notes de frais (B7), hors de la lecture du plan : rangé et jugé à son compte, comme la base', () => {
+    // Le défaut que la relecture du 04/12/2026 a trouvé : sans lui, le 4210000 partait sous son numéro, et la base le refusait.
+    expect(compteRangeSurLePlan('4210000', PLAN_PAR_DEFAUT, [])).toBe('4210000')
+    expect(compteRangeSurLePlan('4210000', PLAN_PAR_DEFAUT, [PERSONNEL])).toBe('421000')
+    expect(compteRangeSurLePlan('4210000', PLAN_PAR_DEFAUT, [{ ...PERSONNEL, compte: '421100', regle: true }])).toBe('4210000')
+    expect(refusDUnANouveau('4210000', PLAN_PAR_DEFAUT, [PERSONNEL])).toBe(
+      'Le compte « 4210000 » de ces à-nouveaux est, à des zéros près, le compte « 421000 » du rôle « personnel » dans le plan de ce dossier : il s’ouvre sous ce numéro.')
+    expect(refusDUnANouveau('421000', PLAN_PAR_DEFAUT, [PERSONNEL])).toBeNull()
+    // Sans eux, la reprise de PC6 ne se prépare pas : un refus, jamais un rangement qui en oublierait un.
+    expect(preparerANouveauxSelonLesDrapeaux(BALANCE, 2026, PLAN_PAR_DEFAUT, true, true, null).refus).toBe(REFUS_SANS_LES_ROLES_HORS_DE_LA_LECTURE)
+    // Drapeau baissé, la reprise d'hier ne les lit pas.
+    expect(preparerANouveauxSelonLesDrapeaux(BALANCE, 2026, PLAN_PAR_DEFAUT, true, false, null))
+      .toEqual(preparerANouveauxSelon(BALANCE, 2026, PLAN_PAR_DEFAUT, true))
+  })
+
+  it('rolesHorsDeLaLecture : les rôles que `plan_du_dossier` rend hors de la lecture du plan, et une réponse douteuse refusée', () => {
+    const lus = ROLES_COMPTABLES.map((r) => ({ role: r.role, compte: r.compteDefaut, libelle: r.libelleDefaut, prefixe_auxiliaire: null, origine: 'application' }))
+    const personnel = { role: 'personnel', compte: '421100', libelle: 'Salariés', prefixe_auxiliaire: null, origine: 'modele_du_cabinet' }
+    expect(rolesHorsDeLaLecture({ data: [...lus, personnel], error: null }))
+      .toEqual({ roles: [{ role: 'personnel', compte: '421100', regle: true }], motif: null })
+    expect(rolesHorsDeLaLecture({ data: [...lus, { ...personnel, compte: '421000', origine: 'application' }], error: null }))
+      .toEqual({ roles: [{ role: 'personnel', compte: '421000', regle: false }], motif: null })
+    expect(rolesHorsDeLaLecture({ data: lus, error: null })).toEqual({ roles: [], motif: null })
+    for (const douteuse of [
+      { data: [...lus, personnel, personnel], error: null },
+      { data: [...lus, { ...personnel, compte: '42 1100' }], error: null },
+      { data: [...lus, { ...personnel, origine: null }], error: null },
+      { data: [...lus, { role: 'personnel' }], error: null },
+      { data: null, error: null },
+      { data: null, error: { message: 'refusé' } },
+    ]) {
+      expect(rolesHorsDeLaLecture(douteuse as Parameters<typeof rolesHorsDeLaLecture>[0]).roles).toBeNull()
     }
   })
 
   it('le drapeau baissé : la reprise d’hier, tant pour la préparation que pour l’écran', () => {
     expect(PLAN_DEPUIS_LA_BALANCE_PREVU).toBe(false)
-    expect(preparerANouveaux(BALANCE, 2026, PLAN_PAR_DEFAUT)).toEqual(preparerANouveauxSelon(BALANCE, 2026, PLAN_PAR_DEFAUT, CAISSE_EXPORTEE))
-    expect(preparerANouveauxSelonLesDrapeaux(BALANCE, 2026, PLAN_PAR_DEFAUT, true, true))
-      .toEqual(preparerANouveauxSurLePlanSelon(BALANCE, 2026, PLAN_PAR_DEFAUT, true))
-    expect(preparerANouveauxSelonLesDrapeaux(BALANCE, 2026, PLAN_PAR_DEFAUT, true, false))
+    expect(preparerANouveaux(BALANCE, 2026, PLAN_PAR_DEFAUT, null)).toEqual(preparerANouveauxSelon(BALANCE, 2026, PLAN_PAR_DEFAUT, CAISSE_EXPORTEE))
+    expect(preparerANouveauxSelonLesDrapeaux(BALANCE, 2026, PLAN_PAR_DEFAUT, true, true, [PERSONNEL]))
+      .toEqual(preparerANouveauxSurLePlanSelon(BALANCE, 2026, PLAN_PAR_DEFAUT, true, [PERSONNEL]))
+    expect(preparerANouveauxSelonLesDrapeaux(BALANCE, 2026, PLAN_PAR_DEFAUT, true, false, [PERSONNEL]))
       .toEqual(preparerANouveauxSelon(BALANCE, 2026, PLAN_PAR_DEFAUT, true))
     // Un seul écran appelle le module, la carte de la balance, et seulement derrière le drapeau (son second temps, PC6) :
     // baissé, elle ne lit pas les catégories et prépare comme hier (BalanceCardPlan.test.tsx le joue).
@@ -234,14 +277,14 @@ describe('la migration plan_depuis_la_balance', () => {
   const motif = (message: string) => enSql(message).replace(/« [^»]* »/g, '« % »')
 
   it('dit les trois refus aux mots de refusDUnANouveau, dans le même ordre', () => {
-    const banque = refusDUnANouveau('512100', PLAN_PAR_DEFAUT)!
-    const caisse = refusDUnANouveau('531000', PLAN_PAR_DEFAUT)!
-    const equivalent = refusDUnANouveau('4455100', PLAN_PAR_DEFAUT)!
+    const banque = refusDUnANouveau('512100', PLAN_PAR_DEFAUT, [])!
+    const caisse = refusDUnANouveau('531000', PLAN_PAR_DEFAUT, [])!
+    const equivalent = refusDUnANouveau('4455100', PLAN_PAR_DEFAUT, [])!
     const positions = [banque, caisse, equivalent].map((m) => MIGRATION.indexOf(motif(m)))
     expect(positions.every((p) => p > 0)).toBe(true)
     expect([...positions].sort((a, b) => a - b)).toEqual(positions)
     expect(MIGRATION.indexOf(motif(equivalent))).toBeLessThan(MIGRATION.indexOf('À-nouveaux déséquilibrés'))
-    expect(refusDUnANouveau('6611', PLAN_PAR_DEFAUT)).toBeNull()
+    expect(refusDUnANouveau('6611', PLAN_PAR_DEFAUT, [PERSONNEL])).toBeNull()
   })
 
   // Le corps qu'une fonction garde (`prosrc`) : le texte entre ses deux `$$`.

@@ -26,6 +26,13 @@ const faux = vi.hoisted(() => ({
   erreurSuppression: null as string | null,
 }))
 
+// La carte d'hier, que ce fichier éprouve, quel que soit le drapeau de PC6 : levé, la reprise propose le plan
+// (BalanceCardPlan.test.tsx joue ses deux états), et l'état d'avant reste éprouvé ici tant que son code existe.
+vi.mock('../../lib/planDepuisLaBalance', async (original) => ({
+  ...(await original<typeof import('../../lib/planDepuisLaBalance')>()),
+  PLAN_DEPUIS_LA_BALANCE_PREVU: false,
+}))
+
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: (table: string) => {

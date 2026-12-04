@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   compteDeLApplication, compteDeLApplicationSelon, compteQueLApplicationEcrit, compteQueLApplicationEcritSelon, dateOuverture,
   ouvertureBanque, preparerANouveaux, preparerANouveauxSelon,
@@ -8,6 +8,13 @@ import type { LigneBalance } from './balanceImport'
 import type { ANouveau } from './types'
 import { A_NOUVEAU_NON_VALIDE } from '../test/ecritures'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT } from './planComptable'
+
+// La reprise d'hier, que ce fichier éprouve, quel que soit le drapeau de PC6 : levé, `preparerANouveaux` range sur le plan
+// (planDepuisLaBalance.test.ts le joue), et son état d'avant reste éprouvé ici tant que son code existe.
+vi.mock('./planDepuisLaBalance', async (original) => ({
+  ...(await original<typeof import('./planDepuisLaBalance')>()),
+  PLAN_DEPUIS_LA_BALANCE_PREVU: false,
+}))
 
 const ligne = (compte: string, debit: number, credit: number, libelle = ''): LigneBalance => ({ compte, libelle, debit, credit })
 
@@ -100,7 +107,7 @@ describe('preparerANouveaux', () => {
       ligne('164100', 0, 2000, 'Emprunt'),
       ligne('44566', 100, 0, 'TVA déductible'),
       ligne('401000', 0, 700, 'Fournisseurs'),
-    ], 2026, PLAN_PAR_DEFAUT)
+    ], 2026, PLAN_PAR_DEFAUT, null)
     expect(p.refus).toBeNull()
     expect(p.nonRanges).toEqual([
       { compteOrigine: '4455100', libelle: 'TVA à décaisser', compte: '445510' },
@@ -112,12 +119,12 @@ describe('preparerANouveaux', () => {
   })
 
   it('ne dit rien d’une balance tenue sur les comptes de l’application', () => {
-    const p = preparerANouveaux([ligne('512000', 900, 0), ligne('445510', 0, 200), ligne('108000', 0, 700)], 2026, PLAN_PAR_DEFAUT)
+    const p = preparerANouveaux([ligne('512000', 900, 0), ligne('445510', 0, 200), ligne('108000', 0, 700)], 2026, PLAN_PAR_DEFAUT, null)
     expect(p.nonRanges).toEqual([])
   })
 
   it('ouvre les seuls comptes de bilan, et reprend le résultat en 120 en attente d’affectation', () => {
-    const p = preparerANouveaux(BALANCE_2025, 2026, PLAN_PAR_DEFAUT)
+    const p = preparerANouveaux(BALANCE_2025, 2026, PLAN_PAR_DEFAUT, null)
     expect(p.refus).toBeNull()
     expect(p.lignes.map((l) => [l.compte, l.compteOrigine, l.sens, l.montant])).toEqual([
       ['2183', '2183', 'debit', 3000],
@@ -133,7 +140,7 @@ describe('preparerANouveaux', () => {
   })
 
   it('n’ouvre JAMAIS une charge ni un produit : ils appartiennent à l’exercice qui les a portés', () => {
-    const comptes = preparerANouveaux(BALANCE_2025, 2026, PLAN_PAR_DEFAUT).lignes.map((l) => l.compte)
+    const comptes = preparerANouveaux(BALANCE_2025, 2026, PLAN_PAR_DEFAUT, null).lignes.map((l) => l.compte)
     expect(comptes.some((c) => c.startsWith('6') || c.startsWith('7'))).toBe(false)
   })
 
@@ -142,7 +149,7 @@ describe('preparerANouveaux', () => {
       ligne('512', 1000, 0, 'Banque'),
       ligne('108', 0, 6000, 'Compte de l’exploitant'),
       ligne('606100', 9000, 0), ligne('706000', 0, 4000),
-    ], 2026, PLAN_PAR_DEFAUT)
+    ], 2026, PLAN_PAR_DEFAUT, null)
     expect(p.refus).toBeNull()
     expect(p.resultat).toEqual({
       compte: '129000', compteOrigine: null, sens: 'debit', montant: 5000,
@@ -154,7 +161,7 @@ describe('preparerANouveaux', () => {
     const p = preparerANouveaux([
       ligne('512', 4000, 0, 'Banque'),
       ligne('120000', 0, 4000, 'Résultat de l’exercice'),
-    ], 2026, PLAN_PAR_DEFAUT)
+    ], 2026, PLAN_PAR_DEFAUT, null)
     expect(p.resultat).toBeNull()
     expect(p.lignes).toEqual([
       { compte: '512000', compteOrigine: '512', libelle: 'Banque', sens: 'debit', montant: 4000 },
@@ -163,7 +170,7 @@ describe('preparerANouveaux', () => {
   })
 
   it('compte les comptes soldés sans les ouvrir', () => {
-    expect(preparerANouveaux(BALANCE_2025, 2026, PLAN_PAR_DEFAUT).soldes).toBe(1)
+    expect(preparerANouveaux(BALANCE_2025, 2026, PLAN_PAR_DEFAUT, null).soldes).toBe(1)
   })
 
   it('dit quels comptes changent de numéro, et garde une ligne par compte de la balance', () => {
@@ -174,7 +181,7 @@ describe('preparerANouveaux', () => {
       ligne('51220000', 500, 0, 'Crédit Agricole'),
       ligne('44566', 200, 0, 'TVA déductible'),
       ligne('108', 0, 3700, 'Compte de l’exploitant'),
-    ], 2026, PLAN_PAR_DEFAUT)
+    ], 2026, PLAN_PAR_DEFAUT, null)
     expect(p.refus).toBeNull()
     expect(p.rapproches).toEqual([
       { compteOrigine: '51210000', libelle: 'Banque Populaire', compte: '512000' },
@@ -185,7 +192,7 @@ describe('preparerANouveaux', () => {
   })
 
   it('écarte une classe 8 soldée, et le dit', () => {
-    const p = preparerANouveaux([...BALANCE_2025, ligne('801', 100, 0), ligne('802', 0, 100)], 2026, PLAN_PAR_DEFAUT)
+    const p = preparerANouveaux([...BALANCE_2025, ligne('801', 100, 0), ligne('802', 0, 100)], 2026, PLAN_PAR_DEFAUT, null)
     expect(p.refus).toBeNull()
     expect(p.classe8).toBe(2)
     expect(p.lignes.some((l) => l.compte.startsWith('8'))).toBe(false)
@@ -197,23 +204,23 @@ describe('preparerANouveaux', () => {
     const p = preparerANouveaux([
       ligne('512', 5000, 0), ligne('108', 0, 5000),
       ligne('891', 5000, 5000), ligne('890', 0, 700), ligne('512100', 700, 0),
-    ], 2026, PLAN_PAR_DEFAUT)
+    ], 2026, PLAN_PAR_DEFAUT, null)
     expect(p.refus).toMatch(/classe 8 de cette balance ne sont pas soldés \(700,00\s€\)/)
   })
 
   it('REFUSE un écart d’un centime, que la lecture de la balance tolère', () => {
-    const p = preparerANouveaux([ligne('512', 100.01, 0), ligne('108', 0, 100)], 2026, PLAN_PAR_DEFAUT)
+    const p = preparerANouveaux([ligne('512', 100.01, 0), ligne('108', 0, 100)], 2026, PLAN_PAR_DEFAUT, null)
     expect(p.refus).toMatch(/ne s’équilibrent pas au centime \(écart de 0,01\s€\)/)
   })
 
   it('compte en centimes : 0,10 + 0,20 font bien 0,30', () => {
-    const p = preparerANouveaux([ligne('2183', 0.1, 0), ligne('2184', 0.2, 0), ligne('108', 0, 0.3)], 2026, PLAN_PAR_DEFAUT)
+    const p = preparerANouveaux([ligne('2183', 0.1, 0), ligne('2184', 0.2, 0), ligne('108', 0, 0.3)], 2026, PLAN_PAR_DEFAUT, null)
     expect(p.refus).toBeNull()
     expect(p.totalDebit).toBe(0.3)
   })
 
   it('dit qu’il n’y a rien à reprendre plutôt que d’enregistrer zéro ligne', () => {
-    const p = preparerANouveaux([ligne('512', 100, 100), ligne('108', 50, 50)], 2026, PLAN_PAR_DEFAUT)
+    const p = preparerANouveaux([ligne('512', 100, 100), ligne('108', 50, 50)], 2026, PLAN_PAR_DEFAUT, null)
     expect(p.lignes).toEqual([])
     expect(p.refus).toBe('Aucun solde à reprendre : tous les comptes de bilan de cette balance sont soldés.')
   })
@@ -294,6 +301,6 @@ describe('la caisse reprise, selon que la caisse est en base', () => {
 
   it('le module chargé normalement suit son drapeau', () => {
     expect(compteDeLApplication('5300', PLAN_PAR_DEFAUT)).toBe(CAISSE_EXPORTEE ? '530000' : '5300')
-    expect(preparerANouveaux([ligne('530', 0, 40), ligne('101', 40, 0)], 2026, PLAN_PAR_DEFAUT).refus === null).toBe(!CAISSE_EXPORTEE)
+    expect(preparerANouveaux([ligne('530', 0, 40), ligne('101', 40, 0)], 2026, PLAN_PAR_DEFAUT, null).refus === null).toBe(!CAISSE_EXPORTEE)
   })
 })
