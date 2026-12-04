@@ -58511,3 +58511,18 @@ brouillon, la garde). Restent : le préalable `sorties-a-reprendre`, le cadre II
 **L'empreinte du banc de charge** (`checklist`) relevée : le point neuf retiré du rendu, l'ancienne (ef5a650d…) revient à l'octet.
 **Les documents** : DOCUMENTATION_DES_TRAITEMENTS.md (les vingt-deux champs exportés depuis le 04/12/2026, plusieurs comptes bancaires, l'écriture libre § 3.9, la forme 2 de l'empreinte, le paquet d'archive et le départ d'un client, PC4) ; CLAUDE.md (BOR et exports écrits, EL10 tranchées, le bilan derrière ses drapeaux).
 **Reste** : l'avis BNC-138 relit les sources du chiffre d'affaires à chaque ouverture de la Vue d'ensemble d'un dossier en trésorerie (une seconde lecture du relevé) ; « BNC » s'y lit comme « trésorerie », faute d'un champ du régime fiscal ; le seuil de 2023 à 2025 non relu au BOFiP (page introuvable).
+
+### 04/12/2026 — EXP5 : LE TEXTE DÉLIMITÉ PARAMÉTRABLE, UN QUATRIÈME PROFIL D'EXPORT (SANS MIGRATION)
+
+(Agent dev ; rien en production, aucune migration.) Pour le cabinet d'expertise comptable rencontré en janvier, au logiciel inconnu :
+`lib/profilDelimite.ts` (pur) relit le MÊME FEC que les trois autres profils et le réécrit en texte délimité, rien recalculé — les règles
+d'ACD (comptes complétés, jamais tronqués, comptes confondus refusés, numéro continu sur l'exercice, journaux réunis) et de la période
+(§ 11 : écriture jamais coupée, équilibre en centimes entiers, refus de l'exercice qui retiennent la période). Aucun réglage par défaut :
+séparateur, encodage (UTF-8 avec ou sans BOM, Windows-1252 refusant ou, validé, remplaçant ce qui n'y est pas), fin de ligne, en-tête,
+date, décimale, forme des montants, guillemets (« jamais » refuse un texte qui porte le séparateur), longueur, colonnes ORDONNÉES d'un
+catalogue fermé ; les codes des journaux lus des réglages gardés pour ACD (EXP-Q4), sinon à saisir. `champCsv` écarté (il change un texte).
+Deux préréglages sourcés, « à éprouver » : MyUnisoft (modèle des partenaires) et Tiime Expert (« Import CSV avec pièces jointes ») ;
+ni Sage (ni ordre ni format de date publiés), ni EBP (PDF injoignable), ni Pennylane (rien de public) — rien inventé. L'écran
+(`PROFIL_DELIMITE_OFFERT` levé) : préréglage, réglages, éditeur des colonnes, aperçu de cinq lignes, totaux et nom avant le clic, période
+et ZIP comme ACD (« Justificatif » nomme le fichier joint), rien mémorisé et dit. Un lecteur du test retrouve débit = crédit et les lignes
+du FEC fictif et d'ACD. EXP5-Q1 (garder les réglages : une migration, l'architecte) et EXP5-Q2 au § 12 de la conception 57.

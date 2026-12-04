@@ -34,6 +34,13 @@ import {
   type BornesDeLExercice, type ChoixDeLaPeriode, type ExportDeLaPeriode,
 } from '../../lib/exportParPeriode'
 import { lireLesMoisRecusDuReleve, type MoisRecus } from '../../lib/exportParPeriodeLecture'
+import {
+  A_EPROUVER, CATALOGUE_DES_COLONNES, colonne, ENCODAGES_DELIMITE, FINS_DE_LIGNE, FORMATS_DE_DATE, FORMES_DES_MONTANTS, GUILLEMETS,
+  LIGNES_DE_L_APERCU, mettreEnFormeDelimite, nomDeLArchiveDelimitee, nomDuFichierDelimite, nomDuJustificatifDelimite, phraseDuResume,
+  PREREGLAGES_DELIMITE, PROFIL_DELIMITE, PROFIL_DELIMITE_OFFERT, refusDesReglages, SEPARATEURS, SEPARATEURS_DECIMAUX, typeDuFichierDelimite,
+  type ColonneChoisie, type ColonneDelimitee, type EncodageDelimite, type ExportDelimite, type FinDeLigneDelimite, type FormatDeDate,
+  type FormeDesMontants, type Guillemets, type ReglagesDelimite, type SeparateurDecimal, type SeparateurDelimite,
+} from '../../lib/profilDelimite'
 import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 
 // « EXPORTER VERS UN LOGICIEL COMPTABLE » (EXP1, demande du cabinet du 17/11/2026), à côté du FEC dans l'onglet Écritures —
@@ -70,6 +77,11 @@ import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 // description de chacun de nos journaux dans le dossier Cegid, le chemin des justificatifs — se saisissent à chaque export,
 // tous « à saisir », aucun préchoisi.
 //
+// LE PROFIL « TEXTE DÉLIMITÉ PARAMÉTRABLE » (EXP5, lib/profilDelimite.ts), derrière `PROFIL_DELIMITE_OFFERT` LEVÉ : le choix du
+// logiciel l'offre et sa section (`ExportVersDelimite`, plus bas) prend la place de celle d'ACD ; ses réglages se choisissent à
+// chaque export, sauf les codes des journaux, lus des réglages que le dossier garde pour ACD (la même lecture que plus haut, sans
+// rien préremplir de la saisie d'ACD). La période comme ACD.
+//
 // Verrous `useRef` posés avant le `try`, relâchés dans le `finally` (après la relecture pour l'enregistrement) : deux clics ne
 // font qu'un export, qu'un enregistrement.
 
@@ -99,9 +111,9 @@ function CaracteresRemplaces({ brutValide, partent, cible }: {
 }
 
 /** Les profils dont la base ne garde pas les réglages (`logiciels_d_export()` ne rend qu'`acd`) : rien ne se lit ni ne s'enregistre pour eux. */
-type ProfilAPart = typeof PROFIL_QUADRA.id | typeof PROFIL_TRA.id
+type ProfilAPart = typeof PROFIL_QUADRA.id | typeof PROFIL_TRA.id | typeof PROFIL_DELIMITE.id
 function estAPart(p: ProfilDExport | ProfilAPart): p is ProfilAPart {
-  return p === PROFIL_QUADRA.id || p === PROFIL_TRA.id
+  return p === PROFIL_QUADRA.id || p === PROFIL_TRA.id || p === PROFIL_DELIMITE.id
 }
 
 export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces, indisponible, exerciceValide, exercice }: {
@@ -180,6 +192,13 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
       setEnregistrement({ enCours: false, fait: null, erreur: null })
       void lireLesReglages(profil, () => true)
     }
+    if (REGLAGES_D_EXPORT_PREVUS && profil === PROFIL_DELIMITE.id) lireLesCodesDesJournaux()
+  }
+
+  /** Le texte délimité prend les codes des journaux que le dossier garde pour ACD : relus, sans toucher à la saisie d'ACD. */
+  function lireLesCodesDesJournaux() {
+    setLecture({ etat: 'en_cours' })
+    void lireLesReglages('acd', () => false)
   }
 
   const codes = useMemo(() => instantane === null ? [] : journauxDuFec(instantane.contenu), [instantane])
@@ -311,6 +330,11 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
       <select value={profil} onChange={(e) => {
         if (e.target.value === PROFIL_QUADRA.id) { setProfil(PROFIL_QUADRA.id); return }
         if (e.target.value === PROFIL_TRA.id) { setProfil(PROFIL_TRA.id); return }
+        if (e.target.value === PROFIL_DELIMITE.id) {
+          setProfil(PROFIL_DELIMITE.id)
+          if (REGLAGES_D_EXPORT_PREVUS) lireLesCodesDesJournaux()
+          return
+        }
         const logiciel = e.target.value as ProfilDExport
         setProfil(logiciel)
         // Les réglages gardés sont ceux d'UN logiciel : un autre se relit, sa saisie repart de ce qu'il garde.
@@ -324,6 +348,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
         {PROFILS_D_EXPORT.map((p) => <option key={p.id} value={p.id}>{p.libelle}</option>)}
         {PROFIL_QUADRA_OFFERT && <option value={PROFIL_QUADRA.id}>{PROFIL_QUADRA.libelle}</option>}
         {PROFIL_TRA_OFFERT && <option value={PROFIL_TRA.id}>{PROFIL_TRA.libelle}</option>}
+        {PROFIL_DELIMITE_OFFERT && <option value={PROFIL_DELIMITE.id}>{PROFIL_DELIMITE.libelle}</option>}
       </select>
     </label>
   )
@@ -357,6 +382,11 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
       {ouvert && instantane !== null && profil === PROFIL_TRA.id && (
         <ExportVersTra dossierId={dossierId} nomDuFec={nomDuFec} instantane={instantane} fec={fecDesProfils} pieces={pieces}
           choixDuLogiciel={choixDuLogiciel} />
+      )}
+      {ouvert && instantane !== null && profil === PROFIL_DELIMITE.id && (
+        <ExportVersDelimite dossierId={dossierId} nomDuFec={nomDuFec} instantane={instantane} fec={fecDesProfils} pieces={pieces}
+          choixDuLogiciel={choixDuLogiciel} exercice={bornes} gardes={REGLAGES_D_EXPORT_PREVUS ? lecture : null}
+          exerciceValide={exerciceValide} />
       )}
       {ouvert && instantane !== null && !estAPart(profil) && misEnForme !== null && aExporter !== null && (
         <div className="card carte-export-logiciel" aria-label="Export vers un logiciel comptable">
@@ -1063,6 +1093,375 @@ function ExportVersTra({ dossierId, nomDuFec, instantane, fec, pieces, choixDuLo
     </>
   )
 }
+
+// LA SECTION DU PROFIL « TEXTE DÉLIMITÉ PARAMÉTRABLE » (EXP5, lib/profilDelimite.ts). Chaque réglage part « à choisir » ; un
+// préréglage en remplit une partie d'après la documentation publique d'un éditeur, modifiable, sous la phrase « à éprouver » ;
+// la longueur des comptes reste à saisir ; les codes des journaux viennent des réglages que le dossier garde pour ACD (EXP-Q4),
+// lus par la section parente, sinon « à saisir » — jamais les nôtres. Avant le clic : les refus, ou l'aperçu des cinq premières
+// lignes, le résumé (écritures, lignes, totaux) et le nom du fichier. La période comme ACD (`ChoixDeLaPeriodeExportee`). Les
+// justificatifs dans une archive ZIP comme ACD ; avec la colonne « Justificatif », le nom de chacun s'écrit dans le fichier une
+// fois son type lu (`fabriquerLArchiveNommee`). Rien ne se garde : ni en base (la table ne connaît qu'ACD), ni dans le navigateur.
+function ExportVersDelimite({ dossierId, nomDuFec, instantane, fec, pieces, choixDuLogiciel, exercice, gardes, exerciceValide }: {
+  dossierId: string
+  nomDuFec: string
+  instantane: FecDesProfils
+  fec: () => { contenu: string; numerotation: NumerotationFec } | null
+  pieces: readonly PieceDesJustificatifs[]
+  choixDuLogiciel: ReactNode
+  exercice: BornesDeLExercice
+  /** Les réglages gardés pour ACD, d'où viennent les codes des journaux ; nul quand la base n'en garde pas (le drapeau baissé). */
+  gardes: EtatDeLaLecture | null
+  exerciceValide: boolean
+}) {
+  const exportDelimiteEnCours = useRef(false)
+  const [prereglage, setPrereglage] = useState('')
+  const [separateur, setSeparateur] = useState<SeparateurDelimite | null>(null)
+  const [encodage, setEncodage] = useState<EncodageDelimite | null>(null)
+  const [finDeLigne, setFinDeLigne] = useState<FinDeLigneDelimite | null>(null)
+  const [entete, setEntete] = useState<boolean | null>(null)
+  const [formatDeDate, setFormatDeDate] = useState<FormatDeDate | null>(null)
+  const [separateurDecimal, setSeparateurDecimal] = useState<SeparateurDecimal | null>(null)
+  const [montants, setMontants] = useState<FormeDesMontants | null>(null)
+  const [guillemets, setGuillemets] = useState<Guillemets | null>(null)
+  const [colonnes, setColonnes] = useState<ColonneChoisie[]>([])
+  const [longueur, setLongueur] = useState('')
+  // Les codes saisis ici ; un code jamais touché suit ceux que le dossier garde pour ACD.
+  const [journauxSaisis, setJournauxSaisis] = useState<Record<string, string>>({})
+  const [sansANouveaux, setSansANouveaux] = useState(false)
+  const [choixDeLaPeriode, setChoixDeLaPeriode] = useState<ChoixDeLaPeriode>(EXERCICE_ENTIER)
+  const [couverture, setCouverture] = useState<{ etat: 'en_cours' } | MoisRecus | null>(null)
+  const [avecJustificatifs, setAvecJustificatifs] = useState(false)
+  const [poids, setPoids] = useState<PoidsDesJustificatifs | PoidsInconnu>('a_mesurer')
+  const [enCours, setEnCours] = useState(false)
+  const [erreur, setErreur] = useState<string | null>(null)
+  const [fait, setFait] = useState<string | null>(null)
+
+  const partent = useMemo(() => lignesQuiPartent(sansANouveaux), [sansANouveaux])
+  // En Windows-1252, le FEC de l'onglet (déjà remplacé d'un exercice validé, EXPACD-Q2 (A)) ; en UTF-8, le FEC d'avant tout
+  // remplacement : rien n'y est hors de l'encodage.
+  const texte = encodage === 'windows-1252' ? instantane.contenu : instantane.brutValide ?? instantane.contenu
+  const vingtDeux = useMemo(() => instantane.contenu.split('\r\n', 1)[0].split('\t').length === 22, [instantane])
+  const catalogue = useMemo(() => CATALOGUE_DES_COLONNES.filter((c) => vingtDeux || !c.bnc), [vingtDeux])
+  const codes = useMemo(() => journauxDuFec(instantane.contenu), [instantane])
+  const journauxGardes = useMemo((): Record<string, string> => {
+    if (gardes === null || gardes.etat !== 'lus' || gardes.gardes === null) return {}
+    const g = gardes.gardes
+    return Object.fromEntries(JOURNAUX_DE_L_APPLICATION.map((j) => [j.code, g[j.colonne] ?? '']))
+  }, [gardes])
+  const journaux = useMemo(() => ({ ...journauxGardes, ...journauxSaisis }), [journauxGardes, journauxSaisis])
+  const reglages = useMemo((): ReglagesDelimite => {
+    const t = longueur.trim()
+    return {
+      separateur, encodage, finDeLigne, entete, formatDeDate, separateurDecimal, montants, guillemets, colonnes, journaux, sansANouveaux,
+      longueurDesComptes: t === '' ? null : /^[0-9]{1,2}$/.test(t) ? Number(t) : Number.NaN,
+    }
+  }, [separateur, encodage, finDeLigne, entete, formatDeDate, separateurDecimal, montants, guillemets, colonnes, journaux, sansANouveaux, longueur])
+  const periode = useMemo(() => jugerLaPeriode(EXPORT_PAR_PERIODE_OFFERT ? choixDeLaPeriode : EXERCICE_ENTIER, exercice),
+    [choixDeLaPeriode, exercice])
+  const deLaPeriode = periode.ok && !periode.entiere
+  const bornesDeLaPeriode = useMemo(() => periode.ok && !periode.entiere ? { du: periode.du, au: periode.au } : null, [periode])
+  // Ce qui part : les refus des réglages d'abord (sans lire le fichier), puis la mise en forme — le même calcul que le clic.
+  const misEnForme = useMemo((): ExportDelimite => {
+    const refus = refusDesReglages(reglages)
+    if (refus.length > 0) return { ok: false, refus }
+    if (!periode.ok) return { ok: false, refus: [periode.refus] }
+    return mettreEnFormeDelimite(texte, reglages, bornesDeLaPeriode, null)
+  }, [reglages, periode, texte, bornesDeLaPeriode])
+  const nomDuFichier = nomDuFichierDelimite(periode.ok ? nomDuFichierDeLaPeriode(nomDuFec, periode) : nomDuFec, separateur)
+  const justificatifs = useMemo(
+    () => misEnForme.ok ? justificatifsDeLExport(dossierId, instantane.numerotation, pieces, misEnForme.numeros) : null,
+    [dossierId, instantane, misEnForme, pieces],
+  )
+  const avecLaColonneDesJustificatifs = colonnes.some((c) => c.id === 'justificatif')
+  const nonCouverts = periode.ok && deLaPeriode && couverture !== null && 'ok' in couverture && couverture.ok
+    ? moisNonCouverts(periode, couverture.recu) : []
+  const prereglageChoisi = PREREGLAGES_DELIMITE.find((p) => p.id === prereglage) ?? null
+  const numerosDeLaPeriode = misEnForme.ok && deLaPeriode && misEnForme.numeros.size > 0
+    ? { premier: Math.min(...misEnForme.numeros.values()), dernier: Math.max(...misEnForme.numeros.values()) } : null
+
+  function oublierLeFait() { setFait(null); setErreur(null) }
+
+  /** Un préréglage remplit la forme et les colonnes — ce que sa source ne dit pas redevient « à choisir » ; la longueur, les
+   *  journaux et la période restent ceux du cabinet. Tout reste modifiable. */
+  function appliquerLePrereglage(id: string) {
+    setPrereglage(id)
+    oublierLeFait()
+    const p = PREREGLAGES_DELIMITE.find((x) => x.id === id)
+    if (!p) return
+    setSeparateur(p.forme.separateur)
+    setEncodage(p.forme.encodage)
+    setFinDeLigne(p.forme.finDeLigne)
+    setEntete(p.forme.entete)
+    setFormatDeDate(p.forme.formatDeDate)
+    setSeparateurDecimal(p.forme.separateurDecimal)
+    setMontants(p.forme.montants)
+    setGuillemets(p.forme.guillemets)
+    setColonnes(p.forme.colonnes.map((c) => ({ ...c })))
+  }
+
+  function changerLesColonnes(changement: (c: ColonneChoisie[]) => ColonneChoisie[]) {
+    setColonnes((c) => changement([...c]))
+    oublierLeFait()
+  }
+  function deplacer(i: number, vers: number) {
+    changerLesColonnes((c) => {
+      if (vers < 0 || vers >= c.length) return c
+      const [col] = c.splice(i, 1)
+      c.splice(vers, 0, col)
+      return c
+    })
+  }
+
+  function changerLaPeriode(choix: ChoixDeLaPeriode) {
+    setChoixDeLaPeriode(choix)
+    setAvecJustificatifs(false)
+    setPoids('a_mesurer')
+    oublierLeFait()
+    // Une lecture, pas une écriture : deux choix rapprochés liraient deux fois, sans rien écrire — aucun verrou.
+    if (choix.sorte === 'exercice' || couverture !== null) return
+    setCouverture({ etat: 'en_cours' })
+    void lireLesMoisRecusDuReleve(dossierId).then(setCouverture)
+  }
+
+  async function cocherLesJustificatifs(coche: boolean) {
+    setAvecJustificatifs(coche)
+    if (!coche || justificatifs === null) return
+    setPoids('en_cours')
+    setPoids(await mesurerLesJustificatifs(dossierId, justificatifs.aJoindre))
+  }
+
+  async function exporter() {
+    if (exportDelimiteEnCours.current || !misEnForme.ok || encodage === null) return
+    exportDelimiteEnCours.current = true
+    setErreur(null)
+    setFait(null)
+    setEnCours(true)
+    try {
+      // Les écritures ont-elles bougé depuis l'aperçu ? Le fichier ne part que tel que l'écran l'a montré.
+      const maintenant = fec()
+      if (maintenant === null || maintenant.contenu !== instantane.contenu) {
+        setErreur('Les écritures ont changé depuis l’aperçu : refermez puis rouvrez l’export, et relancez-le.')
+        return
+      }
+      const pourLaPeriode = periode.ok && deLaPeriode ? ` — ${periode.libelle}` : ''
+      if (!avecJustificatifs) {
+        await telecharger(nomDuFichier, misEnForme.octets, typeDuFichierDelimite(encodage))
+        setFait(`Fichier téléchargé : ${accorder(misEnForme.ecritures, 'écriture')}, ${accorder(misEnForme.lignes, 'ligne')}${pourLaPeriode}.`)
+        return
+      }
+      if (justificatifs === null) return
+      const issue = avecLaColonneDesJustificatifs
+        ? await fabriquerLArchiveNommee(dossierId, justificatifs.aJoindre, nomDuJustificatifDelimite, (noms) => {
+          const avecNoms = mettreEnFormeDelimite(texte, reglages, bornesDeLaPeriode, noms)
+          return avecNoms.ok ? { ok: true, nom: nomDuFichier, octets: avecNoms.octets } : { ok: false, message: avecNoms.refus.join(' ') }
+        }, new Date(), 'sa référence n’a pas la forme neutre (date et empreinte).')
+        : await fabriquerLArchive(dossierId, { nom: nomDuFichier, octets: misEnForme.octets }, justificatifs.aJoindre, new Date())
+      if (!issue.ok) { setErreur(issue.message); return }
+      await telecharger(nomDeLArchiveDelimitee(nomDuFichier), issue.bilan.zip, 'application/zip')
+      const manquants = [...justificatifs.ecartes, ...issue.bilan.manquants]
+      setFait(`Archive téléchargée : le fichier d’écritures et ${accorder(issue.bilan.joints, 'justificatif')}${pourLaPeriode}`
+        + (manquants.length > 0 ? ` — ${accorderLeGroupe(manquants.length, 'justificatif[s] [n’y est|n’y sont] PAS')} : ${manquants.join(' ')}` : '.'))
+    } catch (e) {
+      setErreur(`Rien n’est parti : ${messageErreur(e, 'l’export a été interrompu.')}`)
+    } finally {
+      exportDelimiteEnCours.current = false
+      setEnCours(false)
+    }
+  }
+
+  function choixParBoutons<T extends string>(nom: string, legende: string, options: readonly { id: T; libelle: string }[], valeur: T | null,
+    changer: (v: T) => void) {
+    return (
+      <fieldset>
+        <legend>{legende}{valeur === null ? ' — à choisir' : ''}</legend>
+        <div className="field-row" style={{ flexWrap: 'wrap', gap: 12 }}>
+          {options.map((o) => (
+            <label key={o.id}>
+              <input type="radio" name={nom} checked={valeur === o.id} onChange={() => { changer(o.id); oublierLeFait() }} /> {o.libelle}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    )
+  }
+
+  return (
+    <>
+    {encodage === 'windows-1252' && <CaracteresRemplaces brutValide={instantane.brutValide} partent={partent} cible="windows-1252" />}
+    <div className="card carte-export-logiciel" aria-label="Export vers un logiciel comptable">
+      <div className="field-row aligne-bas" style={{ flexWrap: 'wrap', gap: 12 }}>
+        {choixDuLogiciel}
+        <label className="field">
+          <span>Préréglage</span>
+          <select value={prereglage} onChange={(e) => appliquerLePrereglage(e.target.value)}>
+            <option value="">Aucun — tout à choisir</option>
+            {PREREGLAGES_DELIMITE.map((p) => <option key={p.id} value={p.id}>{p.libelle}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          <span>Longueur des comptes ({LONGUEUR_DES_COMPTES_MIN} à {LONGUEUR_DES_COMPTES_MAX})</span>
+          <input type="number" min={LONGUEUR_DES_COMPTES_MIN} max={LONGUEUR_DES_COMPTES_MAX} value={longueur}
+            placeholder="à saisir" onChange={(e) => { setLongueur(e.target.value); oublierLeFait() }} />
+        </label>
+      </div>
+      <p className="muted">Ces réglages ne sont pas mémorisés : ils se choisissent à chaque export (seuls ceux d’ACD se gardent pour le dossier, et les codes des journaux en viennent).</p>
+      {prereglageChoisi !== null && (
+        <div role="note" aria-label="Le préréglage">
+          <p className="alerte-tva">{A_EPROUVER}</p>
+          <p className="muted">Source : {prereglageChoisi.source}</p>
+        </div>
+      )}
+
+      {choixParBoutons('separateur-delimite', 'Le séparateur des colonnes', SEPARATEURS, separateur, setSeparateur)}
+      {choixParBoutons('encodage-delimite', 'L’encodage', ENCODAGES_DELIMITE, encodage, setEncodage)}
+      {choixParBoutons('fin-delimite', 'La fin de ligne', FINS_DE_LIGNE, finDeLigne, setFinDeLigne)}
+      {choixParBoutons('entete-delimite', 'La ligne d’en-tête', REPONSES_DE_L_ENTETE, entete === null ? null : entete ? 'oui' : 'non',
+        (v) => setEntete(v === 'oui'))}
+      {choixParBoutons('date-delimite', 'Le format des dates', FORMATS_DE_DATE, formatDeDate, setFormatDeDate)}
+      {choixParBoutons('decimale-delimite', 'Le séparateur décimal', SEPARATEURS_DECIMAUX, separateurDecimal, setSeparateurDecimal)}
+      {choixParBoutons('montants-delimite', 'La forme des montants', FORMES_DES_MONTANTS, montants, setMontants)}
+      {choixParBoutons('guillemets-delimite', 'Les guillemets', GUILLEMETS, guillemets, setGuillemets)}
+
+      <fieldset>
+        <legend>Les colonnes, dans l’ordre que l’import attend{colonnes.length === 0 ? ' — à choisir' : ''}</legend>
+        {colonnes.length > 0 && (
+          <div className="table-scroll">
+            <table>
+              <thead><tr><th>Rang</th><th>Ce qu’elle porte</th><th>Titre dans l’en-tête</th><th>Ordre</th></tr></thead>
+              <tbody>
+                {colonnes.map((c, i) => (
+                  <tr key={i}>
+                    <td>{i + 1}</td>
+                    <td>
+                      <select aria-label={`Colonne ${i + 1}`} value={c.id}
+                        onChange={(e) => { const id = e.target.value as ColonneDelimitee; changerLesColonnes((l) => { l[i] = colonne(id); return l }) }}>
+                        {catalogue.map((o) => <option key={o.id} value={o.id}>{o.libelle}</option>)}
+                      </select>
+                    </td>
+                    <td>
+                      <input aria-label={`Titre de la colonne ${i + 1}`} value={c.titre}
+                        onChange={(e) => { const titre = e.target.value; changerLesColonnes((l) => { l[i] = { ...l[i], titre }; return l }) }} />
+                    </td>
+                    <td>
+                      <div className="field-row" style={{ flexWrap: 'wrap', gap: 4 }}>
+                        <button className="btn btn-outline btn-sm" disabled={i === 0} onClick={() => deplacer(i, i - 1)} aria-label={`Monter la colonne ${i + 1}`}>Monter</button>
+                        <button className="btn btn-outline btn-sm" disabled={i === colonnes.length - 1} onClick={() => deplacer(i, i + 1)} aria-label={`Descendre la colonne ${i + 1}`}>Descendre</button>
+                        <button className="btn btn-outline btn-sm" onClick={() => changerLesColonnes((l) => l.filter((_, j) => j !== i))} aria-label={`Retirer la colonne ${i + 1}`}>Retirer</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <label className="field">
+          <span>Ajouter une colonne</span>
+          <select value="" onChange={(e) => { const id = e.target.value as ColonneDelimitee; if (id) changerLesColonnes((l) => [...l, colonne(id)]) }}>
+            <option value="">Choisir…</option>
+            {catalogue.map((o) => <option key={o.id} value={o.id}>{o.libelle}</option>)}
+          </select>
+        </label>
+        {avecLaColonneDesJustificatifs && (
+          <p className="muted">La colonne « Justificatif » ne se remplit que dans l’archive, avec les justificatifs : dans le fichier seul, elle part vide.</p>
+        )}
+      </fieldset>
+
+      <fieldset>
+        <legend>Les journaux (nos codes → ceux du logiciel, 1 à 20 lettres ou chiffres)</legend>
+        {gardes !== null && gardes.etat === 'en_cours' && <p className="muted" role="status">Lecture des codes que le dossier garde pour ACD…</p>}
+        {gardes !== null && gardes.etat === 'illisibles' && (
+          <p className="alerte-tva" role="note">Les réglages gardés n’ont pas pu se lire ({gardes.motif}) : les codes sont à saisir ici.</p>
+        )}
+        <div className="field-row" style={{ flexWrap: 'wrap', gap: 12 }}>
+          {codes.filter((c) => !(sansANouveaux && c.code === 'AN')).map(({ code, libelle }) => (
+            <label key={code} className="field">
+              <span>{code} — {libelle}</span>
+              <input value={journaux[code] ?? ''} placeholder="à saisir" aria-label={`Code du journal ${code} dans le logiciel`}
+                onChange={(e) => { const v = e.target.value; setJournauxSaisis((j) => ({ ...j, [code]: v })); oublierLeFait() }} />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {EXPORT_PAR_PERIODE_OFFERT && <ChoixDeLaPeriodeExportee exercice={exercice} choix={choixDeLaPeriode} changer={changerLaPeriode} />}
+      {deLaPeriode && couverture !== null && (
+        'etat' in couverture ? <p className="muted" role="status">Lecture des relevés contrôlés…</p>
+          : !couverture.ok ? (
+            <p role="note" className="alerte-tva">
+              Les relevés contrôlés n’ont pas pu se lire ({couverture.motif}) : rien n’est dit des mois que le relevé couvre.
+            </p>
+          ) : nonCouverts.length > 0 && <p role="note" className="alerte-tva">{phraseDesMoisNonCouverts(nonCouverts)}</p>
+      )}
+      <label style={{ display: 'block' }}>
+        <input type="checkbox" checked={sansANouveaux} onChange={(e) => { setSansANouveaux(e.target.checked); oublierLeFait() }} /> Sans le journal des à-nouveaux
+      </label>
+      <label style={{ display: 'block' }}>
+        <input type="checkbox" checked={avecJustificatifs} onChange={(e) => { void cocherLesJustificatifs(e.target.checked) }} /> Avec les justificatifs (une archive ZIP)
+      </label>
+
+      <p role="note">Un fichier importé deux fois double les écritures dans le logiciel : il ne détecte pas les doublons.</p>
+
+      {!misEnForme.ok ? (
+        <div role="alert">
+          <p className="error-text">Rien ne peut partir :</p>
+          <ul>{misEnForme.refus.map((r) => <li key={r} className="error-text">{r}</li>)}</ul>
+        </div>
+      ) : (
+        <>
+          <p>{periode.ok && deLaPeriode ? `Pour ${periode.libelle} : ` : ''}{phraseDuResume(misEnForme, colonnes.length)}</p>
+          {numerosDeLaPeriode !== null && (
+            <p className="muted">
+              Les écritures gardent le numéro continu qu’elles ont dans le fichier de l’exercice entier (de {numerosDeLaPeriode.premier} à {numerosDeLaPeriode.dernier}).
+              {exerciceValide ? '' : ' L’exercice n’est pas validé : une écriture ajoutée ou retirée avant elles décalera ces numéros.'}
+            </p>
+          )}
+          <p className="muted">Le fichier : <span className="nom-fichier">{nomDuFichier}</span></p>
+          <div className="table-scroll">
+            <table aria-label="L’aperçu du fichier">
+              <caption>Les {Math.min(LIGNES_DE_L_APERCU, misEnForme.lignes)} premières lignes, telles qu’elles partiront</caption>
+              {misEnForme.apercu.titres !== null && (
+                <thead><tr>{misEnForme.apercu.titres.map((t, i) => <th key={i}>{t}</th>)}</tr></thead>
+              )}
+              <tbody>{misEnForme.apercu.lignes.map((l, i) => <tr key={i}>{l.map((v, j) => <td key={j}>{v}</td>)}</tr>)}</tbody>
+            </table>
+          </div>
+          <div className="table-scroll">
+            <pre aria-label="Le texte brut du début du fichier">{misEnForme.apercu.brut.join('\n')}</pre>
+          </div>
+          <div className="table-scroll">
+            <table>
+              <caption>Les journaux tels qu’ils partiront</caption>
+              <thead><tr><th>Dans l’application</th><th>Dans le fichier</th><th>Libellé</th></tr></thead>
+              <tbody>{misEnForme.journaux.map((j) => <tr key={j.nous}><td>{j.nous}</td><td>{j.eux}</td><td>{j.libelle}</td></tr>)}</tbody>
+            </table>
+          </div>
+          {misEnForme.reunis.map((r) => <p key={r.eux} role="note">{phraseDesJournauxReunis(r)}</p>)}
+          {avecJustificatifs && justificatifs !== null && (
+            <div>
+              <p>
+                {accorderLeGroupe(justificatifs.aJoindre.length, 'justificatif[s] [part|partent]')}, chacun sous la référence de sa pièce ;
+                {' '}{accorderLeGroupe(justificatifs.ecrituresSansJustificatif, 'écriture[s] [n’en a|n’en ont] pas')} ; {phraseDuPoids(poids)}
+              </p>
+              {justificatifs.ecartes.length > 0 && <ul>{justificatifs.ecartes.map((e) => <li key={e}>{e}</li>)}</ul>}
+            </div>
+          )}
+        </>
+      )}
+
+      <button className="btn btn-primary btn-sm" disabled={enCours || !misEnForme.ok || (avecJustificatifs && poids === 'en_cours')} onClick={exporter}>
+        {enCours ? 'Export…' : avecJustificatifs ? 'Télécharger l’archive' : 'Télécharger le fichier'}
+      </button>
+      {erreur && <p className="error-text" role="alert">{erreur}</p>}
+      {fait && <p className="muted" role="status">{fait}</p>}
+    </div>
+    </>
+  )
+}
+
+const REPONSES_DE_L_ENTETE = [
+  { id: 'oui', libelle: 'Oui, les titres des colonnes en première ligne' }, { id: 'non', libelle: 'Non' },
+] as const
 
 
 function phraseDuPoids(poids: PoidsDesJustificatifs | PoidsInconnu): string {
