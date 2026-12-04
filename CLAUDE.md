@@ -1519,7 +1519,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 - **La sortie d'un bien du registre** (conception 63) : module, table préparée, écran (`SortieDUnBien`) et 2035 (`sorties`, dernier paramètre obligatoire :
   CH à la veille, CB ou CK) derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé ; ses écritures préparées
   (n° 30, `ecritures_des_sorties`, SORTIE3 : 657, 757 et 462 de l'ANC 2022-06, le complément de dotation dans l'écriture de la sortie,
-  `lib/ecrituresDeLaSortie.ts`, `ECRITURES_DES_SORTIES_PREVUES` baissé ; à coller après INV2, LIA2 et AFF2) → « LA SORTIE D'UNE IMMOBILISATION »,
+  `lib/ecrituresDeLaSortie.ts`, `ECRITURES_DES_SORTIES_PREVUES` baissé ; à coller après INV2, LIA2 et AFF2 ; ses rôles aux rangs 700 à 720,
+  un rang du catalogue n'étant posé qu'une fois, `rangsDuCatalogueDesRoles.test.ts`) → « LA SORTIE D'UNE IMMOBILISATION »,
   « LES ÉCRITURES DE LA SORTIE D'UNE IMMOBILISATION ».
 - **Un bien acquis avant l'ouverture s'inscrit sans pièce** (« Ajouter un bien repris », `bienReprisSansPiece`, IMMO-Q2,
   confirmée le 04/11/2026) : aucune acquisition écrite, ses dotations si, et `immobilisationSansJustificatif` prend

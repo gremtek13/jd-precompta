@@ -145,7 +145,8 @@ son retour, l'essai `supabase/essais/ecrituresDesSorties.sql`) et `src/lib/ecrit
 - **les comptes** : le règlement ANC n° 2022-06 (exercices ouverts depuis le 1er janvier 2025) porte ces cessions au 657 (valeur comptable),
   au 757 (produit) et au 462 (créance) — commentaire de la classe 2 du PCG, recueil de l'ANC au 1er janvier 2025, p. 530 ; les 675 et 775
   « à vérifier » ne servent plus. Trois rôles neufs du catalogue : `valeur_des_immobilisations_cedees` (657000), `produits_des_cessions`
-  (757000), `creances_sur_cessions` (462000), ordres 360 à 380, réglables au plan comme les autres (SORTIE3-Q2) ;
+  (757000), `creances_sur_cessions` (462000), aux rangs 700, 710 et 720 du catalogue (360 à 380, d'abord choisis, sont à INV2 : le banc
+  en chaîne a trouvé le heurt), réglables au plan comme les autres (SORTIE3-Q2) ;
 - **la dotation de l'année de sortie** entre DANS l'écriture de la sortie, datée du jour de la sortie : du 1er janvier (ou de la mise en
   service) à la veille, le compte des dotations au débit, le 28… du bien au crédit ; la dotation du 31 décembre de cette année et des
   suivantes ne s'écrit plus (`ecrire_dotation_amortissement` remplacée, son corps vérifié à l'empreinte : refusée avec des lignes, une liste
