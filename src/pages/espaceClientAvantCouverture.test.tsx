@@ -112,7 +112,7 @@ describe('l’espace client, drapeau baissé : rien ne change', () => {
   it('« Mes pièces » de même', async () => {
     render(<MemoryRouter><ClientUpload /></MemoryRouter>)
     const libelle = await screen.findByText('Relevés bancaires 2026')
-    await waitFor(() => expect(libelle.nextElementSibling?.textContent ?? '').toMatch(/^Mois manquants : février, mars/))
+    await waitFor(() => expect(libelle.nextElementSibling?.textContent ?? '').toMatch(/^Mois manquants\s: février, mars/))
     expect(faux.demandees).toContain('lignes_bancaires')
     expect(faux.rpcs).toEqual([])
   })
