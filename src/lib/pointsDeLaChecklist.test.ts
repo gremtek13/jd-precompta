@@ -1431,3 +1431,32 @@ describe('la DAS2 de l’an dernier', () => {
     expect(das2({ entreesDeLaDas2Incompletes: 'les catégories : 1 000 lues sur 1 200' })?.detail).toBeUndefined()
   })
 })
+
+// BNC-048 : une amende probable classée sous une catégorie de charge, en attention, vers Banque ; rien en engagement, rien sur des
+// ventilations lues en partie (lib/amendesEnCharge.ts).
+describe('pointsDeLaChecklist — les amendes classées en charge (BNC-048)', () => {
+  const point = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === 'amendes-en-charge')
+  const FRAIS: Categorie = {
+    id: 'c-frais', dossier_id: null, code: 'frais_vehicule', libelle: 'Frais de véhicules', ordre: 1, compte_comptable: '625100', poste_2035: 'Frais de véhicules',
+  }
+  const lignes = [
+    ligne({ id: 'a', date: '2026-03-10', libelle: 'PAIEMENT CB AMENDES.GOUV', montant: -135, statut: 'rapprochee', categorie_id: 'c-frais' }),
+    ligne({ id: 'b', date: '2026-03-12', libelle: 'PAIEMENT CB PEAGE', montant: -12, statut: 'rapprochee', categorie_id: 'c-frais' }),
+  ]
+
+  it('compte l’amende, en attention, vers Banque et son exercice, sans le libellé de la banque', () => {
+    const p = point(donnees({ lignes, categories: [FRAIS] }))
+    expect(p).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'banque', exercice: 2026, action: 'Voir ces amendes',
+      label: 'amende probable classée en charge — une amende pénale n’est pas déductible',
+    })
+    expect(p?.detail).toContain('le mouvement du 10/03/2026')
+    expect(p?.detail).not.toContain('AMENDES.GOUV')
+  })
+
+  it('se tait en engagement et sur des ventilations lues en partie', () => {
+    expect(point(donnees({ lignes, categories: [FRAIS] }), { ...CONTEXTE, modele: { ...CONTEXTE.modele, mode: 'engagement' } })?.nb).toBe(0)
+    expect(point(donnees({ lignes, categories: [FRAIS], ventilationsPartielles: true }))?.nb).toBe(0)
+  })
+})

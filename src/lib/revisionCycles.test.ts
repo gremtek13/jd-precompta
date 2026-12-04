@@ -335,6 +335,8 @@ describe('le rangement des contrôles existants', () => {
       'pieces-sans-empreinte',
       // Conception 58, § 1.3 (17/11/2026) : un compte de charge ou de produit sur plusieurs lignes de la 2035.
       'comptes-sur-plusieurs-postes',
+      // BNC-048 (04/12/2026) : une amende probable classée sous une catégorie de charge.
+      'amendes-en-charge',
     ],
     immobilisations: [
       'immos-sans-justificatif', 'dotations-a-ecrire', 'vehicule-amorti-sous-bareme', 'amortissements-repris-en-ecart',
