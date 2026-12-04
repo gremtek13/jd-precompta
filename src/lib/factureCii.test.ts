@@ -42,6 +42,7 @@ import {
   numeroTvaImprime,
   montantsDuDocument,
   numeroAdmis,
+  refusDuDestinataire,
   numeroTvaFrancais,
   refusEmission,
   sirenDe,
@@ -781,6 +782,20 @@ describe('les exemples ont passé le validateur officiel de la norme', () => {
       const empreinte = createHash('sha256').update(readFileSync(`${DOSSIER_EXEMPLES}${f}`)).digest('hex')
       expect(manifeste.fichiers[f].sha256, `${f} a changé depuis sa validation : relancer valider.mjs`).toBe(empreinte)
       expect(manifeste.fichiers[f].avertissements, f).toEqual([])
+    }
+  })
+})
+
+describe('refusDuDestinataire : le refus de la ligne est celui de refusEmission, mot pour mot', () => {
+  it.each(['assujetti', 'organisme_public', 'non_assujetti', 'etranger', null] as const)('%s', (type_client) => {
+    const refus = refusDuDestinataire({ type_client })
+    const deLaFenetre = refusEmission(donnees({ facture: { type_client } }))
+    if (type_client === 'non_assujetti' || type_client === 'etranger') {
+      expect(refus).not.toBeNull()
+      expect(deLaFenetre).toContain(refus)
+    } else {
+      // Une entreprise, un organisme public : rien ne tient au destinataire ; non dit, la fenêtre le dit avec le reste.
+      expect(refus).toBeNull()
     }
   })
 })

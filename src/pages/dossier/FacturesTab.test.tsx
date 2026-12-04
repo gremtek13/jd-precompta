@@ -289,6 +289,28 @@ describe('FacturesTab — ce que chaque ligne permet', () => {
     for (const action of ['Avoir', 'Encaissements', 'Envoyer par e-mail']) gesteDeLigne(el, action)
   })
 
+  it('une facture à un particulier ou à un client hors de France : « Transmettre » refusé avant le clic, sa raison en titre', async () => {
+    // Démonstration rejouée le 04/12/2026 : le bouton s'offrait, et la fenêtre seule disait le refus de `refusEmission` (celui
+    // des fonctions qui transmettent). Le geste reste là, désactivé, comme ceux du menu « … » que l'écran refuse.
+    poser([
+      facture({ id: 'p1', numero: 'F2026-0101', tiers_nom: 'PARTICULIER FICTIF', type_client: 'non_assujetti' }),
+      facture({ id: 'e1', numero: 'F2026-0102', tiers_nom: 'CLIENT ÉTRANGER FICTIF', type_client: 'etranger' }),
+      facture({ id: 'a1', numero: 'F2026-0103', tiers_nom: 'CLINIQUE DU PARC', type_client: 'assujetti' }),
+    ])
+    monter()
+    for (const [client, raison] of [
+      ['PARTICULIER FICTIF', 'Une facture à un particulier ne passe pas par la plateforme : l’opération se déclare par l’e-reporting.'],
+      ['CLIENT ÉTRANGER FICTIF', 'Une facture à un client établi hors de France ne passe pas par la plateforme : l’opération se déclare par l’e-reporting.'],
+    ] as const) {
+      const bouton = within(await ligne(client)).getByRole('button', { name: 'Transmettre' }) as HTMLButtonElement
+      expect(bouton.disabled, client).toBe(true)
+      expect(bouton.title).toBe(raison)
+    }
+    const offert = within(await ligne('CLINIQUE DU PARC')).getByRole('button', { name: 'Transmettre' }) as HTMLButtonElement
+    expect(offert.disabled).toBe(false)
+    expect(offert.title).toBe('')
+  })
+
   it('un brouillon se supprime, mais ne se transmet ni ne se corrige par un avoir', async () => {
     // Le garde symétrique du précédent : sans lui, « la validée n'offre pas la suppression » serait
     // satisfait par un écran qui n'offre la suppression à PERSONNE.

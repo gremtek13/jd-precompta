@@ -1020,6 +1020,27 @@ export function donneesDeLaFacture(
 }
 // ── FIN COPIE factureCii ─────────────────────────────────────────────────────────────────────────────────────────────
 
+// ── LE DESTINATAIRE QUI NE REÇOIT PAS DE FACTURE ÉLECTRONIQUE, DIT AVANT LE CLIC — HORS DE LA COPIE ──────────────────────
+//
+// Une facture à un particulier ou à un client établi hors de France ne passe pas par une plateforme agréée : l'opération
+// relève de l'e-reporting (CGI, art. 290 A ; spécifications externes de la DGFiP). `refusEmission` le refuse déjà, et les
+// fonctions qui transmettent avec lui (superpdp-emit, plateforme-agreee) ; la liste des factures n'avait que ce jugement-là
+// pour le dire, dans la fenêtre, après le clic (démonstration rejouée, 04/12/2026). Ce refus ne tient qu'au destinataire :
+// il se dit sur la ligne, le bouton désactivé. Ses mots sont ceux de `refusEmission`, mot pour mot — le test les confronte.
+// Un destinataire non dit (`type_client` nul) reste à la fenêtre, qui le dit avec le reste.
+
+/** Le refus de `refusEmission` qui ne tient qu'au destinataire de la facture, sinon `null`. */
+export function refusDuDestinataire(f: Pick<FactureEmise, 'type_client'>): string | null {
+  switch (f.type_client) {
+    case 'non_assujetti':
+      return 'Une facture à un particulier ne passe pas par la plateforme : l’opération se déclare par l’e-reporting.'
+    case 'etranger':
+      return 'Une facture à un client établi hors de France ne passe pas par la plateforme : l’opération se déclare par l’e-reporting.'
+    default:
+      return null
+  }
+}
+
 // ── LA FACTURE REPRISE, ET L'AVOIR QUI LA CORRIGE (étape A8c6, ligne 51.5) — HORS DE LA COPIE ─────────────────────────────
 //
 // Une facture reprise de l'ancien logiciel (`importee`, A8a) n'a pas de CII à elle : son original, et sa transmission, vivent
