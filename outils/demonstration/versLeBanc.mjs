@@ -26,6 +26,8 @@ const TABLES = [
   'immobilisations', 'imports_assurance_maladie', 'lignes_bancaires', 'operations_caisse', 'paiements_assurance_maladie',
   'paiements_assurance_maladie_mouvements', 'parametres_des_cotisations', 'pieces', 'seuils_du_chiffre_d_affaires', 'soldes_reportes',
   'vehicules', 'volet_social_pamc',
+  // DEMO3 (04/12/2026) : l'entreprise cliente, ses devis et la facture tirée du devis accepté.
+  'contacts', 'contacts_numerotation', 'devis', 'devis_factures',
 ]
 
 function requete(sql) {

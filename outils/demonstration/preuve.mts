@@ -36,7 +36,12 @@ import { referenceDUnePiece } from '../../src/lib/fec'
 import { arrondirPourFormulaire } from '../../src/lib/cases2035'
 import { estimerCotisationsUrssaf, recettesBrutesRetenues, type EntreeEstimation } from '../../src/lib/voletSocialPamc'
 import { estimerLaRetraiteAffichee } from '../../src/lib/retraiteAffichee'
-import type { VoletSocialPamc } from '../../src/lib/types'
+import type { LigneBancaire, VoletSocialPamc } from '../../src/lib/types'
+import { calculerEtatDas2 } from '../../src/lib/etatDas2'
+import { amendesEnCharge } from '../../src/lib/amendesEnCharge'
+import { assurancesVieEnCharge } from '../../src/lib/assurancesVieEnCharge'
+import { chequesDuPassageDAnnee } from '../../src/lib/chequesDuPassageDAnnee'
+import { DEVIS_DE_2026, ENTREPRISE_CLIENTE, HONORAIRES_DE_2026 } from './annees.mts'
 import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
 
 const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
@@ -199,6 +204,30 @@ console.log(`   factures de 2025 encaissées en 2026 : ${sous(CHEF, `select coal
 console.log(`   paiements de l'assurance maladie non associés : ${sous(CHEF, `select count(*) from paiements_assurance_maladie p where dossier_id = '${DOSSIER}' and not exists (select 1 from paiements_assurance_maladie_mouvements a where a.paiement_id = p.id)`)} ; `
   + `mouvements à traiter : ${lu.lignes.filter((l) => l.statut === 'non_rapprochee').map((l) => `${l.date} ${l.libelle} ${l.montant}`).join(' | ')} ; pièces à valider : ${lu.pieces.filter((p) => p.statut === 'a_valider').length}`)
 
+// ── 6b. Ce que les données ajoutées font paraître (DEMO3, 04/12/2026) : la DAS2 de 2026, les deux attentions des charges
+// marquées, l'entreprise cliente, ses devis et la facture tirée. Par les modules des écrans, sur les lignes relues sous le chef.
+{
+  const das2 = calculerEtatDas2({ annee: 2026, pieces: lu.pieces, categories: lu.categories, paiements: e26.m.paiements, motifDeLecture: null })
+  if (das2.etat !== 'calcule') throw new Error(`La DAS2 de 2026 ne se calcule pas : ${JSON.stringify(das2)}`)
+  const ligne = (b: { noms: string[]; totalCentimes: number }) => `${b.noms.join(' / ')} ${b.totalCentimes / 100} €`
+  console.log(`6b. la DAS2 de 2026 (seuil ${das2.millesime.seuil} €) : à déclarer ${das2.aDeclarer.map(ligne).join(' ; ') || 'personne'} ; pour mémoire ${das2.pourMemoire.map(ligne).join(' ; ') || 'personne'}`)
+  const attendu = HONORAIRES_DE_2026.filter((h) => h.tiers === das2.aDeclarer[0]?.noms[0]).reduce((t, h) => t + h.ttc * 100, 0)
+  if (das2.aDeclarer.length !== 1 || das2.aDeclarer[0].totalCentimes !== attendu || attendu !== 300_000 || das2.pourMemoire.length !== 1) {
+    throw new Error('La DAS2 de 2026 n’est pas celle des données ajoutées : un bénéficiaire de 3 000 € à déclarer, un pour mémoire.')
+  }
+  const charges = { mode: MODELE.mode, lignes: lu.lignes, ventilations: [], categories: lu.categories, assujettiTva: false, frontiere: `${ANNEE}-12-31`,
+    pieces: lu.pieces.filter((p) => p.statut === 'validee' && p.type_piece !== 'vente') }
+  const amendes = amendesEnCharge(charges)
+  const vies = assurancesVieEnCharge(charges)
+  console.log(`   amendes en charge : ${amendes.map((a) => `${a.date} ${a.montant} € (${a.categorie})`).join(' ; ')} ; assurances-vie en charge : ${vies.length} (${[...new Set(vies.map((v) => v.categorie))].join(', ')}, ${vies.reduce((t, v) => t + (v.montant ?? 0), 0)} €)`)
+  if (amendes.length !== 1 || vies.length !== 11) throw new Error('Les charges marquées ne sont pas celles des données ajoutées : une amende, onze versements.')
+  const e = ENTREPRISE_CLIENTE
+  console.log(`   l'entreprise cliente : ${sous(CHEF, `select string_agg(nom || ' (' || type_client || ', SIREN ' || siren || ')', ' ; ') from contacts where dossier_id = '${DOSSIER}'`)} ; `
+    + `devis : ${sous(CHEF, `select string_agg(numero || ' du ' || date_emission || ' ' || montant_ttc || ' € ' || coalesce(reponse, 'en attente') || coalesce(' (facture ' || (select f.numero || ' du ' || f.date_emission || ', échue le ' || f.date_echeance from devis_factures df join factures_emises f on f.id = df.facture_id where df.devis_id = d.id) || ')', ''), ' ; ' order by date_emission) from devis d where dossier_id = '${DOSSIER}'`)}`)
+  const tiree = sous(CHEF, `select f.statut || '|' || f.date_emission || '|' || f.type_client || '|' || f.tiers_siren from devis_factures df join factures_emises f on f.id = df.facture_id join devis d on d.id = df.devis_id where d.dossier_id = '${DOSSIER}' and d.date_emission = '${DEVIS_DE_2026.accepte.date}'`)
+  if (tiree !== `validee|${DEVIS_DE_2026.accepte.facture.date}|assujetti|${e.siren}`) throw new Error(`La facture tirée du devis accepté n'est pas celle attendue : ${tiree}`)
+}
+
 // ── 7. Les fichiers d'une démonstration en direct, relus par les modules d'import ─────────────────────────────────────
 {
   const fin = lu.controles.filter((k) => k.periode_fin === '2026-11-30')[0]
@@ -207,6 +236,17 @@ console.log(`   paiements de l'assurance maladie non associés : ${sous(CHEF, `s
     r.lignes = lu.lignes.map((l) => ({ date: l.date, libelle: l.libelle, montant: l.montant, source_fichier: l.source_fichier ?? '', libelle_brut: l.libelle_brut ?? null }))
     const c = r.importer(f, readFileSync(`${ICI}/fichiers/${f}`, 'utf8'))
     console.log(`7. ${f} : ${c.inserees} mouvements nouveaux, ${c.doublons} doublons, ${c.ecartees} écartés ; contrôle ${c.controle ? `${c.controle.coherent ? 'cohérent' : 'INCOHÉRENT'} (solde initial ${c.controle.soldeInitial}, solde de novembre en base ${fin?.solde_final})` : 'aucun'}`)
+    // DEMO3 : le relevé de janvier 2027, importé après celui de décembre, part de son solde du 31/12/2026.
+    if (f !== 'releve-2026-12.csv') continue
+    const avant = r.lignes.length
+    const j = r.importer('releve-2027-01.csv', readFileSync(`${ICI}/fichiers/releve-2027-01.csv`, 'utf8'))
+    const decembre = r.controles.get('releve-2026-12.csv')
+    console.log(`7. releve-2027-01.csv (après décembre) : ${j.inserees} mouvements nouveaux ; contrôle ${j.controle ? `${j.controle.coherent ? 'cohérent' : 'INCOHÉRENT'} (solde initial ${j.controle.soldeInitial}, solde final de décembre ${decembre?.soldeFinal})` : 'aucun'}`)
+    if (!j.controle?.coherent || j.controle.soldeInitial !== decembre?.soldeFinal) throw new Error('Le relevé de janvier 2027 ne se raccorde pas au solde du 31/12/2026.')
+    const janvier = r.lignes.slice(avant).map((l, i) => ({ id: `janvier-${i}`, date: l.date, libelle: l.libelle, montant: l.montant, statut: 'non_rapprochee', prelevement_personnel: false, compte_bilan: null, encaissements_de_factures: false, mode_reglement: null }) as unknown as LigneBancaire)
+    const cheques = chequesDuPassageDAnnee({ lignes: janvier, mode: MODELE.mode, anneesValidees: [ANNEE], citesParLeRegistre: new Set() })
+    console.log(`   chèques du passage d'année nommés en 2027 : ${cheques.map((x) => `${x.date} ${x.montant} €`).join(' ; ') || 'aucun'}`)
+    if (cheques.length !== 1) throw new Error('La remise de chèques de janvier 2027 n’est pas nommée.')
   }
   const octets = readFileSync(`${ICI}/fichiers/paiements-assurance-maladie-2026-12.csv`)
   const decode = decoderLeFichier(new Uint8Array(octets), 'cabinet')

@@ -1,9 +1,9 @@
 // LES DEUX ANNÉES DU DOSSIER DE DÉMONSTRATION (sorties de script.mts le 02/12/2026, DEMO8, à l'identique) : l'année 2025 et
 // l'année 2026 telles que le script les joue, tirées de la répétition (src/test/repetitionTiree.ts), sans aucune base. Pur : le
 // script les écrit dans une réplique, et src/lib/derouleDeLaDemonstration.test.ts y recalcule les chiffres que DEROULE.md annonce.
-import type { CotisationDeclaree, OperationCaisse, Piece, PaiementAssuranceMaladie } from '../../src/lib/types'
+import type { Categorie, CotisationDeclaree, OperationCaisse, Piece, PaiementAssuranceMaladie } from '../../src/lib/types'
 import { genererEcheancier } from '../../src/lib/emprunts'
-import { D, NATURE_MATERIEL, tirerLAnnee, LOYER, type AnneeTiree, type MouvementTire, type FactureTiree } from '../../src/test/repetitionTiree'
+import { AUTRE, D, NATURE_MATERIEL, tirerLAnnee, LOYER, type AnneeTiree, type MouvementTire, type FactureTiree } from '../../src/test/repetitionTiree'
 import { FOURNISSEURS, PIECES_DE_DECEMBRE } from './fichiers.mts'
 import { COMPTE_BANCAIRE, PREFIXE } from './commun.mts'
 
@@ -44,6 +44,49 @@ function slugDuFournisseur(t: string): string {
 export function anneeDe2025(): AnneeTiree {
   return renommer(tirerLAnnee(GRAINE_2025))
 }
+
+// ── CE QUE LE TIRAGE NE MONTRE PAS (DEMO3, 04/12/2026) : des données de 2026 ajoutées pour la rencontre de janvier 2027 ──────
+// DEROULE.md, « Ce que le jeu de données ne montre pas encore ». Les deux catégories communes de la production qu'elles citent
+// (supabase/schema/reprise/categories_communes.sql), que le tirage n'emploie pas : le script les vérifie en tête, avec les autres.
+const commune = (id: string, code: string, libelle: string, compte: string, poste: string, ordre: number): Categorie => ({
+  id, dossier_id: null, code, libelle, ordre, compte_comptable: compte, poste_2035: poste,
+})
+export const HONORAIRES = commune('f0abeb6e-de1f-4e00-bf43-865d5ea10e93', 'honoraires', 'Honoraires', '622600', 'Honoraires ne constituant pas des rétrocessions', 60)
+export const ASSURANCE = commune('4a530aec-f059-4ab0-8743-b0c17bc373ed', 'assurance', 'Assurance', '616100', "Primes d'assurance", 30)
+/** Les catégories communes que le script cite en plus de celles du tirage. */
+export const COMMUNES_AJOUTEES: readonly Categorie[] = [HONORAIRES, ASSURANCE]
+/** LA DAS2 : un bénéficiaire inventé (un conseil en ergonomie du cabinet, des honoraires qui ne sont pas des rétrocessions),
+ *  3 000 € TTC en trois notes payées par virement, au-dessus du seuil de 2 400 € de 2026 (CGI, art. 240 ; lib/etatDas2.ts, MILLESIMES_DAS2) ; un second,
+ *  450 €, sous le seuil, la ligne « pour mémoire ». Chaque note est payée par un virement rapproché trois jours après elle. */
+export const HONORAIRES_DE_2026 = [
+  { date: '2026-03-06', virement: '2026-03-09', tiers: 'Ergonome Conseil Imaginaire', ttc: 1200, fichier: 'note-d-honoraires-ergonome-conseil-2026-03-06.pdf' },
+  { date: '2026-06-05', virement: '2026-06-08', tiers: 'Ergonome Conseil Imaginaire', ttc: 900, fichier: 'note-d-honoraires-ergonome-conseil-2026-06-05.pdf' },
+  { date: '2026-09-04', virement: '2026-09-07', tiers: 'Ergonome Conseil Imaginaire', ttc: 900, fichier: 'note-d-honoraires-ergonome-conseil-2026-09-04.pdf' },
+  { date: '2026-05-12', virement: '2026-05-15', tiers: 'Formation Gestes Fictive', ttc: 450, fichier: 'note-d-honoraires-formation-gestes-2026-05-12.pdf' },
+] as const
+/** Une amende payée du compte professionnel et classée en charge (« Autre », 628000) : l'attention des amendes en charge. */
+export const AMENDE_DE_2026 = { date: '2026-04-14', libelle: 'PRLV ANTAI AMENDE', montant: -135 } as const
+/** Un versement mensuel à une assurance-vie fictive classé en « Assurance » (616100), de janvier à novembre (le relevé de
+ *  décembre, importé en séance, reste celui d'hier) : l'attention des assurances-vie en charge. */
+export const ASSURANCE_VIE_DE_2026 = Array.from({ length: 11 }, (_, i) => ({ date: `2026-${String(i + 1).padStart(2, '0')}-15`, libelle: 'PRLV ASS VIE FICTIVE', montant: -100 }))
+/** L'ENTREPRISE CLIENTE, SES DEUX DEVIS ET LA FACTURE TIRÉE DU DEVIS ACCEPTÉ : une fiche client au SIREN fictif (111 111 118,
+ *  juste à la clé de Luhn et manifestement inventé), un devis d'octobre accepté dont la facture, validée le 30/11/2026 après la
+ *  dernière facture tirée (la série du mandataire garde ses numéros), est due à soixante jours (C. com., art. L441-10, I) ; un
+ *  second devis, de fin novembre, en attente de réponse jusqu'au 31/01/2027. Joués par les fonctions des écrans (script.mts, 4m). */
+export const ENTREPRISE_CLIENTE = { nom: 'Atelier Bois Imaginaire SARL', siren: '111111118', adresse: '3 allée des Exemples\n99999 Ville-Fictive', delaiDePaiement: 60 } as const
+export const DEVIS_DE_2026 = {
+  accepte: { date: '2026-10-05', validite: '2026-11-04', reponse: '2026-10-12', objet: 'Séances sur site, octobre et novembre 2026',
+    ligne: { designation: 'Séances de masso-kinésithérapie sur site, octobre et novembre 2026', quantite: 8, prix_unitaire_ht: 60, taux_tva: 0 },
+    facture: { date: '2026-11-30', echeance: '2027-01-29' } },
+  enAttente: { date: '2026-11-26', validite: '2027-01-31', objet: 'Séances sur site, premier trimestre 2027',
+    ligne: { designation: 'Séances de masso-kinésithérapie sur site, premier trimestre 2027', quantite: 12, prix_unitaire_ht: 60, taux_tva: 0 } },
+} as const
+/** LE RELEVÉ DE JANVIER 2027 (un fichier importé en séance, jamais par le script) : du 01/01 au 12/01/2027, raccordé au solde du
+ *  31/12/2026 ; la remise de chèques du 05/01 que la Vue d'ensemble de 2027 nomme (lib/chequesDuPassageDAnnee.ts). */
+export const JANVIER_2027 = { au: '2027-01-12', mouvements: [
+  { date: '2027-01-05', libelle: 'REMISE CHEQUES N 12', montant: 240 },
+  { date: '2027-01-05', libelle: 'PRLV LOYER CABINET', montant: -662.77 },
+] } as const
 
 /** L'année suivante : une autre graine, ses identifiants décalés (aucun ne rencontre ceux de 2025), ses dates d'un an. */
 /** Une facture tirée, et l'échéance que le script donne à la facture en retard (le tirage n'en pose aucune). */
@@ -99,7 +142,18 @@ export function annee2026(a25: AnneeTiree): Annee2026 {
   const dueDe2025 = { facture: dues[0], numero: `M2025-${String(ordre25.indexOf(dues[0]) + 1).padStart(4, '0')}`, paiement: { moyen: 'virement' as const, date: REGLEMENT_DE_LA_DUE_DE_2025 } }
   const creditDeLaDue = { date: REGLEMENT_DE_LA_DUE_DE_2025, libelle: `VIR SEPA HONORAIRES ${dueDe2025.numero}`, montant: dues[0].facture.montant_ttc,
     classement: { type: 'encaissements' as const, factureId: dues[0].facture.id }, paiementsAm: [] as string[] }
-  const tous = [...x.mouvements.filter((m) => !exclu(m) && sansLeCreditDuRetard(m)), ...echeances, creditDeLaDue].sort((p, q) => p.date.localeCompare(q.date))
+  // DEMO3 : les notes d'honoraires (des pièces validées, rapprochées de leur virement), l'amende et l'assurance-vie.
+  const modele = x.pieces[0]
+  const honoraires: Piece[] = HONORAIRES_DE_2026.map((h, i) => ({ ...modele, id: `00000000-0000-4000-8001-${String(1_900_001 + i).padStart(12, '0')}`,
+    nom_fichier: h.fichier, storage_path: `${D}/honoraires-${i}.pdf`, storage_hash: `empreinte-demo3-${i}`, date_piece: h.date, tiers: h.tiers,
+    montant_ht: h.ttc, montant_tva: 0, montant_ttc: h.ttc, categorie_id: HONORAIRES.id, type_piece: 'achat', statut: 'validee', confiance: 'haute',
+    created_at: `${h.date}T10:00:00Z`, updated_at: `${h.date}T10:00:00Z` }))
+  const ajouts = [
+    ...HONORAIRES_DE_2026.map((h, i) => ({ date: h.virement, libelle: libelleDeBanque(`VIR ${h.tiers}`), montant: -h.ttc, classement: { type: 'piece' as const, pieceId: honoraires[i].id }, paiementsAm: [] as string[] })),
+    { ...AMENDE_DE_2026, classement: { type: 'categorie' as const, categorie: AUTRE }, paiementsAm: [] as string[] },
+    ...ASSURANCE_VIE_DE_2026.map((v) => ({ ...v, classement: { type: 'categorie' as const, categorie: ASSURANCE }, paiementsAm: [] as string[] })),
+  ]
+  const tous = [...x.mouvements.filter((m) => !exclu(m) && sansLeCreditDuRetard(m)), ...echeances, creditDeLaDue, ...ajouts].sort((p, q) => p.date.localeCompare(q.date))
   // Les factures dont le virement arrive en décembre ne s'encaissent pas dans le script : leur crédit est au relevé de décembre.
   const facturesDuScript = factures.map((f) => (f.paiement && f.paiement.date > FIN_NOV ? { ...f, paiement: null } : f))
   // Six pièces de décembre, des PDF lisibles, et leurs débits au relevé de décembre.
@@ -123,7 +177,7 @@ export function annee2026(a25: AnneeTiree): Annee2026 {
   const decembre = [...tous.filter((m) => m.date > FIN_NOV).flatMap(scinder), ...PIECES_DE_DECEMBRE.map((p) => ({ date: p.paiement, libelle: libelleDeBanque(`CB ${p.fournisseur}`), montant: -p.ttc, classement: { type: 'categorie' as const, categorie: LOYER }, paiementsAm: [] }))]
     .sort((p, q) => p.date.localeCompare(q.date))
   return {
-    pieces: x.pieces.filter((p) => !exclues.has(p.id) && (p.date_piece ?? '') <= FIN_NOV),
+    pieces: [...x.pieces.filter((p) => !exclues.has(p.id) && (p.date_piece ?? '') <= FIN_NOV), ...honoraires],
     aValider: [{ ...x.aValider }, { ...x.doublon, statut: 'a_valider' as const, confiance: 'moyenne' as const }],
     cotisations: [...x.cotisations.filter((k) => k.echeance <= FIN_NOV).map((k) => ({ ...k, annee_payee: k.annee_payee == null ? null : k.annee_payee + 1 })),
       // L'échéance à venir : l'appel provisionnel de février 2027, saisi d'avance. Rien n'est versé : `montant_verse` NUL, comme
@@ -139,3 +193,5 @@ export function annee2026(a25: AnneeTiree): Annee2026 {
     decembre, enRetard, dueDe2025,
   }
 }
+/** L'« Autre » du tirage, sous lequel l'amende est classée (le test du déroulé la confronte). */
+export const AUTRE_POUR_L_AMENDE = AUTRE

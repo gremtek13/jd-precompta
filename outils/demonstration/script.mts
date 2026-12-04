@@ -46,7 +46,8 @@ import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExe
 import { pdfDUneFacture, PIECES_DE_DECEMBRE } from './fichiers.mts'
 import { FICHIER_DES_BORDEREAUX, lotsDeLExport, pdfDesBordereaux } from './bordereaux.mts'
 import { COMPTE_BANCAIRE, DOSSIER, NOM_DU_DOSSIER, PREFIXE, champsDuFec, ecranDeValidation, lireLeDossier, moteurs, type Lu } from './commun.mts'
-import { GRAINE_2025, GRAINE_2026, R, anneeDe2025, annee2026, type FactureDemo } from './annees.mts'
+import { GRAINE_2025, GRAINE_2026, R, anneeDe2025, annee2026, COMMUNES_AJOUTEES, DEVIS_DE_2026, ENTREPRISE_CLIENTE, JANVIER_2027, type FactureDemo } from './annees.mts'
+import { mentionsLegalesParDefaut } from '../../src/lib/factures'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
@@ -60,7 +61,9 @@ const JETON = (n: number) => `dddddddd-dddd-4ddd-addd-${String(n).padStart(12, '
 const J_CHEF = JETON(1)
 const J_NATURE = JETON(2)
 /** Les identifiants que le script peut citer en clair : fixes, jetons, catégories communes de la production. */
-const COMMUNES = new Set(CATEGORIES.map((k) => k.id))
+/** Les catégories communes que le script cite : celles du tirage, et celles des données ajoutées (DEMO3), vérifiées en tête. */
+const CATEGORIES_DU_SCRIPT = [...CATEGORIES, ...COMMUNES_AJOUTEES]
+const COMMUNES = new Set(CATEGORIES_DU_SCRIPT.map((k) => k.id))
 const RE_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g
 function citeQueDuPermis(texte: string, ou: string) {
   for (const u of texte.match(RE_UUID) ?? []) {
@@ -567,6 +570,32 @@ const DEBUT_D_ACTIVITE = '2019-03-01'
   ])
 }
 
+// ── 4m. L'entreprise cliente, ses deux devis et la facture tirée du devis accepté (DEMO3, 04/12/2026 ; annees.mts) ──────────
+// Par les fonctions des écrans : la fiche du client (`enregistrer_contact`, ContactsTab), les devis émis (`enregistrer_devis`), la
+// réponse (`decider_devis`), la facture tirée (`facturer_devis`, un brouillon daté du jour), puis validée à sa date par le formulaire
+// (`enregistrer_facture`). Ce que la base tire (le contact, les devis, la facture) se retrouve par une sous-requête sur ce qui est
+// propre au dossier (le nom, la date d'émission du devis), jamais par un identifiant : aucun jeton de plus.
+{
+  const E = ENTREPRISE_CLIENTE
+  const contact = `(select c.id from contacts c where c.dossier_id = '${DOSSIER}' and c.nom = ${lit(E.nom)})`
+  const devisDu = (date: string) => `(select d.id from devis d where d.dossier_id = '${DOSSIER}' and d.date_emission = '${date}')`
+  const mentions = mentionsLegalesParDefaut('exonere', 'cgi_261_4_1', false)
+  const client = { tiers_nom: E.nom, type_client: 'assujetti', tiers_siren: E.siren, tiers_siret: null, tiers_adresse: E.adresse, tiers_email: null, tiers_adresse_electronique: null, code_service: null, numero_engagement: null, nature_operation: 'services' }
+  const montants = (l: { quantite: number; prix_unitaire_ht: number }) => { const ht = l.quantite * l.prix_unitaire_ht; return { montant_ht: ht, montant_tva: 0, montant_ttc: ht } }
+  const devis = (d: typeof DEVIS_DE_2026.accepte | typeof DEVIS_DE_2026.enAttente) => ({ tag: `devis du ${d.date}`,
+    sql: `select enregistrer_devis('${DOSSIER}', null, ${js({ ...client, ...montants(d.ligne), date_emission: d.date, date_validite: d.validite, objet: d.objet, mentions_legales: mentions, conditions: null, notes: null, date_prestation: null, periode_debut: null, periode_fin: null, livraison_adresse: null, livraison_code_postal: null, livraison_ville: null, livraison_pays: null })} || jsonb_build_object('contact_id', ${contact}), ${js([d.ligne])}, true)` })
+  const a = DEVIS_DE_2026.accepte
+  const facture = `(select df.facture_id from devis_factures df where df.devis_id = ${devisDu(a.date)})`
+  jouer('4m. l’entreprise cliente, ses deux devis et la facture tirée du devis accepté', [
+    { tag: 'fiche du client', sql: `select enregistrer_contact('${DOSSIER}', null, ${js({ nom: E.nom, type_client: 'assujetti', siren: E.siren, siret: null, adresse: E.adresse, email: null, adresse_electronique: null, code_service: null, delai_paiement_jours: E.delaiDePaiement, observations: null, dossier_client_id: null })})` },
+    devis(a),
+    { tag: 'réponse au devis', sql: `select decider_devis('${DOSSIER}', ${devisDu(a.date)}, 'acceptee', '${a.reponse}', false)` },
+    { tag: 'facture tirée du devis', sql: `select facturer_devis('${DOSSIER}', ${devisDu(a.date)})` },
+    { tag: 'facture tirée, validée', sql: `select enregistrer_facture('${DOSSIER}', ${facture}, ${js({ type: 'facture', ...client, ...montants(a.ligne), date_emission: a.facture.date, date_echeance: a.facture.echeance, mentions_legales: mentions, emetteur_nom: NOM_DU_DOSSIER, emetteur_siret: SIRET_DU_DOSSIER, emetteur_adresse: null })} || jsonb_build_object('contact_id', ${contact}), ${js([a.ligne])}, true)` },
+    devis(DEVIS_DE_2026.enAttente),
+  ])
+}
+
 // ── 5. Le script ──────────────────────────────────────────────────────────────────────────────────────────────────────
 const corps = script.join('\n')
 citeQueDuPermis(corps, 'Le script')
@@ -574,8 +603,8 @@ const tete = readFileSync(`${ICI}/entete.sql`, 'utf8')
   .replace('@@FONCTIONS@@', fonctions('pg_temp'))
   .replace('@@DIFFEREES@@', DIFFEREES)
   .replaceAll('@@DOSSIER@@', DOSSIER).replaceAll('@@NOM@@', NOM_DU_DOSSIER).replaceAll('@@J_CHEF@@', J_CHEF).replaceAll('@@J_NATURE@@', J_NATURE)
-  .replace('@@COMMUNES@@', CATEGORIES.map((k) => `('${k.id}', '${k.code}', '${k.compte_comptable}')`).join(', '))
-  .replaceAll('@@NATURE@@', NATURE_MATERIEL.compte_immobilisation!).replaceAll('@@NB_COMMUNES@@', String(CATEGORIES.length))
+  .replace('@@COMMUNES@@', CATEGORIES_DU_SCRIPT.map((k) => `('${k.id}', '${k.code}', '${k.compte_comptable}')`).join(', '))
+  .replaceAll('@@NATURE@@', NATURE_MATERIEL.compte_immobilisation!).replaceAll('@@NB_COMMUNES@@', String(CATEGORIES_DU_SCRIPT.length))
 const texte = `${tete}\n${corps}\n\n-- La fin : ce qui a été écrit, puis la transaction validée.\ndo $demo$ begin raise notice 'Démonstration : le dossier « % » est écrit (% pièces, % mouvements, % factures, % lignes au brouillon).', ${lit(NOM_DU_DOSSIER)}, (select count(*) from pieces where dossier_id = '${DOSSIER}'), (select count(*) from lignes_bancaires where dossier_id = '${DOSSIER}'), (select count(*) from factures_emises where dossier_id = '${DOSSIER}'), (select count(*) from ecritures_brouillon where dossier_id = '${DOSSIER}'); end $demo$;\ncommit;\n`
 if (/\b(delete|truncate|drop)\b/i.test(texte.replace(/'[^']*'/g, "''"))) throw new Error('Le script porterait une suppression.')
 writeFileSync(`${ICI}/demonstration.sql`, texte)
@@ -585,6 +614,10 @@ const empreinte = createHash('sha256').update(texte).digest('hex')
 mkdirSync(`${ICI}/fichiers`, { recursive: true })
 writeFileSync(`${ICI}/fichiers/releve-2026-12.csv`, fichiersDuReleve.csv)
 writeFileSync(`${ICI}/fichiers/releve-2026-12.ofx`, fichiersDuReleve.ofx)
+// LE RELEVÉ DE JANVIER 2027 (DEMO3) : importé en séance, jamais par le script ; il part du solde du 31/12/2026 du relevé de
+// décembre, et s'arrête au 12/01/2027 (la séance est le 14).
+const soldeFin2026 = soldeFin2025 + [...a26.mouvements, ...a26.decembre].reduce((s, x) => s + Math.round(x.montant * 100), 0)
+writeFileSync(`${ICI}/fichiers/releve-2027-01.csv`, releveDUnePeriode('2027-01-01', JANVIER_2027.au, soldeFin2026, JANVIER_2027.mouvements))
 for (const p of PIECES_DE_DECEMBRE) writeFileSync(`${ICI}/fichiers/${p.fichier}`, await pdfDUneFacture(p))
 const exportDesPaiements = csvDesPaiements(a26.paiementsAmDeDecembre)
 writeFileSync(`${ICI}/fichiers/paiements-assurance-maladie-2026-12.csv`, exportDesPaiements)
@@ -593,7 +626,7 @@ writeFileSync(`${ICI}/fichiers/${FICHIER_DES_BORDEREAUX}`, await pdfDesBordereau
 const manifeste = {
   script: 'demonstration.sql', sha256: empreinte, octets: Buffer.byteLength(texte), gestes: script.filter((l) => l.startsWith('select pg_temp.demo_geste')).length,
   dossier: DOSSIER, graines: [GRAINE_2025, GRAINE_2026],
-  fichiers: Object.fromEntries(['releve-2026-12.csv', 'releve-2026-12.ofx', 'paiements-assurance-maladie-2026-12.csv', ...PIECES_DE_DECEMBRE.map((p) => p.fichier), FICHIER_DES_BORDEREAUX]
+  fichiers: Object.fromEntries(['releve-2026-12.csv', 'releve-2026-12.ofx', 'releve-2027-01.csv', 'paiements-assurance-maladie-2026-12.csv', ...PIECES_DE_DECEMBRE.map((p) => p.fichier), FICHIER_DES_BORDEREAUX]
     .map((f) => [f, createHash('sha256').update(readFileSync(`${ICI}/fichiers/${f}`)).digest('hex')])),
 }
 writeFileSync(`${ICI}/manifeste.json`, `${JSON.stringify(manifeste, null, 2)}\n`)
@@ -602,6 +635,17 @@ console.log(`Laissés en 2026 : ${[creditAmLaisse, achatLaisse, fraisLaisses].ma
 console.log(`Décembre : ${a26.decembre.length} mouvements au relevé, ${a26.paiementsAmDeDecembre.length} paiements de l'assurance maladie au fichier.`)
 
 // ── Les formes des fichiers ──────────────────────────────────────────────────────────────────────────────────────────
+/** Un relevé en CSV d'une période (DEMO3 : janvier 2027 jusqu'au 12), de la forme de `releveDUnMois`. */
+function releveDUnePeriode(du: string, au: string, ouverture: number, mouvements: readonly { date: string; libelle: string; montant: number }[]): string {
+  const ops = mouvements.filter((x) => x.date >= du && x.date <= au)
+  const cloture = ouverture + ops.reduce((s, x) => s + Math.round(x.montant * 100), 0)
+  const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
+  const eur = (c: number) => (Math.abs(c) / 100).toFixed(2).replace('.', ',')
+  const solde = (d: string, c: number) => `${fr(d)};SOLDE AU ${fr(d)};${c < 0 ? eur(c) : ''};${c >= 0 ? eur(c) : ''}`
+  return ['Date;Libellé;Débit;Crédit', solde(du, ouverture),
+    ...ops.map((x) => `${fr(x.date)};${x.libelle};${x.montant < 0 ? eur(Math.round(x.montant * 100)) : ''};${x.montant > 0 ? eur(Math.round(x.montant * 100)) : ''}`),
+    solde(au, cloture)].join('\r\n') + '\r\n'
+}
 function releveDUnMois(an: number, mois: number, ouverture: number, mouvements: readonly MouvementTire[], forme: 'csv' | 'ofx'): string {
   const mm = String(mois).padStart(2, '0')
   const du = `${an}-${mm}-01`

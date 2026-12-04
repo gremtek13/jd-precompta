@@ -92,10 +92,11 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
 1. **Tableau de bord du cabinet** (accueil) : le dossier « Démonstration » parmi les dossiers ; dire « chaque dossier montre ce
    qui l'attend ». S'il y a la ligne de l'alerte du chiffre d'affaires, la montrer d'un mot (on y revient en 2.4).
 2. **Vue d'ensemble** du dossier : la ligne de l'alerte (en attente du relevé de décembre), les tuiles (deux pièces à valider,
-   la trésorerie du brouillon, sept anomalies), puis « Travail à effectuer » — le doublon probable (deux pièces de Hygiène Plus
+   la trésorerie du brouillon, 20 anomalies), puis « Travail à effectuer » — le doublon probable (deux pièces de Hygiène Plus
    Démo du 02/08/2026, 217,86 €), les deux dotations aux amortissements de 2026 à écrire, la pièce de Pharmadémo validée qu'aucun
    paiement ne règle encore (« Rapprocher son paiement » : c'est le débit de l'étape 3), les trois lignes bancaires non
-   rapprochées — et « Documents attendus » : le relevé de décembre manquant. La facture en retard ne s'y dit PAS : elle se
+   rapprochées, et les trois attentions des données ajoutées (DEMO3, 6.2 : la DAS2 des versements de 2026, l'amende, les onze
+   versements à l'assurance-vie, qui font 13 des 20 anomalies) — et « Documents attendus » : le relevé de décembre manquant. La facture en retard ne s'y dit PAS : elle se
    montre en 2.1. Dire : « l'application ne valide rien seule ; elle dit ce qui manque ».
 3. **Banque** (exercice 2026 ; janvier à novembre importés, un relevé par mois contrôlé par son solde) : ouvrir le débit
    « CB PHARMADEMO 15 » du 21/11. La fiche **propose** d'emblée la pièce de Pharmadémo sous « Pièce proposée », avec ses trois
@@ -106,7 +107,7 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
 4. **Importer le relevé de décembre en direct** : Banque → carte « Importer un relevé bancaire » → `fichiers/releve-2026-12.csv`
    (le CSV, pas l'OFX : un OFX ne porte qu'un solde, celui de la fin, et ne se contrôle donc pas — décembre resterait « non
    couvert » dans « Mon année » du praticien, section 4) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et les deux
-   lignes « Prises pour des soldes, non importées » (01/12/2026, 26 854,07 € ; 31/12/2026, 27 829,97 €) : le contrôle du
+   lignes « Prises pour des soldes, non importées » (01/12/2026, 22 169,07 € ; 31/12/2026, 23 144,97 €) : le contrôle du
    solde ne dit RIEN quand le relevé boucle et se raccorde à novembre — seul un écart se dirait, avant le clic ; « Importer 17 lignes » : « 17 lignes importées,
    2 lignes de solde écartées ».
 5. **Justificatifs** → « + Ajouter des documents » → les six PDF `fichiers/facture-*.pdf` : la lecture (OCR) cite le
@@ -140,6 +141,13 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
    Si l'interlocuteur demande ce que devient une facture de fin d'année : **M2025-0046** (03/12/2025, 107,70 €), restée due au
    31/12/2025, est réglée par le crédit « VIR SEPA HONORAIRES M2025-0046 » du 09/01/2026 (Banque, exercice 2026, janvier) — en
    trésorerie, une recette de 2026 ; 2025, validé, n'en change pas.
+   **Une entreprise cliente** (DEMO3) : « Clients », la fiche « Atelier Bois Imaginaire SARL » (une entreprise établie en France,
+   SIREN fictif 111 111 118, son code client C00001 posé par la base, soixante jours de délai) ; « Devis » : **D2026-0001** du
+   05/10/2026 (480,00 €), accepté le 12/10/2026, d'où la facture **M2026-0048** du 30/11/2026, à cette entreprise, adresse et
+   échéance du 29/01/2027 comprises (non encore payée, pas en retard le jour de la séance) ; **D2026-0002** du 26/11/2026
+   (720,00 €, valable jusqu'au 31/01/2027), en attente de réponse. Dire : « le devis accepté devient la facture d'un clic ; ses
+   mentions sont celles d'une facture entre professionnels ». Dans le FEC de 2026, la facture d'une entreprise porte en IdClient
+   le code de sa fiche (EXP58-Q2), quand elle sera encaissée.
 2. **Plateforme agréée** : dans la **Vue d'ensemble** (pas dans « Informations du dossier »), l'encart « Facture
    électronique » : « À compléter : 2 points » — aucune plateforme de réception reliée, aucune adresse de réception déclarée,
    et son bouton « Régler dans Justificatifs », qui mène à l'onglet où « Plateforme du client » et « Adresse de réception » se règlent ; dire ce qui est prêt (le CII, le dépôt sur la plateforme du client, la réception,
@@ -211,9 +219,9 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
    2035 et les écritures, les dotations à écrire ; puis « À lire avant de valider » (le doublon, le 512 contre le relevé du
    31/12, l'échéance d'emprunt de décembre). Dire : « on sait toujours ce qui retient ». Plus bas, **l'estimation des
    cotisations de 2026** (DEMO2-Q3 (A) : le script a posé le début d'activité, le 01/03/2019, et le volet social, auxiliaire
-   médical) : « Cotisations Urssaf estimées sur les revenus 2026 », assiette 33 674 € (revenu brut social 45 506 € moins
-   l'abattement de 26 %), **3 813 €** à la charge du praticien, puis la retraite de la **CARPIMKO**, **7 794 €** (chiffres du
-   banc au 14/01/2027, sur l'année tenue au 30 novembre). La ligne « Contribution de 3,25 % » (109 €) vient de ce que les
+   médical) : « Cotisations Urssaf estimées sur les revenus 2026 », assiette 30 208 € (revenu brut social 40 821 € moins
+   l'abattement de 26 %), **3 421 €** à la charge du praticien, puis la retraite de la **CARPIMKO**, **7 119 €** (chiffres du
+   banc au 14/01/2027, sur l'année tenue au 30 novembre). La ligne « Contribution de 3,25 % » (98 €) vient de ce que les
    honoraires conventionnés saisis sont 90 % des recettes : le dire, ou ne pas s'y arrêter (question DEMO4-Q1). Dire : « une
    estimation, comme le simulateur de l'Urssaf ; seul l'avis de l'organisme chiffre ».
 
@@ -282,16 +290,24 @@ en montre réellement.
    - un versement probable à une assurance-vie classé en charge ;
    - la franchise en base dépassée (pour un dossier en franchise seulement ; bouton « Revoir le statut de TVA »).
 
-   **Ce dossier n'en fait paraître AUCUNE** : aucun honoraire versé, aucun chèque, aucune amende, aucune assurance-vie au relevé,
-   et le praticien est exonéré, pas en franchise. Ne pas les chercher à l'écran ; les nommer d'une phrase (« quand le relevé
-   porte une amende classée en charge, la Vue d'ensemble le dit, sans jamais rien bloquer »), ou les renvoyer à « Ce que le jeu
-   de données ne montre pas encore ».
-3. **L'état préparatoire de la DAS2** (Clôture, sous la 2035 ; `ETAT_DAS2_OFFERT` levé). Clôture, exercice 2025 : la section
-   « Honoraires versés (DAS2) — état préparatoire des versements de 2025 », le seuil du millésime (2 400 €), et, ici, la phrase
-   « Aucune somme versée en 2025 sous les catégories des honoraires rétrocédés et des honoraires ne constituant pas des
-   rétrocessions : rien à déclarer d'après les pièces validées. » **Ce dossier** : l'état s'ouvre, **vide** — c'est la bonne
-   réponse pour ce praticien. Dire : « les versements sont comptés à la date de leur paiement, en TTC, par bénéficiaire ;
-   l'export CSV porte l'état entier ; la profession, l'adresse et le SIRET du bénéficiaire restent à saisir ».
+   **Ce dossier en fait paraître quatre** (DEMO3, 04/12/2026 ; aucune ne nomme un libellé, un tiers ni un fichier) :
+   - dès la Vue d'ensemble de 1.2 : l'amende (« PRLV ANTAI AMENDE » du 14/04/2026, 135 €, classée sous « Autre »), les onze
+     versements à une assurance-vie fictive (« PRLV ASS VIE FICTIVE », 100 € le 15 de chaque mois de janvier à novembre, classés
+     sous « Assurance »), leur bouton menant à Banque, et la DAS2 des versements de 2026 à déposer (« Ergonome Conseil
+     Imaginaire (3 000,00 €) », au plus tard le 04/05/2027, « Voir l'état préparatoire »). Dire : « l'amende n'est pas déductible,
+     l'assurance-vie non plus ; l'application le signale, elle ne reclasse rien, et rien ne bloque » ;
+   - après l'import de `fichiers/releve-2027-01.csv` dans Banque (du 01/01 au 12/01/2027, raccordé au solde du 31/12/2026,
+     23 144,97 € : importer d'abord le relevé de décembre, étape 1.4), la remise de chèques du 05/01/2027 (« REMISE CHEQUES N
+     12 », 240 €), qui compte en 2026 si les chèques datent de décembre — 2026 n'étant pas validé.
+
+   La franchise en base dépassée ne paraît pas : le praticien est exonéré, pas en franchise.
+3. **L'état préparatoire de la DAS2** (Clôture, sous la 2035 ; `ETAT_DAS2_OFFERT` levé). Clôture, exercice **2026** : la section
+   « Honoraires versés (DAS2) — état préparatoire des versements de 2026 », le seuil du millésime (2 400 €) ; **à déclarer**,
+   « Ergonome Conseil Imaginaire », 3 000,00 € (trois notes d'honoraires de 1 200, 900 et 900 €, payées par virement les 09/03,
+   08/06 et 07/09/2026, sous la catégorie « Honoraires ») ; **pour mémoire**, « Formation Gestes Fictive », 450,00 € (sous le
+   seuil). Exercice 2025 : l'état s'ouvre **vide**, la bonne réponse pour cette année-là. Dire : « les versements sont comptés à
+   la date de leur paiement, en TTC, par bénéficiaire ; l'export CSV porte l'état entier ; la profession, l'adresse et le SIRET du
+   bénéficiaire restent à saisir ».
 4. **L'export vers un logiciel comptable, par période et en texte délimité** (Écritures ; `EXPORT_PAR_PERIODE_OFFERT` et
    `PROFIL_DELIMITE_OFFERT` levés). En plus de l'exercice entier : un mois, un trimestre ou des bornes dans l'exercice (une
    écriture n'est jamais coupée, une période déséquilibrée se refuse), et un quatrième profil, « Texte délimité paramétrable »,
@@ -364,23 +380,18 @@ production (relevé le 04/12/2026 dans `src/lib`) : rien ne se montre à l'écra
 
 ## Ce que le jeu de données ne montre pas encore
 
-Ce que le parcours ne fait pas paraître **sur ce dossier**, et la donnée fictive qui le ferait paraître. Ce sont des
-propositions : `script.mts` et `demonstration.sql` ne sont pas modifiés ; les ajouter, c'est régénérer le script (sa preuve, son
-empreinte, et les chiffres que `src/lib/derouleDeLaDemonstration.test.ts` confronte à ce texte), puis un nouveau collage du
-cabinet — à décider.
+Ce que le parcours ne fait pas paraître **sur ce dossier**, et la donnée fictive qui le ferait paraître. Entrés le 04/12/2026
+(DEMO3, `script.mts` régénéré) : les honoraires de la DAS2, l'amende, l'assurance-vie, le relevé de janvier 2027 et ses chèques
+(6.2, 6.3), l'entreprise cliente, ses deux devis et la facture tirée (2.1). Ce qui reste ci-dessous est une proposition :
+l'ajouter, c'est régénérer le script (sa preuve, son empreinte, et les chiffres que `src/lib/derouleDeLaDemonstration.test.ts`
+confronte à ce texte), puis un nouveau collage du cabinet — à décider.
 
 | Ce qui ne paraît pas | La donnée fictive à ajouter à `script.mts` |
 |---|---|
-| Le point « DAS2 à déposer » (Vue d'ensemble 2027) et un état de la DAS2 non vide (Clôture 2026) | Deux ou trois pièces de 2026 sous la catégorie commune « Honoraires » (622600), d'un bénéficiaire inventé (« Remplaçant Imaginaire »), 3 000 € TTC au total, validées et payées par virement rapproché en 2026 ; une autre, sous le seuil, pour la ligne « pour mémoire » |
-| Les chèques du passage d'année | Un fichier `fichiers/releve-2027-01.csv`, raccordé au solde du 31/12/2026 (27 829,97 €), portant « REMISE CHEQUES N 12 » le 05/01/2027 : importé en direct, la Vue d'ensemble de 2027 le nomme (2026 n'étant pas validé) |
-| Une amende classée en charge | Un débit de 2026 « PRLV ANTAI AMENDE » (135 €), affecté à la catégorie « Autre » (628000) |
-| Une assurance-vie classée en charge | Un débit mensuel de 2026 « PRLV ASS VIE FICTIVE » (100 €), affecté à la catégorie « Assurance » (616100) |
 | La franchise en base dépassée | Impossible ici : le praticien est exonéré. Il faudrait un second dossier fictif, en franchise, aux recettes de 2026 au-delà du seuil majoré des services |
 | L'avis du régime déclaratif spécial (micro-BNC) | Les années N-1 et N-2 couvertes en entier par des relevés contrôlés : juin 2025 importé en CSV plutôt qu'en OFX (il changerait aussi « Mon année » du praticien, 4.3, et l'alerte, 2.4). À peser : l'avis dirait que ce praticien « relèverait du micro-BNC » |
 | Une écriture libre déjà passée (la section de 6.5 et l'état des écritures libres) | Une écriture libre de 2026 au 31/12 — par exemple le blanchissage à domicile évalué, sa trace pour motif. Facultatif : la saisie en direct montre mieux |
 | Une révision commencée (6.7) | Des décisions sur quelques soldes de 2025 et un cycle conclu, par les fonctions de la révision |
-| Les devis (« Devis » des deux espaces, la facture tirée d'un devis accepté) | Un devis de 2026 accepté, sa facture tirée et validée ; un second, en attente de réponse |
-| L'IdClient d'une entreprise (le code C00001 de sa fiche) et la date de règlement exigée (FAC-061) | Une fiche client entreprise au SIREN fictif, et une facture de 2026 à cette entreprise, adresse et échéance comprises |
 | « Mes comptes » (situation publiée) et « Ma trésorerie à 90 jours » côté praticien | Rien à ajouter au script : la situation se publie en direct (« Publier au client »), sur un accès client de démonstration qui porte la case « Comptes » |
 | Les justificatifs dans le ZIP de l'export (6.4) | Rien de prévu : les pièces du script restent sans fichier (DEMO-Q1 (A)) ; les six PDF de décembre, déposés en direct, s'y retrouvent |
 

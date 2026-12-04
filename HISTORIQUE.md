@@ -59019,3 +59019,16 @@ expert-comptable tiers (MVP-D5). Ils se DISENT : une troisième ligne rouge au b
 (`notesDeLaPremierePage`, `notesDeLaDeuxiemePage`), relues dans le PDF produit ; la mutation (la page 2 non notée) fait échouer deux
 tests. Puis CHG-026 : `echeancesDeLaDas2` (lib/etatDas2.ts), la DAS2 à la date de l'état préparatoire, dans la Checklist du cabinet
 seule, hors de « Mon échéancier ». 2035P1-Q1, 2035P1-Q2 et DAS2CAL-Q1 posées ; comparaison n° 5 : dite 11, à la main 12.
+
+### 04/12/2026 — DEMO3 : LE DOSSIER « DÉMONSTRATION » ENRICHI POUR LA RENCONTRE DE JANVIER 2027 (SANS MIGRATION)
+
+- Ajouté à l'année 2026 tirée (`outils/demonstration/annees.mts`), tout fictif : quatre notes d'honoraires (catégorie commune
+  « Honoraires », 622600) — « Ergonome Conseil Imaginaire » 1 200 + 900 + 900 € et « Formation Gestes Fictive » 450 €, chacune
+  payée par un virement rapproché — : l'état DAS2 de 2026 a un bénéficiaire à déclarer (3 000 € au-delà du seuil de 2 400 €) et un
+  pour mémoire ; un « PRLV ANTAI AMENDE » de 135 € en charge (Autre) ; onze « PRLV ASS VIE FICTIVE » de 100 € sous « Assurance ».
+- Étape 4m du script : la fiche d'une entreprise (SIREN 111111118, clé de Luhn juste, inventé), un devis accepté, la facture tirée
+  par `facturer_devis` puis validée par `enregistrer_facture` (M2026-0048, 30/11/2026, impayée au 31/12), un devis en attente.
+- `fichiers/releve-2027-01.csv` (non joué par le script) part du solde du 31/12/2026 et porte une « REMISE CHEQUES » du 05/01/2027.
+- Le 2025 validé ne bouge pas ; en 2026, 4 685 € de charges en plus : solde au 31/12 de 27 829,97 à 23 144,97 €, estimation (RBS
+  45 506 → 40 821 €, Urssaf 3 813 → 3 421 €, CARPIMKO 7 794 → 7 119 €), tuile « Anomalies » de 7 à 20. DEROULE.md et ses tests suivent.
+- Le collage ne se superpose pas au dossier déjà en production : le script refuse tant qu'un « Démonstration » existe.

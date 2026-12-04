@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { CATEGORIES } from '../test/repetitionTiree'
+import { COMMUNES_AJOUTEES } from '../../outils/demonstration/annees.mts'
 
 // LE SCRIPT DU DOSSIER DE DÉMONSTRATION (outils/demonstration/, 02/12/2026) : un texte que le cabinet colle dans l'éditeur SQL de
 // la production. Il est GÉNÉRÉ par outils/demonstration/script.mts (sur une réplique : la CI n'a pas de base) ; ce test garde que
@@ -36,7 +37,11 @@ describe('le script du dossier de démonstration', () => {
   })
 
   it('ne cite que des identifiants fixes, des jetons ou les catégories communes de la production', () => {
-    const permis = new Set(CATEGORIES.map((k) => k.id))
+    // Les catégories communes du tirage, et les deux que les données ajoutées citent (DEMO3 : « Honoraires », « Assurance ») —
+    // chacune une catégorie commune de la production, sous son identifiant et son compte.
+    const permis = new Set([...CATEGORIES, ...COMMUNES_AJOUTEES].map((k) => k.id))
+    const communes = readFileSync(new URL('../../supabase/schema/reprise/categories_communes.sql', import.meta.url), 'utf8')
+    for (const k of COMMUNES_AJOUTEES) expect(communes).toContain(`('${k.id}'::uuid, '${k.code}', '${k.libelle}', ${k.ordre}, '${k.compte_comptable}'`)
     const cites = new Set(texte.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? [])
     const autres = [...cites].filter((u) => !u.startsWith('de300000-0000-4000-8') && !u.startsWith('dddddddd-dddd-4ddd-addd-') && !permis.has(u))
     expect(autres).toEqual([])

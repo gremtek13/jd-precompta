@@ -19,7 +19,8 @@ les factures. Tiré de la répétition (`src/test/repetitionTiree.ts`, graines 2
    recevra le dossier (entre les apostrophes). Rien d'autre ne se modifie.
 3. « Run ». Moins d'une minute. Le message final dit le nombre de pièces, de mouvements, de factures et d'écritures.
    Un refus (adresse non remplacée ou inconnue, dossier déjà là, catégories communes absentes) n'écrit rien.
-4. Le jour de la démonstration : les fichiers de `fichiers/` sur l'ordinateur (relevé de décembre en CSV et en OFX, six
+4. Le jour de la démonstration : les fichiers de `fichiers/` sur l'ordinateur (relevé de décembre en CSV et en OFX, celui de
+   janvier 2027 en CSV, six
    factures de fournisseurs en PDF, l'export des paiements de l'assurance maladie de décembre, et deux bordereaux de
    télétransmission fictifs en un PDF, tirés des lignes de cet export par `bordereaux.mts` — DEMO5 —, que
    `node outils/demonstration/lancer.mjs bordereaux` réécrit seul, sans réplique).
@@ -55,7 +56,13 @@ conventionnés : 90 % des recettes de 2026 au 30 novembre, arrondis à l'euro in
 il n'entre ni dans l'empreinte ni dans l'instantané. La facture de décembre 2025 restée due au 31/12 (M2025-0046) est réglée
 par un virement du 09/01/2026, encaissé et écrit en 2026 (rien ne change en 2025, validé). Les pièces portent un nom de fichier
 fictif qui dit ce qu'elles sont (« facture-hygiene-plus-2026-08-02.pdf », « photo-ticket-… » pour le doublon, DEMO2-Q1 (A)).
-Le relevé de décembre (`fichiers/`) sépare les deux parts de l'assurance maladie : la CPAM ne verse que l'obligatoire, une
+Ajoutés le 04/12/2026 (DEMO3, `annees.mts` et l'étape 4m du script) : quatre notes d'honoraires de 2026 sous « Honoraires »
+(622600), payées par virements rapprochés — 3 000 € à « Ergonome Conseil Imaginaire », au-delà du seuil de la DAS2, 450 € à
+« Formation Gestes Fictive », sous lui ; une amende « PRLV ANTAI AMENDE » (135 €, « Autre ») ; onze versements mensuels « PRLV
+ASS VIE FICTIVE » (100 €, « Assurance ») ; une fiche client entreprise au SIREN fictif 111 111 118, deux devis (l'un accepté,
+d'où la facture M2026-0048 du 30/11/2026, due le 29/01/2027 ; l'autre en attente) ; et `fichiers/releve-2027-01.csv`, du 01/01
+au 12/01/2027, raccordé au solde du 31/12/2026 (23 144,97 €), portant « REMISE CHEQUES N 12 » le 05/01/2027, à importer en
+séance. Le relevé de décembre (`fichiers/`) sépare les deux parts de l'assurance maladie : la CPAM ne verse que l'obligatoire, une
 mutuelle fictive la complémentaire, quatre jours après la journée (DEMO2-Q5 (A)) ; le solde de fin d'année est inchangé. Joué
 à l'écran : `outils/captures/demonstration.mjs` (DEROULE.md, dernière section).
 
