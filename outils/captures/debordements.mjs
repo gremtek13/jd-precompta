@@ -82,6 +82,7 @@ import {
   ensembleDeLExerciceClos, exportOuvert, panneauFerme, pieceCiteeFigeeOuverte, reglagesEnregistres, saisieLibreRemplie,
 } from './ecrituresLibres.mjs'
 import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
+import { boutonOuGeste, ouvrirLeMenuDeLigne } from './menuDeLigne.mjs'
 
 // LA CAISSE (ligne 26.6, étape C4) : `CAISSE=1` joue l'onglet Caisse et la fiche de son versement d'espèces, le drapeau
 // `CAISSE_EXPORTEE` (src/lib/caisse.ts) levé dans la copie de travail le temps du banc — jamais commité. Baissé, l'adresse
@@ -2163,6 +2164,16 @@ export const VISITES = [
   ...VISITES_DES_ECRANS_RECENTS,
   ...VISITES_DES_TROIS_CASES,
   ...VISITES_DU_DEPART_ET_DE_LA_RELANCE,
+  // LE MENU « … » D'UNE LIGNE DE FACTURE ÉMISE (gestes secondaires rangés sous lui) : ouvert sur F2026-0007, validée, son panneau
+  // `fixed` hors du tableau doit tenir dans l'écran (rien de rogné, rien qui déborde) à toutes les largeurs.
+  {
+    dossier: 'd7', onglet: 'factures', nom: 'factures/menu-de-ligne',
+    apres: async (page) => {
+      await fermerLesFenetres(page)
+      await ouvrirLeMenuDeLigne(page.locator('tr', { hasText: 'F2026-0007' }))
+      await page.getByRole('menuitem', { name: 'Encaissements', exact: true }).waitFor({ timeout: 10000 })
+    },
+  },
   // L'E-REPORTING (ligne 28.5, étape e5c), sur l'atelier (d7, redevable) : la fenêtre « Régime, périodes et déclarations » de
   // la carte de l'onglet TVA — le régime et son histoire, les trois objets, leurs périodes —, puis le détail d'un achat
   // DÉCLARÉ dont la fiche a changé (« À rectifier » et ses causes, la rectificative à déclarer), celui d'une vente déclarée à
@@ -3040,7 +3051,8 @@ export const VISITES_BANQUE_CLIENT = [
 
 // Le bouton d'une ligne du tableau des factures, désignée par son numéro.
 function boutonDeFacture(page, numero, nom) {
-  return page.locator('tr', { hasText: numero }).getByRole('button', { name: nom, exact: true })
+  // La ligne dont la PREMIÈRE cellule porte le numéro : l'avoir qui cite sa facture porte aussi ce numéro dans une autre cellule.
+  return boutonOuGeste(page.locator('tr').filter({ has: page.locator('td:first-child', { hasText: new RegExp(`^\\s*${numero}\\b`) }) }), nom)
 }
 
 // Ferme les fenêtres de facturation qu'une visite précédente a laissées ouvertes : « Annuler » sur le formulaire, « Fermer »

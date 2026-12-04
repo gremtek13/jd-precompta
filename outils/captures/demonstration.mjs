@@ -22,6 +22,7 @@ import { chromium } from 'playwright-core'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { BASE_DU_BANC } from './ecrituresLibres.mjs'
 import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
+import { gesteDeLigne } from './menuDeLigne.mjs'
 
 const args = process.argv.slice(2)
 const largeur = Number(args.find((a) => /^\d+$/.test(a)) ?? 1440)
@@ -237,7 +238,7 @@ const ETAPES = [
       await ligne.waitFor({ timeout: 15000 })
       await ligne.scrollIntoViewIfNeeded()
       if (!/En retard/.test(await ligne.innerText())) throw new Error('M2026-0040 ne se dit pas « En retard »')
-      await ligne.getByRole('button', { name: 'Relancer', exact: true }).click()
+      await gesteDeLigne(ligne, 'Relancer').click()
       await page.getByText(/^En retard de \d+ jours?$/).first().waitFor({ timeout: 10000 })
       await page.screenshot({ path: `${SORTIE}2.1-relance.png` })
       await page.getByRole('button', { name: 'Annuler', exact: true }).last().click()
