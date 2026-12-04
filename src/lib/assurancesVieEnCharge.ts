@@ -70,7 +70,7 @@ export function detailDesAssurancesVieEnCharge(versements: readonly AmendeEnChar
     return `${quoi} ${quand} (${combien}, catégorie « ${v.categorie} »)`
   })
   const reste = versements.length - nommes.length
-  return 'Les primes d’un contrat d’assurance-vie ne sont pas des charges déductibles (BOI-BNC-BASE-40-60-30, § 340) ; un versement '
+  return 'Les primes d’un contrat d’assurance-vie ne sont pas des charges déductibles (BOI-BNC-BASE-40-60-30, § 340) ; un versement '
     + 'payé du compte professionnel se classe en virement personnel, au compte de l’exploitant. Seul un contrat que le prêteur impose '
     + 'en garantie d’un emprunt professionnel peut se déduire, et un contrat de prévoyance ou de retraite « Madelin » suit '
     + 'l’article 154 bis. Vérifiez : '

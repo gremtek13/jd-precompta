@@ -20,6 +20,7 @@
 // Ce que le banc ne joue pas, et pourquoi : ce que le cabinet a écrit, vu depuis l'espace du
 // praticien (deux contextes, deux bancs).
 import { chromium } from 'playwright-core'
+import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { BASE_DU_BANC } from './ecrituresLibres.mjs'
 import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
@@ -28,6 +29,8 @@ import { gesteDeLigne } from './menuDeLigne.mjs'
 const args = process.argv.slice(2)
 const largeur = Number(args.find((a) => /^\d+$/.test(a)) ?? 1440)
 const telephone = largeur <= 720
+// `--echelle=2` : les captures à la densité d'un écran Retina (deviceScaleFactor), pour les montrer hors du banc.
+const echelle = Number(args.find((a) => a.startsWith('--echelle='))?.slice(10) ?? 1)
 const SORTIE = `${args.find((a) => a.startsWith('--sortie='))?.slice(9) ?? new URL('./sorties/demonstration/', import.meta.url).pathname}/${largeur}/`
 rmSync(SORTIE, { recursive: true, force: true })
 mkdirSync(SORTIE, { recursive: true })
@@ -41,6 +44,8 @@ const aller = async (page, chemin) => {
   await page.goto(`${BASE_DU_BANC}${chemin}`)
   await page.waitForTimeout(1500)
 }
+// Le cadre d'un écran (une carte, un widget, une fenêtre) qui porte ce titre, le plus intérieur : sa capture seule (`cadre`).
+const cadreTitre = (page, titre) => page.locator('.main section, .main .card', { has: page.getByText(titre, { exact: true }) }).last()
 const doubleClic = (bouton) => bouton.evaluate((b) => { b.click(); b.click() })
 const attendre = (page, texte, timeout = 15000) => page.locator('.main').getByText(texte).first().waitFor({ timeout })
 async function exercice(page, annee) {
@@ -434,6 +439,104 @@ const ETAPES = [
       }
     },
   },
+  // ── 6. Ce qui est neuf depuis décembre (DEROULE.md, section 6) ─────────────────────────────────────────────────────
+  // Chaque étape porte un `cadre` : la carte qu'elle montre, capturée seule à côté de la page (`-cadre.png`).
+  {
+    nom: '6.1-facture-electronique-ou-en-sont-vos-dossiers', chemin: '#/dossiers',
+    jouer: async (page) => {
+      const carte = cadreTitre(page, 'Facture électronique : où en sont vos dossiers')
+      await carte.waitFor({ timeout: 15000 })
+      const suivants = carte.getByRole('button', { name: 'Calculer les suivants', exact: true })
+      if (await suivants.isVisible().catch(() => false)) await suivants.click()
+      await carte.getByText('Non calculé', { exact: true }).first().waitFor({ state: 'detached', timeout: 15000 })
+      await carte.scrollIntoViewIfNeeded()
+    },
+    cadre: (page) => cadreTitre(page, 'Facture électronique : où en sont vos dossiers'),
+  },
+  {
+    nom: '6.2-vue-d-ensemble-attentions-neuves', chemin: dossier('checklist'),
+    jouer: async (page) => {
+      const carte = cadreTitre(page, 'Travail à effectuer')
+      await carte.getByText(/amende probable/).first().waitFor({ timeout: 15000 })
+      const texte = await carte.innerText()
+      for (const [nom, re] of [['l’amende', /amende probable classée en charge/], ['l’assurance-vie', /versements? probables? à une assurance-vie/], ['la DAS2', /au-delà du seuil de la DAS2/]]) {
+        if (!re.test(texte)) throw new Error(`la Vue d’ensemble ne dit pas ${nom}`)
+      }
+      await carte.getByText(/au-delà du seuil de la DAS2/).first().scrollIntoViewIfNeeded()
+    },
+    cadre: (page) => cadreTitre(page, 'Travail à effectuer'),
+  },
+  {
+    nom: '6.2-calendrier-fiscal-das2-et-taxe-sur-les-salaires', chemin: dossier('checklist'),
+    jouer: async (page) => {
+      const carte = cadreTitre(page, 'Échéances fiscales')
+      await carte.getByText(/DAS2 des honoraires/).first().waitFor({ timeout: 15000 })
+      await carte.scrollIntoViewIfNeeded()
+    },
+    cadre: (page) => cadreTitre(page, 'Échéances fiscales'),
+  },
+  {
+    nom: '6.3-etat-das2-2026', chemin: dossier('cloture'),
+    jouer: async (page) => {
+      await exercice(page, 2026)
+      const carte = page.locator('.main section[aria-label="Honoraires versés (DAS2)"]').first()
+      await carte.getByText('Ergonome Conseil Imaginaire').first().waitFor({ timeout: 15000 })
+      if (!/3\s?000,00/.test(await carte.innerText())) throw new Error('l’état DAS2 de 2026 ne dit pas les 3 000,00 € d’Ergonome Conseil Imaginaire')
+      await carte.scrollIntoViewIfNeeded()
+    },
+    cadre: (page) => page.locator('.main section[aria-label="Honoraires versés (DAS2)"]').first(),
+  },
+  {
+    nom: '6.3-etat-das2-2025-vide', chemin: dossier('cloture'),
+    jouer: async (page) => {
+      await exercice(page, 2025)
+      const carte = page.locator('.main section[aria-label="Honoraires versés (DAS2)"]').first()
+      await carte.waitFor({ timeout: 15000 })
+      await page.waitForTimeout(1000)
+      if (/Ergonome Conseil Imaginaire/.test(await carte.innerText())) throw new Error('l’état DAS2 de 2025 n’est pas vide')
+      await carte.scrollIntoViewIfNeeded()
+    },
+    cadre: (page) => page.locator('.main section[aria-label="Honoraires versés (DAS2)"]').first(),
+  },
+  {
+    nom: '6.4-devis', chemin: dossier('factures'),
+    jouer: async (page) => {
+      await page.locator('.main').getByRole('tab', { name: 'Devis', exact: true }).first().click()
+      await attendre(page, 'D2026-0002')
+      await attendre(page, 'D2026-0001')
+    },
+  },
+  {
+    nom: '6.5-facture-a-une-entreprise', chemin: dossier('factures'),
+    jouer: async (page) => {
+      // L'étape d'avant laisse la vue « Devis » ouverte (la page ne se remonte pas) : sa ligne D2026-0001 cite aussi M2026-0048.
+      await page.locator('.main').getByRole('tab', { name: 'Factures', exact: true }).first().click()
+      const ligne = page.locator('tr', { hasText: 'M2026-0048' }).first()
+      await ligne.waitFor({ timeout: 15000 })
+      await ligne.scrollIntoViewIfNeeded()
+      await ligne.getByRole('button', { name: 'Aperçu', exact: true }).click()
+      const fenetre = page.getByRole('dialog').last()
+      await fenetre.getByText('Atelier Bois Imaginaire SARL').first().waitFor({ timeout: 15000 })
+      if (!/FACTURE/.test(await fenetre.innerText())) throw new Error('l’aperçu ouvert n’est pas celui de la facture M2026-0048')
+    },
+    cadre: (page) => page.getByRole('dialog').last(),
+    fermer: async (page) => { await page.keyboard.press('Escape') },
+  },
+  {
+    nom: '6.6-declaration-2035-sd-2026', chemin: dossier('cloture'),
+    jouer: async (page) => {
+      await exercice(page, 2026)
+      const bouton = page.locator('.main').getByRole('button', { name: /Déclaration 2035-SD/ }).first()
+      await bouton.waitFor({ timeout: 15000 })
+      await bouton.scrollIntoViewIfNeeded()
+      const [telechargement] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), bouton.click()])
+      const pdf = `${SORTIE}6.6-2035-sd-2026.pdf`
+      await telechargement.saveAs(pdf)
+      // L'aperçu du PDF, ses deux premières pages en PNG (pdftoppm, de poppler), à côté des captures.
+      const rendu = spawnSync('pdftoppm', ['-png', '-r', '110', '-f', '1', '-l', '2', pdf, `${SORTIE}6.6-2035-sd-2026-page`])
+      if (rendu.status !== 0) etatDuRendu.push(`pdftoppm n’a pas rendu le PDF (${rendu.error?.message ?? rendu.stderr})`)
+    },
+  },
   // ── 4. L'espace du praticien ───────────────────────────────────────────────────────────────────────────────────────
   { nom: '4.1-praticien-accueil', client: true, chemin: '#/', jouer: async (page) => { await page.waitForTimeout(1500) } },
   { nom: '4.2-praticien-mes-pieces', client: true, chemin: '#/mes-pieces', jouer: async (page) => { await page.waitForTimeout(1500) } },
@@ -449,6 +552,29 @@ const ETAPES = [
   },
   { nom: '4.4-praticien-mes-factures', client: true, chemin: '#/mes-ventes', jouer: async (page) => { await page.locator('.main').getByText('M2026-0040').first().waitFor({ timeout: 15000 }) } },
   { nom: '4.4-praticien-mon-echeancier', client: true, chemin: '#/mon-echeancier', jouer: async (page) => { await page.waitForTimeout(1500) } },
+  {
+    nom: '6.4-praticien-mes-devis', client: true, chemin: '#/mes-ventes',
+    jouer: async (page) => {
+      await page.locator('.main').getByRole('tab', { name: 'Devis', exact: true }).first().click()
+      await attendre(page, 'D2026-0002')
+    },
+  },
+  {
+    nom: '6.5-praticien-facture-a-une-entreprise', client: true, chemin: '#/mes-ventes',
+    jouer: async (page) => {
+      // L'étape d'avant laisse la vue « Devis » ouverte (la page ne se remonte pas) : sa ligne D2026-0001 cite aussi M2026-0048.
+      await page.locator('.main').getByRole('tab', { name: 'Factures', exact: true }).first().click()
+      const ligne = page.locator('tr', { hasText: 'M2026-0048' }).first()
+      await ligne.waitFor({ timeout: 15000 })
+      await ligne.scrollIntoViewIfNeeded()
+      await ligne.getByRole('button', { name: 'Aperçu', exact: true }).click()
+      const fenetre = page.getByRole('dialog').last()
+      await fenetre.getByText('Atelier Bois Imaginaire SARL').first().waitFor({ timeout: 15000 })
+      if (!/FACTURE/.test(await fenetre.innerText())) throw new Error('l’aperçu ouvert n’est pas celui de la facture M2026-0048')
+    },
+    cadre: (page) => page.getByRole('dialog').last(),
+    fermer: async (page) => { await page.keyboard.press('Escape') },
+  },
 ]
 
 const BRUT = /maquette|permission denied|violates|duplicate key|\[object Object\]|\bundefined\b|\bNaN\b|TypeError|ReferenceError|Cannot read prop|PGRST\d|42501|23514|P0001|\d\.\d{2}\s?(?:€|[A-Z]{3}\b)|(?<![\w-])\d{4}-\d{2}-\d{2}(?![\w-])/
@@ -466,12 +592,14 @@ const executable = process.env.CHROMIUM ?? (revision
 const navigateur = await chromium.launch({ executablePath: executable })
 
 const espaces = new Map()
+// Ce qu'une étape relève hors de la page (le rendu d'un PDF), compté comme ses fautes.
+const etatDuRendu = []
 async function pageDe(espace) {
   if (espaces.has(espace.nom)) return espaces.get(espace.nom)
   // Le navigateur de la séance est français et à l'heure de Paris : sans ces deux réglages, les champs de date (« mm/dd/yyyy ») et
   // le choix d'un fichier (« Choose Files ») paraissaient en anglais sur les captures, ce que l'interlocuteur ne verra pas.
   const contexte = await navigateur.newContext({
-    viewport: { width: largeur, height: telephone ? 844 : 900 }, acceptDownloads: true, locale: 'fr-FR', timezoneId: 'Europe/Paris',
+    viewport: { width: largeur, height: telephone ? 844 : 900 }, deviceScaleFactor: echelle, acceptDownloads: true, locale: 'fr-FR', timezoneId: 'Europe/Paris',
   })
   await contexte.addInitScript((leviers) => {
     try {
@@ -541,7 +669,16 @@ for (const etape of ETAPES) {
   etat.fautes.push(...(await mesurerLesBoutons(page, null)).fautes)
   const base = `${SORTIE}${String(numero).padStart(2, '0')}-${etape.nom}`
   await page.screenshot({ path: `${base}.png` })
+  if (etape.cadre) {
+    try {
+      await (await etape.cadre(page)).screenshot({ path: `${base}-cadre.png` })
+    } catch (e) {
+      etat.fautes.push(`le cadre de l’étape ne s’est pas capturé : ${String(e?.message ?? e).split('\n')[0].slice(0, 200)}`)
+    }
+  }
   writeFileSync(`${base}.txt`, await page.locator('.main').innerText().catch(() => ''))
+  if (etape.fermer) await etape.fermer(page).catch(() => {})
+  for (const f of etatDuRendu.splice(0)) etat.fautes.push(f)
   console.log(`${String(numero).padStart(2, '0')} ${etape.nom} : ${etat.fautes.length === 0 ? 'joué, rien à redire' : `${etat.fautes.length} faute(s)`}`
     + `${etat.alertes.length ? `\n   alertes : ${etat.alertes.map((a) => `« ${a.replace(/\s+/g, ' ').slice(0, 160)} »`).join(' ; ')}` : ''}`
     + etat.fautes.map((f) => `\n   FAUTE ${f}`).join('') + etat.remarques.map((r) => `\n   remarque : ${r}`).join(''))

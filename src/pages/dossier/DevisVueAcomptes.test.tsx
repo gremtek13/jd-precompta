@@ -150,8 +150,11 @@ const sansMotsDuCabinet = (espace: 'cabinet' | 'client', texte: string) => {
 }
 // LA RELECTURE DE L'ESPACE CLIENT À 390 PX (04/12/2026) : l'aide du champ de recherche raccourcie (elle se coupait) ; rendue à
 // ses mots d'hier avant l'empreinte — rien d'autre.
+// LA DÉMONSTRATION À 1 440 PX (04/12/2026) : un numéro de devis ou de facture ne se coupe plus à son trait d'union (`numero-entier`) ;
+// l'enveloppe retirée avant l'empreinte — rien d'autre.
 const empreinte = (html: string) => createHash('sha256')
-  .update(html.replaceAll('Numéro, client ou montant…', 'Rechercher un numéro, un client, un montant…')).digest('hex')
+  .update(html.replaceAll('Numéro, client ou montant…', 'Rechercher un numéro, un client, un montant…')
+    .replace(/<span class="numero-entier">([^<]*)<\/span>/g, '$1')).digest('hex')
 
 // L'empreinte du rendu de la vue, drapeau baissé, relevée sur le code d'AVANT l'étape P5b5a (commit 6c353ca) : la vue
 // d'hier, au caractère près.

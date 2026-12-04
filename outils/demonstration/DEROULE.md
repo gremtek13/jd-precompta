@@ -92,11 +92,13 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
 1. **Tableau de bord du cabinet** (accueil) : le dossier « Démonstration » parmi les dossiers ; dire « chaque dossier montre ce
    qui l'attend ». S'il y a la ligne de l'alerte du chiffre d'affaires, la montrer d'un mot (on y revient en 2.4).
 2. **Vue d'ensemble** du dossier : la ligne de l'alerte (en attente du relevé de décembre), les tuiles (deux pièces à valider,
-   la trésorerie du brouillon, 20 anomalies), puis « Travail à effectuer » — le doublon probable (deux pièces de Hygiène Plus
+   la trésorerie du brouillon, 21 anomalies), puis « Travail à effectuer » — le doublon probable (deux pièces de Hygiène Plus
    Démo du 02/08/2026, 217,86 €), les deux dotations aux amortissements de 2026 à écrire, la pièce de Pharmadémo validée qu'aucun
    paiement ne règle encore (« Rapprocher son paiement » : c'est le débit de l'étape 3), les trois lignes bancaires non
    rapprochées, et les trois attentions des données ajoutées (DEMO3, 6.2 : la DAS2 des versements de 2026, l'amende, les onze
-   versements à l'assurance-vie, qui font 13 des 20 anomalies) — et « Documents attendus » : le relevé de décembre manquant. La facture en retard ne s'y dit PAS : elle se
+   versements à l'assurance-vie, qui font 13 des 21 anomalies), enfin la contribution à la formation professionnelle restée
+   probablement en BK (les deux échéances de l'Urssaf de novembre 2026 sans part « autres impôts » : à saisir dans Cotisations,
+   SOC-043) — et « Documents attendus » : le relevé de décembre manquant. La facture en retard ne s'y dit PAS : elle se
    montre en 2.1. Dire : « l'application ne valide rien seule ; elle dit ce qui manque ».
 3. **Banque** (exercice 2026 ; janvier à novembre importés, un relevé par mois contrôlé par son solde) : ouvrir le débit
    « CB PHARMADEMO 15 » du 21/11. La fiche **propose** d'emblée la pièce de Pharmadémo sous « Pièce proposée », avec ses trois

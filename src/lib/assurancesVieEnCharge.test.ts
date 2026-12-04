@@ -122,7 +122,7 @@ describe('les mots du point', () => {
     expect(cibleDesAssurancesVie(versements)).toBe('banque')
     expect(cibleDesAssurancesVie(versements.filter((a) => a.sorte === 'piece'))).toBe('pieces')
     const detail = detailDesAssurancesVieEnCharge(versements) ?? ''
-    expect(detail).toContain('BOI-BNC-BASE-40-60-30, § 340')
+    expect(detail).toContain('BOI-BNC-BASE-40-60-30, § 340')
     expect(detail).toContain('le mouvement du 10/03/2026')
     expect(detail).toContain('catégorie « Assurances »')
     expect(detail).toContain('la pièce sans date (montant non lu')

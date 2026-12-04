@@ -110,7 +110,7 @@ describe('les mots du point', () => {
     expect(cibleDesAmendes(amendes)).toBe('banque')
     expect(cibleDesAmendes(amendes.filter((a) => a.sorte === 'piece'))).toBe('pieces')
     const detail = detailDesAmendesEnCharge(amendes) ?? ''
-    expect(detail).toContain('BOI-BNC-BASE-40-10, § 100')
+    expect(detail).toContain('BOI-BNC-BASE-40-10, § 100')
     expect(detail).toContain('le mouvement du 10/03/2026')
     expect(detail).toContain('catégorie « Frais de véhicules »')
     expect(detail).toContain('la pièce sans date (montant non lu')
