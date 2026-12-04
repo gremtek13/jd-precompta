@@ -9,6 +9,8 @@ import type { EnteteAnnexe2035E } from './gabarit2035E'
 import { mentionDeLAnnexe2035E } from './saisies2035E'
 import type { CadreMonoSaisi } from './saisies2035E'
 import { mentionDuPdf, modeleDuFormulaire } from './modeles2035'
+import { planDuCadre1 } from './gabaritCadre1'
+import type { Cadre1ARemplir } from './casesDeduites2035'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker
 
@@ -118,6 +120,10 @@ export async function remplir2035(
   // Le cadre 7 de la 2035-B (`cadre7DeLExercice`), ou null : le cadre reste vierge — aucun véhicule au barème, ou le paquet
   // d'archive, qui ne porte que ce que la validation a scellé. Sans valeur par défaut, comme l'annexe.
   cadre7: Cadre7ARemplir | null,
+  // Les cases déduites du cadre 1 de la 2035-A (lib/casesDeduites2035.ts : AK, CV ou AT, DA), ou null : le cadre reste vierge
+  // — drapeau `CASES_DEDUITES_PREVUES` baissé, ou un exercice validé, que l'instantané ne scelle pas avec ce cadre. Sans valeur
+  // par défaut, comme le cadre 7.
+  cadre1: Cadre1ARemplir | null,
 ): Promise<Remplissage2035> {
   const modeleDeLExercice = modeleDuFormulaire(annee)
   // Sans son millésime, le dernier livré (avec sa mention, plus bas) ; aucun modèle du tout ne se voit que si l'application n'en livre plus.
@@ -133,6 +139,13 @@ export async function remplir2035(
   for (let n = 1; n <= Math.min(PAGES_LUES, doc.numPages); n++) pages.push(await lirePage(doc, n))
 
   const { inscriptions, codesSansAncrage } = planDeRemplissage(ancragesDesCases(pages), valeurs, entete, pages)
+  // Le cadre 1 sur la page 1 seule : ses codes (AK, CV, AT, DA) ne sont pas ceux des cases de montant, et une case non repérée
+  // se dit comme un montant sans ancrage.
+  if (cadre1) {
+    const plan = planDuCadre1(pages[0] ?? { fragments: [], filets: [] }, 1, cadre1)
+    inscriptions.push(...plan.inscriptions)
+    codesSansAncrage.push(...plan.codesSansAncrage)
+  }
 
   // La page 3 se repère SEULE, avec ses propres codes : lue avec les deux premières, son « BK » (les effectifs) se
   // confondrait avec celui de la ligne 25 (gabarit2035E.ts).

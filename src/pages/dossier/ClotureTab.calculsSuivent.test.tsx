@@ -277,7 +277,7 @@ function poser(
 function monter(annee = 2025, assujettiTva = true, ventesParLesFactures = false) {
   return render(
     <ContexteDossier annee={annee}>
-      <ClotureTab dossierId="dossier-de-test" assujettiTva={assujettiTva} periodiciteTva="trimestrielle" ventesParLesFactures={ventesParLesFactures} modele={TRESORERIE} />
+      <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={assujettiTva} periodiciteTva="trimestrielle" ventesParLesFactures={ventesParLesFactures} modele={TRESORERIE} />
     </ContexteDossier>,
   )
 }
@@ -324,7 +324,7 @@ describe('ClotureTab — les calculs suivent leurs données, et seulement elles'
     faux.parTable.pieces = [{ ...PIECE, montant_ht: 100, montant_tva: 20 }]
     const arbre = (assujettiTva: boolean) => (
       <ContexteDossier annee={2025}>
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={assujettiTva} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={assujettiTva} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
       </ContexteDossier>
     )
     const { rerender } = render(arbre(false))

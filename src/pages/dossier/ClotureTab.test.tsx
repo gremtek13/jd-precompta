@@ -95,6 +95,8 @@ const faux = vi.hoisted(() => ({
   entetes: [] as unknown[],
   // Le cadre 7 de la 2035-B que reçoit `remplir2035` (lib/cadre7.ts), et ce que sa doublure en rend (17/11/2026).
   cadres7: [] as unknown[],
+  // Les cases déduites du cadre 1 de la 2035-A que reçoit `remplir2035` (lib/casesDeduites2035.ts, 04/12/2026).
+  cadres1: [] as unknown[],
   vehiculesSansLigne: [] as string[],
   cadre7Repere: true,
   // Et l'annexe 2035-E portée en page 3, ou null quand elle n'est pas due.
@@ -239,9 +241,11 @@ vi.mock('../../lib/remplir2035', () => ({
     annexe: { valeurs: ReadonlyMap<string, number | null>; aSaisir: readonly string[]; cadre: unknown; entete: Record<string, unknown> } | null,
     annee: number,
     cadre7: unknown,
+    cadre1: unknown,
   ) => {
     faux.exercicesRemplis.push(annee)
     faux.cadres7.push(cadre7)
+    faux.cadres1.push(cadre1)
     faux.remplies.push(valeurs)
     faux.entetes.push(entete)
     faux.annexes.push(annexe)
@@ -336,7 +340,7 @@ function poser(
 function monter(annee = 2025, assujettiTva = true, ventesParLesFactures = false) {
   return render(
     <ContexteDossier annee={annee}>
-      <ClotureTab dossierId="dossier-de-test" assujettiTva={assujettiTva} periodiciteTva="trimestrielle" ventesParLesFactures={ventesParLesFactures} modele={TRESORERIE} />
+      <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={assujettiTva} periodiciteTva="trimestrielle" ventesParLesFactures={ventesParLesFactures} modele={TRESORERIE} />
     </ContexteDossier>,
   )
 }
@@ -441,7 +445,7 @@ describe("ClotureTab — l'exercice du paiement", () => {
     poserDecembre(true)
     render(
       <ContexteDossier annee="toutes">
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
       </ContexteDossier>,
     )
 
@@ -600,7 +604,7 @@ describe('ClotureTab — une échéance de cotisation compte à son prélèvemen
     faux.parTable.pieces = []
     render(
       <ContexteDossier annee="toutes">
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
       </ContexteDossier>,
     )
     await screen.findByText(/Report sur la déclaration des revenus 2026/)
@@ -689,6 +693,25 @@ describe('ClotureTab — le refus de remplir une 2035 sur une lecture partielle'
     expect(screen.getByText(/^Le formulaire 2035 des revenus 2026 \(millésime 2027\) n’est pas encore publié : le PDF est rempli sur le millésime 2026/)).toBeTruthy()
     await act(async () => { fireEvent.click(bouton) })
     await waitFor(() => expect(faux.remplies).toHaveLength(1))
+  })
+
+  // LES CASES DÉDUITES DU CADRE 1 (conception 66, § 9) : le câblage — le statut de TVA du dossier, son mode et le registre lu
+  // arrivent au PDF. Le calcul est éprouvé par casesDeduites2035.test.ts, le dessin par remplir2035Cadre1.test.ts.
+  it('passe au PDF AK, la tenue que dit le statut de TVA et DA, le total de la colonne 4 du registre', async () => {
+    poser({}, [immobilisation(), immobilisation({ id: 'i2', libelle: 'Fauteuil', valeur: 1500.4, date_acquisition: '2025-06-01' }),
+      immobilisation({ id: 'i3', libelle: 'Acquis après', valeur: 999, date_acquisition: '2026-01-02' })])
+    faux.remplies = []
+    faux.cadres1 = []
+    render(
+      <ContexteDossier annee={2025}>
+        <ClotureTab statutTva="franchise" dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+      </ContexteDossier>,
+    )
+    const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+    await act(async () => { fireEvent.click(bouton) })
+    await waitFor(() => expect(faux.remplies).toHaveLength(1))
+    // 12 000 + 1 500,40 arrondi à l'euro ligne par ligne (la règle de la colonne 4) ; le bien acquis en 2026 n'en est pas.
+    expect(faux.cadres1).toEqual([{ recettesDepenses: true, comptabiliteTenue: 'non_assujetti', montantDesImmobilisations: 13500 }])
   })
 })
 
@@ -803,7 +826,7 @@ describe('ClotureTab — un poste qu’aucune case ne porte', () => {
     const onNavigate = vi.fn()
     render(
       <ContexteDossier annee={2025}>
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} onNavigate={onNavigate} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} onNavigate={onNavigate} />
       </ContexteDossier>,
     )
     const titre = await screen.findByRole('heading', { name: 'Postes sans case du formulaire (1)' })
@@ -1525,7 +1548,7 @@ describe('ClotureTab — un dossier tenu en engagement', () => {
   function monterEngagement() {
     return render(
       <ContexteDossier annee={2025}>
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={ENGAGEMENT} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={ENGAGEMENT} />
       </ContexteDossier>,
     )
   }
@@ -1593,7 +1616,7 @@ describe('ClotureTab — un dossier tenu en engagement', () => {
     const vers: string[] = []
     render(
       <ContexteDossier annee={2025}>
-        <ClotureTab
+        <ClotureTab statutTva={null}
           dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={ENGAGEMENT}
           onNavigate={(t) => vers.push(t)}
         />
@@ -1676,7 +1699,7 @@ describe('ClotureTab — un dossier tenu en engagement', () => {
     }]
     render(
       <ContexteDossier annee="toutes">
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={ENGAGEMENT} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={ENGAGEMENT} />
       </ContexteDossier>,
     )
     await screen.findByText('Exercice 2025')
@@ -1748,7 +1771,7 @@ describe('ClotureTab — les mouvements du relevé affectés sans justificatif',
     faux.parTable.lignes_bancaires = [mouvement({ date: '2026-02-10' })]
     render(
       <ContexteDossier annee="toutes">
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
       </ContexteDossier>,
     )
     await screen.findByText(/Report sur la déclaration des revenus 2026/)
@@ -2274,7 +2297,7 @@ describe('ClotureTab — la concordance de la 2035 avec les écritures', () => {
     poserSansCotisation()
     render(
       <ContexteDossier annee={2025}>
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={ENGAGEMENT} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={ENGAGEMENT} />
       </ContexteDossier>,
     )
     await screen.findByText(/La 2035 n’est pas produite pour ce dossier/)
@@ -2449,7 +2472,7 @@ describe('ClotureTab — valider l’exercice', () => {
   const monterAvec = (onNavigate = vi.fn()) => {
     render(
       <ContexteDossier annee={2025} relire={relirePage}>
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} onNavigate={onNavigate} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} onNavigate={onNavigate} />
       </ContexteDossier>,
     )
     return onNavigate
@@ -2795,7 +2818,7 @@ describe('ClotureTab — valider l’exercice', () => {
     ]
     const { unmount } = render(
       <ContexteDossier annee={2025} relire={relirePage}>
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
       </ContexteDossier>,
     )
     await screen.findByText('Sa validation a écrit l’ouverture de l’exercice 2026 : 2 soldes reportés au 01/01/2026, qui ouvrent son FEC (journal AN) et sa balance.')
@@ -2971,7 +2994,7 @@ describe('ClotureTab — valider l’exercice', () => {
     confirmer(true)
     render(
       <ContexteDossier annee={2025}>
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={ENGAGEMENT} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={ENGAGEMENT} />
       </ContexteDossier>,
     )
     const c = await carte()
@@ -3182,7 +3205,7 @@ describe('ClotureTab — valider l’exercice', () => {
     faux.parTable.controles_releves_bancaires = [controle({})]
     const vue = render(
       <ContexteDossier annee={2025} relire={relirePage}>
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} onNavigate={vi.fn()} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} onNavigate={vi.fn()} />
       </ContexteDossier>,
     )
     let c = await carte()
@@ -3288,7 +3311,7 @@ describe('ClotureTab — valider l’exercice', () => {
     faux.parTable.exercices_valides = [{ ...VALIDE_2023, mode_comptable: 'engagement', declaration: null }]
     render(
       <ContexteDossier annee={2025}>
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={ENGAGEMENT} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={ENGAGEMENT} />
       </ContexteDossier>,
     )
     const c = await carte()
@@ -3301,7 +3324,7 @@ describe('ClotureTab — valider l’exercice', () => {
     faux.parTable.exercices_valides = [VALIDE_2023]
     render(
       <ContexteDossier annee="toutes">
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
       </ContexteDossier>,
     )
     await screen.findByText(/^Exercice 2023 validé/)
@@ -3315,7 +3338,7 @@ describe('ClotureTab — valider l’exercice', () => {
     poserTenu()
     render(
       <ContexteDossier annee="toutes">
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
       </ContexteDossier>,
     )
     await screen.findByRole('heading', { name: 'Valider l’exercice 2025' })
@@ -3327,7 +3350,7 @@ describe('ClotureTab — valider l’exercice', () => {
   it('un exercice validé ne porte plus les réserves du brouillon ; un exercice non validé les garde', async () => {
     const cloture = () => render(
       <ContexteDossier annee={2025} relire={relirePage}>
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
       </ContexteDossier>,
     )
     poserTenu()
@@ -3542,7 +3565,7 @@ describe('ClotureTab — les ventes facturées', () => {
     faux.muetApresParTable = { facture_lignes: 0 }
     render(
       <ContexteDossier annee={2025}>
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={true} modele={ENGAGEMENT} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={true} modele={ENGAGEMENT} />
       </ContexteDossier>,
     )
     await screen.findByText(/La lecture du dossier est restée partielle \(les ventes facturées : leurs lignes/)
@@ -3552,7 +3575,7 @@ describe('ClotureTab — les ventes facturées', () => {
     poserLesVentes()
     render(
       <ContexteDossier annee={2025}>
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={true} modele={ENGAGEMENT} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={true} modele={ENGAGEMENT} />
       </ContexteDossier>,
     )
     await screen.findByRole('heading', { name: 'Valider l’exercice 2025' })
@@ -3716,7 +3739,7 @@ describe('ClotureTab — les ventes facturées', () => {
   it('… « toutes années » : l’exercice du virement, pas celui de la facture d’avant', async () => {
     const toutes = () => render(
       <ContexteDossier annee="toutes">
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={true} modele={TRESORERIE} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={true} modele={TRESORERIE} />
       </ContexteDossier>,
     )
     poserLeVirementMixte()
@@ -3738,7 +3761,7 @@ describe('ClotureTab — les ventes facturées', () => {
     faux.muetApresParTable = { encaissements_factures: 0 }
     render(
       <ContexteDossier annee={2025}>
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={true} modele={ENGAGEMENT} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={true} modele={ENGAGEMENT} />
       </ContexteDossier>,
     )
     await screen.findByText('Exercice 2025')
@@ -3894,7 +3917,7 @@ describe('ClotureTab — les ventes facturées', () => {
     faux.parTable.lignes_bancaires = [{ ...MOUVEMENT_A_FRAIS, date: '2026-01-02', montant: 1198 }]
     render(
       <ContexteDossier annee="toutes">
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={true} modele={TRESORERIE} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={true} modele={TRESORERIE} />
       </ContexteDossier>,
     )
     const titre = await screen.findByText(/Report sur la déclaration des revenus 2026/)
@@ -3934,7 +3957,7 @@ describe('ClotureTab — les ventes facturées', () => {
     faux.parTable.encaissements_factures = [{ ...ENCAISSEMENT, date_encaissement: '2027-02-10', cree_le: '2027-02-10T10:00:00Z' }]
     render(
       <ContexteDossier annee="toutes">
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={true} modele={TRESORERIE} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={true} modele={TRESORERIE} />
       </ContexteDossier>,
     )
     const titre = await screen.findByText(/Report sur la déclaration des revenus 2027/)
@@ -3986,7 +4009,7 @@ describe('ClotureTab — les ventes facturées', () => {
     faux.attentes.factures_emises = new Promise<void>((r) => { liberer = r })
     const vue = render(
       <ContexteDossier annee={2025}>
-        <ClotureTab dossierId="dossier-quitte" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+        <ClotureTab statutTva={null} dossierId="dossier-quitte" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
       </ContexteDossier>,
     )
     await act(async () => {})
@@ -3994,7 +4017,7 @@ describe('ClotureTab — les ventes facturées', () => {
     faux.attentes = {}
     vue.rerender(
       <ContexteDossier annee={2025}>
-        <ClotureTab dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={true} modele={TRESORERIE} />
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={true} modele={TRESORERIE} />
       </ContexteDossier>,
     )
     await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })

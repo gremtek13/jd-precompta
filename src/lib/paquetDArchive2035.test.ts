@@ -45,6 +45,8 @@ describe('le PDF de la 2035 validée, pour le paquet d’archive', () => {
     expect(entete).toEqual({ nom: 'Praticien fictif', activite: 'Infirmier', siret: '12345678900012' })
     expect(annexe).toBeNull()
     expect(annee).toBe(2025)
+    // Ni le cadre 7 ni les cases déduites du cadre 1 (conception 66, § 9) : l'instantané ne les scelle pas.
+    expect(faux.appels[0].slice(4)).toEqual([null, null])
   })
 
   it('un millésime absent : l’avertissement de 2035S-Q5, et les cases non placées, rendus pour le manifeste', async () => {

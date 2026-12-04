@@ -58669,3 +58669,18 @@ retiré fait virer deux tests au rouge. Non éprouvé dans un navigateur ; PARTN
   et le contrôle 141 de `validationExercice.sql`, qui attend la garde sous la forme `dossier`, la tue.
 - Le banc « seules 28 » juste : application, seconde refusée, essais et communs, `rls.sql` (0 en faute, 207 mutations sur 207),
   retour à la signature étendue d'avant, réapplication. Le leurre (`outils/leurre/banc.py`, la base munie de la migration pour modèle) : l'essai SÛR, 49 verdicts, ni écart, ni motif, ni écriture du leurre ; sa couverture s'arrêtait à 121 tables de dossier sur 122, et le complément du leurre garnit désormais la table neuve sous `to_regclass`.
+
+## 04/12/2026 — CASESD : AK, CV OU AT, ET DA, DÉDUITES DE CE QUE L'APPLICATION TIENT
+
+Des quinze cases du modèle 2026 que l'application ne connaissait pas (CASES66, conception 66, § 1), lesquelles se DÉDUISENT avec
+certitude, sans migration ni question ? Lues au référentiel (NOT-060 à NOT-066, NOT-132, NOT-133) et sur le formulaire : AK
+(« recettes-dépenses »), puisque la 2035 n'est produite qu'en trésorerie ; CV pour un dossier redevable (`statut_tva` et
+`assujetti_tva` d'accord : chaque montant est le HT de `montantRetenu`), AT pour la franchise en base, que NOT-064 range sous AT ; DA,
+le report du total de la colonne 4 du tableau I, tiré des fonctions mêmes de la 2035-SD. Les onze autres restent vides, chacune avec
+sa raison (conception 66, § 9) : l'exonéré n'est pas rangé sous AT (CASESD-Q1), AJ attend la cessation et la règle d'un mois commencé
+(CASESD-Q2), le cadre 5 attend une recherche (CASESD-Q3), AL, CW jamais, AV, AS, AP, AR, AU sans donnée. `casesDeduites2035.ts` (pur),
+`gabaritCadre1.ts` (la case : le carré entre les deux premiers filets à droite du code, 8 à 30 points ; un code en double ou une
+autre largeur, rien et « case non placée »), un sixième paramètre de `remplir2035` (null au paquet d'archive et sur un instantané
+validé), `statutTva` passé à Clôture. `CASES_DEDUITES_PREVUES` LEVÉ : sans cadre ou sans case, le PDF est celui d'avant à l'octet
+(haché `86156891…` relevé sur le code d'avant ; celui de l'annexe, `56913207…`, inchangé), et chaque case est relue par pdf.js à ses
+cotes sur le vrai formulaire. Neuf mutations tuées puis restaurées. Pas vérifié : la notice elle-même (renvoi (2)), la suite entière.

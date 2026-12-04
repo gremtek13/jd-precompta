@@ -21,6 +21,7 @@ import { FORMULAIRE_2035_SD_OFFERT, avertissementDuFormulaire2035SD } from '../.
 import { nomDuDeclarant2035SD } from '../../lib/gabarit2035SD'
 import {
   avisDuTableauDesImmobilisations, calculer2035SD, debutDeLaProfession, type Declaration2035SD } from '../../lib/declaration2035SD'
+import { CASES_DEDUITES_PREVUES, cadre1DuPdf, type Cadre1ARemplir } from '../../lib/casesDeduites2035'
 import { lireLesParametresDesCotisations } from '../../lib/parametresDesCotisationsLecture'
 import { SAISIES_2035E_ABSENTES, calculer2035E, forfaitKilometriqueDesPostes, type Annexe2035E } from '../../lib/declaration2035E'
 import { cloturerExercice } from '../../lib/clotureExercice'
@@ -34,7 +35,7 @@ import {
   postesDeLInstantane, type Instantane2035, type PosteRelu } from '../../lib/validationExercice'
 import type {
   Categorie, CotisationDeclaree,
-  PeriodiciteTva, Piece } from '../../lib/types'
+  PeriodiciteTva, Piece, StatutTva } from '../../lib/types'
 import BrouillonBanner from '../../components/BrouillonBanner'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useClotureDuDossier } from './useClotureDuDossier'
@@ -78,9 +79,12 @@ import { typo } from '../../lib/typographie'
 // par exercice dit ce qui l'empêche, valide, puis montre l'exercice validé (ValidationExerciceCard). Un
 // exercice validé en trésorerie montre la 2035 TELLE QU'ELLE A ÉTÉ VALIDÉE — l'instantané gardé par la
 // base —, pas un calcul d'aujourd'hui, et dit les cases où un nouveau calcul ne la retrouverait plus.
-export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, onNavigate }: {
+export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodiciteTva, modele, ventesParLesFactures, onNavigate }: {
   dossierId: string
   assujettiTva: boolean
+  // Le statut de TVA du dossier (`dossiers.statut_tva`) : la case CV ou AT du cadre 1 de la 2035-A, déduite (lib/casesDeduites2035.ts).
+  // Sans valeur par défaut : un appelant qui l'oublierait laisserait la case vide sans le savoir.
+  statutTva: StatutTva | null
   // La périodicité des déclarations de TVA : la validation d'un exercice dit les périodes qu'aucune ne couvre.
   periodiciteTva: PeriodiciteTva
   modele: ModeleComptable
@@ -161,6 +165,8 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
     annexeSaisie: Annexe2035ESaisie | null,
     // Le cadre 7 de la 2035-B (lib/cadre7.ts), tiré de la 2035 montrée : le total A est la part de BJ venue du barème.
     cadre7: Cadre7DeLExercice,
+    // Les cases déduites du cadre 1 de la 2035-A (AK, CV ou AT, DA), ou null : drapeau baissé, ou un exercice validé.
+    cadre1: Cadre1ARemplir | null,
   ) {
     // Sans le millésime de l'exercice, le PDF s'imprime sur le dernier livré (2035S-Q5, (B)) : la carte l'a dit avant le clic.
     // Drapeau levé, une annexe due sans sa saisie lue en entier retomberait sur des zéros supposés : le bouton est retenu.
@@ -186,6 +192,8 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
           : null,
         annee,
         cadre7.cadre,
+        // Un exercice validé se remplit tel que l'instantané l'a scellé : sans le cadre 1, que la validation ne fige pas.
+        instantane ? null : cadre1,
       )
       const manquantes = [
         ...remplissage.codesSansAncrage,
@@ -1350,6 +1358,10 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
           // LA DÉCLARATION 2035-SD de l'exercice, sur les MÊMES cases que le PDF de la 2035-A/B (`entreeAnnexe.formulaire`) et le
           // registre ; sa ligne (B) est le total B du MÊME cadre 7.
           const totalB = cadre7.cadre?.totalB ?? null
+          // LE CADRE 1 DE LA 2035-A (conception 66, § 9) : AK, la tenue que les montants suivent (CV ou AT), et DA, le total de la
+          // colonne 4 du tableau I tiré du MÊME registre que la 2035-SD.
+          const cadre1 = cadre1DuPdf(CASES_DEDUITES_PREVUES, {
+            annee, mode: modeComptable, statutTva, assujettiTva, immobilisations })
           const declaration2035SD = FORMULAIRE_2035_SD_OFFERT
             ? calculer2035SD({
               annee, formulaire: entreeAnnexe.formulaire, immobilisations, assujettiTva,
@@ -1377,7 +1389,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
                       postes: postesDeLInstantane(instantane), version: instantane.version }
                     : undefined}
                   genere={genere === annee}
-                  onTelecharger={() => telechargerFormulaire(annee, f.valeurs, instantane, annexe, annexeSaisie, cadre7)}
+                  onTelecharger={() => telechargerFormulaire(annee, f.valeurs, instantane, annexe, annexeSaisie, cadre7, cadre1)}
                   declaration2035SD={declaration2035SD === null ? null : {
                     avis: [
                       ...(avertissementDuFormulaire2035SD(annee) === null ? [] : [avertissementDuFormulaire2035SD(annee)!]),
