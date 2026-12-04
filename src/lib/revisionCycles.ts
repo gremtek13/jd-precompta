@@ -203,6 +203,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'amendes-en-charge': 'depenses',
   // Une assurance-vie classée en charge (BNC-066) : un classement de charge à revoir, au cycle des dépenses.
   'assurances-vie-en-charge': 'depenses',
+  // Un achat rangé en petit outillage au-delà de 500 € HT (BNC-064) : un bien à inscrire au registre, au cycle des immobilisations.
+  'petit-outillage-au-dela-du-seuil': 'immobilisations',
   'rapproches-sans-objet': 'tresorerie',
   'ventilations-incoherentes': 'tresorerie',
   'reglements-groupes-incoherents': 'tresorerie',

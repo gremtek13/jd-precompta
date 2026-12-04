@@ -83,6 +83,7 @@ import {
 } from './etatDas2'
 import { amendesEnCharge, cibleDesAmendes, detailDesAmendesEnCharge, LIBELLE_AMENDES_EN_CHARGE } from './amendesEnCharge'
 import { assurancesVieEnCharge, cibleDesAssurancesVie, detailDesAssurancesVieEnCharge, LIBELLE_ASSURANCES_VIE_EN_CHARGE } from './assurancesVieEnCharge'
+import { detailDuPetitOutillageAuDelaDuSeuil, LIBELLE_PETIT_OUTILLAGE_AU_DELA_DU_SEUIL, petitOutillageAuDelaDuSeuil } from './petitOutillageAuDelaDuSeuil'
 import {
   chequesDuPassageDAnnee, detailDesChequesDuPassage, LIBELLE_CHEQUES_DU_PASSAGE, mouvementsCitesParLeRegistre,
 } from './chequesDuPassageDAnnee'
@@ -1310,6 +1311,20 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'assurances-vie-en-charge', label: LIBELLE_ASSURANCES_VIE_EN_CHARGE, action: 'Voir ces versements',
         nb: versements.length, cible: cibleDesAssurancesVie(versements), severite: 'attention' as const,
         detail: detailDesAssurancesVieEnCharge(versements), exercice: exerciceDesDates(versements.map((v) => v.date)),
+      }]
+    })(),
+    // ── UN ACHAT RANGÉ EN PETIT OUTILLAGE AU-DELÀ DE 500 € HT (BNC-064 ; lib/petitOutillageAuDelaDuSeuil.ts) : la ligne 19 de la
+    // 2035-A ne porte que ce qui reste sous le seuil, au-delà le bien s'immobilise (BOI-BNC-BASE-40-60-30, § 150). Une attention,
+    // jamais un préalable : une pièce peut réunir plusieurs articles sous le seuil. Rien d'un exercice validé, rien des biens au
+    // registre ; lue en partie, la Vue d'ensemble le dit (`lectureIncomplete`), comme pour les amendes.
+    ...(() => {
+      const achats = petitOutillageAuDelaDuSeuil({
+        pieces: validesQuiComptent.filter((p) => !pieceIdsImmobilisees.has(p.id)), categories, frontiere,
+      })
+      return [{
+        id: 'petit-outillage-au-dela-du-seuil', label: LIBELLE_PETIT_OUTILLAGE_AU_DELA_DU_SEUIL, action: 'Voir les candidates à l’immobilisation',
+        nb: achats.length, cible: 'immobilisations' as const, severite: 'attention' as const,
+        detail: detailDuPetitOutillageAuDelaDuSeuil(achats),
       }]
     })(),
   ]
