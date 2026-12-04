@@ -224,7 +224,9 @@ function premierDuMois(annee: number, mois: number): string {
   return `${annee}-${String(mois).padStart(2, '0')}-01`
 }
 
-function echeancesTva(aujourdHui: string, periodicite: PeriodiciteTva): EcheanceDuClient[] {
+// Exportée pour le calendrier du CABINET (lib/ca3AuCalendrierDuCabinet.ts), qui la reprend telle quelle — mêmes périodes,
+// même fenêtre — et ne change que la phrase : une seule règle, jamais recopiée (comparaison n° 5, TVA-271).
+export function echeancesTva(aujourdHui: string, periodicite: PeriodiciteTva): EcheanceDuClient[] {
   const fin = finDeLaFenetre(aujourdHui)
   const resultat: EcheanceDuClient[] = []
   let annee = Number(aujourdHui.slice(0, 4))

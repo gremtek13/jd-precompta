@@ -25,7 +25,8 @@ import {
 //   [T]  code du travail, art. L. 3133-1 : les onze jours fériés.
 
 // 'DAS2' : la déclaration des honoraires versés, au calendrier du cabinet (lib/etatDas2.ts, `echeancesDeLaDas2`).
-export type Impot = 'CFE' | 'CVAE' | 'Liasse' | 'IS' | 'TS' | 'DAS2'
+// 'TVA' : la CA3 au mois, au calendrier du cabinet (lib/ca3AuCalendrierDuCabinet.ts), la règle de « Mon échéancier ».
+export type Impot = 'CFE' | 'CVAE' | 'Liasse' | 'IS' | 'TS' | 'DAS2' | 'TVA'
 
 export interface EcheanceFiscale {
   id: string

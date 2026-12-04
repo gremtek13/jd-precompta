@@ -59032,3 +59032,15 @@ seule, hors de « Mon échéancier ». 2035P1-Q1, 2035P1-Q2 et DAS2CAL-Q1 posée
 - Le 2025 validé ne bouge pas ; en 2026, 4 685 € de charges en plus : solde au 31/12 de 27 829,97 à 23 144,97 €, estimation (RBS
   45 506 → 40 821 €, Urssaf 3 813 → 3 421 €, CARPIMKO 7 794 → 7 119 €), tuile « Anomalies » de 7 à 20. DEROULE.md et ses tests suivent.
 - Le collage ne se superpose pas au dossier déjà en production : le script refuse tant qu'un « Démonstration » existe.
+
+### 04/12/2026 — LA CA3 AU CALENDRIER DU CABINET (TVA-271, SANS MIGRATION)
+
+(Agent dev, sans base.) La comparaison n° 5 relevait que « Mon échéancier » du client annonçait la CA3 au mois quand la Vue
+d'ensemble du cabinet ne la disait que dans le point de retard. `lib/ca3AuCalendrierDuCabinet.ts` reprend `echeancesTva`
+(lib/echeancierClient.ts, désormais exportée) sans la recopier : mêmes identifiants, mêmes mois, mêmes libellés — le test le
+confronte à `composerEcheancier` sur cinq jours et deux périodicités —, seule la condition change, aux mots du cabinet (le jour limite
+du 15 au 24, CGI ann. IV art. 39, non calculé ; la CA12 non dite en base, TVA-258). Rien hors d'un dossier redevable (franchise,
+exonéré, statut nul). La ligne dit « courant janvier 2027 » (`dateDuCalendrier`, le `dateEnLettres` du client) et s'allume dès que le
+15 du mois entre dans les trente jours (`jourDImminence`). `Impot` gagne 'TVA'. Le point 1 de la mission (la DAS2) avait été fait par
+un autre agent dans c5a58552 : abandonné ici ; la lecture du BOFiP (BOI-BIC-DECLA-30-70-20 du 12/02/2025, § 140 et § 400) ne contredit
+pas la date codée. Comparaison n° 5 : TVA-271 reste « dite » (le jour limite), le décompte inchangé.
