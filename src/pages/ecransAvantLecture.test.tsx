@@ -777,6 +777,10 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
   'pages/dossier/SortieDUnBien.tsx': 'drapeau `SORTIE_D_IMMOBILISATION_PREVUE` baissé : ImmobilisationsTab ne la monte pas ; levé, elle '
     + 'reçoit de l’onglet le bien, sa sortie et toutes celles du dossier, lues en entier, et ne lit rien ; aucun geste sur une lecture '
     + 'partielle (son propre test, SortieDUnBien.test.tsx) ; n’écrit que sur « Sortir du registre », « Corriger » et « Retirer la sortie »',
+  'pages/dossier/PartNonDeductibleDeLaPiece.tsx': 'drapeau `PART_NON_DEDUCTIBLE_PREVUE` baissé : FichePiece ne la monte pas, et '
+    + 'elle ne rend ni ne lit rien ; levé, son propre test (PartNonDeductibleDeLaPiece.test.tsx) éprouve « Chargement… » avant la '
+    + 'lecture, aucun geste sur une lecture ratée, un seul envoi pour deux clics ; n’écrit que sur « Poser la part », « Remplacer la '
+    + 'part » et « Retirer la part »',
   'pages/dossier/PremiereAnneeTenueCard.tsx': 'drapeau `PREMIERE_ANNEE_TENUE_PREVUE` baissé : InformationsTab ne la monte pas ; levé, elle '
     + 'ne lit rien — elle reçoit la première année et la version du dossier lus par la page (DossierDetail), et ne se monte pas quand '
     + 'cette lecture ne portait pas la colonne ; son test (PremiereAnneeTenueCard.test.tsx) éprouve le refus avant le clic, un seul '

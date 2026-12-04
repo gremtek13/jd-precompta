@@ -58642,3 +58642,16 @@ la révision. L'échéance au calendrier fiscal n'est pas faite : `echeancesFisc
 demanderait l'état calculé — plus qu'une retouche locale. La démonstration n'a ni rétrocession ni honoraires versés : son état 2025
 dit « rien à déclarer ». Questions DAS2-Q1 à Q5 au rapport (délai, redevances de collaboration, identité du bénéficiaire, commissions,
 pièces « à valider »).
+
+### 04/12/2026 — PARTND : L'ÉCRAN DE LA PART NON DÉDUCTIBLE (DERRIÈRE SON DRAPEAU BAISSÉ)
+
+Conception 64, § 8, point 4. `PART_NON_DEDUCTIBLE_PREVUE = false` dans `lib/partNonDeductible.ts` (le test le confronte à l'export).
+`lib/partNonDeductibleVue.ts`, pur : les douze refus des trois fonctions et celui de la garde, mot pour mot (le test exige l'ensemble
+exact du texte de la préparée), les arguments de chaque appel confrontés aux paramètres des fonctions, la saisie jugée telle qu'elle
+part (un nombre de repas ; un pourcentage entier, hors de 1 à 99 passé au module, dont le refus est celui de la base), la part posée
+dite (raison, deux parts, trace, arrondi d'une fraction exacte) et les confirmations qui nomment la pièce et la part remplacée.
+`lib/partNonDeductibleLecture.ts` relit la pièce par `COLONNES_DE_LA_PART` et le registre des immobilisations, rien sous le drapeau
+baissé, « illisible » sur une colonne absente. `PartNonDeductibleDeLaPiece.tsx`, monté par FichePiece pour un achat ou une note de
+frais : trois gestes par leur fonction seule sous `partEnCours`, relu avant de relâcher, le focus rendu ; une pièce validée ou figée en
+lecture seule (l'écran plus strict que la base, PARTNDE-Q1), Entrée dans un champ n'enregistre pas la fiche. Mutation : le verrou
+retiré fait virer deux tests au rouge. Non éprouvé dans un navigateur ; PARTNDE-Q2 (la proposition d'après la dernière pièce, PARTND-Q4 (B)).
