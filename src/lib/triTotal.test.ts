@@ -97,12 +97,14 @@ export interface SiteTri {
 export function sitesDeLecturePaginee(virtuelles: Record<string, string> = {}): SiteTri[] {
   const sites: SiteTri[] = []
   for (const { chemin, texte } of sources(virtuelles)) {
-    for (const m of texte.matchAll(/\blireTout\b/g)) {
+    // `lireLaCollection` (lib/lecturesPartageesDuDossier.ts) passe sa fermeture à `lireTout` telle quelle : ses appels sont des
+    // sites comme les autres, jugés ici table par table.
+    for (const m of texte.matchAll(/\b(?:lireTout|lireLaCollection)\b/g)) {
       // Une DÉFINITION n'est pas un appel : `async function lireTout<T>(` porte une liste de
       // paramètres, pas une fermeture. Il y en a trois dans le dépôt (src + les deux copies
       // auto-portées des Edge Functions).
       if (/\b(?:function|const|let)\s*$/.test(texte.slice(Math.max(0, m.index - 30), m.index))) continue
-      let j = m.index + 'lireTout'.length
+      let j = m.index + m[0].length
       if (texte[j] === '<') j = finDuGroupe(texte, j, '<', '>') + 1
       while (j < texte.length && /\s/.test(texte[j])) j++
       if (texte[j] !== '(') continue
@@ -122,6 +124,11 @@ export function sitesDeLecturePaginee(virtuelles: Record<string, string> = {}): 
 // fichier dispensé l'est ENTIÈREMENT, or les fichiers dispensés ici portent aussi des lectures
 // correctes. Une de plus est une rechute, une de moins est une raison morte.
 const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
+  'src/lib/lecturesPartageesDuDossier.ts [?]': {
+    nombre: 1,
+    raison: 'la fermeture est le paramètre `tranche` de `lireLaCollection` (REV2, les lectures que la Révision partage) : '
+      + 'chacun de ses appelants est lui-même un site de ce scanner (le motif reconnaît `lireLaCollection`), jugé sur sa table',
+  },
   'src/lib/journalDeLEspaceClientLecture.ts [?]': {
     nombre: 1,
     raison: 'la fermeture est le paramètre `tranche` de `lireUneSource` (étape B9b, la carte « Espace client : ce qui a '

@@ -9,6 +9,7 @@ import {
   TABLES_DES_NOTES_DE_FRAIS,
 } from './notesDeFrais'
 import { ROLES_COMPTABLES } from './planComptable'
+import { motifDeDefinition } from '../test/schema'
 
 // LES NOTES DE FRAIS (ligne 51.5, B7) : le module confronté au texte de la migration (en production depuis le 03/12/2026), à
 // son essai et à celui du plan comptable — les mots et l'ordre des refus, les listes fermées, le rôle du personnel et
@@ -103,7 +104,7 @@ describe('les refus, sous les mots de la base et dans son ordre', () => {
     expect(REFUS_LIBERE_LE_JUSTIFICATIF_PREVU).toBe(nom !== undefined)
     expect(REFUS_LIBERE_LE_JUSTIFICATIF_PREVU).toBe(true)
     const texte = readFileSync(new URL(nom!, SCHEMA), 'utf8')
-    const debut = texte.indexOf('create or replace function public.refuser_note_de_frais(')
+    const debut = texte.search(motifDeDefinition('refuser_note_de_frais'))
     expect(debut).toBeGreaterThanOrEqual(0)
     const refus = texte.slice(debut, texte.indexOf('\n$$;', debut))
     const R = REFUS_DES_NOTES
