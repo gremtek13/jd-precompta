@@ -118,7 +118,9 @@ describe('« Ma simulation » sous la case « Banque »', () => {
   // écrans (ecransAvantLecture.test.tsx) prendrait pour une affirmation du vide (« aucun », « rien », un zéro).
   it('les phrases disent pourquoi, et quoi faire, sans affirmer de vide', () => {
     expect(SIMULATION_SANS_BANQUE).toContain('ta banque')
-    expect(SIMULATION_SANS_BANQUE).toContain('« Banque »')
+    expect(SIMULATION_SANS_BANQUE).toContain('«\u00a0Banque\u00a0»')
+    // Aucun guillemet séparé de son mot par une espace sécable : il resterait seul en fin de ligne sur un téléphone.
+    expect(SIMULATION_SANS_BANQUE).not.toMatch(/« | »/)
     expect(SIMULATION_SANS_BANQUE).toMatch(/demande-lui/)
     expect(SIMULATION_BANQUE_INVERIFIABLE).toContain('Recharge la page.')
     for (const phrase of [SIMULATION_SANS_BANQUE, SIMULATION_BANQUE_INVERIFIABLE]) {

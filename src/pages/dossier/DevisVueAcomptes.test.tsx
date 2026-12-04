@@ -148,7 +148,10 @@ const boutonsDe = (ligne: HTMLElement) => within(ligne).getAllByRole('button').m
 const sansMotsDuCabinet = (espace: 'cabinet' | 'client', texte: string) => {
   if (espace === 'client') expect(motsDuCabinet(texte)).toEqual([])
 }
-const empreinte = (html: string) => createHash('sha256').update(html).digest('hex')
+// LA RELECTURE DE L'ESPACE CLIENT À 390 PX (04/12/2026) : l'aide du champ de recherche raccourcie (elle se coupait) ; rendue à
+// ses mots d'hier avant l'empreinte — rien d'autre.
+const empreinte = (html: string) => createHash('sha256')
+  .update(html.replaceAll('Numéro, client ou montant…', 'Rechercher un numéro, un client, un montant…')).digest('hex')
 
 // L'empreinte du rendu de la vue, drapeau baissé, relevée sur le code d'AVANT l'étape P5b5a (commit 6c353ca) : la vue
 // d'hier, au caractère près.

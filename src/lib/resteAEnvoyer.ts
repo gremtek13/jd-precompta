@@ -180,9 +180,10 @@ export function pointsAEnvoyer(e: {
             ? `Mois manquants : ${manquants.map((m) => NOMS_MOIS[m - 1]).join(', ')}`
             : `${ex.moisAttendus.length}/${ex.moisAttendus.length} mois reçus`),
       point(ex.annee, `cotisations-${ex.annee}`, `Appels de cotisation ${ex.annee}`, e.entieres.cotisations, cotisationsEx.length > 0,
-        cotisationsEx.length > 0 ? `${cotisationsEx.length} échéance(s) reçue(s)` : "Aucun appel reçu pour l'instant"),
+        cotisationsEx.length > 0 ? `${cotisationsEx.length} ${cotisationsEx.length > 1 ? 'échéances reçues' : 'échéance reçue'}` : "Aucun appel reçu pour l'instant"),
       point(ex.annee, `depots-${ex.annee}`, `Factures et documents ${ex.annee}`, e.entieres.depots, depotsEx.length > 0,
-        `${depotsEx.length} déposé(s)`),
+        // Accordé au nombre : « 0 déposé », « 1 déposé », « 2 déposés » (le client lit ces mots sur son téléphone).
+        `${depotsEx.length} ${depotsEx.length > 1 ? 'déposés' : 'déposé'}`),
     ]
   }), e.anneeEnCours)
 }

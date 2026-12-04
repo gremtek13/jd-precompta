@@ -193,7 +193,7 @@ export default function ReglementsSection(props: Props) {
         <BarreRecherche
           valeur={recherche}
           onChange={setRecherche}
-          placeholder="Rechercher un numéro, un client, un montant…"
+          placeholder="Numéro, client ou montant…"
           affiches={affichees.length}
           total={filtrees.length}
         />

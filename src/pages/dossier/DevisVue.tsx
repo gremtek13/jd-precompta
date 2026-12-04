@@ -393,7 +393,7 @@ export default function DevisVue(props: Props) {
           <BarreRecherche
             valeur={recherche}
             onChange={setRecherche}
-            placeholder="Rechercher un numéro, un client, un montant…"
+            placeholder="Numéro, client ou montant…"
             affiches={affiches.length}
             total={lignes.length}
           />

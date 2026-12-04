@@ -96,15 +96,16 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
           </button>
         )}
       </div>
+      {/* « Super PDP » seul ne dit rien au client (relecture à 390 px, 04/12/2026) : la plateforme partenaire, nommée. */}
       <div className="plateforme-statuts">
         {superPdp === null ? (
-          <p className="muted">Super PDP : chargement…</p>
+          <p className="muted">Ta plateforme partenaire (Super PDP) : chargement…</p>
         ) : superPdp.erreur !== null ? (
-          <p>Super PDP : {dire(superPdp.erreur)}</p>
+          <p>Ta plateforme partenaire (Super PDP) : {dire(superPdp.erreur)}</p>
         ) : superPdp.configuree ? (
-          <p>Super PDP : relié à ta société.</p>
+          <p>Ta plateforme partenaire (Super PDP) : reliée à ta société.</p>
         ) : (
-          <p>Super PDP : pas relié à ta société. Relie-le si ta société y émet ses factures.</p>
+          <p>Ta plateforme partenaire (Super PDP) : pas reliée à ta société. Relie-la si ta société y émet ses factures.</p>
         )}
         {superPdp?.erreur != null ? (
           <button type="button" className="btn btn-outline btn-sm" onClick={() => void relireSuperPdp()} aria-label="Réessayer la lecture de Super PDP">Réessayer</button>

@@ -99,8 +99,15 @@ export default function ClientLettresDeMission() {
                 <button type="button" className="btn btn-outline" disabled={occupe} onClick={() => void telecharger(l)}>
                   Télécharger la lettre (PDF)
                 </button>
-                <span className="muted">Empreinte {l.empreinte.slice(0, 12)}…</span>
               </div>
+              {/* L'empreinte ne dit rien au client dans l'affichage courant (relecture à 390 px, 04/12/2026) ; elle reste, repliée,
+                  la preuve de la version reçue, que le PDF porte aussi. */}
+              <details className="muted" style={{ marginTop: 8, fontSize: '0.82rem' }}>
+                <summary style={{ cursor: 'pointer' }}>Détail technique</summary>
+                <p style={{ margin: '6px 0 0', overflowWrap: 'anywhere' }}>
+                  Empreinte de cette version de la lettre : {l.empreinte.slice(0, 12)}…
+                </p>
+              </details>
             </section>
           )
         })

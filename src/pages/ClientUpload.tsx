@@ -532,35 +532,6 @@ export default function ClientUpload() {
         consequence="Recharge la page : il manque peut-être des messages sous tes documents."
       />
 
-      {ECARTEES_DU_CLIENT_EXPORTEES && <PiecesJointesEcarteesClient lecture={ecartees} adresse={adresseCollecte} />}
-
-      <h3>Ce qu’il reste à envoyer</h3>
-      <div className="card" style={{ padding: 0, marginBottom: 20 }}>
-        {chargement ? (
-          <p className="muted" style={{ padding: 20 }}>Chargement…</p>
-        ) : items.map((item) => (
-          <div key={item.id} className="checklist-item">
-            <span
-              className="pastille"
-              style={{
-                width: 14, height: 14, borderRadius: '50%', flexShrink: 0,
-                // Une liste lue en partie : ni reçu ni manquant, une pastille neutre (PRAT-Q2 (A)).
-                background: !item.lu ? 'var(--color-border)' : item.ok ? 'var(--color-primary)' : 'var(--color-danger)',
-              }}
-            />
-            <div className="checklist-item-body">
-              <div style={{ fontWeight: 600 }}>{item.label}</div>
-              <div className="muted" style={{ fontSize: '0.82rem' }}>{item.detail}</div>
-            </div>
-          </div>
-        ))}
-      </div>
-      {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue }) && (
-        <p className="muted" style={{ fontSize: '0.82rem', marginTop: -12, marginBottom: 20 }}>
-          {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue })}
-        </p>
-      )}
-
       <h3>Déposer des fichiers</h3>
       <div
         className="card"
@@ -628,6 +599,37 @@ export default function ClientUpload() {
 
       {error && <p className="error-text" style={{ marginBottom: 14 }}>{error}</p>}
       {avisDeLecture && <p className="muted" role="status" style={{ marginBottom: 14 }}>{avisDeLecture}</p>}
+
+      {/* Le dépôt en tête (relecture à 390 px, 04/12/2026) : sur le téléphone, le praticien vient d'abord déposer ; les pièces
+          jointes écartées, repliées, et ce qu'il reste à envoyer viennent après. */}
+      {ECARTEES_DU_CLIENT_EXPORTEES && <PiecesJointesEcarteesClient lecture={ecartees} adresse={adresseCollecte} />}
+
+      <h3>Ce qu’il reste à envoyer</h3>
+      <div className="card" style={{ padding: 0, marginBottom: 20 }}>
+        {chargement ? (
+          <p className="muted" style={{ padding: 20 }}>Chargement…</p>
+        ) : items.map((item) => (
+          <div key={item.id} className="checklist-item">
+            <span
+              className="pastille"
+              style={{
+                width: 14, height: 14, borderRadius: '50%', flexShrink: 0,
+                // Une liste lue en partie : ni reçu ni manquant, une pastille neutre (PRAT-Q2 (A)).
+                background: !item.lu ? 'var(--color-border)' : item.ok ? 'var(--color-primary)' : 'var(--color-danger)',
+              }}
+            />
+            <div className="checklist-item-body">
+              <div style={{ fontWeight: 600 }}>{item.label}</div>
+              <div className="muted" style={{ fontSize: '0.82rem' }}>{item.detail}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+      {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue }) && (
+        <p className="muted" style={{ fontSize: '0.82rem', marginTop: -12, marginBottom: 20 }}>
+          {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue })}
+        </p>
+      )}
 
       <h3>Mes dépôts</h3>
       {ouverture.refus && <p className="error-text" role="alert" style={{ marginBottom: 14 }}>{ouverture.refus}</p>}

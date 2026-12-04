@@ -255,7 +255,7 @@ describe('FacturesTab, cabinet — le filtre « Émises par le client »', () =>
     await monter()
     await waitFor(() => expect(filtre().disabled).toBe(false))
     fireEvent.click(filtre())
-    fireEvent.change(screen.getByPlaceholderText('Rechercher un numéro, un client, un montant…'), { target: { value: 'F2027-0001' } })
+    fireEvent.change(screen.getByPlaceholderText('Numéro, client ou montant…'), { target: { value: 'F2027-0001' } })
     // Deux lignes passent le filtre (la facture et l'avoir), une seule la recherche.
     await screen.findByText('1 sur 2')
   })

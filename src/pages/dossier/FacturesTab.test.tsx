@@ -471,7 +471,7 @@ describe('FacturesTab — la recherche', () => {
 
     // L'exercice 2026 retenu, puis une recherche qui n'en garde qu'une : « 1 sur 2 », et non « 1 sur 3 ».
     await act(async () => { screen.getByRole('tab', { name: '2026' }).click() })
-    fireEvent.change(screen.getByRole('searchbox', { name: /Rechercher un numéro/ }), { target: { value: 'sante' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Numéro, client ou montant…' }), { target: { value: 'sante' } })
 
     expect(screen.getByText('CENTRE DE SANTÉ')).toBeTruthy()
     expect(screen.queryByText('CLINIQUE DU PARC')).toBeNull()

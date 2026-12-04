@@ -184,7 +184,8 @@ function NonComptes({ lignes }: { lignes: readonly NonCompte[] }) {
 function PrevisionDuCabinet({ lecture, aujourdHui }: { lecture: LectureDuClient | null; aujourdHui: string }) {
   const titre = (
     <h2 style={{ marginTop: 0 }}>
-      {PREVISION_TITRE} <span className="badge badge-warning" style={{ marginLeft: 6, verticalAlign: 'middle' }}>{PREVISION_MOT}</span>
+      {/* Le badge à la ligne, sous le titre (relecture à 390 px, 04/12/2026) : à côté, il coupait le titre au milieu. */}
+      {PREVISION_TITRE} <span className="badge badge-warning" style={{ display: 'flex', width: 'fit-content', marginTop: 6 }}>{PREVISION_MOT}</span>
     </h2>
   )
   if (lecture === null) {
