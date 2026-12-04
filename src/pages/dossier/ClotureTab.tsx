@@ -52,6 +52,10 @@ import {
   annexe2035EAvecSaisie, avisAvantLeTelechargement2035E, motifDesSaisies2035E, SAISIES_2035E_EXPORTEES, saisie2035EDeLExercice } from '../../lib/saisies2035E'
 import type { Annexe2035ESaisie } from '../../lib/saisies2035E'
 import Saisies2035ECard from './Saisies2035ECard'
+import EtatDas2Card from './EtatDas2Card'
+import { calculerEtatDas2 } from '../../lib/etatDas2'
+import { estOuvert } from '../../lib/modulesDuCabinet'
+import { useModulesOuverts } from '../../context/ModulesOuverts'
 import SaisiesDuCabinet2035Card from './SaisiesDuCabinet2035Card'
 import AffectationDuResultatCard from './AffectationDuResultatCard'
 import { AFFECTATION_EXPORTEE } from '../../lib/affectationDuResultat'
@@ -112,6 +116,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
     amortissementsVehicules, vehiculesNonCalcules, concordances,
     negatives,
     entete, validationDe } = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures })
+  const { ouverts: modulesOuverts } = useModulesOuverts()
 
   // Valeur affichée tant que le cabinet n'a rien tapé : la suggestion connue pour ce code de
   // catégorie, sinon vide — jamais enregistrée avant le clic explicite sur "Enregistrer".
@@ -1406,6 +1411,12 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
                   key={`${annee}:${JSON.stringify(saisieAnnexe)}`}
                   dossierId={dossierId} annee={annee} lecture={lectureDesSaisies2035E}
                   fige={exerciceQuiFige(annee, anneesValidees) !== null} onRelire={relireLesSaisies2035E} />
+              )}
+              {/* LA DAS2 DE L'EXERCICE (lib/etatDas2.ts) : un état préparatoire sur les pièces, les catégories et les paiements que
+                  l'onglet a lus ; muet sur une lecture partielle, celle de la caisse comprise (un paiement en espèces). */}
+              {estOuvert('tenue', modulesOuverts) && (
+                <EtatDas2Card dossierId={dossierId} etat={loading ? { etat: 'en_cours' } : calculerEtatDas2({
+                  annee, pieces: piecesValidees, categories, paiements, motifDeLecture: lectureIncomplete ?? caisseIncomplete })} />
               )}
               <ConcordanceCard
                 concordance={concordances.get(annee)!.concordance}

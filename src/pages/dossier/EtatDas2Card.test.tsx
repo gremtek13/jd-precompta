@@ -1,0 +1,105 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { EtatDas2, MillesimeDas2, PieceDas2 } from '../../lib/etatDas2'
+
+// L'ÉCRAN DE L'ÉTAT PRÉPARATOIRE DE LA DAS2 : la section ne lit rien, elle rend l'état que Clôture lui passe. Le drapeau
+// `ETAT_DAS2_OFFERT` est joué par un accesseur, levé puis baissé ; l'export est intercepté pour juger qu'il porte l'état
+// ENTIER, jamais l'ordre de l'affichage.
+const drapeau = vi.hoisted(() => ({ offert: undefined as boolean | undefined }))
+vi.mock('../../lib/etatDas2', async (original) => {
+  const vrai = await original<typeof import('../../lib/etatDas2')>()
+  return { ...vrai, get ETAT_DAS2_OFFERT() { return drapeau.offert ?? vrai.ETAT_DAS2_OFFERT } }
+})
+const telechargements = vi.hoisted(() => [] as { nom: string; contenu: string }[])
+vi.mock('../../lib/fec', async (original) => {
+  const vrai = await original<typeof import('../../lib/fec')>()
+  return { ...vrai, telechargerTexte: (nom: string, contenu: string) => { telechargements.push({ nom, contenu }) } }
+})
+
+import EtatDas2Card from './EtatDas2Card'
+import { etatDas2EnCsv } from '../../lib/etatDas2'
+
+afterEach(() => { cleanup(); drapeau.offert = undefined; telechargements.length = 0 })
+
+const MILLESIME: MillesimeDas2 = {
+  annee: 2025, seuil: 2400, datePrincipe: '2026-01-31', dateLimite: '2026-05-05', source: 'BOI-BIC-DECLA-30-70-20',
+}
+
+const piece = (id: string, centimes: number): PieceDas2 => ({ id, tiers: 'Nom lu', date_piece: '2025-06-01', nature: 'honoraires', centimes })
+
+const ETAT: Extract<EtatDas2, { etat: 'calcule' }> = {
+  etat: 'calcule', annee: 2025, millesime: MILLESIME,
+  aDeclarer: [{
+    cle: 'claire', noms: ['Claire Martin'], plusieursNoms: false, retrocessionsCentimes: 270_000, honorairesCentimes: 0,
+    totalCentimes: 270_000, sirenLu: null, aSaisir: ['profession', 'adresse', 'SIRET'], pieces: [piece('p1', 270_000)],
+  }],
+  pourMemoire: [{
+    cle: 'dupuis', noms: ['Cabinet Dupuis', 'Dupuis expertise'], plusieursNoms: true, retrocessionsCentimes: 0,
+    honorairesCentimes: 180_000, totalCentimes: 180_000, sirenLu: '123456789', aSaisir: ['profession', 'adresse', 'SIRET'],
+    pieces: [piece('p2', 90_000), piece('p3', 90_000)],
+  }],
+  sansBeneficiaire: [{ id: 'p4', tiers: null, date_piece: '2025-03-04', nature: 'honoraires', centimes: 50_000 }],
+  sansPaiementConnu: [], sansMontant: [],
+  totalCentimes: 500_000,
+}
+
+describe('EtatDas2Card', () => {
+  it('drapeau baissé : la section ne se montre pas', () => {
+    drapeau.offert = false
+    const { container } = render(<EtatDas2Card dossierId="d1" etat={ETAT} />)
+    expect(container.textContent).toBe('')
+  })
+
+  it('avant la lecture : « Chargement… », aucun tableau ni export', () => {
+    render(<EtatDas2Card dossierId="d1" etat={{ etat: 'en_cours' }} />)
+    expect(screen.getByText('Chargement…')).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Exporter/ })).toBeNull()
+  })
+
+  it('une lecture partielle : le bandeau, aucun état ni export', () => {
+    render(<EtatDas2Card dossierId="d1" etat={{ etat: 'illisible', motif: 'paiements lus en partie' }} />)
+    expect(document.body.textContent).toContain('aucun état de la DAS2 n’est rendu')
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Exporter/ })).toBeNull()
+  })
+
+  it('un millésime sans seuil connu le dit et ne classe rien', () => {
+    render(<EtatDas2Card dossierId="d1" etat={{ etat: 'sans_seuil', annee: 2031 }} />)
+    expect(document.body.textContent).toContain('2031')
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('l’état calculé : les deux statuts, les sommes, ce qui reste à saisir et les pièces à part', () => {
+    render(<EtatDas2Card dossierId="d1" etat={ETAT} />)
+    const lignes = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    expect(lignes).toHaveLength(2)
+    expect(lignes[0].textContent).toContain('À déclarer')
+    expect(lignes[0].textContent).toContain('Claire Martin')
+    expect(lignes[0].textContent).toContain('2\u202f700,00\u00a0€')
+    expect(lignes[1].textContent).toContain('Pour mémoire')
+    expect(lignes[1].textContent).toContain('SIREN lu : 123456789')
+    expect(lignes[1].textContent).toContain('vérifiez qu’il s’agit d’un seul bénéficiaire')
+    expect(document.body.textContent).toContain('1 bénéficiaire à déclarer')
+    expect(document.body.textContent).toContain('Payées sans bénéficiaire lu — à compléter, comptées à part (1)')
+  })
+
+  it('le tri ordonne l’affichage, jamais l’export, qui porte l’état entier', () => {
+    render(<EtatDas2Card dossierId="d1" etat={ETAT} />)
+    // Un clic sur « Total TTC versé » trie du plus petit au plus grand : l'ordre de l'écran (le plus grand d'abord) s'inverse.
+    fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'Total TTC versé' }))
+    const lignes = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    expect(lignes[0].textContent).toContain('Cabinet Dupuis')
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter l’état (CSV)' }))
+    expect(telechargements).toEqual([{ nom: 'etat-das2-2025.csv', contenu: etatDas2EnCsv(ETAT) }])
+    expect(telechargements[0].contenu.startsWith('\uFEFF')).toBe(true)
+    expect(telechargements[0].contenu).toContain('Sans bénéficiaire lu')
+  })
+
+  it('rien de versé sous ces catégories : la phrase, aucun export', () => {
+    const vide: Extract<EtatDas2, { etat: 'calcule' }> = { ...ETAT, aDeclarer: [], pourMemoire: [], sansBeneficiaire: [], totalCentimes: 0 }
+    render(<EtatDas2Card dossierId="d1" etat={vide} />)
+    expect(document.body.textContent).toContain('rien à déclarer d’après les pièces validées')
+    expect(screen.queryByRole('button', { name: /Exporter/ })).toBeNull()
+  })
+})

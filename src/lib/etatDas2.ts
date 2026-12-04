@@ -1,0 +1,287 @@
+// L'ÉTAT PRÉPARATOIRE DE LA DÉCLARATION DES HONORAIRES VERSÉS (DAS2 ; référentiel BNC-065, CHG-026, GRP-049 à GRP-056 ;
+// comparaison-1-bnc.txt, rang 08). Un praticien qui verse des honoraires, des rétrocessions ou des commissions à des personnes
+// qui ne sont pas ses salariés — un remplaçant, un confrère, un expert-comptable, un avocat — les déclare chaque année, par
+// bénéficiaire, au-delà d'un seuil (CGI, art. 240). L'application remplit la case AC de la 2035 ; elle ne produisait rien pour
+// la DAS2. Ce module en tire un ÉTAT que le cabinet recopie : jamais le dépôt, qui se fait sur impots.gouv.fr (espace
+// professionnel, service « Tiers déclarants »), rien d'écrit en base.
+//
+// Sources publiques (lues le 04/12/2026) :
+//   [B140] BOI-BIC-DECLA-30-70-20 (version du 12/02/2025, 8661-PGP) § 140 : « À compter des revenus 2024 déclarés en 2025,
+//          seules sont portées sur la déclaration les sommes supérieures à 2 400 € versées par an pour un même bénéficiaire.
+//          Remarque : Antérieurement, le seuil de déclaration était de 1 200 € » ;
+//   [B160] même texte, § 160 : « Ne sont à déclarer que les sommes effectivement mises à la disposition du bénéficiaire au
+//          cours de l'année civile » — la date du PAIEMENT, la règle de la 2035 (lib/rattachement.ts) ;
+//   [B380] § 380 : la déclaration mentionne les nom, prénoms, profession ou qualité et adresse des bénéficiaires, et le montant
+//          des sommes versées à chacun, par catégorie ;
+//   [B400] § 400 : souscrite « dans le courant du mois de janvier de l'année suivant celle où les rémunérations ont été
+//          payées » ; hors DSN, « par dérogation, en même temps que la déclaration de résultats » ;
+//   [DAS2] formulaire DAS2-T-SD n° 10144*30 (revenus 2025, impots.gouv.fr) : « MONTANT DES SOMMES VERSÉES (toutes taxes
+//          comprises) » ; « Lorsque les bénéficiaires ne sont pas soumis à la TVA, les sommes sont déclarées nettes de taxe » ;
+//          zone 3, la profession complétée du N° SIRET s'il est connu ; « N'indiquez que les sommes supérieures à 2 400 euros
+//          par an et par bénéficiaire (BOI-BIC-DECLA-30-70-20, § 140) ».
+//
+// LES CHOIX, dits ici et à l'écran :
+//   - la somme d'un bénéficiaire est le TTC VERSÉ dans l'année : la part payée de chaque pièce, à la date de chaque paiement, par
+//     la règle de la 2035 (`centimesParDateSelon` sur `paiementsDesPieces`), jamais une seconde règle ; le TTC et non le
+//     montant retenu (HT d'un assujetti), parce que le formulaire dit « toutes taxes comprises » [DAS2] ;
+//   - la part d'une pièce que rien ne paie (« sans paiement connu ») n'est PAS une somme versée [B160] : comptée à part, jamais
+//     additionnée — là où la 2035 la date à sa facture par supposition ;
+//   - le bénéficiaire est la clé d'identité du fournisseur (`cleFournisseur`, mot à mot) ; une clé qui réunit plusieurs noms lus
+//     se DIT, le cabinet tranche ; une pièce sans bénéficiaire lu ne s'additionne à personne ;
+//   - les postes : les honoraires rétrocédés (case AC) et les honoraires ne constituant pas des rétrocessions (ligne 21, sous BH).
+//     Aucune catégorie de l'application ne distingue les commissions ni les courtages : ils ne sont pas cherchés, et l'écran le
+//     dit. Les redevances de collaboration (BW) restent dehors : le référentiel les range dans les sommes à déclarer avec un
+//     point d'interrogation (GRP-051), quand la doctrine les dit des loyers (GRP-042) — une question au cabinet ;
+//   - la date limite retenue est la plus prudente des deux dates de la tolérance : le deuxième jour ouvré qui suit le 1er mai
+//     (la date de la 2035 sans ses quinze jours de télédéclaration), le principe restant janvier [B400].
+//
+// Rien ici ne lit le réseau ni l'heure : « aujourd'hui » vient de l'appelant (le jour de Paris).
+import { centimesParDateSelon, type PaiementsDesPieces } from './rattachement'
+import { clePoste, caseDuPoste } from './cases2035'
+import { cleFournisseur, formatMoney } from './format'
+import { deuxiemeJourOuvreApresLePremierMai, euros } from './echeancesFiscales'
+import { champCsv } from './pisteAudit'
+import type { Categorie, Piece } from './types'
+
+/** Le drapeau de l'écran : LEVÉ, rien en base (un état calculé sur ce que l'onglet lit déjà). */
+export const ETAT_DAS2_OFFERT = true
+
+/** Ce que la table dit d'une année de versements. */
+export interface MillesimeDas2 {
+  /** L'année civile des versements (la DAS2 déposée l'année suivante). */
+  annee: number
+  /** Le seuil par bénéficiaire et par an, en euros : seules les sommes SUPÉRIEURES se déclarent [B140]. */
+  seuil: number
+  /** La date du principe : le 31 janvier de l'année suivante [B400]. */
+  datePrincipe: string
+  /** La date limite retenue : avec la déclaration de résultats, au plus prudent [B400]. */
+  dateLimite: string
+  source: string
+}
+
+const SOURCE_DU_SEUIL_2400 = 'BOI-BIC-DECLA-30-70-20 (12/02/2025) § 140 ; formulaire DAS2-T-SD n° 10144*30'
+const SOURCE_DU_SEUIL_1200 = 'BOI-BIC-DECLA-30-70-20 (12/02/2025) § 140, remarque : le seuil antérieur'
+
+function millesime(annee: number, seuil: number, source: string): MillesimeDas2 {
+  return {
+    annee, seuil, source: `${source} ; délai : § 400`,
+    datePrincipe: `${annee + 1}-01-31`,
+    dateLimite: deuxiemeJourOuvreApresLePremierMai(annee + 1),
+  }
+}
+
+/** LA TABLE, une ligne par année de versements, chacune avec sa source. Une année absente n'a pas de seuil connu : l'état
+ *  le dit et ne classe rien. La version du BOFiP lue est celle du 12/02/2025, toujours en vigueur le 04/12/2026 ; le
+ *  formulaire des revenus 2025 porte le même seuil. 2026 se reprend du même texte, à revoir à la parution du formulaire. */
+export const MILLESIMES_DAS2: readonly MillesimeDas2[] = [
+  millesime(2023, 1_200, SOURCE_DU_SEUIL_1200),
+  millesime(2024, 2_400, SOURCE_DU_SEUIL_2400),
+  millesime(2025, 2_400, SOURCE_DU_SEUIL_2400),
+  millesime(2026, 2_400, SOURCE_DU_SEUIL_2400),
+]
+
+export function millesimeDas2(annee: number, table: readonly MillesimeDas2[] = MILLESIMES_DAS2): MillesimeDas2 | null {
+  return table.find((m) => m.annee === annee) ?? null
+}
+
+export type NatureDas2 = 'retrocessions' | 'honoraires'
+
+const CLE_DES_HONORAIRES = clePoste('Honoraires ne constituant pas des rétrocessions')
+
+/** La nature DAS2 d'un poste de la 2035, ou rien : les rétrocessions par leur case (AC, sous tous les libellés que le
+ *  rattachement connaît), les honoraires par leur poste exact (BH en regroupe d'autres). */
+export function natureDuPoste(poste: string | null): NatureDas2 | null {
+  if (!poste) return null
+  if (caseDuPoste(poste)?.code === 'AC') return 'retrocessions'
+  return clePoste(poste) === CLE_DES_HONORAIRES ? 'honoraires' : null
+}
+
+/** Une pièce dans l'état : ce que l'écran montre d'elle. */
+export interface PieceDas2 {
+  id: string
+  tiers: string | null
+  date_piece: string | null
+  nature: NatureDas2
+  /** Le TTC versé dans l'année, en centimes, signé (un remboursement le diminue). Nul pour une pièce sans paiement connu. */
+  centimes: number
+}
+
+export interface BeneficiaireDas2 {
+  cle: string
+  /** Les noms lus sur les pièces, distincts, triés. */
+  noms: string[]
+  /** Plusieurs noms sous une même clé : le cabinet vérifie que c'est un seul bénéficiaire. */
+  plusieursNoms: boolean
+  retrocessionsCentimes: number
+  honorairesCentimes: number
+  totalCentimes: number
+  /** Le SIREN lu sur ses factures reçues par une plateforme, s'il n'y en a qu'un. */
+  sirenLu: string | null
+  /** Ce que l'application ne garde pas et que la déclaration demande [B380, DAS2]. */
+  aSaisir: string[]
+  pieces: PieceDas2[]
+}
+
+export type EtatDas2 =
+  | { etat: 'en_cours' }
+  | { etat: 'illisible'; motif: string }
+  | { etat: 'sans_seuil'; annee: number }
+  | {
+    etat: 'calcule'
+    annee: number
+    millesime: MillesimeDas2
+    aDeclarer: BeneficiaireDas2[]
+    pourMemoire: BeneficiaireDas2[]
+    /** Payées dans l'année, sans bénéficiaire lu : jamais additionnées à un autre. */
+    sansBeneficiaire: PieceDas2[]
+    /** Une part datée de l'année que rien ne paie : ni versée, ni comptée. */
+    sansPaiementConnu: PieceDas2[]
+    /** Payées dans l'année, sans montant TTC : rien ne s'en compte. */
+    sansMontant: PieceDas2[]
+    /** Tout ce qui est versé dans l'année sous ces postes, bénéficiaires lus ou non. */
+    totalCentimes: number
+  }
+
+export interface EntreesDas2 {
+  annee: number
+  /** Les pièces VALIDÉES lues en entier (la règle de la 2035 : une pièce à valider ne compte pas). */
+  pieces: readonly Pick<Piece, 'id' | 'tiers' | 'date_piece' | 'montant_ttc' | 'type_piece' | 'statut' | 'categorie_id'
+    | 'created_at' | 'identite_siren_vendeur'>[]
+  categories: readonly Pick<Categorie, 'id' | 'poste_2035'>[]
+  paiements: PaiementsDesPieces
+  /** Nul : tout est lu en entier ; sinon le motif, et l'état se tait. Sans valeur par défaut. */
+  motifDeLecture: string | null
+  table?: readonly MillesimeDas2[]
+}
+
+const LES_TROIS_A_SAISIR = ['profession', 'adresse', 'SIRET'] as const
+
+export function calculerEtatDas2(e: EntreesDas2): EtatDas2 {
+  if (e.motifDeLecture !== null) return { etat: 'illisible', motif: e.motifDeLecture }
+  const m = millesimeDas2(e.annee, e.table)
+  if (m === null) return { etat: 'sans_seuil', annee: e.annee }
+  const posteDe = new Map(e.categories.map((c) => [c.id, c.poste_2035]))
+  const groupes = new Map<string, { pieces: PieceDas2[]; noms: Set<string>; sirens: Set<string> }>()
+  const sansBeneficiaire: PieceDas2[] = []
+  const sansPaiementConnu: PieceDas2[] = []
+  const sansMontant: PieceDas2[] = []
+  for (const p of e.pieces) {
+    if (p.statut !== 'validee' || p.type_piece === 'vente') continue
+    const nature = natureDuPoste(p.categorie_id ? posteDe.get(p.categorie_id) ?? null : null)
+    if (nature === null) continue
+    const paiements = e.paiements.get(p.id) ?? []
+    const base = { id: p.id, tiers: p.tiers, date_piece: p.date_piece, nature }
+    if (p.montant_ttc === null) {
+      // Sans montant, rien ne se compte : dite seulement si un paiement tombe dans l'année.
+      if (paiements.some((x) => x.date.startsWith(`${e.annee}-`))) sansMontant.push({ ...base, centimes: 0 })
+      continue
+    }
+    // La part VERSÉE dans l'année : la règle de la 2035, sans la part que rien ne paie (`paiementsSeuls`).
+    const centimes = centimesParDateSelon(p, p.montant_ttc, paiements, true)
+      .filter((x) => x.date.startsWith(`${e.annee}-`))
+      .reduce((s, x) => s + x.centimes - x.centimesSansDate, 0)
+    // La part que rien ne paie, datée de l'année par la 2035 : dite à part.
+    const nonPayee = centimesParDateSelon(p, p.montant_ttc, paiements, false)
+      .filter((x) => x.date.startsWith(`${e.annee}-`))
+      .reduce((s, x) => s + x.centimes - x.centimesSansDate, 0) - centimes
+    if (nonPayee !== 0) sansPaiementConnu.push({ ...base, centimes: 0 })
+    if (centimes === 0) continue
+    const cle = cleFournisseur(p.tiers)
+    const piece: PieceDas2 = { ...base, centimes }
+    if (cle === null) {
+      sansBeneficiaire.push(piece)
+      continue
+    }
+    const g = groupes.get(cle) ?? { pieces: [], noms: new Set<string>(), sirens: new Set<string>() }
+    g.pieces.push(piece)
+    if (p.tiers) g.noms.add(p.tiers.trim())
+    if (p.identite_siren_vendeur) g.sirens.add(p.identite_siren_vendeur)
+    groupes.set(cle, g)
+  }
+  const beneficiaires: BeneficiaireDas2[] = [...groupes.entries()].map(([cle, g]) => {
+    const somme = (n: NatureDas2) => g.pieces.filter((x) => x.nature === n).reduce((s, x) => s + x.centimes, 0)
+    const retrocessionsCentimes = somme('retrocessions')
+    const honorairesCentimes = somme('honoraires')
+    const noms = [...g.noms].sort((a, b) => a.localeCompare(b, 'fr'))
+    const sirenLu = g.sirens.size === 1 ? [...g.sirens][0] : null
+    return {
+      cle, noms, plusieursNoms: new Set(noms.map((n) => n.toLowerCase())).size > 1,
+      retrocessionsCentimes, honorairesCentimes, totalCentimes: retrocessionsCentimes + honorairesCentimes,
+      sirenLu, aSaisir: [...LES_TROIS_A_SAISIR], pieces: g.pieces,
+    }
+  }).sort((a, b) => b.totalCentimes - a.totalCentimes || a.cle.localeCompare(b.cle))
+  const seuilCentimes = m.seuil * 100
+  const total = beneficiaires.reduce((s, b) => s + b.totalCentimes, 0) + sansBeneficiaire.reduce((s, x) => s + x.centimes, 0)
+  return {
+    etat: 'calcule', annee: e.annee, millesime: m,
+    aDeclarer: beneficiaires.filter((b) => b.totalCentimes > seuilCentimes),
+    pourMemoire: beneficiaires.filter((b) => b.totalCentimes <= seuilCentimes),
+    sansBeneficiaire, sansPaiementConnu, sansMontant, totalCentimes: total,
+  }
+}
+
+// ── Les mots ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const enEurosCsv = (centimes: number) => (centimes / 100).toFixed(2).replace('.', ',')
+
+export const PHRASE_DE_L_ETAT =
+  'État préparatoire, à recopier : la DAS2 se dépose dans l’espace professionnel d’impots.gouv.fr (service « Tiers déclarants »), '
+  + 'ou avec la DSN. Les sommes sont le TTC versé dans l’année, à la date de chaque paiement, sous les catégories des honoraires '
+  + 'rétrocédés et des honoraires ne constituant pas des rétrocessions ; aucune catégorie ne distingue les commissions ni les '
+  + 'courtages, qui ne sont pas cherchés.'
+
+export function phraseDuMillesime(m: MillesimeDas2): string {
+  return `Seuil : les sommes supérieures à ${euros(m.seuil)} versées dans `
+    + `l’année à un même bénéficiaire (${m.source}). Délai : en principe en janvier ${m.annee + 1} ; au plus tard avec la `
+    + `déclaration de résultats, retenu ici au ${jourCivil(m.dateLimite)}.`
+}
+
+export function phraseSansSeuil(annee: number): string {
+  return `Aucun seuil n’est connu de l’application pour les versements de ${annee} : l’état ne classe rien. Le seuil se lit dans `
+    + 'le BOFiP (BOI-BIC-DECLA-30-70-20, § 140) et s’ajoute à la table de lib/etatDas2.ts.'
+}
+
+function jourCivil(date: string): string {
+  const [a, mo, j] = date.split('-')
+  return `${j}/${mo}/${a}`
+}
+
+export const PHRASE_A_SAISIR =
+  'L’application ne garde ni la profession, ni l’adresse, ni le SIRET d’un fournisseur : « à saisir » sur l’état. Un SIREN lu '
+  + 'sur une facture reçue par la plateforme est rappelé.'
+
+/** L'export CSV de l'état ENTIER (une recherche ou un tri ne le filtrent jamais) : BOM UTF-8, point-virgule, virgule décimale. */
+export function etatDas2EnCsv(etat: Extract<EtatDas2, { etat: 'calcule' }>): string {
+  const enTete = ['Statut', 'Clé du bénéficiaire', 'Noms lus', 'Rétrocessions TTC', 'Honoraires TTC', 'Total TTC versé', 'SIREN lu', 'À saisir']
+  const ligne = (statut: string, b: BeneficiaireDas2) => [
+    statut, b.cle, b.noms.join(' / '), enEurosCsv(b.retrocessionsCentimes), enEurosCsv(b.honorairesCentimes), enEurosCsv(b.totalCentimes),
+    b.sirenLu ?? '', b.aSaisir.join(', '),
+  ]
+  const lignes = [
+    ...etat.aDeclarer.map((b) => ligne('À déclarer', b)),
+    ...etat.pourMemoire.map((b) => ligne('Pour mémoire', b)),
+    ...etat.sansBeneficiaire.map((x) => [
+      'Sans bénéficiaire lu', '', x.tiers ?? '', x.nature === 'retrocessions' ? enEurosCsv(x.centimes) : enEurosCsv(0),
+      x.nature === 'honoraires' ? enEurosCsv(x.centimes) : enEurosCsv(0), enEurosCsv(x.centimes), '', 'nom, profession, adresse, SIRET',
+    ]),
+  ]
+  return '\uFEFF' + [enTete, ...lignes].map((l) => l.map(champCsv).join(';')).join('\r\n') + '\r\n'
+}
+
+// ── L'attention de la Vue d'ensemble ─────────────────────────────────────────────────────────────────────────────────
+
+/** Le nombre de bénéficiaires à déclarer pour les versements de l'année précédente, tant que la date limite retenue n'est pas
+ *  passée ; zéro sinon (rien à dire, ou l'état illisible : le point se tait plutôt que d'affirmer). */
+export function beneficiairesADeclarerAvantLaDateLimite(etat: EtatDas2, aujourdHui: string): number {
+  if (etat.etat !== 'calcule') return 0
+  return aujourdHui <= etat.millesime.dateLimite ? etat.aDeclarer.length : 0
+}
+
+export const LIBELLE_DU_POINT_DAS2 = 'bénéficiaire[s] d’honoraires ou de rétrocessions versés l’an dernier au-delà du seuil de la DAS2'
+
+export function detailDuPointDas2(etat: EtatDas2): string | undefined {
+  if (etat.etat !== 'calcule' || etat.aDeclarer.length === 0) return undefined
+  return `${etat.aDeclarer.map((b) => `${b.noms[0] ?? b.cle} (${formatMoney(b.totalCentimes / 100)})`).join(', ')}. `
+    + `La DAS2 des versements de ${etat.annee} se dépose au plus tard le ${jourCivil(etat.millesime.dateLimite)} ; l’état `
+    + 'préparatoire est dans l’onglet Clôture.'
+}

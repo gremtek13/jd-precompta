@@ -249,6 +249,8 @@ export const MODULE_DE_LA_SECTION: Readonly<Record<string, ModuleOptionnel>> = {
   DossierDuCabinetCard: 'honoraires',
   LettresDeMissionCard: 'honoraires',
   MissionsEnVigueurCard: 'honoraires',
+  // L'état préparatoire de la DAS2 (lib/etatDas2.ts), une déclaration : sous la 2035 de Clôture, de la tenue comme elle.
+  EtatDas2Card: 'tenue',
 }
 
 /** Les noms de fichier qui désignent un module : tout composant ainsi nommé, monté hors de son propre fichier, est une section

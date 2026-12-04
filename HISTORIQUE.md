@@ -58623,3 +58623,22 @@ avertissement (MEDS1-Q1). `lib/deductionsDuMedecinConventionne.ts`, pur, en cent
 chaque condition écartée cite son paragraphe ; 37 cas, seize mutations tuées (borne incluse, arrondi, deux montants et une borne
 du barème, le taux des 3 %, l'assiette des 2 %, le renoncement au premier centime, hors délai, micro-BNC, société, centimes
 négatifs ou décimaux, 2022 jugée, 2026 non avertie, le plancher tu, l'avertissement du délai). Restent MEDS2 à MEDS6 et MEDS1-Q1 à Q9.
+
+## 04/12/2026 — L'ÉTAT PRÉPARATOIRE DE LA DAS2 (SANS MIGRATION)
+
+**Le module** (`lib/etatDas2.ts`, pur) : pour une année civile, les pièces de dépense validées sous le poste des rétrocessions
+(AC) ou des « Honoraires ne constituant pas des rétrocessions », comptées à la date de leur PAIEMENT par `paiementsDesPieces`
+(la règle de la 2035 : un rejet défait, la caisse compte, une part que rien ne paie ne compte pas), regroupées par bénéficiaire
+sous `cleFournisseur` (mot à mot), en TTC (DAS2-T-SD n° 10144*30 : « montant des sommes versées (toutes taxes comprises) »).
+Au-delà du seuil, « à déclarer » ; au seuil ou en deçà, « pour mémoire » ; sans bénéficiaire lu, à part, à compléter. Le seuil et
+la date limite dans UNE table par millésime (`MILLESIMES_DAS2`) : 2 400 € depuis les revenus 2024, 1 200 € avant (BOI-BIC-DECLA-30-70-20,
+§ 140, version du 12/02/2025) ; un millésime absent le dit et ne classe rien. La date limite retenue est la plus sûre : le deuxième
+jour ouvré après le 1er mai de N+1 (05/05/2026 pour 2025), sans le délai de quinze jours de la 2035 télédéclarée (§ 400 : en principe
+janvier, toléré avec la déclaration de résultats) — DAS2-Q1. Ni profession, ni adresse, ni SIRET ne sont en base : « à saisir ».
+**L'écran** : une section de Clôture sous la 2035 de l'exercice (`EtatDas2Card`, module `tenue`), sur les lectures de l'onglet, muette
+sur une lecture partielle (caisse comprise), triable, l'export CSV de l'état entier ; `ETAT_DAS2_OFFERT` levé, ses deux états joués.
+**La Vue d'ensemble** : `das2-a-deposer`, une attention, tant que la date limite de l'année d'avant n'est pas passée ; hors cycle de
+la révision. L'échéance au calendrier fiscal n'est pas faite : `echeancesFiscales` ignore le dossier, et une échéance conditionnelle
+demanderait l'état calculé — plus qu'une retouche locale. La démonstration n'a ni rétrocession ni honoraires versés : son état 2025
+dit « rien à déclarer ». Questions DAS2-Q1 à Q5 au rapport (délai, redevances de collaboration, identité du bénéficiaire, commissions,
+pièces « à valider »).

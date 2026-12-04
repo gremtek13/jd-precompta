@@ -97,7 +97,9 @@ const ATTENDUES = {
   // Seuls les libellés ont changé ; l'empreinte d'avant : 7dbc5fb4….
   // Et le 04/12/2026 (FE-007) : le point `achats-recus-hors-de-la-plateforme`, à zéro sans recherche, entre dans la liste. Ce point
   // retiré du rendu, l'empreinte d'avant revient à l'octet (ef5a650d…) : rien d'autre n'a changé.
-  checklist: '00f30ff780e83a6539991b2b692351259678e831f0dd5973f73c266dca1cd54c',
+  // Et le même jour : le point `das2-a-deposer` (lib/etatDas2.ts) entre en fin de liste (prouvé seul : a6d8de76… → ef5a650d… ce point retiré) ;
+  // l'empreinte ci-dessous est celle des deux points réunis, relevée, pas prouvée par retrait.
+  checklist: '6d6eede596ac1721bd8c3e54d8d6fed0b0c7821b4ee0721c8c2fa5582e326b5f',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….

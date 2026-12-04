@@ -659,6 +659,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   (`lib/gabarit2035SD.ts`, `FORMULAIRE_2035_SD_OFFERT` levé ; 2035SD-Q1 à Q3 tranchées (A), E1 à E4 ; « Nom et Prénom » la dénomination imprimée, sinon le nom du dossier, 2035SD-Q4 (A)) → « LA DÉCLARATION PRINCIPALE N° 2035-SD ».
   Le 17/11/2026 : la date de début d'activité de Cotisations ; la ligne (B), le total B du cadre 7 que la carte Véhicules
   dit (CADRE7-Q2) ; la ligne 23 cochée et portant le total A (CADRE7-Q4) → « LE CADRE 7 ET LA 2035-SD : LES RÉPONSES DU CABINET ».
+- **L'état préparatoire de la DAS2** (04/12/2026, sans migration, `lib/etatDas2.ts`, `ETAT_DAS2_OFFERT` levé) : section de Clôture et attention `das2-a-deposer` ; AC et honoraires payés dans l'année, TTC, par
+  `cleFournisseur`, le seuil et la date limite dans une table par millésime sourcée ; identité « à saisir » ; DAS2-Q1 à Q5 ouvertes → « L'ÉTAT PRÉPARATOIRE DE LA DAS2 ».
 - **L'import NOEMIE et les paiements de l'assurance maladie** (demande et décision du cabinet du 16/11/2026 : les chiffres
   seuls, aucune donnée de patient ; au MVP, en entier, NOE-Q5) : conçus (`docs/conceptions/53-import-noemie-et-remboursements.md`,
   les réponses au §10) — le fichier lu dans le navigateur de celui qui importe (le praticien sous « Banque », ou le cabinet,

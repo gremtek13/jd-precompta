@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest'
+import {
+  ETAT_DAS2_OFFERT, MILLESIMES_DAS2, beneficiairesADeclarerAvantLaDateLimite, calculerEtatDas2, detailDuPointDas2,
+  etatDas2EnCsv, millesimeDas2, natureDuPoste, phraseDuMillesime, type EntreesDas2, type EtatDas2,
+} from './etatDas2'
+import { paiementsDesPieces, type LignePayante, type PartPayeeParLaCaisse } from './rattachement'
+import { deuxiemeJourOuvreApresLePremierMai } from './echeancesFiscales'
+
+type PieceDas2Entree = EntreesDas2['pieces'][number]
+
+const RETRO = 'cat-retro'
+const HONO = 'cat-hono'
+const LOYER = 'cat-loyer'
+const categories = [
+  { id: RETRO, poste_2035: 'Honoraires rétrocédés' },
+  { id: HONO, poste_2035: 'Honoraires ne constituant pas des rétrocessions' },
+  { id: LOYER, poste_2035: 'Loyer et charges locatives' },
+]
+
+let n = 0
+function piece(p: Partial<PieceDas2Entree>): PieceDas2Entree {
+  n++
+  return {
+    id: `p${n}`, tiers: 'Claire Martin', date_piece: '2025-03-01', montant_ttc: 1000, type_piece: 'achat', statut: 'validee',
+    categorie_id: RETRO, created_at: '2025-03-02T10:00:00Z', identite_siren_vendeur: null, ...p,
+  }
+}
+function paye(p: PieceDas2Entree, date: string, montant = -(p.montant_ttc ?? 0)): LignePayante {
+  return { id: `m-${p.id}-${date}-${montant}`, piece_id: p.id, date, montant, statut: 'rapprochee', reglement_groupe: false, encaissements_de_factures: false }
+}
+function entrees(pieces: PieceDas2Entree[], lignes: LignePayante[], annee = 2025, caisse: PartPayeeParLaCaisse[] = []): EntreesDas2 {
+  return { annee, pieces, categories, paiements: paiementsDesPieces(lignes, [], [], caisse), motifDeLecture: null }
+}
+function calcule(e: EtatDas2): Extract<EtatDas2, { etat: 'calcule' }> {
+  if (e.etat !== 'calcule') throw new Error(`état ${e.etat}`)
+  return e
+}
+
+describe('la table des millésimes', () => {
+  it('2 400 € depuis les versements de 2024, 1 200 € avant, chaque ligne avec sa source', () => {
+    expect(millesimeDas2(2023)?.seuil).toBe(1_200)
+    expect(millesimeDas2(2024)?.seuil).toBe(2_400)
+    expect(millesimeDas2(2026)?.seuil).toBe(2_400)
+    expect(millesimeDas2(2030)).toBeNull()
+    for (const m of MILLESIMES_DAS2) {
+      expect(m.source).toMatch(/BOI-BIC-DECLA-30-70-20/)
+      expect(m.datePrincipe).toBe(`${m.annee + 1}-01-31`)
+      expect(m.dateLimite).toBe(deuxiemeJourOuvreApresLePremierMai(m.annee + 1))
+    }
+    expect(millesimeDas2(2025)?.dateLimite).toBe('2026-05-05')
+  })
+  it('la phrase dit le seuil, la source et la date retenue', () => {
+    const phrase = phraseDuMillesime(millesimeDas2(2025)!)
+    expect(phrase).toContain('2\u202f400\u00a0€')
+    expect(phrase).toContain('05/05/2026')
+    expect(phrase).toContain('§ 140')
+  })
+  it('le drapeau est levé', () => expect(ETAT_DAS2_OFFERT).toBe(true))
+})
+
+describe('la nature d’un poste', () => {
+  it('les rétrocessions par leur case, les honoraires par leur poste exact', () => {
+    expect(natureDuPoste('Honoraires rétrocédés')).toBe('retrocessions')
+    expect(natureDuPoste('Rétrocessions')).toBe('retrocessions')
+    expect(natureDuPoste('Honoraires ne constituant pas des rétrocessions')).toBe('honoraires')
+    expect(natureDuPoste('Honoraires')).toBeNull()
+    expect(natureDuPoste('Entretien et réparations')).toBeNull()
+    expect(natureDuPoste('Redevances de collaboration')).toBeNull()
+    expect(natureDuPoste(null)).toBeNull()
+  })
+})
+
+describe('l’état d’une année', () => {
+  it('regroupe par bénéficiaire le TTC versé, au-dessus et en dessous du seuil', () => {
+    const r1 = piece({ montant_ttc: 1500 })
+    const r2 = piece({ montant_ttc: 1200, date_piece: '2025-06-01' })
+    const h1 = piece({ tiers: 'Cabinet Dupuis expertise', categorie_id: HONO, montant_ttc: 1800 })
+    const etat = calcule(calculerEtatDas2(entrees([r1, r2, h1], [paye(r1, '2025-03-10'), paye(r2, '2025-06-10'), paye(h1, '2025-04-01')])))
+    expect(etat.aDeclarer.map((b) => [b.cle, b.retrocessionsCentimes, b.honorairesCentimes, b.totalCentimes]))
+      .toEqual([['claire', 270_000, 0, 270_000]])
+    expect(etat.pourMemoire.map((b) => [b.cle, b.noms, b.totalCentimes])).toEqual([['dupuis', ['Cabinet Dupuis expertise'], 180_000]])
+    expect(etat.totalCentimes).toBe(450_000)
+    expect(etat.aDeclarer[0].aSaisir).toEqual(['profession', 'adresse', 'SIRET'])
+  })
+  it('compte à la date du paiement : une facture de décembre payée en janvier part l’année suivante', () => {
+    const p = piece({ montant_ttc: 3000, date_piece: '2025-12-20' })
+    const lignes = [paye(p, '2026-01-05')]
+    expect(calcule(calculerEtatDas2(entrees([p], lignes, 2025))).aDeclarer).toHaveLength(0)
+    expect(calcule(calculerEtatDas2(entrees([p], lignes, 2026))).aDeclarer.map((b) => b.totalCentimes)).toEqual([300_000])
+  })
+  it('exactement le seuil reste pour mémoire : seules les sommes SUPÉRIEURES se déclarent', () => {
+    const p = piece({ montant_ttc: 2400 })
+    const etat = calcule(calculerEtatDas2(entrees([p], [paye(p, '2025-03-05')])))
+    expect(etat.aDeclarer).toHaveLength(0)
+    expect(etat.pourMemoire.map((b) => b.totalCentimes)).toEqual([240_000])
+  })
+  it('une pièce sans bénéficiaire lu est comptée à part, jamais additionnée à un autre', () => {
+    const a = piece({ montant_ttc: 2000 })
+    const b = piece({ tiers: null, montant_ttc: 900 })
+    const etat = calcule(calculerEtatDas2(entrees([a, b], [paye(a, '2025-02-01'), paye(b, '2025-02-02')])))
+    expect(etat.pourMemoire.map((x) => x.totalCentimes)).toEqual([200_000])
+    expect(etat.aDeclarer).toHaveLength(0)
+    expect(etat.sansBeneficiaire.map((x) => [x.id, x.centimes])).toEqual([[b.id, 90_000]])
+    expect(etat.totalCentimes).toBe(290_000)
+  })
+  it('une pièce que rien ne paie n’est pas une somme versée : dite à part, jamais comptée', () => {
+    const p = piece({ montant_ttc: 5000 })
+    const etat = calcule(calculerEtatDas2(entrees([p], [])))
+    expect(etat.aDeclarer).toHaveLength(0)
+    expect(etat.pourMemoire).toHaveLength(0)
+    expect(etat.sansPaiementConnu.map((x) => x.id)).toEqual([p.id])
+    expect(etat.totalCentimes).toBe(0)
+  })
+  it('un paiement partiel ne compte que sa part ; le reste se dit sans paiement connu', () => {
+    const p = piece({ montant_ttc: 4000 })
+    const etat = calcule(calculerEtatDas2(entrees([p], [paye(p, '2025-05-01', -1000)])))
+    expect(etat.pourMemoire.map((b) => b.totalCentimes)).toEqual([100_000])
+    expect(etat.sansPaiementConnu.map((x) => x.id)).toEqual([p.id])
+  })
+  it('un paiement rejeté ne verse rien', () => {
+    const p = piece({ montant_ttc: 3000 })
+    const etat = calcule(calculerEtatDas2(entrees([p], [paye(p, '2025-05-01'), paye(p, '2025-05-03', 3000)])))
+    expect(etat.aDeclarer).toHaveLength(0)
+    expect(etat.pourMemoire).toHaveLength(0)
+  })
+  it('un paiement par la caisse verse aussi, à sa date', () => {
+    const p = piece({ montant_ttc: 2500 })
+    const caisse = [{ operation_caisse_id: 'op1', piece_id: p.id, date: '2025-07-01', montant: -2500 }]
+    expect(calcule(calculerEtatDas2(entrees([p], [], 2025, caisse))).aDeclarer.map((b) => b.totalCentimes)).toEqual([250_000])
+  })
+  it('écarte les ventes, les pièces à valider et les autres postes', () => {
+    const vente = piece({ type_piece: 'vente', montant_ttc: 9000 })
+    const aValider = piece({ statut: 'a_valider', montant_ttc: 9000 })
+    const loyer = piece({ categorie_id: LOYER, montant_ttc: 9000 })
+    const sansCategorie = piece({ categorie_id: null, montant_ttc: 9000 })
+    const lignes = [vente, aValider, loyer, sansCategorie].map((p) => paye(p, '2025-03-03'))
+    const etat = calcule(calculerEtatDas2(entrees([vente, aValider, loyer, sansCategorie], lignes)))
+    expect(etat.aDeclarer).toHaveLength(0)
+    expect(etat.pourMemoire).toHaveLength(0)
+    expect(etat.totalCentimes).toBe(0)
+  })
+  it('une pièce payée sans montant se dit, sans rien compter', () => {
+    const p = piece({ montant_ttc: null })
+    const etat = calcule(calculerEtatDas2(entrees([p], [{ ...paye(p, '2025-03-03', -100) }])))
+    expect(etat.sansMontant.map((x) => x.id)).toEqual([p.id])
+    expect(etat.totalCentimes).toBe(0)
+  })
+  it('une clé qui réunit plusieurs noms le dit ; un SIREN lu se rappelle', () => {
+    const a = piece({ tiers: 'Claire Martin', montant_ttc: 1500, identite_siren_vendeur: '123456789' })
+    const b = piece({ tiers: 'Claire Dubois', montant_ttc: 1500, identite_siren_vendeur: '123456789' })
+    const etat = calcule(calculerEtatDas2(entrees([a, b], [paye(a, '2025-03-03'), paye(b, '2025-03-04')])))
+    expect(etat.aDeclarer).toHaveLength(1)
+    expect(etat.aDeclarer[0].noms).toEqual(['Claire Dubois', 'Claire Martin'])
+    expect(etat.aDeclarer[0].plusieursNoms).toBe(true)
+    expect(etat.aDeclarer[0].sirenLu).toBe('123456789')
+  })
+  it('un millésime sans seuil ne classe rien ; une lecture partielle ne rend aucun état', () => {
+    const p = piece({ montant_ttc: 3000, date_piece: '2030-02-01' })
+    expect(calculerEtatDas2(entrees([p], [paye(p, '2030-02-02')], 2030))).toEqual({ etat: 'sans_seuil', annee: 2030 })
+    expect(calculerEtatDas2({ ...entrees([p], []), motifDeLecture: 'les pièces : lecture incomplète' }))
+      .toEqual({ etat: 'illisible', motif: 'les pièces : lecture incomplète' })
+  })
+})
+
+describe('l’export CSV', () => {
+  it('porte le BOM, l’en-tête et chaque ligne de l’état entier', () => {
+    const a = piece({ montant_ttc: 3000 })
+    const b = piece({ tiers: 'Cabinet Dupuis ; associés', categorie_id: HONO, montant_ttc: 800 })
+    const c = piece({ tiers: null, montant_ttc: 100 })
+    const etat = calcule(calculerEtatDas2(entrees([a, b, c], [paye(a, '2025-03-01'), paye(b, '2025-03-02'), paye(c, '2025-03-03')])))
+    const csv = etatDas2EnCsv(etat)
+    expect(csv.startsWith('\uFEFFStatut;')).toBe(true)
+    const lignes = csv.trimEnd().split('\r\n')
+    expect(lignes).toHaveLength(4)
+    expect(lignes[1]).toBe('À déclarer;claire;Claire Martin;3000,00;0,00;3000,00;;profession, adresse, SIRET')
+    expect(lignes[2]).toContain('"Cabinet Dupuis ; associés"')
+    expect(lignes[3].startsWith('Sans bénéficiaire lu;')).toBe(true)
+  })
+})
+
+describe('l’attention de la Vue d’ensemble', () => {
+  const p = piece({ montant_ttc: 3000 })
+  const etat = calculerEtatDas2(entrees([p], [paye(p, '2025-03-01')]))
+  it('compte les bénéficiaires à déclarer jusqu’à la date limite retenue, puis se tait', () => {
+    expect(beneficiairesADeclarerAvantLaDateLimite(etat, '2026-01-10')).toBe(1)
+    expect(beneficiairesADeclarerAvantLaDateLimite(etat, '2026-05-05')).toBe(1)
+    expect(beneficiairesADeclarerAvantLaDateLimite(etat, '2026-05-06')).toBe(0)
+    expect(beneficiairesADeclarerAvantLaDateLimite({ etat: 'illisible', motif: 'x' }, '2026-01-10')).toBe(0)
+    expect(beneficiairesADeclarerAvantLaDateLimite({ etat: 'sans_seuil', annee: 2030 }, '2031-01-10')).toBe(0)
+  })
+  it('le détail nomme le bénéficiaire, sa somme et la date', () => {
+    expect(detailDuPointDas2(etat)).toContain('Claire Martin')
+    expect(detailDuPointDas2(etat)).toContain('05/05/2026')
+  })
+})
