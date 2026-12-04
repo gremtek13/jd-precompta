@@ -20,7 +20,7 @@ import {
 } from './ouvertureEclatee'
 import { MODELES_DE_LA_VALIDATION, prealablesDeLInventaire, type InventaireDeLaValidation } from './inventaireDeLaValidation'
 import {
-  detailDesSortiesARetenir, MESSAGE_DES_SORTIES_A_ECRIRE, sortiesQuiRetiennentLaValidation, type SortiesDeLaValidation,
+  detailDesSortiesARetenir, MESSAGE_DES_SORTIES_A_ECRIRE, sortiesDesDotations, sortiesQuiRetiennentLaValidation, type SortiesDeLaValidation,
 } from './sortiesDeLaValidation'
 import { cibleDesPrealablesDeLInventaire } from './inventaireDesControles'
 import { INVENTAIRE_EXPORTE } from './inventaire'
@@ -1421,7 +1421,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   })
   bloque({
     id: 'dotations-a-ecrire', cible: 'immobilisations',
-    nb: dotationsEnDefaut(dotationsDuRegistre(d.immobilisations, d.natures, d.ecritures, ouvertureDate, d.anneeCourante, frontiere, d.modele.plan), d.anneeCourante)
+    nb: dotationsEnDefaut(dotationsDuRegistre(d.immobilisations, d.natures, d.ecritures, ouvertureDate, d.anneeCourante, frontiere, d.modele.plan, sortiesDesDotations(d.sorties)), d.anneeCourante)
       .filter((x) => x.annee === d.annee).length,
     message: "dotation[s] aux amortissements de l'exercice à écrire, ou qui ne [suit|suivent] plus le registre : [l'écrire|les écrire].",
   })

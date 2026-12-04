@@ -59060,3 +59060,20 @@ le seuil de base ajusté juge l'année de création, le majoré redevenu entier.
 recettes (`lireLesParametresDesCotisations`, `debutLu`) ; non saisi ou illisible, il ne fait pas taire le point (les seuils restent
 entiers, ce qui ne fait que taire) et la phrase le dit ; l'activité saisonnière, que l'ajustement ne vise pas, se dit en réserve. Le
 point et son cycle inchangés ; l'empreinte `checklist` du banc inchangée (la franchise y est nulle). Exemples du BOFiP rejoués au centime. Huit mutations : sept tuées, la huitième (le plafond de 365 jours) révélait un code mort, retiré.
+
+## 04/12/2026 — LES DOTATIONS D'UN BIEN SORTI ET SA FICHE FERMÉE (SORTIE5, DERRIÈRE SES DRAPEAUX)
+
+Sans migration, `supabase/` intact. **Les dotations** : `dotationsDuRegistre` reçoit les sorties en DERNIER paramètre obligatoire
+(`SortiesDuRegistre`) ; un bien sorti n'a plus de dotation du 31/12 l'année de sa sortie ni après (`dotationAEcrireAvecSortie`, déplacée
+dans `lib/amortissements.ts`, redite par `ecrituresDeLaSortie.ts` ; la branche `v_sortie` de la n° 30) : écrite, elle est « à retirer »
+sans refus (la base retire sur une liste vide, nature ou cumul repris non jugés) ; validée, `validee`. Les sorties ne s'y passent que la
+n° 30 en base (`sortiesPourLesDotations`, `sortiesDesDotations`), car c'est elle qui fait refuser la dotation : avant, `SORTIES_ABSENTES`,
+le calcul d'hier au caractère près (lues vides ou d'un autre bien = absentes, sur une batterie ; la copie de l'assistant, référence
+extérieure d'hier, reste comparée). **Preuve chiffrée** (le véhicule du BOFiP, § 90, sorti le 01/06/2023) : CH 2023 = 2 500 € ; au
+compte des dotations, le complément de l'écriture de la sortie 2 500 € + la dotation du 31/12 0 € = 2 500 € ; sans les sorties, 8 500 €.
+**Appelants** (`dotationsDuRegistreAppelants.test.ts`, de tout `src/`) : l'onglet et la validation passent la lecture ; la Vue
+d'ensemble et la preuve de la Révision, `SORTIES_ABSENTES` en exceptions comptées ; la copie de l'assistant sans les sorties ; aucun des
+deux drapeaux ne se lève avant. Une lecture des sorties illisible, la n° 30 en base, suspend les gestes des dotations. **L'écran** : un
+bien sorti n'offre ni « Modifier » ni « Retirer », la ligne et la fiche ouverte le disent (`refusDuBienSorti`, lib/sortieDImmobilisationVue.ts ;
+une lecture des sorties ratée n'en offre sur aucun bien) ; règle d'écran, la garde en base attend sa migration (SORTIE5-Q3).
+Mutations : la borne de l'année (`>=` en `>`), le refus d'hier gardé, la ligne non fermée, les sorties tues à l'écran — toutes tuées.

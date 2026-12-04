@@ -1,7 +1,7 @@
 import { etatDeLaSortieEcrite, phraseDeLaSortieEcrite, type EtatDeLaSortieEcrite } from './etatDeLaSortieEcrite'
 import { anneeDe, formatDate } from './format'
 import type { PlanComptable } from './planComptable'
-import type { SortiesDuRegistre } from './sortieDImmobilisation'
+import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import type { EcritureBrouillon, Immobilisation, ModeComptable, NatureImmobilisation } from './types'
 
@@ -35,6 +35,15 @@ export function sortiesDeLaValidation(sorties: SortiesDuRegistre | null, ecritur
   if (!ecrituresPrevues) return SORTIES_SANS_OBJET
   if (sorties === null) return null
   return sorties.etat === 'absentes' ? SORTIES_SANS_OBJET : { etat: 'lues', sorties: sorties.sorties }
+}
+
+/**
+ * Ce que les dotations du registre reçoivent de la validation (`dotations-a-ecrire`, SORTIE5) : les sorties lues, sinon leur
+ * absence — `sans_objet` (le drapeau de la migration n° 30 baissé : la base écrit encore la dotation entière), ou nulles (une
+ * lecture partielle, qui suspend déjà la validation : la dotation d'hier ne commande alors rien).
+ */
+export function sortiesDesDotations(sorties: SortiesDeLaValidation | null): SortiesDuRegistre {
+  return sorties?.etat === 'lues' ? { etat: 'lues', sorties: sorties.sorties } : SORTIES_ABSENTES
 }
 
 /** Une sortie qui retient la validation : son bien (nul quand le registre lu ne le porte pas, défensif) et l'état de son écriture. */

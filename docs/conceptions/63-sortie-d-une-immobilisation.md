@@ -168,8 +168,10 @@ son retour, l'essai `supabase/essais/ecrituresDesSorties.sql`) et `src/lib/ecrit
 au graphe de sauvegarde (`auGrapheDesEcrituresDesSorties`, en cascade, les sorties restaurées avant le brouillon) ; la demande de validation
 (`lib/sortiesDeLaValidation.ts`, le préalable `sorties-a-ecrire` : une sortie de l'exercice à écrire, à réécrire, à retirer ou refusée
 retient la validation ; les cinq clés et le FEC validé suivent sans rien de propre). **Restent avant de lever le drapeau** :
-- `dotationsDuRegistre` (`lib/amortissements.ts`) doit lire les sorties (aucune dotation du 31/12 l'année de la sortie ni après), sinon
-  `dotations-a-ecrire` retient la validation pour toujours (SORTIE5-Q1) ;
+- ~~`dotationsDuRegistre` doit lire les sorties~~ **fait (SORTIE5, 04/12/2026)** : dernier paramètre obligatoire, aucune dotation du
+  31/12 l'année de la sortie ni après, les sorties passées la n° 30 en base, `SORTIES_ABSENTES` avant ; restent à brancher la Vue
+  d'ensemble (`pointsDeLaChecklist`) et la preuve de la Révision (`revisionPreuves`, dont le cumul au 31/12 ignore aussi la sortie),
+  exceptions comptées de `dotationsDuRegistreAppelants.test.ts`, et la copie de l'assistant ;
 - le filet en base, une migration à préparer après la n° 30 : une fonction appelée par `valider_exercice` (le patron de
   `ventes_facturees_de_l_exercice`) qui, pour chaque sortie du dossier datée de l'exercice ou d'avant, après la frontière et pas avant
   l'ouverture, recompose en centimes entiers l'écriture qu'`ecrire_sortie_d_immobilisation` écrirait, la compare en multiensemble
@@ -177,7 +179,8 @@ retient la validation ; les cinq clés et le FEC validé suivent sans rien de pr
   « ne s'écrit pas » — les mots que le préalable redira alors (SORTIE5-Q2) ;
 - la garde des immobilisations, une migration : refuser sur un bien qui a une sortie le changement de la valeur, des dates, de la durée
   et de la nature, l'acquisition déplacée après la sortie, et sa suppression tant que la sortie existe (la cascade du dossier et
-  l'insertion de la restauration exceptées) ; l'écran le dira avant le clic (SORTIE5-Q3) ;
+  l'insertion de la restauration exceptées) ; l'écran le dira avant le clic (SORTIE5-Q3) — l'écran le fait déjà (SORTIE5, `refusDuBienSorti` : ni
+  « Modifier » ni « Retirer » sur un bien sorti, la ligne et la fiche le disent) ;
 - l'assistant ; SORTIE4-Q1 à Q3.
 
 
