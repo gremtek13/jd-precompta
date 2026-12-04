@@ -1539,3 +1539,37 @@ describe('pointsDeLaChecklist — les seuils de la franchise en base (TVA-179 à
     expect(nb(donnees({ franchise: { etat: 'illisible', dossierId: 'd1', motif: 'coupée' } }), enFranchise)).toBe(0)
   })
 })
+
+// TS-001 à TS-003 : un dossier exonéré de TVA dont l'année porte des salaires (BB) — la taxe sur les salaires à examiner, en
+// attention, sans nombre ni exercice, vers l'onglet TVA ; rien d'un autre statut, ni sur une lecture partielle
+// (lib/taxeSurLesSalaires.ts).
+describe('pointsDeLaChecklist — la taxe sur les salaires à examiner (TS-001 à TS-003)', () => {
+  const point = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist) =>
+    pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === 'taxe-sur-les-salaires-a-examiner')
+  const SALAIRES: Categorie = {
+    id: 'c-sal', dossier_id: null, code: 'salaires', libelle: 'Salaires', ordre: 1, compte_comptable: '641000', poste_2035: 'Salaires',
+  }
+  const lignes = [ligne({ id: 's', date: '2026-03-31', libelle: 'VIR SALAIRE', montant: -1500, statut: 'rapprochee', categorie_id: 'c-sal' })]
+  const EXONERE: ContexteDeLaChecklist = { ...CONTEXTE, statutTva: 'exonere', assujettiTva: false }
+
+  it('se dit d’un dossier exonéré qui verse des salaires, sans nombre ni exercice, vers l’onglet TVA', () => {
+    const p = point(donnees({ lignes, categories: [SALAIRES] }), EXONERE)
+    expect(p).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'tva', sansNombre: true, action: 'Voir le statut de TVA',
+      label: 'taxe sur les salaires à examiner — des salaires versés par un dossier exonéré de TVA',
+    })
+    expect(p).not.toHaveProperty('exercice')
+    expect(p?.detail).toMatch(/^En 2026, 1 500,00 € de salaires nets/)
+    expect(p?.detail).not.toContain('VIR SALAIRE')
+  })
+
+  it('se tait d’un autre statut, en engagement, et sur une lecture partielle', () => {
+    for (const statutTva of ['redevable', 'franchise', null] as const) {
+      expect(point(donnees({ lignes, categories: [SALAIRES] }), { ...EXONERE, statutTva })?.nb).toBe(0)
+    }
+    expect(point(donnees({ lignes, categories: [SALAIRES] }), { ...EXONERE, modele: { ...EXONERE.modele, mode: 'engagement' } })?.nb).toBe(0)
+    expect(point(donnees({ lignes, categories: [SALAIRES], ventilationsPartielles: true }), EXONERE)?.nb).toBe(0)
+    expect(point(donnees({ lignes, categories: [SALAIRES], paiementsPartiels: true }), EXONERE)?.nb).toBe(0)
+    expect(point(donnees({ lignes, categories: [SALAIRES], entreesDeLaDas2Incompletes: 'les catégories : 1 000 lues sur 1 200' }), EXONERE)?.nb).toBe(0)
+  })
+})
