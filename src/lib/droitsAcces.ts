@@ -1043,18 +1043,43 @@ export const CE_QUE_MONTRE_MES_NOTES_DE_FRAIS = 'Son espace les lui montre dans 
 
 export const TABLES_LUES_AVEC_FRAIS = ['notes_de_frais'] as const
 
-// CE QUE TOUT ACCÈS DU DOSSIER LIT, AVEC OU SANS SES CASES (relecture adverse de 285 à 291, 04/12/2026) : les policies de
-// lecture des pièces, de leur texte lu, de leurs fichiers, des documents administratifs, des cotisations et des repères
-// annuels ne demandent qu'un accès au dossier (`exists (… memberships m … m.user_id = auth.uid())`), jamais une case — le
-// resserrement des pièces (B6) n'est pas fait. Son espace ne les montre pas, mais sa session les lit. « Notes de frais » est
-// la case d'un SALARIÉ (B7) : la phrase le dit au cabinet avant qu'il ouvre un tel accès. droitsAcces.test.ts confronte ces
-// termes aux policies de l'export.
-export const CE_QUE_LIT_TOUT_ACCES = 'Avec ou sans la case, la base ouvre aussi à tout accès du dossier ses pièces (montants, '
-  + 'fournisseurs, fichiers et texte lu), ses documents administratifs, ses cotisations et ses repères annuels (chiffre '
-  + 'd’affaires, résultat), que son espace ne montre pas : un accès ouvert à un salarié pour ses seules notes de frais les '
-  + 'lui ouvre aussi.'
+// CE QUE TOUT ACCÈS DU DOSSIER LIT, AVEC OU SANS SES CASES (relecture adverse de 285 à 291, reprise le 04/12/2026) : dix-huit
+// policies de lecture ne demandent qu'un accès au dossier (`exists (… memberships m … m.user_id = auth.uid())`, ou
+// `client_du_dossier(…, 'membre')`), jamais une case — le resserrement (B6, docs/conceptions/61-…, § 1.1) n'est pas fait.
+// Son espace n'en montre qu'une partie, mais sa session les lit toutes. « Notes de frais » est la case d'un SALARIÉ (B7) : la
+// phrase le dit au cabinet avant qu'il ouvre un tel accès. Chaque policy y est nommée par ses mots (`LECTURES_DE_TOUT_ACCES`)
+// ou exceptée avec sa raison : droitsAcces.test.ts part de TOUTES les policies de lecture de l'export, socle compris.
+export const CE_QUE_LIT_TOUT_ACCES = 'Avec ou sans la case, la base ouvre aussi à tout accès du dossier ses pièces (montants '
+  + 'compris), leurs fichiers, leur texte lu, leurs précisions et leurs catégories, la catégorie de chaque fournisseur ; ses '
+  + 'documents administratifs et leurs sous-dossiers ; ses cotisations, ses repères annuels (chiffre d’affaires, résultat), '
+  + 'les montants de la 2035 des années passées et les années clôturées ; ses informations (véhicule, jours travaillés) et '
+  + 'les demandes du cabinet. Son espace n’en montre qu’une partie : un accès ouvert à un salarié pour ses seules notes de '
+  + 'frais les lui ouvre aussi.'
 
-export const TABLES_LUES_PAR_TOUT_ACCES = ['pieces', 'piece_textes_ocr', 'documents_divers', 'cotisations_declarees', 'references_annuelles'] as const
+/** Chaque policy de lecture que tout accès du dossier passe, et les mots de `CE_QUE_LIT_TOUT_ACCES` qui la disent. */
+export const LECTURES_DE_TOUT_ACCES: readonly { table: string; policy: string; mots: string }[] = [
+  { table: 'public.pieces', policy: 'pieces_select', mots: 'ses pièces (montants compris)' },
+  { table: 'storage.objects', policy: 'pieces_storage_select', mots: 'leurs fichiers' },
+  { table: 'public.piece_textes_ocr', policy: 'piece_textes_ocr_select', mots: 'leur texte lu' },
+  { table: 'public.piece_commentaires', policy: 'piece_commentaires_select', mots: 'leurs précisions' },
+  { table: 'public.categories', policy: 'categories_select', mots: 'leurs catégories' },
+  { table: 'public.tiers_categories', policy: 'tiers_categories_select', mots: 'la catégorie de chaque fournisseur' },
+  { table: 'public.documents_divers', policy: 'membres peuvent lire leurs documents', mots: 'ses documents administratifs' },
+  { table: 'public.sous_dossiers', policy: 'sous_dossiers_select', mots: 'leurs sous-dossiers' },
+  { table: 'public.cotisations_declarees', policy: 'membres peuvent lire leurs cotisations', mots: 'ses cotisations' },
+  { table: 'public.references_annuelles', policy: 'membres peuvent lire leurs references annuelles', mots: 'ses repères annuels' },
+  { table: 'public.references_postes_annuels', policy: 'membres peuvent lire leurs references postes', mots: 'les montants de la 2035 des années passées' },
+  { table: 'public.exercices_clotures', policy: 'membres lisent les exercices clotures de leur dossier', mots: 'les années clôturées' },
+  { table: 'public.informations_dossier', policy: 'membres peuvent lire leurs informations', mots: 'ses informations (véhicule, jours travaillés)' },
+  { table: 'public.demandes_cabinet', policy: 'demandes_cabinet_lecture_membre', mots: 'les demandes du cabinet' },
+  { table: 'public.demandes_reponses', policy: 'demandes_reponses_lecture_membre', mots: 'les demandes du cabinet' },
+  { table: 'public.relances_demandes', policy: 'relances_demandes_lecture_membre', mots: 'les demandes du cabinet' },
+]
+
+/** Les tables de `public` que tout accès lit, tirées de `LECTURES_DE_TOUT_ACCES`. */
+export const TABLES_LUES_PAR_TOUT_ACCES: readonly string[] = [...new Set(
+  LECTURES_DE_TOUT_ACCES.filter((l) => l.table.startsWith('public.')).map((l) => l.table.slice('public.'.length)),
+)]
 
 /** Ce que dit la case « Notes de frais » une fois sa migration en base : ce que la base ouvre au client qui la porte. */
 export function ceQueDitLaCaseFrais(): string {
