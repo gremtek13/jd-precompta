@@ -2,7 +2,7 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { EnTeteTriable, SelecteurDeTri } from '../../components/EnTeteTriable'
 import {
   ETAT_DAS2_OFFERT, PHRASE_A_SAISIR, PHRASE_DE_L_ETAT, PHRASE_DU_MEME_BENEFICIAIRE, etatDas2EnCsv, pairesPeutEtreLeMeme,
-  phraseDuMemeBeneficiaire, phraseDuMillesime, phraseSansSeuil,
+  phraseDuMemeBeneficiaire, phraseDuMillesime, phrasesDuTotalDas2, phraseSansSeuil,
   type BeneficiaireDas2, type EtatDas2, type PieceDas2,
 } from '../../lib/etatDas2'
 import { telechargerTexte } from '../../lib/fec'
@@ -59,6 +59,7 @@ function EtatCalcule({ etat, tri, trierPar, choisirTri }: {
   const triees = trierLignes(lignes, COLONNES, tri)
   const rien = lignes.length === 0 && etat.sansBeneficiaire.length === 0
   const memes = pairesPeutEtreLeMeme(etat)
+  const totaux = phrasesDuTotalDas2(etat)
   return (
     <>
       <p className="muted">{phraseDuMillesime(etat.millesime)}</p>
@@ -68,9 +69,7 @@ function EtatCalcule({ etat, tri, trierPar, choisirTri }: {
       ) : (
         <>
           <p>
-            <strong>{etat.aDeclarer.length === 0 ? 'Aucun bénéficiaire à déclarer'
-              : etat.aDeclarer.length === 1 ? '1 bénéficiaire à déclarer' : `${etat.aDeclarer.length} bénéficiaires à déclarer`}</strong>
-            {' '}— total versé sous ces catégories : <span style={{ whiteSpace: 'nowrap' }}>{formatMoney(etat.totalCentimes / 100)}</span>.
+            <strong>{totaux.nombre}</strong>{totaux.suite}
           </p>
           {memes.paires > 0 && (
             <div className="alerte-tva" role="note" style={{ margin: '8px 0' }}>

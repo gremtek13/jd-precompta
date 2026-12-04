@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   AUCUN_RIB_CONFIRME, AVIS_SANS_FORME, FACTURE_D_AVANT, INDEMNITE_DE_RECOUVREMENT, PROVENANCE_VIDE, RETENUE_CHAINE_ROMPUE,
   RETENUE_EN_LECTURE, RETENUE_MANDATAIRE_EN_LECTURE, RETENUE_MANDATAIRE_VIDE, avisSansDenomination, mentionDuMandat, retenueMandataireIllisible, ceQueLaFactureImprime, ceQueLaValidationFigera, confirmationDesMentions, formeEtCapital,
-  jugementDesMentions, logoNonImprime, motifDuLogoNonImprime, parametresEnVigueur, provenanceDeLArticle, provenanceDeLaLigneLue, provenanceQuiPart, retenueIllisible,
+  indemniteDejaDite, jugementDesMentions, logoNonImprime, motifDuLogoNonImprime, parametresEnVigueur, provenanceDeLArticle, provenanceDeLaLigneLue, provenanceQuiPart, retenueIllisible,
   REFUS_SANS_PENALITES, mentionDeLAvoirProposee, refusSansPenalites, sansPhraseDeRetard, serieDeQuiValide, uniteImprimee, type LectureDeLaValidation, type LectureDuMandataire, type SaisieAJuger,
 } from './mentionsFigeesVue'
 import { REFUS_DE_LA_PROVENANCE, REFUS_DE_LA_VALIDATION_FIGEE, mentionsAFiger } from './mentionsFigees'
@@ -396,6 +396,24 @@ describe('ce que l’aperçu d’une facture figée imprime, de ses seules colon
     expect(ceQueLaFactureImprime(factureFigee({ mandataire_nom: '  ' }))!.mandat).toBeNull()
     // Une facture d'avant A7 s'imprime comme hier, même si une colonne porte un nom.
     expect(ceQueLaFactureImprime({ ...f, mentions_figees: false })).toBeNull()
+  })
+
+  it('l’indemnité de 40 € une fois : sa ligne des conditions se tait quand la mention légale figée la dit déjà (DEMO10)', () => {
+    // La facture d'une entreprise, dossier sans le texte des pénalités des paramètres : le formulaire propose la phrase de retard,
+    // qui dit l'indemnité ; la ligne des conditions la répétait juste au-dessus.
+    const proposee = factureFigee({ penalites: null, mentions_legales: `TVA non applicable, art. 261-4-1° du CGI.\n${PHRASE_DE_RETARD}` })
+    expect(ceQueLaFactureImprime(proposee)!.conditions).toEqual(['Moyen de paiement préféré : virement.', 'Pas d’escompte pour paiement anticipé.'])
+    const toutes = [...ceQueLaFactureImprime(proposee)!.conditions, proposee.mentions_legales!].join('\n')
+    expect(toutes.match(/40\s*€/g)).toHaveLength(1)
+    // Écrite à la main, en euros ou au centime : de même.
+    expect(indemniteDejaDite('Indemnité forfaitaire de recouvrement : 40 euros.')).toBe(true)
+    expect(indemniteDejaDite('indemnite forfaitaire pour frais de recouvrement de 40,00 €')).toBe(true)
+    // Ni l'indemnité nommée sans son montant, ni un autre montant, ni 140 €, ni une mention absente ne la font taire.
+    for (const m of ['Indemnité forfaitaire due.', 'Indemnité forfaitaire : 400 €.', 'Indemnité forfaitaire : 140 €.', 'Pénalités : 40 €.', null, undefined, '']) {
+      expect(indemniteDejaDite(m)).toBe(false)
+    }
+    expect(ceQueLaFactureImprime(factureFigee({ mentions_legales: 'Paiement à réception.' }))!.conditions).toContain(INDEMNITE_DE_RECOUVREMENT)
+    expect(ceQueLaFactureImprime(factureFigee({ mentions_legales: null }))!.conditions).toContain(INDEMNITE_DE_RECOUVREMENT)
   })
 
   it('à un particulier, ni escompte, ni pénalités, ni indemnité ; le moyen préféré, si', () => {

@@ -36,7 +36,8 @@ import { referenceDUnePiece } from '../../src/lib/fec'
 import { arrondirPourFormulaire } from '../../src/lib/cases2035'
 import { estimerCotisationsUrssaf, recettesBrutesRetenues, type EntreeEstimation } from '../../src/lib/voletSocialPamc'
 import { estimerLaRetraiteAffichee } from '../../src/lib/retraiteAffichee'
-import type { LigneBancaire, VoletSocialPamc } from '../../src/lib/types'
+import type { FactureEmise, LigneBancaire, VoletSocialPamc } from '../../src/lib/types'
+import { ceQueLaFactureImprime } from '../../src/lib/mentionsFigeesVue'
 import { calculerEtatDas2 } from '../../src/lib/etatDas2'
 import { amendesEnCharge } from '../../src/lib/amendesEnCharge'
 import { assurancesVieEnCharge } from '../../src/lib/assurancesVieEnCharge'
@@ -87,6 +88,19 @@ if (colle.code !== 0) throw new Error(`Le collage a échoué (${duree} ms) : ${c
 console.log(`1. le collage : accepté en ${(duree / 1000).toFixed(1)} s ; ${/NOTICE: {2}(Démonstration[^\n]*)/.exec(colle.erreurs)?.[1] ?? '(aucun compte rendu)'}`)
 const second = psql('', '-1', '-f', fichier)
 console.log(`  un second collage : ${second.code !== 0 ? /Démonstration : [^\n]*/.exec(second.erreurs)?.[0] : 'ACCEPTÉ (faute)'}`)
+// L'identité de l'émetteur (DEMO10) : chaque facture validée du dossier a figé l'adresse, le SIRET et la dénomination « … EI » du
+// dossier ; et ce que son papier imprime (`ceQueLaFactureImprime`, l'aperçu et le PDF) ne dit l'indemnité de 40 € qu'une fois.
+{
+  const factures = JSON.parse(sous(CHEF, `select coalesce(json_agg(f order by f.numero), '[]') from factures_emises f where f.dossier_id = '${DOSSIER}' and f.statut <> 'brouillon'`)) as FactureEmise[]
+  const dossier = JSON.parse(sous(CHEF, `select row_to_json(d) from (select adresse, siret, denomination_imprimee, forme_juridique from dossiers where id = '${DOSSIER}') d`)) as { adresse: string | null; siret: string | null; denomination_imprimee: string | null; forme_juridique: string | null }
+  const sansIdentite = factures.filter((f) => !f.mentions_figees || !f.emetteur_adresse || f.emetteur_adresse !== dossier.adresse || f.emetteur_siret !== dossier.siret || f.denomination_imprimee !== dossier.denomination_imprimee)
+  const quaranteDeuxFois = factures.filter((f) => {
+    const papier = ceQueLaFactureImprime(f)
+    return ((papier?.conditions ?? []).join('\n') + '\n' + (f.mentions_legales ?? '')).match(/40\s*€/g)?.length !== 1 && f.type_client === 'assujetti'
+  })
+  console.log(`  l'émetteur des ${factures.length} factures validées : ${JSON.stringify(dossier)} ; sans cette identité : ${sansIdentite.length} ; une facture à une entreprise qui ne dit pas l'indemnité de 40 € une seule fois : ${quaranteDeuxFois.map((f) => f.numero).join(', ') || 'aucune'}`)
+  if (!dossier.adresse || factures.length === 0 || sansIdentite.length > 0 || quaranteDeuxFois.length > 0) throw new Error('Une facture validée de la démonstration ne porte pas l’identité entière de son émetteur, ou redit l’indemnité.')
+}
 
 // ── 2 à 4. 2025 : l'empreinte, la 2035, la concordance, le FEC et son export ACD ─────────────────────────────────────
 console.log(`2. verifier_exercice_valide(2025) sous le chef : ${sous(CHEF, `select verifier_exercice_valide('${DOSSIER}', ${ANNEE})`)}`)

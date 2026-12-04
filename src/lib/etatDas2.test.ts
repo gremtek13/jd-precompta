@@ -3,7 +3,7 @@ import {
   echeancesDeLaDas2, prochainesEcheancesDeLaDas2,
   ETAT_DAS2_OFFERT, MILLESIMES_DAS2, beneficiairesADeclarerAvantLaDateLimite, calculerEtatDas2, detailDuPointDas2,
   PHRASE_DU_MEME_BENEFICIAIRE, etatDas2EnCsv, millesimeDas2, natureDuPoste, pairesPeutEtreLeMeme, phraseDuMemeBeneficiaire,
-  phraseDuMillesime, type EntreesDas2, type EtatDas2,
+  phraseDuMillesime, phrasesDuTotalDas2, type EntreesDas2, type EtatDas2,
 } from './etatDas2'
 import { paiementsDesPieces, type LignePayante, type PartPayeeParLaCaisse } from './rattachement'
 import { deuxiemeJourOuvreApresLePremierMai, prochainesEcheances } from './echeancesFiscales'
@@ -83,6 +83,25 @@ describe('l’état d’une année', () => {
     expect(etat.pourMemoire.map((b) => [b.cle, b.noms, b.totalCentimes])).toEqual([['dupuis', ['Cabinet Dupuis expertise'], 180_000]])
     expect(etat.totalCentimes).toBe(450_000)
     expect(etat.aDeclarer[0].aSaisir).toEqual(['profession', 'adresse', 'SIRET'])
+  })
+  it('l’en-tête : le nombre à déclarer et leur somme, puis le total de l’année dit pour ce qu’il est (DEMO10)', () => {
+    const r1 = piece({ montant_ttc: 3000 })
+    const h1 = piece({ tiers: 'Formation Gestes Fictive', categorie_id: HONO, montant_ttc: 450 })
+    const etat = calcule(calculerEtatDas2(entrees([r1, h1], [paye(r1, '2025-03-10'), paye(h1, '2025-04-01')])))
+    // Avant : « 1 bénéficiaire à déclarer — total versé sous ces catégories : 3 450,00 € », lu comme la somme à déclarer.
+    expect(phrasesDuTotalDas2(etat)).toEqual({ nombre: '1 bénéficiaire à déclarer', suite: ', pour 3\u202f000,00\u00a0€. Total versé '
+      + 'en 2025 sous ces deux catégories, tous bénéficiaires confondus (pour mémoire et sans bénéficiaire lu compris) : 3\u202f450,00\u00a0€.' })
+    // Tout le versé est à déclarer : le total ne redit pas la même somme.
+    const seul = calcule(calculerEtatDas2(entrees([r1], [paye(r1, '2025-03-10')])))
+    expect(phrasesDuTotalDas2(seul)).toEqual({ nombre: '1 bénéficiaire à déclarer', suite: ', pour 3\u202f000,00\u00a0€.' })
+    // Rien à déclarer : le nombre, puis le total.
+    const aucun = calcule(calculerEtatDas2(entrees([h1], [paye(h1, '2025-04-01')])))
+    expect(phrasesDuTotalDas2(aucun).nombre).toBe('Aucun bénéficiaire à déclarer')
+    expect(phrasesDuTotalDas2(aucun).suite).toMatch(/^\. Total versé en 2025 .* : 450,00\u00a0€\.$/)
+    // Deux à déclarer : le pluriel, la somme des deux.
+    const r2 = piece({ tiers: 'Ergonome Conseil Imaginaire', montant_ttc: 2500 })
+    const deux = calcule(calculerEtatDas2(entrees([r1, r2], [paye(r1, '2025-03-10'), paye(r2, '2025-05-10')])))
+    expect(phrasesDuTotalDas2(deux)).toEqual({ nombre: '2 bénéficiaires à déclarer', suite: ', pour 5\u202f500,00\u00a0€.' })
   })
   it('compte à la date du paiement : une facture de décembre payée en janvier part l’année suivante', () => {
     const p = piece({ montant_ttc: 3000, date_piece: '2025-12-20' })
