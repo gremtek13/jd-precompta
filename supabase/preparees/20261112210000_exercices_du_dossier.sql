@@ -1,5 +1,6 @@
 -- LES EXERCICES DU DOSSIER (ligne 42, lot EXD2 ; PRÉPARÉE le 12/11/2026, récrite le 22/11/2026 — la porte d'accès posée en
--- clair, à la fin —, pas appliquée). La conception :
+-- clair, à la fin — et le 04/12/2026 — ses deux lectures refusent qui ne suit pas le dossier, REPET6-Q1 (A) —, pas
+-- appliquée). La conception :
 -- docs/conceptions/42-exercices-decales.md (§ 3 et § 4.1-4.2) ; le jumeau pur : src/lib/exercices.ts (EXD1) ; le récit :
 -- HISTORIQUE.md, « 12/11/2026 — EXD2 : LES EXERCICES DU DOSSIER, EN BASE (LIGNE 42) (PRÉPARÉE, PAS APPLIQUÉE) ». Les
 -- questions EXD-Q1 à Q8 ne sont pas tranchées : la migration suit leurs recommandations — le millésime de clôture, unique
@@ -34,7 +35,9 @@
 --      une transition (§ 3.6), contre la clôture LUE.
 --   5. `bornes_de_l_exercice` et `exercice_de_la_date` : l'année civile pour tout dossier en trésorerie ET pour tout dossier
 --      en engagement qui n'a rien déclaré (l'état de tout dossier aujourd'hui) ; sinon l'exercice déclaré, et l'année civile
---      d'une période que les validations ont figée ; rien pour un dossier que l'appelant ne suit pas.
+--      d'une période que les validations ont figée. Un dossier que l'appelant ne suit pas se refuse en 42501, avant toute
+--      lecture, comme toute fonction d'un dossier (REPET6-Q1 (A), 04/12/2026 : elles rendaient le vide, que
+--      `fonctionsDuDossierParDAutres` mettait en faute à la répétition refaite à 284).
 --   6. Un dossier qui a déclaré ses exercices ne repasse pas en trésorerie (`dossiers_exercices_retiennent_l_engagement`).
 --   7. Si la migration de la double authentification (`deux_facteurs_exiges`) est déjà en base, la policy restrictive
 --      `deux_facteurs` sur la table neuve, que le bloc DF de rls.sql exige d'une table créée après elle.
@@ -448,67 +451,82 @@ comment on function public.changer_date_de_cloture(uuid, date, date, text, date)
 
 -- LES BORNES D'UN EXERCICE, désigné par son millésime : l'année civile en trésorerie et pour un dossier en engagement qui
 -- n'a rien déclaré ; sinon l'exercice déclaré qui se clôt cette année-là, ou l'année civile qu'une validation a figée ;
--- rien hors de là, ni pour un dossier que l'appelant ne suit pas (le jumeau : `exerciceDuMillesime`).
+-- rien hors de là (le jumeau : `exerciceDuMillesime`). Un dossier que l'appelant ne suit pas, ou qui n'existe pas, se
+-- refuse en 42501 avant toute lecture et tout jugement des paramètres (REPET6-Q1 (A)) : le vide n'y dit plus « aucun
+-- exercice » à qui ne devait rien en apprendre, et rien n'y distingue un dossier d'ailleurs d'un dossier inexistant.
 create function public.bornes_de_l_exercice(p_dossier_id uuid, p_annee integer)
 returns table (debut date, fin date)
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public
 as $$
+begin
+  if p_dossier_id is null or not coalesce(public.admin_du_dossier(p_dossier_id), false) then
+    raise exception 'Les exercices d''un dossier ne se lisent que par son cabinet.' using errcode = '42501';
+  end if;
+  return query
   with d as (
     select dd.id,
            dd.mode_comptable = 'tresorerie' or not exists (select 1 from public.exercices e where e.dossier_id = dd.id) as civil,
            public.frontiere_validation(dd.id) as frontiere
       from public.dossiers dd
-     where dd.id = p_dossier_id and p_annee between 1000 and 9999 and public.admin_du_dossier(dd.id)
+     where dd.id = p_dossier_id and p_annee between 1000 and 9999
   ), declares as (
-    select e.debut, e.fin from d join public.exercices e on e.dossier_id = d.id
+    select e.debut as d_debut, e.fin as d_fin from d join public.exercices e on e.dossier_id = d.id
      where not d.civil and extract(year from e.fin) = p_annee
   )
   select make_date(p_annee, 1, 1), make_date(p_annee, 12, 31) from d where d.civil
   union all
-  select x.debut, x.fin from declares x where (select count(*) from declares) = 1
+  select x.d_debut, x.d_fin from declares x where (select count(*) from declares) = 1
   union all
   select make_date(p_annee, 1, 1), make_date(p_annee, 12, 31) from d
-   where not d.civil and not exists (select 1 from declares) and p_annee <= extract(year from d.frontiere)
+   where not d.civil and not exists (select 1 from declares) and p_annee <= extract(year from d.frontiere);
+end;
 $$;
 
 revoke execute on function public.bornes_de_l_exercice(uuid, integer) from public, anon;
 grant execute on function public.bornes_de_l_exercice(uuid, integer) to authenticated;
 
 comment on function public.bornes_de_l_exercice(uuid, integer) is
-  'Les bornes de l''exercice d''un millésime (ligne 42) : civiles en trésorerie et pour un dossier en engagement qui n''a rien déclaré, déclarées sinon. Rien pour un dossier que l''appelant ne suit pas.';
+  'Les bornes de l''exercice d''un millésime (ligne 42) : civiles en trésorerie et pour un dossier en engagement qui n''a rien déclaré, déclarées sinon. Un dossier que l''appelant ne suit pas se refuse (42501, REPET6-Q1).';
 
 -- L'EXERCICE D'UNE DATE, son millésime : l'année de la date en trésorerie et pour un dossier en engagement qui n'a rien
 -- déclaré ; sinon celui de l'UNIQUE exercice déclaré qui la contient, ou l'année d'une date qu'une validation a figée ; nul
--- hors de là (le jumeau : `exerciceDeLaDate`).
+-- hors de là (le jumeau : `exerciceDeLaDate`). Un dossier que l'appelant ne suit pas, ou qui n'existe pas, se refuse en
+-- 42501 avant toute lecture (REPET6-Q1 (A)) : nul ne dit plus que « hors des exercices ».
 create function public.exercice_de_la_date(p_dossier_id uuid, p_date date)
 returns integer
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public
 as $$
-  select case
-    when d.mode_comptable = 'tresorerie' or not exists (select 1 from public.exercices e where e.dossier_id = d.id)
-      then extract(year from p_date)::integer
-    when (select count(*) from public.exercices e where e.dossier_id = d.id and p_date between e.debut and e.fin) = 1
-      then (select extract(year from e.fin)::integer from public.exercices e
-             where e.dossier_id = d.id and p_date between e.debut and e.fin)
-    when not exists (select 1 from public.exercices e where e.dossier_id = d.id and p_date between e.debut and e.fin)
-         and p_date <= public.frontiere_validation(d.id)
-      then extract(year from p_date)::integer
-  end
-  from public.dossiers d
-  where d.id = p_dossier_id and p_date between date '1000-01-01' and date '9999-12-31' and public.admin_du_dossier(d.id)
+begin
+  if p_dossier_id is null or not coalesce(public.admin_du_dossier(p_dossier_id), false) then
+    raise exception 'Les exercices d''un dossier ne se lisent que par son cabinet.' using errcode = '42501';
+  end if;
+  return (
+    select case
+      when d.mode_comptable = 'tresorerie' or not exists (select 1 from public.exercices e where e.dossier_id = d.id)
+        then extract(year from p_date)::integer
+      when (select count(*) from public.exercices e where e.dossier_id = d.id and p_date between e.debut and e.fin) = 1
+        then (select extract(year from e.fin)::integer from public.exercices e
+               where e.dossier_id = d.id and p_date between e.debut and e.fin)
+      when not exists (select 1 from public.exercices e where e.dossier_id = d.id and p_date between e.debut and e.fin)
+           and p_date <= public.frontiere_validation(d.id)
+        then extract(year from p_date)::integer
+    end
+    from public.dossiers d
+    where d.id = p_dossier_id and p_date between date '1000-01-01' and date '9999-12-31');
+end;
 $$;
 
 revoke execute on function public.exercice_de_la_date(uuid, date) from public, anon;
 grant execute on function public.exercice_de_la_date(uuid, date) to authenticated;
 
 comment on function public.exercice_de_la_date(uuid, date) is
-  'Le millésime de l''exercice d''une date (ligne 42) : son année en trésorerie et pour un dossier en engagement qui n''a rien déclaré, l''exercice déclaré qui la contient sinon. Nul hors des exercices, ou pour un dossier que l''appelant ne suit pas.';
+  'Le millésime de l''exercice d''une date (ligne 42) : son année en trésorerie et pour un dossier en engagement qui n''a rien déclaré, l''exercice déclaré qui la contient sinon. Nul hors des exercices ; un dossier que l''appelant ne suit pas se refuse (42501, REPET6-Q1).';
 
 -- La double authentification exigée : appliquée avant celle-ci, sa policy restrictive sur la table neuve, à l'identique.
 do $deux_facteurs$

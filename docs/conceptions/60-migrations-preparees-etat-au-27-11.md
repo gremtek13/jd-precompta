@@ -77,7 +77,7 @@ de `droitsAcces`, qui compte huit formes conformes au lieu de sept (celle que B1
 `restauration.sql` IDENTIQUE (111 tables à 284, 128 au bout). Un seul écart réel : `fonctionsDuDossierParDAutres`.
 
 **Ce que la répétition a trouvé : les deux lectures d'EXD2 rendent le vide là où toute fonction d'un dossier refuse
-(REPET6-Q1).** `bornes_de_l_exercice(dossier, millésime)` et `exercice_de_la_date(dossier, date)`, `security definer` et ouvertes à
+(REPET6-Q1, tranchée (A) le 04/12/2026 : elles refusent désormais en 42501, la préparée corrigée dans son fichier).** `bornes_de_l_exercice(dossier, millésime)` et `exercice_de_la_date(dossier, date)`, `security definer` et ouvertes à
 `authenticated`, filtrent par `admin_du_dossier` : à qui ne suit pas le dossier, elles rendent le vide sans erreur — le même que
 pour un dossier qui n'existe pas, rien n'est appris —, quand `fonctionsDuDossierParDAutres` exige de toute fonction d'un dossier,
 hors de six prédicats nommés, le refus en 42501 : 8 en faute, les deux fonctions sous les quatre profils (le chef d'un autre
@@ -123,7 +123,7 @@ simulé. Le résumé dit le bilan des balayages. Ses « communs » reçoivent le
 | 15 | AFF2, `affectation_du_resultat` (hors BNC) | à coller | — | `AFFECTATION_PREVUE`, `AFFECTATION_EXPORTEE` | l'accord |
 | 16 | INV4, `provisions` (hors BNC) | à coller | 13 | `INVENTAIRE_PREVU` | INV8 |
 | 17 | INV3, `validation_de_l_inventaire` (hors BNC) | par l'outil | 13 | `INVENTAIRE_PREVU`, `INVENTAIRE_EXPORTE` | INV8 ; avant tout autre remplaçant de `valider_exercice` |
-| 18 | EXD2, `exercices_du_dossier` | par l'outil | — | `EXERCICES_DECALES_PREVUS` | EXD3 (à écrire), EXD-Q1 à Q8, **REPET6-Q1** ; hors de REPET-Q3 |
+| 18 | EXD2, `exercices_du_dossier` | par l'outil | — | `EXERCICES_DECALES_PREVUS` | EXD3 (à écrire), EXD-Q1 à Q8 (REPET6-Q1 (A) faite) ; hors de REPET-Q3 |
 | 19 | PC6, `plan_depuis_la_balance` | à coller | la levée de son drapeau et le déploiement | `PLAN_DEPUIS_LA_BALANCE_PREVU`, levé et déployé AVANT le collage | hors de REPET-Q3 |
 | 20 | C7, `deux_facteurs_exiges` | à coller ; retour en deux temps | en dernier | `DEUX_FACTEURS_EXIGES_EXPORTE` ; `DEUX_FACTEURS_EXIGES_EN_BASE` (quatorze Edge Functions) | SEC2-Q1 : après le MVP |
 | — | e7a, `facture_internationale` | à coller | — | `FACTURE_INTERNATIONALE_EXPORTEE` | REPET-Q1 (B) : rebasée à son collage, après le MVP |
@@ -132,7 +132,7 @@ simulé. Le résumé dit le bilan des balayages. Ses « communs » reçoivent le
    d'abord, qui retient 6 à 10 ; 10 après 6, `send-email` déployée avec sa constante levée ; 13, 16 et 17 ensemble (INV8) ; 11, 14
    et 15 sur l'accord ; 12 avec E6Q8-Q1. Après chacune : son fichier rangé dans `supabase/schema/` sous sa version, ses drapeaux
    levés dans le même commit, sa ligne retirée du tableau, les trois contrôles de l'export, ses essais et `rls.sql` rejoués.
-2. **18 et 19 hors de la séance** : EXD2 avec EXD3, REPET6-Q1 tranchée ; PC6 après la levée de son drapeau et le déploiement.
+2. **18 et 19 hors de la séance** : EXD2 avec EXD3 (REPET6-Q1 tranchée (A) et faite le 04/12/2026) ; PC6 après la levée de son drapeau et le déploiement.
 3. **20 en dernier**, après le MVP (SEC2-Q1).
 4. **e7a** rebasée à son collage (REPET-Q1 (B)), après le MVP.
 
@@ -296,7 +296,7 @@ vit dans la grappe, se pose ou se remet à zéro selon la base que l'on juge.
 | 15 | `20261112233000_affectation_du_resultat` (AFF2, hors BNC) | `813e441e` · 73 704 | pose `affectations_du_resultat`, `lignes_d_affectation`, une colonne du brouillon et ses paires | à coller | — | `AFFECTATION_PREVUE`, `AFFECTATION_EXPORTEE` | l'accord | 58/58, 13 sur 13 | idem |
 | 16 | `20261112230000_provisions` (INV4, hors BNC) | `22ff51e4` · 53 111 | pose `provisions` | à coller | 13 | `INVENTAIRE_PREVU` | INV8 | 74/74, 8 sur 8 | idem |
 | 17 | `20261112235000_validation_de_l_inventaire` (INV3, hors BNC) | `39e5c3f5` · 105 135 | remplace `valider_exercice` (65df5e35…), `empreinte_exercice_forme_2`, `fichier_fige` (5e7016c0…) ; pose `inventaires_declares` | par l'outil | 13 ; avant tout autre remplaçant de `valider_exercice` (le filet de 261 ne le remplace pas) | `INVENTAIRE_PREVU`, `INVENTAIRE_EXPORTE` | INV8 | 71/71 (2 EN ATTENTE : 16), 25 sur 25 | 77/77, 26 sur 26 |
-| 18 | `20261112210000_exercices_du_dossier` (EXD2) | `8c279d73` · 32 192 | pose `exercices` et l'extension `btree_gist` | par l'outil (aucun retrait ; l'en-tête ne le dit pas) | — | `EXERCICES_DECALES_PREVUS` | EXD3 (à écrire), EXD-Q1 à Q8 ; **REPET6-Q1** (ses deux lectures, à 284) ; hors de REPET-Q3 | 63/63 ; son retour garde `btree_gist` (voulu) | 63/63 |
+| 18 | `20261112210000_exercices_du_dossier` (EXD2) | `44335c3f` · 33 421 | pose `exercices` et l'extension `btree_gist` | par l'outil (aucun retrait ; l'en-tête ne le dit pas) | — | `EXERCICES_DECALES_PREVUS` | EXD3 (à écrire), EXD-Q1 à Q8 ; REPET6-Q1 (A) tranchée, ses deux lectures refusent en 42501 (04/12/2026) ; hors de REPET-Q3 | 70/70 ; son retour garde `btree_gist` (voulu) | 63/63 |
 | 19 | `20261111241000_plan_depuis_la_balance` (PC6) | `6b6ed989` · 11 765 | remplace `enregistrer_a_nouveaux` | à coller | la levée de son drapeau et le déploiement | `PLAN_DEPUIS_LA_BALANCE_PREVU` | hors de REPET-Q3 | 26/26 | 26/26 |
 | 19 ter c | **en production le 29/11/2026 (265)**, `20261129063258_consommations_de_l_assistant` (ASSIST-Q1, préparée sous 20261127232000) | `92731bb6` · 19 605 | pose `consommations_de_l_assistant` (sous RLS, sans policy permissive, aucun droit aux rôles de l'API), sa garde, `consommation_de_l_assistant(p_depuis)` ; la restrictive `deux_facteurs` quand 20 est déjà là | par l'outil | — ; avant ou après 20 (la restrictive posée par la boucle de 20, ou par elle) | `CONSOMMATION_TENUE_PAR_LA_FONCTION` (l'application et `agent-comptable`, levés dans le commit qui range le fichier ; la fonction déployée avant la fusion) | l'accord, avec le déploiement de `agent-comptable` ; ASSIST1-Q1 à Q3 ne changent pas son texte | 8/8 ; sa suppression 4/4 ; `validationExercice` 250/250 avec la ligne du contrôle 141 (249/250 sans) | 8/8 et 4/4 dans a, b et m |
 | 19 quater | **en production le 29/11/2026 (266, collée)**, `20261128220000_remplacement_des_journees_assurance_maladie` (NOE4R-Q2, préparée sous 20261127215500) | `d578b16a` · 31 775 | pose `remplacements_assurance_maladie` (la trace), `remplacer_journees_assurance_maladie` ; épingle cinq fonctions à leur empreinte, dont celle de 19 ter | à coller (un `delete` dans le corps de sa fonction) | 19 ter (en production, 262 ; refusée sans elle) ; avant ou après 20 | `REMPLACEMENT_DES_JOURNEES_PREVU` | NOE4RQ2-Q1 à Q4 ; la lecture du client « Banque » présentée au cabinet | 35/35 ; sa suppression 7/7 | idem |
@@ -458,7 +458,9 @@ touchent. L'inventaire ne nomme que des objets : la version des lignes d'histori
 
 - **B1-Q1**, « Oui, après C4a » (l'accord relayé le 03/12/2026) : B1, B2, B4, B7 et LM6 en production le même jour (285 à 289) ;
   B3b (10) collée par le cabinet le 04/12/2026 (290).
-- **REPET6-Q1** (03/12/2026, en tête) : les deux lectures d'EXD2 rendent le vide à qui ne suit pas le dossier ; retient 18 avec EXD3.
+- **REPET6-Q1**, tranchée (A) le 04/12/2026, « refuser comme toute fonction d'un dossier » : les deux lectures d'EXD2 refusent en
+  42501 (`seules 18` : `exercicesDuDossier` 70/70, `fonctionsDuDossierParDAutres` 524 appels, 0 en faute, 131 fonctions) ; 18 reste
+  retenue par EXD3.
 - **REPET-Q1 (B)** : e7a se rebase à son collage, après le MVP.
 - **NOE4RQ2-Q1 à Q4** (19 quater) ; **SEC2-Q1** (20, après le MVP) ; **INV8** (13, 16, 17) ; **E6Q8-Q1** (12) ; **EXD-Q1 à Q8** et
   EXD3 (18) ; l'accord pour 11, 14 et 15 ; 18 et 19 hors de REPET-Q3 (B).

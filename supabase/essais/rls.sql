@@ -133,7 +133,7 @@
 --      ATTENTE ». Le reste : `stocks.sql`, sur une réplique.
 --   6quaterdecies. Les EXERCICES DÉCLARÉS D'UN DOSSIER (EXD2, ligne 42 ; bloc EX, en fin de fichier) : EX1 à EX3 — le chef
 --      lit l'exercice qu'il a déclaré dans un dossier jetable en engagement (contrôle positif), le client qui y a un accès
---      rien, ni par la table ni par `bornes_de_l_exercice`, ni l'anonyme ; le client ne déclare rien, ni par la fonction ni
+--      rien par la table, `bornes_de_l_exercice` le refuse en 42501 (REPET6-Q1), ni l'anonyme ; le client ne déclare rien, ni par la fonction ni
 --      en direct, et ne réécrit rien ; le catalogue — et trois mutations ; avant la migration `exercices_du_dossier`, une
 --      ligne « EN ATTENTE ». Le reste : `exercicesDuDossier.sql`, sur une réplique.
 --   6quindecies. Les PROVISIONS (INV4, ligne 35 ; bloc PV, en fin de fichier) : PV1 à PV3 — le chef lit la provision
@@ -10468,7 +10468,8 @@ end $st$;
 -- contrôle d'accès d'abord. La garde, la suite, la période figée et la batterie civile se rejouent dans
 -- `exercicesDuDossier.sql` (réplique seulement).
 --   EX1. Le chef déclare un exercice dans un dossier jetable en engagement, auquel le client a un accès, et le lit (le
---        contrôle POSITIF) ; le client n'en lit rien, ni par la table ni par `bornes_de_l_exercice` ; l'anonyme non plus.
+--        contrôle POSITIF) ; le client n'en lit rien par la table, et `bornes_de_l_exercice` le refuse en 42501 (REPET6-Q1) ;
+--        l'anonyme non plus.
 --   EX2. Le client ne déclare pas par la fonction (42501, sous ses mots), ni en direct (42501, la RLS), et ne réécrit rien.
 --   EX3. Le catalogue : la RLS active, une seule policy permissive, à authenticated, `admin_du_dossier` des deux côtés.
 -- Trois mutations, qui doivent mordre : M-EX1 (la lecture élargie au client « membre »), M-EX2 (la policy fermée : le chef
@@ -10480,7 +10481,7 @@ declare
   chef   uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   jetable uuid := 'e0d20000-0000-4000-8000-0000000000a1';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
-  chef_lit bigint; du_client bigint; bornes_du_client bigint; de_l_anon text; par_la_fonction text; en_direct text;
+  chef_lit bigint; du_client bigint; bornes_du_client text; de_l_anon text; par_la_fonction text; en_direct text;
   reecrites bigint; elargie bigint; fermee bigint; ecrite_elargie text; n bigint; erreur text; construit boolean := false;
   verdicts jsonb := '[]'::jsonb; mutations jsonb := '[]'::jsonb;
 begin
@@ -10505,7 +10506,11 @@ begin
     set local role authenticated;
     perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
     select count(*) into du_client from exercices where dossier_id = jetable;
-    select count(*) into bornes_du_client from bornes_de_l_exercice(jetable, 2027);
+    -- Les bornes refusent le client en 42501, comme toute fonction d'un dossier (REPET6-Q1 (A) : elles rendaient le vide).
+    begin
+      select count(*)::text into bornes_du_client from bornes_de_l_exercice(jetable, 2027);
+    exception when others then bornes_du_client := sqlstate || ' ' || sqlerrm;
+    end;
     reset role;
     begin
       set local role anon;
@@ -10515,10 +10520,10 @@ begin
     end;
     reset role;
     perform set_config('request.jwt.claims', '', true);
-    verdicts := verdicts || jsonb_build_object('controle', 'EX1. le chef lit l''exercice qu''il a déclaré dans le dossier jetable (le contrôle positif) ; le client, qui y a un accès, n''en lit rien (ni la table, ni les bornes), ni l''anonyme',
+    verdicts := verdicts || jsonb_build_object('controle', 'EX1. le chef lit l''exercice qu''il a déclaré dans le dossier jetable (le contrôle positif) ; le client, qui y a un accès, n''en lit rien (ni la table ; les bornes le refusent en 42501), ni l''anonyme',
       'cible', 'exercices',
-      'observe', 'le chef : ' || chef_lit || ' | le client : ' || du_client || ' ligne(s), ' || bornes_du_client || ' borne(s) | l''anonyme : ' || coalesce(de_l_anon, '?'),
-      'ok', chef_lit = 1 and du_client = 0 and bornes_du_client = 0 and de_l_anon = '0');
+      'observe', 'le chef : ' || chef_lit || ' | le client : ' || du_client || ' ligne(s), bornes : ' || coalesce(bornes_du_client, '?') || ' | l''anonyme : ' || coalesce(de_l_anon, '?'),
+      'ok', chef_lit = 1 and du_client = 0 and bornes_du_client = '42501 Les exercices d''un dossier ne se lisent que par son cabinet.' and de_l_anon = '0');
 
     -- EX2 : le client ne déclare ni ne réécrit.
     begin
