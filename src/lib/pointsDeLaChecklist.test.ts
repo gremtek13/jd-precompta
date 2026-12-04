@@ -41,7 +41,7 @@ function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
     reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: [], declarationsTva: [],
     declarationsPartielles: false, facturesEmises: [], transmissions: [], jumellesPartielles: false, info: null, infoInconnue: null,
     anneesCloturees: [], ouverture: null, ouvertureIncomplete: null, aNouveaux: [], soldesReportes: [], entreesDeLOuvertureIncompletes: null,
-    ventesFacturees: null, facturesSources: SANS_FACTURE_SOURCE, caisse: CAISSE_PAS_EN_BASE, entreesDeLaCaisseIncompletes: null,
+    ventesFacturees: null, facturesSources: SANS_FACTURE_SOURCE, caisse: CAISSE_PAS_EN_BASE, entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null,
     entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' }, assuranceMaladie: null, ...o,
   }
 }
@@ -1402,5 +1402,32 @@ describe('pointsDeLaChecklist — les chèques du passage d’année (BNC-027, B
   it('se tait en engagement et sous un exercice précédent validé', () => {
     expect(point(donnees({ lignes }), { ...CONTEXTE, anneesValidees: [2025] })?.nb).toBe(0)
     expect(point(donnees({ lignes }), { ...CONTEXTE, modele: { ...CONTEXTE.modele, mode: 'engagement' } })?.nb).toBe(0)
+  })
+})
+
+// DAS2 : le point de l'an dernier, et son silence quand les CATÉGORIES (ou les pièces) ne sont pas lues en entier — une catégorie
+// non lue ferait manquer le poste d'une pièce d'honoraires, donc un bénéficiaire : le point se tait plutôt que de compter moins.
+describe('la DAS2 de l’an dernier', () => {
+  const RETRO: Categorie = { id: 'c-retro', dossier_id: null, code: 'retro', libelle: 'Rétrocessions', ordre: 3, compte_comptable: '622600', poste_2035: 'Honoraires rétrocédés' }
+  const retrocession: Piece = {
+    id: 'r1', dossier_id: 'd1', uploaded_by: null, source: 'upload', storage_path: 'd1/r1.pdf', nom_fichier: 'r1.pdf', storage_hash: null,
+    date_piece: '2025-03-01', tiers: 'Remplaçante fictive', montant_ht: 3000, montant_tva: 0, montant_ttc: 3000, devise: 'EUR', montant_devise: null,
+    taux_change: null, conversion_source: null, categorie_id: 'c-retro', sous_dossier_id: null, type_piece: 'achat', statut: 'validee',
+    confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
+    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+    created_at: '2025-03-01T09:00:00Z', updated_at: '2025-03-01T09:00:00Z',
+  }
+  const paiement = ligne({ id: 'm-r1', date: '2025-03-10', montant: -3000, statut: 'rapprochee', piece_id: 'r1' })
+  const FEVRIER: ContexteDeLaChecklist = { ...CONTEXTE, aujourdHui: '2026-02-10', moisEcoules: 1, premierJourDuMois: '2026-02-01' }
+  const das2 = (o: Partial<DonneesDeLaChecklist>) => pointsDeLaChecklist(
+    donnees({ piecesValidees: [retrocession], categories: [RETRO], lignes: [paiement], ...o }), FEVRIER,
+  ).tousLesPointsATraiter.find((x) => x.id === 'das2-a-deposer')
+  it('compte le bénéficiaire au-delà du seuil, lu en entier', () => {
+    expect(das2({})?.nb).toBe(1)
+    expect(das2({})?.detail).toContain('Remplaçante fictive')
+  })
+  it('se tait quand les catégories ou les pièces sont lues en partie', () => {
+    expect(das2({ entreesDeLaDas2Incompletes: 'les catégories : 1 000 lues sur 1 200' })?.nb).toBe(0)
+    expect(das2({ entreesDeLaDas2Incompletes: 'les catégories : 1 000 lues sur 1 200' })?.detail).toBeUndefined()
   })
 })

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ajouterJours, ajouterMois, anneeDe, anneeEtMoisEcoules, anneeLocaleDe, aujourdHuiAParis, aujourdHuiSql, cleFournisseur, dateAParis, comptesParMois, dateLocaleDe, dernierJourDuMois, formatDate, formatMoney, formaterPrixUnitaire, jourDe, moisDe, nomUnique, premierJourDuMoisCourant } from './format'
+import { ajouterJours, ajouterMois, anneeDe, anneeEtMoisEcoules, anneeLocaleDe, aujourdHuiAParis, aujourdHuiSql, cleFournisseur, dateAParis, comptesParMois, dateLocaleDe, dernierJourDuMois, formatDate, formatMoney, formaterPrixUnitaire, jourDe, motsDIdentite, moisDe, nomUnique, premierJourDuMoisCourant } from './format'
 
 // Ces primitives existent pour une raison précise : trois calculs de dates de l'application
 // passaient par `new Date(...)` puis `toISOString()`, ce qui rendait la veille du bon jour dès que
@@ -525,5 +525,22 @@ describe('formaterPrixUnitaire — un prix ne s’arrondit jamais à l’afficha
 
   it('un prix à plus de deux décimales n’est pas celui de `formatMoney` : celui-ci l’arrondirait', () => {
     expect(formatMoney(0.123456)).not.toBe(formaterPrixUnitaire(0.123456))
+  })
+})
+
+describe('motsDIdentite — les mots qui pourraient désigner un tiers (état de la DAS2)', () => {
+  // Le premier mot EST la clé de `cleFournisseur`, tiers par tiers : même normalisation, même liste, aucune seconde règle.
+  const TIERS = [
+    'MARTIN Claire', 'Dr Claire Martin', 'C.P.A.M. Marseille', 'S.A.R.L. Dupont', 'Siège Institut national de la propriété industrielle',
+    'Villa Estello', 'Transmedical / et redevient', 'Élodie Béranger', 'ulys', 'Cabinet Dupuis ; associés', '', 'm sa', 'SELARL Lefèvre Lefèvre',
+  ]
+  it('le premier est la clé de cleFournisseur, pour chaque tiers', () => {
+    for (const t of TIERS) expect(motsDIdentite(t)[0] ?? null, t).toBe(cleFournisseur(t))
+    expect(motsDIdentite(null)).toEqual([])
+  })
+  it('rend tous les mots, distincts, dans leur ordre, sans les formes ni les lieux', () => {
+    expect(motsDIdentite('MARTIN Claire')).toEqual(['martin', 'claire'])
+    expect(motsDIdentite('Dr Claire Martin')).toEqual(['claire', 'martin'])
+    expect(motsDIdentite('SELARL Lefèvre Lefèvre Paris')).toEqual(['lefevre'])
   })
 })

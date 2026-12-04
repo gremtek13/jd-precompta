@@ -228,7 +228,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       declarationsTva: [], declarationsPartielles: false, facturesEmises, transmissions: [], jumellesPartielles: false,
       facturesSources: ventes.sources, info: null, infoInconnue: null, anneesCloturees: [], ouverture: null, ouvertureIncomplete: null,
       aNouveaux: [], soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: lectureDuReleve, caisse: a.caisseLue,
-      entreesDeLaCaisseIncompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
+      entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
       assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
     }, {
       assujettiTva: false, periodiciteTva: 'mensuelle', statutTva: null, modele: MODELE, frontiere: null, anneesValidees: [],

@@ -31,12 +31,12 @@ const ETAT: Extract<EtatDas2, { etat: 'calcule' }> = {
   etat: 'calcule', annee: 2025, millesime: MILLESIME,
   aDeclarer: [{
     cle: 'claire', noms: ['Claire Martin'], plusieursNoms: false, retrocessionsCentimes: 270_000, honorairesCentimes: 0,
-    totalCentimes: 270_000, sirenLu: null, aSaisir: ['profession', 'adresse', 'SIRET'], pieces: [piece('p1', 270_000)],
+    totalCentimes: 270_000, sirenLu: null, aSaisir: ['profession', 'adresse', 'SIRET'], pieces: [piece('p1', 270_000)], peutEtreLeMeme: [],
   }],
   pourMemoire: [{
     cle: 'dupuis', noms: ['Cabinet Dupuis', 'Dupuis expertise'], plusieursNoms: true, retrocessionsCentimes: 0,
     honorairesCentimes: 180_000, totalCentimes: 180_000, sirenLu: '123456789', aSaisir: ['profession', 'adresse', 'SIRET'],
-    pieces: [piece('p2', 90_000), piece('p3', 90_000)],
+    pieces: [piece('p2', 90_000), piece('p3', 90_000)], peutEtreLeMeme: [],
   }],
   sansBeneficiaire: [{ id: 'p4', tiers: null, date_piece: '2025-03-04', nature: 'honoraires', centimes: 50_000 }],
   sansPaiementConnu: [], sansMontant: [],
@@ -82,6 +82,29 @@ describe('EtatDas2Card', () => {
     expect(lignes[1].textContent).toContain('vérifiez qu’il s’agit d’un seul bénéficiaire')
     expect(document.body.textContent).toContain('1 bénéficiaire à déclarer')
     expect(document.body.textContent).toContain('Payées sans bénéficiaire lu — à compléter, comptées à part (1)')
+    // Aucune paire signalée : aucune attention.
+    expect(document.body.textContent).not.toContain('peut-être d’un même bénéficiaire')
+  })
+
+  it('deux lignes peut-être d’un même bénéficiaire : l’attention, la somme réunie et le seuil, sur chacune ; l’export la porte', () => {
+    const ligne = (cle: string, nom: string, autre: string, autreNom: string) => ({
+      cle, noms: [nom], plusieursNoms: false, retrocessionsCentimes: 150_000, honorairesCentimes: 0, totalCentimes: 150_000,
+      sirenLu: null, aSaisir: ['profession', 'adresse', 'SIRET'], pieces: [piece(`p-${cle}`, 150_000)],
+      peutEtreLeMeme: [{ cle: autre, noms: [autreNom], motsCommuns: ['claire', 'martin'], reunisCentimes: 300_000, auDessusDuSeuil: true }],
+    })
+    const etat: Extract<EtatDas2, { etat: 'calcule' }> = {
+      ...ETAT, aDeclarer: [], sansBeneficiaire: [], totalCentimes: 300_000,
+      pourMemoire: [ligne('claire', 'Dr Claire Martin', 'martin', 'MARTIN Claire'), ligne('martin', 'MARTIN Claire', 'claire', 'Dr Claire Martin')],
+    }
+    render(<EtatDas2Card dossierId="d1" etat={etat} />)
+    const note = screen.getByRole('note')
+    expect(note.textContent).toContain('1 paire de lignes peut-être d’un même bénéficiaire — dont 1 qui, réunie, dépasserait le seuil.')
+    expect(note.textContent).toContain('homonymes')
+    const lignes = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    expect(lignes[0].textContent).toContain('Peut-être le même bénéficiaire que « MARTIN Claire » (mot commun : claire, martin) — réunies : 3\u202f000,00\u00a0€, au-dessus du seuil.')
+    expect(lignes[1].textContent).toContain('que « Dr Claire Martin »')
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter l’état (CSV)' }))
+    expect(telechargements[0].contenu).toContain('réunies : 3000,00 €, au-dessus du seuil')
   })
 
   it('le tri ordonne l’affichage, jamais l’export, qui porte l’état entier', () => {

@@ -87,7 +87,7 @@ function lecture(o: Partial<LectureDeLaChecklist>): LectureDeLaChecklist {
     lettragesManuels: [], vehicules: [], declarationsTva: [], declarationsPartielles: false, facturesEmises: [], transmissions: [],
     jumellesPartielles: false, info: INFO, infoInconnue: null, anneesCloturees: [], ouverture: null, ouvertureIncomplete: null,
     aNouveaux: [], soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: null, facturesSources: SANS_FACTURE_SOURCE,
-    caisse: { dossierId: D, enBase: false, lignes: [], complete: false, motif: null }, entreesDeLaCaisseIncompletes: null,
+    caisse: { dossierId: D, enBase: false, lignes: [], complete: false, motif: null }, entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null,
     entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' }, assuranceMaladie: null,
     lectureIncomplete: null, piecesIncompletes: null, inventaireIncomplet: null, clotureInconnue: null, soldesReportesIncomplets: null,
     ventesIncompletes: null, ...o,

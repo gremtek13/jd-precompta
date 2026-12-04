@@ -58711,3 +58711,13 @@ table** : c'est une évaluation AJOUTÉE sans pièce (conception 64, § 5), qui 
 (`compteDuDirigeant`, nouvelle prop obligatoire), la trace pour motif, gardée en base et imprimée par l'état, jamais au FEC ; le
 cabinet relit et passe sous les refus, la confirmation et le verrou d'hier. Une évaluation déjà passée pour l'exercice se dit. Huit
 mutations tuées (une neuvième, équivalente, survit : le bouton est déjà retenu). BLANCH-Q1 (le poste), BLANCH-Q2 (l'option de 2 %).
+
+### 04/12/2026 — LA DAS2 : LE POINT SE TAIT SUR DES CATÉGORIES LUES EN PARTIE, ET PEUT-ÊTRE LE MÊME BÉNÉFICIAIRE SOUS DEUX CLÉS
+
+Deux défauts connus de l'état préparatoire (`lib/etatDas2.ts`). Un : le point `das2-a-deposer` de la Vue d'ensemble comptait sur
+des catégories lues en partie — une catégorie non lue fait manquer le poste d'une pièce d'honoraires, donc un bénéficiaire. Un champ
+sans défaut, `entreesDeLaDas2Incompletes` (les pièces validées et les catégories, comme `entreesDeLOuvertureIncompletes`), posé par
+`checklistLecture.ts` ; le point se tait. Deux : « MARTIN Claire » (clé « martin ») et « Dr Claire Martin » (clé « claire ») faisaient
+deux lignes sous le seuil. `cleFournisseur` intacte ; `motsDIdentite` (format.ts, son premier mot confronté à la clé) donne tous les
+mots, et deux clés qui en partagent un (hors titres d'un praticien, propres à l'état) se signalent l'une à l'autre, la somme réunie et
+le seuil dits à l'écran et dans une colonne du CSV ; rien ne se réunit, les homonymes se signalent aussi. Neuf mutations tuées.
