@@ -14,7 +14,7 @@ import { porteUneSourceDeVente, rattachementDesVentes } from './ventesFactureesD
 import { journalDeLOperation, operationsDe, referenceDeLaCaisse, type OperationsDeCaisse } from './controlesDeLaCaisse'
 import type { AcquisitionDuBien } from './amortissements'
 import {
-  champsDeLaTvaDUneFacture, champsDeLOuvertureEclatee, champsDesANouveaux, champsDUneEcritureLibre, champsDUneRegularisation, champsDUneDotation, champsDUneLiquidation, champsDUneOperationDeCaisse,
+  champsDeLaTvaDUneFacture, champsDeLOuvertureEclatee, champsDesANouveaux, champsDUneEcritureLibre, champsDUneRegularisation, champsDUneSortie, champsDUneDotation, champsDUneLiquidation, champsDUneOperationDeCaisse,
   champsDUnEncaissement, champsDUnePiece, champsDUneSourceNonLue, champsDUnForfait, champsDUnMouvementDesEncaissements,
   champsDUnMouvementDuReleve, champsDUnPaiementPersonnel, partsDesReglementsALaDate, type ChampsBnc, type ChoixChampsBnc,
   type EncaissementDuRegistre, type FactureDuClient, type LigneACaracteriser, type ModeRglt, type NatureOperation,
@@ -26,6 +26,7 @@ import {
   ECRITURES_LIBRES_ABSENTES, indexDesEcrituresLibres, libellesSaisisDesComptes, posteDeLaLigneLibre, referenceDeLEcritureLibre,
   type EcritureLibreDesExports, type EcrituresLibresDesExports,
 } from './ecrituresLibresDesExports'
+import { estUneLigneDeSortie, referenceDeLaSortie } from './sortiesDesExports'
 import {
   categorieDesFraisBancaires, POSTE_AMORTISSEMENTS, POSTE_ARRONDIS_TVA_CHARGE, POSTE_ARRONDIS_TVA_PRODUIT, POSTE_AUTRES_IMPOTS,
   POSTE_COTISATIONS, POSTE_INDEMNITES_KM, POSTE_VENTES_FACTUREES,
@@ -543,6 +544,9 @@ function posteDeLaLigne(
     case 'facture': return AUCUN_POSTE
     case 'ouverture-eclatee': return AUCUN_POSTE
     case 'inventaire': return AUCUN_POSTE
+    // Le complément de dotation de l'année, jusqu'à la veille de la sortie : CH, comme une dotation ; le 657, le 757 et les comptes
+    // de bilan, aucun poste — la plus ou moins-value se déclare en CB ou CK (lib/sortieDImmobilisation.ts), jamais par une ligne.
+    case 'sortie': return l.compte === plan.dotations_amortissements ? posteDuMoteur(POSTE_AMORTISSEMENTS) : AUCUN_POSTE
     case 'libre': {
       // Le poste que l'expert a saisi sur la ligne (EL-Q2 (A)), jamais deviné du compte ; hors de la 2035, aucun.
       const ecriture = x.ecrituresLibres.get(rows[0].ecriture_libre_id ?? '')
@@ -607,6 +611,7 @@ function champsDeLEcriture(e: EcritureANumeroter, x: ContexteDesChamps): ChampsB
     case 'ouverture-eclatee': return champsDeLOuvertureEclatee(date, lignes, choix)
     case 'inventaire': return champsDUneRegularisation(date, lignes, choix)
     case 'libre': return champsDUneEcritureLibre(date, lignes, choix)
+    case 'sortie': return champsDUneSortie(date, lignes, choix)
     case 'paiement-personnel': {
       const id = premiere.cotisation_id ?? ''
       return champsDUnPaiementPersonnel(cotisations.find((c) => c.id === id) ?? { id, paiement_personnel_le: null }, lignes)
@@ -687,6 +692,11 @@ const champsDeLaLigne = (c: ChampsBnc, id: string): ChampsBncDeLaLigne => ({
 // l'application, ou le libellé saisi d'un compte qu'elle ne nomme que par son numéro (`libellesSaisisDesComptes`). Une ligne
 // dont l'écriture libre n'est pas dans ce que l'appelant a lu — ou toute ligne qui en cite une, les écritures libres absentes —
 // reste dehors, jamais devinée : la validation la retient.
+// L'ÉCRITURE DE LA SORTIE D'UNE IMMOBILISATION (SORTIE3 ; conception 63, § 8 ; lib/sortiesDesExports.ts), le drapeau de la
+// migration n° 30 levé, de même : une écriture par sortie, au jour de la sortie, au journal des opérations diverses ; sa pièce, la
+// sortie du registre à ce jour (« Sortie d'immobilisation du JJ/MM/AAAA »), PieceDate cette date ; la clé `sortie|sortie|date`.
+// EcritureLib reste le libellé que la composition a écrit (la nature de la sortie et le bien, jamais l'acquéreur). Tout s'en tire
+// de la ligne : aucun paramètre de plus.
 // Les autres écritures sans pièce — le reste d'une pièce supprimée — restent dehors, et `absenceFec` les chiffre.
 //
 // UNE OPÉRATION DE LA CAISSE (ligne 26.6, étape C3b ; lib/controlesDeLaCaisse.ts) fait UNE écriture : les lignes qui la
@@ -817,6 +827,11 @@ export function numeroterFec(
         continue
       }
       cle = `libre|${e.ecriture_libre_id}|${e.date}`
+    } else if (estUneLigneDeSortie(e)) {
+      // L'écriture de la sortie d'une immobilisation (SORTIE3), le drapeau de la migration n° 30 levé : une écriture par sortie et
+      // par date — la base n'en écrit qu'une, au jour de la sortie, sans autre source (`ecritures_brouillon_sortie_sans_autre_source`).
+      // Drapeau baissé, une ligne qui la porterait reste dehors, comme hier.
+      cle = `sortie|${e.sortie_id}|${e.date}`
     } else {
       horsFec.push(e)
       continue
@@ -885,6 +900,11 @@ export function numeroterFec(
         const libre = libreById.get(rows[0].ecriture_libre_id)!
         return { cle, sorte: 'libre', pieceId: null, rows, ordre, journal: 'OD' as const, pieceDate: libre.date,
           pieceRef: referenceDeLEcritureLibre(libre), reglement: null }
+      }
+      if (!pieceId && estUneLigneDeSortie(rows[0])) {
+        // Au journal des opérations diverses ; sa pièce, la sortie du registre à son jour (`referenceDeLaSortie`).
+        return { cle, sorte: 'sortie', pieceId: null, rows, ordre, journal: 'OD' as const, pieceDate: rows[0].date,
+          pieceRef: referenceDeLaSortie(rows[0].date), reglement: null }
       }
       if (!pieceId) {
         const mouvement = mouvementById.get(rows[0].ligne_bancaire_id!)!

@@ -58879,3 +58879,20 @@ trois appels qui passent l'absence en dur et retient le drapeau ; les scanners d
 (dix-huit arguments) suivent. Sept mutations ; une survivante d'abord (la garde « à saisir » de CC), tuée par un cas de plus.
 VEH2035-Q1 à Q3 au cabinet.
 
+
+## 04/12/2026 — LE BRANCHEMENT DES ÉCRITURES DE LA SORTIE D'UNE IMMOBILISATION (SORTIE3, DERRIÈRE SON DRAPEAU)
+
+Tout derrière `ECRITURES_DES_SORTIES_PREVUES` baissé, sans migration. Le drapeau et les trois rôles passent dans `lib/rolesDeLaSortie.ts`
+(sans import d'exécution : la lecture du plan les lit sans tirer le moteur du registre ; `ecrituresDeLaSortie.ts` les redit). **Le plan** :
+`rolesLusAuPlan` et `planDeLaReponse` exigent les trois rôles le drapeau levé, sous leurs racines et sans préfixe (le patron du change) ;
+leurs libellés dans `libelleCompteTenu` (le CompteLib du FEC). **Le FEC et la piste d'audit** : une sorte `sortie` (clé
+`sortie|sortie|date`, journal OD, PieceRef « Sortie d'immobilisation du JJ/MM/AAAA », `lib/sortiesDesExports.ts`), le complément de dotation
+sous le poste des amortissements, le 657 et le 757 sans poste (la plus-value va en CB ou CK) ; `absenceFec` et `rupturesPisteAudit` ne la
+comptent plus. **Aucun paramètre neuf aux moteurs** : tout se tire de la ligne (sa date est le jour de la sortie, son libellé celui de la
+composition, jamais l'acquéreur, qui n'est gardé nulle part) — les 154 appels de `numeroterFec` restent tels quels. **L'état** d'une sortie
+(`lib/etatDeLaSortieEcrite.ts`, pur) : à écrire, à jour, à réécrire (le multiensemble compte, sens, centimes ET libellé, et la date), à
+retirer, validée, refusée dans l'ordre de la base (à venir, dotation de l'année encore écrite, plan sans les rôles, nature). **L'écran** :
+« Écrire la sortie » (ou la réécrire, ou retirer) dans `SortieDUnBien`, sous son verrou `ecritureEnCours`, `ecrire_sortie_d_immobilisation`
+seule ; l'onglet lit les lignes `sortie_id` (`lireLesEcrituresDesSorties`, `absentes` sans appel le drapeau baissé) et reçoit le `mode`.
+Prouvé : `ecrituresDesSortiesBranchees.test.ts` joue les deux états (deux mutations tuées), le FEC fictif et le FEC au plan inchangés.
+Restent avant de lever le drapeau : la sauvegarde (la colonne), la demande de validation, la garde des biens, l'assistant ; SORTIE4-Q1 à Q3 ouvertes.

@@ -10,12 +10,19 @@ import {
   refusDeLaSortieGardee, SAISIE_DE_SORTIE_VIDE, saisieDeLaSortieEnBase, type ConditionsLues, type SaisieDeLaSortie,
 } from '../../lib/sortieDImmobilisationVue'
 import type { Immobilisation } from '../../lib/types'
+import {
+  confirmationDeLaSortieEcrite, ecrituresAEnvoyer, libelleDuGesteDeLaSortie, phraseDeLaSortieEcrite, type EtatDeLaSortieEcrite,
+} from '../../lib/etatDeLaSortieEcrite'
 
 // LA SORTIE D'UN BIEN DU REGISTRE, À L'ÉCRAN (conception 63, § 6, SORTIE2), montée par l'onglet Immobilisations sous
 // `SORTIE_D_IMMOBILISATION_PREVUE` seulement. La règle et les mots vivent dans lib/sortieDImmobilisationVue.ts ; ici, l'affichage et
 // les trois gestes — sortir, corriger, retirer —, chacun sous le verrou `sortieEnCours`, son erreur lue et dite, sa ligne relue
 // (`.select('id').maybeSingle()` : aucune ligne, « changée depuis, ou refusée »), puis la relecture de l'onglet avant de relâcher.
 // Une lecture partielle (`gestesRetenus`) n'offre aucun geste.
+// L'ÉCRITURE DE LA SORTIE (SORTIE3, le branchement) : sous `ECRITURES_DES_SORTIES_PREVUES` seulement — baissé, l'onglet passe
+// `ecriture` nul et rien n'en est dit. Son état et ses mots dans lib/etatDeLaSortieEcrite.ts ; le geste, « Écrire la sortie »
+// (ou la réécrire, ou retirer celle qui n'est plus attendue), appelle `ecrire_sortie_d_immobilisation` seule, sous son verrou
+// `ecritureEnCours`, son refus dit avant le clic, son erreur lue et dite, l'onglet relu avant de relâcher.
 
 interface Props {
   dossierId: string
@@ -32,14 +39,20 @@ interface Props {
   /** La relecture de l'onglet, attendue avant de relâcher le verrou. */
   relire: () => Promise<void>
   fermer: () => void
+  /** L'état de l'écriture de la sortie gardée, tout ce qui la juge lu en entier ; nul le drapeau baissé, sans sortie gardée, ou
+   *  sur une lecture partielle. */
+  ecriture: EtatDeLaSortieEcrite | null
+  /** Pourquoi les écritures des sorties n'ont pas été lues en entier, sinon nul. */
+  ecritureIllisible: string | null
 }
 
 const NATURES: readonly NatureDeLaSortie[] = ['cession', 'mise_au_rebut', 'retrait']
 
-export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobilisations, conditions, anneesValidees, gestesRetenus, relire, fermer }: Props) {
+export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobilisations, conditions, anneesValidees, gestesRetenus, relire, fermer, ecriture, ecritureIllisible }: Props) {
   const [saisie, setSaisie] = useState<SaisieDeLaSortie>(sortie ? saisieDeLaSortieEnBase(sortie) : SAISIE_DE_SORTIE_VIDE)
   const [message, setMessage] = useState<string | null>(null)
   const sortieEnCours = useRef(false)
+  const ecritureEnCours = useRef(false)
   const [enCours, setEnCours] = useState(false)
 
   const jugement = jugerLaSaisie(bien, saisie, anneesValidees)
@@ -102,6 +115,28 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
     }
   }
 
+  async function ecrireLaSortie() {
+    if (ecritureEnCours.current || sortieEnCours.current || gestesRetenus || !sortie || ecriture === null) return
+    const lignes = ecrituresAEnvoyer(ecriture)
+    if (lignes === null) return
+    if (!window.confirm(confirmationDeLaSortieEcrite(bien.libelle, ecriture))) return
+    ecritureEnCours.current = true
+    setEnCours(true)
+    setMessage(null)
+    try {
+      const { error } = await supabase.rpc('ecrire_sortie_d_immobilisation', { p_sortie_id: sortie.id, p_ecritures: lignes })
+      if (error) {
+        setMessage(messageErreur(error, 'L’écriture de la sortie n’a pas été écrite.'))
+        return
+      }
+      await relire()
+    } finally {
+      ecritureEnCours.current = false
+      setEnCours(false)
+    }
+  }
+
+  const gesteDeLEcriture = ecriture ? libelleDuGesteDeLaSortie(ecriture) : null
   const proposition = exercice && exercice.refus.length === 0 ? propositionDeLExercice(exercice, conditions) : null
   return (
     <form onSubmit={enregistrer} aria-label={`Sortie du registre de ${bien.libelle}`}>
@@ -173,6 +208,8 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
       )}
       <p className="muted">{PHRASE_DE_L_ETALEMENT}</p>
       <p className="muted">{PHRASE_DES_ECRITURES}</p>
+      {sortie && ecriture && <p className={ecriture.etat === 'refusee' ? 'muted' : undefined} data-ecriture-de-la-sortie>{phraseDeLaSortieEcrite(ecriture)}</p>}
+      {sortie && ecritureIllisible && <p className="muted">{ecritureIllisible}</p>}
       {gestesRetenus && <p className="muted">{gestesRetenus}</p>}
       {gardee.corriger && <p className="muted">{gardee.corriger}</p>}
       {message && <p className="error-text" role="alert">{message}</p>}
@@ -184,6 +221,9 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
         )}
         {sortie && !gestesRetenus && !gardee.retirer && (
           <button type="button" className="btn btn-danger btn-sm" disabled={enCours} onClick={retirer}>Retirer la sortie</button>
+        )}
+        {sortie && !gestesRetenus && gesteDeLEcriture && (
+          <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={ecrireLaSortie}>{gesteDeLEcriture}</button>
         )}
         <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={fermer}>Fermer</button>
       </div>

@@ -1,6 +1,5 @@
 import { amortissementCumuleCentimes, compteAmortissement, dotationAEcrire, rang360, refusDuCumulRepris, type BienAmortissable } from './amortissements'
 import { anneeDe, formatDate } from './format'
-import type { DefinitionRoleComptable } from './planComptable'
 import { LIBELLES_DES_SORTIES, refusDeLaSortie, type SortieAJuger } from './sortieDImmobilisation'
 import type { ModeComptable } from './types'
 
@@ -33,19 +32,9 @@ import type { ModeComptable } from './types'
 // Le bien entier, toujours : la quote-part d'un bien mixte et la base plafonnée d'un véhicule ne jouent que dans la 2035 (SORTIE-Q2
 // (A)). Aucune ligne nulle. Aucun compte en dur : ceux du plan du dossier (`ComptesDeLaSortie`), et ceux du bien (sa nature).
 
-/** Le drapeau de la migration n° 30 (`ecritures_des_sorties`) : levé le jour de son collage, dans le même commit que la lecture des
- *  rôles neufs au plan (`rolesLusAuPlan`) et l'écran. Jusque-là, rien ne lit ce module. */
-export const ECRITURES_DES_SORTIES_PREVUES: boolean = false
-
-// LES TROIS RÔLES NEUFS du catalogue (`roles_comptables`), au plan de chaque dossier par défaut — tels que la migration les insère
-// (ecrituresDeLaSortie.test.ts les confronte). Les racines suivent la numérotation du règlement ANC n° 2022-06 (657, 757, 462), seule.
-export const ROLES_DE_LA_SORTIE = [
-  { role: 'valeur_des_immobilisations_cedees', racines: ['657'], compteDefaut: '657000', libelleDefaut: 'Valeurs comptables des immobilisations incorporelles et corporelles cédées', prefixeAuxiliaireDefaut: null, ordre: 360 },
-  { role: 'produits_des_cessions', racines: ['757'], compteDefaut: '757000', libelleDefaut: "Produits des cessions d'immobilisations incorporelles et corporelles", prefixeAuxiliaireDefaut: null, ordre: 370 },
-  { role: 'creances_sur_cessions', racines: ['462'], compteDefaut: '462000', libelleDefaut: "Créances sur cessions d'immobilisations", prefixeAuxiliaireDefaut: null, ordre: 380 },
-] as const satisfies readonly DefinitionRoleComptable[]
-
-export type CleRoleDeLaSortie = (typeof ROLES_DE_LA_SORTIE)[number]['role']
+// Le drapeau et les trois rôles vivent dans lib/rolesDeLaSortie.ts, que la lecture du plan (lib/planComptable.ts) importe sans tirer
+// ce module ni le moteur du registre ; ils se redisent ici pour les appelants d'hier.
+export { ECRITURES_DES_SORTIES_PREVUES, ROLES_DE_LA_SORTIE, type CleRoleDeLaSortie } from './rolesDeLaSortie'
 
 /** Les comptes du PLAN du dossier que l'écriture emploie ; aucun n'a de défaut ici. */
 export interface ComptesDeLaSortie {

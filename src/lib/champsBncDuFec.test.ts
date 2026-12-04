@@ -6,7 +6,7 @@ import * as champs from './champsBncDuFec'
 import {
   LIENS_DU_RELEVE, MODE_DU_MOYEN, MODES_REGLEMENT, NATURES_OPERATION, REGLES_DES_SORTES, SANS_REGLEMENT, SEPARATEUR_DU_POSTE,
   champsDeLaTvaDUneFacture, champsDeLOuvertureEclatee, champsDesANouveaux, champsDUnEncaissement, champsDUneDotation, champsDUneLiquidation,
-  champsDUneEcritureLibre, champsDUneRegularisation,
+  champsDUneEcritureLibre, champsDUneSortie, champsDUneRegularisation,
   champsDUnForfait, champsDUnMouvementDesEncaissements, champsDUnMouvementDuReleve, champsDUneOperationDeCaisse,
   champsDUnePiece, champsDUnPaiementPersonnel, identificationDuClient, modeRgltDuReleve, natOpDeLaLigne, reglementsDeLaPieceALaDate,
   type ChampsBnc, type ChoixChampsBnc, type EncaissementDuRegistre, type FactureDuClient, type LigneACaracteriser,
@@ -629,6 +629,7 @@ describe('aucun nom ne paraît dans les quatre valeurs', () => {
       () => champsDeLOuvertureEclatee('2026-01-01', lignes(), choix()),
       () => champsDUneRegularisation(parmi(['2026-12-31', '2027-01-01']), lignes(), choix()),
       () => champsDUneEcritureLibre(parmi(['2026-12-31', '2027-01-01']), lignes(), choix()),
+      () => champsDUneSortie('2026-06-01', lignes(), choix()),
       () => champsDUnPaiementPersonnel({ id: 'e', paiement_personnel_le: '2026-02-15' }, lignes()),
       () => champsDeLaTvaDUneFacture(fac(), '2026-03-31', lignes(), choix()),
       () => champsDUnEncaissement(enc(), fac(), lignes()),
@@ -713,9 +714,9 @@ describe('le scanner des sortes d’écriture du FEC', () => {
   it('chaque sorte que numeroterFec distingue a sa règle, et chaque règle sa sorte', () => {
     const lecture = lireLesSortes(fec, composition)
     expect(fautesDesRegles(lecture, REGLES_DES_SORTES)).toEqual([])
-    // Le plancher : quatorze sortes depuis les écritures libres (EL3), treize depuis les régularisations d'inventaire (INV3),
+    // Le plancher : quinze sortes depuis l'écriture de la sortie d'une immobilisation (SORTIE3) ; quatorze depuis les écritures libres (EL3), treize depuis les régularisations d'inventaire (INV3),
     // douze depuis l'éclatement de l'ouverture (MCB5) — une lecture devenue aveugle ne rendrait pas « zéro faute ».
-    expect(lecture.sortes.size).toBe(14)
+    expect(lecture.sortes.size).toBe(15)
     // Les quatre sorties hors du fichier — une ligne d'une vente à réécrire, une opération de caisse ou une écriture libre
     // que la lecture ne rend pas, le reste d'une pièce supprimée — n'ont pas de règle : elles ne sont pas dans le fichier.
     // Comptées : une cinquième serait une sorte à juger.

@@ -26,6 +26,7 @@ import {
 } from './planComptable'
 import { ROLES_DU_CHANGE, type CleRoleDuChange } from './rolesDuChange'
 import { ROLE_AUTRES_IMPOTS, type CleRoleAutresImpots } from './autresImpotsDesCotisations'
+import { ROLES_DE_LA_SORTIE, type CleRoleDeLaSortie } from './rolesDeLaSortie'
 import type { LigneDuPlanReglee, PlanLu } from './planDepuisLaBalance'
 import { nomDuRole } from './planDepuisLaBalanceVue'
 import { accorderLeGroupe } from './pluriel'
@@ -84,7 +85,7 @@ export interface SaisieDUnRole {
 
 /** Un rôle par rôle lu au plan : les deux du change n'y sont que le drapeau de leur migration levé (`rolesLusAuPlan`). */
 export type SaisieDuModele = Readonly<Record<CleRoleComptable, SaisieDUnRole>> & Readonly<Partial<Record<CleRoleDuChange, SaisieDUnRole>>>
-  & Readonly<Partial<Record<CleRoleAutresImpots, SaisieDUnRole>>>
+  & Readonly<Partial<Record<CleRoleAutresImpots, SaisieDUnRole>>> & Readonly<Partial<Record<CleRoleDeLaSortie, SaisieDUnRole>>>
 
 const estDeTiers = (role: CleRoleDuPlan): role is RoleDeTiers =>
   ROLES_COMPTABLES.some((r) => r.role === role && r.prefixeAuxiliaireDefaut !== null)
@@ -92,7 +93,7 @@ const estDeTiers = (role: CleRoleDuPlan): role is RoleDeTiers =>
 /** La définition d'un rôle du catalogue de la base, le drapeau du change levé ou non : un refus redit les mots de la base,
  *  qui connaît les deux rôles du change dans tous les cas — et celui des autres impôts (EXP58-Q6), lu le drapeau de sa
  *  migration levé seulement (`rolesLusAuPlan`). */
-const definitionDuRole = (role: CleRoleDuPlan) => [...ROLES_COMPTABLES, ...ROLES_DU_CHANGE, ROLE_AUTRES_IMPOTS].find((r) => r.role === role)!
+const definitionDuRole = (role: CleRoleDuPlan) => [...ROLES_COMPTABLES, ...ROLES_DU_CHANGE, ROLE_AUTRES_IMPOTS, ...ROLES_DE_LA_SORTIE].find((r) => r.role === role)!
 
 /** La saisie de départ : le modèle lu, rôle par rôle. Un compte que le plan lu ne porte pas reste vide : le refus des six
  *  chiffres le dit, jamais un défaut deviné. */

@@ -630,7 +630,7 @@ function PageDuDossier() {
               />
             )}
             {tab === 'immobilisations' && modele && (
-              <ImmobilisationsTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} plan={modele.plan} />
+              <ImmobilisationsTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} plan={modele.plan} mode={modele.mode} />
             )}
             {tab === 'cotisations' && modele && <CotisationsTab dossierId={id} modele={modele} />}
             {/* L'onglet Inventaire (ligne 35, INV5) : routable le drapeau levé seulement, monté en ENGAGEMENT seulement — un dossier
