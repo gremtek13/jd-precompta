@@ -6,7 +6,9 @@
 -- Ce qui se prouve ici : un dossier à un compte rend les mois de ses mouvements, comme hier ; à deux comptes, un mois n'est
 -- couvert que si chaque compte qui l'attend y porte un mouvement — le principal toujours (sans date d'ouverture), un autre
 -- compte depuis son premier mouvement, ou depuis son ouverture quand elle est dite, jusqu'à sa clôture ; le client sans
--- « Banque » reçoit la même couverture que le cabinet (des dates, rien d'autre) ; un inconnu se refuse (42501) ; le
+-- « Banque » reçoit la même couverture que le cabinet (des dates, rien d'autre) — depuis B6c (`lectures_du_client_resserrees`,
+-- préparée), sous « Dossier » seulement : sans elle il se refuse (42501), avec elle il la reçoit (le rang 12, joué dans cet
+-- état seul) ; un inconnu se refuse (42501) ; le
 -- catalogue (définisseur, `search_path`, exécution retirée à `anon`). Un dossier jetable du cabinet du dossier `test` (préfixe
 -- `cb140000-0000-4000-8000`), dont l'accès du client d'essai ne porte AUCUNE case ; chaque étape s'annule
 -- (`ANNULATION_ETAPE`), le jeu aussi (`ANNULATION_ESSAI_GLOBALE`), et « rien n'est resté » le relit. Aucune instruction de
@@ -31,6 +33,8 @@ declare
     insert into lignes_bancaires (dossier_id, compte_bancaire_id, date, libelle, montant)
     select '{DA}', 'cb140000-0000-4000-8000-0000000000b1', m::date, 'ESSAI MCB4 B', -20 from unnest('{MB}'::date[]) m;$p$;
   couverture constant text := $q$select coalesce(array_to_string(couverture_du_releve('{DA}'), ','), '')$q$;
+  -- B6c (`lectures_du_client_resserrees`) en base : la couverture suit la case « Dossier » de l'accès.
+  b6c constant boolean := to_regprocedure('public.fichier_de_ses_depots(text)') is not null;
 begin
   if not exists (select 1 from pg_proc where proname = 'couverture_du_releve' and prosrc like '%comptes_bancaires%') then
     perform set_config('essai.couverture_par_compte', jsonb_build_array(jsonb_build_object('rang', 0,
@@ -66,13 +70,19 @@ begin
         '{2026-03-10,2026-04-10}', 'null, null', '{2026-01-11,2026-03-11,2026-04-11}',
         $a$update comptes_bancaires set ouvert_le = '2026-03-01' where dossier_id = '{DA}' and principal;$a$, 'OK',
         '2026-01-01,2026-03-01,2026-04-01'),
-      (9, '9. le client sans aucune case reçoit la même couverture que le cabinet', 'client',
-        '{2026-01-10,2026-02-10,2026-03-10,2026-04-10}', 'null, null', '{2026-02-11,2026-04-11}', '', 'OK', '2026-01-01,2026-02-01,2026-04-01'),
+      (9, case when b6c then '9. le client sans aucune case se refuse (42501) : depuis B6c, la couverture suit « Dossier »'
+              else '9. le client sans aucune case reçoit la même couverture que le cabinet' end, 'client',
+        '{2026-01-10,2026-02-10,2026-03-10,2026-04-10}', 'null, null', '{2026-02-11,2026-04-11}', '',
+        case when b6c then '42501' else 'OK' end, case when b6c then '' else '2026-01-01,2026-02-01,2026-04-01' end),
+      (12, '12. … sa case « Dossier » cochée par le cabinet (B6c) : la même couverture que le cabinet', 'client',
+        '{2026-01-10,2026-02-10,2026-03-10,2026-04-10}', 'null, null', '{2026-02-11,2026-04-11}',
+        $a$select changer_droits_acces('{ACCA}', null, null, null, null, null, null, null, true);$a$, 'OK', '2026-01-01,2026-02-01,2026-04-01'),
       (10, '10. un inconnu se refuse', 'inconnu',
         '{2026-01-10}', null, null, '', '42501', ''),
       (11, '11. un dossier sans mouvement : un tableau vide', 'chef',
         '{}', null, null, '', 'OK', '')
     ) as t(rang, etape, profil, mois_p, b, mois_b, apres, attendu, rend)
+    where t.rang <> 12 or b6c
     loop
       v_code := 'OK'; v_obs := null;
       begin
@@ -83,7 +93,7 @@ begin
           execute replace(replace(replace(second, '{DA}', da), '{B}', e.b), '{MB}', e.mois_b);
         end if;
         if e.apres <> '' then
-          execute replace(e.apres, '{DA}', da);
+          execute replace(replace(e.apres, '{DA}', da), '{ACCA}', acces_a);
         end if;
         perform set_config('request.jwt.claims', json_build_object('sub',
           case e.profil when 'client' then client when 'inconnu' then inconnu else chef end, 'role', 'authenticated')::text, true);

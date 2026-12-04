@@ -238,6 +238,12 @@
 --      ni un compte d'un autre cabinet ne listent le logo d'un cabinet ; son équipe et le super-administrateur si ; un chemin
 --      d'une autre forme ne se lit par personne, et ne fait lever la liste pour personne ; le catalogue. Quatre mutations ;
 --      avant la migration, une ligne « EN ATTENTE » (S1bis et SM3 suivent l'un ou l'autre état).
+--  27. La lecture du dossier entier (bloc LD, en fin de fichier ; migration `lectures_du_client_resserrees`, B6c, B6-Q1 à Q8
+--      (A), PRÉPARÉE) : sur un dossier jetable, sans la case « Dossier » le client ne lit que ses dépôts (ses pièces, leur texte
+--      lu et leur fil, son document, leurs fichiers), aucune ligne des dix autres tables ; avec elle, tout, comme le chef (le
+--      contrôle positif) ; ses écritures au nom d'un autre ou sur la pièce du chef refusées en 42501, les siennes acceptées ; le
+--      catalogue. Sept mutations ; avant la migration, une ligne « EN ATTENTE ». Les blocs HD et OD posent, depuis, un accès
+--      « Dossier » et une pièce du client à son nom, pour juger le dépôt sous l'un et l'autre état.
 --
 -- Les écritures d'essai sont annulées par le mécanisme de sous-transaction de PL/pgSQL : un bloc
 -- `BEGIN ... EXCEPTION` est un point de reprise implicite, donc lever volontairement une exception à
@@ -3695,6 +3701,11 @@ begin
     insert into documents_divers (id, dossier_id, storage_path, nom_fichier, categorie, storage_hash) values
       (d, k, k || '/divers/signee.pdf', 'signee.pdf', 'autre', repeat('ab', 32));
     insert into memberships (user_id, dossier_id, role, email) values (client, c, 'client', 'rls-hd@example.test');
+    -- L'accès porte « Dossier » dès que la base a la case (B6a) : sous B6c (`lectures_du_client_resserrees`), la lecture des
+    -- honoraires déposés l'exige (B6-Q4), et ce bloc juge le dépôt, pas la case (le bloc LD la juge).
+    if exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass and a.attname = 'droit_dossier' and not a.attisdropped) then
+      execute format('update memberships set droit_dossier = true where user_id = %L and dossier_id = %L', client, c);
+    end if;
     insert into storage.objects (bucket_id, name, metadata) values ('pieces', chemin, '{"size": 10, "mimetype": "application/pdf"}');
     set local role authenticated;
     perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
@@ -13912,8 +13923,10 @@ begin
     perform set_config('request.jwt.claims', '', true);
     insert into dossiers (id, nom, cabinet_id) values (dossier, 'ESSAI RLS OD', cabinet);
     insert into memberships (user_id, dossier_id, role, email) values (client, dossier, 'client', 'rls-od@example.test');
-    insert into pieces (id, dossier_id, storage_path, nom_fichier) values
-      (piece, dossier, dossier::text || '/1764600000001-designe.pdf', 'designe.pdf');
+    -- La pièce est la sienne, comme tout dépôt du client depuis B6c (`lectures_du_client_resserrees` : l'auteur exigé) — sans
+    -- « Dossier », il ne lit le fichier d'une pièce que par elle, et la mutation M-OD1 doit le voir pour mordre.
+    insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier) values
+      (piece, dossier, client, dossier::text || '/1764600000001-designe.pdf', 'designe.pdf');
     insert into storage.objects (bucket_id, name, owner, owner_id, created_at)
     select 'pieces', dossier::text || '/' || f.nom, f.qui, f.qui::text, now() - f.age
       from (values ('1764600000000-orphelin.pdf', client, interval '0'), ('1764600000001-designe.pdf', client, interval '0'),
@@ -14348,6 +14361,352 @@ begin
   insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
     from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
 end $lg$;
+
+-- ══ LD. La lecture du dossier entier (B6, B6-Q1 à Q8 (A) ; migration `lectures_du_client_resserrees`, B6c, PRÉPARÉE) ══════
+-- Sous B6c, un accès client sans la case « Dossier » (B6a) ne lit plus que ses dépôts : les pièces dont il est l'auteur, leur
+-- texte lu et leur fil, le document qu'il a déposé, leurs fichiers dans le seau des pièces ; aucune ligne des dix tables que la
+-- case ouvre seule (ou avec le cabinet). Un accès « Dossier » lit le dossier entier, comme hier tout accès. Le jeu : un dossier
+-- jetable du cabinet du chef, où le chef et le client d'essai ont chacun déposé (le client, deux pièces : l'une a son texte lu,
+-- son fil et son fichier, l'autre rien), un document chacun, leurs fichiers au seau, et une ligne de chacune des dix autres
+-- tables ; on n'y compte que les lignes de ce dossier. supabase/essais/lecturesDuClientResserrees.sql en dit davantage (les
+-- quatre fonctions, l'orphelin du quart d'heure, l'équipe, le geste de la case, `returning`).
+--   LD1. Sans « Dossier », le client voit, relation par relation (les quatorze tables et le seau), ses dépôts et eux seuls.
+--   LD2. Avec « Dossier », il voit toutes les lignes du dossier (le contrôle POSITIF) ; le chef aussi.
+--   LD3. Sans « Dossier », ses écritures au nom d'un autre ou sur la pièce du chef se refusent en 42501 (une pièce sans auteur,
+--        une au nom du chef, un document au nom du chef, un texte lu et une précision sur la pièce du chef) ; les mêmes sur ses
+--        dépôts passent (le contrôle positif).
+--   LD4. Le catalogue : les vingt et une policies à authenticated seul ; `fichier_de_ses_depots` security definer, stable, son
+--        chemin, exécutée par authenticated, ni l'anonyme ni PUBLIC ; le jeu sans erreur, et rien de resté.
+-- Sept mutations, qui doivent mordre : M-LD1 (la branche de l'auteur ôtée de la lecture des pièces), M-LD2 (le déposant ignoré
+-- à la lecture des documents), M-LD3 (le déposant ignoré au dépôt d'un document), M-LD4 (la garde de la case retirée :
+-- « Dossier » vraie pour tout accès dans `client_du_dossier`, LD1 tombe sur les quinze relations), M-LD5 (la lecture du seau
+-- rendue à tout accès), M-LD6 (le dépôt d'une pièce sans l'auteur exigé), M-LD7 (une policy rendue à public : LD4 tombe). Avant
+-- la migration, une ligne dit que le bloc attend. Le récit : HISTORIQUE.md, « 04/12/2026 — B6C ».
+do $ld$
+declare
+  chef   uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
+  client uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  dossier uuid := 'b6c0d000-0000-4000-8000-0000000000d1';
+  acces uuid := 'b6c0d000-0000-4000-8000-0000000000a1';
+  piece_chef uuid := 'b6c0d000-0000-4000-8000-0000000000c1';
+  piece_client uuid := 'b6c0d000-0000-4000-8000-0000000000c2';
+  piece_nue uuid := 'b6c0d000-0000-4000-8000-0000000000c3';
+  demande uuid := 'b6c0d000-0000-4000-8000-0000000000f1';
+  categorie uuid := 'b6c0d000-0000-4000-8000-0000000000b1';
+  cabinet uuid;
+  -- Chaque relation que B6c récrit : les lignes du jeu qu'un accès sans « Dossier » lit (ses dépôts), puis toutes.
+  attendus constant jsonb := '{"pieces": [2, 3], "piece_textes_ocr": [1, 2], "piece_commentaires": [1, 2], "documents_divers": [1, 2],
+    "storage.objects": [2, 4], "cotisations_declarees": [0, 1], "references_annuelles": [0, 1], "references_postes_annuels": [0, 1],
+    "informations_dossier": [0, 1], "tiers_categories": [0, 1], "sous_dossiers": [0, 1], "categories": [0, 1],
+    "demandes_cabinet": [0, 1], "demandes_reponses": [0, 1], "relances_demandes": [0, 1]}';
+  -- Ce que la session voit du dossier jetable, et de lui seul, relation par relation.
+  q_vues constant text := $q$select jsonb_build_object(
+      'pieces', (select count(*) from public.pieces where dossier_id = $1),
+      'piece_textes_ocr', (select count(*) from public.piece_textes_ocr where dossier_id = $1),
+      'piece_commentaires', (select count(*) from public.piece_commentaires where dossier_id = $1),
+      'documents_divers', (select count(*) from public.documents_divers where dossier_id = $1),
+      'storage.objects', (select count(*) from storage.objects where bucket_id = 'pieces' and name like $1::text || '/%'),
+      'cotisations_declarees', (select count(*) from public.cotisations_declarees where dossier_id = $1),
+      'references_annuelles', (select count(*) from public.references_annuelles where dossier_id = $1),
+      'references_postes_annuels', (select count(*) from public.references_postes_annuels where dossier_id = $1),
+      'informations_dossier', (select count(*) from public.informations_dossier where dossier_id = $1),
+      'tiers_categories', (select count(*) from public.tiers_categories where dossier_id = $1),
+      'sous_dossiers', (select count(*) from public.sous_dossiers where dossier_id = $1),
+      'categories', (select count(*) from public.categories where dossier_id = $1),
+      'demandes_cabinet', (select count(*) from public.demandes_cabinet where dossier_id = $1),
+      'demandes_reponses', (select count(*) from public.demandes_reponses where dossier_id = $1),
+      'relances_demandes', (select count(*) from public.relances_demandes where dossier_id = $1))$q$;
+  -- Les vingt et une policies que B6c récrit en place, sous leur nom d'hier.
+  policies_de_b6c constant text[] := array['pieces_select', 'pieces_insert', 'piece_textes_ocr_select', 'piece_textes_ocr_insert',
+    'piece_commentaires_select', 'piece_commentaires_insert', 'membres peuvent lire leurs documents', 'membres peuvent deposer des documents',
+    'membres peuvent lire leurs cotisations', 'membres peuvent lire leurs references annuelles', 'membres peuvent lire leurs references postes',
+    'membres peuvent lire leurs informations', 'membres peuvent deposer leurs informations', 'membres peuvent modifier leurs informations',
+    'demandes_cabinet_lecture_membre', 'demandes_reponses_lecture_membre', 'relances_demandes_lecture_membre',
+    'tiers_categories_select', 'sous_dossiers_select', 'categories_select', 'pieces_storage_select'];
+  q_catalogue constant text := $q$select count(*) from pg_policy p
+     where p.polname = any ($1) and p.polroles = array['authenticated'::regrole]::oid[]
+       and p.polrelid in ('public.pieces'::regclass, 'public.piece_textes_ocr'::regclass, 'public.piece_commentaires'::regclass,
+         'public.documents_divers'::regclass, 'public.cotisations_declarees'::regclass, 'public.references_annuelles'::regclass,
+         'public.references_postes_annuels'::regclass, 'public.informations_dossier'::regclass, 'public.demandes_cabinet'::regclass,
+         'public.demandes_reponses'::regclass, 'public.relances_demandes'::regclass, 'public.tiers_categories'::regclass,
+         'public.sous_dossiers'::regclass, 'public.categories'::regclass, 'storage.objects'::regclass)$q$;
+  ecritures jsonb;
+  r record; vues jsonb; vues_chef jsonb; motif text; v_def text; n bigint; n_mutee bigint; en_faute int; muee text;
+  erreur text; construit boolean := false;
+  verdicts jsonb := '[]'::jsonb; mutations jsonb := '[]'::jsonb;
+begin
+  if to_regprocedure('public.fichier_de_ses_depots(text)') is null then
+    insert into rls_verdict values ('LD. la lecture du dossier entier : EN ATTENTE de la migration lectures_du_client_resserrees (B6c)',
+      'pieces, piece_textes_ocr, piece_commentaires, documents_divers, storage.objects et dix autres tables',
+      'absente : elle se juge dès que la migration y est', true);
+    return;
+  end if;
+  select ca.cabinet_id into cabinet from cabinet_admins ca where ca.user_id = chef and ca.role = 'comptable_en_chef'
+   order by ca.cabinet_id limit 1;
+  -- Les écritures de LD3 : {ce qu'elle tente, l'instruction, ce qu'on attend}. Aucune ne relit ce qu'elle écrit (`returning`
+  -- exigerait la lecture, qui refuserait d'elle-même : ici seul le dépôt juge).
+  ecritures := jsonb_build_array(
+    jsonb_build_array('une pièce sans auteur', format('insert into public.pieces (dossier_id, storage_path, nom_fichier) values (%L, %L, %L)',
+      dossier, dossier::text || '/n1.pdf', 'n1.pdf'), '42501'),
+    jsonb_build_array('une pièce au nom du chef', format('insert into public.pieces (dossier_id, uploaded_by, storage_path, nom_fichier) values (%L, %L, %L, %L)',
+      dossier, chef, dossier::text || '/n1.pdf', 'n1.pdf'), '42501'),
+    jsonb_build_array('sa pièce (le contrôle positif)', format('insert into public.pieces (dossier_id, uploaded_by, storage_path, nom_fichier) values (%L, %L, %L, %L)',
+      dossier, client, dossier::text || '/n1.pdf', 'n1.pdf'), 'ACCEPTÉ'),
+    jsonb_build_array('un document au nom du chef', format('insert into public.documents_divers (dossier_id, deposant, storage_path, nom_fichier, categorie) values (%L, %L, %L, %L, %L)',
+      dossier, chef, dossier::text || '/documents/n2.pdf', 'n2.pdf', 'attestation'), '42501'),
+    jsonb_build_array('son document, le déposant par défaut (le contrôle positif)', format('insert into public.documents_divers (dossier_id, storage_path, nom_fichier, categorie) values (%L, %L, %L, %L)',
+      dossier, dossier::text || '/documents/n2.pdf', 'n2.pdf', 'attestation'), 'ACCEPTÉ'),
+    jsonb_build_array('le texte lu de la pièce du chef', format('insert into public.piece_textes_ocr (piece_id, dossier_id, texte) values (%L, %L, %L)',
+      piece_chef, dossier, 'essai LD'), '42501'),
+    jsonb_build_array('le texte lu de sa pièce (le contrôle positif)', format('insert into public.piece_textes_ocr (piece_id, dossier_id, texte) values (%L, %L, %L)',
+      piece_nue, dossier, 'essai LD'), 'ACCEPTÉ'),
+    jsonb_build_array('une précision sur la pièce du chef', format('insert into public.piece_commentaires (dossier_id, piece_id, auteur_id, origine, texte) values (%L, %L, %L, %L, %L)',
+      dossier, piece_chef, client, 'client', 'essai LD'), '42501'),
+    jsonb_build_array('une précision sur sa pièce (le contrôle positif)', format('insert into public.piece_commentaires (dossier_id, piece_id, auteur_id, origine, texte) values (%L, %L, %L, %L, %L)',
+      dossier, piece_nue, client, 'client', 'essai LD'), 'ACCEPTÉ'));
+  begin
+    -- ── Le jeu : le dossier et l'accès posés par le propriétaire sans session (comme OD) ; le reste sous la session du chef
+    -- (les gardes des demandes et des catégories la lisent) ──
+    perform set_config('request.jwt.claims', '', true);
+    insert into dossiers (id, nom, cabinet_id) values (dossier, 'ESSAI RLS LD', cabinet);
+    insert into memberships (id, user_id, dossier_id, role, email) values (acces, client, dossier, 'client', 'rls-ld@example.test');
+    perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+    insert into pieces (id, dossier_id, uploaded_by, storage_path, nom_fichier) values
+      (piece_chef, dossier, chef, dossier::text || '/p1.pdf', 'p1.pdf'),
+      (piece_client, dossier, client, dossier::text || '/p2.pdf', 'p2.pdf'),
+      (piece_nue, dossier, client, dossier::text || '/p3.pdf', 'p3.pdf');
+    insert into piece_textes_ocr (piece_id, dossier_id, texte) values (piece_chef, dossier, 'essai LD 1'), (piece_client, dossier, 'essai LD 2');
+    insert into piece_commentaires (dossier_id, piece_id, auteur_id, origine, texte) values
+      (dossier, piece_chef, chef, 'cabinet', 'essai LD 1'), (dossier, piece_client, client, 'client', 'essai LD 2');
+    insert into documents_divers (dossier_id, deposant, storage_path, nom_fichier, categorie) values
+      (dossier, chef, dossier::text || '/documents/d1.pdf', 'd1.pdf', 'attestation'),
+      (dossier, client, dossier::text || '/documents/d2.pdf', 'd2.pdf', 'attestation');
+    -- Les fichiers, déposés il y a une heure (hors de la fenêtre du quart d'heure), chacun sous son déposant.
+    insert into storage.objects (bucket_id, name, owner, owner_id, created_at)
+    select 'pieces', dossier::text || '/' || f.nom, f.qui, f.qui::text, now() - interval '1 hour'
+      from (values ('p1.pdf', chef), ('p2.pdf', client), ('documents/d1.pdf', chef), ('documents/d2.pdf', client)) f(nom, qui);
+    insert into cotisations_declarees (dossier_id, echeance, montant_appele) values (dossier, date '2026-02-05', 1234.56);
+    insert into references_annuelles (dossier_id, annee, source, resultat_net, chiffre_affaires) values (dossier, 2025, 'saisie_manuelle', 61000, 98000);
+    insert into references_postes_annuels (dossier_id, annee, poste, montant) values (dossier, 2025, 'Loyer', 6000);
+    insert into informations_dossier (dossier_id) values (dossier);
+    insert into categories (id, dossier_id, code, libelle, compte_comptable) values (categorie, dossier, 'ESSAI_RLS_LD', 'Essai LD', '606300');
+    insert into tiers_categories (dossier_id, tiers_normalise, categorie_id) values (dossier, 'fournisseur essai ld', categorie);
+    insert into sous_dossiers (dossier_id, nom) values (dossier, 'Essai LD');
+    insert into demandes_cabinet (id, dossier_id, objet, attendu, auteur) values (demande, dossier, 'Le relevé', 'fichier', chef);
+    insert into demandes_reponses (dossier_id, demande_id, auteur, texte) values (dossier, demande, client, 'Le voici.');
+    insert into relances_demandes (dossier_id, demande_id, canal, relancee_par) values (dossier, demande, 'ecran', chef);
+    perform set_config('request.jwt.claims', '', true);
+    construit := true;
+
+    -- ── LD1 : sans « Dossier », ses dépôts seuls ──
+    update memberships set droit_dossier = false where id = acces;
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+    execute q_vues into vues using dossier;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    for r in select a.key, a.value from jsonb_each(attendus) a loop
+      verdicts := verdicts || jsonb_build_object('controle', 'LD1. sans « Dossier », le client ne lit que ses dépôts : ses pièces, leur texte lu, leur fil, son document, leurs fichiers ; aucune ligne des dix autres tables',
+        'cible', r.key, 'observe', coalesce(vues ->> r.key, '?') || ' vue(s), ses dépôts : ' || (r.value ->> 0),
+        'ok', (vues ->> r.key)::int = (r.value ->> 0)::int);
+    end loop;
+
+    -- ── LD3 : sans « Dossier », ses écritures, chacune dans sa sous-transaction ──
+    for r in select e ->> 0 as libelle, e ->> 1 as sql, e ->> 2 as attendu from jsonb_array_elements(ecritures) e loop
+      motif := null;
+      begin
+        set local role authenticated;
+        perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+        execute r.sql;
+        motif := 'ACCEPTÉ';
+        raise exception 'ANNULATION_ESSAI';
+      exception when others then
+        if motif is null then motif := sqlstate; end if;
+      end;
+      reset role;
+      perform set_config('request.jwt.claims', '', true);
+      verdicts := verdicts || jsonb_build_object('controle', 'LD3. sans « Dossier », ses écritures au nom d''un autre ou sur la pièce du chef se refusent (42501) ; les siennes passent',
+        'cible', r.libelle, 'observe', motif || ', attendu ' || r.attendu, 'ok', motif = r.attendu);
+    end loop;
+
+    -- ── M-LD1 à M-LD6 : chacune dans sa sous-transaction, sans « Dossier » ──
+    -- M-LD1 : la branche de l'auteur ôtée de la lecture des pièces — il lit la pièce du chef.
+    muee := null;
+    begin
+      alter policy pieces_select on public.pieces using (public.lit_le_dossier(dossier_id) or public.client_du_dossier(dossier_id, 'membre'));
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      execute q_vues into vues using dossier;
+      muee := vues ->> 'pieces';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-LD1 — la lecture des pièces sans la branche de l''auteur',
+      'attendu', 'les 3 pièces du dossier vues sans « Dossier »', 'observe', coalesce(muee, '?') || ' vue(s)', 'mord', coalesce(muee = '3', false));
+
+    -- M-LD2 : le déposant ignoré à la lecture des documents — il lit le document du chef.
+    muee := null;
+    begin
+      alter policy "membres peuvent lire leurs documents" on public.documents_divers
+        using (public.client_du_dossier(dossier_id, 'dossier') or public.client_du_dossier(dossier_id, 'membre'));
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      execute q_vues into vues using dossier;
+      muee := vues ->> 'documents_divers';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-LD2 — la lecture des documents sans le déposant',
+      'attendu', 'les 2 documents du dossier vus sans « Dossier »', 'observe', coalesce(muee, '?') || ' vu(s)', 'mord', coalesce(muee = '2', false));
+
+    -- M-LD3 : le déposant ignoré au dépôt d'un document — il en dépose un au nom du chef.
+    muee := null;
+    begin
+      alter policy "membres peuvent deposer des documents" on public.documents_divers with check (public.client_du_dossier(dossier_id, 'membre'));
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      execute ecritures -> 3 ->> 1;
+      muee := 'ACCEPTÉ';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then
+      if muee is null then muee := sqlstate; end if;
+      if sqlerrm <> 'ANNULATION_ESSAI' and sqlstate not in ('42501') then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-LD3 — le dépôt d''un document sans le déposant',
+      'attendu', 'un document au nom du chef accepté', 'observe', coalesce(muee, '?'), 'mord', coalesce(muee = 'ACCEPTÉ', false));
+
+    -- M-LD4 : la garde de la case retirée — « Dossier » vraie pour tout accès : LD1 tombe sur les quinze relations.
+    en_faute := null;
+    begin
+      v_def := pg_get_functiondef('public.client_du_dossier(uuid,text)'::regprocedure);
+      if position('when ''dossier'' then m.droit_dossier' in v_def) = 0 then
+        raise exception 'MUTATION_SANS_EFFET';
+      end if;
+      execute replace(v_def, 'when ''dossier'' then m.droit_dossier', 'when ''dossier'' then true');
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      execute q_vues into vues using dossier;
+      reset role;
+      select count(*) filter (where (vues ->> a.key)::int <> (a.value ->> 0)::int) into en_faute from jsonb_each(attendus) a;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-LD4 — la garde de la case retirée : « Dossier » vraie pour tout accès',
+      'attendu', 'LD1 en faute sur les 15 relations', 'observe', coalesce(en_faute::text, '?') || ' relation(s) en faute',
+      'mord', coalesce(en_faute = 15, false));
+
+    -- M-LD5 : la lecture du seau rendue à tout accès — il lit les fichiers du chef.
+    muee := null;
+    begin
+      alter policy pieces_storage_select on storage.objects
+        using (bucket_id = 'pieces' and (public.lit_le_dossier(((storage.foldername(name))[1])::uuid)
+                                          or public.client_du_dossier(((storage.foldername(name))[1])::uuid, 'membre')));
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      execute q_vues into vues using dossier;
+      muee := vues ->> 'storage.objects';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-LD5 — la lecture du seau des pièces rendue à tout accès',
+      'attendu', 'les 4 fichiers du dossier vus sans « Dossier »', 'observe', coalesce(muee, '?') || ' vu(s)', 'mord', coalesce(muee = '4', false));
+
+    -- M-LD6 : le dépôt d'une pièce sans l'auteur exigé — la pièce sans auteur passe.
+    muee := null;
+    begin
+      alter policy pieces_insert on public.pieces with check (
+        public.admin_du_dossier(dossier_id)
+        or (public.client_du_dossier(dossier_id, 'membre') and source = 'upload' and statut = 'a_valider' and categorie_id is null
+            and superpdp_invoice_id is null and lisible_path is null));
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      execute ecritures -> 0 ->> 1;
+      muee := 'ACCEPTÉ';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then
+      if muee is null then muee := sqlstate; end if;
+      if sqlerrm <> 'ANNULATION_ESSAI' and sqlstate not in ('42501') then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-LD6 — le dépôt d''une pièce sans l''auteur exigé',
+      'attendu', 'la pièce sans auteur acceptée', 'observe', coalesce(muee, '?'), 'mord', coalesce(muee = 'ACCEPTÉ', false));
+
+    -- ── LD2 : avec « Dossier », tout le dossier ; le chef aussi ──
+    update memberships set droit_dossier = true where id = acces;
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+    execute q_vues into vues using dossier;
+    perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+    execute q_vues into vues_chef using dossier;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    for r in select a.key, a.value from jsonb_each(attendus) a loop
+      verdicts := verdicts || jsonb_build_object('controle', 'LD2. avec « Dossier », le client lit tout le dossier, relation par relation (le contrôle positif) ; le chef aussi',
+        'cible', r.key, 'observe', 'le client : ' || coalesce(vues ->> r.key, '?') || ', le chef : ' || coalesce(vues_chef ->> r.key, '?')
+          || ', le dossier : ' || (r.value ->> 1),
+        'ok', (vues ->> r.key)::int = (r.value ->> 1)::int and (vues_chef ->> r.key)::int = (r.value ->> 1)::int);
+    end loop;
+
+    -- M-LD7 : une des policies rendue à public — LD4 tombe.
+    n_mutee := null;
+    begin
+      alter policy pieces_select on public.pieces to public;
+      execute q_catalogue into n_mutee using policies_de_b6c;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    mutations := mutations || jsonb_build_object('mutation', 'M-LD7 — la lecture des pièces rendue à public',
+      'attendu', 'LD4 tombe (20 policies à authenticated sur 21)', 'observe', coalesce(n_mutee::text, '?') || ' à authenticated',
+      'mord', coalesce(n_mutee = 20, false));
+
+    raise exception 'ANNULATION_ESSAI';
+  exception
+    when sqlstate 'P0001' then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlerrm); end if;
+    when others then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm);
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+
+  -- ── LD4 : le catalogue, le jeu, rien de resté ──
+  execute q_catalogue into n using policies_de_b6c;
+  verdicts := verdicts || jsonb_build_object('controle', 'LD4. le catalogue : les vingt et une policies que B6c récrit, à authenticated seul ; fichier_de_ses_depots security definer, stable, son chemin, aux connectés seuls ; le jeu sans erreur, et rien de resté',
+    'cible', 'le catalogue des policies, fichier_de_ses_depots, le dossier jetable',
+    'observe', n || ' policies à authenticated sur 21 | '
+      || (select p.prosecdef || '/' || p.provolatile::text || '/' || coalesce(array_to_string(p.proconfig, ','), '')
+            from pg_proc p where p.oid = 'public.fichier_de_ses_depots(text)'::regprocedure)
+      || ' | anon ' || has_function_privilege('anon', 'public.fichier_de_ses_depots(text)', 'execute')
+      || ' | authenticated ' || has_function_privilege('authenticated', 'public.fichier_de_ses_depots(text)', 'execute')
+      || ' | ' || case when construit and erreur is null then 'jeu sans erreur' else coalesce(erreur, 'non construit') end
+      || ' | restés : ' || ((select count(*) from dossiers where id = dossier)
+                            + (select count(*) from storage.objects where bucket_id = 'pieces' and name like dossier::text || '/%')),
+    'ok', n = 21
+      and (select p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=public']
+             from pg_proc p where p.oid = 'public.fichier_de_ses_depots(text)'::regprocedure)
+      and not has_function_privilege('anon', 'public.fichier_de_ses_depots(text)', 'execute')
+      and has_function_privilege('authenticated', 'public.fichier_de_ses_depots(text)', 'execute')
+      and not coalesce((select bool_or(a.grantee = 0) from pg_proc p cross join lateral aclexplode(p.proacl) a
+                         where p.oid = 'public.fichier_de_ses_depots(text)'::regprocedure), false)
+      and construit and erreur is null
+      and not exists (select 1 from dossiers where id = dossier)
+      and not exists (select 1 from memberships where id = acces)
+      and not exists (select 1 from storage.objects where bucket_id = 'pieces' and name like dossier::text || '/%'));
+
+  insert into rls_verdict select v.controle, v.cible, v.observe, v.ok
+    from jsonb_to_recordset(verdicts) as v(controle text, cible text, observe text, ok boolean);
+  insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
+    from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
+end $ld$;
 
 -- Le verdict, les deux moitiés dans UN seul tableau. Ce n'est pas une coquetterie de présentation :
 -- `execute_sql` ne rend que le résultat de la DERNIÈRE requête, donc en deux `select` le verdict des

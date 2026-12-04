@@ -71,6 +71,11 @@ begin
     insert into memberships (id, user_id, dossier_id, role, email, droit_documents) values
       (acces_d::uuid, client::uuid, dd::uuid, 'client', 'essai-documents-d@example.test', true),
       (acces_s::uuid, client::uuid, ds::uuid, 'client', 'essai-documents-s@example.test', false);
+    -- Les deux accès portent « Dossier » dès que la base a la case (B6a) : sous B6c, une demande ne se lit ni ne se répond
+    -- sans elle (B6-Q4, B6C-Q1), et ce fichier juge la suppression, pas la case (documentsCabinet.sql, l'étape 74).
+    if exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass and a.attname = 'droit_dossier' and not a.attisdropped) then
+      execute format('update memberships set droit_dossier = true where id in (%L, %L)', acces_d, acces_s);
+    end if;
 
     for e in
       with etapes (rang, etape, pose, pose_client, profil, requete, code, attendu) as (values

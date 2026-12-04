@@ -35,6 +35,14 @@ le corps d'`enregistrer_a_nouveaux` posé en CRLF (`d8a35aae` brut, `4ba4d3f5` s
 garde du retour lit sans eux. Retirée du tableau (19) : la chaîne joue 12 à 18, 23, 24, puis 20 ; restent ces dix et e7a.
 → HISTORIQUE.md, « 04/12/2026 — PC6 EN PRODUCTION (294) ».
 
+**B6c (25) au tableau**, préparée le 04/12/2026, « Après » 24 (B6a), jouée dans la chaîne après 24 et avant 20 (la double
+authentification en dernier) : vingt et une policies récrites en place, une fonction neuve, quatre récrites ; l'outil l'applique,
+son retour (un `drop function`) se colle. Ses gardes de tête lues en production à 294 : les vingt et une policies, les six
+fonctions qui ne viennent pas de B6a et les trois index sont ceux qu'elle attend. `seules 25` juste ; la chaîne d'alors (12 à 19,
+23, 24, 25, 20) juste — `fonctionsDuDossierParDAutres` 568 appels, 0 en faute, `rls.sql` 368 · 1 801 · 0 · 239 sur 239 au bout,
+343 · 1 531 · 0 · 207 sur 207 et 8 EN ATTENTE après les retours, la signature, le socle (85) et l'inventaire (4 014) du départ
+rendus. → HISTORIQUE.md, « 04/12/2026 — B6C : LE RESSERREMENT DES LECTURES DU CLIENT, PRÉPARÉ ».
+
 ## La répétition refaite à 284 (03/12/2026)
 
 Rien en production : des lectures du catalogue de la production seulement, pour les empreintes. Une copie de `replique_282` portée

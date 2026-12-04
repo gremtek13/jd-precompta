@@ -69,7 +69,10 @@ begin
     from pg_policy p where p.polrelid = 'public.piece_commentaires'::regclass and not (p.polname = 'deux_facteurs' and not p.polpermissive);
   verdicts := verdicts || jsonb_build_object('rang', 1, 'etape', '1. la policy de la restauration (insertion, authenticated seul, is_super_admin()), les trois d''hier à leur empreinte, aucune mise à jour, la RLS active',
     'observe', n || ' | ' || obs || ' | ' || obs2 || ' | RLS ' || (select c.relrowsecurity::text from pg_class c where c.oid = 'public.piece_commentaires'::regclass),
-    'ok', n = 1 and obs = '610103bdc75f7204a7ef3232e23b863d'
+    -- Sous B6c (`lectures_du_client_resserrees`, préparée), la lecture et l'insertion du client sont récrites en place : leur
+    -- empreinte suit ; la policy de la restauration, elle, ne change pas.
+    'ok', n = 1 and obs = case when to_regprocedure('public.fichier_de_ses_depots(text)') is not null
+                               then 'd8193dda017d8ef8bcdfbdbcc940e28d' else '610103bdc75f7204a7ef3232e23b863d' end
       and obs2 = 'piece_commentaires_delete=d,piece_commentaires_insert=a,piece_commentaires_restauration=a,piece_commentaires_select=r'
       and (select c.relrowsecurity from pg_class c where c.oid = 'public.piece_commentaires'::regclass));
 
@@ -98,6 +101,11 @@ begin
       from dossiers d where d.id = '001c7ed7-c23b-4590-901e-693489f8af24';
     insert into pieces (id, dossier_id, storage_path, nom_fichier) values (piece, dr, dr::text || '/essai-restau.pdf', 'essai-restau.pdf');
     insert into memberships (id, user_id, dossier_id, role, email) values (acces, client, dr, 'client', 'essai-restau@example.test');
+    -- L'accès porte « Dossier » dès que la base a la case (B6a) : sous B6c, sans elle, le client ne commente que ses propres
+    -- dépôts, et la pièce du jeu est celle du cabinet.
+    if exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass and a.attname = 'droit_dossier' and not a.attisdropped) then
+      execute format('update memberships set droit_dossier = true where id = %L', acces);
+    end if;
 
     -- 2. Le super-administrateur réinsère le commentaire du client, à sa date d'origine, puis celui d'un compte supprimé.
     set local role authenticated;

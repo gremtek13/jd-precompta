@@ -1108,10 +1108,13 @@ begin
       'observe', coalesce(obs, 'aucune'),
       'ok', coalesce(obs = 'pieces_jointes_ecartees_du_client(p_dossier_id uuid):true:s:search_path=public:jsonb:authenticated', false));
 
-    select position('admin_du_dossier(p_dossier_id)' in p.prosrc), position('client_du_dossier(p_dossier_id, ''membre'')' in p.prosrc),
+    -- Sous B6c (`lectures_du_client_resserrees`), l'accès client lu est « Dossier » (B6-Q4) : le même contrôle, à sa case.
+    select position('admin_du_dossier(p_dossier_id)' in p.prosrc),
+           position(case when to_regprocedure('public.fichier_de_ses_depots(text)') is not null
+                         then 'client_du_dossier(p_dossier_id, ''dossier'')' else 'client_du_dossier(p_dossier_id, ''membre'')' end in p.prosrc),
            position('raise exception' in p.prosrc), position('pieces_jointes_ecartees' in p.prosrc)
       into n, m, k, rendu from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'pieces_jointes_ecartees_du_client';
-    verdicts := verdicts || jsonb_build_object('controle', '38b. elle vérifie l''accès — le cabinet du dossier, ou TOUT accès client (« membre ») — avant de lire la table',
+    verdicts := verdicts || jsonb_build_object('controle', '38b. elle vérifie l''accès — le cabinet du dossier, ou TOUT accès client (« membre » ; sous B6c, « Dossier ») — avant de lire la table',
       'observe', 'cabinet au caractère ' || coalesce(n::text, '?') || ', accès client au ' || coalesce(m::text, '?')
         || ', refus au ' || coalesce(k::text, '?') || ', première lecture au ' || coalesce(rendu::text, '?'),
       'ok', coalesce(n > 0 and m > 0 and k > greatest(n, m) and rendu > k, false));
@@ -1264,6 +1267,10 @@ begin
       -- Mutation 49c : le refus de l'autre dossier rejoué avec un accès du client posé sur ce dossier.
       begin
         insert into memberships (user_id, dossier_id, role) values (client, dossier_autre, 'client');
+        -- Sous B6c, la lecture exige « Dossier » (B6c, B6-Q4) : l'accès posé la porte dès que la base a la case (B6a).
+        if exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass and a.attname = 'droit_dossier' and not a.attisdropped) then
+          execute format('update memberships set droit_dossier = true where user_id = %L and dossier_id = %L', client, dossier_autre);
+        end if;
         set local role authenticated;
         perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
         rendu_autre := pieces_jointes_ecartees_du_client(dossier_autre);

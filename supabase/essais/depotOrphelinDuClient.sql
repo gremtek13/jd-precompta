@@ -111,6 +111,19 @@ begin
     return 'mutée';
   end
   $m$;
+  -- La case « Dossier » d'un accès, cochée dès que la base la porte (B6a) : depuis B6c (`lectures_du_client_resserrees`), la
+  -- lecture du seau ne rend à un accès sans elle que ses propres dépôts (et son orphelin du quart d'heure), et la suppression de
+  -- l'API relit l'objet sous elle ; la case cochée, la policy du déposant reste la seule juge de ce qui se retire.
+  create function pg_temp.cocher_la_case_dossier(p_acces text) returns text language plpgsql as $c$
+  begin
+    if not exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass and a.attname = 'droit_dossier'
+                    and not a.attisdropped) then
+      return 'sans case';
+    end if;
+    execute format('update public.memberships set droit_dossier = true where id = %L', p_acces);
+    return 'cochée';
+  end
+  $c$;
   -- Le prédicat de la policy, tel que le catalogue le porte, jugé sur une ligne CONSTRUITE (hors de la table : ses policies de
   -- lecture ne s'y appliquent pas, et le prédicat se juge seul), sous la session de l'appelant.
   create function pg_temp.predicat_sur(p_nom text) returns text language plpgsql as $f$
@@ -151,6 +164,8 @@ begin
                ('{ACCES1}', '{CLIENT}', '{DA}', 'client', 'essai-depot-client@exemple.invalid'),
                ('{ACCES2}', '{SECOND}', '{DA}', 'client', 'essai-depot-second@exemple.invalid'),
                ('{ACCES3}', '{SECOND}', '{DB}', 'client', 'essai-depot-second@exemple.invalid')$q$, 'OK', null),
+      ('j1b', 'jeu', 'la case « Dossier » des trois accès, dès que la base la porte (B6a) : la policy du déposant seule juge de ce qui se retire', 'proprietaire', null,
+        $q$select pg_temp.cocher_la_case_dossier('{ACCES1}') §§ select pg_temp.cocher_la_case_dossier('{ACCES2}') §§ select pg_temp.cocher_la_case_dossier('{ACCES3}')$q$, 'OK', null),
       ('j2', 'jeu', 'les lignes de A : une pièce, une pièce et sa version lisible, une pièce que la validation figera, un document', 'proprietaire', null,
         $q$insert into pieces (id, dossier_id, storage_path, nom_fichier, lisible_path, storage_hash) values
             ('{PD}', '{DA}', '{DA}/1764600000001-designe.pdf', 'designe.pdf', null, repeat('1', 64)),

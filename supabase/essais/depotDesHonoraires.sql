@@ -119,6 +119,11 @@ begin
   insert into documents_divers (id, dossier_id, storage_path, nom_fichier, categorie, storage_hash) values
     (dk, k, k || '/divers/signee.pdf', 'signee.pdf', 'autre', hash_dk);
   insert into memberships (user_id, dossier_id, role, email) values (client::uuid, c, 'client', 'essai-lm8@example.test');
+  -- L'accès est celui du dirigeant : la case « Dossier » cochée dès que la base la porte (B6a) — depuis B6c
+  -- (`lectures_du_client_resserrees`), les honoraires déposés ne se lisent que sous elle.
+  if exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass and a.attname = 'droit_dossier' and not a.attisdropped) then
+    execute format('update memberships set droit_dossier = true where user_id = %L and dossier_id = %L', client, c);
+  end if;
   r := pg_temp.essayer(super, format($q$select designer_dossier_du_cabinet(%L, %L)$q$, cabinet, k));
   perform pg_temp.noter(1, 'le chef désigne le dossier du cabinet (LM1)', 'OK:' || k, r);
   insert into lettres_de_mission (id, dossier_id, dossier_client_id, missions, honoraires, date_effet, premier_exercice,
