@@ -58910,3 +58910,16 @@ retirer, validée, refusée dans l'ordre de la base (à venir, dotation de l'ann
 seule ; l'onglet lit les lignes `sortie_id` (`lireLesEcrituresDesSorties`, `absentes` sans appel le drapeau baissé) et reçoit le `mode`.
 Prouvé : `ecrituresDesSortiesBranchees.test.ts` joue les deux états (deux mutations tuées), le FEC fictif et le FEC au plan inchangés.
 Restent avant de lever le drapeau : la sauvegarde (la colonne), la demande de validation, la garde des biens, l'assistant ; SORTIE4-Q1 à Q3 ouvertes.
+
+### 04/12/2026 — BNC-066 : UN VERSEMENT PROBABLE À UNE ASSURANCE-VIE CLASSÉ EN CHARGE, DIT DANS LA VUE D'ENSEMBLE (SANS MIGRATION)
+
+Hors de la liste « À produire d'abord » (épuisée sans migration), la ligne « à la main » courante la plus utile à un praticien de
+santé : le versement mensuel à une assurance-vie, prélevé sur le compte professionnel et classé en « Assurances ». Règle relue sur
+BOFiP : « Les primes afférentes à des contrats d'assurance-vie ne constituent pas des charges déductibles du bénéfice professionnel »
+(BOI-BNC-BASE-40-60-30, § 340, version en vigueur depuis le 12/09/2012 ; § 290, les seuls risques inhérents à la profession). La
+garantie d'un emprunt professionnel (FRA-048, doctrine BIC, BOI-BIC-CHG-40-20-20) et la prévoyance de l'article 154 bis (§ 350) restent
+déductibles. `lib/assurancesVieEnCharge.ts`, pur : « assurance(s) (sur la) vie » et ses abréviations de relevé (« ass vie », « assu
+vie », « assur. vie »), jamais le nom seul d'un assureur (« … Vie »), écarté ce qui nomme aussi prévoyance, retraite, Madelin, PER,
+prêt, emprunt ou crédit (ASSVIE-Q1). Les nommés suivent la règle des amendes, mise en commun sans changement (`chargesMarquees` dans
+`lib/amendesEnCharge.ts`). Point `assurances-vie-en-charge`, attention, cycle des dépenses, vers Banque, sans libellé, tiers ni fichier ;
+empreinte `checklist` df07ab53… → 9e27ea52…, prouvée par retrait. Sept mutations tuées (une survivait : un test l'a fermée).

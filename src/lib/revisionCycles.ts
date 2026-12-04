@@ -201,6 +201,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'cheques-du-passage-d-annee': 'tresorerie',
   // Une amende classée en charge (BNC-048) : un classement de charge à revoir, au cycle des dépenses.
   'amendes-en-charge': 'depenses',
+  // Une assurance-vie classée en charge (BNC-066) : un classement de charge à revoir, au cycle des dépenses.
+  'assurances-vie-en-charge': 'depenses',
   'rapproches-sans-objet': 'tresorerie',
   'ventilations-incoherentes': 'tresorerie',
   'reglements-groupes-incoherents': 'tresorerie',

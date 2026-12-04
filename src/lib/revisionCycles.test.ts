@@ -337,6 +337,8 @@ describe('le rangement des contrôles existants', () => {
       'comptes-sur-plusieurs-postes',
       // BNC-048 (04/12/2026) : une amende probable classée sous une catégorie de charge.
       'amendes-en-charge',
+      // BNC-066 (04/12/2026) : un versement probable à une assurance-vie classé sous une catégorie de charge.
+      'assurances-vie-en-charge',
     ],
     immobilisations: [
       'immos-sans-justificatif', 'dotations-a-ecrire', 'vehicule-amorti-sous-bareme', 'amortissements-repris-en-ecart',

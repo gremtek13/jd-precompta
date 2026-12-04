@@ -35,7 +35,7 @@ const MARQUES_D_AMENDE = /\b(antai|amendes?|contraventions?)\b/
 const MARQUES_ECARTEES = /\b(fps|post[\s-]?stationnement)\b/
 
 /** Le texte ramené à la minuscule sans accents, le tiret bas lu comme un blanc (un nom de fichier « avis_contravention.pdf »). */
-function sansAccents(texte: string): string {
+export function sansAccents(texte: string): string {
   return texte.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/_/g, ' ').toLowerCase()
 }
 
@@ -57,8 +57,8 @@ export interface AmendeEnCharge {
   categorie: string
 }
 
-/** Les amendes classées en charge, triées par date (sans date en fin), puis par identifiant. */
-export function amendesEnCharge(entrees: {
+/** Les entrées d'un relevé de charges marquées : celles des amendes, et celles des assurances-vie (lib/assurancesVieEnCharge.ts). */
+export interface EntreesDesChargesMarquees {
   mode: ModeComptable
   lignes: readonly MouvementBancaire[]
   ventilations: readonly VentilationBancaire[]
@@ -68,7 +68,17 @@ export function amendesEnCharge(entrees: {
   // L'assujettissement ne décide de rien ici ; les fonctions des parts l'exigent.
   assujettiTva: boolean
   frontiere: string | null
-}): AmendeEnCharge[] {
+}
+
+/** Les amendes classées en charge, triées par date (sans date en fin), puis par identifiant. */
+export function amendesEnCharge(entrees: EntreesDesChargesMarquees): AmendeEnCharge[] {
+  return chargesMarquees(entrees, porteLaMarqueDUneAmende)
+}
+
+/** Les charges dont un texte porte une marque (`porteLaMarque`), par la règle ci-dessus : un mouvement affecté ou ventilé sous une
+ *  catégorie de charge, ou une pièce qui compte sous l'une d'elles (son tiers, son nom de fichier, ou le libellé d'un mouvement qui
+ *  la paie) ; rien en engagement ni dans un exercice validé. Triées par date (sans date en fin), puis par identifiant. */
+export function chargesMarquees(entrees: EntreesDesChargesMarquees, porteLaMarque: (texte: string | null | undefined) => boolean): AmendeEnCharge[] {
   if (entrees.mode !== 'tresorerie') return []
   const trouvees = new Map<string, AmendeEnCharge>()
   const parts = [
@@ -78,19 +88,19 @@ export function amendesEnCharge(entrees: {
   for (const p of parts) {
     if (p.nature !== 'depense' || estFigee(p.ligne.date, entrees.frontiere)) continue
     const cle = `mouvement:${p.ligne.id}`
-    if (trouvees.has(cle) || !porteLaMarqueDUneAmende(p.ligne.libelle) && !porteLaMarqueDUneAmende(p.ligne.libelle_brut)) continue
+    if (trouvees.has(cle) || !porteLaMarque(p.ligne.libelle) && !porteLaMarque(p.ligne.libelle_brut)) continue
     trouvees.set(cle, { sorte: 'mouvement', id: p.ligne.id, date: p.ligne.date, montant: Math.abs(p.ligne.montant), categorie: p.categorie.libelle })
   }
   const parId = new Map(entrees.categories.map((c) => [c.id, c]))
-  const payeesParUneAmende = new Set<string>()
+  const payeesParUnMouvementMarque = new Set<string>()
   for (const l of entrees.lignes) {
-    if (l.piece_id && (porteLaMarqueDUneAmende(l.libelle) || porteLaMarqueDUneAmende(l.libelle_brut))) payeesParUneAmende.add(l.piece_id)
+    if (l.piece_id && (porteLaMarque(l.libelle) || porteLaMarque(l.libelle_brut))) payeesParUnMouvementMarque.add(l.piece_id)
   }
   for (const piece of entrees.pieces) {
     const categorie = piece.categorie_id ? parId.get(piece.categorie_id) : undefined
     if (!categorie || natureDuCompte(categorie.compte_comptable) !== 'depense') continue
     if (piece.date_piece !== null && estFigee(piece.date_piece, entrees.frontiere)) continue
-    const marquee = porteLaMarqueDUneAmende(piece.tiers) || porteLaMarqueDUneAmende(piece.nom_fichier) || payeesParUneAmende.has(piece.id)
+    const marquee = porteLaMarque(piece.tiers) || porteLaMarque(piece.nom_fichier) || payeesParUnMouvementMarque.has(piece.id)
     if (!marquee) continue
     trouvees.set(`piece:${piece.id}`, {
       sorte: 'piece', id: piece.id, date: piece.date_piece,

@@ -1461,6 +1461,35 @@ describe('pointsDeLaChecklist — les amendes classées en charge (BNC-048)', ()
   })
 })
 
+// BNC-066 : un versement probable à une assurance-vie classé sous une catégorie de charge, en attention, vers Banque ; rien en
+// engagement, rien sur des ventilations lues en partie (lib/assurancesVieEnCharge.ts).
+describe('pointsDeLaChecklist — les assurances-vie classées en charge (BNC-066)', () => {
+  const point = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === 'assurances-vie-en-charge')
+  const ASSURANCE: Categorie = {
+    id: 'c-assurance', dossier_id: null, code: 'assurance', libelle: 'Assurances', ordre: 1, compte_comptable: '616000', poste_2035: 'Primes d\'assurances',
+  }
+  const lignes = [
+    ligne({ id: 'a', date: '2026-03-10', libelle: 'PRLV SEPA PREDICA ASSURANCE VIE', montant: -150, statut: 'rapprochee', categorie_id: 'c-assurance' }),
+    ligne({ id: 'b', date: '2026-03-12', libelle: 'PRLV SEPA RC PRO', montant: -40, statut: 'rapprochee', categorie_id: 'c-assurance' }),
+  ]
+
+  it('compte le versement, en attention, vers Banque et son exercice, sans le libellé de la banque', () => {
+    const p = point(donnees({ lignes, categories: [ASSURANCE] }))
+    expect(p).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'banque', exercice: 2026, action: 'Voir ces versements',
+      label: 'versement probable à une assurance-vie classé en charge — une prime d’assurance-vie n’est pas déductible',
+    })
+    expect(p?.detail).toContain('le mouvement du 10/03/2026')
+    expect(p?.detail).not.toContain('PREDICA')
+  })
+
+  it('se tait en engagement et sur des ventilations lues en partie', () => {
+    expect(point(donnees({ lignes, categories: [ASSURANCE] }), { ...CONTEXTE, modele: { ...CONTEXTE.modele, mode: 'engagement' } })?.nb).toBe(0)
+    expect(point(donnees({ lignes, categories: [ASSURANCE], ventilationsPartielles: true }))?.nb).toBe(0)
+  })
+})
+
 // TVA-179 à TVA-182 : le dépassement des seuils de la franchise en base, en attention, vers l'onglet TVA, dans le paramétrage ;
 // muet hors de la franchise et sur une lecture partielle (lib/seuilsDeLaFranchise.ts).
 describe('pointsDeLaChecklist — les seuils de la franchise en base (TVA-179 à TVA-182)', () => {

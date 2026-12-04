@@ -106,7 +106,10 @@ const ATTENDUES = {
   // rendu, l'empreinte d'avant revient à l'octet (fb9372db…) : rien d'autre n'a changé.
   // Et le même jour (TVA-179 à TVA-182) : le point `franchise-en-base-depassee` (lib/seuilsDeLaFranchise.ts), à zéro hors de la
   // franchise, entre dans la liste. Ce point retiré du rendu, l'empreinte d'avant revenait à l'octet avant la réunion des deux points ; celle-ci est relevée des deux réunis.
-  checklist: 'df07ab530c6a28745e24c7e8ab15f4fe6638fdb79bd407c002ee8ffddf33778e',
+  // Et le même jour (BNC-066) : le point `assurances-vie-en-charge` (lib/assurancesVieEnCharge.ts) entre en fin de liste. Ce point
+  // retiré du rendu, l'empreinte d'avant revient à l'octet (df07ab53…) : rien d'autre n'a changé, la règle des amendes mise en
+  // commun (`chargesMarquees`) comprise.
+  checklist: '9e27ea52299026425d4c6bb1964dc03bde2d328ea4f476ad6ae6774bbe52d4bc',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
