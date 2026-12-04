@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import {
-  A_SAISIR, celluleADroite, decouperLesLignes, geometrieDuTableau, grilleDuSiret, nomDuDeclarant2035SD, planDeRemplissage2035SD,
-  PAS_DU_TABLEAU,
+  A_SAISIR, celluleADroite, decouperLesLignes, geometrieDuTableau, grilleDuSiret, nomDuDeclarant2035SD, notesDeLaDeuxiemePage,
+  notesDeLaPremierePage, planDeRemplissage2035SD, PAS_DU_TABLEAU,
 } from './gabarit2035SD'
 import type { Inscription2035SD, PageQuadrillee } from './gabarit2035SD'
 import type { Declaration2035SD, LigneDesImmobilisations } from './declaration2035SD'
@@ -146,8 +146,17 @@ describe('planDeRemplissage2035SD', () => {
     expect(plan.inscriptions.some((i) => i.alignement === 'droite' && i.texte === '0')).toBe(false)
     expect(plan.aSaisir).toEqual([])
     // Les mentions de l'application : page 1 toujours, page 3 seulement avec des avis.
-    expect(plan.mentionsDeBasDePage.get(1)?.length).toBe(2)
+    expect(plan.mentionsDeBasDePage.get(1)?.length).toBe(3)
     expect(plan.mentionsDeBasDePage.has(3)).toBe(false)
+    // La rubrique du prélèvement à la source (page 1), le cadre du professionnel de l'expertise comptable, du conseil et la case
+    // ECF (page 2) restent vides (2035SD-Q3 (A)) et le DISENT au bas de leur page (comparaison n° 5, NOT-016, NOT-024, NOT-025).
+    expect(plan.mentionsDeBasDePage.get(1)).toEqual(notesDeLaPremierePage())
+    expect(plan.mentionsDeBasDePage.get(1)?.[2]).toMatch(/« Prélèvement à la source »/)
+    expect(plan.mentionsDeBasDePage.get(2)).toEqual(notesDeLaDeuxiemePage())
+    expect(notesDeLaDeuxiemePage().join(' ')).toMatch(/professionnel de l’expertise comptable ou du viseur conventionné, et du conseil ; la case ECF/)
+    // Rien ne s'inscrit sur la page 2 : ni le nom du cabinet, ni une croix dans la case ECF.
+    expect(plan.inscriptions.some((i) => i.page === 2)).toBe(false)
+    expect(plan.aSaisir.some((i) => i.page === 2)).toBe(false)
   })
 
   it('« à saisir » en rouge dans la case qui l’attend, jamais 0 : colonnes 2 et 3 d’un redevable, (B) et la dotation nette', () => {

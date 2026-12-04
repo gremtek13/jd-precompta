@@ -59007,3 +59007,15 @@ recompose l'écriture d'une pièce : aucune migration ; mais la règle « même 
 décide la NatOp de la ligne au 108 (PARTNDE3-Q2). Quatre mutations tuées sur quatre (la part nulle, la compensation, le motif,
 l'exception de `tresorerieDesynchronisee`). Porté sur la tête du lot 52 : l'empreinte `checklist` de `chargeEmpreintes` ne bouge
 pas (8993b78f…).
+
+### 04/12/2026 — LES PAGES 1 ET 2 DE LA 2035-SD DITES, ET LA DAS2 AU CALENDRIER DU CABINET (NOT-016, NOT-024, NOT-025, CHG-026, SANS MIGRATION)
+
+(Agent architecte, sans base ni migration.) Relu sur le cerfa 11176*28 du dépôt (`2035-sd-declaration-2026.pdf`, pdf.js) : le cadre
+« Nom, adresse, téléphone, adresse électronique — du professionnel de l'expertise comptable ou du viseur conventionné ; du conseil »,
+la case « ECF » et son « Prestataire », et « Comptabilité informatisée » sont en PAGE 2, pas en page 1 ; la rubrique « Prélèvement à
+la source » en page 1. Rien rempli : 2035SD-Q3 (A) (17/11/2026) les a laissés vides ; `cabinets` ne porte que le nom et la charte ; la
+tenue, ouverte par OPT1 à tous les cabinets d'avant, ne prouve pas l'inscription à l'Ordre ; au MVP la 2035 est déposée par un
+expert-comptable tiers (MVP-D5). Ils se DISENT : une troisième ligne rouge au bas de la page 1, deux au bas de la page 2
+(`notesDeLaPremierePage`, `notesDeLaDeuxiemePage`), relues dans le PDF produit ; la mutation (la page 2 non notée) fait échouer deux
+tests. Puis CHG-026 : `echeancesDeLaDas2` (lib/etatDas2.ts), la DAS2 à la date de l'état préparatoire, dans la Checklist du cabinet
+seule, hors de « Mon échéancier ». 2035P1-Q1, 2035P1-Q2 et DAS2CAL-Q1 posées ; comparaison n° 5 : dite 11, à la main 12.

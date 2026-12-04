@@ -39,7 +39,7 @@ Règle du dépôt : rien n'est rempli à la place du cabinet ; une valeur que l'
 | Membre d'une société / d'une SCM | vide | non modélisé |
 | Période (activité commencée ou cessée en cours d'année) | vide | non modélisé |
 | **1 — Résultat fiscal** : Bénéfice / Déficit | **oui** | les cases CP / CR de la 2035-B telles que leur PDF les imprime (`arrondirPourFormulaire`, ou l'instantané validé) |
-| Prélèvement à la source : produits et charges exclus | vide | CB et CK sont des saisies du cabinet sans table ; les subventions et indemnités ne sont pas modélisées |
+| Prélèvement à la source : produits et charges exclus | vide, dit (04/12/2026 : une mention rouge au bas de la page 1) | CB et CK sont des saisies du cabinet sans table ; les subventions et indemnités ne sont pas modélisées (2035P1-Q2) |
 | Revenus de capitaux mobiliers, 1 bis (brevets, 10 %) | vide | non modélisés |
 | 2 — Plus-values à long terme (six cases) | vide | l'application ne connaît pas les cessions |
 
@@ -49,8 +49,8 @@ Règle du dépôt : rien n'est rempli à la place du cabinet ; une valeur que l'
 |---|---|---|
 | 3 — Exonérations et abattements, dispositifs, dates | vide | non modélisés (renvoi 21 de la notice) |
 | 4 — BNC non professionnels | vide | l'application tient une activité professionnelle |
-| Comptabilité informatisée, logiciel | vide | 2035SD-Q3 : l'expert-comptable importe le FEC dans son logiciel (MVP-D5) ; qui « tient » la comptabilité est à dire |
-| Professionnel de l'expertise comptable, conseil, ECF | vide | 2035SD-Q3 |
+| Comptabilité informatisée, logiciel | vide, dit (04/12/2026 : mention rouge au bas de la page 2) | 2035SD-Q3 : l'expert-comptable importe le FEC dans son logiciel (MVP-D5) ; qui « tient » la comptabilité est à dire |
+| Professionnel de l'expertise comptable, conseil, ECF | vide, dit (même mention) | 2035SD-Q3 ; `cabinets` ne porte ni adresse, ni téléphone, ni adresse électronique ; la tenue ouverte ne prouve pas l'inscription (2035P1-Q1) |
 | Signature | vide | au déclarant |
 
 ### Page 3

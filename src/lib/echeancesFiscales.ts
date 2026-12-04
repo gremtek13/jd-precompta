@@ -24,7 +24,8 @@ import {
 //        17 juin 2024, 16 décembre 2024, 16 juin 2025 ;
 //   [T]  code du travail, art. L. 3133-1 : les onze jours fériés.
 
-export type Impot = 'CFE' | 'CVAE' | 'Liasse' | 'IS' | 'TS'
+// 'DAS2' : la déclaration des honoraires versés, au calendrier du cabinet (lib/etatDas2.ts, `echeancesDeLaDas2`).
+export type Impot = 'CFE' | 'CVAE' | 'Liasse' | 'IS' | 'TS' | 'DAS2'
 
 export interface EcheanceFiscale {
   id: string

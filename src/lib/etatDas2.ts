@@ -43,8 +43,8 @@
 // Rien ici ne lit le réseau ni l'heure : « aujourd'hui » vient de l'appelant (le jour de Paris).
 import { centimesParDateSelon, type PaiementsDesPieces } from './rattachement'
 import { clePoste, caseDuPoste } from './cases2035'
-import { cleFournisseur, formatMoney, motsDIdentite } from './format'
-import { deuxiemeJourOuvreApresLePremierMai, euros } from './echeancesFiscales'
+import { ajouterJours, cleFournisseur, formatMoney, motsDIdentite } from './format'
+import { deuxiemeJourOuvreApresLePremierMai, euros, type EcheanceFiscale } from './echeancesFiscales'
 import { champCsv } from './pisteAudit'
 import type { Categorie, Piece } from './types'
 
@@ -362,4 +362,39 @@ export function detailDuPointDas2(etat: EtatDas2): string | undefined {
   return `${etat.aDeclarer.map((b) => `${b.noms[0] ?? b.cle} (${formatMoney(b.totalCentimes / 100)})`).join(', ')}. `
     + `La DAS2 des versements de ${etat.annee} se dépose au plus tard le ${jourCivil(etat.millesime.dateLimite)} ; l’état `
     + 'préparatoire est dans l’onglet Clôture.'
+}
+
+// ─── LA DAS2 AU CALENDRIER DU CABINET (comparaison n° 5, CHG-026 : « la DAS2 n'est pas au calendrier, seulement dans
+// l'attention ») ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// Une échéance par année de dépôt, à la date même que l'état préparatoire retient (`MillesimeDas2.dateLimite` : la plus
+// prudente des deux dates de la tolérance [B400], le deuxième jour ouvré qui suit le 1er mai), sous une condition qui dit à qui
+// elle s'adresse : rien ici ne lit le dossier, ni ses honoraires versés ni ses bénéficiaires — l'état de Clôture le fait, et
+// l'attention `das2-a-deposer` dit un dossier qui doit la déposer. Au CABINET SEUL, comme la taxe sur les salaires : hors
+// d'`echeancesFiscales` et de `prochainesEcheances`, que « Mon échéancier » du client relaie. Une année de versements absente
+// de la table n'a pas de seuil connu : l'échéance garde sa date (celle de la tolérance) et le dit.
+
+/** L'échéance de l'année civile `annee` : la DAS2 des sommes versées en `annee - 1`. */
+export function echeancesDeLaDas2(annee: number, table: readonly MillesimeDas2[] = MILLESIMES_DAS2): EcheanceFiscale[] {
+  const versements = annee - 1
+  const m = millesimeDas2(versements, table)
+  const date = m?.dateLimite ?? deuxiemeJourOuvreApresLePremierMai(annee)
+  const seuil = m
+    ? `Seules se déclarent les sommes supérieures à ${euros(m.seuil)} versées dans l’année à un même bénéficiaire (${m.source}).`
+    : `Aucun seuil n’est connu de l’application pour les versements de ${versements} (BOI-BIC-DECLA-30-70-20, § 140).`
+  return [{
+    id: `das2-${annee}`, date, impot: 'DAS2',
+    libelle: `DAS2 des honoraires, commissions et rétrocessions versés en ${versements} (DAS2-T-SD)`,
+    condition: `Si des honoraires, des rétrocessions, des commissions ou des courtages ont été versés en ${versements} à des `
+      + `personnes qui ne sont pas des salariés — un remplaçant, un confrère, un avocat, un expert-comptable (CGI, art. 240). `
+      + `${seuil} En principe en janvier ${annee} ; au plus tard avec la déclaration de résultats, retenu ici au plus prudent, `
+      + `comme l’état préparatoire de l’onglet Clôture.`,
+  }]
+}
+
+/** Les échéances de la DAS2 dans les douze mois à venir, la fenêtre de `prochainesEcheances`. Pour la Checklist du cabinet seule. */
+export function prochainesEcheancesDeLaDas2(aujourdHui: string, table: readonly MillesimeDas2[] = MILLESIMES_DAS2): EcheanceFiscale[] {
+  const annee = Number(aujourdHui.slice(0, 4))
+  const limite = ajouterJours(aujourdHui, 365)
+  return [...echeancesDeLaDas2(annee, table), ...echeancesDeLaDas2(annee + 1, table)]
+    .filter((e) => e.date >= aujourdHui && e.date < limite)
 }
