@@ -1562,6 +1562,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   points en BV ; le cadre 8 sans l'abattement de 26 % → « Le cadre 8 du 2035-B ». **L'annexe 2035-E** se tire des cases
   à l'euro, rien rempli à la place du cabinet → « L'ANNEXE 2035-E SE TIRE DE LA 2035 DÉPOSÉE ». PDF :
   `Intl.NumberFormat('fr-FR')` casse pdf-lib ; pdf.js vide son tampon (`slice(0)`).
+- **Le véhicule de tourisme aux frais réels** (rangs 03 et 04) : `lib/plafondDuVehicule.ts`, pur, sans appelant — le plafond
+  de l'art. 39, 4 (CO2, WLTP), la dotation hors du plafond puis la part personnelle, le loyer ; la préparée 28 et CC restent → « 65 : LE VÉHICULE AUX FRAIS RÉELS, LE PLAFOND ET LA PART PROFESSIONNELLE ».
 - **Barème kilométrique** saisi par millésime, à TROIS endroits → « Le barème kilométrique est saisi ». **Cotisations
   Urssaf** testées contre le moteur de l'Urssaf → « L'ESTIMATION DES COTISATIONS URSSAF ». **Dotations** : le cumul
   s'arrondit, pas l'annuité ; le compte d'amortissement est 28 + le compte du bien sans son 2 ni ses zéros de fin, à six

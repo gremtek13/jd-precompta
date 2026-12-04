@@ -58526,3 +58526,20 @@ ni Sage (ni ordre ni format de date publiés), ni EBP (PDF injoignable), ni Penn
 (`PROFIL_DELIMITE_OFFERT` levé) : préréglage, réglages, éditeur des colonnes, aperçu de cinq lignes, totaux et nom avant le clic, période
 et ZIP comme ACD (« Justificatif » nomme le fichier joint), rien mémorisé et dit. Un lecteur du test retrouve débit = crédit et les lignes
 du FEC fictif et d'ACD. EXP5-Q1 (garder les réglages : une migration, l'architecte) et EXP5-Q2 au § 12 de la conception 57.
+
+## 04/12/2026 — 65 : LE VÉHICULE AUX FRAIS RÉELS, LE PLAFOND ET LA PART PROFESSIONNELLE
+
+Rangs 03 et 04 du référentiel (BNC-070 à BNC-073, BNC-102). La dotation d'une voiture particulière entrait entière en CH, et
+seul le barème tenait un véhicule. Conception 65 (`docs/conceptions/65-vehicule-plafond-et-part-professionnelle.md`) : le CGI,
+art. 39, 4 (version du 21/02/2026), la notice 2035-NOT-SD 2026 (renvoi 17, lu mot à mot), BOI-BIC-AMT-20-40-50,
+BOI-BNC-BASE-40-60-40-20 et BOI-BNC-BASE-30-20 ; le BOFiP ne connaît pas le WLTP (2019), le CGI et la notice concordent.
+Module pur `src/lib/plafondDuVehicule.ts`, sans appelant : le plafond par une table par période, la dotation partagée sur le
+CUMUL (hors du plafond, puis part personnelle), le loyer (part annuelle, mois commencés), les frais, des refus sans défaut.
+Le test retrouve § 150, § 160 (à l'euro du BOFiP), BNC-BASE-30-20 § 90 au centime (110,00 / 1 980,00 / 1 980,00 / 825,00),
+§ 300 ; § 310 rend 6 525,00 contre 6 524 (le BOFiP arrondit en chemin). Douze mutations, toutes tuées ; la première version
+laissait survivre le sens de l'arrondi de la part admise, qu'aucun cas ne tombait sur un demi-centime : un cas de neuf jours
+l'éprouve. Le jour de mise en service compté par le moteur donne 21 jours où le BOFiP en compte 20 (H7, VEHPLAF-Q6).
+Résultat négatif à ne pas réenquêter : des colonnes sur `immobilisations` heurteraient la garde d'un bien validé et
+l'empreinte en forme 2 ; la table `vehicules_au_reel` est proposée (§ 7), la préparée 28 n'est pas écrite (budget du lot).
+Restent la préparée 28 et sa preuve sur une réplique, le branchement en CC, l'écran, `base_deductible` de la sortie ;
+VEHPLAF-Q1 à Q6 et VEHPLAF-migration au cabinet.
