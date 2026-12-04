@@ -158,7 +158,11 @@ describe('l’exercice 2026 du déroulé, sur l’année que le script tire (san
     const n = Number(dit(/Ses\s+(\d+) encaissements de 2026/)[1])
     expect(a26.factures.filter((f) => f.paiement !== null)).toHaveLength(n)
     dit(/l’appel Urssaf de février 2027/)
-    expect(a26.cotisations.filter((k) => k.echeance.startsWith('2027-02') && k.organisme === 'urssaf' && k.previsionnel)).toHaveLength(1)
+    const aVenir = a26.cotisations.filter((k) => k.echeance.startsWith('2027-02') && k.organisme === 'urssaf' && k.previsionnel)
+    expect(aVenir).toHaveLength(1)
+    // Rien n'est versé : NUL, comme l'écran l'écrit, jamais 0 (« 0,00 € » dans la fiche d'un mouvement, « versé » dans « Mon
+    // échéancier », écartée du plan de trésorerie ; 04/12/2026).
+    expect(aVenir[0].montant_verse).toBeNull()
   })
 
   it('le crédit de la CPAM laissé à associer en novembre : son libellé, sa date, deux jours après sa journée (2.3)', () => {

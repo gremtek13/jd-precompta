@@ -110,8 +110,11 @@ export function annee2026(a25: AnneeTiree): Annee2026 {
     pieces: x.pieces.filter((p) => !exclues.has(p.id) && (p.date_piece ?? '') <= FIN_NOV),
     aValider: [{ ...x.aValider }, { ...x.doublon, statut: 'a_valider' as const, confiance: 'moyenne' as const }],
     cotisations: [...x.cotisations.filter((k) => k.echeance <= FIN_NOV).map((k) => ({ ...k, annee_payee: k.annee_payee == null ? null : k.annee_payee + 1 })),
-      // L'échéance à venir : l'appel provisionnel de février 2027, saisi d'avance.
-      { ...x.cotisations[0], id: R('00000000-0000-4000-8003-000002000099'), echeance: '2027-02-05', annee_payee: 2027, previsionnel: true, montant_verse: 0, paiement_personnel_le: null }],
+      // L'échéance à venir : l'appel provisionnel de février 2027, saisi d'avance. Rien n'est versé : `montant_verse` NUL, comme
+      // l'écran Cotisations l'écrit d'un versement non saisi — jamais 0, que la fiche d'un mouvement dirait « 0,00 € », « Mon
+      // échéancier » « versé », et que le plan de trésorerie et la prévisionnelle remplacée (`montant_verse == null`) écarteraient
+      // (04/12/2026, relecture au banc).
+      { ...x.cotisations[0], id: R('00000000-0000-4000-8003-000002000099'), echeance: '2027-02-05', annee_payee: 2027, previsionnel: true, montant_verse: null, paiement_personnel_le: null }],
     factures: facturesDuScript,
     operationsDeCaisse: x.operationsDeCaisse.filter((o) => o.date <= FIN_NOV),
     paiementsAm: x.paiementsAm.filter((p) => p.date_journee_comptable <= FIN_NOV),
