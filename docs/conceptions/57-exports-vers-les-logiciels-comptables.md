@@ -848,3 +848,67 @@ Le cabinet a tranché EXP-Q3 en (A) : une période choisie, avec un journal des 
   }
 ]
 ```
+
+## 12. EXP5, le texte délimité paramétrable (écrit le 04/12/2026)
+
+Le cabinet rencontre en janvier un cabinet d'expertise comptable dont on ne connaît pas le logiciel. Presque tous (§ 3) ont un
+« import paramétrable » d'écritures en texte délimité : un quatrième profil, sans migration, le sert en attendant un profil dédié.
+
+**Ce qui est écrit** (`src/lib/profilDelimite.ts`, pur ; l'écran, une section de `src/pages/dossier/ExportVersUnLogiciel.tsx`,
+derrière `PROFIL_DELIMITE_OFFERT`, levé : un fichier qu'on télécharge, rien en base) :
+
+- **Un seul moteur** : le fichier part du même FEC que les trois autres profils, relu colonne par colonne et réécrit ; rien n'est
+  recalculé. Les règles d'ACD (comptes complétés de zéros, jamais tronqués, deux comptes confondus refusés ; le numéro continu sur
+  l'exercice ; un code qui réunit deux journaux n'écrit qu'un libellé) et celles de l'export par période (§ 11 : une écriture
+  jamais coupée, l'équilibre en centimes entiers, tout refus de l'exercice retenant la période). Un lecteur écrit dans le test,
+  qui ne sait rien du module, retrouve débit = crédit et autant de lignes que le FEC fictif et que le profil ACD.
+- **Aucun réglage par défaut** : le séparateur (; , tabulation |), l'encodage (UTF-8 avec ou sans BOM, Windows-1252 — un caractère
+  hors de lui refusé et nommé, ou, d'un exercice validé, remplacé et nommé avant le clic comme pour ACD), la fin de ligne, la ligne
+  d'en-tête, le format des dates (JJ/MM/AAAA, AAAAMMJJ, AAAA-MM-JJ, JJMMAA), le séparateur décimal, la forme des montants
+  (Débit/Crédit, Montant + Sens, signé), les guillemets (toujours, si nécessaire, jamais — « jamais » refuse un texte qui porte le
+  séparateur), la longueur des comptes, et la liste ORDONNÉE des colonnes, tirée d'un catalogue fermé des champs du FEC (ceux du
+  BNC seulement d'un FEC à vingt-deux colonnes), plus une colonne vide et une colonne « Justificatif ». Nul, un réglage est « à
+  choisir » et rien ne part. Les codes des journaux viennent des réglages gardés pour ACD (EXP-Q4), sinon « à saisir ».
+- **Les refus avant le clic** : la date, le compte et un montant complet obligatoires ; une colonne de montant d'une autre forme
+  refusée ; la virgule à la fois séparateur et décimale ; une colonne en double ; un titre d'en-tête vide.
+- **Pourquoi pas `champCsv`** : il ne connaît que le point-virgule et change un texte en silence ; ici un texte ne change jamais
+  (RFC 4180, ou un refus).
+- **Les préréglages, deux** : MyUnisoft (le modèle `Modele_import_csv.csv` de github.com/MyUnisoft/api-partenaires,
+  docs/accounting/folder/import) et Tiime Expert (« Import CSV avec pièces jointes », § 3.11). Chacun dit « à éprouver sur un import
+  réel » et laisse à choisir ce que sa source ne dit pas (MyUnisoft : le séparateur décimal et les guillemets ; Tiime : la fin de
+  ligne, la ligne d'en-tête, les guillemets). **Pas de préréglage pour Sage, EBP ni Pennylane** : la page de Sage Génération
+  Experts donne les champs sans leur ordre ni le format des dates, la documentation d'EBP n'a pas pu s'ouvrir (le PDF répertorié
+  rend une erreur), Pennylane ne publie pas de format d'import d'écritures lisible sans compte. Rien n'est inventé.
+- **L'écran** : le préréglage, les réglages, l'éditeur des colonnes (monter, descendre, retirer, ajouter, le titre), un aperçu des
+  cinq premières lignes (le tableau et le texte brut), les écritures, les lignes, les totaux et le nom du fichier avant le clic ;
+  la période comme ACD ; l'archive ZIP comme ACD, la colonne « Justificatif » nommant le fichier joint. Les réglages ne sont pas
+  mémorisés — ni en base, ni dans le navigateur — et l'écran le dit.
+
+```json
+[
+  {
+    "id": "EXP5-Q1",
+    "chantier": "Exports vers les logiciels comptables (57)",
+    "titre": "Garder par dossier les réglages du texte délimité",
+    "question": "Les réglages du texte délimité (séparateur, colonnes, formats) se gardent-ils pour le dossier, comme ceux d'ACD ?",
+    "contexte": "Aujourd'hui ils se choisissent à chaque export (la table `reglages_d_export` ne connaît qu'ACD). Les garder demande une migration (une colonne ou une table pour la liste ordonnée des colonnes), donc l'architecte.",
+    "recommandation": "Attendre le premier import réel chez le cabinet de janvier : si le fichier passe, garder ces réglages-là ; s'il faut tâtonner, les garder trop tôt figerait une forme fausse.",
+    "options": ["(A) Attendre le premier import réel, puis une migration", "(B) Une migration tout de suite"],
+    "option_recommandee": "(A)",
+    "source": "docs/conceptions/57-exports-vers-les-logiciels-comptables.md, § 12",
+    "pose": "04/12/2026"
+  },
+  {
+    "id": "EXP5-Q2",
+    "chantier": "Exports vers les logiciels comptables (57)",
+    "titre": "Le logiciel du cabinet de janvier",
+    "question": "Dès que le cabinet connaît le logiciel de l'expert-comptable rencontré en janvier, peut-il obtenir de lui la page d'aide de son import paramétrable, ou un fichier d'exemple qu'il sait importer ?",
+    "contexte": "Sage, EBP et Pennylane n'ont pas de format d'import publié et lisible ; un préréglage ne s'écrit que d'une source.",
+    "recommandation": "Oui : avec la page ou l'exemple, un préréglage de plus, à éprouver sur le premier fichier.",
+    "options": ["(A) Le cabinet demande la documentation ou un exemple", "(B) Le cabinet règle le fichier à la main sur place"],
+    "option_recommandee": "(A)",
+    "source": "docs/conceptions/57-exports-vers-les-logiciels-comptables.md, § 12",
+    "pose": "04/12/2026"
+  }
+]
+```

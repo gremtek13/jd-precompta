@@ -122,7 +122,9 @@ describe('le profil Quadra, à l’écran', () => {
       fec={() => ({ contenu: FEC, numerotation: NUMEROTATION })} />)
     fireEvent.click(screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }))
     const logiciel = await screen.findByRole('combobox', { name: 'Logiciel' })
-    expect([...(logiciel as HTMLSelectElement).options].map((o) => o.value)).toEqual(['acd'])
+    // Le texte délimité (EXP5), levé, est offert à côté : seul Quadra doit manquer.
+    expect([...(logiciel as HTMLSelectElement).options].map((o) => o.value)).not.toContain('quadra')
+    expect([...(logiciel as HTMLSelectElement).options].map((o) => o.value)).toContain('acd')
   })
 
   it('levé : tout est à saisir, rien n’est préchoisi, rien ne part ; aucun réglage Quadra ne se lit ni ne s’enregistre', async () => {
