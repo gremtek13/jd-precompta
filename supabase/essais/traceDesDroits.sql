@@ -81,6 +81,11 @@ declare
   jeu_acces constant text := 'DT A acces cochée creation par sans session, DU B acces cochée creation par sans session';
   -- La migration de l'accès dans la trace (P1T-Q2, préparée) : ses étapes 41 à 52, EN ATTENTE sans elle.
   acces_en_base constant boolean := to_regprocedure('public.tracer_les_acces()') is not null;
+  -- La migration préparée `acces_ouverts_par_la_fonction_seule` (supabase/preparees/20261204120000) : l'insertion directe d'un
+  -- accès au seul super-administrateur. Sous elle, un chef qui ne l'est pas n'ouvre plus d'accès sous sa session (16 et 42 :
+  -- 42501, rien de tracé) ; l'arrivée sans session et l'attestation restent (auteurDesOuvertures.sql).
+  acces_par_la_fonction constant boolean := exists (select 1 from pg_policy p where p.polrelid = 'public.memberships'::regclass
+    and p.polname = 'memberships_write' and pg_get_expr(p.polwithcheck, p.polrelid) = 'is_super_admin()');
   -- L'accès du compte du chef, réinséré par le super-administrateur (la porte de la restauration : rien de tracé), « Banque »
   -- cochée — le jeu de l'étape 18.
   pose_n constant text := $p$select set_config('request.jwt.claims', json_build_object('sub', '{CHEF}', 'role', 'authenticated')::text, true);
@@ -373,12 +378,17 @@ begin
       end;
       reset role;
       perform set_config('request.jwt.claims', '', true);
-      verdicts := verdicts || jsonb_build_object('rang', e.rang, 'etape', e.etape,
-        'ok', v_code = e.code and v_msg || ' | ' || coalesce(v_apres, '-')
+      verdicts := verdicts || jsonb_build_object('rang', e.rang,
+        'etape', e.etape || case when acces_par_la_fonction and e.rang in (16, 42)
+                                 then ' — sous acces_ouverts_par_la_fonction_seule : refusé (42501), rien de tracé' else '' end,
+        'ok', case when acces_par_la_fonction and e.rang in (16, 42)
+                   then v_code = '42501' and v_msg || ' | ' || coalesce(v_apres, '-')
+                     = 'new row violates row-level security policy for table "memberships" | ' || case e.rang when 16 then 'rien' else jeu_acces end
+                   else v_code = e.code and v_msg || ' | ' || coalesce(v_apres, '-')
           = case e.attendu when 'GARDE' then refus_garde || ' | rien'
                            when 'GARDE_ACCES' then refus_garde || ' | ' || jeu_acces
                            when 'REECRITURE' then refus_reecriture || ' | ' || ligne_lue
-                           else replace(replace(e.attendu, 'LIGNE', ligne_lue), 'JEU', jeu_acces) end,
+                           else replace(replace(e.attendu, 'LIGNE', ligne_lue), 'JEU', jeu_acces) end end,
         'observe', v_code || ' ' || v_msg || ' | ' || coalesce(v_apres, '-'));
     end loop;
     raise exception 'ANNULATION_ESSAI_GLOBALE';

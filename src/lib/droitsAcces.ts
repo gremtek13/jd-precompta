@@ -1043,11 +1043,24 @@ export const CE_QUE_MONTRE_MES_NOTES_DE_FRAIS = 'Son espace les lui montre dans 
 
 export const TABLES_LUES_AVEC_FRAIS = ['notes_de_frais'] as const
 
+// CE QUE TOUT ACCÈS DU DOSSIER LIT, AVEC OU SANS SES CASES (relecture adverse de 285 à 291, 04/12/2026) : les policies de
+// lecture des pièces, de leur texte lu, de leurs fichiers, des documents administratifs, des cotisations et des repères
+// annuels ne demandent qu'un accès au dossier (`exists (… memberships m … m.user_id = auth.uid())`), jamais une case — le
+// resserrement des pièces (B6) n'est pas fait. Son espace ne les montre pas, mais sa session les lit. « Notes de frais » est
+// la case d'un SALARIÉ (B7) : la phrase le dit au cabinet avant qu'il ouvre un tel accès. droitsAcces.test.ts confronte ces
+// termes aux policies de l'export.
+export const CE_QUE_LIT_TOUT_ACCES = 'Avec ou sans la case, la base ouvre aussi à tout accès du dossier ses pièces (montants, '
+  + 'fournisseurs, fichiers et texte lu), ses documents administratifs, ses cotisations et ses repères annuels (chiffre '
+  + 'd’affaires, résultat), que son espace ne montre pas : un accès ouvert à un salarié pour ses seules notes de frais les '
+  + 'lui ouvre aussi.'
+
+export const TABLES_LUES_PAR_TOUT_ACCES = ['pieces', 'piece_textes_ocr', 'documents_divers', 'cotisations_declarees', 'references_annuelles'] as const
+
 /** Ce que dit la case « Notes de frais » une fois sa migration en base : ce que la base ouvre au client qui la porte. */
 export function ceQueDitLaCaseFrais(): string {
   const { libelle, ouvrira } = definitionDe('frais')
   return `« ${libelle} » (${ouvrira}) : une case cochée ouvre au client, par la base, ses propres notes de frais — `
-    + `${CE_QUE_LA_CASE_FRAIS_OUVRE} ${CE_QUE_MONTRE_MES_NOTES_DE_FRAIS}`
+    + `${CE_QUE_LA_CASE_FRAIS_OUVRE} ${CE_QUE_MONTRE_MES_NOTES_DE_FRAIS} ${CE_QUE_LIT_TOUT_ACCES}`
 }
 
 /** Ce que dit une des trois cases de B1, sous celles d'hier : elle ne change encore rien. */

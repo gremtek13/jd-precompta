@@ -19,6 +19,7 @@ import {
   CE_QUE_LA_BANQUE_OUVRE_DE_LA_PREVISION, TABLES_LUES_AVEC_BANQUE_DE_LA_PREVISION, ceQueDitLaBanqueDeLaPrevision,
   TABLES_LUES_AVEC_DOCUMENTS, ceQueDitLaCaseDocuments, ceQueDitLaCaseDocumentsSelon, CE_QUE_MONTRE_MES_LETTRES, CE_QUE_LA_CASE_ACHATS_OUVRE, TABLES_LUES_AVEC_ACHATS, ceQueDitLaCaseAchats, demandeDeChangementSelon,
   CE_QUE_LA_CASE_ACHATS_OUVRE_DES_NOTES, CE_QUE_LA_CASE_FRAIS_OUVRE, CE_QUE_MONTRE_MES_NOTES_DE_FRAIS, TABLES_LUES_AVEC_FRAIS,
+  CE_QUE_LIT_TOUT_ACCES, TABLES_LUES_PAR_TOUT_ACCES,
   ceQueDitLaCaseAchatsSelon, ceQueDitLaCaseFrais, domainesSelon, phraseDesRelancesSelon, type Domaine,
 } from './droitsAcces'
 import { SITUATIONS_PUBLIEES_EXPORTEES } from './situationsPubliees'
@@ -2082,6 +2083,35 @@ describe('ce que dit la case « Notes de frais », avec sa migration (B8)', () =
     // Le remboursement est déclaré : rien ne s'écrit en comptabilité, et la phrase le dit.
     expect(MIGRATION_NF).toContain('Le remboursement est DÉCLARÉ : rien ne s\'\'écrit dans le relevé, la caisse, les écritures ni les pièces.')
     expect(CE_QUE_LA_CASE_FRAIS_OUVRE).toContain('rien ne s’écrit en comptabilité')
+  })
+
+  it('la phrase dit aussi ce que la base ouvre à tout accès, avec ou sans la case — confronté aux policies de l’export', () => {
+    // Relecture adverse du 04/12/2026 : un accès « Notes de frais » seul (un salarié, B7) lit, par sa session, les pièces, leur
+    // texte et leurs fichiers, les documents administratifs, les cotisations et les repères annuels du dossier — le
+    // resserrement des pièces (B6) n'est pas fait. Quand il le sera, ce test rougira : la phrase se reprend avec lui.
+    expect(ceQueDitLaCaseFrais()).toContain(CE_QUE_LIT_TOUT_ACCES)
+    const exportOrdonne = [
+      ...readdirSync(schema).filter((n) => /^\d{14}_.+\.sql$/.test(n)).sort().map((n) => readFileSync(resolve(schema, n), 'utf8')),
+      readFileSync(resolve(schema, 'socle/1_tables_sans_migration.sql'), 'utf8'),
+    ].join('\n')
+    const lectures: [nom: string, table: string][] = [
+      ['pieces_select', 'public.pieces'], ['piece_textes_ocr_select', 'public.piece_textes_ocr'],
+      ['pieces_storage_select', 'storage.objects'], ['membres peuvent lire leurs documents', 'public.documents_divers'],
+      ['membres peuvent lire leurs cotisations', 'public.cotisations_declarees'],
+      ['membres peuvent lire leurs references annuelles', 'public.references_annuelles'],
+    ]
+    for (const [nom, table] of lectures) {
+      const motif = new RegExp(`create policy "?${nom}"? on ${table.replace('.', '\\.')}\\b[\\s\\S]*?;`, 'gi')
+      const toutes = [...exportOrdonne.matchAll(motif)].map((m) => m[0].replace(/\s+/g, ' '))
+      expect(toutes.length, nom).toBeGreaterThan(0)
+      // La dernière définition fait foi (les migrations retirent puis recréent sous le même nom).
+      const texte = toutes.at(-1)!
+      expect(texte, nom).toMatch(/memberships m/i)
+      expect(texte, nom).toMatch(/m\.user_id = auth\.uid\(\)/i)
+      expect(texte, nom).not.toMatch(/droit_|client_du_dossier/i)
+    }
+    expect(lectures.map(([, t]) => t).filter((t) => t.startsWith('public.')).map((t) => t.slice('public.'.length)).sort())
+      .toEqual([...TABLES_LUES_PAR_TOUT_ACCES].sort())
   })
 
   it('« Achats » dit aussi les notes du dossier, sous les deux états de la migration', () => {
