@@ -76,6 +76,9 @@ import {
 } from './facturesSources'
 import { recettesVivantes, type CaisseLue } from './recettesDeCaisse'
 import {
+  LIBELLE_DU_POINT_DAS2, beneficiairesADeclarerAvantLaDateLimite, calculerEtatDas2, detailDuPointDas2,
+} from './etatDas2'
+import {
   caisseNegative, caisseNegativeDite, detailDesOperationsAReprendre, detailDesPaiementsARetirer, detailDesPaiementsDePiecesAValider,
   detailDesRecettesARevoir, detailDesVersementsEnRecette, dossierTientUneCaisse, etatDeLaCaisseLue, mouvementsDAvantLOuverture,
   operationsDeCaisseAReprendre, operationsDeCaisseDuDossier, paiementsDePiecesAValider, paiementsParLaCaisseARetirer, piecesDeVenteDe,
@@ -1226,6 +1229,20 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       action: 'Voir le registre', nb: repriseDesBiens?.sousUnAutreNumero.length ?? 0, cible: 'immobilisations', severite: 'attention',
       detail: repriseDesBiens !== null && repriseDesBiens.sousUnAutreNumero.length > 0 ? detailDesAmortissementsSousUnAutreNumero(repriseDesBiens) : undefined,
     },
+    // ── LA DAS2 DE L'AN DERNIER (lib/etatDas2.ts) : une attention, la plus basse, tant que la date limite retenue n'est pas
+    // passée et que les versements de l'année précédente portent un bénéficiaire au-delà du seuil. Muette sur des pièces, des
+    // paiements ou une caisse lus en partie : elle n'affirme rien qu'elle n'a pas lu. Bloc isolé, en fin de liste.
+    ...(() => {
+      const etatDas2 = calculerEtatDas2({
+        annee: anneeCourante - 1, pieces: piecesValidees, categories, paiements,
+        motifDeLecture: jumellesPartielles || paiementsPartiels || paiementsDeLaCaisseInconnus ? 'lecture partielle' : null,
+      })
+      return [{
+        id: 'das2-a-deposer', label: LIBELLE_DU_POINT_DAS2, action: 'Voir l’état préparatoire',
+        nb: beneficiairesADeclarerAvantLaDateLimite(etatDas2, aujourdHui), cible: 'cloture' as const, severite: 'attention' as const,
+        detail: detailDuPointDas2(etatDas2),
+      }]
+    })(),
   ]
   // Chaque libellé s'accorde avec son nombre (lib/pluriel.ts) : écrit en gabarit, « pièce[s] validée[s] », il se dit
   // « 1 pièce validée » ou « 3 pièces validées », jamais « pièce(s) ». Un point sans nombre n'en porte pas. Son bouton aussi :

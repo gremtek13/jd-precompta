@@ -1,0 +1,143 @@
+import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
+import { EnTeteTriable, SelecteurDeTri } from '../../components/EnTeteTriable'
+import {
+  ETAT_DAS2_OFFERT, PHRASE_A_SAISIR, PHRASE_DE_L_ETAT, etatDas2EnCsv, phraseDuMillesime, phraseSansSeuil,
+  type BeneficiaireDas2, type EtatDas2, type PieceDas2,
+} from '../../lib/etatDas2'
+import { telechargerTexte } from '../../lib/fec'
+import { formatDate, formatMoney } from '../../lib/format'
+import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
+import { useTriDuTableau } from '../../lib/useTriDuTableau'
+
+// L'ÉTAT PRÉPARATOIRE DE LA DAS2 (lib/etatDas2.ts), une section de Clôture sous la 2035 de l'exercice : rien n'y écrit, rien
+// n'y lit — l'onglet a déjà lu, en entier, les pièces, les catégories et les paiements que l'état reçoit. Une lecture partielle
+// ne rend aucun état ; le tri ordonne l'affichage, jamais l'export, qui porte l'état entier.
+
+type Ligne = BeneficiaireDas2 & { statut: 'À déclarer' | 'Pour mémoire' }
+
+const COLONNES: readonly ColonneTriable<Ligne>[] = [
+  { cle: 'statut', libelle: 'Statut', type: 'rang', valeur: (l) => l.statut, ordre: ['À déclarer', 'Pour mémoire'] },
+  { cle: 'beneficiaire', libelle: 'Bénéficiaire', type: 'texte', valeur: (l) => l.noms[0] ?? l.cle },
+  { cle: 'retrocessions', libelle: 'Rétrocessions', type: 'montant', valeur: (l) => l.retrocessionsCentimes / 100 },
+  { cle: 'honoraires', libelle: 'Honoraires', type: 'montant', valeur: (l) => l.honorairesCentimes / 100 },
+  { cle: 'total', libelle: 'Total TTC versé', type: 'montant', valeur: (l) => l.totalCentimes / 100 },
+]
+
+const CHIFFRE = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const
+
+const nomDeLaPiece = (p: PieceDas2) => `${p.tiers ?? 'Sans nom lu'}${p.date_piece ? ` (pièce du ${formatDate(p.date_piece)})` : ''}`
+
+export default function EtatDas2Card({ dossierId, etat }: { dossierId: string; etat: EtatDas2 }) {
+  const { tri, trierPar, choisirTri } = useTriDuTableau(dossierId)
+  if (!ETAT_DAS2_OFFERT) return null
+  const titre = etat.etat === 'calcule' || etat.etat === 'sans_seuil'
+    ? `Honoraires versés (DAS2) — état préparatoire des versements de ${etat.annee}`
+    : 'Honoraires versés (DAS2) — état préparatoire'
+  return (
+    <section className="card" style={{ marginBottom: 20 }} aria-label="Honoraires versés (DAS2)">
+      <h3 style={{ marginTop: 0 }}>{titre}</h3>
+      <p className="muted" style={{ marginTop: -8 }}>{PHRASE_DE_L_ETAT}</p>
+      {etat.etat === 'en_cours' && <p className="muted">Chargement…</p>}
+      {etat.etat === 'illisible' && (
+        <BandeauLecturePartielle quoi="Les pièces et leurs paiements" motif={etat.motif}
+          consequence="aucun état de la DAS2 n’est rendu : un bénéficiaire pourrait manquer, ou une somme." />
+      )}
+      {etat.etat === 'sans_seuil' && <p>{phraseSansSeuil(etat.annee)}</p>}
+      {etat.etat === 'calcule' && <EtatCalcule etat={etat} tri={tri} trierPar={trierPar} choisirTri={choisirTri} />}
+    </section>
+  )
+}
+
+function EtatCalcule({ etat, tri, trierPar, choisirTri }: {
+  etat: Extract<EtatDas2, { etat: 'calcule' }>
+} & Pick<ReturnType<typeof useTriDuTableau>, 'tri' | 'trierPar' | 'choisirTri'>) {
+  const lignes: Ligne[] = [
+    ...etat.aDeclarer.map((b) => ({ ...b, statut: 'À déclarer' as const })),
+    ...etat.pourMemoire.map((b) => ({ ...b, statut: 'Pour mémoire' as const })),
+  ]
+  const triees = trierLignes(lignes, COLONNES, tri)
+  const rien = lignes.length === 0 && etat.sansBeneficiaire.length === 0
+  return (
+    <>
+      <p className="muted">{phraseDuMillesime(etat.millesime)}</p>
+      {rien ? (
+        <p>Aucune somme versée en {etat.annee} sous les catégories des honoraires rétrocédés et des honoraires ne constituant pas
+          des rétrocessions : rien à déclarer d’après les pièces validées.</p>
+      ) : (
+        <>
+          <p>
+            <strong>{etat.aDeclarer.length === 0 ? 'Aucun bénéficiaire à déclarer'
+              : etat.aDeclarer.length === 1 ? '1 bénéficiaire à déclarer' : `${etat.aDeclarer.length} bénéficiaires à déclarer`}</strong>
+            {' '}— total versé sous ces catégories : <span style={{ whiteSpace: 'nowrap' }}>{formatMoney(etat.totalCentimes / 100)}</span>.
+          </p>
+          {lignes.length > 0 && (
+            <div className="table-scroll tableau-adaptable">
+              <SelecteurDeTri colonnes={COLONNES} etat={tri} onChoisir={choisirTri} />
+              <table className="table-empilable">
+                <thead>
+                  <tr>
+                    <EnTeteTriable colonne="statut" etat={tri} onTrier={trierPar}>Statut</EnTeteTriable>
+                    <EnTeteTriable colonne="beneficiaire" etat={tri} onTrier={trierPar}>Bénéficiaire</EnTeteTriable>
+                    <EnTeteTriable colonne="retrocessions" etat={tri} onTrier={trierPar}>Rétrocessions</EnTeteTriable>
+                    <EnTeteTriable colonne="honoraires" etat={tri} onTrier={trierPar}>Honoraires</EnTeteTriable>
+                    <EnTeteTriable colonne="total" etat={tri} onTrier={trierPar}>Total TTC versé</EnTeteTriable>
+                    <th>À saisir sur l’état</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {triees.map((l) => (
+                    <tr key={l.cle}>
+                      <td data-libelle="Statut">
+                        <span className={`badge ${l.statut === 'À déclarer' ? 'badge-warning' : 'badge-neutral'}`}>{l.statut}</span>
+                      </td>
+                      <td data-libelle="Bénéficiaire">
+                        {l.noms.join(' / ') || l.cle}
+                        {l.plusieursNoms && (
+                          <div className="muted">Plusieurs noms sous la même clé « {l.cle} » : vérifiez qu’il s’agit d’un seul bénéficiaire.</div>
+                        )}
+                      </td>
+                      <td data-libelle="Rétrocessions" style={CHIFFRE}>{formatMoney(l.retrocessionsCentimes / 100)}</td>
+                      <td data-libelle="Honoraires" style={CHIFFRE}>{formatMoney(l.honorairesCentimes / 100)}</td>
+                      <td data-libelle="Total TTC versé" style={CHIFFRE}>{formatMoney(l.totalCentimes / 100)}</td>
+                      <td data-libelle="À saisir sur l’état">
+                        {l.aSaisir.join(', ')}{l.sirenLu ? ` (SIREN lu : ${l.sirenLu})` : ''}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="muted">{PHRASE_A_SAISIR}</p>
+        </>
+      )}
+      <ListeAPart titre="Payées sans bénéficiaire lu — à compléter, comptées à part" pieces={etat.sansBeneficiaire} avecMontant />
+      <ListeAPart titre="Une part que rien ne paie : pas une somme versée, non comptée" pieces={etat.sansPaiementConnu} />
+      <ListeAPart titre="Payées sans montant TTC : rien n’en est compté" pieces={etat.sansMontant} />
+      {!rien && (
+        <div className="field-row">
+          <button type="button" className="btn btn-outline"
+            onClick={() => telechargerTexte(`etat-das2-${etat.annee}.csv`, etatDas2EnCsv(etat))}>
+            Exporter l’état (CSV)
+          </button>
+        </div>
+      )}
+    </>
+  )
+}
+
+function ListeAPart({ titre, pieces, avecMontant = false }: { titre: string; pieces: readonly PieceDas2[]; avecMontant?: boolean }) {
+  if (pieces.length === 0) return null
+  return (
+    <div style={{ marginTop: 8 }}>
+      <strong>{titre} ({pieces.length})</strong>
+      <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>
+        {pieces.map((p) => (
+          <li key={p.id}>
+            {nomDeLaPiece(p)}{avecMontant ? <> — <span style={{ whiteSpace: 'nowrap' }}>{formatMoney(p.centimes / 100)}</span></> : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}

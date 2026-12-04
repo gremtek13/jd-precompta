@@ -371,6 +371,9 @@ export const CONTROLES_HORS_CYCLE: Readonly<Record<string, string>> = {
   // BOR6T-Q2 (A) : la Vue d'ensemble seule le cherche, d'un clic ; la révision ne le fait pas et n'en compte jamais.
   'bordereaux-deposes': 'la présence au dossier d’un document qui n’a pas à y être (un bordereau de télétransmission), pas le '
     + 'contrôle d’un compte : la recherche se fait d’un clic dans la Vue d’ensemble, jamais dans la révision',
+  // L'état préparatoire de la DAS2 (lib/etatDas2.ts) : un rappel déclaratif sur l'année d'avant, jamais un solde à revoir.
+  'das2-a-deposer': 'un rappel de déclaration (la DAS2 de l’année d’avant), pas le contrôle d’un compte : l’état '
+    + 'préparatoire est dans l’onglet Clôture',
 }
 
 // Les documents attendus d'un exercice portent son année dans leur identifiant (`banque-2025`) : on range la famille.
