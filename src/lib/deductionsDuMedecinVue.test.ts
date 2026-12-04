@@ -26,7 +26,7 @@ const source = (j: ReturnType<typeof jugerLaSaisie>): SourceDuRefus | null => j.
 
 describe('la ligne et ses colonnes, contre la préparée 31', () => {
   it('les colonnes lues sont celles de la table, sans l’auteur ni la création', () => {
-    const corps = /create table public\.deductions_du_medecin \(([\s\S]*?)\n\);/.exec(MIGRATION)![1]
+    const corps = /create table public\.deductions_du_medecin \(([\s\S]*?)\n\);/i.exec(MIGRATION)![1]
     const colonnes = [...corps.matchAll(/^ {2}([a-z_0-9]+) (?:uuid|integer|text|boolean|timestamptz|bigint)/gm)].map((m) => m[1])
     expect(COLONNES_DES_DEDUCTIONS_DU_MEDECIN.split(', ')).toEqual(colonnes.filter((c) => c !== 'cree_par' && c !== 'cree_le'))
   })
