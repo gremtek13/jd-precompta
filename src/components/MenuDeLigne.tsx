@@ -130,7 +130,11 @@ export default function MenuDeLigne({ libelle, entrees }: { libelle: string; ent
         aria-label={libelle} aria-haspopup="menu" aria-expanded={ouvert} aria-controls={ouvert ? id : undefined}
         onClick={basculer}
       >
-        …
+        {/* Repliée en fiche sur téléphone, la rangée des gestes donne à chaque bouton toute la largeur : « … » seul y occupait une
+            ligne entière sans rien dire (relecture d'usage du 04/12/2026, à 390 px). Les mots ne paraissent que là (index.css) ;
+            le nom du bouton reste `aria-label`, qui nomme la facture. */}
+        <span aria-hidden="true">…</span>
+        <span className="menu-de-ligne-texte" aria-hidden="true"> Autres gestes</span>
       </button>
       {ouvert && place && (
         <div

@@ -29,12 +29,13 @@ vi.mock('../lib/supabase', () => ({
   },
 }))
 
-function monter() {
+function monter(espace: 'cabinet' | 'client' = 'cabinet') {
   faux.appels = []
   faux.resoudre = null
   faux.rejeter = null
   render(
     <EnvoyerEmailModal
+      espace={espace}
       dossierId="d1"
       type="facture"
       destinataireInitial="client@exemple.fr"
@@ -99,5 +100,19 @@ describe('EnvoyerEmailModal — le verrou d’envoi', () => {
     expect(relance.disabled).toBe(false)
     await act(async () => { relance.click() })
     expect(faux.appels).toHaveLength(2)
+  })
+})
+
+// LE REGISTRE DE LA FENÊTRE (04/12/2026, relecture d'usage avant la démonstration) : la relance d'une facture en retard s'ouvre
+// des deux espaces ; l'indication du message disait « Laisse vide » au cabinet, qui se vouvoie (NEUF-Q4 (A)).
+describe('EnvoyerEmailModal — le cabinet vouvoyé, le client tutoyé', () => {
+  it('le cabinet lit « Laissez vide »', () => {
+    monter('cabinet')
+    expect(screen.getByLabelText('Message personnalisé (facultatif)').getAttribute('placeholder')).toBe('Laissez vide pour le message par défaut.')
+  })
+
+  it('le client lit « Laisse vide »', () => {
+    monter('client')
+    expect(screen.getByLabelText('Message personnalisé (facultatif)').getAttribute('placeholder')).toBe('Laisse vide pour le message par défaut.')
   })
 })

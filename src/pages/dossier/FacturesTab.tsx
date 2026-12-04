@@ -982,6 +982,7 @@ export default function FacturesTab(props: Props) {
         })
         return (
           <EnvoyerEmailModal
+            espace={espace}
             dossierId={dossierId}
             type="relance_facture"
             factureId={relanceDe.id}
@@ -999,6 +1000,7 @@ export default function FacturesTab(props: Props) {
 
       {emailDe && (
         <EnvoyerEmailModal
+          espace={espace}
           dossierId={dossierId}
           type="facture"
           factureId={emailDe.id}

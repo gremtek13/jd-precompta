@@ -633,6 +633,8 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
 /* Une entrée refusée dit sa raison sous son libellé, à l'écran et par `aria-describedby` (pas seulement en infobulle). */
 .menu-de-ligne-entree { flex-direction: column; align-items: flex-start; gap: 2px; }
 .menu-de-ligne-raison { white-space: normal; max-width: 280px; font-size: 0.76rem; font-weight: 500; color: var(--color-text-light); }
+/* Ses mots (« Autres gestes ») ne se montrent que dans une fiche repliée, où le bouton prend toute la largeur (plus bas). */
+.menu-de-ligne-texte { display: none; }
 
 /* ---------- Connexion ---------- */
 .login-shell {
@@ -1112,6 +1114,7 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
   /* Repliée en fiche, la rangée de gestes prend la largeur de la fiche, un bouton par ligne comme les autres `td-boutons`. */
   .table-empilable .gestes-ligne { flex: 1 1 auto; flex-direction: column; align-items: stretch; }
   .table-empilable .gestes-ligne .btn { width: 100%; }
+  .table-empilable .gestes-ligne .menu-de-ligne-texte { display: inline; }
   .table-empilable td:has(> .gestes-ligne:empty) { display: none; }
   .table-empilable td:has(+ td.td-actions:empty),
   .table-empilable td:has(+ td.td-boutons:empty) { border-bottom: none; }

@@ -833,6 +833,7 @@ export default function AccesTab({
 
       {relanceDe?.email && (
         <EnvoyerEmailModal
+          espace="cabinet"
           dossierId={dossierId}
           type="relance_pieces"
           destinataireInitial={relanceDe.email}

@@ -34,7 +34,7 @@ function trierCommeLesEcrans(table: string, lignes: Ligne[]): Ligne[] {
 
 /**
  * Ajoute le dossier de démonstration aux tables du banc. `client` : le compte du banc devient le praticien du dossier, avec
- * « Ventes » et « Banque » (l'accès que DEROULE.md crée la veille), et son seul accès — l'accueil ne propose pas de choisir.
+ * « Ventes », « Banque », « Documents », « Achats » et « Notes de frais » (l'accès que DEROULE.md crée la veille), et son seul accès — l'accueil ne propose pas de choisir.
  */
 export async function ajouterLaDemonstration(tables: Record<string, Ligne[]>, client: boolean): Promise<DemonstrationChargee> {
   const reponse = await fetch('/outils/captures/sorties/demonstration.json')
@@ -57,7 +57,9 @@ export async function ajouterLaDemonstration(tables: Record<string, Ligne[]>, cl
       ...(tables.memberships ?? []).filter((m) => m.user_id !== 'u1'),
       {
         id: 'm-u1-demonstration', user_id: 'u1', dossier_id: DOSSIER_DE_DEMONSTRATION, role: 'client', email: 'client@exemple.fr',
-        droit_ventes: true, droit_banque: true, droit_caisse: false, droit_comptes: false, created_at: '2026-12-15T09:00:00Z',
+        droit_ventes: true, droit_banque: true, droit_caisse: false, droit_comptes: false,
+        // Les trois cases que DEROULE.md coche la veille (§ 0) pour la section 5 : documents et demandes, achats, notes de frais.
+        droit_documents: true, droit_achats: true, droit_frais: true, created_at: '2026-12-15T09:00:00Z',
       },
     ]
   }
