@@ -58697,3 +58697,17 @@ compte de bilan, ni classé ou cité par un encaissement de facture (le registre
 exercice précédent validé. **La Vue d'ensemble** : `cheques-du-passage-d-annee`, une attention vers Banque et l'exercice des
 mouvements, jamais un préalable, au cycle trésorerie ; le détail nomme cinq chèques par date, sens et montant, jamais le libellé.
 Aucun calcul ne change ; l'empreinte `checklist` prouvée par retrait. Dix mutations tuées. MANQUE1-Q1 (la fenêtre) et Q2 (le remède).
+
+## 04/12/2026 — LE BLANCHISSAGE À DOMICILE ÉVALUÉ ET TRACÉ (BNC-067, SANS MIGRATION)
+
+**Le manque** (rang 10 de « À produire d'abord », les rangs 01 à 09 faits ou pris ailleurs) : le linge professionnel lavé au domicile
+se déduit, évalué d'après le tarif des blanchisseurs, avec une trace des calculs (BOI-BNC-BASE-40-20 § 30, BOI-BNC-BASE-40-60-30
+§ 360, cités par le référentiel, qui marque la règle « ( ?) » ; non relus mot à mot). Rien ne le tenait. **Le module**
+(`lib/blanchissageADomicile.ts`, pur) : pièces par semaine × semaines × prix d'une pièce, article par article, en centimes ; la source
+du tarif exigée ; ses refus dits avant le clic ; la trace en texte, montants à espaces ordinaires (le PDF de l'état). **Pas de
+table** : c'est une évaluation AJOUTÉE sans pièce (conception 64, § 5), qui entre par l'écriture libre — l'écran
+(`BlanchissageADomicile.tsx`, dans la section de l'onglet Écritures) ne fait que remplir son formulaire : la charge au 31 décembre sous
+« Autres frais divers de gestion » (le compte d'une catégorie du dossier sous ce poste s'il est unique), l'apport de l'exploitant
+(`compteDuDirigeant`, nouvelle prop obligatoire), la trace pour motif, gardée en base et imprimée par l'état, jamais au FEC ; le
+cabinet relit et passe sous les refus, la confirmation et le verrou d'hier. Une évaluation déjà passée pour l'exercice se dit. Huit
+mutations tuées (une neuvième, équivalente, survit : le bouton est déjà retenu). BLANCH-Q1 (le poste), BLANCH-Q2 (l'option de 2 %).

@@ -85,7 +85,7 @@ function monter(
   const ouverture = 'ouverture' in o ? o.ouverture : null
   return render(
     <EcrituresLibresSection dossierId="d1" annee={2025} mode="tresorerie" lecture={lecture} frontiere={null} ouverture={ouverture}
-      categories={[]} pieces={o.pieces ?? []} piecesIncompletes={o.piecesIncompletes ?? null} relecture={false} relire={relire} reglagesDeLa2035={REGLAGES} />,
+      categories={[]} pieces={o.pieces ?? []} piecesIncompletes={o.piecesIncompletes ?? null} relecture={false} relire={relire} reglagesDeLa2035={REGLAGES} compteDeLExploitant="108000" />,
   )
 }
 
@@ -373,7 +373,7 @@ describe('EcrituresLibresSection — la contre-passation (EL7)', () => {
     return render(
       <EcrituresLibresSection dossierId="d1" annee={o.annee ?? 2025} mode="tresorerie" lecture={lecture}
         frontiere={'frontiere' in o ? o.frontiere ?? null : '2025-12-31'} ouverture={null} categories={[]} pieces={[]}
-        piecesIncompletes={null} relecture={false} relire={relire} reglagesDeLa2035={REGLAGES} />,
+        piecesIncompletes={null} relecture={false} relire={relire} reglagesDeLa2035={REGLAGES} compteDeLExploitant="108000" />,
     )
   }
   const ouvrir = () => fireEvent.click(screen.getByText('Contre-passer'))
@@ -542,7 +542,7 @@ describe('EcrituresLibresSection — la case négative de la contre-passation (R
   function ouvrirLaContrePassation() {
     render(
       <EcrituresLibresSection dossierId="d1" annee={2025} mode="tresorerie" lecture={lues} frontiere="2025-12-31" ouverture={null}
-        categories={[]} pieces={[]} piecesIncompletes={null} relecture={false} relire={relire} reglagesDeLa2035={REGLAGES} />,
+        categories={[]} pieces={[]} piecesIncompletes={null} relecture={false} relire={relire} reglagesDeLa2035={REGLAGES} compteDeLExploitant="108000" />,
     )
     fireEvent.click(screen.getByText('Contre-passer'))
     fireEvent.change(screen.getByLabelText(/^Motif de la contre-passation/), { target: { value: 'Elle était fausse.' } })
@@ -601,7 +601,7 @@ describe('EcrituresLibresSection — la case négative ne se dit pas d’une dat
     }
     render(
       <EcrituresLibresSection dossierId="d1" annee={2025} mode="tresorerie" lecture={{ ...LUES, ecritures: [ACHAT] }} frontiere="2025-12-31"
-        ouverture={null} categories={[]} pieces={[]} piecesIncompletes={null} relecture={false} relire={relire} reglagesDeLa2035={REGLAGES} />,
+        ouverture={null} categories={[]} pieces={[]} piecesIncompletes={null} relecture={false} relire={relire} reglagesDeLa2035={REGLAGES} compteDeLExploitant="108000" />,
     )
     fireEvent.click(screen.getByText('Contre-passer'))
     fireEvent.change(screen.getByLabelText(/^Motif de la contre-passation/), { target: { value: 'Elle était fausse.' } })
@@ -610,5 +610,75 @@ describe('EcrituresLibresSection — la case négative ne se dit pas d’une dat
     fireEvent.change(screen.getByLabelText('Date de la contre-passation'), { target: { value: '2025-12-31' } })
     expect(screen.queryByText(/retiendra la validation de 2025/)).toBeNull()
     expect(screen.queryByText(/de la 2035 de 2025/)).toBeNull()
+  })
+})
+
+describe('EcrituresLibresSection — le blanchissage à domicile (BNC-067)', () => {
+  const CATEGORIES = [{ id: 'c1', dossier_id: 'd1', code: 'divers', libelle: 'Divers', ordre: 1, compte_comptable: '618000', poste_2035: 'Autres frais divers de gestion' }]
+  // `aNouveaux` faux : les à-nouveaux ne sont pas lus en entier (`ouverture` indéfinie).
+  function monterAvecCategories(lecture: LectureDesEcrituresLibres, aNouveaux = true) {
+    const ouverture = aNouveaux ? null : undefined
+    return render(
+      <EcrituresLibresSection dossierId="d1" annee={2025} mode="tresorerie" lecture={lecture} frontiere={null} ouverture={ouverture}
+        categories={CATEGORIES} pieces={[]} piecesIncompletes={null} relecture={false} relire={relire} reglagesDeLa2035={REGLAGES}
+        compteDeLExploitant="108000" />,
+    )
+  }
+  function remplirLEvaluation() {
+    fireEvent.click(screen.getByText('Évaluer le blanchissage à domicile'))
+    fireEvent.change(screen.getByLabelText(/^Source du tarif/), { target: { value: 'Blanchisserie du quartier, tarif relevé le 15/01/2025' } })
+    fireEvent.change(screen.getByLabelText('Article'), { target: { value: 'Blouses' } })
+    fireEvent.change(screen.getByLabelText('Pièces par semaine'), { target: { value: '5' } })
+    fireEvent.change(screen.getByLabelText('Semaines d’exercice'), { target: { value: '46' } })
+    fireEvent.change(screen.getByLabelText('Prix d’une pièce (€)'), { target: { value: '2,50' } })
+  }
+
+  it('le refus se dit avant le clic et retient la proposition ; rien ne s’écrit en saisissant', () => {
+    monterAvecCategories(LUES)
+    fireEvent.click(screen.getByText('Évaluer le blanchissage à domicile'))
+    const proposer = screen.getByText('Proposer l’écriture libre') as HTMLButtonElement
+    expect(proposer.disabled).toBe(true)
+    expect(screen.getByText(/d’après quel tarif de blanchisseur/)).toBeTruthy()
+    fireEvent.click(proposer)
+    expect(screen.queryByRole('form', { name: 'Saisie de l’écriture libre' })).toBeNull()
+    expect(faux.rpcs).toEqual([])
+  })
+
+  it('la proposition remplit le formulaire (la charge, l’apport, la trace pour motif) ; seul « Passer l’écriture » écrit, une fois', async () => {
+    monterAvecCategories(LUES)
+    remplirLEvaluation()
+    expect(screen.getByText('575,00 €')).toBeTruthy()
+    expect(screen.getByLabelText('Trace du calcul').textContent).toContain('Blouses : 5 pièces par semaine × 46 semaines × 2,50 € = 575,00 €.')
+    fireEvent.click(screen.getByText('Proposer l’écriture libre'))
+    expect(faux.rpcs).toEqual([])
+    expect(screen.queryByText('Proposer l’écriture libre')).toBeNull()
+    expect((screen.getByLabelText('Libellé') as HTMLInputElement).value).toBe('Blanchissage à domicile 2025')
+    expect((screen.getByLabelText(/^Motif/) as HTMLTextAreaElement).value).toContain('Tarif retenu : Blanchisserie du quartier')
+    const bouton = screen.getByText('Passer l’écriture') as HTMLButtonElement
+    expect(bouton.disabled).toBe(false)
+    await act(async () => {
+      fireEvent.click(bouton)
+      fireEvent.click(bouton)
+      await new Promise((r) => setTimeout(r, 5))
+    })
+    expect(faux.rpcs).toHaveLength(1)
+    expect(faux.rpcs[0].nom).toBe('enregistrer_ecriture_libre')
+    const lignes = (faux.rpcs[0].args.p_ecritures as { lignes: { compte: string; sens: string; centimes: number }[] }[])[0].lignes
+    expect(lignes).toEqual([
+      { compte: '618000', sens: 'debit', centimes: 57500 },
+      { compte: '108000', sens: 'credit', centimes: 57500 },
+    ])
+  })
+
+  it('une évaluation déjà passée pour l’exercice se dit, sans rien retenir', () => {
+    monterAvecCategories({ ...LUES, ecritures: [{ ...ECRITURE, id: 'e-b', numero: 2, libelle: 'Blanchissage à domicile 2025' }] } as LectureDesEcrituresLibres)
+    remplirLEvaluation()
+    expect(screen.getByText(/compterait le blanchissage deux fois/)).toBeTruthy()
+    expect((screen.getByText('Proposer l’écriture libre') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('sans à-nouveaux lus en entier, l’évaluation ne s’ouvre pas', () => {
+    monterAvecCategories(LUES, false)
+    expect((screen.getByText('Évaluer le blanchissage à domicile') as HTMLButtonElement).disabled).toBe(true)
   })
 })

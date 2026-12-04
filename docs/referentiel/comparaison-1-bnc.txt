@@ -1,7 +1,7 @@
 # COMPARAISON 1 DU RÉFÉRENTIEL (docs/referentiel/regles-comptables-france.txt) À L’APPLICATION — les 146 règles BNC-… et les 25 règles LPF-… des domaines FEC, conservation et piste d’audit, au commit 74c56dbf.
 # Établie le 04/12/2026, pour un praticien de santé en BNC, comptabilité de trésorerie, de la pièce à la 2035.
 # Format : IDENTIFIANT | état | où dans l’application | ce qui manque. États : couverte (appliquée ou calculée), dite (non calculée, dite à l’écran ou laissée « à saisir »), à la main (rien, et rien ne le dit), hors périmètre, à vérifier (non tranché à la lecture). Une règle tenue EN PARTIE prend l’état de sa partie manquante, jamais « couverte », et « où » dit ce qui est déjà fait ; « jugement du cabinet » marque une règle de qualification que rien ne calcule (classer une dépense reste son geste) ; « aucune preuve » : rien trouvé dans le code.
-# Décompte (171 règles) : couverte 56 ; dite 11 ; à la main 60 ; hors périmètre 37 ; à vérifier 7.
+# Décompte (171 règles) : couverte 57 ; dite 11 ; à la main 59 ; hors périmètre 37 ; à vérifier 7.
 # Avertissement : comparaison par LECTURE du code et de CLAUDE.md, pas par exécution ; aucun test joué, aucune base consultée ; « couverte » dit qu’un module porte la règle, pas qu’un chiffre a été recalculé, et le référentiel lui-même porte des « ? » non relus.
 LPF-007 | couverte | src/lib/fec.ts (`genererFec`, `formaterFec`), onglet Écritures ; DOCUMENTATION_DES_TRAITEMENTS.md § 5 |
 LPF-008 | hors périmètre | droit de l’administration sur les fichiers remis : rien à tenir |
@@ -94,7 +94,7 @@ BNC-063 | couverte | poste « Entretien et réparations » (BH) (src/lib/cases20
 BNC-064 | dite | src/lib/candidatesImmobilisation.ts (`SEUIL_IMMOBILISATION` = 500) : carte « Candidates à l’immobilisation », une proposition | Le seuil se juge sur le TTC d’un dossier exonéré, quand la règle dit 500 € hors taxes ; l’équipement initial et le renouvellement complet ne sont pas connus.
 BNC-065 | à la main | catégorie commune « honoraires », poste « Honoraires ne constituant pas des rétrocessions » (BH) ; rétrocessions en AC (src/lib/cases2035.ts) | La déclaration des honoraires versés (DAS2) n’existe pas : ni relevé par bénéficiaire, ni seuil, ni échéance.
 BNC-066 | à la main | catégorie commune « assurance » (BH) ; facultatives en BZ | jugement du cabinet sur le risque couvert : rien ne signale une assurance-vie classée en charge.
-BNC-067 | à la main | aucune preuve (aucune occurrence de « blanchiss » dans src/lib, src/pages ni src/components) | L’évaluation du blanchissage à domicile et la trace de son calcul n’existent pas.
+BNC-067 | couverte | depuis le 04/12/2026, src/lib/blanchissageADomicile.ts et src/pages/dossier/BlanchissageADomicile.tsx (onglet Écritures, section des écritures de l’expert-comptable) : pièces par semaine × semaines × prix du blanchisseur, article par article, la source du tarif exigée ; la proposition remplit l’écriture libre (charge au 31 décembre, apport de l’exploitant, la trace du calcul pour motif, gardée en base, imprimée par l’état, jamais au FEC) | Le poste proposé, « Autres frais divers de gestion » (BM), n’est pas relu dans la notice (BLANCH-Q1) ; l’option de 2 % du médecin de secteur I, qui couvre le blanchissage, n’est pas confrontée.
 BNC-068 | à la main | aucune preuve | jugement du cabinet, rien de propre.
 BNC-069 | à la main | carte Véhicules : les kilomètres professionnels sont saisis par le cabinet (src/lib/baremeKilometrique.ts) | jugement du cabinet : rien ne dit quoi faire du trajet depuis le domicile ni d’un éloignement anormal.
 BNC-070 | à la main | le véhicule s’inscrit et s’amortit (onglet Immobilisations, src/lib/amortissements.ts) | Aucun plafond : la dotation entière entre en CH, et la fraction non déductible relève de CC, qui ne se saisit pas aujourd’hui.
@@ -185,7 +185,7 @@ BNC-146 | à la main | aucune preuve | Suite de BNC-143.
 07 | BNC-109, BNC-110 | courant | Le médecin de secteur I : les 2 %, le groupe III et les 3 % ne sont que « dits » derrière un drapeau baissé (BNC-108, BNC-111), et rien ne signale les frais réels qui valent renonciation.
 08 | BNC-065 | courant | Les honoraires versés et les rétrocessions à un remplaçant : la case AC se remplit, la DAS2 n’existe pas (ni relevé par bénéficiaire, ni seuil, ni échéance).
 09 | BNC-118 | occasionnel | La société civile de moyens : CD et CM ne se saisissent pas, la quote-part des dépenses non plus — un cabinet de groupe ne se montre pas.
-10 | BNC-067 | courant | Le blanchissage à domicile : une évaluation et sa trace, tenues aujourd’hui hors de l’application.
+10 | BNC-067 | courant | Le blanchissage à domicile : une évaluation et sa trace — FAIT le 04/12/2026 (l’évaluation propose l’écriture libre, la trace pour motif), le poste à confirmer (BLANCH-Q1).
 11 | BNC-116 | courant | Le SNIR : déposé et reconnu, jamais rapproché des recettes comptées, les honoraires hors convention non distingués.
 12 | BNC-051 | occasionnel | Les frais d’établissement d’un début d’activité : la case CG existe et ne se saisit pas.
 13 | BNC-143, BNC-144 | occasionnel | La cessation : ni la 2035 de cessation, ni ses délais de soixante jours et de six mois au calendrier.
