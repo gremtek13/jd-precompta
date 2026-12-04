@@ -58263,3 +58263,8 @@ la famille ramenant les `\r\n` (rien à corriger). Sur une copie de `copie_a_293
 familles de la signature égales à la production, les trois contrôles aussi ; `planDepuisLaBalance.sql` 29/29 ; le retour rend
 la signature d'avant (`2a10e121…`) et l'essai dit EN ATTENTE. L'essai, classé « production », n'a pas été joué en production
 (son en-tête le veut en `psql -1`, hors de l'outil).
+
+## 04/12/2026 — DEUX PHRASES DU CABINET QUI LE TUTOYAIENT ENCORE (NEUF-Q4 (A))
+
+`REFUS_CONSOMMATION_NON_NOTEE` de `agent-comptable` (« Réessaie dans un instant » → « Réessayez ») et les deux motifs du bloc PAGES BANQUE de `banque-connexion` (« réduis la période demandée » → « réduisez »). Les deux fonctions ne répondent qu'au cabinet (`cabinet_admins`, `admin_du_dossier`) ; ni l'une ni l'autre n'a de jumeau dans `src/lib` (la garde exécute le bloc de la fonction elle-même), seul le test d'écran de `ConnexionBancaireCard` citait l'ancien motif. Les consignes au modèle (« ta main », « tu hésites ») ne se touchent pas ; le « Réessaie » de `send-email` (hors bloc copié) reste, le client « Ventes » pouvant le recevoir.
+À redéployer : `agent-comptable` et `banque-connexion` (par la session).

@@ -273,7 +273,7 @@ async function toutesLesPages(
   for (let n = 0; n < bornes.maxPages; n++) {
     if (n > 0 && bornes.maintenant() > bornes.echeance) {
       return { transactions, pages: n, complete: false,
-        motif: "la banque met trop de temps à rendre ses pages : réduis la période demandée" }
+        motif: "la banque met trop de temps à rendre ses pages : réduisez la période demandée" }
     }
     const reponse = await page(cle)
     if (!Array.isArray(reponse?.transactions)) {
@@ -290,7 +290,7 @@ async function toutesLesPages(
     cle = suite
   }
   return { transactions, pages: bornes.maxPages, complete: false,
-    motif: `plus de ${bornes.maxPages} pages : réduis la période demandée` }
+    motif: `plus de ${bornes.maxPages} pages : réduisez la période demandée` }
 }
 // ── FIN PAGES BANQUE ────────────────────────────────────────────────────────────────────────────────
 
