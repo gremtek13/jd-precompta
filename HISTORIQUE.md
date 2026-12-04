@@ -58145,3 +58145,8 @@ le cabinet garde « en base ». Tests : le module, l'écran de « Ma banque », 
 - Restent « Bilan » : le bouton « Retour à Bilan » (lib/historiqueNavigation.ts) et l'avis d'un onglet fermé par son module (`libelleDeLOnglet`, sans mode), faute de mode à cet endroit.
 - LIB-Q3 : « (BNC, 2035) » retiré du refus `tresorerie-non-civile` (lib/exercices.ts) et de la carte de l'onglet Inventaire en trésorerie (DossierDetail) ; le refus `MOTS_DES_REFUS.tresorerie` de lib/inventaire.ts reste tel quel : `inventaireEnBase.test.ts` le confronte au `raise exception` de la migration préparée `operations_d_inventaire` (le changer, c'est changer la préparée).
 - DEMOBR-Q1 : sur un exercice validé choisi, Clôture garde la description du regroupement et tait « Un simple total par poste — pas un résultat ni un calcul d'impôt… » ; non validé ou « toutes les années », la réserve reste (test d'écran des deux états, ClotureTab.test.tsx). Aucune base, aucun calcul touchés.
+
+### 04/12/2026 — LE MENU « … » DES LIGNES DE FACTURES RELU AU BANC, ET LES SIX PDF DE LA DÉMONSTRATION LUS PAR LE FAUX
+
+(Agent dev ; banc seul, rien dans `src/`.) Le bouton « … Autres gestes » en fiches (390 et 720 px) et « … » en tableau (1280 px), le panneau `fixed` ouvert sans débordement, cabinet (d7) et « Mes ventes » : aucun défaut de CSS ; `debordements.mjs` 390 : 4 écarts attendus (trois `cloture/saisies-*`, `noemie/du-contre-paye`, drapeaux baissés), 390 `client` : 0, `factures` à 1280 : 0 ; `gestes/` à 1280 : 84 gestes, 0 faute.
+Levier `banc-lectures-demonstration=1` du faux : les six factures de `outils/demonstration/fichiers/`, reconnues à leur empreinte SHA-256, rendent tiers, date et montants lus dans le PDF ; `demonstration.mjs` le pose.

@@ -18,6 +18,8 @@
 // ni contrainte, ni refus. `BANC_PORT=5200` sert et visite un second banc à côté
 // du premier (une autre copie de travail) ; vitrine.mjs reste sur 5199.
 //
+// Sous `banc-lectures-demonstration=1` (localStorage), les six factures de outils/demonstration/fichiers/, reconnues à leur empreinte
+// SHA-256, rendent une lecture fictive de leur contenu (tiers, date, montants), au lieu du refus d'un fichier sans balise `BANC-…`.
 // PIÈGE, payé une fois : ne pas donner au navigateur le mandataire de l'environnement (HTTPS_PROXY).
 // Il y enverrait AUSSI le serveur local, et la capture montrerait la page d'erreur du relais au lieu
 // de l'application. Toute requête externe est donc coupée — et NOMMÉE dans le compte rendu : depuis
