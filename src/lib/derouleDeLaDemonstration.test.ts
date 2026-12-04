@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { PLAN, composer, type Composition } from '../test/repetitionTiree'
-import { anneeDe2025, annee2026, libelleDeBanque, type Annee2026 } from '../../outils/demonstration/annees.mts'
+import { anneeDe2025, annee2026, libelleDeBanque, AMENDE_DE_2026, ASSURANCE, AUTRE_POUR_L_AMENDE, HONORAIRES, JANVIER_2027, type Annee2026 } from '../../outils/demonstration/annees.mts'
 import { PIECES_DE_DECEMBRE } from '../../outils/demonstration/fichiers.mts'
 import { FICHIER_DES_BORDEREAUX } from '../../outils/demonstration/bordereaux.mts'
 import { banquesDuDossier } from './banqueDuMouvement'
@@ -49,7 +49,7 @@ function dit(re: RegExp): RegExpExecArray {
 }
 /** « 4 331,90 » → 433190 ; « 3 803 » → 380300. */
 const centimes = (t: string) => Math.round(Number(t.replace(/[\s  ]/g, '').replace(',', '.')) * 100)
-const NOMBRES: Readonly<Record<string, number>> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10 }
+const NOMBRES: Readonly<Record<string, number>> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11 }
 const nombre = (t: string) => {
   const n = /^\d+$/.test(t) ? Number(t) : NOMBRES[t.toLowerCase()]
   if (n === undefined) throw new Error(`« ${t} » n'est pas un nombre que le test lit`)
@@ -190,6 +190,55 @@ describe('l’exercice 2026 du déroulé, sur l’année que le script tire (san
     const paiements = a26.paiementsAm.filter((p) => credit.paiementsAm.includes(p.id))
     expect(paiements.reduce((s, p) => s + p.montant_centimes, 0)).toBe(Math.round(credit.montant * 100))
     for (const p of paiements) expect(jours(p.date_journee_comptable, credit.date)).toBe(nombre(m[4]))
+  })
+})
+
+describe('les données ajoutées pour la rencontre (DEMO3, 04/12/2026 : 6.2, 6.3, 1.4)', () => {
+  it('la DAS2 de 2026 : le bénéficiaire à déclarer, celui pour mémoire, chaque note payée par un virement de 2026 (6.3)', () => {
+    const m = dit(/\*\*à déclarer\*\*,\s+« ([^»]+) », ([\d ]+,\d\d) € \(trois notes d’honoraires de ([\d ]+), (\d+) et (\d+) €[\s\S]*?\*\*pour mémoire\*\*, « ([^»]+) », ([\d ]+,\d\d) €/)
+    const parTiers = new Map<string, number[]>()
+    for (const p of a26.pieces.filter((x) => x.categorie_id === HONORAIRES.id)) {
+      expect(p.statut).toBe('validee')
+      // Payée par un virement de 2026 qui la cite (le relevé que le script importe et rapproche).
+      const virements = a26.mouvements.filter((x) => x.classement.type === 'piece' && x.classement.pieceId === p.id)
+      expect(virements.map((x) => [x.date.slice(0, 4), Math.round(x.montant * 100)])).toEqual([['2026', -Math.round((p.montant_ttc ?? NaN) * 100)]])
+      parTiers.set(p.tiers!, [...(parTiers.get(p.tiers!) ?? []), Math.round((p.montant_ttc ?? NaN) * 100)])
+    }
+    expect([...parTiers.keys()].sort()).toEqual([m[1], m[6]].sort())
+    expect(parTiers.get(m[1])).toEqual([m[3], m[4], m[5]].map((x) => centimes(x)))
+    expect(parTiers.get(m[1])!.reduce((t, c) => t + c, 0)).toBe(centimes(m[2]))
+    expect(parTiers.get(m[6])!.reduce((t, c) => t + c, 0)).toBe(centimes(m[7]))
+    // Le seuil du millésime que le déroulé cite : l'un au-dessus, l'autre au-dessous.
+    const seuil = centimes(dit(/versements de 2026 », le seuil du millésime \(([\d ]+) €\)/)[1])
+    expect([centimes(m[2]) > seuil, centimes(m[7]) > seuil]).toEqual([true, false])
+  })
+
+  it('l’amende et les versements à l’assurance-vie, classés en charge (6.2)', () => {
+    const m = dit(/l’amende \(« (PRLV ANTAI AMENDE) » du (\d\d)\/(\d\d)\/(\d{4}), (\d+) €, classée sous « ([^»]+) »\), les (\S+)\s+versements à une assurance-vie fictive \(« (PRLV ASS VIE FICTIVE) », (\d+) € le 15 de chaque mois/)
+    const amendes = a26.mouvements.filter((x) => x.libelle === m[1])
+    expect(amendes.map((x) => [x.date, Math.round(x.montant * 100)])).toEqual([[iso(m[2], m[3], m[4]), -centimes(m[5])]])
+    expect(amendes[0].classement).toMatchObject({ type: 'categorie', categorie: { libelle: m[6], id: AUTRE_POUR_L_AMENDE.id } })
+    expect(AMENDE_DE_2026.libelle).toBe(m[1])
+    const vies = a26.mouvements.filter((x) => x.libelle === m[8])
+    expect(vies).toHaveLength(nombre(m[7]))
+    for (const v of vies) {
+      expect([v.date.slice(8), Math.round(v.montant * 100)]).toEqual(['15', -centimes(m[9])])
+      expect(v.classement).toMatchObject({ type: 'categorie', categorie: { id: ASSURANCE.id } })
+    }
+  })
+
+  it('le solde du 31/12/2026, et le relevé de janvier 2027 qui s’y raccorde et porte la remise de chèques (1.4, 6.2)', () => {
+    const [, solde] = dit(/31\/12\/2026, ([\d ]+,\d\d) €\) : le contrôle du/)
+    const a25 = anneeDe2025()
+    const fin = Math.round(a25.soldeOuverture * 100) + [...a25.mouvements, ...a26.mouvements, ...a26.decembre].reduce((t, x) => t + Math.round(x.montant * 100), 0)
+    expect(fin).toBe(centimes(solde))
+    expect(centimes(dit(/raccordé au solde du 31\/12\/2026,\s+([\d ]+,\d\d) €/)[1])).toBe(fin)
+    const csv = new TextDecoder().decode(lire('releve-2027-01.csv')).split('\r\n')
+    const eur = (c: number) => (c / 100).toFixed(2).replace('.', ',')
+    expect(csv[1]).toBe(`01/01/2027;SOLDE AU 01/01/2027;;${eur(fin)}`)
+    const r = dit(/la remise de chèques du (\d\d)\/(\d\d)\/(\d{4}) \(« (REMISE CHEQUES N\s+12) », (\d+) €\)/)
+    expect(csv).toContain(`${r[1]}/${r[2]}/${r[3]};${r[4]};;${eur(centimes(r[5]))}`)
+    expect(JANVIER_2027.mouvements.filter((x) => x.libelle === r[4])).toHaveLength(1)
   })
 })
 
