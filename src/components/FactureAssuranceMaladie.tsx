@@ -170,7 +170,7 @@ function Section({ espace, dossierId, lu, relire }: {
               ? 'Ils ne s’affichent pas, et rien ne t’est proposé : un retrait ne dirait pas ce qui part. Recharge la page.'
               : 'Ils ne s’affichent pas, et aucun geste n’est offert : un retrait ne dirait pas ce qui part.'}
           />
-          {apres && <p role="status">{apres}</p>}
+          {apres && <p className="muted" role="status">{apres}</p>}
           {erreur && !fenetre && <p className="error-text" role="alert">{erreur}</p>}
           {entier && (
             <>

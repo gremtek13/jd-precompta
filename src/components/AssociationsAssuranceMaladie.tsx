@@ -166,7 +166,7 @@ export function AssociationDansLaSection({ rapprochement: r, occupe, erreur, mes
           ))}
         </ul>
       )}
-      {message && <p role="status">{message}</p>}
+      {message && <p className="muted" role="status">{message}</p>}
       {erreur && <p className="error-text" role="alert">{erreur}</p>}
       {n === 0 ? (
         <p className="muted" style={{ margin: 0 }}>{AUCUNE_CONCORDANCE}</p>

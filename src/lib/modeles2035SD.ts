@@ -70,7 +70,8 @@ function pourquoiLeMillesimeManque(modele: ModeleDuFormulaire2035SD): string {
 export function avertissementDuFormulaire2035SD(annee: number): string | null {
   const modele = modeleDuFormulaire2035SD(annee)
   if (modele === null || !modele.substitut) return null
-  return `La déclaration 2035-SD des revenus ${annee} (millésime ${modele.attendu}) ${pourquoiLeMillesimeManque(modele)} : le PDF `
+  // « Le formulaire » : le participe de `pourquoiLeMillesimeManque` est au masculin (« publié »), comme pour la 2035 et la 2033.
+  return `Le formulaire de la déclaration 2035-SD des revenus ${annee} (millésime ${modele.attendu}) ${pourquoiLeMillesimeManque(modele)} : le PDF `
     + `est rempli sur le millésime ${modele.millesime}, sous l’en-tête « REVENUS ${modele.millesime - 1} ». Il ne se dépose pas tel `
     + `quel : les cases sont à reporter sur le formulaire du bon millésime ou sur le logiciel de dépôt.`
 }
