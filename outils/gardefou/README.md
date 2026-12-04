@@ -2,8 +2,9 @@
 
 Quand la base portera les données réelles d'un premier praticien (vers le 20 novembre 2026), les migrations, les
 déploiements et toute écriture en base attendent le bouton du cabinet ; les lectures partent seules. C'est la
-recommandation de MVP-D9, que le cabinet a reportée au 20 novembre : **rien ici n'est branché** tant qu'il ne l'a pas
-accordé (fiche MVPD9-Q1). `.claude/settings.json` ne nomme pas ce programme.
+recommandation de MVP-D9, que le cabinet a accordée le 15/11/2026 (MVPD9-Q1 (A)) ; **rien ici n'est encore branché** :
+le branchement est un commit de la session principale, après l'épreuve sur le journal ci-dessous.
+`.claude/settings.json` ne nomme pas encore ce programme.
 
 `lectureSeule.mjs` lit chaque requête de l'outil `execute_sql` avant son départ (un hook PreToolUse de Claude Code) et
 ne laisse partir seule qu'une LECTURE SIMPLE. Son test : `src/lib/gardefouLectureSeule.test.ts`.
@@ -37,9 +38,13 @@ savoir ce qu'elle fait.
   appelle une fonction qui écrit, un opérateur ou une conversion définis par quelqu'un, une fonction de `public` qui
   porterait le nom d'une fonction de la liste, une fonction appelée sans parenthèses sur une ligne lui échappent. La
   RLS, les gardes et les droits de la base restent la protection des données.
-- Il ne garde que l'outil `execute_sql`. La session peut modifier ce programme ou les réglages : la règle
-  `Edit(/outils/gardefou/**)` ci-dessous fait attendre le bouton pour le premier, et `.claude/` est déjà un chemin
-  protégé de Claude Code. À vérifier le jour du branchement : aucune clé secrète de la base dans l'environnement de la
+- Il ne garde que l'outil `execute_sql`. La session peut modifier ce programme ou les réglages : les règles
+  `Edit(/outils/gardefou/**)` et `Write(/outils/gardefou/**)` ci-dessous font attendre le bouton pour le premier, et
+  `.claude/` est déjà un chemin protégé de Claude Code. Les commandes `cp`, `mv`, `python3` et `perl`, accordées
+  aujourd'hui sans bouton, peuvent encore réécrire le fichier : contre une erreur, pas contre un adversaire.
+- Un agent qui travaille dans un worktree lance le programme de SON worktree (`${CLAUDE_PROJECT_DIR}`) : une branche
+  d'avant le garde-fou ne l'a pas, le hook ne démarre pas, et `onFailure: "block"` arrête toutes ses requêtes — du
+  côté fermé, mais à savoir quand un agent dit « execute_sql refusé ». À vérifier le jour du branchement : aucune clé secrète de la base dans l'environnement de la
   session (elle n'atteint la base que par les outils).
 - Il compte sur le bouton. La session tourne en mode « auto » (relevé le 13/11/2026), où la demande d'un hook et une
   règle « ask » font paraître le bouton (documentation de Claude Code). En mode `bypassPermissions`, où rien ne le
@@ -69,8 +74,21 @@ savoir ce qu'elle fait.
       "mcp__Supabase__create_notebook",
       "mcp__Supabase__run_notebook",
       "mcp__Supabase__delete_notebook",
+      "mcp__Supabase__submit_feedback",
+      "mcp__Supabase__delete_feedback",
       "mcp__c03fbb34-0dd1-4eb4-bbb2-4da37a0adbc2__*",
-      "Edit(/outils/gardefou/**)"
+      "Edit(/outils/gardefou/**)",
+      "Write(/outils/gardefou/**)"
+    ],
+    "allow": [
+      "mcp__Supabase__get_project",
+      "mcp__Supabase__get_organization",
+      "mcp__Supabase__get_issues",
+      "mcp__Supabase__list_projects",
+      "mcp__Supabase__list_organizations",
+      "mcp__Supabase__list_branches",
+      "mcp__Supabase__list_notebooks",
+      "mcp__Supabase__get_notebook"
     ]
   },
   "hooks": {
@@ -94,6 +112,12 @@ savoir ce qu'elle fait.
 
 `execute_sql` n'entre PAS dans la liste « ask » : une règle « ask » l'emporte sur l'accord d'un hook, et les lectures
 attendraient aussi. Le serveur sous son ancien nom (`mcp__c03fbb34…`) attend le bouton pour tout.
+
+Les huit lignes « allow » s'AJOUTENT à la liste existante : ce sont des lectures que l'accord au serveur entier
+(`mcp__Supabase`, retiré ci-dessous) couvrait seul ; sans elles, le mode « auto » les soumettrait à son classifieur.
+`submit_feedback` et `delete_feedback` envoient un texte hors du projet : ils attendent le bouton. Les champs `args` et
+`onFailure` du hook, la forme exacte du `matcher`, et « une règle ask l'emporte sur l'accord d'un hook » ont été relus
+dans la documentation publique le 04/12/2026 ; le conteneur porte Claude Code 2.1.336.
 
 ## Ce que le resserrement retire
 
@@ -132,7 +156,29 @@ secrets ni au projet. Ce qui reste sans bouton : les lectures simples par `execu
 déjà nommés un par un (`list_tables`, `list_migrations`, `get_advisors`, `query_logs`, `get_edge_function`…). Rien ne
 change pour le dépôt, GitHub ni Notion : MVP-D9 porte sur la base.
 
-## L'épreuve, avec le cabinet, avant le 20 novembre
+## L'épreuve sur le journal de la session (04/12/2026)
+
+Le cabinet a répondu (A) à MVPD9-Q1 le 15/11/2026. Avant le branchement, chaque requête `execute_sql` réellement partie
+du 15/11 au 04/12/2026 (207, session et agents, onze jours actifs) a été passée au programme comme Claude Code la lui
+passerait (le JSON de l'appel sur l'entrée standard) ; aucun texte de requête n'est gardé ici, des comptes seulement.
+
+- **133 partent seules** (64 %) : les contrôles, les lectures du catalogue, les comptes. Aucune ne porte, hors d'un
+  littéral ou d'un commentaire, un mot qui écrit ni un second « ; » — revérifié par une seconde lecture, indépendante du
+  programme. **Aucune écriture laissée passer.**
+- **74 attendent le bouton.** 71 sont des essais qui écrivent puis annulent, rejoués en production : `rls.sql` et ses
+  mutations (32), les essais en blocs `do` et en `begin … rollback`, les tables temporaires de verdict. Ils attendent à
+  raison : un bouton par essai. **3 sont des lectures retenues** — deux `select` à la suite, une lecture sous
+  `set local role anon` entre `begin` et `rollback`, une lecture qui pose `search_path` par `set_config(…, true)` — le
+  prix du côté fermé, laissé tel.
+- Sur la même période : 27 `apply_migration` et 34 `deploy_edge_function`, tous au bouton. Au total 135 boutons en onze
+  jours, 43 le 03/12/2026 (une journée de collage et de déploiements, `rls.sql` rejoué une vingtaine de fois).
+
+Cinquante-deux requêtes de plus ont tenté de le tromper (CTE qui supprime, `do`, `copy`, `select … into`,
+`explain analyze`, `U&'…'`, `set role`, `nextval`, `pg_terminate_backend`, `lo_import`, `dblink`, `query_to_xml`,
+`;` multiples, commentaires, casse…). Deux trous, fermés et ajoutés au test : `like(…)`, `ilike(…)` et `join(…)`
+passaient pour de la syntaxe alors qu'ils peuvent nommer une fonction ; `returning` n'était pas refusé.
+
+## L'épreuve, avec le cabinet, au branchement
 
 Sur des requêtes sans conséquence, le bloc posé et la session relancée :
 

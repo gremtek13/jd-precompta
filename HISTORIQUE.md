@@ -53399,6 +53399,7 @@ permis, proposé hors de la 2035 avec son extourne, compté seulement sur désig
 remplacée. Relevé en concevant : la policy du brouillon laisse un membre insérer par l'API une ligne sans source (EL2b,
 EL-Q11) ; les gardes de tête de INV2, LIA2, AFF2 et MCB5g refuseraient la colonne neuve (EL2 les met à jour). Questions :
 EL-Q1 à Q12, EL-E1 à E5.
+
 ### 16/11/2026 — QUATRE MIGRATIONS EN PRODUCTION (231 À 234)
 
 Sur l'accord du cabinet du même soir, la session a appliqué par l'outil, textes inchangés, chaque empreinte d'historique égale
@@ -53416,6 +53417,7 @@ avant le retour, une lecture partielle dite) ; A8Q5Q3Q2Q2Q1-Q1 (A) et A8Q5Q3Q2Q3
 client ; les mots gardés). Vérifié sur une copie de `replique_227` portée à 234 (les trois contrôles égaux à la production) :
 les quatre essais 24/24, 26/26, 21/21, 39/39 ; `rls.sql` 259 lignes, 0 en faute sur 1 205 vérifications, 150 mutations sur
 150 ; la suite entière 895 fichiers, 22 792 tests.
+
 ### 16/11/2026 — CA2-Q1 : L'AUTEUR DE CHAQUE SEUIL (PRÉPARÉE, PAS APPLIQUÉE)
 
 (Agent architecte ; rien en production ; une copie de `replique_227` portée à 234, puis supprimée.) CA2-Q1 tranchée (B) par le
@@ -53435,6 +53437,7 @@ seconde application refusée ; `rls.sql` entier 259 lignes, 0 en faute sur 1 205
 banc du leurre SÛR pour les deux essais ; le retour (des `drop`, à coller) rend la signature d'avant, neuf familles. Migration
 `27e0ae12…` (sans le dernier saut de ligne), retour `17498b01…`. Questions : CA2Q1-migration ; CA2Q1-Q1 (la marque « vue avec
 le client » montre encore le début de l'identifiant d'un autre compte).
+
 ### 16/11/2026 — NOE1 ET NOE3 : LA LECTURE DES PAIEMENTS DE L'ASSURANCE MALADIE ET LEUR TABLE (PRÉPARÉE, PAS APPLIQUÉE)
 
 (Agent architecte ; rien en production ; une copie de `replique_227` portée à 234, puis supprimée.) Les réponses du cabinet du
@@ -53449,6 +53452,7 @@ le paiement dans le dossier de son import (une clé étrangère sur deux colonne
 refuse, écartée) ; l'association au relevé remise à NOE5. Preuves : l'essai 53/53, 18 mutations sur 18, la suppression
 directe refusée et la cascade du dossier, `rls.sql` 263/0 et 152 sur 152 (260/0, 150 sur 150 sans elle), le retour rend la signature d'avant ; 200 imports
 fictifs jugés par la base, rejugés à l'identique par le module (`paiementsAssuranceMaladie.releve.json`).
+
 ### 17/11/2026 — LA PAGE 2 DE LA 2035 PORTE LE NOM ET LE SIRET DU DÉCLARANT
 
 (Agent dev ; signalé par le cabinet.) La 2035-B-SD (page 2) sortait sans dénomination ni SIRET. Deux causes dans
@@ -53474,6 +53478,7 @@ l'écart dit sinon ; « à saisir » pour les colonnes 2 et 3 d'un redevable et 
 vide (conception 55). Le bouton de Clôture, sous `FORMULAIRE_2035_SD_OFFERT` levé. Preuves : quatre fichiers de tests (le
 gabarit relu sur le vrai formulaire, le PDF produit relu par pdf.js, la confrontation à CH par le vrai moteur de la 2035),
 quatre tests d'écran ; les mutations (répartition, filtre du registre, verrou, blocage) mordent.
+
 ### 17/11/2026 — LE CADRE 7 DE LA 2035-B : LES VÉHICULES ET LE TOTAL A IMPRIMÉS
 
 (Agent architecte ; signalé par le cabinet : « sur le B il n'y a pas Total A ou B de rempli ».) Le cadre 7 restait vierge alors
@@ -53503,6 +53508,7 @@ cinquante questions (hors du dépôt, sans nom). Réponses du cabinet du 16/11 a
 conversation : le garde-fou de MVP-D9 se branche plus tard (reposé le 19/11) ; le formulaire principal 2035-SD ouvert
 tout de suite ; l'écriture libre réservée à l'expert-comptable (conception 54). Demandes de fusion 376 et 377 fusionnées ;
 `create-client-access` v21 déployée sur le commit `20b8fb98…` de `main` (l'ouverture d'un accès attestée).
+
 ### 17/11/2026 — CA2-Q1 ET RET2-Q2 EN PRODUCTION
 
 (Agent dev ; les migrations appliquées par la session principale, par l'outil.) Deux migrations collées le 17/11/2026, 235 et
@@ -53569,6 +53575,7 @@ relevé de zéro ligne fautive (réplique : 0 sous-dossier, 0 fautive). Répliqu
 sessions : le déplacement ou le rangement, le second refusé ; sans `for share`, les deux passent (l'état faux). Simulée dans
 l'export : dérive 237 = 237, socle 83 inchangé, inventaire 3 220 → 3 225 égal des deux côtés ; `accesAvantLesGardes.sql`
 sans faute. Module `lib/sousDossierDansSonDossier.ts` (drapeau baissé) et son test ; le banc du leurre reste à rejouer.
+
 ### 17/11/2026 — EL1 ET EL2 : L'ÉCRITURE LIBRE, LE MODULE ET LA MIGRATION (PRÉPARÉE, PAS APPLIQUÉE)
 
 (Agent architecte ; rien en production.) Le cabinet a tranché EL-Q1 à Q12 : dix à la recommandation ; EL-Q1 sans option, une
@@ -53598,6 +53605,7 @@ confirmer en base (OPT-Q7). Le refus gradué : écran et Edge Functions toujours
 des déclencheurs sur `exercices_valides`, `situations_publiees`, `ecritures_libres`, pour ne pas heurter les cinq remplacements
 préparés de `valider_exercice` ; aucune lecture refusée. Les données d'une option éteinte ne se suppriment ni ne cessent de
 compter. L'import de bordereau heurte RGPD.md §8.7 : exposé, pas tranché (OPT-Q6). Sept lots, sept questions, aucun au MVP.
+
 ### 17/11/2026 — LES EXPORTS VERS LES LOGICIELS COMPTABLES : LA RECHERCHE
 
 Demande du cabinet : « envoyer » les écritures au logiciel de production de l'expert-comptable, ACD d'abord, puis « les plus
@@ -53612,6 +53620,7 @@ sur huit chiffres, un journal par banque, ModeRglt en une lettre, NatOp et IdCli
 pièces au profil ACD, sur la numérotation existante ; EXP2 ses variantes ; EXP3 Quadra ; EXP4 TRA ; les API après le MVP. Sept
 demandes à l'expert-comptable (EXP-E1 à E7), huit questions au cabinet (EXP-Q1 à Q8). Fermés à la session (403) : Qonto, iDocus,
 EBP, Chaintrust, lus par résumé de recherche.
+
 ### 17/11/2026 — LES RÉPONSES DE L'EXPERT-COMPTABLE : L'ANALYSE D'IMPACT
 
 (Agent architecte ; aucun code, aucune base.) L'expert-comptable a répondu à une cinquantaine de questions (FEC22-E, 2035S-E,
@@ -53641,6 +53650,7 @@ ACD importe un FEC en archive avec ses pièces). Ordre retenu : l'export vers AC
 (NOE5), ce que l'assurance maladie doit payer (OPT-Q6), les options (OPT1 à OPT7), les corrections tirées des réponses
 (L1 avant le 20/11, dont la date de valeur gardée à l'import, accordée le jour même). Le même jour : EL-Q1 confirmée de
 vive voix (tout compte du cabinet qui suit le dossier écrit librement) ; la demande 378 fusionnée.
+
 ### 17/11/2026 — NOE5 : L'ASSOCIATION DES PAIEMENTS DE L'ASSURANCE MALADIE AUX CRÉDITS DU RELEVÉ (PRÉPARÉE, PAS APPLIQUÉE)
 
 (Agent architecte ; rien en production, NOE3 toujours préparée.) Le module `lib/rapprochementAssuranceMaladie.ts`, pur (ni
@@ -53662,6 +53672,7 @@ le dit en mots. Version d'abord prise (150000) par DOCF-Q1-B : `versionsDesPrepa
 malgré la clé qui retient ; 19 mutations sur 19 tuées ; le retour puis la migration de nouveau ; une seconde application
 refusée. Restent : l'écran (NOE5b), la sauvegarde et le bloc de `rls.sql` (NOE8), le banc du leurre (il ne connaît pas
 encore l'essai), l'autre sens de G2 en base.
+
 ### 17/11/2026 — EXP1 : L'EXPORT VERS UN LOGICIEL COMPTABLE, PROFIL ACD (DERRIÈRE SON DRAPEAU)
 
 (Agent dev ; rien en production, aucune migration.) Priorité du cabinet du 17/11/2026 : envoyer les écritures au logiciel ACD
@@ -53679,6 +53690,7 @@ hors de son dossier (`cheminDuDossier`, rejugé à la lecture), un fichier illis
 avant de partir) dit les comptes, les journaux, les refus, le nombre et le poids des fichiers, et les deux avertissements
 (doublons, à-nouveaux). Restent l'essai d'import chez l'expert-comptable (EXP-E1, E4, E5), la règle de nom des pièces dans le
 zip (non trouvée : à la racine pour l'instant), EXP-Q2 à Q5, puis la levée du drapeau.
+
 ### 17/11/2026 — EXP58-Q4 : LA DATE DE VALEUR GARDÉE À L'IMPORT (PRÉPARÉE, PAS APPLIQUÉE)
 
 (Agent architecte ; rien en production.) Le cabinet a dit (A) : garder la date de valeur avant l'import réel du 20/11 (un
@@ -53789,6 +53801,7 @@ drapeau : l'application ne change jamais le cabinet d'un dossier, et `cheminDuDo
 rejoué en production** : `rls.sql` (rejoué sur la réplique seulement) ; l'essai des chemins ne se joue que sur une réplique. Les
 retours restent dans `supabase/preparees/retour/` (à coller). Reste CFCS2-Q1 (A), la seconde migration (la barre oblique inverse
 du dernier segment des originaux repris), à préparer.
+
 ### 17/11/2026 — EXP58-Q3 ET NOE4-Q1 : LA DÉSIGNATION RETIRÉE DE L'ÉCRITURE LIBRE, LES PAIEMENTS DE L'ASSURANCE MALADIE SUR UN CODE NAF DE SANTÉ
 
 **EXP58-Q3 (A)** (conception 58, § 5 ; BOI-BNC-BASE-40-10 § 260) : la désignation « contre la règle de la trésorerie » sort du
@@ -53803,6 +53816,7 @@ obligatoire pour la section, et l'association de NOE5b suit (son lot vit dans la
 `associationOfferte`) ; la lecture continue, un crédit associé reste hors des candidats d'une vente. Le cabinet passe la ligne
 lue, l'onglet Informations dit pourquoi en une phrase (sous le drapeau de NOE3) ; le client lit la seule colonne
 (`lib/codeNafDuDossierLecture.ts`), sans un mot. Les deux gardes mordent ; la suite : 923 fichiers, 23 137 tests.
+
 ### 17/11/2026 — EXP58-Q5 : LE CUMUL REPRIS D'UN BIEN, LE PLAN CONTINUÉ (PRÉPARÉE, PAS APPLIQUÉE)
 
 (Agent architecte, lot L2 point 7, conception 58 § 3.1 ; EXP58-Q5 (A).) Un bien d'avant la reprise porte le cumul de l'ancien
@@ -53818,6 +53832,7 @@ identique avant et après (son 141 déjà rouge : `hausses_vues_avec_le_client_g
 d'avant ; inventaire 3 222 → 3 231. Module : la table de parité relevée (14 biens), le tableau de la 2035-SD, IMMO-Q1 et la preuve
 de la Révision la lisent ; l'écran derrière `CUMUL_REPRIS_PREVU`. Reste : la copie de l'assistant (bloc AMORTISSEMENT), à
 reprendre et redéployer avec la levée.
+
 ### 17/11/2026 — EXP58-Q1 : LE MODE DE RÈGLEMENT D'UN MOUVEMENT, EN BASE (PRÉPARÉE, PAS APPLIQUÉE)
 
 (Agent architecte ; rien en production.) Le cabinet a dit (B). `20261117193000_mode_de_reglement_des_mouvements` (par l'outil) :
@@ -53833,6 +53848,7 @@ Derrière `MODE_DE_REGLEMENT_PREVU` baissé (`lib/modeDeReglement.ts`) : la prop
 fiche d'un mouvement en trésorerie, sous `ecritureEnCours`. Copie de `replique_227` à 237 puis 238 : l'essai 28/28, cinq mutations
 mordent, vingt-huit essais voisins identiques avec et sans elle, le retour rend le socle et l'inventaire de 237 ; simulée : dérive
 238 (`9526ebe9…`), socle 83 (`43b8ad20…`), inventaire 3 228 (`ef15c311…`) ; banc du leurre SÛR. Restent le lot, EXP58Q1-Q1 à Q3.
+
 ### 18/11/2026 — BOR0 ET BOR1 : LE BORDEREAU DE TÉLÉTRANSMISSION LU DANS LE NAVIGATEUR, LES TOTAUX SEULS
 
 (Agent architecte ; ni écran, ni base, ni drapeau.) BOR0 : le cabinet a montré une page réelle d'un bordereau de Télévitale, restée
@@ -53884,6 +53900,7 @@ contrôles, égaux des deux côtés : dérive 240 `20d1c70fc86cfb73c773e08ad63f7
 l'écrit au clic ; le FEC le porte à la place de « Banque ». Les deux cas « drapeau baissé » des tests du FEC forcent désormais
 cet état. **Pas rejoué en production** : l'essai (il crée et retire des dossiers jetables : sur une réplique seulement). L'agent
 qui a préparé ce lot annonçait EXP58Q1-Q1 à Q3 ; interrompu par un redémarrage, il ne les a pas rendues : à reconstituer.
+
 ### 18/11/2026 — L1-Q1, NOE4Q1-Q1 ET Q2, NOE5B-Q1 : QUATRE RÉPONSES À L'ÉCRAN
 
 Sans migration, un commit par réponse.
@@ -53901,6 +53918,7 @@ Sans migration, un commit par réponse.
   associés classés (lib/categorieHabituelleAssuranceMaladie.ts) ; « Choisir cette catégorie » remplit la liste, seul
   « Affecter » écrit (le geste d'hier, son verrou). Rien à égalité, sur des catégories lues en partie, ni hors d'une recette.
 - EXP58Q4-Q2 (B) et EXP58Q4-Q1 (A) : rien à coder aujourd'hui ; consignées dans lib/dateDeValeur.ts pour L4.
+
 ### 18/11/2026 — EXP58-Q5 : L'ASSISTANT LIT LE CUMUL REPRIS, LE COLLAGE PRÊT
 
 (Agent architecte, sur EXP58Q5-Q1 à Q3 (A) ; rien en production, rien de déployé.) La copie du bloc AMORTISSEMENT recopie le plan
@@ -53913,6 +53931,7 @@ d'historique à l'empreinte du fichier sans sa dernière fin de ligne (`59098b22
 `cumulReprisDesBiens.sql` 34/34, `dotations.sql` 33/33 identique avec et sans elle ; simulés : dérive 240 `e4dc5c40…`, socle 83
 `f2f2107e…`, inventaire 3 236 `51e43647…` ; le retour rend la signature d'avant. La levée simulée (282 fichiers de tests) : un rouge,
 `cumulRepris.test.ts`, qui prenait pour le corps remplacé la dernière définition de l'export, la sienne une fois collée — corrigé.
+
 ### 18/11/2026 — BOR : LES RÉPONSES DU CABINET, LES RÉGIMES, L'OUTIL LOCAL
 
 Quatorze réponses de l'après-midi (BOR-Q1 à Q9, BOR1-Q1 à Q5) entrées dans BOR1 et dans la conception 59, § 13 ; ni base, ni écran.
@@ -53928,6 +53947,7 @@ le grain de BOR-Q4 (A) gardé, le numéro dans un registre de lots à part, sans
 rien (quelques milliers de numéros), une HMAC sous une clé du dossier tenue par la base suffit au doublon : posée (BOR1Q1-Q1). BOR-Q5 (B)
 contre ce que le bordereau imprime (la mutuelle sans organisme) : NOE3 à amender avant collage, BORQ5-Q1 ; BOR-Q8 (A) contre RGPD.md
 § 8.7 : BORQ8-Q1 ; BOR-Q9 à la réception : `receive-email` ne lit pas de PDF, à mesurer en BOR6. Plan BOR2 à BOR7 remis à jour (§ 13.5).
+
 ### 18/11/2026 — C8Q2-Q3 : LE MOIS DE RACCORD AU PRORATA, LA PRÉVISION PUBLIÉE PRÊTE
 
 (Agent architecte ; rien en production.) Sur C8Q2-Q3 (B) et C8Q2-migration (A). **La règle** : du lendemain de la dernière écriture
@@ -55076,6 +55096,7 @@ scanner « sans sortie » couvre le module (trois défauts plantés) ; cinq muta
 gabarit de la page (ancres, colonnes, forme de l'organisme) attend une page rendue anonyme (BOR6-Q2 (A)) ; NOE7 attend la forme de
 l'export CSV (NOE1) et de l'état — les reconnaître sans elle serait deviner (NOE-Q6), d'où NOE7-Q1 ; NOE8 n'a plus que les essais
 des trois migrations et `rls.sql` rejoués en production (déjà justes sur une réplique à 259, ce même jour), le geste de la session.
+
 ### 27/11/2026 — EXP4 : LE PROFIL TRA (DERRIÈRE SON DRAPEAU BAISSÉ)
 
 (Agent dev ; rien en production, aucune migration.) Après Quadra, le TRA de Cegid Expert, que lisent aussi Loop et MyUnisoft. Source
@@ -55089,6 +55110,7 @@ enregistrement « G » après la dernière ligne de son écriture, l'archive par
 la description ne fixe pas reste « à saisir » : encodage, fin d'enregistrement, longueur (6 à 17), produit, origine, SO_NEWANALYTIQUE,
 numéro de pièce, et par journal son code, son libellé, sa nature (sa contrepartie pour BQE/CAI) et la nature du mouvement ; le chemin des
 justificatifs. Un montant négatif se refuse (signe non décrit). Quatre mutations mordent. Non éprouvé : tout import réel ; EXP4-Q1 à Q5.
+
 ### 27/11/2026 — LA RELECTURE ADVERSE DE PLUSIEURS COMPTES BANCAIRES (MCB1 À MCB7, MCB5G)
 
 (Agent architecte, le lendemain de la levée de `COMPTES_BANCAIRES_PREVUS` ; aucune migration, rien en production.) Une copie de
@@ -55109,6 +55131,7 @@ fermeture de `echoue`, que son contrôle d'ancre (une assertion) faisait lever �
 attrapée (la sonde, toutes les ancres rendues absentes : 6 dérives sur 8 restaient vertes dans Banques). Contrôles d'ancre
 souples (`expect.soft`), `echoue` stricte (une assertion de la comparaison, jamais l'ancre) ; la sonde sur les seize gardes de
 l'assistant : chaque dérive rougit. Le scanner `derivesPlanteesDansLesFermetures.test.ts` le tient (plancher, défauts plantés).
+
 ### 27/11/2026 — `compte_bancaire_id` OBLIGATOIRE DANS `types.ts`, ET `contacts.nom` DÉJÀ AU VRAI
 
 (Agent dev.) `LigneBancaire.compte_bancaire_id` et `ControleReleveBancaire.compte_bancaire_id` deviennent obligatoires, comme en
@@ -55122,6 +55145,7 @@ Aucun défaut réel : rien en aval de ces deux écrans ne lit le compte d'un pai
 font, sur des lignes entières). Le reste : une centaine de fabriques d'essai portent `compte_bancaire_id: 'cb-essai'` ; le faux
 serveur de BanqueTab.test pose le compte comme le déclencheur ; `releveParCompte.test` perd son `as`. `contacts.nom` était déjà
 nullable dans types.ts depuis LM3, ses lecteurs passent par `contactNomme` (le commentaire nommait un `nomDuContact` inexistant).
+
 ### 27/11/2026 — BOR6, TROISIÈME PARTIE : LA PHOTO D'UN BORDEREAU RECONNUE À LA LECTURE, AVANT LE STOCKAGE ; BOR7, L'ÉTAT
 
 (Agent architecte ; aucun outil de la base, aucune migration, aucun déploiement.) Une photo d'un bordereau de télétransmission,
@@ -55205,6 +55229,7 @@ Financement, dont la lecture dépend des banques). La fiche d'un mouvement dit l
 `importDeLaConnexion` — dès deux comptes, la connexion bancaire n'offre ni récupération ni import, et le dit (la base refusait
 après le clic, 23502) ; « Ma trésorerie à 90 jours » laisse hors du départ un compte clos au plus tard aujourd'hui, et le dit
 (sans relevé, il rendait la projection muette ; avec un vieux relevé, il reculait le départ à sa date) ; tous clos, rien ne change.
+
 ### 27/11/2026 — LE BANC DE CHARGE D'UNE ANNÉE, AU NIVEAU D'AUJOURD'HUI : LA PISTE D'AUDIT ET LE LOT DU RAPPROCHEMENT ACCÉLÉRÉS
 
 Agent dev, sans migration. Le banc (`outils/charge/annee.mts`, `--seul=<motif>` pour un profil `node --cpu-prof`) tire son année
@@ -55233,6 +55258,7 @@ Restent, sous 300 ms à N : les préalables (le FEC numéroté, l'analyse du bro
 chaque ligne de l'onglet Banque (`suggestion`, `candidatsPieces` par ligne affichée, 27 / 107 ms) et `suggestionRecurrente`,
 qui parcourt le relevé pour chaque ligne, sans pagination ni `useMemo` ; et `useClotureDuDossier`, qui recalcule les états des
 ventes et les préalables de chaque exercice à chaque rendu.
+
 ### 27/11/2026 — LA RELECTURE ADVERSE DE SÉCURITÉ DES MIGRATIONS 218 À 259 ; LA PIÈCE QU'UNE ÉCRITURE LIBRE CITE (SECU4-Q1, PRÉPARÉE)
 
 (Agent architecte ; rien en production ; une copie de `replique_227` portée à 259 par l'export, dérive `a540bcd9…`, supprimée.)
@@ -55250,6 +55276,7 @@ la chaîne des seize, elle, puis la double authentification : `rls.sql` 346/1 69
 leur pièce changer de dossier (SECU4-Q2). **Écartés** : `search_path = public` (aucun SQL libre par l'API) ; un déclencheur exécutable
 à PUBLIC ; `anon` sur huit colonnes de `cabinets` (zéro ligne) ; le reçu que `reprise_de_la_facture` dit (A8Q5Q3Q2-Q1) ; une
 ouverture attestée par un autre membre dans les cinq minutes ; les unicités, jugées après la RLS.
+
 ### 27/11/2026 — RELECTURE ADVERSE DE SÉCURITÉ DES EDGE FUNCTIONS : LE DOMAINE DE COLLECTE, L'EN-TÊTE FROM, LE COMPTEUR DE L'ASSISTANT
 
 (Un agent architecte, sur sa branche, avant le premier dossier réel ; aucune migration, aucun outil de la base, rien déployé.)
@@ -55294,6 +55321,7 @@ l'exercice n'est pas validé, juste après son ouverture n'est pas écrite (la m
 les deux insertions de `valider_exercice`. Une copie de `replique_227` portée à 259 (dérive `a540bcd9…`) : essai 13/13,
 5 mutations sur 5, seconde application refusée, retour → signature égale ; `ouvertureEclatee` 41/41 et `validationExercice` 250/250
 avant comme après ; les 16 autres par-dessus (276), puis elle après elles : justes. Le retour de 258 l'attend. MCBR2-Q1 et Q2 posées.
+
 ### 27/11/2026 — BOR6T-Q1 ET BOR6T-Q2 : LA CONSIGNE « NE SE PHOTOGRAPHIE PAS », LA LECTURE AVANT LE STOCKAGE DES DEUX ÉCRANS QUI RESTAIENT, LES BORDEREAUX DÉJÀ DÉPOSÉS
 
 (Agent dev ; aucune migration, aucune Edge Function, rien en production.) **BOR6T-Q1 (A)** : `CONSIGNE_DU_BORDEREAU_AU_CLIENT` (lib/refusDesBordereaux.ts) dit au praticien qu'un bordereau ne se photographie pas — il s'enregistre en PDF depuis le logiciel de télétransmission et s'importe dans « Ma banque » —, dans les deux refus du dépôt, la phrase d'une pièce jointe écartée et la présentation du facturé de « Ma banque » ; RGPD.md § 8.7. La fiche d'une pièce (fichier choisi à la main) et l'onglet Cotisations retiennent désormais le refus : « Extraire » qui reconnaît un bordereau vide le champ et le dit ; l'enregistrement, et le dépôt d'un avis d'appel, lisent AVANT le stockage (`lireAvantLeStockage`, lib/lectureAuDepot.ts, les conditions d'`importFichiers`) — la lecture de Cotisations ne tourne plus en arrière-plan après le dépôt, le dépôt l'attend. Le fichier déjà attaché reconnu à « Extraire » se dit avec son geste (`BORDEREAU_DEJA_AU_DOSSIER`).
@@ -55310,6 +55338,7 @@ ni l'import avec choix du compte, ni les paiements de l'assurance maladie et le 
 (`.btn` ne passe pas à la ligne : classe `.btn-qui-passe-a-la-ligne`), et le choix du compte de « Mon année » coupait le nom à 220 px
 (`.annee-banque-choix-compte`). Piège du banc : `SAISIES_2035_EXPORTEES` baissé fait échouer `cloture/saisies-du-cabinet` sans
 `BANC_DRAPEAUX=SAISIES_2035_EXPORTEES` ; `DU_CONTRE_PAYE_PREVU` levé de même pour voir BOR5. `index.css` change : banc à rejouer.
+
 ### 27/11/2026 — FACT-Q1 À Q3 ET DEUX DURCISSEMENTS DES EDGE FUNCTIONS
 
 (Agent architecte ; aucune migration ; `send-email`, `extract-piece` et `superpdp-sync` à redéployer.) Chaque point prouvé
@@ -55359,6 +55388,7 @@ Plausibles, non corrigés : « Ma caisse » qui ne se recompose pas montre encor
 « Ma simulation » montre ses chiffres sous le bandeau d'une lecture partielle, en jumelle d'EstimationTab ; le journal de « Mon analyse »
 filtre au jour de Paris et affiche au jour local (hors de France seulement). Écartés : les courses entre sociétés (la coque remonte
 l'écran, chaque lecture est gardée avec sa société), les verrous des gestes, le tutoiement, « non couvert » jamais compté 0.
+
 ### 27/11/2026 — LES TROIS ÉCRANS QUI REFAISAIENT LEUR CALCUL À CHAQUE RENDU
 
 (Agent dev ; aucune migration, aucun module de calcul ni règle changés.) La liste de l'onglet Banque posait, pour chaque ligne et à chaque rendu — chaque frappe dans la recherche —, `candidatsPieces`, `candidatsCotisations` et la récurrence (un parcours du relevé) : 73 ms par rendu sur l'année du banc (3 000 mouvements), 416 ms à 2N. Elle lit désormais une table (`lib/propositionsDuReleve.ts`, la règle de la récurrence déplacée telle quelle, ses mouvements résolus rangés par montant comme l'index des pièces, `candidatsPiecesDesMouvements` exporté d'appariementBanque.ts), bâtie par `useMemo` sur le relevé, les justificatifs, les pièces hors rapprochement, les sources, les échéances et les échéances rapprochées : 4,3 ms une fois (8,7 à 2N), 0,2 ms par rendu ; les `find` de la ligne passent par quatre `Map`, et `piecesSansMouvement`, recréée à chaque rendu, rendait inopérant le `useMemo` des montants introuvables.
@@ -55374,6 +55404,7 @@ Trois défauts établis, corrigés, chacun par un test qui échouait :
 - `EcrivainZip.depasserait` recomptait le répertoire central à chaque appel : 42 s pour 65 535 fichiers vides, le temps carré du nombre de fichiers (négligeable à 3 000, des minutes pour un gros cabinet). Tenu au fil des ajouts (zipEnFlux.test.ts : 65 535 fichiers sous 4 s, le 65 536e refusé, la borne d'octets au plus juste).
 Gardé : copieDesFichiersCouverture.test.ts — toute colonne de l'export dont le nom dit un chemin de stockage est portée par la copie (et LUE par elle), par la sauvegarde, ou écartée avec sa raison ; onze aujourd'hui, zéro faute, un défaut planté vu.
 PLAN_DE_REPRISE.md était périmé : il renvoyait au pack pour reverser les fichiers, qui ne porte que les pièces validées et datées ; c'est la copie des fichiers, reversée par l'empreinte de chaque ligne restaurée (le ZIP ne nomme jamais un chemin de stockage). Il dit aussi ce qu'aucune sauvegarde de l'application ne porte (les modules, l'équipe, les règles apprises, le modèle de plan, au cabinet). Plausibles, posés au cabinet : « Exporter avant suppression » se refuse au-delà de 50 Mio en proposant une période qui n'existe pas dans ce geste (SAUV-Q1) ; les données du cabinet hors de toute sauvegarde de l'application (SAUV-Q2). Écartés : un format plus récent est refusé à la lecture et à la restauration ; le pack et l'export d'un cabinet disent leurs fichiers manquants ; le paquet d'archive s'arrête au premier original illisible ; la copie relit chaque fichier à son SHA-256 et dit écarts et manquants.
+
 ### 27/11/2026 — ONZE FICHIERS DE TEST QUI PASSAIENT LEUR DÉLAI SOUS LA CHARGE
 
 (Agent dev ; ni délai relevé, ni assertion ni défaut planté changés ; tests et `src/test/` seuls.) Chaque fichier refaisait dans ses tests un calcul commun, pur, sur les mêmes textes ; il se paie désormais une fois, dans un `beforeAll` ou un cache clé par TEXTE (une source plantée, d'un autre texte, se recalcule ; un calcul qui lève ne se garde pas). agentComptableAnalyse : la transpilation d'un bloc, les lignes de src/lib de la batterie (par plan et état des deux drapeaux), les copies d'une source et chaque comparaison déjà faite sans faute de la génération répartie ; motifsSql : le lexeur recopiait tous ses jetons à chaque `${` (quadratique, 305 ms pour contratsFonctions.ts, 18 aujourd'hui) ; policiesDuSchema : la réduction d'un fichier SQL ; lecturesSignalees, encaissementsEcritures : le relevé de chaque source ; stockageSansMiseAJour : le relevé du stockage dans un `beforeAll` ; recuperationMotDePasse : l'arbre ne se bâtit que pour un fichier qui écrit `resetPasswordForEmail` (ou un `\u`) ; schema.test : `definitionsSql` ne lit que les fichiers qui définissent le nom ; cdarRecuCopie : la lecture du module des 4 000 messages ; ClientHome : la couverture importée dans la fabrique du faux client, plus dans `rpc`. Les caches mordent : décalé d'une ligne, celui de la batterie fait tomber 4 tests ; partagé entre copies, celui des comparaisons laisse passer 15 dérives, qui le font échouer.
@@ -55427,12 +55458,14 @@ hors des deux essais neufs sortis de leur EN ATTENTE (`pieceDUneEcritureLibreDan
 des deux côtés. L'essai de SECU4-Q1 quitte la famille « apres » du banc (26 cas) ; SÛR au banc du leurre, avec `validationExercice`,
 `ouvertureEclatee` et `reportDesSoldes`. Planchers de `creationsDansLesBlocs` : préparées 19, export 261, blocs 37. Restent, à la
 session : les trois contrôles et `signature.sql` relevés en production, et les essais rejoués.
+
 ### 27/11/2026 — BOR6TQ1-Q1, FACT-Q4 ET MCBR2-Q1 : TROIS RÉPONSES DU CABINET À L'ÉCRAN
 
 (Agent dev ; aucune migration, aucune Edge Function.) **BOR6TQ1-Q1 (A)** : « Mes pièces » dit sous la zone de dépôt, en une ligne permanente, qu'un bordereau ne s'y dépose pas et ne se photographie pas (`LIGNE_DU_BORDEREAU_DANS_MES_PIECES`, lib/consigneDuBordereau.ts, de `CONSIGNE_DU_BORDEREAU_AU_CLIENT`), sur les seuls dossiers que la règle de la section offre (`sectionAssuranceMaladie`) : le code NAF de la société affichée, ou une ligne d'import lue (`unImportDesPaiementsLu`, `unImportDuFactureLu`, une ligne chacune, jamais un « aucun » : une lecture vide, que la RLS rend à un client sans « Banque », ne dit rien) ; muette avant le retour des trois lectures, gardées avec le dossier (lib/consigneDuBordereauLecture.ts).
 **FACT-Q4 (A)** : l'avoir d'un particulier propose la mention de sa facture sans la phrase des pénalités (`mentionDeLAvoirProposee`, lib/mentionsFigeesVue.ts, par `sansPhraseDeRetard`) ; seule la phrase telle que l'application la propose se retire, écrite désormais une fois (`PHRASE_DE_RETARD`, lib/mentionsFacture.ts, que `mentionsLegalesParDefaut` emploie) ; un texte à la main, la mention de TVA et un professionnel restent tels quels ; les deux espaces.
 **MCBR2-Q1 (A)** : la fiche des comptes bancaires avertit, avant le clic et dans la confirmation, d'un compte ouvert au plus tard le 31/12 du dernier exercice validé et au 512 propre au lendemain (`avertissementDuSoldeHorsDesComptes`, lib/ficheDesComptesBancaires.ts) ; muette pour le principal, un compte clos ce 31/12, une ouverture non datée, des exercices validés illisibles ; le bouton reste offert.
 Chaque point : son module testé et son test d'écran (ClientUpload.bordereau, FactureAvoirModal, ComptesBancairesCard), rouges sur la source d'avant. Questions : BOR6TQ1Q1-Q1 (le module « Assurance maladie » fermé), MCBR2Q1-Q1 (un compte ouvert vide).
+
 ### 27/11/2026 — RECEP-Q1, ACCES-Q1 ET FACT-Q5 : LE PLAFOND DES LECTURES REÇUES PAR E-MAIL, LE LIEN AU RATTACHEMENT, LE NOM DU VENDEUR
 
 (Agent architecte ; aucune migration ; `receive-email`, `superpdp-emit` et `plateforme-agreee` à redéployer.) Chaque point rouge sur
@@ -55448,6 +55481,7 @@ sous le verrou des liens ; un échec se dit sans rien défaire (`echecDuLienApre
 BT-27 d'une facture figée venait d'`emetteur_nom` ; `donneesDeLaFacture` prend `nomDeLEmetteur`, dont le bloc est copié dans les deux
 fonctions qui transmettent (`denomination_imprimee` lue) ; une facture d'avant et une figée sans dénomination à l'octet près comme hier,
 les exemples validés inchangés (leurs empreintes) ; quatre gardes de copie suivent le cinquième bloc.
+
 ### 27/11/2026 — SECU4-Q2 ET MCBR2-Q2 : NI UNE PIÈCE NI UN DOCUMENT NE CHANGE DE DOSSIER ; LE 512 DU PRINCIPAL PARTAGÉ RETIENT LA VALIDATION
 
 (Agent architecte ; rien en production ; une copie de `replique_227` portée à 261 par l'export et les deux fichiers du soir, dérive
@@ -55464,6 +55498,7 @@ virer au rouge. Essai neuf 16/16, huit mutations sur huit. **MCBR2-Q2 (A)** : `r
 à zéro), le préalable `banque-partagee-retenue` hors du cas de 261 ; le filet `banque_partagee_a_la_validation` (par l'outil), différé,
 à part, tirant après 261, que les retours de 258 et 261 attendent. Essai 17/17, huit sur huit ; celui de 261 repris (OS-C2). 179 essais
 dans les quatre états, aucune faute neuve ; `rls.sql` 296/1 358/0/178 ; retours → signature ; inventaire 3 554 `0ef6c24b…` égal ; banc SÛR.
+
 ### 27/11/2026 — ASSIST-Q1 : LE JOURNAL DE CONSOMMATION DE L'ASSISTANT (PRÉPARÉE, PAS APPLIQUÉE)
 
 (Agent architecte ; rien en production, aucun outil de la base, rien déployé.) ASSIST-Q1 (A) écrite. **La base** :
@@ -55481,6 +55516,7 @@ scénario commun rend la même chose, onze défauts plantés ; sur une copie de 
 4/4, `rls.sql` 300/1 370/0/180 (297/1 359/0/178 avant, CO EN ATTENTE), avec `deux_facteurs_exiges` dans les deux ordres 304/1 506/0/187,
 `restauration.sql` IDENTIQUE, le retour rend la signature, l'inventaire simulé égal à la base (3 566 `29a479ab…`) ; SÛR au banc (le
 modèle avant et après). Questions : ASSIST1-Q1 à Q3.
+
 ### 27/11/2026 — LA RÉPÉTITION DES MIGRATIONS PRÉPARÉES REFAITE À 261, AVEC LES QUATRE DU JOUR
 
 (Agent architecte ; rien en production ; une copie de `replique_227` portée à 259 par l'export, puis à 261 par SECU4-Q1 et
@@ -55501,6 +55537,7 @@ forme « dossier », manquait à la liste tenue à la main (85 observées, 84 at
 `gardesDeSuppressionAttendues.test.ts` (109 gardes BEFORE … DELETE ; défauts plantés). Aucune préparée n'a dérivé. Ordre
 recommandé : NOE4R-Q1 maintenant, NOE4R-Q2 après elle (NOE4RQ2-Q1 à Q4), puis les seize, la double authentification en dernier.
 Le tableau : la conception 60 ; question : REPET3-Q1.
+
 ### 28/11/2026 — LA RELECTURE ADVERSE DES EXPORTS VERS LES LOGICIELS COMPTABLES : TROIS DÉFAUTS CORRIGÉS
 
 (Agent architecte ; sans base, sans migration, aucun drapeau levé — `PROFIL_QUADRA_OFFERT` et `PROFIL_TRA_OFFERT` restent
@@ -55550,6 +55587,7 @@ contributions sociales » de l'assiette, le renvoi (26) ne rend que BK et BV : R
 sociales personnelles » hors des cotisations de l'estimation, sous « Cotisations sociales personnelles » dedans, et jamais en
 BT (REL2035-Q2) ; les écritures libres hors de `comptes-sur-plusieurs-postes` (REL2035-Q3) ; la projection d'une première année
 divisée par les mois écoulés depuis le 1er janvier, pas depuis le début d'activité (REL2035-Q4).
+
 ### 28/11/2026 — LE PARCOURS DU MVP ÉPROUVÉ DANS UN VRAI NAVIGATEUR
 
 (Agent dev ; rien en production, ni base ni Edge Function.) Le banc (`outils/captures/`) rejoué onglet par onglet sur le cabinet
@@ -55565,6 +55603,7 @@ qu'il reste à envoyer » (« Mes pièces ») sous sa pastille ; « (1 j) » et 
 qu'on proposait de remplacer par « Cabinet infirmier Moreau EI » ; les listes de colonnes de l'import nommées par leur titre ; une
 visite `import/releve-csv`. **À l'architecte** : la colonne du solde courant d'un CSV n'alimente pas le contrôle de solde (IMPORT-Q1) ;
 le « Nom et Prénom » de la 2035-SD (2035SD-Q4). Un geste qui écrit ne se juge pas au banc (ses écritures ne changent rien).
+
 ### 28/11/2026 — LES TROIS PRÉPARÉES D'APRÈS LA RÉPÉTITION, RÉPÉTÉES SEULES ET EN CHAÎNE ; LE CONTRÔLE 141 ATTENDAIT LA GARDE D'ASSIST-Q1
 
 (Agent architecte ; rien en production, aucun outil de la base ; une copie neuve de `replique_227` portée à 261 par l'export, ses
@@ -55615,6 +55654,7 @@ anglais de BoursoBank est reconnu ; la suite d'un libellé (Société Générale
 sans date ». Restent au cabinet : les soldes sans date de la Caisse d'Épargne (BANQ-Q2) et les dates universelles de Qonto (BANQ-Q3),
 refusés en attendant ; IMPORT-Q1 inchangée (le CIC et le Crédit Mutuel montrent un solde courant qui suit l'arithmétique). Six
 mutations mordent.
+
 ### 28/11/2026 — RELECTURE ADVERSE DES ÉCRANS DES COTISATIONS ET DES IMMOBILISATIONS : LE RAPPROCHEMENT RELU AVANT CHAQUE GESTE
 
 (Agent architecte ; code seul, aucune migration, aucun outil de la base ; le calcul de la 2035 et de l'estimation hors du champ.)
@@ -55650,6 +55690,7 @@ du cycle change après la revue, la cause n'entrant que dans « révisé » (REV
 (un 512 propre routé vers elle, plusieurs relevés d'un compte jamais additionnés, un compte sans relevé « inconnu »), l'état d'une
 décision dont le solde a changé, la variation sur un précédent nul, l'équilibre et les rubriques du bilan (sans compensation, deux
 512 posés chacun), la colonne N−1 recalculée, la confrontation de l'ouverture, les verrous et les relectures des gestes.
+
 ### 28/11/2026 — LES GESTES QUI ÉCRIVENT, JOUÉS DANS UN VRAI NAVIGATEUR
 
 (Agent dev ; rien en production.) Le faux Supabase du banc tient les écritures en mémoire sous le levier `banc-ecritures` : `insert`,
@@ -55699,6 +55740,7 @@ après par cas distinct. Gardé par `src/lib/misesAJourAvecLeurVersion.test.ts` 
 12 exceptions nommées et comptées à l'intégration (15 sur la branche de l'audit : les trois de Cotisations et d'Immobilisations traitées par `8e88fee1` en sortent), Suppléments, charte du cabinet, Équipe,
 super-administrateur, restauration, la redate du brouillon). Questions : VERS-Q1 (une colonne de version tenue par la base), VERS-Q2
 (le véhicule écrit à chaque frappe).
+
 ### 28/11/2026 — RELECTURE ADVERSE DU CHEMIN D'UNE PIÈCE, DU DÉPÔT À LA VALIDATION (MVP)
 
 Les quatre chemins du dépôt (client, cabinet, fiche, e-mail) relus angle par angle sur ce qui a changé depuis le 05/11/2026. Trois défauts
@@ -55740,6 +55782,7 @@ période déjà facturée par la version d'avant (à échoir, ou avenant rétroa
 jugeant l'accès avant toute lecture, sans fuite par le message) ; l'unicité, la suppression et le rattachement du dossier du cabinet ;
 l'acceptation en ligne (fermée pour tout auteur, restauration comprise) ; le dépôt (pièce « à valider » de son dossier, valeurs lues
 de la facture figée, une seule présente, l'avoir négatif après sa facture) ; le prorata et les dates (en entiers, au jour de Paris).
+
 ### 28/11/2026 — LE BANC DES GESTES, SECONDE PASSE : LA VENTE, LA BANQUE, LA CAISSE, LES INFORMATIONS, L'ASSURANCE MALADIE
 
 (Agent dev ; rien en production, aucun code de l'application changé.) Le faux Supabase imite, sous le seul levier `banc-ecritures`,
@@ -55772,6 +55815,7 @@ puis une échéance ajoutée pendant la relecture, la plus ancienne revenait apr
 périme aussi), `if (!courante()) return` après chaque attente. Gardé par `coursesDeLecture.test.ts` (part de tout `src/`, place du
 témoin vérifiée, une exception comptée : la session d'`AuthContext`, hors des écrans ; défauts plantés). Restent, non jugées par le
 scanner : vingt relectures qu'aucun effet n'appelle, sérialisées par le verrou de leur geste.
+
 ### 28/11/2026 — RGPD.MD ET PLAN_DE_REPRISE.MD CONFRONTÉS AU DÉPÔT, AVANT LE PREMIER DOSSIER RÉEL
 
 (Agent architecte ; documents seuls, aucun outil de la base, un test de garde neuf.) **RGPD.md** ne nommait que 56 des 120 tables
@@ -55823,6 +55867,7 @@ PRECEDENT », son montant dans la seule colonne du solde, est une ligne de solde
 `Intl`, une colonne « local » l'emporte, sans heure elle reste illisible, l'aperçu dit la conversion ; Qonto lu, sa devise jugée.
 `interpreterReleve` prend les lignes d'avant les données (quatrième paramètre, obligatoire). Les signatures du dédoublonnage des seize
 formats déjà lus sont inchangées (comparées avant et après) ; seize mutations mordent, dont une à l'écran.
+
 ### 28/11/2026 — NEUF RÉPONSES DU CABINET : 2035SD-Q4, REL2035-Q1 À Q3, BAL-Q1, REVCYC-Q1, ELRA-Q1 ET Q2, EXPR-Q1
 
 (Agent architecte, sans base ni migration ; toutes à l'option (A).) **2035SD-Q4** : « Nom et Prénom » de la 2035-SD (et le nom des
@@ -55854,6 +55899,7 @@ attentes levées sur des verdicts justes (11/11, 16/16, 17/17 et 8 sur 8) et des
 Le préalable `banque-partagee-retenue` est désormais tenu par la base (`refusDeLaValidation.test.ts` : le déclencheur et ses trois
 refus rangés, hors des « écran seul ») ; `periodeDesImportsAssuranceMaladie` et `niPieceNiDocumentNeChangeDeDossier` quittent la
 famille « apres » du banc (26 cas). Les 18 préparées qui restent s'appliquent encore seules sur 264, e7a refuse ; conception 60.
+
 ### 28/11/2026 — CINQ RÉPONSES DU CABINET, CÔTÉ ÉCRANS : MONECH-Q1, BOR6TQ1Q1-Q1, RACLI-Q1 ET Q2, SAUV-Q1
 
 (Agent dev, sans base ni migration ni Edge Function.) **MONECH-Q1 (A)** : « Mon échéancier » montre d'une cotisation le montant de
@@ -55964,6 +56010,7 @@ sauvegarde du dossier du cabinet restaurée avec ses honoraires drapeau levé, r
 `45535e96…` ; l'inventaire, 3 606 objets, `2a7f6b1a…` (inchangé) ; le socle, 85, `585debf7…`. Les planchers des préparées
 descendent à 17 fichiers et 32 blocs. Restent `honorairesRestaures.sql` (14 étapes) et `depotDesHonoraires.sql` (68), réplique
 seulement, rejoués sur une copie portée à 267.
+
 ### 29/11/2026 — ASSIST1Q1-Q1 À Q3 : L'ASSISTANT N'ENGAGE PLUS D'APPEL APRÈS 120 S DE QUESTION
 
 (Agent architecte ; rien en production, aucun outil de la base.) Le cabinet a tranché le 29/11/2026, à la recommandation.
@@ -55992,6 +56039,7 @@ test de HR-Q1 accepte désormais les deux corps), `rls.sql` 303 invariants, 0 en
 quand l'une a facturé hors de sa vigueur, jusqu'à l'avoir total (LM7RQ1-Q1). LM7R-Q2 (A) : `joursFacturesApresLaFin` (un forfait
 actif qui couvre des jours après la fin de sa lettre — résiliation, avenant, fin sans reconduction) ; la carte « À facturer » le
 dit sous la lettre, hors du repli, en nommant la facture, les jours et le remède (`motsDesJoursApresLaFin`), rien de bloqué.
+
 ### 29/11/2026 — COURSES-Q1, COURSES-Q2, VERS-Q2 À VERS-Q4 : LES RELECTURES NUMÉROTÉES, LA SESSION GARDÉE, LES SUPPRESSIONS QUI LISENT LEUR LIGNE
 
 (Agent dev, sans base ni migration ; tranchées (A) par le cabinet le 29/11/2026.) **COURSES-Q1** : les vingt relectures qu'un geste seul
@@ -56009,6 +56057,7 @@ interne (son `updated_at` tenu par un déclencheur) reste à faire, sa lecture n
 deux écrivains à changer). Les faux clients de huit fichiers de tests rendent la ligne retirée ; la conversation de l'assistant compte ses
 lignes (`count: 'exact'`), une lecture sans compte heurtant `lecturesPaginees`.
 `misesAJourAvecLeurVersion.test.ts` part de tout pour les trois gestes, exceptions avec raison et nombre, défauts plantés.
+
 ### 29/11/2026 — VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 : TROIS MIGRATIONS PRÉPARÉES, LE REGISTRE ET LE TEXTE LU D'UN E-MAIL
 
 29/11/2026 — (Agent architecte ; rien en production, aucun outil de la base ; une copie de `replique_227` portée à 267 par l'export et HR-Q1, supprimée.)
@@ -56025,6 +56074,7 @@ lignes (`count: 'exact'`), une lecture sans compte heurtant `lecturesPaginees`.
 29/11/2026 — **PIECE-Q1 (A)** : `receive-email` lit l'identifiant de la ligne écrite et garde le texte lu dans `piece_textes_ocr` (l'`upsert` des autres chemins), un échec journalisé par son code seul ; ses contrats HTTP l'attendent (`insertionTentee` et `deposee`, le texte relu avec sa pièce) ; à redéployer.
 29/11/2026 — Restent derrière leurs drapeaux baissés : les écrans des purges et de l'attestation (les modules en ont les mots).
 29/11/2026 — Questions posées : VERS-migration, SAUVQ1-migration, RGPD5-migration, RGPD5Q1-Q1.
+
 ### 29/11/2026 — Sept réponses d'écran du cabinet : GESTES-Q1, GESTES-Q2, VUE-Q1 à Q3, MONECH-Q2, BOR6TQ1Q1-Q2
 
 29/11/2026 — Le cabinet a tranché sept questions d'écran, toutes à la recommandation (A) ; sans migration ni droit touché.
@@ -56049,6 +56099,7 @@ fichier ; un refus dit sans rien défaire, `lib/sauvegardesTelechargeesLecture.t
 avec son dossier, et la confirmation la rappelle sans sauvegarde de l'onglet (pas encore lue, illisible ou absente : dit, jamais « aucune »
 sur une lecture ratée) ; la sauvegarde de l'onglet est gardée avec son dossier. Contrôles attendus : dérive 269 `d6587be9…`, inventaire
 3 618 `014cb3b5…`, socle 85 `585debf7…`. Restent `honorairesDeLaChaine` et `sauvegardesTelechargees` rejoués sur une réplique portée à 269.
+
 ### 29/11/2026 — RGPD5Q1-Q1 : LE MESSAGE DE L'IMPORT DU FACTURÉ APRÈS LA PURGE DES EMPREINTES
 
 (Agent architecte ; rien en production, aucun outil de la base ; une copie de `replique_227` portée à 269 — l'export, puis les deux
@@ -56090,6 +56141,7 @@ SÛRS ; les essais de réplique seulement aussi, hors des préparées absentes. 
 (271, BEFORE UPDATE, elle ne refuse rien) tire sur `pieces` avant `pieces_au_sous_dossier_de_leur_dossier` et pose `updated_at` — l'étape 1b de
 `sousDossierDansSonDossier.sql` (« la première garde BEFORE après la porte ») la met à part comme la porte, et les étapes 29, 35 et 316
 d'`exemplairesDesFactures.sql` (« elle seule ») mettent `updated_at` à part de la ligne comparée. 27/27 et 323/323 après, SÛRS au banc.
+
 ### 30/11/2026 — VERS-Q2 : LES GESTES D'UN CHAMP RETIENNENT LA VERSION TENUE PAR LA BASE
 
 (Agent dev, sans base ni migration.) Les gestes d'un champ sur `dossiers` et `vehicules` retiennent `updated_at` (VERS-Q1, 271) et gardent la
@@ -56104,6 +56156,7 @@ retenue, mais rendant la leur à la page : la bascule des ventes (jugée par sa 
 telle quelle : la nature des recettes de l'onglet Accès (sa lecture à elle, sans retour à la page) — après elle, le geste suivant d'un autre
 onglet se refuse et relit. Tests : deux saisies de suite passent, une ligne changée entre-temps se refuse et se relit (Véhicules, TVA,
 statut, modèle, profession), chacun rouge avant sur le refus.
+
 ### 30/11/2026 — CHARGE-Q2 (A) : LE LOT DE PERFORMANCE AVANT LES DONNÉES RÉELLES, MESURÉ PAR LE BANC DE CHARGE
 
 (Agent dev, sans base, aucune règle comptable touchée.) Le banc (`outils/charge/`) mesuré avant, profilé (`--cpu-prof`), remesuré
@@ -56122,6 +56175,7 @@ classement, mauvaise clé du tri) virent au rouge. Minimum de trois passes, mach
 d'ensemble 95,8 / 253,8 → 70,7 / 139,5 ; préalables 109,3 / 238,8 → 84,8 / 169,5 ; FEC 79,8 → 74 à 2N (au bruit près). Restent,
 linéaires : l'analyse du brouillon (`tresorerieDesynchronisee`, pièce par pièce), la numérotation du FEC, la piste d'audit
 (`dateAParis` par ligne), `candidatsDeLaVente` (le reste de chaque facture sur tout le registre, 17 ms à 2N).
+
 ### 30/11/2026 — LA PASSE VISUELLE DES PURGES, DE LA SAUVEGARDE ATTESTÉE ET D'« À FACTURER »
 
 (Agent dev, sans migration.) Les écrans des 29 et 30/11/2026 vus pour la première fois dans un navigateur. Le faux Supabase du banc sert `empreintes_des_lots_purgeables`,
@@ -56130,6 +56184,7 @@ et, sous `banc-honoraires`, le cabinet désigné sur d1, une lettre résiliée a
 `honoraires/jours-apres-la-fin`) avant `ereporting/*`. Un défaut à 390 px : le nom du fichier téléchargé, dans la carte de la sauvegarde et dans le rappel de la zone dangereuse,
 sortait du panneau (9 et 22 px) ; il porte `.nom-fichier`. Le bouton « Facturer » collait au repli « Déjà facturé » : `details + .field-row.aligne-bas` (index.css).
 Captures lues à 1440 et 390 px : les boutons passent à la ligne, aucun montant coupé. Rien d'autre à corriger.
+
 ### 30/11/2026 — VERS2-Q1 (A), PURGE-Q1 (A) ET LA DÉRIVE D'UNE SEULE FORME (TROIS PETITS LOTS, SANS MIGRATION)
 
 (Agent dev ; le cabinet a demandé d'avancer en autonomie le 30/11/2026 : les trois lots suivent les recommandations.) VERS2-Q1 (A) : « Enregistrer la nature »
@@ -56142,6 +56197,7 @@ PURGE-Q1 (A) : la purge des empreintes (Informations) se montre aussi dès qu'un
 Dérive : la forme du raccourci du README (agrégat sans saut de ligne final, `head -c -1`) est celle de toutes les valeurs relevées (170 à 269, et 272 sur la réplique) ; `98e4daae…` à 272
 était l'AUTRE forme (la boucle passée telle quelle à `md5sum`), qui donne `e0bc3dfd…` à 269. Le README garde la première (272 : `ffea50a5017bc7e927a8e38faf3483bf`), dit l'autre une fois, et l'entrée
 du 30/11/2026 qui attendait `98e4daae…` à 272 se lit avec cette ligne.
+
 ### 30/11/2026 — LA RELECTURE ADVERSE DE CE QUI EST ENTRÉ EN PRODUCTION LES 29 ET 30/11/2026 (265 À 272)
 
 (Agent architecte ; aucune migration, aucun outil de la base ; une copie de `replique_272`, supprimée.) Sécurité : les six fonctions
@@ -56169,6 +56225,7 @@ pour trois appels), trois défauts plantés ; les juges « fermé sur le dossier
 **SAUVQ1-R1 (A)** : la carte n'atteste qu'une sauvegarde restaurable (aucun lien perdu, effaçable compris : la restauration les
 refuse tous) et complète (aucun logo manquant), `raisonDeNePasAttester` ; sinon le téléchargement se fait et la carte dit pourquoi ;
 la confirmation dit « Dernière sauvegarde complète téléchargée ».
+
 ### 30/11/2026 — RETVERS-Q1 : LA VERSION TENUE DES REPÈRES ET DU PRÉVISIONNEL (PRÉPARÉE, PAS APPLIQUÉE)
 
 (Agent architecte ; rien en production, aucun outil de la base ; une copie de `replique_272`, sur un port à part, supprimée.) RETVERS-Q1 (A),
@@ -56305,6 +56362,7 @@ après (`ClientEcheancier.test.tsx`). **Établi, laissé au cabinet (fiche DEPOT
 client appellent, retire le fichier déposé quand la base refuse sa ligne ; mais aucune policy du seau `pieces` n'ouvre la suppression
 au client (`pieces_storage_delete` : `admin_du_dossier`), et le retrait rend zéro objet sans erreur (prouvé sur la copie) — l'orphelin
 reste, invisible de tous, jusqu'à la suppression du dossier ; le corriger touche la base.
+
 ### 30/11/2026 — LA RÉPÉTITION D'UNE ANNÉE, QUATRIÈME PASSE : LES LOTS DU RELEVÉ, LES COTISATIONS, LA FRONTIÈRE (MVP-D6)
 
 **Fait** (agent architecte, sans migration, sans correction de module). `src/lib/repetitionDUneAnnee4.test.ts` (deux graines, ~9 s)
@@ -56364,6 +56422,7 @@ puis à 275 dans l'ordre de la production (gardée : `replique_275`) : dérive 2
 303 · 1 392 · 0 · 182 sur 182 · 13 EN ATTENTE, `restauration.sql` IDENTIQUE ; LM6 (amendée) s'applique encore après B1 ; `rejouer.py`
 (ordre des versions) dans une grappe neuve : 275 migrations, 102 objets du socle, 0 reprise, `signature.sql` égal sur neuf familles.
 Restent les trois contrôles rejoués en production par la session.
+
 ### 01/12/2026 — RELECTURE ADVERSE DE L'ESPACE DU PRATICIEN, SUITE : L'OBJET D'AILLEURS, LE CLIENT DE DEUX SOCIÉTÉS
 
 (Agent architecte ; une copie de `replique_273`, rien en production, aucune migration.) **L'objet d'ailleurs** :
@@ -56381,6 +56440,7 @@ cités dans un jsonb (`enregistrer_facture`, `enregistrer_devis`, `enregistrer_c
 supprimer chaque table, le stockage, chaque fonction d'un dossier) égales à celles d'un seul accès ; la mutation de
 `client_du_dossier` sans le dossier en fait virer 63. À l'écran, `<Outlet key>` de la coque gardé par deux tests (`Layout.test.tsx`),
 qui virent sans la clé. Les scénarios d'écran (double clic, deux onglets, session expirée, retour) : rien de prouvé.
+
 ### 01/12/2026 — LE PARCOURS DU PREMIER DOSSIER RÉEL, JOUÉ PAR LES ÉCRANS
 
 (Agent dev ; rien en production, aucune migration.) `outils/captures/parcours.mjs` joue d'un seul tenant, dans une page, ce que le
@@ -56397,6 +56457,7 @@ dans Justificatifs et la fiche (`montantEnDevise`) ; « → Pièces » et « →
 (`libelleDeLOnglet`). **Relevé, laissé au cabinet** (VALSEL-Q1) : « Valider la sélection » valide sans un mot une pièce sans catégorie,
 que la Vue d'ensemble dit aussitôt en erreur. Hors du banc : la validation de l'exercice ; l'espace du praticien ne voit pas ce que le
 cabinet a écrit (deux contextes).
+
 ### 01/12/2026 — DEPOT-CLIENT-Q1 : LE CLIENT RETIRE SON ORPHELIN (PRÉPARÉE, PAS APPLIQUÉE)
 
 (Agent architecte ; rien en production ; une copie de `replique_273`, supprimée.) DEPOT-CLIENT-Q1 (A), tranchée par le cabinet le
@@ -56429,6 +56490,7 @@ seconde application et corps muté refusés, retour (signature de 275), réappli
 · 0 faute connue · 103 prouvés (avant : 1 · 102 ; la faute connue au marqueur `ODA-Q1` du corps ; `forfaits_relies(p_autre_lettre)`,
 274, pourvue de sa cible : l'essai était « 1 sans cible ») ; `abandonTransmission.sql` 13/13, `ventesClient.sql` 90/90 dans les deux
 états, trois mutations vues ; `rls.sql` identique ; leurre SÛR ; inventaire 3 640 `98e0feea…` inchangé. Aucune sœur dans la famille.
+
 ### 01/12/2026 — VALSEL-Q1 ET DEPOT-CABINET-Q1 : LA PIÈCE SANS CATÉGORIE NOMMÉE, LE DÉPÔT DU CABINET SOUS LA RÈGLE DU CLIENT
 
 (Agent dev ; sans migration ; tranchées en autonomie sur la recommandation (A), à la demande du cabinet du 30/11/2026.) **VALSEL-Q1** :
@@ -56484,6 +56546,7 @@ Les deux fonctions sont redéployées par leur ligne d'import au commit `19a73d7
 (`verify_jwt` faux pour `receive-email`, vrai pour `plateforme-agreee`, comme `supabase/config.toml`). L'aller-retour dit les
 deux copies identiques au dépôt ; sans session, `plateforme-agreee` rend 401 et `receive-email` 400 sur un corps vide.
 `receive-email` porte du même coup la lecture avant le stockage de BOR6, troisième partie.
+
 ### 01/12/2026 — LA RELECTURE ADVERSE DU FEC D'UN BNC ET DE L'EXPORT POUR ACD : DEUX DÉFAUTS
 
 (Agent architecte ; sans migration ; le livrable du MVP, MVP-D5.) Éprouvés : la forme de l'article A47 A-1 (tabulation, CRLF, dates
@@ -56500,6 +56563,7 @@ TRA inchangés). 2. `nomFichierFec` ne posait le repère `A_COMPLETER` que pour 
 contraint pas la forme), le fichier s'appelait `FEC20261231.txt` ou `12345678FEC…` ; le repère vaut désormais sous neuf chiffres.
 Laissés au cabinet : deux journaux de l'application sous un même code du logiciel (EXPACD-Q1), un caractère hors de Windows-1252
 dans un exercice validé, qui ferme l'export pour toujours (EXPACD-Q2).
+
 ### 01/12/2026 — LA RÉPÉTITION D'UNE ANNÉE, EN BASE : DE LA PIÈCE À L'OUVERTURE DE 2026, SUR UNE RÉPLIQUE (MVP-D6)
 
 (Agent architecte ; une copie de `replique_276`, supprimée ; rien en production, aucune migration.) `outils/repetition/enBase.mts`
@@ -56562,6 +56626,7 @@ restaure les lignes partagées comme l'application (si leur clé manque) : « 10
 aucune », 0 refus, l'assujetti aussi. Gardé par `categoriesCommunesDeReprise.test.ts` (trois mutations mordent). Restent :
 une réplique mère future joue le fichier. Les natures d'immobilisation communes n'ont pas ce défaut : aucune migration n'en
 insère, une base rebâtie n'en a aucune, et chaque sauvegarde porte toutes les communes, réinsérées sous leur clé.
+
 ### 01/12/2026 — REPBASE2-Q1, EXPACD-Q1 ET EXPACD-Q2 : TROIS AVIS AVANT LE CLIC, SANS MIGRATION
 
 (Agent dev ; écrits sur la recommandation (A) de chaque fiche, en autonomie : le cabinet n'avait pas encore répondu.) **REPBASE2-Q1** :
@@ -56659,6 +56724,7 @@ webhook pendant que le premier lit encore (EDGE-Q2) ; le compte créé laissé d
 corps et la dépense dans les quinze autres, `QUI_PEUT_QUOI`, les journaux (des comptes, jamais une valeur), les gardes de copie,
 les outils de l'assistant bornés au dossier de la requête, `superpdp-sync` (l'index unique tient la course). Mineurs, non
 corrigés : la BCE appelée sans délai ni contrôle du calendrier (`2026-02-31`), `delete-cabinet` « ok » d'un cabinet inconnu.
+
 ### 02/12/2026 — LA FACTURATION D'UN PRATICIEN, RELUE PAR L'EXÉCUTION : L'EN-TÊTE ET LES TAUX JUGÉS À LA VALIDATION (FACT2-Q1, FACT2-Q2)
 
 Relecture adverse, sur une copie de la réplique à 277 (port 54641, supprimée ensuite). Rejoués d'abord tels quels, sans
@@ -56679,6 +56745,7 @@ essais inchangés, mais `rls` (4 jeux d'essai), `factures` (105), `numerotationC
 n'y part) ; le plafond d'e-mails se lit sans se réserver (choix déjà écrit). Ouvertes : une facture au total négatif, une
 facture d'une année passée ouvrant sa série en décembre de l'année suivante (FACT2-Q3, FACT2-Q4). Non joué : le validateur
 officiel EN 16931 (ses artefacts se tirent par git hors du dépôt, refusé dans ce worktree).
+
 ### 02/12/2026 — RELECTURE ADVERSE DES CALCULS D'UN BNC EN TRÉSORERIE, PAR L'EXÉCUTION : AUCUN CHIFFRE FAUX ÉTABLI
 
 (Agent architecte, sans base ni migration.) Cherché AILLEURS que le 28/11/2026. **Les cotisations contre le moteur de l'Urssaf,
@@ -56695,6 +56762,7 @@ sa cellule ; la plus étroite (DC, 54 pt) tient « 99 999 999 » en Helvetica 9.
 (1 183) verts sous UTC, New York, Auckland, Kiritimati (UTC+14) et Pago Pago (UTC−11). **Le barème kilométrique** : les
 coefficients électriques redits un par un à 120 % arrondi au millième des thermiques. Non couverts : la cession d'un bien et
 le plafond de l'article 39-4 (déjà D4, D8 du 03/11/2026). Question : MADELIN-Q1 (le plafond de l'article 154 bis, II).
+
 ### 02/12/2026 — LA RÉPÉTITION DES MIGRATIONS PRÉPARÉES REFAITE À 277
 
 (Agent architecte ; rien en production, aucun outil de la base ; une copie de `replique_277`, ses trois contrôles égaux aux
@@ -56711,6 +56779,7 @@ sa ligne d'historique, rendent 277 (`rls.sql` 308 · 1 397 · 0 · 184 · 13 EN 
 double authentification encore en base (une erreur du banc, pas de la préparée). e7a refuse toujours (REPET-Q1 (B)) ; son candidat
 hors du dépôt s'applique encore, le corps de LM1 (`a5e2f40e…`) inchangé. Aucune préparée n'a dérivé, rien n'est refait. Le tableau :
 la conception 60.
+
 ### 02/12/2026 — AUCUNE DONNÉE DE PATIENT LÀ OÙ ELLE N'A PAS À ÊTRE : LE CONTRÔLE
 
 Relecture adverse par l'exécution avant le premier dossier de santé : un marqueur fictif (« ZZPATIENT Marqueur ») et un faux
@@ -56726,6 +56795,7 @@ la plateforme agréée (le particulier refusé). Aucune correction de code. Troi
 fichier au stockage reprend son nom (journaux de requêtes de Supabase, historique du navigateur) ; PATIENT-Q3, une pièce
 « autre » ou une note d'honoraires mal classée en « achat » rend son tiers et son nom de fichier à l'assistant, et nomme
 l'écriture du crédit qui la cite. Non couverts : la RLS (un autre agent), les PDF rendus, l'export d'un cabinet.
+
 ### 02/12/2026 — L'ENTRÉE DES DONNÉES D'UN PRATICIEN : RELECTURE ADVERSE PAR L'EXÉCUTION
 
 Relecture de l'import du relevé, du dépôt et de la lecture des pièces, et du rapprochement, chaque défaut prouvé par un test
@@ -56744,6 +56814,7 @@ chemin de l'écran, sans autre défaut ; 10 000 lignes s'interprètent en 0,14 s
 retour à la ligne dans un champ, les séparateurs de milliers, le signe en fin, les parenthèses, l'ordre inversé, les lignes de
 total, la multiplicité, l'unicité des lots dans les deux sens, les bornes du seuil min(2 %, 5 €). Restent une question (le
 fichier UTF-16, lu aujourd'hui en windows-1252 et tout écarté) et la précédence pièce > cotisation du lot, décision d'écran.
+
 ### 02/12/2026 — LE CONTRÔLE DE LA SÉCURITÉ DE LA BASE À 277 : REJOUÉ, UN ESSAI NEUF, UN DÉFAUT PRÉPARÉ (CATDOS-Q1)
 
 (Agent architecte ; une copie de `replique_277`, aucun outil de la base, rien en production.) **Rejoués, 0 en faute** : `rls.sql` 308 ·
@@ -56765,6 +56836,7 @@ avec elle 9/9 et deux mutations, `rls.sql` et `accesAvantLesGardes.sql` inchang�
 Laissés : `documents_divers.attached_to_cotisation_id` cite la cotisation d'un autre dossier, client compris (mise à nul à la suppression,
 l'écran ne lit que son dossier) ; `immobilisations.nature_id` prend la nature propre d'un autre dossier, posée par le membre ;
 `references_annuelles.notes`, que le client lit et que rien n'écrit.
+
 ### 02/12/2026 — LE DOSSIER DE DÉMONSTRATION EN PRODUCTION : UN SCRIPT À COLLER, 2025 VALIDÉ, 2026 EN COURS
 
 (Agent architecte ; une copie de `replique_277`, supprimée ; rien en production.) Pour la rencontre de janvier 2027 avec un autre
@@ -56785,6 +56857,7 @@ modules d'import (relevé cohérent avec novembre, 3 agrégats, six PDF au texte
 suppression, restauration : empreinte et FEC inchangés. Vu : « Générer » sur une pièce validée non payée écrit sa charge seule
 (déséquilibrée) ; le script ne la génère pas. Et la barrière (`tsc -b`) a attrapé un instantané composé sans son
 en-tête (`entete: {}`), que la Clôture aurait dit illisible : corrigé (l'en-tête de l'écran), la preuve le relit désormais. Question au cabinet : DEMO-Q1 (les fichiers des pièces d'avant décembre).
+
 ### 02/12/2026 — LE CONTRÔLE DES GARDIENS : DES SCANNERS ET DES TESTS QUI NE GARDAIENT RIEN
 
 Une chasse par mutations à la main, une à la fois, contre les seuls tests qui leur répondent. Trente scanners de source ont
@@ -56800,6 +56873,7 @@ amortissements, estimation, caisse en partie) : deux trous réels de la CA3 ferm
 centimes d'une charge, le hors taxe déduit du TTC), les autres survivantes équivalentes aux bornes. Les gardes de copie
 virent au rouge dans les deux sens ; une mutation d'`extract-piece` hors de ses bornes copiées survit. Aucun test incapable
 d'échouer, aucun défaut de l'application. Restent à jouer : la caisse depuis #5, l'import du relevé, le montant retenu.
+
 ### 02/12/2026 — LE CONTRÔLE DANS UN NAVIGATEUR : LA SAUVEGARDE DU BANC, LES FENÊTRES DE LA VENTE ET LE FOCUS
 
 **LA VISITE DE LA SAUVEGARDE REFUSÉE NE SE JOUAIT PLUS.** `debordements.mjs 1440` rendait 1 faute : `sauvegarde/attestation-refusee`
@@ -56817,6 +56891,7 @@ les cinq cartes portent `role="dialog"`, `aria-modal` et leur titre. Échap ne f
 enfermé nulle part : une question au cabinet (FEN-Q1). Éprouvés sans défaut : les écrans du praticien sous une lecture refusée ou
 lente (chacun le dit, sans geste), une recette de caisse à sept chiffres en double clic (une confirmation, une écriture), une facture
 au nom de client de 130 caractères et à 1 234 567,89 € HT à 390 px (rien ne déborde).
+
 ### 02/12/2026 — IMPREL-Q1, IMPREL-Q2, RAPP-Q1 ET FACT2-Q3 (ÉCRAN) ÉCRITS SUR LA RECOMMANDATION ; MADELIN-Q1 LAISSÉ
 
 (Agent dev, en autonomie ; aucune migration.) **IMPREL-Q1 (A)** : `decoderReleve` (lib/releveOfxQif.ts) lit l'UTF-16 annoncé par sa
@@ -56838,6 +56913,7 @@ n'en reçoit pas) : le point demande ce câblage, laissé à une mission à part
 SECU4-Q2 rend impossible) ne venant plus. Les deux lignes sont RETIRÉES ; la visite attend la phrase de la déclaration. Banc rejoué :
 `pieces-basculees` (3 visites) et `sauvegarde` (2) à 1 440 et 390 px, 0 faute ; la passe cabinet entière à 1 440 px, 4 fautes, toutes d'un
 drapeau baissé (`cloture/saisies-*`, `noemie/du-contre-paye`), 0 sous `BANC_DRAPEAUX=SAISIES_2035_EXPORTEES,DU_CONTRE_PAYE_PREVU`.
+
 ### 02/12/2026 — EDGE-Q3 (A), PATIENT-Q1 (A) ET CATDOS-Q1 (B) : LE COMPTE CRÉÉ RETIRÉ, LA VENTE HORS DU MODÈLE, LES CITATIONS DANS LEUR DOSSIER
 
 (Agent architecte ; une copie de `replique_277`, port 54661, supprimée ; rien en production ; trois fonctions à redéployer.)
@@ -56855,6 +56931,7 @@ devant, elle volait le refus de `cotisationPersonnelle.sql` 52b). Essai 21/21, q
 · 13 EN ATTENTE ; porte 24/24 ; `caisse`, `cotisationPersonnelle`, `liquidationTva` sans faute, `validationExercice` les 24 fautes
 du jeu d'avant (le rôle `proprietaire` sans `session_replication_role`) ; le retour rend la signature. Restent 81 couples de clés
 étrangères entre deux tables d'un dossier, dont une partie sans garde : un essai qui les balaie tous (CATDOS2-Q1).
+
 ### 02/12/2026 — CATDOS2-Q1 (A) : TOUTES LES CITATIONS ENTRE DEUX DOSSIERS, BALAYÉES DEPUIS LE CATALOGUE
 
 (Agent architecte ; une copie de `replique_277`, port 54671, supprimée ; rien en production.) **L'essai** `citationsEntreDossiers.sql`
@@ -56884,6 +56961,7 @@ plafond ne sont pas connus). Tests aux bornes (planchers, 4/3 PASS, 4,53 PASS, 8
 import d'un dossier, catégorisation, ajout de documents, six de Financement, quatre de Suppléments) portent `useFocusDeLaFenetre` et
 le rôle de dialogue. Le crochet lit désormais l'élément d'avant au PREMIER RENDU : un champ `autoFocus` prenait le focus avant l'effet,
 et la fermeture le rendait au document. Banc : `FENETRE_ARTICLE` écarte tout titre `fenetre-…` ; 1 440 et 390 px, les quatre fautes connues.
+
 ### 02/12/2026 — PATIENT-Q3 ET GARD-Q2 : LA PIÈCE « AUTRE » D'UN DOSSIER DE SANTÉ HORS DU MODÈLE, LA CLASSIFICATION D'EXTRACT-PIECE COPIÉE
 
 (Agent architecte, en autonomie, sur la recommandation ; aucune migration ; deux fonctions à redéployer.) **PATIENT-Q3 (A)** : la règle
@@ -56898,6 +56976,7 @@ d'une pièce « achat » dans `lister_pieces` (un fournisseur ; un patient si la
 porte quatre cas de plus (« autre », note d'honoraires en « achat », santé par un import, hors santé non aveugle). **GARD-Q2 (A)** :
 `lib/classificationDuDocument.ts` (marqueurs, seuil `OCCURRENCES_D_UN_RELEVE`, `classifieDocument`), copié après le bloc du titre ;
 aucun cas ne jugeait le seuil : le test de copie le juge de zéro à cinq codes, et un seuil à 2 ou 4, dans la copie ou l'original, vire au rouge.
+
 ### 02/12/2026 — FACT2 : LES ESSAIS REPRIS POUR QUE `montants_et_taux_a_la_validation` S'APPLIQUE LE JOUR DE L'ACCORD
 
 (Agent architecte ; rien en production.) Sur une copie de la réplique à 277 : huit essais, non six, bâtissaient ce que la préparée
@@ -56912,6 +56991,7 @@ elle : 8 lignes en faute, 155 mutations) ; 45 autres essais de la facturation id
 côtés, son jeu de départ) ; le retour rend la signature. Nouvel essai
 `montantsEtTauxALaValidation.sql` (33 verdicts, EN ATTENTE sans elle) ; dix mutations de la fonction mordent — ôter une seule des
 trois comparaisons ne mord pas : la contrainte du TTC rend chacune redondante, ôter deux mord. Banc du leurre : neuf essais SÛRS.
+
 ### 02/12/2026 — LE BANC DES MIGRATIONS PRÉPARÉES (REPET5-Q1 (A)), ET LE LEURRE SUR LES ESSAIS DU JOUR
 
 (Agent architecte ; une copie de `replique_277`, port 54691, supprimée ; rien en production.) **Le leurre** (`outils/leurre/banc.py`) sur
@@ -56924,6 +57004,7 @@ inventaire 3 642, signature d'avant hors de btree_gist et de son commentaire, vo
 des lignes à 20 %) et six essais joués en production ; les deux préparées des citations cassent onze essais (l'ordre des déclencheurs relu
 au catalogue, un refus qui change de mots), et `affectationDuResultat` E33d en chaîne avec AFF2. `factures.sql` 105 adapté ; le reste
 attend sa correction avant tout collage. Le tableau nomme désormais ces essais : le banc les rejoue et rend EN FAUTE.
+
 ### 02/12/2026 — LE CONTRÔLE DES GARDIENS, SUITE : LES MUTATIONS RESTANTES ET SIX SCANNERS
 
 Quatre-vingt-douze mutations de plus (bornes, arrondis, signes, conditions), chacune contre les seuls tests qui importent son
@@ -56999,6 +57080,7 @@ Déployées le 02/12/2026 par une ligne d'import au commit `bb4100e8`, vérifié
 `receive-email` v32, `create-cabinet` v9, `create-team-member` v14, `create-client-access` v22 (EDGE-Q3, P1TQ2-Q1),
 `proposer-categorie` v6 (PATIENT-Q1), `extract-piece` v54 (BOR6, troisième partie). Restent à redéployer après la fusion du lot :
 `agent-comptable` (PATIENT-Q3, ASSIST2-Q1), `extract-piece` (GARD-Q2), `receive-email` (PATIENT-Q2).
+
 ### 02/12/2026 — SAUV2 : LA RELECTURE ADVERSE DE LA SAUVEGARDE, DE LA RESTAURATION ET DE LA COPIE DES FICHIERS
 
 (Agent architecte ; une copie de `replique_277`, port 54741, supprimée ; rien en production.) **Un défaut, corrigé** : l'empreinte d'une
@@ -57012,6 +57094,7 @@ réinsère `facture_origine_id` après les transmissions ; numérotations, codes
 répétition en base (`enBase.mts`) confronte désormais le dossier restauré à la sauvegarde ligne à ligne : 973 lignes, IDENTIQUE ;
 `restauration.sql` IDENTIQUE sur `test` et sur le dossier de la répétition (976 lignes). Question : SAUV2-Q1, l'identifiant de la ligne
 au manifeste de la copie des fichiers.
+
 ### 02/12/2026 — FEN-Q1 : ÉCHAP ET TAB DANS TOUTES LES FENÊTRES
 
 (Agent dev, sur la réponse (A) du cabinet ; aucune migration.) `useFocusDeLaFenetre` prend trois paramètres sans défaut — `fermer`
@@ -57023,6 +57106,7 @@ de perdre une saisie. Cinquante cartes : les vingt-quatre d'hier, dix-huit compo
 échéances, e-reporting, assurance maladie, paramètres, dossier neuf…), et huit écrites dans leur page sous `CarteDeFenetre` ; les
 cinq fenêtres de l'équipe, du super-administrateur et du dossier neuf n'avaient pas même de rôle. Le scanner part de tout `.tsx`
 (un voile plein écran sans dialogue est une faute) ; défauts plantés et deux mutations du crochet mordent.
+
 ### 02/12/2026 — CATDOS3 : LES DEUX PRÉPARÉES DES CITATIONS PRÊTES À S'APPLIQUER, LES ESSAIS REPRIS
 
 (Agent architecte ; une copie de `replique_277`, ports 54721-54723, supprimée ; rien en production.) **La préparée 22** : ses huit
@@ -57037,6 +57121,7 @@ déclencheurs. **Les essais** : les listes de déclencheurs connaissent les gard
 cite une pièce de son dossier ; `citationsEntreDossiers` dit EN ATTENTE un couple couvert dont la migration manque. Les 189 essais sans
 puis avec 22+23 : mêmes verdicts hors des deux essais des citations (168 justes ; 21 injouables seuls, des deux côtés) ; banc : 21, 22
 et 23 seules JUSTES, la chaîne des dix-neuf JUSTE (inventaire 4 429) ; huit mutations mordent ; leurre : huit essais SÛRS, avec et sans.
+
 ### 02/12/2026 — LA CHAÎNE DE L'EXPERT-COMPTABLE SUR LE DOSSIER DE DÉMONSTRATION : UN CONTRÔLEUR INDÉPENDANT DU FEC
 
 (Agent architecte ; une copie de `replique_277` où la preuve a collé `demonstration.sql`, supprimée ; rien en production.) Ce qu'un
@@ -57069,6 +57154,7 @@ identiques sans et avec elle ; le banc, seule (n° 24) puis en chaîne après la
 faute, 184/184, la signature rendue. Cinq essais qui comptent les déclencheurs de `factures_emises` l'attendent sous condition.
 Reprise au-dessus de CATDOS3 et EDGE : ces essais attendent ensemble sa garde et celle de la facture d'origine (CATDOS2), justes dans
 les états {rien}, {24}, {22+23}, {21+22+23+24} ; la chaîne entière (…23, 25, 24, 20) juste, `rls.sql` 361 · 1752 · 0 · 228/228.
+
 ### 02/12/2026 — PRAT-Q1 À Q3, LES GESTES DES FACTURES LUES EN PARTIE ET LE BANC DU STATUT DE TVA
 
 (Agent dev, sur la recommandation, en autonomie : PRAT-Q1 à Q3 sont posées au cabinet, recommandation (A) ; aucune migration.) PRAT-Q1 :
@@ -57092,6 +57178,7 @@ le motif de la retenue des mentions) et le logo que le stockage refuse dans l'ap
 `FactureApercu` reçoit `espace`, obligatoire) ; au cabinet, rien ne change. Au banc, `vite.config.ts` dit à la page ses drapeaux levés
 (balise `banc-drapeaux`) : `client/ma-banque-du-contre-paye` se joue sous `BANC_DRAPEAUX=DU_CONTRE_PAYE_PREVU`, sinon se dit « non jouée
 (drapeau baissé) », hors du total ; `client-caisse` à 390 et 1 440 px : 0 faute dans les deux services, la visite jouée sous le drapeau.
+
 ### 02/12/2026 — EXPDEMO, SUITE : LA PIECEREF DANS LA PISTE, L'EMPREINTE D'UN FICHIER ABSENT, UNE PIECEREF UNE PIECEDATE
 
 (Agent architecte, sur la recommandation, en autonomie ; DEMO-Q1 (A) tranchée : les pièces restent sans fichier, dit en séance ;
@@ -57121,6 +57208,7 @@ cabinet → NEUF-Q1, l'étape EN ATTENTE. **À l'écran** (banc, levier `banc-ca
 débordement ; corrigés, chacun prouvé rouge avant — l'avis du RIB offrait « Aller aux factures » sans le module « Facturation », les
 trois boutons de la facture électronique de Justificatifs restaient sans leur module, le tableau de bord sans dossier disait « Tous les
 dossiers sont à jour — beau travail », et l'équipe et le point des saisies de caisse tutoyaient le cabinet. En questions : NEUF-Q1 à Q4.
+
 ### 02/12/2026 — VENTE2 : LA RELECTURE ADVERSE DE LA FACTURATION, AU BANC, AVANT LA DÉMONSTRATION DE JANVIER
 
 (Agent dev ; le banc seul, rien en base ni en production.) Treize gestes neufs dans `outils/captures/gestes.mjs`, joués à 390 et 1 440 px :
@@ -57190,6 +57278,7 @@ puis les 129 essais de la production hors de la famille « apres », sur 277 : t
 277 que leur ligne « EN ATTENTE » (le premier la comptait en faute) : entrés dans la famille « apres » (`regles.json`, 27 cas
 particuliers), 20 et 9 verdicts justes. `rls.sql` : 309 lignes · 1 398 vérifications · 0 en faute, 184 mutations qui mordent à 277 (le
 bloc LR « EN ATTENTE ») ; 310 · 1 412 · 0, 186 après les cinq préparées (LR1, LR2, M-LR1, M-LR2).
+
 ### 02/12/2026 — COTISR-Q1 DANS LA FICHE D'UN MOUVEMENT : L'ÉCHÉANCE QUI CHANGERAIT D'EXERCICE, DITE AVANT LE GESTE
 
 (Agent dev, suite de COTISR-Q1 (B) ; aucune migration, aucun droit du client.) L'avis de l'onglet Cotisations ne se disait pas là où
@@ -57201,6 +57290,7 @@ personnel, sinon à son échéance), que l'onglet Cotisations lit aussi au lieu 
 rapprochement » (`data-avis="changement-d-exercice"`), rien sur un mouvement figé ; il ne refuse rien. Tests : cinq d'écran
 (BanqueTab.test.tsx, les deux gestes qui partent quand même, un exercice ouvert, une lecture partielle, un mouvement figé), deux de
 logique ; six mutations (l'affichage, chaque emplacement, la lecture partielle, le mouvement figé) mordent.
+
 ### 02/12/2026 — NEUF-Q2 : CE QU'UN MODULE FERMÉ DIT AU CABINET, ET LA CARTE « MODULES DE VOTRE CABINET »
 
 (Agent dev ; sans migration, sur la recommandation (A).) Un cabinet neuf n'a que le socle ; le chef d'un autre cabinet verra
@@ -57233,6 +57323,7 @@ cabinet » (le chef seul) : les huit modules ouverts ou fermés, ce que chacun o
 - FEN1-Q1 (A), sur la recommandation, en autonomie : `useSaisieModifiee` oublie son départ quand la saisie cesse d'être prête ;
   Échap ne questionne plus dans la plateforme du client ni l'adresse de réception sans valeur changée depuis le formulaire prêt,
   pré-remplissage tardif compris ; le prévisionnel l'était déjà, son test le garde.
+
 ### 02/12/2026 — NEUF-Q4 : LE VOUVOIEMENT DU CABINET, RELEVÉ, PAS IMPOSÉ
 
 (Agent dev ; aucun code changé.) Le scanner demandé (vouvoiement des écrans du cabinet) n'est pas écrit : le relevé le contredit.
@@ -57272,6 +57363,7 @@ au pluriel faux ; la catégorie habituelle déjà choisie se dit au lieu d'un bo
 gagne le retrait et le remplacement, la période d'un import sur ses seuls paiements insérés ; deux gestes neufs. Limites : le faux ne
 rend que des effets — le lot de bordereaux déjà importé (HMAC) n'est refusé qu'en base, sans mot avant le clic (SANTE-Q1), et
 l'association incohérente ne se produit pas par l'écran ; un vrai bordereau reste à éprouver.
+
 ### 02/12/2026 — NEUF3 : LE PREMIER JOUR D'UN CABINET NEUF, AU BANC
 
 (Agent dev ; le banc et l'écran, aucune migration.) La passe `cabinet-neuf` de `debordements.mjs` et `fenetres.mjs` (`VISITES_CABINET_NEUF`,
@@ -57287,6 +57379,7 @@ tableau de bord capitalisait chaque mot (« Mercredi 2 Décembre »). Mesures : 
 `fenetres.mjs` sans faute à 1 440 et 390 px. Le
 faux pose l'adresse du chef. En questions : NEUF3-Q2 à Q5 (la copie des fichiers sans dossier, 2025 réclamé d'un dossier ouvert en
 décembre 2026, le nom du cabinet absent de la coque, la place de la carte des modules) ; le registre du cabinet relève de NEUF4-Q1.
+
 ### 02/12/2026 — NEUF-Q1 (A) : LE SEAU DES LOGOS NE SE LISTE PLUS (PRÉPARÉE, PAS APPLIQUÉE)
 
 (Agent architecte ; rien en production, aucun outil de la base ; une copie de `replique_277`, supprimée.) La liste du seau public
@@ -57315,6 +57408,7 @@ organisme et part dont somme et nombre retrouvent un total — le régime de cha
 d'attention dans l'aperçu (rôle `note`), le bouton intact, « la base tranchera » ; muet sur un critère qui diffère ; `non_juge`
 sur des totaux lus en partie. Tests du module et de l'écran dans les deux espaces (une mutation qui retire la phrase échoue) ;
 geste `gestes/bordereau-deja-importe` au banc, à 1440 et 390 px, sans faute.
+
 ### 02/12/2026 — PRAT3-Q1 (A) : la phrase d'une lecture ratée d'abord, le message de la base entre parenthèses
 
 - (Agent dev, sur la recommandation, sans migration.) Le relevé refait par grep : aux neuf lectures nommées s'ajoute une dixième, les
@@ -57325,6 +57419,7 @@ geste `gestes/bordereau-deja-importe` au banc, à 1440 et 390 px, sans faute.
   lignes et la facture corrigée ; leur refus n'était jamais dit (la fenêtre se taisait, sans geste). Un état à elle ; son motif de
   `lireTout` dit désormais « Les transmissions de la facture n'ont pas pu être lues en entier (…) ». Quinze tests rouges avant.
 - Hors du périmètre, relevé : au client, « Tes articles / clients / règlements ne s'affichent pas : <message brut> » (PRAT4-Q1).
+
 ### 02/12/2026 — SECU5 : LA RELECTURE DE SÉCURITÉ DE CE QUI EST ENTRÉ LE 01 ET LE 02/12/2026
 
 (Agent architecte, sans outil Supabase.) Relus : les Edge Functions touchées, les cinq préparées du 02/12, les migrations 274 à 277,
@@ -57341,6 +57436,7 @@ geste `gestes/bordereau-deja-importe` au banc, à 1440 et 390 px, sans faute.
   de l'appelant ; EDGE-Q3 ne retire que le compte créé dans l'appel ; les expressions neuves d'`extract-piece`, sur une citation déjà
   trouvée ; `demonstration.sql` sans secret, adresse, IBAN ni SIRET, aucun droit posé, chaque geste sous `authenticated` au nom du chef.
 - Une question : SECU5-Q1, le filtre par tiers de `lister_pieces`, qui compte encore les pièces dont le tiers est tu au modèle.
+
 ### 02/12/2026 — DEMO2 : LA DÉMONSTRATION DE JANVIER JOUÉE À L'ÉCRAN
 
 DEROULE.md, étape par étape, dans un vrai navigateur (`outils/captures/demonstration.mjs`, 24 étapes, la date figée au 14/01/2027),
@@ -57356,6 +57452,7 @@ dernier mois des colonnes, hors de sa carte sur téléphone (calée sur son bord
 retard ne se dit pas dans la Vue d'ensemble, l'alerte reste « en attente » en janvier tant qu'un crédit de novembre ou décembre est à
 classer, chaque onglet s'ouvre sur 2027, le crédit CPAM du 12/12 ne se propose pas (deux parts), « Associer cette pièce » est au pied
 du panneau. Réécrit. Questions DEMO2-Q1 à Q7.
+
 ### 02/12/2026 — DEMO2-Q1, Q3, Q5 ET Q9 : LE DOSSIER DE DÉMONSTRATION REGÉNÉRÉ
 
 (Agent architecte ; trois copies de `replique_277`, supprimées ; rien en production : le cabinet colle le script dans la seconde
@@ -57386,6 +57483,7 @@ par compte exact), donc ni libellé de crédit, ni client de facture, ni ligne r
 `agentComptableRechercheParTiers.test.ts` (HTTP, trois mutations dont le filtre de type retiré) et huit dérives du bloc. Le défaut
 planté « le filtre par tiers oublié » réancré sur le motif échappé ; les empreintes `bnc` et `societe` de `agentComptableAuPlan.test.ts`
 relevées de nouveau, la source à la seule description d'avant rendant les quatre d'avant à l'identique.
+
 ### 02/12/2026 — FEN2-Q1 ET FEN2-Q2 : LE FOCUS QUAND L'OUVREUR A QUITTÉ LA PAGE ; LES PASSES DU BANC REJOUÉES
 
 (Agent dev ; le banc seul, rien en base.) **FEN2-Q1 (A)** : la confirmation d'un remplacement (un article sur une ligne saisie, un client sur
@@ -57435,6 +57533,7 @@ bordereaux de télétransmission FICTIFS (un lot par journée, créé trois jour
 `src/test/bordereauFictif.ts` (la page réelle du 18/11/2026, rien de deviné) ; BOR1 les lit, BOR2 en rend 4 331,90 € facturés, le
 dû égal au payé ; BOR6 les refuserait au dépôt. Écrits par script.mts à chaque génération, ou seuls par `lancer.mjs bordereaux` ;
 le banc joue l'import (étape 2.3, 0 faute à 1 440, 1 024 et 390 px) et ne dépose plus que les six `facture-*.pdf` en 1.5.
+
 ### 02/12/2026 — FEN3-Q2 (A) : LE RÈGLEMENT GROUPÉ DU BANC, ET LE DÉLAI GLOBAL D'UN GESTE
 
 - (Agent dev, sur la recommandation, sans migration ni `src/`.) La faute de `gestes/reglement-groupe`, connue depuis VENTE2, était
@@ -57459,6 +57558,7 @@ son compte se rattache après confirmation. Relecture contre `src/`, les fichier
 que les six PDF validés en 1.5 portent le bouton à « (7) » et qu'il écrit TOUTES les pièces validées sans écriture — 1.5 fait
 désormais associer les six débits ; la phrase de l'alerte avant l'import citée en entier ; le libellé « Exporter FEC 2025 (validé) » ;
 la ligne de l'aperçu des pièces, DEMO-Q1 étant tranchée (A). Constat : la confirmation de suppression tutoie le cabinet (« Tape … »).
+
 ### 02/12/2026 — SECU7 : LA RELECTURE ADVERSE DE SECU5-Q1 (B), AVANT LE REDÉPLOIEMENT D'`agent-comptable`
 
 (Agent architecte ; aucun outil Supabase ; un PostgreSQL 17 jetable, ICU en-US, hors du dépôt.) Aucun défaut établi : redéployable.
@@ -57471,6 +57571,7 @@ la ligne de l'aperçu des pièces, DEMO-Q1 étant tranchée (A). Constat : la co
 - Le faux diverge sur un motif qui finit par `\` (PostgreSQL lève, le faux lit un `\` littéral) : inatteignable, le motif finit par `%`.
 - Hors santé, la sous-chaîne retrouve lettre à lettre le client d'une pièce de vente (les lignes rendues suffisent, sans le compte) :
   l'oracle que VF9C-Q1 a accepté, d'un dossier que seul le cabinet interroge ; posé en SECU7-Q1, rien changé.
+
 ### 02/12/2026 — DEMO3-Q1 (A) : LES SOURCES « À JOUR » DE L'EXERCICE REPLIÉES COMME LES VALIDÉES
 
 La section « Ventes facturées » de l'onglet Écritures replie aussi les sources « à jour » de l'exercice choisi, sous leur
@@ -57481,6 +57582,7 @@ deux replis reviennent à chaque changement d'exercice. La règle et ses mots vi
 de la piste d'audit exportent les sources repliées) ; les états à geste restent montrés de tout exercice. Les tests de l'onglet
 déplient les à jour avant de lire leur ligne (une source écrite se replie à la relecture). `demonstration.mjs` vérifie en 1.7
 qu'aucune ligne « à jour » ne paraît et que le bouton est là : 24 étapes, 0 faute à 1 440 px (46 sources à jour de 2026 repliées).
+
 ### 02/12/2026 — DEMO2-Q4 (A) : « GÉNÉRER » N'ÉCRIT PLUS UNE PIÈCE QU'AUCUN PAIEMENT NE RÈGLE
 
 (Agent architecte, sans outil Supabase ni migration.) En trésorerie, « Générer les écritures manquantes » écrivait, pour une pièce
@@ -57498,6 +57600,7 @@ payées) ; le générateur d'hier rétabli, toutes reviennent à l'octet. La sui
 une pièce sans paiement (exemplaires, Clôture, virement mixte lu en partie) : ils la paient. Vingt et une mutations mordent. Décrits
 sans élargir : « Régénérer », l'annulation d'un rapprochement et l'insertion directe écrivent encore la charge seule, et la base ne
 retient pas une pièce sans écriture. Questions GEN-Q1 à Q5.
+
 ### 02/12/2026 — NEUF3-Q2, Q4 ET Q5 (A) : LE PREMIER JOUR D'UN CABINET NEUF, SANS ALERTE NI ANONYMAT
 
 (Agent dev ; l'écran seul, aucune migration.) **NEUF3-Q2** : la carte de la copie des fichiers tait « Aucune copie complète… » d'un
@@ -57796,3 +57899,18 @@ DEROULE. Ouvert à l'écran sans rien écrire au script : documents et demandes,
 sur l'accès de démonstration (DEROULE, § 5, et le parcours en dix minutes) ; un document exige son fichier, une note ou un achat
 le compte du praticien, et une lettre de mission vit dans le vrai dossier du cabinet — écartée. Ne pas fabriquer de ligne de
 `paquets_d_archive_telecharges` : ce serait attester un téléchargement qui n'a pas eu lieu.
+
+### 04/12/2026 — MVP-D9 : LE GARDE-FOU ÉPROUVÉ SUR LE JOURNAL DE LA SESSION, DEUX TROUS FERMÉS, PAS BRANCHÉ
+
+Agent architecte, sur la réponse (A) du cabinet à MVPD9-Q1 (15/11/2026). Avant le branchement, les 207 requêtes `execute_sql`
+parties du 15/11 au 04/12 (session et agents, lues dans le journal, aucun texte gardé) ont été passées au programme comme Claude Code
+les lui passerait. **133 partent seules, aucune écriture laissée passer** (revérifié par une seconde lecture indépendante : aucun mot
+qui écrit hors d'un littéral, aucun second « ; »). **74 attendent le bouton** : 71 essais qui écrivent puis annulent (`rls.sql` 32
+fois, les blocs `do`, les tables temporaires de verdict) — à raison, un bouton par essai rejoué en production ; 3 lectures retenues
+(deux `select` à la suite, une lecture sous `set local role` entre `begin` et `rollback`, `set_config(…, true)`), laissées au côté
+fermé. Avec 27 migrations et 34 déploiements, 135 boutons en onze jours, 43 le 03/12. Sur 52 requêtes adverses, deux trous :
+`like(…)`, `ilike(…)` et `join(…)` passaient pour de la syntaxe alors que PostgreSQL les accepte comme noms de fonction (annexe C,
+« peut être une fonction ou un type ») — désormais la syntaxe seulement devant une sous-requête ou après un opérande ; `returning`
+n'était pas refusé. `current_query` rejoint la liste fermée (deux essais l'attestent). Le bloc à poser gagne `Write(/outils/gardefou/**)`,
+`submit_feedback` et `delete_feedback` au bouton, et huit lectures du serveur en « allow » que l'accord au serveur entier couvrait.
+Reste : le branchement, par la session principale, puis l'épreuve avec le cabinet (README).

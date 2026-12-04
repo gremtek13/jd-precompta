@@ -106,6 +106,13 @@ describe('une lecture simple', () => {
     'select a from t where b = any (array[1, 2]) and exists (select 1 from u where u.id = t.id) limit (5)',
     "select p.proname, pg_get_functiondef(p.oid) from pg_proc p where p.pronamespace = 'public'::regnamespace",
     "select timestamp with time zone '2026-11-20 10:00+01'",
+    // Ce qu'un essai atteste de la requête qu'il a reçue.
+    'select length(current_query()), md5(current_query())',
+    // LIKE, ILIKE et JOIN devant une parenthèse : la syntaxe, devant une sous-requête ou après un opérande.
+    'select * from a join (select 1) b on true',
+    'select * from a left join ((select 1)) b on true',
+    "select 'x' like ('a'), t.nom not like ('b'), (t.nom) ilike ($1) from t",
+    'select * from a join b using (x)',
   ])('part seule : %s', (sql) => {
     expect(jugerLaRequete(sql)).toMatchObject({ lectureSimple: true })
   })
@@ -163,6 +170,17 @@ describe('tout le reste attend le bouton', () => {
     ['select by(1)', '« by »'],
     ['select over(1)', '« over »'],
     ['select * from t tablesample bernoulli (10)', '« bernoulli »'],
+    // LIKE, ILIKE et JOIN peuvent nommer une fonction (« peut être une fonction ou un type », annexe C de PostgreSQL).
+    ['select like(1)', '« like »'],
+    ['select ilike(1)', '« ilike »'],
+    ['select * from join(1)', '« join »'],
+    ["select x from t where like('a')", '« like »'],
+    ["select x, join('a') from t", '« join »'],
+    ['select not like(1)', '« like »'],
+    // Un nom de colonne nu devant « like ( » : rien ne distingue l'opérateur de l'appel sans lire la base.
+    ["select nom like ('a') from t", '« like »'],
+    // RETURNING ne suit qu'une écriture.
+    ['values (1) returning *', '« RETURNING »'],
     // Les instructions qui ne lisent pas.
     ['insert into t values (1)', '« INSERT »'],
     ['update t set a = 1', '« UPDATE »'],

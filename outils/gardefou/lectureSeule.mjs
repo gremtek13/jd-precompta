@@ -212,19 +212,47 @@ const MOTS_INTERDITS = new Set([
   'grant', 'revoke', 'create', 'alter', 'drop', 'truncate', 'vacuum', 'reindex', 'refresh', 'cluster',
   'prepare', 'execute', 'deallocate', 'declare', 'discard', 'checkpoint', 'load',
   'begin', 'commit', 'rollback', 'savepoint', 'abort',
+  // RETURNING n'a de sens qu'après une écriture : réservé, il ne nomme jamais une colonne sans guillemets.
+  'returning',
 ])
 
-// Les mots de la syntaxe qu'une parenthèse peut suivre sans que ce soit un appel de fonction.
+// Les mots de la syntaxe qu'une parenthèse peut suivre sans que ce soit un appel de fonction. Tous sont réservés ou
+// « ne peuvent pas être une fonction » dans la table des mots-clés de PostgreSQL (annexe C de sa documentation) :
+// aucune fonction ne porte leur nom sans guillemets.
 const MOTS_AVANT_PARENTHESE = new Set([
-  'select', 'from', 'where', 'and', 'or', 'not', 'in', 'as', 'on', 'using', 'join', 'lateral', 'values',
+  'select', 'from', 'where', 'and', 'or', 'not', 'in', 'as', 'on', 'using', 'lateral', 'values',
   'union', 'intersect', 'except', 'all', 'any', 'some', 'exists', 'distinct', 'case', 'when', 'then', 'else',
-  'having', 'limit', 'offset', 'like', 'ilike', 'between', 'array', 'row', 'cast', 'group',
+  'having', 'limit', 'offset', 'between', 'array', 'row', 'cast', 'group',
 ])
-// Ceux-là ne sont des mots de la syntaxe qu'à leur place ; ailleurs ils pourraient nommer une fonction.
+
+/** Le jeton finit-il un opérande (une valeur, une colonne qualifiée, une parenthèse ou un crochet fermés) ? */
+const finitUnOperande = (jetons, k) => {
+  const jeton = jetons[k]
+  if (!jeton) return false
+  if (['chaine', 'nombre', 'parametre', 'ident'].includes(jeton.type)) return true
+  if (estSigne(jeton, ')') || estSigne(jeton, ']')) return true
+  return jeton.type === 'mot' && estSigne(jetons[k - 1], '.')
+}
+
+// Ceux-là ne sont des mots de la syntaxe qu'à leur place ; ailleurs ils pourraient nommer une fonction. LIKE, ILIKE
+// et JOIN sont de la famille « peut être une fonction ou un type » (annexe C) : `select like(1)` appelle une fonction
+// `like` si elle existe. Ils ne sont donc la syntaxe que devant une sous-requête, ou après ce qui finit un opérande
+// (`'a' like ('b')`, `t.nom not like ('x')`) ; un nom de colonne nu devant eux fait demander — c'est le prix du côté
+// fermé, et l'écriture courante (`nom like 'x'`) n'a pas de parenthèse.
 const MOTS_AVANT_PARENTHESE_A_LEUR_PLACE = {
   by: (avant) => avant?.type === 'mot' && ['order', 'group', 'partition'].includes(avant.texte),
   over: (avant) => estSigne(avant, ')'),
   filter: (avant) => estSigne(avant, ')'),
+  like: (avant, jetons, i) => devantUneSousRequete(jetons, i) || apresUnOperande(jetons, i, true),
+  ilike: (avant, jetons, i) => devantUneSousRequete(jetons, i) || apresUnOperande(jetons, i, true),
+  join: (avant, jetons, i) => devantUneSousRequete(jetons, i) || apresUnOperande(jetons, i, false),
+}
+function devantUneSousRequete(jetons, i) {
+  return commenceUneLecture(jetons, i + 1)
+}
+function apresUnOperande(jetons, i, nonAdmis) {
+  if (finitUnOperande(jetons, i - 1)) return true
+  return nonAdmis && estMot(jetons[i - 1], 'not') && finitUnOperande(jetons, i - 2)
 }
 
 // LA LISTE FERMÉE des fonctions sans effet : elles calculent ou lisent le catalogue, n'écrivent rien, ne verrouillent
@@ -290,7 +318,8 @@ const FONCTIONS_SANS_EFFET = new Set([
   'pg_database_size', 'pg_size_pretty', 'pg_encoding_to_char', 'pg_options_to_table',
   // La session, LUE. `current_setting` lit un réglage (avec ou sans son second argument) ; `set_config`, qui en
   // écrit un, n'est pas ici.
-  'current_setting', 'current_database', 'current_schema', 'current_schemas', 'version', 'pg_backend_pid',
+  // `current_query` rend le texte de la requête en cours : les essais s'en servent pour attester ce qu'ils ont reçu.
+  'current_setting', 'current_query', 'current_database', 'current_schema', 'current_schemas', 'version', 'pg_backend_pid',
   'pg_postmaster_start_time', 'pg_is_in_recovery',
 ])
 
@@ -454,7 +483,7 @@ export function jugerLaRequete(sql) {
     const avant = jetons[i - 1]
     if (jeton.type === 'mot' && !estSigne(avant, '.')) {
       if (MOTS_AVANT_PARENTHESE.has(jeton.texte)) continue
-      if (MOTS_AVANT_PARENTHESE_A_LEUR_PLACE[jeton.texte]?.(avant)) continue
+      if (MOTS_AVANT_PARENTHESE_A_LEUR_PLACE[jeton.texte]?.(avant, jetons, i)) continue
     }
     if (nomDEmpruntAvecColonnes(jetons, paire, i)) continue
     if (jeton.type === 'ident') return non(`un nom entre guillemets précède une parenthèse : "${jeton.texte}"`)
