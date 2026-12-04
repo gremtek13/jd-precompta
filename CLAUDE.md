@@ -547,7 +547,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 ## Fonctionnalités actuellement en cours
 
 - **Proposition de catégorie** : à éprouver par un premier clic réel du cabinet.
-- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6 ; restent au tableau les onze) : les seize d'alors s'appliquaient seules et en
+- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, et B3b le 04/12/2026, 290 ; restent au tableau les dix) : les seize d'alors s'appliquaient seules et en
   chaîne (300, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
   d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression
   a sa ligne au contrôle 141 de `validationExercice.sql` ; tableau et ordre de collage : `docs/conceptions/60-…` → « LA RÉPÉTITION
@@ -1091,7 +1091,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
     `TROIS_CASES_EXPORTEES` levé ; B1-Q1 et Q2) ; B2 en production depuis le 03/12/2026 (286, `documents_et_demandes` : cinq tables, le seau
     `documents-cabinet`, `DOCUMENTS_ET_DEMANDES_PREVUS` levé ; B2-Q1 à Q4), ses écrans sous le même
     drapeau (B3a : deux sections de l'onglet Documents administratifs, « Mes documents » et « Mes demandes » ; B3b, la
-    relance par e-mail, préparée derrière ses drapeaux (sa migration à coller par le cabinet)) → « B2 : LES DOCUMENTS ET LES DEMANDES DU CABINET, EN BASE », « B3A : LES DOCUMENTS ET LES
+    relance par e-mail, en production depuis le 04/12/2026 (290, collée), drapeaux levés ; `send-email` à redéployer par la session) → « B2 : LES DOCUMENTS ET LES DEMANDES DU CABINET, EN BASE », « B3A : LES DOCUMENTS ET LES
     DEMANDES, À L'ÉCRAN » ; B4 en production depuis le 03/12/2026 (287, `achats_du_client`, `ACHATS_DU_CLIENT_PREVUS` levé ; la réception par « Achats » faite le 12/11/2026 dans `plateforme-agreee`, la pièce écrite par le serveur,
     déjà déployée, ouverte par la case → « B4R : LA RÉCEPTION PAR L'ACCÈS « ACHATS » »), ses écrans sous le même drapeau (B5 : « Mes achats », la section de
     la fiche d'une pièce d'achat) → « B5 : LES ACHATS DU CLIENT, À L'ÉCRAN » ; B7 en production depuis le 03/12/2026 (288, `notes_de_frais`,

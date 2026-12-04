@@ -134,17 +134,18 @@ export function relancesBaissees(source: string): string {
   return muter(source, [[RELANCES_LEVEES, RELANCES_BAISSEES]])
 }
 
-/** La constante de send-email qui admet la relance d'une demande (étape B3b), telle qu'elle est servie : baissée. */
+/** La constante de send-email qui admet la relance d'une demande (étape B3b), baissée : la source d'avant sa migration. */
 export const RELANCES_DE_DEMANDES_BAISSEES = 'const RELANCES_DE_DEMANDES_EN_BASE = false'
-/** La même, levée : la source du jour où la migration `relance_des_demandes_par_email` sera en base. */
+/** La même, levée, telle qu'elle est servie depuis la migration `relance_des_demandes_par_email` (en production le 04/12/2026). */
 export const RELANCES_DE_DEMANDES_LEVEES = 'const RELANCES_DE_DEMANDES_EN_BASE = true'
 
 /**
- * La source de send-email telle qu'elle se servira APRÈS la migration `relance_des_demandes_par_email` : la constante
- * levée, en mémoire, rien d'autre de changé. Une occurrence exactement de la constante baissée, sinon `muter` lève.
+ * La source de send-email telle qu'elle se servait AVANT la migration `relance_des_demandes_par_email` : la constante
+ * baissée, en mémoire, rien d'autre de changé — son état d'avant reste éprouvé tant que son code existe. Une occurrence
+ * exactement de la constante levée, sinon `muter` lève.
  */
-export function relancesDeDemandesLevees(source: string): string {
-  return muter(source, [[RELANCES_DE_DEMANDES_BAISSEES, RELANCES_DE_DEMANDES_LEVEES]])
+export function relancesDeDemandesBaissees(source: string): string {
+  return muter(source, [[RELANCES_DE_DEMANDES_LEVEES, RELANCES_DE_DEMANDES_BAISSEES]])
 }
 
 /** La constante de agent-comptable qui tient la consommation de l'assistant (ASSIST-Q1), baissée : la source d'avant sa migration. */
@@ -760,7 +761,7 @@ const FONCTIONS_SQL: Record<string, (monde: Monde, appelant: Appelant, args: Rec
   // basculé (`coalesce(ventes_par_les_factures, false)`) ; sinon, les sources en défaut de la période qui va de la
   // frontière des exercices validés (`frontiere_validation`, exclue) au 31 décembre de l'année, dans l'ordre de la base —
   // le jour, le genre, l'identifiant. Ce qu'elle juge en défaut, le scénario le pose (`monde.sourcesEnDefaut`).
-  // `journaliser_relance_de_demande(...)` (migration PRÉPARÉE `relance_des_demandes_par_email`, étape B3b) : exécutable par
+  // `journaliser_relance_de_demande(...)` (migration `relance_des_demandes_par_email`, étape B3b, en production le 04/12/2026) : exécutable par
   // le rôle du service SEUL ; la ligne du journal « relance_demande » et la relance au canal « email » qui la cite, d'un
   // seul tenant, dans le dossier de la demande ; une demande inconnue ou d'un autre dossier, ou un destinataire, un objet
   // ou un auteur vides : 22023, rien d'écrit. Les deux écritures se journalisent comme celles du faux PostgREST.

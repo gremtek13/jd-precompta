@@ -3,15 +3,16 @@ import {
   CONTRATS, SCENARIOS_RELANCES_DE_DEMANDES, SCENARIO_RELANCE_DE_DEMANDE_AVANT_SA_MIGRATION, jugerScenario,
   type ContratFonction, type Contexte,
 } from '../test/contratsFonctions'
-import { RELANCES_DE_DEMANDES_BAISSEES, RELANCES_DE_DEMANDES_LEVEES, muter, prechauffer, relancesDeDemandesLevees, sourceDe } from '../test/fonctionsEdge'
+import { RELANCES_DE_DEMANDES_BAISSEES, RELANCES_DE_DEMANDES_LEVEES, muter, prechauffer, relancesDeDemandesBaissees, sourceDe } from '../test/fonctionsEdge'
 import { RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE } from './documentsEtDemandes'
 
 // LA RELANCE D'UNE DEMANDE DU CABINET PAR E-MAIL, LES APPELS HTTP (étape B3b, ligne 51.5). `send-email` n'admet le modèle
-// « relance_demande » que sous `RELANCES_DE_DEMANDES_EN_BASE`, baissée tant que la migration préparée
-// `relance_des_demandes_par_email` n'est pas en base : servie, la fonction le refuse comme un type inconnu, mot pour mot ;
-// levée en mémoire (`relancesDeDemandesLevees`), elle se joue : le cabinet seul relance, l'adresse est celle de l'accès,
-// jamais celle du corps, le texte ne recopie pas le détail, le journal et la relance s'inscrivent d'un tenant. Les
-// contrôles qui valent partout (ni secret ni valeur de pièce au journal, aucun hôte non déclaré) s'appliquent à chacun.
+// « relance_demande » que sous `RELANCES_DE_DEMANDES_EN_BASE`, levée depuis que la migration
+// `relance_des_demandes_par_email` est en production (04/12/2026) : la source servie se joue — le cabinet seul relance,
+// l'adresse est celle de l'accès, jamais celle du corps, le texte ne recopie pas le détail, le journal et la relance
+// s'inscrivent d'un tenant ; l'état d'avant, la constante baissée en mémoire (`relancesDeDemandesBaissees`), refuse la
+// relance comme un type inconnu, mot pour mot — éprouvé tant que son code existe. Les contrôles qui valent partout (ni
+// secret ni valeur de pièce au journal, aucun hôte non déclaré) s'appliquent à chacun.
 
 const contexte: Contexte = { entetesDuNavigateur: [] }
 const contrat: ContratFonction = (() => {
@@ -19,37 +20,38 @@ const contrat: ContratFonction = (() => {
   if (!c) throw new Error('aucun contrat pour send-email')
   return c
 })()
-const servie = () => sourceDe('send-email')
-const levee = () => relancesDeDemandesLevees(sourceDe('send-email'))
+const levee = () => sourceDe('send-email')
+const baissee = () => relancesDeDemandesBaissees(sourceDe('send-email'))
 
-beforeAll(() => { prechauffer(servie()); prechauffer(levee()) })
+beforeAll(() => { prechauffer(levee()); prechauffer(baissee()) })
 
 describe('la constante de la relance d’une demande et le drapeau de l’écran', () => {
-  it('servie, la constante est baissée, une fois exactement ; levée en mémoire, rien d’autre ne change', () => {
-    const source = servie()
-    expect(source.split(RELANCES_DE_DEMANDES_BAISSEES)).toHaveLength(2)
-    expect(source.includes(RELANCES_DE_DEMANDES_LEVEES)).toBe(false)
-    expect(levee().replace(RELANCES_DE_DEMANDES_LEVEES, RELANCES_DE_DEMANDES_BAISSEES)).toBe(source)
+  it('servie, la constante est levée, une fois exactement ; baissée en mémoire, rien d’autre ne change', () => {
+    const source = levee()
+    expect(source.split(RELANCES_DE_DEMANDES_LEVEES)).toHaveLength(2)
+    expect(source.includes(RELANCES_DE_DEMANDES_BAISSEES)).toBe(false)
+    expect(baissee()).not.toBe(source)
+    expect(baissee().replace(RELANCES_DE_DEMANDES_BAISSEES, RELANCES_DE_DEMANDES_LEVEES)).toBe(source)
   })
 
   it('l’ordre de mise en production : le bouton ne s’offre jamais sur une fonction qui refuserait la relance', () => {
-    const servieLevee = servie().includes(RELANCES_DE_DEMANDES_LEVEES)
+    const servieLevee = levee().includes(RELANCES_DE_DEMANDES_LEVEES)
     expect(!RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE || servieLevee,
       'RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE levé sur une send-email dont RELANCES_DE_DEMANDES_EN_BASE est baissée').toBe(true)
   })
 })
 
-describe('send-email servie (constante baissée) : l’état d’avant la migration', () => {
+describe('send-email, constante baissée en mémoire : l’état d’avant la migration', () => {
   it('la relance d’une demande se refuse comme un type inconnu, rien de lu ni d’envoyé', async () => {
-    expect(await jugerScenario(contrat, SCENARIO_RELANCE_DE_DEMANDE_AVANT_SA_MIGRATION, contexte, servie())).toEqual([])
+    expect(await jugerScenario(contrat, SCENARIO_RELANCE_DE_DEMANDE_AVANT_SA_MIGRATION, contexte, baissee())).toEqual([])
   })
 
-  it('levée, la même relance part : le scénario d’avant tombe', async () => {
+  it('servie, la même relance part : le scénario d’avant tombe sur la source du jour', async () => {
     expect(await jugerScenario(contrat, SCENARIO_RELANCE_DE_DEMANDE_AVANT_SA_MIGRATION, contexte, levee())).not.toEqual([])
   })
 })
 
-describe('send-email, constante levée en mémoire : la relance d’une demande', () => {
+describe('send-email, constante levée (la source servie) : la relance d’une demande', () => {
   it.each(SCENARIOS_RELANCES_DE_DEMANDES.map((s) => [s.nom, s] as const))('%s', async (_nom, scenario) => {
     expect(await jugerScenario(contrat, scenario, contexte, levee())).toEqual([])
   })

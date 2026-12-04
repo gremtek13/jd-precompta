@@ -26,7 +26,8 @@
 //   à l'adresse que porte l'ACCÈS choisi (`memberships.email`), jamais à une adresse du corps de la requête. Le journal et
 //   la relance au canal « email » s'inscrivent d'un seul tenant, après l'envoi (`journaliser_relance_de_demande`). Signée
 //   du nom du cabinet du dossier, lu en base (B3B-Q3), « Votre cabinet comptable » s'il ne se lit pas. Admis
-//   seulement sous `RELANCES_DE_DEMANDES_EN_BASE` (plus bas), que la migration `relance_des_demandes_par_email` lève.
+//   seulement sous `RELANCES_DE_DEMANDES_EN_BASE` (plus bas), levée depuis que la migration `relance_des_demandes_par_email`
+//   est en production (le 04/12/2026).
 //
 // Chaque envoi est journalisé (table emails_envoyes) : un cabinet doit toujours pouvoir retrouver qui
 // a reçu quoi et quand, jamais un envoi "silencieux" qu'on ne peut plus vérifier après coup.
@@ -119,13 +120,14 @@ const MODULE_DU_MODELE: Readonly<Record<string, ModuleDuCabinet | "socle">> = {
 const RELANCES_EN_BASE = true
 
 // LA RELANCE D'UNE DEMANDE DU CABINET PAR E-MAIL (étape B3b) : la base n'admet sa ligne de journal, `relance_demande`, et
-// n'inscrit la relance au canal « email » qu'avec la migration `relance_des_demandes_par_email` (supabase/preparees/
-// 20261111239000, PRÉPARÉE ; après B1 et B2). Baissée, la constante refuse ce type comme un type inconnu (400, mot pour mot
-// le refus d'hier), avant toute lecture et tout envoi : un e-mail parti dont l'inscription serait refusée APRÈS l'envoi
-// laisserait la demande muette. L'ordre : la migration, puis la constante levée et la fonction redéployée, puis
+// n'inscrit la relance au canal « email » qu'avec la migration `relance_des_demandes_par_email` (supabase/schema/
+// 20261203180000, après B1 et B2), en production depuis le 04/12/2026. Baissée, la constante refusait ce type comme un type
+// inconnu (400, mot pour mot le refus d'avant), avant toute lecture et tout envoi : un e-mail parti dont l'inscription serait
+// refusée APRÈS l'envoi laisserait la demande muette — l'état d'avant, que `relancesDeDemandesHttp.test.ts` joue encore en
+// mémoire. L'ordre : la migration, puis la constante levée et la fonction redéployée, puis
 // `RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE` (src/lib/documentsEtDemandes.ts) ; `relancesDeDemandesHttp.test.ts` refuse le
 // drapeau levé sur une constante baissée.
-const RELANCES_DE_DEMANDES_EN_BASE = false
+const RELANCES_DE_DEMANDES_EN_BASE = true
 const TYPES_ADMIS: readonly string[] = [
   ...(RELANCES_EN_BASE ? ["facture", "devis", "relance_pieces", "relance_facture"] : ["facture", "devis", "relance_pieces"]),
   ...(RELANCES_DE_DEMANDES_EN_BASE ? ["relance_demande"] : []),

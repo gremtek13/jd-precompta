@@ -15,14 +15,14 @@
 export const DOCUMENTS_ET_DEMANDES_PREVUS: boolean = true
 
 /**
- * La relance d'une demande PAR E-MAIL (étape B3b) est-elle offerte ? Non : sa migration `relance_des_demandes_par_email`
- * (supabase/preparees/20261111239000, après B1 et B2) est préparée, pas appliquée, et `send-email` la refuse tant que sa
- * constante `RELANCES_DE_DEMANDES_EN_BASE` est baissée. L'ordre : la migration, la fonction redéployée sa constante levée,
+ * La relance d'une demande PAR E-MAIL (étape B3b) est-elle offerte ? Oui : sa migration `relance_des_demandes_par_email`
+ * (supabase/schema/20261203180000, après B1 et B2) est en production depuis le 04/12/2026, et `send-email` l'admet, sa
+ * constante `RELANCES_DE_DEMANDES_EN_BASE` levée. L'ordre : la migration, la fonction redéployée sa constante levée,
  * puis ce drapeau, avec `DOCUMENTS_ET_DEMANDES_PREVUS` ; relancesDeDemandesHttp.test.ts refuse ce drapeau levé sur une
  * fonction qui refuserait la relance. Le bouton qu'il ouvre, « Relancer par e-mail », vit dans DemandesAuClient (B3b,
- * seconde partie), qui le lit au rendu.
+ * seconde partie), qui le lit au rendu ; son état d'avant (le drapeau baissé) reste éprouvé par DemandesAuClient.test.tsx.
  */
-export const RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE: boolean = false
+export const RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE: boolean = true
 
 /** Les cinq tables de la migration, dans l'ordre de leur restauration. */
 export const TABLES_DES_DOCUMENTS_ET_DEMANDES = [
