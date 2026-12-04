@@ -289,7 +289,7 @@ describe('FacturesTab, cabinet — tant que les accès ne sont pas lus en entier
     await waitFor(() => expect(filtre().disabled).toBe(true))
     expect(pastilles()).toHaveLength(0)
     expect(screen.getByText(/La liste des accès du dossier n’a pas été lue en entier/)).toBeTruthy()
-    expect(screen.getByText(/lecture interrompue|total|ligne\(s\)/)).toBeTruthy()
+    expect(screen.getByText(/\(1 ligne lue sur 4 annoncées\)/)).toBeTruthy()
   })
 
   it('refusés par la base, ou une requête qui lève : même chose, et la liste des factures reste lisible', async () => {

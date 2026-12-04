@@ -231,7 +231,7 @@ describe('une lecture plus lente n’écrit pas en dernier : chaque effet et cha
     expect(garde('src/pages/dossier/PiecesTab.tsx › load')).toBe('compteur')
     expect(garde('src/pages/dossier/PacksTab.tsx › loadPreview')).toBe('drapeau')
     expect(garde('src/pages/dossier/TransmissionFactureModal.tsx › lireCanaux')).toBe('temoin')
-    expect(garde('src/pages/dossier/EreportingModal.tsx › effet :200')).toBe('drapeau')
+    expect(garde('src/pages/dossier/EreportingModal.tsx › effet :201')).toBe('drapeau')
   })
 
   it('ne trouve aucune faute', () => {
