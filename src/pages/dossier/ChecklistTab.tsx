@@ -10,7 +10,7 @@ import { ca3AuCalendrierDuCabinet, dateDuCalendrier, jourDImminence } from '../.
 import { ajouterJours, anneeEtMoisEcoules, aujourdHuiAParis, formatDate, formatMoney, premierJourDuMoisCourant } from '../../lib/format'
 import { accorderLeGroupe } from '../../lib/pluriel'
 import {
-  SANS_IMPOT_SUR_LES_SOCIETES, echeanceDuModeComptable, estEcheanceDeLImpot, prochainesEcheancesDeLEmployeur, prochainesEcheancesDuDossier,
+  SANS_IMPOT_SUR_LES_SOCIETES, echeanceDuModeComptable, estEcheanceDeLImpot, prochainesEcheancesDeLEmployeur, prochainesEcheancesDesOptionsDeLaCfe, prochainesEcheancesDuDossier,
 } from '../../lib/echeancesFiscales'
 import { calculerEvolutionMensuelle, soldesFinDeMois } from '../../lib/tableauPilotage'
 import { echeancesDeLEmployeurSelonLeStatut } from '../../lib/taxeSurLesSalaires'
@@ -238,9 +238,11 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
   // La DAS2 (comparaison n° 5, CHG-026), à la date de l'état préparatoire de Clôture : au cabinet seul, comme la taxe.
   // La CA3 (comparaison n° 5, TVA-271) d'un dossier redevable, au mois, par la règle même de « Mon échéancier »
   // (lib/ca3AuCalendrierDuCabinet.ts) : rien en franchise, exonéré, ou d'un statut à préciser.
+  // Les dates d'option du prélèvement de la CFE (comparaison n° 5, CFE-056) : au cabinet seul, comme la taxe.
   const calendrierFiscal = [
     ...echeancesDuDossier, ...echeancesDeLEmployeurSelonLeStatut(prochainesEcheancesDeLEmployeur(aujourdHuiFiscal), statutTva),
     ...prochainesEcheancesDeLaDas2(aujourdHuiFiscal), ...ca3AuCalendrierDuCabinet(aujourdHuiFiscal, statutTva, periodiciteTva),
+    ...prochainesEcheancesDesOptionsDeLaCfe(aujourdHuiFiscal),
   ]
     .filter((e) => echeanceDuModeComptable(e, modele.mode))
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))

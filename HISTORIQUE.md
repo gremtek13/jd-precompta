@@ -59202,3 +59202,19 @@ l'application n'y sont que par là ; une racine absente peut être une subdivisi
 un refus. `lib/compteAuPlanGeneral.ts`, dit sous la ligne d'une écriture libre, sous le compte d'une catégorie (Écritures), sous le compte
 tapé dans la fiche d'un mouvement et avant le clic de l'export vers un logiciel ; `fec.ts` intact. Le contrôleur externe garde 79 et la
 classe 8 dans `CHAPITRES_PCG`, d'avant 2022-06 : non touché. PCG3-Q2 à Q4 ouvertes (le XY0, le compte d'un rôle, le refus en base).
+
+### 04/12/2026 — CAIS-011, PAMC-010 ET CFE-056 : LA CARMF QUI NE RÉGULARISE PAS, L'OPTAM NON ESTIMÉE, LES OPTIONS DE LA CFE (SANS MIGRATION)
+
+(Agent architecte ; aucun outil de la base.) Dans « À produire d'abord » de la comparaison n° 6, les rangs 03 (COTIS6-Q1), 06, 07 et 08
+demandent une décision ou une migration : restaient le 04 et le 05, puis, dans la comparaison n° 5, le rang 07. **CAIS-011** : le
+« Guide du médecin cotisant » de la CARMF, édition 2026 (juin 2026, p. 18 et 19, lu en PDF) : base provisionnelle puis régularisée ;
+complémentaire sur les revenus 2024 et ajustement de l'ASV sur l'avant-dernière année, « sans régularisation ultérieure » ; part
+proportionnelle de l'invalidité-décès sur l'avant-dernière année. La phrase commune sous la retraite (« La caisse appelle ces cotisations
+sur un revenu antérieur, puis régularise ») était donc fausse pour un médecin : `PHRASE_DE_LA_CARMF` la remplace (`retraiteAffichee.ts`),
+et dit que l'estimation calcule ces montants sur les revenus de l'exercice. **PAMC-010** : la notice officielle 2041 DRI PAMC (revenus
+2025, § 5.1.6 et 5.1.7) réserve les rubriques DSAX et DSAY aux adhérents à l'OPTAM ; la page des taux d'urssaf.fr restait illisible,
+aucune règle de l'aide n'est donc écrite : `lib/aideOptamNonEstimee.ts` dit, sous l'estimation d'un médecin de secteur 2 seulement, que
+l'aide n'est pas estimée. **CFE-056** : service-public F23547 (vérifié le 02/04/2026) distingue le mensuel au 15 juin au-delà de 3 000 €
+et au 30 juin en deçà — le référentiel ne disait que le 30 juin ; quatre dates au calendrier du cabinet seul (`echeancesDesOptionsDeLaCfe`,
+hors de « Mon échéancier », comme la taxe sur les salaires), un jour non ouvré dit, jamais reporté. Aucun point de la Checklist :
+l'empreinte `checklist` inchangée. Neuf mutations, toutes tuées. Comparaison n° 6 : dite 7, à la main 5, à vérifier 1 ; n° 5 : couverte 14, à la main 11.

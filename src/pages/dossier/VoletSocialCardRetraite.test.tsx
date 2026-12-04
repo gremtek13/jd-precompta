@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import VoletSocialCard from './VoletSocialCard'
 import { estimerRetraite, type EstimationRetraite } from '../../lib/retraiteDesLiberaux'
-import { PHRASE_DE_LA_CAISSE } from '../../lib/retraiteAffichee'
+import { PHRASE_DE_LA_CAISSE, PHRASE_DE_LA_CARMF } from '../../lib/retraiteAffichee'
 
 // LA RETRAITE DES PROFESSIONS LIBÉRALES À L'ÉCRAN (ligne 27.1, RET-Q5). Le calcul est dans `lib/retraiteDesLiberaux.ts`, jugé
 // contre le moteur de l'Urssaf, la règle d'affichage dans `lib/retraiteAffichee.ts` : ce qui se joue ici est le CÂBLAGE — la
@@ -150,6 +150,9 @@ describe('la retraite dans le volet social', () => {
     expect(ligneDe(/^Invalidité-décès$/)).toBe(enEuros(0))
     expect(ligneDe(/^Total de la retraite à la charge du praticien$/)).toBe(enEuros(avec.total))
     expect(retraite().getByText(/Cumul emploi-retraite : la CARMF n’appelle plus d’invalidité-décès/)).toBeTruthy()
+    // CAIS-011 : la phrase de la CARMF, jamais la phrase commune qui la dit régulariser tout.
+    expect(retraite().getByText(PHRASE_DE_LA_CARMF)).toBeTruthy()
+    expect(retraite().queryByText(PHRASE_DE_LA_CAISSE)).toBeNull()
 
     // Revenir à « non renseigné » retire de nouveau tout montant : le choix n'a jamais de valeur par défaut.
     fireEvent.change(choix, { target: { value: 'non_renseigne' } })

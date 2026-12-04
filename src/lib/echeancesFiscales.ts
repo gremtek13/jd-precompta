@@ -222,6 +222,66 @@ export function prochainesEcheancesDeLEmployeur(aujourdHui: string): EcheanceFis
     .filter((e) => e.date >= aujourdHui && e.date < limite)
 }
 
+// ─── LES OPTIONS DE PAIEMENT DE LA CFE (référentiel CFE-056 ; comparaison n° 5, rang 07 ; 04/12/2026) ─────────────────
+// Le paiement de la CFE est dématérialisé [B1] ; le prélèvement, à l'échéance ou mensuel, est une OPTION, à prendre avant une
+// date que le calendrier ne disait pas : une CFE payée en ligne par défaut ne l'est plus si l'option a été prise à temps.
+// Trois dates, au CABINET SEUL, comme la taxe sur les salaires : elles n'entrent pas dans `echeancesFiscales` ni dans
+// `prochainesEcheances`, que « Mon échéancier » du client relaie. Rien ici ne lit le dossier : ni sa CFE, ni ses options —
+// la condition dit à qui chaque date s'adresse.
+//
+// Source publique (lue le 04/12/2026) :
+//   [F23547] service-public.gouv.fr Entreprendre, « Cotisation foncière des entreprises (CFE) », vérifié le 02/04/2026 : CFE
+//            de 3 000 € ou moins, prélèvement à l'échéance « possible jusqu'au 30 novembre », prélèvement mensuel « possible
+//            jusqu'au 30 juin » ; CFE supérieure à 3 000 €, prélèvement à l'échéance « possible jusqu'au 31 mai pour l'acompte et
+//            jusqu'au 30 novembre pour le paiement du solde », prélèvement mensuel « possible jusqu'au 15 juin » ; les
+//            mensualités, le 15 de chaque mois de janvier à octobre, chacune un dixième de la CFE. Le référentiel (CFE-056)
+//            disait le 30 juin pour toute CFE : la page relue distingue le 15 juin, retenu ici pour la CFE au-delà de 3 000 €.
+//            Aucun report d'une date tombant un samedi, un dimanche ou un jour férié n'y est écrit : la date est dite telle
+//            quelle, et le jour non ouvré se dit (le choix de LIA8-Q1).
+export const SEUIL_DES_OPTIONS_CFE = 3_000
+
+export function echeancesDesOptionsDeLaCfe(annee: number): EcheanceFiscale[] {
+  const dite = (date: string, condition: string) => estOuvre(date)
+    ? condition
+    : `${condition} Le ${jourDit(date)} n’est pas un jour ouvré ; aucun texte lu ne reporte la date, dite telle quelle.`
+  const acompte = dateCivile(annee, 5, 31)
+  const mensuelAuDela = dateCivile(annee, 6, 15)
+  const mensuel = dateCivile(annee, 6, 30)
+  const solde = dateCivile(annee, 11, 30)
+  return [
+    {
+      id: `cfe-option-acompte-${annee}`, date: acompte, impot: 'CFE',
+      libelle: `CFE ${annee} : dernier jour pour opter pour le prélèvement à l’échéance de l’acompte du 15 juin`,
+      condition: dite(acompte, `Si la CFE dépasse ${euros(SEUIL_DES_OPTIONS_CFE)} et que l’acompte n’est pas payé en ligne ni par prélèvement mensuel.`),
+    },
+    {
+      id: `cfe-option-mensuel-au-dela-${annee}`, date: mensuelAuDela, impot: 'CFE',
+      libelle: 'CFE : dernier jour pour opter pour le prélèvement mensuel',
+      condition: dite(mensuelAuDela, `Si la CFE dépasse ${euros(SEUIL_DES_OPTIONS_CFE)} ; les mensualités, le 15 de chaque mois de janvier à octobre, `
+        + 'chacune un dixième de la CFE.'),
+    },
+    {
+      id: `cfe-option-mensuel-${annee}`, date: mensuel, impot: 'CFE',
+      libelle: 'CFE : dernier jour pour opter pour le prélèvement mensuel',
+      condition: dite(mensuel, `Si la CFE ne dépasse pas ${euros(SEUIL_DES_OPTIONS_CFE)} ; les mensualités, le 15 de chaque mois de janvier à `
+        + 'octobre, chacune un dixième de la CFE.'),
+    },
+    {
+      id: `cfe-option-solde-${annee}`, date: solde, impot: 'CFE',
+      libelle: `CFE ${annee} : dernier jour pour opter pour le prélèvement à l’échéance du 15 décembre`,
+      condition: dite(solde, 'Si la CFE n’est payée ni en ligne ni par prélèvement mensuel.'),
+    },
+  ]
+}
+
+// Les options des douze mois à venir, la fenêtre de `prochainesEcheances`. Pour la Checklist du cabinet seule.
+export function prochainesEcheancesDesOptionsDeLaCfe(aujourdHui: string): EcheanceFiscale[] {
+  const annee = Number(aujourdHui.slice(0, 4))
+  const limite = ajouterJours(aujourdHui, 365)
+  return [...echeancesDesOptionsDeLaCfe(annee), ...echeancesDesOptionsDeLaCfe(annee + 1)]
+    .filter((e) => e.date >= aujourdHui && e.date < limite)
+}
+
 // ─── L'IMPÔT SUR LES SOCIÉTÉS AU CALENDRIER (ligne 38, LIA8 ; conception 37, § 6.3 ; LIA-Q8 (A)) ───────────────────────
 // Les quatre acomptes (relevé 2571-SD) aux 15 mars, 15 juin, 15 septembre et 15 décembre de l'exercice, et le solde
 // (relevé 2572-SD) au 15 mai qui suit sa clôture, pour un exercice CIVIL ; les montants tirés de `lib/impotSurLesSocietes.ts`
