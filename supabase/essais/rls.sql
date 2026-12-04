@@ -5397,7 +5397,7 @@ begin
     foreach cible in array array[dj, dk] loop
       obs := null;
       begin
-        -- Sous `acces_ouverts_par_la_fonction_seule` (préparée, supabase/preparees/20261204120000), la policy n'ouvre plus
+        -- Sous `acces_ouverts_par_la_fonction_seule` (en production depuis le 04/12/2026, 293), la policy n'ouvre plus
         -- l'insertion d'un accès qu'au super-administrateur, dont la garde accepte tout : le contrôle positif passe alors par
         -- le rôle du service, sans session (le chemin de create-client-access), que la garde juge comme le chef d'hier.
         if exists (select 1 from pg_policy p where p.polrelid = 'public.memberships'::regclass and p.polname = 'memberships_write'

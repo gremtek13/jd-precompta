@@ -81,7 +81,7 @@ declare
   jeu_acces constant text := 'DT A acces cochée creation par sans session, DU B acces cochée creation par sans session';
   -- La migration de l'accès dans la trace (P1T-Q2, préparée) : ses étapes 41 à 52, EN ATTENTE sans elle.
   acces_en_base constant boolean := to_regprocedure('public.tracer_les_acces()') is not null;
-  -- La migration préparée `acces_ouverts_par_la_fonction_seule` (supabase/preparees/20261204120000) : l'insertion directe d'un
+  -- La migration `acces_ouverts_par_la_fonction_seule` (en production depuis le 04/12/2026, 293) : l'insertion directe d'un
   -- accès au seul super-administrateur. Sous elle, un chef qui ne l'est pas n'ouvre plus d'accès sous sa session (16 et 42 :
   -- 42501, rien de tracé) ; l'arrivée sans session et l'attestation restent (auteurDesOuvertures.sql).
   acces_par_la_fonction constant boolean := exists (select 1 from pg_policy p where p.polrelid = 'public.memberships'::regclass

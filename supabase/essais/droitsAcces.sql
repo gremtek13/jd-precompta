@@ -110,6 +110,16 @@ declare
   avec_inal5 boolean := to_regprocedure('public.garder_dossier_conserve()') is not null;
   avec_porte boolean := to_regprocedure('public.acces_avant_les_gardes()') is not null
                         and to_regprocedure('public.garder_dossier_conserve()') is not null;
+  -- L'insertion directe d'un accès au seul super-administrateur (ACCES1, migration `acces_ouverts_par_la_fonction_seule`, en
+  -- production depuis le 04/12/2026, 293) : le chef qui ne l'est pas n'insère plus d'accès sous sa session, la RLS le refuse
+  -- (42501) avant toute garde. Les contrôles 74, 81 et 128 le disent alors (`rls_d_abord`) ; les mutations 91 et 151, qui
+  -- les rejouaient sur un dossier où la garde accepte, se jouent sous le super-administrateur, la seule session que la
+  -- policy laisse insérer, et mordent de même. Les gardes restent jugées à l'insertion par le rôle des Edge Functions (78,
+  -- 79, 94 ; 132, 133) et par la restauration (75, 92 ; 129, 152). Sans la migration, l'essai se joue comme hier.
+  avec_acces1 boolean := exists (select 1 from pg_policy p where p.polrelid = 'public.memberships'::regclass
+    and p.polname = 'memberships_write' and pg_get_expr(p.polwithcheck, p.polrelid) = 'is_super_admin()');
+  refus_rls_acces text := 'new row violates row-level security policy for table "memberships"';
+  rls_d_abord boolean;
   -- … et les cases que ce déclencheur nomme : celles de P1-trace, puis « Comptes » avec C4a (`situations_publiees`), puis
   -- « Achats », « Notes de frais » et « Documents » avec B1 (`trois_cases_de_l_acces`) — chacune le redéfinit ; l'état se
   -- lit à la colonne que chacune ajoute, comme `colonnes_tracees` de traceDesDroits.sql.
@@ -726,6 +736,7 @@ begin
       ('81', 'sur un dossier qui a basculé, le chef du cabinet qui n''est pas super-administrateur insère un accès « Ventes » : accepté', 'client_chef', 'insertion_ventes', 'dk', 'accepte')
     ) as v(num, quoi, qui, geste, cible, attendu) loop
     code_recu := null; message := null; avant := null; apres := null; rendu := null; obs := null;
+    rls_d_abord := avec_acces1 and t.qui = 'client_chef' and t.geste like 'insertion%';
     begin
       perform set_config('request.jwt.claims', '', true);
       insert into dossiers (id, nom, cabinet_id, ventes_par_les_factures) values
@@ -783,10 +794,13 @@ begin
       if sqlstate <> 'P0001' or sqlerrm <> 'ANNULATION_ESSAI' then code_recu := sqlstate; message := sqlerrm; end if;
     end;
     reset role;
-    verdicts := verdicts || jsonb_build_object('controle', t.num || '. ' || t.quoi
-        || case t.attendu when 'refus' then ' : refusé (23514), rien d''écrit' else '' end,
+    verdicts := verdicts || jsonb_build_object('controle', t.num || '. '
+        || case when rls_d_abord then replace(t.quoi, ' : accepté', '')
+                  || ' : refusé par la RLS (42501) depuis acces_ouverts_par_la_fonction_seule, rien d''écrit'
+                when t.attendu = 'refus' then t.quoi || ' : refusé (23514), rien d''écrit' else t.quoi end,
       'observe', coalesce(code_recu, '?') || coalesce(' ' || message, '') || ', ' || coalesce(obs, '?'),
-      'ok', coalesce(case t.attendu
+      'ok', coalesce(case when rls_d_abord then code_recu = '42501' and message = refus_rls_acces and rendu is null
+        else case t.attendu
         when 'refus' then code_recu = '23514' and message = refus_ventes
           and (t.geste like 'insertion%' or avant = apres)
         else code_recu = 'ACCEPTÉ'
@@ -796,7 +810,7 @@ begin
                 when 'insertion_ventes' then (rendu ->> 'droit_ventes') = 'true'
                 when 'insertion_sans_droit' then (rendu ->> 'droit_ventes') = 'false'
                 else false end
-        end, false));
+        end end, false));
   end loop;
 
   -- 82. Un accès qui porte déjà « Ventes » sur un dossier qui n'a pas basculé (posé par la restauration : le propriétaire sous
@@ -882,6 +896,11 @@ begin
       ('95', 'le contrôle 73 joué avec « Ventes » au lieu de « Banque » : refusé', 'chef', 'fonction_ventes', 'dj', 'refus')
     ) as v(num, quoi, qui, geste, cible, attendu) loop
     code_recu := null; message := null; rendu := null;
+    if avec_acces1 and t.num = '91' then
+      t.qui := 'chef';
+      t.cible := 'dj';
+      t.quoi := 'le contrôle 74 joué sous le super-administrateur, la seule session que la policy laisse insérer depuis acces_ouverts_par_la_fonction_seule : l''insertion passe';
+    end if;
     begin
       perform set_config('request.jwt.claims', '', true);
       insert into dossiers (id, nom, cabinet_id, ventes_par_les_factures) values
@@ -1206,6 +1225,12 @@ begin
         ('152', 'MUTATION — le contrôle 129 joué par le propriétaire, sans la session du super-administrateur : l''insertion se refuse', 'proprietaire', 'insertion_caisse', 'dr', 'refus')
       ) as v(num, quoi, qui, geste, cible, attendu) loop
       code_recu := null; message := null; avant := null; apres := null; rendu := null; obs := null;
+      if avec_acces1 and t.num = '151' then
+        t.qui := 'chef';
+        t.cible := 'dr';
+        t.quoi := 'MUTATION — le contrôle 128 joué sous le super-administrateur, la seule session que la policy laisse insérer depuis acces_ouverts_par_la_fonction_seule : l''insertion passe';
+      end if;
+      rls_d_abord := avec_acces1 and t.qui = 'client_chef' and t.geste like 'insertion%';
       begin
         perform set_config('request.jwt.claims', '', true);
         insert into dossiers (id, nom, cabinet_id, statut_tva) values
@@ -1268,9 +1293,11 @@ begin
       end;
       reset role;
       verdicts := verdicts || jsonb_build_object('controle', t.num || '. ' || t.quoi
-          || case when t.attendu = 'refus' and t.num::int < 150 then ' : refusé (23514), rien d''écrit' else '' end,
+          || case when rls_d_abord then ' : refusé par la RLS (42501) depuis acces_ouverts_par_la_fonction_seule, rien d''écrit'
+                  when t.attendu = 'refus' and t.num::int < 150 then ' : refusé (23514), rien d''écrit' else '' end,
         'observe', coalesce(code_recu, '?') || coalesce(' ' || message, '') || ', ' || coalesce(obs, '?'),
-        'ok', coalesce(case t.attendu
+        'ok', coalesce(case when rls_d_abord then code_recu = '42501' and message = refus_rls_acces and rendu is null
+          else case t.attendu
           when 'refus' then code_recu = '23514' and message = refus_caisse and (t.geste like 'insertion%' or avant = apres)
           else code_recu = 'ACCEPTÉ'
             and case t.geste
@@ -1279,7 +1306,7 @@ begin
                   when 'insertion_caisse' then (rendu ->> 'droit_caisse') = 'true'
                   when 'insertion_sans_droit' then (rendu ->> 'droit_caisse') = 'false'
                   else false end
-          end, false));
+          end end, false));
     end loop;
 
     -- 134. Un accès qui porte déjà « Caisse » sur un dossier redevable (posé par la restauration : le propriétaire sous la

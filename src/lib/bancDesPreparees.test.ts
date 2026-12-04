@@ -41,7 +41,8 @@ describe('le tableau du banc des migrations préparées', () => {
     // rangées dans l'export (285 à 289, par l'outil) ; restent les onze de la chaîne et e7a. Onze le 04/12/2026 : B3b rangée
     // dans l'export (290, collée) ; restent les dix de la chaîne et e7a. Dix le même jour : INAL5 rangée (291, collée) ;
     // restent les neuf de la chaîne et e7a. Puis douze : CODEMAIL et ACCES1 préparées ; onze : CODEMAIL rangée (292, par
-    // l'outil) ; restent les dix de la chaîne et e7a.
+    // l'outil) ; restent les dix de la chaîne et e7a. Dix : ACCES1 rangée (293, par l'outil) ; restent les neuf de la chaîne
+    // et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(10)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)

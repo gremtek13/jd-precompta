@@ -1,7 +1,7 @@
 -- UN ACCÈS CLIENT NE S'OUVRE QUE PAR LA FONCTION QUI L'OUVRE (relecture adverse de 285 à 291, 04/12/2026 ; la migration
--- préparée supabase/preparees/20261204120000_acces_ouverts_par_la_fonction_seule.sql, pas appliquée). Le récit :
--- HISTORIQUE.md, « 04/12/2026 — RELECTURE ADVERSE DE 285 À 291 ». À rejouer après toute migration qui touche `memberships`,
--- ses policies ou ses déclencheurs.
+-- préparée, et en production le même jour, par l'outil : supabase/schema/20261204112757_acces_ouverts_par_la_fonction_seule.sql).
+-- Le récit : HISTORIQUE.md, « 04/12/2026 — RELECTURE ADVERSE DE 285 À 291 », « 04/12/2026 — ACCES1 ET CODEMAIL EN PRODUCTION
+-- (292, 293) ». À rejouer après toute migration qui touche `memberships`, ses policies ou ses déclencheurs.
 --
 -- Ce qui se prouve ici, et ne se relit pas :
 --   - SANS la migration (CONSTAT, l'état de la production au 04/12/2026) : un simple membre de l'équipe affecté au dossier

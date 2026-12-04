@@ -16,6 +16,11 @@ rangée dans l'export, `DEPART_DU_CLIENT_PREVU` levé ; restent au tableau les n
 saut final, l'empreinte du fichier) : préparée le même jour, rangée dans l'export, le socle re-rendu, aucun drapeau ; retirée du
 tableau (21). → HISTORIQUE.md, « 04/12/2026 — ACCES1 ET CODEMAIL EN PRODUCTION (292, 293) ».
 
+**ACCES1 en production le 04/12/2026, par l'outil (293)**, sous `20261204112757` (`1bc96737`, la ligne d'historique, l'empreinte du
+fichier) : la policy d'insertion d'un accès au seul super-administrateur ; rangée dans l'export, retirée du tableau (22) ; restent
+les neuf de la chaîne (12 à 20) et e7a. `droitsAcces.sql`, que sa répétition n'avait pu jouer (son second accès manquait à la
+copie), suit désormais les deux états. → HISTORIQUE.md, même entrée.
+
 ## La répétition refaite à 284 (03/12/2026)
 
 Rien en production : des lectures du catalogue de la production seulement, pour les empreintes. Une copie de `replique_282` portée

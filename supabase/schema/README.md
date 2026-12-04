@@ -76,7 +76,7 @@ qu'on cesse alors de le croire. Vérifié en s'y faisant prendre.
 
 **Une seule forme sert dans tout ce fichier, celle-ci** : l'agrégat de la requête ci-dessus (`string_agg(… order by version)`,
 sans saut de ligne final) et la boucle shell qui en retire le saut de ligne final par `head -c -1`, sur les fichiers triés par nom. C'est celle des valeurs relevées en
-production et sur les répliques (170 à 292 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
+production et sur les répliques (170 à 293 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
 `md5sum`, ou `md5(string_agg(…) || E'\n')` côté base — est tout aussi cohérente d'un côté à l'autre, et rend une AUTRE valeur
 (`e0bc3dfdf2af339129674a79a776c38e` à 269 fichiers, `98e4daae449cf2bb8deb557d3eeebd1d` à 272) : aucun paragraphe ne l'emploie, et
 une valeur de cette forme ne se compare jamais à celles d'ici.
@@ -1311,6 +1311,15 @@ texte de sa garde de tête). Les trois contrôles, égaux en production et dans 
 change aucun nom) ; le socle, 85 instructions, `9f871c56dec569dbe96c9abb109f2a5d` (re-rendu). `adresseDeCollecteSansAccents.sql`
 17/17 en production. Son retour reste dans `supabase/preparees/retour/` (HISTORIQUE.md, « 04/12/2026 — ACCES1 ET CODEMAIL EN
 PRODUCTION (292, 293) »).
+
+**En production le 04/12/2026, `20261204112757_acces_ouverts_par_la_fonction_seule` (293), par l'outil (ACCES1)** : la policy
+`memberships_write` (l'insertion d'un accès) au seul super-administrateur, `to authenticated` ; aucune table, colonne, fonction
+ni déclencheur. Elle entre ici sous sa version, texte inchangé : la ligne d'historique, `1bc96737e54bb0296e0273a3fee5c2f0`,
+l'empreinte du fichier. Les trois contrôles, égaux en production et dans le dépôt : la dérive, 293 fichiers,
+`19a4cc51aee78a6378a5275949610773` ; l'inventaire et le socle inchangés (4 014 `309f7171…`, 85 `9f871c56…` : la policy garde son
+nom, et `memberships` n'est pas du socle). `accesOuvertsParLaFonctionSeule.sql` 10/10 en production ; `droitsAcces.sql` suit
+désormais les deux états (74, 81, 128 : 42501 ; les mutations 91 et 151 sous le super-administrateur). Son retour reste dans
+`supabase/preparees/retour/`.
 
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 
