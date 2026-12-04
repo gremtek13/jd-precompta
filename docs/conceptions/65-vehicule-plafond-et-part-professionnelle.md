@@ -1,7 +1,7 @@
 # 65 — Le véhicule de tourisme d'un BNC aux frais réels : le plafond de l'amortissement, le loyer, la part professionnelle
 
 Référentiel de comparaison, rangs 03 et 04 (BNC-070 à BNC-073, BNC-102). Lot du 04/12/2026 : la conception et le module pur
-(`src/lib/plafondDuVehicule.ts`, son test) ; la migration n'est PAS préparée (§ 7, § 9).
+(`src/lib/plafondDuVehicule.ts`, son test) ; puis, le même jour, la préparée 28 `vehicules_au_reel` (§ 7), pas appliquée.
 
 ## 0. Ce qui manque aujourd'hui
 
@@ -85,7 +85,7 @@ dits, ou dont la norme contredit la date de première immatriculation.
 - Un véhicule au barème la même année n'a ni frais réels, ni dotation déduite (`amortissementsSousLeBareme`) : la table
   refusera une année au barème, et le barème une année au réel.
 
-## 7. Le stockage proposé (non préparé : la migration 28 reste à écrire)
+## 7. Le stockage : la préparée 28 (`vehicules_au_reel`, préparée le 04/12/2026, pas appliquée)
 
 Une table neuve `vehicules_au_reel`, une ligne par véhicule et par année : `dossier_id`, `annee`, `immobilisation_id`
 (nullable, le bien du registre, du même dossier) ou un véhicule loué, `libelle`, `genre`, `norme_co2`, `co2`,
@@ -94,13 +94,32 @@ déductible annuel communiqué et les dates de location ; la policy `admin_du_do
 `security definer` sous le verrou partagé de la validation (`frontiere_validation`, les mots d'`exercice_fige`) ; la porte
 `_acces_avant_les_gardes` en clair ; la restrictive `deux_facteurs` sous condition ; au plan de sauvegarde derrière son drapeau.
 
+Préparée le 04/12/2026 (`supabase/preparees/20261204232800_vehicules_au_reel.sql`, son retour, l'essai
+`supabase/essais/vehiculesAuReel.sql`, `src/lib/vehiculesAuReelEnBase.ts` : `VEHICULES_AU_REEL_PREVUS` baissé, les sept refus de
+la garde mot pour mot). Ce qu'elle tranche :
+
+- **Le libellé** : un bien du registre se désigne par son immobilisation (libellé, date d'acquisition, prix jamais recopiés) ; un
+  véhicule loué n'a pas de bien, et porte un libellé court, obligatoire, 80 caractères au plus, sur une ligne, rogné (la règle
+  d'`ecritures_libres` et de `stocks_de_cloture`) ; jamais au FEC ni au client. Une location par libellé et par année.
+- **Le loyer** : la part ANNUELLE non déductible communiquée (VEHPLAF-Q5 (A)), nulle tant qu'elle n'est pas dite (la 2035 dira
+  « à saisir »), interdite hors du plafond ; les dates de location touchent l'année.
+- **Les contraintes de ligne** refusent ce que le module refuse comme MAL DIT (la fraction et ses bornes, le CO2 de 0 à 999 avec
+  sa norme, la norme contre la première immatriculation au 1er mars 2020, une location qui finit avant de commencer) ; ce qu'il
+  refuse comme HORS DES TABLEAUX (avant 2017, avant le 2 juin 2004 : VEHPLAF-Q4, ouverte) et ce qui n'est pas dit restent
+  possibles : la ligne garde la part professionnelle, le calcul refuse sous ses mots.
+- **La garde** : l'année validée ou figée (`frontiere_validation`, `exercice_fige`, le verrou partagé) ; le bien du dossier, acquis
+  au plus tard dans l'année ; ni dossier ni bien qui change ; l'année au barème refusée — une ligne du cadre 7 (`vehicules`) de
+  l'année qui porte des kilomètres, pour tout véhicule (la règle de `amortissementsSousLeBareme`) ; `modifiee_le` tenue.
+
 Écartés : des colonnes sur `immobilisations` (la garde d'un bien validé refuserait de dire le CO2 d'un véhicule d'une année
 validée, et l'empreinte en forme 2 scelle la ligne) ; la table `vehicules` du barème (ses kilomètres ont le sens du barème).
 
 ## 8. Ce qui reste
 
-1. La préparée 28 (`vehicules_au_reel`), son retour, son essai, au tableau avant la 20 dans la chaîne, prouvée sur une copie de
-   réplique (application seule, seconde application refusée, retour à la signature d'avant).
+1. ~~La préparée 28~~ : préparée et prouvée le 04/12/2026 sur une copie de réplique à 294 (le banc « seules 28 » juste, le
+   leurre, vingt-deux mutations) ; reste son application, sur l'accord du cabinet (VEHPLAF-migration), avec l'écran et le plan
+   de sauvegarde. Le refus inverse — une ligne du cadre 7 posée APRÈS une ligne au réel de la même année — reste à la garde du
+   barème (un lot à part, qui touche `vehicules`) ; d'ici là, le branchement dans la 2035 le dira.
 2. Le branchement dans la 2035 : un ajout à CC, derrière le drapeau de la migration, avec la phrase de l'écran.
 3. L'écran : la carte du véhicule au réel (onglet Immobilisations ou Véhicules), les refus du module dits avant le clic.
 4. La sortie : `base_deductible` tirée de `baseAdmise`.
