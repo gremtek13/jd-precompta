@@ -79,12 +79,13 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
       'celui dont dépend la suppression d’un document — rend bien son erreur, et c’est lui qui compte',
   },
   'pages/ClientHome.tsx': {
-    nombre: 1,
+    nombre: 2,
     raison:
       'le dossier ne sert ici qu’à la ligne d’accueil (« Ton espace pour X »). Les quatre tuiles ' +
       'chiffrées et « ce qu’il reste à envoyer » viennent de `lireTout` et de `lireAnneesCloturees`, ' +
       'qui rendent tous deux leur état — et « aucun dossier rattaché » se décide sur `dossierId`, ' +
-      'jamais sur cette lecture',
+      'jamais sur cette lecture. Deux : la lecture du dossier entier et celle de « Tes dépôts » (B6b, seconde partie), ' +
+      'la même ligne d’accueil, sous la même règle'
   },
 }
 

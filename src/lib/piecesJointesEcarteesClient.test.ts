@@ -269,9 +269,10 @@ describe('l’accueil du client (ligne 22.94) : une ligne qui signale et renvoie
     }
     parcourir(racine, '')
     expect(trouves).toEqual(['lib/piecesJointesEcarteesClientLecture.ts'])
-    // Et les deux écrans du client l'appellent par ce crochet.
+    // Et les deux écrans du client l'appellent par ce crochet — sur le dossier affiché quand l'accès lit le dossier entier, sans
+    // appel sinon (B6b, seconde partie : sous B6c, la fonction passe à « Dossier »).
     for (const ecran of ['../pages/ClientHome.tsx', '../pages/ClientUpload.tsx']) {
-      expect(readFileSync(new URL(ecran, import.meta.url), 'utf8'), ecran).toMatch(/useEcarteesDuClient\(dossierId\)/)
+      expect(readFileSync(new URL(ecran, import.meta.url), 'utf8'), ecran).toMatch(/useEcarteesDuClient\(dossierEntier \? dossierId : null\)/)
     }
   })
 })

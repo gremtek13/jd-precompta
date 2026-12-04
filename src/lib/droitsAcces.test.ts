@@ -313,7 +313,9 @@ describe('le module, la migration et les écrans disent la même chose', () => {
   // `COUVERTURE_EXPORTEE` (lib/banqueClient.ts, `maBanqueOuverte`) —, et l'écran relit sa case à la base.
   it('les écrans du client sont ceux que la phrase décrit : « Ma simulation » et « Ma banque » lisent « Banque », « Mes ventes » « Ventes », chacun derrière son drapeau', () => {
     const app = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8')
-    const routesClient = [...app.matchAll(/<Route path="(\/[^"]+)" element=\{<(Client\w+) \/>\} \/>/g)].map((m) => `${m[1]} ${m[2]}`)
+    // Une route du dossier entier passe sous sa porte (B6b, seconde partie : `SousLaLectureDuDossier`), qui ne lit que « Dossier ».
+    const routesClient = [...app.matchAll(/<Route path="(\/[^"]+)" element=\{(?:<SousLaLectureDuDossier [^>]*>)?<(Client\w+) \/>(?:<\/SousLaLectureDuDossier>)?\} \/>/g)]
+      .map((m) => `${m[1]} ${m[2]}`)
     expect(routesClient).toEqual([
       '/accueil ClientHome', '/mes-pieces ClientUpload', '/mes-informations ClientInformations', '/ma-simulation ClientSimulation',
       '/mon-echeancier ClientEcheancier', '/mes-ventes ClientVentes', '/ma-banque ClientBanque', '/ma-caisse ClientCaisse',
@@ -328,9 +330,10 @@ describe('le module, la migration et les écrans disent la même chose', () => {
     expect(app).toContain('mesAchatsOuverts(ACHATS_DU_CLIENT_PREVUS, droits.achats) && <Route path="/mes-achats" element={<ClientAchats />} />')
     // DEPUIS L'ÉTAPE B3a, « Mes documents » lit la case « Documents », derrière `DOCUMENTS_ET_DEMANDES_PREVUS`
     // (lib/documentsEtDemandesVue.ts, `mesDocumentsOuverts`), sa route et son entrée ; l'écran relit sa case à la base.
-    // « Mes demandes » ne lit aucune case : tout accès du dossier lit ses demandes (MEG2-Q9).
+    // « Mes demandes » ne lit aucune case : tout accès du dossier lit ses demandes (MEG2-Q9) — sous sa porte, qui ne la ferme
+    // qu'avec le drapeau des lectures resserrées levé et sans « Dossier » (B6b, seconde partie ; B6-Q4 (A)).
     expect(app).toContain('mesDocumentsOuverts(DOCUMENTS_ET_DEMANDES_PREVUS, droits.documents)')
-    expect(app).toContain('mesDemandesOuvertes(DOCUMENTS_ET_DEMANDES_PREVUS) && <Route path="/mes-demandes" element={<ClientDemandes />} />')
+    expect(app).toContain('mesDemandesOuvertes(DOCUMENTS_ET_DEMANDES_PREVUS) && <Route path="/mes-demandes" element={<SousLaLectureDuDossier titre="Mes demandes" resserrees={LECTURES_DU_CLIENT_RESSERREES}><ClientDemandes /></SousLaLectureDuDossier>} />')
     const coque = readFileSync(resolve(process.cwd(), 'src/components/Layout.tsx'), 'utf8')
     expect(coque).toContain('mesDocumentsOuverts(DOCUMENTS_ET_DEMANDES_PREVUS, droits.documents)')
     expect(coque).toContain("const mesDemandes = ouverte('/mes-demandes') && mesDemandesOuvertes(DOCUMENTS_ET_DEMANDES_PREVUS)")
@@ -352,8 +355,9 @@ describe('le module, la migration et les écrans disent la même chose', () => {
       'ClientSimulation.tsx', 'ClientTresorerie.tsx', 'ClientUpload.tsx', 'ClientVentes.tsx',
     ])
     // DEPUIS L'ÉTAPE C1, « Mon échéancier » et sa carte de l'accueil lisent la case « Banque » de la société affichée pour les
-    // MONTANTS seulement (une règle d'écran, comme « Ma simulation ») : la route est ouverte à tout accès, et rien d'autre.
-    expect(app).toContain('<Route path="/mon-echeancier" element={<ClientEcheancier />} />')
+    // MONTANTS seulement (une règle d'écran, comme « Ma simulation ») : la route est ouverte à tout accès, et rien d'autre — sous
+    // sa porte, qui ne la ferme qu'avec le drapeau des lectures resserrées levé et sans « Dossier » (B6b, seconde partie).
+    expect(app).toContain('<Route path="/mon-echeancier" element={<SousLaLectureDuDossier titre="Mon échéancier" resserrees={LECTURES_DU_CLIENT_RESSERREES}><ClientEcheancier /></SousLaLectureDuDossier>} />')
     for (const fichier of ['ClientEcheancier.tsx', 'EcheancierAccueil.tsx']) {
       const texte = readFileSync(resolve(process.cwd(), `src/pages/${fichier}`), 'utf8')
       // Depuis OPT3, la case masquée par son module : `droits` (useDroitsAffiches) pour la page, `droitsMasques` pour la carte.

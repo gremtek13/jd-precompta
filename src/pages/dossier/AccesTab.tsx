@@ -23,7 +23,7 @@ import {
 } from '../../lib/droitsAcces'
 import {
   accesCreeDansLaListe, CASE_DOSSIER_PREVUE, profilExigeALaCreation, colonnesAvecLaCaseDossier, dossierNonCocheALaCreation, LIBELLE_DU_DIRIGEANT,
-  LIBELLE_DU_SALARIE, QUESTION_DU_PROFIL, raisonSansLeSalarie, refusDuProfil, type ProfilDeLAcces,
+  LIBELLE_DU_SALARIE, LECTURES_DU_CLIENT_RESSERREES, QUESTION_DU_PROFIL, raisonSansLeSalarie, refusDuProfil, type ProfilDeLAcces,
 } from '../../lib/caseDossier'
 import { lireLeReglageDuDossier, type LectureDuReglage } from '../../lib/reglageDuDossierLecture'
 import {
@@ -65,11 +65,6 @@ const COLONNES_DES_ACCES = (TROIS_CASES_EXPORTEES
     ? 'id, user_id, email, droit_ventes, droit_banque, droit_caisse, droit_comptes'
     : 'id, user_id, email, droit_ventes, droit_banque, droit_caisse'
 ) as 'id, user_id, email, droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents, droit_dossier'
-
-// Ce qui est vrai AUJOURD'HUI des lectures du client (B6-Q1 (A)) : la base ouvre encore à tout accès le dossier entier, case
-// « Dossier » ou non — un accès ne s'ouvre donc qu'au dirigeant, et l'option « Un salarié » se dit sans s'offrir. Rien du
-// resserrement ici : il se présente au cabinet à part, et c'est lui qui changera cette ligne.
-const LECTURES_DU_CLIENT_RESSERREES = false
 
 // Un accès tel que l'onglet le lit : la personne, et ses trois droits (espace client, étape P1 ; « Caisse » depuis l'étape
 // C11 de la ligne 26.6 — voir lib/droitsAcces.ts).

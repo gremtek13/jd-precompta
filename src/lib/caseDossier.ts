@@ -15,6 +15,15 @@ import type { Domaine } from './droitsAcces'
  */
 export const CASE_DOSSIER_PREVUE = false
 
+/**
+ * Les lectures du client resserrées par la case (B6c, conception 61, § 3.1) — baissé tant que la migration du resserrement
+ * n'est pas collée. Baissé, la base ouvre à tout accès le dossier entier : l'option « Un salarié » se dit sans s'offrir
+ * (B6-Q1 (A)), et aucun écran du client ne change (B6b, seconde partie, § 6.6 : `lib/lecturesDuClient.ts`). Il ne se lève
+ * qu'APRÈS `CASE_DOSSIER_PREVUE` (la case doit se lire), dans le commit qui suit le collage de B6c — « un resserrement vient
+ * en dernier » : les écrans d'abord, la base ensuite, puisqu'une lecture que la RLS refuse rend zéro ligne sans erreur.
+ */
+export const LECTURES_DU_CLIENT_RESSERREES = false
+
 /** Les cases qui supposent « Dossier » sur le même accès (B6-Q2) : leurs écrans lisent les pièces de tout le dossier. */
 export const CASES_QUI_SUPPOSENT_LE_DOSSIER = ['banque', 'caisse', 'achats'] as const satisfies readonly Domaine[]
 

@@ -1,8 +1,8 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientAnalyse from './ClientAnalyse'
-import { MUET_ETAT, MUET_VENTES, RIEN_D_OUVERT, SOURCE_CHIFFRE_D_AFFAIRES } from '../lib/analyseClient'
+import { DROITS_ILLISIBLES, MUET_ETAT, MUET_VENTES, RIEN_D_OUVERT, SOURCE_CHIFFRE_D_AFFAIRES } from '../lib/analyseClient'
 import { JOURNAL_MUET_DU_CLIENT, LIMITE_DU_JOURNAL_DU_CLIENT } from '../lib/journalDeLEspaceClient'
 import { formatMoney } from '../lib/format'
 
@@ -54,6 +54,13 @@ vi.mock('../lib/supabase', async () => {
       },
     },
   }
+})
+
+// Le drapeau des lectures resserrées (B6b, seconde partie), joué par un accesseur : baissé d'emblée, l'état de la production.
+const drapeau = vi.hoisted(() => ({ leve: false }))
+vi.mock('../lib/caseDossier', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('../lib/caseDossier')>()
+  return { ...reel, get LECTURES_DU_CLIENT_RESSERREES() { return drapeau.leve } }
 })
 
 vi.mock('../lib/fec', async (original) => ({
@@ -118,6 +125,7 @@ function poser() {
   faux.droitsBase = { ventes: true, banque: true, caisse: false }
   faux.porte = null
   faux.telecharges = []
+  drapeau.leve = false
 }
 
 beforeEach(() => {
@@ -263,6 +271,47 @@ describe('« Mon analyse »', () => {
     expect(within(section).getAllByRole('listitem').map((l) => l.textContent))
       .toEqual(['Pièce déposée par toi, le 05/11/2026', 'Pièce déposée, le 04/11/2026', 'Précision sur une pièce par ton cabinet, le 03/11/2026'])
     expect(faux.demandes).not.toContain('emails_envoyes')
+  })
+
+  // B6b, seconde partie (conception 61, § 6.6) : sous B6c, un accès sans « Dossier » ne lit plus que SES pièces et leurs
+  // précisions — le journal ne compterait qu'elles. Baissé : la case n'est pas relue (deux lectures des droits, comme hier).
+  // Levé : relue ; sans elle, la source se tait et la phrase le dit ; illisible, rien ne se lit.
+  it('le drapeau baissé : la case « Dossier » n’est pas relue, les pièces se lisent comme hier', async () => {
+    faux.droitsBase = { ventes: false, banque: false, caisse: false, dossier: false }
+    page()
+    const section = await screen.findByRole('region', { name: 'Ce qui a bougé' })
+    await waitFor(() => expect(section.textContent).toContain('Pièce déposée par toi, le 05/11/2026'))
+    expect(faux.demandes.filter((d) => d === 'rpc:droits_sur_le_dossier')).toHaveLength(2)
+    expect(faux.demandes).toContain('pieces')
+  })
+
+  it('le drapeau levé, sans « Dossier » : ni pièces ni précisions lues ni dites, et la phrase le dit — jamais un zéro', async () => {
+    drapeau.leve = true
+    faux.droitsBase = { ventes: true, banque: false, caisse: false, dossier: false }
+    page()
+    const section = await screen.findByRole('region', { name: 'Ce qui a bougé' })
+    expect(await within(section).findByText(/des pièces du dossier/)).toBeTruthy()
+    expect(section.textContent).not.toContain('Pièce déposée')
+    expect(faux.demandes).not.toContain('pieces')
+    expect(faux.demandes).not.toContain('piece_commentaires')
+    expect(faux.demandes.filter((d) => d === 'rpc:droits_sur_le_dossier')).toHaveLength(3)
+  })
+
+  it('le drapeau levé, avec « Dossier » : les pièces comme hier', async () => {
+    drapeau.leve = true
+    faux.droitsBase = { ventes: false, banque: false, caisse: false, dossier: true }
+    page()
+    const section = await screen.findByRole('region', { name: 'Ce qui a bougé' })
+    await waitFor(() => expect(section.textContent).toContain('Pièce déposée par toi, le 05/11/2026'))
+  })
+
+  it('le drapeau levé, la case illisible : rien ne se lit', async () => {
+    drapeau.leve = true
+    faux.droitsBase = { ventes: true, banque: true, caisse: false }
+    page()
+    await screen.findByText(DROITS_ILLISIBLES)
+    expect(faux.demandes).not.toContain('pieces')
+    expect(faux.demandes).not.toContain('factures_emises')
   })
 
   it('exporte un état en CSV : BOM UTF-8, l’année dans le nom, les lignes de l’état', async () => {

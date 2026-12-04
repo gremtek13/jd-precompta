@@ -185,7 +185,10 @@ export function phraseDuCompte(journal: Extract<JournalDeLEspaceClient, { etat: 
 // ── LE JOURNAL CÔTÉ CLIENT : « Ce qui a bougé », dans « Mon analyse » (étape B9c) ──────────────────────────────────────
 // Le même journal, montré au CLIENT de la société, sur la même fenêtre et au même plafond, avec trois différences.
 //  1. Chaque évènement ne paraît que si une case de l'accès ouvre son DOMAINE (`DOMAINE_DU_GENRE`), sur les cases relues à
-//     la base : les ventes sous « Ventes », la banque sous « Banque », la caisse sous « Caisse », les pièces à tout accès.
+//     la base : les ventes sous « Ventes », la banque sous « Banque », la caisse sous « Caisse », les pièces sous « Dossier »
+//     (B6b, seconde partie : sous B6c, un accès sans elle ne lit plus que SES pièces et leurs précisions — le journal ne
+//     compterait qu'elles ; la source se tait, et `ceQueTesCasesNeMontrentPas` le dit. Le drapeau baissé, l'appelant passe
+//     `dossier: true` : tout accès lit le dossier entier, le journal d'hier).
 //     Le module filtre lui-même, même une source que l'appelant aurait lue : la lecture n'est pas la seule barrière.
 //  2. Il montre TOUS les évènements du domaine, pas seulement ceux du client — mais il ne dit jamais QUI : « par toi » quand
 //     l'auteur est le compte connecté, « par ton cabinet » ou « par un autre accès de ton activité » quand la base a gardé
@@ -193,9 +196,9 @@ export function phraseDuCompte(journal: Extract<JournalDeLEspaceClient, { etat: 
 //     (`memberships_select`, `cabinet_admins_select`) : sans origine gardée, on ne devine pas.
 //  3. Ses mots tutoient et ne nomment aucun onglet (lib/espaceVentes.ts, `MOTS_DU_CABINET`).
 
-export type DomaineDuJournal = 'ventes' | 'banque' | 'caisse' | 'tout_acces'
+export type DomaineDuJournal = 'ventes' | 'banque' | 'caisse' | 'dossier'
 
-/** Le domaine de chaque genre : la case qui doit l'ouvrir au client, ou aucune (`tout_acces`). */
+/** Le domaine de chaque genre : la case qui doit l'ouvrir au client (« Dossier » pour les pièces et leurs précisions). */
 export const DOMAINE_DU_GENRE: Readonly<Record<GenreDuJournal, DomaineDuJournal>> = {
   facture_creee: 'ventes', facture_validee: 'ventes', facture_transmise: 'ventes',
   encaissement_enregistre: 'ventes', encaissement_retire: 'ventes', encaissement_declare: 'ventes',
@@ -205,18 +208,18 @@ export const DOMAINE_DU_GENRE: Readonly<Record<GenreDuJournal, DomaineDuJournal>
   contact_cree: 'ventes', contact_modifie: 'ventes', contact_retire: 'ventes', contact_efface: 'ventes',
   parametres_changes: 'ventes', adresse_declaree: 'ventes',
   justificatif_propose: 'banque', justificatif_retire: 'banque', precision_mouvement: 'banque',
-  precision_piece: 'tout_acces', piece_deposee: 'tout_acces',
+  precision_piece: 'dossier', piece_deposee: 'dossier',
   email_envoye: 'ventes',
   caisse_saisie: 'caisse', caisse_retiree: 'caisse',
 }
 
 /** Les cases de l'accès, telles que la base les voit (et que l'écran ouvre). */
-export interface CasesDuJournal { ventes: boolean; banque: boolean; caisse: boolean }
+export interface CasesDuJournal { ventes: boolean; banque: boolean; caisse: boolean; dossier: boolean }
 
 /** Un genre est-il ouvert au client par ces cases ? Seul `true` ouvre. */
 export function genreOuvert(genre: GenreDuJournal, cases: CasesDuJournal): boolean {
   const domaine = DOMAINE_DU_GENRE[genre]
-  return domaine === 'tout_acces' || cases[domaine] === true
+  return cases[domaine] === true
 }
 
 /** Les e-mails que le client lit (`emails_envoyes_lecture_ventes`) : ceux d'une facture ou d'un devis, jamais une relance. */
@@ -310,6 +313,7 @@ export function ceQueTesCasesNeMontrentPas(cases: CasesDuJournal): string | null
     ...(cases.ventes ? [] : ['de tes ventes']),
     ...(cases.banque ? [] : ['de ta banque']),
     ...(cases.caisse ? [] : ['de ta caisse']),
+    ...(cases.dossier ? [] : ['des pièces du dossier']),
   ]
   if (fermes.length === 0) return null
   const quoi = fermes.length === 1 ? fermes[0] : `${fermes.slice(0, -1).join(', ')} ni ${fermes[fermes.length - 1]}`

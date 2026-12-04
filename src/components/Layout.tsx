@@ -26,6 +26,8 @@ import { ACHATS_DU_CLIENT_PREVUS } from '../lib/achatsClient'
 import { mesAchatsOuverts } from '../lib/achatsClientVue'
 import { NOTES_DE_FRAIS_PREVUES } from '../lib/notesDeFrais'
 import { mesNotesDeFraisOuvertes } from '../lib/notesDeFraisVue'
+import { LECTURES_DU_CLIENT_RESSERREES } from '../lib/caseDossier'
+import { litLeDossierEntier } from '../lib/lecturesDuClient'
 import {
   IconAccueil, IconApparence, IconBanque, IconBilan, IconCaisse, IconChecklist, IconComptesMaster, IconDocuments, IconDossiers, IconEcheancier,
   IconEcritures, IconEquipe, IconEstimation, IconFactures, IconStatistiques, IconTresorerie,
@@ -132,7 +134,11 @@ function Coque() {
   // « Mes documents » (ligne 51.5, étape B3a) : de même, avec la case « Documents » ; « Mes demandes », à tout accès client.
   const mesDocuments = ouverte('/mes-documents')
     && mesDocumentsOuverts(DOCUMENTS_ET_DEMANDES_PREVUS, droits.documents)
-  const mesDemandes = ouverte('/mes-demandes') && mesDemandesOuvertes(DOCUMENTS_ET_DEMANDES_PREVUS)
+  // B6b, seconde partie (conception 61, § 6.6) : « Mes demandes », « Mon échéancier » et « Mes informations » ne lisent que ce
+  // que B6c ferme sans la case « Dossier » — leurs entrées s'effacent pour un tel accès (la route, elle, le dit : App.tsx).
+  // Le drapeau baissé, `dossierEntier` est vrai : les entrées d'hier.
+  const dossierEntier = litLeDossierEntier(LECTURES_DU_CLIENT_RESSERREES, droits.dossier)
+  const mesDemandes = ouverte('/mes-demandes') && mesDemandesOuvertes(DOCUMENTS_ET_DEMANDES_PREVUS) && dossierEntier
   // « Mes lettres de mission » (ligne 47, étape LM6) : avec sa migration et la case « Documents ».
   const mesLettres = ouverte('/mes-lettres-de-mission')
     && lettresDuClientOuvertes(lettresDuClientPrevues(), droits.documents)
@@ -506,17 +512,21 @@ function Coque() {
                   <span className="nav-label-court">Trésorerie</span>
                 </NavLink>
               )}
-              {/* « Mon échéancier » (ligne 51.5, étape C1) : ouvert à tout accès client. */}
-              <NavLink to="/mon-echeancier" title="Mon échéancier" className={({ isActive }) => (isActive ? 'active' : '')}>
-                <IconEcheancier width={18} height={18} />
-                <span className="nav-label-full">Mon échéancier</span>
-                <span className="nav-label-court">Échéances</span>
-              </NavLink>
-              <NavLink to="/mes-informations" title="Mes informations" className={({ isActive }) => (isActive ? 'active' : '')}>
-                <IconInformations width={18} height={18} />
-                <span className="nav-label-full">Mes informations</span>
-                <span className="nav-label-court">Infos</span>
-              </NavLink>
+              {/* « Mon échéancier » (ligne 51.5, étape C1) et « Mes informations » : à tout accès qui lit le dossier entier. */}
+              {dossierEntier && (
+                <NavLink to="/mon-echeancier" title="Mon échéancier" className={({ isActive }) => (isActive ? 'active' : '')}>
+                  <IconEcheancier width={18} height={18} />
+                  <span className="nav-label-full">Mon échéancier</span>
+                  <span className="nav-label-court">Échéances</span>
+                </NavLink>
+              )}
+              {dossierEntier && (
+                <NavLink to="/mes-informations" title="Mes informations" className={({ isActive }) => (isActive ? 'active' : '')}>
+                  <IconInformations width={18} height={18} />
+                  <span className="nav-label-full">Mes informations</span>
+                  <span className="nav-label-court">Infos</span>
+                </NavLink>
+              )}
               {ouverte('/ma-simulation') && (
                 <NavLink to="/ma-simulation" title="Ma simulation" className={({ isActive }) => (isActive ? 'active' : '')}>
                   <IconEstimation width={18} height={18} />

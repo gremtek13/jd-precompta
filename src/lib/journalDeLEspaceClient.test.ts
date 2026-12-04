@@ -164,8 +164,11 @@ describe('les libellés', () => {
 // OUVERTE lue en partie ou pas lue, jamais à cause d'une source fermée ; aucun auteur rendu, seulement « par toi », « par ton
 // cabinet », « par un autre accès de ton activité », ou rien ; des mots qui tutoient et ne nomment aucun onglet.
 
-const TOUTES_OUVERTES: CasesDuJournal = { ventes: true, banque: true, caisse: true }
-const AUCUNE: CasesDuJournal = { ventes: false, banque: false, caisse: false }
+const TOUTES_OUVERTES: CasesDuJournal = { ventes: true, banque: true, caisse: true, dossier: true }
+// Aucune case de domaine, et le dossier lu en entier : tout accès d'aujourd'hui (B6-Q8), que le drapeau baissé décrit.
+const AUCUNE: CasesDuJournal = { ventes: false, banque: false, caisse: false, dossier: true }
+// Sous B6c, un accès sans « Dossier » (B6b, seconde partie) : ses pièces seules, que le journal ne compte pas.
+const RIEN: CasesDuJournal = { ventes: false, banque: false, caisse: false, dossier: false }
 
 /** Une ligne dans la fenêtre pour CHAQUE genre, d'un membre du cabinet. */
 function uneParGenre(): SourcesDuJournal {
@@ -185,14 +188,17 @@ describe('le journal du client : les cases', () => {
       const j = journalDuClient({ soi: CLIENT, cases, sources: uneParGenre(), aujourdhui: AUJOURDHUI, plafond: 100 })
       return j.etat === 'lu' ? j.evenements.map((e) => DOMAINE_DU_GENRE[e.genre]) : []
     }
-    expect(new Set(domaines({ ...AUCUNE, banque: true }))).toEqual(new Set(['banque', 'tout_acces']))
-    expect(new Set(domaines({ ...AUCUNE, caisse: true }))).toEqual(new Set(['caisse', 'tout_acces']))
-    expect(new Set(domaines({ ...AUCUNE, ventes: true }))).toEqual(new Set(['ventes', 'tout_acces']))
+    expect(new Set(domaines({ ...AUCUNE, banque: true }))).toEqual(new Set(['banque', 'dossier']))
+    expect(new Set(domaines({ ...AUCUNE, caisse: true }))).toEqual(new Set(['caisse', 'dossier']))
+    expect(new Set(domaines({ ...AUCUNE, ventes: true }))).toEqual(new Set(['ventes', 'dossier']))
+    expect(new Set(domaines({ ...RIEN, ventes: true }))).toEqual(new Set(['ventes']))
+    expect(domaines(RIEN)).toEqual([])
     expect(domaines(TOUTES_OUVERTES)).toHaveLength(GENRES_DU_JOURNAL.length)
     // La banque : les justificatifs proposés, leur retrait, les précisions des mouvements — rien d'autre.
     expect(GENRES_DU_JOURNAL.filter((g) => DOMAINE_DU_GENRE[g] === 'banque'))
       .toEqual(['justificatif_propose', 'justificatif_retire', 'precision_mouvement'])
     expect(GENRES_DU_JOURNAL.filter((g) => genreOuvert(g, AUCUNE))).toEqual(['precision_piece', 'piece_deposee'])
+    expect(GENRES_DU_JOURNAL.filter((g) => genreOuvert(g, RIEN))).toEqual([])
   })
 
   it('une source fermée ne fait pas taire le journal ; une source OUVERTE lue en partie, ou pas lue, le fait taire', () => {
@@ -211,6 +217,11 @@ describe('le journal du client : les cases', () => {
     expect(journalDuClient({ soi: CLIENT, cases: AUCUNE, aujourdhui: AUJOURDHUI, sources: sources({ piece_deposee: fermee }) }).etat)
       .toBe('muet')
     expect(journalDuClient({ soi: CLIENT, cases: AUCUNE, aujourdhui: AUJOURDHUI, sources: null })).toEqual({ etat: 'en_cours' })
+    // Sans « Dossier » (B6b, seconde partie), la source des pièces est fermée : elle ne fait pas taire le journal — jamais un zéro
+    // compté sur ses seules pièces, et la phrase des cases le dit.
+    expect(journalDuClient({ soi: CLIENT, cases: RIEN, aujourdhui: AUJOURDHUI, sources: sources({ piece_deposee: fermee }) }).etat)
+      .toBe('lu')
+    expect(ceQueTesCasesNeMontrentPas(RIEN)).toMatch(/des pièces du dossier/)
   })
 })
 

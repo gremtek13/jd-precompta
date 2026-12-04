@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { COLONNES_DE_LA_PROVENANCE, COLONNES_DU_CONTROLE, type ControleDuSolde, type LigneDeProvenance } from './analyseClient'
 import { lireLeDroitCaisse } from './caisseClientLecture'
 import { lireLesDroitsVentes } from './espaceVentes'
+import { LECTURES_DU_CLIENT_RESSERREES } from './caseDossier'
+import { lireLaPorteeDesLectures } from './lecturesDuClientLecture'
+import type { PorteeDesLectures } from './lecturesDuClient'
 import { ajouterJours } from './format'
 import { debutDeLaFenetre, type CasesDuJournal, type SourcesDuJournal } from './journalDeLEspaceClient'
 import { lireLesSourcesDuJournal } from './journalDeLEspaceClientLecture'
@@ -25,7 +28,9 @@ import { lireLesVentesDuDossier } from './ventesLecture'
 // 3. « Banque » : les relevés contrôlés, comme « Ma banque » (`controles_releves_bancaires_lecture_banque`, migration
 //    `banque_du_client`) — le solde s'y LIT, jamais ne s'additionne.
 // 4. « Ce qui a bougé » (étape B9c) : les sources du journal que ces cases ouvrent, « Caisse » comprise
-//    (lib/journalDeLEspaceClientLecture.ts, `lireLesSourcesDuJournal`, qui nomme la policy de chacune).
+//    (lib/journalDeLEspaceClientLecture.ts, `lireLesSourcesDuJournal`, qui nomme la policy de chacune) ; les pièces et leurs
+//    précisions sous « Dossier » (B6b, seconde partie) : `resserrees` baissé, ouvertes sans appel de plus (tout accès lit le
+//    dossier entier) ; levé, la case relue, et illisible, rien ne se lit.
 //
 // La lecture ne rejette jamais : une requête qui lève tombe du côté signalé. Le crochet la GARDE avec la société et les
 // cases pour lesquelles elle a été faite, et reste nul tant qu'elle n'est pas revenue.
@@ -79,22 +84,28 @@ async function lireLaBanque(dossierId: string): Promise<BanqueDeLAnalyse> {
  * Lit ce que l'analyse compose, sous les cases que la base ET l'écran ouvrent, et le journal de la fenêtre qui finit au jour
  * de Paris `aujourdhui`. Ne rejette jamais.
  */
-export async function lireLAnalyse(dossierId: string, demande: CasesDemandees, aujourdhui: string): Promise<LectureDeLAnalyse> {
+export async function lireLAnalyse(
+  dossierId: string, demande: CasesDemandees, aujourdhui: string, resserrees: boolean,
+): Promise<LectureDeLAnalyse> {
   let ouvertes: CasesDuJournal
   try {
     // « Ventes » et « Banque », puis « Caisse » (lib/caisseClientLecture.ts), chacune par la lecture qui la juge ; l'une
     // ou l'autre illisible, rien ne se lit.
-    const [droits, caisse] = await Promise.all([
+    const [droits, caisse, caseDossier] = await Promise.all([
       lireLesDroitsVentes(
         supabase.rpc('droits_sur_le_dossier', { p_dossier_id: dossierId }), (e) => messageErreur(e, 'droits illisibles')),
       lireLeDroitCaisse(supabase.rpc('droits_sur_le_dossier', { p_dossier_id: dossierId })),
+      resserrees ? lireLaPorteeDesLectures(dossierId) : Promise.resolve<PorteeDesLectures>({ etat: 'dossier' }),
     ])
     if (droits.motif !== null) return { etat: 'droits_illisibles', motif: droits.motif }
     if (caisse.motif !== null) return { etat: 'droits_illisibles', motif: caisse.motif }
+    if (caseDossier.etat === 'illisible') return { etat: 'droits_illisibles', motif: caseDossier.motif }
+    if (caseDossier.etat === 'en_cours') return { etat: 'droits_illisibles', motif: 'la case « Dossier » n’est pas revenue' }
     ouvertes = {
       ventes: demande.ventes && droits.droits.ventes,
       banque: demande.banque && droits.droits.banque,
       caisse: demande.caisse && caisse.caisse,
+      dossier: caseDossier.etat === 'dossier',
     }
   } catch (e) {
     return { etat: 'droits_illisibles', motif: messageErreur(e, 'droits illisibles') }
@@ -125,7 +136,7 @@ export function useAnalyseDuClient(
     if (!dossierId) return
     let annule = false
     const pour = `${dossierId}|${ventes}|${banque}|${caisse}|${aujourdhui}`
-    lireLAnalyse(dossierId, { ventes, banque, caisse }, aujourdhui).then((lecture) => { if (!annule) setLue({ cle: pour, lecture }) })
+    lireLAnalyse(dossierId, { ventes, banque, caisse }, aujourdhui, LECTURES_DU_CLIENT_RESSERREES).then((lecture) => { if (!annule) setLue({ cle: pour, lecture }) })
     return () => { annule = true }
   }, [dossierId, ventes, banque, caisse, aujourdhui])
 
