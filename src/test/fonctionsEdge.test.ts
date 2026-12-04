@@ -591,9 +591,18 @@ describe('droits_sur_le_dossier : le faux est tiré du texte de la migration (é
     expect(SITUATIONS_PUBLIEES_EXPORTEE).toBe(situationsExportee)
     // Dans l'ordre où elles s'appliquent : l'export, puis les préparées — jamais par le nom : `situations_publiees`, entrée
     // dans l'export sous 20261107164102, précède B1, préparée sous un nom plus ancien (20261107140000).
-    const fichiers = [...fichiersDuSchema(), ...fichiersPrepares()]
+    // B6a (`case_dossier_de_l_acces`, préparée) ajoute le mot « dossier » : le faux ne le porte pas tant que
+    // `CASE_DOSSIER_PREVUE` est baissé ; sa définition se juge à part, plus bas, la clé en plus et rien d'autre.
+    const estB6a = (chemin: string) => /\/\d{14}_case_dossier_de_l_acces\.sql$/.test(chemin)
+    const tous = [...fichiersDuSchema(), ...fichiersPrepares()]
+    const fichiers = tous.filter((f) => !estB6a(f.chemin))
     // La lecture de `derniereDefinitionSql`, capitales comprises, sur l'export puis les préparées.
     const derniere = (fonction: string) => definitionsSql(fonction, fichiers).at(-1)!.definition
+    if (tous.length !== fichiers.length) {
+      const avecB6a = (fonction: string) => definitionsSql(fonction, tous).at(-1)!.definition
+      expect(Object.keys(droitsDeLaDefinition(avecB6a)).filter((k) => !(k in droitsDuDossierSelon(true, true, true))))
+        .toEqual(['dossier'])
+    }
     expect(droitsDeLaDefinition(derniere)).toEqual(droitsDuDossierSelon(true, true, true))
     expect(casesDeLaDefinition(derniere('client_du_dossier'))).toEqual(casesDesDroitsSelon(true, true, true))
     // Et la confrontation mord sur ce texte-là aussi : la case de « Caisse » lue dans celle de « Ventes ».
