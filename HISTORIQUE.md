@@ -58335,3 +58335,7 @@ passé explicitement à la valeur de `config.toml` : `agent-comptable` v73, `ext
 neuf d'entre elles. Pour `agent-comptable` et `extract-piece`, `get_edge_function` a refusé la relecture (« Function
 source code exceeds the maximum (5 MB) », deux essais) : leur ligne déployée n'a donc PAS été relue ; seul est établi
 que le fichier de ce commit est celui du dépôt, et que le déploiement a rendu ACTIVE. À relire dès que l'outil le permet.
+
+### 04/12/2026 — VOUV-Q1 PRÉPARÉE : LES REFUS DE LA BASE QUI TUTOIENT, RELEVÉS ET FIGÉS PAR UN TEST (SANS MIGRATION, RIEN EN BASE)
+
+(Agent architecte.) `src/lib/registreDesRefusDeLaBase.test.ts` part des dernières définitions VIVANTES de l'export (494 fonctions, par nom et nombre de paramètres : `changer_droits_acces` en a plusieurs, la « dernière par nom » est un enrobage) et range tout littéral qui tutoie ou porte un libellé renommé (LIB-Q2, LIB-Q6) sous une exception nommée et comptée : 81 refus qui tutoient dans 33 fonctions (dont `texte_caisse_negative` et `refus_de_la_prevision`, que seul un relevé des littéraux voit), 16 lus par un accès client seul (à garder), 65 à reprendre dans 30 fonctions, 13 libellés renommés (34 fonctions en tout) ; un refus neuf qui tutoie est une faute, défauts plantés. Conception, tableau, coût et ordre : `docs/conceptions/62-refus-de-la-base-et-registre.md` — après `case_dossier_de_l_acces`, `valider_exercice` laissée dehors (cinq chantiers la remplacent), `changer_date_de_cloture` (préparée `exercices_du_dossier`) tutoie déjà et attend un scanner des préparées.
