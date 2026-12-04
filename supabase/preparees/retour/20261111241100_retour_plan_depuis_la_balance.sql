@@ -6,9 +6,13 @@
 -- sur le plan reste juste sans la garde de la base) ; le retour, sans plus.
 
 -- ══ 0. La garde : le corps que pose `plan_depuis_la_balance`, ou rien ══════════════════════════════════════════════════
+-- Le corps se compare sans ses retours chariot (`chr(13)`), comme la garde du retour de NOEAM-Q1 : la migration SE COLLE
+-- dans l'éditeur SQL de Supabase, qui laisse des fins de ligne CRLF dans le corps posé (relevé en production le 04/12/2026 :
+-- chaque migration collée depuis le 28/11/2026 en porte, et 55 corps de fonction), et la garde lirait sinon une autre
+-- empreinte que celle du corps posé, refusant le retour du corps même qu'elle doit reconnaître.
 do $garde$
 begin
-  if (select md5(p.prosrc) from pg_proc p
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
        where p.oid = to_regprocedure('public.enregistrer_a_nouveaux(uuid, date, text, text, jsonb)'))
      is distinct from '4ba4d3f5c51cbef540ab19ea3148dd66' then
     raise exception 'La fonction enregistrer_a_nouveaux n''est pas celle que pose la migration plan_depuis_la_balance : ce retour ne s''applique pas.';
