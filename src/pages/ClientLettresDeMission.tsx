@@ -87,7 +87,7 @@ export default function ClientLettresDeMission() {
               <ul style={{ paddingLeft: 18 }}>{l.honoraires.map((h, i) => <li key={i}>{libelleDesHonoraires(h)}</li>)}</ul>
               <p>
                 Effet au {formatDate(l.date_effet)}, première période jusqu’au {formatDate(l.fin_initiale)}
-                {l.reconduction_tacite ? ', reconduite tacitement' : ', sans reconduction tacite'} ; préavis de {l.preavis_mois} mois.
+                {l.reconduction_tacite ? ', reconduite tacitement' : ', sans reconduction tacite'}{'\u00a0; préavis de '}{l.preavis_mois}{'\u00a0mois.'}
               </p>
               {etat === 'proposee' && (
                 <>
