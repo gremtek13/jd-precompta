@@ -1,0 +1,193 @@
+# COMPARAISON 1 DU RÉFÉRENTIEL (docs/referentiel/regles-comptables-france.txt) À L’APPLICATION — les 146 règles BNC-… et les 25 règles LPF-… des domaines FEC, conservation et piste d’audit, au commit 74c56dbf.
+# Établie le 04/12/2026, pour un praticien de santé en BNC, comptabilité de trésorerie, de la pièce à la 2035.
+# Format : IDENTIFIANT | état | où dans l’application | ce qui manque. États : couverte (appliquée ou calculée), dite (non calculée, dite à l’écran ou laissée « à saisir »), à la main (rien, et rien ne le dit), hors périmètre, à vérifier (non tranché à la lecture). Une règle tenue EN PARTIE prend l’état de sa partie manquante, jamais « couverte », et « où » dit ce qui est déjà fait ; « jugement du cabinet » marque une règle de qualification que rien ne calcule (classer une dépense reste son geste) ; « aucune preuve » : rien trouvé dans le code.
+# Décompte (171 règles) : couverte 56 ; dite 10 ; à la main 61 ; hors périmètre 37 ; à vérifier 7.
+# Avertissement : comparaison par LECTURE du code et de CLAUDE.md, pas par exécution ; aucun test joué, aucune base consultée ; « couverte » dit qu’un module porte la règle, pas qu’un chiffre a été recalculé, et le référentiel lui-même porte des « ? » non relus.
+LPF-007 | couverte | src/lib/fec.ts (`genererFec`, `formaterFec`), onglet Écritures ; DOCUMENTATION_DES_TRAITEMENTS.md § 5 |
+LPF-008 | hors périmètre | droit de l’administration sur les fichiers remis : rien à tenir |
+LPF-011 | couverte | src/lib/fec.ts : un fichier par année civile (`nomFichierFec`), à-nouveaux, dotations et forfait kilométrique compris, aucune centralisation ; une écriture sans source reste hors du fichier et l’écran le dit |
+LPF-012 | couverte | src/lib/fec.ts (`formaterFec` : en-tête, à-nouveaux au journal AN, puis les écritures dans l’ordre de la numérotation ; ValidDate posée par la validation) |
+LPF-013 | couverte | src/lib/fec.ts (`ENTETES_FEC`, dix-huit colonnes dans l’ordre de l’article) |
+LPF-014 | à vérifier | src/lib/fec.ts (`numeroterFec` : numéros dans l’ordre chronologique à l’intérieur de chaque journal) ; outils/fec/controleur.mjs | La numérotation est tenue par journal, pas d’un seul tenant, et le compte saisi dans une écriture libre n’a pas été suivi jusqu’à un contrôle de ses trois premiers chiffres ; le fichier n’a jamais passé Test Compta Demat (CLAUDE.md, « FEC »).
+LPF-015 | hors périmètre | faculté non utilisée : le fichier porte Debit et Credit (src/lib/fec.ts) |
+LPF-016 | couverte | src/lib/fec.ts (`formaterFec` : dix-huit colonnes dès que le modèle du dossier n’est pas la trésorerie) |
+LPF-017 | couverte | src/lib/champsBncExportes.ts (`CHAMPS_BNC_EXPORTES` levé le 04/12/2026, sans règlement « vides ») ; src/lib/champsBncDuFec.ts ; src/lib/fec.ts (`ENTETES_FEC_BNC`) ; un exercice validé avant la levée garde dix-huit colonnes |
+LPF-018 | couverte | src/lib/fec.ts (`formaterFec` : tabulations, première ligne aux noms des champs, fins de ligne CRLF) ; le XML n’est pas produit, la règle laisse le choix |
+LPF-019 | couverte | src/lib/fec.ts (`telechargerTexte` : UTF-8) ; les exports vers un logiciel en Windows-1252 sont un autre fichier (src/lib/profilsDExport.ts) |
+LPF-020 | couverte | src/lib/fec.ts (montants `toFixed(2)` à la virgule, sans séparateur de milliers ; dates AAAAMMJJ) |
+LPF-021 | à vérifier | src/lib/fec.ts (`nomFichierFec` : SIREN, « FEC », AAAA1231 ; « A_COMPLETER » sans SIRET) ; src/lib/paquetDArchive.ts joint DOCUMENTATION_DES_TRAITEMENTS.md | Le nom est tenu ; la description de l’organisation du fichier n’accompagne que le paquet d’archive d’un exercice validé, pas le FEC téléchargé seul, et rien n’établit que ce document vaut la description demandée.
+LPF-022 | hors périmètre | très grandes entreprises |
+LPF-023 | hors périmètre | procédure de contrôle ; le fichier remis serait celui de LPF-007 |
+LPF-024 | hors périmètre | sanction : rien à tenir |
+LPF-025 | couverte | RGPD.md § 5 (dix ans : la version de l’article L102 B au 01/01/2027, relue le 10/11/2026 — le référentiel dit six ans, l’application en tient dix) ; src/lib/departDuClient.ts (conservation posée par le chef, suppression gardée) ; rien ne se purge seul |
+LPF-026 | couverte | src/lib/paquetDArchive.ts (chaque original relu à son empreinte SHA-256 de dépôt) ; le fichier d’une pièce figée ne se remplace plus (CLAUDE.md, « Un exercice validé se fige », `fichier_fige`) |
+LPF-027 | couverte | mêmes moyens que LPF-025 et LPF-026 : la pièce d’achat et son fichier, dix ans |
+LPF-028 | hors périmètre | opérateurs de plateforme |
+LPF-029 | à vérifier | src/lib/pisteAudit.ts (`pisteAudit`, `genererPisteAuditCsv`, `rupturesPisteAudit`) : la piste de l’écriture à son justificatif (PCG, art. 1011-3) | La piste d’audit fiable de l’article 289, VII, 1° (des contrôles documentés entre la facture et la prestation) n’est pas celle que ce module produit ; rien lu qui la documente.
+LPF-030 | à vérifier | src/lib/paquetDArchive.ts (FEC figé, 2035 validée, originaux, documentation en vigueur, manifeste) ; RGPD.md § 5 ; src/lib/documentationDesTraitements.test.ts garde les noms cités | La documentation jointe porte trois phrases périmées au 04/12/2026 (§ 5 : le drapeau des vingt-deux champs « baissé » ; § 6 : « un seul compte bancaire » et « aucune écriture d’opérations diverses saisie à la main ») : son garde ne lit que des noms.
+LPF-031 | à la main | stockage en Irlande, dans l’Union (CLAUDE.md, « Backend Supabase », eu-west-1) | La déclaration du lieu de stockage hors de France revient au contribuable, et rien ne le lui dit (ni écran, ni RGPD.md).
+LPF-032 | à vérifier | la saisie de la caisse par le client n’est ouverte qu’aux dossiers exonérés ou en franchise, hors de l’obligation d’un système de caisse certifié (src/lib/caisse.ts, `STATUTS_DE_LA_SAISIE_DU_CLIENT`) | La caisse que le cabinet tient pour un dossier assujetti n’a pas été jugée contre la définition d’un logiciel ou système de caisse, ni ce que l’éditeur devrait alors conserver.
+LPF-033 | hors périmètre | organismes qui délivrent des reçus de dons |
+BNC-001 | hors périmètre | qualification du revenu, faite avant d’ouvrir le dossier |
+BNC-002 | hors périmètre | qualification du revenu ; professions hors du premier dossier |
+BNC-003 | hors périmètre | sans objet ici |
+BNC-004 | hors périmètre | caractère professionnel et sort du déficit : déclaration de revenus |
+BNC-005 | couverte | src/lib/declaration2035.ts (`calculerDeclaration2035`) ; src/lib/cases2035.ts (`repartirEnCases` : AG, BR, puis CA à CR) ; onglet Clôture |
+BNC-006 | couverte | src/lib/exercices.ts (un dossier en trésorerie suit l’année civile) ; src/lib/fec.ts (`nomFichierFec`, clôture au 31/12) |
+BNC-007 | à la main | src/lib/cases2035.ts : cases CB et CK, dites « saisie du cabinet » | Ni le gain ou la perte de cession d’un bien, ni une indemnité de cessation ou de cession de clientèle ne se calculent ; CB et CK ne sont pas dans la table des saisies (src/lib/saisies2035.ts, `CodeSaisie2035`).
+BNC-008 | hors périmètre | majoration supprimée, et elle se calculait sur la déclaration de revenus |
+BNC-009 | hors périmètre | régime supprimé ; la 2035-SD laisse le cadre du viseur vide (src/lib/declaration2035SD.ts) |
+BNC-010 | hors périmètre | déclaration de revenus ; Clôture nomme seulement la case de report, 5QC ou 5QE de la 2042-C-PRO (src/pages/dossier/ClotureTab.tsx) |
+BNC-011 | hors périmètre | BNC en créances acquises : pas le premier dossier (la 2035 d’un dossier en engagement n’a pas été lue) |
+BNC-012 | hors périmètre | option du contribuable, BNC en créances acquises |
+BNC-013 | hors périmètre | BNC en créances acquises |
+BNC-014 | hors périmètre | BNC en créances acquises |
+BNC-015 | hors périmètre | officiers publics ou ministériels |
+BNC-016 | hors périmètre | auteurs, artistes, sportifs |
+BNC-017 | hors périmètre | professions hors de la santé |
+BNC-018 | hors périmètre | inventeurs et jeunes artistes |
+BNC-019 | hors périmètre | arbitres et juges sportifs |
+BNC-020 | à la main | aucune preuve : un dossier est un praticien | Ni le résultat d’une société de personnes ni sa répartition entre associés ne se tiennent (voir BNC-129).
+BNC-021 | à la main | onglet Immobilisations (src/pages/dossier/ImmobilisationsTab.tsx) | jugement du cabinet : rien ne distingue un bien affecté par nature d’un bien inscrit par choix, ce qui ne compte qu’à la cession (BNC-100).
+BNC-022 | couverte | onglet Immobilisations : inscrire un bien est un geste du cabinet (src/lib/candidatesImmobilisation.ts propose, ne décide pas) ; carte Véhicules, case « inscrit au registre des immobilisations » (src/lib/cadre7.ts) |
+BNC-023 | hors périmètre | un bien sans lien avec la profession ne s’inscrit pas : rien à tenir |
+BNC-024 | à la main | l’issue existe : virement personnel au compte de l’exploitant (CLAUDE.md, « Un virement personnel s’écrit »), ou part personnelle d’un mouvement ventilé (src/lib/ventilationBanque.ts) | jugement du cabinet : rien ne dit qu’une charge ou un produit vient d’un bien resté privé.
+BNC-025 | à la main | src/lib/types.ts (`Immobilisation` : un bien, une valeur, une durée) | Les parts d’une société civile de moyens ne s’inscrivent nulle part : le registre ne porte que des biens amortis sur une durée.
+BNC-026 | couverte | src/lib/rattachement.ts (`rattachementsTresorerie`) ; src/lib/declaration2035.ts : une recette compte à la date de son encaissement (mouvement du relevé, opération de caisse, encaissement d’une facture source) |
+BNC-027 | à la main | virement : date du mouvement au relevé (src/lib/rattachement.ts) ; chèque d’une facture source : en-cours au 511 dès sa remise (src/lib/ecrituresVentesFacturees.ts, src/lib/prealablesValidation.ts) | Hors facture source — le cas d’un praticien de santé —, un chèque compte à la date de son crédit au relevé : reçu en décembre et crédité en janvier, il change d’année sans que rien ne le dise.
+BNC-028 | à la main | aucune preuve | jugement du cabinet : une somme encaissée par un mandataire (clinique, structure de groupe) n’entre que quand elle arrive au relevé.
+BNC-029 | couverte | src/lib/montantRetenu.ts (`montantRetenu`, `tvaVentilee`) : hors taxes pour un dossier assujetti, taxes comprises pour un exonéré ou en franchise |
+BNC-030 | couverte | catégories de recettes sous AA (src/lib/cases2035.ts, `RATTACHEMENTS`) ; src/lib/declaration2035.ts |
+BNC-031 | couverte | un mouvement du relevé s’écrit sur un compte de bilan, hors de la 2035 (src/lib/compteDeBilan.ts ; CLAUDE.md, « Un mouvement du relevé s’écrit sur un compte de bilan ») |
+BNC-032 | couverte | poste « Débours payés pour le compte des clients », case AB, soustractive (src/lib/cases2035.ts) |
+BNC-033 | couverte | poste « Honoraires rétrocédés », case AC, soustractive (src/lib/cases2035.ts ; src/lib/champsBncFiges.ts) |
+BNC-034 | à la main | aucune preuve | L’étalement d’une subvention d’équipement au rythme de l’amortissement ne se calcule pas.
+BNC-035 | à la main | aucune preuve | Le partage de l’aide à l’informatisation au seuil de 1 070 € ne se calcule pas.
+BNC-036 | à vérifier | le crédit se classe sous une catégorie de recettes (AA ou AF) et compte à sa date (src/lib/declaration2035.ts) | Rien ne distingue une aide d’un honoraire dans un versement de l’assurance maladie (le rangement « aide » de src/lib/etatDesPaiementsAssuranceMaladie.ts n’a pas d’appelant) : le chemin d’une aide jusqu’à sa case n’a pas été suivi.
+BNC-037 | couverte | recette classée par le cabinet sous « Gains divers » (AF) ou « Indemnités journalières » (AF et DB), comptée l’année du crédit (src/lib/cases2035.ts, src/lib/declaration2035.ts) |
+BNC-038 | couverte | poste « Indemnités journalières » : case AF, et DB au cadre 8 (src/lib/cases2035.ts, `RATTACHEMENTS`) |
+BNC-039 | couverte | recette classée par le cabinet sous « Gains divers » (AF), comptée à son crédit (src/lib/cases2035.ts) |
+BNC-040 | couverte | src/lib/liquidationTva.ts (remboursement demandé au 445830) ; src/lib/classementsDuMouvement.ts (« le remboursement d’un crédit de TVA » se rapproche de sa déclaration) : hors des recettes en comptabilité hors taxes |
+BNC-041 | à la main | aucune preuve | jugement du cabinet : un cadeau ou un don en nature n’a ni pièce ni mouvement, rien ne le fait entrer.
+BNC-042 | à la main | poste « Produits financiers », case AE (src/lib/cases2035.ts) | jugement du cabinet : rien ne dit qu’un intérêt de placement n’est pas une recette professionnelle.
+BNC-043 | couverte | chaque écriture tient à son justificatif (src/lib/pisteAudit.ts, `rupturesPisteAudit` ; points « piste-rompue » et « immos-sans-justificatif », src/lib/pointsDeLaChecklist.ts) ; montant réel de la pièce (src/lib/montantRetenu.ts) ; la nécessité reste le jugement du cabinet |
+BNC-044 | couverte | src/lib/rattachement.ts (`PaiementsDesPieces`) ; « Générer » n’écrit pas une pièce qu’aucun paiement ne règle (CLAUDE.md, DEMO2-Q4 ; point « pieces-en-attente-de-paiement ») ; aucune provision ne s’écrit |
+BNC-045 | à la main | un mouvement SANS justificatif se ventile, la part personnelle au compte de l’exploitant, son montant saisi par le cabinet (src/lib/ventilationBanque.ts) ; la phrase de la case CC nomme la quote-part (src/lib/saisies2035.ts), drapeau baissé | Une dépense portée par une pièce entre entière : rien trouvé qui pose une part professionnelle sur une pièce ou sur une catégorie, aucun pourcentage retenu d’un mois à l’autre ; la réintégration (CC) ne se saisit pas aujourd’hui.
+BNC-046 | à la main | aucune preuve | Aucune répartition de dépenses communes entre activités.
+BNC-047 | couverte | src/lib/echeanceEmprunt.ts : le capital au 164, les intérêts en « Frais financiers » (BN), l’assurance en prime d’assurance ; découpage proposé par src/lib/emprunts.ts, validé par le cabinet |
+BNC-048 | à la main | l’issue existe : virement personnel, ou part personnelle d’un mouvement ventilé (src/lib/ventilationBanque.ts) | jugement du cabinet : rien ne signale une amende ou une dépense personnelle classée en charge.
+BNC-049 | couverte | src/lib/candidatesImmobilisation.ts (achats de 500 € et plus proposés) ; onglet Immobilisations ; src/lib/amortissements.ts (dotation en CH) |
+BNC-050 | à la main | src/lib/types.ts (`Immobilisation`) | jugement du cabinet ; le registre ne porte pas un élément non amortissable (clientèle, office).
+BNC-051 | à la main | case CG « Frais d’établissement », dite « saisie du cabinet » (src/lib/cases2035.ts) | CG ne se saisit pas (hors de `CodeSaisie2035`) et l’étalement ne se calcule pas.
+BNC-052 | à la main | aucune preuve | jugement du cabinet, rien de propre.
+BNC-053 | couverte | catégorie commune « achats_fournisseurs » (supabase/schema/reprise/categories_communes.sql), poste « Achats » (BA), à la date du paiement (src/lib/declaration2035.ts) |
+BNC-054 | couverte | postes « Salaires nets et avantages en nature » (BB) et « Charges sociales sur salaires » (BC) (src/lib/cases2035.ts) ; la paie elle-même se fait ailleurs |
+BNC-055 | couverte | un prélèvement de l’exploitant est un virement personnel, face au compte de l’exploitant, hors de la 2035 (`prelevement_personnel`, src/lib/types.ts ; CLAUDE.md, « Un virement personnel s’écrit ») |
+BNC-056 | à la main | aucune preuve | La limite de l’article 154 sur le salaire du conjoint ne se calcule pas.
+BNC-057 | à la main | aucune preuve | jugement du cabinet.
+BNC-058 | couverte | postes « Contribution économique territoriale » (JY) et « Autres impôts » (BS) (src/lib/cases2035.ts ; src/lib/autresImpotsDesCotisations.ts pour la CFP et la CURPS) ; l’impôt sur le revenu part en virement personnel |
+BNC-059 | couverte | src/lib/declaration2035.ts (`TAUX_CSG_DEDUCTIBLE` 6,8 sur `TAUX_CSG_CRDS_TOTAL` 9,7 ; case BV) ; la part de CSG-CRDS se saisit par échéance dans l’onglet Cotisations, une échéance sans ventilation se dit dans Clôture (src/pages/dossier/ClotureTab.tsx) |
+BNC-060 | à la main | aucune preuve | jugement du cabinet.
+BNC-061 | couverte | catégorie commune « loyer », poste « Loyer et charges locatives » (BF) ; un local inscrit s’amortit par le registre (src/lib/amortissements.ts) |
+BNC-062 | à la main | poste « Location de matériel et de mobilier » (BG) pour les loyers et le crédit-bail mobilier (src/lib/cases2035.ts) | Les limites d’un crédit-bail immobilier ne se calculent pas.
+BNC-063 | couverte | poste « Entretien et réparations » (BH) (src/lib/cases2035.ts) ; une dépense de 500 € et plus est proposée à l’immobilisation (src/lib/candidatesImmobilisation.ts), le cabinet tranche |
+BNC-064 | dite | src/lib/candidatesImmobilisation.ts (`SEUIL_IMMOBILISATION` = 500) : carte « Candidates à l’immobilisation », une proposition | Le seuil se juge sur le TTC d’un dossier exonéré, quand la règle dit 500 € hors taxes ; l’équipement initial et le renouvellement complet ne sont pas connus.
+BNC-065 | à la main | catégorie commune « honoraires », poste « Honoraires ne constituant pas des rétrocessions » (BH) ; rétrocessions en AC (src/lib/cases2035.ts) | La déclaration des honoraires versés (DAS2) n’existe pas : ni relevé par bénéficiaire, ni seuil, ni échéance.
+BNC-066 | à la main | catégorie commune « assurance » (BH) ; facultatives en BZ | jugement du cabinet sur le risque couvert : rien ne signale une assurance-vie classée en charge.
+BNC-067 | à la main | aucune preuve (aucune occurrence de « blanchiss » dans src/lib, src/pages ni src/components) | L’évaluation du blanchissage à domicile et la trace de son calcul n’existent pas.
+BNC-068 | à la main | aucune preuve | jugement du cabinet, rien de propre.
+BNC-069 | à la main | carte Véhicules : les kilomètres professionnels sont saisis par le cabinet (src/lib/baremeKilometrique.ts) | jugement du cabinet : rien ne dit quoi faire du trajet depuis le domicile ni d’un éloignement anormal.
+BNC-070 | à la main | le véhicule s’inscrit et s’amortit (onglet Immobilisations, src/lib/amortissements.ts) | Aucun plafond : la dotation entière entre en CH, et la fraction non déductible relève de CC, qui ne se saisit pas aujourd’hui.
+BNC-071 | à la main | aucune preuve (aucun plafond dans src/lib/amortissements.ts) | Les plafonds par tranche d’émissions ne sont pas dans le code.
+BNC-072 | à la main | aucune preuve | La part non déductible d’un loyer de véhicule de tourisme ne se calcule pas.
+BNC-073 | à la main | barème : src/lib/baremeKilometrique.ts, src/lib/cadre7.ts, case BJ ; frais réels : postes « Frais de véhicules » et « Carburant » (src/lib/cases2035.ts) | Au réel, aucune part d’usage professionnel du véhicule n’est retenue pour l’année : la part personnelle ne se pose que mouvement par mouvement, à la main, sur un mouvement sans pièce (src/lib/ventilationBanque.ts).
+BNC-074 | couverte | src/lib/cadre7.ts (CADRE7-Q1 : péage et stationnement en « Autres frais de déplacements », ligne 24, hors du cadre 7) ; `doublonFraisVehicules` et `carburantSousLeBareme` (src/lib/cases2035.ts) signalent une dépense que le barème couvre déjà |
+BNC-075 | couverte | src/lib/cases2035.ts (`doublonFraisVehicules`, `carburantSousLeBareme` : barème et frais réels la même année se signalent, sans refus) ; src/lib/baremeKilometrique.ts (`totalIndemnitesKilometriques`, tous les véhicules de l’année) |
+BNC-076 | couverte | carte Véhicules : un véhicule au barème sans être « inscrit au registre des immobilisations » (src/lib/cadre7.ts, `inscrit_immobilisations`) |
+BNC-077 | à la main | la colonne `bareme` admet « bic » (src/lib/types.ts, `VehiculeDossier`) | Le barème de carburant des BIC n’est pas dans src/lib/baremeKilometrique.ts et la carte Véhicules ne l’offre pas ; des loyers déduits avec le barème ne se signalent pas.
+BNC-078 | couverte | src/lib/baremeKilometrique.ts (tables « moto » et « cyclomoteur », millésimes 2025 et 2026) |
+BNC-079 | à la main | aucune preuve | jugement du cabinet ; aucune part d’usage professionnel.
+BNC-080 | couverte | onglet Cotisations (échéances rapprochées) ; src/lib/declaration2035.ts (`POSTE_COTISATIONS`) ; cases BK et BT (src/lib/cases2035.ts, `partObligatoireDeBK`) |
+BNC-081 | dite | postes « Cotisations facultatives Madelin » (BZ) et PER (BU) (src/lib/cases2035.ts) ; src/lib/plafondDesFacultatives.ts : une attention à la validation au-delà de la somme des plafonds | Les conditions du contrat ne se jugent pas, et l’excédent ne se réintègre pas : il se dit.
+BNC-082 | dite | src/lib/plafondDesFacultatives.ts (`plafondsDesFacultatives` : les trois plafonds de l’article 154 bis, II) | BZ + BU se comparent à la SOMME des trois plafonds, faute de ranger une cotisation entre retraite, prévoyance et perte d’emploi ; les revenus exonérés qui relèvent le bénéfice ne sont pas connus.
+BNC-083 | couverte | src/lib/voletSocialPamc.ts (`PLAFONDS_SECURITE_SOCIALE`, par année : 2025 et 2026), lu par src/lib/plafondDesFacultatives.ts ; une année sans plafond connu, rien ne se dit |
+BNC-084 | couverte | src/lib/declaration2035.ts et src/lib/cotisationRapprochee.ts : une échéance compte l’année du mouvement qui la paie |
+BNC-085 | hors périmètre | pensions : déclaration de revenus |
+BNC-086 | couverte | poste « Frais de réception, de représentation et de congrès » (BM) (src/lib/cases2035.ts) ; le rapport avec la profession reste le jugement du cabinet |
+BNC-087 | à la main | `jours_travailles_an` se saisit dans l’onglet Informations « pour plus tard » (src/lib/types.ts, `InformationsDossier`) | Aucun traitement des repas : la pièce entre entière sous le poste que le cabinet choisit ; en écarter une part demande de ventiler à la main un mouvement sans pièce.
+BNC-088 | à la main | aucune preuve (« repas » n’apparaît que dans le commentaire de `jours_travailles_an`, « paniers repas », src/lib/types.ts) | Ni la valeur du repas pris au domicile ni la limite d’un repas normal ne sont dans le code ; aucune réintégration.
+BNC-089 | couverte | poste « Cotisations syndicales et professionnelles », cases BM et BY (src/lib/cases2035.ts) |
+BNC-090 | couverte | dépense classée par le cabinet sous un poste de frais divers de gestion (BM) (src/lib/cases2035.ts), à la date du paiement ; l’avantage professionnel reste son jugement |
+BNC-091 | à la main | aucune preuve | jugement du cabinet ; le mécénat n’a rien de propre.
+BNC-092 | couverte | dépense classée par le cabinet (BH ou BM) (src/lib/cases2035.ts), à la date du paiement |
+BNC-093 | à la main | aucune preuve | jugement du cabinet.
+BNC-094 | à la main | aucune preuve | jugement du cabinet ; aucun poste propre aux cadeaux.
+BNC-095 | couverte | src/lib/echeanceEmprunt.ts (`POSTE_INTERETS_EMPRUNT`, « Frais financiers », BN), à la date du prélèvement ; onglet Financement |
+BNC-096 | à la main | aucune preuve | jugement du cabinet ; l’application n’écrit aucun intérêt au compte de l’exploitant.
+BNC-097 | à la main | src/lib/amortissements.ts : linéaire, prorata temporis depuis la mise en service, en 30/360 ; cumul repris d’un ancien tableau (src/lib/repriseDesAmortissements.ts) | La méthode par composants n’existe pas : un bien, une valeur, une durée.
+BNC-098 | à la main | src/lib/declaration2035SD.ts : « l’application n’amortit qu’en linéaire » | Ni dégressif ni exceptionnel.
+BNC-099 | couverte | registre (onglet Immobilisations) ; case CH (src/lib/declaration2035.ts, `POSTE_AMORTISSEMENTS`) ; tableau I de la 2035-SD confronté à CH (src/lib/declaration2035SD.ts) |
+BNC-100 | à la main | cases CB et CK, dites « saisie du cabinet » (src/lib/cases2035.ts) | Aucune cession : le registre n’a ni date ni prix de cession (src/lib/types.ts, `Immobilisation`), aucune plus ou moins-value ne se calcule, CB et CK ne se saisissent pas.
+BNC-101 | à la main | src/lib/declaration2035SD.ts laisse le cadre des plus-values vide | Suite de BNC-100 : ni le report de la plus-value nette à court terme, ni son étalement, ni le long terme.
+BNC-102 | à la main | aucune preuve | Suite de BNC-100 et de BNC-071 : ni plafond ni cession.
+BNC-103 | dite | src/lib/cadre7.ts (total B, « à saisir » tant qu’un montant manque) ; carte Véhicules ; Clôture, carte « Amortissement d’un véhicule déduit avec le barème » (src/pages/dossier/ClotureTab.tsx) | La case CH compte encore la dotation du véhicule : Clôture demande de la réintégrer, « l’application ne le fait pas à votre place ».
+BNC-104 | dite | Clôture dit ne pas connaître les plus-values à court terme exonérées (src/pages/dossier/ClotureTab.tsx, sous le revenu brut social) ; case CQ prévue (src/lib/saisies2035.ts), drapeau baissé | Ni la condition de cinq ans ni les seuils de recettes ne se jugent.
+BNC-105 | à la main | aucune preuve | Aucune transmission d’activité.
+BNC-106 | à la main | aucune preuve | Aucune cession au départ à la retraite.
+BNC-107 | à la main | aucune preuve | Ni apport, ni levée d’option, ni cession de contrat.
+BNC-108 | dite | Clôture dit ne pas connaître « les déductions des médecins de secteur I » (src/pages/dossier/ClotureTab.tsx) ; case DF prévue (src/lib/saisies2035.ts), derrière `SAISIES_2035_EXPORTEES` baissé | Les 2 % ne se calculent pas et ne se saisissent pas aujourd’hui.
+BNC-109 | à la main | aucune preuve | Rien ne signale des frais de représentation, de réception ou de blanchissage classés en charges l’année où les 2 % sont pris.
+BNC-110 | à la main | aucune preuve | jugement du cabinet sur les petits déplacements.
+BNC-111 | dite | même texte de Clôture (src/pages/dossier/ClotureTab.tsx) ; cases DH (groupe III) et DG (3 %) prévues (src/lib/saisies2035.ts), drapeau baissé | Ni le barème du groupe III ni les 3 % ne se calculent ; aucune saisie aujourd’hui.
+BNC-112 | hors périmètre | condition devenue sans objet : rien à tenir |
+BNC-113 | à la main | l’échéance de la 2035 est au calendrier (src/lib/echeancesFiscales.ts) | Rien ne dit qu’un dépôt hors délai fait perdre ces déductions.
+BNC-114 | à la main | aucune preuve | Aucun cabinet de groupe (voir BNC-020).
+BNC-115 | à la main | aucune preuve | Aucune assiette propre aux biologistes.
+BNC-116 | à la main | le SNIR se dépose et se reconnaît comme document (src/lib/classificationDuDocument.ts) ; les recettes viennent du relevé et de la caisse ; le SNIR n’est jamais comparé (src/lib/controlesAssuranceMaladie.ts, NOE-E1) | Aucun rapprochement entre les honoraires du SNIR et les recettes comptées, et les honoraires hors convention ne se distinguent pas.
+BNC-117 | hors périmètre | tenue des feuilles de soins par le praticien |
+BNC-118 | à la main | cases CD et CM (bénéfice ou déficit de société civile de moyens), dites « saisie du cabinet » (src/lib/cases2035.ts) | CD et CM ne se saisissent pas (hors de `CodeSaisie2035`) ; ni la quote-part des dépenses d’une SCM ni la 2036 n’existent.
+BNC-119 | couverte | poste « Redevances de collaboration », cases BG et BW (src/lib/cases2035.ts) ; chez le titulaire, une recette classée ; src/lib/statutTva.ts dit la TVA de la redevance |
+BNC-120 | hors périmètre | un dossier par praticien : rien à calculer |
+BNC-121 | couverte | reçus : recettes (AA) ; reversés : poste « Honoraires rétrocédés » (AC) (src/lib/cases2035.ts ; src/lib/champsBncFiges.ts cite la rétrocession payée à un remplaçant) |
+BNC-122 | hors périmètre | sociétés d’exercice, hors du BNC individuel tenu ici |
+BNC-123 | dite | Clôture dit ne pas connaître « les exonérations de la ligne 43 (zones franches…) » (src/pages/dossier/ClotureTab.tsx) ; cases CS, AW et CJ prévues (src/lib/saisies2035.ts), drapeau baissé | Ni calcul ni saisie aujourd’hui : la déduction se porte à la main sur la déclaration.
+BNC-124 | dite | même texte (« zones déficitaires en offre de soins ») (src/pages/dossier/ClotureTab.tsx) ; case CI prévue (src/lib/saisies2035.ts), drapeau baissé | Ni calcul ni saisie aujourd’hui.
+BNC-125 | hors périmètre | choix du régime ; l’application ne tient que la déclaration contrôlée |
+BNC-126 | hors périmètre | choix du régime |
+BNC-127 | couverte | PDF de la 2035-A et de la 2035-B (src/lib/remplir2035.ts, src/lib/gabarit2035.ts) et de la 2035-SD (src/lib/remplir2035SD.ts) ; échéance au deuxième jour ouvré suivant le 1er mai, plus quinze jours en ligne (src/lib/echeancesFiscales.ts) ; le dépôt se fait hors de l’application |
+BNC-128 | dite | src/lib/declaration2035SD.ts : identité, ligne 1 et tableau I des immobilisations ; le reste vide ou « à saisir » | La société ou le groupement d’exercice, la SCM, le personnel et les plus-values restent à remplir à la main sur la 2035-SD.
+BNC-129 | à la main | aucune preuve | La 2035-AS n’existe pas.
+BNC-130 | hors périmètre | procédure d’office : rien à tenir |
+BNC-131 | couverte | FEC (src/lib/fec.ts), piste d’audit (src/lib/pisteAudit.ts), paquet d’archive avec les originaux (src/lib/paquetDArchive.ts) |
+BNC-132 | couverte | onglet Écritures : chaque recette et chaque dépense s’écrit à sa date, par source ; numérotation et gel à la validation (src/lib/fec.ts, src/lib/validationExercice.ts) ; recettes en espèces par jour (src/lib/caisse.ts) |
+BNC-133 | à vérifier | montant, date et forme du versement : DateRglt et ModeRglt du FEC (src/lib/champsBncDuFec.ts) ; identité : IdClient, sur les seules écritures d’une facture émise (DOCUMENTATION_DES_TRAITEMENTS.md § 5) | Une recette du relevé ou de la caisse ne porte aucune identité : voulu pour un praticien tenu au secret (BNC-134), non tranché pour un client qui ne l’est pas.
+BNC-134 | couverte | aucun nom de patient (src/lib/libellesDuReleve.ts ; src/lib/libellesDesVentes.ts, `tiersAuFec`) ; la pièce renvoie au document que le praticien garde (« Caisse du JJ/MM/AAAA », src/lib/controlesDeLaCaisse.ts ; le relevé) ; NatOp dit le poste, jamais la prestation (src/lib/champsBncDuFec.ts) |
+BNC-135 | à la main | onglet Immobilisations ; `Immobilisation` (src/lib/types.ts) : date d’acquisition et de mise en service, valeur, durée, pièce ; amortissements calculés (src/lib/amortissements.ts) | Ni le prix ni la date de cession : un bien ne sort pas du registre.
+BNC-136 | à la main | l’application date toujours au relevé (src/lib/rattachement.ts), la caisse pour les espèces (src/lib/caisse.ts) | Le seuil de recettes n’est pas contrôlé, et rien ne fait inscrire au 31 décembre un chèque reçu ou émis que la banque n’a pas encore passé.
+BNC-137 | couverte | RGPD.md § 5 (dix ans) ; src/lib/departDuClient.ts ; src/lib/paquetDArchive.ts ; src/lib/copieDesFichiers.ts |
+BNC-138 | à la main | l’alerte du chiffre d’affaires compare des périodes à des seuils de hausse et de baisse réglés par dossier (src/lib/hausseDuChiffreDAffaires.ts) | Le seuil du régime déclaratif spécial (83 600 €) n’est suivi nulle part.
+BNC-139 | hors périmètre | micro-BNC : pas de 2035, non tenu ici |
+BNC-140 | hors périmètre | micro-BNC : non tenu ici |
+BNC-141 | hors périmètre | micro-BNC : non tenu ici |
+BNC-142 | hors périmètre | micro-BNC : non tenu ici |
+BNC-143 | à la main | aucune preuve | Aucune cessation : ni créances acquises ni dépenses engagées à la date de l’arrêt.
+BNC-144 | à la main | src/lib/echeancesFiscales.ts ne connaît que l’échéance de mai | Les délais de soixante jours et de six mois ne sont pas au calendrier ; la date de cessation n’est pas connue (src/lib/saisies2035E.ts la laisse « à la main »).
+BNC-145 | hors périmètre | rien à calculer tant que la cessation n’est pas tenue |
+BNC-146 | à la main | aucune preuve | Suite de BNC-143.
+#
+# À PRODUIRE D'ABORD — les règles « à la main » de fréquence courante ou occasionnelle pour un praticien de santé, classées par ce qu’elles coûteraient à un cabinet qui montre l’application en janvier (rang | règles | fréquence de la première | pourquoi) ; une liste, aucun code proposé.
+01 | BNC-088, BNC-087 | courant | Les repas : tout praticien en a, et la première note de restaurant montrée entre entière, sans la part du repas pris au domicile ni la limite du repas normal.
+02 | BNC-045 | courant | La dépense mixte (local au domicile, téléphone, électricité) : la part personnelle ne se pose qu’à la main, mouvement par mouvement, pas sur une pièce (rien trouvé), et aucun pourcentage ne se retient — le cas de tout praticien qui exerce en partie chez lui.
+03 | BNC-073, BNC-072 | courant | Le véhicule au réel : aucune part d’usage professionnel retenue pour l’année, ni sur les frais ni sur un loyer ; seul le barème tient aujourd’hui.
+04 | BNC-071, BNC-070, BNC-102 | courant | Le plafond d’amortissement du véhicule de tourisme : la dotation d’un véhicule inscrit entre entière en CH sans que rien ne le dise.
+05 | BNC-135, BNC-100, BNC-101, BNC-007 | courant | La cession d’un bien : le registre n’a ni date ni prix de sortie, un bien vendu ou mis au rebut continue de s’amortir, et CB et CK ne se saisissent pas.
+06 | BNC-136, BNC-027 | courant | Le 31 décembre : un chèque reçu en décembre et crédité en janvier change d’année en silence — le cas ordinaire d’un praticien payé par chèque.
+07 | BNC-109, BNC-110 | courant | Le médecin de secteur I : les 2 %, le groupe III et les 3 % ne sont que « dits » derrière un drapeau baissé (BNC-108, BNC-111), et rien ne signale les frais réels qui valent renonciation.
+08 | BNC-065 | courant | Les honoraires versés et les rétrocessions à un remplaçant : la case AC se remplit, la DAS2 n’existe pas (ni relevé par bénéficiaire, ni seuil, ni échéance).
+09 | BNC-118 | occasionnel | La société civile de moyens : CD et CM ne se saisissent pas, la quote-part des dépenses non plus — un cabinet de groupe ne se montre pas.
+10 | BNC-067 | courant | Le blanchissage à domicile : une évaluation et sa trace, tenues aujourd’hui hors de l’application.
+11 | BNC-116 | courant | Le SNIR : déposé et reconnu, jamais rapproché des recettes comptées, les honoraires hors convention non distingués.
+12 | BNC-051 | occasionnel | Les frais d’établissement d’un début d’activité : la case CG existe et ne se saisit pas.
+13 | BNC-143, BNC-144 | occasionnel | La cessation : ni la 2035 de cessation, ni ses délais de soixante jours et de six mois au calendrier.
+14 | BNC-138 | courant | Le seuil du régime déclaratif spécial : l’application sait le chiffre d’affaires et ne dit pas qu’il passe 83 600 €.
+15 | BNC-129, BNC-020, BNC-114 | occasionnel | L’exercice en société de personnes : ni répartition entre associés ni 2035-AS.
