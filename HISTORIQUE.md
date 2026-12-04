@@ -58450,3 +58450,14 @@ le ZIP des seules pièces de la période, le total, les numéros, et en attentio
 (`lib/exportParPeriodeLecture.ts`, la règle de `moisRecusDuReleve`, lue au choix d'une période). « Exercice entier » télécharge les
 octets du drapeau baissé (prouvé à l'écran et dans le module). Quadra et le TRA restent à l'exercice. Le journal des exports (« déjà
 exportée le … », « une écriture a changé depuis ») demande une table : conçu au § 11 de la conception 57, pas préparé. EXPPER-Q1 à Q3.
+
+### 04/12/2026 — LA DÉMONSTRATION RÉGÉNÉRÉE DRAPEAU LEVÉ : 2025 FIGÉ À VINGT-DEUX CHAMPS
+
+(Agent dev ; rien en production, `demonstration.sql` pas collé.) `script.mts` validait 2025 avec `CHAMPS_BNC_NON_EXPORTES` en dur : l'exercice se figeait à dix-huit colonnes, ce que l'application ne fait plus depuis la levée de `CHAMPS_BNC_EXPORTES`.
+`commun.mts` bâtit les quatre champs comme `useClotureDuDossier.ts` (`champsDeLaValidation`, `champsDuFec` : le registre, les factures sans code, les échéances, les biens), la génération prend la frontière de l'onglet Écritures ; `script.mts` envoie la numérotation de l'écran de Clôture (`etat.numerotation`), confrontée à celle de l'onglet.
+`preuve.mts` relit le FEC avec le choix en vigueur, exige 22 colonnes et une nature d'opération sur chaque ligne validée, et joue l'onglet Écritures au chargement (`analyserEcritures`, `rupturesPisteAudit`) ; `exportDemonstration.mts` n'écrit plus que le FEC validé relu (22 champs) et 2026 avec ses champs ; `assujettiEnBase.mts` suit le drapeau (les champs vides d'un dossier sans facture, le FEC relu au choix).
+Régénéré sur une copie de `copie_a_293` portée à 294 : seul le geste `valider_exercice` change (410 lignes, chacune avec ses cinq clés) ; les 692 autres gestes sont identiques à l'octet — le nouveau découpage (une ligne par règlement) ne change rien aux écritures de 2025 ni de 2026 de ce dossier (46 et 34 lignes de « Générer », comme avant).
+La 2035 de 2025 comparée case par case entre l'ancien et le nouveau script : 47 cases, aucune ne change (recettes 58 850,05 €, dépenses 32 279,78 €, résultat 26 570,27 €).
+Preuve entière sur une seconde copie : collage 5,3 s, second refusé, empreinte vraie, 0 case sur 47, FEC 415 lignes et 188 écritures à 22 colonnes (modes Banque, Virement, Espèces, Compte personnel, 11 vides), contrôleur 0 faute (seul l'écart connu BA/BH du 606100, EXPDEMO-Q2), onglet Écritures : 0 à régénérer, 0 déséquilibré, 0 rupture ; sauvegarde, retrait, restauration au FEC identique. Exports : FEC 2025, FEC 2026 et ACD jugés par le contrôleur, 0 faute.
+Script : 692 gestes, **SHA-256 `9b89b856e4548d433afc0ff27c449217b93835bfc85a0be6162195d97eb166ca`, 713 325 octets** (avant `983a7061…`, 647 825). DEROULE.md dit les quatre champs de plus.
+Non vérifié : le banc `outils/captures/demonstration.mjs` (l'écran), le collage dans l'éditeur SQL de Supabase.

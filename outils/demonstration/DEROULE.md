@@ -170,7 +170,12 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
    charge du praticien, la CARPIMKO **6 695 €**, et la régularisation (« À rembourser par l'Urssaf en 2026 », 5 325 €).
 2. **Écritures**, exercice 2025 : télécharger le **FEC** (« Exporter FEC 2025 (validé) » ; 415 lignes, 188 écritures ; le fichier se nomme `123456782FEC20251231.txt` :
    le nom légal commence par le SIREN, ici celui, **fictif**, des jeux d'essai de l'application — à dire si l'on regarde le
-   nom), puis l'**export vers un logiciel
+   nom). Il a **vingt-deux colonnes** : les dix-huit de tout FEC, plus les quatre que l'article A47 A-1 (VIII, 7°) demande
+   à un BNC en trésorerie — la date et le mode du règlement (DateRglt, ModeRglt : « Virement », « Banque », « Espèces »,
+   « Compte personnel »), la nature de l'opération (NatOp : « Recette », ou « Dépense — » suivi de la ligne de la 2035, par
+   exemple « Dépense — Achats ») et l'identification du client (IdClient : le numéro de la facture, la clientèle étant faite
+   de particuliers) ; une dotation ou les à-nouveaux, qui ne sont pas des règlements, les laissent vides. Ils ont été figés
+   avec l'exercice à sa validation : le fichier se relit tel quel, sans rien recalculer. Puis l'**export vers un logiciel
    comptable**, profil ACD (le FEC remis en forme, Windows-1252, et les justificatifs en ZIP sous leur référence). Les réglages
    du dossier pour ce logiciel sont **à saisir** — aucun n'est préchoisi : la longueur des comptes, le code de chacun des cinq
    journaux, la forme des tiers — puis « Enregistrer ces réglages » ; les saisir avant la séance (ce que l'expert-comptable

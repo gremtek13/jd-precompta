@@ -27,7 +27,10 @@ import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from '../../src/lib/departDuClient'
 import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
-import { CHAMPS_BNC_NON_EXPORTES } from '../../src/lib/fec'
+import { CHAMPS_BNC_NON_EXPORTES, type ChampsBncDuFec } from '../../src/lib/fec'
+import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
+import type { ChampsBncDeLaValidation } from '../../src/lib/prealablesValidation'
+import { frontiereDeValidation } from '../../src/lib/validationExercice'
 
 
 export const PREFIXE = 'de300000-0000-4000-8'
@@ -88,8 +91,29 @@ export function moteurs(lu: Lu) {
   })
   const acquisitions = acquisitionsDesBiens(lu.immobilisations, lu.natures, OUVERTURE)
   const validees = lu.pieces.filter((p) => p.statut === 'validee')
-  const generation = ecrituresAGenerer(DOSSIER, piecesAComptabiliser(validees, lu.categories, acquisitions, ventes.sources), lu.brouillon, false, paiements, MODELE, null, banques)
-  return { banques, paiements, partsReleve, comptees, ventes, sourcesEcritures, pourLa2035, composition, generation, validees, operationsDeCaisse }
+  // La frontière de l'onglet Écritures (`useExercicesValides`) : le 31 décembre du dernier exercice validé, nulle avant.
+  const frontiere = frontiereDeValidation(lu.exercices.map((e) => e.annee))
+  const generation = ecrituresAGenerer(DOSSIER, piecesAComptabiliser(validees, lu.categories, acquisitions, ventes.sources), lu.brouillon, false, paiements, MODELE, frontiere, banques)
+  return { banques, paiements, partsReleve, comptees, ventes, sourcesEcritures, pourLa2035, composition, generation, validees, operationsDeCaisse, frontiere, acquisitions }
+}
+/** Les quatre champs d'un BNC que la validation porte, comme useClotureDuDossier.ts les bâtit (FEC22c2) : le drapeau
+ *  `CHAMPS_BNC_EXPORTES` baissé, la demande d'hier ; levé (04/12/2026), les entrées lues en entier — le registre des
+ *  encaissements (le dossier a basculé), les factures sans fiche client (aucun code, EXP58-Q2), les échéances, les biens. */
+export function champsDeLaValidation(lu: Lu): ChampsBncDeLaValidation {
+  if (CHAMPS_BNC_EXPORTES === null) return { etat: 'non_exportes' }
+  return {
+    etat: 'exportes',
+    entrees: {
+      choix: CHAMPS_BNC_EXPORTES, registre: lu.encaissements,
+      factures: lu.factures.map((f) => ({ id: f.id, numero: f.numero, statut: f.statut, tiers_siret: f.tiers_siret, source_de_la_vente: f.source_de_la_vente, codeDuClient: null })),
+      cotisations: lu.cotisations, ventilations: [], acquisitions: acquisitionsDesBiens(lu.immobilisations, lu.natures, OUVERTURE), plan: PLAN,
+    },
+  }
+}
+/** Les mêmes, pour la numérotation de l'onglet Écritures (un exercice ouvert), avec les paiements des pièces. */
+export function champsDuFec(lu: Lu, m: ReturnType<typeof moteurs>): ChampsBncDuFec {
+  const c = champsDeLaValidation(lu)
+  return c.etat === 'non_exportes' ? CHAMPS_BNC_NON_EXPORTES : { etat: 'exportes', entrees: { ...c.entrees, paiements: m.paiements } }
 }
 export function pourLa2035Pret(p: ReturnType<typeof ecrituresDesVentesPourLa2035>) {
   if (p.etat !== 'pret') throw new Error(`Les écritures des ventes ne sont pas prêtes : ${p.etat}`)
@@ -113,7 +137,7 @@ export function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu, 
     comptesBancaires: { etat: 'lus', comptes: lu.comptes }, controlesReleves: lu.controles, doublonsTexte: [], facturesEmises, transmissions: [], facturesSources: m.ventes.sources,
     piecesCitees: m.ventes.piecesCitees,
     etatsDesVentes: etatsDesVentesFacturees({ sources: m.sourcesEcritures, brouillon: lu.brouillon, mode: MODELE.mode, plan: PLAN, banques: m.banques, anneesValidees, ventesParLesFactures: true }),
-    ventesDeLaChecklist: ventesDeLaChecklist({ dossierId: DOSSIER, etat: 'lue' as const, sources: m.sourcesEcritures }, null), operationsDeCaisse: m.operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
+    ventesDeLaChecklist: ventesDeLaChecklist({ dossierId: DOSSIER, etat: 'lue' as const, sources: m.sourcesEcritures }, null), operationsDeCaisse: m.operationsDeCaisse, champsBnc: champsDeLaValidation(lu),
     declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, concordance,
   })
   return { m, declaration, valeurs, etat, concordance }

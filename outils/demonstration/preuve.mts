@@ -16,6 +16,12 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { ANNEE, MODELE, PLAN, ReleveEnBase } from '../../src/test/repetitionTiree'
 import { formaterFec, nomFichierFec, numerotationValidee } from '../../src/lib/fec'
+import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
+import { analyserEcritures, piecesAComptabiliser } from '../../src/lib/ecritures'
+import { rupturesPisteAudit } from '../../src/lib/pisteAudit'
+import { idsMouvementsJustifiesParLeReleve } from '../../src/lib/affectationBanque'
+import { exemplairesDesSources } from '../../src/lib/facturesSources'
+import { ligneDUneVenteFacturee, mouvementsClassesParEncaissements } from '../../src/lib/ecrituresVentesFactureesEcran'
 import { lireInstantane2035 } from '../../src/lib/validationExercice'
 import { mettreEnFormePourAcd, REGLAGES_PROPOSES_ACD } from '../../src/lib/profilsDExport'
 import { chiffreDAffairesDesSources, jugerLaHausse } from '../../src/lib/hausseDuChiffreDAffaires'
@@ -90,12 +96,21 @@ const casesEcarts = Object.entries(instantane.cases).filter(([k, v]) => Math.rou
 console.log(`3. la 2035 de 2025 recalculée : recettes ${e25.declaration.totalRecettes}, dépenses ${e25.declaration.totalDepenses}, résultat ${e25.declaration.resultat} ; `
   + `l'instantané validé : ${instantane.totalRecettes} / ${instantane.totalDepenses} / ${instantane.resultat} ; cases qui diffèrent : ${casesEcarts.length} sur ${Object.keys(instantane.cases).length}`)
 console.log(`  concordance de la 2035 et des écritures : ${e25.concordance.concorde ? 'concorde' : `NE CONCORDE PAS (${JSON.stringify(e25.concordance.ecarts).slice(0, 300)})`}`)
-const fec = formaterFec(numerotationValidee(lu.brouillon.filter((e) => e.date <= `${ANNEE}-12-31`), lu.aNouveaux, ex.valide_le, null), new Map(), MODELE.mode)
+const fec = formaterFec(numerotationValidee(lu.brouillon.filter((e) => e.date <= `${ANNEE}-12-31`), lu.aNouveaux, ex.valide_le, CHAMPS_BNC_EXPORTES), new Map(), MODELE.mode)
 const lignesFec = fec.split('\n').filter((l) => l.trim() !== '').length - 1
 const ecritures = new Set(fec.split('\n').slice(1).map((l) => l.split('\t').slice(0, 3).join('|')).filter((k) => k !== '')).size
 const acd = mettreEnFormePourAcd(fec, REGLAGES_PROPOSES_ACD)
 console.log(`4. le FEC de 2025 relu des colonnes figées (${nomFichierFec(requete(`select siret from dossiers where id = '${DOSSIER}'`) || null, ANNEE)}) : ${lignesFec} lignes, ${ecritures} écritures ; l'export ACD : ${acd.ok ? `${acd.ecritures} écritures, ${acd.octets.length} octets en Windows-1252` : `REFUSÉ (${JSON.stringify(acd).slice(0, 300)})`}`)
 writeFileSync(`${tmpdir()}/demonstration-fec-2025.txt`, fec)
+// Les quatre champs d'un BNC figés par la validation (FEC22b, le drapeau `CHAMPS_BNC_EXPORTES` levé) : chaque ligne validée de
+// 2025 porte sa nature d'opération, et le FEC relu a vingt-deux colonnes.
+{
+  const figees = lu.brouillon.filter((e) => e.statut === 'validee' && e.date >= `${ANNEE}-01-01` && e.date <= `${ANNEE}-12-31`)
+  const avecNature = figees.filter((e) => e.nature_operation !== null).length
+  const colonnes = fec.split('\r\n')[0].split('\t')
+  console.log(`  les quatre champs figés : ${avecNature} ligne(s) validée(s) sur ${figees.length} portent leur nature d'opération ; FEC relu à ${colonnes.length} colonnes (${colonnes.slice(18).join(', ')}) ; modes : ${[...new Set(figees.map((e) => e.mode_reglement ?? '(vide)'))].join(', ')}`)
+  if (CHAMPS_BNC_EXPORTES !== null && (avecNature !== figees.length || colonnes.length !== 22)) throw new Error('2025 ne s’est pas figé avec ses quatre champs.')
+}
 // Le FEC jugé par le contrôleur indépendant (outils/fec/controleur.mjs : rien de src/), puis confronté à la 2035 validée et au
 // solde du relevé du 31/12 ; et aucune PieceRef en double parmi les pièces du dossier, relues de la base (EXPDEMO).
 {
@@ -111,6 +126,20 @@ writeFileSync(`${tmpdir()}/demonstration-fec-2025.txt`, fec)
   for (const p of lu.pieces) { const r = referenceDUnePiece(p); refs.set(r, [...(refs.get(r) ?? []), p.id]) }
   const doubles = [...refs].filter(([, ids]) => ids.length > 1)
   console.log(`  PieceRef des ${lu.pieces.length} pièces relues : ${doubles.length === 0 ? 'aucune en double' : `EN DOUBLE : ${doubles.map(([r]) => r).join(', ')}`} ; noms de fichier distincts : ${new Set(lu.pieces.map((p) => p.nom_fichier)).size} ; clés « piece-N » : ${lu.pieces.filter((p) => /\/piece-\d+\.pdf$/.test(p.storage_path ?? '')).length}`)
+}
+
+// ── 4b. L'onglet Écritures au chargement (EcrituresTab.tsx) : rien « à régénérer », rien de déséquilibré, aucune rupture de la
+// piste d'audit, rien d'attendu par « Générer » hors des pièces que la démonstration laisse — par les mêmes fonctions.
+{
+  const m = e25.m
+  const aComptabiliser = piecesAComptabiliser(m.validees, lu.categories, m.acquisitions, m.ventes.sources)
+  const analyse = analyserEcritures(lu.brouillon, aComptabiliser, false, m.paiements, MODELE, m.frontiere, exemplairesDesSources(m.validees, m.ventes.sources), m.banques)
+  const mouvementsDesVentes = mouvementsClassesParEncaissements(lu.lignes)
+  const ruptures = rupturesPisteAudit(lu.brouillon.filter((e) => !ligneDUneVenteFacturee(e, mouvementsDesVentes)), idsMouvementsJustifiesParLeReleve(lu.lignes), PLAN, m.banques)
+  console.log(`4b. l'onglet Écritures (frontière ${m.frontiere}) : ${analyse.piecesDesynchronisees.length} pièce(s) à régénérer, ${analyse.groupesDesequilibres.length} groupe(s) déséquilibré(s), `
+    + `${analyse.piecesSansContrepartie.length} pièce(s) sans contrepartie, ${ruptures.length} rupture(s) de la piste d'audit ; « Générer » attend ${m.generation.pieces.length} pièce(s)`
+    + `${m.generation.pieces.length ? ` (${m.generation.pieces.map((p) => p.nom_fichier).join(', ')})` : ''}`)
+  if (analyse.piecesDesynchronisees.length + analyse.groupesDesequilibres.length + ruptures.length > 0) throw new Error('L’onglet Écritures dit des écritures à reprendre.')
 }
 
 // ── 5 et 6. 2026 : l'écran de Clôture, l'alerte, la facture en retard, l'assurance maladie ──────────────────────────
@@ -248,6 +277,6 @@ console.log(`   paiements de l'assurance maladie non associés : ${sous(CHEF, `s
   console.log(`  restauré par un super-administrateur (${instructions.length} instructions) ; verifier_exercice_valide : ${sous(CHEF, `select verifier_exercice_valide('${DOSSIER}', ${ANNEE})`)} ; `
     + `empreinte : ${requete(`select empreinte from exercices_valides where dossier_id = '${DOSSIER}' and annee = ${ANNEE}`) === empreinteAvant ? 'la même' : 'DIFFÉRENTE'}`)
   const apres = lire()
-  const fecApres = formaterFec(numerotationValidee(apres.brouillon.filter((e) => e.date <= `${ANNEE}-12-31`), apres.aNouveaux, apres.exercices.find((e) => e.annee === ANNEE)!.valide_le, null), new Map(), MODELE.mode)
+  const fecApres = formaterFec(numerotationValidee(apres.brouillon.filter((e) => e.date <= `${ANNEE}-12-31`), apres.aNouveaux, apres.exercices.find((e) => e.annee === ANNEE)!.valide_le, CHAMPS_BNC_EXPORTES), new Map(), MODELE.mode)
   console.log(`  le FEC de 2025 relu du dossier restauré : ${fecApres === fec ? 'identique à l’octet' : 'DIFFÉRENT'} ; plan du dossier : ${PLAN.banque}`)
 }

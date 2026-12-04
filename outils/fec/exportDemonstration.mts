@@ -1,7 +1,7 @@
 // LES EXPORTS DE L'EXERCICE 2025 VALIDÉ DU DOSSIER DE DÉMONSTRATION, PAR LES FONCTIONS DE L'APPLICATION (relecture adverse du
 // 02/12/2026, avant la rencontre de janvier 2027 avec un autre cabinet) — ce qu'un expert-comptable ouvre d'abord : le FEC
-// (dix-huit champs, celui que l'onglet Écritures télécharge aujourd'hui ; vingt-deux, celui du drapeau CHAMPS_BNC_EXPORTES
-// levé), l'export vers ACD (le FEC remis en forme, puis l'archive des justificatifs), la piste d'audit et le PDF de la 2035.
+// (vingt-deux champs depuis la levée du drapeau CHAMPS_BNC_EXPORTES le 04/12/2026, l'exercice 2025 du script figé avec eux),
+// l'export vers ACD (le FEC remis en forme, puis l'archive des justificatifs), la piste d'audit et le PDF de la 2035.
 //
 //     node outils/fec/lancer.mjs demonstration <adresse d'une réplique où la preuve a collé le script> <dossier de sortie>
 //
@@ -34,6 +34,7 @@ import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExpor
 import { AUCUNE_PIECE_CITEE } from '../../src/lib/facturesSources'
 import type { FactureDuClient } from '../../src/lib/champsBncDuFec'
 import { acquisitionsDesBiens } from '../../src/lib/amortissements'
+import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
 import { DOSSIER, lireLeDossier, moteurs } from '../demonstration/commun.mts'
 
 const [adresse, sortie] = process.argv.slice(2)
@@ -69,47 +70,41 @@ const rendre = (n: NumerotationFec): NumerotationFec => {
 }
 const ecrire = (nom: string, contenu: string | Uint8Array) => { writeFileSync(join(sortie, nom), contenu); console.log(`${join(sortie, nom)} : ${contenu.length} ${typeof contenu === 'string' ? 'caractères' : 'octets'}`) }
 
-// Le FEC à dix-huit champs : l'exercice validé relu des colonnes figées, le drapeau baissé (`choix` nul), comme aujourd'hui.
-const numerotation18 = rendre(numerotationValidee(ecrituresFiltrees, aNouveauxExercice, ex.valide_le, null))
-if (numerotation18.horsFec.length > 0) throw new Error(`${numerotation18.horsFec.length} écriture(s) de ${ANNEE} hors du FEC validé.`)
-const fec18 = formaterFec(numerotation18, lettrage, MODELE.mode)
-mkdirSync(join(sortie, '18-champs'), { recursive: true })
-ecrire(`18-champs/${nomDuFec}`, fec18)
+// Le FEC de l'exercice validé, relu des colonnes figées (`numerotationValidee`, le choix du drapeau en vigueur) : à vingt-deux
+// champs, l'exercice s'étant figé avec eux.
+const numerotationValidee2025 = rendre(numerotationValidee(ecrituresFiltrees, aNouveauxExercice, ex.valide_le, CHAMPS_BNC_EXPORTES))
+if (numerotationValidee2025.horsFec.length > 0) throw new Error(`${numerotationValidee2025.horsFec.length} écriture(s) de ${ANNEE} hors du FEC validé.`)
+const fecValide = formaterFec(numerotationValidee2025, lettrage, MODELE.mode)
+if (CHAMPS_BNC_EXPORTES !== null && fecValide.split('\r\n')[0].split('\t').length !== 22) throw new Error(`Le FEC validé de ${ANNEE} n’a pas ses vingt-deux champs : l’exercice s’est figé sans eux.`)
+ecrire(nomDuFec, fecValide)
 
-// Le FEC à vingt-deux champs : celui que le brouillon rendrait le drapeau levé (FEC22-Q1 « vides ») — l'exercice validé ne
-// les a pas figés (le drapeau était baissé), et `numerotationValidee` ne les invente pas.
+// Les entrées des quatre champs, pour l'exercice EN COURS (l'onglet Écritures les lit, `lib/champsBncLecture.ts`).
 const facturesDuClient: FactureDuClient[] = lu.factures.map((f) => ({
   id: f.id, numero: f.numero, statut: f.statut, tiers_siret: f.tiers_siret, source_de_la_vente: f.source_de_la_vente, codeDuClient: null,
 }))
-const exportes: ChampsBncDuFec = {
+const champsEnCours: ChampsBncDuFec = CHAMPS_BNC_EXPORTES === null ? { etat: 'non_exportes' } : {
   etat: 'exportes',
   entrees: {
-    choix: { sansReglement: 'vides' }, paiements: m.paiements, registre: lu.encaissements, factures: facturesDuClient, cotisations: lu.cotisations, ventilations: [],
+    choix: CHAMPS_BNC_EXPORTES, paiements: m.paiements, registre: lu.encaissements, factures: facturesDuClient, cotisations: lu.cotisations, ventilations: [],
     acquisitions: acquisitionsDesBiens(lu.immobilisations, lu.natures, OUVERTURE), plan: PLAN,
   },
 }
-const brouillon22 = ecrituresFiltrees.map((e) => ({ ...e, statut: 'proposee' as const, valide_le: null, numero_ecriture: null }))
-const numerotation22 = rendre(numeroterFec(brouillon22, m.validees, lu.categories, aNouveauxExercice, MODELE, lu.lignes, m.composition.ecritures,
-  m.operationsDeCaisse, exportes, ECRITURES_LIBRES_ABSENTES))
-if (numerotation22.horsFec.length > 0) console.log(`  le FEC à vingt-deux champs laisse ${numerotation22.horsFec.length} écriture(s) hors du fichier`)
-mkdirSync(join(sortie, '22-champs-vides'), { recursive: true })
-ecrire(`22-champs-vides/${nomDuFec}`, formaterFec(numerotation22, lettrage, MODELE.mode))
 
 // Le FEC de l'exercice suivant, EN COURS (l'onglet Écritures, 2026 affiché) : ce qu'un visiteur exporterait d'un clic.
 {
   const suivant = ANNEE + 1
   const ecritures = lu.brouillon.filter((e) => anneeDe(e.date) === suivant)
   const n = rendre(numeroterFec(ecritures, m.validees, lu.categories, ouvertureDeLExercice(lu.aNouveaux, lu.soldesReportes, suivant), MODELE, lu.lignes,
-    m.composition.ecritures, m.operationsDeCaisse, { etat: 'non_exportes' }, ECRITURES_LIBRES_ABSENTES))
+    m.composition.ecritures, m.operationsDeCaisse, champsEnCours, ECRITURES_LIBRES_ABSENTES))
   mkdirSync(join(sortie, `en-cours-${suivant}`), { recursive: true })
   ecrire(`en-cours-${suivant}/${nomFichierFec(siret, suivant)}`, formaterFec(n, lettrage, MODELE.mode))
   console.log(`  ${suivant} : ${n.horsFec.length} écriture(s) hors du FEC (proposées, sans pièce validée…)`)
 }
 
 // ── L'export vers ACD (ExportVersUnLogiciel.tsx)─────────────────────────────────────────────────────────────────────────
-const acd = mettreEnFormePourAcd(fec18, REGLAGES_PROPOSES_ACD)
+const acd = mettreEnFormePourAcd(fecValide, REGLAGES_PROPOSES_ACD)
 if (!acd.ok) throw new Error(`L'export ACD se refuse : ${acd.refus.join(' ; ')}`)
-const justificatifs = justificatifsDeLExport(DOSSIER, numerotation18, lu.pieces, acd.numeros)
+const justificatifs = justificatifsDeLExport(DOSSIER, numerotationValidee2025, lu.pieces, acd.numeros)
 console.log(`  ACD : ${acd.ecritures} écritures, ${acd.lignes} lignes ; ${justificatifs.aJoindre.length} justificatifs à joindre, ${justificatifs.ecartes.length} écartés, `
   + `${justificatifs.ecrituresSansJustificatif} écritures sans justificatif`)
 for (const e of justificatifs.ecartes) console.log(`    écarté : ${e}`)
