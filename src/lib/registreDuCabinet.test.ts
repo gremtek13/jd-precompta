@@ -204,7 +204,8 @@ describe('l’espace du cabinet vouvoie', () => {
   beforeAll(() => {
     sources = laSource()
     trouvees = lire(sources)
-  })
+    // Le relevé lit toute la source une fois : sur une machine chargée, les dix secondes par défaut d'un crochet n'y suffisent pas.
+  }, 120_000)
 
   it('le relevé part de tous les fichiers affichés, et n’est pas aveugle (plancher)', () => {
     expect(sources.length).toBeGreaterThan(700)
