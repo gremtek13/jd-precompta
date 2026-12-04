@@ -58461,3 +58461,17 @@ La 2035 de 2025 comparée case par case entre l'ancien et le nouveau script : 47
 Preuve entière sur une seconde copie : collage 5,3 s, second refusé, empreinte vraie, 0 case sur 47, FEC 415 lignes et 188 écritures à 22 colonnes (modes Banque, Virement, Espèces, Compte personnel, 11 vides), contrôleur 0 faute (seul l'écart connu BA/BH du 606100, EXPDEMO-Q2), onglet Écritures : 0 à régénérer, 0 déséquilibré, 0 rupture ; sauvegarde, retrait, restauration au FEC identique. Exports : FEC 2025, FEC 2026 et ACD jugés par le contrôleur, 0 faute.
 Script : 692 gestes, **SHA-256 `9b89b856e4548d433afc0ff27c449217b93835bfc85a0be6162195d97eb166ca`, 713 325 octets** (avant `983a7061…`, 647 825). DEROULE.md dit les quatre champs de plus.
 Non vérifié : le banc `outils/captures/demonstration.mjs` (l'écran), le collage dans l'éditeur SQL de Supabase.
+
+## 04/12/2026 — LA SORTIE D'UNE IMMOBILISATION ET SA PLUS OU MOINS-VALUE : LE MODULE ET LA BASE (PRÉPARÉE, PAS APPLIQUÉE)
+
+(Agent architecte.) Conception 63 (`docs/conceptions/63-sortie-d-une-immobilisation.md`) : cession, rebut ou retrait, la valeur nette aux amortissements
+pratiqués jusqu'à la veille, la part professionnelle d'un bien mixte, le court terme à hauteur des amortissements déduits, la compensation en CB ou CK, le
+cadre II, et l'exonération 151 septies proposée, jamais appliquée ; sources : CGI art. 93 quater, 39 duodecies, 151 septies (version au 16/02/2025),
+BOI-BNC-BASE-30-20 et -30-30-10, BOI-BIC-PVMV-40-10-10-20 et -30, BOI-BNC-BASE-40-60-40-20, notice 2035-NOT-SD 2026. `lib/sortieDImmobilisation.ts`,
+pur, en centimes : les § 90, 100, 110 (BOI-BNC-BASE-30-20) et 130 (BOI-BIC-PVMV-40-10-10-30) retrouvés au centime — le BOFiP imprime 1 888,88 (tronqué) et
+6 668 (taux arrondi), le module 1 888,89 et 6 666,67 ; cinq mutations tuées, dont la condition des deux ans après un test renforcé. La base : une table
+(`sorties_d_immobilisations`), pas des colonnes, `garder_bien_valide` figeant la ligne entière d'un bien validé ; sa garde fige une sortie de l'exercice
+validé, la cascade du bien comprise (celle du dossier passe). Sur une copie de réplique à 293 : l'essai 25/25, quinze mutations de la migration tuées, le
+banc des préparées juste seule et en chaîne (le contrôle 141 de `validationExercice.sql` attendait la garde : ajoutée, 99 contre 98), le banc du leurre SÛR
+sur une base munie de la migration. Un scanner recompté (`creationsDansLesBlocs`, 51 → 52 restrictives, deux fois) ; l'essai lit `pg_policy` sous la forme
+reconnue (`essaisHorsLaRestrictive`). `SORTIE_D_IMMOBILISATION_PREVUE` baissé ; SORTIE-Q1 à Q10 ouvertes ; l'écran et le branchement : conception 63, § 6.

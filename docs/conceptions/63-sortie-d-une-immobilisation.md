@@ -1,0 +1,138 @@
+# 63 — La sortie d'une immobilisation et sa plus ou moins-value (BNC en trésorerie)
+
+Conçu le 04/12/2026. Écrits : le module pur `src/lib/sortieDImmobilisation.ts` (et son test), le drapeau et les mots de la garde
+`src/lib/sortieDImmobilisationEnBase.ts`, la migration PRÉPARÉE `supabase/preparees/20261204220000_sorties_d_immobilisations.sql`
+(retour, essai `supabase/essais/sortiesDImmobilisations.sql`, ligne 26 de `outils/preparees/tableau.json`). Rien n'est appliqué,
+rien n'est à l'écran, rien n'est branché dans la 2035. Ce qui se lit avant : CLAUDE.md, « Comptabilité » (dotations, le cumul
+repris EXP58-Q5, « Un exercice validé se fige ») ; `docs/conceptions/55-formulaire-2035-sd.md` (le cadre II, laissé vide,
+2035SD-E2).
+
+## 0. En dix lignes
+
+- Un bien sort du registre par une **cession**, une **mise au rebut** ou une **reprise dans le patrimoine privé** (retrait). Le
+  résultat est le prix (ou la valeur vénale) moins la **valeur nette comptable** — prix de revient moins amortissements
+  **pratiqués**, sans limitation —, sa part professionnelle seule pour un bien mixte.
+- **Court ou long terme** : un bien détenu depuis moins de deux ans, tout à court terme ; sinon la plus-value à court terme à
+  hauteur des amortissements **déduits**, le reste à long terme ; une moins-value d'un bien amortissable, toujours à court terme.
+- Les termes se compensent par année : la plus-value nette à court terme en **CB** (ligne 35 de la 2035-B), la moins-value nette
+  en **CK** (ligne 42) ; la plus-value nette à long terme en page 1 de la 2035-SD (12,8 %). Le détail, bien par bien, au **cadre
+  II** de la 2035-SD (colonnes 1 à 6).
+- L'exonération de l'**article 151 septies** (cinq ans d'activité, recettes ≤ 90 000 €, partielle jusqu'à 126 000 €) se
+  **calcule et se propose**, jamais ne s'applique : c'est un choix du déclarant (CL dont CQ, page 1).
+- Le module, en centimes entiers, retrouve au centime les exemples chiffrés du BOFiP (§ 3). La base : une **table** à part, une
+  sortie par bien, figée par la validation de l'exercice de sa date (§ 5). Dix questions au cabinet (§ 7), une recommandation chacune.
+
+## 1. La règle et ses sources
+
+| Point | Source publique |
+| --- | --- |
+| Les plus-values d'un BNC suivent les art. 39 duodecies à 39 quindecies | CGI art. 93 quater, I ; BOI-BNC-BASE-30-30-10 (04/07/2018), § 1 |
+| Le transfert dans le patrimoine privé est une réalisation | BOI-BNC-BASE-30-10, § 90 |
+| Valeur nette = prix de revient − amortissements comptabilisés ; la valeur vénale tient lieu de prix d'un retrait ; la part professionnelle seule d'un bien mixte | notice 2035-NOT-SD 2026, C, « Tableau de détermination des plus-values et moins-values » |
+| Véhicule plafonné : les amortissements linéaires qui auraient pu être pratiqués sur le prix entier ; à court terme à hauteur des seuls déduits | BOI-BNC-BASE-30-20 (02/11/2016), § 80 à 110 (exemple chiffré § 90, bien mixte § 100, moins-value § 110) |
+| Court terme à hauteur des amortissements DÉDUITS (tous ceux qui ont affecté le bénéfice) ; moins-value d'un amortissable toujours à court terme ; tableau de synthèse | BOI-BNC-BASE-30-30-10, § 20 à 70 |
+| Compensation, étalement sur trois ans, imputation | même BOI, § 80 à 130 ; long terme à 12,8 %, moins-value à long terme sur dix ans, § 140 à 160 |
+| Barème kilométrique : il tient compte de l'amortissement normal ; le registre donne les annuités nécessaires au calcul de la plus-value | BOI-BNC-BASE-40-60-40-20 (21/08/2019), § 530 et § 180 |
+| 151 septies pour un BNC : totale ≤ 90 000 €, partielle < 126 000 € au taux (126 000 − R) / 36 000 ; cinq ans à la clôture ; moyenne des recettes HT encaissées des deux années civiles précédentes ; sur le net de chaque terme | CGI art. 151 septies (version au 16/02/2025, LEGIARTI000048833550) ; BOI-BIC-PVMV-40-10-10-20 (31/03/2021), § 150 et § 500 ; BOI-BIC-PVMV-40-10-10-30 (23/07/2025), § 1, § 70 et l'exemple § 130 |
+| Les cases | 2035-B 2026 : CB (l. 35), CK (l. 42), CL (l. 43) dont CQ ; 2035-SD 2026 : cadre II (p. 4), page 1 cadre 2 (six cases du long terme et des exonérations) ; la ligne 6 de la 2035-A exclut le prix de cession (notice, même édition) |
+
+## 2. Ce qui est sûr
+
+- Le calcul du résultat, le partage court / long terme, la compensation annuelle, les cases CB et CK : le module retrouve au centime
+  les § 90, 100 et 110 de BOI-BNC-BASE-30-20 et le § 130 de BOI-BIC-PVMV-40-10-10-30 (§ 3).
+- Les amortissements **pratiqués** se calculent par le moteur du registre (`amortissementCumuleCentimes`, 30/360, le cumul
+  arrondi), jusqu'à la **veille** de la sortie, et depuis le cumul repris (EXP58-Q5) pour un bien de la reprise.
+- Le registre ne tient que des biens **amortissables** : aucune moins-value à long terme ne peut y naître.
+- La plus-value n'est pas une recette (ligne 6 exclue) : le crédit du prix au relevé ne se classe pas en recette.
+
+## 3. Les cas chiffrés du test (`sortieDImmobilisation.test.ts`)
+
+- § 90 : véhicule de 30 000 €, mis en service en décembre N, cédé 18 000 € le 1/6/N+3, cinq ans, base plafonnée à 9 900 € :
+  pratiqués 14 833,33 €, valeur nette 15 166,67 €, plus-value 2 833,33 €, déduits 4 895 € → tout à court terme (moins de la
+  limite). Le test pose la mise en service au 11/12 pour retrouver les vingt jours que le BOFiP compte.
+- § 100 : le même aux 2/3 professionnels : 1 888,89 € (le BOFiP imprime 1 888,88, tronqué ; le calcul exact arrondit au plus proche).
+- § 130 : 40 000 € de plus-value, recettes de 120 000 € : taux 1/6, exonération 6 666,67 € (le BOFiP imprime 6 668, taux arrondi
+  à 16,67 %) ; le module garde la fraction exacte.
+- Et : le partage court / long terme d'un bien détenu cinq ans ; moins de deux ans ; le rebut ; le bien entièrement amorti ; le
+  barème ; le cumul repris (déduits dits, ou refus) ; les refus ; la compensation et le tri du cadre II ; l'exonération totale,
+  partielle, et ses silences (début d'activité ou recettes non dits).
+
+## 4. Les hypothèses (à confirmer, § 7)
+
+- **H1** — le jour de la sortie n'est pas amorti : la dotation court jusqu'à la veille (le BOFiP compte cinq mois pour une cession
+  au 1er juin).
+- **H2** — les colonnes 1 à 4 du cadre II portent le bien entier ; la quote-part ne s'applique qu'au résultat (colonnes 5 et 6).
+- **H3** — une année sous le barème kilométrique, l'amortissement **normal** est réputé déduit en entier (× la quote-part) : le
+  barème l'a couvert (§ 530).
+- **H4** — un cumul repris sans limitation ni usage privé ni barème compte comme déduit ; sinon le cabinet dit la part déduite,
+  et sans elle le module refuse.
+- **H5** — les deux ans se comptent de date à date ; un 29 février plus deux ans donne le 1er mars.
+- **H6** — les cinq ans de 151 septies se comptent au 31 décembre de l'année de la sortie, depuis le **début d'activité** de
+  l'onglet Cotisations (`parametres_des_cotisations`).
+- **H7** — les recettes de 151 septies sont la case **AD** (ligne 4) des deux 2035 précédentes, telles que validées.
+
+## 5. La base (préparée, pas appliquée)
+
+- **Une table, pas des colonnes** : `garder_bien_valide` fige la ligne entière d'un bien qui porte une écriture validée ; un bien
+  acquis il y a trois ans ne recevrait jamais sa date de cession. `sorties_d_immobilisations` : une par bien (unicité totale), la
+  nature, la date, le prix, la quote-part (fraction), la base admise d'un véhicule, les années sous le barème, la part déduite d'un
+  cumul repris ; aucun défaut, la plus-value ne s'y range pas (elle se calcule).
+- Policy `for all to authenticated` sur `admin_du_dossier` (aucune branche client) ; la garde `security definer`, que nul rôle de
+  session n'exécute : sous le verrou partagé de la validation, une sortie au plus tard à la frontière ne se pose, ne change ni ne se
+  retire (la cascade du bien comprise ; celle du dossier passe) ; le bien est du dossier ; ni dossier ni bien ne changent ; la sortie
+  suit l'acquisition et le cumul repris ; les bornes de la part déduite et des années de barème ; `modifiee_le` tenue par la base.
+- La porte `_acces_avant_les_gardes` en clair, la restrictive `deux_facteurs` sous condition. Retour : un `drop table` et un
+  `drop function`, refusés tant qu'une sortie existe — **destructif, à coller sur l'accord du cabinet**.
+- Éprouvée sur une copie de réplique à 293 : l'essai (25 étapes) juste, quinze mutations de la migration toutes tuées ; le banc des
+  préparées juste seule et en chaîne (rls.sql, validationExercice — son contrôle 141 attend la garde —, les balayages, le retour
+  rend la signature) ; le banc du leurre SÛR sur une base munie de la migration.
+
+## 6. Ce que les lots suivants auront à faire
+
+**L'écran (SORTIE2)**, sous `SORTIE_D_IMMOBILISATION_PREVUE`, levé le jour du collage :
+- dans `ImmobilisationsTab`, « Sortir du registre » sur un bien : nature, date, prix, quote-part, base admise, années sous le barème,
+  part déduite d'un cumul repris (demandée seulement quand le module la refuse sans elle) ; les refus du module (`refusDeLaSortie`)
+  et de la garde (`REFUS_DE_LA_GARDE_DES_SORTIES`) dits avant le clic ; la confirmation nomme le bien et le résultat ;
+- la ligne du bien sorti : sa date, son résultat, « Corriger » et « Retirer la sortie » tant que l'exercice n'est pas validé ;
+- l'exonération proposée (le taux, le montant, pourquoi), un choix du cabinet, gardé — une colonne de plus ou la table des
+  saisies de la 2035 (Q8) ;
+- le plan de sauvegarde (`auPlanAujourdHui` derrière le drapeau ; la table restaurée AVANT `exercices_valides`, sinon sa garde
+  refuse), un `sauvegardeSortiesDImmobilisations.test.ts`, son bloc dans `rls.sql`, la sauvegarde d'un dossier et la restauration.
+
+**Le branchement (SORTIE3)** :
+- la dotation de l'année de sortie arrêtée à la veille (CH, `dotationsDuRegistre`, l'écriture de dotation, l'assistant) ; aucune
+  dotation les années suivantes ;
+- la 2035-B : la plus-value nette à court terme en CB, la moins-value nette en CK, l'exonération choisie en CL dont CQ ;
+- la 2035-SD : le cadre II (une ligne par sortie, le total, le report en CB ou CK) et la page 1 (long terme à 12,8 %, l'exonération
+  151 septies), les plus et moins-values exclues du prélèvement à la source ;
+- le prix de cession hors des recettes : le crédit du relevé classé au compte de cession, jamais en ligne 1 ;
+- les écritures de la sortie au FEC (le bien et ses amortissements soldés, 675 / 775 ou leurs équivalents du plan), un rôle de plus
+  au plan si le cabinet le veut (Q9) ;
+- le tableau I de la 2035-SD et le registre imprimé (le bien sorti, sa date) ;
+- l'empreinte de la validation (la forme 2 scelle la sortie) et un préalable : une sortie dont le module refuse le calcul retient
+  la validation ;
+- une garde sur `immobilisations` : une acquisition déplacée après la sortie, ou un cumul repris posé après elle, se refuse.
+
+## 7. Les questions au cabinet
+
+Chacune a sa recommandation ; le module suit la recommandation en attendant.
+
+- **SORTIE-Q1 — Le jour de la sortie est-il amorti ?** Le BOFiP (§ 90) compte cinq mois pour une cession au 1er juin. (A) non,
+  la veille seulement (recommandée, le module) ; (B) oui, le jour compris.
+- **SORTIE-Q2 — Le cadre II d'un bien mixte** : colonnes 1 à 4 du bien entier, la quote-part sur le résultat seul (A, recommandée,
+  ce que fait le § 100) ; ou toutes les colonnes à la part professionnelle (B).
+- **SORTIE-Q3 — « Déduits » ou « pratiqués » ?** La loi et le BOFiP disent « déduits » pour le partage court / long terme ; la
+  notice dit « à hauteur des amortissements pratiqués ». (A) déduits (recommandée, le module) ; (B) pratiqués.
+- **SORTIE-Q4 — Le barème** : les années sous le barème, l'amortissement normal réputé déduit (A, recommandée, § 530) ; ou rien
+  de déduit ces années (B).
+- **SORTIE-Q5 — Le cumul repris** : réputé déduit sauf si le cabinet dit une part (A, recommandée) ; ou toujours dit (B).
+- **SORTIE-Q6 — Les recettes de 151 septies** : la case AD des deux 2035 précédentes validées (A, recommandée) ; ou saisies par le
+  cabinet (B), pour un dossier repris sans ses 2035.
+- **SORTIE-Q7 — Les cinq ans** : au 31 décembre de l'année de sortie, depuis le début d'activité de Cotisations (A, recommandée,
+  § 150) ; ou saisis (B).
+- **SORTIE-Q8 — Où garder le choix de l'exonération ?** Une colonne de la sortie (A) ; ou `saisies_2035` (B, recommandée : c'est
+  une case de la déclaration, CQ, figée avec elle).
+- **SORTIE-Q9 — Les écritures de la sortie** : au FEC dès la sortie, sous des rôles neufs (A, recommandée) ; ou hors du FEC, la
+  2035 seule (B).
+- **SORTIE-Q10 — L'étalement sur trois ans d'une plus-value nette à court terme** (option, § 80 à 130) : plus tard, dit à l'écran
+  comme non traité (A, recommandée) ; ou dès SORTIE3 (B).
