@@ -5,6 +5,7 @@ import { messageErreur } from '../../lib/messageErreur'
 import type { SauvegardeDeLOnglet } from '../../lib/avantLaSuppression'
 import { raisonDeNePasAttester, type Attestation } from '../../lib/sauvegardesTelechargees'
 import { attesterLaSauvegardeDuDossier } from '../../lib/sauvegardesTelechargeesLecture'
+import { accorderLeGroupe } from '../../lib/pluriel'
 
 // La sauvegarde des données d'un dossier, sous forme de fichier qui QUITTE la plateforme.
 //
@@ -148,7 +149,7 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
               autant l'apprendre maintenant, tant qu'il est encore temps de comprendre pourquoi. */}
           {manifeste.liensPerdus.length > 0 && (
             <p className="error-text">
-              {manifeste.liensPerdus.length} lien(s) de cette sauvegarde pointent une ligne qu'elle ne
+              {accorderLeGroupe(manifeste.liensPerdus.length, 'lien[s] de cette sauvegarde [pointe|pointent] une ligne qu\'elle ne')}{' '}
               contient pas — elle ne pourra pas être restaurée en l'état. Premier :{' '}
               {manifeste.liensPerdus[0].table}.{manifeste.liensPerdus[0].colonne} →{' '}
               {manifeste.liensPerdus[0].parent}.
@@ -167,8 +168,7 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
               ))}
               {manifeste.comptes.obligatoires.length > 0 && (
                 <li>
-                  La restauration exigera {manifeste.comptes.obligatoires.length} compte(s)
-                  utilisateur(s) existants : sans eux, les accès clients, les affectations d'équipe et
+                  La restauration exigera {accorderLeGroupe(manifeste.comptes.obligatoires.length, 'compte[s] utilisateur[s] existant[s] : sans [lui|eux]')}, les accès clients, les affectations d'équipe et
                   l'historique des packs ne se réinsèrent pas.
                 </li>
               )}

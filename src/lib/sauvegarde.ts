@@ -57,6 +57,7 @@ import { REGLAGES_D_EXPORT_PREVUS, TABLES_DES_REGLAGES_D_EXPORT } from './reglag
 import { REMPLACEMENT_DES_JOURNEES_PREVU, TABLES_DES_REMPLACEMENTS_ASSURANCE_MALADIE } from './remplacementDesJourneesAssuranceMaladie'
 import { CONSOMMATION_TENUE_PAR_LA_FONCTION, TABLES_DES_CONSOMMATIONS } from './consommationDeLAssistant'
 import { SAUVEGARDES_TELECHARGEES_PREVUES, TABLES_DES_SAUVEGARDES_TELECHARGEES } from './sauvegardesTelechargees'
+import { accorderLeGroupe } from './pluriel'
 
 /** Une relation de clé étrangère, telle que Postgres la déclare. */
 export interface Relation {
@@ -2546,14 +2547,14 @@ export interface BilanDesAnciennesNotes {
 
 export function phrasesDesAnciennesNotes(bilan: BilanDesAnciennesNotes): string[] {
   if (bilan.annotees === 0) return []
-  const phrases = [`${bilan.annotees} note(s) des anciennes colonnes des pièces et des documents : la restauration ne les `
+  const phrases = [`${accorderLeGroupe(bilan.annotees, "note[s] des anciennes colonnes des pièces et des documents : la restauration ne [l'|les ]")}`
     + 'écrit plus, seules les notes internes se restaurent.']
   if (bilan.dejaGardees > 0) phrases.push(`${bilan.dejaGardees} déjà dans les notes internes de la sauvegarde, au caractère près : rien ne se perd.`)
-  if (bilan.recopiees > 0) phrases.push(`${bilan.recopiees} recopiée(s) dans les notes internes : leur cible n'en avait pas.`)
-  if (bilan.remplacees > 0) phrases.push(`${bilan.remplacees} remplacée(s) par la note interne reprise depuis, qui fait foi.`)
+  if (bilan.recopiees > 0) phrases.push(accorderLeGroupe(bilan.recopiees, "recopiée[s] dans les notes internes : [sa|leur] cible n'en avait pas."))
+  if (bilan.remplacees > 0) phrases.push(accorderLeGroupe(bilan.remplacees, 'remplacée[s] par la note interne reprise depuis, qui fait foi.'))
   if (bilan.perdues > 0) {
-    phrases.push(`${bilan.perdues} perdue(s) : leur cible porte une note interne au texte différent, jamais reprise — le `
-      + "texte de l'ancienne colonne ne sera pas restauré.")
+    phrases.push(accorderLeGroupe(bilan.perdues, 'perdue[s] : [sa|leur] cible porte une note interne au texte différent, jamais reprise — le '
+      + "texte de l'ancienne colonne ne sera pas restauré."))
   }
   return phrases
 }

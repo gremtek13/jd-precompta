@@ -14,6 +14,7 @@ import {
 import { optionCitee, optionsDeCitation, piecesCitablesParUneRegularisation, type Citation, type JustificatifsDuDossier } from '../../lib/justificatifsDeLInventaire'
 import type { OperationInventaire } from '../../lib/types'
 import ChoixDuJustificatif from './ChoixDuJustificatif'
+import { accorderLeGroupe } from '../../lib/pluriel'
 
 // LES RÉGULARISATIONS REPRISES D'UNE BALANCE, DANS L'ONGLET INVENTAIRE (ligne 35, INV3-Q2 (A) ; docs/conceptions/35-inventaire.md,
 // § 11). Montée par l'onglet sur le PREMIER exercice du dossier seulement, celui qu'ouvre sa balance reprise. Une balance reprise au
@@ -122,7 +123,7 @@ export default function RegularisationsReprises(p: Props) {
         ) : (
           <>
             <p style={{ margin: '0 0 4px', color: 'var(--color-warning)' }}>
-              La validation de l’exercice {exercice} retiendra {retenus.length} compte(s) repris que les extournes ne soldent pas :
+              La validation de l’exercice {exercice} retiendra {accorderLeGroupe(retenus.length, 'compte[s] repris')} que les extournes ne soldent pas :
             </p>
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               {retenus.map((c) => (

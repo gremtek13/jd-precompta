@@ -36,11 +36,11 @@ describe('le dossier partiel', () => {
   it('la confirmation nomme le dossier, compte ce qui part, et dit ce qui reste', () => {
     const texte = descriptionDuRetrait(partiel)
     expect(texte).toMatch(/^Cette action supprime définitivement le dossier « Cabinet Martin » \(d1\)/)
-    expect(texte).toMatch(/les 3 ligne\(s\) déjà réinsérées sur 2 table\(s\)\./)
+    expect(texte).toMatch(/3 lignes déjà réinsérées sur 2 tables\./)
     expect(texte).toMatch(/Le stockage n'est pas touché/)
     expect(texte).toMatch(/la restauration pourra repartir/)
     expect(texte).not.toMatch(/communes à tous les dossiers/)
-    expect(descriptionDuRetrait({ ...partiel, partageesEcrites: 2 })).toMatch(/2 ligne\(s\) communes à tous les dossiers .* restent/)
+    expect(descriptionDuRetrait({ ...partiel, partageesEcrites: 2 })).toMatch(/2 lignes communes à tous les dossiers .* restent/)
   })
 
   it('le message d’après le retrait', () => {

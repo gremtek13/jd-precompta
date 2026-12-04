@@ -85,7 +85,7 @@ afterEach(() => { vi.restoreAllMocks() })
 
 async function cocherLeDossier() {
   render(<MemoryRouter><EquipePage /></MemoryRouter>)
-  const gerer = await screen.findByRole('button', { name: /dossier\(s\) — gérer/ })
+  const gerer = await screen.findByRole('button', { name: /dossiers? — gérer/ })
   await act(async () => { gerer.click() })
   const caseDossier = screen.getByRole('checkbox', { name: 'Dossier fictif' })
   await act(async () => { fireEvent.click(caseDossier) })

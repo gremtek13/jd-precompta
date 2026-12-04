@@ -1206,11 +1206,11 @@ describe('les anciennes colonnes des notes internes', () => {
     expect(refus).toEqual([])
     for (const table of ['pieces', 'documents_divers']) for (const ligne of contenu[table]) expect(ligne).not.toHaveProperty('notes')
     expect(phrasesDesAnciennesNotes(bilan)).toEqual([
-      '5 note(s) des anciennes colonnes des pièces et des documents : la restauration ne les écrit plus, seules les notes internes se restaurent.',
+      '5 notes des anciennes colonnes des pièces et des documents : la restauration ne les écrit plus, seules les notes internes se restaurent.',
       '2 déjà dans les notes internes de la sauvegarde, au caractère près : rien ne se perd.',
-      '1 recopiée(s) dans les notes internes : leur cible n\'en avait pas.',
-      '1 remplacée(s) par la note interne reprise depuis, qui fait foi.',
-      '1 perdue(s) : leur cible porte une note interne au texte différent, jamais reprise — le texte de l\'ancienne colonne ne sera pas restauré.',
+      '1 recopiée dans les notes internes : sa cible n\'en avait pas.',
+      '1 remplacée par la note interne reprise depuis, qui fait foi.',
+      '1 perdue : sa cible porte une note interne au texte différent, jamais reprise — le texte de l\'ancienne colonne ne sera pas restauré.',
     ])
     // Une sauvegarde faite après la suppression ne porte plus la clé : rien à dire.
     const apres = sansAnciennesNotes({ pieces: [{ id: 'p1', dossier_id: 'd1' }], documents_divers: [{ id: 'doc1', dossier_id: 'd1' }] })

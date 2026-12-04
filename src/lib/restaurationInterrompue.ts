@@ -18,6 +18,7 @@
 
 import { CODES_DES_CLIENTS_PREVUS } from './codesDesClients'
 import { FACTURES_ASSURANCE_MALADIE_EN_BASE } from './importDuFactureAssuranceMaladie'
+import { accorder, accorderLeGroupe } from './pluriel'
 
 /** Le dossier qu'une tentative de restauration a créé puis laissé inachevé. */
 export interface DossierPartiel {
@@ -65,14 +66,14 @@ export function descriptionDuRetrait(partiel: DossierPartiel): string {
   const phrases = [
     `Cette action supprime définitivement le dossier « ${nomDuDossierPartiel(partiel)} » (${partiel.id}), que cette ` +
       'restauration vient de créer et n\'a pas achevée, avec tout ce qui lui est rattaché : ' +
-      `les ${lignes} ligne(s) déjà réinsérées sur ${tables.length} table(s).`,
+      `${accorderLeGroupe(lignes, 'ligne[s] déjà réinsérée[s]')} sur ${accorder(tables.length, 'table')}.`,
     'Le stockage n\'est pas touché : la tentative s\'est arrêtée avant d\'y déposer quoi que ce soit, et les fichiers déjà ' +
       'rangés sous ce dossier (ses pièces, que la sauvegarde ne porte pas) sont ceux que la restauration vient rejoindre.',
   ]
   if (partiel.partageesEcrites > 0) {
     phrases.push(
-      `${partiel.partageesEcrites} ligne(s) communes à tous les dossiers (catégories, natures d'immobilisation), réinsérées ` +
-        'par cette tentative, restent : elles ne lui appartiennent pas, et la prochaine tentative les retrouvera telles quelles.',
+      accorderLeGroupe(partiel.partageesEcrites, "ligne[s] commune[s] à tous les dossiers (catégories, natures d'immobilisation), réinsérée[s] " +
+        'par cette tentative, [reste|restent] : [elle ne lui appartient|elles ne lui appartiennent] pas, et la prochaine tentative [la retrouvera telle quelle|les retrouvera telles quelles].'),
     )
   }
   phrases.push('Le fichier de sauvegarde ne change pas : la restauration pourra repartir une fois le dossier retiré.')

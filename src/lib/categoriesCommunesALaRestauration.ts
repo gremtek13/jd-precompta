@@ -20,6 +20,7 @@
 // qu'il a lu.
 
 import { estLignePartagee, identiteLigne } from './sauvegarde'
+import { accorderLeGroupe, formeDuGroupe } from './pluriel'
 
 type Ligne = Record<string, unknown>
 
@@ -67,8 +68,8 @@ export function refusDesCategoriesCommunes(
   }
   if (codes.length === 0) return []
   return [
-    `La sauvegarde porte ${codes.length} catégorie(s) commune(s) absente(s) de cette base sous leur identifiant, alors que ` +
-      `leur code y existe déjà sous un autre : ${codes.map((c) => `« ${c} »`).join(', ')}. Les réinsérer doublerait ces ` +
-      `catégories pour tous les dossiers (la base ne heurte pas deux codes communs). ${REMEDE_DES_CATEGORIES_COMMUNES}`,
+    `La sauvegarde porte ${accorderLeGroupe(codes.length, 'catégorie[s] commune[s] absente[s] de cette base sous [son|leur] identifiant, alors que [son|leur] code y existe déjà sous un autre')} ` +
+      `: ${codes.map((c) => `« ${c} »`).join(', ')}. ${formeDuGroupe(codes.length, '[La|Les] réinsérer doublerait [cette catégorie|ces catégories]')} ` +
+      `pour tous les dossiers (la base ne heurte pas deux codes communs). ${REMEDE_DES_CATEGORIES_COMMUNES}`,
   ]
 }

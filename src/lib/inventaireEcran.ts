@@ -13,6 +13,7 @@ import {
   ligneDeLaCitation, refusDeLaCitationDUneProvision, refusDeLaPieceDUneRegularisation, type Citation, type JustificatifsDuDossier,
 } from './justificatifsDeLInventaire'
 import type { InventaireDeclare, ModeComptable, OperationInventaire, Provision, EcritureBrouillon } from './types'
+import { accorder, accorderLeGroupe } from './pluriel'
 
 // L'ÉCRAN DE L'INVENTAIRE, SA LOGIQUE (ligne 35, lot INV5 ; docs/conceptions/35-inventaire.md, § 5.7). Un module PUR : l'onglet
 // (src/pages/dossier/InventaireTab.tsx) appelle, affiche et pose les verrous ; ici se décident ce que la saisie TELLE QU'ELLE
@@ -304,7 +305,7 @@ export function propositionDuProrata(f: FormulaireDeRegularisation, ctx: Pick<Co
   const methode = prorata.methode === 'jours_reels' ? 'jours réels' : 'mois de trente jours'
   return {
     etat: 'proposee', centimes: prorata.centimes,
-    phrase: `${prorata.joursApres} jour(s) sur ${prorata.joursDeLaPeriode} courent après le 31/12/${ctx.exercice} (${methode}) : `
+    phrase: `${accorderLeGroupe(prorata.joursApres, `jour[s] sur ${prorata.joursDeLaPeriode} [court|courent] après le 31/12/${ctx.exercice} (${methode})`)} : `
       + `${euros(prorata.centimes)} proposés.`,
   }
 }
@@ -552,7 +553,7 @@ export function refusDuRetraitDeLaDeclarationALEcran(x: InventaireDeclare, ctx: 
 
 export const confirmationDeLaDeclaration = (exercice: number, nbRegularisations: number, nbProvisions: number): string =>
   `Déclarer l’inventaire de l’exercice ${exercice} fait ?\n`
-  + `Il porte ${nbRegularisations} régularisation(s) et ${nbProvisions} provision(s) ouverte(s) : aucune régularisation oubliée. `
+  + `Il porte ${accorder(nbRegularisations, 'régularisation')} et ${accorderLeGroupe(nbProvisions, 'provision[s] ouverte[s]')} : aucune régularisation oubliée. `
   + 'La déclaration se retire tant que l’exercice n’est pas validé ; la validation de l’exercice l’attend.'
 
 export const confirmationDuRetraitDeLaDeclaration = (exercice: number): string =>

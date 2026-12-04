@@ -6,6 +6,7 @@ import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
 import { lireLesSoldesReportes } from './soldesReportesLecture'
 import { supabase } from './supabase'
+import { accorderLeGroupe } from './pluriel'
 
 // LA LECTURE DE L'AFFECTATION DU RÉSULTAT (ligne 45, lot AFF4), pour la carte de l'onglet Clôture : tout ce que `lib/
 // affectationEcran.ts` juge, lu EN ENTIER, ou rien. Ne rejette jamais : une lecture refusée, partielle, ou qui ne se croit pas
@@ -45,7 +46,7 @@ export async function lireLesComptesDeLAffectation(
   }
   const absents = ROLES_LUS.filter((r) => !lus.has(r))
   if (absents.length > 0) {
-    return { comptes: null, motif: `plan comptable incomplet : ${absents.length} rôle(s) de l’affectation absent(s) (${absents.join(', ')})` }
+    return { comptes: null, motif: `plan comptable incomplet : ${accorderLeGroupe(absents.length, 'rôle[s] de l’affectation absent[s]')} (${absents.join(', ')})` }
   }
   return { comptes: Object.fromEntries(ROLES_LUS.map((r) => [r, lus.get(r)!])) as unknown as ComptesDeLAffectation, motif: null }
 }

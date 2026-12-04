@@ -16,6 +16,7 @@ import { messageErreur } from '../../lib/messageErreur'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { dateFigee } from '../../lib/validationExercice'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
 
 // Les virements entre le compte pro et le compte personnel de l'exploitant, marqués depuis l'onglet
 // Banque (bouton « Mouvement personnel » sur un mouvement non rapproché) : ses prélèvements, et ses
@@ -119,8 +120,8 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
       }
       if (echecs.length > 0) {
         window.alert(
-          `${aEcrire.length - echecs.length} virement(s) écrit(s) sur ${aEcrire.length}. `
-          + `${echecs.length} n’ont pas pu l’être : ${echecs[0]}`,
+          `${accorderLeGroupe(aEcrire.length - echecs.length, 'virement[s] écrit[s]')} sur ${aEcrire.length}. `
+          + `${accorderLeGroupe(echecs.length, '[n’a|n’ont] pas pu l’être')} : ${echecs[0]}`,
         )
       }
       await load()
@@ -228,7 +229,7 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
               d'être lue, puis emporte ses voisines (voir `detailPiecesSansDate`). */}
           {apports.length > 0 && (
             <p className="muted" style={{ marginTop: 8, marginBottom: 0, color: 'var(--color-danger)' }}>
-              {apports.length} mouvement(s) ENTRANT(s), pour {formatMoney(totalApports)}, ne sont pas
+              {accorderLeGroupe(apports.length, 'mouvement[s] ENTRANT[S]')}, pour {formatMoney(totalApports)}, {formeDuGroupe(apports.length, '[n’est|ne sont]')} pas
               comptés ci-dessus : un virement <em>vers</em> le compte pro est un apport, pas un
               prélèvement — il crédite le compte {compte}. Vérifiez ce marquage dans l'onglet Banque : un
               encaissement classé ici par erreur manquerait aux recettes.

@@ -100,6 +100,7 @@ import {
 } from '../../lib/facturesSources'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { typo } from '../../lib/typographie'
+import { accorderLeGroupe } from '../../lib/pluriel'
 
 // Aucune facture source : celles d'un dossier qui n'a pas basculé (étape VF6a). La base refuse qu'une facture y soit source
 // de sa vente (`fixer_source_de_la_vente`), et qu'un dossier qui en porte une revienne en arrière
@@ -2122,8 +2123,7 @@ export default function EcrituresTab({
           son mouvement, qui ne se sait pas. Nommées plutôt que tues ; jamais drapeau baissé. */}
       {generation.banquesInconnues.length > 0 && brouillonIncomplet === null && (
         <p className="error-text">
-          {generation.banquesInconnues.length} pièce(s) sans écriture attendent de savoir sur quel compte de banque s’écrit leur
-          paiement, et la génération ne les écrit pas : {generation.banquesInconnues[0].refus}
+          {accorderLeGroupe(generation.banquesInconnues.length, 'pièce[s] sans écriture [attend|attendent] de savoir sur quel compte de banque s’écrit [son|leur] paiement, et la génération ne [la|les] écrit pas')} : {generation.banquesInconnues[0].refus}
         </p>
       )}
 

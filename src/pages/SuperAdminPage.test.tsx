@@ -318,7 +318,7 @@ describe('SuperAdminPage — la consommation de l’assistant', () => {
     faux.tenue = true
     faux.consommations = [{ cabinet_id: 'a', tokens_entree: -1, tokens_sortie: 0, tokens_entree_depuis: 0, tokens_sortie_depuis: 0 }]
     await act(async () => { render(<SuperAdminPage />) })
-    expect(document.body.textContent).toContain('la consommation de 1 cabinet(s) ne se lit pas')
+    expect(document.body.textContent).toContain('la consommation de 1 cabinet ne se lit pas')
   })
 
   it('drapeau levé, la lecture refusée : le bandeau dit son motif', async () => {

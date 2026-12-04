@@ -10,6 +10,7 @@ import type { BlocDuPdf } from './lettresDeMissionVue'
 import { referenceDeLInventaire } from './pieceDeLInventaire'
 import { champCsv } from './pisteAudit'
 import type { OperationInventaire } from './types'
+import { accorder } from './pluriel'
 
 // L'ÉTAT D'INVENTAIRE D'UN EXERCICE (ligne 35, INV5 ; docs/conceptions/35-inventaire.md, § 3.3) : la pièce justificative des
 // écritures d'inventaire — « Inventaire AAAA » (`referenceDeLInventaire`), au FEC —, que l'application PRODUIT, en PDF et en CSV :
@@ -68,7 +69,7 @@ function calculDUneRegularisation(o: OperationInventaire): string {
       { montantCentimes: o.montant_centimes, debut: o.periode_debut, fin: o.periode_fin, exercice: o.exercice }, CHOIX_DU_CABINET.methodeDuProrata,
     )
     if (prorata.ok) {
-      return `Période de ${prorata.joursDeLaPeriode} jour(s), dont ${prorata.joursApres} après le 31/12/${o.exercice} (jours réels) ; `
+      return `Période de ${accorder(prorata.joursDeLaPeriode, 'jour')}, dont ${prorata.joursApres} après le 31/12/${o.exercice} (jours réels) ; `
         + `montant constaté d’avance, confirmé par le cabinet : ${euros(o.montant_centimes)}.`
     }
   }

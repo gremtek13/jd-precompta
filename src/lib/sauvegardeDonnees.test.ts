@@ -631,7 +631,7 @@ describe('restauration', () => {
     drapeauHr.prevus = false
     try {
       await expect(restaurerSauvegarde(sauvegardeDuDossierDuCabinet())).rejects.toThrow(
-        /Restauration refusée, rien n'a été écrit :\n- La sauvegarde porte 1 ligne\(s\) de « honoraires_factures » [^\n]*\n- La sauvegarde porte 1 ligne\(s\) de « honoraires_deposes »/)
+        /Restauration refusée, rien n'a été écrit :\n- La sauvegarde porte 1 ligne de « honoraires_factures » [^\n]*\n- La sauvegarde porte 1 ligne de « honoraires_deposes »/)
     } finally {
       drapeauHr.prevus = true
     }
@@ -703,7 +703,7 @@ describe('restauration', () => {
       const sauvegarde = await sauvegardeAvecUneCommune()
       base.tables.categories = [{ id: 'c-graine', dossier_id: null, code: 'achats', nom: 'Achats fournisseurs' }]
       await expect(restaurerSauvegarde(sauvegarde)).rejects.toThrow(
-        /Restauration refusée, rien n'a été écrit :\n- La sauvegarde porte 1 catégorie\(s\) commune\(s\) [^\n]*« achats »[^\n]*categories_communes\.sql/)
+        /Restauration refusée, rien n'a été écrit :\n- La sauvegarde porte 1 catégorie commune [^\n]*« achats »[^\n]*categories_communes\.sql/)
       expect(ecritures).toEqual([])
       expect(base.tables.categories).toHaveLength(1)
     })

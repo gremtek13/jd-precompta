@@ -1,3 +1,4 @@
+import { accorder } from './pluriel'
 // LES HONORAIRES DU DOSSIER DU CABINET À LA RESTAURATION (ligne 47, LM7 et LM8 ; HR-Q1, relecture adverse du 28/11/2026).
 // Module PUR (aucun appel). Le récit : HISTORIQUE.md, « 28/11/2026 — LA RELECTURE ADVERSE DES HONORAIRES DU CABINET ».
 //
@@ -31,7 +32,7 @@ export function refusDesHonorairesALaRestauration(
   return TABLES_GARDEES_PAR_LA_DESIGNATION.flatMap((table) => {
     const n = contenu[table]?.length ?? 0
     if (n === 0) return []
-    return [`La sauvegarde porte ${n} ligne(s) de « ${table} » : c'est celle d'un dossier du cabinet, et la base ne réinsère `
+    return [`La sauvegarde porte ${accorder(n, 'ligne')} de « ${table} » : c'est celle d'un dossier du cabinet, et la base ne réinsère `
       + 'ses honoraires que dans le dossier qu\'elle désigne, ce qu\'un dossier restauré n\'est pas encore. La restauration '
       + 's\'arrêterait à elles, le dossier à moitié écrit : elle attend la migration honoraires_restaures_avant_la_designation.']
   })

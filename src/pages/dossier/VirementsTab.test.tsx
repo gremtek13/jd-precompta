@@ -181,7 +181,7 @@ describe('VirementsTab — le total prélevé', () => {
     await screen.findByText(MONTANT('1 000,00 €'))
     expect(screen.queryAllByText(MONTANT('1 300,00 €'))).toHaveLength(0)
     // Et l'apport n'est pas simplement écarté en silence : il est dit, avec son montant.
-    const mention = screen.getByText(/mouvement\(s\) ENTRANT\(s\)/)
+    const mention = screen.getByText(/mouvement ENTRANT/)
     expect(mention.textContent).toMatch(/300,00/)
   })
 
@@ -196,7 +196,7 @@ describe('VirementsTab — le total prélevé', () => {
     // Ancré sur la ligne elle-même : sans ancre, un écran encore en chargement rendrait le test vert
     // pour une raison fausse.
     await screen.findByText('VIREMENT COMPTE PERSO')
-    expect(screen.queryAllByText(/mouvement\(s\) ENTRANT\(s\)/)).toHaveLength(0)
+    expect(screen.queryAllByText(/mouvement ENTRANT/)).toHaveLength(0)
   })
 })
 
@@ -354,7 +354,7 @@ describe('VirementsTab — les mouvements personnels sans écriture', () => {
     const ecrire = await screen.findByRole('button', { name: 'Écrire ce virement' })
     await act(async () => { ecrire.click() })
     await waitFor(() => expect(alerte).toHaveBeenCalled())
-    expect(alerte.mock.calls[0][0]).toMatch(/0 virement\(s\) écrit\(s\) sur 1/)
+    expect(alerte.mock.calls[0][0]).toMatch(/0 virement écrit sur 1/)
     expect(alerte.mock.calls[0][0]).toMatch(/elle ne se remplace plus/)
     // Le bouton revient : un nouvel essai reste possible.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Écrire ce virement' }).hasAttribute('disabled')).toBe(false))

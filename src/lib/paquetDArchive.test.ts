@@ -181,7 +181,7 @@ describe('le paquet d’archive d’un exercice validé', () => {
   it('une pièce citée sans original, ou un original que l’exercice ne cite pas, refuse le paquet', async () => {
     const e = await entrees()
     expect(await fabriquerLePaquet({ ...e, originaux: [e.originaux[0]] }))
-      .toMatchObject({ ok: false, message: expect.stringContaining('1 pièce(s) citée(s)') })
+      .toMatchObject({ ok: false, message: expect.stringContaining('1 pièce citée') })
     expect(await fabriquerLePaquet({ ...e, piecesCitees: [e.originaux[0].piece.id] }))
       .toMatchObject({ ok: false, message: expect.stringContaining('ne cite pas') })
   })

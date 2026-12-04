@@ -6,6 +6,7 @@ import { INVENTAIRE_PREVU } from './inventaire'
 import {
   INVENTAIRE_DU_PAQUET_SANS_OBJET, piecesCiteesParLExercice, type ExerciceDuPaquet, type InventaireDuPaquet, type OriginalLu, type PieceDuPaquet,
 } from './paquetDArchive'
+import { accorderLeGroupe } from './pluriel'
 
 // LA LECTURE DU PAQUET D'ARCHIVE (ligne 44, INAL3a) : tout ce que `fabriquerLePaquet` (lib/paquetDArchive.ts, pur) reçoit,
 // hors du FEC, que l'onglet Écritures calcule. Elle ne rejette jamais : une lecture partielle, refusée ou rompue rend un
@@ -84,7 +85,7 @@ export async function lireLePaquetSelon(dossierId: string, annee: number, invent
     if (!pieces.complete) return refus(`les pièces du dossier sont lues en partie (${pieces.motif}).`)
     const aLire = pieces.lignes.filter((p) => citees.has(p.id))
     if (aLire.length !== piecesCitees.length) {
-      return refus(`${piecesCitees.length - aLire.length} pièce(s) citée(s) par l’exercice sont introuvables.`)
+      return refus(accorderLeGroupe(piecesCitees.length - aLire.length, 'pièce[s] citée[s] par l’exercice [est introuvable|sont introuvables].'))
     }
 
     // Les originaux, l'un après l'autre : le premier qui ne se lit pas arrête tout.

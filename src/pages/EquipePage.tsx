@@ -16,6 +16,7 @@ import {
 import { LONGUEUR_MINIMALE_MOT_DE_PASSE, REGLE_DU_MOT_DE_PASSE, refusDeLaRegle } from '../lib/recuperationMotDePasse'
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { AUCUNE_LIGNE_RETIREE } from '../lib/versionLue'
+import { accorder } from '../lib/pluriel'
 
 // Gestion de l'équipe du cabinet — réservée aux chefs de cabinet (voir Layout, lien affiché seulement
 // si estChef) : un "comptable en chef" voit tous les dossiers du cabinet, un simple "comptable"
@@ -290,7 +291,7 @@ export default function EquipePage() {
                       <span className="muted">Tous (chef)</span>
                     ) : (
                       <button type="button" className="btn btn-outline btn-sm" onClick={() => setGestionDossiersDe(m)}>
-                        {dossiersAssignesA(m.user_id).size} dossier(s) — gérer
+                        {accorder(dossiersAssignesA(m.user_id).size, 'dossier')} — gérer
                       </button>
                     )}
                   </td>

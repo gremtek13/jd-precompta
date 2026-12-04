@@ -797,7 +797,7 @@ describe('les périodes', () => {
       const octobre = lignesDe(TABLE_ACHATS).find((l) => l.textContent?.includes('octobre 2027'))
       expect(octobre?.textContent).toContain('Déclarée le 05/11/2027')
       expect(octobre?.textContent).toContain('à jour')
-      expect(paragraphe(/^Déclarée le 05\/11\/2027 sur Plateforme fictive \(initiale\), 1 opération\(s\)\. Empreinte du contenu figé : b{16}… — Déposée par le cabinet\.$/)).toHaveLength(1)
+      expect(paragraphe(/^Déclarée le 05\/11\/2027 sur Plateforme fictive \(initiale\), 1 opération\. Empreinte du contenu figé : b{16}… — Déposée par le cabinet\.$/)).toHaveLength(1)
       expect(screen.queryByLabelText(/Plateforme sur laquelle/)).toBeNull()
       expect(plateformeApres()).toBe('')
     })
@@ -889,7 +889,7 @@ describe('les périodes', () => {
 
     it('à jour : le bloc de la déclaration et son empreinte, aucun geste', async () => {
       await monterDeclaree()
-      expect(paragraphe(/^Déclarée le 02\/11\/2027 sur Plateforme fictive \(initiale\), 1 opération\(s\)\. Empreinte du contenu figé : a{16}…$/)).toHaveLength(1)
+      expect(paragraphe(/^Déclarée le 02\/11\/2027 sur Plateforme fictive \(initiale\), 1 opération\. Empreinte du contenu figé : a{16}…$/)).toHaveLength(1)
       expect(screen.queryByRole('heading', { name: 'À rectifier' })).toBeNull()
       expect(screen.queryByLabelText(/Plateforme sur laquelle/)).toBeNull()
     })
@@ -925,8 +925,8 @@ describe('les périodes', () => {
       // La chaîne : la rectificative active, l’initiale remplacée.
       const historique = screen.getByRole('heading', { name: 'Historique de la période' }).nextElementSibling as HTMLElement
       expect(within(historique).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-        'Rectificative du 05/11/2027 sur Autre plateforme, 1 opération(s) — active.',
-        'Initiale du 02/11/2027 sur Plateforme fictive, 1 opération(s) — remplacée.',
+        'Rectificative du 05/11/2027 sur Autre plateforme, 1 opération — active.',
+        'Initiale du 02/11/2027 sur Plateforme fictive, 1 opération — remplacée.',
       ])
     })
 

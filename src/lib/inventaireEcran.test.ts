@@ -211,7 +211,7 @@ describe('le prorata proposé, jamais imposé', () => {
     const attendu = prorataApresLaCloture({ montantCentimes: 240_000, debut: '2025-07-01', fin: '2026-06-30', exercice: 2025 }, 'jours_reels')
     if (!attendu.ok || p === null || p.etat !== 'proposee') throw new Error('proposition attendue')
     expect(p.centimes).toBe(attendu.centimes)
-    expect(p.phrase).toContain(`${attendu.joursApres} jour(s) sur ${attendu.joursDeLaPeriode}`)
+    expect(p.phrase).toContain(`${attendu.joursApres} jours sur ${attendu.joursDeLaPeriode} courent`)
     expect(p.phrase).toContain('jours réels')
   })
 

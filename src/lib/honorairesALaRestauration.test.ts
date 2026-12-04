@@ -23,7 +23,7 @@ describe('les honoraires du dossier du cabinet à la restauration (HR-Q1)', () =
     const contenu = { honoraires_factures: [{}, {}], honoraires_deposes: [], pieces: [{}] }
     const refus = refusDesHonorairesALaRestauration(contenu, false)
     expect(refus).toHaveLength(1)
-    expect(refus[0]).toContain('2 ligne(s) de « honoraires_factures »')
+    expect(refus[0]).toContain('2 lignes de « honoraires_factures »')
     expect(refus[0]).toContain('honoraires_restaures_avant_la_designation')
     expect(refusDesHonorairesALaRestauration({ pieces: [{}] }, false)).toEqual([])
     expect(refusDesHonorairesALaRestauration({ honoraires_deposes: [{}] }, false)[0]).toContain('« honoraires_deposes »')

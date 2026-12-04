@@ -30,7 +30,7 @@ describe('refusDesCategoriesCommunes', () => {
     const lignes = [{ id: 'graine-1', dossier_id: null, code: 'achats' }, { id: 'graine-2', dossier_id: null, code: 'honoraires' }]
     const refus = refusDesCategoriesCommunes([achats, honoraires, { ...achats, id: 'c-prod-3' }], { lue: true, lignes })
     expect(refus).toHaveLength(1)
-    expect(refus[0]).toContain('2 catégorie(s) commune(s)')
+    expect(refus[0]).toContain('2 catégories communes')
     expect(refus[0]).toContain('« achats », « honoraires »')
     expect(refus[0]).toContain(REMEDE_DES_CATEGORIES_COMMUNES)
   })

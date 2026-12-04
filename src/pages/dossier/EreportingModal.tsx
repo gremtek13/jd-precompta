@@ -33,6 +33,7 @@ import {
 import { EXONERATIONS, STATUTS_TVA } from '../../lib/statutTva'
 import type { PeriodiciteTva, RegimeEreporting, StatutTva } from '../../lib/types'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { accorder } from '../../lib/pluriel'
 
 // LA FENÊTRE DE L'E-REPORTING (ligne 28.5, étape e5c, phase C) : le régime que le dossier a déclaré à sa plateforme et son
 // histoire, les périodes à déclarer — objet par objet : achats à un fournisseur établi hors de France, ventes à des
@@ -694,7 +695,7 @@ function DetailDeLaLigne({
         <>
           <p>
             Déclarée le {formatDate(active.cree_le)} sur {active.plateforme} ({active.type_transmission === 'RE' ? 'rectificative' : 'initiale'}),{' '}
-            {active.nb_operations} opération(s). Empreinte du contenu figé : <span className="nom-fichier">{active.empreinte.slice(0, 16)}…</span>
+            {accorder(active.nb_operations, 'opération')}. Empreinte du contenu figé : <span className="nom-fichier">{active.empreinte.slice(0, 16)}…</span>
             {active.note && <> — <span className="note-declaration">{active.note}</span></>}
           </p>
           {etat && etat.etat === 'a_rectifier' && (
@@ -769,7 +770,7 @@ function DetailDeLaLigne({
           <ul>
             {chaine.map((d) => (
               <li key={d.id}>
-                {d.type_transmission === 'RE' ? 'Rectificative' : 'Initiale'} du {formatDate(d.cree_le)} sur {d.plateforme}, {d.nb_operations} opération(s)
+                {d.type_transmission === 'RE' ? 'Rectificative' : 'Initiale'} du {formatDate(d.cree_le)} sur {d.plateforme}, {accorder(d.nb_operations, 'opération')}
                 {d.etat === 'remplacee' ? ' — remplacée' : ' — active'}.
               </li>
             ))}
