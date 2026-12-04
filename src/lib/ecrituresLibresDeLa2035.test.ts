@@ -18,6 +18,7 @@ import { recettesFactureesVides, ventesFactureesVides } from '../test/ventesFact
 import { pieceDeVente } from '../test/dossierBascule'
 import { CATEGORIES_CITEES, composerLeDossier, contenuDeLaSauvegarde, controlesDuDossier } from '../test/dossierDeDemonstration'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 const CABINET = 'ca000000-0000-4000-8000-000000000001'
 
@@ -213,7 +214,7 @@ describe('EL4 — la situation intermédiaire et l’estimation lisent les même
   const situation = (libres: EcrituresLibresDesExports = ECRITURES_LIBRES_ABSENTES, mode: 'tresorerie' | 'engagement' = 'tresorerie') =>
     calculerSituationIntermediaire(
       [], [], [], [], '2025-01-01', '2025-09-30', false, new Map(), mode, [], ventesFactureesVides('d1'), PLAN_PAR_DEFAUT,
-      { etat: 'sans_bascule' }, CAISSE_ABSENTE, libres,
+      { etat: 'sans_bascule' }, CAISSE_ABSENTE, libres, PARTS_PERSONNELLES_ABSENTES,
     )
 
   it('la situation à fin septembre compte la dépense et la recette diminuée, pas l’écriture de décembre', () => {
@@ -239,7 +240,7 @@ describe('EL4 — la situation intermédiaire et l’estimation lisent les même
       date_acquisition: '2025-01-01', date_mise_en_service: '2025-01-01' } as unknown as Parameters<typeof calculerSituationIntermediaire>[2][number]
     const situer = (l: EcrituresLibresDesExports) => calculerSituationIntermediaire(
       [], [], [bien], echeances, '2025-01-01', '2025-09-30', false, new Map(), 'tresorerie', [], ventesFactureesVides('d1'), PLAN_PAR_DEFAUT,
-      { etat: 'sans_bascule' }, CAISSE_ABSENTE, l,
+      { etat: 'sans_bascule' }, CAISSE_ABSENTE, l, PARTS_PERSONNELLES_ABSENTES,
     )
     const sans = Object.fromEntries(situer(lues([])).totauxParPoste)
     const avec = Object.fromEntries(situer(libres).totauxParPoste)

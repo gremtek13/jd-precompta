@@ -58798,3 +58798,17 @@ sans date d'échéance, pour tout auteur, chaîné après le refus des pénalit�
 `versEntreprise`) ; le brouillon passe. `avisDuDelaiDePaiement` dit, sans rien retenir, une échéance à plus de soixante jours de
 l'émission d'une facture à un assujetti (art. L441-10, I, FAC-127) : la dérogation des quarante-cinq jours fin de mois dépend d'un
 contrat. Phrases sans pronom, pour les deux espaces. Sept mutations tuées. Règle d'ÉCRAN : la base valide encore sans échéance (FACT-ECH-Q1).
+
+### 04/12/2026 — PARTND, POINT 2 : LA PART PERSONNELLE D'UNE PIÈCE DANS LES MOTEURS (DERRIÈRE SON DRAPEAU)
+
+La part personnelle d'une pièce (conception 64) entre dans la 2035, la situation intermédiaire, les repères de l'estimation et la
+CA3 par un paramètre obligatoire (`lib/partsPersonnellesDesMoteurs.ts`), `PART_NON_DEDUCTIBLE_PREVUE` restant baissé. La part se
+partage une fois sur la pièce entière, la charge déductible se répartit ensuite par date de paiement : le cumul fait la charge au
+centime (un paiement partiel, un rejet repris, un paiement par la caisse, une pièce sans paiement éprouvés). La TVA déductible
+d'un assujetti est celle de la part professionnelle (H5). Une part qui ne se partage pas : la pièce ne compte pas et se dit. La
+concordance range la part en écart DÉCLARÉ tant que les écritures portent la pièce entière. La 2035 garde une seconde forme,
+sans les parts : l'ajout obligatoire aurait ouvert `cases2035.test.ts` et `sortieDImmobilisationVue.test.ts`, qu'un autre lot
+tient, et la passe qui les modifiait a été refusée ; un scanner exige la première dans l'application. Drapeau baissé, les mêmes
+entrées parts posées rendent la 2035 et la CA3 d'hier (hors de la colonne elle-même) ; les suites des moteurs, `fecFictif` et
+`chargeEmpreintes` passent sans retouche. Dix-huit mutations tuées sur dix-huit. Les empreintes des dossiers de référence n'ont
+pas été rejouées : leur harnais se joue au commit qu'il épingle, pas à la tête du lot.

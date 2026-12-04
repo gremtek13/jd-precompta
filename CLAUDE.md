@@ -565,6 +565,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **La part non déductible d'une pièce** (PARTND, MVP, conception 64) : les repas (BOI-BNC-BASE-40-60-60, § 170) et l'usage mixte (BOI-BNC-BASE-40-10, § 240) en module, en centimes, les montants des repas à UN endroit (`lib/partNonDeductible.ts`, `MONTANTS_DES_REPAS`) ;
   la base préparée (`part_personnelle_des_pieces`, neuf colonnes de `pieces`, entrée 27 du banc), rien de branché ; PARTND-Q1 à Q5 et PARTND-migration → « 04/12/2026 — PARTND : LA PART NON DÉDUCTIBLE D'UNE PIÈCE ».
   L'écran, derrière `PART_NON_DEDUCTIBLE_PREVUE` BAISSÉ, à lever avec les moteurs (`PartNonDeductibleDeLaPiece.tsx`, `lib/partNonDeductibleVue.ts`) → « 04/12/2026 — PARTND : L'ÉCRAN DE LA PART NON DÉDUCTIBLE ».
+  Le point 2 (les moteurs : 2035, situation, repères, CA3, concordance) fait le 04/12/2026 derrière le drapeau baissé → « PARTND, POINT 2 ».
 - **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291, et PC6, 294 ; restent au tableau les onze, NDFREF et B6a comprises) : les seize d'alors s'appliquaient seules et en
   chaîne (300, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
   d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression

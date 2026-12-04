@@ -31,6 +31,7 @@ import {
   VERSION_DES_REPERES_PREVUE, enregistrerPosteAnnuel, enregistrerPostesCalcules, enregistrerRepereAnnuel, phraseDesPostesRefuses, posteLu,
   repereLu,
 } from '../../lib/versionDesReperes'
+import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
 
 // L'exercice qui précède, lu à l'appel : la valeur initiale des formulaires de repère. Une constante
 // de module le figerait pour toute la session (voir src/lib/maintenantFige.test.ts).
@@ -440,13 +441,19 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
   async function calculerPostesDepuisAppli() {
     const annee = parseInt(anneeACalculer, 10)
     if (!annee || lectureIncomplete || ecrituresDuDetail === null || paiementsDeLaCaisse === null) return
+    // La part personnelle des pièces (conception 64) : sans la colonne, le drapeau levé, le repère déduirait une dépense personnelle.
+    const partsPersonnelles = partsPersonnellesPourLesMoteurs(piecesValidees)
+    if (partsPersonnelles === null) {
+      setError(MOTIF_DES_PARTS_PERSONNELLES)
+      return
+    }
     if (ecritureDesReperes.current) return
     ecritureDesReperes.current = true
     setCalculatingPostes(true)
     setError(null)
     try {
       const totaux = chargesParPostePourAnnee(
-        piecesValidees, categories, immobilisationPieceIds, annee, assujettiTva, paiements, modeComptable, parts, plan, ecrituresDuDetail,
+        piecesValidees, categories, immobilisationPieceIds, annee, assujettiTva, paiements, modeComptable, parts, plan, ecrituresDuDetail, partsPersonnelles,
       )
       if (totaux.size === 0) {
         setError("Aucune pièce ni aucun mouvement affecté avec un poste 2035 renseigné pour cette année — complétez d'abord les postes manquants dans l'onglet Clôture.")

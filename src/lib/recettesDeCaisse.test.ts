@@ -23,6 +23,7 @@ import { categorie, ecriture } from '../test/revision'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // LES RECETTES DE CAISSE DANS LES MOTEURS (ligne 26.6, étape C3a). Ce que ces cas gardent : la forme — absente (le drapeau
 // baissé), lue, et ce que l'écran tient d'une lecture pas revenue ou partielle ; ce qu'est une recette (une opération
@@ -285,7 +286,7 @@ describe('la concordance', () => {
 describe('la CA3', () => {
   const T1 = { debut: '2026-01-01', fin: '2026-03-31' }
   const donnees = (caisse: RecettesDeCaisse): DonneesTva => ({
-    pieces: [], paiements: paiementsDesPieces([], [], [], []), pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventesFactureesVides(DOSSIER), caisse,
+    pieces: [], paiements: paiementsDesPieces([], [], [], []), pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventesFactureesVides(DOSSIER), caisse, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES,
   })
 
   it('une recette d’un dossier assujetti à sa date et à son taux ; exonérée en E2 ; des espèces rendues comme un avoir', () => {
@@ -331,12 +332,12 @@ describe('la situation, l’estimation, le plan de trésorerie, la revue', () =>
       operation({ id: 'r3', date: '2026-01-20', montant: 9, categorie_id: SANS_POSTE.id }),
     ])
     const s = calculerSituationIntermediaire([], CATEGORIES, [], [], '2026-01-01', '2026-03-31', false, paiementsDesPieces([], [], [], []), 'tresorerie', [],
-      ventesFactureesVides(DOSSIER), PLAN_PAR_DEFAUT, { etat: 'sans_bascule' }, caisse, ECRITURES_LIBRES_ABSENTES)
+      ventesFactureesVides(DOSSIER), PLAN_PAR_DEFAUT, { etat: 'sans_bascule' }, caisse, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES)
     expect(s.totauxParPoste).toEqual([[HONORAIRES.poste_2035, 120]])
     expect([s.recettes, s.resultat]).toEqual([120, 120])
     expect(s.recettesDeCaisseSansPoste.map((r) => r.operationId)).toEqual(['r3'])
     const absente = calculerSituationIntermediaire([], CATEGORIES, [], [], '2026-01-01', '2026-03-31', false, paiementsDesPieces([], [], [], []), 'tresorerie', [],
-      ventesFactureesVides(DOSSIER), PLAN_PAR_DEFAUT, { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES)
+      ventesFactureesVides(DOSSIER), PLAN_PAR_DEFAUT, { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES)
     expect([absente.totauxParPoste, absente.recettesDeCaisseSansPoste]).toEqual([[], []])
   })
 
@@ -467,7 +468,7 @@ describe('au hasard', () => {
       if (!c.concorde) throw new Error(`cas ${cas} : ${JSON.stringify(c.ecarts.map((e) => [e.cle, e.motif]))}`)
       if (assujetti) {
         const ca3 = calculerCa3({
-          pieces: [], paiements: paiementsDesPieces([], [], [], []), pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventesFactureesVides(DOSSIER), caisse,
+          pieces: [], paiements: paiementsDesPieces([], [], [], []), pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventesFactureesVides(DOSSIER), caisse, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES,
         }, { debut: '2026-01-01', fin: '2026-03-31' }, false, 0, 0)
         // La TVA des comptes est exactement celle que les écritures portent au 445710.
         const tvaEcrite = brouillon.filter((e) => e.compte === PLAN_PAR_DEFAUT.tva_collectee)
@@ -494,7 +495,7 @@ describe('les bords', () => {
 
   it('la situation ne range pas une recette dont la catégorie est devenue une charge : elle la dit', () => {
     const s = calculerSituationIntermediaire([], CATEGORIES, [], [], '2026-01-01', '2026-12-31', false, paiementsDesPieces([], [], [], []), 'tresorerie', [],
-      ventesFactureesVides(DOSSIER), PLAN_PAR_DEFAUT, { etat: 'sans_bascule' }, caisseDe([operation({ id: 'r1', categorie_id: DEVENUE_CHARGE.id })]), ECRITURES_LIBRES_ABSENTES)
+      ventesFactureesVides(DOSSIER), PLAN_PAR_DEFAUT, { etat: 'sans_bascule' }, caisseDe([operation({ id: 'r1', categorie_id: DEVENUE_CHARGE.id })]), ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES)
     expect(s.totauxParPoste).toEqual([])
     expect(s.recettesDeCaisseSansPoste.map((r) => r.operationId)).toEqual(['r1'])
   })

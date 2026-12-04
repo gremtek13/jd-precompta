@@ -11,6 +11,7 @@ import type { DeclarationTva, PeriodiciteTva, Piece } from './types'
 import {
   exemplaireDUneFactureSource, type ExigibiliteVenteFacturee, type VenteEcartee, type VentesFacturees,
 } from './ventesFacturees'
+import { partageDansLesMoteurs, type PartsPersonnelles } from './partsPersonnellesDesMoteurs'
 
 // LA CA3 CASE PAR CASE — le formulaire 3310-CA3-SD (millésime 2026), préparé depuis les pièces
 // validées et les paiements qui les rattachent au relevé bancaire.
@@ -315,6 +316,7 @@ export const LIGNES_CA3: LigneAffichee[] = [
 ]
 
 export type MotifEcart = 'tva_impossible' | 'devise_non_convertie' | 'tva_non_lue' | 'taux_non_reconnu' | 'taux_a_placer' | 'montants_incomplets'
+  | 'part_personnelle_non_partagee'
 
 // Une pièce que la période concerne, mais qu'on ne sait pas mettre dans une case sans deviner : elle
 // est rendue avec sa part et ses montants, pour que le cabinet la reporte lui-même s'il la retient.
@@ -478,6 +480,11 @@ export interface DonneesTva {
   // et à son taux, comme une recette du relevé. Sans valeur par défaut : un appelant qui l'oublierait rendrait la CA3 d'un
   // praticien assujetti sans la TVA de ses espèces. Absente (le drapeau baissé), elle ne change rien.
   caisse: RecettesDeCaisse
+  // LA PART PERSONNELLE DES PIÈCES (conception 64, § 8, point 2 ; lib/partsPersonnellesDesMoteurs.ts) : la TVA déductible d'un
+  // achat partagé est celle de sa part professionnelle (`partageDeLaPiece`, hypothèse H5 de la conception). Sans valeur par
+  // défaut : un appelant qui l'oublierait déduirait la TVA d'une dépense personnelle ; une absence se DIT
+  // (`PARTS_PERSONNELLES_ABSENTES`, l'état du drapeau baissé : la CA3 d'hier).
+  partsPersonnelles: PartsPersonnelles
 }
 
 const centimes = (euros: number) => Math.round(euros * 100)
@@ -491,6 +498,7 @@ const LIBELLE_MOTIF_ECART: Record<Exclude<MotifEcart, 'tva_impossible'>, string>
   taux_non_reconnu: 'aucun taux de TVA ne correspond : la facture porte peut-être plusieurs taux',
   taux_a_placer: '2,1 % : ligne T6 en France continentale, 11 dans les DOM, T4 en Corse',
   montants_incomplets: 'montants incomplets',
+  part_personnelle_non_partagee: 'la part personnelle de la pièce ne se partage pas',
 }
 
 // `remboursement` : le remboursement de crédit que le cabinet demande (ligne 26), en euros. Sans valeur par défaut :
@@ -594,7 +602,17 @@ export function calculerCa3(
         continue
       }
       // La charge de l'écriture, que la TVA complète date par date : le hors taxe lu, sinon le TTC moins la TVA.
-      const { tva: c } = centimesDe(montantRetenu(piece, true) ?? 0, tva)
+      // LA PART PERSONNELLE (conception 64, hypothèse H5, qu'aucun texte trouvé ne tranche pour un repas : la TVA à proportion de
+      // la part déductible) : seule la TVA de la part professionnelle se déduit, celle de `partageDeLaPiece` ; une part qui ne se
+      // partage pas écarte la pièce, avec son motif. Les parts absentes : la CA3 d'hier.
+      const partage = partageDansLesMoteurs(piece, donnees.partsPersonnelles, true)
+      if (partage.etat === 'refusee') {
+        ecarter('part_personnelle_non_partagee', `${LIBELLE_MOTIF_ECART.part_personnelle_non_partagee} : ${partage.refus}`)
+        continue
+      }
+      const { tva: c } = partage.etat === 'partagee'
+        ? centimesDe(partage.chargeCentimes / 100, partage.tvaDeductibleCentimes / 100)
+        : centimesDe(montantRetenu(piece, true) ?? 0, tva)
       const immobilisee = donnees.pieceIdsImmobilisees.has(piece.id)
       if (immobilisee) comptes.immobilisations += c
       else comptes.deductible += c

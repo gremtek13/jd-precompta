@@ -20,6 +20,7 @@ import { planLuDe } from '../test/modeles'
 import { banquesDuDossier } from './banqueDuMouvement'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // LE VIREMENT MIXTE, DE BOUT EN BOUT (chantier EC-Q3, ligne 28.65, étape VF5h ; VF2-Q2, selon VF5-Q2 : la manière A, « le
 // registre DATE la pièce »). Un dossier basculé, en trésorerie, assujetti, des services à 20 % :
@@ -142,7 +143,7 @@ describe.each(PLANS)('le virement mixte, de bout en bout — %s', (_, plan) => {
   it('la CA3 de janvier 2026 : la TVA de la source à son encaissement, celle de l’exemplaire au virement — exigibles ensemble', () => {
     const { ventes, paiements } = leDossier(plan)
     const ca3 = (debut: string, fin: string, p = paiements) => calculerCa3(
-      { pieces: [EXEMPLAIRE], paiements: p, pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventes, caisse: CAISSE_ABSENTE }, { debut, fin }, false, 0, 0)
+      { pieces: [EXEMPLAIRE], paiements: p, pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventes, caisse: CAISSE_ABSENTE, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES }, { debut, fin }, false, 0, 0)
     const janvier = ca3('2026-01-01', '2026-01-31')
     expect([janvier.cases.base08, janvier.cases.taxe08]).toEqual([150, 30])
     expect(janvier.retenues.map((r) => [r.piece.id, r.part, r.ligne])).toEqual([['p-avant', 1, '08']])
@@ -152,7 +153,7 @@ describe.each(PLANS)('le virement mixte, de bout en bout — %s', (_, plan) => {
   it('la situation de janvier et l’estimation de 2026 la comptent aussi, une fois', () => {
     const { ventes, paiements, ecritures } = leDossier(plan)
     const situation = calculerSituationIntermediaire([EXEMPLAIRE], [RECETTES, FRAIS_BANCAIRES], [], [], '2026-01-01', '2026-01-31', true,
-      paiements, 'tresorerie', [], ventes, plan, ecritures, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES)
+      paiements, 'tresorerie', [], ventes, plan, ecritures, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES)
     expect(situation.recettes).toBe(150)
     const estimation = totauxPourAnnee([EXEMPLAIRE], [], 2026, true, paiements, 'tresorerie', [], recettesFactureesDuDossier(ventes, 'tresorerie'), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES)
     expect(estimation.ca).toBe(150)

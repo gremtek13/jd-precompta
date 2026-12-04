@@ -113,6 +113,10 @@ export type MotifEcart =
   // Les lignes d'une écriture libre que l'expert a mises hors de la 2035 (EL-Q6 (A)) : écrites, et voulues hors de la
   // déclaration. Un écart DÉCLARÉ, jamais dans `ecarts` : il ne retient pas la validation.
   | 'ecriture_libre_hors_2035'
+  // La part personnelle d'une pièce (conception 64) : un écart déclaré tant que l'écriture porte la pièce entière, et la pièce
+  // dont la part ne se partage pas, que la 2035 ne compte pas.
+  | 'part_personnelle_hors_2035'
+  | 'part_personnelle_non_partagee'
   // Les deux, mais pas le même montant.
   | 'montant_different'
   // Le même montant, sur un autre compte.
@@ -333,6 +337,18 @@ export function concordance2035(
     const g = groupe(cleDeSource(source), referenceDeSource(source), source)
     g.horsDeLa2035.set(l.compte, (g.horsDeLa2035.get(l.compte) ?? 0) + (l.nature === 'recette' ? l.centimes : -l.centimes))
   }
+  // LA PART PERSONNELLE D'UNE PIÈCE (conception 64, § 8, point 2) : tant que l'écriture de la pièce, composée comme hier, porte le
+  // montant entier au compte de sa catégorie (le point 3 n'est pas fait), elle porte la part personnelle en plus de ce que la
+  // 2035 compte — un écart DÉCLARÉ, nommé (`part_personnelle_hors_2035`), à part des écarts : la 2035 a raison, et rien ne se
+  // régénère tant que la composition ne sait pas écrire la part. Une pièce dont la part ne se partage pas reste un écart.
+  const partsPersonnelles = declaration.exclusions.partsPersonnellesHorsDeLa2035
+  for (const p of partsPersonnelles ?? []) {
+    if (p.compte === null) continue
+    const source: SourceDeclaration = { type: 'piece', id: p.piece.id, piece: p.piece }
+    const g = groupe(cleDeSource(source), referenceDeSource(source), source)
+    g.horsDeLa2035.set(p.compte, (g.horsDeLa2035.get(p.compte) ?? 0) + (p.nature === 'recette' ? p.centimes : -p.centimes))
+  }
+  const piecesPartNonPartagee = new Set((declaration.exclusions.partsNonPartagees ?? []).map((p) => p.piece.id))
 
   // Les écritures de résultat, de cet exercice et des autres : celles des autres disent pourquoi une source
   // manque ici.
@@ -392,7 +408,7 @@ export function concordance2035(
         cle, source: g.source, reference: g.reference, ...libelleDeSource(g.source),
         declaration: totalDeclare / 100, ecritures: totalEcrit / 100,
         comptesDeclaration: [...declare.keys()], comptesEcritures: [...ecrit.keys()],
-        autresExercices: [], motif: 'ecriture_libre_hors_2035',
+        autresExercices: [], motif: g.source.type === 'piece' ? 'part_personnelle_hors_2035' : 'ecriture_libre_hors_2035',
       })
       continue
     }
@@ -403,7 +419,7 @@ export function concordance2035(
     const motif = motifDeLEcart({
       g, cle, declare, ecrit, totalDeclare, totalEcrit, autresExercices,
       contexte, piecesSansDate, piecesSansPoste, piecesSansMontant, mouvementsSansPoste, mouvementsHorsResultat, fraisSansPoste,
-      recettesDeCaisseSansPoste, piecesSansAucunPaiement,
+      recettesDeCaisseSansPoste, piecesSansAucunPaiement, piecesPartNonPartagee,
     })
     const identite = g.source ? libelleDeSource(g.source)
       : { libelle: g.premiereEcriture?.libelle ?? '', date: g.premiereEcriture?.date ?? null }
@@ -426,7 +442,7 @@ export function concordance2035(
     ecritures: { recettes: recettesEcrites / 100, depenses: depensesEcrites / 100, resultat: (recettesEcrites - depensesEcrites) / 100 },
     csgDeductible: centimesCsg / 100,
     ecarts,
-    ...(horsDeLa2035 !== undefined ? { ecartsDeclares } : {}),
+    ...(horsDeLa2035 !== undefined || partsPersonnelles !== undefined ? { ecartsDeclares } : {}),
     concorde: ecarts.length === 0,
   }
 }
@@ -437,10 +453,23 @@ export function concordance2035(
  * celui de la 2035 par leur fait, en euros (négatif : il est en dessous). Nul quand la concordance n'en a pas.
  */
 export function effetDesEcartsDeclares(c: Pick<Concordance2035, 'ecartsDeclares'>): { ecritures: number; resultat: number } | null {
-  const declares = c.ecartsDeclares ?? []
+  // Les écritures libres seules : la part personnelle d'une pièce n'est pas une décision de l'expert (`effetDesPartsPersonnelles`).
+  const declares = (c.ecartsDeclares ?? []).filter((e) => e.motif === 'ecriture_libre_hors_2035')
   if (declares.length === 0) return null
   const centimes = declares.reduce((s, e) => s + Math.round(e.ecritures * 100) - Math.round(e.declaration * 100), 0)
   return { ecritures: new Set(declares.map((e) => e.reference.id)).size, resultat: centimes / 100 }
+}
+
+/**
+ * Ce que la part personnelle des pièces fait à la concordance (conception 64, § 8, point 2) : le nombre de pièces en cause, et ce
+ * dont le résultat du FEC s'écarte de celui de la 2035 par leur fait, en euros (négatif : en dessous — l'écriture déduit la part).
+ * Nul quand il n'y en a pas. À dire avant la validation, à part des écritures libres, le jour où le drapeau se lève.
+ */
+export function effetDesPartsPersonnelles(c: Pick<Concordance2035, 'ecartsDeclares'>): { pieces: number; resultat: number } | null {
+  const declares = (c.ecartsDeclares ?? []).filter((e) => e.motif === 'part_personnelle_hors_2035')
+  if (declares.length === 0) return null
+  const centimes = declares.reduce((s, e) => s + Math.round(e.ecritures * 100) - Math.round(e.declaration * 100), 0)
+  return { pieces: new Set(declares.map((e) => e.reference.id)).size, resultat: centimes / 100 }
 }
 
 function motifDeLEcart(x: {
@@ -460,6 +489,7 @@ function motifDeLEcart(x: {
   fraisSansPoste: ReadonlySet<string>
   recettesDeCaisseSansPoste: ReadonlySet<string>
   piecesSansAucunPaiement: ReadonlySet<string>
+  piecesPartNonPartagee: ReadonlySet<string>
 }): MotifEcart {
   const { g, declare, ecrit } = x
   // UNE RECETTE DE CAISSE, avant les motifs d'une pièce : son écriture ne se régénère pas, elle s'écrit avec l'opération.
@@ -468,6 +498,8 @@ function motifDeLEcart(x: {
     if (declare.size === 0 && x.recettesDeCaisseSansPoste.has(g.reference.id)) return 'sans_poste'
     return 'caisse_a_reprendre'
   }
+  // UNE PIÈCE DONT LA PART PERSONNELLE NE SE PARTAGE PAS : la 2035 ne la compte pas (`partsNonPartagees`), son écriture si.
+  if (g.reference.type === 'piece' && declare.size === 0 && x.piecesPartNonPartagee.has(g.reference.id)) return 'part_personnelle_non_partagee'
   // UNE VENTE FACTURÉE, avant tout autre motif : ses gestes sont ceux de la section « Ventes facturées », jamais
   // « régénérer » une pièce ni régler une catégorie. La 2035 compte la part et rien ne la porte dans l'exercice : à
   // écrire ; elle ne la compte pas et une écriture la porte : à retirer ; les deux, autrement : à réécrire.
@@ -542,6 +574,8 @@ export const LIBELLES_MOTIFS: Readonly<Record<MotifEcart, string>> = {
   frais_sans_poste: 'frais d’encaissements sans poste',
   caisse_a_reprendre: 'recette de caisse à reprendre',
   ecriture_libre_hors_2035: 'écriture libre hors de la 2035',
+  part_personnelle_hors_2035: 'part personnelle hors de la 2035',
+  part_personnelle_non_partagee: 'part personnelle qui ne se partage pas',
   montant_different: 'montant différent',
   compte_different: 'compte différent',
   piece_non_validee: 'pièce non validée',
@@ -604,6 +638,10 @@ export function phraseDeLEcart(e: EcartDeSource): string {
       return `Son écriture porte ${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}, la 2035 ${formatMoney(Math.abs(e.declaration))} au ${comptes(e.comptesDeclaration)} : elle n’est plus celle de l’opération (une catégorie ou un statut de TVA changé depuis la saisie) — retirez l’opération et saisissez-la de nouveau.`
     case 'ecriture_libre_hors_2035':
       return `L’expert-comptable a mis cette écriture hors de la 2035 : elle porte ${formatMoney(Math.abs(e.ecritures - e.declaration))} au ${e.comptesEcritures.join(', ')} que la 2035 ne compte pas. Un écart déclaré, qui ne retient pas la validation.`
+    case 'part_personnelle_hors_2035':
+      return `La part personnelle de la pièce n’est pas une charge : la 2035 compte ${formatMoney(Math.abs(e.declaration))}, son écriture ${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}, composée sans la part. Un écart déclaré, qui ne retient pas la validation : la 2035 a raison, l’écriture ne sait pas encore porter la part au compte de l’exploitant.`
+    case 'part_personnelle_non_partagee':
+      return `Son écriture porte ${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}, que la 2035 ne compte pas : la part personnelle de la pièce ne se partage pas (son hors taxe et sa TVA ne font pas son TTC). Corrigez les montants de la pièce.`
     case 'montant_different':
       return `L’écriture porte ${formatMoney(Math.abs(e.ecritures))}, la 2035 ${formatMoney(Math.abs(e.declaration))} : à régénérer ou à réécrire.`
     case 'compte_different':
@@ -649,6 +687,8 @@ export function ouAgir(e: EcartDeSource): string {
   // Une recette de caisse se retire et se saisit de nouveau là où la caisse se tient.
   if (e.motif === 'caisse_a_reprendre') return 'Caisse'
   // Une écriture libre se reprend là où l'expert-comptable la saisit (la section de l'onglet Écritures, EL5).
+  // La part personnelle d'une pièce se règle dans sa fiche (conception 64), ses montants aussi.
+  if (e.motif === 'part_personnelle_hors_2035' || e.motif === 'part_personnelle_non_partagee') return 'Justificatifs — fiche de la pièce'
   if (e.motif === 'ecriture_libre_hors_2035' || e.reference.type === 'libre') return 'Écritures — Écritures de l’expert-comptable'
   switch (e.source?.type ?? e.reference.type) {
     case 'piece':

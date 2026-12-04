@@ -21,6 +21,7 @@ import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { banquesDuDossier } from './banqueDuMouvement'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // RELECTURE DU 31/10/2026 — la 2035 d'un soignant EXONÉRÉ en trésorerie. Trois défauts, prouvés d'abord par des
 // `it.fails`, puis corrigés : les tests ci-dessous disent ce que la déclaration doit dire, et ce qu'elle refuse.
@@ -295,7 +296,7 @@ describe('relecture — une pièce payée, rejetée puis payée de nouveau', () 
     const achat = { ...prime, montant_ht: 1000, montant_tva: 200, montant_ttc: 1200 } as Piece
     const donnees: DonneesTva = {
       pieces: [achat], paiements: paiementsDesPieces(lignes, [], [], []), pieceIdsImmobilisees: new Set(), releve: [],
-      ventesFacturees: ventesFactureesVides('d1'), caisse: CAISSE_ABSENTE,
+      ventesFacturees: ventesFactureesVides('d1'), caisse: CAISSE_ABSENTE, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES,
     }
     expect(calculerCa3(donnees, { debut: '2025-12-01', fin: '2025-12-31' }, false, 0, 0).cases.l20).toBe(0)
     expect(calculerCa3(donnees, { debut: '2025-12-01', fin: '2025-12-27' }, false, 0, 0).cases.l20).toBe(200)
@@ -319,7 +320,7 @@ describe('relecture — une pièce payée, rejetée puis payée de nouveau', () 
     const achat = { ...prime, montant_ht: 1000, montant_tva: 200, montant_ttc: 1200 } as Piece
     const donnees: DonneesTva = {
       pieces: [achat], paiements: paiementsDesPieces(partiel, [], [], []), pieceIdsImmobilisees: new Set(), releve: [],
-      ventesFacturees: ventesFactureesVides('d1'), caisse: CAISSE_ABSENTE,
+      ventesFacturees: ventesFactureesVides('d1'), caisse: CAISSE_ABSENTE, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES,
     }
     const dec = calculerCa3(donnees, { debut: '2025-12-15', fin: '2025-12-15' }, false, 0, 0).cases
     expect(Number.isFinite(dec.l15)).toBe(true)
@@ -353,7 +354,7 @@ describe('relecture — la CA3 du mois d’un rejet n’inscrit aucune ligne né
   ]
   const ca3 = (piece: Piece, lignes: LigneBancaire[], mois: string) => calculerCa3({
     pieces: [piece], paiements: paiementsDesPieces(lignes, [], [], []), pieceIdsImmobilisees: new Set(), releve: [],
-    ventesFacturees: ventesFactureesVides('d1'), caisse: CAISSE_ABSENTE,
+    ventesFacturees: ventesFactureesVides('d1'), caisse: CAISSE_ABSENTE, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES,
   }, T(mois), false, 0, 0).cases
 
   it('un achat : déduit en décembre, REVERSÉ en janvier (ligne 15), déduit de nouveau en février', () => {
@@ -397,7 +398,7 @@ describe('relecture — la CA3 du mois d’un rejet n’inscrit aucune ligne né
     ]
     const janvier = calculerCa3({
       pieces: [avoir], paiements: paiementsDesPieces(lignes, [], [], []), pieceIdsImmobilisees: new Set(), releve: [],
-      ventesFacturees: ventesFactureesVides('d1'), caisse: CAISSE_ABSENTE,
+      ventesFacturees: ventesFactureesVides('d1'), caisse: CAISSE_ABSENTE, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES,
     }, T('2026-01'), false, 0, 0)
     expect(janvier.cases.l15).toBe(0)
     expect(janvier.retenues.map((r) => r.ligne)).toEqual(['15'])

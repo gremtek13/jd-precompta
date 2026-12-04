@@ -35,6 +35,7 @@ import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT, modeleDeTest } from '../test/
 import { banquesDuDossier } from './banqueDuMouvement'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // LE DRAPEAU, ÉCRIT : un accesseur sous `vi.mock`, BAISSÉ par défaut — l'état d'aujourd'hui, quelle que soit la valeur du module,
 // que la migration lèvera — et `paiementsParLaCaisse`, la dérivation selon le drapeau, qui le suit (son corps lit la constante
@@ -207,10 +208,10 @@ describe('la neutralité, au caractère près', () => {
     return JSON.stringify({
       paiements: [...p.entries()],
       d2025: declaration(2025, pieces, p, lignes), d2026: declaration(2026, pieces, p, lignes, true),
-      ca3: calculerCa3({ pieces, paiements: p, pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventesFactureesVides(D), caisse: CAISSE_ABSENTE },
+      ca3: calculerCa3({ pieces, paiements: p, pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventesFactureesVides(D), caisse: CAISSE_ABSENTE, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES },
         { debut: '2026-01-01', fin: '2026-12-31' }, false, 0, 0),
       situation: calculerSituationIntermediaire(pieces, CATEGORIES, [], [], '2026-01-01', '2026-06-30', true, p, 'tresorerie', [],
-        ventesFactureesVides(D), PLAN_PAR_DEFAUT, { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES),
+        ventesFactureesVides(D), PLAN_PAR_DEFAUT, { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES),
       brouillon: brouillon.map(({ id: _id, ...l }) => l),
       analyse: analyserEcritures(brouillon, aComptabiliser, true, p, TRESORERIE, null, SANS_EXEMPLAIRE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan)),
       fec: genererFec(brouillon, pieces, CATEGORIES, [], modeleDeTest('tresorerie'), lignes, new Map(), SANS_ECRITURE_DE_VENTE,
@@ -290,7 +291,7 @@ describe('la CA3 et la situation suivent la date des espèces', () => {
   const achat = piece({ date_piece: '2026-01-20', montant_ht: 100, montant_tva: 20, montant_ttc: 120 })
   const vente = piece({ id: 'p-vente', type_piece: 'vente', categorie_id: 'c-honoraires', date_piece: '2026-01-20', montant_ht: 100, montant_tva: 20, montant_ttc: 120 })
   const ca3 = (pieces: Piece[], p: PaiementsDesPieces, mois: string) => calculerCa3({
-    pieces, paiements: p, pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventesFactureesVides(D), caisse: CAISSE_ABSENTE,
+    pieces, paiements: p, pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventesFactureesVides(D), caisse: CAISSE_ABSENTE, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES,
   }, { debut: `${mois}-01`, fin: `${mois}-28` }, false, 0, 0).cases
 
   it('la TVA d’un achat payé en espèces le 10 février se déduit en février, pas en janvier', () => {
@@ -315,7 +316,7 @@ describe('la CA3 et la situation suivent la date des espèces', () => {
   it('la situation intermédiaire : la charge dans la période du paiement en espèces', () => {
     const p = paiements([], [operation({ id: 'oc-1', date: '2026-07-02', montant: -120 })])
     const situation = (debut: string, fin: string) => calculerSituationIntermediaire([achat], CATEGORIES, [], [], debut, fin, true, p,
-      'tresorerie', [], ventesFactureesVides(D), PLAN_PAR_DEFAUT, { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).charges
+      'tresorerie', [], ventesFactureesVides(D), PLAN_PAR_DEFAUT, { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES).charges
     expect(situation('2026-01-01', '2026-06-30')).toBe(0)
     expect(situation('2026-07-01', '2026-12-31')).toBe(100)
   })

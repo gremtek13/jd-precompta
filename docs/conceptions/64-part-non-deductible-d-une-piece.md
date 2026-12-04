@@ -133,6 +133,29 @@ annuel et par véhicule, mieux tenu sur le véhicule que sur chaque pièce de ca
 7. La sauvegarde : les colonnes partent avec la ligne ; la restauration passe par le super-administrateur, la contrainte
    juge la part ; à éprouver par `restauration.sql` au branchement.
 
+### Le point 2, fait le 04/12/2026 : la part dans les moteurs (derrière `PART_NON_DEDUCTIBLE_PREVUE`, baissé)
+
+- `lib/partsPersonnellesDesMoteurs.ts` : `PartsPersonnelles` (absentes, ou lues par pièce), `partsPersonnellesSelon` (nulles,
+  le drapeau levé, quand une pièce n'a pas la colonne : l'appelant ne calcule pas et le dit), `partageDansLesMoteurs`
+  (`partageDeLaPiece` sur `montantRetenu` et `tvaVentilee`, les montants mêmes de l'écriture).
+- La 2035 : la charge déductible seule au poste de la pièce. **L'arrondi, sur le cumul** : la part se partage une fois sur la
+  pièce entière (H7), puis la charge déductible se répartit par date de paiement par `centimesParDateSelon` (chaque date
+  arrondie au centime, la dernière prend le reste) : le cumul des exercices d'une pièce fait sa charge déductible au centime.
+  La part personnelle dans aucune case ; ce que l'écriture d'hier porte en plus, par exercice
+  (`exclusions.partsPersonnellesHorsDeLa2035`) ; une part qui ne se partage pas : la pièce ne compte pas et se dit
+  (`exclusions.partsNonPartagees`). Les deux listes n'existent que les parts lues. Deux formes d'appel : avec les parts
+  (l'application, gardée par `partsPersonnellesAppelants.test.ts`, la revue analytique en exception comptée), et la 2035 d'hier
+  aux parts absentes, que gardent deux fichiers de test d'un autre lot (`cases2035.test.ts`, `sortieDImmobilisationVue.test.ts`).
+- La situation intermédiaire et les repères de l'estimation : la même charge ; la situation dit `partsNonPartagees`, les
+  repères ne comptent pas la pièce.
+- La CA3 : la TVA de la part professionnelle seule (H5, qu'aucun texte trouvé ne tranche pour un repas) ; une part qui ne se
+  partage pas écarte la pièce (`part_personnelle_non_partagee`).
+- La concordance, tant que l'écriture porte la pièce entière (le point 3 n'est pas fait) : un écart DÉCLARÉ, nommé
+  (`part_personnelle_hors_2035`), hors des écarts et à part des écritures libres (`effetDesPartsPersonnelles`,
+  `effetDesEcartsDeclares` restreinte à elles) ; une part qui ne se partage pas, un écart `part_personnelle_non_partagee`.
+- Restent avant la levée : les points 1, 3 à 7 ; la revue analytique ; dire `partsNonPartagees` à l'écran et l'effet des parts
+  avant la validation ; retirer la forme d'hier de la 2035 (neuf appels des deux fichiers de test) ; PARTNDM-Q1 à Q4.
+
 ## 9. Les questions au cabinet
 
 **PARTND-Q1 — L'année des montants et la note de plusieurs repas.** Contexte : les montants changent chaque année ; une note

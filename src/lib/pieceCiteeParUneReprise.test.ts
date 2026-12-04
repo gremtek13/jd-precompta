@@ -23,6 +23,7 @@ import { derniereDefinitionSql } from '../test/schema'
 import { banquesDuDossier } from './banqueDuMouvement'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // LA PIÈCE CITÉE PAR UNE FACTURE REPRISE NE COMPTE QUE SES PAIEMENTS (étape A8c4 ; HISTORIQUE.md, « A8C4 »). Le défaut, confirmé
 // le 10/11/2026 : la pièce citée par une facture reprise (A8-Q5) comptait encore son reste impayé à sa date de pièce
@@ -141,7 +142,7 @@ describe('la pièce citée par une facture reprise ne compte que ses paiements (
   it('la situation intermédiaire du cabinet : 100 €', () => {
     const s = calculerSituationIntermediaire(
       [PIECE_CITEE], CATEGORIES, [], [], '2026-01-01', '2026-12-31', false, AUCUN_PAIEMENT, 'tresorerie', [], ventes,
-      PLAN_PAR_DEFAUT, { etat: 'composees', composition: { dossierId: D, ecritures: [] } }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES,
+      PLAN_PAR_DEFAUT, { etat: 'composees', composition: { dossierId: D, ecritures: [] } }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES,
     )
     expect(s.recettes).toBe(100)
   })
