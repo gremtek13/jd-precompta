@@ -76,7 +76,7 @@ qu'on cesse alors de le croire. Vérifié en s'y faisant prendre.
 
 **Une seule forme sert dans tout ce fichier, celle-ci** : l'agrégat de la requête ci-dessus (`string_agg(… order by version)`,
 sans saut de ligne final) et la boucle shell qui en retire le saut de ligne final par `head -c -1`, sur les fichiers triés par nom. C'est celle des valeurs relevées en
-production et sur les répliques (170 à 291 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
+production et sur les répliques (170 à 292 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
 `md5sum`, ou `md5(string_agg(…) || E'\n')` côté base — est tout aussi cohérente d'un côté à l'autre, et rend une AUTRE valeur
 (`e0bc3dfdf2af339129674a79a776c38e` à 269 fichiers, `98e4daae449cf2bb8deb557d3eeebd1d` à 272) : aucun paragraphe ne l'emploie, et
 une valeur de cette forme ne se compare jamais à celles d'ici.
@@ -1299,6 +1299,18 @@ socle, 85 instructions, `5e5d02c45d2f75b299dbe723fdc85ce9` (inchangé). Égaux, 
 la migration appliquée sous le rôle `proprietaire` ; `departDuClient.sql` 49/49, 4 mutations sur 4 ; `rls.sql` entier, 342
 invariants sans faute, 207 mutations sur 207, le bloc DP joué. Son retour reste dans `supabase/preparees/retour/` (HISTORIQUE.md,
 « 04/12/2026 — INAL5 EN PRODUCTION (291) »).
+
+**En production le 04/12/2026, `20261204111313_adresse_de_collecte_sans_accents` (292), par l'outil (CODEMAIL)** : elle remplace
+le corps de `generate_code_email`, un objet du SOCLE (né hors migration), rien d'autre ; aucun code existant ne change. Le fichier
+entre ici sous sa version, texte inchangé : la ligne d'historique garde le saut de ligne final, `c669b9d47b3b5b8071fdc62d48ab7fc9`,
+l'empreinte du fichier (`f6733291…` sans lui). L'instruction du socle se re-rend de la base dans
+`socle/2_objets_sans_migration.sql`, sans les fins de ligne Windows du corps d'hier ; ce corps et son déclencheur passent dans
+`reprise/objets_d_hier.sql`, posés avant elle par `rejouer.py`, dont la règle 1 lui laisse le déclencheur (son nom paraît dans le
+texte de sa garde de tête). Les trois contrôles, égaux en production et dans le dépôt : la dérive, 292 fichiers,
+`35c9c628f53685bc4e02a05c61fdd717` ; l'inventaire, 4 014 objets, `309f71713d6d543538dc79c0525de40a` (inchangé : un corps ne
+change aucun nom) ; le socle, 85 instructions, `9f871c56dec569dbe96c9abb109f2a5d` (re-rendu). `adresseDeCollecteSansAccents.sql`
+17/17 en production. Son retour reste dans `supabase/preparees/retour/` (HISTORIQUE.md, « 04/12/2026 — ACCES1 ET CODEMAIL EN
+PRODUCTION (292, 293) »).
 
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 

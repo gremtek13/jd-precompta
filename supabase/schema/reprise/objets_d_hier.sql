@@ -17,3 +17,24 @@ alter table public.documents_divers add column notes text;
 -- La clé unique d'hier des règles « toujours ignorer », que la garde de tête de cette migration exige avant de la
 -- remplacer par regles_bancaires_ignorees_unique (même source : « UNIQUE (dossier_id, motif) »).
 alter table public.regles_bancaires_ignorees add constraint regles_bancaires_ignorees_dossier_id_motif_key UNIQUE (dossier_id, motif);
+
+-- avant 20261204111313_adresse_de_collecte_sans_accents
+-- Le corps d'hier de `generate_code_email` (990ac43e… sans ses fins de ligne Windows) et son déclencheur, que la garde de tête de
+-- cette migration (CODEMAIL) exige avant de remplacer le corps. Le socle porte depuis le corps qu'elle a posé (le premier manque,
+-- 42883, l'y fait poser), et la règle 1 laisse le déclencheur à cette migration, son nom paraissant dans le texte de sa garde :
+-- sans ce bloc, sa garde la refuserait. Même source que le socle d'avant elle (`git show <le commit qui pose ce bloc>~1:supabase/
+-- schema/socle/2_objets_sans_migration.sql`) et que son retour (supabase/preparees/retour/20261204100100_retour_adresse_de_collecte_
+-- sans_accents.sql) ; le déclencheur, celui que sa garde relit (`pg_get_triggerdef`).
+CREATE OR REPLACE FUNCTION public.generate_code_email()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if new.code_email is null then
+    new.code_email := lower(regexp_replace(coalesce(new.nom, 'dossier'), '[^a-zA-Z0-9]+', '-', 'g')) || '-' || substr(new.id::text, 1, 6);
+  end if;
+  return new;
+end;
+$function$;
+create or replace trigger trg_generate_code_email BEFORE INSERT ON public.dossiers FOR EACH ROW EXECUTE FUNCTION generate_code_email();

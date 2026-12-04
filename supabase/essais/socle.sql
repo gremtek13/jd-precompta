@@ -8,10 +8,11 @@
 -- les migrations créent) — et rend leur empreinte agrégée. Égale à celle des fichiers ⇒ la
 -- reconstruction décrit encore la base.
 --
--- Rien n'est NORMALISÉ, à une conversion près : le corps de `generate_code_email` est enregistré avec
--- des fins de ligne `\r\n`, que le fichier écrit `\n` (voir son en-tête). Les deux côtés comparent
--- donc des `\n`. Toute autre différence est une dérive — une comparaison indulgente finit par tout
--- accepter.
+-- Rien n'est NORMALISÉ, à une conversion près : le corps de `generate_code_email` était enregistré avec
+-- des fins de ligne `\r\n`, que le fichier écrit `\n` (voir son en-tête) ; celui qui l'a remplacé le
+-- 04/12/2026 (`adresse_de_collecte_sans_accents`, 292) n'en porte pas, et la conversion reste, sans
+-- effet. Les deux côtés comparent donc des `\n`. Toute autre différence est une dérive — une
+-- comparaison indulgente finit par tout accepter.
 --
 -- Une contrainte ou un index qu'une MIGRATION pose sur une colonne du complément n'est pas du socle :
 -- la génération l'écarte en cherchant son nom dans l'historique (voir la règle dans la requête, née

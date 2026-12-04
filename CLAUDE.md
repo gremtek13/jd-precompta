@@ -1306,7 +1306,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   jamais le nom, l'expéditeur ni l'objet ; raisons format, poids, `depot` (toute autre perte), `vide`, `bordereau` (BOR6) ; « vue » par
   `marquer_pieces_jointes_vues` seule, l'insertion de restauration au super-administrateur ; le journal compte, ne
   recopie rien ; l'adresse de collecte ne se compose que dans `lib/adresseCollecte.ts` → « UNE PIÈCE JOINTE ÉCARTÉE À LA
-  RÉCEPTION PAR E-MAIL SE DIT AU CABINET ».
+  RÉCEPTION PAR E-MAIL SE DIT AU CABINET ». Le code d'un dossier NEUF (`generate_code_email`, au socle) translittère une liste
+  fermée de lettres accentuées, coupe sa base à 48 caractères, « dossier » si elle est vide ; aucun code existant ne change
+  (CODEMAIL, en production depuis le 04/12/2026, 292, par l'outil) → « 04/12/2026 — ACCES1 ET CODEMAIL EN PRODUCTION (292, 293) ».
 - **Une suppression se confirme, et la confirmation NOMME ce qu'on perd** → « UNE SUPPRESSION SE CONFIRME ». En lot, la
   ligne d'abord, le fichier seulement si la base a RENDU la ligne (`.select('id').maybeSingle()`), le bilan dit
   (`lib/bilanSuppression.ts`).

@@ -330,21 +330,32 @@ export function derniereDefinitionSql(nom: string, retenu: (f: { chemin: string 
 // `CREATE OR REPLACE FUNCTION`, et la recherche qui rate ne dit rien : le test lit alors une autre définition, ou aucune.
 // Ces trois-là sont les `indexOf`, `lastIndexOf` et `includes` des tests qui cherchent une instruction SQL dans une
 // migration (`motifsSqlSensiblesALaCasse.test.ts` interdit les autres). Les positions rendues valent pour le texte
-// d'origine : un texte dont la mise en minuscules changerait la longueur (le `İ` turc) lève plutôt que de décaler.
+// d'origine. Un caractère dont la minuscule change de longueur (le `İ` turc, que la translittération de CODEMAIL nomme
+// depuis qu'elle est dans l'export, le 04/12/2026) reste tel quel : il ne décale rien, et aucun motif ne le cherche — un
+// motif qui en porterait un lève, sa recherche n'aurait pas de sens sans distinguer les capitales.
 function enMinuscules(texte: string): string {
   const bas = texte.toLowerCase()
-  if (bas.length !== texte.length) throw new FormeInconnue('Un caractère change de longueur en minuscules : les positions ne vaudraient plus pour le texte.')
+  if (bas.length === texte.length) return bas
+  return Array.from(texte, (c) => {
+    const b = c.toLowerCase()
+    return b.length === c.length ? b : c
+  }).join('')
+}
+
+function motifEnMinuscules(motif: string): string {
+  const bas = motif.toLowerCase()
+  if (bas.length !== motif.length) throw new FormeInconnue('Un caractère du motif change de longueur en minuscules : la recherche sans les capitales ne le trouverait pas.')
   return bas
 }
 
 /** `texte.indexOf(motif, depuis)`, sans distinguer les capitales. */
 export function indiceSql(texte: string, motif: string, depuis = 0): number {
-  return enMinuscules(texte).indexOf(motif.toLowerCase(), depuis)
+  return enMinuscules(texte).indexOf(motifEnMinuscules(motif), depuis)
 }
 
 /** `texte.lastIndexOf(motif)`, sans distinguer les capitales. */
 export function dernierIndiceSql(texte: string, motif: string): number {
-  return enMinuscules(texte).lastIndexOf(motif.toLowerCase())
+  return enMinuscules(texte).lastIndexOf(motifEnMinuscules(motif))
 }
 
 /** `texte.includes(motif)`, sans distinguer les capitales. */
