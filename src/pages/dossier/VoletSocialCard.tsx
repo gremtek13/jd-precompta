@@ -22,6 +22,7 @@ import {
   hypothesesDeLaRetraite, lignesDeLaRetraite, phraseDeLaCaisse, titreDeLaRetraite, type CasesDeLaRetraite, type CumulChoisi,
 } from '../../lib/retraiteAffichee'
 import type { ResultatRetraite } from '../../lib/retraiteDesLiberaux'
+import { phraseDeLOptam } from '../../lib/aideOptamNonEstimee'
 import ParametresDesCotisationsCard from './ParametresDesCotisationsCard'
 import { messageErreur } from '../../lib/messageErreur'
 import { useDerniereLecture } from '../../lib/derniereLecture'
@@ -440,7 +441,7 @@ export default function VoletSocialCard({ dossierId, annee, valeurs, blocage, co
               )}
               <EstimationCotisations annee={annee} revenuBrutSocial={revenuBrutSocial} resultat={estimation} cipav={cipav}
                 avecStructures={!cipav && (nombre(saisis.structures) ?? 0) > 0} parametresTenus={parametres?.tenus === true}
-                autresImpotsNonRendus={autresImpotsNonRendus} />
+                autresImpotsNonRendus={autresImpotsNonRendus} optam={phraseDeLOptam(entree?.profession ?? null)} />
               <EstimationRetraite profession={entree?.profession ?? null} resultat={retraite} annee={annee}
                 totalUrssaf={cipav && definitives.disponible ? definitives.estimation.total : null}
                 motifSansEntree={estimation.disponible ? null : estimation.motif}
@@ -458,8 +459,10 @@ export default function VoletSocialCard({ dossierId, annee, valeurs, blocage, co
   )
 }
 
-function EstimationCotisations({ annee, revenuBrutSocial, resultat, avecStructures, parametresTenus, cipav, autresImpotsNonRendus }: {
+function EstimationCotisations({ annee, revenuBrutSocial, resultat, avecStructures, parametresTenus, cipav, autresImpotsNonRendus, optam }: {
   annee: number
+  // PAMC-010 (lib/aideOptamNonEstimee.ts) : la phrase de l'OPTAM, sous l'estimation d'un médecin de secteur 2 seulement, nulle sinon.
+  optam: string | null
   // En centimes : la part « autres impôts » des échéances, rangée en BS, que DD ne rend pas (REL2035-Q1 (A)).
   autresImpotsNonRendus: number
   // Une profession de la CIPAV : ni prise en charge, ni contribution de 3,25 %, ni CURPS — des lignes qu'elle n'a pas, et
@@ -567,6 +570,7 @@ function EstimationCotisations({ annee, revenuBrutSocial, resultat, avecStructur
               'que l’appel.'
             )}
           </p>
+          {optam !== null && <p className="muted" style={{ margin: '6px 0 0' }}>{optam}</p>}
           {/* REL2035-Q1 (A), 28/11/2026 : le revenu brut social suit le renvoi (26) imprimé, qui rend BK et BV, pas BS ; la part
               « autres impôts » des échéances n'y est donc pas rendue, et c'est dit, seulement quand elle existe. */}
           {autresImpotsNonRendus !== 0 && (

@@ -41,8 +41,26 @@ export const PHRASE_DE_LA_CAISSE =
 export const PHRASE_DE_L_URSSAF_POUR_LA_CIPAV =
   'L’Urssaf appelle ces cotisations avec les siennes, à titre provisionnel sur un revenu antérieur, puis régularise : ce n’est pas l’échéancier de l’année.'
 
+/**
+ * La CARMF ne régularise pas tout (CAIS-011, comparaison n° 6, rang 04 ; 04/12/2026). Source : CARMF, « Guide du médecin
+ * cotisant », édition 2026 (juin 2026), p. 18 et 19 — le régime de base est appelé à titre provisionnel puis régularisé ; le
+ * complémentaire est « proportionnel aux revenus nets d'activité indépendante de 2024 […] sans régularisation ultérieure » ;
+ * la part d'ajustement de l'ASV, 4 % « des revenus conventionnels de l'avant-dernière année […] sans régularisation
+ * ultérieure » ; la part proportionnelle de l'invalidité-décès, sur les revenus « de l'avant-dernière année ». Le module
+ * (`retraiteDesLiberaux.ts`) les calcule sur le revenu de l'exercice, aux barèmes de l'exercice : ce sont les cotisations que
+ * ce revenu fera appeler dans deux ans, pas celles que la caisse appelle cette année et que la 2035 compte. Aucun taux ici.
+ */
+export const PHRASE_DE_LA_CARMF =
+  'La CARMF appelle le régime de base à titre provisionnel, puis le régularise ; elle calcule le régime complémentaire, la '
+  + 'part d’ajustement de l’ASV (ligne PCV) et la part proportionnelle de l’invalidité-décès sur les revenus de '
+  + 'l’avant-dernière année, sans régulariser le complémentaire ni l’ASV. L’estimation les calcule sur les revenus de cet '
+  + 'exercice : ce sont les montants que ces revenus feront appeler dans deux ans, pas l’échéancier de l’année.'
+
 export function phraseDeLaCaisse(profession: ProfessionLiberale | null): string {
-  return caisseDe(profession) === 'cipav' ? PHRASE_DE_L_URSSAF_POUR_LA_CIPAV : PHRASE_DE_LA_CAISSE
+  const caisse = caisseDe(profession)
+  if (caisse === 'cipav') return PHRASE_DE_L_URSSAF_POUR_LA_CIPAV
+  if (caisse === 'carmf') return PHRASE_DE_LA_CARMF
+  return PHRASE_DE_LA_CAISSE
 }
 
 /** Tant que l'écran n'offre pas la CIPAV (`PROFESSIONS_CIPAV_PREVUES` baissé), l'estimation la dit hors de son champ. */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  AVIS_JOUR_NON_OUVRE_TS, echeancesDeLEmployeur, prochainesEcheancesDeLEmployeur,
+  AVIS_JOUR_NON_OUVRE_TS, echeancesDeLEmployeur, prochainesEcheancesDeLEmployeur, echeancesDesOptionsDeLaCfe,
+  prochainesEcheancesDesOptionsDeLaCfe,
   DELAI_TELEDECLARATION_JOURS, deuxiemeJourOuvreApresLePremierMai, echeancesFiscales, estOuvre, joursFeries, paques,
   premierJourOuvreDesLe, prochainesEcheances,
 } from './echeancesFiscales'
@@ -167,6 +168,48 @@ describe('la taxe sur les salaires d’un employeur qui n’est pas soumis à la
     for (const annee of [2025, 2026, 2027, 2028]) {
       expect(echeancesFiscales(annee).some((e) => e.impot === 'TS')).toBe(false)
       expect(prochainesEcheances(`${annee}-12-04`).some((e) => e.impot === 'TS')).toBe(false)
+    }
+  })
+})
+
+// CFE-056 (comparaison n° 5, rang 07) : les dates d'option du prélèvement, lues sur service-public.gouv.fr (F23547, vérifié le
+// 02/04/2026) ; les jours de la semaine relevés sur un calendrier (le 31 mai 2026 est un dimanche).
+describe('les options de paiement de la CFE', () => {
+  it('donne les quatre dates de la page publique, dans l’ordre de l’année', () => {
+    expect(echeancesDesOptionsDeLaCfe(2027).map((e) => [e.id, e.date, e.impot])).toEqual([
+      ['cfe-option-acompte-2027', '2027-05-31', 'CFE'],
+      ['cfe-option-mensuel-au-dela-2027', '2027-06-15', 'CFE'],
+      ['cfe-option-mensuel-2027', '2027-06-30', 'CFE'],
+      ['cfe-option-solde-2027', '2027-11-30', 'CFE'],
+    ])
+  })
+
+  it('dit à qui chaque date s’adresse, le seuil de 3 000 € de la page, sans rien lire du dossier', () => {
+    const [acompte, mensuelAuDela, mensuel, solde] = echeancesDesOptionsDeLaCfe(2027)
+    expect(acompte.libelle).toBe('CFE 2027 : dernier jour pour opter pour le prélèvement à l’échéance de l’acompte du 15 juin')
+    expect(acompte.condition).toMatch(/^Si la CFE dépasse 3\u202f000\u00a0€/)
+    expect(mensuelAuDela.condition).toMatch(/^Si la CFE dépasse 3\u202f000\u00a0€ ; les mensualités, le 15 de chaque mois de janvier à octobre/)
+    expect(mensuel.condition).toMatch(/^Si la CFE ne dépasse pas 3\u202f000\u00a0€/)
+    expect(solde.libelle).toBe('CFE 2027 : dernier jour pour opter pour le prélèvement à l’échéance du 15 décembre')
+    for (const e of [acompte, mensuelAuDela, mensuel, solde]) expect(e.condition).not.toMatch(/jour ouvré/)
+  })
+
+  it('garde la date d’un jour non ouvré et le dit (aucun texte lu ne la reporte)', () => {
+    const [acompte] = echeancesDesOptionsDeLaCfe(2026)
+    expect(acompte.date).toBe('2026-05-31')
+    expect(acompte.condition).toMatch(/Le dimanche 31 mai 2026 n’est pas un jour ouvré ; aucun texte lu ne reporte la date, dite telle quelle\.$/)
+  })
+
+  it('entre dans les douze prochains mois du cabinet, jamais dans le calendrier commun que le client relaie', () => {
+    expect(prochainesEcheancesDesOptionsDeLaCfe('2026-12-04').map((e) => e.id)).toEqual([
+      'cfe-option-acompte-2027', 'cfe-option-mensuel-au-dela-2027', 'cfe-option-mensuel-2027', 'cfe-option-solde-2027',
+    ])
+    expect(prochainesEcheancesDesOptionsDeLaCfe('2026-11-30').map((e) => e.id)).toEqual([
+      'cfe-option-solde-2026', 'cfe-option-acompte-2027', 'cfe-option-mensuel-au-dela-2027', 'cfe-option-mensuel-2027',
+    ])
+    for (const annee of [2025, 2026, 2027]) {
+      expect(echeancesFiscales(annee).some((e) => e.id.startsWith('cfe-option'))).toBe(false)
+      expect(prochainesEcheances(`${annee}-12-04`).some((e) => e.id.startsWith('cfe-option'))).toBe(false)
     }
   })
 })

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import VoletSocialCard from './VoletSocialCard'
 import type { VoletSocialPamc } from '../../lib/types'
 import { CAS_REFERENCE } from '../../lib/voletSocialPamcReference'
+import { PHRASE_DE_L_OPTAM } from '../../lib/aideOptamNonEstimee'
 
 // LE CALCUL EST DANS `lib/voletSocialPamc.ts`, TESTÉ CONTRE LE MOTEUR DE L'URSSAF — CE QUI SE JOUE
 // ICI EST LA SAISIE GARDÉE. Trois choses qu'aucun test du module ne peut voir : une lecture ratée ne
@@ -338,6 +339,10 @@ describe('le volet social d’un praticien conventionné', () => {
     expect(screen.queryByText(/^Allocations familiales .*moins la prise en charge/)).toBeNull()
     expect(normaliser(screen.getByText(/^Maladie-maternité/).textContent)).toMatch(/prise en charge par l'Assurance maladie \(0 €\)$/)
     expect(normaliser(screen.getByText('Total à la charge du praticien').nextElementSibling?.textContent)).toBe(euroEcran(reference.attendu.total))
+    // PAMC-010 : l'aide de l'OPTAM n'est pas estimée, et la carte le dit sous l'estimation d'un médecin de secteur 2.
+    expect(screen.getByText(PHRASE_DE_L_OPTAM)).toBeTruthy()
+    saisir(/Profession/, 'medecin_secteur_1')
+    expect(screen.queryByText(PHRASE_DE_L_OPTAM)).toBeNull()
     saisir(/Profession/, 'chirurgien_dentiste')
     // Les paramètres tenus (drapeau levé le 07/11/2026) : le refus nomme le taux dentiste qui manque, et sa carte l'offre.
     expect(screen.getAllByText(/Saisissez le « taux dentiste » du relevé SNIR 2025/)).toHaveLength(2)

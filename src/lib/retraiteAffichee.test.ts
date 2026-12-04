@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cumulDesCases,
-  CE_QUE_L_ESTIMATION_NE_FAIT_PAS, PHRASE_DE_LA_CAISSE, PHRASE_DE_L_URSSAF_POUR_LA_CIPAV, caisseDe, ceQueLEstimationNeFaitPas,
+  CE_QUE_L_ESTIMATION_NE_FAIT_PAS, PHRASE_DE_LA_CAISSE, PHRASE_DE_LA_CARMF, PHRASE_DE_L_URSSAF_POUR_LA_CIPAV, caisseDe, ceQueLEstimationNeFaitPas,
   definitivesDeLUrssaf, phraseDeLaCaisse, cumulDeLEntree, demandeLeCumul, estimerLaRetraiteAffichee,
   hypothesesDeLaRetraite, lignesDeLaRetraite, titreDeLaRetraite,
 } from './retraiteAffichee'
@@ -120,6 +120,20 @@ describe('la retraite affichée', () => {
   it('garde ses deux phrases fixes', () => {
     expect(PHRASE_DE_LA_CAISSE).toBe('La caisse appelle ces cotisations sur un revenu antérieur, puis régularise : ce n’est pas l’échéancier de l’année.')
     expect(CE_QUE_L_ESTIMATION_NE_FAIT_PAS).toMatch(/CIPAV/)
+  })
+
+  // CAIS-011 (04/12/2026) : la CARMF ne régularise ni le complémentaire ni l'ASV, appelés sur l'avant-dernière année (« Guide
+  // du médecin cotisant », édition 2026, p. 19) ; la phrase commune (« puis régularise ») ne vaut pas pour elle.
+  it('dit d’un médecin, secteur 1 ou 2, que la CARMF ne régularise ni le complémentaire ni l’ASV', () => {
+    expect(phraseDeLaCaisse('medecin_secteur_1')).toBe(PHRASE_DE_LA_CARMF)
+    expect(phraseDeLaCaisse('medecin_secteur_2')).toBe(PHRASE_DE_LA_CARMF)
+    expect(PHRASE_DE_LA_CARMF).toMatch(/sur les revenus de l’avant-dernière année, sans régulariser le complémentaire ni l’ASV/)
+    expect(PHRASE_DE_LA_CARMF).toMatch(/régime de base à titre provisionnel, puis le régularise/)
+    expect(PHRASE_DE_LA_CARMF).toMatch(/pas l’échéancier de l’année\.$/)
+    // Les autres caisses gardent la phrase commune ; aucune autre ne reçoit celle de la CARMF.
+    expect(phraseDeLaCaisse('chirurgien_dentiste')).toBe(PHRASE_DE_LA_CAISSE)
+    expect(phraseDeLaCaisse('sage_femme')).toBe(PHRASE_DE_LA_CAISSE)
+    expect(phraseDeLaCaisse('auxiliaire_medical')).toBe(PHRASE_DE_LA_CAISSE)
   })
 })
 
