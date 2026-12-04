@@ -219,7 +219,7 @@ export async function lireLaChecklist(
     notesDeFrais,
     ecrituresLibres,
     // Les bordereaux déjà déposés (BOR6T-Q2 (A)) ne se cherchent qu'au clic du cabinet, dans la Vue d'ensemble : jamais ici.
-    bordereauxDeposes: null, facturesHorsPlateforme: null,
+    bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null,
     piecesValidees: lectureValidees.lignes,
     piecesAValider: lectureAValider.lignes,
     cotisations: lectureCotisations.lignes,

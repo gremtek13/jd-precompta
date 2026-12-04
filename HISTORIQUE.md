@@ -58842,3 +58842,22 @@ pur : le jour limite (la date de l'opération ; la fin du mois pour une période
 avis à tort), un avis sous les dates du formulaire (`avisDeLaFactureTardive`) et une pastille « Réalisée le … » sur un brouillon dont le
 jour limite est passé (`avisDeLaPrestationAFacturer`) ; muets sur un avoir, un acompte ou un brouillon dont l'acompte n'est pas lu. Un
 avis, jamais un refus : la base valide une facture tardive. Phrases sans pronom, deux espaces. Six mutations tuées.
+### 04/12/2026 — LE DÉPASSEMENT DES SEUILS DE LA FRANCHISE EN BASE DIT EN ATTENTION (TVA-179 À TVA-182, SANS MIGRATION)
+
+- Le manque : un dossier au statut « franchise en base » le restait après avoir excédé les seuils de l'art. 293 B du CGI, et la
+  TVA due depuis ne se disait nulle part (`refusTauxPositif` le supposait seulement). Source relue sur Légifrance le 04/12/2026 :
+  art. 293 B (version du 01/03/2025, lois n° 2025-127 et 2025-1044 : 85 000 € / 93 500 €, 37 500 € / 41 250 €) et 293 D ; tous
+  deux abrogés au 01/01/2027 par l'ordonnance n° 2025-1247 (recodification de la TVA dans le CIBS), l'article nouveau non lu.
+- `lib/seuilsDeLaFranchise.ts` (pur) : sur les recettes de l'onglet Estimation (`chiffreDAffairesDesSources`, aucun second moteur),
+  l'année précédente au-delà du seuil de base (plus de franchise au 1er janvier) et le premier jour où le cumul de l'année excède
+  le seuil majoré (la TVA due à compter de ce jour, art. 293 B, II) ; l'année en cours et la précédente, non validées, 2025 et
+  2026 seulement. Trésorerie : les seuils des services ; engagement : ceux de l'ensemble, la part des services non séparée, dit.
+- La lecture (`lib/seuilsDeLaFranchiseLecture.ts`) reprend `lireLesSourcesDuChiffreDAffaires` ; la Vue d'ensemble ne la fait que
+  pour un dossier en franchise, et ne relit qu'au passage en franchise ou hors d'elle (`ChecklistTab.pointsSuivent.test.tsx`).
+- Le point `franchise-en-base-depassee` : une attention du paramétrage, vers l'onglet TVA, jamais un préalable ; muet hors de la
+  franchise, sur une lecture partielle, pour une année validée ; il ne dit jamais « sous les seuils ». Hors cycle de la révision
+  (qui ne lit pas ces recettes). L'empreinte `checklist` du banc relevée : le point retiré, l'empreinte d'avant revient à l'octet.
+- Cinq mutations (deux bornes « excéder », l'année validée, le genre des seuils, le jour de fin de l'année en cours), toutes tuées.
+- Non fait, et dit dans le détail du point ou dans `docs/referentiel/comparaison-3-tva.txt` (partielle, TVA-178 à TVA-187) : le
+  prorata des seuils l'année de début (293 D, III), les seuils des avocats, auteurs et artistes (293 B, I bis), le chiffre
+  d'affaires de l'art. 293 D (hors exonérées et cessions), le millésime 2027 (FRANCHISE-Q1).

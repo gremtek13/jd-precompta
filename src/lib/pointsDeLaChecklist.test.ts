@@ -35,7 +35,7 @@ afterEach(() => { drapeau.leve = null })
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
       notesDeFrais: { etat: 'sans_objet' as const },
-      bordereauxDeposes: null, facturesHorsPlateforme: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+      bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [], comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [],
     natures: [], categories: [], ecritures: [], emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [],
     reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: [], declarationsTva: [],
@@ -1458,5 +1458,28 @@ describe('pointsDeLaChecklist — les amendes classées en charge (BNC-048)', ()
   it('se tait en engagement et sur des ventilations lues en partie', () => {
     expect(point(donnees({ lignes, categories: [FRAIS] }), { ...CONTEXTE, modele: { ...CONTEXTE.modele, mode: 'engagement' } })?.nb).toBe(0)
     expect(point(donnees({ lignes, categories: [FRAIS], ventilationsPartielles: true }))?.nb).toBe(0)
+  })
+})
+
+// TVA-179 à TVA-182 : le dépassement des seuils de la franchise en base, en attention, vers l'onglet TVA, dans le paramétrage ;
+// muet hors de la franchise et sur une lecture partielle (lib/seuilsDeLaFranchise.ts).
+describe('pointsDeLaChecklist — les seuils de la franchise en base (TVA-179 à TVA-182)', () => {
+  const recettes = { etat: 'lues' as const, dossierId: 'd1', chiffreDAffaires: (debut: string, fin: string) => (debut <= '2026-08-03' && fin >= '2026-08-03' ? 4_200_000 : 0) }
+  const enFranchise: ContexteDeLaChecklist = { ...CONTEXTE, assujettiTva: false, statutTva: 'franchise' }
+  const point = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist) => pointsDeLaChecklist(d, c)
+
+  it('dit le dépassement, en attention, dans le paramétrage, vers l’onglet TVA et son exercice', () => {
+    const p = point(donnees({ franchise: recettes }), enFranchise)
+    expect(p.pointsParametrage.find((x) => x.id === 'franchise-en-base-depassee'))
+      .toMatchObject({ nb: 1, severite: 'attention', cible: 'tva', exercice: 2026 })
+    expect(p.tousLesPointsATraiter.find((x) => x.id === 'franchise-en-base-depassee')?.detail).toMatch(/le 03\/08\/2026/)
+  })
+
+  it('se tait hors de la franchise, sans lecture et sur une lecture partielle', () => {
+    const nb = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist) =>
+      point(d, c).tousLesPointsATraiter.find((x) => x.id === 'franchise-en-base-depassee')?.nb
+    expect(nb(donnees({ franchise: recettes }), CONTEXTE)).toBe(0)
+    expect(nb(donnees({}), enFranchise)).toBe(0)
+    expect(nb(donnees({ franchise: { etat: 'illisible', dossierId: 'd1', motif: 'coupée' } }), enFranchise)).toBe(0)
   })
 })

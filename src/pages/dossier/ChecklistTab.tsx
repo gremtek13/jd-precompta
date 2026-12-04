@@ -19,6 +19,7 @@ import MonthlyBars from '../../components/widgets/MonthlyBars'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { reserveCloturesInconnues } from '../../lib/resteAEnvoyer'
 import { lireLaChecklist, type LectureDeLaChecklist } from '../../lib/checklistLecture'
+import { lireLesSourcesDeLaFranchise } from '../../lib/seuilsDeLaFranchiseLecture'
 import { pointsDeLaChecklist, pointsSousLesModules, type DocumentAttendu, type PointATraiter } from '../../lib/pointsDeLaChecklist'
 import { phraseDuSilence } from '../../lib/controlesAssuranceMaladie'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
@@ -147,16 +148,24 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
   const commencerLecture = useDerniereLecture()
+  const enFranchise = statutTva === 'franchise'
   async function load() {
     const courante = commencerLecture()
     setLoading(true)
-    const lue = await lireLaChecklist(dossierId, ventesParLesFactures, modele.plan)
+    // Les recettes d'un dossier en franchise en base, confrontées aux seuils de l'art. 293 B du CGI (lib/seuilsDeLaFranchise.ts) :
+    // lues avec le reste, pour ce dossier seul ; un autre statut ne lit rien de plus. En franchise, le dossier n'est pas assujetti
+    // (`assujetti_tva` est déduit du statut en base) : ses recettes se comptent sans TVA. Seul le passage en franchise ou hors d'elle
+    // relit — un autre changement de statut recalcule les points sans relecture.
+    const [lue, franchise] = await Promise.all([
+      lireLaChecklist(dossierId, ventesParLesFactures, modele.plan),
+      enFranchise ? lireLesSourcesDeLaFranchise(dossierId, false, modele.mode) : Promise.resolve(null),
+    ])
     if (!courante()) return
-    setLecture(lue)
+    setLecture({ ...lue, franchise: franchise !== null && franchise.dossierId === dossierId ? franchise : null })
     setLoading(false)
   }
 
-  useEffect(() => { load() }, [dossierId, ventesParLesFactures, modele.plan])
+  useEffect(() => { load() }, [dossierId, ventesParLesFactures, modele.plan, enFranchise, modele.mode])
 
   async function toggleJustificatif(champ: 'justificatif_tickets_restaurant_recu' | 'justificatif_cheques_vacances_recu') {
     const info = lecture?.info

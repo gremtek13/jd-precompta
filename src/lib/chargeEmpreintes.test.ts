@@ -103,7 +103,9 @@ const ATTENDUES = {
   // liste. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (6d6eede5…) : rien d'autre n'a changé.
   // Et le même jour (BNC-048) : le point `amendes-en-charge` (lib/amendesEnCharge.ts) entre en fin de liste. Ce point retiré du
   // rendu, l'empreinte d'avant revient à l'octet (fb9372db…) : rien d'autre n'a changé.
-  checklist: '8060caaa7e8ce3677afacb6187859f4c64f5d6d58af342d9bf8ef32bd3ecd81e',
+  // Et le même jour (TVA-179 à TVA-182) : le point `franchise-en-base-depassee` (lib/seuilsDeLaFranchise.ts), à zéro hors de la
+  // franchise, entre dans la liste. Ce point retiré du rendu, l'empreinte d'avant revenait à l'octet avant la réunion des deux points ; celle-ci est relevée des deux réunis.
+  checklist: 'df07ab530c6a28745e24c7e8ab15f4fe6638fdb79bd407c002ee8ffddf33778e',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
@@ -231,7 +233,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       facturesSources: ventes.sources, info: null, infoInconnue: null, anneesCloturees: [], ouverture: null, ouvertureIncomplete: null,
       aNouveaux: [], soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: lectureDuReleve, caisse: a.caisseLue,
       entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
-      assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+      assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
     }, {
       assujettiTva: false, periodiciteTva: 'mensuelle', statutTva: null, modele: MODELE, frontiere: null, anneesValidees: [],
       aujourdHui: `${ANNEE}-12-31`, anneeCourante: ANNEE, moisEcoules: 11, premierJourDuMois: `${ANNEE}-12-01`,
