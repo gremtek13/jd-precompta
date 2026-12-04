@@ -1617,6 +1617,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   chiffres, un sixième chiffre significatif gardé (218311 → 2818311 ; `amortissements.test.ts`).
 - **FEC** : article A47 A-1, jamais exécuté dans Test Compta Demat → « LE FEC SUIT L'ARTICLE A47 A-1 ». **La piste
   d'audit se PRODUIT** ; un CSV porte un BOM UTF-8 et passe par `champCsv` → « Une piste d'audit se PRODUIT ».
+- **Le micro-BNC et la date du relevé se disent dans la Vue d'ensemble** (`lib/regimeSpecialBnc.ts`, l'année du début sur 365 jours ; `lib/toleranceDuReleve.ts`, CGI art. 99) → « BNC-136 ET BNC-138 ».
 - **L'équilibre d'une écriture se juge au centime, en centimes entiers** (`soldeEnCentimes`, comme la Balance et le FEC ;
   BAL-Q1 (A), la copie de l'assistant comprise) ; la tolérance de deux centimes ne compare plus qu'une écriture à sa pièce. Le
   remède nomme la correction de la pièce, hors taxe, TVA ou TTC (`remedeDuDesequilibre`, BALQ1-Q1 (A)) → « BAL-Q1 ET BALQ1-Q1 ».
