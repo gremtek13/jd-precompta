@@ -11,6 +11,7 @@ import { IconAttention, IconChevron, IconCoche, IconPrecedent } from '../../comp
 import {
   candidatsCotisations, candidatsPieces, ecartEnJours, libelleExploitable, sensCoherent, tiersConfirmeParBanque,
 } from '../../lib/appariementBanque'
+import { echeancesDuChoix, phraseDesEcheancesEcartees, piecesDuChoixOrdonnees } from '../../lib/choixALaMain'
 import {
   estNoteDeLExploitant, horsDesNotesDeLExploitant, notesRembourseesPeutEtre, phraseDuRemboursementDUneNote,
 } from '../../lib/noteDeFraisEnTresorerie'
@@ -402,15 +403,8 @@ function signauxCotisation(cotisation: CotisationDeclaree, ligne: LigneBancaire)
   ]
 }
 
-// Trie les pièces et échéances du choix à la main par plausibilité pour ce mouvement — montant
-// identique d'abord, puis proximité de date — plutôt que dans l'ordre de la requête, qui mélangeait
-// une pièce de l'année avec une pièce de deux ans plus tôt (voir audit ergonomie). Un score, pas un
-// filtre : aucune n'est retirée, on peut toujours associer une pièce d'une autre année.
-function scoreCorrespondance(montantRef: number | null, dateRef: string | null, ligne: LigneBancaire): number {
-  const montantOk = montantRef != null && Math.abs(Math.abs(montantRef) - Math.abs(ligne.montant)) <= 0.01
-  const jours = dateRef ? ecartEnJours(dateRef, ligne.date) : Number.MAX_SAFE_INTEGER
-  return (montantOk ? 0 : 1_000_000) + jours
-}
+// L'ordre des pièces du choix à la main et les échéances qu'il offre : lib/choixALaMain.ts (le sens du mouvement d'abord, puis
+// le montant identique, puis la date ; une échéance que la base refuserait toujours sur ce mouvement ne s'offre pas, et se compte).
 
 function ListeSignaux({ signaux }: { signaux: Signal[] }) {
   return (
@@ -982,8 +976,9 @@ export default function FicheMouvement({
     : new Set([...horsRapprochement].filter((id) => !restesARegler.has(id) || piecesFigees.has(id)))
   const montantAttendu = (p: Piece) => restesARegler.get(p.id) ?? p.montant_ttc
   const piecesAuChoix = aTraiter
-    ? pieces.filter((p) => !horsChoix.has(p.id) && !exemplaireDUneSource(p, exemplairesDesSources.sources) && !estNoteDeLExploitant(p, modeComptable))
-        .sort((a, b) => scoreCorrespondance(montantAttendu(a), a.date_piece, ligne) - scoreCorrespondance(montantAttendu(b), b.date_piece, ligne))
+    ? piecesDuChoixOrdonnees(
+      pieces.filter((p) => !horsChoix.has(p.id) && !exemplaireDUneSource(p, exemplairesDesSources.sources) && !estNoteDeLExploitant(p, modeComptable)),
+      ligne, montantAttendu)
     : []
   const pieceChoisieDejaPayee = pieceChoisie && restesARegler.has(pieceChoisie)
     ? piecesAuChoix.find((p) => p.id === pieceChoisie) ?? null
@@ -1018,12 +1013,9 @@ export default function FicheMouvement({
   // La pièce choisie à la main, de sens contraire : dit avant le clic, jamais refusé (`sensContraireDit`).
   const pieceChoisieAuChoix = pieceChoisie ? piecesAuChoix.find((p) => p.id === pieceChoisie) ?? null : null
   const sensDeLaPieceChoisie = pieceChoisieAuChoix ? sensContraireDit(pieceChoisieAuChoix, ligne) : null
-  const cotisationsAuChoix = aTraiter
-    ? cotisations.filter((c) => !cotisationsRapprochees.has(c.id))
-        .sort((a, b) =>
-          scoreCorrespondance(a.montant_verse ?? a.montant_appele, a.echeance, ligne)
-          - scoreCorrespondance(b.montant_verse ?? b.montant_appele, b.echeance, ligne))
-    : []
+  const echeancesDuChoixALaMain = aTraiter ? echeancesDuChoix(cotisations, cotisationsRapprochees, ligne) : { offertes: [], ecartees: 0 }
+  const cotisationsAuChoix = echeancesDuChoixALaMain.offertes
+  const phraseEcheancesEcartees = phraseDesEcheancesEcartees(echeancesDuChoixALaMain.ecartees, ligne)
   const echeanceChoisie = cotisationChoisie ? cotisationsAuChoix.find((c) => c.id === cotisationChoisie) ?? null : null
   const refusChoix = echeanceChoisie ? refusEcheance(echeanceChoisie) : null
   // Ce que le geste changerait à l'exercice où l'échéance compte : dit, jamais refusé ; rien sur un mouvement figé (aucun geste).
@@ -1035,7 +1027,9 @@ export default function FicheMouvement({
   // Pourquoi rien n'est proposé, dit plutôt que deviné (voir audit ergonomie comparatif) : deux listes
   // vides ne disent pas si le dossier n'a rien à associer, ou si tout est déjà rapproché ailleurs.
   const aucuneReference = pieces.length === 0 && cotisations.length === 0
+  // Une échéance écartée parce que la base la refuserait sur ce mouvement n'est pas « déjà rapprochée » : sa phrase le dit.
   const toutDejaRapproche = !aucuneReference && piecesAuChoix.length === 0 && cotisationsAuChoix.length === 0
+    && echeancesDuChoixALaMain.ecartees === 0
   // Une pièce figée n'est pas « déjà rapprochée » : quand il en reste, la phrase le dit.
   const figeesSansPaiement = pieces.some((p) => piecesFigees.has(p.id) && !piecesRapprochees.has(p.id))
   // Les pièces qu'un règlement groupé peut offrir : pas une pièce figée, sauf si ce règlement la porte déjà — ses parts
@@ -1946,6 +1940,7 @@ export default function FicheMouvement({
                 {echeanceChoisie && avisDExerciceDit(echeanceChoisie)}
               </div>
             )}
+            {phraseEcheancesEcartees && <p className="fiche-mouvement-note" data-note="echeances-ecartees">{phraseEcheancesEcartees}</p>}
             {aucuneReference && (
               <p className="fiche-mouvement-note">
                 Aucune pièce ni échéance de cotisation enregistrée dans ce dossier pour l’instant — déposez

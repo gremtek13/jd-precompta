@@ -1,7 +1,7 @@
 import { RAISON_VERSEMENT_D_ESPECES } from './controlesDeLaCaisse'
 import { RAISON_VIREMENT_INTERNE } from './virementsInternes'
 import type { PiecesCitees } from './facturesSources'
-import { libelleExploitable, motsDuLibelle, motsIdentifiants, motsSeConfirment, tiersConfirmeParBanque } from './appariementBanque'
+import { ecartEnJours, libelleExploitable, motsDuLibelle, motsIdentifiants, motsSeConfirment, tiersConfirmeParBanque } from './appariementBanque'
 import { ACCES_SANS_OBJET, estLeClient, PAR_LE_CLIENT, TITRES_PAR_LE_CLIENT, type AccesDuDossier } from './auteursVentes'
 import {
   ANNEES_ILLISIBLES, ecartDeFrais, encaissementsDAvantDuMouvement, encaissementsDeclares, encaissementsDuMouvement, exemplaireUnique,
@@ -1066,11 +1066,18 @@ function complementDuDebit(
   libelleDuDebit: string,
 ): ComplementDuDebit {
   // Le plus petit écart d'abord, puis — l'ordre des candidats d'un crédit (étape VF5e) — le client cité au libellé du débit,
-  // puis la date et l'identifiant. Un impayé ne se devine pas : la liste reste entière, l'ordre et la mention seuls changent.
+  // puis la date LA PLUS PROCHE DU DÉBIT, et l'identifiant. Un impayé ne se devine pas : la liste reste entière, l'ordre et
+  // la mention seuls changent. La proximité, et non la date croissante (04/12/2026, parcours de la démonstration) : sur un
+  // dossier dont les honoraires se répètent au même montant, les encaissements les plus ANCIENS — ceux d'un exercice validé —
+  // prenaient la tête de la liste, quand le chèque revenu impayé l'est d'ordinaire dans les jours qui suivent sa remise. Les
+  // anciens restent offerts : la contre-passation se date du débit, et un débit de janvier peut défaire un encaissement de
+  // décembre (la frontière se juge sur le débit, `refusContrePassationVente`).
   const cite = (e: EncaissementDuMouvementLu) => clientCite(e.facture_id, s.factures, libelleDuDebit)
+  const jours = (e: EncaissementDuMouvementLu) => ecartEnJours(e.date_encaissement, m.date)
   const proche = (a: EncaissementDuMouvementLu, b: EncaissementDuMouvementLu) =>
     Math.abs(Math.abs(enCentimes(a.montant)) - manque) - Math.abs(Math.abs(enCentimes(b.montant)) - manque)
-    || Number(cite(b)) - Number(cite(a)) || ordreC(a.date_encaissement, b.date_encaissement) || ordreC(a.id, b.id)
+    || Number(cite(b)) - Number(cite(a)) || jours(a) - jours(b) || ordreC(a.date_encaissement, b.date_encaissement)
+    || ordreC(a.id, b.id)
   // Les contre-passations sans mouvement que la base rattacherait à ce débit : son jugement seul les choisit — un
   // encaissement (un crédit), une contre-passation retirée, déjà rattachée, d'une facture qui n'est pas source ou d'un
   // autre dossier, ou qui dépasserait le débit au-delà des frais, il le refuse.

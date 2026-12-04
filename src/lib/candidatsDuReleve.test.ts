@@ -545,10 +545,10 @@ describe('la fiche : les candidats en tête d’un crédit libre ; l’ordre et 
     const g = gestesDuDebit(ventesDuReleve(true, D, lue(s), ACCES), { dossierId: D, etat: 'lue', sources: s }, d, [], PLAN_PAR_DEFAUT, '2026-04-01')
     if (g.etat !== 'libre') throw new Error(g.etat)
     expect(g.complement.rattachables.map((x) => [x.id, x.clientCite])).toEqual([['cpb', true], ['cpa', false]])
-    // Le même débit sans le nom : la date départage, comme hier.
+    // Le même débit sans le nom : la date la plus proche du débit départage (le 21/03 avant le 20/03, pour un débit du 25/03).
     const sansNom = { ...d, libelle: 'IMPAYE CHQ 0001234' }
     const h = gestesDuDebit(ventesDuReleve(true, D, lue(s), ACCES), { dossierId: D, etat: 'lue', sources: s }, sansNom, [], PLAN_PAR_DEFAUT, '2026-04-01')
     if (h.etat !== 'libre') throw new Error(h.etat)
-    expect(h.complement.rattachables.map((x) => [x.id, x.clientCite])).toEqual([['cpa', false], ['cpb', false]])
+    expect(h.complement.rattachables.map((x) => [x.id, x.clientCite])).toEqual([['cpb', false], ['cpa', false]])
   })
 })
