@@ -53,7 +53,8 @@ import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from '../../src/lib/departDuClient'
 import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
-import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numerotationValidee } from '../../src/lib/fec'
+import { formaterFec, numerotationValidee } from '../../src/lib/fec'
+import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
 import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
 import { aujourdHuiAParis } from '../../src/lib/format'
 import { comptesDesRolesDuPlan, jugerLaCreation, saisieNeuve, type ExercicesValidesLus } from '../../src/lib/ficheDesComptesBancaires'
@@ -427,7 +428,12 @@ const etat = prealablesDeValidation({
   comptesBancaires: { etat: 'lus', comptes: lu.comptes as never }, controlesReleves: lu.controles, doublonsTexte: [], facturesEmises: [], transmissions: [], facturesSources: m.ventes.sources,
   piecesCitees: m.ventes.piecesCitees,
   etatsDesVentes: etatsDesVentesFacturees({ sources: sourcesVides, brouillon: lu.brouillon, mode: MODELE.mode, plan: PLAN, banques: m.banques, anneesValidees: [], ventesParLesFactures: false }),
-  ventesDeLaChecklist: ventesDeLaChecklist({ dossierId: DOSSIER, etat: 'lue', sources: sourcesVides }, null), operationsDeCaisse: m.operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
+  ventesDeLaChecklist: ventesDeLaChecklist({ dossierId: DOSSIER, etat: 'lue', sources: sourcesVides }, null), operationsDeCaisse: m.operationsDeCaisse,
+  // Les quatre champs d'un BNC (FEC22c2), comme useClotureDuDossier.ts les bâtit, le drapeau levé : un dossier qui n'a pas
+  // basculé (aucun registre), sans facture, sans échéance ni bien.
+  champsBnc: CHAMPS_BNC_EXPORTES === null ? { etat: 'non_exportes' } : {
+    etat: 'exportes', entrees: { choix: CHAMPS_BNC_EXPORTES, registre: [], factures: [], cotisations: [], ventilations: [], acquisitions: new Map(), plan: PLAN },
+  },
   declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, concordance,
 })
 console.log(`9. les préalables de l'écran : ${etat.validable ? 'validable' : 'NON validable'} ; ${etat.prealables.map((p) => `${p.bloquant ? '[bloquant] ' : ''}${p.id} : ${p.message}`).join(' | ') || 'aucun préalable'}`)
@@ -444,7 +450,7 @@ if (issue.ok) {
   bilan('10a. verifier_exercice_valide', jouer([{ tag: 'empreinte', corps: `r := (select verifier_exercice_valide('${DOSSIER}', ${ANNEE}))::text; if r <> 'true' then raise exception 'empreinte : %', r; end if` }]))
   const apres = lire()
   const ex = apres.exercices.find((e) => e.annee === ANNEE)!
-  const fecRelu = formaterFec(numerotationValidee(apres.brouillon.filter((e) => e.date <= FIN), apres.aNouveaux, ex.valide_le, null), new Map(), MODELE.mode)
+  const fecRelu = formaterFec(numerotationValidee(apres.brouillon.filter((e) => e.date <= FIN), apres.aNouveaux, ex.valide_le, CHAMPS_BNC_EXPORTES), new Map(), MODELE.mode)
   const sansValid = (s: string) => s.split('\n').map((l) => l.split('\t').map((c, i) => (i === 15 ? '' : c)).join('\t')).join('\n')
   console.log(`  FEC relu des colonnes figées contre le FEC composé avant : ${sansValid(fecRelu) === sansValid(fecAvant) ? 'IDENTIQUES à l’octet' : 'DIFFÉRENTS'}`)
   if (sansValid(fecRelu) !== sansValid(fecAvant)) constat('le FEC relu diffère du FEC composé')

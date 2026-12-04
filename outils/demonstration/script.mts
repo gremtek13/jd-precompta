@@ -41,11 +41,11 @@ import { mentionTva } from '../../src/lib/statutTva'
 import { argumentsDuGeste, etatsDesVentesFacturees } from '../../src/lib/ecrituresVentesFactureesEcran'
 import { arrondirPourFormulaire } from '../../src/lib/cases2035'
 import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
-import { CHAMPS_BNC_NON_EXPORTES, numeroterFec, referenceDUnePiece } from '../../src/lib/fec'
+import { numeroterFec, referenceDUnePiece } from '../../src/lib/fec'
 import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
 import { pdfDUneFacture, PIECES_DE_DECEMBRE } from './fichiers.mts'
 import { FICHIER_DES_BORDEREAUX, lotsDeLExport, pdfDesBordereaux } from './bordereaux.mts'
-import { COMPTE_BANCAIRE, DOSSIER, NOM_DU_DOSSIER, PREFIXE, ecranDeValidation, lireLeDossier, moteurs, type Lu } from './commun.mts'
+import { COMPTE_BANCAIRE, DOSSIER, NOM_DU_DOSSIER, PREFIXE, champsDuFec, ecranDeValidation, lireLeDossier, moteurs, type Lu } from './commun.mts'
 import { GRAINE_2025, GRAINE_2026, R, anneeDe2025, annee2026, type FactureDemo } from './annees.mts'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -456,9 +456,15 @@ capturer('ecritures_brouillon')
   const lu = lire()
   const { m, declaration, valeurs, etat } = ecranDeValidation(ANNEE, [], lu, `${ANNEE + 1}-01-20`)
   if (!etat.validable) throw new Error(`2025 n'est pas validable à l'écran : ${etat.prealables.filter((p) => p.bloquant).map((p) => p.message).join(' | ')}`)
-  const numerotation = numeroterFec(lu.brouillon.filter((e) => e.date <= `${ANNEE}-12-31`), m.validees, lu.categories, lu.aNouveaux, MODELE, lu.lignes, m.composition.ecritures, m.operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, ECRITURES_LIBRES_ABSENTES)
+  // La numérotation que l'écran de Clôture envoie (`etat.numerotation`, les quatre champs d'un BNC compris, le drapeau
+  // `CHAMPS_BNC_EXPORTES` levé depuis le 04/12/2026), confrontée à celle que l'onglet Écritures exporte avant la validation.
+  const numerotation = etat.numerotation
+  if (numerotation === null) throw new Error('2025 : l’écran de Clôture ne numérote rien (une lecture partielle ?).')
+  const deLOnglet = numeroterFec(lu.brouillon.filter((e) => e.date <= `${ANNEE}-12-31`), m.validees, lu.categories, lu.aNouveaux, MODELE, lu.lignes, m.composition.ecritures, m.operationsDeCaisse, champsDuFec(lu, m), ECRITURES_LIBRES_ABSENTES)
+  if (JSON.stringify(deLOnglet.lignes) !== JSON.stringify(numerotation.lignes)) throw new Error('2025 : la numérotation de la Clôture n’est pas celle de l’onglet Écritures.')
   const demande = demandeDeValidation(numerotation, instantane2035(declaration, valeurs, arrondirPourFormulaire(valeurs, ANNEE), ENTETE_2035))
-  console.log(`3. la demande de validation : ${demande.p_lignes.length} lignes, ${demande.p_a_nouveaux.length} à-nouveaux ; 2035 : recettes ${declaration.totalRecettes}, résultat ${declaration.resultat}`)
+  const avecChamps = demande.p_lignes.filter((l) => 'nature_operation' in l && l.nature_operation !== null).length
+  console.log(`3. la demande de validation : ${demande.p_lignes.length} lignes (${avecChamps} avec leur nature d'opération), ${demande.p_a_nouveaux.length} à-nouveaux ; 2035 : recettes ${declaration.totalRecettes}, résultat ${declaration.resultat}`)
   jouer('3. valider_exercice 2025', [{ tag: 'valider_exercice', sql: `select valider_exercice('${DOSSIER}', ${ANNEE}, ${js(demande.p_lignes)}, ${js(demande.p_a_nouveaux)}, ${js(demande.p_declaration)})` }])
 }
 // ── 3b. La clôture de 2025 (DEMO2-Q9 (A)) : le geste de l'onglet Clôture (lib/clotureExercice.ts, `cloturerExercice`), pour que la

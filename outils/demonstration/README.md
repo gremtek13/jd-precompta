@@ -36,7 +36,8 @@ partie en direct ne se rejoue pas deux fois — les paiements de l'assurance mal
 et leur import, associé aux crédits, ne se retire plus ; un lot du facturé déjà importé est refusé ; le relevé de décembre et
 les six PDF sont des doublons (DEROULE.md, § 0).
 
-**Ce que le dossier porte** : 2025 validé **et clôturé** (47 factures et leurs encaissements, 157 mouvements écrits un à un par
+**Ce que le dossier porte** : 2025 validé **et clôturé**, son FEC à vingt-deux champs figés avec lui (le drapeau
+`CHAMPS_BNC_EXPORTES` levé, 04/12/2026) (47 factures et leurs encaissements, 157 mouvements écrits un à un par
 leur fonction, la caisse, l'emprunt, les échéances Urssaf et CARPIMKO, l'assurance maladie importée et associée, un bien acheté
 et un bien repris amortis, le forfait kilométrique ; 2035 : recettes 58 850,05 €, résultat 26 570,27 € ; la clôture posée par
 le geste de l'écran, DEMO2-Q9 (A), sans texte lu à purger : la Clôture de 2025 n'offre plus que « ↻ Rattraper la purge ») ;
@@ -94,7 +95,7 @@ verdict), les fichiers relus par les modules d'import, la sauvegarde du dossier,
 d'archive de 2025, INAL5) puis faite par un super-administrateur, et sa restauration par lui.
 
 **Ce qu'un expert-comptable ouvrira** (02/12/2026) : sur la copie où la preuve a collé le script, `node outils/fec/lancer.mjs
-demonstration "<adresse>" <dossier hors du dépôt>` écrit, par les fonctions des écrans, le FEC 2025 (18 et 22 champs), le FEC 2026
+demonstration "<adresse>" <dossier hors du dépôt>` écrit, par les fonctions des écrans, le FEC 2025 (22 champs, relus des colonnes figées), le FEC 2026
 en cours, l'export ACD et son archive, la piste d'audit et le PDF de la 2035 ; `node outils/fec/controleur.mjs fec|acd|confronter …`
 les juge sans aucune fonction de l'application (article A47 A-1, Windows-1252, archive, 2035 et relevé du 31/12). Le FEC s'appelle
 `123456782FEC20251231.txt` : le dossier porte le SIRET fictif des jeux d'essai (`12345678200010`, valide à la clé de Luhn),
