@@ -5,6 +5,7 @@ import type { Declaration2035, LigneDeclaration } from './declaration2035'
 import type { MouvementBancaire } from './affectationBanque'
 import type { Categorie, VentilationBancaire } from './types'
 import { partsDesVentilations } from './ventilationBanque'
+import { reintegrationDeCC } from './vehiculesAuReelDeLa2035'
 import { CODES_SAISISSABLES_2035, DONT_DE_CL_RENDUS_AU_REVENU_BRUT_SOCIAL, SAISIES_2035_EXPORTEES } from './saisies2035'
 import type { Saisie2035 } from './saisies2035'
 
@@ -686,6 +687,13 @@ export function valeursDesCases(declaration: Declaration2035, saisies: readonly 
     const { case: code, montant } = pmv.report2035B
     valeurs.set(code, ((valeurs.get(code) ?? 0) * 100 + montant) / 100)
   }
+
+  // LES VÉHICULES AUX FRAIS RÉELS (conception 65, § 5) : la fraction de la dotation au-delà du plafond de l'art. 39, 4, la part
+  // personnelle de la fraction admise, la part non déductible d'un loyer, AJOUTÉES à CC (ligne 36, renvoi 17) — CC reste une
+  // saisie du cabinet pour le reste (VEH2035-Q3). Un véhicule refusé ou à saisir les tait toutes (la règle des plus-values, plus
+  // haut ; VEH2035-Q2). Les véhicules absents (le drapeau baissé) : rien, la 2035 d'hier.
+  const reintegration = reintegrationDeCC(declaration.reintegrationsDesVehicules)
+  if (reintegration !== 0) valeurs.set('CC', (Math.round((valeurs.get('CC') ?? 0) * 100) + reintegration) / 100)
 
   calculerLesCasesCalculees(valeurs, declaration.annee)
 

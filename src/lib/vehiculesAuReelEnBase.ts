@@ -9,9 +9,11 @@
 // supabase/essais/vehiculesAuReel.sql).
 
 /**
- * Baissé : aucun écran ne lit ni n'écrit un véhicule aux frais réels, aucun moteur ne le compte, la sauvegarde ne le lit pas
- * (la lire avant la migration ferait échouer toute sauvegarde). Il se lève avec l'écran et le plan de sauvegarde, le jour du
- * collage de la migration ; le branchement dans la 2035 (CC) vient après (conception 65, § 8).
+ * Baissé : aucun écran ne lit ni n'écrit un véhicule aux frais réels, la sauvegarde ne le lit pas (la lire avant la migration
+ * ferait échouer toute sauvegarde), et la 2035, branchée (lib/vehiculesAuReelDeLa2035.ts), ne reçoit que leur absence
+ * (`VEHICULES_AU_REEL_ABSENTS`). Il se lève avec l'écran et le plan de sauvegarde, le jour du collage de la migration, une fois la
+ * lecture passée aux appelants de la 2035 (conception 65, § 8 ; vehiculesAuReelAppelants.test.ts le retient tant qu'un appel
+ * passe l'absence en dur).
  */
 export const VEHICULES_AU_REEL_PREVUS = false
 

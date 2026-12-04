@@ -19,6 +19,7 @@ import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import type { Categorie, EcritureBrouillon, LigneBancaire, OperationCaisse, Piece } from './types'
 import { NON_VALIDEE } from '../test/ecritures'
 import { ventesFactureesVides } from '../test/ventesFacturees'
+import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
 // LA PART PERSONNELLE D'UNE PIÈCE DANS LES MOTEURS (conception 64, § 8, point 2). Le drapeau `PART_NON_DEDUCTIBLE_PREVUE` reste
 // baissé : ses deux états se jouent par `partsPersonnellesSelon`. Baissé, les mêmes entrées, parts posées, rendent la 2035, la
@@ -68,11 +69,11 @@ const sansPart = (p: Piece): Piece => {
 const sansLaColonne = (x: unknown): unknown => JSON.parse(JSON.stringify(x, (k, v: unknown) => (k === 'part_personnelle_centimes' ? undefined : v)))
 const d2035 = (annee: number, pieces: Piece[], p: PaiementsDesPieces, parts: PartsPersonnelles, assujetti = false) =>
   calculerDeclaration2035(annee, pieces, CATEGORIES, [], [], [], assujetti, p, [], [], PLAN_PAR_DEFAUT, ventesFactureesVides(D),
-    { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, parts, SORTIES_ABSENTES)
+    { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, parts, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
 // La forme d'hier, sans les parts (la surcharge que gardent les tests d'un autre lot).
 const d2035Hier = (annee: number, pieces: Piece[], p: PaiementsDesPieces) =>
   calculerDeclaration2035(annee, pieces, CATEGORIES, [], [], [], false, p, [], [], PLAN_PAR_DEFAUT, ventesFactureesVides(D),
-    { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES)
+    { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
 const achats = (d: ReturnType<typeof d2035>) => d.depenses.find((l) => l.poste === 'Achats')?.montant ?? 0
 const situation = (pieces: Piece[], p: PaiementsDesPieces, parts: PartsPersonnelles) =>
   calculerSituationIntermediaire(pieces, CATEGORIES, [], [], '2026-01-01', '2026-12-31', false, p, 'tresorerie', [], ventesFactureesVides(D),

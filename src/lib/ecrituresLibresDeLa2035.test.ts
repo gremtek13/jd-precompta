@@ -19,6 +19,7 @@ import { pieceDeVente } from '../test/dossierBascule'
 import { CATEGORIES_CITEES, composerLeDossier, contenuDeLaSauvegarde, controlesDuDossier } from '../test/dossierDeDemonstration'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
+import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
 const CABINET = 'ca000000-0000-4000-8000-000000000001'
 
@@ -58,7 +59,7 @@ const lues = (ecritures: readonly EcritureLibreDesExports[]): EcrituresLibresDes
 
 const declarer = (annee: number, libres: EcrituresLibresDesExports): Declaration2035 => calculerDeclaration2035(
   annee, [], [], [], [], [], false, paiementsDesPieces([], [], [], []), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'),
-  { etat: 'sans_bascule' }, CAISSE_ABSENTE, libres, SORTIES_ABSENTES,
+  { etat: 'sans_bascule' }, CAISSE_ABSENTE, libres, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
 )
 
 // Les lignes au brouillon qu'enregistrer_ecriture_libre écrit (migration EL2) : chaque ligne à sa date, et, avec l'extourne,

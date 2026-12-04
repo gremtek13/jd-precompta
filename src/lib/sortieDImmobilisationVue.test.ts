@@ -13,6 +13,7 @@ import {
   refusDeLaGardeAvantLeClic, refusDeLaSortieGardee, SAISIE_DE_SORTIE_VIDE, type SaisieDeLaSortie,
 } from './sortieDImmobilisationVue'
 import type { Immobilisation } from './types'
+import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
 // LA SORTIE D'UN BIEN, CE QUE L'ÉCRAN JUGE AVANT LE CLIC, ET LA 2035 QUI EN SORT (conception 63, SORTIE2). L'exemple est celui du
 // BOFiP (BOI-BNC-BASE-30-20, § 90) que garde déjà sortieDImmobilisation.test.ts : un véhicule de 30 000 €, mis en service le
@@ -122,7 +123,7 @@ describe('les refus dits avant le clic, aux mots de la garde', () => {
 describe('de bout en bout : la 2035 de l’année de la sortie (SORTIE3)', () => {
   const declaration = (sorties: Parameters<typeof calculerDeclaration2035>[15]) => calculerDeclaration2035(
     2023, [], [], [VEHICULE], [], [], false, new Map(), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'), { etat: 'sans_bascule' },
-    CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, sorties,
+    CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, sorties, VEHICULES_AU_REEL_ABSENTS,
   )
 
   it('la dotation arrêtée à la veille (CH 2 500 € au lieu de 6 000 €), la plus-value en CB', () => {

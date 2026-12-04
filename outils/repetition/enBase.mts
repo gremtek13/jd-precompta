@@ -88,6 +88,7 @@ import { aujourdHuiAParis } from '../../src/lib/format'
 import { estLignePartagee, identiteLigne, planExportDossier, planReinsertion } from '../../src/lib/sauvegarde'
 import { categoriesCommunesDeLaSauvegarde, refusDesCategoriesCommunes } from '../../src/lib/categoriesCommunesALaRestauration'
 import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
+import { VEHICULES_AU_REEL_ABSENTS } from '../../src/lib/vehiculesAuReelDeLa2035'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2)
@@ -514,7 +515,7 @@ function champsDuFec(lu: Lu, m: ReturnType<typeof moteurs>): ChampsBncDuFec {
 /** Ce que la carte de validation de Clôture calcule pour un exercice, sur le dossier lu en entier (useClotureDuDossier.ts). */
 function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
   const m = moteurs(lu)
-  const declaration = calculerDeclaration2035(an, m.validees, lu.categories, lu.immobilisations, m.comptees, lu.vehicules, false, m.paiements, m.partsReleve, [], PLAN, m.ventes, pourLa2035Pret(m.pourLa2035), m.recettesDeCaisse, lu.ecrituresLibres, SORTIES_ABSENTES)
+  const declaration = calculerDeclaration2035(an, m.validees, lu.categories, lu.immobilisations, m.comptees, lu.vehicules, false, m.paiements, m.partsReleve, [], PLAN, m.ventes, pourLa2035Pret(m.pourLa2035), m.recettesDeCaisse, lu.ecrituresLibres, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
   const valeurs = valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs
   const concordance = concordance2035(declaration, lu.brouillon, {
     piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set(lu.immobilisations.map((i) => i.piece_id ?? '')),

@@ -2,8 +2,8 @@ import { amortissementCumuleCentimes, rang360, type BienAmortissable } from './a
 
 // LE VÉHICULE DE TOURISME D'UN BNC AUX FRAIS RÉELS : LE PLAFOND DE L'AMORTISSEMENT, LA PART DE LOYER NON DÉDUCTIBLE, LA PART
 // PROFESSIONNELLE DE L'ANNÉE (conception 65, docs/conceptions/65-vehicule-plafond-et-part-professionnelle.md). Un module pur,
-// en centimes entiers : ni lecture, ni écriture, aucun import de supabase.ts ; rien ne l'appelle encore (le branchement dans la
-// 2035 et l'écran sont des lots à venir, conception 65, § 8).
+// en centimes entiers : ni lecture, ni écriture, aucun import de supabase.ts ; la 2035 l'appelle par lib/vehiculesAuReelDeLa2035.ts
+// (absent tant que `VEHICULES_AU_REEL_PREVUS` est baissé) ; l'écran est un lot à venir (conception 65, § 8).
 //
 // SOURCES LUES (le 04/12/2026) :
 //   - CGI art. 39, 4, 1° et 2° (Légifrance, version en vigueur depuis le 21/02/2026, loi n° 2026-103 du 19/02/2026) : 18 300 €,

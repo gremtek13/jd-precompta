@@ -36,6 +36,7 @@ import { banquesDuDossier } from './banqueDuMouvement'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
+import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
 // LE DRAPEAU, ÉCRIT : un accesseur sous `vi.mock`, BAISSÉ par défaut — l'état d'aujourd'hui, quelle que soit la valeur du module,
 // que la migration lèvera — et `paiementsParLaCaisse`, la dérivation selon le drapeau, qui le suit (son corps lit la constante
@@ -105,7 +106,7 @@ const paiements = (lignes: readonly LigneBancaire[], ops: readonly OperationCais
 const declaration = (annee: number, pieces: Piece[], p: PaiementsDesPieces, lignes: readonly LigneBancaire[] = [], assujetti = false) =>
   calculerDeclaration2035(
     annee, pieces, CATEGORIES, [], [], [], assujetti, p, partsDuReleve(lignes, CATEGORIES, [], assujetti), [], PLAN_PAR_DEFAUT,
-    ventesFactureesVides(D), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES,
+    ventesFactureesVides(D), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
   )
 const cases = (annee: number, pieces: Piece[], p: PaiementsDesPieces) => valeursDesCases(declaration(annee, pieces, p), AUCUNE_SAISIE_2035).valeurs
 const etatDeLaCaisse = (ops: readonly OperationCaisse[], plan: PlanComptable = PLAN_PAR_DEFAUT): EtatDeLaCaisse => ({

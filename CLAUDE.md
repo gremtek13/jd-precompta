@@ -1592,12 +1592,13 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   points en BV ; le cadre 8 sans l'abattement de 26 % → « Le cadre 8 du 2035-B ». **L'annexe 2035-E** se tire des cases
   à l'euro, rien rempli à la place du cabinet → « L'ANNEXE 2035-E SE TIRE DE LA 2035 DÉPOSÉE ». PDF :
   `Intl.NumberFormat('fr-FR')` casse pdf-lib ; pdf.js vide son tampon (`slice(0)`).
-- **Le véhicule de tourisme aux frais réels** (rangs 03 et 04) : `lib/plafondDuVehicule.ts`, pur, sans appelant — le plafond
-  de l'art. 39, 4 (CO2, WLTP), la dotation hors du plafond puis la part personnelle, le loyer ; CC reste → « 65 : LE VÉHICULE AUX FRAIS RÉELS, LE PLAFOND ET LA PART PROFESSIONNELLE ».
+- **Le véhicule de tourisme aux frais réels** (rangs 03 et 04) : `lib/plafondDuVehicule.ts`, pur — le plafond
+  de l'art. 39, 4 (CO2, WLTP), la dotation hors du plafond puis la part personnelle, le loyer → « 65 : LE VÉHICULE AUX FRAIS RÉELS, LE PLAFOND ET LA PART PROFESSIONNELLE ».
   La préparée 28 `vehicules_au_reel` (un bien du registre ou une location, par année ; aucune branche client ; l'année validée
   ou au barème refusée ; `VEHICULES_AU_REEL_PREVUS` baissé, VEHPLAF-migration) → « VEH1 : LE VÉHICULE AUX FRAIS RÉELS, EN BASE ».
   Sous le même drapeau, l'écran (`VehiculesAuReel.tsx`, sous la carte Véhicules), sa lecture, sa vue et le plan de sauvegarde
   (`restauration.sql` compris) → « VEH2 : LE VÉHICULE AUX FRAIS RÉELS À L'ÉCRAN ET AU PLAN DE SAUVEGARDE ».
+  La 2035 branchée, dernier paramètre des deux formes, absent partout (`lib/vehiculesAuReelDeLa2035.ts` : ajouté à CC, tu dès qu'un véhicule est refusé ou à saisir ; VEH2035-Q1 à Q3) → « VEH2035 ».
 - **Barème kilométrique** saisi par millésime, à TROIS endroits → « Le barème kilométrique est saisi ». **Cotisations
   Urssaf** testées contre le moteur de l'Urssaf → « L'ESTIMATION DES COTISATIONS URSSAF ». **Dotations** : le cumul
   s'arrondit, pas l'annuité ; le compte d'amortissement est 28 + le compte du bien sans son 2 ni ses zéros de fin, à six

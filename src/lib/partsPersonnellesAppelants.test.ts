@@ -17,7 +17,8 @@ const RACINE = join(__dirname, '..')
 const EXCEPTIONS: Record<string, number> = { 'lib/revueAnalytiqueEcran.ts': 1 }
 // La position de la part dans chaque moteur, et le nombre d'arguments de la forme qui la porte.
 const MOTEURS: Record<string, { position: number; arguments: number }> = {
-  calculerDeclaration2035: { position: 15, arguments: 17 },
+  // Dix-huit arguments : les véhicules aux frais réels ferment la forme qui porte la part (conception 65).
+  calculerDeclaration2035: { position: 15, arguments: 18 },
   calculerSituationIntermediaire: { position: 15, arguments: 16 },
   chargesParPostePourAnnee: { position: 10, arguments: 11 },
 }

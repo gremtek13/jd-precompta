@@ -27,6 +27,7 @@ import { INVENTAIRE_SANS_OBJET } from './inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from './departDuClient'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
+import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
 // UN DOSSIER QUI A BASCULÉ, DE BOUT EN BOUT (chantier EC-Q3, étape VF4c3) : les lignes de la base (src/test/dossierBascule.ts
 // — trois factures de services, un avoir, un virement du même jour, un chèque remis la veille de son crédit), la composition
@@ -63,7 +64,7 @@ describe.each(PLANS)('un dossier basculé, de bout en bout — %s', (_, plan) =>
   it('en trésorerie : la 2035 concorde avec les écritures, au compte que la composition écrit', () => {
     const { sources, brouillon, ventes, etats } = leDossier('tresorerie', plan)
     expect(etats.etat === 'lus' && etats.sources.every((s) => s.etat === 'a_jour')).toBe(true)
-    const declaration = calculerDeclaration2035(2025, [], [], [], [], [], true, paiementsDesPieces([], [], [], []), [], [], plan, ventes, { etat: 'composees', composition: composition(sources, 'tresorerie', plan) }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES)
+    const declaration = calculerDeclaration2035(2025, [], [], [], [], [], true, paiementsDesPieces([], [], [], []), [], [], plan, ventes, { etat: 'composees', composition: composition(sources, 'tresorerie', plan) }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
     // 100 € de F2025-0001 et 83,33 € des 100 € TTC encaissés de F2025-0002 ; l'avoir de F2025-0003, sans encaissement, rien.
     expect(declaration.totalRecettes).toBe(183.33)
     expect([...new Set(declaration.contributions.map((c) => c.compte))]).toEqual([plan.prestations_de_services])
@@ -101,7 +102,7 @@ describe.each(PLANS)('un dossier basculé, de bout en bout — %s', (_, plan) =>
     const { sources, brouillon, ventes } = leDossier('tresorerie', plan)
     const sansE2 = brouillon.filter((l) => l.encaissement_id !== 'e2')
     const etats = etatsDesVentesFacturees({ sources, brouillon: sansE2, mode: 'tresorerie', plan, banques: { cas: 'role', compte: plan.banque, connus: null }, anneesValidees: [], ventesParLesFactures: true })
-    const declaration = calculerDeclaration2035(2025, [], [], [], [], [], true, paiementsDesPieces([], [], [], []), [], [], plan, ventes, { etat: 'composees', composition: composition(sources, 'tresorerie', plan) }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES)
+    const declaration = calculerDeclaration2035(2025, [], [], [], [], [], true, paiementsDesPieces([], [], [], []), [], [], plan, ventes, { etat: 'composees', composition: composition(sources, 'tresorerie', plan) }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
     const c = concordance2035(declaration, sansE2, {
       piecesValidees: new Set(), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(sources.mouvements),
     }, null)
@@ -130,7 +131,7 @@ describe.each(PLANS)('les frais d’un mouvement d’encaissements, de bout en b
       acomptes: SANS_ACOMPTE, dossierId: sources.dossierId, factures: sources.factures, lignes: sources.lignes, encaissements: sources.encaissements, parts: sources.parts,
     })
     const declaration = calculerDeclaration2035(
-      2025, [], [FRAIS_BANCAIRES], [], [], [], true, paiementsDesPieces([], [], [], []), [], [], plan, ventes, { etat: 'composees', composition: c }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES,
+      2025, [], [FRAIS_BANCAIRES], [], [], [], true, paiementsDesPieces([], [], [], []), [], [], plan, ventes, { etat: 'composees', composition: c }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
     )
     // Les lignes du compte des services bancaires que le brouillon porte, mouvement par mouvement, signées au débit.
     const ecritParMouvement = new Map<string, number>()
@@ -176,7 +177,7 @@ describe.each(PLANS)('la situation de l’année et la 2035 comptent les mêmes 
     const ecritures: EcrituresDesVentesDeLa2035 = { etat: 'composees', composition: composition(s, mode, plan) }
     return {
       situation: calculerSituationIntermediaire([], categories, [], [], '2025-01-01', '2025-12-31', true, new Map(), mode, [], ventes, plan, ecritures, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES),
-      declaration: calculerDeclaration2035(2025, [], categories, [], [], [], true, paiementsDesPieces([], [], [], []), [], [], plan, ventes, ecritures, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES),
+      declaration: calculerDeclaration2035(2025, [], categories, [], [], [], true, paiementsDesPieces([], [], [], []), [], [], plan, ventes, ecritures, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS),
     }
   }
 
@@ -242,7 +243,7 @@ describe.each(PLANS)('composer, écrire, numéroter : la demande de validation d
     let declaration = null
     let concordance = null
     if (mode === 'tresorerie') {
-      declaration = calculerDeclaration2035(2025, [], [], [], [], [], true, paiementsDesPieces([], [], [], []), [], [], plan, ventes, { etat: 'composees', composition: c }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES)
+      declaration = calculerDeclaration2035(2025, [], [], [], [], [], true, paiementsDesPieces([], [], [], []), [], [], plan, ventes, { etat: 'composees', composition: c }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
       concordance = concordance2035(declaration, brouillon, {
         piecesValidees: new Set(), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(sources.mouvements),
       }, null)
