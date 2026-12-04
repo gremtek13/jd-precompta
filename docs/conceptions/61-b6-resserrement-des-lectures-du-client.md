@@ -1,0 +1,231 @@
+# 61 — B6 : le resserrement des lectures du client
+
+Conçu le 04/12/2026, sans code, sans migration. Ce qui le motive : la relecture adverse de 285 à 291 (HISTORIQUE.md,
+« 04/12/2026 — RELECTURE ADVERSE DE 285 À 291 ») — tout accès client d'un dossier, même réduit à la seule case « Notes de
+frais » (la case d'un SALARIÉ, B7), lit en base toutes les pièces, leur texte lu et leurs fichiers, les documents
+administratifs, les cotisations et les repères annuels. L'onglet Accès le dit (`CE_QUE_LIT_TOUT_ACCES`,
+`TABLES_LUES_PAR_TOUT_ACCES`, `src/lib/droitsAcces.ts`), l'essai `supabase/essais/lecturesDeToutAcces.sql` le constate.
+
+Ce qui se lit avant : CLAUDE.md, « Un resserrement vient en dernier », « Les droits sont en base », « Les écrans de l'espace
+client — règles communes » ; HISTORIQUE.md → « L'ESPACE CLIENT, LOGICIEL DE GESTION DU CLIENT : LE PREMIER GROUPE, LA
+PARITÉ, ET AU-DELÀ » (§ B.1, « Le resserrement des pièces (étape B6) », et MEG2-Q2, tranchée comme recommandé : « un accès sans
+la case [Achats] ne lit plus que SES dépôts ») ; « LA BANQUE DU CLIENT : LE RESSERREMENT APPLIQUÉ » (le patron P7).
+
+## 0. En dix lignes
+
+1. Le mot `membre` de `client_du_dossier` et les sous-requêtes `exists (… memberships m … m.user_id = auth.uid())` ouvrent
+   aujourd'hui à TOUT accès dix-sept policies de lecture sur dix-sept tables, celle du seau `pieces`, huit d'écriture (§ 1),
+   et cinq fonctions `security definer`.
+2. La cible : une **neuvième case, « Dossier »** — la lecture du dossier entier, celle d'aujourd'hui. Sans elle, un accès ne
+   lit que **ses propres dépôts** (la pièce dont il est l'auteur, son texte lu, son fichier, son fil de précisions, le
+   document qu'il a déposé) et ce que ses autres cases ouvrent déjà (§ 2).
+3. « Banque », « Caisse » et « Achats » exigent « Dossier » (leurs écrans lisent toutes les pièces) ; « Ventes », « Comptes »,
+   « Documents » et « Notes de frais » s'en passent. Le salarié de B7 : « Notes de frais » seule.
+4. Les cinq accès d'aujourd'hui reçoivent « Dossier » dans la migration : rien ne change pour personne le jour où elle passe.
+5. Trois lots, dans l'ordre de la règle : B6a ajoute (la case, l'auteur d'un document, une fonction de doublon), B6b bascule
+   les écrans (une lecture refusée rend ZÉRO ligne sans erreur : six écrans croiraient le vide, § 3.2), B6c resserre.
+6. MEG2-Q2 est amendée sur un point, dit au cabinet (B6-Q2) : un accès « Banque » ou « Caisse » sans « Achats » lit les
+   pièces d'achat — leurs écrans les lisent déjà, et le relevé en montre les montants.
+
+## 1. L'inventaire : ce que tout accès ouvre aujourd'hui
+
+Tiré de l'export (`supabase/schema/`, la dernière définition de chaque policy, socle compris), confronté le 04/12/2026 au
+catalogue de la production (`pg_policy`, en lecture : les mêmes soixante-deux policies qui nomment `memberships` ou
+`client_du_dossier`). « Tout accès » = la branche `exists (select 1 from memberships m where m.dossier_id = … and m.user_id =
+auth.uid())`, ou `client_du_dossier(dossier_id, 'membre')`, sans case.
+
+### 1.1 En lecture
+
+| Table ou seau | Policy (fichier de sa dernière définition) | Écrans du client qui s'en servent |
+|---|---|---|
+| `pieces` | `pieces_select` (20260907164915_multi_cabinet_rls, `to public`) | Accueil et « Mes pièces » (`ClientHome`, `ClientUpload` : toutes les pièces, `*`, pour « ce qu'il reste à envoyer » et « Mes derniers envois ») ; « Ma banque » (`ClientBanque`, toutes) ; « Ma simulation » (ventes validées) ; « Ma caisse » (`caisseClientLecture`) ; « Ma trésorerie » et « Mes achats » (achats) ; « Mes notes de frais » et « Mes demandes » (déjà filtrées `uploaded_by = moi`) ; « Mon analyse » (`journalDeLEspaceClientLecture`, `piece_deposee`) ; `ApercuDuFichier` ; le doublon au dépôt (`lib/extraction.ts`, `storage_hash`) |
+| `piece_textes_ocr` | `piece_textes_ocr_select` (20260916191420, `to public`) | le doublon du texte au dépôt (`lib/doublonsTexte.ts`, `texte_md5` du dossier entier) |
+| `piece_commentaires` | `piece_commentaires_select` (20260916185713, `to public`) | le fil de précisions de « Mes pièces » (`lib/commentaires.ts`, tout le dossier) |
+| `documents_divers` | « membres peuvent lire leurs documents » (socle, `to public`) | Accueil et « Mes pièces » (tous) ; « Mes demandes » (`documentsEtDemandesLecture`, tous, pour joindre un dépôt) |
+| `cotisations_declarees` | « membres peuvent lire leurs cotisations » (socle, `to public`) | Accueil, « Mes pièces », « Mon échéancier » (montants montrés sous « Banque » seulement : règle d'ÉCRAN), « Ma simulation » |
+| `references_annuelles` | « membres peuvent lire leurs references annuelles » (socle) | « Ma simulation » (sous « Banque ») |
+| `references_postes_annuels` | « membres peuvent lire leurs references postes » (socle) | « Ma simulation » |
+| `informations_dossier` | « membres peuvent lire leurs informations » (socle) | « Mes informations » (`ClientInformations`, ouverte à tout accès) |
+| `tiers_categories` | `tiers_categories_select` (socle) — les FOURNISSEURS du dossier et leur catégorie | aucun écran du client |
+| `categories` | `categories_select` (20260919051942) ; les communes restent à tout connecté | « Ma simulation », « Ma caisse » |
+| `sous_dossiers` | `sous_dossiers_select` (socle) | aucun écran du client |
+| `exercices_clotures` | « membres lisent les exercices clotures de leur dossier » (20260922072149) | `lireAnneesCloturees` (Accueil, « Mes pièces ») |
+| `demandes_cabinet`, `demandes_reponses`, `relances_demandes` | `…_lecture_membre` (20261203155725) | « Mes demandes » (ouverte à tout accès, MEG2-Q9) |
+| `dossiers`, `cabinets` | `dossiers_select`, `cabinets_select` | la coque (nom, charte), partout |
+| seau `pieces` | `pieces_storage_select` (20260908131238) : tout objet sous le dossier | l'aperçu d'un fichier (`lib/apercu.ts`, `ouvrirApercu`) |
+
+Cinq fonctions `security definer` jugent sur `client_du_dossier(…, 'membre')` : `honoraires_deposes_au_dossier`
+(20261112141335 : les factures d'honoraires déposées, « Mes pièces »), `pieces_jointes_ecartees_du_client` (20261013174021),
+`couverture_du_releve` (20261112140829 : les mois couverts du relevé, Accueil et « Mes pièces »), `phase_des_exercices`
+(20261107145111, l'état du dossier), `modules_ouverts_du_dossier` (20261119140325) ; et `repondre_a_la_demande`
+(20261203155725), qui ne cite déjà qu'une pièce de l'appelant (`p.uploaded_by = auth.uid()`).
+
+### 1.2 En écriture
+
+| Table ou seau | Policy | Ce que tout accès y fait |
+|---|---|---|
+| `pieces` | `pieces_insert` (20261007104340) | déposer une pièce « à valider », `source = 'upload'`, auteur **nul ou lui-même** |
+| `piece_textes_ocr` | `piece_textes_ocr_insert` (20260918091330) | poser le texte lu d'une pièce OU d'un document **du dossier**, de qui que ce soit |
+| `piece_commentaires` | `piece_commentaires_insert` (20260916185713) | écrire sur le fil de toute pièce ou de tout document du dossier |
+| `documents_divers` | « membres peuvent deposer des documents » (socle) | déposer un document, **sans colonne d'auteur** |
+| `informations_dossier` | « … deposer leurs informations », « … modifier leurs informations » (socle) | écrire véhicule, jours travaillés, titres-restaurant du dossier |
+| seau `pieces` | `pieces_storage_insert` ; `pieces_storage_orphelin_du_deposant` (20261201143000 : son orphelin, `owner_id`, quinze minutes) | déposer sous le dossier ; retirer son propre orphelin |
+
+### 1.3 L'auteur, en base
+
+`pieces.uploaded_by` existe (nullable, `reprise/ecarts_hors_export.sql`) ; en production le 04/12/2026 : 69 pièces déposées
+avec auteur, 35 sans (dépôts anciens), 2 reçues par e-mail et 6 par Super PDP sans auteur (`receive-email` ne garde pas
+l'expéditeur). `documents_divers` n'a pas d'auteur. Le seau a `owner_id`.
+
+## 2. La cible
+
+### 2.1 La règle retenue : une neuvième case, « Dossier »
+
+« **Dossier** — tout le dossier en lecture : les pièces de chacun, leurs fichiers et leur texte lu, le fil des précisions,
+les documents administratifs, les cotisations, les repères annuels, les informations du dossier. » C'est la lecture
+d'aujourd'hui, nommée. Sans elle : ses propres dépôts, et ce que ses autres cases ouvrent par leurs policies à elles.
+
+| Lecture | « Dossier » | sans « Dossier » |
+|---|---|---|
+| `pieces` | toutes | `uploaded_by = auth.uid()` |
+| `piece_textes_ocr`, `piece_commentaires` | toutes | celles d'une pièce ou d'un document qu'il a déposés |
+| `documents_divers` | tous | `deposant = auth.uid()` (colonne neuve, § 3.1) |
+| seau `pieces` | tout le dossier | le fichier (`storage_path`, `lisible_path`) d'une ligne qu'il lit — B6-Q6 |
+| `cotisations_declarees`, `references_*`, `informations_dossier`, `tiers_categories`, `categories` du dossier, `sous_dossiers`, `demandes_*` | oui | non |
+| `dossiers`, `cabinets`, `exercices_clotures`, `modules_ouverts_du_dossier` | oui | oui (la coque ; B6-Q7) |
+
+**Les gardes de la case** (sur le patron de `garder_droit_caisse`) : « Banque », « Caisse » et « Achats » exigent « Dossier »
+(23514, pour tout auteur, l'insertion de restauration exceptée) — `ClientBanque` propose un justificatif parmi toutes les
+pièces, « Ma caisse » paie une pièce du dossier, « Ma trésorerie » et « Mes achats » lisent les achats. « Ventes », « Comptes »,
+« Documents », « Notes de frais » s'en passent : leurs écrans ne lisent aucune des tables du § 1.1 hors de leurs dépôts.
+
+### 2.2 Les deux profils à tenir
+
+- **Le salarié** (« Notes de frais » seule) : « Mes pièces » réduite au dépôt et à SES dépôts (avec leur fil), « Mes notes de
+  frais ». Il ne lit ni les pièces du dirigeant, ni le texte lu, ni les fichiers, ni les cotisations, ni les repères. Une note
+  qu'il saisit ne cite déjà que sa pièce (`notes_de_frais`, 20261203160830 : `v_piece.uploaded_by is distinct from auth.uid()`).
+- **Le dirigeant** : « Dossier » cochée, et ce qu'il a d'autre ; rien ne change pour lui.
+
+### 2.3 Les options écartées
+
+- **(B) MEG2-Q2 à la lettre** : une branche de `pieces` par case (achats sous « Achats », pièces citées du relevé sous
+  « Banque », pièces payées en espèces sous « Caisse », ventes validées sous « Banque »…). Six branches à joindre, autant de
+  façons de croire le vide ; et « Ma banque » lit TOUTES les pièces pour proposer un justificatif. Écartée : plus de surface
+  pour rien, le relevé montrant déjà les montants.
+- **(C) une portée « complet / ses dépôts »** hors des cases : la même chose qu'une case, sans la trace des droits, sans
+  `changer_droits_acces`, sans les phrases de l'onglet Accès. Écartée.
+- **(D) « Notes de frais seule » vaut restreint** : une règle implicite ; l'accès sans aucune case est aujourd'hui le
+  dirigeant qui dépose. Écartée.
+
+## 3. Les lots, dans l'ordre « ajouter, basculer, resserrer »
+
+### 3.1 B6a — ajouter (une migration, par l'outil si le détecteur la laisse passer)
+
+- `memberships.droit_dossier boolean not null default false` (la convention : rien ne s'ouvre sans un geste) ;
+  `update … set droit_dossier = true where not droit_dossier` pour les accès existants (B6-Q8).
+- `client_du_dossier` : le mot `'dossier'` ; `droits_sur_le_dossier` : la clé `dossier` (`admin_du_dossier or …`), au
+  caractère près le corps de `trois_cases_de_l_acces` plus une ligne, l'empreinte du corps remplacé vérifiée
+  (`remplacementsDesPreparees.test.ts`).
+- `changer_droits_acces` à neuf paramètres ; les formes à trois, quatre, cinq et huit l'appellent ; la contrainte
+  `trace_des_droits_droit` admet `'dossier'` (un `drop constraint` puis `add` : le détecteur peut retenir l'outil, le cabinet
+  colle alors) ; la liste du déclencheur `memberships_trace_des_droits`.
+- La garde `garder_droit_dossier` (§ 2.1) ; la porte `_acces_avant_les_gardes` posée en clair (GARDES-Q1).
+- `documents_divers.deposant uuid default auth.uid()` (nul pour l'historique et ce que dépose une Edge Function), et un index
+  `(dossier_id, deposant)`.
+- `doublon_au_depot(p_dossier_id uuid, p_empreinte_fichier text, p_empreinte_texte text) returns boolean` (`security definer`,
+  accès vérifié avant toute lecture, rend un booléen et rien d'autre) — le doublon que le salarié ne verra plus en lisant.
+- Aucune policy de lecture ne change : la branche « membre » couvre encore tout.
+
+### 3.2 B6b — basculer les écrans (sans migration, sous `CASE_DOSSIER_PREVUE` puis levé)
+
+Ce qui croirait le vide si B6c passait avant, et ce que chaque écran fait sans « Dossier » (la case lue à la base par
+`droits_sur_le_dossier`, jamais devinée ; illisible : le côté fermé, aucun geste) :
+
+1. **Accueil** (`ClientHome`) et **« Mes pièces »** (`ClientUpload`) : « ce qu'il reste à envoyer » réclamerait chaque relevé
+   et chaque avis de cotisation (`pointsAEnvoyer` sur des listes vides) ; ni ce bloc, ni la couverture, ni les honoraires
+   déposés, ni les pièces jointes écartées ; « Tes dépôts » seuls, sous une phrase qui le dit.
+2. **« Mon échéancier »** : les cotisations vides se liraient « aucune échéance » : la route se ferme sans « Dossier » (B6-Q4).
+3. **« Mes informations »** : un formulaire vide offert, dont l'écriture serait refusée : la route se ferme.
+4. **« Mes demandes »** : fermée sans « Dossier » (B6-Q4) ; avec, la liste des documents à joindre reste la sienne.
+5. **« Mon analyse »** (ouverte par « Ventes » seule) : le journal (`piece_deposee`) ne compterait que ses dépôts : la source
+   se tait et le dit.
+6. **Le dépôt** (`lib/extraction.ts`, `lib/doublonsTexte.ts`) : le doublon passe par `doublon_au_depot`, pour tout accès client.
+7. **L'aperçu** (`ouvrirApercu`) : rien à changer — il n'ouvre que le fichier d'une ligne lue.
+
+Côté cabinet : la case « Dossier » dans l'onglet Accès (`lib/droitsAcces.ts` : sa définition, `ceQueDisentLesCases`, la phrase
+qui remplace `CE_QUE_LIT_TOUT_ACCES` — « sans la case, ses propres dépôts seulement » —, le refus de « Banque », « Caisse »,
+« Achats » sans elle dit avant le clic) ; `droitsAcces.test.ts` confronte la phrase aux policies de l'export, état par état.
+`useDroitsAffiches`, `AuthContext` : la clé `dossier`, faux sur une lecture ratée.
+
+### 3.3 B6c — resserrer (une migration présentée au cabinet ; collée, ses `drop policy` retenant l'outil)
+
+Chaque policy du § 1.1 et du § 1.2 récrite `to authenticated`, la branche « membre » remplacée par `client_du_dossier(dossier_id,
+'dossier')` ou par la branche de l'auteur :
+
+- `pieces_select` : `admin_du_dossier(dossier_id) or client_du_dossier(dossier_id, 'dossier') or (uploaded_by = (select
+  auth.uid()) and client_du_dossier(dossier_id, 'membre'))`. `pieces_insert` : l'auteur **exigé** (`uploaded_by = auth.uid()`,
+  plus de nul ; `lib/depot.ts` passe aujourd'hui `?? null`, corrigé en B6b).
+- `piece_textes_ocr_select` et `_insert`, `piece_commentaires_select` et `_insert` : la pièce ou le document cité lu par
+  l'appelant (`exists` sur `pieces`/`documents_divers` sous la même règle).
+- `documents_divers` : lecture « Dossier » ou `deposant = auth.uid()` ; dépôt du client avec `deposant = auth.uid()` exigé.
+- `cotisations_declarees`, `references_annuelles`, `references_postes_annuels`, `informations_dossier` (trois), `tiers_categories`,
+  `sous_dossiers`, `categories_select` (la branche du dossier), `demandes_*_lecture_membre` (selon B6-Q4) : « Dossier ».
+- `pieces_storage_select` : « Dossier », ou une fonction `fichier_de_ses_depots(name)` (`security definer`, sur le patron de
+  `fichier_fige`) qui cherche une ligne de l'appelant par `storage_path` ou `lisible_path` ; un index sur `pieces(storage_path)`
+  et `documents_divers(storage_path)`.
+- Les fonctions : `honoraires_deposes_au_dossier`, `pieces_jointes_ecartees_du_client`, `couverture_du_releve` passent à
+  « Dossier » ; `phase_des_exercices` et `modules_ouverts_du_dossier` restent à tout accès. À relire aussi, sans changement
+  attendu : `pieces_citees_de_la_simulation` et `reprise_de_la_facture` (20261111204440, sous « Ventes » : elles rendent des
+  pièces citées à un accès qui peut n'avoir pas « Dossier » — B6-Q2), les fonctions de la caisse et des achats (gardées par
+  leur case, qui exige désormais « Dossier »).
+
+### 3.4 Les essais
+
+- `lecturesDeToutAcces.sql` : les étapes CONSTAT 1 et 2 se reprennent (sans « Dossier » : 0 pièce du chef, 0 texte, 0 document,
+  0 cotisation, 0 repère) ; trois étapes neuves — un accès « Dossier » lit tout ; sans elle, il lit sa pièce, son texte, son fil,
+  son document, son fichier ; il ne lit pas le fichier du chef par son chemin.
+- `rls.sql`, un bloc **LD** (« La lecture du dossier entier, B6 ») sur le patron de 3bis/4bis de P7 : chaque table du § 3.3 sous
+  trois profils (accès sans « Dossier », avec, cabinet), refus d'écriture en 42501, et des mutations qui virent au rouge (la
+  branche de l'auteur ôtée, `deposant` ignoré, la garde de la case retirée) ; EN ATTENTE tant que B6c manque.
+- La garde : un essai `caseDossier.sql` (« Banque » sans « Dossier » refusée en 23514 pour tout auteur ; la restauration passe).
+- `traceDesDroits.sql`, `accesOuvertsParLaFonctionSeule.sql` (ACCES1), le TC de `rls.sql` : la neuvième case.
+- Les trois contrôles de l'export après chaque migration ; le banc des préparées (`outils/preparees/banc.py`).
+
+## 4. Ce qui ne change pas, les risques, le retour
+
+**Ne change pas** : la lecture du cabinet ; ce que lisent « Ventes », « Banque », « Caisse », « Comptes », « Achats », « Documents »
+et « Notes de frais » par leurs policies propres ; le dépôt (seau et ligne) ; le retrait de son orphelin ; la coque
+(`dossiers`, `cabinets`) ; les Edge Functions (`receive-email`, `plateforme-agreee` écrivent sous la clé du service).
+
+**Risques.**
+- Une pièce sans auteur (e-mail, plateforme, les 35 dépôts anciens) n'est lue que sous « Dossier » : le salarié qui envoie son
+  justificatif par e-mail ne le voit pas et ne peut le citer dans sa note (B6-Q5).
+- Un écran oublié en B6b croit le vide : l'inventaire des lecteurs (§ 1.1) se refait au moment de B6b par un scanner qui part
+  de chaque `from('…')` des écrans du client, jamais de cette liste.
+- `pieces_select` se juge par ligne : `client_du_dossier` est `stable`, une sous-requête indexée par `(dossier_id, user_id)` ;
+  à mesurer sur le banc de charge (3 000 pièces) avant B6c.
+- La neuvième case touche la trace, `changer_droits_acces` et l'onglet Accès : le même chantier que B1, les mêmes copies.
+
+**Retour.** B6c : recréer les policies d'hier (un élargissement : l'accord du cabinet). B6b : baisser `CASE_DOSSIER_PREVUE`.
+B6a : un `drop column` sur `memberships.droit_dossier` et `documents_divers.deposant`, `changer_droits_acces` rendu à huit, la
+contrainte de la trace rendue — destructif, collé par le cabinet, et seulement après B6c défait.
+
+## 5. Les questions au cabinet
+
+- **B6-Q1** (posée le 04/12/2026) — Faire B6 avant d'ouvrir un accès à un salarié ? *Recommandation : oui ; jusque-là, aucun
+  accès « Notes de frais » à un salarié.*
+- **B6-Q2** — La règle : une case « Dossier » (la lecture d'aujourd'hui, nommée), exigée par « Banque », « Caisse » et
+  « Achats », sans laquelle un accès ne lit que ses dépôts. Elle amende MEG2-Q2 : un accès « Banque » sans « Achats » lit les
+  pièces d'achat. *Recommandation : (A) oui.* (B) MEG2-Q2 à la lettre, une branche par case ; (C) une portée hors des cases.
+- **B6-Q3** — Un accès neuf naît sans « Dossier » (la convention des cases), l'onglet Accès demandant aussitôt « le dirigeant
+  (tout le dossier) ou un salarié (ses dépôts) ? », sans choix d'office. *Recommandation : oui.* L'autre voie : née cochée.
+- **B6-Q4** — Sans « Dossier », « Mon échéancier », « Mes informations » et « Mes demandes » se ferment ; « Documents »,
+  « Comptes » et « Ventes » restent possibles. *Recommandation : oui (les demandes du cabinet s'adressent à l'entreprise).*
+- **B6-Q5** — Une pièce sans auteur (e-mail, plateforme, dépôts anciens) reste lue sous « Dossier » seule ; aucun expéditeur
+  n'est gardé pour la rendre à son auteur (RGPD.md, `receive-email`). *Recommandation : oui, la consigne au salarié étant de
+  déposer dans l'application.*
+- **B6-Q6** — Le fichier d'une pièce, sans « Dossier » : lu par sa LIGNE (il suit la pièce, un fichier remplacé par le cabinet
+  compris) plutôt que par `owner_id` du stockage. *Recommandation : par la ligne.*
+- **B6-Q7** — `dossiers`, `cabinets`, `exercices_clotures` restent lus par tout accès (la coque) ; l'examen des colonnes de
+  `dossiers` (adresse de collecte, statut de TVA, réglages) se fait plus tard, à part. *Recommandation : oui.*
+- **B6-Q8** — Les accès existants (cinq, fictifs) reçoivent « Dossier » dans la migration. *Recommandation : oui.*
