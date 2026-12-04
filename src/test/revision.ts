@@ -1,6 +1,7 @@
 import type { Emprunt } from '../lib/emprunts'
 import { PLAN_PAR_DEFAUT } from '../lib/planComptable'
 import type { DonneesDeLaRevision } from '../lib/revision'
+import { SORTIES_ABSENTES } from '../lib/sortieDImmobilisation'
 import type { DocumentPourRevision, PiecePourRevision } from '../lib/revisionPreuves'
 import type {
   ANouveau, Categorie, ControleReleveBancaire, DeclarationTva, EcritureBrouillon, Immobilisation, LigneBancaire,
@@ -122,7 +123,7 @@ export function donnees(o: Partial<DonneesDeLaRevision>): DonneesDeLaRevision {
     periodiciteTva: 'trimestrielle', ecritures: [], reprise: [], reportes: [], exercicesValides: [], verificationPrecedent: null,
     lignes: [], controlesReleves: [], comptesBancaires: { etat: 'sans_objet' }, pieces: [], documents: [], immobilisations: [], natures: [], emprunts: [],
     declarationsTva: [], lectureIncomplete: null, categories: [], decisions: [], preuves: [], inventaire: { etat: 'sans_objet' },
-    ecrituresLibres: { etat: 'absentes' }, ...o,
+    ecrituresLibres: { etat: 'absentes' }, sorties: SORTIES_ABSENTES, ...o,
   }
 }
 

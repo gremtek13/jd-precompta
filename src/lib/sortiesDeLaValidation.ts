@@ -46,6 +46,18 @@ export function sortiesDesDotations(sorties: SortiesDeLaValidation | null): Sort
   return sorties?.etat === 'lues' ? { etat: 'lues', sorties: sorties.sorties } : SORTIES_ABSENTES
 }
 
+/**
+ * Ce que les dotations du registre reçoivent des sorties telles que les moteurs les reçoivent (`sortiesPourLesMoteurs`), hors de la
+ * validation : la Vue d'ensemble (le point des dotations) et la Révision (la preuve du compte 28, SORTIE6). Le même chemin que la
+ * validation (`sortiesDeLaValidation`, puis `sortiesDesDotations`), à une différence près : une lecture illisible, le drapeau de la
+ * migration n° 30 levé, rend NUL — jamais `SORTIES_ABSENTES`, qui réclamerait la dotation du 31 décembre d'un bien vendu. Le
+ * drapeau baissé, `SORTIES_ABSENTES` quoi qu'on ait lu : la base écrit encore la dotation entière, et le compte garde le bien.
+ */
+export function sortiesDesDotationsHorsDeLaValidation(sorties: SortiesDuRegistre | null, ecrituresPrevues: boolean): SortiesDuRegistre | null {
+  const pourLaValidation = sortiesDeLaValidation(sorties, ecrituresPrevues)
+  return pourLaValidation === null ? null : sortiesDesDotations(pourLaValidation)
+}
+
 /** Une sortie qui retient la validation : son bien (nul quand le registre lu ne le porte pas, défensif) et l'état de son écriture. */
 export interface SortieARetenir {
   sortie: SortieEnBase

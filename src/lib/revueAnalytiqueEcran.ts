@@ -16,7 +16,7 @@ import type {
 } from './types'
 import type { VentesFacturees } from './ventesFacturees'
 import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
-import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import type { SortiesDuRegistre } from './sortieDImmobilisation'
 import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 import type { VehiculesAuReel } from './vehiculesAuReelDeLa2035'
 
@@ -42,6 +42,9 @@ export interface LecturesDuDossierPourLaRevue {
   reglements: ReglementGroupe[]
   declarationsTva: DeclarationTva[]
   ecritures: EcritureBrouillon[]
+  // Les sorties du registre (SORTIE6), telles que la 2035 de Clôture les reçoit (`sortiesPourLesMoteurs`) : NULLES illisibles — la
+  // 2035 ne se calcule pas (la révision s'est déjà arrêtée sur `lectureIncomplete`).
+  sorties: SortiesDuRegistre | null
 }
 
 export interface SourcesDeLaRevueAnalytique {
@@ -106,14 +109,14 @@ export function declarationPourLaRevue(
   // Les véhicules aux frais réels (conception 65) : obligatoires, comme dans le moteur, et ceux que Clôture passe.
   vehiculesAuReel: VehiculesAuReel,
 ): Declaration2035 | null {
-  if (modele.mode === 'engagement') return null
+  if (modele.mode === 'engagement' || d.sorties === null) return null
   const rapprochees = d.lignes.filter((l) => l.statut === 'rapprochee')
   const paiements = paiementsDesPieces(rapprochees, d.reglements, encaissees, paiementsParLaCaisse)
   const parts = partsDuReleve(rapprochees, d.categories, d.ventilations, assujettiTva)
   const comptees = cotisationsComptees(d.cotisations, rapprochees, modele.mode)
   return calculerDeclaration2035(
     annee, d.piecesValidees, d.categories, d.immobilisations, comptees, d.vehicules, assujettiTva, paiements, parts, d.declarationsTva,
-    modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, PARTS_PERSONNELLES_ABSENTES, SORTIES_ABSENTES, vehiculesAuReel,
+    modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, PARTS_PERSONNELLES_ABSENTES, d.sorties, vehiculesAuReel,
   )
 }
 

@@ -14,12 +14,9 @@ import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
 // raison et son nombre, et le drapeau ne se lève pas tant qu'il en reste une. Le patron : sortiesDImmobilisationsAppelants.test.ts.
 const RACINE = join(__dirname, '..')
 
-const EXCEPTIONS: Record<string, number> = {
-  // La Vue d'ensemble (le point des dotations) ne lit pas encore les sorties : lib/checklistLecture.ts à brancher.
-  'lib/pointsDeLaChecklist.ts': 1,
-  // La preuve du compte d'amortissement de la Révision (`dotations-en-defaut`) non plus ; son cumul au 31/12 ignore la sortie.
-  'lib/revisionPreuves.ts': 1,
-}
+// Aucune depuis SORTIE6 (04/12/2026) : la Vue d'ensemble (lib/checklistLecture.ts, `sorties`) et la preuve du compte 28 de la
+// Révision les lisent.
+const EXCEPTIONS: Record<string, number> = {}
 
 // L'assistant recopie `dotationsDuRegistre` (bloc AMORTISSEMENT de supabase/functions/agent-comptable/index.ts) à six paramètres,
 // sans les sorties : il réclamerait encore la dotation d'un bien vendu. À recopier avant la levée (le dernier test).
@@ -66,6 +63,8 @@ describe('les sorties du registre passées par chaque appelant des dotations (SO
     const dernier = (fichier: string) => tous.filter((a) => a.fichier === fichier).map((a) => a.dernier)
     expect(dernier('pages/dossier/ImmobilisationsTab.tsx')).toEqual(['sortiesDesDotations ?? SORTIES_ABSENTES'])
     expect(dernier('lib/prealablesValidation.ts')).toEqual(['sortiesDesDotations(d.sorties)'])
+    expect(dernier('lib/pointsDeLaChecklist.ts')).toEqual(['sortiesDesBiens'])
+    expect(dernier('lib/revisionPreuves.ts')).toEqual(['d.sorties'])
   })
 
   it('chaque appel passe ses huit arguments', () => {

@@ -26,7 +26,9 @@ import {
   detailDeLaFormationProfessionnelleNonSaisie, exercicesSansFormationProfessionnelle, LIBELLE_FORMATION_PROFESSIONNELLE_NON_SAISIE,
 } from './formationProfessionnelleNonSaisie'
 import { acquisitionsDesBiens, dotationsDuRegistre, dotationsEnDefaut } from './amortissements'
-import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import type { SortiesDuRegistre } from './sortieDImmobilisation'
+import { sortiesDesDotationsHorsDeLaValidation } from './sortiesDeLaValidation'
+import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
 import { forfaitsDuCadre7, forfaitsEnDefaut } from './forfaitKilometrique'
 import { liquidationsDesynchronisees, paiementsTvaDesynchronises, periodesEnRetard } from './liquidationTva'
 import type { Emprunt } from './emprunts'
@@ -287,6 +289,11 @@ export interface DonneesDeLaChecklist {
   // aucun point de plus à l'écran), lus en entier avec les sorties que la 2035 lit, ou illisibles — le point le dit, en attention,
   // et la revue ne calcule pas. Sans valeur par défaut.
   vehiculesAuReel: VehiculesAuReelDesControles
+  // LES SORTIES DU REGISTRE (conception 63, SORTIE6 ; lib/sortiesDImmobilisationsLecture.ts, `sortiesPourLesMoteurs`) : absentes le
+  // drapeau `SORTIE_D_IMMOBILISATION_PREVUE` baissé (sans un appel), lues en entier, ou NULLES — illisibles : `lectureIncomplete` le
+  // dit, et le point des dotations se tait. Les dotations les reçoivent sous le drapeau de la migration n° 30
+  // (`sortiesDesDotationsHorsDeLaValidation`) ; la revue analytique de la Révision, sa 2035. Sans valeur par défaut.
+  sorties: SortiesDuRegistre | null
 }
 
 /** Ce que l'écran sait du dossier et du moment, lu au rendu. */
@@ -684,11 +691,13 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // dotation de l'exercice EN COURS ne manque pas encore — l'onglet Immobilisations la propose sans la
   // réclamer. Elle dépend de l'ouverture du dossier, avant laquelle l'amortissement est dans les
   // à-nouveaux : lue à moitié, le point se tait plutôt que de réclamer un exercice repris.
-  // Les sorties du registre absentes (SORTIE5) : la Vue d'ensemble ne les lit pas encore — une exception comptée de
-  // dotationsDuRegistreAppelants.test.ts, qui retient la levée du drapeau.
-  const dotationsManquantes = ouvertureIncomplete !== null
+  // Les sorties du registre (SORTIE5, SORTIE6) : la migration n° 30 en base, la dotation du 31 décembre d'un bien sorti ne se
+  // réclame plus — l'écriture de sa sortie porte la dotation jusqu'à la veille. Illisibles, le point se tait (`lectureIncomplete`
+  // dit le motif) ; le drapeau baissé, la dotation d'hier.
+  const sortiesDesBiens = sortiesDesDotationsHorsDeLaValidation(d.sorties, ECRITURES_DES_SORTIES_PREVUES)
+  const dotationsManquantes = ouvertureIncomplete !== null || sortiesDesBiens === null
     ? []
-    : dotationsEnDefaut(dotationsDuRegistre(immobilisations, natures, ecritures, ouverture?.date ?? null, anneeCourante, frontiere, modele.plan, SORTIES_ABSENTES), anneeCourante)
+    : dotationsEnDefaut(dotationsDuRegistre(immobilisations, natures, ecritures, ouverture?.date ?? null, anneeCourante, frontiere, modele.plan, sortiesDesBiens), anneeCourante)
   const exercicesDesDotations = [...new Set(dotationsManquantes.map((d) => d.annee))].sort((a, b) => a - b)
   // LA REPRISE CONFRONTÉE AU REGISTRE (IMMO-Q1, lib/repriseDesAmortissements.ts) : le cumul des amortissements que le registre
   // calcule au 31 décembre qui précède l'ouverture, compte par compte, face au compte 28 de la balance reprise. Muette sans

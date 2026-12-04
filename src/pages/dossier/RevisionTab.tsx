@@ -69,6 +69,8 @@ import { referenceDeLEcritureLibre } from '../../lib/ecrituresLibresDesExports'
 import type { FicheDemandee } from '../../lib/ficheDemandee'
 import { filtreDeBanqueDuDetail, type FiltreDeBanque } from '../../lib/filtreDeBanqueDemande'
 import { typo, typoOuRien } from '../../lib/typographie'
+import { sortiesDesDotationsHorsDeLaValidation } from '../../lib/sortiesDeLaValidation'
+import { ECRITURES_DES_SORTIES_PREVUES } from '../../lib/rolesDeLaSortie'
 
 /** Aller à un onglet ; vers Banque, sur le filtre que le contrôle désigne (VUE-Q3 (A), comme la Vue d'ensemble). */
 type AllerA = (tab: DossierTab, fiche?: FicheDemandee, filtre?: FiltreDeBanque) => void
@@ -797,7 +799,10 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
       </>
     )
   }
-  if (libresDeLaRevision === null) {
+  // LES SORTIES DU REGISTRE (SORTIE6), telles que les dotations les reçoivent : la preuve du compte 28 n'attend plus le cumul d'un bien
+  // sorti, ni celle du compte du bien sa valeur. Illisibles, `lectureIncomplete` a arrêté l'écran plus haut ; nulles ici, il attend.
+  const sortiesDeLaRevision = sortiesDesDotationsHorsDeLaValidation(lecture.checklist.sorties, ECRITURES_DES_SORTIES_PREVUES)
+  if (libresDeLaRevision === null || sortiesDeLaRevision === null) {
     return <div className="card"><p className="muted" style={{ margin: 0 }}>Chargement…</p></div>
   }
   if (typeof annee !== 'number') {
@@ -856,6 +861,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     inventaire: lecture.checklist.inventaire,
     // Les écritures libres (EL6), lues en entier : illisibles ou pas encore revenues, l'écran s'est arrêté plus haut.
     ecrituresLibres: libresDeLaRevision,
+    sorties: sortiesDeLaRevision,
   }
   const revision = revisionDeLExercice(donnees, controlesPourLaRevision(points, annee))
   // Ce qu'il faut pour dire les refus de `justifier_solde` : l'accès est celui de la session — cet onglet ne s'ouvre que

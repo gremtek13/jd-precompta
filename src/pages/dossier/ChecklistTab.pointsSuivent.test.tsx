@@ -1,5 +1,6 @@
 import { VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS } from '../../lib/vehiculesAuReelDesMoteurs'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { SORTIES_ABSENTES } from '../../lib/sortieDImmobilisation'
 import { ECRITURES_LIBRES_ABSENTES } from '../../lib/ecrituresLibresDesExports'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import ChecklistTab from './ChecklistTab'
@@ -88,7 +89,7 @@ const INFO: InformationsDossier = {
 
 function lecture(o: Partial<LectureDeLaChecklist>): LectureDeLaChecklist {
   return {
-    notesDeFrais: { etat: 'sans_objet' }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+    notesDeFrais: { etat: 'sans_objet' }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [],
     comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [], natures: [], categories: [], ecritures: [],
     emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [], reglementsPartiels: false, paiementsPartiels: false,

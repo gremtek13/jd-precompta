@@ -1,5 +1,5 @@
 import { amortissementCumuleCentimes, compteAmortissement, dotationsDuRegistre, miseEnService, montantDeFactureDifferent, rang360 } from './amortissements'
-import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { dateDeSortieDuBien, type SortiesDuRegistre } from './sortieDImmobilisation'
 import { banquesDuDossier } from './banqueDuMouvement'
 import { immobilisationsSansJustificatif, montantsDesMouvementsIgnores, mouvementsIgnoresHorsFec } from './controles'
 import { creditReporte, libellePeriode } from './declarationTva'
@@ -90,6 +90,12 @@ export interface DonneesDesPreuves {
   // absentes (le drapeau baissé) : la part qu'elles portent sur un compte se dit dans sa preuve, sous leurs numéros, et leur pièce
   // citée se propose. Sans défaut : une lecture partielle ne se passe pas — l'écran retient alors la révision entière.
   ecrituresLibres: EcrituresLibresDesExports
+  // LES SORTIES DU REGISTRE (conception 63, SORTIE6), telles que les dotations les reçoivent (`sortiesDesDotationsHorsDeLaValidation`) :
+  // `SORTIES_ABSENTES` tant que la migration n° 30 n'est pas en base — les preuves d'hier, au caractère près —, sinon lues en entier.
+  // L'écriture de la sortie retire le bien de son compte et ses amortissements du 28… (lib/ecrituresDeLaSortie.ts) : un bien sorti au
+  // plus tard le 31 décembre n'est plus attendu, ni au compte du bien, ni à son amortissement. Sans défaut : la lecture de la Vue
+  // d'ensemble les porte, et une lecture illisible arrête la révision entière.
+  sorties: SortiesDuRegistre
 }
 
 // ── Ce qu'une preuve rend ─────────────────────────────────────────────────────────────────────────────────────────
@@ -703,6 +709,23 @@ function preuveDesVirementsInternes(compte: string, soldeCentimes: number, d: Do
 
 // ── Le registre des immobilisations (20…, 21…, 28…) ──────────────────────────────────────────────────────────────
 
+// Un bien sorti du registre au plus tard à cette date (SORTIE6) ; jamais, les sorties absentes.
+function sortiAu(d: DonneesDesPreuves, b: Immobilisation, fin: string): boolean {
+  const date = dateDeSortieDuBien(d.sorties, b.id)
+  return date !== null && date <= fin
+}
+
+// Les sorties des biens du compte : leurs écritures (`sortie_id`, sans `immobilisation_id`) sont du registre, pas hors de lui.
+function sortiesDe(d: DonneesDesPreuves, biens: readonly Immobilisation[]): Set<string> {
+  if (d.sorties.etat !== 'lues') return new Set()
+  const ids = new Set(biens.map((b) => b.id))
+  return new Set(d.sorties.sorties.filter((s) => ids.has(s.immobilisation_id)).map((s) => s.id))
+}
+
+function duneSortie(e: EcritureBrouillon, sorties: ReadonlySet<string>): boolean {
+  return e.sortie_id != null && sorties.has(e.sortie_id)
+}
+
 function biensSansNature(d: DonneesDesPreuves, fin: string): Immobilisation[] {
   const natures = new Set(d.natures.map((n) => n.id))
   return d.immobilisations.filter((b) => b.date_acquisition <= fin && (!b.nature_id || !natures.has(b.nature_id)))
@@ -718,12 +741,14 @@ function preuveDuRegistreValeurs(compte: string, soldeCentimes: number, d: Donne
   const biens = d.immobilisations
     .filter((b) => b.nature_id !== null && naturesDuCompte.has(b.nature_id) && b.date_acquisition <= fin)
     .sort((a, b) => a.date_acquisition.localeCompare(b.date_acquisition) || a.id.localeCompare(b.id))
-  const attendu = biens.reduce((s, b) => s + centimes(b.valeur), 0)
-  const detail: LigneDeDetail[] = biens.map((b) => ({
+  // Un bien sorti au plus tard le 31 décembre a quitté le compte par l'écriture de sa sortie (SORTIE6) : il n'est plus attendu.
+  const presents = biens.filter((b) => !sortiAu(d, b, fin))
+  const attendu = presents.reduce((s, b) => s + centimes(b.valeur), 0)
+  const detail: LigneDeDetail[] = presents.map((b) => ({
     libelle: `Bien acquis le ${formatDate(b.date_acquisition)}`, montantCentimes: centimes(b.valeur), reference: { type: 'bien', id: b.id },
   }))
   // LE REGISTRE SE SOUVIENT DE LUI-MÊME (§ 3.7) : chaque bien, tant qu'il y est, repropose sa facture chaque année.
-  const sources: SourceProposee[] = biens.filter((b) => b.piece_id !== null).map((b) => ({
+  const sources: SourceProposee[] = presents.filter((b) => b.piece_id !== null).map((b) => ({
     pieceId: b.piece_id, documentId: null, raison: `La facture du bien acquis le ${formatDate(b.date_acquisition)}.`,
   }))
   const faits: FaitDeLaPreuve[] = []
@@ -747,7 +772,8 @@ function preuveDuRegistreValeurs(compte: string, soldeCentimes: number, d: Donne
         `${pluriel(differentes.length, 'bien', 'biens')} dont la facture ne porte pas la valeur du registre : l’acquisition s’écrit au montant de la facture.`,
         null, differentes.length))
     }
-    const horsRegistre = ecritures.filter((e) => e.piece_id === null || !piecesDesBiens.has(e.piece_id))
+    const sortiesDesBiens = sortiesDe(d, biens)
+    const horsRegistre = ecritures.filter((e) => !duneSortie(e, sortiesDesBiens) && (e.piece_id === null || !piecesDesBiens.has(e.piece_id)))
     if (horsRegistre.length > 0) {
       faits.push(fait('lignes-hors-registre',
         `${pluriel(horsRegistre.length, 'écriture', 'écritures')} de l’exercice sur ce compte sans bien du registre rangé à ce compte, ${soldeEnMots(sommeEcritures(horsRegistre))}.`,
@@ -775,10 +801,12 @@ function preuveDuRegistreAmortissements(compte: string, soldeCentimes: number, d
   const biens = d.immobilisations
     .filter((b) => b.nature_id !== null && naturesDuCompte.has(b.nature_id) && miseEnService(b) <= fin)
     .sort((a, b) => miseEnService(a).localeCompare(miseEnService(b)) || a.id.localeCompare(b.id))
-  const cumulDe = (b: Immobilisation) => Number(amortissementCumuleCentimes(b, rang360(fin)))
+  // Le cumul d'un bien sorti au plus tard le 31 décembre est sorti du compte avec lui (SORTIE6) : l'écriture de la sortie porte la
+  // dotation jusqu'à la veille au crédit, puis tous les amortissements pratiqués au débit.
+  const cumulDe = (b: Immobilisation) => sortiAu(d, b, fin) ? 0 : Number(amortissementCumuleCentimes(b, rang360(fin)))
   // Un amortissement est au crédit : ce que la preuve attend est négatif.
   const attendu = oppose(biens.reduce((s, b) => s + cumulDe(b), 0))
-  const detail: LigneDeDetail[] = biens.map((b) => ({
+  const detail: LigneDeDetail[] = biens.filter((b) => !sortiAu(d, b, fin)).map((b) => ({
     libelle: `Bien mis en service le ${formatDate(miseEnService(b))} : amortissements cumulés au 31/12/${d.annee}`,
     montantCentimes: oppose(cumulDe(b)), reference: { type: 'bien', id: b.id },
   }))
@@ -786,16 +814,18 @@ function preuveDuRegistreAmortissements(compte: string, soldeCentimes: number, d
   if (attendu !== soldeCentimes) {
     const reprise = dateDeLaReprise(d)
     const ids = new Set(biens.map((b) => b.id))
-    // Les sorties absentes (SORTIE5) : la preuve ne les lit pas encore — exception comptée de dotationsDuRegistreAppelants.test.ts.
+    // Les sorties (SORTIE5) : la dotation du 31 décembre d'un bien sorti ne se réclame plus, celle qui reste écrite se retire.
     const enDefaut = dotationsDuRegistre(d.immobilisations, d.natures, d.ecritures, reprise, d.anneeCourante,
-      frontiereDeValidation(d.exercicesValides.map((e) => e.annee)), d.modele.plan, SORTIES_ABSENTES)
+      frontiereDeValidation(d.exercicesValides.map((e) => e.annee)), d.modele.plan, d.sorties)
       .filter((x) => x.annee === d.annee && ids.has(x.immobilisation.id) && x.etat !== 'ecrite')
     if (enDefaut.length > 0) {
       faits.push(fait('dotations-en-defaut',
         `${pluriel(enDefaut.length, 'dotation', 'dotations')} de l’exercice à écrire, à réécrire ou à retirer : l’écriture ne suit pas le registre.`,
         null, enDefaut.length))
     }
-    const horsRegistre = ecrituresDeLExercice(d).filter((e) => e.compte === compte && (!e.immobilisation_id || !ids.has(e.immobilisation_id)))
+    const sortiesDesBiens = sortiesDe(d, biens)
+    const horsRegistre = ecrituresDeLExercice(d).filter((e) => e.compte === compte && !duneSortie(e, sortiesDesBiens)
+      && (!e.immobilisation_id || !ids.has(e.immobilisation_id)))
     if (horsRegistre.length > 0) {
       faits.push(fait('lignes-hors-registre',
         `${pluriel(horsRegistre.length, 'écriture', 'écritures')} de l’exercice sur ce compte sans bien du registre amorti à ce compte, ${soldeEnMots(sommeEcritures(horsRegistre))}.`,

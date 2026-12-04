@@ -11,6 +11,9 @@ import {
 } from '../test/revision'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, PREFIXES_DECALES } from './planComptable'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
+import { ecritureDeLaSortie } from './ecrituresDeLaSortie'
+import { SORTIES_ABSENTES, sortieAJugerDeLaLigne, type SortiesDuRegistre } from './sortieDImmobilisation'
+import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 
 const preuve = (compte: string, solde: number, d: Partial<DonneesDesPreuves>): PreuveProposee => preuveDuCompte(compte, solde, donnees(d))
 const cles = (p: PreuveProposee) => p.faits.map((f) => f.cle)
@@ -1274,5 +1277,69 @@ describe('la part des écritures libres dans la preuve d’un compte (EL6)', () 
     expect(preuve('471000', 700, { ecritures: sansElles, ecrituresLibres: LUES })).toEqual(preuve('471000', 700, { ecritures: sansElles }))
     // Une écriture libre d'un autre exercice ne compte pas dans celui-ci.
     expect(preuve('471000', 0, { annee: 2026, ecritures: SUR_L_ATTENTE, ecrituresLibres: LUES }).faits).toEqual([])
+  })
+})
+
+describe('le registre et ses amortissements devant un bien sorti (SORTIE6)', () => {
+  const informatique = nature({ id: 'n-info', compte_immobilisation: '218300' })
+  const ordinateur = bien({ id: 'b1', nature_id: 'n-info', piece_id: 'p1', valeur: 1200, date_acquisition: '2025-01-01', duree_annees: 3 })
+  const sortie: SortieEnBase = {
+    id: 's1', dossier_id: ordinateur.dossier_id, immobilisation_id: 'b1', nature: 'cession', date_sortie: '2026-07-01', prix: 500,
+    quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+    modifiee_le: '2026-07-02T10:00:00Z',
+  }
+  const lues: SortiesDuRegistre = { etat: 'lues', sorties: [sortie] }
+  // L'écriture de la sortie telle que `ecrire_sortie_d_immobilisation` la recompose : la dotation 2026 jusqu'à la veille (200), puis
+  // les 600 pratiqués au débit du 28, la valeur nette au 657, les 1 200 d'origine au crédit du 218300 (trésorerie : pas de prix).
+  const composee = ecritureDeLaSortie({
+    sortie: sortieAJugerDeLaLigne(ordinateur, sortie), libelleDuBien: 'Ordinateur', compteImmobilisation: '218300',
+    mode: 'tresorerie', ouverture: null, aujourdhui: '2027-01-15',
+    comptes: {
+      dotations_amortissements: '681100', exploitant: '108000', valeur_des_immobilisations_cedees: '657000',
+      produits_des_cessions: '757000', creances_sur_cessions: '462000',
+    },
+  })
+  const ecrituresDeLaSortie = (composee.lignes ?? []).map((l, i) => ecriture({ id: `s1-${i}`, date: '2026-07-01', sortie_id: 's1', ...l }))
+  const dotation2025 = ecritureEquilibree('dot', '2025-12-31', '681100', '281830', 400, { immobilisation_id: 'b1' })
+  const ecritures = [...dotation2025, ...ecrituresDeLaSortie]
+  const base = { natures: [informatique], immobilisations: [ordinateur], ecritures, annee: 2026, anneeCourante: 2027 }
+
+  it('l’écriture composée est celle que la preuve suppose', () => {
+    expect(composee.refus).toBeNull()
+    const sur = (compte: string) => ecrituresDeLaSortie.filter((e) => e.compte === compte)
+      .reduce((s, e) => s + (e.sens === 'debit' ? 1 : -1) * Math.round(e.montant * 100), 0)
+    // Au 28 : 400 de 2025 au crédit, puis −200 + 600 de l'écriture de la sortie : le compte du bien est soldé.
+    expect(sur('281830')).toBe(40000)
+    expect(sur('218300')).toBe(-120000)
+  })
+
+  it('le compte 28 n’attend plus le cumul d’un bien sorti au 31 décembre ; hier, il attendait 800', () => {
+    const hier = preuve('281830', 0, { ...base, sorties: SORTIES_ABSENTES })
+    expect(hier.attenduCentimes).toBe(-80000)
+    expect(hier.verdict).toBe('ecart')
+    const p = preuve('281830', 0, { ...base, sorties: lues })
+    expect(p).toMatchObject({ type: 'registre-amortissements', verdict: 'concorde', attenduCentimes: 0 })
+    expect(p.detail).toEqual([])
+    // L'exercice d'avant la sortie : le cumul de 2025, comme hier.
+    expect(preuve('281830', -40000, { ...base, annee: 2025, sorties: lues })).toMatchObject({ verdict: 'concorde', attenduCentimes: -40000 })
+  })
+
+  it('le compte du bien n’attend plus sa valeur d’origine, et sa facture ne se propose plus', () => {
+    expect(preuve('218300', 0, { ...base, sorties: SORTIES_ABSENTES }).attenduCentimes).toBe(120000)
+    const p = preuve('218300', 0, { ...base, sorties: lues })
+    expect(p).toMatchObject({ verdict: 'concorde', attenduCentimes: 0 })
+    expect(p.sourcesProposees.filter((s) => s.pieceId === 'p1')).toEqual([])
+    expect(preuve('218300', 0, { ...base, sorties: SORTIES_ABSENTES }).sourcesProposees.filter((s) => s.pieceId === 'p1')).toHaveLength(1)
+  })
+
+  it('dans un écart, l’écriture de la sortie n’est pas hors registre, et la dotation du 31 décembre ne se réclame pas', () => {
+    const p = preuve('281830', -100, { ...base, sorties: lues })
+    expect(p.verdict).toBe('ecart')
+    expect(cles(p)).not.toContain('lignes-hors-registre')
+    expect(cles(p)).not.toContain('dotations-en-defaut')
+    // Hier : la dotation 2026 réclamée, et les lignes de la sortie hors registre (sans bien).
+    const hier = preuve('281830', -100, { ...base, sorties: SORTIES_ABSENTES })
+    expect(cles(hier)).toContain('dotations-en-defaut')
+    expect(faitDe(hier, 'lignes-hors-registre')).toMatchObject({ nombre: 2, montantCentimes: 40000 })
   })
 })
