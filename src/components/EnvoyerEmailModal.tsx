@@ -4,8 +4,13 @@ import { supabase } from '../lib/supabase'
 import { extraireErreurFonction } from '../lib/invokeErreur'
 import { messageErreur } from '../lib/messageErreur'
 import { useFocusDeLaFenetre } from '../lib/focusApresGeste'
+import type { EspaceVentes } from '../lib/espaceVentes'
 
 interface Props {
+  // L'espace qui ouvre la fenêtre : le cabinet se vouvoie, le client se tutoie (NEUF-Q4 (A)) — la relance d'une facture en
+  // retard sert les deux espaces, les autres envois le cabinet seul. Sans défaut : une fenêtre ouverte par le client qui
+  // parlerait comme au cabinet, ou l'inverse, ne compilerait pas.
+  espace: EspaceVentes
   dossierId: string
   // « relance_facture » : la relance d'une facture en retard (étape C5), offerte par l'onglet des factures sous
   // `RELANCES_EXPORTEES` (levé le 08/11/2026, `send-email` v11 en production).
@@ -25,7 +30,7 @@ interface Props {
 // Modale générique d'envoi d'e-mail (voir supabase/functions/send-email) — réutilisée pour les deux
 // modèles existants (facture, relance de pièces) plutôt que dupliquée : seuls le titre/la description
 // et les paramètres passés à la fonction changent d'un usage à l'autre.
-export default function EnvoyerEmailModal({ dossierId, type, destinataireInitial, factureId, titre, description, avant, onClose, onSent }: Props) {
+export default function EnvoyerEmailModal({ espace, dossierId, type, destinataireInitial, factureId, titre, description, avant, onClose, onSent }: Props) {
   const [destinataire, setDestinataire] = useState(destinataireInitial ?? '')
   const [message, setMessage] = useState('')
   const [envoi, setEnvoi] = useState(false)
@@ -101,7 +106,7 @@ export default function EnvoyerEmailModal({ dossierId, type, destinataireInitial
             </div>
             <div className="field">
               <label htmlFor="email-message">Message personnalisé (facultatif)</label>
-              <textarea id="email-message" rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Laisse vide pour le message par défaut." />
+              <textarea id="email-message" rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={espace === 'client' ? 'Laisse vide pour le message par défaut.' : 'Laissez vide pour le message par défaut.'} />
             </div>
             {erreur && <p className="error-text">{erreur}</p>}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>

@@ -62,7 +62,7 @@ export default function DevisEmailModal(props: Props) {
           <label htmlFor="devis-email-message">Message personnalisé (facultatif)</label>
           <textarea
             id="devis-email-message" rows={3} value={message} onChange={(e) => setMessage(e.target.value)}
-            placeholder="Laisse vide pour le message par défaut."
+            placeholder={espace === 'client' ? 'Laisse vide pour le message par défaut.' : 'Laissez vide pour le message par défaut.'}
           />
         </div>
 

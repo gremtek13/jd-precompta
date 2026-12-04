@@ -3665,7 +3665,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       {source === 'csv' && rows && !ofxQif && (
         <>
           <p className="muted" style={{ marginTop: -4 }}>
-            Mapping détecté automatiquement à partir du fichier — vérifiez l'aperçu ci-dessous et corrigez si besoin.
+            Colonnes reconnues automatiquement à partir du fichier — vérifiez l'aperçu ci-dessous et corrigez si besoin.
             {encodage === 'windows-1252' && ' Fichier lu en windows-1252 (ses octets ne sont pas de l’UTF-8 : l’encodage des logiciels français sous Windows).'}
             {encodage !== null && UTF16_ANNONCE[encodage] && ` ${UTF16_ANNONCE[encodage]}`}
           </p>

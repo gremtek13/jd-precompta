@@ -192,8 +192,8 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
       <h3 id="demandes-au-client-titre" style={{ marginBottom: 4 }}>Demandes au client</h3>
       <p className="muted" style={{ marginTop: 0 }}>
         Tous les accès du dossier lisent les demandes, avec ou sans la case « Documents », et y répondent depuis leur espace :
-        un texte, un fichier qu’ils ont déposé, ou les deux. Une demande ne se modifie pas : pour la changer, closez-la
-        « remplacée » et ouvrez-en une autre. {relanceParEmailOfferte
+        un texte, un fichier qu’ils ont déposé, ou les deux. Une demande ne se modifie pas : pour la changer, clôturez-la sous le
+        motif « remplacée » et ouvrez-en une autre. {relanceParEmailOfferte
           ? 'La relance à l’écran se lit dans l’espace du client ; la relance par e-mail part en plus à l’adresse d’un accès que vous choisissez.'
           : 'La relance se lit dans l’espace du client, sans e-mail.'}
       </p>

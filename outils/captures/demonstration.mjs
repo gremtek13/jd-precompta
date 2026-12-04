@@ -455,7 +455,11 @@ const navigateur = await chromium.launch({ executablePath: executable })
 const espaces = new Map()
 async function pageDe(espace) {
   if (espaces.has(espace.nom)) return espaces.get(espace.nom)
-  const contexte = await navigateur.newContext({ viewport: { width: largeur, height: telephone ? 844 : 900 }, acceptDownloads: true })
+  // Le navigateur de la séance est français et à l'heure de Paris : sans ces deux réglages, les champs de date (« mm/dd/yyyy ») et
+  // le choix d'un fichier (« Choose Files ») paraissaient en anglais sur les captures, ce que l'interlocuteur ne verra pas.
+  const contexte = await navigateur.newContext({
+    viewport: { width: largeur, height: telephone ? 844 : 900 }, acceptDownloads: true, locale: 'fr-FR', timezoneId: 'Europe/Paris',
+  })
   await contexte.addInitScript((leviers) => {
     try {
       localStorage.setItem('banc-ecritures', '1')

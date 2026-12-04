@@ -78,14 +78,17 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
    la fiche est celui du choix à la main). Dire : « la proposition se justifie, le clic écrit ».
 4. **Importer le relevé de décembre en direct** : Banque → carte « Importer un relevé bancaire » → `fichiers/releve-2026-12.csv`
    (le CSV, pas l'OFX : un OFX ne porte qu'un solde, celui de la fin, et ne se contrôle donc pas — décembre resterait « non
-   couvert » dans « Mon année » du praticien, section 4) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et le
-   contrôle du solde (le solde d'ouverture = celui de novembre en base) ; « Importer 17 ligne(s) » : « 17 ligne(s) importée(s),
+   couvert » dans « Mon année » du praticien, section 4) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et les deux
+   lignes « Prise(s) pour des soldes, non importée(s) » (01/12/2026, 26 746,37 € ; 31/12/2026, 27 722,27 €) : le contrôle du
+   solde ne dit RIEN quand le relevé boucle et se raccorde à novembre — seul un écart se dirait, avant le clic ; « Importer 17 ligne(s) » : « 17 ligne(s) importée(s),
    2 ligne(s) de solde écartée(s) ».
 5. **Justificatifs** → « + Ajouter des documents » → les six PDF `fichiers/facture-*.pdf` : la lecture (OCR) cite le
    fournisseur, la date et les montants ; les pièces arrivent « à valider ». Valider la sélection (la phrase dit ce qui part,
    et nomme une pièce sans catégorie : lui en donner une, sans quoi elle ne s'écrit pas). Revenir à Banque : les six débits de
    décembre « CB MEDIFOURNI FICTIF »… proposent chacun sa pièce — **les associer tous** : une pièce validée ne s'écrit qu'une
-   fois payée ; non associée, elle attend son paiement, et l'étape 7 le dit (DEMO2-Q4 (A)).
+   fois payée ; non associée, elle attend son paiement, et l'étape 7 le dit (DEMO2-Q4 (A)). Ne pas cliquer « Relire les
+   documents (N) » de la barre de Justificatifs : les pièces écrites par le script n'ont pas de fichier, la relecture n'y
+   trouverait rien à lire.
 6. **Justificatifs** : les deux pièces à valider de 2026 — dont le doublon probable, que le filtre « Doublons probables »
    montre — et la **Caisse** (exercice 2026 : le solde de fin d'année, les recettes en espèces, les versements en banque).
 7. **Écritures** (exercice 2026) : la section « Ventes facturées » vient d'abord, avec les seules sources dont l'écriture est
@@ -104,11 +107,11 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
 ## 2. Facturation, plateforme agréée, assurance maladie (six minutes)
 
 1. **Factures émises** : la série M2026-…, une facture validée et figée ; la facture **en retard** (M2026-0040, échue le
-   22/10/2026) et le geste de relance (l'e-mail ne part que sur un clic ; ne pas l'envoyer pendant la séance, l'adresse
+   22/10/2026) et le geste de relance — « … » au bout de sa ligne, puis « Relancer », comme « Avoir » (l'e-mail ne part que sur un clic ; ne pas l'envoyer pendant la séance, l'adresse
    d'un « Particulier » fictif n'existe pas). Dire : « une facture validée ne se modifie plus : un avoir, puis une nouvelle ».
 2. **Plateforme agréée** : dans la **Vue d'ensemble** (pas dans « Informations du dossier »), l'encart « Facture
    électronique » : « À compléter : 2 points » — aucune plateforme de réception reliée, aucune adresse de réception déclarée,
-   et son bouton « Adresse de réception » ; dire ce qui est prêt (le CII, le dépôt sur la plateforme du client, la réception,
+   et son bouton « Justificatifs », qui mène à l'onglet où « Plateforme du client » et « Adresse de réception » se règlent ; dire ce qui est prêt (le CII, le dépôt sur la plateforme du client, la réception,
    le cycle de vie) et ce qui ne se montre pas en direct (voir plus bas : aucune plateforme réelle n'est reliée à ce
    dossier).
 3. **L'assurance maladie** : Banque → section « Paiements de l'assurance maladie » → « Importer un fichier de paiements » →
@@ -156,7 +159,8 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
    irréversible, mais « ↻ Rattraper la purge » (la purge du texte lu des pièces de vente validées depuis la clôture : il n'y
    en a aucune) — inutile de le cliquer. Dire : « valider fige les comptes ; clôturer met fin aux réclamations et purge ce qui
    n'a plus à être gardé ».
-2. **Écritures**, exercice 2025 : télécharger le **FEC** (« Exporter FEC 2025 (validé) » ; 415 lignes, 188 écritures), puis l'**export vers un logiciel
+2. **Écritures**, exercice 2025 : télécharger le **FEC** (« Exporter FEC 2025 (validé) » ; 415 lignes, 188 écritures ; le fichier se nomme `A_COMPLETERFEC20251231.txt` : le
+   dossier fictif n'a pas de SIREN, et le nom légal en commence par lui), puis l'**export vers un logiciel
    comptable**, profil ACD (le FEC remis en forme, Windows-1252, et les justificatifs en ZIP sous leur référence). Les réglages
    du dossier pour ce logiciel sont **à saisir** — aucun n'est préchoisi : la longueur des comptes, le code de chacun des cinq
    journaux, la forme des tiers — puis « Enregistrer ces réglages » ; les saisir avant la séance (ce que l'expert-comptable
@@ -189,7 +193,8 @@ Se connecter sur le téléphone avec l'accès client de démonstration (créé l
    « Comparer les années » : 2027 et 2026 sont cochées d'emblée (l'année en cours et la précédente) ; décocher 2027 et cocher
    2025 : les deux courbes, celle de 2025 coupée en juin (la légende « courbe coupée : mois non couvert »).
 4. **Mes ventes › Factures** : la facture en retard, vue par le praticien ; **Mon échéancier** : l'appel Urssaf de février 2027
-   saisi d'avance, la 2035 de mai.
+   saisi d'avance — l'écran le dit « Cotisations sociales : échéance prévisionnelle », sans montant, « pas encore un appel » —,
+   la 2035 de mai.
 
 ## 5. Les écrans ouverts depuis le 03/12/2026 (trois minutes)
 
@@ -198,11 +203,12 @@ script : ces écrans se jouent en direct, sur l'accès client de démonstration 
 frais ». Un document se publie avec son fichier (le script n'en dépose aucun) ; une note de frais ou un achat déclaré payé ne
 s'écrit que sous le compte du praticien.
 
-1. **Documents administratifs** (cabinet) : « Documents mis à disposition » → « Déposer et publier » le PDF de la 2035 de 2025
+1. **Documents administratifs** (cabinet) : « Documents mis à disposition » → le titre, la nature « La 2035 », le fichier, puis « Publier le document » : le PDF de la 2035 de 2025
    (préparé la veille, voir 0) ; puis « Demandes au client » : ouvrir une demande (par exemple « Relevé de décembre », un
-   fichier attendu, sans échéance ou une échéance à venir). Ne pas cliquer « Envoyer la relance » : un e-mail partirait.
+   fichier attendu, sans échéance ou une échéance à venir). « Ouvrir la demande ». Ne pas cliquer « Relancer par e-mail » : un e-mail partirait (« Relancer à l'écran » n'en envoie
+   aucun).
 2. **Sur le téléphone, « Mes documents »** : le PDF publié, ouvert d'un geste ; **« Mes demandes »** : la demande, et la
-   réponse du praticien (une photo, ou un mot) ; côté cabinet, la demande dit la réponse, puis « Clore la demande ».
+   réponse du praticien (une photo, ou un mot) ; côté cabinet, la demande dit la réponse, puis « Clore » (le motif de clôture choisi à côté).
 3. **« Mes notes de frais »** : une note simple (un repas : la date, le motif, le TTC ; pas de kilomètres, qui demandent le
    barème et le véhicule), puis la soumettre. Sur le téléphone, ne pas cliquer « Approuver » : la case « Achats » laisse le
    praticien approuver sa propre note, ce que la règle de la migration 288 admet et que le cabinet n'a pas encore tranché

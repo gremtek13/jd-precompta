@@ -182,4 +182,17 @@ describe('MenuDeLigne', () => {
     monter([])
     expect(screen.queryByRole('button', { name: /Autres gestes/ })).toBeNull()
   })
+
+  // Relecture d'usage du 04/12/2026, à 390 px : repliée en fiche, la rangée des gestes donne toute la largeur à chaque bouton, et
+  // « … » seul y faisait une ligne entière muette. Ses mots ne paraissent que là ; ailleurs, « … » seul, comme hier.
+  it('« Autres gestes » se lit dans une fiche repliée, jamais sur la ligne d’un tableau ; le nom du bouton ne change pas', () => {
+    monter()
+    const texte = ouvreur().querySelector('.menu-de-ligne-texte')
+    expect(texte?.textContent?.trim()).toBe('Autres gestes')
+    expect(texte?.getAttribute('aria-hidden')).toBe('true')
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(css).toMatch(/^\.menu-de-ligne-texte \{ display: none; \}$/m)
+    const repli = css.slice(css.indexOf('@container tableau (max-width: 860px)'))
+    expect(repli).toMatch(/\.table-empilable \.gestes-ligne \.menu-de-ligne-texte \{ display: inline; \}/)
+  })
 })
