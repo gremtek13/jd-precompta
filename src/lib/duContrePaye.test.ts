@@ -233,9 +233,24 @@ describe('ce qui ne se compare pas, et ce qui se compte à part', () => {
   })
 
   it('les mois sans lot ou sans paiement importé', () => {
+    // Les paiements se comptent jusqu'à la situation (le 15 avril) : avril, sans journée importée, se dit aussi.
     const r = compte(ouverte(entrees([lot('2026-01-05', 1_000)], [paiement('2026-03-02', 1_000)])))
     expect(r.moisSansLot).toEqual(['2026-02', '2026-03'])
-    expect(r.moisSansPaiement).toEqual(['2026-01', '2026-02'])
+    expect(r.moisSansPaiement).toEqual(['2026-01', '2026-02', '2026-04'])
+  })
+
+  it('un mois sans lot AVANT la fenêtre se dit : ses paiements s’imputent aux lots de la fenêtre (relecture du 04/12/2026)', () => {
+    // Janvier et mars importés, février non : la journée du 2 mars (qui payait février, jamais importé) ferme le lot du 1er mars.
+    const e = entrees([lot('2026-01-05', 1_000), lot('2026-03-01', 3_000)],
+      [paiement('2026-01-12', 1_000), paiement('2026-02-10', 500), paiement('2026-03-02', 3_000)])
+    const r = compte({ ...e, fenetre: { du: '2026-03-01', au: '2026-03-31' } })
+    expect(r.lignes[0]).toMatchObject({ factureCentimes: 3_000, resteEstimeCentimes: 0 })
+    expect(r.moisSansLot).toEqual(['2026-02'])
+    // Un mois sans paiement avant la fenêtre laisse un lot ancien ouvert, qui prend les paiements des lots de la fenêtre.
+    const s = compte({ ...entrees([lot('2026-01-05', 1_000), lot('2026-03-01', 3_000)], [paiement('2026-03-10', 3_000)]),
+      fenetre: { du: '2026-03-01', au: '2026-03-31' } })
+    expect(s.lignes[0]).toMatchObject({ resteEstimeCentimes: 1_000 })
+    expect(s.moisSansPaiement).toEqual(['2026-01', '2026-02', '2026-04'])
   })
 
   it('le nombre de factures se montre des deux côtés, jamais soustrait', () => {

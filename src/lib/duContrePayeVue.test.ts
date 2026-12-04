@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   DU_CONTRE_PAYE_PREVU, EN_FACE_DIT, LIBELLES_DES_TRANCHES, PRESENTATION_DU_DU, RAISONS_NON_COMPARABLES, RELECTURE_DU_CLIENT,
-  RESERVE_DES_CAISSES, TITRE_DU_DU, fenetreDuClientDite, fenetreProposee, motsDuDu, organismeDuDuDit, phraseDuPayeAPart, phraseSansCompte,
+  RESERVE_DES_CAISSES, TITRE_DU_DU, avisDuCompte, fenetreDuClientDite, fenetreProposee, motsDuDu, organismeDuDuDit, phraseDuPayeAPart, phraseSansCompte,
   phraseSansLecture,
 } from './duContrePayeVue'
 import { duContrePaye } from './duContrePaye'
@@ -92,6 +92,25 @@ describe('les mots de ce que l’assurance maladie doit', () => {
     expect(p.replace(/\s/g, ' ')).toBe('Payé pouvant régler des lots d’avant l’origine : 7,50 € sur 2 journées comptables, du 02/01/2026 au 08/01/2026 '
       + '(les 7 premiers jours des imports communs). Il ne s’impute à aucun lot : le reste estimé peut en être surestimé d’autant au plus.')
     expect(motsDuCabinet(p)).toEqual([])
+  })
+
+  it('les mois sans import se disent sur le compte courant, depuis son origine, neutres (relecture du 04/12/2026)', () => {
+    const c = duContrePaye({
+      facture: { imports: { complete: true, lignes: [{ premier_lot_le: '2026-01-02', dernier_lot_le: '2026-03-31' }] }, totaux: { complete: true, lignes: [
+        { date_creation_lot: '2026-01-05', part: 'obligatoire', regime: 1, caisse: 349, montant_centimes: 1_000, nombre_de_factures: 1 },
+        { date_creation_lot: '2026-03-02', part: 'obligatoire', regime: 1, caisse: 349, montant_centimes: 1_000, nombre_de_factures: 1 },
+      ] } },
+      paye: { imports: { complete: true, lignes: [{ periode_du: '2026-01-02', periode_au: '2026-03-20' }] }, paiements: { complete: true, lignes: [
+        { date_journee_comptable: '2026-01-15', regime: 1, caisse: 349, part: 'obligatoire', montant_centimes: 1_000, regularisations_centimes: 0, nombre_de_factures: 1 },
+        { date_journee_comptable: '2026-03-10', regime: 1, caisse: 349, part: 'obligatoire', montant_centimes: 1_000, regularisations_centimes: 0, nombre_de_factures: 1 },
+      ] } },
+      fenetre: { du: '2026-03-01', au: '2026-03-20' }, aujourdHui: '2026-03-25',
+    })
+    if (c.etat !== 'compte') throw new Error(c.etat)
+    const avis = avisDuCompte(c)
+    expect(avis).toContain('Aucun lot importé, depuis le début du compte courant (le 02/01/2026), pour : 02/2026.')
+    expect(avis).toContain('Aucun paiement importé, depuis le début du compte courant (le 02/01/2026), pour : 02/2026.')
+    for (const a of avis) expect(motsDuCabinet(a), a).toEqual([])
   })
 
   it('sans lecture : la case « Banque » retirée se dit au client, le motif d’un échec se dit, jamais un vide', () => {
