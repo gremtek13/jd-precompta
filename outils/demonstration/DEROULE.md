@@ -1,4 +1,10 @@
-# La démonstration : dix minutes, ou vingt
+# La démonstration de janvier 2027 : vingt-cinq minutes devant un cabinet d'expertise comptable
+
+**Pour qui** : le cabinet, qui reçoit en janvier 2027 un autre cabinet d'expertise comptable et veut lui montrer quelque chose
+de réel. **Ce qu'on montre** : l'application en ligne (l'adresse que donne `src/lib/identiteDuProduit.ts`), sur le dossier
+« Démonstration » collé par `demonstration.sql` — rien d'autre. Le parcours de vingt-cinq minutes vient d'abord (un tableau) ;
+les sections 0 à 6 donnent le détail de chaque étape (où cliquer, ce qu'on voit, les chiffres, la phrase à dire) ; puis ce que
+le jeu de données ne montre pas encore, ce qui est préparé mais pas ouvert, et les questions qu'un expert-comptable posera.
 
 Le dossier « Démonstration » (un praticien de santé **fictif**, BNC en trésorerie, exonéré de TVA, ventes par les factures),
 écrit en production par `demonstration.sql` (README.md, « Le script à coller »). L'ordre suit l'offre du 17/11/2026 :
@@ -15,24 +21,36 @@ récupérer le fichier existant. », rien n'est envoyé à la lecture) ; le bout
 demanderait d'écrire un texte lu qu'aucun fichier n'a donné (04/12/2026). Les fichiers « santé » (l'export des paiements, les
 bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test.ts` les fait lire par les modules des écrans.
 
-## Le parcours en dix minutes (l'ordre de la séance)
+## Le parcours de vingt-cinq minutes (l'ordre de la séance de janvier 2027)
 
-Quand le temps manque, ces dix étapes, dans cet ordre ; le détail de chacune (ce qu'on clique, ce qu'on dit, les chiffres)
-est dans la section qu'elle cite. Le reste du déroulé se garde pour les questions.
+En janvier 2027, chaque onglet s'ouvre sur 2027 : choisir l'exercice que la colonne « Exercice » indique (section 0).
+La dernière colonne dit ce que CE dossier montre vraiment : **oui** (les données du script le font paraître), **en direct**
+(le geste se joue pendant la séance, sur un fichier de `fichiers/` ou une saisie), **vide** (l'écran s'ouvre, mais le jeu de
+données n'a rien à y mettre : le dire, ou passer).
 
-1. **Tableau de bord, puis Vue d'ensemble** du dossier : « l'application dit ce qui manque » (1.1, 1.2) — une minute.
-2. **Banque** : le rapprochement proposé et justifié, « Associer cette pièce » (1.3), puis le relevé de décembre importé en
-   direct, son solde contrôlé (1.4) — une minute et demie.
-3. **Justificatifs** : les six PDF déposés et lus, la validation de la sélection qui dit ce qui part (1.5) — une minute.
-4. **L'assurance maladie** : l'import des paiements de décembre, leurs agrégats avant le clic, l'association aux crédits, puis
-   les bordereaux fictifs du facturé (2.3) — deux minutes.
-5. **Clôture 2025** : l'exercice validé et figé, la 2035 et son PDF (3.1) — trente secondes.
-6. **Écritures 2025** : le FEC et l'export ACD pour le logiciel de l'expert-comptable (3.2) — une minute.
-7. **Clôture 2026** : les préalables dits avant le clic, l'estimation des cotisations (3.3) — trente secondes.
-8. **Documents administratifs** : publier un document au praticien et lui ouvrir une demande (5.1) — trente secondes.
-9. **Sur le téléphone**, l'espace du praticien : l'accueil et sa banque, « Mes documents » et « Mes demandes », une note de
-   frais saisie (4.1, 5.2, 5.3) — une minute et demie.
-10. **Justificatifs**, côté cabinet : la note de frais reçue, approuvée (5.4) — trente secondes.
+| # | Temps | Où cliquer (exercice) | Ce qu'on voit | La phrase à dire | Ce dossier le montre ? |
+|---|---|---|---|---|---|
+| 1 | 1 min | Accueil du cabinet : la liste des dossiers, puis la carte « Facture électronique : où en sont vos dossiers » (6.1) | Chaque dossier rangé selon sa réception (plateforme, adresse) ; « Démonstration » n'a ni l'une ni l'autre | « D'un coup d'œil, lesquels de vos clients peuvent recevoir leurs factures électroniques. » | **oui** |
+| 2 | 1 min | Dossier « Démonstration » → Vue d'ensemble (2026) (1.2) | Les tuiles, « Travail à effectuer » (le doublon probable, les dotations, la pièce qui attend son paiement, les mouvements non rapprochés), « Documents attendus » | « L'application ne valide rien seule ; elle dit ce qui manque. » | **oui** |
+| 3 | 1 min 30 | Banque (2026) : le débit de Pharmadémo, « Associer cette pièce » (1.3) | La pièce proposée et ses trois signaux | « La proposition se justifie, le clic écrit. » | **oui** |
+| 4 | 1 min 30 | Banque → « Importer un relevé bancaire » → `releve-2026-12.csv` (1.4) | L'aperçu signé, les deux lignes de solde écartées, le solde contrôlé | « Le relevé se contrôle par son solde ; seul un écart se dirait. » | **en direct** |
+| 5 | 2 min | Justificatifs (2026) → « + Ajouter des documents » → les six PDF ; « Valider la sélection » ; retour à Banque, les associer (1.5) | La lecture cite fournisseur, date et montants ; la validation dit ce qui part | « Le document est lu ; le cabinet valide. » | **en direct** |
+| 6 | 2 min | Banque → « Paiements de l'assurance maladie » → `paiements-assurance-maladie-2026-12.csv` ; les crédits CPAM associés ; « Facturé à l'assurance maladie » → `bordereaux-teletransmission-2026-12.pdf` (2.3) | Des agrégats par journée, aucun patient ; le facturé égal au versé | « Des bordereaux, l'application ne garde que les totaux. » | **en direct** |
+| 7 | 1 min | Factures émises (2026) : la facture en retard, « Relancer » sans l'envoyer (2.1) ; l'encart « Facture électronique » de la Vue d'ensemble (2.2) | Une facture figée, sa relance ; « À compléter » pour la réception | « Une facture validée ne se modifie plus : un avoir, puis une nouvelle. » | **oui** |
+| 8 | 1 min 30 | Écritures (2026) : « Générer les écritures manquantes », puis la Balance (1.7) | Ce qui s'écrit, et ce qui attend son paiement, dit sous le bouton | « Une pièce ne s'écrit qu'une fois payée, en trésorerie. » | **oui** (après 3 et 5) |
+| 9 | 2 min | Écritures (2026) → « Écritures de l'expert-comptable » → « Nouvelle écriture libre » ou « Évaluer le blanchissage à domicile » (6.5) | Une OD saisie sous un poste de la 2035, ses refus dits avant le clic ; le blanchissage évalué et tracé | « Ce que les pièces ne portent pas, vous l'écrivez ici, et cela part au FEC. » | **en direct** (aucune écriture libre dans le script) |
+| 10 | 2 min | Clôture (2025) : validé, clôturé, la 2035 et son PDF, l'estimation des cotisations ; plus bas, l'état de la DAS2 (3.1, 6.3) | La 2035 relue telle que validée ; la DAS2 « rien à déclarer » | « L'exercice validé est figé en base, son empreinte se vérifie. » | **oui** (la DAS2 **vide** : aucun honoraire versé) |
+| 11 | 2 min 30 | Écritures (2025) : « Exporter FEC 2025 (validé) » ; l'export vers un logiciel comptable, ACD ou texte délimité, l'exercice ou une période (3.2, 6.4) | Un FEC à vingt-deux colonnes ; le même FEC remis en forme | « Votre logiciel importe ce fichier ; rien ne change au FEC. » | **oui** (les justificatifs du ZIP : **non**, voir 6.4) |
+| 12 | 1 min 30 | Révision (2026), puis Clôture (2026) : « Avant de valider », l'estimation des cotisations, le PDF de la 2035 en cours (3.3, 6.6, 6.7) | Les cycles et leurs preuves proposées ; les préalables ; AK et DA déduites sur le PDF | « On sait toujours ce qui retient la validation. » | **oui** |
+| 13 | 1 min | Documents administratifs : publier la 2035 de 2025, ouvrir une demande (5.1) | Le document publié, la demande ouverte | « Ce que vous demandez au client se suit ici, pas par e-mail. » | **en direct** |
+| 14 | 3 min | Le téléphone, accès client de démonstration : accueil, « Ma banque › Mon année », « Mes documents », « Mes demandes », une note de frais (4, 5.2, 5.3) | L'espace du praticien, tutoyé, sans catégorie ni compte | « Le client voit sa banque et ses ventes ; il ne voit pas votre travail. » | **oui** et **en direct** |
+| 15 | 30 s | Justificatifs (cabinet) : la note de frais reçue, « Approuver » (5.4) | La note soumise depuis le téléphone | « La note de l'exploitant ne justifie aucun mouvement. » | **en direct** |
+
+Total : environ vingt-cinq minutes ; le reste se garde pour les questions (« Ce qu'un expert-comptable demandera », en fin
+de page). Les attentions neuves de la Vue d'ensemble (DAS2 à déposer, chèques du passage d'année, amende ou assurance-vie
+en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : les montrer seulement en les nommant (6.2).
+
+**S'il ne reste que dix minutes** : les étapes 2, 3, 4, 5, 6, 10, 11, 12, 14 et 15, dans cet ordre.
 
 ## 0. Avant la séance (cinq minutes, la veille)
 
@@ -49,6 +67,12 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
   séance. Les trois dernières ouvrent les écrans de la section 5 (en production depuis le 03/12/2026).
 - Pour la section 5 : un PDF à publier au praticien — le plus simple, celui de la 2035 de 2025, téléchargé de la Clôture
   (exercice 2025) ; il est fictif comme le reste.
+- Pour l'étape 11 (3.2, 6.4) : décider avec qui l'on reçoit s'il faut saisir les réglages ACD en séance (un bon moment) ou la
+  veille. Si le logiciel du visiteur est connu et n'est pas ACD, préparer le profil « Texte délimité paramétrable » (6.4).
+- Pour l'étape 9 (6.5) : l'écriture libre s'écrit pour de bon dans le dossier. Prévoir laquelle (par exemple une charge de
+  2026 au 31/12, sous un poste de la 2035) ; « Retirer » la défait tant qu'elle n'est pas figée.
+- Le tableau de bord du cabinet montre aussi les VRAIS dossiers du cabinet (la carte de 6.1 les range tous) : si l'on ne veut
+  pas les montrer, s'en tenir au dossier « Démonstration » et ouvrir la carte de 6.1 en dernier, ou pas du tout.
 - **Après une RÉPÉTITION, supprimer le dossier et recoller le script** (DEMO5-Q2 (A)) : la partie en direct ne se rejoue pas
   sur un dossier où elle a déjà été jouée. L'assurance maladie ne se réimporte pas deux fois : le même fichier de paiements est
   refusé (« Ces paiements sont déjà tous importés : rien de neuf. »), et son import, dont les paiements sont associés aux
@@ -238,6 +262,65 @@ Ce qui ne se montre pas : **« Mes lettres de mission »** s'ouvre (case « Docu
 dossier du cabinet lui-même (ses honoraires, ligne 47), pas dans celui du client : la montrer demanderait d'écrire dans le vrai
 dossier du cabinet une lettre fictive pour ce dossier, que la suppression de la démonstration n'emporterait pas.
 
+## 6. Ce qui est neuf depuis décembre (cinq minutes, dans le parcours)
+
+Chaque écran ci-dessous est ouvert dans l'application (son drapeau levé, vérifié le 04/12/2026). Pour chacun : ce que CE dossier
+en montre réellement.
+
+1. **« Facture électronique : où en sont vos dossiers »** (accueil du cabinet, une carte du tableau de bord ;
+   `RECEPTION_DES_DOSSIERS_OFFERTE` levé). Dix dossiers calculés à l'ouverture, « Calculer les suivants » pour les autres,
+   « Exporter la liste (CSV) ». Chaque dossier est rangé : rien, adresse déclarée et plateforme à relier, plateforme reliée et
+   adresse à déclarer, illisible, prêt. Une ligne mène à Justificatifs (où se règlent plateforme et adresse) ou à la Vue
+   d'ensemble. **Ce dossier** : « Démonstration » paraît sans plateforme ni adresse — c'est vrai, et c'est l'encart de 2.2.
+   Dire : « la réception est due pour tous vos clients ; cette carte dit lesquels sont prêts ». Attention : la carte range
+   aussi les autres dossiers du cabinet (section 0).
+2. **Les attentions neuves de la Vue d'ensemble.** Cinq points sont venus s'ajouter, chacun une attention, jamais un
+   préalable à la validation, et aucun ne nomme un libellé de banque, un tiers ni un fichier :
+   - « … versés l'an dernier au-delà du seuil de la DAS2 » (bouton « Voir l'état préparatoire », vers Clôture) ;
+   - les chèques du relevé passés du 1er au 15 janvier, qui comptent dans l'exercice précédent s'ils datent de décembre ;
+   - une amende probable classée en charge (« ANTAI », « amende », « contravention ») ;
+   - un versement probable à une assurance-vie classé en charge ;
+   - la franchise en base dépassée (pour un dossier en franchise seulement ; bouton « Revoir le statut de TVA »).
+
+   **Ce dossier n'en fait paraître AUCUNE** : aucun honoraire versé, aucun chèque, aucune amende, aucune assurance-vie au relevé,
+   et le praticien est exonéré, pas en franchise. Ne pas les chercher à l'écran ; les nommer d'une phrase (« quand le relevé
+   porte une amende classée en charge, la Vue d'ensemble le dit, sans jamais rien bloquer »), ou les renvoyer à « Ce que le jeu
+   de données ne montre pas encore ».
+3. **L'état préparatoire de la DAS2** (Clôture, sous la 2035 ; `ETAT_DAS2_OFFERT` levé). Clôture, exercice 2025 : la section
+   « Honoraires versés (DAS2) — état préparatoire des versements de 2025 », le seuil du millésime (2 400 €), et, ici, la phrase
+   « Aucune somme versée en 2025 sous les catégories des honoraires rétrocédés et des honoraires ne constituant pas des
+   rétrocessions : rien à déclarer d'après les pièces validées. » **Ce dossier** : l'état s'ouvre, **vide** — c'est la bonne
+   réponse pour ce praticien. Dire : « les versements sont comptés à la date de leur paiement, en TTC, par bénéficiaire ;
+   l'export CSV porte l'état entier ; la profession, l'adresse et le SIRET du bénéficiaire restent à saisir ».
+4. **L'export vers un logiciel comptable, par période et en texte délimité** (Écritures ; `EXPORT_PAR_PERIODE_OFFERT` et
+   `PROFIL_DELIMITE_OFFERT` levés). En plus de l'exercice entier : un mois, un trimestre ou des bornes dans l'exercice (une
+   écriture n'est jamais coupée, une période déséquilibrée se refuse), et un quatrième profil, « Texte délimité paramétrable »,
+   pour un logiciel qui n'est pas ACD : séparateur, encodage, date, décimale, colonnes ordonnées — aucun réglage par défaut —,
+   avec un aperçu de cinq lignes avant le clic ; deux préréglages, MyUnisoft et Tiime Expert, marqués « à éprouver » (aucun
+   import réel encore fait chez eux). **Ce dossier** : 2025 s'exporte (validé) et 2026 aussi ; mais le ZIP des justificatifs
+   dit que les pièces de 2025 et 2026 « n'y sont pas » — elles n'ont pas de fichier (DEMO-Q1). Montrer le fichier d'écritures,
+   décocher les justificatifs, ou exporter le mois de décembre 2026 **après** l'étape 5 : les six PDF déposés en direct, eux,
+   ont leur fichier. Dire : « le même FEC, remis en forme ; rien n'est recalculé ».
+5. **L'écriture libre de l'expert-comptable** (Écritures, section « Écritures de l'expert-comptable » ;
+   `ECRITURES_LIBRES_PREVUES` levé). « Nouvelle écriture libre » : une OD, chaque ligne de résultat sous un poste de la 2035 ou
+   « hors de la 2035 », ses refus dits avant le clic ; elle part au FEC (journal OD, pièce « EL<année>-<numéro> »), dans la 2035, la Balance et
+   l'état des écritures libres (CSV, PDF) ; une écriture figée par la validation ne se corrige que par contre-passation.
+   « Évaluer le blanchissage à domicile » : pièces par semaine × semaines × prix d'une pièce, la source du tarif exigée, la
+   trace du calcul gardée pour motif ; il remplit le formulaire de l'écriture libre, que le cabinet relit et passe.
+   **Ce dossier** : la section est **vide** (le script n'en écrit aucune) ; tout se joue **en direct**, sur 2026. Dire : « ce
+   que les pièces ne portent pas, vous l'écrivez ici, sous le poste de la 2035 que vous choisissez ».
+6. **La 2035 : les cases déduites du cadre 1** (Clôture ; `CASES_DEDUITES_PREVUES` levé). Le PDF coche AK (« recettes-dépenses »)
+   et porte DA (le report du total de la colonne 4 du tableau I) ; CV ou AT ne se cochent que pour un dossier redevable ou en
+   franchise. **Ce dossier** : sur le PDF de **2026** (non validé), AK et DA ; ni CV ni AT, le praticien étant exonéré (ce que
+   le formulaire ne range pas sous AT, CASESD-Q1). Le millésime qui déclarera 2026 n'est pas encore livré : le PDF s'imprime sur
+   le dernier modèle, et l'avertissement le dit à l'écran et sur le papier. Le PDF de **2025**, validé, se remplit tel que
+   l'instantané l'a scellé, **sans** le cadre 1. Le dire si l'interlocuteur compare les deux.
+7. **La Révision** (onglet Révision, exercice 2026). « Révision des soldes de bilan au 31/12/2026 », un cycle par section, la
+   preuve proposée de chaque solde (le 512 contre le relevé du 31/12 : après l'étape 4, décembre est là), les décisions qui se
+   remplacent mais ne se réécrivent pas, et « Avant de valider l'exercice 2026 », la lecture même de Clôture. **Ce dossier** :
+   aucun solde n'est encore revu ni aucun cycle conclu (le script n'en écrit pas) ; montrer l'état, puis une décision prise en
+   direct sur un solde, si le temps le permet. Dire : « une preuve est proposée ; elle dit ce qu'elle n'établit pas ».
+
 ## Ce qui N'EST PAS montrable aujourd'hui, et ce qui le débloquerait
 
 | Ce qui manque | Pourquoi | Ce qui le débloquerait |
@@ -258,6 +341,84 @@ dossier du cabinet une lettre fictive pour ce dossier, que la suppression de la 
 | Une lettre de mission vue par le praticien | Elle vit dans le dossier du cabinet, pas dans celui de la démonstration (5) | Une lettre fictive écrite dans le vrai dossier du cabinet : écarté |
 | La double authentification EXIGÉE | Second temps préparé, pas appliqué | Le collage de `deux_facteurs_exiges` |
 | L'assistant IA | Montrable, mais chaque question se paie et part vers Bedrock | Le montrer seulement si le cabinet le veut (une question au plus) |
+
+## Bientôt, préparé : ne pas l'annoncer comme fait
+
+Ces chantiers sont écrits (module, écran ou migration) mais **leur drapeau est baissé** ou leur migration n'est pas en
+production (relevé le 04/12/2026 dans `src/lib`) : rien ne se montre à l'écran. En parler au futur, jamais au présent.
+
+| Ce qui vient | Où il attend |
+|---|---|
+| La part non déductible (personnelle) d'une pièce | `PART_NON_DEDUCTIBLE_PREVUE` baissé, migration préparée |
+| Le véhicule aux frais réels (plafond, part professionnelle), dans la 2035 | `VEHICULES_AU_REEL_PREVUS` baissé, migration n° 28 préparée |
+| La sortie d'une immobilisation, sa plus ou moins-value et ses écritures | `SORTIE_D_IMMOBILISATION_PREVUE` et `ECRITURES_DES_SORTIES_PREVUES` baissés, migrations préparées |
+| Les déductions du médecin conventionné de secteur I (2 %, groupe III, 3 %) | `DEDUCTIONS_DU_MEDECIN_PREVUES` baissé, migration n° 31 préparée |
+| Les cases de la SCM et de l'établissement (CD, CG, BE, CM) saisies par le cabinet | `CASES_SCM_ET_ETABLISSEMENT_PREVUES` baissé |
+| Les autres saisies de la 2035 (CC, CL, DE…) à l'écran | `SAISIES_2035_EXPORTEES` baissé (2035S3-Q3) |
+| Les profils Cegid Quadra et TRA de l'export | `PROFIL_QUADRA_OFFERT`, `PROFIL_TRA_OFFERT` baissés, jusqu'à un import réel |
+| Le journal des exports (« déjà exporté le … ») | `JOURNAL_DES_EXPORTS_PREVU` baissé, migration préparée |
+| « Ce que l'assurance maladie doit » (le facturé contre le payé) | `DU_CONTRE_PAYE_PREVU` baissé (DU-Q1) |
+| L'inventaire, la liasse 2033, l'impôt sur les sociétés, les exercices décalés (hors BNC) | `INVENTAIRE_EXPORTE`, `LIASSE_EXPORTEE`, `EXERCICES_DECALES_PREVUS` baissés |
+| La facture à un client établi hors de France | `FACTURE_INTERNATIONALE_EXPORTEE` baissé (e7a) |
+| La double authentification EXIGÉE (le premier temps, facultatif, est en ligne) | `deux_facteurs_exiges` préparée, appliquée en dernier |
+
+## Ce que le jeu de données ne montre pas encore
+
+Ce que le parcours ne fait pas paraître **sur ce dossier**, et la donnée fictive qui le ferait paraître. Ce sont des
+propositions : `script.mts` et `demonstration.sql` ne sont pas modifiés ; les ajouter, c'est régénérer le script (sa preuve, son
+empreinte, et les chiffres que `src/lib/derouleDeLaDemonstration.test.ts` confronte à ce texte), puis un nouveau collage du
+cabinet — à décider.
+
+| Ce qui ne paraît pas | La donnée fictive à ajouter à `script.mts` |
+|---|---|
+| Le point « DAS2 à déposer » (Vue d'ensemble 2027) et un état de la DAS2 non vide (Clôture 2026) | Deux ou trois pièces de 2026 sous la catégorie commune « Honoraires » (622600), d'un bénéficiaire inventé (« Remplaçant Imaginaire »), 3 000 € TTC au total, validées et payées par virement rapproché en 2026 ; une autre, sous le seuil, pour la ligne « pour mémoire » |
+| Les chèques du passage d'année | Un fichier `fichiers/releve-2027-01.csv`, raccordé au solde du 31/12/2026 (27 829,97 €), portant « REMISE CHEQUES N 12 » le 05/01/2027 : importé en direct, la Vue d'ensemble de 2027 le nomme (2026 n'étant pas validé) |
+| Une amende classée en charge | Un débit de 2026 « PRLV ANTAI AMENDE » (135 €), affecté à la catégorie « Autre » (628000) |
+| Une assurance-vie classée en charge | Un débit mensuel de 2026 « PRLV ASS VIE FICTIVE » (100 €), affecté à la catégorie « Assurance » (616100) |
+| La franchise en base dépassée | Impossible ici : le praticien est exonéré. Il faudrait un second dossier fictif, en franchise, aux recettes de 2026 au-delà du seuil majoré des services |
+| L'avis du régime déclaratif spécial (micro-BNC) | Les années N-1 et N-2 couvertes en entier par des relevés contrôlés : juin 2025 importé en CSV plutôt qu'en OFX (il changerait aussi « Mon année » du praticien, 4.3, et l'alerte, 2.4). À peser : l'avis dirait que ce praticien « relèverait du micro-BNC » |
+| Une écriture libre déjà passée (la section de 6.5 et l'état des écritures libres) | Une écriture libre de 2026 au 31/12 — par exemple le blanchissage à domicile évalué, sa trace pour motif. Facultatif : la saisie en direct montre mieux |
+| Une révision commencée (6.7) | Des décisions sur quelques soldes de 2025 et un cycle conclu, par les fonctions de la révision |
+| Les devis (« Devis » des deux espaces, la facture tirée d'un devis accepté) | Un devis de 2026 accepté, sa facture tirée et validée ; un second, en attente de réponse |
+| L'IdClient d'une entreprise (le code C00001 de sa fiche) et la date de règlement exigée (FAC-061) | Une fiche client entreprise au SIREN fictif, et une facture de 2026 à cette entreprise, adresse et échéance comprises |
+| « Mes comptes » (situation publiée) et « Ma trésorerie à 90 jours » côté praticien | Rien à ajouter au script : la situation se publie en direct (« Publier au client »), sur un accès client de démonstration qui porte la case « Comptes » |
+| Les justificatifs dans le ZIP de l'export (6.4) | Rien de prévu : les pièces du script restent sans fichier (DEMO-Q1 (A)) ; les six PDF de décembre, déposés en direct, s'y retrouvent |
+
+## Ce qu'un expert-comptable demandera
+
+1. **« Votre FEC passe-t-il Test Compta Demat ? »** — Il suit l'article A47 A-1 du LPF ; pour un BNC en trésorerie, il porte
+   les vingt-deux champs (les dix-huit de tout FEC, plus DateRglt, ModeRglt, NatOp, IdClient), figés à la validation de
+   l'exercice (CLAUDE.md, « FEC » et « Comptabilité »). Il n'a **jamais été exécuté** dans Test Compta Demat (CLAUDE.md : « FEC :
+   article A47 A-1, jamais exécuté dans Test Compta Demat ») ; le contrôleur du dépôt (`outils/fec/controleur.mjs`) le juge sans
+   faute. Le dire tel quel, et proposer de l'y passer ensemble.
+2. **« Comment j'importe ça dans mon logiciel de production ? »** — Le FEC de l'onglet Écritures, tel quel, ou remis en forme :
+   ACD (Windows-1252, comptes à la longueur choisie, journaux saisis), ou le texte délimité paramétrable, réglé colonne par
+   colonne, avec deux préréglages à éprouver (MyUnisoft, Tiime Expert) ; l'exercice ou une période ; les justificatifs en ZIP sous
+   leur PieceRef. Quadra et TRA sont écrits mais fermés jusqu'à un import réel. Rien n'est recalculé (CLAUDE.md, « L'export
+   vers un logiciel comptable »). Ni Sage, ni EBP, ni Pennylane : faute d’une description publique de leur format, rien d’inventé.
+3. **« Qui signe la 2035 ? »** — Pas l'application. Elle prépare la 2035 et ses annexes depuis les sources et les compare aux
+   écritures, l'imprime sur le cerfa (PDF), avec la 2035-SD ; elle ne télédéclare pas. L'expert-comptable la dépose, en important
+   le FEC (CLAUDE.md, « Le MVP » : « la 2035 déposée en mai 2027 par l'expert-comptable, qui importe le FEC »). Tenir la
+   comptabilité d'autrui est réservé aux experts-comptables inscrits à l'Ordre : l'application est leur logiciel (CLAUDE.md,
+   « Objectif et périmètre »).
+4. **« Et la facture électronique ? »** — Chaque client relie SA plateforme agréée ; l'application reçoit ses factures, dépose
+   les siennes (CII, EN 16931), relève le cycle de vie, et Super PDP est une plateforme partenaire. Honnêtement : **aucune
+   plateforme réelle n'a encore été appelée**, Super PDP est en bac à sable (CLAUDE.md, « Services externes »). La carte du
+   tableau de bord dit quels dossiers sont prêts à recevoir (6.1).
+5. **« Les données de santé ? Vous êtes HDS ? »** — Non, et ce n'est pas requis sous une condition écrite : aucune donnée de
+   patient n'entre dans les tables ; l'import NOEMIE et les bordereaux ne gardent que des agrégats par journée, organisme et
+   part, et des empreintes, le fichier étant lu dans le navigateur ; un bordereau déposé comme pièce est refusé avant tout envoi
+   (RGPD.md, § 8.7 ; CLAUDE.md, « Contraintes de sécurité et RGPD »). La condition tient à la consigne donnée aux clients.
+6. **« Où sont hébergées les données ? »** — Dans l'Union européenne : la base et les fichiers en Irlande (Supabase,
+   `eu-west-1`), la lecture des pièces et l'assistant chez AWS en Union européenne ; aucun transfert hors UE (RGPD.md, § 3). La
+   base est sauvegardée chaque jour ; les fichiers, par le pack et la copie des fichiers (CLAUDE.md, « Objectif »). À dire aussi :
+   un contrat de sous-traitance éditeur/cabinet est **à écrire** avant l'arrivée d'un second cabinet (RGPD.md, § 8.4).
+7. **« Mon client voit-il mes écritures ? »** — Non. L'accès client est restreint en base, case par case (« Banque »,
+   « Ventes », « Caisse », « Achats », « Notes de frais », « Documents », « Comptes ») ; il ne voit ni catégories, ni comptes,
+   ni écritures, ni notes internes (CLAUDE.md, « Contraintes de sécurité et RGPD »).
+8. **« Et si je veux corriger un exercice validé ? »** — Il est figé en base, son empreinte se vérifie ; une écriture libre figée
+   se contre-passe dans l'exercice ouvert ; une facture validée ne se modifie pas : un avoir, puis une nouvelle (CLAUDE.md,
+   « Comptabilité » et « Conventions »).
 
 ## Le déroulé joué à l'écran (02/12/2026)
 
