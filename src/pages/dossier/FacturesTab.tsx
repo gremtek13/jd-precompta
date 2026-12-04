@@ -29,6 +29,7 @@ import { TITRE_AVOIR_D_UNE_REPRISE } from '../../lib/avoirDUneFactureReprise'
 import MenuDeLigne, { type EntreeDeMenuDeLigne } from '../../components/MenuDeLigne'
 import FactureApercu from './FactureApercu'
 import TransmissionFactureModal from './TransmissionFactureModal'
+import { refusDuDestinataire } from '../../lib/factureCii'
 import EncaissementsFactureModal from './EncaissementsFactureModal'
 import ImportDesFactures from './ImportDesFactures'
 import { IMPORT_DES_FACTURES_OFFERT } from '../../lib/importDesFacturesVue'
@@ -855,9 +856,17 @@ export default function FacturesTab(props: Props) {
                               {f.statut === 'validee' && (
                                 <button className="btn btn-outline btn-sm" onClick={() => setApercu(f)}>Aperçu</button>
                               )}
-                              {gestesOfferts && f.statut === 'validee' && (
-                                <button className="btn btn-outline btn-sm" onClick={() => setTransmissionDe(f.id)}>Transmettre</button>
-                              )}
+                              {/* Un particulier, un client hors de France : « Transmettre » refusé avant le clic, désactivé, la
+                                  raison de `refusEmission` en titre (démonstration rejouée, 04/12/2026). */}
+                              {gestesOfferts && f.statut === 'validee' && (() => {
+                                const horsPlateforme = refusDuDestinataire(f)
+                                return (
+                                  <button
+                                    className="btn btn-outline btn-sm" onClick={() => setTransmissionDe(f.id)}
+                                    disabled={horsPlateforme != null} title={horsPlateforme ?? undefined}
+                                  >Transmettre</button>
+                                )
+                              })()}
                               <MenuDeLigne
                                 libelle={`Autres gestes de la facture ${f.numero ?? ''}`.trim()}
                                 entrees={entreesDuMenu(f)}
