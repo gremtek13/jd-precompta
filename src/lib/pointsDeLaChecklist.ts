@@ -82,6 +82,7 @@ import {
   LIBELLE_DU_POINT_DAS2, beneficiairesADeclarerAvantLaDateLimite, calculerEtatDas2, detailDuPointDas2,
 } from './etatDas2'
 import { amendesEnCharge, cibleDesAmendes, detailDesAmendesEnCharge, LIBELLE_AMENDES_EN_CHARGE } from './amendesEnCharge'
+import { assurancesVieEnCharge, cibleDesAssurancesVie, detailDesAssurancesVieEnCharge, LIBELLE_ASSURANCES_VIE_EN_CHARGE } from './assurancesVieEnCharge'
 import {
   chequesDuPassageDAnnee, detailDesChequesDuPassage, LIBELLE_CHEQUES_DU_PASSAGE, mouvementsCitesParLeRegistre,
 } from './chequesDuPassageDAnnee'
@@ -1294,6 +1295,21 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'amendes-en-charge', label: LIBELLE_AMENDES_EN_CHARGE, action: 'Voir ces amendes',
         nb: amendes.length, cible: cibleDesAmendes(amendes), severite: 'attention' as const,
         detail: detailDesAmendesEnCharge(amendes), exercice: exerciceDesDates(amendes.map((a) => a.date)),
+      }]
+    })(),
+    // ── LES ASSURANCES-VIE CLASSÉES EN CHARGE (BNC-066, FRA-048 ; lib/assurancesVieEnCharge.ts) : un mouvement ou une pièce qui
+    // porte la marque d'un versement à une assurance-vie, sous une catégorie de charge, que la 2035 déduirait (BOI-BNC-BASE-40-60-30,
+    // § 340). Une attention, jamais un préalable, par la règle des amendes : rien en engagement ni dans un exercice validé ; tu sur des
+    // ventilations lues en partie.
+    ...(() => {
+      const versements = ventilationsPartielles ? [] : assurancesVieEnCharge({
+        mode: modele.mode, lignes, ventilations, categories, assujettiTva, frontiere,
+        pieces: validesQuiComptent.filter((p) => !pieceIdsImmobilisees.has(p.id)),
+      })
+      return [{
+        id: 'assurances-vie-en-charge', label: LIBELLE_ASSURANCES_VIE_EN_CHARGE, action: 'Voir ces versements',
+        nb: versements.length, cible: cibleDesAssurancesVie(versements), severite: 'attention' as const,
+        detail: detailDesAssurancesVieEnCharge(versements), exercice: exerciceDesDates(versements.map((v) => v.date)),
       }]
     })(),
   ]
