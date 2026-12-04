@@ -65,7 +65,7 @@ import { exemplaireDUneSource } from '../../lib/facturesSources'
 import type { ExemplairesDesSources } from '../../lib/lotsDeLaJumelleInversee'
 import {
   carteDeVente, PASTILLE_CLASSE, pastilleDeVente, rapprochementProposeParLEncaissement, TITRE_CLASSER, TITRE_CLASSER_DEBIT, TITRE_CONTRE_PASSER, TITRE_ENREGISTRER,
-  TITRE_PROPOSES, TITRE_RATTACHER, TITRE_RATTACHER_CONTRE_PASSATION, TITRE_RETIRER,
+  JOURS_DES_ENCAISSEMENTS_RECENTS, TITRE_PROPOSES, TITRE_RATTACHER, TITRE_RATTACHER_CONTRE_PASSATION, TITRE_RETIRER,
   type CandidatsDeLaVente, type ComplementDuCredit, type ComplementDuDebit, type GestesDuCredit, type GestesDuDebit, type MouvementsHorsDesLots,
   type VenteDuMouvement,
 } from '../../lib/mouvementsDesVentes'
@@ -2821,9 +2821,13 @@ function ComplementDuDebitVue({ complement, occupe, onRattacher, onContrePasser 
 }) {
   const [contrePassationChoisie, setContrePassationChoisie] = useState('')
   const [encaissementChoisi, setEncaissementChoisi] = useState('')
+  // CHOIX-Q2 (B) : d'emblée les encaissements des 92 derniers jours, les autres sur un clic — la liste entière reste offerte.
+  const [tousLesEncaissements, setTousLesEncaissements] = useState(false)
+  const encaissementsOfferts = tousLesEncaissements ? complement.aContrePasser : complement.aContrePasser.filter((e) => e.recent)
+  const encaissementsAnciens = complement.aContrePasser.length - complement.aContrePasser.filter((e) => e.recent).length
   // Un choix qui a quitté la liste (rattachée, contre-passé entre-temps) n'est plus un choix.
   const rattachable = complement.rattachables.find((e) => e.id === contrePassationChoisie) ?? null
-  const aContrePasser = complement.aContrePasser.find((e) => e.id === encaissementChoisi) ?? null
+  const aContrePasser = encaissementsOfferts.find((e) => e.id === encaissementChoisi) ?? null
   if (complement.note) return <p className="fiche-mouvement-note">{complement.note}</p>
   return (
     <>
@@ -2864,7 +2868,7 @@ function ComplementDuDebitVue({ complement, occupe, onRattacher, onContrePasser 
             <div className="fiche-mouvement-choix">
               <select aria-label="Encaissement à contre-passer" value={aContrePasser?.id ?? ''} onChange={(e) => setEncaissementChoisi(e.target.value)}>
                 <option value="">— Choisir —</option>
-                {complement.aContrePasser.map((e) => (
+                {encaissementsOfferts.map((e) => (
                   <option key={e.id} value={e.id}>{e.libelle} · {formatMoney(e.montant)}{e.clientCite ? ` · ${CLIENT_CITE}` : ''}</option>
                 ))}
               </select>
@@ -2878,6 +2882,16 @@ function ComplementDuDebitVue({ complement, occupe, onRattacher, onContrePasser 
               </button>
             </div>
           </div>
+          {!tousLesEncaissements && encaissementsAnciens > 0 && (
+            <p className="fiche-mouvement-note">
+              {encaissementsOfferts.length === 0
+                ? `Aucun encaissement des ${JOURS_DES_ENCAISSEMENTS_RECENTS} jours qui précèdent ce débit ne se contre-passe ici. `
+                : `La liste montre les encaissements des ${JOURS_DES_ENCAISSEMENTS_RECENTS} jours qui précèdent ce débit. `}
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setTousLesEncaissements(true)}>
+                Voir tous les encaissements ({complement.aContrePasser.length})
+              </button>
+            </p>
+          )}
           {aContrePasser && (
             <p className="fiche-mouvement-note">
               {aContrePasser.libelle} : {formatMoney(aContrePasser.montant)}{aContrePasser.clientCite ? ` — ${CLIENT_CITE}.` : ''}

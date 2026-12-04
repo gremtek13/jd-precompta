@@ -5843,7 +5843,7 @@ describe('BanqueTab — une pièce figée par un exercice validé', () => {
     faux.muet = { immobilisations: 1 }
     rendre(TRESORERIE, false, [2025])
     expect(await screen.findByText(/Les écritures validées et les immobilisations du dossier n'ont pas pu être lues en entier/)).toBeTruthy()
-    expect(screen.getByText(/peut donc être proposée au rapprochement : la base refuserait d’en redater les écritures validées/)).toBeTruthy()
+    expect(screen.getByText(/peut donc être proposée au rapprochement : l’application refuserait d’en redater les écritures validées/)).toBeTruthy()
     expect(screen.getByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ }).hasAttribute('disabled')).toBe(true)
     cleanup()
 

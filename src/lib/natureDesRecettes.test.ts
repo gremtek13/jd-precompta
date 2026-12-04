@@ -56,7 +56,7 @@ describe('la nature des recettes du client', () => {
     ]
     expect(new Set(phrases).size).toBe(4)
     expect(phrases[0]).toBe('Ses recettes en espèces se rangent sous « Honoraires ».')
-    expect(phrases[1]).toContain('la base refuse les recettes en espèces que le client saisit')
+    expect(phrases[1]).toContain('l’application refuse les recettes en espèces que le client saisit')
     expect(phrases[3]).toContain('rien ne se change d’ici')
     expect(CE_QUE_FAIT_LA_NATURE).toContain('celles déjà saisies gardent la leur')
   })

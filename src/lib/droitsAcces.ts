@@ -822,7 +822,7 @@ export function avisDuStatutSousLaCase(
   actuel: StatutTva | null, choix: StatutTva | null, acces: AccesDuDossierLus | null,
 ): AvisDuStatutSousLaCase | null {
   if (!exclu(actuel) || exclu(choix)) return null
-  const siUnAcces = 'si l’un d’eux porte la case « Caisse », la base refusera ce changement de statut, et il faudra la '
+  const siUnAcces = 'si l’un d’eux porte la case « Caisse », l’application refusera ce changement de statut, et il faudra la '
     + 'décocher d’abord, dans l’onglet Accès.'
   if (acces === null) return { etat: 'incertain', message: `Les accès du dossier ne sont pas encore lus : ${siUnAcces}` }
   if (acces.etat === 'illisibles') {
@@ -851,7 +851,7 @@ export function raisonDuDossierNonExclu(statut: 'redevable' | null): string {
  * refus que la base oppose à toute opération de caisse hors de la trésorerie, cité sous ses mots (lib/caisse.ts, jamais
  * recopiés ici). La base, elle, accepterait la case : l'écran le dit comme une règle de l'écran, pas comme un refus de la base.
  */
-export const RAISON_DU_DOSSIER_EN_ENGAGEMENT = 'Ce dossier est tenu en comptabilité d’engagement, où la base refuse toute '
+export const RAISON_DU_DOSSIER_EN_ENGAGEMENT = 'Ce dossier est tenu en comptabilité d’engagement, où l’application refuse toute '
   + `opération de caisse (« ${refusDeLaCaisse('tresorerie').message} ») : la case « Caisse » ne s’y coche pas, puisque le `
   + 'praticien n’y pourrait rien saisir, et un accès qui la porte se décoche.'
 
@@ -1136,7 +1136,7 @@ export function ceQueDitLaCaseDossier(): string {
   const supposent = enumeration(CASES_QUI_SUPPOSENT_LE_DOSSIER.map((d) => `« ${definitionDe(d).libelle} »`))
   return `« ${libelle} » (${ouvrira}) : la case nomme la lecture que la base ouvre aujourd’hui à tout accès du dossier, `
     + 'cochée ou non ; sans elle, un accès ne lira plus que ses propres dépôts le jour où ces lectures se resserreront. Dès '
-    + `maintenant, ${supposent} la supposent sur le même accès : la base refuse de les cocher sans elle, comme de la décocher `
+    + `maintenant, ${supposent} la supposent sur le même accès : l’application refuse de les cocher sans elle, comme de la décocher `
     + 'sous l’une d’elles. Un accès neuf naît sans elle : à la création, vous dites s’il est celui du dirigeant, qui la reçoit, '
     + 'ou d’un salarié.'
 }
@@ -1190,10 +1190,10 @@ export function confirmationDeLaCaseCaisse(
   const laNature = nature.etat === 'fixee'
     ? `Ses recettes en espèces se rangeront sous « ${nature.libelle} », la nature que vous avez fixée pour ce dossier.`
     : nature.etat === 'absente'
-      ? 'Vous n’avez pas fixé la nature de ses recettes en espèces : tant qu’elle manque, la base refuse ses recettes (ses '
+      ? 'Vous n’avez pas fixé la nature de ses recettes en espèces : tant qu’elle manque, l’application refuse ses recettes (ses '
         + 'apports, ses prélèvements et ses paiements passent). Vous la fixez sous la liste des accès.'
       : nature.etat === 'hors_produit'
-        ? 'La nature fixée pour ses recettes en espèces n’est plus une catégorie de produit du dossier : la base refuse ses '
+        ? 'La nature fixée pour ses recettes en espèces n’est plus une catégorie de produit du dossier : l’application refuse ses '
           + 'recettes tant que vous ne l’avez pas corrigée, sous la liste des accès.'
         : 'La nature de ses recettes en espèces ne se lit pas : vérifie-la sous la liste des accès, une fois la page rechargée.'
   return {

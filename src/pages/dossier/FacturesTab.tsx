@@ -573,7 +573,7 @@ export default function FacturesTab(props: Props) {
                   ? 'Aucune facture ne dit donc si elle est une facture d’acompte ou une facture finale, et ni un brouillon ni un '
                     + 'avoir ne t’est proposé : il pourrait être refusé sans que tu saches pourquoi. Recharge la page.'
                   : 'Aucune facture ne dit donc si elle est une facture d’acompte ou une facture finale, et ni un brouillon ni un '
-                    + 'avoir ne s’offre : la base refuserait ce que l’écran ne saurait pas dire avant. Rechargez la page.'
+                    + 'avoir ne s’offre : l’application refuserait ce que l’écran ne saurait pas dire avant. Rechargez la page.'
               }
             />
           )}

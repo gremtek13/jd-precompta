@@ -71,7 +71,7 @@ describe('refusAvoir : l’avoir d’une facture reprise, aux refus et dans l’
     expect(crediteDeLOrigine(REPRISE, 70, { ...LUE, crediteParLesRepris: 30.1 })).toBe(100.1)
     expect(crediteDeLOrigine(REPRISE, null, LUE)).toBeNull()
     expect(crediteDeLOrigine(REPRISE, 0, { ...LUE, crediteParLesRepris: null })).toBeNull()
-    expect(CREDITE_D_UNE_REPRISE_INCONNU).toMatch(/la base refusera/)
+    expect(CREDITE_D_UNE_REPRISE_INCONNU).toMatch(/l’application refusera/)
   })
 
   it('une facture de l’application garde ses refus d’hier, la lecture ignorée', () => {

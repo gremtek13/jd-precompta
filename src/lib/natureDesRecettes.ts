@@ -42,10 +42,10 @@ export function phraseDeLaNature(nature: NatureDesRecettesDite): string {
     case 'fixee':
       return `Ses recettes en espèces se rangent sous « ${nature.libelle} ».`
     case 'absente':
-      return 'Aucune nature n’est fixée : tant qu’elle manque, la base refuse les recettes en espèces que le client saisit '
+      return 'Aucune nature n’est fixée : tant qu’elle manque, l’application refuse les recettes en espèces que le client saisit '
         + '(ses apports, ses prélèvements et ses paiements passent).'
     case 'hors_produit':
-      return 'La nature fixée n’est plus une catégorie de produit du dossier : la base refuse les recettes en espèces du client '
+      return 'La nature fixée n’est plus une catégorie de produit du dossier : l’application refuse les recettes en espèces du client '
         + 'tant qu’elle n’est pas corrigée.'
     case 'illisible':
       return 'La nature des recettes du client ne se lit pas : rien ne se change d’ici. Rechargez la page.'

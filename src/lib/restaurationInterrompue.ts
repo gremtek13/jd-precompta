@@ -106,7 +106,7 @@ export const NUMEROTATION_HORS_PERIMETRE =
 // d'import retient ensuite tout lot créé dans la période d'un import restauré, tant qu'il n'est pas retiré (vérifié dans le
 // texte de la migration). Dit dès que la migration est en base, sous le drapeau de la base (`FACTURES_ASSURANCE_MALADIE_EN_BASE`).
 export const FACTURE_HORS_PERIMETRE =
-  'Le registre des lots de télétransmission importés et la clé de leurs empreintes (`lots_teletransmission_importes`, `cles_des_lots_teletransmission`) ne sont pas inclus : leurs tables n’ont aucune policy, leur lecture rend zéro ligne, et la clé ne quitte jamais la base. Après une restauration, un import du facturé à l’assurance maladie restauré ne reconnaît plus ses lots : la base refuse tout lot créé dans sa période tant qu’il n’est pas retiré, puis ses bordereaux se réimportent.'
+  'Le registre des lots de télétransmission importés et la clé de leurs empreintes (`lots_teletransmission_importes`, `cles_des_lots_teletransmission`) ne sont pas inclus : leurs tables n’ont aucune policy, leur lecture rend zéro ligne, et la clé ne quitte jamais la base. Après une restauration, un import du facturé à l’assurance maladie restauré ne reconnaît plus ses lots : l’application refuse tout lot créé dans sa période tant qu’il n’est pas retiré, puis ses bordereaux se réimportent.'
 
 // Le code d'une fiche client (EXP58-Q2 ; migration `codes_des_clients`, préparée) : le compteur de chaque dossier n'a aucune
 // policy, et la sauvegarde le lit vide ; la garde des contacts garde le code de chaque fiche réinsérée et reprend le compteur au

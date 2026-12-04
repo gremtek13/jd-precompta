@@ -37,7 +37,7 @@ import { accorder, accorderLeGroupe, forme } from '../../lib/pluriel'
 function conversionSuspendue(citations: LectureDesCitations | null): string {
   const seulLeDossierPermanent = citations !== null && citations.motifRevision === null && citations.motifDossierPermanent !== null
   return `${seulLeDossierPermanent ? 'Les entrées du dossier permanent n’ont' : 'Les décisions de la révision des soldes n’ont'} `
-    + 'pas été lues en entier : rien ne dit que ce document n’y est pas cité, et la base refuserait alors de le retirer '
+    + 'pas été lues en entier : rien ne dit que ce document n’y est pas cité, et l’application refuserait alors de le retirer '
     + 'après la création de la pièce. Rechargez la page.'
 }
 
@@ -708,7 +708,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
         quoi="Les décisions de la révision des soldes et leurs preuves"
         motif={citations?.motifRevision ?? null}
         consequence={
-          'Un document cité par la révision peut donc paraître supprimable : la base refusera alors de le supprimer, et ' +
+          'Un document cité par la révision peut donc paraître supprimable : l’application refusera alors de le supprimer, et ' +
           'dira pourquoi. « C’est une facture » attend : sur un document cité, la pièce naîtrait et le document resterait.'
         }
       />
@@ -716,7 +716,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
         quoi="Les lettres de mission de ce dossier"
         motif={papiers?.motif ?? null}
         consequence={
-          'Le papier signé d’une lettre peut donc paraître supprimable : la base refusera alors de le supprimer. « C’est une '
+          'Le papier signé d’une lettre peut donc paraître supprimable : l’application refusera alors de le supprimer. « C’est une '
           + 'facture » attend sur lui de même.'
         }
       />
@@ -724,7 +724,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
         quoi="Les entrées du dossier permanent"
         motif={citations?.motifDossierPermanent ?? null}
         consequence={
-          'Un document cité par le dossier permanent peut donc paraître supprimable : la base refusera alors de le ' +
+          'Un document cité par le dossier permanent peut donc paraître supprimable : l’application refusera alors de le ' +
           'supprimer, et dira pourquoi. « C’est une facture » attend : sur un document cité, la pièce naîtrait et le ' +
           'document resterait.'
         }

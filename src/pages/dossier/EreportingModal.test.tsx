@@ -940,7 +940,7 @@ describe('les périodes', () => {
 
     it('la pièce n’est plus déclarable : la rectificative à zéro opération se dit sans s’offrir', async () => {
       await monterDeclaree((s) => ({ ...s, fiches: lu([fiche({ retire_le: '2027-11-03T10:00:00Z', retire_par: 'u1' })]) }))
-      expect(screen.getByText(/ne contient plus aucune opération : la base refuse une déclaration à blanc/)).toBeTruthy()
+      expect(screen.getByText(/ne contient plus aucune opération : l’application refuse une déclaration à blanc/)).toBeTruthy()
       expect(screen.queryByRole('heading', { name: 'Déclarer la rectificative' })).toBeNull()
     })
   })

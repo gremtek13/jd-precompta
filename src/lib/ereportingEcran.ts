@@ -397,7 +397,7 @@ export function offreDeDeclaration(l: LigneDePeriode): OffreDeDeclaration {
   if (l.calcul.etat === 'rien_a_declarer') {
     return {
       genre: 'aucune',
-      pourquoi: 'Ce que l’application calcule aujourd’hui ne contient plus aucune opération : la base refuse une déclaration à '
+      pourquoi: 'Ce que l’application calcule aujourd’hui ne contient plus aucune opération : l’application refuse une déclaration à '
         + 'blanc, et la rectificative qui viderait toute la période est à trancher avec le cabinet.',
     }
   }
@@ -709,7 +709,7 @@ export function pieceDeclaree(
     return {
       sait: false,
       message: 'Les fiches « hors de France » ou les déclarations d’e-reporting du dossier n’ont pas pu être lues en entier : si la '
-        + 'fiche de cette pièce est déclarée, la base refuse de la supprimer.',
+        + 'fiche de cette pièce est déclarée, l’application refuse de la supprimer.',
     }
   }
   const retenue = declarationQuiRetientLaPiece(pieceId, {

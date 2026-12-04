@@ -359,7 +359,7 @@ export default function FactureAvoirModal(props: Props) {
         {credite == null && (
           <p className="muted">
             La liste des factures n'a pas été lue en entier : ce que d'autres avoirs ont déjà crédité de
-            cette facture n'est pas connu ici. La base refusera un avoir qui créditerait plus que ce qui reste.
+            cette facture n'est pas connu ici. L’application refusera un avoir qui créditerait plus que ce qui reste.
           </p>
         )}
         {chargement ? (

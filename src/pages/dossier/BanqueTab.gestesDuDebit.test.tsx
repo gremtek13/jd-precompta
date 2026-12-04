@@ -373,6 +373,22 @@ describe('rattacher une contre-passation enregistrée sans mouvement', () => {
 })
 
 describe('contre-passer l’encaissement d’une facture : la fenêtre, ce débit imposé', () => {
+  it('CHOIX-Q2 (B) : d’emblée les encaissements des 92 jours qui précèdent le débit ; un plus ancien sur un clic', async () => {
+    // Le chèque de 100 € de F2026-0018 encaissé en février : plus de 92 jours avant le débit du 10/06/2026.
+    const encaissements = faux.parTable.encaissements_factures as { id: string; date_encaissement: string }[]
+    encaissements.find((e) => e.id === 'e6')!.date_encaissement = '2026-02-15'
+    confirmer()
+    rendre()
+    await ouvrir('IMPAYE CHEQUE HORIZON')
+    expect(options('Encaissement à contre-passer')).toEqual(['', 'e1'])
+    const contrePasser = section(TITRE_CONTRE_PASSER) as HTMLElement
+    expect(texteDe(contrePasser)).toContain('La liste montre les encaissements des 92 jours qui précèdent ce débit.')
+    act(() => { fireEvent.click(within(contrePasser).getByRole('button', { name: 'Voir tous les encaissements (2)' })) })
+    expect(options('Encaissement à contre-passer')).toEqual(['', 'e1', 'e6'])
+    expect(within(section(TITRE_CONTRE_PASSER) as HTMLElement).queryByRole('button', { name: /Voir tous les encaissements/ })).toBeNull()
+    expect(faux.rpcs).toEqual([])
+  })
+
   it('sur un débit libre : les deux gestes ; la fenêtre s’ouvre sans rien écrire, et c’est elle qui contre-passe', async () => {
     confirmer()
     rendre()

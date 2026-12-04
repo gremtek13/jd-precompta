@@ -233,7 +233,7 @@ export function confirmationDeLImport(imp: ImportAEnvoyer, enBase: readonly Paie
     ? ' Rien d’autre ne part : les noms, les numéros de sécurité sociale, les actes, les numéros de facture et de lot restent '
       + 'dans ton fichier, sur ton appareil. Tout ou rien : si un seul paiement est refusé, rien ne s’importe.'
     : ' Rien d’autre ne part : les noms, les numéros de sécurité sociale, les actes, les numéros de facture et de lot restent '
-      + 'dans le fichier, sur cet ordinateur. Tout ou rien : si la base refuse un paiement, rien ne s’importe.'
+      + 'dans le fichier, sur cet ordinateur. Tout ou rien : si l’application refuse un paiement, rien ne s’importe.'
   return partent + passesDits + reste
 }
 

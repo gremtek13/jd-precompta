@@ -6,7 +6,7 @@ import {
 } from './encaissementsFactures'
 import { formatMoney } from './format'
 import {
-  AUCUN_GESTE, DECLARATION_DU_CANDIDAT, gestesDuCredit, gestesDuDebit, manqueDuDebit, ventesDuReleve,
+  AUCUN_GESTE, DECLARATION_DU_CANDIDAT, gestesDuCredit, gestesDuDebit, JOURS_DES_ENCAISSEMENTS_RECENTS, manqueDuDebit, ventesDuReleve,
   type EncaissementDuMouvementLu, type FactureDesGestes, type GestesDuDebit, type LectureDuDebit, type SourcesDuDebit,
 } from './mouvementsDesVentes'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT } from './planComptable'
@@ -221,6 +221,22 @@ describe('un débit LIBRE : contre-passer l’encaissement déclaré d’une fac
     })
     expect(complementDe(gestes(janvier, 'd1', [2025], PLAN_PAR_DEFAUT, '2026-02-01'))?.aContrePasser.map((e) => e.id))
       .toEqual(['e-jan', 'e-dec', 'e-mars'])
+  })
+
+  it('CHOIX-Q2 (B) : un encaissement des 92 jours qui précèdent le débit est « récent », un plus ancien ne l’est pas — et reste dans la liste', () => {
+    expect(JOURS_DES_ENCAISSEMENTS_RECENTS).toBe(92)
+    const fenetre = sources({
+      mouvements: [mouvement({ id: 'd1', date: '2026-04-30' })],
+      encaissements: [
+        // Le 29 janvier est à 91 jours du 30 avril, le 28 à 92 (inclus), le 27 à 93.
+        encaissement({ id: 'e-91', facture_id: 'f1', montant: 600, date_encaissement: '2026-01-29' }),
+        encaissement({ id: 'e-92', facture_id: 'f2', montant: 600, date_encaissement: '2026-01-28' }),
+        encaissement({ id: 'e-93', facture_id: 'f3', montant: 600, date_encaissement: '2026-01-27' }),
+      ],
+      declarations: [declare('e-91'), declare('e-92'), declare('e-93')],
+    })
+    expect(complementDe(gestes(fenetre, 'd1', [], PLAN_PAR_DEFAUT, '2026-05-01'))?.aContrePasser.map((e) => [e.id, e.recent]))
+      .toEqual([['e-91', true], ['e-92', true], ['e-93', false]])
   })
 
   it('un encaissement que le débit ne fait qu’aux frais près — la base l’admet, le classement le refusera : la phrase le dit', () => {

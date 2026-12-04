@@ -131,7 +131,7 @@ export function confirmationDuGeste(geste: GesteDesDeuxFacteurs, c: CompteDeuxFa
   // compris, exigence ou non (`deux_facteurs_satisfaits` le compare à la trace) ; avant, l'appareil perdu gardait l'accès
   // jusqu'à l'expiration de son jeton.
   return `Retirer le second facteur de ${qui} (appareil perdu) ? Toutes ses applications d’authentification sont retirées et `
-    + 'toutes ses sessions fermées, sur chaque appareil : dès maintenant, la base refuse ce qu’elles demandent, même avec le '
+    + 'toutes ses sessions fermées, sur chaque appareil : dès maintenant, l’application refuse ce qu’elles demandent, même avec le '
     + 'code déjà donné. '
     + (c.exigeeDepuis !== null
       ? 'L’exigence reste : à sa prochaine connexion, il inscrira un nouvel appareil avant tout écran. '

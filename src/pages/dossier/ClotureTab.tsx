@@ -298,7 +298,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
     // (« et tous ses mouvements », « La pièce redevient une charge courante ordinaire »).
     // « Êtes-vous sûr ? » se ferme d'un clic aussi distrait que le premier.
     const confirmation = dejaCloture
-      ? `Relancer la purge des pièces sensibles de l'exercice ${annee} ? Cet exercice est déjà clôturé — cette action rattrape seulement les pièces validées depuis.`
+      ? `Effacer le texte lu des pièces sensibles validées depuis la clôture de l'exercice ${annee} ? Cet exercice est déjà clôturé : seules ces pièces sont touchées, et leurs fichiers déposés restent.`
       : `Clôturer l'exercice ${annee} ? Cette action est irréversible, et elle fait DEUX choses.\n\n`
         + `1. Le texte OCR déjà lu des justificatifs de recette (bordereaux de télétransmission) de `
         + `cet exercice sera supprimé définitivement. Les fichiers déposés, eux, ne sont pas touchés.\n\n`
@@ -501,7 +501,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
             <Fragment key={annee}>
               <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
                 <strong>Exercice {annee}</strong>
-                <BoutonCloture cloture={cloturesConnues.has(annee)} onCloturer={() => handleCloturer(annee)} />
+                <BoutonCloture cloture={cloturesConnues.has(annee)} valide={anneesValidees.includes(annee)} onCloturer={() => handleCloturer(annee)} />
               </div>
               {/* L'inventaire de l'exercice (ligne 35, INV6) : derrière `INVENTAIRE_EXPORTE` — baissé, aucune carte, la Clôture d'hier.
                   Il se lit avec la validation (`lectureDeLInventaire`, la même lecture que les contrôles) et se juge sur le brouillon. */}
@@ -1461,19 +1461,23 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
 }
 
 // La clôture d'un exercice, écrite une fois pour les deux modèles : en engagement elle reste offerte
-// alors que la 2035 ne l'est pas — elle ne dépend pas de la déclaration.
-function BoutonCloture({ cloture, onCloturer }: { cloture: boolean; onCloturer: () => void }) {
+// alors que la 2035 ne l'est pas — elle ne dépend pas de la déclaration. Clôturé, le bouton ne fait plus qu'effacer le texte
+// lu des pièces sensibles validées depuis : ses mots le disent (DEMO9-Q2 (A), 04/12/2026 — « Rattraper la purge » inquiétait),
+// et l'étiquette d'un exercice validé dit « validé », le mot du reste de l'écran.
+const EFFACER_LES_TEXTES_LUS = 'Effacer les textes lus devenus inutiles'
+
+function BoutonCloture({ cloture, valide, onCloturer }: { cloture: boolean; valide: boolean; onCloturer: () => void }) {
   return (
     <>
-      {cloture && <span className="badge badge-neutral">exercice clôturé</span>}
+      {cloture && <span className="badge badge-neutral">{valide ? 'exercice validé' : 'exercice clôturé'}</span>}
       <button
         className="btn btn-outline btn-sm"
         onClick={onCloturer}
         title={cloture
-          ? "Rattraper la purge du texte OCR pour les pièces sensibles validées depuis la clôture."
+          ? "Efface le texte OCR déjà lu des pièces sensibles validées depuis la clôture ; les fichiers déposés ne sont pas touchés."
           : "Marque l'exercice comme clôturé et supprime définitivement le texte OCR déjà lu des justificatifs de recette (bordereaux de télétransmission) de cet exercice."}
       >
-        {cloture ? '↻ Rattraper la purge' : '🔒 Clôturer l’exercice'}
+        {cloture ? `↻ ${EFFACER_LES_TEXTES_LUS}` : '🔒 Clôturer l’exercice'}
       </button>
     </>
   )
@@ -1550,7 +1554,7 @@ function FormulaireAnnuel({
           </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <BoutonCloture cloture={cloture} onCloturer={onCloturer} />
+          <BoutonCloture cloture={cloture} valide={exerciceValide} onCloturer={onCloturer} />
           <button
             className="btn btn-primary btn-sm"
             onClick={onTelecharger}
