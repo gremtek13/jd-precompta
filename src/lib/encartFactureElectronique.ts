@@ -113,12 +113,6 @@ export function phraseDeLAdresse(adresse: NonNullable<EtatFactureElectroniqueLu[
   }
 }
 
-export function phraseSansAdresse(espace: EspaceEncart): string {
-  return espace === 'client'
-    ? 'Tu n’as pas encore déclaré d’adresse de réception.'
-    : 'Aucune adresse de réception déclarée pour le client.'
-}
-
 /** Les deux connexions, reliées ou non — le nom de la plateforme agréée quand elle l'est. Pas d'identifiant, pas d'adresse. */
 export function phrasesDesPlateformes(lu: EtatFactureElectroniqueLu): string[] {
   return [

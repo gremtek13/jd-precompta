@@ -471,7 +471,8 @@ describe('l’accueil monte l’encart « Facture électronique » avec les tuil
     monterAccueil()
     await screen.findByText('À compléter : 2 points')
     expect(motsDuCabinet(encart()?.textContent ?? '')).toEqual([])
-    expect(encart()?.textContent).toContain('Tu n’as pas encore déclaré d’adresse de réception.')
+    expect(encart()?.textContent).toContain('Aucune adresse de réception déclarée.')
+    expect((encart()?.textContent ?? '').split('adresse de réception').length - 1).toBe(1)
   })
 
   it('une autre société repart du squelette : jamais les comptes ni l’état de la précédente', async () => {

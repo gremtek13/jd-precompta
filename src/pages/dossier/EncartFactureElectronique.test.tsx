@@ -208,10 +208,11 @@ describe('lue : l’état, ce qui manque, l’adresse et les plateformes', () =>
     monterClient()
     await lire()
     expect(sousTitre()).toBe('À compléter : 2 points')
-    expect(titresDeLignes()).toEqual(['Ce qui manque', 'Adresse de réception', 'Plateformes', 'Ce qui t’attend'])
+    // Sans adresse, pas de ligne « Adresse de réception » : « Ce qui manque » la nomme, une fois (démonstration du 04/12/2026).
+    expect(titresDeLignes()).toEqual(['Ce qui manque', 'Plateformes', 'Ce qui t’attend'])
     expect(texte()).toContain('Aucune plateforme de réception reliée (plateforme agréée ou Super PDP).')
+    expect(texte().split('adresse de réception').length - 1).toBe(1)
     expect(texte()).toContain('Aucune adresse de réception déclarée.')
-    expect(texte()).toContain('Tu n’as pas encore déclaré d’adresse de réception.')
     expect(texte()).toContain('Plateforme agréée : non reliée.')
   })
 
@@ -387,7 +388,8 @@ describe('les mots de chaque espace', () => {
     faux.data = etatFictif({ adresse: null })
     monterCabinet()
     await lire()
-    expect(texte()).toContain('Aucune adresse de réception déclarée pour le client.')
+    expect(texte()).toContain('Aucune adresse de réception déclarée.')
+    expect(texte().split('adresse de réception').length - 1).toBe(1)
     expect(texte()).not.toMatch(/(?<![\p{L}])(tu|ta|ton|tes|t[’']attend)(?![\p{L}])/iu)
   })
 
