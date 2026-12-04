@@ -1171,8 +1171,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   `DIRIGEANT_AU_468_PREVU` levé) ; PC6, la reprise qui propose le plan et range ses à-nouveaux sur lui, préparée le 11/11/2026
   (`plan_depuis_la_balance`, à coller APRÈS la levée de `PLAN_DEPUIS_LA_BALANCE_PREVU` ; tout 512… va à la banque du plan, MCB5g
   l'éclate), son écran (la carte de la balance en deux temps) fait derrière le même drapeau, le personnel de B7 lu à part
-  (`rolesHorsDeLaLecture`, 04/12/2026) ; restent la levée, le déploiement, puis le collage → « PC6 : LA REPRISE PROPOSE LE PLAN
-  (PRÉPARÉE, PAS APPLIQUÉE) », « PC6 : L'ÉCRAN DE LA REPRISE QUI PROPOSE LE PLAN (DERRIÈRE SON DRAPEAU) », « PC6 RELUE AVANT SA SÉANCE » ; PC5, le modèle du cabinet, en production depuis le 12/11/2026
+  (`rolesHorsDeLaLecture`, 04/12/2026) ; le drapeau levé le 04/12/2026 (PC6-migration (A)), le troisième temps de PC7 avec lui ;
+  restent la mise en ligne, puis le collage → « PC6 : LA REPRISE PROPOSE LE PLAN (PRÉPARÉE, PAS APPLIQUÉE) », « PC6 : L'ÉCRAN DE
+  LA REPRISE QUI PROPOSE LE PLAN (DERRIÈRE SON DRAPEAU) », « PC6 RELUE AVANT SA SÉANCE », « PC6 : LE DRAPEAU LEVÉ, LA MIGRATION À COLLER » ; PC5, le modèle du cabinet, en production depuis le 12/11/2026
   (`modele_de_plan_du_cabinet`, `MODELE_DU_CABINET_PREVU` levé : sa carte, « Nouveau dossier » et le bouton d'un dossier
   existant) → « PC5 : LE MODÈLE DE PLAN DU CABINET (PRÉPARÉ, PAS APPLIQUÉ) », « PC5B : APPLIQUER LE
   MODÈLE DU CABINET À UN DOSSIER, À L'ÉCRAN (LIGNE 43) » ; PC7 en production depuis le 12/11/2026 (`categories_du_dossier`, la garde de la table ; l'écran sous

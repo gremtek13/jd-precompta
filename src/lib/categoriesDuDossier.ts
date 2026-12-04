@@ -21,7 +21,7 @@ import type { Categorie } from './types'
 // écrivaient ; cet écran n'en ajoute pas une quatrième.
 
 /** Levé le 12/11/2026, `categories_du_dossier` en production : l'écran des catégories du dossier. Le troisième temps de la
- *  carte de la balance attend en plus `PLAN_DEPUIS_LA_BALANCE_PREVU` (PC6, préparée, pas appliquée). */
+ *  carte de la balance attend en plus `PLAN_DEPUIS_LA_BALANCE_PREVU` (PC6), levé le 04/12/2026 : il s'ouvre avec lui. */
 export const CATEGORIES_DU_DOSSIER_PREVUES: boolean = true
 
 export type ClasseDeCategorie = 6 | 7

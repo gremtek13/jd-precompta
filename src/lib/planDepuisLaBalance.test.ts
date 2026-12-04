@@ -250,15 +250,19 @@ describe('les à-nouveaux rangés sur le plan (PC6)', () => {
     }
   })
 
-  it('le drapeau baissé : la reprise d’hier, tant pour la préparation que pour l’écran', () => {
-    expect(PLAN_DEPUIS_LA_BALANCE_PREVU).toBe(false)
-    expect(preparerANouveaux(BALANCE, 2026, PLAN_PAR_DEFAUT, null)).toEqual(preparerANouveauxSelon(BALANCE, 2026, PLAN_PAR_DEFAUT, CAISSE_EXPORTEE))
+  it('le drapeau levé (04/12/2026, avant le collage de la migration) : la reprise range sur le plan ; baissé, celle d’hier', () => {
+    expect(PLAN_DEPUIS_LA_BALANCE_PREVU).toBe(true)
+    expect(preparerANouveaux(BALANCE, 2026, PLAN_PAR_DEFAUT, [PERSONNEL]))
+      .toEqual(preparerANouveauxSurLePlanSelon(BALANCE, 2026, PLAN_PAR_DEFAUT, CAISSE_EXPORTEE, [PERSONNEL]))
+    // Levé, rien ne se range sans les rôles hors de la lecture du plan : la préparation porte le refus, jamais un rangement.
+    expect(preparerANouveaux(BALANCE, 2026, PLAN_PAR_DEFAUT, null).refus).toBe(REFUS_SANS_LES_ROLES_HORS_DE_LA_LECTURE)
+    // L'état d'avant, éprouvé tant que son code existe (aNouveaux.test.ts et BalanceCard.test.tsx le jouent aussi).
     expect(preparerANouveauxSelonLesDrapeaux(BALANCE, 2026, PLAN_PAR_DEFAUT, true, true, [PERSONNEL]))
       .toEqual(preparerANouveauxSurLePlanSelon(BALANCE, 2026, PLAN_PAR_DEFAUT, true, [PERSONNEL]))
     expect(preparerANouveauxSelonLesDrapeaux(BALANCE, 2026, PLAN_PAR_DEFAUT, true, false, [PERSONNEL]))
       .toEqual(preparerANouveauxSelon(BALANCE, 2026, PLAN_PAR_DEFAUT, true))
-    // Un seul écran appelle le module, la carte de la balance, et seulement derrière le drapeau (son second temps, PC6) :
-    // baissé, elle ne lit pas les catégories et prépare comme hier (BalanceCardPlan.test.tsx le joue).
+    // Un seul écran appelle le module, la carte de la balance, et seulement derrière le drapeau (PC6) : baissé, elle ne lit
+    // pas les catégories et prépare comme hier (BalanceCardPlan.test.tsx joue les deux états).
     const ecrans = ['src/pages', 'src/pages/dossier', 'src/components'].flatMap((d) =>
       readdirSync(new URL(d, RACINE)).filter((n) => n.endsWith('.tsx') && !n.endsWith('.test.tsx'))
         .map((n) => ({ chemin: `${d}/${n}`, texte: lire(`${d}/${n}`) })))

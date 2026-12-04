@@ -171,9 +171,10 @@ vi.mock('../lib/notesDeFrais', async (original) => {
   const vrai = await original<typeof import('../lib/notesDeFrais')>()
   return { ...vrai, get NOTES_DE_FRAIS_PREVUES() { return notesDeFraisGarde.leve } }
 })
-// LE DRAPEAU DE LA REPRISE QUI PROPOSE LE PLAN (`PLAN_DEPUIS_LA_BALANCE_PREVU`, lib/planDepuisLaBalance.ts, PC6), baissé :
-// la carte de la balance ne lit les catégories du dossier que levé. Même patron : levé le temps du montage de son entrée.
-const planDepuisLaBalanceGarde = vi.hoisted(() => ({ leve: false }))
+// LE DRAPEAU DE LA REPRISE QUI PROPOSE LE PLAN (`PLAN_DEPUIS_LA_BALANCE_PREVU`, lib/planDepuisLaBalance.ts, PC6), LEVÉ le
+// 04/12/2026 : tout écran se monte dans cet état réel (la carte de la balance lit les catégories du dossier et le plan) ;
+// l'état d'avant, la carte d'hier, reste éprouvé par son entrée, baissé le temps de son montage.
+const planDepuisLaBalanceGarde = vi.hoisted(() => ({ leve: true }))
 vi.mock('../lib/planDepuisLaBalance', async (original) => {
   const vrai = await original<typeof import('../lib/planDepuisLaBalance')>()
   return { ...vrai, get PLAN_DEPUIS_LA_BALANCE_PREVU() { return planDepuisLaBalanceGarde.leve } }
@@ -405,12 +406,14 @@ const ECRANS: Ecran[] = [
     return <Dossier1><AccesTab dossierId="d1" dossierNom="Dossier fictif" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} /></Dossier1>
   } },
   { nom: 'AssistantTab', fichier: 'pages/dossier/AssistantTab.tsx', rendre: () => <Dossier1><AssistantTab dossierId="d1" dossierNom="Dossier fictif" onFermer={rien} /></Dossier1> },
-  { nom: 'BalanceCard', fichier: 'pages/dossier/BalanceCard.tsx', rendre: () => <Dossier1><BalanceCard dossierId="d1" planLu={TRESORERIE} onPlanRelu={rien} /></Dossier1> },
-  // La reprise qui propose le plan (PC6) : les catégories du dossier lues en entier avant toute proposition, donc tout geste.
-  { nom: 'BalanceCard (la reprise propose le plan)', fichier: 'pages/dossier/BalanceCard.tsx', rendre: () => {
-    planDepuisLaBalanceGarde.leve = true
+  // La carte d'hier (le drapeau de PC6 baissé), éprouvée tant que son code existe.
+  { nom: 'BalanceCard (la reprise d’hier)', fichier: 'pages/dossier/BalanceCard.tsx', rendre: () => {
+    planDepuisLaBalanceGarde.leve = false
     return <Dossier1><BalanceCard dossierId="d1" planLu={TRESORERIE} onPlanRelu={rien} /></Dossier1>
   } },
+  // La reprise qui propose le plan (PC6, levé le 04/12/2026) : les catégories du dossier et les rôles hors de la lecture du
+  // plan lus en entier avant toute proposition, donc tout geste.
+  { nom: 'BalanceCard', fichier: 'pages/dossier/BalanceCard.tsx', rendre: () => <Dossier1><BalanceCard dossierId="d1" planLu={TRESORERIE} onPlanRelu={rien} /></Dossier1> },
   // L'onglet Caisse (étape C4), la caisse en base : sa lecture entière (les opérations, la reprise, les mouvements classés, les
   // catégories) est retenue, il attend, et n'offre ni formulaire, ni total, ni geste ; revenue vide ou refusée, l'attente se lève.
   { nom: 'CaisseTab', fichier: 'pages/dossier/CaisseTab.tsx', rendre: () => {
@@ -1005,7 +1008,7 @@ beforeAll(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-10-09T10:00:00Z'))
 })
-afterEach(() => { cleanup(); caisseDuGarde.levee = false; inventaireGarde.leve = false; planDepuisLaBalanceGarde.leve = false; devisContactGarde.leve = false; achatsGarde.leve = false; notesDeFraisGarde.leve = false })
+afterEach(() => { cleanup(); caisseDuGarde.levee = false; inventaireGarde.leve = false; planDepuisLaBalanceGarde.leve = true; devisContactGarde.leve = false; achatsGarde.leve = false; notesDeFraisGarde.leve = false })
 afterAll(() => { vi.useRealTimers() })
 
 // LE PLAN COMPTABLE DU DOSSIER (ligne 43, étape PC3) : la page d'un dossier le lit avec lui (`plan_du_dossier`) et ne monte
