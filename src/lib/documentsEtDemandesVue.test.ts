@@ -7,7 +7,7 @@ import {
   depotsCitables, documentDit, fichierDeLaReponseDit, lecteursDesDocuments, mesDemandesOuvertes, mesDocumentsOuverts,
   motifDit, natureDite, ouverturesDuDocument, PRESENTATION_DE_MES_DEMANDES, PRESENTATION_DE_MES_DOCUMENTS,
   SANS_LA_CASE_DOCUMENTS, type DemandeDuCabinet, type DocumentDuCabinet, type ReponseALaDemande,
-  accesProposables, accesProposeDOffice, CHOISIS_L_ACCES, confirmationDeLaRelanceParEmail, PLAFOND_DE_LA_RELANCE_PAR_EMAIL, derniereRelanceDiteAuClient,
+  accesProposables, accesProposeDOffice, CHOISIS_L_ACCES, phrasesDesAccesNonProposes, confirmationDeLaRelanceParEmail, PLAFOND_DE_LA_RELANCE_PAR_EMAIL, derniereRelanceDiteAuClient,
   issueDeLaRelanceParEmail, relancesDitesAuCabinet, type RelanceDeLaDemande, LIEN_DEPOSER_DANS_MES_PIECES, lienDeDepotOffert,
 } from './documentsEtDemandesVue'
 import { motsDuCabinet } from './espaceVentes'
@@ -116,13 +116,37 @@ describe('la relance d’une demande par e-mail (B3b)', () => {
     const lus = accesProposables([
       { user_id: 'u2', email: ' zoe@exemple.invalid ' }, { user_id: 'u3', email: null }, { user_id: 'u4', email: 'sans-arobase' },
       { user_id: 'u1', email: 'anne@exemple.invalid' },
-    ])
+    ], false)
     expect(lus).toEqual({
-      proposables: [{ user_id: 'u1', email: 'anne@exemple.invalid' }, { user_id: 'u2', email: 'zoe@exemple.invalid' }], sansAdresse: 2,
+      proposables: [{ user_id: 'u1', email: 'anne@exemple.invalid' }, { user_id: 'u2', email: 'zoe@exemple.invalid' }], sansAdresse: 2, sansDossier: 0,
     })
+    expect(phrasesDesAccesNonProposes(lus)).toEqual(['2 accès sans adresse électronique lisible ne se proposent pas à la relance par e-mail.'])
     expect(accesProposeDOffice(lus.proposables)).toBeNull()
     expect(accesProposeDOffice(lus.proposables.slice(0, 1))).toBe('u1')
     expect(accesProposeDOffice([])).toBeNull()
+  })
+
+  it('B6C-Q3 (A) : la case « Dossier » lue, un accès qui ne la porte pas — ou dont la ligne ne la dit pas — ne se propose pas, et se compte', () => {
+    const acces = [
+      { user_id: 'u1', email: 'anne@exemple.invalid', droit_dossier: true }, { user_id: 'u2', email: 'zoe@exemple.invalid', droit_dossier: false },
+      { user_id: 'u3', email: 'luc@exemple.invalid' }, { user_id: 'u4', email: null, droit_dossier: true },
+    ]
+    // La case pas encore lue (drapeau baissé) : rien ne change d'hier.
+    expect(accesProposables(acces, false)).toMatchObject({ sansAdresse: 1, sansDossier: 0 })
+    expect(accesProposables(acces, false).proposables.map((a) => a.user_id)).toEqual(['u1', 'u3', 'u2'])
+    const lus = accesProposables(acces, true)
+    expect(lus).toEqual({ proposables: [{ user_id: 'u1', email: 'anne@exemple.invalid' }], sansAdresse: 1, sansDossier: 2 })
+    expect(phrasesDesAccesNonProposes(lus)).toEqual([
+      'Un accès sans adresse électronique lisible ne se propose pas à la relance par e-mail.',
+      '2 accès sans la case « Dossier » ne se proposent pas à la relance par e-mail : ils ne lisent pas « Mes demandes ».',
+    ])
+    const aucun = accesProposables([{ user_id: 'u2', email: 'zoe@exemple.invalid', droit_dossier: false }], true)
+    expect(phrasesDesAccesNonProposes(aucun)).toEqual([
+      'Aucun accès de ce dossier ne porte à la fois une adresse électronique lisible et la case « Dossier » : la relance par e-mail ne s’offre pas.',
+    ])
+    expect(phrasesDesAccesNonProposes(accesProposables([], true))).toEqual([
+      'Aucun accès de ce dossier ne porte d’adresse électronique lisible : la relance par e-mail ne s’offre pas.',
+    ])
   })
 
   it('la confirmation nomme l’adresse, l’objet et l’échéance, la signature ; jamais le détail', () => {

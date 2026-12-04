@@ -182,22 +182,56 @@ export function confirmationDuRetrait(document: DocumentDuCabinet, nombreDOuvert
 export interface AccesARelancer {
   user_id: string
   email: string | null
+  /** La case « Dossier » (B6a), lue sous `CASE_DOSSIER_PREVUE` seulement ; absente avant elle. */
+  droit_dossier?: boolean | null
 }
 
 // La forme d'adresse que `send-email` exige de l'accès (son `EMAIL_REGEX`) : un accès qui ne la porte pas serait refusé
 // après le clic, il ne se propose donc pas.
 const ADRESSE_LISIBLE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+/** Les accès proposés à la relance par e-mail, et ceux qui ne le sont pas, comptés par raison. */
+export interface AccesProposables {
+  proposables: { user_id: string; email: string }[]
+  sansAdresse: number
+  /** D'adresse lisible, mais sans la case « Dossier » (B6C-Q3 (A)) : 0 tant que la case ne se lit pas. */
+  sansDossier: number
+}
+
 /**
  * Les accès que la relance par e-mail peut viser (B3B-Q1 : un accès choisi à chaque relance), sur des accès LUS EN ENTIER :
- * ceux dont l'adresse est lisible, par ordre d'adresse, et le nombre de ceux qui n'en ont pas, que l'écran dit.
+ * ceux dont l'adresse est lisible, par ordre d'adresse, et le nombre de ceux qui n'en ont pas, que l'écran dit. La case
+ * « Dossier » lue (`caseDossierLue`, `CASE_DOSSIER_PREVUE` passé par l'appelant au rendu), un accès qui ne la porte pas — ou
+ * dont la ligne ne la dit pas : le côté fermé — ne se propose pas non plus (B6C-Q3 (A), « oui » du cabinet du 04/12/2026) :
+ * sous B6c, il ne lit plus « Mes demandes », et `send-email` refuserait la relance (sa `CASE_DOSSIER_EN_BASE`).
  */
-export function accesProposables(acces: readonly AccesARelancer[]): { proposables: { user_id: string; email: string }[]; sansAdresse: number } {
-  const proposables = acces
-    .map((a) => ({ user_id: a.user_id, email: (a.email ?? '').trim() }))
+export function accesProposables(acces: readonly AccesARelancer[], caseDossierLue: boolean): AccesProposables {
+  const lisibles = acces
+    .map((a) => ({ user_id: a.user_id, email: (a.email ?? '').trim(), dossier: a.droit_dossier === true }))
     .filter((a) => ADRESSE_LISIBLE.test(a.email))
+  const proposables = lisibles
+    .filter((a) => !caseDossierLue || a.dossier)
+    .map(({ user_id, email }) => ({ user_id, email }))
     .sort((a, b) => (a.email < b.email ? -1 : a.email > b.email ? 1 : a.user_id < b.user_id ? -1 : 1))
-  return { proposables, sansAdresse: acces.length - proposables.length }
+  return { proposables, sansAdresse: acces.length - lisibles.length, sansDossier: lisibles.length - proposables.length }
+}
+
+/** Ce que l'écran dit des accès qui ne se proposent pas, au vous du cabinet : une phrase par raison, aucune s'il n'y en a pas. */
+export function phrasesDesAccesNonProposes(p: AccesProposables): string[] {
+  const un = (n: number) => (n === 1 ? 'Un accès' : `${n} accès`)
+  const verbe = (n: number) => (n === 1 ? 'se propose' : 'se proposent')
+  if (p.proposables.length === 0) {
+    return [p.sansDossier > 0
+      ? 'Aucun accès de ce dossier ne porte à la fois une adresse électronique lisible et la case « Dossier » : la relance par e-mail ne s’offre pas.'
+      : 'Aucun accès de ce dossier ne porte d’adresse électronique lisible : la relance par e-mail ne s’offre pas.']
+  }
+  return [
+    ...(p.sansAdresse > 0 ? [`${un(p.sansAdresse)} sans adresse électronique lisible ne ${verbe(p.sansAdresse)} pas à la relance par e-mail.`] : []),
+    ...(p.sansDossier > 0
+      ? [`${un(p.sansDossier)} sans la case « Dossier » ne ${verbe(p.sansDossier)} pas à la relance par e-mail : `
+        + `${p.sansDossier === 1 ? 'il ne lit' : 'ils ne lisent'} pas « Mes demandes ».`]
+      : []),
+  ]
 }
 
 /** Le choix d'office : l'accès s'il est seul, sinon aucun — le cabinet choisit (B3B-Q1). */

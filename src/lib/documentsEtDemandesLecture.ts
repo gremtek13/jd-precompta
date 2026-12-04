@@ -1,3 +1,4 @@
+import { CASE_DOSSIER_PREVUE } from './caseDossier'
 import { lireTout, type LectureComplete } from './lectureComplete'
 import { messageErreur } from './messageErreur'
 import { supabase } from './supabase'
@@ -136,8 +137,12 @@ export interface AccesARelancerLus {
  */
 export async function lireLesAccesARelancer(dossierId: string): Promise<AccesARelancerLus> {
   try {
+    // La case « Dossier » (B6C-Q3 (A)) ne se lit qu'une fois sa colonne en base (`CASE_DOSSIER_PREVUE`, lu à l'appel).
+    // Le type annoncé est la forme la plus large : une colonne absente de la ligne se lit absente (`droit_dossier` facultatif).
+    const colonnes = (CASE_DOSSIER_PREVUE ? 'id, dossier_id, user_id, email, droit_dossier' : 'id, dossier_id, user_id, email') as
+      'id, dossier_id, user_id, email, droit_dossier'
     const acces = await lireTout<AccesARelancer & { id: string; dossier_id: string }>((debut, fin) =>
-      supabase.from('memberships').select('id, dossier_id, user_id, email', { count: 'exact' })
+      supabase.from('memberships').select(colonnes, { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin))
     return { dossierId, acces: acces.complete ? duDossier(acces, dossierId) : acces }
   } catch (erreur) {

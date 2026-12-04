@@ -3,8 +3,9 @@ import { useAuth } from '../context/AuthContext'
 import { niveauDuJeton } from '../lib/doubleAuthentification'
 import {
   CODE_AVANT_D_AFFAIBLIR, DEUX_FACTEURS_EXIGES_EXPORTE, confirmationDuGeste, etatDuCompteEnMots, exigenceRecommandee,
-  gestesDuCompte, refusDuGesteAvantLeClic, type CompteDeuxFacteurs, type GesteDesDeuxFacteurs,
+  gestesDuCompte, phraseDeLaRecommandation, refusDuGesteAvantLeClic, type CompteDeuxFacteurs, type GesteDesDeuxFacteurs,
 } from '../lib/deuxFacteursExiges'
+import { LECTURES_DU_CLIENT_RESSERREES } from '../lib/caseDossier'
 import { agirSurLeCompte, lireLesComptes, type PerimetreDesComptes } from '../lib/deuxFacteursExigesAppels'
 import { formatDate } from '../lib/format'
 
@@ -84,8 +85,7 @@ function ListeDesComptes({ perimetre, cases }: {
     <div className="card" data-testid="deux-facteurs-des-comptes">
       <h3 style={{ marginTop: 0 }}>Double authentification des comptes</h3>
       <p className="muted">
-        Un compte exigé donne le code de son application d’authentification à chaque connexion ; recommandée pour le
-        cabinet, l’équipe et tout accès client qui porte « Ventes », « Banque », « Achats » ou « Documents ».
+        {phraseDeLaRecommandation(LECTURES_DU_CLIENT_RESSERREES)}
       </p>
       {message && <p role="status">{message}</p>}
       {affaiblirRefuse && <p className="muted" data-testid="code-avant-d-affaiblir">{CODE_AVANT_D_AFFAIBLIR}</p>}
@@ -100,7 +100,7 @@ function ListeDesComptes({ perimetre, cases }: {
             <li key={c.userId}>
               <span className="courriel">{c.email ?? 'compte sans adresse'}</span>
               {' — '}{etatDuCompteEnMots(c, formatDate)}
-              {c.exigeeDepuis === null && exigenceRecommandee(c, cases?.[c.userId] ?? null) && <em> (recommandée)</em>}
+              {c.exigeeDepuis === null && exigenceRecommandee(c, cases?.[c.userId] ?? null, LECTURES_DU_CLIENT_RESSERREES) && <em> (recommandée)</em>}
               <span className="field-row" style={{ flexWrap: 'wrap', gap: 8 }}>
                 {gestesDuCompte(c).map((g) => (
                   <button key={g} type="button" className="btn btn-sm" disabled={occupe || refusDuGesteAvantLeClic(g, niveau) !== null}

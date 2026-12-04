@@ -29,6 +29,7 @@
 //   seulement sous `RELANCES_DE_DEMANDES_EN_BASE` (plus bas), levée depuis que la migration `relance_des_demandes_par_email`
 //   est en production (le 04/12/2026). Elle entre dans le plafond commun de trente e-mails par dossier et par jour de Paris,
 //   celui d'un accès client, bien que le cabinet seul l'envoie (B3BR-Q1 (A)) : un clic répété n'inonde pas un client.
+//   Sous `CASE_DOSSIER_EN_BASE` (plus bas), elle ne part que vers un accès qui porte la case « Dossier » (B6C-Q3 (A)).
 //
 // Chaque envoi est journalisé (table emails_envoyes) : un cabinet doit toujours pouvoir retrouver qui
 // a reçu quoi et quand, jamais un envoi "silencieux" qu'on ne peut plus vérifier après coup.
@@ -129,6 +130,19 @@ const RELANCES_EN_BASE = true
 // `RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE` (src/lib/documentsEtDemandes.ts) ; `relancesDeDemandesHttp.test.ts` refuse le
 // drapeau levé sur une constante baissée.
 const RELANCES_DE_DEMANDES_EN_BASE = true
+
+// LA CASE « DOSSIER » DE L'ACCÈS RELANCÉ (étape B6, B6C-Q3 (A), « oui » du cabinet du 04/12/2026) : sous B6c, un accès sans
+// « Dossier » ne lit plus « Mes demandes » ; un e-mail qui lui nommerait l'objet et l'échéance d'une demande lui dirait ce que
+// la base lui ferme, et l'enverrait chercher un écran qu'il n'a pas. La relance part donc vers un accès qui porte la case, lue
+// avec son adresse ; sans elle, 400, rien d'envoyé ni d'inscrit (l'écran ne propose pas un tel accès,
+// src/lib/documentsEtDemandesVue.ts). La colonne `memberships.droit_dossier` n'existe qu'avec la migration
+// `case_dossier_de_l_acces` (B6a, préparée, collée par le cabinet) : baissée — l'état servi aujourd'hui —, la constante ne lit
+// que l'adresse, comme hier ; levée avant la migration, la lecture de l'accès lèverait (503). L'ordre : B6a collée, puis la
+// constante levée et la fonction redéployée, AVANT B6c (`caseDossierRelanceHttp.test.ts` refuse
+// `LECTURES_DU_CLIENT_RESSERREES` levé sur une constante baissée). Refusée dès la colonne en base, et non au seul lever de B6c :
+// avant B6c, un accès sans « Dossier » est un accès dont le cabinet a décoché la case, ou celui d'un dirigeant dont la case
+// n'a pas été cochée à la création (dit à l'écran) ; et un seul redéploiement suffit, B6c n'en demandant aucun.
+const CASE_DOSSIER_EN_BASE = false
 const TYPES_ADMIS: readonly string[] = [
   ...(RELANCES_EN_BASE ? ["facture", "devis", "relance_pieces", "relance_facture"] : ["facture", "devis", "relance_pieces"]),
   ...(RELANCES_DE_DEMANDES_EN_BASE ? ["relance_demande"] : []),
@@ -1114,12 +1128,23 @@ Deno.serve(async (req: Request) => {
     }
     // L'adresse de l'accès, lue sur l'accès de CE dossier : jamais celle d'un compte qui n'y a pas d'accès.
     const { data: accesLu, error: erreurAcces } = await admin.from("memberships")
-      .select("email").eq("dossier_id", dossierId).eq("user_id", accesId).maybeSingle()
+      .select(CASE_DOSSIER_EN_BASE ? "email, droit_dossier" : "email").eq("dossier_id", dossierId).eq("user_id", accesId).maybeSingle()
     if (erreurAcces) {
       return json({ error: `L'accès n'a pas pu être lu (${erreurAcces.message}). La relance n'est pas partie. Réessayez dans un instant.` }, 503)
     }
     if (!accesLu) {
       return json({ error: "Cet accès n'est pas un accès de ce dossier : la relance n'est pas partie." }, 404)
+    }
+    // B6C-Q3 (A) : la case « Dossier » relue avec l'adresse ; décochée, la relance se refuse ; illisible (une ligne sans la
+    // colonne), elle se refuse aussi — le côté fermé —, sous d'autres mots.
+    if (CASE_DOSSIER_EN_BASE) {
+      const caseDossier = (accesLu as { droit_dossier?: unknown }).droit_dossier
+      if (caseDossier === false) {
+        return json({ error: "Cet accès ne porte pas la case « Dossier » : il ne lit pas « Mes demandes », la relance n'est pas partie." }, 400)
+      }
+      if (caseDossier !== true) {
+        return json({ error: "La case « Dossier » de cet accès ne se lit pas : la relance n'est pas partie." }, 500)
+      }
     }
     const adresseDeLAcces = typeof accesLu.email === "string" ? accesLu.email.trim() : ""
     if (!EMAIL_REGEX.test(adresseDeLAcces)) {

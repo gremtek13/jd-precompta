@@ -88,7 +88,7 @@ describe('les juges voient ce qu’ils gardent', () => {
   })
 
   it('l’accès lu sans son dossier : le compte sans accès passe, son refus tombe', async () => {
-    const mutee = muter(levee(), [['.select("email").eq("dossier_id", dossierId).eq("user_id", accesId)', '.select("email").eq("user_id", accesId)']])
+    const mutee = muter(levee(), [['.eq("dossier_id", dossierId).eq("user_id", accesId)', '.eq("user_id", accesId)']])
     expect(await jugerScenario(contrat, scenario(/un compte sans accès/), contexte, mutee)).not.toEqual([])
   })
 

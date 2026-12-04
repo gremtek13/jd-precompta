@@ -17,6 +17,8 @@ const faux = vi.hoisted(() => ({
   retenir: [] as (() => void)[],
   // La relance par e-mail (B3b) : les deux drapeaux, les accès lus, la réponse de `send-email`.
   drapeaux: { documents: true, relance: false },
+  // La case « Dossier » (B6C-Q3 (A)) : lue sous `CASE_DOSSIER_PREVUE` seulement ; les deux états joués par un accesseur.
+  caseDossier: false,
   acces: null as AccesARelancerLus | null,
   accesLus: 0,
   reponse: { data: { ok: true, relanceInscrite: true } as unknown, error: null as unknown },
@@ -49,11 +51,16 @@ vi.mock('../../lib/documentsEtDemandes', async (original) => {
   }
 })
 
+vi.mock('../../lib/caseDossier', async (original) => {
+  const vrai = await original<typeof import('../../lib/caseDossier')>()
+  return { ...vrai, get CASE_DOSSIER_PREVUE() { return faux.caseDossier } }
+})
+
 beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-11T10:00:00Z')) })
 afterAll(() => { vi.useRealTimers() })
 afterEach(() => {
   faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []
-  faux.drapeaux = { documents: true, relance: false }; faux.acces = null; faux.accesLus = 0
+  faux.drapeaux = { documents: true, relance: false }; faux.acces = null; faux.accesLus = 0; faux.caseDossier = false
   faux.reponse = { data: { ok: true, relanceInscrite: true }, error: null }
 })
 
@@ -149,7 +156,7 @@ describe('les demandes au client (cabinet)', () => {
 })
 
 describe('la relance d’une demande par e-mail (B3b)', () => {
-  const accesLus = (lignes: { user_id: string; email: string | null }[], complete = true): AccesARelancerLus => ({
+  const accesLus = (lignes: { user_id: string; email: string | null; droit_dossier?: boolean }[], complete = true): AccesARelancerLus => ({
     dossierId: 'd1',
     acces: { lignes, complete, motif: complete ? null : 'lecture interrompue' },
   })
@@ -240,6 +247,26 @@ describe('la relance d’une demande par e-mail (B3b)', () => {
     render(<DemandesAuClient dossierId="d1" />)
     expect(await screen.findByText(/Aucun accès de ce dossier ne porte d’adresse électronique lisible/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Relancer par e-mail' })).toBeNull()
+  })
+
+  it('B6C-Q3 (A) : la case « Dossier » lue, l’accès qui ne la porte pas ne se propose pas, et se compte ; baissée, comme hier', async () => {
+    leve()
+    faux.lecture = lecture([demande({})])
+    const acces = [{ user_id: 'u1', email: 'client@exemple.invalid', droit_dossier: false }, { user_id: 'u2', email: 'zoe@exemple.invalid', droit_dossier: true }]
+    faux.acces = accesLus(acces)
+    const premier = render(<DemandesAuClient dossierId="d1" />)
+    const carte = await screen.findByRole('listitem', { name: 'Demande « Relevé de décembre »' })
+    fireEvent.click(await within(carte).findByRole('button', { name: 'Relancer par e-mail' }))
+    expect(within(screen.getByRole('alertdialog')).getAllByRole('option').map((o) => o.textContent)).toContain('client@exemple.invalid')
+    premier.unmount()
+    faux.caseDossier = true
+    render(<DemandesAuClient dossierId="d1" />)
+    const carteLevee = await screen.findByRole('listitem', { name: 'Demande « Relevé de décembre »' })
+    expect(await screen.findByText(/Un accès sans la case « Dossier » ne se propose pas à la relance par e-mail : il ne lit pas « Mes demandes »\./)).toBeTruthy()
+    fireEvent.click(within(carteLevee).getByRole('button', { name: 'Relancer par e-mail' }))
+    // Seul l'accès « Dossier » reste : proposé d'office, aucun choix.
+    expect(screen.getByRole('alertdialog').textContent).toContain('L’e-mail part à zoe@exemple.invalid')
+    expect(within(screen.getByRole('alertdialog')).queryByRole('combobox')).toBeNull()
   })
 
   it('avant le retour des accès, aucun bouton', async () => {
