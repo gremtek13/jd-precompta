@@ -76,7 +76,7 @@ describe('lireLeDossierPermanent', () => {
     faux.muetApres = { dossier_permanent: 1 }
     const partielle = await lireLeDossierPermanent(D)
     expect(partielle.complete).toBe(false)
-    expect(partielle.motif).toBe('1 ligne(s) lue(s) sur 3 annoncée(s)')
+    expect(partielle.motif).toBe('1 ligne lue sur 3 annoncées')
     faux.muetApres = {}
     faux.refus = { dossier_permanent: 'accès refusé' }
     const refusee = await lireLeDossierPermanent(D)

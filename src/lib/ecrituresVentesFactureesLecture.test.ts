@@ -219,7 +219,7 @@ describe('lireLesSourcesDesEcrituresDeVente', () => {
       faux.muetApres = { [table]: 0 }
       const l = await lireLesSourcesDesEcrituresDeVente('d1')
       expect(l, table).toEqual({ dossierId: 'd1', etat: 'incomplete', motif: expect.stringContaining(noms[table]) })
-      expect(l.etat === 'incomplete' && l.motif, table).toMatch(/0 ligne\(s\) lue\(s\) sur \d annoncée\(s\)/)
+      expect(l.etat === 'incomplete' && l.motif, table).toMatch(/0 ligne lue sur \d annoncées?/)
     }
   })
 
@@ -268,7 +268,7 @@ describe('lireLesEcrituresDesVentes', () => {
   it('le brouillon lu en partie, refusé, ou qui fuit : RIEN ne se rend, et l’état dit pourquoi', async () => {
     faux.muetApres = { ecritures_brouillon: 1 }
     expect(await lireLesEcrituresDesVentes('d1')).toEqual({
-      dossierId: 'd1', etat: 'incomplete', motif: expect.stringMatching(/^le brouillon : 1 ligne\(s\) lue\(s\) sur 2 annoncée\(s\)/),
+      dossierId: 'd1', etat: 'incomplete', motif: expect.stringMatching(/^le brouillon : 1 ligne lue sur 2 annoncées/),
     })
     faux.muetApres = {}
     faux.refus = { ecritures_brouillon: 'permission refusée' }

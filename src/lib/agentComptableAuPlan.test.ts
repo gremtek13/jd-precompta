@@ -104,9 +104,11 @@ const consigneDe = (x: Rendu) => {
 // par type d'un dossier de santé et la phrase `recherche_par_tiers` ne changent aucun rendu d'un monde fictif qui n'est pas de
 // santé et dont aucun tiers cherché ne porte « % », « _ » ni une barre oblique inverse : agentComptableRechercheParTiers.test.ts
 // les juge.
+// Les deux premières relevées le 04/12/2026 (le motif d'une lecture partielle s'accorde : « 1 ligne lue sur 3 annoncées ») : la seule
+// différence est cet accord, lu par l'assistant dans le texte d'une lecture partielle.
 const EMPREINTES = {
-  bnc: 'e131d254c05abf0a90426066c180786d226d6dd982f75a5ba949c9aa2acf0e1b',
-  societe: 'dba48c96c05023842980ecea6d3d13bbe1cb05034106b87b245e6c3fff7c0311',
+  bnc: '78e68ab07f0f152e103aecd6bbbc8e600364a1893518530dda698dbee60f1bc6',
+  societe: '257baf87d82c88f6c2807c5595634221749a9d3f0add390cdd329ce9feff3034',
   consigneBnc: '5fb275bc1979ab48726661e8cf177425894d8c8197a1500186e1e80dbe036819',
   consigneSociete: 'eb07415bede4b25958941f6db6d96f668e3fe37fc66e97800be8845e6bdcbfc6',
 }

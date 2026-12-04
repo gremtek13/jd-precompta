@@ -1088,9 +1088,9 @@ describe('etatDeLaDeclaration — à jour, à rectifier, ou indéterminé [DG] [
   })
 
   it('indéterminé sur une lecture partielle, un contenu figé illisible, un calcul d’aujourd’hui incomplet sans cause', () => {
-    const partielle = etatDeLaDeclaration(declaree, calculAchats([achatDeclare()]), causesDe({ fiches: { lignes: [], complete: false, motif: '1 ligne(s) lue(s) sur 2' } }))
+    const partielle = etatDeLaDeclaration(declaree, calculAchats([achatDeclare()]), causesDe({ fiches: { lignes: [], complete: false, motif: '1 ligne lue sur 2' } }))
     expect(partielle.etat).toBe('indetermine')
-    expect(partielle.motifs).toEqual(["La lecture des fiches « fournisseur établi hors de France » n'est pas revenue entière (1 ligne(s) lue(s) sur 2)."])
+    expect(partielle.motifs).toEqual(["La lecture des fiches « fournisseur établi hors de France » n'est pas revenue entière (1 ligne lue sur 2)."])
     expect(etatDeLaDeclaration({ ...declaree, contenu: { achats: 'non' } }, calculAchats([achatDeclare()]), causesDe()).etat).toBe('indetermine')
     const arret = calculAchats([], { contenu: null, refus: [{ cle: 'lecture_incomplete', message: 'x', sources: [] }] })
     expect(etatDeLaDeclaration(declaree, arret, causesDe())).toEqual({ etat: 'indetermine', differences: [], causes: [], refus: arret.refus, motifs: [] })
@@ -1215,8 +1215,8 @@ describe('etatDeLaDeclaration — un encaissement déclaré, retiré depuis, ren
   })
 
   it('un registre lu en partie ne laisse rien affirmer', () => {
-    const e = etatDeLaDeclaration(declaree, aujourdhui, causesDe({ encaissements: { lignes: [], complete: false, motif: '1 ligne(s) lue(s) sur 2' } }))
+    const e = etatDeLaDeclaration(declaree, aujourdhui, causesDe({ encaissements: { lignes: [], complete: false, motif: '1 ligne lue sur 2' } }))
     expect(e.etat).toBe('indetermine')
-    expect(e.motifs).toEqual(["La lecture du registre des encaissements n'est pas revenue entière (1 ligne(s) lue(s) sur 2)."])
+    expect(e.motifs).toEqual(["La lecture du registre des encaissements n'est pas revenue entière (1 ligne lue sur 2)."])
   })
 })

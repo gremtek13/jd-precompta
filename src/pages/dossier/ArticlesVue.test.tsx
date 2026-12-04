@@ -207,7 +207,7 @@ describe('Articles — avant et après la lecture', () => {
   it('lue en partie : le bandeau et son motif, la liste lue, AUCUN geste, jamais « aucun article »', async () => {
     faux.muetApres = 2
     render(<ArticlesVue espace="cabinet" acces={ACCES_LUS} dossierId="d1" />)
-    expect(await screen.findByText(/^Les articles du dossier n'ont pas pu être lus en entier \(2 ligne\(s\) lue\(s\) sur 5 annoncée\(s\)\)/)).toBeTruthy()
+    expect(await screen.findByText(/^Les articles du dossier n'ont pas pu être lus en entier \(2 lignes lues sur 5 annoncées\)/)).toBeTruthy()
     expect(screen.getByText(/Aucun geste n’est donc offert/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Nouvel article/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull()
@@ -228,7 +228,7 @@ describe('Articles — avant et après la lecture', () => {
     faux.muetApres = 0
     render(<ArticlesVue espace="client" dossierId="d1" />)
     const bandeau = await screen.findByText(/^Tes articles n'ont pas pu être affichés en entier\./)
-    expect(bandeau.getAttribute('title')).toMatch(/lue\(s\) sur/)
+    expect(bandeau.getAttribute('title')).toMatch(/lues? sur/)
     expect(bandeau.textContent).not.toMatch(/ligne\(s\)/)
     expect(screen.queryByRole('button', { name: /Nouvel article/ })).toBeNull()
   })

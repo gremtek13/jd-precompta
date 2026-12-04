@@ -220,7 +220,7 @@ describe('lireLesVentesFacturees', () => {
       faux.muetApres = { [table]: 0 }
       const l = await lireLesVentesFacturees('d1')
       expect(l, table).toEqual({ dossierId: 'd1', etat: 'incomplete', motif: expect.stringContaining(nom) })
-      expect(l.etat === 'incomplete' && l.motif, table).toMatch(/0 ligne\(s\) lue\(s\) sur \d annoncée\(s\)/)
+      expect(l.etat === 'incomplete' && l.motif, table).toMatch(/0 ligne lue sur \d annoncées?/)
     }
     // Les encaissements lus à moitié : le calcul d'une facture « à moitié payée » n'a jamais lieu.
     faux.muetApres = { encaissements_factures: 2 }

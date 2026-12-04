@@ -68,9 +68,9 @@ describe('dossiersOuverts — la règle', () => {
   })
 
   it('des accès illisibles : AUCUN dossier — faute de savoir lesquels le cabinet ouvre —, et le motif le dit', () => {
-    const r = dossiersOuverts([D('a'), D('b')], { illisibles: 'lecture interrompue après 0 ligne(s) : refus' }, ouvertures({}))
+    const r = dossiersOuverts([D('a'), D('b')], { illisibles: 'lecture interrompue après 0 ligne : refus' }, ouvertures({}))
     expect(r.dossiers).toEqual([])
-    expect(r.motif).toBe('les accès client de ce compte n’ont pas pu être lus en entier (lecture interrompue après 0 ligne(s) : '
+    expect(r.motif).toBe('les accès client de ce compte n’ont pas pu être lus en entier (lecture interrompue après 0 ligne : '
       + 'refus) : aucun dossier ne s’affiche, faute de savoir lesquels le cabinet lui ouvre')
   })
 

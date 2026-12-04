@@ -80,7 +80,7 @@ describe('le paquet d’archive d’un exercice validé', () => {
 
   it('une piste d’audit refusée (lue en partie) ou vide refuse TOUT le paquet (INAL3c)', async () => {
     const e = await entrees()
-    const motif = 'Les mouvements bancaires n’ont pas pu être lus en entier (3 ligne(s) lue(s) sur 4 annoncée(s)).'
+    const motif = 'Les mouvements bancaires n’ont pas pu être lus en entier (3 lignes lues sur 4 annoncées).'
     const refuse = await fabriquerLePaquet({ ...e, pisteAudit: { etat: 'refusee', motif } })
     expect(refuse).toEqual({ ok: false, message: `Aucun paquet d’archive : la piste d’audit de l’exercice n’a pas pu se produire (${motif}).` })
     expect(await fabriquerLePaquet({ ...e, pisteAudit: { etat: 'produite', contenu: '\uFEFF ' } }))

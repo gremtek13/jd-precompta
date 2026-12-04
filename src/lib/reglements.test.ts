@@ -215,8 +215,8 @@ describe('reglementsDuDossier — une source lue en partie : ni ligne, ni total,
     ['declarationsIncompletes', 'Les déclarations des encaissements ou l’historique de Super PDP'],
     ['statutsIncomplets', 'Les statuts lus sur la plateforme du client'],
   ] as const)('%s', (cle, quoi) => {
-    const r = reglementsDuDossier(entree({ ventes: ventes({ [cle]: '1 ligne(s) lue(s) sur 2 annoncée(s)' }) }))
-    expect(r).toEqual({ etat: 'partiels', quoi, accord: expect.any(String), motif: '1 ligne(s) lue(s) sur 2 annoncée(s)' })
+    const r = reglementsDuDossier(entree({ ventes: ventes({ [cle]: '1 ligne lue sur 2 annoncées' }) }))
+    expect(r).toEqual({ etat: 'partiels', quoi, accord: expect.any(String), motif: '1 ligne lue sur 2 annoncées' })
   })
 
   it('le relevé lu en partie', () => {
@@ -263,8 +263,8 @@ describe('« par le client » : sur des accès lus en entier, jamais deviné', (
 
   it('la raison de la case grisée, dite des règlements ; aucune sur des accès lus', () => {
     expect(raisonDuFiltreDesReglements(ACCES_LUS)).toBeNull()
-    expect(raisonDuFiltreDesReglements({ etat: 'incomplets', motif: '3 ligne(s) lue(s) sur 4 annoncée(s)' })).toBe(
-      'La liste des accès du dossier n’a pas été lue en entier (3 ligne(s) lue(s) sur 4 annoncée(s)) : on ne peut pas dire quels règlements sont du client.',
+    expect(raisonDuFiltreDesReglements({ etat: 'incomplets', motif: '3 lignes lues sur 4 annoncées' })).toBe(
+      'La liste des accès du dossier n’a pas été lue en entier (3 lignes lues sur 4 annoncées) : on ne peut pas dire quels règlements sont du client.',
     )
     expect(raisonDuFiltreDesReglements(ACCES_EN_COURS)).toBe('Les accès du dossier sont en cours de lecture.')
     expect(AIDE_DU_FILTRE_DES_REGLEMENTS).toMatch(/Un accès retiré depuis n’est plus reconnu/)

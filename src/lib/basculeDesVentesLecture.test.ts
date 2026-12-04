@@ -134,7 +134,7 @@ describe('lireLaBascule', () => {
     expect(lu.reglage).toEqual({ etat: 'bascule' })
     expect(lu.listes.etat).toBe('partielles')
     const motif = lu.listes.etat === 'partielles' ? lu.listes.motif : ''
-    expect(motif).toContain('les factures : lecture interrompue après 0 ligne(s) : refus des factures')
+    expect(motif).toContain('les factures : lecture interrompue après 0 ligne : refus des factures')
     expect(motif).toContain('les accès : Failed to fetch')
     expect(motif).toMatch(/les pièces de vente : .*2.*9/)
   })

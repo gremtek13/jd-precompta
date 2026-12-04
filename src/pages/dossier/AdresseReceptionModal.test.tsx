@@ -202,7 +202,7 @@ describe('une lecture qui n’est pas entière n’offre aucun geste', () => {
     faux.adresses = nues([V1, V2])
     faux.muetApres = 1
     await monter('cabinet')
-    expect(texte()).toContain('1 ligne(s) lue(s) sur 2 annoncée(s)')
+    expect(texte()).toContain('1 ligne lue sur 2 annoncées')
     expect(texte()).toContain('Aucun geste n’est donc offert')
     expect(boutons().filter((b) => /Déclarer/.test(b))).toEqual([])
     expect(texte()).not.toContain('Aucune adresse de réception n’est déclarée')
@@ -213,9 +213,9 @@ describe('une lecture qui n’est pas entière n’offre aucun geste', () => {
     faux.adresses = nues([V1, V2])
     faux.muetApres = 1
     await monter('client')
-    expect(texte()).not.toContain('1 ligne(s) lue(s) sur 2 annoncée(s)')
+    expect(texte()).not.toContain('1 ligne lue sur 2 annoncées')
     expect(texte()).toContain('Ton adresse de réception n\'a pas pu être affichée en entier')
-    expect(document.querySelector('p[title]')?.getAttribute('title')).toBe('1 ligne(s) lue(s) sur 2 annoncée(s)')
+    expect(document.querySelector('p[title]')?.getAttribute('title')).toBe('1 ligne lue sur 2 annoncées')
     expect(boutons().filter((b) => /Déclarer/.test(b))).toEqual([])
   })
 

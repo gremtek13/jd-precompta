@@ -297,7 +297,7 @@ describe('Clients — avant et après la lecture', () => {
   it('lue en partie : le bandeau et son motif, la liste lue, AUCUN geste, jamais « aucun client »', async () => {
     faux.muetApres = 2
     render(arbre('cabinet'))
-    expect(await screen.findByText(/^Les clients du dossier n'ont pas pu être lus en entier \(2 ligne\(s\) lue\(s\) sur 7 annoncée\(s\)\)/)).toBeTruthy()
+    expect(await screen.findByText(/^Les clients du dossier n'ont pas pu être lus en entier \(2 lignes lues sur 7 annoncées\)/)).toBeTruthy()
     expect(screen.getByText(/Aucun geste n’est donc offert/)).toBeTruthy()
     for (const nom of [/Nouveau client/, 'Modifier', 'Retirer', 'Reprendre', 'Effacer']) {
       expect(screen.queryByRole('button', { name: nom }), String(nom)).toBeNull()
@@ -317,7 +317,7 @@ describe('Clients — avant et après la lecture', () => {
     faux.muetApres = 0
     render(arbre('client'))
     const bandeau = await screen.findByText(/^Tes clients n'ont pas pu être affichés en entier\./)
-    expect(bandeau.getAttribute('title')).toMatch(/lue\(s\) sur/)
+    expect(bandeau.getAttribute('title')).toMatch(/lues? sur/)
     expect(bandeau.textContent).not.toMatch(/ligne\(s\)/)
     expect(screen.queryByRole('button', { name: /Nouveau client/ })).toBeNull()
   })

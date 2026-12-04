@@ -156,8 +156,8 @@ describe('FicheHorsDeFrance — rien sur une lecture qui n’est pas revenue ent
   })
 
   it('sur une lecture partielle, ne montre aucune fiche et n’offre que de relire', async () => {
-    const { donnees } = await monter({ donnees: { lecture: { ...AVEC_FICHE, motif: 'lecture interrompue après 0 ligne(s)' } } })
-    expect(screen.getByText(/n’ont pas pu être lues en entier \(lecture interrompue après 0 ligne\(s\)\)/)).toBeTruthy()
+    const { donnees } = await monter({ donnees: { lecture: { ...AVEC_FICHE, motif: 'lecture interrompue après 0 ligne' } } })
+    expect(screen.getByText(/n’ont pas pu être lues en entier \(lecture interrompue après 0 ligne\)/)).toBeTruthy()
     expect(screen.queryByText(/INV-2026-0042/)).toBeNull()
     expect(screen.queryAllByRole('button').map((b) => b.textContent)).toEqual(['Relire les fiches'])
     await act(async () => { bouton('Relire les fiches')!.click() })

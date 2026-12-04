@@ -16,7 +16,7 @@ const ctl = (o: Partial<ControleDeLAccueil> & { periode_fin: string | null }): C
   id: `c-${o.periode_fin}`, solde_final: 1000, coherent: true, created_at: `${o.periode_fin ?? '2026-01-01'}T08:00:00Z`, ...o,
 })
 const entiere = <T,>(lignes: T[]): LectureComplete<T> => ({ lignes, complete: true, motif: null })
-const partielle = <T,>(lignes: T[]): LectureComplete<T> => ({ lignes, complete: false, motif: '2 ligne(s) lue(s) sur 3 annoncée(s)' })
+const partielle = <T,>(lignes: T[]): LectureComplete<T> => ({ lignes, complete: false, motif: '2 lignes lues sur 3 annoncées' })
 const compte = (o: Partial<CompteDuClient>): CompteDuClient => ({
   id: 'P', libelle: 'Compte principal', principal: true, fin_d_identifiant: null, ouvert_le: null, clos_le: null, ...o,
 })
@@ -90,7 +90,7 @@ describe('le solde de l’accueil', () => {
   })
   it('lue en partie : muet, avec son motif — ni montant ni courbe', () => {
     const solde = soldeDeLAccueil(partielle([ctl({ periode_fin: '2026-08-31' }), ctl({ periode_fin: '2026-07-31' })]))
-    expect(solde).toEqual({ etat: 'muet', motif: '2 ligne(s) lue(s) sur 3 annoncée(s)' })
+    expect(solde).toEqual({ etat: 'muet', motif: '2 lignes lues sur 3 annoncées' })
   })
   it('aucun relevé contrôlé, ou aucun solde sûr : dit, jamais un zéro', () => {
     expect(soldeDeLAccueil(entiere([]))).toEqual({ etat: 'aucun_releve' })

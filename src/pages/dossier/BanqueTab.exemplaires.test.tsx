@@ -278,7 +278,7 @@ describe('dans un dossier basculé, aucun lot ne prend l’exemplaire d’une fa
     rendre()
     const bouton = await lot('Valider et rapprocher cette pièce')
     const [resume] = resumes('Validation en lot — ')
-    expect(texteDe((resume.closest('details') as HTMLElement).querySelector('li'))).toBe(`20/06/2026 — VIR GAMMA SANTE — 120,00 € : ${raisonNonLue('0 ligne(s) lue(s) sur 1 annoncée(s)')}`)
+    expect(texteDe((resume.closest('details') as HTMLElement).querySelector('li'))).toBe(`20/06/2026 — VIR GAMMA SANTE — 120,00 € : ${raisonNonLue('0 ligne lue sur 1 annoncée')}`)
     await cliquer(bouton)
     await waitFor(() => expect(piecesValidees()).toEqual(['p-cert']))
   })

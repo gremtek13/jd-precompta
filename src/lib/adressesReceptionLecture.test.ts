@@ -103,7 +103,7 @@ describe('lireLesAdressesDuDossier', () => {
     faux.muetApres = 1
     const lu = await lireLesAdressesDuDossier('d1')
     expect(lu.adresses.complete).toBe(false)
-    expect(lu.adresses.motif).toBe('1 ligne(s) lue(s) sur 2 annoncée(s)')
+    expect(lu.adresses.motif).toBe('1 ligne lue sur 2 annoncées')
     expect(lu.adresses.lignes).toHaveLength(1)
   })
 

@@ -551,7 +551,7 @@ const ECRANS: Ecran[] = [
         piece={piece({ type_piece: 'vente' })} commentaires={[]} onClose={rien} onSaved={rien}
         onCommentaireAjoute={rien} onCommentaireSupprime={rien} horsDeFrance={FICHES_RECUES}
         exemplaire={{
-          factures: { lignes: [facture()], complete: false, motif: '1 ligne(s) lue(s) sur 2 annoncée(s)' },
+          factures: { lignes: [facture()], complete: false, motif: '1 ligne lue sur 2 annoncées' },
           relireLesFactures: async () => {}, anneeFigeante: null, gelIncomplet: null, relirePiece: async () => null,
         }}
       />

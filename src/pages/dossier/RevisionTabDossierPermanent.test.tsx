@@ -277,7 +277,7 @@ describe('RevisionTab, dossier permanent — rien avant d’avoir lu, rien sur u
     faux.plafonds.dossier_permanent = 1
     rendre()
     await attendreLaSection()
-    expect(within(section()).getByText(/Les entrées du dossier permanent n'ont pas pu être lues en entier \(1 ligne\(s\) lue\(s\) sur 2 annoncée\(s\)\)/)).toBeDefined()
+    expect(within(section()).getByText(/Les entrées du dossier permanent n'ont pas pu être lues en entier \(1 ligne lue sur 2 annoncées\)/)).toBeDefined()
     expect(within(section()).queryByRole('button')).toBeNull()
     expect(within(section()).queryByText('Lettre de mission')).toBeNull()
   })

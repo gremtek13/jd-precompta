@@ -65,7 +65,7 @@ describe('lireTout — une collection entière, et la preuve qu’elle l’est',
     }, 500)
     expect(lignes).toHaveLength(300)
     expect(complete).toBe(false)
-    expect(motif).toContain('300 ligne(s) lue(s) sur 900')
+    expect(motif).toContain('300 lignes lues sur 900')
   })
 
   it('dit incomplet quand la base n’annonce aucun total', async () => {
@@ -84,7 +84,7 @@ describe('lireTout — une collection entière, et la preuve qu’elle l’est',
     expect(lignes).toHaveLength(500)
     expect(complete).toBe(false)
     expect(motif).toContain('connexion perdue')
-    expect(motif).toContain('500 ligne(s)')
+    expect(motif).toContain('500 lignes')
   })
 
   it('ne boucle pas indéfiniment sur un total annoncé trop grand', async () => {

@@ -162,8 +162,8 @@ describe('Ce que cette pièce est — ce qui n’est jamais offert', () => {
   })
 
   it('factures lues en partie : le motif se dit, la lecture se refait sur un clic, aucun geste', async () => {
-    monter(piece(), { factures: { lignes: FACTURES, complete: false, motif: '1 ligne(s) lue(s) sur 2 annoncée(s)' } })
-    expect(screen.getByText(/^Les factures émises du dossier n’ont pas pu être lues en entier \(1 ligne\(s\) lue\(s\) sur 2 annoncée\(s\)\)/)).toBeTruthy()
+    monter(piece(), { factures: { lignes: FACTURES, complete: false, motif: '1 ligne lue sur 2 annoncées' } })
+    expect(screen.getByText(/^Les factures émises du dossier n’ont pas pu être lues en entier \(1 ligne lue sur 2 annoncées\)/)).toBeTruthy()
     aucunGeste()
     await act(async () => { screen.getByRole('button', { name: 'Relire les factures' }).click() })
     expect(relireLesFactures).toHaveBeenCalledTimes(1)
@@ -172,7 +172,7 @@ describe('Ce que cette pièce est — ce qui n’est jamais offert', () => {
 
   it('factures refusées : la même chose, même pour une pièce déjà désignée ou déclarée', () => {
     for (const p of [piece({ facture_id: 'f1' }), piece({ vente_hors_des_factures: true })]) {
-      monter(p, { factures: { lignes: [], complete: false, motif: 'lecture interrompue après 0 ligne(s) : accès refusé' } })
+      monter(p, { factures: { lignes: [], complete: false, motif: 'lecture interrompue après 0 ligne : accès refusé' } })
       expect(screen.getByText(/accès refusé/)).toBeTruthy()
       aucunGeste()
       cleanup()
@@ -181,7 +181,7 @@ describe('Ce que cette pièce est — ce qui n’est jamais offert', () => {
 
   it('écritures validées lues en partie : on ne sait pas si la pièce est figée, aucun geste ni refus inventé', () => {
     for (const p of [piece(), piece({ facture_id: 'f1' })]) {
-      monter(p, { gelIncomplet: '1 ligne(s) lue(s) sur 3 annoncée(s)' })
+      monter(p, { gelIncomplet: '1 ligne lue sur 3 annoncées' })
       expect(screen.getByText(/faute de savoir si un exercice validé fige cette pièce, sa marque ne change pas d’ici/)).toBeTruthy()
       aucunGeste()
       cleanup()

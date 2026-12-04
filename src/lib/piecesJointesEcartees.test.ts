@@ -41,7 +41,7 @@ const ecart = (o: Partial<PieceJointeEcartee> = {}): PieceJointeEcartee => ({
   id: 'x1', dossier_id: D, recue_le: '2026-10-12T12:03:00+00:00', raison: 'format', octets: 4120, empreinte: 'a'.repeat(64),
   vue_le: null, vue_par: null, ...o,
 })
-const lue = (lignes: PieceJointeEcartee[], complete = true) => ({ lignes, complete, motif: complete ? null : '1 ligne(s) lue(s) sur 2 annoncée(s)' })
+const lue = (lignes: PieceJointeEcartee[], complete = true) => ({ lignes, complete, motif: complete ? null : '1 ligne lue sur 2 annoncées' })
 
 // Un test de date choisit son fuseau (CLAUDE.md) : l'heure d'un instant est celle de qui regarde.
 let fuseau: string | undefined

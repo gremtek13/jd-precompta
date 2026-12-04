@@ -647,7 +647,7 @@ describe('EncaissementsFactureModal — une lecture partielle n’offre aucun fo
   it('des encaissements lus en partie : le bandeau le dit, et rien n’est proposé', async () => {
     faux.muetApres = { encaissements_factures: 1 }
     monter({ encaissements: [encaissement(), encaissement({ id: 'e2', montant: 100 })], parts: [part()] })
-    await screen.findByText(/Les encaissements du dossier n'ont pas pu être lus en entier \(1 ligne\(s\) lue\(s\) sur 2 annoncée\(s\)\)/)
+    await screen.findByText(/Les encaissements du dossier n'ont pas pu être lus en entier \(1 ligne lue sur 2 annoncées\)/)
     screen.getByText(/Rien n’est proposé/)
     expect(screen.queryByRole('button', { name: 'Enregistrer l’encaissement' })).toBeNull()
     expect(screen.queryByText(/Reste à encaisser/)).toBeNull()

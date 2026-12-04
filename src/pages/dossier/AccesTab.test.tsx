@@ -685,7 +685,7 @@ describe('AccesTab — les droits « Ventes » et « Banque » de chaque accès'
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
     const ligne = screen.getByText('client@exemple.fr').closest('tr')!
     expect(within(ligne).getAllByText(/^(Oui|Non)$/).map((e) => e.textContent)).toEqual(['Oui', 'Non', 'Non'])
-    expect(screen.getByText(/La liste des accès n'a pas pu être lue en entier \(2 ligne\(s\) lue\(s\) sur 3 annoncée\(s\)\)/)).toBeTruthy()
+    expect(screen.getByText(/La liste des accès n'a pas pu être lue en entier \(2 lignes lues sur 3 annoncées\)/)).toBeTruthy()
     expect(screen.getByText(/Les droits ne se changent pas depuis une liste incomplète/)).toBeTruthy()
     // La liste n'est pas vide pour autant : elle ne se dit pas « aucun accès ».
     expect(screen.queryAllByText(/Aucun accès client pour ce dossier/)).toHaveLength(0)

@@ -52,8 +52,8 @@ describe('le compte de l’import', () => {
   })
   it('une lecture en cours ou partielle retient l’import', () => {
     expect(refusDuCompte(compteDeLImport({ etat: 'en_cours' }, null))).toMatch(/en cours de lecture/)
-    expect(refusDuCompte(compteDeLImport({ etat: 'illisible', motif: '3 ligne(s) lue(s) sur 4 annoncée(s)' }, 'p')))
-      .toMatch(/n’ont pas été lus en entier \(3 ligne\(s\) lue\(s\) sur 4 annoncée\(s\)\)/)
+    expect(refusDuCompte(compteDeLImport({ etat: 'illisible', motif: '3 lignes lues sur 4 annoncées' }, 'p')))
+      .toMatch(/n’ont pas été lus en entier \(3 lignes lues sur 4 annoncées\)/)
   })
 })
 

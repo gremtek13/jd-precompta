@@ -262,7 +262,7 @@ describe('« Droits changés » — la trace lue en partie, refusée ou rompue',
   it('lue en partie : les lignes lues restent, le bandeau dit qu’il en manque, aucun volet n’affirme le vide', async () => {
     faux.mode = 'muet'
     await ouvrir()
-    expect(await screen.findByText(/La trace des droits n'a pas pu être lue en entier \(1 ligne\(s\) lue\(s\) sur 4 annoncée\(s\)\)/)).toBeTruthy()
+    expect(await screen.findByText(/La trace des droits n'a pas pu être lue en entier \(1 ligne lue sur 4 annoncées\)/)).toBeTruthy()
     // Le seul volet qui a une ligne lue la montre ; les autres disent qu'ils n'ont rien lu, pas « aucun changement ».
     expect(screen.queryByText(/aucun changement/i)).toBeNull()
     expect(screen.queryByText(AUCUN_CHANGEMENT_TRACE)).toBeNull()
@@ -272,7 +272,7 @@ describe('« Droits changés » — la trace lue en partie, refusée ou rompue',
   it('refusée : le motif de la base, aucun volet vide affirmé', async () => {
     faux.mode = 'refus'
     await ouvrir()
-    await screen.findByText(/La trace des droits n'a pas pu être lue en entier \(lecture interrompue après 0 ligne\(s\) : accès refusé\)/)
+    await screen.findByText(/La trace des droits n'a pas pu être lue en entier \(lecture interrompue après 0 ligne : accès refusé\)/)
     expect(screen.queryByText(/aucun changement/i)).toBeNull()
     expect(screen.getAllByText(/rien de lu/).length).toBe(3)
   })

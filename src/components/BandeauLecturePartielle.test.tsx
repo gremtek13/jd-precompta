@@ -13,8 +13,8 @@ describe('BandeauLecturePartielle', () => {
   })
 
   it('accorde au féminin pluriel par défaut — la forme d’avant, inchangée', () => {
-    render(<BandeauLecturePartielle quoi="Les écritures du brouillon" motif="2 ligne(s) lue(s) sur 3" consequence="Suite." />)
-    expect(screen.getByText("Les écritures du brouillon n'ont pas pu être lues en entier (2 ligne(s) lue(s) sur 3). Suite.")).toBeTruthy()
+    render(<BandeauLecturePartielle quoi="Les écritures du brouillon" motif="2 lignes lues sur 3" consequence="Suite." />)
+    expect(screen.getByText("Les écritures du brouillon n'ont pas pu être lues en entier (2 lignes lues sur 3). Suite.")).toBeTruthy()
   })
 
   it('accorde au masculin pluriel, et au singulier avec son auxiliaire', () => {

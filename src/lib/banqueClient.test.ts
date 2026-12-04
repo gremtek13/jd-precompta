@@ -73,7 +73,7 @@ function encaissement(o: Partial<EncaissementDuClient> = {}): EncaissementDuClie
 const BANQUE_SEULE: VentesDuClient = { droit: 'banque_seule' }
 
 const lue = <T,>(lignes: T[]): LectureComplete<T> => ({ lignes, complete: true, motif: null })
-const partielle = <T,>(lignes: T[]): LectureComplete<T> => ({ lignes, complete: false, motif: '1 ligne(s) lue(s) sur 2' })
+const partielle = <T,>(lignes: T[]): LectureComplete<T> => ({ lignes, complete: false, motif: '1 ligne lue sur 2' })
 
 // ── Les refus, confrontés au texte exporté des trois fonctions ──────────────────────────────────────────────────────
 const FONCTIONS = [

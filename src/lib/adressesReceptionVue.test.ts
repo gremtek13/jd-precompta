@@ -106,8 +106,8 @@ describe('« par le client » (jamais deviné)', () => {
 
 describe('ce que la lecture permet de dire', () => {
   it('lue en partie ou refusée : le motif, ni adresse ni vide', () => {
-    expect(resumeDesAdresses({ lignes: [adresse()], complete: false, motif: '1 ligne(s) lue(s) sur 2 annoncée(s)' }, 'd1', '2026-10-14'))
-      .toEqual({ etat: 'incomplete', motif: '1 ligne(s) lue(s) sur 2 annoncée(s)' })
+    expect(resumeDesAdresses({ lignes: [adresse()], complete: false, motif: '1 ligne lue sur 2 annoncées' }, 'd1', '2026-10-14'))
+      .toEqual({ etat: 'incomplete', motif: '1 ligne lue sur 2 annoncées' })
     expect(resumeDesAdresses({ lignes: [], complete: false, motif: null }, 'd1', '2026-10-14'))
       .toEqual({ etat: 'incomplete', motif: 'lecture incomplète' })
   })

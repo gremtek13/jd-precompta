@@ -333,7 +333,7 @@ describe('la période vient d’e1', () => {
 // ── Les lectures ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 describe('une lecture partielle ne déclare rien, ni ne dit le vide', () => {
-  const motif = '12 ligne(s) lue(s) sur 15 annoncée(s)'
+  const motif = '12 lignes lues sur 15 annoncées'
 
   it('pour chaque source de chaque déclaration, avec son nom et son motif', () => {
     const cas: [string, () => { etat: string; contenu: unknown; refus: { cle: string; message: string; sources: unknown }[] }, string][] = [
@@ -1347,7 +1347,7 @@ describe('le régime de la période, et son histoire', () => {
   })
 
   it('des régimes lus en partie : rien ne se juge, avant même le statut', () => {
-    const motif = '1 ligne(s) lue(s) sur 2 annoncée(s)'
+    const motif = '1 ligne lue sur 2 annoncées'
     const c = contexte({ dossier: dossier({ statut_tva: null }), regimes: luEnPartie([], motif) })
     for (const d of [declarationDesVentes(c, ventes(), parFacture), declarationDesAchats(c, achats(), parFacture),
       declarationDesPaiements(c, paiements(), parDecaissement)]) {

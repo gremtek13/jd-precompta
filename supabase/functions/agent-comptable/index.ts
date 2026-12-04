@@ -3786,6 +3786,11 @@ interface LectureComplete<T> {
 
 const TAILLE_TRANCHE = 500
 
+// L'accord d'un mot avec un nombre : le pluriel commence à deux (« 1 ligne lue », « 2 lignes lues »).
+function accordDe(n: number, mot: string): string {
+  return n >= 2 ? `${mot}s` : mot
+}
+
 async function lireTout<T>(
   tranche: (debut: number, fin: number) => PromiseLike<TrancheLue<T>>,
   taille: number = TAILLE_TRANCHE,
@@ -3796,7 +3801,7 @@ async function lireTout<T>(
   for (;;) {
     const { data, error, count } = await tranche(lignes.length, lignes.length + taille - 1)
     if (error) {
-      return { lignes, complete: false, motif: `lecture interrompue après ${lignes.length} ligne(s) : ${error.message}` }
+      return { lignes, complete: false, motif: `lecture interrompue après ${lignes.length} ${accordDe(lignes.length, 'ligne')} : ${error.message}` }
     }
     if (count != null) annonce = count
     const lot = data ?? []
@@ -3808,10 +3813,10 @@ async function lireTout<T>(
   }
 
   if (annonce == null) {
-    return { lignes, complete: false, motif: `la base n'a pas annoncé de total : ${lignes.length} ligne(s) lue(s), sans garantie que ce soit tout` }
+    return { lignes, complete: false, motif: `la base n'a pas annoncé de total : ${lignes.length} ${accordDe(lignes.length, 'ligne')} ${accordDe(lignes.length, 'lue')}, sans garantie que ce soit tout` }
   }
   if (lignes.length !== annonce) {
-    return { lignes, complete: false, motif: `${lignes.length} ligne(s) lue(s) sur ${annonce} annoncée(s)` }
+    return { lignes, complete: false, motif: `${lignes.length} ${accordDe(lignes.length, 'ligne')} ${accordDe(lignes.length, 'lue')} sur ${annonce} ${accordDe(annonce, 'annoncée')}` }
   }
   return { lignes, complete: true, motif: null }
 }

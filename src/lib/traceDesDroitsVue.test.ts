@@ -134,9 +134,9 @@ describe('la lecture jugée', () => {
   })
 
   it('lue en partie : les lignes restent, le motif de la lecture aussi', () => {
-    const jugee = traceDeLaLecture({ lignes: [brute()], complete: false, motif: '1 ligne(s) lue(s) sur 3 annoncée(s)' })
+    const jugee = traceDeLaLecture({ lignes: [brute()], complete: false, motif: '1 ligne lue sur 3 annoncées' })
     expect(jugee.lignes).toHaveLength(1)
-    expect(jugee.motif).toBe('1 ligne(s) lue(s) sur 3 annoncée(s)')
+    expect(jugee.motif).toBe('1 ligne lue sur 3 annoncées')
   })
 
   it('une ligne aux mots inconnus se compte et rend la lecture partielle, même sur une lecture entière', () => {

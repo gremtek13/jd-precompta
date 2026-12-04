@@ -879,7 +879,7 @@ describe('Page d’un dossier — les exercices du sélecteur', () => {
   it('lus en partie, ils le disent : un exercice peut manquer au sélecteur', async () => {
     faux.erreurAnnees = 'refus simulé'
     await afficher('/dossiers/d1/checklist')
-    expect(screen.getByText(/Les dates des justificatifs, relevés, écritures, factures et encaissements n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne\(s\) : refus simulé\)/)).toBeTruthy()
+    expect(screen.getByText(/Les dates des justificatifs, relevés, écritures, factures et encaissements n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne : refus simulé\)/)).toBeTruthy()
   })
 
   // LES VENTES FACTURÉES (ligne 28.65, chantier EC-Q3, étape VF8g) : un dossier basculé peut avoir un exercice que seules ses
@@ -917,7 +917,7 @@ describe('Page d’un dossier — les exercices du sélecteur', () => {
     faux.encaissements = { d1: [encaissement({ id: 'e1', date_encaissement: '2024-01-10' })] }
     faux.refusVentes = { table, message: 'refus simulé des ventes' }
     await afficher('/dossiers/d1/pieces')
-    expect(screen.getByText(/Les dates des justificatifs, relevés, écritures, factures et encaissements n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne\(s\) : refus simulé des ventes\)/)).toBeTruthy()
+    expect(screen.getByText(/Les dates des justificatifs, relevés, écritures, factures et encaissements n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne : refus simulé des ventes\)/)).toBeTruthy()
     expect(screen.getByText(/un exercice absent de la liste n’est pas forcément vide/)).toBeTruthy()
   })
 
@@ -1263,7 +1263,7 @@ describe('Page d’un dossier — les exercices validés', () => {
   it('illisibles, ils le disent et les écrans ne s’affichent pas ; « Réessayer » relit', async () => {
     faux.erreurValides = 'refus simulé'
     await afficher('/dossiers/d1/checklist')
-    expect(screen.getByText(/Les exercices validés de ce dossier n’ont pas pu être lus \(lecture interrompue après 0 ligne\(s\) : refus simulé\)/)).toBeTruthy()
+    expect(screen.getByText(/Les exercices validés de ce dossier n’ont pas pu être lus \(lecture interrompue après 0 ligne : refus simulé\)/)).toBeTruthy()
     expect(screen.queryAllByText('Vue d’ensemble du dossier')).toHaveLength(0)
     // L'identité, elle, a été lue : l'en-tête le dit.
     expect(titre()).toBe('Cabinet Hélène')
