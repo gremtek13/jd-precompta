@@ -404,7 +404,7 @@ begin
 
   -- 1. Le mode du dossier.
   if v_mode is distinct from 'engagement' then
-    raise exception '%', 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier en trésorerie (BNC, 2035) n’en reçoit aucun.'
+    raise exception '%', 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) n’en reçoit aucun.'
       using errcode = '22023';
   end if;
 
@@ -739,7 +739,7 @@ begin
     raise exception '%', 'Cette régularisation a changé depuis sa lecture : relire l’inventaire avant de l’écrire.' using errcode = '40001';
   end if;
   if (select d.mode_comptable from public.dossiers d where d.id = v_dossier_id) is distinct from 'engagement' then
-    raise exception '%', 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier en trésorerie (BNC, 2035) n’en reçoit aucun.'
+    raise exception '%', 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) n’en reçoit aucun.'
       using errcode = '22023';
   end if;
   v_frontiere := public.frontiere_validation(v_dossier_id);

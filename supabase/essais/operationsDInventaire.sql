@@ -119,7 +119,7 @@ declare
   pa uuid := 'a1100000-0000-4000-8000-0000000000b1';
   pb uuid := 'a1100000-0000-4000-8000-0000000000b2';
   -- Les mots du module (src/lib/inventaire.ts, MOTS_DES_REFUS), au caractère près.
-  m_tresorerie text := 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier en trésorerie (BNC, 2035) n’en reçoit aucun.';
+  m_tresorerie text := 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) n’en reçoit aucun.';
   m_exercice text := 'L’exercice de la régularisation est illisible : une année entre 2000 et 2100.';
   m_fige text := 'Cet exercice est validé : ses écritures d’inventaire ne changent plus.';
   m_a_venir text := 'Cet exercice n’est pas encore commencé : son inventaire ne se passe pas avant lui.';

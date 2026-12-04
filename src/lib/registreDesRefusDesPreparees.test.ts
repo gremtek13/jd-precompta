@@ -18,7 +18,7 @@ import {
 // le changer ici seul le ferait diverger de `lib/caseDossier.ts`, des essais et des retours.
 
 const MEME_TEXTE = 'même texte que la production : repris avec la migration du registre'
-const RENOMME = 'libellé renommé à l\'écran (LIB-Q2, LIB-Q3, LIB-Q6) : même texte que la production, repris avec la migration du registre'
+const RENOMME = 'libellé renommé à l\'écran (LIB-Q6) : même texte que la production, repris avec la migration du registre'
 
 const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
   { fonction: 'changer_droits_acces', extrait: 'Aucun droit à changer : précise « Ventes »', nombre: 1, raison: MEME_TEXTE },
@@ -26,15 +26,10 @@ const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
   { fonction: 'repondre_a_la_demande', extrait: 'ton cabinet n\'attend plus de réponse', nombre: 1, raison: 'client seul : la réponse à une demande est un geste du client, tutoyé' },
   { fonction: 'repondre_a_la_demande', extrait: 'un dépôt que tu as fait pour cette demande', nombre: 1, raison: 'client seul : la réponse à une demande est un geste du client, tutoyé' },
 ]
-// Le libellé « (BNC, 2035) » de l'inventaire, trois préparées sur quatre fonctions, et le « ignorer » de `valider_exercice` :
-// la phrase redit celle de la production.
+// Le « ignorer » de `valider_exercice` : la phrase redit celle de la production. Le « (BNC, 2035) » de l'inventaire (INV2, INV4,
+// INV3, six fonctions) n'est plus une exception depuis le 04/12/2026 : ces fonctions ne vivent pas en production, leur refus a
+// reçu les mots de LIB-Q3 dans les trois préparées, leurs essais et `lib/inventaire.ts`, les empreintes reportées.
 const EXCEPTIONS_RENOMMES: readonly Exception[] = [
-  { fonction: 'enregistrer_operation_inventaire', extrait: 'un dossier en trésorerie (BNC, 2035)', nombre: 1, raison: RENOMME },
-  { fonction: 'retirer_operation_inventaire', extrait: 'un dossier en trésorerie (BNC, 2035)', nombre: 1, raison: RENOMME },
-  { fonction: 'enregistrer_provision', extrait: 'un dossier en trésorerie (BNC, 2035)', nombre: 1, raison: RENOMME },
-  { fonction: 'retirer_provision', extrait: 'un dossier en trésorerie (BNC, 2035)', nombre: 1, raison: RENOMME },
-  { fonction: 'enregistrer_evaluation_provision', extrait: 'un dossier en trésorerie (BNC, 2035)', nombre: 1, raison: RENOMME },
-  { fonction: 'declarer_inventaire', extrait: 'un dossier en trésorerie (BNC, 2035)', nombre: 1, raison: RENOMME },
   { fonction: 'valider_exercice', extrait: 'à traiter : les ignorer avant la validation.', nombre: 1, raison: RENOMME },
 ]
 
@@ -60,7 +55,12 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
     // La préparée qui porte les trois cases et « Dossier » : sa fonction est lue, son refus aussi.
     expect(definitions.some((d) => d.fonction === 'changer_droits_acces')).toBe(true)
     expect(tutoyants.some((t) => t.fonction === 'changer_droits_acces' && /précise/i.test(t.texte))).toBe(true)
-    expect(renommes.some((t) => /BNC, 2035/.test(t.texte))).toBe(true)
+    expect(renommes.some((t) => t.fonction === 'valider_exercice' && /ignorer/i.test(t.texte))).toBe(true)
+    // L'inventaire est lu (ses six fonctions, dans leurs trois préparées) : son refus en trésorerie n'échappe pas au relevé.
+    for (const f of ['enregistrer_operation_inventaire', 'retirer_operation_inventaire', 'enregistrer_provision', 'retirer_provision',
+      'enregistrer_evaluation_provision', 'declarer_inventaire']) {
+      expect(definitions.some((d) => d.fonction === f && d.texte.includes('un dossier tenu en comptabilité de trésorerie')), f).toBe(true)
+    }
   })
 
   it('aucun refus de préparée qui tutoie hors des exceptions, et chaque exception garde son nombre exact', () => {
@@ -94,5 +94,12 @@ describe('le scanner des préparées mord (défaut planté)', () => {
     const e: Exception = { fonction: 'f', extrait: 'Relis-les', nombre: 1, raison: MEME_TEXTE }
     expect(juger(trouvees, [e])).toEqual([])
     expect(juger([], [e])).toHaveLength(1)
+  })
+
+  it('un refus neuf d’une préparée qui porte « (BNC, 2035) » est une faute', () => {
+    const f = { chemin: 'planté.sql', texte: "create or replace function public.g() returns void language plpgsql as $$\nbegin\nraise exception '%', 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier en trésorerie (BNC, 2035) n’en reçoit aucun.';\nend\n$$;\n" }
+    const trouvees = lire(dernieresDefinitions([f]), [RENOMMES])
+    expect(trouvees.map((t) => t.texte)).toEqual(['(BNC, 2035)'])
+    expect(juger(trouvees, [])).toHaveLength(1)
   })
 })
