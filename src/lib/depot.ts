@@ -17,6 +17,23 @@ import { MESSAGE_D_UN_FICHIER_ILLISIBLE, preparerPiece } from './bornesStockage'
 import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, type SorteDuRefusDUnBordereau } from './refusDesBordereaux'
 import { lireAuDepot } from './lectureAuDepot'
 import { confianceDeLExtraction } from './dateDeduite'
+import { auteurDuDepot, CASE_DOSSIER_PREVUE, demandeDuDoublonAuDepot, doublonDuRendu } from './caseDossier'
+
+// LE DOUBLON AU DÉPÔT (B6b, conception 61, § 3.2, point 6). Sous la case « Dossier » (`CASE_DOSSIER_PREVUE`), le client ne
+// demande plus le doublon en LISANT les pièces et les documents du dossier — une fois les lectures resserrées (B6c), un accès
+// sans « Dossier » ne les lirait plus, et « aucune ligne » se lirait « nouveau fichier » —, mais à `doublon_au_depot`, qui ne
+// rend qu'un booléen, pour tout accès client : l'empreinte du fichier seule, comme `fichierDejaPresent` aujourd'hui (le texte
+// lu ne se compare pas ici : la lecture vient après, et coûte). Une erreur, un rendu qui n'est pas un booléen : la vérification
+// LÈVE, comme `fichierDejaPresent` — jamais « pas de doublon » d'une réponse qu'on n'a pas lue. Baissé, la lecture d'hier.
+async function fichierDejaAuDossier(dossierId: string, hash: string): Promise<boolean> {
+  if (!CASE_DOSSIER_PREVUE) return fichierDejaPresent(dossierId, hash)
+  const demande = demandeDuDoublonAuDepot(dossierId, hash, null)
+  if ('refus' in demande) throw new Error(`Vérification des doublons impossible : ${demande.refus}`)
+  const { data, error } = await supabase.rpc('doublon_au_depot', demande.demande)
+  const rendu = doublonDuRendu(data, error)
+  if ('erreur' in rendu) throw new Error(rendu.erreur)
+  return rendu.doublon
+}
 
 // En cas de succès, la ligne créée est nommée : c'est ce qui permet à l'écran de proposer au client
 // d'y ajouter une précision tout de suite, au seul moment où il sait encore pourquoi la dépense a été
@@ -102,7 +119,7 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
   const issue: { fichierLaisse: FichierLaisse | null } = { fichierLaisse: null }
 
   try {
-    if (await fichierDejaPresent(dossierId, hash)) return { statut: 'doublon' }
+    if (await fichierDejaAuDossier(dossierId, hash)) return { statut: 'doublon' }
 
     // Un format que Textract ne lit pas n'est pas envoyé : il rendrait un 400 et l'on retomberait de
     // toute façon sur `ACHAT_PAR_DEFAUT` ci-dessous. Même issue, un aller-retour en moins — et
@@ -119,6 +136,17 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
       const lecture = await lireAuDepot(file, file.name)
       if (lecture.etat === 'bordereau') return { statut: 'erreur', message: REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, bordereau: 'lecture' }
       extraction = lecture.etat === 'lue' ? lecture.extraction : null // best-effort : à compléter par le cabinet si ratée
+    }
+
+    // L'AUTEUR EXIGÉ (B6b) : sous la case « Dossier », une pièce du client porte le compte de sa session, jamais nul — sans
+    // « Dossier », c'est par lui qu'il relira son dépôt, et B6c l'exigera en base. Lu AVANT l'envoi : sans session lisible,
+    // rien ne part, aucun fichier ne reste. Baissé, l'auteur se lit après, et nul passe, comme hier.
+    let auteurExige: string | null = null
+    if (CASE_DOSSIER_PREVUE) {
+      const { data: session } = await supabase.auth.getUser()
+      const auteur = auteurDuDepot(session.user?.id)
+      if ('refus' in auteur) return { statut: 'erreur', message: auteur.refus }
+      auteurExige = auteur.auteur
     }
 
     const path = cheminDuDepotDuClient(dossierId, Date.now(), pret.type)
@@ -181,12 +209,12 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
       await enregistrerTexteOcr(dossierId, { type: 'document', id }, extraction?.texte_ocr)
       return { statut: 'ok', cible: { type: 'document', id } }
     } else {
-      const { data: userData } = await supabase.auth.getUser()
+      const uploadedBy = CASE_DOSSIER_PREVUE ? auteurExige : (await supabase.auth.getUser()).data.user?.id ?? null
       // Conversion en euros AVANT l'insertion, comme le classement et les montants lus : le client
       // n'a pas le droit de modifier une pièce déposée, donc rien ne peut être corrigé après coup.
       const montants = await montantsPourPiece(extraction ?? {}, extraction?.date_piece ?? null)
       const id = await enregistrer('pieces', {
-        dossier_id: dossierId, uploaded_by: userData.user?.id ?? null, storage_path: path, storage_hash: hash,
+        dossier_id: dossierId, uploaded_by: uploadedBy, storage_path: path, storage_hash: hash,
         nom_fichier: file.name, type_piece: orientation.type_piece, statut: 'a_valider',
         date_piece: extraction?.date_piece ?? null,
         tiers: extraction?.tiers ?? null,

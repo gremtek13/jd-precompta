@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { CASE_DOSSIER_PREVUE } from './caseDossier'
 import { LOGO_DES_FACTURES_EXPORTE } from './logoDesFactures'
 import { ORIGINAUX_DES_IMPORTS_PREVUS } from './bornesStockage'
 import { HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS, refusDesHonorairesALaRestauration } from './honorairesALaRestauration'
@@ -26,6 +27,7 @@ import {
   planReinsertion,
   referencesExternes,
   sansAnciennesNotes,
+  contenuALaRestauration,
   tablesSansChemin,
   violationsOrdre,
   COLONNES_GENEREES,
@@ -673,7 +675,7 @@ export async function verifierRestauration(
   const auto = planReinsertion(sauvegarde.contenu).secondePasse
   // Ce que la restauration a ÉCRIT, et non la sauvegarde telle quelle : les notes des anciennes colonnes sont passées
   // dans `notes_internes` (voir `sansAnciennesNotes`), et s'y attendent — une note recopiée se reconnaît à sa cible.
-  const ecrit = sansAnciennesNotes(sauvegarde.contenu).contenu
+  const ecrit = contenuALaRestauration(sauvegarde.contenu, CASE_DOSSIER_PREVUE)
 
   for (const table of Object.keys(ecrit)) {
     const attendues = new Map(ecrit[table].map((l) => [identiteRestauree(table, l), l]))

@@ -55,9 +55,12 @@ import { DOCUMENTS_ET_DEMANDES_PREVUS } from './documentsEtDemandes'
 import { lettresDuClientPrevues } from './lettresDuClient'
 import { ACHATS_DU_CLIENT_PREVUS } from './achatsClient'
 import { NOTES_DE_FRAIS_PREVUES } from './notesDeFrais'
+import { CASE_DOSSIER_PREVUE, CASES_QUI_SUPPOSENT_LE_DOSSIER, refusDuClicSurLaCaseDossier } from './caseDossier'
 import type { StatutTva } from './types'
 
-export type Domaine = 'ventes' | 'banque' | 'caisse' | 'comptes' | 'achats' | 'frais' | 'documents'
+// « Dossier » (B6b, conception 61) : la neuvième case, que la migration PRÉPARÉE `case_dossier_de_l_acces` pose ; l'onglet ne
+// l'offre, et aucune lecture ne la demande, que sous `CASE_DOSSIER_PREVUE` (lib/caseDossier.ts), baissé jusqu'à son collage.
+export type Domaine = 'ventes' | 'banque' | 'caisse' | 'comptes' | 'achats' | 'frais' | 'documents' | 'dossier'
 
 export interface DroitsAcces {
   ventes: boolean
@@ -69,15 +72,18 @@ export interface DroitsAcces {
   achats: boolean
   frais: boolean
   documents: boolean
+  /** « Dossier » (B6b) : faux tant que sa colonne n'est pas lue — aucune lecture ne la demande sous le drapeau baissé. */
+  dossier: boolean
 }
 
 export const AUCUN_DROIT: Readonly<DroitsAcces> = Object.freeze({
-  ventes: false, banque: false, caisse: false, comptes: false, achats: false, frais: false, documents: false,
+  ventes: false, banque: false, caisse: false, comptes: false, achats: false, frais: false, documents: false, dossier: false,
 })
 
 export interface DefinitionDomaine {
   domaine: Domaine
   colonne: 'droit_ventes' | 'droit_banque' | 'droit_caisse' | 'droit_comptes' | 'droit_achats' | 'droit_frais' | 'droit_documents'
+    | 'droit_dossier'
   libelle: string
   ouvrira: string
 }
@@ -105,6 +111,13 @@ const TOUS_LES_DOMAINES: readonly DefinitionDomaine[] = [
     domaine: 'documents', colonne: 'droit_documents', libelle: 'Documents',
     ouvrira: 'documents mis à disposition par le cabinet : 2035, liasse, comptes, attestations, lettre de mission',
   },
+  // Étape B6b : les mots du commentaire de la colonne que la migration `case_dossier_de_l_acces` pose. EN DERNIER : la phrase
+  // des cases nomme « Ventes » et « Banque » par leur rang (`DOMAINES[0]`, `DOMAINES[1]`).
+  {
+    domaine: 'dossier', colonne: 'droit_dossier', libelle: 'Dossier',
+    ouvrira: 'tout le dossier en lecture — les pièces de chacun, leurs fichiers et leur texte lu, le fil des précisions, les '
+      + 'documents administratifs, les cotisations, les repères annuels, les informations du dossier',
+  },
 ]
 
 /** Les trois cases de B1, qui n'ouvraient rien à leur pose. */
@@ -130,7 +143,15 @@ export const CASES_SANS_EFFET: readonly CaseSansEffet[] =
 
 /** Les cases de l'onglet, selon que les migrations des situations publiées (C4a) et des trois cases (B1) sont en base. */
 export function domainesSelonLesMigrations(comptesEnBase: boolean, troisCasesEnBase: boolean): readonly DefinitionDomaine[] {
-  return TOUS_LES_DOMAINES.filter((d) => (d.domaine !== 'comptes' || comptesEnBase) && (!estSansEffet(d.domaine) || troisCasesEnBase))
+  return domainesSelonLaCaseDossier(comptesEnBase, troisCasesEnBase, false)
+}
+
+/** Les cases de l'onglet, avec « Dossier » quand sa migration est en base (B6b, `CASE_DOSSIER_PREVUE`) : elle suppose B1. */
+export function domainesSelonLaCaseDossier(
+  comptesEnBase: boolean, troisCasesEnBase: boolean, caseDossierEnBase: boolean,
+): readonly DefinitionDomaine[] {
+  return TOUS_LES_DOMAINES.filter((d) => (d.domaine !== 'comptes' || comptesEnBase) && (!estSansEffet(d.domaine) || troisCasesEnBase)
+    && (d.domaine !== 'dossier' || (caseDossierEnBase && troisCasesEnBase)))
 }
 
 /** Les cases de l'onglet, selon que la migration des situations publiées est en base (sans les trois cases de B1). */
@@ -138,7 +159,8 @@ export function domainesSelon(comptesEnBase: boolean): readonly DefinitionDomain
   return domainesSelonLesMigrations(comptesEnBase, false)
 }
 
-export const DOMAINES: readonly DefinitionDomaine[] = domainesSelonLesMigrations(SITUATIONS_PUBLIEES_EXPORTEES, TROIS_CASES_EXPORTEES)
+export const DOMAINES: readonly DefinitionDomaine[] =
+  domainesSelonLaCaseDossier(SITUATIONS_PUBLIEES_EXPORTEES, TROIS_CASES_EXPORTEES, CASE_DOSSIER_PREVUE)
 
 /** Une énumération française : « a », « a et b », « a, b et c ». */
 export function enumeration(termes: readonly string[]): string {
@@ -167,6 +189,7 @@ export interface LigneDroits {
   droit_achats?: unknown
   droit_frais?: unknown
   droit_documents?: unknown
+  droit_dossier?: unknown
 }
 
 /**
@@ -177,7 +200,7 @@ export function droitsDeLaLigne(ligne: LigneDroits | null | undefined): DroitsAc
   return {
     ventes: ligne?.droit_ventes === true, banque: ligne?.droit_banque === true, caisse: ligne?.droit_caisse === true,
     comptes: ligne?.droit_comptes === true, achats: ligne?.droit_achats === true, frais: ligne?.droit_frais === true,
-    documents: ligne?.droit_documents === true,
+    documents: ligne?.droit_documents === true, dossier: ligne?.droit_dossier === true,
   }
 }
 
@@ -197,7 +220,7 @@ export function droitsParDossier(
       ? {
         ventes: deja.ventes && droits.ventes, banque: deja.banque && droits.banque, caisse: deja.caisse && droits.caisse,
         comptes: deja.comptes && droits.comptes, achats: deja.achats && droits.achats, frais: deja.frais && droits.frais,
-        documents: deja.documents && droits.documents,
+        documents: deja.documents && droits.documents, dossier: deja.dossier && droits.dossier,
       }
       : droits
   }
@@ -221,6 +244,8 @@ export interface DemandeDeChangement {
   p_achats?: boolean | null
   p_frais?: boolean | null
   p_documents?: boolean | null
+  /** La forme à neuf (étape B6b) : seulement quand la migration de la case « Dossier » est en base. */
+  p_dossier?: boolean | null
 }
 
 /**
@@ -234,7 +259,8 @@ export interface DemandeDeChangement {
  */
 export function demandeDeChangement(membershipId: string, domaine: Domaine, valeur: boolean): DemandeDeChangement {
   return demandeDeChangementSelonLaForme(
-    formeDeChangerDroitsAcces(SITUATIONS_PUBLIEES_EXPORTEES, TROIS_CASES_EXPORTEES), membershipId, domaine, valeur)
+    formeDeChangerDroitsAccesSelon(SITUATIONS_PUBLIEES_EXPORTEES, TROIS_CASES_EXPORTEES, CASE_DOSSIER_PREVUE), membershipId, domaine,
+    valeur)
 }
 
 /**
@@ -249,9 +275,14 @@ export function demandeDeChangementSelon(
 }
 
 /** La forme de `changer_droits_acces` que l'onglet appelle : à huit (B1), à cinq (C4a), sinon à quatre (C10). */
-export type FormeDesDroits = 4 | 5 | 8
+export type FormeDesDroits = 4 | 5 | 8 | 9
 export function formeDeChangerDroitsAcces(comptesEnBase: boolean, troisCasesEnBase: boolean): FormeDesDroits {
   return troisCasesEnBase ? 8 : comptesEnBase ? 5 : 4
+}
+
+/** La forme à neuf (B6b) quand la migration de la case « Dossier » est en base — elle suppose B1 —, sinon celle d'hier. */
+export function formeDeChangerDroitsAccesSelon(comptesEnBase: boolean, troisCasesEnBase: boolean, caseDossierEnBase: boolean): FormeDesDroits {
+  return caseDossierEnBase && troisCasesEnBase ? 9 : formeDeChangerDroitsAcces(comptesEnBase, troisCasesEnBase)
 }
 
 /**
@@ -270,11 +301,14 @@ export function demandeDeChangementSelonLaForme(
     p_caisse: domaine === 'caisse' ? valeur : null,
   }
   if (forme >= 5) demande.p_comptes = domaine === 'comptes' ? valeur : null
-  if (forme === 8) {
+  if (forme >= 8) {
     demande.p_achats = domaine === 'achats' ? valeur : null
     demande.p_frais = domaine === 'frais' ? valeur : null
     demande.p_documents = domaine === 'documents' ? valeur : null
   }
+  // La forme à neuf (B6b) : `p_dossier` part TOUJOURS, nul ou non — les formes plus courtes, que la migration garde comme des
+  // appels de la sienne, n'écriraient pas « Dossier ».
+  if (forme === 9) demande.p_dossier = domaine === 'dossier' ? valeur : null
   return demande
 }
 
@@ -644,6 +678,10 @@ export function gesteDeLaCase(domaine: Domaine, reglage: ReglageDuDossier, caiss
     case 'achats':
     case 'frais':
     case 'documents':
+      return LES_DEUX_GESTES
+    // « Dossier » (B6b) : aucun état du dossier ne la garde ; ce que sa garde juge tient aux AUTRES cases du même accès, et se
+    // dit par `refusDeLaCaseDossierDansLAcces`, sur l'accès lu.
+    case 'dossier':
       return LES_DEUX_GESTES
     case 'ventes':
       if (reglage.etat === 'bascule') return LES_DEUX_GESTES
@@ -1086,6 +1124,31 @@ export function ceQueDitLaCaseFrais(): string {
   const { libelle, ouvrira } = definitionDe('frais')
   return `« ${libelle} » (${ouvrira}) : une case cochée ouvre au client, par la base, ses propres notes de frais — `
     + `${CE_QUE_LA_CASE_FRAIS_OUVRE} ${CE_QUE_MONTRE_MES_NOTES_DE_FRAIS} ${CE_QUE_LIT_TOUT_ACCES}`
+}
+
+// « DOSSIER » (B6b, conception 61, B6-Q2 et B6-Q3 (A)) : CE QU'ELLE NOMME, ET CE QUE LA BASE EN FAIT AUJOURD'HUI. La case nomme la
+// lecture de tout le dossier, celle que la base ouvre à tout accès tant que ses lectures ne sont pas resserrées (B6c, présentée
+// au cabinet à part) : la phrase le dit tel quel — cochée ou non, la session du client lit encore tout le dossier ; ce qui
+// change dès la case, c'est la garde (`garder_droit_dossier`) : « Banque », « Caisse » et « Achats » la supposent. Le jour du
+// resserrement, la phrase change avec lui (sans la case, ses propres dépôts), droitsAcces.test.ts la relit.
+export function ceQueDitLaCaseDossier(): string {
+  const { libelle, ouvrira } = definitionDe('dossier')
+  const supposent = enumeration(CASES_QUI_SUPPOSENT_LE_DOSSIER.map((d) => `« ${definitionDe(d).libelle} »`))
+  return `« ${libelle} » (${ouvrira}) : la case nomme la lecture que la base ouvre aujourd’hui à tout accès du dossier, `
+    + 'cochée ou non ; sans elle, un accès ne lira plus que ses propres dépôts le jour où ces lectures se resserreront. Dès '
+    + `maintenant, ${supposent} la supposent sur le même accès : la base refuse de les cocher sans elle, comme de la décocher `
+    + 'sous l’une d’elles. Un accès neuf naît sans elle : à la création, vous dites s’il est celui du dirigeant, qui la reçoit, '
+    + 'ou d’un salarié.'
+}
+
+/**
+ * Le refus d'une case cliquée que la garde de « Dossier » opposerait (B6b), sur l'accès LU : nul sous le drapeau baissé (la
+ * colonne n'existe pas, la garde non plus), ou quand l'accès partirait tel que la garde le laisse passer.
+ */
+export function refusDeLaCaseDossierDansLAcces(
+  droits: Readonly<DroitsAcces>, domaine: Domaine, valeur: boolean, caseDossierEnBase: boolean,
+): string | null {
+  return caseDossierEnBase ? refusDuClicSurLaCaseDossier(droits, domaine, valeur) : null
 }
 
 /** Ce que dit une des trois cases de B1, sous celles d'hier : elle ne change encore rien. */

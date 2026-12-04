@@ -287,3 +287,39 @@ Toutes à la recommandation, (A) :
   sous l'espace client, un cabinet qui n'a que le socle verrait ses accès traités à l'écran comme « sans Dossier » (ses seuls
   dépôts) quand la base les lirait encore, l'option n'étant pas une frontière de confidentialité (§ 3.1). (B) l'espace client.
   Déclarée au socle d'ici là (`MODULE_DES_CASES_PREPAREES`), sans effet tant qu'aucun écran ne lit la case.
+
+### 6.4 B6b, première partie : les écrans du cabinet, la lecture, la restauration et le dépôt (04/12/2026)
+
+Tout derrière `CASE_DOSSIER_PREVUE` baissé (`lib/caseDossier.ts`), qui se lève le jour du collage de B6a ; baissé, rien ne
+change (`caseDossierEcrans.test.ts`), levé, prouvé par paramètre ou par `vi.mock` (`AccesTab.caseDossier.test.tsx`,
+`depotCaseDossier.test.ts`).
+
+- **L'onglet Accès** : la colonne lue, la case « Dossier » en dernier, la forme à neuf de `changer_droits_acces` ; la garde
+  redite avant le clic sur l'accès lu (`refusDeLaCaseDossierDansLAcces`) ; la phrase `ceQueDitLaCaseDossier`, À CÔTÉ de
+  `CE_QUE_LIT_TOUT_ACCES`, qui reste vraie tant que B6c n'est pas collée et ne se remplace qu'avec lui.
+- **La création** (B6-Q3 (A)) : « Pour qui est cet accès ? », sans réponse d'office ; le dirigeant reçoit la case par
+  `changer_droits_acces` sitôt l'accès relu (retrouvé seul à son adresse dans la liste lue en entier, `accesCreeDansLaListe`) ;
+  un échec se dit, l'accès reste sans elle. « Un salarié » est dit et grisé tant que les lectures ne sont pas resserrées
+  (`LECTURES_DU_CLIENT_RESSERREES`, faux ; B6-Q1 (A)) : un salarié créé avant B6c lirait le dossier entier (B6B-Q1).
+- **La lecture** : `AuthContext` lit `droit_dossier`, `Domaine` porte `dossier`, `droitsMasques` la masque ; la clé passe de
+  `MODULE_DES_CASES_PREPAREES` à `MODULE_DE_LA_CASE` au lever (`modulesDesCasesSelon`), au socle (B6A-Q1 pas tranchée) ; la
+  vue de la trace connaît le mot.
+- **La restauration** : `contenuALaRestauration` applique `ligneDAvantLaCaseDossier` au plan de réinsertion et à sa
+  vérification ; la sauvegarde porte les colonnes d'elle-même.
+- **Le dépôt du client** (`lib/depot.ts`, sa seule copie : les dépôts du cabinet lisent tout le dossier) : le doublon par
+  `doublon_au_depot` (l'empreinte seule, comme hier ; le texte lu n'est pas comparé au dépôt), un rendu illisible jamais
+  « pas de doublon » ; l'auteur exigé avant tout envoi, passé sans `?? null`.
+- **Reste de B6b** (§ 3.2, points 1 à 5) : les écrans du client sans « Dossier » (« Tes dépôts » seuls, les routes fermées,
+  la source de « Mon analyse » tue), sur `caseDossierDuRendu` ; à concevoir avec B6c, qui seul les rend vrais (B6B-Q3).
+
+### 6.5 Les questions de B6b
+
+- **B6B-Q1** — Offrir « Un salarié » à la création avant B6c ? *Recommandation : (A) non*, grisé avec sa raison : la base lui
+  ouvrirait le dossier entier, case ou non (B6-Q1 (A)). (B) l'offrir avec un avertissement ; (C) le lever avec B6c seulement,
+  dans la même mise en production.
+- **B6B-Q2** — « Dossier » dans la recommandation de la double authentification (`CASES_QUI_RECOMMANDENT`) ? *Recommandation :
+  (A) oui, au lever de B6c* : c'est alors elle qui ouvre les pièces des autres et leurs fichiers ; avant, tout accès les lit.
+  (B) dès le lever de `CASE_DOSSIER_PREVUE` ; (C) jamais (« Banque » et « Achats », qui la supposent, recommandent déjà).
+- **B6B-Q3** — Les écrans du client sans « Dossier » (§ 3.2, points 1 à 5) : *Recommandation : (A) la seconde partie de B6b,
+  préparée avec B6c* et levée dans la même mise en production, puisqu'avant B6c ils diraient « tes dépôts seuls » d'un client
+  qui lit tout. (B) les écrire dès maintenant derrière `CASE_DOSSIER_PREVUE` ; (C) derrière un drapeau à eux.

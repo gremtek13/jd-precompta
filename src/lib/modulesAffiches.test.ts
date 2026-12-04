@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { groupesDuParcours, ongletsValides, type DossierTab } from './ongletsDossier'
 import {
-  droitsMasques, MODULE_DE_L_ONGLET, MODULE_DE_LA_CASE, MODULES_OPTIONNELS, ongletOuvert, ROUTES_DE_L_ESPACE_CLIENT,
+  droitsMasques, MODULE_DE_L_ONGLET, MODULE_DE_LA_CASE, moduleDeLaCase, MODULES_OPTIONNELS, ongletOuvert, ROUTES_DE_L_ESPACE_CLIENT,
   routeDuClientOuverte, TOUS_LES_MODULES, type ModuleOptionnel,
 } from './modulesDuCabinet'
 import { MODULE_DU_POINT_HORS_DE_SON_ONGLET, pointsSousLesModules, type PointATraiter } from './pointsDeLaChecklist'
@@ -51,10 +51,12 @@ describe('la navigation d’un dossier sous les modules', () => {
 })
 
 describe('l’espace client sous les modules', () => {
-  const tout: DroitsAcces = { ventes: true, banque: true, caisse: true, comptes: true, achats: true, frais: true, documents: true }
+  const tout: DroitsAcces = {
+    ventes: true, banque: true, caisse: true, comptes: true, achats: true, frais: true, documents: true, dossier: true,
+  }
 
   it('tous ouverts : les droits d’hier, champ par champ, et toutes les routes', () => {
-    for (const bits of [0, 1, 37, 127]) {
+    for (const bits of [0, 1, 37, 127, 128, 255]) {
       const droits = Object.fromEntries(Object.keys(tout).map((k, i) => [k, (bits >> i) % 2 === 1])) as unknown as DroitsAcces
       expect(droitsMasques(droits, TOUS_LES_MODULES)).toEqual(droits)
     }
@@ -67,7 +69,10 @@ describe('l’espace client sous les modules', () => {
       for (const [d, module] of Object.entries(MODULE_DE_LA_CASE)) {
         expect(masques[d as keyof DroitsAcces], d).toBe(module === 'socle' || ouverts.includes(module as ModuleOptionnel))
       }
-      const aucun = droitsMasques({ ...tout, ventes: false, banque: false, caisse: false, comptes: false, achats: false, frais: false, documents: false }, ouverts)
+      // « Dossier » (B6b) : déclarée ou encore préparée selon son drapeau, elle suit son module (le socle, B6A-Q1) dans les deux.
+      expect(moduleDeLaCase('dossier')).toBe('socle')
+      expect(masques.dossier).toBe(true)
+      const aucun = droitsMasques({ ...tout, ventes: false, banque: false, caisse: false, comptes: false, achats: false, frais: false, documents: false, dossier: false }, ouverts)
       expect(Object.values(aucun).every((v) => v === false)).toBe(true)
     })
   }

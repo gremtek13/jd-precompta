@@ -41,7 +41,9 @@ vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ dossierActifId: 'dossier-a', prenom: null, mesSocietes: [], droitsParDossier: faux.droits }),
 }))
 
-const AUCUN: DroitsAcces = { ventes: false, banque: false, caisse: false, comptes: false, achats: false, frais: false, documents: false }
+const AUCUN: DroitsAcces = {
+  ventes: false, banque: false, caisse: false, comptes: false, achats: false, frais: false, documents: false, dossier: false,
+}
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-17T10:00:00Z')) })
 afterEach(() => { vi.useRealTimers() })
