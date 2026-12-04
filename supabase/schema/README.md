@@ -76,7 +76,7 @@ qu'on cesse alors de le croire. Vérifié en s'y faisant prendre.
 
 **Une seule forme sert dans tout ce fichier, celle-ci** : l'agrégat de la requête ci-dessus (`string_agg(… order by version)`,
 sans saut de ligne final) et la boucle shell qui en retire le saut de ligne final par `head -c -1`, sur les fichiers triés par nom. C'est celle des valeurs relevées en
-production et sur les répliques (170 à 293 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
+production et sur les répliques (170 à 294 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
 `md5sum`, ou `md5(string_agg(…) || E'\n')` côté base — est tout aussi cohérente d'un côté à l'autre, et rend une AUTRE valeur
 (`e0bc3dfdf2af339129674a79a776c38e` à 269 fichiers, `98e4daae449cf2bb8deb557d3eeebd1d` à 272) : aucun paragraphe ne l'emploie, et
 une valeur de cette forme ne se compare jamais à celles d'ici.
@@ -1320,6 +1320,15 @@ l'empreinte du fichier. Les trois contrôles, égaux en production et dans le d�
 nom, et `memberships` n'est pas du socle). `accesOuvertsParLaFonctionSeule.sql` 10/10 en production ; `droitsAcces.sql` suit
 désormais les deux états (74, 81, 128 : 42501 ; les mutations 91 et 151 sous le super-administrateur). Son retour reste dans
 `supabase/preparees/retour/`.
+
+**En production le 04/12/2026, `20261204190000_plan_depuis_la_balance` (294), collée par le cabinet (PC6)** : remplace
+`enregistrer_a_nouveaux` ; aucune table, colonne ni policy. Elle entre ici sous sa version, texte inchangé : la ligne d'historique,
+une seule instruction, `6b6ed989662b03aea899d485d54d4d88` sans le saut final, `c61430deb2579c61c6790ef2ac8480fb` avec (l'empreinte
+du fichier), ses `\r\n` ramenés à `\n` (brute, `c72f1367…`). Collée depuis un iPhone, le corps posé de la fonction porte aussi des
+`\r\n` : `d8a35aae…` brut, `4ba4d3f5…` sans les retours chariot, celui du fichier — la famille « fonctions » de `signature.sql` les ramène,
+494 `d8ea81a5…`, et la garde du retour les retire. Les trois contrôles, égaux en production et dans le dépôt : la dérive, 294
+fichiers, `4d93460535b705e2e1b3f7f4e7dbc9ac` ; l'inventaire et le socle inchangés (4 014 `309f7171…`, 85 `9f871c56…`).
+`planDepuisLaBalance.sql` 29/29 sur une copie portée à 294. Son retour reste dans `supabase/preparees/retour/`.
 
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 

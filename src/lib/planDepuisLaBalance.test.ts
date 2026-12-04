@@ -27,12 +27,13 @@ import {
 import { ROLE_DU_PERSONNEL } from './notesDeFrais'
 
 // PC6 — la reprise propose le plan, et range ses à-nouveaux sur lui (ligne 43 ; HISTORIQUE.md, « 11/11/2026 — PC6 : LA
-// REPRISE PROPOSE LE PLAN (PRÉPARÉE, PAS APPLIQUÉE) »). Des balances FICTIVES ; la base se rejoue par
+// REPRISE PROPOSE LE PLAN (PRÉPARÉE, PAS APPLIQUÉE) », puis « 04/12/2026 — PC6 EN PRODUCTION (294) » : collée par le cabinet,
+// rangée dans l'export sous `20261204190000`). Des balances FICTIVES ; la base se rejoue par
 // supabase/essais/planDepuisLaBalance.sql, et ce test confronte les mots et l'ordre des refus au texte de la migration.
 
 const RACINE = new URL('../../', import.meta.url)
 const lire = (chemin: string) => readFileSync(new URL(chemin, RACINE), 'utf8')
-const MIGRATION = lire('supabase/preparees/20261111241000_plan_depuis_la_balance.sql')
+const MIGRATION = lire('supabase/schema/20261204190000_plan_depuis_la_balance.sql')
 const RETOUR = lire('supabase/preparees/retour/20261111241100_retour_plan_depuis_la_balance.sql')
 const CREATION = lire('supabase/schema/20260926221456_creation_a_nouveaux.sql')
 
@@ -314,5 +315,7 @@ describe('la migration plan_depuis_la_balance', () => {
     const garde = RETOUR.slice(RETOUR.indexOf('do $garde$'), RETOUR.indexOf('$garde$;'))
     expect(garde).toContain("md5(replace(p.prosrc, chr(13), ''))")
     expect(garde).not.toMatch(/md5\(p\.prosrc\)/)
+    // Le corps posé en production (04/12/2026, 294, collé en CRLF) : 4ba4d3f5… sans ses retours chariot, celui du fichier.
+    expect(md5(corps(MIGRATION, 'function public.enregistrer_a_nouveaux('))).toBe('4ba4d3f5c51cbef540ab19ea3148dd66')
   })
 })

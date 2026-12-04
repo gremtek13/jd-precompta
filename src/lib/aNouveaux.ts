@@ -158,7 +158,7 @@ export function compteQueLApplicationEcritSelon(numero: string, plan: PlanCompta
 // celle du compte PRINCIPAL : un autre compte bancaire reçoit son ouverture de l'écriture qui l'éclate au relevé du 31
 // décembre (MCB5g, qui lit l'ouverture au 512 du rôle et l'exige entière). Un autre sous-compte sous la racine d'un rôle (un
 // second 401…, un 164200) s'ouvre tel quel, et la reprise dit que l'application n'y écrira pas. La migration
-// `plan_depuis_la_balance` fait refuser à `enregistrer_a_nouveaux` les trois cas que ce rangement ne laisse jamais passer
+// `plan_depuis_la_balance` (en production depuis le 04/12/2026, 294) fait refuser à `enregistrer_a_nouveaux` les trois cas que ce rangement ne laisse jamais passer
 // (`refusDUnANouveau`) : un 512… hors de la banque du plan, un 53… hors de sa caisse, l'équivalent non égal.
 //
 // L'ÉQUIVALENT SE JUGE SUR TOUS LES RÔLES DE LA BASE (04/12/2026) : le refus de la migration joint `roles_comptables` entier,
@@ -200,7 +200,7 @@ export function compteQueLApplicationEcritSurLePlan(numero: string, plan: PlanCo
 }
 
 /**
- * Ce qu'`enregistrer_a_nouveaux` refuse d'un compte d'à-nouveau depuis la migration `plan_depuis_la_balance`, dans son
+ * Ce qu'`enregistrer_a_nouveaux` refuse d'un compte d'à-nouveau depuis la migration `plan_depuis_la_balance` (294), dans son
  * ordre et à ses mots (planDepuisLaBalance.test.ts les confronte au texte de la migration) ; nul s'il passe. Le
  * rangement de PC6 n'en produit aucun : c'est sa garde, que les tests rejouent sur des balances fictives.
  */

@@ -558,7 +558,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 ## Fonctionnalités actuellement en cours
 
 - **Proposition de catégorie** : à éprouver par un premier clic réel du cabinet.
-- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291 ; restent au tableau les neuf) : les seize d'alors s'appliquaient seules et en
+- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291, et PC6, 294 ; restent au tableau les onze, NDFREF et B6a comprises) : les seize d'alors s'appliquaient seules et en
   chaîne (300, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
   d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression
   a sa ligne au contrôle 141 de `validationExercice.sql` ; tableau et ordre de collage : `docs/conceptions/60-…` → « LA RÉPÉTITION
@@ -1173,11 +1173,10 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   10/11/2026 : `regler_plan_du_dossier` règle le plan entier et déplace le dirigeant avec son rôle (PC3-Q1), les deux
   contraintes devenues des contrôles contre le plan → « PC4 : RÉGLER LE PLAN D'UN DOSSIER, EN BASE (PRÉPARÉE, PAS
   APPLIQUÉE) » ; le dirigeant non associé au 467 ou au 468 (PC4-Q2, `dirigeant_au_468`, en production depuis le 11/11/2026,
-  `DIRIGEANT_AU_468_PREVU` levé) ; PC6, la reprise qui propose le plan et range ses à-nouveaux sur lui, préparée le 11/11/2026
-  (`plan_depuis_la_balance`, à coller APRÈS la levée de `PLAN_DEPUIS_LA_BALANCE_PREVU` ; tout 512… va à la banque du plan, MCB5g
-  l'éclate), son écran (la carte de la balance en deux temps) fait derrière le même drapeau, le personnel de B7 lu à part
-  (`rolesHorsDeLaLecture`, 04/12/2026) ; le drapeau levé le 04/12/2026 (PC6-migration (A)), le troisième temps de PC7 avec lui ;
-  restent la mise en ligne, puis le collage → « PC6 : LA REPRISE PROPOSE LE PLAN (PRÉPARÉE, PAS APPLIQUÉE) », « PC6 : L'ÉCRAN DE
+  `DIRIGEANT_AU_468_PREVU` levé) ; PC6, la reprise qui propose le plan et range ses à-nouveaux sur lui
+  (`plan_depuis_la_balance` ; tout 512… va à la banque du plan, MCB5g l'éclate), en production depuis le 04/12/2026 (294, collée,
+  le corps en CRLF), `PLAN_DEPUIS_LA_BALANCE_PREVU` levé : la carte de la balance en deux temps, le personnel de B7 lu à part
+  (`rolesHorsDeLaLecture`), le troisième temps de PC7 avec lui → « PC6 EN PRODUCTION (294) », « PC6 : LA REPRISE PROPOSE LE PLAN (PRÉPARÉE, PAS APPLIQUÉE) », « PC6 : L'ÉCRAN DE
   LA REPRISE QUI PROPOSE LE PLAN (DERRIÈRE SON DRAPEAU) », « PC6 RELUE AVANT SA SÉANCE », « PC6 : LE DRAPEAU LEVÉ, LA MIGRATION À COLLER » ; PC5, le modèle du cabinet, en production depuis le 12/11/2026
   (`modele_de_plan_du_cabinet`, `MODELE_DU_CABINET_PREVU` levé : sa carte, « Nouveau dossier » et le bouton d'un dossier
   existant) → « PC5 : LE MODÈLE DE PLAN DU CABINET (PRÉPARÉ, PAS APPLIQUÉ) », « PC5B : APPLIQUER LE
