@@ -62,6 +62,10 @@ import {
   cibleDesBordereaux, DETAIL_DES_BORDEREAUX_DEPOSES, LIBELLE_BORDEREAUX_DEPOSES, nombreDeBordereauxDeposes,
   type RechercheDesBordereaux,
 } from './bordereauxDeposes'
+import {
+  datesDesFacturesHorsPlateforme, DETAIL_DES_FACTURES_HORS_PLATEFORME, LIBELLE_FACTURES_HORS_PLATEFORME, nombreDeFacturesHorsPlateforme,
+  type RechercheHorsPlateforme,
+} from './facturesRecuesHorsPlateforme'
 import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import { anneesQuiNeSeReclamentPlus, exercicesAReclamer, moisManquantsDe, pointsUtiles, type ExerciceAReclamer } from './resteAEnvoyer'
 import type { LectureDesVentesDuReleve } from './mouvementsDesVentes'
@@ -236,6 +240,10 @@ export interface DonneesDeLaChecklist {
   // d'un clic dans la Vue d'ensemble, pour CE dossier — nulle tant qu'elle n'est pas faite (la lecture de la Vue d'ensemble et
   // la révision ne la font pas : aucun point de plus), muette lue en partie. Sans valeur par défaut.
   bordereauxDeposes: RechercheDesBordereaux | null
+  // LES FACTURES D'ACHAT REÇUES HORS DE LA PLATEFORME DEPUIS LE 01/09/2026 (FE-007 ; lib/facturesRecuesHorsPlateforme.ts) : la
+  // recherche du cabinet, faite d'un clic dans la Vue d'ensemble, comme celle des bordereaux — nulle tant qu'elle n'est pas faite,
+  // muette lue en partie. Sans valeur par défaut.
+  facturesHorsPlateforme: RechercheHorsPlateforme | null
   // LES ÉCRITURES LIBRES DE L'EXPERT-COMPTABLE (REL2035-Q3 (A) ; lib/ecrituresLibresLecture.ts), pour le seul point
   // `comptes-sur-plusieurs-postes` : absentes (le drapeau baissé), lues en entier, ou NULLES — une lecture qui n'est pas entière,
   // et le point se tait. Sans valeur par défaut.
@@ -1205,6 +1213,13 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       id: 'bordereaux-deposes', label: LIBELLE_BORDEREAUX_DEPOSES, action: 'Voir les pièces',
       nb: nombreDeBordereauxDeposes(d.bordereauxDeposes), cible: cibleDesBordereaux(d.bordereauxDeposes), severite: 'attention',
       detail: DETAIL_DES_BORDEREAUX_DEPOSES,
+    },
+    // FE-007 : une attention, jamais un préalable — la taille du fournisseur n'est pas connue, et une PME envoie encore
+    // légitimement un PDF jusqu'au 01/09/2027. Zéro tant que la recherche n'est pas faite ou qu'elle n'a pas tout lu.
+    {
+      id: 'achats-recus-hors-de-la-plateforme', label: LIBELLE_FACTURES_HORS_PLATEFORME, action: 'Voir ces pièces',
+      nb: nombreDeFacturesHorsPlateforme(d.facturesHorsPlateforme), cible: 'pieces', severite: 'attention',
+      detail: DETAIL_DES_FACTURES_HORS_PLATEFORME, exercice: exerciceDesDates(datesDesFacturesHorsPlateforme(d.facturesHorsPlateforme)),
     },
     {
       id: 'amortissements-repris-sous-un-autre-numero', label: 'compte[s] d’amortissement de la balance reprise sous un autre numéro que celui de l’application — non confronté[s] au registre',

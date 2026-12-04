@@ -646,6 +646,10 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   PRODUCTION ».
   Un mois n'y est reçu que couvert jusqu'à sa fin par un relevé contrôlé cohérent, sur chaque compte qui l'attend (la règle de
   « Mon année », `moisRecusDuReleve`, COTISR-Q2 (A), 02/12/2026) → « COTISR-Q2 ET COTISR-Q1 ».
+- **Le seuil du micro-BNC** (BNC-138, 04/12/2026) : un avis de la Vue d'ensemble, hors des anomalies, sans branche client (`lib/regimeSpecialBnc.ts`, une table des seuils par
+  millésime) : N-1, sinon N-2, sous le seuil, « relèverait du micro-BNC », les deux au-dessus, de la déclaration contrôlée ; muet en partie, sur une année non couverte, en engagement → « FE-007 ET BNC-138 ».
+- **Une facture d'achat reçue hors de la plateforme** (FE-007, 04/12/2026) : cherchée d'un clic dans la Vue d'ensemble (`lib/facturesRecuesHorsPlateforme.ts`), une attention sur le seul signal
+  lu d'un fournisseur établi en France (TVA FR à sa clé, SIREN ou SIRET nommé), jamais celui du dossier ; une PME peut encore envoyer un PDF jusqu'au 01/09/2027, dit → « FE-007 ET BNC-138 ».
 - **La déclaration principale n° 2035-SD** (17/11/2026, cerfa 11176*28 ; `2035-sd-2026.pdf` n'est que la liasse des annexes) :
   l'identité, la ligne 1 (CP ou CR) et le tableau I tiré du registre, sa colonne 7 redisant CH ; le reste vide ou « à saisir »
   (`lib/gabarit2035SD.ts`, `FORMULAIRE_2035_SD_OFFERT` levé ; 2035SD-Q1 à Q3 tranchées (A), E1 à E4 ; « Nom et Prénom » la dénomination imprimée, sinon le nom du dossier, 2035SD-Q4 (A)) → « LA DÉCLARATION PRINCIPALE N° 2035-SD ».
@@ -680,7 +684,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   la fiche d'un crédit, la section NOEMIE et son lot, un crédit associé hors des
   candidats d'une vente, `lib/associationsAssuranceMaladieVue.ts` ; la fiche d'un crédit associé propose la catégorie la plus fréquente des autres crédits associés, choisie au clic, écrite par « Affecter » seul, `lib/categorieHabituelleAssuranceMaladie.ts`, NOE5B-Q1 (B)) → « NOE5 : L'ASSOCIATION DES PAIEMENTS DE L'ASSURANCE MALADIE AUX CRÉDITS DU RELEVÉ », « NOE5B : L'ÉCRAN DE L'ASSOCIATION », « L'IMPORT DES RETOURS NOEMIE ET LE RAPPROCHEMENT DES PAIEMENTS
   DE L'ASSURANCE MALADIE : LA CONCEPTION », « NOE1 ET NOE3 : LA LECTURE DES PAIEMENTS DE L'ASSURANCE MALADIE ET LEUR TABLE »,
-  « NOE4 : L'ÉCRAN D'IMPORT DES PAIEMENTS DE L'ASSURANCE MALADIE ». Le facturé (BOR, 17/11/2026), recherché, rien d'écrit
+  « NOE4 : L'ÉCRAN D'IMPORT DES PAIEMENTS DE L'ASSURANCE MALADIE ». Le facturé (BOR, 17/11/2026), recherché (BOR1 à BOR6 écrits depuis)
   (`docs/conceptions/59-facture-a-l-assurance-maladie-bordereaux.md`) : Télévitale ne documente que des PDF et nomme « bordereau » deux
   états (le facturé par lot, le payé par journée comptable) ; le reste dû se lit, par organisme et par part, jamais par lot ; BOR0
   (une page rendue anonyme, qui sert aussi NOE1) à BOR7, BOR-Q1 à Q9 → « BOR : CE QUI EST FACTURÉ À L'ASSURANCE MALADIE ».
@@ -751,7 +755,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   ou un produit rattaché hors de la 2035 seulement (`rattacheeComptee`, EXP58-Q3 (A) : la désignation « contre la règle »
   retirée, la préparée récrite) ; EL-Q1 à
   Q12 tranchées le 17/11/2026 — tout compte du cabinet qui suit le dossier l'écrit (EL-Q1, `admin_du_dossier`, l'auteur posé par
-  la base), un dégel du dernier exercice validé par le chef, conçu, pas codé (EL-Q10 (B), EL10-Q1 à Q7 ouvertes, lot EL9). EL1 en
+  la base), un dégel du dernier exercice validé par le chef, conçu, pas codé (EL-Q10 (B), EL10-Q1 à Q7 tranchées le 17/11/2026, le dégel après le MVP, lot EL9). EL1 en
   module (`lib/ecritureLibre.ts`) ; EL5 (22/11/2026), la lecture (`lib/ecrituresLibresLecture.ts`, nulle = aucun calcul) passée à
   chaque moteur (`ecrituresLibresAppelants.test.ts`) et la section de l'onglet Écritures, derrière le même drapeau ; « Ma simulation »
   ne les compte pas et le dit (EL5-Q1) ; le libellé d'un compte saisi dit qu'il part au FEC (ELRA-Q2 (A)) → « EL5 : LA LECTURE DES ÉCRITURES LIBRES » ; EL2 EN PRODUCTION depuis le 23/11/2026 (250, collée ; `ecritures_libres`, `ECRITURES_LIBRES_PREVUES` levé ; les quatre
@@ -814,7 +818,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   Un onglet ou une section fermés par leur module le disent par `components/AvisDuModuleFerme.tsx` seul — le module nommé, « seul
   l'éditeur de l'application l'ouvre », jamais « fermé » d'une lecture ratée (`lib/moduleFerme.ts`) — ; le chef lit ses huit modules
   dans « Apparence du cabinet », en lecture seule, sur l'état de la coque (`ModulesDeVotreCabinet`, NEUF-Q2 (A)) → « NEUF-Q2 ».
-- **Les exports vers les logiciels comptables** (17/11/2026), recherchés, rien d'écrit (`docs/conceptions/57-exports-vers-les-logiciels-comptables.md`) :
+- **Les exports vers les logiciels comptables** (17/11/2026), recherchés (ACD, Quadra et TRA écrits depuis, plus haut) (`docs/conceptions/57-exports-vers-les-logiciels-comptables.md`) :
   le FEC avec ses pièces en ZIP est le pivot (ACD d'abord), puis l'ASCII Quadra et le TRA ; EXP-Q1 à Q8, EXP-E1 à E7 → « LES
   EXPORTS VERS LES LOGICIELS COMPTABLES : LA RECHERCHE ».
 - **Le cabinet facture ses honoraires** (ligne 47, MVP depuis LM-Q9) : en production depuis le 12/11/2026, leurs drapeaux
@@ -1154,7 +1158,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   `lib/inventaire.ts`), la liasse, les stocks et l'IS (`37-liasse-2033.md` ; LIA1, LIA3 en module, LIA6 le PDF 2033-SD
   derrière `LIASSE_EXPORTEE` baissé, LIA8 les acomptes et le solde de l'IS au calendrier derrière `CALENDRIER_IS_EXPORTE`
   baissé, la date légale gardée faute de texte qui la reporte, LIA8-Q1), l'affectation et l'approbation (`45-affectation-et-approbation.md`, AFF1 en module,
-  `lib/affectationDuResultat.ts`) ; rien n'est à l'écran, et deux migrations sont préparées, à coller dans n'importe
+  `lib/affectationDuResultat.ts`) ; rien n'est offert à l'écran (INV6, LIA6, LIA8, AFF4 écrits derrière leurs drapeaux baissés), et deux migrations sont préparées, à coller dans n'importe
   quel ordre (INV2 `operations_d_inventaire`, LIA2 `stocks_de_cloture` ; MCB5g, en production, leur laisse sa paire) ; INV3-Q1 et INV3-Q2 (A) dans INV2 et
   INV3 le 13/11/2026 : l'empreinte en forme 2 scelle l'inventaire sans changer le texte d'un exercice qui n'en porte pas
   (la garde de fin le rejoue), la régularisation reprise d'une balance confrontée au solde repris (INV3Q2-Q1 posée) ;

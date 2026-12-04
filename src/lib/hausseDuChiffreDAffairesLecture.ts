@@ -171,7 +171,7 @@ export async function lireLaHausseDuDossier(dossier: DossierDeLaHausse, aujourdH
  * compte par compte avec les mouvements déjà lus. Une lecture refusée ou partielle, un relevé d'un compte non rendu : le motif, et
  * l'alerte se tait. Ne rejette jamais.
  */
-async function lireLaCouvertureDuReleve(dossierId: string, lignes: readonly LigneBancaire[]):
+export async function lireLaCouvertureDuReleve(dossierId: string, lignes: readonly LigneBancaire[]):
   Promise<{ ok: true; comptes: CompteCouvert[] } | { ok: false; motif: string }> {
   try {
     const [comptes, controles] = await Promise.all([
