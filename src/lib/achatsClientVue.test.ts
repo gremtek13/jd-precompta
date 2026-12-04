@@ -3,12 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { ACCES_EN_COURS } from './auteursVentes'
 import type { PaiementDeclare } from './achatsClient'
 import {
-  achatsDits, confirmationDuRetraitAuCabinet, confirmationDuRetraitAuClient, declarationDiteAuCabinet, declarationDiteAuClient,
+  achatsDits, AVOIR_SANS_GESTE, confirmationDuRetraitAuCabinet, estUnAvoir, confirmationDuRetraitAuClient, declarationDiteAuCabinet, declarationDiteAuClient,
   echeanceDiteAuCabinet, lotsDeVues, mesAchatsOuverts, montantSaisi, moyenSaisi, origineDeLEcheanceAuClient,
   PRESENTATION_DE_MES_ACHATS, retraitOffertAuClient, SANS_LA_CASE_ACHATS, type AchatDuClient,
 } from './achatsClientVue'
 import { motsDuCabinet } from './espaceVentes'
 import { formatMoney } from './format'
+import { especesEntrentPour } from './paiementParLaCaisse'
 
 // Un montant se dit par `formatMoney`, ses espaces insécables compris.
 const E = formatMoney(120.5)
@@ -68,6 +69,21 @@ describe('la saisie', () => {
     expect(moyenSaisi('cheque')).toBe('cheque')
     expect(moyenSaisi('')).toBeNull()
     expect(moyenSaisi('bitcoin')).toBeNull()
+  })
+})
+
+describe('estUnAvoir', () => {
+  it('une facture d’achat au montant négatif ; un montant nul, positif ou non lu ne l’est pas', () => {
+    expect([-24, -0.01, 0, 120.5, null].map((m) => estUnAvoir(piece({ montant_ttc: m })))).toEqual([true, true, false, false, false])
+  })
+  it('la règle même du sens d’une pièce (`especesEntrentPour`) : un avoir d’achat est la pièce d’achat où l’argent entre', () => {
+    for (const m of [-24, 0, 120.5, null]) {
+      expect(estUnAvoir(piece({ montant_ttc: m })), String(m)).toBe(especesEntrentPour({ type_piece: 'achat', montant_ttc: m }))
+    }
+  })
+  it('la phrase tutoie, sans un mot du cabinet', () => {
+    expect(AVOIR_SANS_GESTE).toContain('avoir')
+    expect(motsDuCabinet(AVOIR_SANS_GESTE)).toEqual([])
   })
 })
 

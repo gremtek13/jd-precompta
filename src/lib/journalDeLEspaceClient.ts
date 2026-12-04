@@ -298,16 +298,22 @@ export function phraseDuCompteDuClient(journal: Extract<JournalDuClient, { etat:
   return `${accorder(total, 'évènement')}.`
 }
 
-/** Ce que le journal ne montre pas faute de case, dit au client ; `null` quand ses cases ouvrent tout. */
+/**
+ * Ce que le journal ne montre pas faute de case, dit au client ; `null` quand ses cases ouvrent tout. La phrase dit ce que la
+ * LISTE tait et pourquoi — l'accès —, jamais que le cabinet a « fermé » quelque chose : la case « Caisse » ne se porte que sur
+ * un dossier exonéré ou en franchise (`garder_droit_caisse`), « Ventes » que sur un dossier basculé (`garder_droit_ventes`) ;
+ * pour bien des clients, il n'y a rien à ouvrir (parcours de l'espace client à 390 px, 04/12/2026 : « Ton cabinet n'a pas
+ * ouvert ta caisse dans ton espace : ce qui s'y fait n'y paraît pas » déroutait un client qui n'a pas de caisse).
+ */
 export function ceQueTesCasesNeMontrentPas(cases: CasesDuJournal): string | null {
   const fermes = [
-    ...(cases.ventes ? [] : ['tes ventes']),
-    ...(cases.banque ? [] : ['ta banque']),
-    ...(cases.caisse ? [] : ['ta caisse']),
+    ...(cases.ventes ? [] : ['de tes ventes']),
+    ...(cases.banque ? [] : ['de ta banque']),
+    ...(cases.caisse ? [] : ['de ta caisse']),
   ]
   if (fermes.length === 0) return null
-  const ouvre = fermes.length === 1 ? `n’a pas ouvert ${fermes[0]}` : `n’a ouvert ni ${fermes.join(' ni ')}`
-  return `Ton cabinet ${ouvre} dans ton espace : ce qui s’y fait n’y paraît pas.`
+  const quoi = fermes.length === 1 ? fermes[0] : `${fermes.slice(0, -1).join(', ')} ni ${fermes[fermes.length - 1]}`
+  return `Cette liste ne montre rien ${quoi} : ton accès à cette société ne ${fermes.length === 1 ? 'l’inclut' : 'les inclut'} pas.`
 }
 
 /** Ce que dit la section quand une lecture n'est pas revenue en entier : rien d'autre, le motif en infobulle. */
