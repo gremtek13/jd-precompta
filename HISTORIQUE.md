@@ -58093,3 +58093,13 @@ qu'une pièce est réglée — le rapprochement vit dans `lignes_bancaires.piece
 ne le juge pas non plus. MEG2-Q5 visait pourtant « un achat que le relevé ne montre pas ». Corriger demande une lecture neuve pour
 le client : une fonction `security definer` qui rende, pour l'accès « Achats », les seuls identifiants des achats réglés (relevé,
 parts, caisse ; ni montant, ni mouvement), et, si le cabinet le veut, le même refus dans `declarer_paiement_piece` — à l'architecte.
+
+### 04/12/2026 — TROIS DÉFAUTS DE LA DÉMONSTRATION REJOUÉE : LA TUILE « À ENCAISSER », « TRANSMETTRE », L'ADRESSE DITE DEUX FOIS
+
+(Agent architecte ; écran seul, ni base ni Edge Function.) « Transmettre » s'offrait sur une facture à un particulier ou hors de
+France, que `refusEmission` (et superpdp-emit, plateforme-agreee) refusaient dans la fenêtre seule : `refusDuDestinataire`, hors de la
+copie de factureCii, rend ce refus mot pour mot (confronté à `refusEmission`), le bouton désactivé, la raison en titre ; `type_client`
+nul reste à la fenêtre. L'encart « Facture électronique » sans adresse disait « Aucune adresse de réception déclarée » dans « Ce qui
+manque » et dans sa ligne : la ligne n'existe plus sans adresse (`phraseSansAdresse` retirée). La tuile « À encaisser » à 0 devant
+M2026-0040 impayée : `pastilleEncaissement` se tait quand le statut « Encaissée » est sans objet (dossier exonéré, particulier ; d3,
+gardé par `tuilesVentes.test.ts`) — la liste non plus ne dit pas « À encaisser » ; rien changé, ENC-Q1 rendue au cabinet.
