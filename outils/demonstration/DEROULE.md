@@ -9,7 +9,10 @@ démonstration (une clé, ou téléchargés depuis le dépôt).
 À dire d'emblée : **tout est fictif** — les fournisseurs sont inventés, aucun patient n'est nommé ; les soins ne sont que des
 agrégats par journée. Les pièces de 2025 et 2026 n'ont pas de fichier (le script n'écrit que la base) : leur fiche dit
 « Aperçu indisponible. », sous un nom fictif qui dit ce qu'elles sont (« facture-hygiene-plus-2026-08-02.pdf », DEMO2-Q1) ;
-les six pièces de décembre, elles, se déposent sous les yeux de l'interlocuteur. Les fichiers « santé » (l'export des paiements, les
+les six pièces de décembre, elles, se déposent sous les yeux de l'interlocuteur. Justificatifs offre donc « Relire les
+documents (N) » pour ces pièces sans texte lu : **ne pas le cliquer** — sans fichier, il n'en relirait aucune (« Impossible de
+récupérer le fichier existant. », rien n'est envoyé à la lecture) ; le bouton ne disparaît pas, car le faire taire
+demanderait d'écrire un texte lu qu'aucun fichier n'a donné (04/12/2026). Les fichiers « santé » (l'export des paiements, les
 bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test.ts` les fait lire par les modules des écrans.
 
 ## Le parcours en dix minutes (l'ordre de la séance)
@@ -227,7 +230,7 @@ dossier du cabinet une lettre fictive pour ce dossier, que la suppression de la 
 
 | Ce qui manque | Pourquoi | Ce qui le débloquerait |
 |---|---|---|
-| L'aperçu des pièces de 2025 et 2026 | Le script n'écrit que la base ; le stockage ne se remplit que par un dépôt | Rien de prévu : DEMO-Q1 (A), elles restent sans fichier, ce qui se dit en séance |
+| L'aperçu des pièces de 2025 et 2026, et leur relecture (« Relire les documents ») | Le script n'écrit que la base ; le stockage ne se remplit que par un dépôt | Rien de prévu : DEMO-Q1 (A), elles restent sans fichier, ce qui se dit en séance ; le bouton de la relecture ne se clique pas |
 | Un dépôt ou une réception réels sur une plateforme agréée | Aucune plateforme réelle n'a encore été appelée ; Super PDP en bac à sable, l'essai réel attend le cabinet | L'essai réel sur le bac à sable de Super PDP, puis la plateforme d'un client |
 | La connexion bancaire automatique | Enable Banking en bac à sable ; prestataire définitif sur devis | Le contrat du prestataire (ligne 24) |
 | La télédéclaration de la TVA | Partenaire EDI non branché (Teledec attend de voir l'application) | L'API du partenaire (ligne 28) |

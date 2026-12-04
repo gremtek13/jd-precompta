@@ -58071,3 +58071,14 @@ Décrits sans correction : « À encaisser 0 » sur l'accueil du praticien malgr
 Défauts des données du script, pas du code : les pièces sans fichier (« Relire les documents (49) », options « — — — — — » dans la fiche d'un crédit), l'échéance prévisionnelle à `montant_verse = 0` affichée « 0,00 € » au lieu d'être nulle ; du banc seul : « Mes achats » dit « Échéance le — (fixée le —) », les lignes servies n'ayant pas la colonne `date_echeance` ; « aucun accès ne porte d'adresse électronique lisible » dans « Demandes au client ».
 À voir par le cabinet : le bandeau « BROUILLON » sur un 2025 validé et clôturé, « J'ai payé » offert sur un achat déjà rapproché, « UTF-8 (sans marque d'ordre : ses octets en sont) », 606100 « Achats fournisseurs » et 628000 « Autre » à la Balance.
 `FacturesTabAcomptes.test.tsx` (« le drapeau baissé … au caractère près ») échoue déjà à `lot42`, sans ces changements (ses empreintes datent d'avant les derniers commits de la ligne d'une facture) : à réenregistrer.
+
+### 04/12/2026 — LA DÉMONSTRATION RELUE AU BANC : L'ÉCHÉANCE À VENIR SANS « VERSÉ 0 », LE SCRIPT ÉPROUVÉ À 293
+
+(Agent architecte ; rien en production.) L'appel Urssaf de février 2027 était écrit `montant_verse = 0` : la fiche d'un mouvement disait
+« 0,00 € », « Mon échéancier » pouvait dire « versé », et le plan de trésorerie comme la prévisionnelle remplacée (`montant_verse == null`)
+l'écartaient. Désormais NUL, comme l'écran Cotisations l'écrit (annees.mts ; `derouleDeLaDemonstration.test.ts` le garde, la mutation mord).
+Les « — — — — — » de la fiche d'un crédit ne viennent pas du script (ses 43 pièces portent date, tiers, montant et nom de fichier) : ce sont
+les six PDF déposés au banc, que la lecture fictive refuse faute de balises ; en production, Textract les lit. « Relire les documents » reste
+(`storage_path` est NOT NULL ; le taire demanderait un texte lu inventé) : DEROULE.md dit de ne pas le cliquer, rien n'est dépensé.
+Sur deux copies de `copie_b3b_inal5` portées à 292 et 293 : code de collecte `demonstration-de3000` (laissé au déclencheur), aucun accès client
+inséré ; script 688 gestes, SHA-256 `6c0ed9aa…`, 644 773 octets ; preuve entière juste (2035 0 case sur 47, contrôleur 0 faute, retrait, restauration).
