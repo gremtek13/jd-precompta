@@ -7,7 +7,7 @@ const recettes = (parAnnee: Record<number, number>) => (debut: string) => parAnn
 
 const entrees = (e: Partial<EntreesDuRegimeSpecial>): EntreesDuRegimeSpecial => ({
   annee: 2026, mode: 'tresorerie', chiffreDAffaires: recettes({ 2024: 5_000_000, 2025: 6_000_000 }),
-  moisRecu: () => true, releve: [], debutActivite: { etat: 'lu', date: '2010-03-01' }, ...e,
+  retranchements: () => 0, moisRecu: () => true, releve: [], debutActivite: { etat: 'lu', date: '2010-03-01' }, ...e,
 })
 
 describe('BNC-138 — le seuil du régime déclaratif spécial', () => {
@@ -64,7 +64,7 @@ describe('BNC-138 — le seuil du régime déclaratif spécial', () => {
     const n1 = juge({ annee: 2026, debutActivite: { etat: 'lu', date: '2025-08-01' }, chiffreDAffaires: recettes({ 2025: 5_000_000 }) })
     expect(n1.verdict).toBe('micro_apres_depassement')
     expect(n1.references).toEqual([
-      { nature: 'ajustee', annee: 2025, recettes: 5_000_000, debut: '2025-08-01', jours: 153 },
+      { nature: 'ajustee', annee: 2025, recettes: 5_000_000, retranches: 0, debut: '2025-08-01', jours: 153 },
       { nature: 'sans_activite', annee: 2024 },
     ])
     // N+2 (2027) : N+1 à 85 000 € et N ajusté dépassent ⇒ la déclaration contrôlée (l'exemple du § 135, au seuil de 83 600 €).
@@ -118,5 +118,31 @@ describe('BNC-138 — le seuil du régime déclaratif spécial', () => {
     expect(debutDeLActiviteLu('d2', lus)).toEqual({ etat: 'illisible' })
     expect(debutDeLActiviteLu('d1', { dossierId: 'd1', etat: 'absents' })).toEqual({ etat: 'illisible' })
     expect(debutDeLActiviteLu('d1', { dossierId: 'd1', etat: 'incomplets', motif: 'x' })).toEqual({ etat: 'illisible' })
+  })
+
+  // MIC-015 (BOI-BNC-DECLA-20-10, § 80) : les débours et les rétrocessions versées se retranchent avant la comparaison au seuil.
+  it('MIC-015 : les débours et les rétrocessions se retranchent du chiffre comparé au seuil, et la phrase le dit', () => {
+    // L'exemple du § 80, à l'échelle du seuil de 2026 : 90 000 € encaissés dont 10 000 € rétrocédés, 80 000 € de recettes.
+    const brut = entrees({ chiffreDAffaires: recettes({ 2024: 9_000_000, 2025: 9_000_000 }) })
+    expect(jugerLeRegimeSpecial(brut)).toMatchObject({ verdict: 'hors' })
+    const net = jugerLeRegimeSpecial({ ...brut, retranchements: recettes({ 2024: 1_000_000, 2025: 1_000_000 }) })
+    expect(net).toMatchObject({ etat: 'juge', verdict: 'micro', recettesN1: 8_000_000, recettesN2: 8_000_000 })
+    if (net.etat !== 'juge') throw new Error('jugé')
+    expect(net.references[0]).toEqual({ nature: 'entiere', annee: 2025, recettes: 8_000_000, retranches: 1_000_000 })
+    const phrase = phraseDuRegimeSpecial(net)
+    expect(phrase).toContain('débours et honoraires rétrocédés retranchés')
+    expect(phrase).toMatch(/80\s000,00\s€ en 2025/)
+    // Rien de retranché : la phrase d'hier, sans un mot de plus.
+    const r = jugerLeRegimeSpecial(entrees({}))
+    if (r.etat !== 'juge') throw new Error('jugé')
+    expect(phraseDuRegimeSpecial(r)).not.toContain('retranchés')
+    // L'année du début : le net s'ajuste, jamais le brut (§ 132) — 60 000 € dont 10 000 € rétrocédés sur 153 jours.
+    const debut = jugerLeRegimeSpecial(entrees({
+      annee: 2026, debutActivite: { etat: 'lu', date: '2025-08-01' },
+      chiffreDAffaires: recettes({ 2025: 6_000_000 }), retranchements: recettes({ 2025: 1_000_000 }),
+    }))
+    if (debut.etat !== 'juge') throw new Error('jugé')
+    expect(debut.references[0]).toMatchObject({ nature: 'ajustee', recettes: 5_000_000, retranches: 1_000_000 })
+    expect(debut.verdict).toBe('micro_apres_depassement')
   })
 })

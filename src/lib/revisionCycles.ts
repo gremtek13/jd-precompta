@@ -201,6 +201,10 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'cheques-du-passage-d-annee': 'tresorerie',
   // Une amende classée en charge (BNC-048) : un classement de charge à revoir, au cycle des dépenses.
   'amendes-en-charge': 'depenses',
+  // L'indemnité journalière comptée en recette, peut-être celle d'une affection de longue durée (NOT-075) : le cycle des recettes.
+  'indemnites-journalieres-a-verifier': 'recettes',
+  // Un terrain que le registre amortit (AMT-003).
+  'terrains-amortis': 'immobilisations',
   // Une assurance-vie classée en charge (BNC-066) : un classement de charge à revoir, au cycle des dépenses.
   'assurances-vie-en-charge': 'depenses',
   'impots-personnels-en-charge': 'depenses',

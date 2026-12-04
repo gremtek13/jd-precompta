@@ -94,6 +94,10 @@ import {
   LIBELLE_DU_POINT_DAS2, beneficiairesADeclarerAvantLaDateLimite, calculerEtatDas2, detailDuPointDas2,
 } from './etatDas2'
 import { amendesEnCharge, cibleDesAmendes, detailDesAmendesEnCharge, LIBELLE_AMENDES_EN_CHARGE } from './amendesEnCharge'
+import {
+  cibleDesIndemnitesJournalieres, detailDesIndemnitesJournalieres, indemnitesJournalieresAVerifier, LIBELLE_INDEMNITES_JOURNALIERES_A_VERIFIER,
+} from './indemnitesJournalieresDUneAld'
+import { detailDesTerrainsAmortis, LIBELLE_TERRAINS_AMORTIS, terrainsAmortis } from './terrainAmorti'
 import { assurancesVieEnCharge, cibleDesAssurancesVie, detailDesAssurancesVieEnCharge, LIBELLE_ASSURANCES_VIE_EN_CHARGE } from './assurancesVieEnCharge'
 import { cibleDesImpotsPersonnels, detailDesImpotsPersonnelsEnCharge, impotsPersonnelsEnCharge, LIBELLE_IMPOTS_PERSONNELS_EN_CHARGE } from './impotsPersonnelsEnCharge'
 import { detailDuPetitOutillageAuDelaDuSeuil, LIBELLE_PETIT_OUTILLAGE_AU_DELA_DU_SEUIL, petitOutillageAuDelaDuSeuil } from './petitOutillageAuDelaDuSeuil'
@@ -1476,6 +1480,32 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'impots-personnels-en-charge', label: LIBELLE_IMPOTS_PERSONNELS_EN_CHARGE, action: 'Voir ces prélèvements',
         nb: impots.length, cible: cibleDesImpotsPersonnels(impots), severite: 'attention' as const,
         detail: detailDesImpotsPersonnelsEnCharge(impots), exercice: exerciceDesDates(impots.map((i) => i.date)),
+      }]
+    })(),
+    // ── LES INDEMNITÉS JOURNALIÈRES À VÉRIFIER (NOT-075, SAN-044, comparaison n° 8 ; lib/indemnitesJournalieresDUneAld.ts) : un
+    // mouvement ou une pièce que la 2035 compte au poste « Indemnités journalières » (AF), alors que celle d'une affection de longue
+    // durée n'est pas imposable (CGI, art. 154 bis A). Une attention, jamais un préalable : rien ne dit l'affection, aucun chiffre ne
+    // change. Rien en engagement ni dans un exercice validé ; tu sur des ventilations lues en partie.
+    ...(() => {
+      const indemnites = ventilationsPartielles ? [] : indemnitesJournalieresAVerifier({
+        mode: modele.mode, lignes, ventilations, categories, assujettiTva, frontiere, pieces: validesQuiComptent,
+      })
+      return [{
+        id: 'indemnites-journalieres-a-verifier', label: LIBELLE_INDEMNITES_JOURNALIERES_A_VERIFIER, action: 'Voir ces indemnités',
+        nb: indemnites.length, cible: cibleDesIndemnitesJournalieres(indemnites), severite: 'attention' as const,
+        detail: detailDesIndemnitesJournalieres(indemnites), exercice: exerciceDesDates(indemnites.map((i) => i.date)),
+      }]
+    })(),
+    // ── UN TERRAIN AMORTI PAR LE REGISTRE (AMT-003, comparaison n° 4 ; lib/terrainAmorti.ts) : un bien sous une nature au 211 dont le
+    // plan porte une dotation hors des exercices validés (BOI-BIC-AMT-10-20, § 230). Une attention, jamais un préalable, vers
+    // Immobilisations, que l'exercice de l'en-tête ne filtre pas (pas d'`exercice`) ; muette sur un registre lu en partie.
+    ...(() => {
+      const terrains = entreesDeLaRepriseDesBiensIncompletes !== null ? []
+        : terrainsAmortis({ biens: immobilisations, natures, frontiere })
+      return [{
+        id: 'terrains-amortis', label: LIBELLE_TERRAINS_AMORTIS, action: 'Voir le registre',
+        nb: terrains.length, cible: 'immobilisations' as const, severite: 'attention' as const,
+        detail: detailDesTerrainsAmortis(terrains),
       }]
     })(),
   ]

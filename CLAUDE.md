@@ -1548,6 +1548,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   LE VÉHICULE : LE BIEN REPRIS, LA REPRISE CONFRONTÉE AU REGISTRE, LE CARBURANT SOUS LE BARÈME (IMMO-Q1, IMMO-Q2,
   VEH-Q1) ». **Le cumul repris d'un bien** (EXP58-Q5, en production depuis le 19/11/2026 (242, collée), `CUMUL_REPRIS_PREVU` levé dans l'application et l'assistant) :
   l'ancien tableau au 31/12 de la reprise, le plan continué depuis lui → « EXP58-Q5 : LE CUMUL REPRIS D'UN BIEN », « EXP58-Q5 EN PRODUCTION ».
+- **Le seuil du micro-BNC retranche les débours et les rétrocessions**, comptés comme AB et AC (`lib/deboursEtRetrocessions.ts`, MIC-015) ; deux
+  attentions sans chiffre changé : `indemnites-journalieres-a-verifier` (NOT-075) et `terrains-amortis` (AMT-003) → « MIC-015, NOT-075 ET AMT-003 ».
 - **La validation confronte la banque au relevé** (MVPD7-Q2 à Q5, confirmées le 04/11/2026) : sans balance reprise, un
   premier relevé parti d'un solde la bloque (`ouverture-sans-reprise`) ; un 512 qui diffère du relevé du 31/12 avertit
   (`banque-au-releve`, `lib/releveAuTrenteEtUn.ts`, la règle de la preuve de la Révision) ; la carte et la confirmation
