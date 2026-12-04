@@ -2347,6 +2347,11 @@ describe('ClotureTab — les cases « dont » BT et la part de BK sans nature', 
       'Exercice 2025 : BK porte 500,00 € dont la nature, obligatoire ou facultative, n’est pas dite (sur 1 100,00 €).')
     expect(montantDeLaCase('BT')).toBe('600,00 €')
     expect(montantDeLaCase('BK')).toBe('1 100,00 €')
+    // BT se lit SOUS BK, sa porteuse (parcours de la démonstration, 04/12/2026) : au-dessus, il passait pour le « dont » de la
+    // rangée d'avant.
+    const table = screen.getAllByText('BK').map((e) => e.closest('table')).find((t) => t?.querySelector('th')?.textContent === 'Case')!
+    const codes = [...table.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('td')?.textContent)
+    expect(codes.indexOf('BT')).toBe(codes.indexOf('BK') + 1)
   })
 
   // REL2035-Q2 (A), 28/11/2026 : une écriture libre de l'expert-comptable sous un poste générique de BK n'a pas de catégorie à

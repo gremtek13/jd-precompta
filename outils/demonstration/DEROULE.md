@@ -136,9 +136,9 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
    **Puis le facturé** (DEMO5) : toujours dans Banque, section « Facturé à l'assurance maladie » → « Importer des bordereaux de
    télétransmission » → `fichiers/bordereaux-teletransmission-2026-12.pdf` (deux bordereaux **fictifs**, un par page : « PATIENT
    FICTIF 01 »…, des numéros d'assuré faits de zéros, une caisse « CPAM - DEMONSTRATION FICTIVE »). Le PDF est lu dans le
-   navigateur ; l'aperçu dit « 2 lots créés du 01/12/2026 au 07/12/2026, environ 13 factures » : part obligatoire 4 263,84 €,
-   part complémentaire 68,06 €, **4 331,90 € facturés** — trois lignes (deux lots de la caisse 751, une part complémentaire
-   « organisme non dit »), aucune ligne de facture, aucun nom, aucun numéro de lot. Dire : « de chaque bordereau, l'application ne
+   navigateur ; l'aperçu dit « 2 lots créés du 01/12/2026 au 07/12/2026, portant en tout environ 13 factures » : part obligatoire
+   4 263,84 €, part complémentaire 68,06 €, **4 331,90 € facturés** — trois lignes (deux lots de la caisse 751, une part complémentaire
+   « organisme non dit » ; sous le tableau, une phrase dit pourquoi ses lignes additionnent plus de factures que les lots), aucune ligne de facture, aucun nom, aucun numéro de lot. Dire : « de chaque bordereau, l'application ne
    garde que l'en-tête du lot et ses totaux ; elle compte les lignes et vérifie que leurs sommes tombent au centime, puis les
    oublie — la colonne de l'assuré aussi, elle ne sert qu'à vérifier » ; puis : « ces deux lots sont ceux que les paiements de
    décembre ont réglés : le facturé, 4 331,90 €, est ce qui a été versé ». « Importer 2 lots », puis « Confirmer l'import » (la

@@ -828,6 +828,51 @@ describe('EcrituresTab — le tableau suit l’exercice, la recherche et le tri'
   })
 })
 
+// LE JOURNAL LU ÉCRITURE PAR ÉCRITURE (parcours de la démonstration, 04/12/2026) : dans l'ordre habituel, les lignes d'une
+// écriture du FEC se suivent sous un en-tête — date, journal, pièce, débit = crédit — ; un tri choisi rend la liste à plat.
+describe('EcrituresTab — le journal regroupé par écriture, comme le FEC', () => {
+  it('deux pièces du même jour : chacune son bloc sous son en-tête ; trier défait les blocs, « Ordre habituel » les rend', async () => {
+    poser({
+      pieces: [piece(), piece({ id: 'p2', storage_hash: null, tiers: 'AUTRE FOURNISSEUR', created_at: '2025-03-10T10:00:00Z' })],
+      // Lues mêlées : la ligne de TVA de p1 arrive après celles de p2.
+      ecritures_brouillon: [
+        ecriture({ id: 'e1', compte: '606100', montant: 100 }),
+        ecriture({ id: 'e3', piece_id: 'p2', compte: '606300', montant: 50, libelle: 'AUTRE FOURNISSEUR' }),
+        ecriture({ id: 'e4', piece_id: 'p2', compte: '512000', sens: 'credit', montant: 50, libelle: 'AUTRE FOURNISSEUR' }),
+        ecriture({ id: 'e2', compte: '512000', sens: 'credit', montant: 100 }),
+      ],
+    })
+    monter()
+    await screen.findByText('606100')
+    const rangees = () => [...document.querySelectorAll('tbody tr')].filter((tr) => tr.closest('table')?.querySelector('th button') !== null)
+      .map((tr) => tr.classList.contains('entete-d-ecriture')
+        ? `[${(tr.textContent ?? '').replace(/\s+/g, ' ').trim()}]`
+        : tr.querySelector('td[data-libelle="Compte"]')?.textContent?.trim())
+    await waitFor(() => expect(rangees().filter((r) => r?.startsWith('['))).toHaveLength(2))
+    const lu = rangees()
+    // Deux blocs : chacun son en-tête, puis ses deux lignes, débit avant crédit.
+    expect(lu.map((r) => (r?.startsWith('[') ? 'entete' : r))).toEqual(['entete', '606100', '512000', 'entete', '606300', '512000'])
+    expect(lu[0]).toMatch(/^\[10\/03\/2025 · AC · pièce .+débit = crédit = 100,00 €\]$/)
+    expect(lu[3]).toMatch(/débit = crédit = 50,00 €\]$/)
+
+    // Le tri par le montant : une liste de lignes, sans en-tête.
+    const enTete = () => screen.getAllByRole('button', { name: /^Montant/ }).find((b) => b.closest('th') !== null)!
+    await act(async () => { fireEvent.click(enTete()) })
+    expect(rangees()).toEqual(['606300', '512000', '606100', '512000'])
+    // Deux clics de plus : décroissant, puis l'ordre habituel — les blocs reviennent.
+    await act(async () => { fireEvent.click(enTete()) })
+    await act(async () => { fireEvent.click(enTete()) })
+    expect(rangees().filter((r) => r?.startsWith('['))).toHaveLength(2)
+  })
+
+  it('toutes années confondues, la liste reste à plat : la numérotation est celle d’un exercice', async () => {
+    poser({ pieces: [piece()], ecritures_brouillon: [ecriture({ id: 'e1' }), ecriture({ id: 'e2', compte: '512000', sens: 'credit' })] })
+    monter(false, TRESORERIE, 'toutes')
+    await screen.findByText('606100')
+    expect(document.querySelectorAll('tr.entete-d-ecriture')).toHaveLength(0)
+  })
+})
+
 describe('EcrituresTab — le FEC d’un BNC en trésorerie, vingt-deux champs, derrière son drapeau (FEC22c1)', () => {
   // Une pièce d'achat payée par un mouvement rapproché, son écriture au brouillon : la charge et la banque, le 20/03.
   const posee = () => poser({

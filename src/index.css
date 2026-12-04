@@ -300,6 +300,17 @@ summary { font-size: 0.875rem; cursor: pointer; }
 /* ---------- Tableaux ---------- */
 table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 thead tr { background: var(--color-surface-2); }
+/* L'EN-TÊTE D'UNE ÉCRITURE dans le tableau du brouillon (EcrituresTab, 04/12/2026) : une rangée discrète qui ouvre chaque bloc —
+   date, journal, pièce, débit = crédit —, pour que les lignes d'une écriture se lisent ensemble. */
+tr.entete-d-ecriture td {
+  background: var(--color-surface-2);
+  color: var(--color-text-light);
+  font-size: 0.82rem;
+  padding-top: 6px; padding-bottom: 6px;
+  border-top: 1px solid var(--color-border);
+}
+.entete-d-ecriture-contenu { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; overflow-wrap: anywhere; }
+.entete-d-ecriture-totaux { font-variant-numeric: tabular-nums; white-space: nowrap; }
 th {
   text-align: left; padding: 11px 14px;
   color: var(--color-text-light); font-size: 0.72rem; font-weight: 700;
@@ -1193,6 +1204,9 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
     background: var(--color-surface);
   }
   .table-empilable-etroite tfoot tr { background: var(--color-surface-2); margin-bottom: 0; }
+  /* L'en-tête d'une écriture (EcrituresTab) n'est pas une fiche : il titre celles qui le suivent. */
+  .table-empilable-etroite tr.entete-d-ecriture { border: none; padding: 0; margin-bottom: 4px; background: transparent; }
+  .table-empilable-etroite tr.entete-d-ecriture td { border-bottom: none; padding: 4px 2px; }
 
   .table-empilable-etroite td {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;

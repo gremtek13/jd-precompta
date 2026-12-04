@@ -156,8 +156,12 @@ describe('le facturé à l’assurance maladie, à l’écran', () => {
     fireEvent.change(f.getByLabelText('Régime de 996 - CAISSE FICTIVE'), { target: { value: '2' } })
     const apercu = f.getByRole('table', { name: 'Aperçu du facturé' })
     expect(lisible(apercu.textContent)).toContain('MSA (régime 02), caisse 996')
-    expect(lisible(apercu.textContent)).toContain('organisme complémentaire non dit')
+    expect(lisible(apercu.textContent)).toContain('organisme non dit')
+    expect(lisible(apercu.textContent)).not.toContain('complémentaire non dit')
     expect(within(apercu).getAllByRole('row')).toHaveLength(6)
+    // Le résumé compte les factures des LOTS, une fois chacune ; les lignes, qui en additionnent plus, le disent dessous.
+    expect(lisible(fenetre().textContent)).toMatch(/3 lots créés du 05\/10\/2026 au 02\/11\/2026, portant en tout environ \d+ factures \(un ordre de grandeur\)/)
+    expect(lisible(fenetre().textContent)).toMatch(/Les lignes du tableau additionnent ≈ \d+ factures, pas ≈ \d+ : un lot qui facture la part obligatoire et la part complémentaire/)
     expect((f.getByRole('button', { name: 'Importer 3 lots' }) as HTMLButtonElement).disabled).toBe(false)
     expect(document.body.textContent).not.toMatch(/99999900/)
     expect(faux.appels).toEqual([])

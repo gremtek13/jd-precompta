@@ -8,9 +8,10 @@ import {
   TAILLE_BORDEREAU_MAX, VIDE_DU_FACTURE_DIT, aideDuChoixDesRegimes, choixRetenus, cleDeLOrganisme,
   confirmationDeLImportDuFacture, confirmationDuRetraitDuFacture, fichierLuDit, fichiersDeLEnvoi, organismeDuFactureDit,
   organismesAChoisir, partsDeLImport, phraseApresLImportDuFacture, refusAvantLEnvoiDuFacture, refusDeLaTailleDuBordereau,
-  refusDesFichiers, refusDuFactureDit, resumeDit, totauxDeLApercu, type FichierDeLEnvoi,
+  noteDesFacturesDeLApercu, refusDesFichiers, refusDuFactureDit, resumeDit, totauxDeLApercu, type FichierDeLEnvoi,
 } from './factureAssuranceMaladieVue'
 import type { FactureAssuranceMaladie, ImportFacturesAssuranceMaladie } from './types'
+import { ORGANISME_NON_DIT } from './regimesAssuranceMaladie'
 
 // LA VUE DE L'IMPORT DU FACTURÉ (BOR4), SUR DES BORDEREAUX FICTIFS : des numéros de lot faits de 9, des caisses « VILLE
 // FICTIVE », des montants inventés. Aucun numéro de lot ne paraît dans ce que la vue dit ; le refus de la base se juge avant le
@@ -92,7 +93,7 @@ describe('les agrégats et les totaux, dits', () => {
     ])
     expect(organismeDuFactureDit(totaux[0])).toBe('CPAM (régime 01), caisse 999')
     expect(organismeDuFactureDit({ ...totaux[0], caisse: 7 })).toBe('CPAM (régime 01), caisse 007')
-    expect(organismeDuFactureDit(totaux[1])).toBe('organisme complémentaire non dit')
+    expect(organismeDuFactureDit(totaux[1])).toBe(ORGANISME_NON_DIT)
     expect(organismeDuFactureDit({ ...totaux[1], organisme_complementaire: 12345 })).toBe('organisme complémentaire 12345')
     expect(organismeDuFactureDit({ ...totaux[0], regime: 42 })).toBe('régime 42, caisse 999')
   })
@@ -100,9 +101,15 @@ describe('les agrégats et les totaux, dits', () => {
   it('le résumé, une période ou un jour ; aucun numéro de lot dans ce que la vue dit', () => {
     const r = pret(factureDesBordereaux([bordereau(), bordereau({ lot: 999999002, creeLe: '2026-10-07' })], { aujourdHui: AUJOURDHUI, regimesChoisis: [] }))
     const resume = lisible(resumeDit(r.resume))
-    expect(resume).toBe('2 lots créés du 05/10/2026 au 07/10/2026, environ 6 factures (un ordre de grandeur) : part obligatoire '
+    expect(resume).toBe('2 lots créés du 05/10/2026 au 07/10/2026, portant en tout environ 6 factures (un ordre de grandeur) : part obligatoire '
       + '91,60 €, part complémentaire 39,20 €, soit 130,80 € facturés à l’assurance maladie.')
-    expect(lisible(resumeDit({ ...r.resume, nombreDeLots: 1, derniereDate: r.resume.premiereDate }))).toMatch(/^1 lot créé le 05\/10\/2026/)
+    expect(lisible(resumeDit({ ...r.resume, nombreDeLots: 1, nombreDeFactures: 1, derniereDate: r.resume.premiereDate })))
+      .toMatch(/^1 lot créé le 05\/10\/2026, portant environ 1 facture \(un ordre de grandeur\)/)
+    // Les lignes du tableau : chaque lot facture les deux parts, ses factures comptent sur ses deux lignes — dit sous le tableau.
+    const totaux = totauxDeLApercu(r.agregats)
+    expect(lisible(noteDesFacturesDeLApercu(r.resume, totaux)!)).toBe('Les lignes du tableau additionnent ≈ 12 factures, pas ≈ 6 : '
+      + 'un lot qui facture la part obligatoire et la part complémentaire compte ses factures sur chacune de ses deux lignes.')
+    expect(noteDesFacturesDeLApercu(r.resume, totaux.filter((t) => t.part === 'obligatoire'))).toBeNull()
     for (const espace of ['client', 'cabinet'] as const) {
       const dit = confirmationDeLImportDuFacture(r.resume, r.agregats.length, espace)
       expect(dit).not.toMatch(/99999900/)

@@ -15,7 +15,7 @@ import {
   aideDuChoixDesRegimes, boutonDImportDit, choixRetenus, cleDeLOrganisme, confirmationDeLImportDuFacture,
   confirmationDuRetraitDuFacture, facturesDites, fichierLuDit, fichiersDeLEnvoi, montantDit, organismeAChoisirDit,
   organismeDuFactureDit, organismesAChoisir, partsDeLImport, periodeDesLotsDite, phraseApresLImportDuFacture,
-  refusAvantLEnvoiDuFacture, refusDeLaTailleDuBordereau, refusDesFichiers, refusDuFactureDit, resumeDit, totauxDeLApercu,
+  noteDesFacturesDeLApercu, refusAvantLEnvoiDuFacture, refusDeLaTailleDuBordereau, refusDesFichiers, refusDuFactureDit, resumeDit, totauxDeLApercu,
   type FichierDeLEnvoi, type TotalDuFactureDit,
 } from '../lib/factureAssuranceMaladieVue'
 import { lireLeFactureAssuranceMaladie, type FactureLu } from '../lib/factureAssuranceMaladieLecture'
@@ -372,6 +372,9 @@ function FenetreDImport({ espace, occupe, erreur, totauxEnBase, onImporter, onCl
     : null
   const refusDeLaBase = facture?.etat === 'pret' ? refusAvantLEnvoiDuFacture(facture, jour) : null
   const pret = facture?.etat === 'pret' && refusDeLaBase === null ? facture : null
+  const totauxApercu = facture?.etat === 'pret' ? totauxDeLApercu(facture.agregats) : []
+  // Les lignes du tableau additionnent plus de factures que les lots n'en portent quand un lot facture les deux parts : dit dessous.
+  const noteDesFactures = facture?.etat === 'pret' ? noteDesFacturesDeLApercu(facture.resume, totauxApercu) : null
 
   return (
     <div style={overlayStyle}>
@@ -455,7 +458,8 @@ function FenetreDImport({ espace, occupe, erreur, totauxEnBase, onImporter, onCl
                   </p>
                 ) : (
                   <>
-                    <TableauDesTotaux totaux={totauxDeLApercu(facture.agregats)} libelle="Aperçu du facturé" />
+                    <TableauDesTotaux totaux={totauxApercu} libelle="Aperçu du facturé" />
+                    {noteDesFactures !== null && <p className="muted" style={{ margin: '6px 0 0' }}>{noteDesFactures}</p>}
                     {dejaImportes && (
                       <p role="note" aria-label="Lots probablement déjà importés">
                         <span className="badge badge-warning">Attention</span> {dejaImportes}
