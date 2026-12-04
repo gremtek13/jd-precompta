@@ -30,7 +30,7 @@ async function texteDeLaPage(pdf: Uint8Array, numero: number): Promise<string> {
 }
 
 async function remplir(annee: number) {
-  return remplir2035(new Map([['BA', 1000]]), ENTETE, null, annee, null)
+  return remplir2035(new Map([['BA', 1000]]), ENTETE, null, annee, null, null)
 }
 
 // Le remplissage et la lecture des deux PDF se paient une fois, dans un `beforeAll` : dans un test, sous la charge de la
@@ -102,7 +102,7 @@ describe('remplir2035 — l’annexe 2035-E et ce qui reste à saisir', () => {
   const cadreCoche = annexe2035EAvecSaisie(ENTREE_ANNEXE, { ...SAISIE_COMPLETE, monoEtablissement: true, effectif: 3 })
   const textes = (page: Fragment[]) => page.map((f) => f.texte)
   const remplirAnnexe = async (a: typeof complete) => fragmentsDeLaPage((await remplir2035(
-    new Map([['BA', 1000]]), ENTETE, { valeurs: a.lignes, aSaisir: a.aSaisir, cadre: a.cadre, entete: ENTETE_ANNEXE }, 2025, null,
+    new Map([['BA', 1000]]), ENTETE, { valeurs: a.lignes, aSaisir: a.aSaisir, cadre: a.cadre, entete: ENTETE_ANNEXE }, 2025, null, null,
   )).pdf, 3)
 
   beforeAll(async () => {
@@ -115,10 +115,10 @@ describe('remplir2035 — l’annexe 2035-E et ce qui reste à saisir', () => {
     try {
       const valeurs = new Map(complete.annexe.lignes)
       // Drapeau baissé : les lignes à l'euro du moteur, sans `null`, aucune ligne à saisir, aucun cadre.
-      sansAvertissement = (await remplir2035(new Map([['BA', 1000]]), ENTETE, { valeurs, aSaisir: [], cadre: null, entete: ENTETE_ANNEXE }, 2025, null)).pdf
+      sansAvertissement = (await remplir2035(new Map([['BA', 1000]]), ENTETE, { valeurs, aSaisir: [], cadre: null, entete: ENTETE_ANNEXE }, 2025, null, null)).pdf
       pageComplete = await fragmentsDeLaPage(sansAvertissement, 3)
       pageVierge = await fragmentsDeLaPage((await remplir2035(
-        new Map([['BA', 1000]]), ENTETE, { valeurs: new Map(), aSaisir: [], cadre: null, entete: ENTETE_ANNEXE }, 2025, null,
+        new Map([['BA', 1000]]), ENTETE, { valeurs: new Map(), aSaisir: [], cadre: null, entete: ENTETE_ANNEXE }, 2025, null, null,
       )).pdf, 3)
       pageSansSaisie = await remplirAnnexe(incomplete)
       pageCadreADire = await remplirAnnexe(cadreADire)
@@ -245,7 +245,7 @@ describe('remplir2035 — la page 2 porte le déclarant et les lignes 34 à 47',
       return { ok: true, status: 200, arrayBuffer: async () => octets.buffer.slice(octets.byteOffset, octets.byteOffset + octets.byteLength) }
     })
     try {
-      const r = await remplir2035(CASES, ENTETE_COMPLET, null, 2025, null)
+      const r = await remplir2035(CASES, ENTETE_COMPLET, null, 2025, null, null)
       sansAncrage = r.codesSansAncrage
       page1 = await fragmentsDeLaPage(r.pdf, 1)
       page2 = await fragmentsDeLaPage(r.pdf, 2)
@@ -342,11 +342,11 @@ describe('remplir2035 — le cadre 7 de la 2035-B', () => {
     })
     try {
       const cases = new Map([['AA', 60000], ['BJ', cadre!.totalA as number], ['BR', cadre!.totalA as number]])
-      const r = await remplir2035(cases, { nom: 'Dupont', activite: null, siret: null }, null, 2025, cadre)
+      const r = await remplir2035(cases, { nom: 'Dupont', activite: null, siret: null }, null, 2025, cadre, null)
       sansLigne = r.vehiculesSansLigne
       repere = r.cadre7Repere
       page2 = await fragmentsDeLaPage(r.pdf, 2)
-      sansBareme = await fragmentsDeLaPage((await remplir2035(cases, { nom: 'Dupont', activite: null, siret: null }, null, 2025, null)).pdf, 2)
+      sansBareme = await fragmentsDeLaPage((await remplir2035(cases, { nom: 'Dupont', activite: null, siret: null }, null, 2025, null, null)).pdf, 2)
       const vierge = new Uint8Array(readFileSync('public/formulaires/2035-sd-2026.pdf'))
       vierge2 = await fragmentsDeLaPage(vierge, 2)
       geometrie = geometrieDuCadre7(await lirePage(await pdfjs.getDocument({ data: vierge }).promise, 2))!
@@ -435,11 +435,11 @@ describe('remplir2035 — les amortissements à réintégrer et la ligne 23', ()
     })
     try {
       const cases = new Map([['AA', 60000], ['BJ', (cadre!.totalA as number) + 37], ['BR', (cadre!.totalA as number) + 37]])
-      const r = await remplir2035(cases, { nom: 'Dupont', activite: null, siret: null }, null, 2025, cadre)
+      const r = await remplir2035(cases, { nom: 'Dupont', activite: null, siret: null }, null, 2025, cadre, null)
       ligne23Reperee = r.ligne23Reperee
       page1 = await fragmentsDeLaPage(r.pdf, 1)
       page2 = await fragmentsDeLaPage(r.pdf, 2)
-      page1SansBareme = await fragmentsDeLaPage((await remplir2035(cases, { nom: 'Dupont', activite: null, siret: null }, null, 2025, null)).pdf, 1)
+      page1SansBareme = await fragmentsDeLaPage((await remplir2035(cases, { nom: 'Dupont', activite: null, siret: null }, null, 2025, null, null)).pdf, 1)
       const vierge = new Uint8Array(readFileSync('public/formulaires/2035-sd-2026.pdf'))
       vierge1 = await fragmentsDeLaPage(vierge, 1)
       geometrie = geometrieDuCadre7(await lirePage(await pdfjs.getDocument({ data: vierge }).promise, 2))!

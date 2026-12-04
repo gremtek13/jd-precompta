@@ -455,11 +455,11 @@ const ECRANS: Ecran[] = [
     <Dossier1><ChecklistTab premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" statutTva={null} modele={TRESORERIE} onNavigate={rien} /></Dossier1>
   ) },
   { nom: 'ClotureTab', fichier: 'pages/dossier/ClotureTab.tsx', rendre: () => (
-    <Dossier1><ClotureTab dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} onNavigate={rien} /></Dossier1>
+    <Dossier1><ClotureTab statutTva={null} dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} onNavigate={rien} /></Dossier1>
   ) },
   // Étape VF7c : basculé, Clôture compose les ventes facturées pour la validation — ni préalable ni geste avant leur retour.
   { nom: 'ClotureTab (basculé)', fichier: 'pages/dossier/ClotureTab.tsx', rendre: () => (
-    <Dossier1><ClotureTab dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures modele={TRESORERIE} onNavigate={rien} /></Dossier1>
+    <Dossier1><ClotureTab statutTva={null} dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures modele={TRESORERIE} onNavigate={rien} /></Dossier1>
   ) },
   { nom: 'ConnexionBancaireCard', fichier: 'pages/dossier/ConnexionBancaireCard.tsx', rendre: () => (
     <Dossier1><ConnexionBancaireCard dossierId="d1" lignes={[]} regles={[]} suspension={null} lectureEnCours={false} frontiere={null} lectureDesComptes={{ etat: 'lus', comptes: [] }} onImported={rien} /></Dossier1>

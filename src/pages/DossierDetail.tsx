@@ -652,6 +652,7 @@ function PageDuDossier() {
               <ClotureTab
                 dossierId={id}
                 assujettiTva={dossier.assujetti_tva}
+                statutTva={dossier.statut_tva}
                 periodiciteTva={dossier.tva_periodicite}
                 modele={modele}
                 ventesParLesFactures={dossier.ventes_par_les_factures === true}
